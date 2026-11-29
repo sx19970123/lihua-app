@@ -1,10 +1,10 @@
-// 连续曲率配置字典：按场景档给曲率参数，供 app-sheet 等大圆角面板调用 lihua-corner 插件时取用。
-// iOS 贴屏档按机型查屏幕圆角（iOS 没有公开接口读屏幕圆角），可经 setCornerDict 运行时更新；安卓贴屏由插件读系统圆角，不进字典。
-// 解析优先级：场景档 > default；都取不到时返回 null，插件用内置默认曲率
-import { CornerCurve, CornerCurveParams } from '@/uni_modules/lihua-corner'
-
-// 场景档
-export type CornerScene = 'default' | 'fit'
+// 屏幕圆角字典：贴屏面板的底角 = 屏幕圆角 − 面板离屏幕边缘的边距（与屏幕角同心）。
+// iOS 没有公开接口读屏幕圆角，按机型查表（可经 setCornerDict 运行时更新）；安卓由插件读系统圆角。
+// 读不到屏幕圆角时取兜底半径：调用方传的兜底值优先，其次字典里的全局兜底
+import { STD_RADIUS } from '@/utils/tokens-std'
+// #ifdef APP-ANDROID
+import { readScreenRadius } from '@/uni_modules/lihua-corner'
+// #endif
 
 // 一个机型的屏幕圆角（pt）。model=uni.getSystemInfoSync().deviceModel 的返回值（市场名，如 iPhone 16 Pro）；identifiers=系统机型标识（如 iPhone17,1），备用
 export type ScreenRadius = {
@@ -13,10 +13,10 @@ export type ScreenRadius = {
 	identifiers : string[]
 }
 
-// 曲率字典：按场景档给参数。fit 档按机型查屏幕圆角
+// 屏幕圆角字典：fit=iOS 机型表；fitFallback=读不到屏幕圆角时贴屏底角的全局兜底半径
 export type CornerDict = {
-	default ?: CornerCurveParams
 	fit ?: ScreenRadius[]
+	fitFallback ?: number
 }
 
 // iOS 屏幕圆角初值（pt）。来源 bestlatestapps.com Apple Device Screen Specs（CC BY 4.0，Xcode 模拟器实测），
@@ -59,32 +59,24 @@ const IOS_SCREEN_RADIUS : ScreenRadius[] = [
 	{ model: 'iPhone 18 Pro Max', radius: 62, identifiers: ['iPhone19,3', 'iPhone19,7'] },
 ]
 
-// 当前字典：初值只有默认档；贴屏档等外部维护的参数经 setCornerDict 更新
+// 当前字典：iOS 机型表，全局兜底半径取全局主圆角；外部维护的参数经 setCornerDict 更新
 let dict : CornerDict = {
-	default: { strength: 1.0 },
-	fit: IOS_SCREEN_RADIUS
+	fit: IOS_SCREEN_RADIUS,
+	fitFallback: STD_RADIUS
 }
 
-// 更新字典：按档整体替换，没给的档保持不变
+// 更新字典：按项整体替换，没给的项保持不变
 export const setCornerDict = (next : CornerDict) : void => {
 	const d : CornerDict = {}
-	const nd = next.default
-	if (nd != null) {
-		d.default = nd
-	} else {
-		d.default = dict.default
-	}
 	const nf = next.fit
-	if (nf != null) {
-		d.fit = nf
-	} else {
-		d.fit = dict.fit
-	}
+	d.fit = nf != null ? nf : dict.fit
+	const nr = next.fitFallback
+	d.fitFallback = nr != null ? nr : dict.fitFallback
 	dict = d
 }
 
-// 在表里按机型找屏幕圆角；没登记返回 null
-const screenRadiusOf = (model : string) : number | null => {
+// 在 iOS 机型表里按机型找屏幕圆角；没登记返回 null
+const tableRadiusOf = (model : string) : number | null => {
 	const fit = dict.fit
 	if (fit == null) {
 		return null
@@ -95,6 +87,26 @@ const screenRadiusOf = (model : string) : number | null => {
 		}
 	}
 	return null
+}
+
+// 安卓读到的系统屏幕圆角（逻辑 px）：同步系统调用只做一次；-1=还没读
+let cachedScreenRadius = -1
+
+// 屏幕圆角（px）：iOS 查机型表，安卓读系统圆角（插件调不通按读不到算）；读不到返回 null
+const screenRadiusOf = (model : string) : number | null => {
+	// #ifdef APP-ANDROID
+	if (cachedScreenRadius < 0) {
+		try {
+			cachedScreenRadius = readScreenRadius()
+		} catch (e) {
+			cachedScreenRadius = 0
+		}
+	}
+	return cachedScreenRadius > 0 ? cachedScreenRadius : null
+	// #endif
+	// #ifndef APP-ANDROID
+	return tableRadiusOf(model)
+	// #endif
 }
 
 // 机器型号缓存（空串=还没取过）。同步系统调用只做一次
@@ -112,34 +124,15 @@ export const getDeviceModel = () : string => {
 	return cachedModel
 }
 
-// 贴屏卡片底角的半径：屏幕圆角 − 卡片离屏幕边缘的边距（同心圆）。iOS 插件画的就是系统连续曲率，与屏幕同一条曲线，
-// 所以半径直接相减即可对齐，无需再按曲线类型换算。机型没登记或算出非正数返回 null
-export const fitArcRadiusOf = (deviceModel : string = '', edgeGap : number = 0) : number | null => {
-	const r = screenRadiusOf(deviceModel)
-	if (r == null) {
-		return null
+// 贴屏面板底角的半径（px）：屏幕圆角 − 面板离屏幕边缘的边距（同心），保留两位小数。
+// 读不到屏幕圆角（安卓 12 以下、系统没给、iOS 机型没登记）或算出非正数时取兜底：fallback=调用方传的兜底值（>0 才用），
+// 没传取字典里的全局兜底；都没有返回 null
+export const fitRadiusOf = (deviceModel : string = '', edgeGap : number = 0, fallback : number = 0) : number | null => {
+	const screen = screenRadiusOf(deviceModel)
+	const radius = (screen == null ? 0 : screen) - edgeGap
+	if (radius > 0) {
+		return Math.round(radius * 100) / 100
 	}
-	const radius = r - edgeGap
-	return radius > 0 ? radius : null
-}
-
-// 按场景档与机型取曲率配置；要的档没维护或机型没登记时退回 default，default 也没有返回 null。
-// fit 档命中机型时只给底角（顶角在屏幕中间，保持面板圆角）：底角 = 屏幕圆角 − edgeGap，edgeGap 为卡片离屏幕边缘的边距
-export const cornerCurveOf = (scene : CornerScene, deviceModel : string = '', edgeGap : number = 0) : CornerCurve | null => {
-	if (scene == 'fit') {
-		const r = screenRadiusOf(deviceModel)
-		if (r != null) {
-			const fitRadius = r - edgeGap
-			if (fitRadius > 0) {
-				const curve : CornerCurve = { curve: { radiusBottom: fitRadius } }
-				return curve
-			}
-		}
-	}
-	const d = dict.default
-	if (d == null) {
-		return null
-	}
-	const curve : CornerCurve = { curve: d }
-	return curve
+	const plan = fallback > 0 ? fallback : (dict.fitFallback ?? 0)
+	return plan > 0 ? plan : null
 }

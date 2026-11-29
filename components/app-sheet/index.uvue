@@ -10,15 +10,26 @@
 			@touchstart="onTouchStart" @touchmove.stop="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
+		<!-- #ifdef APP-ANDROID -->
+		<!-- 安卓：面板首次显示时才创建，带着当时的样式直接实例化 -->
+		<view v-if="panelAlive" ref="panelEl" :id="panelId" class="app-sheet-panel" :class="panelCls" :style="panelStyle"
+			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+		<!-- #endif -->
+		<!-- #ifndef APP-ANDROID -->
 		<view ref="panelEl" :id="panelId" class="app-sheet-panel" :class="panelCls" :style="panelStyle"
 			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- #endif -->
+		<!-- #endif -->
+			<!-- #ifdef APP-ANDROID -->
+			<!-- 连续曲率的底色层：原生 View 自绘，铺满面板，垫在内容下面；init 时绑定，半径或底色变了就按 key 重建、重新绑定 -->
+			<native-view v-if="cornerLayer" :key="cornerKey" :id="layerId" class="app-sheet-corner-layer" @init="onLayerInit" />
+			<!-- #endif -->
 			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下 -->
 			<!-- 内容主体只占可见高度：底部让出面板多出的那一截 -->
 			<view v-if="mounted" class="app-sheet-body" :style="bodyStyle">
-					<!-- 头部（整条是拖动热区）：把手行与标题行按 head 显示；标题行里左右槽等宽、标题居中。
-						触摸移动就地处理，不冒泡、不带动页面滚动（小程序端靠修饰符编译成 catch） -->
-					<view class="app-sheet-header" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
+				<!-- 头部（整条是拖动热区）：把手行与标题行按 head 显示；标题行里左右槽等宽、标题居中。
+					触摸移动就地处理，不冒泡、不带动页面滚动（小程序端靠修饰符编译成 catch） -->
+				<view class="app-sheet-header" :style="headerStyle" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
 					<!-- 把手：停在关闭位时点击展开 -->
 					<view v-if="showHandle" class="app-sheet-handle" @touchstart="onHandleTouchStart">
 						<view class="app-sheet-handle-bar" />
@@ -52,7 +63,7 @@
 					</view>
 				</view>
 				<!-- 内容区：铺满头部下方 -->
-				<view class="app-sheet-main">
+				<view class="app-sheet-main" :style="mainStyle">
 					<!-- 内置滚动：默认插槽 -->
 					<scroll-view v-if="!isBare" class="app-sheet-scroll" direction="vertical" :bounces="false"
 						@scroll="onBodyScroll">
@@ -95,17 +106,17 @@
 	// 手势仲裁：头部（含把手）的纵向拖动带动面板；默认插槽的内容在顶部时下拉也带动面板，其余交给原生滚动；#body 模式不碰内容区手势。
 	// 内容到边后不带动页面：Web 靠样式表的 overscroll-behavior，小程序靠滚动区内部的滚动守卫（见模板与 app-sheet-guard.wxs）。
 	// 高度：默认占满内容区（或 height）；auto-height 时面板高度=头部+默认插槽内容的自然高度，封顶内容区，内容超高时在滚动区内滚动。
-	// 形态：默认抽屉；mode=card 卡片模式——面板左右与底部与页面边缘留出边界（inset），圆角上小下大（radius/radius-bottom）。
+	// 形态：默认抽屉；mode=card 卡片模式——面板左右与底部与页面边缘留出边界（inset），顶部圆角 radius，底角贴合屏幕圆角（取不到时用 radius-bottom 兜底）。
 	// 文件分工：sheet-context 共享状态；sheet-platform 与 platform/ 写层；sheet-motion 运动；sheet-gesture 手势；sheet-layout 量测布局。
 	// 平台分叉（第 3 级，因小程序端元素引用无 .style）：写层 App/Web 走 setProperty 直驱，小程序走 :style 载体。
 
 	import AppMask from '@/components/app-mask/index.uvue'
 	import { useThemeStore } from '@/stores/theme'
 	// #ifdef APP-IOS || APP-ANDROID
-	import { applyCorner, clearCorner, CornerRadii, CornerCurve } from '@/uni_modules/lihua-corner'
+	import { applyCorner, clearCorner, CornerRadii, ApplyCornerOptions } from '@/uni_modules/lihua-corner'
 	// #endif
-	// #ifdef APP-IOS
-	import { cornerCurveOf, getDeviceModel } from '@/utils/corner-curve'
+	// #ifdef APP-ANDROID
+	import { STD_EMPHASIS_BG, STD_EMPHASIS_BG_DARK } from '@/utils/tokens-std'
 	// #endif
 	// #ifdef MP-WEIXIN
 	import { createPlatform } from './platform/mp'
@@ -140,18 +151,14 @@
 		peek?: boolean
 		// 头部形态：handle=只有把手，header=只有标题行，both=两者都有，none=都没有。不传时露头模式为 handle，否则为 header
 		head?: string
-		// 形态：card=卡片模式，面板左右与底部与页面边缘留出边界（inset）、圆角上小下大（radius/radius-bottom）；不传=抽屉
+		// 形态：card=卡片模式，面板左右与底部与页面边缘留出边界（inset）、顶部圆角 radius、底角贴合屏幕圆角；不传=抽屉
 		mode?: string
 		// 卡片模式的边界距（px）：面板左右与底部与页面边缘的距离，默认 8；仅卡片模式生效
 		inset?: number
-		// 卡片模式的圆角（px）：不传用主圆角；仅卡片模式生效
+		// 卡片模式的顶部圆角（px）：不传用主圆角；仅卡片模式生效
 		radius?: number
-		// 卡片模式的底部圆角（px）：不传同 radius；仅卡片模式生效
+		// 卡片底角取不到屏幕圆角时的兜底半径（px），覆盖全局兜底；仅卡片模式生效
 		radiusBottom?: number
-		// 卡片底角贴合屏幕圆角：连续曲率模式下 iOS 按机型查表、安卓读系统圆角（Android 12+，读不到取面板圆角），忽略 radius-bottom；圆弧模式仅 iOS 查表。仅卡片模式生效
-		fit?: boolean
-		// 卡片四角的曲线：continuous=连续曲率（iOS/安卓原生遮罩，默认），circular=普通圆弧（样式表圆角，与系统抽屉一致）。仅卡片模式生效
-		curve?: string
 	}>(), {
 		closable : true,
 		draggable : true,
@@ -193,6 +200,15 @@
 	ctx.gesture = createSheetGesture(ctx)
 	ctx.layout.resetHeadH()
 	ctx.layout.syncClosed()
+	// #ifdef APP-ANDROID
+	// 面板首次显示时才创建：带着当时的样式直接实例化
+	const panelAlive = ref<boolean>(false)
+	watch(ctx.shown, (v : boolean) => {
+		if (v) {
+			panelAlive.value = true
+		}
+	}, { flush: 'sync' })
+	// #endif
 
 	// 面板修饰类：未显示时隐藏；露头模式面板浮在页面上，带阴影与细线；卡片模式带圆角
 	const panelCls = computed<string>(() => {
@@ -200,61 +216,103 @@
 			return 'app-sheet-panel-hide'
 		}
 		if (ctx.isCard.value) {
-			// #ifdef APP-IOS || APP-ANDROID
-			// 遮罩模式四角由原生曲率裁切，面板自身不带细线；圆弧模式走样式表圆角
-			if (!ctx.cardCircular.value) {
+			// 有原生连续曲率的端：四角由原生成形，面板自身不带细线
+			if (ctx.nativeCorner) {
 				return 'app-sheet-panel-native'
 			}
-			// #endif
 			return ctx.peek.value ? 'app-sheet-panel-card-float' : 'app-sheet-panel-card'
 		}
 		return ctx.peek.value ? 'app-sheet-panel-float' : ''
 	})
 
 	// #ifdef APP-IOS || APP-ANDROID
-	// 曲率遮罩（卡片模式）：给面板的原生视图设连续曲率形状，底色、细线与内容一起被裁
-	const cornerRadii = () : CornerRadii => {
+	// 曲率（卡片模式）：iOS 给面板的原生视图设连续曲率遮罩，底色、细线与内容一起被裁；
+	// 安卓把面板里的底色层（native-view）绑成自绘连续曲率底色的原生 View，垫在内容下面
+	// #ifdef APP-IOS
+	// 设曲率的元素：面板自己
+	const cornerHostId = ctx.panelId
+	// #endif
+	// #ifdef APP-ANDROID
+	// 设曲率的元素：底色层
+	const cornerHostId = ctx.layerId
+	// 是否渲染底色层：卡片模式
+	const cornerLayer = computed<boolean>(() => ctx.isCard.value)
+	// #endif
+	// 卡片圆角：顶部没给取主圆角，底部是贴合屏幕圆角后的值
+	const cardRadii = computed<CornerRadii>(() => {
 		const t = ctx.cardRadius.value > 0 ? ctx.cardRadius.value : 12
-		return { top: t, bottom: ctx.cardRadiusBottom.value > 0 ? ctx.cardRadiusBottom.value : t }
+		return { top: t, bottom: ctx.cardRadiusBottom.value }
+	})
+	// 组参数并交给插件：面板宽=窗口宽−两边距，高=可见高度+延长段
+	const applyCurve = () : boolean => {
+		const options : ApplyCornerOptions = {
+			elementId: cornerHostId,
+			width: uni.getWindowInfo().windowWidth - ctx.cardInset.value * 2,
+			height: ctx.panelH.value + ctx.reserve.value,
+			radii: cardRadii.value
+		}
+		// #ifdef APP-ANDROID
+		// 底色层的填色随主题
+		options.backgroundColor = themeStore.isDark ? STD_EMPHASIS_BG_DARK : STD_EMPHASIS_BG
+		// #endif
+		return applyCorner(options)
 	}
-	// 按面板当前几何设遮罩；面板未显示时不设。元素或原生视图还没就绪时稍后重试，最多三次
+	// 按面板当前几何设曲率；面板未显示时不设。元素还没就绪时稍后重试，最多三次
 	const fitCorner = (tries : number = 0) => {
 		if (!ctx.isCard.value || !ctx.shown.value) {
 			return
 		}
-		// 圆弧模式走样式表圆角：摘掉可能残留的遮罩（从连续曲率切过来时）
-		if (ctx.cardCircular.value) {
-			clearCorner(ctx.panelId)
-			return
-		}
-		// 面板实际尺寸：宽=窗口宽−两边距，高=可见高度+延长段
-		const w = uni.getWindowInfo().windowWidth - ctx.cardInset.value * 2
-		const h = ctx.panelH.value + ctx.reserve.value
-		// 卡片底角贴合屏幕圆角（fit 开启时），传入卡片离屏幕边缘的边距
-		let curve : CornerCurve | null = null
-		if (ctx.cardFit.value) {
-			// #ifdef APP-IOS
-			// iOS 按机型查字典；机型没登记时用面板圆角
-			curve = cornerCurveOf('fit', getDeviceModel(), ctx.cardInset.value)
-			// #endif
-			// #ifdef APP-ANDROID
-			// 安卓没有机型表：交给插件读系统圆角
-			const fitCurve : CornerCurve = { fit: true, edgeGap: ctx.cardInset.value }
-			curve = fitCurve
-			// #endif
-		}
-		if (!applyCorner({ elementId: ctx.panelId, width: w, height: h, radii: cornerRadii(), curve: curve }) && tries < 3) {
+		const applied = applyCurve()
+		if (!applied && tries < 3) {
 			setTimeout(() => {
 				fitCorner(tries + 1)
 			}, 32)
 		}
 	}
-	// 几何、圆角或显示状态变化后重设
-	watch([ctx.panelTop, ctx.panelH, ctx.cardRadius, ctx.cardRadiusBottom, ctx.cardCircular, ctx.shown], () => {
+	// #ifdef APP-ANDROID
+	// 底色层一初始化就绑定：随面板一起实例化，而不是等面板显示后才插进来
+	const onLayerInit = () => {
+		applyCurve()
+	}
+	// #endif
+	// #ifdef APP-ANDROID
+	// 底色层的重建键：圆角或底色一变就换一个元素，让它重新走一遍 init 绑定
+	const cornerKey = computed<string>(() => {
+		const r = cardRadii.value
+		return r.top + '-' + r.bottom + '-' + (themeStore.isDark ? 'd' : 'l')
+	})
+	// 连续曲率下内容的圆弧裁切：面板自身不裁圆弧，标题行按顶部圆角、内容区按底部圆角各自裁到圆弧，收掉探进角的少量内容
+	const clipStyle = (radius : string) : any => {
+		return { borderRadius: radius, overflow: 'hidden' }
+	}
+	const headerStyle = computed<any>(() => {
+		if (!cornerLayer.value) {
+			return {}
+		}
+		const t = cardRadii.value.top
+		return clipStyle(t + 'px ' + t + 'px 0 0')
+	})
+	const mainStyle = computed<any>(() => {
+		if (!cornerLayer.value) {
+			return {}
+		}
+		const b = cardRadii.value.bottom
+		return clipStyle('0 0 ' + b + 'px ' + b + 'px')
+	})
+	// #endif
+	// 几何、圆角、显示状态或主题变化后重设
+	watch([ctx.panelTop, ctx.panelH, ctx.cardRadius, ctx.cardRadiusBottom, ctx.shown, () : boolean => themeStore.isDark], () => {
 		nextTick(() => {
 			fitCorner()
 		})
 	})
+	// #endif
+	// #ifndef APP-ANDROID
+	// 标题行与内容区不额外裁切：iOS 由遮罩整体裁，其余端由面板的样式表圆角裁
+	const headerStyle = computed<any>(() => {
+		return {}
+	})
+	const mainStyle = headerStyle
 	// #endif
 	// 默认关闭钮：有标题行才显示；露头且停在关闭位时不显示
 	const showClose = computed<boolean>(() => props.closable === true && ctx.showHeader.value && !(ctx.peek.value && !ctx.opened.value))
@@ -267,7 +325,7 @@
 	}
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { maskEl, panelId, fadeId, fading, mounted, isBare, peek, showHandle, showHeader } = ctx
+	const { maskEl, panelId, fadeId, layerId, fading, mounted, isBare, peek, showHandle, showHeader } = ctx
 	const { panelEl, fadeEl, panelStyle, bodyStyle, fadeStyle } = ctx.platform
 	const { sideStyle, onBodyScroll } = ctx.layout
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
@@ -392,16 +450,27 @@
 	}
 
 	/* #ifdef APP-IOS || APP-ANDROID */
-	/* 卡片连续曲率模式：四角由原生曲率遮罩裁切，面板自身不带细线与投影 */
+	/* 卡片连续曲率模式：四角由原生曲率成形，面板自身不带细线与投影 */
 	.app-sheet-panel-native {
 		/* #ifdef APP-IOS */
 		/* 面板自身不裁切，四角全交给遮罩 */
 		overflow: visible;
 		/* #endif */
 		/* #ifdef APP-ANDROID */
-		/* 面板裁到自身边界，遮罩只盖面板范围 */
-		overflow: hidden;
+		/* 底色由底色层画，面板透明 */
+		background-color: transparent;
 		/* #endif */
+	}
+	/* #endif */
+
+	/* #ifdef APP-ANDROID */
+	/* 连续曲率底色层：铺满面板，垫在内容下面 */
+	.app-sheet-corner-layer {
+		position: absolute;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
 	}
 	/* #endif */
 

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { SheetHandles, SheetPlatform } from '../sheet-platform'
 import { domElementById } from '@/utils/dom'
+import { STD_RADIUS } from '@/utils/tokens-std'
 
 export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	// 面板与淡入层的元素引用（Web 不用，按 id 取）
@@ -40,18 +41,12 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	const panelStyle = computed<any>(() => {
 		const style : any = { top: h.panelTop.value + 'px', height: (h.panelH.value + h.reserve.value) + 'px' }
 		if (h.isCard.value) {
-			// 卡片模式：左右边界距与圆角进载体，底边距已折进 panelTop；圆角上小下大，底部缺省同顶部。
-			// iOS/安卓连续曲率模式的四角由原生遮罩裁切，不写圆角（与遮罩取交集会削掉过渡段）；圆弧模式与其余端一样写圆角
+			// 卡片模式：左右边界距进载体，底边距已折进 panelTop。有原生连续曲率的端四角由原生成形，不写圆角；
+			// 其余端写样式表圆角：顶部没给取主圆角，底部是贴合屏幕圆角后的值
 			style.left = h.cardInset.value + 'px'
 			style.right = h.cardInset.value + 'px'
-			// #ifdef APP-IOS || APP-ANDROID
-			const byCss = h.cardCircular.value
-			// #endif
-			// #ifndef APP-IOS || APP-ANDROID
-			const byCss = true
-			// #endif
-			if (byCss && h.cardRadius.value > 0) {
-				const t = h.cardRadius.value
+			if (!h.nativeCorner && (h.cardRadius.value > 0 || h.cardRadiusBottom.value > 0)) {
+				const t = h.cardRadius.value > 0 ? h.cardRadius.value : STD_RADIUS
 				const b = h.cardRadiusBottom.value
 				style.borderRadius = t + 'px ' + t + 'px ' + b + 'px ' + b + 'px'
 			}

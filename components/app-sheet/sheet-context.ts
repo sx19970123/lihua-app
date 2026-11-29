@@ -7,7 +7,10 @@ import type { SheetLayout } from './sheet-layout'
 import type { SheetMotion } from './sheet-motion'
 import type { SheetPlatform } from './sheet-platform'
 import { getUUID } from '@/utils/uuid'
-import { fitArcRadiusOf, getDeviceModel } from '@/utils/corner-curve'
+import { fitRadiusOf, getDeviceModel } from '@/utils/corner-curve'
+// #ifdef APP-IOS || APP-ANDROID
+import { hasNativeCorner } from '@/uni_modules/lihua-corner'
+// #endif
 
 export type SheetProps = {
 	visible?: boolean
@@ -21,9 +24,8 @@ export type SheetProps = {
 	mode?: string
 	inset?: number
 	radius?: number
+	// 卡片模式的底部圆角（px）：取不到屏幕圆角时的兜底值，覆盖全局兜底
 	radiusBottom?: number
-	fit?: boolean
-	curve?: string
 }
 
 export type SheetEmit = {
@@ -59,12 +61,10 @@ export type SheetContext = {
 	cardInset : ComputedRef<number>
 	// 卡片模式的圆角（px）：0=用样式类的主圆角
 	cardRadius : ComputedRef<number>
-	// 卡片模式的底部圆角（px）：缺省同顶部圆角
+	// 卡片模式的底部圆角（px）：贴合屏幕圆角后的值（屏幕圆角 − 边距）
 	cardRadiusBottom : ComputedRef<number>
-	// 卡片底角贴合屏幕圆角（仅卡片模式）：连续曲率下 iOS 查机型表、安卓由插件读系统圆角
-	cardFit : ComputedRef<boolean>
-	// 卡片四角用普通圆弧（样式表圆角）而非连续曲率
-	cardCircular : ComputedRef<boolean>
+	// 卡片四角有原生连续曲率（iOS 遮罩、安卓底色层）；其余端为 false，按样式表圆角渲染
+	nativeCorner : boolean
 	// 头部形态：把手行 / 标题行是否显示
 	showHandle : ComputedRef<boolean>
 	showHeader : ComputedRef<boolean>
@@ -86,6 +86,8 @@ export type SheetContext = {
 	// 面板与淡入层的元素 id（同页多个抽屉互不相同）
 	panelId : string
 	fadeId : string
+	// 连续曲率底色层（安卓卡片模式）的元素 id
+	layerId : string
 	// ---- 跨模块读写的普通状态：读写一律经 ctx.xxx ----
 	phase : SheetPhase
 	// 当前面板位移（px）；全开为 0
@@ -125,20 +127,13 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	const cardInset = computed<number>(() => Math.max(0, props.inset ?? 8))
 	// 卡片模式的圆角（px）：0=用样式类的主圆角
 	const cardRadius = computed<number>(() => Math.max(0, props.radius ?? 0))
-	// 卡片底角贴合屏幕圆角
-	const cardFit = computed<boolean>(() => props.fit === true && isCard.value)
-	// 卡片四角用普通圆弧
-	const cardCircular = computed<boolean>(() => props.curve === 'circular')
-	// 卡片模式的底部圆角（px）：缺省同顶部圆角；圆弧模式下开了贴合，取屏幕圆角减边距（与系统抽屉一致），机型没登记时仍取 radius-bottom
-	const cardRadiusBottom = computed<number>(() => {
-		if (cardFit.value && cardCircular.value) {
-			const r = fitArcRadiusOf(getDeviceModel(), cardInset.value)
-			if (r != null) {
-				return r
-			}
-		}
-		return Math.max(0, props.radiusBottom ?? props.radius ?? 0)
-	})
+	// 卡片模式的底部圆角：贴合屏幕圆角（屏幕圆角 − 边距），取不到时用 radius-bottom 兜底，再取不到用全局兜底
+	const cardRadiusBottom = computed<number>(() => fitRadiusOf(getDeviceModel(), cardInset.value, props.radiusBottom ?? 0) ?? 0)
+	// 卡片四角有原生连续曲率：只有 App 端有
+	let nativeCorner = false
+	// #ifdef APP-IOS || APP-ANDROID
+	nativeCorner = hasNativeCorner()
+	// #endif
 	// 头部形态：把手行 / 标题行是否显示
 	const showHandle = computed<boolean>(() => props.head == 'handle' || props.head == 'both' || (props.head == null && peek.value))
 	const showHeader = computed<boolean>(() => props.head == 'header' || props.head == 'both' || (props.head == null && !peek.value))
@@ -156,8 +151,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		cardInset,
 		cardRadius,
 		cardRadiusBottom,
-		cardFit,
-		cardCircular,
+		nativeCorner,
 		showHandle,
 		showHeader,
 		maskEl : ref<any>(null),
@@ -172,6 +166,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		atTop : ref<boolean>(true),
 		panelId : `app-sheet-panel-${nodeKey}`,
 		fadeId : `app-sheet-fade-${nodeKey}`,
+		layerId : `app-sheet-layer-${nodeKey}`,
 		phase : 'closed',
 		sheetY : 1,
 		mode : 'none',

@@ -16,10 +16,10 @@ export type SheetHandles = {
 	cardInset : ComputedRef<number>
 	// 卡片模式的圆角（px）：0=用样式类的主圆角
 	cardRadius : ComputedRef<number>
-	// 卡片模式的底部圆角（px）：缺省同顶部圆角
+	// 卡片模式的底部圆角（px）：贴合屏幕圆角后的值
 	cardRadiusBottom : ComputedRef<number>
-	// 卡片四角用普通圆弧（样式表圆角）而非连续曲率
-	cardCircular : ComputedRef<boolean>
+	// 卡片四角有原生连续曲率；false 的端按样式表圆角渲染
+	nativeCorner : boolean
 	// 淡入层是否在渲染
 	fading : Ref<boolean>
 	// 面板与淡入层的元素 id（同页多个抽屉互不相同）
