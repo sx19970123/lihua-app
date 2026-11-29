@@ -155,7 +155,7 @@
 		mode?: string
 		// 卡片模式的边界距（px）：面板左右与底部与页面边缘的距离，默认 8；仅卡片模式生效
 		inset?: number
-		// 卡片模式的顶部圆角（px）：不传用主圆角；仅卡片模式生效
+		// 卡片模式的顶部圆角（px）：不传时与底角对齐，底角超过 32 时取 32；仅卡片模式生效
 		radius?: number
 		// 卡片底角取不到屏幕圆角时的兜底半径（px），覆盖全局兜底；仅卡片模式生效
 		radiusBottom?: number
@@ -238,10 +238,9 @@
 	// 是否渲染底色层：卡片模式
 	const cornerLayer = computed<boolean>(() => ctx.isCard.value)
 	// #endif
-	// 卡片圆角：顶部没给取主圆角，底部是贴合屏幕圆角后的值
+	// 卡片圆角：顶部是顶角生效值（传了用传的，没传与底角对齐、最大 32），底部是贴合屏幕圆角后的值
 	const cardRadii = computed<CornerRadii>(() => {
-		const t = ctx.cardRadius.value > 0 ? ctx.cardRadius.value : 12
-		return { top: t, bottom: ctx.cardRadiusBottom.value }
+		return { top: ctx.cardRadiusTop.value, bottom: ctx.cardRadiusBottom.value }
 	})
 	// 组参数并交给插件：面板宽=窗口宽−两边距，高=可见高度+延长段
 	const applyCurve = () : boolean => {
@@ -301,7 +300,7 @@
 	})
 	// #endif
 	// 几何、圆角、显示状态或主题变化后重设
-	watch([ctx.panelTop, ctx.panelH, ctx.cardRadius, ctx.cardRadiusBottom, ctx.shown, () : boolean => themeStore.isDark], () => {
+	watch([ctx.panelTop, ctx.panelH, ctx.cardRadiusTop, ctx.cardRadiusBottom, ctx.shown, () : boolean => themeStore.isDark], () => {
 		nextTick(() => {
 			fitCorner()
 		})

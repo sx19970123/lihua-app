@@ -14,8 +14,8 @@ export type SheetHandles = {
 	isCard : ComputedRef<boolean>
 	// 卡片模式的边界距（px）：面板左右与底部与页面边缘的距离
 	cardInset : ComputedRef<number>
-	// 卡片模式的圆角（px）：0=用样式类的主圆角
-	cardRadius : ComputedRef<number>
+	// 卡片顶角的生效值（px）：传了用传的；没传与底角对齐，底角超过上限时取上限
+	cardRadiusTop : ComputedRef<number>
 	// 卡片模式的底部圆角（px）：贴合屏幕圆角后的值
 	cardRadiusBottom : ComputedRef<number>
 	// 卡片四角有原生连续曲率；false 的端按样式表圆角渲染

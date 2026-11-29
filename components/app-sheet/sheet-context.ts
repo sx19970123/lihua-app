@@ -40,6 +40,9 @@ export type SheetPhase = 'closed' | 'enter' | 'open' | 'drag' | 'settle' | 'leav
 // 面板底部的延长段（px）：露头模式到头拖动的橡皮筋渐近幅度；拖动或弹簧过冲使面板向上越界时由它补位，底部不留空
 export const OVER_MAX = 40
 
+// 卡片顶角的上限（px）：顶角缺省与底角对齐，底角超过它时取它
+const CARD_TOP_MAX = 32
+
 export type SheetContext = {
 	props : SheetProps
 	emit : SheetEmit
@@ -59,8 +62,8 @@ export type SheetContext = {
 	isCard : ComputedRef<boolean>
 	// 卡片模式的边界距（px）：面板左右与底部与页面边缘的距离
 	cardInset : ComputedRef<number>
-	// 卡片模式的圆角（px）：0=用样式类的主圆角
-	cardRadius : ComputedRef<number>
+	// 卡片顶角的生效值（px）：传了用传的；没传与底角对齐，底角超过上限时取上限
+	cardRadiusTop : ComputedRef<number>
 	// 卡片模式的底部圆角（px）：贴合屏幕圆角后的值（屏幕圆角 − 边距）
 	cardRadiusBottom : ComputedRef<number>
 	// 卡片四角有原生连续曲率（iOS 遮罩、安卓底色层）；其余端为 false，按样式表圆角渲染
@@ -125,10 +128,12 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	const isCard = computed<boolean>(() => props.mode === 'card')
 	// 卡片模式的边界距（px）：面板左右与底部与页面边缘的距离，默认 8
 	const cardInset = computed<number>(() => Math.max(0, props.inset ?? 8))
-	// 卡片模式的圆角（px）：0=用样式类的主圆角
+	// 卡片模式传进来的顶部圆角（px）：0=没传
 	const cardRadius = computed<number>(() => Math.max(0, props.radius ?? 0))
 	// 卡片模式的底部圆角：贴合屏幕圆角（屏幕圆角 − 边距），取不到时用 radius-bottom 兜底，再取不到用全局兜底
 	const cardRadiusBottom = computed<number>(() => fitRadiusOf(getDeviceModel(), cardInset.value, props.radiusBottom ?? 0) ?? 0)
+	// 卡片顶角的生效值：传了用传的；没传与底角对齐，底角超过上限时取上限
+	const cardRadiusTop = computed<number>(() => cardRadius.value > 0 ? cardRadius.value : Math.min(cardRadiusBottom.value, CARD_TOP_MAX))
 	// 卡片四角有原生连续曲率：只有 App 端有
 	let nativeCorner = false
 	// #ifdef APP-IOS || APP-ANDROID
@@ -149,7 +154,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		peek,
 		isCard,
 		cardInset,
-		cardRadius,
+		cardRadiusTop,
 		cardRadiusBottom,
 		nativeCorner,
 		showHandle,

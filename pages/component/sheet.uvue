@@ -76,8 +76,8 @@
 		</app-card>
 
 		<app-card class="demo-card" title="卡片模式（mode=card）">
-			<text class="demo-label">面板左右与底部与页面边缘留出边界（inset，默认 8px）；顶部圆角 radius（缺省主圆角），底角贴合屏幕圆角，取不到屏幕圆角时用 radius-bottom 兜底、再取全局兜底。可与 height、auto-height 组合</text>
-			<text class="demo-label">顶部圆角 {{ radiusTop }}（iOS/安卓 是连续曲率，过渡段比同值圆弧长，同样数值看着更圆）</text>
+			<text class="demo-label">面板左右与底部与页面边缘留出边界（inset，默认 8px）；顶部圆角 radius 不传时与底角对齐、最大 32；底角贴合屏幕圆角，取不到屏幕圆角时用 radius-bottom 兜底、再取全局兜底。可与 height、auto-height 组合</text>
+			<text class="demo-label">顶部圆角 {{ radiusTopNum > 0 ? radiusTop : '默认' }}（iOS/安卓 是连续曲率，过渡段比同值圆弧长，同样数值看着更圆）</text>
 			<view class="demo-row">
 				<app-segmented v-model="radiusTop" :options="RADIUS_TOPS" size="small" />
 			</view>
@@ -219,6 +219,8 @@
 	// 卡片顶部圆角。连续曲率过渡段比同值圆弧长、同值看着更圆
 	const radiusTop = ref<string>('38')
 	const RADIUS_TOPS : { label : string, value : string }[] = [
+		{ label: '默认', value: '0' },
+		{ label: '16', value: '16' },
 		{ label: '24', value: '24' },
 		{ label: '28', value: '28' },
 		{ label: '32', value: '32' },

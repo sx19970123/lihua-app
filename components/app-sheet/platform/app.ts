@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import type { SheetHandles, SheetPlatform } from '../sheet-platform'
 import { domElementById } from '@/utils/dom'
-import { STD_RADIUS } from '@/utils/tokens-std'
 
 export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	// 面板与淡入层的元素引用（Web 不用，按 id 取）
@@ -42,11 +41,11 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		const style : any = { top: h.panelTop.value + 'px', height: (h.panelH.value + h.reserve.value) + 'px' }
 		if (h.isCard.value) {
 			// 卡片模式：左右边界距进载体，底边距已折进 panelTop。有原生连续曲率的端四角由原生成形，不写圆角；
-			// 其余端写样式表圆角：顶部没给取主圆角，底部是贴合屏幕圆角后的值
+			// 其余端写样式表圆角：顶部取顶角生效值，底部是贴合屏幕圆角后的值
 			style.left = h.cardInset.value + 'px'
 			style.right = h.cardInset.value + 'px'
-			if (!h.nativeCorner && (h.cardRadius.value > 0 || h.cardRadiusBottom.value > 0)) {
-				const t = h.cardRadius.value > 0 ? h.cardRadius.value : STD_RADIUS
+			if (!h.nativeCorner && (h.cardRadiusTop.value > 0 || h.cardRadiusBottom.value > 0)) {
+				const t = h.cardRadiusTop.value
 				const b = h.cardRadiusBottom.value
 				style.borderRadius = t + 'px ' + t + 'px ' + b + 'px ' + b + 'px'
 			}
