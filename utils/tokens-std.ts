@@ -18,7 +18,7 @@ export const STD_TREE_EMPTY_HEIGHT = STD_LEADING_SM + STD_TREE_EMPTY_PAD_Y * 2
 export const STD_MASK_ALPHA = 0.5
 
 // 主圆角（与 --std-radius 同值；消费：贴屏卡片读不到屏幕圆角时的兜底半径）
-export const STD_RADIUS = 12
+export const STD_RADIUS = 16
 
 // 主色/文本主色亮暗双值（JS 侧消费=内置 loading 不支持 CSS 变量）
 export const STD_PRIMARY = '#3b82f6'
