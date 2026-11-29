@@ -1,0 +1,33 @@
+import { HasNativeCorner, ApplyCorner, ClearCorner, ApplyCornerOptions, CornerCurve } from '../interface.uts'
+import ViewGroup from 'android.view.ViewGroup'
+import { CornerMask } from 'uts.sdk.modules.lihuaCorner'
+
+export const hasNativeCorner : HasNativeCorner = function () : boolean {
+	return true
+}
+
+// 取元素的原生视图：渲染后才建出来，没取到返回 null
+function nativeViewOf(elementId : string) : ViewGroup | null {
+	return uni.getElementById(elementId)?.getAndroidView<ViewGroup>()
+}
+
+// 曲率配置拆成基础类型交给 CornerMask：半径解析、读系统圆角与路径都在那边
+export const applyCorner : ApplyCorner = function (options : ApplyCornerOptions) : boolean {
+	const view = nativeViewOf(options.elementId)
+	if (view == null) {
+		return false
+	}
+	// 可选字段读取后是可空值
+	const curve : CornerCurve | null = options.curve ?? null
+	const direct = curve?.curve
+	return CornerMask.applyKotlin(view!, options.radii.top, options.radii.bottom,
+		direct?.radius ?? null, direct?.radiusBottom ?? null, direct != null,
+		curve?.fit == true, curve?.screenRadius ?? null, curve?.edgeGap ?? null)
+}
+
+export const clearCorner : ClearCorner = function (elementId : string) : void {
+	const view = nativeViewOf(elementId)
+	if (view != null) {
+		CornerMask.clearKotlin(view!)
+	}
+}

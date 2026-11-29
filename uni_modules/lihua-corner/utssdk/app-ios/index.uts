@@ -1,0 +1,207 @@
+import { HasNativeCorner, ApplyCorner, ClearCorner, CornerRadii, CornerCurve, ApplyCornerOptions } from '../interface.uts'
+import { UIView, UIBezierPath, CAShapeLayer } from 'UIKit'
+import { CGPoint, CGRect } from 'CoreFoundation'
+import { DispatchQueue } from 'Dispatch'
+
+// Apple 连续曲率圆角的真实形状（CALayer.cornerCurve = .continuous 同源）：每个角由三段三次贝塞尔组成，
+// 控制点按半径归一化，从本机系统路径导出；曲线随半径纯缩放，一套常数适用于任意半径。
+// 局部坐标：角点为原点，u=沿水平边离角点的距离/R，v=沿竖直边离角点的距离/R。
+// 路径从竖直边上的起弯点 (0, EXPANSION) 出发，三段贝塞尔，终点在水平边上的 (EXPANSION, 0)
+// 直边在离角点 EXPANSION × r 处起弯
+const EXPANSION = 1.528665 as Double
+// 三段贝塞尔的 9 个点（c1、c2、终点各一组），按行进顺序
+const S1_C1U = 0.000000 as Double
+const S1_C1V = 1.088490 as Double
+const S1_C2U = 0.000000 as Double
+const S1_C2V = 0.868407 as Double
+const S1_EU = 0.074911 as Double
+const S1_EV = 0.631494 as Double
+const S2_C1U = 0.169060 as Double
+const S2_C1V = 0.372824 as Double
+const S2_C2U = 0.372824 as Double
+const S2_C2V = 0.169060 as Double
+const S2_EU = 0.631494 as Double
+const S2_EV = 0.074911 as Double
+const S3_C1U = 0.868407 as Double
+const S3_C1V = 0.000000 as Double
+const S3_C2U = 1.088490 as Double
+const S3_C2V = 0.000000 as Double
+const S3_EU = 1.528665 as Double
+const S3_EV = 0.000000 as Double
+// 直角坐标运算的常量
+const ZERO = 0.0 as Double
+const HALF = 2.0 as Double
+const ONE = 1.0 as Double
+
+// 三个 Double 取最小
+function min3(a : Double, b : Double, c : Double) : Double {
+	let m = a
+	if (b < m) {
+		m = b
+	}
+	if (c < m) {
+		m = c
+	}
+	return m
+}
+
+// 一个角的连续曲率曲线，正向：路径当前点在竖直边上的起弯点 (V 方向 EXPANSION×r 处)，三段贝塞尔，
+// 终点落在水平边上的 (U 方向 EXPANSION×r 处)。控制点与系统路径逐一对应。
+// U=从角点沿水平边指向相邻角的单位方向，V=从角点沿竖直边指向相邻角的单位方向；角点 (cx,cy) 为原点；r 为半径
+function corner(p : UIBezierPath, ux : Double, uy : Double, vx : Double, vy : Double, cx : Double, cy : Double, r : Double) {
+	if (r <= ZERO) {
+		return
+	}
+	const pt = (u : Double, v : Double) : CGPoint => {
+		return new CGPoint(x = cx + ux * u * r + vx * v * r, y = cy + uy * u * r + vy * v * r)
+	}
+	p.addCurve(to = pt(S1_EU, S1_EV), controlPoint1 = pt(S1_C1U, S1_C1V), controlPoint2 = pt(S1_C2U, S1_C2V))
+	p.addCurve(to = pt(S2_EU, S2_EV), controlPoint1 = pt(S2_C1U, S2_C1V), controlPoint2 = pt(S2_C2U, S2_C2V))
+	p.addCurve(to = pt(S3_EU, S3_EV), controlPoint1 = pt(S3_C1U, S3_C1V), controlPoint2 = pt(S3_C2U, S3_C2V))
+}
+
+// 反向：路径当前点在水平边上的起弯点 (U 方向 EXPANSION×r 处)，三段贝塞尔倒序走（每段控制点互换），
+// 终点落在竖直边上的 (V 方向 EXPANSION×r 处)
+function cornerRev(p : UIBezierPath, ux : Double, uy : Double, vx : Double, vy : Double, cx : Double, cy : Double, r : Double) {
+	if (r <= ZERO) {
+		return
+	}
+	const pt = (u : Double, v : Double) : CGPoint => {
+		return new CGPoint(x = cx + ux * u * r + vx * v * r, y = cy + uy * u * r + vy * v * r)
+	}
+	p.addCurve(to = pt(S2_EU, S2_EV), controlPoint1 = pt(S3_C2U, S3_C2V), controlPoint2 = pt(S3_C1U, S3_C1V))
+	p.addCurve(to = pt(S1_EU, S1_EV), controlPoint1 = pt(S2_C2U, S2_C2V), controlPoint2 = pt(S2_C1U, S2_C1V))
+	p.addCurve(to = pt(ZERO, EXPANSION), controlPoint1 = pt(S1_C2U, S1_C2V), controlPoint2 = pt(S1_C1U, S1_C1V))
+}
+
+// 连续曲率矩形路径，行进顺序与系统 RoundedRectangle(style: .continuous) 一致：从右边中点起，逆时针一圈。
+// 四个角按行进方向交替走正向、反向：右下正向、左下反向、左上正向、右上反向。
+// 直边在距角点 EXPANSION×r 处起弯
+function shapePath(w : Double, h : Double, top : Double, bottom : Double) : UIBezierPath {
+	// 过渡段不得超过相邻直边的一半，否则相邻角的过渡段会重叠
+	const limitW = w / HALF / EXPANSION
+	const limitH = h / HALF / EXPANSION
+	const tl = min3(top, limitW, limitH)
+	const bl = min3(bottom, limitW, limitH)
+	const a = tl * EXPANSION
+	const b = bl * EXPANSION
+	const p = new UIBezierPath()
+	// 右边：从中点向下走到右下角的起弯点
+	p.move(to = new CGPoint(x = w, y = h / HALF))
+	p.addLine(to = new CGPoint(x = w, y = h - b))
+	// 右下角（正向）：竖直边 V 向上，水平边 U 向左
+	corner(p, -ONE, ZERO, ZERO, -ONE, w, h, bl)
+	// 底边：向左走到左下角的起弯点
+	p.addLine(to = new CGPoint(x = b, y = h))
+	// 左下角（反向）：水平边 U 向右，竖直边 V 向上
+	cornerRev(p, ONE, ZERO, ZERO, -ONE, ZERO, h, bl)
+	// 左边：向上走到左上角的起弯点
+	p.addLine(to = new CGPoint(x = ZERO, y = a))
+	// 左上角（正向）：竖直边 V 向下，水平边 U 向右
+	corner(p, ONE, ZERO, ZERO, ONE, ZERO, ZERO, tl)
+	// 顶边：向右走到右上角的起弯点
+	p.addLine(to = new CGPoint(x = w - a, y = ZERO))
+	// 右上角（反向）：水平边 U 向左，竖直边 V 向下
+	cornerRev(p, -ONE, ZERO, ZERO, ONE, w, ZERO, tl)
+	// 闭合回到起点（右边中点）
+	p.close()
+	return p
+}
+
+// 解析后的半径（Double，已过类型边界）
+type Resolved = { top : Double, bottom : Double }
+
+// 按配置解析半径:直接指定的参数 > 贴屏的屏幕圆角 > 面板圆角。曲线恒为 Apple 连续曲率，无强度可调
+function resolve(curve : CornerCurve | null, radii : CornerRadii) : Resolved {
+	// 面板圆角是基准半径
+	const top = radii.top.toDouble()
+	const bottom = radii.bottom.toDouble()
+	if (curve == null) {
+		return { top: top, bottom: bottom }
+	}
+	// 直接指定的半径:顶角、底角各可省略，省略的取面板圆角
+	const p = curve.curve
+	if (p != null) {
+		const pt = p.radius
+		const pb = p.radiusBottom
+		const rt = pt == null ? top : pt.toDouble()
+		// 底角没单独给时同顶角
+		const rb = pb == null ? rt : pb.toDouble()
+		return { top: rt, bottom: rb }
+	}
+	// 贴屏:只有底角贴着屏幕边缘,底角 = 调用方给的屏幕圆角 − 边距;顶角在屏幕中间,保持面板圆角
+	const sr = curve.screenRadius
+	const gap = curve.edgeGap
+	if (curve.fit == true && sr != null) {
+		const r = sr.toDouble() - (gap == null ? ZERO : gap.toDouble())
+		if (r > ZERO) {
+			return { top: top, bottom: r }
+		}
+	}
+	return { top: top, bottom: bottom }
+}
+
+// 按几何重设遮罩层
+function fitMask(mask : CAShapeLayer, width : number, height : number, resolved : Resolved) {
+	const w = width.toDouble()
+	const h = height.toDouble()
+	mask.frame = new CGRect(x = ZERO, y = ZERO, width = w, height = h)
+	mask.path = shapePath(w, h, resolved.top, resolved.bottom).cgPath
+}
+
+// 本插件设的遮罩层的名字：用来认出「这个遮罩是自己设的」，只摘自己的
+const MASK_NAME = 'lihua-corner'
+
+export const hasNativeCorner : HasNativeCorner = function () : boolean {
+	return true
+}
+
+// 取元素的原生视图上本插件设的遮罩层；没有则返回 null
+function ownMask(view : UIView) : CAShapeLayer | null {
+	const mask = view.layer.mask
+	if (mask != null && mask!.name == MASK_NAME) {
+		return mask as CAShapeLayer
+	}
+	return null
+}
+
+export const applyCorner : ApplyCorner = function (options : ApplyCornerOptions) : boolean {
+	const element = uni.getElementById(options.elementId)
+	if (element == null) {
+		return false
+	}
+	const view = element.getIOSView()
+	if (view == null) {
+		return false
+	}
+	// 可选字段读取后是可空值，交给 resolve 判空
+	const curve : CornerCurve | null = options.curve ?? null
+	const resolved = resolve(curve, options.radii)
+	// 涉及 UI 的操作须在主线程执行
+	DispatchQueue.main.async(execute = () : void => {
+		let mask = ownMask(view!)
+		if (mask == null) {
+			mask = new CAShapeLayer()
+			mask!.name = MASK_NAME
+			view!.layer.mask = mask!
+		}
+		fitMask(mask!, options.width, options.height, resolved)
+	})
+	return true
+}
+
+export const clearCorner : ClearCorner = function (elementId : string) : void {
+	const element = uni.getElementById(elementId)
+	if (element == null) {
+		return
+	}
+	const view = element.getIOSView()
+	if (view == null) {
+		return
+	}
+	DispatchQueue.main.async(execute = () : void => {
+		if (ownMask(view!) != null) {
+			view!.layer.mask = null
+		}
+	})
+}

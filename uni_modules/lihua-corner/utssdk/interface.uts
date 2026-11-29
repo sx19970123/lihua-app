@@ -1,0 +1,62 @@
+/**
+ * 连续曲率面板的圆角参数（逻辑 px）：radius=顶部两角，radiusBottom=底部两角（缺省同顶部）
+ */
+export type CornerRadii = { top : number, bottom : number }
+
+/**
+ * 曲率参数（与平台无关的纯几何量）
+ * - strength：平滑强度（预留）。iOS 的曲线恒为 Apple 系统连续曲率，此字段当前不生效
+ * - radius：曲率的基准半径（px）；不传=取面板圆角
+ * - radiusBottom：底部两角的基准半径（px）；不传=同 radius，再不传取面板圆角。贴屏面板用它单独给底角
+ */
+export type CornerCurveParams = {
+	strength ?: number
+	radius ?: number
+	radiusBottom ?: number
+}
+
+/**
+ * 曲率配置：不传=用内置默认曲率。按下面的优先级取值
+ * - curve：直接指定的曲率参数，最高优先
+ * - fit：贴合屏幕圆角（只给需要贴屏的面板用，如卡片抽屉），底角 = 屏幕圆角 − edgeGap。iOS 由调用方按字典把屏幕圆角填进 screenRadius；
+ *   安卓由插件读系统圆角，读不到时退回 screenRadius，再退回面板圆角
+ * - 都没给：默认曲率
+ */
+export type CornerCurve = {
+	curve ?: CornerCurveParams
+	fit ?: boolean
+	screenRadius ?: number
+	// 面板离屏幕边缘的边距（px）：fit 时底角 = 屏幕圆角 − edgeGap，缺省 0
+	edgeGap ?: number
+}
+
+/**
+ * 设连续曲率裁切的参数
+ * - elementId：元素 id，按它取原生视图
+ * - width / height：视图尺寸（逻辑 px），变化后重新调用
+ * - radii：面板圆角
+ * - curve：曲率配置，可选
+ */
+export type ApplyCornerOptions = {
+	elementId : string
+	width : number
+	height : number
+	radii : CornerRadii
+	curve ?: CornerCurve | null
+}
+
+/**
+ * 当前平台是否有原生连续曲率能力；false 时组件按样式表圆弧渲染
+ */
+export type HasNativeCorner = () => boolean
+
+/**
+ * 给元素的原生视图设连续曲率裁切：画底色与细线的层随视图一起被裁；视图尺寸或圆角变化后再调一次即可。
+ * 返回是否取到原生视图
+ */
+export type ApplyCorner = (options : ApplyCornerOptions) => boolean
+
+/**
+ * 解除元素的连续曲率裁切（只摘本插件设的）；组件卸载时调
+ */
+export type ClearCorner = (elementId : string) => void

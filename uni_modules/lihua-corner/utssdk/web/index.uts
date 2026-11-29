@@ -1,0 +1,13 @@
+import { HasNativeCorner, ApplyCorner, ClearCorner, ApplyCornerOptions } from '../interface.uts'
+
+// 无原生连续曲率能力：组件按样式表圆弧渲染
+
+export const hasNativeCorner : HasNativeCorner = function () : boolean {
+	return false
+}
+
+export const applyCorner : ApplyCorner = function (_options : ApplyCornerOptions) : boolean {
+	return false
+}
+
+export const clearCorner : ClearCorner = function (_elementId : string) : void {}
