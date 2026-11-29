@@ -2,8 +2,8 @@
 	"name": "lihua-app",
 	"appid": "__UNI__78B419C",
 	"description": "",
-	"versionName": "1.0.6",
-	"versionCode": 106,
+	"versionName": "1.0.12",
+	"versionCode": 1012,
 	"uni-app-x": {
 		"vapor": true,
 		"styleIsolationVersion": "2",
