@@ -1,4 +1,4 @@
-import { HasNativeCorner, ApplyCorner, ClearCorner, CornerRadii, CornerCurve, ApplyCornerOptions } from '../interface.uts'
+import { HasNativeCorner, ApplyCorner, ClearCorner, CornerRadii, CornerCurve, ApplyCornerOptions, ReadScreenRadius, ScreenCornerInfo } from '../interface.uts'
 import { UIView, UIBezierPath, CAShapeLayer } from 'UIKit'
 import { CGPoint, CGRect } from 'CoreFoundation'
 import { DispatchQueue } from 'Dispatch'
@@ -129,14 +129,11 @@ function resolve(curve : CornerCurve | null, radii : CornerRadii) : Resolved {
 		const rb = pb == null ? rt : pb.toDouble()
 		return { top: rt, bottom: rb }
 	}
-	// 贴屏:只有底角贴着屏幕边缘,底角 = 调用方给的屏幕圆角 − 边距;顶角在屏幕中间,保持面板圆角
+	// 贴屏:只有底角贴着屏幕边缘,用调用方给的屏幕圆角;顶角在屏幕中间,保持面板圆角
 	const sr = curve.screenRadius
-	const gap = curve.edgeGap
 	if (curve.fit == true && sr != null) {
-		const r = sr.toDouble() - (gap == null ? ZERO : gap.toDouble())
-		if (r > ZERO) {
-			return { top: top, bottom: r }
-		}
+		const r = sr.toDouble()
+		return { top: top, bottom: r }
 	}
 	return { top: top, bottom: bottom }
 }
@@ -204,4 +201,13 @@ export const clearCorner : ClearCorner = function (elementId : string) : void {
 			view!.layer.mask = null
 		}
 	})
+}
+
+// iOS 没有公开接口读屏幕圆角
+export const readScreenRadius : ReadScreenRadius = function () : number {
+	return 0
+}
+
+export const screenCornerInfo : ScreenCornerInfo = function () : string {
+	return ''
 }

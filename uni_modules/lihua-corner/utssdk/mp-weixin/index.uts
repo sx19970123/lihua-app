@@ -1,4 +1,4 @@
-import { HasNativeCorner, ApplyCorner, ClearCorner, ApplyCornerOptions } from '../interface.uts'
+import { HasNativeCorner, ApplyCorner, ClearCorner, ApplyCornerOptions, ReadScreenRadius, ScreenCornerInfo } from '../interface.uts'
 
 // 无原生连续曲率能力：组件按样式表圆弧渲染
 
@@ -11,3 +11,11 @@ export const applyCorner : ApplyCorner = function (_options : ApplyCornerOptions
 }
 
 export const clearCorner : ClearCorner = function (_elementId : string) : void {}
+
+export const screenCornerInfo : ScreenCornerInfo = function () : string {
+	return ''
+}
+
+export const readScreenRadius : ReadScreenRadius = function () : number {
+	return 0
+}

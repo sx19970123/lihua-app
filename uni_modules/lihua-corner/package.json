@@ -2,7 +2,7 @@
 	"id": "lihua-corner",
 	"displayName": "lihua 连续曲率圆角",
 	"version": "1.0.0",
-	"description": "连续曲率圆角背景层：把 native-view 绑定成画连续曲率底色/细线/投影的原生画布，供大圆角面板组件调用",
+	"description": "面板圆角：iOS 给面板原生视图设连续曲率遮罩；安卓读系统登记的屏幕圆角半径；供贴屏面板组件（如卡片抽屉）调用",
 	"keywords": [
 		"corner",
 		"squircle",

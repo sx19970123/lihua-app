@@ -1,22 +1,14 @@
 package uts.sdk.modules.lihuaCorner
 
+import android.content.Context
 import android.graphics.Canvas
-import android.graphics.ColorFilter
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PixelFormat
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.Rect
 import android.graphics.drawable.Drawable
-import android.os.Build
-import android.util.Log
-import android.view.RoundedCorner
 import android.view.View
+import io.dcloud.uts.UTSAndroid
 
-/**
- * 连续曲率圆角的形状与半径解析（纯数值）
- */
 object CornerShape {
 
     // 直边在离角点 EXPANSION × r 处起弯
@@ -40,28 +32,19 @@ object CornerShape {
     }
 
     /**
-     * 解析顶部、底部两角的半径，返回 [顶, 底]：直接指定的参数 > 贴屏的屏幕圆角（只给底角，= 屏幕圆角 − edgeGap） > 面板圆角。
-     * systemRadius 为读到的屏幕圆角，读不到传 0
+     * 解析顶部、底部两角的半径，返回 [顶, 底]：直接指定的参数 > 面板圆角。
+     * 贴屏的底角半径由调用方算好后放进直接指定的参数
      */
     fun resolve(
         panelTop: Double, panelBottom: Double,
-        curveTop: Double?, curveBottom: Double?, hasCurve: Boolean,
-        fit: Boolean, screenRadius: Double?, edgeGap: Double?, systemRadius: Double
+        curveTop: Double?, curveBottom: Double?, hasCurve: Boolean
     ): DoubleArray {
-        if (hasCurve) {
-            // 底角没单独给时同顶角
-            val top = curveTop ?: panelTop
-            return doubleArrayOf(top, curveBottom ?: top)
+        if (!hasCurve) {
+            return doubleArrayOf(panelTop, panelBottom)
         }
-        if (fit) {
-            // 读不到系统圆角时用调用方给的屏幕圆角
-            val screen = if (systemRadius > 0) systemRadius else (screenRadius ?: 0.0)
-            val bottom = screen - (edgeGap ?: 0.0)
-            if (bottom > 0) {
-                return doubleArrayOf(panelTop, bottom)
-            }
-        }
-        return doubleArrayOf(panelTop, panelBottom)
+        // 底角没单独给时同顶角
+        val top = curveTop ?: panelTop
+        return doubleArrayOf(top, curveBottom ?: top)
     }
 
     /**
@@ -144,157 +127,106 @@ private class PathSink(private val path: Path) : CornerShape.Sink {
     override fun close() = path.close()
 }
 
+
 /**
- * 前景遮罩：以 DST_IN 画连续曲率矩形，矩形之外的内容被擦成透明；半径为逻辑 px
+ * 连续曲率底色层：在自身边界内画连续曲率矩形，角外透明；半径为逻辑 px
  */
-private class MaskDrawable(topRadius: Double, bottomRadius: Double, private val density: Float) : Drawable() {
+class CornerLayerView(context: Context) : View(context) {
     private val path = Path()
     private val paint = Paint().apply {
         isAntiAlias = true
-        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        color = Color.WHITE
     }
-    private var topRadius = topRadius
-    private var bottomRadius = bottomRadius
+    private var topRadius = 0.0
+    private var bottomRadius = 0.0
     // 边界为空时没有路径，不画
     private var hasPath = false
 
-    init {
-        rebuild()
-    }
+    // 形状只由 onDraw 决定：外部设的背景不画，否则会盖成直角矩形
+    @Deprecated("Deprecated in Java")
+    override fun setBackgroundDrawable(background: Drawable?) {}
 
-    // 改两角的半径
-    fun set(topRadius: Double, bottomRadius: Double) {
+    override fun setBackground(background: Drawable?) {}
+
+    // 设两角的半径（逻辑 px）与底色；重新布局一次，让引擎照新尺寸状态重画这一层
+    fun set(topRadius: Double, bottomRadius: Double, color: Int) {
         this.topRadius = topRadius
         this.bottomRadius = bottomRadius
+        paint.color = color
         rebuild()
-        invalidateSelf()
+        requestLayout()
+        invalidate()
     }
 
-    override fun onBoundsChange(bounds: Rect) {
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
         rebuild()
     }
 
     // 按当前半径与边界重算路径
     private fun rebuild() {
         path.reset()
-        val b = bounds
-        hasPath = !b.isEmpty
+        hasPath = width > 0 && height > 0
         if (hasPath) {
+            val density = resources.displayMetrics.density.toDouble()
             CornerShape.outline(
-                PathSink(path), b.width().toDouble(), b.height().toDouble(),
+                PathSink(path), width.toDouble(), height.toDouble(),
                 topRadius * density, bottomRadius * density
             )
         }
     }
 
-    override fun draw(canvas: Canvas) {
+    override fun onDraw(canvas: Canvas) {
         if (hasPath) {
             canvas.drawPath(path, paint)
         }
     }
-
-    override fun setAlpha(alpha: Int) {
-        paint.alpha = alpha
-    }
-
-    override fun setColorFilter(colorFilter: ColorFilter?) {
-        paint.colorFilter = colorFilter
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity(): Int = PixelFormat.TRANSPARENT
 }
 
 /**
- * 连续曲率裁切：元素原生视图的前景遮罩，底色、细线与内容一起被裁
+ * 连续曲率底色层：把一个 native-view 元素绑成自绘连续曲率底色的原生 View，调用方把它垫在面板内容下面
  */
-object CornerMask {
-
-    private const val TAG = "lihua-corner"
-
-    // 屏幕圆角的四个位置
-    private val CORNER_POSITIONS = intArrayOf(
-        RoundedCorner.POSITION_TOP_LEFT, RoundedCorner.POSITION_TOP_RIGHT,
-        RoundedCorner.POSITION_BOTTOM_LEFT, RoundedCorner.POSITION_BOTTOM_RIGHT
-    )
+object CornerLayer {
 
     /**
-     * 给元素的原生视图设连续曲率裁切，在主线程执行；视图尺寸变化后遮罩跟着重算。
+     * 给底色层设形状与颜色；第一次调用时创建原生 View，经 bind 交给调用方绑定。在主线程执行。
+     * bound：元素上已绑定的原生 View，没有传 null；
      * radiusTop、radiusBottom：面板圆角；curveTop、curveBottom：直接指定的顶角、底角半径，hasCurve 为 false 时忽略；
-     * fit：底角贴合屏幕圆角；screenRadius：读不到系统圆角时的退路；edgeGap：面板离屏幕边缘的边距。长度都是逻辑 px
+     * color：底色（#RRGGBB 或 #AARRGGBB）。长度都是逻辑 px
      */
     fun applyKotlin(
-        view: View, radiusTop: Number, radiusBottom: Number,
+        bound: View?, radiusTop: Number, radiusBottom: Number,
         curveTop: Number?, curveBottom: Number?, hasCurve: Boolean,
-        fit: Boolean, screenRadius: Number?, edgeGap: Number?
+        color: String?, bind: (View) -> Unit
     ): Boolean {
+        val activity = UTSAndroid.getUniActivity()
+        if (activity == null) {
+            return false
+        }
         val panelTop = radiusTop.toDouble()
         val panelBottom = radiusBottom.toDouble()
         val cTop = curveTop?.toDouble()
         val cBottom = curveBottom?.toDouble()
-        val fallback = screenRadius?.toDouble()
-        val gap = edgeGap?.toDouble()
-        view.post {
-            val density = view.resources.displayMetrics.density
-            val physical = readScreenRadius(view)
-            val system = if (physical > 0) physical / density.toDouble() else 0.0
-            val radii = CornerShape.resolve(
-                panelTop, panelBottom, cTop, cBottom, hasCurve, fit, fallback, gap, system
-            )
-            logRadii(radii, fit, physical, fallback, gap, density)
-            val current = view.foreground
-            if (current is MaskDrawable) {
-                current.set(radii[0], radii[1])
-            } else {
-                view.setForeground(MaskDrawable(radii[0], radii[1], density))
+        activity.runOnUiThread {
+            val view = if (bound is CornerLayerView) bound else CornerLayerView(activity)
+            val radii = CornerShape.resolve(panelTop, panelBottom, cTop, cBottom, hasCurve)
+            view.set(radii[0], radii[1], parseColor(color))
+            if (bound !is CornerLayerView) {
+                bind(view)
             }
-            // 视图连同子元素画进硬件层，遮罩擦掉的地方才是透明
-            view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         }
         return true
     }
 
-    /**
-     * 解除视图的连续曲率裁切（只摘本插件设的），在主线程执行
-     */
-    fun clearKotlin(view: View) {
-        view.post {
-            if (view.foreground is MaskDrawable) {
-                view.setForeground(null)
-                view.setLayerType(View.LAYER_TYPE_NONE, null)
-            }
+    // 解析底色；没给或格式不对用白色
+    private fun parseColor(color: String?): Int {
+        if (color == null) {
+            return Color.WHITE
         }
-    }
-
-    // 读屏幕物理圆角半径（px）：根视图的窗口 insets 里四个角取最大；系统不支持（Android 12 以下）或读不到返回 0
-    private fun readScreenRadius(view: View): Int {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return 0
-        }
-        val insets = view.rootView.rootWindowInsets ?: return 0
-        var max = 0
-        for (position in CORNER_POSITIONS) {
-            val radius = insets.getRoundedCorner(position)?.radius ?: continue
-            if (radius > max) {
-                max = radius
-            }
-        }
-        return max
-    }
-
-    // 设遮罩时打一行日志，真机上对照用
-    private fun logRadii(radii: DoubleArray, fit: Boolean, physical: Int, fallback: Double?, gap: Double?, density: Float) {
-        if (!fit) {
-            Log.i(TAG, "radius top=${radii[0]} bottom=${radii[1]}")
-            return
-        }
-        val gapText = gap ?: 0.0
-        if (physical > 0) {
-            Log.i(TAG, "fit radius = ${radii[1]} (screen ${physical}px / density $density - edgeGap $gapText)")
-        } else if (fallback != null) {
-            Log.i(TAG, "fit radius = ${radii[1]} (system radius unavailable on API ${Build.VERSION.SDK_INT}, screenRadius $fallback - edgeGap $gapText)")
-        } else {
-            Log.i(TAG, "fit radius = ${radii[1]} (system radius unavailable on API ${Build.VERSION.SDK_INT}, fallback panel radius)")
+        return try {
+            Color.parseColor(color)
+        } catch (e: Exception) {
+            Color.WHITE
         }
     }
 }
