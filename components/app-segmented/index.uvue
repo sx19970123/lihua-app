@@ -219,8 +219,13 @@
 		padding-bottom: var(--std-control-pad-y-lg);
 	}
 
-	/* 文本档同 app-input：small 走修饰类 */
+	/* 文本档同 app-input：small 走修饰类；放不下时不换行，收缩后尾部省略 */
 	.app-segmented-label {
+		flex-shrink: 1;
+		min-width: 0px;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
 		font-size: var(--std-text-lg);
 		line-height: var(--std-leading-lg);
 		color: var(--std-secondary-color);
@@ -231,8 +236,9 @@
 		line-height: var(--std-leading-sm);
 	}
 
-	/* 图标槽：行盒钉为文字行高，防 uni-icons 默认行盒撑高段位 */
+	/* 图标槽：行盒钉为文字行高，防 uni-icons 默认行盒撑高段位；不参与收缩，省略的只给文字 */
 	.app-segmented-icon {
+		flex-shrink: 0;
 		flex-direction: row;
 		align-items: center;
 		height: var(--std-leading-lg);
