@@ -7,6 +7,7 @@ import type { SheetLayout } from './sheet-layout'
 import type { SheetMotion } from './sheet-motion'
 import type { SheetPlatform } from './sheet-platform'
 import { getUUID } from '@/utils/uuid'
+import { fitArcRadiusOf, getDeviceModel } from '@/utils/corner-curve'
 
 export type SheetProps = {
 	visible?: boolean
@@ -17,6 +18,12 @@ export type SheetProps = {
 	autoHeight?: boolean
 	peek?: boolean
 	head?: string
+	mode?: string
+	inset?: number
+	radius?: number
+	radiusBottom?: number
+	fit?: boolean
+	curve?: string
 }
 
 export type SheetEmit = {
@@ -46,13 +53,25 @@ export type SheetContext = {
 	canDrag : ComputedRef<boolean>
 	// 露头模式：关闭位露出头部
 	peek : ComputedRef<boolean>
+	// 卡片模式：面板左右与底部与页面边缘留边界、四角圆角
+	isCard : ComputedRef<boolean>
+	// 卡片模式的边界距（px）：面板左右与底部与页面边缘的距离
+	cardInset : ComputedRef<number>
+	// 卡片模式的圆角（px）：0=用样式类的主圆角
+	cardRadius : ComputedRef<number>
+	// 卡片模式的底部圆角（px）：缺省同顶部圆角
+	cardRadiusBottom : ComputedRef<number>
+	// 卡片底角贴合屏幕圆角（仅卡片模式）：连续曲率下 iOS 查机型表、安卓由插件读系统圆角
+	cardFit : ComputedRef<boolean>
+	// 卡片四角用普通圆弧（样式表圆角）而非连续曲率
+	cardCircular : ComputedRef<boolean>
 	// 头部形态：把手行 / 标题行是否显示
 	showHandle : ComputedRef<boolean>
 	showHeader : ComputedRef<boolean>
 	// 遮罩组件
 	maskEl : Ref<any>
 	// 面板几何（页面内容区坐标）：panelTop=面板顶；panelH=面板可见高度（关闭位的位移量）；
-	// 面板实际高度多出 reserve：向上越界时面板抬起，多出的这截从屏幕底补进来
+	// 面板实际高度多出 reserve：向上越界时面板抬起，多出的这截从屏幕底补进来；卡片模式的面板自身就是完整卡片，延长段为 0
 	panelTop : Ref<number>
 	panelH : Ref<number>
 	reserve : Ref<number>
@@ -100,6 +119,26 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	const canDrag = computed<boolean>(() => props.closable === true && props.draggable === true)
 	// 露头模式：关闭位露出头部
 	const peek = computed<boolean>(() => props.peek === true)
+	// 卡片模式：面板左右与底部与页面边缘留边界、四角圆角
+	const isCard = computed<boolean>(() => props.mode === 'card')
+	// 卡片模式的边界距（px）：面板左右与底部与页面边缘的距离，默认 8
+	const cardInset = computed<number>(() => Math.max(0, props.inset ?? 8))
+	// 卡片模式的圆角（px）：0=用样式类的主圆角
+	const cardRadius = computed<number>(() => Math.max(0, props.radius ?? 0))
+	// 卡片底角贴合屏幕圆角
+	const cardFit = computed<boolean>(() => props.fit === true && isCard.value)
+	// 卡片四角用普通圆弧
+	const cardCircular = computed<boolean>(() => props.curve === 'circular')
+	// 卡片模式的底部圆角（px）：缺省同顶部圆角；圆弧模式下开了贴合，取屏幕圆角减边距（与系统抽屉一致），机型没登记时仍取 radius-bottom
+	const cardRadiusBottom = computed<number>(() => {
+		if (cardFit.value && cardCircular.value) {
+			const r = fitArcRadiusOf(getDeviceModel(), cardInset.value)
+			if (r != null) {
+				return r
+			}
+		}
+		return Math.max(0, props.radiusBottom ?? props.radius ?? 0)
+	})
 	// 头部形态：把手行 / 标题行是否显示
 	const showHandle = computed<boolean>(() => props.head == 'handle' || props.head == 'both' || (props.head == null && peek.value))
 	const showHeader = computed<boolean>(() => props.head == 'header' || props.head == 'both' || (props.head == null && !peek.value))
@@ -113,13 +152,19 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		autoFit,
 		canDrag,
 		peek,
+		isCard,
+		cardInset,
+		cardRadius,
+		cardRadiusBottom,
+		cardFit,
+		cardCircular,
 		showHandle,
 		showHeader,
 		maskEl : ref<any>(null),
 		// 面板高度与位移的初值同为 1：挂载量过几何之前面板不显示
 		panelTop : ref<number>(0),
 		panelH : ref<number>(1),
-		reserve : computed<number>(() => OVER_MAX),
+		reserve : computed<number>(() => isCard.value ? 0 : OVER_MAX),
 		opened : ref<boolean>(false),
 		shown : ref<boolean>(false),
 		mounted : ref<boolean>(false),

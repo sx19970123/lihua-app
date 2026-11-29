@@ -10,6 +10,16 @@ export type SheetHandles = {
 	panelH : Ref<number>
 	// 面板底部延长段的高度（px）
 	reserve : Ref<number>
+	// 卡片模式：面板左右与底部与页面边缘留边界、四角圆角
+	isCard : ComputedRef<boolean>
+	// 卡片模式的边界距（px）：面板左右与底部与页面边缘的距离
+	cardInset : ComputedRef<number>
+	// 卡片模式的圆角（px）：0=用样式类的主圆角
+	cardRadius : ComputedRef<number>
+	// 卡片模式的底部圆角（px）：缺省同顶部圆角
+	cardRadiusBottom : ComputedRef<number>
+	// 卡片四角用普通圆弧（样式表圆角）而非连续曲率
+	cardCircular : ComputedRef<boolean>
 	// 淡入层是否在渲染
 	fading : Ref<boolean>
 	// 面板与淡入层的元素 id（同页多个抽屉互不相同）
@@ -21,6 +31,8 @@ export type SheetPlatform = {
 	// 模板用的两个样式载体：面板几何（安卓另带落点、小程序另带位移）、淡入层
 	panelStyle : ComputedRef<any>
 	fadeStyle : ComputedRef<any>
+	// 内容主体的样式载体：底部让出延长段
+	bodyStyle : ComputedRef<any>
 	// 面板与淡入层的元素引用，供模板绑定；不用模板 ref 的平台为 null
 	panelEl : Ref<any> | null
 	fadeEl : Ref<any> | null

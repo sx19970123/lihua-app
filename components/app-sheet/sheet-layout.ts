@@ -69,8 +69,8 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 		return true
 	}
 
-	// 关闭位的面板位移；全开的位移恒为 0
-	const yClosed = () : number => ctx.panelH.value - ctx.closedH
+	// 关闭位的面板位移；全开的位移恒为 0。卡片模式多退一个边界距：面板底边与屏幕底之间还留着边界距，须完全退到屏幕外
+	const yClosed = () : number => ctx.panelH.value - ctx.closedH + (ctx.isCard.value ? ctx.cardInset.value : 0)
 
 	// 量几何：top=面板顶让出的高度（导航栏或状态栏），areaH=可用高度；每次打开前调用
 	const measure = () => {
@@ -94,6 +94,10 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 		areaH = Math.max(1, win.windowHeight - top)
 		// #endif
 		insetTop = top
+		// 卡片模式：底部边界距吃掉同量的可用高度，面板底边停在边界距上方
+		if (ctx.isCard.value) {
+			areaH = Math.max(1, areaH - ctx.cardInset.value)
+		}
 		const h = ctx.props.height
 		// 自动高度先按内容区高度给临时几何：面板停在关闭位（屏幕外或只露头部），量定内容高度后再改
 		const ph = ctx.autoFit.value ? areaH : h == null || h <= 0 ? areaH : h <= 1 ? Math.round(areaH * h) : Math.min(h, areaH)

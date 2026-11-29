@@ -1,13 +1,16 @@
 <template>
-	<view class="page-padding sheet-demo-page">
+	<view class="page-padding" :class="peekAlive ? 'sheet-demo-page' : ''">
 		<app-card title="露头版（peek + 单档展开）">
-			<text class="demo-label">底部的抽屉关闭时露出头部，不收起。展开后直接停在 80%，松手承接速度、弹簧回位；往下拖收回。内容在顶部时下拉带动面板，不在顶部时滚内容</text>
+			<text class="demo-label">点「呼出」才挂载抽屉并从屏幕外滑入，关闭位露出头部不收起（收起后仍露头）。展开后直接停在 80%，松手承接速度、弹簧回位；往下拖收回。内容在顶部时下拉带动面板，不在顶部时滚内容</text>
 			<text class="demo-label">头部形态 head：把手 / 标题行 / 两者 / 无（切换后关闭位高度跟着变）</text>
 			<view class="demo-row">
 				<app-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
 			</view>
 			<view class="demo-row">
-				<button type="primary" @click="basicVisible = true">展开</button>
+				<button type="primary" @click="summonPeek">呼出</button>
+			</view>
+			<view class="demo-row">
+				<button @click="expandPeek">展开</button>
 			</view>
 			<view class="demo-row">
 				<button @click="basicVisible = false">收起</button>
@@ -72,6 +75,27 @@
 			</view>
 		</app-card>
 
+		<app-card class="demo-card" title="卡片模式（mode=card）">
+			<text class="demo-label">面板左右与底部与页面边缘留出边界（inset，默认 8px）；圆角上小下大：radius=顶部、radius-bottom=底部（缺省同顶部）。可与 height、auto-height 组合</text>
+			<text class="demo-label">顶部圆角 {{ radiusTop }} / 底部圆角 {{ radiusBottom }}（iOS/安卓 是连续曲率，过渡段比同值圆弧长，同样数值看着更圆）</text>
+			<view class="demo-row">
+				<app-segmented v-model="radiusTop" :options="RADIUS_TOPS" size="small" />
+			</view>
+			<view class="demo-row">
+				<app-segmented v-model="radiusBottom" :options="RADIUS_BOTTOMS" size="small" />
+			</view>
+			<view class="demo-row">
+				<app-segmented v-model="cardCurve" :options="CARD_CURVES" size="small" />
+			</view>
+			<view class="demo-row">
+				<app-checkbox v-model:checked="cardFit" label="fit（底角贴合屏幕圆角，忽略底部圆角档）" />
+			</view>
+			<text class="demo-value">{{ fitText }}</text>
+			<view class="demo-row">
+				<button @click="cardVisible = true">卡片（80%）</button>
+			</view>
+		</app-card>
+
 		<app-card class="demo-card" title="带输入框">
 			<text class="demo-label">输入框一个在内容顶部、一个在列表末尾：看键盘弹出后输入框是否被挡、列表能否滚到末尾的输入框</text>
 			<view class="demo-row">
@@ -80,8 +104,8 @@
 			<text class="demo-value">顶部 = {{ topText }} · 末尾 = {{ bottomText }}</text>
 		</app-card>
 
-		<!-- 抽屉一：露头版，内置滚动，关闭位露头、展开直接到 80%（唯一展开档） -->
-		<app-sheet v-model:visible="basicVisible" peek :head="headMode" title="筛选"
+		<!-- 抽屉一：露头版，呼出才挂载（挂载后面板自己滑入露头位）；内置滚动，关闭位露头、展开直接到 80%（唯一展开档） -->
+		<app-sheet v-if="peekAlive" v-model:visible="basicVisible" peek :head="headMode" title="筛选"
 			:height="0.8" :closable="closable" :draggable="draggable"
 			:close-on-content-drag="closeOnContentDrag"
 			@open="openCount++" @close="closeCount++">
@@ -160,7 +184,13 @@
 
 		<!-- 抽屉十：自动高度（内容超过页面内容区时封顶滚动） -->
 		<app-sheet v-model:visible="autoLongVisible" auto-height title="自动高度（滚动）">
-			<app-list-item v-for="i in 30" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+			<app-list-item v-for="i in 30" :key="i" :divider="i > 1" :title="'列表项 ' + i" />
+		</app-sheet>
+
+		<!-- 抽屉十一：卡片模式（圆角取分段器当前档，顶部/底部分开） -->
+		<app-sheet v-model:visible="cardVisible" mode="card" :height="0.8" title="卡片" :fit="cardFit" :curve="cardCurve"
+			:radius="radiusTopNum" :radius-bottom="radiusBottomNum">
+			<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
 		</app-sheet>
 	</view>
 </template>
@@ -172,8 +202,11 @@
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import AppSheet from '@/components/app-sheet/index.uvue'
+	import { cornerCurveOf, fitArcRadiusOf, getDeviceModel } from '@/utils/corner-curve'
 
 	const basicVisible = ref<boolean>(false)
+	// 露头抽屉不随页面挂载：首次呼出才创建，挂载后面板自己滑入露头位
+	const peekAlive = ref<boolean>(false)
 	// 露头版头部形态
 	const headMode = ref<string>('handle')
 	const HEAD_MODES : { label : string, value : string }[] = [
@@ -192,6 +225,54 @@
 	const autoVisible = ref<boolean>(false)
 	const autoLongVisible = ref<boolean>(false)
 	const autoRows = ref<number>(2)
+	const cardVisible = ref<boolean>(false)
+	// 卡片圆角：顶部/底部分开调。圆弧默认取 38/54（系统抽屉实测：顶 ≈37.5、底 = 屏幕圆角 − 边距）；
+	// 连续曲率过渡段比同值圆弧长、同值看着更圆，合适值约 24/44
+	const radiusTop = ref<string>('38')
+	const radiusBottom = ref<string>('54')
+	const RADIUS_TOPS : { label : string, value : string }[] = [
+		{ label: '24', value: '24' },
+		{ label: '28', value: '28' },
+		{ label: '32', value: '32' },
+		{ label: '38', value: '38' },
+		{ label: '44', value: '44' },
+	]
+	const RADIUS_BOTTOMS : { label : string, value : string }[] = [
+		{ label: '40', value: '40' },
+		{ label: '44', value: '44' },
+		{ label: '48', value: '48' },
+		{ label: '54', value: '54' },
+		{ label: '60', value: '60' },
+	]
+	const radiusTopNum = computed<number>(() => parseInt(radiusTop.value))
+	// 卡片底角是否贴合屏幕圆角
+	const cardFit = ref<boolean>(false)
+	// 卡片四角的曲线：continuous=连续曲率（iOS/安卓原生遮罩），circular=普通圆弧（与系统抽屉一致）
+	const cardCurve = ref<string>('circular')
+	const CARD_CURVES : { label : string, value : string }[] = [
+		{ label: '圆弧', value: 'circular' },
+		{ label: '连续曲率', value: 'continuous' },
+	]
+	// 贴合档换算结果，真机上对照用
+	const fitText = computed<string>(() => {
+		// #ifdef APP-ANDROID
+		if (cardCurve.value == 'circular') {
+			return '圆弧：安卓无机型表，fit 时取底部圆角档'
+		}
+		return '连续曲率：机型 ' + getDeviceModel() + ' → 插件读系统圆角 − 边距（Android 12+，读不到取面板圆角）'
+		// #endif
+		// #ifndef APP-ANDROID
+		const m = getDeviceModel()
+		if (cardCurve.value == 'circular') {
+			const r = fitArcRadiusOf(m, 8)
+			return '圆弧：机型 ' + m + ' → fit 底角 ' + (r == null ? '未登记' : r.toFixed(1)) + '（屏幕圆角 − 边距）'
+		}
+		const c = cornerCurveOf('fit', m, 8)
+		const rb = c?.curve?.radiusBottom
+		return '连续曲率：机型 ' + m + ' → fit 底角 ' + (rb == null ? '未登记' : rb.toFixed(1)) + '（屏幕圆角 − 边距，与系统同一条曲线）'
+		// #endif
+	})
+	const radiusBottomNum = computed<number>(() => parseInt(radiusBottom.value))
 	// 自动高度抽屉：增加行数后经它调 fit 重量
 	const autoSheet = ref<any>(null)
 	const closable = ref<boolean>(true)
@@ -207,6 +288,17 @@
 	const confirm = (close : () => void) => {
 		confirmCount.value++
 		close()
+	}
+
+	// 呼出露头抽屉：挂载后面板从屏幕外滑入露头位
+	const summonPeek = () => {
+		peekAlive.value = true
+	}
+
+	// 展开露头抽屉：未呼出时先呼出再直接展开
+	const expandPeek = () => {
+		peekAlive.value = true
+		basicVisible.value = true
 	}
 
 	// 自动高度抽屉增加一行：内容变化后等渲染完成再重量
@@ -234,7 +326,7 @@
 		flex: 1;
 	}
 
-	/* 露头抽屉常驻底部：页面底部留出它的头部高度 */
+	/* 呼出后的露头抽屉常驻底部：页面底部留出它的头部高度 */
 	.sheet-demo-page {
 		padding-bottom: 160px;
 	}

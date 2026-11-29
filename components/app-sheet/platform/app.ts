@@ -39,13 +39,35 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	}
 	const panelStyle = computed<any>(() => {
 		const style : any = { top: h.panelTop.value + 'px', height: (h.panelH.value + h.reserve.value) + 'px' }
+		if (h.isCard.value) {
+			// 卡片模式：左右边界距与圆角进载体，底边距已折进 panelTop；圆角上小下大，底部缺省同顶部。
+			// iOS/安卓连续曲率模式的四角由原生遮罩裁切，不写圆角（与遮罩取交集会削掉过渡段）；圆弧模式与其余端一样写圆角
+			style.left = h.cardInset.value + 'px'
+			style.right = h.cardInset.value + 'px'
+			// #ifdef APP-IOS || APP-ANDROID
+			const byCss = h.cardCircular.value
+			// #endif
+			// #ifndef APP-IOS || APP-ANDROID
+			const byCss = true
+			// #endif
+			if (byCss && h.cardRadius.value > 0) {
+				const t = h.cardRadius.value
+				const b = h.cardRadiusBottom.value
+				style.borderRadius = t + 'px ' + t + 'px ' + b + 'px ' + b + 'px'
+			}
+		}
 		// #ifdef APP-ANDROID
 		style.transform = 'translateY(' + landedY.value + 'px)'
 		// #endif
 		return style
 	})
+	// 内容主体：底部让出延长段
+	const bodyStyle = computed<any>(() => {
+		return { bottom: h.reserve.value + 'px' }
+	})
 	return {
 		panelStyle,
+		bodyStyle,
 		fadeStyle : computed<any>(() => {
 			return {}
 		}),

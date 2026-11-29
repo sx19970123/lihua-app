@@ -13,6 +13,8 @@ const CLAIM_SLOP = 3
 const LOCK = 8
 // 点击容差（px）：带动面板后位移仍在容差内且不算快甩的，按点击处理
 const TAP_SLOP = 8
+// 露头模式停在关闭位继续向下拖的橡皮筋幅度（px）
+const DOWN_RUBBER = 40
 
 export type SheetGesture = {
 	onTouchStart : (e : any) => void
@@ -209,7 +211,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		} else if (raw < top) {
 			y = top - rubber(top - raw, Math.min(ctx.reserve.value, ctx.panelTop.value))
 		} else if (raw > bottom) {
-			y = bottom + rubber(raw - bottom, ctx.reserve.value)
+			y = bottom + rubber(raw - bottom, DOWN_RUBBER)
 		}
 		ctx.motion.writeY(y)
 		sample(p, stampOf(e))
