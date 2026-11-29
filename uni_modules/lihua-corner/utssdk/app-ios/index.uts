@@ -1,7 +1,8 @@
 import { HasNativeCorner, ApplyCorner, ClearCorner, CornerRadii, CornerCurve, ApplyCornerOptions, ReadScreenRadius, ScreenCornerInfo } from '../interface.uts'
-import { UIView, UIBezierPath, CAShapeLayer } from 'UIKit'
+import { UIApplication, UIView, UIBezierPath, CAShapeLayer } from 'UIKit'
 import { CGPoint, CGRect } from 'CoreFoundation'
 import { DispatchQueue } from 'Dispatch'
+import { NotificationCenter, Notification } from 'Foundation'
 
 // Apple 连续曲率圆角的真实形状（CALayer.cornerCurve = .continuous 同源）：每个角由三段三次贝塞尔组成，
 // 控制点按半径归一化，从本机系统路径导出；曲线随半径纯缩放，一套常数适用于任意半径。
@@ -162,6 +163,38 @@ function ownMask(view : UIView) : CAShapeLayer | null {
 	return null
 }
 
+// 最近一次设曲率的元素与重设动作；只在主线程读写
+var lastApply : (() => void) | null = null
+var lastElementId = ''
+var foregroundWatched = false
+
+// 给视图设（或更新）本插件的遮罩层；须在主线程执行
+function applyMask(view : UIView, width : number, height : number, resolved : Resolved) {
+	let mask = ownMask(view)
+	if (mask == null) {
+		mask = new CAShapeLayer()
+		mask!.name = MASK_NAME
+		view.layer.mask = mask!
+	}
+	fitMask(mask!, width, height, resolved)
+}
+
+// 监听 App 回前台：通知在主线程发出，当场重设遮罩；只注册一次
+function watchForeground() {
+	if (foregroundWatched) {
+		return
+	}
+	foregroundWatched = true
+	const onForeground = (_note : Notification) : void => {
+		const work = lastApply
+		if (work != null) {
+			work()
+		}
+	}
+	NotificationCenter.default.addObserver(forName = UIApplication.willEnterForegroundNotification, object = null, queue = null, using = onForeground)
+	NotificationCenter.default.addObserver(forName = UIApplication.didBecomeActiveNotification, object = null, queue = null, using = onForeground)
+}
+
 export const applyCorner : ApplyCorner = function (options : ApplyCornerOptions) : boolean {
 	const element = uni.getElementById(options.elementId)
 	if (element == null) {
@@ -174,15 +207,14 @@ export const applyCorner : ApplyCorner = function (options : ApplyCornerOptions)
 	// 可选字段读取后是可空值，交给 resolve 判空
 	const curve : CornerCurve | null = options.curve ?? null
 	const resolved = resolve(curve, options.radii)
-	// 涉及 UI 的操作须在主线程执行
+	// 涉及 UI 的操作须在主线程执行；同时记下重设动作，并开始监听 App 回前台
 	DispatchQueue.main.async(execute = () : void => {
-		let mask = ownMask(view!)
-		if (mask == null) {
-			mask = new CAShapeLayer()
-			mask!.name = MASK_NAME
-			view!.layer.mask = mask!
+		applyMask(view!, options.width, options.height, resolved)
+		lastElementId = options.elementId
+		lastApply = () : void => {
+			applyMask(view!, options.width, options.height, resolved)
 		}
-		fitMask(mask!, options.width, options.height, resolved)
+		watchForeground()
 	})
 	return true
 }
@@ -197,6 +229,9 @@ export const clearCorner : ClearCorner = function (elementId : string) : void {
 		return
 	}
 	DispatchQueue.main.async(execute = () : void => {
+		if (lastElementId == elementId) {
+			lastApply = null
+		}
 		if (ownMask(view!) != null) {
 			view!.layer.mask = null
 		}

@@ -268,6 +268,13 @@
 			}, 32)
 		}
 	}
+	// 回到页面（含 App 切后台再回来）后重设曲率：当场设一次，下一拍再补一次
+	onPageShow(() => {
+		fitCorner()
+		nextTick(() => {
+			fitCorner()
+		})
+	})
 	// #ifdef APP-ANDROID
 	// 底色层一初始化就绑定：随面板一起实例化，而不是等面板显示后才插进来
 	const onLayerInit = () => {
