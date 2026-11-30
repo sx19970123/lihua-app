@@ -6,7 +6,7 @@ export const hasNativeMask : HasNativeMask = function () : boolean {
 	return false
 }
 
-export const showMask : ShowMask = function (_page : UniPage | null, _contentTop : number, _windowStrips : MaskStrip[], _alpha : number, _onTap : () => void) : void {}
+export const showMask : ShowMask = function (_pageId : string | null, _contentTop : number, _windowStrips : MaskStrip[], _alpha : number, _onTap : () => void) : void {}
 
 export const setMaskAlpha : SetMaskAlpha = function (_alpha : number) : void {}
 

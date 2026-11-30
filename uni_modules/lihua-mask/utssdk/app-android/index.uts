@@ -1,17 +1,23 @@
 import { HasNativeMask, ShowMask, SetMaskAlpha, HideMask, MaskStrip } from '../interface.uts'
 import { MaskOverlay } from 'uts.sdk.modules.lihuaMask'
+import View from 'android.view.View'
 
 export const hasNativeMask : HasNativeMask = function () : boolean {
 	return true
 }
 
-// 窗口条带拍平成 [top, bottom, …]；页顶条带挂宿主页的页面根视图
-export const showMask : ShowMask = function (page : UniPage | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) : void {
+// 窗口条带拍平成 [top, bottom, …]；页顶条带挂当前页的页面根视图
+export const showMask : ShowMask = function (_pageId : string | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) : void {
 	const rects : number[] = []
 	for (let i = 0; i < windowStrips.length; i++) {
 		rects.push(windowStrips[i].top, windowStrips[i].bottom)
 	}
-	MaskOverlay.showKotlin(page?.getAndroidView(), contentTop, rects, alpha, function () {
+	const pages = getCurrentPages()
+	let host : View | null = null
+	if (pages.length > 0) {
+		host = pages[pages.length - 1].getAndroidView()
+	}
+	MaskOverlay.showKotlin(host, contentTop, rects, alpha, function () {
 		onTap()
 	})
 }

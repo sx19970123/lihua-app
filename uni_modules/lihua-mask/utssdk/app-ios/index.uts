@@ -1,16 +1,33 @@
 import { HasNativeMask, ShowMask, SetMaskAlpha, HideMask, MaskStrip } from '../interface.uts'
+import { UniPageImpl } from 'DCloudUniappRuntime'
+import { UIView } from 'UIKit'
+
+// 宿主页的页面根视图：按页面 id 取，没有 id 或取不到时取当前页
+function pageRootView(pageId : string | null) : UIView | null {
+	if (pageId != null) {
+		const view = new UniPageImpl(pageId = pageId!).getIOSView()
+		if (view != null) {
+			return view
+		}
+	}
+	const pages = getCurrentPages()
+	if (pages.length == 0) {
+		return null
+	}
+	return pages[pages.length - 1].getIOSView()
+}
 
 export const hasNativeMask : HasNativeMask = function () : boolean {
 	return true
 }
 
 // 窗口条带拍平成 [top, bottom, …]；页顶条带挂宿主页的页面根视图
-export const showMask : ShowMask = function (page : UniPage | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) : void {
+export const showMask : ShowMask = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) : void {
 	const rects : number[] = []
 	for (let i = 0; i < windowStrips.length; i++) {
 		rects.push(windowStrips[i].top, windowStrips[i].bottom)
 	}
-	MaskOverlay.showSwift(host = page?.getIOSView(), contentTop = contentTop, rects = rects, alpha = alpha, onTap = () => {
+	MaskOverlay.showSwift(host = pageRootView(pageId), contentTop = contentTop, rects = rects, alpha = alpha, onTap = () => {
 		onTap()
 	})
 }
