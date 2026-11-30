@@ -124,6 +124,16 @@ sard-uniapp 为视觉/交互基准（源码参考：`npm pack sard-uniapp` 解�
 - 仅两类例外：①精调组件双值场景（如验证码红绿结果色）组件内 @media 双段；
   ②**hover 按压类必须字面量**（见下节）。
 
+## 动态取色（可自定义色组件标准，2026-11-30 定）
+
+- **唯一出口 `resolveColors(input, isDark)`**（utils/color.ts）：输入 = 语义名（primary/success/warning/danger/error/processing）/ antd 预设名 / hex / 八向渐变串；返回全量命名槽位 `ColorSet`（tintBg/tintBorder/hover/base/press/text 三态/solidText/backgroundImage），字段注释即取色规范（档位 + 推荐落位）。
+- **可自定义色组件只留一个 `color` prop**：组件内 `resolveColors(props.color ?? 'primary', themeStore.isDark)` 取槽位（底色=base、底上图标/文字=solidText）；**禁止第二套颜色 props**（hoverColor/borderColor/textColor 等）——派生是引擎的事，挑选是组件的事。首例 = captcha。
+- **中性灰组件（无主色身份）不设 color prop**：一律静态灰阶令牌。
+- `isDark` = **要哪套输出**而非输入标记：输入一律按亮色锚点解读；语义名在暗色下自动换暗锚点（STD_XXX_DARK），hex/预设经暗管道整组混底适配（canvas = 自家 #242628，非 antd #141414，唯一刻意分叉）。
+- 禁用态不进动态色，走灰阶令牌（--std-disabled-*）；`generate()` 十档原始数组仅限调试/测试页（首页颜色测试页），业务组件不得消费原始档位。
+- 未识别输入（含 'default'）返回 null → 组件回落 class 静态灰档，不抛错。
+- 算法与对拍：antd 色板阶梯移植（@ant-design/colors v8，686/686 平价，脚本 /tmp/duipai-color.ts + 参考包 /tmp/color-ref）；实底选字 AERT 亮度阈值 160（非 WCAG 严格对比度）。
+
 ## 按压反馈与分隔线（styles/press.scss 统一维护）
 
 - 机制：`hover-class` 原生驱动 + `:hover-stay-time="100"`；选类依据

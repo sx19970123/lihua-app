@@ -67,8 +67,8 @@
 								@touchmove="onPowTouchMove" @touchend="onPowTouchEnd" @touchcancel="onPowTouchCancel">
 								<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
 								<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-unit-thumb" :style="themeBg">
-									<app-loading v-if="powPhase === 'mining'" :size="20" color="#ffffff" />
-									<uni-icons v-else class="lh-cap-unit-thumb-icon" type="arrow-right" />
+									<app-loading v-if="powPhase === 'mining'" :size="20" :color="thumbIconColor" />
+									<uni-icons v-else class="lh-cap-unit-thumb-icon" type="arrow-right" :color="thumbIconColor" />
 								</view>
 							</view>
 						</view>
@@ -106,8 +106,8 @@
 							<!-- 点选蒙层：touchend 取坐标（click 事件无可靠坐标） -->
 							<view v-if="type === 'WORD_IMAGE_CLICK'" id="lh-cap-click-mask" class="lh-cap-click-mask" @touchend="onMaskTap">
 								<view v-for="(item, index) in trackArr" :key="index" class="lh-cap-click-dot"
-									:style="{ left: item.x - 13 + 'px', top: item.y - 13 + 'px', backgroundColor: capTheme || '' }">
-									<text class="lh-cap-click-dot-text">{{ index + 1 }}</text>
+									:style="{ left: item.x - 13 + 'px', top: item.y - 13 + 'px', backgroundColor: baseColor }">
+									<text class="lh-cap-click-dot-text" :style="{ color: thumbIconColor }">{{ index + 1 }}</text>
 								</view>
 							</view>
 						</view>
@@ -122,8 +122,8 @@
 								@touchmove="onDragMove" @touchend="onDragEnd" @touchcancel="onDragCancel">
 								<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
 								<view v-if="!showResult" class="lh-cap-unit-thumb" :style="themeBg">
-									<app-loading v-if="verifying" :size="20" color="#ffffff" />
-									<uni-icons v-else class="lh-cap-unit-thumb-icon" type="arrow-right" />
+									<app-loading v-if="verifying" :size="20" :color="thumbIconColor" />
+									<uni-icons v-else class="lh-cap-unit-thumb-icon" type="arrow-right" :color="thumbIconColor" />
 								</view>
 							</view>
 						</view>
@@ -144,6 +144,7 @@
 	import AppMask from '@/components/app-mask/index.uvue'
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { useThemeStore } from '@/stores/theme'
+	import { resolveColors } from '@/utils/color'
 	// #ifdef MP-WEIXIN
 	import { createPlatform } from './platform/mp'
 	// #endif
@@ -157,19 +158,18 @@
 	import { createCaptchaMeasure } from './captcha-measure'
 
 	const props = defineProps<{
-		// 主题色覆盖双值（css color）：亮色态/暗色态各一，缺省该态回落全局 token var(--std-primary)
-		themeLight ?: string
-		themeDark ?: string
+		// 主色（取色标准：语义名/预设名/hex，单 prop，亮暗由引擎派生）；未识别回落 class 内 token var(--std-primary)
+		color ?: string
 	}>()
 
-	// 主题覆盖当前值：按亮暗取对应 prop，未传回落空串（class 内 token 接管）
+	// 取色标准（utils/color.ts）：resolveColors 唯一出口，底色取 base 槽、底上图标/文字取 solidText 自动选字
 	const themeStore = useThemeStore()
 	themeStore.init()
-	const capTheme = computed(() : string => {
-		return themeStore.isDark ? (props.themeDark ?? '') : (props.themeLight ?? '')
-	})
-	// 对象语法 style 绑定
-	const themeBg = computed(() : any => capTheme.value ? { backgroundColor: capTheme.value } : {})
+	const themeSet = computed(() => resolveColors(props.color ?? 'primary', themeStore.isDark))
+	// 对象语法 style 绑定：bg 空串时 class 内 var(--std-primary) 接管
+	const themeBg = computed(() : any => themeSet.value?.base ? { backgroundColor: themeSet.value.base } : {})
+	const baseColor = computed(() : string => themeSet.value?.base ?? '')
+	const thumbIconColor = computed(() : string => themeSet.value?.solidText ?? '#ffffff')
 
 	const emit = defineEmits<{
 		(e : 'success', id : string) : void

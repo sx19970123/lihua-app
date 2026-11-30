@@ -9,7 +9,7 @@
 		</app-card>
 
 		<!-- 验证码：页内浮层，挂页面根（层序只在同父兄弟间排，不嵌进卡片） -->
-		<Captcha ref="captchaRef" themeLight="#b48d4d" themeDark="#9a7a40" @success="onCaptchaSuccess" />
+		<Captcha ref="captchaRef" color="#b48d4d" @success="onCaptchaSuccess" />
 	</view>
 </template>
 

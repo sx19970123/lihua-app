@@ -8,6 +8,9 @@
 //   渐变输入仅 backgroundImage + text；禁用态不进动态色，走灰阶令牌（--std-disabled-*）。
 //   isDark 参数 = 「要哪套输出」；输入色无亮暗标记，一律按亮色锚点解读（语义名在暗色下自动换暗锚点）。
 //   十档原始数组 generate() 是调试/测试出口，业务组件不得消费原始档位。
+//   【可自定义色组件标准】只留一个 color prop（语义名/预设名/hex/渐变串）→ 组件内 resolveColors 取槽位；
+//   禁止第二套颜色 props（hoverColor/borderColor/textColor 等）——派生是引擎的事，挑选是组件的事；
+//   中性灰组件（无主色身份）不设 color prop，一律静态灰阶令牌。
 // 纪律：动态色计算只发生在本文件（审计=查 resolveColors 调用点），组件内禁止散落色值计算。
 // 色值权威：语义种子引 utils/tokens-std 的 JS 镜像常量，本文件不私藏语义色值。
 

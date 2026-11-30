@@ -42,7 +42,7 @@
 		</view>
 
 		<!-- 验证码：页内浮层（压暗用 app-mask），成功回传走 handleRegister；启用与否受后台开关控制 -->
-		<Captcha ref="captchaRef" themeLight="#b48d4d" themeDark="#9a7a40" @success="handleRegister" />
+		<Captcha ref="captchaRef" color="#b48d4d" @success="handleRegister" />
 	</view>
 </template>
 
