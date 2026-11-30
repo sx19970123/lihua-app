@@ -1,5 +1,5 @@
 /**
- * 遮罩条带：窗口坐标系下的纵向区间（逻辑 px），左缘恒为 0、宽度恒为窗口宽
+ * 遮罩条带：窗口坐标系下的纵向区间（逻辑 px），左缘恒为 0、宽度恒为所在视图宽
  */
 export type MaskStrip = { top : number, bottom : number }
 
@@ -10,8 +10,12 @@ export type HasNativeMask = () => boolean
 
 /**
  * 挂条带（替换已有）：alpha 取 0~1；onTap 在点到条带时回调
+ * - page：宿主页；contentTop：页面内容区顶边（逻辑 px，窗口坐标），其上的页顶条带（状态栏+导航栏）
+ *   挂在页面根视图上、盖在导航栏之上，随页面一起被盖住、被返回手势带走；contentTop 不大于 0、
+ *   或取不到页面根视图时不挂
+ * - windowStrips：窗口条带，挂窗口；不随页面走，宿主页被盖住时须摘掉
  */
-export type ShowMask = (strips : MaskStrip[], alpha : number, onTap : () => void) => void
+export type ShowMask = (page : UniPage | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) => void
 
 /**
  * 改全部条带的透明度（取 0~1）

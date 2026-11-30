@@ -2,30 +2,33 @@ import UIKit
 import DCloudUniappRuntime
 
 /**
- * 原生遮罩条带：挂在 key window 上，盖住页面内容区之外的区域
+ * 原生遮罩条带：页顶条带挂在宿主页的页面根视图上，窗口条带挂在 key window 上
  */
 public class MaskOverlay {
     // 当前挂着的条带
     private static var strips: [MaskStripView] = []
 
     /**
-     * 挂条带（替换已有）：rects 为 [top, bottom, top, bottom…]（pt，窗口坐标）
+     * 挂条带（替换已有）：contentTop 为页面内容区顶边（pt，窗口坐标），取 0 不挂页顶条带；
+     * rects 为窗口条带的 [top, bottom, top, bottom…]（pt，窗口坐标）。
+     * 页顶条带挂 host（宿主页的页面根视图）；host 为空或不贴着窗口顶时不挂
      */
-    public static func showSwift(rects: Array<NSNumber>, alpha: NSNumber, onTap: @escaping () -> Void) {
+    public static func showSwift(host: UIView?, contentTop: NSNumber, rects: Array<NSNumber>, alpha: NSNumber, onTap: @escaping () -> Void) {
         onMain {
             MaskOverlay.removeAll()
             let window = UTSiOS.getKeyWindow()
-            let width = window.bounds.width
+            let value = CGFloat(alpha.doubleValue)
+            let pageTop = CGFloat(contentTop.doubleValue)
+            // 条带自窗口顶起算：挂在有纵向偏移的视图上会错位
+            if pageTop > 0, let pageHost = host, abs(pageHost.convert(CGPoint(x: 0, y: 0), to: window).y) < 0.5 {
+                MaskOverlay.add(on: pageHost, top: 0, bottom: pageTop, alpha: value, onTap: onTap)
+            }
             var i = 0
             while i + 1 < rects.count {
                 let top = CGFloat(rects[i].doubleValue)
                 let bottom = CGFloat(rects[i + 1].doubleValue)
                 if bottom > top {
-                    let view = MaskStripView(frame: CGRect(x: 0, y: top, width: width, height: bottom - top))
-                    view.alpha = CGFloat(alpha.doubleValue)
-                    view.onTap = onTap
-                    window.addSubview(view)
-                    MaskOverlay.strips.append(view)
+                    MaskOverlay.add(on: window, top: top, bottom: bottom, alpha: value, onTap: onTap)
                 }
                 i += 2
             }
@@ -53,6 +56,15 @@ public class MaskOverlay {
         }
     }
 
+    // 挂一条：铺满宿主视图的宽，纵向取窗口坐标的 [top, bottom]
+    private static func add(on owner: UIView, top: CGFloat, bottom: CGFloat, alpha: CGFloat, onTap: @escaping () -> Void) {
+        let view = MaskStripView(frame: CGRect(x: 0, y: top, width: owner.bounds.width, height: bottom - top))
+        view.alpha = alpha
+        view.onTap = onTap
+        owner.addSubview(view)
+        MaskOverlay.strips.append(view)
+    }
+
     private static func removeAll() {
         for view in MaskOverlay.strips {
             view.removeFromSuperview()
@@ -73,17 +85,24 @@ public class MaskOverlay {
 /**
  * 单条遮罩：整条响应触摸，点一下回调
  */
-class MaskStripView: UIView {
+class MaskStripView: UIView, UIGestureRecognizerDelegate {
     var onTap: (() -> Void)? = nil
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = UIColor.black
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTap(_:))))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
+        // 与所在视图树的其它手势同时识别：挂在页面根视图下时，点按不被根视图上的手势取消
+        tap.delegate = self
+        addGestureRecognizer(tap)
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        return true
     }
 
     @objc private func handleTap(_ sender: UITapGestureRecognizer) {

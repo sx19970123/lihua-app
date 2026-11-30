@@ -1,22 +1,28 @@
 package uts.sdk.modules.lihuaMask
 
+import android.app.Activity
+import android.content.Context
+import android.graphics.Outline
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import io.dcloud.uts.UTSAndroid
 import io.dcloud.uts.UTSArray
 
 /**
- * 原生遮罩条带：挂在页面 decorView 上，盖住页面内容区之外的区域
+ * 原生遮罩条带：页顶条带挂在宿主页的页面根视图上，窗口条带挂在页面 decorView 上
  */
 object MaskOverlay {
     // 当前挂着的条带
     private val strips = ArrayList<View>()
 
     /**
-     * 挂条带（替换已有）：rects 为 [top, bottom, top, bottom…]（逻辑 px，窗口坐标）
+     * 挂条带（替换已有）：contentTop 为页面内容区顶边（逻辑 px，窗口坐标），取 0 不挂页顶条带；
+     * rects 为窗口条带的 [top, bottom, top, bottom…]（逻辑 px，窗口坐标）。
+     * 页顶条带挂 host（宿主页的页面根视图）；host 为空或不贴着窗口顶时不挂
      */
-    fun showKotlin(rects: UTSArray<Number>, alpha: Number, onTap: () -> Unit) {
+    fun showKotlin(host: View?, contentTop: Number, rects: UTSArray<Number>, alpha: Number, onTap: () -> Unit) {
         val activity = UTSAndroid.getUniActivity()
         if (activity == null) {
             return
@@ -28,20 +34,33 @@ object MaskOverlay {
                 return@runOnUiThread
             }
             val density = activity.resources.displayMetrics.density
+            val value = alpha.toFloat()
+            val pageTop = contentTop.toFloat()
+            val pageHost = host as? ViewGroup
+            val location = IntArray(2)
+            pageHost?.getLocationInWindow(location)
+            // 条带自窗口顶起算：挂在有纵向偏移的视图上会错位
+            if (pageTop > 0 && pageHost != null && location[1] == 0) {
+                val strip = newStrip(activity, value, onTap)
+                // 与页面根视图里最高的子 View 同层高才盖得住导航栏；轮廓留空，不给自己画投影
+                var highest = 0F
+                for (index in 0 until pageHost.childCount) {
+                    highest = maxOf(highest, pageHost.getChildAt(index).elevation)
+                }
+                strip.elevation = highest
+                strip.outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {}
+                }
+                // 未加约束的子 View 落在父视图左上角；布局参数由父视图自行转换
+                pageHost.addView(strip, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (pageTop * density).toInt()))
+                strips.add(strip)
+            }
             var i = 0
             while (i + 1 < rects.size) {
                 val top = rects[i].toFloat()
                 val bottom = rects[i + 1].toFloat()
                 if (bottom > top) {
-                    val view = View(activity)
-                    view.setBackgroundColor(0xFF000000.toInt())
-                    view.alpha = alpha.toFloat()
-                    view.isClickable = true
-                    view.setOnClickListener { onTap() }
-                    val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ((bottom - top) * density).toInt())
-                    params.topMargin = (top * density).toInt()
-                    decor.addView(view, params)
-                    strips.add(view)
+                    addWindowStrip(decor, top, bottom, density, value, onTap)
                 }
                 i += 2
             }
@@ -75,6 +94,24 @@ object MaskOverlay {
         activity.runOnUiThread {
             removeAll()
         }
+    }
+
+    // 挂一条窗口条带：铺满 decorView 的宽，纵向取窗口坐标的 [top, bottom]
+    private fun addWindowStrip(decor: FrameLayout, top: Float, bottom: Float, density: Float, alpha: Float, onTap: () -> Unit) {
+        val view = newStrip(decor.context, alpha, onTap)
+        val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ((bottom - top) * density).toInt())
+        params.topMargin = (top * density).toInt()
+        decor.addView(view, params)
+        strips.add(view)
+    }
+
+    private fun newStrip(context: Context, alpha: Float, onTap: () -> Unit): View {
+        val view = View(context)
+        view.setBackgroundColor(0xFF000000.toInt())
+        view.alpha = alpha
+        view.isClickable = true
+        view.setOnClickListener { onTap() }
+        return view
     }
 
     private fun removeAll() {

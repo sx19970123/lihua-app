@@ -4,13 +4,13 @@ export const hasNativeMask : HasNativeMask = function () : boolean {
 	return true
 }
 
-// 条带数组拍平成 [top, bottom, …]：跨 Swift 只传基础类型
-export const showMask : ShowMask = function (strips : MaskStrip[], alpha : number, onTap : () => void) : void {
+// 窗口条带拍平成 [top, bottom, …]；页顶条带挂宿主页的页面根视图
+export const showMask : ShowMask = function (page : UniPage | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) : void {
 	const rects : number[] = []
-	for (let i = 0; i < strips.length; i++) {
-		rects.push(strips[i].top, strips[i].bottom)
+	for (let i = 0; i < windowStrips.length; i++) {
+		rects.push(windowStrips[i].top, windowStrips[i].bottom)
 	}
-	MaskOverlay.showSwift(rects = rects, alpha = alpha, onTap = () => {
+	MaskOverlay.showSwift(host = page?.getIOSView(), contentTop = contentTop, rects = rects, alpha = alpha, onTap = () => {
 		onTap()
 	})
 }
