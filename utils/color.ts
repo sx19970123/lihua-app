@@ -1,0 +1,472 @@
+// 自动转色引擎：给一个种子色（antd 预设名 / 语义名 / 任意 hex / 渐变串），算出它在亮暗两套主题下的成套衍生色。
+// 算法 = antd 色板阶梯（HSV 三轴步进）+ 暗色与底色按表混合，语义对齐 antdv-next 的暗色重映射。
+// 对拍基准：@ant-design/colors v8 实际输出需 100% 平价后方可改动阶梯公式与舍入点位。
+//
+// 【取色标准】动态色唯一出口 resolveColors()：一次调用返回全量命名槽位对象（ColorSet），
+//   名字即角色（淡底/描边/hover/按下/文字…，各字段注释标明档位），上游组件按需取用。
+//   不设缓存——计算是十步微秒级纯函数，缓存层（建 key/查 Map/冻对象）反而是多余步骤。
+//   渐变输入仅 backgroundImage + text；禁用态不进动态色，走灰阶令牌（--std-disabled-*）。
+//   isDark 参数 = 「要哪套输出」；输入色无亮暗标记，一律按亮色锚点解读（语义名在暗色下自动换暗锚点）。
+//   十档原始数组 generate() 是调试/测试出口，业务组件不得消费原始档位。
+// 纪律：动态色计算只发生在本文件（审计=查 resolveColors 调用点），组件内禁止散落色值计算。
+// 色值权威：语义种子引 utils/tokens-std 的 JS 镜像常量，本文件不私藏语义色值。
+
+import {
+    STD_PRIMARY,
+    STD_PRIMARY_DARK,
+    STD_SUCCESS,
+    STD_SUCCESS_DARK,
+    STD_WARNING,
+    STD_WARNING_DARK,
+    STD_DANGER,
+    STD_DANGER_DARK,
+    STD_EMPHASIS_BG_DARK
+} from './tokens-std'
+
+// ===================== 类型 =====================
+
+/**
+ * 动态色全量槽位（唯一出口的对象形态）：名字即角色，十档色阶各有其位，上游按需取用。
+ * 单色输入：全部槽位有值；渐变输入：仅 text / solidText / backgroundImage，其余 undefined。
+ * 描边与否、hover 是否消费——都是组件的呈现决策（App 端无 hover，按压走影子层/press）。
+ */
+export interface ColorSet {
+    /** 第 1 档 · 淡底。推荐落位：outlined 标签底、checkbox/radio 选中底、分段器选中滑块底、通知/提示块浅底、选中列表行底 */
+    tintBg? : string
+    /** 第 2 档 · 淡底 hover。推荐落位：仅 web 端淡底元素悬停加深（淡底标签/选中行 hover）；App 端不消费 */
+    tintBgHover? : string
+    /** 第 3 档 · 淡描边。推荐落位：outlined 标签描边、选中态描边、输入框聚焦描边、上传/拖放区激活描边 */
+    tintBorder? : string
+    /** 第 4 档 · 描边 hover。推荐落位：仅 web 端悬停时描边加深；App 端不消费 */
+    tintBorderHover? : string
+    /** 第 5 档 · 实底 hover。推荐落位：仅 web 端实底按钮/实底标签悬停底；App 端不消费 */
+    hover? : string
+    /** 第 6 档 · 实底主色。推荐落位：主/语义按钮底、solid 标签底、开关开启色、进度条已过段、选中态图标色 */
+    base? : string
+    /** 第 7 档 · 实底按下；淡底上的文字与此同档（antd tag 文字即取 7）。推荐落位：App 端按钮按下底（或配影子层）；tag/徽标/状态字等淡底上的文字 */
+    press? : string
+    /** 第 8 档 · 彩色文字 hover。推荐落位：仅 web 端彩色链接悬停；App 端不消费 */
+    textHover? : string
+    /** 第 9 档 · 白底上的彩色文字。推荐落位：链接、表单校验提示（success 绿字/warning 橙字/danger 红字）、列表/卡片上的状态值文字 */
+    text : string
+    /** 第 10 档 · 彩色文字按下。推荐落位：web 端链接按下态；App 端文字按压一般走影子层，不消费 */
+    textPress? : string
+    /** 实底上的自动选字（非阶梯档，AERT 亮度判定；渐变时 = text）。推荐落位：按钮文字/图标、solid 标签文字 */
+    solidText? : string
+    /** 渐变串；存在时除 text/solidText 外其余槽位 undefined。推荐落位：渐变标签底、装饰条、特殊按钮底 */
+    backgroundImage? : string
+}
+
+// ===================== 常量 =====================
+
+/** antd 彩色预设种子（13 名；pink 官方即用 magenta 色板，同值双名） */
+export const PRESET_COLORS: Record<string, string> = {
+    pink: '#eb2f96',
+    red: '#f5222d',
+    volcano: '#fa541c',
+    orange: '#fa8c16',
+    gold: '#faad14',
+    yellow: '#fadb14',
+    lime: '#a0d911',
+    green: '#52c41a',
+    cyan: '#13c2c2',
+    blue: '#1677ff',
+    geekblue: '#2f54eb',
+    purple: '#722ed1',
+    magenta: '#eb2f96'
+}
+
+/**
+ * 暗色混合表：第 i 档暗色 = 底色混入第 index 档亮色阶 amount%。
+ * index 是 0 基下标直取（7 即第 8 档），amount 为目标色占比（0-100）。
+ * 混合底色用全局令牌暗值而非 antd 的 #141414，让衍生色落在自家暗底上。
+ */
+const DARK_MIX_TABLE: Array<[number, number]> = [
+    [7, 15],
+    [6, 25],
+    [5, 30],
+    [5, 45],
+    [5, 65],
+    [5, 85],
+    [4, 90],
+    [3, 95],
+    [2, 97],
+    [1, 98]
+]
+
+/** antdv-next 暗色语义重映射：语义档位 → 暗色输出下标（0 基）。效果=暗色下 hover/active 明暗方向翻转 */
+const DARK_REMAP = [0, 1, 2, 3, 6, 5, 4, 6, 5, 4]
+
+/** 渐变端点在暗色下的混底比例（antd darkColorMap 对 base 档的量级，取中值） */
+const GRADIENT_DARK_MIX = 30
+
+/** 渐变方向白名单（uni-app x App 端仅保证字符串方向 + 两色，数据模型即约束） */
+const GRADIENT_DIRECTIONS = [
+    'to right',
+    'to left',
+    'to bottom',
+    'to top',
+    'to bottom left',
+    'to bottom right',
+    'to top left',
+    'to top right'
+]
+
+/** 语义种子（值/权威在 tokens-std，此处只做名字→锚点映射） */
+const SEMANTIC_SEEDS: Record<string, [string, string]> = {
+    primary: [STD_PRIMARY, STD_PRIMARY_DARK],
+    processing: [STD_PRIMARY, STD_PRIMARY_DARK],
+    success: [STD_SUCCESS, STD_SUCCESS_DARK],
+    warning: [STD_WARNING, STD_WARNING_DARK],
+    danger: [STD_DANGER, STD_DANGER_DARK],
+    error: [STD_DANGER, STD_DANGER_DARK]
+}
+
+// ===================== HSV/RGB 互转（舍入点位对齐 FastColor，改一处即失平价） =====================
+
+/** #rgb / #rrggbb → 0-255 三通道；非法返回 null。手工解析（App 端编译 Kotlin，正则每次实例化是老设备放大器） */
+function hexToRgb(hex : string) : [number, number, number] | null {
+    let h = hex.trim().toLowerCase()
+    if (h.startsWith('#')) {
+        h = h.slice(1)
+    }
+    if (h.length === 3) {
+        h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]
+    }
+    if (h.length !== 6) {
+        return null
+    }
+    let n = 0
+    for (let i = 0; i < 6; i++) {
+        const c = h.charCodeAt(i)
+        let d : number
+        if (c >= 48 && c <= 57) {
+            d = c - 48
+        } else if (c >= 97 && c <= 102) {
+            d = c - 87
+        } else {
+            return null
+        }
+        n = n * 16 + d
+    }
+    return [n >> 16 & 255, n >> 8 & 255, n & 255]
+}
+
+/** 0-255 三通道 → 6 位小写 hex（无 alpha，恒补零） */
+function rgbToHex(r : number, g : number, b : number) : string {
+    const part = (n : number) => {
+        const s = Math.round(Math.max(0, Math.min(255, n))).toString(16)
+        return s.length === 2 ? s : '0' + s
+    }
+    return '#' + part(r) + part(g) + part(b)
+}
+
+/** RGB → HSV。h 四舍五入为整数度（灰与黑恒 0），s/v 保持原始浮点（舍入发生在阶梯内） */
+function rgbToHsv(r : number, g : number, b : number) : { h : number, s : number, v : number } {
+    const max = Math.max(r, g, b)
+    const min = Math.min(r, g, b)
+    const delta = max - min
+    let h = 0
+    if (delta !== 0) {
+        let hue : number
+        if (max === r) {
+            hue = 60 * ((g - b) / delta + (g < b ? 6 : 0))
+        } else if (max === g) {
+            hue = 60 * ((b - r) / delta + 2)
+        } else {
+            hue = 60 * ((r - g) / delta + 4)
+        }
+        h = Math.round(hue)
+    }
+    const s = max === 0 ? 0 : delta / max
+    const v = max / 255
+    return { h, s, v }
+}
+
+/** HSV → RGB。p/q/t 三级 round 与扇区布局是平价关键 */
+function hsvToRgb(h : number, s : number, v : number) : [number, number, number] {
+    h = ((h % 360) + 360) % 360
+    const vv = Math.round(v * 255)
+    if (s <= 0) {
+        return [vv, vv, vv]
+    }
+    const hh = h / 60
+    const i = Math.floor(hh)
+    const ff = hh - i
+    const p = Math.round(v * (1.0 - s) * 255)
+    const q = Math.round(v * (1.0 - s * ff) * 255)
+    const t = Math.round(v * (1.0 - s * (1.0 - ff)) * 255)
+    switch (i) {
+        case 0:
+            return [vv, t, p]
+        case 1:
+            return [q, vv, p]
+        case 2:
+            return [p, vv, t]
+        case 3:
+            return [p, q, vv]
+        case 4:
+            return [t, p, vv]
+        default:
+            return [vv, p, q]
+    }
+}
+
+// ===================== 阶梯公式 =====================
+
+/** 色相阶梯：60°-240° 区间内外转向相反，每档 ±2°，出界回绕 */
+function ladderHue(h : number, i : number, light : boolean) : number {
+    let hue : number
+    if (h >= 60 && h <= 240) {
+        hue = light ? h - 2 * i : h + 2 * i
+    } else {
+        hue = light ? h + 2 * i : h - 2 * i
+    }
+    if (hue < 0) {
+        hue += 360
+    } else if (hue >= 360) {
+        hue -= 360
+    }
+    return hue
+}
+
+/** 饱和度阶梯：浅色每档 -0.16，深色末档 +0.16 其余 +0.05i；上限 1、浅末档钳 0.1、全段下限 0.06；两位小数舍入 */
+function ladderSat(s : number, i : number, light : boolean) : number {
+    if (s === 0) {
+        return s
+    }
+    let saturation : number
+    if (light) {
+        saturation = s - 0.16 * i
+    } else if (i === 4) {
+        saturation = s + 0.16
+    } else {
+        saturation = s + 0.05 * i
+    }
+    if (saturation > 1) {
+        saturation = 1
+    }
+    if (light && i === 5 && saturation > 0.1) {
+        saturation = 0.1
+    }
+    if (saturation < 0.06) {
+        saturation = 0.06
+    }
+    return Math.round(saturation * 100) / 100
+}
+
+/** 明度阶梯：浅色 +0.05i，深色 -0.15i；钳 [0,1]；两位小数舍入 */
+function ladderVal(v : number, i : number, light : boolean) : number {
+    const value = light ? v + 0.05 * i : v - 0.15 * i
+    return Math.round(Math.max(0, Math.min(1, value)) * 100) / 100
+}
+
+// ===================== 公开算法 =====================
+
+/**
+ * 线性混色：base 中混入 target 的 amount%（0-100）。暗色混合表与渐变暗色适配共用。
+ */
+export function mix(base : string, target : string, amount : number) : string {
+    const from = hexToRgb(base)
+    const into = hexToRgb(target)
+    if (from === null || into === null) {
+        return base
+    }
+    const f = Math.max(0, Math.min(100, amount)) / 100
+    return rgbToHex(
+        from[0] + (into[0] - from[0]) * f,
+        from[1] + (into[1] - from[1]) * f,
+        from[2] + (into[2] - from[2]) * f
+    )
+}
+
+/**
+ * 十档色阶生成：[1..5] 浅档、第 6 档=种子原色、[7..10] 深档。
+ * 暗色主题：同阶梯生成后按 DARK_MIX_TABLE 与底色混合，输出语义需再过暗色重映射（标准出口内部做）。
+ * darkBg 仅暗色生效；非法种子返回 null。
+ */
+export function generate(seed : string, theme : 'light' | 'dark' = 'light', darkBg : string = STD_EMPHASIS_BG_DARK) : string[] | null {
+    const rgb = hexToRgb(seed)
+    if (rgb === null) {
+        return null
+    }
+    const { h, s, v } = rgbToHsv(rgb[0], rgb[1], rgb[2])
+    const patterns : string[] = []
+    for (let i = 5; i >= 1; i -= 1) {
+        patterns.push(rgbToHex(...hsvToRgb(ladderHue(h, i, true), ladderSat(s, i, true), ladderVal(v, i, true))))
+    }
+    patterns.push(rgbToHex(rgb[0], rgb[1], rgb[2]))
+    for (let i = 1; i <= 4; i += 1) {
+        patterns.push(rgbToHex(...hsvToRgb(ladderHue(h, i, false), ladderSat(s, i, false), ladderVal(v, i, false))))
+    }
+    if (theme === 'dark') {
+        return DARK_MIX_TABLE.map(([index, amount]) => mix(darkBg, patterns[index], amount))
+    }
+    return patterns
+}
+
+// ===================== 选字 =====================
+
+/** WCAG 相对亮度（sRGB 线性化） */
+function luminance(hex : string) : number {
+    const rgb = hexToRgb(hex)
+    if (rgb === null) {
+        return 0
+    }
+    const gamma = (raw : number) => {
+        const c = raw / 255
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * gamma(rgb[0]) + 0.7152 * gamma(rgb[1]) + 0.0722 * gamma(rgb[2])
+}
+
+/** 两色 WCAG 对比度（1-21） */
+function contrast(a : string, b : string) : number {
+    const la = luminance(a)
+    const lb = luminance(b)
+    const hi = Math.max(la, lb)
+    const lo = Math.min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+}
+
+/**
+ * 实底选字：AERT 感知亮度（fast-color getBrightness 同款算式）阈值 160，
+ * 亮底黑字（#fadb14）、暗底白字（#1890ff）——与设计生态惯例一致；
+ * 严格 WCAG 对比度会在中间饱和度翻车（如 #1890ff 数学上配黑字，视觉上反直觉），故不采用。
+ */
+export function pickTextOn(bg : string) : '#ffffff' | '#000000' {
+    const rgb = hexToRgb(bg)
+    if (rgb === null) {
+        return '#ffffff'
+    }
+    const brightness = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000
+    return brightness > 160 ? '#000000' : '#ffffff'
+}
+
+/**
+ * 渐变选字：以「对两端都可读」为准——分别算黑白对两端的最小对比度，取更稳的一方。
+ */
+function pickTextBetween(from : string, to : string) : '#ffffff' | '#000000' {
+    const onWhite = Math.min(contrast('#ffffff', from), contrast('#ffffff', to))
+    const onBlack = Math.min(contrast('#000000', from), contrast('#000000', to))
+    return onWhite >= onBlack ? '#ffffff' : '#000000'
+}
+
+// ===================== 渐变 =====================
+
+/**
+ * 渐变串解析："linear-gradient(to bottom right,#625be5,#eb2f96)"。
+ * 方向限八向字符串（App 端语法即约束），端点接受 antd 预设名或 hex。非渐变串返回 null。
+ * 手工切分（同 hexToRgb：避免正则，App 端 Kotlin 每次实例化 Regex 是老设备放大器）。
+ */
+export function parseGradient(input : string) : { direction : string, from : string, to : string } | null {
+    const s = input.trim()
+    const prefix = 'linear-gradient('
+    if (!s.toLowerCase().startsWith(prefix) || !s.endsWith(')')) {
+        return null
+    }
+    const inner = s.slice(prefix.length, s.length - 1)
+    const headEnd = inner.indexOf(',')
+    if (headEnd === -1) {
+        return null
+    }
+    const tail = inner.slice(headEnd + 1)
+    const sep = tail.indexOf(',')
+    if (sep === -1) {
+        return null
+    }
+    // 方向：小写 + 多空白折叠为单空格（手工做，不用 replace 正则）
+    const dirParts = inner.slice(0, headEnd).trim().toLowerCase().split(' ').filter((p) : boolean => p !== '')
+    const direction = dirParts.join(' ')
+    if (GRADIENT_DIRECTIONS.indexOf(direction) === -1) {
+        return null
+    }
+    const from = resolveSeedHex(tail.slice(0, sep), false)
+    const to = resolveSeedHex(tail.slice(sep + 1), false)
+    if (from === null || to === null) {
+        return null
+    }
+    return { direction, from, to }
+}
+
+// ===================== 种子解析 =====================
+
+/**
+ * 名字/色值 → 种子 hex：语义名（按主题取锚点）→ antd 预设名 → hex 原文。未知返回 null。
+ * 公开给需要"原始种子"的场景（色阶展示、调试），渲染请走 tintColors / solidColors。
+ */
+export function resolveSeed(input : string, isDark : boolean) : string | null {
+    return resolveSeedHex(input, isDark)
+}
+
+function resolveSeedHex(input : string, isDark : boolean) : string | null {
+    const key = input.trim().toLowerCase()
+    if (key === '') {
+        return null
+    }
+    const semantic = SEMANTIC_SEEDS[key]
+    if (semantic) {
+        return isDark ? semantic[1] : semantic[0]
+    }
+    const preset = PRESET_COLORS[key]
+    if (preset) {
+        return preset
+    }
+    const rgb = hexToRgb(key)
+    return rgb === null ? null : rgbToHex(rgb[0], rgb[1], rgb[2])
+}
+
+// ===================== 唯一出口 =====================
+
+/**
+ * 动态色唯一出口：预设名 / 语义名 / hex / 渐变串 → 全量命名槽位对象（ColorSet）。
+ * isDark 指「要哪套输出」而非「输入的标记」——输入色一律按亮色设计锚点解读：
+ * - false：对白底派生整套亮色槽位；语义名取亮锚点（STD_PRIMARY 等）
+ * - true：整套对暗底混底派生；语义名自动切暗锚点（STD_PRIMARY_DARK 等），hex/预设名视为亮色设计值经暗管道适配
+ * 返回 null = 未识别（灰档 'default' 亦然），消费方回落静态灰类，不抛错。
+ * 纯函数无缓存：十步微秒级计算，调用方（computed）随输入/主题自动重算即可。
+ */
+export function resolveColors(input : string, isDark : boolean = false) : ColorSet | null {
+    const trimmed = input.trim()
+    if (trimmed === '') {
+        return null
+    }
+    // 渐变路径：端点暗色各自混底，文字按「两端都可读」选；槽位只有 backgroundImage + text
+    const grad = parseGradient(trimmed)
+    if (grad !== null) {
+        let from = grad.from
+        let to = grad.to
+        if (isDark) {
+            from = mix(STD_EMPHASIS_BG_DARK, from, GRADIENT_DARK_MIX)
+            to = mix(STD_EMPHASIS_BG_DARK, to, GRADIENT_DARK_MIX)
+        }
+        const text = pickTextBetween(from, to)
+        return {
+            backgroundImage: 'linear-gradient(' + grad.direction + ',' + from + ',' + to + ')',
+            text: text
+        }
+    }
+    // 单色路径：十档各归其位 + 实底自动选字
+    const seed = resolveSeedHex(trimmed, isDark)
+    if (seed === null) {
+        return null
+    }
+    const raw = generate(seed, isDark ? 'dark' : 'light')
+    if (raw === null) {
+        return null
+    }
+    const steps = isDark ? DARK_REMAP.map((i) => raw[i]) : raw
+    return {
+        tintBg: steps[0],
+        tintBgHover: steps[1],
+        tintBorder: steps[2],
+        tintBorderHover: steps[3],
+        hover: steps[4],
+        base: steps[5],
+        press: steps[6],
+        textHover: steps[7],
+        text: steps[8],
+        textPress: steps[9],
+        solidText: pickTextOn(steps[5])
+    }
+}

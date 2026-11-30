@@ -26,6 +26,16 @@ export const STD_PRIMARY_DARK = '#60a5fa'
 export const STD_EMPHASIS = '#000'
 export const STD_EMPHASIS_DARK = '#fff'
 
+// 语义红亮暗双值（与 --std-danger 同值；JS 侧消费=动态转色漏斗的种子）
+export const STD_DANGER = '#ef4444'
+export const STD_DANGER_DARK = '#ff453a'
+
+// 语义绿/琥珀亮暗双值（暂无 CSS 变量对应，此二者即权威；将来建 --std-success/--std-warning 须同值成对）
+export const STD_SUCCESS = '#22c55e'
+export const STD_SUCCESS_DARK = '#4ade80'
+export const STD_WARNING = '#f59e0b'
+export const STD_WARNING_DARK = '#fbbf24'
+
 // 强调底色亮暗双值（与 --std-emphasis-bg 同值；JS 侧消费=安卓连续曲率底色层的填色）
 export const STD_EMPHASIS_BG = '#fff'
 export const STD_EMPHASIS_BG_DARK = '#242628'
