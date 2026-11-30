@@ -102,32 +102,18 @@
 </template>
 
 <script setup lang="ts">
-	// 底部抽屉：面板在关闭位与全开之间滑动，位移全 JS 驱动（进场与入场走定时曲线，松手回位走物理弹簧或缓出补间），遮罩用 app-mask；头部在内容区上方。
+	// 底部面板的壳：按属性与运行环境选出生效形态，把共用的件（遮罩、头部、内容、手势、运动、写层、曲率）装起来；模板只有一份，形态切换时内容不重建。
+	// 形态：drawer=抽屉（缺省），peek=露头，card=卡片；窗口够宽（短边不小于 600）且放得下卡片时换成居中（原卡片形态用小号，其余用大号）。
+	// 每种形态的几何与拖动范围见 form/；与形态无关的引擎见 core/；四角的原生曲率见 sheet-corner。
 	// 手势仲裁：头部（含把手）的纵向拖动带动面板；默认插槽的内容在顶部时下拉也带动面板，其余交给原生滚动；#body 模式不碰内容区手势。
 	// 内容到边后不带动页面：Web 靠样式表的 overscroll-behavior，小程序靠滚动区内部的滚动守卫（见模板与 app-sheet-guard.wxs）。
-	// 高度：默认占满内容区（或 height）；auto-height 时面板高度=头部+默认插槽内容的自然高度，封顶内容区，内容超高时在滚动区内滚动。
-	// 形态：默认抽屉；mode=card 卡片模式——面板左右与底部与页面边缘留出边界（inset），顶部圆角 radius，底角贴合屏幕圆角（取不到时用 radius-bottom 兜底）。
-	// 文件分工：sheet-context 共享状态；sheet-platform 与 platform/ 写层；sheet-motion 运动；sheet-gesture 手势；sheet-layout 量测布局。
+	// 高度：默认高度给顶部留白；height 按内容区比例或像素；auto-height 时按头部+默认插槽内容的自然高度，封顶可用高度，内容超高时在滚动区内滚动。
 	// 平台分叉（第 3 级，因小程序端元素引用无 .style）：写层 App/Web 走 setProperty 直驱，小程序走 :style 载体。
 
 	import AppMask from '@/components/app-mask/index.uvue'
 	import { useThemeStore } from '@/stores/theme'
-	// #ifdef APP-IOS || APP-ANDROID
-	import { applyCorner, clearCorner, CornerRadii, ApplyCornerOptions } from '@/uni_modules/lihua-corner'
-	// #endif
-	// #ifdef APP-ANDROID
-	import { STD_EMPHASIS_BG, STD_EMPHASIS_BG_DARK } from '@/utils/tokens-std'
-	// #endif
-	// #ifdef MP-WEIXIN
-	import { createPlatform } from './platform/mp'
-	// #endif
-	// #ifndef MP-WEIXIN
-	import { createPlatform } from './platform/app'
-	// #endif
+	import { useFormFactor } from '@/utils/form-factor'
 	import { createSheetContext } from './sheet-context'
-	import { createSheetGesture } from './sheet-gesture'
-	import { createSheetLayout } from './sheet-layout'
-	import { createSheetMotion } from './sheet-motion'
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
 	const props = withDefaults(defineProps<{
@@ -143,22 +129,24 @@
 		closeOnContentDrag?: boolean
 		// 是否带遮罩（返回键只在带遮罩时被拦截）
 		overlay?: boolean
-		// 面板高度：不传=占满页面内容区；0~1=内容区高度的比例；大于 1=像素（超过内容区高度时取内容区高度）
+		// 面板高度：不传=默认高度（给顶部留白）；0~1=内容区高度的比例；大于 1=像素（超过可用高度时取可用高度）。居中形态不生效
 		height?: number
-		// 自动高度：面板高度按头部+默认插槽内容的自然高度，封顶页面内容区；忽略 height，#body 裸内容不适用
+		// 自动高度：面板高度按头部+默认插槽内容的自然高度，封顶可用高度；忽略 height，#body 裸内容不适用。居中形态不生效
 		autoHeight?: boolean
-		// 露头：关闭位不是完全隐藏，而是露出头部和内容区顶部的一截（关闭位高度=头部高度+底部安全区）；面板与内容在挂载时就创建
-		peek?: boolean
-		// 头部形态：handle=只有把手，header=只有标题行，both=两者都有，none=都没有。不传时露头模式为 handle，否则为 header
+		// 头部形态：handle=只有把手，header=只有标题行，both=两者都有，none=都没有。不传时露头形态为 handle，否则为 header
 		head?: string
-		// 形态：card=卡片模式，面板左右与底部与页面边缘留出边界（inset）、顶部圆角 radius、底角贴合屏幕圆角；不传=抽屉
+		// 形态：drawer=抽屉（不传）；peek=露头——关闭位露出头部、面板与内容在挂载时就创建；card=卡片——面板与页面边缘留出边界、底角贴合屏幕圆角。
+		// 窗口短边不小于 600 且放得下卡片时换成居中：固定 540×622（原卡片形态 360×420），不随窗口缩放；
+		// height 与 auto-height 不生效，露头不留收起态
 		mode?: string
-		// 卡片模式的边界距（px）：面板左右与底部与页面边缘的距离，默认 8；仅卡片模式生效
+		// 边界距（px）：卡片是面板与页面边缘的距离，居中是面板与窗口四边的最小距离，默认 8
 		inset?: number
-		// 卡片模式的顶部圆角（px）：不传时与底角对齐，底角超过 32 时取 32；仅卡片模式生效
+		// 卡片的顶部圆角（px）：居中形态四角同值，不传取主圆角；手机上不传时与底角对齐，底角超过 32 时取 32
 		radius?: number
-		// 卡片底角取不到屏幕圆角时的兜底半径（px），覆盖全局兜底；仅卡片模式生效
+		// 手机卡片的底角取不到屏幕圆角时的兜底半径（px），覆盖全局兜底
 		radiusBottom?: number
+		// 居中形态大号卡片的宽度（px），默认 540；窗口不够宽时按窗口收缩
+		padWidth?: number
 	}>(), {
 		closable : true,
 		draggable : true,
@@ -193,13 +181,8 @@
 	themeStore.init()
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
-	const ctx = createSheetContext(props, emit, page, owner)
-	ctx.platform = createPlatform(ctx)
-	ctx.layout = createSheetLayout(ctx)
-	ctx.motion = createSheetMotion(ctx)
-	ctx.gesture = createSheetGesture(ctx)
-	ctx.layout.resetHeadH()
-	ctx.layout.syncClosed()
+	const ctx = createSheetContext(props, emit, page, owner, useFormFactor())
+
 	// #ifdef APP-ANDROID
 	// 面板首次显示时才创建：带着当时的样式直接实例化
 	const panelAlive = ref<boolean>(false)
@@ -210,116 +193,6 @@
 	}, { flush: 'sync' })
 	// #endif
 
-	// 面板修饰类：未显示时隐藏；露头模式面板浮在页面上，带阴影与细线；卡片模式带圆角
-	const panelCls = computed<string>(() => {
-		if (!ctx.shown.value) {
-			return 'app-sheet-panel-hide'
-		}
-		if (ctx.isCard.value) {
-			// 有原生连续曲率的端：四角由原生成形，面板自身不带细线
-			if (ctx.nativeCorner) {
-				return 'app-sheet-panel-native'
-			}
-			return ctx.peek.value ? 'app-sheet-panel-card-float' : 'app-sheet-panel-card'
-		}
-		return ctx.peek.value ? 'app-sheet-panel-float' : ''
-	})
-
-	// #ifdef APP-IOS || APP-ANDROID
-	// 曲率（卡片模式）：iOS 给面板的原生视图设连续曲率遮罩，底色、细线与内容一起被裁；
-	// 安卓把面板里的底色层（native-view）绑成自绘连续曲率底色的原生 View，垫在内容下面
-	// #ifdef APP-IOS
-	// 设曲率的元素：面板自己
-	const cornerHostId = ctx.panelId
-	// #endif
-	// #ifdef APP-ANDROID
-	// 设曲率的元素：底色层
-	const cornerHostId = ctx.layerId
-	// 是否渲染底色层：卡片模式
-	const cornerLayer = computed<boolean>(() => ctx.isCard.value)
-	// #endif
-	// 卡片圆角：顶部是顶角生效值（传了用传的，没传与底角对齐、最大 32），底部是贴合屏幕圆角后的值
-	const cardRadii = computed<CornerRadii>(() => {
-		return { top: ctx.cardRadiusTop.value, bottom: ctx.cardRadiusBottom.value }
-	})
-	// 组参数并交给插件：面板宽=窗口宽−两边距，高=可见高度+延长段
-	const applyCurve = () : boolean => {
-		const options : ApplyCornerOptions = {
-			elementId: cornerHostId,
-			width: uni.getWindowInfo().windowWidth - ctx.cardInset.value * 2,
-			height: ctx.panelH.value + ctx.reserve.value,
-			radii: cardRadii.value
-		}
-		// #ifdef APP-ANDROID
-		// 底色层的填色随主题
-		options.backgroundColor = themeStore.isDark ? STD_EMPHASIS_BG_DARK : STD_EMPHASIS_BG
-		// #endif
-		return applyCorner(options)
-	}
-	// 按面板当前几何设曲率；面板未显示时不设。元素还没就绪时稍后重试，最多三次
-	const fitCorner = (tries : number = 0) => {
-		if (!ctx.isCard.value || !ctx.shown.value) {
-			return
-		}
-		const applied = applyCurve()
-		if (!applied && tries < 3) {
-			setTimeout(() => {
-				fitCorner(tries + 1)
-			}, 32)
-		}
-	}
-	// 回到页面（含 App 切后台再回来）后重设曲率：当场设一次，下一拍再补一次
-	onPageShow(() => {
-		fitCorner()
-		nextTick(() => {
-			fitCorner()
-		})
-	})
-	// #ifdef APP-ANDROID
-	// 底色层一初始化就绑定：随面板一起实例化，而不是等面板显示后才插进来
-	const onLayerInit = () => {
-		applyCurve()
-	}
-	// #endif
-	// #ifdef APP-ANDROID
-	// 底色层的重建键：圆角或底色一变就换一个元素，让它重新走一遍 init 绑定
-	const cornerKey = computed<string>(() => {
-		const r = cardRadii.value
-		return r.top + '-' + r.bottom + '-' + (themeStore.isDark ? 'd' : 'l')
-	})
-	// 连续曲率下内容的圆弧裁切：面板自身不裁圆弧，标题行按顶部圆角、内容区按底部圆角各自裁到圆弧，收掉探进角的少量内容
-	const clipStyle = (radius : string) : any => {
-		return { borderRadius: radius, overflow: 'hidden' }
-	}
-	const headerStyle = computed<any>(() => {
-		if (!cornerLayer.value) {
-			return {}
-		}
-		const t = cardRadii.value.top
-		return clipStyle(t + 'px ' + t + 'px 0 0')
-	})
-	const mainStyle = computed<any>(() => {
-		if (!cornerLayer.value) {
-			return {}
-		}
-		const b = cardRadii.value.bottom
-		return clipStyle('0 0 ' + b + 'px ' + b + 'px')
-	})
-	// #endif
-	// 几何、圆角、显示状态或主题变化后重设
-	watch([ctx.panelTop, ctx.panelH, ctx.cardRadiusTop, ctx.cardRadiusBottom, ctx.shown, () : boolean => themeStore.isDark], () => {
-		nextTick(() => {
-			fitCorner()
-		})
-	})
-	// #endif
-	// #ifndef APP-ANDROID
-	// 标题行与内容区不额外裁切：iOS 由遮罩整体裁，其余端由面板的样式表圆角裁
-	const headerStyle = computed<any>(() => {
-		return {}
-	})
-	const mainStyle = headerStyle
-	// #endif
 	// 默认关闭钮：有标题行才显示；露头且停在关闭位时不显示
 	const showClose = computed<boolean>(() => props.closable === true && ctx.showHeader.value && !(ctx.peek.value && !ctx.opened.value))
 
@@ -331,10 +204,11 @@
 	}
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { maskEl, panelId, fadeId, layerId, fading, mounted, isBare, peek, showHandle, showHeader } = ctx
+	const { maskEl, panelId, fadeId, layerId, fading, mounted, isBare, showHandle, showHeader, panelCls } = ctx
 	const { panelEl, fadeEl, panelStyle, bodyStyle, fadeStyle } = ctx.platform
-	const { sideStyle, onBodyScroll } = ctx.layout
+	const { sideStyle, onBodyScroll } = ctx.content
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
+	const { layer : cornerLayer, layerKey : cornerKey, onLayerInit, headerStyle, mainStyle } = ctx.corner
 	const { close } = ctx.motion
 
 	watch(() => props.visible, (v : boolean) => {
@@ -347,14 +221,62 @@
 
 	// 头部形态变化：关闭位高度随之变化，重新对位，再量布局
 	watch(() => props.head, () => {
-		ctx.layout.resetHeadH()
-		if (ctx.layout.syncClosed()) {
-			ctx.motion.realign()
-		}
+		ctx.content.resetHeadH()
+		ctx.layout.refresh()
 		nextTick(() => {
-			ctx.layout.fitLayout(true)
+			ctx.content.fitLayout(true)
 		})
 	})
+
+	// 窗口宽、屏幕高或屏幕方向变化（旋转、折叠屏开合、分屏、窗口拖拽）：重量布局并重判形态。
+	// 形态可能随之切换，头部行数跟着变；拖动中的结束拖动后回到当前目标
+	const onWindowResize = () => {
+		if (!ctx.shown.value || !ctx.layout.syncToWindow()) {
+			return
+		}
+		ctx.content.resetHeadH()
+		ctx.layout.refresh()
+		if (ctx.phase === 'drag') {
+			ctx.dragTouchId = null
+			ctx.mode = 'none'
+			ctx.motion.slideTo(ctx.opened.value)
+		}
+		nextTick(() => {
+			ctx.content.fitLayout(true)
+		})
+	}
+	// 事件到来那一刻读到的还是变化前的尺寸：等下一拍布局落定再重量；连续的变化（拖窗口边缘）合并成一次。
+	// 拖动中读数可能慢一拍，稍后再补查一次（尺寸没变时重量函数自己会短路）
+	let resizeTimer : number | null = null
+	let resizeCheck : number | null = null
+	const scheduleResize = (delay : number) => {
+		if (resizeTimer == null) {
+			resizeTimer = setTimeout(() => {
+				resizeTimer = null
+				onWindowResize()
+			}, delay)
+		}
+	}
+	watch([ctx.formFactor.width, ctx.formFactor.screenHeight, ctx.formFactor.orientation], () => {
+		if (!ctx.shown.value) {
+			return
+		}
+		scheduleResize(0)
+		if (resizeCheck != null) {
+			clearTimeout(resizeCheck)
+		}
+		resizeCheck = setTimeout(() => {
+			resizeCheck = null
+			scheduleResize(0)
+		}, 150)
+	})
+
+	// 显示与几何变化后，把形态给的面板样式直接补写一遍：与类名同批更新的内联样式不落到布局上
+	watch([ctx.shown, ctx.panelTop, ctx.panelH, ctx.reserve, ctx.win, ctx.form], () => {
+		if (ctx.shown.value) {
+			ctx.platform.place()
+		}
+	}, { flush: 'post' })
 
 	// 淡入层不再渲染：丢弃缓存的元素
 	watch(ctx.fading, (v : boolean) => {
@@ -365,17 +287,17 @@
 
 	onMounted(() => {
 		ctx.layout.measure()
-		// 露头模式：面板与内容随挂载创建，整块面板先落在屏幕外，再升到关闭位
-		if (ctx.peek.value) {
+		// 露头形态：面板与内容随挂载创建，整块面板先落在屏幕外，再升到关闭位
+		if (ctx.form.value.peek) {
 			ctx.mounted.value = true
 			ctx.shown.value = true
-			// 自动高度等打开前再量（打开流程会等量定高度再入场），其余模式挂载即量头部
+			// 自动高度等打开前再量（打开流程会等量定高度再入场），其余形态挂载即量头部
 			if (!ctx.autoFit.value) {
 				nextTick(() => {
-					ctx.layout.fitLayout(true)
+					ctx.content.fitLayout(true)
 				})
 			}
-			ctx.motion.writeY(ctx.panelH.value + ctx.reserve.value + (ctx.isCard.value ? ctx.cardInset.value : 0))
+			ctx.motion.writeY(ctx.panelH.value + ctx.reserve.value)
 			ctx.motion.slideIn()
 		} else {
 			ctx.motion.writeY(ctx.layout.yClosed())
@@ -391,21 +313,24 @@
 
 	// 插槽内容变化后重量布局（自动高度时含内容自然高度）
 	onUpdated(() => {
-		ctx.layout.fitLayout()
+		ctx.content.fitLayout()
 	})
 
 	onUnmounted(() => {
 		ctx.motion.stopAnims()
-		// #ifdef APP-IOS || APP-ANDROID
-		// 面板已设过曲率遮罩则摘掉；没取到原生视图时内部无事可做
-		if (ctx.isCard.value) {
-			clearCorner(ctx.panelId)
+		if (resizeTimer != null) {
+			clearTimeout(resizeTimer)
+			resizeTimer = null
 		}
-		// #endif
+		if (resizeCheck != null) {
+			clearTimeout(resizeCheck)
+			resizeCheck = null
+		}
+		ctx.corner.clear()
 	})
 
 	// onGuardStart、onGuardTop 供小程序端滚动守卫经 callMethod 调用；fit 供内容变化未触发更新时主动重量
-	defineExpose({ close, fit : ctx.layout.fit, onGuardStart : ctx.layout.onGuardStart, onGuardTop : ctx.layout.onGuardTop })
+	defineExpose({ close, fit : ctx.content.fit, onGuardStart : ctx.content.onGuardStart, onGuardTop : ctx.content.onGuardTop })
 </script>
 
 <!-- #ifdef MP-WEIXIN -->
@@ -438,7 +363,7 @@
 		box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
 	}
 
-	/* 卡片模式：圆角兜底值；左右与底部的边界距与圆角由 JS 下发。整圈细线勾出轮廓；边框算在盒内，面板几何不变 */
+	/* 卡片与居中形态：圆角兜底值；左右边距与圆角由 JS 下发。整圈细线勾出轮廓；边框算在盒内，面板几何不变 */
 	.app-sheet-panel-card {
 		box-sizing: border-box;
 		border: 1px solid var(--std-border-color);
@@ -447,12 +372,6 @@
 		/* 连续曲率（Chrome 139+ 生效，其他浏览器忽略回退圆弧） */
 		corner-shape: superellipse(4);
 		/* #endif */
-	}
-
-	/* 卡片+露头：关闭位整卡浮在页面上，整圈细线与投影勾出边界 */
-	.app-sheet-panel-card-float {
-		border: 1px solid var(--std-border-color);
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
 	}
 
 	/* #ifdef APP-IOS || APP-ANDROID */

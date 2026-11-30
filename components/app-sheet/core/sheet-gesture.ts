@@ -1,6 +1,7 @@
-// 抽屉·手势：触点跟踪与速度采样、拖动仲裁、松手选目标
+// 手势：触点跟踪与速度采样、拖动仲裁、松手选目标
 import { rubber } from '@/utils/damping'
-import type { SheetContext } from './sheet-context'
+import type { SheetContext } from '../sheet-context'
+import { DOWN_RUBBER } from '../form/sheet-form'
 
 // 松手后展开还是收起：速度超过 FLING_V（px/ms）顺速度方向，否则取离得近的一端；松手前超过 V_STALE（ms）没有移动视为停住
 const FLING_V = 0.4
@@ -13,8 +14,6 @@ const CLAIM_SLOP = 3
 const LOCK = 8
 // 点击容差（px）：带动面板后位移仍在容差内且不算快甩的，按点击处理
 const TAP_SLOP = 8
-// 露头模式停在关闭位继续向下拖的橡皮筋幅度（px）
-const DOWN_RUBBER = 40
 
 export type SheetGesture = {
 	onTouchStart : (e : any) => void
@@ -133,7 +132,8 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		headerTouched = false
 		handleTouched = false
 		// 露头模式面板常驻，收起过程中也能接住；其余情况的关闭位与收起过程中不接触摸
-		if (ctx.dragTouchId != null || (ctx.phase === 'leave' && !ctx.peek.value) || (ctx.phase === 'closed' && !ctx.peek.value)) {
+		const peek = ctx.form.value.peek
+		if (ctx.dragTouchId != null || (ctx.phase === 'leave' && !peek) || (ctx.phase === 'closed' && !peek)) {
 			return
 		}
 		// 进场中触摸：面板先落到关闭位，这次触摸按停在关闭位处理
@@ -151,7 +151,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		topX = t.screenX
 		// 新手势开始：上一次手势的守卫回传作废
 		ctx.guardTop = -1
-		topY = ctx.layout.contentAtTop() ? t.screenY : -1
+		topY = ctx.content.contentAtTop() ? t.screenY : -1
 		trackY = t.screenY
 		trackT = stampOf(e)
 		carryMs = 0
@@ -185,7 +185,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 			} else {
 				// 内容区：须为内置滚动、允许内容带动，且内容在顶部（不在顶部时交给原生滚动）。
 				// 以内容在顶部时的手指位置为基准，下拉超过锁定阈值且纵向为主才接管；接管点之前的位移不带动面板
-				if (ctx.isBare.value || ctx.props.closeOnContentDrag !== true || !ctx.layout.contentAtTop()) {
+				if (ctx.isBare.value || ctx.props.closeOnContentDrag !== true || !ctx.content.contentAtTop()) {
 					topY = -1
 					return
 				}
@@ -206,12 +206,12 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		const bottom = ctx.layout.yClosed()
 		const raw = baseY + (p.screenY - startY)
 		let y = raw
-		if (!ctx.peek.value) {
-			y = Math.max(top, Math.min(bottom, raw))
-		} else if (raw < top) {
-			y = top - rubber(top - raw, Math.min(ctx.reserve.value, ctx.panelTop.value))
+		if (raw < top) {
+			// 上提越界：橡皮筋，渐近幅度由形态给
+			y = top - rubber(top - raw, ctx.layout.room())
 		} else if (raw > bottom) {
-			y = bottom + rubber(raw - bottom, DOWN_RUBBER)
+			// 露头停在关闭位继续向下拖：橡皮筋；其余形态停在关闭位
+			y = ctx.form.value.peek ? bottom + rubber(raw - bottom, DOWN_RUBBER) : bottom
 		}
 		ctx.motion.writeY(y)
 		sample(p, stampOf(e))

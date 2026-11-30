@@ -1,7 +1,7 @@
 <template>
 	<view class="page-padding" :class="peekAlive ? 'sheet-demo-page' : ''">
-		<app-card title="露头版（peek + 单档展开）">
-			<text class="demo-label">点「呼出」才挂载抽屉并从屏幕外滑入，关闭位露出头部不收起（收起后仍露头）。展开后直接停在 80%，松手承接速度、弹簧回位；往下拖收回。内容在顶部时下拉带动面板，不在顶部时滚内容</text>
+		<app-card title="露头形态（mode=peek，单档展开）">
+			<text class="demo-label">点「呼出」才挂载抽屉并从屏幕外滑入，关闭位露出头部不收起（收起后仍露头）。展开后直接停在 80%，松手承接速度、弹簧回位；往下拖收回。内容在顶部时下拉带动面板，不在顶部时滚内容。窗口够宽时变成居中卡片、不留收起态</text>
 			<text class="demo-label">头部形态 head：把手 / 标题行 / 两者 / 无（切换后关闭位高度跟着变）</text>
 			<view class="demo-row">
 				<app-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
@@ -28,6 +28,7 @@
 			<view class="demo-row">
 				<app-checkbox v-model:checked="closeOnContentDrag" label="closeOnContentDrag（内容在顶部时下拉带动面板）" />
 			</view>
+			<text class="demo-label">所有形态上提到底都有阻尼：拖过头最多 40px，松手弹回。抽屉与露头上提时底部延长段补位，卡片与居中整体上移</text>
 		</app-card>
 
 		<app-card class="demo-card" title="头部插槽">
@@ -56,7 +57,7 @@
 		</app-card>
 
 		<app-card class="demo-card" title="面板高度（height）">
-			<text class="demo-label">不传=占满页面内容区（上面的抽屉都是）；0~1=内容区高度的比例；大于 1=像素</text>
+			<text class="demo-label">不传=默认高度：顶部留出 40 给上提阻尼，面板顶最多拖到导航栏下；0~1=内容区高度的比例；大于 1=像素</text>
 			<view class="demo-row">
 				<button @click="ratioVisible = true">60%</button>
 			</view>
@@ -85,6 +86,7 @@
 			<view class="demo-row">
 				<button @click="cardVisible = true">卡片（80%）</button>
 			</view>
+			<text class="demo-label">窗口短边不小于 600、且放得下卡片时，手机形态换成居中：抽屉、露头用大号 540×622（取 iPad 系统表单的尺寸），卡片用小号 360×420（约大号的三分之二）。卡片在窗口里上下左右居中，尺寸固定、不随窗口缩放；窗口拖窄到放不下卡片（接近卡片宽度）时退回手机形态。居中卡片不按内容，height 与 auto-height 不生效，露头不留收起态；四角同半径只用样式表圆角（radius 不传取主圆角 16）。Web 端把浏览器窗口拉到宽、高都不小于 600 即可看到；打开着拖窗口会当场换形态，内容不重建</text>
 		</app-card>
 
 		<app-card class="demo-card" title="带输入框">
@@ -96,7 +98,7 @@
 		</app-card>
 
 		<!-- 抽屉一：露头版，呼出才挂载（挂载后面板自己滑入露头位）；内置滚动，关闭位露头、展开直接到 80%（唯一展开档） -->
-		<app-sheet v-if="peekAlive" v-model:visible="basicVisible" peek :head="headMode" title="筛选"
+		<app-sheet v-if="peekAlive" v-model:visible="basicVisible" mode="peek" :head="headMode" title="筛选"
 			:height="0.8" :closable="closable" :draggable="draggable"
 			:close-on-content-drag="closeOnContentDrag"
 			@open="openCount++" @close="closeCount++">

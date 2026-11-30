@@ -1,6 +1,7 @@
 // 抽屉平台适配器·app/Web：元素 setProperty 直驱；App 取模板 ref，Web 按 id 取 DOM。契约见 ../sheet-platform.ts
 import { computed, ref } from 'vue'
 import type { SheetHandles, SheetPlatform } from '../sheet-platform'
+import { composePanelStyle, formStyleOf } from '../sheet-platform'
 import { domElementById } from '@/utils/dom'
 
 export const createPlatform = (h : SheetHandles) : SheetPlatform => {
@@ -38,18 +39,7 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		return fadeNode
 	}
 	const panelStyle = computed<any>(() => {
-		const style : any = { top: h.panelTop.value + 'px', height: (h.panelH.value + h.reserve.value) + 'px' }
-		if (h.isCard.value) {
-			// 卡片模式：左右边界距进载体，底边距已折进 panelTop。有原生连续曲率的端四角由原生成形，不写圆角；
-			// 其余端写样式表圆角：顶部取顶角生效值，底部是贴合屏幕圆角后的值
-			style.left = h.cardInset.value + 'px'
-			style.right = h.cardInset.value + 'px'
-			if (!h.nativeCorner && (h.cardRadiusTop.value > 0 || h.cardRadiusBottom.value > 0)) {
-				const t = h.cardRadiusTop.value
-				const b = h.cardRadiusBottom.value
-				style.borderRadius = t + 'px ' + t + 'px ' + b + 'px ' + b + 'px'
-			}
-		}
+		const style = composePanelStyle(h, {} as any)
 		// #ifdef APP-ANDROID
 		style.transform = 'translateY(' + landedY.value + 'px)'
 		// #endif
@@ -88,6 +78,17 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 				if (node != null) {
 					node.style.setProperty('opacity', String(opacity))
 				}
+			}
+		},
+		place : () => {
+			const node : any = panelNodeOf()
+			const win = h.win.value
+			if (node == null || win == null) {
+				return
+			}
+			const extra = formStyleOf(h)
+			for (const key in extra) {
+				node.style.setProperty(key, extra[key])
 			}
 		},
 		dropFadeNode : () => {

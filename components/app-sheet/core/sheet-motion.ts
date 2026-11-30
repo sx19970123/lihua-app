@@ -1,7 +1,7 @@
-// 抽屉·运动：面板位移的唯一写口、帧循环与弹簧、相位状态机、开合与回位
+// 运动：面板位移的唯一写口、帧循环与弹簧、相位状态机、开合与回位
 import { nextTick } from 'vue'
 import { createSpringControl } from '@/utils/spring'
-import type { SheetContext } from './sheet-context'
+import type { SheetContext } from '../sheet-context'
 
 // 帧间隔（ms）
 const FRAME_MS = 16
@@ -63,7 +63,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		ctx.maskEl.value?.setProgress(p)
 		// 淡入层：超出关闭位的露出高度到达全开的 FADE_AT 倍时透明度归零，之后不再渲染。
 		// 露头模式停在关闭位时内容区就露出一截，不盖
-		const cover = ctx.peek.value || span <= 0 ? 0 : 1 - Math.min(1, beyond / (span * FADE_AT))
+		const cover = ctx.form.value.peek || span <= 0 ? 0 : 1 - Math.min(1, beyond / (span * FADE_AT))
 		ctx.fading.value = cover > 0
 		ctx.platform.fade(cover)
 	}
@@ -124,7 +124,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		// 动画期间的内容变化收尾后补量
 		if (ctx.fitPending) {
 			ctx.fitPending = false
-			ctx.layout.fitLayout()
+			ctx.content.fitLayout()
 		}
 		if (pendingOpen) {
 			pendingOpen = false
@@ -137,7 +137,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		writeY(ctx.layout.yClosed())
 		pendingOpen = false
 		ctx.phase = 'closed'
-		if (!ctx.peek.value) {
+		if (!ctx.form.value.peek) {
 			ctx.fading.value = false
 			ctx.shown.value = false
 			// 面板已隐藏：按住未松的触摸不再带动面板
@@ -147,8 +147,8 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		// 动画期间的内容变化收尾后补量；收起后隐藏的面板不量
 		if (ctx.fitPending) {
 			ctx.fitPending = false
-			if (ctx.peek.value) {
-				ctx.layout.fitLayout()
+			if (ctx.form.value.peek) {
+				ctx.content.fitLayout()
 			}
 		}
 		if (pendingClose) {
@@ -157,11 +157,12 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		}
 	}
 
-	// 物理弹簧走到 to：v0=初速（px/s）。面板越过展开位的量不超过延长段；终帧落到位再收尾
+	// 物理弹簧走到 to：v0=初速（px/s）。面板越过展开位的量不超过形态给的幅度；终帧落到位再收尾
 	const springTo = (to : number, v0 : number, done : () => void) => {
 		stopAnims()
 		springing = true
-		const cap = -ctx.reserve.value
+		const reserve = ctx.reserve.value
+		const cap = -(reserve > 0 ? reserve : ctx.layout.room())
 		settleSpring.run(ctx.sheetY, to, v0, (x : number) => {
 			writeY(x < cap ? cap : x)
 		}, () => {
@@ -200,8 +201,10 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 				finishClose()
 			}
 		}
-		if (enter && !ctx.peek.value) {
-			const ms = Math.max(ENTER_MS / 4, ENTER_MS * Math.abs(from - to) / ctx.panelH.value)
+		if (enter && !ctx.form.value.peek) {
+			const travel = Math.abs(from - to)
+			const full = Math.max(ENTER_MS / 4, ENTER_MS * travel / ctx.panelH.value)
+			const ms = ctx.form.value.enterCap ? Math.min(ENTER_MS, full) : full
 			startFrames((t : number) => {
 				const x = Math.min(1, t / ms)
 				if (x >= 1) {
@@ -309,7 +312,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 			if (ctx.autoFit.value) {
 				// 先量内容再入场：面板此时停在关闭位，量定高度后从这里展开
 				nextTick(() => {
-					ctx.layout.fitLayout(true, () => {
+					ctx.content.fitLayout(true, () => {
 						if (!ctx.opened.value || !ctx.shown.value) {
 							return
 						}
@@ -320,7 +323,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 				return
 			}
 			nextTick(() => {
-				ctx.layout.fitLayout(true)
+				ctx.content.fitLayout(true)
 			})
 			slideTo(true, true)
 			return
