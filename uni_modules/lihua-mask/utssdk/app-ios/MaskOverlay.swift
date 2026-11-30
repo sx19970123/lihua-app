@@ -28,7 +28,7 @@ public class MaskOverlay {
                 let top = CGFloat(rects[i].doubleValue)
                 let bottom = CGFloat(rects[i + 1].doubleValue)
                 if bottom > top {
-                    MaskOverlay.add(on: window, top: top, bottom: bottom, alpha: value, onTap: onTap)
+                    MaskOverlay.add(on: window, top: top, bottom: bottom, alpha: value, onTap: onTap, pinsBottom: true)
                 }
                 i += 2
             }
@@ -56,9 +56,10 @@ public class MaskOverlay {
         }
     }
 
-    // 挂一条：铺满宿主视图的宽，纵向取窗口坐标的 [top, bottom]
-    private static func add(on owner: UIView, top: CGFloat, bottom: CGFloat, alpha: CGFloat, onTap: @escaping () -> Void) {
+    // 挂一条：铺满宿主视图的宽，纵向取窗口坐标的 [top, bottom]；宽度随宿主视图变化，贴底的条带高度不变、跟着宿主视图的底边走
+    private static func add(on owner: UIView, top: CGFloat, bottom: CGFloat, alpha: CGFloat, onTap: @escaping () -> Void, pinsBottom: Bool = false) {
         let view = MaskStripView(frame: CGRect(x: 0, y: top, width: owner.bounds.width, height: bottom - top))
+        view.autoresizingMask = pinsBottom ? [.flexibleWidth, .flexibleTopMargin] : [.flexibleWidth]
         view.alpha = alpha
         view.onTap = onTap
         owner.addSubview(view)

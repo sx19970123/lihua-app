@@ -19,6 +19,7 @@
 	import { createMaskContext } from './mask-context'
 	import { createMaskMotion } from './mask-motion'
 	import { createMaskNative } from './mask-native'
+	import { useFormFactor } from '@/utils/form-factor'
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
 	const props = withDefaults(defineProps<{
@@ -72,6 +73,15 @@
 
 	// 切换 tabBar 覆盖：显示中按新范围重挂条带（页面内层底边随之同步）
 	watch(() => props.coverTabBar, () => {
+		if (ctx.nativeOn) {
+			ctx.native.attachNative()
+		}
+	})
+
+	// 窗口尺寸变化（旋转、折叠屏开合、分屏）：页面内层底边与原生条带按新几何重设
+	const formFactor = useFormFactor()
+	watch([formFactor.width, formFactor.height], () => {
+		ctx.platform.syncBottom()
 		if (ctx.nativeOn) {
 			ctx.native.attachNative()
 		}

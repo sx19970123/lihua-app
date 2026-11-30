@@ -13,7 +13,7 @@ export type HasNativeMask = () => boolean
  * - pageId：宿主页的原生页面 id，取不到传 null；contentTop：页面内容区顶边（逻辑 px，窗口坐标），
  *   其上的页顶条带（状态栏+导航栏）挂在宿主页的页面根视图上、盖在导航栏之上，随页面一起被盖住、被返回手势带走；
  *   contentTop 不大于 0、或取不到页面根视图时不挂
- * - windowStrips：窗口条带，挂窗口；不随页面走，宿主页被盖住时须摘掉
+ * - windowStrips：窗口条带，挂窗口、贴住窗口底，高度取 bottom − top；不随页面走，宿主页被盖住时须摘掉
  */
 export type ShowMask = (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) => void
 

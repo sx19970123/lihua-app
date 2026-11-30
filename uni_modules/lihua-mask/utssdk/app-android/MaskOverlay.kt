@@ -3,6 +3,7 @@ package uts.sdk.modules.lihuaMask
 import android.app.Activity
 import android.content.Context
 import android.graphics.Outline
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -60,7 +61,7 @@ object MaskOverlay {
                 val top = rects[i].toFloat()
                 val bottom = rects[i + 1].toFloat()
                 if (bottom > top) {
-                    addWindowStrip(decor, top, bottom, density, value, onTap)
+                    addWindowStrip(decor, bottom - top, density, value, onTap)
                 }
                 i += 2
             }
@@ -96,11 +97,11 @@ object MaskOverlay {
         }
     }
 
-    // 挂一条窗口条带：铺满 decorView 的宽，纵向取窗口坐标的 [top, bottom]
-    private fun addWindowStrip(decor: FrameLayout, top: Float, bottom: Float, density: Float, alpha: Float, onTap: () -> Unit) {
+    // 挂一条窗口条带：铺满 decorView 的宽、贴住 decorView 的底，高度取窗口坐标 [top, bottom] 的高度；宿主高度变化时不用重算位置
+    private fun addWindowStrip(decor: FrameLayout, height: Float, density: Float, alpha: Float, onTap: () -> Unit) {
         val view = newStrip(decor.context, alpha, onTap)
-        val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ((bottom - top) * density).toInt())
-        params.topMargin = (top * density).toInt()
+        val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (height * density).toInt())
+        params.gravity = Gravity.BOTTOM
         decor.addView(view, params)
         strips.add(view)
     }
