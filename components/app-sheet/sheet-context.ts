@@ -1,8 +1,9 @@
 // 抽屉各职责模块共用的上下文：属性与事件、响应式状态、宿主实例，以及跨模块读写的普通状态。
 // 模块之间不互相引用，一律经 ctx 读写；几何、内容、运动、手势、写层、曲率在 createSheetContext 里装配
-import { computed, ref, useSlots } from 'vue'
+import { computed, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type { SheetForm } from './form/sheet-form'
+import { MAX_LIFT } from './form/sheet-form'
 import { phoneFormOf, resolveForm } from './form/sheet-forms'
 import { getUUID } from '@/utils/uuid'
 import type { FormFactorState } from '@/utils/form-factor'
@@ -33,9 +34,11 @@ export type SheetProps = {
 	closable?: boolean
 	draggable?: boolean
 	closeOnContentDrag?: boolean
+	bodyAtTop?: boolean
+	liftEnabled?: boolean
 	// 面板高度：不传=默认高度；0~1=内容区高度的比例；大于 1=像素（超过可用高度时取可用高度）。居中形态不生效
 	height?: number
-	// 自动高度：面板高度按头部+默认插槽内容的自然高度；忽略 height，#body 裸内容不适用。居中形态不生效
+	// 自动高度：面板高度按头部+默认插槽内容的自然高度；忽略 height，滚动内容请由调用方定高。居中形态不生效
 	autoHeight?: boolean
 	// 头部形态：handle / header / both / none；不传时露头为 handle，其余为 header
 	head?: string
@@ -69,16 +72,12 @@ export type SheetContext = {
 	// ---- 响应式状态 ----
 	// 当前形态：按量到的窗口（win）选，放得下卡片时居中，否则手机形态按 mode；还没量过窗口时为手机形态
 	form : ComputedRef<SheetForm>
-	// 裸内容模式：调用方自带滚动容器
-	isBare : ComputedRef<boolean>
-	// 自动高度：按默认插槽内容的自然高度定面板高度（忽略 height）；裸内容由调用方定高，不参与
+	// 自动高度：按默认插槽内容的自然高度定面板高度
 	autoFit : ComputedRef<boolean>
 	// 可拖动：closable 为 false 时恒不可拖
 	canDrag : ComputedRef<boolean>
 	// 露头：关闭位露出头部
 	peek : ComputedRef<boolean>
-	// 面板底部的延长段（px）：上提越界时从底部补位
-	reserve : ComputedRef<number>
 	// 头部形态：把手行 / 标题行是否显示
 	showHandle : ComputedRef<boolean>
 	showHeader : ComputedRef<boolean>
@@ -90,17 +89,18 @@ export type SheetContext = {
 	usesNative : ComputedRef<boolean>
 	// 遮罩组件
 	maskEl : Ref<any>
-	// 面板几何（页面内容区坐标）：panelTop=面板顶；panelH=面板可见高度；
-	// 面板实际高度多出 reserve：向上越界时面板抬起，多出的这截从屏幕底补进来
+	// 面板几何（页面内容区坐标）：panelTop=面板顶；panelH=面板高度
 	panelTop : Ref<number>
 	panelH : Ref<number>
+	lift : ComputedRef<number>
+	contentLift : ComputedRef<number>
+	liftLimit : ComputedRef<number>
+	liftOffset : Ref<number>
 	opened : Ref<boolean>
 	shown : Ref<boolean>
 	mounted : Ref<boolean>
 	// 内容淡入层是否渲染
 	fading : Ref<boolean>
-	// 内置滚动区是否在顶部
-	atTop : Ref<boolean>
 	// 面板与淡入层的元素 id（同页多个抽屉互不相同）
 	panelId : string
 	fadeId : string
@@ -120,9 +120,8 @@ export type SheetContext = {
 	closedH : number
 	// 动画/拖动中收到的内容变化：收尾后再补量
 	fitPending : boolean
-	// 小程序端滚动守卫的回传（经 wxs 的 callMethod 调到；其余端没有守卫，恒为 -1）：本次手势按下时量到的内容位置，
-	// 内容是否在顶部除滚动事件外另以它为准
-	guardTop : number
+	// 开合目标变化或卸载后，上一轮量测失效。
+	visibilityRevision : number
 	// ---- 组装时挂上的模块 ----
 	layout : SheetLayout
 	// 最近一次量到的窗口（同 layout.win）；还没量过为 null。形态按它选
@@ -135,7 +134,6 @@ export type SheetContext = {
 }
 
 export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : any, owner : any, formFactor : FormFactorState) : SheetContext => {
-	const slots = useSlots()
 	// 上一次的判定是不是居中：放不放得下的迟滞用；null=还没判过（首次判定不带迟滞量）
 	let wasCenter : boolean | null = null
 	// 当前形态：按量到的窗口选，窗口变化时随之切换。不直接跟形态感知的实时宽高走——事件当下读到的是变化前的尺寸；
@@ -149,16 +147,11 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		wasCenter = next.centered
 		return next
 	})
-	// 裸内容模式：调用方自带滚动容器
-	const isBare = computed<boolean>(() => !!slots.body)
-	// 自动高度：按默认插槽内容的自然高度定面板高度（忽略 height）；裸内容由调用方定高，不参与；形态不支持时不参与
-	const autoFit = computed<boolean>(() => props.autoHeight === true && !isBare.value && form.value.autoHeight)
+	const autoFit = computed<boolean>(() => props.autoHeight === true && form.value.autoHeight)
 	// 可拖动：closable 为 false 时恒不可拖
 	const canDrag = computed<boolean>(() => props.closable === true && props.draggable === true)
 	// 露头：关闭位露出头部
 	const peek = computed<boolean>(() => form.value.peek)
-	// 面板底部的延长段
-	const reserve = computed<number>(() => form.value.reserve)
 	// 头部形态：把手行 / 标题行是否显示
 	const showHandle = computed<boolean>(() => props.head == 'handle' || props.head == 'both' || (props.head == null && peek.value))
 	const showHeader = computed<boolean>(() => props.head == 'header' || props.head == 'both' || (props.head == null && !peek.value))
@@ -177,6 +170,20 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	})
 	// 进度大于 0 才创建页面内层，归零即销毁（不显示时不占元素、不拦触摸）
 	const shown = ref<boolean>(false)
+	const opened = ref<boolean>(false)
+	const panelTop = ref<number>(0)
+	const liftOffset = ref<number>(0)
+	const liftLimit = computed<number>(() => {
+		// 露头可在同一次拖动中跨过展开位，松手时才提交 opened。
+		if (props.liftEnabled !== true || (!opened.value && !form.value.peek)) {
+			return 0
+		}
+		const available = Math.max(0, panelTop.value - (ctx.win.value?.areaTop ?? 0))
+		return Math.min(available, MAX_LIFT)
+	})
+	const lift = computed<number>(() => Math.min(liftOffset.value, liftLimit.value))
+	// 居中卡片整体上移，内容视口与列表末尾留白保持原尺寸。
+	const contentLift = computed<number>(() => form.value.centered ? 0 : lift.value)
 	// 面板修饰类：未显示时隐藏；显示中为当前形态的类
 	const panelCls = computed<string>(() => {
 		if (!shown.value) {
@@ -192,11 +199,9 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		owner,
 		formFactor,
 		form,
-		isBare,
 		autoFit,
 		canDrag,
 		peek,
-		reserve,
 		showHandle,
 		showHeader,
 		panelCls,
@@ -204,13 +209,16 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		usesNative,
 		maskEl : ref<any>(null),
 		// 面板高度与位移的初值同为 1：挂载量过几何之前面板不显示
-		panelTop : ref<number>(0),
+		panelTop,
 		panelH : ref<number>(1),
-		opened : ref<boolean>(false),
+		lift,
+		contentLift,
+		liftLimit,
+		liftOffset,
+		opened,
 		shown,
 		mounted : ref<boolean>(false),
 		fading : ref<boolean>(false),
-		atTop : ref<boolean>(true),
 		panelId : `app-sheet-panel-${nodeKey}`,
 		fadeId : `app-sheet-fade-${nodeKey}`,
 		layerId : `app-sheet-layer-${nodeKey}`,
@@ -221,7 +229,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		headH : 1,
 		closedH : 0,
 		fitPending : false,
-		guardTop : -1,
+		visibilityRevision : 0,
 		layout : null as any as SheetLayout,
 		win : null as any as Ref<SheetWindow | null>,
 		content : null as any as SheetContent,

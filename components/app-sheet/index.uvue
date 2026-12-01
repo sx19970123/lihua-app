@@ -25,8 +25,7 @@
 			<native-view v-if="cornerLayer" :key="cornerKey" :id="layerId" class="app-sheet-corner-layer" @init="onLayerInit" />
 			<!-- #endif -->
 			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下 -->
-			<!-- 内容主体只占可见高度：底部让出面板多出的那一截 -->
-			<view v-if="mounted" class="app-sheet-body" :style="bodyStyle">
+			<view v-if="mounted" class="app-sheet-body">
 				<!-- 头部（整条是拖动热区）：把手行与标题行按 head 显示；标题行里左右槽等宽、标题居中。
 					触摸移动就地处理，不冒泡、不带动页面滚动（小程序端靠修饰符编译成 catch） -->
 				<view class="app-sheet-header" :style="headerStyle" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
@@ -64,29 +63,9 @@
 				</view>
 				<!-- 内容区：铺满头部下方 -->
 				<view class="app-sheet-main" :style="mainStyle">
-					<!-- 内置滚动：默认插槽 -->
-					<scroll-view v-if="!isBare" class="app-sheet-scroll" direction="vertical" :bounces="false"
-						@scroll="onBodyScroll">
-						<!-- 内容层：内距写在这一层，不挂 scroll-view -->
-						<!-- #ifdef MP-WEIXIN -->
-						<!-- 小程序：内容层绑滚动守卫（视图层 wxs：到边后仍朝外的移动不带动页面）；手势跟踪绑在它内侧的一层 -->
-						<view class="app-sheet-content" @touchstart="guard.start" @touchmove="guard.move">
-							<view @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"
-								@touchcancel="onTouchCancel">
-						<!-- #endif -->
-						<!-- #ifndef MP-WEIXIN -->
-						<view class="app-sheet-content">
-						<!-- #endif -->
-							<slot />
-							<view class="app-sheet-bottom-safe" />
-						<!-- #ifdef MP-WEIXIN -->
-							</view>
-						<!-- #endif -->
-						</view>
-					</scroll-view>
-					<!-- 裸内容：调用方自带滚动容器 -->
-					<view v-else class="app-sheet-bare">
-						<slot name="body" />
+					<view class="app-sheet-content" :class="autoFit ? 'app-sheet-content-natural' : 'app-sheet-content-fill'">
+						<slot :lift="contentLift" />
+						<view v-if="autoFit" class="app-sheet-bottom-safe" />
 					</view>
 					<!-- 内容淡入层：与面板同底色，盖在内容区上；透明度随展开进度归零，完全展开后不渲染 -->
 					<!-- #ifdef MP-WEIXIN -->
@@ -107,11 +86,9 @@
 	// 居中的宽度固定、按屏幕短边分档（原卡片形态用小号，其余按设备选大/中/小号）：按整个窗口上下居中，拖窗口时卡片宽度不变，
 	// 窗口矮了下留白收到阈值后卡片压矮、不退回；窄到两侧留白不足阈值才退回手机形态。
 	// 每种形态的几何与拖动范围见 form/；与形态无关的引擎见 core/；四角的原生曲率见 sheet-corner。
-	// 手势仲裁：头部（含把手）的纵向拖动带动面板；默认插槽的内容在顶部时下拉也带动面板，其余交给原生滚动；#body 模式不碰内容区手势。
-	// 内容到边后不带动页面：Web 靠样式表的 overscroll-behavior，小程序靠滚动区内部的滚动守卫（见模板与 app-sheet-guard.wxs）。
-	// 高度：默认高度给顶部留白；height 按内容区比例或像素；auto-height 时按头部+默认插槽内容的自然高度，封顶可用高度，内容超高时在滚动区内滚动。
-	// 上提越界（露头、卡片、居中有，抽屉没有）：整块位移，橡皮筋渐近 40、松手弹回，不碰布局、列表不受影响；
-	// 露头靠底部延长段补位（底边看来不动），卡片与居中直接露出底边；iOS 26 的卡片拖动期间按住底角半径、不随位移变扁。
+	// 手势仲裁：头部可拖动，内容区从顶部起手且允许下拉收起时也可带动面板。
+	// 高度：默认高度给顶部留白；height 按内容区比例或像素；auto-height 时按头部+默认插槽内容的自然高度，封顶可用高度。
+	// 拖动范围：开合动画停在展开位；各形态可从头部阻尼上提；露头停在关闭位继续向下拖有橡皮筋，其余形态停在关闭位。
 	// 平台分叉（第 3 级，因小程序端元素引用无 .style）：写层 App/Web 走 setProperty 直驱，小程序走 :style 载体。
 
 	import AppMask from '@/components/app-mask/index.uvue'
@@ -131,11 +108,15 @@
 		draggable?: boolean
 		// 内容在顶部时下拉带动面板（收起方向）；false 时只能拖头部
 		closeOnContentDrag?: boolean
+		// 由调用方提供内容是否到顶；省略时内容区不接管。
+		bodyAtTop?: boolean
+		// 展开后从头部继续上拉时是否有阻尼和回弹。
+		liftEnabled?: boolean
 		// 是否带遮罩（返回键只在带遮罩时被拦截）
 		overlay?: boolean
 		// 面板高度：不传=默认高度（给顶部留白）；0~1=内容区高度的比例；大于 1=像素（超过可用高度时取可用高度）。居中形态不生效
 		height?: number
-		// 自动高度：面板高度按头部+默认插槽内容的自然高度，封顶可用高度；忽略 height，#body 裸内容不适用。居中形态不生效
+		// 自动高度：面板高度按头部+默认插槽内容的自然高度，封顶可用高度；忽略 height，滚动内容请由调用方定高。居中形态不生效
 		autoHeight?: boolean
 		// 头部形态：handle=只有把手，header=只有标题行，both=两者都有，none=都没有。不传时露头形态为 handle，否则为 header
 		head?: string
@@ -155,6 +136,7 @@
 		closable : true,
 		draggable : true,
 		closeOnContentDrag : true,
+		liftEnabled : true,
 		overlay : true
 	})
 
@@ -166,11 +148,10 @@
 
 	// 头部三槽作用域给 close；自定义标题内容超长时的省略由调用方处理
 	defineSlots<{
-		default() : any
+		default(props : { lift : number }) : any
 		left(props : { close : () => void }) : any
 		title(props : { close : () => void }) : any
 		right(props : { close : () => void }) : any
-		body() : any
 	}>()
 
 	// 宿主页：面板顶部对齐其内容区（取内容区几何与安全区）
@@ -208,9 +189,9 @@
 	}
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { maskEl, panelId, fadeId, layerId, fading, mounted, isBare, showHandle, showHeader, panelCls } = ctx
-	const { panelEl, fadeEl, panelStyle, bodyStyle, fadeStyle } = ctx.platform
-	const { sideStyle, onBodyScroll } = ctx.content
+	const { maskEl, panelId, fadeId, layerId, fading, mounted, autoFit, showHandle, showHeader, panelCls, contentLift } = ctx
+	const { panelEl, fadeEl, panelStyle, fadeStyle } = ctx.platform
+	const { sideStyle } = ctx.content
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
 	const { layer : cornerLayer, layerKey : cornerKey, onLayerInit, headerStyle, mainStyle } = ctx.corner
 	const { close } = ctx.motion
@@ -221,6 +202,10 @@
 		} else {
 			ctx.motion.close()
 		}
+	})
+
+	watch(() => props.liftEnabled, () => {
+		ctx.layout.refresh()
 	})
 
 	// 头部形态变化：关闭位高度随之变化，重新对位，再量布局
@@ -298,6 +283,10 @@
 	watch(ctx.shown, (v : boolean) => {
 		if (v) {
 			onResizeSignal()
+		}
+	})
+	watch(() => ctx.shown.value && heightCounts(), (enabled : boolean) => {
+		if (enabled) {
 			if (pollTimer == null) {
 				pollTimer = setInterval(() => {
 					const w = ctx.win.value
@@ -318,7 +307,7 @@
 	})
 
 	// 显示与几何变化后，把形态给的面板样式直接补写一遍：与类名同批更新的内联样式不落到布局上
-	watch([ctx.shown, ctx.panelTop, ctx.panelH, ctx.reserve, ctx.win, ctx.form], () => {
+	watch([ctx.shown, ctx.panelTop, ctx.panelH, ctx.win, ctx.form], () => {
 		if (ctx.shown.value) {
 			ctx.platform.place()
 		}
@@ -343,7 +332,7 @@
 					ctx.content.fitLayout(true)
 				})
 			}
-			ctx.motion.writeY(ctx.panelH.value + ctx.reserve.value)
+			ctx.motion.writeY(ctx.panelH.value)
 			ctx.motion.slideIn()
 		} else {
 			ctx.motion.writeY(ctx.layout.yClosed())
@@ -363,6 +352,7 @@
 	})
 
 	onUnmounted(() => {
+		ctx.visibilityRevision++
 		ctx.motion.stopAnims()
 		if (resizeTimer != null) {
 			clearTimeout(resizeTimer)
@@ -379,14 +369,8 @@
 		ctx.corner.clear()
 	})
 
-	// onGuardStart、onGuardTop 供小程序端滚动守卫经 callMethod 调用；fit 供内容变化未触发更新时主动重量
-	defineExpose({ close, fit : ctx.content.fit, onGuardStart : ctx.content.onGuardStart, onGuardTop : ctx.content.onGuardTop })
+	defineExpose({ close, fit : ctx.content.fit })
 </script>
-
-<!-- #ifdef MP-WEIXIN -->
-<!-- 内容区滚动守卫（视图层）：绑在滚动区的内容层上 -->
-<script src="./app-sheet-guard.wxs" module="guard" lang="wxs"></script>
-<!-- #endif -->
 
 <style lang="scss">
 	/* 面板：几何由 JS 下发（top/height），位移由 JS 逐帧写入；层序须高于 app-mask 的 999 */
@@ -491,24 +475,16 @@
 		position: relative;
 	}
 
-	.app-sheet-scroll {
+	.app-sheet-content-fill {
 		flex: 1;
 	}
 
-	/* #ifdef WEB */
-	/* 内容滚到边后不把余量传给页面（触摸与鼠标滚轮）：滚动的是运行时内建的 .uni-scroll-view 层，样式须穿透组件作用域 */
-	.app-sheet-scroll :deep(.uni-scroll-view) {
-		overscroll-behavior: contain;
+	.app-sheet-content-natural {
+		flex-shrink: 0;
 	}
-	/* #endif */
 
 	.app-sheet-bottom-safe {
 		height: var(--uni-safe-area-inset-bottom);
-	}
-
-	/* 裸内容容器：调用方的滚动容器在其中撑满 */
-	.app-sheet-bare {
-		flex: 1;
 	}
 
 	/* 内容淡入层：铺满内容区、与面板同底色，压在内容之上 */

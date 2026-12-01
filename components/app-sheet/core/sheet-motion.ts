@@ -44,16 +44,16 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	let animTimer : number | null = null
 	// 松手回位的物理弹簧：初速承接松手末速度；springing=弹簧在跑
 	const settleSpring = createSpringControl()
+	// 上提回位行程短，用更硬的弹簧；最后不到 1px 时直接落位。
+	const liftSpring = createSpringControl(360, 34, 0.8, 40, true)
 	let springing = false
 
 	// 是否有动画在跑（补间、进场或弹簧）
 	const animating = () : boolean => animTimer != null || springing
 
-	// 唯一写口：面板位移、遮罩进度（=关闭位到展开位之间的展开比例）与内容淡入层透明度同帧下发；
-	// 上提越界中另通知曲率接入按住底角（iOS 原生形态的同心半径会随位移变扁）
+	// 唯一写口：面板位移、遮罩进度（=关闭位到展开位之间的展开比例）与内容淡入层透明度同帧下发
 	const writeY = (y : number) => {
 		ctx.sheetY = y
-		ctx.corner.hold(y < 0)
 		ctx.platform.move(y)
 		// 静止位才把位移交给平台落点：此刻既没有动画在跑，也不在拖动中
 		if (!animating() && ctx.mode !== 'sheet') {
@@ -72,6 +72,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 
 	const stopAnims = () => {
 		settleSpring.cancel()
+		liftSpring.cancel()
 		springing = false
 		if (animTimer != null) {
 			clearInterval(animTimer)
@@ -159,15 +160,13 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		}
 	}
 
-		// 物理弹簧走到 to：v0=初速（px/s）。面板越过展开位的量不超过形态给的幅度；终帧落到位再收尾
+		// 物理弹簧走到 to：v0=初速（px/s）。面板不越过展开位；终帧落到位再收尾
 		const springTo = (to : number, v0 : number, done : () => void) => {
 			stopAnims()
 			springing = true
-			const reserve = ctx.reserve.value
-			const cap = -(reserve > 0 ? reserve : ctx.layout.room())
-		settleSpring.run(ctx.sheetY, to, v0, (x : number) => {
-			writeY(x < cap ? cap : x)
-		}, () => {
+			settleSpring.run(ctx.sheetY, to, v0, (x : number) => {
+				writeY(x < 0 ? 0 : x)
+			}, () => {
 			springing = false
 			writeY(to)
 			done()
@@ -179,6 +178,22 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	// enter=非露头模式从关闭位的入场，走入场曲线（行程越短越快，下限 ENTER_MS/4）。已在目标则直接收尾
 	const slideTo = (open : boolean, enter : boolean = false, v : number = 0, handOff : boolean = false) => {
 		stopAnims()
+		if (open && ctx.lift.value > 0) {
+			ctx.phase = 'settle'
+			springing = true
+			const finishLift = () => {
+				liftSpring.cancel()
+				ctx.liftOffset.value = 0
+				springing = false
+				writeY(0)
+				finishOpen()
+			}
+			liftSpring.run(ctx.lift.value, 0, -v * 1000, (x : number) => {
+				ctx.liftOffset.value = Math.max(0, Math.min(ctx.liftLimit.value * 0.99, x))
+			}, finishLift)
+			return
+		}
+		ctx.liftOffset.value = 0
 		const to = open ? 0 : ctx.layout.yClosed()
 		const from = ctx.sheetY
 		if (!open) {
@@ -277,6 +292,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 			return false
 		}
 		const wasClosed = !ctx.opened.value
+		ctx.visibilityRevision++
 		ctx.opened.value = next
 		if (wasClosed) {
 			pendingOpen = true
@@ -311,9 +327,13 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		}
 		setOpened(true)
 		if (enter) {
+			const revision = ctx.visibilityRevision
 			if (ctx.autoFit.value) {
 				// 先量内容再入场：面板此时停在关闭位，量定高度后从这里展开
 				nextTick(() => {
+					if (revision !== ctx.visibilityRevision) {
+						return
+					}
 					ctx.content.fitLayout(true, () => {
 						if (!ctx.opened.value || !ctx.shown.value) {
 							return
@@ -325,7 +345,9 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 				return
 			}
 			nextTick(() => {
-				ctx.content.fitLayout(true)
+				if (revision === ctx.visibilityRevision) {
+					ctx.content.fitLayout(true)
+				}
 			})
 			slideTo(true, true)
 			return

@@ -1,5 +1,5 @@
 // 卡片：贴底，左右与底部与页面边缘留出边界；顶部圆角 radius，底角贴合屏幕圆角
-import { CARD_TOP_MAX, DRAG_MAX } from './sheet-form'
+import { CARD_TOP_MAX } from './sheet-form'
 import type { SheetCornerShape, SheetForm, SheetGeometry, SheetLayoutInput } from './sheet-form'
 import type { SheetWindow } from '../core/sheet-window'
 import { fitRadiusOf } from '@/utils/corner-curve'
@@ -23,16 +23,14 @@ export const cardForm : SheetForm = {
 	centered : false,
 	peek : false,
 	autoHeight : true,
-	reserve : 0,
-	dragMax : DRAG_MAX,
 	cardWidth : (_props : any) : number => {
 		return 0
 	},
 	enterCap : false,
 	layout : (win : SheetWindow, input : SheetLayoutInput) : SheetGeometry => {
-		const g = stackGeometry(win, input, cardInsetOf(input.props), false, true)
+		const g = stackGeometry(win, input, cardInsetOf(input.props), false)
 		// 卡片底边与内容区底之间还留着边界距，关闭位要退到内容区底
-		return { top: g.top, height: g.height, closedH: 0, yClosed: win.areaTop + win.areaH - g.top, room: g.room }
+		return { top: g.top, height: g.height, closedH: 0, yClosed: win.areaTop + win.areaH - g.top }
 	},
 	style : (_win : SheetWindow, props : any) : any => {
 		const inset = cardInsetOf(props) + 'px'

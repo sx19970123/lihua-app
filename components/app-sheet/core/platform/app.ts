@@ -45,13 +45,8 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		// #endif
 		return style
 	})
-	// 内容主体：底部让出延长段
-	const bodyStyle = computed<any>(() => {
-		return { bottom: h.reserve.value + 'px' }
-	})
 	return {
 		panelStyle,
-		bodyStyle,
 		fadeStyle : computed<any>(() => {
 			return {}
 		}),

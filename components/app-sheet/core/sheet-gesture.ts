@@ -1,5 +1,5 @@
 // 手势：触点跟踪与速度采样、拖动仲裁、松手选目标
-import { rubber } from '@/utils/damping'
+import { rubber, rubberDistance, rubberSlope } from '@/utils/damping'
 import type { SheetContext } from '../sheet-context'
 import { DOWN_RUBBER } from '../form/sheet-form'
 
@@ -14,13 +14,14 @@ const CLAIM_SLOP = 3
 const LOCK = 8
 // 点击容差（px）：带动面板后位移仍在容差内且不算快甩的，按点击处理
 const TAP_SLOP = 8
+const LIFT_STIFFNESS = 0.75
 
 export type SheetGesture = {
 	onTouchStart : (e : any) => void
 	onTouchMove : (e : any) => void
 	onTouchEnd : (e : any) => void
 	// 系统打断（来电等）：回到当前目标
-	onTouchCancel : () => void
+	onTouchCancel : (e ?: any) => void
 	// 头部、把手自身的 touchstart 先于面板触发，用它们标记触点起点
 	onHeaderTouchStart : () => void
 	onHandleTouchStart : () => void
@@ -43,9 +44,8 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 	let trackT = 0
 	let prevY = 0
 	let prevT = 0
-	// 内容在顶部时手指的位置：内容区的下拉从这里起算；-1=内容不在顶部
-	let topX = 0
-	let topY = -1
+	let startX = 0
+	let contentCanClaim = false
 
 	// 事件时刻（ms）：小程序端取事件自带的时间戳，其余端取处理时刻
 	const stampOf = (e : any) : number => {
@@ -57,15 +57,10 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		// #endif
 	}
 
-	const findTouch = (e : any, id : number) : any => {
-		for (let i = 0; i < e.changedTouches.length; i++) {
-			if (e.changedTouches[i].identifier === id) {
-				return e.changedTouches[i]
-			}
-		}
-		for (let i = 0; i < e.touches.length; i++) {
-			if (e.touches[i].identifier === id) {
-				return e.touches[i]
+	const findTouch = (touches : any, id : number) : any => {
+		for (let i = 0; i < touches.length; i++) {
+			if (touches[i].identifier === id) {
+				return touches[i]
 			}
 		}
 		return null
@@ -97,7 +92,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 
 	// 松手后展开还是收起。v=松手速度（px/ms，正值向下）
 	const pickOpen = (v : number) : boolean => {
-		// 到头拖动的越界段：回到被越过的那一端
+		// 已拖到展开位：保持展开
 		if (ctx.sheetY <= 0) {
 			return true
 		}
@@ -118,7 +113,13 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 	const claim = (originY : number) => {
 		ctx.motion.stopAnims()
 		baseY = ctx.sheetY
-		baseH = ctx.panelH.value - baseY
+		const limit = ctx.liftLimit.value
+		if (fromHeader && limit > 0 && ctx.lift.value > 0) {
+			// 反解橡皮筋位移，重新抓住时从当前可见位置继续。
+			const lift = Math.min(ctx.lift.value, limit * 0.99)
+			baseY = -rubberDistance(lift, limit, LIFT_STIFFNESS)
+		}
+		baseH = ctx.panelH.value - ctx.sheetY
 		fromClosed = ctx.phase === 'closed'
 		startY = originY
 		prevT = 0
@@ -127,13 +128,15 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 	}
 
 	const onTouchStart = (e : any) => {
-		fromHeader = headerTouched
-		fromHandle = handleTouched
+		const peek = ctx.form.value.peek
+		const canStart = ctx.dragTouchId == null && (peek || (ctx.phase !== 'leave' && ctx.phase !== 'closed'))
+		if (canStart) {
+			fromHeader = headerTouched
+			fromHandle = handleTouched
+		}
 		headerTouched = false
 		handleTouched = false
-		// 露头模式面板常驻，收起过程中也能接住；其余情况的关闭位与收起过程中不接触摸
-		const peek = ctx.form.value.peek
-		if (ctx.dragTouchId != null || (ctx.phase === 'leave' && !peek) || (ctx.phase === 'closed' && !peek)) {
+		if (!canStart) {
 			return
 		}
 		// 进场中触摸：面板先落到关闭位，这次触摸按停在关闭位处理
@@ -148,15 +151,16 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		ctx.dragTouchId = t.identifier
 		startY = t.screenY
 		fromClosed = ctx.phase === 'closed'
-		topX = t.screenX
-		// 新手势开始：上一次手势的守卫回传作废
-		ctx.guardTop = -1
-		topY = ctx.content.contentAtTop() ? t.screenY : -1
+		startX = t.screenX
+		contentCanClaim = ctx.props.bodyAtTop === true && ctx.props.closeOnContentDrag === true
 		trackY = t.screenY
 		trackT = stampOf(e)
 		carryMs = 0
 		prevT = 0
 		ctx.mode = 'none'
+		if (fromHeader && ctx.canDrag.value && ctx.lift.value > 0) {
+			claim(startY)
+		}
 	}
 
 	const onTouchMove = (e : any) => {
@@ -164,7 +168,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		if (id == null) {
 			return
 		}
-		const p = findTouch(e, id)
+		const p = findTouch(e.changedTouches, id) ?? findTouch(e.touches, id)
 		if (p == null) {
 			return
 		}
@@ -183,21 +187,16 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 				}
 				claim(startY)
 			} else {
-				// 内容区：须为内置滚动、允许内容带动，且内容在顶部（不在顶部时交给原生滚动）。
-				// 以内容在顶部时的手指位置为基准，下拉超过锁定阈值且纵向为主才接管；接管点之前的位移不带动面板
-				if (ctx.isBare.value || ctx.props.closeOnContentDrag !== true || !ctx.content.contentAtTop()) {
-					topY = -1
+				// 只接管从内容顶部开始的纵向下拉。
+				const dy = p.screenY - startY
+				const dx = Math.abs(p.screenX - startX)
+				if (ctx.props.bodyAtTop !== true || dy <= -LOCK || (dx >= LOCK && dx >= dy)) {
+					contentCanClaim = false
+				}
+				if (!contentCanClaim || ctx.props.closeOnContentDrag !== true || dy < LOCK || dy <= dx) {
 					return
 				}
-				if (topY < 0) {
-					topX = p.screenX
-					topY = p.screenY
-				}
-				const pull = p.screenY - topY
-				if (pull < LOCK || pull <= Math.abs(p.screenX - topX)) {
-					return
-				}
-				claim(topY + LOCK)
+				claim(startY + LOCK)
 			}
 		}
 		// 抽屉拖动全程拦截默认行为：内容滚动区不参与这次手势
@@ -205,15 +204,16 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		const top = 0
 		const bottom = ctx.layout.yClosed()
 		const raw = baseY + (p.screenY - startY)
-		let y = raw
-		if (raw < top) {
-			// 上提越界：橡皮筋，渐近幅度由形态给
-			y = top - rubber(top - raw, ctx.layout.room())
-		} else if (raw > bottom) {
+		const limit = fromHeader ? ctx.liftLimit.value : 0
+		ctx.liftOffset.value = Math.min(limit * 0.99, rubber(-raw, limit, LIFT_STIFFNESS))
+		let y = raw < top ? top : raw
+		if (raw > bottom) {
 			// 露头停在关闭位继续向下拖：橡皮筋；其余形态停在关闭位
 			y = ctx.form.value.peek ? bottom + rubber(raw - bottom, DOWN_RUBBER) : bottom
 		}
-		ctx.motion.writeY(y)
+		if (y !== 0 || ctx.sheetY !== 0) {
+			ctx.motion.writeY(y)
+		}
 		sample(p, stampOf(e))
 	}
 
@@ -223,17 +223,23 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		if (ctx.dragTouchId == null) {
 			return
 		}
-		// #ifdef MP-WEIXIN
-		// 松手事件带着手指的最后位置，补一次采样；这段的采样间隔上限放宽到 V_STALE
-		const last = findTouch(e, ctx.dragTouchId)
-		if (last != null) {
-			sample(last, stampOf(e), V_STALE)
+		const last = findTouch(e.changedTouches, ctx.dragTouchId)
+		if (last == null) {
+			return
 		}
+		// #ifdef MP-WEIXIN
+		sample(last, stampOf(e), V_STALE)
 		// #endif
 		ctx.dragTouchId = null
 		const wasSheet = ctx.mode === 'sheet'
 		ctx.mode = 'none'
 		const v = (stampOf(e) - trackT < V_STALE) ? carryMs : 0
+		if (wasSheet && ctx.lift.value > 0) {
+			const slope = rubberSlope(ctx.lift.value, ctx.liftLimit.value, LIFT_STIFFNESS)
+			ctx.motion.setOpened(true)
+			ctx.motion.slideTo(true, false, v * slope, true)
+			return
+		}
 		// 没带动面板，或带动后位移仍在点击容差内且不算快甩：这次触摸是点击
 		const still = !wasSheet || (Math.abs(ctx.panelH.value - ctx.sheetY - baseH) < TAP_SLOP && Math.abs(v) <= FLING_V)
 		// 停在关闭位时点击把手展开（没有把手时点标题行）
@@ -254,10 +260,13 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 	}
 
 	// 系统打断（来电等）：回到当前目标
-	const onTouchCancel = () => {
+	const onTouchCancel = (e ?: any) => {
 		headerTouched = false
 		handleTouched = false
 		if (ctx.dragTouchId == null) {
+			return
+		}
+		if (e?.changedTouches?.length > 0 && findTouch(e.changedTouches, ctx.dragTouchId) == null) {
 			return
 		}
 		ctx.dragTouchId = null

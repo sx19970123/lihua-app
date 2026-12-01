@@ -12,3 +12,14 @@ export const rubber = (raw : number, limit : number, stiff : number = 0.4) : num
 	const k = raw * stiff
 	return limit * k / (limit + k)
 }
+
+// 从当前视觉位移还原手指越界距离；调用方保证 offset 小于正的 limit。
+export const rubberDistance = (offset : number, limit : number, stiff : number = 0.4) : number => {
+	return limit * offset / ((limit - offset) * stiff)
+}
+
+// 同一曲线在当前位置的斜率，用于把手指速度换算成视觉速度。
+export const rubberSlope = (offset : number, limit : number, stiff : number = 0.4) : number => {
+	const remaining = 1 - offset / limit
+	return stiff * remaining * remaining
+}

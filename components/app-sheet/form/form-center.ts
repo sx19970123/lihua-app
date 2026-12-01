@@ -7,7 +7,7 @@
 // 拖窗口时比读数慢一拍再居中。
 // 不用百分比与负外边距居中、高度不写进类里：iOS 拍平引擎对面板这种父节点高度为 0 的 fixed 元素，纵向百分比会解析成 0，
 // 类里的高度不落（模拟器实测）
-import { CENTER_GAP, DRAG_MAX } from './sheet-form'
+import { CENTER_GAP, MAX_LIFT } from './sheet-form'
 import type { SheetForm, SheetGeometry, SheetLayoutInput } from './sheet-form'
 import type { SheetWindow } from '../core/sheet-window'
 import { STD_RADIUS } from '@/utils/tokens-std'
@@ -35,19 +35,20 @@ const createCenterForm = (name : string, tier : string, size : CenterSize) : She
 		centered : true,
 		peek : false,
 		autoHeight : false,
-		reserve : 0,
-		dragMax : DRAG_MAX,
 		cardWidth : (_props : any) : number => size.width,
 		enterCap : true,
 		// 卡片按整个窗口上下居中（页面根之上还有原生导航栏：origin），顶不越过内容区顶（导航栏之下）。
-		// 窗口变矮时上下留白同步收窄；下留白收到阈值后卡片压矮（内容区随之变矮，在滚动区里滚），上留白停在内容区顶。
+		// 窗口变矮时卡片可压矮，给底部留白和可选的上提行程让位。
 		// 定出的面板顶与高度交给写层按像素下发
-		layout : (win : SheetWindow, _input : SheetLayoutInput) : SheetGeometry => {
+		layout : (win : SheetWindow, input : SheetLayoutInput) : SheetGeometry => {
 			// 页面根的高、整个窗口的高
 			const rootH = win.areaTop + win.areaH + win.barBottom
 			const fullH = win.fullH
 			let height = Math.max(1, Math.min(size.height, rootH - CENTER_GAP * 2))
-			const top = Math.max(win.areaTop, Math.round((fullH - height) / 2) - win.origin)
+			// 矮窗口也给上提留出空间，必要时从卡片高度里让出。
+			const liftRoom = Math.max(0, Math.min(MAX_LIFT, win.areaH - CENTER_GAP - 1))
+			const topMin = win.areaTop + (input.props.liftEnabled === true ? liftRoom : 0)
+			const top = Math.max(topMin, Math.round((fullH - height) / 2) - win.origin)
 			if (rootH - top - height < CENTER_GAP) {
 				height = Math.max(1, rootH - top - CENTER_GAP)
 			}
@@ -56,8 +57,7 @@ const createCenterForm = (name : string, tier : string, size : CenterSize) : She
 				height,
 				closedH : 0,
 				// 关闭位：面板顶落到页面根底，整块在页面之外
-				yClosed : rootH - top,
-				room : Math.min(DRAG_MAX, Math.max(0, top - win.areaTop))
+				yClosed : rootH - top
 			}
 		},
 		// 左右：卡片宽度之外的宽度两侧平分；右边显式写 0，盖掉卡片形态留下的边界距

@@ -1,15 +1,24 @@
-// 物理弹簧引擎（欠阻尼积分）：16ms setTimeout 链+代际 token（cancel 后已入队帧不执行）
+// 物理弹簧引擎：默认以 16ms 定时器调度，App/Web 可按屏幕刷新调度。
 // 默认 k=170/c=18、收敛阈值 0.5/30（px 域）；可选参覆盖——进度域（0→1）调用须收紧阈值
 // 初速 v0 承接松手末速度；消费方：app-segmented 滑块 / app-swipe-action 惯性收起+确认链
-export const createSpringControl = (k ?: number, c ?: number, settleX ?: number, settleV ?: number) => {
+export const createSpringControl = (k ?: number, c ?: number, settleX ?: number, settleV ?: number, syncToDisplay : boolean = false) => {
 	const K = k ?? 170
 	const C = c ?? 18
 	const SX = settleX ?? 0.5
 	const SV = settleV ?? 30
 	let timer : number | null = null
+	// #ifdef APP || WEB
+	let frameId : number | null = null
+	// #endif
 	let gen = 0
 	const cancel = () => {
 		gen++
+		// #ifdef APP || WEB
+		if (frameId != null) {
+			cancelAnimationFrame(frameId)
+			frameId = null
+		}
+		// #endif
 		if (timer != null) {
 			clearTimeout(timer)
 			timer = null
@@ -39,6 +48,18 @@ export const createSpringControl = (k ?: number, c ?: number, settleX ?: number,
 				return
 			}
 			onUpdate(x)
+			if (myGen !== gen) {
+				return
+			}
+			// #ifdef APP || WEB
+			if (syncToDisplay) {
+				frameId = requestAnimationFrame(() => {
+					frameId = null
+					tick()
+				})
+				return
+			}
+			// #endif
 			timer = setTimeout(tick, 16)
 		}
 		tick()

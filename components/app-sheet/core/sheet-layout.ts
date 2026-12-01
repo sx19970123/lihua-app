@@ -16,8 +16,6 @@ export type SheetLayout = {
 	refresh : () => void
 	// 关闭位的面板位移；全开的位移恒为 0
 	yClosed : () => number
-	// 上提阻尼的渐近幅度（px）
-	room : () => number
 	// 内容自然高度（px，含底部安全区）：自动高度按它定高度；-1=还没量到
 	setNatural : (h : number) => void
 }
@@ -27,7 +25,6 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 	const reader = createSheetWindow(ctx)
 	let naturalH = -1
 	let yClosedValue = 1
-	let roomValue = 0
 
 	// 问当前形态要几何并写入共享状态；返回几何是否有变
 	const apply = () : boolean => {
@@ -46,7 +43,6 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 		ctx.panelH.value = g.height
 		ctx.closedH = g.closedH
 		yClosedValue = g.yClosed
-		roomValue = g.room
 		return changed
 	}
 
@@ -82,7 +78,6 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 		syncToWindow,
 		refresh,
 		yClosed : () => yClosedValue,
-		room : () => roomValue,
 		setNatural : (h : number) => {
 			naturalH = h
 		}

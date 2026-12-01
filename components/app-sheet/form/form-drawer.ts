@@ -1,5 +1,5 @@
-// 抽屉：贴底、占满宽度；默认高度给顶部留白，拖到展开位即停、不许上提
-import { DRAG_MAX, TOP_GAP } from './sheet-form'
+// 抽屉：贴底、占满宽度；默认高度给顶部留白
+import { TOP_GAP } from './sheet-form'
 import type { SheetForm, SheetGeometry, SheetLayoutInput } from './sheet-form'
 import type { SheetWindow } from '../core/sheet-window'
 
@@ -17,8 +17,8 @@ export const stackHeight = (win : SheetWindow, input : SheetLayoutInput, bottomI
 	return h <= 1 ? Math.round(areaH * h) : Math.min(full, h)
 }
 
-// 贴底形态的几何：面板底边停在内容区底之上 bottomInset 处。lift=允许上提越界（room）：露头与卡片有，抽屉拖到展开位即停
-export const stackGeometry = (win : SheetWindow, input : SheetLayoutInput, bottomInset : number, peek : boolean, lift : boolean) : SheetGeometry => {
+// 贴底形态的几何：面板底边停在内容区底之上 bottomInset 处；peek=关闭位露出头部
+export const stackGeometry = (win : SheetWindow, input : SheetLayoutInput, bottomInset : number, peek : boolean) : SheetGeometry => {
 	const areaH = Math.max(1, win.areaH - bottomInset)
 	const height = stackHeight(win, input, bottomInset)
 	const top = win.areaTop + (areaH - height)
@@ -27,8 +27,7 @@ export const stackGeometry = (win : SheetWindow, input : SheetLayoutInput, botto
 		top,
 		height,
 		closedH,
-		yClosed : height - closedH,
-		room : lift ? Math.min(DRAG_MAX, Math.max(0, top - win.areaTop)) : 0
+		yClosed : height - closedH
 	}
 }
 
@@ -37,14 +36,12 @@ export const drawerForm : SheetForm = {
 	centered : false,
 	peek : false,
 	autoHeight : true,
-	reserve : 0,
-	dragMax : DRAG_MAX,
 	cardWidth : (_props : any) : number => {
 		return 0
 	},
 	enterCap : false,
 	layout : (win : SheetWindow, input : SheetLayoutInput) : SheetGeometry => {
-		return stackGeometry(win, input, 0, false, false)
+		return stackGeometry(win, input, 0, false)
 	},
 	style : (_win : SheetWindow, _props : any) : any => {
 		return { left: '0px', right: '0px' }

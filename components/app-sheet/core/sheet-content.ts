@@ -1,4 +1,4 @@
-// 内容量测：露头关闭位高度的初值、头部实高与左右槽自然宽、自动高度时的内容自然高度；小程序端滚动守卫的回传
+// 内容量测：露头关闭位高度的初值、头部实高与左右槽自然宽、自动高度时的内容自然高度
 import { computed, ref } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { SheetContext } from '../sheet-context'
@@ -8,18 +8,9 @@ const HANDLE_H = 48
 const HEADER_H = 56
 // 两槽统一的最小宽度（px）：初值取标准控件宽，量测后取两槽自然宽的较宽者（不低于标准控件宽）；标题在等宽的两槽之间居中
 const SIDE_MIN = 44
-// 守卫判到边的容差（px），与 app-sheet-guard.wxs 的 EDGE 同值
-const GUARD_EDGE = 1
-
 export type SheetContent = {
 	// 露头时关闭位的高度按头部形态与底部安全区取初值；头部形态变化后调用
 	resetHeadH : () => void
-	// 内置滚动区的内容是否在顶部
-	contentAtTop : () => boolean
-	// 小程序端滚动守卫的回传（经 wxs 的 callMethod 调到）
-	onGuardStart : (top : number) => void
-	onGuardTop : () => void
-	onBodyScroll : (e : any) => void
 	// 标题行左右槽的最小宽度样式
 	sideStyle : ComputedRef<any>
 	// 量头部实高、左右槽自然宽与（自动高度时）默认插槽内容的自然高度并应用
@@ -49,34 +40,10 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 		ctx.headH = Math.max(1, ctx.form.value.peek && rows > 0 ? rows + safeBottom() : rows)
 	}
 
-	// 内置滚动区是否在顶部：内容区下拉能否带动面板的判定用
-	const contentAtTop = () : boolean => {
-		return ctx.atTop.value || (ctx.guardTop >= 0 && ctx.guardTop <= GUARD_EDGE)
-	}
-
-	const onGuardStart = (top : number) => {
-		ctx.guardTop = top
-	}
-
-	// 守卫在顶边拦下移动：此刻内容必在顶部
-	const onGuardTop = () => {
-		ctx.guardTop = 0
-	}
-
-	const onBodyScroll = (e : any) => {
-		const top = e.detail.scrollTop <= 0
-		if (top !== ctx.atTop.value) {
-			ctx.atTop.value = top
-		}
-		// 内容离开顶部后，本次手势早先量到的「在顶部」不再作数
-		if (e.detail.scrollTop > GUARD_EDGE) {
-			ctx.guardTop = -1
-		}
-	}
-
 	// 量头部实高、左右槽自然宽与（自动高度时）默认插槽内容的自然高度；
 	// force 用于刚打开/刚挂载（此时动画可能在跑），tries 为布局未就绪时的重量次数
 	const fitLayout = (force : boolean = false, done : (() => void) | null = null, tries : number = 0) : void => {
+		const revision = ctx.visibilityRevision
 		const finish = () => {
 			if (done != null) {
 				done()
@@ -103,6 +70,9 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 			query.select('.app-sheet-content').boundingClientRect()
 		}
 		query.selectAll('.app-sheet-side-inner').boundingClientRect().exec((ret : any) => {
+			if (revision !== ctx.visibilityRevision) {
+				return
+			}
 			const head = ret[0] as { height : number } | null
 			let idx = 1
 			let body : { height : number } | null = null
@@ -118,7 +88,9 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 			if (headBad || bodyBad) {
 				if (force && tries < 3) {
 					setTimeout(() => {
-						fitLayout(true, done, tries + 1)
+						if (revision === ctx.visibilityRevision) {
+							fitLayout(true, done, tries + 1)
+						}
 					}, 32)
 					return
 				}
@@ -159,10 +131,6 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 
 	return {
 		resetHeadH,
-		contentAtTop,
-		onGuardStart,
-		onGuardTop,
-		onBodyScroll,
 		// 左右槽：最小宽度=两槽统一宽度，标题因此居中
 		sideStyle : computed<any>(() => ({ minWidth: sideW.value + 'px' })),
 		fitLayout,

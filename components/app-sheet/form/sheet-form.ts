@@ -2,11 +2,9 @@
 import type { SheetProps } from '../sheet-context'
 import type { SheetWindow } from '../core/sheet-window'
 
-// 上提阻尼的幅度上限（px）：也是露头底部延长段的高度
-export const DRAG_MAX = 40
-
-// 默认高度时面板顶与内容区顶的留白（px）：各形态统一的顶部呼吸空间；露头上提时面板顶最多拖到内容区顶
+// 默认高度时面板顶与内容区顶的留白（px）：各形态统一的顶部呼吸空间
 export const TOP_GAP = 40
+export const MAX_LIFT = 40
 
 // 露头停在关闭位继续向下拖的橡皮筋幅度（px）
 export const DOWN_RUBBER = 40
@@ -32,8 +30,6 @@ export type SheetGeometry = {
 	closedH : number
 	// 关闭位的位移（px）：面板完全退到可见范围之外
 	yClosed : number
-	// 上提阻尼的渐近幅度（px）：露头、卡片、居中有；抽屉为 0——不许上提，拖到展开位即停
-	room : number
 }
 
 // 定几何的输入
@@ -62,10 +58,6 @@ export type SheetForm = {
 	peek : boolean
 	// 支持自动高度
 	autoHeight : boolean
-	// 面板底部的延长段（px）：上提越界时从底部补位。只有露头有——整块抬起时底边看来不动；其余形态为 0
-	reserve : number
-	// 上提阻尼的幅度上限（px）
-	dragMax : number
 	// 固定宽度（px）：居中形态为卡片宽度，贴底形态为 0；窗口放不放得下按它判
 	cardWidth : (props : SheetProps) => number
 	// 入场时长不超过全长（行程比面板高时）

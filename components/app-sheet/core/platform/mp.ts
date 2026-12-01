@@ -12,10 +12,6 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 			const style = composePanelStyle(h, { transform: `translate3d(0, ${carrierY.value}px, 0)` } as any)
 			return style
 		}),
-		// 内容主体：底部让出延长段
-		bodyStyle : computed<any>(() => {
-			return { bottom: h.reserve.value + 'px' }
-		}),
 		fadeStyle : computed<any>(() => {
 			return { opacity: fadeOpacity.value }
 		}),

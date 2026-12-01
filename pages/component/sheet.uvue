@@ -1,7 +1,7 @@
 <template>
 	<view class="page-padding" :class="peekAlive ? 'sheet-demo-page' : ''">
 		<app-card title="露头形态（mode=peek，单档展开）">
-			<text class="demo-label">点「呼出」才挂载抽屉并从屏幕外滑入，关闭位露出头部不收起（收起后仍露头）。展开后直接停在 80%，松手承接速度、弹簧回位；往下拖收回。内容在顶部时下拉带动面板，不在顶部时滚内容。窗口够宽时变成居中卡片、不留收起态</text>
+			<text class="demo-label">点「呼出」才挂载抽屉并从屏幕外滑入，关闭位露出头部不收起（收起后仍露头）。展开后直接停在 80%，松手承接速度、弹簧回位；往下拖收回。从内容顶部开始下拉可带动面板，从中间起手则滚动内容。窗口够宽时变成居中卡片、不留收起态</text>
 			<text class="demo-label">头部形态 head：把手 / 标题行 / 两者 / 无（切换后关闭位高度跟着变）</text>
 			<view class="demo-row">
 				<app-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
@@ -28,11 +28,14 @@
 			<view class="demo-row">
 				<app-checkbox v-model:checked="closeOnContentDrag" label="closeOnContentDrag（内容在顶部时下拉带动面板）" />
 			</view>
-			<text class="demo-label">露头、卡片与居中上提到底有阻尼：拖过头最多 40px，松手弹回——露头靠底部延长段补位（底边看来不动），卡片与居中整体上移；iOS 26 的卡片拖动期间两个底角保持抬起前的圆角，松手回到原位恢复与窗口同心。抽屉拖到展开位即停、不许上提</text>
+			<view class="demo-row">
+				<app-checkbox v-model:checked="peekLiftEnabled" label="上提阻尼" />
+			</view>
+			<text class="demo-label">展开后可以从头部继续上提，松手回弹。露头停在关闭位时也可以向下做阻尼拖动。</text>
 		</app-card>
 
 		<app-card class="demo-card" title="头部插槽">
-			<text class="demo-label">#title 换成自定义标题；#right 换成「确定」，调作用域里的 close 关闭</text>
+			<text class="demo-label">#title 自定义标题，#right 调用 close，选项列表由页面管理滚动。</text>
 			<view class="demo-row">
 				<button @click="slotVisible = true">打开抽屉</button>
 			</view>
@@ -49,15 +52,21 @@
 			</view>
 		</app-card>
 
-		<app-card class="demo-card" title="裸内容（#body）">
-			<text class="demo-label">内容区自带 scroll-view，铺在头部下方；抽屉不监听它的滚动，只能拖头部关闭</text>
+		<app-card class="demo-card" title="页面滚动容器与贴底上提">
+			<text class="demo-label">在列表顶部下拉测试收起。从列表中间起拖时，本次手势仍由列表处理。展开后拖住顶部把手继续上拉，松手观察抽屉和列表一起回位。</text>
+			<view class="demo-row">
+				<app-checkbox v-model:checked="bareRefreshEnabled" label="开启下拉刷新（模拟请求）" />
+			</view>
+			<view class="demo-row">
+				<app-checkbox v-model:checked="bareBounces" label="开启列表原生回弹（对照测试）" />
+			</view>
 			<view class="demo-row">
 				<button @click="bareVisible = true">打开抽屉</button>
 			</view>
 		</app-card>
 
 		<app-card class="demo-card" title="面板高度（height）">
-			<text class="demo-label">不传=默认高度：顶部留出 40 给上提阻尼，面板顶最多拖到导航栏下；0~1=内容区高度的比例；大于 1=像素</text>
+			<text class="demo-label">不传=默认高度：顶部留出 40 的留白，不顶到导航栏；0~1=内容区高度的比例；大于 1=像素</text>
 			<view class="demo-row">
 				<button @click="ratioVisible = true">60%</button>
 			</view>
@@ -67,12 +76,12 @@
 		</app-card>
 
 		<app-card class="demo-card" title="自动高度（auto-height）">
-			<text class="demo-label">不传 height、不给内容定高：面板按默认插槽内容的自然高度展开，封顶页面内容区；内容超高时在面板内滚动。打开后内容变化可调组件暴露的 fit() 重新量取</text>
+			<text class="demo-label">不传 height、不给内容定高：面板按默认插槽内容的自然高度展开，封顶页面内容区；长内容由页面提供滚动容器。打开后内容变化可调组件暴露的 fit() 重新量取</text>
 			<view class="demo-row">
 				<button @click="autoVisible = true">按内容展开</button>
 			</view>
 			<view class="demo-row">
-				<button @click="autoLongVisible = true">超长内容（滚动）</button>
+				<button @click="autoLongVisible = true">长列表（页面滚动）</button>
 			</view>
 		</app-card>
 
@@ -92,16 +101,22 @@
 			<text class="demo-value">顶部 = {{ topText }} · 末尾 = {{ bottomText }}</text>
 		</app-card>
 
-		<!-- 抽屉一：露头版，呼出才挂载（挂载后面板自己滑入露头位）；内置滚动，关闭位露头、展开直接到 80%（唯一展开档） -->
-		<app-sheet v-if="peekAlive" v-model:visible="basicVisible" mode="peek" :head="headMode" title="筛选"
+		<!-- 抽屉一：露头版，呼出才挂载（挂载后面板自己滑入露头位）；页面管理滚动，关闭位露头、展开直接到 80%（唯一展开档） -->
+		<app-sheet v-if="peekAlive" v-model:visible="basicVisible" :body-at-top="peekAtTop" mode="peek" :head="headMode" title="筛选"
 			:height="0.8" :closable="closable" :draggable="draggable"
-			:close-on-content-drag="closeOnContentDrag"
+			:close-on-content-drag="closeOnContentDrag" :lift-enabled="peekLiftEnabled"
 			@open="openCount++" @close="closeCount++">
-			<app-list-item v-for="i in 60" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+			<template #default="{ lift }">
+				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onPeekScroll">
+					<app-list-item v-for="i in 60" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					<view class="sheet-demo-bottom-safe" />
+					<view :style="{ height: lift + 'px' }" />
+				</scroll-view>
+			</template>
 		</app-sheet>
 
 		<!-- 抽屉二：头部插槽 -->
-		<app-sheet v-model:visible="slotVisible">
+		<app-sheet v-model:visible="slotVisible" :body-at-top="optionsAtTop">
 			<template #title>
 				<text class="app-t-lg app-c-emphasis app-w-bold">自定义标题</text>
 			</template>
@@ -111,52 +126,92 @@
 					<text class="app-t-lg app-c-primary">确定</text>
 				</view>
 			</template>
-			<app-list-item v-for="i in 30" :key="i" :divider="i > 1" :title="'选项 ' + i" />
+			<template #default="{ lift }">
+				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onOptionsScroll">
+					<app-list-item v-for="i in 30" :key="i" :divider="i > 1" :title="'选项 ' + i" />
+					<view class="sheet-demo-bottom-safe" />
+					<view :style="{ height: lift + 'px' }" />
+				</scroll-view>
+			</template>
 		</app-sheet>
 
 		<!-- 抽屉三：裸内容 -->
-		<app-sheet v-model:visible="bareVisible" title="消息">
-			<template #body>
-				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false">
+		<app-sheet v-model:visible="bareVisible" title="消息" head="both"
+			:body-at-top="bareAtTop" :close-on-content-drag="!bareRefreshEnabled">
+			<template #default="{ lift }">
+				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="bareBounces"
+					:refresher-enabled="bareRefreshEnabled" :refresher-triggered="bareRefreshing"
+					@scroll="onBareScroll" @refresherrefresh="onBareRefresh">
 					<app-list-item v-for="i in 40" :key="i" :divider="i > 1" :title="'消息 ' + i" />
+					<view :style="{ height: lift + 'px' }" />
 				</scroll-view>
 			</template>
 		</app-sheet>
 
 		<!-- 抽屉四：按比例定高 -->
-		<app-sheet v-model:visible="ratioVisible" title="60%" :height="0.6">
-			<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+		<app-sheet v-model:visible="ratioVisible" :body-at-top="ratioAtTop" title="60%" :height="0.6">
+			<template #default="{ lift }">
+				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onRatioScroll">
+					<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					<view class="sheet-demo-bottom-safe" />
+					<view :style="{ height: lift + 'px' }" />
+				</scroll-view>
+			</template>
 		</app-sheet>
 
 		<!-- 抽屉五：按像素定高 -->
-		<app-sheet v-model:visible="pixelVisible" title="400px" :height="400">
-			<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+		<app-sheet v-model:visible="pixelVisible" :body-at-top="pixelAtTop" title="400px" :height="400">
+			<template #default="{ lift }">
+				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onPixelScroll">
+					<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					<view class="sheet-demo-bottom-safe" />
+					<view :style="{ height: lift + 'px' }" />
+				</scroll-view>
+			</template>
 		</app-sheet>
 
 		<!-- 抽屉六：带输入框 -->
-		<app-sheet v-model:visible="inputVisible" title="备注">
-			<view class="sheet-demo-field">
-				<app-input v-model="topText" placeholder="内容顶部的输入框" />
-			</view>
-			<app-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
-			<view class="sheet-demo-field">
-				<app-input v-model="bottomText" placeholder="列表末尾的输入框" />
-			</view>
+		<app-sheet v-model:visible="inputVisible" title="备注" :body-at-top="inputAtTop">
+			<template #default="{ lift }">
+				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onInputScroll">
+					<view class="sheet-demo-field">
+						<app-input v-model="topText" placeholder="内容顶部的输入框" />
+					</view>
+					<app-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					<view class="sheet-demo-field">
+						<app-input v-model="bottomText" placeholder="列表末尾的输入框" />
+					</view>
+					<view class="sheet-demo-bottom-safe" />
+					<view :style="{ height: lift + 'px' }" />
+				</scroll-view>
+			</template>
 		</app-sheet>
 
 		<!-- 抽屉七：右槽很宽，标题仍居中 -->
-		<app-sheet v-model:visible="wideVisible" title="标题居中">
+		<app-sheet v-model:visible="wideVisible" :body-at-top="wideAtTop" title="标题居中">
 			<template #right>
 				<view class="sheet-demo-confirm" hover-class="app-pressed-text" :hover-stay-time="100">
 					<text class="app-t-lg app-c-primary">全部清空筛选条件</text>
 				</view>
 			</template>
-			<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+			<template #default="{ lift }">
+				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onWideScroll">
+					<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					<view class="sheet-demo-bottom-safe" />
+					<view :style="{ height: lift + 'px' }" />
+				</scroll-view>
+			</template>
 		</app-sheet>
 
 		<!-- 抽屉八：标题超长，尾部省略 -->
-		<app-sheet v-model:visible="longVisible" title="这是一个特别特别长的标题用来验证超长时尾部省略并且始终居中">
-			<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+		<app-sheet v-model:visible="longVisible" :body-at-top="longTitleAtTop" title="这是一个特别特别长的标题用来验证超长时尾部省略并且始终居中">
+			<template #default="{ lift }">
+				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onLongTitleScroll">
+					<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					<view class="sheet-demo-bottom-safe" />
+					<view :style="{ height: lift + 'px' }" />
+				</scroll-view>
+			</template>
 		</app-sheet>
 
 		<!-- 抽屉九：自动高度（短内容，内容变化后调 fit 重量） -->
@@ -170,14 +225,26 @@
 			</view>
 		</app-sheet>
 
-		<!-- 抽屉十：自动高度（内容超过页面内容区时封顶滚动） -->
-		<app-sheet v-model:visible="autoLongVisible" auto-height title="自动高度（滚动）">
-			<app-list-item v-for="i in 30" :key="i" :divider="i > 1" :title="'列表项 ' + i" />
+		<!-- 抽屉十：页面管理长列表滚动 -->
+		<app-sheet v-model:visible="autoLongVisible" :body-at-top="longListAtTop" title="长列表">
+			<template #default="{ lift }">
+				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onLongListScroll">
+					<app-list-item v-for="i in 30" :key="i" :divider="i > 1" :title="'列表项 ' + i" />
+					<view class="sheet-demo-bottom-safe" />
+					<view :style="{ height: lift + 'px' }" />
+				</scroll-view>
+			</template>
 		</app-sheet>
 
 		<!-- 抽屉十一：卡片模式（顶部圆角取分段器当前档，底角贴合屏幕圆角） -->
-		<app-sheet v-model:visible="cardVisible" mode="card" :height="0.8" title="卡片">
-			<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+		<app-sheet v-model:visible="cardVisible" :body-at-top="cardAtTop" mode="card" :height="0.8" title="卡片">
+			<template #default="{ lift }">
+				<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onCardScroll">
+					<app-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					<view class="sheet-demo-bottom-safe" />
+					<view :style="{ height: lift + 'px' }" />
+				</scroll-view>
+			</template>
 		</app-sheet>
 	</view>
 </template>
@@ -203,6 +270,10 @@
 	]
 	const slotVisible = ref<boolean>(false)
 	const bareVisible = ref<boolean>(false)
+	const bareBounces = ref<boolean>(false)
+	const bareRefreshEnabled = ref<boolean>(false)
+	const bareRefreshing = ref<boolean>(false)
+	let bareRefreshTimer : number | null = null
 	const ratioVisible = ref<boolean>(false)
 	const pixelVisible = ref<boolean>(false)
 	const inputVisible = ref<boolean>(false)
@@ -217,11 +288,54 @@
 	const closable = ref<boolean>(true)
 	const draggable = ref<boolean>(true)
 	const closeOnContentDrag = ref<boolean>(true)
+	const peekLiftEnabled = ref<boolean>(true)
 	const openCount = ref<number>(0)
 	const closeCount = ref<number>(0)
 	const confirmCount = ref<number>(0)
 	const topText = ref<string>('')
 	const bottomText = ref<string>('')
+
+	const useScrollAtTop = () => {
+		const atTop = ref<boolean>(true)
+		const onScroll = (event : UniScrollEvent) => {
+			atTop.value = event.detail.scrollTop <= 0
+		}
+		return { atTop, onScroll }
+	}
+
+	const { atTop: peekAtTop, onScroll: onPeekScroll } = useScrollAtTop()
+	const { atTop: ratioAtTop, onScroll: onRatioScroll } = useScrollAtTop()
+	const { atTop: pixelAtTop, onScroll: onPixelScroll } = useScrollAtTop()
+	const { atTop: wideAtTop, onScroll: onWideScroll } = useScrollAtTop()
+	const { atTop: longTitleAtTop, onScroll: onLongTitleScroll } = useScrollAtTop()
+	const { atTop: longListAtTop, onScroll: onLongListScroll } = useScrollAtTop()
+	const { atTop: cardAtTop, onScroll: onCardScroll } = useScrollAtTop()
+	const { atTop: optionsAtTop, onScroll: onOptionsScroll } = useScrollAtTop()
+	const { atTop: inputAtTop, onScroll: onInputScroll } = useScrollAtTop()
+	const { atTop: bareAtTop, onScroll: onBareScroll } = useScrollAtTop()
+
+	const stopBareRefresh = () => {
+		if (bareRefreshTimer != null) {
+			clearTimeout(bareRefreshTimer)
+			bareRefreshTimer = null
+		}
+		bareRefreshing.value = false
+	}
+
+	const onBareRefresh = () => {
+		if (!bareVisible.value || !bareRefreshEnabled.value || bareRefreshing.value) {
+			return
+		}
+		bareRefreshing.value = true
+		bareRefreshTimer = setTimeout(stopBareRefresh, 800)
+	}
+
+	watch(bareVisible, (visible : boolean) => {
+		if (!visible) {
+			stopBareRefresh()
+		}
+	})
+	onUnmounted(stopBareRefresh)
 
 	// 自定义右侧按钮：业务处理完再调作用域里的 close
 	const confirm = (close : () => void) => {
@@ -263,6 +377,16 @@
 	/* 裸内容的滚动容器：在抽屉的裸内容容器里撑满 */
 	.sheet-demo-bare-scroll {
 		flex: 1;
+	}
+
+	/* #ifdef WEB */
+	.sheet-demo-bare-scroll :deep(.uni-scroll-view) {
+		overscroll-behavior: contain;
+	}
+	/* #endif */
+
+	.sheet-demo-bottom-safe {
+		height: var(--uni-safe-area-inset-bottom);
 	}
 
 	/* 呼出后的露头抽屉常驻底部：页面底部留出它的头部高度 */

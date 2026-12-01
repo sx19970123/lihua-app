@@ -12,8 +12,8 @@ export type SheetHandles = {
 	panelTop : Ref<number>
 	// 面板可见高度（px）
 	panelH : Ref<number>
-	// 面板底部延长段的高度（px）
-	reserve : ComputedRef<number>
+	lift : ComputedRef<number>
+	contentLift : ComputedRef<number>
 	// 当前形态：面板的水平定位与圆角向它要
 	form : ComputedRef<SheetForm>
 	// 最近一次量到的窗口；还没量过为 null
@@ -31,8 +31,6 @@ export type SheetPlatform = {
 	// 模板用的两个样式载体：面板几何（安卓另带落点、小程序另带位移）、淡入层
 	panelStyle : ComputedRef<any>
 	fadeStyle : ComputedRef<any>
-	// 内容主体的样式载体：底部让出延长段
-	bodyStyle : ComputedRef<any>
 	// 面板与淡入层的元素引用，供模板绑定；不用模板 ref 的平台为 null
 	panelEl : Ref<any> | null
 	fadeEl : Ref<any> | null
@@ -52,8 +50,8 @@ export type SheetPlatform = {
 
 // 面板样式里与平台无关的部分：几何 + 形态给的水平定位；不用原生曲率时另写四角样式表圆角
 export const composePanelStyle = (h : SheetHandles, style : any) : any => {
-	style.top = h.panelTop.value + 'px'
-	style.height = (h.panelH.value + h.reserve.value) + 'px'
+	style.top = (h.panelTop.value - h.lift.value) + 'px'
+	style.height = (h.panelH.value + h.contentLift.value) + 'px'
 	const win = h.win.value
 	if (win != null) {
 		const extra = formStyleOf(h)
