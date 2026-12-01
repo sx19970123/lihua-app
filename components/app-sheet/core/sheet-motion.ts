@@ -49,9 +49,11 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	// 是否有动画在跑（补间、进场或弹簧）
 	const animating = () : boolean => animTimer != null || springing
 
-	// 唯一写口：面板位移、遮罩进度（=关闭位到展开位之间的展开比例）与内容淡入层透明度同帧下发
+	// 唯一写口：面板位移、遮罩进度（=关闭位到展开位之间的展开比例）与内容淡入层透明度同帧下发；
+	// 上提越界中另通知曲率接入按住底角（iOS 原生形态的同心半径会随位移变扁）
 	const writeY = (y : number) => {
 		ctx.sheetY = y
+		ctx.corner.hold(y < 0)
 		ctx.platform.move(y)
 		// 静止位才把位移交给平台落点：此刻既没有动画在跑，也不在拖动中
 		if (!animating() && ctx.mode !== 'sheet') {
@@ -161,7 +163,8 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		const springTo = (to : number, v0 : number, done : () => void) => {
 			stopAnims()
 			springing = true
-			const cap = -ctx.layout.room()
+			const reserve = ctx.reserve.value
+			const cap = -(reserve > 0 ? reserve : ctx.layout.room())
 		settleSpring.run(ctx.sheetY, to, v0, (x : number) => {
 			writeY(x < cap ? cap : x)
 		}, () => {

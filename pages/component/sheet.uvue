@@ -28,7 +28,7 @@
 			<view class="demo-row">
 				<app-checkbox v-model:checked="closeOnContentDrag" label="closeOnContentDrag（内容在顶部时下拉带动面板）" />
 			</view>
-			<text class="demo-label">所有形态上提到底都有阻尼：拖过头最多 40px，松手弹回。抽屉、露头与卡片上提时顶边上移、底边钉住，像橡皮筋被拉长，贴底的圆角不动；居中整块上移</text>
+			<text class="demo-label">露头、卡片与居中上提到底有阻尼：拖过头最多 40px，松手弹回——露头靠底部延长段补位（底边看来不动），卡片与居中整体上移；iOS 26 的卡片拖动期间两个底角保持抬起前的圆角，松手回到原位恢复与窗口同心。抽屉拖到展开位即停、不许上提</text>
 		</app-card>
 
 		<app-card class="demo-card" title="头部插槽">
@@ -78,10 +78,6 @@
 
 		<app-card class="demo-card" title="卡片模式（mode=card）">
 			<text class="demo-label">面板左右与底部与页面边缘留出边界（inset，默认 8px）；iOS 26 及以上的顶角默认 16px，两个底角分别贴合当前窗口。安卓底角按屏幕圆角减去边距，其余情况用 radius-bottom 或默认 16px。可与 height、auto-height 组合</text>
-			<text class="demo-label">圆角 {{ radiusTopNum > 0 ? radiusTop : '默认' }}（居中时控制四角，手机贴底时控制顶角）</text>
-			<view class="demo-row">
-				<app-segmented v-model="radiusTop" :options="RADIUS_TOPS" size="small" />
-			</view>
 			<view class="demo-row">
 				<button @click="cardVisible = true">卡片（80%）</button>
 			</view>
@@ -180,7 +176,7 @@
 		</app-sheet>
 
 		<!-- 抽屉十一：卡片模式（顶部圆角取分段器当前档，底角贴合屏幕圆角） -->
-		<app-sheet v-model:visible="cardVisible" mode="card" :height="0.8" title="卡片" :radius="radiusTopNum">
+		<app-sheet v-model:visible="cardVisible" mode="card" :height="0.8" title="卡片">
 			<app-list-item v-for="i in 8" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
 		</app-sheet>
 	</view>
@@ -216,19 +212,6 @@
 	const autoLongVisible = ref<boolean>(false)
 	const autoRows = ref<number>(2)
 	const cardVisible = ref<boolean>(false)
-	onMounted(() => setTimeout(() => { cardVisible.value = true }, 800)) // 临时模拟器验证
-	// 卡片顶部圆角。连续曲率过渡段比同值圆弧长、同值看着更圆
-	const radiusTop = ref<string>('0')
-	const RADIUS_TOPS : { label : string, value : string }[] = [
-		{ label: '默认', value: '0' },
-		{ label: '16', value: '16' },
-		{ label: '24', value: '24' },
-		{ label: '28', value: '28' },
-		{ label: '32', value: '32' },
-		{ label: '38', value: '38' },
-		{ label: '44', value: '44' },
-	]
-	const radiusTopNum = computed<number>(() => parseInt(radiusTop.value))
 	// 自动高度抽屉：增加行数后经它调 fit 重量
 	const autoSheet = ref<any>(null)
 	const closable = ref<boolean>(true)

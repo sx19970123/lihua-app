@@ -2,10 +2,10 @@
 import type { SheetProps } from '../sheet-context'
 import type { SheetWindow } from '../core/sheet-window'
 
-// 上提阻尼的幅度上限（px）
+// 上提阻尼的幅度上限（px）：也是露头底部延长段的高度
 export const DRAG_MAX = 40
 
-// 默认高度时面板顶与内容区顶的留白（px）：给上提阻尼留出空间，面板顶最多拖到内容区顶
+// 默认高度时面板顶与内容区顶的留白（px）：各形态统一的顶部呼吸空间；露头上提时面板顶最多拖到内容区顶
 export const TOP_GAP = 40
 
 // 露头停在关闭位继续向下拖的橡皮筋幅度（px）
@@ -32,7 +32,7 @@ export type SheetGeometry = {
 	closedH : number
 	// 关闭位的位移（px）：面板完全退到可见范围之外
 	yClosed : number
-	// 上提阻尼的渐近幅度（px）
+	// 上提阻尼的渐近幅度（px）：露头、卡片、居中有；抽屉为 0——不许上提，拖到展开位即停
 	room : number
 }
 
@@ -62,9 +62,8 @@ export type SheetForm = {
 	peek : boolean
 	// 支持自动高度
 	autoHeight : boolean
-	// 上提越界的形态。stretch：顶边上移、底边钉住——面板像橡皮筋被拉长，逐帧改几何而不位移，
-	// 贴底的底角因此不动（iOS 26+ 的容器同心圆角才会保持）；slide：整块上移、底部露出页面
-	lift : 'stretch' | 'slide'
+	// 面板底部的延长段（px）：上提越界时从底部补位。只有露头有——整块抬起时底边看来不动；其余形态为 0
+	reserve : number
 	// 上提阻尼的幅度上限（px）
 	dragMax : number
 	// 固定宽度（px）：居中形态为卡片宽度，贴底形态为 0；窗口放不放得下按它判

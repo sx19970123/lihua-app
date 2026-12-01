@@ -35,7 +35,7 @@ const createCenterForm = (name : string, tier : string, size : CenterSize) : She
 		centered : true,
 		peek : false,
 		autoHeight : false,
-		lift : 'slide',
+		reserve : 0,
 		dragMax : DRAG_MAX,
 		cardWidth : (_props : any) : number => size.width,
 		enterCap : true,

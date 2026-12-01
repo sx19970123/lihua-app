@@ -24,9 +24,9 @@
 			<!-- 连续曲率的底色层：原生 View 自绘，铺满面板，垫在内容下面；init 时绑定，半径或底色变了就按 key 重建、重新绑定 -->
 			<native-view v-if="cornerLayer" :key="cornerKey" :id="layerId" class="app-sheet-corner-layer" @init="onLayerInit" />
 			<!-- #endif -->
-			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下。
-				主体铺满面板：上提越界的拉伸里随面板一起变高，标题行跟着顶边走、内容区多露出一截 -->
-			<view v-if="mounted" class="app-sheet-body">
+			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下 -->
+			<!-- 内容主体只占可见高度：底部让出面板多出的那一截 -->
+			<view v-if="mounted" class="app-sheet-body" :style="bodyStyle">
 				<!-- 头部（整条是拖动热区）：把手行与标题行按 head 显示；标题行里左右槽等宽、标题居中。
 					触摸移动就地处理，不冒泡、不带动页面滚动（小程序端靠修饰符编译成 catch） -->
 				<view class="app-sheet-header" :style="headerStyle" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
@@ -110,7 +110,8 @@
 	// 手势仲裁：头部（含把手）的纵向拖动带动面板；默认插槽的内容在顶部时下拉也带动面板，其余交给原生滚动；#body 模式不碰内容区手势。
 	// 内容到边后不带动页面：Web 靠样式表的 overscroll-behavior，小程序靠滚动区内部的滚动守卫（见模板与 app-sheet-guard.wxs）。
 	// 高度：默认高度给顶部留白；height 按内容区比例或像素；auto-height 时按头部+默认插槽内容的自然高度，封顶可用高度，内容超高时在滚动区内滚动。
-	// 上提越界：贴底形态（抽屉、露头、卡片）顶边上移、底边钉住，像橡皮筋被拉长，贴底的圆角全程不动；居中整块上移。
+	// 上提越界（露头、卡片、居中有，抽屉没有）：整块位移，橡皮筋渐近 40、松手弹回，不碰布局、列表不受影响；
+	// 露头靠底部延长段补位（底边看来不动），卡片与居中直接露出底边；iOS 26 的卡片拖动期间按住底角半径、不随位移变扁。
 	// 平台分叉（第 3 级，因小程序端元素引用无 .style）：写层 App/Web 走 setProperty 直驱，小程序走 :style 载体。
 
 	import AppMask from '@/components/app-mask/index.uvue'
@@ -208,7 +209,7 @@
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { maskEl, panelId, fadeId, layerId, fading, mounted, isBare, showHandle, showHeader, panelCls } = ctx
-	const { panelEl, fadeEl, panelStyle, fadeStyle } = ctx.platform
+	const { panelEl, fadeEl, panelStyle, bodyStyle, fadeStyle } = ctx.platform
 	const { sideStyle, onBodyScroll } = ctx.content
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
 	const { layer : cornerLayer, layerKey : cornerKey, onLayerInit, headerStyle, mainStyle } = ctx.corner
@@ -244,6 +245,10 @@
 			ctx.dragTouchId = null
 			ctx.mode = 'none'
 			ctx.motion.slideTo(ctx.opened.value)
+		} else {
+			// 几何已在 syncToWindow 里换成新值，refresh 看不出变化、不会触发重新对位——要显式对一次：
+			// 停在关闭位的露头按新的关闭位重新落位（窗口变了，面板高、露出高度都可能变，旧位移会让头部离开窗口底边）
+			ctx.motion.realign()
 		}
 		nextTick(() => {
 			ctx.content.fitLayout(true)
@@ -313,7 +318,7 @@
 	})
 
 	// 显示与几何变化后，把形态给的面板样式直接补写一遍：与类名同批更新的内联样式不落到布局上
-	watch([ctx.shown, ctx.panelTop, ctx.panelH, ctx.win, ctx.form], () => {
+	watch([ctx.shown, ctx.panelTop, ctx.panelH, ctx.reserve, ctx.win, ctx.form], () => {
 		if (ctx.shown.value) {
 			ctx.platform.place()
 		}
@@ -338,7 +343,7 @@
 					ctx.content.fitLayout(true)
 				})
 			}
-			ctx.motion.writeY(ctx.panelH.value)
+			ctx.motion.writeY(ctx.panelH.value + ctx.reserve.value)
 			ctx.motion.slideIn()
 		} else {
 			ctx.motion.writeY(ctx.layout.yClosed())

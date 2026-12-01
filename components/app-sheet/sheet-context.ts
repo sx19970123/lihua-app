@@ -77,6 +77,8 @@ export type SheetContext = {
 	canDrag : ComputedRef<boolean>
 	// 露头：关闭位露出头部
 	peek : ComputedRef<boolean>
+	// 面板底部的延长段（px）：上提越界时从底部补位
+	reserve : ComputedRef<number>
 	// 头部形态：把手行 / 标题行是否显示
 	showHandle : ComputedRef<boolean>
 	showHeader : ComputedRef<boolean>
@@ -88,8 +90,8 @@ export type SheetContext = {
 	usesNative : ComputedRef<boolean>
 	// 遮罩组件
 	maskEl : Ref<any>
-	// 面板几何（页面内容区坐标）：panelTop=面板顶；panelH=面板高度。
-	// 上提越界的拉伸只逐帧改写层上的几何，不动这两个值
+	// 面板几何（页面内容区坐标）：panelTop=面板顶；panelH=面板可见高度；
+	// 面板实际高度多出 reserve：向上越界时面板抬起，多出的这截从屏幕底补进来
 	panelTop : Ref<number>
 	panelH : Ref<number>
 	opened : Ref<boolean>
@@ -155,6 +157,8 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	const canDrag = computed<boolean>(() => props.closable === true && props.draggable === true)
 	// 露头：关闭位露出头部
 	const peek = computed<boolean>(() => form.value.peek)
+	// 面板底部的延长段
+	const reserve = computed<number>(() => form.value.reserve)
 	// 头部形态：把手行 / 标题行是否显示
 	const showHandle = computed<boolean>(() => props.head == 'handle' || props.head == 'both' || (props.head == null && peek.value))
 	const showHeader = computed<boolean>(() => props.head == 'header' || props.head == 'both' || (props.head == null && !peek.value))
@@ -192,6 +196,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		autoFit,
 		canDrag,
 		peek,
+		reserve,
 		showHandle,
 		showHeader,
 		panelCls,

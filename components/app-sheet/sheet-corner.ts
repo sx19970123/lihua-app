@@ -1,6 +1,7 @@
 // 圆角接入（App）：只有贴底卡片的原生形态经过这里，其余形态与端都只用样式表圆角。
 // iOS 26+ 给面板自己的视图配 UIKit 圆角：顶角固定，两个底角与容器（窗口）同心、随窗口贴边独立变化；
 // 安卓把面板里的底色层（native-view）绑成自绘连续曲率底色的原生 View，垫在内容下面、面板自身背景透明。
+// 上提越界时面板整块位移，同心半径会随离容器角的距离变扁：拖动期间由 hold 按住抬起前的半径，回到展开位恢复同心。
 // iOS 有一条纪律：原生圆角不能「摘」成空——引擎也是经 cornerConfiguration 实现样式表圆角的，它缓存的值没变就不会重写，
 // 写空等于把样式表圆角冲成直角（模拟器实证）；离开原生形态时按当前形态的样式表圆角原样写回
 import { computed, nextTick, watch } from 'vue'
@@ -34,6 +35,8 @@ export type SheetCorner = {
 	mainStyle : ComputedRef<any>
 	// 按面板当前几何设曲率；元素还没就绪时稍后重试
 	fit : () => void
+	// 上提越界中按住底角：true=按住抬起前的半径（iOS 原生形态的同心半径会随位移变扁），false=恢复同心；其余端无动作
+	hold : (lifting : boolean) => void
 	// 摘掉本组件设的曲率
 	clear : () => void
 }
@@ -49,7 +52,7 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 	const need = computed<boolean>(() => shape.value != null)
 	const hostId = ctx.layerId
 	let applied = false
-	// 组参数并交给插件
+	// 组参数并交给插件：高=可见高度+延长段
 	const apply = () : boolean => {
 		const s = shape.value
 		if (s == null) {
@@ -58,7 +61,7 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		const options : ApplyCornerOptions = {
 			elementId : hostId,
 			width : s.width,
-			height : ctx.panelH.value,
+			height : ctx.panelH.value + ctx.reserve.value,
 			radii : { top: s.top, bottom: s.bottom }
 		}
 		// #ifdef APP-ANDROID
@@ -104,7 +107,7 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		}
 	}
 	// 几何、形状、显示状态或主题变化后重设
-	watch([shape, ctx.panelTop, ctx.panelH, ctx.shown, () : boolean => themeStore.isDark], () => {
+	watch([shape, ctx.panelTop, ctx.panelH, ctx.reserve, ctx.shown, () : boolean => themeStore.isDark], () => {
 		nextTick(() => {
 			fit()
 		})
@@ -148,6 +151,7 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		headerStyle,
 		mainStyle,
 		fit,
+		hold : (_lifting : boolean) => {},
 		clear
 	}
 	// #endif
@@ -162,6 +166,20 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 	})
 	// 给面板写过原生圆角：之后离开原生形态时要把样式表圆角写回
 	let applied = false
+	// 上提越界中：两个底角按住抬起前的有效半径，拖动全程不随位移变扁；回到展开位恢复同心。
+	// 每帧都会被叫到，只在状态翻转时才动插件；没配过原生圆角（非原生形态或元素未就绪）时不动
+	let holding = false
+	const hold = (lifting : boolean) => {
+		if (lifting === holding || !applied) {
+			return
+		}
+		holding = lifting
+		applyCorner({
+			elementId : ctx.panelId,
+			radii : { top : topRadius.value, bottom : 0 },
+			curve : lifting ? { fit : true, hold : true } : { fit : true }
+		})
+	}
 	watch([ctx.shown, ctx.usesNative, topRadius, ctx.platform.panelEl!], () => {
 		// 隐藏着不动：面板不显示，下次显示时再按当时的形态定
 		if (!ctx.shown.value) {
@@ -169,12 +187,14 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		}
 		if (ctx.usesNative.value) {
 			// 贴底卡片：顶角固定，两个底角各自与容器同心
+			holding = false
 			applied = applyCorner({
 				elementId : ctx.panelId,
 				radii : { top : topRadius.value, bottom : 0 },
 				curve : { fit : true }
 			})
 		} else if (applied) {
+			holding = false
 			// 从原生形态切到样式表形态（如窗口拖宽变居中）：按当前形态的样式表圆角把四角原样写回。
 			// 满宽贴底形态没有自己的圆角，样式表给的是主圆角 + 直底角
 			applied = false
@@ -194,6 +214,12 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		headerStyle : computed<any>(() => ({})),
 		mainStyle : computed<any>(() => ({})),
 		fit : () => {},
+		// #ifdef APP-IOS
+		hold,
+		// #endif
+		// #ifndef APP-IOS
+		hold : (_lifting : boolean) => {},
+		// #endif
 		clear
 	}
 	// #endif

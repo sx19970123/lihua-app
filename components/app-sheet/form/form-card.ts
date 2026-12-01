@@ -23,14 +23,14 @@ export const cardForm : SheetForm = {
 	centered : false,
 	peek : false,
 	autoHeight : true,
-	lift : 'stretch',
+	reserve : 0,
 	dragMax : DRAG_MAX,
 	cardWidth : (_props : any) : number => {
 		return 0
 	},
 	enterCap : false,
 	layout : (win : SheetWindow, input : SheetLayoutInput) : SheetGeometry => {
-		const g = stackGeometry(win, input, cardInsetOf(input.props), false)
+		const g = stackGeometry(win, input, cardInsetOf(input.props), false, true)
 		// 卡片底边与内容区底之间还留着边界距，关闭位要退到内容区底
 		return { top: g.top, height: g.height, closedH: 0, yClosed: win.areaTop + win.areaH - g.top, room: g.room }
 	},

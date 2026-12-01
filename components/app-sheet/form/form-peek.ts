@@ -9,14 +9,14 @@ export const peekForm : SheetForm = {
 	centered : false,
 	peek : true,
 	autoHeight : true,
-	lift : 'stretch',
+	reserve : DRAG_MAX,
 	dragMax : DRAG_MAX,
 	cardWidth : (_props : any) : number => {
 		return 0
 	},
 	enterCap : false,
 	layout : (win : SheetWindow, input : SheetLayoutInput) : SheetGeometry => {
-		return stackGeometry(win, input, 0, true)
+		return stackGeometry(win, input, 0, true, true)
 	},
 	style : (_win : SheetWindow, _props : any) : any => {
 		return { left: '0px', right: '0px' }

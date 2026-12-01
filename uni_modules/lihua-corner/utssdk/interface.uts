@@ -25,6 +25,12 @@ export type CornerCurve = {
 	curve ?: CornerCurveParams
 	fit ?: boolean
 	screenRadius ?: number
+	/**
+	 * 按住（须与 fit 同用、不给 curve 与 screenRadius）：两个底角取此刻的有效半径按固定值写回。
+	 * 给上提中的面板用——面板整体位移时同心半径会随离容器角的距离变扁，按住后拖动全程保持抬起前的圆角；
+	 * 回到原位后再以 fit 不带 hold 调一次即恢复同心。有效半径是调用那一刻读的，须在位移发生前调
+	 */
+	hold ?: boolean
 }
 
 /**

@@ -14,30 +14,37 @@ export const applyCorner : ApplyCorner = function (options : ApplyCornerOptions)
 	if (view == null || !hasNativeCorner()) {
 		return false
 	}
-	DispatchQueue.main.async(execute = () : void => {
-		if (UTSiOS.available("iOS 26.0, *")) {
-			const direct = options.curve?.curve
-			const top = UICornerRadius.fixed((direct?.radius ?? options.radii.top).toDouble())
-			let bottom = UICornerRadius.containerConcentric()
-			if (direct != null || options.curve?.fit != true || options.curve?.screenRadius != null) {
-				const fit = options.curve?.fit == true ? options.curve?.screenRadius : null
-				bottom = UICornerRadius.fixed((direct?.radiusBottom ?? direct?.radius ?? fit ?? options.radii.bottom).toDouble())
-			}
-			view!.cornerConfiguration = UICornerConfiguration.corners(topLeftRadius = top, topRightRadius = top, bottomLeftRadius = bottom, bottomRightRadius = bottom)
-			view!.clipsToBounds = true
-			// 临时模拟器验证：每秒采样一次四角有效半径，共 18 次
-			for (let i = 0; i < 18; i++) {
-				setTimeout(() => {
-					DispatchQueue.main.async(execute = () : void => {
-						console.log("LIHUA_CARD_PROBE", i, view!.bounds.width, view!.bounds.height,
-							view!.effectiveRadius(corner = UIRectCorner.topLeft),
-							view!.effectiveRadius(corner = UIRectCorner.bottomLeft),
-							view!.effectiveRadius(corner = UIRectCorner.bottomRight))
-					})
-				}, 900 + i * 1000)
-			}
+	// 版本判断只能单独做 if 的条件（编成 Swift 的 #available），UICornerRadius 相关的一切都得在它里面
+	if (UTSiOS.available("iOS 26.0, *")) {
+		const c = options.curve
+		const hold : boolean = c != null && c.hold == true && c.curve == null && c.fit == true && c.screenRadius == null
+		// 按住：此刻面板还没位移，同步读出两个底角的有效半径，稍后按固定值写回
+		var heldL = UICornerRadius.fixed(0)
+		var heldR = UICornerRadius.fixed(0)
+		if (hold) {
+			heldL = UICornerRadius.fixed(view!.effectiveRadius(corner = UIRectCorner.bottomLeft))
+			heldR = UICornerRadius.fixed(view!.effectiveRadius(corner = UIRectCorner.bottomRight))
 		}
-	})
+		// 闭包里要再判一次版本：外层的 #available 不延伸进异步闭包
+		DispatchQueue.main.async(execute = () : void => {
+			if (UTSiOS.available("iOS 26.0, *")) {
+				const direct = options.curve?.curve
+				const top = UICornerRadius.fixed((direct?.radius ?? options.radii.top).toDouble())
+				let bottomL = UICornerRadius.containerConcentric()
+				let bottomR = bottomL
+				if (direct != null || options.curve?.fit != true || options.curve?.screenRadius != null) {
+					const fit = options.curve?.fit == true ? options.curve?.screenRadius : null
+					bottomL = UICornerRadius.fixed((direct?.radiusBottom ?? direct?.radius ?? fit ?? options.radii.bottom).toDouble())
+					bottomR = bottomL
+				} else if (hold) {
+					bottomL = heldL
+					bottomR = heldR
+				}
+				view!.cornerConfiguration = UICornerConfiguration.corners(topLeftRadius = top, topRightRadius = top, bottomLeftRadius = bottomL, bottomRightRadius = bottomR)
+				view!.clipsToBounds = true
+			}
+		})
+	}
 	return true
 }
 
