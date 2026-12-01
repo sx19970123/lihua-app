@@ -10,8 +10,8 @@ export type SheetLayout = {
 	win : Ref<SheetWindow | null>
 	// 量窗口并定几何；每次打开前调用
 	measure : () => void
-	// 窗口变了才重量；返回是否重量
-	syncToWindow : () => boolean
+	// 窗口变了才重量；返回是否重量。includeHeight=true 时只变窗口高也算（手机上不传：软键盘弹收也会改窗口高）
+	syncToWindow : (includeHeight ?: boolean) => boolean
 	// 按当前窗口与内容高度重定几何；几何有变时面板重新对位
 	refresh : () => void
 	// 关闭位的面板位移；全开的位移恒为 0
@@ -52,15 +52,20 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 
 	const measure = () => {
 		win.value = reader.read()
+		reader.accept()
 		apply()
 	}
 
-	const syncToWindow = () : boolean => {
+	const syncToWindow = (includeHeight : boolean = false) : boolean => {
 		const w = reader.read()
-		if (win.value != null && reader.same(win.value!, w)) {
-			return false
+		if (win.value != null) {
+			const prev = win.value!
+			if (reader.same(prev, w) && !(includeHeight && prev.height != w.height)) {
+				return false
+			}
 		}
 		win.value = w
+		reader.accept()
 		apply()
 		return true
 	}

@@ -1,4 +1,4 @@
-// 形态感知：窗口宽高、屏幕高与方向；页面与组件经 useFormFactor 共用同一份状态
+// 形态感知：窗口宽高、屏幕宽高与方向、软键盘高度；页面与组件经 useFormFactor 共用同一份状态
 import { computed, getCurrentInstance, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { onResize } from '@dcloudio/uni-app'
@@ -16,10 +16,18 @@ export type FormFactorState = {
 	// 当前窗口宽高（px）
 	width : Ref<number>
 	height : Ref<number>
-	// 当前屏幕高（px）
+	// 当前屏幕宽、高（px）：设备定了就不随窗口拖动变（App 在浮窗、分屏时读到的仍是设备屏幕）
+	screenWidth : Ref<number>
 	screenHeight : Ref<number>
 	// 当前屏幕方向（portrait / landscape；取不到为空串）
 	orientation : Ref<string>
+	// 软键盘高度（px）：大于 0 即弹出中。只变窗口高时靠它区分「拖窗口底边」与「键盘弹收」
+	keyboardH : Ref<number>
+	// 窗口变化事件的计数：每收到一次 onResize 加一。调用方按它安排重量——事件当下读到的尺寸可能还是变化前的，
+	// 不能靠「读到的数变了」来触发
+	events : Ref<number>
+	// 最近一次窗口变化事件自带的窗口宽高（px）： getWindowInfo 的读数滞后时按它算
+	eventSize : { width : number, height : number } | null
 	// 宽窗口：两边都不小于 WIDE_MIN
 	isWide : ComputedRef<boolean>
 	// 重读窗口尺寸；给了窗口尺寸就不再读窗口，给了方向就不再读方向
@@ -32,18 +40,25 @@ export const isWideWindow = (width : number, height : number) : boolean => {
 }
 
 let state : FormFactorState | null = null
+// 软键盘高度的监听只挂一次：状态是全应用一份
+let keyboardWatched = false
 
 const createFormFactorState = () : FormFactorState => {
 	const width = ref<number>(0)
 	const height = ref<number>(0)
+	const screenWidth = ref<number>(0)
 	const screenHeight = ref<number>(0)
 	const orientation = ref<string>('')
+	const keyboardH = ref<number>(0)
+	const events = ref<number>(0)
+	const eventSize : { width : number, height : number } | null = null
 	const refresh = (win : WindowSize | null = null, dir : string | null = null) => {
 		if (win == null) {
 			try {
 				const info = uni.getWindowInfo()
 				width.value = info.windowWidth
 				height.value = info.windowHeight
+				screenWidth.value = info.screenWidth ?? 0
 				screenHeight.value = info.screenHeight
 			} catch (e) {
 				// 读不到窗口时保留上次的值
@@ -66,8 +81,12 @@ const createFormFactorState = () : FormFactorState => {
 	return {
 		width,
 		height,
+		screenWidth,
 		screenHeight,
 		orientation,
+		keyboardH,
+		events,
+		eventSize,
 		isWide : computed<boolean>(() => isWideWindow(width.value, height.value)),
 		refresh
 	}
@@ -78,10 +97,28 @@ export const useFormFactor = () : FormFactorState => {
 	if (state == null) {
 		state = createFormFactorState()
 	}
-	// 页面尺寸变化的监听只能在 setup 内注册。事件自带的尺寸不直接采信，收到后重读
+	if (!keyboardWatched) {
+		keyboardWatched = true
+		// #ifdef APP
+		// Web 与小程序的软键盘不改窗口高，不用监听
+		uni.onKeyboardHeightChange((res : { height : number }) => {
+			if (state != null) {
+				state.keyboardH.value = res.height
+			}
+		})
+		// #endif
+	}
+	// 页面尺寸变化的监听只能在 setup 内注册。事件自带的尺寸不直接采信，收到后重读；
+	// 但要记下来：读数滞后时调用方按它算。不管读到的数变没变，事件计数都加一
 	if (getCurrentInstance() != null) {
-		onResize((options : { deviceOrientation ?: string | null }) => {
+		onResize((options : { deviceOrientation ?: string | null, size ?: { windowWidth : number, windowHeight : number } | null }) => {
 			state?.refresh(null, options.deviceOrientation ?? '')
+			if (state != null) {
+				state.events.value = state.events.value + 1
+				if (options.size != null) {
+					state.eventSize = { width: options.size.windowWidth, height: options.size.windowHeight }
+				}
+			}
 		})
 	}
 	return state

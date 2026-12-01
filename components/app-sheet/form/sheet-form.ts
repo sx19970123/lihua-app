@@ -2,7 +2,7 @@
 import type { SheetProps } from '../sheet-context'
 import type { SheetWindow } from '../core/sheet-window'
 
-// 上提阻尼的幅度上限（px）：也是抽屉与露头底部延长段的高度
+// 上提阻尼的幅度上限（px）
 export const DRAG_MAX = 40
 
 // 默认高度时面板顶与内容区顶的留白（px）：给上提阻尼留出空间，面板顶最多拖到内容区顶
@@ -14,19 +14,19 @@ export const DOWN_RUBBER = 40
 // 卡片顶角的上限（px）：顶角缺省与底角对齐，底角超过它时取它
 export const CARD_TOP_MAX = 32
 
-// 居中形态大号卡片的宽高（px）
-export const CENTER_WIDTH = 540
-export const CENTER_HEIGHT = 622
+// 居中形态四周留白的阈值（px，取 iPad 日历分享面板压缩时的上下留白）：两侧留白收到它仍放不下宽度才退回手机形态；
+// 下留白收到它就压矮卡片
+export const CENTER_GAP = 32
 
-// 居中形态小号卡片的宽高（px）：手机上的卡片形态切到居中时用，约为大号的三分之二
-export const CENTER_SMALL_WIDTH = 360
-export const CENTER_SMALL_HEIGHT = 420
+// 居中形态的迟滞量（px）：从手机形态切回居中时每边要多留这么多（已在居中则留白不小于阈值就保持），
+// 拖窗口停在临界点时不会来回切
+export const CENTER_HYST = 16
 
 // 一次定几何的结果
 export type SheetGeometry = {
 	// 面板顶（页面内容区坐标，px）
 	top : number
-	// 面板可见高度（px）
+	// 面板高度（px）
 	height : number
 	// 关闭位的露出高度（px）：露头为头部高度，其余为 0
 	closedH : number
@@ -56,21 +56,26 @@ export type SheetCornerShape = { width : number, top : number, bottom : number }
 export type SheetForm = {
 	// 形态名
 	name : string
+	// 居中：卡片在页面里上下左右居中、尺寸固定不随窗口变
+	centered : boolean
 	// 关闭位常驻：面板与内容在挂载时创建，关闭位露出头部
 	peek : boolean
 	// 支持自动高度
 	autoHeight : boolean
-	// 面板底部的延长段（px）：上提越界时从底部补位
-	reserve : number
+	// 上提越界的形态。stretch：顶边上移、底边钉住——面板像橡皮筋被拉长，逐帧改几何而不位移，
+	// 贴底的底角因此不动（iOS 26+ 的容器同心圆角才会保持）；slide：整块上移、底部露出页面
+	lift : 'stretch' | 'slide'
 	// 上提阻尼的幅度上限（px）
 	dragMax : number
-	// 固定宽度（px）：居中形态为卡片宽度，贴底形态为 0
+	// 固定宽度（px）：居中形态为卡片宽度，贴底形态为 0；窗口放不放得下按它判
 	cardWidth : (props : SheetProps) => number
 	// 入场时长不超过全长（行程比面板高时）
 	enterCap : boolean
 	// 按窗口量测结果定几何
 	layout : (win : SheetWindow, input : SheetLayoutInput) => SheetGeometry
-	// 面板样式里的水平定位：左右边距
+	// 面板样式里由形态决定的部分：水平定位（左右边距，像素值）。
+	// 宽度不在这里给——居中形态的宽度只写在形态的样式类里，切回贴底形态时才不用把复位值写回去；卡片因此有显式宽度，
+	// 左右定位只挪位置、不改尺寸
 	style : (win : SheetWindow, props : SheetProps) => any
 	// 面板显示中的修饰类（接在基类后）；参数=本形态在这个平台上用原生曲率
 	cls : (nativeCorner : boolean) => string

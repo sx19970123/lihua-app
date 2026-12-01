@@ -157,12 +157,11 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		}
 	}
 
-	// 物理弹簧走到 to：v0=初速（px/s）。面板越过展开位的量不超过形态给的幅度；终帧落到位再收尾
-	const springTo = (to : number, v0 : number, done : () => void) => {
-		stopAnims()
-		springing = true
-		const reserve = ctx.reserve.value
-		const cap = -(reserve > 0 ? reserve : ctx.layout.room())
+		// 物理弹簧走到 to：v0=初速（px/s）。面板越过展开位的量不超过形态给的幅度；终帧落到位再收尾
+		const springTo = (to : number, v0 : number, done : () => void) => {
+			stopAnims()
+			springing = true
+			const cap = -ctx.layout.room()
 		settleSpring.run(ctx.sheetY, to, v0, (x : number) => {
 			writeY(x < cap ? cap : x)
 		}, () => {

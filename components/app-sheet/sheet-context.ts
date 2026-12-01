@@ -3,7 +3,7 @@
 import { computed, ref, useSlots } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type { SheetForm } from './form/sheet-form'
-import { resolveForm } from './form/sheet-forms'
+import { phoneFormOf, resolveForm } from './form/sheet-forms'
 import { getUUID } from '@/utils/uuid'
 import type { FormFactorState } from '@/utils/form-factor'
 import type { SheetWindow } from './core/sheet-window'
@@ -39,16 +39,14 @@ export type SheetProps = {
 	autoHeight?: boolean
 	// 头部形态：handle / header / both / none；不传时露头为 handle，其余为 header
 	head?: string
-	// 形态：drawer=抽屉（缺省），peek=露头，card=卡片。平板或宽窗口上一律居中
+	// 形态：drawer=抽屉（缺省），peek=露头，card=卡片。宽窗口上放得下卡片时换成居中
 	mode?: string
-	// 边界距（px）：卡片是面板与页面边缘的距离，居中是面板与窗口四边的最小距离，缺省 8
+	// 边界距（px）：卡片是面板与页面边缘的距离，缺省 8
 	inset?: number
 	// 卡片的顶部圆角（px）：居中形态四角同值，不传取主圆角；手机上不传时与底角对齐，底角超过 32 时取 32
 	radius?: number
 	// 手机票卡的底角取不到屏幕圆角时的兜底半径（px），覆盖全局兜底
 	radiusBottom?: number
-	// 居中形态大号卡片的宽度（px），缺省 540；窗口不够宽时按窗口收缩
-	padWidth?: number
 }
 
 export type SheetEmit = {
@@ -69,7 +67,7 @@ export type SheetContext = {
 	// 形态感知：宽窗口与平板判定、窗口宽高
 	formFactor : FormFactorState
 	// ---- 响应式状态 ----
-	// 当前形态：手机上按 mode，窗口够宽且放得下卡片时换成居中
+	// 当前形态：按量到的窗口（win）选，放得下卡片时居中，否则手机形态按 mode；还没量过窗口时为手机形态
 	form : ComputedRef<SheetForm>
 	// 裸内容模式：调用方自带滚动容器
 	isBare : ComputedRef<boolean>
@@ -79,21 +77,19 @@ export type SheetContext = {
 	canDrag : ComputedRef<boolean>
 	// 露头：关闭位露出头部
 	peek : ComputedRef<boolean>
-	// 面板底部的延长段（px）：上提越界时从底部补位
-	reserve : ComputedRef<number>
 	// 头部形态：把手行 / 标题行是否显示
 	showHandle : ComputedRef<boolean>
 	showHeader : ComputedRef<boolean>
 	// 面板的修饰类：未显示时隐藏，显示中为当前形态的类
 	panelCls : ComputedRef<string>
-	// 平台有原生连续曲率能力（iOS 遮罩、安卓底色层）；没有的端按样式表圆角渲染
+	// 平台有原生圆角能力（iOS 26+ 的 UIKit 圆角、安卓底色层）；没有的端按样式表圆角渲染
 	nativeCorner : boolean
-	// 当前形态在这个平台上用原生曲率；false 的端或形态按样式表圆角裁切
+	// 当前形态在这个平台上用原生圆角；false 的端或形态按样式表圆角裁切
 	usesNative : ComputedRef<boolean>
 	// 遮罩组件
 	maskEl : Ref<any>
-	// 面板几何（页面内容区坐标）：panelTop=面板顶；panelH=面板可见高度；
-	// 面板实际高度多出 reserve：向上越界时面板抬起，多出的这截从屏幕底补进来
+	// 面板几何（页面内容区坐标）：panelTop=面板顶；panelH=面板高度。
+	// 上提越界的拉伸只逐帧改写层上的几何，不动这两个值
 	panelTop : Ref<number>
 	panelH : Ref<number>
 	opened : Ref<boolean>
@@ -127,7 +123,7 @@ export type SheetContext = {
 	guardTop : number
 	// ---- 组装时挂上的模块 ----
 	layout : SheetLayout
-	// 最近一次量到的窗口（同 layout.win）；还没量过为 null
+	// 最近一次量到的窗口（同 layout.win）；还没量过为 null。形态按它选
 	win : Ref<SheetWindow | null>
 	content : SheetContent
 	platform : SheetPlatform
@@ -138,8 +134,19 @@ export type SheetContext = {
 
 export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : any, owner : any, formFactor : FormFactorState) : SheetContext => {
 	const slots = useSlots()
-	// 当前形态：按窗口宽高选，窗口变化时随之切换
-	const form = computed<SheetForm>(() => resolveForm(props, { width: formFactor.width.value, height: formFactor.height.value }))
+	// 上一次的判定是不是居中：放不放得下的迟滞用；null=还没判过（首次判定不带迟滞量）
+	let wasCenter : boolean | null = null
+	// 当前形态：按量到的窗口选，窗口变化时随之切换。不直接跟形态感知的实时宽高走——事件当下读到的是变化前的尺寸；
+	// 量定之前先按手机形态
+	const form = computed<SheetForm>(() => {
+		const w = ctx.win.value
+		if (w == null) {
+			return phoneFormOf(props)
+		}
+		const next = resolveForm(props, w, wasCenter)
+		wasCenter = next.centered
+		return next
+	})
 	// 裸内容模式：调用方自带滚动容器
 	const isBare = computed<boolean>(() => !!slots.body)
 	// 自动高度：按默认插槽内容的自然高度定面板高度（忽略 height）；裸内容由调用方定高，不参与；形态不支持时不参与
@@ -148,8 +155,6 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	const canDrag = computed<boolean>(() => props.closable === true && props.draggable === true)
 	// 露头：关闭位露出头部
 	const peek = computed<boolean>(() => form.value.peek)
-	// 面板底部的延长段
-	const reserve = computed<number>(() => form.value.reserve)
 	// 头部形态：把手行 / 标题行是否显示
 	const showHandle = computed<boolean>(() => props.head == 'handle' || props.head == 'both' || (props.head == null && peek.value))
 	const showHeader = computed<boolean>(() => props.head == 'header' || props.head == 'both' || (props.head == null && !peek.value))
@@ -187,7 +192,6 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		autoFit,
 		canDrag,
 		peek,
-		reserve,
 		showHandle,
 		showHeader,
 		panelCls,

@@ -6,9 +6,10 @@ import { stackGeometry } from './form-drawer'
 
 export const peekForm : SheetForm = {
 	name : 'peek',
+	centered : false,
 	peek : true,
 	autoHeight : true,
-	reserve : DRAG_MAX,
+	lift : 'stretch',
 	dragMax : DRAG_MAX,
 	cardWidth : (_props : any) : number => {
 		return 0

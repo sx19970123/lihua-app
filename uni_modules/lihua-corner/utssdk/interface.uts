@@ -18,7 +18,7 @@ export type CornerCurveParams = {
 /**
  * 曲率配置：不传=用内置默认曲率。按下面的优先级取值
  * - curve：直接指定的曲率参数，最高优先
- * - fit：贴合屏幕圆角（只给需要贴屏的面板用，如卡片抽屉），底角取调用方给的屏幕圆角 screenRadius
+ * - fit：贴合屏幕圆角（只给需要贴屏的面板用，如卡片抽屉），iOS 26+ 未指定 screenRadius 时使用容器同心圆角
  * - 都没给：默认曲率
  */
 export type CornerCurve = {
@@ -29,17 +29,17 @@ export type CornerCurve = {
 
 /**
  * 设连续曲率的参数
- * - elementId：元素 id。iOS 取元素自己的原生视图设遮罩（元素是普通 view，底色与内容一起被裁）；
+ * - elementId：元素 id。iOS 配置元素自身的 UIKit 圆角（元素是普通 view，底色与内容一起被裁）；
  *   安卓把元素（须是 native-view）绑成自绘连续曲率底色的原生 View，调用方把它垫在面板内容下面、面板自身背景透明
- * - width / height：视图尺寸（逻辑 px），变化后重新调用；安卓不用，按原生 View 自己的边界画
+ * - width / height：可省略。两端都不依赖它们——iOS 的圆角按视图布局更新，安卓按原生 View 自己的边界画
  * - radii：面板圆角
  * - curve：曲率配置，可选
  * - backgroundColor：底色（#RRGGBB 或 #AARRGGBB），安卓的底色层用它填色；iOS 不用
  */
 export type ApplyCornerOptions = {
 	elementId : string
-	width : number
-	height : number
+	width ?: number
+	height ?: number
 	radii : CornerRadii
 	curve ?: CornerCurve | null
 	backgroundColor ?: string
@@ -51,19 +51,21 @@ export type ApplyCornerOptions = {
 export type HasNativeCorner = () => boolean
 
 /**
- * 给元素设连续曲率：iOS 给元素的原生视图设遮罩；安卓给 native-view 元素绑定（或更新）连续曲率底色层。
+ * 给元素设连续曲率：iOS 配置元素的原生圆角；安卓给 native-view 元素绑定（或更新）连续曲率底色层。
  * 元素还没就绪时返回 false
  */
 export type ApplyCorner = (options : ApplyCornerOptions) => boolean
 
 /**
- * 解除元素的连续曲率（只摘本插件设的）；组件卸载时调
+ * 解除元素的连续曲率（只摘本插件设的）。
+ * iOS 26+ 写的是「四角无圆角」：uni-app x 引擎也经 cornerConfiguration 实现样式表圆角，值没变就不会重写，
+ * 调用后须自行把样式表圆角写回，否则样式表圆角会被冲成直角
  */
 export type ClearCorner = (elementId : string) => void
 
 /**
  * 读屏幕圆角半径（逻辑 px）：安卓读系统登记的圆弧半径（安卓 12 起），四个角取最大；
- * 系统不支持、读不到、或当前端没有这个能力（iOS 只能按机型查表）时返回 0
+ * 系统不支持、读不到、或当前端没有这个能力时返回 0
  */
 export type ReadScreenRadius = () => number
 

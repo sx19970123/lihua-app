@@ -24,9 +24,9 @@
 			<!-- 连续曲率的底色层：原生 View 自绘，铺满面板，垫在内容下面；init 时绑定，半径或底色变了就按 key 重建、重新绑定 -->
 			<native-view v-if="cornerLayer" :key="cornerKey" :id="layerId" class="app-sheet-corner-layer" @init="onLayerInit" />
 			<!-- #endif -->
-			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下 -->
-			<!-- 内容主体只占可见高度：底部让出面板多出的那一截 -->
-			<view v-if="mounted" class="app-sheet-body" :style="bodyStyle">
+			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下。
+				主体铺满面板：上提越界的拉伸里随面板一起变高，标题行跟着顶边走、内容区多露出一截 -->
+			<view v-if="mounted" class="app-sheet-body">
 				<!-- 头部（整条是拖动热区）：把手行与标题行按 head 显示；标题行里左右槽等宽、标题居中。
 					触摸移动就地处理，不冒泡、不带动页面滚动（小程序端靠修饰符编译成 catch） -->
 				<view class="app-sheet-header" :style="headerStyle" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
@@ -103,16 +103,19 @@
 
 <script setup lang="ts">
 	// 底部面板的壳：按属性与运行环境选出生效形态，把共用的件（遮罩、头部、内容、手势、运动、写层、曲率）装起来；模板只有一份，形态切换时内容不重建。
-	// 形态：drawer=抽屉（缺省），peek=露头，card=卡片；窗口够宽（短边不小于 600）且放得下卡片时换成居中（原卡片形态用小号，其余用大号）。
+	// 形态：drawer=抽屉（缺省），peek=露头，card=卡片；大屏上窗口够宽（不小于 600）且放得下卡片宽度（两侧留白不小于阈值）时换成居中。
+	// 居中的宽度固定、按屏幕短边分档（原卡片形态用小号，其余按设备选大/中/小号）：按整个窗口上下居中，拖窗口时卡片宽度不变，
+	// 窗口矮了下留白收到阈值后卡片压矮、不退回；窄到两侧留白不足阈值才退回手机形态。
 	// 每种形态的几何与拖动范围见 form/；与形态无关的引擎见 core/；四角的原生曲率见 sheet-corner。
 	// 手势仲裁：头部（含把手）的纵向拖动带动面板；默认插槽的内容在顶部时下拉也带动面板，其余交给原生滚动；#body 模式不碰内容区手势。
 	// 内容到边后不带动页面：Web 靠样式表的 overscroll-behavior，小程序靠滚动区内部的滚动守卫（见模板与 app-sheet-guard.wxs）。
 	// 高度：默认高度给顶部留白；height 按内容区比例或像素；auto-height 时按头部+默认插槽内容的自然高度，封顶可用高度，内容超高时在滚动区内滚动。
+	// 上提越界：贴底形态（抽屉、露头、卡片）顶边上移、底边钉住，像橡皮筋被拉长，贴底的圆角全程不动；居中整块上移。
 	// 平台分叉（第 3 级，因小程序端元素引用无 .style）：写层 App/Web 走 setProperty 直驱，小程序走 :style 载体。
 
 	import AppMask from '@/components/app-mask/index.uvue'
 	import { useThemeStore } from '@/stores/theme'
-	import { useFormFactor } from '@/utils/form-factor'
+	import { isWideWindow, useFormFactor } from '@/utils/form-factor'
 	import { createSheetContext } from './sheet-context'
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
@@ -136,17 +139,17 @@
 		// 头部形态：handle=只有把手，header=只有标题行，both=两者都有，none=都没有。不传时露头形态为 handle，否则为 header
 		head?: string
 		// 形态：drawer=抽屉（不传）；peek=露头——关闭位露出头部、面板与内容在挂载时就创建；card=卡片——面板与页面边缘留出边界、底角贴合屏幕圆角。
-		// 窗口短边不小于 600 且放得下卡片时换成居中：固定 540×622（原卡片形态 360×420），不随窗口缩放；
+		// 大屏（屏幕短边不小于 600）上、窗口宽度不小于 600 且放得下卡片（两侧留白不小于 32）时换成居中：宽度固定、按屏幕短边分档
+		// （12.9 寸级 578×656、11 寸级 500×568、小平板与折叠屏展开态 420×476；原卡片形态 360×420），按整个窗口上下居中、
+		// 拖窗口时宽度不变，窗口拖矮只压矮卡片（下留白收到 32 起）、不退回，窄到两侧留白不足 32 才退回手机形态；
 		// height 与 auto-height 不生效，露头不留收起态
 		mode?: string
-		// 边界距（px）：卡片是面板与页面边缘的距离，居中是面板与窗口四边的最小距离，默认 8
+		// 边界距（px）：卡片是面板与页面边缘的距离，默认 8
 		inset?: number
-		// 卡片的顶部圆角（px）：居中形态四角同值，不传取主圆角；手机上不传时与底角对齐，底角超过 32 时取 32
+		// 卡片的顶部圆角（px）：居中形态四角同值，默认取主圆角 16；iOS 26+ 贴底底角随窗口变化；手机上不传时与底角对齐，底角超过 32 时取 32
 		radius?: number
 		// 手机卡片的底角取不到屏幕圆角时的兜底半径（px），覆盖全局兜底
 		radiusBottom?: number
-		// 居中形态大号卡片的宽度（px），默认 540；窗口不够宽时按窗口收缩
-		padWidth?: number
 	}>(), {
 		closable : true,
 		draggable : true,
@@ -205,7 +208,7 @@
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { maskEl, panelId, fadeId, layerId, fading, mounted, isBare, showHandle, showHeader, panelCls } = ctx
-	const { panelEl, fadeEl, panelStyle, bodyStyle, fadeStyle } = ctx.platform
+	const { panelEl, fadeEl, panelStyle, fadeStyle } = ctx.platform
 	const { sideStyle, onBodyScroll } = ctx.content
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
 	const { layer : cornerLayer, layerKey : cornerKey, onLayerInit, headerStyle, mainStyle } = ctx.corner
@@ -228,10 +231,11 @@
 		})
 	})
 
-	// 窗口宽、屏幕高或屏幕方向变化（旋转、折叠屏开合、分屏、窗口拖拽）：重量布局并重判形态。
-	// 形态可能随之切换，头部行数跟着变；拖动中的结束拖动后回到当前目标
-	const onWindowResize = () => {
-		if (!ctx.shown.value || !ctx.layout.syncToWindow()) {
+	// 窗口宽高、屏幕尺寸或屏幕方向变化（旋转、折叠屏开合、分屏、窗口拖拽）：重量布局并重判形态。
+	// 形态可能随之切换，头部行数跟着变；拖动中的结束拖动后回到当前目标。
+	// includeHeight=false：只有窗口高变了不算（软键盘弹收也会改窗口高）；true 时只变高也重量——居中卡片按新的窗口高重新居中、压矮
+	const onWindowResize = (includeHeight : boolean = false) => {
+		if (!ctx.shown.value || !ctx.layout.syncToWindow(includeHeight)) {
 			return
 		}
 		ctx.content.resetHeadH()
@@ -245,34 +249,71 @@
 			ctx.content.fitLayout(true)
 		})
 	}
-	// 事件到来那一刻读到的还是变化前的尺寸：等下一拍布局落定再重量；连续的变化（拖窗口边缘）合并成一次。
-	// 拖动中读数可能慢一拍，稍后再补查一次（尺寸没变时重量函数自己会短路）
+	// 只变窗口高要不要算：大屏（平板、折叠屏展开态）上且软键盘没弹出才算——拖窗口底边、台前调度调高度时居中卡片随之重新居中、压矮；
+	// 手机上窗口高只会因键盘弹收而变，照旧不算
+	const heightCounts = () : boolean => {
+		const ff = ctx.formFactor
+		return ff.keyboardH.value <= 0 && isWideWindow(ff.screenWidth.value, ff.screenHeight.value)
+	}
+	// 一次「窗口可能变了」的信号：先等下一拍布局落定再重量（连续的变化——拖窗口边缘——合并成一次），150ms 后再补查一次，
+	// 只变高的放到补查里算（软键盘的高度事件可能晚于窗口变化的事件，当下分不清）。尺寸没变时重量函数自己会短路
 	let resizeTimer : number | null = null
 	let resizeCheck : number | null = null
-	const scheduleResize = (delay : number) => {
+	const scheduleResize = (delay : number, includeHeight : boolean) => {
 		if (resizeTimer == null) {
 			resizeTimer = setTimeout(() => {
 				resizeTimer = null
-				onWindowResize()
+				onWindowResize(includeHeight)
 			}, delay)
 		}
 	}
-	watch([ctx.formFactor.width, ctx.formFactor.screenHeight, ctx.formFactor.orientation], () => {
-		if (!ctx.shown.value) {
-			return
-		}
-		scheduleResize(0)
+	const onResizeSignal = () => {
+		scheduleResize(0, false)
 		if (resizeCheck != null) {
 			clearTimeout(resizeCheck)
 		}
 		resizeCheck = setTimeout(() => {
 			resizeCheck = null
-			scheduleResize(0)
+			scheduleResize(0, heightCounts())
 		}, 150)
+	}
+	// 窗口变化事件：按事件计数触发，不按读数触发——事件到来那一刻读到的可能还是变化前的尺寸（只拖窗口底边、事件只来一次时更是如此），
+	// 读数没变就没有触发，新的高度永远读不到
+	watch(ctx.formFactor.events, () => {
+		if (ctx.shown.value) {
+			onResizeSignal()
+		}
+	})
+
+	// 打开后立刻补量两次，之后每 500ms 巡检一次：打开那一刻量到的可能还是滞留的读数（在小窗里打开时尤其——
+	// 打开本身会让页面重新布局，读数这才变新），事件也可能没来。巡检只认窗口高的变化（宽度变化都伴着事件），
+	// 连续两次对不上才算（给软键盘的高度事件留时间），且同样只在大屏、键盘没弹出时算
+	let pollTimer : number | null = null
+	let pollDiff = 0
+	watch(ctx.shown, (v : boolean) => {
+		if (v) {
+			onResizeSignal()
+			if (pollTimer == null) {
+				pollTimer = setInterval(() => {
+					const w = ctx.win.value
+					if (w == null) {
+						return
+					}
+					// App 取页面内容区的高（比 getWindowInfo 的读数新），其余端取 windowHeight
+					const nowH = (ctx.page?.pageBody?.height ?? uni.getWindowInfo().windowHeight) as number
+					pollDiff = nowH != w.height ? pollDiff + 1 : 0
+					onWindowResize(pollDiff >= 2 && heightCounts())
+				}, 500)
+			}
+		} else if (pollTimer != null) {
+			clearInterval(pollTimer)
+			pollTimer = null
+			pollDiff = 0
+		}
 	})
 
 	// 显示与几何变化后，把形态给的面板样式直接补写一遍：与类名同批更新的内联样式不落到布局上
-	watch([ctx.shown, ctx.panelTop, ctx.panelH, ctx.reserve, ctx.win, ctx.form], () => {
+	watch([ctx.shown, ctx.panelTop, ctx.panelH, ctx.win, ctx.form], () => {
 		if (ctx.shown.value) {
 			ctx.platform.place()
 		}
@@ -297,7 +338,7 @@
 					ctx.content.fitLayout(true)
 				})
 			}
-			ctx.motion.writeY(ctx.panelH.value + ctx.reserve.value)
+			ctx.motion.writeY(ctx.panelH.value)
 			ctx.motion.slideIn()
 		} else {
 			ctx.motion.writeY(ctx.layout.yClosed())
@@ -325,6 +366,10 @@
 		if (resizeCheck != null) {
 			clearTimeout(resizeCheck)
 			resizeCheck = null
+		}
+		if (pollTimer != null) {
+			clearInterval(pollTimer)
+			pollTimer = null
 		}
 		ctx.corner.clear()
 	})
@@ -367,19 +412,46 @@
 	.app-sheet-panel-card {
 		box-sizing: border-box;
 		border: 1px solid var(--std-border-color);
-		border-radius: var(--std-radius);
+		/* 四角分别写：基类的简写把底角写成 0，这里逐角覆盖，不靠简写与内联的先后 */
+		border-top-left-radius: var(--std-radius);
+		border-top-right-radius: var(--std-radius);
+		border-bottom-right-radius: var(--std-radius);
+		border-bottom-left-radius: var(--std-radius);
 		/* #ifdef WEB */
 		/* 连续曲率（Chrome 139+ 生效，其他浏览器忽略回退圆弧） */
 		corner-shape: superellipse(4);
 		/* #endif */
 	}
 
+	/* 居中形态：卡片的宽度固定，按尺寸档写在类里；高度与位置（top/left）由 JS 按量到的窗口以像素下发，与贴底形态同一条路。
+	   宽度只写在这里——写层的内联不写这个键，切回贴底形态时不用复位；窗口怎么变、读数怎么滞后，卡片宽度都不变。
+	   高度不写在类里：iOS 拍平引擎上面板这类 fixed 元素「类里有高度」时高度不落（模拟器实测只剩 41pt），抽屉一直靠内联高度工作。
+	   不用百分比或负外边距居中：同一个引擎对面板（父节点高度为 0 的 fixed 元素）的纵向百分比会解析成 0。各档宽度须与 form/form-center.ts 同值 */
+	.app-sheet-panel-center--lg {
+		width: 578px;
+	}
+
+	/* 中号：11 寸级平板、安卓与鸿蒙 16:10 平板 */
+	.app-sheet-panel-center--md {
+		width: 500px;
+	}
+
+	/* 小号：小平板、折叠屏展开态 */
+	.app-sheet-panel-center--sm {
+		width: 420px;
+	}
+
+	/* 小号（手机上的卡片形态切到居中时用） */
+	.app-sheet-panel-center--small {
+		width: 360px;
+	}
+
 	/* #ifdef APP-IOS || APP-ANDROID */
 	/* 卡片连续曲率模式：四角由原生曲率成形，面板自身不带细线与投影 */
 	.app-sheet-panel-native {
 		/* #ifdef APP-IOS */
-		/* 面板自身不裁切，四角全交给遮罩 */
-		overflow: visible;
+		/* UIKit 在面板自身按四角裁切 */
+		overflow: hidden;
 		/* #endif */
 		/* #ifdef APP-ANDROID */
 		/* 底色由底色层画，面板透明 */

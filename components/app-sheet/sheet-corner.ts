@@ -1,20 +1,24 @@
-// 曲率接入（App）：手机卡片四角的原生连续曲率（居中卡片圆角小，只用样式表圆角，不经过这里）。
-// iOS 给面板的原生视图设连续曲率遮罩，底色、细线与内容一起被裁；
+// 圆角接入（App）：只有贴底卡片的原生形态经过这里，其余形态与端都只用样式表圆角。
+// iOS 26+ 给面板自己的视图配 UIKit 圆角：顶角固定，两个底角与容器（窗口）同心、随窗口贴边独立变化；
 // 安卓把面板里的底色层（native-view）绑成自绘连续曲率底色的原生 View，垫在内容下面、面板自身背景透明。
-// 其余端与形态没有原生曲率，各成员为空实现
+// iOS 有一条纪律：原生圆角不能「摘」成空——引擎也是经 cornerConfiguration 实现样式表圆角的，它缓存的值没变就不会重写，
+// 写空等于把样式表圆角冲成直角（模拟器实证）；离开原生形态时按当前形态的样式表圆角原样写回
 import { computed, nextTick, watch } from 'vue'
 import type { ComputedRef } from 'vue'
+// #ifdef APP-IOS
+import { STD_RADIUS } from '@/utils/tokens-std'
+// #endif
 import type { SheetContext } from './sheet-context'
 import type { SheetCornerShape } from './form/sheet-form'
 // #ifdef APP-IOS || APP-ANDROID
 import { applyCorner, clearCorner } from '@/uni_modules/lihua-corner'
 import { ApplyCornerOptions } from '@/uni_modules/lihua-corner'
-import { useThemeStore } from '@/stores/theme'
 // #endif
 // #ifdef APP-ANDROID
+import { useThemeStore } from '@/stores/theme'
 import { STD_EMPHASIS_BG, STD_EMPHASIS_BG_DARK } from '@/utils/tokens-std'
 // #endif
-// #ifdef APP-IOS || APP-ANDROID
+// #ifdef APP-ANDROID
 import { onPageShow } from '@dcloudio/uni-app'
 // #endif
 
@@ -35,7 +39,7 @@ export type SheetCorner = {
 }
 
 export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
-	// #ifdef APP-IOS || APP-ANDROID
+	// #ifdef APP-ANDROID
 	const themeStore = useThemeStore()
 	// 当前形态的原生曲率形状；不用原生的形态为 null
 	const shape = computed<SheetCornerShape | null>(() => {
@@ -43,15 +47,9 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		return win == null ? null : ctx.form.value.corner(win, ctx.props)
 	})
 	const need = computed<boolean>(() => shape.value != null)
-	// #ifdef APP-IOS
-	// 设曲率的元素：面板自己
-	const hostId = ctx.panelId
-	// #endif
-	// #ifdef APP-ANDROID
-	// 设曲率的元素：底色层
 	const hostId = ctx.layerId
-	// #endif
-	// 组参数并交给插件：高=可见高度+延长段
+	let applied = false
+	// 组参数并交给插件
 	const apply = () : boolean => {
 		const s = shape.value
 		if (s == null) {
@@ -60,15 +58,40 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		const options : ApplyCornerOptions = {
 			elementId : hostId,
 			width : s.width,
-			height : ctx.panelH.value + ctx.reserve.value,
+			height : ctx.panelH.value,
 			radii : { top: s.top, bottom: s.bottom }
 		}
 		// #ifdef APP-ANDROID
 		// 底色层的填色随主题
 		options.backgroundColor = themeStore.isDark ? STD_EMPHASIS_BG_DARK : STD_EMPHASIS_BG
 		// #endif
-		return applyCorner(options)
+		const ok = applyCorner(options)
+		if (ok) {
+			applied = true
+		}
+		return ok
 	}
+	// 摘掉本组件设的曲率
+	const clear = () => {
+		if (applied) {
+			applied = false
+			clearCorner(hostId)
+		}
+	}
+	// 形态不再用原生曲率：当场摘掉；设过的话下一拍再补摘一次（元素可能还没就绪；补的时候形态仍不用原生才摘）
+	watch(need, (v : boolean, old : boolean) => {
+		if (!v && old) {
+			const had = applied
+			clear()
+			if (had) {
+				nextTick(() => {
+					if (!need.value) {
+						clearCorner(hostId)
+					}
+				})
+			}
+		}
+	})
 	// 按面板当前几何设曲率；面板未显示或不适用时不设。元素还没就绪时稍后重试，最多三次
 	const fit = (tries : number = 0) => {
 		if (!need.value || !ctx.shown.value) {
@@ -81,7 +104,7 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		}
 	}
 	// 几何、形状、显示状态或主题变化后重设
-	watch([shape, ctx.panelTop, ctx.panelH, ctx.reserve, ctx.shown, () : boolean => themeStore.isDark], () => {
+	watch([shape, ctx.panelTop, ctx.panelH, ctx.shown, () : boolean => themeStore.isDark], () => {
 		nextTick(() => {
 			fit()
 		})
@@ -93,7 +116,6 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 			fit()
 		})
 	})
-	// #ifdef APP-ANDROID
 	const clipStyle = (radius : string) : any => {
 		return { borderRadius: radius, overflow: 'hidden' }
 	}
@@ -126,31 +148,45 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		headerStyle,
 		mainStyle,
 		fit,
-		clear : () => {
-			if (need.value) {
-				clearCorner(ctx.panelId)
-			}
-		}
+		clear
 	}
 	// #endif
+	// #ifndef APP-ANDROID
+	// 摘掉本组件设的圆角：面板卸载时原生视图随之销毁，没有要摘的；iOS 尤其不能写空（见文件头）
+	const clear = () => {}
 	// #ifdef APP-IOS
-	return {
-		layer : computed<boolean>(() => false),
-		layerKey : computed<string>(() => ''),
-		onLayerInit : () => {},
-		// 标题行与内容区不额外裁切：四角由遮罩整体裁
-		headerStyle : computed<any>(() => ({})),
-		mainStyle : computed<any>(() => ({})),
-		fit,
-		clear : () => {
-			if (need.value) {
-				clearCorner(ctx.panelId)
-			}
+	// 顶角半径：传了 radius 用传的，否则主圆角
+	const topRadius = computed<number>(() => {
+		const radius = ctx.props.radius ?? 0
+		return radius > 0 ? radius : STD_RADIUS
+	})
+	// 给面板写过原生圆角：之后离开原生形态时要把样式表圆角写回
+	let applied = false
+	watch([ctx.shown, ctx.usesNative, topRadius, ctx.platform.panelEl!], () => {
+		// 隐藏着不动：面板不显示，下次显示时再按当时的形态定
+		if (!ctx.shown.value) {
+			return
 		}
-	}
+		if (ctx.usesNative.value) {
+			// 贴底卡片：顶角固定，两个底角各自与容器同心
+			applied = applyCorner({
+				elementId : ctx.panelId,
+				radii : { top : topRadius.value, bottom : 0 },
+				curve : { fit : true }
+			})
+		} else if (applied) {
+			// 从原生形态切到样式表形态（如窗口拖宽变居中）：按当前形态的样式表圆角把四角原样写回。
+			// 满宽贴底形态没有自己的圆角，样式表给的是主圆角 + 直底角
+			applied = false
+			const win = ctx.win.value
+			const radii = win == null ? null : ctx.form.value.radii(win, ctx.props)
+			applyCorner({
+				elementId : ctx.panelId,
+				radii : radii ?? { top : STD_RADIUS, bottom : 0 }
+			})
+		}
+	}, { flush : 'post' })
 	// #endif
-	// #endif
-	// #ifndef APP-IOS || APP-ANDROID
 	return {
 		layer : computed<boolean>(() => false),
 		layerKey : computed<string>(() => ''),
@@ -158,7 +194,7 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		headerStyle : computed<any>(() => ({})),
 		mainStyle : computed<any>(() => ({})),
 		fit : () => {},
-		clear : () => {}
+		clear
 	}
 	// #endif
 }

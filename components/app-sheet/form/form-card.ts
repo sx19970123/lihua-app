@@ -2,7 +2,7 @@
 import { CARD_TOP_MAX, DRAG_MAX } from './sheet-form'
 import type { SheetCornerShape, SheetForm, SheetGeometry, SheetLayoutInput } from './sheet-form'
 import type { SheetWindow } from '../core/sheet-window'
-import { fitRadiusOf, getDeviceModel } from '@/utils/corner-curve'
+import { fitRadiusOf } from '@/utils/corner-curve'
 import { stackGeometry } from './form-drawer'
 
 // 边界距（px）：面板与页面边缘的距离，缺省 8
@@ -11,18 +11,19 @@ export const cardInsetOf = (props : any) : number => {
 }
 
 // 卡片四角半径（px）：顶部传了用传的，没传与底角对齐、底角超过上限时取上限；底部贴合屏幕圆角（屏幕圆角 − 边界距），
-// 取不到时用 radius-bottom 兜底，再取不到用全局兜底
+// 取不到时用 radius-bottom 兜底，再取不到用主圆角。iOS 26+ 的原生形态两个底角由 UIKit 按容器在布局时解析，不经这里
 export const cardRadiiOf = (props : any, inset : number) : { top : number, bottom : number } => {
 	const given = Math.max(0, props.radius ?? 0)
-	const bottom = fitRadiusOf(getDeviceModel(), inset, props.radiusBottom ?? 0) ?? 0
+	const bottom = fitRadiusOf(inset, props.radiusBottom ?? 0)
 	return { top: given > 0 ? given : Math.min(bottom, CARD_TOP_MAX), bottom }
 }
 
 export const cardForm : SheetForm = {
 	name : 'card',
+	centered : false,
 	peek : false,
 	autoHeight : true,
-	reserve : 0,
+	lift : 'stretch',
 	dragMax : DRAG_MAX,
 	cardWidth : (_props : any) : number => {
 		return 0

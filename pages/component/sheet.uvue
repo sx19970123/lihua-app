@@ -28,7 +28,7 @@
 			<view class="demo-row">
 				<app-checkbox v-model:checked="closeOnContentDrag" label="closeOnContentDrag（内容在顶部时下拉带动面板）" />
 			</view>
-			<text class="demo-label">所有形态上提到底都有阻尼：拖过头最多 40px，松手弹回。抽屉与露头上提时底部延长段补位，卡片与居中整体上移</text>
+			<text class="demo-label">所有形态上提到底都有阻尼：拖过头最多 40px，松手弹回。抽屉、露头与卡片上提时顶边上移、底边钉住，像橡皮筋被拉长，贴底的圆角不动；居中整块上移</text>
 		</app-card>
 
 		<app-card class="demo-card" title="头部插槽">
@@ -77,16 +77,15 @@
 		</app-card>
 
 		<app-card class="demo-card" title="卡片模式（mode=card）">
-			<text class="demo-label">面板左右与底部与页面边缘留出边界（inset，默认 8px）；顶部圆角 radius 不传时与底角对齐、最大 32；底角贴合屏幕圆角，取不到屏幕圆角时用 radius-bottom 兜底、再取全局兜底。可与 height、auto-height 组合</text>
-			<text class="demo-label">顶部圆角 {{ radiusTopNum > 0 ? radiusTop : '默认' }}（iOS/安卓 是连续曲率，过渡段比同值圆弧长，同样数值看着更圆）</text>
+			<text class="demo-label">面板左右与底部与页面边缘留出边界（inset，默认 8px）；iOS 26 及以上的顶角默认 16px，两个底角分别贴合当前窗口。安卓底角按屏幕圆角减去边距，其余情况用 radius-bottom 或默认 16px。可与 height、auto-height 组合</text>
+			<text class="demo-label">圆角 {{ radiusTopNum > 0 ? radiusTop : '默认' }}（居中时控制四角，手机贴底时控制顶角）</text>
 			<view class="demo-row">
 				<app-segmented v-model="radiusTop" :options="RADIUS_TOPS" size="small" />
 			</view>
-			<text class="demo-value">{{ fitText }}</text>
 			<view class="demo-row">
 				<button @click="cardVisible = true">卡片（80%）</button>
 			</view>
-			<text class="demo-label">窗口短边不小于 600、且放得下卡片时，手机形态换成居中：抽屉、露头用大号 540×622（取 iPad 系统表单的尺寸），卡片用小号 360×420（约大号的三分之二）。卡片在窗口里上下左右居中，尺寸固定、不随窗口缩放；窗口拖窄到放不下卡片（接近卡片宽度）时退回手机形态。居中卡片不按内容，height 与 auto-height 不生效，露头不留收起态；四角同半径只用样式表圆角（radius 不传取主圆角 16）。Web 端把浏览器窗口拉到宽、高都不小于 600 即可看到；打开着拖窗口会当场换形态，内容不重建</text>
+			<text class="demo-label">大屏（屏幕短边不小于 600）上、窗口宽度不小于 600 且卡片两侧留白不小于 32 时，手机形态换成居中。卡片宽度固定、按屏幕短边分档（设备定了就不随拖窗口变）：12.9 寸级 578×656、11 寸级 500×568、小平板与折叠屏展开态 420×476；手机上的卡片形态用 360×420。卡片按整个窗口上下居中（顶不越过导航栏）；拖窗口时宽度不变、上下留白同步收窄，窗口拖矮时下留白收到 32 后卡片压矮（内容区变矮，在滚动区里滚），不会因此退回手机形态；窗口窄到两侧留白不足 32 才退回手机形态，拖回去留白超过 32+16 才切回居中（临界点不来回切）。居中卡片不按内容，height 与 auto-height 不生效，露头不留收起态；四角同半径。居中默认圆角为 16px。Web 端把浏览器窗口拉到宽不小于 600（屏幕短边也不小于 600）即可看到；打开着拖窗口会当场换形态，内容不重建</text>
 		</app-card>
 
 		<app-card class="demo-card" title="带输入框">
@@ -194,7 +193,6 @@
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import AppSheet from '@/components/app-sheet/index.uvue'
-	import { fitRadiusOf, getDeviceModel } from '@/utils/corner-curve'
 
 	const basicVisible = ref<boolean>(false)
 	// 露头抽屉不随页面挂载：首次呼出才创建，挂载后面板自己滑入露头位
@@ -218,8 +216,9 @@
 	const autoLongVisible = ref<boolean>(false)
 	const autoRows = ref<number>(2)
 	const cardVisible = ref<boolean>(false)
+	onMounted(() => setTimeout(() => { cardVisible.value = true }, 800)) // 临时模拟器验证
 	// 卡片顶部圆角。连续曲率过渡段比同值圆弧长、同值看着更圆
-	const radiusTop = ref<string>('38')
+	const radiusTop = ref<string>('0')
 	const RADIUS_TOPS : { label : string, value : string }[] = [
 		{ label: '默认', value: '0' },
 		{ label: '16', value: '16' },
@@ -230,11 +229,6 @@
 		{ label: '44', value: '44' },
 	]
 	const radiusTopNum = computed<number>(() => parseInt(radiusTop.value))
-	// 底角贴合屏幕圆角的结果，真机上对照用
-	const fitText = computed<string>(() => {
-		const r = fitRadiusOf(getDeviceModel(), 8)
-		return '底角 = 屏幕圆角 − 边距 = ' + (r == null ? '未配置' : r.toFixed(2)) + '（读不到屏幕圆角时取兜底）'
-	})
 	// 自动高度抽屉：增加行数后经它调 fit 重量
 	const autoSheet = ref<any>(null)
 	const closable = ref<boolean>(true)

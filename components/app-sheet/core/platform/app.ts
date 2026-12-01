@@ -45,13 +45,23 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		// #endif
 		return style
 	})
-	// 内容主体：底部让出延长段
-	const bodyStyle = computed<any>(() => {
-		return { bottom: h.reserve.value + 'px' }
-	})
+	// 位移的写法按平台分
+	const writeTransform = (node : any, y : number) : void => {
+		// #ifdef APP-IOS
+		node.style.setProperty('transform', 'translate3d(0, ' + y + 'px, 0)')
+		// #endif
+		// #ifdef APP-ANDROID
+		// 位移写 2D 形式
+		node.style.setProperty('transform', 'translateY(' + y + 'px)')
+		// #endif
+		// #ifdef WEB
+		node.style.setProperty('transform', 'translate3d(0, ' + y + 'px, 0)')
+		// #endif
+	}
+	// 是否处于拉伸态（上提越界中）：离开时要把 top/height 写回布局值
+	let stretched = false
 	return {
 		panelStyle,
-		bodyStyle,
 		fadeStyle : computed<any>(() => {
 			return {}
 		}),
@@ -59,18 +69,24 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		fadeEl,
 		move : (y : number) => {
 			const node : any = panelNodeOf()
-			if (node != null) {
-				// #ifdef APP-IOS
-				node.style.setProperty('transform', 'translate3d(0, ' + y + 'px, 0)')
-				// #endif
-				// #ifdef APP-ANDROID
-				// 位移写 2D 形式
-				node.style.setProperty('transform', 'translateY(' + y + 'px)')
-				// #endif
-				// #ifdef WEB
-				node.style.setProperty('transform', 'translate3d(0, ' + y + 'px, 0)')
-				// #endif
+			if (node == null) {
+				return
 			}
+			// 拉伸态：顶边上移、底边钉住——逐帧改几何而不位移，贴底的底角因此不动。
+			// 每帧多一次布局（位移不触发布局），换来窗口圆角在拖动全程保持
+			if (h.form.value.lift === 'stretch' && y < 0) {
+				stretched = true
+				writeTransform(node, 0)
+				node.style.setProperty('top', (h.panelTop.value + y) + 'px')
+				node.style.setProperty('height', (h.panelH.value - y) + 'px')
+				return
+			}
+			if (stretched) {
+				stretched = false
+				node.style.setProperty('top', h.panelTop.value + 'px')
+				node.style.setProperty('height', h.panelH.value + 'px')
+			}
+			writeTransform(node, y)
 		},
 		fade : (opacity : number) => {
 			if (h.fading.value) {

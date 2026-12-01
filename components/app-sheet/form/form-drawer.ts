@@ -1,9 +1,9 @@
-// 抽屉：贴底、占满宽度；默认高度给顶部留白，上提时底部延长段补位
+// 抽屉：贴底、占满宽度；默认高度给顶部留白，上提越界时顶边上移、底边钉住（拉伸）
 import { DRAG_MAX, TOP_GAP } from './sheet-form'
 import type { SheetForm, SheetGeometry, SheetLayoutInput } from './sheet-form'
 import type { SheetWindow } from '../core/sheet-window'
 
-// 贴底形态的可见高度（px）：height 比例按扣掉底部让位后的内容区算；默认、像素、自动高度都不超过「再扣掉顶部留白」
+// 贴底形态的高度（px）：height 比例按扣掉底部让位后的内容区算；默认、像素、自动高度都不超过「再扣掉顶部留白」
 export const stackHeight = (win : SheetWindow, input : SheetLayoutInput, bottomInset : number) : number => {
 	const areaH = Math.max(1, win.areaH - bottomInset)
 	const full = Math.max(1, areaH - TOP_GAP)
@@ -34,9 +34,10 @@ export const stackGeometry = (win : SheetWindow, input : SheetLayoutInput, botto
 
 export const drawerForm : SheetForm = {
 	name : 'drawer',
+	centered : false,
 	peek : false,
 	autoHeight : true,
-	reserve : DRAG_MAX,
+	lift : 'stretch',
 	dragMax : DRAG_MAX,
 	cardWidth : (_props : any) : number => {
 		return 0
