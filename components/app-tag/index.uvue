@@ -1,5 +1,6 @@
 <template>
-	<view class="app-tag" :class="rootClass" :style="surfaceStyle">
+	<tag-surface :active="glassActive" :interactive="resolvedGlass.interactive" :surface-class="rootClass"
+		:surface-style="glassActive ? '' : surfaceStyle" :tint-color="glassTint">
 		<view class="app-tag-body" :class="closable ? 'app-tag-body-closable' : ''"
 			@click="onBodyClick">
 			<view v-if="hasIcon" class="app-tag-prefix app-tag-icon-box" :class="iconBoxClass">
@@ -15,10 +16,13 @@
 				<uni-icons class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" type="closeempty" />
 			</view>
 		</view>
-	</view>
+	</tag-surface>
 </template>
 
 <script setup lang="ts">
+import TagSurface from './tag-surface.uvue'
+import { resolveGlassOptions } from '@/utils/components/glass'
+import type { GlassOptions } from '@/utils/components/glass'
 import { useThemeStore } from '@/stores/theme'
 import { resolveColors } from '@/utils/components/color'
 import { STD_TEXT_2XS, STD_TEXT_SM, STD_TEXT_BASE } from '@/utils/tokens-std'
@@ -33,6 +37,7 @@ const props = withDefaults(defineProps<{
 	checkable?: boolean
 	checked?: boolean
 	closable?: boolean
+	glass?: GlassOptions
 }>(), {
 	icon: '',
 	color: '',
@@ -55,25 +60,45 @@ const hasIcon = computed(() => props.icon !== '' || !!slots.icon)
 const themeStore = useThemeStore()
 themeStore.init()
 
+const tagPalette = computed(() => resolveColors(props.color, themeStore.isDark))
+
 const colors = computed(() => {
 	if (props.checkable && !props.checked) {
 		return null
 	}
-	const palette = resolveColors(props.color, themeStore.isDark)
+	const palette = tagPalette.value
 	if (palette !== null && (palette.backgroundImage == null || props.variant === 'solid')) {
 		return palette
 	}
 	return props.checkable ? resolveColors('primary', themeStore.isDark) : null
 })
 
-const rootClass = computed(() => [
-	props.round ? 'app-tag-round' : '',
-	props.variant === 'outlined' ? 'app-tag-outline' : '',
-	props.variant === 'solid' && colors.value === null ? 'app-tag-neutral-solid' : ''
-])
+const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
+const glassActive = computed(() => resolvedGlass.value.enabled)
+const glassTint = computed(() => {
+	const explicitTint = resolvedGlass.value.tintColor
+	if (explicitTint != null) {
+		return explicitTint
+	}
+	if (tagPalette.value?.backgroundImage != null) {
+		return 'transparent'
+	}
+	// 选中切换发生在原生回弹期间，稳定玻璃着色，保留文字选中反馈。
+	if (resolvedGlass.value.interactive && props.checkable) {
+		return tagPalette.value?.tintBg ?? 'transparent'
+	}
+	return colors.value?.tintBg ?? 'transparent'
+})
+
+const rootClass = computed(() =>
+	(props.round ? 'app-tag-round' : '')
+	+ (glassActive.value ? '' : ' app-tag-plain')
+	+ (!glassActive.value && props.variant === 'outlined' ? ' app-tag-outline' : '')
+	+ (!glassActive.value && props.variant === 'solid' && colors.value === null ? ' app-tag-neutral-solid' : '')
+)
 
 const inverseTextClass = computed(() =>
-	props.variant === 'solid' && colors.value === null ? 'app-tag-inverse-text' : ''
+	!glassActive.value && props.variant === 'solid' && colors.value === null ? 'app-tag-inverse-text' : ''
 )
 
 const labelClass = computed(() => [
@@ -113,7 +138,7 @@ const textStyle = computed(() => {
 	if (palette === null) {
 		return ''
 	}
-	const color = props.variant === 'solid' ? (palette.solidText ?? palette.text) : palette.press
+	const color = !glassActive.value && props.variant === 'solid' ? (palette.solidText ?? palette.text) : palette.press
 	return 'color:' + (color ?? '')
 })
 
@@ -132,30 +157,6 @@ function onBodyClick(event: UniPointerEvent) {
 
 <style lang="scss" scoped>
 @import '@/styles/typography.scss';
-
-.app-tag {
-	flex-direction: row;
-	align-self: flex-start;
-	align-items: stretch;
-	flex-shrink: 1;
-	border-radius: var(--std-radius-sm);
-	border-width: 1px;
-	border-style: solid;
-	border-color: transparent;
-	background-color: var(--std-secondary-bg);
-}
-
-.app-tag-round {
-	border-radius: var(--std-radius-full);
-}
-
-.app-tag-outline {
-	border-color: var(--std-border-color);
-}
-
-.app-tag-neutral-solid {
-	background-color: var(--std-secondary-color);
-}
 
 .app-tag-body {
 	flex-direction: row;

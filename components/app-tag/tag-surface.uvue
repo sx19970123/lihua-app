@@ -1,0 +1,56 @@
+<template>
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" class="app-tag" :class="surfaceClass" :style="surfaceStyle" glass-style="regular"
+		:interactive="interactive" :tint-color="tintColor">
+		<slot />
+	</glass-effect-view>
+	<view v-else class="app-tag" :class="surfaceClass" :style="surfaceStyle"><slot /></view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<view class="app-tag" :class="surfaceClass" :style="surfaceStyle"><slot /></view>
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	withDefaults(defineProps<{
+		active: boolean
+		surfaceClass?: string
+		surfaceStyle?: string
+		tintColor?: string
+		interactive?: boolean
+	}>(), {
+		surfaceClass: '',
+		surfaceStyle: '',
+		tintColor: 'transparent',
+		interactive: false
+	})
+</script>
+
+<style lang="scss">
+	.app-tag {
+		flex-direction: row;
+		align-self: flex-start;
+		align-items: stretch;
+		flex-shrink: 1;
+		border-radius: var(--std-radius-sm);
+		border-width: 1px;
+		border-style: solid;
+		border-color: transparent;
+	}
+
+	.app-tag-plain {
+		background-color: var(--std-secondary-bg);
+	}
+
+	.app-tag-round {
+		border-radius: var(--std-radius-full);
+	}
+
+	.app-tag-outline {
+		border-color: var(--std-border-color);
+	}
+
+	.app-tag-neutral-solid {
+		background-color: var(--std-secondary-color);
+	}
+</style>
