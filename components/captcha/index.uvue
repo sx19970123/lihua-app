@@ -1,7 +1,7 @@
 <template>
 	<view class="lh-cap">
 		<!-- 遮罩与浮层同父兄弟、同为 fixed，层序靠显式 z-index（浮层高于 app-mask 的 999） -->
-		<app-mask :visible="visible" @backpress="close()" />
+		<app-mask :visible="visible" />
 		<view v-if="visible" class="lh-cap-mask" :class="{ 'lh-cap-mask--in': entered }" @touchmove="onMaskTouchMove">
 			<view class="lh-cap-card" :class="sizeClass">
 				<!-- 右上操作区：App/Web 常驻节点 opacity 过渡淡入淡出；微信端 v-if 挂卸 -->
@@ -185,8 +185,20 @@
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { visible, entered, slidePhase, captchaLoading, loadingError, type, captchaId, backgroundImage, sliderImage, concatHeight, pieceWidth, powPhase, powSuccessMsg, powFailMsg, showResult, resultOk, resultMsg, trackArr, verifying, sizeClass, optsVisible, powTrackText, TRACK_PLACEHOLDER, contentEl, powUnitEl, powFillEl, dragUnitEl, dragFillEl, sliderEl } = ctx
+
+
 	const { slideStyleMp } = ctx.platform
 	const { open, close } = ctx.card
+
+	// #ifdef APP || WEB
+	onBackPress(() : boolean => {
+		if (!visible.value) {
+			return false
+		}
+		close()
+		return true
+	})
+	// #endif
 	const { refresh } = ctx.flow
 	const { onPieceLoad } = ctx.measure
 	const { onPowTouchStart, onPowTouchMove, onPowTouchEnd, onPowTouchCancel, onDragStart, onDragMove, onDragEnd, onDragCancel, onMaskTap } = ctx.drag

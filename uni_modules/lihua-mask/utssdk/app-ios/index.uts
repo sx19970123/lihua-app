@@ -1,4 +1,4 @@
-import { HasNativeMask, ShowMask, SetMaskAlpha, HideMask, MaskStrip } from '../interface.uts'
+import { HasNativeMask, ShowMask, SetMaskAlpha, HideMask, ShowMaskRegions, SetMaskRegionAlphas, MaskStrip } from '../interface.uts'
 import { UniPageImpl } from 'DCloudUniappRuntime'
 import { UIView } from 'UIKit'
 
@@ -22,20 +22,31 @@ export const hasNativeMask : HasNativeMask = function () : boolean {
 }
 
 // 窗口条带拍平成 [top, bottom, …]；页顶条带挂宿主页的页面根视图
-export const showMask : ShowMask = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) : void {
+export const showMaskRegions : ShowMaskRegions = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number, onTap : (windowStrip : boolean) => void) : void {
 	const rects : number[] = []
 	for (let i = 0; i < windowStrips.length; i++) {
 		rects.push(windowStrips[i].top, windowStrips[i].bottom)
 	}
-	MaskOverlay.showSwift(host = pageRootView(pageId), contentTop = contentTop, rects = rects, alpha = alpha, onTap = () => {
-		onTap()
+	MaskOverlay.showSwift(host = pageRootView(pageId), contentTop = contentTop, rects = rects, topAlpha = topAlpha, windowAlpha = windowAlpha, onTopTap = () => {
+		onTap(false)
+	}, onWindowTap = () => {
+		onTap(true)
 	})
 }
 
-export const setMaskAlpha : SetMaskAlpha = function (alpha : number) : void {
-	MaskOverlay.setAlphaSwift(alpha = alpha)
+export const setMaskRegionAlphas : SetMaskRegionAlphas = function (topAlpha : number, windowAlpha : number) : void {
+	MaskOverlay.setAlphaSwift(topAlpha = topAlpha, windowAlpha = windowAlpha)
 }
 
 export const hideMask : HideMask = function () : void {
 	MaskOverlay.hideSwift()
+}
+
+// 兼容直接使用单透明度接口的调用方。
+export const showMask : ShowMask = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) : void {
+	showMaskRegions(pageId, contentTop, windowStrips, alpha, alpha, (_windowStrip : boolean) => { onTap() })
+}
+
+export const setMaskAlpha : SetMaskAlpha = function (alpha : number) : void {
+	setMaskRegionAlphas(alpha, alpha)
 }

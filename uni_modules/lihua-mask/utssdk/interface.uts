@@ -26,3 +26,7 @@ export type SetMaskAlpha = (alpha : number) => void
  * 移除全部条带
  */
 export type HideMask = () => void
+
+// 页顶与窗口条带独立合成。点击回传是否来自窗口条带。
+export type ShowMaskRegions = (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number, onTap : (windowStrip : boolean) => void) => void
+export type SetMaskRegionAlphas = (topAlpha : number, windowAlpha : number) => void

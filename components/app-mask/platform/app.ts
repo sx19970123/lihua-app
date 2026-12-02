@@ -52,8 +52,13 @@ export const createPlatform = (h : MaskHandles) : MaskPlatform => {
 		isCovered : () : boolean => {
 			// #ifdef APP
 			const pages = getCurrentPages()
-			const dialogs = h.page?.getDialogPages()
-			return pages[pages.length - 1] !== h.page || (dialogs != null && dialogs.length > 0)
+			const last : any = pages[pages.length - 1]
+			const base = last?.$page ?? last
+			const dialogs = base?.getDialogPages?.()
+			const front = dialogs?.length ? dialogs[dialogs.length - 1] : base
+			if (front === h.page) return false
+			const id = h.page?.__nativePageId
+			return id == null || id === '' || front?.__nativePageId == null || String(front.__nativePageId) !== String(id)
 			// #endif
 			// #ifndef APP
 			return false

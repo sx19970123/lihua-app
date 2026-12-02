@@ -13,22 +13,21 @@ public class MaskOverlay {
      * rects 为窗口条带的 [top, bottom, top, bottom…]（pt，窗口坐标）。
      * 页顶条带挂 host（宿主页的页面根视图）；host 为空或不贴着窗口顶时不挂
      */
-    public static func showSwift(host: UIView?, contentTop: NSNumber, rects: Array<NSNumber>, alpha: NSNumber, onTap: @escaping () -> Void) {
+    public static func showSwift(host: UIView?, contentTop: NSNumber, rects: Array<NSNumber>, topAlpha: NSNumber, windowAlpha: NSNumber, onTopTap: @escaping () -> Void, onWindowTap: @escaping () -> Void) {
         onMain {
             MaskOverlay.removeAll()
             let window = UTSiOS.getKeyWindow()
-            let value = CGFloat(alpha.doubleValue)
             let pageTop = CGFloat(contentTop.doubleValue)
             // 条带自窗口顶起算：挂在有纵向偏移的视图上会错位
             if pageTop > 0, let pageHost = host, abs(pageHost.convert(CGPoint(x: 0, y: 0), to: window).y) < 0.5 {
-                MaskOverlay.add(on: pageHost, top: 0, bottom: pageTop, alpha: value, onTap: onTap)
+                MaskOverlay.add(on: pageHost, top: 0, bottom: pageTop, alpha: CGFloat(topAlpha.doubleValue), onTap: onTopTap)
             }
             var i = 0
             while i + 1 < rects.count {
                 let top = CGFloat(rects[i].doubleValue)
                 let bottom = CGFloat(rects[i + 1].doubleValue)
                 if bottom > top {
-                    MaskOverlay.add(on: window, top: top, bottom: bottom, alpha: value, onTap: onTap, pinsBottom: true)
+                    MaskOverlay.add(on: window, top: top, bottom: bottom, alpha: CGFloat(windowAlpha.doubleValue), onTap: onWindowTap, pinsBottom: true)
                 }
                 i += 2
             }
@@ -38,11 +37,10 @@ public class MaskOverlay {
     /**
      * 改全部条带的透明度（0~1）
      */
-    public static func setAlphaSwift(alpha: NSNumber) {
-        let value = CGFloat(alpha.doubleValue)
+    public static func setAlphaSwift(topAlpha: NSNumber, windowAlpha: NSNumber) {
         onMain {
             for view in MaskOverlay.strips {
-                view.alpha = value
+                view.alpha = CGFloat((view.isWindowStrip ? windowAlpha : topAlpha).doubleValue)
             }
         }
     }
@@ -61,6 +59,7 @@ public class MaskOverlay {
         let view = MaskStripView(frame: CGRect(x: 0, y: top, width: owner.bounds.width, height: bottom - top))
         view.autoresizingMask = pinsBottom ? [.flexibleWidth, .flexibleTopMargin] : [.flexibleWidth]
         view.alpha = alpha
+        view.isWindowStrip = pinsBottom
         view.onTap = onTap
         owner.addSubview(view)
         MaskOverlay.strips.append(view)
@@ -87,6 +86,7 @@ public class MaskOverlay {
  * 单条遮罩：整条响应触摸，点一下回调
  */
 class MaskStripView: UIView, UIGestureRecognizerDelegate {
+    var isWindowStrip = false
     var onTap: (() -> Void)? = nil
 
     override init(frame: CGRect) {

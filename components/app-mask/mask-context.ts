@@ -15,7 +15,6 @@ export type MaskProps = {
 
 export type MaskEmit = {
 	(e : 'click') : void
-	(e : 'backpress') : void
 }
 
 export type MaskContext = {
@@ -34,10 +33,6 @@ export type MaskContext = {
 	// 当前进度（0~1）与原生层挂载态：非响应式，逐帧只经写层下发
 	progress : number
 	nativeOn : boolean
-	// 挂着的原生层里有没有窗口条带（tabBar 区域）：有才需要在宿主页被盖住时摘掉
-	windowStrip : boolean
-	// 宿主页隐藏期间原生层被摘掉，回来后重挂
-	nativePaused : boolean
 	// 宿主页隐藏后延后一拍再判是否被盖住的定时器；null=没有
 	hideTimer : number | null
 	// ---- 组装时挂上的模块 ----
@@ -59,9 +54,7 @@ export const createMaskContext = (props : MaskProps, emit : MaskEmit, page : any
 		// 当前进度（0~1）与原生层挂载态：非响应式，逐帧只经写层下发
 		progress : props.visible === true ? 1 : 0,
 		nativeOn : false,
-		windowStrip : false,
 		// 宿主页隐藏期间原生层被摘掉，回来后重挂
-		nativePaused : false,
 		hideTimer : null,
 		platform : null as any as MaskPlatform,
 		native : null as any as MaskNative,

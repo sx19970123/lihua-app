@@ -1,4 +1,4 @@
-import { HasNativeMask, ShowMask, SetMaskAlpha, HideMask, MaskStrip } from '../interface.uts'
+import { HasNativeMask, ShowMask, SetMaskAlpha, HideMask, ShowMaskRegions, SetMaskRegionAlphas, MaskStrip } from '../interface.uts'
 import { MaskOverlay } from 'uts.sdk.modules.lihuaMask'
 import View from 'android.view.View'
 
@@ -7,7 +7,7 @@ export const hasNativeMask : HasNativeMask = function () : boolean {
 }
 
 // 窗口条带拍平成 [top, bottom, …]；页顶条带挂当前页的页面根视图
-export const showMask : ShowMask = function (_pageId : string | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) : void {
+export const showMaskRegions : ShowMaskRegions = function (_pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number, onTap : (windowStrip : boolean) => void) : void {
 	const rects : number[] = []
 	for (let i = 0; i < windowStrips.length; i++) {
 		rects.push(windowStrips[i].top, windowStrips[i].bottom)
@@ -15,17 +15,30 @@ export const showMask : ShowMask = function (_pageId : string | null, contentTop
 	const pages = getCurrentPages()
 	let host : View | null = null
 	if (pages.length > 0) {
-		host = pages[pages.length - 1].getAndroidView()
+		const page = pages[pages.length - 1]
+		const dialogs = page.getDialogPages()
+		host = dialogs.length > 0 ? dialogs[dialogs.length - 1].getAndroidView() : page.getAndroidView()
 	}
-	MaskOverlay.showKotlin(host, contentTop, rects, alpha, function () {
-		onTap()
+	MaskOverlay.showKotlin(host, contentTop, rects, topAlpha, windowAlpha, function () {
+		onTap(false)
+	}, function () {
+		onTap(true)
 	})
 }
 
-export const setMaskAlpha : SetMaskAlpha = function (alpha : number) : void {
-	MaskOverlay.setAlphaKotlin(alpha)
+export const setMaskRegionAlphas : SetMaskRegionAlphas = function (topAlpha : number, windowAlpha : number) : void {
+	MaskOverlay.setAlphaKotlin(topAlpha, windowAlpha)
 }
 
 export const hideMask : HideMask = function () : void {
 	MaskOverlay.hideKotlin()
+}
+
+// 兼容直接使用单透明度接口的调用方。
+export const showMask : ShowMask = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) : void {
+	showMaskRegions(pageId, contentTop, windowStrips, alpha, alpha, (_windowStrip : boolean) => { onTap() })
+}
+
+export const setMaskAlpha : SetMaskAlpha = function (alpha : number) : void {
+	setMaskRegionAlphas(alpha, alpha)
 }

@@ -17,13 +17,14 @@ import io.dcloud.uts.UTSArray
 object MaskOverlay {
     // 当前挂着的条带
     private val strips = ArrayList<View>()
+    private var topStrip: View? = null
 
     /**
      * 挂条带（替换已有）：contentTop 为页面内容区顶边（逻辑 px，窗口坐标），取 0 不挂页顶条带；
      * rects 为窗口条带的 [top, bottom, top, bottom…]（逻辑 px，窗口坐标）。
      * 页顶条带挂 host（宿主页的页面根视图）；host 为空或不贴着窗口顶时不挂
      */
-    fun showKotlin(host: View?, contentTop: Number, rects: UTSArray<Number>, alpha: Number, onTap: () -> Unit) {
+    fun showKotlin(host: View?, contentTop: Number, rects: UTSArray<Number>, topAlpha: Number, windowAlpha: Number, onTopTap: () -> Unit, onWindowTap: () -> Unit) {
         val activity = UTSAndroid.getUniActivity()
         if (activity == null) {
             return
@@ -35,14 +36,13 @@ object MaskOverlay {
                 return@runOnUiThread
             }
             val density = activity.resources.displayMetrics.density
-            val value = alpha.toFloat()
             val pageTop = contentTop.toFloat()
             val pageHost = host as? ViewGroup
             val location = IntArray(2)
             pageHost?.getLocationInWindow(location)
             // 条带自窗口顶起算：挂在有纵向偏移的视图上会错位
             if (pageTop > 0 && pageHost != null && location[1] == 0) {
-                val strip = newStrip(activity, value, onTap)
+                val strip = newStrip(activity, topAlpha.toFloat(), onTopTap)
                 // 与页面根视图里最高的子 View 同层高才盖得住导航栏；轮廓留空，不给自己画投影
                 var highest = 0F
                 for (index in 0 until pageHost.childCount) {
@@ -54,6 +54,7 @@ object MaskOverlay {
                 }
                 // 未加约束的子 View 落在父视图左上角；布局参数由父视图自行转换
                 pageHost.addView(strip, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (pageTop * density).toInt()))
+                topStrip = strip
                 strips.add(strip)
             }
             var i = 0
@@ -61,7 +62,7 @@ object MaskOverlay {
                 val top = rects[i].toFloat()
                 val bottom = rects[i + 1].toFloat()
                 if (bottom > top) {
-                    addWindowStrip(decor, bottom - top, density, value, onTap)
+                    addWindowStrip(decor, bottom - top, density, windowAlpha.toFloat(), onWindowTap)
                 }
                 i += 2
             }
@@ -71,15 +72,14 @@ object MaskOverlay {
     /**
      * 改全部条带的透明度（0~1）
      */
-    fun setAlphaKotlin(alpha: Number) {
+    fun setAlphaKotlin(topAlpha: Number, windowAlpha: Number) {
         val activity = UTSAndroid.getUniActivity()
         if (activity == null) {
             return
         }
-        val value = alpha.toFloat()
         activity.runOnUiThread {
             for (view in strips) {
-                view.alpha = value
+                view.alpha = if (view === topStrip) topAlpha.toFloat() else windowAlpha.toFloat()
             }
         }
     }
@@ -119,6 +119,7 @@ object MaskOverlay {
         for (view in strips) {
             (view.parent as? ViewGroup)?.removeView(view)
         }
+        topStrip = null
         strips.clear()
     }
 }

@@ -1,6 +1,5 @@
 // 遮罩·进度：唯一写口（页面内层与原生层同帧下发）、线性补间、外部逐帧驱动
-import { setMaskAlpha } from '@/uni_modules/lihua-mask'
-import { STD_MASK_ALPHA } from '@/utils/tokens-std'
+import { updateMaskProgress } from './mask-manager'
 import type { MaskContext } from './mask-context'
 
 export type MaskMotion = {
@@ -27,7 +26,7 @@ export const createMaskMotion = (ctx : MaskContext) : MaskMotion => {
 		if (!ctx.nativeReady) {
 			return
 		}
-		const wantNative = on && !ctx.nativePaused
+		const wantNative = on
 		if (wantNative !== ctx.nativeOn) {
 			ctx.nativeOn = wantNative
 			if (ctx.nativeOn) {
@@ -36,7 +35,7 @@ export const createMaskMotion = (ctx : MaskContext) : MaskMotion => {
 				ctx.native.detachNative()
 			}
 		} else if (ctx.nativeOn) {
-			setMaskAlpha(v * STD_MASK_ALPHA)
+			updateMaskProgress(ctx)
 		}
 	}
 
