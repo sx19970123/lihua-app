@@ -34,6 +34,29 @@
 			</app-list>
 		</view>
 		<view class="demo-section">
+			<text class="demo-group-label">液态玻璃</text>
+			<view v-if="glassAvailable" class="demo-glass-stage">
+				<demo-rainbow-backdrop />
+				<view class="demo-glass-content">
+					<app-space wrap gap="md" align="center" glass-interactive>
+						<app-space-item>
+							<app-tag text="玻璃" round :glass="{ enabled: true }" />
+						</app-space-item>
+						<app-space-item>
+							<app-tag text="着色玻璃" round :glass="{ enabled: true, tintColor: 'rgba(64, 128, 255, 0.35)' }" />
+						</app-space-item>
+						<app-space-item>
+							<app-tag v-model:checked="glassChecked" text="Q 弹选中" color="primary"
+								checkable round :glass="{ enabled: true, interactive: true }" />
+						</app-space-item>
+					</app-space>
+				</view>
+			</view>
+			<view v-else class="demo-groups">
+				<text class="demo-group-label">液态玻璃需要 iOS 26 或更高版本。</text>
+			</view>
+		</view>
+		<view class="demo-section">
 			<app-list title="外观与尺寸">
 				<view class="demo-tags">
 					<view class="demo-tag-item">
@@ -82,27 +105,7 @@
 				<app-list-item title="重置演示" hover @click="reset" />
 			</app-list>
 		</view>
-		<view class="demo-section">
-			<app-list title="液态玻璃">
-				<view v-if="glassAvailable" class="demo-groups">
-					<app-space wrap gap="md" align="center" glass-interactive>
-						<app-space-item>
-							<app-tag text="玻璃" round :glass="{ enabled: true }" />
-						</app-space-item>
-						<app-space-item>
-							<app-tag text="着色玻璃" round :glass="{ enabled: true, tintColor: 'rgba(64, 128, 255, 0.35)' }" />
-						</app-space-item>
-						<app-space-item>
-							<app-tag v-model:checked="glassChecked" text="Q 弹选中" color="primary"
-								checkable round :glass="{ enabled: true, interactive: true }" />
-						</app-space-item>
-					</app-space>
-				</view>
-				<view v-else class="demo-groups">
-					<text class="demo-group-label">液态玻璃需要 iOS 26 或更高版本。</text>
-				</view>
-			</app-list>
-		</view>
+
 		<view class="demo-section">
 			<app-list title="标签组">
 				<view class="demo-groups">
@@ -119,6 +122,7 @@
 </template>
 
 <script setup lang="ts">
+import DemoRainbowBackdrop from '@/pages/component/demo-rainbow-backdrop.uvue'
 import AppTag from '@/components/app-tag/index.uvue'
 import AppTagGroup from '@/components/app-tag-group/index.uvue'
 import AppSpace from '@/components/app-space/index.uvue'
@@ -172,6 +176,9 @@ function reset() {
 .demo-tag-star {
 	color: var(--std-primary);
 }
+
+.demo-glass-stage { position: relative; overflow: visible; }
+.demo-glass-content { position: relative; z-index: 1; }
 
 .demo-groups {
 	padding: var(--std-card-pad-y) var(--std-card-pad-x);

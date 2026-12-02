@@ -25,7 +25,7 @@ import { resolveGlassOptions } from '@/utils/components/glass'
 import type { GlassOptions } from '@/utils/components/glass'
 import { useThemeStore } from '@/stores/theme'
 import { resolveColors } from '@/utils/components/color'
-import { STD_TEXT_2XS, STD_TEXT_SM, STD_TEXT_BASE } from '@/utils/tokens-std'
+import { STD_GLASS_TINT, STD_TEXT_2XS, STD_TEXT_SM, STD_TEXT_BASE } from '@/utils/tokens-std'
 
 const props = withDefaults(defineProps<{
 	text: string
@@ -81,13 +81,13 @@ const glassTint = computed(() => {
 		return explicitTint
 	}
 	if (tagPalette.value?.backgroundImage != null) {
-		return 'transparent'
+		return STD_GLASS_TINT
 	}
 	// 选中切换发生在原生回弹期间，稳定玻璃着色，保留文字选中反馈。
 	if (resolvedGlass.value.interactive && props.checkable) {
-		return tagPalette.value?.tintBg ?? 'transparent'
+		return tagPalette.value?.tintBg ?? STD_GLASS_TINT
 	}
-	return colors.value?.tintBg ?? 'transparent'
+	return colors.value?.tintBg ?? STD_GLASS_TINT
 })
 
 const rootClass = computed(() =>

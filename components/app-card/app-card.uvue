@@ -1,6 +1,6 @@
 <template>
 	<card-surface :active="resolvedGlass.enabled" :interactive="resolvedGlass.interactive"
-		:tint-color="resolvedGlass.tintColor ?? 'transparent'" :hover-class-name="hoverClassName" @click="onClick">
+		:tint-color="resolvedGlass.tintColor ?? STD_GLASS_TINT" :hover-class-name="hoverClassName" @click="onClick">
 		<view v-if="!headless" class="app-card-header">
 			<view class="app-card-title">
 				<slot name="title">
@@ -32,6 +32,7 @@
 	import { useThemeStore } from '@/stores/theme'
 	import { resolveGlassOptions } from '@/utils/components/glass'
 	import type { GlassOptions } from '@/utils/components/glass'
+	import { STD_GLASS_TINT } from '@/utils/tokens-std'
 	import CardSurface from './card-surface.uvue'
 
 	const themeStore = useThemeStore()

@@ -1,0 +1,38 @@
+<template>
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" class="app-segmented-track" :class="round ? 'app-segmented-track-round' : ''"
+		glass-style="regular" :interactive="interactive" :tint-color="tintColor">
+		<slot />
+	</glass-effect-view>
+	<!-- #endif -->
+	<view v-if="!active" class="app-segmented-track app-segmented-track-plain"
+		:class="round ? 'app-segmented-track-round' : ''">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	defineProps<{
+		active: boolean
+		interactive: boolean
+		round: boolean
+		tintColor: string
+	}>()
+</script>
+
+<style lang="scss">
+	.app-segmented-track {
+		flex-direction: column;
+		padding: 0 var(--std-gap-xs);
+		border-radius: var(--std-radius);
+		overflow: visible;
+	}
+
+	.app-segmented-track-plain {
+		background-color: var(--std-secondary-bg);
+	}
+
+	.app-segmented-track-round {
+		border-radius: var(--std-radius-full);
+	}
+</style>

@@ -119,8 +119,7 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 		return (!isBlock.value && cellW.value > 0) ? { width: cellW.value + 'px' } : {}
 	})
 
-	const rootCls = computed<string>(() => (isRound.value ? 'app-segmented--round' : '')
-		+ (isBlock.value ? '' : ' app-segmented--hug'))
+	const rootCls = computed<string>(() => isBlock.value ? '' : 'app-segmented--hug')
 	const rowCls = computed<string>(() => (isBlock.value ? '' : 'app-segmented-row--hug'))
 	// 尺寸档落段位（内距直构；default 档走基类）
 	const itemCls = computed<string>(() => {

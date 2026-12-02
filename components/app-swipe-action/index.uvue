@@ -2,7 +2,7 @@
 		<view class="app-swipe-action" :class="removing ? 'app-swipe-action-removing' : ''"
 			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchEnd">
 		<!-- 行底分隔线（消费方内层行须 :divider="false"） -->
-		<view v-if="divider" class="app-swipe-line app-pressed-row" />
+		<view v-if="divider" class="app-swipe-line app-divider-row" />
 		<!-- 裁切层（上探 1px 的按钮容器）：裁掉初始藏行外的按钮组，并盖住上一行底线 -->
 		<view class="app-swipe-clip">
 			<!-- 色块（恒宽叠塔）：宽=自身+靠内容侧全部，初始整体藏行外；DOM 顺序=层序 -->
@@ -244,7 +244,7 @@
 		overflow: hidden;
 	}
 
-	/* 行底分隔线：色挂同名按压类 */
+	/* 行底分隔线：颜色来自分隔线类 */
 	.app-swipe-line {
 		position: absolute;
 		bottom: 0;

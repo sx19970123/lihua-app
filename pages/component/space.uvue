@@ -1,5 +1,18 @@
 <template>
 	<view class="page-padding space-demo-page">
+		<text class="demo-bare-label">横排 · 默认间距</text>
+		<app-space>
+			<app-space-item><app-tag text="想看" /></app-space-item>
+			<app-space-item><app-tag text="在看" /></app-space-item>
+			<app-space-item><app-tag text="看过" /></app-space-item>
+		</app-space>
+
+		<text class="demo-bare-label">横排 · 整组靠右</text>
+		<app-space justify="end" align="center" gap="md">
+			<app-space-item><app-tag text="取消" size="small" /></app-space-item>
+			<app-space-item><app-tag text="确认" color="primary" /></app-space-item>
+		</app-space>
+
 		<text class="demo-bare-label">交互预览</text>
 		<view class="space-demo-controls">
 			<text class="demo-label">排列方向</text>
@@ -19,27 +32,17 @@
 				<switch :checked="glassMode" @change="onGlassModeChange" />
 			</view>
 		</view>
-		<view class="space-demo-preview">
-			<app-space class="space-demo-layout" :direction="previewDirection" :gap="previewGap"
-				:justify="previewJustify" :align="previewAlign" :wrap="wrap" :glass-interactive="glassInteractive">
-				<app-space-item v-for="tag in previewTags" :key="tag">
-					<glass-tag-sample :active="glassInteractive" :text="tag" />
-				</app-space-item>
-			</app-space>
+		<view class="space-demo-preview" :class="glassInteractive ? 'space-demo-preview-glass' : ''">
+			<demo-rainbow-backdrop v-if="glassInteractive" />
+			<view class="space-demo-preview-content">
+				<app-space class="space-demo-layout" :direction="previewDirection" :gap="previewGap"
+					:justify="previewJustify" :align="previewAlign" :wrap="wrap" :glass-interactive="glassInteractive">
+					<app-space-item v-for="tag in previewTags" :key="tag">
+						<glass-tag-sample :active="glassInteractive" :text="tag" />
+					</app-space-item>
+				</app-space>
+			</view>
 		</view>
-
-		<text class="demo-bare-label">横排 · 默认间距</text>
-		<app-space>
-			<app-space-item><app-tag text="想看" /></app-space-item>
-			<app-space-item><app-tag text="在看" /></app-space-item>
-			<app-space-item><app-tag text="看过" /></app-space-item>
-		</app-space>
-
-		<text class="demo-bare-label">横排 · 整组靠右</text>
-		<app-space justify="end" align="center" gap="md">
-			<app-space-item><app-tag text="取消" size="small" /></app-space-item>
-			<app-space-item><app-tag text="确认" color="primary" /></app-space-item>
-		</app-space>
 
 		<text class="demo-bare-label">竖排 · 子项靠右</text>
 		<app-space direction="vertical" align="end" gap="lg">
@@ -58,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+	import DemoRainbowBackdrop from '@/pages/component/demo-rainbow-backdrop.uvue'
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppSpaceItem from '@/components/app-space-item/index.uvue'
 	import GlassTagSample from '@/laboratory/surface/glass-tag-sample.uvue'
@@ -116,10 +120,14 @@
 	.space-demo-control-label { margin-top: var(--std-gap-sm); }
 	.space-demo-switch { flex-direction: row; align-items: center; justify-content: space-between; }
 	.space-demo-preview {
+		position: relative;
+		overflow: visible;
 		height: 176px;
 		padding: var(--std-gap-sm);
 		background-color: var(--std-secondary-bg);
 		border-radius: var(--std-radius);
 	}
+	.space-demo-preview-glass { padding: 0; }
+	.space-demo-preview-content { position: relative; z-index: 1; flex: 1; }
 	.space-demo-layout { flex: 1; }
 </style>

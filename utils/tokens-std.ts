@@ -45,6 +45,13 @@ export const STD_WARNING_DARK = '#fbbf24'
 export const STD_EMPHASIS_BG = '#fff'
 export const STD_EMPHASIS_BG_DARK = '#242628'
 
+// 无附加着色的原生玻璃表面
+export const STD_GLASS_TINT = 'transparent'
+
+// 分段器玻璃滑块着色亮暗双值
+export const STD_SEGMENTED_THUMB_GLASS_TINT = 'rgba(255, 255, 255, 0.42)'
+export const STD_SEGMENTED_THUMB_GLASS_TINT_DARK = 'rgba(255, 255, 255, 0.18)'
+
 // Sheet 玻璃着色亮暗双值（原生 tint-color 属性直接接收颜色字符串）
 export const STD_SHEET_GLASS_TINT = 'rgba(255, 255, 255, 0.45)'
 export const STD_SHEET_GLASS_TINT_DARK = 'transparent'

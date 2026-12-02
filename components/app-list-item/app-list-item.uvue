@@ -2,7 +2,7 @@
 	<view class="app-list-item" :class="(divider ? 'app-list-item-with-line' : '') + (hover && pressSuppressed ? ' app-pressed-none' : '')"
 		:hover-class="hover ? (themeStore.isDark ? 'app-pressed-row-dark' : 'app-pressed-row') : 'none'"
 		:hover-stay-time="100" @touchstart="onTouchStart" @touchmove="onTouchMove" @click="onClick">
-		<view v-if="divider" class="app-list-item-line app-pressed-row" :style="{ left: lineLeft }" />
+		<view v-if="divider" class="app-list-item-line app-divider-row" :style="{ left: lineLeft }" />
 		<view v-if="hasIcon" class="app-list-item-icon">
 			<slot name="icon">
 				<uni-icons v-if="(icon ?? '') !== ''" class="app-list-item-icon-glyph" :type="icon" />
@@ -110,7 +110,7 @@
 		margin-top: -1px;
 	}
 
-	/* 行顶分隔线：左端位置见 lineLeft，右端贴行内缘；色挂同名按压类 */
+	/* 行顶分隔线：左端位置见 lineLeft，右端贴行内缘；颜色来自分隔线类 */
 	.app-list-item-line {
 		position: absolute;
 		top: 0;

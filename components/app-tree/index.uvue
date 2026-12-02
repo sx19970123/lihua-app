@@ -25,8 +25,8 @@
 					<app-loading v-if="loading && state.item.key === loadingKey" class="app-tree-loading" />
 					<uni-icons v-else-if="state.item.key === current" class="app-tree-check"
 						type="checkmarkempty" />
-					<!-- 行底分隔线：色挂按压类（按压时同色隐形）；显隐烘焙 state.showLine -->
-					<view v-show="state.showLine" class="app-tree-line app-pressed-row" />
+					<!-- 行底分隔线：颜色来自分隔线类；显隐烘焙 state.showLine -->
+					<view v-show="state.showLine" class="app-tree-line app-divider-row" />
 				</view>
 			</view>
 			<view v-show="visibleCount === 0" class="app-tree-empty"><text class="app-tree-empty-text">无匹配数据</text></view>
@@ -247,7 +247,7 @@
 		margin-top: 0;
 	}
 
-	/* 分隔线挂行底：左端 40=箭头槽右缘+2，右端 8；色挂按压类 */
+	/* 分隔线挂行底：左端 40=箭头槽右缘+2，右端 8；颜色来自分隔线类 */
 	.app-tree-line {
 		position: absolute;
 		left: 40px;

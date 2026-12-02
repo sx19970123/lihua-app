@@ -1,26 +1,33 @@
 <template>
 	<view class="app-segmented" :class="rootCls" @touchstart="onTouchStart" @touchmove="onTouchMove"
 		@touchend="onTouchEnd" @touchcancel="onTouchEnd">
-		<view ref="groupEl" class="app-segmented-group">
-			<!-- 按压高亮：与滑块同形同位，层序在滑块下 -->
-			<view class="app-segmented-ghost" :class="ghostCls" :style="ghostStyle" />
-			<!-- 滑块：纯色块无文案（选中态=段内文字/图标变色，落下后才高亮） -->
-			<view :class="pointerCls" :style="pointerStyle" />
-			<!-- 内容层：层序在滑块上，兼触区 -->
-			<view class="app-segmented-row" :class="rowCls">
-				<view v-for="(opt, i) in items" :key="opt.value" class="app-segmented-item" :class="itemCls"
-					:style="cellStyle" @touchstart="onItemTouchStart(i)" @click="onItemTap(i)">
-					<!-- 图标槽：icon 字段兜底，或 #icon 插槽按段自定义 -->
-					<view v-if="hasIcon" class="app-segmented-icon" :class="iconCls">
-						<slot name="icon" :item="opt" :index="i" :selected="index === i">
-							<uni-icons v-if="opt.icon !== ''" class="app-segmented-icon-glyph" :class="glyphCls[i]"
-								:type="opt.icon" />
-						</slot>
+		<segmented-track :active="trackGlassActive" :interactive="trackInteractiveActive" :round="isRound"
+			:tint-color="resolvedGlass.tintColor ?? STD_GLASS_TINT">
+			<view ref="groupEl" class="app-segmented-group">
+				<!-- 按压高亮：与滑块同形同位，层序在滑块下 -->
+				<view class="app-segmented-ghost" :class="ghostCls" :style="ghostStyle" />
+				<!-- 滑块：纯色块无文案（选中态=段内文字/图标变色，落下后才高亮） -->
+				<!-- #ifdef APP-IOS -->
+				<glass-effect-view v-if="thumbGlassActive" class="app-segmented-glass-thumb" :class="pointerCls"
+					:style="pointerStyle" glass-style="regular" :tint-color="thumbTint" :interactive="false" />
+				<!-- #endif -->
+				<view v-if="!thumbGlassActive" class="app-segmented-plain-thumb" :class="pointerCls" :style="pointerStyle" />
+				<!-- 内容层：层序在滑块上，兼触区 -->
+				<view class="app-segmented-row" :class="rowCls">
+					<view v-for="(opt, i) in items" :key="opt.value" class="app-segmented-item" :class="itemCls"
+						:style="cellStyle" @touchstart="onItemTouchStart(i)" @click="onItemTap(i)">
+						<!-- 图标槽：icon 字段兜底，或 #icon 插槽按段自定义 -->
+						<view v-if="hasIcon" class="app-segmented-icon" :class="iconCls">
+							<slot name="icon" :item="opt" :index="i" :selected="index === i">
+								<uni-icons v-if="opt.icon !== ''" class="app-segmented-icon-glyph" :class="glyphCls[i]"
+									:type="opt.icon" />
+							</slot>
+						</view>
+						<text v-if="opt.label !== ''" class="app-segmented-label" :class="labelCls[i]">{{ opt.label }}</text>
 					</view>
-					<text v-if="opt.label !== ''" class="app-segmented-label" :class="labelCls[i]">{{ opt.label }}</text>
 				</view>
 			</view>
-		</view>
+		</segmented-track>
 	</view>
 </template>
 
@@ -29,6 +36,10 @@
 	// 滑块到头压缩自身不越界。滑块位移走 :style 绑定：拖动跟手，松手弹簧落位（utils/spring）
 	// 文件分工：segmented-context 共享状态与烘焙类；segmented-selection 选中映射；segmented-layout 量测；segmented-motion 运动；segmented-gesture 手势；segmented-tap 点按。
 
+	import { STD_GLASS_TINT, STD_SEGMENTED_THUMB_GLASS_TINT, STD_SEGMENTED_THUMB_GLASS_TINT_DARK } from '@/utils/tokens-std'
+	import SegmentedTrack from './segmented-track.uvue'
+	import { resolveGlassOptions } from '@/utils/components/glass'
+	import type { SegmentedGlassOptions } from './glass'
 	import { useThemeStore } from '@/stores/theme'
 	import type { SegItem, SegmentedOption } from './segmented-context'
 	import { createSegmentedContext } from './segmented-context'
@@ -54,6 +65,7 @@
 		block ?: boolean
 		// 按压高亮
 		hover ?: boolean
+		glass ?: SegmentedGlassOptions
 	}>(), {
 		block : true,
 		hover : true
@@ -85,6 +97,14 @@
 	ctx.tap = createSegmentedTap(ctx)
 	themeStore.init()
 
+	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
+	const trackGlassActive = computed(() => resolvedGlass.value.enabled && props.glass?.trackEnabled !== false)
+	const thumbGlassActive = computed(() => resolvedGlass.value.enabled && props.glass?.thumbEnabled !== false)
+	const trackInteractiveActive = computed(() => trackGlassActive.value && resolvedGlass.value.interactive
+		&& !ctx.isDisabledAll.value)
+	const thumbTint = computed(() => props.glass?.thumbTintColor
+		?? (themeStore.isDark ? STD_SEGMENTED_THUMB_GLASS_TINT_DARK : STD_SEGMENTED_THUMB_GLASS_TINT))
+
 	// 按压高亮（hover 可关）：按下的段显示与滑块同形同位的影子（层序在滑块下，底色取按压类）；
 	// 位移超 5px（滑动/纵滚）或松手即收起
 	const ghostCls = computed<string>(() => 'app-segmented-ghost'
@@ -93,7 +113,7 @@
 		+ (ctx.pressIdx.value < 0 || !ctx.ready.value ? ' app-segmented-ghost-hide' : ''))
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { items, index, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon, pointerCls, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
+	const { items, index, isRound, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon, pointerCls, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
 	const { onTouchStart, onTouchMove, onTouchEnd } = ctx.gesture
 	const { onItemTouchStart, onItemTap } = ctx.tap
 
@@ -126,6 +146,7 @@
 	watch(() => props.options, resettle)
 	watch(() => props.size, resettle)
 	watch(() => props.block, resettle)
+	watch(trackGlassActive, resettle)
 
 	onMounted(() => {
 		resettle()
@@ -140,16 +161,9 @@
 	/* 按压类（styles/press.scss）：影子高亮的底色 */
 	@import '@/styles/press.scss';
 
-	/* 根=轨道：灰底圆角；水平内距即滑块侧边内缩 */
 	.app-segmented {
 		flex-direction: column;
-		padding: 0 var(--std-gap-xs);
-		border-radius: var(--std-radius);
-		background-color: var(--std-secondary-bg);
-	}
-
-	.app-segmented--round {
-		border-radius: var(--std-radius-full);
+		overflow: visible;
 	}
 
 	/* 内容宽模式：不拉伸占满，宽度随内容 */
@@ -279,8 +293,10 @@
 		left: 0;
 		z-index: 1;
 		border-radius: calc(var(--std-radius) - var(--std-gap-xs));
-		background-color: var(--std-emphasis-bg);
 	}
+
+	.app-segmented-plain-thumb { background-color: var(--std-emphasis-bg); }
+	.app-segmented-glass-thumb { pointer-events: none; }
 
 	.app-segmented-pointer--round {
 		border-radius: var(--std-radius-full);

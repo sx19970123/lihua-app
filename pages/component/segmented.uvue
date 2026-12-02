@@ -39,6 +39,28 @@
 			</view>
 		</app-card>
 
+		<view class="demo-card">
+			<text class="demo-label">液态玻璃</text>
+			<view v-if="glassAvailable" class="segmented-glass-stage">
+				<demo-rainbow-backdrop />
+				<view class="segmented-glass-content">
+					<app-space direction="vertical" align="stretch" gap="md" glass-interactive
+						:glass-insets="{ left: 8, right: 8 }">
+						<app-space-item>
+							<text class="demo-label">静态玻璃轨道与滑块</text>
+							<app-segmented v-model="glassValue" :options="segOptions" :glass="{ enabled: true }" />
+						</app-space-item>
+						<app-space-item>
+							<text class="demo-label">轨道 Q 弹 · 内容宽度</text>
+							<app-segmented v-model="glassHugValue" :options="segHugOptions" :block="false"
+								size="small" shape="round" :glass="{ enabled: true, interactive: true }" />
+						</app-space-item>
+					</app-space>
+				</view>
+			</view>
+			<text v-else class="demo-label">液态玻璃需要 iOS 26 或更高版本。</text>
+		</view>
+
 		<app-card class="demo-card">
 			<text class="demo-label">shape=round 胶囊 + size 三档</text>
 			<view class="demo-row">
@@ -96,9 +118,13 @@
 </template>
 
 <script setup lang="ts">
+	import DemoRainbowBackdrop from '@/pages/component/demo-rainbow-backdrop.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import AppInput from '@/components/app-input/app-input.uvue'
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import { supportsGlass } from '@/utils/components/glass'
 	import { haptic } from '@/utils/haptic'
 
 	// 基础（字符串选项；点选/拖动）
@@ -147,6 +173,10 @@
 	const segHug = ref<string>('日')
 	const segHugOptions = ['列表', '日', '日历视图']
 
+	const glassAvailable = supportsGlass()
+	const glassValue = ref('全部')
+	const glassHugValue = ref('日')
+
 	// 触感自检：点击即显示「已调用」，回调/异常/超时分别显示；另显示运行环境
 	const hapticLog = ref<string>('未测试')
 	const sysInfo = uni.getSystemInfoSync()
@@ -170,6 +200,9 @@
 	@import '@/styles/demo.scss';
 	/* 按压类（styles/press.scss）：触感自检按钮 */
 	@import '@/styles/press.scss';
+
+	.segmented-glass-stage { position: relative; overflow: visible; }
+	.segmented-glass-content { position: relative; z-index: 1; }
 
 	/* 触感自检按钮行 */
 	.demo-haptic-row {
