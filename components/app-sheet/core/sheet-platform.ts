@@ -1,6 +1,7 @@
 // 平台适配器契约：核心只认这张表，platform/ 各平台文件须实现全部成员。
 // 平台分叉（第 3 级，因小程序端元素引用无 .style）：小程序的位移与透明度走 :style 载体，App/Web 逐帧位移不进载体、取到元素后 setProperty 直驱
 import type { ComputedRef, Ref } from 'vue'
+import type { SheetStack } from '@/components/app-sheet-stack/sheet-stack'
 import type { SheetProps } from '../sheet-context'
 import type { SheetForm } from '../form/sheet-form'
 import type { SheetWindow } from './sheet-window'
@@ -23,6 +24,10 @@ export type SheetHandles = {
 	// 淡入层是否在渲染
 	fading : Ref<boolean>
 	// 面板与淡入层的元素 id（同页多个抽屉互不相同）
+	stack : SheetStack | null
+	stackIndex : ComputedRef<number>
+	stackScale : ComputedRef<number>
+	stackOffset : ComputedRef<number>
 	panelId : string
 	fadeId : string
 }
@@ -50,6 +55,9 @@ export type SheetPlatform = {
 
 // 面板样式里与平台无关的部分：几何 + 形态给的水平定位；不用原生曲率时另写四角样式表圆角
 export const composePanelStyle = (h : SheetHandles, style : any) : any => {
+	if (h.stack != null) {
+		style.zIndex = 1000 + h.stackIndex.value * 2
+	}
 	style.top = (h.panelTop.value - h.lift.value) + 'px'
 	style.height = (h.panelH.value + h.contentLift.value) + 'px'
 	const win = h.win.value
@@ -60,6 +68,11 @@ export const composePanelStyle = (h : SheetHandles, style : any) : any => {
 		}
 	}
 	return style
+}
+
+// 先缩放面板，再应用原有的纵向拖动距离。
+export const withStackScale = (transform : string, scale : number) : string => {
+	return scale === 1 ? transform : transform + ' scale(' + scale + ')'
 }
 
 // 形态给的水平定位与圆角：面板样式里由形态决定的部分，写层直接补写时用

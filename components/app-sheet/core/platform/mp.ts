@@ -1,7 +1,7 @@
 // 抽屉平台适配器·小程序：位移与透明度都走 :style 载体。契约见 ../sheet-platform.ts
 import { computed, ref } from 'vue'
 import type { SheetHandles, SheetPlatform } from '../sheet-platform'
-import { composePanelStyle } from '../sheet-platform'
+import { composePanelStyle, withStackScale } from '../sheet-platform'
 
 export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	// 逐帧位移载体；淡入层透明度载体
@@ -9,7 +9,7 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	const fadeOpacity = ref<number>(1)
 	return {
 		panelStyle : computed<any>(() => {
-			const style = composePanelStyle(h, { transform: `translate3d(0, ${carrierY.value}px, 0)` } as any)
+			const style = composePanelStyle(h, { transform: withStackScale(`translate3d(0, ${carrierY.value + h.stackOffset.value}px, 0)`, h.stackScale.value) } as any)
 			return style
 		}),
 		fadeStyle : computed<any>(() => {

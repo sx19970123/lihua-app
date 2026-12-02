@@ -36,6 +36,7 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 			props : ctx.props,
 			auto : ctx.autoFit.value,
 			naturalH,
+			stackTop : ctx.stackTop.value,
 			headH : ctx.headH
 		})
 		const changed = g.top != ctx.panelTop.value || g.height != ctx.panelH.value || g.closedH != ctx.closedH

@@ -62,6 +62,12 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		const beyond = ctx.panelH.value - y - ctx.closedH
 		const span = ctx.panelH.value - ctx.closedH
 		const p = span > 0 ? Math.max(0, Math.min(1, beyond / span)) : 1
+		if (ctx.stack != null) {
+			ctx.stackEntry.progress.value = p
+			if (ctx.phase === 'drag' && p > 0 && ctx.stackIndex.value < 0 && !ctx.stackCovered.value) {
+				ctx.stack.add(ctx.stackEntry)
+			}
+		}
 		ctx.maskEl.value?.setProgress(p)
 		// 淡入层：超出关闭位的露出高度到达全开的 FADE_AT 倍时透明度归零，之后不再渲染。
 		// 露头模式停在关闭位时内容区就露出一截，不盖
@@ -117,9 +123,8 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	// 入场曲线：速度线性升到峰值后按平方衰减；入参为时间比例，返回剩余行程比例
 	const enterRest = (x : number) : number => (1 - x) * (1 - x) * (1 - x) * (1 + 3 * x)
 
-	// 是否正从关闭位展开 / 正收回关闭位（到位时发 open / close）
-	let pendingOpen = false
-	let pendingClose = false
+	// 只保留最近一次开合目标的完成事件，反向时覆盖。
+	let pendingCompletion : 'open' | 'close' | null = null
 
 	// 到达展开位
 	const finishOpen = () => {
@@ -129,8 +134,8 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 			ctx.fitPending = false
 			ctx.content.fitLayout()
 		}
-		if (pendingOpen) {
-			pendingOpen = false
+		if (pendingCompletion === 'open') {
+			pendingCompletion = null
 			ctx.emit('open')
 		}
 	}
@@ -138,8 +143,8 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	// 到达关闭位并通知外部；露头模式面板常驻
 	const finishClose = () => {
 		writeY(ctx.layout.yClosed())
-		pendingOpen = false
 		ctx.phase = 'closed'
+		ctx.stack?.remove(ctx.stackEntry)
 		if (!ctx.form.value.peek) {
 			ctx.fading.value = false
 			ctx.shown.value = false
@@ -154,8 +159,8 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 				ctx.content.fitLayout()
 			}
 		}
-		if (pendingClose) {
-			pendingClose = false
+		if (pendingCompletion === 'close') {
+			pendingCompletion = null
 			ctx.emit('close')
 		}
 	}
@@ -291,16 +296,15 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		if (next === ctx.opened.value) {
 			return false
 		}
-		const wasClosed = !ctx.opened.value
 		ctx.visibilityRevision++
 		ctx.opened.value = next
-		if (wasClosed) {
-			pendingOpen = true
+		pendingCompletion = next ? 'open' : 'close'
+		if (next) {
+			ctx.stack?.add(ctx.stackEntry)
 			if (ctx.props.visible !== true) {
 				ctx.emit('update:visible', true)
 			}
 		} else {
-			pendingClose = true
 			ctx.emit('update:visible', false)
 		}
 		return true

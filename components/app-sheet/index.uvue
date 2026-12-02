@@ -1,7 +1,8 @@
 <template>
 	<view class="app-sheet">
 		<!-- 遮罩与面板同父兄弟、同为 fixed，层序靠显式 z-index（面板高于 app-mask 的 999） -->
-		<app-mask v-if="overlay" ref="maskEl" @click="onMaskClick" @backpress="onMaskClick" />
+		<app-mask v-if="overlay && stack == null" ref="maskEl"
+			@click="onMaskClick" />
 		<!-- 面板与淡入层取元素：小程序模板不带 ref，位移走 :style 载体；App 用模板 ref，Web 按 id 取 -->
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 小程序：面板内的触摸移动在面板根就地拦下（catch），页面不跟着滚、外层滚动条不出现；面板自身的手势照常在这里处理。
@@ -76,6 +77,9 @@
 					<!-- #endif -->
 				</view>
 			</view>
+			<view v-if="stackCovered" class="app-sheet-stack-shield"
+				@tap.stop="ignoreCoveredTouch" @touchstart.stop="ignoreCoveredTouch"
+				@touchmove.stop.prevent="ignoreCoveredTouch" />
 		</view>
 	</view>
 </template>
@@ -98,25 +102,26 @@
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
 	const props = withDefaults(defineProps<{
-		// 显示（v-model:visible）
+		// 展开状态，支持 v-model:visible，默认 false。
 		visible?: boolean
-		// 头部标题（#title 插槽的默认内容）
+		// 标题栏默认文案，省略时为空，可由 #title 覆盖。
 		title?: string
-		// 可关闭：显示关闭钮，遮罩点击、返回键和下拉都能关；false 时只能由外部改 visible 关闭。露头模式停在关闭位时不显示关闭钮
+		// 默认 true，允许默认关闭按钮、遮罩点击、返回键及下拉关闭。设为 false 时由调用方控制开合。
 		closable?: boolean
-		// 可拖动：拖头部带动面板，内容在顶部时下拉也带动；closable=false 时恒不可拖
+		// 默认 true，允许拖动面板，受 closable 约束。
 		draggable?: boolean
-		// 内容在顶部时下拉带动面板（收起方向）；false 时只能拖头部
+		// 默认 true，允许从内容顶部起手下拉收起。内容区启用下拉刷新时可设为 false。
 		closeOnContentDrag?: boolean
-		// 由调用方提供内容是否到顶；省略时内容区不接管。
+		// 默认 false。滚动内容传入是否到顶；静态内容可传 true，让整个内容区响应下拉收起。
 		bodyAtTop?: boolean
-		// 展开后从头部继续上拉时是否有阻尼和回弹。
+		// 默认 true。展开后从头部继续上拉时启用阻尼和回弹。
 		liftEnabled?: boolean
-		// 是否带遮罩（返回键只在带遮罩时被拦截）
+		// 默认 true。显示遮罩，并启用 Sheet 的返回键处理。
 		overlay?: boolean
 		// 面板高度：不传=默认高度（给顶部留白）；0~1=内容区高度的比例；大于 1=像素（超过可用高度时取可用高度）。居中形态不生效
 		height?: number
-		// 自动高度：面板高度按头部+默认插槽内容的自然高度，封顶可用高度；忽略 height，滚动内容请由调用方定高。居中形态不生效
+		// 默认 false。开启后按头部和默认插槽内容的自然高度量高，封顶为可用高度并覆盖 height。居中形态忽略此项。
+		// 使用滚动容器时，由调用方为面板指定高度。
 		autoHeight?: boolean
 		// 头部形态：handle=只有把手，header=只有标题行，both=两者都有，none=都没有。不传时露头形态为 handle，否则为 header
 		head?: string
@@ -141,16 +146,23 @@
 	})
 
 	const emit = defineEmits<{
+		// 开合目标变化时通知调用方同步 v-model，可早于动画完成。
 		(e : 'update:visible', value : boolean) : void
+		// 面板到达展开位时触发。中途反向会取消待发事件。
 		(e : 'open') : void
+		// 面板到达关闭位时触发，Peek 回到露头位也算。中途反向会取消待发事件。
 		(e : 'close') : void
 	}>()
 
 	// 头部三槽作用域给 close；自定义标题内容超长时的省略由调用方处理
 	defineSlots<{
+		// 内容区由调用方提供滚动容器。手机上提拉伸时，可用 lift（px）补列表末尾留白。居中卡片整体上移时 lift 为 0。
 		default(props : { lift : number }) : any
+		// 标题栏左侧，可调用 close() 收起面板。
 		left(props : { close : () => void }) : any
+		// 自定义标题，可调用 close() 收起面板。
 		title(props : { close : () => void }) : any
+		// 标题栏右侧，可放确认或关闭操作，调用 close() 收起面板。
 		right(props : { close : () => void }) : any
 	}>()
 
@@ -181,12 +193,25 @@
 	// 默认关闭钮：有标题行才显示；露头且停在关闭位时不显示
 	const showClose = computed<boolean>(() => props.closable === true && ctx.showHeader.value && !(ctx.peek.value && !ctx.opened.value))
 
+	const { stack, stackCovered } = ctx
+	const ignoreCoveredTouch = () => {}
+
 	// 遮罩点击与返回键：可关闭则关闭
 	const onMaskClick = () => {
 		if (props.closable === true) {
 			ctx.motion.close()
 		}
 	}
+
+	// #ifdef APP || WEB
+	onBackPress(() : boolean => {
+		if (stack != null || !props.overlay || !ctx.shown.value || ctx.sheetY >= ctx.layout.yClosed()) {
+			return false
+		}
+		onMaskClick()
+		return true
+	})
+	// #endif
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { maskEl, panelId, fadeId, layerId, fading, mounted, autoFit, showHandle, showHeader, panelCls, contentLift } = ctx
@@ -195,6 +220,22 @@
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
 	const { layer : cornerLayer, layerKey : cornerKey, onLayerInit, headerStyle, mainStyle } = ctx.corner
 	const { close } = ctx.motion
+
+	// #ifndef MP-WEIXIN
+	watch([ctx.stackScale, ctx.stackOffset], () => {
+		ctx.platform.move(ctx.sheetY)
+	}, { flush: 'post' })
+	// #endif
+	watch(ctx.stackTop, () => {
+		if (ctx.shown.value && ctx.stackIndex.value > 0) {
+			ctx.layout.refresh()
+		}
+	})
+	watch(stackCovered, (covered : boolean) => {
+		if (covered) {
+			ctx.gesture.onTouchCancel()
+		}
+	})
 
 	watch(() => props.visible, (v : boolean) => {
 		if (v) {
@@ -352,6 +393,7 @@
 	})
 
 	onUnmounted(() => {
+		stack?.remove(ctx.stackEntry)
 		ctx.visibilityRevision++
 		ctx.motion.stopAnims()
 		if (resizeTimer != null) {
@@ -369,7 +411,12 @@
 		ctx.corner.clear()
 	})
 
-	defineExpose({ close, fit : ctx.content.fit })
+	defineExpose({
+		// 主动收起面板。Peek 回到露头位。
+		close,
+		// autoHeight 开启且面板可见时，内容变化后可调用 fit() 重新量高。
+		fit : ctx.content.fit
+	})
 </script>
 
 <style lang="scss">
@@ -379,12 +426,22 @@
 		left: 0;
 		right: 0;
 		z-index: 1000;
+		transform-origin: center bottom;
 		overflow: hidden;
 		border-radius: var(--std-radius) var(--std-radius) 0 0;
 		background-color: var(--std-emphasis-bg);
 		/* #ifndef APP */
 		will-change: transform;
 		/* #endif */
+	}
+
+	.app-sheet-stack-shield {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 2;
 	}
 
 	.app-sheet-panel-hide {
@@ -394,7 +451,11 @@
 	/* 露头模式：面板浮在页面内容上，顶边向上投影；细线用于底色相近或暗色时勾出边界 */
 	.app-sheet-panel-float {
 		border-top: 1px solid var(--std-border-color);
-		box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
+	}
+
+	.app-sheet-panel-float,
+	.app-sheet-panel-stacked-front {
+		box-shadow: var(--std-shadow-up-sm);
 	}
 
 	/* 卡片与居中形态：圆角兜底值；左右边距与圆角由 JS 下发。整圈细线勾出轮廓；边框算在盒内，面板几何不变 */
@@ -513,7 +574,7 @@
 	.app-sheet-handle-bar {
 		width: 36px;
 		height: 4px;
-		border-radius: 2px;
+		border-radius: var(--std-radius-full);
 		background-color: var(--std-fourth-color);
 	}
 
@@ -565,7 +626,7 @@
 	/* 标题文字：超长时收缩到可用宽度，尾部省略 */
 	.app-sheet-title-text {
 		flex-shrink: 1;
-		min-width: 0px;
+		min-width: 0;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		overflow: hidden;

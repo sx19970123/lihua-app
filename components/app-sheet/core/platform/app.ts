@@ -1,7 +1,7 @@
 // 抽屉平台适配器·app/Web：元素 setProperty 直驱；App 取模板 ref，Web 按 id 取 DOM。契约见 ../sheet-platform.ts
 import { computed, ref } from 'vue'
 import type { SheetHandles, SheetPlatform } from '../sheet-platform'
-import { composePanelStyle, formStyleOf } from '../sheet-platform'
+import { composePanelStyle, formStyleOf, withStackScale } from '../sheet-platform'
 import { domElementById } from '@/utils/dom'
 
 export const createPlatform = (h : SheetHandles) : SheetPlatform => {
@@ -41,7 +41,7 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	const panelStyle = computed<any>(() => {
 		const style = composePanelStyle(h, {} as any)
 		// #ifdef APP-ANDROID
-		style.transform = 'translateY(' + landedY.value + 'px)'
+		style.transform = withStackScale('translateY(' + (landedY.value + h.stackOffset.value) + 'px)', h.stackScale.value)
 		// #endif
 		return style
 	})
@@ -56,14 +56,14 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 			const node : any = panelNodeOf()
 			if (node != null) {
 				// #ifdef APP-IOS
-				node.style.setProperty('transform', 'translate3d(0, ' + y + 'px, 0)')
+				node.style.setProperty('transform', withStackScale('translate3d(0, ' + (y + h.stackOffset.value) + 'px, 0)', h.stackScale.value))
 				// #endif
 				// #ifdef APP-ANDROID
 				// 位移写 2D 形式
-				node.style.setProperty('transform', 'translateY(' + y + 'px)')
+				node.style.setProperty('transform', withStackScale('translateY(' + (y + h.stackOffset.value) + 'px)', h.stackScale.value))
 				// #endif
 				// #ifdef WEB
-				node.style.setProperty('transform', 'translate3d(0, ' + y + 'px, 0)')
+				node.style.setProperty('transform', withStackScale('translate3d(0, ' + (y + h.stackOffset.value) + 'px, 0)', h.stackScale.value))
 				// #endif
 			}
 		},

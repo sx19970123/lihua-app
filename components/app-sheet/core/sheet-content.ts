@@ -3,11 +3,11 @@ import { computed, ref } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { SheetContext } from '../sheet-context'
 
-// 头部各行高度（px，须与 .app-sheet-handle / .app-sheet-row 的样式同值）；量测后以量测值为准
+// 布局量测前的初值，与 index.uvue 里的把手、标题栏及关闭按钮尺寸对应。
 const HANDLE_H = 48
 const HEADER_H = 56
-// 两槽统一的最小宽度（px）：初值取标准控件宽，量测后取两槽自然宽的较宽者（不低于标准控件宽）；标题在等宽的两槽之间居中
 const SIDE_MIN = 44
+
 export type SheetContent = {
 	// 露头时关闭位的高度按头部形态与底部安全区取初值；头部形态变化后调用
 	resetHeadH : () => void

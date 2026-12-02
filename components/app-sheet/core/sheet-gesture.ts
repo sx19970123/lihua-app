@@ -129,7 +129,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 
 	const onTouchStart = (e : any) => {
 		const peek = ctx.form.value.peek
-		const canStart = ctx.dragTouchId == null && (peek || (ctx.phase !== 'leave' && ctx.phase !== 'closed'))
+		const canStart = !ctx.stackCovered.value && ctx.dragTouchId == null && (peek || (ctx.phase !== 'leave' && ctx.phase !== 'closed'))
 		if (canStart) {
 			fromHeader = headerTouched
 			fromHandle = handleTouched

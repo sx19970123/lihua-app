@@ -1,6 +1,6 @@
 // 抽屉各职责模块共用的上下文：属性与事件、响应式状态、宿主实例，以及跨模块读写的普通状态。
 // 模块之间不互相引用，一律经 ctx 读写；几何、内容、运动、手势、写层、曲率在 createSheetContext 里装配
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type { SheetForm } from './form/sheet-form'
 import { MAX_LIFT } from './form/sheet-form'
@@ -19,6 +19,8 @@ import type { SheetMotion } from './core/sheet-motion'
 import type { SheetGesture } from './core/sheet-gesture'
 import type { SheetPlatform } from './core/sheet-platform'
 import type { SheetCorner } from './sheet-corner'
+import { SHEET_STACK_KEY } from '@/components/app-sheet-stack/sheet-stack'
+import type { SheetStack, SheetStackEntry } from '@/components/app-sheet-stack/sheet-stack'
 // #ifdef MP-WEIXIN
 import { createPlatform } from './core/platform/mp'
 // #endif
@@ -101,6 +103,14 @@ export type SheetContext = {
 	mounted : Ref<boolean>
 	// 内容淡入层是否渲染
 	fading : Ref<boolean>
+	// 可选的页面内叠层状态。
+	stack : SheetStack | null
+	stackEntry : SheetStackEntry
+	stackIndex : ComputedRef<number>
+	stackCovered : ComputedRef<boolean>
+	stackScale : ComputedRef<number>
+	stackOffset : ComputedRef<number>
+	stackTop : ComputedRef<number | null>
 	// 面板与淡入层的元素 id（同页多个抽屉互不相同）
 	panelId : string
 	fadeId : string
@@ -172,6 +182,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	const shown = ref<boolean>(false)
 	const opened = ref<boolean>(false)
 	const panelTop = ref<number>(0)
+	const panelH = ref<number>(1)
 	const liftOffset = ref<number>(0)
 	const liftLimit = computed<number>(() => {
 		// 露头可在同一次拖动中跨过展开位，松手时才提交 opened。
@@ -189,7 +200,48 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		if (!shown.value) {
 			return 'app-sheet-panel-hide'
 		}
-		return form.value.cls(usesNative.value)
+		const formClass = form.value.cls(usesNative.value)
+		return stackIndex.value > 0 ? formClass + ' app-sheet-panel-stacked-front' : formClass
+	})
+	const stack = inject(SHEET_STACK_KEY, null) as SheetStack | null
+	const stackEntry : SheetStackEntry = {
+		progress : ref<number>(0),
+		panelTop,
+		overlay : () => props.overlay === true,
+		dismiss : () => {
+			if (props.closable === true) {
+				ctx.motion.close()
+			}
+		}
+	}
+	const stackIndex = computed<number>(() => stack?.entries.value.indexOf(stackEntry) ?? -1)
+	const stackCovered = computed<boolean>(() => {
+		return stack != null && stack.entries.value.length > stackIndex.value + 1
+	})
+	const scaleReduction = 0.04
+	const stackScale = computed<number>(() => {
+		const index = stackIndex.value
+		if (stack == null || index < 0 || form.value.centered) {
+			return 1
+		}
+		let scale = 1
+		for (let i = index + 1; i < stack.entries.value.length; i++) {
+			scale *= 1 - stack.entries.value[i].progress.value * scaleReduction
+		}
+		return scale
+	})
+	const stackOffset = computed<number>(() => {
+		// 以底边为缩放原点时，补回缩放造成的顶边下沉。
+		return -panelH.value * (1 - stackScale.value)
+	})
+	const stackTop = computed<number | null>(() => {
+		if (stack == null || stackIndex.value === 0 || form.value.centered) {
+			return null
+		}
+		// 新面板在入栈前先布局，此时当前栈顶就是它的后层。
+		const previousIndex = stackIndex.value < 0 ? stack.entries.value.length - 1 : stackIndex.value - 1
+		const previous = stack.entries.value[previousIndex]
+		return previous == null ? null : previous.panelTop.value + stack.edgeOffset()
 	})
 	const nodeKey = getUUID()
 	const ctx : SheetContext = {
@@ -210,7 +262,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		maskEl : ref<any>(null),
 		// 面板高度与位移的初值同为 1：挂载量过几何之前面板不显示
 		panelTop,
-		panelH : ref<number>(1),
+		panelH,
 		lift,
 		contentLift,
 		liftLimit,
@@ -219,6 +271,13 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		shown,
 		mounted : ref<boolean>(false),
 		fading : ref<boolean>(false),
+		stack,
+		stackEntry,
+		stackIndex,
+		stackCovered,
+		stackScale,
+		stackOffset,
+		stackTop,
 		panelId : `app-sheet-panel-${nodeKey}`,
 		fadeId : `app-sheet-fade-${nodeKey}`,
 		layerId : `app-sheet-layer-${nodeKey}`,

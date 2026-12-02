@@ -34,6 +34,7 @@ export type SheetGeometry = {
 
 // 定几何的输入
 export type SheetLayoutInput = {
+	stackTop ?: number | null
 	props : SheetProps
 	// 自动高度：高度按内容自然高度走
 	auto : boolean

@@ -1,5 +1,40 @@
 <template>
 	<view class="page-padding" :class="peekAlive ? 'sheet-demo-page' : ''">
+		<app-card title="三层 Sheet">
+			<text class="demo-label">打开番剧筛选，选择制作公司，再点一家公司的名称打开第三层。手机上每层露出后层的顶部边缘。</text>
+			<button @click="stackFilterVisible = true">打开番剧筛选</button>
+		</app-card>
+		<app-sheet-stack :edge-offset="10">
+			<app-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :body-at-top="stackFilterAtTop">
+				<template #right>
+					<button size="mini" @click="stackStudioVisible = true">选择制作公司</button>
+				</template>
+				<template #default="{ lift }">
+					<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onStackFilterScroll">
+						<text class="demo-label">制作公司 {{ selectedStudio }}</text>
+						<app-list-item v-for="i in 24" :key="i" :title="'筛选条件 ' + i" />
+						<view class="sheet-demo-bottom-safe" />
+						<view :style="{ height: lift + 'px' }" />
+					</scroll-view>
+				</template>
+			</app-sheet>
+			<app-sheet v-model:visible="stackStudioVisible" title="制作公司" :body-at-top="stackStudioAtTop">
+				<template #default="{ lift }">
+					<scroll-view class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onStackStudioScroll">
+						<button v-for="studio in studios" :key="studio" @click="selectStudio(studio)">{{ studio }}</button>
+						<view class="sheet-demo-bottom-safe" />
+						<view :style="{ height: lift + 'px' }" />
+					</scroll-view>
+				</template>
+			</app-sheet>
+			<app-sheet v-model:visible="stackConfirmVisible" title="确认制作公司" :body-at-top="true">
+				<view class="sheet-demo-auto">
+					<text class="demo-label">制作公司 {{ pendingStudio }}</text>
+					<button @click="confirmStudio">应用筛选</button>
+				</view>
+			</app-sheet>
+		</app-sheet-stack>
+
 		<app-card title="露头形态（mode=peek，单档展开）">
 			<text class="demo-label">点「呼出」才挂载抽屉并从屏幕外滑入，关闭位露出头部不收起（收起后仍露头）。展开后直接停在 80%，松手承接速度、弹簧回位；往下拖收回。从内容顶部开始下拉可带动面板，从中间起手则滚动内容。窗口够宽时变成居中卡片、不留收起态</text>
 			<text class="demo-label">头部形态 head：把手 / 标题行 / 两者 / 无（切换后关闭位高度跟着变）</text>
@@ -255,7 +290,24 @@
 	import AppInput from '@/components/app-input/app-input.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import AppSheetStack from '@/components/app-sheet-stack/index.uvue'
 	import AppSheet from '@/components/app-sheet/index.uvue'
+
+	const stackFilterVisible = ref<boolean>(false)
+	const stackStudioVisible = ref<boolean>(false)
+	const stackConfirmVisible = ref<boolean>(false)
+	const selectedStudio = ref<string>('不限')
+	const pendingStudio = ref<string>('不限')
+	const studios = ['不限', '京都动画', 'A-1 Pictures', 'CloverWorks', 'TRIGGER', 'Production I.G']
+	const selectStudio = (studio : string) => {
+		pendingStudio.value = studio
+		stackConfirmVisible.value = true
+	}
+
+	const confirmStudio = () => {
+		selectedStudio.value = pendingStudio.value
+		stackConfirmVisible.value = false
+	}
 
 	const basicVisible = ref<boolean>(false)
 	// 露头抽屉不随页面挂载：首次呼出才创建，挂载后面板自己滑入露头位
@@ -303,6 +355,8 @@
 		return { atTop, onScroll }
 	}
 
+	const { atTop: stackFilterAtTop, onScroll: onStackFilterScroll } = useScrollAtTop()
+	const { atTop: stackStudioAtTop, onScroll: onStackStudioScroll } = useScrollAtTop()
 	const { atTop: peekAtTop, onScroll: onPeekScroll } = useScrollAtTop()
 	const { atTop: ratioAtTop, onScroll: onRatioScroll } = useScrollAtTop()
 	const { atTop: pixelAtTop, onScroll: onPixelScroll } = useScrollAtTop()

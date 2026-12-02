@@ -39,7 +39,9 @@ page {
 	--std-btn-pad-y: 11px;  /* 无边框控件纵向内距（按钮、卡片头） */
 
 	--std-radius: 16px;  /* 主圆角 */
+	--std-radius-sm: 6px;  /* 小圆角 */
 	--std-radius-full: 9999px;  /* 胶囊圆角 */
+	--std-shadow-up-sm: 0 -4px 16px rgba(0, 0, 0, 0.12);  /* 贴底浮层的向上轻阴影 */
 
 	--std-section-gap: 32px;  /* 区块间距 */
 

@@ -1,0 +1,29 @@
+<template>
+	<view>
+		<app-mask ref="maskEl" @click="stack.dismissTop" />
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppMask from '@/components/app-mask/index.uvue'
+	import { createSheetStack, SHEET_STACK_KEY } from './sheet-stack'
+
+	const props = withDefaults(defineProps<{
+		// 手机贴底 Sheet 叠开时，相邻两层顶边的间距（px）。
+		edgeOffset?: number
+	}>(), { edgeOffset: 10 })
+
+	const stack = createSheetStack(() => {
+		return Number.isFinite(props.edgeOffset) ? Math.max(0, props.edgeOffset) : 10
+	})
+	provide(SHEET_STACK_KEY, stack)
+	const maskEl = ref<any>(null)
+	watch([maskEl, stack.maskProgress], () => {
+		maskEl.value?.setProgress(stack.maskProgress.value)
+	}, { flush: 'post' })
+
+	// #ifdef APP || WEB
+	onBackPress(stack.dismissTop)
+	// #endif
+</script>

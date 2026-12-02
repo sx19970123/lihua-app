@@ -20,7 +20,9 @@ export const stackHeight = (win : SheetWindow, input : SheetLayoutInput, bottomI
 // 贴底形态的几何：面板底边停在内容区底之上 bottomInset 处；peek=关闭位露出头部
 export const stackGeometry = (win : SheetWindow, input : SheetLayoutInput, bottomInset : number, peek : boolean) : SheetGeometry => {
 	const areaH = Math.max(1, win.areaH - bottomInset)
-	const height = stackHeight(win, input, bottomInset)
+	const height = input.stackTop == null
+		? stackHeight(win, input, bottomInset)
+		: Math.max(1, Math.min(areaH, win.areaTop + areaH - input.stackTop))
 	const top = win.areaTop + (areaH - height)
 	const closedH = peek ? Math.max(0, Math.min(input.headH, height - 1)) : 0
 	return {
