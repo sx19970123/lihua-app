@@ -36,3 +36,17 @@
 	line-height: var(--std-leading-sm);
 	color: var(--std-tertiary-color);
 }
+
+/* 离场行退出布局，由外层高度过渡裁切。 */
+.demo-tail-rows {
+	position: relative;
+	overflow: visible;
+}
+
+.demo-tail-row-leaving {
+	position: absolute;
+	top: 100%;
+	right: 0;
+	left: 0;
+	pointer-events: none;
+}

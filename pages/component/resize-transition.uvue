@@ -2,14 +2,15 @@
 	<view class="page-padding">
 		<app-card title="增删行（页面状态驱动）">
 			<app-resize-transition ref="rtA" @resize="onResizeA">
-				<app-list>
-					<app-list-item v-for="i in 6" :key="i" v-show="i <= rowsA" :divider="i > 1" icon="star-filled"
-						:title="'第 ' + i + ' 行'" value="常驻行" />
-				</app-list>
+				<view class="demo-tail-rows">
+					<view v-for="i in renderedRowsA" :key="i" :class="i > rowsA ? 'demo-tail-row-leaving' : ''">
+						<app-list-item :divider="i > 1" icon="star-filled" :title="'第 ' + i + ' 行'" value="常驻行" />
+					</view>
+				</view>
 			</app-resize-transition>
 			<view class="rt-actions">
-				<button size="mini" :disabled="rowsA <= 0" @click="removeA">减一行</button>
-				<button size="mini" type="primary" class="rt-btn-gap" :disabled="rowsA >= 6" @click="addA">加一行</button>
+				<button size="mini" :disabled="rowsA <= 0 || leavingA" @click="removeA">减一行</button>
+				<button size="mini" type="primary" class="rt-btn-gap" :disabled="rowsA >= 6 || leavingA" @click="addA">加一行</button>
 				<button size="mini" class="rt-btn-gap" @click="refreshA">重量</button>
 			</view>
 			<text class="demo-value">内容高 {{ heightA }}px · 本次用时 {{ durationA }}ms · 可见 {{ rowsA }} 行</text>
@@ -83,27 +84,17 @@
 
 <script setup lang="ts">
 	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppList from '@/components/app-list/app-list.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import AppResizeTransition from '@/components/app-resize-transition/index.uvue'
+	import { useDemoTailRows } from './use-demo-tail-rows'
 	import AppTree from '@/components/app-tree/index.uvue'
 	import type { TreeItem } from '@/components/app-tree/tree-context'
 
-	// 增删行：六行常驻，按可见行数显隐
 	const rtA = ref<any>(null)
-	const rowsA = ref<number>(3)
+	const { rows: rowsA, leaving: leavingA, renderedRows: renderedRowsA,
+		add: addA, remove: removeA, onResize: onRowsAResize } = useDemoTailRows(3)
 	const heightA = ref<number>(0)
 	const durationA = ref<number>(0)
-	const addA = () => {
-		if (rowsA.value < 6) {
-			rowsA.value++
-		}
-	}
-	const removeA = () => {
-		if (rowsA.value > 0) {
-			rowsA.value--
-		}
-	}
 	// 自动检测没跟上时手动重量
 	const refreshA = () => {
 		rtA.value?.refresh()
@@ -155,6 +146,7 @@
 
 	// resize 事件：内容高（px）与这次变化的过渡时长（ms，直接落位为 0）
 	const onResizeA = (height : number, duration : number) => {
+		onRowsAResize(height, duration)
 		heightA.value = Math.round(height)
 		durationA.value = duration
 	}

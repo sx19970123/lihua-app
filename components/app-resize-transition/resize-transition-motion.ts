@@ -3,8 +3,10 @@
 import { nextTick } from 'vue'
 import type { ResizeTransitionContext } from './resize-transition-context'
 
-// 出帧间隔（ms）
+// #ifndef APP || WEB
+// 无显示帧调度的平台使用定时器。
 const FRAME = 16
+// #endif
 // 孤立变化的时长（ms）=时长系数×√落差(px)，钳在上下限之间：落差变为 4 倍用时才翻倍
 const DURATION_K = 24
 const DURATION_MIN = 140
@@ -31,7 +33,7 @@ export type ResizeTransitionMotion = {
 }
 
 export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : ResizeTransitionMotion => {
-	let timer : number | null = null
+	let frameId : number | null = null
 	let gen = 0
 	// 在跑补间的起点高度、起步时刻与时长（ms）
 	let tweenFrom = 0
@@ -48,9 +50,14 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 
 	const cancel = () => {
 		gen++
-		if (timer != null) {
-			clearTimeout(timer)
-			timer = null
+		if (frameId != null) {
+			// #ifdef APP || WEB
+			cancelAnimationFrame(frameId)
+			// #endif
+			// #ifndef APP || WEB
+			clearTimeout(frameId)
+			// #endif
+			frameId = null
 		}
 	}
 
@@ -69,8 +76,8 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 		}
 	}
 
-	// 从起步高度补间到目标：16ms setTimeout 链；代际 token，cancel 后已入队帧不执行
-	const startTween = (from : number, to : number, at : number, duration : number) => {
+	// 按真实耗时推进补间，App/Web 对齐屏幕刷新。
+	const startTween = (from : number, at : number, duration : number) => {
 		cancel()
 		tweenFrom = from
 		tweenAt = at
@@ -88,11 +95,19 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 			const e = 1 - (1 - k) * (1 - k)
 			const h = k < 1 ? Math.round((tweenFrom + (curTarget - tweenFrom) * e) * 100) / 100 : curTarget
 			writeHeight(h, 0)
-			if (k < 1) {
-				timer = setTimeout(tick, FRAME)
-			} else {
-				timer = null
+			if (myGen !== gen) {
+				return
 			}
+			if (k >= 1) {
+				frameId = null
+				return
+			}
+			// #ifdef APP || WEB
+			frameId = requestAnimationFrame(tick)
+			// #endif
+			// #ifndef APP || WEB
+			frameId = setTimeout(tick, FRAME)
+			// #endif
 		}
 		tick()
 	}
@@ -144,7 +159,7 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 		ctx.direct.value = false
 		if (ctx.platform.jsTween || ctx.syncFrames()) {
 			// 在跑的补间改目标：沿用原时钟换算起点，位置连续
-			if (timer != null && Math.abs(next - cur) >= 0.5) {
+			if (frameId != null && Math.abs(next - cur) >= 0.5) {
 				const e = easedNow()
 				if (e < RETARGET_LIMIT) {
 					tweenFrom = (cur - next * e) / (1 - e)
@@ -154,7 +169,7 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 			if (Math.abs(next - cur) < 0.5) {
 				writeDirect(next, false, 0)
 			} else {
-				startTween(cur, next, now, ms)
+				startTween(cur, now, ms)
 			}
 			return
 		}

@@ -172,12 +172,16 @@
 
 		<!-- 抽屉九：自动高度（短内容，内容变化后调 fit 重量） -->
 		<app-sheet ref="autoSheet" v-model:visible="autoVisible" auto-height title="自动高度" body-at-top :body-scrollable="false">
-			<app-resize-transition sync-frames @resize-frame="onAutoContentFrame">
-				<app-list-item v-for="i in autoRows" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+			<app-resize-transition sync-frames @resize="onAutoRowsResize" @resize-frame="onAutoContentFrame">
+				<view class="demo-tail-rows">
+					<view v-for="i in autoRenderedRows" :key="i" :class="i > autoRows ? 'demo-tail-row-leaving' : ''">
+						<app-list-item :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					</view>
+				</view>
 			</app-resize-transition>
 			<view class="sheet-demo-auto">
-				<button :disabled="autoRows >= 6" @click="autoRows++">增加一行</button>
-				<button :disabled="autoRows <= 0" @click="autoRows--">减少一行</button>
+				<button :disabled="autoRows >= 6 || autoRowLeaving" @click="addAutoRow">增加一行</button>
+				<button :disabled="autoRows <= 0 || autoRowLeaving" @click="removeAutoRow">减少一行</button>
 			</view>
 		</app-sheet>
 
@@ -205,6 +209,7 @@
 	import AppSheetStack from '@/components/app-sheet-stack/index.uvue'
 	import AppSheet from '@/components/app-sheet/index.uvue'
 	import AppResizeTransition from '@/components/app-resize-transition/index.uvue'
+	import { useDemoTailRows } from './use-demo-tail-rows'
 	import { useSheetScroll } from '@/components/app-sheet/use-sheet-scroll'
 	import { supportsGlass } from '@/utils/components/glass'
 
@@ -246,7 +251,8 @@
 	let bareRefreshTimer : number | null = null
 	const inputVisible = ref<boolean>(false)
 	const autoVisible = ref<boolean>(false)
-	const autoRows = ref<number>(2)
+	const { rows: autoRows, leaving: autoRowLeaving, renderedRows: autoRenderedRows,
+		add: addAutoRow, remove: removeAutoRow, onResize: onAutoRowsResize } = useDemoTailRows(2)
 	const cardVisible = ref<boolean>(false)
 	// 自动高度抽屉：通过 fit 跟随内容高度过渡
 	const autoSheet = ref<any>(null)
