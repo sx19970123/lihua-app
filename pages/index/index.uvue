@@ -57,7 +57,7 @@
 
 <script setup lang="ts">
 import { useThemeStore } from '@/stores/theme'
-import { resolveColors, resolveSeed, generate, parseGradient } from '@/utils/color'
+import { resolveColors, resolveSeed, generate, parseGradient } from '@/utils/components/color'
 import { setData as setUserSetupData, goUserSetup } from '@/helpers/user-setup'
 
 const themeStore = useThemeStore()

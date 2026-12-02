@@ -126,7 +126,7 @@ sard-uniapp 为视觉/交互基准（源码参考：`npm pack sard-uniapp` 解�
 
 ## 动态取色（可自定义色组件标准，2026-11-30 定）
 
-- **唯一出口 `resolveColors(input, isDark)`**（utils/color.ts）：输入 = 语义名（primary/success/warning/danger/error/processing）/ antd 预设名 / hex / 八向渐变串；返回全量命名槽位 `ColorSet`（tintBg/tintBorder/hover/base/press/text 三态/solidText/backgroundImage），字段注释即取色规范（档位 + 推荐落位）。
+- **唯一出口 `resolveColors(input, isDark)`**（utils/components/color.ts）：输入 = 语义名（primary/success/warning/danger/error/processing）/ antd 预设名 / hex / 八向渐变串；返回全量命名槽位 `ColorSet`（tintBg/tintBorder/hover/base/press/text 三态/solidText/backgroundImage），字段注释即取色规范（档位 + 推荐落位）。
 - **可自定义色组件只留一个 `color` prop**：组件内 `resolveColors(props.color ?? 'primary', themeStore.isDark)` 取槽位（底色=base、底上图标/文字=solidText）；**禁止第二套颜色 props**（hoverColor/borderColor/textColor 等）——派生是引擎的事，挑选是组件的事。首例 = captcha。
 - **中性灰组件（无主色身份）不设 color prop**：一律静态灰阶令牌。
 - `isDark` = **要哪套输出**而非输入标记：输入一律按亮色锚点解读；语义名在暗色下自动换暗锚点（STD_XXX_DARK），hex/预设经暗管道整组混底适配（canvas = 自家 #242628，非 antd #141414，唯一刻意分叉）。

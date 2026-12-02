@@ -20,7 +20,7 @@
 
 <script setup lang="ts">
 import { useThemeStore } from '@/stores/theme'
-import { resolveColors } from '@/utils/color'
+import { resolveColors } from '@/utils/components/color'
 import { STD_TEXT_2XS, STD_TEXT_SM, STD_TEXT_BASE } from '@/utils/tokens-std'
 
 const props = withDefaults(defineProps<{

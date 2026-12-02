@@ -144,7 +144,7 @@
 	import AppMask from '@/components/app-mask/index.uvue'
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { useThemeStore } from '@/stores/theme'
-	import { resolveColors } from '@/utils/color'
+	import { resolveColors } from '@/utils/components/color'
 	// #ifdef MP-WEIXIN
 	import { createPlatform } from './platform/mp'
 	// #endif
@@ -162,7 +162,7 @@
 		color ?: string
 	}>()
 
-	// 取色标准（utils/color.ts）：resolveColors 唯一出口，底色取 base 槽、底上图标/文字取 solidText 自动选字
+	// 取色标准（utils/components/color.ts）：resolveColors 唯一出口，底色取 base 槽、底上图标/文字取 solidText 自动选字
 	const themeStore = useThemeStore()
 	themeStore.init()
 	const themeSet = computed(() => resolveColors(props.color ?? 'primary', themeStore.isDark))

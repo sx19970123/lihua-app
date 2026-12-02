@@ -24,7 +24,7 @@ import {
     STD_DANGER,
     STD_DANGER_DARK,
     STD_EMPHASIS_BG_DARK
-} from './tokens-std'
+} from '../tokens-std'
 
 // ===================== 类型 =====================
 

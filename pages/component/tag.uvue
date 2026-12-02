@@ -102,7 +102,7 @@ import AppTag from '@/components/app-tag/index.uvue'
 import AppTagGroup from '@/components/app-tag-group/index.uvue'
 import AppList from '@/components/app-list/app-list.uvue'
 import AppListItem from '@/components/app-list-item/app-list-item.uvue'
-import { PRESET_COLORS } from '@/utils/color'
+import { PRESET_COLORS } from '@/utils/components/color'
 
 const presetColors = Object.keys(PRESET_COLORS)
 const groupOptions = [
