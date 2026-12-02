@@ -39,6 +39,7 @@ page {
 	--std-btn-pad-y: 11px;  /* 无边框控件纵向内距（按钮、卡片头） */
 
 	--std-radius: 16px;  /* 主圆角 */
+	--std-radius-md: 8px;  /* 中圆角 */
 	--std-radius-sm: 6px;  /* 小圆角 */
 	--std-radius-full: 9999px;  /* 胶囊圆角 */
 	--std-shadow-up-sm: 0 -4px 16px rgba(0, 0, 0, 0.12);  /* 贴底浮层的向上轻阴影 */
@@ -62,6 +63,7 @@ page {
 	--std-danger: #ef4444;
 	--std-secondary-color: #505457;
 	--std-secondary-bg: #ecedee;
+	--std-secondary-active-bg: #d8dadd;
 	--std-tertiary-color: #74787c;
 	--std-fourth-color: #b5b9bd;
 	--std-emphasis-color: #000;
@@ -83,6 +85,7 @@ page {
 		--std-danger: #ff453a;
 		--std-secondary-color: #e2e3e4;
 		--std-secondary-bg: #505457;
+		--std-secondary-active-bg: #62666a;
 		--std-tertiary-color: #b5b9bd;
 		--std-fourth-color: #74787c;
 		--std-emphasis-color: #fff;

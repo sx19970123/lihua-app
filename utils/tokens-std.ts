@@ -4,6 +4,8 @@
 export const STD_LEADING_LG = 22
 // 列表行纵向内距
 export const STD_LIST_PAD_Y = 15
+export const STD_LIST_PAD_X = 16
+export const STD_LIST_ICON_GAP = 12
 // 列表行/树节点高度 = 行盒 + 留白×2（消费：app-tree 滚动区算高）
 export const STD_ROW_HEIGHT = STD_LEADING_LG + STD_LIST_PAD_Y * 2
 
@@ -30,6 +32,8 @@ export const STD_PRIMARY = '#3b82f6'
 export const STD_PRIMARY_DARK = '#60a5fa'
 export const STD_EMPHASIS = '#000'
 export const STD_EMPHASIS_DARK = '#fff'
+export const STD_TERTIARY_COLOR = '#74787c'
+export const STD_TERTIARY_COLOR_DARK = '#b5b9bd'
 
 // 语义红亮暗双值（与 --std-danger 同值；JS 侧消费=动态转色漏斗的种子）
 export const STD_DANGER = '#ef4444'

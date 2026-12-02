@@ -1,0 +1,348 @@
+<template>
+	<button-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :tint-color="displayedGlassTint"
+		:round="round" :block="block">
+		<view class="app-button" :class="buttonClass(text !== '' || !!slots.default, icon !== '' || !!slots.icon)" :style="buttonStyle">
+			<view class="app-button-content" :class="loading ? 'app-button-content-hidden' : contentPressable && surfacePressed ? 'app-button-content-pressed' : ''">
+				<view v-if="icon !== '' || slots.icon || (loading && text === '' && !slots.default)" class="app-button-icon-box"
+					:class="iconBoxClass(text !== '' || !!slots.default)" :style="iconBoxStyle(text !== '' || !!slots.default)">
+					<slot v-if="icon !== '' || slots.icon" name="icon" :iconSize="iconSize" :iconLineHeight="iconSize" :color="foreground">
+						<uni-icons v-if="icon !== ''" :type="icon" :style="iconStyle" />
+					</slot>
+				</view>
+				<text v-if="text !== '' && !slots.default && appearance !== 'link'" class="app-button-label" :class="labelClass"
+					:style="labelStyle">{{ text }}</text>
+				<view v-else-if="text !== '' || slots.default" class="app-button-label">
+					<slot>
+						<text :class="labelClass" :style="labelStyle">{{ text }}</text>
+					</slot>
+					<view v-if="appearance === 'link'" class="app-button-link-line" :style="linkLineStyle" />
+				</view>
+			</view>
+			<view v-if="loading" class="app-button-loading">
+				<app-loading :size="iconSize" :color="foreground" />
+			</view>
+			<!-- #ifdef MP-WEIXIN -->
+			<button :id="buttonId" class="app-button-native" :class="nativeClass" :style="nativeStyle"
+				:disabled="blocked" :form-type="blocked ? '' : formType" :open-type="blocked ? '' : openType"
+				:lang="lang" :session-from="sessionFrom" :send-message-title="sendMessageTitle"
+				:send-message-path="sendMessagePath" :send-message-img="sendMessageImg" :show-message-card="showMessageCard"
+				:app-parameter="appParameter" :group-id="groupId" :guild-id="guildId" :public-id="publicId"
+				:phone-number-no-quota-toast="phoneNumberNoQuotaToast"
+				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="clearPress"
+				@touchcancel="clearPress" @click="onClick" :hover-class="hoverClass" :hover-stay-time="100"
+				@getuserinfo="emit('getuserinfo', $event)" @contact="emit('contact', $event)"
+				@getphonenumber="emit('getphonenumber', $event)" @getrealtimephonenumber="emit('getrealtimephonenumber', $event)"
+				@chooseavatar="emit('chooseavatar', $event)" @opensetting="emit('opensetting', $event)"
+				@launchapp="emit('launchapp', $event)" @error="emit('error', $event)"
+				@agreeprivacyauthorization="emit('agreeprivacyauthorization', $event)"
+				@chooseaddress="emit('chooseaddress', $event)" @chooseinvoicetitle="emit('chooseinvoicetitle', $event)"
+				@addgroupapp="emit('addgroupapp', $event)" @subscribe="emit('subscribe', $event)"
+				@login="emit('login', $event)" @createliveactivity="emit('createliveactivity', $event)">{{ ariaLabel ?? text }}</button>
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			<button class="app-button-native" :class="nativeClass" :style="nativeStyle"
+				:disabled="blocked" :form-type="blocked ? '' : formType"
+				:hover-class="hoverClass" :hover-stay-time="100"
+				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="clearPress"
+				@touchcancel="clearPress" @click="onClick">{{ ariaLabel ?? text }}</button>
+			<!-- #endif -->
+		</view>
+	</button-surface>
+</template>
+
+<script setup lang="ts">
+	import AppLoading from '@/components/app-loading/index.uvue'
+	import { useThemeStore } from '@/stores/theme'
+	import { pickTextOn, resolveColors, resolvePressedTint } from '@/utils/components/color'
+	import { resolveGlassForeground, resolveGlassOptions } from '@/utils/components/glass'
+	import {
+		STD_EMPHASIS, STD_EMPHASIS_DARK, STD_GLASS_TINT,
+		STD_TERTIARY_COLOR, STD_TERTIARY_COLOR_DARK
+	} from '@/utils/tokens-std'
+	import ButtonSurface from './button-surface.uvue'
+	import type { ButtonIconSlotProps, ButtonProps, ButtonType, ButtonVariant } from './types'
+
+	const SOLID_BLACK_TEXT_MIN_LUMINANCE = 0.55
+	const presetAppearances: Record<ButtonType, ButtonVariant> = {
+		primary: 'solid', default: 'outlined', secondary: 'outlined', dashed: 'dashed', text: 'text', link: 'link'
+	}
+
+	const props = withDefaults(defineProps<ButtonProps>(), {
+		text: '', type: 'primary', size: 'default', round: false,
+		block: false, icon: '', loading: false, disabled: false, formType: '', openType: '', phoneNumberNoQuotaToast: true
+	})
+	const emit = defineEmits<{
+		(event: 'click', value: UniPointerEvent): void
+		(event: 'getuserinfo' | 'contact' | 'getphonenumber' | 'getrealtimephonenumber' | 'chooseavatar'
+			| 'opensetting' | 'launchapp' | 'error' | 'agreeprivacyauthorization' | 'chooseaddress'
+			| 'chooseinvoicetitle' | 'addgroupapp' | 'subscribe' | 'login' | 'createliveactivity', value: UniEvent): void
+	}>()
+	defineSlots<{ default(): unknown, icon(props: ButtonIconSlotProps): unknown }>()
+	const slots = useSlots()
+	const themeStore = useThemeStore()
+	themeStore.init()
+
+	const blocked = computed(() => props.disabled || props.loading)
+	const appearance = computed(() => props.variant ?? presetAppearances[props.type] ?? 'solid')
+	const outlined = computed(() => appearance.value === 'outlined' || appearance.value === 'dashed')
+	const color = computed(() => props.color ?? (props.type === 'primary' || props.type === 'link' ? 'primary' : 'secondary'))
+	const iconSize = computed(() => props.size === 'small' ? 16 : props.size === 'large' ? 20 : 18)
+	const labelClass = computed(() => props.size === 'small' ? 'app-t-sm' : 'app-t-lg')
+	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
+	const customOutlineColor = computed(() => {
+		if (!outlined.value || props.disabled || resolvedGlass.value.enabled) return ''
+		const value = props.color?.trim() ?? ''
+		const key = value.toLowerCase()
+		if (['primary', 'secondary', 'neutral', 'success', 'warning', 'danger', 'error', 'processing', 'volcano', 'geekblue'].includes(key)) return ''
+		return /^(#[0-9a-f]{3,8}|[a-z]+|(?:rgba?|hsla?)\([\d.%+, /-]+\))$/i.test(value) ? value : ''
+	})
+	const solidWarning = computed(() => !resolvedGlass.value.enabled && appearance.value === 'solid'
+		&& color.value.trim().toLowerCase() === 'warning')
+	const filledSurface = computed(() => appearance.value === 'filled' && !resolvedGlass.value.enabled)
+	const glassInteractive = computed(() => resolvedGlass.value.interactive && !blocked.value)
+	const glassTint = computed(() => {
+		const tint = resolvedGlass.value.tintColor?.trim() ?? ''
+		return tint === '' || tint.toLowerCase().includes('gradient(') ? STD_GLASS_TINT : tint
+	})
+	const palette = computed(() => {
+		if (customOutlineColor.value !== '') return null
+		if (props.disabled || resolvedGlass.value.enabled || color.value === 'secondary') return null
+		const colors = resolveColors(color.value, !solidWarning.value && themeStore.isDark)
+		if (colors?.backgroundImage != null && appearance.value !== 'solid') {
+			return null
+		}
+		return colors
+	})
+	const foreground = computed(() => {
+		if (props.disabled) return themeStore.isDark ? STD_TERTIARY_COLOR_DARK : STD_TERTIARY_COLOR
+		if (resolvedGlass.value.enabled) {
+			return resolveGlassForeground(glassTint.value, themeStore.isDark, props.glass?.backgroundColor)
+		}
+		if (customOutlineColor.value !== '') return customOutlineColor.value
+		const fallback = themeStore.isDark ? STD_EMPHASIS_DARK : STD_EMPHASIS
+		const colors = palette.value
+		if (colors == null) return fallback
+		if (solidWarning.value) return STD_EMPHASIS_DARK
+		if (appearance.value === 'solid') {
+			return pickTextOn(colors.base ?? '', SOLID_BLACK_TEXT_MIN_LUMINANCE) ?? colors.solidText ?? colors.text
+		}
+		if (appearance.value === 'filled') return colors.press ?? colors.text
+		if (outlined.value) return colors.base ?? colors.text
+		return colors.text
+	})
+	const labelStyle = computed(() => 'color:' + foreground.value)
+	const linkLineStyle = computed(() => 'background-color:' + foreground.value)
+	// 图标用等于字号的行高，外盒按标签行高居中。
+	const iconStyle = computed(() => 'font-size:' + iconSize.value + 'px;line-height:' + iconSize.value + 'px;' + labelStyle.value)
+	const iconBoxStyle = (hasLabel: boolean) => hasLabel ? '' : 'width:' + iconSize.value + 'px'
+	const iconBoxClass = (hasLabel: boolean) => {
+		const lineClass = props.size === 'small' ? 'app-button-icon-line-small' : 'app-button-icon-line'
+		return lineClass + (hasLabel ? ' app-button-icon-gap' : ' app-button-icon-center')
+	}
+
+	const pressed = ref(false)
+	const surfacePressed = computed(() => pressed.value && !blocked.value)
+	const pressedGlassTint = computed(() => resolvedGlass.value.enabled && !glassInteractive.value && !blocked.value
+		&& appearance.value !== 'link' ? resolvePressedTint(glassTint.value) : null)
+	const displayedGlassTint = computed(() => surfacePressed.value ? pressedGlassTint.value ?? glassTint.value : glassTint.value)
+	const pressSuppressed = ref(false)
+	let pressX = 0
+	let pressY = 0
+	const contentPressable = computed(() => !blocked.value && !glassInteractive.value
+		&& (appearance.value === 'link' || (resolvedGlass.value.enabled && pressedGlassTint.value == null)))
+	const usePressColor = computed(() =>
+		filledSurface.value || (!resolvedGlass.value.enabled && appearance.value === 'solid' && palette.value?.press != null)
+	)
+	const hoverClass = computed(() => {
+		if (blocked.value || resolvedGlass.value.enabled || filledSurface.value || appearance.value === 'link') return 'none'
+		if (!resolvedGlass.value.enabled && palette.value?.backgroundImage != null) return 'app-button-gradient-pressed'
+		// #ifndef WEB
+		if (usePressColor.value) return 'none'
+		// #endif
+		return themeStore.isDark ? 'app-pressed-row-dark' : 'app-pressed-row'
+	})
+	const nativeClass = computed(() => [
+		props.round ? 'app-button-round' : '',
+		filledSurface.value && !blocked.value ? 'app-button-native-filled-hover' : '',
+		pressSuppressed.value ? 'app-pressed-none' : ''
+	])
+	const nativeStyle = computed(() => blocked.value ? 'color:transparent;background-color:transparent' : 'color:transparent')
+	const buttonClass = (hasLabel: boolean, hasIcon: boolean) => [
+		'app-button-' + props.size,
+		resolvedGlass.value.enabled ? '' : 'app-button-' + appearance.value,
+		props.round ? 'app-button-round' : '',
+		!hasLabel && hasIcon ? 'app-button-icon-only app-button-icon-' + props.size : '',
+		contentPressable.value && !pressSuppressed.value ? 'app-button-content-pressable' : '',
+		filledSurface.value && surfacePressed.value && palette.value == null ? 'app-button-filled-pressed' : '',
+		props.disabled && !resolvedGlass.value.enabled && (appearance.value === 'solid' || appearance.value === 'filled')
+			? 'app-button-disabled-surface' : '',
+		props.disabled && !resolvedGlass.value.enabled && outlined.value ? 'app-button-disabled-outline' : ''
+	]
+	const buttonStyle = computed(() => {
+		const style = labelStyle.value
+		if (customOutlineColor.value !== '') return style + ';border-color:' + customOutlineColor.value
+		const colors = palette.value
+		if (colors == null || resolvedGlass.value.enabled) return style
+		if (appearance.value === 'solid') {
+			if (colors.backgroundImage != null) return style + ';background-image:' + colors.backgroundImage
+			// 警告实底使用能衬托白字的深琥珀色阶。
+			const background = solidWarning.value ? (surfacePressed.value ? colors.text : colors.textHover)
+				: (surfacePressed.value ? colors.press : colors.base)
+			return style + ';background-color:' + (background ?? '')
+		}
+		if (appearance.value === 'filled') {
+			const background = surfacePressed.value ? colors.tintBgHover : colors.tintBg
+			return style + ';background-color:' + (background ?? '')
+		}
+		if (outlined.value) return style + ';border-color:' + foreground.value
+		return style
+	})
+
+	function onTouchStart(event: TouchEvent) {
+		pressSuppressed.value = event.touches.length !== 1
+		if (blocked.value || glassInteractive.value || event.touches.length !== 1) {
+			pressed.value = false
+			return
+		}
+		const touch = event.touches[0]
+		pressX = touch.screenX
+		pressY = touch.screenY
+		pressed.value = usePressColor.value || contentPressable.value || pressedGlassTint.value != null
+	}
+
+	function onTouchMove(event: TouchEvent) {
+		if (blocked.value || glassInteractive.value || pressSuppressed.value) return
+		if (event.touches.length === 1) {
+			const touch = event.touches[0]
+			if (Math.abs(touch.screenX - pressX) <= 5 && Math.abs(touch.screenY - pressY) <= 5) return
+		}
+		pressSuppressed.value = true
+		clearPress()
+	}
+
+	function clearPress() {
+		pressed.value = false
+	}
+
+	watch(blocked, clearPress)
+	watch(glassInteractive, clearPress)
+
+	function onClick(event: UniPointerEvent) {
+		if (!blocked.value) emit('click', event)
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/typography.scss';
+
+	.app-button {
+		position: relative;
+		display: flex;
+		align-self: stretch;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin: 0;
+		padding: var(--std-control-pad-y) calc(var(--std-gap-2xl) - 1px);
+		border: 1px solid transparent;
+		border-radius: var(--std-radius-md);
+		background-color: transparent;
+		font-size: var(--std-text-lg);
+		line-height: var(--std-leading-lg);
+		font-weight: 400;
+		color: var(--std-emphasis-color);
+	}
+
+	.app-button-small {
+		padding-top: var(--std-control-pad-y-sm);
+		padding-bottom: var(--std-control-pad-y-sm);
+		font-size: var(--std-text-sm);
+		line-height: var(--std-leading-sm);
+	}
+
+	.app-button-large { padding-top: var(--std-control-pad-y-lg); padding-bottom: var(--std-control-pad-y-lg); }
+	.app-button-icon-only { padding-left: var(--std-gap-md); padding-right: var(--std-gap-md); }
+	.app-button-icon-small { padding-left: 7px; padding-right: 7px; }
+	.app-button-icon-large { padding-left: 15px; padding-right: 15px; }
+	.app-button-solid { background-color: var(--std-secondary-bg); }
+	.app-button-filled { background-color: var(--std-secondary-bg); }
+	.app-button-filled-pressed { background-color: var(--std-secondary-active-bg); }
+	.app-button-outlined { border-color: var(--std-border-color); }
+	.app-button-dashed { border-style: dashed; border-color: var(--std-border-color); }
+	.app-button-disabled-surface { background-color: var(--std-disabled-shallow-bg); }
+	.app-button-disabled-outline { border-color: var(--std-disabled-border-color); }
+
+	.app-button-content {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 1;
+		overflow: visible;
+		pointer-events: none;
+	}
+
+	.app-button-label { position: relative; flex-shrink: 1; }
+	.app-button-content-hidden { opacity: 0; }
+	.app-button-content-pressed { opacity: 0.75; }
+	.app-button-loading {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+	}
+	.app-button-link-line { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; }
+
+	.app-button-icon-box {
+		display: flex;
+		flex-direction: row;
+		flex-shrink: 0;
+		align-items: center;
+		overflow: visible;
+	}
+
+	.app-button-icon-line { height: var(--std-leading-lg); }
+	.app-button-icon-line-small { height: var(--std-leading-sm); }
+	.app-button-icon-center { justify-content: center; }
+	.app-button-icon-gap { margin-right: var(--std-gap-xs); }
+
+	/* 内容层允许触摸穿透，原生按钮覆盖整块触区。 */
+	.app-button-native {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		z-index: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--std-radius-md);
+		background-color: transparent;
+	}
+	.app-button-round { border-radius: var(--std-radius-full); }
+	.app-button-gradient-pressed { background-color: rgba(0, 0, 0, 0.10); }
+
+	/* #ifdef WEB || MP-WEIXIN */
+	.app-button-native::after { border: 0; }
+	/* #endif */
+	/* #ifdef WEB */
+	@media (hover: hover) {
+		.app-button-native-filled-hover:hover { background-color: rgba(0, 0, 0, 0.08); }
+		.app-button-content-pressable:active .app-button-content { opacity: 0.75; }
+	}
+	@media (hover: hover) and (prefers-color-scheme: dark) {
+		.app-button-native-filled-hover:hover { background-color: rgba(255, 255, 255, 0.12); }
+	}
+	/* #endif */
+
+	@import '@/styles/press.scss';
+</style>

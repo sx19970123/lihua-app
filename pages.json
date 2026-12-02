@@ -53,6 +53,12 @@
 			}
 		},
 		{
+			"path": "pages/component/button",
+			"style": {
+				"navigationBarTitleText": "app-button"
+			}
+		},
+		{
 			"path": "pages/component/input",
 			"style": {
 				"navigationBarTitleText": "app-input"

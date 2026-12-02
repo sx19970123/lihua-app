@@ -1,0 +1,48 @@
+<template>
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" class="app-button-surface" :class="shapeClass"
+		glass-style="regular" :interactive="interactive" :tint-color="tintColor">
+		<slot />
+	</glass-effect-view>
+	<view v-else class="app-button-surface" :class="shapeClass"><slot /></view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<view class="app-button-surface" :class="shapeClass"><slot /></view>
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	// 第 3 级平台分叉：仅 iOS 渲染原生玻璃表面。
+	import { STD_GLASS_TINT } from '@/utils/tokens-std'
+
+	const props = withDefaults(defineProps<{
+		active: boolean
+		interactive: boolean
+		tintColor?: string
+		round: boolean
+		block: boolean
+	}>(), { tintColor: STD_GLASS_TINT })
+
+	const shapeClass = computed(() =>
+		(props.round ? 'app-button-surface-round' : '') + (props.block ? ' app-button-surface-block' : '')
+	)
+</script>
+
+<style lang="scss" scoped>
+	.app-button-surface {
+		display: flex;
+		flex-direction: column;
+		align-self: flex-start;
+		flex-shrink: 1;
+		border-radius: var(--std-radius-md);
+		overflow: visible;
+	}
+
+	.app-button-surface-round {
+		border-radius: var(--std-radius-full);
+	}
+
+	.app-button-surface-block {
+		width: 100%;
+	}
+</style>

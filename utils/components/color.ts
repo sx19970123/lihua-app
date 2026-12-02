@@ -54,7 +54,7 @@ export interface ColorSet {
     text : string
     /** 第 10 档 · 彩色文字按下。推荐落位：web 端链接按下态；App 端文字按压一般走影子层，不消费 */
     textPress? : string
-    /** 实底上的自动选字（非阶梯档，AERT 亮度判定；渐变时 = text）。推荐落位：按钮文字/图标、solid 标签文字 */
+    /** 实底上的自动选字（黑白取对比度较高者；渐变时 = text）。推荐落位：按钮文字/图标、solid 标签文字 */
     solidText? : string
     /** 渐变串；存在时除 text/solidText 外其余槽位 undefined。推荐落位：渐变标签底、装饰条、特殊按钮底 */
     backgroundImage? : string
@@ -311,47 +311,78 @@ export function generate(seed : string, theme : 'light' | 'dark' = 'light', dark
 // ===================== 选字 =====================
 
 /** WCAG 相对亮度（sRGB 线性化） */
-function luminance(hex : string) : number {
-    const rgb = hexToRgb(hex)
-    if (rgb === null) {
-        return 0
-    }
+function luminance(rgb : [number, number, number]) : number {
     const gamma = (raw : number) => {
         const c = raw / 255
-        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
     }
     return 0.2126 * gamma(rgb[0]) + 0.7152 * gamma(rgb[1]) + 0.0722 * gamma(rgb[2])
 }
 
 /** 两色 WCAG 对比度（1-21） */
-function contrast(a : string, b : string) : number {
-    const la = luminance(a)
-    const lb = luminance(b)
-    const hi = Math.max(la, lb)
-    const lo = Math.min(la, lb)
-    return (hi + 0.05) / (lo + 0.05)
+function contrast(a : number, b : number) : number {
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 }
 
-/**
- * 实底选字：AERT 感知亮度（fast-color getBrightness 同款算式）阈值 160，
- * 亮底黑字（#fadb14）、暗底白字（#1890ff）——与设计生态惯例一致；
- * 严格 WCAG 对比度会在中间饱和度翻车（如 #1890ff 数学上配黑字，视觉上反直觉），故不采用。
- */
-export function pickTextOn(bg : string) : '#ffffff' | '#000000' {
+/** 默认取对比度更高的黑白色；指定亮度阈值时，仅达到阈值才用黑色。 */
+export function pickTextOn(bg : string, blackMinLuminance ?: number) : '#ffffff' | '#000000' | null {
     const rgb = hexToRgb(bg)
-    if (rgb === null) {
-        return '#ffffff'
+    if (rgb === null) return null
+    const background = luminance(rgb)
+    if (blackMinLuminance != null) return background >= blackMinLuminance ? '#000000' : '#ffffff'
+    return contrast(0, background) >= contrast(1, background) ? '#000000' : '#ffffff'
+}
+
+function parseTint(tint : string) : { color : string, alpha : number } | null {
+    const value = tint.trim().toLowerCase()
+    if (hexToRgb(value) !== null) return { color: value, alpha: 1 }
+    if (/^#(?:[a-f0-9]{4}|[a-f0-9]{8})$/.test(value)) {
+        const split = value.length === 5 ? 4 : 7
+        const alpha = value.slice(split)
+        return { color: value.slice(0, split), alpha: parseInt(alpha.length === 1 ? alpha + alpha : alpha, 16) / 255 }
     }
-    const brightness = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000
-    return brightness > 160 ? '#000000' : '#ffffff'
+    const channels = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(\d*\.?\d+))?\s*\)$/.exec(value)
+    if (channels === null) return null
+    const r = Number(channels[1]), g = Number(channels[2]), b = Number(channels[3])
+    const alpha = Number(channels[4] ?? '1')
+    return r > 255 || g > 255 || b > 255 || alpha > 1 ? null : { color: rgbToHex(r, g, b), alpha }
+}
+
+/** 取着色的实底按压色阶，保留原透明度。 */
+export function resolvePressedTint(tint : string) : string | null {
+    const parsed = parseTint(tint)
+    if (parsed === null || parsed.alpha === 0) return null
+    const pressed = resolveColors(parsed.color)?.press
+    if (pressed == null) return null
+    if (parsed.alpha === 1) return pressed
+    const rgb = hexToRgb(pressed)
+    if (rgb === null) return null
+    return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + parsed.alpha + ')'
+}
+
+/** 按实际底色或着色估算结果，在黑白中选对比度较高者。 */
+export function pickTextOnTint(tint : string, backdrop : string, renderedBackground ?: string,
+    tintedBlackMinLuminance ?: number) : '#ffffff' | '#000000' | null {
+    const parsed = parseTint(tint)
+    const blackMinLuminance = parsed !== null && parsed.alpha > 0 ? tintedBlackMinLuminance : undefined
+    const observed = pickTextOn(renderedBackground ?? '', blackMinLuminance)
+    if (observed !== null) return observed
+    if (parsed === null || parsed.alpha === 0) return pickTextOn(backdrop)
+    if (parsed.alpha === 1) return pickTextOn(parsed.color, blackMinLuminance)
+    return pickTextOn(mix(backdrop, parsed.color, parsed.alpha * 100), blackMinLuminance)
 }
 
 /**
  * 渐变选字：以「对两端都可读」为准——分别算黑白对两端的最小对比度，取更稳的一方。
  */
 function pickTextBetween(from : string, to : string) : '#ffffff' | '#000000' {
-    const onWhite = Math.min(contrast('#ffffff', from), contrast('#ffffff', to))
-    const onBlack = Math.min(contrast('#000000', from), contrast('#000000', to))
+    const fromRgb = hexToRgb(from)
+    const toRgb = hexToRgb(to)
+    if (fromRgb === null || toRgb === null) return '#ffffff'
+    const fromLum = luminance(fromRgb)
+    const toLum = luminance(toRgb)
+    const onWhite = Math.min(contrast(1, fromLum), contrast(1, toLum))
+    const onBlack = Math.min(contrast(0, fromLum), contrast(0, toLum))
     return onWhite >= onBlack ? '#ffffff' : '#000000'
 }
 
@@ -470,6 +501,6 @@ export function resolveColors(input : string, isDark : boolean = false) : ColorS
         textHover: steps[7],
         text: steps[8],
         textPress: steps[9],
-        solidText: pickTextOn(steps[5])
+        solidText: pickTextOn(steps[5]) ?? undefined
     }
 }

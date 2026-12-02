@@ -41,6 +41,7 @@
 		{
 			title: '操作',
 			items: [
+				{ name: 'app-button', label: '按钮', icon: 'checkmarkempty', url: '/pages/component/button' },
 				{ name: 'app-segmented', label: '分段器', icon: 'circle', url: '/pages/component/segmented' }
 			]
 		},
