@@ -1,4 +1,5 @@
 // 分段器·手势：方向判定、滑块拖动、速度采样、松手选段与到位轻震
+import { findTouch, touchHasEnded } from '@/utils/components/touch'
 import { damp } from '@/utils/damping'
 import { haptic } from '@/utils/haptic'
 import type { SegmentedContext } from './segmented-context'
@@ -7,10 +8,10 @@ import type { SegmentedContext } from './segmented-context'
 const OVER_DRAG = 0.3
 
 export type SegmentedGesture = {
-	onTouchStart : (e : any) => void
-	onTouchMove : (e : any) => void
-	// 松手与系统打断同走这里
-	onTouchEnd : () => void
+	onTouchStart : (e : UniTouchEvent) => void
+	onTouchMove : (e : UniTouchEvent) => void
+	onTouchEnd : (e : UniTouchEvent) => void
+	onTouchCancel : (e ?: UniTouchEvent, settle ?: boolean) => void
 }
 
 export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGesture => {
@@ -19,7 +20,9 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 	let lockX = 0
 	let baseX = 0
 	let horizontal : boolean | null = null
-	let onThumb = true
+	let startClientX = 0
+	let touchRevision = 0
+	let geometryReady = false
 	// fling 末速度追踪（EMA 平滑；松手前停顿>80ms 视为有意停住，速度作废）
 	let velMs = 0
 	let trackX = 0
@@ -31,19 +34,6 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 		haptic('light')
 	}
 
-	const findTouch = (e : any, id : number) : any => {
-		for (let i = 0; i < e.changedTouches.length; i++) {
-			if (e.changedTouches[i].identifier === id) {
-				return e.changedTouches[i]
-			}
-		}
-		for (let i = 0; i < e.touches.length; i++) {
-			if (e.touches[i].identifier === id) {
-				return e.touches[i]
-			}
-		}
-		return null
-	}
 
 	// 松手目标段回避禁用段：按与落点距离向外扫描最近可用段
 	const resolveTarget = (target : number) : number => {
@@ -67,8 +57,8 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 	}
 
 	// 按下不冻结动画：确认是拖动滑块（见 onTouchMove 的方向判定）才冻结，轻点/纵滚时动画照常走完
-	const onTouchStart = (e : any) => {
-		if (ctx.isDisabledAll.value || ctx.items.value.length < 2) {
+	const onTouchStart = (e : UniTouchEvent) => {
+		if (ctx.dragTouchId != null || ctx.index.value < 0 || ctx.isDisabledAll.value || ctx.items.value.length < 2) {
 			return
 		}
 		const t = e.changedTouches.length > 0 ? e.changedTouches[0] : e.touches[0]
@@ -79,25 +69,24 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 		startX = t.screenX
 		startY = t.screenY
 		horizontal = null
+		geometryReady = false
 		velMs = 0
 		trackT = Date.now()
-		// 触点落在滑块上（左右各放宽 4px）才可拖动；位置未知时不限制
+		startClientX = t.clientX
 		const x0 = ctx.motion.visualX()
-		if (ctx.segW.value <= 0 || !(ctx.groupLeft >= 0)) {
-			onThumb = true
-		} else {
-			onThumb = t.clientX >= ctx.groupLeft + x0 - 4 && t.clientX <= ctx.groupLeft + x0 + ctx.segW.value + 4
-		}
 		tickIndex = ctx.segW.value > 0 ? Math.round(Math.max(0, Math.min((ctx.items.value.length - 1) * ctx.segW.value, x0)) / ctx.segW.value) : ctx.index.value
-		ctx.layout.measure()
+		const revision = ++touchRevision
+		ctx.layout.measure().then((ready) => {
+			if (revision === touchRevision && ctx.dragTouchId === t.identifier) geometryReady = ready
+		})
 	}
 
-	const onTouchMove = (e : any) => {
+	const onTouchMove = (e : UniTouchEvent) => {
 		const id = ctx.dragTouchId
-		if (id == null || ctx.segW.value <= 0) {
+		if (id == null || ctx.segW.value <= 0 || ctx.isDisabledAll.value) {
 			return
 		}
-		const p = findTouch(e, id)
+		const p = findTouch(e.changedTouches, id) ?? findTouch(e.touches, id)
 		if (p == null) {
 			return
 		}
@@ -107,7 +96,15 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 			// 位移过 5px 才定方向，纵向意图让位页面滚动
 			if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
 				ctx.pressIdx.value = -1
-				horizontal = Math.abs(dx) > Math.abs(dy) && onThumb
+				if (Math.abs(dx) <= Math.abs(dy)) {
+					horizontal = false
+					return
+				}
+				// 容器可能已滚动或换位，等本轮坐标就绪再判断是否按在滑块上。
+				const left = ctx.groupLeft
+				if (!geometryReady || left == null) return
+				const thumbX = ctx.motion.visualX()
+				horizontal = startClientX >= left + thumbX - 4 && startClientX <= left + thumbX + ctx.segW.value + 4
 				if (horizontal) {
 					e.preventDefault()
 					// 锁定拖动这一刻才冻结动画，冻结位即起拖点
@@ -148,9 +145,13 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 		}
 	}
 
-	const onTouchEnd = () => {
+	const onTouchEnd = (e : UniTouchEvent) => {
+		const id = ctx.dragTouchId
+		if (id != null && !touchHasEnded(e, id)) return
 		ctx.pressIdx.value = -1
-		if (ctx.dragTouchId == null) {
+		if (id == null) return
+		if (ctx.isDisabledAll.value || ctx.segW.value <= 0) {
+			onTouchCancel()
 			return
 		}
 		ctx.dragTouchId = null
@@ -180,5 +181,16 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 			tick()
 		}
 	}
-	return { onTouchStart, onTouchMove, onTouchEnd }
+	const onTouchCancel = (e ?: UniTouchEvent, settle : boolean = true) => {
+		const id = ctx.dragTouchId
+		if (e != null && id != null && e.changedTouches.length > 0 && findTouch(e.changedTouches, id) == null) return
+		ctx.dragTouchId = null
+		ctx.pressIdx.value = -1
+		horizontal = null
+		if (ctx.dragX.value != null) {
+			if (settle) ctx.motion.commit(ctx.index.value, 0, false)
+			else ctx.dragX.value = null
+		}
+	}
+	return { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel }
 }

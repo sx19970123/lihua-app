@@ -1,6 +1,6 @@
 <template>
-	<view class="app-checkbox" :class="{ 'app-checkbox-pressed': pressed, 'app-checkbox-grouped': !!groupCtx }"
-		@click.stop="onClick" @touchstart="pressed = true" @touchend="pressed = false" @touchcancel="pressed = false">
+	<view class="app-checkbox" :class="{ 'app-checkbox-pressed': pressed && !disabled, 'app-checkbox-grouped': !!groupCtx }"
+		@click.stop="onClick" @touchstart="pressed = !disabled" @touchend="pressed = false" @touchcancel="pressed = false">
 		<view class="app-checkbox-box" :class="{
 			'app-checkbox-box-sm': curSize === 'small',
 			'app-checkbox-box-lg': curSize === 'large',
@@ -18,6 +18,10 @@
 </template>
 
 <script setup lang="ts">
+import { CHECKBOX_GROUP_KEY } from '@/components/app-checkbox-group/checkbox-group-context'
+import type { CheckboxGroupContext } from '@/components/app-checkbox-group/checkbox-group-context'
+import type { CheckboxSize } from './types'
+
 // 视觉：未选=灰空框，选中=主题色方块+白勾。双模式：注入 checkbox-group 时受控于值集合，否则独立 v-model:checked
 const props = defineProps<{
 	// 勾选状态（独立模式 v-model:checked；group 模式下受控于值集合可不传）
@@ -27,7 +31,7 @@ const props = defineProps<{
 	// group 模式下的选中标识
 	value?: string
 	// 尺寸：small/default/large（组内未传时沿用 app-checkbox-group 的 size）
-	size?: 'small' | 'default' | 'large'
+	size?: CheckboxSize
 	disabled?: boolean
 }>()
 
@@ -36,16 +40,13 @@ const emit = defineEmits<{
 	(e: 'change', value: boolean): void
 }>()
 
-const groupCtx = inject('app-checkbox-group', null) as {
-	includes: (value: string) => boolean,
-	toggle: (value: string) => void,
-	size: () => string
-} | null
+const groupCtx = inject<CheckboxGroupContext | null>(CHECKBOX_GROUP_KEY, null)
 
 const pressed = ref<boolean>(false)
+watch(() => props.disabled, (disabled) => { if (disabled) pressed.value = false })
 
 // 生效档位：自身 size 优先，组内未传时沿用组
-const curSize = computed(() : string => props.size ?? groupCtx?.size() ?? 'default')
+const curSize = computed(() : CheckboxSize => props.size ?? groupCtx?.size() ?? 'default')
 
 // 勾标的档位修饰类（default 档为空串）
 const checkSizeCls = computed(() : string => curSize.value === 'default' ? '' : 'app-checkbox-check-' + curSize.value)
@@ -53,9 +54,9 @@ const checkSizeCls = computed(() : string => curSize.value === 'default' ? '' : 
 // group 模式选中态随集合响应，独立模式随 prop
 const isChecked = computed(() => {
 	if (groupCtx) {
-		return groupCtx.includes(props.value ?? '')
+		return props.value != null && groupCtx.includes(props.value)
 	}
-	return props.checked
+	return props.checked === true
 })
 
 const onClick = () => {
@@ -63,7 +64,7 @@ const onClick = () => {
 		return
 	}
 	if (groupCtx) {
-		groupCtx.toggle(props.value ?? '')
+		if (props.value != null) groupCtx.toggle(props.value)
 		return
 	}
 	const next = !props.checked

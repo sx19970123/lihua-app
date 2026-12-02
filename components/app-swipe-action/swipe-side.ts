@@ -1,5 +1,6 @@
 // 侧滑·侧实体：一侧彩带的几何量测与宽度/位移驱动写层
 import { SIDE_L, SIDE_R } from './swipe-platform'
+import type { SwipeButtonProperty, SwipeTextProperty } from './swipe-platform'
 import type { SwipeContext } from './swipe-context'
 
 // 侧几何（量测）：Wi'=叠塔宽（自身+右侧全部）、W=组宽；margins=各彩带文字左边距
@@ -21,8 +22,8 @@ export type SwipeSide = {
 	isSpringDirty : () => boolean
 	clearSpringDirty : () => void
 	// 写层：经平台适配器（app/鸿蒙/H5=元素 setProperty，MP=style 载体）
-	wBtn : (i : number, prop : string, val : string) => void
-	wText : (i : number, prop : string, val : string) => void
+	wBtn : (i : number, prop : SwipeButtonProperty, val : string) => void
+	wText : (i : number, prop : SwipeTextProperty, val : string) => void
 }
 
 export const createSwipeSides = (ctx : SwipeContext) : SwipeSide[] => {
@@ -35,10 +36,10 @@ export const createSwipeSides = (ctx : SwipeContext) : SwipeSide[] => {
 		const side = fixedSign < 0 ? SIDE_L : SIDE_R
 
 		// 写层：经平台适配器（app/鸿蒙/H5=元素 setProperty，MP=style 载体）
-		const wBtn = (i : number, prop : string, val : string) => {
+		const wBtn = (i : number, prop : SwipeButtonProperty, val : string) => {
 			ctx.platform.btn(side, i, prop, val)
 		}
-		const wText = (i : number, prop : string, val : string) => {
+		const wText = (i : number, prop : SwipeTextProperty, val : string) => {
 			ctx.platform.text(side, i, prop, val)
 		}
 
@@ -97,27 +98,14 @@ export const createSwipeSides = (ctx : SwipeContext) : SwipeSide[] => {
 				acc += w
 			}
 			g.total = acc
-			// 叠塔宽 fan[i]=wi+Σ(j>i)（左组已反转渲染序，同公式成立）
+			// 叠塔宽是从本按钮到最内层的宽度总和。
+			let remaining = acc
 			for (let i = 0; i < widths.length; i++) {
-				let sum = widths[i]
-				for (let j = i + 1; j < widths.length; j++) {
-					sum += widths[j]
-				}
-				g.fan.push(sum)
-			}
-			for (let i = 0; i < widths.length; i++) {
-				wBtn(i, 'width', `${g.fan[i]}px`)
-				// 文字钉位=自身可见段中心（左组可见段起点=上层总宽，须镜像偏移）
-				let ml : number
-				if (fixedSign > 0) {
-					ml = Math.max(0, (widths[i] - textWidths[i]) / 2)
-				} else {
-					let above = 0
-					for (let j = i + 1; j < widths.length; j++) {
-						above += widths[j]
-					}
-					ml = above + Math.max(0, (widths[i] - textWidths[i]) / 2)
-				}
+				g.fan.push(remaining)
+				wBtn(i, 'width', `${remaining}px`)
+				remaining -= widths[i]
+				const center = Math.max(0, (widths[i] - textWidths[i]) / 2)
+				const ml = fixedSign > 0 ? center : remaining + center
 				g.margins.push(ml)
 				wText(i, 'margin-left', `${ml}px`)
 			}

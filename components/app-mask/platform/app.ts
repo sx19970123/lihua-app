@@ -1,6 +1,13 @@
 // 遮罩平台适配器·app/Web：页面内层 setProperty 直驱；原生条带几何与覆盖判定取宿主页。契约见 ../mask-platform.ts
 import { computed } from 'vue'
-import type { MaskHandles, MaskPlatform, MaskStrips, MaskStrip } from '../mask-platform'
+import type { MaskHandles, MaskPlatform, MaskStyle, MaskStrips, MaskStrip } from '../mask-platform'
+
+type NativeMaskPage = UniPage & { $page ?: UniPage, __nativePageId ?: string | number }
+
+const nativePageId = (page : UniPage | null) : string | null => {
+	const id = (page as NativeMaskPage | null)?.__nativePageId
+	return id == null || id === '' ? null : String(id)
+}
 
 export const createPlatform = (h : MaskHandles) : MaskPlatform => {
 	// 悬浮 tabBar 占用的底部距离（页面底部避让减系统安全区）：0=没有悬浮 tabBar
@@ -14,7 +21,7 @@ export const createPlatform = (h : MaskHandles) : MaskPlatform => {
 	}
 	return {
 		// 写层：小程序走 :style 载体；App/Web 载体恒为空对象，运行期的值全部 setProperty 直驱
-		carrierStyle : computed<any>(() => {
+		carrierStyle : computed<MaskStyle>(() => {
 			return {}
 		}),
 		write : (p : number) => {
@@ -52,17 +59,18 @@ export const createPlatform = (h : MaskHandles) : MaskPlatform => {
 		isCovered : () : boolean => {
 			// #ifdef APP
 			const pages = getCurrentPages()
-			const last : any = pages[pages.length - 1]
+			const last = pages[pages.length - 1] as NativeMaskPage | undefined
 			const base = last?.$page ?? last
 			const dialogs = base?.getDialogPages?.()
 			const front = dialogs?.length ? dialogs[dialogs.length - 1] : base
 			if (front === h.page) return false
-			const id = h.page?.__nativePageId
-			return id == null || id === '' || front?.__nativePageId == null || String(front.__nativePageId) !== String(id)
+			const id = nativePageId(h.page)
+			return id == null || nativePageId(front ?? null) !== id
 			// #endif
 			// #ifndef APP
 			return false
 			// #endif
-		}
+		},
+		pageId : () => nativePageId(h.page)
 	}
 }

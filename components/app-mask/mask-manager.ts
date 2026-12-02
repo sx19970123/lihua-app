@@ -7,7 +7,7 @@ import type { MaskStrips } from './mask-platform'
 type Entry = { ctx : MaskContext, strips : MaskStrips }
 const entries : Entry[] = []
 let visible : Entry[] = []
-type Geometry = { page : any, contentTop : number, barTop : number, barBottom : number }
+type Geometry = { page : UniPage | null, contentTop : number, barTop : number, barBottom : number }
 let mounted : Geometry | null = null
 
 function tapRegion(windowStrip : boolean) {
@@ -64,8 +64,7 @@ export function refreshNativeMasks() {
 	}
 	const geometry = { page, contentTop, barTop, barBottom }
 	mounted = geometry
-	const id = page?.__nativePageId
-	showMaskRegions(id == null || id === '' ? null : String(id), contentTop, windowStrips, alpha.top, alpha.bar,
+	showMaskRegions(owner.ctx.platform.pageId(), contentTop, windowStrips, alpha.top, alpha.bar,
 		(windowStrip : boolean) => {
 			if (mounted === geometry) {
 				tapRegion(windowStrip)

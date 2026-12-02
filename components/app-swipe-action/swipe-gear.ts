@@ -6,14 +6,15 @@ import type { SwipeSide } from './swipe-side'
 import type { SwipeContext } from './swipe-context'
 
 export type SwipeGear = {
+	isLocked : () => boolean
 	// 惯性收起停表
 	cancelInertia : () => void
 	// 惯性收起：物理弹簧驱动，初速承接松手末速度
 	closeWithInertia : (velocity : number) => void
 	// 展开到指定实体侧（fixedSign 定 currentX 符号），另一侧彩带 p=0 自然收着
-	openAt : (s : SwipeSide) => void
+	openAt : (s : SwipeSide, notify ?: boolean) => void
 	// 收起本行（互斥登记、程序化 close 传的都是这个函数）
-	closeSelf : () => void
+	closeSelf : (notify ?: boolean) => void
 	// 程序化控制：open('left'|'right')，缺省 right
 	openBy : (openSide ?: string) => void
 	// 行消失动画：业务完成数据准备后调此播收场动画，resolve 于播完（业务在 then 里删数据）
@@ -24,15 +25,15 @@ export const createSwipeGear = (ctx : SwipeContext) : SwipeGear => {
 	// 惯性收起：物理弹簧驱动，初速承接松手末速度
 	const inertiaSpring = createSpringControl()
 	const cancelInertia = () => { inertiaSpring.cancel() }
+	const isLocked = () => ctx.props.loading === true || ctx.removing.value
 
 	const closeWithInertia = (velocity : number) => {
 		cancelInertia()
 		ctx.motion.cancelSpringTween()
-		if (Math.abs(velocity) < 0.3) {
+		if (Math.abs(velocity) < 0.3 || !markOpen(closeSelf, isLocked)) {
 			closeSelf()
 			return
 		}
-		markOpen(ctx.gear.closeSelf)
 		// 全元素同弹簧：content 与两侧彩带共用同一条物理曲线
 		inertiaSpring.run(ctx.currentX, 0, velocity * 1000, (x : number) => {
 			ctx.currentX = x
@@ -45,10 +46,14 @@ export const createSwipeGear = (ctx : SwipeContext) : SwipeGear => {
 	}
 
 	// 展开到指定实体侧（fixedSign 定 currentX 符号），另一侧彩带 p=0 自然收着
-	const openAt = (s : SwipeSide) => {
-		if (ctx.props.loading === true) {
+	const openAt = (s : SwipeSide, notify : boolean = true) => {
+		if (isLocked() || ctx.props.disabled === true || !ctx.actionsReady || s.g.total <= 0) return
+		if (!markOpen(closeSelf, isLocked)) {
+			if (Math.abs(ctx.currentX) > 0.5) closeSelf()
 			return
 		}
+		cancelInertia()
+		if (ctx.confirming.value) ctx.confirm.resetActionState()
 		// 起点归一：拖拽中的原始位移（跨域阻尼/橡皮筋段）折回有效位移，补间不从原始值起跳
 		ctx.currentX = ctx.motion.effOf(ctx.currentX)
 		ctx.crossDamp = -1
@@ -59,12 +64,11 @@ export const createSwipeGear = (ctx : SwipeContext) : SwipeGear => {
 			ctx.confirmIndex.value = -1
 		}
 		ctx.motion.glideTo(-s.fixedSign * s.g.total)
-		markOpen(ctx.gear.closeSelf)
-		ctx.emit('open', s === ctx.sides[SIDE_L] ? 'left' : 'right')
+		if (notify) ctx.emit('open', s === ctx.sides[SIDE_L] ? 'left' : 'right')
 	}
 
-	const closeSelf = () => {
-		if (ctx.props.loading === true) {
+	const closeSelf = (notify : boolean = true) => {
+		if (isLocked()) {
 			return
 		}
 		// 起点归一：拖拽中的原始位移（跨域阻尼/橡皮筋段）折回有效位移，补间不从原始值起跳
@@ -101,7 +105,7 @@ export const createSwipeGear = (ctx : SwipeContext) : SwipeGear => {
 				cs.wBtn(idx, 'transform', `translateX(${cs.fixedSign * toW * e}px)`)
 			})
 			clearOpen(ctx.gear.closeSelf)
-			ctx.emit('close')
+			if (notify) ctx.emit('close')
 			return
 		}
 		ctx.confirm.cancelConfirmTween()
@@ -109,7 +113,7 @@ export const createSwipeGear = (ctx : SwipeContext) : SwipeGear => {
 		ctx.directIndex.value = -1
 		ctx.motion.glideTo(0)
 		clearOpen(ctx.gear.closeSelf)
-		ctx.emit('close')
+		if (notify) ctx.emit('close')
 	}
 
 	// 程序化控制：open('left'|'right')，缺省 right
@@ -129,5 +133,5 @@ export const createSwipeGear = (ctx : SwipeContext) : SwipeGear => {
 			}, 300)
 		})
 	}
-	return { cancelInertia, closeWithInertia, openAt, closeSelf, openBy, remove }
+	return { isLocked, cancelInertia, closeWithInertia, openAt, closeSelf, openBy, remove }
 }

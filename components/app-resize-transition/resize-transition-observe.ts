@@ -1,4 +1,5 @@
 // 高度过渡·变化检测与量测：首次量测、尺寸监听、内容更新后重量、内容自己动高度时按变化量直接跟随；只认最新的结果
+import { readElementRect } from '@/utils/components/measure'
 import type { ResizeTransitionContext } from './resize-transition-context'
 import type { SizeChange, SizeWatch } from './resize-transition-platform'
 
@@ -26,42 +27,41 @@ export const createResizeTransitionObserve = (ctx : ResizeTransitionContext) : R
 	let started = false
 	let tries = 0
 	// 量测在途标志与待量标记：在途时只记一次待量，回来后接着量
-	let measuring = false
+	let requestId = 0
+	let measuring : number | null = null
+	let startTimer : number | null = null
 	let pending = false
 	// 对账定时器；null=没有
 	let reconcileTimer : number | null = null
 
 	// 宽为 0=内容层当前没渲染（如祖先隐藏），这次结果不下发；非有限值不下发
 	const apply = (width : number, height : number) => {
-		if (width > 0 && isFinite(height) && height >= 0) {
+		if (Number.isFinite(width) && width > 0 && Number.isFinite(height) && height >= 0) {
 			ctx.motion.resizeTo(height, true, 0)
 		}
 	}
 
-	// 异步量测内容层；Async 版跨端通吃（小程序端无同步 getBoundingClientRect）
+	// 同一时刻只保留一个在途量测和一个待量请求。
 	const measure = () => {
-		if (measuring) {
+		if (measuring != null) {
 			pending = true
 			return
 		}
 		const el = ctx.contentEl.value
-		if (el == null) {
-			return
-		}
+		if (!started || el == null) return
 		const myEpoch = epoch
-		measuring = true
-		el.getBoundingClientRectAsync().then((rect : any) => {
-			measuring = false
-			if (myEpoch !== epoch || !started) {
-				return
+		const id = ++requestId
+		measuring = id
+		readElementRect(el).then((rect) => {
+			if (measuring !== id) return
+			measuring = null
+			if (!started) return
+			const measureAgain = pending
+			pending = false
+			if (myEpoch === epoch && ctx.contentEl.value === el && rect != null) {
+				apply(rect.width, rect.height)
 			}
-			if (rect != null) {
-				apply(rect.width as number, rect.height as number)
-			}
-			if (pending) {
-				pending = false
-				measure()
-			}
+			if (measureAgain && started) measure()
 		})
 	}
 
@@ -71,18 +71,19 @@ export const createResizeTransitionObserve = (ctx : ResizeTransitionContext) : R
 			return
 		}
 		epoch++
-		pending = false
 		apply(width, height)
 	}
 
 	const start = () => {
 		started = true
+		if (startTimer != null || sizeWatch != null) return
 		const el = ctx.contentEl.value
 		if (el == null) {
 			// 元素引用尚未就绪：稍后重试，停止后不再重试
 			if (tries < START_TRIES) {
 				tries++
-				setTimeout(() => {
+				startTimer = setTimeout(() => {
+					startTimer = null
 					if (started) {
 						start()
 					}
@@ -97,7 +98,13 @@ export const createResizeTransitionObserve = (ctx : ResizeTransitionContext) : R
 	const stop = () => {
 		started = false
 		epoch++
+		measuring = null
 		pending = false
+		tries = 0
+		if (startTimer != null) {
+			clearTimeout(startTimer)
+			startTimer = null
+		}
 		if (reconcileTimer != null) {
 			clearTimeout(reconcileTimer)
 			reconcileTimer = null
@@ -124,6 +131,7 @@ export const createResizeTransitionObserve = (ctx : ResizeTransitionContext) : R
 			measure()
 			return
 		}
+		epoch++
 		if (reconcileTimer != null) {
 			clearTimeout(reconcileTimer)
 		}

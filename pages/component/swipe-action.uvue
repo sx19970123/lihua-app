@@ -17,6 +17,7 @@
 	import AppList from '@/components/app-list/app-list.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import AppSwipeAction from '@/components/app-swipe-action/index.uvue'
+	import type { SwipeAction } from '@/components/app-swipe-action/types'
 
 	// 第 1 行=单删除钮；2-3 行三按钮全带二次确认；4 行双侧演示（左三右一）；均为预生成常量数组
 	const swipeActionsDelete = [
@@ -53,7 +54,7 @@
 		})
 	}
 	// 行 1-3=标星异步/置顶同步（确认链）/删除；行 4=全员异步组——两级 loading 同权演示
-	const onSwipeAction = (action : any, index : number) => {
+	const onSwipeAction = (action : SwipeAction, index : number) => {
 		swipeActionResult.value = action.event
 		const row = demoSwipeRows.value[index]
 		// 异步判定走值比较（行自带标记跟行走，删行不错位）：asyncAll 组全员接假服务，其余仅删除/标星
@@ -71,7 +72,7 @@
 			if (action.event === 'delete') {
 				// loading 不清：须保持 true 至行卸载（冻结现场带进收场动画），filter 后必清
 				swipeRefs.value[index]?.remove()?.then(() => {
-					demoSwipeRows.value = demoSwipeRows.value.filter((r : any) => r.text !== row.text)
+					demoSwipeRows.value = demoSwipeRows.value.filter((r) => r.text !== row.text)
 					swipeLoading.value = false
 				})
 			} else {

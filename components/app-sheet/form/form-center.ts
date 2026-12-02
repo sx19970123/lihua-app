@@ -7,9 +7,10 @@
 // 拖窗口时比读数慢一拍再居中。
 // 不用百分比与负外边距居中、高度不写进类里：iOS 拍平引擎对面板这种父节点高度为 0 的 fixed 元素，纵向百分比会解析成 0，
 // 类里的高度不落（模拟器实测）
-import { CENTER_GAP, MAX_LIFT } from './sheet-form'
+import { CENTER_GAP, MAX_LIFT, positiveRadius } from './sheet-form'
 import type { SheetForm, SheetGeometry, SheetLayoutInput } from './sheet-form'
 import type { SheetWindow } from '../core/sheet-window'
+import type { SheetProps } from '../sheet-context'
 import { STD_RADIUS } from '@/utils/tokens-std'
 
 // 一档卡片的宽高（px）
@@ -35,7 +36,7 @@ const createCenterForm = (name : string, tier : string, size : CenterSize) : She
 		centered : true,
 		peek : false,
 		autoHeight : false,
-		cardWidth : (_props : any) : number => size.width,
+		cardWidth : (_props : SheetProps) : number => size.width,
 		enterCap : true,
 		// 卡片按整个窗口上下居中（页面根之上还有原生导航栏：origin），顶不越过内容区顶（导航栏之下）。
 		// 窗口变矮时卡片可压矮，给底部留白和可选的上提行程让位。
@@ -61,20 +62,19 @@ const createCenterForm = (name : string, tier : string, size : CenterSize) : She
 			}
 		},
 		// 左右：卡片宽度之外的宽度两侧平分；右边显式写 0，盖掉卡片形态留下的边界距
-		style : (win : SheetWindow, _props : any) : any => {
+		style : (win : SheetWindow, _props : SheetProps) => {
 			return { left: px(Math.max(0, Math.round((win.width - size.width) / 2))), right: '0px' }
 		},
 		cls : (_nativeCorner : boolean) : string => {
 			return 'app-sheet-panel-card app-sheet-panel-center app-sheet-panel-center--' + tier
 		},
 		// 四角同半径：传了 radius 用传的，默认取主圆角
-		radii : (_win : SheetWindow, props : any) : { top : number, bottom : number } => {
-			const given = Math.max(0, props.radius ?? 0)
-			const r = given > 0 ? given : STD_RADIUS
+		radii : (_win : SheetWindow, props : SheetProps) : { top : number, bottom : number } => {
+			const r = positiveRadius(props.radius, STD_RADIUS)
 			return { top: r, bottom: r }
 		},
 		// 圆角小，样式表圆角足够，不用原生曲率
-		corner : (_win : SheetWindow, _props : any) : any => {
+		corner : (_win : SheetWindow, _props : SheetProps) => {
 			return null
 		}
 	}

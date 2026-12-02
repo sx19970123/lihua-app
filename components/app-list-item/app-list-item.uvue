@@ -1,9 +1,10 @@
 <template>
 	<view class="app-list-item" :class="(divider ? 'app-list-item-with-line' : '') + (hover && pressSuppressed ? ' app-pressed-none' : '')"
 		:hover-class="hover ? (themeStore.isDark ? 'app-pressed-row-dark' : 'app-pressed-row') : 'none'"
-		:hover-stay-time="100" @touchstart="onTouchStart" @touchmove="onTouchMove" @click="onClick">
-		<view v-if="divider" class="app-list-item-line app-divider-row" :style="{ left: lineLeft }" />
-		<view v-if="hasIcon" class="app-list-item-icon">
+		:hover-stay-time="100" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchEnd" @click="onClick">
+		<view v-if="divider" class="app-list-item-line app-divider-row"
+			:style="icon || slots.icon ? iconLineStyle : lineStyle" />
+		<view v-if="icon || slots.icon" class="app-list-item-icon">
 			<slot name="icon">
 				<uni-icons v-if="(icon ?? '') !== ''" class="app-list-item-icon-glyph" :type="icon" />
 			</slot>
@@ -13,7 +14,7 @@
 				<text v-if="(title ?? '') !== ''" class="app-list-item-title-text">{{ title }}</text>
 			</slot>
 		</view>
-		<view v-if="hasValue" class="app-list-item-value">
+		<view v-if="value || slots.value" class="app-list-item-value">
 			<slot name="value">
 				<text v-if="(value ?? '') !== ''" class="app-list-item-value-text">{{ value }}</text>
 			</slot>
@@ -27,6 +28,8 @@
 <script setup lang="ts">
 	// 通用列表行：icon/title/value/arrow 四槽 + 同名插槽覆盖；分隔线默认开，首行由消费方显式 :divider="false"；按压走 press.scss 行级类
 
+	import { findTouch, touchHasEnded } from '@/utils/components/touch'
+	import { STD_LIST_ICON_GAP, STD_LIST_PAD_X } from '@/utils/tokens-std'
 	import { useThemeStore } from '@/stores/theme'
 
 	const themeStore = useThemeStore()
@@ -46,6 +49,8 @@
 		hover?: boolean
 		// 行顶分隔线；首行或组内单行显式 :divider="false"
 		divider?: boolean
+		// 自定义图标占位较宽时可指定分隔线起点（px）。
+		dividerInset?: number
 	}>(), {
 		hover: true,
 		divider: true
@@ -57,10 +62,12 @@
 
 	const slots = useSlots()
 
-	const hasIcon = computed(() => (props.icon ?? '') !== '' || !!slots.icon)
-	const hasValue = computed(() => (props.value ?? '') !== '' || !!slots.value)
-	// 分隔线左端位置：有图标=图标右缘，无图标=内容左缘
-	const lineLeft = computed(() => hasIcon.value ? '52px' : '16px')
+	const validDividerInset = computed(() => {
+		const inset = props.dividerInset
+		return inset != null && Number.isFinite(inset) && inset >= 0 ? inset : null
+	})
+	const lineStyle = computed(() => ({ left: (validDividerInset.value ?? STD_LIST_PAD_X) + 'px' }))
+	const iconLineStyle = computed(() => ({ left: (validDividerInset.value ?? (STD_LIST_PAD_X + 24 + STD_LIST_ICON_GAP)) + 'px' }))
 
 	const onClick = () => {
 		emit('click')
@@ -70,26 +77,32 @@
 	const pressSuppressed = ref(false)
 	let pressX = 0
 	let pressY = 0
-	let pressJudged = false
-	const onTouchStart = (e : TouchEvent) => {
+	let pressTouchId : number | null = null
+	const onTouchStart = (e : UniTouchEvent) => {
+		if (!props.hover || pressTouchId != null) return
 		pressSuppressed.value = false
-		pressJudged = false
-		const t = e.changedTouches.length > 0 ? e.changedTouches[0] : e.touches[0]
-		if (t != null) {
-			pressX = t.screenX
-			pressY = t.screenY
-		}
+		const t = e.changedTouches[0] ?? e.touches[0]
+		if (t == null) return
+		pressTouchId = t.identifier
+		pressX = t.screenX
+		pressY = t.screenY
 	}
-	const onTouchMove = (e : TouchEvent) => {
-		if (pressJudged) {
-			return
-		}
-		const t = e.changedTouches.length > 0 ? e.changedTouches[0] : e.touches[0]
+	const onTouchMove = (e : UniTouchEvent) => {
+		const id = pressTouchId
+		if (!props.hover || id == null || pressSuppressed.value) return
+		const t = findTouch(e.changedTouches, id) ?? findTouch(e.touches, id)
 		if (t != null && (Math.abs(t.screenX - pressX) > 5 || Math.abs(t.screenY - pressY) > 5)) {
-			pressJudged = true
 			pressSuppressed.value = true
 		}
 	}
+	const onTouchEnd = (e : UniTouchEvent) => {
+		const id = pressTouchId
+		if (id != null && touchHasEnded(e, id)) pressTouchId = null
+	}
+	watch(() => props.hover, () => {
+		pressTouchId = null
+		pressSuppressed.value = false
+	})
 </script>
 
 <style lang="scss">
@@ -110,11 +123,12 @@
 		margin-top: -1px;
 	}
 
-	/* 行顶分隔线：左端位置见 lineLeft，右端贴行内缘；颜色来自分隔线类 */
+	/* 行顶分隔线的右端贴行内缘，左端由图标占位决定。 */
 	.app-list-item-line {
 		position: absolute;
 		top: 0;
-		right: 16px;
+		left: var(--std-list-pad-x);
+		right: var(--std-list-pad-x);
 		height: 1px;
 	}
 

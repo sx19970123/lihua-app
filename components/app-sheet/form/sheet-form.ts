@@ -12,6 +12,10 @@ export const DOWN_RUBBER = 40
 // 卡片顶角的上限（px）：顶角缺省与底角对齐，底角超过它时取它
 export const CARD_TOP_MAX = 32
 
+export const positiveRadius = (radius : number | undefined, fallback : number = 0) : number => {
+	return radius != null && Number.isFinite(radius) && radius > 0 ? radius : fallback
+}
+
 // 居中形态四周留白的阈值（px，取 iPad 日历分享面板压缩时的上下留白）：两侧留白收到它仍放不下宽度才退回手机形态；
 // 下留白收到它就压矮卡片
 export const CENTER_GAP = 32
@@ -50,6 +54,8 @@ export type SheetRadii = { top : number, bottom : number }
 // 原生曲率的形状：面板宽与四角半径（px）
 export type SheetCornerShape = { width : number, top : number, bottom : number }
 
+export type SheetFormStyle = { left : string, right : string }
+
 export type SheetForm = {
 	// 形态名
 	name : string
@@ -68,7 +74,7 @@ export type SheetForm = {
 	// 面板样式里由形态决定的部分：水平定位（左右边距，像素值）。
 	// 宽度不在这里给——居中形态的宽度只写在形态的样式类里，切回贴底形态时才不用把复位值写回去；卡片因此有显式宽度，
 	// 左右定位只挪位置、不改尺寸
-	style : (win : SheetWindow, props : SheetProps) => any
+	style : (win : SheetWindow, props : SheetProps) => SheetFormStyle
 	// 面板显示中的修饰类（接在基类后）；参数=本形态在这个平台上用原生曲率
 	cls : (nativeCorner : boolean) => string
 	// 面板四角的样式表圆角；满宽的贴底形态返回 null

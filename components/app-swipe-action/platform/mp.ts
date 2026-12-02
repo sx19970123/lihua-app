@@ -1,6 +1,6 @@
 // 侧滑平台适配器·MP-微信：v-for 元素 ref 无 .style、无同步量测——响应式 style 载体单通道 + 字符估算 + 触摸兜底；契约见 ../swipe-platform.ts
 import { SIDE_L, estimateWidth } from '../swipe-platform'
-import type { SwipeHandles, SwipePlatform } from '../swipe-platform'
+import type { SwipeButtonStyle, SwipeHandles, SwipePlatform } from '../swipe-platform'
 
 export const createPlatform = (h : SwipeHandles) : SwipePlatform => {
 	// 确认条命中标记：点中置位→根 touchstart 消费让行→touchend/cancel 清位防脏标
@@ -12,7 +12,7 @@ export const createPlatform = (h : SwipeHandles) : SwipePlatform => {
 		}
 	}
 	// 显式属性赋值（不走动态键）
-	const writeBtn = (st : any, prop : string, val : string) => {
+	const writeBtn = (st : SwipeButtonStyle, prop : string, val : string) => {
 		if (prop === 'width') {
 			st.width = val
 		} else if (prop === 'transform') {
@@ -54,17 +54,17 @@ export const createPlatform = (h : SwipeHandles) : SwipePlatform => {
 			confirmBarHit = false
 		},
 		// 载体须预置全部写入键（width/transform），首帧即藏外
-		initBtnStyle : (color : string, sign : number) : any => {
-			const st : any = { width: '', transform: `translateX(${sign * 999}px)` }
+		initBtnStyle : (color : string, sign : number) => {
+			const st : SwipeButtonStyle = { width: '', transform: `translateX(${sign * 999}px)` }
 			if (color !== '') {
 				st.backgroundColor = color
 			}
 			return st
 		},
-		initTextStyle : () : any => {
+		initTextStyle : () => {
 			return { marginLeft: '' }
 		},
-		initContentStyle : () : any => {
+		initContentStyle : () => {
 			return { transform: '' }
 		}
 	}

@@ -15,26 +15,32 @@ export const estimateWidth = (label : string) : number => {
 }
 
 // 核心交给适配器的句柄：元素引用（app/鸿蒙/H5）+ 响应式 style 载体（MP）
+export type SwipeButtonStyle = { width ?: string, transform ?: string, backgroundColor ?: string }
+export type SwipeTextStyle = { marginLeft ?: string }
+export type SwipeContentStyle = { transform ?: string }
+export type SwipeButtonProperty = 'width' | 'transform'
+export type SwipeTextProperty = 'margin-left'
+
 export type SwipeHandles = {
-	contentEl : Ref<any>
-	btnElsL : Ref<any[]>
-	btnElsR : Ref<any[]>
-	textElsL : Ref<any[]>
-	textElsR : Ref<any[]>
-	btnStyleL : Ref<any[]>
-	btnStyleR : Ref<any[]>
-	textStyleL : Ref<any[]>
-	textStyleR : Ref<any[]>
-	contentStyle : Ref<any>
+	contentEl : Ref<UniElement | null>
+	btnElsL : Ref<UniElement[]>
+	btnElsR : Ref<UniElement[]>
+	textElsL : Ref<UniElement[]>
+	textElsR : Ref<UniElement[]>
+	btnStyleL : Ref<SwipeButtonStyle[]>
+	btnStyleR : Ref<SwipeButtonStyle[]>
+	textStyleL : Ref<SwipeTextStyle[]>
+	textStyleR : Ref<SwipeTextStyle[]>
+	contentStyle : Ref<SwipeContentStyle>
 }
 
 export type SwipePlatform = {
 	// 写内容层属性（transform）
-	content : (prop : string, val : string) => void
+	content : (prop : 'transform', val : string) => void
 	// 写彩带属性（width / transform）
-	btn : (side : number, index : number, prop : string, val : string) => void
+	btn : (side : number, index : number, prop : SwipeButtonProperty, val : string) => void
 	// 写彩带文字属性（margin-left）
-	text : (side : number, index : number, prop : string, val : string) => void
+	text : (side : number, index : number, prop : SwipeTextProperty, val : string) => void
 	// 文字宽（按钮量测用）
 	textWidth : (side : number, index : number, label : string) => number
 	// 触摸兜底：点中确认条置标 / 根触摸读并清（true=让行）/ 抬手清位；app 端空实现
@@ -42,7 +48,7 @@ export type SwipePlatform = {
 	takeConfirmBarHit : () => boolean
 	clearConfirmBarHit : () => void
 	// style 载体初始值（模板 :style 首帧）：彩带底色；MP 另带首帧藏外位移（sign=-1 左组 / 1 右组）
-	initBtnStyle : (color : string, sign : number) => any
-	initTextStyle : () => any
-	initContentStyle : () => any
+	initBtnStyle : (color : string, sign : number) => SwipeButtonStyle
+	initTextStyle : () => SwipeTextStyle
+	initContentStyle : () => SwipeContentStyle
 }

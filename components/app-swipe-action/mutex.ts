@@ -1,23 +1,21 @@
-// 侧滑互斥协调（模块级单例，跨组件实例共享）：保证同一时刻只有一行处于开态
-let currentClose : (() => void) | null = null
+// 同一时刻只登记一个展开或拖动中的行。
+type OpenRow = { close : () => void, locked : () => boolean }
+let current : OpenRow | null = null
 
-// 新触摸开始：收起除自己外的已滑开行（自己的重滑由手势 baseX 自然接管）
-export const closeOthers = (self : () => void) => {
-	if (currentClose != null && currentClose !== self) {
-		currentClose()
-	}
+export const closeOthers = (self : () => void) : boolean => {
+	const row = current
+	if (row == null || row.close === self) return true
+	if (row.locked()) return false
+	row.close()
+	return current == null || current.close === self
 }
 
-export const markOpen = (self : () => void) => {
-	// 登记前先收现有持有者：后到者顶掉先到者
-	if (currentClose != null && currentClose !== self) {
-		currentClose()
-	}
-	currentClose = self
+export const markOpen = (self : () => void, locked : () => boolean) : boolean => {
+	if (!closeOthers(self)) return false
+	current = { close: self, locked }
+	return true
 }
 
 export const clearOpen = (self : () => void) => {
-	if (currentClose === self) {
-		currentClose = null
-	}
+	if (current?.close === self) current = null
 }

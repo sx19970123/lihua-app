@@ -1,5 +1,5 @@
 <template>
-	<view class="app-steps-viewport">
+	<view ref="viewportEl" class="app-steps-viewport">
 		<!-- 内容经插槽常驻挂载（状态保留），槽宽由调用方按 1/count 给定 -->
 		<view class="app-steps-track" :style="trackStyle" ref="trackEl">
 			<slot />
@@ -8,31 +8,62 @@
 </template>
 
 <script setup lang="ts">
+	import { useFormFactor } from '@/utils/form-factor'
+	import { observeElementSize, readElementRect } from '@/utils/components/measure'
 	// 通用步进容器：translateX 驱动的横向轨道，current 受控，按钮是唯一驱动方式（无手势翻页）
 	const props = defineProps<{
 		current: number
 		count: number
 	}>()
 
+	const viewportEl = ref<UniElement | null>(null)
 	const trackEl = ref<UniElement | null>(null)
-	const windowWidth = uni.getWindowInfo().windowWidth
-
-	// 轨道 :style：MP 端由此驱动位移；蒸汽端 transform 走 setProperty 直驱，此处只出宽度
-	const trackStyle = computed(() : any => {
+	const formFactor = useFormFactor()
+	const viewportWidth = ref(0)
+	const width = computed(() => viewportWidth.value > 0 ? viewportWidth.value : formFactor.width.value)
+	const count = computed(() => Number.isFinite(props.count) ? Math.max(0, Math.floor(props.count)) : 0)
+	const current = computed(() => Number.isFinite(props.current)
+		? Math.max(0, Math.min(Math.floor(props.current), count.value - 1)) : 0)
+	const transform = computed(() => `translateX(${-(current.value * width.value)}px)`)
+	const trackStyle = computed(() => {
+		const trackWidth = (width.value * count.value) + 'px'
 		// #ifndef APP || WEB
-		return { width: (windowWidth * props.count) + 'px', transform: 'translateX(' + -(props.current * windowWidth) + 'px)' }
+		return { width: trackWidth, transform: transform.value }
 		// #endif
 		// #ifdef APP || WEB
-		return { width: (windowWidth * props.count) + 'px' }
+		return { width: trackWidth }
 		// #endif
 	})
 
-	// 蒸汽端直驱（transition 挂 CSS）
+	let measureId = 0
+	const measure = () => {
+		const element = viewportEl.value
+		const id = ++measureId
+		readElementRect(element).then((rect) => {
+			const w = rect?.width ?? 0
+			if (id === measureId && Number.isFinite(w) && w > 0) viewportWidth.value = w
+		})
+	}
+	watch([viewportEl, formFactor.events], measure, { flush: 'post' })
+
+	let stopObserving : (() => void) | null = null
+	watch(viewportEl, (element) => {
+		stopObserving?.()
+		stopObserving = element == null ? null : observeElementSize(element, () => {
+			if (viewportEl.value === element) measure()
+		})
+	}, { flush: 'post' })
 	// #ifdef APP || WEB
-	watch(() => props.current, (val) => {
-		trackEl.value?.style.setProperty('transform', `translateX(${-(val * windowWidth)}px)`)
-	})
+	watch([trackEl, transform], () => {
+		trackEl.value?.style.setProperty('transform', transform.value)
+	}, { flush: 'post' })
 	// #endif
+
+	onMounted(measure)
+	onUnmounted(() => {
+		measureId++
+		stopObserving?.()
+	})
 </script>
 
 <style lang="scss">

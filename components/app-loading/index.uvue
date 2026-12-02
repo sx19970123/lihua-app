@@ -38,10 +38,11 @@
 		return themeStore.isDark ? STD_EMPHASIS_DARK : STD_EMPHASIS
 	})
 
-	const rootStyle = computed(() : any => ({ width : props.size + 'px', height : props.size + 'px' }))
-	const iconStyle = computed(() : any => ({
-		width : props.size + 'px',
-		height : props.size + 'px',
+	const sizePx = computed(() => (Number.isFinite(props.size) && props.size > 0 ? props.size : 16) + 'px')
+	const rootStyle = computed(() => ({ width : sizePx.value, height : sizePx.value }))
+	const iconStyle = computed(() => ({
+		width : sizePx.value,
+		height : sizePx.value,
 		color : resolvedColor.value,
 		borderColor : resolvedColor.value
 	}))

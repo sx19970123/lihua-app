@@ -26,7 +26,8 @@
 	const slots = useSlots()
 	const label = computed((): string => {
 		if (props.value <= 0 || !Number.isFinite(props.value)) return ''
-		return props.value > props.max ? props.max + '+' : String(props.value)
+		const max = Number.isFinite(props.max) && props.max >= 0 ? Math.floor(props.max) : 99
+		return props.value > max ? max + '+' : String(props.value)
 	})
 </script>
 

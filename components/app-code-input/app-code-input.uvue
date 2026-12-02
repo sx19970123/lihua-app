@@ -1,9 +1,8 @@
 <template>
 	<view class="app-code-input">
 		<view class="app-code-input-cells" :style="rowStyle">
-			<view v-for="index in length" :key="index" class="app-code-input-cell" :class="{
+			<view v-for="index in codeLength" :key="index" class="app-code-input-cell" :style="index === 1 ? firstCellStyle : cellStyle" :class="{
 				'app-code-input-cell-underline': variant === 'underline',
-				'app-code-input-cell-gap': index > 1,
 				'app-code-input-cell-active': focused && index === activeCell
 			}">
 				<template v-if="index <= code.length">
@@ -12,8 +11,8 @@
 				</template>
 			</view>
 			<!-- 单个原生输入覆盖整行，保留系统的点击聚焦、粘贴和退格。 -->
-			<input class="app-code-input-control" type="number" :password="masked" :value="code"
-				:maxlength="length" @input="onInput" @focus="focused = true" @blur="focused = false" />
+			<input class="app-code-input-control" type="number" :password="masked" :value="nativeValue"
+				:maxlength="-1" @input="onInput" @focus="onFocus" @blur="focused = false" />
 		</view>
 	</view>
 </template>
@@ -35,24 +34,45 @@
 		(e: 'complete', value: string): void
 	}>()
 
-	// 宽度按 44px 方格和 4px 格间距计算，窄容器内由 flex 等分。
-	const rowStyle = computed(() => ({ maxWidth: (props.length * 44 + (props.length - 1) * 4) + 'px' }))
+	const CELL_SIZE = 44
+	const CELL_GAP = 4
+	const codeLength = computed(() => props.length === 4 || props.length === 8 ? props.length : 6)
+	const rowStyle = computed(() => ({ maxWidth: (codeLength.value * CELL_SIZE + (codeLength.value - 1) * CELL_GAP) + 'px' }))
+	const firstCellStyle = { height: CELL_SIZE + 'px' }
+	const cellStyle = { height: CELL_SIZE + 'px', marginLeft: CELL_GAP + 'px' }
 	const focused = ref(false)
+	const caret = ref<number | null>(null)
 
-	const normalize = (value: string): string => value.replace(/[^0-9]/g, '').slice(0, props.length)
+	const normalize = (value: string): string => value.replace(/[^0-9]/g, '').slice(0, codeLength.value)
 	const code = computed((): string => normalize(props.modelValue))
-	const activeCell = computed((): number => Math.min(code.value.length + 1, props.length))
+	const nativeValue = ref(code.value)
+	const activeCell = computed((): number => Math.min((caret.value ?? code.value.length) + 1, codeLength.value))
+	watch(code, (value) => {
+		nativeValue.value = value
+		if (caret.value != null) caret.value = Math.min(caret.value, value.length)
+	})
 
-	const onInput = (event: InputEvent): string => {
-		const next = normalize(event.detail.value)
+	let revision = 0
+	const onFocus = () => {
+		focused.value = true
+		caret.value = null
+	}
+	const onInput = (event: UniInputEvent): string => {
+		const id = ++revision
+		const raw = event.detail.value
+		const next = normalize(raw)
+		const cursor = event.detail.cursor
+		caret.value = Number.isFinite(cursor) && cursor >= 0 ? normalize(raw.slice(0, cursor)).length : next.length
+		nativeValue.value = raw
 		if (next !== code.value) {
 			emit('update:modelValue', next)
-			if (next.length === props.length) {
-				emit('complete', next)
-			}
+			if (next.length === codeLength.value) emit('complete', next)
 		}
+		// 回写归一后的受控值，即使去除非法字符后 modelValue 没变。
+		nextTick(() => { if (id === revision) nativeValue.value = code.value })
 		return next
 	}
+	onUnmounted(() => { revision++ })
 </script>
 
 <style>
@@ -69,7 +89,6 @@
 
 	.app-code-input-cell {
 		flex: 1;
-		height: 44px;
 		align-items: center;
 		justify-content: center;
 		background-color: var(--std-input-bg);
@@ -84,10 +103,6 @@
 		border-right-width: 0;
 		border-bottom-width: 2px;
 		border-radius: 0;
-	}
-
-	.app-code-input-cell-gap {
-		margin-left: var(--std-gap-xs);
 	}
 
 	.app-code-input-cell-active {

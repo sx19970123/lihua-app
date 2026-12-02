@@ -26,8 +26,6 @@
 	import { createPlatform } from './platform/app'
 	// #endif
 	import { createResizeTransitionContext, RESIZE_TRANSITION_NOTIFY } from './resize-transition-context'
-	import { createResizeTransitionMotion } from './resize-transition-motion'
-	import { createResizeTransitionObserve } from './resize-transition-observe'
 
 	const props = defineProps<{
 		// 由 JS 驱动高度，让外层可以在同一帧跟随。
@@ -41,10 +39,7 @@
 	}>()
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
-	const ctx = createResizeTransitionContext(emit, () => props.syncFrames === true)
-	ctx.platform = createPlatform(ctx)
-	ctx.observe = createResizeTransitionObserve(ctx)
-	ctx.motion = createResizeTransitionMotion(ctx)
+	const ctx = createResizeTransitionContext(emit, () => props.syncFrames === true, createPlatform)
 
 	// 模板绑定：只别名模板要用的
 	const { boxEl, contentEl } = ctx

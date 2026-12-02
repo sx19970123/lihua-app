@@ -38,7 +38,11 @@ export const createSheetStack = (edgeOffset : () => number) => {
 		top.dismiss()
 		return true
 	}
-	return { entries, edgeOffset, maskProgress, add, remove, dismissTop }
+	const onBack = () : boolean => {
+		const top = entries.value[entries.value.length - 1]
+		return top != null && top.overlay() && dismissTop()
+	}
+	return { entries, edgeOffset, maskProgress, add, remove, dismissTop, onBack }
 }
 
 export type SheetStack = ReturnType<typeof createSheetStack>

@@ -7,6 +7,9 @@
 </template>
 
 <script setup lang="ts">
+	import { SPACE_ITEM_MARGINS_KEY } from './space-context'
+	import type { SpaceItemMargins } from './space-context'
+
 	type GlassInsets = {
 		top?: number
 		right?: number
@@ -34,15 +37,17 @@
 		glassInteractive: false
 	})
 
+	const insetPx = (value: number | undefined, fallback: number) =>
+		value != null && Number.isFinite(value) ? Math.max(0, value) : fallback
 	const glassPadding = computed(() => {
 		if (!props.glassInteractive) {
 			return ''
 		}
 		const insets = props.glassInsets
-		const top = insets?.top ?? 8
-		const right = insets?.right ?? 0
-		const bottom = insets?.bottom ?? 8
-		const left = insets?.left ?? 0
+		const top = insetPx(insets?.top, 8)
+		const right = insetPx(insets?.right, 0)
+		const bottom = insetPx(insets?.bottom, 8)
+		const left = insetPx(insets?.left, 0)
 		return `padding: ${top}px ${right}px ${bottom}px ${left}px`
 	})
 
@@ -54,13 +59,13 @@
 	])
 	// 每个子项分担一半间距，布局层抵消最外侧的半间距。
 	const gapSizes = { none: 0, xs: 4, sm: 8, md: 12, lg: 16, xl: 20 }
-	const halfGap = computed(() => gapSizes[props.gap] / 2)
+	const halfGap = computed(() => (gapSizes[props.gap] ?? gapSizes.sm) / 2)
 	const horizontalGap = computed(() => props.direction === 'horizontal' ? halfGap.value : 0)
 	const verticalGap = computed(() => props.direction === 'vertical' || props.wrap ? halfGap.value : 0)
-	const itemMargins = computed(() => `margin: ${verticalGap.value}px ${horizontalGap.value}px`)
+	const itemMargins : SpaceItemMargins = computed(() => `margin: ${verticalGap.value}px ${horizontalGap.value}px`)
 	const layoutMargins = computed(() => `margin: ${-verticalGap.value}px ${-horizontalGap.value}px`)
 
-	provide('app-space-item-margins', itemMargins)
+	provide(SPACE_ITEM_MARGINS_KEY, itemMargins)
 
 </script>
 

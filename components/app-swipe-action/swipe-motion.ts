@@ -109,7 +109,10 @@ export const createSwipeMotion = (ctx : SwipeContext) : SwipeMotion => {
 
 	const springReturn = () => {
 		cancelSpringTween()
-		markOpen(ctx.gear.closeSelf)
+		if (!markOpen(ctx.gear.closeSelf, ctx.gear.isLocked)) {
+			ctx.gear.closeSelf()
+			return
+		}
 		// 发生侧=超界侧（currentX 符号）；起点=视觉 over（rubber 饱和后）
 		const s = ctx.currentX < 0 ? ctx.sides[SIDE_R] : ctx.sides[SIDE_L]
 		const g = s.g
@@ -158,6 +161,7 @@ export const createSwipeMotion = (ctx : SwipeContext) : SwipeMotion => {
 
 	// 行运动补间（开/收共用）：从当前 currentX 到目标 300ms easeOut
 	const glideTo = (target : number) => {
+		springCtl.cancel()
 		const fromX = ctx.currentX
 		if (Math.abs(target - fromX) < 0.5) {
 			ctx.currentX = target

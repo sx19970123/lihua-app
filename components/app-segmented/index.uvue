@@ -1,6 +1,6 @@
 <template>
 	<view class="app-segmented" :class="rootCls" @touchstart="onTouchStart" @touchmove="onTouchMove"
-		@touchend="onTouchEnd" @touchcancel="onTouchEnd">
+		@touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<segmented-track :active="trackGlassActive" :interactive="trackInteractiveActive" :round="isRound"
 			:tint-color="resolvedGlass.tintColor ?? STD_GLASS_TINT">
 			<view ref="groupEl" class="app-segmented-group">
@@ -17,7 +17,7 @@
 					<view v-for="(opt, i) in items" :key="opt.value" class="app-segmented-item" :class="itemCls"
 						:style="cellStyle" @touchstart="onItemTouchStart(i)" @click="onItemTap(i)">
 						<!-- 图标槽：icon 字段兜底，或 #icon 插槽按段自定义 -->
-						<view v-if="hasIcon" class="app-segmented-icon" :class="iconCls">
+						<view v-if="hasIcon || slots.icon" class="app-segmented-icon" :class="iconCls">
 							<slot name="icon" :item="opt" :index="i" :selected="index === i">
 								<uni-icons v-if="opt.icon !== ''" class="app-segmented-icon-glyph" :class="glyphCls[i]"
 									:type="opt.icon" />
@@ -38,16 +38,13 @@
 
 	import { STD_GLASS_TINT, STD_SEGMENTED_THUMB_GLASS_TINT, STD_SEGMENTED_THUMB_GLASS_TINT_DARK } from '@/utils/tokens-std'
 	import SegmentedTrack from './segmented-track.uvue'
+	import { observeElementSize } from '@/utils/components/measure'
+	import { useFormFactor } from '@/utils/form-factor'
 	import { resolveGlassOptions } from '@/utils/components/glass'
 	import type { SegmentedGlassOptions } from './glass'
 	import { useThemeStore } from '@/stores/theme'
-	import type { SegItem, SegmentedOption } from './segmented-context'
+	import type { SegItem, SegmentedOption } from './types'
 	import { createSegmentedContext } from './segmented-context'
-	import { createSegmentedGesture } from './segmented-gesture'
-	import { createSegmentedLayout } from './segmented-layout'
-	import { createSegmentedMotion } from './segmented-motion'
-	import { createSegmentedSelection } from './segmented-selection'
-	import { createSegmentedTap } from './segmented-tap'
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
 	const props = withDefaults(defineProps<{
@@ -89,12 +86,7 @@
 	const slots = useSlots()
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
-	const ctx = createSegmentedContext(props, emit, slots, owner)
-	ctx.selection = createSegmentedSelection(ctx)
-	ctx.layout = createSegmentedLayout(ctx)
-	ctx.motion = createSegmentedMotion(ctx)
-	ctx.gesture = createSegmentedGesture(ctx)
-	ctx.tap = createSegmentedTap(ctx)
+	const ctx = createSegmentedContext(props, emit, owner)
 	themeStore.init()
 
 	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
@@ -114,27 +106,35 @@
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { items, index, isRound, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon, pointerCls, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
-	const { onTouchStart, onTouchMove, onTouchEnd } = ctx.gesture
+	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
 	const { onItemTouchStart, onItemTap } = ctx.tap
 
-	// 外部值变化 → 滑块跟进（拖动中不抢）
-	watch(() => props.modelValue, (v : string | null) => {
-		if (ctx.dragTouchId != null) {
-			return
-		}
-		const idx = ctx.selection.indexOfValue(v ?? '')
-		if (idx >= 0 && idx !== ctx.index.value) {
-			ctx.motion.commit(idx)
-		}
-	})
+	const selectedIndex = () => {
+		const index = ctx.selection.indexOfValue(props.modelValue)
+		return index >= 0 ? index : ctx.items.value.findIndex(item => !item.disabled)
+	}
 
-	// 选项/尺寸/宽度模式变化 → 重排后重量测重就位（就位不弹簧）
+	// 父级更新受控值时接管，取消当前手势且不回发事件。
+	watch(() => props.modelValue, () => {
+		const idx = selectedIndex()
+		if (ctx.dragTouchId == null && idx === ctx.index.value) return
+		onTouchCancel(undefined, false)
+		ctx.motion.commit(idx, 0, false)
+	})
+	watch(ctx.isDisabledAll, (disabled) => { if (disabled) onTouchCancel() })
+
+	let layoutRevision = 0
 	const resettle = () => {
+		const revision = ++layoutRevision
+		ctx.layout.invalidate()
+		onTouchCancel(undefined, false)
+		ctx.springCtl.cancel()
+		ctx.animX.value = null
+		ctx.index.value = selectedIndex()
+		ctx.segW.value = 0
+		ctx.groupLeft = null
 		nextTick(() => {
-			ctx.springCtl.cancel()
-			ctx.dragX.value = null
-			ctx.animX.value = null
-			ctx.index.value = Math.max(0, ctx.selection.indexOfValue(props.modelValue ?? ''))
+			if (revision !== layoutRevision) return
 			if (ctx.isBlock.value) {
 				ctx.cellW.value = 0
 				ctx.layout.measure()
@@ -143,16 +143,22 @@
 			}
 		})
 	}
-	watch(() => props.options, resettle)
-	watch(() => props.size, resettle)
-	watch(() => props.block, resettle)
-	watch(trackGlassActive, resettle)
+	watch([ctx.items, () => props.size, () => props.block, trackGlassActive], resettle)
+	const formFactor = useFormFactor()
+	watch(formFactor.events, ctx.layout.measure, { flush: 'post' })
+	let stopObserving : (() => void) | null = null
+	watch(groupEl, (element) => {
+		stopObserving?.()
+		stopObserving = element == null ? null : observeElementSize(element, () => {
+			if (groupEl.value === element) ctx.layout.measure()
+		})
+	}, { flush: 'post' })
 
-	onMounted(() => {
-		resettle()
-	})
-
+	onMounted(resettle)
 	onUnmounted(() => {
+		layoutRevision++
+		stopObserving?.()
+		ctx.layout.invalidate()
 		ctx.springCtl.cancel()
 	})
 </script>

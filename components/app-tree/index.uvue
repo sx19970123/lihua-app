@@ -7,7 +7,7 @@
 		</view>
 		<scroll-view class="app-tree-scroll" :style="{height: scrollHeight + 'px'}">
 			<!-- 节点全量常驻：过滤/收起只切 class，元素不销毁；缩进按层级内联 -->
-			<view v-for="state in allStates" :key="state.item.key" :class="state.nodeCls"
+			<view v-for="state in allStates" :key="state.key" :class="state.nodeCls"
 				:style="{paddingLeft: (state.level * 20) + 'px'}">
 				<view :class="state.hitCls"
 					:hover-class="readonly ? 'none' : (themeStore.isDark ? 'app-pressed-row-dark' : 'app-pressed-row')"
@@ -43,10 +43,8 @@
 	import { RESIZE_TRANSITION_NOTIFY } from '@/components/app-resize-transition/resize-transition-context'
 	import { useThemeStore } from '@/stores/theme'
 	import { createTreeContext } from './tree-context'
-	import type { TreeItem, TreeState } from './tree-context'
-	import { createTreeBake } from './tree-bake'
-	import { createTreeFilter } from './tree-filter'
-	import { createTreeModel } from './tree-model'
+	import type { TreeState } from './tree-context'
+	import type { TreeItem } from './types'
 
 	const props = defineProps<{
 		data: TreeItem[]
@@ -76,18 +74,7 @@
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
 	const ctx = createTreeContext(props, emit)
-	ctx.model = createTreeModel(ctx)
-	ctx.filter = createTreeFilter(ctx)
-	// 数据先到，烘焙模块创建时首跑才有行可烘
-	watch(() => props.data, (val) => {
-		const states : TreeState[] = []
-		ctx.model.buildStates(val, 0, states)
-		ctx.allStates.value = states
-		if (props.defaultExpandAll) {
-			ctx.expandedKeys.value = ctx.model.collectParentKeys(val)
-		}
-	}, { immediate: true })
-	ctx.bake = createTreeBake(ctx)
+
 
 	// 外层包着 app-resize-transition 时，滚动区高度的每次变化都报给它；没有外层时注入值为 null
 	const notifyResize = inject(RESIZE_TRANSITION_NOTIFY, null) as ((delta : number, duration : number) => void) | null
@@ -102,10 +89,11 @@
 
 	// 容器行数跟随可见行数：收起方向在渲染提交后起步、与行的收起动画同时长补间，展开方向立即到位；
 	// 行的动画类何时切回稳态类由烘焙模块自行安排（见 tree-bake）
+	let active = true
 	watch(ctx.bake.visibleCount, (rows) => {
 		if (rows < ctx.bake.containerRows.value) {
 			nextTick(() => {
-				ctx.bake.tweenRows(ctx.bake.visibleCount.value)
+				if (active) ctx.bake.tweenRows(ctx.bake.visibleCount.value)
 			})
 		} else {
 			ctx.bake.setRowsNow(rows)
@@ -113,6 +101,7 @@
 	})
 
 	onUnmounted(() => {
+		active = false
 		ctx.bake.stopTween()
 		ctx.bake.cancelRebake()
 	})

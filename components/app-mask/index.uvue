@@ -16,10 +16,9 @@
 	// #ifndef MP-WEIXIN
 	import { createPlatform } from './platform/app'
 	// #endif
+	import type { AppMaskExpose } from './types'
 	import { createMaskContext } from './mask-context'
-	import { createMaskMotion } from './mask-motion'
 	import { refreshNativeMasks } from './mask-manager'
-	import { createMaskNative } from './mask-native'
 	import { useFormFactor } from '@/utils/form-factor'
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
@@ -39,21 +38,18 @@
 	}>()
 
 	// 宿主页：原生条带的几何与 tabBar 避让取自其内容区位置
-	let page : any = null
+	let page : UniPage | null = null
 	// #ifdef APP
-	page = getCurrentInstance()?.proxy?.$page
+	page = getCurrentInstance()?.proxy?.$page ?? null
 	// #endif
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
-	const ctx = createMaskContext(props, emit, page)
-	ctx.platform = createPlatform(ctx)
-	ctx.native = createMaskNative(ctx)
-	ctx.motion = createMaskMotion(ctx)
+	const ctx = createMaskContext(props, emit, page, createPlatform)
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { shown, rootEl } = ctx
 	const { carrierStyle } = ctx.platform
-	const { setProgress } = ctx.motion
+	const setProgress : AppMaskExpose['setProgress'] = ctx.motion.setProgress
 
 	// 不盖 tabBar 时挂修饰类（仅 Web 有定义：底边上移一个 tabBar 高度；iOS 悬浮 tabBar 由 syncBottom 抬底边）
 	const rootCls = computed<string>(() => props.coverTabBar ? '' : 'app-mask-uncover-tabbar')
@@ -88,7 +84,7 @@
 	})
 
 	// 页面内层随显示才创建：创建后补写当前进度与底边（挂原生层那一刻元素可能还不存在）
-	watch(rootEl, (el : any) => {
+	watch(rootEl, (el) => {
 		if (el != null) {
 			ctx.platform.write(ctx.progress)
 			ctx.platform.syncBottom()

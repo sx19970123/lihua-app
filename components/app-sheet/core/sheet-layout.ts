@@ -1,5 +1,4 @@
 // 几何编排：量窗口、问当前形态要几何、跟踪内容自然高度；不含任何形态细节
-import { shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import type { SheetContext } from '../sheet-context'
 import { createSheetWindow } from './sheet-window'
@@ -21,7 +20,7 @@ export type SheetLayout = {
 }
 
 export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
-	const win = shallowRef<SheetWindow | null>(null)
+	const win = ctx.win
 	const reader = createSheetWindow(ctx)
 	let naturalH = -1
 	let yClosedValue = 1

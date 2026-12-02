@@ -19,7 +19,7 @@
 					'app-input-control-sm': size === 'small',
 					'app-input-control-lg': size === 'large'
 				}" :value="modelValue"
-					:password="password && !showPassword" :placeholder="placeholder" :disabled="disabled"
+					:password="password && !showPassword" :placeholder="placeholder" :disabled="disabled || readonly"
 					:maxlength="maxlength ?? -1" placeholder-class="app-input-placeholder" @input="onInput"
 					@focus="onFocus" @blur="onBlur" />
 				<view v-if="clearable && !disabled && !readonly && modelValue" class="app-input-tool" @click="onClear">
@@ -76,7 +76,7 @@ const props = defineProps<{
 	size?: 'small' | 'default' | 'large'
 	// 禁用（透传内置 input，含置灰样式）
 	disabled?: boolean
-	// 只读：pointer-events none 实现只读（内置 input 无 readonly）
+	// 阻止键盘、指针和原生输入事件的值更新
 	readonly?: boolean
 	// 最大输入长度（透传内置 input）
 	maxlength?: number
@@ -102,18 +102,22 @@ const glassTint = computed(() => resolvedGlass.value.tintColor ?? STD_GLASS_TINT
 
 // 密码明文切换（默认隐藏）
 const showPassword = ref<boolean>(false)
+watch(() => props.password, (password) => { if (!password) showPassword.value = false })
 
 // maxlength 有效值（>0 才启用 count）
 const validMaxlength = computed(() => props.maxlength !== undefined && props.maxlength > 0)
 
 // 显式卡片高度：对象语法 style 绑定
-const cardStyle = computed(() : any => props.height !== undefined ? { height: props.height + 'px' } : {})
+const cardStyle = computed(() => {
+	const height = props.height
+	return height != null && Number.isFinite(height) && height > 0 ? { height: height + 'px' } : {}
+})
 
 // 强度等级：0 未达弱 / 1 弱 / 2 中 / 3 强（阈值见 helpers/password-strength）
 const strengthLevel = computed(() : number => getPasswordStrength(props.modelValue))
 
-const onInput = (e: InputEvent) => {
-	emit('update:modelValue', e.detail.value)
+const onInput = (e: UniInputEvent) => {
+	if (!props.disabled && !props.readonly) emit('update:modelValue', e.detail.value)
 }
 
 const onFocus = () => {
@@ -125,11 +129,11 @@ const onBlur = () => {
 }
 
 const onClear = () => {
-	emit('update:modelValue', '')
+	if (!props.disabled && !props.readonly) emit('update:modelValue', '')
 }
 
 const togglePassword = () => {
-	showPassword.value = !showPassword.value
+	if (props.password && !props.disabled) showPassword.value = !showPassword.value
 }
 </script>
 

@@ -1,6 +1,6 @@
 <template>
-		<view class="app-swipe-action" :class="removing ? 'app-swipe-action-removing' : ''"
-			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchEnd">
+	<view class="app-swipe-action" :class="removing ? 'app-swipe-action-removing' : ''"
+		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- 行底分隔线（消费方内层行须 :divider="false"） -->
 		<view v-if="divider" class="app-swipe-line app-divider-row" />
 		<!-- 裁切层（上探 1px 的按钮容器）：裁掉初始藏行外的按钮组，并盖住上一行底线 -->
@@ -9,7 +9,7 @@
 			<!-- 左组：锚行左缘，数组序=远端→贴内容 -->
 			<!-- 元素 ref 仅 app/鸿蒙/H5 使用；属性级无条件编译，按钮组按平台分两份（只差 ref） -->
 			<!-- #ifndef MP-WEIXIN -->
-			<view v-for="(action, index) in leftList" :key="action.event" ref="btnElsL" class="app-swipe-btn app-swipe-btn--left"
+			<view v-for="(action, index) in leftList" :key="index" ref="btnElsL" class="app-swipe-btn app-swipe-btn--left"
 					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleL[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_L, index)" @click="onActionClick(action, SIDE_L, index)">
@@ -19,7 +19,7 @@
 				<text ref="textElsL" class="app-swipe-btn-text" :style="textStyleL[index]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
 			<!-- 右组（恒宽叠塔）：锚行右缘藏行右外 -->
-			<view v-for="(action, index) in rightList" :key="action.event" ref="btnElsR" class="app-swipe-btn"
+			<view v-for="(action, index) in rightList" :key="index" ref="btnElsR" class="app-swipe-btn"
 					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleR[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_R, index)" @click="onActionClick(action, SIDE_R, index)">
@@ -81,14 +81,8 @@
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { clearOpen } from './mutex'
 	import { SIDE_L, SIDE_R, estimateWidth } from './swipe-platform'
-	import { createSwipeCarrier } from './swipe-carrier'
-	import { createSwipeConfirm } from './swipe-confirm'
 	import { createSwipeContext } from './swipe-context'
-	import { createSwipeGear } from './swipe-gear'
-	import { createSwipeGesture } from './swipe-gesture'
-	import { createSwipeMotion } from './swipe-motion'
-	import { createSwipeSides } from './swipe-side'
-	import type { SwipeAction } from './swipe-context'
+	import type { SwipeAction } from './types'
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
 	const props = withDefaults(defineProps<{
@@ -106,29 +100,20 @@
 	})
 
 	const emit = defineEmits<{
-		// 按钮最终确认（唯一业务回调）：非 confirm 型点击即回传；confirm 型在行消失动画
-		// 播完后回传（业务此时清数据动画不被截断）——回传整个按钮 item（event+data 均可读）
+		// 直点按钮或二次确认后回传动作。需要删除行时，等待 remove() 结束后再移除数据。
 		(e : 'action', action : SwipeAction) : void
-		// 展开完成（side='left'|'right'，含程序化 open）
+		// 开始向指定方向展开（含程序化 open）
 		(e : 'open', side : string) : void
-		// 收起完成（含互斥/程序化 close）
+		// 普通收起在动画开始时回传，手势惯性收起在落位后回传
 		(e : 'close') : void
 	}>()
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
-	const ctx = createSwipeContext(props, emit)
-	ctx.platform = createPlatform(ctx)
-	ctx.carrier = createSwipeCarrier(ctx)
-	ctx.carrier.syncCarriers()
-	ctx.sides = createSwipeSides(ctx)
-	ctx.motion = createSwipeMotion(ctx)
-	ctx.confirm = createSwipeConfirm(ctx)
-	ctx.gesture = createSwipeGesture(ctx)
-	ctx.gear = createSwipeGear(ctx)
+	const ctx = createSwipeContext(props, emit, createPlatform)
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { removing, leftList, rightList, btnStyleL, btnStyleR, textStyleL, textStyleR, contentStyle, contentEl, btnElsL, textElsL, btnElsR, textElsR, spinnerAtL, spinnerAtR, spinnerStyle, confirmSide, confirmIndex, confirmLabel } = ctx
-	const { onBtnTouchStart, onTouchStart, onTouchMove, onTouchEnd } = ctx.gesture
+	const { onBtnTouchStart, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
 	const { onActionClick } = ctx.confirm
 
 	// loading 抵达冻结现场：spinner+文字整组归心（彩带宽/item 位不动）；loading 撤离仍未删行则自动收起
@@ -142,6 +127,7 @@
 			}
 			return
 		}
+		onTouchCancel()
 		let s = ctx.sides[SIDE_R]
 		let idx = -1
 		let fromM = 0
@@ -169,34 +155,54 @@
 		})
 	})
 
-	// ---------- 量测与生命周期 ----------
-	onMounted(() => {
-		// 双侧各自量测+静态锁定+初始全藏行外（单侧组 total=0 自然跳过）
-		for (let s = 0; s < 2; s++) {
-			const labels = (s === SIDE_L ? leftList.value : rightList.value).map((a : SwipeAction) => a.text)
-			ctx.sides[s].measure(labels)
-			ctx.sides[s].driveAt(0)
+	// 按位置复用 App/Web 的纯样式按钮，保持 ref 槽位顺序。
+	const measureActions = () => {
+		for (let side = 0; side < 2; side++) {
+			const labels = (side === SIDE_L ? leftList.value : rightList.value).map((action : SwipeAction) => action.text)
+			ctx.sides[side].measure(labels)
+			ctx.sides[side].driveAt(0)
 		}
+	}
+	let actionRevision = 0
+	onMounted(() => {
+		measureActions()
+		ctx.actionsReady = true
 	})
-
-	// actions 动态变化兜底：掐断补间→载体重建→新按钮渲染后重量测并按当前档位重驱动
-	watch(() => props.actions, () => {
+	watch(() => props.disabled, (disabled) => {
+		if (!disabled) return
+		if (ctx.dragTouchId != null) onTouchCancel()
+		else if (ctx.currentX !== 0 || ctx.confirming.value) ctx.gear.closeSelf()
+	})
+	watch(() => props.actions.map((action : SwipeAction) => ({
+		action, event: action.event, text: action.text, color: action.color, type: action.type, side: action.side,
+		confirm: action.confirm, confirmText: action.confirmText, data: action.data
+	})), () => {
+		if (ctx.removing.value) return
+		const revision = ++actionRevision
+		const resetPosition = ctx.confirming.value || ctx.directBusy.value || ctx.dragTouchId != null
+		ctx.actionsReady = false
+		ctx.dragTouchId = null
+		ctx.crossDamp = -1
 		ctx.motion.cancelSpringTween()
-		ctx.confirm.cancelConfirmTween()
+		ctx.gear.cancelInertia()
+		ctx.confirm.resetActionState()
 		ctx.carrier.syncCarriers()
+		if (resetPosition) ctx.currentX = 0
 		nextTick(() => {
-			for (let s = 0; s < 2; s++) {
-				const labels = (s === SIDE_L ? leftList.value : rightList.value).map((a : SwipeAction) => a.text)
-				ctx.sides[s].measure(labels)
-				ctx.sides[s].driveAt(0)
-			}
-			ctx.motion.drive(ctx.motion.clamp(ctx.currentX, -ctx.sides[SIDE_R].g.total, ctx.sides[SIDE_L].g.total))
+			if (revision !== actionRevision || ctx.removing.value) return
+			measureActions()
+			ctx.currentX = ctx.motion.clamp(ctx.currentX, -ctx.sides[SIDE_R].g.total, ctx.sides[SIDE_L].g.total)
+			ctx.motion.drive(ctx.currentX)
+			if (ctx.currentX === 0) clearOpen(ctx.gear.closeSelf)
+			ctx.actionsReady = true
 		})
 	})
 
-	defineExpose({ open : ctx.gear.openBy, close : ctx.gear.closeSelf, remove : ctx.gear.remove })
+	defineExpose({ open : ctx.gear.openBy, close : () => ctx.gear.closeSelf(), remove : ctx.gear.remove })
 
 	onUnmounted(() => {
+		actionRevision++
+		ctx.actionsReady = false
 		// 卸载掐断补间（死引用防线最后一环——v-for 行销毁、页面返回等全部路径）
 		ctx.motion.cancelSpringTween()
 		ctx.gear.cancelInertia()

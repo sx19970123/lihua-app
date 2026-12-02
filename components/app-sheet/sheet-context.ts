@@ -1,12 +1,13 @@
 // 抽屉各职责模块共用的上下文：属性与事件、响应式状态、宿主实例，以及跨模块读写的普通状态。
 // 模块之间不互相引用，一律经 ctx 读写；几何、内容、运动、手势、写层、曲率在 createSheetContext 里装配
-import { computed, inject, ref } from 'vue'
-import type { ComputedRef, Ref } from 'vue'
+import { computed, inject, ref, shallowRef } from 'vue'
+import type { ComponentPublicInstance, ComputedRef, Ref } from 'vue'
 import type { SheetForm } from './form/sheet-form'
 import { MAX_LIFT } from './form/sheet-form'
 import { phoneFormOf, resolveForm } from './form/sheet-forms'
 import { getUUID } from '@/utils/uuid'
 import type { FormFactorState } from '@/utils/form-factor'
+import type { AppMaskExpose } from '@/components/app-mask/types'
 import type { SheetWindow } from './core/sheet-window'
 import { createSheetLayout } from './core/sheet-layout'
 import { createSheetContent } from './core/sheet-content'
@@ -33,6 +34,7 @@ import { hasNativeCorner } from '@/uni_modules/lihua-corner'
 
 export type SheetProps = {
 	visible?: boolean
+	overlay?: boolean
 	closable?: boolean
 	draggable?: boolean
 	closeOnContentDrag?: boolean
@@ -69,8 +71,8 @@ export type SheetContext = {
 	props : SheetProps
 	emit : SheetEmit
 	// 宿主页（App 端用于取内容区几何与安全区）与组件实例（量测用）
-	page : any
-	owner : any
+	page : UniPage | null
+	owner : ComponentPublicInstance | null | undefined
 	// 形态感知：宽窗口与平板判定、窗口宽高
 	formFactor : FormFactorState
 	// ---- 响应式状态 ----
@@ -92,7 +94,7 @@ export type SheetContext = {
 	// 当前形态在这个平台上用原生圆角；false 的端或形态按样式表圆角裁切
 	usesNative : ComputedRef<boolean>
 	// 遮罩组件
-	maskEl : Ref<any>
+	maskEl : Ref<AppMaskExpose | null>
 	// 面板几何（页面内容区坐标）：panelTop=面板顶；panelH=面板高度
 	panelTop : Ref<number>
 	panelH : Ref<number>
@@ -142,7 +144,7 @@ export type SheetContext = {
 	corner : SheetCorner
 }
 
-export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : any, owner : any, formFactor : FormFactorState) : SheetContext => {
+export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : UniPage | null, owner : ComponentPublicInstance | null | undefined, formFactor : FormFactorState) : SheetContext => {
 	// 上一次的判定是不是居中：放不放得下的迟滞用；null=还没判过（首次判定不带迟滞量）
 	let wasCenter : boolean | null = null
 	// 当前形态：按量到的窗口选，窗口变化时随之切换。不直接跟形态感知的实时宽高走——事件当下读到的是变化前的尺寸；
@@ -258,7 +260,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		panelCls,
 		nativeCorner,
 		usesNative,
-		maskEl : ref<any>(null),
+		maskEl : ref<AppMaskExpose | null>(null),
 		// 面板高度与位移的初值同为 1：挂载量过几何之前面板不显示
 		panelTop,
 		panelH,
@@ -269,7 +271,6 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		opened,
 		shown,
 		mounted : ref<boolean>(false),
-		fading : ref<boolean>(false),
 		stack,
 		stackEntry,
 		stackIndex,
@@ -287,22 +288,27 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		closedH : 0,
 		fitPending : false,
 		visibilityRevision : 0,
-		layout : null as any as SheetLayout,
-		win : null as any as Ref<SheetWindow | null>,
-		content : null as any as SheetContent,
-		platform : null as any as SheetPlatform,
-		motion : null as any as SheetMotion,
-		gesture : null as any as SheetGesture,
-		corner : null as any as SheetCorner
+
+		get layout() : SheetLayout { return layout },
+		win : shallowRef<SheetWindow | null>(null),
+
+		get content() : SheetContent { return content },
+
+		get platform() : SheetPlatform { return platform },
+
+		get motion() : SheetMotion { return motion },
+
+		get gesture() : SheetGesture { return gesture },
+
+		get corner() : SheetCorner { return corner }
 	}
 	// 装配：模块只在调用时经 ctx 互调，创建顺序不影响
-	ctx.platform = createPlatform(ctx)
-	ctx.motion = createSheetMotion(ctx)
-	ctx.gesture = createSheetGesture(ctx)
-	ctx.layout = createSheetLayout(ctx)
-	ctx.win = ctx.layout.win
-	ctx.content = createSheetContent(ctx)
-	ctx.corner = createSheetCorner(ctx)
+	const platform = createPlatform(ctx)
+	const motion = createSheetMotion(ctx)
+	const gesture = createSheetGesture(ctx)
+	const layout = createSheetLayout(ctx)
+	const content = createSheetContent(ctx)
+	const corner = createSheetCorner(ctx)
 	ctx.content.resetHeadH()
 	return ctx
 }

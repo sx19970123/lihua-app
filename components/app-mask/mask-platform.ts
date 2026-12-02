@@ -14,16 +14,18 @@ export type MaskStrips = { contentTop : number, window : MaskStrip[] }
 export type MaskHandles = {
 	props : MaskProps
 	// 宿主页（App 端取内容区几何、安全区与页面样式）
-	page : any
+	page : UniPage | null
 	// 页面内层的元素引用
-	rootEl : Ref<any>
+	rootEl : Ref<UniElement | null>
 	// 创建时的起始进度（小程序的透明度载体取初值用，只在创建时读一次）
 	progress : number
 }
 
+export type MaskStyle = { opacity ?: number }
+
 export type MaskPlatform = {
 	// 模板用的样式载体：小程序带透明度；App/Web 恒为空对象，运行期的值全部 setProperty 直驱
-	carrierStyle : ComputedRef<any>
+	carrierStyle : ComputedRef<MaskStyle>
 	// 写页面内层透明度（0~1）
 	write : (p : number) => void
 	// 悬浮 tabBar 盖在页面内容之上、压不到它下面的层：页面内层的底边抬到 tabBar 顶，该区域改由窗口条带压暗
@@ -32,4 +34,5 @@ export type MaskPlatform = {
 	buildStrips : () => MaskStrips
 	// 宿主页是否已被别的页面盖住：不再是页面栈顶，或其上开了弹窗页
 	isCovered : () => boolean
+	pageId : () => string | null
 }

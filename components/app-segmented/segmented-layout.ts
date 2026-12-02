@@ -1,45 +1,51 @@
-// 分段器·量测：段宽（组实宽/段数）与内容宽模式下各段的自然宽
+// 分段器·布局量测
 import { nextTick } from 'vue'
+import { readElementRect, readRectDimension } from '@/utils/components/measure'
 import type { SegmentedContext } from './segmented-context'
 
 export type SegmentedLayout = {
-	// 段宽=组实宽/段数（拖动开始时重量测）；Async 版跨端通吃（MP 端无同步 getBoundingClientRect）
-	measure : () => void
-	// 内容宽模式：量各段自然宽，取最宽者为统一段宽
+	measure : () => Promise<boolean>
 	fitCells : () => void
+	invalidate : () => void
 }
 
 export const createSegmentedLayout = (ctx : SegmentedContext) : SegmentedLayout => {
-	// 段宽=组实宽/段数（拖动开始时重量测）；Async 版跨端通吃（MP 端无同步 getBoundingClientRect）
-	const measure = () : void => {
-		ctx.groupEl.value?.getBoundingClientRectAsync().then((r : any) => {
-			const n = ctx.items.value.length
-			if (r != null && r.width > 0 && n > 0) {
-				ctx.segW.value = r.width / n
-				ctx.groupLeft = r.left
-			}
-		})
+	let measureId = 0
+	let fitId = 0
+
+	const measure = async () : Promise<boolean> => {
+		const element = ctx.groupEl.value
+		const count = ctx.items.value.length
+		const id = ++measureId
+		const rect = await readElementRect(element)
+		if (id !== measureId || element !== ctx.groupEl.value || count !== ctx.items.value.length) return false
+		if (rect == null || count <= 0 || !Number.isFinite(rect.width) || rect.width <= 0 || !Number.isFinite(rect.left)) return false
+		ctx.segW.value = rect.width / count
+		ctx.groupLeft = rect.left
+		return true
 	}
 
-	// 内容宽模式：量各段自然宽，取最宽者为统一段宽
-	const fitCells = () : void => {
+	const fitCells = () => {
+		const id = ++fitId
 		ctx.cellW.value = 0
 		nextTick(() => {
-			uni.createSelectorQuery().in(ctx.owner)?.selectAll('.app-segmented-item')?.boundingClientRect()?.exec((ret : any) => {
-				const rects = ret[0] as Array<{ width : number }> | null
-				if (rects == null || rects.length == 0) {
-					return
-				}
-				let w = 0
-				for (let i = 0; i < rects.length; i++) {
-					if (rects[i].width > w) {
-						w = rects[i].width
-					}
-				}
-				ctx.cellW.value = Math.ceil(w)
-				nextTick(() => { measure() })
+			if (id !== fitId || ctx.owner == null) return
+			uni.createSelectorQuery().in(ctx.owner)?.selectAll('.app-segmented-item')?.boundingClientRect()?.exec((ret : unknown[]) => {
+				if (id !== fitId) return
+				const rects = ret?.[0]
+				if (!Array.isArray(rects)) return
+				let width = 0
+				for (const rect of rects) width = Math.max(width, readRectDimension(rect, 'width') ?? 0)
+				ctx.cellW.value = Math.ceil(width)
+				nextTick(() => { if (id === fitId) measure() })
 			})
 		})
 	}
-	return { measure, fitCells }
+
+	const invalidate = () => {
+		measureId++
+		fitId++
+	}
+
+	return { measure, fitCells, invalidate }
 }

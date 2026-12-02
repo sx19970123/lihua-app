@@ -3,7 +3,7 @@ import { SIDE_L, estimateWidth } from '../swipe-platform'
 import type { SwipeHandles, SwipePlatform } from '../swipe-platform'
 
 export const createPlatform = (h : SwipeHandles) : SwipePlatform => {
-	const textAt = (side : number, index : number) : any => {
+	const textAt = (side : number, index : number) : UniElement | undefined => {
 		const els = side === SIDE_L ? h.textElsL.value : h.textElsR.value
 		return els[index]
 	}
@@ -21,7 +21,7 @@ export const createPlatform = (h : SwipeHandles) : SwipePlatform => {
 		// 真量测，取不到（零宽/异常）回退字符估算
 		textWidth : (side : number, index : number, label : string) : number => {
 			try {
-				const b = textAt(side, index).getBoundingClientRect()
+				const b = textAt(side, index)?.getBoundingClientRect()
 				if (b != null && b.width > 0) {
 					return b.width
 				}
@@ -36,16 +36,16 @@ export const createPlatform = (h : SwipeHandles) : SwipePlatform => {
 		},
 		clearConfirmBarHit : () => {},
 		// 载体只供底色（首帧藏外位移在样式表；运行期值全走 setProperty）
-		initBtnStyle : (color : string, _sign : number) : any => {
+		initBtnStyle : (color : string, _sign : number) => {
 			if (color !== '') {
 				return { backgroundColor: color }
 			}
 			return {}
 		},
-		initTextStyle : () : any => {
+		initTextStyle : () => {
 			return {}
 		},
-		initContentStyle : () : any => {
+		initContentStyle : () => {
 			return {}
 		}
 	}

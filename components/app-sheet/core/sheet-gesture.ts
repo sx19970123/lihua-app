@@ -1,4 +1,5 @@
 // 手势：触点跟踪与速度采样、拖动仲裁、松手选目标
+import { findTouch, touchHasEnded } from '@/utils/components/touch'
 import { rubber, rubberDistance, rubberSlope } from '@/utils/damping'
 import type { SheetContext } from '../sheet-context'
 import { DOWN_RUBBER } from '../form/sheet-form'
@@ -17,11 +18,11 @@ const TAP_SLOP = 8
 const LIFT_STIFFNESS = 0.75
 
 export type SheetGesture = {
-	onTouchStart : (e : any) => void
-	onTouchMove : (e : any) => void
-	onTouchEnd : (e : any) => void
+	onTouchStart : (e : UniTouchEvent) => void
+	onTouchMove : (e : UniTouchEvent) => void
+	onTouchEnd : (e : UniTouchEvent) => void
 	// 系统打断（来电等）：回到当前目标
-	onTouchCancel : (e ?: any) => void
+	onTouchCancel : (e ?: UniTouchEvent) => void
 	// 头部、把手自身的 touchstart 先于面板触发，用它们标记触点起点
 	onHeaderTouchStart : () => void
 	onHandleTouchStart : () => void
@@ -51,7 +52,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 	let contentLiftAllowed = false
 
 	// 事件时刻（ms）：小程序端取事件自带的时间戳，其余端取处理时刻
-	const stampOf = (e : any) : number => {
+	const stampOf = (e : UniTouchEvent) : number => {
 		// #ifdef MP-WEIXIN
 		return typeof e.timeStamp === 'number' && e.timeStamp > 0 ? e.timeStamp : Date.now()
 		// #endif
@@ -60,18 +61,10 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		// #endif
 	}
 
-	const findTouch = (touches : any, id : number) : any => {
-		for (let i = 0; i < touches.length; i++) {
-			if (touches[i].identifier === id) {
-				return touches[i]
-			}
-		}
-		return null
-	}
 
 	// 速度采样：取最近两段位移的平均速度（px/ms，正值向下）；同一时刻的多次移动并作一次。
 	// limit=采样间隔上限（ms）：相隔更久（按住停顿）时速度记 0
-	const sample = (p : any, now : number, limit : number = V_GAP) => {
+	const sample = (p : UniTouch, now : number, limit : number = V_GAP) => {
 		if (now == trackT) {
 			trackY = p.screenY
 			return
@@ -132,7 +125,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 
 	const bodyCanLift = () : boolean => ctx.props.bodyScrollable === false || ctx.props.bodyAtBottom === true
 
-	const onTouchStart = (e : any) => {
+	const onTouchStart = (e : UniTouchEvent) => {
 		const peek = ctx.form.value.peek
 		const canStart = !ctx.stackCovered.value && ctx.dragTouchId == null && (peek || (ctx.phase !== 'leave' && ctx.phase !== 'closed'))
 		if (canStart) {
@@ -172,7 +165,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		}
 	}
 
-	const onTouchMove = (e : any) => {
+	const onTouchMove = (e : UniTouchEvent) => {
 		const id = ctx.dragTouchId
 		if (id == null) {
 			return
@@ -239,18 +232,16 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		sample(p, stampOf(e))
 	}
 
-	const onTouchEnd = (e : any) => {
+	const onTouchEnd = (e : UniTouchEvent) => {
 		headerTouched = false
 		handleTouched = false
 		if (ctx.dragTouchId == null) {
 			return
 		}
-		const last = findTouch(e.changedTouches, ctx.dragTouchId)
-		if (last == null) {
-			return
-		}
+		if (!touchHasEnded(e, ctx.dragTouchId)) return
 		// #ifdef MP-WEIXIN
-		sample(last, stampOf(e), V_STALE)
+		const last = findTouch(e.changedTouches, ctx.dragTouchId)
+		if (last != null) sample(last, stampOf(e), V_STALE)
 		// #endif
 		ctx.dragTouchId = null
 		const wasSheet = ctx.mode === 'sheet'
@@ -282,13 +273,13 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 	}
 
 	// 系统打断（来电等）：回到当前目标
-	const onTouchCancel = (e ?: any) => {
+	const onTouchCancel = (e ?: UniTouchEvent) => {
 		headerTouched = false
 		handleTouched = false
 		if (ctx.dragTouchId == null) {
 			return
 		}
-		if (e?.changedTouches?.length > 0 && findTouch(e.changedTouches, ctx.dragTouchId) == null) {
+		if (e != null && e.changedTouches.length > 0 && findTouch(e.changedTouches, ctx.dragTouchId) == null) {
 			return
 		}
 		ctx.dragTouchId = null

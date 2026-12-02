@@ -1,4 +1,4 @@
-import { HasNativeMask, ShowMaskRegions, SetMaskRegionAlphas, HideMask, MaskStrip } from '../interface.uts'
+import { HasNativeMask, ShowMaskRegions, SetMaskRegionAlphas, HideMask, MaskStrip } from './interface.uts'
 
 // 跨平台回退（分平台目录缺失的平台走这里，如鸿蒙）：无原生层，遮罩由组件的页面内层承担
 

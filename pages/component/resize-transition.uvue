@@ -88,7 +88,7 @@
 	import AppResizeTransition from '@/components/app-resize-transition/index.uvue'
 	import { useDemoTailRows } from './use-demo-tail-rows'
 	import AppTree from '@/components/app-tree/index.uvue'
-	import type { TreeItem } from '@/components/app-tree/tree-context'
+	import type { TreeItem } from '@/components/app-tree/types'
 
 	const rtA = ref<any>(null)
 	const { rows: rowsA, leaving: leavingA, renderedRows: renderedRowsA,

@@ -2,7 +2,8 @@
 import { nextTick } from 'vue'
 import { createSpringControl } from '@/utils/spring'
 import { SIDE_L, SIDE_R, estimateWidth } from './swipe-platform'
-import type { SwipeAction, SwipeContext } from './swipe-context'
+import type { SwipeAction } from './types'
+import type { SwipeContext } from './swipe-context'
 import type { SwipeSide } from './swipe-side'
 
 // 确认链弹簧（进度域 0→1）：k=冲刺速度；每次过冲按行程归一（弹幅 6px）
@@ -13,12 +14,15 @@ export type SwipeConfirm = {
 	cancelConfirmAnim : () => void
 	// 打断清算：停表 + 双侧静态复位瞬设
 	cancelConfirmTween : () => void
+	resetActionState : () => void
 	// 按钮点击（模板绑定）：非 confirm 型直接回传，confirm 型先进确认态
 	onActionClick : (action : SwipeAction, sideId : number, index : number) => void
 }
 
 export const createSwipeConfirm = (ctx : SwipeContext) : SwipeConfirm => {
 	let confirmAction : SwipeAction | null = null
+	let confirmEvent = ''
+	let confirmData : unknown
 	const confirmSpring = createSpringControl(CONFIRM_K, 28, 0.008, 0.3)
 	// 进确认补间在途
 	let confirmTweening = false
@@ -35,6 +39,20 @@ export const createSwipeConfirm = (ctx : SwipeContext) : SwipeConfirm => {
 		ctx.sides[SIDE_L].resetStatic()
 		ctx.sides[SIDE_R].resetStatic()
 		ctx.confirmW = -1
+	}
+
+	const resetActionState = () => {
+		cancelConfirmTween()
+		confirmAction = null
+		confirmData = undefined
+		ctx.confirming.value = false
+		ctx.confirmIndex.value = -1
+		ctx.confirmLabel.value = ''
+		ctx.confirmResidueSide = -1
+		ctx.confirmExtra = 0
+		ctx.directBusy.value = false
+		ctx.directIndex.value = -1
+		ctx.platform.clearConfirmBarHit()
 	}
 
 	// toX 传 null = 不驱动 content（item 冻结）；j>idx 按钮（在被点钮上层）随进度滑出藏外
@@ -93,15 +111,15 @@ export const createSwipeConfirm = (ctx : SwipeContext) : SwipeConfirm => {
 
 	// 确认态下延长彩带盖住全场（唯一可点=它自己）：再点=确认执行
 	const onActionClick = (action : SwipeAction, sideId : number, index : number) => {
-		if (ctx.props.loading === true) {
-			return
-		}
-		// 进确认补间播完前不响应点击
-		if (confirmTweening) {
-			return
-		}
+		if (ctx.gear.isLocked() || ctx.props.disabled === true || !ctx.actionsReady || ctx.directBusy.value || confirmTweening) return
+		const list = sideId === SIDE_L ? ctx.leftList.value : ctx.rightList.value
+		if (list[index] !== action || !ctx.props.actions.includes(action)) return
 		if (ctx.confirming.value) {
-			onConfirmExecute()
+			if (ctx.confirmSide.value === sideId && ctx.confirmIndex.value === index &&
+				confirmAction === action && confirmEvent === action.event && confirmData === action.data &&
+				action.confirm === true) {
+				onConfirmExecute()
+			}
 			return
 		}
 		if (action.confirm === true) {
@@ -111,6 +129,8 @@ export const createSwipeConfirm = (ctx : SwipeContext) : SwipeConfirm => {
 			ctx.confirmSide.value = sideId
 			ctx.directBusy.value = false
 			confirmAction = action
+			confirmEvent = action.event
+			confirmData = action.data
 			ctx.confirmLabel.value = action.confirmText ?? '确认操作？'
 			// 确认文案宽走字符估算（量测须等渲染线程重排，老安卓上排队几十 ms）；补间同步启动
 			const s = ctx.sides[sideId]
@@ -125,7 +145,7 @@ export const createSwipeConfirm = (ctx : SwipeContext) : SwipeConfirm => {
 			ctx.directBusy.value = true
 			ctx.emit('action', action)
 			nextTick(() => {
-				if (ctx.props.loading !== true) {
+				if (ctx.actionsReady && ctx.directBusy.value && ctx.props.loading !== true) {
 					ctx.gear.closeSelf()
 				}
 			})
@@ -143,10 +163,10 @@ export const createSwipeConfirm = (ctx : SwipeContext) : SwipeConfirm => {
 			ctx.emit('action', act)
 		}
 		nextTick(() => {
-			if (ctx.props.loading !== true && ctx.confirming.value) {
+			if (ctx.actionsReady && ctx.props.loading !== true && ctx.confirming.value) {
 				ctx.gear.closeSelf()
 			}
 		})
 	}
-	return { cancelConfirmAnim, cancelConfirmTween, onActionClick }
+	return { cancelConfirmAnim, cancelConfirmTween, resetActionState, onActionClick }
 }

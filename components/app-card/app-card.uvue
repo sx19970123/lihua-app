@@ -1,7 +1,7 @@
 <template>
 	<card-surface :active="resolvedGlass.enabled" :interactive="resolvedGlass.interactive"
 		:tint-color="resolvedGlass.tintColor ?? STD_GLASS_TINT" :hover-class-name="hoverClassName" @click="onClick">
-		<view v-if="!headless" class="app-card-header">
+		<view v-if="title || extra || slots.title || slots.extra" class="app-card-header">
 			<view class="app-card-title">
 				<slot name="title">
 					<text v-if="(title ?? '') !== ''" class="app-card-title-text">{{ title }}</text>
@@ -13,12 +13,12 @@
 				</slot>
 			</view>
 		</view>
-		<view v-if="!headless" class="app-card-line app-divider-block" />
+		<view v-if="title || extra || slots.title || slots.extra" class="app-card-line app-divider-block" />
 		<view class="app-card-body">
 			<slot />
 		</view>
-		<view v-if="!footless" class="app-card-line app-divider-block" />
-		<view v-if="!footless" class="app-card-footer">
+		<view v-if="footer || slots.footer" class="app-card-line app-divider-block" />
+		<view v-if="footer || slots.footer" class="app-card-footer">
 			<slot name="footer">
 				<text v-if="(footer ?? '') !== ''" class="app-card-footer-text">{{ footer }}</text>
 			</slot>
@@ -60,10 +60,6 @@
 		if (props.hover !== true) return 'none'
 		return themeStore.isDark ? 'app-pressed-block-dark' : 'app-pressed-block'
 	})
-
-	// 头/脚省略判定：props 与插槽都为空才省略
-	const headless = computed(() => (props.title ?? '') === '' && !slots.title && (props.extra ?? '') === '' && !slots.extra)
-	const footless = computed(() => (props.footer ?? '') === '' && !slots.footer)
 
 	const onClick = () => {
 		emit('click')

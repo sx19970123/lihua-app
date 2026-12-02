@@ -9,9 +9,11 @@ export type SizeWatch = { stop : () => void }
 // 内容层尺寸变化回调（宽、高，px）
 export type SizeChange = (width : number, height : number) => void
 
+export type ResizeTransitionStyle = { height ?: string, transitionDuration ?: string }
+
 export type ResizeTransitionPlatform = {
 	// 模板用的样式载体：小程序带高度；App/Web 恒为空对象，高度全部 setProperty 直驱
-	carrierStyle : ComputedRef<any>
+	carrierStyle : ComputedRef<ResizeTransitionStyle>
 	// 外层盒子的 CSS 过渡类：Web/小程序挂上，App 为空串
 	boxCls : string
 	// 高度是否由 JS 逐帧补间（App=true；false=写目标值后由 CSS 过渡播放）
@@ -20,5 +22,5 @@ export type ResizeTransitionPlatform = {
 	// App 的补间逐帧写入时恒为 0，Web/小程序带上它由样式播
 	write : (height : number, duration : number) => void
 	// 监视内容层尺寸变化；没有尺寸监听能力的平台返回 null
-	watch : (el : any, onChange : SizeChange) => SizeWatch | null
+	watch : (el : UniElement, onChange : SizeChange) => SizeWatch | null
 }

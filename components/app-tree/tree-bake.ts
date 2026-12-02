@@ -37,7 +37,7 @@ export type TreeBake = {
 export const createTreeBake = (ctx : TreeContext) : TreeBake => {
 	// 状态烘焙：写入 state 字段，模板纯属性读。
 	// prevShownMap 为上次的可见快照：与快照相反的行挂动画变体类，稳态不挂 animation
-	const prevShownMap = new Map<string, boolean>()
+	let prevShownMap = new Map<string, boolean>()
 
 	// 重烘焙定时器；null=没有
 	let rebakeTimer : number | null = null
@@ -65,14 +65,16 @@ export const createTreeBake = (ctx : TreeContext) : TreeBake => {
 		const set = ctx.filter.visibleKeySet.value
 		const isFiltering = ctx.filtering.value
 		const kw = ctx.keyword.value
+		const expanded = new Set(ctx.expandedKeys.value)
+		const nextShown = new Map<string, boolean>()
 		const now = Date.now()
 		// 本遍是否给行挂了动画变体类
 		let animated = false
 		// 第一遍（正序）：可见性/箭头/标题分段 + 首可见行 + class 烘焙
 		let seenBefore = false
 		ctx.allStates.value.forEach(state => {
-			state.shown = set.has(state.item.key)
-			state.arrowCls = ctx.model.hasChildren(state.item) && (isFiltering || ctx.expandedKeys.value.includes(state.item.key))
+			state.shown = set.has(state.key)
+			state.arrowCls = state.hasChildren && (isFiltering || expanded.has(state.key))
 				? 'app-tree-arrow-open' : ''
 			// 标题分段：首命中三段式（多命中只点亮第一处；未命中=整段）
 			const idx = kw ? state.item.title.indexOf(kw) : -1
@@ -91,7 +93,7 @@ export const createTreeBake = (ctx : TreeContext) : TreeBake => {
 				seenBefore = true
 			}
 			// class：可见性刚变的行挂动画变体类并记下保持截止时刻；保持期内沿用现有 class，过了保持期才挂稳态类
-			const wasShown = prevShownMap.get(state.item.key) ?? state.shown
+			const wasShown = prevShownMap.get(state.key) ?? state.shown
 			if (state.shown !== wasShown) {
 				state.nodeCls = 'app-tree-node ' + (state.shown ? 'app-tree-node-entering' : 'app-tree-node-collapsed-anim')
 				state.animUntil = now + ANIM_HOLD_MS
@@ -100,8 +102,9 @@ export const createTreeBake = (ctx : TreeContext) : TreeBake => {
 				state.nodeCls = state.shown ? 'app-tree-node' : 'app-tree-node app-tree-node-collapsed'
 			}
 			state.hitCls = 'app-tree-hit' + (state.firstVisible ? ' app-tree-hit-first' : '')
-			prevShownMap.set(state.item.key, state.shown)
+			nextShown.set(state.key, state.shown)
 		})
+		prevShownMap = nextShown
 		// 第二遍（倒序）：底线——本行可见且之后仍存在可见行才显示（末个可见行下方无线；过滤态同样成立）
 		let seenAfter = false
 		for (let i = ctx.allStates.value.length - 1; i >= 0; i--) {
@@ -123,7 +126,9 @@ export const createTreeBake = (ctx : TreeContext) : TreeBake => {
 
 	// 滚动区显式高度：行数×行高（空态给 empty 高度），超 maxHeight 截断
 	const scrollHeight = computed(() : number => {
-		return containerRows.value === 0 ? EMPTY_HEIGHT : Math.min(containerRows.value * ROW_HEIGHT, ctx.props.maxHeight ?? 210)
+		const maxHeight = ctx.props.maxHeight ?? 210
+		const limit = Number.isFinite(maxHeight) ? Math.max(0, maxHeight) : 210
+		return Math.min(containerRows.value === 0 ? EMPTY_HEIGHT : containerRows.value * ROW_HEIGHT, limit)
 	})
 
 	let tweenTimer : number | null = null

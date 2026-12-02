@@ -1,23 +1,23 @@
 // 树各职责模块共用的上下文：属性与事件、响应式状态，以及组装时挂上的模块。
-// 模块之间不互相引用，一律经 ctx 读写；model / filter / bake 三个模块在入口组装时挂上来
-import { computed, ref } from 'vue'
+// 实例按依赖顺序组装，职责模块共享上下文。
+import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
+import { createTreeBake } from './tree-bake'
+import { createTreeFilter } from './tree-filter'
+import { createTreeModel } from './tree-model'
 import type { TreeBake } from './tree-bake'
 import type { TreeFilter } from './tree-filter'
 import type { TreeModel } from './tree-model'
 
-export interface TreeItem {
-	// key 必须全树唯一（显隐集合/v-for 复用以其为身份）
-	key: string
-	title: string
-	children?: TreeItem[]
-	// 业务负载字段随行携带（如部门 code），select 事件原样回传
-	[prop: string]: any
-}
+import type { TreeItem } from './types'
+export type { TreeItem } from './types'
 
 export interface TreeState {
 	item: TreeItem
+	key: string
 	level: number
+	parentIndex: number
+	hasChildren: boolean
 	// 行可见性（烘焙中间量：cls/showLine/firstVisible 都由它派生）与箭头朝向类
 	shown: boolean
 	arrowCls: string
@@ -59,7 +59,7 @@ export type TreeContext = {
 	props : TreeProps
 	emit : TreeEmit
 	// ---- 响应式状态 ----
-	// 全量状态列表：深度优先一次拍平，此后长度与顺序永不再变（保证元素不增删）
+	// 深度优先拍平，结构变化时按 key 保留行状态。
 	allStates : Ref<TreeState[]>
 	// 展开态（key 集合；树规模小，数组 includes 足够）
 	expandedKeys : Ref<string[]>
@@ -79,7 +79,7 @@ export type TreeContext = {
 }
 
 export const createTreeContext = (props : TreeProps, emit : TreeEmit) : TreeContext => {
-	// 全量状态列表：深度优先一次拍平，此后长度与顺序永不再变（保证元素不增删）
+	// 深度优先拍平，结构变化时按 key 保留行状态。
 	const allStates = ref<TreeState[]>([])
 	// 展开态（key 集合；树规模小，数组 includes 足够）
 	const expandedKeys = ref<string[]>([])
@@ -88,7 +88,7 @@ export const createTreeContext = (props : TreeProps, emit : TreeEmit) : TreeCont
 	const filtering = computed(() : boolean => keyword.value !== '')
 	// 动画收尾重烘焙触发器：收起/展开动画播完后自增，把动画变体切回静态类
 	const animEpoch = ref(0)
-	return {
+	const ctx : TreeContext = {
 		props,
 		emit,
 		allStates,
@@ -99,8 +99,35 @@ export const createTreeContext = (props : TreeProps, emit : TreeEmit) : TreeCont
 		// 滚动区高度变化时调用：delta=变化量（px），duration=行这段动画的时长（ms；0=容器补间中的一帧）。
 		// 入口换成外层 app-resize-transition 注入的处理；外面包着它时外层才跟得上
 		notifyResize : (_delta : number, _duration : number) : void => {},
-		model : null as any as TreeModel,
-		filter : null as any as TreeFilter,
-		bake : null as any as TreeBake
+
+		get model() : TreeModel { return model },
+
+		get filter() : TreeFilter { return filter },
+
+		get bake() : TreeBake { return bake }
 	}
+	const model = createTreeModel(ctx)
+	const filter = createTreeFilter(ctx)
+	watch(() => {
+		const states : TreeState[] = []
+		model.buildStates(props.data, 0, states)
+		return states
+	}, (states) => {
+		const previous = new Map<string, TreeState>()
+		for (const state of allStates.value) previous.set(state.key, state)
+		const expanded = new Set(expandedKeys.value)
+		const nextExpanded : string[] = []
+		const next = states.map((state : TreeState) : TreeState => {
+			const old = previous.get(state.key)
+			if (state.hasChildren && (expanded.has(state.key) || (props.defaultExpandAll && !old?.hasChildren))) {
+				nextExpanded.push(state.key)
+			}
+			if (old == null) return state
+			return { ...old, item: state.item, level: state.level, parentIndex: state.parentIndex, hasChildren: state.hasChildren }
+		})
+		expandedKeys.value = nextExpanded
+		allStates.value = next
+	}, { immediate: true })
+	const bake = createTreeBake(ctx)
+	return ctx
 }

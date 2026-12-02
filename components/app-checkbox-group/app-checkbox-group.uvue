@@ -5,12 +5,16 @@
 </template>
 
 <script setup lang="ts">
+import type { CheckboxSize } from '@/components/app-checkbox/types'
+import { CHECKBOX_GROUP_KEY } from './checkbox-group-context'
+import type { CheckboxGroupContext } from './checkbox-group-context'
+
 // checkbox 组容器：provide 上下文，子 app-checkbox 受控于选中值集合；勾选/取消转为 update:modelValue+change
 const props = defineProps<{
 	// 选中值集合（v-model，与子项 value 对应）
 	modelValue?: string[]
 	// 子项尺寸：子项自身传了 size 时以子项为准
-	size?: 'small' | 'default' | 'large'
+	size?: CheckboxSize
 }>()
 
 const emit = defineEmits<{
@@ -19,7 +23,7 @@ const emit = defineEmits<{
 }>()
 
 // includes/toggle 闭包读 props，保证子项 computed 的响应性
-provide('app-checkbox-group', {
+provide<CheckboxGroupContext>(CHECKBOX_GROUP_KEY, {
 	includes: (value: string) => (props.modelValue ?? []).includes(value),
 	toggle: (value: string) => {
 		const list = props.modelValue ?? []

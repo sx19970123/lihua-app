@@ -55,7 +55,7 @@ export const createMaskMotion = (ctx : MaskContext) : MaskMotion => {
 		}
 		const from = ctx.progress
 		const duration = ctx.props.duration ?? 200
-		if (duration <= 0 || Math.abs(to - from) < 0.01) {
+		if (!Number.isFinite(duration) || duration <= 0 || Math.abs(to - from) < 0.01) {
 			apply(to)
 			return
 		}
@@ -71,6 +71,7 @@ export const createMaskMotion = (ctx : MaskContext) : MaskMotion => {
 
 	// 外部逐帧驱动：调用后组件不再自行补间
 	const setProgress = (p : number) => {
+		if (!Number.isFinite(p)) return
 		cancelTween()
 		apply(p)
 	}

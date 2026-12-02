@@ -6,6 +6,7 @@
 import { computed, nextTick, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 // #ifdef APP-IOS
+import { positiveRadius } from './form/sheet-form'
 import { STD_RADIUS } from '@/utils/tokens-std'
 // #endif
 import type { SheetContext } from './sheet-context'
@@ -22,6 +23,8 @@ import { STD_EMPHASIS_BG, STD_EMPHASIS_BG_DARK } from '@/utils/tokens-std'
 import { onPageShow } from '@dcloudio/uni-app'
 // #endif
 
+type SheetClipStyle = { borderRadius ?: string, overflow ?: string }
+
 export type SheetCorner = {
 	// 是否渲染底色层（安卓）
 	layer : ComputedRef<boolean>
@@ -30,8 +33,8 @@ export type SheetCorner = {
 	// 底色层初始化（安卓）：随面板一起实例化，而不是等面板显示后才插进来
 	onLayerInit : () => void
 	// 标题行与内容区的样式（安卓）：面板自身不裁圆弧，两处按圆弧裁到圆弧，收掉探进角的少量内容
-	headerStyle : ComputedRef<any>
-	mainStyle : ComputedRef<any>
+	headerStyle : ComputedRef<SheetClipStyle>
+	mainStyle : ComputedRef<SheetClipStyle>
 	// 按面板当前几何设曲率；元素还没就绪时稍后重试
 	fit : () => void
 	// 摘掉本组件设的曲率
@@ -116,17 +119,17 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 			fit()
 		})
 	})
-	const clipStyle = (radius : string) : any => {
+	const clipStyle = (radius : string) : SheetClipStyle => {
 		return { borderRadius: radius, overflow: 'hidden' }
 	}
-	const headerStyle = computed<any>(() => {
+	const headerStyle = computed<SheetClipStyle>(() => {
 		if (!need.value) {
 			return {}
 		}
 		const t = shape.value!.top
 		return clipStyle(t + 'px ' + t + 'px 0 0')
 	})
-	const mainStyle = computed<any>(() => {
+	const mainStyle = computed<SheetClipStyle>(() => {
 		if (!need.value) {
 			return {}
 		}
@@ -156,10 +159,7 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 	const clear = () => {}
 	// #ifdef APP-IOS
 	// 顶角半径：传了 radius 用传的，否则主圆角
-	const topRadius = computed<number>(() => {
-		const radius = ctx.props.radius ?? 0
-		return radius > 0 ? radius : STD_RADIUS
-	})
+	const topRadius = computed<number>(() => positiveRadius(ctx.props.radius, STD_RADIUS))
 	// 给面板写过原生圆角：之后离开原生形态时要把样式表圆角写回
 	let applied = false
 	watch([ctx.shown, ctx.usesNative, topRadius, ctx.platform.panelEl!], () => {
@@ -191,8 +191,8 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 		layer : computed<boolean>(() => false),
 		layerKey : computed<string>(() => ''),
 		onLayerInit : () => {},
-		headerStyle : computed<any>(() => ({})),
-		mainStyle : computed<any>(() => ({})),
+		headerStyle : computed<SheetClipStyle>(() => ({})),
+		mainStyle : computed<SheetClipStyle>(() => ({})),
 		fit : () => {},
 		clear
 	}

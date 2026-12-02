@@ -33,13 +33,14 @@
 	import { useUserStore } from '@/stores/user'
 	import type { SysDept } from '@/api/system/dept/type/sys-dept'
 	import AppTree from '@/components/app-tree/index.uvue'
+	import type { TreeItem } from '@/components/app-tree/types'
 
 	const emit = defineEmits<{next: [], skip: [], prev: []}>()
 
 	const userStore = useUserStore()
 
 	// 部门树 → 组件节点（key/title 由 id/name 归一，业务字段 code 随行携带供提交）
-	const deptToItem = (dept: SysDept): any => ({
+	const deptToItem = (dept: SysDept): TreeItem => ({
 		...dept,
 		key: dept.id ?? '',
 		title: dept.name ?? '',
@@ -55,10 +56,10 @@
 	const loading = ref<boolean>(false)
 	const loadingKey = ref<string>('')
 
-	const handleSelectDept = (key: string, item: any) => {
+	const handleSelectDept = (key: string, item: TreeItem) => {
 		loading.value = true
 		loadingKey.value = key
-		userStore.updateDefaultDept({id: item.key, name: item.title, code: item.code}).catch((err) => {
+		userStore.updateDefaultDept({id: item.key, name: item.title, code: typeof item.code === 'string' ? item.code : undefined}).catch((err) => {
 			console.error(err)
 			toastRequestError(err)
 		}).finally(() => {

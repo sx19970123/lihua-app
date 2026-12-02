@@ -1,35 +1,24 @@
 // 侧滑各职责模块共用的上下文：属性与事件、响应式状态（模板绑定与 style 载体）、跨模块读写的普通状态。
-// 模块之间不互相引用，一律经 ctx 读写；platform / carrier / sides / motion / confirm / gesture / gear 在入口组装时挂上来
+// 实例按依赖顺序组装，职责模块共享上下文。
 import { computed, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
+import { createSwipeGear } from './swipe-gear'
+import { createSwipeGesture } from './swipe-gesture'
+import { createSwipeConfirm } from './swipe-confirm'
+import { createSwipeMotion } from './swipe-motion'
+import { createSwipeSides } from './swipe-side'
+import { createSwipeCarrier } from './swipe-carrier'
 import type { SwipeCarrier } from './swipe-carrier'
 import type { SwipeConfirm } from './swipe-confirm'
 import type { SwipeGesture } from './swipe-gesture'
 import type { SwipeGear } from './swipe-gear'
 import type { SwipeMotion } from './swipe-motion'
 import type { SwipeSide } from './swipe-side'
-import type { SwipePlatform } from './swipe-platform'
+import type { SwipeButtonStyle, SwipeContentStyle, SwipePlatform, SwipeTextStyle } from './swipe-platform'
 import { SIDE_L, SIDE_R } from './swipe-platform'
 
-export type SwipeAction = {
-	// 按钮文案
-	text : string
-	// 事件标识（@action 回传）
-	event : string
-	// danger=红底（危险操作），默认蓝底
-	type ?: string
-	// 自定义按钮背景色（优先于 type 配色）
-	color ?: string
-	// 点击后进确认态（按钮排滑出、确认条滑入），确认后动画播完触发 @action
-	confirm ?: boolean
-	// 确认条文案
-	confirmText ?: string
-	// 所属侧：left=左组（右滑展开）；缺省 right=右组（左滑展开）——单集合按业务自由拼装
-	side ?: string
-	// 业务透传负载（组件不读，@action 原样回传——放 id/record 等，
-	// 循环消费免维护 event→业务 的映射）
-	data ?: any
-}
+import type { SwipeAction } from './types'
+export type { SwipeAction } from './types'
 
 export type SwipeProps = {
 	actions : SwipeAction[]
@@ -56,17 +45,17 @@ export type SwipeContext = {
 	leftList : ComputedRef<SwipeAction[]>
 	rightList : ComputedRef<SwipeAction[]>
 	// 元素引用（app/鸿蒙/H5 写层与量测用；MP 端不读）
-	contentEl : Ref<any>
-	btnElsL : Ref<any[]>
-	btnElsR : Ref<any[]>
-	textElsL : Ref<any[]>
-	textElsR : Ref<any[]>
+	contentEl : Ref<UniElement | null>
+	btnElsL : Ref<UniElement[]>
+	btnElsR : Ref<UniElement[]>
+	textElsL : Ref<UniElement[]>
+	textElsR : Ref<UniElement[]>
 	// 响应式 style 载体（:style 绑定）：MP 的写通道；app 只取首帧初值
-	btnStyleL : Ref<any[]>
-	btnStyleR : Ref<any[]>
-	textStyleL : Ref<any[]>
-	textStyleR : Ref<any[]>
-	contentStyle : Ref<any>
+	btnStyleL : Ref<SwipeButtonStyle[]>
+	btnStyleR : Ref<SwipeButtonStyle[]>
+	textStyleL : Ref<SwipeTextStyle[]>
+	textStyleR : Ref<SwipeTextStyle[]>
+	contentStyle : Ref<SwipeContentStyle>
 	// 确认条：文案、被确认的钮序号（-1=无）、所在侧
 	confirmLabel : Ref<string>
 	confirmIndex : Ref<number>
@@ -79,13 +68,14 @@ export type SwipeContext = {
 	spinnerAtL : ComputedRef<number>
 	spinnerAtR : ComputedRef<number>
 	spinnerLeft : Ref<number>
-	spinnerStyle : ComputedRef<any>
+	spinnerStyle : ComputedRef<{ left : string }>
 	// 确认态：二次确认条已滑出
 	confirming : Ref<boolean>
 	// 行消失动画进行中
 	removing : Ref<boolean>
 	// ---- 跨模块读写的普通状态：只能经 ctx.xxx 读写，不能解构出来 ----
 	// 状态：当前内容位移档（0 收起 / -W 展开）
+	actionsReady : boolean
 	currentX : number
 	// 确认补间当前进度（打断后新补间从当前位起跳）
 	confirmW : number
@@ -113,7 +103,7 @@ export type SwipeContext = {
 	gear : SwipeGear
 }
 
-export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit) : SwipeContext => {
+export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit, createPlatform : (ctx : SwipeContext) => SwipePlatform) : SwipeContext => {
 	const sideListOf = (s : string) => props.actions.filter((a : SwipeAction) => (a.side ?? 'right') === s)
 	// 左组渲染序反转：反转后数组序=贴行界→贴内容，与右组层序语义一致
 	const leftList = computed<SwipeAction[]>(() => sideListOf('left').slice().reverse())
@@ -143,28 +133,28 @@ export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit) : Swipe
 	const spinnerAtL = computed<number>(() => spinnerTarget(SIDE_L))
 	const spinnerAtR = computed<number>(() => spinnerTarget(SIDE_R))
 	const spinnerLeft = ref<number>(0)
-	const spinnerStyle = computed<any>(() => {
+	const spinnerStyle = computed<{ left : string }>(() => {
 		return {
 			left: `${spinnerLeft.value}px`
 		}
 	})
 
 	const confirming = ref<boolean>(false)
-	return {
+	const ctx : SwipeContext = {
 		props,
 		emit,
 		leftList,
 		rightList,
-		contentEl : ref<any>(null),
-		btnElsL : ref<any[]>([]),
-		btnElsR : ref<any[]>([]),
-		textElsL : ref<any[]>([]),
-		textElsR : ref<any[]>([]),
-		btnStyleL : ref<any[]>([]),
-		btnStyleR : ref<any[]>([]),
-		textStyleL : ref<any[]>([]),
-		textStyleR : ref<any[]>([]),
-		contentStyle : ref<any>({}),
+		contentEl : ref<UniElement | null>(null),
+		btnElsL : ref<UniElement[]>([]),
+		btnElsR : ref<UniElement[]>([]),
+		textElsL : ref<UniElement[]>([]),
+		textElsR : ref<UniElement[]>([]),
+		btnStyleL : ref<SwipeButtonStyle[]>([]),
+		btnStyleR : ref<SwipeButtonStyle[]>([]),
+		textStyleL : ref<SwipeTextStyle[]>([]),
+		textStyleR : ref<SwipeTextStyle[]>([]),
+		contentStyle : ref<SwipeContentStyle>({}),
 		confirmLabel,
 		confirmIndex,
 		confirmSide,
@@ -177,6 +167,7 @@ export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit) : Swipe
 		spinnerStyle,
 		confirming,
 		removing : ref<boolean>(false),
+		actionsReady : false,
 		currentX : 0,
 		confirmW : 0,
 		confirmM : 0,
@@ -187,12 +178,28 @@ export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit) : Swipe
 		crossDamp : -1,
 		SPIN_PAD : 22,
 		// ---- 组装时挂上的模块 ----
-		platform : null as any as SwipePlatform,
-		carrier : null as any as SwipeCarrier,
-		sides : null as any as SwipeSide[],
-		motion : null as any as SwipeMotion,
-		confirm : null as any as SwipeConfirm,
-		gesture : null as any as SwipeGesture,
-		gear : null as any as SwipeGear
+
+		get platform() : SwipePlatform { return platform },
+
+		get carrier() : SwipeCarrier { return carrier },
+
+		get sides() : SwipeSide[] { return sides },
+
+		get motion() : SwipeMotion { return motion },
+
+		get confirm() : SwipeConfirm { return confirm },
+
+		get gesture() : SwipeGesture { return gesture },
+
+		get gear() : SwipeGear { return gear }
 	}
+	const platform = createPlatform(ctx)
+	const carrier = createSwipeCarrier(ctx)
+	carrier.syncCarriers()
+	const sides = createSwipeSides(ctx)
+	const motion = createSwipeMotion(ctx)
+	const confirm = createSwipeConfirm(ctx)
+	const gesture = createSwipeGesture(ctx)
+	const gear = createSwipeGear(ctx)
+	return ctx
 }

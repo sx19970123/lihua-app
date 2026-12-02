@@ -7,6 +7,7 @@
 
 <script setup lang="ts">
 	import AppMask from '@/components/app-mask/index.uvue'
+	import type { AppMaskExpose } from '@/components/app-mask/types'
 	import { createSheetStack, SHEET_STACK_KEY } from './sheet-stack'
 
 	const props = withDefaults(defineProps<{
@@ -18,12 +19,12 @@
 		return Number.isFinite(props.edgeOffset) ? Math.max(0, props.edgeOffset) : 10
 	})
 	provide(SHEET_STACK_KEY, stack)
-	const maskEl = ref<any>(null)
+	const maskEl = ref<AppMaskExpose | null>(null)
 	watch([maskEl, stack.maskProgress], () => {
 		maskEl.value?.setProgress(stack.maskProgress.value)
 	}, { flush: 'post' })
 
 	// #ifdef APP || WEB
-	onBackPress(stack.dismissTop)
+	onBackPress(stack.onBack)
 	// #endif
 </script>

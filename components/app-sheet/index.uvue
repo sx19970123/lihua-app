@@ -42,7 +42,7 @@
 						<view class="app-sheet-side">
 							<view class="app-sheet-side-fill" :style="sideStyle">
 								<view class="app-sheet-side-inner">
-									<slot name="left" />
+									<slot name="left" :close="close" />
 								</view>
 							</view>
 						</view>
@@ -180,9 +180,9 @@
 	}>()
 
 	// 宿主页：面板顶部对齐其内容区（取内容区几何与安全区）
-	let page : any = null
+	let page : UniPage | null = null
 	// #ifdef APP
-	page = getCurrentInstance()?.proxy?.$page
+	page = getCurrentInstance()?.proxy?.$page ?? null
 	// #endif
 	// 组件实例（头部量测用）
 	const owner = getCurrentInstance()?.proxy
@@ -242,7 +242,7 @@
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
 	// #ifdef APP-IOS
 	// 原生滚动容器参与手势仲裁前，先给已到底的正文一次接管机会。
-	const onBodyTouchMoveCapture = (event : any) => {
+	const onBodyTouchMoveCapture = (event : UniTouchEvent) => {
 		if (props.bodyAtBottom !== true) {
 			return
 		}
@@ -261,7 +261,7 @@
 	}, { flush: 'post' })
 	// #endif
 	watch(ctx.stackTop, () => {
-		if (ctx.shown.value && ctx.stackIndex.value > 0) {
+		if (ctx.shown.value && ctx.stackIndex.value >= 0) {
 			ctx.layout.refresh()
 		}
 	})
@@ -279,9 +279,11 @@
 		}
 	})
 
-	watch(() => props.liftEnabled, () => {
+	watch(() => props.liftEnabled, ctx.layout.refresh)
+	watch([ctx.autoFit, () => props.height, () => props.inset], () => {
 		ctx.layout.refresh()
-	})
+		if (ctx.shown.value) ctx.content.fitLayout(true)
+	}, { flush: 'post' })
 
 	// 头部形态变化：关闭位高度随之变化，重新对位，再量布局
 	watch(() => props.head, () => {
@@ -388,6 +390,7 @@
 		}
 	}, { flush: 'post' })
 
+	let stopMountRewrite : (() => void) | null = null
 	onMounted(() => {
 		ctx.layout.measure()
 		// 露头形态：面板与内容随挂载创建，整块面板先落在屏幕外，再升到关闭位
@@ -406,7 +409,7 @@
 			ctx.motion.writeY(ctx.layout.yClosed())
 		}
 		// 挂载时元素可能还没登记（Web 按 id 查询）：延后按当前位移重写
-		ctx.platform.rewriteAfterMount(() => {
+		stopMountRewrite = ctx.platform.rewriteAfterMount(() => {
 			ctx.motion.writeY(ctx.sheetY)
 		})
 		if (props.visible === true) {
@@ -422,6 +425,8 @@
 	onUnmounted(() => {
 		stack?.remove(ctx.stackEntry)
 		ctx.visibilityRevision++
+		ctx.content.dispose()
+		stopMountRewrite?.()
 		ctx.motion.stopAnims()
 		if (resizeTimer != null) {
 			clearTimeout(resizeTimer)

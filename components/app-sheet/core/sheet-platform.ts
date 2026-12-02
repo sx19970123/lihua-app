@@ -29,11 +29,27 @@ export type SheetHandles = {
 	panelId : string
 }
 
+type SheetPositionStyle = {
+	left ?: string
+	right ?: string
+	borderTopLeftRadius ?: string
+	borderTopRightRadius ?: string
+	borderBottomLeftRadius ?: string
+	borderBottomRightRadius ?: string
+}
+
+export type SheetPanelStyle = SheetPositionStyle & {
+	zIndex ?: number
+	top ?: string
+	height ?: string
+	transform ?: string
+}
+
 export type SheetPlatform = {
 	// 模板用的样式载体：面板几何（安卓另带落点、小程序另带位移）
-	panelStyle : ComputedRef<any>
+	panelStyle : ComputedRef<SheetPanelStyle>
 	// 面板元素引用，供模板绑定；不用模板 ref 的平台为 null
-	panelEl : Ref<any> | null
+	panelEl : Ref<UniElement | null> | null
 	// 写面板位移（px，正值向下）
 	move : (y : number) => void
 	// 把形态给的面板样式（左右边距、圆角）直接写到元素上：与类名同批更新的内联样式不落到布局上，显示后与几何变化后补写一遍
@@ -41,11 +57,11 @@ export type SheetPlatform = {
 	// 面板停在静止位：位移需要落点的平台在此同步
 	rest : (y : number) => void
 	// 挂载时元素可能还没登记：延后按当前位移重写
-	rewriteAfterMount : (rewrite : () => void) => void
+	rewriteAfterMount : (rewrite : () => void) => (() => void) | null
 }
 
 // 面板样式里与平台无关的部分：几何 + 形态给的水平定位；不用原生曲率时另写四角样式表圆角
-export const composePanelStyle = (h : SheetHandles, style : any) : any => {
+export const composePanelStyle = (h : SheetHandles, style : SheetPanelStyle) : SheetPanelStyle => {
 	if (h.stack != null) {
 		style.zIndex = 1000 + h.stackIndex.value * 2
 	}
@@ -55,7 +71,7 @@ export const composePanelStyle = (h : SheetHandles, style : any) : any => {
 	if (win != null) {
 		const extra = formStyleOf(h)
 		for (const key in extra) {
-			style[key] = extra[key]
+			style[key as keyof SheetPositionStyle] = extra[key as keyof SheetPositionStyle]
 		}
 	}
 	return style
@@ -67,16 +83,12 @@ export const withStackScale = (transform : string, scale : number) : string => {
 }
 
 // 形态给的水平定位与圆角：面板样式里由形态决定的部分，写层直接补写时用
-export const formStyleOf = (h : SheetHandles) : any => {
+export const formStyleOf = (h : SheetHandles) : SheetPositionStyle => {
 	const win = h.win.value
 	if (win == null) {
 		return {}
 	}
-	const style : any = {}
-	const extra = h.form.value.style(win, h.props)
-	for (const key in extra) {
-		style[key] = extra[key]
-	}
+	const style : SheetPositionStyle = h.form.value.style(win, h.props)
 	const radii = h.form.value.radii(win, h.props)
 	if (!h.usesNative.value && radii != null && (radii.top > 0 || radii.bottom > 0)) {
 		// 四角分别写长属性，不用 border-radius 的四值简写：拍平引擎的内联简写只有前两个值（顶角）生效，底角落回样式类里的值
