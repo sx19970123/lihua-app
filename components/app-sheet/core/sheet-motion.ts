@@ -9,8 +9,6 @@ const FRAME_MS = 16
 const ENTER_MS = 360
 // 到位判定：距目标的位移不超过该值（px）视为已到达
 const SETTLE_X = 0.5
-// 内容淡入：超出关闭位的露出高度到达全开的该比例时内容完全显示
-const FADE_AT = 0.85
 // 松手回位：带速度松手（速度超过 SPRING_V，px/ms）走物理弹簧，停顿后松手走缓出补间；程序开合走 PANEL 曲线。
 // 补间与程序开合时长同为 PANEL_MS（ms）
 const SPRING_V = 0.3
@@ -21,7 +19,7 @@ const PANEL_BX = 0.28
 const PANEL_BY = 1
 
 export type SheetMotion = {
-	// 唯一写口：面板位移、遮罩进度与内容淡入层透明度同帧下发
+	// 唯一写口：面板位移、遮罩进度同帧下发
 	writeY : (y : number) => void
 	// 是否有动画在跑（补间、进场或弹簧）
 	animating : () => boolean
@@ -51,7 +49,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	// 是否有动画在跑（补间、进场或弹簧）
 	const animating = () : boolean => animTimer != null || springing
 
-	// 唯一写口：面板位移、遮罩进度（=关闭位到展开位之间的展开比例）与内容淡入层透明度同帧下发
+	// 唯一写口：面板位移、遮罩进度（=关闭位到展开位之间的展开比例）同帧下发
 	const writeY = (y : number) => {
 		ctx.sheetY = y
 		ctx.platform.move(y)
@@ -69,11 +67,6 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 			}
 		}
 		ctx.maskEl.value?.setProgress(p)
-		// 淡入层：超出关闭位的露出高度到达全开的 FADE_AT 倍时透明度归零，之后不再渲染。
-		// 露头模式停在关闭位时内容区就露出一截，不盖
-		const cover = ctx.form.value.peek || span <= 0 ? 0 : 1 - Math.min(1, beyond / (span * FADE_AT))
-		ctx.fading.value = cover > 0
-		ctx.platform.fade(cover)
 	}
 
 	const stopAnims = () => {
@@ -146,7 +139,6 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		ctx.phase = 'closed'
 		ctx.stack?.remove(ctx.stackEntry)
 		if (!ctx.form.value.peek) {
-			ctx.fading.value = false
 			ctx.shown.value = false
 			// 面板已隐藏：按住未松的触摸不再带动面板
 			ctx.dragTouchId = null

@@ -60,6 +60,15 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 		return 1 - (1 - k) * (1 - k)
 	}
 
+	const writeHeight = (height : number, duration : number) => {
+		const previous = current
+		current = height
+		ctx.platform.write(height, duration)
+		if (ctx.syncFrames() && previous != null && height !== previous) {
+			ctx.emit('resize-frame', height - previous)
+		}
+	}
+
 	// 从起步高度补间到目标：16ms setTimeout 链；代际 token，cancel 后已入队帧不执行
 	const startTween = (from : number, to : number, at : number, duration : number) => {
 		cancel()
@@ -78,8 +87,7 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 			const k = Math.min(1, Math.max(0, (Date.now() - tweenAt) / tweenDur))
 			const e = 1 - (1 - k) * (1 - k)
 			const h = k < 1 ? Math.round((tweenFrom + (curTarget - tweenFrom) * e) * 100) / 100 : curTarget
-			current = h
-			ctx.platform.write(h, 0)
+			writeHeight(h, 0)
 			if (k < 1) {
 				timer = setTimeout(tick, FRAME)
 			} else {
@@ -92,9 +100,8 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 	// 直写：停掉补间，盒子直接落到目标。animated=true 时这次写入带过渡时长（CSS 过渡的平台上由样式播）
 	const writeDirect = (next : number, animated : boolean, duration : number) => {
 		cancel()
-		current = next
 		ctx.ready.value = true
-		ctx.platform.write(next, animated ? duration : 0)
+		writeHeight(next, animated ? duration : 0)
 	}
 
 	const resizeTo = (height : number, viaWatch : boolean, duration : number) => {
@@ -135,7 +142,7 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 			return
 		}
 		ctx.direct.value = false
-		if (ctx.platform.jsTween) {
+		if (ctx.platform.jsTween || ctx.syncFrames()) {
 			// 在跑的补间改目标：沿用原时钟换算起点，位置连续
 			if (timer != null && Math.abs(next - cur) >= 0.5) {
 				const e = easedNow()

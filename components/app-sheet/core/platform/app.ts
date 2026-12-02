@@ -5,15 +5,13 @@ import { composePanelStyle, formStyleOf, withStackScale } from '../sheet-platfor
 import { domElementById } from '@/utils/dom'
 
 export const createPlatform = (h : SheetHandles) : SheetPlatform => {
-	// 面板与淡入层的元素引用（Web 不用，按 id 取）
+	// 面板元素引用（Web 不用，按 id 取）
 	const panelEl = ref<any>(null)
-	const fadeEl = ref<any>(null)
 	// #ifdef APP-ANDROID
 	// 载体里的位移落点：只收静止位，随几何一并写进载体；逐帧位移走 setProperty
 	const landedY = ref<number>(0)
 	// #endif
 	let panelNode : any = null
-	let fadeNode : any = null
 	// 面板元素：App 每次取模板 ref 的当前值，Web 按 id 取 DOM、首次取到后缓存
 	const panelNodeOf = () : any => {
 		// #ifdef APP
@@ -26,18 +24,6 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		// #endif
 		return panelNode
 	}
-	// 淡入层元素：随显示才创建，不显示后丢弃；取法同面板
-	const fadeNodeOf = () : any => {
-		// #ifdef APP
-		fadeNode = fadeEl.value
-		// #endif
-		// #ifdef WEB
-		if (fadeNode == null) {
-			fadeNode = domElementById(h.fadeId)
-		}
-		// #endif
-		return fadeNode
-	}
 	const panelStyle = computed<any>(() => {
 		const style = composePanelStyle(h, {} as any)
 		// #ifdef APP-ANDROID
@@ -47,11 +33,7 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	})
 	return {
 		panelStyle,
-		fadeStyle : computed<any>(() => {
-			return {}
-		}),
 		panelEl,
-		fadeEl,
 		move : (y : number) => {
 			const node : any = panelNodeOf()
 			if (node != null) {
@@ -67,14 +49,6 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 				// #endif
 			}
 		},
-		fade : (opacity : number) => {
-			if (h.fading.value) {
-				const node : any = fadeNodeOf()
-				if (node != null) {
-					node.style.setProperty('opacity', String(opacity))
-				}
-			}
-		},
 		place : () => {
 			const node : any = panelNodeOf()
 			const win = h.win.value
@@ -85,9 +59,6 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 			for (const key in extra) {
 				node.style.setProperty(key, extra[key])
 			}
-		},
-		dropFadeNode : () => {
-			fadeNode = null
 		},
 		rest : (y : number) => {
 			// #ifdef APP-ANDROID

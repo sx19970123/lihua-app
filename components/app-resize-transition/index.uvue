@@ -29,13 +29,19 @@
 	import { createResizeTransitionMotion } from './resize-transition-motion'
 	import { createResizeTransitionObserve } from './resize-transition-observe'
 
+	const props = defineProps<{
+		// 由 JS 驱动高度，让外层可以在同一帧跟随。
+		syncFrames?: boolean
+	}>()
+
 	const emit = defineEmits<{
 		// 内容高度有了新目标（px）与这次变化的过渡时长（ms，直接落位为 0）
 		(e : 'resize', height : number, duration : number) : void
+		(e : 'resize-frame', delta : number) : void
 	}>()
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
-	const ctx = createResizeTransitionContext(emit)
+	const ctx = createResizeTransitionContext(emit, () => props.syncFrames === true)
 	ctx.platform = createPlatform(ctx)
 	ctx.observe = createResizeTransitionObserve(ctx)
 	ctx.motion = createResizeTransitionMotion(ctx)
@@ -45,7 +51,7 @@
 	const { carrierStyle } = ctx.platform
 
 	// CSS 过渡类在首次落值之后才挂，逐次直接落位期间摘掉
-	const animCls = computed<string>(() => ctx.ready.value && !ctx.direct.value ? ctx.platform.boxCls : '')
+	const animCls = computed<string>(() => ctx.ready.value && !ctx.direct.value && !ctx.syncFrames() ? ctx.platform.boxCls : '')
 
 	// 内容自己动高度时经注入收到每一刻的变化量，盒子同一拍加上去
 	provide(RESIZE_TRANSITION_NOTIFY, ctx.observe.notify)

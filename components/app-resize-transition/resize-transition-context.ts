@@ -11,10 +11,12 @@ export const RESIZE_TRANSITION_NOTIFY = 'app-resize-transition-notify'
 
 export type ResizeTransitionEmit = {
 	(e : 'resize', height : number, duration : number) : void
+	(e : 'resize-frame', delta : number) : void
 }
 
 export type ResizeTransitionContext = {
 	emit : ResizeTransitionEmit
+	syncFrames : () => boolean
 	// ---- 响应式状态 ----
 	// 外层盒子的元素引用（App/Web 写高度）
 	boxEl : Ref<any>
@@ -30,9 +32,10 @@ export type ResizeTransitionContext = {
 	motion : ResizeTransitionMotion
 }
 
-export const createResizeTransitionContext = (emit : ResizeTransitionEmit) : ResizeTransitionContext => {
+export const createResizeTransitionContext = (emit : ResizeTransitionEmit, syncFrames : () => boolean) : ResizeTransitionContext => {
 	return {
 		emit,
+		syncFrames,
 		boxEl : ref<any>(null),
 		contentEl : ref<any>(null),
 		// 外层盒子是否已落到量出的高度：落值之后才挂 CSS 过渡类，首次落值不播动画

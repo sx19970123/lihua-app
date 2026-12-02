@@ -17,11 +17,13 @@ export type SheetContent = {
 	fitLayout : (force ?: boolean, done ?: (() => void) | null, tries ?: number) => void
 	// 重新量取并应用自动高度；打开后默认插槽内容变了，由调用方在 nextTick 后调
 	fit : () => void
+	fitBy : (delta : number) => void
 }
 
 export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 	// 默认插槽内容的自然高度（px，含底部安全区）；-1=还没量到
 	let contentH = -1
+	let fittedHeadH = 0
 	const sideW = ref<number>(SIDE_MIN)
 
 	// 页面内容区的底部安全区高度（px），与样式变量 --uni-safe-area-inset-bottom 同值
@@ -114,8 +116,9 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 			}
 			// 自动高度：面板高度=头部实高+内容自然高度，封顶可用高度，底边不动、顶边随高度上移
 			if (ctx.autoFit.value && body != null) {
-				contentH = Math.max(0, Math.ceil(body.height))
-				ctx.layout.setNatural(headPx + contentH)
+				contentH = Math.max(0, body.height)
+				fittedHeadH = headPx
+				ctx.layout.setNatural(fittedHeadH + Math.ceil(contentH))
 			}
 			ctx.layout.refresh()
 			finish()
@@ -129,11 +132,24 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 		}
 	}
 
+	// 内容过渡已有帧值时，无需重复量测头部和插槽。
+	const fitBy = (delta : number) => {
+		if (!ctx.autoFit.value || !ctx.shown.value || !isFinite(delta)) return
+		if (contentH < 0 || ctx.motion.animating() || ctx.phase === 'drag') {
+			fit()
+			return
+		}
+		contentH = Math.max(0, contentH + delta)
+		ctx.layout.setNatural(fittedHeadH + Math.ceil(contentH))
+		ctx.layout.refresh()
+	}
+
 	return {
 		resetHeadH,
 		// 左右槽：最小宽度=两槽统一宽度，标题因此居中
 		sideStyle : computed<any>(() => ({ minWidth: sideW.value + 'px' })),
 		fitLayout,
-		fit
+		fit,
+		fitBy
 	}
 }

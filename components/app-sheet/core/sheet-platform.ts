@@ -21,32 +21,23 @@ export type SheetHandles = {
 	win : Ref<SheetWindow | null>
 	// 当前形态在这个平台上用原生曲率；false 时按样式表圆角裁切
 	usesNative : ComputedRef<boolean>
-	// 淡入层是否在渲染
-	fading : Ref<boolean>
-	// 面板与淡入层的元素 id（同页多个抽屉互不相同）
+	// 面板元素 id（同页多个抽屉互不相同）
 	stack : SheetStack | null
 	stackIndex : ComputedRef<number>
 	stackScale : ComputedRef<number>
 	stackOffset : ComputedRef<number>
 	panelId : string
-	fadeId : string
 }
 
 export type SheetPlatform = {
-	// 模板用的两个样式载体：面板几何（安卓另带落点、小程序另带位移）、淡入层
+	// 模板用的样式载体：面板几何（安卓另带落点、小程序另带位移）
 	panelStyle : ComputedRef<any>
-	fadeStyle : ComputedRef<any>
-	// 面板与淡入层的元素引用，供模板绑定；不用模板 ref 的平台为 null
+	// 面板元素引用，供模板绑定；不用模板 ref 的平台为 null
 	panelEl : Ref<any> | null
-	fadeEl : Ref<any> | null
 	// 写面板位移（px，正值向下）
 	move : (y : number) => void
-	// 写淡入层透明度
-	fade : (opacity : number) => void
 	// 把形态给的面板样式（左右边距、圆角）直接写到元素上：与类名同批更新的内联样式不落到布局上，显示后与几何变化后补写一遍
 	place : () => void
-	// 淡入层不再渲染：丢弃缓存的元素
-	dropFadeNode : () => void
 	// 面板停在静止位：位移需要落点的平台在此同步
 	rest : (y : number) => void
 	// 挂载时元素可能还没登记：延后按当前位移重写

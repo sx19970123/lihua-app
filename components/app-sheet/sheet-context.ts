@@ -37,6 +37,8 @@ export type SheetProps = {
 	draggable?: boolean
 	closeOnContentDrag?: boolean
 	bodyAtTop?: boolean
+	bodyAtBottom?: boolean
+	bodyScrollable?: boolean
 	liftEnabled?: boolean
 	// 面板高度：不传=默认高度；0~1=内容区高度的比例；大于 1=像素（超过可用高度时取可用高度）。居中形态不生效
 	height?: number
@@ -101,8 +103,6 @@ export type SheetContext = {
 	opened : Ref<boolean>
 	shown : Ref<boolean>
 	mounted : Ref<boolean>
-	// 内容淡入层是否渲染
-	fading : Ref<boolean>
 	// 可选的页面内叠层状态。
 	stack : SheetStack | null
 	stackEntry : SheetStackEntry
@@ -111,9 +111,8 @@ export type SheetContext = {
 	stackScale : ComputedRef<number>
 	stackOffset : ComputedRef<number>
 	stackTop : ComputedRef<number | null>
-	// 面板与淡入层的元素 id（同页多个抽屉互不相同）
+	// 面板元素 id（同页多个抽屉互不相同）
 	panelId : string
-	fadeId : string
 	// 连续曲率底色层（安卓）的元素 id
 	layerId : string
 	// ---- 跨模块读写的普通状态：读写一律经 ctx.xxx ----
@@ -279,7 +278,6 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		stackOffset,
 		stackTop,
 		panelId : `app-sheet-panel-${nodeKey}`,
-		fadeId : `app-sheet-fade-${nodeKey}`,
 		layerId : `app-sheet-layer-${nodeKey}`,
 		phase : 'closed',
 		sheetY : 1,

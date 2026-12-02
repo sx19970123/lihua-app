@@ -10,7 +10,7 @@ const V_STALE = 100
 const V_GAP = 40
 // 头部带动面板的起拖阈值（px）：纵向位移超过它才算拖动
 const CLAIM_SLOP = 3
-// 内容区带动面板的锁定阈值（px）：内容在顶部时下拉超过它才接管，接管点之前的位移不带动面板
+// 内容区带动面板的锁定阈值（px）：纵向位移超过它才接管，接管点之前的位移不带动面板
 const LOCK = 8
 // 点击容差（px）：带动面板后位移仍在容差内且不算快甩的，按点击处理
 const TAP_SLOP = 8
@@ -46,6 +46,9 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 	let prevT = 0
 	let startX = 0
 	let contentCanClaim = false
+	let contentCanLift = false
+	let contentLiftOrigin = 0
+	let contentLiftAllowed = false
 
 	// 事件时刻（ms）：小程序端取事件自带的时间戳，其余端取处理时刻
 	const stampOf = (e : any) : number => {
@@ -114,7 +117,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		ctx.motion.stopAnims()
 		baseY = ctx.sheetY
 		const limit = ctx.liftLimit.value
-		if (fromHeader && limit > 0 && ctx.lift.value > 0) {
+		if ((fromHeader || contentCanLift) && limit > 0 && ctx.lift.value > 0) {
 			// 反解橡皮筋位移，重新抓住时从当前可见位置继续。
 			const lift = Math.min(ctx.lift.value, limit * 0.99)
 			baseY = -rubberDistance(lift, limit, LIFT_STIFFNESS)
@@ -126,6 +129,8 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		ctx.phase = 'drag'
 		ctx.mode = 'sheet'
 	}
+
+	const bodyCanLift = () : boolean => ctx.props.bodyScrollable === false || ctx.props.bodyAtBottom === true
 
 	const onTouchStart = (e : any) => {
 		const peek = ctx.form.value.peek
@@ -153,11 +158,15 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		fromClosed = ctx.phase === 'closed'
 		startX = t.screenX
 		contentCanClaim = ctx.props.bodyAtTop === true && ctx.props.closeOnContentDrag === true
+		contentLiftAllowed = ctx.liftLimit.value > 0 && (ctx.phase === 'open' || ctx.lift.value > 0)
+		contentCanLift = contentLiftAllowed && bodyCanLift()
+		contentLiftOrigin = startY
 		trackY = t.screenY
 		trackT = stampOf(e)
 		carryMs = 0
 		prevT = 0
 		ctx.mode = 'none'
+		// 头部可直接抓住回弹中的面板；正文等方向明确后再决定是否接管。
 		if (fromHeader && ctx.canDrag.value && ctx.lift.value > 0) {
 			claim(startY)
 		}
@@ -187,16 +196,29 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 				}
 				claim(startY)
 			} else {
-				// 只接管从内容顶部开始的纵向下拉。
 				const dy = p.screenY - startY
 				const dx = Math.abs(p.screenX - startX)
+				const horizontal = dx >= LOCK && dx >= Math.abs(dy)
 				if (ctx.props.bodyAtTop !== true || dy <= -LOCK || (dx >= LOCK && dx >= dy)) {
 					contentCanClaim = false
 				}
-				if (!contentCanClaim || ctx.props.closeOnContentDrag !== true || dy < LOCK || dy <= dx) {
+				if (horizontal || dy >= LOCK) {
+					contentLiftAllowed = false
+				}
+				const atLiftBoundary = contentLiftAllowed && bodyCanLift()
+				if (atLiftBoundary && !contentCanLift) {
+					// 同一次上滑滚到底时，从交接位置重新计算阻尼行程。
+					contentLiftOrigin = p.screenY
+				}
+				contentCanLift = atLiftBoundary
+				const liftDy = contentLiftOrigin - p.screenY
+				if (contentCanLift && liftDy >= LOCK && -dy > dx) {
+					claim(contentLiftOrigin - LOCK)
+				} else if (contentCanClaim && ctx.props.closeOnContentDrag === true && dy >= LOCK && dy > dx) {
+					claim(startY + LOCK)
+				} else {
 					return
 				}
-				claim(startY + LOCK)
 			}
 		}
 		// 抽屉拖动全程拦截默认行为：内容滚动区不参与这次手势
@@ -204,7 +226,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		const top = 0
 		const bottom = ctx.layout.yClosed()
 		const raw = baseY + (p.screenY - startY)
-		const limit = fromHeader ? ctx.liftLimit.value : 0
+		const limit = fromHeader || contentCanLift ? ctx.liftLimit.value : 0
 		ctx.liftOffset.value = Math.min(limit * 0.99, rubber(-raw, limit, LIFT_STIFFNESS))
 		let y = raw < top ? top : raw
 		if (raw > bottom) {
