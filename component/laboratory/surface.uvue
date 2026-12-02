@@ -1,0 +1,41 @@
+<template>
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" :class="surfaceClass" glass-style="regular"
+		:interactive="interactive" :tint-color="tintColor">
+		<slot />
+	</glass-effect-view>
+	<view v-else :class="surfaceClass"><slot /></view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<view :class="surfaceClass"><slot /></view>
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	withDefaults(defineProps<{
+		active: boolean
+		surfaceClass?: string
+		tintColor?: string
+		interactive?: boolean
+	}>(), {
+		surfaceClass: '',
+		tintColor: 'transparent',
+		interactive: true
+	})
+</script>
+
+<style lang="scss">
+	.lab-card-surface { border-radius: var(--std-radius); }
+	.lab-track { padding: 0 var(--std-gap-xs); border-radius: var(--std-radius); }
+	.lab-track-round { border-radius: var(--std-radius-full); }
+	.lab-tag-surface {
+		border-radius: var(--std-radius-full);
+	}
+	.lab-sheet-body {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+	}
+</style>

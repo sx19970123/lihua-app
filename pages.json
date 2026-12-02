@@ -41,6 +41,12 @@
 			}
 		},
 		{
+			"path": "pages/component/laboratory",
+			"style": {
+				"navigationBarTitleText": "液态玻璃实验室"
+			}
+		},
+		{
 			"path": "pages/component/card",
 			"style": {
 				"navigationBarTitleText": "app-card"

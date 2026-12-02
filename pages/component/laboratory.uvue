@@ -1,0 +1,113 @@
+<template>
+	<view class="lab-page">
+		<scroll-view class="lab-scroll" direction="vertical">
+			<view class="page-padding">
+				<app-checkbox v-model:checked="glassEnabled" label="启用液态玻璃" />
+				<app-checkbox v-if="available" v-model:checked="interactive" label="触摸 Q 弹" />
+				<text class="demo-label">{{ materialStatus }}</text>
+
+				<view class="lab-stage">
+					<view class="lab-color-band" />
+					<lab-card :glass-enabled="glassEnabled" :interactive="interactive" title="Card" hover @click="cardClicks++">
+						<template #extra><text class="demo-label">{{ cardClicks }} 次点击</text></template>
+						<text class="demo-body-text">点击卡片测试按压反馈</text>
+					</lab-card>
+					<text class="demo-bare-label">Tag</text>
+					<view class="lab-tags">
+						<lab-tag v-for="tag in tags" :key="tag.label" :glass-enabled="glassEnabled" :interactive="interactive"
+							:tint-color="tag.tint" :label="selectedTag === tag.label ? '✓ ' + tag.label : tag.label"
+							@tap="selectedTag = selectedTag === tag.label ? '' : tag.label" />
+					</view>
+					<text class="demo-bare-label">玻璃轨道</text>
+					<lab-segmented v-model="selected" :options="options" shape="round" :glass-enabled="glassEnabled" :interactive="interactive" />
+					<text class="demo-bare-label">玻璃滑块</text>
+					<lab-segmented v-model="selected" :options="options" :glass-enabled="glassEnabled" :track-glass="false" />
+					<text class="demo-bare-label">玻璃轨道 + 玻璃滑块</text>
+					<lab-segmented v-model="selected" :options="options" shape="round" :glass-enabled="glassEnabled"
+						:pointer-glass="true" :interactive="interactive" />
+				</view>
+
+				<app-list title="Sheet">
+					<app-list-item v-for="(sample, i) in sheets" :key="sample.title" :title="sample.title" arrow hover @click="openSheet(i)" />
+				</app-list>
+			</view>
+		</scroll-view>
+		<lab-sheet v-model:visible="sheetVisible" :mode="sheet.mode" :title="sheet.title" :head="sheet.head"
+			:height="sheet.height" :auto-height="sheet.auto" :body-at-top="true" :glass-enabled="glassEnabled"
+			:interactive="interactive" :tint-color="sheet.tint">
+			<view class="page-padding">
+				<text class="demo-body-text">{{ sheet.detail }}</text>
+				<app-checkbox v-model:checked="glassEnabled" label="启用液态玻璃" />
+				<app-checkbox v-if="available" v-model:checked="interactive" label="触摸 Q 弹" />
+			</view>
+		</lab-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import LabCard from '@/component/laboratory/card.uvue'
+	import LabSheet from '@/component/laboratory/sheet.uvue'
+	import LabTag from '@/component/laboratory/tag.uvue'
+	import LabSegmented from '@/component/laboratory/segmented.uvue'
+	import { supportsGlass } from '@/component/laboratory/glass'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import AppList from '@/components/app-list/app-list.uvue'
+	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+
+	const available = supportsGlass()
+	const glassEnabled = ref(available)
+	const interactive = ref(true)
+	const materialStatus = computed(() => available
+		? (glassEnabled.value ? '当前显示液态玻璃' : '当前显示普通视图')
+		: '当前设备显示普通视图，液态玻璃需 iOS 26 或更高版本。')
+	const cardClicks = ref(0)
+	const tags = [
+		{ label: '想看', tint: 'rgba(66,140,240,0.30)' },
+		{ label: '在看', tint: 'rgba(42,180,128,0.30)' },
+		{ label: '看过', tint: 'rgba(165,110,224,0.30)' }
+	]
+	const selectedTag = ref('')
+	const sheets = [
+		{ title: '原色 · 底部抽屉', mode: 'drawer', head: 'both', height: 0.62, auto: false, tint: 'transparent', detail: '按住把手上提，松手观察回弹，再向下拖动收起。' },
+		{ title: '冰蓝 · 悬浮卡片', mode: 'card', head: 'header', height: 0.45, auto: false, tint: 'rgba(66,140,240,0.22)', detail: '留意卡片边缘，以及玻璃映出的背景色。' },
+		{ title: '浅紫 · 内容高度', mode: 'drawer', head: 'both', height: 0.4, auto: true, tint: 'rgba(165,110,224,0.20)', detail: '面板高度随这段内容和下方开关调整。' }
+	]
+	const sheetIndex = ref(0)
+	const sheet = computed(() => sheets[sheetIndex.value])
+	const openSheet = (i: number) => {
+		sheetIndex.value = i
+		sheetVisible.value = true
+	}
+	const sheetVisible = ref(false)
+	const options = ['日', '周', '月']
+	const selected = ref('周')
+</script>
+
+<style lang="scss">
+	@import '@/styles/demo.scss';
+
+	.lab-page { flex: 1; }
+	.lab-scroll { flex: 1; }
+	.lab-tags {
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: var(--std-gap-sm);
+		overflow: visible;
+	}
+	.lab-stage {
+		position: relative;
+		margin: var(--std-gap-lg) 0;
+		padding: var(--std-card-pad-x);
+		overflow: hidden;
+		border-radius: var(--std-radius);
+		background-color: var(--std-secondary-bg);
+	}
+	.lab-color-band {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 15%;
+		width: 35%;
+		background-color: rgba(88, 161, 202, 0.22);
+	}
+</style>

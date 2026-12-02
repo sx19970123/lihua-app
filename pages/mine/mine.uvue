@@ -1,7 +1,8 @@
 <template>
 	<view class="page-padding">
 		<app-list>
-			<app-list-item :divider="false" icon="tune" title="组件" arrow hover @click="goComponents" />
+			<app-list-item icon="tune" title="组件" arrow hover @click="goComponents" />
+			<app-list-item :divider="false" title="实验室" arrow hover @click="goLaboratory" />
 		</app-list>
 		<!-- app-mask 的 tab 页自检面板：仅从组件 demo 页进入时出现（tabBar 条带只能在 tab 页上验），离开本页即退出 -->
 		<app-list v-if="probing" title="遮罩自检（tab 页）">
@@ -22,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-	// 「我的」tab 页：个人中心入口聚合（当前仅组件 demo 库入口；另承载从组件 demo 页进入的 app-mask 自检面板）
+	// 「我的」tab 页：个人中心入口聚合（组件 demo 库与实验室入口；另承载从组件 demo 页进入的 app-mask 自检面板）
 	import AppList from '@/components/app-list/app-list.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
@@ -48,6 +49,10 @@
 		maskVisible.value = false
 		demoProbe.leaveTabProbe()
 	})
+
+	const goLaboratory = () => {
+		uni.navigateTo({ url: '/pages/component/laboratory' })
+	}
 
 	const goComponents = () => {
 		uni.navigateTo({ url: '/pages/component/menu' })
