@@ -1,28 +1,33 @@
 <template>
-	<view class="app-tag-group">
-		<view v-for="option in options" :key="option.value" class="app-tag-group-item">
+	<view class="app-tag-group" :class="{ 'app-tag-group-interactive': glassInteractive }">
+		<view v-for="option in uniqueOptions" :key="option.value" class="app-tag-group-item"
+			:class="{ 'app-tag-group-item-interactive': glassInteractive }">
 			<app-tag :text="option.label" :color="option.color ?? ''" :size="size" :variant="variant"
-				:round="round" checkable :checked="isChecked(option.value)"
+				:round="round" :glass="tagGlass" checkable :checked="isChecked(option.value)"
 				@update:checked="onCheckedChange(option.value, $event)" />
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+import type { TagSize, TagVariant } from '@/components/app-tag/types'
 import AppTag from '@/components/app-tag/index.uvue'
+import { resolveGlassOptions } from '@/utils/components/glass'
+import type { GlassOptions } from '@/utils/components/glass'
+import { STD_GLASS_TINT } from '@/utils/tokens-std'
 
-type TagValue = string | number
-type TagGroupValue = TagValue | TagValue[] | null
-type TagOption = { label: string, value: TagValue, color?: string }
+import type { TagValue, TagGroupValue, TagOption } from './types'
 
 const props = withDefaults(defineProps<{
 	options: TagOption[]
 	modelValue?: TagGroupValue
 	multiple?: boolean
 	allowDeselect?: boolean
-	size?: 'small' | 'default' | 'large'
-	variant?: 'filled' | 'outlined' | 'solid'
+	size?: TagSize
+	variant?: TagVariant
 	round?: boolean
+	/** 组内标签开启 Q 弹时，玻璃底色统一透明，选中时只给文字着色。 */
+	glass?: GlassOptions
 }>(), {
 	multiple: false,
 	allowDeselect: false,
@@ -34,6 +39,21 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: TagGroupValue): void
 }>()
+
+const glassInteractive = computed(() => resolveGlassOptions(props.glass).interactive)
+const tagGlass = computed<GlassOptions | undefined>(() => glassInteractive.value
+	? { ...props.glass, tintColor: STD_GLASS_TINT }
+	: props.glass)
+
+const uniqueOptions = computed((): TagOption[] => {
+	const seen = new Set<TagValue>()
+	return props.options.filter((option: TagOption) => {
+		const value = option.value
+		if ((typeof value === 'number' && !Number.isFinite(value)) || seen.has(value)) return false
+		seen.add(value)
+		return true
+	})
+})
 
 const selectedValues = computed((): TagValue[] => {
 	const value = props.modelValue
@@ -47,6 +67,7 @@ function isChecked(value: TagValue): boolean {
 function onCheckedChange(value: TagValue, checked: boolean) {
 	if (props.multiple) {
 		const current = selectedValues.value
+		if (checked === current.includes(value)) return
 		const next = checked ? current.concat([value]) : current.filter(item => item !== value)
 		emit('update:modelValue', next)
 		return
@@ -71,5 +92,17 @@ function onCheckedChange(value: TagValue, checked: boolean) {
 	min-width: 0;
 	margin-right: var(--std-gap-sm);
 	margin-bottom: var(--std-gap-sm);
+}
+
+.app-tag-group-interactive {
+	/* 右侧和底部已有子项外边距，补齐顶部与左侧的形变余量。 */
+	padding-top: var(--std-gap-sm);
+	padding-left: var(--std-gap-sm);
+	overflow: visible;
+}
+
+.app-tag-group-item-interactive {
+	margin-bottom: var(--std-gap-md);
+	overflow: visible;
 }
 </style>

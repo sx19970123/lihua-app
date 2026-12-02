@@ -118,6 +118,23 @@
 				</view>
 			</app-list>
 		</view>
+		<view class="demo-section">
+			<text class="demo-group-label">标签组 · 液态玻璃</text>
+			<text v-if="!glassAvailable" class="demo-group-label">当前设备显示普通标签。</text>
+			<view class="demo-glass-stage">
+				<demo-rainbow-backdrop />
+				<view class="demo-groups demo-glass-content">
+					<text class="demo-group-label">普通</text>
+					<app-tag-group v-model="glassGroupSelection" :options="glassGroupOptions" multiple round />
+					<text class="demo-group-label">静态玻璃</text>
+					<app-tag-group v-model="glassGroupSelection" :options="glassGroupOptions"
+						:glass="{ enabled: true }" multiple round />
+					<text class="demo-group-label">玻璃 + Q 弹</text>
+					<app-tag-group v-model="glassGroupSelection" :options="glassGroupOptions"
+						:glass="{ enabled: true, interactive: true }" multiple round />
+				</view>
+			</view>
+		</view>
 	</view>
 </template>
 
@@ -143,6 +160,13 @@ const optionalSelection = ref<string | number | null>('sci-fi')
 const multipleSelection = ref<(string | number)[]>(['sci-fi', 'fantasy'])
 
 const glassAvailable = supportsGlass()
+const glassGroupOptions = groupOptions.concat([
+	{ label: '校园青春', value: 'school', color: 'cyan' },
+	{ label: '冒险战斗', value: 'adventure', color: 'orange' },
+	{ label: '推理悬疑', value: 'mystery', color: 'magenta' },
+	{ label: '音乐演出', value: 'music', color: 'blue' }
+])
+const glassGroupSelection = ref<(string | number)[]>(['sci-fi', 'fantasy'])
 const glassChecked = ref(false)
 const primaryChecked = ref(true)
 const customChecked = ref(false)
@@ -178,7 +202,7 @@ function reset() {
 }
 
 .demo-glass-stage { position: relative; overflow: visible; }
-.demo-glass-content { position: relative; z-index: 1; }
+.demo-glass-content { position: relative; z-index: 1; overflow: visible; }
 
 .demo-groups {
 	padding: var(--std-card-pad-y) var(--std-card-pad-x);

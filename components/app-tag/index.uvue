@@ -3,7 +3,7 @@
 		:surface-style="glassActive ? '' : surfaceStyle" :tint-color="glassTint">
 		<view class="app-tag-body" :class="closable ? 'app-tag-body-closable' : ''"
 			@click="onBodyClick">
-			<view v-if="hasIcon" class="app-tag-prefix app-tag-icon-box" :class="iconBoxClass">
+			<view v-if="icon !== '' || slots.icon" class="app-tag-prefix app-tag-icon-box" :class="iconBoxClass">
 				<slot name="icon" :iconSize="iconSize">
 					<uni-icons v-if="icon !== ''" class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" :type="icon" />
 				</slot>
@@ -20,6 +20,7 @@
 </template>
 
 <script setup lang="ts">
+import type { TagSize, TagVariant } from './types'
 import TagSurface from './tag-surface.uvue'
 import { resolveGlassOptions } from '@/utils/components/glass'
 import type { GlassOptions } from '@/utils/components/glass'
@@ -31,8 +32,8 @@ const props = withDefaults(defineProps<{
 	text: string
 	icon?: string
 	color?: string
-	variant?: 'filled' | 'outlined' | 'solid'
-	size?: 'small' | 'default' | 'large'
+	variant?: TagVariant
+	size?: TagSize
 	round?: boolean
 	checkable?: boolean
 	checked?: boolean
@@ -55,7 +56,6 @@ const emit = defineEmits<{
 }>()
 
 const slots = useSlots()
-const hasIcon = computed(() => props.icon !== '' || !!slots.icon)
 
 const themeStore = useThemeStore()
 themeStore.init()
