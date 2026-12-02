@@ -47,3 +47,18 @@
 - **官方有现成，暂用官方（25）**：Sticky、Waterfall（内置 `waterflow`，微信小程序不支持）、Slider、Stepper、Cascader 系列、DatetimePicker 系列（日期时间、范围，各有 Input / Popout）、Accordion、Collapse、Ellipsis、ReadMore、ScrollList、NoticeBar、Marquee、Indexes、Navbar、Sidebar、Dnd、Fab
 - **官方也没有，暂不做（17）**：Grid 宫格、Layout 栅格、Compact、Search、Keyboard、Signature、PopoutInput、CountDown、CountTo、ScrollSpy、Barcode、Qrcode、CoolIcon、BackTop、Dropdown、Notify、ShareSheet
 - **行内与弹出变体（8）**：CheckboxInput、CheckboxPopout、RadioInput、RadioPopout、PickerInput、PickerPopout、SelectInput、SelectPopout，做对应控件时顺带
+
+## 组件：按公共库的尺子还缺的（候选）
+
+2026-12-02 对照 Vant 4.10、Ant Design Mobile 5.43、TDesign Mobile 1.17、NutUI 4.3、wot-design-uni 1.14、sard 1.30.6 六个库的组件清单，主流库普遍有、而上面没有的。多数已在「未排期」里，这里按公共库的重要性重排；要做的挪上去。
+
+- **六个库都有**：Textarea 多行输入、Collapse 折叠面板、Grid 宫格、Search 搜索、Navbar 导航栏、NoticeBar 公告栏、ActionSheet 动作面板（现用 `uni.showActionSheet`）、Toast 轻提示（现用 `uni.showToast`）、DatetimePicker 日期时间滚轮选择器、IndexBar 索引栏、Stepper 步进器、Slider 滑块（现用内置）、Sidebar 侧边导航
+- **五个库有**：Cascader 级联选择、Image 增强图片（懒加载、加载与失败占位、点击预览）、Notify 消息通知、Row / Col 栅格、DropdownMenu 下拉筛选、BackTop 回到顶部、CountDown 倒计时、NumberKeyboard 数字键盘、Signature 签名
+- **两到四个库有**：CountTo 数字滚动、Ellipsis 多行省略、TreeSelect 复选框多选树、Fab 悬浮按钮、Guide 引导、ShareSheet 分享面板、底部操作栏
+- **现有组件的功能缺口**：
+  - `app-input` 只有单行，没有多行模式
+  - `app-tree` 只有单选，没有复选框多选和异步加载子节点
+  - `app-list-item` 没有描述行和必填标记
+  - `app-checkbox` 没有半选
+- **Button**：现在直接用内置 `<button>`；作为公共库要不要像 `app-loading` 那样包一层薄壳，待定
+- **库级**：主题手动切换（现在只跟随系统）、国际化、测试、文档站、打包成 uni_modules 或 npm 包（组件现在靠 `@/` 路径互相引用，别的项目用不了）
