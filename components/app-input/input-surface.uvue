@@ -1,0 +1,33 @@
+<template>
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" class="app-input-surface" :class="{ 'app-input-surface-round': round }"
+		glass-style="regular" :interactive="interactive" :tint-color="tintColor">
+		<slot />
+	</glass-effect-view>
+	<slot v-else />
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<slot />
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	defineProps<{
+		active: boolean
+		round: boolean
+		interactive: boolean
+		tintColor: string
+	}>()
+</script>
+
+<style>
+	.app-input-surface {
+		width: 100%;
+		overflow: visible;
+		border-radius: var(--std-radius);
+	}
+
+	.app-input-surface-round {
+		border-radius: var(--std-radius-full);
+	}
+</style>

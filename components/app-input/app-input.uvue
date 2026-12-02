@@ -1,35 +1,39 @@
 <template>
 	<view class="app-input">
+		<input-surface :active="glassActive" :interactive="glassInteractive" :tint-color="glassTint"
+			:round="shape === 'round'">
 		<!-- 卡片层：height 显式定高（缺省自然高）；聚焦不改变边框色 -->
 		<view class="app-input-card" :style="cardStyle" :class="{
 			'app-input-round': shape === 'round',
 			'app-input-sm': size === 'small',
 			'app-input-lg': size === 'large',
-			'app-input-disabled': disabled
+			'app-input-disabled': disabled,
+			'app-input-card-glass': glassActive
 		}">
-			<view v-if="slots.prepend" class="app-input-prepend">
-				<slot name="prepend" />
+				<view v-if="slots.prepend" class="app-input-prepend">
+					<slot name="prepend" />
+				</view>
+				<input class="app-input-control" :class="{
+					'app-input-control-readonly': readonly,
+					'app-input-control-disabled': disabled,
+					'app-input-control-sm': size === 'small',
+					'app-input-control-lg': size === 'large'
+				}" :value="modelValue"
+					:password="password && !showPassword" :placeholder="placeholder" :disabled="disabled"
+					:maxlength="maxlength ?? -1" placeholder-class="app-input-placeholder" @input="onInput"
+					@focus="onFocus" @blur="onBlur" />
+				<view v-if="clearable && !disabled && !readonly && modelValue" class="app-input-tool" @click="onClear">
+					<uni-icons class="app-input-tool-clear" type="clear" />
+				</view>
+				<view v-if="password && !disabled" class="app-input-tool" @click="togglePassword">
+					<uni-icons class="app-input-tool-eye" :type="showPassword ? 'eye' : 'eye-slash'" />
+				</view>
+				<text v-if="showCount && validMaxlength" class="app-input-count">{{ (modelValue?.length ?? 0) }}/{{ maxlength }}</text>
+				<view v-if="slots.append" class="app-input-append">
+					<slot name="append" />
+				</view>
 			</view>
-			<input class="app-input-control" :class="{
-				'app-input-control-readonly': readonly,
-				'app-input-control-disabled': disabled,
-				'app-input-control-sm': size === 'small',
-				'app-input-control-lg': size === 'large'
-			}" :value="modelValue"
-				:password="password && !showPassword" :placeholder="placeholder" :disabled="disabled"
-				:maxlength="maxlength ?? -1" placeholder-class="app-input-placeholder" @input="onInput"
-				@focus="onFocus" @blur="onBlur" />
-			<view v-if="clearable && !disabled && !readonly && modelValue" class="app-input-tool" @click="onClear">
-				<uni-icons class="app-input-tool-clear" type="clear" />
-			</view>
-			<view v-if="password && !disabled" class="app-input-tool" @click="togglePassword">
-				<uni-icons class="app-input-tool-eye" :type="showPassword ? 'eye' : 'eye-slash'" />
-			</view>
-			<text v-if="showCount && validMaxlength" class="app-input-count">{{ (modelValue?.length ?? 0) }}/{{ maxlength }}</text>
-			<view v-if="slots.append" class="app-input-append">
-				<slot name="append" />
-			</view>
-		</view>
+		</input-surface>
 		<!-- 启用强度条时预留一行，输入或清空密码时只切换显隐 -->
 		<view v-if="password && showStrength" class="app-input-strength"
 			:class="modelValue ? 'app-input-strength-show' : ''">
@@ -51,11 +55,16 @@
 
 <script setup lang="ts">
 // 白底卡片+灰边框；聚焦不染色
+import InputSurface from './input-surface.uvue'
 import { getPasswordStrength } from '@/helpers/password-strength'
+import { resolveGlassOptions } from '@/utils/components/glass'
+import type { GlassOptions } from '@/utils/components/glass'
+import { STD_GLASS_TINT } from '@/utils/tokens-std'
 
 const props = defineProps<{
 	// 输入值（v-model）
 	modelValue: string
+	glass?: GlassOptions
 	// 密码模式
 	password?: boolean
 	placeholder?: string
@@ -86,6 +95,10 @@ const emit = defineEmits<{
 }>()
 
 const slots = useSlots()
+const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
+const glassActive = computed(() => resolvedGlass.value.enabled && !props.disabled)
+const glassInteractive = computed(() => glassActive.value && resolvedGlass.value.interactive)
+const glassTint = computed(() => resolvedGlass.value.tintColor ?? STD_GLASS_TINT)
 
 // 密码明文切换（默认隐藏）
 const showPassword = ref<boolean>(false)
@@ -125,6 +138,7 @@ const togglePassword = () => {
 .app-input {
 	flex-direction: column;
 	width: 100%;
+	overflow: visible;
 }
 
 /* 卡片层：height 显式定高，缺省自然高；勿加 flex:1 */
@@ -142,6 +156,18 @@ const togglePassword = () => {
 @media (prefers-color-scheme: dark) {
 	.app-input-card {
 		background-color: var(--std-input-bg);
+	}
+}
+
+.app-input-card-glass {
+	background-color: transparent;
+	/* 保留普通版的 1px 布局占位，轮廓由玻璃表面绘制。 */
+	border-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+	.app-input-card-glass {
+		background-color: transparent;
 	}
 }
 

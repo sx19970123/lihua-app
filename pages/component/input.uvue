@@ -17,6 +17,40 @@
 		</app-card>
 
 		<app-card class="demo-card">
+			<text class="demo-label">普通输入框</text>
+			<view class="demo-row">
+				<app-input v-model="query" shape="round" placeholder="搜索组件" clearable>
+					<template #prepend><uni-icons type="search" class="input-demo-search-icon" /></template>
+				</app-input>
+			</view>
+
+			<view class="demo-row">
+				<text class="demo-label">浮动搜索框</text>
+				<text class="demo-label">列表在顶部时为普通样式，向下滚动超过 {{ GLASS_SCROLL_THRESHOLD }}px 后切换为液态玻璃。</text>
+				<text v-if="!glassSupported" class="demo-label">原生液态玻璃需要 iOS 26 或更高版本，当前显示普通样式。</text>
+				<view class="demo-row input-demo-search-preview">
+					<scroll-view class="input-demo-search-scroll" direction="vertical" @scroll="onSearchScroll">
+						<view class="input-demo-search-results">
+							<view v-for="category in categories" :key="category" class="input-demo-search-result">
+								<text class="input-demo-search-result-text">{{ category }}</text>
+							</view>
+						</view>
+					</scroll-view>
+					<view class="input-demo-search-floating" :class="{ 'input-demo-search-floating-interactive': glassInteractive }">
+						<app-space direction="vertical" align="stretch" gap="none"
+							:glass-interactive="glassInteractive" :glass-insets="glassInsets">
+							<app-space-item>
+								<app-input v-model="query" :glass="glass" shape="round" placeholder="搜索组件" clearable>
+									<template #prepend><uni-icons type="search" class="input-demo-search-icon" /></template>
+								</app-input>
+							</app-space-item>
+						</app-space>
+					</view>
+				</view>
+			</view>
+		</app-card>
+
+		<app-card class="demo-card">
 			<text class="demo-label">密码 + blur 事件（失焦回显次数）</text>
 			<view class="demo-row">
 				<app-input v-model="inputBlur" password placeholder="密码（失焦触发 blur）" @blur="onInputBlur" />
@@ -29,6 +63,28 @@
 <script setup lang="ts">
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppInput from '@/components/app-input/app-input.uvue'
+
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import { resolveGlassOptions, supportsGlass } from '@/utils/components/glass'
+	import type { GlassOptions } from '@/utils/components/glass'
+
+	// 距顶部的滚动距离不超过该值（px）都算在顶部。
+	const GLASS_SCROLL_THRESHOLD = 20
+
+	const query = ref('')
+	// 列表在顶部时搜索框用普通样式，越过阈值后内容滑到搜索框下方，再切换为玻璃。
+	const atTop = ref(true)
+	const glass = computed<GlassOptions>(() => ({ enabled: !atTop.value, interactive: true }))
+	const resolvedGlass = computed(() => resolveGlassOptions(glass.value))
+	const glassSupported = supportsGlass()
+	const glassInteractive = computed(() => resolvedGlass.value.interactive)
+	const glassInsets = { left: 8, right: 8 }
+	const categories = ['卡片', '输入框', '按钮', '标签', '分段控件', '列表', '间距', '弹层']
+
+	const onSearchScroll = (event: UniScrollEvent) => {
+		atTop.value = event.detail.scrollTop <= GLASS_SCROLL_THRESHOLD
+	}
 
 	// 基础
 	const inputText = ref<string>('')
@@ -45,4 +101,53 @@
 
 <style lang="scss">
 	@import '@/styles/demo.scss';
+
+	.input-demo-search-icon {
+		color: var(--std-emphasis-color);
+		font-size: 18px;
+	}
+
+	.input-demo-search-preview {
+		position: relative;
+		height: 300px;
+		overflow: visible;
+	}
+
+	.input-demo-search-scroll {
+		height: 100%;
+		background-color: var(--std-secondary-bg);
+		border-radius: var(--std-radius);
+		overflow: hidden;
+	}
+
+	.input-demo-search-results {
+		padding-top: 60px;
+	}
+
+	.input-demo-search-result {
+		height: 52px;
+		padding: 0 16px;
+		justify-content: center;
+		border-bottom: 1px solid var(--std-border-color);
+	}
+
+	.input-demo-search-result-text {
+		color: var(--std-emphasis-color);
+		font-size: 17px;
+	}
+
+	/* 普通模式没有玻璃余量，容器偏移补上 app-space 为 Q 弹预留的 8px，切换前后搜索框的静止位置不变。 */
+	.input-demo-search-floating {
+		position: absolute;
+		overflow: visible;
+		top: 8px;
+		left: 20px;
+		right: 20px;
+	}
+
+	.input-demo-search-floating-interactive {
+		top: 0;
+		left: 12px;
+		right: 12px;
+	}
 </style>
