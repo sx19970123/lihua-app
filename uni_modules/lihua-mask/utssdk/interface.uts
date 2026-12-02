@@ -9,24 +9,20 @@ export type MaskStrip = { top : number, bottom : number }
 export type HasNativeMask = () => boolean
 
 /**
- * 挂条带（替换已有）：alpha 取 0~1；onTap 在点到条带时回调
+ * 挂条带（替换已有）：页顶条带透明度取 topAlpha、窗口条带取 windowAlpha（0~1）；onTap 在点到条带时回调，入参为是否来自窗口条带
  * - pageId：宿主页的原生页面 id，取不到传 null；contentTop：页面内容区顶边（逻辑 px，窗口坐标），
  *   其上的页顶条带（状态栏+导航栏）挂在宿主页的页面根视图上、盖在导航栏之上，随页面一起被盖住、被返回手势带走；
  *   contentTop 不大于 0、或取不到页面根视图时不挂
  * - windowStrips：窗口条带，挂窗口、贴住窗口底，高度取 bottom − top；不随页面走，宿主页被盖住时须摘掉
  */
-export type ShowMask = (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) => void
+export type ShowMaskRegions = (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number, onTap : (windowStrip : boolean) => void) => void
 
 /**
- * 改全部条带的透明度（取 0~1）
+ * 改全部条带的透明度：页顶条带取 topAlpha、窗口条带取 windowAlpha（0~1）
  */
-export type SetMaskAlpha = (alpha : number) => void
+export type SetMaskRegionAlphas = (topAlpha : number, windowAlpha : number) => void
 
 /**
  * 移除全部条带
  */
 export type HideMask = () => void
-
-// 页顶与窗口条带独立合成。点击回传是否来自窗口条带。
-export type ShowMaskRegions = (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number, onTap : (windowStrip : boolean) => void) => void
-export type SetMaskRegionAlphas = (topAlpha : number, windowAlpha : number) => void

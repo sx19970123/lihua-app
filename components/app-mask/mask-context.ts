@@ -54,7 +54,6 @@ export const createMaskContext = (props : MaskProps, emit : MaskEmit, page : any
 		// 当前进度（0~1）与原生层挂载态：非响应式，逐帧只经写层下发
 		progress : props.visible === true ? 1 : 0,
 		nativeOn : false,
-		// 宿主页隐藏期间原生层被摘掉，回来后重挂
 		hideTimer : null,
 		platform : null as any as MaskPlatform,
 		native : null as any as MaskNative,

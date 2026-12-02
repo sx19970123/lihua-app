@@ -1,7 +1,7 @@
 <template>
 	<view class="app-sheet">
 		<!-- 遮罩与面板同父兄弟、同为 fixed，层序靠显式 z-index（面板高于 app-mask 的 999） -->
-		<app-mask v-if="overlay" ref="maskEl" @click="onMaskClick" @backpress="onMaskClick" />
+		<app-mask v-if="overlay" ref="maskEl" @click="onMaskClick" />
 		<!-- 面板与淡入层取元素：小程序模板不带 ref，位移走 :style 载体；App 用模板 ref，Web 按 id 取 -->
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 小程序：面板内的触摸移动在面板根就地拦下（catch），页面不跟着滚、外层滚动条不出现；面板自身的手势照常在这里处理。
@@ -107,7 +107,7 @@
 		visible?: boolean
 		// 头部标题（#title 插槽的默认内容）
 		title?: string
-		// 可关闭：显示关闭钮，遮罩点击、返回键和下拉都能关；false 时只能由外部改 visible 关闭。露头模式停在关闭位时不显示关闭钮
+		// 可关闭：显示关闭钮，遮罩点击和下拉都能关；false 时只能由外部改 visible 关闭。露头模式停在关闭位时不显示关闭钮。返回键不拦
 		closable?: boolean
 		// 可拖动：拖头部带动面板，内容在顶部时下拉也带动；closable=false 时恒不可拖
 		draggable?: boolean
@@ -117,7 +117,7 @@
 		bodyAtTop?: boolean
 		// 展开后从头部继续上拉时是否有阻尼和回弹。
 		liftEnabled?: boolean
-		// 是否带遮罩（返回键只在带遮罩时被拦截）
+		// 是否带遮罩
 		overlay?: boolean
 		// 面板高度：不传=默认高度（给顶部留白）；0~1=内容区高度的比例；大于 1=像素（超过可用高度时取可用高度）。居中形态不生效
 		height?: number
@@ -189,7 +189,7 @@
 	// 默认关闭钮：有标题行才显示；露头且停在关闭位时不显示
 	const showClose = computed<boolean>(() => props.closable === true && ctx.showHeader.value && !(ctx.peek.value && !ctx.opened.value))
 
-	// 遮罩点击与返回键：可关闭则关闭
+	// 遮罩点击：可关闭则关闭
 	const onMaskClick = () => {
 		if (props.closable === true) {
 			ctx.motion.close()

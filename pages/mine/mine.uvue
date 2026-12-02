@@ -18,6 +18,13 @@
 		<app-mask v-if="probing" :visible="maskVisible" :cover-tab-bar="coverTabBar" @click="maskVisible = false" />
 		<view v-if="maskVisible" class="mine-mask-float">
 			<text class="app-t-lg app-c-emphasis">遮罩之上（点遮罩关闭）</text>
+			<button size="mini" class="mine-mask-float-btn" @click="maskVisibleB = true">叠开第二层（不盖 tabBar）</button>
+		</view>
+		<!-- 第二层不盖 tabBar：tabBar 区域只按请求它的实例叠色，点 tabBar 条带关的是第一层 -->
+		<app-mask v-if="probing" :visible="maskVisibleB" :cover-tab-bar="false" @click="maskVisibleB = false" />
+		<view v-if="maskVisibleB" class="mine-mask-float mine-mask-float-b">
+			<text class="app-t-lg app-c-emphasis">第二层之上（点内容区关闭）</text>
+			<button size="mini" class="mine-mask-float-btn" @click="maskVisibleB = false">关闭第二层</button>
 		</view>
 	</view>
 </template>
@@ -34,6 +41,8 @@
 	const probing = computed<boolean>(() => demoProbe.tabProbe === 'app-mask')
 	const maskVisible = ref<boolean>(false)
 	const coverTabBar = ref<boolean>(true)
+	// 自检的第二层：不盖 tabBar，从第一层的浮层里叠开
+	const maskVisibleB = ref<boolean>(false)
 
 	// 自检读数：页面底部避让距离（含悬浮 tabBar）与系统底部安全区，两者之差即 tabBar 占用的高度
 	const insetText = ref('')
@@ -47,6 +56,7 @@
 	// 离开 tab 页即退出自检态，下次须从组件 demo 页重新进入
 	onPageHide(() => {
 		maskVisible.value = false
+		maskVisibleB.value = false
 		demoProbe.leaveTabProbe()
 	})
 
@@ -71,5 +81,14 @@
 		padding: var(--std-card-pad-y) var(--std-card-pad-x);
 		border-radius: var(--std-radius);
 		background-color: var(--std-emphasis-bg);
+	}
+
+	.mine-mask-float-btn {
+		margin-top: var(--std-gap-sm);
+	}
+
+	/* 第二层的浮层错开第一层；须排在 .mine-mask-float 之后才盖得住 top */
+	.mine-mask-float-b {
+		top: 320px;
 	}
 </style>

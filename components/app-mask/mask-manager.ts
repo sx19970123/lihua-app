@@ -45,7 +45,9 @@ export function refreshNativeMasks() {
 	const barEntry = visible.find(entry => entry.strips.window.length > 0)
 	const owner = topEntry ?? barEntry
 	if (!owner) {
-		if (mounted) hideMask()
+		if (mounted) {
+			hideMask()
+		}
 		mounted = null
 		return
 	}
@@ -65,21 +67,28 @@ export function refreshNativeMasks() {
 	const id = page?.__nativePageId
 	showMaskRegions(id == null || id === '' ? null : String(id), contentTop, windowStrips, alpha.top, alpha.bar,
 		(windowStrip : boolean) => {
-			if (mounted === geometry) tapRegion(windowStrip)
+			if (mounted === geometry) {
+				tapRegion(windowStrip)
+			}
 		})
 }
 
 export function attachMask(ctx : MaskContext) {
 	const strips = ctx.platform.buildStrips()
 	const existing = entries.find(entry => entry.ctx === ctx)
-	if (existing) existing.strips = strips
-	else entries.push({ ctx, strips })
+	if (existing) {
+		existing.strips = strips
+	} else {
+		entries.push({ ctx, strips })
+	}
 	refreshNativeMasks()
 }
 
 export function detachMask(ctx : MaskContext) {
 	const index = entries.findIndex(entry => entry.ctx === ctx)
-	if (index < 0) return
+	if (index < 0) {
+		return
+	}
 	entries.splice(index, 1)
 	refreshNativeMasks()
 }

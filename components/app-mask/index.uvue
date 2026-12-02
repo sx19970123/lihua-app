@@ -8,7 +8,7 @@
 	// Web 的导航栏与 tabBar 是页内元素，本层以层序直接盖过；小程序两者皆原生，覆盖不到。
 	// 对外提供进度（0~1）和点击事件；要浮在遮罩上的内容须与其做同父兄弟、同为 fixed、层序大于 999。
 	// 平台分叉（第 3 级，因小程序端元素引用无 .style）：写层 App/Web 走 setProperty 直驱，小程序走 :style 载体。
-	// 文件分工：mask-context 共享状态；mask-platform 与 platform/ 写层与平台能力；mask-motion 进度与补间；mask-native 原生条带的挂摘。
+	// 文件分工：mask-context 共享状态；mask-platform 与 platform/ 写层与平台能力；mask-motion 进度与补间；mask-manager 登记同页实例并合成原生条带；mask-native 挂摘的转接。
 
 	// #ifdef MP-WEIXIN
 	import { createPlatform } from './platform/mp'
@@ -97,15 +97,21 @@
 
 	// 页面栈在 hide 回调之后更新；保留登记顺序，返回时按最新进度和几何恢复。
 	onPageHide(() => {
-		if (!ctx.nativeOn) return
-		if (ctx.hideTimer != null) clearTimeout(ctx.hideTimer)
+		if (!ctx.nativeOn) {
+			return
+		}
+		if (ctx.hideTimer != null) {
+			clearTimeout(ctx.hideTimer)
+		}
 		ctx.hideTimer = setTimeout(() => {
 			ctx.hideTimer = null
 			refreshNativeMasks()
 		}, 0)
 	})
 	onPageShow(() => {
-		if (ctx.nativeOn) ctx.native.attachNative()
+		if (ctx.nativeOn) {
+			ctx.native.attachNative()
+		}
 	})
 
 	onMounted(() => {

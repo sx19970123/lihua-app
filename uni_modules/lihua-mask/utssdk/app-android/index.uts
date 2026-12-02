@@ -1,4 +1,4 @@
-import { HasNativeMask, ShowMask, SetMaskAlpha, HideMask, ShowMaskRegions, SetMaskRegionAlphas, MaskStrip } from '../interface.uts'
+import { HasNativeMask, ShowMaskRegions, SetMaskRegionAlphas, HideMask, MaskStrip } from '../interface.uts'
 import { MaskOverlay } from 'uts.sdk.modules.lihuaMask'
 import View from 'android.view.View'
 
@@ -32,13 +32,4 @@ export const setMaskRegionAlphas : SetMaskRegionAlphas = function (topAlpha : nu
 
 export const hideMask : HideMask = function () : void {
 	MaskOverlay.hideKotlin()
-}
-
-// 兼容直接使用单透明度接口的调用方。
-export const showMask : ShowMask = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], alpha : number, onTap : () => void) : void {
-	showMaskRegions(pageId, contentTop, windowStrips, alpha, alpha, (_windowStrip : boolean) => { onTap() })
-}
-
-export const setMaskAlpha : SetMaskAlpha = function (alpha : number) : void {
-	setMaskRegionAlphas(alpha, alpha)
 }

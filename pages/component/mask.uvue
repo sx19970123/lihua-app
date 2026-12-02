@@ -1,7 +1,7 @@
 <template>
 	<view class="page-padding">
 		<app-card title="声明式（visible 淡入淡出）">
-			<text class="demo-label">本页带原生导航栏：遮罩应同时压暗导航栏；浮层须在遮罩之上、可点、不被压暗；显示期间返回键被拦下，页面不会被切走；iOS 侧滑返回时遮罩随页面一起滑走</text>
+			<text class="demo-label">本页带原生导航栏：遮罩应同时压暗导航栏；浮层须在遮罩之上、可点、不被压暗；遮罩不拦返回键，要拦的浮层自己注册 onBackPress；iOS 侧滑返回时遮罩随页面一起滑走</text>
 			<view class="demo-row">
 				<button type="primary" @click="toggle">{{ shown ? '关闭遮罩' : '打开遮罩' }}</button>
 			</view>
@@ -14,6 +14,25 @@
 				<slider :value="progress * 100" @changing="onSlider" @change="onSlider" />
 			</view>
 			<text class="demo-value">progress = {{ progressText }}</text>
+		</app-card>
+
+		<app-card class="demo-card" title="多实例叠加（同页两个 app-mask）">
+			<text class="demo-label">A、B 是两个独立的 app-mask。开着 A 时从它的浮层里叠开 B：导航栏与内容区同步变深。此时关 A，B 保持原暗度、不闪，点遮罩只关 B；重新叠开后先关 B，A 恢复。都开着时旋转一次再重复</text>
+			<view class="demo-row">
+				<button type="primary" @click="visibleA = true">打开 A</button>
+			</view>
+			<view class="demo-row">
+				<button type="primary" @click="visibleB = true">打开 B</button>
+			</view>
+			<text class="demo-value">A = {{ visibleA }} · B = {{ visibleB }} · A 点击 × {{ clickA }} · B 点击 × {{ clickB }}</text>
+		</app-card>
+
+		<app-card class="demo-card" title="点击空白不关闭（模态）">
+			<text class="demo-label">遮罩只上报点击，关不关由浮层决定。这个实例点空白处只计数、不收起，只能点浮层里的按钮关闭</text>
+			<view class="demo-row">
+				<button type="primary" @click="visibleM = true">打开模态浮层</button>
+			</view>
+			<text class="demo-value">visible = {{ visibleM }} · 空白点击 × {{ clickM }}</text>
 		</app-card>
 
 		<text class="demo-bare-label">coverTabBar：tabBar 条带只能在 tab 页上验证，点下面的行切到「我的」页自检</text>
@@ -33,6 +52,31 @@
 		<view v-if="shown" class="demo-float">
 			<text class="demo-float-text app-t-lg app-c-emphasis">浮层在遮罩之上</text>
 			<button size="mini" @click="close">点我关闭</button>
+		</view>
+
+		<!-- 多实例：A、B 各一个 app-mask；另一层从浮层里叠开（页面按钮在遮罩下面，点不到） -->
+		<app-mask :visible="visibleA" @click="onMaskClickA" />
+		<view v-if="visibleA" class="demo-float">
+			<text class="demo-float-text app-t-lg app-c-emphasis">A 的浮层</text>
+			<view class="demo-float-ops">
+				<button size="mini" @click="visibleB = true">叠开 B</button>
+				<button size="mini" class="demo-float-btn" @click="visibleA = false">关闭 A</button>
+			</view>
+		</view>
+		<app-mask :visible="visibleB" @click="onMaskClickB" />
+		<view v-if="visibleB" class="demo-float demo-float-b">
+			<text class="demo-float-text app-t-lg app-c-emphasis">B 的浮层</text>
+			<view class="demo-float-ops">
+				<button size="mini" @click="visibleA = true">叠开 A</button>
+				<button size="mini" class="demo-float-btn" @click="visibleB = false">关闭 B</button>
+			</view>
+		</view>
+
+		<!-- 模态：遮罩的点击只计数、不收起，关闭只走浮层里的按钮 -->
+		<app-mask :visible="visibleM" @click="onMaskClickM" />
+		<view v-if="visibleM" class="demo-float demo-float-m">
+			<text class="demo-float-text app-t-lg app-c-emphasis">模态浮层</text>
+			<button size="mini" @click="visibleM = false">点我关闭</button>
 		</view>
 	</view>
 </template>
@@ -84,6 +128,31 @@
 		maskEl.value?.setProgress(v)
 	}
 
+	// 多实例：A、B 各一个 app-mask，验证同页叠开时的叠色、点击归属与互不干扰
+	const visibleA = ref<boolean>(false)
+	const visibleB = ref<boolean>(false)
+	const clickA = ref<number>(0)
+	const clickB = ref<number>(0)
+
+	// 点遮罩只关后打开的一层：点击交给最近登记的实例
+	const onMaskClickA = () => {
+		clickA.value++
+		visibleA.value = false
+	}
+
+	const onMaskClickB = () => {
+		clickB.value++
+		visibleB.value = false
+	}
+
+	// 模态：点遮罩只计数、不收起，关闭只走浮层里的按钮
+	const visibleM = ref<boolean>(false)
+	const clickM = ref<number>(0)
+
+	const onMaskClickM = () => {
+		clickM.value++
+	}
+
 	// 置自检标志后切到 tab 页，由该页显示 app-mask 的自检面板
 	const goTabProbe = () => {
 		demoProbe.enterTabProbe('app-mask')
@@ -124,5 +193,25 @@
 		padding: var(--std-card-pad-y) var(--std-card-pad-x);
 		border-radius: var(--std-radius);
 		background-color: var(--std-emphasis-bg);
+	}
+
+	/* 浮层里的操作区：两个按钮并排 */
+	.demo-float-ops {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-float-btn {
+		margin-left: var(--std-gap-xs);
+	}
+
+	/* B 的浮层错开 A 的位置，两层都开时互不遮挡；须排在 .demo-float 之后才盖得住 top */
+	.demo-float-b {
+		top: 320px;
+	}
+
+	/* 模态浮层再往下错开；同上须排在 .demo-float 之后 */
+	.demo-float-m {
+		top: 440px;
 	}
 </style>

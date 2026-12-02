@@ -461,3 +461,44 @@ Login.uvue 按"顶层零散装"重构，六工厂+声明顺序（依赖决定）
 **顺带修复 Web 位移**（发布版构建 `cli publish web` 实测；此前面板完全不位移，露头抽屉关闭态摊在展开位）。两个独立原因：① 取元素——Web 产物里 `$page.getElementById` 这条路径被折成常量 `null`，元素永远取不到；Web 改经 `utils/dom.ts` 的 `document.getElementById` 取，App 仍走 `$page.getElementById`。② 写样式——写层 `move` 原是一句 `panelNodeOf()?.style.setProperty(...)`，产物里是空函数体；改成局部 any + 判空后保留。两者都与模板字符串无关；②的触发点跟着被调函数走，具体原因没有分离出来，对照变体见 `skills/cross-platform-pitfalls.md` 坑⑯。另把布局判空的 `rows > 0` 改成布尔 `hasHead`：Web 编译把 `A+B > 0` 内联成 `(A)+(B>0)`，含把手行时判空恒真（坑⑰，按产物推演）。
 
 **验证**：Web 发布版构建 + 浏览器实测（1280×720）——露头抽屉关闭位只露把手 48、开合与 open/close 事件正常；自动高度短内容面板 273=头部 56+内容 217、底边贴视口底；调 `fit()` 增行后面板 273→324、底边不动；30 行内容封顶 676（视口 720−导航栏 44），内容 1531 在 620 的滚动视口内可滚到底 911；关闭过程淡入层正常；普通抽屉入场正常。mp-weixin 与 Web 编译通过，两端产物里的布局判空均为布尔形式。**未验证**：App 端未编译（写层的取元素与写法改动涉及 App 分支）；微信小程序未上真机；Web 开发版构建未验；本轮没有重跑触摸拖拽、head 切换、60%/400px 与 `#body` 抽屉的回归；露头+自动高度组合 demo 未放、未测。
+
+### 补记 30：app-mask 多实例共享原生条带 + 遮罩不再拦返回键——反转补记 27
+
+**问题**：原生条带全局只有一套，组件却各自维护 `nativeOn` 去驱动它。同页 A、B 依次打开后，A 仍认为自己挂着原生层：
+
+- B 打开时整组替换 A 的条带。内容区两层叠色是 0.58，页顶只有 B 的一层 0.35，交界处明暗差。
+- A 退场动画逐帧把条带透明度压到自己的值（A 淡到一半条带 0.175，B 的内容层仍是 0.35）。
+- A 收尾的 `hideMask()` 把 B 的条带摘掉；B 之后每帧只调 `setMaskAlpha`，条带回不来。
+
+只给 `hideMask()` 加实例 ID 挡得住误摘，挡不住逐帧改透明度。
+
+**决策**（三轮讨论定案）：不做「插件按实例 ID 记录、只让顶层驱动条带」——它漏掉了叠色一致性（内容区叠了两层、页顶只有一层）。改为在 app-mask 层统一管理，iOS / 安卓插件只负责把结果画出来。
+
+- 新增 `components/app-mask/mask-manager.ts`：模块级登记全部实例，登记顺序即打开顺序。可见集=宿主页未被别的页面盖住的实例。
+- 几何：页顶与 tabBar 条带各取第一个请求该区域的实例（同页的内容区顶边与 tabBar 位置相同，只有 `coverTabBar` 的选择随实例变化）。
+- 透明度：每个区域按请求它的可见实例做透射率连乘，1−Π(1−进度×0.35)，与页面内层叠 N 层的观感一致。两个全开的实例是 0.5775，不是线性叠加的 0.7。原生层始终只有一套条带，用一套画出 N 层叠加的结果。
+- 重挂时机：几何（宿主页、内容区顶边、tabBar 条带上下沿）没变只下发两个透明度，变了才重挂。
+- 点击：按登记倒序，交给最近打开且覆盖了被点区域的实例；页顶与 tabBar 分开判。
+- 再次 attach（旋转、改 `coverTabBar`）只原位更新该实例的几何记录，不改变登记顺序。
+- 按宿主页区分：被盖住页的实例退出合成、记录保留；`onPageHide` 后延后一拍（页面栈更新后）统一 `refreshNativeMasks()`，`onPageShow` 重挂。每实例的 `windowStrip` / `nativePaused` 两个状态删除。
+- 插件接口改为 `showMaskRegions(pageId, contentTop, windowStrips, topAlpha, windowAlpha, onTap(windowStrip))` 与 `setMaskRegionAlphas(topAlpha, windowAlpha)`：两区透明度分开下发，点击回传是否来自窗口条带。iOS `MaskStripView` 记 `isWindowStrip`，安卓记 `topStrip`；安卓取宿主页时优先用最上层 dialogPage 的根视图。原 `showMask` / `setMaskAlpha` 已删除（全仓无调用方）。
+- `app-sheet-stack` 保留：栈内各 Sheet 共用一个 app-mask，整栈只登记一次，所以叠开的层数不会逐层压暗。
+
+**返回键**：app-mask 的 `onBackPress` 与 `backpress` 事件删除，回到补记 25 的模型——遮罩只管进度与点击，拦不拦归浮层（`closable=false` 的抽屉按返回该不该关、叠层共用遮罩时该关哪一层，只有浮层自己知道）。补记 27 的实现作废；它的 iOS 侧滑锁已在 0dc8151 删除。
+
+- 已自注册：验证码（显示期间拦下并 close）、app-sheet（栈外交给自身：带遮罩且不在关闭位时收起）、app-sheet-stack（关栈顶）。
+- 用户确认的行为边界：裸用 `<app-mask>` 时按返回直接退页是预期，遮罩不需要管页面行为。
+- 框架把页面上全部 `onBackPress` 监听器执行一遍、结果取「任一为 true」（运行时 `invokeArrayFnsWithResults(...).some(r => r === true)`）。多个独立浮层同时打开时，一次返回会把它们全部关掉——跨浮层没有「只关最上层」的仲裁，归页面。栈内由栈处理。
+
+**验证**（逻辑层）：
+
+- 用 HBuilderX 自带的 esbuild 把仓库里真实的 `mask-manager` / `mask-motion` / `mask-native` 打包，原生插件换成记录调用的桩，按验收场景写脚本（未入库）：14 组场景 35 项全部通过。覆盖两个关闭顺序（先关 A：全程只改透明度、B 不重挂；先关 B：A 恢复、点击回到 A）、都开着时旋转后重复、跨页盖住与恢复、过期点击回调失效、切 `coverTabBar` 不改层序。
+- 对照 58a382e 之前的版本（83419d0）跑同页场景：15 项里 11 项失败，失败点即上面三条问题。
+- 前提核对：manager 用 `page` 对象的同一性判断几何是否变化。运行时包里 `$page: (i) => i.page || null`，子组件 `this.page = this.root.page`（同页所有组件共用一个对象），`getCurrentPages()` 返回同一批对象——前提成立。
+- iOS 模拟器调试线重编通过：sourcemap 含全部模块，`unimoduleLihuaMask` 二进制含新符号 `isWindowStrip`。Web 调试服务对改动模块全部转换 200。
+
+**未验证**：① 真机（须先重打基座，旧基座里 lihua-mask 没有新接口）；② 安卓自 11-30 起的遮罩改动都未编译（本机无 UTS 安卓扩展），插件 Kotlin 侧与 app-mask 的 TS→Kotlin 均未编；③ 四端类型自查未跑，可疑点 `platform/app.ts` 对 `any` 的可选调用 `getDialogPages?.()`；④ Web 发布版构建、小程序编译未跑；⑤ 宿主页被盖住时页顶条带随整组 `hideMask()` 摘除（旧实现里没挂 tabBar 条带的实例被盖住时不摘、随页面带走）——带遮罩退页时若 `onHide` 早于转场结束，导航栏会先亮，观感问题。
+
+**demo**：`pages/component/mask.uvue` 加「多实例叠加」——A、B 各一个 app-mask；遮罩一开页面按钮就点不到，所以另一层从浮层里叠开。另加「点击空白不关闭」用例：遮罩只上报点击，关不关由浮层决定，模态实例的 `@click` 只计数。「我的」tab 页自检面板加第二层（不盖 tabBar），验 tabBar 区域只按请求它的实例叠色、点 tabBar 条带关的是第一层。实验室的 `lab-sheet` 是 9716827 时点 app-sheet 的复制件，没接叠层、不拦返回键。
+
+**另注**：补记 28、29 写的内置 scroll-view 与 `#body` 已在 9716827 移除（默认插槽改为调用方自带滚动容器，新增 `bodyAtTop` 与作用域插槽 `lift`），那两篇未跟进。
