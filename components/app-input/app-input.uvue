@@ -30,8 +30,8 @@
 				<slot name="append" />
 			</view>
 		</view>
-		<!-- 密码强度条：fixed 定位悬浮于卡片下方，坐标由卡片量测给定，不占组件高度；显隐走 class 切换 -->
-		<view v-if="password && showStrength" class="app-input-strength" :style="strengthPos"
+		<!-- 启用强度条时预留一行，输入或清空密码时只切换显隐 -->
+		<view v-if="password && showStrength" class="app-input-strength"
 			:class="modelValue ? 'app-input-strength-show' : ''">
 			<view class="app-input-strength-seg">
 				<view class="app-input-strength-fill app-input-strength-red"
@@ -75,7 +75,7 @@ const props = defineProps<{
 	showCount?: boolean
 	// 显式卡片高度（px，可选；缺省按内容自然高）
 	height?: number
-	// 密码强度条（仅 password 模式生效，悬浮于卡片下方，不占组件高度）
+	// 密码强度条（仅 password 模式生效，在卡片下方预留空间）
 	showStrength?: boolean
 }>()
 
@@ -96,26 +96,6 @@ const validMaxlength = computed(() => props.maxlength !== undefined && props.max
 // 显式卡片高度：对象语法 style 绑定
 const cardStyle = computed(() : any => props.height !== undefined ? { height: props.height + 'px' } : {})
 
-// 组件实例（量测用），onMounted 内缓存
-let ownerInstance : any = null
-
-// 强度条 fixed 坐标（由卡片量测给定）
-const strengthPos = ref<any>({})
-
-// 量测卡片位置，驱动强度条坐标（top=卡片底缘+4px，左右内缩 12px）
-const measureStrength = () => {
-	uni.createSelectorQuery().in(ownerInstance ?? getCurrentInstance()?.proxy)?.select('.app-input-card')?.boundingClientRect()?.exec((ret) => {
-		const rect = ret[0] as { left : number, top : number, width : number, height : number } | null
-		if (rect) {
-			strengthPos.value = {
-				top: (rect.top + rect.height + 4) + 'px',
-				left: (rect.left + 12) + 'px',
-				width: (rect.width - 24) + 'px'
-			}
-		}
-	})
-}
-
 // 强度等级：0 未达弱 / 1 弱 / 2 中 / 3 强（阈值见 helpers/password-strength）
 const strengthLevel = computed(() : number => getPasswordStrength(props.modelValue))
 
@@ -123,7 +103,6 @@ const onInput = (e: InputEvent) => {
 	emit('update:modelValue', e.detail.value)
 }
 
-// 焦点事件透传（屏外挂载等场景的坐标补偿由消费方经 @focus + remeasure() 触发）
 const onFocus = () => {
 	emit('focus')
 }
@@ -139,16 +118,6 @@ const onClear = () => {
 const togglePassword = () => {
 	showPassword.value = !showPassword.value
 }
-
-onMounted(() => {
-	ownerInstance = getCurrentInstance()?.proxy ?? null
-	if (props.password && props.showStrength) {
-		// 首帧渲染完成后量测（挂载即量可能拿到零尺寸）
-		nextTick(() => measureStrength())
-	}
-})
-
-defineExpose({ remeasure: measureStrength })
 </script>
 
 <style>
@@ -268,9 +237,12 @@ defineExpose({ remeasure: measureStrength })
 	margin-left: 8px;
 }
 
-/* 密码强度条：fixed 定位，坐标由量测直驱，此处只定形态与动画；显隐走 class 切换 */
 .app-input-strength {
-	position: fixed;
+	flex-shrink: 0;
+	margin-left: var(--std-gap-md);
+	margin-right: var(--std-gap-md);
+	margin-top: var(--std-gap-xs);
+	pointer-events: none;
 	flex-direction: row;
 	align-items: center;
 	height: 3px;
