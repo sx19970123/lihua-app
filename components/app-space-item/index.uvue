@@ -1,0 +1,18 @@
+<template>
+	<view class="app-space-item" :style="itemMargins">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { ComputedRef } from 'vue'
+
+	// 作为 app-space 的直接子项，按布局方向分担一半间距。
+	const itemMargins = inject<ComputedRef<string>>('app-space-item-margins')
+</script>
+
+<style lang="scss">
+	.app-space-item {
+		overflow: visible;
+	}
+</style>

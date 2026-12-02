@@ -1,0 +1,58 @@
+<template>
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" :class="surfaceClass" :style="surfaceStyle" glass-style="regular"
+		:interactive="interactive" :tint-color="tintColor">
+		<slot />
+	</glass-effect-view>
+	<view v-else :class="surfaceClass" :style="surfaceStyle"><slot /></view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<view :class="surfaceClass" :style="surfaceStyle"><slot /></view>
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	withDefaults(defineProps<{
+		active: boolean
+		surfaceClass?: string
+		surfaceStyle?: string
+		tintColor?: string
+		interactive?: boolean
+	}>(), {
+		surfaceClass: '',
+		surfaceStyle: '',
+		tintColor: 'transparent',
+		interactive: true
+	})
+</script>
+
+<style lang="scss">
+	.lab-peak-glass {
+		align-items: center;
+		justify-content: center;
+	}
+	.lab-overflow-glass {
+		width: 156px;
+		height: 48px;
+		border-radius: 24px;
+		align-items: center;
+		justify-content: center;
+	}
+	.lab-card-surface { border-radius: var(--std-radius); }
+	/* Vapor 在表面组件内解析原生根节点的类。 */
+	.lab-track {
+		flex-direction: column;
+		padding: 0 var(--std-gap-xs);
+		border-radius: var(--std-radius);
+		overflow: visible;
+	}
+	.lab-track-plain { background-color: var(--std-secondary-bg); }
+	.lab-track-round { border-radius: var(--std-radius-full); }
+	.lab-sheet-body {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+	}
+</style>

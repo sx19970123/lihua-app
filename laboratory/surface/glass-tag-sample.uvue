@@ -1,0 +1,24 @@
+<template>
+	<lab-surface :active="active" :interactive="active" surface-class="lab-peak-glass"
+		:surface-style="surfaceStyle">
+		<text class="glass-tag-label">{{ text }}</text>
+	</lab-surface>
+</template>
+
+<script setup lang="ts">
+	import LabSurface from '@/laboratory/surface/index.uvue'
+
+	const props = withDefaults(defineProps<{ active: boolean; text?: string }>(), {
+		text: '按住拖动'
+	})
+
+	const surfaceStyle = computed(() => 'width: 96px; height: 32px; border-radius: 16px;'
+		+ (props.active ? '' : 'background-color: var(--std-secondary-bg);'))
+</script>
+
+<style lang="scss">
+	.glass-tag-label {
+		color: var(--std-emphasis-color);
+		font-size: 14px;
+	}
+</style>

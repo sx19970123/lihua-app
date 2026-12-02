@@ -1,0 +1,125 @@
+<template>
+	<view class="page-padding space-demo-page">
+		<text class="demo-bare-label">交互预览</text>
+		<view class="space-demo-controls">
+			<text class="demo-label">排列方向</text>
+			<app-segmented v-model="direction" :options="directionOptions" size="small" />
+			<text class="demo-label space-demo-control-label">间距（px）</text>
+			<app-segmented v-model="gap" :options="gapOptions" size="small" />
+			<text class="demo-label space-demo-control-label">主轴对齐</text>
+			<app-segmented v-model="justify" :options="justifyOptions" size="small" />
+			<text class="demo-label space-demo-control-label">交叉轴对齐</text>
+			<app-segmented v-model="align" :options="alignOptions" size="small" />
+			<view v-if="direction === 'horizontal'" class="space-demo-switch">
+				<text class="demo-label">允许横排换行</text>
+				<switch :checked="wrap" @change="onWrapChange" />
+			</view>
+			<view v-if="glassAvailable" class="space-demo-switch">
+				<text class="demo-label">液态玻璃、Q 弹和预留空间</text>
+				<switch :checked="glassMode" @change="onGlassModeChange" />
+			</view>
+		</view>
+		<view class="space-demo-preview">
+			<app-space class="space-demo-layout" :direction="previewDirection" :gap="previewGap"
+				:justify="previewJustify" :align="previewAlign" :wrap="wrap" :glass-interactive="glassInteractive">
+				<app-space-item v-for="tag in previewTags" :key="tag">
+					<glass-tag-sample :active="glassInteractive" :text="tag" />
+				</app-space-item>
+			</app-space>
+		</view>
+
+		<text class="demo-bare-label">横排 · 默认间距</text>
+		<app-space>
+			<app-space-item><app-tag text="想看" /></app-space-item>
+			<app-space-item><app-tag text="在看" /></app-space-item>
+			<app-space-item><app-tag text="看过" /></app-space-item>
+		</app-space>
+
+		<text class="demo-bare-label">横排 · 整组靠右</text>
+		<app-space justify="end" align="center" gap="md">
+			<app-space-item><app-tag text="取消" size="small" /></app-space-item>
+			<app-space-item><app-tag text="确认" color="primary" /></app-space-item>
+		</app-space>
+
+		<text class="demo-bare-label">竖排 · 子项靠右</text>
+		<app-space direction="vertical" align="end" gap="lg">
+			<app-space-item><app-tag text="第一项" /></app-space-item>
+			<app-space-item><app-tag text="第二项" /></app-space-item>
+			<app-space-item><app-tag text="第三项" /></app-space-item>
+		</app-space>
+
+		<text class="demo-bare-label">横排 · 自动换行</text>
+		<app-space wrap gap="md">
+			<app-space-item v-for="tag in wrappingTags" :key="tag">
+				<app-tag :text="tag" />
+			</app-space-item>
+		</app-space>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import GlassTagSample from '@/laboratory/surface/glass-tag-sample.uvue'
+	import { supportsGlass } from '@/utils/components/glass'
+	import AppTag from '@/components/app-tag/index.uvue'
+
+	import AppSegmented from '@/components/app-segmented/index.uvue'
+
+	const direction = ref('horizontal')
+	const gap = ref('sm')
+	const justify = ref('start')
+	const align = ref('center')
+	const wrap = ref(false)
+	const glassAvailable = supportsGlass()
+	const glassMode = ref(false)
+	const glassInteractive = computed(() => glassAvailable && glassMode.value)
+
+	function onWrapChange(event: UniSwitchChangeEvent) {
+		wrap.value = event.detail.value
+	}
+
+	function onGlassModeChange(event: UniSwitchChangeEvent) {
+		glassMode.value = event.detail.value
+	}
+
+	const directionOptions = [{ value: 'horizontal', label: '横排' }, { value: 'vertical', label: '竖排' }]
+	const gapOptions = [
+		{ value: 'none', label: '0' }, { value: 'xs', label: '4' }, { value: 'sm', label: '8' },
+		{ value: 'md', label: '12' }, { value: 'lg', label: '16' }, { value: 'xl', label: '20' }
+	]
+	const justifyOptions = [
+		{ value: 'start', label: '起点' }, { value: 'center', label: '居中' },
+		{ value: 'end', label: '终点' }, { value: 'between', label: '两端' }
+	]
+	const alignOptions = [
+		{ value: 'start', label: '起点' }, { value: 'center', label: '居中' },
+		{ value: 'end', label: '终点' }, { value: 'stretch', label: '拉伸' }
+	]
+
+	const previewDirection = computed(() => direction.value as 'horizontal' | 'vertical')
+	const previewGap = computed(() => gap.value as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
+	const previewJustify = computed(() => justify.value as 'start' | 'center' | 'end' | 'between')
+	const previewAlign = computed(() => align.value as 'start' | 'center' | 'end' | 'stretch')
+	const previewTags = computed(() => direction.value === 'horizontal' && wrap.value
+		? ['标签一', '标签二', '标签三', '标签四', '标签五', '标签六']
+		: ['标签一', '标签二', '标签三'])
+
+	const wrappingTags = ['动作冒险', '科幻幻想', '生活喜剧', '独立制作', '历史纪录', '家庭动画', '悬疑推理', '音乐剧场']
+</script>
+
+<style lang="scss">
+	@import '@/styles/demo.scss';
+
+	.space-demo-page { padding-bottom: var(--std-gap-lg); }
+	.space-demo-controls { margin-bottom: var(--std-gap-md); }
+	.space-demo-control-label { margin-top: var(--std-gap-sm); }
+	.space-demo-switch { flex-direction: row; align-items: center; justify-content: space-between; }
+	.space-demo-preview {
+		height: 176px;
+		padding: var(--std-gap-sm);
+		background-color: var(--std-secondary-bg);
+		border-radius: var(--std-radius);
+	}
+	.space-demo-layout { flex: 1; }
+</style>

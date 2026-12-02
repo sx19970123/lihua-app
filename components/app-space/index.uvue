@@ -1,0 +1,92 @@
+<template>
+	<view class="app-space" :style="glassPadding">
+		<view class="app-space-layout" :class="layoutClasses" :style="layoutMargins">
+			<slot />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	type GlassInsets = {
+		top?: number
+		right?: number
+		bottom?: number
+		left?: number
+	}
+
+	const props = withDefaults(defineProps<{
+		direction?: 'horizontal' | 'vertical'
+		// 间距由 app-space-item 的外边距实现。直接插入的元素参与 Flex 排列，但不会自动获得间距。
+		gap?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+		align?: 'start' | 'center' | 'end' | 'stretch'
+		justify?: 'start' | 'center' | 'end' | 'between'
+		wrap?: boolean
+		// 由调用方传入实际生效的 Q 弹状态，为玻璃形变预留容器内边距。
+		glassInteractive?: boolean
+		// 单位为 px。未传入的边使用默认值。
+		glassInsets?: GlassInsets
+	}>(), {
+		direction: 'horizontal',
+		gap: 'sm',
+		align: 'start',
+		justify: 'start',
+		wrap: false,
+		glassInteractive: false
+	})
+
+	const glassPadding = computed(() => {
+		if (!props.glassInteractive) {
+			return ''
+		}
+		const insets = props.glassInsets
+		const top = insets?.top ?? 8
+		const right = insets?.right ?? 0
+		const bottom = insets?.bottom ?? 8
+		const left = insets?.left ?? 0
+		return `padding: ${top}px ${right}px ${bottom}px ${left}px`
+	})
+
+	const layoutClasses = computed(() => [
+		'app-space-' + props.direction,
+		'app-space-align-' + props.align,
+		'app-space-justify-' + props.justify,
+		props.wrap && props.direction === 'horizontal' ? 'app-space-wrap' : ''
+	])
+	// 每个子项分担一半间距，布局层抵消最外侧的半间距。
+	const gapSizes = { none: 0, xs: 4, sm: 8, md: 12, lg: 16, xl: 20 }
+	const halfGap = computed(() => gapSizes[props.gap] / 2)
+	const horizontalGap = computed(() => props.direction === 'horizontal' ? halfGap.value : 0)
+	const verticalGap = computed(() => props.direction === 'vertical' || props.wrap ? halfGap.value : 0)
+	const itemMargins = computed(() => `margin: ${verticalGap.value}px ${horizontalGap.value}px`)
+	const layoutMargins = computed(() => `margin: ${-verticalGap.value}px ${-horizontalGap.value}px`)
+
+	provide('app-space-item-margins', itemMargins)
+
+</script>
+
+<style lang="scss">
+	.app-space {
+		width: 100%;
+		flex-direction: column;
+		overflow: visible;
+	}
+
+	.app-space-layout {
+		flex-grow: 1;
+		overflow: visible;
+	}
+
+	.app-space-horizontal { flex-direction: row; }
+	.app-space-vertical { flex-direction: column; }
+	.app-space-wrap { flex-wrap: wrap; }
+
+	.app-space-align-start { align-items: flex-start; }
+	.app-space-align-center { align-items: center; }
+	.app-space-align-end { align-items: flex-end; }
+	.app-space-align-stretch { align-items: stretch; }
+
+	.app-space-justify-start { justify-content: flex-start; }
+	.app-space-justify-center { justify-content: center; }
+	.app-space-justify-end { justify-content: flex-end; }
+	.app-space-justify-between { justify-content: space-between; }
+</style>
