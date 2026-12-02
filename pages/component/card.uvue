@@ -11,11 +11,32 @@
 		<app-card class="demo-card" title="可点击卡片" hover @click="onCardClick">
 			<text class="demo-body-text">hover 开启按压反馈，click = {{ cardClickCount }}</text>
 		</app-card>
+
+		<app-space class="demo-card" direction="vertical" align="stretch" gap="md" :glass-interactive="glassSupported">
+			<app-space-item v-for="sample in glassSamples" :key="sample.title">
+				<view class="demo-glass-card">
+					<demo-rainbow-backdrop />
+					<app-card :title="sample.title" hover :glass="sample.glass">
+						<text class="demo-body-text">{{ glassSupported ? sample.description : '当前设备显示普通卡片' }}</text>
+					</app-card>
+				</view>
+			</app-space-item>
+		</app-space>
 	</view>
 </template>
 
 <script setup lang="ts">
 	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
+	import { supportsGlass } from '@/utils/components/glass'
+
+	const glassSupported = supportsGlass()
+	const glassSamples = [
+		{ title: '液态玻璃卡片', description: '透过卡片观察彩虹底色', glass: { enabled: true, interactive: false } },
+		{ title: '液态玻璃 + Q 弹', description: '按下并松开卡片，观察原生回弹', glass: { enabled: true, interactive: true } }
+	]
 
 	// hover 点击计数
 	const cardClickCount = ref<number>(0)
@@ -27,4 +48,10 @@
 <style lang="scss">
 	/* 组件 demo 页公共样式（styles/demo.scss，编译期合并） */
 	@import '@/styles/demo.scss';
+
+	.demo-glass-card {
+		position: relative;
+		padding: 16px 0;
+		overflow: visible;
+	}
 </style>

@@ -20,18 +20,18 @@
 	}
 }
 
-/* 卡片级（整卡可按/卡片分隔线） */
+/* 卡片级（整卡可按） */
 .app-pressed-block {
-	background-color: #e2e3e4;
+	background-color: rgba(226, 227, 228, 0.5);
 }
 
 .app-pressed-block-dark {
-	background-color: #505457;
+	background-color: rgba(80, 84, 87, 0.5);
 }
 
 @media (prefers-color-scheme: dark) {
 	.app-pressed-block {
-		background-color: #505457;
+		background-color: rgba(80, 84, 87, 0.5);
 	}
 }
 
@@ -59,4 +59,15 @@
    下次 touchstart 移除 */
 .app-pressed-none {
 	background-color: transparent;
+}
+
+/* 静态分隔线沿用原有色值。 */
+.app-divider-block {
+	background-color: #e2e3e4;
+}
+
+@media (prefers-color-scheme: dark) {
+	.app-divider-block {
+		background-color: #505457;
+	}
 }

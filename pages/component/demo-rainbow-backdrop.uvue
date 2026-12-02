@@ -1,0 +1,31 @@
+<template>
+	<view class="demo-rainbow">
+		<view v-for="color in colors" :key="color" class="demo-rainbow-stripe" :style="{ backgroundColor: color }" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useThemeStore } from '@/stores/theme'
+
+	const themeStore = useThemeStore()
+	themeStore.init()
+
+	const lightColors = ['#f1a3ae', '#f4b68d', '#f0d486', '#a9d5a1', '#95d5dc', '#a2b9e9', '#c6a8e9']
+	const darkColors = ['#793745', '#804f33', '#79632d', '#436844', '#2d6470', '#3b5382', '#63457e']
+	const colors = computed(() => themeStore.isDark ? darkColors : lightColors)
+</script>
+
+<style lang="scss">
+	.demo-rainbow {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		flex-direction: column;
+		border-radius: var(--std-radius);
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.demo-rainbow-stripe { flex: 1; }
+</style>

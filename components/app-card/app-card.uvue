@@ -1,6 +1,6 @@
 <template>
-	<view class="app-card" :hover-class="hover ? (themeStore.isDark ? 'app-pressed-block-dark' : 'app-pressed-block') : 'none'"
-		:hover-stay-time="100" @click="onClick">
+	<card-surface :active="resolvedGlass.enabled" :interactive="resolvedGlass.interactive"
+		:tint-color="resolvedGlass.tintColor ?? 'transparent'" :hover-class-name="hoverClassName" @click="onClick">
 		<view v-if="!headless" class="app-card-header">
 			<view class="app-card-title">
 				<slot name="title">
@@ -13,23 +13,26 @@
 				</slot>
 			</view>
 		</view>
-		<view v-if="!headless" class="app-card-line app-pressed-block" />
+		<view v-if="!headless" class="app-card-line app-divider-block" />
 		<view class="app-card-body">
 			<slot />
 		</view>
-		<view v-if="!footless" class="app-card-line app-pressed-block" />
+		<view v-if="!footless" class="app-card-line app-divider-block" />
 		<view v-if="!footless" class="app-card-footer">
 			<slot name="footer">
 				<text v-if="(footer ?? '') !== ''" class="app-card-footer-text">{{ footer }}</text>
 			</slot>
 		</view>
-	</view>
+	</card-surface>
 </template>
 
 <script setup lang="ts">
 	// 通用卡片：header/body/footer 三区，title/extra/footer 全空时对应区省略；hover 开启按压态
 
 	import { useThemeStore } from '@/stores/theme'
+	import { resolveGlassOptions } from '@/utils/components/glass'
+	import type { GlassOptions } from '@/utils/components/glass'
+	import CardSurface from './card-surface.uvue'
 
 	const themeStore = useThemeStore()
 	themeStore.init()
@@ -43,6 +46,7 @@
 		footer?: string
 		// 开启点击反馈（按压底色）
 		hover?: boolean
+		glass?: GlassOptions
 	}>()
 
 	const emit = defineEmits<{
@@ -50,6 +54,11 @@
 	}>()
 
 	const slots = useSlots()
+	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
+	const hoverClassName = computed(() => {
+		if (props.hover !== true) return 'none'
+		return themeStore.isDark ? 'app-pressed-block-dark' : 'app-pressed-block'
+	})
 
 	// 头/脚省略判定：props 与插槽都为空才省略
 	const headless = computed(() => (props.title ?? '') === '' && !slots.title && (props.extra ?? '') === '' && !slots.extra)
@@ -61,14 +70,6 @@
 </script>
 
 <style lang="scss">
-	/* 根：底色/圆角走 token；overflow hidden 裁圆角 */
-	.app-card {
-		flex-direction: column;
-		background-color: var(--std-emphasis-bg);
-		border-radius: var(--std-radius);
-		overflow: hidden;
-	}
-
 	/* 头部：标题左 + 附加右；纵向内距取无边框控件档 */
 	.app-card-header {
 		flex-direction: row;
@@ -98,7 +99,7 @@
 		color: var(--std-tertiary-color);
 	}
 
-	/* 区间分隔线（独立 1px view）；色挂同名按压类 */
+	/* 区间分隔线（独立 1px view）；颜色来自分隔线类 */
 	.app-card-line {
 		height: 1px;
 	}

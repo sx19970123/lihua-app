@@ -1,0 +1,51 @@
+<template>
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" class="app-card-shell" glass-style="regular"
+		:interactive="interactive" :tint-color="tintColor">
+		<view class="app-card-shell" :hover-class="hoverClassName" :hover-stay-time="100" @click="onClick">
+			<slot />
+		</view>
+	</glass-effect-view>
+	<view v-else class="app-card-shell app-card-shell-plain" :hover-class="hoverClassName"
+		:hover-stay-time="100" @click="onClick">
+		<slot />
+	</view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<view class="app-card-shell app-card-shell-plain" :hover-class="hoverClassName"
+		:hover-stay-time="100" @click="onClick">
+		<slot />
+	</view>
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	defineProps<{
+		active: boolean
+		interactive: boolean
+		tintColor: string
+		hoverClassName: string
+	}>()
+
+	const emit = defineEmits<{
+		(e: 'click'): void
+	}>()
+
+	const onClick = () => {
+		emit('click')
+	}
+</script>
+
+<style lang="scss">
+	.app-card-shell {
+		flex-direction: column;
+		border-radius: var(--std-radius);
+		overflow: hidden;
+	}
+
+	.app-card-shell-plain {
+		background-color: var(--std-emphasis-bg);
+	}
+
+	@import '@/styles/press.scss';
+</style>
