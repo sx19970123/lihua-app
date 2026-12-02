@@ -53,6 +53,12 @@
 			}
 		},
 		{
+			"path": "pages/component/code-input",
+			"style": {
+				"navigationBarTitleText": "app-code-input"
+			}
+		},
+		{
 			"path": "pages/component/checkbox",
 			"style": {
 				"navigationBarTitleText": "app-checkbox"
@@ -83,6 +89,18 @@
 			}
 		},
 		{
+			"path": "pages/component/badge",
+			"style": {
+				"navigationBarTitleText": "app-badge"
+			}
+		},
+		{
+			"path": "pages/component/tag",
+			"style": {
+				"navigationBarTitleText": "app-tag"
+			}
+		},
+		{
 			"path": "pages/component/tree",
 			"style": {
 				"navigationBarTitleText": "app-tree"
@@ -92,6 +110,12 @@
 			"path": "pages/component/steps",
 			"style": {
 				"navigationBarTitleText": "app-steps"
+			}
+		},
+		{
+			"path": "pages/component/dict-tag",
+			"style": {
+				"navigationBarTitleText": "字典标签"
 			}
 		},
 		{

@@ -1,0 +1,221 @@
+<template>
+	<view class="app-tag" :class="rootClass" :style="surfaceStyle">
+		<view class="app-tag-body" :class="closable ? 'app-tag-body-closable' : ''"
+			@click="onBodyClick">
+			<view v-if="hasIcon" class="app-tag-prefix app-tag-icon-box" :class="iconBoxClass">
+				<slot name="icon" :iconSize="iconSize">
+					<uni-icons v-if="icon !== ''" class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" :type="icon" />
+				</slot>
+			</view>
+			<text class="app-tag-text" :class="labelClass" :style="textStyle">{{ text }}</text>
+		</view>
+		<view v-if="closable" class="app-tag-close"
+			@click.stop="emit('close')">
+			<view class="app-tag-icon-box" :class="iconBoxClass">
+				<uni-icons class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" type="closeempty" />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { useThemeStore } from '@/stores/theme'
+import { resolveColors } from '@/utils/color'
+import { STD_TEXT_2XS, STD_TEXT_SM, STD_TEXT_BASE } from '@/utils/tokens-std'
+
+const props = withDefaults(defineProps<{
+	text: string
+	icon?: string
+	color?: string
+	variant?: 'filled' | 'outlined' | 'solid'
+	size?: 'small' | 'default' | 'large'
+	round?: boolean
+	checkable?: boolean
+	checked?: boolean
+	closable?: boolean
+}>(), {
+	icon: '',
+	color: '',
+	variant: 'filled',
+	size: 'default',
+	round: false,
+	checkable: false,
+	checked: false,
+	closable: false
+})
+
+const emit = defineEmits<{
+	(e: 'update:checked', checked: boolean): void
+	(e: 'close'): void
+}>()
+
+const slots = useSlots()
+const hasIcon = computed(() => props.icon !== '' || !!slots.icon)
+
+const themeStore = useThemeStore()
+themeStore.init()
+
+const colors = computed(() => {
+	if (props.checkable && !props.checked) {
+		return null
+	}
+	const palette = resolveColors(props.color, themeStore.isDark)
+	if (palette !== null && (palette.backgroundImage == null || props.variant === 'solid')) {
+		return palette
+	}
+	return props.checkable ? resolveColors('primary', themeStore.isDark) : null
+})
+
+const rootClass = computed(() => [
+	props.round ? 'app-tag-round' : '',
+	props.variant === 'outlined' ? 'app-tag-outline' : '',
+	props.variant === 'solid' && colors.value === null ? 'app-tag-neutral-solid' : ''
+])
+
+const inverseTextClass = computed(() =>
+	props.variant === 'solid' && colors.value === null ? 'app-tag-inverse-text' : ''
+)
+
+const labelClass = computed(() => [
+	props.size === 'large' ? 'app-t-base' : props.size === 'small' ? 'app-t-2xs' : 'app-t-sm',
+	inverseTextClass.value
+])
+
+const iconBoxClass = computed(() =>
+	props.size === 'large' ? 'app-tag-icon-box-large' : props.size === 'small' ? 'app-tag-icon-box-small' : ''
+)
+
+const iconSize = computed(() =>
+	props.size === 'large' ? STD_TEXT_BASE : props.size === 'small' ? STD_TEXT_2XS : STD_TEXT_SM
+)
+
+defineSlots<{
+	icon(props: { iconSize: number }): any
+}>()
+
+const surfaceStyle = computed(() => {
+	const palette = colors.value
+	if (palette === null) {
+		return ''
+	}
+	if (palette.backgroundImage != null) {
+		return 'background-image:' + palette.backgroundImage
+	}
+	if (props.variant === 'solid') {
+		return 'background-color:' + (palette.base ?? '')
+	}
+	const background = 'background-color:' + (palette.tintBg ?? '')
+	return props.variant === 'outlined' ? background + ';border-color:' + (palette.tintBorder ?? '') : background
+})
+
+const textStyle = computed(() => {
+	const palette = colors.value
+	if (palette === null) {
+		return ''
+	}
+	const color = props.variant === 'solid' ? (palette.solidText ?? palette.text) : palette.press
+	return 'color:' + (color ?? '')
+})
+
+const iconStyle = computed(() => {
+	const size = iconSize.value + 'px'
+	return 'font-size:' + size + ';line-height:' + size + ';' + textStyle.value
+})
+
+function onBodyClick(event: UniPointerEvent) {
+	if (props.checkable) {
+		event.stopPropagation()
+		emit('update:checked', !props.checked)
+	}
+}
+</script>
+
+<style lang="scss" scoped>
+@import '@/styles/typography.scss';
+
+.app-tag {
+	flex-direction: row;
+	align-self: flex-start;
+	align-items: stretch;
+	flex-shrink: 1;
+	border-radius: var(--std-radius-sm);
+	border-width: 1px;
+	border-style: solid;
+	border-color: transparent;
+	background-color: var(--std-secondary-bg);
+}
+
+.app-tag-round {
+	border-radius: var(--std-radius-full);
+}
+
+.app-tag-outline {
+	border-color: var(--std-border-color);
+}
+
+.app-tag-neutral-solid {
+	background-color: var(--std-secondary-color);
+}
+
+.app-tag-body {
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 1;
+	min-width: 0;
+	/* 描边占用 1px，计入每侧内距。 */
+	padding-top: calc(var(--std-gap-xs) - 1px);
+	padding-bottom: calc(var(--std-gap-xs) - 1px);
+	padding-left: calc(var(--std-gap-sm) - 1px);
+	padding-right: calc(var(--std-gap-sm) - 1px);
+}
+
+.app-tag-body-closable {
+	padding-right: 0;
+}
+
+.app-tag-close {
+	flex-shrink: 0;
+	justify-content: center;
+	align-items: center;
+	padding-left: var(--std-gap-xs);
+	padding-right: var(--std-gap-sm);
+}
+
+.app-tag-text {
+	flex-shrink: 1;
+	color: var(--std-secondary-color);
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.app-tag-prefix {
+	margin-right: var(--std-gap-xs);
+}
+
+/* 图标居中放进与文字等高的行盒，图标使用与字号等高的行盒。 */
+.app-tag-icon-box {
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: var(--std-leading-sm);
+	overflow: visible;
+}
+
+.app-tag-icon-box-small {
+	height: var(--std-leading-2xs);
+}
+
+.app-tag-icon-box-large {
+	height: var(--std-leading-base);
+}
+
+.app-tag-icon {
+	color: var(--std-secondary-color);
+}
+
+.app-tag-inverse-text {
+	color: var(--std-emphasis-bg);
+}
+</style>

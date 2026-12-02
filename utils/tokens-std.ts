@@ -7,6 +7,11 @@ export const STD_LIST_PAD_Y = 15
 // 列表行/树节点高度 = 行盒 + 留白×2（消费：app-tree 滚动区算高）
 export const STD_ROW_HEIGHT = STD_LEADING_LG + STD_LIST_PAD_Y * 2
 
+// Tag 图标字号与行高（对应 --std-text-*）
+export const STD_TEXT_2XS = 11
+export const STD_TEXT_SM = 13
+export const STD_TEXT_BASE = 15
+
 // 小字行盒
 export const STD_LEADING_SM = 18
 // 树空态纵向内距（与 .app-tree-empty 的 padding 同值）

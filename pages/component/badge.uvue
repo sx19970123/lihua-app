@@ -1,0 +1,97 @@
+<template>
+	<view class="page-padding">
+		<app-card>
+			<text class="demo-label">未读数、头像红点、自定义徽标</text>
+			<view class="demo-row badge-examples">
+				<app-badge :value="128">
+					<view class="badge-anchor">
+						<uni-icons type="notification" class="badge-icon" />
+					</view>
+				</app-badge>
+				<app-badge dot>
+					<view class="badge-anchor badge-avatar">
+						<uni-icons type="person-filled" class="badge-icon" />
+					</view>
+				</app-badge>
+				<app-badge>
+					<view class="badge-anchor">
+						<uni-icons type="gift" class="badge-icon" />
+					</view>
+					<template #badge>
+						<view class="badge-custom">
+							<text class="badge-custom-label">新</text>
+						</view>
+					</template>
+				</app-badge>
+			</view>
+		</app-card>
+
+		<view class="demo-card">
+			<app-list title="独立徽标">
+				<app-list-item title="应用更新" :divider="false">
+					<template #value>
+						<view class="badge-version">
+							<app-badge dot />
+							<text class="demo-body-text badge-version-text">v3.1.0</text>
+						</view>
+					</template>
+				</app-list-item>
+			</app-list>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppBadge from '@/components/app-badge/app-badge.uvue'
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppList from '@/components/app-list/app-list.uvue'
+	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+</script>
+
+<style lang="scss">
+	@import '@/styles/demo.scss';
+
+	.badge-examples {
+		flex-direction: row;
+		justify-content: space-around;
+		overflow: visible;
+	}
+
+	.badge-anchor {
+		width: 48px;
+		height: 48px;
+		align-items: center;
+		justify-content: center;
+		background-color: var(--std-disabled-shallow-bg);
+		border-radius: var(--std-radius);
+	}
+
+	.badge-avatar {
+		border-radius: var(--std-radius-full);
+	}
+
+	.badge-icon {
+		font-size: var(--std-text-xl);
+		color: var(--std-emphasis-color);
+	}
+
+	.badge-custom {
+		padding: 2px var(--std-gap-xs);
+		border-radius: var(--std-radius-sm);
+		background-color: var(--std-primary);
+	}
+
+	.badge-custom-label {
+		font-size: var(--std-text-2xs);
+		color: #fff;
+	}
+
+	.badge-version {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.badge-version-text {
+		margin-left: var(--std-gap-sm);
+	}
+</style>

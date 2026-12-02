@@ -1,0 +1,118 @@
+<template>
+	<view class="app-code-input">
+		<view class="app-code-input-cells" :style="rowStyle">
+			<view v-for="index in length" :key="index" class="app-code-input-cell" :class="{
+				'app-code-input-cell-underline': variant === 'underline',
+				'app-code-input-cell-gap': index > 1,
+				'app-code-input-cell-active': focused && index === activeCell
+			}">
+				<template v-if="index <= code.length">
+					<view v-if="masked" class="app-code-input-dot" />
+					<text v-else class="app-code-input-character">{{ code.charAt(index - 1) }}</text>
+				</template>
+			</view>
+			<!-- 单个原生输入覆盖整行，保留系统的点击聚焦、粘贴和退格。 -->
+			<input class="app-code-input-control" type="number" :password="masked" :value="code"
+				:maxlength="length" @input="onInput" @focus="focused = true" @blur="focused = false" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	const props = withDefaults(defineProps<{
+		modelValue: string
+		length?: 4 | 6 | 8
+		masked?: boolean
+		variant?: 'box' | 'underline'
+	}>(), {
+		length: 6,
+		masked: false,
+		variant: 'box'
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: string): void
+		(e: 'complete', value: string): void
+	}>()
+
+	// 宽度按 44px 方格和 4px 格间距计算，窄容器内由 flex 等分。
+	const rowStyle = computed(() => ({ maxWidth: (props.length * 44 + (props.length - 1) * 4) + 'px' }))
+	const focused = ref(false)
+
+	const normalize = (value: string): string => value.replace(/[^0-9]/g, '').slice(0, props.length)
+	const code = computed((): string => normalize(props.modelValue))
+	const activeCell = computed((): number => Math.min(code.value.length + 1, props.length))
+
+	const onInput = (event: InputEvent): string => {
+		const next = normalize(event.detail.value)
+		if (next !== code.value) {
+			emit('update:modelValue', next)
+			if (next.length === props.length) {
+				emit('complete', next)
+			}
+		}
+		return next
+	}
+</script>
+
+<style>
+	.app-code-input {
+		align-items: center;
+		width: 100%;
+	}
+
+	.app-code-input-cells {
+		position: relative;
+		flex-direction: row;
+		width: 100%;
+	}
+
+	.app-code-input-cell {
+		flex: 1;
+		height: 44px;
+		align-items: center;
+		justify-content: center;
+		background-color: var(--std-input-bg);
+		border: 1px solid var(--std-border-color);
+		border-radius: var(--std-radius-sm);
+	}
+
+	.app-code-input-cell-underline {
+		background-color: transparent;
+		border-top-width: 0;
+		border-left-width: 0;
+		border-right-width: 0;
+		border-bottom-width: 2px;
+		border-radius: 0;
+	}
+
+	.app-code-input-cell-gap {
+		margin-left: var(--std-gap-xs);
+	}
+
+	.app-code-input-cell-active {
+		border-color: var(--std-primary);
+	}
+
+	.app-code-input-character {
+		font-size: var(--std-text-xl);
+		color: var(--std-emphasis-color);
+	}
+
+	.app-code-input-dot {
+		width: 10px;
+		height: 10px;
+		border-radius: 5px;
+		background-color: var(--std-emphasis-color);
+	}
+
+	.app-code-input-control {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		color: transparent;
+		opacity: 0.02;
+	}
+</style>

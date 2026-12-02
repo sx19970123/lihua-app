@@ -1,0 +1,48 @@
+<template>
+	<view class="page-padding">
+		<app-list title="字典标签">
+			<view class="demo-tags">
+				<view class="demo-tag-item">
+					<dict-tag :dict-data-option="statusDict" dict-data-value="0" />
+				</view>
+				<view class="demo-tag-item">
+					<dict-tag :dict-data-option="statusDict" dict-data-value="1" plain />
+				</view>
+				<view class="demo-tag-item">
+					<dict-tag :dict-data-option="categoryDict" dict-data-value="sci-fi"
+						full-tree-node full-tree-separator=" / " root-tree-node-prefix="分类" />
+				</view>
+			</view>
+		</app-list>
+	</view>
+</template>
+
+<script setup lang="ts">
+import AppList from '@/components/app-list/app-list.uvue'
+import DictTag from '@/components/dict-tag/index.uvue'
+import type { SysDictDataType } from '@/api/system/dict/type/sys-dict-data-type'
+
+const statusDict: SysDictDataType[] = [
+	{ label: '正常', value: '0', tagStyle: 'success' },
+	{ label: '停用', value: '1', tagStyle: 'error' }
+]
+const categoryDict: SysDictDataType[] = [
+	{ label: '番剧', value: 'anime', children: [
+		{ label: '科幻', value: 'sci-fi', tagStyle: 'geekblue' }
+	] }
+]
+</script>
+
+<style lang="scss" scoped>
+.demo-tags {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	padding: var(--std-card-pad-y) var(--std-card-pad-x) 0;
+}
+
+.demo-tag-item {
+	margin-right: var(--std-gap-md);
+	margin-bottom: var(--std-gap-md);
+}
+</style>

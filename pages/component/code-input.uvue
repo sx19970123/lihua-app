@@ -1,0 +1,41 @@
+<template>
+	<view class="page-padding">
+		<app-card>
+			<text class="demo-label">4 位 PIN（掩码）</text>
+			<view class="demo-row">
+				<app-code-input v-model="pin" :length="4" masked @complete="onComplete" />
+			</view>
+		</app-card>
+
+		<app-card class="demo-card">
+			<text class="demo-label">6 位验证码（可一次粘贴）</text>
+			<view class="demo-row">
+				<app-code-input v-model="verificationCode" @complete="onComplete" />
+			</view>
+		</app-card>
+
+		<app-card class="demo-card">
+			<text class="demo-label">8 位数字码（下划线）</text>
+			<view class="demo-row">
+				<app-code-input v-model="numericCode" :length="8" variant="underline" @complete="onComplete" />
+			</view>
+		</app-card>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCodeInput from '@/components/app-code-input/app-code-input.uvue'
+
+	const pin = ref('')
+	const verificationCode = ref('')
+	const numericCode = ref('')
+
+	const onComplete = (value: string) => {
+		uni.showToast({ title: `${value.length} 位输入完成`, icon: 'none' })
+	}
+</script>
+
+<style lang="scss">
+	@import '@/styles/demo.scss';
+</style>

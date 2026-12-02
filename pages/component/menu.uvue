@@ -32,6 +32,7 @@
 			title: '表单',
 			items: [
 				{ name: 'app-input', label: '输入框', icon: 'compose', url: '/pages/component/input' },
+				{ name: 'app-code-input', label: '验证码 / PIN', icon: 'locked', url: '/pages/component/code-input' },
 				{ name: 'app-checkbox', label: '复选框', icon: 'checkbox', url: '/pages/component/checkbox' },
 				{ name: 'app-checkbox-group', label: '复选组', icon: 'checkbox-filled', url: '/pages/component/checkbox-group' }
 			]
@@ -53,6 +54,8 @@
 		{
 			title: '数据展示',
 			items: [
+				{ name: 'app-badge', label: '徽标', icon: 'notification', url: '/pages/component/badge' },
+				{ name: 'app-tag', label: '标签', icon: 'flag', url: '/pages/component/tag' },
 				{ name: 'app-tree', label: '树形控件', icon: 'staff', url: '/pages/component/tree' },
 				{ name: 'app-steps', label: '步进容器', icon: 'flag', url: '/pages/component/steps' }
 			]
@@ -67,7 +70,8 @@
 		{
 			title: '业务',
 			items: [
-				{ name: 'captcha', label: '验证码', icon: 'auth', url: '/pages/component/captcha' }
+				{ name: 'captcha', label: '验证码', icon: 'auth', url: '/pages/component/captcha' },
+				{ name: 'dict-tag', label: '字典标签', icon: 'flag', url: '/pages/component/dict-tag' }
 			]
 		}
 	]

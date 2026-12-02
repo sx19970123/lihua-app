@@ -1,0 +1,65 @@
+<template>
+	<view v-if="tag !== null" class="dict-tag" :style="style ?? {}">
+		<app-tag :text="tag.label" :color="tag.color" :variant="plain ? 'outlined' : 'solid'" />
+	</view>
+</template>
+
+<script setup lang="ts">
+import AppTag from '@/components/app-tag/index.uvue'
+import type { SysDictDataType } from '@/api/system/dict/type/sys-dict-data-type'
+
+const props = withDefaults(defineProps<{
+	dictDataOption: SysDictDataType[]
+	dictDataValue: string
+	plain?: boolean
+	style?: Record<string, any>
+	fullTreeNode?: boolean
+	fullTreeSeparator?: string
+	rootTreeNodePrefix?: string
+}>(), {
+	plain: false,
+	fullTreeNode: false,
+	fullTreeSeparator: '/',
+	rootTreeNodePrefix: ''
+})
+
+function findPath(options: SysDictDataType[], value: string): SysDictDataType[] | null {
+	for (const option of options) {
+		if (option.value === value) {
+			return [option]
+		}
+		const children = option.children
+		if (children != null) {
+			const path = findPath(children, value)
+			if (path !== null) {
+				return [option].concat(path)
+			}
+		}
+	}
+	return null
+}
+
+const tag = computed(() => {
+	if (props.dictDataValue === '') {
+		return null
+	}
+	const path = findPath(props.dictDataOption, props.dictDataValue)
+	if (path === null) {
+		return null
+	}
+	const target = path[path.length - 1]
+	const labels = props.fullTreeNode ? path.map(option => option.label ?? '') : [target.label ?? '']
+	if (props.rootTreeNodePrefix !== '') {
+		labels.unshift(props.rootTreeNodePrefix)
+	}
+	return { label: labels.join(props.fullTreeSeparator), color: target.tagStyle ?? '' }
+})
+</script>
+
+<style lang="scss" scoped>
+.dict-tag {
+	align-self: flex-start;
+	flex-shrink: 1;
+	min-width: 0;
+}
+</style>

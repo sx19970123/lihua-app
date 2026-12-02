@@ -1,0 +1,75 @@
+<template>
+	<view class="app-tag-group">
+		<view v-for="option in options" :key="option.value" class="app-tag-group-item">
+			<app-tag :text="option.label" :color="option.color ?? ''" :size="size" :variant="variant"
+				:round="round" checkable :checked="isChecked(option.value)"
+				@update:checked="onCheckedChange(option.value, $event)" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import AppTag from '@/components/app-tag/index.uvue'
+
+type TagValue = string | number
+type TagGroupValue = TagValue | TagValue[] | null
+type TagOption = { label: string, value: TagValue, color?: string }
+
+const props = withDefaults(defineProps<{
+	options: TagOption[]
+	modelValue?: TagGroupValue
+	multiple?: boolean
+	allowDeselect?: boolean
+	size?: 'small' | 'default' | 'large'
+	variant?: 'filled' | 'outlined' | 'solid'
+	round?: boolean
+}>(), {
+	multiple: false,
+	allowDeselect: false,
+	size: 'default',
+	variant: 'filled',
+	round: false
+})
+
+const emit = defineEmits<{
+	(e: 'update:modelValue', value: TagGroupValue): void
+}>()
+
+const selectedValues = computed((): TagValue[] => {
+	const value = props.modelValue
+	return Array.isArray(value) ? value : []
+})
+
+function isChecked(value: TagValue): boolean {
+	return props.multiple ? selectedValues.value.includes(value) : props.modelValue === value
+}
+
+function onCheckedChange(value: TagValue, checked: boolean) {
+	if (props.multiple) {
+		const current = selectedValues.value
+		const next = checked ? current.concat([value]) : current.filter(item => item !== value)
+		emit('update:modelValue', next)
+		return
+	}
+	if (checked) {
+		emit('update:modelValue', value)
+	} else if (props.allowDeselect) {
+		emit('update:modelValue', null)
+	}
+}
+</script>
+
+<style lang="scss" scoped>
+.app-tag-group {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.app-tag-group-item {
+	flex-shrink: 1;
+	min-width: 0;
+	margin-right: var(--std-gap-sm);
+	margin-bottom: var(--std-gap-sm);
+}
+</style>

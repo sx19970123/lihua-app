@@ -1,0 +1,160 @@
+<template>
+	<view class="page-padding">
+		<view class="demo-section">
+			<app-list title="预设颜色">
+				<view class="demo-tags">
+					<view class="demo-tag-item" v-for="color in presetColors" :key="color">
+						<app-tag :text="color" :color="color" />
+					</view>
+				</view>
+			</app-list>
+		</view>
+		<view class="demo-section">
+			<app-list title="状态与主题">
+				<view class="demo-tags">
+					<view class="demo-tag-item">
+						<app-tag text="默认" />
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="主色" color="primary" />
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="处理中" color="processing" />
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="成功" color="success" icon="checkmarkempty" />
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="警告" color="warning" />
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="错误" color="error" />
+					</view>
+				</view>
+			</app-list>
+		</view>
+		<view class="demo-section">
+			<app-list title="外观与尺寸">
+				<view class="demo-tags">
+					<view class="demo-tag-item">
+						<app-tag text="淡底" color="purple" />
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="描边" color="purple" variant="outlined" />
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="实底" color="purple" variant="solid" />
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="小号" color="cyan" size="small" />
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="大号" color="cyan" size="large" />
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="自定义图标" color="#625be5" round>
+							<template #icon="{ iconSize }">
+								<uni-icons class="demo-tag-star" type="star-filled"
+									:style="'font-size:' + iconSize + 'px;line-height:' + iconSize + 'px'" />
+							</template>
+						</app-tag>
+					</view>
+					<view class="demo-tag-item">
+						<app-tag text="渐变" color="linear-gradient(to right,blue,purple)" variant="solid" round />
+					</view>
+				</view>
+			</app-list>
+		</view>
+		<view class="demo-section">
+			<app-list title="选中与关闭">
+				<view class="demo-tags">
+					<view class="demo-tag-item">
+						<app-tag v-model:checked="primaryChecked" text="主色选中" checkable round />
+					</view>
+					<view class="demo-tag-item" v-if="customVisible">
+						<app-tag v-model:checked="customChecked" text="科幻" color="geekblue"
+							variant="outlined" checkable closable round @close="customVisible = false" />
+					</view>
+					<view class="demo-tag-item" v-if="removableVisible">
+						<app-tag text="已看过" color="success" closable @close="removableVisible = false" />
+					</view>
+				</view>
+				<app-list-item title="重置演示" hover @click="reset" />
+			</app-list>
+		</view>
+		<view class="demo-section">
+			<app-list title="标签组">
+				<view class="demo-groups">
+					<text class="demo-group-label">单选 · 保留已选项</text>
+					<app-tag-group v-model="singleSelection" :options="groupOptions" round />
+					<text class="demo-group-label">单选 · 再点一次可取消</text>
+					<app-tag-group v-model="optionalSelection" :options="groupOptions" allow-deselect round />
+					<text class="demo-group-label">多选</text>
+					<app-tag-group v-model="multipleSelection" :options="groupOptions" multiple round />
+				</view>
+			</app-list>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import AppTag from '@/components/app-tag/index.uvue'
+import AppTagGroup from '@/components/app-tag-group/index.uvue'
+import AppList from '@/components/app-list/app-list.uvue'
+import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+import { PRESET_COLORS } from '@/utils/color'
+
+const presetColors = Object.keys(PRESET_COLORS)
+const groupOptions = [
+	{ label: '科幻', value: 'sci-fi', color: 'geekblue' },
+	{ label: '日常', value: 'slice-of-life', color: 'green' },
+	{ label: '奇幻', value: 'fantasy', color: 'purple' }
+]
+const singleSelection = ref<string | number | null>('sci-fi')
+const optionalSelection = ref<string | number | null>('sci-fi')
+const multipleSelection = ref<(string | number)[]>(['sci-fi', 'fantasy'])
+
+const primaryChecked = ref(true)
+const customChecked = ref(false)
+const customVisible = ref(true)
+const removableVisible = ref(true)
+
+function reset() {
+	primaryChecked.value = true
+	customChecked.value = false
+	customVisible.value = true
+	removableVisible.value = true
+}
+</script>
+
+<style lang="scss" scoped>
+.demo-section {
+	margin-bottom: var(--std-gap-lg);
+}
+
+.demo-tags {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	padding: var(--std-card-pad-y) var(--std-card-pad-x) 0;
+}
+
+.demo-tag-item {
+	margin-right: var(--std-gap-md);
+	margin-bottom: var(--std-gap-md);
+}
+.demo-tag-star {
+	color: var(--std-primary);
+}
+
+.demo-groups {
+	padding: var(--std-card-pad-y) var(--std-card-pad-x);
+}
+
+.demo-group-label {
+	font-size: var(--std-text-sm);
+	line-height: var(--std-leading-sm);
+	color: var(--std-secondary-color);
+	margin-bottom: var(--std-gap-xs);
+}
+</style>
