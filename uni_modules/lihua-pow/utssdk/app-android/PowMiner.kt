@@ -29,7 +29,7 @@ object PowMiner {
         // 半字节余数掩码：只比较高位 remBits 位（Int 算术后 and 0xFF，remBits=1 时 0xFF shl 7 and 0xFF = 0x80）
         val mask = if (remBits == 0) 0xFF else (0xFF shl (8 - remBits)) and 0xFF
         val md = MessageDigest.getInstance("SHA-256")
-        val from = start.toInt()
+        val from = start.toLong()
         val tries = maxTries.toInt()
         for (i in 0 until tries) {
             val digest = md.digest((saltHex + (from + i).toString()).toByteArray(Charsets.US_ASCII))

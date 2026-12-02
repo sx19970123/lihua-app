@@ -5,15 +5,11 @@
 import { mineSlice, mineSliceAsync, prepareEngine } from '@/uni_modules/lihua-pow'
 import { prngHex } from './sha256'
 
+// 客户端单次验证码的题数保护上限；tianai 1.5.6 默认 4 题。
+const MAX_CHALLENGES = 1024
+
 // 挖矿进度回调
 type PowProgress = (solved : number, total : number) => void
-
-// 单个挑战参数（salt/target 由主线程按后端同款算法派生）
-type PowChallenge = {
-	index : number,
-	saltHex : string,
-	targetHex : string
-}
 
 // 求解句柄：result 为解串（nonce 以 "-" 连接），取消后以空串 resolve
 type PowHandle = {
@@ -27,86 +23,83 @@ type PowHandle = {
  * @param powParam POW 参数 [difficulty, saltLen, num]
  */
 export const solvePow = (token : string, powParam : number[], onProgress ?: PowProgress) : PowHandle => {
+	if (!Array.isArray(powParam) || powParam.length !== 3) {
+		throw new Error('验证码 POW 配置格式错误')
+	}
 	const [difficulty, saltLen, num] = powParam
-	// 与后端 CapPowVerifier 同款派生：salt=prng(token+(i+1))、target=prng(token+(i+1)+"d")
-	const challenges : PowChallenge[] = Array.from({ length: num }, (_, i) => ({
-		index: i,
-		saltHex: prngHex(`${token}${i + 1}`, saltLen),
-		targetHex: prngHex(`${token}${i + 1}d`, difficulty)
-	}))
+	// 四端共同支持至多 32 位目标。Web / 微信单块引擎的消息最多 55 字节，至少留一位给 nonce。
+	if (!Number.isSafeInteger(difficulty) || difficulty < 1 || difficulty > 8 ||
+		!Number.isSafeInteger(saltLen) || saltLen < 1 || saltLen > 54 ||
+		!Number.isSafeInteger(num) || num < 1 || num > MAX_CHALLENGES) {
+		throw new Error('验证码 POW 参数超出支持范围')
+	}
 
-	const solutions : number[] = new Array(num)
-	let solved = 0
+	const SLICE_TRIES = 50000
+	// 逐题派生，避免按后端题数预分配。每片都须落在单块引擎与 JS 安全整数的共同范围内。
+	const maxNonce = Math.min(Number.MAX_SAFE_INTEGER, 10 ** (55 - saltLen) - 1)
 	let cancelled = false
-	let finish !: (value : string) => void
-	const result = new Promise<string>(resolve => {
-		finish = resolve
-	})
+	let cancelWait = () => {}
 	const cancel = () => {
 		cancelled = true
-		finish('')
+		cancelWait()
 	}
 
-	const run = async () => {
-		const report = () => onProgress?.(solved, num)
-		// 引擎准备：App=原生恒就绪；Web/微信=插件内部回退纯 JS
-		await prepareEngine()
+	const run = async () : Promise<string> => {
+		// 引擎准备期间也允许关闭验证码。
+		await Promise.race([prepareEngine(), new Promise<void>(resolve => { cancelWait = resolve })])
+		if (cancelled) return ''
 
-		// 分片挖矿：App 走后台线程，片完回调续下一片，主线程不被占（转圈动画流畅）；
-		// Web/微信在主线程分片，每片先让出再算（调度优先 MessageChannel，iOS 对 setTimeout 有节流）
-		await new Promise<void>(resolveItem => {
-			let cursor = 0
-			let nonce = 0
-			const SLICE_TRIES = 50000
-			const channel = typeof MessageChannel !== 'undefined' ? new MessageChannel() : undefined
-			let schedule : () => void
-			if (channel) {
-				channel.port1.onmessage = () => sliceSync()
-				schedule = () => channel.port2.postMessage(0)
-			} else {
-				schedule = () => setTimeout(sliceSync, 0)
-			}
-			// 一片的结果：命中记解并换下一题，未命中续下一片
-			const onSliced = (found : number) => {
-				if (cancelled) {
-					return
-				}
-				if (found >= 0) {
-					solutions[cursor] = found
-					solved++
-					report()
-					cursor++
-					if (cursor >= challenges.length) {
-						resolveItem()
-						return
+		const channel = typeof MessageChannel !== 'undefined' ? new MessageChannel() : undefined
+		let timer : ReturnType<typeof setTimeout> | undefined
+		const solutions : number[] = []
+		try {
+			for (let index = 1; index <= num; index++) {
+				const salt = prngHex(token + index, saltLen)
+				const target = prngHex(token + index + 'd', difficulty)
+				let nonce = 0
+				while (!cancelled) {
+					const tries = Math.min(SLICE_TRIES, maxNonce - nonce + 1)
+					const found = await new Promise<number>((resolve, reject) => {
+						cancelWait = () => resolve(-1)
+						if (mineSliceAsync(salt, target, nonce, tries, resolve)) return
+
+						const sliceSync = () => {
+							if (cancelled) return
+							try {
+								resolve(mineSlice(salt, target, nonce, tries))
+							} catch (err) {
+								reject(err)
+							}
+						}
+						if (channel) {
+							channel.port1.onmessage = sliceSync
+							channel.port2.postMessage(0)
+						} else {
+							timer = setTimeout(sliceSync, 0)
+						}
+					})
+					if (cancelled) return ''
+					if (found === -1) {
+						if (tries > maxNonce - nonce) throw new Error('验证码 POW 计算范围已耗尽')
+						nonce += tries
+						continue
 					}
-					nonce = 0
-				} else {
-					nonce += SLICE_TRIES
+					if (!Number.isSafeInteger(found) || found < nonce || found - nonce >= tries) {
+						throw new Error(found === -2 ? '当前引擎不支持该验证码参数' : '验证码 POW 计算结果异常')
+					}
+					solutions.push(found)
+					onProgress?.(index, num)
+					break
 				}
-				step()
+				if (cancelled) return ''
 			}
-			const step = () => {
-				const challenge = challenges[cursor]
-				// 平台不支持后台挖矿：让出主线程后同步算一片
-				if (!mineSliceAsync(challenge.saltHex, challenge.targetHex, nonce, SLICE_TRIES, onSliced)) {
-					schedule()
-				}
-			}
-			const sliceSync = () => {
-				if (cancelled) {
-					return
-				}
-				const challenge = challenges[cursor]
-				onSliced(mineSlice(challenge.saltHex, challenge.targetHex, nonce, SLICE_TRIES))
-			}
-			step()
-		})
-		if (!cancelled) {
-			finish(solutions.join('-'))
+			return solutions.join('-')
+		} finally {
+			if (timer !== undefined) clearTimeout(timer)
+			channel?.port1.close()
+			channel?.port2.close()
+			cancelWait = () => {}
 		}
 	}
-	run()
-
-	return { result, cancel }
+	return { result: run(), cancel }
 }

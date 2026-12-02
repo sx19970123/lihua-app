@@ -163,12 +163,15 @@ export const createCaptchaDrag = (ctx : CaptchaContext) : CaptchaDrag => {
 			ctx.verifyTimer = undefined
 			ctx.powShowProgress.value = true
 		}, 1000)
+		let cancelCurrent : (() => void) | undefined
 		try {
 			const handle = solvePow(id, param, (solved, total) => {
 				ctx.powProgress.value = Math.round(solved / total * 100)
 			})
-			ctx.cancelPowMining = handle.cancel
+			cancelCurrent = handle.cancel
+			ctx.cancelPowMining = cancelCurrent
 			const customData = await handle.result
+			if (ctx.cancelPowMining !== handle.cancel) return
 			ctx.cancelPowMining = undefined
 			// 快路径（<1s）时超时显示 timer 尚未触发，先清防与结果倒计时互覆
 			if (ctx.verifyTimer !== undefined) {
@@ -190,10 +193,10 @@ export const createCaptchaDrag = (ctx : CaptchaContext) : CaptchaDrag => {
 			}, ctx.stopTime.value - ctx.startTime.value, true)
 		} catch (err) {
 			console.error(err)
-			ctx.cancelPowMining = undefined
-			if (ctx.captchaId.value === id) {
-				ctx.flow.refresh(false)
-			}
+			if (ctx.captchaId.value !== id || (cancelCurrent && ctx.cancelPowMining !== cancelCurrent)) return
+			ctx.card.stopJobs()
+			ctx.powPhase.value = 'slide'
+			ctx.loadingError.value = err instanceof Error ? err.message : '验证码计算失败'
 		}
 	}
 
