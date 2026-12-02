@@ -1,13 +1,12 @@
 ---
 name: create-component
-description: 指导 lihua-app（uni-app x 蒸汽版）新建或修改公共组件（components/app-* 族）。适用于手搓组件的完整规范：官方优先三档、sard 源码参考、x 端样式铁律（单类选择器/rpx 归零/token 体系/行高 padding 直构禁 min-height）、暗色模式、按压反馈四等级（press.scss）、theme store 亮暗感知、动画瞬态化与后台恢复防御、元素常驻与烘焙字段、触区规范、注释规范（只写用途不写背景）、组件按职责拆分（入口统一 index.uvue、ctx 共享状态、platform/ 写层、等价性对数验证）。跨端坑点详规见 cross-platform-pitfalls.md。
+description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 components/app-* 公共组件。覆盖官方优先与 sard 参考、样式 token、按压反馈、组件按职责拆分、公开类型归属、any 边界、动态数据、手势、异步量测、动画清理和跨端回归。平台实证见 cross-platform-pitfalls.md。
 ---
 
 # 新建/修改公共组件（uni-app x 手搓组件规范）
 
-uni-app x 没有可用组件库（sard 是 uni-app 版不可用），公共组件全部手搓。本仓组件以
-sard-uniapp 为视觉/交互基准（源码参考：`npm pack sard-uniapp` 解包读 `components/<名>/`），
-在 x 端平台限制下重写。新建或改动 `components/app-*` 组件时逐节核对。
+优先采用 uni-app x 内置组件和官方扩展。需要手搓时，以 sard-uniapp 为视觉和交互参考（源码参考
+`npm pack sard-uniapp` 解包后的 `components/<名>/`），按 x 端平台能力实现。
 
 ## 前置流程（落笔前必做）
 
@@ -21,6 +20,10 @@ sard-uniapp 为视觉/交互基准（源码参考：`npm pack sard-uniapp` 解�
    实例须传 paused 停转。
 2. **读 sard 源码再落笔**，别凭文档脑补样式（app-tree 复刻走弯路的教训）。
 3. 通用组件不带业务名（app-steps 非 setup-track），进 `app-*` 族；业务组件进业务域目录。
+4. 查现有 `app-*` 能力，优先复用遮罩、高度过渡等组件。修改存量组件先查正式入口、业务引用和
+   demo，核对 props、默认值、事件顺序、插槽参数和 `defineExpose`。类型整理与行为修复分别验证。
+   涉及平台能力时读 [跨端坑点](cross-platform-pitfalls.md)
+   和 [条件编译](conditional-compilation.md)，接入玻璃时读 [液态玻璃组件适配](liquid-glass-component-adaptation/SKILL.md)。
 
 ## 样式铁律（x 端限制，全部实证）
 
@@ -84,7 +87,7 @@ sard-uniapp 为视觉/交互基准（源码参考：`npm pack sard-uniapp` 解�
   input large 同高 22+14×2+边框2）。**分段器三档 32/44/52=外高同 app-input**（文本档同输入框：
   small 行盒 18+留白 6×2、default/large 行盒 22+留白 10×2/14×2，无边框；留白三档走
   --std-control-pad-y-sm/-y/-lg，输入框与分段器共用；内距挂段位不挂根/组——挂根滑块内缩塌缩、
-  挂组段位触区塌半；2026-11-25 拍板对齐输入框，玻璃滑块同日退役）。
+  挂组段位触区塌半。玻璃轨道与滑块的开关和表面由 app-segmented 管理）。
   **行≠控件**：早先按 UIKit 默认行高 44 推的
   「行=控件 46」已作废。按钮/列表行=padding 直构不设 height；档位内距是语义 token 自带值
   （Apple 实测，不要求落在 4pt 刻度上）。卡片头 44（2026-11-26 归控件档，内距走
@@ -192,16 +195,22 @@ sard-uniapp 为视觉/交互基准（源码参考：`npm pack sard-uniapp` 解�
 
 ## 结构与响应性
 
-- **元素常驻零销毁**：批量行销毁触发框架 Element::Dispose 崩溃（SIGSEGV）——显隐走
-  class（max-height/opacity）或 v-show，禁 v-if 批量切换。
+- **临时隐藏和收展保留元素**。批量行销毁有触发 Element::Dispose 崩溃（SIGSEGV）的记录，
+  临时显隐用 class（max-height/opacity）或 `v-show`。数据实际增删按稳定 key 更新并清理相关状态。
 - **烘焙字段+纯属性读**：class/显隐逻辑在 watchEffect 里写进 state 字段，模板只读属性；
   `:class="fn()"` 函数调用形态不追踪依赖（死路）。
 - **命令式写层不与 `:style` 载体共管一键**：载体里有的键，重渲染会按载体重贴、盖掉
   setProperty 的同键写入；其常驻值须经载体落下（cross-platform-pitfalls 坑⑩）。
 - **隐藏态不留贴边的被绘制元素**：收起/藏起用宽度 0 或不绘制，勿靠「平移出裁切区
   贴边」——小数宽度下露发丝线（cross-platform-pitfalls 坑⑨）。
-- **按序号取 v-for 元素引用时用序号 key**：引用数组序是打补丁序，不是 DOM 序；按
-  事件名等 key 重排即错位（cross-platform-pitfalls 坑⑪）。
+- **业务身份与元素寻址一致**。`v-for` 的 ref 数组按补丁收集，动态插入和重排后可能与模板顺序
+  不同。按稳定 key 渲染时，量测和命令式写入也按该 key 找元素。只有无独立状态、按位置复用的
+  渲染槽才用序号 key 配合序号 ref。确认、loading 和事件仍按业务身份判断（跨端坑点⑪）。
+- **动态数据共用结构来源**。树的拍平、可见集合、节点数和高度基于同一份当前结构。支持原地增删时
+  追踪嵌套结构变化，按稳定 key 保留有效展开态、清除失效缓存。要求替换数据引用时，在公开契约和
+  demo 中明确更新方式。全量常驻用于保留状态和收展动画，大数据场景先量测，再决定渲染范围。
+- **业务集合与交互状态同步**。操作集合更新后，复核当前确认和 loading 绑定的动作身份。动作被
+  删掉、换侧或被新动作替换时，清理对应状态和在途任务。二次确认发事件前再校验身份。
 - import 统一写 script 顶部。
 - **可选布尔属性不传即 `false`**（Vue 的布尔转换；编译产物是 `{ type: Boolean, required:
   false }`，可在 `unpackage/dist/dev/app-ios/app-service.js` 里核对）。默认开的开关必须
@@ -215,8 +224,8 @@ sard-uniapp 为视觉/交互基准（源码参考：`npm pack sard-uniapp` 解�
 
 ## 平台分叉组件（多端策略五级阶梯——自上而下尝试，降级须拍板）
 
-依赖元素命令式能力（`el.style.setProperty` / `el.getBoundingClientRect`）的组件在 MP 端
-垫片缺失（v-for 元素 ref 无 .style、无量测函数）。遇到平台分歧按阶梯**自上而下**尝试，
+命令式能力（`el.style.setProperty` / `el.getBoundingClientRect`）随平台、渲染模式和取节点方式变化。
+微信小程序的 `v-for` 模板 ref 已有能力缺失的实证。遇到平台分歧按阶梯**自上而下**尝试，
 每降一级都是维护成本的取舍，**落哪级须在组件头注释标明级位与原因**：
 
 1. **天然多端兼容（最优）**：选天然全端可用的实现——响应式 :style/烘焙 class/token/
@@ -225,7 +234,7 @@ sard-uniapp 为视觉/交互基准（源码参考：`npm pack sard-uniapp` 解�
    直驱改全端响应式 :style——各端帧率观感可接受时；量测改全端字符估算）。降级条件=
    兼容做法在某端有可感知体验损失。
 3. **组件内零星条件编译**：单核（各平台共用同一份逻辑），只在个别分歧点 #ifdef（写层
-   适配器/单条 API 分支），模板不分叉（属性级 #ifdef 不存在，模板分叉=升成本）。
+   适配器/单条 API 分支）。模板优先共享，属性级 #ifdef 不可用时只分叉受影响的最小节点。
    「单核」说的是逻辑不分份，与文件拆不拆无关——文件按职责拆见下节。
 4. **核心组件分叉**：状态机抽共享模块（engine.ts）单源，仅模板+写层壳按平台分文件；
    薄入口条件 import 选核心（见下「薄入口形态」）。
@@ -241,13 +250,32 @@ sard-uniapp 为视觉/交互基准（源码参考：`npm pack sard-uniapp` 解�
 **薄入口形态**（第 4/5 级共用）：
 - 入口 `index.uvue`：**script 条件 import** 选核心（`#ifdef MP-WEIXIN` 等），模板单份
   `<Core>`+透传 props/events/slot/expose 代理——模板不做 #ifdef。
-- `core/` 核心按后端矩阵开份数：app(iOS/Android/鸿蒙)/H5 元素 API 同构**一份通吃**；
-  新平台真机冒分歧再拆（入口加一行条件 import），不预写份数。
+- `core/` 核心在平台契约一致且验证通过时复用。展开每个受影响端的条件编译，核对关键写口仍能
+  执行，尤其是 `APP` 共用文件里仅列出 iOS、Android 或 Web 的分支。只在实际能力分歧处拆开。
 - 共享模块是内部实现非契约，平台交互模型被迫分歧时该平台核心可自治。
 - 平台差异代码收敛在组件/核心内，业务页面零 #ifdef（铁律不变）。
 
-- MP 量测兜底（各级通用）：`try el.getBoundingClientRect()` 抛错/零宽 → 字符宽估算
-  （CJK≈1em、其余≈0.55em × 字号），纯中文误差 ±2px。
+- 量测优先用 `getBoundingClientRectAsync()`。需要同步反馈时，已验证支持的端可读同步矩形。
+  文案宽度取不到时可用字符估算（侧滑按钮先例）。面板或容器几何保留有效旧值或约定初值。
+
+## 公开类型与平台边界
+
+- **公开类型归组件所有**。业务页、其他组件或多个模块会使用的 props、事件负载、插槽参数和
+  暴露句柄，在所属组件的 `types.ts` 按需导出，用 `import type` 引用。迁移先查现有调用方，
+  同步迁移导入路径。若旧路径已有外部调用，可过渡期只做类型重导出。提取 props 类型后，核对
+  宏编译生成的运行时类型与 `withDefaults`，特别是可选布尔值和默认值。
+- **内部类型就近定义**。单文件组件的局部类型可留入口，简单样式用推断。共享内部状态留在
+  `*-context.ts`，平台契约留在 `*-platform.ts`，单个模块所用的类型留在本文件。父子组件用
+  `provide` / `inject` 协作时，共用注入键和值类型，并明确独立使用时的行为。
+- 公共能力复用已有模块。`GlassOptions` 继续由 `utils/components/glass.ts` 提供。共享的标签尺寸、
+  外观由 `app-tag` 拥有，组的选项和模型值由 `app-tag-group` 拥有。`TreeItem`、`SwipeAction`、
+  Mask 的 `setProgress` 句柄分别归各自组件。句柄只声明公开方法，ref 显式表达未挂载的 `null`。
+- **先写实际值域**。样式为窄对象，平台方法限定可写属性，元素 ref 使用已验证的元素类型。原生事件
+  优先用 SDK 类型，跨端形状不一致时在入口提取核心需要的触点字段。选择器结果、原生私有字段等确实
+  需要兼容的宽类型留在边界，读取前判断形状和值。业务负载原样回传，组件内部只依赖公开字段。
+- 保留编译器确实要求的局部兼容写法，并注明平台和验证条件。`defineSlots` 的返回类型可沿用 `any`，
+  参数用具体类型，逐个核对模板 `<slot>` 实际传参。新代码避免 `ref<any>`、`ComputedRef<any>`
+  和 `as any` 穿过共享上下文或平台契约。迁移时先覆盖容易收紧的签名，再验证框架边界。
 
 ## 组件按职责拆分（入口统一 `index.uvue`）
 
@@ -259,9 +287,10 @@ sard-uniapp 为视觉/交互基准（源码参考：`npm pack sard-uniapp` 解�
 components/app-sheet/
   index.uvue          入口：模板、props/emits/slots、样式、模板绑定的别名、watch、生命周期、defineExpose、组装
   sheet-context.ts    共享状态：createSheetContext(props, emit, 页面实例, 组件实例)
-  sheet-platform.ts   写层契约（句柄与适配器两个类型）
-  platform/app.ts     App/Web 写层；platform/mp.ts 小程序写层（入口条件 import 二选一）
-  sheet-motion.ts     运动｜sheet-gesture.ts 手势｜sheet-layout.ts 量测（各一个工厂 createXxx(ctx)）
+  core/sheet-platform.ts      写层契约
+  core/platform/{app,mp}.ts   App/Web 与微信小程序写层
+  core/sheet-{content,layout,motion,gesture}.ts   量测、布局、运动和手势
+  form/                      抽屉、卡片等面板形态
 ```
 
 - **入口改名的前提是全仓显式 import**：本仓组件没有一处靠 easycom（默认规则只认
@@ -270,26 +299,23 @@ components/app-sheet/
   拆后入口内容过半，git 不识别为改名，追溯用 `git log --follow -M20%`。
 - **入口只留**：模板、props/emits/slots、样式、模板绑定的别名、watch、生命周期、
   defineExpose、各模块的组装；脚本 200 行以内。
-- **共享状态集中在一个 context 工厂**（`<名>-context.ts`）：建响应式状态、计算属性、
-  元素 id，以及跨模块读写的普通状态，类型全部写全。模块之间**不互相 import**（只许
-  `import type`），一律经 ctx 读写；要调晚于自己创建的模块写 `ctx.xxx.fn()`（调用时
-  才取，天然解环）。
+- **共享状态集中在一个 context 工厂**（`<名>-context.ts`）。各职责模块通过明确的状态或小接口协作，
+  共享纯函数可直接依赖。把能直接初始化的 ref 和句柄先建好，按依赖顺序组装模块，再启动依赖其他
+  模块的 watcher、量测和回调。用已验证的延迟访问处理循环依赖，避免用 `null as any as …` 冒充
+  已就绪实例，尤其留意 `watchEffect`、`immediate` watcher 和 computed 的首次读取。
 - **普通可变状态只经 `ctx.xxx` 读写**（数字/字符串/布尔/相位——解构成局部变量就是陈旧
   副本）；ref、computed、函数可以解构。入口只别名模板要用的绑定。
-- **平台条件编译全部收进 `platform/<平台>.ts`**，契约类型写在 `<名>-platform.ts`；核心
-  里原来的平台分支改成契约上的方法，不需要的平台给空实现（先例=安卓静止位同步载体落点
-  → `platform.rest(y)`）。小程序模板不能带
-  ref 的组件，元素引用由写层创建并交回入口绑定，不用的平台给 null。
+- **平台写层分支收进 `platform/<平台>.ts`**，契约类型写在 `<名>-platform.ts`。入口保留选择适配器
+  或模板节点所需的条件编译。可选能力允许显式空实现或 `null`，必要能力要提供可用写口或回退。
 - **setup 专属调用留在入口**：`getCurrentInstance`、`useSlots`、各宏只能在入口 setup
   里调，结果以参数传入。`.ts` 里 Vue API 显式 `import { ref, computed, watch, nextTick }
-  from 'vue'`（先例=stores）；`uni.*` 可直接用；事件参数类型写 `any`（`.ts` 里用
-  `TouchEvent` 没有先例）。
-- **原样搬运**：函数体、常量、注释照搬，只把自由变量换成 `ctx.xxx`；不顺手改行为、
+  from 'vue'`（先例=stores）；`uni.*` 可直接用。事件参数按「公开类型与平台边界」处理。
+- **纯结构拆分时原样搬运**：函数体、常量、注释照搬，只把自由变量换成 `ctx.xxx`；不顺手改行为、
   调参数、重命名。结构改动与行为改动分开提交。
 - **模板与样式逐字节不变**：用脚本拼接（保留原文件的模板段与样式段，只替换 script 段），
   不手抄。
 
-**验证三件套（拆分必做，数字写进汇报）**：
+**纯结构拆分存量组件的验证三件套（数字写进汇报）**：
 
 1. **类型检查**：APP-ANDROID / APP-IOS / WEB / MP-WEIXIN 各自展开条件编译后，把入口
    脚本与全部 `.ts` 放进同一个 TypeScript 程序（入口的宏与自动导入给声明桩；编译器用
@@ -303,14 +329,31 @@ components/app-sheet/
    `withDefaults` 不能把代理摊平；Web 给按 id 前缀识别的最小 `document` 桩。
 3. **模板、样式、props 声明与拆分前逐字节一致**（拼接前后比对）。
 
-真实编译与真机交用户；跑完核对产物：两端 `app-service.js` 的 sourcemap 应含全部拆分
-源文件，没有被折成空值的语句（折叠现象见 cross-platform-pitfalls 坑⑯）、没有残留的
-条件编译标记，各平台写层的写法正确；小程序产物为 `index.*` + `platform/<平台>.js`。
+有条件时运行受影响端的实际构建，核对 sourcemap、模板事件和平台写口。发布产物中的位移、
+测量和回退分支都要有可执行语句（跨端坑点⑯）。语法解析、带桩语义检查、发布构建和真机验证
+分别记录，未运行的项目标明状态。
 拆 captcha 之前先出方案给用户确认。多窗口并行拆分时各窗只动自己的组件目录与引用它的
 import 行，skills/docs 不改。
 
+## 异步量测、数值和生命周期
+
+- **量测的每条路径都要收尾**。处理元素未挂载、API 返回 `null`、同步抛错、Promise 拒绝和无效矩形。
+  成功或失败都释放在途标记，按当前状态消费待量请求。组件隐藏、卸载或启动新一轮后，使旧回调失效。
+  查询节点和解包使用同一份请求配置，尤其是 Sheet 的自动高度开关和分段器的选项变更。
+- **尺寸以实际容器和首帧状态为准**。位移等命令式样式在元素可用时写入初值，容器变化后重新计算。
+  `current`、`count`、高度、duration 和 progress 按各自的单位和值域处理，进除法、定时器和样式前
+  过滤非有限值，并为零、越界和空集合定义行为。
+- 隐藏、卸载或交互反向时，清理随旧状态失效的计时器、观察器和动画帧。不可取消的回调用请求代次
+  或可见性状态守卫。堆叠浮层的相对约束变化和撤销都重算，包括底层关闭后新一层成为首层。
+
 ## 交互
 
+- **一次手势只跟踪一个触点**。用 `number | null` 存 `identifier`，保留负 id。用当前触点的 end
+  提交，其他手指的 end 保持当前手势。cancel 走取消/回位路径，清理手势状态。受控值在拖动期间
+  从外部变化时，明确即时接管或结束后同步，并验证外部最后一次更新能落地。
+- **禁用、只读和 loading 在行为入口生效**。核对触摸、点击、键盘输入和暴露方法，按公开约定决定
+  允许的操作。只读在输入事件处守住值，压暗和取消按压另由样式负责。侧滑互斥策略要覆盖旧行 loading
+  时收到新行展开请求，并明确互斥范围。
 - 触区意识（Apple 官方 accessibility 条文，2026-11-24 对齐）：控件**默认 44×44、最小
   28×28**——常规按 44 设计、紧凑件下限 28（旧口径 ≥32 作废）；**热区可大于视觉**
   （icon 居中留缓冲）。相邻按钮热区紧贴零死区（系统 toolbar 同款），视觉间距用盒内
@@ -368,7 +411,9 @@ import 行，skills/docs 不改。
 ## 收尾自查
 
 - 标签配对校验（模板改动必做）；pages/ 零 #ifdef；注释按「注释规范」节。
-- 新组件在 `pages/component/` 建独立 demo 页（@import `styles/demo.scss`），并在
-  `pages/component/menu.uvue` 对应分组登记。
-- 拆分过的组件：「组件按职责拆分」节的验证三件套都做了，数字写进汇报；真实编译与
-  真机列为未验证，等用户跑完再核对产物。
+- 新组件在 `pages/component/` 建独立 demo 页（@import `styles/demo.scss`），加入 `pages.json`，
+  并在 `pages/component/menu.uvue` 对应分组登记。
+- 按本次改动选回归场景。集合覆盖头插、移除、重排、确认中替换。异步覆盖失败后刷新、旧结果晚回和
+  卸载。手势覆盖第二触点、取消和中途禁用。公开接口覆盖初始非默认值、插槽作用域和事件顺序。
+- 纯结构拆分按「组件按职责拆分」核对三项验证。新组件按公开契约验证，行为修复先复现旧问题，
+  再验证新行为。汇报具体通过的场景、平台及未运行的检查。
