@@ -13,7 +13,7 @@
 		<view v-if="closable" class="app-tag-close"
 			@click.stop="emit('close')">
 			<view class="app-tag-icon-box" :class="iconBoxClass">
-				<app-icon class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" name="closeempty" />
+				<app-icon class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" name="close" />
 			</view>
 		</view>
 	</tag-surface>

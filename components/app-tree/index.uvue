@@ -15,7 +15,7 @@
 					<!-- 箭头槽常驻（叶子隐藏占位，标题跨层级对齐）；过滤中命中子树视为展开 -->
 					<view class="app-tree-arrow" @click.stop="toggleByItem(state.item)">
 						<app-icon v-if="hasChildren(state.item)" class="app-tree-arrow-icon" :class="state.arrowCls"
-							name="right" />
+							name="chevron-right" />
 					</view>
 					<!-- 关键词高亮=三段常驻 text（空串零宽度，无元素增删） -->
 					<text class="app-tree-title"><text class="app-tree-title-seg">{{ state.segBefore }}</text><text
@@ -24,7 +24,7 @@
 					<!-- 行尾三态：loadingKey 行转圈（loading 态优先）→ 选中对勾 -->
 					<app-loading v-if="loading && state.item.key === loadingKey" class="app-tree-loading" />
 					<app-icon v-else-if="state.item.key === current" class="app-tree-check"
-						name="checkmarkempty" />
+						name="check" />
 					<!-- 行底分隔线：颜色来自分隔线类；显隐烘焙 state.showLine -->
 					<view v-show="state.showLine" class="app-tree-line app-divider-row" />
 				</view>

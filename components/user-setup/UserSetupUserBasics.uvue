@@ -22,7 +22,7 @@
 				<view class="setup-select-row" @click="openGenderSheet">
 					<text class="setup-select-text"
 						:class="gender ? 'setup-select-filled' : 'setup-select-placeholder'">{{ genderLabel || '请选择用户性别（非必选）' }}</text>
-					<app-icon class="setup-select-arrow" name="down" />
+					<app-icon class="setup-select-arrow" name="chevron-down" />
 				</view>
 			</view>
 		</view>

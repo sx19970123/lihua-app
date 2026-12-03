@@ -10,11 +10,11 @@
 				<view class="lh-cap-opts" :class="{ 'lh-cap-opts--show': optsVisible }">
 					<view class="lh-cap-opts-btn" hover-class="app-pressed-text" :hover-stay-time="100"
 						@click="refresh(false)">
-						<app-icon class="lh-cap-opts-icon" name="rotate-left" />
+						<app-icon class="lh-cap-opts-icon" name="refresh" />
 					</view>
 					<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="app-pressed-text" :hover-stay-time="100"
 						@click="close()">
-						<app-icon class="lh-cap-opts-icon" name="closeempty" />
+						<app-icon class="lh-cap-opts-icon" name="close" />
 					</view>
 				</view>
 				<!-- #endif -->
@@ -22,11 +22,11 @@
 				<view v-if="optsVisible" class="lh-cap-opts lh-cap-opts--show">
 					<view class="lh-cap-opts-btn" hover-class="app-pressed-text" :hover-stay-time="100"
 						@click="refresh(false)">
-						<app-icon class="lh-cap-opts-icon" name="rotate-left" />
+						<app-icon class="lh-cap-opts-icon" name="refresh" />
 					</view>
 					<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="app-pressed-text" :hover-stay-time="100"
 						@click="close()">
-						<app-icon class="lh-cap-opts-icon" name="closeempty" />
+						<app-icon class="lh-cap-opts-icon" name="close" />
 					</view>
 				</view>
 				<!-- #endif -->
@@ -68,7 +68,7 @@
 								<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
 								<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-unit-thumb" :style="themeBg">
 									<app-loading v-if="powPhase === 'mining'" :size="20" :color="thumbIconColor" />
-									<app-icon v-else class="lh-cap-unit-thumb-icon" name="right" :color="thumbIconColor" />
+									<app-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
 								</view>
 							</view>
 						</view>
@@ -123,7 +123,7 @@
 								<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
 								<view v-if="!showResult" class="lh-cap-unit-thumb" :style="themeBg">
 									<app-loading v-if="verifying" :size="20" :color="thumbIconColor" />
-									<app-icon v-else class="lh-cap-unit-thumb-icon" name="right" :color="thumbIconColor" />
+									<app-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
 								</view>
 							</view>
 						</view>

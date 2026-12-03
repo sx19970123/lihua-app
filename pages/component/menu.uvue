@@ -24,25 +24,25 @@
 			title: '基础',
 			items: [
 				{ name: 'app-icon', label: '图标', icon: 'search', url: '/pages/component/icon' },
-				{ name: 'app-space', label: '间距布局', icon: 'bars', url: '/pages/component/space' },
+				{ name: 'app-space', label: '间距布局', icon: 'grid', url: '/pages/component/space' },
 				{ name: 'app-card', label: '卡片', icon: 'image', url: '/pages/component/card' },
-				{ name: 'app-resize-transition', label: '高度过渡', icon: 'down', url: '/pages/component/resize-transition' },
-				{ name: 'app-loading', label: '加载中', icon: 'spinner-cycle', url: '/pages/component/loading' }
+				{ name: 'app-resize-transition', label: '高度过渡', icon: 'chevron-down', url: '/pages/component/resize-transition' },
+				{ name: 'app-loading', label: '加载中', icon: '', url: '/pages/component/loading' }
 			]
 		},
 		{
 			title: '表单',
 			items: [
-				{ name: 'app-input', label: '输入框', icon: 'compose', url: '/pages/component/input' },
-				{ name: 'app-code-input', label: '验证码 / PIN', icon: '', url: '/pages/component/code-input' },
+				{ name: 'app-input', label: '输入框', icon: 'edit', url: '/pages/component/input' },
+				{ name: 'app-code-input', label: '验证码 / PIN', icon: 'lock', url: '/pages/component/code-input' },
 				{ name: 'app-checkbox', label: '复选框', icon: 'checkbox', url: '/pages/component/checkbox' },
-				{ name: 'app-checkbox-group', label: '复选组', icon: 'checkbox-filled', url: '/pages/component/checkbox-group' }
+				{ name: 'app-checkbox-group', label: '复选组', icon: 'checkbox-checked', url: '/pages/component/checkbox-group' }
 			]
 		},
 		{
 			title: '操作',
 			items: [
-				{ name: 'app-button', label: '按钮', icon: 'checkmarkempty', url: '/pages/component/button' },
+				{ name: 'app-button', label: '按钮', icon: 'check', url: '/pages/component/button' },
 				{ name: 'app-segmented', label: '分段器', icon: 'circle', url: '/pages/component/segmented' }
 			]
 		},
@@ -50,17 +50,17 @@
 			title: '列表',
 			items: [
 				{ name: 'app-list', label: '列表容器', icon: 'list', url: '/pages/component/list' },
-				{ name: 'app-list-item', label: '列表行', icon: 'bars', url: '/pages/component/list' },
-				{ name: 'app-swipe-action', label: '侧滑操作', icon: 'right', url: '/pages/component/swipe-action' }
+				{ name: 'app-list-item', label: '列表行', icon: 'list', url: '/pages/component/list' },
+				{ name: 'app-swipe-action', label: '侧滑操作', icon: 'chevron-right', url: '/pages/component/swipe-action' }
 			]
 		},
 		{
 			title: '数据展示',
 			items: [
-				{ name: 'app-badge', label: '徽标', icon: '', url: '/pages/component/badge' },
-				{ name: 'app-tag', label: '标签', icon: '', url: '/pages/component/tag' },
+				{ name: 'app-badge', label: '徽标', icon: 'bell', url: '/pages/component/badge' },
+				{ name: 'app-tag', label: '标签', icon: 'star', url: '/pages/component/tag' },
 				{ name: 'app-tree', label: '树形控件', icon: 'person', url: '/pages/component/tree' },
-				{ name: 'app-steps', label: '步进容器', icon: '', url: '/pages/component/steps' }
+				{ name: 'app-steps', label: '步进容器', icon: 'check-circle', url: '/pages/component/steps' }
 			]
 		},
 		{
@@ -73,8 +73,8 @@
 		{
 			title: '业务',
 			items: [
-				{ name: 'captcha', label: '验证码', icon: 'check-circle-fill', url: '/pages/component/captcha' },
-				{ name: 'dict-tag', label: '字典标签', icon: '', url: '/pages/component/dict-tag' }
+				{ name: 'captcha', label: '验证码', icon: 'check-circle', url: '/pages/component/captcha' },
+				{ name: 'dict-tag', label: '字典标签', icon: 'info', url: '/pages/component/dict-tag' }
 			]
 		}
 	]

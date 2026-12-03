@@ -23,10 +23,10 @@
 					:maxlength="maxlength ?? -1" placeholder-class="app-input-placeholder" @input="onInput"
 					@focus="onFocus" @blur="onBlur" />
 				<view v-if="clearable && !disabled && !readonly && modelValue" class="app-input-tool" @click="onClear">
-					<app-icon class="app-input-tool-clear" name="clear" />
+					<app-icon class="app-input-tool-clear" name="close" />
 				</view>
 				<view v-if="password && !disabled" class="app-input-tool" @click="togglePassword">
-					<app-icon class="app-input-tool-eye" :name="showPassword ? 'eye' : 'eye-slash'" />
+					<app-icon class="app-input-tool-eye" :name="showPassword ? 'eye' : 'eye-off'" />
 				</view>
 				<text v-if="showCount && validMaxlength" class="app-input-count">{{ (modelValue?.length ?? 0) }}/{{ maxlength }}</text>
 				<view v-if="slots.append" class="app-input-append">

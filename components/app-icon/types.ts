@@ -1,6 +1,6 @@
-import type { sariGlyphs } from './glyphs'
+import type { lihuaGlyphs } from './glyphs'
 
-export type IconsType = keyof typeof sariGlyphs
+export type IconsType = keyof typeof lihuaGlyphs
 // 支持内置图标名和 family:name 格式的扩展图标名。
 export type IconName = IconsType | `${string}:${string}`
 

@@ -58,7 +58,7 @@
 										<view v-if="showClose" class="app-sheet-close"
 											:hover-class="themeStore.isDark ? 'app-pressed-inset-dark' : 'app-pressed-inset'"
 											:hover-stay-time="100" @click="close">
-											<app-icon class="app-sheet-close-icon" name="closeempty" />
+											<app-icon class="app-sheet-close-icon" name="close" />
 										</view>
 									</slot>
 								</view>

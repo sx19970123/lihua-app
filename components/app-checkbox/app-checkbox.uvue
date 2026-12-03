@@ -7,7 +7,7 @@
 			'app-checkbox-box-checked': isChecked,
 			'app-checkbox-box-disabled': disabled
 		}">
-			<app-icon v-if="isChecked" class="app-checkbox-check" :class="checkSizeCls" name="checkmarkempty" />
+			<app-icon v-if="isChecked" class="app-checkbox-check" :class="checkSizeCls" name="check" />
 		</view>
 		<text v-if="label" class="app-checkbox-label" :class="{
 			'app-checkbox-label-sm': curSize === 'small',

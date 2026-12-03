@@ -59,9 +59,9 @@
 						</app-space-item>
 						<app-space-item>
 							<app-button text="铺满与自定义图标" block round>
-								<template #icon="{ iconSize, iconLineHeight, color }">
-									<app-icon name="star-filled"
-										:style="'font-size:' + iconSize + 'px;line-height:' + iconLineHeight + 'px;color:' + color" />
+								<template #icon="{ iconSize, color }">
+									<app-icon name="star"
+										:size="iconSize" :color="color" />
 								</template>
 							</app-button>
 						</app-space-item>

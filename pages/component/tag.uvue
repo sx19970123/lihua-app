@@ -22,7 +22,7 @@
 						<app-tag text="处理中" color="processing" />
 					</view>
 					<view class="demo-tag-item">
-						<app-tag text="成功" color="success" icon="checkmarkempty" />
+						<app-tag text="成功" color="success" icon="check" />
 					</view>
 					<view class="demo-tag-item">
 						<app-tag text="警告" color="warning" />
@@ -77,8 +77,8 @@
 					<view class="demo-tag-item">
 						<app-tag text="自定义图标" color="#625be5" round>
 							<template #icon="{ iconSize }">
-								<app-icon class="demo-tag-star" name="star-filled"
-									:style="'font-size:' + iconSize + 'px;line-height:' + iconSize + 'px'" />
+								<app-icon class="demo-tag-star" name="star"
+									:size="iconSize" />
 							</template>
 						</app-tag>
 					</view>

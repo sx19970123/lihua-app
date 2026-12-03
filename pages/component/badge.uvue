@@ -5,7 +5,7 @@
 			<view class="demo-row badge-examples">
 				<app-badge :value="128">
 					<view class="badge-anchor">
-						<app-icon name="info-circle-fill" class="badge-icon" />
+						<app-icon name="bell" class="badge-icon" />
 					</view>
 				</app-badge>
 				<app-badge dot>

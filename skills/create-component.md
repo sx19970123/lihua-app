@@ -11,7 +11,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 ## 前置流程（落笔前必做）
 
 1. **官方优先三档**：① x 内置组件（button/checkbox/loading…）改 css 能用则直接用；
-   ② uni-ui x 官方扩展（uni_modules，如 uni-icons-x）覆盖则导入用；
+   ② uni-ui x 官方扩展（uni_modules）覆盖则导入用；
    ③ 都没有才手搓。已定案：弹窗=uni.showModal（不封装）；badge、tag 自建组件
    （app-badge / app-tag，不用 uni-badge-view）。
    内置 loading 统一经 `components/app-loading/` 薄壳消费：iOS 出系统雪花（非矢量勿超
@@ -20,6 +20,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
    实例须传 paused 停转。
 2. **读 sard 源码再落笔**，别凭文档脑补样式（app-tree 复刻走弯路的教训）。
 3. 通用组件不带业务名（app-steps 非 setup-track），进 `app-*` 族；业务组件进业务域目录。
+   通用图标统一使用 `app-icon`，新增或修改字形时读 [图标维护规范](create-icon/SKILL.md)。
 4. 查现有 `app-*` 能力，优先复用遮罩、高度过渡等组件。修改存量组件先查正式入口、业务引用和
    demo，核对 props、默认值、事件顺序、插槽参数和 `defineExpose`。类型整理与行为修复分别验证。
    涉及平台能力时读 [跨端坑点](cross-platform-pitfalls.md)
@@ -48,8 +49,8 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 - **行高定高=padding 直构**（跨端统一账，详规见 cross-platform-pitfalls.md）：行高
   =上下 padding×2+文字行高，**禁用 min-height 抬行**——App 端引擎按 content 区计
   （min+padding 叠加）、MP 按 border-box，同一声明两种高度（2026-11-22 诊断卡实锤）；
-  图形列（icon/arrow）容器钉 `height: 22px + overflow: visible`，防 uni-icons 默认
-  行盒撑高；tree 式 max-height 钳制法（内容自然高+max 单属性）为同哲学替代。
+  布局有固定行高要求时，图形列（icon/arrow）使用明确的容器高度和 `overflow: visible`，
+  `app-icon` 自身保留字体行高；tree 式 max-height 钳制法（内容自然高+max 单属性）也是一种做法。
 - 条件编译铁律：业务页面禁 #ifdef；平台分叉收敛在工具类/组件内。
 - **层序只在同父兄弟间排**：需要互相压盖的层做成同一父级的直接子元素并各给显式
   z-index；跨层级（孙辈压叔辈）iOS 蒸汽端不生效（cross-platform-pitfalls 坑⑧）。

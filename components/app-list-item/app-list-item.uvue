@@ -20,7 +20,7 @@
 			</slot>
 		</view>
 		<view v-if="arrow" class="app-list-item-arrow">
-			<app-icon class="app-list-item-arrow-glyph" name="right" />
+			<app-icon class="app-list-item-arrow-glyph" name="chevron-right" />
 		</view>
 	</view>
 </template>

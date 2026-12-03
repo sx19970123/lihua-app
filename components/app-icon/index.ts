@@ -1,12 +1,12 @@
 import { ref, shallowRef } from 'vue'
-import { sariGlyphs } from './glyphs'
+import { lihuaGlyphs } from './glyphs'
 import type { IconFamily } from './types'
 
 export type { IconFamily, IconName, IconsType } from './types'
 
-// lihua 是稳定的内置库名称，当前字形来自 Sard。
+// lihua 是内置库名称，字形来自随组件交付的自有字体。
 const builtinName = 'lihua'
-const builtinFamily: IconFamily = { fontFamily: 'AppIconSari', glyphs: sariGlyphs }
+const builtinFamily: IconFamily = { fontFamily: 'LihuaUiIcons', glyphs: lihuaGlyphs }
 const families = shallowRef(new Map<string, IconFamily>())
 const defaultFamily = ref(builtinName)
 

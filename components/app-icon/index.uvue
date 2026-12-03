@@ -25,8 +25,8 @@
 
 <style scoped>
 	@font-face {
-		font-family: AppIconSari;
-		src: url('./assets/sari.ttf');
+		font-family: LihuaUiIcons;
+		src: url('./assets/lihua-ui-icons.ttf');
 	}
 
 	.app-icon {

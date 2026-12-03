@@ -155,7 +155,7 @@
 	// 图标：icon 字段（uni-icons 字形名）
 	const segIconOptions = [
 		{ label: '列表', value: 'list', icon: 'list' },
-		{ label: '日历', value: 'calendar', icon: '' }
+		{ label: '日历', value: 'calendar', icon: 'calendar' }
 	]
 	const segIcon = ref<string>('list')
 
@@ -168,7 +168,7 @@
 
 	// #icon 作用域插槽：按段序号取字形，选中色由 selected 控制
 	const segSlot = ref<string>('全部')
-	const slotIcons = ['file', 'info-circle-fill', 'checkmarkempty']
+	const slotIcons = ['person', 'bell', 'check']
 
 	// 宽度随内容（block=false）：不等宽文案也取最宽者等分
 	const segHug = ref<string>('日')

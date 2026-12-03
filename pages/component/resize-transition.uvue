@@ -4,7 +4,7 @@
 			<app-resize-transition ref="rtA" @resize="onResizeA">
 				<view class="demo-tail-rows">
 					<view v-for="i in renderedRowsA" :key="i" :class="i > rowsA ? 'demo-tail-row-leaving' : ''">
-						<app-list-item :divider="i > 1" icon="star-filled" :title="'第 ' + i + ' 行'" value="常驻行" />
+						<app-list-item :divider="i > 1" :title="'第 ' + i + ' 行'" value="常驻行" />
 					</view>
 				</view>
 			</app-resize-transition>
