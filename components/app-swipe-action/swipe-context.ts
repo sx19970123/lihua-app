@@ -67,8 +67,8 @@ export type SwipeContext = {
 	// spinner 落点：该侧被冻结钮的序号（-1=不显示）、左偏移（px）与样式
 	spinnerAtL : ComputedRef<number>
 	spinnerAtR : ComputedRef<number>
-	spinnerLeft : Ref<number>
-	spinnerStyle : ComputedRef<{ left : string }>
+	spinnerStyleL : ComputedRef<{ left : string }>
+	spinnerStyleR : ComputedRef<{ left : string }>
 	// 确认态：二次确认条已滑出
 	confirming : Ref<boolean>
 	// 行消失动画进行中
@@ -90,8 +90,6 @@ export type SwipeContext = {
 	dragCancelled : boolean
 	// 跨域阻尼侧：开态域起拖时记对侧（SIDE_L/SIDE_R），该侧域自中线起整段受阻尼；-1=无，仅拖拽期间有效
 	crossDamp : number
-	// 常量：loading spinner 在被点钮文字左侧让出的横向留白（px）
-	SPIN_PAD : number
 	// ---- 组装时挂上的模块 ----
 	platform : SwipePlatform
 	carrier : SwipeCarrier
@@ -113,7 +111,7 @@ export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit, createP
 	const confirmIndex = ref<number>(-1)
 	const confirmSide = ref<number>(SIDE_R)
 
-	// loading spinner（常驻零销毁，显隐烘焙类）：absolute 不入流，贴被点钮文字左侧
+	// loading spinner（常驻零销毁，显隐烘焙类）：absolute 不入流，居中替换文字
 	const directBusy = ref<boolean>(false)
 	const directSide = ref<number>(SIDE_R)
 	const directIndex = ref<number>(-1)
@@ -132,12 +130,16 @@ export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit, createP
 	}
 	const spinnerAtL = computed<number>(() => spinnerTarget(SIDE_L))
 	const spinnerAtR = computed<number>(() => spinnerTarget(SIDE_R))
-	const spinnerLeft = ref<number>(0)
-	const spinnerStyle = computed<{ left : string }>(() => {
-		return {
-			left: `${spinnerLeft.value}px`
-		}
+	const spinnerStyleFor = (sideId : number, target : ComputedRef<number>) => computed(() => {
+		const index = target.value
+		if (index < 0) return { left: '0px' }
+		const geom = ctx.sides[sideId].g
+		const center = confirming.value ? (ctx.confirmW >= 0 ? ctx.confirmW : geom.fan[index]) / 2
+			: (geom.centers[index] ?? 0)
+		return { left: `${Math.max(0, center - 10)}px` }
 	})
+	const spinnerStyleL = spinnerStyleFor(SIDE_L, spinnerAtL)
+	const spinnerStyleR = spinnerStyleFor(SIDE_R, spinnerAtR)
 
 	const confirming = ref<boolean>(false)
 	const ctx : SwipeContext = {
@@ -163,8 +165,8 @@ export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit, createP
 		directIndex,
 		spinnerAtL,
 		spinnerAtR,
-		spinnerLeft,
-		spinnerStyle,
+		spinnerStyleL,
+		spinnerStyleR,
 		confirming,
 		removing : ref<boolean>(false),
 		actionsReady : false,
@@ -176,7 +178,6 @@ export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit, createP
 		dragTouchId : null,
 		dragCancelled : false,
 		crossDamp : -1,
-		SPIN_PAD : 22,
 		// ---- 组装时挂上的模块 ----
 
 		get platform() : SwipePlatform { return platform },

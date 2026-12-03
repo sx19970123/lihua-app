@@ -20,8 +20,6 @@ export type SwipeMotion = {
 	drive : (x : number) => void
 	// 行运动补间控制器（开/收补间与确认态收起的逐钮直写补间共用）
 	springCtl : SwipeTweenControl
-	// loading 抵达时 spinner 与文字归心的补间控制器
-	confirmCtl : SwipeTweenControl
 	// 行运动补间停表
 	cancelSpringTween : () => void
 	// 弹簧回位补间（引擎驱动）：内容+彩带 width 同帧，终态移交 openAt 就位
@@ -102,7 +100,6 @@ export const createSwipeMotion = (ctx : SwipeContext) : SwipeMotion => {
 		return { cancel, run }
 	}
 	const springCtl = createTweenControl()
-	const confirmCtl = createTweenControl()
 
 	// 弹簧回位补间（引擎驱动）：内容+彩带 width 同帧，终态移交 openAt 就位
 	const cancelSpringTween = () => { springCtl.cancel() }
@@ -179,5 +176,5 @@ export const createSwipeMotion = (ctx : SwipeContext) : SwipeMotion => {
 			drive(target)
 		})
 	}
-	return { clamp, safe, driveContent, effOf, drive, springCtl, confirmCtl, cancelSpringTween, springReturn, glideTo }
+	return { clamp, safe, driveContent, effOf, drive, springCtl, cancelSpringTween, springReturn, glideTo }
 }

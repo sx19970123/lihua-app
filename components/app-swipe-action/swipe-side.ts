@@ -4,7 +4,7 @@ import type { SwipeButtonProperty, SwipeTextProperty } from './swipe-platform'
 import type { SwipeContext } from './swipe-context'
 
 // 侧几何（量测）：Wi'=叠塔宽（自身+右侧全部）、W=组宽；margins=各彩带文字左边距
-export type SwipeSideGeom = { fan : number[], margins : number[], total : number }
+export type SwipeSideGeom = { fan : number[], margins : number[], centers : number[], total : number }
 
 // 侧实体：主状态机按侧持有的实例，createSwipeSides 建左右两个
 export type SwipeSide = {
@@ -29,7 +29,7 @@ export type SwipeSide = {
 export const createSwipeSides = (ctx : SwipeContext) : SwipeSide[] => {
 	// 侧实体：封装一侧的几何与驱动方法，主状态机按侧调用
 	const makeSide = (fixedSign : number) : SwipeSide => {
-		const g : SwipeSideGeom = { fan: [], margins: [], total: 0 }
+		const g : SwipeSideGeom = { fan: [], margins: [], centers: [], total: 0 }
 		// 该侧进过弹簧段才需在回程复位宽度
 		let springDirty = false
 		// 侧标识（适配器寻址）
@@ -85,6 +85,7 @@ export const createSwipeSides = (ctx : SwipeContext) : SwipeSide[] => {
 		const measure = (labels : string[]) => {
 			g.fan.splice(0, g.fan.length)
 			g.margins.splice(0, g.margins.length)
+			g.centers.splice(0, g.centers.length)
 			g.total = 0
 			const widths : number[] = []
 			const textWidths : number[] = []
@@ -107,6 +108,7 @@ export const createSwipeSides = (ctx : SwipeContext) : SwipeSide[] => {
 				const center = Math.max(0, (widths[i] - textWidths[i]) / 2)
 				const ml = fixedSign > 0 ? center : remaining + center
 				g.margins.push(ml)
+				g.centers.push(ml + textWidths[i] / 2)
 				wText(i, 'margin-left', `${ml}px`)
 			}
 		}

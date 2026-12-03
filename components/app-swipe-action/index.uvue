@@ -9,24 +9,24 @@
 			<!-- 左组：锚行左缘，数组序=远端→贴内容 -->
 			<!-- 元素 ref 仅 app/鸿蒙/H5 使用；属性级无条件编译，按钮组按平台分两份（只差 ref） -->
 			<!-- #ifndef MP-WEIXIN -->
-			<view v-for="(action, index) in leftList" :key="index" ref="btnElsL" class="app-swipe-btn app-swipe-btn--left"
+			<view v-for="(action, index) in leftList" :key="action.event" ref="btnElsL" class="app-swipe-btn app-swipe-btn--left"
 					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleL[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_L, index)" @click="onActionClick(action, SIDE_L, index)">
-				<view class="app-swipe-btn-spinner" :class="spinnerAtL === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyle">
+				<view class="app-swipe-btn-spinner" :class="spinnerAtL === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
 					<app-loading :size="20" color="#ffffff" :paused="spinnerAtL !== index" />
 				</view>
-				<text ref="textElsL" class="app-swipe-btn-text" :style="textStyleL[index]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
+				<text ref="textElsL" class="app-swipe-btn-text" :class="spinnerAtL === index ? 'app-swipe-btn-text--hidden' : ''" :style="textStyleL[index]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
 			<!-- 右组（恒宽叠塔）：锚行右缘藏行右外 -->
-			<view v-for="(action, index) in rightList" :key="index" ref="btnElsR" class="app-swipe-btn"
+			<view v-for="(action, index) in rightList" :key="action.event" ref="btnElsR" class="app-swipe-btn"
 					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleR[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_R, index)" @click="onActionClick(action, SIDE_R, index)">
-				<view class="app-swipe-btn-spinner" :class="spinnerAtR === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyle">
+				<view class="app-swipe-btn-spinner" :class="spinnerAtR === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
 					<app-loading :size="20" color="#ffffff" :paused="spinnerAtR !== index" />
 				</view>
-				<text ref="textElsR" class="app-swipe-btn-text" :style="textStyleR[index]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
+				<text ref="textElsR" class="app-swipe-btn-text" :class="spinnerAtR === index ? 'app-swipe-btn-text--hidden' : ''" :style="textStyleR[index]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
 			<!-- #endif -->
 			<!-- #ifdef MP-WEIXIN -->
@@ -34,20 +34,20 @@
 					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleL[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_L, index)" @click="onActionClick(action, SIDE_L, index)">
-				<view class="app-swipe-btn-spinner" :class="spinnerAtL === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyle">
+				<view class="app-swipe-btn-spinner" :class="spinnerAtL === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
 					<app-loading :size="20" color="#ffffff" :paused="spinnerAtL !== index" />
 				</view>
-				<text class="app-swipe-btn-text" :style="textStyleL[index]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
+				<text class="app-swipe-btn-text" :class="spinnerAtL === index ? 'app-swipe-btn-text--hidden' : ''" :style="textStyleL[index]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
 			<!-- 右组（恒宽叠塔）：锚行右缘藏行右外 -->
 			<view v-for="(action, index) in rightList" :key="action.event" class="app-swipe-btn"
 					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleR[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_R, index)" @click="onActionClick(action, SIDE_R, index)">
-				<view class="app-swipe-btn-spinner" :class="spinnerAtR === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyle">
+				<view class="app-swipe-btn-spinner" :class="spinnerAtR === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
 					<app-loading :size="20" color="#ffffff" :paused="spinnerAtR !== index" />
 				</view>
-				<text class="app-swipe-btn-text" :style="textStyleR[index]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
+				<text class="app-swipe-btn-text" :class="spinnerAtR === index ? 'app-swipe-btn-text--hidden' : ''" :style="textStyleR[index]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
 			<!-- #endif -->
 		</view>
@@ -80,7 +80,7 @@
 	// #endif
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { clearOpen } from './mutex'
-	import { SIDE_L, SIDE_R, estimateWidth } from './swipe-platform'
+	import { SIDE_L, SIDE_R } from './swipe-platform'
 	import { createSwipeContext } from './swipe-context'
 	import type { SwipeAction } from './types'
 
@@ -93,7 +93,7 @@
 		// 行底分隔线；末行或组内单行显式 :divider="false"
 		divider ?: boolean
 		// 行级加载态（两级通用）：确认链冻结二次确认现场（彩带不收回）、直点钮冻结
-		// 展开档；被点钮文字前 spinner；期间全操作拒绝；撤离自动收起（删除走 remove()）
+		// 展开档；被点钮文字原位替换为 spinner；期间全操作拒绝；撤离自动收起（删除走 remove()）
 		loading ?: boolean
 	}>(), {
 		divider : true
@@ -112,50 +112,20 @@
 	const ctx = createSwipeContext(props, emit, createPlatform)
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { removing, leftList, rightList, btnStyleL, btnStyleR, textStyleL, textStyleR, contentStyle, contentEl, btnElsL, textElsL, btnElsR, textElsR, spinnerAtL, spinnerAtR, spinnerStyle, confirmSide, confirmIndex, confirmLabel } = ctx
+	const { removing, leftList, rightList, btnStyleL, btnStyleR, textStyleL, textStyleR, contentStyle, contentEl, btnElsL, textElsL, btnElsR, textElsR, spinnerAtL, spinnerAtR, spinnerStyleL, spinnerStyleR, confirmSide, confirmIndex, confirmLabel } = ctx
 	const { onBtnTouchStart, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
 	const { onActionClick } = ctx.confirm
 
-	// loading 抵达冻结现场：spinner+文字整组归心（彩带宽/item 位不动）；loading 撤离仍未删行则自动收起
+	// loading 结束且未删除时，收起当前行。
 	watch(() => props.loading, (on : boolean) => {
-		if (ctx.removing.value) {
-			return
+		if (ctx.removing.value) return
+		if (on === true) {
+			onTouchCancel()
+		} else if (ctx.confirming.value || ctx.directBusy.value) {
+			ctx.gear.closeSelf()
 		}
-		if (on !== true) {
-			if (ctx.confirming.value || ctx.directBusy.value) {
-				ctx.gear.closeSelf()
-			}
-			return
-		}
-		onTouchCancel()
-		let s = ctx.sides[SIDE_R]
-		let idx = -1
-		let fromM = 0
-		let toM = 0
-		if (ctx.confirming.value) {
-			s = ctx.sides[ctx.confirmSide.value]
-			idx = ctx.confirmIndex.value
-			const tw = estimateWidth(ctx.confirmLabel.value)
-			fromM = ctx.confirmM
-			toM = Math.max(0, (s.g.total + ctx.confirmExtra - tw) / 2 + ctx.SPIN_PAD / 2)
-		} else if (ctx.directBusy.value) {
-			// 直点冻结：钮内 32px 内距容纳 spinner 组，文字自钮内居中位归心
-			s = ctx.sides[ctx.directSide.value]
-			idx = ctx.directIndex.value
-			fromM = s.g.margins[idx] ?? 0
-			toM = fromM + ctx.SPIN_PAD / 2
-		} else {
-			return
-		}
-		ctx.confirm.cancelConfirmAnim()
-		ctx.motion.confirmCtl.run((e : number) => {
-			ctx.confirmM = ctx.motion.safe(fromM + (toM - fromM) * e, toM)
-			s.wText(idx, 'margin-left', `${ctx.confirmM}px`)
-			ctx.spinnerLeft.value = Math.max(0, ctx.confirmM - ctx.SPIN_PAD)
-		})
 	})
 
-	// 按位置复用 App/Web 的纯样式按钮，保持 ref 槽位顺序。
 	const measureActions = () => {
 		for (let side = 0; side < 2; side++) {
 			const labels = (side === SIDE_L ? leftList.value : rightList.value).map((action : SwipeAction) => action.text)
@@ -282,7 +252,7 @@
 		transform: translateX(-999px);
 	}
 
-	/* loading spinner：absolute 不入流，盒宽钉 20，left 由归心补间逐帧设定；常驻零销毁，默认 display:none */
+	/* spinner 与文本共用按钮位置，均保留原节点。 */
 	.app-swipe-btn-spinner {
 		position: absolute;
 		top: 0;
@@ -301,6 +271,10 @@
 		font-size: 15px;
 		color: #ffffff;
 		white-space: nowrap;
+	}
+
+	.app-swipe-btn-text--hidden {
+		opacity: 0;
 	}
 
 	/* 内容层：透明；z-index 钉在彩带之上 */

@@ -10,7 +10,7 @@ import type { SwipeSide } from './swipe-side'
 const CONFIRM_K = 350
 
 export type SwipeConfirm = {
-	// 确认动画停表统一口（弹簧与归心补间两源齐停）
+	// 确认动画停表统一口
 	cancelConfirmAnim : () => void
 	// 打断清算：停表 + 双侧静态复位瞬设
 	cancelConfirmTween : () => void
@@ -26,11 +26,10 @@ export const createSwipeConfirm = (ctx : SwipeContext) : SwipeConfirm => {
 	const confirmSpring = createSpringControl(CONFIRM_K, 28, 0.008, 0.3)
 	// 进确认补间在途
 	let confirmTweening = false
-	// 确认动画停表统一口（弹簧与归心补间两源齐停）
+	// 确认动画停表统一口
 	const cancelConfirmAnim = () => {
 		confirmTweening = false
 		confirmSpring.cancel()
-		ctx.motion.confirmCtl.cancel()
 	}
 
 	const cancelConfirmTween = () => {
@@ -135,7 +134,7 @@ export const createSwipeConfirm = (ctx : SwipeContext) : SwipeConfirm => {
 			// 确认文案宽走字符估算（量测须等渲染线程重排，老安卓上排队几十 ms）；补间同步启动
 			const s = ctx.sides[sideId]
 			const tw = estimateWidth(ctx.confirmLabel.value)
-			const extra = ctx.motion.safe(Math.max(0, tw + 24 + ctx.SPIN_PAD - s.g.total), 0)
+			const extra = ctx.motion.safe(Math.max(0, tw + 46 - s.g.total), 0)
 			confirmExtend(s, index, tw, extra)
 		} else {
 			// 直点：记录钮位——handler 同步置 loading 则冻结展开档（spinner 钮上归心），
