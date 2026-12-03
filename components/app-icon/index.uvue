@@ -25,7 +25,7 @@
 
 <style scoped>
 	@font-face {
-		font-family: LihuaUiIcons;
+		font-family: LihuaUiIconsR2;
 		src: url('./assets/lihua-ui-icons.ttf');
 	}
 

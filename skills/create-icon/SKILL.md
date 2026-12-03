@@ -20,6 +20,7 @@ description: 为 lihua-app 新增、修改或审查通用 UI 图标。用于维�
 
 1. 导出 TTF 时把描边转换为闭合轮廓，保留图标内部的镂空。沿用已验证的字体度量：每 em 1200 单位，每个图标的 advance width 为 1200，上升部 960，下降部 240（有符号字段为 `-240`），行间距 0。24 单位画布对应完整字体行盒。变更这些度量会影响整套图标，需要单独回归。
 2. 保留已发布图标名和 Unicode 编码。新增字形从 `lihua-ui-icons.unicode.json` 的未占用私用区码位追加。用同一次导出生成 `components/app-icon/assets/lihua-ui-icons.ttf`、相邻的 `lihua-ui-icons.unicode.json`，以及 `components/app-icon/glyphs.ts` 的 `lihuaGlyphs`。校验 TTF 的 `cmap`、JSON 和 TS 中每个名称与编码都一致。
+   内置库从 `U+E900` 起分配码位，避开旧版手机的私用区 emoji 编码。若字体更新后只在部分设备出现旧字形或缺字，检查是否仍在复用旧字体内部名称，并同步核对 CSS 的字体声明。
 3. 按需迁移调用方，保持原有动作和文字语义。`pages/component/icon.uvue` 从 `lihuaGlyphs` 读取图标目录。
 
 ## 验收对齐

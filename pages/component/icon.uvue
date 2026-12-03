@@ -54,7 +54,7 @@
 	import { STD_DANGER, STD_PRIMARY, STD_SUCCESS } from '@/utils/tokens-std'
 
 	// 复用内置字体演示自定义库注册和图标别名。
-	registerIconFamily('icon-demo', { fontFamily: 'LihuaUiIcons', glyphs: { lookup: lihuaGlyphs.search, marker: lihuaGlyphs.circle } })
+	registerIconFamily('icon-demo', { fontFamily: 'LihuaUiIconsR2', glyphs: { lookup: lihuaGlyphs.search, marker: lihuaGlyphs.circle } })
 
 	const iconNames: IconsType[] = Object.keys(lihuaGlyphs) as IconsType[]
 	const iconSizes = [16, 18, 20, 32]
