@@ -10,6 +10,7 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	// #ifdef APP-ANDROID
 	// 载体里的位移落点：只收静止位，随几何一并写进载体；逐帧位移走 setProperty
 	const landedY = ref<number>(0)
+	let currentY = 0
 	// #endif
 	type PanelNode = { style : { setProperty : (key : string, value : string) => void } }
 	let panelNode : PanelNode | null = null
@@ -28,7 +29,10 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	const panelStyle = computed<SheetPanelStyle>(() => {
 		const style = composePanelStyle(h, {})
 		// #ifdef APP-ANDROID
-		style.transform = withStackScale('translateY(' + (landedY.value + h.stackOffset.value) + 'px)', h.stackScale.value)
+		// 叠层缩放会重算载体；面板已挂载时用当前位移，避免重刷成动画开始前的位置。
+		const restingY = landedY.value
+		const y = panelEl.value == null ? restingY : currentY
+		style.transform = withStackScale('translateY(' + (y + h.stackOffset.value) + 'px)', h.stackScale.value)
 		// #endif
 		return style
 	})
@@ -36,6 +40,9 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		panelStyle,
 		panelEl,
 		move : (y : number) => {
+			// #ifdef APP-ANDROID
+			currentY = y
+			// #endif
 			const node = panelNodeOf()
 			if (node != null) {
 				// #ifdef APP-IOS
@@ -69,6 +76,7 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		},
 		rest : (y : number) => {
 			// #ifdef APP-ANDROID
+			currentY = y
 			landedY.value = y
 			// #endif
 		},

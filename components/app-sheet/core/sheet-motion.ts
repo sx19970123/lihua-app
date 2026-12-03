@@ -40,6 +40,10 @@ export type SheetMotion = {
 
 export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	let animTimer : number | null = null
+	// #ifdef APP-IOS
+	let frameId : number | null = null
+	let frameGeneration = 0
+	// #endif
 	// 松手回位的物理弹簧：初速承接松手末速度；springing=弹簧在跑
 	const settleSpring = createSpringControl()
 	// 上提回位行程短，用更硬的弹簧；最后不到 1px 时直接落位。
@@ -47,7 +51,14 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	let springing = false
 
 	// 是否有动画在跑（补间、进场或弹簧）
-	const animating = () : boolean => animTimer != null || springing
+	const animating = () : boolean => {
+		// #ifdef APP-IOS
+		return frameId != null || springing
+		// #endif
+		// #ifndef APP-IOS
+		return animTimer != null || springing
+		// #endif
+	}
 
 	// 唯一写口：面板位移、遮罩进度（=关闭位到展开位之间的展开比例）同帧下发
 	const writeY = (y : number) => {
@@ -73,6 +84,11 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		settleSpring.cancel()
 		liftSpring.cancel()
 		springing = false
+		// #ifdef APP-IOS
+		frameGeneration++
+		if (frameId != null) cancelAnimationFrame(frameId)
+		frameId = null
+		// #endif
 		if (animTimer != null) {
 			clearInterval(animTimer)
 			animTimer = null
@@ -83,6 +99,17 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	const startFrames = (frame : (ms : number) => void) => {
 		stopAnims()
 		let t0 = -1
+		// #ifdef APP-IOS
+		const generation = frameGeneration
+		const tick = () => {
+			const now = Date.now()
+			if (t0 < 0) t0 = now - FRAME_MS
+			frame(now - t0)
+			if (generation === frameGeneration) frameId = requestAnimationFrame(tick)
+		}
+		frameId = requestAnimationFrame(tick)
+		// #endif
+		// #ifndef APP-IOS
 		animTimer = setInterval(() => {
 			const now = Date.now()
 			if (t0 < 0) {
@@ -90,6 +117,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 			}
 			frame(now - t0)
 		}, FRAME_MS)
+		// #endif
 	}
 
 	// 缓动曲线 cubic-bezier(ax, ay, bx, by)：入参为时间比例，返回走过的行程比例。
@@ -138,6 +166,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		writeY(ctx.layout.yClosed())
 		ctx.phase = 'closed'
 		ctx.stack?.remove(ctx.stackEntry)
+		if (ctx.stack != null) ctx.stackEntry.leaving.value = false
 		if (!ctx.form.value.peek) {
 			ctx.shown.value = false
 			// 面板已隐藏：按住未松的触摸不再带动面板
@@ -175,6 +204,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	// enter=非露头模式从关闭位的入场，走入场曲线（行程越短越快，下限 ENTER_MS/4）。已在目标则直接收尾
 	const slideTo = (open : boolean, enter : boolean = false, v : number = 0, handOff : boolean = false) => {
 		stopAnims()
+		if (ctx.stack != null) ctx.stackEntry.leaving.value = !open
 		if (open && ctx.lift.value > 0) {
 			ctx.phase = 'settle'
 			springing = true
@@ -268,6 +298,10 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 
 	// 关闭位变化后重新对位：静止的直接落到当前目标，运动中的从当前位置重走
 	const realign = () => {
+		if (ctx.preparingPeek.value) {
+			writeY(ctx.panelH.value)
+			return
+		}
 		if (ctx.phase === 'closed') {
 			// 关闭位恒为 yClosed（含自动高度量取中：此时 opened 已置真，但面板仍在关闭位等入场）
 			if (!animating()) {
@@ -292,7 +326,10 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		ctx.opened.value = next
 		pendingCompletion = next ? 'open' : 'close'
 		if (next) {
-			ctx.stack?.add(ctx.stackEntry)
+			if (ctx.stack != null) {
+				ctx.stackEntry.leaving.value = false
+				ctx.stack.add(ctx.stackEntry)
+			}
 			if (ctx.props.visible !== true) {
 				ctx.emit('update:visible', true)
 			}
@@ -312,6 +349,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 			return
 		}
 		const enter = ctx.phase === 'closed'
+		ctx.preparingPeek.value = false
 		if (enter) {
 			ctx.layout.measure()
 			writeY(ctx.layout.yClosed())

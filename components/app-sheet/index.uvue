@@ -77,7 +77,7 @@
 					</view>
 				</view>
 			</view>
-			<view v-if="stackCovered" class="app-sheet-stack-shield"
+			<view v-if="stackTouchBlocked" class="app-sheet-stack-shield"
 				@tap.stop="ignoreCoveredTouch" @touchstart.stop="ignoreCoveredTouch"
 				@touchmove.stop.prevent="ignoreCoveredTouch" />
 		</view>
@@ -204,7 +204,10 @@
 	const glassOverflowClass = computed(() => allowGlassOverflow(ctx.showHeader.value) ? 'app-glass-overflow' : '')
 	const titleClass = computed(() => slots.title && glassOverflowClass.value
 		? glassOverflowClass.value : 'app-sheet-title-clip')
-	const panelOverflowClass = computed(() => glassOverflowClass.value || 'app-sheet-panel-clip')
+	const panelOverflowClass = computed(() => ctx.form.value.centered
+		? 'app-sheet-panel-clip'
+		: glassOverflowClass.value || 'app-sheet-panel-clip')
+	const panelVisibilityClass = computed(() => ctx.preparingPeek.value ? ' app-sheet-panel-preparing' : '')
 
 	// #ifdef APP-ANDROID
 	// 面板首次显示时才创建：带着当时的样式直接实例化
@@ -219,7 +222,7 @@
 	// 默认关闭钮：有标题行才显示；露头且停在关闭位时不显示
 	const showClose = computed<boolean>(() => props.closable === true && ctx.showHeader.value && !(ctx.peek.value && !ctx.opened.value))
 
-	const { stack, stackCovered } = ctx
+	const { stack, stackCovered, stackTouchBlocked } = ctx
 	const ignoreCoveredTouch = () => {}
 
 	// 遮罩点击与返回键：可关闭则关闭
@@ -271,12 +274,12 @@
 	}, { flush: 'post' })
 	const surfacePanelCls = computed(() => panelCls.value
 		+ (glassSurface.value.enabled ? ' app-sheet-panel-glass' : '')
-		+ ' ' + panelOverflowClass.value)
+		+ ' ' + panelOverflowClass.value + panelVisibilityClass.value)
 	const glassTint = computed(() => glassSurface.value.tintColor
 		?? (themeStore.isDark ? STD_SHEET_GLASS_TINT_DARK : STD_SHEET_GLASS_TINT))
 	// #endif
 	// #ifndef APP-IOS
-	const surfacePanelCls = computed(() => panelCls.value + ' ' + panelOverflowClass.value)
+	const surfacePanelCls = computed(() => panelCls.value + ' ' + panelOverflowClass.value + panelVisibilityClass.value)
 	// #endif
 	const { sideStyle } = ctx.content
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
@@ -305,10 +308,11 @@
 			ctx.layout.refresh()
 		}
 	})
+	watch(stackTouchBlocked, (blocked : boolean) => {
+		if (blocked) ctx.gesture.onTouchCancel()
+	})
 	watch(stackCovered, (covered : boolean) => {
-		if (covered) {
-			ctx.gesture.onTouchCancel()
-		}
+		if (!covered && ctx.shown.value) ctx.content.fitLayout()
 	})
 
 	watch(() => props.visible, (v : boolean) => {
@@ -430,15 +434,17 @@
 		ctx.layout.measure()
 		// 露头形态：面板与内容随挂载创建，整块面板先落在屏幕外，再升到关闭位
 		if (ctx.form.value.peek) {
+			ctx.preparingPeek.value = props.visible !== true
 			ctx.mounted.value = true
 			ctx.shown.value = true
 			ctx.motion.writeY(ctx.panelH.value)
 			if (props.visible !== true) {
 				nextTick(() => {
-					if (ctx.opened.value) return
+					if (!ctx.preparingPeek.value) return
 					ctx.content.fitLayout(true, () => {
-						if (ctx.opened.value) return
+						if (!ctx.preparingPeek.value) return
 						ctx.motion.writeY(ctx.panelH.value)
+						ctx.preparingPeek.value = false
 						ctx.motion.slideIn()
 					})
 				})
@@ -457,7 +463,7 @@
 
 	// 插槽内容变化后重量布局（自动高度时含内容自然高度）
 	onUpdated(() => {
-		ctx.content.fitLayout()
+		if (!ctx.preparingPeek.value && !stackCovered.value) ctx.content.fitLayout()
 	})
 
 	onUnmounted(() => {
@@ -500,7 +506,10 @@
 		right: 0;
 		z-index: 1000;
 		transform-origin: center bottom;
-		border-radius: var(--std-radius) var(--std-radius) 0 0;
+		border-top-left-radius: var(--std-radius);
+		border-top-right-radius: var(--std-radius);
+		border-bottom-left-radius: 0;
+		border-bottom-right-radius: 0;
 		background-color: var(--std-emphasis-bg);
 		/* #ifndef APP */
 		will-change: transform;
@@ -509,6 +518,10 @@
 
 	.app-sheet-panel-clip {
 		overflow: hidden;
+	}
+
+	.app-sheet-panel-preparing {
+		opacity: 0;
 	}
 
 	/* #ifdef APP-IOS */
@@ -545,24 +558,23 @@
 		border-top: 1px solid var(--std-border-color);
 	}
 
-	.app-sheet-panel-float,
-	.app-sheet-panel-stacked-front {
+	.app-sheet-panel-float {
 		box-shadow: var(--std-shadow-up-sm);
+	}
+
+	.app-sheet-panel-stacked-front {
+		border-top: 1px solid var(--std-border-color);
 	}
 
 	/* 卡片与居中形态：圆角兜底值；左右边距与圆角由 JS 下发。整圈细线勾出轮廓；边框算在盒内，面板几何不变 */
 	.app-sheet-panel-card {
 		box-sizing: border-box;
 		border: 1px solid var(--std-border-color);
-		/* 四角分别写：基类的简写把底角写成 0，这里逐角覆盖，不靠简写与内联的先后 */
+		/* 四角分别写，避免 App 的样式引擎混用简写与长属性。 */
 		border-top-left-radius: var(--std-radius);
 		border-top-right-radius: var(--std-radius);
 		border-bottom-right-radius: var(--std-radius);
 		border-bottom-left-radius: var(--std-radius);
-		/* #ifdef WEB */
-		/* 连续曲率（Chrome 139+ 生效，其他浏览器忽略回退圆弧） */
-		corner-shape: superellipse(4);
-		/* #endif */
 	}
 
 	/* 居中形态：卡片的宽度固定，按尺寸档写在类里；高度与位置（top/left）由 JS 按量到的窗口以像素下发，与贴底形态同一条路。

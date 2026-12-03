@@ -84,6 +84,7 @@ export type SheetContext = {
 	canDrag : ComputedRef<boolean>
 	// 露头：关闭位露出头部
 	peek : ComputedRef<boolean>
+	preparingPeek : Ref<boolean>
 	// 头部形态：把手行 / 标题行是否显示
 	showHandle : ComputedRef<boolean>
 	showHeader : ComputedRef<boolean>
@@ -110,6 +111,7 @@ export type SheetContext = {
 	stackEntry : SheetStackEntry
 	stackIndex : ComputedRef<number>
 	stackCovered : ComputedRef<boolean>
+	stackTouchBlocked : ComputedRef<boolean>
 	stackScale : ComputedRef<number>
 	stackOffset : ComputedRef<number>
 	stackTop : ComputedRef<number | null>
@@ -216,6 +218,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	const stack = inject(SHEET_STACK_KEY, null) as SheetStack | null
 	const stackEntry : SheetStackEntry = {
 		progress : ref<number>(0),
+		leaving : ref<boolean>(false),
 		panelTop,
 		overlay : () => props.overlay === true,
 		dismiss : () => {
@@ -228,10 +231,15 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	const stackCovered = computed<boolean>(() => {
 		return stack != null && stack.entries.value.length > stackIndex.value + 1
 	})
+	const stackTouchBlocked = computed<boolean>(() => {
+		if (stack == null) return false
+		if (stackIndex.value < 0) return stackCovered.value
+		return stack.touchTop.value !== stackEntry
+	})
 	const scaleReduction = 0.04
 	const stackScale = computed<number>(() => {
 		const index = stackIndex.value
-		if (stack == null || index < 0 || form.value.centered) {
+		if (stack == null || index < 0) {
 			return 1
 		}
 		let scale = 1
@@ -242,7 +250,23 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	})
 	const stackOffset = computed<number>(() => {
 		// 以底边为缩放原点时，补回缩放造成的顶边下沉。
-		return -panelH.value * (1 - stackScale.value)
+		const scaleOffset = -panelH.value * (1 - stackScale.value)
+		const index = stackIndex.value
+		if (stack == null || index < 0 || !form.value.centered) return scaleOffset
+		const panels = stack.entries.value
+		if (index >= panels.length - 1) return scaleOffset
+		const topLimit = ctx.win.value?.areaTop ?? 0
+		const gap = stack.edgeOffset()
+		// 从前向后按相邻面板的实际顶边留缝，不改变居中卡片的内容尺寸。
+		let frontTop = panels[panels.length - 1].panelTop.value
+		for (let i = panels.length - 2; i >= index; i--) {
+			const top = panels[i].panelTop.value
+			const limit = i === index ? topLimit + lift.value : topLimit
+			const target = Math.min(top, Math.max(limit, frontTop - gap))
+			const progress = panels[i + 1].progress.value
+			frontTop = top + (target - top) * progress
+		}
+		return scaleOffset + frontTop - panelTop.value
 	})
 	const stackTop = computed<number | null>(() => {
 		if (stack == null || stackIndex.value === 0 || form.value.centered) {
@@ -264,6 +288,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		autoFit,
 		canDrag,
 		peek,
+		preparingPeek : ref<boolean>(false),
 		showHandle,
 		showHeader,
 		panelCls,
@@ -284,6 +309,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		stackEntry,
 		stackIndex,
 		stackCovered,
+		stackTouchBlocked,
 		stackScale,
 		stackOffset,
 		stackTop,
