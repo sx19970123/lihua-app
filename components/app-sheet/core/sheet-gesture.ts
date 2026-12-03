@@ -110,7 +110,7 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		ctx.motion.stopAnims()
 		baseY = ctx.sheetY
 		const limit = ctx.liftLimit.value
-		if ((fromHeader || contentCanLift) && limit > 0 && ctx.lift.value > 0) {
+		if (limit > 0 && ctx.lift.value > 0) {
 			// 反解橡皮筋位移，重新抓住时从当前可见位置继续。
 			const lift = Math.min(ctx.lift.value, limit * 0.99)
 			baseY = -rubberDistance(lift, limit, LIFT_STIFFNESS)
@@ -151,7 +151,8 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		fromClosed = ctx.phase === 'closed'
 		startX = t.screenX
 		contentCanClaim = ctx.props.bodyAtTop === true && ctx.props.closeOnContentDrag === true
-		contentLiftAllowed = ctx.liftLimit.value > 0 && (ctx.phase === 'open' || ctx.lift.value > 0)
+		// 正文到达滚动边界后，可在同一次上滑里展开面板并进入阻尼。
+		contentLiftAllowed = ctx.liftLimit.value > 0
 		contentCanLift = contentLiftAllowed && bodyCanLift()
 		contentLiftOrigin = startY
 		trackY = t.screenY
@@ -219,7 +220,8 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		const top = 0
 		const bottom = ctx.layout.yClosed()
 		const raw = baseY + (p.screenY - startY)
-		const limit = fromHeader || contentCanLift ? ctx.liftLimit.value : 0
+		// 正文边界只决定何时接管。接管后的反向拖动与头部共用阻尼。
+		const limit = ctx.liftLimit.value
 		ctx.liftOffset.value = Math.min(limit * 0.99, rubber(-raw, limit, LIFT_STIFFNESS))
 		let y = raw < top ? top : raw
 		if (raw > bottom) {

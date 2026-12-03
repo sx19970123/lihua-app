@@ -259,7 +259,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		}
 		const frontLift = stackedLift.value
 		if (frontLift <= 0) return scale
-		// 相邻后层只分担一半，隔着的可见层越多，收窄量越接近完整上提量。
+		// 相邻后层约分担一半上提量，更深层随前方各层的展开进度增加收窄幅度。
 		const retreat = frontLift * Math.min(1, (1 + (1 - scale) / scaleReduction) / 4)
 		const win = ctx.win.value
 		const extent = form.value.centered || win == null ? panelH.value

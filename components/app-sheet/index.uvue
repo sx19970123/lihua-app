@@ -125,27 +125,25 @@
 		closeOnContentDrag?: boolean
 		// 默认 false。滚动内容传入是否到顶；静态内容可传 true，让整个内容区响应下拉收起。
 		bodyAtTop?: boolean
-		// 滚动正文是否到底。到底后再次上滑可触发上提阻尼。
+		// 滚动正文是否到达底部。同一次上滑到达底部后，面板可以接管后续拖动。
 		bodyAtBottom?: boolean
 		// 正文是否可纵向滚动。静态正文或内容短于滚动视口时传 false，允许正文触发上提阻尼。
 		bodyScrollable?: boolean
-		// 默认 true。展开后从头部继续上拉时启用阻尼和回弹。
+		// 默认 true。面板接管拖动后，允许越过展开位并产生上提阻尼和回弹。
 		liftEnabled?: boolean
 		// 默认 true。显示遮罩，并启用 Sheet 的返回键处理。
 		overlay?: boolean
-		// 面板高度：不传=默认高度（给顶部留白）；0~1=内容区高度的比例；大于 1=像素（超过可用高度时取可用高度）。居中形态不生效
-		// height=1 且开启上提时，顶部预留阻尼行程。
+		// 省略时顶部留白；0 < height ≤ 1 按可用高度的比例计算，大于 1 按像素计算。
+		// height=1 且开启上提时，顶部预留阻尼行程。贴底叠层的后续面板按相邻层顶边和间距定高。
+		// 居中形态按尺寸档定高。
 		height?: number
 		// 默认 false。开启后按头部和默认插槽内容的自然高度量高，封顶为可用高度并覆盖 height。居中形态忽略此项。
 		// 使用滚动容器时，由调用方为面板指定高度。
 		autoHeight?: boolean
 		// 头部形态：handle=把手，header=标题栏，none=顶部留白。不传时露头形态为 handle，否则为 header
 		head?: string
-		// 形态：drawer=抽屉（不传）；peek=露头——关闭位露出头部、面板与内容在挂载时就创建；card=卡片——面板与页面边缘留出边界、底角贴合屏幕圆角。
-		// 大屏（屏幕短边不小于 600）上、窗口宽度不小于 600 且放得下卡片（两侧留白不小于 32）时换成居中：宽度固定、按屏幕短边分档
-		// （12.9 寸级 578×656、11 寸级 500×568、小平板与折叠屏展开态 420×476；原卡片形态 360×420），按整个窗口上下居中、
-		// 拖窗口时宽度不变，窗口拖矮只压矮卡片（下留白收到 32 起）、不退回，窄到两侧留白不足 32 才退回手机形态；
-		// height 与 auto-height 不生效，露头不留收起态
+		// drawer：贴底抽屉（默认）；peek：收起时露出头部；card：与屏幕边缘留出间距的贴底卡片。
+		// 大屏窗口足够宽时自动切换为居中卡片。此时按尺寸档布局，收起后隐藏整张卡片。
 		mode?: string
 		// 边界距（px）：卡片是面板与页面边缘的距离，默认 8
 		inset?: number
@@ -301,9 +299,9 @@
 	const { sideStyle } = ctx.content
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
 	// #ifdef APP-IOS
-	// 原生滚动容器参与手势仲裁前，先给已到底的正文一次接管机会。
+	// 已接管时继续接收反向拖动；未接管时给已到底的正文一次接管机会。
 	const onBodyTouchMoveCapture = (event : UniTouchEvent) => {
-		if (props.bodyAtBottom !== true) {
+		if (ctx.mode !== 'sheet' && props.bodyAtBottom !== true) {
 			return
 		}
 		onTouchMove(event)
