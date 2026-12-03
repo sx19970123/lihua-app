@@ -1,5 +1,5 @@
 // 同页实例共享原生条带。登记顺序即打开顺序；尺寸更新不改变点击优先级。
-import { showMaskRegions, setMaskRegionAlphas, hideMask } from '@/uni_modules/lihua-mask'
+import { onMaskTap, showMaskRegions, setMaskRegionAlphas, hideMask } from '@/uni_modules/lihua-mask'
 import { STD_MASK_ALPHA } from '@/utils/tokens-std'
 import type { MaskContext } from './mask-context'
 import type { MaskStrips } from './mask-platform'
@@ -9,6 +9,7 @@ const entries : Entry[] = []
 let visible : Entry[] = []
 type Geometry = { page : UniPage | null, contentTop : number, barTop : number, barBottom : number }
 let mounted : Geometry | null = null
+let tapRegistered = false
 
 function tapRegion(windowStrip : boolean) {
 	for (let i = visible.length - 1; i >= 0; i--) {
@@ -62,14 +63,14 @@ export function refreshNativeMasks() {
 		setMaskRegionAlphas(alpha.top, alpha.bar)
 		return
 	}
-	const geometry = { page, contentTop, barTop, barBottom }
-	mounted = geometry
-	showMaskRegions(owner.ctx.platform.pageId(), contentTop, windowStrips, alpha.top, alpha.bar,
-		(windowStrip : boolean) => {
-			if (mounted === geometry) {
-				tapRegion(windowStrip)
-			}
+	if (!tapRegistered) {
+		onMaskTap((windowStrip : boolean) => {
+			if (mounted != null) tapRegion(windowStrip)
 		})
+		tapRegistered = true
+	}
+	mounted = { page, contentTop, barTop, barBottom }
+	showMaskRegions(owner.ctx.platform.pageId(), contentTop, windowStrips, alpha.top, alpha.bar)
 }
 
 export function attachMask(ctx : MaskContext) {

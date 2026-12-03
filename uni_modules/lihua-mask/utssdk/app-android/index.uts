@@ -1,4 +1,4 @@
-import { HasNativeMask, ShowMaskRegions, SetMaskRegionAlphas, HideMask, MaskStrip } from '../interface.uts'
+import { HasNativeMask, ShowMaskRegions, SetMaskRegionAlphas, HideMask, MaskStrip, MaskTap } from '../interface.uts'
 import { MaskOverlay } from 'uts.sdk.modules.lihuaMask'
 import View from 'android.view.View'
 
@@ -6,8 +6,17 @@ export const hasNativeMask : HasNativeMask = function () : boolean {
 	return true
 }
 
+let maskTap : MaskTap | null = null
+let maskGeneration = 0
+
+@UTSJS.keepAlive
+export function onMaskTap(callback : MaskTap) : void {
+	maskTap = callback
+}
+
 // 窗口条带拍平成 [top, bottom, …]；页顶条带挂当前页的页面根视图
-export const showMaskRegions : ShowMaskRegions = function (_pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number, onTap : (windowStrip : boolean) => void) : void {
+export const showMaskRegions : ShowMaskRegions = function (_pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number) : void {
+	const generation = ++maskGeneration
 	const rects : number[] = []
 	for (let i = 0; i < windowStrips.length; i++) {
 		rects.push(windowStrips[i].top, windowStrips[i].bottom)
@@ -20,9 +29,9 @@ export const showMaskRegions : ShowMaskRegions = function (_pageId : string | nu
 		host = dialogs.length > 0 ? dialogs[dialogs.length - 1].getAndroidView() : page.getAndroidView()
 	}
 	MaskOverlay.showKotlin(host, contentTop, rects, topAlpha, windowAlpha, function () {
-		onTap(false)
+		if (generation === maskGeneration) maskTap?.(false)
 	}, function () {
-		onTap(true)
+		if (generation === maskGeneration) maskTap?.(true)
 	})
 }
 
@@ -31,5 +40,6 @@ export const setMaskRegionAlphas : SetMaskRegionAlphas = function (topAlpha : nu
 }
 
 export const hideMask : HideMask = function () : void {
+	maskGeneration++
 	MaskOverlay.hideKotlin()
 }

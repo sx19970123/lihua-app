@@ -1,4 +1,4 @@
-import { HasNativeMask, ShowMaskRegions, SetMaskRegionAlphas, HideMask, MaskStrip } from '../interface.uts'
+import { HasNativeMask, ShowMaskRegions, SetMaskRegionAlphas, HideMask, MaskStrip, MaskTap } from '../interface.uts'
 import { UniPageImpl } from 'DCloudUniappRuntime'
 import { UIView } from 'UIKit'
 
@@ -21,16 +21,25 @@ export const hasNativeMask : HasNativeMask = function () : boolean {
 	return true
 }
 
+let maskTap : MaskTap | null = null
+let maskGeneration = 0
+
+@UTSJS.keepAlive
+export function onMaskTap(callback : MaskTap) : void {
+	maskTap = callback
+}
+
 // 窗口条带拍平成 [top, bottom, …]；页顶条带挂宿主页的页面根视图
-export const showMaskRegions : ShowMaskRegions = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number, onTap : (windowStrip : boolean) => void) : void {
+export const showMaskRegions : ShowMaskRegions = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number) : void {
+	const generation = ++maskGeneration
 	const rects : number[] = []
 	for (let i = 0; i < windowStrips.length; i++) {
 		rects.push(windowStrips[i].top, windowStrips[i].bottom)
 	}
 	MaskOverlay.showSwift(host = pageRootView(pageId), contentTop = contentTop, rects = rects, topAlpha = topAlpha, windowAlpha = windowAlpha, onTopTap = () => {
-		onTap(false)
+		if (generation === maskGeneration) maskTap?.(false)
 	}, onWindowTap = () => {
-		onTap(true)
+		if (generation === maskGeneration) maskTap?.(true)
 	})
 }
 
@@ -39,5 +48,6 @@ export const setMaskRegionAlphas : SetMaskRegionAlphas = function (topAlpha : nu
 }
 
 export const hideMask : HideMask = function () : void {
+	maskGeneration++
 	MaskOverlay.hideSwift()
 }

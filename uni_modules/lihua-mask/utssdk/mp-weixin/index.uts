@@ -6,8 +6,10 @@ export const hasNativeMask : HasNativeMask = function () : boolean {
 	return false
 }
 
-export const showMaskRegions : ShowMaskRegions = function (_pageId : string | null, _contentTop : number, _windowStrips : MaskStrip[], _topAlpha : number, _windowAlpha : number, _onTap : (windowStrip : boolean) => void) : void {}
+export const showMaskRegions : ShowMaskRegions = function (_pageId : string | null, _contentTop : number, _windowStrips : MaskStrip[], _topAlpha : number, _windowAlpha : number) : void {}
 
 export const setMaskRegionAlphas : SetMaskRegionAlphas = function (_topAlpha : number, _windowAlpha : number) : void {}
 
 export const hideMask : HideMask = function () : void {}
+
+export function onMaskTap(_callback : (windowStrip : boolean) => void) : void {}
