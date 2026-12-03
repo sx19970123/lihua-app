@@ -1,8 +1,8 @@
 <template>
 	<view class="page-padding">
 		<app-list>
-			<app-list-item icon="tune" title="组件" arrow hover @click="goComponents" />
-			<app-list-item icon="color" :divider="false" title="实验室" arrow hover @click="goLaboratory" />
+			<app-list-item icon="list" title="组件" arrow hover @click="goComponents" />
+			<app-list-item icon="image" :divider="false" title="实验室" arrow hover @click="goLaboratory" />
 		</app-list>
 		<!-- app-mask 的 tab 页自检面板：仅从组件 demo 页进入时出现（tabBar 条带只能在 tab 页上验），离开本页即退出 -->
 		<app-list v-if="probing" title="遮罩自检（tab 页）">

@@ -1,0 +1,50 @@
+import { ref, shallowRef } from 'vue'
+import { sariGlyphs } from './glyphs'
+import type { IconFamily } from './types'
+
+export type { IconFamily, IconName, IconsType } from './types'
+
+// lihua 是稳定的内置库名称，当前字形来自 Sard。
+const builtinName = 'lihua'
+const builtinFamily: IconFamily = { fontFamily: 'AppIconSari', glyphs: sariGlyphs }
+const families = shallowRef(new Map<string, IconFamily>())
+const defaultFamily = ref(builtinName)
+
+/** 注册或更新自定义图标库。字体由调用方通过 @font-face 声明。 */
+export function registerIconFamily(name: string, family: IconFamily): void {
+	if (name === '' || name.includes(':') || name === builtinName) {
+		throw new Error(`Invalid icon family name: ${name}`)
+	}
+	// 替换 shallowRef 的值，让已渲染的图标也能响应注册更新。
+	const next = new Map(families.value)
+	next.set(name, { fontFamily: family.fontFamily, glyphs: { ...family.glyphs } })
+	families.value = next
+}
+
+/** 设置未指定 family 时优先查找的图标库。 */
+export function setDefaultIconFamily(name: string): void {
+	if (name !== builtinName && !families.value.has(name)) {
+		throw new Error(`Unknown icon family: ${name}`)
+	}
+	defaultFamily.value = name
+}
+
+// 把图标字符和它所属的字体一起交给渲染层。
+function resolveGlyph(name: string, family: IconFamily | undefined) {
+	const glyph = family?.glyphs[name]
+	return family != null && typeof glyph === 'string' && glyph !== ''
+		? { glyph, fontFamily: family.fontFamily }
+		: undefined
+}
+
+/** 支持 family 属性和 family:name 简写，属性优先。 */
+export function resolveIcon(name: string, family?: string) {
+	const separator = name.indexOf(':')
+	const iconName = separator < 0 ? name : name.slice(separator + 1)
+	const explicitFamily = family ?? (separator < 0 ? undefined : name.slice(0, separator))
+	const familyName = explicitFamily ?? defaultFamily.value
+	const source = familyName === builtinName ? builtinFamily : families.value.get(familyName)
+	const icon = resolveGlyph(iconName, source)
+	// 只有未显式选库时，才用内置库补齐缺失图标。
+	return icon ?? (explicitFamily == null && familyName !== builtinName ? resolveGlyph(iconName, builtinFamily) : undefined)
+}

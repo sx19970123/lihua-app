@@ -58,7 +58,7 @@
 										<view v-if="showClose" class="app-sheet-close"
 											:hover-class="themeStore.isDark ? 'app-pressed-inset-dark' : 'app-pressed-inset'"
 											:hover-stay-time="100" @click="close">
-											<uni-icons class="app-sheet-close-icon" type="closeempty" />
+											<app-icon class="app-sheet-close-icon" name="closeempty" />
 										</view>
 									</slot>
 								</view>
@@ -87,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 	// 底部面板的壳：按属性与运行环境选出生效形态，把共用的件（遮罩、头部、内容、手势、运动、写层、曲率）装起来；模板只有一份，形态切换时内容不重建。
 	// 形态：drawer=抽屉（缺省），peek=露头，card=卡片；大屏上窗口够宽（不小于 600）且放得下卡片宽度（两侧留白不小于阈值）时换成居中。
 	// 居中的宽度固定、按屏幕短边分档（原卡片形态用小号，其余按设备选大/中/小号）：按整个窗口上下居中，拖窗口时卡片宽度不变，

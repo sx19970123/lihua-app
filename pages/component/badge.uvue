@@ -5,17 +5,17 @@
 			<view class="demo-row badge-examples">
 				<app-badge :value="128">
 					<view class="badge-anchor">
-						<uni-icons type="notification" class="badge-icon" />
+						<app-icon name="info-circle-fill" class="badge-icon" />
 					</view>
 				</app-badge>
 				<app-badge dot>
 					<view class="badge-anchor badge-avatar">
-						<uni-icons type="person-filled" class="badge-icon" />
+						<app-icon name="person" class="badge-icon" />
 					</view>
 				</app-badge>
 				<app-badge>
 					<view class="badge-anchor">
-						<uni-icons type="gift" class="badge-icon" />
+						<app-icon name="star" class="badge-icon" />
 					</view>
 					<template #badge>
 						<view class="badge-custom">
@@ -42,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppBadge from '@/components/app-badge/app-badge.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppList from '@/components/app-list/app-list.uvue'

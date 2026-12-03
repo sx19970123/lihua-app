@@ -1,5 +1,5 @@
 import type { GlassOptions } from '@/utils/components/glass'
-import type { IconsType } from '@/uni_modules/uni-icons-x/components/uni-icons/icons'
+import type { IconName } from '@/components/app-icon/types'
 
 export type ButtonSize = 'small' | 'default' | 'large'
 export type ButtonType = 'primary' | 'default' | 'secondary' | 'dashed' | 'text' | 'link'
@@ -18,7 +18,7 @@ export interface ButtonProps {
 	size?: ButtonSize
 	round?: boolean
 	block?: boolean
-	icon?: IconsType | ''
+	icon?: IconName | ''
 	/** 纯图标或自定义内容插槽可用此属性提供原生按钮名称，默认使用 text。 */
 	ariaLabel?: string
 	loading?: boolean

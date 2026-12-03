@@ -60,7 +60,7 @@
 						<app-space-item>
 							<app-button text="铺满与自定义图标" block round>
 								<template #icon="{ iconSize, iconLineHeight, color }">
-									<uni-icons type="star-filled"
+									<app-icon name="star-filled"
 										:style="'font-size:' + iconSize + 'px;line-height:' + iconLineHeight + 'px;color:' + color" />
 								</template>
 							</app-button>
@@ -75,24 +75,16 @@
 		<view class="demo-section">
 			<app-list title="圆形图标对照">
 				<view class="button-demo-padded">
-					<app-space wrap gap="md" align="center">
-						<app-space-item v-for="sample in centeringSamples" :key="sample.label">
-							<view class="button-demo-center-sample">
-								<app-button round :text="sample.text" :aria-label="sample.label">
-									<template #icon="{ iconSize, iconLineHeight, color }">
-										<view class="button-demo-center-icon">
-											<uni-icons v-if="sample.icon != null" :type="sample.icon"
-												:style="'font-size:' + iconSize + 'px;line-height:' + iconLineHeight + 'px;color:' + color" />
-											<view v-else class="button-demo-center-ring" :style="'border-color:' + color" />
-											<view class="button-demo-center-line button-demo-center-line-icon" />
-										</view>
-									</template>
-								</app-button>
-								<view class="button-demo-center-line button-demo-center-line-button" />
-							</view>
-						</app-space-item>
-					</app-space>
-					<text class="app-t-sm app-c-secondary">最后一个用边框画圆。红线是按钮中心，绿线是图标容器中心。</text>
+					<view v-for="group in centeringSizes" :key="group.size">
+						<text class="button-demo-heading app-t-sm app-c-secondary">{{ group.label }}</text>
+						<app-space wrap gap="md" align="center">
+							<app-space-item v-for="sample in centeringSamples" :key="sample.label">
+								<app-button round :size="group.size" :icon="sample.icon" :text="sample.text" :aria-label="sample.label"
+									:loading="iconLoading[group.size + '-' + sample.label] ?? false"
+									@click="loadIconSample(group.size + '-' + sample.label)" />
+							</app-space-item>
+						</app-space>
+					</view>
 				</view>
 			</app-list>
 		</view>
@@ -101,7 +93,7 @@
 				<view class="button-demo-padded">
 					<app-space wrap gap="md" align="center">
 						<app-space-item><app-button text="保存" :loading="saving" @click="save" /></app-space-item>
-						<app-space-item><app-button text="禁用" icon="locked" disabled @click="disabledClicks++" /></app-space-item>
+						<app-space-item><app-button text="禁用" disabled @click="disabledClicks++" /></app-space-item>
 					</app-space>
 					<text class="app-t-sm app-c-secondary">提交 {{ saveCount }} 次 · 禁用按钮点击 {{ disabledClicks }} 次</text>
 				</view>
@@ -161,6 +153,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppButton from '@/components/app-button/index.uvue'
 	import type { ButtonSize, ButtonVariant } from '@/components/app-button/types'
 	import AppInput from '@/components/app-input/app-input.uvue'
@@ -172,13 +165,18 @@
 	import { STD_PRIMARY, STD_PRIMARY_DARK } from '@/utils/tokens-std'
 	import { useThemeStore } from '@/stores/theme'
 	import type { GlassOptions } from '@/utils/components/glass'
-	import type { IconsType } from '@/uni_modules/uni-icons-x/components/uni-icons/icons'
+	import type { IconsType } from '@/components/app-icon/types'
 
-	const centeringSamples: { icon?: IconsType, label: string, text: string }[] = [
+	const centeringSizes: { size: ButtonSize, label: string }[] = [
+		{ size: 'small', label: '小号 · 16px 图标' },
+		{ size: 'default', label: '默认 · 18px 图标' },
+		{ size: 'large', label: '大号 · 20px 图标' }
+	]
+
+	const centeringSamples: { icon: IconsType, label: string, text: string }[] = [
 		{ icon: 'search', label: '放大镜', text: '' },
 		{ icon: 'circle', label: '圆圈', text: '' },
-		{ icon: 'search', label: '搜索', text: '搜索' },
-		{ label: '边框圆圈', text: '' }
+		{ icon: 'search', label: '搜索', text: '搜索' }
 	]
 
 	const variantColors = ['secondary', 'primary', 'danger', '#722ed1']
@@ -209,6 +207,18 @@
 	const submitCount = ref(0)
 	const resetCount = ref(0)
 	let saveTimer: ReturnType<typeof setTimeout> | null = null
+	const iconLoading = reactive<Record<string, boolean>>({})
+	// 各示例独立计时，离开页面时统一清理。
+	const iconTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+	function loadIconSample(key: string) {
+		if (iconTimers.has(key)) return
+		iconLoading[key] = true
+		iconTimers.set(key, setTimeout(() => {
+			iconLoading[key] = false
+			iconTimers.delete(key)
+		}, 1200))
+	}
 
 	function save() {
 		saveCount.value++
@@ -221,6 +231,8 @@
 
 	onUnmounted(() => {
 		if (saveTimer != null) clearTimeout(saveTimer)
+		iconTimers.forEach((timer) => clearTimeout(timer))
+		iconTimers.clear()
 	})
 </script>
 
@@ -231,12 +243,6 @@
 	.demo-section { margin-bottom: var(--std-gap-lg); }
 	.button-demo-padded { display: flex; flex-direction: column; padding: var(--std-gap-lg); gap: var(--std-gap-md); }
 	.button-demo-heading { margin-bottom: var(--std-gap-sm); }
-	.button-demo-center-sample { position: relative; }
-	.button-demo-center-icon { position: relative; display: flex; flex-direction: row; align-items: center; }
-	.button-demo-center-ring { width: 14px; height: 14px; border: 1px solid; border-radius: var(--std-radius-full); }
-	.button-demo-center-line { position: absolute; top: 50%; height: 1px; z-index: 1; pointer-events: none; }
-	.button-demo-center-line-button { right: 0; width: 30%; background-color: #ff3b30; }
-	.button-demo-center-line-icon { left: 0; right: 0; background-color: #32ff66; }
 	.button-demo-form-row { display: flex; flex-direction: row; align-items: center; }
 	.button-demo-input { flex: 1; min-width: 0; margin-right: var(--std-gap-md); }
 	.button-demo-glass { position: relative; overflow: visible; border-radius: var(--std-radius); }

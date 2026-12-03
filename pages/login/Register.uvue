@@ -12,7 +12,7 @@
 					<app-input shape="round" placeholder="用户名" clearable
 						@blur="handleCheckUsername" v-model="registerData.username">
 						<template #prepend>
-							<uni-icons class="auth-icon" type="person" />
+							<app-icon class="auth-icon" name="person" />
 						</template>
 					</app-input>
 				</view>
@@ -20,18 +20,12 @@
 				<view class="auth-field">
 					<app-input shape="round" placeholder="密码" password showStrength :maxlength="30"
 						clearable v-model="registerData.password">
-						<template #prepend>
-							<uni-icons class="auth-icon" type="locked" />
-						</template>
 					</app-input>
 				</view>
 
 				<view class="auth-field">
 					<app-input shape="round" placeholder="再次输入" password :maxlength="30" clearable
 						v-model="registerData.confirmPassword">
-						<template #prepend>
-							<uni-icons class="auth-icon" type="locked" />
-						</template>
 					</app-input>
 				</view>
 
@@ -47,6 +41,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 import type { RegisterType } from '@/api/system/authentication/type/register-type'
 import { register, checkUserName } from '@/api/system/authentication/authentication'
 import { toast, toastRequestError } from '@/utils/toast'

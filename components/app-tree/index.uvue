@@ -14,8 +14,8 @@
 					:hover-stay-time="100" @click="onSelect(state.item)">
 					<!-- 箭头槽常驻（叶子隐藏占位，标题跨层级对齐）；过滤中命中子树视为展开 -->
 					<view class="app-tree-arrow" @click.stop="toggleByItem(state.item)">
-						<uni-icons v-if="hasChildren(state.item)" class="app-tree-arrow-icon" :class="state.arrowCls"
-							type="right" />
+						<app-icon v-if="hasChildren(state.item)" class="app-tree-arrow-icon" :class="state.arrowCls"
+							name="right" />
 					</view>
 					<!-- 关键词高亮=三段常驻 text（空串零宽度，无元素增删） -->
 					<text class="app-tree-title"><text class="app-tree-title-seg">{{ state.segBefore }}</text><text
@@ -23,8 +23,8 @@
 							class="app-tree-title-seg">{{ state.segAfter }}</text></text>
 					<!-- 行尾三态：loadingKey 行转圈（loading 态优先）→ 选中对勾 -->
 					<app-loading v-if="loading && state.item.key === loadingKey" class="app-tree-loading" />
-					<uni-icons v-else-if="state.item.key === current" class="app-tree-check"
-						type="checkmarkempty" />
+					<app-icon v-else-if="state.item.key === current" class="app-tree-check"
+						name="checkmarkempty" />
 					<!-- 行底分隔线：颜色来自分隔线类；显隐烘焙 state.showLine -->
 					<view v-show="state.showLine" class="app-tree-line app-divider-row" />
 				</view>
@@ -35,6 +35,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 	// 通用树形组件：面板+可选筛选框+层级缩进+展开收起+单选（行尾对勾）+宽松过滤。
 	// 渲染=全量常驻+可见性切换（不销毁元素）；整块点击=选中，箭头点击=展开收起
 	// 文件分工：tree-context 共享状态；tree-model 数据拍平与展开选中；tree-filter 关键字与可见集；tree-bake 状态烘焙与容器高度。

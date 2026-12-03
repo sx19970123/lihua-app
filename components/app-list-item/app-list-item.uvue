@@ -6,7 +6,7 @@
 			:style="icon || slots.icon ? iconLineStyle : lineStyle" />
 		<view v-if="icon || slots.icon" class="app-list-item-icon">
 			<slot name="icon">
-				<uni-icons v-if="(icon ?? '') !== ''" class="app-list-item-icon-glyph" :type="icon" />
+				<app-icon v-if="(icon ?? '') !== ''" class="app-list-item-icon-glyph" :name="icon" />
 			</slot>
 		</view>
 		<view class="app-list-item-title">
@@ -20,12 +20,13 @@
 			</slot>
 		</view>
 		<view v-if="arrow" class="app-list-item-arrow">
-			<uni-icons class="app-list-item-arrow-glyph" type="right" />
+			<app-icon class="app-list-item-arrow-glyph" name="right" />
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 	// 通用列表行：icon/title/value/arrow 四槽 + 同名插槽覆盖；分隔线默认开，首行由消费方显式 :divider="false"；按压走 press.scss 行级类
 
 	import { findTouch, touchHasEnded } from '@/utils/components/touch'

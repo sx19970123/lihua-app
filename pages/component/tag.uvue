@@ -77,7 +77,7 @@
 					<view class="demo-tag-item">
 						<app-tag text="自定义图标" color="#625be5" round>
 							<template #icon="{ iconSize }">
-								<uni-icons class="demo-tag-star" type="star-filled"
+								<app-icon class="demo-tag-star" name="star-filled"
 									:style="'font-size:' + iconSize + 'px;line-height:' + iconSize + 'px'" />
 							</template>
 						</app-tag>
@@ -139,6 +139,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 import DemoRainbowBackdrop from '@/pages/component/demo-rainbow-backdrop.uvue'
 import AppTag from '@/components/app-tag/index.uvue'
 import AppTagGroup from '@/components/app-tag-group/index.uvue'

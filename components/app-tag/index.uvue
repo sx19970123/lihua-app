@@ -5,7 +5,7 @@
 			@click="onBodyClick">
 			<view v-if="icon !== '' || slots.icon" class="app-tag-prefix app-tag-icon-box" :class="iconBoxClass">
 				<slot name="icon" :iconSize="iconSize">
-					<uni-icons v-if="icon !== ''" class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" :type="icon" />
+					<app-icon v-if="icon !== ''" class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" :name="icon" />
 				</slot>
 			</view>
 			<text class="app-tag-text" :class="labelClass" :style="textStyle">{{ text }}</text>
@@ -13,13 +13,14 @@
 		<view v-if="closable" class="app-tag-close"
 			@click.stop="emit('close')">
 			<view class="app-tag-icon-box" :class="iconBoxClass">
-				<uni-icons class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" type="closeempty" />
+				<app-icon class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" name="closeempty" />
 			</view>
 		</view>
 	</tag-surface>
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 import type { TagSize, TagVariant } from './types'
 import TagSurface from './tag-surface.uvue'
 import { resolveGlassOptions } from '@/utils/components/glass'

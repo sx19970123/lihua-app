@@ -20,7 +20,7 @@
 			<text class="demo-label">普通输入框</text>
 			<view class="demo-row">
 				<app-input v-model="query" shape="round" placeholder="搜索组件" clearable>
-					<template #prepend><uni-icons type="search" class="input-demo-search-icon" /></template>
+					<template #prepend><app-icon name="search" class="input-demo-search-icon" /></template>
 				</app-input>
 			</view>
 
@@ -41,7 +41,7 @@
 							:glass-interactive="glassInteractive" :glass-insets="glassInsets">
 							<app-space-item>
 								<app-input v-model="query" :glass="glass" shape="round" placeholder="搜索组件" clearable>
-									<template #prepend><uni-icons type="search" class="input-demo-search-icon" /></template>
+									<template #prepend><app-icon name="search" class="input-demo-search-icon" /></template>
 								</app-input>
 							</app-space-item>
 						</app-space>
@@ -61,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppInput from '@/components/app-input/app-input.uvue'
 

@@ -23,10 +23,10 @@
 					:maxlength="maxlength ?? -1" placeholder-class="app-input-placeholder" @input="onInput"
 					@focus="onFocus" @blur="onBlur" />
 				<view v-if="clearable && !disabled && !readonly && modelValue" class="app-input-tool" @click="onClear">
-					<uni-icons class="app-input-tool-clear" type="clear" />
+					<app-icon class="app-input-tool-clear" name="clear" />
 				</view>
 				<view v-if="password && !disabled" class="app-input-tool" @click="togglePassword">
-					<uni-icons class="app-input-tool-eye" :type="showPassword ? 'eye' : 'eye-slash'" />
+					<app-icon class="app-input-tool-eye" :name="showPassword ? 'eye' : 'eye-slash'" />
 				</view>
 				<text v-if="showCount && validMaxlength" class="app-input-count">{{ (modelValue?.length ?? 0) }}/{{ maxlength }}</text>
 				<view v-if="slots.append" class="app-input-append">
@@ -54,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 // 白底卡片+灰边框；聚焦不染色
 import InputSurface from './input-surface.uvue'
 import { getPasswordStrength } from '@/helpers/password-strength'

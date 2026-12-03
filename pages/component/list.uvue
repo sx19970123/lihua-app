@@ -3,8 +3,8 @@
 		<text class="demo-bare-label">组标题 + 完整行（icon/value/arrow/hover）</text>
 		<app-list title="分组标题">
 			<app-list-item :divider="false" icon="person" title="用户设置" arrow hover @click="onListItemClick" />
-			<app-list-item icon="locked" title="修改密码" value="已设置" arrow hover @click="onListItemClick" />
-			<app-list-item icon="notification" title="检查更新" value="v1.0.2" hover @click="onListItemClick" />
+			<app-list-item title="修改密码" value="已设置" arrow hover @click="onListItemClick" />
+			<app-list-item title="检查更新" value="v1.0.2" hover @click="onListItemClick" />
 		</app-list>
 		<text class="demo-value">click = {{ listClickCount }}</text>
 

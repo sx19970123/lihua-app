@@ -2,12 +2,19 @@
 	<button-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :tint-color="displayedGlassTint"
 		:round="round" :block="block">
 		<view class="app-button" :class="buttonClass(text !== '' || !!slots.default, icon !== '' || !!slots.icon)" :style="buttonStyle">
-			<view class="app-button-content" :class="loading ? 'app-button-content-hidden' : contentPressable && surfacePressed ? 'app-button-content-pressed' : ''">
+			<!-- 纯文本按钮隐藏整块内容并保留占位，加载动画在按钮中央显示。 -->
+			<view class="app-button-content" :class="loading && icon === '' && !slots.icon ? 'app-button-content-hidden' : contentPressable && surfacePressed ? 'app-button-content-pressed' : ''">
 				<view v-if="icon !== '' || slots.icon || (loading && text === '' && !slots.default)" class="app-button-icon-box"
 					:class="iconBoxClass(text !== '' || !!slots.default)" :style="iconBoxStyle(text !== '' || !!slots.default)">
-					<slot v-if="icon !== '' || slots.icon" name="icon" :iconSize="iconSize" :iconLineHeight="iconSize" :color="foreground">
-						<uni-icons v-if="icon !== ''" :type="icon" :style="iconStyle" />
-					</slot>
+					<!-- 有图标时只隐藏图标内容，原来的宽度和旁边的文字位置不变。 -->
+					<view v-if="icon !== '' || slots.icon" class="app-button-icon-content" :class="loading ? 'app-button-content-hidden' : ''">
+						<slot name="icon" :iconSize="iconSize" :iconLineHeight="iconSize" :color="foreground">
+							<app-icon v-if="icon !== ''" :name="icon" :size="iconSize" :color="foreground" />
+						</slot>
+					</view>
+					<view v-if="loading && (icon !== '' || slots.icon)" class="app-button-loading">
+						<app-loading :size="iconSize" :color="foreground" />
+					</view>
 				</view>
 				<text v-if="text !== '' && !slots.default && appearance !== 'link'" class="app-button-label" :class="labelClass"
 					:style="labelStyle">{{ text }}</text>
@@ -18,7 +25,7 @@
 					<view v-if="appearance === 'link'" class="app-button-link-line" :style="linkLineStyle" />
 				</view>
 			</view>
-			<view v-if="loading" class="app-button-loading">
+			<view v-if="loading && icon === '' && !slots.icon" class="app-button-loading">
 				<app-loading :size="iconSize" :color="foreground" />
 			</view>
 			<!-- #ifdef MP-WEIXIN -->
@@ -51,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { useThemeStore } from '@/stores/theme'
 	import { pickTextOn, resolveColors, resolvePressedTint } from '@/utils/components/color'
@@ -133,7 +141,6 @@
 	const labelStyle = computed(() => 'color:' + foreground.value)
 	const linkLineStyle = computed(() => 'background-color:' + foreground.value)
 	// 图标用等于字号的行高，外盒按标签行高居中。
-	const iconStyle = computed(() => 'font-size:' + iconSize.value + 'px;line-height:' + iconSize.value + 'px;' + labelStyle.value)
 	const iconBoxStyle = (hasLabel: boolean) => hasLabel ? '' : 'width:' + iconSize.value + 'px'
 	const iconBoxClass = (hasLabel: boolean) => {
 		const lineClass = props.size === 'small' ? 'app-button-icon-line-small' : 'app-button-icon-line'
@@ -302,9 +309,17 @@
 	.app-button-link-line { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; }
 
 	.app-button-icon-box {
+		position: relative;
 		display: flex;
 		flex-direction: row;
 		flex-shrink: 0;
+		align-items: center;
+		overflow: visible;
+	}
+
+	.app-button-icon-content {
+		display: flex;
+		flex-direction: row;
 		align-items: center;
 		overflow: visible;
 	}

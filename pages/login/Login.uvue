@@ -15,16 +15,13 @@
 				<view class="auth-field">
 					<app-input shape="round" placeholder="用户名" v-model="loginData.username" clearable>
 						<template #prepend>
-							<uni-icons class="auth-icon" type="person" />
+							<app-icon class="auth-icon" name="person" />
 						</template>
 					</app-input>
 				</view>
 
 				<view class="auth-field">
 					<app-input shape="round" placeholder="密码" password v-model="loginData.password" clearable>
-						<template #prepend>
-							<uni-icons class="auth-icon" type="locked" />
-						</template>
 					</app-input>
 				</view>
 
@@ -57,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 import { useSettingStore } from '@/stores/setting'
 import type { LoginType } from '@/api/system/authentication/type/login-type'
 import { toast, toastRequestError } from '@/utils/toast'

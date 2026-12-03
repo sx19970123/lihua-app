@@ -53,6 +53,12 @@
 			}
 		},
 		{
+			"path": "pages/component/icon",
+			"style": {
+				"navigationBarTitleText": "app-icon"
+			}
+		},
+		{
 			"path": "pages/component/button",
 			"style": {
 				"navigationBarTitleText": "app-button"

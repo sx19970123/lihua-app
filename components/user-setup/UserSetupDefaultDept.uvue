@@ -1,7 +1,7 @@
 <template>
 	<view class="setup-step">
 		<view class="setup-step-header">
-			<uni-icons class="setup-icon" type="staff" />
+			<app-icon class="setup-icon" name="person" />
 			<text class="setup-title">默认部门</text>
 			<text class="setup-desc">请设置您的默认部门</text>
 		</view>
@@ -28,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 	// 默认部门步：app-tree 树形选择（卡片/筛选框在组件内，filterable 开启）
 	import { toast, toastRequestError } from '@/utils/toast'
 	import { useUserStore } from '@/stores/user'

@@ -1,0 +1,85 @@
+<template>
+	<view class="page-padding">
+		<app-list title="常用图标">
+			<view class="icon-demo-grid">
+				<view v-for="name in iconNames" :key="name" class="icon-demo-cell">
+					<app-icon :name="name" :size="24" class="icon-demo-glyph" />
+					<text class="demo-label">{{ name }}</text>
+				</view>
+			</view>
+		</app-list>
+		<view class="demo-card">
+			<app-list title="自定义图标库">
+				<view class="icon-demo-grid">
+					<view class="icon-demo-cell">
+						<app-icon family="icon-demo" name="lookup" :size="24" class="icon-demo-glyph" />
+						<text class="demo-label">lookup</text>
+					</view>
+					<view class="icon-demo-cell">
+						<app-icon name="icon-demo:marker" :size="24" class="icon-demo-glyph" />
+						<text class="demo-label">marker</text>
+					</view>
+				</view>
+			</app-list>
+		</view>
+		<view class="demo-card">
+			<app-list title="尺寸">
+				<view class="icon-demo-grid">
+					<view v-for="size in iconSizes" :key="size" class="icon-demo-cell">
+						<app-icon name="circle" :size="size" class="icon-demo-glyph" />
+						<text class="demo-label">{{ size }}px</text>
+					</view>
+				</view>
+			</app-list>
+		</view>
+		<view class="demo-card">
+			<app-list title="颜色">
+				<view class="icon-demo-grid">
+					<view v-for="sample in iconColors" :key="sample.label" class="icon-demo-cell">
+						<app-icon name="search" :size="24" :color="sample.color" />
+						<text class="demo-label">{{ sample.label }}</text>
+					</view>
+				</view>
+			</app-list>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
+	import { registerIconFamily } from '@/components/app-icon/index'
+	import type { IconsType } from '@/components/app-icon/types'
+	import AppList from '@/components/app-list/app-list.uvue'
+	import { STD_DANGER, STD_PRIMARY, STD_SUCCESS } from '@/utils/tokens-std'
+
+	// 复用内置字体演示自定义库注册和图标别名。
+	registerIconFamily('icon-demo', { fontFamily: 'AppIconSari', glyphs: { lookup: '\uea30', marker: '\uea87' } })
+
+	const iconNames: IconsType[] = ['search', 'circle', 'person', 'file', 'star-filled', 'eye', 'plus', 'checkmarkempty']
+	const iconSizes = [16, 18, 20, 32]
+	const iconColors = [
+		{ label: '主色', color: STD_PRIMARY },
+		{ label: '成功', color: STD_SUCCESS },
+		{ label: '危险', color: STD_DANGER }
+	]
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+
+	.icon-demo-grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		row-gap: var(--std-gap-md);
+		padding: var(--std-gap-lg) var(--std-gap-sm);
+	}
+
+	.icon-demo-cell {
+		width: 25%;
+		align-items: center;
+		gap: var(--std-gap-xs);
+	}
+
+	.icon-demo-glyph { color: var(--std-emphasis-color); }
+</style>

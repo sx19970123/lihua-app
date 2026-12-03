@@ -19,8 +19,8 @@
 						<!-- 图标槽：icon 字段兜底，或 #icon 插槽按段自定义 -->
 						<view v-if="hasIcon || slots.icon" class="app-segmented-icon" :class="iconCls">
 							<slot name="icon" :item="opt" :index="i" :selected="index === i">
-								<uni-icons v-if="opt.icon !== ''" class="app-segmented-icon-glyph" :class="glyphCls[i]"
-									:type="opt.icon" />
+								<app-icon v-if="opt.icon !== ''" class="app-segmented-icon-glyph" :class="glyphCls[i]"
+									:name="opt.icon" />
 							</slot>
 						</view>
 						<text v-if="opt.label !== ''" class="app-segmented-label" :class="labelCls[i]">{{ opt.label }}</text>
@@ -32,6 +32,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
 	// 分段器：等分滑块，点选切换、按住滑块拖动切换；三档外高同 app-input，拖动到位轻震，
 	// 滑块到头压缩自身不越界。滑块位移走 :style 绑定：拖动跟手，松手弹簧落位（utils/spring）
 	// 文件分工：segmented-context 共享状态与烘焙类；segmented-selection 选中映射；segmented-layout 量测；segmented-motion 运动；segmented-gesture 手势；segmented-tap 点按。

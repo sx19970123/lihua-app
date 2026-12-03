@@ -1,7 +1,6 @@
 <template>
 	<view class="setup-step">
 		<view class="setup-step-header">
-			<uni-icons class="setup-icon" type="settings" />
 			<text class="setup-title">欢迎使用</text>
 			<text class="setup-desc">进入系统之前需要一些简单的设置，这个过程不会花费很长时间</text>
 		</view>
