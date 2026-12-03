@@ -26,6 +26,8 @@
 			<native-view v-if="cornerLayer" :key="cornerKey" :id="layerId" class="app-sheet-corner-layer" @init="onLayerInit" />
 			<!-- #endif -->
 			<!-- #ifdef APP-IOS -->
+			<view v-if="glassPeek && peekShadowVisible" class="app-sheet-glass-peek-shadow"
+				:style="glassPeekShadowStyle" />
 			<glass-effect-view v-if="glassSurface.enabled" :id="glassBackgroundId" ref="glassBackgroundEl"
 				class="app-sheet-glass-background" :style="glassBackgroundStyle"
 				glass-style="regular" :interactive="false" :tint-color="glassTint" />
@@ -56,7 +58,8 @@
 							<view class="app-sheet-side-fill app-sheet-side-fill--end" :class="glassOverflowClass" :style="sideStyle">
 								<view class="app-sheet-side-inner" :class="glassOverflowClass">
 									<slot name="right" :close="close">
-										<app-button v-if="showClose" icon="close" aria-label="关闭" round :glass="closeButtonGlass" @click="close" />
+										<app-button v-if="showClose" type="secondary" variant="filled" icon="close"
+											aria-label="关闭" round :glass="closeButtonGlass" @click="close" />
 									</slot>
 								</view>
 							</view>
@@ -131,6 +134,7 @@
 		// 默认 true。显示遮罩，并启用 Sheet 的返回键处理。
 		overlay?: boolean
 		// 面板高度：不传=默认高度（给顶部留白）；0~1=内容区高度的比例；大于 1=像素（超过可用高度时取可用高度）。居中形态不生效
+		// height=1 且开启上提时，顶部预留阻尼行程。
 		height?: number
 		// 默认 false。开启后按头部和默认插槽内容的自然高度量高，封顶为可用高度并覆盖 height。居中形态忽略此项。
 		// 使用滚动容器时，由调用方为面板指定高度。
@@ -204,9 +208,14 @@
 	const glassOverflowClass = computed(() => allowGlassOverflow(ctx.showHeader.value) ? 'app-glass-overflow' : '')
 	const titleClass = computed(() => slots.title && glassOverflowClass.value
 		? glassOverflowClass.value : 'app-sheet-title-clip')
-	const panelOverflowClass = computed(() => ctx.form.value.centered
-		? 'app-sheet-panel-clip'
-		: glassOverflowClass.value || 'app-sheet-panel-clip')
+	const panelOverflowClass = computed(() => {
+		if (ctx.form.value.centered) return 'app-sheet-panel-clip'
+		// #ifdef APP-IOS
+		// 贴底卡片的原生曲率也要裁切内容，否则正文会盖住同心底角。
+		if (ctx.usesNative.value) return 'app-sheet-panel-clip'
+		// #endif
+		return glassOverflowClass.value || 'app-sheet-panel-clip'
+	})
 	const panelVisibilityClass = computed(() => ctx.preparingPeek.value ? ' app-sheet-panel-preparing' : '')
 
 	// #ifdef APP-ANDROID
@@ -243,10 +252,11 @@
 	// #endif
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { maskEl, panelId, layerId, mounted, autoFit, showHandle, showHeader, panelCls, contentLift } = ctx
+	const { maskEl, panelId, layerId, mounted, autoFit, showHandle, showHeader, panelCls, contentLift, peekShadowVisible } = ctx
 	const { panelEl, panelStyle } = ctx.platform
 	// #ifdef APP-IOS
 	const glassSurface = computed(() => resolveGlassOptions(props.glass))
+	const glassPeek = computed(() => ctx.peek.value && glassSurface.value.enabled)
 	const glassBackgroundId = panelId + '-glass'
 	const glassBackgroundEl = ref<UniElement | null>(null)
 	const glassBackgroundRadii = computed(() => {
@@ -255,6 +265,10 @@
 		const top = ctx.usesNative.value ? positiveRadius(props.radius, STD_RADIUS) : radii?.top ?? STD_RADIUS
 		return { top, bottom: radii?.bottom ?? 0 }
 	})
+	const glassPeekShadowStyle = computed(() => ({
+		borderTopLeftRadius: glassBackgroundRadii.value.top + 'px',
+		borderTopRightRadius: glassBackgroundRadii.value.top + 'px'
+	}))
 	const glassBackgroundStyle = computed(() => {
 		const { top, bottom } = glassBackgroundRadii.value
 		return {
@@ -274,12 +288,15 @@
 	}, { flush: 'post' })
 	const surfacePanelCls = computed(() => panelCls.value
 		+ (glassSurface.value.enabled ? ' app-sheet-panel-glass' : '')
-		+ ' ' + panelOverflowClass.value + panelVisibilityClass.value)
+		+ (ctx.peek.value && ctx.peekShadowVisible.value && !glassSurface.value.enabled ? ' app-sheet-panel-float-shadow' : '')
+		+ ' ' + (glassPeek.value ? 'app-glass-overflow' : panelOverflowClass.value) + panelVisibilityClass.value)
 	const glassTint = computed(() => glassSurface.value.tintColor
 		?? (themeStore.isDark ? STD_SHEET_GLASS_TINT_DARK : STD_SHEET_GLASS_TINT))
 	// #endif
 	// #ifndef APP-IOS
-	const surfacePanelCls = computed(() => panelCls.value + ' ' + panelOverflowClass.value + panelVisibilityClass.value)
+	const surfacePanelCls = computed(() => panelCls.value
+		+ (ctx.peek.value && ctx.peekShadowVisible.value ? ' app-sheet-panel-float-shadow' : '')
+		+ ' ' + panelOverflowClass.value + panelVisibilityClass.value)
 	// #endif
 	const { sideStyle } = ctx.content
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
@@ -299,7 +316,7 @@
 	const { close } = ctx.motion
 
 	// #ifndef MP-WEIXIN
-	watch([ctx.stackScale, ctx.stackOffset], () => {
+	watch([ctx.stackScale, ctx.stackScaleY, ctx.stackOffset], () => {
 		ctx.platform.move(ctx.sheetY)
 	}, { flush: 'post' })
 	// #endif
@@ -529,6 +546,16 @@
 		background-color: transparent;
 	}
 
+	.app-sheet-glass-peek-shadow {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: 24px;
+		pointer-events: none;
+		box-shadow: var(--std-shadow-up-sm);
+	}
+
 	.app-sheet-glass-background {
 		position: absolute;
 		top: 0;
@@ -558,7 +585,7 @@
 		border-top: 1px solid var(--std-border-color);
 	}
 
-	.app-sheet-panel-float {
+	.app-sheet-panel-float-shadow {
 		box-shadow: var(--std-shadow-up-sm);
 	}
 

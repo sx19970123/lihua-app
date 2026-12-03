@@ -71,6 +71,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		const beyond = ctx.panelH.value - y - ctx.closedH
 		const span = ctx.panelH.value - ctx.closedH
 		const p = span > 0 ? Math.max(0, Math.min(1, beyond / span)) : 1
+		if (ctx.peek.value) ctx.peekShadowVisible.value = y >= ctx.layout.yClosed()
 		if (ctx.stack != null) {
 			ctx.stackEntry.progress.value = p
 			if (ctx.phase === 'drag' && p > 0 && ctx.stackIndex.value < 0 && !ctx.stackCovered.value) {
@@ -186,13 +187,13 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		}
 	}
 
-		// 物理弹簧走到 to：v0=初速（px/s）。面板不越过展开位；终帧落到位再收尾
-		const springTo = (to : number, v0 : number, done : () => void) => {
-			stopAnims()
-			springing = true
-			settleSpring.run(ctx.sheetY, to, v0, (x : number) => {
-				writeY(x < 0 ? 0 : x)
-			}, () => {
+	// 物理弹簧走到 to：v0=初速（px/s）。面板不越过展开位；终帧落到位再收尾
+	const springTo = (to : number, v0 : number, done : () => void) => {
+		stopAnims()
+		springing = true
+		settleSpring.run(ctx.sheetY, to, v0, (x : number) => {
+			writeY(x < 0 ? 0 : x)
+		}, () => {
 			springing = false
 			writeY(to)
 			done()

@@ -13,10 +13,12 @@
 		</app-sheet>
 		<app-card class="demo-card" title="三层 Sheet">
 			<text class="demo-label">打开番剧筛选，选择制作公司，再点一家公司的名称打开第三层。手机上每层露出后层的顶部边缘。</text>
+			<app-checkbox v-if="sheetGlassSupported" v-model:checked="stackGlassEnabled" label="三层都使用液态玻璃" />
 			<button @click="stackFilterVisible = true">打开番剧筛选</button>
 		</app-card>
 		<app-sheet-stack :edge-offset="10">
-			<app-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :body-at-top="stackFilterAtTop" :body-at-bottom="stackFilterAtBottom" @open="measureStackFilterViewport">
+			<app-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :glass="stackGlass"
+				:body-at-top="stackFilterAtTop" :body-at-bottom="stackFilterAtBottom" @open="measureStackFilterViewport">
 				<template #right>
 					<button size="mini" @click="stackStudioVisible = true">选择制作公司</button>
 				</template>
@@ -31,7 +33,8 @@
 					</scroll-view>
 				</template>
 			</app-sheet>
-			<app-sheet v-model:visible="stackStudioVisible" title="制作公司" :body-at-top="stackStudioAtTop" :body-at-bottom="stackStudioAtBottom" @open="measureStackStudioViewport">
+			<app-sheet v-model:visible="stackStudioVisible" title="制作公司" :glass="stackGlass"
+				:body-at-top="stackStudioAtTop" :body-at-bottom="stackStudioAtBottom" @open="measureStackStudioViewport">
 				<template #default="{ lift }">
 					<scroll-view ref="stackStudioScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onStackStudioScroll" :lower-threshold="2" @scrolltolower="onStackStudioReachBottom">
 						<view ref="stackStudioContentEl">
@@ -42,7 +45,7 @@
 					</scroll-view>
 				</template>
 			</app-sheet>
-			<app-sheet v-model:visible="stackConfirmVisible" title="确认制作公司" body-at-top :body-scrollable="false">
+			<app-sheet v-model:visible="stackConfirmVisible" title="确认制作公司" :glass="stackGlass" body-at-top :body-scrollable="false">
 				<view class="sheet-demo-auto">
 					<text class="demo-label">制作公司 {{ pendingStudio }}</text>
 					<button @click="confirmStudio">应用筛选</button>
@@ -57,7 +60,8 @@
 				<app-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
 			</view>
 			<view class="demo-row">
-				<button type="primary" @click="summonPeek">呼出</button>
+				<button type="primary" @click="summonPeek(false)">呼出</button>
+				<button v-if="sheetGlassSupported" @click="summonPeek(true)">呼出液态玻璃露头</button>
 			</view>
 			<view class="demo-row">
 				<button @click="expandPeek">展开</button>
@@ -107,7 +111,8 @@
 		<app-card class="demo-card" title="卡片模式（mode=card）">
 			<text class="demo-label">面板左右与底部与页面边缘留出边界（inset，默认 8px）；iOS 26 及以上的顶角默认 16px，两个底角分别贴合当前窗口。安卓底角按屏幕圆角减去边距，其余情况用 radius-bottom 或默认 16px。可与 height、auto-height 组合</text>
 			<view class="demo-row">
-				<button @click="cardVisible = true">卡片（80%）</button>
+				<button @click="openCard(false)">卡片（80%）</button>
+				<button v-if="sheetGlassSupported" @click="openCard(true)">液态玻璃卡片（80%）</button>
 			</view>
 			<text class="demo-label">窗口足够宽时，卡片会居中显示。可以在 iPad 或宽窗口下打开示例对照。</text>
 		</app-card>
@@ -122,6 +127,7 @@
 
 		<!-- 抽屉一：露头版，呼出才挂载（挂载后面板自己滑入露头位）；页面管理滚动，关闭位露头、展开直接到 80%（唯一展开档） -->
 		<app-sheet v-if="peekAlive" v-model:visible="basicVisible" :body-at-top="peekAtTop" :body-at-bottom="peekAtBottom" mode="peek" :head="headMode" title="筛选"
+			:glass="{ enabled: peekGlassEnabled }"
 			:height="0.8" :closable="closable" :draggable="draggable"
 			:close-on-content-drag="closeOnContentDrag" :lift-enabled="peekLiftEnabled"
 			@open="onPeekOpen" @close="closeCount++">
@@ -186,7 +192,8 @@
 		</app-sheet>
 
 		<!-- 抽屉十一：卡片模式（顶部圆角取分段器当前档，底角贴合屏幕圆角） -->
-		<app-sheet v-model:visible="cardVisible" :body-at-top="cardAtTop" :body-at-bottom="cardAtBottom" mode="card" :height="0.8" title="卡片" @open="measureCardViewport">
+		<app-sheet v-model:visible="cardVisible" :body-at-top="cardAtTop" :body-at-bottom="cardAtBottom"
+			mode="card" :height="0.8" :glass="{ enabled: cardGlassEnabled }" title="卡片" @open="measureCardViewport">
 			<template #default="{ lift }">
 				<scroll-view ref="cardScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onCardScroll" :lower-threshold="2" @scrolltolower="onCardReachBottom">
 					<view ref="cardContentEl">
@@ -217,6 +224,8 @@
 	const sheetDemoGlassEnabled = ref(sheetGlassSupported)
 	const sheetDemoGlassVisible = ref(false)
 
+	const stackGlassEnabled = ref(sheetGlassSupported)
+	const stackGlass = computed(() => ({ enabled: stackGlassEnabled.value }))
 	const stackFilterVisible = ref<boolean>(false)
 	const stackStudioVisible = ref<boolean>(false)
 	const stackConfirmVisible = ref<boolean>(false)
@@ -236,6 +245,7 @@
 	const basicVisible = ref<boolean>(false)
 	// 露头抽屉不随页面挂载：首次呼出才创建，挂载后面板自己滑入露头位
 	const peekAlive = ref<boolean>(false)
+	const peekGlassEnabled = ref(false)
 	// 露头版头部形态
 	const headMode = ref<string>('handle')
 	const HEAD_MODES : { label : string, value : string }[] = [
@@ -253,6 +263,7 @@
 	const { rows: autoRows, leaving: autoRowLeaving, renderedRows: autoRenderedRows,
 		add: addAutoRow, remove: removeAutoRow, onResize: onAutoRowsResize } = useDemoTailRows(2)
 	const cardVisible = ref<boolean>(false)
+	const cardGlassEnabled = ref(false)
 	// 自动高度抽屉：通过 fit 跟随内容高度过渡
 	const autoSheet = ref<any>(null)
 	const closable = ref<boolean>(true)
@@ -312,8 +323,14 @@
 
 
 	// 呼出露头抽屉：挂载后面板从屏幕外滑入露头位
-	const summonPeek = () => {
+	const summonPeek = (glassEnabled : boolean) => {
+		peekGlassEnabled.value = glassEnabled
 		peekAlive.value = true
+	}
+
+	const openCard = (glassEnabled : boolean) => {
+		cardGlassEnabled.value = glassEnabled
+		cardVisible.value = true
 	}
 
 	// 展开露头抽屉：未呼出时先呼出再直接展开

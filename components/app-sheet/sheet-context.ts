@@ -43,6 +43,7 @@ export type SheetProps = {
 	bodyScrollable?: boolean
 	liftEnabled?: boolean
 	// 面板高度：不传=默认高度；0~1=内容区高度的比例；大于 1=像素（超过可用高度时取可用高度）。居中形态不生效
+	// height=1 且开启上提时，顶部预留阻尼行程。
 	height?: number
 	// 自动高度：面板高度按头部+默认插槽内容的自然高度；忽略 height，滚动内容请由调用方定高。居中形态不生效
 	autoHeight?: boolean
@@ -85,6 +86,7 @@ export type SheetContext = {
 	// 露头：关闭位露出头部
 	peek : ComputedRef<boolean>
 	preparingPeek : Ref<boolean>
+	peekShadowVisible : Ref<boolean>
 	// 头部形态：把手行 / 标题行是否显示
 	showHandle : ComputedRef<boolean>
 	showHeader : ComputedRef<boolean>
@@ -113,6 +115,7 @@ export type SheetContext = {
 	stackCovered : ComputedRef<boolean>
 	stackTouchBlocked : ComputedRef<boolean>
 	stackScale : ComputedRef<number>
+	stackScaleY : ComputedRef<number>
 	stackOffset : ComputedRef<number>
 	stackTop : ComputedRef<number | null>
 	// 面板元素 id（同页多个抽屉互不相同）
@@ -220,6 +223,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		progress : ref<number>(0),
 		leaving : ref<boolean>(false),
 		panelTop,
+		lift,
 		overlay : () => props.overlay === true,
 		dismiss : () => {
 			if (props.closable === true) {
@@ -236,23 +240,44 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		if (stackIndex.value < 0) return stackCovered.value
 		return stack.touchTop.value !== stackEntry
 	})
+	const stackedLift = computed<number>(() => {
+		const index = stackIndex.value
+		if (stack == null || index < 0) return 0
+		let lift = 0
+		for (let i = index + 1; i < stack.entries.value.length; i++) {
+			lift = Math.max(lift, stack.entries.value[i].lift.value)
+		}
+		return lift
+	})
 	const scaleReduction = 0.04
 	const stackScale = computed<number>(() => {
 		const index = stackIndex.value
-		if (stack == null || index < 0) {
-			return 1
-		}
+		if (stack == null || index < 0) return 1
 		let scale = 1
 		for (let i = index + 1; i < stack.entries.value.length; i++) {
 			scale *= 1 - stack.entries.value[i].progress.value * scaleReduction
 		}
-		return scale
+		const frontLift = stackedLift.value
+		if (frontLift <= 0) return scale
+		// 相邻后层只分担一半，隔着的可见层越多，收窄量越接近完整上提量。
+		const retreat = frontLift * Math.min(1, (1 + (1 - scale) / scaleReduction) / 4)
+		const win = ctx.win.value
+		const extent = form.value.centered || win == null ? panelH.value
+			: Math.max(1, form.value.corner(win, props)?.width ?? win.width)
+		return Math.max(Math.min(scale, 1 / extent), scale - retreat / extent)
+	})
+	const stackScaleY = computed<number>(() => {
+		if (form.value.centered || stackedLift.value <= 0) return 1
+		// 从固定的底边向上延展，不改变滚动内容的布局高度。
+		const room = Math.max(0, panelTop.value - lift.value - (ctx.win.value?.areaTop ?? 0))
+		return 1 + Math.min(room, stackedLift.value) / panelH.value
 	})
 	const stackOffset = computed<number>(() => {
-		// 以底边为缩放原点时，补回缩放造成的顶边下沉。
+		// 贴底面板以底边为缩放原点，位移无需额外补偿。
+		if (!form.value.centered) return 0
 		const scaleOffset = -panelH.value * (1 - stackScale.value)
 		const index = stackIndex.value
-		if (stack == null || index < 0 || !form.value.centered) return scaleOffset
+		if (stack == null || index < 0) return scaleOffset
 		const panels = stack.entries.value
 		if (index >= panels.length - 1) return scaleOffset
 		const topLimit = ctx.win.value?.areaTop ?? 0
@@ -266,7 +291,8 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 			const progress = panels[i + 1].progress.value
 			frontTop = top + (target - top) * progress
 		}
-		return scaleOffset + frontTop - panelTop.value
+		const room = Math.max(0, frontTop - lift.value - topLimit)
+		return scaleOffset + frontTop - panelTop.value - Math.min(room, stackedLift.value)
 	})
 	const stackTop = computed<number | null>(() => {
 		if (stack == null || stackIndex.value === 0 || form.value.centered) {
@@ -289,6 +315,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		canDrag,
 		peek,
 		preparingPeek : ref<boolean>(false),
+		peekShadowVisible : ref<boolean>(true),
 		showHandle,
 		showHeader,
 		panelCls,
@@ -311,6 +338,7 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		stackCovered,
 		stackTouchBlocked,
 		stackScale,
+		stackScaleY,
 		stackOffset,
 		stackTop,
 		panelId : `app-sheet-panel-${nodeKey}`,

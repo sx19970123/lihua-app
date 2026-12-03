@@ -1,7 +1,7 @@
 // 抽屉平台适配器·app/Web：元素 setProperty 直驱；App 取模板 ref，Web 按 id 取 DOM。契约见 ../sheet-platform.ts
 import { computed, ref } from 'vue'
 import type { SheetHandles, SheetPanelStyle, SheetPlatform } from '../sheet-platform'
-import { composePanelStyle, formStyleOf, withStackScale } from '../sheet-platform'
+import { composePanelStyle, formStyleOf, panelTransformOf } from '../sheet-platform'
 import { domElementById } from '@/utils/dom'
 
 export const createPlatform = (h : SheetHandles) : SheetPlatform => {
@@ -32,7 +32,7 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		// 叠层缩放会重算载体；面板已挂载时用当前位移，避免重刷成动画开始前的位置。
 		const restingY = landedY.value
 		const y = panelEl.value == null ? restingY : currentY
-		style.transform = withStackScale('translateY(' + (y + h.stackOffset.value) + 'px)', h.stackScale.value)
+		style.transform = panelTransformOf(h, y, true)
 		// #endif
 		return style
 	})
@@ -45,15 +45,11 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 			// #endif
 			const node = panelNodeOf()
 			if (node != null) {
-				// #ifdef APP-IOS
-				node.style.setProperty('transform', withStackScale('translate3d(0, ' + (y + h.stackOffset.value) + 'px, 0)', h.stackScale.value))
-				// #endif
 				// #ifdef APP-ANDROID || APP-HARMONY
-				// 位移写 2D 形式
-				node.style.setProperty('transform', withStackScale('translateY(' + (y + h.stackOffset.value) + 'px)', h.stackScale.value))
+				node.style.setProperty('transform', panelTransformOf(h, y, true))
 				// #endif
-				// #ifdef WEB
-				node.style.setProperty('transform', withStackScale('translate3d(0, ' + (y + h.stackOffset.value) + 'px, 0)', h.stackScale.value))
+				// #ifndef APP-ANDROID || APP-HARMONY
+				node.style.setProperty('transform', panelTransformOf(h, y))
 				// #endif
 			}
 		},

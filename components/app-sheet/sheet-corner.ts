@@ -174,7 +174,7 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 				elementId : ctx.panelId,
 				radii : { top : topRadius.value, bottom : 0 },
 				curve : { fit : true },
-				clipsToBounds : !allowGlassOverflow()
+				clipsToBounds : true
 			})
 		} else if (applied) {
 			// 从原生形态切到样式表形态（如窗口拖宽变居中）：按当前形态的样式表圆角把四角原样写回。
@@ -185,7 +185,7 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 			applyCorner({
 				elementId : ctx.panelId,
 				radii : radii ?? { top : STD_RADIUS, bottom : 0 },
-				clipsToBounds : !allowGlassOverflow()
+				clipsToBounds : ctx.form.value.centered || !allowGlassOverflow()
 			})
 		}
 	}, { flush : 'post' })

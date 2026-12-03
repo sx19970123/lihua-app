@@ -25,6 +25,7 @@ export type SheetHandles = {
 	stack : SheetStack | null
 	stackIndex : ComputedRef<number>
 	stackScale : ComputedRef<number>
+	stackScaleY : ComputedRef<number>
 	stackOffset : ComputedRef<number>
 	panelId : string
 }
@@ -78,8 +79,15 @@ export const composePanelStyle = (h : SheetHandles, style : SheetPanelStyle) : S
 }
 
 // 先缩放面板，再应用原有的纵向拖动距离。
-export const withStackScale = (transform : string, scale : number) : string => {
-	return scale === 1 ? transform : transform + ' scale(' + scale + ')'
+export const panelTransformOf = (h : SheetHandles, yOffset : number, use2D : boolean = false) : string => {
+	const offset = yOffset + h.stackOffset.value
+	const transform = use2D ? 'translateY(' + offset + 'px)' : 'translate3d(0, ' + offset + 'px, 0)'
+	const scale = h.stackScale.value
+	if (h.form.value.centered) return scale === 1 ? transform : transform + ' scale(' + scale + ')'
+	const x = scale === 1 ? '' : ' scaleX(' + scale + ')'
+	const scaleY = h.stackScaleY.value
+	const y = scaleY === 1 ? '' : ' scaleY(' + scaleY + ')'
+	return transform + x + y
 }
 
 // 形态给的水平定位与圆角：面板样式里由形态决定的部分，写层直接补写时用

@@ -1,5 +1,5 @@
 // 抽屉：贴底、占满宽度；默认高度给顶部留白
-import { TOP_GAP } from './sheet-form'
+import { MAX_LIFT, TOP_GAP } from './sheet-form'
 import type { SheetForm, SheetGeometry, SheetLayoutInput } from './sheet-form'
 import type { SheetWindow } from '../core/sheet-window'
 import type { SheetProps } from '../sheet-context'
@@ -14,6 +14,9 @@ export const stackHeight = (win : SheetWindow, input : SheetLayoutInput, bottomI
 	const h = input.props.height
 	if (h == null || !Number.isFinite(h) || h <= 0) {
 		return full
+	}
+	if (h === 1 && input.props.liftEnabled === true) {
+		return Math.max(1, areaH - MAX_LIFT)
 	}
 	return h <= 1 ? Math.max(1, Math.round(areaH * h)) : Math.min(full, h)
 }
