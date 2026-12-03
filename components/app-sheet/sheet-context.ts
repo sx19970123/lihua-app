@@ -46,7 +46,7 @@ export type SheetProps = {
 	height?: number
 	// 自动高度：面板高度按头部+默认插槽内容的自然高度；忽略 height，滚动内容请由调用方定高。居中形态不生效
 	autoHeight?: boolean
-	// 头部形态：handle / header / both / none；不传时露头为 handle，其余为 header
+	// 头部形态：handle / header / none；不传时露头为 handle，其余为 header
 	head?: string
 	// 形态：drawer=抽屉（缺省），peek=露头，card=卡片。宽窗口上放得下卡片时换成居中
 	mode?: string
@@ -125,7 +125,7 @@ export type SheetContext = {
 	mode : 'none' | 'sheet'
 	// 当前跟踪的触点标识；null=没有。标识是系统分配的任意整数，只用 null 表示没有
 	dragTouchId : number | null
-	// 露头时关闭位的高度（px）=头部行高+底部安全区：初值按形态取样式常量，量测后更新
+	// 露头时关闭位的高度（px）=头部行高+底部安全区：以实测头部高度为准
 	headH : number
 	// 关闭位的露出高度（px）：露头时为头部高度，否则为 0
 	closedH : number
@@ -144,7 +144,7 @@ export type SheetContext = {
 	corner : SheetCorner
 }
 
-export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : UniPage | null, owner : ComponentPublicInstance | null | undefined, formFactor : FormFactorState) : SheetContext => {
+export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : UniPage | null, owner : ComponentPublicInstance | null | undefined, formFactor : FormFactorState, allowGlassOverflow : (hasTitleBar : boolean) => boolean) : SheetContext => {
 	// 上一次的判定是不是居中：放不放得下的迟滞用；null=还没判过（首次判定不带迟滞量）
 	let wasCenter : boolean | null = null
 	// 当前形态：按量到的窗口选，窗口变化时随之切换。不直接跟形态感知的实时宽高走——事件当下读到的是变化前的尺寸；
@@ -163,13 +163,22 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	const canDrag = computed<boolean>(() => props.closable === true && props.draggable === true)
 	// 露头：关闭位露出头部
 	const peek = computed<boolean>(() => form.value.peek)
-	// 头部形态：把手行 / 标题行是否显示
-	const showHandle = computed<boolean>(() => props.head == 'handle' || props.head == 'both' || (props.head == null && peek.value))
-	const showHeader = computed<boolean>(() => props.head == 'header' || props.head == 'both' || (props.head == null && !peek.value))
+	// 头部形态互斥。未指定时露头用把手，其余用标题栏。
+	const headMode = computed<string>(() => {
+		const head = props.head
+		if (head === 'handle' || head === 'header' || head === 'none') return head
+		return peek.value ? 'handle' : 'header'
+	})
+	const showHandle = computed<boolean>(() => headMode.value === 'handle')
+	const showHeader = computed<boolean>(() => headMode.value === 'header')
 	// 卡片四角有原生连续曲率：只有 App 端有
 	let nativeCorner = false
 	// #ifdef APP-IOS || APP-ANDROID
-	nativeCorner = hasNativeCorner()
+	try {
+		nativeCorner = hasNativeCorner()
+	} catch (error) {
+		console.warn('[app-sheet] 原生圆角插件不可用，使用 CSS 圆角', error)
+	}
 	// #endif
 	// 当前形态在这个平台上用原生曲率
 	const usesNative = computed<boolean>(() => {
@@ -308,7 +317,6 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 	const gesture = createSheetGesture(ctx)
 	const layout = createSheetLayout(ctx)
 	const content = createSheetContent(ctx)
-	const corner = createSheetCorner(ctx)
-	ctx.content.resetHeadH()
+	const corner = createSheetCorner(ctx, () => allowGlassOverflow(ctx.showHeader.value))
 	return ctx
 }

@@ -4,14 +4,10 @@ import { computed, ref } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { SheetContext } from '../sheet-context'
 
-// 布局量测前的初值，与 index.uvue 里的把手、标题栏及关闭按钮尺寸对应。
-const HANDLE_H = 48
-const HEADER_H = 56
+// 头部左右操作区的最小占位宽度。
 const SIDE_MIN = 44
 
 export type SheetContent = {
-	// 露头时关闭位的高度按头部形态与底部安全区取初值；头部形态变化后调用
-	resetHeadH : () => void
 	// 标题行左右槽的最小宽度样式
 	sideStyle : ComputedRef<{ minWidth : string }>
 	// 量头部实高、左右槽自然宽与（自动高度时）默认插槽内容的自然高度并应用
@@ -36,12 +32,6 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 		// #ifndef APP
 		return uni.getWindowInfo().safeAreaInsets.bottom ?? 0
 		// #endif
-	}
-
-	// 露头时关闭位的高度（px）=头部行高+底部安全区：初值按形态取样式常量，量测后更新
-	const resetHeadH = () => {
-		const rows = (ctx.showHandle.value ? HANDLE_H : 0) + (ctx.showHeader.value ? HEADER_H : 0)
-		ctx.headH = Math.max(1, ctx.form.value.peek && rows > 0 ? rows + safeBottom() : rows)
 	}
 
 	let layoutId = 0
@@ -71,7 +61,6 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 		clearTimer()
 		const autoFit = ctx.autoFit.value
 		const form = ctx.form.value
-		const rows = (ctx.showHandle.value ? HANDLE_H : 0) + (ctx.showHeader.value ? HEADER_H : 0)
 		const current = () => !disposed && id === layoutId && revision === ctx.visibilityRevision
 		const complete = () => {
 			if (!current()) return
@@ -89,7 +78,7 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 			}
 			const head = readRectDimension(ret?.[0], 'height')
 			const body = autoFit ? readRectDimension(ret?.[1], 'height') : null
-			if ((rows > 0 && (head == null || head <= 0)) || (autoFit && body == null)) {
+			if ((head == null || head <= 0) || (autoFit && body == null)) {
 				if (forceFit && tries < 3) {
 					layoutId++
 					timer = setTimeout(() => {
@@ -112,7 +101,7 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 			}
 			if (autoFit && body != null) {
 				contentH = body
-				fittedHeadH = head != null && head > 0 ? Math.ceil(head) : rows
+				fittedHeadH = Math.ceil(head)
 				ctx.layout.setNatural(fittedHeadH + Math.ceil(contentH))
 			}
 			ctx.layout.refresh()
@@ -168,7 +157,6 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 	}
 
 	return {
-		resetHeadH,
 		// 左右槽：最小宽度=两槽统一宽度，标题因此居中
 		sideStyle : computed(() => ({ minWidth: sideW.value + 'px' })),
 		fitLayout,

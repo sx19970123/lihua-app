@@ -1,9 +1,13 @@
 <template>
 	<view class="page-padding">
-		<text class="demo-label">暂无实验项目</text>
+		<app-button text="液态玻璃按钮裁切" @click="openOverflowDemo" />
 	</view>
 </template>
 
-<style lang="scss">
-	@import '@/styles/demo.scss';
-</style>
+<script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
+
+	const openOverflowDemo = () => {
+		uni.navigateTo({ url: '/pages/component/laboratory-button-overflow' })
+	}
+</script>

@@ -41,11 +41,12 @@ export type SheetCorner = {
 	clear : () => void
 }
 
-export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
+export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () => boolean) : SheetCorner => {
 	// #ifdef APP-ANDROID
 	const themeStore = useThemeStore()
 	// 当前形态的原生曲率形状；不用原生的形态为 null
 	const shape = computed<SheetCornerShape | null>(() => {
+		if (!ctx.usesNative.value) return null
 		const win = ctx.layout.win.value
 		return win == null ? null : ctx.form.value.corner(win, ctx.props)
 	})
@@ -127,7 +128,7 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 			return {}
 		}
 		const t = shape.value!.top
-		return clipStyle(t + 'px ' + t + 'px 0 0')
+		return allowGlassOverflow() ? {} : clipStyle(t + 'px ' + t + 'px 0 0')
 	})
 	const mainStyle = computed<SheetClipStyle>(() => {
 		if (!need.value) {
@@ -162,7 +163,7 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 	const topRadius = computed<number>(() => positiveRadius(ctx.props.radius, STD_RADIUS))
 	// 给面板写过原生圆角：之后离开原生形态时要把样式表圆角写回
 	let applied = false
-	watch([ctx.shown, ctx.usesNative, topRadius, ctx.platform.panelEl!], () => {
+	watch([ctx.shown, ctx.usesNative, topRadius, ctx.platform.panelEl!, allowGlassOverflow], () => {
 		// 隐藏着不动：面板不显示，下次显示时再按当时的形态定
 		if (!ctx.shown.value) {
 			return
@@ -172,7 +173,8 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 			applied = applyCorner({
 				elementId : ctx.panelId,
 				radii : { top : topRadius.value, bottom : 0 },
-				curve : { fit : true }
+				curve : { fit : true },
+				clipsToBounds : !allowGlassOverflow()
 			})
 		} else if (applied) {
 			// 从原生形态切到样式表形态（如窗口拖宽变居中）：按当前形态的样式表圆角把四角原样写回。
@@ -182,7 +184,8 @@ export const createSheetCorner = (ctx : SheetContext) : SheetCorner => {
 			const radii = win == null ? null : ctx.form.value.radii(win, ctx.props)
 			applyCorner({
 				elementId : ctx.panelId,
-				radii : radii ?? { top : STD_RADIUS, bottom : 0 }
+				radii : radii ?? { top : STD_RADIUS, bottom : 0 },
+				clipsToBounds : !allowGlassOverflow()
 			})
 		}
 	}, { flush : 'post' })

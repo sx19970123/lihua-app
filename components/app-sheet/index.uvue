@@ -1,5 +1,5 @@
 <template>
-	<view class="app-sheet">
+	<view class="app-sheet" :class="glassOverflowClass">
 		<!-- 遮罩与面板同父兄弟、同为 fixed，层序靠显式 z-index（面板高于 app-mask 的 999） -->
 		<app-mask v-if="overlay && stack == null" ref="maskEl"
 			@click="onMaskClick" />
@@ -7,13 +7,13 @@
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 小程序：面板内的触摸移动在面板根就地拦下（catch），页面不跟着滚、外层滚动条不出现；面板自身的手势照常在这里处理。
 			 子级 scroll-view 自己接管内部滚动，不受影响 -->
-		<view :id="panelId" class="app-sheet-panel" :class="panelCls" :style="panelStyle"
+		<view :id="panelId" class="app-sheet-panel" :class="surfacePanelCls" :style="panelStyle"
 			@touchstart="onTouchStart" @touchmove.stop="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
 		<!-- #ifdef APP-ANDROID -->
 		<!-- 安卓：面板首次显示时才创建，带着当时的样式直接实例化 -->
-		<view v-if="panelAlive" ref="panelEl" :id="panelId" class="app-sheet-panel" :class="panelCls" :style="panelStyle"
+		<view v-if="panelAlive" ref="panelEl" :id="panelId" class="app-sheet-panel" :class="surfacePanelCls" :style="panelStyle"
 			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- #endif -->
 		<!-- #ifndef APP-ANDROID -->
@@ -26,46 +26,44 @@
 			<native-view v-if="cornerLayer" :key="cornerKey" :id="layerId" class="app-sheet-corner-layer" @init="onLayerInit" />
 			<!-- #endif -->
 			<!-- #ifdef APP-IOS -->
-			<glass-effect-view v-if="glassSurface.enabled" class="app-sheet-glass-background"
+			<glass-effect-view v-if="glassSurface.enabled" :id="glassBackgroundId" ref="glassBackgroundEl"
+				class="app-sheet-glass-background" :style="glassBackgroundStyle"
 				glass-style="regular" :interactive="false" :tint-color="glassTint" />
 			<!-- #endif -->
 			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下 -->
-			<view v-if="mounted" class="app-sheet-body">
-				<!-- 头部（整条是拖动热区）：把手行与标题行按 head 显示；标题行里左右槽等宽、标题居中。
+			<view v-if="mounted" class="app-sheet-body" :class="glassOverflowClass">
+				<!-- 头部（整条是拖动热区）：按 head 显示把手或标题栏；标题栏左右槽等宽。
 					触摸移动就地处理，不冒泡、不带动页面滚动（小程序端靠修饰符编译成 catch） -->
-				<view class="app-sheet-header" :style="headerStyle" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
+				<view v-if="showHandle || showHeader" class="app-sheet-header" :class="glassOverflowClass" :style="headerStyle" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
 					<!-- 把手：停在关闭位时点击展开 -->
 					<view v-if="showHandle" class="app-sheet-handle" @touchstart="onHandleTouchStart">
 						<view class="app-sheet-handle-bar" />
 					</view>
-					<view v-if="showHeader" class="app-sheet-row">
-						<view class="app-sheet-side">
-							<view class="app-sheet-side-fill" :style="sideStyle">
-								<view class="app-sheet-side-inner">
+					<view v-if="showHeader" class="app-sheet-row" :class="glassOverflowClass">
+						<view class="app-sheet-side" :class="glassOverflowClass">
+							<view class="app-sheet-side-fill" :class="glassOverflowClass" :style="sideStyle">
+								<view class="app-sheet-side-inner" :class="glassOverflowClass">
 									<slot name="left" :close="close" />
 								</view>
 							</view>
 						</view>
-						<view class="app-sheet-title">
+						<view class="app-sheet-title" :class="titleClass">
 							<slot name="title" :close="close">
 								<text v-if="(title ?? '') !== ''" class="app-sheet-title-text">{{ title }}</text>
 							</slot>
 						</view>
-						<view class="app-sheet-side app-sheet-side--end">
-							<view class="app-sheet-side-fill app-sheet-side-fill--end" :style="sideStyle">
-								<view class="app-sheet-side-inner">
+						<view class="app-sheet-side app-sheet-side--end" :class="glassOverflowClass">
+							<view class="app-sheet-side-fill app-sheet-side-fill--end" :class="glassOverflowClass" :style="sideStyle">
+								<view class="app-sheet-side-inner" :class="glassOverflowClass">
 									<slot name="right" :close="close">
-										<view v-if="showClose" class="app-sheet-close"
-											:hover-class="themeStore.isDark ? 'app-pressed-inset-dark' : 'app-pressed-inset'"
-											:hover-stay-time="100" @click="close">
-											<app-icon class="app-sheet-close-icon" name="close" />
-										</view>
+										<app-button v-if="showClose" icon="close" aria-label="关闭" round :glass="closeButtonGlass" @click="close" />
 									</slot>
 								</view>
 							</view>
 						</view>
 					</view>
 				</view>
+				<view v-else class="app-sheet-header app-sheet-header-spacer" />
 				<!-- 内容区：铺满头部下方 -->
 				<!-- #ifdef APP-IOS -->
 				<view class="app-sheet-main" :style="mainStyle" @touchmove.capture="onBodyTouchMoveCapture">
@@ -87,7 +85,7 @@
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
+	import AppButton from '@/components/app-button/index.uvue'
 	// 底部面板的壳：按属性与运行环境选出生效形态，把共用的件（遮罩、头部、内容、手势、运动、写层、曲率）装起来；模板只有一份，形态切换时内容不重建。
 	// 形态：drawer=抽屉（缺省），peek=露头，card=卡片；大屏上窗口够宽（不小于 600）且放得下卡片宽度（两侧留白不小于阈值）时换成居中。
 	// 居中的宽度固定、按屏幕短边分档（原卡片形态用小号，其余按设备选大/中/小号）：按整个窗口上下居中，拖窗口时卡片宽度不变，
@@ -102,9 +100,11 @@
 	import { useThemeStore } from '@/stores/theme'
 	import { isWideWindow, useFormFactor } from '@/utils/form-factor'
 	import { createSheetContext } from './sheet-context'
-	// #ifdef APP-IOS
 	import { resolveGlassOptions } from '@/utils/components/glass'
-	import { STD_SHEET_GLASS_TINT, STD_SHEET_GLASS_TINT_DARK } from '@/utils/tokens-std'
+	// #ifdef APP-IOS
+	import { STD_RADIUS, STD_SHEET_GLASS_TINT, STD_SHEET_GLASS_TINT_DARK } from '@/utils/tokens-std'
+	import { applyCorner } from '@/uni_modules/lihua-corner'
+	import { positiveRadius } from './form/sheet-form'
 	// #endif
 	import type { GlassOptions } from '@/utils/components/glass'
 
@@ -135,7 +135,7 @@
 		// 默认 false。开启后按头部和默认插槽内容的自然高度量高，封顶为可用高度并覆盖 height。居中形态忽略此项。
 		// 使用滚动容器时，由调用方为面板指定高度。
 		autoHeight?: boolean
-		// 头部形态：handle=只有把手，header=只有标题行，both=两者都有，none=都没有。不传时露头形态为 handle，否则为 header
+		// 头部形态：handle=把手，header=标题栏，none=顶部留白。不传时露头形态为 handle，否则为 header
 		head?: string
 		// 形态：drawer=抽屉（不传）；peek=露头——关闭位露出头部、面板与内容在挂载时就创建；card=卡片——面板与页面边缘留出边界、底角贴合屏幕圆角。
 		// 大屏（屏幕短边不小于 600）上、窗口宽度不小于 600 且放得下卡片（两侧留白不小于 32）时换成居中：宽度固定、按屏幕短边分档
@@ -150,13 +150,16 @@
 		// 手机卡片的底角取不到屏幕圆角时的兜底半径（px），覆盖全局兜底
 		radiusBottom?: number
 		glass?: GlassOptions
+		// 省略时随默认 Q 弹关闭按钮启用。自定义玻璃插槽可显式开启。
+		allowGlassOverflow?: boolean | null
 	}>(), {
 		closable : true,
 		draggable : true,
 		closeOnContentDrag : true,
 		bodyScrollable : true,
 		liftEnabled : true,
-		overlay : true
+		overlay : true,
+		allowGlassOverflow : null
 	})
 
 	const emit = defineEmits<{
@@ -192,7 +195,16 @@
 	themeStore.init()
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
-	const ctx = createSheetContext(props, emit, page, owner, useFormFactor())
+	const closeButtonGlass: GlassOptions = { enabled: true, interactive: true }
+	const closeButtonGlassInteractive = resolveGlassOptions(closeButtonGlass).interactive
+	const slots = useSlots()
+	const allowGlassOverflow = (hasTitleBar : boolean) => props.allowGlassOverflow
+		?? (hasTitleBar && closeButtonGlassInteractive && props.closable === true && !slots.right)
+	const ctx = createSheetContext(props, emit, page, owner, useFormFactor(), allowGlassOverflow)
+	const glassOverflowClass = computed(() => allowGlassOverflow(ctx.showHeader.value) ? 'app-glass-overflow' : '')
+	const titleClass = computed(() => slots.title && glassOverflowClass.value
+		? glassOverflowClass.value : 'app-sheet-title-clip')
+	const panelOverflowClass = computed(() => glassOverflowClass.value || 'app-sheet-panel-clip')
 
 	// #ifdef APP-ANDROID
 	// 面板首次显示时才创建：带着当时的样式直接实例化
@@ -232,12 +244,39 @@
 	const { panelEl, panelStyle } = ctx.platform
 	// #ifdef APP-IOS
 	const glassSurface = computed(() => resolveGlassOptions(props.glass))
-	const surfacePanelCls = computed(() => panelCls.value + (glassSurface.value.enabled ? ' app-sheet-panel-glass' : ''))
+	const glassBackgroundId = panelId + '-glass'
+	const glassBackgroundEl = ref<UniElement | null>(null)
+	const glassBackgroundRadii = computed(() => {
+		const win = ctx.win.value
+		const radii = win == null ? null : ctx.form.value.radii(win, props)
+		const top = ctx.usesNative.value ? positiveRadius(props.radius, STD_RADIUS) : radii?.top ?? STD_RADIUS
+		return { top, bottom: radii?.bottom ?? 0 }
+	})
+	const glassBackgroundStyle = computed(() => {
+		const { top, bottom } = glassBackgroundRadii.value
+		return {
+			borderTopLeftRadius: top + 'px',
+			borderTopRightRadius: top + 'px',
+			borderBottomLeftRadius: bottom + 'px',
+			borderBottomRightRadius: bottom + 'px'
+		}
+	})
+	watch([glassBackgroundEl, ctx.shown, ctx.usesNative, glassBackgroundRadii], () => {
+		if (glassBackgroundEl.value == null || !ctx.shown.value || !ctx.nativeCorner) return
+		applyCorner({
+			elementId: glassBackgroundId,
+			radii: glassBackgroundRadii.value,
+			curve: ctx.usesNative.value ? { fit: true } : null
+		})
+	}, { flush: 'post' })
+	const surfacePanelCls = computed(() => panelCls.value
+		+ (glassSurface.value.enabled ? ' app-sheet-panel-glass' : '')
+		+ ' ' + panelOverflowClass.value)
 	const glassTint = computed(() => glassSurface.value.tintColor
 		?? (themeStore.isDark ? STD_SHEET_GLASS_TINT_DARK : STD_SHEET_GLASS_TINT))
 	// #endif
 	// #ifndef APP-IOS
-	const surfacePanelCls = panelCls
+	const surfacePanelCls = computed(() => panelCls.value + ' ' + panelOverflowClass.value)
 	// #endif
 	const { sideStyle } = ctx.content
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
@@ -286,14 +325,10 @@
 		if (ctx.shown.value) ctx.content.fitLayout(true)
 	}, { flush: 'post' })
 
-	// 头部形态变化：关闭位高度随之变化，重新对位，再量布局
-	watch(() => props.head, () => {
-		ctx.content.resetHeadH()
-		ctx.layout.refresh()
-		nextTick(() => {
-			ctx.content.fitLayout(true)
-		})
-	})
+	// 头部形态变化后，按新内容和留白测量关闭位。
+	watch([showHeader, showHandle], () => {
+		ctx.content.fitLayout(true)
+	}, { flush: 'post' })
 
 	// 窗口宽高、屏幕尺寸或屏幕方向变化（旋转、折叠屏开合、分屏、窗口拖拽）：重量布局并重判形态。
 	// 形态可能随之切换，头部行数跟着变；拖动中的结束拖动后回到当前目标。
@@ -302,7 +337,6 @@
 		if (!ctx.shown.value || !ctx.layout.syncToWindow(includeHeight)) {
 			return
 		}
-		ctx.content.resetHeadH()
 		ctx.layout.refresh()
 		if (ctx.phase === 'drag') {
 			ctx.dragTouchId = null
@@ -398,14 +432,17 @@
 		if (ctx.form.value.peek) {
 			ctx.mounted.value = true
 			ctx.shown.value = true
-			// 自动高度等打开前再量（打开流程会等量定高度再入场），其余形态挂载即量头部
-			if (!ctx.autoFit.value) {
+			ctx.motion.writeY(ctx.panelH.value)
+			if (props.visible !== true) {
 				nextTick(() => {
-					ctx.content.fitLayout(true)
+					if (ctx.opened.value) return
+					ctx.content.fitLayout(true, () => {
+						if (ctx.opened.value) return
+						ctx.motion.writeY(ctx.panelH.value)
+						ctx.motion.slideIn()
+					})
 				})
 			}
-			ctx.motion.writeY(ctx.panelH.value)
-			ctx.motion.slideIn()
 		} else {
 			ctx.motion.writeY(ctx.layout.yClosed())
 		}
@@ -454,6 +491,8 @@
 </script>
 
 <style lang="scss">
+	@import '@/styles/glass-overflow.scss';
+
 	/* 面板：几何由 JS 下发（top/height），位移由 JS 逐帧写入；层序须高于 app-mask 的 999 */
 	.app-sheet-panel {
 		position: fixed;
@@ -461,12 +500,15 @@
 		right: 0;
 		z-index: 1000;
 		transform-origin: center bottom;
-		overflow: hidden;
 		border-radius: var(--std-radius) var(--std-radius) 0 0;
 		background-color: var(--std-emphasis-bg);
 		/* #ifndef APP */
 		will-change: transform;
 		/* #endif */
+	}
+
+	.app-sheet-panel-clip {
+		overflow: hidden;
 	}
 
 	/* #ifdef APP-IOS */
@@ -481,6 +523,7 @@
 		bottom: 0;
 		left: 0;
 		pointer-events: none;
+		overflow: hidden;
 	}
 	/* #endif */
 
@@ -545,17 +588,10 @@
 		width: 360px;
 	}
 
-	/* #ifdef APP-IOS || APP-ANDROID */
-	/* 卡片连续曲率模式：四角由原生曲率成形，面板自身不带细线与投影 */
+	/* #ifdef APP-ANDROID */
+	/* 连续曲率的面板由原生底色层绘制。 */
 	.app-sheet-panel-native {
-		/* #ifdef APP-IOS */
-		/* UIKit 在面板自身按四角裁切 */
-		overflow: hidden;
-		/* #endif */
-		/* #ifdef APP-ANDROID */
-		/* 底色由底色层画，面板透明 */
 		background-color: transparent;
-		/* #endif */
 	}
 	/* #endif */
 
@@ -597,14 +633,19 @@
 		height: var(--uni-safe-area-inset-bottom);
 	}
 
-	/* 头部：把手行、标题行按 head 显示 */
+	/* 头部由内容和上下内边距撑开。 */
 	.app-sheet-header {
 		flex-direction: column;
+		flex-shrink: 0;
+	}
+
+	.app-sheet-header-spacer {
+		padding-top: var(--std-gap-lg);
 	}
 
 	/* 把手行 */
 	.app-sheet-handle {
-		height: 48px;
+		padding: var(--std-gap-xl) 0;
 		align-items: center;
 		justify-content: center;
 	}
@@ -618,7 +659,7 @@
 
 	/* 标题行 */
 	.app-sheet-row {
-		height: 56px;
+		padding: var(--std-gap-sm) 0;
 		flex-direction: row;
 		align-items: center;
 	}
@@ -626,7 +667,6 @@
 	/* 左右槽：内距取页面边距，不参与压缩；两槽等宽（宽度由 fitLayout 量得），标题因此居中 */
 	.app-sheet-side {
 		flex-shrink: 0;
-		height: 44px;
 		padding: 0 var(--std-page-margin-x);
 		flex-direction: row;
 		align-items: center;
@@ -651,13 +691,16 @@
 		align-items: center;
 	}
 
-	/* 标题：占满两槽之间，内容居中，超出裁剪 */
+	/* 标题：占满两槽之间，内容居中。 */
 	.app-sheet-title {
 		flex: 1;
 		min-width: 0;
 		flex-direction: row;
 		justify-content: center;
 		align-items: center;
+	}
+
+	.app-sheet-title-clip {
 		overflow: hidden;
 	}
 
@@ -674,21 +717,4 @@
 		color: var(--std-emphasis-color);
 	}
 
-	/* 关闭钮：圆形，热区 44 */
-	.app-sheet-close {
-		width: 44px;
-		height: 44px;
-		border-radius: var(--std-radius-full);
-		background-color: var(--std-secondary-bg);
-		justify-content: center;
-		align-items: center;
-	}
-
-	.app-sheet-close-icon {
-		font-size: 18px;
-		color: var(--std-emphasis-color);
-	}
-
-	/* 按压类（styles/press.scss）：须在含 background-color 的规则之后 */
-	@import '@/styles/press.scss';
 </style>

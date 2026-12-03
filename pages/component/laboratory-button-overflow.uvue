@@ -1,0 +1,89 @@
+<template>
+	<view class="page-padding overflow-lab">
+		<text v-if="glassAvailable" class="demo-body-text">按住 X 向右拖动，再逐层开启裁切，对照玻璃轮廓在哪条边界被截断。</text>
+		<text v-else class="demo-body-text">Q 弹需要 iOS 26 或更高版本，当前设备显示普通按钮。</text>
+
+		<view class="overflow-lab-stage">
+			<view class="overflow-lab-frame overflow-lab-outer" :class="{ 'overflow-lab-clip': clipOuter }">
+				<view class="overflow-lab-frame overflow-lab-middle" :class="{ 'overflow-lab-clip': clipMiddle }">
+					<view class="overflow-lab-frame overflow-lab-inner" :class="{ 'overflow-lab-clip': clipInner }">
+						<app-button icon="close" aria-label="测试 Q 弹" round :glass="buttonGlass" />
+					</view>
+				</view>
+			</view>
+		</view>
+
+		<view class="overflow-lab-control">
+			<app-checkbox v-model:checked="clipOuter" label="裁切最外层（蓝框）" />
+		</view>
+		<view class="overflow-lab-control">
+			<app-checkbox v-model:checked="clipMiddle" label="裁切中间层（紫框）" />
+		</view>
+		<view class="overflow-lab-control">
+			<app-checkbox v-model:checked="clipInner" label="裁切直接父级（橙框）" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import { supportsGlass } from '@/utils/components/glass'
+	import type { GlassOptions } from '@/utils/components/glass'
+
+	const glassAvailable = supportsGlass()
+	const buttonGlass: GlassOptions = { enabled: true, interactive: true }
+	const clipOuter = ref(false)
+	const clipMiddle = ref(false)
+	const clipInner = ref(false)
+</script>
+
+<style lang="scss">
+	@import '@/styles/demo.scss';
+
+	.overflow-lab {
+		overflow: visible;
+	}
+
+	.overflow-lab-stage,
+	.overflow-lab-control {
+		margin-top: var(--std-gap-md);
+	}
+
+	.overflow-lab-stage {
+		padding: var(--std-gap-lg) 36px var(--std-gap-lg) 0;
+		overflow: visible;
+	}
+
+	.overflow-lab-frame {
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+		border-width: 1px;
+		border-style: solid;
+		overflow: visible;
+	}
+
+	.overflow-lab-outer {
+		height: 144px;
+		padding-right: 3px;
+		border-color: var(--std-primary);
+	}
+
+	.overflow-lab-middle {
+		width: 75%;
+		height: 108px;
+		padding-right: 3px;
+		border-color: #8b5cf6;
+	}
+
+	.overflow-lab-inner {
+		width: 65%;
+		height: 72px;
+		border-color: #f97316;
+	}
+
+	.overflow-lab-clip {
+		overflow: hidden;
+	}
+</style>

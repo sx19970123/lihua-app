@@ -5,10 +5,10 @@
 			<text v-else class="demo-label">原生玻璃需要 iOS 26 或更高版本，当前显示普通 Sheet。</text>
 			<button @click="sheetDemoGlassVisible = true">打开抽屉</button>
 		</app-card>
-		<app-sheet v-model:visible="sheetDemoGlassVisible" title="液态玻璃 Sheet" head="both"
+		<app-sheet v-model:visible="sheetDemoGlassVisible" title="液态玻璃 Sheet"
 			:glass="{ enabled: sheetDemoGlassEnabled }" :height="0.62" body-at-top :body-scrollable="false">
 			<view class="sheet-demo-auto">
-				<text class="demo-body-text">从把手或正文上提，松手观察回弹。</text>
+				<text class="demo-body-text">从标题栏或正文上提，松手观察回弹。</text>
 			</view>
 		</app-sheet>
 		<app-card class="demo-card" title="三层 Sheet">
@@ -52,7 +52,7 @@
 
 		<app-card class="demo-card" title="露头形态（mode=peek，单档展开）">
 			<text class="demo-label">点「呼出」才挂载抽屉并从屏幕外滑入，关闭位露出头部不收起（收起后仍露头）。展开后直接停在 80%，松手承接速度、弹簧回位；往下拖收回。从内容顶部开始下拉可带动面板，从中间起手则滚动内容。窗口够宽时变成居中卡片、不留收起态</text>
-			<text class="demo-label">头部形态 head：把手 / 标题行 / 两者 / 无（切换后关闭位高度跟着变）</text>
+			<text class="demo-label">头部形态 head：把手 / 标题行 / 顶部留白（切换后关闭位高度跟着变）</text>
 			<view class="demo-row">
 				<app-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
 			</view>
@@ -137,7 +137,7 @@
 		</app-sheet>
 
 		<!-- 抽屉三：裸内容 -->
-		<app-sheet v-model:visible="bareVisible" title="消息" head="both"
+		<app-sheet v-model:visible="bareVisible" title="消息"
 			:body-at-top="bareAtTop" :body-at-bottom="bareAtBottom" :close-on-content-drag="!bareRefreshEnabled" @open="measureBareViewport">
 			<template #default="{ lift }">
 				<scroll-view ref="bareScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="bareBounces"
@@ -241,8 +241,7 @@
 	const HEAD_MODES : { label : string, value : string }[] = [
 		{ label: '把手', value: 'handle' },
 		{ label: '标题行', value: 'header' },
-		{ label: '两者', value: 'both' },
-		{ label: '无', value: 'none' },
+		{ label: '留白', value: 'none' },
 	]
 	const bareVisible = ref<boolean>(false)
 	const bareBounces = ref<boolean>(false)

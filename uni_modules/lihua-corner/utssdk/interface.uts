@@ -49,6 +49,7 @@ export type ApplyCornerOptions = {
 	radii : CornerRadii
 	curve ?: CornerCurve | null
 	backgroundColor ?: string
+	clipsToBounds ?: boolean
 }
 
 /**

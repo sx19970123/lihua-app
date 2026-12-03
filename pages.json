@@ -47,6 +47,12 @@
 			}
 		},
 		{
+			"path": "pages/component/laboratory-button-overflow",
+			"style": {
+				"navigationBarTitleText": "液态玻璃按钮裁切"
+			}
+		},
+		{
 			"path": "pages/component/card",
 			"style": {
 				"navigationBarTitleText": "app-card"

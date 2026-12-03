@@ -41,7 +41,7 @@ export const applyCorner : ApplyCorner = function (options : ApplyCornerOptions)
 					bottomR = heldR
 				}
 				view!.cornerConfiguration = UICornerConfiguration.corners(topLeftRadius = top, topRightRadius = top, bottomLeftRadius = bottomL, bottomRightRadius = bottomR)
-				view!.clipsToBounds = true
+				view!.clipsToBounds = options.clipsToBounds ?? true
 			}
 		})
 	}
