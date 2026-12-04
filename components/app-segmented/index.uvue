@@ -1,9 +1,10 @@
 <template>
-	<view class="app-segmented" :class="rootCls" @touchstart="onTouchStart" @touchmove="onTouchMove"
+	<view class="app-segmented app-glass-overflow" :class="rootCls" @touchstart="onTouchStart" @touchmove="onTouchMove"
 		@touchend="onTouchEnd" @touchcancel="onTouchCancel">
-		<segmented-track :active="trackGlassActive" :interactive="trackInteractiveActive" :round="isRound"
+		<!-- 形状切换时重建轨道，避免原生节点保留上一次的圆角样式。 -->
+		<segmented-track :key="isRound ? 'round' : 'default'" :active="trackGlassActive" :interactive="trackInteractiveActive" :round="isRound"
 			:tint-color="resolvedGlass.tintColor ?? STD_GLASS_TINT">
-			<view ref="groupEl" class="app-segmented-group">
+			<view ref="groupEl" class="app-segmented-group app-glass-overflow">
 				<!-- 按压高亮：与滑块同形同位，层序在滑块下 -->
 				<view class="app-segmented-ghost" :class="ghostCls" :style="ghostStyle" />
 				<!-- 滑块：纯色块无文案（选中态=段内文字/图标变色，落下后才高亮） -->
@@ -144,7 +145,7 @@
 			}
 		})
 	}
-	watch([ctx.items, () => props.size, () => props.block, trackGlassActive], resettle)
+	watch([ctx.items, () => props.size, () => props.block, trackGlassActive, isRound], resettle)
 	const formFactor = useFormFactor()
 	watch(formFactor.events, ctx.layout.measure, { flush: 'post' })
 	let stopObserving : (() => void) | null = null
@@ -167,10 +168,10 @@
 <style lang="scss">
 	/* 按压类（styles/press.scss）：影子高亮的底色 */
 	@import '@/styles/press.scss';
+	@import '@/styles/glass-overflow.scss';
 
 	.app-segmented {
 		flex-direction: column;
-		overflow: visible;
 	}
 
 	/* 内容宽模式：不拉伸占满，宽度随内容 */

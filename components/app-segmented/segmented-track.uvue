@@ -1,12 +1,13 @@
 <template>
 	<!-- #ifdef APP-IOS -->
-	<glass-effect-view v-if="active" class="app-segmented-track" :class="round ? 'app-segmented-track-round' : ''"
+	<glass-effect-view v-if="active" class="app-segmented-track app-glass-overflow"
+		:class="round ? 'app-segmented-track-round' : 'app-segmented-track-default'"
 		glass-style="regular" :interactive="interactive" :tint-color="tintColor">
 		<slot />
 	</glass-effect-view>
 	<!-- #endif -->
-	<view v-if="!active" class="app-segmented-track app-segmented-track-plain"
-		:class="round ? 'app-segmented-track-round' : ''">
+	<view v-if="!active" class="app-segmented-track app-segmented-track-plain app-glass-overflow"
+		:class="round ? 'app-segmented-track-round' : 'app-segmented-track-default'">
 		<slot />
 	</view>
 </template>
@@ -21,15 +22,19 @@
 </script>
 
 <style lang="scss">
+	@import '@/styles/glass-overflow.scss';
+
 	.app-segmented-track {
 		flex-direction: column;
 		padding: 0 var(--std-gap-xs);
-		border-radius: var(--std-radius);
-		overflow: visible;
 	}
 
 	.app-segmented-track-plain {
 		background-color: var(--std-secondary-bg);
+	}
+
+	.app-segmented-track-default {
+		border-radius: var(--std-radius);
 	}
 
 	.app-segmented-track-round {
