@@ -1,3 +1,4 @@
+import type { BackBehavior } from '@/utils/components/back-manager'
 // 抽屉各职责模块共用的上下文：属性与事件、响应式状态、宿主实例，以及跨模块读写的普通状态。
 // 模块之间不互相引用，一律经 ctx 读写；几何、内容、运动、手势、写层、曲率在 createSheetContext 里装配
 import { computed, inject, ref, shallowRef } from 'vue'
@@ -36,6 +37,7 @@ export type SheetProps = {
 	visible?: boolean
 	overlay?: boolean
 	closable?: boolean
+	backBehavior?: BackBehavior
 	draggable?: boolean
 	closeOnContentDrag?: boolean
 	bodyAtTop?: boolean
@@ -225,6 +227,8 @@ export const createSheetContext = (props : SheetProps, emit : SheetEmit, page : 
 		panelTop,
 		lift,
 		overlay : () => props.overlay === true,
+		backBehavior : () => props.backBehavior ?? (props.overlay !== true ? 'navigate' : props.closable === true ? 'close' : 'block'),
+		close : () => ctx.motion.close(),
 		dismiss : () => {
 			if (props.closable === true) {
 				ctx.motion.close()

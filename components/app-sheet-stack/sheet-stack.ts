@@ -1,3 +1,4 @@
+import type { BackBehavior } from '@/utils/components/back-manager'
 import { computed, shallowRef } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 
@@ -10,6 +11,8 @@ export type SheetStackEntry = {
 	lift : ComputedRef<number>
 	overlay : () => boolean
 	dismiss : () => void
+	backBehavior : () => BackBehavior
+	close : () => void
 }
 
 export const createSheetStack = (edgeOffset : () => number) => {
@@ -48,11 +51,7 @@ export const createSheetStack = (edgeOffset : () => number) => {
 		top.dismiss()
 		return true
 	}
-	const onBack = () : boolean => {
-		const top = touchTop.value
-		return top != null && top.overlay() && dismissTop()
-	}
-	return { entries, touchTop, edgeOffset, maskProgress, add, remove, dismissTop, onBack }
+	return { entries, touchTop, edgeOffset, maskProgress, add, remove, dismissTop }
 }
 
 export type SheetStack = ReturnType<typeof createSheetStack>

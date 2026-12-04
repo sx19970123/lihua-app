@@ -11,6 +11,18 @@
 				<text class="demo-body-text">从标题栏或正文上提，松手观察回弹。</text>
 			</view>
 		</app-sheet>
+		<app-card class="demo-card" title="返回行为">
+			<button @click="openBackDemo('block')">拦截返回</button>
+			<button @click="openBackDemo('close')">返回关闭 Sheet</button>
+			<button @click="openBackDemo('navigate')">放行页面返回</button>
+		</app-card>
+		<app-sheet v-model:visible="backDemoVisible" title="返回行为" :back-behavior="backDemoBehavior"
+			:height="0.4" :body-scrollable="false">
+			<view class="sheet-demo-auto">
+				<text class="demo-body-text">{{ backDemoHint }}</text>
+				<button @click="backDemoVisible = false">关闭 Sheet</button>
+			</view>
+		</app-sheet>
 		<app-card class="demo-card" title="三层 Sheet">
 			<text class="demo-label">打开番剧筛选，选择制作公司，再点一家公司的名称打开第三层。手机上每层露出后层的顶部边缘。</text>
 			<app-checkbox v-if="sheetGlassSupported" v-model:checked="stackGlassEnabled" label="三层都使用液态玻璃" />
@@ -219,10 +231,23 @@
 	import { useDemoTailRows } from './use-demo-tail-rows'
 	import { useSheetScroll } from '@/components/app-sheet/use-sheet-scroll'
 	import { supportsGlass } from '@/utils/components/glass'
+	import type { BackBehavior } from '@/utils/components/back-manager'
 
 	const sheetGlassSupported = supportsGlass()
 	const sheetDemoGlassEnabled = ref(sheetGlassSupported)
 	const sheetDemoGlassVisible = ref(false)
+
+	const backDemoVisible = ref(false)
+	const backDemoBehavior = ref<BackBehavior>('block')
+	const backDemoHint = computed(() => {
+		if (backDemoBehavior.value === 'navigate') return '返回操作放行。可从 iOS 屏幕左缘侧滑返回上一页。'
+		if (backDemoBehavior.value === 'close') return '按返回或从 iOS 屏幕左缘侧滑，关闭 Sheet 并留在当前页。'
+		return '返回事件会被拦截。关闭 Sheet 后可验证 iOS 左缘侧滑是否恢复。'
+	})
+	const openBackDemo = (behavior : BackBehavior) => {
+		backDemoBehavior.value = behavior
+		backDemoVisible.value = true
+	}
 
 	const stackGlassEnabled = ref(sheetGlassSupported)
 	const stackGlass = computed(() => ({ enabled: stackGlassEnabled.value }))

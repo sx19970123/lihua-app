@@ -6,6 +6,7 @@
 </template>
 
 <script setup lang="ts">
+	import { useBackManager } from '@/utils/components/back-manager'
 	import AppMask from '@/components/app-mask/index.uvue'
 	import type { AppMaskExpose } from '@/components/app-mask/types'
 	import { createSheetStack, SHEET_STACK_KEY } from './sheet-stack'
@@ -24,7 +25,15 @@
 		maskEl.value?.setProgress(stack.maskProgress.value)
 	}, { flush: 'post' })
 
-	// #ifdef APP || WEB
-	onBackPress(stack.onBack)
-	// #endif
+	useBackManager(
+		() => stack.entries.value.length > 0,
+		() => stack.touchTop.value?.backBehavior() ?? null,
+		() => stack.touchTop.value?.close(),
+		0,
+		() => {
+			// 退场层仍然可见，原生侧滑等它完全移除后再恢复。
+			const entries = stack.entries.value
+			return entries[entries.length - 1]?.backBehavior() ?? null
+		}
+	)
 </script>

@@ -103,6 +103,8 @@
 	import { useThemeStore } from '@/stores/theme'
 	import { isWideWindow, useFormFactor } from '@/utils/form-factor'
 	import { createSheetContext } from './sheet-context'
+	import { useBackManager } from '@/utils/components/back-manager'
+	import type { BackBehavior } from '@/utils/components/back-manager'
 	import { resolveGlassOptions } from '@/utils/components/glass'
 	// #ifdef APP-IOS
 	import { STD_RADIUS, STD_SHEET_GLASS_TINT, STD_SHEET_GLASS_TINT_DARK } from '@/utils/tokens-std'
@@ -119,6 +121,8 @@
 		title?: string
 		// 默认 true，允许默认关闭按钮、遮罩点击、返回键及下拉关闭。设为 false 时由调用方控制开合。
 		closable?: boolean
+		// 返回时拦截、关闭 Sheet 或放行页面返回。省略时沿用遮罩及 closable 的默认规则。
+		backBehavior?: BackBehavior
 		// 默认 true，允许拖动面板，受 closable 约束。
 		draggable?: boolean
 		// 默认 true，允许从内容顶部起手下拉收起。内容区启用下拉刷新时可设为 false。
@@ -239,15 +243,17 @@
 		}
 	}
 
-	// #ifdef APP || WEB
-	onBackPress(() : boolean => {
-		if (stack != null || !props.overlay || !ctx.shown.value || ctx.sheetY >= ctx.layout.yClosed()) {
-			return false
-		}
-		onMaskClick()
-		return true
-	})
-	// #endif
+	if (stack == null) {
+		useBackManager(
+			() => ctx.shown.value,
+			() => ctx.sheetY >= ctx.layout.yClosed() ? null : ctx.stackEntry.backBehavior(),
+			ctx.motion.close,
+			0,
+			() => ctx.peek.value && !ctx.opened.value && ctx.peekShadowVisible.value
+				? null
+				: ctx.stackEntry.backBehavior()
+		)
+	}
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { maskEl, panelId, layerId, mounted, autoFit, showHandle, showHeader, panelCls, contentLift, peekShadowVisible } = ctx
