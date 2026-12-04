@@ -38,7 +38,7 @@
 			<view v-if="glassAvailable" class="demo-glass-stage">
 				<demo-rainbow-backdrop />
 				<view class="demo-glass-content">
-					<app-space wrap gap="md" align="center" glass-interactive>
+					<app-space class="app-glass-overflow" wrap gap="md" align="center">
 						<app-space-item>
 							<app-tag text="玻璃" round :glass="{ enabled: true }" />
 						</app-space-item>
@@ -183,6 +183,7 @@ function reset() {
 </script>
 
 <style lang="scss" scoped>
+	@import '@/styles/glass-overflow.scss';
 .demo-section {
 	margin-bottom: var(--std-gap-lg);
 }

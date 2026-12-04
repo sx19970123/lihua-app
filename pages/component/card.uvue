@@ -12,7 +12,7 @@
 			<text class="demo-body-text">hover 开启按压反馈，click = {{ cardClickCount }}</text>
 		</app-card>
 
-		<app-space class="demo-card" direction="vertical" align="stretch" gap="md" :glass-interactive="glassSupported">
+		<app-space class="app-glass-overflow demo-card" direction="vertical" align="stretch" gap="md">
 			<app-space-item v-for="sample in glassSamples" :key="sample.title">
 				<view class="demo-glass-card">
 					<demo-rainbow-backdrop />
@@ -46,6 +46,7 @@
 </script>
 
 <style lang="scss">
+	@import '@/styles/glass-overflow.scss';
 	/* 组件 demo 页公共样式（styles/demo.scss，编译期合并） */
 	@import '@/styles/demo.scss';
 

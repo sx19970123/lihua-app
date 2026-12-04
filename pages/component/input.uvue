@@ -37,8 +37,7 @@
 						</view>
 					</scroll-view>
 					<view class="input-demo-search-floating" :class="{ 'input-demo-search-floating-interactive': glassInteractive }">
-						<app-space direction="vertical" align="stretch" gap="none"
-							:glass-interactive="glassInteractive" :glass-insets="glassInsets">
+						<app-space class="app-glass-overflow" direction="vertical" align="stretch" gap="none">
 							<app-space-item>
 								<app-input v-model="query" :glass="glass" shape="round" placeholder="搜索组件" clearable>
 									<template #prepend><app-icon name="search" class="input-demo-search-icon" /></template>
@@ -80,7 +79,6 @@
 	const resolvedGlass = computed(() => resolveGlassOptions(glass.value))
 	const glassSupported = supportsGlass()
 	const glassInteractive = computed(() => resolvedGlass.value.interactive)
-	const glassInsets = { left: 8, right: 8 }
 	const categories = ['卡片', '输入框', '按钮', '标签', '分段控件', '列表', '间距', '弹层']
 
 	const onSearchScroll = (event: UniScrollEvent) => {
@@ -101,6 +99,7 @@
 </script>
 
 <style lang="scss">
+	@import '@/styles/glass-overflow.scss';
 	@import '@/styles/demo.scss';
 
 	.input-demo-search-icon {

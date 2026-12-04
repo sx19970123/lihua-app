@@ -1,6 +1,6 @@
 <template>
-	<view class="app-space" :style="glassPadding">
-		<view class="app-space-layout" :class="layoutClasses" :style="layoutMargins">
+	<view class="app-space app-glass-overflow">
+		<view class="app-space-layout app-glass-overflow" :class="layoutClasses" :style="layoutMargins">
 			<slot />
 		</view>
 	</view>
@@ -10,13 +10,6 @@
 	import { SPACE_ITEM_MARGINS_KEY } from './space-context'
 	import type { SpaceItemMargins } from './space-context'
 
-	type GlassInsets = {
-		top?: number
-		right?: number
-		bottom?: number
-		left?: number
-	}
-
 	const props = withDefaults(defineProps<{
 		direction?: 'horizontal' | 'vertical'
 		// 间距由 app-space-item 的外边距实现。直接插入的元素参与 Flex 排列，但不会自动获得间距。
@@ -24,31 +17,12 @@
 		align?: 'start' | 'center' | 'end' | 'stretch'
 		justify?: 'start' | 'center' | 'end' | 'between'
 		wrap?: boolean
-		// 由调用方传入实际生效的 Q 弹状态，为玻璃形变预留容器内边距。
-		glassInteractive?: boolean
-		// 单位为 px。未传入的边使用默认值。
-		glassInsets?: GlassInsets
 	}>(), {
 		direction: 'horizontal',
 		gap: 'sm',
 		align: 'start',
 		justify: 'start',
-		wrap: false,
-		glassInteractive: false
-	})
-
-	const insetPx = (value: number | undefined, fallback: number) =>
-		value != null && Number.isFinite(value) ? Math.max(0, value) : fallback
-	const glassPadding = computed(() => {
-		if (!props.glassInteractive) {
-			return ''
-		}
-		const insets = props.glassInsets
-		const top = insetPx(insets?.top, 8)
-		const right = insetPx(insets?.right, 0)
-		const bottom = insetPx(insets?.bottom, 8)
-		const left = insetPx(insets?.left, 0)
-		return `padding: ${top}px ${right}px ${bottom}px ${left}px`
+		wrap: false
 	})
 
 	const layoutClasses = computed(() => [
@@ -70,15 +44,15 @@
 </script>
 
 <style lang="scss">
+	@import '@/styles/glass-overflow.scss';
+
 	.app-space {
 		width: 100%;
 		flex-direction: column;
-		overflow: visible;
 	}
 
 	.app-space-layout {
 		flex-grow: 1;
-		overflow: visible;
 	}
 
 	.app-space-horizontal { flex-direction: row; }

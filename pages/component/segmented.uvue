@@ -44,8 +44,7 @@
 			<view v-if="glassAvailable" class="segmented-glass-stage">
 				<demo-rainbow-backdrop />
 				<view class="segmented-glass-content">
-					<app-space direction="vertical" align="stretch" gap="md" glass-interactive
-						:glass-insets="{ left: 8, right: 8 }">
+					<app-space class="app-glass-overflow" direction="vertical" align="stretch" gap="md">
 						<app-space-item>
 							<text class="demo-label">静态玻璃轨道与滑块</text>
 							<app-segmented v-model="glassValue" :options="segOptions" :glass="{ enabled: true }" />
@@ -198,6 +197,7 @@
 </script>
 
 <style lang="scss">
+	@import '@/styles/glass-overflow.scss';
 	@import '@/styles/demo.scss';
 	/* 按压类（styles/press.scss）：触感自检按钮 */
 	@import '@/styles/press.scss';

@@ -35,8 +35,8 @@
 		<view class="space-demo-preview" :class="glassInteractive ? 'space-demo-preview-glass' : ''">
 			<demo-rainbow-backdrop v-if="glassInteractive" />
 			<view class="space-demo-preview-content">
-				<app-space class="space-demo-layout" :direction="previewDirection" :gap="previewGap"
-					:justify="previewJustify" :align="previewAlign" :wrap="wrap" :glass-interactive="glassInteractive">
+				<app-space class="app-glass-overflow space-demo-layout" :direction="previewDirection" :gap="previewGap"
+					:justify="previewJustify" :align="previewAlign" :wrap="wrap">
 					<app-space-item v-for="tag in previewTags" :key="tag">
 						<glass-tag-sample :active="glassInteractive" :text="tag" />
 					</app-space-item>
@@ -113,6 +113,7 @@
 </script>
 
 <style lang="scss">
+	@import '@/styles/glass-overflow.scss';
 	@import '@/styles/demo.scss';
 
 	.space-demo-page { padding-bottom: var(--std-gap-lg); }

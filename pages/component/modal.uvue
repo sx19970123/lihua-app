@@ -1,0 +1,89 @@
+<template>
+	<view class="page-padding">
+		<app-checkbox v-model:checked="glassEnabled" label="启用液态玻璃" />
+		<app-checkbox v-model:checked="vertical" label="按钮竖排" />
+		<app-checkbox v-model:checked="reverse" label="交换按钮顺序" />
+
+		<app-button text="打开模板弹窗" block @click="visible = true" />
+		<app-button text="打开静态确认" block @click="openConfirm" />
+		<app-button text="在 Sheet 上打开 Modal" block @click="sheetVisible = true" />
+		<text v-if="result !== ''">{{ result }}</text>
+	</view>
+
+	<app-modal v-model:visible="visible" :glass="glass" :button-layout="layout"
+		:reverse-buttons="reverse" :confirm-loading="saving" @confirm="save">
+		<template #title><text class="demo-modal-title">保存偏好</text></template>
+		<text class="demo-modal-content">默认插槽可以放表单或其他页面内容。</text>
+		<app-checkbox v-model:checked="preference" label="记住我的选择" />
+	</app-modal>
+
+	<app-sheet v-model:visible="sheetVisible" title="叠层返回" :height="0.5">
+		<view class="page-padding">
+			<app-button text="打开静态确认" block @click="openConfirm" />
+		</view>
+	</app-sheet>
+
+	<modal-host />
+</template>
+
+<script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppCheckbox from '@/components/app-checkbox/index.uvue'
+	import AppModal from '@/components/app-modal/index.uvue'
+	import ModalHost from '@/components/app-modal/modal-host.uvue'
+	import { Modal } from '@/components/app-modal/modal'
+	import AppSheet from '@/components/app-sheet/index.uvue'
+	import { supportsGlass } from '@/utils/components/glass'
+
+	const visible = ref(false)
+	const saving = ref(false)
+	const preference = ref(false)
+	const sheetVisible = ref(false)
+	const glassEnabled = ref(supportsGlass())
+	const vertical = ref(false)
+	const reverse = ref(false)
+	const result = ref('')
+	const glass = computed(() => ({ enabled: glassEnabled.value }))
+	const layout = computed(() => vertical.value ? 'vertical' : 'horizontal')
+
+	const wait = () => new Promise<void>(resolve => { setTimeout(resolve, 700) })
+
+	async function save() {
+		if (saving.value) return
+		saving.value = true
+		await wait()
+		saving.value = false
+		visible.value = false
+		result.value = '已保存'
+	}
+
+	async function openConfirm() {
+		const answer = await Modal.show({
+			title: '删除记录？',
+			content: '删除后无法恢复。',
+			confirmText: '删除',
+			confirmVariant: 'danger',
+			buttonLayout: layout.value,
+			reverseButtons: reverse.value,
+			glass: glass.value,
+			backBehavior: 'close',
+			onConfirm: wait
+		})
+		result.value = answer.action === 'confirm' ? '已确认删除' : '已取消'
+	}
+</script>
+
+<style lang="scss" scoped>
+	.demo-modal-title {
+		font-size: var(--std-text-lg);
+		line-height: var(--std-leading-lg);
+		font-weight: 600;
+		color: var(--std-emphasis-color);
+	}
+
+	.demo-modal-content {
+		font-size: var(--std-text-base);
+		line-height: var(--std-leading-base);
+		color: var(--std-emphasis-color);
+	}
+</style>

@@ -134,7 +134,7 @@
 			<view class="button-demo-glass">
 				<demo-rainbow-backdrop />
 				<view class="button-demo-padded button-demo-glass-content">
-					<app-space wrap gap="md" align="center" :glass-interactive="glassAvailable">
+					<app-space class="app-glass-overflow" wrap gap="md" align="center">
 						<app-space-item><app-button text="普通" @click="glassClicks++" /></app-space-item>
 						<app-space-item><app-button text="静态玻璃" :glass="staticGlass" @click="glassClicks++" /></app-space-item>
 						<app-space-item><app-button text="镂空玻璃" variant="outlined" :glass="staticGlass" @click="glassClicks++" /></app-space-item>
@@ -237,6 +237,7 @@
 </script>
 
 <style lang="scss" scoped>
+	@import '@/styles/glass-overflow.scss';
 	@import '@/styles/demo.scss';
 	@import '@/styles/typography.scss';
 

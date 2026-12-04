@@ -1,0 +1,258 @@
+<template>
+	<view v-if="rendered" class="app-modal-layer app-glass-overflow" :style="layerStyle">
+		<app-mask :visible="entered" :duration="transitionMs" @click="onOverlay" />
+		<view class="app-modal-panel app-glass-overflow" :class="'app-modal-panel-' + panelPhase"
+			:style="panelStyle" @click.stop>
+			<modal-surface :active="glassEnabled" :tint-color="glassTint">
+				<view class="app-modal-content app-glass-overflow">
+					<view v-if="title !== '' || slots.title" class="app-modal-heading">
+						<slot name="title">
+							<text class="app-modal-title">{{ title }}</text>
+						</slot>
+					</view>
+					<scroll-view v-if="content !== '' || slots.default" class="app-modal-body"
+						:class="title !== '' || slots.title ? 'app-modal-body-after-title' : ''" direction="vertical">
+						<slot>
+							<text class="app-modal-text">{{ content }}</text>
+						</slot>
+					</scroll-view>
+					<view class="app-modal-footer app-glass-overflow">
+						<slot name="footer" :confirm="confirm" :cancel="cancel" :confirmLoading="confirmLoading"
+							:confirmVariant="confirmVariant">
+							<view class="app-modal-actions app-glass-overflow" :class="actionsClass">
+								<view v-for="(action, index) in actions" :key="action" class="app-modal-action app-glass-overflow"
+									:class="[actionWidthClass, index === 0 ? '' : actionGapClass]">
+									<app-button v-if="action === 'confirm'" :text="confirmText" :color="confirmVariant"
+										:glass="confirmGlass" :loading="confirmLoading" :disabled="!entered" round block @click="confirm" />
+									<app-button v-else :text="cancelText" type="default" :glass="cancelGlass"
+										:disabled="confirmLoading || !entered" round block @click="cancel" />
+								</view>
+							</view>
+						</slot>
+					</view>
+				</view>
+			</modal-surface>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppMask from '@/components/app-mask/index.uvue'
+	import ModalSurface from './modal-surface.uvue'
+	import { useBackManager } from '@/utils/components/back-manager'
+	import { resolveColors } from '@/utils/components/color'
+	import { resolveGlassOptions } from '@/utils/components/glass'
+	import type { GlassOptions } from '@/utils/components/glass'
+	import { useFormFactor, WIDE_MIN } from '@/utils/form-factor'
+	import { STD_GLASS_TINT } from '@/utils/tokens-std'
+	import { useThemeStore } from '@/stores/theme'
+	import { nextModalLayer } from './modal'
+	import type { ModalProps, ModalAction, ModalConfirmVariant } from './types'
+
+	const props = withDefaults(defineProps<ModalProps>(), {
+		visible: false, title: '', content: '', confirmText: '确定', cancelText: '取消',
+		showCancel: true, buttonLayout: 'horizontal', reverseButtons: false,
+		confirmVariant: 'primary', backBehavior: 'block', closeOnOverlay: false,
+		confirmLoading: false
+	})
+	const emit = defineEmits<{
+		(e: 'update:visible', visible: boolean): void
+		(e: 'confirm' | 'cancel' | 'closed'): void
+	}>()
+	defineSlots<{
+		title(): unknown
+		default(): unknown
+		footer(props: { confirm: () => void, cancel: () => void, confirmLoading: boolean, confirmVariant: ModalConfirmVariant }): unknown
+	}>()
+	const slots = useSlots()
+	const theme = useThemeStore()
+	theme.init()
+	const transitionMs = 180
+	const screenGutter = 12
+	const verticalGutter = 24
+	const rendered = ref(false)
+	const panelPhase = ref<'hidden' | 'entered' | 'leaving'>('hidden')
+	const entered = computed(() => panelPhase.value === 'entered')
+	const layer = ref(1001)
+	let timer: ReturnType<typeof setTimeout> | null = null
+	let animationRevision = 0
+
+	const glassEnabled = computed(() => resolveGlassOptions(props.glass).enabled)
+	const glassTint = computed(() => props.glass?.tintColor ?? STD_GLASS_TINT)
+	const cancelGlass = computed<GlassOptions>(() => ({ ...props.glass, enabled: glassEnabled.value, interactive: true }))
+	const confirmGlass = computed<GlassOptions>(() => ({
+		...cancelGlass.value,
+		tintColor: resolveColors(props.confirmVariant, theme.isDark)?.base ?? glassTint.value
+	}))
+	const actions = computed<ModalAction[]>(() => {
+		if (!props.showCancel) return ['confirm']
+		const confirmFirst = (props.buttonLayout === 'vertical') !== props.reverseButtons
+		return confirmFirst ? ['confirm', 'cancel'] : ['cancel', 'confirm']
+	})
+	const actionsClass = computed(() => props.buttonLayout === 'vertical' ? 'app-modal-actions-vertical' : 'app-modal-actions-horizontal')
+	const actionWidthClass = computed(() => props.buttonLayout === 'vertical' ? 'app-modal-action-full' : 'app-modal-action-equal')
+	const actionGapClass = computed(() => props.buttonLayout === 'vertical' ? 'app-modal-action-below' : 'app-modal-action-beside')
+
+	const formFactor = useFormFactor()
+	const safeInsets = computed(() => {
+		void formFactor.events.value
+		return uni.getWindowInfo().safeAreaInsets
+	})
+	const layerStyle = computed(() => {
+		const { left = 0, right = 0, bottom = 0 } = safeInsets.value ?? {}
+		return 'z-index:' + layer.value + ';padding-left:' + (left + screenGutter) + 'px;padding-right:' + (right + screenGutter)
+			+ 'px;padding-top:' + verticalGutter + 'px;padding-bottom:' + (bottom + verticalGutter) + 'px'
+	})
+	const panelStyle = computed(() => {
+		const insets = safeInsets.value
+		const windowWidth = formFactor.width.value
+		const defaultWidth = windowWidth > 0 && windowWidth < WIDE_MIN ? 350 : 320
+		const requestedWidth = props.width
+		const target = requestedWidth != null && Number.isFinite(requestedWidth) && requestedWidth > 0
+			? requestedWidth
+			: defaultWidth
+		const available = windowWidth - (insets?.left ?? 0) - (insets?.right ?? 0) - 2 * screenGutter
+		const width = windowWidth > 0 ? Math.max(0, Math.min(target, available)) : target
+		const availableHeight = formFactor.height.value - (insets?.bottom ?? 0) - 2 * verticalGutter
+		const maxHeightStyle = availableHeight > 0 ? ';max-height:' + availableHeight + 'px' : ''
+		return 'width:' + width + 'px' + maxHeightStyle
+	})
+
+	function cancelAnimation() {
+		animationRevision++
+		if (timer != null) clearTimeout(timer)
+		timer = null
+	}
+
+	function finishClose() {
+		panelPhase.value = 'hidden'
+		rendered.value = false
+		emit('closed')
+	}
+
+	function confirm() {
+		if (props.visible && entered.value && !props.confirmLoading) emit('confirm')
+	}
+
+	function cancel() {
+		if (!props.visible || !entered.value || props.confirmLoading) return
+		emit('update:visible', false)
+		emit('cancel')
+	}
+
+	function onOverlay() {
+		if (props.closeOnOverlay) cancel()
+	}
+
+	useBackManager(() => rendered.value, () =>
+		!props.visible || !entered.value || props.confirmLoading ? 'block' : props.backBehavior,
+	cancel, 1001)
+
+	watch(() => props.visible, (visible: boolean) => {
+		cancelAnimation()
+		if (visible) {
+			if (!rendered.value) layer.value = nextModalLayer()
+			panelPhase.value = 'hidden'
+			rendered.value = true
+			const revision = animationRevision
+			nextTick(() => {
+				if (revision !== animationRevision) return
+				timer = setTimeout(() => {
+					timer = null
+					panelPhase.value = 'entered'
+				}, 32)
+			})
+		} else if (rendered.value) {
+			if (panelPhase.value === 'hidden') {
+				finishClose()
+				return
+			}
+			panelPhase.value = 'leaving'
+			timer = setTimeout(() => {
+				timer = null
+				finishClose()
+			}, transitionMs)
+		}
+	}, { immediate: true })
+
+	onUnmounted(cancelAnimation)
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/glass-overflow.scss';
+
+	.app-modal-layer {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.app-modal-panel {
+		position: relative;
+		z-index: 1000;
+		min-height: 0;
+		flex-shrink: 1;
+		opacity: 0;
+		transform: scale(0.96);
+	}
+
+	.app-modal-panel-entered {
+		animation: app-modal-enter 180ms ease-out forwards;
+	}
+
+	.app-modal-panel-leaving {
+		animation: app-modal-leave 180ms ease-in forwards;
+	}
+
+	@keyframes app-modal-enter {
+		from { opacity: 0; transform: scale(0.96); }
+		to { opacity: 1; transform: scale(1); }
+	}
+
+	@keyframes app-modal-leave {
+		from { opacity: 1; transform: scale(1); }
+		to { opacity: 0; transform: scale(0.96); }
+	}
+
+	.app-modal-content {
+		min-height: 0;
+		flex-shrink: 1;
+		padding: var(--std-card-pad-y) var(--std-card-pad-x);
+	}
+
+	.app-modal-heading { flex-shrink: 0; }
+	.app-modal-title {
+		text-align: left;
+		font-weight: 600;
+		font-size: var(--std-text-lg);
+		line-height: var(--std-leading-lg);
+		color: var(--std-emphasis-color);
+	}
+
+	.app-modal-body {
+		min-height: 0;
+		flex-shrink: 1;
+	}
+
+	.app-modal-body-after-title { margin-top: var(--std-gap-lg); }
+
+	.app-modal-text {
+		text-align: left;
+		font-size: var(--std-text-base);
+		line-height: var(--std-leading-base);
+		color: var(--std-emphasis-color);
+	}
+
+	.app-modal-footer { flex-shrink: 0; margin-top: var(--std-gap-lg); }
+	.app-modal-actions-horizontal { width: 100%; flex-direction: row; }
+	.app-modal-actions-vertical { flex-direction: column; }
+	.app-modal-action-equal { flex-grow: 1; flex-basis: 0; min-width: 0; }
+	.app-modal-action-full { width: 100%; }
+	.app-modal-action-beside { margin-left: var(--std-gap-sm); }
+	.app-modal-action-below { margin-top: var(--std-gap-sm); }
+</style>

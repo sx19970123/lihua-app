@@ -167,6 +167,12 @@
 			}
 		},
 		{
+			"path": "pages/component/modal",
+			"style": {
+				"navigationBarTitleText": "app-modal"
+			}
+		},
+		{
 			"path": "pages/component/resize-transition",
 			"style": {
 				"navigationBarTitleText": "app-resize-transition"
