@@ -1,7 +1,7 @@
 <template>
 	<button-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :tint-color="displayedGlassTint"
 		:round="round" :block="block">
-		<view class="app-button"
+		<view ref="buttonRoot" class="app-button"
 			:class="buttonClass(text !== '' || !!slots.default, icon !== '' || !!slots.icon)" :style="buttonStyle">
 			<view v-if="gradientStyle !== ''" class="app-button-background" :class="round ? 'app-button-round' : ''"
 				:style="gradientStyle" />
@@ -10,6 +10,12 @@
 			<view v-if="feedbackStyle !== ''" class="app-button-background app-button-feedback"
 				:class="[round ? 'app-button-round' : '', surfacePressed ? 'app-button-feedback-pressed' : '']"
 				:style="feedbackStyle" />
+			<!-- #ifdef APP-ANDROID -->
+			<view v-if="ripples.length > 0" class="app-button-background app-button-ripple-clip"
+				:class="round ? 'app-button-round' : ''">
+				<view v-for="ripple in ripples" :key="ripple.id" class="app-button-ripple" :style="ripple.style" />
+			</view>
+			<!-- #endif -->
 			<!-- 纯文本按钮隐藏整块内容并保留占位，加载动画在按钮中央显示。 -->
 			<view class="app-button-content" :class="loading && icon === '' && !slots.icon ? 'app-button-content-hidden' : contentPressable && surfacePressed ? 'app-button-content-pressed' : ''">
 				<view v-if="icon !== '' || slots.icon || (loading && text === '' && !slots.default)" class="app-button-icon-box"
@@ -43,8 +49,8 @@
 				:send-message-path="sendMessagePath" :send-message-img="sendMessageImg" :show-message-card="showMessageCard"
 				:app-parameter="appParameter" :group-id="groupId" :guild-id="guildId" :public-id="publicId"
 				:phone-number-no-quota-toast="phoneNumberNoQuotaToast"
-				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="clearPress"
-				@touchcancel="clearPress" @click="onClick"
+				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"
+				@touchcancel="cancelPress" @click="onClick"
 				@getuserinfo="emit('getuserinfo', $event)" @contact="emit('contact', $event)"
 				@getphonenumber="emit('getphonenumber', $event)" @getrealtimephonenumber="emit('getrealtimephonenumber', $event)"
 				@chooseavatar="emit('chooseavatar', $event)" @opensetting="emit('opensetting', $event)"
@@ -57,8 +63,8 @@
 			<!-- #ifndef MP-WEIXIN -->
 			<button class="app-button-native" :class="round ? 'app-button-round' : ''" style="color:transparent;background-color:transparent" hover-class="none"
 				:disabled="blocked" :form-type="blocked ? '' : formType"
-				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="clearPress"
-				@touchcancel="clearPress" @click="onClick">{{ ariaLabel ?? text }}</button>
+				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"
+				@touchcancel="cancelPress" @click="onClick">{{ ariaLabel ?? text }}</button>
 			<!-- #endif -->
 		</view>
 	</button-surface>
@@ -186,6 +192,40 @@
 	}
 
 	const pressed = ref(false)
+	// #ifdef APP-ANDROID
+	type ButtonRipple = { id: number, style: string, timer: ReturnType<typeof setTimeout> }
+
+	const buttonRoot = ref<UniElement | null>(null)
+	const ripples = ref<ButtonRipple[]>([])
+	let nextRippleId = 0
+	let activeRippleId : number | null = null
+
+	function removeRipple(id: number) {
+		const index = ripples.value.findIndex((ripple) => ripple.id === id)
+		if (index < 0) return
+		clearTimeout(ripples.value[index].timer)
+		ripples.value.splice(index, 1)
+		if (activeRippleId === id) activeRippleId = null
+	}
+
+	function startRipple(touch : UniTouch) : boolean {
+		const rect = buttonRoot.value?.getBoundingClientRect()
+		if (rect == null || rect.width <= 0 || rect.height <= 0) return false
+		const x = Math.max(0, Math.min(rect.width, touch.clientX - rect.left))
+		const y = Math.max(0, Math.min(rect.height, touch.clientY - rect.top))
+		const dx = Math.max(x, rect.width - x)
+		const dy = Math.max(y, rect.height - y)
+		const radius = Math.ceil(Math.sqrt(dx * dx + dy * dy))
+		const diameter = radius * 2
+		const id = ++nextRippleId
+		const style = `left:${x - radius}px;top:${y - radius}px;width:${diameter}px;height:${diameter}px;background-color:${foreground.value}`
+		const timer = setTimeout(() => removeRipple(id), 450)
+		ripples.value.push({ id, style, timer })
+		activeRippleId = id
+		return true
+	}
+	onUnmounted(() => ripples.value.forEach((ripple) => clearTimeout(ripple.timer)))
+	// #endif
 	const surfacePressed = computed(() => pressed.value && !blocked.value)
 	const pressedGlassTint = computed(() => resolvedGlass.value.enabled && !glassInteractive.value && !blocked.value
 		&& !rule.value.underline ? resolvePressedTint(glassTint.value) : null)
@@ -243,12 +283,18 @@
 	function onTouchStart(event: TouchEvent) {
 		pressSuppressed.value = event.touches.length !== 1
 		if (blocked.value || glassInteractive.value || event.touches.length !== 1) {
-			pressed.value = false
+			cancelPress()
 			return
 		}
 		const touch = event.touches[0]
 		pressX = touch.screenX
 		pressY = touch.screenY
+		// #ifdef APP-ANDROID
+		if (startRipple(touch)) {
+			pressed.value = false
+			return
+		}
+		// #endif
 		pressed.value = feedbackStyle.value !== '' || contentPressable.value || pressedGlassTint.value != null
 	}
 
@@ -259,17 +305,32 @@
 			if (Math.abs(touch.screenX - pressX) <= 5 && Math.abs(touch.screenY - pressY) <= 5) return
 		}
 		pressSuppressed.value = true
-		clearPress()
+		cancelPress()
 	}
 
 	function clearPress() {
 		pressed.value = false
 	}
 
-	watch(blocked, clearPress)
-	watch(glassInteractive, clearPress)
-	watch(appearance, () => {
+	function onTouchEnd() {
 		clearPress()
+		// #ifdef APP-ANDROID
+		activeRippleId = null
+		// #endif
+	}
+
+	function cancelPress() {
+		clearPress()
+		// #ifdef APP-ANDROID
+		const id = activeRippleId
+		if (id != null) removeRipple(id)
+		// #endif
+	}
+
+	watch(blocked, clearPress)
+	watch(glassInteractive, cancelPress)
+	watch(appearance, () => {
+		cancelPress()
 		pressSuppressed.value = false
 	})
 
@@ -387,6 +448,26 @@
 	.app-button-round { border-radius: var(--std-radius-full); }
 	.app-button-feedback { opacity: 0; }
 	.app-button-feedback-pressed { opacity: 1; }
+
+	/* #ifdef APP-ANDROID */
+	.app-button-ripple-clip { overflow: hidden; }
+	.app-button-ripple {
+		position: absolute;
+		border-radius: var(--std-radius-full);
+		/* 安卓可能先绘制元素再启动动画，底样式先隐藏涟漪。 */
+		opacity: 0;
+		transform: scale(0.02);
+		animation-name: app-button-ripple-expand;
+		animation-duration: 420ms;
+		animation-timing-function: ease-out;
+		animation-fill-mode: forwards;
+	}
+	@keyframes app-button-ripple-expand {
+		0% { transform: scale(0.02); opacity: 0; }
+		10% { transform: scale(0.24); opacity: 0.28; }
+		100% { transform: scale(1); opacity: 0; }
+	}
+	/* #endif */
 
 	/* #ifdef WEB || MP-WEIXIN */
 	.app-button-native::after { border: 0; }
