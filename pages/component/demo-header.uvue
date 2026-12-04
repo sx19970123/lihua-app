@@ -1,0 +1,57 @@
+<template>
+	<view class="demo-header">
+		<view class="demo-header-top">
+			<text class="demo-header-title app-t-xl app-c-emphasis app-w-bold">{{ title }}</text>
+			<view v-if="(badge ?? '') !== ''" class="demo-header-badge">
+				<app-tag :text="badge ?? ''" :color="badgeColor" size="small" round />
+			</view>
+		</view>
+		<text v-if="(desc ?? '') !== ''" class="demo-header-desc app-t-sm app-c-tertiary">{{ desc }}</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppTag from '@/components/app-tag/index.uvue'
+
+	withDefaults(defineProps<{
+		title: string
+		desc?: string
+		badge?: string
+		badgeColor?: string
+	}>(), {
+		desc: '',
+		badge: '',
+		badgeColor: 'primary'
+	})
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/typography.scss';
+
+	.demo-header {
+		padding-top: var(--std-gap-xs);
+		padding-bottom: var(--std-gap-xs);
+		padding-left: var(--std-gap-xs);
+		padding-right: var(--std-gap-xs);
+	}
+
+	.demo-header-top {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.demo-header-title {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.demo-header-badge {
+		margin-left: var(--std-gap-sm);
+		flex-shrink: 0;
+	}
+
+	.demo-header-desc {
+		margin-top: var(--std-gap-xs);
+	}
+</style>

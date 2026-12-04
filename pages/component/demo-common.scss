@@ -1,0 +1,146 @@
+/* pages/component 展示页专用公共样式（遵循 uvue 单类选择器、无 gap、全 px/token 规范） */
+
+.demo-page {
+	padding-top: var(--std-gap-sm);
+	padding-bottom: var(--std-gap-3xl);
+}
+
+.demo-section {
+	margin-top: var(--std-gap-lg);
+}
+
+.demo-section-head {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: var(--std-gap-xl);
+	margin-bottom: var(--std-gap-sm);
+	padding-left: var(--std-gap-xs);
+	padding-right: var(--std-gap-xs);
+}
+
+.demo-section-title {
+	font-size: var(--std-text-sm);
+	line-height: var(--std-leading-sm);
+	color: var(--std-tertiary-color);
+	font-weight: 600;
+}
+
+.demo-section-extra {
+	font-size: var(--std-text-sm);
+	line-height: var(--std-leading-sm);
+	color: var(--std-primary);
+}
+
+/* 卡片内的交互预览舞台 */
+.demo-stage {
+	padding: var(--std-gap-lg) var(--std-gap-md);
+	border-radius: var(--std-radius-md);
+	background-color: var(--std-secondary-bg);
+	align-items: center;
+	justify-content: center;
+}
+
+.demo-stage-left {
+	align-items: flex-start;
+}
+
+.demo-stage-stretch {
+	align-items: stretch;
+}
+
+/* 卡片内的属性控制区 */
+.demo-controls {
+	margin-top: var(--std-gap-md);
+}
+
+.demo-prop-group {
+	margin-top: var(--std-gap-md);
+}
+
+.demo-prop-group-first {
+	margin-top: 0;
+}
+
+.demo-prop-label {
+	font-size: var(--std-text-sm);
+	line-height: var(--std-leading-sm);
+	color: var(--std-secondary-color);
+	margin-bottom: var(--std-gap-xs);
+}
+
+.demo-hint {
+	margin-top: var(--std-gap-sm);
+	font-size: var(--std-text-sm);
+	line-height: var(--std-leading-sm);
+	color: var(--std-tertiary-color);
+}
+
+/* 状态反馈条 */
+.demo-status-bar {
+	margin-top: var(--std-gap-md);
+	padding: var(--std-gap-sm) var(--std-gap-md);
+	border-radius: var(--std-radius-md);
+	background-color: var(--std-secondary-bg);
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.demo-status-text {
+	flex: 1;
+	min-width: 0;
+	font-size: var(--std-text-sm);
+	line-height: var(--std-leading-sm);
+	color: var(--std-secondary-color);
+}
+
+/* 横向均分按钮行 */
+.demo-btn-row {
+	flex-direction: row;
+	align-items: center;
+}
+
+.demo-btn-cell {
+	flex: 1;
+	min-width: 0;
+}
+
+.demo-btn-cell-gap {
+	margin-left: var(--std-gap-sm);
+}
+
+/* 开关行（标签左 + 控件右） */
+.demo-switch-row {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding-top: var(--std-gap-xs);
+	padding-bottom: var(--std-gap-xs);
+}
+
+/* 液态玻璃预览画布 */
+.demo-glass-box {
+	position: relative;
+	padding: var(--std-gap-lg);
+	border-radius: var(--std-radius);
+	overflow: visible;
+}
+
+.demo-glass-inner {
+	position: relative;
+	z-index: 1;
+	overflow: visible;
+}
+
+.demo-mt-sm {
+	margin-top: var(--std-gap-sm);
+}
+
+.demo-mt-md {
+	margin-top: var(--std-gap-md);
+}
+
+.demo-mt-lg {
+	margin-top: var(--std-gap-lg);
+}

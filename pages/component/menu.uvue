@@ -1,24 +1,52 @@
 <template>
-	<view class="page-padding">
-		<template v-for="group in groups" :key="group.title">
-			<app-list :title="group.title">
-				<app-list-item v-for="(item, index) in group.items" :key="item.name" :divider="index > 0"
-					:icon="item.icon" :title="item.name" :value="item.label" arrow hover
-					@click="goDemo(item.url)" />
-			</app-list>
+	<view class="page-padding demo-page">
+		<demo-header title="Lihua UI 组件库" desc="跨端原生质感组件集合，支持暗色模式与液态玻璃"
+			:badge="totalCount + ' 个组件'" />
+
+		<view class="menu-search">
+			<app-input v-model="keyword" shape="round" clearable placeholder="搜索组件名称或中文用途">
+				<template #prepend>
+					<app-icon name="search" class="menu-search-icon" />
+				</template>
+			</app-input>
+		</view>
+
+		<template v-if="filteredGroups.length > 0">
+			<template v-for="group in filteredGroups" :key="group.title">
+				<app-list :title="group.title + '（' + group.items.length + '）'">
+					<app-list-item v-for="(item, index) in group.items" :key="item.name + '-' + index"
+						:divider="index > 0" :icon="item.icon" :title="item.name" :value="item.label" arrow hover
+						@click="goDemo(item.url)" />
+				</app-list>
+			</template>
 		</template>
+
+		<app-card v-else class="demo-card">
+			<view class="menu-empty">
+				<app-icon name="search" :size="28" class="menu-empty-icon" />
+				<text class="demo-hint">没有匹配「{{ keyword }}」的组件</text>
+				<view class="demo-mt-md">
+					<app-button text="清空搜索" size="small" variant="filled" round @click="keyword = ''" />
+				</view>
+			</view>
+		</app-card>
 	</view>
 </template>
 
 <script setup lang="ts">
-	// 组件库菜单：项目 components/ 全量组件按类型分组，每项进对应 demo 页
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppIcon from '@/components/app-icon/index.uvue'
+	import AppInput from '@/components/app-input/app-input.uvue'
 	import AppList from '@/components/app-list/app-list.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+	import DemoHeader from './demo-header.uvue'
 
 	type ComponentEntry = { name: string, label: string, icon: string, url: string }
 	type ComponentGroup = { title: string, items: ComponentEntry[] }
 
-	// app-list-item 与 app-list 同页联动演示；业务组件（captcha）单列一组
+	const keyword = ref<string>('')
+
 	const groups: ComponentGroup[] = [
 		{
 			title: '基础',
@@ -27,7 +55,7 @@
 				{ name: 'app-space', label: '间距布局', icon: 'grid', url: '/pages/component/space' },
 				{ name: 'app-card', label: '卡片', icon: 'image', url: '/pages/component/card' },
 				{ name: 'app-resize-transition', label: '高度过渡', icon: 'chevron-down', url: '/pages/component/resize-transition' },
-				{ name: 'app-loading', label: '加载中', icon: '', url: '/pages/component/loading' }
+				{ name: 'app-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading' }
 			]
 		},
 		{
@@ -77,10 +105,64 @@
 				{ name: 'captcha', label: '验证码', icon: 'check-circle', url: '/pages/component/captcha' },
 				{ name: 'dict-tag', label: '字典标签', icon: 'info', url: '/pages/component/dict-tag' }
 			]
+		},
+		{
+			title: '实验室',
+			items: [
+				{ name: 'laboratory', label: '液态玻璃实验室', icon: 'filter', url: '/pages/component/laboratory' }
+			]
 		}
 	]
+
+	const totalCount = computed(() => {
+		let count = 0
+		for (const g of groups) {
+			if (g.title !== '实验室') count += g.items.length
+		}
+		return count
+	})
+
+	const filteredGroups = computed<ComponentGroup[]>(() => {
+		const q = keyword.value.trim().toLowerCase()
+		if (q === '') return groups
+		const result: ComponentGroup[] = []
+		for (const group of groups) {
+			const matched = group.items.filter(item =>
+				item.name.toLowerCase().includes(q) || item.label.toLowerCase().includes(q)
+			)
+			if (matched.length > 0) {
+				result.push({ title: group.title, items: matched })
+			}
+		}
+		return result
+	})
 
 	const goDemo = (url: string) => {
 		uni.navigateTo({ url })
 	}
 </script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+
+	.menu-search {
+		margin-top: var(--std-gap-md);
+		margin-bottom: var(--std-gap-xs);
+	}
+
+	.menu-search-icon {
+		color: var(--std-tertiary-color);
+		font-size: 18px;
+	}
+
+	.menu-empty {
+		padding-top: var(--std-gap-lg);
+		padding-bottom: var(--std-gap-lg);
+		align-items: center;
+	}
+
+	.menu-empty-icon {
+		color: var(--std-fourth-color);
+	}
+</style>

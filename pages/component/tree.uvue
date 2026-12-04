@@ -1,54 +1,143 @@
 <template>
-	<view class="page-padding">
-		<text class="demo-bare-label">带检索（filterable + defaultExpandAll + @select）</text>
-		<app-tree :data="demoTree" v-model:current="treeCurrent" default-expand-all filterable
-			@select="onTreeSelect" />
-		<text class="demo-value">current = {{ treeCurrent || '（未选）' }}</text>
+	<view class="page-padding demo-page">
+		<demo-header title="树形控件 Tree" desc="全量常驻渲染、宽松关键词检索高亮、单选与行内加载态" badge="数据展示" />
 
-		<text class="demo-bare-label">无检索（defaultExpandAll + @select）</text>
-		<app-tree :data="demoTree" v-model:current="treeCurrent2" default-expand-all @select="onTreeSelect2" />
-		<text class="demo-value">current = {{ treeCurrent2 || '（未选）' }}</text>
+		<app-card class="demo-card" title="属性配置">
+			<view class="demo-prop-group demo-prop-group-first">
+				<app-space wrap gap="md">
+					<app-space-item><app-checkbox v-model:checked="filterable" label="显示检索框(filterable)" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="readonly" label="只读不可选(readonly)" /></app-space-item>
+				</app-space>
+			</view>
+			<view v-if="filterable" class="demo-prop-group">
+				<text class="demo-prop-label">检索框尺寸（searchSize）</text>
+				<app-segmented v-model="searchSize" :options="searchSizeOptions" size="small" />
+			</view>
+			<view class="demo-prop-group">
+				<text class="demo-prop-label">滚动区最大高度（maxHeight）</text>
+				<app-segmented v-model="maxHeightStr" :options="heightOptions" size="small" />
+			</view>
+			<view class="demo-mt-md">
+				<app-button text="模拟节点异步加载" size="small" variant="filled" :loading="nodeLoading"
+					@click="simulateNodeLoading" />
+			</view>
+		</app-card>
+
+		<view class="demo-section-head">
+			<text class="demo-section-title">交互树（可检索 · 展开收起 · 单选）</text>
+			<text class="app-t-2xs app-c-tertiary">{{ treeCurrent || '未选中' }}</text>
+		</view>
+
+		<app-tree :data="demoTree" v-model:current="treeCurrent" default-expand-all :filterable="filterable"
+			:readonly="readonly" :search-size="searchSizeTyped" :max-height="maxHeightNum"
+			:loading="nodeLoading" :loading-key="loadingKey" search-placeholder="搜索部门或小组（如 前端、研发）"
+			@select="onTreeSelect" />
+
+		<view class="demo-status-bar">
+			<text class="demo-status-text">已选节点：{{ selectedDetail }}</text>
+		</view>
+
+		<view class="demo-section-head">
+			<text class="demo-section-title">纯展示模式（无搜索 · 默认折叠部分节点）</text>
+		</view>
+
+		<app-tree :data="demoTree" v-model:current="treeCurrent2" @select="onTreeSelect2" />
+		<view class="demo-status-bar">
+			<text class="demo-status-text">current = {{ treeCurrent2 || '（未选）' }}</text>
+		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
 	import AppTree from '@/components/app-tree/index.uvue'
+	import type { TreeItem } from '@/components/app-tree/types'
+	import DemoHeader from './demo-header.uvue'
 
-	// 示例数据（key 须全树唯一）
-	const demoTree = [
+	const filterable = ref<boolean>(true)
+	const readonly = ref<boolean>(false)
+	const searchSize = ref<string>('default')
+	const maxHeightStr = ref<string>('260')
+
+	const searchSizeOptions = [
+		{ label: 'small', value: 'small' },
+		{ label: 'default', value: 'default' },
+		{ label: 'large', value: 'large' }
+	]
+	const heightOptions = [
+		{ label: '180px', value: '180' },
+		{ label: '260px', value: '260' },
+		{ label: '360px', value: '360' }
+	]
+	const searchSizeTyped = computed(() => searchSize.value as 'small' | 'default' | 'large')
+	const maxHeightNum = computed(() => Number(maxHeightStr.value))
+
+	const demoTree: TreeItem[] = [
 		{
-			key: 'hq', title: '狸花猫科技', children: [
+			key: 'hq', title: '狸花猫科技', code: 'HQ', children: [
 				{
-					key: 'hq-rd', title: '研发部', children: [
-						{ key: 'hq-rd-fe', title: '前端组' },
-						{ key: 'hq-rd-be', title: '后端组' }
+					key: 'hq-rd', title: '研发部', code: 'RD', children: [
+						{ key: 'hq-rd-fe', title: '前端组', code: 'FE' },
+						{ key: 'hq-rd-be', title: '后端组', code: 'BE' }
 					]
 				},
-				{ key: 'hq-pd', title: '产品部' },
-				{ key: 'hq-hr', title: '人事部' }
+				{ key: 'hq-pd', title: '产品部', code: 'PD' },
+				{ key: 'hq-hr', title: '人事部', code: 'HR' }
 			]
 		},
 		{
-			key: 'sh', title: '上海分公司', children: [
+			key: 'sh', title: '上海分公司', code: 'SH', children: [
 				{
-					key: 'sh-rd', title: '研发部', children: [
-						{ key: 'sh-rd-fe', title: '前端组' }
+					key: 'sh-rd', title: '研发部', code: 'SH-RD', children: [
+						{ key: 'sh-rd-fe', title: '前端组', code: 'SH-FE' }
 					]
 				},
-				{ key: 'sh-sale', title: '销售部' }
+				{ key: 'sh-sale', title: '销售部', code: 'SH-SALE' }
 			]
 		}
 	]
-	const treeCurrent = ref<string>('')
-	const onTreeSelect = (key : string) => {
+
+	const treeCurrent = ref<string>('hq-rd-fe')
+	const selectedItemTitle = ref<string>('前端组')
+	const selectedItemCode = ref<string>('FE')
+	const onTreeSelect = (key: string, item: TreeItem) => {
 		treeCurrent.value = key
+		selectedItemTitle.value = item.title
+		selectedItemCode.value = typeof item.code === 'string' ? item.code : ''
 	}
+	const selectedDetail = computed(() => {
+		if (treeCurrent.value === '') return '（未选）'
+		return `${selectedItemTitle.value} · key=${treeCurrent.value}${selectedItemCode.value !== '' ? ' · code=' + selectedItemCode.value : ''}`
+	})
+
+	const nodeLoading = ref<boolean>(false)
+	const loadingKey = ref<string>('')
+	let loadingTimer: ReturnType<typeof setTimeout> | null = null
+	const simulateNodeLoading = () => {
+		if (nodeLoading.value) return
+		loadingKey.value = treeCurrent.value || 'hq-rd'
+		nodeLoading.value = true
+		loadingTimer = setTimeout(() => {
+			nodeLoading.value = false
+			loadingTimer = null
+		}, 1000)
+	}
+	onUnmounted(() => {
+		if (loadingTimer != null) clearTimeout(loadingTimer)
+	})
+
 	const treeCurrent2 = ref<string>('')
-	const onTreeSelect2 = (key : string) => {
+	const onTreeSelect2 = (key: string) => {
 		treeCurrent2.value = key
 	}
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
 </style>

@@ -1,79 +1,105 @@
 <template>
-	<view class="page-padding">
-		<app-card>
-			<text class="demo-label">独立模式（v-model:checked）</text>
-			<view class="demo-row">
-				<app-checkbox v-model:checked="single" label="记住账号" />
+	<view class="page-padding demo-page">
+		<demo-header title="复选框 Checkbox" desc="支持独立受控、三档尺寸、无文案模式与禁用状态" badge="表单" />
+
+		<app-card class="demo-card" title="交互预览" :extra="playChecked ? '已选中' : '未选中'">
+			<view class="demo-stage demo-stage-left">
+				<app-checkbox v-model:checked="playChecked" :size="playSizeTyped" :disabled="playDisabled"
+					:label="playShowLabel ? '已阅读并同意用户协议与隐私政策' : ''" />
 			</view>
-			<text class="demo-value">checked = {{ single }}</text>
+
+			<view class="demo-status-bar">
+				<text class="demo-status-text">checked = {{ playChecked }} · size = {{ playSize }}</text>
+				<app-button text="切换选中" size="small" variant="filled" round :disabled="playDisabled"
+					@click="playChecked = !playChecked" />
+			</view>
+
+			<view class="demo-controls">
+				<view class="demo-prop-group demo-prop-group-first">
+					<text class="demo-prop-label">尺寸（size）</text>
+					<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<app-space wrap gap="md">
+						<app-space-item><app-checkbox v-model:checked="playShowLabel" label="显示文案（label）" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用（disabled）" /></app-space-item>
+					</app-space>
+				</view>
+			</view>
 		</app-card>
 
-		<app-card class="demo-card">
-			<text class="demo-label">尺寸三档：small / default / large</text>
-			<view class="demo-row demo-inline">
-				<app-checkbox v-model:checked="sizeSmall" size="small" label="小号" />
-				<view class="demo-spacer" />
-				<app-checkbox v-model:checked="sizeDefault" label="默认" />
-				<view class="demo-spacer" />
-				<app-checkbox v-model:checked="sizeLarge" size="large" label="大号" />
+		<app-card class="demo-card" title="尺寸三档对照">
+			<text class="demo-prop-label">带文字标签</text>
+			<view class="demo-mt-sm">
+				<app-space gap="xl" align="center" wrap>
+					<app-space-item><app-checkbox v-model:checked="sizeSmall" size="small" label="小号 small" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="sizeDefault" label="默认 default" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="sizeLarge" size="large" label="大号 large" /></app-space-item>
+				</app-space>
 			</view>
-			<text class="demo-value">checked = {{ sizeText }}</text>
-			<view class="demo-row demo-inline">
-				<app-checkbox v-model:checked="bareSmall" size="small" />
-				<view class="demo-spacer" />
-				<app-checkbox v-model:checked="bareDefault" />
-				<view class="demo-spacer" />
-				<app-checkbox v-model:checked="bareLarge" size="large" />
+
+			<text class="demo-prop-label demo-mt-lg">纯方块（无文字）</text>
+			<view class="demo-mt-sm">
+				<app-space gap="xl" align="center">
+					<app-space-item><app-checkbox v-model:checked="bareSmall" size="small" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="bareDefault" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="bareLarge" size="large" /></app-space-item>
+				</app-space>
 			</view>
-			<text class="demo-value">checked（无文字）= {{ bareText }}</text>
+
+			<view class="demo-status-bar">
+				<text class="demo-status-text">带文案：{{ sizeText }} · 无文案：{{ bareText }}</text>
+			</view>
 		</app-card>
 
-		<app-card class="demo-card">
-			<text class="demo-label">禁用态</text>
-			<view class="demo-row">
-				<app-checkbox v-model:checked="disabledOn" label="禁用（选中态）" disabled />
-			</view>
-			<view class="demo-row">
-				<app-checkbox v-model:checked="disabledOff" label="禁用（未选中态）" disabled />
-			</view>
+		<app-card class="demo-card" title="状态对照">
+			<app-space direction="vertical" gap="md">
+				<app-space-item><app-checkbox v-model:checked="single" label="独立受控（点击切换）" /></app-space-item>
+				<app-space-item><app-checkbox v-model:checked="disabledOn" label="禁用 · 选中态" disabled /></app-space-item>
+				<app-space-item><app-checkbox v-model:checked="disabledOff" label="禁用 · 未选中态" disabled /></app-space-item>
+			</app-space>
 		</app-card>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import type { CheckboxSize } from '@/components/app-checkbox/types'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import DemoHeader from './demo-header.uvue'
 
-	// 独立模式
+	const playChecked = ref<boolean>(true)
+	const playSize = ref<string>('default')
+	const playShowLabel = ref<boolean>(true)
+	const playDisabled = ref<boolean>(false)
+	const sizeOptions = [
+		{ label: 'small', value: 'small' },
+		{ label: 'default', value: 'default' },
+		{ label: 'large', value: 'large' }
+	]
+	const playSizeTyped = computed<CheckboxSize>(() => playSize.value as CheckboxSize)
+
 	const single = ref<boolean>(false)
-	// 三档（带文字 / 无文字）
 	const sizeSmall = ref<boolean>(true)
 	const sizeDefault = ref<boolean>(true)
 	const sizeLarge = ref<boolean>(false)
 	const bareSmall = ref<boolean>(false)
 	const bareDefault = ref<boolean>(true)
 	const bareLarge = ref<boolean>(false)
-	// 禁用两态
 	const disabledOn = ref<boolean>(true)
 	const disabledOff = ref<boolean>(false)
 
-	// 按档位顺序拼勾选状态
-	const triText = (a : boolean, b : boolean, c : boolean) : string =>
-		(a ? 'on' : 'off') + ' / ' + (b ? 'on' : 'off') + ' / ' + (c ? 'on' : 'off')
-	const sizeText = computed(() : string => triText(sizeSmall.value, sizeDefault.value, sizeLarge.value))
-	const bareText = computed(() : string => triText(bareSmall.value, bareDefault.value, bareLarge.value))
+	const triText = (a: boolean, b: boolean, c: boolean): string =>
+		(a ? '开' : '关') + ' / ' + (b ? '开' : '关') + ' / ' + (c ? '开' : '关')
+	const sizeText = computed((): string => triText(sizeSmall.value, sizeDefault.value, sizeLarge.value))
+	const bareText = computed((): string => triText(bareSmall.value, bareDefault.value, bareLarge.value))
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/demo.scss';
-
-	/* 横向排布三档，之间以占位 view 间隔（ucss 无 gap） */
-	.demo-inline {
-		flex-direction: row;
-		align-items: center;
-	}
-
-	.demo-spacer {
-		width: var(--std-gap-2xl);
-	}
+	@import './demo-common.scss';
 </style>

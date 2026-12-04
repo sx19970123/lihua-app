@@ -1,89 +1,80 @@
 <template>
-	<view class="page-padding">
-		<app-card>
-			<text class="demo-label">基础（v-model + 按住滑块拖动）</text>
-			<view class="demo-row">
-				<app-segmented v-model="segValue" :options="segOptions" @change="onSegChange" />
-			</view>
-			<text class="demo-value">value = {{ segValue }} · change × {{ segChangeCount }}</text>
-			<text class="demo-label">对象选项 + 单项禁用（拖动松手自动回避禁用段）</text>
-			<view class="demo-row">
-				<app-segmented v-model="segValue2" :options="segOptionsObj" />
-			</view>
-			<text class="demo-value">value = {{ segValue2 }}</text>
-			<text class="demo-label">全局禁用</text>
-			<view class="demo-row">
-				<app-segmented v-model="segValue3" :options="segOptions" disabled />
-			</view>
-		</app-card>
+	<view class="page-padding demo-page">
+		<demo-header title="分段器 Segmented" desc="支持点击与按住滑块拖动、弹簧落位、图标及液态玻璃轨道" badge="操作" />
 
-		<app-card class="demo-card">
-			<text class="demo-label">size 三档：外高与同档输入框相等（32 / 44 / 52）</text>
-			<view class="demo-row">
-				<app-segmented v-model="segSize" :options="segOptions" size="small" />
+		<app-card class="demo-card" title="交互预览" :extra="'change × ' + playChangeCount">
+			<view class="demo-stage demo-stage-stretch">
+				<app-segmented v-model="playValue" :options="playOptions" :size="playSizeTyped"
+					:shape="playShapeTyped" :block="playBlock" :disabled="playDisabled" :hover="playHover"
+					@change="playChangeCount++" />
 			</view>
-			<view class="demo-row">
-				<app-input v-model="cmpText" size="small" placeholder="输入框 small（32）" />
-			</view>
-			<view class="demo-row">
-				<app-segmented v-model="segSize" :options="segOptions" />
-			</view>
-			<view class="demo-row">
-				<app-input v-model="cmpText" placeholder="输入框 default（44）" />
-			</view>
-			<view class="demo-row">
-				<app-segmented v-model="segSize" :options="segOptions" size="large" />
-			</view>
-			<view class="demo-row">
-				<app-input v-model="cmpText" size="large" placeholder="输入框 large（52）" />
-			</view>
-		</app-card>
 
-		<view class="demo-card">
-			<text class="demo-label">液态玻璃</text>
-			<view v-if="glassAvailable" class="segmented-glass-stage">
-				<demo-rainbow-backdrop />
-				<view class="segmented-glass-content">
-					<app-space class="app-glass-overflow" direction="vertical" align="stretch" gap="md">
-						<app-space-item>
-							<text class="demo-label">静态玻璃轨道与滑块</text>
-							<app-segmented v-model="glassValue" :options="segOptions" :glass="{ enabled: true }" />
-						</app-space-item>
-						<app-space-item>
-							<text class="demo-label">轨道 Q 弹 · 内容宽度</text>
-							<app-segmented v-model="glassHugValue" :options="segHugOptions" :block="false"
-								size="small" shape="round" :glass="{ enabled: true, interactive: true }" />
-						</app-space-item>
+			<view class="demo-status-bar">
+				<text class="demo-status-text">当前选中 value = {{ playValue }}</text>
+			</view>
+
+			<view class="demo-controls">
+				<view class="demo-prop-group demo-prop-group-first">
+					<text class="demo-prop-label">选项形态（options）</text>
+					<app-tag-group v-model="playOptionMode" :options="optionModeTags" size="small" round />
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">尺寸（size）</text>
+					<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">形状（shape）</text>
+					<app-segmented v-model="playShape" :options="shapeOptions" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<app-space wrap gap="md">
+						<app-space-item><app-checkbox v-model:checked="playBlock" label="铺满宽度(block)" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="playHover" label="按压高亮(hover)" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="playDisabled" label="全局禁用" /></app-space-item>
 					</app-space>
 				</view>
 			</view>
-			<text v-else class="demo-label">液态玻璃需要 iOS 26 或更高版本。</text>
-		</view>
-
-		<app-card class="demo-card">
-			<text class="demo-label">shape=round 胶囊 + size 三档</text>
-			<view class="demo-row">
-				<app-segmented v-model="segRound" :options="segOptions" shape="round" size="small" />
-			</view>
-			<view class="demo-row">
-				<app-segmented v-model="segRound" :options="segOptions" shape="round" />
-			</view>
-			<view class="demo-row">
-				<app-segmented v-model="segRound" :options="segOptions" shape="round" size="large" />
-			</view>
-			<text class="demo-value">value = {{ segRound }}</text>
 		</app-card>
 
-		<app-card class="demo-card">
-			<text class="demo-label">图标：options 的 icon 字段（图标+文字 / 纯图标）</text>
-			<view class="demo-row">
-				<app-segmented v-model="segIcon" :options="segIconOptions" />
-			</view>
-			<view class="demo-row">
-				<app-segmented v-model="segIconOnly" :options="segIconOnlyOptions" shape="round" />
-			</view>
-			<text class="demo-label">#icon 作用域插槽自定义（item / index / selected）</text>
-			<view class="demo-row">
+		<app-card class="demo-card" title="三档外高与输入框对齐（32 / 44 / 52px）">
+			<app-space direction="vertical" gap="md" align="stretch">
+				<app-space-item>
+					<app-segmented v-model="segSize" :options="segOptions" size="small" />
+				</app-space-item>
+				<app-space-item>
+					<app-input v-model="cmpText" size="small" placeholder="对应输入框 small（32px）" />
+				</app-space-item>
+				<app-space-item>
+					<app-segmented v-model="segSize" :options="segOptions" />
+				</app-space-item>
+				<app-space-item>
+					<app-input v-model="cmpText" placeholder="对应输入框 default（44px）" />
+				</app-space-item>
+				<app-space-item>
+					<app-segmented v-model="segSize" :options="segOptions" size="large" />
+				</app-space-item>
+				<app-space-item>
+					<app-input v-model="cmpText" size="large" placeholder="对应输入框 large（52px）" />
+				</app-space-item>
+			</app-space>
+		</app-card>
+
+		<app-card class="demo-card" title="胶囊形状与自定义图标槽">
+			<text class="demo-prop-label">shape="round" · small / default / large</text>
+			<app-space direction="vertical" gap="sm" align="stretch">
+				<app-space-item>
+					<app-segmented v-model="segRound" :options="segOptions" shape="round" size="small" />
+				</app-space-item>
+				<app-space-item>
+					<app-segmented v-model="segRound" :options="segOptions" shape="round" />
+				</app-space-item>
+				<app-space-item>
+					<app-segmented v-model="segRound" :options="segOptions" shape="round" size="large" />
+				</app-space-item>
+			</app-space>
+
+			<text class="demo-prop-label demo-mt-lg">#icon 作用域插槽（item / index / selected）</text>
+			<view class="demo-mt-sm">
 				<app-segmented v-model="segSlot" :options="segOptions">
 					<template #icon="{ index, selected }">
 						<app-icon class="seg-slot-icon" :class="selected ? 'seg-slot-icon-on' : ''"
@@ -91,85 +82,142 @@
 					</template>
 				</app-segmented>
 			</view>
-			<text class="demo-value">value = {{ segSlot }}</text>
-		</app-card>
-
-		<app-card class="demo-card">
-			<text class="demo-label">宽度随内容、靠左（block=false）：段位取最宽者等分</text>
-			<view class="demo-row">
+			<text class="demo-hint">block=false 时宽度随最宽段自适应等分并靠左：</text>
+			<view class="demo-mt-sm">
 				<app-segmented v-model="segHug" :options="segHugOptions" :block="false" />
 			</view>
-			<text class="demo-label">触感自检：点一下看结果</text>
-			<view class="demo-row demo-haptic-row">
-				<view class="demo-haptic-btn" hover-class="app-pressed-text" :hover-stay-time="100"
-					@click="onHaptic('light')">
-					<text class="demo-haptic-btn-text">轻震</text>
+		</app-card>
+
+		<view class="demo-section-head">
+			<text class="demo-section-title">液态玻璃轨道与滑块</text>
+			<text class="app-t-2xs app-c-tertiary">{{ glassAvailable ? 'iOS 26+ 原生效果' : '需 iOS 26 及以上' }}</text>
+		</view>
+
+		<view v-if="glassAvailable" class="segmented-glass-stage">
+			<demo-rainbow-backdrop />
+			<view class="segmented-glass-content">
+				<app-space class="app-glass-overflow" direction="vertical" align="stretch" gap="md">
+					<app-space-item>
+						<text class="demo-prop-label">静态玻璃轨道与滑块</text>
+						<app-segmented v-model="glassValue" :options="segOptions" :glass="{ enabled: true }" />
+					</app-space-item>
+					<app-space-item>
+						<text class="demo-prop-label">轨道 Q 弹 · 内容宽度</text>
+						<app-segmented v-model="glassHugValue" :options="segHugOptions" :block="false"
+							size="small" shape="round" :glass="{ enabled: true, interactive: true }" />
+					</app-space-item>
+				</app-space>
+			</view>
+		</view>
+		<app-card v-else>
+			<text class="demo-hint">当前设备不支持原生液态玻璃，自动以普通样式展示。</text>
+		</app-card>
+
+		<app-card class="demo-card" title="触感反馈自检">
+			<view class="demo-btn-row">
+				<view class="demo-btn-cell">
+					<app-button text="轻震 light" size="small" variant="filled" block @click="onHaptic('light')" />
 				</view>
-				<view class="demo-haptic-btn" hover-class="app-pressed-text" :hover-stay-time="100"
-					@click="onHaptic('heavy')">
-					<text class="demo-haptic-btn-text">强震</text>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="强震 heavy" size="small" variant="filled" block @click="onHaptic('heavy')" />
 				</view>
 			</view>
-			<text class="demo-value">{{ hapticLog }}</text>
-			<text class="demo-label">{{ envText }}</text>
+			<view class="demo-status-bar">
+				<text class="demo-status-text">{{ hapticLog }}</text>
+			</view>
+			<text class="demo-hint">{{ envText }}</text>
 		</app-card>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
-	import DemoRainbowBackdrop from '@/pages/component/demo-rainbow-backdrop.uvue'
+	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppInput from '@/components/app-input/app-input.uvue'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import type { SegmentedOption } from '@/components/app-segmented/types'
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import AppTagGroup from '@/components/app-tag-group/index.uvue'
+	import type { TagGroupValue } from '@/components/app-tag-group/types'
 	import { supportsGlass } from '@/utils/components/glass'
 	import { haptic } from '@/utils/haptic'
+	import DemoHeader from './demo-header.uvue'
+	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 
-	// 基础（字符串选项；点选/拖动）
-	const segOptions = ['全部', '未读', '已读']
-	const segValue = ref<string>('全部')
-	const segValue3 = ref<string>('未读')
-	const segChangeCount = ref<number>(0)
-	const onSegChange = (_v : string) => {
-		segChangeCount.value++
-	}
+	const playOptionMode = ref<TagGroupValue>('text')
+	const playSize = ref<string>('default')
+	const playShape = ref<string>('default')
+	const playBlock = ref<boolean>(true)
+	const playHover = ref<boolean>(true)
+	const playDisabled = ref<boolean>(false)
+	const playValue = ref<string>('all')
+	const playChangeCount = ref<number>(0)
 
-	// 对象选项 + 单项禁用（value 与 label 分离）
-	const segOptionsObj = [
-		{ label: '日', value: 'day' },
-		{ label: '周', value: 'week', disabled: true },
-		{ label: '月', value: 'month' }
+	const optionModeTags = [
+		{ label: '纯文字', value: 'text' },
+		{ label: '图标+文字', value: 'icon-text' },
+		{ label: '纯图标', value: 'icon-only' },
+		{ label: '含禁用项', value: 'disabled-item' }
 	]
-	const segValue2 = ref<string>('day')
+	const sizeOptions = [
+		{ label: 'small', value: 'small' },
+		{ label: 'default', value: 'default' },
+		{ label: 'large', value: 'large' }
+	]
+	const shapeOptions = [
+		{ label: '默认圆角', value: 'default' },
+		{ label: '胶囊 round', value: 'round' }
+	]
 
-	// size 三档（与同档输入框上下比高）
+	const playSizeTyped = computed(() => playSize.value as 'small' | 'default' | 'large')
+	const playShapeTyped = computed(() => playShape.value as 'default' | 'round')
+
+	const playOptions = computed<SegmentedOption[]>(() => {
+		if (playOptionMode.value === 'icon-text') {
+			return [
+				{ label: '列表', value: 'list', icon: 'list' },
+				{ label: '网格', value: 'grid', icon: 'grid' },
+				{ label: '日历', value: 'calendar', icon: 'calendar' }
+			]
+		}
+		if (playOptionMode.value === 'icon-only') {
+			return [
+				{ label: '', value: 'list', icon: 'list' },
+				{ label: '', value: 'grid', icon: 'grid' },
+				{ label: '', value: 'image', icon: 'image' }
+			]
+		}
+		if (playOptionMode.value === 'disabled-item') {
+			return [
+				{ label: '按日', value: 'day' },
+				{ label: '按周(禁用)', value: 'week', disabled: true },
+				{ label: '按月', value: 'month' }
+			]
+		}
+		return [
+			{ label: '全部', value: 'all' },
+			{ label: '未读', value: 'unread' },
+			{ label: '已读', value: 'read' }
+		]
+	})
+
+	watch(playOptions, (opts) => {
+		const valid = opts.some(o => o.value === playValue.value && !o.disabled)
+		if (!valid) {
+			const first = opts.find(o => !o.disabled)
+			playValue.value = first?.value ?? opts[0]?.value ?? ''
+		}
+	})
+
+	const segOptions = ['全部', '未读', '已读']
 	const segSize = ref<string>('全部')
 	const cmpText = ref<string>('')
-
-	// 胶囊形态 + 三档尺寸（同值联动）
 	const segRound = ref<string>('全部')
-
-	// 图标：icon 字段（uni-icons 字形名）
-	const segIconOptions = [
-		{ label: '列表', value: 'list', icon: 'list' },
-		{ label: '日历', value: 'calendar', icon: 'calendar' }
-	]
-	const segIcon = ref<string>('list')
-
-	// 纯图标段（label 空串）
-	const segIconOnlyOptions = [
-		{ label: '', value: 'list', icon: 'list' },
-		{ label: '', value: 'images', icon: 'image' }
-	]
-	const segIconOnly = ref<string>('list')
-
-	// #icon 作用域插槽：按段序号取字形，选中色由 selected 控制
 	const segSlot = ref<string>('全部')
 	const slotIcons = ['person', 'bell', 'check']
-
-	// 宽度随内容（block=false）：不等宽文案也取最宽者等分
 	const segHug = ref<string>('日')
 	const segHugOptions = ['列表', '日', '日历视图']
 
@@ -177,14 +225,13 @@
 	const glassValue = ref('全部')
 	const glassHugValue = ref('日')
 
-	// 触感自检：点击即显示「已调用」，回调/异常/超时分别显示；另显示运行环境
-	const hapticLog = ref<string>('未测试')
+	const hapticLog = ref<string>('点击上方按钮检测触感反馈')
 	const sysInfo = uni.getSystemInfoSync()
 	const envText = `运行时 ${sysInfo.uniRuntimeVersion} · 编译器 ${sysInfo.uniCompilerVersion} · ${sysInfo.osName} ${sysInfo.osVersion}`
-	const onHaptic = (type : 'light' | 'medium' | 'heavy') => {
+	const onHaptic = (type: 'light' | 'medium' | 'heavy') => {
 		hapticLog.value = `${type}：已调用，等待回调…`
 		const state = { done: false }
-		haptic(type, (text : string) => {
+		haptic(type, (text: string) => {
 			state.done = true
 			hapticLog.value = text
 		})
@@ -196,31 +243,22 @@
 	}
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/glass-overflow.scss';
 	@import '@/styles/demo.scss';
-	/* 按压类（styles/press.scss）：触感自检按钮 */
-	@import '@/styles/press.scss';
+	@import './demo-common.scss';
 
-	.segmented-glass-stage { position: relative; overflow: visible; }
-	.segmented-glass-content { position: relative; z-index: 1; }
-
-	/* 触感自检按钮行 */
-	.demo-haptic-row {
-		flex-direction: row;
+	.segmented-glass-stage {
+		position: relative;
+		padding: var(--std-gap-lg);
+		overflow: visible;
 	}
 
-	.demo-haptic-btn {
-		margin-right: var(--std-gap-lg);
+	.segmented-glass-content {
+		position: relative;
+		z-index: 1;
 	}
 
-	.demo-haptic-btn-text {
-		font-size: var(--std-text-lg);
-		line-height: var(--std-leading-lg);
-		color: var(--std-primary);
-	}
-
-	/* #icon 插槽内容样式归消费方：与文字的间距、选中色自管 */
 	.seg-slot-icon {
 		margin-right: var(--std-gap-xs);
 		font-size: 18px;

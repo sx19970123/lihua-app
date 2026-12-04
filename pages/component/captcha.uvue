@@ -1,33 +1,66 @@
 <template>
-	<view class="page-padding">
-		<app-card>
-			<text class="demo-label">弹窗验证码（ref.open + @success）</text>
-			<view class="demo-row">
-				<button type="primary" @click="openCaptcha">打开验证码</button>
+	<view class="page-padding demo-page">
+		<demo-header title="验证码 Captcha" desc="集成拼图、拼接、旋转、点选文字与 POW 工作量证明，支持动态主色" badge="业务" />
+
+		<app-card class="demo-card" title="主题色配置与校验" :extra="selectedColorStr">
+			<text class="demo-hint captcha-hint-top">通过 color 属性切换滑块、进度条与点选圆点的主题配色，亮暗色板自动派生。</text>
+
+			<view class="demo-prop-group">
+				<text class="demo-prop-label">选择主题色（color）</text>
+				<app-tag-group v-model="selectedColor" :options="colorOptions" size="small" round />
 			</view>
-			<text class="demo-value">result = {{ captchaResult }}</text>
+
+			<view class="demo-mt-lg">
+				<app-button text="打开验证码弹窗" :color="selectedColorStr" round block @click="openCaptcha" />
+			</view>
+
+			<view class="demo-status-bar">
+				<text class="demo-status-text">校验状态：{{ captchaResult }}</text>
+				<app-tag :text="verified ? '已通过' : '待验证'" :color="verified ? 'success' : 'default'" size="small" round />
+			</view>
 		</app-card>
 
-		<!-- 验证码：页内浮层，挂页面根（层序只在同父兄弟间排，不嵌进卡片） -->
-		<Captcha ref="captchaRef" color="#b48d4d" @success="onCaptchaSuccess" />
+		<!-- 验证码：页内浮层，挂页面根 -->
+		<Captcha ref="captchaRef" :color="selectedColorStr" @success="onCaptchaSuccess" />
 	</view>
 </template>
 
 <script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppTag from '@/components/app-tag/index.uvue'
+	import AppTagGroup from '@/components/app-tag-group/index.uvue'
+	import type { TagGroupValue } from '@/components/app-tag-group/types'
 	import Captcha from '@/components/captcha/index.uvue'
+	import DemoHeader from './demo-header.uvue'
 
-	// captcha 弹窗（open 触发，success 回执校验通过的后端 id）
+	const colorOptions = [
+		{ label: '琥珀金', value: '#b48d4d', color: 'gold' },
+		{ label: '主色', value: 'primary', color: 'primary' },
+		{ label: '成功绿', value: 'success', color: 'success' },
+		{ label: '紫罗兰', value: 'purple', color: 'purple' },
+		{ label: '危险红', value: 'danger', color: 'danger' }
+	]
+	const selectedColor = ref<TagGroupValue>('#b48d4d')
+	const selectedColorStr = computed<string>(() => String(selectedColor.value ?? 'primary'))
+
 	const captchaRef = ref<any>(null)
-	const captchaResult = ref<string>('（未验证）')
+	const verified = ref<boolean>(false)
+	const captchaResult = ref<string>('尚未验证')
 	const openCaptcha = () => {
 		captchaRef.value?.open()
 	}
-	const onCaptchaSuccess = (id : string) => {
+	const onCaptchaSuccess = (id: string) => {
+		verified.value = true
 		captchaResult.value = `验证成功，id=${id}`
 	}
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+
+	.captcha-hint-top {
+		margin-top: 0;
+	}
 </style>

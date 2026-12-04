@@ -1,13 +1,25 @@
 <template>
-	<view class="page-padding">
-		<app-button text="液态玻璃按钮裁切" @click="openOverflowDemo" />
+	<view class="page-padding demo-page">
+		<demo-header title="液态玻璃实验室" desc="用于验证 iOS 26+ 原生玻璃渲染、边界裁切与层级透传机制" badge="实验" />
+
+		<app-list title="实验验证项">
+			<app-list-item :divider="false" icon="filter" title="液态玻璃按钮裁切" value="溢出对照" arrow hover
+				@click="openOverflowDemo" />
+		</app-list>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppButton from '@/components/app-button/index.uvue'
+	import AppList from '@/components/app-list/app-list.uvue'
+	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+	import DemoHeader from './demo-header.uvue'
 
 	const openOverflowDemo = () => {
 		uni.navigateTo({ url: '/pages/component/laboratory-button-overflow' })
 	}
 </script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+</style>

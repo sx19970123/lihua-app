@@ -1,91 +1,118 @@
 <template>
-	<view class="page-padding space-demo-page">
-		<text class="demo-bare-label">横排 · 默认间距</text>
-		<app-space>
-			<app-space-item><app-tag text="想看" /></app-space-item>
-			<app-space-item><app-tag text="在看" /></app-space-item>
-			<app-space-item><app-tag text="看过" /></app-space-item>
-		</app-space>
+	<view class="page-padding demo-page">
+		<demo-header title="间距布局 Space" desc="以对称外边距驱动子项间隙，支持横纵排布、对齐与自动换行" badge="基础" />
 
-		<text class="demo-bare-label">横排 · 整组靠右</text>
-		<app-space justify="end" align="center" gap="md">
-			<app-space-item><app-tag text="取消" size="small" /></app-space-item>
-			<app-space-item><app-tag text="确认" color="primary" /></app-space-item>
-		</app-space>
+		<app-card class="demo-card" title="交互预览" :extra="itemCount + ' 项'">
+			<view class="space-preview" :class="glassInteractive ? 'space-preview-glass' : ''">
+				<demo-rainbow-backdrop v-if="glassInteractive" />
+				<view class="space-preview-content">
+					<app-space class="app-glass-overflow space-preview-layout" :direction="previewDirection"
+						:gap="previewGap" :justify="previewJustify" :align="previewAlign" :wrap="wrap">
+						<app-space-item v-for="tag in previewTags" :key="tag">
+							<glass-tag-sample :active="glassInteractive" :text="tag" />
+						</app-space-item>
+					</app-space>
+				</view>
+			</view>
 
-		<text class="demo-bare-label">交互预览</text>
-		<view class="space-demo-controls">
-			<text class="demo-label">排列方向</text>
-			<app-segmented v-model="direction" :options="directionOptions" size="small" />
-			<text class="demo-label space-demo-control-label">间距（px）</text>
-			<app-segmented v-model="gap" :options="gapOptions" size="small" />
-			<text class="demo-label space-demo-control-label">主轴对齐</text>
-			<app-segmented v-model="justify" :options="justifyOptions" size="small" />
-			<text class="demo-label space-demo-control-label">交叉轴对齐</text>
-			<app-segmented v-model="align" :options="alignOptions" size="small" />
-			<view v-if="direction === 'horizontal'" class="space-demo-switch">
-				<text class="demo-label">允许横排换行</text>
-				<switch :checked="wrap" @change="onWrapChange" />
+			<view class="demo-btn-row demo-mt-md">
+				<view class="demo-btn-cell">
+					<app-button text="减少一项" size="small" variant="filled" block :disabled="itemCount <= 2"
+						@click="itemCount--" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="增加一项" size="small" variant="filled" block :disabled="itemCount >= 6"
+						@click="itemCount++" />
+				</view>
 			</view>
-			<view v-if="glassAvailable" class="space-demo-switch">
-				<text class="demo-label">液态玻璃、Q 弹和预留空间</text>
-				<switch :checked="glassMode" @change="onGlassModeChange" />
+
+			<view class="demo-controls">
+				<view class="demo-prop-group demo-prop-group-first">
+					<text class="demo-prop-label">排列方向（direction）</text>
+					<app-segmented v-model="direction" :options="directionOptions" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">间距档位（gap / px）</text>
+					<app-segmented v-model="gap" :options="gapOptions" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">主轴对齐（justify）</text>
+					<app-segmented v-model="justify" :options="justifyOptions" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">交叉轴对齐（align）</text>
+					<app-segmented v-model="align" :options="alignOptions" size="small" />
+				</view>
+				<view v-if="direction === 'horizontal'" class="demo-prop-group">
+					<app-checkbox v-model:checked="wrap" label="允许横排换行（wrap）" />
+				</view>
+				<view v-if="glassAvailable" class="demo-prop-group">
+					<app-checkbox v-model:checked="glassMode" label="液态玻璃 Q 弹与溢出预留空间" />
+				</view>
 			</view>
-		</view>
-		<view class="space-demo-preview" :class="glassInteractive ? 'space-demo-preview-glass' : ''">
-			<demo-rainbow-backdrop v-if="glassInteractive" />
-			<view class="space-demo-preview-content">
-				<app-space class="app-glass-overflow space-demo-layout" :direction="previewDirection" :gap="previewGap"
-					:justify="previewJustify" :align="previewAlign" :wrap="wrap">
-					<app-space-item v-for="tag in previewTags" :key="tag">
-						<glass-tag-sample :active="glassInteractive" :text="tag" />
+		</app-card>
+
+		<app-card class="demo-card" title="常见排版组合">
+			<text class="demo-prop-label">横排 · 默认间距（gap="sm"）</text>
+			<view class="space-example-box">
+				<app-space>
+					<app-space-item><app-tag text="想看" /></app-space-item>
+					<app-space-item><app-tag text="在看" color="primary" /></app-space-item>
+					<app-space-item><app-tag text="看过" color="success" /></app-space-item>
+				</app-space>
+			</view>
+
+			<text class="demo-prop-label demo-mt-md">横排 · 整组靠右（justify="end"）</text>
+			<view class="space-example-box">
+				<app-space justify="end" align="center" gap="md">
+					<app-space-item><app-button text="取消" size="small" type="default" /></app-space-item>
+					<app-space-item><app-button text="确认" size="small" /></app-space-item>
+				</app-space>
+			</view>
+
+			<text class="demo-prop-label demo-mt-md">横排 · 自动换行（wrap）</text>
+			<view class="space-example-box">
+				<app-space wrap gap="sm">
+					<app-space-item v-for="tag in wrappingTags" :key="tag">
+						<app-tag :text="tag" color="geekblue" round />
 					</app-space-item>
 				</app-space>
 			</view>
-		</view>
 
-		<text class="demo-bare-label">竖排 · 子项靠右</text>
-		<app-space direction="vertical" align="end" gap="lg">
-			<app-space-item><app-tag text="第一项" /></app-space-item>
-			<app-space-item><app-tag text="第二项" /></app-space-item>
-			<app-space-item><app-tag text="第三项" /></app-space-item>
-		</app-space>
-
-		<text class="demo-bare-label">横排 · 自动换行</text>
-		<app-space wrap gap="md">
-			<app-space-item v-for="tag in wrappingTags" :key="tag">
-				<app-tag :text="tag" />
-			</app-space-item>
-		</app-space>
+			<text class="demo-prop-label demo-mt-md">竖排 · 子项靠右（direction="vertical" align="end"）</text>
+			<view class="space-example-box">
+				<app-space direction="vertical" align="end" gap="sm">
+					<app-space-item><app-tag text="第一项" /></app-space-item>
+					<app-space-item><app-tag text="第二项（较长内容）" color="purple" /></app-space-item>
+					<app-space-item><app-tag text="第三项" color="cyan" /></app-space-item>
+				</app-space>
+			</view>
+		</app-card>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import DemoRainbowBackdrop from '@/pages/component/demo-rainbow-backdrop.uvue'
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import AppTag from '@/components/app-tag/index.uvue'
 	import GlassTagSample from '@/laboratory/surface/glass-tag-sample.uvue'
 	import { supportsGlass } from '@/utils/components/glass'
-	import AppTag from '@/components/app-tag/index.uvue'
+	import DemoHeader from './demo-header.uvue'
+	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-
-	const direction = ref('horizontal')
-	const gap = ref('sm')
-	const justify = ref('start')
-	const align = ref('center')
-	const wrap = ref(false)
+	const direction = ref<string>('horizontal')
+	const gap = ref<string>('sm')
+	const justify = ref<string>('start')
+	const align = ref<string>('center')
+	const wrap = ref<boolean>(true)
+	const itemCount = ref<number>(4)
 	const glassAvailable = supportsGlass()
-	const glassMode = ref(false)
+	const glassMode = ref<boolean>(false)
 	const glassInteractive = computed(() => glassAvailable && glassMode.value)
-
-	function onWrapChange(event: UniSwitchChangeEvent) {
-		wrap.value = event.detail.value
-	}
-
-	function onGlassModeChange(event: UniSwitchChangeEvent) {
-		glassMode.value = event.detail.value
-	}
 
 	const directionOptions = [{ value: 'horizontal', label: '横排' }, { value: 'vertical', label: '竖排' }]
 	const gapOptions = [
@@ -105,30 +132,45 @@
 	const previewGap = computed(() => gap.value as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
 	const previewJustify = computed(() => justify.value as 'start' | 'center' | 'end' | 'between')
 	const previewAlign = computed(() => align.value as 'start' | 'center' | 'end' | 'stretch')
-	const previewTags = computed(() => direction.value === 'horizontal' && wrap.value
-		? ['标签一', '标签二', '标签三', '标签四', '标签五', '标签六']
-		: ['标签一', '标签二', '标签三'])
+
+	const allTagLabels = ['标签一', '标签二', '标签三', '标签四', '标签五', '标签六']
+	const previewTags = computed(() => allTagLabels.slice(0, itemCount.value))
 
 	const wrappingTags = ['动作冒险', '科幻幻想', '生活喜剧', '独立制作', '历史纪录', '家庭动画', '悬疑推理', '音乐剧场']
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/glass-overflow.scss';
 	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
 
-	.space-demo-page { padding-bottom: var(--std-gap-lg); }
-	.space-demo-controls { margin-bottom: var(--std-gap-md); }
-	.space-demo-control-label { margin-top: var(--std-gap-sm); }
-	.space-demo-switch { flex-direction: row; align-items: center; justify-content: space-between; }
-	.space-demo-preview {
+	.space-preview {
 		position: relative;
 		overflow: visible;
-		height: 176px;
-		padding: var(--std-gap-sm);
+		min-height: 168px;
+		padding: var(--std-gap-md);
 		background-color: var(--std-secondary-bg);
+		border-radius: var(--std-radius-md);
+	}
+
+	.space-preview-glass {
+		padding: 0;
 		border-radius: var(--std-radius);
 	}
-	.space-demo-preview-glass { padding: 0; }
-	.space-demo-preview-content { position: relative; z-index: 1; flex: 1; }
-	.space-demo-layout { flex: 1; }
+
+	.space-preview-content {
+		position: relative;
+		z-index: 1;
+		flex: 1;
+	}
+
+	.space-preview-layout {
+		flex: 1;
+	}
+
+	.space-example-box {
+		padding: var(--std-gap-md);
+		border-radius: var(--std-radius-md);
+		background-color: var(--std-secondary-bg);
+	}
 </style>

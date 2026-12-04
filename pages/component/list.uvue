@@ -1,53 +1,126 @@
 <template>
-	<view class="page-padding">
-		<text class="demo-bare-label">组标题 + 完整行（icon/value/arrow/hover）</text>
-		<app-list title="分组标题">
-			<app-list-item :divider="false" icon="person" title="用户设置" arrow hover @click="onListItemClick" />
-			<app-list-item icon="lock" title="修改密码" value="已设置" arrow hover @click="onListItemClick" />
-			<app-list-item icon="bell" title="检查更新" value="v1.0.2" hover @click="onListItemClick" />
-		</app-list>
-		<text class="demo-value">click = {{ listClickCount }}</text>
+	<view class="page-padding demo-page">
+		<demo-header title="列表 List & ListItem" desc="iOS 风格分组容器，固定 52px 行高与四槽位插槽，自动避让按压反馈" badge="列表" />
 
-		<text class="demo-bare-label">v-for 行（icon + hover 点击 + divider）</text>
-		<app-list>
+		<app-card class="demo-card" title="行属性配置">
+			<app-space wrap gap="md">
+				<app-space-item><app-checkbox v-model:checked="cfgIcon" label="左侧图标(icon)" /></app-space-item>
+				<app-space-item><app-checkbox v-model:checked="cfgValue" label="右侧文案(value)" /></app-space-item>
+				<app-space-item><app-checkbox v-model:checked="cfgArrow" label="右侧箭头(arrow)" /></app-space-item>
+				<app-space-item><app-checkbox v-model:checked="cfgHover" label="按压反馈(hover)" /></app-space-item>
+				<app-space-item><app-checkbox v-model:checked="cfgDivider" label="行间分隔线(divider)" /></app-space-item>
+			</app-space>
+		</app-card>
+
+		<app-list title="实时属性预览">
+			<app-list-item :divider="false" :icon="cfgIcon ? 'person' : ''" title="个人资料"
+				:value="cfgValue ? '已完善' : ''" :arrow="cfgArrow" :hover="cfgHover"
+				@click="onPreviewClick('个人资料')" />
+			<app-list-item :divider="cfgDivider" :icon="cfgIcon ? 'lock' : ''" title="账号安全"
+				:value="cfgValue ? '高强度' : ''" :arrow="cfgArrow" :hover="cfgHover"
+				@click="onPreviewClick('账号安全')" />
+			<app-list-item :divider="cfgDivider" :icon="cfgIcon ? 'bell' : ''" title="消息通知"
+				:value="cfgValue ? '已开启' : ''" :arrow="cfgArrow" :hover="cfgHover"
+				@click="onPreviewClick('消息通知')" />
+		</app-list>
+		<view class="demo-status-bar">
+			<text class="demo-status-text">最近点击：{{ previewLast || '（未点击）' }} · 共 {{ listClickCount }} 次</text>
+		</view>
+
+		<app-list title="插槽扩展（#icon / #title / #value）">
+			<app-list-item :divider="false" icon="star" title="会员等级" arrow hover @click="onListRowClick('会员等级')">
+				<template #value>
+					<app-tag text="Pro" color="purple" size="small" round />
+				</template>
+			</app-list-item>
+			<app-list-item icon="refresh" title="同步状态" :hover="false">
+				<template #value>
+					<view class="list-slot-row">
+						<app-loading :size="16" primary />
+						<text class="app-t-base app-c-tertiary list-slot-gap">同步中</text>
+					</view>
+				</template>
+			</app-list-item>
+			<app-list-item icon="bell" title="版本更新" arrow hover @click="onListRowClick('版本更新')">
+				<template #value>
+					<view class="list-slot-row">
+						<app-badge dot />
+						<text class="app-t-base app-c-tertiary list-slot-gap">v3.1.0</text>
+					</view>
+				</template>
+			</app-list-item>
+			<app-list-item icon="settings" title="自动检查更新" :hover="false">
+				<template #value>
+					<app-checkbox v-model:checked="autoUpdate" />
+				</template>
+			</app-list-item>
+		</app-list>
+
+		<app-list title="动态列表（v-for）">
 			<app-list-item v-for="(row, index) in demoListRows" :key="row.label" :divider="index > 0"
 				:icon="row.icon" :title="row.label" arrow hover @click="onListRowClick(row.label)" />
 		</app-list>
-		<text class="demo-value">clicked = {{ listRowClick || '（未点击）' }}</text>
 
-		<!-- 无 icon 纯文字行：与上方带 icon 行做高度对照 -->
-		<text class="demo-bare-label">无 icon 纯文字行（高度对照组）</text>
-		<app-list>
+		<app-list title="无图标纯文字行（52px 等高对照）">
 			<app-list-item :divider="false" title="纯文字加箭头" arrow hover @click="onListRowClick('纯文字加箭头')" />
 			<app-list-item title="纯文字加右侧值" value="v1.0.2" hover @click="onListRowClick('纯文字加右侧值')" />
 			<app-list-item title="纯文字三要素" value="已设置" arrow hover @click="onListRowClick('纯文字三要素')" />
 		</app-list>
+		<view class="demo-status-bar">
+			<text class="demo-status-text">下方列表点击：{{ listRowClick || '（未点击）' }}</text>
+		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	// app-list（列表容器）+ app-list-item（列表行）联动演示
+	import AppBadge from '@/components/app-badge/app-badge.uvue'
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import AppList from '@/components/app-list/app-list.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+	import AppLoading from '@/components/app-loading/index.uvue'
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import AppTag from '@/components/app-tag/index.uvue'
+	import DemoHeader from './demo-header.uvue'
 
-	// 行点击计数
+	const cfgIcon = ref<boolean>(true)
+	const cfgValue = ref<boolean>(true)
+	const cfgArrow = ref<boolean>(true)
+	const cfgHover = ref<boolean>(true)
+	const cfgDivider = ref<boolean>(true)
+
 	const listClickCount = ref<number>(0)
-	const onListItemClick = () => {
+	const previewLast = ref<string>('')
+	const onPreviewClick = (label: string) => {
 		listClickCount.value++
+		previewLast.value = label
 	}
 
-	// v-for 行数据（divider=index>0 演示）
+	const autoUpdate = ref<boolean>(true)
+
 	const demoListRows = [
 		{ icon: 'star', label: '我的收藏' },
 		{ icon: 'help', label: '帮助与反馈' },
 		{ icon: 'info', label: '关于狸花猫' }
 	]
 	const listRowClick = ref<string>('')
-	const onListRowClick = (label : string) => {
+	const onListRowClick = (label: string) => {
 		listRowClick.value = label
 	}
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/demo.scss';
+	@import '@/styles/typography.scss';
+	@import './demo-common.scss';
+
+	.list-slot-row {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.list-slot-gap {
+		margin-left: var(--std-gap-sm);
+	}
 </style>

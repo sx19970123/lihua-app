@@ -1,150 +1,196 @@
 <template>
-	<view class="page-padding" :class="peekAlive ? 'sheet-demo-page' : ''">
-		<app-card title="液态玻璃 Sheet">
-			<app-checkbox v-if="sheetGlassSupported" v-model:checked="sheetDemoGlassEnabled" label="启用液态玻璃" />
-			<text v-else class="demo-label">原生玻璃需要 iOS 26 或更高版本，当前显示普通 Sheet。</text>
-			<button @click="sheetDemoGlassVisible = true">打开抽屉</button>
+	<view class="page-padding demo-page" :class="peekAlive ? 'sheet-demo-page' : ''">
+		<demo-header title="抽屉 Sheet" desc="支持贴底抽屉、露头、悬空卡片、自动高度、多层堆叠与原生液态玻璃" badge="弹层" />
+
+		<app-card class="demo-card" title="基础抽屉与高度比例" :extra="sheetHeightStr">
+			<view class="demo-prop-group demo-prop-group-first">
+				<text class="demo-prop-label">高度比例（height）</text>
+				<app-segmented v-model="sheetHeightStr" :options="heightOptions" size="small" />
+			</view>
+			<view v-if="sheetGlassSupported" class="demo-prop-group">
+				<app-checkbox v-model:checked="sheetDemoGlassEnabled" label="启用液态玻璃（glass）" />
+			</view>
+			<text v-else class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端显示普通抽屉。</text>
+			<view class="demo-mt-md">
+				<app-button text="打开基础抽屉" block @click="sheetDemoGlassVisible = true" />
+			</view>
 		</app-card>
-		<app-sheet v-model:visible="sheetDemoGlassVisible" title="液态玻璃 Sheet"
-			:glass="{ enabled: sheetDemoGlassEnabled }" :height="0.62" body-at-top :body-scrollable="false">
+
+		<app-sheet v-model:visible="sheetDemoGlassVisible" title="基础抽屉"
+			:glass="{ enabled: sheetDemoGlassEnabled }" :height="sheetHeightNum" body-at-top :body-scrollable="false">
 			<view class="sheet-demo-auto">
-				<text class="demo-body-text">从标题栏或正文上提，松手观察回弹。</text>
+				<text class="demo-body-text">当前高度比例为 {{ sheetHeightStr }}。从标题栏或正文上提，松手观察阻尼回弹。</text>
 			</view>
 		</app-sheet>
-		<app-card class="demo-card" title="返回行为">
-			<button @click="openBackDemo('block')">拦截返回</button>
-			<button @click="openBackDemo('close')">返回关闭 Sheet</button>
-			<button @click="openBackDemo('navigate')">放行页面返回</button>
-		</app-card>
-		<app-sheet v-model:visible="backDemoVisible" title="返回行为" :back-behavior="backDemoBehavior"
-			:height="0.4" :body-scrollable="false">
-			<view class="sheet-demo-auto">
-				<text class="demo-body-text">{{ backDemoHint }}</text>
-				<button @click="backDemoVisible = false">关闭 Sheet</button>
-			</view>
-		</app-sheet>
-		<app-card class="demo-card" title="三层 Sheet">
-			<text class="demo-label">打开番剧筛选，选择制作公司，再点一家公司的名称打开第三层。手机上每层露出后层的顶部边缘。</text>
-			<app-checkbox v-if="sheetGlassSupported" v-model:checked="stackGlassEnabled" label="三层都使用液态玻璃" />
-			<button @click="stackFilterVisible = true">打开番剧筛选</button>
-		</app-card>
-		<app-sheet-stack :edge-offset="10">
-			<app-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :glass="stackGlass"
-				:body-at-top="stackFilterAtTop" :body-at-bottom="stackFilterAtBottom" @open="measureStackFilterViewport">
-				<template #right>
-					<button size="mini" @click="stackStudioVisible = true">选择制作公司</button>
-				</template>
-				<template #default="{ lift }">
-					<scroll-view ref="stackFilterScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onStackFilterScroll" :lower-threshold="2" @scrolltolower="onStackFilterReachBottom">
-						<view ref="stackFilterContentEl">
-							<text class="demo-label">制作公司 {{ selectedStudio }}</text>
-							<app-list-item v-for="i in 24" :key="i" :title="'筛选条件 ' + i" />
-							<view class="sheet-demo-bottom-safe" />
-							<view :style="{ height: lift + 'px' }" />
-						</view>
-					</scroll-view>
-				</template>
-			</app-sheet>
-			<app-sheet v-model:visible="stackStudioVisible" title="制作公司" :glass="stackGlass"
-				:body-at-top="stackStudioAtTop" :body-at-bottom="stackStudioAtBottom" @open="measureStackStudioViewport">
-				<template #default="{ lift }">
-					<scroll-view ref="stackStudioScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onStackStudioScroll" :lower-threshold="2" @scrolltolower="onStackStudioReachBottom">
-						<view ref="stackStudioContentEl">
-							<button v-for="studio in studios" :key="studio" @click="selectStudio(studio)">{{ studio }}</button>
-							<view class="sheet-demo-bottom-safe" />
-							<view :style="{ height: lift + 'px' }" />
-						</view>
-					</scroll-view>
-				</template>
-			</app-sheet>
-			<app-sheet v-model:visible="stackConfirmVisible" title="确认制作公司" :glass="stackGlass" body-at-top :body-scrollable="false">
-				<view class="sheet-demo-auto">
-					<text class="demo-label">制作公司 {{ pendingStudio }}</text>
-					<button @click="confirmStudio">应用筛选</button>
+
+		<app-card class="demo-card" title="卡片模式（mode=card）">
+			<text class="demo-hint sheet-hint-top">面板四周留出边距，宽屏自动切换为居中卡片；支持与液态玻璃组合。</text>
+			<view class="demo-btn-row demo-mt-md">
+				<view class="demo-btn-cell">
+					<app-button text="普通卡片 (80%)" size="small" variant="filled" block @click="openCard(false)" />
 				</view>
-			</app-sheet>
-		</app-sheet-stack>
-
-		<app-card class="demo-card" title="露头形态（mode=peek，单档展开）">
-			<text class="demo-label">点「呼出」才挂载抽屉并从屏幕外滑入，关闭位露出头部不收起（收起后仍露头）。展开后直接停在 80%，松手承接速度、弹簧回位；往下拖收回。从内容顶部开始下拉可带动面板，从中间起手则滚动内容。窗口够宽时变成居中卡片、不留收起态</text>
-			<text class="demo-label">头部形态 head：把手 / 标题行 / 顶部留白（切换后关闭位高度跟着变）</text>
-			<view class="demo-row">
-				<app-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
-			</view>
-			<view class="demo-row">
-				<button type="primary" @click="summonPeek(false)">呼出</button>
-				<button v-if="sheetGlassSupported" @click="summonPeek(true)">呼出液态玻璃露头</button>
-			</view>
-			<view class="demo-row">
-				<button @click="expandPeek">展开</button>
-			</view>
-			<view class="demo-row">
-				<button @click="basicVisible = false">收起</button>
-			</view>
-			<text class="demo-value">visible = {{ basicVisible }} · open × {{ openCount }} · close × {{ closeCount }}</text>
-		</app-card>
-
-		<app-card class="demo-card" title="行为开关（作用于第一个抽屉）">
-			<view class="demo-row">
-				<app-checkbox v-model:checked="closable" label="closable（可关闭）" />
-			</view>
-			<view class="demo-row">
-				<app-checkbox v-model:checked="draggable" label="draggable（可拖动）" />
-			</view>
-			<view class="demo-row">
-				<app-checkbox v-model:checked="closeOnContentDrag" label="closeOnContentDrag（内容在顶部时下拉带动面板）" />
-			</view>
-			<view class="demo-row">
-				<app-checkbox v-model:checked="peekLiftEnabled" label="上提阻尼" />
-			</view>
-			<text class="demo-label">展开后可以从头部继续上提，松手回弹。露头停在关闭位时也可以向下做阻尼拖动。</text>
-		</app-card>
-
-		<app-card class="demo-card" title="页面滚动容器与贴底上提">
-			<text class="demo-label">在列表顶部下拉测试收起。从列表中间起拖时，本次手势仍由列表处理。到列表底部继续上推，松手观察上提回弹。</text>
-			<view class="demo-row">
-				<app-checkbox v-model:checked="bareRefreshEnabled" label="开启下拉刷新（模拟请求）" />
-			</view>
-			<view class="demo-row">
-				<app-checkbox v-model:checked="bareBounces" label="开启列表原生回弹（对照测试）" />
-			</view>
-			<view class="demo-row">
-				<button @click="bareVisible = true">打开抽屉</button>
+				<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="液态玻璃卡片" size="small" block @click="openCard(true)" />
+				</view>
 			</view>
 		</app-card>
 
 		<app-card class="demo-card" title="自动高度（auto-height）">
-			<text class="demo-label">面板按内容自然高度展开。增减列表项时，面板跟随内容平滑伸缩。</text>
-			<view class="demo-row">
-				<button @click="autoVisible = true">按内容展开</button>
+			<text class="demo-hint sheet-hint-top">按内容自然高度展开，增减列表项时配合高度过渡平滑伸缩。</text>
+			<view class="demo-mt-md">
+				<app-button text="打开自动高度抽屉" variant="filled" block @click="autoVisible = true" />
 			</view>
 		</app-card>
 
-		<app-card class="demo-card" title="卡片模式（mode=card）">
-			<text class="demo-label">面板左右与底部与页面边缘留出边界（inset，默认 8px）；iOS 26 及以上的顶角默认 16px，两个底角分别贴合当前窗口。安卓底角按屏幕圆角减去边距，其余情况用 radius-bottom 或默认 16px。可与 height、auto-height 组合</text>
-			<view class="demo-row">
-				<button @click="openCard(false)">卡片（80%）</button>
-				<button v-if="sheetGlassSupported" @click="openCard(true)">液态玻璃卡片（80%）</button>
+		<app-card class="demo-card" title="三层堆叠（app-sheet-stack）" :extra="selectedStudio">
+			<text class="demo-hint sheet-hint-top">手机上后层顶部边缘逐层露头退让；点击制作公司可打开第三层确认抽屉。</text>
+			<view v-if="sheetGlassSupported" class="demo-prop-group">
+				<app-checkbox v-model:checked="stackGlassEnabled" label="三层全部启用液态玻璃" />
 			</view>
-			<text class="demo-label">窗口足够宽时，卡片会居中显示。可以在 iPad 或宽窗口下打开示例对照。</text>
+			<view class="demo-mt-md">
+				<app-button text="打开番剧筛选（三层）" block @click="stackFilterVisible = true" />
+			</view>
 		</app-card>
 
-		<app-card class="demo-card" title="带输入框">
-			<text class="demo-label">输入框一个在内容顶部、一个在列表末尾：看键盘弹出后输入框是否被挡、列表能否滚到末尾的输入框</text>
-			<view class="demo-row">
-				<button @click="inputVisible = true">打开抽屉</button>
+		<app-sheet-stack :edge-offset="10">
+			<app-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :glass="stackGlass"
+				:body-at-top="stackFilterAtTop" :body-at-bottom="stackFilterAtBottom"
+				@open="measureStackFilterViewport">
+				<template #right>
+					<app-button text="制作公司" size="small" variant="filled" round @click="stackStudioVisible = true" />
+				</template>
+				<template #default="{ lift }">
+					<scroll-view ref="stackFilterScrollEl" class="sheet-demo-bare-scroll" direction="vertical"
+						:bounces="false" @scroll="onStackFilterScroll" :lower-threshold="2"
+						@scrolltolower="onStackFilterReachBottom">
+						<view ref="stackFilterContentEl">
+							<view class="sheet-demo-stack-head">
+								<text class="demo-prop-label">当前制作公司：{{ selectedStudio }}</text>
+							</view>
+							<app-list-item v-for="i in 24" :key="i" :divider="i > 1" :title="'筛选条件 ' + i" />
+							<view class="sheet-demo-bottom-safe" />
+							<view :style="{ height: lift + 'px' }" />
+						</view>
+					</scroll-view>
+				</template>
+			</app-sheet>
+
+			<app-sheet v-model:visible="stackStudioVisible" title="选择制作公司" :glass="stackGlass"
+				:body-at-top="stackStudioAtTop" :body-at-bottom="stackStudioAtBottom"
+				@open="measureStackStudioViewport">
+				<template #default="{ lift }">
+					<scroll-view ref="stackStudioScrollEl" class="sheet-demo-bare-scroll" direction="vertical"
+						:bounces="false" @scroll="onStackStudioScroll" :lower-threshold="2"
+						@scrolltolower="onStackStudioReachBottom">
+						<view ref="stackStudioContentEl">
+							<app-list-item v-for="(studio, idx) in studios" :key="studio" :divider="idx > 0"
+								:title="studio" arrow hover @click="selectStudio(studio)" />
+							<view class="sheet-demo-bottom-safe" />
+							<view :style="{ height: lift + 'px' }" />
+						</view>
+					</scroll-view>
+				</template>
+			</app-sheet>
+
+			<app-sheet v-model:visible="stackConfirmVisible" title="确认制作公司" :glass="stackGlass" body-at-top
+				:body-scrollable="false">
+				<view class="sheet-demo-auto">
+					<text class="demo-body-text">将筛选制作公司设为「{{ pendingStudio }}」？</text>
+					<view class="demo-mt-md">
+						<app-button text="应用筛选" block @click="confirmStudio" />
+					</view>
+				</view>
+			</app-sheet>
+		</app-sheet-stack>
+
+		<app-card class="demo-card" title="露头形态（mode=peek）" :extra="basicVisible ? '已展开' : (peekAlive ? '露头待命' : '未呼出')">
+			<text class="demo-hint sheet-hint-top">首次呼出才挂载抽屉；收起后底部保留头部露头，展开直达 80%。</text>
+			<view class="demo-prop-group">
+				<text class="demo-prop-label">头部形态（head）</text>
+				<app-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
 			</view>
-			<text class="demo-value">顶部 = {{ topText }} · 末尾 = {{ bottomText }}</text>
+
+			<view class="demo-btn-row demo-mt-md">
+				<view class="demo-btn-cell">
+					<app-button text="呼出" size="small" block @click="summonPeek(false)" />
+				</view>
+				<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="玻璃呼出" size="small" variant="filled" block @click="summonPeek(true)" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="展开" size="small" variant="filled" block @click="expandPeek" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="收起" size="small" type="default" block @click="basicVisible = false" />
+				</view>
+			</view>
+
+			<view class="demo-controls">
+				<app-space wrap gap="md">
+					<app-space-item><app-checkbox v-model:checked="closable" label="可关闭(closable)" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="draggable" label="可拖动(draggable)" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="closeOnContentDrag" label="内容顶下拉收起" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="peekLiftEnabled" label="上提阻尼" /></app-space-item>
+				</app-space>
+			</view>
+
+			<view class="demo-status-bar">
+				<text class="demo-status-text">visible={{ basicVisible }} · open × {{ openCount }} · close × {{ closeCount }}</text>
+			</view>
 		</app-card>
 
-		<!-- 抽屉一：露头版，呼出才挂载（挂载后面板自己滑入露头位）；页面管理滚动，关闭位露头、展开直接到 80%（唯一展开档） -->
-		<app-sheet v-if="peekAlive" v-model:visible="basicVisible" :body-at-top="peekAtTop" :body-at-bottom="peekAtBottom" mode="peek" :head="headMode" title="筛选"
-			:glass="{ enabled: peekGlassEnabled }"
-			:height="0.8" :closable="closable" :draggable="draggable"
-			:close-on-content-drag="closeOnContentDrag" :lift-enabled="peekLiftEnabled"
-			@open="onPeekOpen" @close="closeCount++">
+		<app-card class="demo-card" title="滚动列表、下拉刷新与输入框">
+			<view class="demo-prop-group demo-prop-group-first">
+				<app-space wrap gap="md">
+					<app-space-item><app-checkbox v-model:checked="bareRefreshEnabled" label="开启下拉刷新" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="bareBounces" label="列表原生回弹" /></app-space-item>
+				</app-space>
+			</view>
+			<view class="demo-btn-row demo-mt-md">
+				<view class="demo-btn-cell">
+					<app-button text="滚动列表抽屉" size="small" variant="filled" block @click="bareVisible = true" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="带输入框抽屉" size="small" variant="filled" block @click="inputVisible = true" />
+				</view>
+			</view>
+			<view class="demo-status-bar">
+				<text class="demo-status-text">顶部={{ topText || '空' }} · 末尾={{ bottomText || '空' }}</text>
+			</view>
+		</app-card>
+
+		<app-card class="demo-card" title="返回键与侧滑返回（backBehavior）">
+			<view class="demo-btn-row">
+				<view class="demo-btn-cell">
+					<app-button text="拦截返回" size="small" type="default" block @click="openBackDemo('block')" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="返回关闭" size="small" variant="filled" block @click="openBackDemo('close')" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="放行返回" size="small" type="default" block @click="openBackDemo('navigate')" />
+				</view>
+			</view>
+		</app-card>
+
+		<app-sheet v-model:visible="backDemoVisible" title="返回行为测试" :back-behavior="backDemoBehavior"
+			:height="0.4" :body-scrollable="false">
+			<view class="sheet-demo-auto">
+				<text class="demo-body-text">{{ backDemoHint }}</text>
+				<view class="demo-mt-md">
+					<app-button text="关闭抽屉" block @click="backDemoVisible = false" />
+				</view>
+			</view>
+		</app-sheet>
+
+		<app-sheet v-if="peekAlive" v-model:visible="basicVisible" :body-at-top="peekAtTop"
+			:body-at-bottom="peekAtBottom" mode="peek" :head="headMode" title="筛选"
+			:glass="{ enabled: peekGlassEnabled }" :height="0.8" :closable="closable" :draggable="draggable"
+			:close-on-content-drag="closeOnContentDrag" :lift-enabled="peekLiftEnabled" @open="onPeekOpen"
+			@close="closeCount++">
 			<template #default="{ lift }">
-				<scroll-view ref="peekScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onPeekScroll" :lower-threshold="2" @scrolltolower="onPeekReachBottom">
+				<scroll-view ref="peekScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false"
+					@scroll="onPeekScroll" :lower-threshold="2" @scrolltolower="onPeekReachBottom">
 					<view ref="peekContentEl">
 						<app-list-item v-for="i in 60" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
 						<view class="sheet-demo-bottom-safe" />
@@ -154,13 +200,13 @@
 			</template>
 		</app-sheet>
 
-		<!-- 抽屉三：裸内容 -->
-		<app-sheet v-model:visible="bareVisible" title="消息"
-			:body-at-top="bareAtTop" :body-at-bottom="bareAtBottom" :close-on-content-drag="!bareRefreshEnabled" @open="measureBareViewport">
+		<app-sheet v-model:visible="bareVisible" title="消息列表" :body-at-top="bareAtTop"
+			:body-at-bottom="bareAtBottom" :close-on-content-drag="!bareRefreshEnabled" @open="measureBareViewport">
 			<template #default="{ lift }">
-				<scroll-view ref="bareScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="bareBounces"
-					:refresher-enabled="bareRefreshEnabled" :refresher-triggered="bareRefreshing"
-					@scroll="onBareScroll" @refresherrefresh="onBareRefresh" :lower-threshold="2" @scrolltolower="onBareReachBottom">
+				<scroll-view ref="bareScrollEl" class="sheet-demo-bare-scroll" direction="vertical"
+					:bounces="bareBounces" :refresher-enabled="bareRefreshEnabled"
+					:refresher-triggered="bareRefreshing" @scroll="onBareScroll" @refresherrefresh="onBareRefresh"
+					:lower-threshold="2" @scrolltolower="onBareReachBottom">
 					<view ref="bareContentEl">
 						<app-list-item v-for="i in 40" :key="i" :divider="i > 1" :title="'消息 ' + i" />
 						<view :style="{ height: lift + 'px' }" />
@@ -169,10 +215,11 @@
 			</template>
 		</app-sheet>
 
-		<!-- 抽屉六：带输入框 -->
-		<app-sheet v-model:visible="inputVisible" title="备注" :body-at-top="inputAtTop" :body-at-bottom="inputAtBottom" @open="measureInputViewport">
+		<app-sheet v-model:visible="inputVisible" title="备注填写" :body-at-top="inputAtTop"
+			:body-at-bottom="inputAtBottom" @open="measureInputViewport">
 			<template #default="{ lift }">
-				<scroll-view ref="inputScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onInputScroll" :lower-threshold="2" @scrolltolower="onInputReachBottom">
+				<scroll-view ref="inputScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false"
+					@scroll="onInputScroll" :lower-threshold="2" @scrolltolower="onInputReachBottom">
 					<view ref="inputContentEl">
 						<view class="sheet-demo-field">
 							<app-input v-model="topText" placeholder="内容顶部的输入框" />
@@ -188,26 +235,35 @@
 			</template>
 		</app-sheet>
 
-		<!-- 抽屉九：自动高度（短内容，内容变化后调 fit 重量） -->
-		<app-sheet ref="autoSheet" v-model:visible="autoVisible" auto-height title="自动高度" body-at-top :body-scrollable="false">
+		<app-sheet ref="autoSheet" v-model:visible="autoVisible" auto-height title="自动高度" body-at-top
+			:body-scrollable="false">
 			<app-resize-transition sync-frames @resize="onAutoRowsResize" @resize-frame="onAutoContentFrame">
 				<view class="demo-tail-rows">
-					<view v-for="i in autoRenderedRows" :key="i" :class="i > autoRows ? 'demo-tail-row-leaving' : ''">
+					<view v-for="i in autoRenderedRows" :key="i"
+						:class="i > autoRows ? 'demo-tail-row-leaving' : ''">
 						<app-list-item :divider="i > 1" :title="'列表项 ' + i" value="详情" />
 					</view>
 				</view>
 			</app-resize-transition>
 			<view class="sheet-demo-auto">
-				<button :disabled="autoRows >= 6 || autoRowLeaving" @click="addAutoRow">增加一行</button>
-				<button :disabled="autoRows <= 0 || autoRowLeaving" @click="removeAutoRow">减少一行</button>
+				<view class="demo-btn-row">
+					<view class="demo-btn-cell">
+						<app-button text="增加一行" size="small" block :disabled="autoRows >= 6 || autoRowLeaving"
+							@click="addAutoRow" />
+					</view>
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<app-button text="减少一行" size="small" variant="filled" block
+							:disabled="autoRows <= 0 || autoRowLeaving" @click="removeAutoRow" />
+					</view>
+				</view>
 			</view>
 		</app-sheet>
 
-		<!-- 抽屉十一：卡片模式（顶部圆角取分段器当前档，底角贴合屏幕圆角） -->
-		<app-sheet v-model:visible="cardVisible" :body-at-top="cardAtTop" :body-at-bottom="cardAtBottom"
-			mode="card" :height="0.8" :glass="{ enabled: cardGlassEnabled }" title="卡片" @open="measureCardViewport">
+		<app-sheet v-model:visible="cardVisible" :body-at-top="cardAtTop" :body-at-bottom="cardAtBottom" mode="card"
+			:height="0.8" :glass="{ enabled: cardGlassEnabled }" title="卡片模式" @open="measureCardViewport">
 			<template #default="{ lift }">
-				<scroll-view ref="cardScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false" @scroll="onCardScroll" :lower-threshold="2" @scrolltolower="onCardReachBottom">
+				<scroll-view ref="cardScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false"
+					@scroll="onCardScroll" :lower-threshold="2" @scrolltolower="onCardReachBottom">
 					<view ref="cardContentEl">
 						<app-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
 						<view class="sheet-demo-bottom-safe" />
@@ -220,22 +276,33 @@
 </template>
 
 <script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import AppInput from '@/components/app-input/app-input.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-	import AppSheetStack from '@/components/app-sheet-stack/index.uvue'
-	import AppSheet from '@/components/app-sheet/index.uvue'
 	import AppResizeTransition from '@/components/app-resize-transition/index.uvue'
-	import { useDemoTailRows } from './use-demo-tail-rows'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import AppSheet from '@/components/app-sheet/index.uvue'
 	import { useSheetScroll } from '@/components/app-sheet/use-sheet-scroll'
-	import { supportsGlass } from '@/utils/components/glass'
+	import AppSheetStack from '@/components/app-sheet-stack/index.uvue'
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
 	import type { BackBehavior } from '@/utils/components/back-manager'
+	import { supportsGlass } from '@/utils/components/glass'
+	import DemoHeader from './demo-header.uvue'
+	import { useDemoTailRows } from './use-demo-tail-rows'
 
 	const sheetGlassSupported = supportsGlass()
 	const sheetDemoGlassEnabled = ref(sheetGlassSupported)
 	const sheetDemoGlassVisible = ref(false)
+	const sheetHeightStr = ref<string>('0.62')
+	const heightOptions = [
+		{ label: '40%', value: '0.4' },
+		{ label: '62%', value: '0.62' },
+		{ label: '85%', value: '0.85' }
+	]
+	const sheetHeightNum = computed(() => Number(sheetHeightStr.value))
 
 	const backDemoVisible = ref(false)
 	const backDemoBehavior = ref<BackBehavior>('block')
@@ -244,7 +311,7 @@
 		if (backDemoBehavior.value === 'close') return '按返回或从 iOS 屏幕左缘侧滑，关闭 Sheet 并留在当前页。'
 		return '返回事件会被拦截。关闭 Sheet 后可验证 iOS 左缘侧滑是否恢复。'
 	})
-	const openBackDemo = (behavior : BackBehavior) => {
+	const openBackDemo = (behavior: BackBehavior) => {
 		backDemoBehavior.value = behavior
 		backDemoVisible.value = true
 	}
@@ -257,7 +324,7 @@
 	const selectedStudio = ref<string>('不限')
 	const pendingStudio = ref<string>('不限')
 	const studios = ['不限', '京都动画', 'A-1 Pictures', 'CloverWorks', 'TRIGGER', 'Production I.G']
-	const selectStudio = (studio : string) => {
+	const selectStudio = (studio: string) => {
 		pendingStudio.value = studio
 		stackConfirmVisible.value = true
 	}
@@ -268,28 +335,27 @@
 	}
 
 	const basicVisible = ref<boolean>(false)
-	// 露头抽屉不随页面挂载：首次呼出才创建，挂载后面板自己滑入露头位
 	const peekAlive = ref<boolean>(false)
 	const peekGlassEnabled = ref(false)
-	// 露头版头部形态
 	const headMode = ref<string>('handle')
-	const HEAD_MODES : { label : string, value : string }[] = [
+	const HEAD_MODES: { label: string, value: string }[] = [
 		{ label: '把手', value: 'handle' },
 		{ label: '标题行', value: 'header' },
-		{ label: '留白', value: 'none' },
+		{ label: '留白', value: 'none' }
 	]
 	const bareVisible = ref<boolean>(false)
 	const bareBounces = ref<boolean>(false)
 	const bareRefreshEnabled = ref<boolean>(false)
 	const bareRefreshing = ref<boolean>(false)
-	let bareRefreshTimer : number | null = null
+	let bareRefreshTimer: number | null = null
 	const inputVisible = ref<boolean>(false)
 	const autoVisible = ref<boolean>(false)
-	const { rows: autoRows, leaving: autoRowLeaving, renderedRows: autoRenderedRows,
-		add: addAutoRow, remove: removeAutoRow, onResize: onAutoRowsResize } = useDemoTailRows(2)
+	const {
+		rows: autoRows, leaving: autoRowLeaving, renderedRows: autoRenderedRows,
+		add: addAutoRow, remove: removeAutoRow, onResize: onAutoRowsResize
+	} = useDemoTailRows(2)
 	const cardVisible = ref<boolean>(false)
 	const cardGlassEnabled = ref(false)
-	// 自动高度抽屉：通过 fit 跟随内容高度过渡
 	const autoSheet = ref<any>(null)
 	const closable = ref<boolean>(true)
 	const draggable = ref<boolean>(true)
@@ -339,39 +405,41 @@
 		bareRefreshTimer = setTimeout(stopBareRefresh, 800)
 	}
 
-	watch(bareVisible, (visible : boolean) => {
+	watch(bareVisible, (visible: boolean) => {
 		if (!visible) {
 			stopBareRefresh()
 		}
 	})
 	onUnmounted(stopBareRefresh)
 
-
-	// 呼出露头抽屉：挂载后面板从屏幕外滑入露头位
-	const summonPeek = (glassEnabled : boolean) => {
+	const summonPeek = (glassEnabled: boolean) => {
 		peekGlassEnabled.value = glassEnabled
 		peekAlive.value = true
 	}
 
-	const openCard = (glassEnabled : boolean) => {
+	const openCard = (glassEnabled: boolean) => {
 		cardGlassEnabled.value = glassEnabled
 		cardVisible.value = true
 	}
 
-	// 展开露头抽屉：未呼出时先呼出再直接展开
 	const expandPeek = () => {
 		peekAlive.value = true
 		basicVisible.value = true
 	}
 
-	const onAutoContentFrame = (delta : number) => {
+	const onAutoContentFrame = (delta: number) => {
 		if (autoVisible.value) autoSheet.value?.fitBy(delta)
 	}
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/demo.scss';
-	/* 裸内容的滚动容器：在抽屉的裸内容容器里撑满 */
+	@import './demo-common.scss';
+
+	.sheet-hint-top {
+		margin-top: 0;
+	}
+
 	.sheet-demo-bare-scroll {
 		flex: 1;
 	}
@@ -386,18 +454,19 @@
 		height: var(--uni-safe-area-inset-bottom);
 	}
 
-	/* 呼出后的露头抽屉常驻底部：页面底部留出它的头部高度 */
 	.sheet-demo-page {
 		padding-bottom: 160px;
 	}
 
-	/* 抽屉内输入框的四周留白 */
 	.sheet-demo-field {
 		padding: var(--std-gap-md) var(--std-page-margin-x);
 	}
 
-	/* 自动高度抽屉的内容留白 */
 	.sheet-demo-auto {
 		padding: var(--std-gap-md) var(--std-page-margin-x);
+	}
+
+	.sheet-demo-stack-head {
+		padding: var(--std-gap-sm) var(--std-page-margin-x);
 	}
 </style>

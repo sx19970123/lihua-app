@@ -1,183 +1,222 @@
 <template>
-	<view class="page-padding">
-		<view class="demo-section">
-			<app-list title="按钮类型">
-				<view class="button-demo-padded">
+	<view class="page-padding demo-page">
+		<demo-header title="按钮 Button" desc="预设类型、六种变体、自动衍生语义色、加载态与原生液态玻璃" badge="操作" />
+
+		<app-card class="demo-card" title="交互预览" :extra="playVariant + ' · ' + playSize">
+			<view class="demo-stage button-demo-preview" :class="playBlock ? 'demo-stage-stretch' : ''">
+				<app-button :text="playIconOnly ? '' : '交互预览按钮'" :variant="playVariantTyped" :color="playColorStr"
+					:size="playSizeTyped" :round="playRound" :block="playBlock" :loading="playLoading"
+					:disabled="playDisabled" :icon="playWithIcon || playIconOnly ? 'star' : ''"
+					:aria-label="playIconOnly ? '收藏' : undefined" @click="playClicks++" />
+			</view>
+
+			<view class="demo-status-bar">
+				<text class="demo-status-text">点击触发：{{ playClicks }} 次</text>
+			</view>
+
+			<view class="demo-controls">
+				<view class="demo-prop-group demo-prop-group-first">
+					<text class="demo-prop-label">变体（variant）</text>
+					<app-tag-group v-model="playVariant" :options="variantTagOptions" size="small" round />
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">颜色（color）</text>
+					<app-tag-group v-model="playColor" :options="colorTagOptions" size="small" round />
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">尺寸（size）</text>
+					<app-segmented v-model="playSize" :options="sizeSegOptions" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<app-space wrap gap="md">
+						<app-space-item><app-checkbox v-model:checked="playRound" label="胶囊圆角" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="playBlock" label="铺满宽(block)" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="playWithIcon" label="带图标" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="playIconOnly" label="纯图标" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="playLoading" label="加载中" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用" /></app-space-item>
+					</app-space>
+				</view>
+			</view>
+		</app-card>
+
+		<app-card class="demo-card" title="按钮预设类型（type）">
+			<app-space wrap gap="md" align="center">
+				<app-space-item><app-button text="主按钮" type="primary" /></app-space-item>
+				<app-space-item><app-button text="次级按钮" type="default" /></app-space-item>
+				<app-space-item><app-button text="虚线按钮" type="dashed" /></app-space-item>
+				<app-space-item><app-button text="文本按钮" type="text" /></app-space-item>
+				<app-space-item><app-button text="链接按钮" type="link" /></app-space-item>
+			</app-space>
+		</app-card>
+
+		<app-card class="demo-card" title="颜色与变体矩阵">
+			<app-space direction="vertical" gap="md" align="stretch">
+				<app-space-item v-for="color in variantColors" :key="color">
+					<app-space wrap gap="sm" align="center">
+						<app-space-item v-for="example in variantExamples" :key="example.value">
+							<app-button size="small" :text="example.text" :variant="example.value" :color="color" />
+						</app-space-item>
+					</app-space>
+				</app-space-item>
+			</app-space>
+		</app-card>
+
+		<app-card class="demo-card" title="语义色、自定义色与渐变">
+			<app-space wrap gap="md" align="center">
+				<app-space-item><app-button text="主色" color="primary" /></app-space-item>
+				<app-space-item><app-button text="次级色" color="secondary" /></app-space-item>
+				<app-space-item><app-button text="成功" color="success" /></app-space-item>
+				<app-space-item><app-button text="警告" color="warning" /></app-space-item>
+				<app-space-item><app-button text="危险" color="danger" /></app-space-item>
+				<app-space-item><app-button text="新增" type="dashed" color="success" icon="plus" /></app-space-item>
+				<app-space-item><app-button text="自定义描边" variant="outlined" color="#722ed1" /></app-space-item>
+				<app-space-item><app-button text="渐变" color="linear-gradient(to right, blue, purple)" round /></app-space-item>
+			</app-space>
+		</app-card>
+
+		<app-card class="demo-card" title="尺寸、圆角与自定义图标槽">
+			<app-space direction="vertical" gap="md" align="stretch">
+				<app-space-item>
 					<app-space wrap gap="md" align="center">
-						<app-space-item><app-button text="主按钮" type="primary" /></app-space-item>
-						<app-space-item><app-button text="次级按钮" type="default" /></app-space-item>
-						<app-space-item><app-button text="虚线按钮" type="dashed" /></app-space-item>
-						<app-space-item><app-button text="文本按钮" type="text" /></app-space-item>
-						<app-space-item><app-button text="链接按钮" type="link" /></app-space-item>
+						<app-space-item><app-button text="小号" size="small" /></app-space-item>
+						<app-space-item><app-button text="默认" /></app-space-item>
+						<app-space-item><app-button text="大号" size="large" /></app-space-item>
+						<app-space-item><app-button text="胶囊" round /></app-space-item>
+						<app-space-item><app-button icon="search" aria-label="搜索" round @click="iconClicks++" /></app-space-item>
 					</app-space>
-				</view>
-			</app-list>
-		</view>
-		<view class="demo-section">
-			<app-list title="颜色与变体">
-				<view class="button-demo-padded">
-					<app-space direction="vertical" gap="md" align="stretch">
-						<app-space-item v-for="color in variantColors" :key="color">
-							<app-space wrap gap="sm" align="center">
-								<app-space-item v-for="example in variantExamples" :key="example.value">
-									<app-button size="small" :text="example.text" :variant="example.value" :color="color" />
-								</app-space-item>
-							</app-space>
-						</app-space-item>
-					</app-space>
-				</view>
-			</app-list>
-		</view>
-		<view class="demo-section">
-			<app-list title="语义色与自定义色">
-				<view class="button-demo-padded">
-					<app-space wrap gap="md" align="center">
-						<app-space-item><app-button text="主色" color="primary" /></app-space-item>
-						<app-space-item><app-button text="次级色" color="secondary" /></app-space-item>
-						<app-space-item><app-button text="成功" color="success" /></app-space-item>
-						<app-space-item><app-button text="警告" color="warning" /></app-space-item>
-						<app-space-item><app-button text="危险" color="danger" /></app-space-item>
-						<app-space-item><app-button text="新增" type="dashed" color="success" icon="plus" /></app-space-item>
-						<app-space-item><app-button text="自定义描边" variant="outlined" color="#722ed1" /></app-space-item>
-						<app-space-item><app-button text="渐变" color="linear-gradient(to right, blue, purple)" round /></app-space-item>
-					</app-space>
-				</view>
-			</app-list>
-		</view>
-		<view class="demo-section">
-			<app-list title="尺寸与图标">
-				<view class="button-demo-padded">
-					<app-space direction="vertical" gap="md" align="stretch">
-						<app-space-item>
-							<app-space wrap gap="md" align="center">
-								<app-space-item><app-button text="小号" size="small" /></app-space-item>
-								<app-space-item><app-button text="默认" /></app-space-item>
-								<app-space-item><app-button text="大号" size="large" /></app-space-item>
-								<app-space-item><app-button text="胶囊" round /></app-space-item>
-								<app-space-item><app-button icon="search" aria-label="搜索" round @click="iconClicks++" /></app-space-item>
-							</app-space>
-						</app-space-item>
-						<app-space-item>
-							<app-button text="铺满与自定义图标" block round>
-								<template #icon="{ iconSize, color }">
-									<app-icon name="star"
-										:size="iconSize" :color="color" />
-								</template>
-							</app-button>
-						</app-space-item>
-						<app-space-item>
-							<text class="app-t-sm app-c-secondary">搜索按钮点击 {{ iconClicks }} 次</text>
-						</app-space-item>
-					</app-space>
-				</view>
-			</app-list>
-		</view>
-		<view class="demo-section">
-			<app-list title="圆形图标对照">
-				<view class="button-demo-padded">
-					<view v-for="group in centeringSizes" :key="group.size">
-						<text class="button-demo-heading app-t-sm app-c-secondary">{{ group.label }}</text>
-						<app-space wrap gap="md" align="center">
-							<app-space-item v-for="sample in centeringSamples" :key="sample.label">
-								<app-button round :size="group.size" :icon="sample.icon" :text="sample.text" :aria-label="sample.label"
-									:loading="iconLoading[group.size + '-' + sample.label] ?? false"
-									@click="loadIconSample(group.size + '-' + sample.label)" />
-							</app-space-item>
-						</app-space>
+				</app-space-item>
+				<app-space-item>
+					<app-button text="铺满与 #icon 作用域插槽" block round>
+						<template #icon="{ iconSize, color }">
+							<app-icon name="star" :size="iconSize" :color="color" />
+						</template>
+					</app-button>
+				</app-space-item>
+			</app-space>
+			<view class="demo-status-bar">
+				<text class="demo-status-text">搜索纯图标按钮点击 {{ iconClicks }} 次</text>
+			</view>
+		</app-card>
+
+		<app-card class="demo-card" title="加载状态、禁用与输入框对齐">
+			<app-space wrap gap="md" align="center">
+				<app-space-item><app-button text="点击保存" :loading="saving" @click="save" /></app-space-item>
+				<app-space-item><app-button text="禁用按钮" disabled @click="disabledClicks++" /></app-space-item>
+			</app-space>
+			<view class="demo-status-bar">
+				<text class="demo-status-text">提交 {{ saveCount }} 次 · 禁用态点击 {{ disabledClicks }} 次</text>
+			</view>
+
+			<text class="demo-prop-label demo-mt-lg">与同档 app-input 等高对齐（32 / 44 / 52px）</text>
+			<app-space direction="vertical" gap="md" align="stretch">
+				<app-space-item v-for="example in formSizes" :key="example.size">
+					<view class="button-demo-form-row">
+						<view class="button-demo-input">
+							<app-input model-value="" :size="example.size" :placeholder="example.text + '输入框'" />
+						</view>
+						<app-button :size="example.size" :text="example.text" />
 					</view>
+				</app-space-item>
+			</app-space>
+		</app-card>
+
+		<app-card class="demo-card" title="原生表单联动（form-type）">
+			<form @submit="submitCount++" @reset="resetCount++">
+				<app-space wrap gap="md" align="center">
+					<app-space-item><app-button text="提交" form-type="submit" /></app-space-item>
+					<app-space-item><app-button text="重置" form-type="reset" type="secondary" /></app-space-item>
+					<app-space-item><app-button text="禁用提交" form-type="submit" disabled /></app-space-item>
+					<app-space-item><app-button text="玻璃提交" form-type="submit" :glass="staticGlass" /></app-space-item>
+				</app-space>
+				<view class="demo-status-bar">
+					<text class="demo-status-text">submit {{ submitCount }} 次 · reset {{ resetCount }} 次</text>
 				</view>
-			</app-list>
+			</form>
+		</app-card>
+
+		<view class="demo-section-head">
+			<text class="demo-section-title">液态玻璃按钮</text>
+			<text class="app-t-2xs app-c-tertiary">{{ glassAvailable ? 'iOS 26+ 原生效果' : '当前设备显示普通按钮' }}</text>
 		</view>
-		<view class="demo-section">
-			<app-list title="加载与禁用">
-				<view class="button-demo-padded">
-					<app-space wrap gap="md" align="center">
-						<app-space-item><app-button text="保存" :loading="saving" @click="save" /></app-space-item>
-						<app-space-item><app-button text="禁用" disabled @click="disabledClicks++" /></app-space-item>
-					</app-space>
-					<text class="app-t-sm app-c-secondary">提交 {{ saveCount }} 次 · 禁用按钮点击 {{ disabledClicks }} 次</text>
-				</view>
-			</app-list>
-		</view>
-		<view class="demo-section">
-			<app-list title="输入框与按钮尺寸">
-				<view class="button-demo-padded">
-					<app-space direction="vertical" gap="md" align="stretch">
-						<app-space-item v-for="example in formSizes" :key="example.size">
-							<view class="button-demo-form-row">
-								<view class="button-demo-input"><app-input model-value="" :size="example.size" :placeholder="example.text" /></view>
-								<app-button :size="example.size" :text="example.text" />
-							</view>
-						</app-space-item>
-					</app-space>
-				</view>
-			</app-list>
-		</view>
-		<view class="demo-section">
-			<app-list title="原生表单">
-				<form @submit="submitCount++" @reset="resetCount++">
-					<view class="button-demo-padded">
-						<app-space wrap gap="md" align="center">
-							<app-space-item><app-button text="提交" form-type="submit" /></app-space-item>
-							<app-space-item><app-button text="重置" form-type="reset" type="secondary" /></app-space-item>
-							<app-space-item><app-button text="禁用提交" form-type="submit" disabled /></app-space-item>
-							<app-space-item><app-button text="玻璃提交" form-type="submit" :glass="staticGlass" /></app-space-item>
-						</app-space>
-						<text class="app-t-sm app-c-secondary">submit {{ submitCount }} · reset {{ resetCount }}</text>
-					</view>
-				</form>
-			</app-list>
-		</view>
-		<view class="demo-section">
-			<text class="button-demo-heading app-t-lg app-c-emphasis app-w-bold">液态玻璃</text>
-			<text v-if="!glassAvailable" class="button-demo-heading app-t-sm app-c-secondary">当前设备显示普通按钮。</text>
-			<view class="button-demo-glass">
-				<demo-rainbow-backdrop />
-				<view class="button-demo-padded button-demo-glass-content">
-					<app-space class="app-glass-overflow" wrap gap="md" align="center">
-						<app-space-item><app-button text="普通" @click="glassClicks++" /></app-space-item>
-						<app-space-item><app-button text="静态玻璃" :glass="staticGlass" @click="glassClicks++" /></app-space-item>
-						<app-space-item><app-button text="镂空玻璃" variant="outlined" :glass="staticGlass" @click="glassClicks++" /></app-space-item>
-						<app-space-item><app-button text="玻璃 Q 弹" round :glass="interactiveGlass" @click="glassClicks++" /></app-space-item>
-						<app-space-item><app-button text="着色" round :glass="tintedGlass" @click="glassClicks++" /></app-space-item>
-						<app-space-item><app-button text="主题色静态" round :glass="primaryStaticGlass" @click="glassClicks++" /></app-space-item>
-						<app-space-item><app-button text="主题色 Q 弹" round :glass="primaryInteractiveGlass" @click="glassClicks++" /></app-space-item>
-						<app-space-item><app-button text="禁用" round :glass="interactiveGlass" disabled @click="glassClicks++" /></app-space-item>
-					</app-space>
+
+		<view class="button-demo-glass">
+			<demo-rainbow-backdrop />
+			<view class="button-demo-glass-content">
+				<app-space class="app-glass-overflow" wrap gap="md" align="center">
+					<app-space-item><app-button text="普通" @click="glassClicks++" /></app-space-item>
+					<app-space-item><app-button text="静态玻璃" :glass="staticGlass" @click="glassClicks++" /></app-space-item>
+					<app-space-item><app-button text="镂空玻璃" variant="outlined" :glass="staticGlass" @click="glassClicks++" /></app-space-item>
+					<app-space-item><app-button text="玻璃 Q 弹" round :glass="interactiveGlass" @click="glassClicks++" /></app-space-item>
+					<app-space-item><app-button text="着色" round :glass="tintedGlass" @click="glassClicks++" /></app-space-item>
+					<app-space-item><app-button text="主题色静态" round :glass="primaryStaticGlass" @click="glassClicks++" /></app-space-item>
+					<app-space-item><app-button text="主题色 Q 弹" round :glass="primaryInteractiveGlass" @click="glassClicks++" /></app-space-item>
+					<app-space-item><app-button text="禁用" round :glass="interactiveGlass" disabled @click="glassClicks++" /></app-space-item>
+				</app-space>
+				<view class="demo-mt-md">
 					<app-button text="玻璃加载" block round :glass="interactiveGlass" :loading="saving" @click="save" />
-					<text class="app-t-sm app-c-emphasis">对照按钮点击 {{ glassClicks }} 次</text>
 				</view>
+				<text class="app-t-sm app-c-emphasis demo-mt-sm">玻璃对照按钮点击 {{ glassClicks }} 次</text>
 			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppButton from '@/components/app-button/index.uvue'
 	import type { ButtonSize, ButtonVariant } from '@/components/app-button/types'
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppInput from '@/components/app-input/app-input.uvue'
-	import AppList from '@/components/app-list/app-list.uvue'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
-	import { supportsGlass } from '@/utils/components/glass'
-	import { STD_PRIMARY, STD_PRIMARY_DARK } from '@/utils/tokens-std'
+	import AppTagGroup from '@/components/app-tag-group/index.uvue'
+	import type { TagGroupValue } from '@/components/app-tag-group/types'
 	import { useThemeStore } from '@/stores/theme'
+	import { supportsGlass } from '@/utils/components/glass'
 	import type { GlassOptions } from '@/utils/components/glass'
-	import type { IconsType } from '@/components/app-icon/types'
+	import { STD_PRIMARY, STD_PRIMARY_DARK } from '@/utils/tokens-std'
+	import DemoHeader from './demo-header.uvue'
+	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 
-	const centeringSizes: { size: ButtonSize, label: string }[] = [
-		{ size: 'small', label: '小号 · 16px 图标' },
-		{ size: 'default', label: '默认 · 18px 图标' },
-		{ size: 'large', label: '大号 · 20px 图标' }
-	]
+	const playVariant = ref<TagGroupValue>('solid')
+	const playColor = ref<TagGroupValue>('primary')
+	const playSize = ref<string>('default')
+	const playRound = ref<boolean>(true)
+	const playBlock = ref<boolean>(false)
+	const playWithIcon = ref<boolean>(true)
+	const playIconOnly = ref<boolean>(false)
+	const playLoading = ref<boolean>(false)
+	const playDisabled = ref<boolean>(false)
+	const playClicks = ref<number>(0)
 
-	const centeringSamples: { icon: IconsType, label: string, text: string }[] = [
-		{ icon: 'search', label: '放大镜', text: '' },
-		{ icon: 'circle', label: '圆圈', text: '' },
-		{ icon: 'search', label: '搜索', text: '搜索' }
+	const variantTagOptions = [
+		{ label: 'solid', value: 'solid' },
+		{ label: 'outlined', value: 'outlined' },
+		{ label: 'dashed', value: 'dashed' },
+		{ label: 'filled', value: 'filled' },
+		{ label: 'text', value: 'text' },
+		{ label: 'link', value: 'link' }
 	]
+	const colorTagOptions = [
+		{ label: '主色', value: 'primary', color: 'primary' },
+		{ label: '次级', value: 'secondary' },
+		{ label: '成功', value: 'success', color: 'success' },
+		{ label: '警告', value: 'warning', color: 'warning' },
+		{ label: '危险', value: 'danger', color: 'danger' },
+		{ label: '紫', value: '#722ed1', color: 'purple' },
+		{ label: '渐变（仅 solid）', value: 'linear-gradient(to right, #3b82f6, #8b5cf6)', color: 'geekblue' }
+	]
+	const sizeSegOptions = [
+		{ label: 'small', value: 'small' },
+		{ label: 'default', value: 'default' },
+		{ label: 'large', value: 'large' }
+	]
+	const playVariantTyped = computed<ButtonVariant>(() => String(playVariant.value ?? 'solid') as ButtonVariant)
+	const playColorStr = computed<string>(() => String(playColor.value ?? 'primary'))
+	const playSizeTyped = computed<ButtonSize>(() => playSize.value as ButtonSize)
 
 	const variantColors = ['secondary', 'primary', 'danger', '#722ed1']
 	const variantExamples: { value: ButtonVariant, text: string }[] = [
@@ -207,19 +246,6 @@
 	const submitCount = ref(0)
 	const resetCount = ref(0)
 	let saveTimer: ReturnType<typeof setTimeout> | null = null
-	const iconLoading = reactive<Record<string, boolean>>({})
-	// 各示例独立计时，离开页面时统一清理。
-	const iconTimers = new Map<string, ReturnType<typeof setTimeout>>()
-
-	function loadIconSample(key: string) {
-		if (iconTimers.has(key)) return
-		iconLoading[key] = true
-		iconTimers.set(key, setTimeout(() => {
-			iconLoading[key] = false
-			iconTimers.delete(key)
-		}, 1200))
-	}
-
 	function save() {
 		saveCount.value++
 		saving.value = true
@@ -231,8 +257,6 @@
 
 	onUnmounted(() => {
 		if (saveTimer != null) clearTimeout(saveTimer)
-		iconTimers.forEach((timer) => clearTimeout(timer))
-		iconTimers.clear()
 	})
 </script>
 
@@ -240,12 +264,34 @@
 	@import '@/styles/glass-overflow.scss';
 	@import '@/styles/demo.scss';
 	@import '@/styles/typography.scss';
+	@import './demo-common.scss';
 
-	.demo-section { margin-bottom: var(--std-gap-lg); }
-	.button-demo-padded { display: flex; flex-direction: column; padding: var(--std-gap-lg); gap: var(--std-gap-md); }
-	.button-demo-heading { margin-bottom: var(--std-gap-sm); }
-	.button-demo-form-row { display: flex; flex-direction: row; align-items: center; }
-	.button-demo-input { flex: 1; min-width: 0; margin-right: var(--std-gap-md); }
-	.button-demo-glass { position: relative; overflow: visible; border-radius: var(--std-radius); }
-	.button-demo-glass-content { position: relative; z-index: 1; overflow: visible; }
+	.button-demo-preview {
+		background-color: var(--std-emphasis-bg);
+		border: 1px solid var(--std-border-color);
+	}
+
+	.button-demo-form-row {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.button-demo-input {
+		flex: 1;
+		min-width: 0;
+		margin-right: var(--std-gap-md);
+	}
+
+	.button-demo-glass {
+		position: relative;
+		overflow: visible;
+		border-radius: var(--std-radius);
+	}
+
+	.button-demo-glass-content {
+		position: relative;
+		z-index: 1;
+		padding: var(--std-gap-lg);
+		overflow: visible;
+	}
 </style>

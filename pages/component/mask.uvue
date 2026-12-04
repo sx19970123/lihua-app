@@ -1,105 +1,141 @@
 <template>
-	<view class="page-padding">
-		<app-card title="声明式（visible 淡入淡出）">
-			<text class="demo-label">本页带原生导航栏：遮罩应同时压暗导航栏；浮层须在遮罩之上、可点、不被压暗；遮罩不拦返回键，要拦的浮层自己注册 onBackPress；iOS 侧滑返回时遮罩随页面一起滑走</text>
-			<view class="demo-row">
-				<button type="primary" @click="toggle">{{ shown ? '关闭遮罩' : '打开遮罩' }}</button>
+	<view class="page-padding demo-page">
+		<demo-header title="遮罩 Mask" desc="全窗口同步压暗（含页顶原生导航条带与 tabBar），支持时长切换与逐帧进度" badge="弹层" />
+
+		<app-card class="demo-card" title="声明式显隐（visible + duration）" :extra="durationStr + 'ms'">
+			<text class="demo-hint mask-hint-top">浮层应与 app-mask 为同父兄弟（z-index &gt; 999），从而可点且不被压暗。</text>
+			<view class="demo-prop-group">
+				<text class="demo-prop-label">淡入淡出时长（duration）</text>
+				<app-segmented v-model="durationStr" :options="durationOptions" size="small" />
 			</view>
-			<text class="demo-value">visible = {{ visible }} · 遮罩点击 × {{ clickCount }}</text>
+			<view class="demo-mt-md">
+				<app-button :text="shown ? '关闭遮罩' : '打开遮罩'" block @click="toggle" />
+			</view>
+			<view class="demo-status-bar">
+				<text class="demo-status-text">visible = {{ visible }} · 遮罩点击 {{ clickCount }} 次</text>
+			</view>
 		</app-card>
 
-		<app-card class="demo-card" title="手动进度（setProgress 逐帧驱动）">
-			<text class="demo-label">拖动滑块，导航栏条带与页面内容区应始终同亮同暗、接缝处无亮线或暗线</text>
-			<view class="demo-row">
+		<app-card class="demo-card" title="手动逐帧进度（setProgress）" :extra="progressText">
+			<text class="demo-hint mask-hint-top">拖动滑块或点快捷档位，验证导航栏条带与内容区同步明暗。</text>
+			<view class="demo-mt-sm">
 				<slider :value="progress * 100" @changing="onSlider" @change="onSlider" />
 			</view>
-			<text class="demo-value">progress = {{ progressText }}</text>
+			<view class="demo-btn-row demo-mt-sm">
+				<view class="demo-btn-cell">
+					<app-button text="0%" size="small" type="default" block @click="applyProgress(0)" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="50%" size="small" variant="filled" block @click="applyProgress(0.5)" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="100%" size="small" block @click="applyProgress(1)" />
+				</view>
+			</view>
 		</app-card>
 
-		<app-card class="demo-card" title="多实例叠加（同页两个 app-mask）">
-			<text class="demo-label">A、B 是两个独立的 app-mask。开着 A 时从它的浮层里叠开 B：导航栏与内容区同步变深。此时关 A，B 保持原暗度、不闪，点遮罩只关 B；重新叠开后先关 B，A 恢复。都开着时旋转一次再重复</text>
-			<view class="demo-row">
-				<button type="primary" @click="visibleA = true">打开 A</button>
+		<app-card class="demo-card" title="多实例叠加（A & B 独立遮罩）">
+			<text class="demo-hint mask-hint-top">开着 A 时从浮层叠开 B，关闭 A 后 B 保持原暗度，点空白只关顶层实例。</text>
+			<view class="demo-btn-row demo-mt-md">
+				<view class="demo-btn-cell">
+					<app-button text="打开 A" size="small" block @click="visibleA = true" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="打开 B" size="small" variant="filled" block @click="visibleB = true" />
+				</view>
 			</view>
-			<view class="demo-row">
-				<button type="primary" @click="visibleB = true">打开 B</button>
+			<view class="demo-status-bar">
+				<text class="demo-status-text">A={{ visibleA }}({{ clickA }}) · B={{ visibleB }}({{ clickB }})</text>
 			</view>
-			<text class="demo-value">A = {{ visibleA }} · B = {{ visibleB }} · A 点击 × {{ clickA }} · B 点击 × {{ clickB }}</text>
 		</app-card>
 
-		<app-card class="demo-card" title="点击空白不关闭（模态）">
-			<text class="demo-label">遮罩只上报点击，关不关由浮层决定。这个实例点空白处只计数、不收起，只能点浮层里的按钮关闭</text>
-			<view class="demo-row">
-				<button type="primary" @click="visibleM = true">打开模态浮层</button>
+		<app-card class="demo-card" title="模态拦截（点空白不关闭）">
+			<text class="demo-hint mask-hint-top">遮罩只上报点击事件，点空白处仅累加计数，需点浮层内关闭按钮收起。</text>
+			<view class="demo-mt-md">
+				<app-button text="打开模态浮层" size="small" variant="filled" block @click="visibleM = true" />
 			</view>
-			<text class="demo-value">visible = {{ visibleM }} · 空白点击 × {{ clickM }}</text>
+			<view class="demo-status-bar">
+				<text class="demo-status-text">visible = {{ visibleM }} · 空白点击 {{ clickM }} 次</text>
+			</view>
 		</app-card>
 
-		<text class="demo-bare-label">coverTabBar：tabBar 条带只能在 tab 页上验证，点下面的行切到「我的」页自检</text>
-		<app-list>
-			<app-list-item :divider="false" icon="eye" title="tab 页自检" value="盖住 tabBar" arrow hover @click="goTabProbe" />
+		<app-list title="tabBar 覆盖自检">
+			<app-list-item :divider="false" icon="eye" title="tab 页自检" value="盖住 tabBar" arrow hover
+				@click="goTabProbe" />
 		</app-list>
 
-		<app-card class="demo-card" title="环境">
-			<text class="demo-value">{{ envText }}{{ bodyText }}</text>
+		<app-card class="demo-card" title="运行环境与底部触发">
+			<text class="demo-hint mask-hint-top">{{ envText }}{{ bodyText }}</text>
+			<view class="demo-mt-md">
+				<app-button text="打开遮罩（底部位置测试）" type="default" block @click="toggle" />
+			</view>
 		</app-card>
 
-		<!-- 底部触发：离中间偏上足够远，用于区分「闪一下」是否来自被点按钮自身的按压态 -->
-		<button type="primary" class="demo-bottom-trigger" @click="toggle">打开遮罩（底部触发）</button>
-
-		<!-- 遮罩与浮层同父兄弟：浮层层序须大于遮罩的 999 -->
-		<app-mask ref="maskEl" :visible="visible" @click="onMaskClick" />
+		<!-- 遮罩与浮层同父兄弟：浮层层序大于遮罩的 999 -->
+		<app-mask ref="maskEl" :visible="visible" :duration="durationNum" @click="onMaskClick" />
 		<view v-if="shown" class="demo-float">
 			<text class="demo-float-text app-t-lg app-c-emphasis">浮层在遮罩之上</text>
-			<button size="mini" @click="close">点我关闭</button>
+			<app-button text="关闭" size="small" round @click="close" />
 		</view>
 
-		<!-- 多实例：A、B 各一个 app-mask；另一层从浮层里叠开（页面按钮在遮罩下面，点不到） -->
 		<app-mask :visible="visibleA" @click="onMaskClickA" />
 		<view v-if="visibleA" class="demo-float">
-			<text class="demo-float-text app-t-lg app-c-emphasis">A 的浮层</text>
+			<text class="demo-float-text app-t-lg app-c-emphasis">实例 A 浮层</text>
 			<view class="demo-float-ops">
-				<button size="mini" @click="visibleB = true">叠开 B</button>
-				<button size="mini" class="demo-float-btn" @click="visibleA = false">关闭 A</button>
-			</view>
-		</view>
-		<app-mask :visible="visibleB" @click="onMaskClickB" />
-		<view v-if="visibleB" class="demo-float demo-float-b">
-			<text class="demo-float-text app-t-lg app-c-emphasis">B 的浮层</text>
-			<view class="demo-float-ops">
-				<button size="mini" @click="visibleA = true">叠开 A</button>
-				<button size="mini" class="demo-float-btn" @click="visibleB = false">关闭 B</button>
+				<app-button text="叠开 B" size="small" variant="filled" round @click="visibleB = true" />
+				<view class="demo-float-btn">
+					<app-button text="关闭 A" size="small" type="default" round @click="visibleA = false" />
+				</view>
 			</view>
 		</view>
 
-		<!-- 模态：遮罩的点击只计数、不收起，关闭只走浮层里的按钮 -->
+		<app-mask :visible="visibleB" @click="onMaskClickB" />
+		<view v-if="visibleB" class="demo-float demo-float-b">
+			<text class="demo-float-text app-t-lg app-c-emphasis">实例 B 浮层</text>
+			<view class="demo-float-ops">
+				<app-button text="叠开 A" size="small" variant="filled" round @click="visibleA = true" />
+				<view class="demo-float-btn">
+					<app-button text="关闭 B" size="small" type="default" round @click="visibleB = false" />
+				</view>
+			</view>
+		</view>
+
 		<app-mask :visible="visibleM" @click="onMaskClickM" />
 		<view v-if="visibleM" class="demo-float demo-float-m">
-			<text class="demo-float-text app-t-lg app-c-emphasis">模态浮层</text>
-			<button size="mini" @click="visibleM = false">点我关闭</button>
+			<text class="demo-float-text app-t-lg app-c-emphasis">模态浮层（空白点击 × {{ clickM }}）</text>
+			<app-button text="关闭" size="small" round @click="visibleM = false" />
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppList from '@/components/app-list/app-list.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import AppMask from '@/components/app-mask/index.uvue'
-	import { hasNativeMask } from '@/uni_modules/lihua-mask'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import { useDemoProbeStore } from '@/stores/demo-probe'
+	import { hasNativeMask } from '@/uni_modules/lihua-mask'
+	import DemoHeader from './demo-header.uvue'
 
 	const demoProbe = useDemoProbeStore()
 	const visible = ref<boolean>(false)
 	const clickCount = ref<number>(0)
-	// 手动进度（0~1）：经 setProgress 下发，与 visible 两条驱动并存
+	const durationStr = ref<string>('200')
+	const durationOptions = [
+		{ label: '瞬变 0ms', value: '0' },
+		{ label: '默认 200ms', value: '200' },
+		{ label: '慢速 500ms', value: '500' }
+	]
+	const durationNum = computed(() => Number(durationStr.value))
+
 	const progress = ref<number>(0)
 	const maskEl = ref<any>(null)
 
 	const shown = computed<boolean>(() => visible.value || progress.value > 0)
 	const progressText = computed<string>(() => Math.round(progress.value * 100) + '%')
 
-	// 关闭：声明式在显示就走组件自己的淡出，否则把手动进度瞬归零
 	const close = () => {
 		if (visible.value) {
 			visible.value = false
@@ -122,19 +158,20 @@
 		}
 	}
 
-	const onSlider = (e : UniSliderChangeEvent) => {
-		const v = e.detail.value / 100
+	const applyProgress = (v: number) => {
 		progress.value = v
 		maskEl.value?.setProgress(v)
 	}
 
-	// 多实例：A、B 各一个 app-mask，验证同页叠开时的叠色、点击归属与互不干扰
+	const onSlider = (e: UniSliderChangeEvent) => {
+		applyProgress(e.detail.value / 100)
+	}
+
 	const visibleA = ref<boolean>(false)
 	const visibleB = ref<boolean>(false)
 	const clickA = ref<number>(0)
 	const clickB = ref<number>(0)
 
-	// 点遮罩只关后打开的一层：点击交给最近登记的实例
 	const onMaskClickA = () => {
 		clickA.value++
 		visibleA.value = false
@@ -145,21 +182,17 @@
 		visibleB.value = false
 	}
 
-	// 模态：点遮罩只计数、不收起，关闭只走浮层里的按钮
 	const visibleM = ref<boolean>(false)
 	const clickM = ref<number>(0)
-
 	const onMaskClickM = () => {
 		clickM.value++
 	}
 
-	// 置自检标志后切到 tab 页，由该页显示 app-mask 的自检面板
 	const goTabProbe = () => {
 		demoProbe.enterTabProbe('app-mask')
 		uni.switchTab({ url: '/pages/mine/mine' })
 	}
 
-	// 环境读数（onReady 后内容区才量准）：条带范围取自页面内容区位置（pageBody）与屏高，top/bottom 即上下条带的接缝
 	const bodyText = ref('')
 	// #ifdef APP || WEB
 	const instance = getCurrentInstance()
@@ -172,15 +205,15 @@
 	const envText = `原生层 ${hasNativeMask() ? '有' : '无'} · 屏高 ${win.screenHeight} · 运行时 ${uni.getSystemInfoSync().uniRuntimeVersion}`
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/demo.scss';
+	@import '@/styles/typography.scss';
+	@import './demo-common.scss';
 
-	/* 底部触发按钮：排在页面内容末尾 */
-	.demo-bottom-trigger {
-		margin-top: var(--std-gap-lg);
+	.mask-hint-top {
+		margin-top: 0;
 	}
 
-	/* 浮层：与遮罩同父兄弟，层序在遮罩之上 */
 	.demo-float {
 		position: fixed;
 		left: var(--std-page-margin-x);
@@ -195,23 +228,26 @@
 		background-color: var(--std-emphasis-bg);
 	}
 
-	/* 浮层里的操作区：两个按钮并排 */
+	.demo-float-text {
+		flex: 1;
+		min-width: 0;
+		margin-right: var(--std-gap-sm);
+	}
+
 	.demo-float-ops {
 		flex-direction: row;
 		align-items: center;
 	}
 
 	.demo-float-btn {
-		margin-left: var(--std-gap-xs);
+		margin-left: var(--std-gap-sm);
 	}
 
-	/* B 的浮层错开 A 的位置，两层都开时互不遮挡；须排在 .demo-float 之后才盖得住 top */
 	.demo-float-b {
-		top: 320px;
+		top: 300px;
 	}
 
-	/* 模态浮层再往下错开；同上须排在 .demo-float 之后 */
 	.demo-float-m {
-		top: 440px;
+		top: 400px;
 	}
 </style>

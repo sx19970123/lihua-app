@@ -1,75 +1,146 @@
 <template>
-	<view class="page-padding">
-		<text class="demo-bare-label">横向步进容器（current 受控，按钮是唯一驱动方式）</text>
-		<app-steps class="steps-stage" :current="current" :count="panes.length">
-			<view v-for="(pane, i) in panes" :key="pane" class="steps-pane" :style="paneStyle">
-				<app-card class="steps-card">
-					<text class="demo-body-text">第 {{ i + 1 }} 步 · {{ pane }}</text>
-					<text class="demo-value">current = {{ current }}</text>
-				</app-card>
-				<view class="steps-safe" />
-			</view>
-		</app-steps>
+	<view class="page-padding demo-page">
+		<demo-header title="步进容器 Steps" desc="横向受控轨道切换，常驻挂载所有步骤页面并保留内部表单状态" badge="数据展示" />
 
-		<view class="demo-row steps-btns">
-			<button class="steps-btn" :disabled="current === 0" @click="step(-1)">上一步</button>
-			<button class="steps-btn steps-btn--gap" type="primary" :disabled="current === panes.length - 1" @click="step(1)">下一步</button>
+		<app-card class="demo-card" title="步骤进度" :extra="'第 ' + (current + 1) + ' / ' + panes.length + ' 步'">
+			<view class="steps-indicator">
+				<view v-for="(pane, idx) in panes" :key="pane.key" class="steps-dot-wrap" @click="current = idx">
+					<view class="steps-dot" :class="idx === current ? 'steps-dot-active' : (idx < current ? 'steps-dot-done' : '')">
+						<text class="steps-dot-num" :class="idx <= current ? 'steps-dot-num-on' : ''">{{ idx + 1 }}</text>
+					</view>
+					<text class="app-t-2xs steps-dot-label"
+						:class="idx === current ? 'app-c-primary' : 'app-c-tertiary'">{{ pane.short }}</text>
+				</view>
+			</view>
+		</app-card>
+
+		<view class="demo-section">
+			<app-steps class="steps-stage" :current="current" :count="panes.length">
+				<view class="steps-pane" :style="paneStyle">
+					<app-card title="1. 基本信息" extra="状态自动保留">
+						<text class="demo-prop-label">项目名称</text>
+						<app-input v-model="projectName" placeholder="输入名称后切到下一步，再切回仍保留" clearable />
+						<text class="demo-hint">current = {{ current }} · 轨道平移切换而不销毁页面</text>
+					</app-card>
+				</view>
+
+				<view class="steps-pane" :style="paneStyle">
+					<app-card title="2. 功能模块" extra="多选状态保留">
+						<app-checkbox-group v-model="modules">
+							<app-checkbox value="glass" label="液态玻璃外观" />
+							<app-checkbox value="dark" label="自动暗色适配" />
+							<app-checkbox value="haptic" label="触感反馈增强" />
+						</app-checkbox-group>
+					</app-card>
+				</view>
+
+				<view class="steps-pane" :style="paneStyle">
+					<app-card title="3. 确认配置" extra="汇总核对">
+						<text class="demo-body-text">项目名称：{{ projectName || '（未填写）' }}</text>
+						<text class="demo-hint">已选特性：{{ modules.join('、') || '无' }}</text>
+						<view class="demo-mt-md">
+							<app-tag text="准备就绪" color="success" icon="check" round />
+						</view>
+					</app-card>
+				</view>
+			</app-steps>
+		</view>
+
+		<view class="demo-btn-row demo-mt-md">
+			<view class="demo-btn-cell">
+				<app-button text="上一步" type="default" block :disabled="current === 0" @click="step(-1)" />
+			</view>
+			<view class="demo-btn-cell demo-btn-cell-gap">
+				<app-button :text="current === panes.length - 1 ? '回到第一步' : '下一步'" block
+					@click="current === panes.length - 1 ? (current = 0) : step(1)" />
+			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	// 步进容器演示：轨道页宽=窗口宽（组件契约，同 UserSetup 向导用法）
+	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import AppCheckboxGroup from '@/components/app-checkbox-group/app-checkbox-group.uvue'
+	import AppInput from '@/components/app-input/app-input.uvue'
 	import AppSteps from '@/components/app-steps/app-steps.uvue'
+	import AppTag from '@/components/app-tag/index.uvue'
+	import DemoHeader from './demo-header.uvue'
 
-	const panes = ['步骤说明页', '表单填写页', '完成确认页']
+	const panes = [
+		{ key: 'info', short: '基本信息' },
+		{ key: 'mods', short: '选择特性' },
+		{ key: 'confirm', short: '确认提交' }
+	]
 	const current = ref<number>(0)
+	const projectName = ref<string>('Lihua App')
+	const modules = ref<string[]>(['glass', 'dark'])
 
-	const step = (delta : number) => {
+	const step = (delta: number) => {
 		const next = current.value + delta
 		if (next >= 0 && next < panes.length) {
 			current.value = next
 		}
 	}
 
-	// 每页宽=轨道宽 1/n（百分比相对轨道，UserSetup 向导同款）
 	const paneStyle = { width: (100 / panes.length) + '%' }
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/demo.scss';
+	@import '@/styles/typography.scss';
+	@import './demo-common.scss';
 
-	/* 演示区定高：向导页由满高页面给 flex:1，流式 demo 页须显式高度（track 100% 高依赖父级确定高） */
+	.steps-indicator {
+		flex-direction: row;
+		justify-content: space-around;
+		align-items: center;
+	}
+
+	.steps-dot-wrap {
+		align-items: center;
+	}
+
+	.steps-dot {
+		width: 28px;
+		height: 28px;
+		border-radius: var(--std-radius-full);
+		background-color: var(--std-secondary-bg);
+		align-items: center;
+		justify-content: center;
+	}
+
+	.steps-dot-active {
+		background-color: var(--std-primary);
+	}
+
+	.steps-dot-done {
+		background-color: var(--std-primary);
+		opacity: 0.7;
+	}
+
+	.steps-dot-num {
+		font-size: var(--std-text-sm);
+		font-weight: 600;
+		color: var(--std-tertiary-color);
+	}
+
+	.steps-dot-num-on {
+		color: #ffffff;
+	}
+
+	.steps-dot-label {
+		margin-top: var(--std-gap-xs);
+	}
+
 	.steps-stage {
-		height: 200px;
+		height: 240px;
 	}
 
 	.steps-pane {
 		flex-direction: column;
-	}
-
-	.steps-card {
-		margin: var(--std-gap-lg) var(--std-gap-lg) 0;
-	}
-
-	/* 步进容器占满剩余高，此处限高让页面整体可滚（容器 min 高由内容撑） */
-	.steps-safe {
-		height: var(--std-gap-lg);
-	}
-
-	.steps-btns {
-		flex-direction: row;
-		justify-content: space-between;
-		padding: 0 var(--std-gap-lg);
-	}
-
-	.steps-btn {
-		flex: 1;
-	}
-
-	/* x 端无相邻选择器，第二颗钮独立单类拉开间距 */
-	.steps-btn--gap {
-		margin-left: var(--std-gap-md);
+		padding-left: 2px;
+		padding-right: 2px;
 	}
 </style>

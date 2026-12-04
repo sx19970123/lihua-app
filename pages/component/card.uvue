@@ -1,23 +1,83 @@
 <template>
-	<view class="page-padding">
-		<app-card title="卡片标题" extra="附加信息" footer="底部说明">
-			<text class="demo-body-text">三区完整卡片：header（title + extra）/ body / footer，区间自带分隔线</text>
+	<view class="page-padding demo-page">
+		<demo-header title="卡片 Card" desc="三段式内容承载容器，缺省头部或底部时自动省略对应区域与分隔线" badge="基础" />
+
+		<app-card class="demo-card" title="属性配置">
+			<view class="demo-prop-group demo-prop-group-first">
+				<app-checkbox v-model:checked="showTitle" label="显示标题栏（title）" />
+			</view>
+			<view class="demo-prop-group">
+				<app-checkbox v-model:checked="showExtra" label="显示右侧附加信息（extra）" />
+			</view>
+			<view class="demo-prop-group">
+				<app-checkbox v-model:checked="showFooter" label="显示底部区（footer）" />
+			</view>
+			<view class="demo-prop-group">
+				<app-checkbox v-model:checked="enableHover" label="开启按压反馈（hover）" />
+			</view>
+			<view v-if="glassSupported" class="demo-prop-group">
+				<app-checkbox v-model:checked="enableGlass" label="启用液态玻璃（glass）" />
+			</view>
+		</app-card>
+
+		<view class="demo-section-head">
+			<text class="demo-section-title">实时效果预览</text>
+			<text v-if="enableHover" class="demo-section-extra">点击 {{ previewClickCount }} 次</text>
+		</view>
+
+		<view class="card-preview-wrap" :class="enableGlass && glassSupported ? 'card-glass-stage' : ''">
+			<demo-rainbow-backdrop v-if="enableGlass && glassSupported" />
+			<app-card :title="showTitle ? '配置联动卡片' : ''" :extra="showExtra ? '附加信息' : ''"
+				:footer="showFooter ? '底部说明区域' : ''" :hover="enableHover"
+				:glass="glassSupported ? { enabled: enableGlass, interactive: enableGlass } : undefined"
+				@click="onPreviewClick">
+				<text class="demo-body-text">通过上方开关动态组合 header、body、footer 与按压反馈。</text>
+				<text v-if="enableHover" class="demo-hint">已开启 hover，点击卡片触发反馈（click = {{ previewClickCount }}）。</text>
+			</app-card>
+		</view>
+
+		<view class="demo-section-head">
+			<text class="demo-section-title">典型形态</text>
+		</view>
+
+		<app-card title="三区完整卡片" extra="v3.1.0" footer="底部说明 · 自动带分隔线">
+			<text class="demo-body-text">header（title + extra）/ body / footer 三区齐备，区间分隔线随主题亮暗自动切换。</text>
+		</app-card>
+
+		<app-card class="demo-card" hover @click="onSlotCardClick">
+			<template #title>
+				<view class="card-slot-title">
+					<app-icon name="star" :size="18" class="card-slot-icon" />
+					<text class="app-t-lg app-c-emphasis app-w-bold">插槽自定义卡片</text>
+				</view>
+			</template>
+			<template #extra>
+				<app-tag text="可点击" color="primary" size="small" round />
+			</template>
+			<text class="demo-body-text">通过 #title、#extra、#footer 插槽可嵌入图标、标签或操作按钮。</text>
+			<template #footer>
+				<view class="card-slot-footer">
+					<text class="app-t-sm app-c-tertiary">点击整张卡片 {{ slotClickCount }} 次</text>
+					<app-button text="操作" size="small" variant="filled" round @click="onSlotCardClick" />
+				</view>
+			</template>
 		</app-card>
 
 		<app-card class="demo-card">
-			<text class="demo-body-text">纯内容卡（title/extra/footer 全空自动省略头脚与分隔线），app-tree 即此形态</text>
+			<text class="demo-body-text">纯内容卡片：当 title、extra、footer 全为空时自动隐藏头尾与分隔线，保持极简观感。</text>
 		</app-card>
 
-		<app-card class="demo-card" title="可点击卡片" hover @click="onCardClick">
-			<text class="demo-body-text">hover 开启按压反馈，click = {{ cardClickCount }}</text>
-		</app-card>
+		<view class="demo-section-head">
+			<text class="demo-section-title">液态玻璃效果</text>
+			<text class="app-t-2xs app-c-tertiary">{{ glassSupported ? 'iOS 26+ 原生支持' : '当前端显示普通卡片' }}</text>
+		</view>
 
-		<app-space class="app-glass-overflow demo-card" direction="vertical" align="stretch" gap="md">
+		<app-space class="app-glass-overflow" direction="vertical" align="stretch" gap="md">
 			<app-space-item v-for="sample in glassSamples" :key="sample.title">
-				<view class="demo-glass-card">
+				<view class="card-glass-stage">
 					<demo-rainbow-backdrop />
 					<app-card :title="sample.title" hover :glass="sample.glass">
-						<text class="demo-body-text">{{ glassSupported ? sample.description : '当前设备显示普通卡片' }}</text>
+						<text class="demo-body-text">{{ glassSupported ? sample.description : '当前设备不支持原生液态玻璃，自动降级为普通卡片。' }}</text>
 					</app-card>
 				</view>
 			</app-space-item>
@@ -26,33 +86,69 @@
 </template>
 
 <script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
+	import AppTag from '@/components/app-tag/index.uvue'
 	import { supportsGlass } from '@/utils/components/glass'
+	import DemoHeader from './demo-header.uvue'
+	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 
 	const glassSupported = supportsGlass()
-	const glassSamples = [
-		{ title: '液态玻璃卡片', description: '透过卡片观察彩虹底色', glass: { enabled: true, interactive: false } },
-		{ title: '液态玻璃 + Q 弹', description: '按下并松开卡片，观察原生回弹', glass: { enabled: true, interactive: true } }
-	]
+	const showTitle = ref<boolean>(true)
+	const showExtra = ref<boolean>(true)
+	const showFooter = ref<boolean>(true)
+	const enableHover = ref<boolean>(true)
+	const enableGlass = ref<boolean>(false)
+	const previewClickCount = ref<number>(0)
+	const slotClickCount = ref<number>(0)
 
-	// hover 点击计数
-	const cardClickCount = ref<number>(0)
-	const onCardClick = () => {
-		cardClickCount.value++
+	const onPreviewClick = () => {
+		if (enableHover.value) previewClickCount.value++
 	}
+	const onSlotCardClick = () => {
+		slotClickCount.value++
+	}
+
+	const glassSamples = [
+		{ title: '静态液态玻璃', description: '透过卡片观察彩虹渐变背景的折射与通透感', glass: { enabled: true, interactive: false } },
+		{ title: '液态玻璃 + Q 弹', description: '按下并松开卡片，体验原生按压回弹形变', glass: { enabled: true, interactive: true } }
+	]
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/glass-overflow.scss';
-	/* 组件 demo 页公共样式（styles/demo.scss，编译期合并） */
 	@import '@/styles/demo.scss';
+	@import '@/styles/typography.scss';
+	@import './demo-common.scss';
 
-	.demo-glass-card {
+	.card-preview-wrap {
 		position: relative;
-		padding: 16px 0;
 		overflow: visible;
+	}
+
+	.card-glass-stage {
+		position: relative;
+		padding: var(--std-gap-lg);
+		overflow: visible;
+	}
+
+	.card-slot-title {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.card-slot-icon {
+		color: var(--std-primary);
+		margin-right: var(--std-gap-xs);
+	}
+
+	.card-slot-footer {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
 	}
 </style>

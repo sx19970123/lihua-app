@@ -1,61 +1,181 @@
 <template>
-	<view class="page-padding">
-		<app-card title="默认文本色 / primary 主色">
-			<view class="demo-row demo-loading-row">
-				<app-loading class="demo-loading-gap" />
-				<app-loading class="demo-loading-gap" :size="24" />
-				<app-loading class="demo-loading-gap" :size="32" />
-				<app-loading class="demo-loading-gap" primary />
-				<app-loading primary :size="24" />
+	<view class="page-padding demo-page">
+		<demo-header title="加载指示器 Loading" desc="iOS 呈现原生雪花，其余端呈现引擎弧线；支持暂停控制隐藏耗电" badge="基础" />
+
+		<app-card class="demo-card" title="交互预览" :extra="paused ? '已暂停' : '旋转中'">
+			<view class="demo-stage loading-preview-stage" :class="colorKey === 'white' ? 'loading-preview-dark' : ''">
+				<app-loading :size="sizeNum" :primary="colorKey === 'primary'" :color="customColor" :paused="paused" />
+				<text class="app-t-sm demo-mt-sm"
+					:class="colorKey === 'white' ? 'loading-text-inverse' : 'app-c-secondary'">size = {{ sizeNum }}px · {{ colorLabel }}</text>
 			</view>
-			<text class="demo-label">默认走文本色；primary 跟随主题主色；iOS 出系统雪花（非矢量勿超 37px），其余端为引擎弧线</text>
+
+			<view class="demo-controls">
+				<view class="demo-prop-group demo-prop-group-first">
+					<text class="demo-prop-label">尺寸（size / px）</text>
+					<app-segmented v-model="sizeStr" :options="sizeOptions" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">指示色（primary / color）</text>
+					<app-tag-group v-model="colorKey" :options="colorOptions" size="small" round />
+				</view>
+				<view class="demo-prop-group">
+					<app-checkbox v-model:checked="paused" label="暂停旋转（paused，常驻隐藏时应开启）" />
+				</view>
+			</view>
 		</app-card>
 
-		<app-card class="demo-card" title="自定义颜色">
-			<view class="demo-row demo-loading-row">
-				<view class="demo-loading-pad">
-					<app-loading :size="20" color="#ffffff" :paused="paused" />
+		<app-card class="demo-card" title="尺寸与色彩对照">
+			<text class="demo-prop-label">默认文本色（16 / 20 / 24 / 32px）</text>
+			<view class="loading-row">
+				<view v-for="s in [16, 20, 24, 32]" :key="s" class="loading-cell">
+					<view class="loading-box">
+						<app-loading :size="s" />
+					</view>
+					<text class="app-t-2xs app-c-tertiary">{{ s }}px</text>
 				</view>
-				<app-loading class="demo-loading-gap" :size="20" color="#ef4444" />
-				<app-loading :size="20" color="#5ac725" />
 			</view>
-			<view class="demo-row">
-				<button size="mini" @click="togglePaused">paused = {{ paused }}</button>
+
+			<text class="demo-prop-label demo-mt-md">主色与自定义色</text>
+			<view class="loading-row">
+				<view class="loading-cell">
+					<view class="loading-box">
+						<app-loading :size="22" primary />
+					</view>
+					<text class="app-t-2xs app-c-tertiary">primary</text>
+				</view>
+				<view class="loading-cell">
+					<view class="loading-box">
+						<app-loading :size="22" color="#ef4444" />
+					</view>
+					<text class="app-t-2xs app-c-tertiary">危险红</text>
+				</view>
+				<view class="loading-cell">
+					<view class="loading-box">
+						<app-loading :size="22" color="#22c55e" />
+					</view>
+					<text class="app-t-2xs app-c-tertiary">成功绿</text>
+				</view>
+				<view class="loading-cell">
+					<view class="loading-box loading-box-solid">
+						<app-loading :size="20" color="#ffffff" />
+					</view>
+					<text class="app-t-2xs app-c-tertiary">深底反白</text>
+				</view>
 			</view>
-			<text class="demo-label">paused 控制旋转启停：常驻但隐藏的实例应传 true，勿让隐藏的 loading 空转</text>
+			<text class="demo-hint">iOS 系统雪花为非矢量图形，建议尺寸不超过 37px。</text>
+		</app-card>
+
+		<app-card class="demo-card" title="常见搭配场景">
+			<app-space wrap gap="md" align="center">
+				<app-space-item>
+					<app-button text="加载中" loading />
+				</app-space-item>
+				<app-space-item>
+					<app-button text="提交中" variant="filled" loading />
+				</app-space-item>
+			</app-space>
+			<view class="loading-inline-row demo-mt-md">
+				<app-loading :size="16" primary />
+				<text class="app-t-base app-c-secondary loading-inline-text">正在同步数据…</text>
+			</view>
 		</app-card>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import AppLoading from '@/components/app-loading/index.uvue'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import AppTagGroup from '@/components/app-tag-group/index.uvue'
+	import type { TagGroupValue } from '@/components/app-tag-group/types'
+	import DemoHeader from './demo-header.uvue'
+
+	const sizeStr = ref<string>('24')
+	const sizeOptions = [
+		{ label: '16', value: '16' },
+		{ label: '20', value: '20' },
+		{ label: '24', value: '24' },
+		{ label: '32', value: '32' }
+	]
+	const sizeNum = computed(() => Number(sizeStr.value))
+
+	const colorKey = ref<TagGroupValue>('primary')
+	const colorOptions = [
+		{ label: '默认文本色', value: 'default' },
+		{ label: '主色', value: 'primary', color: 'primary' },
+		{ label: '红色', value: 'red', color: 'red' },
+		{ label: '绿色', value: 'green', color: 'green' },
+		{ label: '深底反白', value: 'white', color: 'geekblue' }
+	]
+	const customColor = computed(() => {
+		if (colorKey.value === 'red') return '#ef4444'
+		if (colorKey.value === 'green') return '#22c55e'
+		if (colorKey.value === 'white') return '#ffffff'
+		return undefined
+	})
+	const colorLabel = computed(() => {
+		const hit = colorOptions.find(o => o.value === colorKey.value)
+		return hit?.label ?? '默认'
+	})
 
 	const paused = ref<boolean>(false)
-	const togglePaused = () => {
-		paused.value = !paused.value
-	}
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/demo.scss';
+	@import '@/styles/typography.scss';
+	@import './demo-common.scss';
 
-	.demo-loading-row {
+	.loading-preview-stage {
+		height: 112px;
+	}
+
+	.loading-preview-dark {
+		background-color: var(--std-primary);
+	}
+
+	.loading-text-inverse {
+		color: #ffffff;
+	}
+
+	.loading-row {
 		flex-direction: row;
+		align-items: flex-end;
+		justify-content: space-around;
+		padding-top: var(--std-gap-sm);
+		padding-bottom: var(--std-gap-sm);
+	}
+
+	.loading-cell {
 		align-items: center;
 	}
 
-	.demo-loading-gap {
-		margin-right: 16px;
-	}
-
-	/* 深底白标：模拟按钮内反白场景 */
-	.demo-loading-pad {
-		width: 44px;
-		height: 44px;
-		background-color: var(--std-primary);
+	.loading-box {
+		width: 40px;
+		height: 40px;
 		align-items: center;
 		justify-content: center;
-		margin-right: 16px;
+		margin-bottom: var(--std-gap-xs);
+		border-radius: var(--std-radius-md);
+	}
+
+	.loading-box-solid {
+		background-color: var(--std-primary);
+	}
+
+	.loading-inline-row {
+		flex-direction: row;
+		align-items: center;
+		padding: var(--std-gap-sm) var(--std-gap-md);
+		border-radius: var(--std-radius-md);
+		background-color: var(--std-secondary-bg);
+	}
+
+	.loading-inline-text {
+		margin-left: var(--std-gap-sm);
 	}
 </style>

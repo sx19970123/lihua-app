@@ -348,6 +348,11 @@ function parseTint(tint : string) : { color : string, alpha : number } | null {
     return r > 255 || g > 255 || b > 255 || alpha > 1 ? null : { color: rgbToHex(r, g, b), alpha }
 }
 
+/** 判断玻璃染色是否完全透明。 */
+export function isTransparentTint(tint : string) : boolean {
+    return tint.trim().toLowerCase() === 'transparent' || parseTint(tint)?.alpha === 0
+}
+
 /** 取着色的实底按压色阶，保留原透明度。 */
 export function resolvePressedTint(tint : string) : string | null {
     const parsed = parseTint(tint)

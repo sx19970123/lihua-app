@@ -1,76 +1,137 @@
 <template>
-	<view class="page-padding">
-		<text class="demo-bare-label">侧滑操作（差速展开/确认/橡皮筋）</text>
-		<app-list>
+	<view class="page-padding demo-page">
+		<demo-header title="侧滑操作 SwipeAction" desc="双侧恒宽叠塔动作条，支持二次确认、异步冻结与平滑行移除" badge="列表" />
+
+		<app-card class="demo-card" title="控制与程序化调用" :extra="demoSwipeRows.length + ' 条'">
+			<app-checkbox v-model:checked="swipeDisabled" label="禁用侧滑手势（disabled）" />
+
+			<view class="demo-btn-row demo-mt-md">
+				<view class="demo-btn-cell">
+					<app-button text="展开左侧" size="small" variant="filled" block
+						:disabled="swipeDisabled || demoSwipeRows.length === 0" @click="openSample('left')" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="展开右侧" size="small" variant="filled" block
+						:disabled="swipeDisabled || demoSwipeRows.length === 0" @click="openSample('right')" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="收起全部" size="small" type="default" block @click="closeAll" />
+				</view>
+			</view>
+
+			<view class="demo-mt-sm">
+				<app-button text="重置示例列表" size="small" type="dashed" block @click="resetRows" />
+			</view>
+
+			<view class="demo-status-bar">
+				<text class="demo-status-text">剩余 {{ demoSwipeRows.length }} 条 · 最近事件：{{ swipeActionResult || '（无）' }}</text>
+			</view>
+		</app-card>
+
+		<view class="demo-section-head">
+			<text class="demo-section-title">左右滑动列表行体验</text>
+			<text class="app-t-2xs app-c-tertiary">{{ swipeLoading ? '处理中…' : '支持互斥展开' }}</text>
+		</view>
+
+		<app-list v-if="demoSwipeRows.length > 0">
 			<app-swipe-action v-for="(row, index) in demoSwipeRows" :key="row.text" ref="swipeRefs"
-				:actions="row.actions" :divider="index < demoSwipeRows.length - 1" :loading="swipeLoading"
-				@action="act => onSwipeAction(act, index)">
-				<app-list-item :divider="false" :title="row.text" arrow hover />
+				:actions="row.actions" :disabled="swipeDisabled" :divider="index < demoSwipeRows.length - 1"
+				:loading="swipeLoading" @action="act => onSwipeAction(act, index)">
+				<app-list-item :divider="false" :title="row.text" :value="row.desc" arrow hover />
 			</app-swipe-action>
 		</app-list>
-		<text class="demo-value">剩余 {{ demoSwipeRows.length }} 条 · 动作 = {{ swipeActionResult || '（无）' }}</text>
+		<app-card v-else>
+			<text class="demo-hint">所有行已删除，点击上方「重置示例列表」恢复。</text>
+		</app-card>
 	</view>
 </template>
 
 <script setup lang="ts">
-	// 侧滑操作演示：app-list-item 作行内容（swipe 包行，两者插槽协作）
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import AppList from '@/components/app-list/app-list.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import AppSwipeAction from '@/components/app-swipe-action/index.uvue'
 	import type { SwipeAction } from '@/components/app-swipe-action/types'
+	import DemoHeader from './demo-header.uvue'
 
-	// 第 1 行=单删除钮；2-3 行三按钮全带二次确认；4 行双侧演示（左三右一）；均为预生成常量数组
-	const swipeActionsDelete = [
+	const swipeActionsDelete: SwipeAction[] = [
 		{ text: '删除', event: 'delete', type: 'danger', confirm: true, confirmText: '确认要删除此条目吗？' }
 	]
-	const swipeActionsRow = [
+	const swipeActionsRow: SwipeAction[] = [
 		{ text: '标星', event: 'star', color: '#b48d4d', confirm: true, confirmText: '确认将此条目设为星标吗？' },
 		{ text: '置顶', event: 'top', confirm: true, confirmText: '确认将此条目置顶显示吗？' },
 		{ text: '删除', event: 'delete', type: 'danger', confirm: true, confirmText: '确认要删除此条目吗？' }
 	]
-	// 第 4 行=双侧演示（左三右一：side 属性分侧拼装）
-	const swipeActionsBoth = [
+	const swipeActionsBoth: SwipeAction[] = [
 		{ text: '标星', event: 'star', color: '#b48d4d', side: 'left' },
 		{ text: '置顶', event: 'top', color: '#67c23a', confirm: true, confirmText: '确认将此条目置顶显示吗？', side: 'left' },
 		{ text: '已读', event: 'read', color: '#909399', confirm: true, confirmText: '确认将此条目标记为已读吗？', side: 'left' },
 		{ text: '删除', event: 'delete', type: 'danger', confirm: true, confirmText: '确认要删除此条目吗？' }
 	]
-	// 行数据自带 actions（与 index 解耦，删行后不错位）；行 4 的 asyncAll=全员异步演示组标记（判定须值比较）
-	const demoSwipeRows = ref([
-		{ text: '侧滑条目一', actions: swipeActionsDelete },
-		{ text: '侧滑条目二', actions: swipeActionsRow },
-		{ text: '侧滑条目三', actions: swipeActionsRow },
-		{ text: '侧滑条目四', actions: swipeActionsBoth, asyncAll: true }
-	])
+
+	type DemoRow = { text: string, desc: string, actions: SwipeAction[], asyncAll?: boolean }
+	const createInitialRows = (): DemoRow[] => [
+		{ text: '侧滑条目一', desc: '右组单删除（二次确认）', actions: swipeActionsDelete },
+		{ text: '侧滑条目二', desc: '右组三项（标星异步）', actions: swipeActionsRow },
+		{ text: '侧滑条目三', desc: '右组三项（置顶同步）', actions: swipeActionsRow },
+		{ text: '侧滑条目四', desc: '左三右一（全员异步）', actions: swipeActionsBoth, asyncAll: true }
+	]
+
+	const demoSwipeRows = ref<DemoRow[]>(createInitialRows())
+	const swipeDisabled = ref<boolean>(false)
 	const swipeActionResult = ref<string>('')
 	const swipeRefs = ref<any[]>([])
-	// loading=全局单布尔：侧滑互斥下同一布尔传全行，任一行操作期间整列表冻结
 	const swipeLoading = ref<boolean>(false)
-	const fakeServerOp = (id : string) : Promise<boolean> => {
+
+	const openSample = (side: 'left' | 'right') => {
+		const targetIndex = side === 'left'
+			? demoSwipeRows.value.findIndex(r => r.actions.some(a => a.side === 'left'))
+			: 0
+		if (targetIndex < 0) {
+			uni.showToast({ title: '当前列表中没有含左侧按钮的行', icon: 'none' })
+			return
+		}
+		swipeRefs.value[targetIndex]?.open(side)
+	}
+
+	const closeAll = () => {
+		for (const inst of swipeRefs.value) {
+			inst?.close()
+		}
+	}
+
+	const resetRows = () => {
+		if (swipeLoading.value) return
+		demoSwipeRows.value = createInitialRows()
+		swipeActionResult.value = ''
+	}
+
+	const fakeServerOp = (_id: string): Promise<boolean> => {
 		return new Promise<boolean>((resolve) => {
 			setTimeout(() => {
 				resolve(true)
 			}, 600)
 		})
 	}
-	// 行 1-3=标星异步/置顶同步（确认链）/删除；行 4=全员异步组——两级 loading 同权演示
-	const onSwipeAction = (action : SwipeAction, index : number) => {
-		swipeActionResult.value = action.event
+
+	const onSwipeAction = (action: SwipeAction, index: number) => {
+		swipeActionResult.value = `${action.text}（${action.event}）`
 		const row = demoSwipeRows.value[index]
-		// 异步判定走值比较（行自带标记跟行走，删行不错位）：asyncAll 组全员接假服务，其余仅删除/标星
+		if (row == null) return
 		const asyncOp = action.event === 'delete' || action.event === 'star' || row.asyncAll === true
 		if (!asyncOp) {
 			return
 		}
 		swipeLoading.value = true
-		fakeServerOp(row.text).then((ok : boolean) => {
+		fakeServerOp(row.text).then((ok: boolean) => {
 			if (!ok) {
 				swipeLoading.value = false
 				uni.showToast({ title: `${action.text}失败`, icon: 'none' })
 				return
 			}
 			if (action.event === 'delete') {
-				// loading 不清：须保持 true 至行卸载（冻结现场带进收场动画），filter 后必清
 				swipeRefs.value[index]?.remove()?.then(() => {
 					demoSwipeRows.value = demoSwipeRows.value.filter((r) => r.text !== row.text)
 					swipeLoading.value = false
@@ -82,6 +143,7 @@
 	}
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
 </style>
