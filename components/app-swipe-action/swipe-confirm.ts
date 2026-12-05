@@ -15,6 +15,7 @@ export type SwipeConfirm = {
 	// 打断清算：停表 + 双侧静态复位瞬设
 	cancelConfirmTween : () => void
 	resetActionState : () => void
+	isConfirmTweening : () => boolean
 	// 按钮点击（模板绑定）：非 confirm 型直接回传，confirm 型先进确认态
 	onActionClick : (action : SwipeAction, sideId : number, index : number) => void
 }
@@ -167,5 +168,5 @@ export const createSwipeConfirm = (ctx : SwipeContext) : SwipeConfirm => {
 			}
 		})
 	}
-	return { cancelConfirmAnim, cancelConfirmTween, resetActionState, onActionClick }
+	return { cancelConfirmAnim, cancelConfirmTween, resetActionState, onActionClick, isConfirmTweening: () => confirmTweening }
 }

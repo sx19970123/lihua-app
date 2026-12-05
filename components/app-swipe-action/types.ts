@@ -5,7 +5,7 @@ export type SwipeAction = {
 	event : string
 	// danger=红底（危险操作），默认蓝底
 	type ?: string
-	// 自定义按钮背景色（优先于 type 配色）
+	// 配色种子（语义色、预设色、十六进制或渐变），优先于 type
 	color ?: string
 	// 首次点击进入确认态，点击确认条后触发 @action
 	confirm ?: boolean

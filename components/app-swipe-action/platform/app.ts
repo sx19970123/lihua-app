@@ -35,13 +35,8 @@ export const createPlatform = (h : SwipeHandles) : SwipePlatform => {
 			return false
 		},
 		clearConfirmBarHit : () => {},
-		// 载体只供底色（首帧藏外位移在样式表；运行期值全走 setProperty）
-		initBtnStyle : (color : string, _sign : number) => {
-			if (color !== '') {
-				return { backgroundColor: color }
-			}
-			return {}
-		},
+		// 首帧藏外位移在样式表，运行期几何走 setProperty。
+		initBtnStyle : (_sign : number) => ({}),
 		initTextStyle : () => {
 			return {}
 		},

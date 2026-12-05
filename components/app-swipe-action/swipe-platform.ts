@@ -15,7 +15,7 @@ export const estimateWidth = (label : string) : number => {
 }
 
 // 核心交给适配器的句柄：元素引用（app/鸿蒙/H5）+ 响应式 style 载体（MP）
-export type SwipeButtonStyle = { width ?: string, transform ?: string, backgroundColor ?: string }
+export type SwipeButtonStyle = { width ?: string, transform ?: string }
 export type SwipeTextStyle = { marginLeft ?: string }
 export type SwipeContentStyle = { transform ?: string }
 export type SwipeButtonProperty = 'width' | 'transform'
@@ -48,7 +48,7 @@ export type SwipePlatform = {
 	takeConfirmBarHit : () => boolean
 	clearConfirmBarHit : () => void
 	// style 载体初始值（模板 :style 首帧）：彩带底色；MP 另带首帧藏外位移（sign=-1 左组 / 1 右组）
-	initBtnStyle : (color : string, sign : number) => SwipeButtonStyle
+	initBtnStyle : (sign : number) => SwipeButtonStyle
 	initTextStyle : () => SwipeTextStyle
 	initContentStyle : () => SwipeContentStyle
 }

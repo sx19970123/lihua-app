@@ -54,13 +54,7 @@ export const createPlatform = (h : SwipeHandles) : SwipePlatform => {
 			confirmBarHit = false
 		},
 		// 载体须预置全部写入键（width/transform），首帧即藏外
-		initBtnStyle : (color : string, sign : number) => {
-			const st : SwipeButtonStyle = { width: '', transform: `translateX(${sign * 999}px)` }
-			if (color !== '') {
-				st.backgroundColor = color
-			}
-			return st
-		},
+		initBtnStyle : (sign : number) : SwipeButtonStyle => ({ width: '', transform: `translateX(${sign * 999}px)` }),
 		initTextStyle : () => {
 			return { marginLeft: '' }
 		},

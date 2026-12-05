@@ -10,52 +10,82 @@
 			<!-- 元素 ref 仅 app/鸿蒙/H5 使用；属性级无条件编译，按钮组按平台分两份（只差 ref） -->
 			<!-- #ifndef MP-WEIXIN -->
 			<view v-for="(action, index) in leftList" :key="action.event" ref="btnElsL" class="app-swipe-btn app-swipe-btn--left"
-					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleL[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_L, index)"
 					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionRipple" @click="onActionClick(action, SIDE_L, index)">
+				<view class="app-drawable-ripple-layer"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_L || pressedIndex !== index) ? 'app-swipe-btn-paint-interactive' : ''"
+					:style="paintStyle(SIDE_L, index)">
+					<view v-if="paletteAt(SIDE_L, index).image !== '' && pressedSide === SIDE_L && pressedIndex === index"
+						class="app-drawable-ripple-layer app-swipe-btn-gradient-pressed" />
+				</view>
 				<!-- #ifdef APP-ANDROID -->
-				<view :id="actionRippleId(SIDE_L, index)" class="app-drawable-ripple-layer" />
+				<view :id="actionRippleId(SIDE_L, index, false)" class="app-drawable-ripple-layer app-swipe-action-ripple"
+					:class="isConfirmBar(SIDE_L, index) ? 'app-swipe-action-ripple-out' : ''"
+					:style="actionRippleStyle(SIDE_L, index)" />
+				<view v-if="isConfirmBar(SIDE_L, index)" :id="actionRippleId(SIDE_L, index, true)"
+					class="app-drawable-ripple-layer" />
 				<!-- #endif -->
 				<view class="app-swipe-btn-spinner" :class="spinnerAtL === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
-					<app-loading :size="20" color="#ffffff" :paused="spinnerAtL !== index" />
+					<app-loading :size="20" :color="paletteAt(SIDE_L, index).text" :paused="spinnerAtL !== index" />
 				</view>
-				<text ref="textElsL" class="app-swipe-btn-text" :class="spinnerAtL === index ? 'app-swipe-btn-text--hidden' : ''" :style="textStyleL[index]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
+				<text ref="textElsL" class="app-swipe-btn-text" :class="spinnerAtL === index ? 'app-swipe-btn-text--hidden' : ''" :style="[textStyleL[index], { color: paletteAt(SIDE_L, index).text }]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
 			<!-- 右组（恒宽叠塔）：锚行右缘藏行右外 -->
 			<view v-for="(action, index) in rightList" :key="action.event" ref="btnElsR" class="app-swipe-btn"
-					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleR[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_R, index)"
 					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionRipple" @click="onActionClick(action, SIDE_R, index)">
+				<view class="app-drawable-ripple-layer"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_R || pressedIndex !== index) ? 'app-swipe-btn-paint-interactive' : ''"
+					:style="paintStyle(SIDE_R, index)">
+					<view v-if="paletteAt(SIDE_R, index).image !== '' && pressedSide === SIDE_R && pressedIndex === index"
+						class="app-drawable-ripple-layer app-swipe-btn-gradient-pressed" />
+				</view>
 				<!-- #ifdef APP-ANDROID -->
-				<view :id="actionRippleId(SIDE_R, index)" class="app-drawable-ripple-layer" />
+				<view :id="actionRippleId(SIDE_R, index, false)" class="app-drawable-ripple-layer app-swipe-action-ripple"
+					:class="isConfirmBar(SIDE_R, index) ? 'app-swipe-action-ripple-out' : ''"
+					:style="actionRippleStyle(SIDE_R, index)" />
+				<view v-if="isConfirmBar(SIDE_R, index)" :id="actionRippleId(SIDE_R, index, true)"
+					class="app-drawable-ripple-layer" />
 				<!-- #endif -->
 				<view class="app-swipe-btn-spinner" :class="spinnerAtR === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
-					<app-loading :size="20" color="#ffffff" :paused="spinnerAtR !== index" />
+					<app-loading :size="20" :color="paletteAt(SIDE_R, index).text" :paused="spinnerAtR !== index" />
 				</view>
-				<text ref="textElsR" class="app-swipe-btn-text" :class="spinnerAtR === index ? 'app-swipe-btn-text--hidden' : ''" :style="textStyleR[index]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
+				<text ref="textElsR" class="app-swipe-btn-text" :class="spinnerAtR === index ? 'app-swipe-btn-text--hidden' : ''" :style="[textStyleR[index], { color: paletteAt(SIDE_R, index).text }]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
 			<!-- #endif -->
 			<!-- #ifdef MP-WEIXIN -->
 			<view v-for="(action, index) in leftList" :key="action.event" class="app-swipe-btn app-swipe-btn--left"
-					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleL[index]"
-					@touchstart="onBtnTouchStart($event, SIDE_L, index)" @click="onActionClick(action, SIDE_L, index)">
-				<view class="app-swipe-btn-spinner" :class="spinnerAtL === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
-					<app-loading :size="20" color="#ffffff" :paused="spinnerAtL !== index" />
+					@touchstart="onBtnTouchStart($event, SIDE_L, index)" @touchmove="moveActionRipple"
+					@touchend="endActionRipple" @touchcancel="cancelActionRipple" @click="onActionClick(action, SIDE_L, index)">
+				<view class="app-drawable-ripple-layer"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_L || pressedIndex !== index) ? 'app-swipe-btn-paint-interactive' : ''"
+					:style="paintStyle(SIDE_L, index)">
+					<view v-if="paletteAt(SIDE_L, index).image !== '' && pressedSide === SIDE_L && pressedIndex === index"
+						class="app-drawable-ripple-layer app-swipe-btn-gradient-pressed" />
 				</view>
-				<text class="app-swipe-btn-text" :class="spinnerAtL === index ? 'app-swipe-btn-text--hidden' : ''" :style="textStyleL[index]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
+				<view class="app-swipe-btn-spinner" :class="spinnerAtL === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
+					<app-loading :size="20" :color="paletteAt(SIDE_L, index).text" :paused="spinnerAtL !== index" />
+				</view>
+				<text class="app-swipe-btn-text" :class="spinnerAtL === index ? 'app-swipe-btn-text--hidden' : ''" :style="[textStyleL[index], { color: paletteAt(SIDE_L, index).text }]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
 			<!-- 右组（恒宽叠塔）：锚行右缘藏行右外 -->
 			<view v-for="(action, index) in rightList" :key="action.event" class="app-swipe-btn"
-					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleR[index]"
-					@touchstart="onBtnTouchStart($event, SIDE_R, index)" @click="onActionClick(action, SIDE_R, index)">
-				<view class="app-swipe-btn-spinner" :class="spinnerAtR === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
-					<app-loading :size="20" color="#ffffff" :paused="spinnerAtR !== index" />
+					@touchstart="onBtnTouchStart($event, SIDE_R, index)" @touchmove="moveActionRipple"
+					@touchend="endActionRipple" @touchcancel="cancelActionRipple" @click="onActionClick(action, SIDE_R, index)">
+				<view class="app-drawable-ripple-layer"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_R || pressedIndex !== index) ? 'app-swipe-btn-paint-interactive' : ''"
+					:style="paintStyle(SIDE_R, index)">
+					<view v-if="paletteAt(SIDE_R, index).image !== '' && pressedSide === SIDE_R && pressedIndex === index"
+						class="app-drawable-ripple-layer app-swipe-btn-gradient-pressed" />
 				</view>
-				<text class="app-swipe-btn-text" :class="spinnerAtR === index ? 'app-swipe-btn-text--hidden' : ''" :style="textStyleR[index]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
+				<view class="app-swipe-btn-spinner" :class="spinnerAtR === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
+					<app-loading :size="20" :color="paletteAt(SIDE_R, index).text" :paused="spinnerAtR !== index" />
+				</view>
+				<text class="app-swipe-btn-text" :class="spinnerAtR === index ? 'app-swipe-btn-text--hidden' : ''" :style="[textStyleR[index], { color: paletteAt(SIDE_R, index).text }]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
 			<!-- #endif -->
 		</view>
@@ -88,8 +118,10 @@
 	// #endif
 	// #ifdef APP-ANDROID
 	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
-	import { STD_EMPHASIS_DARK } from '@/utils/tokens-std'
 	// #endif
+	import { useThemeStore } from '@/stores/theme'
+	import { resolveColors } from '@/utils/components/color'
+	import { findTouch, touchHasEnded } from '@/utils/components/touch'
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { clearOpen } from './mutex'
 	import { SIDE_L, SIDE_R } from './swipe-platform'
@@ -128,21 +160,77 @@
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
 	const { onActionClick } = ctx.confirm
 
+	const theme = useThemeStore()
+	theme.init()
+
+	function actionPalette(action: SwipeAction) {
+		const semantic = action.type === 'danger' ? 'danger' : 'primary'
+		const colors = resolveColors(action.color ?? semantic, theme.isDark)
+			?? resolveColors(semantic, theme.isDark)
+		const base = colors?.base ?? '#3b82f6'
+		const image = colors?.backgroundImage ?? ''
+		const text = image !== '' ? colors?.text ?? '#ffffff'
+			: colors?.solidText ?? '#ffffff'
+		return {
+			base, image, text,
+			hover: colors?.hover ?? base,
+			press: colors?.press ?? base
+		}
+	}
+	const palettes = computed(() => [leftList.value.map(actionPalette), rightList.value.map(actionPalette)])
+	const paletteAt = (side: number, index: number) => palettes.value[side][index]
+	const pressedSide = ref(-1)
+	const pressedIndex = ref(-1)
+	let pressTouch: UniTouch | null = null
+
+	function paintStyle(side: number, index: number): string {
+		const palette = paletteAt(side, index)
+		const pressed = pressedSide.value === side && pressedIndex.value === index
+		const background = pressed ? palette.press : palette.base
+		return 'background-color:' + background + ';--app-swipe-hover:' + palette.hover
+			+ (palette.image === '' ? '' : ';background-image:' + palette.image)
+	}
+
+	watch([() => props.disabled, () => props.loading, ctx.removing, ctx.confirming], cancelActionRipple)
+
 	// #ifdef APP-ANDROID
 	const drawable = useDrawableRipple()
-	const actionRippleId = (side: number, index: number): string => drawable.layerId(side + '-' + index)
-	watch([() => props.disabled, () => props.loading, ctx.removing], () => drawable.release())
+	const actionRippleId = (side: number, index: number, confirm: boolean): string =>
+		drawable.layerId(side + '-' + index + (confirm ? '-confirm' : '-action'))
+	const rippleFans = ref<number[][]>([[], []])
+	function isConfirmBar(side: number, index: number): boolean {
+		return ctx.confirming.value && confirmSide.value === side && confirmIndex.value === index
+	}
+	function actionRippleStyle(side: number, index: number): string {
+		// 固定首轮涟漪的范围，按钮展开时只淡出旧层。
+		const fan = rippleFans.value[side]
+		const inset = fan[index + 1] ?? 0
+		const width = (fan[index] ?? 0) - inset
+		const left = side === SIDE_L ? inset : 0
+		return 'left:' + left + 'px;right:auto;width:' + width + 'px'
+	}
 	// #endif
 
 	function onBtnTouchStart(event: UniTouchEvent, side: number, index: number) {
-		// #ifdef APP-ANDROID
-		if (event.touches.length === 1 && ctx.actionsReady && !props.disabled && !ctx.gear.isLocked()) {
-			drawable.start(event.touches[0], uni.getElementById(actionRippleId(side, index)),
-				STD_EMPHASIS_DARK, 0, false, 0.56)
-		} else {
-			drawable.release()
+		cancelActionRipple()
+		const list = side === SIDE_L ? leftList.value : rightList.value
+		const canPress = ctx.confirming.value
+			? confirmSide.value === side && confirmIndex.value === index && !ctx.confirm.isConfirmTweening()
+			: list[index] != null
+		if (canPress && event.touches.length === 1 && ctx.actionsReady && !props.disabled
+			&& !ctx.directBusy.value && !ctx.gear.isLocked()) {
+			const touch = event.touches[0]
+			let nativeFeedback = false
+			// #ifdef APP-ANDROID
+			nativeFeedback = drawable.start(touch, uni.getElementById(actionRippleId(side, index, isConfirmBar(side, index))),
+				paletteAt(side, index).text, 0, false, 0.56)
+			// #endif
+			if (!nativeFeedback) {
+				pressTouch = touch
+				pressedSide.value = side
+				pressedIndex.value = index
+			}
 		}
-		// #endif
 		ctx.gesture.onBtnTouchStart(event, side, index)
 	}
 
@@ -150,13 +238,22 @@
 		// #ifdef APP-ANDROID
 		drawable.move(event)
 		// #endif
+		const start = pressTouch
+		if (start == null) return
+		const touch = findTouch(event.touches, start.identifier)
+		if (event.touches.length !== 1 || touch == null
+			|| Math.abs(touch.screenX - start.screenX) > 5 || Math.abs(touch.screenY - start.screenY) > 5) cancelActionRipple()
 	}
 	function endActionRipple(event: UniTouchEvent) {
 		// #ifdef APP-ANDROID
 		drawable.end(event)
 		// #endif
+		if (pressTouch != null && touchHasEnded(event, pressTouch.identifier)) cancelActionRipple()
 	}
 	function cancelActionRipple() {
+		pressTouch = null
+		pressedSide.value = -1
+		pressedIndex.value = -1
 		// #ifdef APP-ANDROID
 		drawable.release()
 		// #endif
@@ -178,6 +275,9 @@
 			ctx.sides[side].measure(labels)
 			ctx.sides[side].driveAt(0)
 		}
+		// #ifdef APP-ANDROID
+		rippleFans.value = ctx.sides.map(s => s.g.fan.slice())
+		// #endif
 	}
 	let actionRevision = 0
 	onMounted(() => {
@@ -194,6 +294,7 @@
 		confirm: action.confirm, confirmText: action.confirmText, data: action.data
 	})), () => {
 		if (ctx.removing.value) return
+		cancelActionRipple()
 		const revision = ++actionRevision
 		const resetPosition = ctx.confirming.value || ctx.directBusy.value || ctx.dragTouchId != null
 		ctx.actionsReady = false
@@ -231,6 +332,19 @@
 	/* 按压类（styles/press.scss） */
 	@import '@/styles/press.scss';
 	@import '@/styles/drawable-ripple.scss';
+
+	/* #ifdef APP-ANDROID */
+	.app-swipe-action-ripple {
+		opacity: 1;
+	}
+
+	.app-swipe-action-ripple-out {
+		opacity: 0;
+		transition-property: opacity;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+	}
+	/* #endif */
 
 	/* 根：消失动画时收口裁切；relative 供线/裁切层/按钮定位 */
 	.app-swipe-action {
@@ -285,12 +399,17 @@
 		flex-direction: row;
 		align-items: center;
 		transform: translateX(999px);
-		background-color: var(--std-primary);
 	}
 
-	.app-swipe-btn-danger {
-		background-color: var(--std-danger);
+	.app-swipe-btn-gradient-pressed { background-color: rgba(0, 0, 0, 0.10); }
+
+	/* #ifdef WEB */
+	@media (hover: hover) {
+		.app-swipe-btn:hover .app-swipe-btn-paint-interactive {
+			background-color: var(--app-swipe-hover) !important;
+		}
 	}
+	/* #endif */
 
 	/* 左向模式：锚行左缘（首帧藏行左外，方向镜像） */
 	.app-swipe-btn--left {
