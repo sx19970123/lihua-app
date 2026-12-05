@@ -1,0 +1,30 @@
+<template>
+	<view v-if="waves.length > 0" class="app-ripple-clip" :style="'border-radius:' + clipRadius">
+		<ripple-wave v-for="wave in waves" :key="wave.id" :wave="wave" :solid="solid" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import RippleWave from './ripple-wave.uvue'
+	import type { RippleWave as Wave } from '@/utils/components/ripple'
+
+	// 绘制层铺满定位容器，容器应与 useRipple.start 的测量节点一致。
+	// clipRadius 可传 CSS token，让裁切圆角与宿主一致；只有播放时才挂载绘制节点。
+	withDefaults(defineProps<{
+		waves: Wave[]
+		clipRadius?: string
+		solid?: boolean
+	}>(), { clipRadius: '0px', solid: false })
+</script>
+
+<style lang="scss" scoped>
+	.app-ripple-clip {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		overflow: hidden;
+		pointer-events: none;
+	}
+</style>

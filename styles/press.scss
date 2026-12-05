@@ -63,7 +63,7 @@
 
 /* 静态分隔线沿用原有色值。 */
 .app-divider-row {
-	background-color: #ecedee;
+	background-color: var(--std-row-divider-color);
 }
 
 .app-divider-block {
@@ -71,10 +71,6 @@
 }
 
 @media (prefers-color-scheme: dark) {
-	.app-divider-row {
-		background-color: #393c3f;
-	}
-
 	.app-divider-block {
 		background-color: #505457;
 	}

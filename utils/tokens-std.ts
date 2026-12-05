@@ -25,7 +25,9 @@ export const STD_TREE_EMPTY_HEIGHT = STD_LEADING_SM + STD_TREE_EMPTY_PAD_Y * 2
 export const STD_MASK_ALPHA = 0.35
 
 // 主圆角（与 --std-radius 同值；消费：贴屏卡片读不到屏幕圆角时的兜底半径）
-export const STD_RADIUS = 16
+export const STD_RADIUS = 20
+export const STD_RADIUS_MD = 8
+export const STD_GAP_XS = 4
 
 // 主色/文本主色亮暗双值（JS 侧消费=内置 loading 不支持 CSS 变量）
 export const STD_PRIMARY = '#3b82f6'
@@ -34,6 +36,10 @@ export const STD_EMPHASIS = '#000'
 export const STD_EMPHASIS_DARK = '#fff'
 export const STD_TERTIARY_COLOR = '#74787c'
 export const STD_TERTIARY_COLOR_DARK = '#b5b9bd'
+
+// 与 --std-row-divider-color 同值，供 Android RippleDrawable 使用。
+export const STD_ROW_DIVIDER_COLOR = '#ecedee'
+export const STD_ROW_DIVIDER_COLOR_DARK = '#393c3f'
 
 // 语义红亮暗双值（与 --std-danger 同值；JS 侧消费=动态转色漏斗的种子）
 export const STD_DANGER = '#ef4444'

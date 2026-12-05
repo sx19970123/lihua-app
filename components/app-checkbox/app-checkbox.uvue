@@ -1,6 +1,6 @@
 <template>
 	<view class="app-checkbox" :class="{ 'app-checkbox-pressed': pressed && !disabled, 'app-checkbox-grouped': !!groupCtx }"
-		@click.stop="onClick" @touchstart="pressed = !disabled" @touchend="pressed = false" @touchcancel="pressed = false">
+		@click.stop="onClick" @touchstart="onTouchStart" @touchend="cancelPress" @touchcancel="cancelPress">
 		<view class="app-checkbox-box" :class="{
 			'app-checkbox-box-sm': curSize === 'small',
 			'app-checkbox-box-lg': curSize === 'large',
@@ -44,7 +44,15 @@ const emit = defineEmits<{
 const groupCtx = inject<CheckboxGroupContext | null>(CHECKBOX_GROUP_KEY, null)
 
 const pressed = ref<boolean>(false)
-watch(() => props.disabled, (disabled) => { if (disabled) pressed.value = false })
+function onTouchStart() {
+	pressed.value = !props.disabled
+}
+
+function cancelPress() {
+	pressed.value = false
+}
+
+watch(() => props.disabled, (disabled) => { if (disabled) cancelPress() })
 
 // 生效档位：自身 size 优先，组内未传时沿用组
 const curSize = computed(() : CheckboxSize => props.size ?? groupCtx?.size() ?? 'default')
@@ -74,7 +82,7 @@ const onClick = () => {
 }
 </script>
 
-<style>
+<style lang="scss">
 .app-checkbox {
 	flex-direction: row;
 	align-items: center;

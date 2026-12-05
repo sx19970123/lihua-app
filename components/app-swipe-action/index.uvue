@@ -12,7 +12,11 @@
 			<view v-for="(action, index) in leftList" :key="action.event" ref="btnElsL" class="app-swipe-btn app-swipe-btn--left"
 					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleL[index]"
-					@touchstart="onBtnTouchStart($event, SIDE_L, index)" @click="onActionClick(action, SIDE_L, index)">
+					@touchstart="onBtnTouchStart($event, SIDE_L, index)"
+					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionRipple" @click="onActionClick(action, SIDE_L, index)">
+				<!-- #ifdef APP-ANDROID -->
+				<view :id="actionRippleId(SIDE_L, index)" class="app-drawable-ripple-layer" />
+				<!-- #endif -->
 				<view class="app-swipe-btn-spinner" :class="spinnerAtL === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
 					<app-loading :size="20" color="#ffffff" :paused="spinnerAtL !== index" />
 				</view>
@@ -22,7 +26,11 @@
 			<view v-for="(action, index) in rightList" :key="action.event" ref="btnElsR" class="app-swipe-btn"
 					:class="action.type === 'danger' ? 'app-swipe-btn-danger' : 'app-swipe-btn-primary'"
 					:style="btnStyleR[index]"
-					@touchstart="onBtnTouchStart($event, SIDE_R, index)" @click="onActionClick(action, SIDE_R, index)">
+					@touchstart="onBtnTouchStart($event, SIDE_R, index)"
+					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionRipple" @click="onActionClick(action, SIDE_R, index)">
+				<!-- #ifdef APP-ANDROID -->
+				<view :id="actionRippleId(SIDE_R, index)" class="app-drawable-ripple-layer" />
+				<!-- #endif -->
 				<view class="app-swipe-btn-spinner" :class="spinnerAtR === index ? 'app-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
 					<app-loading :size="20" color="#ffffff" :paused="spinnerAtR !== index" />
 				</view>
@@ -78,6 +86,10 @@
 	// #ifndef MP-WEIXIN
 	import { createPlatform } from './platform/app'
 	// #endif
+	// #ifdef APP-ANDROID
+	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
+	import { STD_EMPHASIS_DARK } from '@/utils/tokens-std'
+	// #endif
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { clearOpen } from './mutex'
 	import { SIDE_L, SIDE_R } from './swipe-platform'
@@ -113,8 +125,42 @@
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { removing, leftList, rightList, btnStyleL, btnStyleR, textStyleL, textStyleR, contentStyle, contentEl, btnElsL, textElsL, btnElsR, textElsR, spinnerAtL, spinnerAtR, spinnerStyleL, spinnerStyleR, confirmSide, confirmIndex, confirmLabel } = ctx
-	const { onBtnTouchStart, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
+	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
 	const { onActionClick } = ctx.confirm
+
+	// #ifdef APP-ANDROID
+	const drawable = useDrawableRipple()
+	const actionRippleId = (side: number, index: number): string => drawable.layerId(side + '-' + index)
+	watch([() => props.disabled, () => props.loading, ctx.removing], () => drawable.release())
+	// #endif
+
+	function onBtnTouchStart(event: UniTouchEvent, side: number, index: number) {
+		// #ifdef APP-ANDROID
+		if (event.touches.length === 1 && ctx.actionsReady && !props.disabled && !ctx.gear.isLocked()) {
+			drawable.start(event.touches[0], uni.getElementById(actionRippleId(side, index)),
+				STD_EMPHASIS_DARK, 0, false, 0.56)
+		} else {
+			drawable.release()
+		}
+		// #endif
+		ctx.gesture.onBtnTouchStart(event, side, index)
+	}
+
+	function moveActionRipple(event: UniTouchEvent) {
+		// #ifdef APP-ANDROID
+		drawable.move(event)
+		// #endif
+	}
+	function endActionRipple(event: UniTouchEvent) {
+		// #ifdef APP-ANDROID
+		drawable.end(event)
+		// #endif
+	}
+	function cancelActionRipple() {
+		// #ifdef APP-ANDROID
+		drawable.release()
+		// #endif
+	}
 
 	// loading 结束且未删除时，收起当前行。
 	watch(() => props.loading, (on : boolean) => {
@@ -184,6 +230,7 @@
 <style lang="scss">
 	/* 按压类（styles/press.scss） */
 	@import '@/styles/press.scss';
+	@import '@/styles/drawable-ripple.scss';
 
 	/* 根：消失动画时收口裁切；relative 供线/裁切层/按钮定位 */
 	.app-swipe-action {

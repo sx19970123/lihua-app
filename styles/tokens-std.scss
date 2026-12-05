@@ -38,7 +38,7 @@ page {
 	--std-control-pad-y-lg: 14px;  /* 大档控件纵向内距（输入框/分段器 large 档） */
 	--std-btn-pad-y: 11px;  /* 无边框控件纵向内距（按钮、卡片头） */
 
-	--std-radius: 16px;  /* 主圆角 */
+	--std-radius: 20px;  /* 主圆角 */
 	--std-radius-md: 8px;  /* 中圆角 */
 	--std-radius-sm: 6px;  /* 小圆角 */
 	--std-radius-full: 9999px;  /* 胶囊圆角 */
@@ -69,6 +69,7 @@ page {
 	--std-emphasis-color: #000;
 	--std-emphasis-bg: #fff;
 	--std-border-color: #e2e3e4;
+	--std-row-divider-color: #ecedee;
 	--std-active-bg: #ecedee;
 	--std-active-opacity: 0.5;  /* 亮暗同值 */
 	--std-disabled-color: #b5b9bd;
@@ -91,6 +92,7 @@ page {
 		--std-emphasis-color: #fff;
 		--std-emphasis-bg: #242628;
 		--std-border-color: #505457;
+		--std-row-divider-color: #393c3f;
 		--std-active-bg: #505457;
 		--std-disabled-color: #74787c;
 		--std-disabled-border-color: #74787c;

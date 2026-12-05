@@ -1,7 +1,11 @@
 <template>
-	<view class="app-list-item" :class="(divider ? 'app-list-item-with-line' : '') + (hover && pressSuppressed ? ' app-pressed-none' : '')"
-		:hover-class="hover ? (themeStore.isDark ? 'app-pressed-row-dark' : 'app-pressed-row') : 'none'"
-		:hover-stay-time="100" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchEnd" @click="onClick">
+	<view ref="rowEl" class="app-list-item" :class="(divider ? 'app-list-item-with-line' : '') + (hover && pressSuppressed ? ' app-pressed-none' : '')"
+		:hover-class="hoverClass"
+		:hover-stay-time="100" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel" @click="onClick">
+		<!-- #ifdef APP-ANDROID -->
+		<view v-if="hover" ref="nativeRippleEl" class="app-list-item-native-ripple" />
+		<app-ripple :waves="rippleWaves" solid />
+		<!-- #endif -->
 		<view v-if="divider" class="app-list-item-line app-divider-row"
 			:style="icon || slots.icon ? iconLineStyle : lineStyle" />
 		<view v-if="icon || slots.icon" class="app-list-item-icon">
@@ -27,6 +31,12 @@
 
 <script setup lang="ts">
 	import AppIcon from '@/components/app-icon/index.uvue'
+	// #ifdef APP-ANDROID
+	import AppRipple from '@/components/app-ripple/index.uvue'
+	import { useRipple } from '@/utils/components/ripple'
+	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
+	import { STD_ROW_DIVIDER_COLOR, STD_ROW_DIVIDER_COLOR_DARK } from '@/utils/tokens-std'
+	// #endif
 	// 通用列表行：icon/title/value/arrow 四槽 + 同名插槽覆盖；分隔线默认开，首行由消费方显式 :divider="false"；按压走 press.scss 行级类
 
 	import { findTouch, touchHasEnded } from '@/utils/components/touch'
@@ -62,6 +72,21 @@
 	}>()
 
 	const slots = useSlots()
+	const rowEl = ref<UniElement | null>(null)
+	// #ifdef APP-ANDROID
+	const ripple = useRipple()
+	const rippleWaves = ripple.waves
+	const nativeRippleEl = ref<UniElement | null>(null)
+	const drawable = useDrawableRipple()
+	// #endif
+	const hoverClass = computed(() => {
+		// #ifdef APP-ANDROID
+		return 'none'
+		// #endif
+		// #ifndef APP-ANDROID
+		return props.hover ? (themeStore.isDark ? 'app-pressed-row-dark' : 'app-pressed-row') : 'none'
+		// #endif
+	})
 
 	const validDividerInset = computed(() => {
 		const inset = props.dividerInset
@@ -80,6 +105,12 @@
 	let pressY = 0
 	let pressTouchId : number | null = null
 	const onTouchStart = (e : UniTouchEvent) => {
+		// #ifdef APP-ANDROID
+		if (e.touches.length !== 1) {
+			resetPress()
+			return
+		}
+		// #endif
 		if (!props.hover || pressTouchId != null) return
 		pressSuppressed.value = false
 		const t = e.changedTouches[0] ?? e.touches[0]
@@ -87,6 +118,13 @@
 		pressTouchId = t.identifier
 		pressX = t.screenX
 		pressY = t.screenY
+		// #ifdef APP-ANDROID
+		const element = nativeRippleEl.value
+		const color = themeStore.isDark ? STD_ROW_DIVIDER_COLOR_DARK : STD_ROW_DIVIDER_COLOR
+		if (!drawable.start(t, element, color)) {
+			ripple.start(t, rowEl.value, 'var(--std-row-divider-color)')
+		}
+		// #endif
 	}
 	const onTouchMove = (e : UniTouchEvent) => {
 		const id = pressTouchId
@@ -94,21 +132,54 @@
 		const t = findTouch(e.changedTouches, id) ?? findTouch(e.touches, id)
 		if (t != null && (Math.abs(t.screenX - pressX) > 5 || Math.abs(t.screenY - pressY) > 5)) {
 			pressSuppressed.value = true
+			// #ifdef APP-ANDROID
+			drawable.release()
+			ripple.cancel()
+			// #endif
 		}
 	}
 	const onTouchEnd = (e : UniTouchEvent) => {
 		const id = pressTouchId
-		if (id != null && touchHasEnded(e, id)) pressTouchId = null
+		if (id == null || !touchHasEnded(e, id)) return
+		pressTouchId = null
+		// #ifdef APP-ANDROID
+		drawable.release()
+		ripple.end()
+		// #endif
 	}
-	watch(() => props.hover, () => {
+	function resetPress() {
 		pressTouchId = null
 		pressSuppressed.value = false
-	})
+		// #ifdef APP-ANDROID
+		drawable.release()
+		ripple.cancel()
+		// #endif
+	}
+	const onTouchCancel = (e : UniTouchEvent) => {
+		// #ifdef APP-ANDROID
+		resetPress()
+		// #endif
+		// #ifndef APP-ANDROID
+		onTouchEnd(e)
+		// #endif
+	}
+	watch(() => props.hover, resetPress)
 </script>
 
 <style lang="scss">
 	/* 按压类（styles/press.scss） */
 	@import '@/styles/press.scss';
+
+	/* #ifdef APP-ANDROID */
+	.app-list-item-native-ripple {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		pointer-events: none;
+	}
+	/* #endif */
 
 	/* 行根：横向布局垂直居中；行高由上下内距 + 文字行高撑出（不设 height） */
 	.app-list-item {

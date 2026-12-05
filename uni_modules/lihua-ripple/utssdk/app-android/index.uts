@@ -1,0 +1,30 @@
+import { RippleMotion } from 'uts.sdk.modules.lihuaRipple'
+
+export function expandRipple(element: UniElement, solid: boolean): boolean {
+	const view = element.getAndroidView()
+	if (view == null) return false
+	RippleMotion.expandKotlin(view, solid)
+	return true
+}
+
+export function fadeRipple(element: UniElement, duration: number): boolean {
+	const view = element.getAndroidView()
+	if (view == null) return false
+	RippleMotion.fadeKotlin(view, duration)
+	return true
+}
+
+export function pressDrawableRipple(element: UniElement, clientX: number, clientY: number, color: string, radius: number, centered: boolean, opacity: number): boolean {
+	const view = element.getAndroidView()
+	const rect = element.getBoundingClientRect()
+	if (view == null || rect == null || rect.width <= 0 || rect.height <= 0) return false
+	const x = centered ? 0.5 : Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
+	const y = centered ? 0.5 : Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+	RippleMotion.pressDrawableKotlin(view, x, y, color, radius, rect.width, opacity)
+	return true
+}
+
+export function releaseDrawableRipple(element: UniElement): void {
+	const view = element.getAndroidView()
+	if (view != null) RippleMotion.releaseDrawableKotlin(view)
+}

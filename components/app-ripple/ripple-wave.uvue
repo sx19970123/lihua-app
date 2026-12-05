@@ -1,0 +1,99 @@
+<template>
+	<view ref="positionEl" class="app-ripple-wave-position"
+		:class="cssFade ? 'app-ripple-wave-fading' : ''"
+		:style="wave.style + (cssFade ? ';animation-duration:' + wave.fadeMs + 'ms' : '')">
+		<view ref="waveEl" class="app-ripple-wave" :class="cssWaveClass"
+			:style="'background-color:' + wave.color" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { RippleWave } from '@/utils/components/ripple'
+	// #ifdef APP-ANDROID
+	import { expandRipple, fadeRipple } from '@/uni_modules/lihua-ripple'
+	// #endif
+
+	const props = defineProps<{ wave: RippleWave, solid: boolean }>()
+	const positionEl = ref<UniElement | null>(null)
+	const waveEl = ref<UniElement | null>(null)
+	const cssWaveClass = ref('')
+	const cssFade = ref(false)
+	let fadeStarted = false
+
+	function release() {
+		const duration = props.wave.fadeMs
+		if (duration <= 0 || fadeStarted) return
+		const position = positionEl.value
+		if (position == null) return
+		fadeStarted = true
+		// #ifdef APP-ANDROID
+		if (fadeRipple(position, duration)) return
+		// #endif
+		cssFade.value = true
+	}
+
+	onMounted(() => {
+		const wave = waveEl.value
+		// #ifdef APP-ANDROID
+		if (wave != null && expandRipple(wave, props.solid)) {
+			release()
+			return
+		}
+		// #endif
+		cssWaveClass.value = props.solid ? 'app-ripple-wave-css app-ripple-wave-solid' : 'app-ripple-wave-css'
+		release()
+	})
+	watch(() => props.wave.fadeMs, release, { flush: 'post' })
+</script>
+
+<style lang="scss" scoped>
+	.app-ripple-wave-position {
+		position: absolute;
+	}
+
+	.app-ripple-wave-fading {
+		animation-name: app-ripple-fade;
+		animation-timing-function: ease-out;
+		animation-fill-mode: forwards;
+	}
+
+	.app-ripple-wave {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		border-radius: var(--std-radius-full);
+		/* Android 可能在动画启动前绘制一帧，先隐藏节点以避免闪烁。 */
+		opacity: 0;
+		transform: scale(0.02);
+	}
+
+	.app-ripple-wave-css {
+		animation-name: app-ripple-expand;
+		animation-duration: 420ms;
+		animation-timing-function: ease-out;
+		animation-fill-mode: forwards;
+	}
+
+	@keyframes app-ripple-expand {
+		0% { transform: scale(0.02); opacity: 0; }
+		10% { transform: scale(0.24); opacity: 0.28; }
+		100% { transform: scale(1); opacity: 0.28; }
+	}
+
+	.app-ripple-wave-solid {
+		animation-name: app-ripple-expand-solid;
+	}
+
+	@keyframes app-ripple-expand-solid {
+		0% { transform: scale(0.02); opacity: 0; }
+		10% { transform: scale(0.24); opacity: 1; }
+		100% { transform: scale(1); opacity: 1; }
+	}
+
+	@keyframes app-ripple-fade {
+		from { opacity: 1; }
+		to { opacity: 0; }
+	}
+</style>

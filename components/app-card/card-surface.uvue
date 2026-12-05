@@ -11,7 +11,15 @@
 		<slot />
 	</view>
 	<!-- #endif -->
-	<!-- #ifndef APP-IOS -->
+	<!-- #ifdef APP-ANDROID -->
+	<view class="app-card-shell app-card-shell-plain app-card-shell-ripple"
+		@touchstart="startRipple" @touchmove="drawable.move" @touchend="drawable.end"
+		@touchcancel="drawable.release" @click="onClick">
+		<view v-if="hoverClassName !== 'none'" ref="rippleEl" class="app-drawable-ripple-layer" />
+		<slot />
+	</view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS || APP-ANDROID -->
 	<view class="app-card-shell app-card-shell-plain" :hover-class="hoverClassName"
 		:hover-stay-time="100" @click="onClick">
 		<slot />
@@ -20,12 +28,31 @@
 </template>
 
 <script setup lang="ts">
-	defineProps<{
+	// #ifdef APP-ANDROID
+	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
+	import { STD_RADIUS, STD_ROW_DIVIDER_COLOR, STD_ROW_DIVIDER_COLOR_DARK } from '@/utils/tokens-std'
+	// #endif
+
+	const props = defineProps<{
 		active: boolean
 		interactive: boolean
 		tintColor: string
 		hoverClassName: string
 	}>()
+
+	// #ifdef APP-ANDROID
+	const rippleEl = ref<UniElement | null>(null)
+	const drawable = useDrawableRipple()
+	function startRipple(event: UniTouchEvent) {
+		if (event.touches.length !== 1 || props.hoverClassName === 'none') {
+			drawable.release()
+			return
+		}
+		const color = props.hoverClassName === 'app-pressed-block-dark' ? STD_ROW_DIVIDER_COLOR_DARK : STD_ROW_DIVIDER_COLOR
+		drawable.start(event.touches[0], rippleEl.value, color, STD_RADIUS)
+	}
+	watch(() => props.hoverClassName, () => drawable.release())
+	// #endif
 
 	const emit = defineEmits<{
 		(e: 'click'): void
@@ -48,4 +75,7 @@
 	}
 
 	@import '@/styles/press.scss';
+	@import '@/styles/drawable-ripple.scss';
+
+	.app-card-shell-ripple { position: relative; }
 </style>

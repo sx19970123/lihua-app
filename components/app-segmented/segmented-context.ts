@@ -71,6 +71,7 @@ export type SegmentedContext = {
 	pressIdx : Ref<number>
 	// 滑块影子（按压高亮）的位移样式
 	ghostStyle : ComputedRef<SegmentedTransformStyle>
+	feedbackStyleAt : (index : number) => SegmentedTransformStyle
 	// 各段文字类、图标类（含状态色）
 	labelCls : ComputedRef<string[]>
 	glyphCls : ComputedRef<string[]>
@@ -166,13 +167,14 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 	// 按压高亮（hover 可关）：按下的段显示与滑块同形同位的影子（层序在滑块下，底色取按压类）；
 	// 位移超 5px（滑动/纵滚）或松手即收起
 	const pressIdx = ref<number>(-1)
-	const ghostStyle = computed<SegmentedTransformStyle>(() => {
+	const feedbackStyleAt = (index : number) : SegmentedTransformStyle => {
 		const n = items.value.length
 		return {
 			width: n > 0 ? (100 / n) + '%' : '0px',
-			transform: `translateX(${Math.max(0, pressIdx.value) * segW.value}px)`
+			transform: `translateX(${Math.max(0, index) * segW.value}px)`
 		}
-	})
+	}
+	const ghostStyle = computed<SegmentedTransformStyle>(() => feedbackStyleAt(pressIdx.value))
 
 	// 状态色类（文字与图标共用）：禁用灰 / 选中强调（落下后才高亮，拖动中不变色）
 	const stateCls = computed<string[]>(() => items.value.map((o : SegItem, i : number) : string => {
@@ -220,6 +222,7 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 		pointerStyle,
 		pressIdx,
 		ghostStyle,
+		feedbackStyleAt,
 		labelCls,
 		glyphCls,
 		groupEl,

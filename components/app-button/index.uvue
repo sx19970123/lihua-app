@@ -1,7 +1,7 @@
 <template>
 	<button-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :tint-color="displayedGlassTint"
 		:round="round" :block="block">
-		<view ref="buttonRoot" class="app-button"
+		<view class="app-button"
 			:class="buttonClass(text !== '' || !!slots.default, icon !== '' || !!slots.icon)" :style="buttonStyle">
 			<view v-if="gradientStyle !== ''" class="app-button-background" :class="round ? 'app-button-round' : ''"
 				:style="gradientStyle" />
@@ -11,10 +11,7 @@
 				:class="[round ? 'app-button-round' : '', surfacePressed ? 'app-button-feedback-pressed' : '']"
 				:style="feedbackStyle" />
 			<!-- #ifdef APP-ANDROID -->
-			<view v-if="ripples.length > 0" class="app-button-background app-button-ripple-clip"
-				:class="round ? 'app-button-round' : ''">
-				<view v-for="ripple in ripples" :key="ripple.id" class="app-button-ripple" :style="ripple.style" />
-			</view>
+			<view ref="nativeRippleEl" class="app-drawable-ripple-layer" />
 			<!-- #endif -->
 			<!-- 纯文本按钮隐藏整块内容并保留占位，加载动画在按钮中央显示。 -->
 			<view class="app-button-content" :class="loading && icon === '' && !slots.icon ? 'app-button-content-hidden' : contentPressable && surfacePressed ? 'app-button-content-pressed' : ''">
@@ -71,13 +68,16 @@
 </template>
 
 <script setup lang="ts">
+	// #ifdef APP-ANDROID
+	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
+	// #endif
 	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { useThemeStore } from '@/stores/theme'
 	import { isTransparentTint, pickTextOn, resolveColors, resolvePressedTint } from '@/utils/components/color'
 	import { resolveGlassForeground, resolveGlassOptions } from '@/utils/components/glass'
 	import {
-		STD_EMPHASIS, STD_EMPHASIS_DARK, STD_GLASS_TINT,
+		STD_EMPHASIS, STD_EMPHASIS_DARK, STD_GLASS_TINT, STD_RADIUS_MD,
 		STD_PRIMARY, STD_PRIMARY_DARK,
 		STD_TERTIARY_COLOR, STD_TERTIARY_COLOR_DARK
 	} from '@/utils/tokens-std'
@@ -193,38 +193,8 @@
 
 	const pressed = ref(false)
 	// #ifdef APP-ANDROID
-	type ButtonRipple = { id: number, style: string, timer: ReturnType<typeof setTimeout> }
-
-	const buttonRoot = ref<UniElement | null>(null)
-	const ripples = ref<ButtonRipple[]>([])
-	let nextRippleId = 0
-	let activeRippleId : number | null = null
-
-	function removeRipple(id: number) {
-		const index = ripples.value.findIndex((ripple) => ripple.id === id)
-		if (index < 0) return
-		clearTimeout(ripples.value[index].timer)
-		ripples.value.splice(index, 1)
-		if (activeRippleId === id) activeRippleId = null
-	}
-
-	function startRipple(touch : UniTouch) : boolean {
-		const rect = buttonRoot.value?.getBoundingClientRect()
-		if (rect == null || rect.width <= 0 || rect.height <= 0) return false
-		const x = Math.max(0, Math.min(rect.width, touch.clientX - rect.left))
-		const y = Math.max(0, Math.min(rect.height, touch.clientY - rect.top))
-		const dx = Math.max(x, rect.width - x)
-		const dy = Math.max(y, rect.height - y)
-		const radius = Math.ceil(Math.sqrt(dx * dx + dy * dy))
-		const diameter = radius * 2
-		const id = ++nextRippleId
-		const style = `left:${x - radius}px;top:${y - radius}px;width:${diameter}px;height:${diameter}px;background-color:${foreground.value}`
-		const timer = setTimeout(() => removeRipple(id), 450)
-		ripples.value.push({ id, style, timer })
-		activeRippleId = id
-		return true
-	}
-	onUnmounted(() => ripples.value.forEach((ripple) => clearTimeout(ripple.timer)))
+	const nativeRippleEl = ref<UniElement | null>(null)
+	const drawable = useDrawableRipple()
 	// #endif
 	const surfacePressed = computed(() => pressed.value && !blocked.value)
 	const pressedGlassTint = computed(() => resolvedGlass.value.enabled && !glassInteractive.value && !blocked.value
@@ -290,7 +260,10 @@
 		pressX = touch.screenX
 		pressY = touch.screenY
 		// #ifdef APP-ANDROID
-		if (startRipple(touch)) {
+		const softSecondaryRipple = !themeStore.isDark && !resolvedGlass.value.enabled
+			&& color.value === 'secondary' && rule.value.feedback !== 'content'
+		const rippleOpacity = softSecondaryRipple ? 0.20 : 0.56
+		if (drawable.start(touch, nativeRippleEl.value, foreground.value, props.round ? -1 : STD_RADIUS_MD, false, rippleOpacity)) {
 			pressed.value = false
 			return
 		}
@@ -315,19 +288,18 @@
 	function onTouchEnd() {
 		clearPress()
 		// #ifdef APP-ANDROID
-		activeRippleId = null
+		drawable.release()
 		// #endif
 	}
 
 	function cancelPress() {
 		clearPress()
 		// #ifdef APP-ANDROID
-		const id = activeRippleId
-		if (id != null) removeRipple(id)
+		drawable.release()
 		// #endif
 	}
 
-	watch(blocked, clearPress)
+	watch(blocked, cancelPress)
 	watch(glassInteractive, cancelPress)
 	watch(appearance, () => {
 		cancelPress()
@@ -341,6 +313,7 @@
 
 <style lang="scss" scoped>
 	@import '@/styles/typography.scss';
+	@import '@/styles/drawable-ripple.scss';
 
 	.app-button {
 		position: relative;
@@ -448,26 +421,6 @@
 	.app-button-round { border-radius: var(--std-radius-full); }
 	.app-button-feedback { opacity: 0; }
 	.app-button-feedback-pressed { opacity: 1; }
-
-	/* #ifdef APP-ANDROID */
-	.app-button-ripple-clip { overflow: hidden; }
-	.app-button-ripple {
-		position: absolute;
-		border-radius: var(--std-radius-full);
-		/* 安卓可能先绘制元素再启动动画，底样式先隐藏涟漪。 */
-		opacity: 0;
-		transform: scale(0.02);
-		animation-name: app-button-ripple-expand;
-		animation-duration: 420ms;
-		animation-timing-function: ease-out;
-		animation-fill-mode: forwards;
-	}
-	@keyframes app-button-ripple-expand {
-		0% { transform: scale(0.02); opacity: 0; }
-		10% { transform: scale(0.24); opacity: 0.28; }
-		100% { transform: scale(1); opacity: 0; }
-	}
-	/* #endif */
 
 	/* #ifdef WEB || MP-WEIXIN */
 	.app-button-native::after { border: 0; }
