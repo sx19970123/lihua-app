@@ -20,23 +20,24 @@
 			</app-refresh-scroll>
 		</view>
 
-		<app-sheet v-model:visible="sheetVisible" title="消息列表" :height="0.75" :close-on-content-drag="false">
+		<app-sheet v-model:visible="sheetVisible" title="消息列表" :height="0.75" :close-on-content-drag="false"
+			:body-at-bottom="sheet.count >= total && sheetAtBottom">
 			<template #default="{ lift }">
-				<app-refresh-scroll :refresh="refreshSheet" :load-more="loadSheet" :has-more="sheet.count < total">
+				<app-refresh-scroll :refresh="refreshSheet" :load-more="loadSheet" :has-more="sheet.count < total"
+					:bounces="sheet.count < total" @bottom-change="onSheetBottomChange">
 					<app-list-item v-for="item in sheet.count" :key="item"
 						:title="'消息 ' + item" :value="'第 ' + sheet.version + ' 批'" />
-					<view :style="{ height: lift + 'px' }" />
-
 					<template #result="{ status }">
 						<text class="demo-hint">{{ status === 'success' ? '消息已更新' : '消息更新失败' }}</text>
 					</template>
 					<template #load-more="{ status, loadMore, retry }">
 						<view class="sheet-demo-footer">
 							<app-loading v-if="status === 'loading'" :size="16" />
-							<text v-else-if="status === 'complete'" class="demo-hint">全部消息已显示</text>
+							<text v-else-if="status === 'complete'" class="sheet-demo-footer-text">全部消息已显示</text>
 							<app-button v-else-if="status === 'error'" text="重试加载" variant="text" size="small" @click="retry" />
 							<app-button v-else text="更多消息" variant="text" size="small" @click="loadMore" />
 						</view>
+						<view :style="{ height: lift + 'px' }" />
 					</template>
 				</app-refresh-scroll>
 			</template>
@@ -64,6 +65,7 @@
 	const failRefresh = ref(false)
 	const failLoad = ref(false)
 	const sheetVisible = ref(false)
+	const sheetAtBottom = ref(false)
 
 	const waitForRequest = (): Promise<void> => new Promise<void>((resolve) => {
 		setTimeout(() => resolve(), 700)
@@ -90,6 +92,9 @@
 	}
 	const refreshSheet = (): Promise<void> => refreshList(sheet, false)
 	const loadSheet = (): Promise<void> => loadList(sheet, false)
+	const onSheetBottomChange = (atBottom: boolean) => {
+		sheetAtBottom.value = atBottom
+	}
 	const openSheet = () => {
 		sheetVisible.value = true
 	}
@@ -117,7 +122,13 @@
 	}
 
 	.sheet-demo-footer {
+		padding: var(--std-gap-lg) var(--std-gap-sm);
 		align-items: center;
 		justify-content: center;
+	}
+
+	.sheet-demo-footer-text {
+		font-size: var(--std-text-sm);
+		color: var(--std-secondary-color);
 	}
 </style>

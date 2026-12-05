@@ -1,19 +1,19 @@
 <template>
-	<scroll-view class="app-refresh-scroll" direction="vertical"
+	<scroll-view ref="scrollElement" class="app-refresh-scroll" direction="vertical" :bounces="bounces"
 		:refresher-enabled="loadState !== 'loading'" refresher-default-style="none"
 		:refresher-threshold="threshold" :refresher-triggered="refreshing"
 		:lower-threshold="lowerThreshold" @refresherpulling="onPulling"
 		@refresherrefresh="onRefresh" @refresherrestore="resetPull" @refresherabort="resetPull"
-		@scrolltolower="onReachBottom">
-		<view>
+		@scroll="onScroll" @scrolltolower="onReachBottom">
+		<view ref="contentElement">
 			<slot />
+			<view v-if="canLoad">
+				<slot name="load-more" :status="footerStatus" :loadMore="loadNext" :retry="retry">
+					<app-load-more :status="footerStatus" @load-more="loadNext" @retry="retry" />
+				</slot>
+			</view>
+			<view v-if="safeAreaBottom" class="app-refresh-scroll-safe-bottom" />
 		</view>
-		<view v-if="canLoad">
-			<slot name="load-more" :status="footerStatus" :loadMore="loadNext" :retry="retry">
-				<app-load-more :status="footerStatus" @load-more="loadNext" @retry="retry" />
-			</slot>
-		</view>
-		<view v-if="safeAreaBottom" class="app-refresh-scroll-safe-bottom" />
 		<view slot="refresher" class="app-refresh-scroll-header" :style="{ height: headerHeight + 'px' }">
 			<slot v-if="phase === 'result'" name="result" :status="result">
 				<text class="app-refresh-scroll-text">{{ result === 'success' ? '刷新完成' : '刷新失败' }}</text>
@@ -40,6 +40,7 @@
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import AppLoadMore from '@/components/app-load-more/index.uvue'
 	import type { LoadMoreStatus } from '@/components/app-load-more/types'
+	import { observeElementSize, readElementRect } from '@/utils/components/measure'
 	import { haptic } from '@/utils/haptic'
 
 	type RefreshPhase = 'pulling' | 'ready' | 'loading' | 'result'
@@ -53,14 +54,22 @@
 		refreshHeaderHeight?: number
 		lowerThreshold?: number
 		safeAreaBottom?: boolean
+		bounces?: boolean
 	}>(), {
 		hasMore: true,
 		refreshThreshold: 80,
 		refreshHeaderHeight: 56,
 		lowerThreshold: 50,
-		safeAreaBottom: false
+		safeAreaBottom: false,
+		bounces: true
 	})
 
+	const emit = defineEmits<{
+		(e: 'bottom-change', atBottom: boolean): void
+	}>()
+	const scrollElement = ref<UniElement | null>(null)
+	const contentElement = ref<UniElement | null>(null)
+	const atBottom = ref(false)
 	const phase = ref<RefreshPhase>('pulling')
 	const result = ref<RefreshResult>('success')
 	const loadState = ref<LoadMoreStatus>('idle')
@@ -74,6 +83,45 @@
 	let didVibrate = false
 	let disposed = false
 	let resultTimer = 0
+	let viewportHeight = 0
+	let contentHeight = 0
+	let scrollTop = 0
+	let measurement = 0
+	let stopViewportObserver: (() => void) | null = null
+	let stopContentObserver: (() => void) | null = null
+
+	const updateBottom = () => {
+		atBottom.value = viewportHeight > 0 && contentHeight - Math.max(0, scrollTop) - viewportHeight <= 2
+	}
+
+	watch(atBottom, (value: boolean) => emit('bottom-change', value), { flush: 'sync' })
+
+	const measureBottom = async () => {
+		const id = ++measurement
+		const [viewport, content] = await Promise.all([
+			readElementRect(scrollElement.value), readElementRect(contentElement.value)
+		])
+		if (disposed || id !== measurement || viewport == null || content == null) return
+		viewportHeight = viewport.height
+		contentHeight = content.height
+		updateBottom()
+	}
+
+	const onScroll = (event: UniScrollEvent) => {
+		const { scrollTop: nextTop, scrollHeight } = event.detail
+		if (!Number.isFinite(nextTop)) return
+		scrollTop = nextTop
+		if (Number.isFinite(scrollHeight) && scrollHeight > 0) contentHeight = scrollHeight
+		updateBottom()
+	}
+
+	onMounted(() => {
+		const viewport = scrollElement.value
+		const content = contentElement.value
+		if (viewport != null) stopViewportObserver = observeElementSize(viewport, measureBottom)
+		if (content != null) stopContentObserver = observeElementSize(content, measureBottom)
+		measureBottom()
+	})
 
 	const resetPull = () => {
 		if (refreshing.value) return
@@ -119,7 +167,13 @@
 		loadState.value = 'loading'
 		try {
 			await request()
-			if (!disposed) loadState.value = 'idle'
+			if (!disposed) {
+				// 旧页的触底状态不能沿用到追加后的列表。
+				atBottom.value = false
+				loadState.value = 'idle'
+				await nextTick()
+				if (!disposed) measureBottom()
+			}
 		} catch {
 			if (!disposed) loadState.value = 'error'
 		}
@@ -136,6 +190,8 @@
 	onUnmounted(() => {
 		disposed = true
 		clearTimeout(resultTimer)
+		stopViewportObserver?.()
+		stopContentObserver?.()
 	})
 </script>
 
