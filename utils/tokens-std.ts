@@ -29,39 +29,21 @@ export const STD_RADIUS = 20
 export const STD_RADIUS_MD = 8
 export const STD_GAP_XS = 4
 
-// 主色/文本主色亮暗双值（JS 侧消费=内置 loading 不支持 CSS 变量）
-export const STD_PRIMARY = '#3b82f6'
-export const STD_PRIMARY_DARK = '#60a5fa'
-export const STD_EMPHASIS = '#000'
-export const STD_EMPHASIS_DARK = '#fff'
-export const STD_TERTIARY_COLOR = '#74787c'
-export const STD_TERTIARY_COLOR_DARK = '#b5b9bd'
-
-// 与 --std-row-divider-color 同值，供 Android RippleDrawable 使用。
-export const STD_ROW_DIVIDER_COLOR = '#ecedee'
-export const STD_ROW_DIVIDER_COLOR_DARK = '#393c3f'
-
-// 语义红亮暗双值（与 --std-danger 同值；JS 侧消费=动态转色漏斗的种子）
-export const STD_DANGER = '#ef4444'
-export const STD_DANGER_DARK = '#ff453a'
-
-// 语义绿/琥珀亮暗双值（暂无 CSS 变量对应，此二者即权威；将来建 --std-success/--std-warning 须同值成对）
-export const STD_SUCCESS = '#22c55e'
-export const STD_SUCCESS_DARK = '#4ade80'
-export const STD_WARNING = '#f59e0b'
-export const STD_WARNING_DARK = '#fbbf24'
-
-// 强调底色亮暗双值（与 --std-emphasis-bg 同值；JS 侧消费=安卓连续曲率底色层的填色）
-export const STD_EMPHASIS_BG = '#fff'
-export const STD_EMPHASIS_BG_DARK = '#242628'
-
-// 无附加着色的原生玻璃表面
+// 原生属性需要实际颜色字符串，和样式层共享同一套派生结果。
+import { lightPalette, darkPalette } from './components/color'
+export { STD_PRIMARY, STD_SUCCESS, STD_WARNING, STD_DANGER } from './components/color'
 export const STD_GLASS_TINT = 'transparent'
-
-// 分段器玻璃滑块着色亮暗双值
-export const STD_SEGMENTED_THUMB_GLASS_TINT = 'rgba(255, 255, 255, 0.42)'
-export const STD_SEGMENTED_THUMB_GLASS_TINT_DARK = 'rgba(255, 255, 255, 0.18)'
-
-// Sheet 玻璃着色亮暗双值（原生 tint-color 属性直接接收颜色字符串）
-export const STD_SHEET_GLASS_TINT = 'rgba(255, 255, 255, 0.45)'
-export const STD_SHEET_GLASS_TINT_DARK = 'transparent'
+export const STD_EMPHASIS = lightPalette.emphasisColor
+export const STD_EMPHASIS_DARK = darkPalette.emphasisColor
+export const STD_EMPHASIS_BG = lightPalette.emphasisBg
+export const STD_EMPHASIS_BG_DARK = darkPalette.emphasisBg
+export const STD_TERTIARY_COLOR = lightPalette.tertiaryColor
+export const STD_TERTIARY_COLOR_DARK = darkPalette.tertiaryColor
+export const STD_ROW_DIVIDER_COLOR = lightPalette.rowDividerColor
+export const STD_ROW_DIVIDER_COLOR_DARK = darkPalette.rowDividerColor
+export const STD_SEGMENTED_THUMB_GLASS_TINT = lightPalette.thumbGlass
+export const STD_SEGMENTED_THUMB_GLASS_TINT_DARK = darkPalette.thumbGlass
+export const STD_SHEET_GLASS_TINT = lightPalette.sheetGlass
+export const STD_SHEET_GLASS_TINT_DARK = darkPalette.sheetGlass
+export const STD_PRIMARY_DARK = darkPalette.primary
+export const STD_DANGER_DARK = darkPalette.danger

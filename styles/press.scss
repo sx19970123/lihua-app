@@ -1,3 +1,4 @@
+@import './theme-press.generated.scss';
 /*
  * 按压反馈四等级（全仓统一维护，组件/页面 style 内 @import）。
  * 用法：hover-class 驱动 + :hover-stay-time="100"，暗色按 themeStore.isDark 选 -dark 类；
@@ -7,46 +8,46 @@
 
 /* 行级（树行/列表行） */
 .app-pressed-row {
-	background-color: rgba(236, 237, 238, 0.5);
+	background-color: $press-row;
 }
 
 .app-pressed-row-dark {
-	background-color: rgba(57, 60, 63, 0.5);
+	background-color: $press-row-dark;
 }
 
 @media (prefers-color-scheme: dark) {
 	.app-pressed-row {
-		background-color: rgba(57, 60, 63, 0.5);
+		background-color: $press-row-dark;
 	}
 }
 
 /* 卡片级（整卡可按） */
 .app-pressed-block {
-	background-color: rgba(226, 227, 228, 0.5);
+	background-color: $press-block;
 }
 
 .app-pressed-block-dark {
-	background-color: rgba(80, 84, 87, 0.5);
+	background-color: $press-block-dark;
 }
 
 @media (prefers-color-scheme: dark) {
 	.app-pressed-block {
-		background-color: rgba(80, 84, 87, 0.5);
+		background-color: $press-block-dark;
 	}
 }
 
 /* 灰底内嵌级（secondary-bg 灰底上的控件：分段器段、胶囊按钮组） */
 .app-pressed-inset {
-	background-color: rgba(226, 227, 228, 0.5);
+	background-color: $press-inset;
 }
 
 .app-pressed-inset-dark {
-	background-color: rgba(57, 60, 63, 0.5);
+	background-color: $press-inset-dark;
 }
 
 @media (prefers-color-scheme: dark) {
 	.app-pressed-inset {
-		background-color: rgba(57, 60, 63, 0.5);
+		background-color: $press-inset-dark;
 	}
 }
 
@@ -67,11 +68,5 @@
 }
 
 .app-divider-block {
-	background-color: #e2e3e4;
-}
-
-@media (prefers-color-scheme: dark) {
-	.app-divider-block {
-		background-color: #505457;
-	}
+	background-color: var(--std-border-color);
 }

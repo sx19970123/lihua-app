@@ -66,7 +66,9 @@
 							<view class="lh-cap-unit" ref="powUnitEl" @touchstart="onPowTouchStart"
 								@touchmove="onPowTouchMove" @touchend="onPowTouchEnd" @touchcancel="onPowTouchCancel">
 								<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
-								<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-unit-thumb" :style="themeBg">
+								<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-unit-thumb">
+									<button class="lh-cap-thumb-button" hover-class="none" aria-label="拖动完成验证"
+										:style="themeBg"></button>
 									<app-loading v-if="powPhase === 'mining'" :size="20" :color="thumbIconColor" />
 									<app-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
 								</view>
@@ -121,7 +123,9 @@
 							<view class="lh-cap-unit" ref="dragUnitEl" @touchstart="onDragStart"
 								@touchmove="onDragMove" @touchend="onDragEnd" @touchcancel="onDragCancel">
 								<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
-								<view v-if="!showResult" class="lh-cap-unit-thumb" :style="themeBg">
+								<view v-if="!showResult" class="lh-cap-unit-thumb">
+									<button class="lh-cap-thumb-button" hover-class="none" aria-label="拖动完成验证"
+										:style="themeBg"></button>
 									<app-loading v-if="verifying" :size="20" :color="thumbIconColor" />
 									<app-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
 								</view>
@@ -449,7 +453,7 @@
 
 	.lh-cap-error-text {
 		font-size: 14px;
-		color: #f56c6c;
+		color: var(--std-danger);
 	}
 
 	/* POW */
@@ -480,11 +484,11 @@
 	}
 
 	.lh-cap-ribbon-ok {
-		background-color: #5ac725;
+		background-color: var(--std-success);
 	}
 
 	.lh-cap-ribbon-no {
-		background-color: #f56c6c;
+		background-color: var(--std-danger);
 	}
 
 	.lh-cap-ribbon-text {
@@ -635,11 +639,11 @@
 	}
 
 	.lh-cap-status-ok {
-		background-color: #5ac725;
+		background-color: var(--std-success);
 	}
 
 	.lh-cap-status-no {
-		background-color: #f56c6c;
+		background-color: var(--std-danger);
 	}
 
 	.lh-cap-status-text {
@@ -662,7 +666,7 @@
 		height: 26px;
 		border-radius: 50%;
 		background-color: var(--std-primary);
-		border: 2px solid rgba(255, 255, 255, 0.6);
+		border: 2px solid var(--std-click-dot-border);
 		justify-content: center;
 		align-items: center;
 	}
@@ -713,10 +717,28 @@
 		width: 40px;
 		height: 40px;
 		border-radius: var(--std-radius-full);
-		background-color: var(--std-primary);
 		justify-content: center;
 		align-items: center;
 	}
+
+	.lh-cap-thumb-button {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 40px;
+		height: 40px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--std-radius-full);
+		background-color: var(--std-primary);
+	}
+
+	/* #ifdef MP-WEIXIN || WEB */
+	.lh-cap-thumb-button::after {
+		border: none;
+	}
+	/* #endif */
 
 	.lh-cap-unit-thumb-icon {
 		font-size: 18px;
@@ -744,31 +766,5 @@
 		width: 100%;
 		height: 100%;
 		z-index: 10;
-	}
-
-	/* 暗色：token 引用自动适配，验证码专属色双值覆盖 */
-	@media (prefers-color-scheme: dark) {
-	.lh-cap-status-ok {
-		background-color: #306317;
-	}
-
-	.lh-cap-status-no {
-		background-color: #7e2e2f;
-	}
-
-	.lh-cap-ribbon-ok {
-		background-color: #306317;
-	}
-
-	.lh-cap-ribbon-no {
-		background-color: #7e2e2f;
-	}
-
-	/* 点选圈描边：暗色换中性灰阶且半透明 */
-	.lh-cap-click-dot {
-		border-color: rgba(74, 77, 82, 0.6);
-	}
-
-
 	}
 </style>

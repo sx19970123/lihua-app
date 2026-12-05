@@ -5,13 +5,14 @@
 </template>
 
 <script setup lang="ts">
+	import { resolveColors } from '@/utils/components/color'
 	import { useThemeStore } from '@/stores/theme'
 
 	const themeStore = useThemeStore()
 	themeStore.init()
 
 	const lightColors = ['#f1a3ae', '#f4b68d', '#f0d486', '#a9d5a1', '#95d5dc', '#a2b9e9', '#c6a8e9']
-	const darkColors = ['#793745', '#804f33', '#79632d', '#436844', '#2d6470', '#3b5382', '#63457e']
+	const darkColors = lightColors.map(color => resolveColors(color, true)!.tintBorderHover!)
 	const colors = computed(() => themeStore.isDark ? darkColors : lightColors)
 </script>
 

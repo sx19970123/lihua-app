@@ -22,7 +22,7 @@
 			<view class="label-row">
 				<text class="toggle-chip" @tap="toggleCanvas">{{ canvasLight ? '画布切回暗底' : '画布切到亮底' }}</text>
 			</view>
-			<text class="value">暗色（混底 #242628；色值固定不随画布变，切画布对照观感）</text>
+			<text class="value">暗色（混入暗色表面底色；色值固定不随画布变，切画布对照观感）</text>
 			<view class="dark-stage" :style="canvasStyle">
 				<view v-for="(r, i) in darkRows" :key="'D' + i" class="variant-row">
 					<view class="swatch" :style="r.style">
@@ -57,7 +57,7 @@
 
 <script setup lang="ts">
 import { useThemeStore } from '@/stores/theme'
-import { resolveColors, resolveSeed, generate, parseGradient } from '@/utils/components/color'
+import { darkPalette, lightPalette, resolveColors, resolveSeed, generate, parseGradient } from '@/utils/components/color'
 import { setData as setUserSetupData, goUserSetup } from '@/helpers/user-setup'
 
 const themeStore = useThemeStore()
@@ -135,7 +135,7 @@ const canvasLight = ref(false)
 const toggleCanvas = () => {
 	canvasLight.value = !canvasLight.value
 }
-const canvasStyle = computed(() : string => canvasLight.value ? 'background-color:#ffffff' : 'background-color:#242628')
+const canvasStyle = computed(() : string => 'background-color:' + (canvasLight.value ? lightPalette : darkPalette).emphasisBg)
 const lineStyle = computed(() : string => canvasLight.value ? 'color:#74787c' : 'color:#b5b9bd')
 
 const goLogin = () => {

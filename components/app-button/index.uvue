@@ -74,7 +74,7 @@
 	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { useThemeStore } from '@/stores/theme'
-	import { isTransparentTint, pickTextOn, resolveColors, resolvePressedTint } from '@/utils/components/color'
+	import { isTransparentTint, resolveColors, resolvePressedTint } from '@/utils/components/color'
 	import { resolveGlassForeground, resolveGlassOptions } from '@/utils/components/glass'
 	import {
 		STD_EMPHASIS, STD_EMPHASIS_DARK, STD_GLASS_TINT, STD_RADIUS_MD,
@@ -84,7 +84,6 @@
 	import ButtonSurface from './button-surface.uvue'
 	import type { ButtonIconSlotProps, ButtonProps, ButtonType, ButtonVariant } from './types'
 
-	const SOLID_BLACK_TEXT_MIN_LUMINANCE = 0.55
 	type VariantRule = {
 		fill: 'solid' | 'tint' | 'none'
 		border: 'solid' | 'dashed' | 'none'
@@ -141,8 +140,6 @@
 		if (['primary', 'secondary', 'neutral', 'success', 'warning', 'danger', 'error', 'processing', 'volcano', 'geekblue'].includes(key)) return ''
 		return /^(#[0-9a-f]{3,8}|[a-z]+|(?:rgba?|hsla?)\([\d.%+, /-]+\))$/i.test(value) ? value : ''
 	})
-	const solidWarning = computed(() => !resolvedGlass.value.enabled && rule.value.fill === 'solid'
-		&& color.value.trim().toLowerCase() === 'warning')
 	const glassInteractive = computed(() => resolvedGlass.value.interactive && !blocked.value)
 	const glassTint = computed(() => {
 		const tint = resolvedGlass.value.tintColor?.trim() ?? ''
@@ -151,7 +148,7 @@
 	const palette = computed(() => {
 		if (customOutlineColor.value !== '') return null
 		if (props.disabled || resolvedGlass.value.enabled || color.value === 'secondary') return null
-		const colors = resolveColors(color.value, !solidWarning.value && themeStore.isDark)
+		const colors = resolveColors(color.value, themeStore.isDark)
 		if (colors?.backgroundImage != null && !rule.value.gradient) {
 			return null
 		}
@@ -174,9 +171,8 @@
 		const fallback = themeStore.isDark ? STD_EMPHASIS_DARK : STD_EMPHASIS
 		const colors = palette.value
 		if (colors == null) return fallback
-		if (solidWarning.value) return STD_EMPHASIS_DARK
 		if (rule.value.foreground === 'on-solid') {
-			return pickTextOn(colors.base ?? '', SOLID_BLACK_TEXT_MIN_LUMINANCE) ?? colors.solidText ?? colors.text
+			return colors.solidText ?? colors.text
 		}
 		if (rule.value.foreground === 'on-tint') return colors.press ?? colors.text
 		if (rule.value.foreground === 'base') return colors.base ?? colors.text
@@ -221,23 +217,21 @@
 		const prefix = 'background-color:'
 		if (props.disabled) return prefix + 'var(--std-disabled-shallow-bg)'
 		if (colors == null) return prefix + 'var(--std-secondary-bg)'
-		const background = rule.value.fill === 'tint' ? colors.tintBg
-			: solidWarning.value ? colors.textHover : colors.base
+		const background = rule.value.fill === 'tint' ? colors.tintBg : colors.base
 		return prefix + (background ?? 'transparent')
 	})
 	const feedbackStyle = computed(() => {
 		if (glassOverlayPressable.value) {
-			return themeStore.isDark ? 'background-color:rgba(255,255,255,0.10)' : 'background-color:rgba(0,0,0,0.06)'
+			return 'background-color:var(--std-glass-press)'
 		}
 		if (blocked.value || resolvedGlass.value.enabled || rule.value.feedback === 'content') return ''
 		const prefix = 'background-color:'
 		if (gradientStyle.value !== '') return prefix + 'rgba(0,0,0,0.10)'
 		if (rule.value.feedback === 'overlay') {
-			return prefix + (themeStore.isDark ? 'rgba(57,60,63,0.5)' : 'rgba(236,237,238,0.5)')
+			return prefix + 'var(--std-row-press)'
 		}
 		const colors = palette.value
-		const background = rule.value.fill === 'tint' ? colors?.tintBgHover
-			: solidWarning.value ? colors?.text : colors?.press
+		const background = rule.value.fill === 'tint' ? colors?.tintBgHover : colors?.press
 		return prefix + (background ?? 'var(--std-secondary-active-bg)')
 	})
 	const buttonStyle = computed(() => {

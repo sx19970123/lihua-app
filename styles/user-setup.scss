@@ -109,14 +109,10 @@
 	padding: var(--std-control-pad-y) var(--std-gap-md);
 	border: 1px solid var(--std-border-color);
 	border-radius: var(--std-radius-full);
-	background-color: #ffffff;
+	background-color: var(--std-input-bg);
 }
 
-@media (prefers-color-scheme: dark) {
-	.setup-select-row {
-		background-color: #242628;
-	}
-}
+
 
 .setup-select-text {
 	flex: 1;

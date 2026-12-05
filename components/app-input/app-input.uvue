@@ -296,14 +296,10 @@ const togglePassword = () => {
 	border-radius: 2px;
 	margin-left: 2px;
 	margin-right: 2px;
-	background-color: #ecedee;
+	background-color: var(--std-secondary-bg);
 }
 
-@media (prefers-color-scheme: dark) {
-	.app-input-strength-seg {
-		background-color: #505457;
-	}
-}
+
 
 /* 填充层：lit 从左向右展开覆盖轨道 */
 .app-input-strength-fill {
@@ -323,14 +319,14 @@ const togglePassword = () => {
 
 /* 三段点亮色：红/橙/绿 */
 .app-input-strength-red {
-	background-color: #ff4d4f;
+	background-color: var(--std-danger);
 }
 
 .app-input-strength-orange {
-	background-color: #faad14;
+	background-color: var(--std-warning);
 }
 
 .app-input-strength-green {
-	background-color: #52c41a;
+	background-color: var(--std-success);
 }
 </style>

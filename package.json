@@ -7,5 +7,9 @@
     "hash-wasm": "^4.13.0",
     "pinia": "^3.0.4",
     "vue": "^3.5.45"
+  },
+  "scripts": {
+    "theme": "node scripts/theme.mjs",
+    "theme:check": "node scripts/theme.mjs --check"
   }
 }

@@ -6,25 +6,23 @@
 //   名字即角色（淡底/描边/hover/按下/文字…，各字段注释标明档位），上游组件按需取用。
 //   不设缓存——计算是十步微秒级纯函数，缓存层（建 key/查 Map/冻对象）反而是多余步骤。
 //   渐变输入仅 backgroundImage + text；禁用态不进动态色，走灰阶令牌（--std-disabled-*）。
-//   isDark 参数 = 「要哪套输出」；输入色无亮暗标记，一律按亮色锚点解读（语义名在暗色下自动换暗锚点）。
+//   isDark 参数 = 「要哪套输出」；输入色无亮暗标记，一律按亮色锚点解读。
 //   十档原始数组 generate() 是调试/测试出口，业务组件不得消费原始档位。
 //   【可自定义色组件标准】只留一个 color prop（语义名/预设名/hex/渐变串）→ 组件内 resolveColors 取槽位；
 //   禁止第二套颜色 props（hoverColor/borderColor/textColor 等）——派生是引擎的事，挑选是组件的事；
 //   中性灰组件（无主色身份）不设 color prop，一律静态灰阶令牌。
 // 纪律：动态色计算只发生在本文件（审计=查 resolveColors 调用点），组件内禁止散落色值计算。
-// 色值权威：语义种子引 utils/tokens-std 的 JS 镜像常量，本文件不私藏语义色值。
+// 组件、CSS 和原生导航共用本文件的种子与派生规则。
 
-import {
-    STD_PRIMARY,
-    STD_PRIMARY_DARK,
-    STD_SUCCESS,
-    STD_SUCCESS_DARK,
-    STD_WARNING,
-    STD_WARNING_DARK,
-    STD_DANGER,
-    STD_DANGER_DARK,
-    STD_EMPHASIS_BG_DARK
-} from '../tokens-std'
+export const STD_PRIMARY = '#3b82f6'
+export const STD_SUCCESS = '#67c23a'
+export const STD_WARNING = '#e6a23c'
+export const STD_DANGER = '#ef4444'
+
+const ink = '#000000'
+const paper = '#ffffff'
+const divider = '#ecedee'
+const darkSurface = mix(ink, divider, 15)
 
 // ===================== 类型 =====================
 
@@ -54,7 +52,7 @@ export interface ColorSet {
     text : string
     /** 第 10 档 · 彩色文字按下。推荐落位：web 端链接按下态；App 端文字按压一般走影子层，不消费 */
     textPress? : string
-    /** 实底上的自动选字（黑白取对比度较高者；渐变时 = text）。推荐落位：按钮文字/图标、solid 标签文字 */
+    /** 实底上的自动选字（优先白色，特别浅的实底用黑色）。推荐落位：按钮文字/图标、solid 标签文字 */
     solidText? : string
     /** 渐变串；存在时除 text/solidText 外其余槽位 undefined。推荐落位：渐变标签底、装饰条、特殊按钮底 */
     backgroundImage? : string
@@ -116,13 +114,13 @@ const GRADIENT_DIRECTIONS = [
 ]
 
 /** 语义种子（值/权威在 tokens-std，此处只做名字→锚点映射） */
-const SEMANTIC_SEEDS: Record<string, [string, string]> = {
-    primary: [STD_PRIMARY, STD_PRIMARY_DARK],
-    processing: [STD_PRIMARY, STD_PRIMARY_DARK],
-    success: [STD_SUCCESS, STD_SUCCESS_DARK],
-    warning: [STD_WARNING, STD_WARNING_DARK],
-    danger: [STD_DANGER, STD_DANGER_DARK],
-    error: [STD_DANGER, STD_DANGER_DARK]
+const SEMANTIC_SEEDS: Record<string, string> = {
+    primary: STD_PRIMARY,
+    processing: STD_PRIMARY,
+    success: STD_SUCCESS,
+    warning: STD_WARNING,
+    danger: STD_DANGER,
+    error: STD_DANGER
 }
 
 // ===================== HSV/RGB 互转（舍入点位对齐 FastColor，改一处即失平价） =====================
@@ -288,7 +286,7 @@ export function mix(base : string, target : string, amount : number) : string {
  * 暗色主题：同阶梯生成后按 DARK_MIX_TABLE 与底色混合，输出语义需再过暗色重映射（标准出口内部做）。
  * darkBg 仅暗色生效；非法种子返回 null。
  */
-export function generate(seed : string, theme : 'light' | 'dark' = 'light', darkBg : string = STD_EMPHASIS_BG_DARK) : string[] | null {
+export function generate(seed : string, theme : 'light' | 'dark' = 'light', darkBg : string = darkSurface) : string[] | null {
     const rgb = hexToRgb(seed)
     if (rgb === null) {
         return null
@@ -420,8 +418,8 @@ export function parseGradient(input : string) : { direction : string, from : str
     if (GRADIENT_DIRECTIONS.indexOf(direction) === -1) {
         return null
     }
-    const from = resolveSeedHex(tail.slice(0, sep), false)
-    const to = resolveSeedHex(tail.slice(sep + 1), false)
+    const from = resolveSeedHex(tail.slice(0, sep))
+    const to = resolveSeedHex(tail.slice(sep + 1))
     if (from === null || to === null) {
         return null
     }
@@ -431,21 +429,21 @@ export function parseGradient(input : string) : { direction : string, from : str
 // ===================== 种子解析 =====================
 
 /**
- * 名字/色值 → 种子 hex：语义名（按主题取锚点）→ antd 预设名 → hex 原文。未知返回 null。
+ * 名字/色值 → 种子 hex：语义名→ antd 预设名 → hex 原文。未知返回 null。
  * 公开给需要"原始种子"的场景（色阶展示、调试），渲染请走 tintColors / solidColors。
  */
-export function resolveSeed(input : string, isDark : boolean) : string | null {
-    return resolveSeedHex(input, isDark)
+export function resolveSeed(input : string, _isDark : boolean = false) : string | null {
+    return resolveSeedHex(input)
 }
 
-function resolveSeedHex(input : string, isDark : boolean) : string | null {
+function resolveSeedHex(input : string) : string | null {
     const key = input.trim().toLowerCase()
     if (key === '') {
         return null
     }
     const semantic = SEMANTIC_SEEDS[key]
     if (semantic) {
-        return isDark ? semantic[1] : semantic[0]
+        return semantic
     }
     const preset = PRESET_COLORS[key]
     if (preset) {
@@ -461,7 +459,7 @@ function resolveSeedHex(input : string, isDark : boolean) : string | null {
  * 动态色唯一出口：预设名 / 语义名 / hex / 渐变串 → 全量命名槽位对象（ColorSet）。
  * isDark 指「要哪套输出」而非「输入的标记」——输入色一律按亮色设计锚点解读：
  * - false：对白底派生整套亮色槽位；语义名取亮锚点（STD_PRIMARY 等）
- * - true：整套对暗底混底派生；语义名自动切暗锚点（STD_PRIMARY_DARK 等），hex/预设名视为亮色设计值经暗管道适配
+ * - true：整套对暗底混底派生；所有输入共用亮色种子
  * 返回 null = 未识别（灰档 'default' 亦然），消费方回落静态灰类，不抛错。
  * 纯函数无缓存：十步微秒级计算，调用方（computed）随输入/主题自动重算即可。
  */
@@ -476,8 +474,8 @@ export function resolveColors(input : string, isDark : boolean = false) : ColorS
         let from = grad.from
         let to = grad.to
         if (isDark) {
-            from = mix(STD_EMPHASIS_BG_DARK, from, GRADIENT_DARK_MIX)
-            to = mix(STD_EMPHASIS_BG_DARK, to, GRADIENT_DARK_MIX)
+            from = mix(darkSurface, from, GRADIENT_DARK_MIX)
+            to = mix(darkSurface, to, GRADIENT_DARK_MIX)
         }
         const text = pickTextBetween(from, to)
         return {
@@ -486,7 +484,7 @@ export function resolveColors(input : string, isDark : boolean = false) : ColorS
         }
     }
     // 单色路径：十档各归其位 + 实底自动选字
-    const seed = resolveSeedHex(trimmed, isDark)
+    const seed = resolveSeedHex(trimmed)
     if (seed === null) {
         return null
     }
@@ -506,6 +504,47 @@ export function resolveColors(input : string, isDark : boolean = false) : ColorS
         textHover: steps[7],
         text: steps[8],
         textPress: steps[9],
-        solidText: pickTextOn(steps[5]) ?? undefined
+        solidText: pickTextOn(steps[5], 0.55) ?? undefined
     }
 }
+
+// 中性色按用途派生。暗底、边框和文字以不同混合比例保持层次。
+function themePalette(dark : boolean) {
+    const surface = dark ? darkSurface : paper
+    const foreground = dark ? paper : ink
+    // 先反转亮色的明度，保留冷暖倾向，再按用途调整层次。
+    const neutral = (light : string, adjustment : number) => {
+        if (!dark) return light
+        const rgb = hexToRgb(light)!
+        const offset = 255 - Math.max(...rgb) - Math.min(...rgb)
+        const inverse = rgbToHex(rgb[0] + offset, rgb[1] + offset, rgb[2] + offset)
+        return mix(inverse, adjustment < 0 ? ink : paper, Math.abs(adjustment))
+    }
+    const semantic = (seed : string) => dark ? resolveColors(seed, true)!.base! : seed
+    const border = neutral('#e2e3e4', 22)
+    const row = neutral(divider, 16)
+    const alpha = (color : string, opacity : number) => {
+        const rgb = hexToRgb(color)!
+        return 'rgba(' + rgb.join(', ') + ', ' + opacity + ')'
+    }
+    return {
+        primary: semantic(STD_PRIMARY), success: semantic(STD_SUCCESS),
+        warning: semantic(STD_WARNING), danger: semantic(STD_DANGER),
+        secondaryColor: neutral('#505457', 64), secondaryBg: neutral(divider, 26),
+        secondaryActiveBg: neutral('#d8dadd', 29), tertiaryColor: neutral('#74787c', 39),
+        fourthColor: neutral('#b5b9bd', 26), emphasisColor: foreground, emphasisBg: surface,
+        borderColor: border, rowDividerColor: row, activeBg: neutral(divider, 26),
+        disabledColor: neutral('#b5b9bd', 26), disabledBorderColor: neutral('#d1d4d6', 38),
+        disabledShallowBg: neutral(divider, 26), inputBg: surface,
+        rowPress: alpha(row, 0.5), blockPress: alpha(border, 0.5),
+        insetPress: alpha(dark ? row : border, 0.5),
+        glassPress: alpha(foreground, dark ? 0.10 : 0.06),
+        thumbGlass: alpha(paper, dark ? 0.18 : 0.42),
+        sheetGlass: alpha(paper, dark ? 0 : 0.45),
+        clickDotBorder: alpha(dark ? border : paper, 0.6),
+        navBg: neutral('#f8f8f8', -95), pageBg: neutral('#f7f7f8', -95)
+    }
+}
+
+export const lightPalette = themePalette(false)
+export const darkPalette = themePalette(true)
