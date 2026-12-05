@@ -23,7 +23,12 @@ import { STD_EMPHASIS_BG, STD_EMPHASIS_BG_DARK } from '@/utils/tokens-std'
 import { onPageShow } from '@dcloudio/uni-app'
 // #endif
 
-type SheetClipStyle = { borderRadius ?: string, overflow ?: string }
+type SheetClipStyle = {
+	borderRadius ?: string
+	borderBottomLeftRadius ?: string
+	borderBottomRightRadius ?: string
+	overflow ?: string
+}
 
 export type SheetCorner = {
 	// 是否渲染底色层（安卓）
@@ -174,7 +179,7 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 				elementId : ctx.panelId,
 				radii : { top : topRadius.value, bottom : 0 },
 				curve : { fit : true },
-				clipsToBounds : true
+				clipsToBounds : !allowGlassOverflow()
 			})
 		} else if (applied) {
 			// 从原生形态切到样式表形态（如窗口拖宽变居中）：按当前形态的样式表圆角把四角原样写回。
@@ -189,13 +194,27 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 			})
 		}
 	}, { flush : 'post' })
+
+	// 标题栏允许溢出时，正文仍沿底角裁剪。
+	const mainStyle = computed<SheetClipStyle>(() => {
+		const win = ctx.win.value
+		if (!ctx.usesNative.value || !allowGlassOverflow() || win == null) return {}
+		const radii = ctx.form.value.radii(win, ctx.props)
+		const bottom = (radii?.bottom ?? 0) + 'px'
+		return { overflow : 'hidden', borderBottomLeftRadius : bottom, borderBottomRightRadius : bottom }
+	})
 	// #endif
 	return {
 		layer : computed<boolean>(() => false),
 		layerKey : computed<string>(() => ''),
 		onLayerInit : () => {},
 		headerStyle : computed<SheetClipStyle>(() => ({})),
+		// #ifdef APP-IOS
+		mainStyle,
+		// #endif
+		// #ifndef APP-IOS
 		mainStyle : computed<SheetClipStyle>(() => ({})),
+		// #endif
 		fit : () => {},
 		clear
 	}
