@@ -123,7 +123,15 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		ctx.mode = 'sheet'
 	}
 
-	const bodyCanLift = () : boolean => ctx.props.bodyScrollable === false || ctx.props.bodyAtBottom === true
+	const bodyCanLift = () : boolean => {
+		// #ifdef MP-WEIXIN
+		// 微信端的 preventDefault 无法停止原生滚动区回弹，只允许非滚动正文带动面板上提。
+		return ctx.props.bodyScrollable === false
+		// #endif
+		// #ifndef MP-WEIXIN
+		return ctx.props.bodyScrollable === false || ctx.props.bodyAtBottom === true
+		// #endif
+	}
 
 	const onTouchStart = (e : UniTouchEvent) => {
 		const peek = ctx.form.value.peek

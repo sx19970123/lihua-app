@@ -20,11 +20,18 @@
 			</app-refresh-scroll>
 		</view>
 
+		<!-- #ifdef MP-WEIXIN -->
+		<!-- 微信端保留原生滚动，用普通插槽渲染列表。 -->
+		<app-sheet v-model:visible="sheetVisible" title="消息列表" :height="0.75" :close-on-content-drag="false">
+			<app-refresh-scroll :refresh="refreshSheet" :load-more="loadSheet" :has-more="sheet.count < total">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
 		<app-sheet v-model:visible="sheetVisible" title="消息列表" :height="0.75" :close-on-content-drag="false"
 			:body-at-bottom="sheet.count >= total && sheetAtBottom">
 			<template #default="{ lift }">
 				<app-refresh-scroll :refresh="refreshSheet" :load-more="loadSheet" :has-more="sheet.count < total"
 					:bounces="sheet.count < total" @bottom-change="onSheetBottomChange">
+		<!-- #endif -->
 					<app-list-item v-for="item in sheet.count" :key="item"
 						:title="'消息 ' + item" :value="'第 ' + sheet.version + ' 批'" />
 					<template #result="{ status }">
@@ -37,10 +44,14 @@
 							<app-button v-else-if="status === 'error'" text="重试加载" variant="text" size="small" @click="retry" />
 							<app-button v-else text="更多消息" variant="text" size="small" @click="loadMore" />
 						</view>
+						<!-- #ifndef MP-WEIXIN -->
 						<view :style="{ height: lift + 'px' }" />
+						<!-- #endif -->
 					</template>
 				</app-refresh-scroll>
+			<!-- #ifndef MP-WEIXIN -->
 			</template>
+			<!-- #endif -->
 		</app-sheet>
 	</view>
 </template>
@@ -65,7 +76,9 @@
 	const failRefresh = ref(false)
 	const failLoad = ref(false)
 	const sheetVisible = ref(false)
+	// #ifndef MP-WEIXIN
 	const sheetAtBottom = ref(false)
+	// #endif
 
 	const waitForRequest = (): Promise<void> => new Promise<void>((resolve) => {
 		setTimeout(() => resolve(), 700)
@@ -92,9 +105,11 @@
 	}
 	const refreshSheet = (): Promise<void> => refreshList(sheet, false)
 	const loadSheet = (): Promise<void> => loadList(sheet, false)
+	// #ifndef MP-WEIXIN
 	const onSheetBottomChange = (atBottom: boolean) => {
 		sheetAtBottom.value = atBottom
 	}
+	// #endif
 	const openSheet = () => {
 		sheetVisible.value = true
 	}
@@ -131,4 +146,5 @@
 		font-size: var(--std-text-sm);
 		color: var(--std-secondary-color);
 	}
+
 </style>

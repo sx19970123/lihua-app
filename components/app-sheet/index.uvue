@@ -5,10 +5,9 @@
 			@click="onMaskClick" />
 		<!-- 面板元素引用：小程序模板不带 ref，位移走 :style 载体；App 用模板 ref，Web 按 id 取 -->
 		<!-- #ifdef MP-WEIXIN -->
-		<!-- 小程序：面板内的触摸移动在面板根就地拦下（catch），页面不跟着滚、外层滚动条不出现；面板自身的手势照常在这里处理。
-			 子级 scroll-view 自己接管内部滚动，不受影响 -->
+		<!-- 小程序：面板根监听拖动，保留内部 scroll-view 的默认滚动手势。 -->
 		<view :id="panelId" class="app-sheet-panel" :class="surfacePanelCls" :style="panelStyle"
-			@touchstart="onTouchStart" @touchmove.stop="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
 		<!-- #ifdef APP-ANDROID -->
@@ -687,6 +686,19 @@
 	.app-sheet-content-fill {
 		flex: 1;
 	}
+
+	/* #ifdef MP-WEIXIN */
+	.app-sheet-main,
+	.app-sheet-content-fill {
+		min-height: 0;
+	}
+
+	/* 微信会在作用域插槽外加一层 view，让单一正文容器也能承接剩余高度。 */
+	.app-sheet-content-fill > view:only-child {
+		flex: 1;
+		min-height: 0;
+	}
+	/* #endif */
 
 	.app-sheet-content-natural {
 		flex-shrink: 0;
