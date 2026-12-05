@@ -17,15 +17,16 @@
 						</slot>
 					</scroll-view>
 					<view class="app-modal-footer app-glass-overflow">
-						<slot name="footer" :confirm="confirm" :cancel="cancel" :confirmLoading="confirmLoading"
+						<slot name="footer" :confirm="confirm" :cancel="cancel" :confirmLoading="displayConfirmLoading"
 							:confirmVariant="confirmVariant">
 							<view class="app-modal-actions app-glass-overflow" :class="actionsClass">
 								<view v-for="(action, index) in actions" :key="action" class="app-modal-action app-glass-overflow"
 									:class="[actionWidthClass, index === 0 ? '' : actionGapClass]">
 									<app-button v-if="action === 'confirm'" :text="confirmText" :color="confirmVariant"
-										:glass="confirmGlass" :loading="confirmLoading" :disabled="!entered" round block @click="confirm" />
+										:glass="confirmGlass" :loading="displayConfirmLoading"
+										:disabled="!entered && !displayConfirmLoading" round block @click="confirm" />
 									<app-button v-else :text="cancelText" type="default" :glass="cancelGlass"
-										:disabled="confirmLoading || !entered" round block @click="cancel" />
+										:disabled="displayConfirmLoading || !entered" round block @click="cancel" />
 								</view>
 							</view>
 						</slot>
@@ -69,11 +70,12 @@
 	const theme = useThemeStore()
 	theme.init()
 	const transitionMs = 180
-	const screenGutter = 12
+	const screenGutter = 24
 	const verticalGutter = 24
 	const rendered = ref(false)
 	const panelPhase = ref<'hidden' | 'entered' | 'leaving'>('hidden')
 	const entered = computed(() => panelPhase.value === 'entered')
+	const displayConfirmLoading = ref(false)
 	const layer = ref(1001)
 	let timer: ReturnType<typeof setTimeout> | null = null
 	let animationRevision = 0
@@ -95,17 +97,55 @@
 	const actionGapClass = computed(() => props.buttonLayout === 'vertical' ? 'app-modal-action-below' : 'app-modal-action-beside')
 
 	const formFactor = useFormFactor()
-	const safeInsets = computed(() => {
+	const page = getCurrentInstance()?.proxy?.$page as UniPage | null | undefined
+	const windowInfo = computed(() => {
 		void formFactor.events.value
-		return uni.getWindowInfo().safeAreaInsets
+		void rendered.value
+		return uni.getWindowInfo()
+	})
+	const verticalLayout = computed(() => {
+		const win = windowInfo.value
+		const screenHeight = win.screenHeight
+		let origin = win.windowTop ?? 0
+		let height = formFactor.height.value
+		let topBar = 0
+		let bottomBar = 0
+		let safeBottom = win.safeAreaInsets?.bottom ?? 0
+		// #ifdef APP
+		const body = page?.pageBody
+		origin = body?.top ?? origin
+		if (body != null && body.height > 0) height = body.height as number
+		safeBottom = page?.safeAreaInsets.bottom ?? safeBottom
+		// #endif
+		// #ifdef WEB
+		topBar = origin
+		bottomBar = win.windowBottom ?? 0
+		origin = 0
+		height += topBar + bottomBar
+		// #endif
+		const top = Math.max(topBar, (win.safeAreaInsets?.top ?? 0) - origin) + verticalGutter
+		const outsideBottom = Math.max(0, screenHeight - origin - height)
+		const bottom = Math.max(bottomBar, safeBottom - outsideBottom) + verticalGutter
+		const available = height - top - bottom
+		if (available <= 0) return { top, bottom, maxHeight: 0 }
+		// fixed 的原点可能在原生导航栏下方。先换算屏幕中点，再在页面可用范围内居中。
+		const center = screenHeight > 0 ? screenHeight / 2 - origin : height / 2
+		const offset = center - (top + available / 2)
+		const shift = Math.max(-available / 4, Math.min(offset, available / 4))
+		return {
+			top: top + 2 * Math.max(0, shift),
+			bottom: bottom + 2 * Math.max(0, -shift),
+			maxHeight: available - 2 * Math.abs(shift)
+		}
 	})
 	const layerStyle = computed(() => {
-		const { left = 0, right = 0, bottom = 0 } = safeInsets.value ?? {}
+		const { left = 0, right = 0 } = windowInfo.value.safeAreaInsets ?? {}
+		const vertical = verticalLayout.value
 		return 'z-index:' + layer.value + ';padding-left:' + (left + screenGutter) + 'px;padding-right:' + (right + screenGutter)
-			+ 'px;padding-top:' + verticalGutter + 'px;padding-bottom:' + (bottom + verticalGutter) + 'px'
+			+ 'px;padding-top:' + vertical.top + 'px;padding-bottom:' + vertical.bottom + 'px'
 	})
 	const panelStyle = computed(() => {
-		const insets = safeInsets.value
+		const insets = windowInfo.value.safeAreaInsets
 		const windowWidth = formFactor.width.value
 		const defaultWidth = windowWidth > 0 && windowWidth < WIDE_MIN ? 350 : 320
 		const requestedWidth = props.width
@@ -114,7 +154,7 @@
 			: defaultWidth
 		const available = windowWidth - (insets?.left ?? 0) - (insets?.right ?? 0) - 2 * screenGutter
 		const width = windowWidth > 0 ? Math.max(0, Math.min(target, available)) : target
-		const availableHeight = formFactor.height.value - (insets?.bottom ?? 0) - 2 * verticalGutter
+		const availableHeight = verticalLayout.value.maxHeight
 		const maxHeightStyle = availableHeight > 0 ? ';max-height:' + availableHeight + 'px' : ''
 		return 'width:' + width + 'px' + maxHeightStyle
 	})
@@ -128,6 +168,7 @@
 	function finishClose() {
 		panelPhase.value = 'hidden'
 		rendered.value = false
+		displayConfirmLoading.value = false
 		emit('closed')
 	}
 
@@ -149,9 +190,15 @@
 		!props.visible || !entered.value || props.confirmLoading ? 'block' : props.backBehavior,
 	cancel, 1001)
 
+	// 关闭与清除 loading 可能在同一次更新里发生，退出期间保留按钮最后的可见状态。
+	watch(() => props.confirmLoading, (loading: boolean) => {
+		if (props.visible) displayConfirmLoading.value = loading
+	})
+
 	watch(() => props.visible, (visible: boolean) => {
 		cancelAnimation()
 		if (visible) {
+			displayConfirmLoading.value = props.confirmLoading
 			if (!rendered.value) layer.value = nextModalLayer()
 			panelPhase.value = 'hidden'
 			rendered.value = true
@@ -198,11 +245,11 @@
 		min-height: 0;
 		flex-shrink: 1;
 		opacity: 0;
-		transform: scale(0.96);
+		transform: scale(1.12);
 	}
 
 	.app-modal-panel-entered {
-		animation: app-modal-enter 180ms ease-out forwards;
+		animation: app-modal-enter 200ms ease-out forwards;
 	}
 
 	.app-modal-panel-leaving {
@@ -210,7 +257,7 @@
 	}
 
 	@keyframes app-modal-enter {
-		from { opacity: 0; transform: scale(0.96); }
+		from { opacity: 0; transform: scale(1.12); }
 		to { opacity: 1; transform: scale(1); }
 	}
 
@@ -222,7 +269,7 @@
 	.app-modal-content {
 		min-height: 0;
 		flex-shrink: 1;
-		padding: var(--std-card-pad-y) var(--std-card-pad-x);
+		padding: var(--std-gap-xl);
 	}
 
 	.app-modal-heading { flex-shrink: 0; }
@@ -245,7 +292,7 @@
 		text-align: left;
 		font-size: var(--std-text-base);
 		line-height: var(--std-leading-base);
-		color: var(--std-emphasis-color);
+		color: var(--std-secondary-color);
 	}
 
 	.app-modal-footer { flex-shrink: 0; margin-top: var(--std-gap-lg); }

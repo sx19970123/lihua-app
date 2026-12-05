@@ -77,7 +77,7 @@
 	onMounted(() => {
 		if (page != null) unregister = registerModalHost(page, { enqueue, cancel })
 	})
-	onPageHide(cancelAll)
+	// 页面隐藏时保留当前请求和队列；页面真正卸载时再取消。
 	onUnmounted(() => {
 		unregister?.()
 		cancelAll()
