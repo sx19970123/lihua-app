@@ -72,13 +72,9 @@ public class MaskOverlay {
         MaskOverlay.strips.removeAll()
     }
 
-    // 视图操作统一回主线程
+    // 统一入队，避免主线程上的摘除操作越过已排队的挂载操作。
     private static func onMain(_ block: @escaping () -> Void) {
-        if Thread.isMainThread {
-            block()
-        } else {
-            DispatchQueue.main.async(execute: block)
-        }
+        DispatchQueue.main.async(execute: block)
     }
 }
 

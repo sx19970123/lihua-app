@@ -118,7 +118,7 @@
 		}
 	})
 
-	onUnmounted(() => {
+	onBeforeUnmount(() => {
 		ctx.motion.cancelTween()
 		if (ctx.hideTimer != null) {
 			clearTimeout(ctx.hideTimer)
