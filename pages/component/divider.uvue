@@ -1,0 +1,100 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="分割线 Divider" desc="区分内容区域，支持方向、线型、插槽与紧凑布局" badge="基础" />
+
+		<app-card class="demo-card" title="交互预览">
+			<view class="demo-stage demo-stage-stretch">
+				<view :class="playVertical ? 'divider-inline' : ''">
+					<text class="demo-body-text">{{ playVertical ? '编辑' : '上方内容' }}</text>
+					<app-divider v-if="playContent && !playVertical" :type="lineType" :position="contentPosition"
+						:hairline="playHairline" :no-margin="playNoMargin">
+						<text class="demo-label">分割线</text>
+					</app-divider>
+					<app-divider v-else :type="lineType" :vertical="playVertical"
+						:hairline="playHairline" :no-margin="playNoMargin" />
+					<text class="demo-body-text">{{ playVertical ? '分享' : '下方内容' }}</text>
+				</view>
+			</view>
+
+			<view class="demo-controls">
+				<view class="demo-prop-group demo-prop-group-first">
+					<text class="demo-prop-label">线型（type）</text>
+					<app-segmented v-model="playType" :options="typeOptions" size="small" />
+				</view>
+				<view v-if="!playVertical && playContent" class="demo-prop-group">
+					<text class="demo-prop-label">内容位置（position）</text>
+					<app-segmented v-model="playPosition" :options="positionOptions" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<app-space wrap gap="md">
+						<app-space-item><app-checkbox v-model:checked="playVertical" label="竖线" /></app-space-item>
+						<app-space-item v-if="!playVertical"><app-checkbox v-model:checked="playContent" label="插槽内容" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="playHairline" label="细线" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="playNoMargin" label="无边距" /></app-space-item>
+					</app-space>
+				</view>
+			</view>
+		</app-card>
+
+		<app-card class="demo-card" title="自定义样式">
+			<app-divider position="left" :hairline="false" root-style="border-color: var(--std-primary)">
+				<text class="app-t-sm app-c-primary">主色分割线</text>
+			</app-divider>
+			<view class="divider-inline">
+				<text class="demo-body-text">预览</text>
+				<app-divider vertical type="dashed" :hairline="false" root-style="height: 24px; border-color: var(--std-primary)" />
+				<text class="demo-body-text">详情</text>
+			</view>
+		</app-card>
+
+		<app-list title="行分割线">
+			<app-list-item title="列表首行" :divider="false" />
+			<app-list-item title="图标后缩进" icon="star" />
+			<app-list-item title="自定义左端缩进" :divider-inset="0" />
+		</app-list>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import AppDivider from '@/components/app-divider/app-divider.uvue'
+	import AppList from '@/components/app-list/app-list.uvue'
+	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import DemoHeader from './demo-header.uvue'
+
+	const playType = ref<string>('solid')
+	const playPosition = ref<string>('center')
+	const playVertical = ref(false)
+	const playContent = ref(true)
+	const playHairline = ref(true)
+	const playNoMargin = ref(false)
+
+	const typeOptions = [
+		{ label: '实线', value: 'solid' },
+		{ label: '虚线', value: 'dashed' },
+		{ label: '点线', value: 'dotted' }
+	]
+	const positionOptions = [
+		{ label: '左侧', value: 'left' },
+		{ label: '居中', value: 'center' },
+		{ label: '右侧', value: 'right' }
+	]
+
+	const lineType = computed(() => playType.value as 'solid' | 'dashed' | 'dotted')
+	const contentPosition = computed(() => playPosition.value as 'left' | 'center' | 'right')
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import '@/styles/typography.scss';
+	@import './demo-common.scss';
+
+	.divider-inline {
+		flex-direction: row;
+		align-items: center;
+	}
+</style>

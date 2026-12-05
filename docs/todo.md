@@ -6,7 +6,7 @@
 
 ## 组件：手搓（官方没有现成的）
 
-- [ ] 分割线 — 拟名 `app-divider`，sard `divider`
+- [x] 分割线 — `app-divider`
 - [ ] 头像 — 拟名 `app-avatar`，sard `avatar`、`avatar-group`
 - [ ] 空状态 — 拟名 `app-empty`，sard `empty`
 - [ ] 进度条 — 拟名 `app-progress`，sard `progress-bar`（条形）、`progress-circle`（环形）

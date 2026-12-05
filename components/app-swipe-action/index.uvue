@@ -2,7 +2,7 @@
 	<view class="app-swipe-action" :class="removing ? 'app-swipe-action-removing' : ''"
 		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- 行底分隔线（消费方内层行须 :divider="false"） -->
-		<view v-if="divider" class="app-swipe-line app-divider-row" />
+		<app-divider v-if="divider" class="app-swipe-line" no-margin :hairline="false" />
 		<!-- 裁切层（上探 1px 的按钮容器）：裁掉初始藏行外的按钮组，并盖住上一行底线 -->
 		<view class="app-swipe-clip">
 			<!-- 色块（恒宽叠塔）：宽=自身+靠内容侧全部，初始整体藏行外；DOM 顺序=层序 -->
@@ -104,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+	import AppDivider from '@/components/app-divider/app-divider.uvue'
 	// 侧滑操作（双侧恒宽叠塔）：actions 按 side 分左右组，彩带宽=自身+靠内容侧全部，初始藏行外；
 	// 展开做进入位移，松手弹簧/惯性落位；confirm 型点击先进确认态再点执行；loading 冻结现场并在钮上转圈。
 	// 平台分叉（第 3 级，因 MP 端 v-for 元素 ref 无 .style、无同步量测）：状态机单份，模板按钮组/内容层按平台各一份（只差元素 ref），
@@ -381,7 +382,7 @@
 		overflow: hidden;
 	}
 
-	/* 行底分隔线：颜色来自分隔线类 */
+	/* 分割线贴住行底。 */
 	.app-swipe-line {
 		position: absolute;
 		bottom: 0;

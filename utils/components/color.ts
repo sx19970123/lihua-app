@@ -522,7 +522,7 @@ function themePalette(dark : boolean) {
     }
     const semantic = (seed : string) => dark ? resolveColors(seed, true)!.base! : seed
     const border = neutral('#e2e3e4', 22)
-    const row = neutral(divider, 16)
+    const rowRipple = neutral(divider, 16)
     const alpha = (color : string, opacity : number) => {
         const rgb = hexToRgb(color)!
         return 'rgba(' + rgb.join(', ') + ', ' + opacity + ')'
@@ -533,11 +533,12 @@ function themePalette(dark : boolean) {
         secondaryColor: neutral('#505457', 64), secondaryBg: neutral(divider, 26),
         secondaryActiveBg: neutral('#d8dadd', 29), tertiaryColor: neutral('#74787c', 39),
         fourthColor: neutral('#b5b9bd', 26), emphasisColor: foreground, emphasisBg: surface,
-        borderColor: border, rowDividerColor: row, activeBg: neutral(divider, 26),
+        borderColor: border, rowDividerColor: alpha(foreground, dark ? 0.09 : 0.07),
+        rowRippleColor: rowRipple, activeBg: neutral(divider, 26),
         disabledColor: neutral('#b5b9bd', 26), disabledBorderColor: neutral('#d1d4d6', 38),
         disabledShallowBg: neutral(divider, 26), inputBg: surface,
-        rowPress: alpha(row, 0.5), blockPress: alpha(border, 0.5),
-        insetPress: alpha(dark ? row : border, 0.5),
+        rowPress: alpha(rowRipple, 0.5), blockPress: alpha(border, 0.5),
+        insetPress: alpha(dark ? rowRipple : border, 0.5),
         glassPress: alpha(foreground, dark ? 0.10 : 0.06),
         thumbGlass: alpha(paper, dark ? 0.18 : 0.42),
         sheetGlass: alpha(paper, dark ? 0 : 0.45),

@@ -6,8 +6,8 @@
 		<view v-if="hover" ref="nativeRippleEl" class="app-list-item-native-ripple" />
 		<app-ripple :waves="rippleWaves" solid />
 		<!-- #endif -->
-		<view v-if="divider" class="app-list-item-line app-divider-row"
-			:style="icon || slots.icon ? iconLineStyle : lineStyle" />
+		<app-divider v-if="divider" class="app-list-item-line" no-margin :hairline="false"
+			:root-style="icon || slots.icon ? iconLineStyle : lineStyle" />
 		<view v-if="icon || slots.icon" class="app-list-item-icon">
 			<slot name="icon">
 				<app-icon v-if="(icon ?? '') !== ''" class="app-list-item-icon-glyph" :name="icon" />
@@ -30,12 +30,13 @@
 </template>
 
 <script setup lang="ts">
+	import AppDivider from '@/components/app-divider/app-divider.uvue'
 	import AppIcon from '@/components/app-icon/index.uvue'
 	// #ifdef APP-ANDROID
 	import AppRipple from '@/components/app-ripple/index.uvue'
 	import { useRipple } from '@/utils/components/ripple'
 	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
-	import { STD_ROW_DIVIDER_COLOR, STD_ROW_DIVIDER_COLOR_DARK } from '@/utils/tokens-std'
+	import { STD_ROW_RIPPLE_COLOR, STD_ROW_RIPPLE_COLOR_DARK } from '@/utils/tokens-std'
 	// #endif
 	// 通用列表行：icon/title/value/arrow 四槽 + 同名插槽覆盖；分隔线默认开，首行由消费方显式 :divider="false"；按压走 press.scss 行级类
 
@@ -120,9 +121,9 @@
 		pressY = t.screenY
 		// #ifdef APP-ANDROID
 		const element = nativeRippleEl.value
-		const color = themeStore.isDark ? STD_ROW_DIVIDER_COLOR_DARK : STD_ROW_DIVIDER_COLOR
+		const color = themeStore.isDark ? STD_ROW_RIPPLE_COLOR_DARK : STD_ROW_RIPPLE_COLOR
 		if (!drawable.start(t, element, color)) {
-			ripple.start(t, rowEl.value, 'var(--std-row-divider-color)')
+			ripple.start(t, rowEl.value, color)
 		}
 		// #endif
 	}

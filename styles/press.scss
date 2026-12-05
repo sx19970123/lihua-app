@@ -61,12 +61,3 @@
 .app-pressed-none {
 	background-color: transparent;
 }
-
-/* 静态分隔线沿用原有色值。 */
-.app-divider-row {
-	background-color: var(--std-row-divider-color);
-}
-
-.app-divider-block {
-	background-color: var(--std-border-color);
-}

@@ -53,6 +53,7 @@
 			items: [
 				{ name: 'app-icon', label: '图标', icon: 'search', url: '/pages/component/icon' },
 				{ name: 'app-space', label: '间距布局', icon: 'grid', url: '/pages/component/space' },
+				{ name: 'app-divider', label: '分割线', icon: 'list', url: '/pages/component/divider' },
 				{ name: 'app-card', label: '卡片', icon: 'image', url: '/pages/component/card' },
 				{ name: 'app-resize-transition', label: '高度过渡', icon: 'chevron-down', url: '/pages/component/resize-transition' },
 				{ name: 'app-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading' }

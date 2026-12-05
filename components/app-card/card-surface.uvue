@@ -30,7 +30,7 @@
 <script setup lang="ts">
 	// #ifdef APP-ANDROID
 	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
-	import { STD_RADIUS, STD_ROW_DIVIDER_COLOR, STD_ROW_DIVIDER_COLOR_DARK } from '@/utils/tokens-std'
+	import { STD_RADIUS, STD_ROW_RIPPLE_COLOR, STD_ROW_RIPPLE_COLOR_DARK } from '@/utils/tokens-std'
 	// #endif
 
 	const props = defineProps<{
@@ -48,7 +48,7 @@
 			drawable.release()
 			return
 		}
-		const color = props.hoverClassName === 'app-pressed-block-dark' ? STD_ROW_DIVIDER_COLOR_DARK : STD_ROW_DIVIDER_COLOR
+		const color = props.hoverClassName === 'app-pressed-block-dark' ? STD_ROW_RIPPLE_COLOR_DARK : STD_ROW_RIPPLE_COLOR
 		drawable.start(event.touches[0], rippleEl.value, color, STD_RADIUS)
 	}
 	watch(() => props.hoverClassName, () => drawable.release())

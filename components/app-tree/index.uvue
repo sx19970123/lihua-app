@@ -30,8 +30,7 @@
 					<app-loading v-if="loading && state.item.key === loadingKey" class="app-tree-loading" />
 					<app-icon v-else-if="state.item.key === current" class="app-tree-check"
 						name="check" />
-					<!-- 行底分隔线：颜色来自分隔线类；显隐烘焙 state.showLine -->
-					<view v-show="state.showLine" class="app-tree-line app-divider-row" />
+					<app-divider v-show="state.showLine" class="app-tree-line" no-margin :hairline="false" />
 				</view>
 			</view>
 			<view v-show="visibleCount === 0" class="app-tree-empty"><text class="app-tree-empty-text">无匹配数据</text></view>
@@ -40,9 +39,10 @@
 </template>
 
 <script setup lang="ts">
+	import AppDivider from '@/components/app-divider/app-divider.uvue'
 	// #ifdef APP-ANDROID
 	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
-	import { STD_ROW_DIVIDER_COLOR, STD_ROW_DIVIDER_COLOR_DARK, STD_RADIUS_MD } from '@/utils/tokens-std'
+	import { STD_ROW_RIPPLE_COLOR, STD_ROW_RIPPLE_COLOR_DARK, STD_RADIUS_MD } from '@/utils/tokens-std'
 	// #endif
 	import AppIcon from '@/components/app-icon/index.uvue'
 	// 通用树形组件：面板+可选筛选框+层级缩进+展开收起+单选（行尾对勾）+宽松过滤。
@@ -139,7 +139,7 @@
 			return
 		}
 		drawable.start(event.touches[0], uni.getElementById(drawable.layerId(key)),
-			themeStore.isDark ? STD_ROW_DIVIDER_COLOR_DARK : STD_ROW_DIVIDER_COLOR, STD_RADIUS_MD)
+			themeStore.isDark ? STD_ROW_RIPPLE_COLOR_DARK : STD_ROW_RIPPLE_COLOR, STD_RADIUS_MD)
 		// #endif
 	}
 	function moveRowRipple(event: UniTouchEvent) {
@@ -285,7 +285,7 @@
 		margin-top: 0;
 	}
 
-	/* 分隔线挂行底：左端 40=箭头槽右缘+2，右端 8；颜色来自分隔线类 */
+	/* 行底分隔线从箭头槽右端开始。 */
 	.app-tree-line {
 		position: absolute;
 		left: 40px;
