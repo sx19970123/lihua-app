@@ -75,6 +75,18 @@
 			</app-space>
 		</app-card>
 
+		<app-card class="demo-card" title="渐变文字颜色边界">
+			<app-space wrap gap="md" align="center">
+				<app-space-item><app-button text="深蓝紫" color="linear-gradient(to right, #1677ff, #722ed1)" round /></app-space-item>
+				<app-space-item><app-button text="预览蓝紫" color="linear-gradient(to right, #3b82f6, #8b5cf6)" round /></app-space-item>
+				<app-space-item><app-button text="浅蓝紫" color="linear-gradient(to right, #6097f7, #a07cf7)" round /></app-space-item>
+				<app-space-item><app-button text="边界 A" color="linear-gradient(to right, #6198f7, #a17df7)" round /></app-space-item>
+				<app-space-item><app-button text="边界 B" color="linear-gradient(to right, #6299f7, #a27ef7)" round /></app-space-item>
+				<app-space-item><app-button text="边界 C" color="linear-gradient(to right, #639af7, #a37ff7)" round /></app-space-item>
+				<app-space-item><app-button text="淡蓝紫" color="linear-gradient(to right, #bfdbfe, #ddd6fe)" round /></app-space-item>
+			</app-space>
+		</app-card>
+
 		<app-card class="demo-card" title="尺寸、圆角与自定义图标槽">
 			<app-space direction="vertical" gap="md" align="stretch">
 				<app-space-item>

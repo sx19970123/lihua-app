@@ -375,9 +375,9 @@ export function pickTextOnTint(tint : string, backdrop : string, renderedBackgro
     return pickTextOn(mix(backdrop, parsed.color, parsed.alpha * 100), blackMinLuminance)
 }
 
-/**
- * 渐变选字：以「对两端都可读」为准——分别算黑白对两端的最小对比度，取更稳的一方。
- */
+const GRADIENT_WHITE_CONTRAST_BIAS = 3
+
+/** 比较渐变两端的最低对比度，对白字给予适度优先。 */
 function pickTextBetween(from : string, to : string) : '#ffffff' | '#000000' {
     const fromRgb = hexToRgb(from)
     const toRgb = hexToRgb(to)
@@ -386,7 +386,7 @@ function pickTextBetween(from : string, to : string) : '#ffffff' | '#000000' {
     const toLum = luminance(toRgb)
     const onWhite = Math.min(contrast(1, fromLum), contrast(1, toLum))
     const onBlack = Math.min(contrast(0, fromLum), contrast(0, toLum))
-    return onWhite >= onBlack ? '#ffffff' : '#000000'
+    return onWhite * GRADIENT_WHITE_CONTRAST_BIAS >= onBlack ? '#ffffff' : '#000000'
 }
 
 // ===================== 渐变 =====================
