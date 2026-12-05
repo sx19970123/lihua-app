@@ -1,0 +1,28 @@
+<template>
+	<view class="safe-top">
+		<page-refresh-demo title="无导航栏" :refresh-count="refreshCount" :refreshing="refreshing" show-back />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import PageRefreshDemo from '@/laboratory/page-refresh/index.uvue'
+
+	const refreshCount = ref(0)
+	const refreshing = ref(false)
+	let refreshTimer = 0
+
+	onPullDownRefresh(() => {
+		if (refreshTimer != 0) return
+		refreshing.value = true
+		refreshTimer = setTimeout(() => {
+			refreshTimer = 0
+			refreshCount.value += 1
+			refreshing.value = false
+			uni.stopPullDownRefresh()
+		}, 2000)
+	})
+
+	onUnload(() => {
+		clearTimeout(refreshTimer)
+	})
+</script>

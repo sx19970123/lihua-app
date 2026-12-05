@@ -1,0 +1,123 @@
+<template>
+	<view class="page-padding demo-page refresh-demo-page">
+		<demo-header title="局部下拉刷新"
+			desc="在列表顶部下拉刷新，接近底部自动加载。失败时可在页脚重试。" badge="反馈" />
+
+		<app-card class="demo-card" title="交互预览" :extra="'已显示 ' + preview.count + ' 条'">
+			<view class="demo-prop-group demo-prop-group-first">
+				<app-checkbox v-model:checked="failRefresh" label="模拟刷新失败" />
+				<app-checkbox v-model:checked="failLoad" label="模拟下次加载失败" />
+			</view>
+			<app-button class="demo-mt-sm" text="打开列表 Sheet" size="small" @click="openSheet" />
+		</app-card>
+
+		<view class="refresh-demo-viewport">
+			<app-refresh-scroll :refresh="refreshPreview" :load-more="loadPreview" :has-more="preview.count < total">
+				<app-list inlaid>
+					<app-list-item v-for="item in preview.count" :key="item"
+						:title="'列表项 ' + item" :value="'第 ' + preview.version + ' 批'" />
+				</app-list>
+			</app-refresh-scroll>
+		</view>
+
+		<app-sheet v-model:visible="sheetVisible" title="消息列表" :height="0.75" :close-on-content-drag="false">
+			<template #default="{ lift }">
+				<app-refresh-scroll :refresh="refreshSheet" :load-more="loadSheet" :has-more="sheet.count < total">
+					<app-list-item v-for="item in sheet.count" :key="item"
+						:title="'消息 ' + item" :value="'第 ' + sheet.version + ' 批'" />
+					<view :style="{ height: lift + 'px' }" />
+
+					<template #result="{ status }">
+						<text class="demo-hint">{{ status === 'success' ? '消息已更新' : '消息更新失败' }}</text>
+					</template>
+					<template #load-more="{ status, loadMore, retry }">
+						<view class="sheet-demo-footer">
+							<app-loading v-if="status === 'loading'" :size="16" />
+							<text v-else-if="status === 'complete'" class="demo-hint">全部消息已显示</text>
+							<app-button v-else-if="status === 'error'" text="重试加载" variant="text" size="small" @click="retry" />
+							<app-button v-else text="更多消息" variant="text" size="small" @click="loadMore" />
+						</view>
+					</template>
+				</app-refresh-scroll>
+			</template>
+		</app-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import AppList from '@/components/app-list/app-list.uvue'
+	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+	import AppLoading from '@/components/app-loading/index.uvue'
+	import AppRefreshScroll from '@/components/app-refresh-scroll/index.uvue'
+	import AppSheet from '@/components/app-sheet/index.uvue'
+	import DemoHeader from './demo-header.uvue'
+
+	type DemoList = { count: number, version: number }
+
+	const pageSize = 14
+	const total = 42
+	const preview = reactive<DemoList>({ count: pageSize, version: 1 })
+	const sheet = reactive<DemoList>({ count: pageSize, version: 1 })
+	const failRefresh = ref(false)
+	const failLoad = ref(false)
+	const sheetVisible = ref(false)
+
+	const waitForRequest = (): Promise<void> => new Promise<void>((resolve) => {
+		setTimeout(() => resolve(), 700)
+	})
+
+	const refreshList = async (list: DemoList, shouldFail: boolean): Promise<void> => {
+		await waitForRequest()
+		if (shouldFail) throw new Error('刷新失败')
+		list.count = pageSize
+		list.version += 1
+	}
+
+	const loadList = async (list: DemoList, shouldFail: boolean): Promise<void> => {
+		await waitForRequest()
+		if (shouldFail) throw new Error('加载失败')
+		list.count = Math.min(total, list.count + pageSize)
+	}
+
+	const refreshPreview = (): Promise<void> => refreshList(preview, failRefresh.value)
+	const loadPreview = (): Promise<void> => {
+		const shouldFail = failLoad.value
+		failLoad.value = false
+		return loadList(preview, shouldFail)
+	}
+	const refreshSheet = (): Promise<void> => refreshList(sheet, false)
+	const loadSheet = (): Promise<void> => loadList(sheet, false)
+	const openSheet = () => {
+		sheetVisible.value = true
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+
+	.refresh-demo-page {
+		flex: 1;
+		min-height: 0;
+		padding-bottom: var(--std-gap-md);
+	}
+
+	.refresh-demo-viewport {
+		flex: 1;
+		min-height: 0;
+		margin-top: var(--std-gap-md);
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--std-border-color);
+		border-radius: var(--std-radius-md);
+		overflow: hidden;
+	}
+
+	.sheet-demo-footer {
+		align-items: center;
+		justify-content: center;
+	}
+</style>

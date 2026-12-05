@@ -1,0 +1,24 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="下拉刷新与加载更多" />
+		<app-list class="demo-section">
+			<app-list-item title="局部" arrow hover @click="openDemo('/pages/component/refresh-scroll-local')" />
+			<app-list-item title="整页" :divider="false" arrow hover
+				@click="openDemo('/pages/component/refresh-scroll-full')" />
+		</app-list>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppList from '@/components/app-list/app-list.uvue'
+	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+	import DemoHeader from './demo-header.uvue'
+
+	const openDemo = (url: string) => {
+		uni.navigateTo({ url })
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import './demo-common.scss';
+</style>

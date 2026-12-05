@@ -1,0 +1,31 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header :title="title" desc="滚到页面顶部后下拉，观察页面内容和刷新指示器的变化。" />
+		<app-button v-if="showBack" text="返回实验室" size="small" @click="goBack" />
+		<app-list class="demo-section" :title="refreshing ? '刷新回调已触发，等待结束…' : '已刷新 ' + refreshCount + ' 次'">
+			<app-list-item v-for="item in 24" :key="item" :title="'列表项 ' + item" :divider="item < 24" />
+		</app-list>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppList from '@/components/app-list/app-list.uvue'
+	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+	import DemoHeader from '@/pages/component/demo-header.uvue'
+
+	defineProps({
+		title: { type: String, required: true },
+		refreshCount: { type: Number, required: true },
+		refreshing: { type: Boolean, default: false },
+		showBack: { type: Boolean, default: false }
+	})
+
+	const goBack = () => {
+		uni.navigateBack()
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/pages/component/demo-common.scss';
+</style>

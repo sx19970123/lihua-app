@@ -53,6 +53,43 @@
 			}
 		},
 		{
+			"path": "pages/component/laboratory-page-refresh-native",
+			"style": {
+				"navigationBarTitleText": "原生导航栏下拉刷新",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/component/laboratory-page-refresh-no-navbar",
+			"style": {
+				"navigationStyle": "custom",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/component/laboratory-scroll-refresh",
+			"style": {
+				"navigationBarTitleText": "scroll-view 下拉刷新",
+				"disableScroll": true
+			}
+		},
+		{
+			"path": "pages/component/laboratory-hero-page",
+			"style": {
+				"navigationStyle": "custom",
+				"enablePullDownRefresh": true,
+				"bounces": true,
+				"androidOverscroll": true
+			}
+		},
+		{
+			"path": "pages/component/laboratory-hero-scroll",
+			"style": {
+				"navigationStyle": "custom",
+				"disableScroll": true
+			}
+		},
+		{
 			"path": "pages/component/card",
 			"style": {
 				"navigationBarTitleText": "app-card"
@@ -188,6 +225,26 @@
 			"path": "pages/component/loading",
 			"style": {
 				"navigationBarTitleText": "app-loading"
+			}
+		},
+		{
+			"path": "pages/component/refresh-scroll-menu",
+			"style": {
+				"navigationBarTitleText": "下拉刷新与加载更多"
+			}
+		},
+		{
+			"path": "pages/component/refresh-scroll-local",
+			"style": {
+				"navigationBarTitleText": "局部下拉刷新",
+				"disableScroll": true
+			}
+		},
+		{
+			"path": "pages/component/refresh-scroll-full",
+			"style": {
+				"navigationBarTitleText": "整页下拉刷新",
+				"disableScroll": true
 			}
 		},
 		{

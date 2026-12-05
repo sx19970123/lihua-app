@@ -1,0 +1,91 @@
+<template>
+	<view>
+		<view class="profile-hero">
+			<hero-art :scale="scale" :returning="returning" />
+			<view class="safe-top profile-back">
+				<app-button text="返回实验室" size="small" @click="goBack" />
+			</view>
+			<view class="profile-identity">
+				<image class="profile-avatar" src="/static/logo.png" mode="aspectFill" />
+				<view class="profile-copy">
+					<text class="profile-name">狸花研究所</text>
+					<text class="profile-mode">{{ mode }}</text>
+				</view>
+			</view>
+		</view>
+		<view class="page-padding profile-list">
+			<app-list title="观看记录">
+				<app-list-item v-for="item in 24" :key="item" :title="'番剧记录 ' + item" :divider="item < 24" />
+			</app-list>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppList from '@/components/app-list/app-list.uvue'
+	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
+	import HeroArt from './hero-art.uvue'
+
+	withDefaults(defineProps<{
+		scale: number
+		mode: string
+		returning?: boolean
+	}>(), {
+		returning: false
+	})
+
+	const goBack = () => {
+		uni.navigateBack()
+	}
+</script>
+
+<style lang="scss" scoped>
+	.profile-hero {
+		position: relative;
+		height: 244px;
+		justify-content: space-between;
+		overflow: visible;
+	}
+
+	.profile-back {
+		position: relative;
+		align-items: flex-start;
+		margin: var(--std-gap-sm) var(--std-gap-md) 0;
+	}
+
+	.profile-identity {
+		position: relative;
+		flex-direction: row;
+		align-items: center;
+		padding: var(--std-gap-lg) var(--std-gap-md);
+	}
+
+	.profile-avatar {
+		width: 56px;
+		height: 56px;
+		border-radius: 28px;
+	}
+
+	.profile-copy {
+		margin-left: var(--std-gap-md);
+	}
+
+	.profile-name {
+		color: #ffffff;
+		font-size: var(--std-text-xl);
+		font-weight: 600;
+	}
+
+	.profile-mode {
+		color: #d3e7ed;
+		font-size: var(--std-text-sm);
+	}
+
+	.profile-list {
+		position: relative;
+		background-color: var(--std-emphasis-bg);
+		padding-top: var(--std-gap-md);
+		padding-bottom: var(--std-gap-2xl);
+	}
+</style>

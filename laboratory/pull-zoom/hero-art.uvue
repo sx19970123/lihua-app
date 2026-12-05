@@ -1,0 +1,61 @@
+<template>
+	<view class="hero-art" :class="{ 'hero-art-in-refresher': inRefresher, 'hero-art-returning': returning }"
+		:style="{ transform: 'scale(' + scale + ')' }">
+		<view class="hero-orbit hero-orbit-large" />
+		<view class="hero-orbit hero-orbit-small" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	withDefaults(defineProps<{
+		scale: number
+		inRefresher?: boolean
+		returning?: boolean
+	}>(), {
+		inRefresher: false,
+		returning: false
+	})
+</script>
+
+<style lang="scss" scoped>
+	.hero-art {
+		position: absolute;
+		top: -300px;
+		left: 0;
+		right: 0;
+		height: 544px;
+		transform-origin: center 300px;
+		overflow: hidden;
+		background-color: #102a3c;
+		background-image: linear-gradient(to right, #102a3c, #244b60);
+	}
+
+	.hero-art-in-refresher {
+		top: 0;
+	}
+
+	.hero-art-returning {
+		transition: transform 300ms ease-out;
+	}
+
+	.hero-orbit {
+		position: absolute;
+		border-radius: 240px;
+		border: 1px solid rgba(202, 233, 242, 0.38);
+		background-color: rgba(202, 233, 242, 0.08);
+	}
+
+	.hero-orbit-large {
+		top: 160px;
+		right: -80px;
+		width: 320px;
+		height: 320px;
+	}
+
+	.hero-orbit-small {
+		top: 252px;
+		right: 38px;
+		width: 152px;
+		height: 152px;
+	}
+</style>

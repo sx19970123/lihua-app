@@ -1,0 +1,66 @@
+<template>
+	<scroll-view class="profile-scroll" direction="vertical" :bounces="false"
+		:refresher-enabled="true" refresher-default-style="none"
+		:refresher-threshold="300" :refresher-max-drag-distance="299"
+		@touchstart="onTouchStart" @touchend="releaseHero" @touchcancel="releaseHero"
+		@refresherpulling="onPulling" @refresherrestore="releaseHero" @refresherabort="releaseHero"
+		@scroll="onScroll">
+		<profile-content :scale="heroScale" :returning="returning" mode="scroll-view 滚动" />
+		<!-- #ifdef APP -->
+		<view slot="refresher" class="profile-refresher">
+			<hero-art :scale="heroScale" :returning="returning" in-refresher />
+		</view>
+		<!-- #endif -->
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import HeroArt from '@/laboratory/pull-zoom/hero-art.uvue'
+	import ProfileContent from '@/laboratory/pull-zoom/profile-content.uvue'
+
+	const heroScale = ref(1)
+	const returning = ref(false)
+	let released = false
+
+	const onTouchStart = () => {
+		released = false
+	}
+
+	const onPulling = (event: UniRefresherEvent) => {
+		if (released) return
+		returning.value = false
+		const distance = Math.max(0, event.detail.dy)
+		heroScale.value = 1 + Math.min(distance, 140) / 200
+	}
+
+	const releaseHero = () => {
+		released = true
+		if (heroScale.value == 1) return
+		// 松手时启动封面回弹，避免等刷新容器完全复位才改缩放。
+		returning.value = true
+		heroScale.value = 1
+	}
+
+	const onScroll = (event: UniScrollEvent) => {
+		if (event.detail.scrollTop > 0 && heroScale.value > 1) releaseHero()
+	}
+</script>
+
+<style lang="scss" scoped>
+	.profile-scroll {
+		flex: 1;
+	}
+
+	.profile-refresher {
+		position: relative;
+		height: 300px;
+		overflow: hidden;
+	}
+
+	/* #ifdef APP-IOS || APP-HARMONY || (APP-ANDROID && VUE3-VAPOR) */
+	.profile-refresher {
+		/* 抵消刷新插槽的布局占位，避免列表底部多出一屏空白。 */
+		margin-bottom: -300px;
+	}
+	/* #endif */
+</style>

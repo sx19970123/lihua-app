@@ -1,0 +1,28 @@
+<template>
+	<profile-content :scale="heroScale" mode="页面滚动" />
+</template>
+
+<script setup lang="ts">
+	import ProfileContent from '@/laboratory/pull-zoom/profile-content.uvue'
+
+	const heroScale = ref(1)
+	let refreshTimer = 0
+
+	onPageScroll((event) => {
+		// 页面越过顶部时，负 scrollTop 表示内容被下拉的距离。
+		const distance = Math.max(0, -event.scrollTop)
+		heroScale.value = 1 + Math.min(distance, 140) / 200
+	})
+
+	onPullDownRefresh(() => {
+		if (refreshTimer != 0) return
+		refreshTimer = setTimeout(() => {
+			refreshTimer = 0
+			uni.stopPullDownRefresh()
+		}, 800)
+	})
+
+	onUnload(() => {
+		clearTimeout(refreshTimer)
+	})
+</script>

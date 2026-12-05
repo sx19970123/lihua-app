@@ -56,7 +56,8 @@
 				{ name: 'app-divider', label: '分割线', icon: 'list', url: '/pages/component/divider' },
 				{ name: 'app-card', label: '卡片', icon: 'image', url: '/pages/component/card' },
 				{ name: 'app-resize-transition', label: '高度过渡', icon: 'chevron-down', url: '/pages/component/resize-transition' },
-				{ name: 'app-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading' }
+				{ name: 'app-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading' },
+				{ name: 'app-refresh-scroll', label: '下拉刷新与加载更多', icon: 'refresh', url: '/pages/component/refresh-scroll-menu' }
 			]
 		},
 		{

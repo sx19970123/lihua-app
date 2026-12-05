@@ -6,6 +6,22 @@
 			<app-list-item :divider="false" icon="filter" title="液态玻璃按钮裁切" value="溢出对照" arrow hover
 				@click="openOverflowDemo" />
 		</app-list>
+
+		<app-list class="demo-section" title="官方下拉刷新">
+			<app-list-item title="原生导航栏" arrow hover
+				@click="openDemo('/pages/component/laboratory-page-refresh-native')" />
+			<app-list-item title="无导航栏" arrow hover
+				@click="openDemo('/pages/component/laboratory-page-refresh-no-navbar')" />
+			<app-list-item :divider="false" title="scroll-view 默认刷新" arrow hover
+				@click="openDemo('/pages/component/laboratory-scroll-refresh')" />
+		</app-list>
+
+		<app-list class="demo-section" title="个人中心封面下拉放大">
+			<app-list-item title="页面滚动版" arrow hover
+				@click="openDemo('/pages/component/laboratory-hero-page')" />
+			<app-list-item :divider="false" title="scroll-view 版" arrow hover
+				@click="openDemo('/pages/component/laboratory-hero-scroll')" />
+		</app-list>
 	</view>
 </template>
 
@@ -16,6 +32,10 @@
 
 	const openOverflowDemo = () => {
 		uni.navigateTo({ url: '/pages/component/laboratory-button-overflow' })
+	}
+
+	const openDemo = (url: string) => {
+		uni.navigateTo({ url })
 	}
 </script>
 
