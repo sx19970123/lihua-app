@@ -1,10 +1,10 @@
 /* 设计 token（--std-*）：字号/行高、间距、圆角、色板。JS 侧镜像见 utils/tokens-std.ts（改值两处成对改） */
 page {
 	/* 字号 */
-	--std-text-2xs: 11px;
-	--std-text-sm: 13px;
-	--std-text-base: 15px;
-	--std-text-lg: 17px;  /* 正文主字号 */
+	--std-text-2xs: 12px;
+	--std-text-sm: 14px;
+	--std-text-base: 16px;
+	--std-text-lg: 18px;  /* 正文主字号 */
 	--std-text-xl: 22px;
 	--std-text-2xl: 28px;
 	--std-text-3xl: 34px;
