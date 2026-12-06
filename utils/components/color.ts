@@ -520,6 +520,7 @@ function themePalette(dark : boolean) {
         const inverse = rgbToHex(rgb[0] + offset, rgb[1] + offset, rgb[2] + offset)
         return mix(inverse, adjustment < 0 ? ink : paper, Math.abs(adjustment))
     }
+    const pageBg = neutral('#f7f7f8', -95)
     const semantic = (seed : string) => dark ? resolveColors(seed, true)!.base! : seed
     const border = neutral('#e2e3e4', 22)
     const rowRipple = neutral(divider, 16)
@@ -543,7 +544,9 @@ function themePalette(dark : boolean) {
         thumbGlass: alpha(paper, dark ? 0.18 : 0.42),
         sheetGlass: alpha(paper, dark ? 0 : 0.45),
         clickDotBorder: alpha(dark ? border : paper, 0.6),
-        navBg: neutral('#f8f8f8', -95), pageBg: neutral('#f7f7f8', -95)
+        navBg: neutral('#f8f8f8', -95), pageBg,
+        cropShade: alpha(pageBg, 0.8),
+        cropToolbarShade: alpha(surface, 0.9)
     }
 }
 

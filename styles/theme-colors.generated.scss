@@ -21,6 +21,7 @@ page {
 	--std-row-press: rgba(236, 237, 238, 0.5);
 	--std-glass-press: rgba(0, 0, 0, 0.06);
 	--std-click-dot-border: rgba(255, 255, 255, 0.6);
+	--std-page-bg: #f7f7f8;
 	--std-active-opacity: 0.5;
 	--std-mask: rgba(0, 0, 0, 0.35);
 }
@@ -47,5 +48,6 @@ page {
 		--std-row-press: rgba(55, 56, 57, 0.5);
 		--std-glass-press: rgba(255, 255, 255, 0.1);
 		--std-click-dot-border: rgba(77, 78, 79, 0.6);
+		--std-page-bg: #000000;
 	}
 }

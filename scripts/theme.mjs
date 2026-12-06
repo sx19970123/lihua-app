@@ -14,7 +14,7 @@ function output(path, value) {
 
 const header = '// 由 npm run theme 生成，取色规则见 utils/components/color.ts。\n'
 function css(palette, indent) {
-    const skip = ['navBg', 'pageBg', 'sheetGlass', 'thumbGlass', 'insetPress', 'blockPress', 'rowRippleColor']
+    const skip = ['navBg', 'cropShade', 'cropToolbarShade', 'sheetGlass', 'thumbGlass', 'insetPress', 'blockPress', 'rowRippleColor']
     return Object.entries(palette).filter(([key]) => !skip.includes(key)).map(([key, value]) => {
         const name = key.replace(/[A-Z]/g, char => '-' + char.toLowerCase())
         return indent + '--std-' + name + ': ' + value + ';'
