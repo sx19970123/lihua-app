@@ -29,7 +29,8 @@ export const lihuaGlyphs = {
 	'settings': '\ue91a',
 	'star': '\ue91b',
 	'trash': '\ue91c',
-	'warning': '\ue91d'
+	'warning': '\ue91d',
+	'flip-horizontal': '\ue91e'
 }
 
 // 内置 TTF 的字形左侧留白，单位为字体设计单位（每 em 1200）。
@@ -59,9 +60,10 @@ export const lihuaLeftBearings: Record<string, number> = {
 	[lihuaGlyphs['list']]: 200,
 	[lihuaGlyphs['minus']]: 200,
 	[lihuaGlyphs['plus']]: 200,
-	[lihuaGlyphs['refresh']]: 225,
+	[lihuaGlyphs['refresh']]: 233,
 	[lihuaGlyphs['settings']]: 130,
 	[lihuaGlyphs['star']]: 130,
 	[lihuaGlyphs['trash']]: 175,
 	[lihuaGlyphs['warning']]: 119,
+	[lihuaGlyphs['flip-horizontal']]: 163,
 }

@@ -88,7 +88,7 @@
 	import DemoHeader from './demo-header.uvue'
 
 	registerIconFamily('icon-demo', {
-		fontFamily: 'LihuaUiIconsR2',
+		fontFamily: 'LihuaUiIconsR3',
 		glyphs: { lookup: lihuaGlyphs.search, marker: lihuaGlyphs.circle }
 	})
 

@@ -32,7 +32,7 @@
 
 <style scoped>
 	@font-face {
-		font-family: LihuaUiIconsR2;
+		font-family: LihuaUiIconsR3;
 		src: url('./assets/lihua-ui-icons.ttf');
 	}
 

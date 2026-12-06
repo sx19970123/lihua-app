@@ -6,7 +6,7 @@ export type { IconFamily, IconName, IconsType } from './types'
 
 // lihua 是内置库名称，字形来自随组件交付的自有字体。
 const builtinName = 'lihua'
-const builtinFamily: IconFamily = { fontFamily: 'LihuaUiIconsR2', glyphs: lihuaGlyphs }
+const builtinFamily: IconFamily = { fontFamily: 'LihuaUiIconsR3', glyphs: lihuaGlyphs }
 const families = shallowRef(new Map<string, IconFamily>())
 const defaultFamily = ref(builtinName)
 
