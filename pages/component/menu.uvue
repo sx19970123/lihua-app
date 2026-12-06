@@ -73,7 +73,10 @@
 			title: '操作',
 			items: [
 				{ name: 'app-button', label: '按钮', icon: 'check', url: '/pages/component/button' },
-				{ name: 'app-segmented', label: '分段器', icon: 'circle', url: '/pages/component/segmented' }
+				{ name: 'app-segmented', label: '分段器', icon: 'circle', url: '/pages/component/segmented' },
+				{ name: 'app-text', label: '文本', icon: 'list', url: '/pages/component/text' },
+				{ name: 'app-wheel-picker', label: '滚轮选择器', icon: 'list', url: '/pages/component/wheel-picker' },
+				{ name: 'app-image-cropper', label: '图片裁剪', icon: 'image', url: '/pages/component/image-cropper' }
 			]
 		},
 		{

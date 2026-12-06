@@ -1,0 +1,141 @@
+@import '@/styles/typography.scss';
+@import '@/styles/press.scss';
+
+// 辅助网格沿用半透明白色。
+$line: rgba(255, 255, 255, 0.54);
+
+.cropper {
+	flex: 1;
+	position: relative;
+	background-color: var(--std-page-bg);
+	overflow: hidden;
+}
+
+// 操作区和安全区统一叠在裁剪预览上方。
+.cropper-header,
+.cropper-surface {
+	position: relative;
+	z-index: 4;
+	backdrop-filter: blur(4px);
+}
+
+.cropper-header {
+	height: 52px;
+	overflow: visible;
+	padding-left: var(--std-gap-sm);
+	padding-right: var(--std-gap-sm);
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.cropper-action {
+	width: 76px;
+	overflow: visible;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.cropper-action-leading { justify-content: flex-start; }
+.cropper-action-trailing { justify-content: flex-end; }
+
+.cropper-text { color: var(--std-emphasis-color); }
+
+.cropper-reset {
+	opacity: 0;
+	pointer-events: none;
+	transition-property: opacity;
+	transition-duration: 180ms;
+}
+
+.cropper-reset-visible {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+// 允许原图延伸到操作栏下方，由外层裁剪屏幕边界。
+.cropper-stage {
+	background-color: var(--std-page-bg);
+	flex: 1;
+	position: relative;
+	z-index: 0;
+	overflow: visible;
+	justify-content: center;
+	align-items: center;
+	/* #ifdef WEB */
+	touch-action: none;
+	/* #endif */
+}
+
+.cropper-photo { position: absolute; z-index: 1; pointer-events: none; }
+// 四片遮罩覆盖裁剪框外的照片。
+.cropper-shade {
+	position: absolute;
+	z-index: 2;
+	backdrop-filter: blur(4px);
+	pointer-events: none;
+}
+
+.cropper-frame {
+	position: absolute;
+	z-index: 3;
+	overflow: visible;
+	border-width: 1px;
+	border-style: solid;
+	border-color: var(--std-emphasis-color);
+}
+
+.cropper-grid-vertical {
+	position: absolute;
+	width: 1px;
+	top: 0;
+	bottom: 0;
+	background-color: $line;
+	pointer-events: none;
+}
+
+.cropper-grid-horizontal {
+	position: absolute;
+	height: 1px;
+	left: 0;
+	right: 0;
+	background-color: $line;
+	pointer-events: none;
+}
+
+.cropper-handle { position: absolute; width: 32px; height: 32px; }
+.cropper-handle-horizontal { position: absolute; width: 15px; height: 3px; background-color: var(--std-emphasis-color); }
+.cropper-handle-vertical { position: absolute; width: 3px; height: 15px; background-color: var(--std-emphasis-color); }
+
+.cropper-tools {
+	height: 64px;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+}
+
+.cropper-tool {
+	width: 90px;
+	flex-shrink: 0;
+	height: 56px;
+	justify-content: center;
+	align-items: center;
+}
+
+.cropper-tool-icon {
+	height: 24px;
+	margin-bottom: var(--std-gap-xs);
+	justify-content: center;
+	align-items: center;
+}
+
+
+.cropper-canvas {
+	position: absolute;
+	left: -9999px;
+	top: -9999px;
+	width: 1px;
+	height: 1px;
+	pointer-events: none;
+}

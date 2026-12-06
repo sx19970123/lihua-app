@@ -1,0 +1,188 @@
+<template>
+	<view ref="viewport" class="app-text">
+		<view class="app-text-track" :style="scrolling ? trackStyle : ''">
+			<text :class="firstTextClass" :style="scrolling ? copyStyle : colorStyle">{{ content }}</text>
+			<view v-if="scrolling" class="app-text-gap" :style="gapStyle" />
+			<text v-if="scrolling" class="app-text-line" :class="textClass" :style="copyStyle">{{ content }}</text>
+		</view>
+		<view v-if="shouldMeasure" class="app-text-measure" :style="measureStyle">
+			<text ref="sample" class="app-text-line" :class="textClass">{{ content }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onResize } from '@dcloudio/uni-app'
+	import type { AppTextOverflow, AppTextSize } from './types'
+
+	const props = withDefaults(defineProps<{
+		/** 完整纯文本。 */
+		text: string
+		/** 正常换行，或单行超宽时循环滚动。 */
+		overflow?: AppTextOverflow
+		/** 字号与行高档位。 */
+		size?: AppTextSize
+		/** 是否播放滚动；关闭时回到开头。 */
+		active?: boolean
+		/** 播放前和暂停时，对超宽单行文字显示省略号。 */
+		staticEllipsis?: boolean
+		/** 两份文案之间的空白，单位为 px。 */
+		gap?: number
+		/** 滚动速度，单位为 px/s。 */
+		speed?: number
+		/** 静止文字对齐方式。 */
+		align?: 'start' | 'center' | 'end'
+		/** 文案颜色。 */
+		color?: string
+		/** 使用半粗字重。 */
+		strong?: boolean
+	}>(), { overflow: 'wrap', size: 'base', active: true, gap: 24, speed: 30, align: 'start' })
+
+	const viewport = ref<UniElement | null>(null)
+	const sample = ref<UniElement | null>(null)
+	const textWidth = ref(0)
+	const viewportWidth = ref(0)
+	const offset = ref(0)
+	const scrolling = ref(false)
+	const marquee = computed(() => props.overflow === 'marquee')
+	const content = computed(() => marquee.value ? props.text.replace(/[\r\n]+/g, ' ') : props.text)
+	const shouldMeasure = computed(() => marquee.value && content.value.length > 0)
+	const overflows = computed(() => viewportWidth.value > 0 && textWidth.value > viewportWidth.value + 0.5)
+	const ready = computed(() => shouldMeasure.value && props.active && overflows.value)
+	const gap = computed(() => Number.isFinite(props.gap) ? Math.max(0, props.gap) : 24)
+	const speed = computed(() => Number.isFinite(props.speed) && props.speed > 0 ? props.speed : 30)
+	const distance = computed(() => textWidth.value + gap.value)
+	const textClass = computed(() => 'app-t-' + props.size +
+		(props.strong ? ' app-text-strong' : '') +
+		(marquee.value && overflows.value ? '' : props.align === 'center' ? ' app-text-center' : props.align === 'end' ? ' app-text-end' : '') +
+		(marquee.value ? ' app-text-single' : ''))
+	const firstTextClass = computed(() => textClass.value +
+		(scrolling.value ? ' app-text-line' : ' app-text-static') +
+		(!scrolling.value && marquee.value && props.staticEllipsis ? ' app-text-ellipsis' : ''))
+	// 量测层给单行文字留足空间，避免它被可视窗口压缩。
+	const measureStyle = computed(() => 'width:' + Math.max(128, content.value.length * 64) + 'px;')
+	const colorStyle = computed(() => props.color ? 'color:' + props.color + ';' : '')
+	const copyStyle = computed(() => 'width:' + textWidth.value + 'px;' + colorStyle.value)
+	const gapStyle = computed(() => 'width:' + gap.value + 'px;')
+	const trackStyle = computed(() => 'width:' + (distance.value + textWidth.value) + 'px;transform:translateX(' + (-offset.value) + 'px);')
+	let frame: number | null = null
+	let timer: ReturnType<typeof setTimeout> | null = null
+	let stopObserving: (() => void) | null = null
+	let revision = 0
+	let alive = true
+
+	/** 停止当前动画，恢复到首字符。 */
+	function stop() {
+		if (timer != null) clearTimeout(timer)
+		timer = null
+		// #ifdef APP || WEB
+		if (frame != null) cancelAnimationFrame(frame)
+		// #endif
+		frame = null
+		scrolling.value = false
+		offset.value = 0
+	}
+
+	/** 用整段文字和间隔作为一个循环，越界时无缝接回。 */
+	function play() {
+		stop()
+		if (!ready.value) return
+		timer = setTimeout(() => {
+			timer = null
+			scrolling.value = true
+			const start = Date.now()
+
+			function tick() {
+				if (!alive || !ready.value) return
+				offset.value = ((Date.now() - start) * speed.value / 1000) % distance.value
+				// #ifdef APP || WEB
+				frame = requestAnimationFrame(tick)
+				// #endif
+				// #ifndef APP || WEB
+				timer = setTimeout(tick, 16)
+				// #endif
+			}
+
+			tick()
+		}, 350)
+	}
+
+	/** 量取完整文字和可视宽度，过滤已过期的结果。 */
+	async function measure() {
+		const request = ++revision
+		stop()
+		textWidth.value = 0
+		if (!shouldMeasure.value) return
+		await nextTick()
+		if (!alive || request !== revision) return
+		try {
+			const viewportNode = viewport.value
+			const sampleNode = sample.value
+			if (viewportNode == null || sampleNode == null) return
+			let available = 0
+			let natural = 0
+			// #ifdef APP || WEB
+			// 用布局宽度，避免父组件的圆筒缩放影响溢出判断和滚动距离。
+			available = viewportNode.offsetWidth
+			natural = sampleNode.offsetWidth
+			// #endif
+			if (!(available > 0 && natural > 0)) {
+				const bounds = await viewportNode.getBoundingClientRectAsync()
+				const label = await sampleNode.getBoundingClientRectAsync()
+				if (bounds == null || label == null) return
+				available = bounds.width
+				natural = label.width
+			}
+			if (!alive || request !== revision) return
+			viewportWidth.value = available
+			textWidth.value = natural
+			play()
+		} catch {
+			// 节点量测不可用时保留静态文本。
+		}
+	}
+
+	onResize(measure)
+	onMounted(() => {
+		measure()
+		// #ifdef APP || WEB
+		const element = viewport.value
+		if (element != null) {
+			try {
+				const observer = new UniResizeObserver((entries: UniResizeObserverEntry[]) => {
+					const width = entries[0]?.contentRect.width
+					if (shouldMeasure.value && width != null && Math.abs(width - viewportWidth.value) > 0.5) measure()
+				})
+				observer.observe(element)
+				stopObserving = () => observer.disconnect()
+			} catch {
+				// 页面尺寸事件仍能触发重新量测。
+			}
+		}
+		// #endif
+	})
+	watch(() => [props.text, props.size, props.strong, props.overflow], measure)
+	watch([speed, gap, () => props.active], play)
+	onBeforeUnmount(() => {
+		alive = false
+		revision++
+		stopObserving?.()
+		stop()
+	})
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/typography.scss';
+
+	.app-text { position: relative; width: 100%; overflow: hidden; }
+	.app-text-static { width: 100%; color: var(--std-emphasis-color); }
+	.app-text-track, .app-text-measure { flex-direction: row; align-items: center; }
+	.app-text-measure { position: absolute; top: 0; left: 0; opacity: 0; pointer-events: none; }
+	.app-text-line { flex-shrink: 0; white-space: nowrap; color: var(--std-emphasis-color); }
+	.app-text-single { overflow: hidden; white-space: nowrap; }
+	.app-text-ellipsis { text-overflow: ellipsis; }
+	.app-text-gap { flex-shrink: 0; height: 1px; }
+	.app-text-strong { font-weight: 600; }
+	.app-text-center { text-align: center; }
+	.app-text-end { text-align: right; }
+</style>

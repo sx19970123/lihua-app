@@ -108,6 +108,22 @@
 			}
 		},
 		{
+			"path": "pages/component/text",
+			"style": { "navigationBarTitleText": "文本" }
+		},
+		{
+			"path": "pages/component/wheel-picker",
+			"style": { "navigationBarTitleText": "滚轮选择器" }
+		},
+		{
+			"path": "pages/component/image-cropper",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "图片裁剪",
+				"disableScroll": true
+			}
+		},
+		{
 			"path": "pages/component/input",
 			"style": {
 				"navigationBarTitleText": "app-input"

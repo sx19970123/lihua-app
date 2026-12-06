@@ -1,0 +1,131 @@
+<template>
+	<view class="wheel-picker-view" :style="viewportStyle">
+		<view v-for="column in columnCount" :key="column" class="wheel-picker-view-column">
+			<app-wheel-picker v-if="columns[column - 1]?.status === 'ready'"
+				:options="columns[column - 1].options" :model-value="columns[column - 1].value"
+				:item-size="extent" :visible-count="rows" :haptics="haptics"
+				:indicator-glass="indicatorGlass" :indicator-bounce="indicatorBounce"
+				@update:model-value="select(column - 1, $event)" />
+			<view v-else-if="columns[column - 1]?.status === 'loading'" class="wheel-picker-view-placeholder">
+				<slot name="loading" :column-index="column - 1">
+					<app-loading :size="16" />
+					<text class="app-t-sm app-c-secondary">正在加载</text>
+				</slot>
+			</view>
+			<view v-else-if="columns[column - 1]?.status === 'error'" class="wheel-picker-view-placeholder" @tap="retry(column - 1)">
+				<text class="app-t-sm app-c-secondary">加载失败，点击重试</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppLoading from '@/components/app-loading/index.uvue'
+	import AppWheelPicker from '@/components/app-wheel-picker/index.uvue'
+	import type { WheelValue } from '@/components/app-wheel-picker/types'
+	import type { WheelPickerLoadChildren, WheelPickerNode } from './types'
+
+	type Column = { status: 'ready' | 'loading' | 'error'; options: WheelPickerNode[]; value?: WheelValue }
+
+	const props = withDefaults(defineProps<{
+		/** 从左到右的选中值。 */
+		modelValue?: WheelValue[]
+		/** 第一列选项及已知的下级数据。 */
+		options: WheelPickerNode[]
+		/** 固定等宽列数，也是联动深度。 */
+		columnCount: number
+		loadChildren?: WheelPickerLoadChildren
+		itemSize?: number
+		visibleCount?: number
+		haptics?: boolean
+		indicatorGlass?: boolean
+		indicatorBounce?: boolean
+	}>(), { itemSize: 44, visibleCount: 5, haptics: true })
+
+	const emit = defineEmits<{ (e: 'update:modelValue', path: WheelValue[]): void }>()
+
+	const columnCount = computed(() => Number.isFinite(props.columnCount) ? Math.max(1, Math.floor(props.columnCount)) : 1)
+	const extent = computed(() => Number.isFinite(props.itemSize) ? Math.max(24, props.itemSize) : 44)
+	const rows = computed(() => Number.isFinite(props.visibleCount) ? Math.max(1, props.visibleCount) : 5)
+	const viewportStyle = computed(() => 'height:' + extent.value * rows.value + 'px;')
+	const columns = shallowRef<Column[]>([])
+	let revision = 0
+
+	function samePath(a: WheelValue[], b: WheelValue[]): boolean {
+		return a.length === b.length && a.every((value, index) => value === b[index])
+	}
+
+	/** 从起始列向右构建选中路径，只接收最近一轮加载结果。 */
+	async function rebuild(start: number, preferred: WheelValue[]) {
+		const request = ++revision
+		const next = columns.value.slice(0, start)
+		const path = next.map(column => column.value as WheelValue)
+		columns.value = next.slice()
+
+		for (let index = start; index < columnCount.value; index++) {
+			let options = props.options
+			if (index > 0) {
+				const parent = next[index - 1]
+				const node = parent.options.find(item => item.value === parent.value)
+				if (node == null || node.isLeaf === true) break
+				if (node.children != null) options = node.children
+				else {
+					const load = props.loadChildren
+					if (load == null) break
+					columns.value = [...next, { status: 'loading', options: [] }]
+					try {
+						options = await load(node, path.slice())
+					} catch {
+						if (request === revision) columns.value = [...next, { status: 'error', options: [] }]
+						return
+					}
+					if (request !== revision) return
+				}
+			}
+			const choice = options.find(item => !item.disabled && item.value === preferred[index]) ?? options.find(item => !item.disabled)
+			if (choice == null) {
+				if (options.length > 0) next.push({ status: 'ready', options })
+				break
+			}
+			path.push(choice.value)
+			next.push({ status: 'ready', options, value: choice.value })
+			columns.value = next.slice()
+		}
+
+		columns.value = next.slice()
+		if (!samePath(path, props.modelValue ?? [])) emit('update:modelValue', path)
+	}
+
+	function select(index: number, value: WheelValue) {
+		const column = columns.value[index]
+		if (column?.status !== 'ready' || column.value === value || !column.options.some(item => !item.disabled && item.value === value)) return
+		const preferred = (props.modelValue ?? []).slice()
+		preferred[index] = value
+		columns.value = [...columns.value.slice(0, index), { ...column, value }]
+		rebuild(index + 1, preferred)
+	}
+
+	function retry(index: number) {
+		rebuild(index, props.modelValue ?? [])
+	}
+
+	watch(() => [props.options, columnCount.value, props.loadChildren], () => rebuild(0, props.modelValue ?? []), { immediate: true, deep: true })
+	watch(() => props.modelValue, value => {
+		const path = columns.value.filter(column => column.status === 'ready' && column.value != null).map(column => column.value as WheelValue)
+		if (columns.value.some(column => column.status !== 'ready') || !samePath(path, value ?? [])) rebuild(0, value ?? [])
+	}, { deep: true })
+	onBeforeUnmount(() => { revision++ })
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/typography.scss';
+
+	.wheel-picker-view { flex-direction: row; }
+	.wheel-picker-view-column { flex: 1; min-width: 0; }
+	.wheel-picker-view-placeholder {
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		gap: var(--std-gap-sm);
+	}
+</style>

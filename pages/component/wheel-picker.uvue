@@ -1,0 +1,138 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="滚轮选择器" desc="滑动或点击选项，停在中央后选中。" />
+		<app-card class="demo-section" title="横向 · 裁剪比例">
+			<app-wheel-picker v-model="ratio" :options="ratios" direction="horizontal" />
+			<text class="app-t-sm app-c-secondary">已选 {{ ratio }}</text>
+		</app-card>
+		<app-card class="demo-section" title="横向 · 长文案">
+			<app-wheel-picker v-model="longValue" :options="longOptions" direction="horizontal" />
+		</app-card>
+		<app-card class="demo-section" title="竖向 · 城市">
+			<app-wheel-picker v-model="city" :options="cities" indicator-glass indicator-bounce />
+			<text class="app-t-sm app-c-secondary">已选 {{ city }}</text>
+		</app-card>
+		<app-card class="demo-section" title="竖向 · 长文案">
+			<app-wheel-picker v-model="verticalLongValue" :options="verticalLongOptions" indicator-glass indicator-bounce />
+		</app-card>
+		<app-card class="demo-section" title="三级联动 · 本地省市区">
+			<app-wheel-picker-view v-model="regionPath" :options="regions" :column-count="3" indicator-glass indicator-bounce />
+			<text class="app-t-sm app-c-secondary">已选 {{ regionPath.join(' / ') }}</text>
+		</app-card>
+		<app-card class="demo-section" title="两级联动 · 模拟异步加载">
+			<app-wheel-picker-view v-model="asyncPath" :options="asyncRegions" :column-count="2" :load-children="loadCities" />
+			<text class="app-t-sm app-c-secondary">已选 {{ asyncPath.join(' / ') }}</text>
+		</app-card>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppWheelPickerView from '@/components/app-wheel-picker-view/index.uvue'
+	import type { WheelPickerNode as RegionOption } from '@/components/app-wheel-picker-view/types'
+	import AppWheelPicker from '@/components/app-wheel-picker/index.uvue'
+	import type { WheelOption, WheelValue } from '@/components/app-wheel-picker/types'
+	import DemoHeader from './demo-header.uvue'
+
+	const ratio = ref<WheelValue>('1:1')
+	const city = ref<WheelValue>('杭州')
+	const verticalLongValue = ref<WheelValue>('story')
+	const verticalLongOptions: WheelOption[] = [
+		{ label: '全部番剧', value: 'all' },
+		{ label: '适合周末慢慢看完的轻松日常与校园青春番剧', value: 'weekend' },
+		{ label: '从第一集开始铺设伏笔，并在结局完整收束的原创故事', value: 'story' },
+		{ label: '以旅行和探索为主线，沿途遇见不同角色的奇幻冒险故事', value: 'journey' },
+		{ label: '本季新番', value: 'season' }
+	]
+	const longValue = ref<WheelValue>('cinema')
+	const longOptions: WheelOption[] = [
+		{ label: '原始比例', value: 'original' },
+		{ label: '适配手机竖屏壁纸', value: 'wallpaper' },
+		{ label: '电影宽银幕 21:9 裁剪比例', value: 'cinema' },
+		{ label: '适配短视频封面的竖屏比例', value: 'video' },
+		{ label: '正方形', value: 'square' }
+	]
+	const ratios: WheelOption[] = [
+		{ label: '原始比例', value: 'original' },
+		{ label: '自由', value: 'free' },
+		{ label: '正方形', value: '1:1' },
+		{ label: '4:3', value: '4:3', disabled: true },
+		{ label: '16:9', value: '16:9' },
+		{ label: '电影宽银幕比例', value: '21:9' }
+	]
+	const cities: WheelOption[] = ['北京', '上海', '杭州', '石家庄', '张家界', '呼和浩特', '乌鲁木齐', '齐齐哈尔', '成都']
+		.map(cityName => ({ label: cityName, value: cityName }))
+
+	/** 将地名和下级列表转换为滚轮选项。 */
+	function region(label: string, children?: RegionOption[]): RegionOption {
+		return { label, value: label, children }
+	}
+
+	/** 用区县名称创建城市和下级选项。 */
+	function cityRegion(label: string, ...districtNames: string[]): RegionOption {
+		return region(label, districtNames.map(name => region(name)))
+	}
+
+	const regions: RegionOption[] = [
+		region('浙江省', [
+			cityRegion('杭州市', '上城区', '拱墅区', '西湖区', '滨江区', '余杭区'),
+			cityRegion('宁波市', '海曙区', '江北区', '镇海区', '鄞州区', '奉化区'),
+			cityRegion('温州市', '鹿城区', '龙湾区', '瓯海区', '洞头区'),
+			cityRegion('嘉兴市', '南湖区', '秀洲区', '嘉善县', '海盐县'),
+			cityRegion('绍兴市', '越城区', '柯桥区', '上虞区', '新昌县')
+		]),
+		region('江苏省', [
+			cityRegion('南京市', '玄武区', '秦淮区', '建邺区', '鼓楼区', '雨花台区'),
+			cityRegion('苏州市', '姑苏区', '虎丘区', '吴中区', '相城区', '吴江区'),
+			cityRegion('无锡市', '梁溪区', '滨湖区', '锡山区', '惠山区', '新吴区'),
+			cityRegion('常州市', '天宁区', '钟楼区', '新北区', '武进区', '金坛区'),
+			cityRegion('扬州市', '广陵区', '邗江区', '江都区', '宝应县')
+		]),
+		region('广东省', [
+			cityRegion('广州市', '越秀区', '荔湾区', '海珠区', '天河区', '白云区'),
+			cityRegion('深圳市', '福田区', '罗湖区', '南山区', '宝安区', '龙岗区'),
+			cityRegion('佛山市', '禅城区', '南海区', '顺德区', '三水区', '高明区'),
+			cityRegion('珠海市', '香洲区', '斗门区', '金湾区'),
+			cityRegion('惠州市', '惠城区', '惠阳区', '博罗县', '惠东县', '龙门县')
+		]),
+		region('四川省', [
+			cityRegion('成都市', '锦江区', '青羊区', '金牛区', '武侯区', '成华区'),
+			cityRegion('绵阳市', '涪城区', '游仙区', '安州区', '三台县', '盐亭县'),
+			cityRegion('乐山市', '市中区', '沙湾区', '五通桥区', '犍为县', '井研县'),
+			cityRegion('宜宾市', '翠屏区', '南溪区', '叙州区', '江安县', '长宁县'),
+			cityRegion('南充市', '顺庆区', '高坪区', '嘉陵区', '南部县', '营山县')
+		]),
+		region('山东省', [
+			cityRegion('济南市', '历下区', '市中区', '槐荫区', '天桥区', '历城区'),
+			cityRegion('青岛市', '市南区', '市北区', '黄岛区', '崂山区', '李沧区'),
+			cityRegion('烟台市', '芝罘区', '福山区', '牟平区', '莱山区', '蓬莱区'),
+			cityRegion('潍坊市', '潍城区', '寒亭区', '坊子区', '奎文区', '临朐县'),
+			cityRegion('威海市', '环翠区', '文登区', '荣成市', '乳山市')
+		]),
+		region('福建省', [
+			cityRegion('福州市', '鼓楼区', '台江区', '仓山区', '马尾区', '晋安区'),
+			cityRegion('厦门市', '思明区', '海沧区', '湖里区', '集美区', '同安区'),
+			cityRegion('泉州市', '鲤城区', '丰泽区', '洛江区', '泉港区', '惠安县'),
+			cityRegion('漳州市', '芗城区', '龙文区', '龙海区', '长泰区', '云霄县'),
+			cityRegion('莆田市', '城厢区', '涵江区', '荔城区', '秀屿区', '仙游县')
+		])
+	]
+
+	const regionPath = ref<WheelValue[]>(['浙江省', '杭州市', '西湖区'])
+	const asyncPath = ref<WheelValue[]>(['浙江省'])
+	const asyncRegions = regions.map(item => ({ label: item.label, value: item.value }))
+
+	/** 模拟由省份请求城市列表。 */
+	function loadCities(parent: RegionOption): Promise<RegionOption[]> {
+		return new Promise(resolve => {
+			setTimeout(() => resolve(regions.find(item => item.value === parent.value)?.children ?? []), 450)
+		})
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import './demo-common.scss';
+	@import '@/styles/demo.scss';
+
+
+</style>

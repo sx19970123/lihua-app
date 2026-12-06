@@ -1,0 +1,89 @@
+<template>
+	<view class="page-padding demo-page crop-demo" :style="insetStyle">
+		<demo-header title="图片裁剪" desc="用内置样图试试旋转、翻转、双指缩放和裁剪比例。" />
+		<app-button text="裁剪内置样图" block @click="chooseSample" />
+		<view class="crop-demo-action">
+			<app-button text="裁剪头像样图" type="secondary" block @click="chooseAvatar" />
+		</view>
+		<view class="crop-demo-action">
+			<app-button text="从相册选择" type="default" block @click="chooseAlbum" />
+		</view>
+		<image v-if="resultPath.length > 0" :src="resultPath" class="crop-demo-result" mode="aspectFit" />
+		<text v-if="resultPath.length > 0" class="app-t-sm app-c-secondary">{{ resultSize }}</text>
+		<view class="crop-demo-action">
+			<app-button text="返回组件目录" type="text" block @click="leave" />
+		</view>
+	</view>
+	<app-image-cropper v-if="source.length > 0" :src="source" :ratios="ratios" :show-original="!avatar"
+		:show-free="!avatar" :output-size="avatar ? 512 : 2048" :enter-animation="enterAnimation"
+		@confirm="onConfirm" @cancel="onCancel" @error="onError" />
+</template>
+
+<script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppImageCropper from '@/components/app-image-cropper/index.uvue'
+	import type { ImageCropRatio, ImageCropResult } from '@/components/app-image-cropper/types'
+	import DemoHeader from './demo-header.uvue'
+
+	const source = ref('')
+	const resultPath = ref('')
+	const resultSize = ref('')
+	const avatar = ref(false)
+	const enterAnimation = ref(true)
+	const customRatios: ImageCropRatio[] = [
+		{ id: '4:3', label: '4:3', width: 4, height: 3 },
+		{ id: '16:9', label: '16:9', width: 16, height: 9 }
+	]
+	const ratios = computed(() => avatar.value ? [] : customRatios)
+	const win = uni.getWindowInfo()
+	const insetStyle = 'padding-top:' + Math.max(0, (win.statusBarHeight ?? 0) - (win.windowTop ?? 0)) + 'px;'
+
+	/** 打开指定图片并设置构图模式与入场动画。 */
+	function openCrop(path: string, forAvatar: boolean, animate: boolean) {
+		enterAnimation.value = animate
+		avatar.value = forAvatar
+		source.value = path
+	}
+	/** 使用随应用打包的样图体验通用裁剪。 */
+	function chooseSample() { openCrop('/static/logo.png', false, true) }
+	/** 使用随应用打包的样图体验 1:1 头像裁剪。 */
+	function chooseAvatar() { openCrop('/static/logo.png', true, true) }
+	/** 从相册选择原图，返回时直接进入裁剪不播入场动画。 */
+	function chooseAlbum() {
+		try {
+			uni.chooseImage({
+				count: 1, sizeType: ['original'], sourceType: ['album'],
+				success: files => {
+					const path = files.tempFilePaths[0]
+					if (path != null && path.length > 0) openCrop(path, false, false)
+				},
+				fail: error => {
+					if (!error.errMsg.includes('cancel')) onError('无法选择图片，可先试试内置样图')
+				}
+			})
+		} catch {
+			onError('当前基座无法打开相册，可先试试内置样图')
+		}
+	}
+	/** 退出裁剪并展示输出图。 */
+	function onConfirm(result: ImageCropResult) {
+		resultPath.value = result.tempFilePath
+		resultSize.value = result.width + ' × ' + result.height
+		source.value = ''
+	}
+	/** 结束本轮裁剪。 */
+	function onCancel() { source.value = '' }
+	/** 展示裁剪错误。 */
+	function onError(message: string) { uni.showToast({ title: message, icon: 'none' }) }
+	/** 返回组件目录。 */
+	function leave() { uni.navigateBack() }
+</script>
+
+<style lang="scss" scoped>
+	@import './demo-common.scss';
+	@import '@/styles/demo.scss';
+
+	.crop-demo { flex: 1; }
+	.crop-demo-action { margin-top: var(--std-gap-md); }
+	.crop-demo-result { width: 100%; height: 140px; margin-top: var(--std-gap-lg); }
+</style>

@@ -1,0 +1,142 @@
+import { computed, ref } from 'vue'
+import type { CropOption } from './crop-options'
+import { cover, fitFrame, midpoint, orientedSize, sameEdit } from './geometry'
+import type { Corner, CropEdit, CropRect, Size } from './geometry'
+import { matchesGesture, moveGesture, startGesture } from './gesture'
+import type { CropGesture } from './gesture'
+
+/** 管理裁剪状态，供预览、手势和导出共用。 */
+export function createCropContext() {
+	const image = ref<Size | null>(null)
+	const stage = ref<CropRect>({ x: 0, y: 0, width: 0, height: 0 })
+	const edit = ref<CropEdit | null>(null)
+	const baseline = ref<CropEdit | null>(null)
+	let gesture: CropGesture | null = null
+
+	/** 给裁剪框留出手柄的触摸空间。 */
+	const area = computed<CropRect>(() => {
+		const inset = Math.min(20, stage.value.width / 4, stage.value.height / 4)
+		return { x: inset, y: inset, width: stage.value.width - inset * 2, height: stage.value.height - inset * 2 }
+	})
+
+	/** 根据画面状态决定是否显示复原。 */
+	const changed = computed(() => edit.value != null && baseline.value != null && !sameEdit(edit.value, baseline.value))
+
+	/** 获取当前方向下的宽高比，自由格式用 0 表示。 */
+	function ratioOf(option: CropOption, source: Size, turns: number): number {
+		if (option.id !== 'original') return option.aspect
+		const size = orientedSize(source, turns)
+		return size.width / size.height
+	}
+
+	/** 将图片恢复到初始方向，并生成初始裁剪框。 */
+	function initialize(option: CropOption) {
+		const source = image.value
+		if (source == null || area.value.width <= 0 || area.value.height <= 0) return
+		const ratio = ratioOf(option, source, 0) || source.width / source.height
+		const frame = fitFrame(area.value, ratio)
+		const initial = cover({ frame, center: midpoint(frame), scale: 0, turns: 0, flipped: false, ratio: option.id }, source)
+		baseline.value = initial
+		edit.value = initial
+		gesture = null
+	}
+
+	/** 清空当前图片和手势，等待新源图加载。 */
+	function clear() {
+		image.value = null
+		edit.value = null
+		baseline.value = null
+		gesture = null
+	}
+
+	/** 恢复初始构图和工具状态。 */
+	function reset() {
+		gesture = null
+		edit.value = baseline.value
+	}
+
+	/** 切换构图比例时将原裁剪中心对应的内容移到新框中心。 */
+	function select(option: CropOption) {
+		const current = edit.value
+		const source = image.value
+		if (current == null || source == null || current.ratio === option.id) return
+		const ratio = ratioOf(option, source, current.turns)
+		const frame = ratio > 0 ? fitFrame(area.value, ratio) : current.frame
+		const oldCenter = midpoint(current.frame)
+		const newCenter = midpoint(frame)
+		gesture = null
+		edit.value = cover({
+			...current, frame, ratio: option.id,
+			center: { x: current.center.x + newCenter.x - oldCenter.x, y: current.center.y + newCenter.y - oldCenter.y }
+		}, source)
+	}
+
+	/** 围绕裁剪框中心顺时针旋转，并同步原始比例的方向。 */
+	function rotate(option: CropOption) {
+		const current = edit.value
+		const source = image.value
+		if (current == null || source == null) return
+		const turns = (current.turns + (current.flipped ? 3 : 1)) % 4
+		const frame = option.id === 'original' ? fitFrame(area.value, ratioOf(option, source, turns)) : current.frame
+		const oldCenter = midpoint(current.frame)
+		const newCenter = midpoint(frame)
+		gesture = null
+		edit.value = cover({
+			...current, frame, turns,
+			center: { x: newCenter.x - (current.center.y - oldCenter.y), y: newCenter.y + (current.center.x - oldCenter.x) }
+		}, source)
+	}
+
+	/** 围绕裁剪框中心进行屏幕水平方向的镜像。 */
+	function flip() {
+		const current = edit.value
+		const source = image.value
+		if (current == null || source == null) return
+		gesture = null
+		edit.value = cover({
+			...current, flipped: !current.flipped,
+			center: { x: midpoint(current.frame).x * 2 - current.center.x, y: current.center.y }
+		}, source)
+	}
+
+	/** 触点组合变化时以当前画面重新起算。 */
+	function begin(touches: UniTouch[], corner: Corner | null = null) {
+		if (edit.value == null || (gesture != null && matchesGesture(gesture, touches))) return
+		gesture = startGesture(touches, stage.value, edit.value, corner)
+	}
+
+	/** 应用当前拖动或缩放。 */
+	function move(touches: UniTouch[], option: CropOption) {
+		if (edit.value == null || image.value == null) return
+		if (gesture == null || !matchesGesture(gesture, touches)) {
+			begin(touches)
+			return
+		}
+		edit.value = moveGesture(gesture, touches, stage.value, area.value, image.value, ratioOf(option, image.value, edit.value.turns))
+	}
+
+	/** 松手后居中并等比放大，保留框内选中的照片区域。 */
+	function finishGesture() {
+		gesture = null
+		const current = edit.value
+		const bounds = area.value
+		if (current == null || bounds.width <= 0 || bounds.height <= 0) return
+		const frame = fitFrame(bounds, current.frame.width / current.frame.height)
+		const factor = frame.width / current.frame.width
+		const target = midpoint(frame)
+		const center = midpoint(current.frame)
+		if (Math.abs(factor - 1) < 0.000001 && Math.hypot(target.x - center.x, target.y - center.y) < 0.000001) return
+		edit.value = {
+			...current, frame,
+			scale: current.scale * factor,
+			center: { x: target.x + (current.center.x - center.x) * factor, y: target.y + (current.center.y - center.y) * factor }
+		}
+	}
+
+	/** 释放当前手势。 */
+	function cancelGesture() {
+		gesture = null
+	}
+
+	return { image, stage, edit, changed, initialize, clear, reset, select, rotate, flip, begin, move, finishGesture, cancelGesture }
+}

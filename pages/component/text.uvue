@@ -1,0 +1,39 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="文本" desc="超宽文字循环滚动，首尾之间留有间隔。" />
+		<app-card class="demo-section" title="循环滚动">
+			<view class="text-demo-window">
+				<app-text text="横向滚动时可以读完整段文字，下一轮会从右侧接上。" overflow="marquee" :active="active" />
+			</view>
+			<app-button class="text-demo-button" :text="active ? '停止滚动' : '开始滚动'" size="small" @click="toggle" />
+		</app-card>
+		<app-card class="demo-section" title="文本未超宽">
+			<app-text text="这行文字保持静止" overflow="marquee" />
+		</app-card>
+		<app-card class="demo-section" title="正常换行">
+			<view class="text-demo-window">
+				<app-text text="当内容需要完整静态呈现时，文本按容器宽度自然换行。" />
+			</view>
+		</app-card>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
+	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppText from '@/components/app-text/index.uvue'
+	import DemoHeader from './demo-header.uvue'
+
+	const active = ref(true)
+
+	/** 切换循环滚动状态。 */
+	function toggle() {
+		active.value = !active.value
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import './demo-common.scss';
+	.text-demo-window { width: 160px; }
+	.text-demo-button { margin-top: var(--std-gap-md); }
+</style>
