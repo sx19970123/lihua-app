@@ -10,9 +10,9 @@ export const STD_LIST_ICON_GAP = 12
 export const STD_ROW_HEIGHT = STD_LEADING_LG + STD_LIST_PAD_Y * 2
 
 // Tag 图标字号与行高（对应 --std-text-*）
-export const STD_TEXT_2XS = 12
-export const STD_TEXT_SM = 14
-export const STD_TEXT_BASE = 16
+export const STD_TEXT_2XS = 11
+export const STD_TEXT_SM = 13
+export const STD_TEXT_BASE = 15
 
 // 小字行盒
 export const STD_LEADING_SM = 18
@@ -31,7 +31,7 @@ export const STD_GAP_XS = 4
 export const STD_GAP_SM = 8
 export const STD_LEADING_2XS = 13
 export const STD_LEADING_BASE = 20
-export const STD_TEXT_LG = 18
+export const STD_TEXT_LG = 17
 export const STD_CONTROL_PAD_Y_SM = 6
 export const STD_CONTROL_PAD_Y = 10
 export const STD_CONTROL_PAD_Y_LG = 14
