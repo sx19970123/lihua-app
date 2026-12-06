@@ -17,6 +17,8 @@ export interface ButtonProps {
 	color?: string
 	size?: ButtonSize
 	round?: boolean
+	/** 按可见内容调整两侧内距，默认开启。 */
+	opticalAlignment?: boolean
 	block?: boolean
 	icon?: IconName | ''
 	/** 纯图标或自定义内容插槽可用此属性提供原生按钮名称，默认使用 text。 */

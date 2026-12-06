@@ -1,5 +1,5 @@
 import { ref, shallowRef } from 'vue'
-import { lihuaGlyphs } from './glyphs'
+import { lihuaGlyphs, lihuaLeftBearings } from './glyphs'
 import type { IconFamily } from './types'
 
 export type { IconFamily, IconName, IconsType } from './types'
@@ -47,4 +47,18 @@ export function resolveIcon(name: string, family?: string) {
 	const icon = resolveGlyph(iconName, source)
 	// 只有未显式选库时，才用内置库补齐缺失图标。
 	return icon ?? (explicitFamily == null && familyName !== builtinName ? resolveGlyph(iconName, builtinFamily) : undefined)
+}
+
+export function iconOpticalOffset(glyph: string, fontFamily: string): number {
+	if (fontFamily !== builtinFamily.fontFamily) return 0
+	if (glyph === lihuaGlyphs['chevron-left']) return 0.034
+	if (glyph === lihuaGlyphs['chevron-right']) return -0.029
+	return 0
+}
+
+export function iconLeadingBlank(name: string, size: number): number {
+	const icon = resolveIcon(name)
+	if (icon == null || icon.fontFamily !== builtinFamily.fontFamily) return 0
+	const bearing = lihuaLeftBearings[icon.glyph] ?? 0
+	return size * (bearing / 1200 + iconOpticalOffset(icon.glyph, icon.fontFamily))
 }

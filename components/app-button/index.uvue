@@ -2,7 +2,7 @@
 	<button-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :tint-color="displayedGlassTint"
 		:round="round" :block="block">
 		<view class="app-button"
-			:class="buttonClass(text !== '' || !!slots.default, icon !== '' || !!slots.icon)" :style="buttonStyle">
+			:class="buttonClass(text !== '' || !!slots.default, icon !== '' || !!slots.icon)" :style="[buttonStyle, pillStyle(text !== '' || !!slots.default, icon !== '' || !!slots.icon)]">
 			<view v-if="gradientStyle !== ''" class="app-button-background" :class="round ? 'app-button-round' : ''"
 				:style="gradientStyle" />
 			<view v-else-if="fillStyle !== ''" class="app-button-background" :class="round ? 'app-button-round' : ''"
@@ -20,7 +20,7 @@
 					<!-- 有图标时只隐藏图标内容，原来的宽度和旁边的文字位置不变。 -->
 					<view v-if="icon !== '' || slots.icon" class="app-button-icon-content" :class="loading ? 'app-button-content-hidden' : ''">
 						<slot name="icon" :iconSize="iconSize" :iconLineHeight="iconSize" :color="foreground">
-							<app-icon v-if="icon !== ''" :name="icon" :size="iconSize" :color="foreground" />
+							<app-icon v-if="icon !== ''" :name="icon" :size="iconSize" :color="foreground" :optical-alignment="opticalLayout" />
 						</slot>
 					</view>
 					<view v-if="loading && (icon !== '' || slots.icon)" class="app-button-loading">
@@ -72,15 +72,18 @@
 	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
 	// #endif
 	import AppIcon from '@/components/app-icon/index.uvue'
+	import { iconLeadingBlank } from '@/components/app-icon/index'
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { useThemeStore } from '@/stores/theme'
 	import { isTransparentTint, resolveColors, resolvePressedTint } from '@/utils/components/color'
 	import { resolveGlassForeground, resolveGlassOptions } from '@/utils/components/glass'
 	import {
 		STD_EMPHASIS, STD_EMPHASIS_DARK, STD_GLASS_TINT, STD_RADIUS_MD,
-		STD_PRIMARY, STD_PRIMARY_DARK,
+		STD_PRIMARY, STD_PRIMARY_DARK, STD_LEADING_SM, STD_LEADING_LG, STD_TEXT_SM, STD_TEXT_LG,
+		STD_CONTROL_PAD_Y_SM, STD_CONTROL_PAD_Y, STD_CONTROL_PAD_Y_LG,
 		STD_TERTIARY_COLOR, STD_TERTIARY_COLOR_DARK
 	} from '@/utils/tokens-std'
+	import { pillBalancedTextInset, pillIconInset, pillTextInset } from '@/utils/components/pill-layout'
 	import ButtonSurface from './button-surface.uvue'
 	import type { ButtonIconSlotProps, ButtonProps, ButtonType, ButtonVariant } from './types'
 
@@ -110,7 +113,7 @@
 	}
 
 	const props = withDefaults(defineProps<ButtonProps>(), {
-		text: '', type: 'primary', size: 'default', round: false,
+		text: '', type: 'primary', size: 'default', round: false, opticalAlignment: true,
 		block: false, icon: '', loading: false, disabled: false, formType: '', openType: '', phoneNumberNoQuotaToast: true
 	})
 	const emit = defineEmits<{
@@ -180,8 +183,36 @@
 	})
 	const labelStyle = computed(() => 'color:' + foreground.value)
 	const linkLineStyle = computed(() => 'background-color:' + foreground.value)
-	// 图标用等于字号的行高，外盒按标签行高居中。
-	const iconBoxStyle = (hasLabel: boolean) => hasLabel ? '' : 'width:' + iconSize.value + 'px'
+	const opticalLayout = computed(() => props.opticalAlignment && !props.block
+		&& rule.value.feedback !== 'content')
+	const pillMetrics = computed(() => {
+		const small = props.size === 'small'
+		const line = small ? STD_LEADING_SM : STD_LEADING_LG
+		const pad = small ? STD_CONTROL_PAD_Y_SM : props.size === 'large' ? STD_CONTROL_PAD_Y_LG : STD_CONTROL_PAD_Y
+		const border = 1
+		const height = line + 2 * (pad + border)
+		const iconInset = pillIconInset(height, iconSize.value)
+		const fontSize = small ? STD_TEXT_SM : STD_TEXT_LG
+		const leadingTextInset = pillTextInset(height, props.text, fontSize, false)
+		const trailingTextInset = props.icon === ''
+			? pillTextInset(height, props.text, fontSize, true)
+			: pillBalancedTextInset(iconInset, iconLeadingBlank(props.icon, iconSize.value), props.text, fontSize)
+		return { height, iconInset, leadingTextInset, trailingTextInset }
+	})
+	const pillStyle = (hasLabel: boolean, hasIcon: boolean): string => {
+		// 自定义内容可能改变按钮高度，沿用原有内距。
+		if (!opticalLayout.value || slots.default || slots.icon) return ''
+		if (!hasLabel && !hasIcon && !props.loading) return ''
+		const { height, iconInset, leadingTextInset, trailingTextInset } = pillMetrics.value
+		const leftInset = hasLabel && !hasIcon ? leadingTextInset : iconInset
+		const rightInset = hasLabel ? trailingTextInset : iconInset
+		return 'padding-left:' + (leftInset - 1) + 'px;padding-right:' + (rightInset - 1) + 'px;min-width:' + height + 'px'
+	}
+
+	const iconBoxStyle = (hasLabel: boolean): string => {
+		if (hasLabel && (!opticalLayout.value || slots.icon || slots.default)) return ''
+		return 'width:' + iconSize.value + 'px'
+	}
 	const iconBoxClass = (hasLabel: boolean) => {
 		const lineClass = props.size === 'small' ? 'app-button-icon-line-small' : 'app-button-icon-line'
 		return lineClass + (hasLabel ? ' app-button-icon-gap' : ' app-button-icon-center')

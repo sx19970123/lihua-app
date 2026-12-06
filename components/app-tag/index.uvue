@@ -1,18 +1,18 @@
 <template>
 	<tag-surface :active="glassActive" :interactive="resolvedGlass.interactive" :surface-class="rootClass"
 		:surface-style="glassActive ? '' : surfaceStyle" :tint-color="glassTint">
-		<view class="app-tag-body" :class="closable ? 'app-tag-body-closable' : ''"
+		<view class="app-tag-body" :class="closable ? 'app-tag-body-closable' : ''" :style="pillBodyStyle(icon !== '' || !!slots.icon)"
 			@click="onBodyClick">
-			<view v-if="icon !== '' || slots.icon" class="app-tag-prefix app-tag-icon-box" :class="iconBoxClass">
+			<view v-if="icon !== '' || slots.icon" class="app-tag-prefix app-tag-icon-box" :class="iconBoxClass" :style="pillPrefixStyle">
 				<slot name="icon" :iconSize="iconSize">
-					<app-icon v-if="icon !== ''" class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" :name="icon" />
+					<app-icon v-if="icon !== ''" class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" :name="icon" :size="iconSize" :optical-alignment="opticalLayout" />
 				</slot>
 			</view>
 			<text class="app-tag-text" :class="labelClass" :style="textStyle">{{ text }}</text>
 		</view>
 		<view v-if="closable" class="app-tag-close"
 			@click.stop="emit('close')">
-			<view class="app-tag-icon-box" :class="iconBoxClass">
+			<view class="app-tag-icon-box" :class="iconBoxClass" :style="pillCloseStyle">
 				<app-icon class="app-tag-icon" :class="inverseTextClass" :style="iconStyle" name="close" />
 			</view>
 		</view>
@@ -21,13 +21,18 @@
 
 <script setup lang="ts">
 	import AppIcon from '@/components/app-icon/index.uvue'
+import { iconLeadingBlank } from '@/components/app-icon/index'
 import type { TagSize, TagVariant } from './types'
 import TagSurface from './tag-surface.uvue'
 import { resolveGlassOptions } from '@/utils/components/glass'
 import type { GlassOptions } from '@/utils/components/glass'
 import { useThemeStore } from '@/stores/theme'
 import { resolveColors } from '@/utils/components/color'
-import { STD_GLASS_TINT, STD_TEXT_2XS, STD_TEXT_SM, STD_TEXT_BASE } from '@/utils/tokens-std'
+import { pillBalancedTextInset, pillIconInset, pillTextInset } from '@/utils/components/pill-layout'
+import {
+	STD_GLASS_TINT, STD_TEXT_2XS, STD_TEXT_SM, STD_TEXT_BASE,
+	STD_LEADING_2XS, STD_LEADING_SM, STD_LEADING_BASE, STD_GAP_XS, STD_GAP_SM
+} from '@/utils/tokens-std'
 
 const props = withDefaults(defineProps<{
 	text: string
@@ -36,6 +41,8 @@ const props = withDefaults(defineProps<{
 	variant?: TagVariant
 	size?: TagSize
 	round?: boolean
+	/** 按可见内容调整两侧内距，默认开启。 */
+	opticalAlignment?: boolean
 	checkable?: boolean
 	checked?: boolean
 	closable?: boolean
@@ -46,6 +53,7 @@ const props = withDefaults(defineProps<{
 	variant: 'filled',
 	size: 'default',
 	round: false,
+	opticalAlignment: true,
 	checkable: false,
 	checked: false,
 	closable: false
@@ -114,6 +122,33 @@ const iconBoxClass = computed(() =>
 const iconSize = computed(() =>
 	props.size === 'large' ? STD_TEXT_BASE : props.size === 'small' ? STD_TEXT_2XS : STD_TEXT_SM
 )
+
+const opticalLayout = computed(() => props.opticalAlignment)
+const pillHeight = computed(() => {
+	const line = props.size === 'large' ? STD_LEADING_BASE : props.size === 'small' ? STD_LEADING_2XS : STD_LEADING_SM
+	return line + 2 * STD_GAP_XS
+})
+const pillBodyStyle = (hasIcon: boolean): string => {
+	if (!opticalLayout.value || slots.icon) return ''
+	const height = pillHeight.value
+	const leftInset = hasIcon ? pillIconInset(height, iconSize.value) : pillTextInset(height, props.text, iconSize.value, false)
+	const trailingInset = hasIcon
+		? pillBalancedTextInset(leftInset, iconLeadingBlank(props.icon, iconSize.value), props.text, iconSize.value)
+		: pillTextInset(height, props.text, iconSize.value, true)
+	const rightPadding = props.closable ? 0 : trailingInset - 1
+	return 'padding-left:' + (leftInset - 1) + 'px;padding-right:'
+		+ rightPadding + 'px;min-width:' + (props.closable ? 0 : pillHeight.value - 2) + 'px'
+}
+const pillPrefixStyle = computed(() => {
+	if (!opticalLayout.value || slots.icon) return ''
+	return 'width:' + iconSize.value + 'px'
+})
+const pillCloseStyle = computed(() => {
+	if (!opticalLayout.value || slots.icon) return ''
+	// 只移动图标，关闭区域宽度和事件保持原样。
+	const offset = STD_GAP_SM + 1 - pillIconInset(pillHeight.value, iconSize.value)
+	return 'width:' + iconSize.value + 'px;transform:translateX(' + offset + 'px)'
+})
 
 defineSlots<{
 	icon(props: { iconSize: number }): any

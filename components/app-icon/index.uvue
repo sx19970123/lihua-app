@@ -3,13 +3,14 @@
 </template>
 
 <script setup lang="ts">
-	import { resolveIcon } from './index'
+	import { iconOpticalOffset, resolveIcon } from './index'
 
 	const props = defineProps<{
 		name?: string
 		family?: string
 		size?: number
 		color?: string
+		opticalAlignment?: boolean
 	}>()
 
 	const icon = computed(() => resolveIcon(props.name ?? '', props.family))
@@ -19,7 +20,13 @@
 		const size = props.size
 		const sizeStyle = size != null && size > 0 ? 'font-size:' + size + 'px;' : ''
 		const familyStyle = icon.value != null ? 'font-family:' + icon.value.fontFamily + ';' : ''
-		return familyStyle + sizeStyle + (props.color != null ? 'color:' + props.color : '')
+		let offsetStyle = ''
+		const glyph = icon.value
+		if (props.opticalAlignment && size != null && size > 0 && glyph != null) {
+			const offset = iconOpticalOffset(glyph.glyph, glyph.fontFamily)
+			if (offset !== 0) offsetStyle = 'transform:translateX(' + size * offset + 'px);'
+		}
+		return familyStyle + sizeStyle + offsetStyle + (props.color != null ? 'color:' + props.color : '')
 	})
 </script>
 

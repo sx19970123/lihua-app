@@ -31,3 +31,37 @@ export const lihuaGlyphs = {
 	'trash': '\ue91c',
 	'warning': '\ue91d'
 }
+
+// 内置 TTF 的字形左侧留白，单位为字体设计单位（每 em 1200）。
+export const lihuaLeftBearings: Record<string, number> = {
+	[lihuaGlyphs['search']]: 188,
+	[lihuaGlyphs['circle']]: 150,
+	[lihuaGlyphs['close']]: 250,
+	[lihuaGlyphs['check']]: 188,
+	[lihuaGlyphs['chevron-right']]: 450,
+	[lihuaGlyphs['person']]: 200,
+	[lihuaGlyphs['lock']]: 200,
+	[lihuaGlyphs['eye']]: 88,
+	[lihuaGlyphs['bell']]: 200,
+	[lihuaGlyphs['calendar']]: 150,
+	[lihuaGlyphs['check-circle']]: 150,
+	[lihuaGlyphs['checkbox']]: 175,
+	[lihuaGlyphs['checkbox-checked']]: 175,
+	[lihuaGlyphs['chevron-down']]: 225,
+	[lihuaGlyphs['chevron-left']]: 350,
+	[lihuaGlyphs['edit']]: 161,
+	[lihuaGlyphs['eye-off']]: 87,
+	[lihuaGlyphs['filter']]: 149,
+	[lihuaGlyphs['grid']]: 175,
+	[lihuaGlyphs['help']]: 150,
+	[lihuaGlyphs['image']]: 125,
+	[lihuaGlyphs['info']]: 150,
+	[lihuaGlyphs['list']]: 200,
+	[lihuaGlyphs['minus']]: 200,
+	[lihuaGlyphs['plus']]: 200,
+	[lihuaGlyphs['refresh']]: 225,
+	[lihuaGlyphs['settings']]: 130,
+	[lihuaGlyphs['star']]: 130,
+	[lihuaGlyphs['trash']]: 175,
+	[lihuaGlyphs['warning']]: 119,
+}
