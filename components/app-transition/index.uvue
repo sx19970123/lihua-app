@@ -1,0 +1,130 @@
+<template>
+	<view v-if="rendered" class="app-transition" :class="'app-transition-' + name + '-' + phase">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { MODAL_LEAVE_MS } from './presets'
+
+	// 组件库内部使用。动画容器只负责进出场，尺寸和手势由调用方管理。
+	const props = withDefaults(defineProps<{
+		show?: boolean
+		name?: 'modal'
+	}>(), {
+		show: false,
+		name: 'modal'
+	})
+
+	const emit = defineEmits<{
+		(e: 'enter' | 'after-leave'): void
+	}>()
+
+	const rendered = ref(false)
+	const phase = ref<'hidden' | 'entered' | 'leaving'>('hidden')
+	let timer: ReturnType<typeof setTimeout> | null = null
+	let revision = 0
+
+	function cancelPending() {
+		revision++
+		if (timer != null) clearTimeout(timer)
+		timer = null
+	}
+
+	function finishLeave() {
+		rendered.value = false
+		phase.value = 'hidden'
+		emit('after-leave')
+	}
+
+	watch(() => props.show, (show: boolean) => {
+		cancelPending()
+		if (show) {
+			// #ifdef APP
+			// 退场中重开时，从当前过渡值直接回到入场终点。
+			if (phase.value === 'leaving') {
+				phase.value = 'entered'
+				emit('enter')
+				return
+			}
+			// #endif
+			phase.value = 'hidden'
+			rendered.value = true
+			const opening = revision
+			// 让隐藏起始态先落到渲染层，再挂入场动画。
+			nextTick(() => {
+				if (opening !== revision) return
+				timer = setTimeout(() => {
+					timer = null
+					phase.value = 'entered'
+					emit('enter')
+				}, 32)
+			})
+		} else if (rendered.value) {
+			if (phase.value === 'hidden') {
+				finishLeave()
+				return
+			}
+			phase.value = 'leaving'
+			timer = setTimeout(() => {
+				timer = null
+				finishLeave()
+			}, MODAL_LEAVE_MS)
+		}
+	}, { immediate: true })
+
+	onUnmounted(cancelPending)
+</script>
+
+<style lang="scss" scoped>
+	.app-transition {
+		min-height: 0;
+		flex-shrink: 1;
+		overflow: visible;
+	}
+
+	.app-transition-modal-hidden {
+		opacity: 0;
+		transform: scale(1.12);
+	}
+
+	// #ifdef APP
+	// 原生层持续持有透明度和缩放目标，切换时不会先回到默认样式。
+	.app-transition-modal-entered {
+		transition-property: opacity, transform;
+		transition-duration: 200ms;
+		transition-timing-function: ease-out;
+		opacity: 1;
+		transform: scale(1);
+	}
+
+	.app-transition-modal-leaving {
+		transition-property: opacity, transform;
+		transition-duration: 180ms;
+		transition-timing-function: ease-in;
+		opacity: 0;
+		transform: scale(0.96);
+	}
+	// #endif
+
+	// #ifndef APP
+	.app-transition-modal-entered {
+		animation: app-transition-modal-enter 200ms ease-out forwards;
+	}
+
+	/* 退场时长与 presets.ts 的卸载时间同步。 */
+	.app-transition-modal-leaving {
+		animation: app-transition-modal-leave 180ms ease-in forwards;
+	}
+
+	@keyframes app-transition-modal-enter {
+		from { opacity: 0; transform: scale(1.12); }
+		to { opacity: 1; transform: scale(1); }
+	}
+
+	@keyframes app-transition-modal-leave {
+		from { opacity: 1; transform: scale(1); }
+		to { opacity: 0; transform: scale(0.96); }
+	}
+	// #endif
+</style>

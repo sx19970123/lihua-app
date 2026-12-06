@@ -1,38 +1,47 @@
 <template>
 	<view v-if="rendered" class="app-modal-layer app-glass-overflow" :style="layerStyle">
-		<app-mask :visible="entered" :duration="transitionMs" @click="onOverlay" />
-		<view class="app-modal-panel app-glass-overflow" :class="'app-modal-panel-' + panelPhase"
+		<app-mask :visible="entered" :duration="MODAL_LEAVE_MS" @click="onOverlay" />
+		<!-- #ifdef MP-WEIXIN -->
+		<!-- 面板和遮罩是兄弟节点，面板内的滑动需要在这里拦住。 -->
+		<view class="app-modal-panel app-glass-overflow"
+			:style="panelStyle" @click.stop @touchmove.stop.prevent="onPanelTouchMove">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		<view class="app-modal-panel app-glass-overflow"
 			:style="panelStyle" @click.stop>
-			<modal-surface :active="glassEnabled" :tint-color="glassTint">
-				<view class="app-modal-content app-glass-overflow">
-					<view v-if="title !== '' || slots.title" class="app-modal-heading">
-						<slot name="title">
-							<text class="app-modal-title">{{ title }}</text>
-						</slot>
-					</view>
-					<scroll-view v-if="content !== '' || slots.default" class="app-modal-body"
-						:class="title !== '' || slots.title ? 'app-modal-body-after-title' : ''" direction="vertical">
-						<slot>
-							<text class="app-modal-text">{{ content }}</text>
-						</slot>
-					</scroll-view>
-					<view class="app-modal-footer app-glass-overflow">
-						<slot name="footer" :confirm="confirm" :cancel="cancel" :confirmLoading="displayConfirmLoading"
-							:confirmVariant="confirmVariant">
-							<view class="app-modal-actions app-glass-overflow" :class="actionsClass">
-								<view v-for="(action, index) in actions" :key="action" class="app-modal-action app-glass-overflow"
-									:class="[actionWidthClass, index === 0 ? '' : actionGapClass]">
-									<app-button v-if="action === 'confirm'" :text="confirmText" :color="confirmVariant"
-										:glass="confirmGlass" :loading="displayConfirmLoading"
-										:disabled="!entered && !displayConfirmLoading" round block @click="confirm" />
-									<app-button v-else :text="cancelText" type="default" :glass="cancelGlass"
-										:disabled="displayConfirmLoading || !entered" round block @click="cancel" />
+		<!-- #endif -->
+			<app-transition :show="visible" name="modal" @enter="onEnter" @after-leave="finishClose">
+				<modal-surface :active="glassEnabled" :tint-color="glassTint">
+					<view class="app-modal-content app-glass-overflow">
+						<view v-if="title !== '' || slots.title" class="app-modal-heading">
+							<slot name="title">
+								<text class="app-modal-title">{{ title }}</text>
+							</slot>
+						</view>
+						<scroll-view v-if="content !== '' || slots.default" class="app-modal-body"
+							:class="title !== '' || slots.title ? 'app-modal-body-after-title' : ''" direction="vertical">
+							<slot>
+								<text class="app-modal-text">{{ content }}</text>
+							</slot>
+						</scroll-view>
+						<view class="app-modal-footer app-glass-overflow">
+							<slot name="footer" :confirm="confirm" :cancel="cancel" :confirmLoading="displayConfirmLoading"
+								:confirmVariant="confirmVariant">
+								<view class="app-modal-actions app-glass-overflow" :class="actionsClass">
+									<view v-for="(action, index) in actions" :key="action" class="app-modal-action app-glass-overflow"
+										:class="[actionWidthClass, index === 0 ? '' : actionGapClass]">
+										<app-button v-if="action === 'confirm'" :text="confirmText" :color="confirmVariant"
+											:glass="confirmGlass" :loading="displayConfirmLoading"
+											:disabled="!entered && !displayConfirmLoading" round block @click="confirm" />
+										<app-button v-else :text="cancelText" type="default" :glass="cancelGlass"
+											:disabled="displayConfirmLoading || !entered" round block @click="cancel" />
+									</view>
 								</view>
-							</view>
-						</slot>
+							</slot>
+						</view>
 					</view>
-				</view>
-			</modal-surface>
+				</modal-surface>
+			</app-transition>
 		</view>
 	</view>
 </template>
@@ -40,6 +49,8 @@
 <script setup lang="ts">
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppMask from '@/components/app-mask/index.uvue'
+	import AppTransition from '@/components/app-transition/index.uvue'
+	import { MODAL_LEAVE_MS } from '@/components/app-transition/presets'
 	import ModalSurface from './modal-surface.uvue'
 	import { useBackManager } from '@/utils/components/back-manager'
 	import { resolveColors } from '@/utils/components/color'
@@ -69,16 +80,12 @@
 	const slots = useSlots()
 	const theme = useThemeStore()
 	theme.init()
-	const transitionMs = 180
 	const screenGutter = 24
 	const verticalGutter = 24
 	const rendered = ref(false)
-	const panelPhase = ref<'hidden' | 'entered' | 'leaving'>('hidden')
-	const entered = computed(() => panelPhase.value === 'entered')
+	const entered = ref(false)
 	const displayConfirmLoading = ref(false)
 	const layer = ref(1001)
-	let timer: ReturnType<typeof setTimeout> | null = null
-	let animationRevision = 0
 
 	const glassEnabled = computed(() => resolveGlassOptions(props.glass).enabled)
 	const glassTint = computed(() => props.glass?.tintColor ?? STD_GLASS_TINT)
@@ -159,14 +166,12 @@
 		return 'width:' + width + 'px' + maxHeightStyle
 	})
 
-	function cancelAnimation() {
-		animationRevision++
-		if (timer != null) clearTimeout(timer)
-		timer = null
+	function onEnter() {
+		entered.value = true
 	}
 
 	function finishClose() {
-		panelPhase.value = 'hidden'
+		if (props.visible) return
 		rendered.value = false
 		displayConfirmLoading.value = false
 		emit('closed')
@@ -186,6 +191,11 @@
 		if (props.closeOnOverlay) cancel()
 	}
 
+	// #ifdef MP-WEIXIN
+	// 由模板编译出的 catchtouchmove 阻止手势继续传到宿主页。
+	function onPanelTouchMove() {}
+	// #endif
+
 	useBackManager(() => rendered.value, () =>
 		!props.visible || !entered.value || props.confirmLoading ? 'block' : props.backBehavior,
 	cancel, 1001)
@@ -196,34 +206,13 @@
 	})
 
 	watch(() => props.visible, (visible: boolean) => {
-		cancelAnimation()
+		entered.value = false
 		if (visible) {
 			displayConfirmLoading.value = props.confirmLoading
 			if (!rendered.value) layer.value = nextModalLayer()
-			panelPhase.value = 'hidden'
 			rendered.value = true
-			const revision = animationRevision
-			nextTick(() => {
-				if (revision !== animationRevision) return
-				timer = setTimeout(() => {
-					timer = null
-					panelPhase.value = 'entered'
-				}, 32)
-			})
-		} else if (rendered.value) {
-			if (panelPhase.value === 'hidden') {
-				finishClose()
-				return
-			}
-			panelPhase.value = 'leaving'
-			timer = setTimeout(() => {
-				timer = null
-				finishClose()
-			}, transitionMs)
 		}
 	}, { immediate: true })
-
-	onUnmounted(cancelAnimation)
 </script>
 
 <style lang="scss" scoped>
@@ -244,26 +233,6 @@
 		z-index: 1000;
 		min-height: 0;
 		flex-shrink: 1;
-		opacity: 0;
-		transform: scale(1.12);
-	}
-
-	.app-modal-panel-entered {
-		animation: app-modal-enter 200ms ease-out forwards;
-	}
-
-	.app-modal-panel-leaving {
-		animation: app-modal-leave 180ms ease-in forwards;
-	}
-
-	@keyframes app-modal-enter {
-		from { opacity: 0; transform: scale(1.12); }
-		to { opacity: 1; transform: scale(1); }
-	}
-
-	@keyframes app-modal-leave {
-		from { opacity: 1; transform: scale(1); }
-		to { opacity: 0; transform: scale(0.96); }
 	}
 
 	.app-modal-content {

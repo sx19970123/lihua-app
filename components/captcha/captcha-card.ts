@@ -1,20 +1,19 @@
 // 验证码·卡片开关：打开与关闭、状态复位、在途任务清理
-import { nextTick } from 'vue'
 import type { CaptchaContext } from './captcha-context'
 
 export type CaptchaCard = {
-	// 打开：已打开则忽略；收起键盘后渲染出起点态（浮层透明/卡片缩小），下一拍再切进场态触发过渡
+	// 打开：收起键盘并加载新验证码
 	open : () => void
-	// 关闭：清掉在途任务，带 id 时发 success，随后隐藏浮层并复位状态
+	// 关闭：取消在途任务并启动退场，带 id 时发 success
 	close : (emitId ?: string) => void
-	// 关闭后把进场、滑切、数据与交互状态复位到初始值
-	resetState : () => void
+	// 退场后卸载浮层并复位状态
+	finishClose : () => void
 	// 清掉校验结果倒计时并取消在途挖矿（关闭、刷新、卸载时调）
 	stopJobs : () => void
 }
 
 export const createCaptchaCard = (ctx : CaptchaContext) : CaptchaCard => {
-	// 打开：已打开则忽略；收起键盘后渲染出起点态（浮层透明/卡片缩小），下一拍再切进场态触发过渡
+	// 打开：收起键盘并加载新验证码
 	const open = () => {
 		if (ctx.visible.value) {
 			return
@@ -25,24 +24,29 @@ export const createCaptchaCard = (ctx : CaptchaContext) : CaptchaCard => {
 		} catch (err) {
 			console.warn('uni.hideKeyboard 不可用：需重打含 uni-keyboard 模块的自定义基座')
 		}
+		resetState()
 		ctx.visible.value = true
-		nextTick(() => {
-			ctx.entered.value = true
-		})
 		ctx.flow.getCaptcha()
 	}
 
 	const close = (emitId ?: string) => {
+		if (!ctx.visible.value) return
+		ctx.session++
 		stopJobs()
+		ctx.visible.value = false
+		if (!ctx.rendered.value) resetState()
 		if (emitId !== undefined) {
 			ctx.emit('success', emitId)
 		}
-		ctx.visible.value = false
+	}
+
+	const finishClose = () => {
+		if (ctx.visible.value) return
+		ctx.rendered.value = false
 		resetState()
 	}
 
 	const resetState = () => {
-		ctx.entered.value = false
 		ctx.slidePhase.value = 'idle'
 		ctx.contentAnim.value = false
 		ctx.optsHold.value = false
@@ -68,5 +72,5 @@ export const createCaptchaCard = (ctx : CaptchaContext) : CaptchaCard => {
 		ctx.cancelPowMining = undefined
 	}
 
-	return { open, close, resetState, stopJobs }
+	return { open, close, finishClose, stopJobs }
 }

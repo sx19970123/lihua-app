@@ -1,141 +1,151 @@
 <template>
 	<view class="lh-cap">
 		<!-- 遮罩与浮层同父兄弟、同为 fixed，层序靠显式 z-index（浮层高于 app-mask 的 999） -->
-		<app-mask :visible="visible" />
-		<view v-if="visible" class="lh-cap-mask" :class="{ 'lh-cap-mask--in': entered }" @touchmove="onMaskTouchMove">
-			<view class="lh-cap-card" :class="sizeClass">
-				<!-- 右上操作区：App/Web 常驻节点 opacity 过渡淡入淡出；微信端 v-if 挂卸 -->
-				<!-- 点击挂外层 view（uni-icons 的 click 转发在微信端不可靠） -->
-				<!-- #ifndef MP-WEIXIN -->
-				<view class="lh-cap-opts" :class="{ 'lh-cap-opts--show': optsVisible }">
-					<view class="lh-cap-opts-btn" hover-class="app-pressed-text" :hover-stay-time="100"
-						@click="refresh(false)">
-						<app-icon class="lh-cap-opts-icon" name="refresh" />
-					</view>
-					<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="app-pressed-text" :hover-stay-time="100"
-						@click="close()">
-						<app-icon class="lh-cap-opts-icon" name="close" />
-					</view>
-				</view>
-				<!-- #endif -->
-				<!-- #ifdef MP-WEIXIN -->
-				<view v-if="optsVisible" class="lh-cap-opts lh-cap-opts--show">
-					<view class="lh-cap-opts-btn" hover-class="app-pressed-text" :hover-stay-time="100"
-						@click="refresh(false)">
-						<app-icon class="lh-cap-opts-icon" name="refresh" />
-					</view>
-					<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="app-pressed-text" :hover-stay-time="100"
-						@click="close()">
-						<app-icon class="lh-cap-opts-icon" name="close" />
-					</view>
-				</view>
-				<!-- #endif -->
-
-				<!-- 切换期间中央 loading：滑出完成且响应未到才显示，数据到进 in 相位即藏 -->
-				<view v-if="slidePhase === 'waiting'" class="lh-cap-switch-loading">
-					<app-loading :size="24" />
-					<text class="lh-cap-zone-text">正在加载...</text>
-				</view>
-
-				<!-- 内容裁切层：overflow 收在 padding 内缘，滑出/滑入的内容碰边即消失 -->
-				<view class="lh-cap-clip">
-					<!-- 加载 / 错误 -->
-					<view v-if="captchaLoading" class="lh-cap-zone">
-						<app-loading :size="24" />
-						<text class="lh-cap-zone-text">加载中...</text>
-					</view>
-					<!-- view 承担居中，点击挂外层 -->
-					<view v-else-if="loadingError" class="lh-cap-error" @click="refresh(false)">
-						<text class="lh-cap-error-text">{{ loadingError }}，点击重试</text>
-					</view>
-
-					<!-- 工作量证明（POW）：滑动→挖矿（钮变 spinner）→彩带结果；:key 换码重建 -->
-					<!-- 静态 style 起点 -288：App/Web 由 setProperty 直驱；微信端由 :style 三态覆盖（见 slideStyleMp） -->
-					<view v-else-if="type === 'POW'" :key="'pow-' + captchaId" class="lh-cap-pow"
-						style="transform: translateX(-288px)" :class="slideStyleMp" ref="contentEl">
-						<text class="lh-cap-tip">安全校验</text>
-						<view class="lh-cap-track">
-							<!-- 层序（低→高）：色带 < 轨道文案 < 圆钮，按 DOM 序定层级；色带与圆钮同值直驱 -->
-							<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-track-fill" ref="powFillEl" :style="themeBg"></view>
-							<text class="lh-cap-track-text">{{ powTrackText }}</text>
-							<!-- 结果彩带：从左向右铺满轨道，文案铺满后淡入 -->
-							<view v-if="powPhase === 'success' || powPhase === 'fail'"
-								class="lh-cap-ribbon" :class="powPhase === 'success' ? 'lh-cap-ribbon-ok' : 'lh-cap-ribbon-no'">
-								<text class="lh-cap-ribbon-text">{{ powPhase === 'success' ? powSuccessMsg : powFailMsg }}</text>
+		<app-mask :visible="visible" :duration="MODAL_LEAVE_MS" />
+		<!-- #ifdef MP-WEIXIN -->
+		<!-- 用 catchtouchmove 阻止背景页滚动，卡片内滑块仍先处理自身手势。 -->
+		<view v-if="visible || rendered" class="lh-cap-mask" @touchmove.stop.prevent="onMaskTouchMove">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		<view v-if="visible || rendered" class="lh-cap-mask" @touchmove="onMaskTouchMove">
+		<!-- #endif -->
+			<view class="lh-cap-center" :style="centerStyle">
+				<app-transition :show="visible" name="modal" @enter="rendered = true" @after-leave="finishClose">
+					<view class="lh-cap-card" :class="sizeClass">
+						<!-- 右上操作区：App/Web 常驻节点 opacity 过渡淡入淡出；微信端 v-if 挂卸 -->
+						<!-- 点击挂外层 view（uni-icons 的 click 转发在微信端不可靠） -->
+						<!-- #ifndef MP-WEIXIN -->
+						<view class="lh-cap-opts" :class="{ 'lh-cap-opts--show': optsVisible }">
+							<view class="lh-cap-opts-btn" hover-class="app-pressed-text" :hover-stay-time="100"
+								@click="refresh(false)">
+								<app-icon class="lh-cap-opts-icon" name="refresh" />
 							</view>
-							<view class="lh-cap-unit" ref="powUnitEl" @touchstart="onPowTouchStart"
-								@touchmove="onPowTouchMove" @touchend="onPowTouchEnd" @touchcancel="onPowTouchCancel">
-								<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
-								<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-unit-thumb">
-									<button class="lh-cap-thumb-button" hover-class="none" aria-label="拖动完成验证"
-										:style="themeBg"></button>
-									<app-loading v-if="powPhase === 'mining'" :size="20" :color="thumbIconColor" />
-									<app-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
+							<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="app-pressed-text" :hover-stay-time="100"
+								@click="close()">
+								<app-icon class="lh-cap-opts-icon" name="close" />
+							</view>
+						</view>
+						<!-- #endif -->
+						<!-- #ifdef MP-WEIXIN -->
+						<view v-if="optsVisible" class="lh-cap-opts lh-cap-opts--show">
+							<view class="lh-cap-opts-btn" hover-class="app-pressed-text" :hover-stay-time="100"
+								@click="refresh(false)">
+								<app-icon class="lh-cap-opts-icon" name="refresh" />
+							</view>
+							<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="app-pressed-text" :hover-stay-time="100"
+								@click="close()">
+								<app-icon class="lh-cap-opts-icon" name="close" />
+							</view>
+						</view>
+						<!-- #endif -->
+
+						<!-- 切换期间中央 loading：滑出完成且响应未到才显示，数据到进 in 相位即藏 -->
+						<view v-if="slidePhase === 'waiting'" class="lh-cap-switch-loading">
+							<app-loading :size="24" />
+							<text class="lh-cap-zone-text">正在加载...</text>
+						</view>
+
+						<!-- 内容裁切层：overflow 收在 padding 内缘，滑出/滑入的内容碰边即消失 -->
+						<view class="lh-cap-clip">
+							<!-- 加载 / 错误 -->
+							<view v-if="captchaLoading" class="lh-cap-zone">
+								<app-loading :size="24" />
+								<text class="lh-cap-zone-text">加载中...</text>
+							</view>
+							<!-- view 承担居中，点击挂外层 -->
+							<view v-else-if="loadingError" class="lh-cap-error" @click="refresh(false)">
+								<text class="lh-cap-error-text">{{ loadingError }}，点击重试</text>
+							</view>
+
+							<!-- 工作量证明（POW）：滑动→挖矿（钮变 spinner）→彩带结果；:key 换码重建 -->
+							<!-- 静态 style 起点 -288：App/Web 由 setProperty 直驱；微信端由 :style 三态覆盖（见 slideStyleMp） -->
+							<view v-else-if="type === 'POW'" :key="'pow-' + captchaId" class="lh-cap-pow"
+								style="transform: translateX(-288px)" :class="slideStyleMp" ref="contentEl">
+								<text class="lh-cap-tip">安全校验</text>
+								<view class="lh-cap-track">
+									<!-- 层序（低→高）：色带 < 轨道文案 < 圆钮，按 DOM 序定层级；色带与圆钮同值直驱 -->
+									<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-track-fill" ref="powFillEl" :style="themeBg"></view>
+									<text class="lh-cap-track-text">{{ powTrackText }}</text>
+									<!-- 结果彩带：从左向右铺满轨道，文案铺满后淡入 -->
+									<view v-if="powPhase === 'success' || powPhase === 'fail'"
+										class="lh-cap-ribbon" :class="powPhase === 'success' ? 'lh-cap-ribbon-ok' : 'lh-cap-ribbon-no'">
+										<text class="lh-cap-ribbon-text">{{ powPhase === 'success' ? powSuccessMsg : powFailMsg }}</text>
+									</view>
+									<view class="lh-cap-unit" ref="powUnitEl" @touchstart="onPowTouchStart"
+										@touchmove="onPowTouchMove" @touchend="onPowTouchEnd" @touchcancel="onPowTouchCancel">
+										<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
+										<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-unit-thumb">
+											<button class="lh-cap-thumb-button" hover-class="none" aria-label="拖动完成验证"
+												:style="themeBg"></button>
+											<app-loading v-if="powPhase === 'mining'" :size="20" :color="thumbIconColor" />
+											<app-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
+										</view>
+									</view>
+								</view>
+							</view>
+
+								<!-- 图形四类型；:key 换码重建防 transform 残留 -->
+								<view v-else :key="'graphic-' + captchaId" class="lh-cap-graphic"
+									style="transform: translateX(-288px)" :class="slideStyleMp" ref="contentEl">
+								<text class="lh-cap-tip">{{ type === 'WORD_IMAGE_CLICK' ? '请依次点击文字' : '拖动滑块完成拼图' }}</text>
+								<view v-if="type === 'WORD_IMAGE_CLICK'" class="lh-cap-click-tips">
+									<image class="lh-cap-click-hint" :src="sliderImage" mode="scaleToFill" />
+								</view>
+								<view class="lh-cap-image-wrap">
+									<image class="lh-cap-image" :src="backgroundImage" mode="scaleToFill" />
+									<!-- 拼接：overflow hidden 窗口 + 整图平移 -->
+									<view v-if="type === 'CONCAT'" key="concat" class="lh-cap-concat" :style="{ height: concatHeight + 'px' }">
+										<view class="lh-cap-concat-strip" ref="sliderEl">
+											<image class="lh-cap-concat-img" :src="backgroundImage" mode="scaleToFill" />
+											<image class="lh-cap-concat-img" :src="backgroundImage" mode="scaleToFill" />
+										</view>
+									</view>
+									<view v-else-if="type === 'ROTATE'" key="rotate" class="lh-cap-rotate-box">
+										<image class="lh-cap-rotate-img" ref="sliderEl" :style="{ width: (pieceWidth || 180) + 'px' }"
+											:src="sliderImage" mode="scaleToFill" @load="onPieceLoad" />
+									</view>
+									<view v-else-if="type === 'SLIDER'" key="slider" class="lh-cap-slider" ref="sliderEl">
+										<image class="lh-cap-slider-img" :style="{ width: (pieceWidth || 180) + 'px' }"
+											:src="sliderImage" mode="scaleToFill" @load="onPieceLoad" />
+									</view>
+									<!-- 结果横条：仅点选（无轨道）沿用图片底部滑入形态 -->
+									<view v-if="showResult && type === 'WORD_IMAGE_CLICK'" class="lh-cap-status"
+										:class="resultOk ? 'lh-cap-status-ok' : 'lh-cap-status-no'">
+										<text class="lh-cap-status-text">{{ resultMsg }}</text>
+									</view>
+									<!-- 点选蒙层：touchend 取坐标（click 事件无可靠坐标） -->
+									<view v-if="type === 'WORD_IMAGE_CLICK'" id="lh-cap-click-mask" class="lh-cap-click-mask" @touchend="onMaskTap">
+										<view v-for="(item, index) in trackArr" :key="index" class="lh-cap-click-dot"
+											:style="{ left: item.x - 13 + 'px', top: item.y - 13 + 'px', backgroundColor: baseColor }">
+											<text class="lh-cap-click-dot-text" :style="{ color: thumbIconColor }">{{ index + 1 }}</text>
+										</view>
+									</view>
+								</view>
+								<view v-if="type !== 'WORD_IMAGE_CLICK'" class="lh-cap-track">
+									<view v-if="!showResult" class="lh-cap-track-fill" ref="dragFillEl" :style="themeBg"></view>
+									<text class="lh-cap-track-text">{{ verifying ? '正在验证...' : TRACK_PLACEHOLDER }}</text>
+									<!-- 结果彩带：从左向右铺满轨道，文案铺满后淡入 -->
+									<view v-if="showResult" class="lh-cap-ribbon" :class="resultOk ? 'lh-cap-ribbon-ok' : 'lh-cap-ribbon-no'">
+										<text class="lh-cap-ribbon-text">{{ resultMsg }}</text>
+									</view>
+									<view class="lh-cap-unit" ref="dragUnitEl" @touchstart="onDragStart"
+										@touchmove="onDragMove" @touchend="onDragEnd" @touchcancel="onDragCancel">
+										<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
+										<view v-if="!showResult" class="lh-cap-unit-thumb">
+											<button class="lh-cap-thumb-button" hover-class="none" aria-label="拖动完成验证"
+												:style="themeBg"></button>
+											<app-loading v-if="verifying" :size="20" :color="thumbIconColor" />
+											<app-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
+										</view>
+									</view>
 								</view>
 							</view>
 						</view>
-					</view>
 
-						<!-- 图形四类型；:key 换码重建防 transform 残留 -->
-						<view v-else :key="'graphic-' + captchaId" class="lh-cap-graphic"
-							style="transform: translateX(-288px)" :class="slideStyleMp" ref="contentEl">
-						<text class="lh-cap-tip">{{ type === 'WORD_IMAGE_CLICK' ? '请依次点击文字' : '拖动滑块完成拼图' }}</text>
-						<view v-if="type === 'WORD_IMAGE_CLICK'" class="lh-cap-click-tips">
-							<image class="lh-cap-click-hint" :src="sliderImage" mode="scaleToFill" />
-						</view>
-						<view class="lh-cap-image-wrap">
-							<image class="lh-cap-image" :src="backgroundImage" mode="scaleToFill" />
-							<!-- 拼接：overflow hidden 窗口 + 整图平移 -->
-							<view v-if="type === 'CONCAT'" key="concat" class="lh-cap-concat" :style="{ height: concatHeight + 'px' }">
-								<view class="lh-cap-concat-strip" ref="sliderEl">
-									<image class="lh-cap-concat-img" :src="backgroundImage" mode="scaleToFill" />
-									<image class="lh-cap-concat-img" :src="backgroundImage" mode="scaleToFill" />
-								</view>
-							</view>
-							<view v-else-if="type === 'ROTATE'" key="rotate" class="lh-cap-rotate-box">
-								<image class="lh-cap-rotate-img" ref="sliderEl" :style="{ width: (pieceWidth || 180) + 'px' }"
-									:src="sliderImage" mode="scaleToFill" @load="onPieceLoad" />
-							</view>
-							<view v-else-if="type === 'SLIDER'" key="slider" class="lh-cap-slider" ref="sliderEl">
-								<image class="lh-cap-slider-img" :style="{ width: (pieceWidth || 180) + 'px' }"
-									:src="sliderImage" mode="scaleToFill" @load="onPieceLoad" />
-							</view>
-							<!-- 结果横条：仅点选（无轨道）沿用图片底部滑入形态 -->
-							<view v-if="showResult && type === 'WORD_IMAGE_CLICK'" class="lh-cap-status"
-								:class="resultOk ? 'lh-cap-status-ok' : 'lh-cap-status-no'">
-								<text class="lh-cap-status-text">{{ resultMsg }}</text>
-							</view>
-							<!-- 点选蒙层：touchend 取坐标（click 事件无可靠坐标） -->
-							<view v-if="type === 'WORD_IMAGE_CLICK'" id="lh-cap-click-mask" class="lh-cap-click-mask" @touchend="onMaskTap">
-								<view v-for="(item, index) in trackArr" :key="index" class="lh-cap-click-dot"
-									:style="{ left: item.x - 13 + 'px', top: item.y - 13 + 'px', backgroundColor: baseColor }">
-									<text class="lh-cap-click-dot-text" :style="{ color: thumbIconColor }">{{ index + 1 }}</text>
-								</view>
-							</view>
-						</view>
-						<view v-if="type !== 'WORD_IMAGE_CLICK'" class="lh-cap-track">
-							<view v-if="!showResult" class="lh-cap-track-fill" ref="dragFillEl" :style="themeBg"></view>
-							<text class="lh-cap-track-text">{{ verifying ? '正在验证...' : TRACK_PLACEHOLDER }}</text>
-							<!-- 结果彩带：从左向右铺满轨道，文案铺满后淡入 -->
-							<view v-if="showResult" class="lh-cap-ribbon" :class="resultOk ? 'lh-cap-ribbon-ok' : 'lh-cap-ribbon-no'">
-								<text class="lh-cap-ribbon-text">{{ resultMsg }}</text>
-							</view>
-							<view class="lh-cap-unit" ref="dragUnitEl" @touchstart="onDragStart"
-								@touchmove="onDragMove" @touchend="onDragEnd" @touchcancel="onDragCancel">
-								<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
-								<view v-if="!showResult" class="lh-cap-unit-thumb">
-									<button class="lh-cap-thumb-button" hover-class="none" aria-label="拖动完成验证"
-										:style="themeBg"></button>
-									<app-loading v-if="verifying" :size="20" :color="thumbIconColor" />
-									<app-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
-								</view>
-							</view>
-						</view>
+						<!-- 校验期间透明阻断层 -->
+						<view v-if="verifying || !visible" class="lh-cap-freeze" @click.stop @touchmove="onFreezeTouchMove"></view>
 					</view>
-				</view>
-
-				<!-- 校验期间透明阻断层 -->
-				<view v-if="verifying" class="lh-cap-freeze" @touchmove="onFreezeTouchMove"></view>
+				</app-transition>
 			</view>
 		</view>
 	</view>
@@ -147,9 +157,12 @@
 	// 压暗交给 app-mask（页面内层 + 导航栏/tabBar 原生条带）；本组件只出全屏浮层与卡片。
 	// 文件分工：captcha-context 共享状态；captcha-platform 与 platform/ 滑切写层；captcha-card 开关与任务清理；captcha-flow 取码滑切、提交与刷新；captcha-measure 量测；captcha-drag 触摸与直驱。
 	import AppMask from '@/components/app-mask/index.uvue'
+	import AppTransition from '@/components/app-transition/index.uvue'
+	import { MODAL_LEAVE_MS } from '@/components/app-transition/presets'
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { useThemeStore } from '@/stores/theme'
 	import { resolveColors } from '@/utils/components/color'
+	import { useFormFactor } from '@/utils/form-factor'
 	// #ifdef MP-WEIXIN
 	import { createPlatform } from './platform/mp'
 	// #endif
@@ -189,18 +202,59 @@
 	ctx.flow = createCaptchaFlow(ctx)
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { visible, entered, slidePhase, captchaLoading, loadingError, type, captchaId, backgroundImage, sliderImage, concatHeight, pieceWidth, powPhase, powSuccessMsg, powFailMsg, showResult, resultOk, resultMsg, trackArr, verifying, sizeClass, optsVisible, powTrackText, TRACK_PLACEHOLDER, contentEl, powUnitEl, powFillEl, dragUnitEl, dragFillEl, sliderEl } = ctx
+	const { visible, rendered, slidePhase, captchaLoading, loadingError, type, captchaId, backgroundImage, sliderImage, concatHeight, pieceWidth, powPhase, powSuccessMsg, powFailMsg, showResult, resultOk, resultMsg, trackArr, verifying, sizeClass, optsVisible, powTrackText, TRACK_PLACEHOLDER, contentEl, powUnitEl, powFillEl, dragUnitEl, dragFillEl, sliderEl } = ctx
 
+
+	const formFactor = useFormFactor()
+	const centerStyle = computed((): string => {
+		void formFactor.events.value
+		if (!visible.value && !rendered.value) return ''
+		const win = uni.getWindowInfo()
+		const insets = win.safeAreaInsets
+		let origin = win.windowTop ?? 0
+		let height = formFactor.height.value || win.windowHeight
+		let topBar = 0
+		let bottomBar = 0
+		let safeBottom = insets?.bottom ?? 0
+		// #ifdef APP
+		const body = ctx.ownerPage?.pageBody
+		origin = body?.top ?? origin
+		if (body != null && body.height > 0) height = body.height as number
+		safeBottom = ctx.ownerPage?.safeAreaInsets.bottom ?? safeBottom
+		// #endif
+		// #ifdef WEB
+		topBar = origin
+		bottomBar = win.windowBottom ?? 0
+		origin = 0
+		height += topBar + bottomBar
+		// #endif
+		// 将屏幕安全区换算到全屏浮层的坐标系，已在页面之外的部分无需再扣。
+		const top = Math.max(topBar, (insets?.top ?? 0) - origin)
+		const outsideBottom = Math.max(0, win.screenHeight - origin - height)
+		const bottom = Math.max(bottomBar, safeBottom - outsideBottom)
+		return 'top:' + top + 'px;bottom:' + bottom + 'px;left:' + (insets?.left ?? 0)
+			+ 'px;right:' + (insets?.right ?? 0) + 'px'
+	})
+
+	watch(formFactor.events, () => {
+		if (!visible.value || ctx.optsHold.value || type.value !== 'WORD_IMAGE_CLICK') return
+		// 居中位置变化后，点选题要用新位置换算触点。
+		nextTick(() => {
+			if (visible.value && !ctx.optsHold.value && type.value === 'WORD_IMAGE_CLICK') {
+				ctx.measure.measureMask()
+			}
+		})
+	})
 
 	const { slideStyleMp } = ctx.platform
-	const { open, close } = ctx.card
+	const { open, close, finishClose } = ctx.card
 
 	// #ifdef APP || WEB
 	onBackPress(() : boolean => {
-		if (!visible.value) {
+		if (!visible.value && !rendered.value) {
 			return false
 		}
-		close()
+		if (visible.value) close()
 		return true
 	})
 	// #endif
@@ -208,11 +262,17 @@
 	const { onPieceLoad } = ctx.measure
 	const { onPowTouchStart, onPowTouchMove, onPowTouchEnd, onPowTouchCancel, onDragStart, onDragMove, onDragEnd, onDragCancel, onMaskTap } = ctx.drag
 
-	// 遮罩/阻断层滚动拦截（x 端 touch 修饰符不可靠，须回调内手动调用）
+	// #ifdef MP-WEIXIN
+	const onMaskTouchMove = () => {}
+	// #endif
+	// #ifndef MP-WEIXIN
+	// App/Web 的滚动拦截仍经事件对象处理。
 	const onMaskTouchMove = (e : TouchEvent) => {
 		e.stopPropagation()
 		e.preventDefault()
 	}
+
+	// #endif
 
 	const onFreezeTouchMove = (e : TouchEvent) => {
 		e.stopPropagation()
@@ -230,6 +290,7 @@
 	})
 
 	onUnmounted(() => {
+		ctx.session++
 		ctx.card.stopJobs()
 	})
 
@@ -248,14 +309,16 @@
 		width: 100%;
 		height: 100%;
 		z-index: 1000;
-		justify-content: center;
-		align-items: center;
-		opacity: 0;
-		transition: opacity 200ms ease-out;
 	}
 
-	.lh-cap-mask--in {
-		opacity: 1;
+	.lh-cap-center {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		justify-content: center;
+		align-items: center;
 	}
 
 	.lh-cap-card {
@@ -267,12 +330,7 @@
 		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
 		padding: var(--std-gap-lg);
 		overflow: hidden;
-		transform: scale(0.92);
-		transition: height 300ms ease, transform 250ms ease-out;
-	}
-
-	.lh-cap-card--in {
-		transform: scale(1);
+		transition: height 300ms ease;
 	}
 
 	.lh-cap-card--loading {

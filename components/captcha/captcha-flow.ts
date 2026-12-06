@@ -18,6 +18,7 @@ export const createCaptchaFlow = (ctx : CaptchaContext) : CaptchaFlow => {
 
 	// slide=true 走滑切流：旧内容右滑出与请求并行 → 换数据（:key 重建容器）→ 新内容从左滑入
 	const getCaptcha = async (slide : boolean = false) => {
+		const session = ctx.session
 		const prevHeight = (ctx.captchaLoading.value || ctx.loadingError.value) ? 298 : (ctx.type.value === 'POW' ? 136 : 298)
 		ctx.optsHold.value = true
 		if (slide) {
@@ -36,6 +37,7 @@ export const createCaptchaFlow = (ctx : CaptchaContext) : CaptchaFlow => {
 				// 滑出动画（300ms）与请求竞速：响应先到=无 loading；滑出先完成=waiting 相位显示 loading
 				const slideDone = sleep(300)
 				const first = await Promise.race([job.then(() => 'job'), slideDone.then(() => 'slide')])
+				if (session !== ctx.session) return
 				if (first === 'slide') {
 					ctx.slidePhase.value = 'waiting'
 					await slideDone
@@ -46,6 +48,7 @@ export const createCaptchaFlow = (ctx : CaptchaContext) : CaptchaFlow => {
 			} else {
 				resp = await job
 			}
+			if (session !== ctx.session) return
 			if (resp.code !== 200 || !resp.data) {
 				throw new Error(`code=${resp.code}`)
 			}
@@ -59,12 +62,14 @@ export const createCaptchaFlow = (ctx : CaptchaContext) : CaptchaFlow => {
 					? (ctx.heightFlip.value ? 'lh-cap-h-grow-a' : 'lh-cap-h-grow-b')
 					: (ctx.heightFlip.value ? 'lh-cap-h-shrink-a' : 'lh-cap-h-shrink-b')
 				await sleep(120)
+				if (session !== ctx.session) return
 			}
 			// 赋值前切 in：容器首渲染即 prep 左外态，统一左滑入场
 			ctx.slidePhase.value = 'in'
 			ctx.type.value = d.type
 			if (crossHeight) {
 				await nextTick()
+				if (session !== ctx.session) return
 				ctx.heightAnim.value = ''
 			}
 			ctx.captchaId.value = d.id
@@ -93,10 +98,11 @@ export const createCaptchaFlow = (ctx : CaptchaContext) : CaptchaFlow => {
 			ctx.powFailMsg.value = '验证失败，请重试'
 			ctx.verifying.value = false
 		} catch (err) {
+			if (session !== ctx.session) return
 			console.error('验证码取码失败', err)
 			ctx.loadingError.value = '验证码加载失败'
 		} finally {
-			ctx.captchaLoading.value = false
+			if (session === ctx.session) ctx.captchaLoading.value = false
 		}
 		// 同类型刷新时轨道节点不重建，直驱位移显式归位
 		ctx.drag.resetVisual()
@@ -110,14 +116,17 @@ export const createCaptchaFlow = (ctx : CaptchaContext) : CaptchaFlow => {
 			if (ctx.platform.delaysSlideIn()) {
 				await nextTick()
 				await sleep(32)
+				if (session !== ctx.session) return
 				ctx.contentAnim.value = true
 			}
 			ctx.slidePhase.value = 'idle'
 			await sleep(300)
+			if (session !== ctx.session) return
 			ctx.optsHold.value = false
 			// 点选：滑入静止后量蒙层（动画中量绝对坐标带偏移必错）
 			if (ctx.type.value === 'WORD_IMAGE_CLICK') {
 				await nextTick()
+				if (session !== ctx.session) return
 				await ctx.measure.measureMask()
 			}
 			return
@@ -128,22 +137,28 @@ export const createCaptchaFlow = (ctx : CaptchaContext) : CaptchaFlow => {
 			if (ctx.platform.delaysSlideIn()) {
 				await nextTick()
 				await sleep(32)
+				if (session !== ctx.session) return
 				ctx.contentAnim.value = true
 			}
 			ctx.slidePhase.value = 'idle'
 			await sleep(300)
+			if (session !== ctx.session) return
 			ctx.optsHold.value = false
 		}
 		// 点选：内容渲染完成后量蒙层绝对位置（轨迹换算基准），失败按 0 兜底（轨迹偏移可容忍一次刷新）
 		if (!ctx.loadingError.value && ctx.type.value === 'WORD_IMAGE_CLICK') {
 			await nextTick()
+			if (session !== ctx.session) return
 			await ctx.measure.measureMask()
 		}
 	}
 
 	const submitCaptcha = (id : string, data : CaptchaRequestData['data'], durationMs : number, isPow : boolean) => {
+		if (!ctx.visible.value) return
+		const session = ctx.session
 		ctx.verifying.value = true
 		check({ id, data }).then(resp => {
+			if (session !== ctx.session) return
 			if (resp.code === 200 && resp.success) {
 				if (isPow) {
 					ctx.powSuccessMsg.value = `验证成功，耗时${(durationMs / 1000).toFixed(1)}秒`
@@ -185,6 +200,7 @@ export const createCaptchaFlow = (ctx : CaptchaContext) : CaptchaFlow => {
 				}
 			}
 		}).catch(err => {
+			if (session !== ctx.session) return
 			console.error(err)
 			ctx.verifying.value = false
 			refresh(false)
@@ -192,6 +208,7 @@ export const createCaptchaFlow = (ctx : CaptchaContext) : CaptchaFlow => {
 	}
 
 	const refresh = (isClose : boolean) => {
+		if (!ctx.visible.value) return
 		ctx.card.stopJobs()
 		ctx.verifying.value = false
 		// 视觉态不清：失败红态保持滑出，由 getCaptcha 换码赋值段统一清；

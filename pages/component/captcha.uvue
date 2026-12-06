@@ -20,6 +20,19 @@
 			</view>
 		</app-card>
 
+		<app-card class="demo-card" title="背景滚动测试">
+			<text class="demo-hint captcha-hint-top">滑到下方按钮并打开验证码，上下拖动卡片和卡片外的遮罩，查看背景行号是否移动。</text>
+			<view v-for="row in 10" :key="row" class="captcha-scroll-row">
+				<text class="demo-status-text">背景行 {{ row }}</text>
+			</view>
+			<view class="demo-mt-lg">
+				<app-button text="打开验证码测试滚动" :color="selectedColorStr" round block @click="openCaptcha" />
+			</view>
+			<view v-for="row in 12" :key="row + 10" class="captcha-scroll-row">
+				<text class="demo-status-text">背景行 {{ row + 10 }}</text>
+			</view>
+		</app-card>
+
 		<!-- 验证码：页内浮层，挂页面根 -->
 		<Captcha ref="captchaRef" :color="selectedColorStr" @success="onCaptchaSuccess" />
 	</view>
@@ -62,5 +75,10 @@
 
 	.captcha-hint-top {
 		margin-top: 0;
+	}
+	.captcha-scroll-row {
+		min-height: 52px;
+		justify-content: center;
+		border-bottom: 1px solid var(--std-border-color);
 	}
 </style>

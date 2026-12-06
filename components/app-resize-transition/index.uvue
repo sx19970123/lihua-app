@@ -13,7 +13,7 @@
 	// 内容自己在动高度时逐次直接落位。
 	// 变化检测：插槽内容经本组件更新时自动重量；App/Web 另监视内容层尺寸；
 	// 会自己动高度的组件（如 app-tree）经注入把每一刻的高度变化量报给本组件，盒子同一拍加上去，不等量测。
-	// 小程序没有尺寸监听：不经本组件更新、也没报变化量的变化，由调用方调 refresh。
+	// 小程序没有尺寸监听：插槽由父层更新时，用 refresh-key 或 refresh 主动重量。
 	// 平台分叉（第 3 级，因小程序端元素引用无 .style、没有尺寸监听，App 端 CSS 高度过渡不生效）：
 	// 写层 App/Web 走 setProperty 直驱，小程序走 :style 载体；高度补间 App 由 JS 逐帧驱动，Web/小程序交给 CSS 过渡。
 	// 文件分工：resize-transition-context 共享状态；resize-transition-platform 与 platform/ 写层、补间方式与尺寸监听；
@@ -30,6 +30,8 @@
 	const props = defineProps<{
 		// 由 JS 驱动高度，让外层可以在同一帧跟随。
 		syncFrames?: boolean
+		// 外部内容状态变化时触发重量，供没有尺寸监听的平台使用。
+		refreshKey?: string | number | boolean
 	}>()
 
 	const emit = defineEmits<{
@@ -39,7 +41,20 @@
 	}>()
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
+	// #ifdef MP-WEIXIN
+	const notifyParent = inject<((delta : number, duration : number) => void) | null>(RESIZE_TRANSITION_NOTIFY, null)
+	const ctx = createResizeTransitionContext((event : 'resize' | 'resize-frame', heightOrDelta : number, duration = 0) => {
+		if (event === 'resize-frame') {
+			notifyParent?.(heightOrDelta, 0)
+			emit('resize-frame', heightOrDelta)
+		} else {
+			emit('resize', heightOrDelta, duration)
+		}
+	}, () => props.syncFrames === true, createPlatform)
+	// #endif
+	// #ifndef MP-WEIXIN
 	const ctx = createResizeTransitionContext(emit, () => props.syncFrames === true, createPlatform)
+	// #endif
 
 	// 模板绑定：只别名模板要用的
 	const { boxEl, contentEl } = ctx
@@ -59,6 +74,8 @@
 	onUpdated(() => {
 		ctx.observe.refresh()
 	})
+
+	watch(() => props.refreshKey, () => ctx.observe.refresh(), { flush: 'post' })
 
 	onUnmounted(() => {
 		ctx.observe.stop()

@@ -39,10 +39,11 @@ export type CaptchaContext = {
 	// ---- 响应式状态 ----
 	// 浮层是否显示
 	visible : Ref<boolean>
+	rendered : Ref<boolean>
+	// 每次关闭后，旧请求与滑切回调都应停止写入。
+	session : number
 	// 内容容器（pow/graphic 二选一存在）：滑切位移 setProperty 直驱用
 	contentEl : Ref<any>
-	// 进场态：初始即起点，class 切换过渡
-	entered : Ref<boolean>
 	// POW↔图形高度动画 class（a/b 交替，见 getCaptcha），并入 sizeClass 输出
 	heightAnim : Ref<string>
 	// 高度动画 class 的交替位：每次跨高取反，强制 class 值变化以重播动画
@@ -151,10 +152,9 @@ export const createCaptchaContext = (props : CaptchaProps, emit : CaptchaEmit) :
 	const TRACK_PLACEHOLDER = '向右拖动完成验证'
 
 	const visible = ref<boolean>(false)
+	const rendered = ref<boolean>(false)
 	// 内容容器（pow/graphic 二选一存在）：滑切位移 setProperty 直驱用
 	const contentEl = ref<any>(null)
-	// 进场态：初始即起点，class 切换过渡
-	const entered = ref<boolean>(false)
 	// POW↔图形高度动画 class（a/b 交替，见 getCaptcha），并入 sizeClass 输出
 	const heightAnim = ref<string>('')
 	const heightFlip = ref<boolean>(false)
@@ -209,9 +209,6 @@ export const createCaptchaContext = (props : CaptchaProps, emit : CaptchaEmit) :
 		} else {
 			cls = type.value === 'POW' ? 'lh-cap-card--pow' : 'lh-cap-card--graphic'
 		}
-		if (entered.value) {
-			cls += ' lh-cap-card--in'
-		}
 		if (heightAnim.value) {
 			cls += ' ' + heightAnim.value
 		}
@@ -243,8 +240,9 @@ export const createCaptchaContext = (props : CaptchaProps, emit : CaptchaEmit) :
 		DRAG_END,
 		TRACK_PLACEHOLDER,
 		visible,
+		rendered,
+		session: 0,
 		contentEl,
-		entered,
 		heightAnim,
 		heightFlip,
 		slidePhase,

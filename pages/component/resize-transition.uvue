@@ -8,7 +8,7 @@
 			</view>
 
 			<view class="demo-mt-md">
-				<app-resize-transition v-if="transitionMode === 'on'" @resize="onResizeB">
+				<app-resize-transition v-if="transitionMode === 'on'" :refresh-key="openB" @resize="onResizeB">
 					<view v-show="openB" class="rt-block">
 						<text class="demo-body-text">开启高度过渡后，内容展开与收起会按高度差自动计算 140~360ms 缓动时长，带动外层卡片平滑伸缩。</text>
 					</view>
@@ -24,7 +24,7 @@
 		</app-card>
 
 		<app-card class="demo-card" title="增删行平滑过渡" :extra="rowsA + ' 行 · ' + heightA + 'px'">
-			<app-resize-transition ref="rtA" @resize="onResizeA">
+			<app-resize-transition ref="rtA" :refresh-key="rowsA" @resize="onResizeA">
 				<view class="demo-tail-rows">
 					<view v-for="i in renderedRowsA" :key="i" :class="i > rowsA ? 'demo-tail-row-leaving' : ''">
 						<app-list-item :divider="i > 1" :title="'动态列表行 ' + i" value="常驻项" :hover="false" />
@@ -64,7 +64,7 @@
 				<view class="rt-block">
 					<text class="demo-body-text">外层常驻内容区</text>
 				</view>
-				<app-resize-transition>
+				<app-resize-transition :refresh-key="openD" :sync-frames="syncNestedFrames">
 					<view v-show="openD" class="rt-block rt-block-gap">
 						<text class="demo-body-text">内层独立过渡区：内层展开或收起时，外层过渡盒会同步跟随高度变化。</text>
 					</view>
@@ -143,6 +143,12 @@
 
 	const openD = ref<boolean>(false)
 	const heightD = ref<number>(0)
+	// #ifdef MP-WEIXIN
+	const syncNestedFrames = true
+	// #endif
+	// #ifndef MP-WEIXIN
+	const syncNestedFrames = false
+	// #endif
 
 	const probeOpen = ref<boolean>(false)
 	const probeH = ref<number>(0)
