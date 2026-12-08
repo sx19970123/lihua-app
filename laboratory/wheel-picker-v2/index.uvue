@@ -1,39 +1,25 @@
 <template>
-	<app-wheel-picker v-if="horizontal" :model-value="modelValue" :options="options" direction="horizontal"
-		:item-size="itemSize" :max-item-width="maxItemWidth" :item-gap="itemGap" :visible-count="visibleCount"
+	<native-wheel v-if="native" :columns="nativeColumns" :selected="nativeSelected" :size="size" :visible-count="visibleCount"
+		:selected-color="selectedColor" :indicator-capsule="indicatorCapsule" @change="onNativeChange" />
+	<builtin-wheel v-else :model-value="modelValue" :options="options" :size="size" :visible-count="visibleCount"
 		:selected-color="selectedColor" :haptics="haptics" :indicator-glass="indicatorGlass"
-		:indicator-bounce="indicatorBounce" @update:model-value="relay" />
-		<native-wheel v-else-if="native" :columns="nativeColumns" :selected="nativeSelected" :size="size"
-			:visible-count="visibleCount" :selected-color="selectedColor" :indicator-capsule="indicatorCapsule"
-			@change="onNativeChange" />
-		<builtin-wheel v-else :model-value="modelValue" :options="options" :size="size" :visible-count="visibleCount"
-			:selected-color="selectedColor" :haptics="haptics" :indicator-glass="indicatorGlass"
-			:indicator-bounce="indicatorBounce" :indicator-capsule="indicatorCapsule" @update:model-value="relay" />
+		:indicator-bounce="indicatorBounce" :indicator-capsule="indicatorCapsule" @update:modelValue="relay" />
 </template>
 
 <script setup lang="ts">
-	// 滚轮选择器 v2：竖向把滚动、吸附交给系统滚轮（iOS）或官方 picker-view，横向没有对应组件、沿用现版实现
-	import AppWheelPicker from '@/components/app-wheel-picker/index.uvue'
-	import type { WheelOption, WheelValue } from '@/components/app-wheel-picker/types'
+	// 滚轮选择器 v2：竖向把滚动、吸附交给系统滚轮（iOS）或官方 picker-view
 	import { hasNativeWheel } from '@/uni_modules/lihua-wheel'
 	import BuiltinWheel from './builtin-wheel.uvue'
 	import NativeWheel from './native-wheel.uvue'
+	import type { WheelOption, WheelValue } from '@/components/app-wheel-picker/types'
 	import { findValueIndex, selectableIndex } from './selection'
 	import type { WheelSize } from './size'
 
 	const props = withDefaults(defineProps<{
 		/** 当前选中的唯一值。 */
 		modelValue?: WheelValue
-		/** 按滚动顺序排列的选项；icon 为行首图标，取值同 app-icon 的 name（横向沿用现版实现，暂不显示）。 */
+		/** 自上而下排列的选项；icon 为行首图标，取值同 app-icon 的 name。 */
 		options: WheelOption[]
-		/** 滚轮的滚动方向。 */
-		direction?: 'horizontal' | 'vertical'
-		/** 横向的行高，单位为 px；省略时按文案宽度排布。 */
-		itemSize?: number
-		/** 横向自动宽度上限，单位为 px。 */
-		maxItemWidth?: number
-		/** 横向选项之间的空白，单位为 px。 */
-		itemGap?: number
 		/** 竖向可见行数。 */
 		visibleCount?: number
 		/** 竖向的尺寸档，三档字号各不同；行高 = 行盒 + 纵向内距 × 2。 */
@@ -50,16 +36,15 @@
 		indicatorCapsule?: boolean
 		/** 有系统滚轮的平台上用系统滚轮；关闭后走官方 picker-view。 */
 		native?: boolean
-	}>(), { direction: 'vertical', visibleCount: 5, size: 'default', haptics: true, maxItemWidth: 104, itemGap: 12, indicatorCapsule: true, native: true })
+	}>(), { visibleCount: 5, size: 'default', haptics: true, indicatorCapsule: true, native: true })
 
 	const emit = defineEmits<{
 		/** 滚轮停稳后提交选中的选项值。 */
 		(e: 'update:modelValue', value: WheelValue): void
 	}>()
 
-	const horizontal = computed(() => props.direction === 'horizontal')
 	const nativeAvailable = hasNativeWheel()
-	const native = computed(() => props.native === true && !horizontal.value && nativeAvailable)
+	const native = computed(() => props.native === true && nativeAvailable)
 	// 系统滚轮停在的行下标。
 	const selected = ref(selectableIndex(props.options, findValueIndex(props.options, props.modelValue)))
 	const nativeColumns = computed(() => [props.options])

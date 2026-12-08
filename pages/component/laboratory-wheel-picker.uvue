@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="滚轮选择器 v2" desc="竖向把滚动与吸附交给系统滚轮或官方 picker-view，停稳后提交选中值；横向沿用现版实现。"
+		<demo-header title="滚轮选择器 v2" desc="把滚动与吸附交给系统滚轮或官方 picker-view，停稳后提交选中值。"
 			badge="实验" />
 
 		<app-card v-if="nativeAvailable" class="demo-section" title="引擎">
@@ -53,7 +53,7 @@
 		<app-card class="demo-section" title="竖向 · 长文案">
 			<lab-wheel-picker-v2 v-model="story" :options="stories" :native="native" :size="sizeTyped" :indicator-capsule="capsule" />
 			<text class="app-t-sm app-c-secondary">已选 {{ story }}</text>
-			<text class="demo-hint">选中行的文字放不下时横向循环滚动，两种引擎都是。iOS 系统滚轮上一碰滚轮就先还原成系统的截断标题，停稳后再从头滚；只支持单列。</text>
+			<text class="demo-hint">文字放不下时单行居中、超出部分截断，不滚动。</text>
 		</app-card>
 
 		<app-card class="demo-section" title="竖向 · 行首图标">
@@ -66,11 +66,6 @@
 			<lab-wheel-picker-v2 v-model="compact" :options="numbers" :visible-count="7" :native="native" :size="sizeTyped"
 				:indicator-capsule="capsule" />
 			<text class="app-t-sm app-c-secondary">已选 {{ compact }}</text>
-		</app-card>
-
-		<app-card class="demo-section" title="横向 · 沿用现版实现">
-			<lab-wheel-picker-v2 v-model="wide" :options="wides" direction="horizontal" />
-			<text class="app-t-sm app-c-secondary">已选 {{ wide }}</text>
 		</app-card>
 	</view>
 </template>
@@ -163,15 +158,6 @@
 
 	const numbers: WheelOption[] = Array.from({ length: 60 }, (_, index) => ({ label: ('0' + index).slice(-2), value: index }))
 	const compact = ref<WheelValue>(5)
-
-	const wides: WheelOption[] = [
-		{ label: '原始比例', value: 'original' },
-		{ label: '适配手机竖屏壁纸', value: 'wallpaper' },
-		{ label: '电影宽银幕 21:9 裁剪比例', value: 'cinema' },
-		{ label: '适配短视频封面的竖屏比例', value: 'video' },
-		{ label: '正方形', value: 'square' }
-	]
-	const wide = ref<WheelValue>('cinema')
 </script>
 
 <style lang="scss" scoped>

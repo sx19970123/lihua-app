@@ -1,24 +1,26 @@
 <template>
-	<view class="lab-wheel" :style="viewportStyle">
+	<view ref="wheelHost" class="lab-wheel" :style="viewportStyle" @touchstart="onTouchStart" @touchend="onTouchEnd"
+		@touchmove="onTouchMove" @touchcancel="onTouchCancel">
 		<!-- #ifdef APP-IOS -->
-			<glass-effect-view v-if="glass" class="lab-wheel-highlight" :class="rounded" :style="highlightStyle"
-				glass-style="regular" :interactive="false" />
+		<glass-effect-view v-if="glass" class="lab-wheel-highlight" :class="rounded" :style="highlightStyle"
+			glass-style="regular" :interactive="false" />
 		<!-- #endif -->
 		<view v-if="highlight && !glass" class="lab-wheel-highlight lab-wheel-highlight-fill" :class="rounded"
 			:style="highlightStyle" />
+		<!-- 各行同色，离中央的明暗由滚轮自带的上下蒙层承担 -->
 		<picker-view class="lab-wheel-view" :style="viewportStyle" :value="commanded" :indicator-style="indicatorStyle"
-			:mask-style="maskStyle" :mask-top-style="maskEdgeStyle" :mask-bottom-style="maskEdgeStyle" @change="onChange">
+			:mask-style="mask.whole" :mask-top-style="mask.top" :mask-bottom-style="mask.bottom" @change="onChange">
 			<picker-view-column>
 				<view v-for="(item, index) in options" :key="item.value" class="lab-wheel-item" :class="sizeClass"
 					:style="itemStyle">
-					<!-- 图标与文字挨着、整组居中；非选中行的渐隐落在整组上 -->
-					<view class="lab-wheel-row" :style="tones[index].style">
-						<app-icon v-if="item.icon != null" class="lab-wheel-icon" :class="[tones[index].className, 'lab-wheel-icon-' + size]"
-							:name="item.icon" :color="iconColor(index)" />
+					<!-- 图标与文字挨着、整组居中 -->
+					<view class="lab-wheel-row">
+						<app-icon v-if="item.icon != null" class="lab-wheel-icon"
+							:class="[tones[index].className, 'lab-wheel-icon-' + size]" :name="item.icon"
+							:color="tones[index].iconColor" />
 						<view class="lab-wheel-copy">
-							<app-text v-if="tones[index].selected" :text="item.label" overflow="marquee" align="center" :size="textSize"
-								:color="selectedColor" :active="!settling" />
-							<text v-else class="lab-wheel-label" :class="[tones[index].className, 'app-t-' + textSize]">{{ item.label }}</text>
+							<text class="lab-wheel-label" :class="[tones[index].className, 'app-t-' + textSize]"
+								:style="tones[index].style">{{ item.label }}</text>
 						</view>
 					</view>
 				</view>
@@ -31,11 +33,14 @@
 
 <script setup lang="ts">
 	import AppIcon from '@/components/app-icon/index.uvue'
-	import AppText from '@/components/app-text/index.uvue'
+	import { useWheelMask } from '@/components/app-wheel-picker/mask'
 	import type { WheelOption, WheelValue } from '@/components/app-wheel-picker/types'
 	import { supportsGlass } from '@/utils/components/glass'
 	import { haptic } from '@/utils/haptic'
 	import { createSpringControl } from '@/utils/spring'
+	// #ifdef APP-ANDROID
+	import { stopPickerFlingHandoff } from '@/uni_modules/lihua-picker-fling'
+	// #endif
 	import { findValueIndex, nearestSelectable, selectableIndex } from './selection'
 	import type { WheelSize } from './size'
 	import { wheelMetrics } from './size'
@@ -44,8 +49,6 @@
 	const SETTLE_MS = 130
 	// 程序滚动的保护期：期内到达的 change 属于滚动途中经过的行，单位为毫秒。
 	const LOCK_MS = 500
-	// 非选中行按离中央的行数渐隐，末位为更远的行。
-	const FADE = [1, 0.62, 0.4, 0.26]
 
 	const props = withDefaults(defineProps<{
 		/** 当前选中的唯一值。 */
@@ -56,7 +59,7 @@
 		size?: WheelSize
 		/** 可见行数。 */
 		visibleCount?: number
-		/** 中央行的文字颜色。 */
+		/** 各行的文字颜色；禁用行除外。 */
 		selectedColor?: string
 		/** 停到新行时提供轻触感。 */
 		haptics?: boolean
@@ -83,23 +86,20 @@
 	const itemStyle = computed(() => 'height:' + extent.value + 'px;')
 	// 官方选中条只用来定行高，显示上由自绘选中条接管。
 	const indicatorStyle = computed(() => 'height:' + extent.value + 'px;opacity:0;')
-	const maskStyle = 'background-image:linear-gradient(to bottom, transparent, transparent);background-size:100% 100%;background-position:0 0;background-repeat:no-repeat;'
-	const maskEdgeStyle = 'background-image:linear-gradient(to bottom, transparent, transparent);'
+	const mask = useWheelMask()
 
+	const wheelHost = ref<UniElement | null>(null)
 	const current = ref(selectableIndex(props.options, findValueIndex(props.options, props.modelValue)))
 	const commanded = ref([current.value])
-	const settling = ref(false)
-	const tones = computed(() => props.options.map((item, index) => {
-		const selected = index === current.value && !item.disabled
-		const className = selected ? 'app-c-emphasis' : item.disabled ? 'app-c-fourth' : 'app-c-secondary'
-		const distance = Math.min(Math.abs(index - current.value), FADE.length - 1)
-		return { selected, className, style: selected ? '' : 'opacity:' + FADE[distance] + ';' }
+	// 各行同色：禁用行用第四层色，其余行用强调色或自定义色；设置了自定义色时图标也跟着用，否则沿用类名色。
+	const tones = computed(() => props.options.map(item => {
+		const custom = item.disabled || props.selectedColor == null ? '' : props.selectedColor
+		return {
+			className: item.disabled ? 'app-c-fourth' : 'app-c-emphasis',
+			style: custom == '' ? '' : 'color:' + custom + ';',
+			iconColor: custom == '' ? undefined : custom
+		}
 	}))
-
-	/** 中央行的文字颜色只给中央行的图标；其余行的图标沿用状态色类。 */
-	function iconColor(index: number) : string | undefined {
-		return tones.value[index].selected ? props.selectedColor : undefined
-	}
 
 	const highlight = computed(() => props.options.length > 0)
 	const glass = computed(() => props.indicatorGlass === true && supportsGlass())
@@ -109,6 +109,11 @@
 	const indicatorSpring = createSpringControl(undefined, undefined, undefined, undefined, true)
 	const indicatorShift = ref(0)
 	let settleTimer: ReturnType<typeof setTimeout> | null = null
+	let touchId: number | null = null
+	// 按下时的触点纵坐标、起始行与最近震过的行
+	let touchAxis = 0
+	let dragOrigin = 0
+	let feedbackIndex = -1
 	// 挂载时官方滚轮会从首行滚到初始行，这段按程序滚动处理。
 	let lockUntil = Date.now() + LOCK_MS
 
@@ -116,6 +121,22 @@
 	function clearTimer() {
 		if (settleTimer != null) clearTimeout(settleTimer)
 		settleTimer = null
+	}
+
+	/** 从触点列表里按标识符找触点，找不到返回 null。 */
+	function touchOf(touches: UniTouch[], identifier: number | null) : UniTouch | null {
+		for (let i = 0; i < touches.length; i++) {
+			if (touches[i].identifier === identifier) return touches[i]
+		}
+		return null
+	}
+
+	/** 抬起后是否还有按着的手指。 */
+	function hasActiveTouches(event: UniTouchEvent) : boolean {
+		for (let i = 0; i < event.touches.length; i++) {
+			if (touchOf(event.changedTouches, event.touches[i].identifier) == null) return true
+		}
+		return false
 	}
 
 	/** 让玻璃选中条轻弹一下。 */
@@ -128,8 +149,17 @@
 	/** 把滚轮移到指定行，滚动途中经过的行不当作选择。 */
 	function command(index: number) {
 		clearTimer()
-		settling.value = false
 		lockUntil = Date.now() + LOCK_MS
+		// #ifdef MP-WEIXIN
+		// 受控值已是目标行时，小程序的原生滚轮不会动：先写回它实际所在的行，下一拍再下发目标行。
+		if (commanded.value[0] === index && current.value !== index) {
+			const from = current.value
+			current.value = index
+			commanded.value = [from]
+			nextTick(() => { commanded.value = [index] })
+			return
+		}
+		// #endif
 		current.value = index
 		commanded.value = [index]
 	}
@@ -139,10 +169,11 @@
 		if (!Number.isInteger(index) || index < 0 || index >= props.options.length || Date.now() < lockUntil) return
 		if (index === current.value) return
 		current.value = index
-		if (props.haptics && !props.options[index].disabled && props.options.length > 1) haptic('light')
+		// #ifndef MP-WEIXIN
+		if (props.haptics && index !== feedbackIndex && !props.options[index].disabled && props.options.length > 1) haptic('light')
+		// #endif
 		bounce()
 		clearTimer()
-		settling.value = true
 		settleTimer = setTimeout(settle, SETTLE_MS)
 	}
 
@@ -151,10 +182,47 @@
 		track(event.detail.value[0])
 	}
 
+	/** 新手势开始：记下触点，抬手时只认这一根手指。 */
+	function onTouchStart(event: UniTouchEvent) {
+		const touch = event.touches[0]
+		if (touchId != null || touch == null) return
+		touchId = touch.identifier
+		touchAxis = touch.screenY
+		dragOrigin = current.value
+		feedbackIndex = current.value
+	}
+
+	/** 手指每拖过半行算经过一行，震一下；松手后的惯性途中官方滚轮不上报位置，不震。 */
+	function onTouchMove(event: UniTouchEvent) {
+		const touch = touchOf(event.touches, touchId)
+		if (touch == null || props.options.length < 2) return
+		const index = Math.max(0, Math.min(props.options.length - 1,
+			Math.round(dragOrigin + (touchAxis - touch.screenY) / extent.value)))
+		if (index === feedbackIndex) return
+		feedbackIndex = index
+		// #ifndef MP-WEIXIN
+		// 小程序端微信官方滚轮自带过行触感，这里不震
+		if (props.haptics && !props.options[index].disabled) haptic('light')
+		// #endif
+	}
+
+	/** 最后一根手指离开后断开滚轮惯性向外层滚动区的传递。 */
+	function onTouchEnd(event: UniTouchEvent) {
+		if (hasActiveTouches(event)) return
+		touchId = null
+		// #ifdef APP-ANDROID
+		const host = wheelHost.value
+		if (host != null) stopPickerFlingHandoff(host)
+		// #endif
+	}
+
+	function onTouchCancel() {
+		touchId = null
+	}
+
 	/** 停稳后提交选中值；停在禁用行时改道到最靠近的可选项。 */
 	function settle() {
 		settleTimer = null
-		settling.value = false
 		if (Date.now() < lockUntil) return
 		const item = props.options[current.value]
 		if (item == null) return
@@ -222,7 +290,6 @@
 		flex-direction: row;
 		justify-content: center;
 		align-items: center;
-		transition: opacity 120ms ease;
 	}
 	/* 行内图标随档位，行盒钉为同档文字行高，与文字之间留一处最小间距 */
 	.lab-wheel-icon {
@@ -233,7 +300,7 @@
 	}
 	.lab-wheel-icon-small { font-size: 16px; line-height: var(--std-leading-sm); }
 	.lab-wheel-icon-large { font-size: 20px; line-height: var(--std-leading-lg); }
-	/* 文字的底座随文字宽，放不下时只让它让位；里面的文字照它的宽省略或滚动（滚动文字的根节点自带满宽） */
+	/* 文字的底座随文字宽，放不下时只让它让位，里面的文字在它的宽度内省略 */
 	.lab-wheel-copy {
 		flex-shrink: 1;
 		min-width: 0;
