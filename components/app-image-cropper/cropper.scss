@@ -16,7 +16,9 @@ $line: rgba(255, 255, 255, 0.54);
 .cropper-surface {
 	position: relative;
 	z-index: 4;
+	/* #ifndef MP-WEIXIN */
 	backdrop-filter: blur(4px);
+	/* #endif */
 }
 
 .cropper-header {
@@ -42,17 +44,20 @@ $line: rgba(255, 255, 255, 0.54);
 
 .cropper-text { color: var(--std-emphasis-color); }
 
+/* #ifdef MP-WEIXIN */
+// 小程序端操作按钮与胶囊同排：取消、完成靠左排成一组，复原独占屏幕中间。
+.cropper-header { justify-content: flex-start; }
+.cropper-action { width: auto; }
+.cropper-action-trailing { margin-left: var(--std-gap-sm); }
 .cropper-reset {
-	opacity: 0;
-	pointer-events: none;
-	transition-property: opacity;
-	transition-duration: 180ms;
+	position: absolute;
+	left: 50%;
+	top: 0;
+	width: 76px;
+	height: 52px;
+	margin-left: -38px;
 }
-
-.cropper-reset-visible {
-	opacity: 1;
-	pointer-events: auto;
-}
+/* #endif */
 
 // 允许原图延伸到操作栏下方，由外层裁剪屏幕边界。
 .cropper-stage {
@@ -69,11 +74,21 @@ $line: rgba(255, 255, 255, 0.54);
 }
 
 .cropper-photo { position: absolute; z-index: 1; pointer-events: none; }
+/* #ifdef MP-WEIXIN */
+// 小程序端垫一份模糊副本，清晰图片只露出裁剪框内，遮罩和操作区叠在副本上；图层只靠变换定位。
+.cropper-photo { will-change: transform; }
+// 模糊副本裁在图片边界内，模糊不溢出到图片之外。
+.cropper-photo-blur { overflow: hidden; }
+.cropper-backdrop { flex: 1; filter: blur(6px); }
+.cropper-window { position: absolute; z-index: 1; overflow: hidden; }
+/* #endif */
 // 四片遮罩覆盖裁剪框外的照片。
 .cropper-shade {
 	position: absolute;
 	z-index: 2;
+	/* #ifndef MP-WEIXIN */
 	backdrop-filter: blur(4px);
+	/* #endif */
 	pointer-events: none;
 }
 
@@ -128,6 +143,14 @@ $line: rgba(255, 255, 255, 0.54);
 	margin-bottom: var(--std-gap-xs);
 	justify-content: center;
 	align-items: center;
+}
+
+// 比例标签居中排列，放不下时换行；底部间距与玻璃按压形变的余量由标签组自带。
+.cropper-ratios {
+	overflow: visible;
+	padding-top: var(--std-gap-sm);
+	padding-left: var(--std-page-margin-x);
+	padding-right: var(--std-page-margin-x);
 }
 
 

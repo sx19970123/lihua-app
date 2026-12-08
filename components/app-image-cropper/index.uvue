@@ -7,8 +7,11 @@
 			<view class="cropper-action cropper-action-leading">
 				<app-button text="取消" type="secondary" size="small" round :glass="actionGlass" :disabled="locked" @click="cancel" />
 			</view>
-			<view class="cropper-action cropper-reset" :class="changed && !locked ? 'cropper-reset-visible' : ''">
-				<app-button text="复原" type="primary" color="warning" size="small" round :glass="resetGlass" :disabled="!changed || locked" @click="reset" />
+			<view class="cropper-action cropper-reset">
+				<app-transition :show="changed && !locked" name="fade">
+					<app-button text="复原" type="primary" color="warning" size="small" round :glass="resetGlass" :disabled="!changed || locked"
+						@click="reset" />
+				</app-transition>
 			</view>
 			<view class="cropper-action cropper-action-trailing">
 				<app-button text="完成" type="primary" size="small" round :glass="confirmGlass" :disabled="!ready || closing"
@@ -18,8 +21,18 @@
 
 		<view ref="stageNode" class="cropper-stage" :style="stageStyle" @touchstart="onTouch" @touchmove.stop.prevent="onMove"
 			@touchend="onTouchEnd" @touchcancel="finishGesture">
+			<!-- #ifdef MP-WEIXIN -->
+			<view v-if="src.length > 0" :key="src" class="cropper-photo cropper-photo-blur" :style="photoStyle">
+				<image :src="src" mode="scaleToFill" class="cropper-backdrop" @load="onImageLoad" @error="onImageError" />
+			</view>
+			<view v-if="ready" class="cropper-window" :style="frameStyle">
+				<image v-if="src.length > 0" :key="src" :src="src" mode="scaleToFill" class="cropper-photo" :style="windowPhotoStyle" />
+			</view>
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
 			<image v-if="src.length > 0" :key="src" :src="src" mode="scaleToFill" class="cropper-photo"
 				:style="photoStyle" @load="onImageLoad" @error="onImageError" />
+			<!-- #endif -->
 			<view v-if="shades != null" class="cropper-shade" :style="shades.top" />
 			<view v-if="shades != null" class="cropper-shade" :style="shades.left" />
 			<view v-if="shades != null" class="cropper-shade" :style="shades.right" />
@@ -53,8 +66,10 @@
 					<text class="app-t-sm cropper-text">翻转</text>
 				</view>
 			</view>
-			<app-wheel-picker v-if="ratioOptions.length > 1" :key="ratioWheelKey" direction="horizontal"
-				selected-color="var(--std-primary)" :options="ratioOptions" :model-value="active.id" @update:modelValue="selectRatio" />
+			<view v-if="options.length > 1" class="cropper-ratios">
+				<app-tag-group :options="ratioTags" :model-value="active.id" round justify="center" :glass="actionGlass"
+					@update:model-value="selectRatio" />
+			</view>
 			<view :style="bottomInsetStyle" />
 		</view>
 		<canvas ref="canvasNode" id="crop-export-canvas" type="2d" class="cropper-canvas" :style="exportCanvasStyle" />
@@ -63,16 +78,17 @@
 </template>
 
 <script setup lang="ts">
-	// 平台分叉级位 3：共用裁剪交互，画布导出按平台保存文件。
+	// 平台分叉级位 3：共用裁剪交互；画布导出按平台保存文件，图片占位边长安卓另算，
+	// 小程序端操作按钮与胶囊同排并以模糊副本垫底。
 	import { onResize } from '@dcloudio/uni-app'
 	import { useThemeStore } from '@/stores/theme'
 	import { darkPalette, lightPalette } from '@/utils/components/color'
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppTransition from '@/components/app-transition/index.uvue'
 	import type { GlassOptions } from '@/utils/components/glass'
-	import AppWheelPicker from '@/components/app-wheel-picker/index.uvue'
-	import type { WheelOption, WheelValue } from '@/components/app-wheel-picker/types'
 	import AppIcon from '@/components/app-icon/index.uvue'
+	import AppTagGroup from '@/components/app-tag-group/index.uvue'
+	import type { TagGroupValue, TagOption } from '@/components/app-tag-group/types'
 	import { createCropMotion } from './crop-motion'
 	import { createCropContext } from './crop-context'
 	import { cropOptions } from './crop-options'
@@ -83,6 +99,14 @@
 	import type { ImageCropperProps, ImageCropResult } from './types'
 
 	const actionGlass: GlassOptions = { enabled: true, interactive: true }
+	// #ifdef APP-ANDROID
+	/** 安卓图片解码的长边上限（物理像素）。 */
+	const DECODE_EDGE = 2024
+	// #endif
+	// #ifdef MP-WEIXIN
+	/** 胶囊按钮的位置信息，操作按钮与它同排对齐。 */
+	const capsule = (uni as unknown as { getMenuButtonBoundingClientRect: () => { top: number; height: number } }).getMenuButtonBoundingClientRect()
+	// #endif
 
 	const props = withDefaults(defineProps<ImageCropperProps>(), {
 		showOriginal: true, showFree: true, showSquare: true, initialRatio: 'square', outputSize: 2048, quality: 0.9, enterAnimation: true
@@ -116,10 +140,19 @@
 	const active = computed(() => options.value.find(item => item.id === edit.value?.ratio) ?? initial.value)
 	const ready = computed(() => edit.value != null)
 	const rootStyle = computed(() => 'height:' + insets.value.windowHeight + 'px;')
-	const topInsetStyle = computed(() => 'height:' + Math.max(0, (insets.value.statusBarHeight ?? 0) - (insets.value.windowTop ?? 0)) + 'px;')
+	/** 顶部留白：状态栏高度；小程序端让操作按钮的中线落在胶囊按钮的中线上，26 为顶栏高度的一半。 */
+	const topInsetStyle = computed(() => {
+		const statusBar = Math.max(0, (insets.value.statusBarHeight ?? 0) - (insets.value.windowTop ?? 0))
+		// #ifdef MP-WEIXIN
+		const aligned = capsule.top > 0 && capsule.height > 0 ? capsule.top + capsule.height / 2 - 26 : statusBar
+		return 'height:' + Math.max(0, aligned) + 'px;'
+		// #endif
+		// #ifndef MP-WEIXIN
+		return 'height:' + statusBar + 'px;'
+		// #endif
+	})
 	const bottomInsetStyle = computed(() => 'height:' + (insets.value.safeAreaInsets?.bottom ?? 0) + 'px;')
-	const ratioOptions = computed<WheelOption[]>(() => options.value.map(option => ({ label: option.label, value: option.id })))
-	const ratioWheelKey = ref(0)
+	const ratioTags = computed<TagOption[]>(() => options.value.map(option => ({ label: option.label, value: option.id })))
 	const stageStyle = computed(() => 'opacity:' + (preview.value?.opacity ?? 1) + ';')
 	const exportCanvasStyle = computed(() => {
 		const size = exportCanvasSize.value
@@ -150,16 +183,50 @@
 	let enterMeasureTimer: ReturnType<typeof setTimeout> | null = null
 	let pendingOutcome: { type: 'cancel' } | { type: 'confirm'; result: ImageCropResult } | null = null
 
-	/** 应用和导出一致的顺序，先旋转图片，再沿屏幕横轴镜像。 */
-	const photoStyle = computed(() => {
+	/** 图片加载完成前占位的边长，图片按此分辨率解码。 */
+	const photoPlaceholder = computed(() => {
+		// #ifdef APP-ANDROID
+		return Math.ceil(DECODE_EDGE / Math.max(1, insets.value.pixelRatio ?? 1)) + 'px'
+		// #endif
+		// #ifndef APP-ANDROID
+		return '1px'
+		// #endif
+	})
+
+	// #ifdef MP-WEIXIN
+	/** 图片图层的基准缩放，让图层大小约为舞台宽度，之后只靠变换定位。 */
+	const photoBase = computed(() => {
+		const source = image.value
+		const longest = source == null ? 0 : Math.max(source.width, source.height)
+		return longest > 0 ? Math.min(1, stage.value.width / longest) : 1
+	})
+	// #endif
+
+	/** 写出图片的位置和变换，先旋转再沿屏幕横轴镜像；原点可按偏移换到舞台内的其他位置。 */
+	function photoBox(offsetX: number, offsetY: number) {
 		const current = preview.value
 		const source = image.value
-		if (current == null || source == null) return 'width:1px;height:1px;opacity:0;'
+		if (current == null || source == null) return 'width:' + photoPlaceholder.value + ';height:' + photoPlaceholder.value + ';opacity:0;'
+		// #ifdef MP-WEIXIN
+		const base = photoBase.value
+		return 'left:0;top:0;width:' + source.width * base + 'px;height:' + source.height * base + 'px;transform:translate(' +
+			(current.center.x - source.width * base / 2 - offsetX) + 'px,' + (current.center.y - source.height * base / 2 - offsetY) + 'px) scale(' +
+			(current.scale / base) + ') scaleX(' + current.mirror + ') rotate(' + current.angle + 'deg);'
+		// #endif
+		// #ifndef MP-WEIXIN
 		const width = source.width * current.scale
 		const height = source.height * current.scale
-		return box({ x: current.center.x - width / 2, y: current.center.y - height / 2, width, height }) +
+		return box({ x: current.center.x - width / 2 - offsetX, y: current.center.y - height / 2 - offsetY, width, height }) +
 			'transform:scaleX(' + current.mirror + ') rotate(' + current.angle + 'deg);'
-	})
+		// #endif
+	}
+
+	/** 舞台坐标下的图片样式。 */
+	const photoStyle = computed(() => photoBox(0, 0))
+	// #ifdef MP-WEIXIN
+	/** 裁剪框内清晰图片的样式，坐标相对裁剪框左上角。 */
+	const windowPhotoStyle = computed(() => (preview.value == null ? '' : photoBox(preview.value.frame.x, preview.value.frame.y)))
+	// #endif
 
 	/** 读取舞台可见尺寸和触点坐标原点。 */
 	async function measure() {
@@ -226,22 +293,18 @@
 	function onMove(event: UniTouchEvent) {
 		if (!locked.value) ctx.move(event.touches, active.value)
 	}
-	/** 滚轮吸附后才提交比例，忽略读图或导出期间的选择。 */
-	function selectRatio(value: WheelValue) {
+	/** 切换裁剪比例（标签组单选），忽略读图或导出期间的选择。 */
+	function selectRatio(value: TagGroupValue) {
+		if (value == null || Array.isArray(value)) return
 		if (value === active.value.id) return
 		const option = options.value.find(item => item.id === value)
-		if (!ready.value || locked.value || option == null) {
-			ratioWheelKey.value++
-			return
-		}
+		if (!ready.value || locked.value || option == null) return
 		motion.finish()
 		ctx.select(option)
 	}
 	/** 复原本轮编辑。 */
 	function reset() {
 		if (locked.value || !changed.value) return
-		// 比例没变时也要取消滚轮正在进行的吸附。
-		if (active.value.id === initial.value.id) ratioWheelKey.value++
 		motion.run('reset', ctx.reset)
 	}
 	/** 顺时针旋转当前图片。 */
@@ -326,7 +389,7 @@
 		imageError.value = false
 	})
 	watch(() => initial.value.id + '/' + initial.value.aspect, () => ctx.initialize(initial.value))
-	watch(() => ratioOptions.value.length > 1, () => measure())
+	watch(() => options.value.map(item => item.id + item.label).join('/'), () => measure())
 	watch(options, () => {
 		const current = edit.value
 		if (current != null && current.ratio !== active.value.id) ctx.select(active.value)

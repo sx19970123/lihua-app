@@ -121,6 +121,19 @@ function getCanvas(owner: ComponentPublicInstance): Promise<CanvasContext> {
 	})
 }
 
+// #ifdef MP-WEIXIN
+/** 在当前裁剪器实例内取导出画布节点，导出接口按节点识别画布。 */
+function getCanvasNode(owner: ComponentPublicInstance): Promise<unknown> {
+	return new Promise((resolve, reject) => {
+		uni.createSelectorQuery().in(owner).select('#crop-export-canvas').fields({ node: true }, null).exec(result => {
+			const node = (result as Array<{ node?: unknown }>)[0]?.node
+			if (node == null) reject(new Error('裁剪画布不可用'))
+			else resolve(node)
+		})
+	})
+}
+// #endif
+
 /** 解码原始图片供画布绘制。 */
 function decode(canvas: CanvasContext, src: string) {
 	const image = canvas.createImage() as unknown as CropCanvasImage
@@ -154,11 +167,13 @@ function writeDataUrl(data: string): Promise<string> {
 function saveJpeg(context: CanvasContext, canvas: UniCanvasElement, owner: ComponentPublicInstance, size: Size, quality: number): Promise<string> {
 	return new Promise((resolve, reject) => {
 		// #ifdef MP-WEIXIN
-		uni.canvasToTempFilePath({
-			canvasId: 'crop-export-canvas', canvas, width: size.width, height: size.height,
-			destWidth: size.width, destHeight: size.height, fileType: 'jpg', quality,
-			success: result => resolve(result.tempFilePath), fail: reject
-		}, owner)
+		getCanvasNode(owner).then(node => {
+			uni.canvasToTempFilePath({
+				canvasId: 'crop-export-canvas', canvas: node, width: size.width, height: size.height,
+				destWidth: size.width, destHeight: size.height, fileType: 'jpg', quality,
+				success: result => resolve(result.tempFilePath), fail: reject
+			}, owner)
+		}, reject)
 		// #endif
 		// #ifdef WEB
 		canvas.toBlob((blob) => {
