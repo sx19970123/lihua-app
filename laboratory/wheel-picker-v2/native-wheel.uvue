@@ -1,0 +1,193 @@
+<template>
+	<view :id="viewId" class="lab-wheel-native" :style="viewportStyle" />
+</template>
+
+<script setup lang="ts">
+	import { isBuiltinIcon, resolveIcon } from '@/components/app-icon/index'
+	import type { IconName } from '@/components/app-icon/types'
+	import type { WheelOption } from '@/components/app-wheel-picker/types'
+	import { useThemeStore } from '@/stores/theme'
+	import { darkPalette, lightPalette } from '@/utils/components/color'
+	import { STD_EMPHASIS, STD_EMPHASIS_DARK, STD_RADIUS_MD } from '@/utils/tokens-std'
+	import { attachWheel, detachWheel, selectWheel, updateWheel } from '@/uni_modules/lihua-wheel'
+	import { clampIndex, nearestSelectable } from './selection'
+	import { wheelMetrics } from './size'
+	import type { WheelSize } from './size'
+	import { nextWheelId } from './wheel-id'
+
+	// 宿主元素未就绪时的重试间隔与次数。
+	const RETRY_MS = 32
+	const RETRIES = 5
+	// 停稳判定：系统滚轮换了行就回调，相邻两次回调的间隔超过它才算停稳，单位为毫秒；与官方 picker-view 引擎一致。
+	const SETTLE_MS = 130
+	// 禁用行改道不等满停稳：系统的滚动动画本身慢起慢收，等久了会先停一下再跳；这么久里没再过别的行就跳走，单位为毫秒。
+	const HOP_MS = 60
+
+	const props = withDefaults(defineProps<{
+		/** 从左到右各列的选项。 */
+		columns: WheelOption[][]
+		/** 从左到右各列停在的行下标。 */
+		selected: number[]
+		/** 尺寸档，三档字号各不同；行高 = 行盒 + 纵向内距 × 2。 */
+		size?: WheelSize
+		/** 可见行数。 */
+		visibleCount?: number
+		/** 文字颜色，缺省用强调色；系统滚轮各行同色，不单独区分中央行。 */
+		selectedColor?: string
+		/** 选中条沿用系统默认胶囊；关闭后圆角改成标准中圆角。 */
+		indicatorCapsule?: boolean
+	}>(), { size: 'default', visibleCount: 5, indicatorCapsule: true })
+
+	const emit = defineEmits<{
+		/** 某列停稳后所在的行；停在禁用行时，是改道后停下的可选项（没有可选项时就是所在的禁用行）。 */
+		(e: 'change', column: number, index: number): void
+	}>()
+
+	const themeStore = useThemeStore()
+	themeStore.init()
+	const viewId = nextWheelId()
+	const metrics = computed(() => wheelMetrics(props.size))
+	const extent = computed(() => metrics.value.rowHeight)
+	const fontSize = computed(() => metrics.value.fontSize)
+	const rows = computed(() => Number.isFinite(props.visibleCount) ? Math.max(1, Math.floor(props.visibleCount)) : 5)
+	const viewportStyle = computed(() => 'height:' + extent.value * rows.value + 'px;')
+	// 下发给系统滚轮的选中条圆角；0 表示沿用系统默认胶囊。
+	const capsuleRadius = computed(() => props.indicatorCapsule === false ? STD_RADIUS_MD : 0)
+	// 系统滚轮此刻停在各列的行。
+	const shown = ref<number[]>([])
+	// 各列等待停稳的任务。
+	const settleTimers: (ReturnType<typeof setTimeout> | null)[] = []
+	let attached = false
+	let alive = true
+	let retries = 0
+	let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+	/** 把各列选项拍平成系统滚轮的下发格式。 */
+	function payload() {
+		const labels: string[] = []
+		const icons: string[] = []
+		const counts: number[] = []
+		const disabled: number[] = []
+		props.columns.forEach(column => {
+			counts.push(column.length)
+			column.forEach(item => {
+				if (item.disabled) disabled.push(labels.length)
+				labels.push(item.label)
+				icons.push(nativeGlyph(item.icon))
+			})
+		})
+		const selected = props.columns.map((column, order) => clampIndex(props.selected[order] ?? 0, column.length))
+		return { labels, icons, counts, disabled, selected }
+	}
+
+	/** 行首图标在内置图标库中的字形；自定义图标库的字体文件原生侧拿不到，按没有图标处理。 */
+	function nativeGlyph(icon?: IconName) : string {
+		const resolved = icon == null ? null : resolveIcon(icon)
+		return resolved != null && isBuiltinIcon(resolved) ? resolved.glyph : ''
+	}
+
+	/** 各行文字颜色随亮暗取值；系统滚轮各行同色，不单独区分中央行。 */
+	function colors() {
+		const dark = themeStore.isDark
+		return {
+			text: props.selectedColor || (dark ? STD_EMPHASIS_DARK : STD_EMPHASIS),
+			disabled: dark ? darkPalette.fourthColor : lightPalette.fourthColor
+		}
+	}
+
+	/** 给宿主元素挂系统滚轮；元素未就绪时稍后重试。 */
+	function attach() {
+		if (!alive) return
+		const data = payload()
+		attached = attachWheel(viewId, data.labels, data.icons, data.counts, data.disabled, data.selected, extent.value, fontSize.value, colors(), capsuleRadius.value, onNativeChange)
+		if (attached) {
+			shown.value = data.selected
+		} else if (retries < RETRIES) {
+			retries++
+			retryTimer = setTimeout(attach, RETRY_MS)
+		}
+	}
+
+	/** 清掉各列等待停稳的任务。 */
+	function clearSettles() {
+		settleTimers.forEach(timer => { if (timer != null) clearTimeout(timer) })
+		settleTimers.length = 0
+	}
+
+	/** 还在等停稳的列按当前位置立刻提交或改道；整体更新前调用，免得把用户刚停下的行冲掉。 */
+	function flushSettles() {
+		settleTimers.forEach((timer, column) => {
+			if (timer == null) return
+			clearTimeout(timer)
+			settleTimers[column] = null
+			settle(column, shown.value[column])
+		})
+	}
+
+	/** 某列某行是否禁用。 */
+	function isDisabled(column: number, index: number) : boolean {
+		return props.columns[column]?.[index]?.disabled === true
+	}
+
+	/** 系统滚轮换了行就回调：先记下位置，等它停稳再提交。 */
+	function onNativeChange(column: number, index: number) {
+		if (shown.value[column] === index) return
+		shown.value[column] = index
+		if (settleTimers[column] != null) clearTimeout(settleTimers[column])
+		settleTimers[column] = setTimeout(() => {
+			settleTimers[column] = null
+			settle(column, index)
+		}, isDisabled(column, index) ? HOP_MS : SETTLE_MS)
+	}
+
+	/**
+	 * 停稳后提交所在行；禁用行改道到最靠近的可选项。
+	 * 改道直接给滚轮下指令：途中可能刚滑过目标行，靠选中值的变化触发不了；
+	 * 一个可选项都没有时无处可去，只把所在行报上去
+	 */
+	function settle(column: number, index: number) {
+		if (isDisabled(column, index)) {
+			const target = nearestSelectable(props.columns[column] ?? [], index)
+			if (target >= 0) {
+				shown.value[column] = target
+				selectWheel(viewId, column, target, true)
+				index = target
+			}
+		}
+		emit('change', column, index)
+	}
+
+	watch([() => props.columns, () => themeStore.isDark, () => props.selectedColor, () => props.indicatorCapsule, metrics], () => {
+		if (!attached) return
+		flushSettles()
+		const data = payload()
+		shown.value = data.selected
+		updateWheel(viewId, data.labels, data.icons, data.counts, data.disabled, data.selected, extent.value, fontSize.value, colors(), capsuleRadius.value)
+	}, { deep: true })
+
+	watch(() => props.selected.map((index, order) => clampIndex(index, props.columns[order]?.length ?? 0)), targets => {
+		if (!attached) return
+		targets.forEach((index, column) => {
+			if (shown.value[column] === index) return
+			// 外部指定的位置优先：这一列不再等停稳
+			if (settleTimers[column] != null) {
+				clearTimeout(settleTimers[column])
+				settleTimers[column] = null
+			}
+			shown.value[column] = index
+			selectWheel(viewId, column, index, true)
+		})
+	})
+
+	onMounted(attach)
+	onBeforeUnmount(() => {
+		alive = false
+		clearSettles()
+		if (retryTimer != null) clearTimeout(retryTimer)
+		if (attached) detachWheel(viewId)
+	})
+</script>
+
+<style lang="scss" scoped>
+	.lab-wheel-native { width: 100%; }
+</style>

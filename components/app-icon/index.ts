@@ -49,6 +49,11 @@ export function resolveIcon(name: string, family?: string) {
 	return icon ?? (explicitFamily == null && familyName !== builtinName ? resolveGlyph(iconName, builtinFamily) : undefined)
 }
 
+/** 图标是否出自内置图标库：内置库随组件交付字体文件，其余图标库的字体只有声明方知道。 */
+export function isBuiltinIcon(icon: ReturnType<typeof resolveIcon>) : boolean {
+	return icon != null && icon.fontFamily === builtinFamily.fontFamily
+}
+
 export function iconOpticalOffset(glyph: string, fontFamily: string): number {
 	if (fontFamily !== builtinFamily.fontFamily) return 0
 	if (glyph === lihuaGlyphs['chevron-left']) return 0.034

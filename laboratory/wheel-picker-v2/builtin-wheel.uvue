@@ -1,0 +1,247 @@
+<template>
+	<view class="lab-wheel" :style="viewportStyle">
+		<!-- #ifdef APP-IOS -->
+			<glass-effect-view v-if="glass" class="lab-wheel-highlight" :class="rounded" :style="highlightStyle"
+				glass-style="regular" :interactive="false" />
+		<!-- #endif -->
+		<view v-if="highlight && !glass" class="lab-wheel-highlight lab-wheel-highlight-fill" :class="rounded"
+			:style="highlightStyle" />
+		<picker-view class="lab-wheel-view" :style="viewportStyle" :value="commanded" :indicator-style="indicatorStyle"
+			:mask-style="maskStyle" :mask-top-style="maskEdgeStyle" :mask-bottom-style="maskEdgeStyle" @change="onChange">
+			<picker-view-column>
+				<view v-for="(item, index) in options" :key="item.value" class="lab-wheel-item" :class="sizeClass"
+					:style="itemStyle">
+					<!-- 图标与文字挨着、整组居中；非选中行的渐隐落在整组上 -->
+					<view class="lab-wheel-row" :style="tones[index].style">
+						<app-icon v-if="item.icon != null" class="lab-wheel-icon" :class="[tones[index].className, 'lab-wheel-icon-' + size]"
+							:name="item.icon" :color="iconColor(index)" />
+						<view class="lab-wheel-copy">
+							<app-text v-if="tones[index].selected" :text="item.label" overflow="marquee" align="center" :size="textSize"
+								:color="selectedColor" :active="!settling" />
+							<text v-else class="lab-wheel-label" :class="[tones[index].className, 'app-t-' + textSize]">{{ item.label }}</text>
+						</view>
+					</view>
+				</view>
+				<!-- 空列表留一个空行：官方列没有任何行时会把可滚动范围算成负数、上报越界下标。 -->
+				<view v-if="options.length === 0" class="lab-wheel-item" :class="sizeClass" :style="itemStyle" />
+			</picker-view-column>
+		</picker-view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
+	import AppText from '@/components/app-text/index.uvue'
+	import type { WheelOption, WheelValue } from '@/components/app-wheel-picker/types'
+	import { supportsGlass } from '@/utils/components/glass'
+	import { haptic } from '@/utils/haptic'
+	import { createSpringControl } from '@/utils/spring'
+	import { findValueIndex, nearestSelectable, selectableIndex } from './selection'
+	import type { WheelSize } from './size'
+	import { wheelMetrics } from './size'
+
+	// 停稳判定：相邻两次 change 的间隔超过它才算停稳，单位为毫秒。
+	const SETTLE_MS = 130
+	// 程序滚动的保护期：期内到达的 change 属于滚动途中经过的行，单位为毫秒。
+	const LOCK_MS = 500
+	// 非选中行按离中央的行数渐隐，末位为更远的行。
+	const FADE = [1, 0.62, 0.4, 0.26]
+
+	const props = withDefaults(defineProps<{
+		/** 当前选中的唯一值。 */
+		modelValue?: WheelValue
+		/** 自上而下排列的选项。 */
+		options: WheelOption[]
+		/** 尺寸档，三档字号各不同；行高 = 行盒 + 纵向内距 × 2。 */
+		size?: WheelSize
+		/** 可见行数。 */
+		visibleCount?: number
+		/** 中央行的文字颜色。 */
+		selectedColor?: string
+		/** 停到新行时提供轻触感。 */
+		haptics?: boolean
+		/** 在支持的 iOS 设备上用静态液态玻璃绘制选中条。 */
+		indicatorGlass?: boolean
+		/** 停到新行时让玻璃选中条轻弹。 */
+		indicatorBounce?: boolean
+		/** 选中条用胶囊圆角；关闭后改用标准中圆角。 */
+		indicatorCapsule?: boolean
+	}>(), { size: 'default', visibleCount: 5, haptics: true, indicatorCapsule: true })
+
+	const emit = defineEmits<{
+		/** 滚轮停稳后提交选中的选项值。 */
+		(e: 'update:modelValue', value: WheelValue): void
+	}>()
+
+	const metrics = computed(() => wheelMetrics(props.size))
+	const extent = computed(() => metrics.value.rowHeight)
+	const textSize = computed(() => metrics.value.text)
+	const sizeClass = computed(() => 'lab-wheel-' + props.size)
+	const rows = computed(() => Number.isFinite(props.visibleCount) ? Math.max(1, Math.floor(props.visibleCount)) : 5)
+	const viewportHeight = computed(() => extent.value * rows.value)
+	const viewportStyle = computed(() => 'height:' + viewportHeight.value + 'px;')
+	const itemStyle = computed(() => 'height:' + extent.value + 'px;')
+	// 官方选中条只用来定行高，显示上由自绘选中条接管。
+	const indicatorStyle = computed(() => 'height:' + extent.value + 'px;opacity:0;')
+	const maskStyle = 'background-image:linear-gradient(to bottom, transparent, transparent);background-size:100% 100%;background-position:0 0;background-repeat:no-repeat;'
+	const maskEdgeStyle = 'background-image:linear-gradient(to bottom, transparent, transparent);'
+
+	const current = ref(selectableIndex(props.options, findValueIndex(props.options, props.modelValue)))
+	const commanded = ref([current.value])
+	const settling = ref(false)
+	const tones = computed(() => props.options.map((item, index) => {
+		const selected = index === current.value && !item.disabled
+		const className = selected ? 'app-c-emphasis' : item.disabled ? 'app-c-fourth' : 'app-c-secondary'
+		const distance = Math.min(Math.abs(index - current.value), FADE.length - 1)
+		return { selected, className, style: selected ? '' : 'opacity:' + FADE[distance] + ';' }
+	}))
+
+	/** 中央行的文字颜色只给中央行的图标；其余行的图标沿用状态色类。 */
+	function iconColor(index: number) : string | undefined {
+		return tones.value[index].selected ? props.selectedColor : undefined
+	}
+
+	const highlight = computed(() => props.options.length > 0)
+	const glass = computed(() => props.indicatorGlass === true && supportsGlass())
+	const rounded = computed(() => props.indicatorCapsule === false ? 'lab-wheel-highlight-rounded' : '')
+	const highlightStyle = computed(() => 'top:' + (viewportHeight.value - extent.value) / 2 + 'px;height:' + extent.value + 'px;' +
+		(glass.value && props.indicatorBounce ? 'transform:scaleX(' + (1 + indicatorShift.value * 0.004) + ');' : ''))
+	const indicatorSpring = createSpringControl(undefined, undefined, undefined, undefined, true)
+	const indicatorShift = ref(0)
+	let settleTimer: ReturnType<typeof setTimeout> | null = null
+	// 挂载时官方滚轮会从首行滚到初始行，这段按程序滚动处理。
+	let lockUntil = Date.now() + LOCK_MS
+
+	/** 清掉等待停稳的定时任务。 */
+	function clearTimer() {
+		if (settleTimer != null) clearTimeout(settleTimer)
+		settleTimer = null
+	}
+
+	/** 让玻璃选中条轻弹一下。 */
+	function bounce() {
+		if (glass.value && props.indicatorBounce) {
+			indicatorSpring.run(Math.max(4, indicatorShift.value), 0, 0, shift => { indicatorShift.value = shift })
+		}
+	}
+
+	/** 把滚轮移到指定行，滚动途中经过的行不当作选择。 */
+	function command(index: number) {
+		clearTimer()
+		settling.value = false
+		lockUntil = Date.now() + LOCK_MS
+		current.value = index
+		commanded.value = [index]
+	}
+
+	/** 记录滚轮经过的行，等它停稳再提交。 */
+	function track(index: number) {
+		if (!Number.isInteger(index) || index < 0 || index >= props.options.length || Date.now() < lockUntil) return
+		if (index === current.value) return
+		current.value = index
+		if (props.haptics && !props.options[index].disabled && props.options.length > 1) haptic('light')
+		bounce()
+		clearTimer()
+		settling.value = true
+		settleTimer = setTimeout(settle, SETTLE_MS)
+	}
+
+	/** 官方滚轮上报停到的行。 */
+	function onChange(event: UniPickerViewChangeEvent) {
+		track(event.detail.value[0])
+	}
+
+	/** 停稳后提交选中值；停在禁用行时改道到最靠近的可选项。 */
+	function settle() {
+		settleTimer = null
+		settling.value = false
+		if (Date.now() < lockUntil) return
+		const item = props.options[current.value]
+		if (item == null) return
+		if (item.disabled) {
+			const target = nearestSelectable(props.options, current.value)
+			if (target < 0) return
+			command(target)
+			const redirected = props.options[target]
+			if (redirected != null && redirected.value !== props.modelValue) emit('update:modelValue', redirected.value)
+			return
+		}
+		// 停稳后回写位置，外部再次改到同一行时才会触发滚动。
+		commanded.value = [current.value]
+		if (item.value !== props.modelValue) emit('update:modelValue', item.value)
+	}
+
+	/** 依据外部值与选项列表同步位置；外部值落在禁用行上时，改道后提交实际停下的选项。 */
+	function synchronize() {
+		const found = findValueIndex(props.options, props.modelValue)
+		const target = selectableIndex(props.options, found)
+		if (target === current.value) return
+		command(target)
+		const item = props.options[target]
+		if (found >= 0 && found !== target && item != null && item.value !== props.modelValue) {
+			emit('update:modelValue', item.value)
+		}
+	}
+
+	watch([() => props.modelValue, () => props.options.map(item => item.value), () => props.options.map(item => item.disabled)], synchronize)
+	onBeforeUnmount(() => {
+		clearTimer()
+		indicatorSpring.cancel()
+	})
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/typography.scss';
+
+	.lab-wheel { width: 100%; position: relative; }
+	.lab-wheel-view { width: 100%; position: relative; z-index: 1; }
+	.lab-wheel-highlight {
+		position: absolute;
+		left: var(--std-gap-sm);
+		right: var(--std-gap-sm);
+		border-radius: var(--std-radius-full);
+		pointer-events: none;
+	}
+	.lab-wheel-highlight-rounded { border-radius: var(--std-radius-md); }
+	.lab-wheel-highlight-fill { background-color: var(--std-secondary-bg); }
+	/* 行高 = 行盒 + 纵向内距 × 2：行盒来自 app-t-*，内距与输入框、按钮同档一致 */
+	.lab-wheel-item {
+		box-sizing: border-box;
+		justify-content: center;
+		align-items: center;
+		padding-top: var(--std-control-pad-y);
+		padding-bottom: var(--std-control-pad-y);
+		padding-left: var(--std-page-margin-x);
+		padding-right: var(--std-page-margin-x);
+	}
+	.lab-wheel-small { padding-top: var(--std-control-pad-y-sm); padding-bottom: var(--std-control-pad-y-sm); }
+	.lab-wheel-large { padding-top: var(--std-control-pad-y-lg); padding-bottom: var(--std-control-pad-y-lg); }
+	/* 一行内容：图标与文字挨着，整组居中；超宽时只压文字 */
+	.lab-wheel-row {
+		width: 100%;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+		transition: opacity 120ms ease;
+	}
+	/* 行内图标随档位，行盒钉为同档文字行高，与文字之间留一处最小间距 */
+	.lab-wheel-icon {
+		flex-shrink: 0;
+		margin-right: var(--std-gap-xs);
+		font-size: 18px;
+		line-height: var(--std-leading-base);
+	}
+	.lab-wheel-icon-small { font-size: 16px; line-height: var(--std-leading-sm); }
+	.lab-wheel-icon-large { font-size: 20px; line-height: var(--std-leading-lg); }
+	/* 文字的底座随文字宽，放不下时只让它让位；里面的文字照它的宽省略或滚动（滚动文字的根节点自带满宽） */
+	.lab-wheel-copy {
+		flex-shrink: 1;
+		min-width: 0;
+	}
+	.lab-wheel-label {
+		text-align: center;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+</style>

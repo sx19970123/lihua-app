@@ -1,0 +1,27 @@
+import { HasNativeWheel, AttachWheel, UpdateWheel, SelectWheel, DetachWheel, WheelColors } from '../interface.uts'
+
+export const hasNativeWheel = function () : boolean {
+	return true
+}
+
+@UTSJS.keepAlive
+export function attachWheel(elementId : string, labels : string[], icons : string[], counts : number[], disabled : number[], selected : number[], rowHeight : number, fontSize : number, colors : WheelColors, capsuleRadius : number, onChange : (column : number, index : number) => void) : boolean {
+	const host = uni.getElementById(elementId)?.getIOSView()
+	if (host == null) {
+		return false
+	}
+	LihuaWheel.attachSwift(id = elementId, host = host!, labels = labels, icons = icons, counts = counts, disabled = disabled, selected = selected, rowHeight = rowHeight, fontSize = fontSize, colorText = colors.text, colorDisabled = colors.disabled, capsuleRadius = capsuleRadius, onChange = onChange)
+	return true
+}
+
+export const updateWheel : UpdateWheel = function (elementId : string, labels : string[], icons : string[], counts : number[], disabled : number[], selected : number[], rowHeight : number, fontSize : number, colors : WheelColors, capsuleRadius : number) : void {
+	LihuaWheel.updateSwift(id = elementId, labels = labels, icons = icons, counts = counts, disabled = disabled, selected = selected, rowHeight = rowHeight, fontSize = fontSize, colorText = colors.text, colorDisabled = colors.disabled, capsuleRadius = capsuleRadius)
+}
+
+export const selectWheel : SelectWheel = function (elementId : string, column : number, index : number, animated : boolean) : void {
+	LihuaWheel.selectSwift(id = elementId, column = column, index = index, animated = animated)
+}
+
+export const detachWheel : DetachWheel = function (elementId : string) : void {
+	LihuaWheel.detachSwift(id = elementId)
+}

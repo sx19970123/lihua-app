@@ -1,0 +1,95 @@
+<template>
+	<app-wheel-picker v-if="horizontal" :model-value="modelValue" :options="options" direction="horizontal"
+		:item-size="itemSize" :max-item-width="maxItemWidth" :item-gap="itemGap" :visible-count="visibleCount"
+		:selected-color="selectedColor" :haptics="haptics" :indicator-glass="indicatorGlass"
+		:indicator-bounce="indicatorBounce" @update:model-value="relay" />
+		<native-wheel v-else-if="native" :columns="nativeColumns" :selected="nativeSelected" :size="size"
+			:visible-count="visibleCount" :selected-color="selectedColor" :indicator-capsule="indicatorCapsule"
+			@change="onNativeChange" />
+		<builtin-wheel v-else :model-value="modelValue" :options="options" :size="size" :visible-count="visibleCount"
+			:selected-color="selectedColor" :haptics="haptics" :indicator-glass="indicatorGlass"
+			:indicator-bounce="indicatorBounce" :indicator-capsule="indicatorCapsule" @update:model-value="relay" />
+</template>
+
+<script setup lang="ts">
+	// 滚轮选择器 v2：竖向把滚动、吸附交给系统滚轮（iOS）或官方 picker-view，横向没有对应组件、沿用现版实现
+	import AppWheelPicker from '@/components/app-wheel-picker/index.uvue'
+	import type { WheelOption, WheelValue } from '@/components/app-wheel-picker/types'
+	import { hasNativeWheel } from '@/uni_modules/lihua-wheel'
+	import BuiltinWheel from './builtin-wheel.uvue'
+	import NativeWheel from './native-wheel.uvue'
+	import { findValueIndex, selectableIndex } from './selection'
+	import type { WheelSize } from './size'
+
+	const props = withDefaults(defineProps<{
+		/** 当前选中的唯一值。 */
+		modelValue?: WheelValue
+		/** 按滚动顺序排列的选项；icon 为行首图标，取值同 app-icon 的 name（横向沿用现版实现，暂不显示）。 */
+		options: WheelOption[]
+		/** 滚轮的滚动方向。 */
+		direction?: 'horizontal' | 'vertical'
+		/** 横向的行高，单位为 px；省略时按文案宽度排布。 */
+		itemSize?: number
+		/** 横向自动宽度上限，单位为 px。 */
+		maxItemWidth?: number
+		/** 横向选项之间的空白，单位为 px。 */
+		itemGap?: number
+		/** 竖向可见行数。 */
+		visibleCount?: number
+		/** 竖向的尺寸档，三档字号各不同；行高 = 行盒 + 纵向内距 × 2。 */
+		size?: WheelSize
+		/** 中央行的文字颜色；iOS 系统滚轮各行同色，用作整列的文字颜色。 */
+		selectedColor?: string
+		/** 停到新行时提供轻触感。 */
+		haptics?: boolean
+		/** 在支持的 iOS 设备上用静态液态玻璃绘制选中条。 */
+		indicatorGlass?: boolean
+		/** 停到新行时让玻璃选中条轻弹。 */
+		indicatorBounce?: boolean
+		/** 选中条用系统默认的胶囊圆角；关闭后改用标准中圆角（--std-radius-md）。 */
+		indicatorCapsule?: boolean
+		/** 有系统滚轮的平台上用系统滚轮；关闭后走官方 picker-view。 */
+		native?: boolean
+	}>(), { direction: 'vertical', visibleCount: 5, size: 'default', haptics: true, maxItemWidth: 104, itemGap: 12, indicatorCapsule: true, native: true })
+
+	const emit = defineEmits<{
+		/** 滚轮停稳后提交选中的选项值。 */
+		(e: 'update:modelValue', value: WheelValue): void
+	}>()
+
+	const horizontal = computed(() => props.direction === 'horizontal')
+	const nativeAvailable = hasNativeWheel()
+	const native = computed(() => props.native === true && !horizontal.value && nativeAvailable)
+	// 系统滚轮停在的行下标。
+	const selected = ref(selectableIndex(props.options, findValueIndex(props.options, props.modelValue)))
+	const nativeColumns = computed(() => [props.options])
+	const nativeSelected = computed(() => [selected.value])
+
+	/** 原样转交引擎提交的值。 */
+	function relay(value: WheelValue) {
+		emit('update:modelValue', value)
+	}
+
+	/** 系统滚轮停稳到新的行并提交；禁用行只在一个可选项都没有时报来，这时只跟随位置、不提交。 */
+	function onNativeChange(_column: number, index: number) {
+		const item = props.options[index]
+		if (item == null) return
+		selected.value = index
+		if (item.disabled) return
+		if (item.value !== props.modelValue) emit('update:modelValue', item.value)
+	}
+
+	/** 外部值落在禁用行上时，改道后提交实际停下的选项。 */
+	function synchronize() {
+		const found = findValueIndex(props.options, props.modelValue)
+		const target = selectableIndex(props.options, found)
+		if (target === selected.value) return
+		selected.value = target
+		const item = props.options[target]
+		if (found >= 0 && found !== target && item != null && item.value !== props.modelValue) {
+			emit('update:modelValue', item.value)
+		}
+	}
+
+	watch([() => props.modelValue, () => props.options.map(item => item.value), () => props.options.map(item => item.disabled)], synchronize)
+</script>

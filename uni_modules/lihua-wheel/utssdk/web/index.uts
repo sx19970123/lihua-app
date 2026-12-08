@@ -1,0 +1,17 @@
+import { HasNativeWheel, AttachWheel, UpdateWheel, SelectWheel, DetachWheel, WheelColors } from '../interface.uts'
+
+// Web 降级：无系统滚轮，组件走官方 picker-view
+
+export const hasNativeWheel : HasNativeWheel = function () : boolean {
+	return false
+}
+
+export const attachWheel : AttachWheel = function (_elementId : string, _labels : string[], _icons : string[], _counts : number[], _disabled : number[], _selected : number[], _rowHeight : number, _fontSize : number, _colors : WheelColors, _capsuleRadius : number, _onChange : (column : number, index : number) => void) : boolean {
+	return false
+}
+
+export const updateWheel : UpdateWheel = function (_elementId : string, _labels : string[], _icons : string[], _counts : number[], _disabled : number[], _selected : number[], _rowHeight : number, _fontSize : number, _colors : WheelColors, _capsuleRadius : number) : void {}
+
+export const selectWheel : SelectWheel = function (_elementId : string, _column : number, _index : number, _animated : boolean) : void {}
+
+export const detachWheel : DetachWheel = function (_elementId : string) : void {}
