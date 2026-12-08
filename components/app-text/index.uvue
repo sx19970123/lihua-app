@@ -1,9 +1,16 @@
 <template>
 	<view ref="viewport" class="app-text">
-		<view class="app-text-track" :style="scrolling ? trackStyle : ''">
+		<view class="app-text-track" :class="scrolling ? 'app-text-track-marquee' : ''" :style="scrolling ? trackStyle : ''">
 			<text :class="firstTextClass" :style="scrolling ? copyStyle : colorStyle">{{ content }}</text>
 			<view v-if="scrolling" class="app-text-gap" :style="gapStyle" />
 			<text v-if="scrolling" class="app-text-line" :class="textClass" :style="copyStyle">{{ content }}</text>
+			<!-- #ifndef APP || WEB -->
+			<view v-for="copy in extraCopies" :key="copy" class="app-text-pair">
+				<view class="app-text-gap" :style="gapStyle" />
+				<text class="app-text-line" :class="textClass" :style="copyStyle">{{ content }}</text>
+			</view>
+			<view v-if="scrolling" class="app-text-gap" :style="gapStyle" />
+			<!-- #endif -->
 		</view>
 		<view v-if="shouldMeasure" class="app-text-measure" :style="measureStyle">
 			<text ref="sample" class="app-text-line" :class="textClass">{{ content }}</text>
@@ -52,6 +59,13 @@
 	const gap = computed(() => Number.isFinite(props.gap) ? Math.max(0, props.gap) : 24)
 	const speed = computed(() => Number.isFinite(props.speed) && props.speed > 0 ? props.speed : 30)
 	const distance = computed(() => textWidth.value + gap.value)
+	// #ifndef APP || WEB
+	// 跑马灯轨道两半内容相同，动画走完一半接回开头；每半边按宽度上限放若干份文案。
+	const HALF_WIDTH = 2000
+	const HALF_COPIES = 10
+	const copiesPerHalf = computed(() => Math.max(1, Math.min(HALF_COPIES, Math.floor(HALF_WIDTH / Math.max(1, distance.value)))))
+	const extraCopies = computed(() => scrolling.value ? copiesPerHalf.value * 2 - 2 : 0)
+	// #endif
 	const textClass = computed(() => 'app-t-' + props.size +
 		(props.strong ? ' app-text-strong' : '') +
 		(marquee.value && overflows.value ? '' : props.align === 'center' ? ' app-text-center' : props.align === 'end' ? ' app-text-end' : '') +
@@ -64,7 +78,14 @@
 	const colorStyle = computed(() => props.color ? 'color:' + props.color + ';' : '')
 	const copyStyle = computed(() => 'width:' + textWidth.value + 'px;' + colorStyle.value)
 	const gapStyle = computed(() => 'width:' + gap.value + 'px;')
-	const trackStyle = computed(() => 'width:' + (distance.value + textWidth.value) + 'px;transform:translateX(' + (-offset.value) + 'px);')
+	const trackStyle = computed(() => {
+		// #ifdef APP || WEB
+		return 'width:' + (distance.value + textWidth.value) + 'px;transform:translateX(' + (-offset.value) + 'px);'
+		// #endif
+		// #ifndef APP || WEB
+		return 'width:' + distance.value * copiesPerHalf.value * 2 + 'px;animation-duration:' + distance.value * copiesPerHalf.value / speed.value + 's;'
+		// #endif
+	})
 	let frame: number | null = null
 	let timer: ReturnType<typeof setTimeout> | null = null
 	let stopObserving: (() => void) | null = null
@@ -90,20 +111,17 @@
 		timer = setTimeout(() => {
 			timer = null
 			scrolling.value = true
+			// #ifdef APP || WEB
 			const start = Date.now()
 
 			function tick() {
 				if (!alive || !ready.value) return
 				offset.value = ((Date.now() - start) * speed.value / 1000) % distance.value
-				// #ifdef APP || WEB
 				frame = requestAnimationFrame(tick)
-				// #endif
-				// #ifndef APP || WEB
-				timer = setTimeout(tick, 16)
-				// #endif
 			}
 
 			tick()
+			// #endif
 		}, 350)
 	}
 
@@ -185,4 +203,14 @@
 	.app-text-strong { font-weight: 600; }
 	.app-text-center { text-align: center; }
 	.app-text-end { text-align: right; }
+
+	/* #ifndef APP || WEB */
+	/* 跑马灯的位移交给样式动画：轨道走到自身一半时接回开头。 */
+	@keyframes app-text-marquee {
+		from { transform: translateX(0); }
+		to { transform: translateX(-50%); }
+	}
+	.app-text-track-marquee { animation: app-text-marquee 1s linear infinite; }
+	.app-text-pair { flex-shrink: 0; flex-direction: row; align-items: center; }
+	/* #endif */
 </style>
