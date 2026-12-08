@@ -1,11 +1,13 @@
 export const MODAL_LEAVE_MS = 180
 export const SLIDE_BOTTOM_LEAVE_MS = 300
+export const FADE_LEAVE_MS = 180
 
-export type TransitionName = 'modal' | 'slide-bottom'
+export type TransitionName = 'modal' | 'slide-bottom' | 'fade'
 
 export const transitionLeaveMs: Record<TransitionName, number> = {
 	modal: MODAL_LEAVE_MS,
-	'slide-bottom': SLIDE_BOTTOM_LEAVE_MS
+	'slide-bottom': SLIDE_BOTTOM_LEAVE_MS,
+	fade: FADE_LEAVE_MS
 }
 
 export type MotionPreset = 'rotate' | 'mirror' | 'move' | 'reset'
