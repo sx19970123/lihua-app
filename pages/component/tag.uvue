@@ -142,6 +142,10 @@
 				<view class="demo-mt-sm">
 					<app-tag-group v-model="glassGroupSelection" :options="glassGroupOptions" multiple round />
 				</view>
+				<text class="demo-prop-label demo-mt-md">居中标签组</text>
+				<view class="demo-mt-sm">
+					<app-tag-group v-model="glassGroupSelection" :options="glassGroupOptions" justify="center" multiple round />
+				</view>
 				<text class="demo-prop-label demo-mt-md">静态玻璃标签组</text>
 				<view class="demo-mt-sm">
 					<app-tag-group v-model="glassGroupSelection" :options="glassGroupOptions"

@@ -1,17 +1,20 @@
 <template>
 	<view class="app-tag-group" :class="{ 'app-tag-group-interactive': glassInteractive }">
-		<view v-for="option in uniqueOptions" :key="option.value" class="app-tag-group-item"
-			:class="{ 'app-tag-group-item-interactive': glassInteractive }">
-			<app-tag :text="option.label" :color="option.color ?? ''" :size="size" :variant="variant"
-				:round="round" :glass="tagGlass" checkable :checked="isChecked(option.value)"
-				@update:checked="onCheckedChange(option.value, $event)" />
-		</view>
+		<app-space :justify="justify" wrap align="center">
+			<view v-for="option in uniqueOptions" :key="option.value" class="app-tag-group-item"
+				:class="{ 'app-tag-group-item-interactive': glassInteractive }">
+				<app-tag :text="option.label" :color="option.color ?? ''" :size="size" :variant="variant"
+					:round="round" :glass="tagGlass" checkable :checked="isChecked(option.value)"
+					@update:checked="onCheckedChange(option.value, $event)" />
+			</view>
+		</app-space>
 	</view>
 </template>
 
 <script setup lang="ts">
 import type { TagSize, TagVariant } from '@/components/app-tag/types'
 import AppTag from '@/components/app-tag/index.uvue'
+import AppSpace from '@/components/app-space/index.uvue'
 import { resolveGlassOptions } from '@/utils/components/glass'
 import type { GlassOptions } from '@/utils/components/glass'
 import { STD_GLASS_TINT } from '@/utils/tokens-std'
@@ -26,6 +29,8 @@ const props = withDefaults(defineProps<{
 	size?: TagSize
 	variant?: TagVariant
 	round?: boolean
+	/** 标签在每行内的对齐；一行放不下时换行。 */
+	justify?: 'start' | 'center' | 'end' | 'between'
 	/** 组内标签开启 Q 弹时，玻璃底色统一透明，选中时只给文字着色。 */
 	glass?: GlassOptions
 }>(), {
@@ -33,7 +38,8 @@ const props = withDefaults(defineProps<{
 	allowDeselect: false,
 	size: 'default',
 	variant: 'filled',
-	round: false
+	round: false,
+	justify: 'start'
 })
 
 const emit = defineEmits<{
@@ -82,27 +88,28 @@ function onCheckedChange(value: TagValue, checked: boolean) {
 
 <style lang="scss" scoped>
 .app-tag-group {
-	flex-direction: row;
-	flex-wrap: wrap;
-	align-items: center;
-}
-
-.app-tag-group-item {
-	flex-shrink: 1;
-	min-width: 0;
-	margin-right: var(--std-gap-sm);
 	margin-bottom: var(--std-gap-sm);
 }
 
+/* 间距由 app-space 的半格承担：每项四边各留半格，布局层抵消最外侧的半格。 */
+.app-tag-group-item {
+	flex-shrink: 1;
+	min-width: 0;
+	margin: var(--std-gap-xs);
+}
+
+/* 四周留出 Q 弹形变余量。 */
 .app-tag-group-interactive {
-	/* 右侧和底部已有子项外边距，补齐顶部与左侧的形变余量。 */
 	padding-top: var(--std-gap-sm);
+	padding-right: var(--std-gap-sm);
+	padding-bottom: var(--std-gap-xs);
 	padding-left: var(--std-gap-sm);
+	margin-bottom: 0;
 	overflow: visible;
 }
 
 .app-tag-group-item-interactive {
-	margin-bottom: var(--std-gap-md);
+	margin-bottom: var(--std-gap-sm);
 	overflow: visible;
 }
 </style>
