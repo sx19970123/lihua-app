@@ -29,10 +29,10 @@ import type { GlassOptions } from '@/utils/components/glass'
 import { useThemeStore } from '@/stores/theme'
 import { resolveColors } from '@/utils/components/color'
 import { pillBalancedTextInset, pillIconInset, pillTextInset } from '@/utils/components/pill-layout'
-import {
-	STD_GLASS_TINT, STD_TEXT_2XS, STD_TEXT_SM, STD_TEXT_BASE,
-	STD_LEADING_2XS, STD_LEADING_SM, STD_LEADING_BASE, STD_GAP_XS, STD_GAP_SM
-} from '@/utils/tokens-std'
+	import {
+		STD_GLASS_TINT, STD_TEXT_SM, STD_TEXT_BASE, STD_TEXT_LG,
+		STD_LEADING_SM, STD_LEADING_BASE, STD_LEADING_LG, STD_GAP_XS, STD_GAP_SM
+	} from '@/utils/tokens-std'
 
 const props = withDefaults(defineProps<{
 	text: string
@@ -111,7 +111,7 @@ const inverseTextClass = computed(() =>
 )
 
 const labelClass = computed(() => [
-	props.size === 'large' ? 'app-t-base' : props.size === 'small' ? 'app-t-2xs' : 'app-t-sm',
+	props.size === 'large' ? 'app-t-lg' : props.size === 'small' ? 'app-t-sm' : 'app-t-base',
 	inverseTextClass.value
 ])
 
@@ -120,12 +120,12 @@ const iconBoxClass = computed(() =>
 )
 
 const iconSize = computed(() =>
-	props.size === 'large' ? STD_TEXT_BASE : props.size === 'small' ? STD_TEXT_2XS : STD_TEXT_SM
+	props.size === 'large' ? STD_TEXT_LG : props.size === 'small' ? STD_TEXT_SM : STD_TEXT_BASE
 )
 
 const opticalLayout = computed(() => props.opticalAlignment)
 const pillHeight = computed(() => {
-	const line = props.size === 'large' ? STD_LEADING_BASE : props.size === 'small' ? STD_LEADING_2XS : STD_LEADING_SM
+	const line = props.size === 'large' ? STD_LEADING_LG : props.size === 'small' ? STD_LEADING_SM : STD_LEADING_BASE
 	return line + 2 * STD_GAP_XS
 })
 const pillBodyStyle = (hasIcon: boolean): string => {
@@ -236,16 +236,16 @@ function onBodyClick(event: UniPointerEvent) {
 	flex-direction: row;
 	align-items: center;
 	flex-shrink: 0;
-	height: var(--std-leading-sm);
+	height: var(--std-leading-base);
 	overflow: visible;
 }
 
 .app-tag-icon-box-small {
-	height: var(--std-leading-2xs);
+	height: var(--std-leading-sm);
 }
 
 .app-tag-icon-box-large {
-	height: var(--std-leading-base);
+	height: var(--std-leading-lg);
 }
 
 .app-tag-icon {

@@ -79,7 +79,7 @@
 	import { resolveGlassForeground, resolveGlassOptions } from '@/utils/components/glass'
 	import {
 		STD_EMPHASIS, STD_EMPHASIS_DARK, STD_GLASS_TINT, STD_RADIUS_MD,
-		STD_PRIMARY, STD_PRIMARY_DARK, STD_LEADING_SM, STD_LEADING_LG, STD_TEXT_SM, STD_TEXT_LG,
+		STD_PRIMARY, STD_PRIMARY_DARK, STD_LEADING_SM, STD_LEADING_BASE, STD_LEADING_LG, STD_TEXT_SM, STD_TEXT_BASE, STD_TEXT_LG,
 		STD_CONTROL_PAD_Y_SM, STD_CONTROL_PAD_Y, STD_CONTROL_PAD_Y_LG,
 		STD_TERTIARY_COLOR, STD_TERTIARY_COLOR_DARK
 	} from '@/utils/tokens-std'
@@ -134,7 +134,7 @@
 	const outlined = computed(() => rule.value.border !== 'none')
 	const color = computed(() => props.color ?? preset.value.color)
 	const iconSize = computed(() => props.size === 'small' ? 16 : props.size === 'large' ? 20 : 18)
-	const labelClass = computed(() => props.size === 'small' ? 'app-t-sm' : 'app-t-lg')
+	const labelClass = computed(() => props.size === 'small' ? 'app-t-sm' : props.size === 'large' ? 'app-t-lg' : 'app-t-base')
 	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
 	const customOutlineColor = computed(() => {
 		if (!outlined.value || props.disabled || resolvedGlass.value.enabled) return ''
@@ -187,12 +187,13 @@
 		&& rule.value.feedback !== 'content')
 	const pillMetrics = computed(() => {
 		const small = props.size === 'small'
-		const line = small ? STD_LEADING_SM : STD_LEADING_LG
-		const pad = small ? STD_CONTROL_PAD_Y_SM : props.size === 'large' ? STD_CONTROL_PAD_Y_LG : STD_CONTROL_PAD_Y
+		const large = props.size === 'large'
+		const line = small ? STD_LEADING_SM : large ? STD_LEADING_LG : STD_LEADING_BASE
+		const pad = small ? STD_CONTROL_PAD_Y_SM : large ? STD_CONTROL_PAD_Y_LG : STD_CONTROL_PAD_Y
 		const border = 1
 		const height = line + 2 * (pad + border)
 		const iconInset = pillIconInset(height, iconSize.value)
-		const fontSize = small ? STD_TEXT_SM : STD_TEXT_LG
+		const fontSize = small ? STD_TEXT_SM : large ? STD_TEXT_LG : STD_TEXT_BASE
 		const leadingTextInset = pillTextInset(height, props.text, fontSize, false)
 		const trailingTextInset = props.icon === ''
 			? pillTextInset(height, props.text, fontSize, true)
@@ -214,7 +215,8 @@
 		return 'width:' + iconSize.value + 'px'
 	}
 	const iconBoxClass = (hasLabel: boolean) => {
-		const lineClass = props.size === 'small' ? 'app-button-icon-line-small' : 'app-button-icon-line'
+		// 图标槽行盒同各档文字行盒
+		const lineClass = 'app-button-icon-line' + (props.size === 'default' ? '' : '-' + props.size)
 		return lineClass + (hasLabel ? ' app-button-icon-gap' : ' app-button-icon-center')
 	}
 
@@ -352,8 +354,8 @@
 		border: 1px solid transparent;
 		border-radius: var(--std-radius-md);
 		background-color: transparent;
-		font-size: var(--std-text-lg);
-		line-height: var(--std-leading-lg);
+		font-size: var(--std-text-base);
+		line-height: var(--std-leading-base);
 		font-weight: 400;
 		color: var(--std-emphasis-color);
 	}
@@ -365,7 +367,12 @@
 		line-height: var(--std-leading-sm);
 	}
 
-	.app-button-large { padding-top: var(--std-control-pad-y-lg); padding-bottom: var(--std-control-pad-y-lg); }
+	.app-button-large {
+		padding-top: var(--std-control-pad-y-lg);
+		padding-bottom: var(--std-control-pad-y-lg);
+		font-size: var(--std-text-lg);
+		line-height: var(--std-leading-lg);
+	}
 	.app-button-icon-only { padding-left: var(--std-gap-md); padding-right: var(--std-gap-md); }
 	.app-button-icon-small { padding-left: 7px; padding-right: 7px; }
 	.app-button-icon-large { padding-left: 15px; padding-right: 15px; }
@@ -424,8 +431,9 @@
 		overflow: visible;
 	}
 
-	.app-button-icon-line { height: var(--std-leading-lg); }
+	.app-button-icon-line { height: var(--std-leading-base); }
 	.app-button-icon-line-small { height: var(--std-leading-sm); }
+	.app-button-icon-line-large { height: var(--std-leading-lg); }
 	.app-button-icon-center { justify-content: center; }
 	.app-button-icon-gap { margin-right: var(--std-gap-xs); }
 

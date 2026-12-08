@@ -296,15 +296,15 @@
 		padding-bottom: var(--std-control-pad-y-lg);
 	}
 
-	/* 文本档同 app-input：small 走修饰类；放不下时不换行，收缩后尾部省略 */
+	/* 文本档同 app-input：small / large 走修饰类；放不下时不换行，收缩后尾部省略 */
 	.app-segmented-label {
 		flex-shrink: 1;
 		min-width: 0px;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		overflow: hidden;
-		font-size: var(--std-text-lg);
-		line-height: var(--std-leading-lg);
+		font-size: var(--std-text-base);
+		line-height: var(--std-leading-base);
 		color: var(--std-secondary-color);
 	}
 
@@ -313,17 +313,26 @@
 		line-height: var(--std-leading-sm);
 	}
 
+	.app-segmented-label-lg {
+		font-size: var(--std-text-lg);
+		line-height: var(--std-leading-lg);
+	}
+
 	/* 图标槽：行盒钉为文字行高，防 uni-icons 默认行盒撑高段位；不参与收缩，省略的只给文字 */
 	.app-segmented-icon {
 		flex-shrink: 0;
 		flex-direction: row;
 		align-items: center;
-		height: var(--std-leading-lg);
+		height: var(--std-leading-base);
 		overflow: visible;
 	}
 
 	.app-segmented-icon-sm {
 		height: var(--std-leading-sm);
+	}
+
+	.app-segmented-icon-lg {
+		height: var(--std-leading-lg);
 	}
 
 	.app-segmented-icon-glyph {
@@ -333,6 +342,10 @@
 
 	.app-segmented-icon-glyph-sm {
 		font-size: 16px;
+	}
+
+	.app-segmented-icon-glyph-lg {
+		font-size: 20px;
 	}
 
 	.app-segmented-icon-gap {

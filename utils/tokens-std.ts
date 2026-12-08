@@ -33,7 +33,7 @@ export const STD_LEADING_2XS = 13
 export const STD_LEADING_BASE = 20
 export const STD_TEXT_LG = 17
 export const STD_CONTROL_PAD_Y_SM = 6
-export const STD_CONTROL_PAD_Y = 10
+export const STD_CONTROL_PAD_Y = 11
 export const STD_CONTROL_PAD_Y_LG = 14
 
 // 原生属性需要实际颜色字符串，和样式层共享同一套派生结果。

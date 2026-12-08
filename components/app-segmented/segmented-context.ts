@@ -110,6 +110,7 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 	const isRound = computed<boolean>(() => props.shape === 'round')
 	const isDisabledAll = computed<boolean>(() => props.disabled === true)
 	const isSmall = computed<boolean>(() => props.size === 'small')
+	const isLarge = computed<boolean>(() => props.size === 'large')
 	const isBlock = computed<boolean>(() => props.block)
 
 	// 内容宽模式：段位先按自然宽排版，量到最宽者后统一等宽；量到之前滑块不显示
@@ -130,7 +131,8 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 		}
 		return cls
 	})
-	const iconCls = computed<string>(() => (isSmall.value ? 'app-segmented-icon-sm' : ''))
+	// 图标槽行盒随档位
+	const iconCls = computed<string>(() => (isSmall.value ? 'app-segmented-icon-sm' : isLarge.value ? 'app-segmented-icon-lg' : ''))
 	// 图标槽渲染条件：任一段带 icon，或提供了 #icon 插槽
 	const hasIcon = computed<boolean>(() => items.value.some((o : SegItem) : boolean => o.icon !== ''))
 	const pointerCls = computed<string>(() => 'app-segmented-pointer'
@@ -183,13 +185,13 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 		}
 		return index.value === i ? 'app-segmented-selected' : ''
 	}))
-	// 文本档同 app-input：small 挂 sm 修饰类，其余用基类
+	// 文本档同 app-input：small / large 挂修饰类，default 用基类
 	const labelCls = computed<string[]>(() => items.value.map((_o : SegItem, i : number) : string => {
-		return (isSmall.value ? 'app-segmented-label-sm ' : '') + stateCls.value[i]
+		return (isSmall.value ? 'app-segmented-label-sm ' : isLarge.value ? 'app-segmented-label-lg ' : '') + stateCls.value[i]
 	}))
-	// 图标字形：small 缩一号，带文字时留间距
+	// 图标字形随档位，带文字时留间距
 	const glyphCls = computed<string[]>(() => items.value.map((o : SegItem, i : number) : string => {
-		let cls = isSmall.value ? 'app-segmented-icon-glyph-sm ' : ''
+		let cls = isSmall.value ? 'app-segmented-icon-glyph-sm ' : isLarge.value ? 'app-segmented-icon-glyph-lg ' : ''
 		if (o.label !== '') {
 			cls += 'app-segmented-icon-gap '
 		}

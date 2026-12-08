@@ -74,7 +74,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
   组件，press.scss 同款纪律）。
 - **间距语义层**（tokens-std.scss）：边距按**用途**挂 `--std-*` 语义 token——page-margin-x 16/
   list-pad-y 15·x 16/list-title-margin 16·16·8/list-icon-gap 12/card-pad-y 12·x 12/
-  form-gap 12/control-pad-y-sm 6·control-pad-y 10·control-pad-y-lg 14/btn-pad-y 11/section-gap 32——同名值不同位置=不同 token，一眼可读用途；x 端值不可嵌套
+  form-gap 12/control-pad-y-sm 6·control-pad-y 11·control-pad-y-lg 14/btn-pad-y 11/section-gap 32——同名值不同位置=不同 token，一眼可读用途；x 端值不可嵌套
   var→各带字面量=独立旋钮。**建名纪律**：只为跨页面复用概念建名（≥2 消费点），组件内
   一次性微距留组件本地；通用无概念小间隙用 `--std-gap-*` 值层（xs4/sm8/md12/lg16/xl20/
   2xl24/3xl32，与语义层同文件）。
@@ -83,16 +83,20 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
   原生截图 px/3）：**小号 32 / 默认 44 / 列表行 52**，每档=行盒+对称留白——
   **紧凑档 32**（App Store「获取」胶囊 20+6×2；input small=18+6×2+边框2）；
   **控件档 44**（App Store 搜索框 44.0pt=HIG 默认控件 44×44；按钮/卡片头 22+11×2、带边框
-  input/选择行 22+10×2+边框2；内距走 --std-btn-pad-y / --std-control-pad-y）；
+  input/选择行 20+11×2+边框2；内距走 --std-btn-pad-y / --std-control-pad-y）；
   **列表行 52**（设置页实测 52.3pt=22+15×2；list-item/tree 节点/swipe 收起首档；
   input large 同高 22+14×2+边框2）。**分段器三档 32/44/52=外高同 app-input**（文本档同输入框：
-  small 行盒 18+留白 6×2、default/large 行盒 22+留白 10×2/14×2，无边框；留白三档走
+  small/default/large 行盒 18/20/22+留白 6/11/14，无边框；留白三档走
   --std-control-pad-y-sm/-y/-lg，输入框与分段器共用；内距挂段位不挂根/组——挂根滑块内缩塌缩、
   挂组段位触区塌半。玻璃轨道与滑块的开关和表面由 app-segmented 管理）。
   **行≠控件**：早先按 UIKit 默认行高 44 推的
   「行=控件 46」已作废。按钮/列表行=padding 直构不设 height；档位内距是语义 token 自带值
   （Apple 实测，不要求落在 4pt 刻度上）。卡片头 44（2026-11-26 归控件档，内距走
   --std-btn-pad-y；卡片体/脚内距仍是 card-pad-y 12）。
+- **三档字号（2026-12-08 统一）**：带 size 三档的组件（按钮、输入框、分段器、复选框、标签、
+  实验室滚轮 v2）small/default/large 一律挂文本档 sm/base/lg=13/15/17、行盒 18/20/22，三档
+  字号各不同；纵向留白跟着档位走（6/11/14）使各档高度不变，图标随档 16/18/20；标签整体上移
+  一档（原 11/13/15），内距不变。
 - 档位做在组件 size prop（small/default/large ↔ 留白见高度档位表），高度数字由公式长出
   （iOS 原生同型：档位是组件枚举，高度是 intrinsic 产物，无公开高度 token）。组件专用的
   非典型尺寸（如 checkbox 方块）取值写在组件内，不建 token。list-item 不设 size 档
