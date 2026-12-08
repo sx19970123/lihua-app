@@ -15,6 +15,7 @@
 	/* 小程序特有相关 */
 	"mp-weixin": {
 		"appid": "wxa7cac788181a9fca",
+		"darkmode": true,
 		"setting": {
 			"urlCheck": false
 		},
