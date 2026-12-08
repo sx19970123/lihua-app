@@ -3,6 +3,8 @@
 		<demo-header title="液态玻璃实验室" desc="用于验证 iOS 26+ 原生玻璃渲染、边界裁切与层级透传机制" badge="实验" />
 
 		<app-list title="实验验证项">
+			<app-list-item icon="filter" title="原生滚轮美化" arrow hover
+				@click="openDemo('/pages/component/laboratory-wheel-native')" />
 			<app-list-item :divider="false" icon="filter" title="液态玻璃按钮裁切" value="溢出对照" arrow hover
 				@click="openOverflowDemo" />
 		</app-list>

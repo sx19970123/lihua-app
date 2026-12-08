@@ -47,6 +47,12 @@
 			}
 		},
 		{
+			"path": "pages/component/laboratory-wheel-native",
+			"style": {
+				"navigationBarTitleText": "原生滚轮美化"
+			}
+		},
+		{
 			"path": "pages/component/laboratory-button-overflow",
 			"style": {
 				"navigationBarTitleText": "液态玻璃按钮裁切"

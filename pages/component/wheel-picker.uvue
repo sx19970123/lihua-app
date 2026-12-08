@@ -1,13 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
 		<demo-header title="滚轮选择器" desc="滑动或点击选项，停在中央后选中。" />
-		<app-card class="demo-section" title="横向 · 裁剪比例">
-			<app-wheel-picker v-model="ratio" :options="ratios" direction="horizontal" />
-			<text class="app-t-sm app-c-secondary">已选 {{ ratio }}</text>
-		</app-card>
-		<app-card class="demo-section" title="横向 · 长文案">
-			<app-wheel-picker v-model="longValue" :options="longOptions" direction="horizontal" />
-		</app-card>
 		<app-card class="demo-section" title="竖向 · 城市">
 			<app-wheel-picker v-model="city" :options="cities" indicator-glass indicator-bounce />
 			<text class="app-t-sm app-c-secondary">已选 {{ city }}</text>
@@ -34,7 +27,6 @@
 	import type { WheelOption, WheelValue } from '@/components/app-wheel-picker/types'
 	import DemoHeader from './demo-header.uvue'
 
-	const ratio = ref<WheelValue>('1:1')
 	const city = ref<WheelValue>('杭州')
 	const verticalLongValue = ref<WheelValue>('story')
 	const verticalLongOptions: WheelOption[] = [
@@ -43,22 +35,6 @@
 		{ label: '从第一集开始铺设伏笔，并在结局完整收束的原创故事', value: 'story' },
 		{ label: '以旅行和探索为主线，沿途遇见不同角色的奇幻冒险故事', value: 'journey' },
 		{ label: '本季新番', value: 'season' }
-	]
-	const longValue = ref<WheelValue>('cinema')
-	const longOptions: WheelOption[] = [
-		{ label: '原始比例', value: 'original' },
-		{ label: '适配手机竖屏壁纸', value: 'wallpaper' },
-		{ label: '电影宽银幕 21:9 裁剪比例', value: 'cinema' },
-		{ label: '适配短视频封面的竖屏比例', value: 'video' },
-		{ label: '正方形', value: 'square' }
-	]
-	const ratios: WheelOption[] = [
-		{ label: '原始比例', value: 'original' },
-		{ label: '自由', value: 'free' },
-		{ label: '正方形', value: '1:1' },
-		{ label: '4:3', value: '4:3', disabled: true },
-		{ label: '16:9', value: '16:9' },
-		{ label: '电影宽银幕比例', value: '21:9' }
 	]
 	const cities: WheelOption[] = ['北京', '上海', '杭州', '石家庄', '张家界', '呼和浩特', '乌鲁木齐', '齐齐哈尔', '成都']
 		.map(cityName => ({ label: cityName, value: cityName }))

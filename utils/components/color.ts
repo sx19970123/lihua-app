@@ -546,7 +546,9 @@ function themePalette(dark : boolean) {
         clickDotBorder: alpha(dark ? border : paper, 0.6),
         navBg: neutral('#f8f8f8', -95), pageBg,
         cropShade: alpha(pageBg, 0.8),
-        cropToolbarShade: alpha(surface, 0.9)
+        cropToolbarShade: alpha(surface, 0.9),
+        // 滚轮上下蒙层：表面色，自外沿向指示条边渐隐
+        wheelMaskEdge: alpha(surface, 0.72), wheelMaskInner: alpha(surface, 0.28)
     }
 }
 

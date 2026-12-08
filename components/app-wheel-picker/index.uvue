@@ -1,49 +1,37 @@
 <template>
-	<view ref="root" class="wheel-picker">
-		<!-- #ifdef APP-IOS -->
-		<glass-effect-view v-if="showHighlight && glassHighlight"
-			class="wheel-picker-highlight"
-			:style="highlightStyle" glass-style="regular" :interactive="false" />
-		<!-- #endif -->
-		<view v-if="showHighlight && !glassHighlight" class="wheel-picker-highlight wheel-picker-highlight-fill" :style="highlightStyle" />
-		<scroll-view :direction="direction" class="wheel-picker-scroll" :style="viewportStyle"
-			:show-scrollbar="false" :bounces="false" :scroll-with-animation="false"
-			:scroll-left="horizontal ? targetOffset : 0" :scroll-top="horizontal ? 0 : targetOffset"
-			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="releaseTouch"
-			@scroll="onScroll" @scrollend="onScrollEnd">
-			<view :style="trackStyle">
-				<view class="wheel-picker-space" :style="leadingStyle" />
-				<view v-for="(item, index) in options" :key="item.value" class="wheel-picker-item" :style="itemStyles[index]">
-					<view class="wheel-picker-face" :style="faces.get(index) ?? hiddenFaceStyle" @tap="pick(index)">
-						<view class="wheel-picker-content" :style="contentStyle">
-							<app-text v-if="index === nearest && !item.disabled && canMarquee(item.label)" :text="item.label" :active="!interaction && !touching"
-								overflow="marquee" align="center" :strong="!horizontal" :color="selectedColor" />
-							<text v-else class="app-t-base wheel-picker-label"
-								:style="index === nearest && !item.disabled ? selectedStyle : ''"
-								:class="{ 'app-c-fourth': item.disabled, 'app-c-emphasis': !item.disabled && index === nearest, 'app-c-secondary': !item.disabled && index !== nearest, 'wheel-picker-selected': !item.disabled && index === nearest && !horizontal }">
-								{{ item.label }}
-							</text>
-						</view>
+	<custom-wheel v-if="useCustomWheel" :direction="direction"
+		:model-value="modelValue" :options="options" :item-size="itemSize" :max-item-width="maxItemWidth"
+		:item-gap="itemGap" :visible-count="visibleCount" :selected-color="selectedColor" :haptics="haptics"
+		:indicator-glass="indicatorGlass" :indicator-bounce="indicatorBounce" @update:model-value="updateValue" />
+	<view v-else ref="pickerHost" class="wheel-picker" :style="viewportStyle"
+		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+		<view v-if="options.length > 0" class="wheel-indicator wheel-indicator-fill" :style="highlightStyle" />
+		<!-- 各行同色，离中央的明暗由滚轮自带的上下蒙层承担 -->
+		<picker-view v-if="options.length > 0" :key="pickerKey" class="wheel-native"
+			:style="viewportStyle" :value="nativeValue" :indicator-style="indicatorStyle"
+			indicator-class="wheel-indicator-lineless"
+			:mask-style="mask.whole" :mask-top-style="mask.top" :mask-bottom-style="mask.bottom"
+			@change="onChange" @pickstart="onPickStart" @pickend="finishMotion">
+			<picker-view-column>
+				<view v-for="(item, index) in options" :key="item.value" class="wheel-row" :style="rowStyle" @tap="onTap(index)">
+					<view class="wheel-content">
+						<text class="app-t-base wheel-label" :class="item.disabled ? 'app-c-fourth' : 'app-c-emphasis'"
+							:style="item.disabled ? '' : selectedColorStyle">{{ item.label }}</text>
 					</view>
 				</view>
-				<view class="wheel-picker-space" :style="trailingStyle" />
-			</view>
-		</scroll-view>
-		<view v-if="autoWidth" class="wheel-picker-measure" :style="measureStyle">
-			<text v-for="item in options" :key="item.value" class="app-t-base wheel-picker-measure-label">{{ item.label }}</text>
-		</view>
+			</picker-view-column>
+		</picker-view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { STD_GAP_SM } from '@/utils/tokens-std'
-	import AppText from '@/components/app-text/index.uvue'
-	import { onResize } from '@dcloudio/uni-app'
-	import { rubber, rubberSlope } from '@/utils/damping'
-	import { supportsGlass } from '@/utils/components/glass'
+	import { useWheelMask } from './mask'
+	import CustomWheel from './custom-wheel.uvue'
 	import { haptic } from '@/utils/haptic'
-	import { createSpringControl } from '@/utils/spring'
 	import type { WheelOption, WheelValue } from './types'
+	// #ifdef APP-ANDROID
+	import { stopPickerFlingHandoff } from '@/uni_modules/lihua-picker-fling'
+	// #endif
 
 	const props = withDefaults(defineProps<{
 		/** 当前选中的唯一值。 */
@@ -60,13 +48,13 @@
 		itemGap?: number
 		/** 竖向可见选项数。 */
 		visibleCount?: number
-		/** 中央选项的文字颜色。 */
+		/** 各行的文字颜色；禁用行除外。 */
 		selectedColor?: string
 		/** 中心经过另一项时提供轻触感。 */
 		haptics?: boolean
 		/** 在支持的 iOS 设备上用静态液态玻璃绘制竖向选中条。 */
 		indicatorGlass?: boolean
-		/** 经过新选项时让玻璃选中条轻弹。 */
+		/** 在支持的 iOS 设备上，经过新选项时让玻璃选中条轻弹。 */
 		indicatorBounce?: boolean
 	}>(), { direction: 'vertical', visibleCount: 5, haptics: true, maxItemWidth: 104, itemGap: 12 })
 
@@ -75,474 +63,213 @@
 		(e: 'update:modelValue', value: WheelValue): void
 	}>()
 
-	const root = ref<UniElement | null>(null)
-	const owner = getCurrentInstance()?.proxy
-	const horizontal = computed(() => props.direction === 'horizontal')
-	const extent = computed(() => props.itemSize != null && Number.isFinite(props.itemSize) ? Math.max(24, props.itemSize) : (horizontal.value ? 68 : 44))
-	const viewportHeight = computed(() => horizontal.value ? 56 : extent.value * (Number.isFinite(props.visibleCount) ? Math.max(1, props.visibleCount) : 5))
-	const width = ref(uni.getWindowInfo().windowWidth)
-	const measuredWidths = ref(new Map<string, number>())
-	const autoWidth = computed(() => horizontal.value && props.itemSize == null)
-	const itemGap = computed(() => Number.isFinite(props.itemGap) ? Math.max(0, props.itemGap) : 12)
-	const widthLimit = computed(() => Math.min(width.value,
-		Number.isFinite(props.maxItemWidth) ? Math.max(1, props.maxItemWidth) : 104))
-	const measureStyle = computed(() => 'width:' +
-		props.options.reduce((sum, item) => sum + Math.max(64, item.label.length * 64), 0) + 'px;')
-	const itemWidths = computed(() => props.options.map(item => autoWidth.value
-		? Math.min(widthLimit.value, Math.max(1, Math.ceil(measuredWidths.value.get(item.label) ?? extent.value)))
-		: Math.min(width.value, extent.value)))
-	// 横向滚轮用各项中心距计算滚动偏移，首尾各自留出居中所需的空间。
-	const horizontalLayout = computed(() => {
-		const sizes = itemWidths.value
-		const first = sizes[0] ?? 0
-		const last = sizes[sizes.length - 1] ?? 0
-		const leading = Math.max(0, (width.value - first) / 2)
-		const trailing = Math.max(0, (width.value - last) / 2)
-		const centers: number[] = []
-		let cursor = leading
-		for (let index = 0; index < sizes.length; index++) {
-			centers.push(cursor + sizes[index] / 2 - width.value / 2)
-			cursor += sizes[index]
-			if (index + 1 < sizes.length) cursor += itemGap.value
-		}
-		return { centers, leading, trailing, length: cursor + trailing }
+	const useCustomWheel = computed(() => {
+		// #ifdef APP-IOS
+		return true
+		// #endif
+		// #ifndef APP-IOS
+		return props.direction === 'horizontal'
+		// #endif
 	})
-	const selectedStyle = computed(() => props.selectedColor ? 'color:' + props.selectedColor + ';' : '')
-	const focusZoom = 0.2
-	// 扣除指示条外距和文字内距，并为选中态放大预留空间。
-	const contentStyle = computed(() => horizontal.value ? 'width:100%;' :
-		'width:' + Math.max(0, (width.value - STD_GAP_SM * 4) / (1 + focusZoom)) + 'px;')
-	const edge = computed(() => Math.max(0, ((horizontal.value ? width.value : viewportHeight.value) - extent.value) / 2))
+	// 各行同色：禁用行沿用类名色，其余行在设置时用自定义色。
+	const selectedColorStyle = computed(() => props.selectedColor ? 'color:' + props.selectedColor + ';' : '')
+	const pickerHost = ref<UniElement | null>(null)
+	const rowHeight = computed(() => props.itemSize != null && Number.isFinite(props.itemSize) ? Math.max(24, props.itemSize) : 44)
+	const viewportHeight = computed(() => rowHeight.value * (Number.isFinite(props.visibleCount) ? Math.max(1, props.visibleCount) : 5))
 	const viewportStyle = computed(() => 'height:' + viewportHeight.value + 'px;')
-	const showHighlight = computed(() => !horizontal.value && props.options.length > 0)
-	const glassSupported = supportsGlass()
-	const glassHighlight = computed(() => props.indicatorGlass === true && glassSupported)
-	const indicatorSpring = createSpringControl(undefined, undefined, undefined, undefined, true)
-	const indicatorShift = ref(0)
-	// 玻璃的上下边界在滑动和停稳时对齐。
-	const highlightHeight = computed(() => Math.min(viewportHeight.value, extent.value))
-	const highlightStyle = computed(() => 'top:' + (viewportHeight.value - highlightHeight.value) / 2 + 'px;height:' + highlightHeight.value + 'px;' +
-		(glassHighlight.value && props.indicatorBounce
-			? 'transform:scaleX(' + (1 + indicatorShift.value * 0.004) + ');'
-			: ''))
-	const trackStyle = computed(() => horizontal.value
-		? 'flex-direction:row;width:' + horizontalLayout.value.length + 'px;' + viewportStyle.value
-		: 'flex-direction:column;height:' + (edge.value * 2 + extent.value * props.options.length) + 'px;width:100%;')
-	const itemStyles = computed(() => {
-		const sizes = itemWidths.value
-		return props.options.map((_, index) => horizontal.value
-			? 'width:' + sizes[index] + 'px;height:100%;margin-right:' + (index + 1 < sizes.length ? itemGap.value : 0) + 'px;'
-			: 'height:' + extent.value + 'px;width:100%;')
-	})
-	const leadingStyle = computed(() => horizontal.value ? 'width:' + horizontalLayout.value.leading + 'px;' : 'height:' + edge.value + 'px;')
-	const trailingStyle = computed(() => horizontal.value ? 'width:' + horizontalLayout.value.trailing + 'px;' : 'height:' + edge.value + 'px;')
-	const offset = ref(0)
-	const targetOffset = ref(0)
-	// App 和 Web 的回弹跟随屏幕刷新，小程序沿用定时器。
-	const spring = createSpringControl(undefined, undefined, undefined, undefined, true)
-	const edgeSpring = createSpringControl(undefined, undefined, undefined, undefined, true)
-	const edgeShift = ref(0)
-	const edgeLimit = computed(() => extent.value * 2)
-	const edgeStiffness = 0.68
-	const nearest = computed(() => indexAt(offset.value))
-	const hiddenFaceStyle = 'opacity:0;pointer-events:none;'
-	const faces = computed(() => {
-		const styles = new Map<number, string>()
-		const position = offset.value
-		const pull = edgeShift.value
-		const size = extent.value
-		const isHorizontal = horizontal.value
-		const radius = isHorizontal ? Math.max(1, width.value / 2) : Math.max(2, viewportHeight.value / size / 2)
-		const center = isHorizontal ? position - pull : position
-		const range = isHorizontal ? radius * Math.PI / 2 : (radius + 1) * size + Math.abs(pull)
-		const first = indexAt(center - range)
-		const last = Math.min(props.options.length - 1, indexAt(center + range))
-		for (let index = first; index <= last; index++) {
-			const delta = offsetAt(index) - position
-			styles.set(index, isHorizontal ? horizontalFaceStyle(delta, radius, pull) : verticalFaceStyle(delta / size, radius, pull))
-		}
-		return styles
-	})
-	let timer: ReturnType<typeof setTimeout> | null = null
-	const touching = ref(false)
+	const rowStyle = computed(() => 'height:' + rowHeight.value + 'px;')
+	const highlightStyle = computed(() => rowStyle.value + 'top:' + (viewportHeight.value - rowHeight.value) / 2 + 'px;')
+	const indicatorStyle = computed(() => rowStyle.value + 'background-color:transparent;border-color:transparent;')
+	const mask = useWheelMask()
+	const selection = ref<number[]>([0])
+	// 原生滚动结果只更新业务选中值，主动定位时才回写 value。
+	const nativeValue = ref<number[]>([0])
+	let nativeIndex = 0
+	const pickerKey = ref(0)
+	const moving = ref(false)
+	let motionTimer: ReturnType<typeof setTimeout> | null = null
 	let touchId: number | null = null
 	let touchAxis = 0
-	let edgeDrag = 0
-	let edgeVelocity = 0
-	let lastTouchAt = 0
-	let lastScrollAt = 0
-	let scrollVelocity = 0
-	let edgeFlung = false
-	let alive = true
-	let revision = 0
-	let measuring = 0
-	let measuringLabels = 0
-	let pendingWidths: Map<string, number> | null = null
-	const interaction = ref(false)
-	let syncOffset: number | null = null
-	let nativeOffset = 0
-	let springing = false
+	let dragPosition = 0
+	let feedbackIndex = 0
 
-	/** 自动宽度已有原文量测，只在宽度被上限截断时启用跑马灯。 */
-	function canMarquee(label: string): boolean {
-		if (!autoWidth.value) return true
-		const naturalWidth = measuredWidths.value.get(label)
-		return naturalWidth != null && naturalWidth > widthLimit.value + 0.5
+	function clearMotionTimer() {
+		if (motionTimer != null) clearTimeout(motionTimer)
+		motionTimer = null
 	}
 
-	/** 根据滚动偏移找最靠近中央的有效索引。 */
-	function indexAt(value: number): number {
-		if (!horizontal.value) return Math.max(0, Math.min(props.options.length - 1, Math.round(value / extent.value)))
-		const centers = horizontalLayout.value.centers
-		let low = 0
-		let high = Math.max(0, centers.length - 1)
-		while (low < high) {
-			const mid = Math.floor((low + high) / 2)
-			if (value < (centers[mid] + centers[mid + 1]) / 2) high = mid
-			else low = mid + 1
+	function finishMotion() {
+		clearMotionTimer()
+		moving.value = false
+	}
+
+	function onPickStart() {
+		clearMotionTimer()
+		moving.value = true
+	}
+
+	/** 从触点列表里按标识符找触点，找不到返回 null。 */
+	function touchOf(touches: UniTouch[], identifier: number | null) : UniTouch | null {
+		for (let i = 0; i < touches.length; i++) {
+			if (touches[i].identifier === identifier) return touches[i]
 		}
-		return low
+		return null
 	}
 
-	/** 将选项索引换算成对应的居中滚动偏移。 */
-	function offsetAt(index: number): number {
-		return horizontal.value ? horizontalLayout.value.centers[index] ?? 0 : Math.max(0, index) * extent.value
-	}
-
-	/** 遇到禁用项时比较两侧最近的可选项，按实际中心距离吸附。 */
-	function selectableIndexAt(value: number): number {
-		const index = indexAt(value)
-		const item = props.options[index]
-		if (item == null) return -1
-		if (!item.disabled) return index
-		let left = index - 1
-		let right = index + 1
-		while (left >= 0 && props.options[left].disabled) left--
-		while (right < props.options.length && props.options[right].disabled) right++
-		if (right >= props.options.length) return left
-		if (left < 0) return right
-		return value - offsetAt(left) < offsetAt(right) - value ? left : right
-	}
-
-	/** 正视竖直圆筒，将桶壁上的选项投影到同一水平线上。 */
-	function horizontalFaceStyle(delta: number, radius: number, pull: number): string {
-		const angle = (delta + pull) / radius
-		if (Math.abs(angle) >= Math.PI / 2) return hiddenFaceStyle
-		// 正视投影：中心随正弦移动，绕竖轴旋转的宽度随余弦收窄。
-		const shift = radius * Math.sin(angle) - delta
-		const depth = Math.cos(angle)
-		return 'transform:translateX(' + shift + 'px) scaleX(' + depth + ');opacity:' + depth + ';'
-	}
-
-	/** 用圆筒投影压缩竖向选项，并放大中央项。 */
-	function verticalFaceStyle(delta: number, radius: number, pull: number): string {
-		const distance = Math.abs(delta)
-		if (distance > radius + 1 + Math.abs(pull) / extent.value) return hiddenFaceStyle
-		const angle = Math.min(Math.PI / 2, distance / radius)
-		const depth = Math.cos(angle)
-		const shift = (radius * Math.sin(angle) - distance) * extent.value * Math.sign(delta)
-		const focusScale = 1 + focusZoom * Math.max(0, 1 - distance)
-		return 'transform:translateY(' + (shift + pull) + 'px) scaleY(' +
-			Math.max(0.12, depth) + ') scale(' + focusScale + ');opacity:' + Math.max(0.16, depth) + ';'
-	}
-
-	/** 把偏移写给 scroll-view，重设到同一个值时也能重新吸附。 */
-	async function scrollTo(index: number) {
-		const request = ++revision
-		targetOffset.value = offset.value
-		await nextTick()
-		if (!alive || request !== revision) return
-		targetOffset.value = offsetAt(index)
-		offset.value = targetOffset.value
-	}
-
-	/** 清除等待滚动停稳的定时任务。 */
-	function clearTimer() {
-		if (timer != null) clearTimeout(timer)
-		timer = null
-	}
-
-	/** 更新曲面位置，中央选项改变时触发轻震。 */
-	function updateOffset(value: number) {
-		const before = nearest.value
-		offset.value = value
-		if (!interaction.value || before === nearest.value || props.options[nearest.value]?.disabled || props.options.length <= 1) return
-		if (props.haptics) haptic('light')
-		if (showHighlight.value && glassHighlight.value && props.indicatorBounce) {
-			// 指示条由选项切换驱动形变，手势交给滚轮。
-			indicatorSpring.run(Math.max(4, indicatorShift.value), 0, 0, shift => { indicatorShift.value = shift })
+	/** 抬起后是否还有按着的手指。 */
+	function hasActiveTouches(event: UniTouchEvent) : boolean {
+		for (let i = 0; i < event.touches.length; i++) {
+			if (touchOf(event.changedTouches, event.touches[i].identifier) == null) return true
 		}
+		return false
 	}
 
-	/** 停止弹簧帧，保持当前滚动位置。 */
-	function stopSpring() {
-		spring.cancel()
-		springing = false
-	}
-
-	/** 使用与分段器相同的弹簧吸附，停稳后只提交一次选中值。 */
-	function snap(index: number) {
-		const item = props.options[index]
-		if (item == null || item.disabled) {
-			interaction.value = false
-			return
-		}
-		const target = offsetAt(index)
-
-		/** 将最终位置与原生滚动同步并提交值。 */
-		function finish() {
-			springing = false
-			interaction.value = false
-			syncOffset = Math.abs(nativeOffset - target) > 1 ? target : null
-			offset.value = target
-			targetOffset.value = target
-			if (!item.disabled && item.value !== props.modelValue) emit('update:modelValue', item.value)
-		}
-
-		if (Math.abs(offset.value - target) < 0.5) {
-			finish()
-			return
-		}
-		const max = offsetAt(props.options.length - 1)
-		springing = true
-		spring.run(offset.value, target, 0, (value) => {
-			const safeOffset = Math.max(0, Math.min(max, value))
-			updateOffset(safeOffset)
-			targetOffset.value = safeOffset
-		}, finish)
-	}
-
-	/** 原生惯性结束后，交给弹簧吸附最近一项。 */
-	function settle() {
-		clearTimer()
-		if (interaction.value && !touching.value && !springing) snap(selectableIndexAt(offset.value))
-	}
-
-	/** 跟随原生滚动；弹簧写回产生的事件由动画状态过滤。 */
-	function onScroll(event: UniScrollEvent) {
-		const value = horizontal.value ? event.detail.scrollLeft : event.detail.scrollTop
-		const previous = nativeOffset
-		nativeOffset = value
-		if (springing) return
-		if (syncOffset != null) {
-			if (Math.abs(value - syncOffset) <= 1) syncOffset = null
-			return
-		}
-		if (value !== targetOffset.value) interaction.value = true
-		const now = Date.now()
-		const elapsed = now - lastScrollAt
-		const delta = value - previous
-		const max = offsetAt(props.options.length - 1)
-		const atStart = value <= 1 && delta < 0
-		const atEnd = value >= max - 1 && delta > 0
-		const velocity = elapsed > 0 && elapsed < 75 ? delta * 1000 / elapsed : 0
-		// 边缘最后一帧的位移会被截断，保留上一帧同方向速度。
-		const impact = (atStart || atEnd) && Math.sign(scrollVelocity) === Math.sign(delta) && elapsed < 75
-			? Math.max(Math.abs(velocity), Math.abs(scrollVelocity))
-			: Math.abs(velocity)
-		if (!touching.value && interaction.value && !edgeFlung && edgeShift.value === 0 && (atStart || atEnd) && impact > 250) {
-			edgeFlung = true
-			bounceEdge(Math.sign(-delta) * Math.min(1800, impact * edgeStiffness))
-		}
-		lastScrollAt = now
-		scrollVelocity = velocity
-		updateOffset(value)
-		clearTimer()
-		if (interaction.value && !touching.value) timer = setTimeout(settle, 130)
-	}
-
-	/** 滚动结束后对齐中央项。 */
-	function onScrollEnd() { settle() }
-
-	/** 新手势接管滚轮，取消尚未执行的吸附。 */
 	function onTouchStart(event: UniTouchEvent) {
 		const touch = event.touches[0]
-		if (touch == null || touching.value) return
+		if (touchId != null || touch == null) return
+		clearMotionTimer()
 		touchId = touch.identifier
-		touchAxis = horizontal.value ? touch.clientX : touch.clientY
-		clearEdge()
-		edgeFlung = false
-		lastTouchAt = Date.now()
-		lastScrollAt = 0
-		scrollVelocity = 0
-		touching.value = true
-		syncOffset = null
-		interaction.value = true
-		revision++
-		stopSpring()
-		clearTimer()
+		touchAxis = touch.screenY
+		dragPosition = selection.value[0]
+		feedbackIndex = selection.value[0]
 	}
 
-	/** 只有首尾向外拖动时才累计阻尼距离。 */
 	function onTouchMove(event: UniTouchEvent) {
-		const touch = event.touches.find(item => item.identifier === touchId)
+		const touch = touchOf(event.touches, touchId)
 		if (touch == null || props.options.length === 0) return
-		const axis = horizontal.value ? touch.clientX : touch.clientY
-		const delta = axis - touchAxis
-		touchAxis = axis
-		const max = offsetAt(props.options.length - 1)
-		if (edgeDrag > 0 || (nativeOffset <= 1 && delta > 0)) edgeDrag = Math.max(0, edgeDrag + delta)
-		else if (edgeDrag < 0 || (nativeOffset >= max - 1 && delta < 0)) edgeDrag = Math.min(0, edgeDrag + delta)
-		const now = Date.now()
-		const elapsed = now - lastTouchAt
-		lastTouchAt = now
-		const distance = rubber(Math.abs(edgeDrag), edgeLimit.value, edgeStiffness)
-		const nextShift = Math.sign(edgeDrag) * distance
-		edgeVelocity = elapsed > 0 && elapsed < 75 && edgeDrag !== 0
-			? delta * 1000 / elapsed * rubberSlope(distance, edgeLimit.value, edgeStiffness)
-			: 0
-		edgeShift.value = nextShift
+		const distance = touchAxis - touch.screenY
+		touchAxis = touch.screenY
+		if (distance === 0) return
+		moving.value = true
+		// 原生组件不公开滚动偏移，拖动时按固定行高估算经过的行。
+		dragPosition = Math.max(0, Math.min(props.options.length - 1, dragPosition + distance / rowHeight.value))
+		const index = Math.round(dragPosition)
+		if (index === feedbackIndex) return
+		feedbackIndex = index
+		if (props.haptics) haptic('light')
 	}
 
-	/** 仅在主触点离开后结束手势。 */
-	function onTouchEnd(event: UniTouchEvent) {
-		if (!event.touches.some(item => item.identifier === touchId)) releaseTouch()
-	}
-
-	/** 松手后回弹边缘位移，同时等待原生滚动停稳。 */
-	function releaseTouch() {
-		touching.value = false
+	function onTouchCancel() {
 		touchId = null
-		edgeDrag = 0
-		if (edgeShift.value !== 0) {
-			edgeFlung = true
-			bounceEdge(Date.now() - lastTouchAt < 75 ? edgeVelocity : 0)
+		finishMotion()
+	}
+
+	function nearestSelectable(index: number): number {
+		const options = props.options
+		if (options[index] == null) return -1
+		if (!options[index].disabled) return index
+		for (let distance = 1; distance < options.length; distance++) {
+			const after = index + distance
+			const before = index - distance
+			if (after < options.length && !options[after].disabled) return after
+			if (before >= 0 && !options[before].disabled) return before
 		}
-		clearTimer()
-		if (interaction.value) timer = setTimeout(settle, 130)
+		return -1
 	}
 
-	/** 回弹承接越界时的速度，并限制视觉位移。 */
-	function bounceEdge(velocity: number) {
-		const limit = edgeLimit.value
-		edgeSpring.run(edgeShift.value, 0, velocity, value => {
-			edgeShift.value = Math.max(-limit, Math.min(limit, value))
-		})
+	function moveNative(index: number) {
+		if (nativeIndex === index) return
+		nativeIndex = index
+		if (nativeValue.value[0] === index) pickerKey.value++
+		else nativeValue.value = [index]
 	}
 
-	/** 取消边缘回弹，并恢复到原生滚动位置。 */
-	function clearEdge() {
-		edgeSpring.cancel()
-		edgeVelocity = 0
-		edgeDrag = 0
-		edgeShift.value = 0
+	/** 重建原生滚轮并直接落到指定项。 */
+	function rebuildNative(index: number) {
+		touchId = null
+		nativeIndex = index
+		nativeValue.value = [index]
+		pickerKey.value++
 	}
 
-	/** 点选时同样以弹簧移动到中央。 */
-	function pick(index: number) {
-		if (props.options[index]?.disabled) return
-		clearTimer()
-		stopSpring()
-		syncOffset = null
-		interaction.value = true
-		snap(index)
-	}
-
-	/** 依据外部值同步初始或受控位置。 */
-	function synchronize() {
-		clearTimer()
-		stopSpring()
-		interaction.value = false
+	function syncSelection() {
 		const index = props.options.findIndex(item => item.value === props.modelValue)
-		const target = Math.max(0, selectableIndexAt(offsetAt(index)))
-		const nextOffset = offsetAt(target)
-		if (Math.abs(nativeOffset - nextOffset) > 1 || Math.abs(offset.value - nextOffset) > 1) clearEdge()
-		syncOffset = Math.abs(nativeOffset - nextOffset) > 1 ? nextOffset : null
-		scrollTo(target)
+		const next = Math.max(0, nearestSelectable(Math.max(0, index)))
+		if (selection.value[0] === next && nativeIndex === next) return
+		selection.value = [next]
+		rebuildNative(next)
+		feedbackIndex = next
+		finishMotion()
 	}
 
-	/** 量测容器宽度，使横向滚轮首尾可以居中。 */
-	async function measure() {
-		const request = ++measuring
-		try {
-			const rect = await root.value?.getBoundingClientRectAsync()
-			if (alive && request === measuring && rect != null && rect.width > 0) width.value = rect.width
-		} catch {
-			// 保留当前可用宽度。
+	function updateValue(value: WheelValue) {
+		emit('update:modelValue', value)
+	}
+
+	function select(index: number) {
+		const item = props.options[index]
+		if (item == null || item.disabled || index === selection.value[0]) return
+		selection.value = [index]
+		if (props.haptics && feedbackIndex !== index) haptic('light')
+		feedbackIndex = index
+		if (item.value !== props.modelValue) updateValue(item.value)
+	}
+
+	function onTap(index: number) {
+		const item = props.options[index]
+		if (moving.value || item == null || item.disabled) return
+		moveNative(index)
+		select(index)
+	}
+
+	function onChange(event: UniPickerViewChangeEvent) {
+		const index = event.detail.value[0]
+		if (props.options[index] == null) return
+		nativeIndex = index
+		// 若用户已开始下一次拖动，上一段滚动的回调不回写位置。
+		if (touchId != null) return
+		commitNativeSelection()
+	}
+
+	function commitNativeSelection() {
+		finishMotion()
+		const index = nativeIndex
+		const next = nearestSelectable(index)
+		if (next < 0) return
+		if (next !== index) moveNative(next)
+		select(next)
+	}
+
+	function onTouchEnd(event: UniTouchEvent) {
+		if (hasActiveTouches(event)) return
+		touchId = null
+		// #ifdef APP-ANDROID
+		const host = pickerHost.value
+		if (host != null) stopPickerFlingHandoff(host)
+		// #endif
+		// 原地停靠没有 change 时，超时后仍按当前行收尾，手势始终可以接手。
+		if (moving.value) {
+			clearMotionTimer()
+			motionTimer = setTimeout(commitNativeSelection, 650)
 		}
 	}
 
-	/** 批量测量横向文案的自然宽度，只接受当前选项列表的结果。 */
-	async function measureLabels() {
-		const request = ++measuringLabels
-		pendingWidths = null
-		if (!autoWidth.value || owner == null) return
-		const labels = props.options.map(item => item.label)
-		const count = labels.length
-		await nextTick()
-		if (!alive || request !== measuringLabels || count === 0) return
-		uni.createSelectorQuery().in(owner)?.selectAll('.wheel-picker-measure-label')?.boundingClientRect()?.exec((result: unknown[]) => {
-			if (!alive || request !== measuringLabels) return
-			const rects = result[0]
-			if (!Array.isArray(rects) || rects.length !== count) return
-			const widths = new Map<string, number>()
-			rects.forEach((rect: { width?: number } | null, index: number) => {
-				if (rect?.width != null && Number.isFinite(rect.width) && rect.width > 0) {
-					widths.set(labels[index], rect.width)
-				}
-			})
-			if (interaction.value || touching.value) pendingWidths = widths
-			else measuredWidths.value = widths
-		})
-	}
-
-	// 吸附先提交选中值，等父组件同步后再用新宽度对齐同一项。
-	watch([interaction, touching], () => {
-		const widths = pendingWidths
-		if (interaction.value || touching.value || widths == null) return
-		pendingWidths = null
-		measuredWidths.value = widths
-	}, { flush: 'post' })
-	watch([() => props.modelValue, () => props.options.map(item => item.value), () => props.options.map(item => item.disabled), horizontal, extent,
-		() => horizontal.value ? horizontalLayout.value : null], synchronize)
-	watch(() => props.options.map(item => item.label), measureLabels)
-	watch(autoWidth, measureLabels)
-	onResize(measure)
-	onMounted(() => { measure(); measureLabels(); synchronize() })
-	onBeforeUnmount(() => { alive = false; clearTimer(); stopSpring(); clearEdge(); indicatorSpring.cancel() })
+	watch([() => props.modelValue, () => props.options.map(item => item.value),
+		() => props.options.map(item => item.disabled), () => props.direction], syncSelection, { immediate: true })
+	onBeforeUnmount(() => {
+		clearMotionTimer()
+	})
 </script>
 
 <style lang="scss" scoped>
 	@import '@/styles/typography.scss';
 
 	.wheel-picker { width: 100%; position: relative; }
-	.wheel-picker-scroll { width: 100%; position: relative; z-index: 1; }
-	.wheel-picker-highlight {
+	.wheel-native { width: 100%; position: relative; z-index: 1; }
+	.wheel-row { justify-content: center; align-items: center; }
+	.wheel-content { width: 90%; }
+	.wheel-label { width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wheel-indicator {
 		position: absolute;
 		left: var(--std-gap-sm);
 		right: var(--std-gap-sm);
 		border-radius: var(--std-radius-sm);
 		pointer-events: none;
 	}
-	.wheel-picker-highlight-fill { background-color: var(--std-secondary-bg); }
-	.wheel-picker-selected { font-weight: 600; }
-	.wheel-picker-item {
-		flex-shrink: 0;
-		justify-content: center;
-		align-items: center;
-		overflow: visible;
-	}
-	.wheel-picker-space { flex-shrink: 0; }
-	.wheel-picker-face {
-		width: 100%;
-		align-items: center;
-		justify-content: center;
-	}
-	.wheel-picker-content { overflow: hidden; }
-	.wheel-picker-measure {
-		position: absolute;
-		top: 0;
-		left: 0;
-		flex-direction: row;
-		opacity: 0;
-		pointer-events: none;
-	}
-	.wheel-picker-measure-label { flex-shrink: 0; white-space: nowrap; }
-	.wheel-picker-label {
-		width: 100%;
-		text-align: center;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
+	.wheel-indicator-fill { background-color: var(--std-secondary-bg); }
+
+	/* #ifdef MP-WEIXIN */
+	.wheel-native :deep(.wheel-indicator-lineless)::before,
+	.wheel-native :deep(.wheel-indicator-lineless)::after { display: none; }
+	/* #endif */
 </style>
