@@ -25,27 +25,29 @@
 			<view v-if="src.length > 0" :key="src" class="cropper-photo cropper-photo-blur" :style="photoStyle">
 				<image :src="src" mode="scaleToFill" class="cropper-backdrop" @load="onImageLoad" @error="onImageError" />
 			</view>
-			<view v-if="ready" class="cropper-window" :style="frameStyle">
-				<image v-if="src.length > 0" :key="src" :src="src" mode="scaleToFill" class="cropper-photo" :style="windowPhotoStyle" />
-			</view>
 			<!-- #endif -->
 			<!-- #ifndef MP-WEIXIN -->
 			<image v-if="src.length > 0" :key="src" :src="src" mode="scaleToFill" class="cropper-photo"
 				:style="photoStyle" @load="onImageLoad" @error="onImageError" />
 			<!-- #endif -->
-			<view v-if="shades != null" class="cropper-shade" :style="shades.top" />
-			<view v-if="shades != null" class="cropper-shade" :style="shades.left" />
-			<view v-if="shades != null" class="cropper-shade" :style="shades.right" />
-			<view v-if="shades != null" class="cropper-shade" :style="shades.bottom" />
+			<view v-if="ready" class="cropper-shade" :style="shadeStyle" />
+			<!-- 清晰图只在裁剪框内露出，盖在遮罩上。 -->
+			<view v-if="ready" class="cropper-window" :style="frameStyle">
+				<image v-if="src.length > 0" :key="src" :src="src" mode="scaleToFill" class="cropper-photo" :style="windowPhotoStyle" />
+			</view>
 			<view v-if="ready" class="cropper-frame" :style="frameStyle">
 				<view class="cropper-grid-vertical" style="left:33.333%" />
 				<view class="cropper-grid-vertical" style="left:66.667%" />
 				<view class="cropper-grid-horizontal" style="top:33.333%" />
 				<view class="cropper-grid-horizontal" style="top:66.667%" />
 				<view v-for="(corner, index) in corners" :key="index" class="cropper-handle" :style="corner.position"
-					@touchstart.stop="onCorner($event, corner.direction)">
+					@touchstart.stop="onGrip($event, corner.direction)">
 					<view class="cropper-handle-horizontal" :style="corner.horizontal" />
 					<view class="cropper-handle-vertical" :style="corner.vertical" />
+				</view>
+				<view v-for="(edge, index) in edges" :key="index" class="cropper-edge" :style="edge.position"
+					@touchstart.stop="onGrip($event, edge.direction)">
+					<view class="cropper-edge-mark" :style="edge.mark" />
 				</view>
 			</view>
 			<text v-if="!ready" class="app-t-base cropper-text">{{ imageError ? '图片加载失败' : '正在读取图片…' }}</text>
@@ -93,9 +95,9 @@
 	import { createCropContext } from './crop-context'
 	import { cropOptions } from './crop-options'
 	import type { CropOption } from './crop-options'
-	import { box, shadeBoxes } from './crop-layout'
+	import { box, shadeBox } from './crop-layout'
 	import { exportImage } from './export-image'
-	import type { Corner, Size } from './geometry'
+	import type { Grip, Size } from './geometry'
 	import type { ImageCropperProps, ImageCropResult } from './types'
 
 	const actionGlass: GlassOptions = { enabled: true, interactive: true }
@@ -165,17 +167,26 @@
 	const toolbarStyle = computed(() => 'background-color:' + actionPalette.value.cropToolbarShade + ';')
 	const resetGlass = computed<GlassOptions>(() => ({ ...actionGlass, tintColor: actionPalette.value.warning }))
 	const confirmGlass = computed<GlassOptions>(() => ({ ...actionGlass, tintColor: actionPalette.value.primary }))
-	const shades = computed(() => {
+	/** 铺满舞台的单个遮罩，边框围出裁剪框。 */
+	const shadeStyle = computed(() => {
 		const frame = preview.value?.frame
-		if (frame == null) return null
+		if (frame == null) return ''
 		const color = theme.isDark ? darkPalette.cropShade : lightPalette.cropShade
-		return shadeBoxes(frame, stage.value.width, stage.value.height, color)
+		return shadeBox(frame, stage.value.width, stage.value.height, color)
 	})
+	/** 四个角的拖动点：触区以角为中心，角标画在框内。 */
 	const corners = [
 		{ direction: { x: -1, y: -1 }, position: 'left:-16px;top:-16px;', horizontal: 'left:16px;top:16px;', vertical: 'left:16px;top:16px;' },
 		{ direction: { x: 1, y: -1 }, position: 'right:-16px;top:-16px;', horizontal: 'right:16px;top:16px;', vertical: 'right:16px;top:16px;' },
 		{ direction: { x: -1, y: 1 }, position: 'left:-16px;bottom:-16px;', horizontal: 'left:16px;bottom:16px;', vertical: 'left:16px;bottom:16px;' },
 		{ direction: { x: 1, y: 1 }, position: 'right:-16px;bottom:-16px;', horizontal: 'right:16px;bottom:16px;', vertical: 'right:16px;bottom:16px;' }
+	]
+	/** 四条边中点的拖动点：触区沿边 44px、跨边 32px，短线标画在框内。 */
+	const edges = [
+		{ direction: { x: 0, y: -1 }, position: 'left:50%;top:-16px;width:44px;height:32px;margin-left:-22px;', mark: 'left:8px;top:16px;width:28px;height:3px;' },
+		{ direction: { x: 0, y: 1 }, position: 'left:50%;bottom:-16px;width:44px;height:32px;margin-left:-22px;', mark: 'left:8px;bottom:16px;width:28px;height:3px;' },
+		{ direction: { x: -1, y: 0 }, position: 'left:-16px;top:50%;width:32px;height:44px;margin-top:-22px;', mark: 'left:16px;top:8px;width:3px;height:28px;' },
+		{ direction: { x: 1, y: 0 }, position: 'right:-16px;top:50%;width:32px;height:44px;margin-top:-22px;', mark: 'right:16px;top:8px;width:3px;height:28px;' }
 	]
 	let generation = 0
 	let measurement = 0
@@ -223,10 +234,8 @@
 
 	/** 舞台坐标下的图片样式。 */
 	const photoStyle = computed(() => photoBox(0, 0))
-	// #ifdef MP-WEIXIN
 	/** 裁剪框内清晰图片的样式，坐标相对裁剪框左上角。 */
 	const windowPhotoStyle = computed(() => (preview.value == null ? '' : photoBox(preview.value.frame.x, preview.value.frame.y)))
-	// #endif
 
 	/** 读取舞台可见尺寸和触点坐标原点。 */
 	async function measure() {
@@ -283,13 +292,13 @@
 		ctx.cancelGesture()
 		motion.scheduleMove(ctx.finishGesture)
 	}
-	/** 从指定角开始调整裁剪框。 */
-	function onCorner(event: UniTouchEvent, corner: Corner) {
+	/** 从指定的角或边开始调整裁剪框。 */
+	function onGrip(event: UniTouchEvent, grip: Grip) {
 		if (locked.value) return
 		motion.finish()
-		ctx.begin(event.touches, corner)
+		ctx.begin(event.touches, grip)
 	}
-	/** 推进当前拖动、捏合或拖角手势。 */
+	/** 推进当前的拖动、捏合或拖动裁剪框手势。 */
 	function onMove(event: UniTouchEvent) {
 		if (!locked.value) ctx.move(event.touches, active.value)
 	}

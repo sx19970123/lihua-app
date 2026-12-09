@@ -1,18 +1,18 @@
-import { clamp, cover, orientedSize, resizeFrame } from './geometry'
-import type { Corner, CropEdit, CropRect, Point, Size } from './geometry'
+import { clamp, cover, isEdge, orientedSize, resizeEdge, resizeFrame } from './geometry'
+import type { CropEdit, CropRect, Grip, Point, Size } from './geometry'
 
 type Contact = Point & { id: number }
-export type CropGesture = { first: Contact; second: Contact | null; edit: CropEdit; corner: Corner | null }
+export type CropGesture = { first: Contact; second: Contact | null; edit: CropEdit; grip: Grip | null }
 
 /** 提取相对裁剪区域左上角的触点坐标。 */
 function contact(touch: UniTouch, origin: Point): Contact {
 	return { id: touch.identifier, x: touch.clientX - origin.x, y: touch.clientY - origin.y }
 }
 
-/** 以当前画面为基准重新开始拖动或双指缩放。 */
-export function startGesture(touches: UniTouch[], origin: Point, edit: CropEdit, corner: Corner | null): CropGesture | null {
+/** 以当前画面为基准重新开始拖动、捏合或拖动裁剪框。 */
+export function startGesture(touches: UniTouch[], origin: Point, edit: CropEdit, grip: Grip | null): CropGesture | null {
 	if (touches.length === 0) return null
-	return { first: contact(touches[0], origin), second: touches.length > 1 ? contact(touches[1], origin) : null, edit, corner: touches.length === 1 ? corner : null }
+	return { first: contact(touches[0], origin), second: touches.length > 1 ? contact(touches[1], origin) : null, edit, grip: touches.length === 1 ? grip : null }
 }
 
 /** 判断当前手势的触点组合是否仍有效。 */
@@ -23,7 +23,7 @@ export function matchesGesture(gesture: CropGesture, touches: UniTouch[]): boole
 		(gesture.second == null || touches.some(touch => touch.identifier === gesture.second?.id))
 }
 
-/** 根据拖动、捏合或拖角更新裁剪状态。 */
+/** 根据拖动、捏合、拖角或拖边更新裁剪状态。 */
 export function moveGesture(gesture: CropGesture, touches: UniTouch[], origin: Point, area: CropRect, image: Size, ratio: number): CropEdit {
 	const first = touches.find(touch => touch.identifier === gesture.first.id)
 	const second = touches.find(touch => touch.identifier === gesture.second?.id)
@@ -32,8 +32,11 @@ export function moveGesture(gesture: CropGesture, touches: UniTouch[], origin: P
 	const a = contact(first, origin)
 	if (gesture.second == null || second == null) {
 		const delta = { x: a.x - gesture.first.x, y: a.y - gesture.first.y }
-		if (gesture.corner != null) {
-			return cover({ ...edit, frame: resizeFrame(edit.frame, area, gesture.corner, delta, ratio) }, image)
+		const grip = gesture.grip
+		if (grip != null) {
+			// 拖角两轴一起动，拖边只动一条轴。
+			const frame = isEdge(grip) ? resizeEdge(edit.frame, area, grip, delta, ratio) : resizeFrame(edit.frame, area, grip, delta, ratio)
+			return cover({ ...edit, frame }, image)
 		}
 		return cover({ ...edit, center: { x: edit.center.x + delta.x, y: edit.center.y + delta.y } }, image)
 	}

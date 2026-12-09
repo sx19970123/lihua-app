@@ -74,18 +74,20 @@ $line: rgba(255, 255, 255, 0.54);
 }
 
 .cropper-photo { position: absolute; z-index: 1; pointer-events: none; }
+// 清晰图只在裁剪框内露出。
+.cropper-window { position: absolute; z-index: 3; overflow: hidden; }
 /* #ifdef MP-WEIXIN */
 // 小程序端垫一份模糊副本，清晰图片只露出裁剪框内，遮罩和操作区叠在副本上；图层只靠变换定位。
 .cropper-photo { will-change: transform; }
 // 模糊副本裁在图片边界内，模糊不溢出到图片之外。
 .cropper-photo-blur { overflow: hidden; }
 .cropper-backdrop { flex: 1; filter: blur(6px); }
-.cropper-window { position: absolute; z-index: 1; overflow: hidden; }
 /* #endif */
-// 四片遮罩覆盖裁剪框外的照片。
+// 遮罩铺满舞台，四条边框盖住裁剪框外的照片，框内透明。
 .cropper-shade {
 	position: absolute;
 	z-index: 2;
+	box-sizing: border-box;
 	/* #ifndef MP-WEIXIN */
 	backdrop-filter: blur(4px);
 	/* #endif */
@@ -94,7 +96,7 @@ $line: rgba(255, 255, 255, 0.54);
 
 .cropper-frame {
 	position: absolute;
-	z-index: 3;
+	z-index: 4;
 	overflow: visible;
 	border-width: 1px;
 	border-style: solid;
@@ -122,6 +124,9 @@ $line: rgba(255, 255, 255, 0.54);
 .cropper-handle { position: absolute; width: 32px; height: 32px; }
 .cropper-handle-horizontal { position: absolute; width: 15px; height: 3px; background-color: var(--std-emphasis-color); }
 .cropper-handle-vertical { position: absolute; width: 3px; height: 15px; background-color: var(--std-emphasis-color); }
+// 边中点拖动点的触区与短线标，位置和长短由内联样式给出。
+.cropper-edge { position: absolute; }
+.cropper-edge-mark { position: absolute; background-color: var(--std-emphasis-color); }
 
 .cropper-tools {
 	height: 64px;

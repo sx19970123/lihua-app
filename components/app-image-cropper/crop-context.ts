@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import type { CropOption } from './crop-options'
 import { cover, fitFrame, midpoint, orientedSize, sameEdit } from './geometry'
-import type { Corner, CropEdit, CropRect, Size } from './geometry'
+import type { CropEdit, CropRect, Grip, Size } from './geometry'
 import { matchesGesture, moveGesture, startGesture } from './gesture'
 import type { CropGesture } from './gesture'
 
@@ -13,10 +13,16 @@ export function createCropContext() {
 	const baseline = ref<CropEdit | null>(null)
 	let gesture: CropGesture | null = null
 
-	/** 给裁剪框留出手柄的触摸空间。 */
+	/** 裁剪框左右各留的空白：连同拖动点的触摸区，一起让开屏幕边缘的系统返回手势。 */
+	const insetX = 40
+	/** 裁剪框上下各留的空白，给拖动点留出触摸区。 */
+	const insetY = 20
+
+	/** 裁剪框可占据的范围，四周留出拖动点的触摸空间；小舞台按四分之一收缩留白。 */
 	const area = computed<CropRect>(() => {
-		const inset = Math.min(20, stage.value.width / 4, stage.value.height / 4)
-		return { x: inset, y: inset, width: stage.value.width - inset * 2, height: stage.value.height - inset * 2 }
+		const x = Math.min(insetX, stage.value.width / 4)
+		const y = Math.min(insetY, stage.value.height / 4)
+		return { x, y, width: stage.value.width - x * 2, height: stage.value.height - y * 2 }
 	})
 
 	/** 根据画面状态决定是否显示复原。 */
@@ -100,9 +106,9 @@ export function createCropContext() {
 	}
 
 	/** 触点组合变化时以当前画面重新起算。 */
-	function begin(touches: UniTouch[], corner: Corner | null = null) {
+	function begin(touches: UniTouch[], grip: Grip | null = null) {
 		if (edit.value == null || (gesture != null && matchesGesture(gesture, touches))) return
-		gesture = startGesture(touches, stage.value, edit.value, corner)
+		gesture = startGesture(touches, stage.value, edit.value, grip)
 	}
 
 	/** 应用当前拖动或缩放。 */

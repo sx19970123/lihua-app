@@ -2,7 +2,8 @@ export type Point = { x: number; y: number }
 export type Size = { width: number; height: number }
 export type CropRect = Point & Size
 export type CropEdit = { frame: CropRect; center: Point; scale: number; turns: number; flipped: boolean; ratio: string }
-export type Corner = { x: number; y: number }
+/** 拖动点相对裁剪框的方向：角是两轴各 ±1，边是单轴 ±1、另一轴为 0。 */
+export type Grip = { x: number; y: number }
 
 /** 将有效区间内的数值限制在边界之间。 */
 export function clamp(value: number, min: number, max: number): number {
@@ -44,8 +45,13 @@ export function cover(edit: CropEdit, image: Size): CropEdit {
 	}
 }
 
+/** 判断拖动点是否在边上：边上只有一个方向。 */
+export function isEdge(grip: Grip): boolean {
+	return grip.x === 0 || grip.y === 0
+}
+
 /** 拖动一个角时，以对角为锚点，同时约束最小尺寸和舞台边界。 */
-export function resizeFrame(frame: CropRect, area: CropRect, corner: Corner, delta: Point, ratio: number): CropRect {
+export function resizeFrame(frame: CropRect, area: CropRect, corner: Grip, delta: Point, ratio: number): CropRect {
 	const anchorX = corner.x < 0 ? frame.x + frame.width : frame.x
 	const anchorY = corner.y < 0 ? frame.y + frame.height : frame.y
 	const maxWidth = corner.x < 0 ? anchorX - area.x : area.x + area.width - anchorX
@@ -63,6 +69,38 @@ export function resizeFrame(frame: CropRect, area: CropRect, corner: Corner, del
 		height = width / ratio
 	}
 	return { x: corner.x < 0 ? anchorX - width : anchorX, y: corner.y < 0 ? anchorY - height : anchorY, width, height }
+}
+
+/** 拖动一条边时调整裁剪框：对边不动；自由格式下另一轴不动，锁定比例下另一轴随动并对齐拖动前的中心。 */
+export function resizeEdge(frame: CropRect, area: CropRect, edge: Grip, delta: Point, ratio: number): CropRect {
+	// 左右边沿 x 轴拖动，上下边沿 y 轴拖动；sign 指向框外。
+	const horizontal = edge.x !== 0
+	const sign = horizontal ? edge.x : edge.y
+	const start = horizontal ? frame.x : frame.y
+	const size = horizontal ? frame.width : frame.height
+	const bound = horizontal ? area.x : area.y
+	const boundSize = horizontal ? area.width : area.height
+	const crossBound = horizontal ? area.y : area.x
+	const crossSize = horizontal ? area.height : area.width
+	// 锚点是对边，拖动轴上的尺寸最大只能长到舞台边界。
+	const anchor = sign < 0 ? start + size : start
+	let maximum = sign < 0 ? anchor - bound : bound + boundSize - anchor
+	let minimum = 44
+	if (ratio > 0) {
+		// 另一轴要放得下，且两轴都保住最小尺寸。
+		maximum = Math.min(maximum, horizontal ? crossSize * ratio : crossSize / ratio)
+		minimum *= Math.max(1, horizontal ? ratio : 1 / ratio)
+	}
+	const next = clamp(size + (horizontal ? delta.x : delta.y) * sign, Math.min(minimum, maximum), maximum)
+	let cross = horizontal ? frame.height : frame.width
+	let crossStart = horizontal ? frame.y : frame.x
+	if (ratio > 0) {
+		cross = horizontal ? next / ratio : next * ratio
+		const center = midpoint(frame)
+		crossStart = clamp((horizontal ? center.y : center.x) - cross / 2, crossBound, crossBound + crossSize - cross)
+	}
+	if (horizontal) return { x: sign < 0 ? anchor - next : anchor, y: crossStart, width: next, height: cross }
+	return { x: crossStart, y: sign < 0 ? anchor - next : anchor, width: cross, height: next }
 }
 
 /** 比较编辑结果，忽略浮点运算造成的微小误差。 */
