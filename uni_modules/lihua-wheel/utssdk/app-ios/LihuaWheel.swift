@@ -106,7 +106,10 @@ public class LihuaWheel: NSObject, UIPickerViewDataSource, UIPickerViewDelegate 
      */
     public static func selectSwift(id: String, column: NSNumber, index: NSNumber, animated: Bool) {
         let work = { () -> Void in
-            guard let wheel = LihuaWheel.wheels[id], column.intValue >= 0, column.intValue < wheel.counts.count else {
+            guard let wheel = LihuaWheel.wheels[id],
+                  column.intValue >= 0,
+                  column.intValue < wheel.counts.count,
+                  wheel.counts[column.intValue] > 0 else {
                 return
             }
             wheel.move(column: column.intValue, to: index.intValue)
@@ -194,17 +197,18 @@ public class LihuaWheel: NSObject, UIPickerViewDataSource, UIPickerViewDelegate 
         guard fittedScale != scale || widthConstraint == nil else {
             return
         }
+        if widthConstraint == nil {
+            picker.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                picker.centerXAnchor.constraint(equalTo: host.centerXAnchor),
+                picker.centerYAnchor.constraint(equalTo: host.centerYAnchor)
+            ])
+        }
         picker.transform = CGAffineTransform(scaleX: scale, y: scale)
         NSLayoutConstraint.deactivate([widthConstraint, heightConstraint].compactMap { $0 })
-        picker.translatesAutoresizingMaskIntoConstraints = false
         let width = picker.widthAnchor.constraint(equalTo: host.widthAnchor, multiplier: 1 / scale)
         let height = picker.heightAnchor.constraint(equalTo: host.heightAnchor, multiplier: 1 / scale)
-        NSLayoutConstraint.activate([
-            picker.centerXAnchor.constraint(equalTo: host.centerXAnchor),
-            picker.centerYAnchor.constraint(equalTo: host.centerYAnchor),
-            width,
-            height
-        ])
+        NSLayoutConstraint.activate([width, height])
         widthConstraint = width
         heightConstraint = height
         fittedScale = scale

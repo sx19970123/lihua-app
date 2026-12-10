@@ -1,4 +1,4 @@
-import type { WheelOption, WheelValue } from '@/components/app-wheel-picker/types'
+import type { WheelOption, WheelValue } from './types'
 
 /** 当前值在列表中的行下标；值不在列表中为 -1。 */
 export function findValueIndex(options : WheelOption[], value : WheelValue | undefined) : number {
@@ -25,10 +25,4 @@ export function selectableIndex(options : WheelOption[], found : number) : numbe
 	if (options[found].disabled !== true) return found
 	const near = nearestSelectable(options, found)
 	return near >= 0 ? near : found
-}
-
-/** 下标限制在 [0, length - 1]；空列表返回 0。 */
-export function clampIndex(index : number, length : number) : number {
-	if (!(length > 0)) return 0
-	return Math.max(0, Math.min(Number.isFinite(index) ? Math.floor(index) : 0, length - 1))
 }

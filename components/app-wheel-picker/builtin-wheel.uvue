@@ -1,0 +1,420 @@
+<template>
+	<!-- #ifdef WEB -->
+	<view class="app-wheel-builtin" :style="viewportStyle" @touchstart="onTouchStart" @touchend="onTouchEnd"
+		@touchmove="onTouchMove" @touchcancel="onTouchCancel" @mousedown.capture="onMouseInput" @wheel.capture="onMouseInput">
+	<!-- #endif -->
+	<!-- #ifdef APP-ANDROID -->
+	<view ref="wheelHost" class="app-wheel-builtin" :style="viewportStyle" @touchstart="onTouchStart" @touchend="onTouchEnd"
+		@touchmove="onTouchMove" @touchcancel="onTouchCancel">
+	<!-- #endif -->
+	<!-- #ifndef WEB || APP-ANDROID -->
+	<view class="app-wheel-builtin" :style="viewportStyle" @touchstart="onTouchStart" @touchend="onTouchEnd"
+		@touchmove="onTouchMove" @touchcancel="onTouchCancel">
+	<!-- #endif -->
+		<view v-if="highlight" class="app-wheel-builtin-highlight app-wheel-builtin-highlight-fill" :class="rounded"
+			:style="highlightStyle" />
+		<!-- 各行同色，离中央的明暗由滚轮自带的上下蒙层承担 -->
+		<!-- #ifdef MP-WEIXIN -->
+		<picker-view v-for="instance in wxInstances" :key="instance.id" class="app-wheel-builtin-view" :style="viewportStyle" :value="commanded"
+			:immediate-change="hasDisabledOptions" :indicator-style="indicatorStyle" indicator-class="app-wheel-builtin-lineless"
+			:mask-style="mask.whole" :mask-top-style="mask.top" :mask-bottom-style="mask.bottom" @change="onChange($event, instance.id)"
+			@pickstart="onPickStart" @pickend="onPickEnd">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		<picker-view v-if="highlight" :key="pickerKey" class="app-wheel-builtin-view" :style="viewportStyle" :value="commanded"
+			:indicator-style="indicatorStyle" indicator-class="app-wheel-builtin-lineless"
+			:mask-style="mask.whole" :mask-top-style="mask.top" :mask-bottom-style="mask.bottom" @change="onChange"
+			@pickstart="onPickStart" @pickend="onPickEnd">
+		<!-- #endif -->
+			<picker-view-column>
+				<!-- #ifdef MP-WEIXIN -->
+				<view v-for="(item, index) in options" :key="item.value" class="app-wheel-builtin-item"
+					:class="returnClass" :style="itemStyle" @tap="onTap(index)">
+				<!-- #endif -->
+				<!-- #ifndef MP-WEIXIN -->
+				<view v-for="(item, index) in options" :key="item.value" class="app-wheel-builtin-item"
+					:style="itemStyle" @tap="onTap(index)">
+				<!-- #endif -->
+					<!-- 图标与文字挨着、整组居中 -->
+					<view class="app-wheel-builtin-row">
+						<app-icon v-if="item.icon != null" class="app-wheel-builtin-icon"
+							:class="tones[index].className" :name="item.icon" :size="metrics.fontSize + 3"
+							:color="tones[index].iconColor" />
+						<view class="app-wheel-builtin-copy">
+							<text class="app-wheel-builtin-label" :class="[tones[index].className, 'app-t-' + metrics.text]"
+								:style="tones[index].style">{{ item.label }}</text>
+						</view>
+					</view>
+				</view>
+			</picker-view-column>
+		</picker-view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppIcon from '@/components/app-icon/index.uvue'
+	// #ifdef MP-WEIXIN
+	import { selectableIndex } from './selection'
+	// #endif
+	import { haptic } from '@/utils/haptic'
+	// #ifdef APP-ANDROID
+	import { stopPickerFlingHandoff } from '@/uni_modules/lihua-picker-fling'
+	// #endif
+	import { useWheelMask } from './mask'
+	import type { WheelMetrics } from './size'
+	import type { WheelOption } from './types'
+
+	const props = defineProps<{
+		/** 本次挂载对应的回调来源。 */
+		generation: number
+		/** 自上而下排列的选项。 */
+		options: WheelOption[]
+		/** 初始行和程序定位的目标行。 */
+		index: number
+		/** 跳过禁用项等程序定位的指令序号。 */
+		placement: number
+		/** 文字与行高。 */
+		metrics: WheelMetrics
+		/** 可见行数。 */
+		rows: number
+		/** 可用行的文字颜色。 */
+		selectedColor?: string
+		/** 是否启用组件触感。 */
+		haptics: boolean
+		/** 是否使用胶囊圆角。 */
+		indicatorCapsule: boolean
+	}>()
+
+	const emit = defineEmits<{
+		/** 提交本次挂载下用户停在的行，由入口处理禁用项。 */
+		(e: 'select', generation: number, index: number): void
+	}>()
+
+	// 滚动中有 change 但缺少 pickend 的平台，松手后按最后一次 change 收尾。
+	const SETTLE_MS = 130
+	// 回到原行可能没有 change，用来解除点击保护。
+	const IDLE_MS = 650
+	const generation = props.generation
+	const extent = computed(() => props.metrics.rowHeight)
+	const height = computed(() => extent.value * props.rows)
+	const viewportStyle = computed(() => 'height:' + height.value + 'px;')
+	const itemStyle = computed(() => 'height:' + extent.value + 'px;')
+	const indicatorStyle = computed(() => itemStyle.value + 'background-color:transparent;border-color:transparent;opacity:0;')
+	const mask = useWheelMask()
+	// #ifdef APP-ANDROID
+	const wheelHost = ref<UniElement | null>(null)
+	// #endif
+	const commanded = ref([props.index])
+	const pickerKey = ref(0)
+	const tones = computed(() => props.options.map(item => {
+		const color = item.disabled ? undefined : props.selectedColor
+		return {
+			className: item.disabled ? 'app-c-fourth' : 'app-c-emphasis',
+			style: color ? 'color:' + color + ';' : '',
+			iconColor: color
+		}
+	}))
+	// #ifdef MP-WEIXIN
+	// 回位时只移动行内容，中央选中条固定。时长与下方动画一致。
+	const RETURN_MS = 200
+	const returnClass = ref('')
+	let returnTimer: ReturnType<typeof setTimeout> | null = null
+
+	/** 清除回位动效，下一次手势可立即接手。 */
+	function clearReturn() {
+		if (returnTimer != null) clearTimeout(returnTimer)
+		returnTimer = null
+		returnClass.value = ''
+	}
+
+	const wxInstances = computed(() => props.options.length ? [{ id: pickerKey.value }] : [])
+	const hasDisabledOptions = computed(() => props.options.some(item => item.disabled === true))
+	// #endif
+	const highlight = computed(() => props.options.length > 0)
+	const rounded = computed(() => props.indicatorCapsule ? '' : 'app-wheel-builtin-highlight-rounded')
+	const highlightStyle = computed(() => 'top:' + (height.value - extent.value) / 2 + 'px;height:' + extent.value + 'px;')
+
+	let timer: ReturnType<typeof setTimeout> | null = null
+	// #ifdef APP-ANDROID || MP-WEIXIN
+	let commandRevision = 0
+	// #endif
+	let current = props.index
+	let touchId: number | null = null
+	let touchAxis = 0
+	let dragPosition = current
+	let feedbackIndex = current
+	let pendingIndex: number | null = null
+	let moving = false
+	let picking = false
+	let hasInput = false
+
+	/** 取消等待停稳或解除点击保护的任务。 */
+	function clearTimer() {
+		if (timer != null) clearTimeout(timer)
+		timer = null
+	}
+
+	/** 提供单次换行的触感。 */
+	function feedback(index: number) {
+		if (index === feedbackIndex) return
+		feedbackIndex = index
+		if (props.haptics) haptic('light')
+	}
+
+	/** 把定位写入 picker-view，使滚轮回到目标行。 */
+	function command(index: number) {
+		// #ifdef MP-WEIXIN
+		clearReturn()
+		// #endif
+		clearTimer()
+		pendingIndex = null
+		moving = false
+		picking = false
+		hasInput = false
+		// #ifdef APP-ANDROID || MP-WEIXIN
+		const revision = ++commandRevision
+		if (commanded.value[0] === index && current !== index) {
+			// 先对齐已经停下的行，下一拍下发目标行，复用当前滚轮。
+			commanded.value = [current]
+			nextTick(() => {
+				if (revision === commandRevision) commanded.value = [index]
+			})
+		} else commanded.value = [index]
+		// #endif
+		// #ifndef APP-ANDROID || MP-WEIXIN
+		if (commanded.value[0] === index) pickerKey.value++
+		else commanded.value = [index]
+		// #endif
+		current = index
+		feedbackIndex = index
+	}
+
+	/** 完成一次选择。正常滑动的落点已由官方滚轮应用。 */
+	function finish(index: number) {
+		clearTimer()
+		pendingIndex = null
+		moving = false
+		picking = false
+		current = index
+		feedback(index)
+		emit('select', generation, index)
+	}
+
+	/** 只在松手后应用最后一个待提交的滚动结果。 */
+	function finishPending() {
+		timer = null
+		if (touchId != null) return
+		const index = pendingIndex
+		if (index != null) finish(index)
+		else {
+			moving = false
+			picking = false
+		}
+	}
+
+	/** 官方滚动开始；程序定位的回调须先经过新的交互才会提交。 */
+	function onPickStart() {
+		hasInput = true
+		moving = true
+		picking = true
+		clearTimer()
+	}
+
+	/** 支持 pickend 的引擎按其结束事件提交已收到的结果。 */
+	function onPickEnd() {
+		picking = false
+		if (touchId != null) return
+		clearTimer()
+		finishPending()
+	}
+
+	// #ifdef WEB
+	/** 允许桌面浏览器的鼠标拖动和滚轮产生选择。 */
+	function onMouseInput() {
+		hasInput = true
+	}
+	// #endif
+
+	/** 接收用户交互后的下标，程序定位产生的回调在入口过滤。 */
+	function onChange(event: UniPickerViewChangeEvent, source: number = pickerKey.value) {
+		if (source !== pickerKey.value) return
+		const index = event.detail.value[0]
+		if (!Number.isInteger(index) || index < 0 || index >= props.options.length) return
+		// #ifdef MP-WEIXIN
+		// 松手时微信已经给出惯性的目标行，禁用落点可立即改道。
+		if (props.options[index].disabled) {
+			const target = selectableIndex(props.options, index)
+			if (target !== index) {
+				// 用真正的 wx:key 替换仍在滑行的原生节点，新节点直接从可选行开始。
+				clearTimer()
+				pendingIndex = null
+				moving = false
+				picking = false
+				hasInput = false
+				touchId = null
+				commandRevision++
+				current = target
+				feedbackIndex = target
+				commanded.value = [target]
+				clearReturn()
+				returnClass.value = target < index ? 'wheel-return-from-above' : 'wheel-return-from-below'
+				returnTimer = setTimeout(clearReturn, RETURN_MS)
+				pickerKey.value++
+				emit('select', generation, target)
+			}
+			return
+		}
+		// #endif
+		if (!hasInput) return
+		if (touchId == null && !picking) {
+			finish(index)
+			return
+		}
+		pendingIndex = index
+		if (touchId == null) {
+			clearTimer()
+			timer = setTimeout(finishPending, SETTLE_MS)
+		}
+	}
+
+	/** 支持点击侧边可用项，滚动过程中忽略点击。 */
+	function onTap(index: number) {
+		const item = props.options[index]
+		if (moving || index === current || item == null || item.disabled) return
+		feedback(index)
+		command(index)
+		emit('select', generation, index)
+	}
+
+	/** 从触点列表中取本次手势的手指。 */
+	function trackedTouch(touches: UniTouch[]): UniTouch | null {
+		for (let i = 0; i < touches.length; i++) {
+			if (touches[i].identifier === touchId) return touches[i]
+		}
+		return null
+	}
+
+	/** 新触摸立即接手，丢弃上一轮未提交的下标。 */
+	function onTouchStart(event: UniTouchEvent) {
+		const touch = event.touches[0]
+		if (touchId != null || touch == null) return
+		// #ifdef MP-WEIXIN
+		clearReturn()
+		// #endif
+		// #ifdef APP-ANDROID || MP-WEIXIN
+		commandRevision++
+		// #endif
+		touchId = touch.identifier
+		touchAxis = touch.clientY
+		dragPosition = current
+		feedbackIndex = current
+		pendingIndex = null
+		moving = false
+		picking = false
+		hasInput = true
+		clearTimer()
+	}
+
+	/** 拖动时按行高估算过行，最终落点仍取官方事件。 */
+	function onTouchMove(event: UniTouchEvent) {
+		const touch = trackedTouch(event.touches)
+		if (touch == null || props.options.length < 2) return
+		const distance = touchAxis - touch.clientY
+		touchAxis = touch.clientY
+		if (!Number.isFinite(distance) || distance === 0) return
+		moving = true
+		dragPosition = Math.max(0, Math.min(props.options.length - 1, dragPosition + distance / extent.value))
+		feedback(Math.round(dragPosition))
+	}
+
+	/** 跟踪的手指抬起后让滚轮完成惯性，Android 阻断向父滚动区传递。 */
+	function onTouchEnd(event: UniTouchEvent) {
+		// #ifdef APP-ANDROID
+		if (event.touches.every(touch => event.changedTouches.some(ended => ended.identifier === touch.identifier))) {
+			const host = wheelHost.value
+			if (host != null) stopPickerFlingHandoff(host)
+		}
+		// #endif
+		if (touchId == null || trackedTouch(event.changedTouches) == null && trackedTouch(event.touches) != null) return
+		touchId = null
+		if (pendingIndex == null && !moving) return
+		clearTimer()
+		timer = setTimeout(finishPending, pendingIndex == null ? IDLE_MS : SETTLE_MS)
+	}
+
+	/** 取消手势并回到上一次提交的行。 */
+	function onTouchCancel() {
+		touchId = null
+		command(props.index)
+	}
+
+	watch(() => props.placement, () => command(props.index))
+	onBeforeUnmount(() => {
+		// #ifdef MP-WEIXIN
+		clearReturn()
+		// #endif
+		// #ifdef APP-ANDROID || MP-WEIXIN
+		commandRevision++
+		// #endif
+		clearTimer()
+	})
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/typography.scss';
+
+	.app-wheel-builtin { width: 100%; position: relative; }
+	.app-wheel-builtin-view { width: 100%; position: relative; z-index: 1; }
+	.app-wheel-builtin-highlight {
+		position: absolute;
+		left: var(--std-gap-sm);
+		right: var(--std-gap-sm);
+		border-radius: var(--std-radius-full);
+		pointer-events: none;
+	}
+	.app-wheel-builtin-highlight-rounded { border-radius: var(--std-radius-md); }
+	.app-wheel-builtin-highlight-fill { background-color: var(--std-secondary-bg); }
+	.app-wheel-builtin-item {
+		justify-content: center;
+		align-items: center;
+		padding-left: var(--std-page-margin-x);
+		padding-right: var(--std-page-margin-x);
+	}
+	/* 一行内容：图标与文字挨着，整组居中；超宽时只压文字 */
+	.app-wheel-builtin-row {
+		width: 100%;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+	}
+	/* 行内图标随档位，行盒钉为同档文字行高，与文字之间留一处最小间距 */
+	.app-wheel-builtin-icon {
+		flex-shrink: 0;
+		margin-right: var(--std-gap-xs);
+	}
+	/* 文字的底座随文字宽，放不下时只让它让位，里面的文字在它的宽度内省略 */
+	.app-wheel-builtin-copy {
+		flex-shrink: 1;
+		min-width: 0;
+	}
+	.app-wheel-builtin-label {
+		text-align: center;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	/* #ifdef MP-WEIXIN */
+	.wheel-return-from-above { animation: wheel-return-above 200ms ease-out; }
+	.wheel-return-from-below { animation: wheel-return-below 200ms ease-out; }
+	@keyframes wheel-return-above {
+		from { transform: translateY(-100%); }
+		to { transform: translateY(0); }
+	}
+	@keyframes wheel-return-below {
+		from { transform: translateY(100%); }
+		to { transform: translateY(0); }
+	}
+	.app-wheel-builtin-view :deep(.app-wheel-builtin-lineless)::before,
+	.app-wheel-builtin-view :deep(.app-wheel-builtin-lineless)::after { display: none; }
+	/* #endif */
+</style>

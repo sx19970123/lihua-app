@@ -1,15 +1,63 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="滚轮选择器" desc="滑动或点击选项，停在中央后选中。" />
+		<demo-header title="滚轮选择器" desc="滑动或点击选项，支持单列选择和多列联动。" />
+
+		<app-card class="demo-section" title="选中条圆角">
+			<app-segmented v-model="shape" :options="shapeOptions" />
+			<text class="demo-hint">系统胶囊沿用滚轮自带的选中条；标准圆角把选中条的圆角改成 --std-radius-md。下方单列滚轮一起切换。</text>
+		</app-card>
+
+		<app-card class="demo-section" title="尺寸">
+			<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+			<text class="demo-hint">small / default / large 的字号 13 / 15 / 17、行高 30 / 42 / 50（行高 = 行盒 + 纵向内距 × 2，内距与输入框、分段器同档一致）。下方单列滚轮一起切换。</text>
+		</app-card>
+
 		<app-card class="demo-section" title="竖向 · 城市">
-			<app-wheel-picker v-model="city" :options="cities" indicator-glass indicator-bounce />
+			<app-wheel-picker v-model="city" :options="cities" :size="sizeTyped" :indicator-capsule="capsule" />
 			<text class="app-t-sm app-c-secondary">已选 {{ city }}</text>
 		</app-card>
+
+		<app-card class="demo-section" title="竖向 · 禁用项与外部改值">
+			<app-wheel-picker v-model="ratio" :options="ratioOptions" :size="sizeTyped" :indicator-capsule="capsule" />
+			<text class="app-t-sm app-c-secondary">已选 {{ ratio }}</text>
+			<view class="demo-btn-row wheel-gap">
+				<view class="demo-btn-cell">
+					<app-button text="选禁用项 4:3" size="small" variant="filled" @click="ratio = '4:3'" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button text="选末项" size="small" variant="filled" @click="ratio = '21:9'" />
+				</view>
+			</view>
+			<view class="demo-btn-row wheel-gap-sm">
+				<view class="demo-btn-cell">
+					<app-button :text="shortList ? '还原列表' : '换短列表'" size="small" variant="filled" @click="toggleList" />
+				</view>
+				<view class="demo-btn-cell demo-btn-cell-gap">
+					<app-button :text="cleared ? '恢复选项' : '清空选项'" size="small" variant="filled" @click="toggleCleared" />
+				</view>
+			</view>
+			<text class="demo-hint wheel-gap-sm">禁用行留在列表里但不可选；滚轮停在禁用行时改道到最靠近的可选项（等距取右）。滚轮停稳后提交选中值，滑行途中经过的行不算；一个可选项都没有时可以拨动，但不会提交。</text>
+		</app-card>
+
 		<app-card class="demo-section" title="竖向 · 长文案">
-			<app-wheel-picker v-model="verticalLongValue" :options="verticalLongOptions" indicator-glass indicator-bounce />
+			<app-wheel-picker v-model="story" :options="stories" :size="sizeTyped" :indicator-capsule="capsule" />
+			<text class="app-t-sm app-c-secondary">已选 {{ story }}</text>
+			<text class="demo-hint">文字放不下时单行居中、超出部分截断，不滚动。</text>
+		</app-card>
+
+		<app-card class="demo-section" title="竖向 · 行首图标">
+			<app-wheel-picker v-model="reminder" :options="reminders" :size="sizeTyped" :indicator-capsule="capsule" />
+			<text class="app-t-sm app-c-secondary">已选 {{ reminder }}</text>
+			<text class="demo-hint">选项带 icon 时在文字前显示图标，取值同 app-icon 的 name。iOS 系统滚轮只认内置图标库，自定义图标库的图标不显示。</text>
+		</app-card>
+
+		<app-card class="demo-section" title="竖向 · 可见 7 行">
+			<app-wheel-picker v-model="compact" :options="numbers" :visible-count="7" :size="sizeTyped"
+				:indicator-capsule="capsule" />
+			<text class="app-t-sm app-c-secondary">已选 {{ compact }}</text>
 		</app-card>
 		<app-card class="demo-section" title="三级联动 · 本地省市区">
-			<app-wheel-picker-view v-model="regionPath" :options="regions" :column-count="3" indicator-glass indicator-bounce />
+			<app-wheel-picker-view v-model="regionPath" :options="regions" :column-count="3" />
 			<text class="app-t-sm app-c-secondary">已选 {{ regionPath.join(' / ') }}</text>
 		</app-card>
 		<app-card class="demo-section" title="两级联动 · 模拟异步加载">
@@ -20,24 +68,86 @@
 </template>
 
 <script setup lang="ts">
+	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import type { SegmentedOption } from '@/components/app-segmented/types'
 	import AppWheelPickerView from '@/components/app-wheel-picker-view/index.uvue'
 	import type { WheelPickerNode as RegionOption } from '@/components/app-wheel-picker-view/types'
 	import AppWheelPicker from '@/components/app-wheel-picker/index.uvue'
-	import type { WheelOption, WheelValue } from '@/components/app-wheel-picker/types'
+	import type { WheelOption, WheelSize, WheelValue } from '@/components/app-wheel-picker/types'
 	import DemoHeader from './demo-header.uvue'
 
+	const playSize = ref<string>('default')
+	const sizeTyped = computed<WheelSize>(() => {
+		const size = playSize.value
+		return size === 'small' || size === 'large' ? size : 'default'
+	})
+	const sizeOptions: SegmentedOption[] = [
+		{ label: 'small', value: 'small' },
+		{ label: 'default', value: 'default' },
+		{ label: 'large', value: 'large' }
+	]
+
+	const shape = ref('capsule')
+	const capsule = computed(() => shape.value === 'capsule')
+	const shapeOptions: SegmentedOption[] = [
+		{ label: '系统胶囊', value: 'capsule' },
+		{ label: '标准圆角', value: 'rounded' }
+	]
+
+	const cities: WheelOption[] = ['北京', '上海', '杭州', '石家庄', '张家界', '呼和浩特', '乌鲁木齐', '齐齐哈尔', '成都']
+		.map(cityName => ({ label: cityName, value: cityName }))
 	const city = ref<WheelValue>('杭州')
-	const verticalLongValue = ref<WheelValue>('story')
-	const verticalLongOptions: WheelOption[] = [
-		{ label: '全部番剧', value: 'all' },
+
+	const ratios: WheelOption[] = [
+		{ label: '原始比例', value: 'original' },
+		{ label: '自由', value: 'free' },
+		{ label: '正方形', value: '1:1' },
+		{ label: '4:3', value: '4:3', disabled: true },
+		{ label: '16:9', value: '16:9' },
+		{ label: '电影宽银幕比例', value: '21:9' }
+	]
+	const ratio = ref<WheelValue>('1:1')
+	const ratioOptions = ref<WheelOption[]>(ratios)
+	const shortList = ref(false)
+	const cleared = ref(false)
+
+	/** 在完整列表与只留前三项的列表之间切换。 */
+	function toggleList() {
+		shortList.value = !shortList.value
+		cleared.value = false
+		ratioOptions.value = shortList.value ? ratios.slice(0, 3) : ratios
+	}
+
+	/** 清空选项，模拟数据尚未到达；再点一次恢复。 */
+	function toggleCleared() {
+		cleared.value = !cleared.value
+		shortList.value = false
+		ratioOptions.value = cleared.value ? [] : ratios
+	}
+
+	const stories: WheelOption[] = [
+		{ label: '全部番剧', value: 'all', icon: 'grid' },
 		{ label: '适合周末慢慢看完的轻松日常与校园青春番剧', value: 'weekend' },
 		{ label: '从第一集开始铺设伏笔，并在结局完整收束的原创故事', value: 'story' },
 		{ label: '以旅行和探索为主线，沿途遇见不同角色的奇幻冒险故事', value: 'journey' },
-		{ label: '本季新番', value: 'season' }
+		{ label: '本季新番', value: 'season', icon: 'star' }
 	]
-	const cities: WheelOption[] = ['北京', '上海', '杭州', '石家庄', '张家界', '呼和浩特', '乌鲁木齐', '齐齐哈尔', '成都']
-		.map(cityName => ({ label: cityName, value: cityName }))
+	const story = ref<WheelValue>('story')
+
+	const reminders: WheelOption[] = [
+		{ label: '每日提醒', value: 'daily', icon: 'bell' },
+		{ label: '添加到日历', value: 'calendar', icon: 'calendar' },
+		{ label: '保存到相册', value: 'album', icon: 'image' },
+		{ label: '标为收藏', value: 'star', icon: 'star' },
+		{ label: '整理最近编辑过的图片与截图', value: 'recent', icon: 'grid' },
+		{ label: '删除原图', value: 'trash', icon: 'trash', disabled: true }
+	]
+	const reminder = ref<WheelValue>('star')
+
+	const numbers: WheelOption[] = Array.from({ length: 60 }, (_, index) => ({ label: ('0' + index).slice(-2), value: index }))
+	const compact = ref<WheelValue>(5)
 
 	/** 将地名和下级列表转换为滚轮选项。 */
 	function region(label: string, children?: RegionOption[]): RegionOption {
@@ -110,5 +220,6 @@
 	@import './demo-common.scss';
 	@import '@/styles/demo.scss';
 
-
+	.wheel-gap { margin-top: var(--std-gap-lg); }
+	.wheel-gap-sm { margin-top: var(--std-gap-sm); }
 </style>

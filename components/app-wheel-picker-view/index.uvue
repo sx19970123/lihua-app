@@ -1,10 +1,15 @@
 <template>
 	<view class="wheel-picker-view" :style="viewportStyle">
+		<!-- #ifdef APP-IOS || APP-ANDROID -->
+		<view v-for="column in columnCount" :key="column" class="wheel-picker-view-column"
+			:class="dimmedColumns.includes(column - 1) ? 'wheel-column-replacing' : 'wheel-column-visible'">
+		<!-- #endif -->
+		<!-- #ifndef APP-IOS || APP-ANDROID -->
 		<view v-for="column in columnCount" :key="column" class="wheel-picker-view-column">
+		<!-- #endif -->
 			<app-wheel-picker v-if="columns[column - 1]?.status === 'ready'"
 				:options="columns[column - 1].options" :model-value="columns[column - 1].value"
 				:item-size="extent" :visible-count="rows" :haptics="haptics"
-				:indicator-glass="indicatorGlass" :indicator-bounce="indicatorBounce"
 				@update:model-value="select(column - 1, $event)" />
 			<view v-else-if="columns[column - 1]?.status === 'loading'" class="wheel-picker-view-placeholder">
 				<slot name="loading" :column-index="column - 1">
@@ -22,6 +27,7 @@
 <script setup lang="ts">
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import AppWheelPicker from '@/components/app-wheel-picker/index.uvue'
+	import { wheelRows } from '@/components/app-wheel-picker/size'
 	import type { WheelValue } from '@/components/app-wheel-picker/types'
 	import type { WheelPickerLoadChildren, WheelPickerNode } from './types'
 
@@ -38,18 +44,47 @@
 		itemSize?: number
 		visibleCount?: number
 		haptics?: boolean
-		indicatorGlass?: boolean
-		indicatorBounce?: boolean
 	}>(), { itemSize: 44, visibleCount: 5, haptics: true })
 
 	const emit = defineEmits<{ (e: 'update:modelValue', path: WheelValue[]): void }>()
 
 	const columnCount = computed(() => Number.isFinite(props.columnCount) ? Math.max(1, Math.floor(props.columnCount)) : 1)
 	const extent = computed(() => Number.isFinite(props.itemSize) ? Math.max(24, props.itemSize) : 44)
-	const rows = computed(() => Number.isFinite(props.visibleCount) ? Math.max(1, props.visibleCount) : 5)
+	const rows = computed(() => wheelRows(props.visibleCount))
 	const viewportStyle = computed(() => 'height:' + extent.value * rows.value + 'px;')
 	const columns = shallowRef<Column[]>([])
 	let revision = 0
+
+	// #ifdef APP-IOS || APP-ANDROID
+	const dimmedColumns = ref<number[]>([])
+
+	// 列容器始终留在原位。上级改值或异步结果到达时，只让新出现的下级内容淡入。
+	watch(columns, (next, previous, onCleanup) => {
+		if (previous.length === 0) return
+		let parentChanged = false
+		const changed: number[] = []
+		next.forEach((column, index) => {
+			const old = previous[index]
+			if (index > 0 && column.status === 'ready' &&
+				(parentChanged || old?.status === 'loading' || dimmedColumns.value.includes(index))) {
+				changed.push(index)
+			}
+			if (column.value !== old?.value) parentChanged = true
+		})
+		dimmedColumns.value = changed
+		if (!changed.length) return
+		const timer = setTimeout(() => { dimmedColumns.value = [] }, 32)
+		onCleanup(() => clearTimeout(timer))
+	})
+	// #endif
+
+	function selectedPath(columns: Column[]): WheelValue[] {
+		const path: WheelValue[] = []
+		for (const column of columns) {
+			if (column.status === 'ready' && column.value != null) path.push(column.value)
+		}
+		return path
+	}
 
 	function samePath(a: WheelValue[], b: WheelValue[]): boolean {
 		return a.length === b.length && a.every((value, index) => value === b[index])
@@ -59,8 +94,7 @@
 	async function rebuild(start: number, preferred: WheelValue[]) {
 		const request = ++revision
 		const next = columns.value.slice(0, start)
-		const path = next.map(column => column.value as WheelValue)
-		columns.value = next.slice()
+		const path = selectedPath(next)
 
 		for (let index = start; index < columnCount.value; index++) {
 			let options = props.options
@@ -76,7 +110,9 @@
 					try {
 						options = await load(node, path.slice())
 					} catch {
-						if (request === revision) columns.value = [...next, { status: 'error', options: [] }]
+						if (request !== revision) return
+						columns.value = [...next, { status: 'error', options: [] }]
+						if (!samePath(path, props.modelValue ?? [])) emit('update:modelValue', path)
 						return
 					}
 					if (request !== revision) return
@@ -89,7 +125,6 @@
 			}
 			path.push(choice.value)
 			next.push({ status: 'ready', options, value: choice.value })
-			columns.value = next.slice()
 		}
 
 		columns.value = next.slice()
@@ -111,8 +146,9 @@
 
 	watch(() => [props.options, columnCount.value, props.loadChildren], () => rebuild(0, props.modelValue ?? []), { immediate: true, deep: true })
 	watch(() => props.modelValue, value => {
-		const path = columns.value.filter(column => column.status === 'ready' && column.value != null).map(column => column.value as WheelValue)
-		if (columns.value.some(column => column.status !== 'ready') || !samePath(path, value ?? [])) rebuild(0, value ?? [])
+		const path = selectedPath(columns.value)
+		// 失败后父组件回写已选前缀，保留错误行供用户重试。
+		if (columns.value.some(column => column.status === 'loading') || !samePath(path, value ?? [])) rebuild(0, value ?? [])
 	}, { deep: true })
 	onBeforeUnmount(() => { revision++ })
 </script>
@@ -122,6 +158,15 @@
 
 	.wheel-picker-view { flex-direction: row; }
 	.wheel-picker-view-column { flex: 1; min-width: 0; }
+	/* #ifdef APP-IOS || APP-ANDROID */
+	.wheel-column-replacing { opacity: 0.45; }
+	.wheel-column-visible {
+		opacity: 1;
+		transition-property: opacity;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+	}
+	/* #endif */
 	.wheel-picker-view-placeholder {
 		flex: 1;
 		align-items: center;

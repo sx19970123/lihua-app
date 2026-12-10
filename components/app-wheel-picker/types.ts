@@ -1,6 +1,7 @@
 import type { IconName } from '@/components/app-icon/types'
 
 export type WheelValue = string | number
+export type WheelSize = 'small' | 'default' | 'large'
 export type WheelOption = {
 	/** 选项显示文案。 */
 	label: string

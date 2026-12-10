@@ -1,275 +1,121 @@
 <template>
-	<custom-wheel v-if="useCustomWheel" :direction="direction"
-		:model-value="modelValue" :options="options" :item-size="itemSize" :max-item-width="maxItemWidth"
-		:item-gap="itemGap" :visible-count="visibleCount" :selected-color="selectedColor" :haptics="haptics"
-		:indicator-glass="indicatorGlass" :indicator-bounce="indicatorBounce" @update:model-value="updateValue" />
-	<view v-else ref="pickerHost" class="wheel-picker" :style="viewportStyle"
-		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
-		<view v-if="options.length > 0" class="wheel-indicator wheel-indicator-fill" :style="highlightStyle" />
-		<!-- 各行同色，离中央的明暗由滚轮自带的上下蒙层承担 -->
-		<picker-view v-if="options.length > 0" :key="pickerKey" class="wheel-native"
-			:style="viewportStyle" :value="nativeValue" :indicator-style="indicatorStyle"
-			indicator-class="wheel-indicator-lineless"
-			:mask-style="mask.whole" :mask-top-style="mask.top" :mask-bottom-style="mask.bottom"
-			@change="onChange" @pickstart="onPickStart" @pickend="finishMotion">
-			<picker-view-column>
-				<view v-for="(item, index) in options" :key="item.value" class="wheel-row" :style="rowStyle" @tap="onTap(index)">
-					<view class="wheel-content">
-						<text class="app-t-base wheel-label" :class="item.disabled ? 'app-c-fourth' : 'app-c-emphasis'"
-							:style="item.disabled ? '' : selectedColorStyle">{{ item.label }}</text>
-					</view>
-				</view>
-			</picker-view-column>
-		</picker-view>
-	</view>
+	<!-- #ifdef APP-IOS -->
+	<native-wheel :key="generation" :generation="generation" :options="options"
+		:index="selected" :placement="placement" :metrics="metrics" :rows="rows" :selected-color="selectedColor"
+		:indicator-capsule="indicatorCapsule" @select="onSelect" />
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<!-- #ifdef MP-WEIXIN -->
+	<!-- 用列表键让微信在外部定位时真正替换组件，旧事件仍携带旧编号。 -->
+	<builtin-wheel v-for="instance in wxEngines" :key="instance.id" :generation="instance.id" :options="options"
+	<!-- #endif -->
+	<!-- #ifndef MP-WEIXIN -->
+	<builtin-wheel :key="generation" :generation="generation" :options="options"
+	<!-- #endif -->
+		:index="selected" :placement="placement" :metrics="metrics" :rows="rows"
+		:selected-color="selectedColor" :haptics="haptics"
+		:indicator-capsule="indicatorCapsule" @select="onSelect" />
+	<!-- #endif -->
 </template>
 
 <script setup lang="ts">
-	import { useWheelMask } from './mask'
-	import CustomWheel from './custom-wheel.uvue'
-	import { haptic } from '@/utils/haptic'
-	import type { WheelOption, WheelValue } from './types'
-	// #ifdef APP-ANDROID
-	import { stopPickerFlingHandoff } from '@/uni_modules/lihua-picker-fling'
+	// #ifndef APP-IOS
+	import BuiltinWheel from './builtin-wheel.uvue'
 	// #endif
+	// #ifdef APP-IOS
+	import NativeWheel from './native-wheel.uvue'
+	// #endif
+	import { findValueIndex, selectableIndex } from './selection'
+	import { stableList } from './stable-list'
+	import { wheelMetrics, wheelRows } from './size'
+	import type { WheelOption, WheelSize, WheelValue } from './types'
 
 	const props = withDefaults(defineProps<{
 		/** 当前选中的唯一值。 */
 		modelValue?: WheelValue
 		/** 按滚动顺序排列的选项。 */
 		options: WheelOption[]
-		/** 圆筒的滚动方向。 */
-		direction?: 'horizontal' | 'vertical'
-		/** 固定选项尺寸，单位为 px。横向省略时按文案宽度排布。 */
+		/** 行高，单位为 px，优先于尺寸档。 */
 		itemSize?: number
-		/** 横向自动宽度上限，单位为 px。 */
-		maxItemWidth?: number
-		/** 横向选项之间的空白，单位为 px。 */
-		itemGap?: number
-		/** 竖向可见选项数。 */
+		/** 竖向可见行数。 */
 		visibleCount?: number
-		/** 各行的文字颜色；禁用行除外。 */
+		/** 竖向尺寸档。省略时沿用默认行高。 */
+		size?: WheelSize
+		/** 可用行的文字颜色。iOS 支持三位或六位 HEX。 */
 		selectedColor?: string
-		/** 中心经过另一项时提供轻触感。 */
+		/** 控制内置滚轮的轻触感。iOS 系统滚轮由 UIKit 管理触感。 */
 		haptics?: boolean
-		/** 在支持的 iOS 设备上用静态液态玻璃绘制竖向选中条。 */
-		indicatorGlass?: boolean
-		/** 在支持的 iOS 设备上，经过新选项时让玻璃选中条轻弹。 */
-		indicatorBounce?: boolean
-	}>(), { direction: 'vertical', visibleCount: 5, haptics: true, maxItemWidth: 104, itemGap: 12 })
+		/** 竖向选中条使用胶囊圆角，关闭后使用标准中圆角。 */
+		indicatorCapsule?: boolean
+	}>(), { visibleCount: 5, haptics: true, indicatorCapsule: true })
 
 	const emit = defineEmits<{
-		/** 吸附完成后提交选中的选项值。 */
+		/** 提交可选项的值。 */
 		(e: 'update:modelValue', value: WheelValue): void
 	}>()
 
-	const useCustomWheel = computed(() => {
-		// #ifdef APP-IOS
-		return true
-		// #endif
-		// #ifndef APP-IOS
-		return props.direction === 'horizontal'
-		// #endif
-	})
-	// 各行同色：禁用行沿用类名色，其余行在设置时用自定义色。
-	const selectedColorStyle = computed(() => props.selectedColor ? 'color:' + props.selectedColor + ';' : '')
-	const pickerHost = ref<UniElement | null>(null)
-	const rowHeight = computed(() => props.itemSize != null && Number.isFinite(props.itemSize) ? Math.max(24, props.itemSize) : 44)
-	const viewportHeight = computed(() => rowHeight.value * (Number.isFinite(props.visibleCount) ? Math.max(1, props.visibleCount) : 5))
-	const viewportStyle = computed(() => 'height:' + viewportHeight.value + 'px;')
-	const rowStyle = computed(() => 'height:' + rowHeight.value + 'px;')
-	const highlightStyle = computed(() => rowStyle.value + 'top:' + (viewportHeight.value - rowHeight.value) / 2 + 'px;')
-	const indicatorStyle = computed(() => rowStyle.value + 'background-color:transparent;border-color:transparent;')
-	const mask = useWheelMask()
-	const selection = ref<number[]>([0])
-	// 原生滚动结果只更新业务选中值，主动定位时才回写 value。
-	const nativeValue = ref<number[]>([0])
-	let nativeIndex = 0
-	const pickerKey = ref(0)
-	const moving = ref(false)
-	let motionTimer: ReturnType<typeof setTimeout> | null = null
-	let touchId: number | null = null
-	let touchAxis = 0
-	let dragPosition = 0
-	let feedbackIndex = 0
+	const metrics = computed(() => wheelMetrics(props.size, props.itemSize))
+	const rows = computed(() => wheelRows(props.visibleCount))
+	const selected = ref(0)
+	const generation = ref(0)
+	const placement = ref(0)
+	// #ifdef MP-WEIXIN
+	const wxEngines = computed(() => [{ id: generation.value }])
+	// #endif
+	const optionValues = stableList(() => props.options.map(item => item.value))
+	const optionDisabled = stableList(() => props.options.map(item => item.disabled === true))
+	let syncedValues = optionValues.value
+	let syncedDisabled = optionDisabled.value
+	let syncedModelValue = props.modelValue
+	let lastEmitted: WheelValue | undefined
 
-	function clearMotionTimer() {
-		if (motionTimer != null) clearTimeout(motionTimer)
-		motionTimer = null
-	}
-
-	function finishMotion() {
-		clearMotionTimer()
-		moving.value = false
-	}
-
-	function onPickStart() {
-		clearMotionTimer()
-		moving.value = true
-	}
-
-	/** 从触点列表里按标识符找触点，找不到返回 null。 */
-	function touchOf(touches: UniTouch[], identifier: number | null) : UniTouch | null {
-		for (let i = 0; i < touches.length; i++) {
-			if (touches[i].identifier === identifier) return touches[i]
-		}
-		return null
-	}
-
-	/** 抬起后是否还有按着的手指。 */
-	function hasActiveTouches(event: UniTouchEvent) : boolean {
-		for (let i = 0; i < event.touches.length; i++) {
-			if (touchOf(event.changedTouches, event.touches[i].identifier) == null) return true
-		}
-		return false
-	}
-
-	function onTouchStart(event: UniTouchEvent) {
-		const touch = event.touches[0]
-		if (touchId != null || touch == null) return
-		clearMotionTimer()
-		touchId = touch.identifier
-		touchAxis = touch.screenY
-		dragPosition = selection.value[0]
-		feedbackIndex = selection.value[0]
-	}
-
-	function onTouchMove(event: UniTouchEvent) {
-		const touch = touchOf(event.touches, touchId)
-		if (touch == null || props.options.length === 0) return
-		const distance = touchAxis - touch.screenY
-		touchAxis = touch.screenY
-		if (distance === 0) return
-		moving.value = true
-		// 原生组件不公开滚动偏移，拖动时按固定行高估算经过的行。
-		dragPosition = Math.max(0, Math.min(props.options.length - 1, dragPosition + distance / rowHeight.value))
-		const index = Math.round(dragPosition)
-		if (index === feedbackIndex) return
-		feedbackIndex = index
-		if (props.haptics) haptic('light')
-	}
-
-	function onTouchCancel() {
-		touchId = null
-		finishMotion()
-	}
-
-	function nearestSelectable(index: number): number {
-		const options = props.options
-		if (options[index] == null) return -1
-		if (!options[index].disabled) return index
-		for (let distance = 1; distance < options.length; distance++) {
-			const after = index + distance
-			const before = index - distance
-			if (after < options.length && !options[after].disabled) return after
-			if (before >= 0 && !options[before].disabled) return before
-		}
-		return -1
-	}
-
-	function moveNative(index: number) {
-		if (nativeIndex === index) return
-		nativeIndex = index
-		if (nativeValue.value[0] === index) pickerKey.value++
-		else nativeValue.value = [index]
-	}
-
-	/** 重建原生滚轮并直接落到指定项。 */
-	function rebuildNative(index: number) {
-		touchId = null
-		nativeIndex = index
-		nativeValue.value = [index]
-		pickerKey.value++
-	}
-
-	function syncSelection() {
-		const index = props.options.findIndex(item => item.value === props.modelValue)
-		const next = Math.max(0, nearestSelectable(Math.max(0, index)))
-		if (selection.value[0] === next && nativeIndex === next) return
-		selection.value = [next]
-		rebuildNative(next)
-		feedbackIndex = next
-		finishMotion()
-	}
-
+	/** 同一个候选值只回传一次；若父组件回写，则解除这次去重。 */
 	function updateValue(value: WheelValue) {
+		if (value === props.modelValue || value === lastEmitted) return
+		lastEmitted = value
 		emit('update:modelValue', value)
 	}
 
-	function select(index: number) {
-		const item = props.options[index]
-		if (item == null || item.disabled || index === selection.value[0]) return
-		selection.value = [index]
-		if (props.haptics && feedbackIndex !== index) haptic('light')
-		feedbackIndex = index
-		if (item.value !== props.modelValue) updateValue(item.value)
+	/** 应用外部值。选项位置或可用性变化时，让旧引擎的回调失效。 */
+	function synchronize() {
+		const structureChanged = syncedValues !== optionValues.value || syncedDisabled !== optionDisabled.value
+		if (!structureChanged && syncedModelValue === props.modelValue) return
+		syncedValues = optionValues.value
+		syncedDisabled = optionDisabled.value
+		syncedModelValue = props.modelValue
+		const acknowledged = props.modelValue === lastEmitted && lastEmitted != null
+		lastEmitted = undefined
+		const found = findValueIndex(props.options, props.modelValue)
+		const target = selectableIndex(props.options, found)
+		if (structureChanged || !acknowledged || target !== selected.value) generation.value++
+		selected.value = target
+		const item = props.options[target]
+		if (found >= 0 && found !== target && item != null && !item.disabled) updateValue(item.value)
 	}
 
-	function onTap(index: number) {
-		const item = props.options[index]
-		if (moving.value || item == null || item.disabled) return
-		moveNative(index)
-		select(index)
+	/** 由当前引擎提交一行；停在禁用行时只在存在可选项的情况下改道。 */
+	function onSelect(source: number, index: number) {
+		if (source !== generation.value) return
+		// 原地改数据会先让计算值失效，监听器稍后才重建滚轮。
+		if (optionValues.value !== syncedValues || optionDisabled.value !== syncedDisabled || props.modelValue !== syncedModelValue) return
+		if (!Number.isInteger(index) || props.options[index] == null) return
+		const target = selectableIndex(props.options, index)
+		selected.value = target
+		if (target !== index) placement.value++
+		const item = props.options[target]
+		if (!item.disabled) updateValue(item.value)
 	}
 
-	function onChange(event: UniPickerViewChangeEvent) {
-		const index = event.detail.value[0]
-		if (props.options[index] == null) return
-		nativeIndex = index
-		// 若用户已开始下一次拖动，上一段滚动的回调不回写位置。
-		if (touchId != null) return
-		commitNativeSelection()
-	}
-
-	function commitNativeSelection() {
-		finishMotion()
-		const index = nativeIndex
-		const next = nearestSelectable(index)
-		if (next < 0) return
-		if (next !== index) moveNative(next)
-		select(next)
-	}
-
-	function onTouchEnd(event: UniTouchEvent) {
-		if (hasActiveTouches(event)) return
-		touchId = null
-		// #ifdef APP-ANDROID
-		const host = pickerHost.value
-		if (host != null) stopPickerFlingHandoff(host)
-		// #endif
-		// 原地停靠没有 change 时，超时后仍按当前行收尾，手势始终可以接手。
-		if (moving.value) {
-			clearMotionTimer()
-			motionTimer = setTimeout(commitNativeSelection, 650)
-		}
-	}
-
-	watch([() => props.modelValue, () => props.options.map(item => item.value),
-		() => props.options.map(item => item.disabled), () => props.direction], syncSelection, { immediate: true })
-	onBeforeUnmount(() => {
-		clearMotionTimer()
+	watch([() => props.modelValue, optionValues, optionDisabled], synchronize)
+	// #ifdef APP-ANDROID
+	// 行高或可见行数改变时，按新尺寸和当前选中行重新初始化原生滚动位置。
+	watch([() => metrics.value.rowHeight, rows], () => { generation.value++ })
+	// #endif
+	// 首次渲染直接定位；初始禁用值在挂载后纠正，父组件可正常接收事件。
+	selected.value = selectableIndex(props.options, findValueIndex(props.options, props.modelValue))
+	onMounted(() => {
+		const found = findValueIndex(props.options, props.modelValue)
+		const item = props.options[selected.value]
+		if (found >= 0 && found !== selected.value && item != null && !item.disabled) updateValue(item.value)
 	})
 </script>
-
-<style lang="scss" scoped>
-	@import '@/styles/typography.scss';
-
-	.wheel-picker { width: 100%; position: relative; }
-	.wheel-native { width: 100%; position: relative; z-index: 1; }
-	.wheel-row { justify-content: center; align-items: center; }
-	.wheel-content { width: 90%; }
-	.wheel-label { width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.wheel-indicator {
-		position: absolute;
-		left: var(--std-gap-sm);
-		right: var(--std-gap-sm);
-		border-radius: var(--std-radius-sm);
-		pointer-events: none;
-	}
-	.wheel-indicator-fill { background-color: var(--std-secondary-bg); }
-
-	/* #ifdef MP-WEIXIN */
-	.wheel-native :deep(.wheel-indicator-lineless)::before,
-	.wheel-native :deep(.wheel-indicator-lineless)::after { display: none; }
-	/* #endif */
-</style>

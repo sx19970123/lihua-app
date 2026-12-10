@@ -24,11 +24,6 @@
 			<app-list-item :divider="false" title="scroll-view 版" arrow hover
 				@click="openDemo('/pages/component/laboratory-hero-scroll')" />
 		</app-list>
-
-		<app-list class="demo-section" title="滚轮选择器 v2">
-			<app-list-item :divider="false" title="系统滚轮 / 官方 picker-view" arrow hover
-				@click="openDemo('/pages/component/laboratory-wheel-picker')" />
-		</app-list>
 	</view>
 </template>
 

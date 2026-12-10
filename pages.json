@@ -96,12 +96,6 @@
 			}
 		},
 		{
-			"path": "pages/component/laboratory-wheel-picker",
-			"style": {
-				"navigationBarTitleText": "滚轮选择器 v2"
-			}
-		},
-		{
 			"path": "pages/component/card",
 			"style": {
 				"navigationBarTitleText": "app-card"
