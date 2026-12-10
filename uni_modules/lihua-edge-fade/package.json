@@ -1,0 +1,9 @@
+{
+	"id": "lihua-edge-fade",
+	"displayName": "lihua Tabs 边缘渐隐",
+	"version": "1.0.0",
+	"description": "随原生滚动裁淡指定视图的左右边缘。",
+	"uni_modules": {
+		"dependencies": []
+	}
+}

@@ -84,7 +84,8 @@
 				</view>
 			</view>
 			<view v-if="options.length > 1" class="cropper-ratios">
-				<app-tag-group :options="ratioTags" :model-value="active.id" round justify="center" :glass="actionGlass"
+				<app-tabs :options="ratioTabs" :model-value="active.id" variant="pill" centered :glass="actionGlass"
+					:disabled="!ready || locked"
 					@update:model-value="selectRatio" />
 			</view>
 			<view :style="bottomInsetStyle" />
@@ -104,8 +105,8 @@
 	import AppTransition from '@/components/app-transition/index.uvue'
 	import type { GlassOptions } from '@/utils/components/glass'
 	import AppIcon from '@/components/app-icon/index.uvue'
-	import AppTagGroup from '@/components/app-tag-group/index.uvue'
-	import type { TagGroupValue, TagOption } from '@/components/app-tag-group/types'
+	import AppTabs from '@/components/app-tabs/index.uvue'
+	import type { TabOption } from '@/components/app-tabs/types'
 	import { BACKDROP_FADE_MS, createCropMotion } from './crop-motion'
 	import { createCropContext } from './crop-context'
 	import { cropOptions } from './crop-options'
@@ -174,7 +175,7 @@
 		// #endif
 	})
 	const bottomInsetStyle = computed(() => 'height:' + (insets.value.safeAreaInsets?.bottom ?? 0) + 'px;')
-	const ratioTags = computed<TagOption[]>(() => options.value.map(option => ({ label: option.label, value: option.id })))
+	const ratioTabs = computed<TabOption[]>(() => options.value.map(option => ({ label: option.label, value: option.id })))
 	const stageStyle = computed(() => 'opacity:' + (preview.value?.opacity ?? 1) + ';')
 	const exportCanvasStyle = computed(() => {
 		const size = exportCanvasSize.value
@@ -357,9 +358,8 @@
 	function onMove(event: UniTouchEvent) {
 		if (!locked.value) ctx.move(event.touches, active.value)
 	}
-	/** 切换裁剪比例（标签组单选），忽略读图或导出期间的选择。 */
-	function selectRatio(value: TagGroupValue) {
-		if (value == null || Array.isArray(value)) return
+	/** 切换裁剪比例，忽略读图或导出期间的选择。 */
+	function selectRatio(value: string) {
 		if (value === active.value.id) return
 		const option = options.value.find(item => item.id === value)
 		if (!ready.value || locked.value || option == null) return

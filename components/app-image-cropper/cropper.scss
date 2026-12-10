@@ -207,9 +207,9 @@ $edge-mark-inset: ($edge-length - $edge-mark-length) * 0.5;
 	align-items: center;
 }
 
-// 比例标签居中排列，放不下时换行；底部间距与玻璃按压形变的余量由标签组自带。
+// 比例选项单行展示，放不下时由 Tabs 横向滚动。
 .cropper-ratios {
-	overflow: visible;
+	padding-bottom: var(--std-gap-sm);
 	padding-top: var(--std-gap-sm);
 	padding-left: var(--std-page-margin-x);
 	padding-right: var(--std-page-margin-x);

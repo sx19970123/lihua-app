@@ -1,0 +1,126 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="标签页 Tabs" desc="横滑浏览标签，或拖动内容观察指示器跟手移动" badge="导航" />
+		<app-card class="demo-card" title="轮播联动">
+			<view class="tabs-preview">
+				<demo-rainbow-backdrop v-if="colorBackdrop" square />
+				<app-tabs :model-value="active" :options="items" :progress="progress" :edge-fade="edgeFade" :variant="variant" :glass="{enabled:glass}" @update:modelValue="jump" />
+			</view>
+			<swiper class="pager" :duration="350" :current="requested" @touchstart="begin" @transition="move" @change="change" @animationfinish="finish">
+				<swiper-item v-for="item in pages" :key="item.value">
+					<view class="panel"><text class="app-t-lg app-c-emphasis">{{ item.label }}</text></view>
+				</swiper-item>
+			</swiper>
+			<app-segmented v-model="mode" :options="modes" />
+			<app-checkbox v-model:checked="colorBackdrop" label="彩色背景" />
+			<app-checkbox v-model:checked="edgeFade" label="边缘渐隐" />
+			<app-checkbox v-model:checked="glass" label="胶囊液态玻璃（iOS 26+）" />
+		</app-card>
+		<app-card class="demo-card" title="独立点选与禁用">
+			<app-tabs v-model="choice" :options="items" :disabled="locked" active-color="#986244" />
+			<app-checkbox v-model:checked="locked" label="整组禁用" />
+		</app-card>
+		<app-card class="demo-card" title="固定两侧、消息红点与自定义指示条">
+			<app-tabs v-model="custom" :options="items" :indicator-width="8" :indicator-height="4">
+				<template #left><text class="app-t-sm app-c-secondary">频道</text></template>
+				<template #item="{item,color}">
+					<app-badge :dot="item.value === 'news'">
+						<tab-label :label="item.label" :color="color" :disabled="item.disabled === true" />
+					</app-badge>
+				</template>
+				<template #right><text class="app-t-sm app-c-primary" @click="custom = pages[0].value">回首页</text></template>
+				<template #indicator><view class="custom-marker" /></template>
+			</app-tabs>
+		</app-card>
+		<app-card class="demo-card" title="图文标签与点线指示条">
+			<app-tabs v-model="section" :options="sections" centered :indicator-width="24" :indicator-height="4">
+				<template #item="{item,color}">
+					<view class="section-tab">
+						<app-icon :name="item.value" :size="20" :color="color" />
+						<tab-label :label="item.label" :color="color" />
+					</view>
+				</template>
+				<template #indicator>
+					<view class="section-marker">
+						<view class="section-marker-line" />
+						<view class="section-marker-dot" />
+					</view>
+				</template>
+			</app-tabs>
+		</app-card>
+	</view>
+</template>
+<script setup lang="ts">
+import {computed,getCurrentInstance,nextTick,onMounted,ref} from 'vue'
+import {onResize} from '@dcloudio/uni-app'
+import TabLabel from '@/components/app-tabs/tab-label.uvue'
+import AppTabs from '@/components/app-tabs/index.uvue'
+import {enabledTabs,type TabOption,type TabsVariant} from '@/components/app-tabs/types'
+import AppIcon from '@/components/app-icon/index.uvue'
+import AppBadge from '@/components/app-badge/app-badge.uvue'
+import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+import AppSegmented from '@/components/app-segmented/index.uvue'
+import AppCard from '@/components/app-card/app-card.uvue'
+import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
+import DemoHeader from './demo-header.uvue'
+import {readRectDimension} from '@/utils/components/measure'
+const items:TabOption[] = [
+	{label:'推荐',value:'home'}, {label:'关注',value:'follow'}, {label:'活动',value:'event',disabled:true},
+	{label:'本周排行榜',value:'rank'}, {label:'消息',value:'news'}, {label:'放送日历',value:'calendar'}, {label:'收藏',value:'saved'}
+]
+const sections:TabOption[] = [
+	{label:'发现',value:'search'}, {label:'放送日历',value:'calendar'},
+	{label:'我的收藏',value:'star'}, {label:'消息',value:'bell'},
+	{label:'追番清单',value:'list'}, {label:'已看完',value:'check-circle'},
+	{label:'番剧分类',value:'grid'}, {label:'剧照',value:'image'},
+	{label:'观后笔记',value:'edit'}, {label:'个人主页',value:'person'}
+]
+const section = ref('list')
+const pages = enabledTabs(items)
+const modes = [{label:'横条',value:'line'},{label:'胶囊',value:'pill'},{label:'简洁',value:'text'}]
+const mode = ref('pill')
+const variant = computed(() => mode.value as TabsVariant)
+const colorBackdrop = ref(true)
+const edgeFade = ref(false)
+const glass = ref(true)
+const locked = ref(false)
+const active = ref('home')
+const choice = ref('home')
+const custom = ref('news')
+const requested = ref(0)
+const progress = ref(0)
+const owner = getCurrentInstance()?.proxy
+let width = 0
+let origin = 0
+let settled = 0
+// 使用实际页宽将原生水平位移换算为页数。
+function measure() {
+	nextTick(() => { if(owner) uni.createSelectorQuery().in(owner).select('.pager').boundingClientRect().exec((rows:unknown[]) => { width = readRectDimension(rows[0],'width') ?? 0 }) })
+}
+onMounted(measure)
+onResize(measure)
+// 每次滑动从上一个已落定的页开始。
+function begin() { origin = settled }
+// 点击标题请求轮播前往对应有效页。
+function jump(value:string) { begin(); requested.value = pages.findIndex(item => item.value === value) }
+// 过渡位置独立于最终选中值。
+function move(e:UniSwiperTransitionEvent) { if(width>0) progress.value = origin + e.detail.dx/width }
+// 确认当前页并同步轮播受控值。
+function change(e:UniSwiperChangeEvent) { requested.value=e.detail.current; active.value=pages[e.detail.current].value }
+// 动画结束后对齐整数页。
+function finish(e:UniSwiperAnimationFinishEvent) { settled=e.detail.current; origin=settled; progress.value=settled; active.value=pages[settled].value }
+</script>
+<style lang="scss">
+@import '@/styles/demo.scss';
+@import './demo-common.scss';
+@import '@/styles/typography.scss';
+.tabs-preview { position:relative; }
+.pager { height:120px; margin-bottom:var(--std-gap-md); }
+.panel { flex:1; align-items:center; justify-content:center; background-color:var(--std-secondary-bg); border-radius:var(--std-radius-sm); }
+.custom-marker { width:100%; height:100%; border-radius:var(--std-radius-full); background-color:var(--std-primary); }
+.section-tab { align-items:center; gap:var(--std-gap-xs); }
+.section-marker { width:100%; height:100%; flex-direction:row; align-items:center; }
+.section-marker-line, .section-marker-dot { height:100%; border-radius:var(--std-radius-full); background-color:var(--std-primary); }
+.section-marker-line { flex:1; margin-right:var(--std-gap-xs); }
+.section-marker-dot { width:4px; }
+</style>

@@ -99,6 +99,10 @@
 			}
 		},
 		{
+			"path": "pages/component/tabs",
+			"style": { "navigationBarTitleText": "app-tabs" }
+		},
+		{
 			"path": "pages/component/segmented",
 			"style": {
 				"navigationBarTitleText": "app-segmented"
