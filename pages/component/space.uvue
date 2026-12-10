@@ -9,7 +9,7 @@
 					<app-space class="app-glass-overflow space-preview-layout" :direction="previewDirection"
 						:gap="previewGap" :justify="previewJustify" :align="previewAlign" :wrap="wrap">
 						<app-space-item v-for="tag in previewTags" :key="tag">
-							<glass-tag-sample :active="glassInteractive" :text="tag" />
+							<app-tag :text="tag" round :glass="{ enabled: glassInteractive, interactive: glassInteractive }" />
 						</app-space-item>
 					</app-space>
 				</view>
@@ -99,7 +99,6 @@
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppSpaceItem from '@/components/app-space-item/index.uvue'
 	import AppTag from '@/components/app-tag/index.uvue'
-	import GlassTagSample from '@/laboratory/surface/glass-tag-sample.uvue'
 	import { supportsGlass } from '@/utils/components/glass'
 	import DemoHeader from './demo-header.uvue'
 	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'

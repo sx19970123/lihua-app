@@ -110,19 +110,13 @@
 				{ name: 'captcha', label: '验证码', icon: 'check-circle', url: '/pages/component/captcha' },
 				{ name: 'dict-tag', label: '字典标签', icon: 'info', url: '/pages/component/dict-tag' }
 			]
-		},
-		{
-			title: '实验室',
-			items: [
-				{ name: 'laboratory', label: '液态玻璃实验室', icon: 'filter', url: '/pages/component/laboratory' }
-			]
 		}
 	]
 
 	const totalCount = computed(() => {
 		let count = 0
 		for (const g of groups) {
-			if (g.title !== '实验室') count += g.items.length
+			count += g.items.length
 		}
 		return count
 	})
