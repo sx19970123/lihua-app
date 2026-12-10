@@ -1,4 +1,4 @@
-import { clamp, cover, isEdge, orientedSize, resizeEdge, resizeFrame } from './geometry'
+import { limitScale, cover, isEdge, orientedSize, resizeEdge, resizeFrame } from './geometry'
 import type { CropEdit, CropRect, Grip, Point, Size } from './geometry'
 
 type Contact = Point & { id: number }
@@ -47,8 +47,7 @@ export function moveGesture(gesture: CropGesture, touches: UniTouch[], origin: P
 	const currentDistance = Math.hypot(a.x - b.x, a.y - b.y)
 	const startDistance = Math.max(1, Math.hypot(gesture.first.x - start.x, gesture.first.y - start.y))
 	const size = orientedSize(image, edit.turns)
-	const minScale = Math.max(edit.frame.width / size.width, edit.frame.height / size.height)
-	const scale = clamp(edit.scale * currentDistance / startDistance, minScale, minScale * 12)
+	const scale = limitScale(edit.scale * currentDistance / startDistance, edit.frame, size)
 	const factor = scale / edit.scale
 	return cover({
 		...edit, scale,

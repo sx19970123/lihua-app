@@ -27,12 +27,17 @@ export function fitFrame(area: CropRect, ratio: number): CropRect {
 	return { x: area.x + (area.width - width) / 2, y: area.y + (area.height - height) / 2, width, height }
 }
 
+/** 以铺满裁剪框为缩放下限，允许在此基础上放大到 12 倍。size 为旋转后的尺寸。 */
+export function limitScale(value: number, frame: Size, size: Size): number {
+	const minimum = Math.max(frame.width / size.width, frame.height / size.height)
+	return clamp(value, minimum, minimum * 12)
+}
+
 /** 保证照片覆盖整个裁剪框，同时限制放大倍数。 */
 export function cover(edit: CropEdit, image: Size): CropEdit {
 	const size = orientedSize(image, edit.turns)
 	const frame = edit.frame
-	const minimum = Math.max(frame.width / size.width, frame.height / size.height)
-	const scale = clamp(edit.scale, minimum, minimum * 12)
+	const scale = limitScale(edit.scale, frame, size)
 	const center = midpoint(frame)
 	const rangeX = Math.max(0, (size.width * scale - frame.width) / 2)
 	const rangeY = Math.max(0, (size.height * scale - frame.height) / 2)

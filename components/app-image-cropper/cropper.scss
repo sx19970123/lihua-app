@@ -22,7 +22,6 @@ $line: rgba(255, 255, 255, 0.54);
 }
 
 .cropper-header {
-	height: 52px;
 	overflow: visible;
 	padding-left: var(--std-gap-sm);
 	padding-right: var(--std-gap-sm);
@@ -54,7 +53,7 @@ $line: rgba(255, 255, 255, 0.54);
 	left: 50%;
 	top: 0;
 	width: 76px;
-	height: 52px;
+	height: 100%;
 	margin-left: -38px;
 }
 /* #endif */
@@ -74,8 +73,13 @@ $line: rgba(255, 255, 255, 0.54);
 }
 
 .cropper-photo { position: absolute; z-index: 1; pointer-events: none; }
+/* #ifdef APP-ANDROID */
+.cropper-photo-surface { overflow: visible; }
+.cropper-android-image { width: 100%; height: 100%; }
+/* #endif */
 // 清晰图只在裁剪框内露出。
 .cropper-window { position: absolute; z-index: 3; overflow: hidden; }
+.cropper-selection { position: absolute; overflow: hidden; }
 /* #ifdef MP-WEIXIN */
 // 小程序端垫一份模糊副本，清晰图片只露出裁剪框内，遮罩和操作区叠在副本上；图层只靠变换定位。
 .cropper-photo { will-change: transform; }
@@ -83,11 +87,19 @@ $line: rgba(255, 255, 255, 0.54);
 .cropper-photo-blur { overflow: hidden; }
 .cropper-backdrop { flex: 1; filter: blur(6px); }
 /* #endif */
-// 遮罩铺满舞台，四条边框盖住裁剪框外的照片，框内透明。
+// 整层调暗和模糊，裁剪窗口在其上显示清晰图。遮罩始终铺满舞台。
 .cropper-shade {
 	position: absolute;
 	z-index: 2;
+	/* #ifdef APP-ANDROID */
 	box-sizing: border-box;
+	/* #endif */
+	/* #ifndef APP-ANDROID */
+	top: 0;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	/* #endif */
 	/* #ifndef MP-WEIXIN */
 	backdrop-filter: blur(4px);
 	/* #endif */
@@ -121,12 +133,57 @@ $line: rgba(255, 255, 255, 0.54);
 	pointer-events: none;
 }
 
-.cropper-handle { position: absolute; width: 32px; height: 32px; }
+$grip-size: 32px;
+$grip-half: $grip-size * 0.5;
+$edge-length: 44px;
+$edge-mark-length: 28px;
+$edge-mark-inset: ($edge-length - $edge-mark-length) * 0.5;
+
+.cropper-handle { position: absolute; width: $grip-size; height: $grip-size; }
 .cropper-handle-horizontal { position: absolute; width: 15px; height: 3px; background-color: var(--std-emphasis-color); }
 .cropper-handle-vertical { position: absolute; width: 3px; height: 15px; background-color: var(--std-emphasis-color); }
-// 边中点拖动点的触区与短线标，位置和长短由内联样式给出。
+@each $y in top, bottom {
+	@each $x in left, right {
+		.cropper-handle-#{$y}-#{$x} {
+			#{$y}: -$grip-half;
+			#{$x}: -$grip-half;
+		}
+		.cropper-corner-mark-#{$y}-#{$x} {
+			#{$y}: $grip-half;
+			#{$x}: $grip-half;
+		}
+	}
+}
+
 .cropper-edge { position: absolute; }
 .cropper-edge-mark { position: absolute; background-color: var(--std-emphasis-color); }
+@each $side in top, bottom {
+	.cropper-edge-#{$side} {
+		#{$side}: -$grip-half;
+		left: 50%;
+		margin-left: $edge-length * -0.5;
+		width: $edge-length;
+		height: $grip-size;
+	}
+	.cropper-edge-mark-#{$side} { #{$side}: $grip-half; left: $edge-mark-inset; width: $edge-mark-length; height: 3px; }
+}
+@each $side in left, right {
+	.cropper-edge-#{$side} {
+		#{$side}: -$grip-half;
+		top: 50%;
+		margin-top: $edge-length * -0.5;
+		width: $grip-size;
+		height: $edge-length;
+	}
+	.cropper-edge-mark-#{$side} { #{$side}: $grip-half; top: $edge-mark-inset; width: 3px; height: $edge-mark-length; }
+}
+
+@media (prefers-color-scheme: light) {
+	.cropper-frame { border-color: var(--std-secondary-color); }
+	.cropper-handle-horizontal,
+	.cropper-handle-vertical,
+	.cropper-edge-mark { background-color: var(--std-secondary-color); }
+}
 
 .cropper-tools {
 	height: 64px;

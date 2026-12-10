@@ -65,8 +65,9 @@ export function createCropContext() {
 	function select(option: CropOption) {
 		const current = edit.value
 		const source = image.value
-		if (current == null || source == null || current.ratio === option.id) return
+		if (current == null || source == null) return
 		const ratio = ratioOf(option, source, current.turns)
+		if (current.ratio === option.id && (ratio === 0 || Math.abs(current.frame.width / current.frame.height / ratio - 1) < 0.000001)) return
 		const frame = ratio > 0 ? fitFrame(area.value, ratio) : current.frame
 		const oldCenter = midpoint(current.frame)
 		const newCenter = midpoint(frame)
@@ -83,13 +84,15 @@ export function createCropContext() {
 		const source = image.value
 		if (current == null || source == null) return
 		const turns = (current.turns + (current.flipped ? 3 : 1)) % 4
-		const frame = option.id === 'original' ? fitFrame(area.value, ratioOf(option, source, turns)) : current.frame
+		const swapFrame = option.id === 'original' || option.id === 'free'
+		const frame = swapFrame ? fitFrame(area.value, current.frame.height / current.frame.width) : current.frame
+		const factor = swapFrame ? frame.width / current.frame.height : 1
 		const oldCenter = midpoint(current.frame)
 		const newCenter = midpoint(frame)
 		gesture = null
 		edit.value = cover({
-			...current, frame, turns,
-			center: { x: newCenter.x - (current.center.y - oldCenter.y), y: newCenter.y + (current.center.x - oldCenter.x) }
+			...current, frame, turns, scale: current.scale * factor,
+			center: { x: newCenter.x - (current.center.y - oldCenter.y) * factor, y: newCenter.y + (current.center.x - oldCenter.x) * factor }
 		}, source)
 	}
 
@@ -121,22 +124,32 @@ export function createCropContext() {
 		edit.value = moveGesture(gesture, touches, stage.value, area.value, image.value, ratioOf(option, image.value, edit.value.turns))
 	}
 
-	/** 松手后居中并等比放大，保留框内选中的照片区域。 */
-	function finishGesture() {
-		gesture = null
-		const current = edit.value
+	/** 让裁剪框适配当前舞台，等比移动和缩放照片以保留取景。 */
+	function fitEdit(current: CropEdit): CropEdit {
 		const bounds = area.value
-		if (current == null || bounds.width <= 0 || bounds.height <= 0) return
+		if (bounds.width <= 0 || bounds.height <= 0) return current
 		const frame = fitFrame(bounds, current.frame.width / current.frame.height)
 		const factor = frame.width / current.frame.width
 		const target = midpoint(frame)
 		const center = midpoint(current.frame)
-		if (Math.abs(factor - 1) < 0.000001 && Math.hypot(target.x - center.x, target.y - center.y) < 0.000001) return
-		edit.value = {
+		if (Math.abs(factor - 1) < 0.000001 && Math.hypot(target.x - center.x, target.y - center.y) < 0.000001) return current
+		return {
 			...current, frame,
 			scale: current.scale * factor,
 			center: { x: target.x + (current.center.x - center.x) * factor, y: target.y + (current.center.y - center.y) * factor }
 		}
+	}
+
+	/** 松手后归中，也用于窗口尺寸变化后的重新布局。 */
+	function finishGesture() {
+		gesture = null
+		if (edit.value != null) edit.value = fitEdit(edit.value)
+	}
+
+	/** 当前构图和复原目标都要转换到新舞台的坐标。 */
+	function resize() {
+		finishGesture()
+		if (baseline.value != null) baseline.value = fitEdit(baseline.value)
 	}
 
 	/** 释放当前手势。 */
@@ -144,5 +157,5 @@ export function createCropContext() {
 		gesture = null
 	}
 
-	return { image, stage, edit, changed, initialize, clear, reset, select, rotate, flip, begin, move, finishGesture, cancelGesture }
+	return { image, stage, edit, changed, initialize, resize, clear, reset, select, rotate, flip, begin, move, finishGesture, cancelGesture }
 }

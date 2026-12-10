@@ -10,7 +10,7 @@ type CropCanvasImage = {
 	onerror: (() => void) | null
 }
 
-type CropCanvasDrawing = Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect' | 'scale' | 'translate' | 'rotate' | 'getImageData' | 'putImageData'> & {
+type CropCanvasDrawing = Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect' | 'scale' | 'translate' | 'rotate' | 'setTransform' | 'getImageData' | 'putImageData'> & {
 	canvas: UniCanvasElement
 	drawImage: (image: CropCanvasImage, x: number, y: number, width: number, height: number) => void
 }
@@ -234,9 +234,23 @@ export async function exportImage(
 			: imageSize
 
 		try {
+			// #ifdef APP-ANDROID
+			drawing.setTransform(1, 0, 0, 1, 0, 0)
+			// #endif
 			// JPEG 使用白底填充原图透明区域。
 			drawing.fillStyle = '#ffffff'
 			drawing.fillRect(0, 0, drawW, drawH)
+			// #ifdef APP-ANDROID
+			// 与预览相同：原图先旋转，再沿屏幕横轴镜像，最后移到裁剪框内的位置。
+			const sx = drawW / frame.width
+			const sy = drawH / frame.height
+			const signedX = totalFlipped ? -sx : sx
+			const cos = Math.round(Math.cos(totalTurns * Math.PI / 2))
+			const sin = Math.round(Math.sin(totalTurns * Math.PI / 2))
+			drawing.setTransform(signedX * cos, sy * sin, -signedX * sin, sy * cos,
+				(edit.center.x - frame.x) * sx, (edit.center.y - frame.y) * sy)
+			// #endif
+			// #ifndef APP-ANDROID
 			drawing.scale(drawW / frame.width, drawH / frame.height)
 			// #ifdef APP
 			const tx = totalFlipped ? frame.width - (edit.center.x - frame.x) : edit.center.x - frame.x
@@ -248,11 +262,14 @@ export async function exportImage(
 			drawing.scale(totalFlipped ? -1 : 1, 1)
 			drawing.rotate(totalTurns * Math.PI / 2)
 			// #endif
+			// #endif
 			const drawWidth = rawSize.width * edit.scale
 			const drawHeight = rawSize.height * edit.scale
 			drawing.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight)
 			// #ifdef APP
+			// #ifndef APP-ANDROID
 			if (totalFlipped) flipCanvasHorizontally(drawing, drawW, drawH)
+			// #endif
 			// #endif
 			const tempFilePath = await saveJpeg(context, canvas, owner, { width: drawW, height: drawH }, Number.isFinite(quality) ? clamp(quality, 0, 1) : 0.9)
 			return { tempFilePath, width: drawW, height: drawH }

@@ -6,6 +6,10 @@
 			<app-button text="裁剪头像样图" type="secondary" block @click="chooseAvatar" />
 		</view>
 		<view class="crop-demo-action">
+			<text class="app-t-sm app-c-secondary">相册图片质量</text>
+			<app-segmented v-model="albumQuality" :options="qualityOptions" size="small" />
+		</view>
+		<view class="crop-demo-action">
 			<app-button text="从相册选择" type="default" block @click="chooseAlbum" />
 		</view>
 		<image v-if="resultPath.length > 0" :src="resultPath" class="crop-demo-result" mode="aspectFit" />
@@ -21,10 +25,17 @@
 
 <script setup lang="ts">
 	import AppButton from '@/components/app-button/index.uvue'
+	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import AppImageCropper from '@/components/app-image-cropper/index.uvue'
 	import type { ImageCropRatio, ImageCropResult } from '@/components/app-image-cropper/types'
 	import DemoHeader from './demo-header.uvue'
 
+	const albumQuality = ref('auto')
+	const qualityOptions = [
+		{ label: '相册内选择', value: 'auto' },
+		{ label: '仅压缩图', value: 'compressed' },
+		{ label: '仅原图', value: 'original' }
+	]
 	const source = ref('')
 	const resultPath = ref('')
 	const resultSize = ref('')
@@ -48,11 +59,12 @@
 	function chooseSample() { openCrop('/static/logo.png', false, true) }
 	/** 使用随应用打包的样图体验 1:1 头像裁剪。 */
 	function chooseAvatar() { openCrop('/static/logo.png', true, true) }
-	/** 从相册选择原图，返回时直接进入裁剪不播入场动画。 */
+	/** 按当前质量设置选图，返回时直接进入裁剪不播入场动画。 */
 	function chooseAlbum() {
 		try {
 			uni.chooseImage({
-				count: 1, sizeType: ['original'], sourceType: ['album'],
+				count: 1, sourceType: ['album'],
+				sizeType: albumQuality.value === 'auto' ? ['compressed', 'original'] : [albumQuality.value],
 				success: files => {
 					const path = files.tempFilePaths[0]
 					if (path != null && path.length > 0) openCrop(path, false, false)
@@ -65,8 +77,18 @@
 			onError('当前基座无法打开相册，可先试试内置样图')
 		}
 	}
+	// #ifdef WEB
+	function releasePreview() {
+		if (resultPath.value.startsWith('blob:')) URL.revokeObjectURL(resultPath.value)
+	}
+	onBeforeUnmount(releasePreview)
+	// #endif
+
 	/** 退出裁剪并展示输出图。 */
 	function onConfirm(result: ImageCropResult) {
+		// #ifdef WEB
+		releasePreview()
+		// #endif
 		resultPath.value = result.tempFilePath
 		resultSize.value = result.width + ' × ' + result.height
 		source.value = ''

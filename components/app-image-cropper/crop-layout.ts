@@ -1,8 +1,13 @@
 import type { CropRect } from './geometry'
 
+/** 像素值保留三位小数。 */
+function px(value: number) {
+	return Math.round(value * 1000) / 1000 + 'px'
+}
+
 /** 将舞台像素矩形转成视图定位样式。 */
 export function box(rect: CropRect): string {
-	return 'left:' + rect.x + 'px;top:' + rect.y + 'px;width:' + rect.width + 'px;height:' + rect.height + 'px;'
+	return 'left:' + px(rect.x) + ';top:' + px(rect.y) + ';width:' + px(rect.width) + ';height:' + px(rect.height) + ';'
 }
 
 /** 遮罩边框比裁剪框多压的宽度：原生端把位置取整到整像素后，洞口仍落在清晰图之内。 */

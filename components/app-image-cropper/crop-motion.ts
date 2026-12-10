@@ -2,7 +2,10 @@ import { computed, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import { playMotion } from '@/components/app-transition/presets'
 import type { MotionPreset } from '@/components/app-transition/presets'
+import { midpoint } from './geometry'
 import type { CropEdit } from './geometry'
+
+export const BACKDROP_FADE_MS = 150
 
 type Motion = { from: CropEdit; to: CropEdit; preset: MotionPreset; progress: number }
 
@@ -54,6 +57,29 @@ export function createCropMotion(edit: Ref<CropEdit | null>) {
 		}
 	})
 
+	/** 动作开始时截取框内画面，整块围绕其中心变换。 */
+	const selectionMotion = computed(() => {
+		const active = motion.value
+		if (active == null || active.to !== edit.value || (active.preset !== 'rotate' && active.preset !== 'mirror')) return null
+		const { from, to, progress } = active
+		const pivot = midpoint(from.frame)
+		const dx = pivot.x - from.center.x
+		const dy = pivot.y - from.center.y
+		const factor = to.scale / from.scale
+		const rotating = active.preset === 'rotate'
+		// 目标位置沿用最终构图，涵盖锁定比例和图片贴边时的位置修正。
+		const endX = to.center.x - (rotating ? dy : dx) * factor
+		const endY = to.center.y + (rotating ? dx : dy) * factor
+		const scale = interpolate(1, factor, progress)
+		return {
+			from,
+			center: { x: interpolate(pivot.x, endX, progress), y: interpolate(pivot.y, endY, progress) },
+			scaleX: scale * (rotating ? 1 : 1 - 2 * progress),
+			scaleY: scale,
+			angle: rotating ? 90 * progress : 0
+		}
+	})
+
 	/** 停止预览动画并显示当前已提交的状态。 */
 	function finish() {
 		if (pending != null) clearTimeout(pending)
@@ -65,17 +91,28 @@ export function createCropMotion(edit: Ref<CropEdit | null>) {
 
 	/** 捕获动作前后的状态；相同状态无须播放。 */
 	function run(preset: MotionPreset, action: () => void) {
-		if (motion.value != null && motion.value.to === edit.value) return
-		finish()
-		const from = edit.value
+		const before = edit.value
+		// 连续切比例时，从屏幕上当前的框接着走。
+		const from = preset === 'move' && motion.value?.preset === 'move' ? preview.value : before
 		action()
 		const to = edit.value
-		if (from == null || to == null || from === to) return
+		if (before === to) return
+		finish()
+		if (from == null || to == null) return
 		motion.value = { from, to, preset, progress: 0 }
-		stop = playMotion(preset, (progress) => {
-			if (progress >= 1 || edit.value !== to) finish()
-			else motion.value = { from, to, preset, progress }
-		})
+		function play() {
+			pending = null
+			if (edit.value !== to) {
+				finish()
+				return
+			}
+			stop = playMotion(preset, (progress) => {
+				if (progress >= 1 || edit.value !== to) finish()
+				else motion.value = { from, to, preset, progress }
+			})
+		}
+		if (preset === 'rotate' || preset === 'mirror') pending = setTimeout(play, BACKDROP_FADE_MS)
+		else play()
 	}
 
 	/** 让松手后的画面停留片刻，编辑状态变化时跳过旧动画。 */
@@ -88,5 +125,5 @@ export function createCropMotion(edit: Ref<CropEdit | null>) {
 		}, 200)
 	}
 
-	return { preview, run, finish, scheduleMove }
+	return { preview, selectionMotion, run, finish, scheduleMove }
 }
