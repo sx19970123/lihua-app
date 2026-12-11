@@ -524,6 +524,7 @@ function themePalette(dark : boolean) {
     const semantic = (seed : string) => dark ? resolveColors(seed, true)!.base! : seed
     const border = neutral('#e2e3e4', 22)
     const rowRipple = neutral(divider, 16)
+    const secondaryActiveBg = neutral('#d8dadd', 29)
     const alpha = (color : string, opacity : number) => {
         const rgb = hexToRgb(color)!
         return 'rgba(' + rgb.join(', ') + ', ' + opacity + ')'
@@ -532,7 +533,8 @@ function themePalette(dark : boolean) {
         primary: semantic(STD_PRIMARY), success: semantic(STD_SUCCESS),
         warning: semantic(STD_WARNING), danger: semantic(STD_DANGER),
         secondaryColor: neutral('#505457', 64), secondaryBg: neutral(divider, 26),
-        secondaryActiveBg: neutral('#d8dadd', 29), tertiaryColor: neutral('#74787c', 39),
+        secondaryActiveBg, switchOffBg: dark ? secondaryActiveBg : '#c5c5c5',
+        tertiaryColor: neutral('#74787c', 39),
         fourthColor: neutral('#b5b9bd', 26), emphasisColor: foreground, emphasisBg: surface,
         borderColor: border, rowDividerColor: alpha(foreground, dark ? 0.09 : 0.07),
         rowRippleColor: rowRipple, activeBg: neutral(divider, 26),

@@ -6,18 +6,18 @@ export type SwitchValue = boolean | number | string
 export type SwitchSize = 'small' | 'default' | 'large'
 
 export interface SwitchProps {
-	/** 已提交的业务值，以及两端对应的值。 */
+	/** 传入时以父值为准；省略时由开关自行保存状态。 */
 	modelValue?: SwitchValue
 	checkedValue?: SwitchValue
 	uncheckedValue?: SwitchValue
 	/** 禁用时使用灰阶，仅读时保持正常外观。 */
 	disabled?: boolean
 	readonly?: boolean
-	/** 等待期间锁定操作；普通模式同时显示滑钮加载指示器。 */
+	/** 等待期间锁定操作；普通开关同时显示加载指示器。 */
 	loading?: boolean
-	/** 返回 true 才提交，拒绝或抛错时滑回原端。 */
+	/** 返回 true 才提交。普通开关确认后滑动，系统开关在确认失败时恢复原值。 */
 	beforeChange?: (next: SwitchValue, current: SwitchValue) => boolean | Promise<boolean>
-	/** 轨道字号、行高与内距档位。 */
+	/** 普通开关的尺寸，小、中、大号轨道高度分别为 24、28、32px。 */
 	size?: SwitchSize
 	/** 滑钮的静止轮廓。 */
 	thumbShape?: 'capsule' | 'circle'

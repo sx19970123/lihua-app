@@ -11,14 +11,17 @@
 		</app-card>
 		<app-card title="外观与交互">
 			<view class="switch-demo-stage">
-				<app-switch v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
-					:glass="{ enabled: glass }" :loading="loading" :disabled="disabled" :readonly="readonly"
-					:checked-text="labels ? '已开启通知' : ''" :unchecked-text="labels ? '关' : ''"
-					:checked-icon="icons ? 'check' : undefined" :unchecked-icon="icons ? 'close' : undefined"
-					:checked-color="colors ? 'success' : 'primary'" :unchecked-color="colors ? 'warning' : undefined"
-					:root-class="customClass ? 'switch-demo-outline' : undefined"
-					:root-style="customStyle ? { opacity: 0.65 } : undefined" />
+				<view class="switch-demo-preview">
+					<app-switch v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
+						:glass="{ enabled: glass }" :loading="loading" :disabled="disabled" :readonly="readonly"
+						:checked-text="labels ? '已开启通知' : ''" :unchecked-text="labels ? '关' : ''"
+						:checked-icon="icons ? 'check' : undefined" :unchecked-icon="icons ? 'close' : undefined"
+						:checked-color="colors ? 'success' : 'primary'" :unchecked-color="colors ? 'warning' : undefined"
+						:root-class="customClass ? 'switch-demo-outline' : undefined"
+						:root-style="customStyle ? { opacity: 0.65 } : undefined" />
+				</view>
 			</view>
+			<app-checkbox v-model:checked="enabled" label="从外部切换开关" />
 			<app-radio-group v-model="size" direction="horizontal">
 				<app-radio value="small" label="小" /><app-radio value="default" label="标准" /><app-radio value="large" label="大" />
 			</app-radio-group>
@@ -77,7 +80,7 @@ const customClass = ref(false)
 const customStyle = ref(false)
 const mode = ref('mute')
 const rejectChange = ref(false)
-/** 模拟保存选项，让等待和失败回位能独立验证。 */
+/** 模拟保存选项，可分别验证等待、成功切换和失败保留原值。 */
 function confirmChange(): Promise<boolean> {
 	return new Promise(resolve => setTimeout(() => resolve(!rejectChange.value), 900))
 }
@@ -88,5 +91,6 @@ function confirmChange(): Promise<boolean> {
 @import '@/styles/typography.scss';
 .switch-demo-pair { flex-direction: row; align-items: center; justify-content: space-around; }
 .switch-demo-stage { padding: var(--std-gap-md); overflow: visible; }
+.switch-demo-preview { align-self: center; min-height: 44px; justify-content: center; overflow: visible; }
 .switch-demo-outline { border: 2px solid var(--std-primary); }
 </style>
