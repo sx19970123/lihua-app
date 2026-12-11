@@ -54,7 +54,7 @@ import type { SwitchProps, SwitchValue } from './types'
 
 defineOptions({ externalClasses: ['root-class'] })
 const props = withDefaults(defineProps<SwitchProps>(), {
-	size: 'default', thumbShape: 'capsule', checkedColor: 'primary',
+	size: 'default', thumbShape: 'capsule', checkedColor: 'primary', haptic: true,
 	modelValue: undefined, checkedValue: true, uncheckedValue: false
 })
 const emit = defineEmits<{
@@ -122,10 +122,7 @@ const { progress, thumbStretch, collision, nativeSelect, busy, touchStart, touch
 const thumbStyle = computed(() => {
 	// 把手和指示器共用形变后的边界，指示器自身保持正圆。
 	const frame = collision.value
-	const compression = frame?.compression ?? 0
-	// 触壁时按压拉伸同步卸去，让贴壁的一侧固定，另一侧能压进静止宽度以内。
-	const stretch = thumbWidth.value * thumbStretch.value
-	const extra = compression > 0 ? Math.max(0, stretch - compression) - compression : stretch
+	const extra = thumbWidth.value * thumbStretch.value
 	const recoil = frame == null ? 0 : -frame.edge * frame.rebound
 	return { left: progress.value * 100 + '%', width: (thumbWidth.value + extra) + 'px',
 		height: thumbHeight.value + 'px', transform: `translateX(${-progress.value * extra + recoil}px)` }

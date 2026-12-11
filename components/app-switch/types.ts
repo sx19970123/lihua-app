@@ -21,6 +21,10 @@ export interface SwitchProps {
 	size?: SwitchSize
 	/** 滑钮的静止轮廓。 */
 	thumbShape?: 'capsule' | 'circle'
+	/** 自绘把手最多拉长的距离（px），默认 12。设为 0 关闭拉长，仍可滑动和撞边压缩。 */
+	maxStretch?: number
+	/** 自绘开关拖入端点区或确认切换时轻震，同一端点松手不重复。默认开启。 */
+	haptic?: boolean
 	/** iOS 26+ 开启后使用 UISwitch，轨道内容、尺寸、形状及玻璃动效选项由系统接管。 */
 	glass?: GlassOptions
 	/** 两端轨道的主题基准色。 */

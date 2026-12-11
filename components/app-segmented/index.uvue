@@ -47,7 +47,7 @@
 	import { STD_EMPHASIS, STD_EMPHASIS_DARK, STD_RADIUS_MD } from '@/utils/tokens-std'
 	import AppIcon from '@/components/app-icon/index.uvue'
 	// 分段器：等分滑块，点选切换、按住滑块拖动切换；默认轨道高 32px，拖动到位轻震，
-	// 滑块到头压缩自身不越界。滑块位移走 :style 绑定：拖动跟手，松手弹簧落位（utils/spring）
+	// 滑块到头贴边压缩。拖动时跟手，松手后由 utils/slider-motion 的弹簧吸附到目标段。
 	// 文件分工：segmented-context 共享状态与烘焙类；segmented-selection 选中映射；segmented-layout 量测；segmented-motion 运动；segmented-gesture 手势；segmented-tap 点按。
 
 	// #ifdef APP-IOS
@@ -179,14 +179,16 @@
 		return ctx.items.value.findIndex(item => !item.disabled)
 	}
 
-	// 父级更新受控值时接管，取消当前手势且不回发事件。
-	watch(() => props.modelValue, () => {
+	// 等父级处理完本次选择，再对齐最终值。正常接收 v-model 时沿用当前弹簧。
+	watch([() => props.modelValue, ctx.index], ([value], [previous]) => {
+		if (value == null && value === previous) return
 		const idx = selectedIndex()
-		if (ctx.dragTouchId == null && idx === ctx.index.value) return
+		if (idx === ctx.index.value && (value === previous || ctx.dragTouchId == null)) return
 		press.cancel()
+		// 先以当前画面为起点改向，再清理触点，避免正在拖动时跳回旧段位。
+		ctx.motion.commit(idx, undefined, false)
 		onTouchCancel(undefined, false)
-		ctx.motion.commit(idx, 0, false)
-	})
+	}, { flush: 'post' })
 	watch(ctx.isDisabledAll, (disabled) => { if (disabled) onTouchCancel() })
 
 	let layoutRevision = 0
@@ -233,6 +235,7 @@
 	onMounted(() => resettle())
 	onUnmounted(() => {
 		layoutRevision++
+		onTouchCancel(undefined, false)
 		stopObserving?.()
 		ctx.layout.invalidate()
 		ctx.springCtl.cancel()

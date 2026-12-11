@@ -59,10 +59,12 @@
 								<text class="demo-prop-label">状态与交互</text>
 								<app-space wrap gap="md">
 									<app-space-item><app-checkbox v-model:checked="enabled" label="从外部切换开关" /></app-space-item>
+									<app-space-item><app-button size="small" text="测试轻震" @click="testHaptic" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="loading" label="加载中" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="disabled" label="禁用" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="readonly" label="只读" /></app-space-item>
 								</app-space>
+								<text v-if="hapticResult" class="demo-status-text">{{ hapticResult }}</text>
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">自定义样式</text>
@@ -99,6 +101,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AppSwitch from '@/components/app-switch/index.uvue'
+import AppButton from '@/components/app-button/index.uvue'
+import { haptic } from '@/utils/haptic'
 import type { SwitchSize } from '@/components/app-switch/types'
 import AppCard from '@/components/app-card/app-card.uvue'
 import AppRadio from '@/components/app-radio/index.uvue'
@@ -127,6 +131,11 @@ const customClass = ref(false)
 const customStyle = ref(false)
 const mode = ref('mute')
 const rejectChange = ref(false)
+const hapticResult = ref('')
+function testHaptic() {
+	hapticResult.value = '等待轻震接口回调'
+	haptic('light', result => { hapticResult.value = result })
+}
 /** 模拟保存选项，可分别验证等待、成功切换和失败保留原值。 */
 function confirmChange(): Promise<boolean> {
 	return new Promise(resolve => setTimeout(() => resolve(!rejectChange.value), 900))

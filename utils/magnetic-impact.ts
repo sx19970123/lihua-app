@@ -37,25 +37,38 @@ export function planMagneticImpact(distance: number, speed: number, thumbLength:
 	const outgoing = Math.min(amplitude * w * restitution, Math.sqrt(2 * attraction * travel))
 	const outward = outgoing / attraction
 	const maxRebound = outgoing * outward / 2
-	const durationMs = (approach + contact + 2 * outward) * 1000
+	// 回程用三次曲线模拟吸附缓冲。峰顶的加速度接上磁吸，落位时速度恰好为零。
+	const capture = Math.sqrt(3) * outward
+	const durationMs = (approach + contact + outward + capture) * 1000
 
 	function sample(elapsedMs: number) {
+		if (elapsedMs >= durationMs) return { remaining: 0, compression: 0, rebound: 0, velocity: 0 }
 		const t = Math.max(0, elapsedMs) / 1000
 		if (t < approach) {
-			return { remaining: Math.max(0, distance - t * (speed + attraction * t / 2)), compression: 0, rebound: 0 }
+			return { remaining: Math.max(0, distance - t * (speed + attraction * t / 2)), compression: 0,
+				rebound: 0, velocity: speed + attraction * t }
 		}
 		const sinceHit = t - approach
 		if (sinceHit < contact) {
-			return { remaining: 0, compression: amplitude * Math.exp(-decay * sinceHit) * Math.sin(w * sinceHit), rebound: 0 }
+			const envelope = amplitude * Math.exp(-decay * sinceHit)
+			const compression = envelope * Math.sin(w * sinceHit)
+			return { remaining: 0, compression, rebound: 0, velocity: envelope * w * Math.cos(w * sinceHit) - decay * compression }
 		}
 		const flight = sinceHit - contact
-		// 离壁后先减速，再被吸回；再次接触时直接贴住。
-		const rebound = elapsedMs < durationMs ? Math.max(0, flight * (outgoing - attraction * flight / 2)) : 0
-		return { remaining: 0, compression: 0, rebound }
+		if (flight < outward) {
+			return { remaining: 0, compression: 0, rebound: flight * (outgoing - attraction * flight / 2),
+				velocity: attraction * flight - outgoing }
+		}
+		if (capture > 0) {
+			const u = Math.min(1, (flight - outward) / capture)
+			return { remaining: 0, compression: 0, rebound: maxRebound * (1 - u) ** 2 * (1 + 2 * u),
+				velocity: 6 * maxRebound * u * (1 - u) / capture }
+		}
+		return { remaining: 0, compression: 0, rebound: 0, velocity: 0 }
 	}
 
 	const compressionMs = maxCompression > 0 ? peakTime * 1000 : 0
 	return { approachMs: approach * 1000, compressionMs, releaseMs: contact * 1000 - compressionMs,
-		reboundMs: outward * 1000, returnMs: outward * 1000, durationMs,
+		reboundMs: outward * 1000, returnMs: capture * 1000, durationMs,
 		maxCompression, maxRebound, reboundTravel: 2 * maxRebound, sample }
 }

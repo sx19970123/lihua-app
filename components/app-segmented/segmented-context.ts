@@ -154,7 +154,7 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 	const segmentLength = ref<number>(0)
 	const dragOffset = ref<number | null>(null)
 	const animatedFrame = ref<SliderFrame | null>(null)
-	const springCtl = createSliderMotion({ stiffness: 170, damping: 18, compressionRatio: 0.32, maxCompressionRatio: 0.14 })
+	const springCtl = createSliderMotion({ stiffness: 300, damping: 27, compressionRatio: 0.32, maxCompressionRatio: 0.14 })
 	// 滑块、按压高亮与涟漪共享同一段的尺寸和偏移。
 	const segmentStyle = (offset : number, scale : number = 1) : SegmentedTransformStyle => {
 		const count = items.value.length
