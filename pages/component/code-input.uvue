@@ -8,7 +8,9 @@
 					<app-card title="交互预览" :extra="codeLengthNum + ' 位'">
 						<view class="demo-stage">
 							<app-code-input v-model="playCode" :length="codeLengthNum" :variant="playVariantTyped"
-								:masked="playMasked" @complete="onComplete" />
+								:masked="playMasked"
+								:root-class="useRootClass ? 'code-input-demo-custom-root' : undefined"
+								:root-style="useRootStyle ? customRootStyle : undefined" @complete="onComplete" />
 						</view>
 
 						<view class="demo-btn-row demo-mt-md">
@@ -35,6 +37,17 @@
 							</view>
 							<view class="demo-prop-group">
 								<app-checkbox v-model:checked="playMasked" label="掩码隐藏（masked）" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">外壳样式</text>
+								<app-space wrap gap="md">
+									<app-space-item>
+										<app-checkbox v-model:checked="useRootClass" label="整组底色（root-class）" />
+									</app-space-item>
+									<app-space-item>
+										<app-checkbox v-model:checked="useRootStyle" label="增加上下内距（root-style）" />
+									</app-space-item>
+								</app-space>
 							</view>
 						</view>
 					</app-card>
@@ -71,6 +84,10 @@
 	import AppCodeInput from '@/components/app-code-input/app-code-input.uvue'
 	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import DemoHeader from './demo-header.uvue'
+
+	const useRootClass = ref(false)
+	const useRootStyle = ref(false)
+	const customRootStyle = { paddingTop: '12px', paddingBottom: '12px' }
 
 	const playCode = ref<string>('12')
 	const playLength = ref<string>('6')
@@ -118,4 +135,8 @@
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
+
+	.code-input-demo-custom-root {
+		background-color: var(--std-secondary-active-bg);
+	}
 </style>

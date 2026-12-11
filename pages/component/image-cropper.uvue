@@ -1,6 +1,8 @@
 <template>
 	<view class="page-padding demo-page crop-demo" :style="insetStyle">
 		<demo-header title="图片裁剪" desc="用内置样图试试旋转、翻转、双指缩放和裁剪比例。" />
+		<app-checkbox v-model:checked="outlineEditor" label="编辑器描边（root-class）" />
+		<app-checkbox v-model:checked="insetEditor" label="工具栏下方留白（root-style）" />
 		<app-button text="裁剪内置样图" block @click="chooseSample" />
 		<view class="crop-demo-action">
 			<app-button text="裁剪头像样图" type="secondary" block @click="chooseAvatar" />
@@ -18,18 +20,23 @@
 			<app-button text="返回组件目录" type="text" block @click="leave" />
 		</view>
 	</view>
-	<app-image-cropper v-if="source.length > 0" :src="source" :ratios="ratios" :show-original="!avatar"
+	<app-image-cropper v-if="source.length > 0" :root-class="outlineEditor ? 'crop-demo-outline' : undefined"
+		:root-style="insetEditor ? editorInset : undefined" :src="source" :ratios="ratios" :show-original="!avatar"
 		:show-free="!avatar" :output-size="avatar ? 512 : 2048" :enter-animation="enterAnimation"
 		@confirm="onConfirm" @cancel="onCancel" @error="onError" />
 </template>
 
 <script setup lang="ts">
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import AppImageCropper from '@/components/app-image-cropper/index.uvue'
 	import type { ImageCropRatio, ImageCropResult } from '@/components/app-image-cropper/types'
 	import DemoHeader from './demo-header.uvue'
 
+	const outlineEditor = ref(false)
+	const insetEditor = ref(false)
+	const editorInset = { paddingBottom: '24px' }
 	const albumQuality = ref('auto')
 	const qualityOptions = [
 		{ label: '相册内选择', value: 'auto' },
@@ -111,6 +118,7 @@
 	@import './demo-common.scss';
 	@import '@/styles/demo.scss';
 
+	.crop-demo-outline { border: 3px solid var(--std-primary); }
 	.crop-demo { flex: 1; }
 	.crop-demo-action { margin-top: var(--std-gap-md); }
 	.crop-demo-result { width: 100%; height: 140px; margin-top: var(--std-gap-lg); }

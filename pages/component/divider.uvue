@@ -10,11 +10,13 @@
 							<view :class="playVertical ? 'divider-inline' : ''">
 								<text class="demo-body-text">{{ playVertical ? '编辑' : '上方内容' }}</text>
 								<app-divider v-if="playContent && !playVertical" :type="lineType" :position="contentPosition"
-									:hairline="playHairline" :no-margin="playNoMargin">
+									:hairline="playHairline" :no-margin="playNoMargin" :root-style="customLineStyle">
 									<text class="demo-label">分割线</text>
 								</app-divider>
 								<app-divider v-else :type="lineType" :vertical="playVertical"
-									:hairline="playHairline" :no-margin="playNoMargin" />
+									:hairline="playHairline" :no-margin="playNoMargin"
+									:root-class="playVertical && useCustomHeight ? 'divider-demo-tall' : undefined"
+									:root-style="customLineStyle" />
 								<text class="demo-body-text">{{ playVertical ? '分享' : '下方内容' }}</text>
 							</view>
 						</view>
@@ -36,18 +38,17 @@
 									<app-space-item><app-checkbox v-model:checked="playNoMargin" label="无边距" /></app-space-item>
 								</app-space>
 							</view>
-						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="自定义样式">
-						<app-divider position="left" :hairline="false" root-style="border-color: var(--std-primary)">
-							<text class="app-t-sm app-c-primary">主色分割线</text>
-						</app-divider>
-						<view class="divider-inline">
-							<text class="demo-body-text">预览</text>
-							<app-divider vertical type="dashed" :hairline="false" root-style="height: 24px; border-color: var(--std-primary)" />
-							<text class="demo-body-text">详情</text>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">自定义样式</text>
+								<app-space wrap gap="md">
+									<app-space-item v-if="playVertical">
+										<app-checkbox v-model:checked="useCustomHeight" label="加高竖线（root-class）" />
+									</app-space-item>
+									<app-space-item>
+										<app-checkbox v-model:checked="useCustomColor" label="主色线条（root-style）" />
+									</app-space-item>
+								</app-space>
+							</view>
 						</view>
 					</app-card>
 				</app-space-item>
@@ -79,6 +80,8 @@
 	const playContent = ref(true)
 	const playHairline = ref(true)
 	const playNoMargin = ref(false)
+	const useCustomHeight = ref(false)
+	const useCustomColor = ref(false)
 
 	const typeOptions = [
 		{ label: '实线', value: 'solid' },
@@ -93,6 +96,7 @@
 
 	const lineType = computed(() => playType.value as 'solid' | 'dashed' | 'dotted')
 	const contentPosition = computed(() => playPosition.value as 'left' | 'center' | 'right')
+	const customLineStyle = computed(() => useCustomColor.value ? 'border-color: var(--std-primary)' : '')
 </script>
 
 <style lang="scss" scoped>
@@ -103,5 +107,9 @@
 	.divider-inline {
 		flex-direction: row;
 		align-items: center;
+	}
+
+	.divider-demo-tall {
+		height: 32px !important;
 	}
 </style>

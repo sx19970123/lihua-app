@@ -4,6 +4,42 @@
 
 已有对应、不在此清单的 29 个：自建的 Card、List、Checkbox、Input、Segmented、Badge、Tag、Space、Loading、Overlay、Popup / Popout、FloatingPanel、SwipeAction、Tree、PasswordInput、ResizeSensor 和验证码三件（Puzzle / Rotate / SlideVerify）；走官方的 Button、Icon、Image、Style、StatusBar、Tabbar / TabbarPit、ActionSheet、Toast。
 
+## 表单组件清单（17 项）
+
+表单组件的完成状态以本节为准，每完成一个就勾选对应条目。
+
+### 选择类（4）
+
+- [x] Radio
+- [ ] Switch
+- [ ] Select
+- [ ] Cascader
+
+### 日期类（4）
+
+- [ ] DatetimePicker
+- [ ] DatetimeRangePicker
+- [ ] Calendar
+- [ ] DateStrip
+
+### 数值类（3）
+
+- [ ] Slider
+- [ ] Stepper
+- [ ] Rate
+
+### 容器与载体（3）
+
+- [ ] Form
+- [ ] PopoutInput
+- [ ] Upload
+
+### 其它（3）
+
+- [ ] ColorPicker
+- [ ] Signature
+- [ ] Keyboard
+
 ## 组件：手搓（官方没有现成的）
 
 - [x] 分割线 — `app-divider`
@@ -39,6 +75,121 @@
 - [ ] 日历类 — 拟名 `app-calendar`，sard `calendar`、`calendar-month`、`calendar-input`、`calendar-popout`。DatetimePicker 系列（日期时间、范围选择）算不算在内待定
 - [ ] select 列表选择 — 拟名 `app-select`，sard `select`、`select-option`、`select-option-group`
 - [ ] dialog 对话框 — 拟名 `app-dialog`，sard `dialog`、`dialog-agent`。推翻此前「弹窗用 `uni.showModal`、不封装」的决定，落地时同步改 `skills/create-component.md` 和 `docs/uniappx-learning.md` 补记 12
+
+## 公共组件的样式入口
+
+有可见外壳的公共组件默认提供 `root-class` 和 `root-style`，并说明各模式下作用的节点。纯逻辑、纯文本和私有组件按需提供。局部内容通过插槽和专用属性定制，外部间距由布局容器管理。
+
+### 每批实施要求
+
+1. 逐个组件定义 `root-class` 和 `root-style` 作用的层，在清单和属性注释中写明实际节点。有多种渲染模式或平台回退时，分别写明落点。如有兼容行为把样式转给内部节点，也要注明。
+2. 在对应组件的 Demo 中分别展示页面样式类（`root-class`）和内联样式（`root-style`）的可见效果。用默认样式对照或开关展示差异，覆盖有不同样式落点的模式。
+3. 核对调用页样式类能生效、动态切换或清除后能恢复默认外观，并检查平台回退。实现、Demo 和验证完成后更新清单。
+
+### 首批（2 项）
+
+- [x] `app-card` 提供 `root-class` 和 `root-style`，普通模式绑定卡片外壳，液态玻璃模式绑定原生玻璃外壳。
+- [x] `app-card` 的自定义样式 Demo 已有圆角、描边和液态玻璃开关。真机对照确认：关闭液态玻璃时，自定义描边沿圆角绘制。开启后，描边画成直角。按当前玻璃模式的渲染限制记录。
+- [ ] 单独核对 `app-card` 玻璃外壳的 `root-class` 圆角效果，关闭自定义描边后切换圆角开关。
+- [x] `app-divider` 已注册 `root-class`。两个属性都作用于 `.app-divider` 外层容器，`root-style` 的 `border-color` 也用于内部线段。Demo 可用页面类加高竖线，并通过内联样式切换线色。
+- [ ] 真机验证 `app-divider` 的竖线高度和各方向、线型的线色切换，取消自定义后应恢复默认高度和线色。
+
+### 第二批（4 项）
+
+- [x] `app-radio` 的两个属性作用于 `.app-radio` 选项容器，包含图标和标签。
+- [x] `app-radio-group` 的两个属性作用于 `.app-radio-group` 组容器。
+- [x] `app-checkbox` 的两个属性作用于 `.app-checkbox` 选项容器，包含图标和标签。
+- [x] `app-checkbox-group` 的两个属性作用于 `.app-checkbox-group` 组容器。
+- [ ] 单选和复选 Demo 分别展示独立选项和组容器的底色与描边。待真机核对独立选项、组的横排和纵排、取消自定义后的恢复，并确认选择交互正常。
+
+### 第三批（3 项）
+
+- [x] `app-button` 的两个属性在普通模式下作用于 `.app-button`，玻璃模式下作用于原生玻璃外壳。Demo 展示不透明度和上下内距，可切换玻璃模式。
+- [x] `app-input` 的两个属性在普通模式下作用于 `.app-input-card`，玻璃模式下作用于原生玻璃外壳。密码强度条在外壳之外。Demo 展示不透明度和宽度，可切换玻璃模式。
+- [x] `app-code-input` 的两个属性作用于 `.app-code-input` 外层容器。Demo 展示整组底色和上下内距，可切换格子样式与位数。
+- [ ] 真机核对三个 Demo 的样式切换和默认样式恢复，覆盖按钮、输入框的普通外壳与玻璃外壳，并验证点击、输入与聚焦。
+
+### 第四批（2 项）
+
+- [x] `app-wheel-picker` 的两个属性作用于单列滚轮宿主。iOS 绑定挂载 UIKit 滚轮的 `.app-wheel-native`，其余平台绑定包住内置滚轮的 `.app-wheel-builtin`。
+- [x] `app-wheel-picker-view` 的两个属性作用于包住全部列的 `.wheel-picker-view`，包括加载和错误状态。
+- [ ] 滚轮 Demo 分别展示单列和整组的不透明度与宽度切换。待核对 iOS 原生滚轮及其他平台的内置滚轮，验证样式恢复、滚动选中与多列联动。
+
+### 第五批（2 项）
+
+- [x] `app-list` 的两个属性作用于承载所有行的内容卡片 `.app-list-content`，组标题位于卡片外。Demo 可切换整张卡片的描边和宽度。
+- [x] `app-list-item` 的两个属性作用于接收点击和按压的整行 `.app-list-item`。Demo 可单独切换「个人资料」行的底色和上下内距。
+- [ ] 真机核对列表和单行的样式切换、恢复，以及按压反馈和行间分隔线。
+
+### 第六批（2 项）
+
+- [x] `app-space` 的两个属性作用于整组外壳 `.app-space`，内部布局层负责排列和间距补偿。Demo 可切换整组描边和宽度。
+- [x] `app-space-item` 的两个属性作用于承载插槽内容的 `.app-space-item`。Demo 可单独切换第一项的描边和内距。项间距由父组的 `gap` 设置。
+- [ ] 真机核对横排、竖排和换行时的间距，验证整组和单项关闭自定义样式后的恢复。
+
+### 第七批（2 项）
+
+- [x] `app-badge` 的两个属性作用于 `.app-badge` 外层容器，锚定模式下包含目标元素和角标。Demo 可在独立、锚定和自定义插槽模式下切换外壳描边和内距。
+- [x] `app-icon` 的两个属性作用于渲染字形的 `text` 节点。Demo 可切换字形底色和不透明度。
+- [ ] 真机核对徽标外壳、角标定位和图标样式，关闭开关后应恢复默认外观。
+
+### 第八批（2 项）
+
+- [x] `app-tag` 的两个属性作用于当前标签外壳，普通模式为 `view`，液态玻璃模式为原生 `glass-effect-view`。独立标签 Demo 可切换不透明度、直角和液态玻璃。
+- [x] `app-tag-group` 的两个属性作用于包住全部选项的 `.app-tag-group`。单选组 Demo 可切换整组描边和内距。
+- [ ] 真机核对普通与玻璃标签的外观及样式恢复，并验证标签的选择、关闭和标签组换行。
+
+### 第九批（2 项）
+
+- [x] `app-steps` 的两个属性作用于包住横向轨道的可视窗口 `.app-steps-viewport`。Demo 可调低窗口不透明度和收窄窗口，切换步骤时按窗口宽度定位。
+- [x] `app-tree` 的两个属性作用于包含筛选框和节点滚动区的 `.app-tree-panel`。交互树 Demo 可切换面板描边和直角。
+- [ ] 真机核对步骤窗口收窄和恢复后的翻页位置，以及树面板切换样式后的筛选、展开和选择。
+
+### 第十批（2 项）
+
+- [x] `app-text` 的两个属性作用于换行和跑马灯共用的 `.app-text` 可视窗口。Demo 可切换窗口底色和宽度；字号、字重和文字颜色由专用属性设置。
+- [x] `dict-tag` 的两个属性透传给 `app-tag`，作用于可见的标签外壳。原有 `style` 作用于外层 `.dict-tag` 布局容器。Demo 可切换标签不透明度和内距。
+- [ ] 真机验证窗口宽度切换与恢复后的换行和滚动，并核对平面、树形字典标签的外壳样式。
+
+### 第十一批（2 项）
+
+- [x] `app-loading` 的两个属性作用于包住原生指示器的 `.app-loading`。Demo 可切换外壳描边和不透明度，图标尺寸与颜色由专用属性设置。
+- [x] `app-load-more` 的两个属性作用于所有状态与插槽共用的 `.app-load-more` 提示行外壳。[加载更多 Demo](../pages/component/load-more.uvue) 可切换整行描边、底色和四种状态。
+- [ ] 真机核对指示器旋转与暂停、提示行加载与重试，以及取消自定义后的外观。
+
+### 第十二批（1 项）
+
+- [x] `app-modal` 的两个属性作用于普通和液态玻璃模式的可见面板，模板与 `Modal.show` 共用。宽度由 `width` 设置在外层。[对话框 Demo](../pages/component/modal.uvue) 可分别切换内距与圆角。
+- [ ] 真机核对模板和静态弹窗在普通、液态玻璃模式下的样式切换与恢复。
+
+`app-mask` 不开放 `root-class` / `root-style`。App 的全窗口遮罩由页面内容层和 UTS 绘制的原生条带共同组成，自定义样式只作用于内容层，会造成两处外观不一致。
+
+### 第十三批（2 项）
+
+- [x] `app-refresh-scroll` 的两个属性作用于最外层的 `scroll-view` 滚动窗口，全屏、局部和 Sheet 共用。[局部刷新 Demo](../pages/component/refresh-scroll-local.uvue) 可切换窗口描边和宽度。
+- [x] `app-resize-transition` 的两个属性作用于测量层内包住插槽的内容容器。描边和内距计入自然高度，外层负责裁切与高度动画。[高度过渡 Demo](../pages/component/resize-transition.uvue) 的「增删行平滑过渡」可分别切换描边和内距。
+- [ ] 真机核对收窄与恢复后的下拉刷新和触底加载，以及切换内容样式、增删行时的测量高度与过渡。
+
+### 第十四批（2 项）
+
+- [x] `app-segmented` 的两个属性作用于普通和玻璃轨道共用的 `.app-segmented` 外壳。[分段器 Demo](../pages/component/segmented.uvue) 可分别切换整组左右内距和透明度。
+- [x] `app-sheet` 的两个属性作用于贴底、露头、卡片和宽屏居中形态共用的 `.app-sheet-panel`，包含背景、标题和正文。遮罩为独立节点，面板位移、高度和原生圆角由组件维护。[抽屉 Demo](../pages/component/sheet.uvue) 的基础抽屉可切换顶部投影、透明度和液态玻璃。
+- [ ] 真机核对分段器样式切换后的点选和拖动，以及普通和玻璃抽屉的投影、透明度、拖动与关闭。
+
+### 第十五批（2 项）
+
+- [x] `app-swipe-action` 的两个属性作用于 `.app-swipe-action` 整行外壳，包含内容、左右操作区和分隔线。操作按钮的配色仍由各项 action 设置。[侧滑操作 Demo](../pages/component/swipe-action.uvue) 可独立切换整行侧边线和底色。
+- [x] `app-tabs` 的两个属性作用于 `.tabs` 标签栏，包含左右固定插槽和横向滚动窗口。横条、胶囊（含玻璃）和简洁模式共用这个节点。[标签页 Demo](../pages/component/tabs.uvue) 的「轮播联动」可切换标签栏描边和左右内距。
+- [ ] 真机核对侧滑行展开、确认和移除，以及标签栏切换样式后的滚动居中、指示器和轮播联动。
+
+### 第十六批（1 项）
+
+- [x] `app-image-cropper` 的两个属性作用于全屏编辑器外壳 `.cropper`，包住操作栏、裁剪舞台和底部工具栏。通用裁剪、头像裁剪及各端图片预览共用该节点。窗口决定外壳高度，舞台按实际位置与尺寸计算手势坐标。[图片裁剪 Demo](../pages/component/image-cropper.uvue) 可在打开编辑器前分别切换描边和底部留白。
+- [ ] 真机核对开启及关闭样式时的安全区、拖动裁剪框、缩放、旋转和导出结果。
+
+### 按需开放的组件
+
+`app-ripple`、`app-transition` 和 `app-sheet-stack` 当前按绘制或协调层处理，按需开放。`captcha` 保持组件自身的外观配置。业务专用的 `user-setup` 另随业务维护。
 
 ## 组件：未排期
 

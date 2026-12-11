@@ -1,5 +1,5 @@
 <template>
-	<view class="tabs">
+	<view class="tabs" :class="props.rootClass" :style="resolvedRootStyle">
 		<slot name="left" />
 		<view ref="viewport" class="tabs-window" :style="viewportMaskStyle">
 			<scroll-view direction="horizontal" class="tabs-scroll" :show-scrollbar="false" :scroll-left="target"
@@ -24,6 +24,8 @@
 	</view>
 </template>
 <script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/components/style'
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onResize } from '@dcloudio/uni-app'
 // #ifdef APP-ANDROID
@@ -43,7 +45,12 @@ import { enabledTabs, type TabOption, type TabsVariant } from './types'
 
 const TAB_FADE_WIDTH = 28
 
+defineOptions({ externalClasses: ['root-class'] })
+
 const props = withDefaults(defineProps<{
+	// 所有指示器模式共用的标签栏，包含两侧插槽和滚动窗口。
+	rootClass?: string
+	rootStyle?: StyleValue
 	/** 标签按展示顺序排列。 */
 	options: TabOption[]
 	/** 已确认的标签值。 */
@@ -66,6 +73,7 @@ const props = withDefaults(defineProps<{
 	indicatorWidth?: number
 	indicatorHeight?: number
 }>(), { progress:null, edgeFade:true, variant:'line', activeColor:'primary', disabled:false, indicatorWidth:20, indicatorHeight:3 })
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 // 点选新项时同步模型并通知调用方。
 const emit = defineEmits<{ 'update:modelValue':[value:string], change:[value:string] }>()
 const theme = useThemeStore()
@@ -321,7 +329,7 @@ watch(() => itemElements.value.slice(), (elements, _, cleanup) => {
 	const stops = elements.map(element => observeElementSize(element,measure))
 	cleanup(() => stops.forEach(stop => stop?.()))
 }, {flush:'post'})
-watch(() => props.options,measure,{deep:true})
+watch([() => props.options, () => props.rootClass, resolvedRootStyle], measure, { deep: true })
 onResize(measure)
 onMounted(() => { measure(); if(viewport.value) stopObserve = observeElementSize(viewport.value,measure) })
 onBeforeUnmount(() => { disposed=true; stopMarker(); command++; stopObserve?.() })

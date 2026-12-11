@@ -1,20 +1,26 @@
 <template>
 	<!-- #ifdef APP-IOS -->
-	<glass-effect-view v-if="active" class="app-tag" :class="surfaceClass" :style="surfaceStyle" glass-style="regular"
+	<glass-effect-view v-if="active" class="app-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]" glass-style="regular"
 		:interactive="interactive" :tint-color="tintColor">
 		<slot />
 	</glass-effect-view>
-	<view v-else class="app-tag" :class="surfaceClass" :style="surfaceStyle"><slot /></view>
+	<view v-else class="app-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]"><slot /></view>
 	<!-- #endif -->
 	<!-- #ifndef APP-IOS -->
-	<view class="app-tag" :class="surfaceClass" :style="surfaceStyle"><slot /></view>
+	<view class="app-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]"><slot /></view>
 	<!-- #endif -->
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import { STD_GLASS_TINT } from '@/utils/tokens-std'
 
-	withDefaults(defineProps<{
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		rootClass?: string
+		rootStyle?: StyleValue
 		active: boolean
 		surfaceClass?: string
 		surfaceStyle?: string
@@ -26,6 +32,7 @@
 		tintColor: STD_GLASS_TINT,
 		interactive: false
 	})
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 </script>
 
 <style lang="scss">

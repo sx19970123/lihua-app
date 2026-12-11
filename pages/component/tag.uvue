@@ -9,6 +9,8 @@
 						<view class="demo-stage">
 							<app-tag v-if="playVisible" v-model:checked="playChecked" text="属性预览标签" :color="playColorStr"
 								:variant="playVariantTyped" :size="playSizeTyped" :round="playRound" :icon="playIcon ? 'star' : ''"
+								:root-class="dimTag ? 'tag-demo-dim' : undefined" :root-style="squareTag ? squareStyle : undefined"
+								:glass="glassAvailable ? { enabled: previewGlass } : undefined"
 								:checkable="playCheckable" :closable="playClosable" @close="playVisible = false" />
 							<app-button v-else text="标签已关闭，点击恢复" size="small" variant="filled" round @click="playVisible = true" />
 						</view>
@@ -36,6 +38,9 @@
 									<app-space-item><app-checkbox v-model:checked="playIcon" label="图标(icon)" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playCheckable" label="可选中" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playClosable" label="可关闭" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="dimTag" label="降低不透明度（root-class）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="squareTag" label="直角外壳（root-style）" /></app-space-item>
+									<app-space-item v-if="glassAvailable"><app-checkbox v-model:checked="previewGlass" label="液态玻璃" /></app-space-item>
 								</app-space>
 							</view>
 						</view>
@@ -109,7 +114,13 @@
 					<app-card title="标签组（app-tag-group）">
 						<text class="demo-prop-label">单选 · 保留已选项（当前：{{ singleSelection ?? '无' }}）</text>
 						<view class="demo-mt-sm">
-							<app-tag-group v-model="singleSelection" :options="groupOptions" round />
+							<app-tag-group v-model="singleSelection" :options="groupOptions" round
+								:root-class="outlineGroup ? 'tag-demo-group-outline' : undefined"
+								:root-style="padGroup ? groupPadding : undefined" />
+							<app-space wrap gap="md">
+								<app-space-item><app-checkbox v-model:checked="outlineGroup" label="整组描边（root-class）" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="padGroup" label="整组内距（root-style）" /></app-space-item>
+							</app-space>
 						</view>
 
 						<text class="demo-prop-label demo-mt-lg">单选 · 允许再点取消（当前：{{ optionalSelection ?? '无' }}）</text>
@@ -187,6 +198,14 @@
 	import { supportsGlass } from '@/utils/components/glass'
 	import DemoHeader from './demo-header.uvue'
 	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
+
+	const dimTag = ref(false)
+	const squareTag = ref(false)
+	const squareStyle = { borderRadius: '0px' }
+	const previewGlass = ref(false)
+	const outlineGroup = ref(false)
+	const padGroup = ref(false)
+	const groupPadding = { padding: 'var(--std-gap-md)' }
 
 	const playVariant = ref<string>('filled')
 	const playSize = ref<string>('default')
@@ -275,5 +294,12 @@
 
 	.demo-groups {
 		padding: var(--std-gap-lg);
+	}
+	.tag-demo-dim {
+		opacity: 0.5;
+	}
+
+	.tag-demo-group-outline {
+		border: 1px solid var(--std-primary);
 	}
 </style>

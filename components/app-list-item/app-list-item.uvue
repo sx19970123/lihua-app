@@ -1,5 +1,8 @@
 <template>
-	<view ref="rowEl" class="app-list-item" :class="(divider ? 'app-list-item-with-line' : '') + (hover && pressSuppressed ? ' app-pressed-none' : '')"
+	<view ref="rowEl" class="app-list-item" :class="[props.rootClass, {
+		'app-list-item-with-line': divider,
+		'app-pressed-none': hover && pressSuppressed
+	}]" :style="resolvedRootStyle"
 		:hover-class="hoverClass"
 		:hover-stay-time="100" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel" @click="onClick">
 		<!-- #ifdef APP-ANDROID -->
@@ -30,6 +33,8 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import AppDivider from '@/components/app-divider/app-divider.uvue'
 	import AppIcon from '@/components/app-icon/index.uvue'
 	// #ifdef APP-ANDROID
@@ -45,7 +50,12 @@
 	themeStore.init()
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = withDefaults(defineProps<{
+		// 两个根样式属性作用于整行可点击的容器。
+		rootClass?: string
+		rootStyle?: StyleValue
 		// 左侧标题（或用 #title 插槽）
 		title?: string
 		// 右侧值（或用 #value 插槽，如 badge/头像/对勾）
@@ -64,6 +74,7 @@
 		hover: true,
 		divider: true
 	})
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const emit = defineEmits<{
 		(e: 'click'): void

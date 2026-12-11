@@ -1,5 +1,6 @@
 <template>
-	<tag-surface :active="glassActive" :interactive="resolvedGlass.interactive" :surface-class="rootClass"
+	<tag-surface :active="glassActive" :interactive="resolvedGlass.interactive" :surface-class="surfaceClass"
+		:root-class="props.rootClass" :root-style="props.rootStyle"
 		:surface-style="glassActive ? '' : surfaceStyle" :tint-color="glassTint">
 		<view class="app-tag-body" :class="closable ? 'app-tag-body-closable' : ''" :style="pillBodyStyle(icon !== '' || !!slots.icon)"
 			@click="onBodyClick">
@@ -20,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import type { StyleValue } from 'vue'
 	import AppIcon from '@/components/app-icon/index.uvue'
 import { iconLeadingBlank } from '@/components/app-icon/index'
 import type { TagSize, TagVariant } from './types'
@@ -34,7 +36,12 @@ import { pillBalancedTextInset, pillIconInset, pillTextInset } from '@/utils/com
 		STD_LEADING_SM, STD_LEADING_BASE, STD_LEADING_LG, STD_GAP_XS, STD_GAP_SM
 	} from '@/utils/tokens-std'
 
+defineOptions({ externalClasses: ['root-class'] })
+
 const props = withDefaults(defineProps<{
+	// 普通模式绑定标签外壳，液态玻璃模式绑定原生玻璃外壳。
+	rootClass?: string
+	rootStyle?: StyleValue
 	text: string
 	icon?: string
 	color?: string
@@ -99,7 +106,7 @@ const glassTint = computed(() => {
 	return colors.value?.tintBg ?? STD_GLASS_TINT
 })
 
-const rootClass = computed(() =>
+const surfaceClass = computed(() =>
 	(props.round ? 'app-tag-round' : '')
 	+ (glassActive.value ? '' : ' app-tag-plain')
 	+ (!glassActive.value && props.variant === 'outlined' ? ' app-tag-outline' : '')

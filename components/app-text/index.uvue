@@ -1,5 +1,5 @@
 <template>
-	<view ref="viewport" class="app-text">
+	<view ref="viewport" class="app-text" :class="props.rootClass" :style="resolvedRootStyle">
 		<view class="app-text-track" :class="scrolling ? 'app-text-track-marquee' : ''" :style="scrolling ? trackStyle : ''">
 			<text :class="firstTextClass" :style="scrolling ? copyStyle : colorStyle">{{ content }}</text>
 			<view v-if="scrolling" class="app-text-gap" :style="gapStyle" />
@@ -19,10 +19,17 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import { onResize } from '@dcloudio/uni-app'
 	import type { AppTextOverflow, AppTextSize } from './types'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = withDefaults(defineProps<{
+		/** 应用到换行与循环滚动共用的文本可视窗口。 */
+		rootClass?: string
+		rootStyle?: StyleValue
 		/** 完整纯文本。 */
 		text: string
 		/** 正常换行，或单行超宽时循环滚动。 */
@@ -45,6 +52,7 @@
 		strong?: boolean
 	}>(), { overflow: 'wrap', size: 'base', active: true, gap: 24, speed: 30, align: 'start' })
 
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const viewport = ref<UniElement | null>(null)
 	const sample = ref<UniElement | null>(null)
 	const textWidth = ref(0)
@@ -179,7 +187,8 @@
 		}
 		// #endif
 	})
-	watch(() => [props.text, props.size, props.strong, props.overflow], measure)
+	watch([() => props.text, () => props.size, () => props.strong, () => props.overflow,
+		() => props.rootClass, resolvedRootStyle], measure, { flush: 'post' })
 	watch([speed, gap, () => props.active], play)
 	onBeforeUnmount(() => {
 		alive = false

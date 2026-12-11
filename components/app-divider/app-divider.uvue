@@ -12,11 +12,15 @@
 </template>
 
 <script setup lang="ts">
-	import { normalizeStyle } from 'vue'
 	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
+
+	defineOptions({ externalClasses: ['root-class'] })
 
 	const props = withDefaults(defineProps<{
+		// 应用到横线或竖线的外层容器。
 		rootClass?: string
+		// 应用到外层容器，其中 border-color 同时设置内部线段颜色。
 		rootStyle?: StyleValue
 		type?: 'solid' | 'dashed' | 'dotted'
 		hairline?: boolean
@@ -47,9 +51,9 @@
 		]
 	})
 
-	const resolvedRootStyle = computed(() => normalizeStyle([props.rootStyle]) ?? {})
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
-	// 根样式中的 border-color 同时控制两侧线段。
+	// 实线使用背景色绘制，虚线和点线使用边框色绘制。
 	const lineColorStyle = computed(() => {
 		const style = resolvedRootStyle.value
 		const color = style['border-color'] ?? style.borderColor

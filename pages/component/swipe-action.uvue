@@ -4,6 +4,8 @@
 
 		<view class="demo-section">
 			<app-card title="控制与程序化调用" :extra="demoSwipeRows.length + ' 条'">
+				<app-checkbox v-model:checked="markRows" label="整行侧边线（root-class）" />
+				<app-checkbox v-model:checked="tintRows" label="整行底色（root-style）" />
 				<app-checkbox v-model:checked="swipeDisabled" label="禁用侧滑手势（disabled）" />
 
 				<view class="demo-btn-row demo-mt-md">
@@ -37,6 +39,7 @@
 
 		<app-list v-if="demoSwipeRows.length > 0">
 			<app-swipe-action v-for="(row, index) in demoSwipeRows" :key="row.text" ref="swipeRefs"
+				:root-class="markRows ? 'swipe-demo-mark' : undefined" :root-style="tintRows ? rowTint : undefined"
 				:actions="row.actions" :disabled="swipeDisabled" :divider="index < demoSwipeRows.length - 1"
 				:loading="swipeLoading" @action="act => onSwipeAction(act, index)">
 				<app-list-item :divider="false" :title="row.text" :value="row.desc" arrow hover />
@@ -82,6 +85,9 @@
 	]
 
 	const demoSwipeRows = ref<DemoRow[]>(createInitialRows())
+	const markRows = ref(false)
+	const tintRows = ref(false)
+	const rowTint = { backgroundColor: 'var(--std-secondary-bg)' }
 	const swipeDisabled = ref<boolean>(false)
 	const swipeActionResult = ref<string>('')
 	const swipeRefs = ref<any[]>([])
@@ -148,4 +154,7 @@
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
+	.swipe-demo-mark {
+		border-left: 4px solid var(--std-primary);
+	}
 </style>

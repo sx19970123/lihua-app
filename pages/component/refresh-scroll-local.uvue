@@ -6,6 +6,8 @@
 		<view class="demo-section">
 			<app-card title="交互预览" :extra="'已显示 ' + preview.count + ' 条'">
 				<view class="demo-prop-group demo-prop-group-first">
+					<app-checkbox v-model:checked="outlineViewport" label="滚动窗口描边（root-class）" />
+					<app-checkbox v-model:checked="narrowViewport" label="收窄滚动窗口（root-style）" />
 					<app-checkbox v-model:checked="failRefresh" label="模拟刷新失败" />
 					<app-checkbox v-model:checked="failLoad" label="模拟下次加载失败" />
 				</view>
@@ -16,7 +18,9 @@
 		</view>
 
 		<view class="refresh-demo-viewport">
-			<app-refresh-scroll :refresh="refreshPreview" :load-more="loadPreview" :has-more="preview.count < total">
+			<app-refresh-scroll :root-class="outlineViewport ? 'refresh-demo-outline' : undefined"
+				:root-style="narrowViewport ? { width: '75%' } : undefined"
+				:refresh="refreshPreview" :load-more="loadPreview" :has-more="preview.count < total">
 				<app-list inlaid>
 					<app-list-item v-for="item in preview.count" :key="item"
 						:title="'列表项 ' + item" :value="'第 ' + preview.version + ' 批'" />
@@ -77,6 +81,8 @@
 	const total = 42
 	const preview = reactive<DemoList>({ count: pageSize, version: 1 })
 	const sheet = reactive<DemoList>({ count: pageSize, version: 1 })
+	const outlineViewport = ref(false)
+	const narrowViewport = ref(false)
 	const failRefresh = ref(false)
 	const failLoad = ref(false)
 	const sheetVisible = ref(false)
@@ -122,6 +128,10 @@
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
+
+	.refresh-demo-outline {
+		border: 3px solid var(--std-primary);
+	}
 
 	.refresh-demo-page {
 		flex: 1;

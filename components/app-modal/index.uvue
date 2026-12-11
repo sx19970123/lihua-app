@@ -11,7 +11,7 @@
 			:style="panelStyle" @click.stop>
 		<!-- #endif -->
 			<app-transition :show="visible" name="modal" @enter="onEnter" @after-leave="finishClose">
-				<modal-surface :active="glassEnabled" :tint-color="glassTint">
+				<modal-surface :root-class="props.rootClass" :root-style="props.rootStyle" :active="glassEnabled" :tint-color="glassTint">
 					<view class="app-modal-content app-glass-overflow">
 						<view v-if="title !== '' || slots.title" class="app-modal-heading">
 							<slot name="title">
@@ -47,6 +47,9 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	defineOptions({ externalClasses: ['root-class'] })
+
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppMask from '@/components/app-mask/index.uvue'
 	import AppTransition from '@/components/app-transition/index.uvue'
@@ -62,9 +65,9 @@
 	import { nextModalLayer } from './modal'
 	import type { ModalProps, ModalAction, ModalConfirmVariant } from './types'
 
-	const props = withDefaults(defineProps<ModalProps>(), {
+	const props = withDefaults(defineProps<ModalProps & { rootClass?: string, rootStyle?: StyleValue }>(), {
 		visible: false, title: '', content: '', confirmText: '确定', cancelText: '取消',
-		showCancel: true, buttonLayout: 'horizontal', reverseButtons: false,
+		showCancel: true, buttonLayout: 'auto', reverseButtons: false,
 		confirmVariant: 'primary', backBehavior: 'block', closeOnOverlay: false,
 		confirmLoading: false
 	})
@@ -94,14 +97,28 @@
 		...cancelGlass.value,
 		tintColor: resolveColors(props.confirmVariant, theme.isDark)?.base ?? glassTint.value
 	}))
+	// 自动模式以 6 个全角字符为界，ASCII 字符按半宽估算。
+	function isLongButtonLabel(label: string): boolean {
+		let units = 0
+		for (const char of label) {
+			if (char === '\n' || char === '\r') return true
+			units += char.charCodeAt(0) <= 127 ? 1 : 2
+			if (units > 12) return true
+		}
+		return false
+	}
+	const verticalButtons = computed(() => {
+		if (props.buttonLayout !== 'auto') return props.buttonLayout === 'vertical'
+		return props.showCancel && (isLongButtonLabel(props.confirmText) || isLongButtonLabel(props.cancelText))
+	})
 	const actions = computed<ModalAction[]>(() => {
 		if (!props.showCancel) return ['confirm']
-		const confirmFirst = (props.buttonLayout === 'vertical') !== props.reverseButtons
+		const confirmFirst = (verticalButtons.value) !== props.reverseButtons
 		return confirmFirst ? ['confirm', 'cancel'] : ['cancel', 'confirm']
 	})
-	const actionsClass = computed(() => props.buttonLayout === 'vertical' ? 'app-modal-actions-vertical' : 'app-modal-actions-horizontal')
-	const actionWidthClass = computed(() => props.buttonLayout === 'vertical' ? 'app-modal-action-full' : 'app-modal-action-equal')
-	const actionGapClass = computed(() => props.buttonLayout === 'vertical' ? 'app-modal-action-below' : 'app-modal-action-beside')
+	const actionsClass = computed(() => verticalButtons.value ? 'app-modal-actions-vertical' : 'app-modal-actions-horizontal')
+	const actionWidthClass = computed(() => verticalButtons.value ? 'app-modal-action-full' : 'app-modal-action-equal')
+	const actionGapClass = computed(() => verticalButtons.value ? 'app-modal-action-below' : 'app-modal-action-beside')
 
 	const formFactor = useFormFactor()
 	const page = getCurrentInstance()?.proxy?.$page as UniPage | null | undefined

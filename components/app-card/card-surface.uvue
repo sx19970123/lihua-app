@@ -1,21 +1,21 @@
 <template>
 	<!-- #ifdef APP-IOS -->
 	<glass-effect-view v-if="active" class="app-card-shell app-card-shell-glass" glass-style="regular"
-		:interactive="interactive" :tint-color="tintColor">
+		:class="rootClass" :style="resolvedRootStyle" :interactive="interactive" :tint-color="tintColor">
 		<view class="app-card-shell" :class="pressedClass" @click="onClick"
 			@touchstart="onPressStart" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
 			<slot />
 		</view>
 	</glass-effect-view>
 	<view v-else class="app-card-shell app-card-shell-plain"
-		:class="[selectionClass, pressedClass]" @click="onClick"
+		:class="[selectionClass, pressedClass, rootClass]" :style="resolvedRootStyle" @click="onClick"
 		@touchstart="onPressStart" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
 		<slot />
 	</view>
 	<!-- #endif -->
 	<!-- #ifndef APP-IOS -->
 	<view class="app-card-shell app-card-shell-plain"
-		:class="[selectionClass, pressedClass]" @click="onClick"
+		:class="[selectionClass, pressedClass, rootClass]" :style="resolvedRootStyle" @click="onClick"
 		@touchstart="onPressStart" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
 		<!-- #ifdef APP-ANDROID -->
 		<view v-if="pressClassName !== 'none'" ref="rippleEl" class="app-drawable-ripple-layer" />
@@ -26,8 +26,12 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
 	import { usePressFeedback } from '@/utils/components/press-feedback'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import { STD_RADIUS, STD_ROW_RIPPLE_COLOR, STD_ROW_RIPPLE_COLOR_DARK } from '@/utils/tokens-std'
+
+	defineOptions({ externalClasses: ['root-class'] })
 
 	const props = defineProps<{
 		active: boolean
@@ -39,8 +43,13 @@
 		selectable: boolean
 		// 高亮可选卡片的描边。
 		selected: boolean
+		// 应用到当前显示外壳的类名。
+		rootClass?: string
+		// 应用到当前显示的外壳。
+		rootStyle?: StyleValue
 	}>()
 
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const selectionClass = computed(() => ({
 		'app-card-shell-selectable': props.selectable,
 		'app-card-shell-selected': props.selectable && props.selected

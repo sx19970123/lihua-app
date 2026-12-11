@@ -7,7 +7,8 @@
 					<app-card title="轮播联动">
 						<view class="tabs-preview">
 							<demo-rainbow-backdrop v-if="colorBackdrop" square />
-							<app-tabs :model-value="active" :options="items" :progress="progress" :edge-fade="edgeFade" :variant="variant" :glass="{enabled:glass}" @update:modelValue="jump" />
+							<app-tabs :root-class="outlineBar ? 'tabs-demo-outline' : undefined" :root-style="insetBar ? barInset : undefined"
+								:model-value="active" :options="items" :progress="progress" :edge-fade="edgeFade" :variant="variant" :glass="{enabled:glass}" @update:modelValue="jump" />
 						</view>
 						<swiper class="pager" :duration="350" :current="requested" @touchstart="begin" @transition="move" @change="change" @animationfinish="finish">
 							<swiper-item v-for="item in pages" :key="item.value">
@@ -15,6 +16,8 @@
 							</swiper-item>
 						</swiper>
 						<app-segmented v-model="mode" :options="modes" />
+						<app-checkbox v-model:checked="outlineBar" label="标签栏描边（root-class）" />
+						<app-checkbox v-model:checked="insetBar" label="标签栏左右内距（root-style）" />
 						<app-checkbox v-model:checked="colorBackdrop" label="彩色背景" />
 						<app-checkbox v-model:checked="edgeFade" label="边缘渐隐" />
 						<app-checkbox v-model:checked="glass" label="胶囊液态玻璃（iOS 26+）" />
@@ -94,6 +97,9 @@ const pages = enabledTabs(items)
 const modes = [{label:'横条',value:'line'},{label:'胶囊',value:'pill'},{label:'简洁',value:'text'}]
 const mode = ref('pill')
 const variant = computed(() => mode.value as TabsVariant)
+const outlineBar = ref(false)
+const insetBar = ref(false)
+const barInset = { paddingLeft: '16px', paddingRight: '16px' }
 const colorBackdrop = ref(true)
 const edgeFade = ref(false)
 const glass = ref(true)
@@ -128,6 +134,7 @@ function finish(e:UniSwiperAnimationFinishEvent) { settled=e.detail.current; ori
 @import '@/styles/demo.scss';
 @import './demo-common.scss';
 @import '@/styles/typography.scss';
+.tabs-demo-outline { border:2px solid var(--std-primary); }
 .tabs-preview { position:relative; }
 .pager { height:120px; margin-bottom:var(--std-gap-md); }
 .panel { flex:1; align-items:center; justify-content:center; background-color:var(--std-secondary-bg); border-radius:var(--std-radius-sm); }

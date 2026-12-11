@@ -1,9 +1,9 @@
 <template>
-	<view class="app-checkbox" :class="{
+	<view class="app-checkbox" :class="[props.rootClass, {
 		'app-checkbox-pressed': pressed && !interactionBlocked,
 		'app-checkbox-grouped': groupCtx != null,
 		'app-checkbox-horizontal': horizontal
-	}"
+	}]" :style="resolvedRootStyle"
 		@click.stop="onClick" @touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch">
 		<slot name="icon" :checked="isChecked" :disabled="isDisabled" :readonly="isReadonly" :size="curSize">
 			<view class="app-checkbox-box" :class="{
@@ -27,14 +27,21 @@
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/components/style'
+import AppIcon from '@/components/app-icon/index.uvue'
 import { CHECKBOX_GROUP_KEY } from '@/components/app-checkbox-group/checkbox-group-context'
 import type { CheckboxGroupContext } from '@/components/app-checkbox-group/checkbox-group-context'
 import { usePressFeedback } from '@/utils/components/press-feedback'
 import type { CheckboxSize } from './types'
 
+defineOptions({ externalClasses: ['root-class'] })
+
 // 视觉：未选=灰空框，选中=主题色方块+白勾。双模式：注入 checkbox-group 时受控于值集合，否则独立 v-model:checked
 const props = defineProps<{
+	// 应用到包含图标和标签的选项容器。
+	rootClass?: string
+	rootStyle?: StyleValue
 	// 勾选状态（独立模式 v-model:checked；group 模式下受控于值集合可不传）
 	checked?: boolean
 	// 文字标签。
@@ -45,6 +52,7 @@ const props = defineProps<{
 	size?: CheckboxSize
 	disabled?: boolean
 }>()
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 const emit = defineEmits<{
 	(e: 'update:checked', value: boolean): void

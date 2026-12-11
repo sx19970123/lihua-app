@@ -1,5 +1,6 @@
 <template>
 	<app-modal v-if="current != null" :visible="visible" :confirm-loading="loading"
+		:root-class="current.options.rootClass" :root-style="current.options.rootStyle"
 		:title="current.options.title" :content="current.options.content"
 		:confirm-text="current.options.confirmText" :cancel-text="current.options.cancelText"
 		:show-cancel="current.options.showCancel" :button-layout="current.options.buttonLayout"

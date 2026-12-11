@@ -1,15 +1,15 @@
 <template>
 	<view class="app-input">
 		<input-surface :active="glassActive" :interactive="glassInteractive" :tint-color="glassTint"
-			:round="shape === 'round'">
+			:round="shape === 'round'" :root-class="props.rootClass" :root-style="props.rootStyle">
 		<!-- 卡片层：height 显式定高（缺省自然高）；聚焦不改变边框色 -->
-		<view class="app-input-card" :style="cardStyle" :class="{
+		<view class="app-input-card" :style="[cardStyle, plainRootStyle]" :class="[glassActive ? undefined : props.rootClass, {
 			'app-input-round': shape === 'round',
 			'app-input-sm': size === 'small',
 			'app-input-lg': size === 'large',
 			'app-input-disabled': disabled,
 			'app-input-card-glass': glassActive
-		}">
+		}]">
 				<view v-if="slots.prepend" class="app-input-prepend">
 					<slot name="prepend" />
 				</view>
@@ -54,15 +54,22 @@
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
+import type { StyleValue } from 'vue'
+import AppIcon from '@/components/app-icon/index.uvue'
 // 白底卡片+灰边框；聚焦不染色
 import InputSurface from './input-surface.uvue'
 import { getPasswordStrength } from '@/helpers/password-strength'
 import { resolveGlassOptions } from '@/utils/components/glass'
 import type { GlassOptions } from '@/utils/components/glass'
+import { normalizeStyleObject } from '@/utils/components/style'
 import { STD_GLASS_TINT } from '@/utils/tokens-std'
 
+defineOptions({ externalClasses: ['root-class'] })
+
 const props = defineProps<{
+	// 应用到输入框外壳，玻璃模式下应用到原生玻璃外壳。
+	rootClass?: string
+	rootStyle?: StyleValue
 	// 输入值（v-model）
 	modelValue: string
 	glass?: GlassOptions
@@ -100,6 +107,7 @@ const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
 const glassActive = computed(() => resolvedGlass.value.enabled && !props.disabled)
 const glassInteractive = computed(() => glassActive.value && resolvedGlass.value.interactive)
 const glassTint = computed(() => resolvedGlass.value.tintColor ?? STD_GLASS_TINT)
+const plainRootStyle = computed(() => glassActive.value ? undefined : normalizeStyleObject(props.rootStyle))
 
 // 密码明文切换（默认隐藏）
 const showPassword = ref<boolean>(false)

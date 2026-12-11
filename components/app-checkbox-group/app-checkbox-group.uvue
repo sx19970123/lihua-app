@@ -1,5 +1,6 @@
 <template>
-	<view class="app-checkbox-group" :class="{ 'app-checkbox-group-horizontal': props.direction === 'horizontal' }">
+	<view class="app-checkbox-group" :class="[props.rootClass, { 'app-checkbox-group-horizontal': props.direction === 'horizontal' }]"
+		:style="resolvedRootStyle">
 		<slot v-if="slots.custom" name="custom" :value="values" :toggle="toggle"
 			:isSelected="isSelected" :disabled="props.disabled === true" :readonly="props.readonly === true" />
 		<slot v-else />
@@ -7,12 +8,19 @@
 </template>
 
 <script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/components/style'
 import type { CheckboxDirection, CheckboxSize } from '@/components/app-checkbox/types'
 import { CHECKBOX_GROUP_KEY } from './checkbox-group-context'
 import type { CheckboxGroupContext } from './checkbox-group-context'
 
+defineOptions({ externalClasses: ['root-class'] })
+
 // checkbox 组容器：provide 上下文，子 app-checkbox 受控于选中值集合；勾选/取消转为 update:modelValue+change
 const props = defineProps<{
+	// 应用到组容器。
+	rootClass?: string
+	rootStyle?: StyleValue
 	// 选中值集合（v-model，与子项 value 对应）
 	modelValue?: string[]
 	// 子项尺寸：子项自身传了 size 时以子项为准
@@ -24,6 +32,7 @@ const props = defineProps<{
 	// 保留正常外观，禁止通过选项改变选中值。
 	readonly?: boolean
 }>()
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: string[]): void

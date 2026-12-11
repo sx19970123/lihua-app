@@ -3,19 +3,27 @@
 		<view v-if="(title ?? '') !== ''" class="app-list-title">
 			<text class="app-list-title-text">{{ title }}</text>
 		</view>
-		<view class="app-list-content">
+		<view class="app-list-content" :class="props.rootClass" :style="resolvedRootStyle">
 			<slot />
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	// 通用列表容器：卡外组标题 + 卡片内容区；行组件 app-list-item 经默认插槽装入
 
-	defineProps<{
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		// 两个根样式属性作用于列表内容卡片（组标题在卡片外）。
+		rootClass?: string
+		rootStyle?: StyleValue
 		// 卡外组标题
 		title?: string
 	}>()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 </script>
 
 <style lang="scss">

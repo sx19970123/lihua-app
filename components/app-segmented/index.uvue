@@ -1,5 +1,6 @@
 <template>
-	<view class="app-segmented app-glass-overflow" :class="rootCls" @touchstart="onTouchStart" @touchmove="onFeedbackTouchMove"
+	<view class="app-segmented app-glass-overflow" :class="[rootCls, props.rootClass]" :style="resolvedRootStyle"
+		@touchstart="onTouchStart" @touchmove="onFeedbackTouchMove"
 		@touchend="onFeedbackTouchEnd" @touchcancel="onFeedbackTouchCancel">
 		<!-- 形状切换时重建轨道，避免原生节点保留上一次的圆角样式。 -->
 		<segmented-track :key="isRound ? 'round' : 'default'" :active="trackGlassActive" :interactive="trackInteractiveActive" :round="isRound"
@@ -39,6 +40,8 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import { usePressFeedback } from '@/utils/components/press-feedback'
 	import { STD_EMPHASIS, STD_EMPHASIS_DARK, STD_RADIUS, STD_GAP_XS } from '@/utils/tokens-std'
 	import AppIcon from '@/components/app-icon/index.uvue'
@@ -56,8 +59,13 @@
 	import type { SegItem, SegmentedOption } from './types'
 	import { createSegmentedContext } from './segmented-context'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
 	const props = withDefaults(defineProps<{
+		// 普通与玻璃轨道共用的分段器外壳。
+		rootClass?: string
+		rootStyle?: StyleValue
 		// 选项：裸字符串=值即标签；对象可单项禁用/带图标（label 空串=纯图标段）
 		options : (string | SegmentedOption)[]
 		// 当前值（v-model）
@@ -77,6 +85,8 @@
 		block : true,
 		hover : true
 	})
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const emit = defineEmits<{
 		(e : 'update:modelValue', value : string) : void
@@ -192,6 +202,7 @@
 	}
 	watch([ctx.items, () => props.size, () => props.block, trackGlassActive, isRound], resettle)
 	const formFactor = useFormFactor()
+	watch([() => props.rootClass, resolvedRootStyle], ctx.layout.measure, { deep: true, flush: 'post' })
 	watch(formFactor.events, ctx.layout.measure, { flush: 'post' })
 	let stopObserving : (() => void) | null = null
 	watch(groupEl, (element) => {

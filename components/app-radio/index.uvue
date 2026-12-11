@@ -1,9 +1,9 @@
 <template>
-	<view class="app-radio" :class="{
+	<view class="app-radio" :class="[props.rootClass, {
 		'app-radio-pressed': pressed && !interactionBlocked,
 		'app-radio-grouped': group != null,
 		'app-radio-horizontal': horizontal
-	}" @click.stop="select" @touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch">
+	}]" :style="resolvedRootStyle" @click.stop="select" @touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch">
 		<slot name="icon" :checked="selected" :disabled="isDisabled" :readonly="isReadonly" :size="size">
 			<view class="app-radio-ring" :class="{
 				'app-radio-ring-sm': size === 'small',
@@ -29,12 +29,19 @@
 </template>
 
 <script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/components/style'
 import { RADIO_GROUP_KEY } from '@/components/app-radio-group/radio-group-context'
 import type { RadioGroupContext } from '@/components/app-radio-group/radio-group-context'
 import { usePressFeedback } from '@/utils/components/press-feedback'
 import type { RadioSize, RadioValue } from './types'
 
+defineOptions({ externalClasses: ['root-class'] })
+
 const props = defineProps<{
+	// 应用到包含图标和标签的选项容器。
+	rootClass?: string
+	rootStyle?: StyleValue
 	// 独立模式下的选中状态。
 	modelValue?: boolean
 	// 默认标签文本。
@@ -46,6 +53,7 @@ const props = defineProps<{
 	// 禁用当前选项。
 	disabled?: boolean
 }>()
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 const emit = defineEmits<{
 	// 同步独立模式下的新选中状态。

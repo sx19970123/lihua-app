@@ -1,5 +1,5 @@
 <template>
-	<view>
+	<view class="app-load-more" :class="props.rootClass" :style="resolvedRootStyle">
 		<slot v-if="status === 'loading'" name="loading">
 			<view class="app-load-more-content">
 				<app-loading :size="16" />
@@ -25,10 +25,18 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
+
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import type { LoadMoreStatus } from './types'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = withDefaults(defineProps<{
+		// 应用到所有状态和自定义插槽共用的提示行外壳。
+		rootClass?: string
+		rootStyle?: StyleValue
 		status?: LoadMoreStatus
 		idleText?: string
 		loadingText?: string
@@ -41,6 +49,8 @@
 		completeText: '没有更多了',
 		errorText: '加载失败，点击重试'
 	})
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const emit = defineEmits<{
 		(e: 'load-more'): void

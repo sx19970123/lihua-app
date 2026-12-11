@@ -3,7 +3,7 @@
 		<demo-header title="列表 List & ListItem" desc="iOS 风格分组容器，固定 52px 行高与四槽位插槽，自动避让按压反馈" badge="列表" />
 
 		<view class="demo-section">
-			<app-card title="行属性配置">
+			<app-card title="列表预览配置">
 				<app-space wrap gap="md">
 					<app-space-item><app-checkbox v-model:checked="cfgIcon" label="左侧图标(icon)" /></app-space-item>
 					<app-space-item><app-checkbox v-model:checked="cfgValue" label="右侧文案(value)" /></app-space-item>
@@ -11,11 +11,27 @@
 					<app-space-item><app-checkbox v-model:checked="cfgHover" label="按压反馈(hover)" /></app-space-item>
 					<app-space-item><app-checkbox v-model:checked="cfgDivider" label="行间分隔线(divider)" /></app-space-item>
 				</app-space>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">列表内容卡片</text>
+					<app-space wrap gap="md">
+						<app-space-item><app-checkbox v-model:checked="listOutline" label="描边（root-class）" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="listNarrow" label="收窄（root-style）" /></app-space-item>
+					</app-space>
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">个人资料行</text>
+					<app-space wrap gap="md">
+						<app-space-item><app-checkbox v-model:checked="rowTint" label="底色（root-class）" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="rowCompact" label="紧凑内距（root-style）" /></app-space-item>
+					</app-space>
+				</view>
 			</app-card>
 		</view>
 
-		<app-list title="实时属性预览">
+		<app-list title="实时属性预览" :root-class="listOutline ? 'list-demo-outline' : undefined"
+			:root-style="listNarrow ? narrowStyle : undefined">
 			<app-list-item :divider="false" :icon="cfgIcon ? 'person' : ''" title="个人资料"
+				:root-class="rowTint ? 'list-demo-row-tint' : undefined" :root-style="rowCompact ? compactStyle : undefined"
 				:value="cfgValue ? '已完善' : ''" :arrow="cfgArrow" :hover="cfgHover"
 				@click="onPreviewClick('个人资料')" />
 			<app-list-item :divider="cfgDivider" :icon="cfgIcon ? 'lock' : ''" title="账号安全"
@@ -92,6 +108,13 @@
 	const cfgHover = ref<boolean>(true)
 	const cfgDivider = ref<boolean>(true)
 
+	const listOutline = ref(false)
+	const listNarrow = ref(false)
+	const rowTint = ref(false)
+	const rowCompact = ref(false)
+	const narrowStyle = { width: '85%' }
+	const compactStyle = { paddingTop: '6px', paddingBottom: '6px' }
+
 	const listClickCount = ref<number>(0)
 	const previewLast = ref<string>('')
 	const onPreviewClick = (label: string) => {
@@ -116,6 +139,14 @@
 	@import '@/styles/demo.scss';
 	@import '@/styles/typography.scss';
 	@import './demo-common.scss';
+
+	.list-demo-outline {
+		border: 1px solid var(--std-primary);
+	}
+
+	.list-demo-row-tint {
+		background-color: var(--std-secondary-bg);
+	}
 
 	.list-slot-row {
 		flex-direction: row;

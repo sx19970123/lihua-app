@@ -1,5 +1,5 @@
 <template>
-	<view ref="viewportEl" class="app-steps-viewport">
+	<view ref="viewportEl" class="app-steps-viewport" :class="props.rootClass" :style="resolvedRootStyle">
 		<!-- 内容经插槽常驻挂载（状态保留），槽宽由调用方按 1/count 给定 -->
 		<view class="app-steps-track" :style="trackStyle" ref="trackEl">
 			<slot />
@@ -8,13 +8,21 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import { useFormFactor } from '@/utils/form-factor'
 	import { observeElementSize, readElementRect } from '@/utils/components/measure'
 	// 通用步进容器：translateX 驱动的横向轨道，current 受控，按钮是唯一驱动方式（无手势翻页）
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = defineProps<{
+		// 两个样式属性作用于横向轨道外的可视窗口。
+		rootClass?: string
+		rootStyle?: StyleValue
 		current: number
 		count: number
 	}>()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const viewportEl = ref<UniElement | null>(null)
 	const trackEl = ref<UniElement | null>(null)
@@ -44,7 +52,7 @@
 			if (id === measureId && Number.isFinite(w) && w > 0) viewportWidth.value = w
 		})
 	}
-	watch([viewportEl, formFactor.events], measure, { flush: 'post' })
+	watch([viewportEl, formFactor.events, () => props.rootClass, resolvedRootStyle], measure, { flush: 'post' })
 
 	let stopObserving : (() => void) | null = null
 	watch(viewportEl, (element) => {

@@ -18,8 +18,16 @@
 				</app-space-item>
 				<app-space-item>
 					<app-card title="竖向 · 城市">
-						<app-wheel-picker v-model="city" :options="cities" :size="sizeTyped" :indicator-capsule="capsule" />
+						<app-wheel-picker v-model="city" :options="cities" :size="sizeTyped" :indicator-capsule="capsule"
+							:root-class="dimSingleWheel ? 'wheel-demo-dim' : undefined"
+							:root-style="narrowSingleWheel ? narrowWheelStyle : undefined" />
 						<text class="app-t-sm app-c-secondary">已选 {{ city }}</text>
+						<view class="demo-prop-group">
+							<app-space wrap gap="md">
+								<app-space-item><app-checkbox v-model:checked="dimSingleWheel" label="降低单列不透明度（root-class）" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="narrowSingleWheel" label="收窄单列（root-style）" /></app-space-item>
+							</app-space>
+						</view>
 					</app-card>
 				</app-space-item>
 				<app-space-item>
@@ -68,8 +76,16 @@
 				</app-space-item>
 				<app-space-item>
 					<app-card title="三级联动 · 本地省市区">
-						<app-wheel-picker-view v-model="regionPath" :options="regions" :column-count="3" />
+						<app-wheel-picker-view v-model="regionPath" :options="regions" :column-count="3"
+							:root-class="dimWheelGroup ? 'wheel-demo-dim' : undefined"
+							:root-style="narrowWheelGroup ? narrowWheelStyle : undefined" />
 						<text class="app-t-sm app-c-secondary">已选 {{ regionPath.join(' / ') }}</text>
+						<view class="demo-prop-group">
+							<app-space wrap gap="md">
+								<app-space-item><app-checkbox v-model:checked="dimWheelGroup" label="降低整组不透明度（root-class）" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="narrowWheelGroup" label="收窄整组（root-style）" /></app-space-item>
+							</app-space>
+						</view>
 					</app-card>
 				</app-space-item>
 				<app-space-item>
@@ -88,6 +104,7 @@
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import type { SegmentedOption } from '@/components/app-segmented/types'
 	import AppWheelPickerView from '@/components/app-wheel-picker-view/index.uvue'
@@ -95,6 +112,12 @@
 	import AppWheelPicker from '@/components/app-wheel-picker/index.uvue'
 	import type { WheelOption, WheelSize, WheelValue } from '@/components/app-wheel-picker/types'
 	import DemoHeader from './demo-header.uvue'
+
+	const dimSingleWheel = ref(false)
+	const narrowSingleWheel = ref(false)
+	const dimWheelGroup = ref(false)
+	const narrowWheelGroup = ref(false)
+	const narrowWheelStyle = { width: '85%' }
 
 	const playSize = ref<string>('default')
 	const sizeTyped = computed<WheelSize>(() => {
@@ -240,4 +263,5 @@
 
 	.wheel-gap { margin-top: var(--std-gap-lg); }
 	.wheel-gap-sm { margin-top: var(--std-gap-sm); }
+	.wheel-demo-dim { opacity: 0.6; }
 </style>

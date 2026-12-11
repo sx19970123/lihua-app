@@ -1,3 +1,5 @@
+import type { StyleValue } from 'vue'
+
 export type ImageCropRatio = {
 	/** 比例的唯一标识。 */
 	id: string
@@ -10,6 +12,10 @@ export type ImageCropRatio = {
 }
 
 export type ImageCropperProps = {
+	/** 全屏编辑器外壳的样式类，包住顶部操作栏、裁剪舞台和底部工具栏。 */
+	rootClass?: string
+	/** 同一外壳的内联样式，高度由当前窗口维护。 */
+	rootStyle?: StyleValue
 	/** 待编辑的本地图片路径。 */
 	src: string
 	/** 显示原始比例。 */

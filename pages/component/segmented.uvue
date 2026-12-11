@@ -8,6 +8,8 @@
 					<app-card title="交互预览" :extra="'change × ' + playChangeCount">
 						<view class="demo-stage demo-stage-stretch segmented-preview-stage">
 							<app-segmented v-model="playValue" :options="playOptions" :size="playSizeTyped"
+								:root-class="insetGroup ? 'seg-demo-inset' : undefined"
+								:root-style="dimGroup ? { opacity: 0.55 } : undefined"
 								:shape="playShapeTyped" :block="playBlock" :disabled="playDisabled" :hover="playHover"
 								@change="playChangeCount++" />
 						</view>
@@ -31,6 +33,8 @@
 							</view>
 							<view class="demo-prop-group">
 								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="insetGroup" label="整组左右内距（root-class）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="dimGroup" label="整组半透明（root-style）" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playBlock" label="铺满宽度(block)" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playHover" label="按压高亮(hover)" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playDisabled" label="全局禁用" /></app-space-item>
@@ -146,6 +150,8 @@
 	const playBlock = ref<boolean>(true)
 	const playHover = ref<boolean>(true)
 	const playDisabled = ref<boolean>(false)
+	const insetGroup = ref(false)
+	const dimGroup = ref(false)
 	const playValue = ref<string>('all')
 	const playChangeCount = ref<number>(0)
 
@@ -223,6 +229,10 @@
 	@import '@/styles/glass-overflow.scss';
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
+
+	.seg-demo-inset {
+		padding: 0 16px;
+	}
 
 	.segmented-preview-stage {
 		background-color: var(--std-emphasis-bg);

@@ -1,5 +1,5 @@
 <template>
-	<view class="app-code-input">
+	<view class="app-code-input" :class="props.rootClass" :style="resolvedRootStyle">
 		<view class="app-code-input-cells" :style="rowStyle">
 			<view v-for="index in codeLength" :key="index" class="app-code-input-cell" :style="index === 1 ? firstCellStyle : cellStyle" :class="{
 				'app-code-input-cell-underline': variant === 'underline',
@@ -18,7 +18,15 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = withDefaults(defineProps<{
+		// 应用到包住整行验证码格子的外层容器。
+		rootClass?: string
+		rootStyle?: StyleValue
 		modelValue: string
 		length?: 4 | 6 | 8
 		masked?: boolean
@@ -28,6 +36,7 @@
 		masked: false,
 		variant: 'box'
 	})
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const emit = defineEmits<{
 		(e: 'update:modelValue', value: string): void

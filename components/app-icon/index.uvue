@@ -1,11 +1,19 @@
 <template>
-	<text v-if="icon != null" class="app-icon" :style="glyphStyle">{{ icon.glyph }}</text>
+	<text v-if="icon != null" class="app-icon" :class="props.rootClass" :style="[glyphStyle, resolvedRootStyle]">{{ icon.glyph }}</text>
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
+
 	import { iconOpticalOffset, resolveIcon } from './index'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = defineProps<{
+		// 两个样式属性作用于渲染图标字形的 text 节点。
+		rootClass?: string
+		rootStyle?: StyleValue
 		name?: string
 		family?: string
 		size?: number
@@ -13,6 +21,7 @@
 		opticalAlignment?: boolean
 	}>()
 
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const icon = computed(() => resolveIcon(props.name ?? '', props.family))
 
 	// 直接给 text 指定字体，行高沿用字体默认值，给字形留足空间。

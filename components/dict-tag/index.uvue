@@ -1,17 +1,25 @@
 <template>
-	<view v-if="tag !== null" class="dict-tag" :style="style ?? {}">
-		<app-tag :text="tag.label" :color="tag.color" :variant="plain ? 'outlined' : 'solid'" />
+	<view v-if="tag !== null" class="dict-tag" :style="props.style ?? {}">
+		<app-tag :text="tag.label" :color="tag.color" :variant="plain ? 'outlined' : 'solid'"
+			:root-class="props.rootClass" :root-style="props.rootStyle" />
 	</view>
 </template>
 
 <script setup lang="ts">
+import type { StyleValue } from 'vue'
 import AppTag from '@/components/app-tag/index.uvue'
 import type { SysDictDataType } from '@/api/system/dict/type/sys-dict-data-type'
 
+defineOptions({ externalClasses: ['root-class'] })
+
 const props = withDefaults(defineProps<{
+	/** 透传到 app-tag 的标签外壳。 */
+	rootClass?: string
+	rootStyle?: StyleValue
 	dictDataOption: SysDictDataType[]
 	dictDataValue: string
 	plain?: boolean
+	/** 作用于字典标签的外层布局容器。 */
 	style?: Record<string, any>
 	fullTreeNode?: boolean
 	fullTreeSeparator?: string

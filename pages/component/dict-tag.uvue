@@ -9,6 +9,7 @@
 						<view class="demo-stage">
 							<dict-tag :dict-data-option="categoryDict" :dict-data-value="playValue" :plain="playPlain"
 								:full-tree-node="playFullTree" :full-tree-separator="playSeparator"
+								:root-class="dimTag ? 'dict-tag-demo-dim' : undefined" :root-style="padTag ? paddedStyle : undefined"
 								:root-tree-node-prefix="playPrefix ? '分类' : ''" />
 						</view>
 
@@ -26,6 +27,8 @@
 									<app-space-item><app-checkbox v-model:checked="playPlain" label="描边模式(plain)" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playFullTree" label="完整树路径" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playPrefix" label="根节点前缀「分类」" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="dimTag" label="降低标签不透明度（root-class）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="padTag" label="标签内距（root-style）" /></app-space-item>
 								</app-space>
 							</view>
 						</view>
@@ -78,6 +81,9 @@
 	import DictTag from '@/components/dict-tag/index.uvue'
 	import DemoHeader from './demo-header.uvue'
 
+	const dimTag = ref(false)
+	const padTag = ref(false)
+	const paddedStyle = { padding: 'var(--std-gap-sm)' }
 	const playValue = ref<string>('sci-fi')
 	const playPlain = ref<boolean>(false)
 	const playFullTree = ref<boolean>(true)
@@ -122,4 +128,5 @@
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
+	.dict-tag-demo-dim { opacity: 0.5; }
 </style>

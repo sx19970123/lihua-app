@@ -8,6 +8,8 @@
 					<app-space wrap gap="md">
 						<app-space-item><app-checkbox v-model:checked="filterable" label="显示检索框(filterable)" /></app-space-item>
 						<app-space-item><app-checkbox v-model:checked="readonly" label="只读不可选(readonly)" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="outlinePanel" label="面板描边（root-class）" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="squarePanel" label="面板直角（root-style）" /></app-space-item>
 					</app-space>
 				</view>
 				<view v-if="filterable" class="demo-prop-group">
@@ -31,6 +33,7 @@
 		</view>
 
 		<app-tree :data="demoTree" v-model:current="treeCurrent" default-expand-all :filterable="filterable"
+			:root-class="outlinePanel ? 'tree-demo-outline' : undefined" :root-style="squarePanel ? squareStyle : undefined"
 			:readonly="readonly" :search-size="searchSizeTyped" :max-height="maxHeightNum"
 			:loading="nodeLoading" :loading-key="loadingKey" search-placeholder="搜索部门或小组（如 前端、研发）"
 			@select="onTreeSelect" />
@@ -61,6 +64,9 @@
 	import type { TreeItem } from '@/components/app-tree/types'
 	import DemoHeader from './demo-header.uvue'
 
+	const outlinePanel = ref(false)
+	const squarePanel = ref(false)
+	const squareStyle = { borderRadius: '0px' }
 	const filterable = ref<boolean>(true)
 	const readonly = ref<boolean>(false)
 	const searchSize = ref<string>('default')
@@ -142,4 +148,8 @@
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
+
+	.tree-demo-outline {
+		border: 1px solid var(--std-primary);
+	}
 </style>

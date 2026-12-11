@@ -1,5 +1,5 @@
 <template>
-	<view class="app-swipe-action" :class="removing ? 'app-swipe-action-removing' : ''"
+	<view class="app-swipe-action" :class="[props.rootClass, removing ? 'app-swipe-action-removing' : '']" :style="resolvedRootStyle"
 		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- 行底分隔线（消费方内层行须 :divider="false"） -->
 		<app-divider v-if="divider" class="app-swipe-line" no-margin :hairline="false" />
@@ -108,6 +108,8 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import AppDivider from '@/components/app-divider/app-divider.uvue'
 	// 侧滑操作（双侧恒宽叠塔）：actions 按 side 分左右组，彩带宽=自身+靠内容侧全部，初始藏行外；
 	// 展开做进入位移，松手弹簧/惯性落位；confirm 型点击先进确认态再点执行；loading 冻结现场并在钮上转圈。
@@ -131,7 +133,12 @@
 	import type { SwipeAction } from './types'
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = withDefaults(defineProps<{
+		// 包住可滑动内容、两侧操作区与分隔线的整行外壳。
+		rootClass?: string
+		rootStyle?: StyleValue
 		// 侧滑按钮组（组件自渲染，宽度自适应文案）
 		actions : SwipeAction[]
 		// 禁用手势（按钮不可滑出）
@@ -144,6 +151,8 @@
 	}>(), {
 		divider : true
 	})
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const emit = defineEmits<{
 		// 直点按钮或二次确认后回传动作。需要删除行时，等待 remove() 结束后再移除数据。

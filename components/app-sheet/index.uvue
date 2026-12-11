@@ -6,17 +6,17 @@
 		<!-- 面板元素引用：小程序模板不带 ref，位移走 :style 载体；App 用模板 ref，Web 按 id 取 -->
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 小程序：面板根监听拖动，保留内部 scroll-view 的默认滚动手势。 -->
-		<view :id="panelId" class="app-sheet-panel" :class="surfacePanelCls" :style="panelStyle"
+		<view :id="panelId" class="app-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
 			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
 		<!-- #ifdef APP-ANDROID -->
 		<!-- 安卓：面板首次显示时才创建，带着当时的样式直接实例化 -->
-		<view v-if="panelAlive" ref="panelEl" :id="panelId" class="app-sheet-panel" :class="surfacePanelCls" :style="panelStyle"
+		<view v-if="panelAlive" ref="panelEl" :id="panelId" class="app-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
 			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- #endif -->
 		<!-- #ifndef APP-ANDROID -->
-		<view ref="panelEl" :id="panelId" class="app-sheet-panel" :class="surfacePanelCls" :style="panelStyle"
+		<view ref="panelEl" :id="panelId" class="app-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
 			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- #endif -->
 		<!-- #endif -->
@@ -92,6 +92,8 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import AppButton from '@/components/app-button/index.uvue'
 	// 底部面板的壳：按属性与运行环境选出生效形态，把共用的件（遮罩、头部、内容、手势、运动、写层、曲率）装起来；模板只有一份，形态切换时内容不重建。
 	// 形态：drawer=抽屉（缺省），peek=露头，card=卡片；大屏上窗口够宽（不小于 600）且放得下卡片宽度（两侧留白不小于阈值）时换成居中。
@@ -117,8 +119,13 @@
 	// #endif
 	import type { GlassOptions } from '@/utils/components/glass'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
 	const props = withDefaults(defineProps<{
+		// 各形态共用的面板，包含背景、标题和正文。位移和尺寸由组件维护。
+		rootClass?: string
+		rootStyle?: StyleValue
 		// 展开状态，支持 v-model:visible，默认 false。
 		visible?: boolean
 		// 标题栏默认文案，省略时为空，可由 #title 覆盖。
@@ -258,6 +265,17 @@
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { maskEl, panelId, layerId, mounted, autoFit, showHandle, showHeader, panelCls, contentLift, peekShadowVisible } = ctx
 	const { panelEl, panelStyle } = ctx.platform
+	const panelAppearance = computed(() => {
+		const style = { ...normalizeStyleObject(props.rootStyle) }
+		// App/Web 的逐帧位移直接写入元素，不经过 panelStyle。
+		delete style.transform
+		return style
+	})
+	const resolvedPanelStyle = computed(() => ({
+		...panelAppearance.value,
+		...panelStyle.value,
+		...(ctx.preparingPeek.value ? { opacity: 0 } : {})
+	}))
 	// #ifdef APP-IOS
 	const glassSurface = computed(() => resolveGlassOptions(props.glass))
 	const glassPeek = computed(() => ctx.peek.value && glassSurface.value.enabled)

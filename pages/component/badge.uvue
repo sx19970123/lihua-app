@@ -7,7 +7,8 @@
 				<app-space-item>
 					<app-card title="交互预览" :extra="playDot ? '红点模式' : '数值 ' + playValue">
 						<view class="demo-stage">
-							<app-badge v-if="playAnchored" :value="playValue" :max="playMaxNum" :dot="playDot">
+							<app-badge v-if="playAnchored" :value="playValue" :max="playMaxNum" :dot="playDot"
+								:root-class="outlineBadge ? 'badge-demo-outline' : undefined" :root-style="padBadge ? paddedStyle : undefined">
 								<view v-if="!playCustom" class="badge-anchor">
 									<app-icon name="bell" class="badge-icon" />
 								</view>
@@ -20,7 +21,8 @@
 									<app-icon name="star" class="badge-icon" />
 								</view>
 							</app-badge>
-							<app-badge v-else :value="playValue" :max="playMaxNum" :dot="playDot">
+							<app-badge v-else :value="playValue" :max="playMaxNum" :dot="playDot"
+								:root-class="outlineBadge ? 'badge-demo-outline' : undefined" :root-style="padBadge ? paddedStyle : undefined">
 								<template v-if="playCustom" #badge>
 									<view class="badge-custom">
 										<text class="badge-custom-label">HOT</text>
@@ -49,6 +51,8 @@
 									<app-space-item><app-checkbox v-model:checked="playDot" label="仅红点(dot)" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playAnchored" label="锚定目标元素" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playCustom" label="自定义 #badge 插槽" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="outlineBadge" label="外壳描边（root-class）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="padBadge" label="外壳内距（root-style）" /></app-space-item>
 								</app-space>
 							</view>
 						</view>
@@ -129,6 +133,10 @@
 	const playAnchored = ref<boolean>(true)
 	const playCustom = ref<boolean>(false)
 
+	const outlineBadge = ref(false)
+	const padBadge = ref(false)
+	const paddedStyle = { padding: 'var(--std-gap-md)' }
+
 	const maxOptions = [
 		{ label: 'max = 9', value: '9' },
 		{ label: 'max = 99', value: '99' },
@@ -144,6 +152,10 @@
 	@import '@/styles/demo.scss';
 	@import '@/styles/typography.scss';
 	@import './demo-common.scss';
+
+	.badge-demo-outline {
+		border: 1px solid var(--std-primary);
+	}
 
 	.badge-examples {
 		flex-direction: row;

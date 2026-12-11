@@ -1,3 +1,4 @@
+import type { StyleValue } from 'vue'
 import type { GlassOptions } from '@/utils/components/glass'
 import type { IconName } from '@/components/app-icon/types'
 
@@ -9,6 +10,10 @@ export type ButtonFormType = '' | 'submit' | 'reset'
 export type ButtonGlassOptions = GlassOptions
 
 export interface ButtonProps {
+	/** 应用到普通按钮外壳或原生液态玻璃外壳。 */
+	rootClass?: string
+	/** 应用到普通按钮外壳或原生液态玻璃外壳。 */
+	rootStyle?: StyleValue
 	text?: string
 	type?: ButtonType
 	/** 显式传入时覆盖 type 的外观预设。 */

@@ -1,17 +1,22 @@
+import type { StyleValue } from 'vue'
 import type { BackBehavior } from '@/utils/components/back-manager'
 import type { GlassOptions } from '@/utils/components/glass'
 
 export type ModalConfirmVariant = 'primary' | 'danger'
+export type ModalButtonLayout = 'horizontal' | 'vertical' | 'auto'
 export type ModalAction = 'confirm' | 'cancel'
 export type ModalResult = { action: ModalAction }
 
 export interface ModalOptions {
+	rootClass?: string
+	rootStyle?: StyleValue
 	title?: string
 	content?: string
 	confirmText?: string
 	cancelText?: string
 	showCancel?: boolean
-	buttonLayout?: 'horizontal' | 'vertical'
+	/** 默认 auto，在任一按钮文案超过 6 个全角字符的估算长度或含换行时竖排。 */
+	buttonLayout?: ModalButtonLayout
 	reverseButtons?: boolean
 	confirmVariant?: ModalConfirmVariant
 	glass?: GlassOptions

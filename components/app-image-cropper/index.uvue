@@ -1,7 +1,7 @@
 <template>
 	<app-transition :show="visible" name="slide-bottom" :enter="enterAnimation" fullscreen
 		@enter="onTransitionEnter" @after-leave="onTransitionLeave">
-		<view class="cropper" :style="rootStyle">
+		<view class="cropper" :class="props.rootClass" :style="editorStyle">
 		<view class="cropper-surface" :style="topInsetStyle + toolbarStyle" />
 		<view class="cropper-header" :style="toolbarStyle + headerSizeStyle">
 			<view class="cropper-action cropper-action-leading">
@@ -98,6 +98,8 @@
 <script setup lang="ts">
 	// 平台分叉级位 3：共用裁剪交互；画布导出按平台保存文件，图片占位边长安卓另算，
 	// 小程序端操作按钮与胶囊同排并以模糊副本垫底。
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import { onResize } from '@dcloudio/uni-app'
 	import { useThemeStore } from '@/stores/theme'
 	import { darkPalette, lightPalette } from '@/utils/components/color'
@@ -131,7 +133,9 @@
 	const capsule = (uni as unknown as { getMenuButtonBoundingClientRect: () => { top: number; height: number } }).getMenuButtonBoundingClientRect()
 	// #endif
 
-	const props = withDefaults(defineProps<ImageCropperProps>(), {
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<ImageCropperProps & { rootClass?: string, rootStyle?: StyleValue }>(), {
 		showOriginal: true, showFree: true, showSquare: true, initialRatio: 'square', outputSize: 2048, quality: 0.9, enterAnimation: true
 	})
 	const emit = defineEmits<{
@@ -162,7 +166,10 @@
 	const initial = computed(() => options.value.find(item => item.id === props.initialRatio) ?? options.value[0] ?? fallback)
 	const active = computed(() => options.value.find(item => item.id === edit.value?.ratio) ?? initial.value)
 	const ready = computed(() => edit.value != null)
-	const rootStyle = computed(() => 'height:' + insets.value.windowHeight + 'px;')
+	const editorStyle = computed(() => ({
+		...normalizeStyleObject(props.rootStyle),
+		height: insets.value.windowHeight + 'px'
+	}))
 	/** 顶部留白：状态栏高度；小程序端让操作按钮的中线落在胶囊按钮的中线上。 */
 	const topInsetStyle = computed(() => {
 		const statusBar = Math.max(0, (insets.value.statusBarHeight ?? 0) - (insets.value.windowTop ?? 0))
@@ -454,6 +461,7 @@
 	watch(() => initial.value.id + '/' + initial.value.aspect, () => ctx.initialize(initial.value))
 	watch(() => options.value.map(item => item.id + item.label).join('/'), () => measure())
 	watch(options, () => motion.run('move', () => ctx.select(active.value)))
+	watch([() => props.rootClass, () => props.rootStyle], measure, { deep: true, flush: 'post' })
 	onResize(refreshWindow)
 	onMounted(refreshWindow)
 	onBeforeUnmount(() => {

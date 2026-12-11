@@ -7,8 +7,9 @@
 				<app-space-item>
 					<app-card title="交互预览" :extra="selectedIcon">
 						<view class="demo-stage icon-preview-stage">
-							<app-icon :name="selectedIcon" :size="previewSizeNum" :color="previewColorValue" />
-							<text class="icon-preview-code app-t-sm app-c-secondary">&lt;app-icon name="{{ selectedIcon }}" :size="{{ previewSizeNum }}"{{ previewColorAttr }} /&gt;</text>
+							<app-icon :name="selectedIcon" :size="previewSizeNum" :color="previewColorValue"
+								:root-class="highlightIcon ? 'icon-demo-background' : undefined" :root-style="dimIcon ? dimmedStyle : undefined" />
+							<text class="icon-preview-code app-t-sm app-c-secondary">&lt;app-icon name="{{ selectedIcon }}" :size="{{ previewSizeNum }}"{{ previewColorAttr }}{{ highlightIcon ? ' root-class="icon-demo-background"' : '' }}{{ dimIcon ? ' root-style="opacity: 0.45"' : '' }} /&gt;</text>
 						</view>
 
 						<view class="demo-controls">
@@ -19,6 +20,12 @@
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">颜色（color）</text>
 								<app-tag-group v-model="previewColorKey" :options="colorTagOptions" size="small" round />
+							</view>
+							<view class="demo-prop-group">
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="highlightIcon" label="字形底色（root-class）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="dimIcon" label="降低不透明度（root-style）" /></app-space-item>
+								</app-space>
 							</view>
 						</view>
 					</app-card>
@@ -85,6 +92,7 @@
 <script setup lang="ts">
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppIcon from '@/components/app-icon/index.uvue'
 	import { registerIconFamily } from '@/components/app-icon/index'
@@ -110,6 +118,9 @@
 	const selectedIcon = ref<IconsType>('star')
 	const search = ref<string>('')
 
+	const highlightIcon = ref(false)
+	const dimIcon = ref(false)
+	const dimmedStyle = { opacity: 0.45 }
 	const previewSize = ref<string>('32')
 	const sizeOptions = [
 		{ label: '16', value: '16' },
@@ -152,6 +163,10 @@
 	@import '@/styles/typography.scss';
 	@import './demo-common.scss';
 	@import '@/styles/press.scss';
+
+	.icon-demo-background {
+		background-color: var(--std-emphasis-bg);
+	}
 
 	.icon-preview-stage {
 		padding-top: var(--std-gap-xl);

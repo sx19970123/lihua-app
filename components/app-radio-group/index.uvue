@@ -1,5 +1,6 @@
 <template>
-	<view class="app-radio-group" :class="{ 'app-radio-group-horizontal': props.direction === 'horizontal' }">
+	<view class="app-radio-group" :class="[props.rootClass, { 'app-radio-group-horizontal': props.direction === 'horizontal' }]"
+		:style="resolvedRootStyle">
 		<slot v-if="slots.custom" name="custom" :value="props.modelValue ?? null" :toggle="select"
 			:isSelected="isSelected" :disabled="props.disabled === true" :readonly="props.readonly === true" />
 		<slot v-else />
@@ -7,11 +8,18 @@
 </template>
 
 <script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/components/style'
 import type { RadioDirection, RadioSize, RadioValue } from '@/components/app-radio/types'
 import { RADIO_GROUP_KEY } from './radio-group-context'
 import type { RadioGroupContext } from './radio-group-context'
 
+defineOptions({ externalClasses: ['root-class'] })
+
 const props = defineProps<{
+	// 应用到组容器。
+	rootClass?: string
+	rootStyle?: StyleValue
 	// 当前选中值，null 表示未选。
 	modelValue?: RadioValue | null
 	// 子项未指定尺寸时继承的档位。
@@ -23,6 +31,7 @@ const props = defineProps<{
 	// 排列方向，默认纵向。
 	direction?: RadioDirection
 }>()
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 const emit = defineEmits<{
 	// 同步新选中的值。

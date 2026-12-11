@@ -28,7 +28,13 @@
 				</app-space-item>
 				<app-space-item>
 					<app-card title="增删行平滑过渡" :extra="rowsA + ' 行 · ' + heightA + 'px'">
-						<app-resize-transition ref="rtA" :refresh-key="rowsA" @resize="onResizeA">
+						<view class="demo-prop-group demo-prop-group-first">
+							<app-checkbox v-model:checked="outlineRows" label="内容描边（root-class）" />
+							<app-checkbox v-model:checked="padRows" label="内容内距（root-style）" />
+						</view>
+						<app-resize-transition :root-class="outlineRows ? 'rt-demo-outline' : undefined"
+							:root-style="padRows ? { padding: '12px' } : undefined"
+							ref="rtA" :refresh-key="rowsA" @resize="onResizeA">
 							<view class="demo-tail-rows">
 								<view v-for="i in renderedRowsA" :key="i" :class="i > rowsA ? 'demo-tail-row-leaving' : ''">
 									<app-list-item :divider="i > 1" :title="'动态列表行 ' + i" value="常驻项" :hover="false" />
@@ -103,6 +109,7 @@
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppSpaceItem from '@/components/app-space-item/index.uvue'
 	import AppButton from '@/components/app-button/index.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import AppResizeTransition from '@/components/app-resize-transition/index.uvue'
@@ -121,6 +128,8 @@
 	const heightB = ref<number>(0)
 	const durationB = ref<number>(0)
 
+	const outlineRows = ref(false)
+	const padRows = ref(false)
 	const rtA = ref<any>(null)
 	const {
 		rows: rowsA, leaving: leavingA, renderedRows: renderedRowsA,
@@ -195,6 +204,10 @@
 
 	.rt-hint-top {
 		margin-top: 0;
+	}
+
+	.rt-demo-outline {
+		border: 2px solid var(--std-primary);
 	}
 
 	.rt-block {

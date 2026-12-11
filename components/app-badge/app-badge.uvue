@@ -1,5 +1,5 @@
 <template>
-	<view class="app-badge" :class="slots.default ? 'app-badge-anchor' : ''">
+	<view class="app-badge" :class="[slots.default ? 'app-badge-anchor' : '', props.rootClass]" :style="resolvedRootStyle">
 		<slot />
 		<view v-if="slots.badge || dot || label !== ''" :class="slots.default ? 'app-badge-attached' : ''">
 			<slot name="badge">
@@ -13,7 +13,15 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = withDefaults(defineProps<{
+		// 两个样式属性作用于徽标外层容器，锚定模式下包含目标元素和角标。
+		rootClass?: string
+		rootStyle?: StyleValue
 		value?: number
 		dot?: boolean
 		max?: number
@@ -23,6 +31,7 @@
 		max: 99
 	})
 
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const slots = useSlots()
 	const label = computed((): string => {
 		if (props.value <= 0 || !Number.isFinite(props.value)) return ''

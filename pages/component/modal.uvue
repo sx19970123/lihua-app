@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="对话框 Modal" desc="支持模板插槽与静态函数调用，支持横纵排布、危险变体与液态玻璃" badge="弹层" />
+		<demo-header title="对话框 Modal" desc="支持模板插槽与静态函数调用，支持自动排布、危险变体与液态玻璃" badge="弹层" />
 
 		<view class="demo-section">
 			<app-space direction="vertical" align="stretch" gap="lg">
@@ -16,9 +16,12 @@
 						</view>
 						<view class="demo-prop-group">
 							<app-space wrap gap="md">
+								<app-space-item><app-checkbox v-model:checked="longLabels" label="使用长按钮文案" /></app-space-item>
 								<app-space-item><app-checkbox v-model:checked="reverse" label="交换按钮顺序" /></app-space-item>
 								<app-space-item><app-checkbox v-model:checked="showCancel" label="显示取消钮" /></app-space-item>
 								<app-space-item><app-checkbox v-model:checked="closeOnOverlay" label="点遮罩关闭" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="padPanel" label="面板内距（root-class）" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="roundPanel" label="面板大圆角（root-style）" /></app-space-item>
 								<app-space-item v-if="glassSupported">
 									<app-checkbox v-model:checked="glassEnabled" label="液态玻璃" />
 								</app-space-item>
@@ -63,9 +66,9 @@
 			</app-space>
 		</view>
 
-		<app-modal v-model:visible="visible" :glass="glass" :button-layout="layout" :reverse-buttons="reverse"
+		<app-modal :root-class="panelClass" :root-style="panelStyle" v-model:visible="visible" :glass="glass" :button-layout="layout" :reverse-buttons="reverse"
 			:show-cancel="showCancel" :confirm-variant="confirmVariant" :close-on-overlay="closeOnOverlay"
-			:confirm-loading="saving" @confirm="save" @cancel="result = '模板弹窗：点击取消'">
+			:confirm-text="longLabels ? '保存当前偏好并继续' : '确定'" :confirm-loading="saving" @confirm="save" @cancel="result = '模板弹窗：点击取消'">
 			<template #title><text class="demo-modal-title">保存偏好设置</text></template>
 			<text class="demo-modal-content">默认插槽可以嵌入输入框或复选框等表单控件。</text>
 			<view class="demo-mt-sm">
@@ -76,7 +79,7 @@
 			</view>
 		</app-modal>
 
-		<app-modal v-model:visible="customVisible" title="自定义底部插槽" :glass="glass"
+		<app-modal :root-class="panelClass" :root-style="panelStyle" v-model:visible="customVisible" title="自定义底部插槽" :glass="glass"
 			:close-on-overlay="closeOnOverlay">
 			<text class="demo-modal-content">通过 #footer 作用域插槽可完全接管操作按钮布局与样式。</text>
 			<template #footer="{ cancel, confirm }">
@@ -112,7 +115,7 @@
 	import AppModal from '@/components/app-modal/index.uvue'
 	import { Modal } from '@/components/app-modal/modal'
 	import ModalHost from '@/components/app-modal/modal-host.uvue'
-	import type { ModalConfirmVariant } from '@/components/app-modal/types'
+	import type { ModalButtonLayout, ModalConfirmVariant } from '@/components/app-modal/types'
 	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import AppSheet from '@/components/app-sheet/index.uvue'
 	import AppSpace from '@/components/app-space/index.uvue'
@@ -120,6 +123,10 @@
 	import { supportsGlass } from '@/utils/components/glass'
 	import DemoHeader from './demo-header.uvue'
 
+	const padPanel = ref(false)
+	const roundPanel = ref(false)
+	const panelClass = computed(() => padPanel.value ? 'demo-modal-padded-panel' : undefined)
+	const panelStyle = computed(() => roundPanel.value ? { borderRadius: '36px' } : undefined)
 	const glassSupported = supportsGlass()
 	const visible = ref(false)
 	const customVisible = ref(false)
@@ -128,7 +135,8 @@
 	const memo = ref('')
 	const sheetVisible = ref(false)
 	const glassEnabled = ref(glassSupported)
-	const layoutStr = ref<string>('horizontal')
+	const longLabels = ref(false)
+	const layoutStr = ref<string>('auto')
 	const variantStr = ref<string>('primary')
 	const reverse = ref(false)
 	const showCancel = ref(true)
@@ -136,8 +144,9 @@
 	const result = ref('')
 
 	const layoutOptions = [
-		{ label: '横排 horizontal', value: 'horizontal' },
-		{ label: '竖排 vertical', value: 'vertical' }
+		{ label: '横排', value: 'horizontal' },
+		{ label: '竖排', value: 'vertical' },
+		{ label: '自动', value: 'auto' }
 	]
 	const variantOptions = [
 		{ label: '主色 primary', value: 'primary' },
@@ -145,7 +154,7 @@
 	]
 
 	const glass = computed(() => ({ enabled: glassEnabled.value }))
-	const layout = computed<'horizontal' | 'vertical'>(() => layoutStr.value === 'vertical' ? 'vertical' : 'horizontal')
+	const layout = computed(() => layoutStr.value as ModalButtonLayout)
 	const confirmVariant = computed<ModalConfirmVariant>(() => variantStr.value === 'danger' ? 'danger' : 'primary')
 
 	const wait = () => new Promise<void>(resolve => { setTimeout(resolve, 700) })
@@ -170,12 +179,15 @@
 			title: confirmVariant.value === 'danger' ? '确认删除记录？' : '确认提交更改？',
 			content: confirmVariant.value === 'danger' ? '删除后数据将无法恢复。' : '提交后将立即同步当前配置。',
 			confirmText: confirmVariant.value === 'danger' ? '删除' : '确定',
+			cancelText: longLabels.value ? '暂时取消并返回编辑' : '取消',
 			confirmVariant: confirmVariant.value,
 			buttonLayout: layout.value,
 			reverseButtons: reverse.value,
 			showCancel: showCancel.value,
 			closeOnOverlay: closeOnOverlay.value,
 			glass: glass.value,
+			rootClass: panelClass.value,
+			rootStyle: panelStyle.value,
 			backBehavior: 'close',
 			onConfirm: wait
 		})
@@ -189,11 +201,19 @@
 			confirmText: '知道了',
 			showCancel: false,
 			glass: glass.value,
+			rootClass: panelClass.value,
+			rootStyle: panelStyle.value,
 			closeOnOverlay: true
 		})
 		result.value = '单按钮提示：已阅'
 	}
 </script>
+
+<style lang="scss">
+	.demo-modal-padded-panel {
+		padding: 16px;
+	}
+</style>
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';

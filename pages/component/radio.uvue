@@ -6,7 +6,17 @@
 			<app-space direction="vertical" align="stretch" gap="lg">
 				<app-space-item>
 					<app-card title="独立使用">
-						<app-radio v-model="checked" label="设为默认" />
+						<view class="demo-stage demo-stage-left">
+							<app-radio v-model="checked" label="设为默认"
+								:root-class="useItemRootClass ? 'radio-demo-item-bg' : undefined"
+								:root-style="useItemRootStyle ? itemRootStyle : undefined" />
+						</view>
+						<view class="demo-prop-group">
+							<app-space wrap gap="md">
+								<app-space-item><app-checkbox v-model:checked="useItemRootClass" label="底色（root-class）" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="useItemRootStyle" label="描边（root-style）" /></app-space-item>
+							</app-space>
+						</view>
 						<view class="demo-mt-md">
 							<app-button text="重置" size="small" @click="checked = false" />
 						</view>
@@ -15,7 +25,9 @@
 				<app-space-item>
 					<app-card title="单选组">
 						<app-radio-group v-model="selected" size="large" :disabled="disabled"
-							:direction="horizontal ? 'horizontal' : 'vertical'" @change="recordChange">
+							:direction="horizontal ? 'horizontal' : 'vertical'"
+							:root-class="useRootClass ? 'radio-demo-group-bg' : undefined"
+							:root-style="useRootStyle ? groupRootStyle : undefined" @change="recordChange">
 							<app-radio value="system" label="跟随系统" />
 							<app-radio :value="0" label="浅色" size="small" />
 							<app-radio value="dark" label="深色" size="default" />
@@ -26,6 +38,17 @@
 						</view>
 						<view class="demo-mt-md">
 							<app-checkbox v-model:checked="disabled" label="禁用整组" />
+						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">组容器样式</text>
+							<app-space wrap gap="md">
+								<app-space-item>
+									<app-checkbox v-model:checked="useRootClass" label="底色（root-class）" />
+								</app-space-item>
+								<app-space-item>
+									<app-checkbox v-model:checked="useRootStyle" label="描边（root-style）" />
+								</app-space-item>
+							</app-space>
 						</view>
 						<view class="demo-btn-row demo-mt-md">
 							<view class="demo-btn-cell">
@@ -123,6 +146,18 @@ const checked = ref(false)
 const selected = ref<RadioValue | null>('system')
 const disabled = ref(false)
 const horizontal = ref(false)
+const useRootClass = ref(false)
+const useRootStyle = ref(false)
+const useItemRootClass = ref(true)
+const useItemRootStyle = ref(true)
+const itemRootStyle = { borderWidth: '1px', borderStyle: 'solid', borderColor: 'var(--std-primary)' }
+const groupRootStyle = {
+	borderWidth: '1px',
+	borderStyle: 'solid',
+	borderColor: 'var(--std-fourth-color)',
+	paddingLeft: 'var(--std-gap-md)',
+	paddingRight: 'var(--std-gap-md)'
+}
 const changes = ref(0)
 const customIconChecked = ref(false)
 const delivery = ref<RadioValue | null>('pickup')
@@ -163,5 +198,12 @@ function recordChange() {
 
 .radio-demo-tag-disabled {
 	opacity: var(--std-active-opacity);
+}
+.radio-demo-group-bg {
+	background-color: var(--std-secondary-bg);
+}
+
+.radio-demo-item-bg {
+	background-color: var(--std-emphasis-bg);
 }
 </style>

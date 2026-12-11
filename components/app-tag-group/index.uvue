@@ -1,5 +1,5 @@
 <template>
-	<view class="app-tag-group" :class="{ 'app-tag-group-interactive': glassInteractive }">
+	<view class="app-tag-group" :class="[props.rootClass, { 'app-tag-group-interactive': glassInteractive }]" :style="resolvedRootStyle">
 		<app-space :justify="justify" wrap align="center">
 			<view v-for="option in uniqueOptions" :key="option.value" class="app-tag-group-item"
 				:class="{ 'app-tag-group-item-interactive': glassInteractive }">
@@ -12,6 +12,8 @@
 </template>
 
 <script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/components/style'
 import type { TagSize, TagVariant } from '@/components/app-tag/types'
 import AppTag from '@/components/app-tag/index.uvue'
 import AppSpace from '@/components/app-space/index.uvue'
@@ -21,7 +23,12 @@ import { STD_GLASS_TINT } from '@/utils/tokens-std'
 
 import type { TagValue, TagGroupValue, TagOption } from './types'
 
+defineOptions({ externalClasses: ['root-class'] })
+
 const props = withDefaults(defineProps<{
+	// 应用到包住整组选项的容器。
+	rootClass?: string
+	rootStyle?: StyleValue
 	options: TagOption[]
 	modelValue?: TagGroupValue
 	multiple?: boolean
@@ -46,6 +53,7 @@ const emit = defineEmits<{
 	(e: 'update:modelValue', value: TagGroupValue): void
 }>()
 
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 const glassInteractive = computed(() => resolveGlassOptions(props.glass).interactive)
 const tagGlass = computed<GlassOptions | undefined>(() => glassInteractive.value
 	? { ...props.glass, tintColor: STD_GLASS_TINT }

@@ -197,6 +197,12 @@
 			}
 		},
 		{
+			"path": "pages/component/load-more",
+			"style": {
+				"navigationBarTitleText": "app-load-more"
+			}
+		},
+		{
 			"path": "pages/component/refresh-scroll-menu",
 			"style": {
 				"navigationBarTitleText": "下拉刷新与加载更多"

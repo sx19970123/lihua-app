@@ -9,7 +9,10 @@
 						<app-input v-model="playText" :size="playSizeTyped" :shape="playShapeTyped" :clearable="playClearable"
 							:password="playPassword" :show-strength="playStrength" :show-count="playCount"
 							:maxlength="playCount ? 16 : undefined" :disabled="playDisabled" :readonly="playReadonly"
-							:placeholder="playPassword ? '请输入密码' : '请输入任意内容'">
+							:placeholder="playPassword ? '请输入密码' : '请输入任意内容'"
+							:root-class="useRootClass ? 'input-demo-custom-root' : undefined"
+							:root-style="useRootStyle ? customRootStyle : undefined"
+							:glass="glassSupported ? { enabled: usePreviewGlass } : undefined">
 							<template v-if="playPrepend" #prepend>
 								<app-icon name="search" class="input-demo-icon" />
 							</template>
@@ -41,6 +44,20 @@
 									<app-space-item><app-checkbox v-model:checked="playAppend" label="后缀标签" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playReadonly" label="只读" /></app-space-item>
+								</app-space>
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">外壳样式</text>
+								<app-space wrap gap="md">
+									<app-space-item>
+										<app-checkbox v-model:checked="useRootClass" label="调低不透明度（root-class）" />
+									</app-space-item>
+									<app-space-item>
+										<app-checkbox v-model:checked="useRootStyle" label="收窄输入框（root-style）" />
+									</app-space-item>
+									<app-space-item v-if="glassSupported">
+										<app-checkbox v-model:checked="usePreviewGlass" label="液态玻璃" />
+									</app-space-item>
 								</app-space>
 							</view>
 						</view>
@@ -129,6 +146,11 @@
 	import DemoHeader from './demo-header.uvue'
 
 	const GLASS_SCROLL_THRESHOLD = 20
+
+	const useRootClass = ref(false)
+	const useRootStyle = ref(false)
+	const usePreviewGlass = ref(false)
+	const customRootStyle = { width: '85%' }
 
 	const playText = ref<string>('')
 	const playSize = ref<string>('default')
@@ -232,5 +254,9 @@
 		top: 0;
 		left: 12px;
 		right: 12px;
+	}
+
+	.input-demo-custom-root {
+		opacity: 0.65;
 	}
 </style>

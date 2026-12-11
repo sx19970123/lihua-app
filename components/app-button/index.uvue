@@ -1,8 +1,9 @@
 <template>
 	<button-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :tint-color="displayedGlassTint"
-		:round="round" :block="block">
+		:round="round" :block="block" :root-class="props.rootClass" :root-style="props.rootStyle">
 		<view class="app-button"
-			:class="buttonClass(text !== '' || !!slots.default, icon !== '' || !!slots.icon)" :style="[buttonStyle, pillStyle(text !== '' || !!slots.default, icon !== '' || !!slots.icon)]">
+			:class="buttonClass(text !== '' || !!slots.default, icon !== '' || !!slots.icon)"
+			:style="[buttonStyle, pillStyle(text !== '' || !!slots.default, icon !== '' || !!slots.icon), plainRootStyle]">
 			<view v-if="gradientStyle !== ''" class="app-button-background" :class="round ? 'app-button-round' : ''"
 				:style="gradientStyle" />
 			<view v-else-if="fillStyle !== ''" class="app-button-background" :class="round ? 'app-button-round' : ''"
@@ -68,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
 	import { usePressFeedback } from '@/utils/components/press-feedback'
 	import AppIcon from '@/components/app-icon/index.uvue'
 	import { iconLeadingBlank } from '@/components/app-icon/index'
@@ -75,6 +77,7 @@
 	import { useThemeStore } from '@/stores/theme'
 	import { isTransparentTint, resolveColors, resolvePressedTint } from '@/utils/components/color'
 	import { resolveGlassForeground, resolveGlassOptions } from '@/utils/components/glass'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import {
 		STD_EMPHASIS, STD_EMPHASIS_DARK, STD_GLASS_TINT, STD_RADIUS_MD,
 		STD_PRIMARY, STD_PRIMARY_DARK, STD_LEADING_SM, STD_LEADING_BASE, STD_LEADING_LG, STD_TEXT_SM, STD_TEXT_BASE, STD_TEXT_LG,
@@ -110,7 +113,13 @@
 		link: { variant: 'link', color: 'primary' }
 	}
 
-	const props = withDefaults(defineProps<ButtonProps>(), {
+	defineOptions({ externalClasses: ['root-class'] })
+
+	// iOS 增量编译可能沿用导入的 ButtonProps，新增的样式属性在组件内显式声明。
+	const props = withDefaults(defineProps<ButtonProps & {
+		rootClass?: string
+		rootStyle?: StyleValue
+	}>(), {
 		text: '', type: 'primary', size: 'default', round: false, opticalAlignment: true,
 		block: false, icon: '', loading: false, disabled: false, formType: '', openType: '', phoneNumberNoQuotaToast: true
 	})
@@ -235,7 +244,8 @@
 		props.round ? 'app-button-round' : '',
 		!hasLabel && hasIcon ? 'app-button-icon-only app-button-icon-' + props.size : '',
 		contentPressable.value && !pressSuppressed.value ? 'app-button-content-pressable' : '',
-		pressSuppressed.value ? 'app-button-press-suppressed' : ''
+		pressSuppressed.value ? 'app-button-press-suppressed' : '',
+		resolvedGlass.value.enabled ? '' : props.rootClass ?? ''
 	]
 	const fillStyle = computed(() => {
 		const colors = palette.value
@@ -260,6 +270,7 @@
 		const background = rule.value.fill === 'tint' ? colors?.tintBgHover : colors?.press
 		return prefix + (background ?? 'var(--std-secondary-active-bg)')
 	})
+	const plainRootStyle = computed(() => resolvedGlass.value.enabled ? undefined : normalizeStyleObject(props.rootStyle))
 	const buttonStyle = computed(() => {
 		let border = 'transparent'
 		if (!resolvedGlass.value.enabled && outlined.value) {

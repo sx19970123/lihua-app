@@ -1,6 +1,6 @@
 <template>
 	<!-- 面板+筛选框+树整体封装：外部只传数据与开关（filterable 控制搜索框显隐） -->
-	<view class="app-tree-panel">
+	<view class="app-tree-panel" :class="props.rootClass" :style="resolvedRootStyle">
 		<view v-if="filterable" class="app-tree-search">
 			<app-input shape="round" :size="searchSize" :height="searchHeight"
 				:placeholder="searchPlaceholder ?? '请输入关键词'" clearable v-model="keyword" />
@@ -39,6 +39,8 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import AppDivider from '@/components/app-divider/app-divider.uvue'
 	import { usePressFeedback } from '@/utils/components/press-feedback'
 	import { STD_ROW_RIPPLE_COLOR, STD_ROW_RIPPLE_COLOR_DARK, STD_RADIUS_MD } from '@/utils/tokens-std'
@@ -54,7 +56,12 @@
 	import type { TreeState } from './tree-context'
 	import type { TreeItem } from './types'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = defineProps<{
+		// 两个样式属性作用于包含筛选框和节点滚动区的整块面板。
+		rootClass?: string
+		rootStyle?: StyleValue
 		data: TreeItem[]
 		// 默认展开全部节点
 		defaultExpandAll?: boolean
@@ -74,6 +81,7 @@
 		// 滚动区最大高度（px，缺省 210；可由外部按视口计算传入）
 		maxHeight?: number
 	}>()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const emit = defineEmits<{
 		(e: 'update:current', key: string): void

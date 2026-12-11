@@ -10,8 +10,11 @@
 							<demo-rainbow-backdrop v-if="glassInteractive" />
 							<view class="space-preview-content">
 								<app-space class="app-glass-overflow space-preview-layout" :direction="previewDirection"
-									:gap="previewGap" :justify="previewJustify" :align="previewAlign" :wrap="wrap">
-									<app-space-item v-for="tag in previewTags" :key="tag">
+									:root-class="groupOutline ? 'space-demo-outline' : undefined"
+									:root-style="groupNarrow ? narrowStyle : undefined" :gap="previewGap" :justify="previewJustify" :align="previewAlign" :wrap="wrap">
+									<app-space-item v-for="(tag, index) in previewTags" :key="tag"
+										:root-class="index === 0 && itemOutline ? 'space-demo-outline' : undefined"
+										:root-style="index === 0 && itemPadded ? paddedStyle : undefined">
 										<app-tag :text="tag" round :glass="{ enabled: glassInteractive, interactive: glassInteractive }" />
 									</app-space-item>
 								</app-space>
@@ -48,6 +51,20 @@
 							</view>
 							<view v-if="direction === 'horizontal'" class="demo-prop-group">
 								<app-checkbox v-model:checked="wrap" label="允许横排换行（wrap）" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">整组外壳</text>
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="groupOutline" label="描边（root-class）" /></app-space-item>
+										<app-space-item><app-checkbox v-model:checked="groupNarrow" label="整组宽度 60%（root-style）" /></app-space-item>
+								</app-space>
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">第一项外壳</text>
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="itemOutline" label="描边（root-class）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="itemPadded" label="增加内距（root-style）" /></app-space-item>
+								</app-space>
 							</view>
 							<view v-if="glassAvailable" class="demo-prop-group">
 								<app-checkbox v-model:checked="glassMode" label="液态玻璃 Q 弹与溢出预留空间" />
@@ -115,6 +132,12 @@
 	const justify = ref<string>('start')
 	const align = ref<string>('center')
 	const wrap = ref<boolean>(true)
+	const groupOutline = ref(true)
+	const groupNarrow = ref(false)
+	const itemOutline = ref(false)
+	const itemPadded = ref(false)
+	const narrowStyle = { width: '60%' }
+	const paddedStyle = { padding: 'var(--std-gap-sm)' }
 	const itemCount = ref<number>(4)
 	const glassAvailable = supportsGlass()
 	const glassMode = ref<boolean>(false)
@@ -150,6 +173,10 @@
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 
+	.space-demo-outline {
+		border: 1px solid var(--std-primary);
+	}
+
 	.space-preview {
 		position: relative;
 		overflow: visible;
@@ -168,10 +195,12 @@
 		position: relative;
 		z-index: 1;
 		flex: 1;
+		flex-direction: column;
+		align-items: flex-start;
 	}
 
 	.space-preview-layout {
-		flex: 1;
+		flex-grow: 1;
 	}
 
 	.space-example-box {

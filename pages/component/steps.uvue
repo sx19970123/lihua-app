@@ -13,11 +13,18 @@
 							:class="idx === current ? 'app-c-primary' : 'app-c-tertiary'">{{ pane.short }}</text>
 					</view>
 				</view>
+				<view class="demo-prop-group">
+					<app-space wrap gap="md">
+						<app-space-item><app-checkbox v-model:checked="dimViewport" label="降低窗口不透明度（root-class）" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="narrowViewport" label="窗口宽度 70%（root-style）" /></app-space-item>
+					</app-space>
+				</view>
 			</app-card>
 		</view>
 
 		<view class="demo-section">
-			<app-steps class="steps-stage" :current="current" :count="panes.length">
+			<app-steps class="steps-stage" :current="current" :count="panes.length"
+				:root-class="dimViewport ? 'steps-demo-dim' : undefined" :root-style="narrowViewport ? narrowStyle : undefined">
 				<view class="steps-pane" :style="paneStyle">
 					<app-card title="1. 基本信息" extra="状态自动保留">
 						<text class="demo-prop-label">项目名称</text>
@@ -66,6 +73,8 @@
 	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import AppCheckboxGroup from '@/components/app-checkbox-group/app-checkbox-group.uvue'
 	import AppInput from '@/components/app-input/app-input.uvue'
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
 	import AppSteps from '@/components/app-steps/app-steps.uvue'
 	import AppTag from '@/components/app-tag/index.uvue'
 	import DemoHeader from './demo-header.uvue'
@@ -75,6 +84,9 @@
 		{ key: 'mods', short: '选择特性' },
 		{ key: 'confirm', short: '确认提交' }
 	]
+	const dimViewport = ref(false)
+	const narrowViewport = ref(false)
+	const narrowStyle = { width: '70%' }
 	const current = ref<number>(0)
 	const projectName = ref<string>('Lihua App')
 	const modules = ref<string[]>(['glass', 'dark'])
@@ -134,6 +146,10 @@
 
 	.steps-dot-label {
 		margin-top: var(--std-gap-xs);
+	}
+
+	.steps-demo-dim {
+		opacity: 0.55;
 	}
 
 	.steps-stage {

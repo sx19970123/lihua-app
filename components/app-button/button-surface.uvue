@@ -1,6 +1,6 @@
 <template>
 	<!-- #ifdef APP-IOS -->
-	<glass-effect-view v-if="active" class="app-button-surface" :class="shapeClass"
+	<glass-effect-view v-if="active" class="app-button-surface" :class="[shapeClass, props.rootClass]" :style="resolvedRootStyle"
 		glass-style="regular" :interactive="interactive" :tint-color="tintColor">
 		<slot />
 	</glass-effect-view>
@@ -13,7 +13,11 @@
 
 <script setup lang="ts">
 	// 第 3 级平台分叉：仅 iOS 渲染原生玻璃表面。
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import { STD_GLASS_TINT } from '@/utils/tokens-std'
+
+	defineOptions({ externalClasses: ['root-class'] })
 
 	const props = withDefaults(defineProps<{
 		active: boolean
@@ -21,8 +25,11 @@
 		tintColor?: string
 		round: boolean
 		block: boolean
+		rootClass?: string
+		rootStyle?: StyleValue
 	}>(), { tintColor: STD_GLASS_TINT })
 
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const shapeClass = computed(() =>
 		(props.round ? 'app-button-surface-round' : '') + (props.block ? ' app-button-surface-block' : '')
 	)

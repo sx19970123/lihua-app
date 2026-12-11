@@ -4,9 +4,18 @@
 		<view class="demo-section">
 			<app-space direction="vertical" align="stretch" gap="lg">
 				<app-space-item>
+					<app-card title="滚动与换行示例的窗口样式">
+						<app-space wrap gap="md">
+							<app-space-item><app-checkbox v-model:checked="tintWindow" label="窗口底色（root-class）" /></app-space-item>
+							<app-space-item><app-checkbox v-model:checked="narrowWindow" label="窗口宽度 60%（root-style）" /></app-space-item>
+						</app-space>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
 					<app-card title="循环滚动">
 						<view class="text-demo-window">
-							<app-text text="横向滚动时可以读完整段文字，下一轮会从右侧接上。" overflow="marquee" :active="active" />
+							<app-text text="横向滚动时可以读完整段文字，下一轮会从右侧接上。" overflow="marquee" :active="active"
+								:root-class="tintWindow ? 'text-demo-tint' : undefined" :root-style="narrowWindow ? narrowStyle : undefined" />
 						</view>
 						<view class="demo-mt-md">
 							<app-button :text="active ? '停止滚动' : '开始滚动'" size="small" @click="toggle" />
@@ -21,7 +30,8 @@
 				<app-space-item>
 					<app-card title="正常换行">
 						<view class="text-demo-window">
-							<app-text text="当内容需要完整静态呈现时，文本按容器宽度自然换行。" />
+							<app-text text="当内容需要完整静态呈现时，文本按容器宽度自然换行。"
+								:root-class="tintWindow ? 'text-demo-tint' : undefined" :root-style="narrowWindow ? narrowStyle : undefined" />
 						</view>
 					</app-card>
 				</app-space-item>
@@ -35,9 +45,13 @@
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import AppText from '@/components/app-text/index.uvue'
 	import DemoHeader from './demo-header.uvue'
 
+	const tintWindow = ref(false)
+	const narrowWindow = ref(false)
+	const narrowStyle = { width: '60%' }
 	const active = ref(true)
 
 	/** 切换循环滚动状态。 */
@@ -48,5 +62,6 @@
 
 <style lang="scss" scoped>
 	@import './demo-common.scss';
+	.text-demo-tint { background-color: var(--std-secondary-bg); }
 	.text-demo-window { width: 160px; }
 </style>

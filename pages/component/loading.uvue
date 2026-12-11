@@ -7,7 +7,8 @@
 				<app-space-item>
 					<app-card title="交互预览" :extra="paused ? '已暂停' : '旋转中'">
 						<view class="demo-stage loading-preview-stage" :class="colorKey === 'white' ? 'loading-preview-dark' : ''">
-							<app-loading :size="sizeNum" :primary="colorKey === 'primary'" :color="customColor" :paused="paused" />
+							<app-loading :size="sizeNum" :primary="colorKey === 'primary'" :color="customColor" :paused="paused"
+								:root-class="outlineSpinner ? 'loading-demo-outline' : undefined" :root-style="dimSpinner ? dimStyle : undefined" />
 							<text class="app-t-sm demo-mt-sm"
 								:class="colorKey === 'white' ? 'loading-text-inverse' : 'app-c-secondary'">size = {{ sizeNum }}px · {{ colorLabel }}</text>
 						</view>
@@ -20,6 +21,12 @@
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">指示色（primary / color）</text>
 								<app-tag-group v-model="colorKey" :options="colorOptions" size="small" round />
+							</view>
+							<view class="demo-prop-group">
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="outlineSpinner" label="外壳描边（root-class）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="dimSpinner" label="降低不透明度（root-style）" /></app-space-item>
+								</app-space>
 							</view>
 							<view class="demo-prop-group">
 								<app-checkbox v-model:checked="paused" label="暂停旋转（paused，常驻隐藏时应开启）" />
@@ -102,6 +109,10 @@
 	import type { TagGroupValue } from '@/components/app-tag-group/types'
 	import DemoHeader from './demo-header.uvue'
 
+	const outlineSpinner = ref(false)
+	const dimSpinner = ref(false)
+	const dimStyle = { opacity: 0.45 }
+
 	const sizeStr = ref<string>('24')
 	const sizeOptions = [
 		{ label: '16', value: '16' },
@@ -137,6 +148,10 @@
 	@import '@/styles/demo.scss';
 	@import '@/styles/typography.scss';
 	@import './demo-common.scss';
+
+	.loading-demo-outline {
+		border: 1px solid var(--std-primary);
+	}
 
 	.loading-preview-stage {
 		height: 112px;

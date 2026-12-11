@@ -1,6 +1,7 @@
 <template>
 	<!-- #ifdef APP-IOS -->
-	<glass-effect-view v-if="active" class="app-input-surface" :class="{ 'app-input-surface-round': round }"
+	<glass-effect-view v-if="active" class="app-input-surface" :class="[props.rootClass, { 'app-input-surface-round': round }]"
+		:style="resolvedRootStyle"
 		glass-style="regular" :interactive="interactive" :tint-color="tintColor">
 		<slot />
 	</glass-effect-view>
@@ -12,12 +13,20 @@
 </template>
 
 <script setup lang="ts">
-	defineProps<{
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
 		active: boolean
 		round: boolean
 		interactive: boolean
 		tintColor: string
+		rootClass?: string
+		rootStyle?: StyleValue
 	}>()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 </script>
 
 <style>

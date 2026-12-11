@@ -8,6 +8,10 @@
 					<text class="demo-prop-label">高度比例（height）</text>
 					<app-segmented v-model="sheetHeightStr" :options="heightOptions" size="small" />
 				</view>
+				<view class="demo-prop-group">
+					<app-checkbox v-model:checked="shadowPanel" label="面板顶部投影（root-class）" />
+					<app-checkbox v-model:checked="dimPanel" label="面板半透明（root-style）" />
+				</view>
 				<view v-if="sheetGlassSupported" class="demo-prop-group">
 					<app-checkbox v-model:checked="sheetDemoGlassEnabled" label="启用液态玻璃（glass）" />
 				</view>
@@ -19,6 +23,8 @@
 		</view>
 
 		<app-sheet v-model:visible="sheetDemoGlassVisible" title="基础抽屉"
+			:root-class="shadowPanel ? 'sheet-demo-panel-shadow' : undefined"
+			:root-style="dimPanel ? { opacity: 0.72 } : undefined"
 			:glass="{ enabled: sheetDemoGlassEnabled }" :height="sheetHeightNum" body-at-top :body-scrollable="false">
 			<view class="sheet-demo-auto">
 				<text class="demo-body-text">当前高度比例为 {{ sheetHeightStr }}。从标题栏或正文上提，松手观察阻尼回弹。</text>
@@ -313,6 +319,8 @@
 
 	const sheetGlassSupported = supportsGlass()
 	const sheetDemoGlassEnabled = ref(sheetGlassSupported)
+	const shadowPanel = ref(false)
+	const dimPanel = ref(false)
 	const sheetDemoGlassVisible = ref(false)
 	const sheetHeightStr = ref<string>('0.62')
 	const heightOptions = [
@@ -478,6 +486,10 @@
 
 	.sheet-demo-field {
 		padding: var(--std-gap-md) var(--std-page-margin-x);
+	}
+
+	.sheet-demo-panel-shadow {
+		box-shadow: 0 -6px 14px rgba(45, 105, 220, 0.65);
 	}
 
 	.sheet-demo-auto {

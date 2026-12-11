@@ -1,5 +1,5 @@
 <template>
-	<view class="app-space app-glass-overflow">
+	<view class="app-space app-glass-overflow" :class="props.rootClass" :style="resolvedRootStyle">
 		<view class="app-space-layout app-glass-overflow" :class="layoutClasses" :style="layoutMargins">
 			<slot />
 		</view>
@@ -7,10 +7,17 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import { SPACE_ITEM_MARGINS_KEY } from './space-context'
 	import type { SpaceItemMargins } from './space-context'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = withDefaults(defineProps<{
+		// 应用到整组外壳，内层布局负责对齐和间距补偿。
+		rootClass?: string
+		rootStyle?: StyleValue
 		direction?: 'horizontal' | 'vertical'
 		// 间距由 app-space-item 的外边距实现。直接插入的元素参与 Flex 排列，但不会自动获得间距。
 		gap?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'
@@ -24,6 +31,8 @@
 		justify: 'start',
 		wrap: false
 	})
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const layoutClasses = computed(() => [
 		'app-space-' + props.direction,

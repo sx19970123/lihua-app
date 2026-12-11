@@ -10,7 +10,10 @@
 							<app-button :text="playIconOnly ? '' : '交互预览按钮'" :variant="playVariantTyped" :color="playColorStr"
 								:size="playSizeTyped" :round="playRound" :block="playBlock" :loading="playLoading"
 								:disabled="playDisabled" :icon="playWithIcon || playIconOnly ? 'star' : ''"
-								:aria-label="playIconOnly ? '收藏' : undefined" @click="playClicks++" />
+								:aria-label="playIconOnly ? '收藏' : undefined"
+								:root-class="useRootClass ? 'button-demo-custom-root' : undefined"
+								:root-style="useRootStyle ? customRootStyle : undefined"
+								:glass="glassAvailable ? { enabled: usePreviewGlass } : undefined" @click="playClicks++" />
 						</view>
 
 						<view class="demo-status-bar">
@@ -38,6 +41,20 @@
 									<app-space-item><app-checkbox v-model:checked="playIconOnly" label="纯图标" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playLoading" label="加载中" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用" /></app-space-item>
+								</app-space>
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">外壳样式</text>
+								<app-space wrap gap="md">
+									<app-space-item>
+										<app-checkbox v-model:checked="useRootClass" label="调低不透明度（root-class）" />
+									</app-space-item>
+									<app-space-item>
+										<app-checkbox v-model:checked="useRootStyle" label="增加上下内距（root-style）" />
+									</app-space-item>
+									<app-space-item v-if="glassAvailable">
+										<app-checkbox v-model:checked="usePreviewGlass" label="液态玻璃" />
+									</app-space-item>
 								</app-space>
 							</view>
 						</view>
@@ -206,6 +223,11 @@
 	import DemoHeader from './demo-header.uvue'
 	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 
+	const useRootClass = ref(false)
+	const useRootStyle = ref(false)
+	const usePreviewGlass = ref(false)
+	const customRootStyle = { paddingTop: '18px', paddingBottom: '18px' }
+
 	const playVariant = ref<TagGroupValue>('solid')
 	const playColor = ref<TagGroupValue>('primary')
 	const playSize = ref<string>('default')
@@ -318,5 +340,9 @@
 		z-index: 1;
 		padding: var(--std-gap-lg);
 		overflow: visible;
+	}
+
+	.button-demo-custom-root {
+		opacity: 0.65;
 	}
 </style>

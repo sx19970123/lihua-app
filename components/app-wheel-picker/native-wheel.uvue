@@ -1,13 +1,15 @@
 <template>
-	<view :id="viewId" class="app-wheel-native" :style="viewportStyle" />
+	<view :id="viewId" class="app-wheel-native" :class="props.rootClass" :style="[viewportStyle, resolvedRootStyle]" />
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
 	// iOS：通过原生宿主挂载系统滚轮，选中项由 UIKit 回调。
 	import { isBuiltinIcon, resolveIcon } from '@/components/app-icon/index'
 	import type { IconName } from '@/components/app-icon/types'
 	import { useThemeStore } from '@/stores/theme'
 	import { darkPalette, lightPalette } from '@/utils/components/color'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import { STD_EMPHASIS, STD_EMPHASIS_DARK, STD_RADIUS_MD } from '@/utils/tokens-std'
 	import { attachWheel, detachWheel, selectWheel, updateWheel } from '@/uni_modules/lihua-wheel'
 	import type { WheelColors } from '@/uni_modules/lihua-wheel/utssdk/interface.uts'
@@ -16,7 +18,11 @@
 	import { stableList } from './stable-list'
 	import { nextWheelId } from './wheel-id'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = defineProps<{
+		rootClass?: string
+		rootStyle?: StyleValue
 		/** 本次挂载对应的回调来源。 */
 		generation: number
 		/** 当前列的选项。 */
@@ -47,6 +53,7 @@
 	const generation = props.generation
 	const viewId = nextWheelId()
 	const viewportStyle = computed(() => 'height:' + props.metrics.rowHeight * props.rows + 'px;')
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const capsuleRadius = computed(() => props.indicatorCapsule ? 0 : STD_RADIUS_MD)
 	const labels = stableList(() => props.options.map(item => item.label))
 	const icons = stableList(() => props.options.map(item => nativeGlyph(item.icon)))

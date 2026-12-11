@@ -1,12 +1,17 @@
 <template>
 	<view ref="boxEl" class="app-resize-transition" :class="animCls" :style="carrierStyle">
 		<view ref="contentEl" class="app-resize-transition-content">
-			<slot />
+			<view class="app-resize-transition-body" :class="props.rootClass" :style="resolvedRootStyle">
+				<slot />
+			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
+
 	// 高度过渡：包住一段内容，内容高度变化时外层盒子的高度平滑跟过去，带它的卡片随之伸缩。
 	// 供其他组件内部使用，也可直接放进页面；内容按自然高度排布（不靠 flex 填满父级剩余高度），伸出内容盒的浮层会被裁切。
 	// 孤立的一次高度变化走补间，时长按落差定（24×√落差，钳在 140~360ms，见 resize-transition-motion.ts）；
@@ -27,12 +32,18 @@
 	// #endif
 	import { createResizeTransitionContext, RESIZE_TRANSITION_NOTIFY } from './resize-transition-context'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = defineProps<{
+		rootClass?: string
+		rootStyle?: StyleValue
 		// 由 JS 驱动高度，让外层可以在同一帧跟随。
 		syncFrames?: boolean
 		// 外部内容状态变化时触发重量，供没有尺寸监听的平台使用。
 		refreshKey?: string | number | boolean
 	}>()
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const emit = defineEmits<{
 		// 内容高度有了新目标（px）与这次变化的过渡时长（ms，直接落位为 0）
@@ -101,7 +112,8 @@
 	}
 
 	/* 内容层：恒取自然高度，不随外层盒子压缩 */
-	.app-resize-transition-content {
+	.app-resize-transition-content,
+	.app-resize-transition-body {
 		flex-direction: column;
 		flex-shrink: 0;
 	}

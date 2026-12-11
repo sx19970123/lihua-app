@@ -8,7 +8,9 @@
 					<app-card title="交互预览" :extra="playChecked ? '已选中' : '未选中'">
 						<view class="demo-stage demo-stage-left">
 							<app-checkbox v-model:checked="playChecked" :size="playSizeTyped" :disabled="playDisabled"
-								:label="playShowLabel ? '已阅读并同意用户协议与隐私政策' : ''" />
+								:label="playShowLabel ? '已阅读并同意用户协议与隐私政策' : ''"
+								:root-class="useItemRootClass ? 'checkbox-demo-item-bg' : undefined"
+								:root-style="useItemRootStyle ? itemRootStyle : undefined" />
 						</view>
 
 						<view class="demo-status-bar">
@@ -26,6 +28,12 @@
 								<app-space wrap gap="md">
 									<app-space-item><app-checkbox v-model:checked="playShowLabel" label="显示文案（label）" /></app-space-item>
 									<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用（disabled）" /></app-space-item>
+								</app-space>
+							</view>
+							<view class="demo-prop-group">
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="useItemRootClass" label="底色（root-class）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="useItemRootStyle" label="描边（root-style）" /></app-space-item>
 								</app-space>
 							</view>
 						</view>
@@ -83,7 +91,9 @@
 
 						<view class="demo-mt-md">
 							<app-checkbox-group v-model="groupValues" :size="groupSizeTyped"
-								:direction="horizontal ? 'horizontal' : 'vertical'" :disabled="groupDisabled" :readonly="groupReadonly">
+								:direction="horizontal ? 'horizontal' : 'vertical'" :disabled="groupDisabled" :readonly="groupReadonly"
+								:root-class="useRootClass ? 'checkbox-demo-group-bg' : undefined"
+								:root-style="useRootStyle ? groupRootStyle : undefined">
 								<app-checkbox value="react" label="Vue / uni-app x" />
 								<app-checkbox value="ios" label="iOS 原生玻璃" />
 								<app-checkbox value="android" label="Android 蒸汽引擎" />
@@ -91,6 +101,17 @@
 							</app-checkbox-group>
 						</view>
 
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">组容器样式</text>
+							<app-space wrap gap="md">
+								<app-space-item>
+									<app-checkbox v-model:checked="useRootClass" label="底色（root-class）" />
+								</app-space-item>
+								<app-space-item>
+									<app-checkbox v-model:checked="useRootStyle" label="描边（root-style）" />
+								</app-space-item>
+							</app-space>
+						</view>
 						<view class="demo-btn-row demo-mt-md">
 							<view class="demo-btn-cell">
 								<app-button text="全选可用项" size="small" variant="filled" block @click="selectAll" />
@@ -186,6 +207,18 @@
 	const groupSize = ref<string>('default')
 	const groupSizeTyped = computed<CheckboxSize>(() => groupSize.value as CheckboxSize)
 	const horizontal = ref(false)
+	const useRootClass = ref(false)
+	const useRootStyle = ref(false)
+	const useItemRootClass = ref(true)
+	const useItemRootStyle = ref(true)
+	const itemRootStyle = { borderWidth: '1px', borderStyle: 'solid', borderColor: 'var(--std-primary)' }
+	const groupRootStyle = {
+		borderWidth: '1px',
+		borderStyle: 'solid',
+		borderColor: 'var(--std-fourth-color)',
+		paddingLeft: 'var(--std-gap-md)',
+		paddingRight: 'var(--std-gap-md)'
+	}
 	const groupDisabled = ref(false)
 	const groupReadonly = ref(false)
 
@@ -238,4 +271,11 @@
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 
+	.checkbox-demo-group-bg {
+		background-color: var(--std-secondary-bg);
+	}
+
+	.checkbox-demo-item-bg {
+		background-color: var(--std-emphasis-bg);
+	}
 </style>

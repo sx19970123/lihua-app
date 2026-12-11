@@ -1,14 +1,17 @@
 <template>
 	<!-- #ifdef WEB -->
-	<view class="app-wheel-builtin" :style="viewportStyle" @touchstart="onTouchStart" @touchend="onTouchEnd"
+	<view class="app-wheel-builtin" :class="props.rootClass" :style="[viewportStyle, resolvedRootStyle]"
+		@touchstart="onTouchStart" @touchend="onTouchEnd"
 		@touchmove="onTouchMove" @touchcancel="onTouchCancel" @mousedown.capture="onMouseInput" @wheel.capture="onMouseInput">
 	<!-- #endif -->
 	<!-- #ifdef APP-ANDROID -->
-	<view ref="wheelHost" class="app-wheel-builtin" :style="viewportStyle" @touchstart="onTouchStart" @touchend="onTouchEnd"
+	<view ref="wheelHost" class="app-wheel-builtin" :class="props.rootClass" :style="[viewportStyle, resolvedRootStyle]"
+		@touchstart="onTouchStart" @touchend="onTouchEnd"
 		@touchmove="onTouchMove" @touchcancel="onTouchCancel">
 	<!-- #endif -->
 	<!-- #ifndef WEB || APP-ANDROID -->
-	<view class="app-wheel-builtin" :style="viewportStyle" @touchstart="onTouchStart" @touchend="onTouchEnd"
+	<view class="app-wheel-builtin" :class="props.rootClass" :style="[viewportStyle, resolvedRootStyle]"
+		@touchstart="onTouchStart" @touchend="onTouchEnd"
 		@touchmove="onTouchMove" @touchcancel="onTouchCancel">
 	<!-- #endif -->
 		<view v-if="highlight" class="app-wheel-builtin-highlight app-wheel-builtin-highlight-fill" :class="rounded"
@@ -52,11 +55,13 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
 	import AppIcon from '@/components/app-icon/index.uvue'
 	// #ifdef MP-WEIXIN
 	import { selectableIndex } from './selection'
 	// #endif
 	import { haptic } from '@/utils/haptic'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	// #ifdef APP-ANDROID
 	import { stopPickerFlingHandoff } from '@/uni_modules/lihua-picker-fling'
 	// #endif
@@ -64,7 +69,11 @@
 	import type { WheelMetrics } from './size'
 	import type { WheelOption } from './types'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = defineProps<{
+		rootClass?: string
+		rootStyle?: StyleValue
 		/** 本次挂载对应的回调来源。 */
 		generation: number
 		/** 自上而下排列的选项。 */
@@ -98,6 +107,7 @@
 	const extent = computed(() => props.metrics.rowHeight)
 	const height = computed(() => extent.value * props.rows)
 	const viewportStyle = computed(() => 'height:' + height.value + 'px;')
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const itemStyle = computed(() => 'height:' + extent.value + 'px;')
 	const indicatorStyle = computed(() => itemStyle.value + 'background-color:transparent;border-color:transparent;opacity:0;')
 	const mask = useWheelMask()

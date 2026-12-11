@@ -39,6 +39,36 @@
 		</view>
 
 		<view class="demo-section-head">
+			<text class="demo-section-title">自定义外壳样式</text>
+		</view>
+
+		<app-space direction="vertical" align="stretch" gap="md">
+			<app-space-item>
+				<app-space wrap gap="lg" align="center">
+					<app-space-item>
+						<app-checkbox v-model:checked="useCustomRadius" label="圆角（root-class）" />
+					</app-space-item>
+					<app-space-item>
+						<app-checkbox v-model:checked="useCustomBorder" label="描边（root-style）" />
+					</app-space-item>
+					<app-space-item v-if="glassSupported">
+						<app-checkbox v-model:checked="useCustomGlass" label="液态玻璃（glass）" />
+					</app-space-item>
+				</app-space>
+			</app-space-item>
+			<app-space-item>
+				<view class="card-preview-wrap" :class="glassSupported ? 'card-glass-stage' : ''">
+					<demo-rainbow-backdrop v-if="glassSupported" />
+					<app-card title="外壳样式预览" :root-class="useCustomRadius ? 'card-demo-custom-radius' : undefined"
+						:root-style="useCustomBorder ? customBorderStyle : undefined"
+						:glass="glassSupported ? { enabled: useCustomGlass } : undefined">
+						<text class="demo-body-text">圆角来自页面样式类，描边通过内联样式对象设置。</text>
+					</app-card>
+				</view>
+			</app-space-item>
+		</app-space>
+
+		<view class="demo-section-head">
 			<text class="demo-section-title">典型形态</text>
 		</view>
 
@@ -116,6 +146,7 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
@@ -137,6 +168,14 @@
 	const enableGlass = ref<boolean>(false)
 	const previewClickCount = ref<number>(0)
 	const slotClickCount = ref<number>(0)
+	const useCustomRadius = ref(true)
+	const useCustomBorder = ref(true)
+	const useCustomGlass = ref(false)
+	const customBorderStyle: StyleValue = {
+		borderWidth: '1px',
+		borderStyle: 'solid',
+		borderColor: 'var(--std-primary)'
+	}
 
 	const onPreviewClick = () => {
 		if (enableHover.value) previewClickCount.value++
@@ -162,6 +201,10 @@
 	@import '@/styles/demo.scss';
 	@import '@/styles/typography.scss';
 	@import './demo-common.scss';
+
+	.card-demo-custom-radius {
+		border-radius: var(--std-radius-md) !important;
+	}
 
 	.card-preview-wrap {
 		position: relative;

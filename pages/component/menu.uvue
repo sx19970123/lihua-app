@@ -59,6 +59,7 @@
 				{ name: 'app-card', label: '卡片', icon: 'image', url: '/pages/component/card' },
 				{ name: 'app-resize-transition', label: '高度过渡', icon: 'chevron-down', url: '/pages/component/resize-transition' },
 				{ name: 'app-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading' },
+				{ name: 'app-load-more', label: '加载更多', icon: 'refresh', url: '/pages/component/load-more' },
 				{ name: 'app-refresh-scroll', label: '下拉刷新与加载更多', icon: 'refresh', url: '/pages/component/refresh-scroll-menu' }
 			]
 		},
@@ -86,7 +87,6 @@
 			title: '列表',
 			items: [
 				{ name: 'app-list', label: '列表容器', icon: 'list', url: '/pages/component/list' },
-				{ name: 'app-list-item', label: '列表行', icon: 'list', url: '/pages/component/list' },
 				{ name: 'app-swipe-action', label: '侧滑操作', icon: 'chevron-right', url: '/pages/component/swipe-action' }
 			]
 		},

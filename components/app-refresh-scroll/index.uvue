@@ -1,5 +1,6 @@
 <template>
-	<scroll-view ref="scrollElement" class="app-refresh-scroll" direction="vertical" :bounces="bounces"
+	<scroll-view ref="scrollElement" class="app-refresh-scroll" :class="props.rootClass" :style="resolvedRootStyle"
+		direction="vertical" :bounces="bounces"
 		:refresher-enabled="loadState !== 'loading'" refresher-default-style="none"
 		:refresher-threshold="threshold" :refresher-triggered="refreshing"
 		:lower-threshold="lowerThreshold" @refresherpulling="onPulling"
@@ -37,6 +38,9 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/components/style'
+
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import AppLoadMore from '@/components/app-load-more/index.uvue'
 	import type { LoadMoreStatus } from '@/components/app-load-more/types'
@@ -46,7 +50,11 @@
 	type RefreshPhase = 'pulling' | 'ready' | 'loading' | 'result'
 	type RefreshResult = 'success' | 'error'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = withDefaults(defineProps<{
+		rootClass?: string
+		rootStyle?: StyleValue
 		refresh: () => Promise<void>
 		loadMore?: () => Promise<void>
 		hasMore?: boolean
@@ -63,6 +71,8 @@
 		safeAreaBottom: false,
 		bounces: true
 	})
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const emit = defineEmits<{
 		(e: 'bottom-change', atBottom: boolean): void

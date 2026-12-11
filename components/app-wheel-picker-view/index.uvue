@@ -1,5 +1,5 @@
 <template>
-	<view class="wheel-picker-view" :style="viewportStyle">
+	<view class="wheel-picker-view" :class="props.rootClass" :style="[viewportStyle, resolvedRootStyle]">
 		<!-- #ifdef APP-IOS || APP-ANDROID -->
 		<view v-for="column in columnCount" :key="column" class="wheel-picker-view-column"
 			:class="dimmedColumns.includes(column - 1) ? 'wheel-column-replacing' : 'wheel-column-visible'">
@@ -25,15 +25,22 @@
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import AppWheelPicker from '@/components/app-wheel-picker/index.uvue'
 	import { wheelRows } from '@/components/app-wheel-picker/size'
+	import { normalizeStyleObject } from '@/utils/components/style'
 	import type { WheelValue } from '@/components/app-wheel-picker/types'
 	import type { WheelPickerLoadChildren, WheelPickerNode } from './types'
 
 	type Column = { status: 'ready' | 'loading' | 'error'; options: WheelPickerNode[]; value?: WheelValue }
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = withDefaults(defineProps<{
+		/** 应用到包住所有列的容器。行高和可见行数由专用属性设置。 */
+		rootClass?: string
+		rootStyle?: StyleValue
 		/** 从左到右的选中值。 */
 		modelValue?: WheelValue[]
 		/** 第一列选项及已知的下级数据。 */
@@ -52,6 +59,7 @@
 	const extent = computed(() => Number.isFinite(props.itemSize) ? Math.max(24, props.itemSize) : 44)
 	const rows = computed(() => wheelRows(props.visibleCount))
 	const viewportStyle = computed(() => 'height:' + extent.value * rows.value + 'px;')
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const columns = shallowRef<Column[]>([])
 	let revision = 0
 

@@ -2,7 +2,7 @@
 	<!-- #ifdef APP-IOS -->
 	<native-wheel :key="generation" :generation="generation" :options="options"
 		:index="selected" :placement="placement" :metrics="metrics" :rows="rows" :selected-color="selectedColor"
-		:indicator-capsule="indicatorCapsule" @select="onSelect" />
+		:indicator-capsule="indicatorCapsule" :root-class="props.rootClass" :root-style="props.rootStyle" @select="onSelect" />
 	<!-- #endif -->
 	<!-- #ifndef APP-IOS -->
 	<!-- #ifdef MP-WEIXIN -->
@@ -14,11 +14,12 @@
 	<!-- #endif -->
 		:index="selected" :placement="placement" :metrics="metrics" :rows="rows"
 		:selected-color="selectedColor" :haptics="haptics"
-		:indicator-capsule="indicatorCapsule" @select="onSelect" />
+		:indicator-capsule="indicatorCapsule" :root-class="props.rootClass" :root-style="props.rootStyle" @select="onSelect" />
 	<!-- #endif -->
 </template>
 
 <script setup lang="ts">
+	import type { StyleValue } from 'vue'
 	// #ifndef APP-IOS
 	import BuiltinWheel from './builtin-wheel.uvue'
 	// #endif
@@ -30,7 +31,12 @@
 	import { wheelMetrics, wheelRows } from './size'
 	import type { WheelOption, WheelSize, WheelValue } from './types'
 
+	defineOptions({ externalClasses: ['root-class'] })
+
 	const props = withDefaults(defineProps<{
+		/** 应用到单列滚轮的宿主容器。行高和可见行数由专用属性设置。 */
+		rootClass?: string
+		rootStyle?: StyleValue
 		/** 当前选中的唯一值。 */
 		modelValue?: WheelValue
 		/** 按滚动顺序排列的选项。 */
