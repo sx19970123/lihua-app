@@ -1,19 +1,28 @@
 <template>
-	<view class="app-checkbox" :class="{ 'app-checkbox-pressed': pressed && !disabled, 'app-checkbox-grouped': !!groupCtx }"
-		@click.stop="onClick" @touchstart="onTouchStart" @touchend="cancelPress" @touchcancel="cancelPress">
-		<view class="app-checkbox-box" :class="{
-			'app-checkbox-box-sm': curSize === 'small',
-			'app-checkbox-box-lg': curSize === 'large',
-			'app-checkbox-box-checked': isChecked,
-			'app-checkbox-box-disabled': disabled
-		}">
-			<app-icon v-if="isChecked" class="app-checkbox-check" :class="checkSizeCls" name="check" />
-		</view>
-		<text v-if="label" class="app-checkbox-label" :class="{
-			'app-checkbox-label-sm': curSize === 'small',
-			'app-checkbox-label-lg': curSize === 'large',
-			'app-checkbox-label-disabled': disabled
-		}">{{ label }}</text>
+	<view class="app-checkbox" :class="{
+		'app-checkbox-pressed': pressed && !interactionBlocked,
+		'app-checkbox-grouped': groupCtx != null,
+		'app-checkbox-horizontal': horizontal
+	}"
+		@click.stop="onClick" @touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch">
+		<slot name="icon" :checked="isChecked" :disabled="isDisabled" :readonly="isReadonly" :size="curSize">
+			<view class="app-checkbox-box" :class="{
+				'app-checkbox-box-sm': curSize === 'small',
+				'app-checkbox-box-lg': curSize === 'large',
+				'app-checkbox-box-checked': isChecked,
+				'app-checkbox-box-disabled': isDisabled,
+				'app-checkbox-box-checked-disabled': isChecked && isDisabled
+			}">
+				<app-icon v-if="isChecked" class="app-checkbox-check" :class="checkSizeCls" name="check" />
+			</view>
+		</slot>
+		<slot>
+			<text v-if="label" class="app-checkbox-label" :class="{
+				'app-checkbox-label-sm': curSize === 'small',
+				'app-checkbox-label-lg': curSize === 'large',
+				'app-checkbox-label-disabled': isDisabled
+			}">{{ label }}</text>
+		</slot>
 	</view>
 </template>
 
@@ -21,13 +30,14 @@
 	import AppIcon from '@/components/app-icon/index.uvue'
 import { CHECKBOX_GROUP_KEY } from '@/components/app-checkbox-group/checkbox-group-context'
 import type { CheckboxGroupContext } from '@/components/app-checkbox-group/checkbox-group-context'
+import { usePressFeedback } from '@/utils/components/press-feedback'
 import type { CheckboxSize } from './types'
 
 // 视觉：未选=灰空框，选中=主题色方块+白勾。双模式：注入 checkbox-group 时受控于值集合，否则独立 v-model:checked
 const props = defineProps<{
 	// 勾选状态（独立模式 v-model:checked；group 模式下受控于值集合可不传）
 	checked?: boolean
-	// 文字标签（兼 aria-label）
+	// 文字标签。
 	label?: string
 	// group 模式下的选中标识
 	value?: string
@@ -41,18 +51,19 @@ const emit = defineEmits<{
 	(e: 'change', value: boolean): void
 }>()
 
+defineSlots<{
+	default(): unknown
+	icon(props: { checked: boolean, disabled: boolean, readonly: boolean, size: CheckboxSize }): unknown
+}>()
+
 const groupCtx = inject<CheckboxGroupContext | null>(CHECKBOX_GROUP_KEY, null)
 
-const pressed = ref<boolean>(false)
-function onTouchStart() {
-	pressed.value = !props.disabled
-}
-
-function cancelPress() {
-	pressed.value = false
-}
-
-watch(() => props.disabled, (disabled) => { if (disabled) cancelPress() })
+const isDisabled = computed(() => props.disabled === true || groupCtx?.isDisabled() === true)
+const isReadonly = computed(() => groupCtx?.isReadonly() === true)
+const interactionBlocked = computed(() => isDisabled.value || isReadonly.value)
+const horizontal = computed(() => groupCtx?.direction() === 'horizontal')
+const { pressed, start: startPress, move: movePress, end: endPress, cancelTouch } =
+	usePressFeedback({ blocked: () => interactionBlocked.value })
 
 // 生效档位：自身 size 优先，组内未传时沿用组
 const curSize = computed(() : CheckboxSize => props.size ?? groupCtx?.size() ?? 'default')
@@ -69,7 +80,7 @@ const isChecked = computed(() => {
 })
 
 const onClick = () => {
-	if (props.disabled) {
+	if (interactionBlocked.value) {
 		return
 	}
 	if (groupCtx) {
@@ -98,6 +109,10 @@ const onClick = () => {
 /* group 模式纵向行距（ucss 无 gap，由子项自带）= 触区内距 + 下外距，改其一须同步另一个 */
 .app-checkbox-grouped {
 	margin-bottom: 2px;
+}
+
+.app-checkbox-horizontal {
+	margin-right: var(--std-gap-sm);
 }
 
 /* size 三档：方块、勾标、圆角是本组件专用尺寸，取值写在组件内 */
@@ -129,6 +144,10 @@ const onClick = () => {
 
 .app-checkbox-box-disabled {
 	border-color: var(--std-disabled-border-color);
+}
+
+.app-checkbox-box-checked-disabled {
+	background-color: var(--std-disabled-color);
 }
 
 .app-checkbox-check {

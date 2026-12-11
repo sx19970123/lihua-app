@@ -56,8 +56,7 @@
 	opacity: 0.5;
 }
 
-/* 滑动/滚动抑制类（透明覆盖，须保持在按压类之后）：组件测到位移后经 :class 叠加，
-   下次 touchstart 移除 */
+/* 透明容器在按压反馈被抑制时叠加，保持在按压类之后。 */
 .app-pressed-none {
 	background-color: transparent;
 }

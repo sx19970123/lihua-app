@@ -1,56 +1,70 @@
 <template>
 	<view class="page-padding demo-page">
 		<demo-header title="标签页 Tabs" desc="横滑浏览标签，或拖动内容观察指示器跟手移动" badge="导航" />
-		<app-card class="demo-card" title="轮播联动">
-			<view class="tabs-preview">
-				<demo-rainbow-backdrop v-if="colorBackdrop" square />
-				<app-tabs :model-value="active" :options="items" :progress="progress" :edge-fade="edgeFade" :variant="variant" :glass="{enabled:glass}" @update:modelValue="jump" />
-			</view>
-			<swiper class="pager" :duration="350" :current="requested" @touchstart="begin" @transition="move" @change="change" @animationfinish="finish">
-				<swiper-item v-for="item in pages" :key="item.value">
-					<view class="panel"><text class="app-t-lg app-c-emphasis">{{ item.label }}</text></view>
-				</swiper-item>
-			</swiper>
-			<app-segmented v-model="mode" :options="modes" />
-			<app-checkbox v-model:checked="colorBackdrop" label="彩色背景" />
-			<app-checkbox v-model:checked="edgeFade" label="边缘渐隐" />
-			<app-checkbox v-model:checked="glass" label="胶囊液态玻璃（iOS 26+）" />
-		</app-card>
-		<app-card class="demo-card" title="独立点选与禁用">
-			<app-tabs v-model="choice" :options="items" :disabled="locked" active-color="#986244" />
-			<app-checkbox v-model:checked="locked" label="整组禁用" />
-		</app-card>
-		<app-card class="demo-card" title="固定两侧、消息红点与自定义指示条">
-			<app-tabs v-model="custom" :options="items" :indicator-width="8" :indicator-height="4">
-				<template #left><text class="app-t-sm app-c-secondary">频道</text></template>
-				<template #item="{item,color}">
-					<app-badge :dot="item.value === 'news'">
-						<tab-label :label="item.label" :color="color" :disabled="item.disabled === true" />
-					</app-badge>
-				</template>
-				<template #right><text class="app-t-sm app-c-primary" @click="custom = pages[0].value">回首页</text></template>
-				<template #indicator><view class="custom-marker" /></template>
-			</app-tabs>
-		</app-card>
-		<app-card class="demo-card" title="图文标签与点线指示条">
-			<app-tabs v-model="section" :options="sections" centered :indicator-width="24" :indicator-height="4">
-				<template #item="{item,color}">
-					<view class="section-tab">
-						<app-icon :name="item.value" :size="20" :color="color" />
-						<tab-label :label="item.label" :color="color" />
-					</view>
-				</template>
-				<template #indicator>
-					<view class="section-marker">
-						<view class="section-marker-line" />
-						<view class="section-marker-dot" />
-					</view>
-				</template>
-			</app-tabs>
-		</app-card>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="轮播联动">
+						<view class="tabs-preview">
+							<demo-rainbow-backdrop v-if="colorBackdrop" square />
+							<app-tabs :model-value="active" :options="items" :progress="progress" :edge-fade="edgeFade" :variant="variant" :glass="{enabled:glass}" @update:modelValue="jump" />
+						</view>
+						<swiper class="pager" :duration="350" :current="requested" @touchstart="begin" @transition="move" @change="change" @animationfinish="finish">
+							<swiper-item v-for="item in pages" :key="item.value">
+								<view class="panel"><text class="app-t-lg app-c-emphasis">{{ item.label }}</text></view>
+							</swiper-item>
+						</swiper>
+						<app-segmented v-model="mode" :options="modes" />
+						<app-checkbox v-model:checked="colorBackdrop" label="彩色背景" />
+						<app-checkbox v-model:checked="edgeFade" label="边缘渐隐" />
+						<app-checkbox v-model:checked="glass" label="胶囊液态玻璃（iOS 26+）" />
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="独立点选与禁用">
+						<app-tabs v-model="choice" :options="items" :disabled="locked" active-color="#986244" />
+						<app-checkbox v-model:checked="locked" label="整组禁用" />
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="固定两侧、消息红点与自定义指示条">
+						<app-tabs v-model="custom" :options="items" :indicator-width="8" :indicator-height="4">
+							<template #left><text class="app-t-sm app-c-secondary">频道</text></template>
+							<template #item="{item,color}">
+								<app-badge :dot="item.value === 'news'">
+									<tab-label :label="item.label" :color="color" :disabled="item.disabled === true" />
+								</app-badge>
+							</template>
+							<template #right><text class="app-t-sm app-c-primary" @click="custom = pages[0].value">回首页</text></template>
+							<template #indicator><view class="custom-marker" /></template>
+						</app-tabs>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="图文标签与点线指示条">
+						<app-tabs v-model="section" :options="sections" centered :indicator-width="24" :indicator-height="4">
+							<template #item="{item,color}">
+								<view class="section-tab">
+									<app-icon :name="item.value" :size="20" :color="color" />
+									<tab-label :label="item.label" :color="color" />
+								</view>
+							</template>
+							<template #indicator>
+								<view class="section-marker">
+									<view class="section-marker-line" />
+									<view class="section-marker-dot" />
+								</view>
+							</template>
+						</app-tabs>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 	</view>
 </template>
 <script setup lang="ts">
+import AppSpaceItem from '@/components/app-space-item/index.uvue'
+import AppSpace from '@/components/app-space/index.uvue'
 import {computed,getCurrentInstance,nextTick,onMounted,ref} from 'vue'
 import {onResize} from '@dcloudio/uni-app'
 import TabLabel from '@/components/app-tabs/tab-label.uvue'

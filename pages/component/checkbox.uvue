@@ -1,70 +1,170 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="复选框 Checkbox" desc="支持独立受控、三档尺寸、无文案模式与禁用状态" badge="表单" />
+		<demo-header title="复选框 Checkbox" desc="独立复选、组内多选、横竖排与自定义卡片" badge="表单" />
 
-		<app-card class="demo-card" title="交互预览" :extra="playChecked ? '已选中' : '未选中'">
-			<view class="demo-stage demo-stage-left">
-				<app-checkbox v-model:checked="playChecked" :size="playSizeTyped" :disabled="playDisabled"
-					:label="playShowLabel ? '已阅读并同意用户协议与隐私政策' : ''" />
-			</view>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="交互预览" :extra="playChecked ? '已选中' : '未选中'">
+						<view class="demo-stage demo-stage-left">
+							<app-checkbox v-model:checked="playChecked" :size="playSizeTyped" :disabled="playDisabled"
+								:label="playShowLabel ? '已阅读并同意用户协议与隐私政策' : ''" />
+						</view>
 
-			<view class="demo-status-bar">
-				<text class="demo-status-text">checked = {{ playChecked }} · size = {{ playSize }}</text>
-				<app-button text="切换选中" size="small" variant="filled" round :disabled="playDisabled"
-					@click="playChecked = !playChecked" />
-			</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">checked = {{ playChecked }} · size = {{ playSize }}</text>
+							<app-button text="切换选中" size="small" variant="filled" round :disabled="playDisabled"
+								@click="playChecked = !playChecked" />
+						</view>
 
-			<view class="demo-controls">
-				<view class="demo-prop-group demo-prop-group-first">
-					<text class="demo-prop-label">尺寸（size）</text>
-					<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<app-space wrap gap="md">
-						<app-space-item><app-checkbox v-model:checked="playShowLabel" label="显示文案（label）" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用（disabled）" /></app-space-item>
-					</app-space>
-				</view>
-			</view>
-		</app-card>
+						<view class="demo-controls">
+							<view class="demo-prop-group demo-prop-group-first">
+								<text class="demo-prop-label">尺寸（size）</text>
+								<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="playShowLabel" label="显示文案（label）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用（disabled）" /></app-space-item>
+								</app-space>
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="尺寸三档对照">
+						<text class="demo-prop-label">带文字标签</text>
+						<view class="demo-mt-sm">
+							<app-space gap="xl" align="center" wrap>
+								<app-space-item><app-checkbox v-model:checked="sizeSmall" size="small" label="小号 small" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="sizeDefault" label="默认 default" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="sizeLarge" size="large" label="大号 large" /></app-space-item>
+							</app-space>
+						</view>
 
-		<app-card class="demo-card" title="尺寸三档对照">
-			<text class="demo-prop-label">带文字标签</text>
-			<view class="demo-mt-sm">
-				<app-space gap="xl" align="center" wrap>
-					<app-space-item><app-checkbox v-model:checked="sizeSmall" size="small" label="小号 small" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="sizeDefault" label="默认 default" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="sizeLarge" size="large" label="大号 large" /></app-space-item>
-				</app-space>
-			</view>
+						<text class="demo-prop-label demo-mt-lg">纯方块（无文字）</text>
+						<view class="demo-mt-sm">
+							<app-space gap="xl" align="center">
+								<app-space-item><app-checkbox v-model:checked="bareSmall" size="small" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="bareDefault" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="bareLarge" size="large" /></app-space-item>
+							</app-space>
+						</view>
 
-			<text class="demo-prop-label demo-mt-lg">纯方块（无文字）</text>
-			<view class="demo-mt-sm">
-				<app-space gap="xl" align="center">
-					<app-space-item><app-checkbox v-model:checked="bareSmall" size="small" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="bareDefault" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="bareLarge" size="large" /></app-space-item>
-				</app-space>
-			</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">带文案：{{ sizeText }} · 无文案：{{ bareText }}</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="状态对照">
+						<app-space direction="vertical" gap="md">
+							<app-space-item><app-checkbox v-model:checked="single" label="独立受控（点击切换）" /></app-space-item>
+							<app-space-item><app-checkbox v-model:checked="disabledOn" label="禁用 · 选中态" disabled /></app-space-item>
+							<app-space-item><app-checkbox v-model:checked="disabledOff" label="禁用 · 未选中态" disabled /></app-space-item>
+						</app-space>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="复选组交互预览" :extra="groupValues.length + ' 项已选'">
+						<view class="demo-prop-group demo-prop-group-first">
+							<text class="demo-prop-label">组级尺寸（size）</text>
+							<app-segmented v-model="groupSize" :options="sizeOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
+							<app-checkbox v-model:checked="horizontal" label="横向排列（默认纵排）" />
+						</view>
+						<view class="demo-prop-group">
+							<app-checkbox v-model:checked="groupDisabled" label="禁用整组" />
+						</view>
+						<view class="demo-prop-group">
+							<app-checkbox v-model:checked="groupReadonly" label="整组只读" />
+						</view>
 
-			<view class="demo-status-bar">
-				<text class="demo-status-text">带文案：{{ sizeText }} · 无文案：{{ bareText }}</text>
-			</view>
-		</app-card>
+						<view class="demo-mt-md">
+							<app-checkbox-group v-model="groupValues" :size="groupSizeTyped"
+								:direction="horizontal ? 'horizontal' : 'vertical'" :disabled="groupDisabled" :readonly="groupReadonly">
+								<app-checkbox value="react" label="Vue / uni-app x" />
+								<app-checkbox value="ios" label="iOS 原生玻璃" />
+								<app-checkbox value="android" label="Android 蒸汽引擎" />
+								<app-checkbox value="locked" label="不可变更项（disabled）" disabled />
+							</app-checkbox-group>
+						</view>
 
-		<app-card class="demo-card" title="状态对照">
-			<app-space direction="vertical" gap="md">
-				<app-space-item><app-checkbox v-model:checked="single" label="独立受控（点击切换）" /></app-space-item>
-				<app-space-item><app-checkbox v-model:checked="disabledOn" label="禁用 · 选中态" disabled /></app-space-item>
-				<app-space-item><app-checkbox v-model:checked="disabledOff" label="禁用 · 未选中态" disabled /></app-space-item>
+						<view class="demo-btn-row demo-mt-md">
+							<view class="demo-btn-cell">
+								<app-button text="全选可用项" size="small" variant="filled" block @click="selectAll" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="反选" size="small" type="default" block @click="invertSelect" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="清空" size="small" type="default" block @click="groupValues = []" />
+							</view>
+						</view>
+
+						<view class="demo-status-bar">
+							<text class="demo-status-text">selected = {{ groupValuesText }}</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="只读复选组">
+						<app-checkbox-group :model-value="readonlyValues" readonly>
+							<app-checkbox value="app" label="应用通知" />
+							<app-checkbox value="sms" label="短信通知" />
+						</app-checkbox-group>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">点击选项时，选中状态保持不变。</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="组级尺寸继承与子项覆写">
+						<text class="demo-prop-label">组级 size="small"（子项全部继承小号）</text>
+						<app-checkbox-group v-model="smallValues" size="small">
+							<app-checkbox value="a" label="小号选项 A" />
+							<app-checkbox value="b" label="小号选项 B" />
+						</app-checkbox-group>
+
+						<text class="demo-prop-label demo-mt-lg">组级 size="large"（子项自传 small 优先）</text>
+						<app-checkbox-group v-model="largeValues" size="large">
+							<app-checkbox value="a" label="继承大号 A" />
+							<app-checkbox value="b" label="子项覆写为 small" size="small" />
+						</app-checkbox-group>
+
+						<view class="demo-status-bar">
+							<text class="demo-status-text">small = {{ smallText }} · large = {{ largeText }}</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="自定义样式 · 卡片多选" :extra="notifications.length + ' 项已选'">
+						<app-checkbox-group v-model="notifications">
+							<template #custom="{ isSelected, toggle }">
+								<app-space direction="vertical" align="stretch" gap="sm">
+									<app-space-item v-for="option in notificationOptions" :key="option.value">
+										<app-card
+											selectable :selected="isSelected(option.value)"
+											hover @click="toggle(option.value)">
+											<text class="app-t-base app-c-emphasis">{{ option.label }}</text>
+											<text class="app-t-sm app-c-secondary">{{ option.description }}</text>
+										</app-card>
+									</app-space-item>
+								</app-space>
+							</template>
+						</app-checkbox-group>
+					</app-card>
+				</app-space-item>
 			</app-space>
-		</app-card>
+		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
+	import AppCheckboxGroup from '@/components/app-checkbox-group/app-checkbox-group.uvue'
 	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 	import type { CheckboxSize } from '@/components/app-checkbox/types'
 	import AppSegmented from '@/components/app-segmented/index.uvue'
@@ -82,6 +182,41 @@
 		{ label: 'large', value: 'large' }
 	]
 	const playSizeTyped = computed<CheckboxSize>(() => playSize.value as CheckboxSize)
+
+	const groupSize = ref<string>('default')
+	const groupSizeTyped = computed<CheckboxSize>(() => groupSize.value as CheckboxSize)
+	const horizontal = ref(false)
+	const groupDisabled = ref(false)
+	const groupReadonly = ref(false)
+
+	const availableKeys = ['react', 'ios', 'android']
+	const groupValues = ref<string[]>(['react'])
+	// 选中所有可用项。
+	function selectAll() {
+		groupValues.value = availableKeys.slice()
+	}
+	// 反转可用项的选中状态。
+	function invertSelect() {
+		groupValues.value = availableKeys.filter(k => !groupValues.value.includes(k))
+	}
+
+	const smallValues = ref<string[]>(['a'])
+	const largeValues = ref<string[]>([])
+	const readonlyValues: string[] = ['app']
+
+	// 显示各演示组当前选中的值。
+	function joinText(values: string[]): string {
+		return values.length > 0 ? values.join(', ') : '（空）'
+	}
+	const groupValuesText = computed((): string => joinText(groupValues.value))
+	const smallText = computed((): string => joinText(smallValues.value))
+	const largeText = computed((): string => joinText(largeValues.value))
+
+	const notifications = ref<string[]>(['app'])
+	const notificationOptions = [
+		{ value: 'app', label: '应用通知', description: '在应用内接收订单状态更新' },
+		{ value: 'sms', label: '短信通知', description: '通过短信接收配送进度' }
+	]
 
 	const single = ref<boolean>(false)
 	const sizeSmall = ref<boolean>(true)
@@ -102,4 +237,5 @@
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
+
 </style>

@@ -12,9 +12,10 @@
 			<view v-for="(action, index) in leftList" :key="action.event" ref="btnElsL" class="app-swipe-btn app-swipe-btn--left"
 					:style="btnStyleL[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_L, index)"
-					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionRipple" @click="onActionClick(action, SIDE_L, index)">
+					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_L, index)">
 				<view class="app-drawable-ripple-layer"
-					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_L || pressedIndex !== index) ? 'app-swipe-btn-paint-interactive' : ''"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_L || pressedIndex !== index)
+						&& (!pressSuppressed || pressTarget?.side !== SIDE_L || pressTarget?.index !== index) ? 'app-swipe-btn-paint-interactive' : ''"
 					:style="paintStyle(SIDE_L, index)">
 					<view v-if="paletteAt(SIDE_L, index).image !== '' && pressedSide === SIDE_L && pressedIndex === index"
 						class="app-drawable-ripple-layer app-swipe-btn-gradient-pressed" />
@@ -35,9 +36,10 @@
 			<view v-for="(action, index) in rightList" :key="action.event" ref="btnElsR" class="app-swipe-btn"
 					:style="btnStyleR[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_R, index)"
-					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionRipple" @click="onActionClick(action, SIDE_R, index)">
+					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_R, index)">
 				<view class="app-drawable-ripple-layer"
-					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_R || pressedIndex !== index) ? 'app-swipe-btn-paint-interactive' : ''"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_R || pressedIndex !== index)
+						&& (!pressSuppressed || pressTarget?.side !== SIDE_R || pressTarget?.index !== index) ? 'app-swipe-btn-paint-interactive' : ''"
 					:style="paintStyle(SIDE_R, index)">
 					<view v-if="paletteAt(SIDE_R, index).image !== '' && pressedSide === SIDE_R && pressedIndex === index"
 						class="app-drawable-ripple-layer app-swipe-btn-gradient-pressed" />
@@ -59,9 +61,10 @@
 			<view v-for="(action, index) in leftList" :key="action.event" class="app-swipe-btn app-swipe-btn--left"
 					:style="btnStyleL[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_L, index)" @touchmove="moveActionRipple"
-					@touchend="endActionRipple" @touchcancel="cancelActionRipple" @click="onActionClick(action, SIDE_L, index)">
+					@touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_L, index)">
 				<view class="app-drawable-ripple-layer"
-					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_L || pressedIndex !== index) ? 'app-swipe-btn-paint-interactive' : ''"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_L || pressedIndex !== index)
+						&& (!pressSuppressed || pressTarget?.side !== SIDE_L || pressTarget?.index !== index) ? 'app-swipe-btn-paint-interactive' : ''"
 					:style="paintStyle(SIDE_L, index)">
 					<view v-if="paletteAt(SIDE_L, index).image !== '' && pressedSide === SIDE_L && pressedIndex === index"
 						class="app-drawable-ripple-layer app-swipe-btn-gradient-pressed" />
@@ -75,9 +78,10 @@
 			<view v-for="(action, index) in rightList" :key="action.event" class="app-swipe-btn"
 					:style="btnStyleR[index]"
 					@touchstart="onBtnTouchStart($event, SIDE_R, index)" @touchmove="moveActionRipple"
-					@touchend="endActionRipple" @touchcancel="cancelActionRipple" @click="onActionClick(action, SIDE_R, index)">
+					@touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_R, index)">
 				<view class="app-drawable-ripple-layer"
-					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_R || pressedIndex !== index) ? 'app-swipe-btn-paint-interactive' : ''"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_R || pressedIndex !== index)
+						&& (!pressSuppressed || pressTarget?.side !== SIDE_R || pressTarget?.index !== index) ? 'app-swipe-btn-paint-interactive' : ''"
 					:style="paintStyle(SIDE_R, index)">
 					<view v-if="paletteAt(SIDE_R, index).image !== '' && pressedSide === SIDE_R && pressedIndex === index"
 						class="app-drawable-ripple-layer app-swipe-btn-gradient-pressed" />
@@ -117,12 +121,9 @@
 	// #ifndef MP-WEIXIN
 	import { createPlatform } from './platform/app'
 	// #endif
-	// #ifdef APP-ANDROID
-	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
-	// #endif
+	import { usePressFeedback } from '@/utils/components/press-feedback'
 	import { useThemeStore } from '@/stores/theme'
 	import { resolveColors } from '@/utils/components/color'
-	import { findTouch, touchHasEnded } from '@/utils/components/touch'
 	import AppLoading from '@/components/app-loading/index.uvue'
 	import { clearOpen } from './mutex'
 	import { SIDE_L, SIDE_R } from './swipe-platform'
@@ -180,9 +181,12 @@
 	}
 	const palettes = computed(() => [leftList.value.map(actionPalette), rightList.value.map(actionPalette)])
 	const paletteAt = (side: number, index: number) => palettes.value[side][index]
-	const pressedSide = ref(-1)
-	const pressedIndex = ref(-1)
-	let pressTouch: UniTouch | null = null
+	const press = usePressFeedback({ singleTouch: true })
+	const { pressed, suppressed: pressSuppressed, move: moveActionRipple, end: endActionRipple,
+		cancel: cancelActionRipple, cancelTouch: cancelActionPress, layerId: pressLayerId } = press
+	const pressTarget = ref<{ side: number, index: number } | null>(null)
+	const pressedSide = computed(() => pressed.value ? pressTarget.value?.side ?? -1 : -1)
+	const pressedIndex = computed(() => pressed.value ? pressTarget.value?.index ?? -1 : -1)
 
 	function paintStyle(side: number, index: number): string {
 		const palette = paletteAt(side, index)
@@ -194,14 +198,17 @@
 
 	watch([() => props.disabled, () => props.loading, ctx.removing, ctx.confirming], cancelActionRipple)
 
-	// #ifdef APP-ANDROID
-	const drawable = useDrawableRipple()
+	// 生成普通按钮或确认层的波纹目标。
 	const actionRippleId = (side: number, index: number, confirm: boolean): string =>
-		drawable.layerId(side + '-' + index + (confirm ? '-confirm' : '-action'))
-	const rippleFans = ref<number[][]>([[], []])
+		pressLayerId(side + '-' + index + (confirm ? '-confirm' : '-action'))
+
+	// 确认当前按钮是否使用独立的确认层。
 	function isConfirmBar(side: number, index: number): boolean {
 		return ctx.confirming.value && confirmSide.value === side && confirmIndex.value === index
 	}
+
+	// #ifdef APP-ANDROID
+	const rippleFans = ref<number[][]>([[], []])
 	function actionRippleStyle(side: number, index: number): string {
 		// 固定首轮涟漪的范围，按钮展开时只淡出旧层。
 		const fan = rippleFans.value[side]
@@ -212,52 +219,23 @@
 	}
 	// #endif
 
+	// 按钮反馈和侧滑手势分别消费同一个触摸事件。
 	function onBtnTouchStart(event: UniTouchEvent, side: number, index: number) {
-		cancelActionRipple()
 		const list = side === SIDE_L ? leftList.value : rightList.value
 		const canPress = ctx.confirming.value
-			? confirmSide.value === side && confirmIndex.value === index && !ctx.confirm.isConfirmTweening()
+			? isConfirmBar(side, index) && !ctx.confirm.isConfirmTweening()
 			: list[index] != null
-		if (canPress && event.touches.length === 1 && ctx.actionsReady && !props.disabled
-			&& !ctx.directBusy.value && !ctx.gear.isLocked()) {
-			const touch = event.touches[0]
-			let nativeFeedback = false
-			// #ifdef APP-ANDROID
-			nativeFeedback = drawable.start(touch, uni.getElementById(actionRippleId(side, index, isConfirmBar(side, index))),
-				paletteAt(side, index).text, 0, false, 0.56)
-			// #endif
-			if (!nativeFeedback) {
-				pressTouch = touch
-				pressedSide.value = side
-				pressedIndex.value = index
-			}
+		if (canPress && ctx.actionsReady && !props.disabled && !ctx.directBusy.value && !ctx.gear.isLocked()) {
+			if (press.start(event, () => ({
+				id: actionRippleId(side, index, isConfirmBar(side, index)),
+				color: paletteAt(side, index).text,
+				radius: 0,
+				opacity: 0.56
+			}))) pressTarget.value = { side, index }
+		} else {
+			cancelActionRipple()
 		}
 		ctx.gesture.onBtnTouchStart(event, side, index)
-	}
-
-	function moveActionRipple(event: UniTouchEvent) {
-		// #ifdef APP-ANDROID
-		drawable.move(event)
-		// #endif
-		const start = pressTouch
-		if (start == null) return
-		const touch = findTouch(event.touches, start.identifier)
-		if (event.touches.length !== 1 || touch == null
-			|| Math.abs(touch.screenX - start.screenX) > 5 || Math.abs(touch.screenY - start.screenY) > 5) cancelActionRipple()
-	}
-	function endActionRipple(event: UniTouchEvent) {
-		// #ifdef APP-ANDROID
-		drawable.end(event)
-		// #endif
-		if (pressTouch != null && touchHasEnded(event, pressTouch.identifier)) cancelActionRipple()
-	}
-	function cancelActionRipple() {
-		pressTouch = null
-		pressedSide.value = -1
-		pressedIndex.value = -1
-		// #ifdef APP-ANDROID
-		drawable.release()
-		// #endif
 	}
 
 	// loading 结束且未删除时，收起当前行。

@@ -9,7 +9,7 @@
 				<view class="app-segmented-ghost" :class="ghostCls" :style="ghostStyle" />
 				<!-- #ifdef APP-ANDROID -->
 				<template v-if="hover && !disabled && ready">
-					<view v-for="(opt, i) in items" :key="opt.value" :id="drawable.layerId(i.toString())"
+					<view v-for="(opt, i) in items" :key="opt.value" :id="pressLayerId(i.toString())"
 						class="app-segmented-ghost app-segmented-ripple" :style="feedbackStyleAt(i)" />
 				</template>
 				<!-- #endif -->
@@ -39,10 +39,8 @@
 </template>
 
 <script setup lang="ts">
-	// #ifdef APP-ANDROID
-	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
+	import { usePressFeedback } from '@/utils/components/press-feedback'
 	import { STD_EMPHASIS, STD_EMPHASIS_DARK, STD_RADIUS, STD_GAP_XS } from '@/utils/tokens-std'
-	// #endif
 	import AppIcon from '@/components/app-icon/index.uvue'
 	// 分段器：等分滑块，点选切换、按住滑块拖动切换；三档外高同 app-input，拖动到位轻震，
 	// 滑块到头压缩自身不越界。滑块位移走 :style 绑定：拖动跟手，松手弹簧落位（utils/spring）
@@ -109,56 +107,51 @@
 	const thumbTint = computed(() => props.glass?.thumbTintColor
 		?? (themeStore.isDark ? STD_SEGMENTED_THUMB_GLASS_TINT_DARK : STD_SEGMENTED_THUMB_GLASS_TINT))
 
+	const press = usePressFeedback({ blocked: () => !props.hover || ctx.isDisabledAll.value, singleTouch: true })
+	const { pressed: showPressGhost, layerId: pressLayerId } = press
+
 	// 按压高亮（hover 可关）：按下的段显示与滑块同形同位的影子（层序在滑块下，底色取按压类）；
 	// 位移超 5px（滑动/纵滚）或松手即收起
 	const ghostCls = computed<string>(() => 'app-segmented-ghost'
 		+ (ctx.isRound.value ? ' app-segmented-ghost--round' : '')
 		+ (themeStore.isDark ? ' app-pressed-inset-dark' : ' app-pressed-inset')
-		+ (ctx.pressIdx.value < 0 || !ctx.ready.value ? ' app-segmented-ghost-hide' : ''))
+		+ (!showPressGhost.value || ctx.pressIdx.value < 0 || !ctx.ready.value ? ' app-segmented-ghost-hide' : ''))
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { items, index, isRound, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon, pointerCls, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
 	const { onItemTouchStart, onItemTap } = ctx.tap
 
-	// #ifdef APP-ANDROID
-	const drawable = useDrawableRipple()
 	const { ready, feedbackStyleAt } = ctx
-	watch([() => props.hover, ctx.isDisabledAll, ctx.items, ctx.isRound], () => drawable.release())
-	// #endif
+	watch([ctx.items, ctx.isRound], press.cancel)
 
+	// 按压影子和原生波纹共用段位的反馈范围。
 	function onFeedbackTouchStart(event: UniTouchEvent, itemIndex: number) {
-		// #ifdef APP-ANDROID
-		drawable.release()
-		if (itemIndex === index.value || event.touches.length !== 1) return
 		const item = items.value[itemIndex]
-		if (props.hover && ready.value && !ctx.isDisabledAll.value && item != null && !item.disabled) {
-			const color = themeStore.isDark ? STD_EMPHASIS_DARK : STD_EMPHASIS
-			if (drawable.start(event.touches[0], uni.getElementById(drawable.layerId(itemIndex.toString())),
-				color, isRound.value ? -1 : STD_RADIUS - STD_GAP_XS, false, 0.12)) return
-		}
-		// #endif
-		onItemTouchStart(itemIndex)
+		if (itemIndex === index.value || item == null || item.disabled || !ready.value) return
+		if (press.start(event, () => ({
+			id: pressLayerId(itemIndex.toString()),
+			color: themeStore.isDark ? STD_EMPHASIS_DARK : STD_EMPHASIS,
+			radius: isRound.value ? -1 : STD_RADIUS - STD_GAP_XS,
+			opacity: 0.12
+		})) && showPressGhost.value) onItemTouchStart(itemIndex)
 	}
 
+	// 滑动时先取消按压高亮，再由分段器处理滑块手势。
 	function onFeedbackTouchMove(event: UniTouchEvent) {
-		// #ifdef APP-ANDROID
-		drawable.move(event)
-		// #endif
+		press.move(event)
 		onTouchMove(event)
 	}
 
+	// 松手时分别结束按压和滑块手势。
 	function onFeedbackTouchEnd(event: UniTouchEvent) {
-		// #ifdef APP-ANDROID
-		drawable.end(event)
-		// #endif
+		press.end(event)
 		onTouchEnd(event)
 	}
 
+	// 系统取消触摸时清除按压与滑块手势。
 	function onFeedbackTouchCancel(event: UniTouchEvent) {
-		// #ifdef APP-ANDROID
-		drawable.release()
-		// #endif
+		press.cancelTouch(event)
 		onTouchCancel(event)
 	}
 
@@ -171,6 +164,7 @@
 	watch(() => props.modelValue, () => {
 		const idx = selectedIndex()
 		if (ctx.dragTouchId == null && idx === ctx.index.value) return
+		press.cancel()
 		onTouchCancel(undefined, false)
 		ctx.motion.commit(idx, 0, false)
 	})

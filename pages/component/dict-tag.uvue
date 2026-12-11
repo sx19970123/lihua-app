@@ -2,62 +2,69 @@
 	<view class="page-padding demo-page">
 		<demo-header title="字典标签 DictTag" desc="基于系统字典数据自动映射文案与色彩，支持树形字典完整路径拼接" badge="业务" />
 
-		<app-card class="demo-card" title="交互预览">
-			<view class="demo-stage">
-				<dict-tag :dict-data-option="categoryDict" :dict-data-value="playValue" :plain="playPlain"
-					:full-tree-node="playFullTree" :full-tree-separator="playSeparator"
-					:root-tree-node-prefix="playPrefix ? '分类' : ''" />
-			</view>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="交互预览">
+						<view class="demo-stage">
+							<dict-tag :dict-data-option="categoryDict" :dict-data-value="playValue" :plain="playPlain"
+								:full-tree-node="playFullTree" :full-tree-separator="playSeparator"
+								:root-tree-node-prefix="playPrefix ? '分类' : ''" />
+						</view>
 
-			<view class="demo-controls">
-				<view class="demo-prop-group demo-prop-group-first">
-					<text class="demo-prop-label">字典值（dictDataValue）</text>
-					<app-segmented v-model="playValue" :options="valueOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">路径分隔符（fullTreeSeparator）</text>
-					<app-segmented v-model="playSeparator" :options="sepOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<app-space wrap gap="md">
-						<app-space-item><app-checkbox v-model:checked="playPlain" label="描边模式(plain)" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playFullTree" label="完整树路径" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playPrefix" label="根节点前缀「分类」" /></app-space-item>
-					</app-space>
-				</view>
-			</view>
-		</app-card>
+						<view class="demo-controls">
+							<view class="demo-prop-group demo-prop-group-first">
+								<text class="demo-prop-label">字典值（dictDataValue）</text>
+								<app-segmented v-model="playValue" :options="valueOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">路径分隔符（fullTreeSeparator）</text>
+								<app-segmented v-model="playSeparator" :options="sepOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="playPlain" label="描边模式(plain)" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playFullTree" label="完整树路径" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playPrefix" label="根节点前缀「分类」" /></app-space-item>
+								</app-space>
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="常见字典预设">
+						<text class="demo-prop-label">平面状态字典（实底 / 描边）</text>
+						<view class="demo-mt-sm">
+							<app-space wrap gap="md" align="center">
+								<app-space-item>
+									<dict-tag :dict-data-option="statusDict" dict-data-value="0" />
+								</app-space-item>
+								<app-space-item>
+									<dict-tag :dict-data-option="statusDict" dict-data-value="1" plain />
+								</app-space-item>
+								<app-space-item>
+									<dict-tag :dict-data-option="statusDict" dict-data-value="2" />
+								</app-space-item>
+							</app-space>
+						</view>
 
-		<app-card class="demo-card" title="常见字典预设">
-			<text class="demo-prop-label">平面状态字典（实底 / 描边）</text>
-			<view class="demo-mt-sm">
-				<app-space wrap gap="md" align="center">
-					<app-space-item>
-						<dict-tag :dict-data-option="statusDict" dict-data-value="0" />
-					</app-space-item>
-					<app-space-item>
-						<dict-tag :dict-data-option="statusDict" dict-data-value="1" plain />
-					</app-space-item>
-					<app-space-item>
-						<dict-tag :dict-data-option="statusDict" dict-data-value="2" />
-					</app-space-item>
-				</app-space>
-			</view>
-
-			<text class="demo-prop-label demo-mt-lg">树形字典路径拼装</text>
-			<view class="demo-mt-sm">
-				<app-space wrap gap="md" align="center">
-					<app-space-item>
-						<dict-tag :dict-data-option="categoryDict" dict-data-value="sci-fi" full-tree-node
-							full-tree-separator=" / " root-tree-node-prefix="分类" />
-					</app-space-item>
-					<app-space-item>
-						<dict-tag :dict-data-option="categoryDict" dict-data-value="mecha" full-tree-node
-							full-tree-separator=" > " plain />
-					</app-space-item>
-				</app-space>
-			</view>
-		</app-card>
+						<text class="demo-prop-label demo-mt-lg">树形字典路径拼装</text>
+						<view class="demo-mt-sm">
+							<app-space wrap gap="md" align="center">
+								<app-space-item>
+									<dict-tag :dict-data-option="categoryDict" dict-data-value="sci-fi" full-tree-node
+										full-tree-separator=" / " root-tree-node-prefix="分类" />
+								</app-space-item>
+								<app-space-item>
+									<dict-tag :dict-data-option="categoryDict" dict-data-value="mecha" full-tree-node
+										full-tree-separator=" > " plain />
+								</app-space-item>
+							</app-space>
+						</view>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 	</view>
 </template>
 

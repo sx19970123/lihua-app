@@ -2,56 +2,66 @@
 	<view class="page-padding demo-page">
 		<demo-header title="对话框 Modal" desc="支持模板插槽与静态函数调用，支持横纵排布、危险变体与液态玻璃" badge="弹层" />
 
-		<app-card class="demo-card" title="参数配置">
-			<view class="demo-prop-group demo-prop-group-first">
-				<text class="demo-prop-label">按钮排布（buttonLayout）</text>
-				<app-segmented v-model="layoutStr" :options="layoutOptions" size="small" />
-			</view>
-			<view class="demo-prop-group">
-				<text class="demo-prop-label">确认按钮色（confirmVariant）</text>
-				<app-segmented v-model="variantStr" :options="variantOptions" size="small" />
-			</view>
-			<view class="demo-prop-group">
-				<app-space wrap gap="md">
-					<app-space-item><app-checkbox v-model:checked="reverse" label="交换按钮顺序" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="showCancel" label="显示取消钮" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="closeOnOverlay" label="点遮罩关闭" /></app-space-item>
-					<app-space-item v-if="glassSupported">
-						<app-checkbox v-model:checked="glassEnabled" label="液态玻璃" />
-					</app-space-item>
-				</app-space>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="模板组件（&lt;app-modal&gt;）">
-			<text class="demo-hint modal-hint-top">适合内嵌表单、自定义标题或自定义操作栏（#footer）场景。</text>
-			<view class="demo-btn-row demo-mt-md">
-				<view class="demo-btn-cell">
-					<app-button text="表单弹窗" block @click="visible = true" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="自定义底部" variant="filled" block @click="customVisible = true" />
-				</view>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="静态函数（Modal.show）">
-			<text class="demo-hint modal-hint-top">全局异步调用，支持确认按钮异步加载与在 Sheet 之上叠层。</text>
-			<app-space class="demo-mt-md" direction="vertical" align="stretch" gap="sm">
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
 				<app-space-item>
-					<app-button text="打开确认对话框（异步 700ms）" variant="filled" block @click="openConfirm" />
+					<app-card title="参数配置">
+						<view class="demo-prop-group demo-prop-group-first">
+							<text class="demo-prop-label">按钮排布（buttonLayout）</text>
+							<app-segmented v-model="layoutStr" :options="layoutOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">确认按钮色（confirmVariant）</text>
+							<app-segmented v-model="variantStr" :options="variantOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
+							<app-space wrap gap="md">
+								<app-space-item><app-checkbox v-model:checked="reverse" label="交换按钮顺序" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="showCancel" label="显示取消钮" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="closeOnOverlay" label="点遮罩关闭" /></app-space-item>
+								<app-space-item v-if="glassSupported">
+									<app-checkbox v-model:checked="glassEnabled" label="液态玻璃" />
+								</app-space-item>
+							</app-space>
+						</view>
+					</app-card>
 				</app-space-item>
 				<app-space-item>
-					<app-button text="打开单按钮提示（showCancel=false）" type="default" block @click="openAlert" />
+					<app-card title="模板组件（&lt;app-modal&gt;）">
+						<text class="demo-hint modal-hint-top">适合内嵌表单、自定义标题或自定义操作栏（#footer）场景。</text>
+						<view class="demo-btn-row demo-mt-md">
+							<view class="demo-btn-cell">
+								<app-button text="表单弹窗" block @click="visible = true" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="自定义底部" variant="filled" block @click="customVisible = true" />
+							</view>
+						</view>
+					</app-card>
 				</app-space-item>
 				<app-space-item>
-					<app-button text="在 Sheet 之上打开 Modal" type="default" block @click="sheetVisible = true" />
+					<app-card title="静态函数（Modal.show）">
+						<text class="demo-hint modal-hint-top">全局异步调用，支持确认按钮异步加载与在 Sheet 之上叠层。</text>
+						<view class="demo-mt-md">
+							<app-space direction="vertical" align="stretch" gap="sm">
+								<app-space-item>
+									<app-button text="打开确认对话框（异步 700ms）" variant="filled" block @click="openConfirm" />
+								</app-space-item>
+								<app-space-item>
+									<app-button text="打开单按钮提示（showCancel=false）" type="default" block @click="openAlert" />
+								</app-space-item>
+								<app-space-item>
+									<app-button text="在 Sheet 之上打开 Modal" type="default" block @click="sheetVisible = true" />
+								</app-space-item>
+							</app-space>
+						</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">最近操作结果：{{ result || '（尚未触发）' }}</text>
+						</view>
+					</app-card>
 				</app-space-item>
 			</app-space>
-			<view class="demo-status-bar">
-				<text class="demo-status-text">最近操作结果：{{ result || '（尚未触发）' }}</text>
-			</view>
-		</app-card>
+		</view>
 
 		<app-modal v-model:visible="visible" :glass="glass" :button-layout="layout" :reverse-buttons="reverse"
 			:show-cancel="showCancel" :confirm-variant="confirmVariant" :close-on-overlay="closeOnOverlay"

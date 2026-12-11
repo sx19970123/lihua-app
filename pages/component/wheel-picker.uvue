@@ -2,72 +2,90 @@
 	<view class="page-padding demo-page">
 		<demo-header title="滚轮选择器" desc="滑动或点击选项，支持单列选择和多列联动。" />
 
-		<app-card class="demo-section" title="选中条圆角">
-			<app-segmented v-model="shape" :options="shapeOptions" />
-			<text class="demo-hint">系统胶囊沿用滚轮自带的选中条；标准圆角把选中条的圆角改成 --std-radius-md。下方单列滚轮一起切换。</text>
-		</app-card>
-
-		<app-card class="demo-section" title="尺寸">
-			<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
-			<text class="demo-hint">small / default / large 的字号 13 / 15 / 17、行高 30 / 42 / 50（行高 = 行盒 + 纵向内距 × 2，内距与输入框、分段器同档一致）。下方单列滚轮一起切换。</text>
-		</app-card>
-
-		<app-card class="demo-section" title="竖向 · 城市">
-			<app-wheel-picker v-model="city" :options="cities" :size="sizeTyped" :indicator-capsule="capsule" />
-			<text class="app-t-sm app-c-secondary">已选 {{ city }}</text>
-		</app-card>
-
-		<app-card class="demo-section" title="竖向 · 禁用项与外部改值">
-			<app-wheel-picker v-model="ratio" :options="ratioOptions" :size="sizeTyped" :indicator-capsule="capsule" />
-			<text class="app-t-sm app-c-secondary">已选 {{ ratio }}</text>
-			<view class="demo-btn-row wheel-gap">
-				<view class="demo-btn-cell">
-					<app-button text="选禁用项 4:3" size="small" variant="filled" @click="ratio = '4:3'" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="选末项" size="small" variant="filled" @click="ratio = '21:9'" />
-				</view>
-			</view>
-			<view class="demo-btn-row wheel-gap-sm">
-				<view class="demo-btn-cell">
-					<app-button :text="shortList ? '还原列表' : '换短列表'" size="small" variant="filled" @click="toggleList" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button :text="cleared ? '恢复选项' : '清空选项'" size="small" variant="filled" @click="toggleCleared" />
-				</view>
-			</view>
-			<text class="demo-hint wheel-gap-sm">禁用行留在列表里但不可选；滚轮停在禁用行时改道到最靠近的可选项（等距取右）。滚轮停稳后提交选中值，滑行途中经过的行不算；一个可选项都没有时可以拨动，但不会提交。</text>
-		</app-card>
-
-		<app-card class="demo-section" title="竖向 · 长文案">
-			<app-wheel-picker v-model="story" :options="stories" :size="sizeTyped" :indicator-capsule="capsule" />
-			<text class="app-t-sm app-c-secondary">已选 {{ story }}</text>
-			<text class="demo-hint">文字放不下时单行居中、超出部分截断，不滚动。</text>
-		</app-card>
-
-		<app-card class="demo-section" title="竖向 · 行首图标">
-			<app-wheel-picker v-model="reminder" :options="reminders" :size="sizeTyped" :indicator-capsule="capsule" />
-			<text class="app-t-sm app-c-secondary">已选 {{ reminder }}</text>
-			<text class="demo-hint">选项带 icon 时在文字前显示图标，取值同 app-icon 的 name。iOS 系统滚轮只认内置图标库，自定义图标库的图标不显示。</text>
-		</app-card>
-
-		<app-card class="demo-section" title="竖向 · 可见 7 行">
-			<app-wheel-picker v-model="compact" :options="numbers" :visible-count="7" :size="sizeTyped"
-				:indicator-capsule="capsule" />
-			<text class="app-t-sm app-c-secondary">已选 {{ compact }}</text>
-		</app-card>
-		<app-card class="demo-section" title="三级联动 · 本地省市区">
-			<app-wheel-picker-view v-model="regionPath" :options="regions" :column-count="3" />
-			<text class="app-t-sm app-c-secondary">已选 {{ regionPath.join(' / ') }}</text>
-		</app-card>
-		<app-card class="demo-section" title="两级联动 · 模拟异步加载">
-			<app-wheel-picker-view v-model="asyncPath" :options="asyncRegions" :column-count="2" :load-children="loadCities" />
-			<text class="app-t-sm app-c-secondary">已选 {{ asyncPath.join(' / ') }}</text>
-		</app-card>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="选中条圆角">
+						<app-segmented v-model="shape" :options="shapeOptions" />
+						<text class="demo-hint">系统胶囊沿用滚轮自带的选中条；标准圆角把选中条的圆角改成 --std-radius-md。下方单列滚轮一起切换。</text>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="尺寸">
+						<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+						<text class="demo-hint">small / default / large 的字号 13 / 15 / 17、行高 30 / 42 / 50（行高 = 行盒 + 纵向内距 × 2，内距与输入框、分段器同档一致）。下方单列滚轮一起切换。</text>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="竖向 · 城市">
+						<app-wheel-picker v-model="city" :options="cities" :size="sizeTyped" :indicator-capsule="capsule" />
+						<text class="app-t-sm app-c-secondary">已选 {{ city }}</text>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="竖向 · 禁用项与外部改值">
+						<app-wheel-picker v-model="ratio" :options="ratioOptions" :size="sizeTyped" :indicator-capsule="capsule" />
+						<text class="app-t-sm app-c-secondary">已选 {{ ratio }}</text>
+						<view class="demo-btn-row wheel-gap">
+							<view class="demo-btn-cell">
+								<app-button text="选禁用项 4:3" size="small" variant="filled" @click="ratio = '4:3'" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="选末项" size="small" variant="filled" @click="ratio = '21:9'" />
+							</view>
+						</view>
+						<view class="demo-btn-row wheel-gap-sm">
+							<view class="demo-btn-cell">
+								<app-button :text="shortList ? '还原列表' : '换短列表'" size="small" variant="filled" @click="toggleList" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button :text="cleared ? '恢复选项' : '清空选项'" size="small" variant="filled" @click="toggleCleared" />
+							</view>
+						</view>
+						<text class="demo-hint wheel-gap-sm">禁用行留在列表里但不可选；滚轮停在禁用行时改道到最靠近的可选项（等距取右）。滚轮停稳后提交选中值，滑行途中经过的行不算；一个可选项都没有时可以拨动，但不会提交。</text>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="竖向 · 长文案">
+						<app-wheel-picker v-model="story" :options="stories" :size="sizeTyped" :indicator-capsule="capsule" />
+						<text class="app-t-sm app-c-secondary">已选 {{ story }}</text>
+						<text class="demo-hint">文字放不下时单行居中、超出部分截断，不滚动。</text>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="竖向 · 行首图标">
+						<app-wheel-picker v-model="reminder" :options="reminders" :size="sizeTyped" :indicator-capsule="capsule" />
+						<text class="app-t-sm app-c-secondary">已选 {{ reminder }}</text>
+						<text class="demo-hint">选项带 icon 时在文字前显示图标，取值同 app-icon 的 name。iOS 系统滚轮只认内置图标库，自定义图标库的图标不显示。</text>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="竖向 · 可见 7 行">
+						<app-wheel-picker v-model="compact" :options="numbers" :visible-count="7" :size="sizeTyped"
+							:indicator-capsule="capsule" />
+						<text class="app-t-sm app-c-secondary">已选 {{ compact }}</text>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="三级联动 · 本地省市区">
+						<app-wheel-picker-view v-model="regionPath" :options="regions" :column-count="3" />
+						<text class="app-t-sm app-c-secondary">已选 {{ regionPath.join(' / ') }}</text>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="两级联动 · 模拟异步加载">
+						<app-wheel-picker-view v-model="asyncPath" :options="asyncRegions" :column-count="2" :load-children="loadCities" />
+						<text class="app-t-sm app-c-secondary">已选 {{ asyncPath.join(' / ') }}</text>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import AppSpace from '@/components/app-space/index.uvue'
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppSegmented from '@/components/app-segmented/index.uvue'

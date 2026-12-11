@@ -2,10 +2,12 @@
 	<app-refresh-scroll :refresh="reload" :load-more="loadNext" :has-more="count < total" safe-area-bottom>
 		<view class="page-padding demo-page">
 			<demo-header title="整页下拉刷新" desc="回到顶部下拉刷新，接近底部加载更多。" />
-			<app-list class="demo-section" :title="'已显示 ' + count + ' 条'">
-				<app-list-item v-for="item in count" :key="item"
-					:title="'列表项 ' + item" :value="'第 ' + version + ' 批'" />
-			</app-list>
+			<view class="demo-section">
+				<app-list :title="'已显示 ' + count + ' 条'">
+					<app-list-item v-for="item in count" :key="item"
+						:title="'列表项 ' + item" :value="'第 ' + version + ' 批'" />
+				</app-list>
+			</view>
 		</view>
 	</app-refresh-scroll>
 </template>

@@ -2,26 +2,28 @@
 	<view class="page-padding demo-page">
 		<demo-header title="树形控件 Tree" desc="全量常驻渲染、宽松关键词检索高亮、单选与行内加载态" badge="数据展示" />
 
-		<app-card class="demo-card" title="属性配置">
-			<view class="demo-prop-group demo-prop-group-first">
-				<app-space wrap gap="md">
-					<app-space-item><app-checkbox v-model:checked="filterable" label="显示检索框(filterable)" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="readonly" label="只读不可选(readonly)" /></app-space-item>
-				</app-space>
-			</view>
-			<view v-if="filterable" class="demo-prop-group">
-				<text class="demo-prop-label">检索框尺寸（searchSize）</text>
-				<app-segmented v-model="searchSize" :options="searchSizeOptions" size="small" />
-			</view>
-			<view class="demo-prop-group">
-				<text class="demo-prop-label">滚动区最大高度（maxHeight）</text>
-				<app-segmented v-model="maxHeightStr" :options="heightOptions" size="small" />
-			</view>
-			<view class="demo-mt-md">
-				<app-button text="模拟节点异步加载" size="small" variant="filled" :loading="nodeLoading"
-					@click="simulateNodeLoading" />
-			</view>
-		</app-card>
+		<view class="demo-section">
+			<app-card title="属性配置">
+				<view class="demo-prop-group demo-prop-group-first">
+					<app-space wrap gap="md">
+						<app-space-item><app-checkbox v-model:checked="filterable" label="显示检索框(filterable)" /></app-space-item>
+						<app-space-item><app-checkbox v-model:checked="readonly" label="只读不可选(readonly)" /></app-space-item>
+					</app-space>
+				</view>
+				<view v-if="filterable" class="demo-prop-group">
+					<text class="demo-prop-label">检索框尺寸（searchSize）</text>
+					<app-segmented v-model="searchSize" :options="searchSizeOptions" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">滚动区最大高度（maxHeight）</text>
+					<app-segmented v-model="maxHeightStr" :options="heightOptions" size="small" />
+				</view>
+				<view class="demo-mt-md">
+					<app-button text="模拟节点异步加载" size="small" variant="filled" :loading="nodeLoading"
+						@click="simulateNodeLoading" />
+				</view>
+			</app-card>
+		</view>
 
 		<view class="demo-section-head">
 			<text class="demo-section-title">交互树（可检索 · 展开收起 · 单选）</text>

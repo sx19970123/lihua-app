@@ -2,88 +2,95 @@
 	<view class="page-padding demo-page">
 		<demo-header title="徽标 Badge" desc="数字角标、红点提示、封顶阈值与独立行内展示" badge="数据展示" />
 
-		<app-card class="demo-card" title="交互预览" :extra="playDot ? '红点模式' : '数值 ' + playValue">
-			<view class="demo-stage">
-				<app-badge v-if="playAnchored" :value="playValue" :max="playMaxNum" :dot="playDot">
-					<view v-if="!playCustom" class="badge-anchor">
-						<app-icon name="bell" class="badge-icon" />
-					</view>
-					<template v-if="playCustom" #badge>
-						<view class="badge-custom">
-							<text class="badge-custom-label">HOT</text>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="交互预览" :extra="playDot ? '红点模式' : '数值 ' + playValue">
+						<view class="demo-stage">
+							<app-badge v-if="playAnchored" :value="playValue" :max="playMaxNum" :dot="playDot">
+								<view v-if="!playCustom" class="badge-anchor">
+									<app-icon name="bell" class="badge-icon" />
+								</view>
+								<template v-if="playCustom" #badge>
+									<view class="badge-custom">
+										<text class="badge-custom-label">HOT</text>
+									</view>
+								</template>
+								<view v-if="playCustom" class="badge-anchor">
+									<app-icon name="star" class="badge-icon" />
+								</view>
+							</app-badge>
+							<app-badge v-else :value="playValue" :max="playMaxNum" :dot="playDot">
+								<template v-if="playCustom" #badge>
+									<view class="badge-custom">
+										<text class="badge-custom-label">HOT</text>
+									</view>
+								</template>
+							</app-badge>
 						</view>
-					</template>
-					<view v-if="playCustom" class="badge-anchor">
-						<app-icon name="star" class="badge-icon" />
-					</view>
-				</app-badge>
-				<app-badge v-else :value="playValue" :max="playMaxNum" :dot="playDot">
-					<template v-if="playCustom" #badge>
-						<view class="badge-custom">
-							<text class="badge-custom-label">HOT</text>
-						</view>
-					</template>
-				</app-badge>
-			</view>
 
-			<view class="demo-controls">
-				<view class="demo-prop-group demo-prop-group-first">
-					<text class="demo-prop-label">数值（value = {{ playValue }}）</text>
-					<app-space wrap gap="sm">
-						<app-space-item><app-button text="-1" size="small" variant="filled" @click="stepValue(-1)" /></app-space-item>
-						<app-space-item><app-button text="+1" size="small" variant="filled" @click="stepValue(1)" /></app-space-item>
-						<app-space-item><app-button text="+10" size="small" variant="filled" @click="stepValue(10)" /></app-space-item>
-						<app-space-item><app-button text="归零" size="small" type="default" @click="playValue = 0" /></app-space-item>
-						<app-space-item><app-button text="128" size="small" type="default" @click="playValue = 128" /></app-space-item>
-					</app-space>
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">封顶上限（max）</text>
-					<app-segmented v-model="playMax" :options="maxOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<app-space wrap gap="md">
-						<app-space-item><app-checkbox v-model:checked="playDot" label="仅红点(dot)" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playAnchored" label="锚定目标元素" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playCustom" label="自定义 #badge 插槽" /></app-space-item>
-					</app-space>
-				</view>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="典型锚定形态">
-			<view class="demo-row badge-examples">
-				<view class="badge-sample">
-					<app-badge :value="128">
-						<view class="badge-anchor">
-							<app-icon name="bell" class="badge-icon" />
-						</view>
-					</app-badge>
-					<text class="app-t-2xs app-c-tertiary demo-mt-sm">封顶 99+</text>
-				</view>
-				<view class="badge-sample">
-					<app-badge dot>
-						<view class="badge-anchor badge-avatar">
-							<app-icon name="person" class="badge-icon" />
-						</view>
-					</app-badge>
-					<text class="app-t-2xs app-c-tertiary demo-mt-sm">头像红点</text>
-				</view>
-				<view class="badge-sample">
-					<app-badge>
-						<view class="badge-anchor">
-							<app-icon name="star" class="badge-icon" />
-						</view>
-						<template #badge>
-							<view class="badge-custom">
-								<text class="badge-custom-label">新</text>
+						<view class="demo-controls">
+							<view class="demo-prop-group demo-prop-group-first">
+								<text class="demo-prop-label">数值（value = {{ playValue }}）</text>
+								<app-space wrap gap="sm">
+									<app-space-item><app-button text="-1" size="small" variant="filled" @click="stepValue(-1)" /></app-space-item>
+									<app-space-item><app-button text="+1" size="small" variant="filled" @click="stepValue(1)" /></app-space-item>
+									<app-space-item><app-button text="+10" size="small" variant="filled" @click="stepValue(10)" /></app-space-item>
+									<app-space-item><app-button text="归零" size="small" type="default" @click="playValue = 0" /></app-space-item>
+									<app-space-item><app-button text="128" size="small" type="default" @click="playValue = 128" /></app-space-item>
+								</app-space>
 							</view>
-						</template>
-					</app-badge>
-					<text class="app-t-2xs app-c-tertiary demo-mt-sm">自定义插槽</text>
-				</view>
-			</view>
-		</app-card>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">封顶上限（max）</text>
+								<app-segmented v-model="playMax" :options="maxOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="playDot" label="仅红点(dot)" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playAnchored" label="锚定目标元素" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playCustom" label="自定义 #badge 插槽" /></app-space-item>
+								</app-space>
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="典型锚定形态">
+						<view class="demo-row badge-examples">
+							<view class="badge-sample">
+								<app-badge :value="128">
+									<view class="badge-anchor">
+										<app-icon name="bell" class="badge-icon" />
+									</view>
+								</app-badge>
+								<text class="app-t-2xs app-c-tertiary demo-mt-sm">封顶 99+</text>
+							</view>
+							<view class="badge-sample">
+								<app-badge dot>
+									<view class="badge-anchor badge-avatar">
+										<app-icon name="person" class="badge-icon" />
+									</view>
+								</app-badge>
+								<text class="app-t-2xs app-c-tertiary demo-mt-sm">头像红点</text>
+							</view>
+							<view class="badge-sample">
+								<app-badge>
+									<view class="badge-anchor">
+										<app-icon name="star" class="badge-icon" />
+									</view>
+									<template #badge>
+										<view class="badge-custom">
+											<text class="badge-custom-label">新</text>
+										</view>
+									</template>
+								</app-badge>
+								<text class="app-t-2xs app-c-tertiary demo-mt-sm">自定义插槽</text>
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 
 		<app-list title="独立徽标（无默认插槽）">
 			<app-list-item title="应用更新" :divider="false" arrow hover>

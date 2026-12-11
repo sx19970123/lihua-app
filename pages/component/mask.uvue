@@ -2,74 +2,85 @@
 	<view class="page-padding demo-page">
 		<demo-header title="遮罩 Mask" desc="全窗口同步压暗（含页顶原生导航条带与 tabBar），支持时长切换与逐帧进度" badge="弹层" />
 
-		<app-card class="demo-card" title="声明式显隐（visible + duration）" :extra="durationStr + 'ms'">
-			<text class="demo-hint mask-hint-top">浮层应与 app-mask 为同父兄弟（z-index &gt; 999），从而可点且不被压暗。</text>
-			<view class="demo-prop-group">
-				<text class="demo-prop-label">淡入淡出时长（duration）</text>
-				<app-segmented v-model="durationStr" :options="durationOptions" size="small" />
-			</view>
-			<view class="demo-mt-md">
-				<app-button :text="shown ? '关闭遮罩' : '打开遮罩'" block @click="toggle" />
-			</view>
-			<view class="demo-status-bar">
-				<text class="demo-status-text">visible = {{ visible }} · 遮罩点击 {{ clickCount }} 次</text>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="手动逐帧进度（setProgress）" :extra="progressText">
-			<text class="demo-hint mask-hint-top">拖动滑块或点快捷档位，验证导航栏条带与内容区同步明暗。</text>
-			<view class="demo-mt-sm">
-				<slider :value="progress * 100" @changing="onSlider" @change="onSlider" />
-			</view>
-			<view class="demo-btn-row demo-mt-sm">
-				<view class="demo-btn-cell">
-					<app-button text="0%" size="small" type="default" block @click="applyProgress(0)" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="50%" size="small" variant="filled" block @click="applyProgress(0.5)" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="100%" size="small" block @click="applyProgress(1)" />
-				</view>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="多实例叠加（A & B 独立遮罩）">
-			<text class="demo-hint mask-hint-top">开着 A 时从浮层叠开 B，关闭 A 后 B 保持原暗度，点空白只关顶层实例。</text>
-			<view class="demo-btn-row demo-mt-md">
-				<view class="demo-btn-cell">
-					<app-button text="打开 A" size="small" block @click="visibleA = true" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="打开 B" size="small" variant="filled" block @click="visibleB = true" />
-				</view>
-			</view>
-			<view class="demo-status-bar">
-				<text class="demo-status-text">A={{ visibleA }}({{ clickA }}) · B={{ visibleB }}({{ clickB }})</text>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="模态拦截（点空白不关闭）">
-			<text class="demo-hint mask-hint-top">遮罩只上报点击事件，点空白处仅累加计数，需点浮层内关闭按钮收起。</text>
-			<view class="demo-mt-md">
-				<app-button text="打开模态浮层" size="small" variant="filled" block @click="visibleM = true" />
-			</view>
-			<view class="demo-status-bar">
-				<text class="demo-status-text">visible = {{ visibleM }} · 空白点击 {{ clickM }} 次</text>
-			</view>
-		</app-card>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="声明式显隐（visible + duration）" :extra="durationStr + 'ms'">
+						<text class="demo-hint mask-hint-top">浮层应与 app-mask 为同父兄弟（z-index &gt; 999），从而可点且不被压暗。</text>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">淡入淡出时长（duration）</text>
+							<app-segmented v-model="durationStr" :options="durationOptions" size="small" />
+						</view>
+						<view class="demo-mt-md">
+							<app-button :text="shown ? '关闭遮罩' : '打开遮罩'" block @click="toggle" />
+						</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">visible = {{ visible }} · 遮罩点击 {{ clickCount }} 次</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="手动逐帧进度（setProgress）" :extra="progressText">
+						<text class="demo-hint mask-hint-top">拖动滑块或点快捷档位，验证导航栏条带与内容区同步明暗。</text>
+						<view class="demo-mt-sm">
+							<slider :value="progress * 100" @changing="onSlider" @change="onSlider" />
+						</view>
+						<view class="demo-btn-row demo-mt-sm">
+							<view class="demo-btn-cell">
+								<app-button text="0%" size="small" type="default" block @click="applyProgress(0)" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="50%" size="small" variant="filled" block @click="applyProgress(0.5)" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="100%" size="small" block @click="applyProgress(1)" />
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="多实例叠加（A & B 独立遮罩）">
+						<text class="demo-hint mask-hint-top">开着 A 时从浮层叠开 B，关闭 A 后 B 保持原暗度，点空白只关顶层实例。</text>
+						<view class="demo-btn-row demo-mt-md">
+							<view class="demo-btn-cell">
+								<app-button text="打开 A" size="small" block @click="visibleA = true" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="打开 B" size="small" variant="filled" block @click="visibleB = true" />
+							</view>
+						</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">A={{ visibleA }}({{ clickA }}) · B={{ visibleB }}({{ clickB }})</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="模态拦截（点空白不关闭）">
+						<text class="demo-hint mask-hint-top">遮罩只上报点击事件，点空白处仅累加计数，需点浮层内关闭按钮收起。</text>
+						<view class="demo-mt-md">
+							<app-button text="打开模态浮层" size="small" variant="filled" block @click="visibleM = true" />
+						</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">visible = {{ visibleM }} · 空白点击 {{ clickM }} 次</text>
+						</view>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 
 		<app-list title="tabBar 覆盖自检">
 			<app-list-item :divider="false" icon="eye" title="tab 页自检" value="盖住 tabBar" arrow hover
 				@click="goTabProbe" />
 		</app-list>
 
-		<app-card class="demo-card" title="运行环境与底部触发">
-			<text class="demo-hint mask-hint-top">{{ envText }}{{ bodyText }}</text>
-			<view class="demo-mt-md">
-				<app-button text="打开遮罩（底部位置测试）" type="default" block @click="toggle" />
-			</view>
-		</app-card>
+		<view class="demo-section">
+			<app-card title="运行环境与底部触发">
+				<text class="demo-hint mask-hint-top">{{ envText }}{{ bodyText }}</text>
+				<view class="demo-mt-md">
+					<app-button text="打开遮罩（底部位置测试）" type="default" block @click="toggle" />
+				</view>
+			</app-card>
+		</view>
 
 		<!-- 遮罩与浮层同父兄弟：浮层层序大于遮罩的 999 -->
 		<app-mask ref="maskEl" :visible="visible" :duration="durationNum" @click="onMaskClick" />
@@ -109,6 +120,8 @@
 </template>
 
 <script setup lang="ts">
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppList from '@/components/app-list/app-list.uvue'

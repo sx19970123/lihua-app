@@ -31,6 +31,11 @@ description: 在 lihua-app 中适配或排查 uni-app x Vapor 的 iOS 液态玻�
 - 在需要约束内容轮廓的层保留 `overflow: hidden`，例如有圆角的滚动列表、面板内容层或需要文字省略的行盒。浮动玻璃与滚动内容可以作为共同容器内的兄弟层，将圆角裁剪放在滚动内容层，并保持浮动玻璃的静止位置。
 - `app-space` 和 `app-space-item` 已允许溢出。`glass-insets` 只负责预留布局空间。如果切口仍贴着组件的静止边界，先按切口位置从组件外壳向外检查祖先层和视口，再用真机确认原生 `glass-effect-view` 是否仍在自身边界裁剪。切口与外层边界重合时，再按实际形变幅度调整对应方向的留白。
 
+- 在 iOS 26+ 使用玻璃卡片做单选或多选时，选项布局可以接在组的 `#custom` 插槽下，用 `app-space` / `app-space-item` 排列。每项可用带内距、`overflow: visible` 的相对定位容器，把背景作为玻璃卡片的兄弟节点。彩虹背景可以在自己的节点内裁圆角。尽量避免用有圆角裁剪的普通 `app-card` 包裹一组原生玻璃选项。
+- `app-glass-overflow` 只对应用该类的节点设置 `overflow: visible`。自定义容器可引入 `@/styles/glass-overflow.scss`，把类加到实际渲染的布局节点。若父级还有裁剪，继续检查父级的布局和留白。
+- `app-card` 启用原生玻璃时忽略 `selectable` 和 `selected`。点击、单选和多选继续由调用方或 Group 管理，普通表面仍可用这两个属性显示描边。
+- Card Demo 已在 iPhone 上做过单变量对照。保持背景、尺寸和位置一致，把紧贴玻璃卡片的祖先从 `overflow: visible` 切到 `overflow: hidden`，会复现左右边缘裁剪。排查同类现象时先对照最近的祖先，再逐层向外检查。早期布局同时改动了外层普通卡片和共享背景，对照结果只确认祖先裁剪足以复现，原布局的具体裁剪层未单独隔离。
+
 ## 余量与验收
 
 - 液态玻璃组件开启 Q 弹时，推荐使用 `app-space` 和 `app-space-item` 排列，并将实际生效的 Q 弹状态传给 Space 的 `glass-interactive`，为正常按下和回弹预留空间。默认上下各 **8 px**，左右各 **0 px**。`glass-insets` 可按边覆盖，单位为 px。省略的边沿用默认值，显式 `0` 清除该边余量。关闭后取消玻璃余量，`gap` 照常生效。

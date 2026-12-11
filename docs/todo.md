@@ -27,7 +27,7 @@
 官方有内置或 uni-ui x 版本，但样式不满意，按 sard 形态自己实现。
 
 - [ ] switch 开关 — 拟名 `app-switch`，sard `switch`，替换内置 `<switch>`
-- [ ] radio 单选 — 拟名 `app-radio`、`app-radio-group`，sard `radio`、`radio-group`，替换内置 `<radio>`，形态对齐 `app-checkbox`
+- [x] radio 单选 — `app-radio`、`app-radio-group`，sard `radio`、`radio-group`，替换内置 `<radio>`，形态对齐 `app-checkbox`
 - [ ] picker 选择器 — 拟名 `app-picker`，sard `picker`、`picker-item`，替换内置 `<picker>`
 - [ ] swiper 轮播 — 拟名 `app-swiper`，sard `swiper`、`swiper-dot`（`swiper` 不在官方索引里，有源码）
 - [ ] 下拉刷新 — 拟名 `app-pull-down-refresh`，sard `pull-down-refresh`

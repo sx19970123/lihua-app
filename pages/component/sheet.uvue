@@ -2,19 +2,21 @@
 	<view class="page-padding demo-page" :class="peekAlive ? 'sheet-demo-page' : ''">
 		<demo-header title="抽屉 Sheet" desc="支持贴底抽屉、露头、悬空卡片、自动高度、多层堆叠与原生液态玻璃" badge="弹层" />
 
-		<app-card class="demo-card" title="基础抽屉与高度比例" :extra="sheetHeightStr">
-			<view class="demo-prop-group demo-prop-group-first">
-				<text class="demo-prop-label">高度比例（height）</text>
-				<app-segmented v-model="sheetHeightStr" :options="heightOptions" size="small" />
-			</view>
-			<view v-if="sheetGlassSupported" class="demo-prop-group">
-				<app-checkbox v-model:checked="sheetDemoGlassEnabled" label="启用液态玻璃（glass）" />
-			</view>
-			<text v-else class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端显示普通抽屉。</text>
-			<view class="demo-mt-md">
-				<app-button text="打开基础抽屉" block @click="sheetDemoGlassVisible = true" />
-			</view>
-		</app-card>
+		<view class="demo-section">
+			<app-card title="基础抽屉与高度比例" :extra="sheetHeightStr">
+				<view class="demo-prop-group demo-prop-group-first">
+					<text class="demo-prop-label">高度比例（height）</text>
+					<app-segmented v-model="sheetHeightStr" :options="heightOptions" size="small" />
+				</view>
+				<view v-if="sheetGlassSupported" class="demo-prop-group">
+					<app-checkbox v-model:checked="sheetDemoGlassEnabled" label="启用液态玻璃（glass）" />
+				</view>
+				<text v-else class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端显示普通抽屉。</text>
+				<view class="demo-mt-md">
+					<app-button text="打开基础抽屉" block @click="sheetDemoGlassVisible = true" />
+				</view>
+			</app-card>
+		</view>
 
 		<app-sheet v-model:visible="sheetDemoGlassVisible" title="基础抽屉"
 			:glass="{ enabled: sheetDemoGlassEnabled }" :height="sheetHeightNum" body-at-top :body-scrollable="false">
@@ -23,34 +25,42 @@
 			</view>
 		</app-sheet>
 
-		<app-card class="demo-card" title="卡片模式（mode=card）">
-			<text class="demo-hint sheet-hint-top">面板四周留出边距，宽屏自动切换为居中卡片；支持与液态玻璃组合。</text>
-			<view class="demo-btn-row demo-mt-md">
-				<view class="demo-btn-cell">
-					<app-button text="普通卡片 (80%)" size="small" variant="filled" block @click="openCard(false)" />
-				</view>
-				<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="液态玻璃卡片" size="small" block @click="openCard(true)" />
-				</view>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="自动高度（auto-height）">
-			<text class="demo-hint sheet-hint-top">按内容自然高度展开，增减列表项时配合高度过渡平滑伸缩。</text>
-			<view class="demo-mt-md">
-				<app-button text="打开自动高度抽屉" variant="filled" block @click="autoVisible = true" />
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="三层堆叠（app-sheet-stack）" :extra="selectedStudio">
-			<text class="demo-hint sheet-hint-top">手机上后层顶部边缘逐层露头退让；点击制作公司可打开第三层确认抽屉。</text>
-			<view v-if="sheetGlassSupported" class="demo-prop-group">
-				<app-checkbox v-model:checked="stackGlassEnabled" label="三层全部启用液态玻璃" />
-			</view>
-			<view class="demo-mt-md">
-				<app-button text="打开番剧筛选（三层）" block @click="stackFilterVisible = true" />
-			</view>
-		</app-card>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="卡片模式（mode=card）">
+						<text class="demo-hint sheet-hint-top">面板四周留出边距，宽屏自动切换为居中卡片；支持与液态玻璃组合。</text>
+						<view class="demo-btn-row demo-mt-md">
+							<view class="demo-btn-cell">
+								<app-button text="普通卡片 (80%)" size="small" variant="filled" block @click="openCard(false)" />
+							</view>
+							<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="液态玻璃卡片" size="small" block @click="openCard(true)" />
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="自动高度（auto-height）">
+						<text class="demo-hint sheet-hint-top">按内容自然高度展开，增减列表项时配合高度过渡平滑伸缩。</text>
+						<view class="demo-mt-md">
+							<app-button text="打开自动高度抽屉" variant="filled" block @click="autoVisible = true" />
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="三层堆叠（app-sheet-stack）" :extra="selectedStudio">
+						<text class="demo-hint sheet-hint-top">手机上后层顶部边缘逐层露头退让；点击制作公司可打开第三层确认抽屉。</text>
+						<view v-if="sheetGlassSupported" class="demo-prop-group">
+							<app-checkbox v-model:checked="stackGlassEnabled" label="三层全部启用液态玻璃" />
+						</view>
+						<view class="demo-mt-md">
+							<app-button text="打开番剧筛选（三层）" block @click="stackFilterVisible = true" />
+						</view>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 
 		<app-sheet-stack :edge-offset="10">
 			<app-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :glass="stackGlass"
@@ -103,75 +113,83 @@
 			</app-sheet>
 		</app-sheet-stack>
 
-		<app-card class="demo-card" title="露头形态（mode=peek）" :extra="basicVisible ? '已展开' : (peekAlive ? '露头待命' : '未呼出')">
-			<text class="demo-hint sheet-hint-top">首次呼出才挂载抽屉；收起后底部保留头部露头，展开直达 80%。</text>
-			<view class="demo-prop-group">
-				<text class="demo-prop-label">头部形态（head）</text>
-				<app-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
-			</view>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="露头形态（mode=peek）" :extra="basicVisible ? '已展开' : (peekAlive ? '露头待命' : '未呼出')">
+						<text class="demo-hint sheet-hint-top">首次呼出才挂载抽屉；收起后底部保留头部露头，展开直达 80%。</text>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">头部形态（head）</text>
+							<app-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
+						</view>
 
-			<view class="demo-btn-row demo-mt-md">
-				<view class="demo-btn-cell">
-					<app-button text="呼出" size="small" block @click="summonPeek(false)" />
-				</view>
-				<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="玻璃呼出" size="small" variant="filled" block @click="summonPeek(true)" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="展开" size="small" variant="filled" block @click="expandPeek" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="收起" size="small" type="default" block @click="basicVisible = false" />
-				</view>
-			</view>
+						<view class="demo-btn-row demo-mt-md">
+							<view class="demo-btn-cell">
+								<app-button text="呼出" size="small" block @click="summonPeek(false)" />
+							</view>
+							<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="玻璃呼出" size="small" variant="filled" block @click="summonPeek(true)" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="展开" size="small" variant="filled" block @click="expandPeek" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="收起" size="small" type="default" block @click="basicVisible = false" />
+							</view>
+						</view>
 
-			<view class="demo-controls">
-				<app-space wrap gap="md">
-					<app-space-item><app-checkbox v-model:checked="closable" label="可关闭(closable)" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="draggable" label="可拖动(draggable)" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="closeOnContentDrag" label="内容顶下拉收起" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="peekLiftEnabled" label="上提阻尼" /></app-space-item>
-				</app-space>
-			</view>
+						<view class="demo-controls">
+							<app-space wrap gap="md">
+								<app-space-item><app-checkbox v-model:checked="closable" label="可关闭(closable)" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="draggable" label="可拖动(draggable)" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="closeOnContentDrag" label="内容顶下拉收起" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="peekLiftEnabled" label="上提阻尼" /></app-space-item>
+							</app-space>
+						</view>
 
-			<view class="demo-status-bar">
-				<text class="demo-status-text">visible={{ basicVisible }} · open × {{ openCount }} · close × {{ closeCount }}</text>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="滚动列表、下拉刷新与输入框">
-			<view class="demo-prop-group demo-prop-group-first">
-				<app-space wrap gap="md">
-					<app-space-item><app-checkbox v-model:checked="bareRefreshEnabled" label="开启下拉刷新" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="bareBounces" label="列表原生回弹" /></app-space-item>
-				</app-space>
-			</view>
-			<view class="demo-btn-row demo-mt-md">
-				<view class="demo-btn-cell">
-					<app-button text="滚动列表抽屉" size="small" variant="filled" block @click="bareVisible = true" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="带输入框抽屉" size="small" variant="filled" block @click="inputVisible = true" />
-				</view>
-			</view>
-			<view class="demo-status-bar">
-				<text class="demo-status-text">顶部={{ topText || '空' }} · 末尾={{ bottomText || '空' }}</text>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="返回键与侧滑返回（backBehavior）">
-			<view class="demo-btn-row">
-				<view class="demo-btn-cell">
-					<app-button text="拦截返回" size="small" type="default" block @click="openBackDemo('block')" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="返回关闭" size="small" variant="filled" block @click="openBackDemo('close')" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="放行返回" size="small" type="default" block @click="openBackDemo('navigate')" />
-				</view>
-			</view>
-		</app-card>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">visible={{ basicVisible }} · open × {{ openCount }} · close × {{ closeCount }}</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="滚动列表、下拉刷新与输入框">
+						<view class="demo-prop-group demo-prop-group-first">
+							<app-space wrap gap="md">
+								<app-space-item><app-checkbox v-model:checked="bareRefreshEnabled" label="开启下拉刷新" /></app-space-item>
+								<app-space-item><app-checkbox v-model:checked="bareBounces" label="列表原生回弹" /></app-space-item>
+							</app-space>
+						</view>
+						<view class="demo-btn-row demo-mt-md">
+							<view class="demo-btn-cell">
+								<app-button text="滚动列表抽屉" size="small" variant="filled" block @click="bareVisible = true" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="带输入框抽屉" size="small" variant="filled" block @click="inputVisible = true" />
+							</view>
+						</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">顶部={{ topText || '空' }} · 末尾={{ bottomText || '空' }}</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="返回键与侧滑返回（backBehavior）">
+						<view class="demo-btn-row">
+							<view class="demo-btn-cell">
+								<app-button text="拦截返回" size="small" type="default" block @click="openBackDemo('block')" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="返回关闭" size="small" variant="filled" block @click="openBackDemo('close')" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="放行返回" size="small" type="default" block @click="openBackDemo('navigate')" />
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 
 		<app-sheet v-model:visible="backDemoVisible" title="返回行为测试" :back-behavior="backDemoBehavior"
 			:height="0.4" :body-scrollable="false">

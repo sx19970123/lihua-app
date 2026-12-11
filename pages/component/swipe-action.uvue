@@ -2,31 +2,33 @@
 	<view class="page-padding demo-page">
 		<demo-header title="侧滑操作 SwipeAction" desc="双侧恒宽叠塔动作条，支持二次确认、异步冻结与平滑行移除" badge="列表" />
 
-		<app-card class="demo-card" title="控制与程序化调用" :extra="demoSwipeRows.length + ' 条'">
-			<app-checkbox v-model:checked="swipeDisabled" label="禁用侧滑手势（disabled）" />
+		<view class="demo-section">
+			<app-card title="控制与程序化调用" :extra="demoSwipeRows.length + ' 条'">
+				<app-checkbox v-model:checked="swipeDisabled" label="禁用侧滑手势（disabled）" />
 
-			<view class="demo-btn-row demo-mt-md">
-				<view class="demo-btn-cell">
-					<app-button text="展开左侧" size="small" variant="filled" block
-						:disabled="swipeDisabled || demoSwipeRows.length === 0" @click="openSample('left')" />
+				<view class="demo-btn-row demo-mt-md">
+					<view class="demo-btn-cell">
+						<app-button text="展开左侧" size="small" variant="filled" block
+							:disabled="swipeDisabled || demoSwipeRows.length === 0" @click="openSample('left')" />
+					</view>
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<app-button text="展开右侧" size="small" variant="filled" block
+							:disabled="swipeDisabled || demoSwipeRows.length === 0" @click="openSample('right')" />
+					</view>
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<app-button text="收起全部" size="small" type="default" block @click="closeAll" />
+					</view>
 				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="展开右侧" size="small" variant="filled" block
-						:disabled="swipeDisabled || demoSwipeRows.length === 0" @click="openSample('right')" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="收起全部" size="small" type="default" block @click="closeAll" />
-				</view>
-			</view>
 
-			<view class="demo-mt-sm">
-				<app-button text="重置示例列表" size="small" type="dashed" block @click="resetRows" />
-			</view>
+				<view class="demo-mt-sm">
+					<app-button text="重置示例列表" size="small" type="dashed" block @click="resetRows" />
+				</view>
 
-			<view class="demo-status-bar">
-				<text class="demo-status-text">剩余 {{ demoSwipeRows.length }} 条 · 最近事件：{{ swipeActionResult || '（无）' }}</text>
-			</view>
-		</app-card>
+				<view class="demo-status-bar">
+					<text class="demo-status-text">剩余 {{ demoSwipeRows.length }} 条 · 最近事件：{{ swipeActionResult || '（无）' }}</text>
+				</view>
+			</app-card>
+		</view>
 
 		<view class="demo-section-head">
 			<text class="demo-section-title">左右滑动列表行体验</text>

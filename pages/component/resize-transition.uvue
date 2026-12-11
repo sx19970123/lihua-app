@@ -2,94 +2,106 @@
 	<view class="page-padding demo-page">
 		<demo-header title="高度过渡 ResizeTransition" desc="包裹动态内容并平滑过渡外层高度，解决多端 CSS 高度过渡不一致" badge="基础" />
 
-		<app-card class="demo-card" title="展开与收起（对比开关）" :extra="transitionMode === 'on' ? heightB + 'px · ' + durationB + 'ms' : '无过渡'">
-			<view class="demo-prop-group demo-prop-group-first">
-				<app-segmented v-model="transitionMode" :options="modeOptions" size="small" />
-			</view>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="展开与收起（对比开关）" :extra="transitionMode === 'on' ? heightB + 'px · ' + durationB + 'ms' : '无过渡'">
+						<view class="demo-prop-group demo-prop-group-first">
+							<app-segmented v-model="transitionMode" :options="modeOptions" size="small" />
+						</view>
 
-			<view class="demo-mt-md">
-				<app-resize-transition v-if="transitionMode === 'on'" :refresh-key="openB" @resize="onResizeB">
-					<view v-show="openB" class="rt-block">
-						<text class="demo-body-text">开启高度过渡后，内容展开与收起会按高度差自动计算 140~360ms 缓动时长，带动外层卡片平滑伸缩。</text>
-					</view>
-				</app-resize-transition>
-				<view v-else v-show="openB" class="rt-block">
-					<text class="demo-body-text">未包裹高度过渡组件时，显示与隐藏会直接跳变，作为视觉对照。</text>
-				</view>
-			</view>
+						<view class="demo-mt-md">
+							<app-resize-transition v-if="transitionMode === 'on'" :refresh-key="openB" @resize="onResizeB">
+								<view v-show="openB" class="rt-block">
+									<text class="demo-body-text">开启高度过渡后，内容展开与收起会按高度差自动计算 140~360ms 缓动时长，带动外层卡片平滑伸缩。</text>
+								</view>
+							</app-resize-transition>
+							<view v-else v-show="openB" class="rt-block">
+								<text class="demo-body-text">未包裹高度过渡组件时，显示与隐藏会直接跳变，作为视觉对照。</text>
+							</view>
+						</view>
 
-			<view class="demo-mt-md">
-				<app-button :text="openB ? '收起内容' : '展开内容'" size="small" round @click="openB = !openB" />
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="增删行平滑过渡" :extra="rowsA + ' 行 · ' + heightA + 'px'">
-			<app-resize-transition ref="rtA" :refresh-key="rowsA" @resize="onResizeA">
-				<view class="demo-tail-rows">
-					<view v-for="i in renderedRowsA" :key="i" :class="i > rowsA ? 'demo-tail-row-leaving' : ''">
-						<app-list-item :divider="i > 1" :title="'动态列表行 ' + i" value="常驻项" :hover="false" />
-					</view>
-				</view>
-			</app-resize-transition>
-			<view class="demo-btn-row demo-mt-md">
-				<view class="demo-btn-cell">
-					<app-button text="减一行" size="small" variant="filled" block :disabled="rowsA <= 0 || leavingA" @click="removeA" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="加一行" size="small" block :disabled="rowsA >= 6 || leavingA" @click="addA" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="重量" size="small" type="default" block @click="refreshA" />
-				</view>
-			</view>
-			<view class="demo-status-bar">
-				<text class="demo-status-text">高度 {{ heightA }}px · 用时 {{ durationA }}ms · 可见 {{ rowsA }} / 6 行</text>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="树形控件自动联动" :extra="heightC + 'px'">
-			<text class="demo-hint rt-hint-top">点击树节点箭头展开或收起，内部高度变化同步上报外层过渡盒。</text>
-			<view class="demo-mt-sm">
-				<app-resize-transition ref="rtC" @resize="onResizeC">
-					<app-tree :data="demoTree" default-expand-all :max-height="600" />
-				</app-resize-transition>
-			</view>
-			<view class="demo-mt-md">
-				<app-button text="手动重量（refresh）" size="small" variant="filled" @click="refreshC" />
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="嵌套过渡" :extra="heightD + 'px'">
-			<app-resize-transition @resize="onResizeD">
-				<view class="rt-block">
-					<text class="demo-body-text">外层常驻内容区</text>
-				</view>
-				<app-resize-transition :refresh-key="openD" :sync-frames="syncNestedFrames">
-					<view v-show="openD" class="rt-block rt-block-gap">
-						<text class="demo-body-text">内层独立过渡区：内层展开或收起时，外层过渡盒会同步跟随高度变化。</text>
-					</view>
-				</app-resize-transition>
-			</app-resize-transition>
-			<view class="demo-mt-md">
-				<app-button :text="openD ? '收起内层' : '展开内层'" size="small" round @click="openD = !openD" />
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="本端 CSS 高度过渡探针" :extra="probeH + 'px'">
-			<text class="demo-hint rt-hint-top">直接修改盒子 height 样式；平滑变化表示当前端支持原生 CSS 高度过渡。</text>
-			<view class="rt-probe demo-mt-sm" :style="{ height: probeH + 'px' }">
-				<view class="rt-probe-block">
-					<text class="demo-body-text">固定 100px 探针内容块</text>
-				</view>
-			</view>
-			<view class="demo-mt-md">
-				<app-button :text="probeOpen ? '收起探针' : '展开探针'" size="small" type="default" @click="toggleProbe" />
-			</view>
-		</app-card>
+						<view class="demo-mt-md">
+							<app-button :text="openB ? '收起内容' : '展开内容'" size="small" round @click="openB = !openB" />
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="增删行平滑过渡" :extra="rowsA + ' 行 · ' + heightA + 'px'">
+						<app-resize-transition ref="rtA" :refresh-key="rowsA" @resize="onResizeA">
+							<view class="demo-tail-rows">
+								<view v-for="i in renderedRowsA" :key="i" :class="i > rowsA ? 'demo-tail-row-leaving' : ''">
+									<app-list-item :divider="i > 1" :title="'动态列表行 ' + i" value="常驻项" :hover="false" />
+								</view>
+							</view>
+						</app-resize-transition>
+						<view class="demo-btn-row demo-mt-md">
+							<view class="demo-btn-cell">
+								<app-button text="减一行" size="small" variant="filled" block :disabled="rowsA <= 0 || leavingA" @click="removeA" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="加一行" size="small" block :disabled="rowsA >= 6 || leavingA" @click="addA" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="重量" size="small" type="default" block @click="refreshA" />
+							</view>
+						</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">高度 {{ heightA }}px · 用时 {{ durationA }}ms · 可见 {{ rowsA }} / 6 行</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="树形控件自动联动" :extra="heightC + 'px'">
+						<text class="demo-hint rt-hint-top">点击树节点箭头展开或收起，内部高度变化同步上报外层过渡盒。</text>
+						<view class="demo-mt-sm">
+							<app-resize-transition ref="rtC" @resize="onResizeC">
+								<app-tree :data="demoTree" default-expand-all :max-height="600" />
+							</app-resize-transition>
+						</view>
+						<view class="demo-mt-md">
+							<app-button text="手动重量（refresh）" size="small" variant="filled" @click="refreshC" />
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="嵌套过渡" :extra="heightD + 'px'">
+						<app-resize-transition @resize="onResizeD">
+							<view class="rt-block">
+								<text class="demo-body-text">外层常驻内容区</text>
+							</view>
+							<app-resize-transition :refresh-key="openD" :sync-frames="syncNestedFrames">
+								<view v-show="openD" class="rt-block rt-block-gap">
+									<text class="demo-body-text">内层独立过渡区：内层展开或收起时，外层过渡盒会同步跟随高度变化。</text>
+								</view>
+							</app-resize-transition>
+						</app-resize-transition>
+						<view class="demo-mt-md">
+							<app-button :text="openD ? '收起内层' : '展开内层'" size="small" round @click="openD = !openD" />
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="本端 CSS 高度过渡探针" :extra="probeH + 'px'">
+						<text class="demo-hint rt-hint-top">直接修改盒子 height 样式；平滑变化表示当前端支持原生 CSS 高度过渡。</text>
+						<view class="rt-probe demo-mt-sm" :style="{ height: probeH + 'px' }">
+							<view class="rt-probe-block">
+								<text class="demo-body-text">固定 100px 探针内容块</text>
+							</view>
+						</view>
+						<view class="demo-mt-md">
+							<app-button :text="probeOpen ? '收起探针' : '展开探针'" size="small" type="default" @click="toggleProbe" />
+						</view>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppListItem from '@/components/app-list-item/app-list-item.uvue'

@@ -2,83 +2,91 @@
 	<view class="page-padding demo-page">
 		<demo-header title="加载指示器 Loading" desc="iOS 呈现原生雪花，其余端呈现引擎弧线；支持暂停控制隐藏耗电" badge="基础" />
 
-		<app-card class="demo-card" title="交互预览" :extra="paused ? '已暂停' : '旋转中'">
-			<view class="demo-stage loading-preview-stage" :class="colorKey === 'white' ? 'loading-preview-dark' : ''">
-				<app-loading :size="sizeNum" :primary="colorKey === 'primary'" :color="customColor" :paused="paused" />
-				<text class="app-t-sm demo-mt-sm"
-					:class="colorKey === 'white' ? 'loading-text-inverse' : 'app-c-secondary'">size = {{ sizeNum }}px · {{ colorLabel }}</text>
-			</view>
-
-			<view class="demo-controls">
-				<view class="demo-prop-group demo-prop-group-first">
-					<text class="demo-prop-label">尺寸（size / px）</text>
-					<app-segmented v-model="sizeStr" :options="sizeOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">指示色（primary / color）</text>
-					<app-tag-group v-model="colorKey" :options="colorOptions" size="small" round />
-				</view>
-				<view class="demo-prop-group">
-					<app-checkbox v-model:checked="paused" label="暂停旋转（paused，常驻隐藏时应开启）" />
-				</view>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="尺寸与色彩对照">
-			<text class="demo-prop-label">默认文本色（16 / 20 / 24 / 32px）</text>
-			<view class="loading-row">
-				<view v-for="s in [16, 20, 24, 32]" :key="s" class="loading-cell">
-					<view class="loading-box">
-						<app-loading :size="s" />
-					</view>
-					<text class="app-t-2xs app-c-tertiary">{{ s }}px</text>
-				</view>
-			</view>
-
-			<text class="demo-prop-label demo-mt-md">主色与自定义色</text>
-			<view class="loading-row">
-				<view class="loading-cell">
-					<view class="loading-box">
-						<app-loading :size="22" primary />
-					</view>
-					<text class="app-t-2xs app-c-tertiary">primary</text>
-				</view>
-				<view class="loading-cell">
-					<view class="loading-box">
-						<app-loading :size="22" color="#ef4444" />
-					</view>
-					<text class="app-t-2xs app-c-tertiary">危险红</text>
-				</view>
-				<view class="loading-cell">
-					<view class="loading-box">
-						<app-loading :size="22" color="#22c55e" />
-					</view>
-					<text class="app-t-2xs app-c-tertiary">成功绿</text>
-				</view>
-				<view class="loading-cell">
-					<view class="loading-box loading-box-solid">
-						<app-loading :size="20" color="#ffffff" />
-					</view>
-					<text class="app-t-2xs app-c-tertiary">深底反白</text>
-				</view>
-			</view>
-			<text class="demo-hint">iOS 系统雪花为非矢量图形，建议尺寸不超过 37px。</text>
-		</app-card>
-
-		<app-card class="demo-card" title="常见搭配场景">
-			<app-space wrap gap="md" align="center">
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
 				<app-space-item>
-					<app-button text="加载中" loading />
+					<app-card title="交互预览" :extra="paused ? '已暂停' : '旋转中'">
+						<view class="demo-stage loading-preview-stage" :class="colorKey === 'white' ? 'loading-preview-dark' : ''">
+							<app-loading :size="sizeNum" :primary="colorKey === 'primary'" :color="customColor" :paused="paused" />
+							<text class="app-t-sm demo-mt-sm"
+								:class="colorKey === 'white' ? 'loading-text-inverse' : 'app-c-secondary'">size = {{ sizeNum }}px · {{ colorLabel }}</text>
+						</view>
+
+						<view class="demo-controls">
+							<view class="demo-prop-group demo-prop-group-first">
+								<text class="demo-prop-label">尺寸（size / px）</text>
+								<app-segmented v-model="sizeStr" :options="sizeOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">指示色（primary / color）</text>
+								<app-tag-group v-model="colorKey" :options="colorOptions" size="small" round />
+							</view>
+							<view class="demo-prop-group">
+								<app-checkbox v-model:checked="paused" label="暂停旋转（paused，常驻隐藏时应开启）" />
+							</view>
+						</view>
+					</app-card>
 				</app-space-item>
 				<app-space-item>
-					<app-button text="提交中" variant="filled" loading />
+					<app-card title="尺寸与色彩对照">
+						<text class="demo-prop-label">默认文本色（16 / 20 / 24 / 32px）</text>
+						<view class="loading-row">
+							<view v-for="s in [16, 20, 24, 32]" :key="s" class="loading-cell">
+								<view class="loading-box">
+									<app-loading :size="s" />
+								</view>
+								<text class="app-t-2xs app-c-tertiary">{{ s }}px</text>
+							</view>
+						</view>
+
+						<text class="demo-prop-label demo-mt-md">主色与自定义色</text>
+						<view class="loading-row">
+							<view class="loading-cell">
+								<view class="loading-box">
+									<app-loading :size="22" primary />
+								</view>
+								<text class="app-t-2xs app-c-tertiary">primary</text>
+							</view>
+							<view class="loading-cell">
+								<view class="loading-box">
+									<app-loading :size="22" color="#ef4444" />
+								</view>
+								<text class="app-t-2xs app-c-tertiary">危险红</text>
+							</view>
+							<view class="loading-cell">
+								<view class="loading-box">
+									<app-loading :size="22" color="#22c55e" />
+								</view>
+								<text class="app-t-2xs app-c-tertiary">成功绿</text>
+							</view>
+							<view class="loading-cell">
+								<view class="loading-box loading-box-solid">
+									<app-loading :size="20" color="#ffffff" />
+								</view>
+								<text class="app-t-2xs app-c-tertiary">深底反白</text>
+							</view>
+						</view>
+						<text class="demo-hint">iOS 系统雪花为非矢量图形，建议尺寸不超过 37px。</text>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="常见搭配场景">
+						<app-space wrap gap="md" align="center">
+							<app-space-item>
+								<app-button text="加载中" loading />
+							</app-space-item>
+							<app-space-item>
+								<app-button text="提交中" variant="filled" loading />
+							</app-space-item>
+						</app-space>
+						<view class="loading-inline-row demo-mt-md">
+							<app-loading :size="16" primary />
+							<text class="app-t-base app-c-secondary loading-inline-text">正在同步数据…</text>
+						</view>
+					</app-card>
 				</app-space-item>
 			</app-space>
-			<view class="loading-inline-row demo-mt-md">
-				<app-loading :size="16" primary />
-				<text class="app-t-base app-c-secondary loading-inline-text">正在同步数据…</text>
-			</view>
-		</app-card>
+		</view>
 	</view>
 </template>
 

@@ -2,91 +2,101 @@
 	<view class="page-padding demo-page">
 		<demo-header title="分段器 Segmented" desc="支持点击与按住滑块拖动、弹簧落位、图标及液态玻璃轨道" badge="操作" />
 
-		<app-card class="demo-card" title="交互预览" :extra="'change × ' + playChangeCount">
-			<view class="demo-stage demo-stage-stretch segmented-preview-stage">
-				<app-segmented v-model="playValue" :options="playOptions" :size="playSizeTyped"
-					:shape="playShapeTyped" :block="playBlock" :disabled="playDisabled" :hover="playHover"
-					@change="playChangeCount++" />
-			</view>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="交互预览" :extra="'change × ' + playChangeCount">
+						<view class="demo-stage demo-stage-stretch segmented-preview-stage">
+							<app-segmented v-model="playValue" :options="playOptions" :size="playSizeTyped"
+								:shape="playShapeTyped" :block="playBlock" :disabled="playDisabled" :hover="playHover"
+								@change="playChangeCount++" />
+						</view>
 
-			<view class="demo-status-bar">
-				<text class="demo-status-text">当前选中 value = {{ playValue }}</text>
-			</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">当前选中 value = {{ playValue }}</text>
+						</view>
 
-			<view class="demo-controls">
-				<view class="demo-prop-group demo-prop-group-first">
-					<text class="demo-prop-label">选项形态（options）</text>
-					<app-tag-group v-model="playOptionMode" :options="optionModeTags" size="small" round />
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">尺寸（size）</text>
-					<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">形状（shape）</text>
-					<app-segmented v-model="playShape" :options="shapeOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<app-space wrap gap="md">
-						<app-space-item><app-checkbox v-model:checked="playBlock" label="铺满宽度(block)" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playHover" label="按压高亮(hover)" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playDisabled" label="全局禁用" /></app-space-item>
-					</app-space>
-				</view>
-			</view>
-		</app-card>
+						<view class="demo-controls">
+							<view class="demo-prop-group demo-prop-group-first">
+								<text class="demo-prop-label">选项形态（options）</text>
+								<app-tag-group v-model="playOptionMode" :options="optionModeTags" size="small" round />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">尺寸（size）</text>
+								<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">形状（shape）</text>
+								<app-segmented v-model="playShape" :options="shapeOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="playBlock" label="铺满宽度(block)" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playHover" label="按压高亮(hover)" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playDisabled" label="全局禁用" /></app-space-item>
+								</app-space>
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="三档外高与输入框对齐（32 / 44 / 52px）">
+						<app-space direction="vertical" gap="md" align="stretch">
+							<app-space-item>
+								<app-segmented v-model="segSize" :options="segOptions" size="small" />
+							</app-space-item>
+							<app-space-item>
+								<app-input v-model="cmpText" size="small" placeholder="对应输入框 small（32px）" />
+							</app-space-item>
+							<app-space-item>
+								<app-segmented v-model="segSize" :options="segOptions" />
+							</app-space-item>
+							<app-space-item>
+								<app-input v-model="cmpText" placeholder="对应输入框 default（44px）" />
+							</app-space-item>
+							<app-space-item>
+								<app-segmented v-model="segSize" :options="segOptions" size="large" />
+							</app-space-item>
+							<app-space-item>
+								<app-input v-model="cmpText" size="large" placeholder="对应输入框 large（52px）" />
+							</app-space-item>
+						</app-space>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="胶囊形状与自定义图标槽">
+						<text class="demo-prop-label">shape="round" · small / default / large</text>
+						<app-space direction="vertical" gap="sm" align="stretch">
+							<app-space-item>
+								<app-segmented v-model="segRound" :options="segOptions" shape="round" size="small" />
+							</app-space-item>
+							<app-space-item>
+								<app-segmented v-model="segRound" :options="segOptions" shape="round" />
+							</app-space-item>
+							<app-space-item>
+								<app-segmented v-model="segRound" :options="segOptions" shape="round" size="large" />
+							</app-space-item>
+						</app-space>
 
-		<app-card class="demo-card" title="三档外高与输入框对齐（32 / 44 / 52px）">
-			<app-space direction="vertical" gap="md" align="stretch">
-				<app-space-item>
-					<app-segmented v-model="segSize" :options="segOptions" size="small" />
-				</app-space-item>
-				<app-space-item>
-					<app-input v-model="cmpText" size="small" placeholder="对应输入框 small（32px）" />
-				</app-space-item>
-				<app-space-item>
-					<app-segmented v-model="segSize" :options="segOptions" />
-				</app-space-item>
-				<app-space-item>
-					<app-input v-model="cmpText" placeholder="对应输入框 default（44px）" />
-				</app-space-item>
-				<app-space-item>
-					<app-segmented v-model="segSize" :options="segOptions" size="large" />
-				</app-space-item>
-				<app-space-item>
-					<app-input v-model="cmpText" size="large" placeholder="对应输入框 large（52px）" />
+						<text class="demo-prop-label demo-mt-lg">#icon 作用域插槽（item / index / selected）</text>
+						<view class="demo-mt-sm">
+							<app-segmented v-model="segSlot" :options="segOptions">
+								<template #icon="{ index, selected }">
+									<view class="seg-slot-icon-wrap">
+										<app-icon class="seg-slot-icon" :class="selected ? 'seg-slot-icon-on' : ''"
+											:name="slotIcons[index]" />
+									</view>
+								</template>
+							</app-segmented>
+						</view>
+						<text class="demo-hint">block=false 时宽度随最宽段自适应等分并靠左：</text>
+						<view class="demo-mt-sm">
+							<app-segmented v-model="segHug" :options="segHugOptions" :block="false" />
+						</view>
+					</app-card>
 				</app-space-item>
 			</app-space>
-		</app-card>
-
-		<app-card class="demo-card" title="胶囊形状与自定义图标槽">
-			<text class="demo-prop-label">shape="round" · small / default / large</text>
-			<app-space direction="vertical" gap="sm" align="stretch">
-				<app-space-item>
-					<app-segmented v-model="segRound" :options="segOptions" shape="round" size="small" />
-				</app-space-item>
-				<app-space-item>
-					<app-segmented v-model="segRound" :options="segOptions" shape="round" />
-				</app-space-item>
-				<app-space-item>
-					<app-segmented v-model="segRound" :options="segOptions" shape="round" size="large" />
-				</app-space-item>
-			</app-space>
-
-			<text class="demo-prop-label demo-mt-lg">#icon 作用域插槽（item / index / selected）</text>
-			<view class="demo-mt-sm">
-				<app-segmented v-model="segSlot" :options="segOptions">
-					<template #icon="{ index, selected }">
-						<app-icon class="seg-slot-icon" :class="selected ? 'seg-slot-icon-on' : ''"
-							:name="slotIcons[index]" />
-					</template>
-				</app-segmented>
-			</view>
-			<text class="demo-hint">block=false 时宽度随最宽段自适应等分并靠左：</text>
-			<view class="demo-mt-sm">
-				<app-segmented v-model="segHug" :options="segHugOptions" :block="false" />
-			</view>
-		</app-card>
+		</view>
 
 		<view class="demo-section-head">
 			<text class="demo-section-title">液态玻璃轨道与滑块</text>
@@ -228,8 +238,11 @@
 		z-index: 1;
 	}
 
-	.seg-slot-icon {
+	.seg-slot-icon-wrap {
 		margin-right: var(--std-gap-xs);
+	}
+
+	.seg-slot-icon {
 		font-size: 18px;
 		color: var(--std-secondary-color);
 	}

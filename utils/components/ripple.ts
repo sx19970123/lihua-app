@@ -3,15 +3,8 @@ import { onUnmounted, ref } from 'vue'
 export type RippleWave = { id: number, style: string, color: string, fadeMs: number }
 
 /**
- * Android 涟漪。接入时给原触区加节点 ref 和 position: relative，
- * 在它内部、内容层下方放 <app-ripple :waves="rippleWaves" />。
- * 在 setup 中取 const rippleWaves = ripple.waves，供模板自动解包。
- *
- * 复用原来的触摸回调：允许反馈且是单指时调用 start(touch, element, color)。
- * start 返回 false 时可沿用普通按压反馈。滑动、多指或 touchcancel 调 cancel()，
- * 按住时涟漪扩散后保留颜色，正常松手调 end() 开始淡出。
- * 已松手的涟漪独立播放，后续点击或取消不会提前清理它。
- * 点击、禁用判断和滚动阈值仍由宿主处理。第四个参数传 true 可从绘制区中央扩散。
+ * 原生波纹不可用时，由 usePressFeedback 驱动的 Android 波纹回退。
+ * 松手后各波纹独立淡出，取消只移除当前按压的波纹。
  */
 export function useRipple() {
 	const waves = ref<RippleWave[]>([])

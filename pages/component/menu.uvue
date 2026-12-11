@@ -21,15 +21,17 @@
 			</template>
 		</template>
 
-		<app-card v-else class="demo-card">
-			<view class="menu-empty">
-				<app-icon name="search" :size="28" class="menu-empty-icon" />
-				<text class="demo-hint">没有匹配「{{ keyword }}」的组件</text>
-				<view class="demo-mt-md">
-					<app-button text="清空搜索" size="small" variant="filled" round @click="keyword = ''" />
+		<view v-else class="demo-section">
+			<app-card>
+				<view class="menu-empty">
+					<app-icon name="search" :size="28" class="menu-empty-icon" />
+					<text class="demo-hint">没有匹配「{{ keyword }}」的组件</text>
+					<view class="demo-mt-md">
+						<app-button text="清空搜索" size="small" variant="filled" round @click="keyword = ''" />
+					</view>
 				</view>
-			</view>
-		</app-card>
+			</app-card>
+		</view>
 	</view>
 </template>
 
@@ -66,7 +68,7 @@
 				{ name: 'app-input', label: '输入框', icon: 'edit', url: '/pages/component/input' },
 				{ name: 'app-code-input', label: '验证码 / PIN', icon: 'lock', url: '/pages/component/code-input' },
 				{ name: 'app-checkbox', label: '复选框', icon: 'checkbox', url: '/pages/component/checkbox' },
-				{ name: 'app-checkbox-group', label: '复选组', icon: 'checkbox-checked', url: '/pages/component/checkbox-group' }
+				{ name: 'app-radio', label: '单选与单选组', icon: 'circle', url: '/pages/component/radio' }
 			]
 		},
 		{

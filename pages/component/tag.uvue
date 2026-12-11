@@ -2,119 +2,129 @@
 	<view class="page-padding demo-page">
 		<demo-header title="标签 Tag & TagGroup" desc="自动色板衍生、三种变体、单多选标签组与原生液态玻璃" badge="数据展示" />
 
-		<app-card class="demo-card" title="交互预览" :extra="playVariant + ' · ' + playSize">
-			<view class="demo-stage">
-				<app-tag v-if="playVisible" v-model:checked="playChecked" text="属性预览标签" :color="playColorStr"
-					:variant="playVariantTyped" :size="playSizeTyped" :round="playRound" :icon="playIcon ? 'star' : ''"
-					:checkable="playCheckable" :closable="playClosable" @close="playVisible = false" />
-				<app-button v-else text="标签已关闭，点击恢复" size="small" variant="filled" round @click="playVisible = true" />
-			</view>
-
-			<view v-if="playCheckable" class="demo-status-bar">
-				<text class="demo-status-text">checkable 选中态：{{ playChecked }}</text>
-			</view>
-
-			<view class="demo-controls">
-				<view class="demo-prop-group demo-prop-group-first">
-					<text class="demo-prop-label">变体（variant）</text>
-					<app-segmented v-model="playVariant" :options="variantOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">尺寸（size）</text>
-					<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">颜色（color）</text>
-					<app-tag-group v-model="playColor" :options="playColorOptions" size="small" round />
-				</view>
-				<view class="demo-prop-group">
-					<app-space wrap gap="md">
-						<app-space-item><app-checkbox v-model:checked="playRound" label="胶囊(round)" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playIcon" label="图标(icon)" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playCheckable" label="可选中" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playClosable" label="可关闭" /></app-space-item>
-					</app-space>
-				</view>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="预设颜色（PRESET_COLORS）">
-			<app-space wrap gap="sm">
-				<app-space-item v-for="color in presetColors" :key="color">
-					<app-tag :text="color" :color="color" />
-				</app-space-item>
-			</app-space>
-		</app-card>
-
-		<app-card class="demo-card" title="语义状态、变体与自定义">
-			<text class="demo-prop-label">语义状态</text>
-			<view class="demo-mt-sm">
-				<app-space wrap gap="sm">
-					<app-space-item><app-tag text="默认" /></app-space-item>
-					<app-space-item><app-tag text="主色" color="primary" /></app-space-item>
-					<app-space-item><app-tag text="处理中" color="processing" /></app-space-item>
-					<app-space-item><app-tag text="成功" color="success" icon="check" /></app-space-item>
-					<app-space-item><app-tag text="警告" color="warning" /></app-space-item>
-					<app-space-item><app-tag text="错误" color="error" /></app-space-item>
-				</app-space>
-			</view>
-
-			<text class="demo-prop-label demo-mt-lg">变体、尺寸、渐变与 #icon 插槽</text>
-			<view class="demo-mt-sm">
-				<app-space wrap gap="sm" align="center">
-					<app-space-item><app-tag text="淡底" color="purple" /></app-space-item>
-					<app-space-item><app-tag text="描边" color="purple" variant="outlined" /></app-space-item>
-					<app-space-item><app-tag text="实底" color="purple" variant="solid" /></app-space-item>
-					<app-space-item><app-tag text="小号" color="cyan" size="small" /></app-space-item>
-					<app-space-item><app-tag text="大号" color="cyan" size="large" /></app-space-item>
-					<app-space-item>
-						<app-tag text="自定义图标" color="#625be5" round>
-							<template #icon="{ iconSize }">
-								<app-icon class="demo-tag-star" name="star" :size="iconSize" />
-							</template>
-						</app-tag>
-					</app-space-item>
-					<app-space-item>
-						<app-tag text="渐变" color="linear-gradient(to right,blue,purple)" variant="solid" round />
-					</app-space-item>
-				</app-space>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="选中与关闭交互">
-			<app-space wrap gap="md" align="center">
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
 				<app-space-item>
-					<app-tag v-model:checked="primaryChecked" text="主色选中" checkable round />
+					<app-card title="交互预览" :extra="playVariant + ' · ' + playSize">
+						<view class="demo-stage">
+							<app-tag v-if="playVisible" v-model:checked="playChecked" text="属性预览标签" :color="playColorStr"
+								:variant="playVariantTyped" :size="playSizeTyped" :round="playRound" :icon="playIcon ? 'star' : ''"
+								:checkable="playCheckable" :closable="playClosable" @close="playVisible = false" />
+							<app-button v-else text="标签已关闭，点击恢复" size="small" variant="filled" round @click="playVisible = true" />
+						</view>
+
+						<view v-if="playCheckable" class="demo-status-bar">
+							<text class="demo-status-text">checkable 选中态：{{ playChecked }}</text>
+						</view>
+
+						<view class="demo-controls">
+							<view class="demo-prop-group demo-prop-group-first">
+								<text class="demo-prop-label">变体（variant）</text>
+								<app-segmented v-model="playVariant" :options="variantOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">尺寸（size）</text>
+								<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">颜色（color）</text>
+								<app-tag-group v-model="playColor" :options="playColorOptions" size="small" round />
+							</view>
+							<view class="demo-prop-group">
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="playRound" label="胶囊(round)" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playIcon" label="图标(icon)" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playCheckable" label="可选中" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playClosable" label="可关闭" /></app-space-item>
+								</app-space>
+							</view>
+						</view>
+					</app-card>
 				</app-space-item>
-				<app-space-item v-if="customVisible">
-					<app-tag v-model:checked="customChecked" text="科幻" color="geekblue" variant="outlined" checkable
-						closable round @close="customVisible = false" />
+				<app-space-item>
+					<app-card title="预设颜色（PRESET_COLORS）">
+						<app-space wrap gap="sm">
+							<app-space-item v-for="color in presetColors" :key="color">
+								<app-tag :text="color" :color="color" />
+							</app-space-item>
+						</app-space>
+					</app-card>
 				</app-space-item>
-				<app-space-item v-if="removableVisible">
-					<app-tag text="已看过" color="success" closable @close="removableVisible = false" />
+				<app-space-item>
+					<app-card title="语义状态、变体与自定义">
+						<text class="demo-prop-label">语义状态</text>
+						<view class="demo-mt-sm">
+							<app-space wrap gap="sm">
+								<app-space-item><app-tag text="默认" /></app-space-item>
+								<app-space-item><app-tag text="主色" color="primary" /></app-space-item>
+								<app-space-item><app-tag text="处理中" color="processing" /></app-space-item>
+								<app-space-item><app-tag text="成功" color="success" icon="check" /></app-space-item>
+								<app-space-item><app-tag text="警告" color="warning" /></app-space-item>
+								<app-space-item><app-tag text="错误" color="error" /></app-space-item>
+							</app-space>
+						</view>
+
+						<text class="demo-prop-label demo-mt-lg">变体、尺寸、渐变与 #icon 插槽</text>
+						<view class="demo-mt-sm">
+							<app-space wrap gap="sm" align="center">
+								<app-space-item><app-tag text="淡底" color="purple" /></app-space-item>
+								<app-space-item><app-tag text="描边" color="purple" variant="outlined" /></app-space-item>
+								<app-space-item><app-tag text="实底" color="purple" variant="solid" /></app-space-item>
+								<app-space-item><app-tag text="小号" color="cyan" size="small" /></app-space-item>
+								<app-space-item><app-tag text="大号" color="cyan" size="large" /></app-space-item>
+								<app-space-item>
+									<app-tag text="自定义图标" color="#625be5" round>
+										<template #icon="{ iconSize }">
+											<app-icon class="demo-tag-star" name="star" :size="iconSize" />
+										</template>
+									</app-tag>
+								</app-space-item>
+								<app-space-item>
+									<app-tag text="渐变" color="linear-gradient(to right,blue,purple)" variant="solid" round />
+								</app-space-item>
+							</app-space>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="选中与关闭交互">
+						<app-space wrap gap="md" align="center">
+							<app-space-item>
+								<app-tag v-model:checked="primaryChecked" text="主色选中" checkable round />
+							</app-space-item>
+							<app-space-item v-if="customVisible">
+								<app-tag v-model:checked="customChecked" text="科幻" color="geekblue" variant="outlined" checkable
+									closable round @close="customVisible = false" />
+							</app-space-item>
+							<app-space-item v-if="removableVisible">
+								<app-tag text="已看过" color="success" closable @close="removableVisible = false" />
+							</app-space-item>
+						</app-space>
+						<view class="demo-mt-md">
+							<app-button text="重置选中与关闭状态" size="small" variant="filled" round @click="reset" />
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="标签组（app-tag-group）">
+						<text class="demo-prop-label">单选 · 保留已选项（当前：{{ singleSelection ?? '无' }}）</text>
+						<view class="demo-mt-sm">
+							<app-tag-group v-model="singleSelection" :options="groupOptions" round />
+						</view>
+
+						<text class="demo-prop-label demo-mt-lg">单选 · 允许再点取消（当前：{{ optionalSelection ?? '无' }}）</text>
+						<view class="demo-mt-sm">
+							<app-tag-group v-model="optionalSelection" :options="groupOptions" allow-deselect round />
+						</view>
+
+						<text class="demo-prop-label demo-mt-lg">多选模式（当前：{{ multipleSelection.join(', ') || '无' }}）</text>
+						<view class="demo-mt-sm">
+							<app-tag-group v-model="multipleSelection" :options="groupOptions" multiple round />
+						</view>
+					</app-card>
 				</app-space-item>
 			</app-space>
-			<view class="demo-mt-md">
-				<app-button text="重置选中与关闭状态" size="small" variant="filled" round @click="reset" />
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="标签组（app-tag-group）">
-			<text class="demo-prop-label">单选 · 保留已选项（当前：{{ singleSelection ?? '无' }}）</text>
-			<view class="demo-mt-sm">
-				<app-tag-group v-model="singleSelection" :options="groupOptions" round />
-			</view>
-
-			<text class="demo-prop-label demo-mt-lg">单选 · 允许再点取消（当前：{{ optionalSelection ?? '无' }}）</text>
-			<view class="demo-mt-sm">
-				<app-tag-group v-model="optionalSelection" :options="groupOptions" allow-deselect round />
-			</view>
-
-			<text class="demo-prop-label demo-mt-lg">多选模式（当前：{{ multipleSelection.join(', ') || '无' }}）</text>
-			<view class="demo-mt-sm">
-				<app-tag-group v-model="multipleSelection" :options="groupOptions" multiple round />
-			</view>
-		</app-card>
+		</view>
 
 		<view class="demo-section-head">
 			<text class="demo-section-title">液态玻璃标签与标签组</text>

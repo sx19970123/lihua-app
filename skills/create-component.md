@@ -26,6 +26,11 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
    涉及平台能力时读 [跨端坑点](cross-platform-pitfalls.md)
    和 [条件编译](conditional-compilation.md)，接入玻璃时读 [液态玻璃组件适配](liquid-glass-component-adaptation/SKILL.md)。
 
+## 无障碍范围
+
+- 二次封装现有控件时，保留底层控件已有的无障碍语义、焦点行为和键盘操作，继续传递调用方提供的标签等配置。
+- 自建组件暂缓额外的无障碍实现，包括自定义读屏角色、ARIA 状态和键盘导航。自建组件内部复用原生控件或其封装时，沿用该控件的无障碍能力。
+
 ## 样式铁律（x 端限制，全部实证）
 
 - **选择器仅单类**：后代/嵌套/`.a.b` 连写全不生效；BEM 扁平单类命名。
@@ -54,6 +59,11 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 - 条件编译铁律：业务页面禁 #ifdef；平台分叉收敛在工具类/组件内。
 - **层序只在同父兄弟间排**：需要互相压盖的层做成同一父级的直接子元素并各给显式
   z-index；跨层级（孙辈压叔辈）iOS 蒸汽端不生效（cross-platform-pitfalls 坑⑧）。
+
+## 外部排版
+
+- 公共组件负责内部布局和内距，组件与相邻内容之间的距离由页面容器决定。连续排列优先用 `app-space` / `app-space-item` 的 `gap`，单块与前后内容的留白用页面自己的布局容器。
+- Demo 同样遵循此规则。把用于排版的外边距挂在外层布局节点，保持组件根节点只承担组件自身的样式，避免依赖跨组件的边距类透传。
 
 ## 尺度基准（2026-11-24 定，iOS 式：高度不进全局 token）
 
@@ -144,19 +154,14 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 
 ## 按压反馈与分隔线（styles/press.scss 统一维护）
 
-- 机制：`hover-class` 原生驱动 + `:hover-stay-time="100"`；选类依据
-  `stores/theme.ts` 的 `themeStore.isDark`。
+- 统一用 `utils/components/press-feedback.ts` 的 `usePressFeedback` 接收触摸开始、移动、结束和取消。基础控件绑定 `pressed`，有原生 hover 的容器传入 `hoverClass` 并绑定返回值。Android 波纹目标可传节点 ref 或 `layerId`，节点层继续留在组件模板里，平台选择和波纹释放交由工具处理。
 - 按压四等级（组件 style 头 `@import '@/styles/press.scss'`，编译期合并进作用域）：
   行级 `.app-pressed-row(-dark)`、卡片级 `.app-pressed-block(-dark)`、
   灰底内嵌级 `.app-pressed-inset(-dark)`（secondary-bg 灰底载体：分段器段等——
   row/block 在该底色上各有一半场景同色不可见）、
   文本级 `.app-pressed-text`（opacity .5，跨亮暗免双类）。
 - **hover 类不能走 var/@media**（原生驱动不重算，主题切换停旧色）——必须字面量双类。
-- **滑动/滚动自动抑制按压（组件自治，勿用 props/页面状态广播）**：组件自绑
-  `@touchstart`/`@touchmove` 测位移，>5px（与侧滑方向判定同阈值）即滑动——横滑、
-  纵滚统一判定；`:class` 叠加 `app-pressed-none` 透明类盖按压底色（press.scss 末位=
-  同特异性压制在前的按压类）；复位在下次 touchstart（盖满 stay-time 余韵防闪回，
-  类滞留无视觉差=透明即未按压常态）。hover-class 值全程恒定铁律不变（坑⑥）。
+- **滑动/滚动自动抑制按压**：`usePressFeedback` 跟踪当前触点，任一轴位移超过 5 px 即清除按压或波纹。原生 hover 保持 `:hover-stay-time="100"`，根据 `suppressed` 叠加还原底色的类，直到下次触摸开始才复位，避免松手瞬间闪回。透明容器可用 `app-pressed-none`。`app-card` 用 `pressed` 直接控制高亮类，滑动时由反馈工具摘除高亮。手势状态机继续负责拖动方向和业务事件。
 - **线色强制=按压色（全组件统一，用户拍板 2026-11-21）**：带分隔线的载体，线色直接挂
   同名按压类 `app-pressed-row`（行级载体）/`app-pressed-block`（卡片级载体）——常驻渲染
   走类的 @media 暗色段自动亮暗，与按压色同一定义（按压时线画在灰上同色隐形，物理上

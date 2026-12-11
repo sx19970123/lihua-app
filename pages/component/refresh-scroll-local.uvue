@@ -3,13 +3,17 @@
 		<demo-header title="局部下拉刷新"
 			desc="在列表顶部下拉刷新，接近底部自动加载。失败时可在页脚重试。" badge="反馈" />
 
-		<app-card class="demo-card" title="交互预览" :extra="'已显示 ' + preview.count + ' 条'">
-			<view class="demo-prop-group demo-prop-group-first">
-				<app-checkbox v-model:checked="failRefresh" label="模拟刷新失败" />
-				<app-checkbox v-model:checked="failLoad" label="模拟下次加载失败" />
-			</view>
-			<app-button class="demo-mt-sm" text="打开列表 Sheet" size="small" @click="openSheet" />
-		</app-card>
+		<view class="demo-section">
+			<app-card title="交互预览" :extra="'已显示 ' + preview.count + ' 条'">
+				<view class="demo-prop-group demo-prop-group-first">
+					<app-checkbox v-model:checked="failRefresh" label="模拟刷新失败" />
+					<app-checkbox v-model:checked="failLoad" label="模拟下次加载失败" />
+				</view>
+				<view class="demo-mt-sm">
+					<app-button text="打开列表 Sheet" size="small" @click="openSheet" />
+				</view>
+			</app-card>
+		</view>
 
 		<view class="refresh-demo-viewport">
 			<app-refresh-scroll :refresh="refreshPreview" :load-more="loadPreview" :has-more="preview.count < total">

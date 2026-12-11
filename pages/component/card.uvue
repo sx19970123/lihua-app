@@ -2,23 +2,25 @@
 	<view class="page-padding demo-page">
 		<demo-header title="卡片 Card" desc="三段式内容承载容器，缺省头部或底部时自动省略对应区域与分隔线" badge="基础" />
 
-		<app-card class="demo-card" title="属性配置">
-			<view class="demo-prop-group demo-prop-group-first">
-				<app-checkbox v-model:checked="showTitle" label="显示标题栏（title）" />
-			</view>
-			<view class="demo-prop-group">
-				<app-checkbox v-model:checked="showExtra" label="显示右侧附加信息（extra）" />
-			</view>
-			<view class="demo-prop-group">
-				<app-checkbox v-model:checked="showFooter" label="显示底部区（footer）" />
-			</view>
-			<view class="demo-prop-group">
-				<app-checkbox v-model:checked="enableHover" label="开启按压反馈（hover）" />
-			</view>
-			<view v-if="glassSupported" class="demo-prop-group">
-				<app-checkbox v-model:checked="enableGlass" label="启用液态玻璃（glass）" />
-			</view>
-		</app-card>
+		<view class="demo-section">
+			<app-card title="属性配置">
+				<view class="demo-prop-group demo-prop-group-first">
+					<app-checkbox v-model:checked="showTitle" label="显示标题栏（title）" />
+				</view>
+				<view class="demo-prop-group">
+					<app-checkbox v-model:checked="showExtra" label="显示右侧附加信息（extra）" />
+				</view>
+				<view class="demo-prop-group">
+					<app-checkbox v-model:checked="showFooter" label="显示底部区（footer）" />
+				</view>
+				<view class="demo-prop-group">
+					<app-checkbox v-model:checked="enableHover" label="开启按压反馈（hover）" />
+				</view>
+				<view v-if="glassSupported" class="demo-prop-group">
+					<app-checkbox v-model:checked="enableGlass" label="启用液态玻璃（glass）" />
+				</view>
+			</app-card>
+		</view>
 
 		<view class="demo-section-head">
 			<text class="demo-section-title">实时效果预览</text>
@@ -40,32 +42,60 @@
 			<text class="demo-section-title">典型形态</text>
 		</view>
 
-		<app-card title="三区完整卡片" extra="v3.1.0" footer="底部说明 · 自动带分隔线">
-			<text class="demo-body-text">header（title + extra）/ body / footer 三区齐备，区间分隔线随主题亮暗自动切换。</text>
-		</app-card>
+		<app-space direction="vertical" align="stretch" gap="lg">
+			<app-space-item>
+				<app-card title="三区完整卡片" extra="v3.1.0" footer="底部说明 · 自动带分隔线">
+					<text class="demo-body-text">header（title + extra）/ body / footer 三区齐备，区间分隔线随主题亮暗自动切换。</text>
+				</app-card>
+			</app-space-item>
+			<app-space-item>
+				<app-card hover @click="onSlotCardClick">
+					<template #title>
+						<view class="card-slot-title">
+							<view class="card-slot-icon">
+								<app-icon name="star" :size="18" />
+							</view>
+							<text class="app-t-lg app-c-emphasis app-w-bold">插槽自定义卡片</text>
+						</view>
+					</template>
+					<template #extra>
+						<app-tag text="可点击" color="primary" size="small" round />
+					</template>
+					<text class="demo-body-text">通过 #title、#extra、#footer 插槽可嵌入图标、标签或操作按钮。</text>
+					<template #footer>
+						<view class="card-slot-footer">
+							<text class="app-t-sm app-c-tertiary">点击整张卡片 {{ slotClickCount }} 次</text>
+							<app-button text="操作" size="small" variant="filled" round @click="onSlotCardClick" />
+						</view>
+					</template>
+				</app-card>
+			</app-space-item>
+			<app-space-item>
+				<app-card>
+					<text class="demo-body-text">纯内容卡片：当 title、extra、footer 全为空时自动隐藏头尾与分隔线，保持极简观感。</text>
+				</app-card>
+			</app-space-item>
+		</app-space>
 
-		<app-card class="demo-card" hover @click="onSlotCardClick">
-			<template #title>
-				<view class="card-slot-title">
-					<app-icon name="star" :size="18" class="card-slot-icon" />
-					<text class="app-t-lg app-c-emphasis app-w-bold">插槽自定义卡片</text>
-				</view>
-			</template>
-			<template #extra>
-				<app-tag text="可点击" color="primary" size="small" round />
-			</template>
-			<text class="demo-body-text">通过 #title、#extra、#footer 插槽可嵌入图标、标签或操作按钮。</text>
-			<template #footer>
-				<view class="card-slot-footer">
-					<text class="app-t-sm app-c-tertiary">点击整张卡片 {{ slotClickCount }} 次</text>
-					<app-button text="操作" size="small" variant="filled" round @click="onSlotCardClick" />
-				</view>
-			</template>
-		</app-card>
+		<view class="demo-section-head">
+			<text class="demo-section-title">可选卡片</text>
+		</view>
 
-		<app-card class="demo-card">
-			<text class="demo-body-text">纯内容卡片：当 title、extra、footer 全为空时自动隐藏头尾与分隔线，保持极简观感。</text>
-		</app-card>
+		<view class="demo-section">
+			<app-card title="单选配送方式">
+				<app-radio-group v-model="delivery">
+					<template #custom="{ isSelected, toggle }">
+						<app-space direction="vertical" align="stretch" gap="sm">
+							<app-space-item v-for="option in deliveryOptions" :key="option.value">
+								<app-card selectable :selected="isSelected(option.value)" hover @click="toggle(option.value)">
+									<text class="app-t-base app-c-emphasis">{{ option.label }}</text>
+								</app-card>
+							</app-space-item>
+						</app-space>
+					</template>
+				</app-radio-group>
+			</app-card>
+		</view>
 
 		<view class="demo-section-head">
 			<text class="demo-section-title">液态玻璃效果</text>
@@ -89,6 +119,8 @@
 	import AppButton from '@/components/app-button/index.uvue'
 	import AppCard from '@/components/app-card/app-card.uvue'
 	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+	import AppRadioGroup from '@/components/app-radio-group/index.uvue'
+	import type { RadioValue } from '@/components/app-radio/types'
 	import AppIcon from '@/components/app-icon/index.uvue'
 	import AppSpace from '@/components/app-space/index.uvue'
 	import AppSpaceItem from '@/components/app-space-item/index.uvue'
@@ -112,6 +144,12 @@
 	const onSlotCardClick = () => {
 		slotClickCount.value++
 	}
+
+	const delivery = ref<RadioValue | null>('pickup')
+	const deliveryOptions = [
+		{ value: 'pickup', label: '到店自取' },
+		{ value: 'shipping', label: '送货上门' }
+	]
 
 	const glassSamples = [
 		{ title: '静态液态玻璃', description: '透过卡片观察彩虹渐变背景的折射与通透感', glass: { enabled: true, interactive: false } },

@@ -2,50 +2,57 @@
 	<view class="page-padding demo-page">
 		<demo-header title="分割线 Divider" desc="区分内容区域，支持方向、线型、插槽与紧凑布局" badge="基础" />
 
-		<app-card class="demo-card" title="交互预览">
-			<view class="demo-stage demo-stage-stretch">
-				<view :class="playVertical ? 'divider-inline' : ''">
-					<text class="demo-body-text">{{ playVertical ? '编辑' : '上方内容' }}</text>
-					<app-divider v-if="playContent && !playVertical" :type="lineType" :position="contentPosition"
-						:hairline="playHairline" :no-margin="playNoMargin">
-						<text class="demo-label">分割线</text>
-					</app-divider>
-					<app-divider v-else :type="lineType" :vertical="playVertical"
-						:hairline="playHairline" :no-margin="playNoMargin" />
-					<text class="demo-body-text">{{ playVertical ? '分享' : '下方内容' }}</text>
-				</view>
-			</view>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="交互预览">
+						<view class="demo-stage demo-stage-stretch">
+							<view :class="playVertical ? 'divider-inline' : ''">
+								<text class="demo-body-text">{{ playVertical ? '编辑' : '上方内容' }}</text>
+								<app-divider v-if="playContent && !playVertical" :type="lineType" :position="contentPosition"
+									:hairline="playHairline" :no-margin="playNoMargin">
+									<text class="demo-label">分割线</text>
+								</app-divider>
+								<app-divider v-else :type="lineType" :vertical="playVertical"
+									:hairline="playHairline" :no-margin="playNoMargin" />
+								<text class="demo-body-text">{{ playVertical ? '分享' : '下方内容' }}</text>
+							</view>
+						</view>
 
-			<view class="demo-controls">
-				<view class="demo-prop-group demo-prop-group-first">
-					<text class="demo-prop-label">线型（type）</text>
-					<app-segmented v-model="playType" :options="typeOptions" size="small" />
-				</view>
-				<view v-if="!playVertical && playContent" class="demo-prop-group">
-					<text class="demo-prop-label">内容位置（position）</text>
-					<app-segmented v-model="playPosition" :options="positionOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<app-space wrap gap="md">
-						<app-space-item><app-checkbox v-model:checked="playVertical" label="竖线" /></app-space-item>
-						<app-space-item v-if="!playVertical"><app-checkbox v-model:checked="playContent" label="插槽内容" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playHairline" label="细线" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playNoMargin" label="无边距" /></app-space-item>
-					</app-space>
-				</view>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="自定义样式">
-			<app-divider position="left" :hairline="false" root-style="border-color: var(--std-primary)">
-				<text class="app-t-sm app-c-primary">主色分割线</text>
-			</app-divider>
-			<view class="divider-inline">
-				<text class="demo-body-text">预览</text>
-				<app-divider vertical type="dashed" :hairline="false" root-style="height: 24px; border-color: var(--std-primary)" />
-				<text class="demo-body-text">详情</text>
-			</view>
-		</app-card>
+						<view class="demo-controls">
+							<view class="demo-prop-group demo-prop-group-first">
+								<text class="demo-prop-label">线型（type）</text>
+								<app-segmented v-model="playType" :options="typeOptions" size="small" />
+							</view>
+							<view v-if="!playVertical && playContent" class="demo-prop-group">
+								<text class="demo-prop-label">内容位置（position）</text>
+								<app-segmented v-model="playPosition" :options="positionOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="playVertical" label="竖线" /></app-space-item>
+									<app-space-item v-if="!playVertical"><app-checkbox v-model:checked="playContent" label="插槽内容" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playHairline" label="细线" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playNoMargin" label="无边距" /></app-space-item>
+								</app-space>
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="自定义样式">
+						<app-divider position="left" :hairline="false" root-style="border-color: var(--std-primary)">
+							<text class="app-t-sm app-c-primary">主色分割线</text>
+						</app-divider>
+						<view class="divider-inline">
+							<text class="demo-body-text">预览</text>
+							<app-divider vertical type="dashed" :hairline="false" root-style="height: 24px; border-color: var(--std-primary)" />
+							<text class="demo-body-text">详情</text>
+						</view>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 
 		<app-list title="行分割线">
 			<app-list-item title="列表首行" :divider="false" />

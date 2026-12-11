@@ -1,58 +1,69 @@
 <template>
 	<!-- #ifdef APP-IOS -->
-	<glass-effect-view v-if="active" class="app-card-shell" glass-style="regular"
+	<glass-effect-view v-if="active" class="app-card-shell app-card-shell-glass" glass-style="regular"
 		:interactive="interactive" :tint-color="tintColor">
-		<view class="app-card-shell" :hover-class="hoverClassName" :hover-stay-time="100" @click="onClick">
+		<view class="app-card-shell" :class="pressedClass" @click="onClick"
+			@touchstart="onPressStart" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
 			<slot />
 		</view>
 	</glass-effect-view>
-	<view v-else class="app-card-shell app-card-shell-plain" :hover-class="hoverClassName"
-		:hover-stay-time="100" @click="onClick">
+	<view v-else class="app-card-shell app-card-shell-plain"
+		:class="[selectionClass, pressedClass]" @click="onClick"
+		@touchstart="onPressStart" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
 		<slot />
 	</view>
 	<!-- #endif -->
-	<!-- #ifdef APP-ANDROID -->
-	<view class="app-card-shell app-card-shell-plain app-card-shell-ripple"
-		@touchstart="startRipple" @touchmove="drawable.move" @touchend="drawable.end"
-		@touchcancel="drawable.release" @click="onClick">
-		<view v-if="hoverClassName !== 'none'" ref="rippleEl" class="app-drawable-ripple-layer" />
-		<slot />
-	</view>
-	<!-- #endif -->
-	<!-- #ifndef APP-IOS || APP-ANDROID -->
-	<view class="app-card-shell app-card-shell-plain" :hover-class="hoverClassName"
-		:hover-stay-time="100" @click="onClick">
+	<!-- #ifndef APP-IOS -->
+	<view class="app-card-shell app-card-shell-plain"
+		:class="[selectionClass, pressedClass]" @click="onClick"
+		@touchstart="onPressStart" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
+		<!-- #ifdef APP-ANDROID -->
+		<view v-if="pressClassName !== 'none'" ref="rippleEl" class="app-drawable-ripple-layer" />
+		<!-- #endif -->
 		<slot />
 	</view>
 	<!-- #endif -->
 </template>
 
 <script setup lang="ts">
-	// #ifdef APP-ANDROID
-	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
+	import { usePressFeedback } from '@/utils/components/press-feedback'
 	import { STD_RADIUS, STD_ROW_RIPPLE_COLOR, STD_ROW_RIPPLE_COLOR_DARK } from '@/utils/tokens-std'
-	// #endif
 
 	const props = defineProps<{
 		active: boolean
 		interactive: boolean
 		tintColor: string
-		hoverClassName: string
+		// 卡片按下时使用的底色类，none 表示关闭按压反馈。
+		pressClassName: string
+		// 为可选卡片保留描边宽度。
+		selectable: boolean
+		// 高亮可选卡片的描边。
+		selected: boolean
 	}>()
 
-	// #ifdef APP-ANDROID
+	const selectionClass = computed(() => ({
+		'app-card-shell-selectable': props.selectable,
+		'app-card-shell-selected': props.selectable && props.selected
+	}))
+
 	const rippleEl = ref<UniElement | null>(null)
-	const drawable = useDrawableRipple()
-	function startRipple(event: UniTouchEvent) {
-		if (event.touches.length !== 1 || props.hoverClassName === 'none') {
-			drawable.release()
-			return
-		}
-		const color = props.hoverClassName === 'app-pressed-block-dark' ? STD_ROW_RIPPLE_COLOR_DARK : STD_ROW_RIPPLE_COLOR
-		drawable.start(event.touches[0], rippleEl.value, color, STD_RADIUS)
+	const press = usePressFeedback({
+		blocked: () => props.pressClassName === 'none',
+		singleTouch: true
+	})
+	const { pressed, move, end, cancelTouch } = press
+	const pressedClass = computed(() => pressed.value && props.pressClassName !== 'none' ? props.pressClassName : '')
+
+	// 以当前卡片的按压色和圆角绘制反馈。
+	function onPressStart(event: UniTouchEvent) {
+		press.start(event, () => ({
+			element: rippleEl.value,
+			color: props.pressClassName === 'app-pressed-block-dark' ? STD_ROW_RIPPLE_COLOR_DARK : STD_ROW_RIPPLE_COLOR,
+			radius: STD_RADIUS
+		}))
 	}
-	watch(() => props.hoverClassName, () => drawable.release())
-	// #endif
+
+	watch([() => props.pressClassName, () => props.active], press.cancel)
 
 	const emit = defineEmits<{
 		(e: 'click'): void
@@ -70,12 +81,26 @@
 		overflow: hidden;
 	}
 
+	.app-card-shell-glass {
+		overflow: visible;
+	}
+
 	.app-card-shell-plain {
 		background-color: var(--std-emphasis-bg);
+	}
+
+	.app-card-shell-selectable {
+		border: 1px solid var(--std-fourth-color);
+	}
+
+	.app-card-shell-selected {
+		border-color: var(--std-primary);
 	}
 
 	@import '@/styles/press.scss';
 	@import '@/styles/drawable-ripple.scss';
 
-	.app-card-shell-ripple { position: relative; }
+	/* #ifdef APP-ANDROID */
+	.app-card-shell-plain { position: relative; }
+	/* #endif */
 </style>

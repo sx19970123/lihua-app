@@ -2,15 +2,17 @@
 	<view class="page-padding demo-page">
 		<demo-header title="列表 List & ListItem" desc="iOS 风格分组容器，固定 52px 行高与四槽位插槽，自动避让按压反馈" badge="列表" />
 
-		<app-card class="demo-card" title="行属性配置">
-			<app-space wrap gap="md">
-				<app-space-item><app-checkbox v-model:checked="cfgIcon" label="左侧图标(icon)" /></app-space-item>
-				<app-space-item><app-checkbox v-model:checked="cfgValue" label="右侧文案(value)" /></app-space-item>
-				<app-space-item><app-checkbox v-model:checked="cfgArrow" label="右侧箭头(arrow)" /></app-space-item>
-				<app-space-item><app-checkbox v-model:checked="cfgHover" label="按压反馈(hover)" /></app-space-item>
-				<app-space-item><app-checkbox v-model:checked="cfgDivider" label="行间分隔线(divider)" /></app-space-item>
-			</app-space>
-		</app-card>
+		<view class="demo-section">
+			<app-card title="行属性配置">
+				<app-space wrap gap="md">
+					<app-space-item><app-checkbox v-model:checked="cfgIcon" label="左侧图标(icon)" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="cfgValue" label="右侧文案(value)" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="cfgArrow" label="右侧箭头(arrow)" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="cfgHover" label="按压反馈(hover)" /></app-space-item>
+					<app-space-item><app-checkbox v-model:checked="cfgDivider" label="行间分隔线(divider)" /></app-space-item>
+				</app-space>
+			</app-card>
+		</view>
 
 		<app-list title="实时属性预览">
 			<app-list-item :divider="false" :icon="cfgIcon ? 'person' : ''" title="个人资料"

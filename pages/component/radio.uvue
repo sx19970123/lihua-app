@@ -1,0 +1,167 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="单选 Radio" desc="单项选中与组内互斥选择" badge="表单" />
+
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="独立使用">
+						<app-radio v-model="checked" label="设为默认" />
+						<view class="demo-mt-md">
+							<app-button text="重置" size="small" @click="checked = false" />
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="单选组">
+						<app-radio-group v-model="selected" size="large" :disabled="disabled"
+							:direction="horizontal ? 'horizontal' : 'vertical'" @change="recordChange">
+							<app-radio value="system" label="跟随系统" />
+							<app-radio :value="0" label="浅色" size="small" />
+							<app-radio value="dark" label="深色" size="default" />
+							<app-radio value="locked" label="禁用项" disabled />
+						</app-radio-group>
+						<view class="demo-mt-md">
+							<app-checkbox v-model:checked="horizontal" label="横向排列" />
+						</view>
+						<view class="demo-mt-md">
+							<app-checkbox v-model:checked="disabled" label="禁用整组" />
+						</view>
+						<view class="demo-btn-row demo-mt-md">
+							<view class="demo-btn-cell">
+								<app-button text="设为浅色" size="small" block @click="selected = 0" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="清空" size="small" block @click="selected = null" />
+							</view>
+						</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">当前值 {{ selected ?? '未选' }} · change 次数 {{ changes }}</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="只读单选组">
+						<app-radio-group model-value="pickup" readonly>
+							<app-radio value="pickup" label="到店自取" />
+							<app-radio value="shipping" label="送货上门" />
+						</app-radio-group>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">点击选项时，选中状态保持不变。</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="自定义图标">
+						<app-radio v-model="customIconChecked" label="收藏">
+							<template #icon="{ checked, disabled: iconDisabled }">
+								<app-icon :name="checked ? 'star' : 'circle'" :size="20" class="radio-demo-icon" :class="{
+									'radio-demo-icon-checked': checked,
+									'radio-demo-icon-disabled': iconDisabled
+								}" />
+							</template>
+						</app-radio>
+						<view class="demo-mt-md">
+							<app-button text="重置" size="small" @click="customIconChecked = false" />
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="自定义样式 · 卡片单选" :extra="deliveryLabel">
+						<app-radio-group v-model="delivery" :disabled="disabled">
+							<template #custom="{ isSelected, toggle, disabled: groupDisabled }">
+								<app-space direction="vertical" align="stretch" gap="sm">
+									<app-space-item v-for="option in deliveryOptions" :key="option.value">
+										<app-card
+											selectable :selected="isSelected(option.value)"
+											:hover="!groupDisabled" @click="toggle(option.value)">
+											<text class="app-t-base" :class="groupDisabled ? 'app-c-disabled' : 'app-c-emphasis'">
+												{{ option.label }}
+											</text>
+											<text class="app-t-sm" :class="groupDisabled ? 'app-c-disabled' : 'app-c-secondary'">
+												{{ option.description }}
+											</text>
+										</app-card>
+									</app-space-item>
+								</app-space>
+							</template>
+						</app-radio-group>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="标签选项">
+						<app-radio-group v-model="period" direction="horizontal" :disabled="disabled">
+							<template #custom="{ value, toggle, disabled: groupDisabled }">
+								<view v-for="option in periods" :key="option" class="radio-demo-tag"
+									:class="{ 'radio-demo-tag-disabled': groupDisabled }">
+									<app-tag :text="option" :checked="value === option" checkable round
+										@update:checked="toggle(option)" />
+								</view>
+							</template>
+						</app-radio-group>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppSpace from '@/components/app-space/index.uvue'
+	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+import AppButton from '@/components/app-button/index.uvue'
+import AppCard from '@/components/app-card/app-card.uvue'
+import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+import AppIcon from '@/components/app-icon/index.uvue'
+import AppTag from '@/components/app-tag/index.uvue'
+import AppRadio from '@/components/app-radio/index.uvue'
+import AppRadioGroup from '@/components/app-radio-group/index.uvue'
+import type { RadioValue } from '@/components/app-radio/types'
+import DemoHeader from './demo-header.uvue'
+
+const checked = ref(false)
+const selected = ref<RadioValue | null>('system')
+const disabled = ref(false)
+const horizontal = ref(false)
+const changes = ref(0)
+const customIconChecked = ref(false)
+const delivery = ref<RadioValue | null>('pickup')
+const deliveryOptions = [
+	{ value: 'pickup', label: '到店自取', description: '到店后出示取货码' },
+	{ value: 'shipping', label: '送货上门', description: '配送到指定地址' }
+]
+const deliveryLabel = computed(() => deliveryOptions.find(option => option.value === delivery.value)?.label ?? '未选')
+const period = ref<RadioValue | null>('上午')
+const periods = ['上午', '下午', '晚上']
+
+// 记录用户实际切换选项的次数。
+function recordChange() {
+	changes.value += 1
+}
+</script>
+
+<style lang="scss" scoped>
+@import '@/styles/demo.scss';
+@import './demo-common.scss';
+
+.radio-demo-icon {
+	color: var(--std-fourth-color);
+}
+
+.radio-demo-icon-checked {
+	color: var(--std-primary);
+}
+
+.radio-demo-icon-disabled {
+	color: var(--std-disabled-color);
+}
+
+
+.radio-demo-tag {
+	margin-right: var(--std-gap-sm);
+}
+
+.radio-demo-tag-disabled {
+	opacity: var(--std-active-opacity);
+}
+</style>

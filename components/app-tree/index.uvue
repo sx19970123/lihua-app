@@ -9,13 +9,13 @@
 			<!-- 节点全量常驻：过滤/收起只切 class，元素不销毁；缩进按层级内联 -->
 			<view v-for="state in allStates" :key="state.key" :class="state.nodeCls"
 				:style="{paddingLeft: (state.level * 20) + 'px'}">
-				<view :class="state.hitCls"
+				<view :class="[state.hitCls, suppressed && activePressKey === state.key ? 'app-pressed-none' : '']"
 					:hover-class="hoverClass"
 					:hover-stay-time="100" @click="onSelect(state.item)"
-					@touchstart="startRowRipple($event, state.key)" @touchmove="moveRowRipple"
-					@touchend="endRowRipple" @touchcancel="cancelRowRipple">
+					@touchstart="onRowTouchStart($event, state.key)" @touchmove="movePress"
+					@touchend="endPress" @touchcancel="cancelTouchPress">
 					<!-- #ifdef APP-ANDROID -->
-					<view v-if="!readonly" :id="drawable.layerId(state.key)" class="app-drawable-ripple-layer" />
+					<view v-if="!readonly" :id="layerId(state.key)" class="app-drawable-ripple-layer" />
 					<!-- #endif -->
 					<!-- 箭头槽常驻（叶子隐藏占位，标题跨层级对齐）；过滤中命中子树视为展开 -->
 					<view class="app-tree-arrow" @click.stop="toggleByItem(state.item)">
@@ -40,10 +40,8 @@
 
 <script setup lang="ts">
 	import AppDivider from '@/components/app-divider/app-divider.uvue'
-	// #ifdef APP-ANDROID
-	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
+	import { usePressFeedback } from '@/utils/components/press-feedback'
 	import { STD_ROW_RIPPLE_COLOR, STD_ROW_RIPPLE_COLOR_DARK, STD_RADIUS_MD } from '@/utils/tokens-std'
-	// #endif
 	import AppIcon from '@/components/app-icon/index.uvue'
 	// 通用树形组件：面板+可选筛选框+层级缩进+展开收起+单选（行尾对勾）+宽松过滤。
 	// 渲染=全量常驻+可见性切换（不销毁元素）；整块点击=选中，箭头点击=展开收起
@@ -120,42 +118,21 @@
 	const themeStore = useThemeStore()
 	themeStore.init()
 
-	const hoverClass = computed(() => {
-		// #ifdef APP-ANDROID
-		return 'none'
-		// #endif
-		// #ifndef APP-ANDROID
-		return props.readonly ? 'none' : (themeStore.isDark ? 'app-pressed-row-dark' : 'app-pressed-row')
-		// #endif
+	const activePressKey = ref<string | null>(null)
+	const press = usePressFeedback({
+		blocked: () => props.readonly === true,
+		hoverClass: () => themeStore.isDark ? 'app-pressed-row-dark' : 'app-pressed-row',
+		singleTouch: true
 	})
-	// #ifdef APP-ANDROID
-	const drawable = useDrawableRipple()
-	watch(() => props.readonly, () => drawable.release())
-	// #endif
-	function startRowRipple(event: UniTouchEvent, key: string) {
-		// #ifdef APP-ANDROID
-		if (props.readonly || event.touches.length !== 1) {
-			drawable.release()
-			return
-		}
-		drawable.start(event.touches[0], uni.getElementById(drawable.layerId(key)),
-			themeStore.isDark ? STD_ROW_RIPPLE_COLOR_DARK : STD_ROW_RIPPLE_COLOR, STD_RADIUS_MD)
-		// #endif
-	}
-	function moveRowRipple(event: UniTouchEvent) {
-		// #ifdef APP-ANDROID
-		drawable.move(event)
-		// #endif
-	}
-	function endRowRipple(event: UniTouchEvent) {
-		// #ifdef APP-ANDROID
-		drawable.end(event)
-		// #endif
-	}
-	function cancelRowRipple() {
-		// #ifdef APP-ANDROID
-		drawable.release()
-		// #endif
+	const { hoverClass, layerId, suppressed, move: movePress, end: endPress, cancelTouch: cancelTouchPress } = press
+
+	// 记录当前触摸行，滑动后只覆盖该行的 hover 底色。
+	function onRowTouchStart(event: UniTouchEvent, key: string) {
+		if (press.start(event, () => ({
+			id: layerId(key),
+			color: themeStore.isDark ? STD_ROW_RIPPLE_COLOR_DARK : STD_ROW_RIPPLE_COLOR,
+			radius: STD_RADIUS_MD
+		}))) activePressKey.value = key
 	}
 
 	// filter 供调用方经组件 ref 置入关键词

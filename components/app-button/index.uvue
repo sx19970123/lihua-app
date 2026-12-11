@@ -47,7 +47,7 @@
 				:app-parameter="appParameter" :group-id="groupId" :guild-id="guildId" :public-id="publicId"
 				:phone-number-no-quota-toast="phoneNumberNoQuotaToast"
 				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"
-				@touchcancel="cancelPress" @click="onClick"
+				@touchcancel="cancelTouchPress" @click="onClick"
 				@getuserinfo="emit('getuserinfo', $event)" @contact="emit('contact', $event)"
 				@getphonenumber="emit('getphonenumber', $event)" @getrealtimephonenumber="emit('getrealtimephonenumber', $event)"
 				@chooseavatar="emit('chooseavatar', $event)" @opensetting="emit('opensetting', $event)"
@@ -61,16 +61,14 @@
 			<button class="app-button-native" :class="round ? 'app-button-round' : ''" style="color:transparent;background-color:transparent" hover-class="none"
 				:disabled="blocked" :form-type="blocked ? '' : formType"
 				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"
-				@touchcancel="cancelPress" @click="onClick">{{ ariaLabel ?? text }}</button>
+				@touchcancel="cancelTouchPress" @click="onClick">{{ ariaLabel ?? text }}</button>
 			<!-- #endif -->
 		</view>
 	</button-surface>
 </template>
 
 <script setup lang="ts">
-	// #ifdef APP-ANDROID
-	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
-	// #endif
+	import { usePressFeedback } from '@/utils/components/press-feedback'
 	import AppIcon from '@/components/app-icon/index.uvue'
 	import { iconLeadingBlank } from '@/components/app-icon/index'
 	import AppLoading from '@/components/app-loading/index.uvue'
@@ -220,18 +218,13 @@
 		return lineClass + (hasLabel ? ' app-button-icon-gap' : ' app-button-icon-center')
 	}
 
-	const pressed = ref(false)
-	// #ifdef APP-ANDROID
 	const nativeRippleEl = ref<UniElement | null>(null)
-	const drawable = useDrawableRipple()
-	// #endif
+	const press = usePressFeedback({ blocked: () => blocked.value || glassInteractive.value, singleTouch: true })
+	const { pressed, suppressed: pressSuppressed, move: onTouchMove, end: onTouchEnd, cancelTouch: cancelTouchPress } = press
 	const surfacePressed = computed(() => pressed.value && !blocked.value)
 	const pressedGlassTint = computed(() => resolvedGlass.value.enabled && !glassInteractive.value && !blocked.value
 		&& !rule.value.underline ? resolvePressedTint(glassTint.value) : null)
 	const displayedGlassTint = computed(() => surfacePressed.value ? pressedGlassTint.value ?? glassTint.value : glassTint.value)
-	const pressSuppressed = ref(false)
-	let pressX = 0
-	let pressY = 0
 	const glassOverlayPressable = computed(() => resolvedGlass.value.enabled && !glassInteractive.value
 		&& !blocked.value && isTransparentTint(glassTint.value))
 	const contentPressable = computed(() => !blocked.value && !glassInteractive.value
@@ -277,61 +270,18 @@
 		return labelStyle.value + ';border-color:' + border + ';border-style:' + borderStyle
 	})
 
-	function onTouchStart(event: TouchEvent) {
-		pressSuppressed.value = event.touches.length !== 1
-		if (blocked.value || glassInteractive.value || event.touches.length !== 1) {
-			cancelPress()
-			return
-		}
-		const touch = event.touches[0]
-		pressX = touch.screenX
-		pressY = touch.screenY
-		// #ifdef APP-ANDROID
-		const softSecondaryRipple = !themeStore.isDark && !resolvedGlass.value.enabled
-			&& color.value === 'secondary' && rule.value.feedback !== 'content'
-		const rippleOpacity = softSecondaryRipple ? 0.20 : 0.56
-		if (drawable.start(touch, nativeRippleEl.value, foreground.value, props.round ? -1 : STD_RADIUS_MD, false, rippleOpacity)) {
-			pressed.value = false
-			return
-		}
-		// #endif
-		pressed.value = feedbackStyle.value !== '' || contentPressable.value || pressedGlassTint.value != null
+	// 原生按钮和视觉层使用同一次按压反馈。
+	function onTouchStart(event: UniTouchEvent) {
+		press.start(event, () => ({
+			element: nativeRippleEl.value,
+			color: foreground.value,
+			radius: props.round ? -1 : STD_RADIUS_MD,
+			opacity: !themeStore.isDark && !resolvedGlass.value.enabled
+				&& color.value === 'secondary' && rule.value.feedback !== 'content' ? 0.20 : 0.56
+		}))
 	}
 
-	function onTouchMove(event: TouchEvent) {
-		if (blocked.value || glassInteractive.value || pressSuppressed.value) return
-		if (event.touches.length === 1) {
-			const touch = event.touches[0]
-			if (Math.abs(touch.screenX - pressX) <= 5 && Math.abs(touch.screenY - pressY) <= 5) return
-		}
-		pressSuppressed.value = true
-		cancelPress()
-	}
-
-	function clearPress() {
-		pressed.value = false
-	}
-
-	function onTouchEnd() {
-		clearPress()
-		// #ifdef APP-ANDROID
-		drawable.release()
-		// #endif
-	}
-
-	function cancelPress() {
-		clearPress()
-		// #ifdef APP-ANDROID
-		drawable.release()
-		// #endif
-	}
-
-	watch(blocked, cancelPress)
-	watch(glassInteractive, cancelPress)
-	watch(appearance, () => {
-		cancelPress()
-		pressSuppressed.value = false
-	})
+	watch(appearance, press.cancel)
 
 	function onClick(event: UniPointerEvent) {
 		if (!blocked.value) emit('click', event)

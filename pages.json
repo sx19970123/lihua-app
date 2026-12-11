@@ -93,10 +93,8 @@
 			}
 		},
 		{
-			"path": "pages/component/checkbox-group",
-			"style": {
-				"navigationBarTitleText": "app-checkbox-group"
-			}
+			"path": "pages/component/radio",
+			"style": { "navigationBarTitleText": "Radio 单选" }
 		},
 		{
 			"path": "pages/component/tabs",

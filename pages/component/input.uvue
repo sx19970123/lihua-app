@@ -2,107 +2,116 @@
 	<view class="page-padding demo-page">
 		<demo-header title="输入框 Input" desc="三档尺寸、胶囊形态、密码强度指示、前后缀插槽与液态玻璃" badge="表单" />
 
-		<app-card class="demo-card" title="交互预览" :extra="playSize + ' · ' + playShape">
-			<app-input v-model="playText" :size="playSizeTyped" :shape="playShapeTyped" :clearable="playClearable"
-				:password="playPassword" :show-strength="playStrength" :show-count="playCount"
-				:maxlength="playCount ? 16 : undefined" :disabled="playDisabled" :readonly="playReadonly"
-				:placeholder="playPassword ? '请输入密码' : '请输入任意内容'">
-				<template v-if="playPrepend" #prepend>
-					<app-icon name="search" class="input-demo-icon" />
-				</template>
-				<template v-if="playAppend" #append>
-					<app-tag text="校验" color="primary" size="small" round />
-				</template>
-			</app-input>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="交互预览" :extra="playSize + ' · ' + playShape">
+						<app-input v-model="playText" :size="playSizeTyped" :shape="playShapeTyped" :clearable="playClearable"
+							:password="playPassword" :show-strength="playStrength" :show-count="playCount"
+							:maxlength="playCount ? 16 : undefined" :disabled="playDisabled" :readonly="playReadonly"
+							:placeholder="playPassword ? '请输入密码' : '请输入任意内容'">
+							<template v-if="playPrepend" #prepend>
+								<app-icon name="search" class="input-demo-icon" />
+							</template>
+							<template v-if="playAppend" #append>
+								<app-tag text="校验" color="primary" size="small" round />
+							</template>
+						</app-input>
 
-			<view class="demo-status-bar">
-				<text class="demo-status-text">当前值：{{ playText || '（空）' }}（{{ playText.length }} 字）</text>
-			</view>
-
-			<view class="demo-controls">
-				<view class="demo-prop-group demo-prop-group-first">
-					<text class="demo-prop-label">尺寸（size）</text>
-					<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">形状（shape）</text>
-					<app-segmented v-model="playShape" :options="shapeOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<app-space wrap gap="md">
-						<app-space-item><app-checkbox v-model:checked="playClearable" label="清除按钮" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playPassword" label="密码模式" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playStrength" label="强度条" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playCount" label="字数统计(16)" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playPrepend" label="前缀图标" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playAppend" label="后缀标签" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="playReadonly" label="只读" /></app-space-item>
-					</app-space>
-				</view>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="尺寸与形态对照">
-			<app-space direction="vertical" align="stretch" gap="md">
-				<app-space-item>
-					<app-input v-model="sizeText" size="small" placeholder="small（32px）" clearable />
-				</app-space-item>
-				<app-space-item>
-					<app-input v-model="sizeText" placeholder="default（44px）" clearable />
-				</app-space-item>
-				<app-space-item>
-					<app-input v-model="sizeText" size="large" placeholder="large（52px）" clearable />
-				</app-space-item>
-				<app-space-item>
-					<app-input v-model="sizeText" shape="round" placeholder="round 胶囊输入框" clearable>
-						<template #prepend>
-							<app-icon name="search" class="input-demo-icon" />
-						</template>
-					</app-input>
-				</app-space-item>
-			</app-space>
-		</app-card>
-
-		<app-card class="demo-card" title="密码、字数限制与焦点事件" :extra="'blur ' + inputBlurCount + ' 次'">
-			<app-space direction="vertical" align="stretch" gap="md">
-				<app-space-item>
-					<app-input v-model="inputPwd" password :maxlength="12" show-count show-strength
-						placeholder="密码（≤12 位，带实时强度条）" />
-				</app-space-item>
-				<app-space-item>
-					<app-input v-model="inputBlur" password placeholder="输入后失焦触发 @blur"
-						@focus="focusState = '已聚焦'" @blur="onInputBlur" />
-				</app-space-item>
-			</app-space>
-			<view class="demo-status-bar">
-				<text class="demo-status-text">密码长度 {{ inputPwd.length }} · 焦点状态：{{ focusState }} · 失焦 {{ inputBlurCount }} 次</text>
-			</view>
-		</app-card>
-
-		<app-card class="demo-card" title="浮动搜索框（滚动切换液态玻璃）" :extra="atTop ? '普通样式' : '玻璃激活'">
-			<text class="demo-hint input-hint-top">向下滚动列表超过 {{ GLASS_SCROLL_THRESHOLD }}px 后，顶部悬浮搜索框自动切换为液态玻璃样式。</text>
-			<text v-if="!glassSupported" class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端保持普通样式。</text>
-			<view class="demo-row input-demo-search-preview">
-				<scroll-view class="input-demo-search-scroll" direction="vertical" @scroll="onSearchScroll">
-					<view class="input-demo-search-results">
-						<view v-for="category in categories" :key="category" class="input-demo-search-result">
-							<text class="input-demo-search-result-text">{{ category }}</text>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">当前值：{{ playText || '（空）' }}（{{ playText.length }} 字）</text>
 						</view>
-					</view>
-				</scroll-view>
-				<view class="input-demo-search-floating"
-					:class="{ 'input-demo-search-floating-interactive': glassInteractive }">
-					<app-space class="app-glass-overflow" direction="vertical" align="stretch" gap="none">
-						<app-space-item>
-							<app-input v-model="query" :glass="glass" shape="round" placeholder="搜索组件" clearable>
-								<template #prepend><app-icon name="search" class="input-demo-icon" /></template>
-							</app-input>
-						</app-space-item>
-					</app-space>
-				</view>
-			</view>
-		</app-card>
+
+						<view class="demo-controls">
+							<view class="demo-prop-group demo-prop-group-first">
+								<text class="demo-prop-label">尺寸（size）</text>
+								<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">形状（shape）</text>
+								<app-segmented v-model="playShape" :options="shapeOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="playClearable" label="清除按钮" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playPassword" label="密码模式" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playStrength" label="强度条" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playCount" label="字数统计(16)" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playPrepend" label="前缀图标" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playAppend" label="后缀标签" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="playReadonly" label="只读" /></app-space-item>
+								</app-space>
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="尺寸与形态对照">
+						<app-space direction="vertical" align="stretch" gap="md">
+							<app-space-item>
+								<app-input v-model="sizeText" size="small" placeholder="small（32px）" clearable />
+							</app-space-item>
+							<app-space-item>
+								<app-input v-model="sizeText" placeholder="default（44px）" clearable />
+							</app-space-item>
+							<app-space-item>
+								<app-input v-model="sizeText" size="large" placeholder="large（52px）" clearable />
+							</app-space-item>
+							<app-space-item>
+								<app-input v-model="sizeText" shape="round" placeholder="round 胶囊输入框" clearable>
+									<template #prepend>
+										<app-icon name="search" class="input-demo-icon" />
+									</template>
+								</app-input>
+							</app-space-item>
+						</app-space>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="密码、字数限制与焦点事件" :extra="'blur ' + inputBlurCount + ' 次'">
+						<app-space direction="vertical" align="stretch" gap="md">
+							<app-space-item>
+								<app-input v-model="inputPwd" password :maxlength="12" show-count show-strength
+									placeholder="密码（≤12 位，带实时强度条）" />
+							</app-space-item>
+							<app-space-item>
+								<app-input v-model="inputBlur" password placeholder="输入后失焦触发 @blur"
+									@focus="focusState = '已聚焦'" @blur="onInputBlur" />
+							</app-space-item>
+						</app-space>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">密码长度 {{ inputPwd.length }} · 焦点状态：{{ focusState }} · 失焦 {{ inputBlurCount }} 次</text>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="浮动搜索框（滚动切换液态玻璃）" :extra="atTop ? '普通样式' : '玻璃激活'">
+						<text class="demo-hint input-hint-top">向下滚动列表超过 {{ GLASS_SCROLL_THRESHOLD }}px 后，顶部悬浮搜索框自动切换为液态玻璃样式。</text>
+						<text v-if="!glassSupported" class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端保持普通样式。</text>
+						<view class="demo-row input-demo-search-preview">
+							<scroll-view class="input-demo-search-scroll" direction="vertical" @scroll="onSearchScroll">
+								<view class="input-demo-search-results">
+									<view v-for="category in categories" :key="category" class="input-demo-search-result">
+										<text class="input-demo-search-result-text">{{ category }}</text>
+									</view>
+								</view>
+							</scroll-view>
+							<view class="input-demo-search-floating"
+								:class="{ 'input-demo-search-floating-interactive': glassInteractive }">
+								<app-space class="app-glass-overflow" direction="vertical" align="stretch" gap="none">
+									<app-space-item>
+										<app-input v-model="query" :glass="glass" shape="round" placeholder="搜索组件" clearable>
+											<template #prepend><app-icon name="search" class="input-demo-icon" /></template>
+										</app-input>
+									</app-space-item>
+								</app-space>
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 	</view>
 </template>
 

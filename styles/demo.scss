@@ -1,10 +1,5 @@
 /** 组件 demo 页公共样式（pages/component/* 各页 @import） */
 
-/* 外部 class 落 app-card 根，间距归消费方 */
-.demo-card {
-	margin-top: var(--std-gap-lg);
-}
-
 .demo-body-text {
 	font-size: var(--std-text-base);
 	line-height: var(--std-leading-base);

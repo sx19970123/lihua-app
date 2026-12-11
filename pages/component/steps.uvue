@@ -2,17 +2,19 @@
 	<view class="page-padding demo-page">
 		<demo-header title="步进容器 Steps" desc="横向受控轨道切换，常驻挂载所有步骤页面并保留内部表单状态" badge="数据展示" />
 
-		<app-card class="demo-card" title="步骤进度" :extra="'第 ' + (current + 1) + ' / ' + panes.length + ' 步'">
-			<view class="steps-indicator">
-				<view v-for="(pane, idx) in panes" :key="pane.key" class="steps-dot-wrap" @click="current = idx">
-					<view class="steps-dot" :class="idx === current ? 'steps-dot-active' : (idx < current ? 'steps-dot-done' : '')">
-						<text class="steps-dot-num" :class="idx <= current ? 'steps-dot-num-on' : ''">{{ idx + 1 }}</text>
+		<view class="demo-section">
+			<app-card title="步骤进度" :extra="'第 ' + (current + 1) + ' / ' + panes.length + ' 步'">
+				<view class="steps-indicator">
+					<view v-for="(pane, idx) in panes" :key="pane.key" class="steps-dot-wrap" @click="current = idx">
+						<view class="steps-dot" :class="idx === current ? 'steps-dot-active' : (idx < current ? 'steps-dot-done' : '')">
+							<text class="steps-dot-num" :class="idx <= current ? 'steps-dot-num-on' : ''">{{ idx + 1 }}</text>
+						</view>
+						<text class="app-t-2xs steps-dot-label"
+							:class="idx === current ? 'app-c-primary' : 'app-c-tertiary'">{{ pane.short }}</text>
 					</view>
-					<text class="app-t-2xs steps-dot-label"
-						:class="idx === current ? 'app-c-primary' : 'app-c-tertiary'">{{ pane.short }}</text>
 				</view>
-			</view>
-		</app-card>
+			</app-card>
+		</view>
 
 		<view class="demo-section">
 			<app-steps class="steps-stage" :current="current" :count="panes.length">

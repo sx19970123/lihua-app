@@ -2,92 +2,99 @@
 	<view class="page-padding demo-page">
 		<demo-header title="间距布局 Space" desc="以对称外边距驱动子项间隙，支持横纵排布、对齐与自动换行" badge="基础" />
 
-		<app-card class="demo-card" title="交互预览" :extra="itemCount + ' 项'">
-			<view class="space-preview" :class="glassInteractive ? 'space-preview-glass' : ''">
-				<demo-rainbow-backdrop v-if="glassInteractive" />
-				<view class="space-preview-content">
-					<app-space class="app-glass-overflow space-preview-layout" :direction="previewDirection"
-						:gap="previewGap" :justify="previewJustify" :align="previewAlign" :wrap="wrap">
-						<app-space-item v-for="tag in previewTags" :key="tag">
-							<app-tag :text="tag" round :glass="{ enabled: glassInteractive, interactive: glassInteractive }" />
-						</app-space-item>
-					</app-space>
-				</view>
-			</view>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item>
+					<app-card title="交互预览" :extra="itemCount + ' 项'">
+						<view class="space-preview" :class="glassInteractive ? 'space-preview-glass' : ''">
+							<demo-rainbow-backdrop v-if="glassInteractive" />
+							<view class="space-preview-content">
+								<app-space class="app-glass-overflow space-preview-layout" :direction="previewDirection"
+									:gap="previewGap" :justify="previewJustify" :align="previewAlign" :wrap="wrap">
+									<app-space-item v-for="tag in previewTags" :key="tag">
+										<app-tag :text="tag" round :glass="{ enabled: glassInteractive, interactive: glassInteractive }" />
+									</app-space-item>
+								</app-space>
+							</view>
+						</view>
 
-			<view class="demo-btn-row demo-mt-md">
-				<view class="demo-btn-cell">
-					<app-button text="减少一项" size="small" variant="filled" block :disabled="itemCount <= 2"
-						@click="itemCount--" />
-				</view>
-				<view class="demo-btn-cell demo-btn-cell-gap">
-					<app-button text="增加一项" size="small" variant="filled" block :disabled="itemCount >= 6"
-						@click="itemCount++" />
-				</view>
-			</view>
+						<view class="demo-btn-row demo-mt-md">
+							<view class="demo-btn-cell">
+								<app-button text="减少一项" size="small" variant="filled" block :disabled="itemCount <= 2"
+									@click="itemCount--" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<app-button text="增加一项" size="small" variant="filled" block :disabled="itemCount >= 6"
+									@click="itemCount++" />
+							</view>
+						</view>
 
-			<view class="demo-controls">
-				<view class="demo-prop-group demo-prop-group-first">
-					<text class="demo-prop-label">排列方向（direction）</text>
-					<app-segmented v-model="direction" :options="directionOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">间距档位（gap / px）</text>
-					<app-segmented v-model="gap" :options="gapOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">主轴对齐（justify）</text>
-					<app-segmented v-model="justify" :options="justifyOptions" size="small" />
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">交叉轴对齐（align）</text>
-					<app-segmented v-model="align" :options="alignOptions" size="small" />
-				</view>
-				<view v-if="direction === 'horizontal'" class="demo-prop-group">
-					<app-checkbox v-model:checked="wrap" label="允许横排换行（wrap）" />
-				</view>
-				<view v-if="glassAvailable" class="demo-prop-group">
-					<app-checkbox v-model:checked="glassMode" label="液态玻璃 Q 弹与溢出预留空间" />
-				</view>
-			</view>
-		</app-card>
+						<view class="demo-controls">
+							<view class="demo-prop-group demo-prop-group-first">
+								<text class="demo-prop-label">排列方向（direction）</text>
+								<app-segmented v-model="direction" :options="directionOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">间距档位（gap / px）</text>
+								<app-segmented v-model="gap" :options="gapOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">主轴对齐（justify）</text>
+								<app-segmented v-model="justify" :options="justifyOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">交叉轴对齐（align）</text>
+								<app-segmented v-model="align" :options="alignOptions" size="small" />
+							</view>
+							<view v-if="direction === 'horizontal'" class="demo-prop-group">
+								<app-checkbox v-model:checked="wrap" label="允许横排换行（wrap）" />
+							</view>
+							<view v-if="glassAvailable" class="demo-prop-group">
+								<app-checkbox v-model:checked="glassMode" label="液态玻璃 Q 弹与溢出预留空间" />
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="常见排版组合">
+						<text class="demo-prop-label">横排 · 默认间距（gap="sm"）</text>
+						<view class="space-example-box">
+							<app-space>
+								<app-space-item><app-tag text="想看" /></app-space-item>
+								<app-space-item><app-tag text="在看" color="primary" /></app-space-item>
+								<app-space-item><app-tag text="看过" color="success" /></app-space-item>
+							</app-space>
+						</view>
 
-		<app-card class="demo-card" title="常见排版组合">
-			<text class="demo-prop-label">横排 · 默认间距（gap="sm"）</text>
-			<view class="space-example-box">
-				<app-space>
-					<app-space-item><app-tag text="想看" /></app-space-item>
-					<app-space-item><app-tag text="在看" color="primary" /></app-space-item>
-					<app-space-item><app-tag text="看过" color="success" /></app-space-item>
-				</app-space>
-			</view>
+						<text class="demo-prop-label demo-mt-md">横排 · 整组靠右（justify="end"）</text>
+						<view class="space-example-box">
+							<app-space justify="end" align="center" gap="md">
+								<app-space-item><app-button text="取消" size="small" type="default" /></app-space-item>
+								<app-space-item><app-button text="确认" size="small" /></app-space-item>
+							</app-space>
+						</view>
 
-			<text class="demo-prop-label demo-mt-md">横排 · 整组靠右（justify="end"）</text>
-			<view class="space-example-box">
-				<app-space justify="end" align="center" gap="md">
-					<app-space-item><app-button text="取消" size="small" type="default" /></app-space-item>
-					<app-space-item><app-button text="确认" size="small" /></app-space-item>
-				</app-space>
-			</view>
+						<text class="demo-prop-label demo-mt-md">横排 · 自动换行（wrap）</text>
+						<view class="space-example-box">
+							<app-space wrap gap="sm">
+								<app-space-item v-for="tag in wrappingTags" :key="tag">
+									<app-tag :text="tag" color="geekblue" round />
+								</app-space-item>
+							</app-space>
+						</view>
 
-			<text class="demo-prop-label demo-mt-md">横排 · 自动换行（wrap）</text>
-			<view class="space-example-box">
-				<app-space wrap gap="sm">
-					<app-space-item v-for="tag in wrappingTags" :key="tag">
-						<app-tag :text="tag" color="geekblue" round />
-					</app-space-item>
-				</app-space>
-			</view>
-
-			<text class="demo-prop-label demo-mt-md">竖排 · 子项靠右（direction="vertical" align="end"）</text>
-			<view class="space-example-box">
-				<app-space direction="vertical" align="end" gap="sm">
-					<app-space-item><app-tag text="第一项" /></app-space-item>
-					<app-space-item><app-tag text="第二项（较长内容）" color="purple" /></app-space-item>
-					<app-space-item><app-tag text="第三项" color="cyan" /></app-space-item>
-				</app-space>
-			</view>
-		</app-card>
+						<text class="demo-prop-label demo-mt-md">竖排 · 子项靠右（direction="vertical" align="end"）</text>
+						<view class="space-example-box">
+							<app-space direction="vertical" align="end" gap="sm">
+								<app-space-item><app-tag text="第一项" /></app-space-item>
+								<app-space-item><app-tag text="第二项（较长内容）" color="purple" /></app-space-item>
+								<app-space-item><app-tag text="第三项" color="cyan" /></app-space-item>
+							</app-space>
+						</view>
+					</app-card>
+				</app-space-item>
+			</app-space>
+		</view>
 	</view>
 </template>
 

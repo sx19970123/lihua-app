@@ -1,11 +1,13 @@
 <template>
-	<view class="app-checkbox-group">
-		<slot />
+	<view class="app-checkbox-group" :class="{ 'app-checkbox-group-horizontal': props.direction === 'horizontal' }">
+		<slot v-if="slots.custom" name="custom" :value="values" :toggle="toggle"
+			:isSelected="isSelected" :disabled="props.disabled === true" :readonly="props.readonly === true" />
+		<slot v-else />
 	</view>
 </template>
 
 <script setup lang="ts">
-import type { CheckboxSize } from '@/components/app-checkbox/types'
+import type { CheckboxDirection, CheckboxSize } from '@/components/app-checkbox/types'
 import { CHECKBOX_GROUP_KEY } from './checkbox-group-context'
 import type { CheckboxGroupContext } from './checkbox-group-context'
 
@@ -15,6 +17,12 @@ const props = defineProps<{
 	modelValue?: string[]
 	// 子项尺寸：子项自身传了 size 时以子项为准
 	size?: CheckboxSize
+	// 选项排列方向，默认纵向。
+	direction?: CheckboxDirection
+	// 禁用组内所有选项。
+	disabled?: boolean
+	// 保留正常外观，禁止通过选项改变选中值。
+	readonly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -22,17 +30,41 @@ const emit = defineEmits<{
 	(e: 'change', value: string[]): void
 }>()
 
-// includes/toggle 闭包读 props，保证子项 computed 的响应性
+defineSlots<{
+	default(): unknown
+	custom(props: {
+		value: string[]
+		toggle: (value: string) => void
+		isSelected: (value: string) => boolean
+		disabled: boolean
+		readonly: boolean
+	}): unknown
+}>()
+
+const slots = useSlots()
+const values = computed(() => props.modelValue ?? [])
+
+// 判断指定选项当前是否已选。
+function isSelected(value: string): boolean {
+	return values.value.includes(value)
+}
+
+// 组内复选框和自定义选项共用同一个切换入口。
+function toggle(value: string) {
+	if (props.disabled || props.readonly) return
+	const list = values.value
+	const next = isSelected(value) ? list.filter(item => item !== value) : list.concat(value)
+	emit('update:modelValue', next)
+	emit('change', next)
+}
+
 provide<CheckboxGroupContext>(CHECKBOX_GROUP_KEY, {
-	includes: (value: string) => (props.modelValue ?? []).includes(value),
-	toggle: (value: string) => {
-		const list = props.modelValue ?? []
-		const next = list.includes(value) ? list.filter(v => v !== value) : list.concat([value])
-		emit('update:modelValue', next)
-		emit('change', next)
-	},
-	// 子项未传 size 时沿用的档位
-	size: () => props.size ?? 'default'
+	includes: isSelected,
+	toggle,
+	isDisabled: () => props.disabled === true,
+	isReadonly: () => props.readonly === true,
+	size: () => props.size ?? 'default',
+	direction: () => props.direction ?? 'vertical'
 })
 </script>
 
@@ -41,5 +73,10 @@ provide<CheckboxGroupContext>(CHECKBOX_GROUP_KEY, {
 	flex-direction: column;
 	/* 组首边距（与组尾对称） */
 	padding-top: var(--std-gap-sm);
+}
+
+.app-checkbox-group-horizontal {
+	flex-direction: row;
+	flex-wrap: wrap;
 }
 </style>

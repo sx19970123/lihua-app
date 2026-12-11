@@ -1,6 +1,7 @@
 <template>
 	<card-surface :active="resolvedGlass.enabled" :interactive="resolvedGlass.interactive"
-		:tint-color="resolvedGlass.tintColor ?? STD_GLASS_TINT" :hover-class-name="hoverClassName" @click="onClick">
+		:tint-color="resolvedGlass.tintColor ?? STD_GLASS_TINT" :press-class-name="pressClassName"
+		:selectable="props.selectable === true" :selected="props.selected === true" @click="onClick">
 		<view v-if="title || extra || slots.title || slots.extra" class="app-card-header">
 			<view class="app-card-title">
 				<slot name="title">
@@ -48,6 +49,10 @@
 		footer?: string
 		// 开启点击反馈（按压底色）
 		hover?: boolean
+		// 显示可选卡片的描边，液态玻璃模式不支持选中样式。
+		selectable?: boolean
+		// 可选卡片的选中状态，由调用方控制，液态玻璃模式忽略此属性。
+		selected?: boolean
 		glass?: GlassOptions
 	}>()
 
@@ -57,7 +62,7 @@
 
 	const slots = useSlots()
 	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
-	const hoverClassName = computed(() => {
+	const pressClassName = computed(() => {
 		if (props.hover !== true) return 'none'
 		return themeStore.isDark ? 'app-pressed-block-dark' : 'app-pressed-block'
 	})

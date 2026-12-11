@@ -34,14 +34,11 @@
 	import AppIcon from '@/components/app-icon/index.uvue'
 	// #ifdef APP-ANDROID
 	import AppRipple from '@/components/app-ripple/index.uvue'
-	import { useRipple } from '@/utils/components/ripple'
-	import { useDrawableRipple } from '@/utils/components/drawable-ripple'
-	import { STD_ROW_RIPPLE_COLOR, STD_ROW_RIPPLE_COLOR_DARK } from '@/utils/tokens-std'
 	// #endif
 	// 通用列表行：icon/title/value/arrow 四槽 + 同名插槽覆盖；分隔线默认开，首行由消费方显式 :divider="false"；按压走 press.scss 行级类
 
-	import { findTouch, touchHasEnded } from '@/utils/components/touch'
-	import { STD_LIST_ICON_GAP, STD_LIST_PAD_X } from '@/utils/tokens-std'
+	import { usePressFeedback } from '@/utils/components/press-feedback'
+	import { STD_LIST_ICON_GAP, STD_LIST_PAD_X, STD_ROW_RIPPLE_COLOR, STD_ROW_RIPPLE_COLOR_DARK } from '@/utils/tokens-std'
 	import { useThemeStore } from '@/stores/theme'
 
 	const themeStore = useThemeStore()
@@ -74,20 +71,15 @@
 
 	const slots = useSlots()
 	const rowEl = ref<UniElement | null>(null)
-	// #ifdef APP-ANDROID
-	const ripple = useRipple()
-	const rippleWaves = ripple.waves
 	const nativeRippleEl = ref<UniElement | null>(null)
-	const drawable = useDrawableRipple()
-	// #endif
-	const hoverClass = computed(() => {
-		// #ifdef APP-ANDROID
-		return 'none'
-		// #endif
-		// #ifndef APP-ANDROID
-		return props.hover ? (themeStore.isDark ? 'app-pressed-row-dark' : 'app-pressed-row') : 'none'
-		// #endif
+	const press = usePressFeedback({
+		blocked: () => !props.hover,
+		hoverClass: () => themeStore.isDark ? 'app-pressed-row-dark' : 'app-pressed-row',
+		waveElement: () => rowEl.value,
+		singleTouch: true
 	})
+	const { hoverClass, waves: rippleWaves, suppressed: pressSuppressed,
+		move: onTouchMove, end: onTouchEnd, cancelTouch: onTouchCancel } = press
 
 	const validDividerInset = computed(() => {
 		const inset = props.dividerInset
@@ -100,71 +92,14 @@
 		emit('click')
 	}
 
-	// 滑动/滚动时抑制按压：位移超过 5px 判为滑动，叠加透明类盖按压底色；下次 touchstart 复位
-	const pressSuppressed = ref(false)
-	let pressX = 0
-	let pressY = 0
-	let pressTouchId : number | null = null
-	const onTouchStart = (e : UniTouchEvent) => {
-		// #ifdef APP-ANDROID
-		if (e.touches.length !== 1) {
-			resetPress()
-			return
-		}
-		// #endif
-		if (!props.hover || pressTouchId != null) return
-		pressSuppressed.value = false
-		const t = e.changedTouches[0] ?? e.touches[0]
-		if (t == null) return
-		pressTouchId = t.identifier
-		pressX = t.screenX
-		pressY = t.screenY
-		// #ifdef APP-ANDROID
-		const element = nativeRippleEl.value
-		const color = themeStore.isDark ? STD_ROW_RIPPLE_COLOR_DARK : STD_ROW_RIPPLE_COLOR
-		if (!drawable.start(t, element, color)) {
-			ripple.start(t, rowEl.value, color)
-		}
-		// #endif
+	// 列表行的波纹覆盖整行，跟随主题使用行级按压色。
+	function onTouchStart(event: UniTouchEvent) {
+		press.start(event, () => ({
+			element: nativeRippleEl.value,
+			color: themeStore.isDark ? STD_ROW_RIPPLE_COLOR_DARK : STD_ROW_RIPPLE_COLOR,
+			radius: 0
+		}))
 	}
-	const onTouchMove = (e : UniTouchEvent) => {
-		const id = pressTouchId
-		if (!props.hover || id == null || pressSuppressed.value) return
-		const t = findTouch(e.changedTouches, id) ?? findTouch(e.touches, id)
-		if (t != null && (Math.abs(t.screenX - pressX) > 5 || Math.abs(t.screenY - pressY) > 5)) {
-			pressSuppressed.value = true
-			// #ifdef APP-ANDROID
-			drawable.release()
-			ripple.cancel()
-			// #endif
-		}
-	}
-	const onTouchEnd = (e : UniTouchEvent) => {
-		const id = pressTouchId
-		if (id == null || !touchHasEnded(e, id)) return
-		pressTouchId = null
-		// #ifdef APP-ANDROID
-		drawable.release()
-		ripple.end()
-		// #endif
-	}
-	function resetPress() {
-		pressTouchId = null
-		pressSuppressed.value = false
-		// #ifdef APP-ANDROID
-		drawable.release()
-		ripple.cancel()
-		// #endif
-	}
-	const onTouchCancel = (e : UniTouchEvent) => {
-		// #ifdef APP-ANDROID
-		resetPress()
-		// #endif
-		// #ifndef APP-ANDROID
-		onTouchEnd(e)
-		// #endif
-	}
-	watch(() => props.hover, resetPress)
 </script>
 
 <style lang="scss">
