@@ -195,7 +195,7 @@
 		ctx.layout.invalidate()
 		onTouchCancel(undefined, false)
 		ctx.springCtl.cancel()
-		ctx.animatedOffset.value = null
+		ctx.animatedFrame.value = null
 		ctx.index.value = idx
 		ctx.segmentLength.value = 0
 		ctx.groupStart = null

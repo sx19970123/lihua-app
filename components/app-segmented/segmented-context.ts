@@ -12,7 +12,7 @@ import type { SegmentedLayout } from './segmented-layout'
 import type { SegmentedMotion } from './segmented-motion'
 import type { SegmentedSelection } from './segmented-selection'
 import type { SegmentedTap } from './segmented-tap'
-import { createSpringControl } from '@/utils/spring'
+import { createSliderMotion, type SliderFrame } from '@/utils/slider-motion'
 
 import type { SegmentedOption, SegItem } from './types'
 export type { SegmentedOption, SegItem } from './types'
@@ -32,9 +32,6 @@ export type SegmentedEmit = {
 	(e : 'update:modelValue', value : string) : void
 	(e : 'change', value : string) : void
 }
-
-// 滑块越过两端时，越界量转成自身长度压缩的比例（越小越硬）；压缩量封顶段长的 14%
-export const SQUASH = 0.32
 
 type SegmentedTransformStyle = { width ?: string, height ?: string, transform : string }
 
@@ -64,10 +61,10 @@ export type SegmentedContext = {
 	hasIcon : ComputedRef<boolean>
 	hasIconSlot : Ref<boolean>
 	pointerCls : ComputedRef<string>
-	// 每段沿排列方向的长度（px）；拖动位移 dragOffset 与弹簧位移 animatedOffset 是 :style 载体，null=该通道没有在用
+	// 每段沿排列方向的长度（px）；拖动位移 dragOffset 与弹簧位移 animatedFrame 是 :style 载体，null=该通道没有在用
 	segmentLength : Ref<number>
 	dragOffset : Ref<number | null>
-	animatedOffset : Ref<number | null>
+	animatedFrame : Ref<SliderFrame | null>
 	pointerStyle : ComputedRef<SegmentedTransformStyle>
 	// 按压高亮的段序号；-1=没有
 	pressIdx : Ref<number>
@@ -85,7 +82,7 @@ export type SegmentedContext = {
 	// 组主轴起点（页面可显示区域坐标），判触点是否落在滑块上
 	groupStart : number | null
 	// 滑块落位的物理弹簧
-	springCtl : ReturnType<typeof createSpringControl>
+	springCtl : ReturnType<typeof createSliderMotion>
 	// ---- 组装时挂上的模块 ----
 	selection : SegmentedSelection
 	layout : SegmentedLayout
@@ -152,11 +149,12 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 		+ (isRound.value ? ' app-segmented-pointer--round' : '')
 		+ (ready.value && index.value >= 0 ? '' : ' app-segmented-pointer-hide'))
 
-	// 滑块位移：拖动 dragOffset 1:1 跟手 / 弹簧 animatedOffset 逐帧 / 稳态=index×segmentLength（全 JS 驱动，走 :style 绑定）；
+	// 滑块位移：拖动 dragOffset 1:1 跟手 / 弹簧 animatedFrame 逐帧 / 稳态=index×segmentLength（全 JS 驱动，走 :style 绑定）；
 	// 越过两端时外缘钉在端点，越界量转成宽度压缩（缩放原点居中，平移量=压缩量的一半）
 	const segmentLength = ref<number>(0)
 	const dragOffset = ref<number | null>(null)
-	const animatedOffset = ref<number | null>(null)
+	const animatedFrame = ref<SliderFrame | null>(null)
+	const springCtl = createSliderMotion({ stiffness: 170, damping: 18, compressionRatio: 0.32, maxCompressionRatio: 0.14 })
 	// 滑块、按压高亮与涟漪共享同一段的尺寸和偏移。
 	const segmentStyle = (offset : number, scale : number = 1) : SegmentedTransformStyle => {
 		const count = items.value.length
@@ -168,12 +166,11 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 
 	const pointerStyle = computed<SegmentedTransformStyle>(() => {
 		const length = segmentLength.value
-		const offset = dragOffset.value ?? animatedOffset.value ?? Math.max(0, index.value) * length
 		const end = Math.max(0, items.value.length - 1) * length
-		const clamped = Math.max(0, Math.min(end, offset))
-		if (length <= 0 || offset === clamped) return segmentStyle(offset)
-		const squash = Math.min(Math.abs(offset - clamped) * SQUASH, length * 0.14)
-		return segmentStyle(clamped + Math.sign(offset - clamped) * squash / 2, 1 - squash / length)
+		const frame = dragOffset.value == null && animatedFrame.value != null ? animatedFrame.value
+			: springCtl.project(dragOffset.value ?? Math.max(0, index.value) * length, end, length)
+		if (length <= 0 || frame.compression === 0) return segmentStyle(frame.position)
+		return segmentStyle(frame.position + frame.edge * frame.compression / 2, 1 - frame.compression / length)
 	})
 
 	const pressIdx = ref<number>(-1)
@@ -220,7 +217,7 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 		pointerCls,
 		segmentLength,
 		dragOffset,
-		animatedOffset,
+		animatedFrame,
 		pointerStyle,
 		pressIdx,
 		ghostStyle,
@@ -230,7 +227,7 @@ export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedE
 		groupEl,
 		dragTouchId : null,
 		groupStart : null,
-		springCtl : createSpringControl(),
+		springCtl,
 
 		get selection() : SegmentedSelection { return selection },
 

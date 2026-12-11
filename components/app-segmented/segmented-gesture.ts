@@ -107,7 +107,7 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 					// 锁定拖动这一刻才冻结动画，冻结位即起拖点
 					ctx.springCtl.cancel()
 					const cur = ctx.motion.visualOffset()
-					ctx.animatedOffset.value = null
+					ctx.animatedFrame.value = null
 					ctx.dragOffset.value = cur
 					baseOffset = cur
 					lastOffset = cur

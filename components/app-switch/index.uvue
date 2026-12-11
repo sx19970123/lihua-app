@@ -114,16 +114,21 @@ watch(railElement, (element, _, onCleanup) => {
 watch(() => [props.size, props.thumbShape, props.checkedText, props.uncheckedText,
 	props.checkedIcon, props.uncheckedIcon, props.rootStyle, props.rootClass], measure, { flush: 'post' })
 onBeforeUnmount(() => { measurement++ })
-const { progress, thumbStretch, nativeSelect, busy, touchStart, touchMove, touchEnd, mouseDown } = useSwitchInteraction(
-	props, () => native.value, () => distance.value || minTravel.value, measure, next => {
+const { progress, thumbStretch, collision, nativeSelect, busy, touchStart, touchMove, touchEnd, mouseDown } = useSwitchInteraction(
+	props, () => native.value, () => distance.value || minTravel.value, () => thumbWidth.value, measure, next => {
 		emit('update:modelValue', next)
 		emit('change', next)
 	})
 const thumbStyle = computed(() => {
 	// 把手和指示器共用形变后的边界，指示器自身保持正圆。
-	const extra = thumbWidth.value * thumbStretch.value
+	const frame = collision.value
+	const compression = frame?.compression ?? 0
+	// 触壁时按压拉伸同步卸去，让贴壁的一侧固定，另一侧能压进静止宽度以内。
+	const stretch = thumbWidth.value * thumbStretch.value
+	const extra = compression > 0 ? Math.max(0, stretch - compression) - compression : stretch
+	const recoil = frame == null ? 0 : -frame.edge * frame.rebound
 	return { left: progress.value * 100 + '%', width: (thumbWidth.value + extra) + 'px',
-		height: thumbHeight.value + 'px', transform: `translateX(${-progress.value * extra}px)` }
+		height: thumbHeight.value + 'px', transform: `translateX(${-progress.value * extra + recoil}px)` }
 })
 /** 两行在同一位置参与自然宽度布局，较长的内容决定轨道宽度。 */
 const sides = computed(() => [false, true].map(checked => {

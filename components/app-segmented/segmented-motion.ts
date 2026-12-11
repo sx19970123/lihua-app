@@ -10,9 +10,9 @@ export type SegmentedMotion = {
 
 export const createSegmentedMotion = (ctx : SegmentedContext) : SegmentedMotion => {
 	// 当前视觉位置（手势抢断/弹簧起点取值用）
-	const visualOffset = () : number => ctx.dragOffset.value != null ? ctx.dragOffset.value : (ctx.animatedOffset.value != null ? ctx.animatedOffset.value : Math.max(0, ctx.index.value) * ctx.segmentLength.value)
+	const visualOffset = () : number => ctx.dragOffset.value != null ? ctx.dragOffset.value : (ctx.animatedFrame.value != null ? ctx.animatedFrame.value.raw : Math.max(0, ctx.index.value) * ctx.segmentLength.value)
 
-	const springDone = () : void => { ctx.animatedOffset.value = null }
+	const springDone = () : void => { ctx.animatedFrame.value = null }
 
 	// 提交选中：弹簧滑到位 + 对外回传（值未变不 emit）
 	const commit = (idx : number, velPxPerS : number = 0, notify : boolean = true) => {
@@ -23,10 +23,12 @@ export const createSegmentedMotion = (ctx : SegmentedContext) : SegmentedMotion 
 		ctx.index.value = idx
 		ctx.dragOffset.value = null
 		if (ctx.segmentLength.value > 0 && Math.abs(to - from) >= 0.5) {
-			ctx.animatedOffset.value = from
-			ctx.springCtl.run(from, to, velPxPerS, (x : number) => { ctx.animatedOffset.value = x }, springDone)
+			const length = ctx.segmentLength.value
+			ctx.springCtl.run({ from, distance: to - from, velocity: velPxPerS,
+				travel: (ctx.items.value.length - 1) * length, thumbLength: length },
+				frame => { ctx.animatedFrame.value = frame }, springDone)
 		} else {
-			ctx.animatedOffset.value = null
+			ctx.animatedFrame.value = null
 		}
 		const v = ctx.selection.valueAt(idx)
 		if (notify && v != null && v !== previousValue) {
