@@ -69,7 +69,8 @@
 				{ name: 'app-input', label: '输入框', icon: 'edit', url: '/pages/component/input' },
 				{ name: 'app-code-input', label: '验证码 / PIN', icon: 'lock', url: '/pages/component/code-input' },
 				{ name: 'app-checkbox', label: '复选框', icon: 'checkbox', url: '/pages/component/checkbox' },
-				{ name: 'app-radio', label: '单选与单选组', icon: 'circle', url: '/pages/component/radio' }
+				{ name: 'app-radio', label: '单选与单选组', icon: 'circle', url: '/pages/component/radio' },
+				{ name: 'app-switch', label: '开关', icon: 'check', url: '/pages/component/switch' }
 			]
 		},
 		{

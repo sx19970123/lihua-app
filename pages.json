@@ -97,6 +97,10 @@
 			"style": { "navigationBarTitleText": "Radio 单选" }
 		},
 		{
+			"path": "pages/component/switch",
+			"style": { "navigationBarTitleText": "Switch 开关" }
+		},
+		{
 			"path": "pages/component/tabs",
 			"style": { "navigationBarTitleText": "app-tabs" }
 		},

@@ -1,0 +1,130 @@
+<template>
+	<view class="app-switch" :class="props.rootClass" :style="rootStyle"
+		@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
+		@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
+		<view class="switch-fill" :style="{ backgroundColor: sides[1].background, backgroundImage: sides[1].image ?? 'none', opacity: progress }" />
+		<view v-for="side in sides" :key="side.key" class="switch-row"
+			:style="[side.layout, { height: height + 'px', opacity: side.checked ? progress : 1 - progress }]">
+			<view class="switch-content" :style="{ minWidth: thumbWidth + 'px' }">
+				<slot name="track-content" :checked="side.checked" :color="side.color">
+					<app-icon v-if="side.icon" :name="side.icon" :size="iconSize" :color="side.color" />
+					<text v-if="side.text" :class="textClass" :style="{ color: side.color, marginLeft: side.icon ? '4px' : '0px' }">{{ side.text }}</text>
+				</slot>
+			</view>
+		</view>
+		<view class="switch-rail" :style="{ right: (thumbWidth + 2) + 'px' }">
+			<view class="switch-thumb" :style="thumbStyle">
+				<!-- #ifdef APP-IOS -->
+				<glass-effect-view v-if="glass.enabled" class="switch-fill" glass-style="regular"
+					:interactive="glass.interactive" :tint-color="glassTint" />
+				<!-- #endif -->
+				<view class="switch-fill switch-white" :style="{ opacity: expanded ? 0 : 1 }" />
+				<view v-if="busy" class="switch-spinner">
+					<slot name="loading"><app-loading :size="iconSize" :color="spinnerColor" /></slot>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+// 第三级平台适配，仅滑钮表面使用 iOS 原生玻璃。
+import { computed, getCurrentInstance, onMounted, ref } from 'vue'
+import AppIcon from '@/components/app-icon/index.uvue'
+import AppLoading from '@/components/app-loading/index.uvue'
+import { useThemeStore } from '@/stores/theme'
+import { darkPalette, lightPalette, resolveColors } from '@/utils/components/color'
+import { resolveGlassOptions } from '@/utils/components/glass'
+import { normalizeStyleObject } from '@/utils/components/style'
+import { readRectDimension } from '@/utils/components/measure'
+import { STD_CONTROL_PAD_Y, STD_CONTROL_PAD_Y_LG, STD_CONTROL_PAD_Y_SM, STD_GLASS_TINT,
+	STD_LEADING_BASE, STD_LEADING_LG, STD_LEADING_SM } from '@/utils/tokens-std'
+import { useSwitchInteraction } from './interaction'
+import type { SwitchProps, SwitchValue } from './types'
+
+defineOptions({ externalClasses: ['root-class'] })
+const props = withDefaults(defineProps<SwitchProps>(), {
+	size: 'default', thumbShape: 'capsule', checkedColor: 'primary',
+	modelValue: undefined, checkedValue: true, uncheckedValue: false
+})
+const emit = defineEmits<{
+	/** 用户确认切换后同步绑定值。 */
+	(e: 'update:modelValue', value: SwitchValue): void
+	/** 在模型更新后通知业务。 */
+	(e: 'change', value: SwitchValue): void
+}>()
+defineSlots<{
+	'track-content'(props: { checked: boolean, color: string }): unknown
+	loading(): unknown
+}>()
+const theme = useThemeStore()
+const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
+const glass = computed(() => resolveGlassOptions(props.glass))
+const glassTint = computed(() => glass.value.tintColor || STD_GLASS_TINT)
+const height = computed(() => props.size === 'small' ? STD_LEADING_SM + 2 * STD_CONTROL_PAD_Y_SM
+	: props.size === 'large' ? STD_LEADING_LG + 2 * STD_CONTROL_PAD_Y_LG : STD_LEADING_BASE + 2 * STD_CONTROL_PAD_Y)
+const thumbWidth = computed(() => Math.round((height.value - 4) * (props.thumbShape === 'circle' ? 1 : 1.35)))
+const iconSize = computed(() => props.size === 'small' ? 16 : props.size === 'large' ? 20 : 18)
+const textClass = computed(() => props.size === 'small' ? 'app-t-sm' : props.size === 'large' ? 'app-t-lg' : 'app-t-base')
+const owner = getCurrentInstance()?.proxy
+const distance = ref(0)
+let measurement = 0
+/** 百分比定位随内容自动伸缩；起拖时读取实际可移动宽度以映射手指位移。 */
+function measure() {
+	const generation = ++measurement
+	if (!owner) return
+	uni.createSelectorQuery().in(owner)?.select('.switch-rail')?.boundingClientRect()?.exec((rows: unknown[]) => {
+		const width = readRectDimension(rows?.[0], 'width')
+		if (generation === measurement && width != null && width > 0) distance.value = width
+	})
+}
+onMounted(measure)
+const { progress, expanded, busy, touchStart, touchMove, touchEnd, mouseDown } = useSwitchInteraction(
+	props, () => glass.value.enabled, () => distance.value || thumbWidth.value, measure, next => {
+		emit('update:modelValue', next)
+		emit('change', next)
+	})
+const thumbStyle = computed(() => ({
+	left: progress.value * 100 + '%', width: thumbWidth.value + 'px', height: (height.value - 4) + 'px',
+	transform: expanded.value ? 'scale(1.2)' : 'scale(1)'
+}))
+/** 两行在同一位置参与自然宽度布局，较长的内容决定轨道宽度。 */
+const sides = computed(() => [false, true].map(checked => {
+	const input = checked ? props.checkedColor : props.uncheckedColor
+	const colors = props.disabled || !input ? null : resolveColors(input, theme.isDark)
+	const color = props.disabled ? palette.value.tertiaryColor : colors?.solidText ?? colors?.text ?? palette.value.emphasisColor
+	const inset = thumbWidth.value + 6 + 'px'
+	const layout = {
+		paddingLeft: checked ? '6px' : inset, paddingRight: checked ? inset : '6px',
+		justifyContent: checked ? 'flex-start' : 'flex-end', marginTop: checked ? -height.value + 'px' : '0px'
+	}
+	return { key: checked ? 'on' : 'off', checked, color, layout,
+		background: colors?.base ?? (props.disabled ? palette.value.disabledShallowBg : palette.value.secondaryActiveBg),
+		image: colors?.backgroundImage, icon: checked ? props.checkedIcon : props.uncheckedIcon,
+		text: checked ? props.checkedText : props.uncheckedText }
+}))
+const rootStyle = computed(() => [{ backgroundColor: sides.value[0].background,
+	backgroundImage: sides.value[0].image ?? 'none' }, normalizeStyleObject(props.rootStyle)])
+const spinnerColor = computed(() => expanded.value ? sides.value[progress.value >= 0.5 ? 1 : 0].color : lightPalette.emphasisColor)
+</script>
+
+<style scoped lang="scss">
+@import '@/styles/typography.scss';
+.app-switch {
+	position: relative;
+	align-self: flex-start;
+	border-radius: var(--std-radius-full);
+	overflow: visible;
+	/* #ifdef WEB */
+	touch-action: pan-y;
+	user-select: none;
+	/* #endif */
+}
+.switch-row { flex-direction: row; align-items: center; flex-shrink: 0; }
+.switch-content { flex-direction: row; align-items: center; justify-content: center; }
+.switch-rail { position: absolute; top: 2px; bottom: 2px; left: 2px; overflow: visible; }
+.switch-thumb { position: absolute; top: 0; overflow: visible; transition: transform 100ms ease-out; }
+.switch-fill { position: absolute; top: 0; bottom: 0; left: 0; right: 0; border-radius: var(--std-radius-full); }
+.switch-white { background-color: white; transition: opacity 100ms ease-out; }
+.switch-spinner { flex: 1; align-items: center; justify-content: center; }
+</style>
