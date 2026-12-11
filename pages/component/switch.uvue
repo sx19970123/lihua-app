@@ -1,6 +1,14 @@
 <template>
 	<view class="page-padding demo-page">
 		<demo-header title="开关 Switch" desc="轻点切换，左右拖动预览，松手吸附" badge="表单" />
+		<app-card v-if="canUseNative" title="同一设置 · 两种开关">
+			<view class="switch-demo-pair">
+				<view class="app-glass-overflow"><text class="demo-value">UIKit</text><app-switch v-model="comparison" :glass="{ enabled: true }"
+					:root-style="{ width: narrowHost ? '64px' : '80px' }" /></view>
+				<view><text class="demo-value">普通</text><app-switch v-model="comparison" /></view>
+			</view>
+			<app-checkbox v-model:checked="narrowHost" label="使用 64 px 宿主（默认 80 px）" />
+		</app-card>
 		<app-card title="外观与交互">
 			<view class="switch-demo-stage">
 				<app-switch v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
@@ -14,7 +22,7 @@
 			<app-radio-group v-model="size" direction="horizontal">
 				<app-radio value="small" label="小" /><app-radio value="default" label="标准" /><app-radio value="large" label="大" />
 			</app-radio-group>
-			<app-checkbox v-model:checked="glass" label="液态玻璃（iOS 26+）" />
+			<app-checkbox v-model:checked="glass" label="系统开关（iOS 26+ 液态玻璃）" />
 			<app-checkbox v-model:checked="circle" label="圆形滑钮" />
 			<app-checkbox v-model:checked="labels" label="轨道文字" />
 			<app-checkbox v-model:checked="icons" label="轨道图标" />
@@ -50,6 +58,11 @@ import AppRadioGroup from '@/components/app-radio-group/index.uvue'
 import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 import DemoHeader from './demo-header.uvue'
 
+import { supportsGlass } from '@/utils/components/glass'
+
+const canUseNative = supportsGlass()
+const comparison = ref(false)
+const narrowHost = ref(false)
 const enabled = ref(false)
 const glass = ref(true)
 const size = ref<SwitchSize>('default')
@@ -71,7 +84,9 @@ function confirmChange(): Promise<boolean> {
 </script>
 <style lang="scss">
 @import '@/styles/demo.scss';
+@import '@/styles/glass-overflow.scss';
 @import '@/styles/typography.scss';
+.switch-demo-pair { flex-direction: row; align-items: center; justify-content: space-around; }
 .switch-demo-stage { padding: var(--std-gap-md); overflow: visible; }
 .switch-demo-outline { border: 2px solid var(--std-primary); }
 </style>

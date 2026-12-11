@@ -1,0 +1,60 @@
+<template>
+	<view :id="viewId" class="switch-native-host app-glass-overflow" :class="props.rootClass" :style="hostStyle" />
+</template>
+<script setup lang="ts">
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/components/style'
+import { attachSwitch, detachSwitch, updateSwitch } from '@/uni_modules/lihua-switch'
+
+defineOptions({ externalClasses: ['root-class'] })
+const props = defineProps<{
+	checked: boolean
+	disabled: boolean
+	locked: boolean
+	tint: string
+	thumbTint: string
+	rootClass?: string
+	rootStyle?: StyleValue
+}>()
+const emit = defineEmits<{
+	(e: 'select', checked: boolean): void
+	(e: 'unavailable'): void
+}>()
+const viewId = 'app-switch-native-' + getCurrentInstance()!.uid
+const hostStyle = computed(() => normalizeStyleObject(props.rootStyle))
+let attached = false
+let alive = true
+let attempts = 0
+let retry: ReturnType<typeof setTimeout> | null = null
+
+/** 业务拒绝一次切换时，即使受控值仍与上一帧相同也要恢复系统控件。 */
+function selected(checked: boolean) {
+	if (!alive || !attached) return
+	emit('select', checked)
+	nextTick(refresh)
+}
+function refresh() {
+	if (attached) updateSwitch(viewId, props.checked, props.disabled, props.locked, props.tint, props.thumbTint)
+}
+function mountControl() {
+	if (!alive) return
+	attached = attachSwitch(viewId, props.checked, props.disabled, props.locked, props.tint, props.thumbTint, selected)
+	if (attached) return
+	if (++attempts < 6) retry = setTimeout(mountControl, 32)
+	else emit('unavailable')
+}
+watch(() => [props.checked, props.disabled, props.locked, props.tint, props.thumbTint], refresh)
+onMounted(mountControl)
+onBeforeUnmount(() => {
+	alive = false
+	if (retry != null) clearTimeout(retry)
+	if (attached) detachSwitch(viewId)
+	attached = false
+})
+</script>
+<style scoped lang="scss">
+@import '@/styles/glass-overflow.scss';
+/* 两侧为系统轨道的圆角和按压形变预留绘制空间。 */
+.switch-native-host { width: 80px; height: 44px; flex-shrink: 0; align-self: flex-start; }
+</style>

@@ -33,6 +33,8 @@ description: 在 lihua-app 中适配或排查 uni-app x Vapor 的 iOS 液态玻�
 
 - 在 iOS 26+ 使用玻璃卡片做单选或多选时，选项布局可以接在组的 `#custom` 插槽下，用 `app-space` / `app-space-item` 排列。每项可用带内距、`overflow: visible` 的相对定位容器，把背景作为玻璃卡片的兄弟节点。彩虹背景可以在自己的节点内裁圆角。尽量避免用有圆角裁剪的普通 `app-card` 包裹一组原生玻璃选项。
 - `app-glass-overflow` 只对应用该类的节点设置 `overflow: visible`。自定义容器可引入 `@/styles/glass-overflow.scss`，把类加到实际渲染的布局节点。若父级还有裁剪，继续检查父级的布局和留白。
+- 通过 UTS 挂载 UIKit 控件时，先找到 `getIOSView()` 对应的宿主 `<view>`。系统圆弧或按压形变需要越过宿主边界时，在宿主组件内引入上述样式并给这个节点加 `app-glass-overflow`。页面包裹层的同名类只放开包裹层，宿主自身仍可能裁剪。可参照 [Switch 原生宿主](../../components/app-switch/native-switch.uvue)。
+- Switch 对照中，64 pt 宿主在纯 UIKit 模拟器上允许溢出时，静止轮廓与 80 pt 一致；开启宿主裁剪后，64 pt 的右端少了约 2 个物理像素。实际页面只放开直接父容器时仍有遮挡。排查时固定在可复现的窄宽度，只切换宿主的溢出设置，再逐层检查祖先；加宽宿主会同时增加留白，可能掩盖裁剪。
 - `app-card` 启用原生玻璃时忽略 `selectable` 和 `selected`。点击、单选和多选继续由调用方或 Group 管理，普通表面仍可用这两个属性显示描边。
 - Card Demo 已在 iPhone 上做过单变量对照。保持背景、尺寸和位置一致，把紧贴玻璃卡片的祖先从 `overflow: visible` 切到 `overflow: hidden`，会复现左右边缘裁剪。排查同类现象时先对照最近的祖先，再逐层向外检查。早期布局同时改动了外层普通卡片和共享背景，对照结果只确认祖先裁剪足以复现，原布局的具体裁剪层未单独隔离。
 

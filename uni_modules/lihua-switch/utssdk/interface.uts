@@ -1,0 +1,3 @@
+export type AttachSwitch = (id: string, checked: boolean, disabled: boolean, locked: boolean, tint: string, thumbTint: string, change: (checked: boolean) => void) => boolean
+export type UpdateSwitch = (id: string, checked: boolean, disabled: boolean, locked: boolean, tint: string, thumbTint: string) => void
+export type DetachSwitch = (id: string) => void

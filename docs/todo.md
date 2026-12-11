@@ -11,7 +11,7 @@
 ### 选择类（4）
 
 - [x] Radio
-- [x] Switch
+- [ ] Switch — 调整中，普通版与 iOS 原生版已接入，待真机对照
 - [ ] Select
 - [ ] Cascader
 
@@ -40,6 +40,12 @@
 - [ ] Signature
 - [ ] Keyboard
 
+## UIKit 原生交互
+
+- [ ] 分段器 — 为 `app-segmented` 的 iOS 26+ 玻璃模式接入 `UISegmentedControl`，保留选项值、禁用项和事件语义。
+- [ ] 日期选择器 — 开发 DatetimePicker 时接入 `UIDatePicker`，两种实现遵守相同的日期范围。
+- [ ] 按钮菜单 — 在 iOS 26+ 以原生玻璃按钮展开 `UIMenu`，支持轻点打开、嵌套子菜单和菜单项选择。全端版沿用相同的菜单数据和选择事件。
+
 ## 组件：手搓（官方没有现成的）
 
 - [x] 分割线 — `app-divider`
@@ -62,7 +68,7 @@
 
 官方有内置或 uni-ui x 版本，但样式不满意，按 sard 形态自己实现。
 
-- [x] switch 开关 — `app-switch`，sard `switch`，替换内置 `<switch>`
+- [ ] switch 开关 — `app-switch`，进度见上方表单清单
 - [x] radio 单选 — `app-radio`、`app-radio-group`，sard `radio`、`radio-group`，替换内置 `<radio>`，形态对齐 `app-checkbox`
 - [ ] picker 选择器 — 拟名 `app-picker`，sard `picker`、`picker-item`，替换内置 `<picker>`
 - [ ] swiper 轮播 — 拟名 `app-swiper`，sard `swiper`、`swiper-dot`（`swiper` 不在官方索引里，有源码）
