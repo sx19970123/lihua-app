@@ -216,7 +216,7 @@ const togglePassword = () => {
 /* 内置 input：透明底，行高与字号配对 */
 .app-input-control {
 	flex: 1;
-	height: 20px;
+	height: var(--std-leading-base);
 	font-size: var(--std-text-base);
 	line-height: var(--std-leading-base);
 	color: var(--std-emphasis-color);
@@ -231,13 +231,13 @@ const togglePassword = () => {
 
 /* size 三档：行盒与字号随之变化 */
 .app-input-control-sm {
-	height: 18px;
+	height: var(--std-leading-sm);
 	font-size: var(--std-text-sm);
 	line-height: var(--std-leading-sm);
 }
 
 .app-input-control-lg {
-	height: 22px;
+	height: var(--std-leading-lg);
 	font-size: var(--std-text-lg);
 	line-height: var(--std-leading-lg);
 }

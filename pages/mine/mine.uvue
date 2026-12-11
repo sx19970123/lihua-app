@@ -3,6 +3,9 @@
 		<app-list>
 			<app-list-item icon="grid" :divider="false" title="组件" arrow hover @click="goComponents" />
 		</app-list>
+		<app-list title="实验室">
+			<app-list-item icon="edit" :divider="false" title="字号与行高" arrow hover @click="goTypography" />
+		</app-list>
 		<!-- app-mask 的 tab 页自检面板：仅从组件 demo 页进入时出现（tabBar 条带只能在 tab 页上验），离开本页即退出 -->
 		<app-list v-if="probing" title="遮罩自检（tab 页）">
 			<app-list-item :hover="false">
@@ -61,6 +64,9 @@
 
 	const goComponents = () => {
 		uni.navigateTo({ url: '/pages/component/menu' })
+	}
+	const goTypography = () => {
+		uni.navigateTo({ url: '/pages/laboratory/typography' })
 	}
 </script>
 

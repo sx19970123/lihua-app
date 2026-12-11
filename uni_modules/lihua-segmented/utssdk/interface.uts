@@ -1,0 +1,3 @@
+export type AttachSegmented = (id: string, select: (value: string) => void, measure: (width: number, height: number) => void) => boolean
+export type UpdateSegmented = (id: string, labels: string[], values: string[], disabledIndices: number[], selected: number, disabled: boolean) => void
+export type DetachSegmented = (id: string) => void

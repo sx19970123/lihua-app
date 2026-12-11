@@ -1,0 +1,106 @@
+<template>
+	<view class="page-padding">
+		<text class="lab-heading">字号 {{ current.size }}px · {{ current.name }}</text>
+		<app-segmented v-model="selected" :options="options" size="small" />
+
+		<view class="lab-sheet">
+			<view class="lab-row lab-caption">
+				<text class="lab-note">{{ platform }} · {{ current.size }}px 字号</text>
+				<view class="lab-ruler" />
+				<text class="lab-note">40px 标尺</text>
+			</view>
+			<text class="lab-note lab-legend">绿条＝字号高度　蓝底＝文本框　红线＝中心</text>
+			<view v-for="row in rows" :key="row.value" class="lab-row lab-sample-row">
+				<text class="lab-row-label">{{ row.label }}</text>
+				<view class="lab-em" :style="{ height: current.size + 'px' }" />
+				<view class="lab-axis" />
+				<text class="lab-sample" :style="{ fontSize: current.size + 'px', lineHeight: row.value }">全部 Ag09</text>
+				<view class="lab-axis" />
+			</view>
+		</view>
+		<text class="lab-help">左列为行高（px），“标准”是项目当前配对。请保留标尺，用原始截图对比字形上下留白。</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import {
+		STD_TEXT_2XS, STD_TEXT_SM, STD_TEXT_BASE, STD_TEXT_LG, STD_TEXT_XL, STD_TEXT_2XL, STD_TEXT_3XL,
+		STD_LEADING_2XS, STD_LEADING_SM, STD_LEADING_BASE, STD_LEADING_LG, STD_LEADING_XL, STD_LEADING_2XL, STD_LEADING_3XL
+	} from '@/utils/tokens-std'
+
+	const presets = [
+		{ name: '2xs', size: STD_TEXT_2XS, leading: STD_LEADING_2XS },
+		{ name: 'sm', size: STD_TEXT_SM, leading: STD_LEADING_SM },
+		{ name: 'base', size: STD_TEXT_BASE, leading: STD_LEADING_BASE },
+		{ name: 'lg', size: STD_TEXT_LG, leading: STD_LEADING_LG },
+		{ name: 'xl', size: STD_TEXT_XL, leading: STD_LEADING_XL },
+		{ name: '2xl', size: STD_TEXT_2XL, leading: STD_LEADING_2XL },
+		{ name: '3xl', size: STD_TEXT_3XL, leading: STD_LEADING_3XL }
+	]
+	const options = presets.map(p => ({ label: String(p.size), value: p.name }))
+	const selected = ref('sm')
+	const current = computed(() => presets.find(p => p.name === selected.value) ?? presets[1])
+	const platform = uni.getAppBaseInfo().uniPlatform
+	const rows = computed(() => {
+		const { size, leading } = current.value
+		const result = [{ label: '自然', value: 'normal' }]
+		for (let height = size; height <= Math.max(size + 7, leading + 2); height++) {
+			result.push({ label: height === leading ? height + ' · 标准' : String(height), value: height + 'px' })
+		}
+		return result
+	})
+</script>
+
+<style lang="scss" scoped>
+	.lab-heading {
+		font-size: var(--std-text-base);
+		color: var(--std-emphasis-color);
+		margin-bottom: var(--std-gap-sm);
+	}
+	/* 测量区固定使用浅底深字，截图中可按颜色分别定位字形、文本框和参照线。 */
+	.lab-sheet {
+		margin-top: var(--std-gap-md);
+		padding: 0 var(--std-gap-sm);
+		background-color: #ffffff;
+	}
+	.lab-row {
+		flex-direction: row;
+		align-items: center;
+	}
+	.lab-caption { padding-top: var(--std-gap-sm); }
+	.lab-ruler {
+		width: 40px;
+		height: 3px;
+		background-color: #304860;
+		margin: 0 var(--std-gap-xs) 0 var(--std-gap-md);
+	}
+	.lab-note, .lab-row-label {
+		font-size: 12px;
+		color: #344454;
+	}
+	.lab-legend { margin: var(--std-gap-xs) 0; }
+	.lab-sample-row { height: 48px; }
+	.lab-row-label { width: 64px; }
+	.lab-em {
+		width: 8px;
+		background-color: #4ab99d;
+	}
+	.lab-axis {
+		flex: 1;
+		height: 1px;
+		background-color: #d34846;
+	}
+	.lab-sample {
+		font-weight: normal;
+		color: #101010;
+		background-color: #dcecfb;
+		white-space: nowrap;
+		overflow: hidden;
+	}
+	.lab-help {
+		margin-top: var(--std-gap-sm);
+		font-size: var(--std-text-sm);
+		color: var(--std-secondary-color);
+	}
+</style>

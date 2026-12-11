@@ -15,7 +15,7 @@ export const STD_TEXT_SM = 13
 export const STD_TEXT_BASE = 15
 
 // 小字行盒
-export const STD_LEADING_SM = 18
+export const STD_LEADING_SM = 17
 // 树空态纵向内距（与 .app-tree-empty 的 padding 同值）
 export const STD_TREE_EMPTY_PAD_Y = 8
 // 树空态高度 = sm 行盒 + 留白×2（消费：app-tree 空态槽高）
@@ -32,7 +32,13 @@ export const STD_GAP_SM = 8
 export const STD_LEADING_2XS = 13
 export const STD_LEADING_BASE = 20
 export const STD_TEXT_LG = 17
-export const STD_CONTROL_PAD_Y_SM = 6
+export const STD_TEXT_XL = 22
+export const STD_TEXT_2XL = 28
+export const STD_TEXT_3XL = 34
+export const STD_LEADING_XL = 27
+export const STD_LEADING_2XL = 33
+export const STD_LEADING_3XL = 39
+export const STD_CONTROL_PAD_Y_SM = 6.5
 export const STD_CONTROL_PAD_Y = 11
 export const STD_CONTROL_PAD_Y_LG = 14
 
@@ -48,8 +54,6 @@ export const STD_TERTIARY_COLOR = lightPalette.tertiaryColor
 export const STD_TERTIARY_COLOR_DARK = darkPalette.tertiaryColor
 export const STD_ROW_RIPPLE_COLOR = lightPalette.rowRippleColor
 export const STD_ROW_RIPPLE_COLOR_DARK = darkPalette.rowRippleColor
-export const STD_SEGMENTED_THUMB_GLASS_TINT = lightPalette.thumbGlass
-export const STD_SEGMENTED_THUMB_GLASS_TINT_DARK = darkPalette.thumbGlass
 export const STD_SHEET_GLASS_TINT = lightPalette.sheetGlass
 export const STD_SHEET_GLASS_TINT_DARK = darkPalette.sheetGlass
 export const STD_PRIMARY_DARK = darkPalette.primary

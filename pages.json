@@ -13,6 +13,10 @@
 			}
 		},
 		{
+			"path": "pages/laboratory/typography",
+			"style": { "navigationBarTitleText": "字号与行高" }
+		},
+		{
 			"path": "pages/login/Login",
 			"style": {
 				"navigationStyle": "custom",

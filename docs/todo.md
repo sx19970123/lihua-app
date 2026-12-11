@@ -42,7 +42,7 @@
 
 ## UIKit 原生交互
 
-- [ ] 分段器 — 为 `app-segmented` 的 iOS 26+ 玻璃模式接入 `UISegmentedControl`，保留选项值、禁用项和事件语义。
+- [ ] 分段器 — `app-segmented` 已为 iOS 26+ 的横向文字选项接入 `use-native` / `UISegmentedControl`，纵向排列、图标、插槽及不支持的平台使用普通实现。待真机核对切换模式、选项更新、禁用和事件。
 - [ ] 日期选择器 — 开发 DatetimePicker 时接入 `UIDatePicker`，两种实现遵守相同的日期范围。
 - [ ] 按钮菜单 — 在 iOS 26+ 以原生玻璃按钮展开 `UIMenu`，支持轻点打开、嵌套子菜单和菜单项选择。全端版沿用相同的菜单数据和选择事件。
 
@@ -178,7 +178,7 @@
 
 ### 第十四批（2 项）
 
-- [x] `app-segmented` 的两个属性作用于普通和玻璃轨道共用的 `.app-segmented` 外壳。[分段器 Demo](../pages/component/segmented.uvue) 可分别切换整组左右内距和透明度。
+- [x] `app-segmented` 的两个属性作用于普通与系统分段器共用的 `.app-segmented` 外壳。[分段器 Demo](../pages/component/segmented.uvue) 可分别切换整组左右内距和透明度。
 - [x] `app-sheet` 的两个属性作用于贴底、露头、卡片和宽屏居中形态共用的 `.app-sheet-panel`，包含背景、标题和正文。遮罩为独立节点，面板位移、高度和原生圆角由组件维护。[抽屉 Demo](../pages/component/sheet.uvue) 的基础抽屉可切换顶部投影、透明度和液态玻璃。
 - [ ] 真机核对分段器样式切换后的点选和拖动，以及普通和玻璃抽屉的投影、透明度、拖动与关闭。
 

@@ -11,12 +11,12 @@ page {
 
 	/* 行高（与同档字号配对） */
 	--std-leading-2xs: 13px;
-	--std-leading-sm: 18px;
+	--std-leading-sm: 17px;
 	--std-leading-base: 20px;
 	--std-leading-lg: 22px;
-	--std-leading-xl: 28px;
-	--std-leading-2xl: 34px;
-	--std-leading-3xl: 41px;
+	--std-leading-xl: 27px;
+	--std-leading-2xl: 33px;
+	--std-leading-3xl: 39px;
 
 
 	/* 间距语义层：按用途命名 */
@@ -33,9 +33,9 @@ page {
 
 	--std-form-gap: 12px;  /* 表单项纵向间距 */
 
-	--std-control-pad-y-sm: 6px;  /* 紧凑控件纵向内距（输入框/分段器 small 档） */
-	--std-control-pad-y: 11px;  /* 控件纵向内距（输入框/选择行/分段器 default 档） */
-	--std-control-pad-y-lg: 14px;  /* 大档控件纵向内距（输入框/分段器 large 档） */
+	--std-control-pad-y-sm: 6.5px;  /* 紧凑控件纵向内距（输入框 small 档） */
+	--std-control-pad-y: 11px;  /* 控件纵向内距（输入框/选择行 default 档） */
+	--std-control-pad-y-lg: 14px;  /* 大档控件纵向内距（输入框 large 档） */
 	--std-btn-pad-y: 11px;  /* 无边框控件纵向内距（按钮、卡片头） */
 
 	--std-radius: 20px;  /* 主圆角 */

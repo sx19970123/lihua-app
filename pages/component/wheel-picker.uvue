@@ -13,7 +13,7 @@
 				<app-space-item>
 					<app-card title="尺寸">
 						<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
-						<text class="demo-hint">small / default / large 的字号 13 / 15 / 17、行高 30 / 42 / 50（行高 = 行盒 + 纵向内距 × 2，内距与输入框、分段器同档一致）。下方单列滚轮一起切换。</text>
+						<text class="demo-hint">small / default / large 的字号 13 / 15 / 17、行高 30 / 42 / 50（行高 = 行盒 + 纵向内距 × 2，内距与输入框同档一致）。下方单列滚轮一起切换。</text>
 					</app-card>
 				</app-space-item>
 				<app-space-item>

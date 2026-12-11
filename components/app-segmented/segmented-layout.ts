@@ -4,25 +4,34 @@ import { readElementRect, readRectDimension } from '@/utils/components/measure'
 import type { SegmentedContext } from './segmented-context'
 
 export type SegmentedLayout = {
-	measure : () => Promise<boolean>
+	measure : (refreshOrigin ?: boolean) => Promise<void>
 	fitCells : () => void
 	invalidate : () => void
 }
 
 export const createSegmentedLayout = (ctx : SegmentedContext) : SegmentedLayout => {
 	let measureId = 0
+	let earliestValidId = 0
 	let fitId = 0
 
-	const measure = async () : Promise<boolean> => {
+	const measure = async (refreshOrigin : boolean = false) : Promise<void> => {
 		const element = ctx.groupEl.value
 		const count = ctx.items.value.length
 		const id = ++measureId
+		// 新手势需要按下后的坐标。手势与尺寸观察器都可以提供这次测量。
+		if (refreshOrigin) {
+			ctx.groupStart = null
+			earliestValidId = id
+		}
 		const rect = await readElementRect(element)
-		if (id !== measureId || element !== ctx.groupEl.value || count !== ctx.items.value.length) return false
-		if (rect == null || count <= 0 || !Number.isFinite(rect.width) || rect.width <= 0 || !Number.isFinite(rect.left)) return false
-		ctx.segW.value = rect.width / count
-		ctx.groupLeft = rect.left
-		return true
+		if (id < earliestValidId || element !== ctx.groupEl.value || count !== ctx.items.value.length) return
+		if (rect == null || count <= 0) return
+		const length = ctx.props.vertical ? rect.height : rect.width
+		const start = ctx.props.vertical ? rect.top : rect.left
+		if (!Number.isFinite(length) || length <= 0 || !Number.isFinite(start)) return
+		earliestValidId = id
+		ctx.segmentLength.value = length / count
+		ctx.groupStart = start
 	}
 
 	const fitCells = () => {
@@ -43,7 +52,7 @@ export const createSegmentedLayout = (ctx : SegmentedContext) : SegmentedLayout 
 	}
 
 	const invalidate = () => {
-		measureId++
+		earliestValidId = ++measureId
 		fitId++
 	}
 

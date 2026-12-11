@@ -1,31 +1,32 @@
 <template>
-	<view class="app-segmented app-glass-overflow" :class="[rootCls, props.rootClass]" :style="resolvedRootStyle"
-		@touchstart="onTouchStart" @touchmove="onFeedbackTouchMove"
-		@touchend="onFeedbackTouchEnd" @touchcancel="onFeedbackTouchCancel">
-		<!-- 形状切换时重建轨道，避免原生节点保留上一次的圆角样式。 -->
-		<segmented-track :key="isRound ? 'round' : 'default'" :active="trackGlassActive" :interactive="trackInteractiveActive" :round="isRound"
-			:tint-color="resolvedGlass.tintColor ?? STD_GLASS_TINT">
-			<view ref="groupEl" class="app-segmented-group app-glass-overflow">
+	<view class="app-segmented" :class="[rootCls, props.rootClass]" :style="resolvedRootStyle">
+		<!-- #ifdef APP-IOS -->
+		<native-segmented v-if="nativeActive" :items="items" :selected="index" :disabled="!!props.disabled"
+			:block="props.block" @select="onNativeSelect" @unavailable="nativeFailed = true" />
+		<!-- #endif -->
+		<!-- 按形状重建轨道，让 App 端重新应用对应的圆角。 -->
+		<view v-if="!nativeActive" :key="trackKey" class="app-segmented-track"
+			:class="[isRound ? 'app-segmented-track-round' : 'app-segmented-track-default', vertical ? 'app-segmented-track-vertical' : '']"
+			@touchstart="onTouchStart" @touchmove="onFeedbackTouchMove"
+			@touchend="onFeedbackTouchEnd" @touchcancel="onFeedbackTouchCancel">
+			<view ref="groupEl" class="app-segmented-group">
 				<!-- 按压高亮：与滑块同形同位，层序在滑块下 -->
-				<view class="app-segmented-ghost" :class="ghostCls" :style="ghostStyle" />
+				<view v-if="showPressGhost && pressIdx >= 0 && ready" class="app-segmented-ghost app-segmented-pressed"
+					:class="[layerLayout, isRound ? 'app-segmented-ghost--round' : '']" :style="ghostStyle" />
 				<!-- #ifdef APP-ANDROID -->
 				<template v-if="hover && !disabled && ready">
 					<view v-for="(opt, i) in items" :key="opt.value" :id="pressLayerId(i.toString())"
-						class="app-segmented-ghost app-segmented-ripple" :style="feedbackStyleAt(i)" />
+						class="app-segmented-ghost app-segmented-ripple" :class="layerLayout" :style="feedbackStyleAt(i)" />
 				</template>
 				<!-- #endif -->
-				<!-- 滑块：纯色块无文案（选中态=段内文字/图标变色，落下后才高亮） -->
-				<!-- #ifdef APP-IOS -->
-				<glass-effect-view v-if="thumbGlassActive" class="app-segmented-glass-thumb" :class="pointerCls"
-					:style="pointerStyle" glass-style="regular" :tint-color="thumbTint" :interactive="false" />
-				<!-- #endif -->
-				<view v-if="!thumbGlassActive" class="app-segmented-plain-thumb" :class="pointerCls" :style="pointerStyle" />
+				<!-- 滑块落位后同步切换文字字重。 -->
+				<view class="app-segmented-plain-thumb" :class="[pointerCls, layerLayout]" :style="pointerStyle" />
 				<!-- 内容层：层序在滑块上，兼触区 -->
 				<view class="app-segmented-row" :class="rowCls">
-					<view v-for="(opt, i) in items" :key="opt.value" class="app-segmented-item" :class="itemCls"
+					<view v-for="(opt, i) in items" :key="opt.value" class="app-segmented-item" :class="[itemCls, vertical && index === i ? 'app-segmented-drag-vertical' : '']"
 						:style="cellStyle" @touchstart="onFeedbackTouchStart($event, i)" @click="onItemTap(i)">
 						<!-- 图标槽：icon 字段兜底，或 #icon 插槽按段自定义 -->
-						<view v-if="hasIcon || slots.icon" class="app-segmented-icon" :class="iconCls">
+						<view v-if="hasIcon" class="app-segmented-icon" :class="iconCls">
 							<slot name="icon" :item="opt" :index="i" :selected="index === i">
 								<app-icon v-if="opt.icon !== ''" class="app-segmented-icon-glyph" :class="glyphCls[i]"
 									:name="opt.icon" />
@@ -35,7 +36,7 @@
 					</view>
 				</view>
 			</view>
-		</segmented-track>
+		</view>
 	</view>
 </template>
 
@@ -43,18 +44,17 @@
 	import type { StyleValue } from 'vue'
 	import { normalizeStyleObject } from '@/utils/components/style'
 	import { usePressFeedback } from '@/utils/components/press-feedback'
-	import { STD_EMPHASIS, STD_EMPHASIS_DARK, STD_RADIUS, STD_GAP_XS } from '@/utils/tokens-std'
+	import { STD_EMPHASIS, STD_EMPHASIS_DARK, STD_RADIUS_MD } from '@/utils/tokens-std'
 	import AppIcon from '@/components/app-icon/index.uvue'
-	// 分段器：等分滑块，点选切换、按住滑块拖动切换；三档外高同 app-input，拖动到位轻震，
+	// 分段器：等分滑块，点选切换、按住滑块拖动切换；默认轨道高 32px，拖动到位轻震，
 	// 滑块到头压缩自身不越界。滑块位移走 :style 绑定：拖动跟手，松手弹簧落位（utils/spring）
 	// 文件分工：segmented-context 共享状态与烘焙类；segmented-selection 选中映射；segmented-layout 量测；segmented-motion 运动；segmented-gesture 手势；segmented-tap 点按。
 
-	import { STD_GLASS_TINT, STD_SEGMENTED_THUMB_GLASS_TINT, STD_SEGMENTED_THUMB_GLASS_TINT_DARK } from '@/utils/tokens-std'
-	import SegmentedTrack from './segmented-track.uvue'
+	// #ifdef APP-IOS
+	import NativeSegmented from './native-segmented.uvue'
+	// #endif
 	import { observeElementSize } from '@/utils/components/measure'
 	import { useFormFactor } from '@/utils/form-factor'
-	import { resolveGlassOptions } from '@/utils/components/glass'
-	import type { SegmentedGlassOptions } from './glass'
 	import { useThemeStore } from '@/stores/theme'
 	import type { SegItem, SegmentedOption } from './types'
 	import { createSegmentedContext } from './segmented-context'
@@ -63,7 +63,7 @@
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
 	const props = withDefaults(defineProps<{
-		// 普通与玻璃轨道共用的分段器外壳。
+		// 普通和系统分段器共用的外壳。
 		rootClass?: string
 		rootStyle?: StyleValue
 		// 选项：裸字符串=值即标签；对象可单项禁用/带图标（label 空串=纯图标段）
@@ -72,15 +72,18 @@
 		modelValue ?: string
 		// 三档：small / default（默认）/ large
 		size ?: 'small' | 'default' | 'large'
-		// default=主圆角（默认）；round=胶囊
+		// round 使用胶囊形状；纵向需同时满足 block=false 且整组为纯图标。
 		shape ?: 'default' | 'round'
+		// 纵向排列并沿上下方向拖动，默认横向。
+		vertical ?: boolean
 		// 全局禁用
 		disabled ?: boolean
 		// 是否占满父容器宽度；false=宽度随内容并靠左，段位取最宽者等分
 		block ?: boolean
 		// 按压高亮
 		hover ?: boolean
-		glass ?: SegmentedGlassOptions
+		// iOS 26+ 的横向文字选项可使用系统分段器；图标和插槽使用普通实现。
+		useNative ?: boolean
 	}>(), {
 		block : true,
 		hover : true
@@ -103,37 +106,42 @@
 
 	const themeStore = useThemeStore()
 
-	const slots = useSlots()
-
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
 	const ctx = createSegmentedContext(props, emit, owner)
 	themeStore.init()
 
-	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
-	const trackGlassActive = computed(() => resolvedGlass.value.enabled && props.glass?.trackEnabled !== false)
-	const thumbGlassActive = computed(() => resolvedGlass.value.enabled && props.glass?.thumbEnabled !== false)
-	const trackInteractiveActive = computed(() => trackGlassActive.value && resolvedGlass.value.interactive
-		&& !ctx.isDisabledAll.value)
-	const thumbTint = computed(() => props.glass?.thumbTintColor
-		?? (themeStore.isDark ? STD_SEGMENTED_THUMB_GLASS_TINT_DARK : STD_SEGMENTED_THUMB_GLASS_TINT))
+	// #ifdef APP-IOS
+	const nativeFailed = ref(false)
+	const nativeSupported = parseInt(uni.getDeviceInfo().osVersion ?? '', 10) >= 26
+	// 系统文字段无法承载 Vue 图标插槽或项目图标，保留选项的完整内容。
+	const nativeActive = computed(() => !!props.useNative && !props.vertical && nativeSupported && !nativeFailed.value
+		&& !ctx.hasIcon.value)
+	watch(() => props.useNative, () => { nativeFailed.value = false })
+
+	// 回调携带选项值，选项重排时仍能定位到对应项。
+	function onNativeSelect(value: string) {
+		const i = ctx.selection.indexOfValue(value)
+		if (nativeActive.value && !props.disabled && i >= 0 && !ctx.items.value[i].disabled && i !== ctx.index.value) {
+			ctx.motion.commit(i)
+		}
+	}
+	// #endif
+	// #ifndef APP-IOS
+	const nativeActive = computed(() => false)
+	// #endif
 
 	const press = usePressFeedback({ blocked: () => !props.hover || ctx.isDisabledAll.value, singleTouch: true })
 	const { pressed: showPressGhost, layerId: pressLayerId } = press
-
-	// 按压高亮（hover 可关）：按下的段显示与滑块同形同位的影子（层序在滑块下，底色取按压类）；
-	// 位移超 5px（滑动/纵滚）或松手即收起
-	const ghostCls = computed<string>(() => 'app-segmented-ghost'
-		+ (ctx.isRound.value ? ' app-segmented-ghost--round' : '')
-		+ (themeStore.isDark ? ' app-pressed-inset-dark' : ' app-pressed-inset')
-		+ (!showPressGhost.value || ctx.pressIdx.value < 0 || !ctx.ready.value ? ' app-segmented-ghost-hide' : ''))
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { items, index, isRound, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon, pointerCls, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
 	const { onItemTouchStart, onItemTap } = ctx.tap
 
-	const { ready, feedbackStyleAt } = ctx
-	watch([ctx.items, ctx.isRound], press.cancel)
+	const { ready, pressIdx, feedbackStyleAt } = ctx
+	const trackKey = computed(() => (props.vertical ? 'v' : 'h') + (isRound.value ? '-round' : '-default'))
+	const layerLayout = computed(() => props.vertical ? 'app-segmented-layer-vertical' : 'app-segmented-layer-horizontal')
+	watch([ctx.items, trackKey], press.cancel)
 
 	// 按压影子和原生波纹共用段位的反馈范围。
 	function onFeedbackTouchStart(event: UniTouchEvent, itemIndex: number) {
@@ -142,7 +150,7 @@
 		if (press.start(event, () => ({
 			id: pressLayerId(itemIndex.toString()),
 			color: themeStore.isDark ? STD_EMPHASIS_DARK : STD_EMPHASIS,
-			radius: isRound.value ? -1 : STD_RADIUS - STD_GAP_XS,
+			radius: isRound.value ? -1 : STD_RADIUS_MD - 2,
 			opacity: 0.12
 		})) && showPressGhost.value) onItemTouchStart(itemIndex)
 	}
@@ -165,9 +173,10 @@
 		onTouchCancel(event)
 	}
 
-	const selectedIndex = () => {
-		const index = ctx.selection.indexOfValue(props.modelValue)
-		return index >= 0 ? index : ctx.items.value.findIndex(item => !item.disabled)
+	const selectedIndex = (value = props.modelValue) => {
+		const idx = ctx.selection.indexOfValue(value)
+		if (idx >= 0 && (props.modelValue != null || !ctx.items.value[idx].disabled)) return idx
+		return ctx.items.value.findIndex(item => !item.disabled)
 	}
 
 	// 父级更新受控值时接管，取消当前手势且不回发事件。
@@ -181,18 +190,18 @@
 	watch(ctx.isDisabledAll, (disabled) => { if (disabled) onTouchCancel() })
 
 	let layoutRevision = 0
-	const resettle = () => {
+	const resettle = (idx: number = selectedIndex()) => {
 		const revision = ++layoutRevision
 		ctx.layout.invalidate()
 		onTouchCancel(undefined, false)
 		ctx.springCtl.cancel()
-		ctx.animX.value = null
-		ctx.index.value = selectedIndex()
-		ctx.segW.value = 0
-		ctx.groupLeft = null
+		ctx.animatedOffset.value = null
+		ctx.index.value = idx
+		ctx.segmentLength.value = 0
+		ctx.groupStart = null
 		nextTick(() => {
-			if (revision !== layoutRevision) return
-			if (ctx.isBlock.value) {
+			if (revision !== layoutRevision || nativeActive.value) return
+			if (ctx.isBlock.value || props.vertical) {
 				ctx.cellW.value = 0
 				ctx.layout.measure()
 			} else {
@@ -200,10 +209,19 @@
 			}
 		})
 	}
-	watch([ctx.items, () => props.size, () => props.block, trackGlassActive, isRound], resettle)
+	watch(ctx.items, (_items, previous) => {
+		const value = props.modelValue ?? previous[ctx.index.value]?.value
+		resettle(selectedIndex(value))
+	})
+	// 仅布局或外观变化时，沿用当前选项，包括未绑定 v-model 的用法。
+	watch([nativeActive, trackKey, () => props.size, ctx.isBlock, ctx.hasIconSlot], () => {
+		press.cancel()
+		resettle(props.modelValue == null && ctx.index.value >= 0 ? ctx.index.value : selectedIndex())
+	})
 	const formFactor = useFormFactor()
-	watch([() => props.rootClass, resolvedRootStyle], ctx.layout.measure, { deep: true, flush: 'post' })
-	watch(formFactor.events, ctx.layout.measure, { flush: 'post' })
+	const measurePlain = () => { if (!nativeActive.value) ctx.layout.measure() }
+	watch([() => props.rootClass, resolvedRootStyle], measurePlain, { deep: true, flush: 'post' })
+	watch(formFactor.events, measurePlain, { flush: 'post' })
 	let stopObserving : (() => void) | null = null
 	watch(groupEl, (element) => {
 		stopObserving?.()
@@ -212,7 +230,7 @@
 		})
 	}, { flush: 'post' })
 
-	onMounted(resettle)
+	onMounted(() => resettle())
 	onUnmounted(() => {
 		layoutRevision++
 		stopObserving?.()
@@ -222,13 +240,22 @@
 </script>
 
 <style lang="scss">
-	/* 按压类（styles/press.scss）：影子高亮的底色 */
-	@import '@/styles/press.scss';
-	@import '@/styles/glass-overflow.scss';
-
+	$thumb-inset: 2px;
 	.app-segmented {
+		overflow: visible;
 		flex-direction: column;
 	}
+
+	.app-segmented-track {
+		overflow: visible;
+		padding: 0 $thumb-inset;
+		background-color: var(--std-secondary-bg);
+	}
+
+	.app-segmented-track-vertical { padding: $thumb-inset; }
+
+	.app-segmented-track-default { border-radius: var(--std-radius-md); }
+	.app-segmented-track-round { border-radius: var(--std-radius-full); }
 
 	/* 内容宽模式：不拉伸占满，宽度随内容 */
 	.app-segmented--hug {
@@ -237,20 +264,26 @@
 
 	/* 组：高亮、滑块、内容三层同父，按 z-index 排层序（层序只在同父兄弟间可靠） */
 	.app-segmented-group {
+		overflow: visible;
 		position: relative;
 		z-index: 1;
 		flex-direction: row;
 		align-items: stretch;
 	}
 
+	.app-segmented-layer-horizontal {
+		top: $thumb-inset;
+		bottom: $thumb-inset;
+		left: 0;
+	}
+
+	.app-segmented-layer-vertical { top: 0; left: 0; right: 0; }
+
 	/* 按压高亮：几何与滑块一致 */
 	.app-segmented-ghost {
 		position: absolute;
-		top: var(--std-gap-xs);
-		bottom: var(--std-gap-xs);
-		left: 0;
 		z-index: 0;
-		border-radius: calc(var(--std-radius) - var(--std-gap-xs));
+		border-radius: calc(var(--std-radius-md) - #{$thumb-inset});
 	}
 
 	/* #ifdef APP-ANDROID */
@@ -261,9 +294,7 @@
 		border-radius: var(--std-radius-full);
 	}
 
-	.app-segmented-ghost-hide {
-		opacity: 0;
-	}
+	.app-segmented-pressed { background-color: var(--std-secondary-active-bg); }
 
 	/* 内容层：段位的父容器，兼触区 */
 	.app-segmented-row {
@@ -273,18 +304,25 @@
 		flex-direction: row;
 	}
 
+	.app-segmented-row--vertical { flex-direction: column; }
+
+	/* #ifdef WEB */
+	.app-segmented-drag-vertical { touch-action: pan-x; }
+	/* #endif */
+
 	.app-segmented-row--hug {
 		flex: 0 0 auto;
 	}
 
-	/* 段位：高度由内距撑出（外高同 app-input）；内距必须挂段位，不挂根/组 */
+	/* 段位决定轨道高度，文字和图标分别在段内垂直居中。 */
 	.app-segmented-item {
 		flex: 1;
 		flex-direction: row;
 		justify-content: center;
 		align-items: center;
 		min-width: 0;
-		padding: var(--std-control-pad-y) var(--std-gap-md);
+		height: 32px;
+		padding: 0 var(--std-gap-md);
 	}
 
 	.app-segmented-item--hug {
@@ -292,38 +330,39 @@
 	}
 
 	.app-segmented-item--small {
-		padding-top: var(--std-control-pad-y-sm);
-		padding-bottom: var(--std-control-pad-y-sm);
+		height: 28px;
 	}
 
 	.app-segmented-item--large {
-		padding-top: var(--std-control-pad-y-lg);
-		padding-bottom: var(--std-control-pad-y-lg);
+		height: 36px;
 	}
 
-	/* 文本档同 app-input：small / large 走修饰类；放不下时不换行，收缩后尾部省略 */
+	/* 文字按项目字号与行高配对，由段位垂直居中。 */
 	.app-segmented-label {
 		flex-shrink: 1;
 		min-width: 0px;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		overflow: hidden;
-		font-size: var(--std-text-base);
-		line-height: var(--std-leading-base);
-		color: var(--std-secondary-color);
-	}
-
-	.app-segmented-label-sm {
 		font-size: var(--std-text-sm);
 		line-height: var(--std-leading-sm);
+		font-weight: 400;
+		color: var(--std-emphasis-color);
+	}
+
+	.app-segmented-label-selected { font-weight: 500; }
+
+	.app-segmented-label-sm {
+		font-size: var(--std-text-2xs);
+		line-height: var(--std-leading-2xs);
 	}
 
 	.app-segmented-label-lg {
-		font-size: var(--std-text-lg);
-		line-height: var(--std-leading-lg);
+		font-size: var(--std-text-base);
+		line-height: var(--std-leading-base);
 	}
 
-	/* 图标槽：行盒钉为文字行高，防 uni-icons 默认行盒撑高段位；不参与收缩，省略的只给文字 */
+	/* 图标槽独立按档位居中，不参与文字截断。 */
 	.app-segmented-icon {
 		flex-shrink: 0;
 		flex-direction: row;
@@ -342,7 +381,7 @@
 
 	.app-segmented-icon-glyph {
 		font-size: 18px;
-		color: var(--std-secondary-color);
+		color: var(--std-emphasis-color);
 	}
 
 	.app-segmented-icon-glyph-sm {
@@ -357,11 +396,6 @@
 		margin-right: var(--std-gap-xs);
 	}
 
-	/* 状态色（文字与图标共用）：选中强调 / 禁用灰；须排在各自基类之后 */
-	.app-segmented-selected {
-		color: var(--std-emphasis-color);
-	}
-
 	.app-segmented-disabled {
 		color: var(--std-disabled-color);
 	}
@@ -369,15 +403,11 @@
 	/* 滑块：实色；圆角=主圆角减内缩量（同心）；宽=1/n，位移由 JS 驱动 */
 	.app-segmented-pointer {
 		position: absolute;
-		top: var(--std-gap-xs);
-		bottom: var(--std-gap-xs);
-		left: 0;
 		z-index: 1;
-		border-radius: calc(var(--std-radius) - var(--std-gap-xs));
+		border-radius: calc(var(--std-radius-md) - #{$thumb-inset});
 	}
 
 	.app-segmented-plain-thumb { background-color: var(--std-emphasis-bg); }
-	.app-segmented-glass-thumb { pointer-events: none; }
 
 	.app-segmented-pointer--round {
 		border-radius: var(--std-radius-full);

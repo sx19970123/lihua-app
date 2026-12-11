@@ -543,7 +543,6 @@ function themePalette(dark : boolean) {
         rowPress: alpha(rowRipple, 0.5), blockPress: alpha(border, 0.5),
         insetPress: alpha(dark ? rowRipple : border, 0.5),
         glassPress: alpha(foreground, dark ? 0.10 : 0.06),
-        thumbGlass: alpha(paper, dark ? 0.18 : 0.42),
         sheetGlass: alpha(paper, dark ? 0 : 0.45),
         clickDotBorder: alpha(dark ? border : paper, 0.6),
         navBg: neutral('#f8f8f8', -95), pageBg,
