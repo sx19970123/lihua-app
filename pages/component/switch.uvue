@@ -1,53 +1,98 @@
 <template>
 	<view class="page-padding demo-page">
 		<demo-header title="开关 Switch" desc="轻点切换，左右拖动预览，松手吸附" badge="表单" />
-		<app-card v-if="canUseNative" title="同一设置 · 两种开关">
-			<view class="switch-demo-pair">
-				<view class="app-glass-overflow"><text class="demo-value">UIKit</text><app-switch v-model="comparison" :glass="{ enabled: true }"
-					:root-style="{ width: narrowHost ? '64px' : '80px' }" /></view>
-				<view><text class="demo-value">普通</text><app-switch v-model="comparison" /></view>
-			</view>
-			<app-checkbox v-model:checked="narrowHost" label="使用 64 px 宿主（默认 80 px）" />
-		</app-card>
-		<app-card title="外观与交互">
-			<view class="switch-demo-stage">
-				<view class="switch-demo-preview">
-					<app-switch v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
-						:glass="{ enabled: glass }" :loading="loading" :disabled="disabled" :readonly="readonly"
-						:checked-text="labels ? '已开启通知' : ''" :unchecked-text="labels ? '关' : ''"
-						:checked-icon="icons ? 'check' : undefined" :unchecked-icon="icons ? 'close' : undefined"
-						:checked-color="colors ? 'success' : 'primary'" :unchecked-color="colors ? 'warning' : undefined"
-						:root-class="customClass ? 'switch-demo-outline' : undefined"
-						:root-style="customStyle ? { opacity: 0.65 } : undefined" />
-				</view>
-			</view>
-			<app-checkbox v-model:checked="enabled" label="从外部切换开关" />
-			<app-radio-group v-model="size" direction="horizontal">
-				<app-radio value="small" label="小" /><app-radio value="default" label="标准" /><app-radio value="large" label="大" />
-			</app-radio-group>
-			<app-checkbox v-model:checked="glass" label="系统开关（iOS 26+ 液态玻璃）" />
-			<app-checkbox v-model:checked="circle" label="圆形滑钮" />
-			<app-checkbox v-model:checked="labels" label="轨道文字" />
-			<app-checkbox v-model:checked="icons" label="轨道图标" />
-			<app-checkbox v-model:checked="colors" label="自定义两端颜色" />
-			<app-checkbox v-model:checked="loading" label="加载中" />
-			<app-checkbox v-model:checked="disabled" label="禁用" />
-			<app-checkbox v-model:checked="readonly" label="只读" />
-			<app-checkbox v-model:checked="customClass" label="轨道描边（root-class）" />
-			<app-checkbox v-model:checked="customStyle" label="轨道透明度（root-style）" />
-		</app-card>
-		<view class="demo-row">
-			<app-card title="异步确认与轨道插槽">
-				<view class="switch-demo-stage">
-					<app-switch v-model="mode" checked-value="push" unchecked-value="mute" :glass="{ enabled: glass }" :before-change="confirmChange">
-						<template #track-content="{ checked, color }">
-							<text class="app-t-base" :style="{ color }">{{ checked ? '允许推送' : '静音' }}</text>
-						</template>
-					</app-switch>
-				</view>
-				<text class="demo-value">已提交的值：{{ mode }}</text>
-				<app-checkbox v-model:checked="rejectChange" label="模拟请求失败" />
-			</app-card>
+		<view class="demo-section">
+			<app-space direction="vertical" align="stretch" gap="lg">
+				<app-space-item v-if="canUseNative">
+					<app-card title="同一设置 · 两种开关">
+						<view class="switch-demo-pair">
+							<view class="switch-demo-sample">
+								<text class="demo-prop-label">UIKit</text>
+								<view class="switch-demo-preview">
+									<app-switch v-model="comparison" :glass="{ enabled: true }"
+										:root-style="{ width: narrowHost ? '64px' : '80px' }" />
+								</view>
+							</view>
+							<view class="switch-demo-sample">
+								<text class="demo-prop-label">普通</text>
+								<view class="switch-demo-preview"><app-switch v-model="comparison" /></view>
+							</view>
+						</view>
+						<view class="demo-controls">
+							<app-checkbox v-model:checked="narrowHost" label="使用 64 px 宿主（默认 80 px）" />
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="外观与交互">
+						<view class="demo-stage app-glass-overflow">
+							<view class="switch-demo-preview">
+								<app-switch v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
+									:glass="{ enabled: glass }" :loading="loading" :disabled="disabled" :readonly="readonly"
+									:checked-text="labels ? '已开启通知' : ''" :unchecked-text="labels ? '关' : ''"
+									:checked-icon="icons ? 'check' : undefined" :unchecked-icon="icons ? 'close' : undefined"
+									:checked-color="colors ? 'success' : 'primary'" :unchecked-color="colors ? 'warning' : undefined"
+									:root-class="customClass ? 'switch-demo-outline' : undefined"
+									:root-style="customStyle ? { opacity: 0.65 } : undefined" />
+							</view>
+						</view>
+						<view class="demo-controls">
+							<view class="demo-prop-group-first">
+								<text class="demo-prop-label">尺寸</text>
+								<app-radio-group v-model="size" direction="horizontal">
+									<app-radio value="small" label="小" />
+									<app-radio value="default" label="标准" />
+									<app-radio value="large" label="大" />
+								</app-radio-group>
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">外观</text>
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="glass" label="系统开关（iOS 26+ 液态玻璃）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="circle" label="圆形滑钮" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="labels" label="轨道文字" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="icons" label="轨道图标" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="colors" label="自定义两端颜色" /></app-space-item>
+								</app-space>
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">状态与交互</text>
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="enabled" label="从外部切换开关" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="loading" label="加载中" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="disabled" label="禁用" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="readonly" label="只读" /></app-space-item>
+								</app-space>
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">自定义样式</text>
+								<app-space wrap gap="md">
+									<app-space-item><app-checkbox v-model:checked="customClass" label="轨道描边（root-class）" /></app-space-item>
+									<app-space-item><app-checkbox v-model:checked="customStyle" label="轨道透明度（root-style）" /></app-space-item>
+								</app-space>
+							</view>
+						</view>
+					</app-card>
+				</app-space-item>
+				<app-space-item>
+					<app-card title="异步确认与轨道插槽">
+						<view class="demo-stage app-glass-overflow">
+							<view class="switch-demo-preview">
+								<app-switch v-model="mode" checked-value="push" unchecked-value="mute"
+									:glass="{ enabled: glass }" :before-change="confirmChange">
+									<template #track-content="{ checked, color }">
+										<text class="app-t-base" :style="{ color }">{{ checked ? '允许推送' : '静音' }}</text>
+									</template>
+								</app-switch>
+							</view>
+						</view>
+						<view class="demo-status-bar"><text class="demo-status-text">已提交的值：{{ mode }}</text></view>
+						<view class="demo-controls">
+							<app-checkbox v-model:checked="rejectChange" label="模拟请求失败" />
+						</view>
+					</app-card>
+				</app-space-item>
+			</app-space>
 		</view>
 	</view>
 </template>
@@ -59,6 +104,8 @@ import AppCard from '@/components/app-card/app-card.uvue'
 import AppRadio from '@/components/app-radio/index.uvue'
 import AppRadioGroup from '@/components/app-radio-group/index.uvue'
 import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
+import AppSpace from '@/components/app-space/index.uvue'
+import AppSpaceItem from '@/components/app-space-item/index.uvue'
 import DemoHeader from './demo-header.uvue'
 
 import { supportsGlass } from '@/utils/components/glass'
@@ -85,12 +132,14 @@ function confirmChange(): Promise<boolean> {
 	return new Promise(resolve => setTimeout(() => resolve(!rejectChange.value), 900))
 }
 </script>
-<style lang="scss">
-@import '@/styles/demo.scss';
+<style lang="scss" scoped>
+@import './demo-common.scss';
 @import '@/styles/glass-overflow.scss';
 @import '@/styles/typography.scss';
-.switch-demo-pair { flex-direction: row; align-items: center; justify-content: space-around; }
-.switch-demo-stage { padding: var(--std-gap-md); overflow: visible; }
+.switch-demo-pair { flex-direction: row; overflow: visible; }
+.switch-demo-sample { flex: 1; align-items: center; overflow: visible; }
 .switch-demo-preview { align-self: center; min-height: 44px; justify-content: center; overflow: visible; }
+</style>
+<style lang="scss">
 .switch-demo-outline { border: 2px solid var(--std-primary); }
 </style>
