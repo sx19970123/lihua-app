@@ -1,7 +1,8 @@
 <template>
 	<!-- #ifdef APP-IOS -->
 	<native-switch v-if="native" :checked="progress === 1" :disabled="!!props.disabled" :locked="busy || !!props.readonly"
-		:tint="nativeTint" :thumb-tint="nativeThumbTint" :root-class="props.rootClass" :root-style="props.rootStyle" @select="nativeSelect" @unavailable="nativeFailed = true" />
+		:tint="nativeTint" :thumb-tint="thumbColors?.base ?? ''" :root-class="props.rootClass" :root-style="props.rootStyle"
+		@select="nativeSelect" @unavailable="nativeFailed = true" />
 	<!-- #endif -->
 	<view v-if="!native" class="app-switch" :class="props.rootClass" :style="rootStyle"
 		@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
@@ -27,9 +28,9 @@
 		</view>
 		<view ref="railElement" class="switch-rail" :style="{ left: inset, right: railRight, top: inset, bottom: inset }">
 			<view class="switch-thumb" :style="thumbStyle">
-				<view class="switch-fill switch-white" />
+				<view class="switch-fill switch-thumb-fill" :style="{ backgroundColor: thumbColors?.base ?? lightPalette.emphasisBg }" />
 				<view v-if="busy" class="switch-fill switch-spinner">
-					<slot name="loading"><app-loading :size="iconSize" :color="spinnerColor" /></slot>
+					<slot name="loading"><app-loading :size="iconSize" :color="thumbColors?.solidText ?? lightPalette.emphasisColor" /></slot>
 				</view>
 			</view>
 		</view>
@@ -37,16 +38,15 @@
 </template>
 
 <script setup lang="ts">
-// iOS 26+ 玻璃模式由整个系统开关接管手势和动画。
 // #ifdef APP-IOS
 import NativeSwitch from './native-switch.uvue'
+import { isIOSAtLeast } from '@/utils/components/platform'
 // #endif
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/app-icon/index.uvue'
 import AppLoading from '@/components/app-loading/index.uvue'
 import { useThemeStore } from '@/stores/theme'
 import { darkPalette, lightPalette, resolveColors } from '@/utils/components/color'
-import { supportsGlass } from '@/utils/components/glass'
 import { normalizeStyleObject } from '@/utils/components/style'
 import { observeElementSize, readRectDimension } from '@/utils/components/measure'
 import { useSwitchInteraction } from './interaction'
@@ -69,13 +69,17 @@ defineSlots<{
 }>()
 const theme = useThemeStore()
 const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
+const thumbColors = computed(() => props.thumbColor && !props.disabled ? resolveColors(props.thumbColor, theme.isDark) : null)
+// #ifdef APP-IOS
+const nativeSupported = isIOSAtLeast(26)
 const nativeFailed = ref(false)
-const native = computed(() => !!props.glass?.enabled && supportsGlass() && !nativeFailed.value)
+const native = computed(() => !!props.useNative && nativeSupported && !nativeFailed.value)
+watch(() => props.useNative, () => { nativeFailed.value = false })
 const nativeTint = computed(() => resolveColors(props.checkedColor, theme.isDark)?.base ?? '')
-const nativeThumbTint = computed(() => {
-	const tint = props.glass?.tintColor?.trim() ?? ''
-	return tint.toLowerCase().includes('gradient(') ? '' : tint
-})
+// #endif
+// #ifndef APP-IOS
+const native = computed(() => false)
+// #endif
 // 以 iOS 中号胶囊为基准：轨道 63×28，把手 37×24，行程 22，两端各留 2px。
 const height = computed(() => props.size === 'small' ? 24 : props.size === 'large' ? 32 : 28)
 const scale = computed(() => height.value / 28)
@@ -144,7 +148,6 @@ const sides = computed(() => [false, true].map(checked => {
 }))
 const rootStyle = computed(() => [{ backgroundColor: sides.value[0].background,
 	backgroundImage: sides.value[0].image ?? 'none' }, normalizeStyleObject(props.rootStyle)])
-const spinnerColor = lightPalette.emphasisColor
 </script>
 
 <style scoped lang="scss">
@@ -170,6 +173,6 @@ const spinnerColor = lightPalette.emphasisColor
 .switch-rail { position: absolute; overflow: visible; }
 .switch-thumb { position: absolute; top: 0; overflow: visible; }
 .switch-fill { position: absolute; top: 0; bottom: 0; left: 0; right: 0; border-radius: var(--std-radius-full); }
-.switch-white { background-color: white; pointer-events: none; }
+.switch-thumb-fill { pointer-events: none; }
 .switch-spinner { align-items: center; justify-content: center; pointer-events: none; }
 </style>

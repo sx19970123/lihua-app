@@ -41,7 +41,6 @@
 </template>
 
 <script setup lang="ts">
-	import type { StyleValue } from 'vue'
 	import { normalizeStyleObject } from '@/utils/components/style'
 	import { usePressFeedback } from '@/utils/components/press-feedback'
 	import { STD_EMPHASIS, STD_EMPHASIS_DARK, STD_RADIUS_MD } from '@/utils/tokens-std'
@@ -52,53 +51,29 @@
 
 	// #ifdef APP-IOS
 	import NativeSegmented from './native-segmented.uvue'
+	import { isIOSAtLeast } from '@/utils/components/platform'
 	// #endif
 	import { observeElementSize } from '@/utils/components/measure'
 	import { useFormFactor } from '@/utils/form-factor'
 	import { useThemeStore } from '@/stores/theme'
-	import type { SegItem, SegmentedOption } from './types'
+	import type { SegItem, SegmentedEmit, SegmentedProps } from './types'
 	import { createSegmentedContext } from './segmented-context'
 
 	defineOptions({ externalClasses: ['root-class'] })
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
-	const props = withDefaults(defineProps<{
-		// 普通和系统分段器共用的外壳。
-		rootClass?: string
-		rootStyle?: StyleValue
-		// 选项：裸字符串=值即标签；对象可单项禁用/带图标（label 空串=纯图标段）
-		options : (string | SegmentedOption)[]
-		// 当前值（v-model）
-		modelValue ?: string
-		// 三档：small / default（默认）/ large
-		size ?: 'small' | 'default' | 'large'
-		// round 使用胶囊形状；纵向需同时满足 block=false 且整组为纯图标。
-		shape ?: 'default' | 'round'
-		// 纵向排列并沿上下方向拖动，默认横向。
-		vertical ?: boolean
-		// 全局禁用
-		disabled ?: boolean
-		// 是否占满父容器宽度；false=宽度随内容并靠左，段位取最宽者等分
-		block ?: boolean
-		// 按压高亮
-		hover ?: boolean
-		// iOS 26+ 的横向文字选项可使用系统分段器；图标和插槽使用普通实现。
-		useNative ?: boolean
-	}>(), {
+	const props = withDefaults(defineProps<SegmentedProps>(), {
 		block : true,
 		hover : true
 	})
 
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
-	const emit = defineEmits<{
-		(e : 'update:modelValue', value : string) : void
-		(e : 'change', value : string) : void
-	}>()
+	const emit = defineEmits<SegmentedEmit>()
 
 	// #icon 作用域插槽（item/index/selected）；内容与文字的间距由消费方自管
 	defineSlots<{
-		icon(props : { item : SegItem, index : number, selected : boolean }) : any
+		icon(props : { item : SegItem, index : number, selected : boolean }) : unknown
 	}>()
 
 	// 组件实例（段位量测用）
@@ -112,7 +87,7 @@
 
 	// #ifdef APP-IOS
 	const nativeFailed = ref(false)
-	const nativeSupported = parseInt(uni.getDeviceInfo().osVersion ?? '', 10) >= 26
+	const nativeSupported = isIOSAtLeast(26)
 	// 系统文字段无法承载 Vue 图标插槽或项目图标，保留选项的完整内容。
 	const nativeActive = computed(() => !!props.useNative && !props.vertical && nativeSupported && !nativeFailed.value
 		&& !ctx.hasIcon.value)

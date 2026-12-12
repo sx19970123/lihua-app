@@ -14,29 +14,15 @@ import type { SegmentedSelection } from './segmented-selection'
 import type { SegmentedTap } from './segmented-tap'
 import { createSliderMotion, type SliderFrame } from '@/utils/slider-motion'
 
-import type { SegmentedOption, SegItem } from './types'
-export type { SegmentedOption, SegItem } from './types'
+import type { SegmentedEmit, SegmentedOption, SegmentedProps, SegItem } from './types'
 
-export type SegmentedProps = {
-	options : (string | SegmentedOption)[]
-	modelValue ?: string
-	size ?: 'small' | 'default' | 'large'
-	shape ?: 'default' | 'round'
-	vertical ?: boolean
-	disabled ?: boolean
-	block : boolean
-	hover : boolean
-}
-
-export type SegmentedEmit = {
-	(e : 'update:modelValue', value : string) : void
-	(e : 'change', value : string) : void
-}
+// 入口已为这两项设置默认值。
+type ResolvedSegmentedProps = SegmentedProps & Required<Pick<SegmentedProps, 'block' | 'hover'>>
 
 type SegmentedTransformStyle = { width ?: string, height ?: string, transform : string }
 
 export type SegmentedContext = {
-	props : SegmentedProps
+	props : ResolvedSegmentedProps
 	emit : SegmentedEmit
 	// 组件实例（段位量测用）
 	owner : ComponentPublicInstance | null
@@ -91,7 +77,7 @@ export type SegmentedContext = {
 	tap : SegmentedTap
 }
 
-export const createSegmentedContext = (props : SegmentedProps, emit : SegmentedEmit, owner : ComponentPublicInstance | null) : SegmentedContext => {
+export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : SegmentedEmit, owner : ComponentPublicInstance | null) : SegmentedContext => {
 	// 选项归一（烘焙源）
 	const items = computed<SegItem[]>(() => {
 		return (props.options ?? []).map((o : string | SegmentedOption) : SegItem => {

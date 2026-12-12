@@ -11,7 +11,7 @@
 ### 选择类（4）
 
 - [x] Radio
-- [ ] Switch — 调整中，普通版与 iOS 原生版已接入，待真机对照
+- [x] Switch — `app-switch` 已接入普通开关和 iOS 26+ 的 `UISwitch`。原生开关用 `use-native` 开启，两种模式都支持 `thumb-color`。已移除旧的 `glass` 属性。
 - [ ] Select
 - [ ] Cascader
 
@@ -42,9 +42,18 @@
 
 ## UIKit 原生交互
 
-- [ ] 分段器 — `app-segmented` 已为 iOS 26+ 的横向文字选项接入 `use-native` / `UISegmentedControl`，纵向排列、图标、插槽及不支持的平台使用普通实现。待真机核对切换模式、选项更新、禁用和事件。
+提供可选原生控件的组件只保留普通和原生两种模式，不再单独提供 `glass` 属性。默认使用普通模式，开启 `use-native` 后优先使用系统控件，不支持或挂载失败时直接回退到普通模式。系统自带的玻璃外观由系统管理。
+
+- [x] 滚轮选择器 — `app-wheel-picker` 和 `app-wheel-picker-view` 默认使用 `picker-view`。开启 `use-native` 后 iOS 使用 `UIPickerView`，其他平台或挂载失败时使用普通滚轮。
+- [x] 分段器 — `app-segmented` 已为 iOS 26+ 的横向文字选项接入 `use-native` / `UISegmentedControl`，纵向排列、图标、图标插槽及不支持的平台使用普通实现。
 - [ ] 日期选择器 — 开发 DatetimePicker 时接入 `UIDatePicker`，两种实现遵守相同的日期范围。
 - [ ] 按钮菜单 — 在 iOS 26+ 以原生玻璃按钮展开 `UIMenu`，支持轻点打开、嵌套子菜单和菜单项选择。全端版沿用相同的菜单数据和选择事件。
+
+### 真机对照
+
+- [ ] [滚轮 Demo](../pages/component/wheel-picker.uvue) — 切换普通和系统滚轮，验证单列选中值、禁用项回位、三级联动路径与异步加载中的切换。
+- [ ] [开关 Demo](../pages/component/switch.uvue) — 对照普通与系统开关的切换、滑钮改色与恢复、只读和禁用。异步确认失败应恢复原值，成功时只触发一次 `change`。
+- [ ] [分段器 Demo](../pages/component/segmented.uvue) — 切换普通与系统模式，核对选中值和禁用项。切换到图标或纵向后应回退到普通模式，用户换选一次只触发一次 `change`。
 
 ## 组件：手搓（官方没有现成的）
 
@@ -68,7 +77,7 @@
 
 官方有内置或 uni-ui x 版本，但样式不满意，按 sard 形态自己实现。
 
-- [ ] switch 开关 — `app-switch`，进度见上方表单清单
+- [x] switch 开关 — `app-switch`，进度见上方表单清单
 - [x] radio 单选 — `app-radio`、`app-radio-group`，sard `radio`、`radio-group`，替换内置 `<radio>`，形态对齐 `app-checkbox`
 - [ ] picker 选择器 — 拟名 `app-picker`，sard `picker`、`picker-item`，替换内置 `<picker>`
 - [ ] swiper 轮播 — 拟名 `app-swiper`，sard `swiper`、`swiper-dot`（`swiper` 不在官方索引里，有源码）
@@ -117,9 +126,9 @@
 
 ### 第四批（2 项）
 
-- [x] `app-wheel-picker` 的两个属性作用于单列滚轮宿主。iOS 绑定挂载 UIKit 滚轮的 `.app-wheel-native`，其余平台绑定包住内置滚轮的 `.app-wheel-builtin`。
+- [x] `app-wheel-picker` 的两个属性作用于单列滚轮宿主。普通模式和回退时绑定 `.app-wheel-builtin`，iOS 系统滚轮绑定 `.app-wheel-native`。
 - [x] `app-wheel-picker-view` 的两个属性作用于包住全部列的 `.wheel-picker-view`，包括加载和错误状态。
-- [ ] 滚轮 Demo 分别展示单列和整组的不透明度与宽度切换。待核对 iOS 原生滚轮及其他平台的内置滚轮，验证样式恢复、滚动选中与多列联动。
+- [ ] 滚轮 Demo 分别展示单列和整组的不透明度与宽度切换。待核对 iOS 两种模式及其他平台的普通滚轮，验证样式恢复、滚动选中与多列联动。
 
 ### 第五批（2 项）
 

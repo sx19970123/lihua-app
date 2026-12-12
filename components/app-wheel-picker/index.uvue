@@ -1,29 +1,27 @@
 <template>
 	<!-- #ifdef APP-IOS -->
-	<native-wheel :key="generation" :generation="generation" :options="options"
+	<native-wheel v-if="nativeActive" :key="generation" :generation="generation" :options="options"
 		:index="selected" :placement="placement" :metrics="metrics" :rows="rows" :selected-color="selectedColor"
-		:indicator-capsule="indicatorCapsule" :root-class="props.rootClass" :root-style="props.rootStyle" @select="onSelect" />
+		:indicator-capsule="indicatorCapsule" :root-class="props.rootClass" :root-style="props.rootStyle"
+		@select="onSelect" @unavailable="onNativeUnavailable" />
 	<!-- #endif -->
-	<!-- #ifndef APP-IOS -->
 	<!-- #ifdef MP-WEIXIN -->
 	<!-- 用列表键让微信在外部定位时真正替换组件，旧事件仍携带旧编号。 -->
 	<builtin-wheel v-for="instance in wxEngines" :key="instance.id" :generation="instance.id" :options="options"
 	<!-- #endif -->
 	<!-- #ifndef MP-WEIXIN -->
-	<builtin-wheel :key="generation" :generation="generation" :options="options"
+	<builtin-wheel v-if="!nativeActive" :key="generation" :generation="generation" :options="options"
 	<!-- #endif -->
 		:index="selected" :placement="placement" :metrics="metrics" :rows="rows"
 		:selected-color="selectedColor" :haptics="haptics"
 		:indicator-capsule="indicatorCapsule" :root-class="props.rootClass" :root-style="props.rootStyle" @select="onSelect" />
-	<!-- #endif -->
 </template>
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
-	// #ifndef APP-IOS
 	import BuiltinWheel from './builtin-wheel.uvue'
-	// #endif
 	// #ifdef APP-IOS
+	import { hasNativeWheel } from '@/uni_modules/lihua-wheel'
 	import NativeWheel from './native-wheel.uvue'
 	// #endif
 	import { findValueIndex, selectableIndex } from './selection'
@@ -34,20 +32,22 @@
 	defineOptions({ externalClasses: ['root-class'] })
 
 	const props = withDefaults(defineProps<{
-		/** 应用到单列滚轮的宿主容器。行高和可见行数由专用属性设置。 */
+		/** 应用到普通或系统滚轮的宿主容器。行高和可见行数由专用属性设置。 */
 		rootClass?: string
 		rootStyle?: StyleValue
 		/** 当前选中的唯一值。 */
 		modelValue?: WheelValue
 		/** 按滚动顺序排列的选项。 */
 		options: WheelOption[]
+		/** 默认使用 picker-view。开启后 iOS 使用 UIPickerView，不可用时回退到普通滚轮。 */
+		useNative?: boolean
 		/** 行高，单位为 px，优先于尺寸档。 */
 		itemSize?: number
 		/** 竖向可见行数。 */
 		visibleCount?: number
 		/** 竖向尺寸档。省略时沿用默认行高。 */
 		size?: WheelSize
-		/** 可用行的文字颜色。iOS 支持三位或六位 HEX。 */
+		/** 可用行的文字颜色。UIKit 模式支持三位或六位 HEX。 */
 		selectedColor?: string
 		/** 控制内置滚轮的轻触感。iOS 系统滚轮由 UIKit 管理触感。 */
 		haptics?: boolean
@@ -65,6 +65,22 @@
 	const selected = ref(0)
 	const generation = ref(0)
 	const placement = ref(0)
+	// #ifdef APP-IOS
+	const nativeFailed = ref(false)
+	const nativeActive = computed(() => {
+		if (!props.useNative || nativeFailed.value) return false
+		try { return hasNativeWheel() } catch { return false }
+	})
+	function onNativeUnavailable(source: number) {
+		if (source === generation.value) nativeFailed.value = true
+	}
+	watch(() => props.useNative, () => { nativeFailed.value = false })
+	// 只替换滚轮，保留已选行。切换前的延迟回调不能再提交选项。
+	watch(nativeActive, () => { generation.value++ }, { flush: 'sync' })
+	// #endif
+	// #ifndef APP-IOS
+	const nativeActive = computed(() => false)
+	// #endif
 	// #ifdef MP-WEIXIN
 	const wxEngines = computed(() => [{ id: generation.value }])
 	// #endif
@@ -113,9 +129,11 @@
 	}
 
 	watch([() => props.modelValue, optionValues, optionDisabled], synchronize)
-	// #ifdef APP-ANDROID
-	// 行高或可见行数改变时，按新尺寸和当前选中行重新初始化原生滚动位置。
-	watch([() => metrics.value.rowHeight, rows], () => { generation.value++ })
+	// #ifdef APP-ANDROID || APP-IOS
+	// 普通滚轮按新尺寸和当前选中行重新定位，UIKit 直接更新尺寸。
+	watch([() => metrics.value.rowHeight, rows], () => {
+		if (!nativeActive.value) generation.value++
+	})
 	// #endif
 	// 首次渲染直接定位；初始禁用值在挂载后纠正，父组件可正常接收事件。
 	selected.value = selectableIndex(props.options, findValueIndex(props.options, props.modelValue))

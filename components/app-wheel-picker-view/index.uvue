@@ -9,7 +9,7 @@
 		<!-- #endif -->
 			<app-wheel-picker v-if="columns[column - 1]?.status === 'ready'"
 				:options="columns[column - 1].options" :model-value="columns[column - 1].value"
-				:item-size="extent" :visible-count="rows" :haptics="haptics"
+				:item-size="extent" :visible-count="rows" :haptics="haptics" :use-native="props.useNative"
 				@update:model-value="select(column - 1, $event)" />
 			<view v-else-if="columns[column - 1]?.status === 'loading'" class="wheel-picker-view-placeholder">
 				<slot name="loading" :column-index="column - 1">
@@ -47,6 +47,8 @@
 		options: WheelPickerNode[]
 		/** 固定等宽列数，也是联动深度。 */
 		columnCount: number
+		/** 各列共用的 iOS 系统滚轮开关，默认关闭。切换时保留联动数据。 */
+		useNative?: boolean
 		loadChildren?: WheelPickerLoadChildren
 		itemSize?: number
 		visibleCount?: number

@@ -1,6 +1,5 @@
 import type { StyleValue } from 'vue'
 import type { IconName } from '@/components/app-icon/types'
-import type { GlassOptions } from '@/utils/components/glass'
 
 export type SwitchValue = boolean | number | string
 export type SwitchSize = 'small' | 'default' | 'large'
@@ -25,8 +24,10 @@ export interface SwitchProps {
 	maxStretch?: number
 	/** 自绘开关拖入端点区或确认切换时轻震，同一端点松手不重复。默认开启。 */
 	haptic?: boolean
-	/** iOS 26+ 开启后使用 UISwitch，轨道内容、尺寸、形状及玻璃动效选项由系统接管。 */
-	glass?: GlassOptions
+	/** iOS 26+ 可选 UISwitch，默认关闭。轨道内容、滑钮形状和自绘动效仅用于普通开关。 */
+	useNative?: boolean
+	/** 两种模式的滑钮单色，支持语义色、预设色和十六进制色值。省略时使用各自默认色。 */
+	thumbColor?: string
 	/** 两端轨道的主题基准色。 */
 	checkedColor?: string
 	uncheckedColor?: string

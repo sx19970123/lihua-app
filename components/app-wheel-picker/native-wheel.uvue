@@ -44,6 +44,7 @@
 	const emit = defineEmits<{
 		/** UIKit 停在新的一行。 */
 		(e: 'select', generation: number, index: number): void
+		(e: 'unavailable', generation: number): void
 	}>()
 
 	const RETRY_MS = 32
@@ -95,13 +96,19 @@
 		retryTimer = null
 		if (!alive || props.options.length === 0) return
 		const { rowHeight, fontSize } = props.metrics
-		attached = attachWheel(viewId, labels.value, icons.value, [props.options.length], disabled.value, [props.index],
-			rowHeight, fontSize, colors.value, capsuleRadius.value, onNativeChange)
+		try {
+			attached = attachWheel(viewId, labels.value, icons.value, [props.options.length], disabled.value, [props.index],
+				rowHeight, fontSize, colors.value, capsuleRadius.value, onNativeChange)
+		} catch (error) {
+			console.warn('[app-wheel-picker] iOS 系统滚轮挂载异常', error)
+			emit('unavailable', generation)
+			return
+		}
 		if (attached) return
 		if (retries < RETRIES) {
 			retries++
 			retryTimer = setTimeout(attach, RETRY_MS)
-		} else console.warn('[app-wheel-picker] iOS 系统滚轮挂载失败')
+		} else emit('unavailable', generation)
 	}
 
 	/** 刷新文字、样式和尺寸，保持入口给出的选中行。 */
