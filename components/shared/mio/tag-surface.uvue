@@ -1,0 +1,82 @@
+<template>
+	<!-- @mio:standard -->
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]" glass-style="regular"
+		:interactive="interactive" :tint-color="tintColor">
+		<slot />
+	</glass-effect-view>
+	<view v-else class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]"><slot /></view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<!-- @mio:end -->
+	<view class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]"><slot /></view>
+	<!-- @mio:standard -->
+	<!-- #endif -->
+	<!-- @mio:end -->
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	// @mio:standard
+	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
+	// @mio:end
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		// 外部附加的表面类。
+		rootClass?: string
+		// 外部附加的表面样式。
+		rootStyle?: StyleValue
+		// 标签自身的形状和变体。
+		surfaceClass?: string
+		// 标签自身的动态底色和描边。
+		surfaceStyle?: string
+		// @mio:standard
+		// 是否挂载原生玻璃。
+		active: boolean
+		// 玻璃表面的着色。
+		tintColor?: string
+		// 是否启用玻璃交互。
+		interactive?: boolean
+		// @mio:end
+	}>(), {
+		surfaceClass: '',
+		surfaceStyle: '',
+		// @mio:standard
+		tintColor: MIO_GLASS_TINT,
+		interactive: false
+		// @mio:end
+	})
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+</script>
+
+<style lang="scss">
+	.mio-tag {
+		flex-direction: row;
+		align-self: flex-start;
+		align-items: stretch;
+		flex-shrink: 1;
+		border-radius: var(--mio-radius-sm);
+		border-width: 1px;
+		border-style: solid;
+		border-color: transparent;
+	}
+
+	.mio-tag-plain {
+		background-color: var(--mio-secondary-bg);
+	}
+
+	.mio-tag-round {
+		border-radius: var(--mio-radius-full);
+	}
+
+	.mio-tag-outline {
+		border-color: var(--mio-border-color);
+	}
+
+	.mio-tag-neutral-solid {
+		background-color: var(--mio-secondary-color);
+	}
+</style>

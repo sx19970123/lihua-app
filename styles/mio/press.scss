@@ -1,0 +1,62 @@
+@import './theme-press.generated.scss';
+/*
+ * 按压反馈四等级（全仓统一维护，组件/页面 style 内 @import）。
+ * 用法：hover-class 驱动 + :hover-stay-time="100"，暗色按 themeStore.isDark 选 -dark 类；
+ * 类内色值须写字面量（原生驱动不走 var/@media）；
+ * @import 须放在导入方自身含 background-color 的规则之后。
+ */
+
+/* 行级（树行/列表行） */
+.mio-pressed-row {
+	background-color: $press-row;
+}
+
+.mio-pressed-row-dark {
+	background-color: $press-row-dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	.mio-pressed-row {
+		background-color: $press-row-dark;
+	}
+}
+
+/* 卡片级（整卡可按） */
+.mio-pressed-block {
+	background-color: $press-block;
+}
+
+.mio-pressed-block-dark {
+	background-color: $press-block-dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	.mio-pressed-block {
+		background-color: $press-block-dark;
+	}
+}
+
+/* 灰底内嵌级（secondary-bg 灰底上的控件：分段器段、胶囊按钮组） */
+.mio-pressed-inset {
+	background-color: $press-inset;
+}
+
+.mio-pressed-inset-dark {
+	background-color: $press-inset-dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	.mio-pressed-inset {
+		background-color: $press-inset-dark;
+	}
+}
+
+/* 文本级（文字链接等无面积元素）：按压压淡不加底 */
+.mio-pressed-text {
+	opacity: 0.5;
+}
+
+/* 透明容器在按压反馈被抑制时叠加，保持在按压类之后。 */
+.mio-pressed-none {
+	background-color: transparent;
+}

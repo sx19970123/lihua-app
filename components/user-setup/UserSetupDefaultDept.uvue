@@ -1,14 +1,14 @@
 <template>
 	<view class="setup-step">
 		<view class="setup-step-header">
-			<app-icon class="setup-icon" name="person" />
+			<mio-icon class="setup-icon" name="person" />
 			<text class="setup-title">默认部门</text>
 			<text class="setup-desc">请设置您的默认部门</text>
 		</view>
 		<view class="setup-step-body">
 			<view class="setup-form">
 				<!-- 卡片+筛选框+树整体在组件内；选中即设置默认部门（设置动作随选择即时提交，下一步仅校验结果） -->
-				<AppTree :data="treeData" :current="userStore.defaultDept.id" default-expand-all filterable
+				<mio-tree :data="treeData" :current="userStore.defaultDept.id" default-expand-all filterable
 					:max-height="treeMaxHeight" :loading="loading" :loading-key="loadingKey"
 					@select="handleSelectDept" />
 			</view>
@@ -28,13 +28,11 @@
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
-	// 默认部门步：app-tree 树形选择（卡片/筛选框在组件内，filterable 开启）
+	// 默认部门步：mio-tree 树形选择（卡片/筛选框在组件内，filterable 开启）
 	import { toast, toastRequestError } from '@/utils/toast'
 	import { useUserStore } from '@/stores/user'
 	import type { SysDept } from '@/api/system/dept/type/sys-dept'
-	import AppTree from '@/components/app-tree/index.uvue'
-	import type { TreeItem } from '@/components/app-tree/types'
+	import type { TreeItem } from '@/components/mio-tree/types'
 
 	const emit = defineEmits<{next: [], skip: [], prev: []}>()
 

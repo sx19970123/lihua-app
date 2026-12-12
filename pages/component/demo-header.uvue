@@ -1,17 +1,16 @@
 <template>
 	<view class="demo-header">
 		<view class="demo-header-top">
-			<text class="demo-header-title app-t-xl app-c-emphasis app-w-bold">{{ title }}</text>
+			<text class="demo-header-title mio-t-xl mio-c-emphasis mio-w-bold">{{ title }}</text>
 			<view v-if="(badge ?? '') !== ''" class="demo-header-badge">
-				<app-tag :text="badge ?? ''" :color="badgeColor" size="small" round />
+				<mio-tag :text="badge ?? ''" :color="badgeColor" size="small" round />
 			</view>
 		</view>
-		<text v-if="(desc ?? '') !== ''" class="demo-header-desc app-t-sm app-c-tertiary">{{ desc }}</text>
+		<text v-if="(desc ?? '') !== ''" class="demo-header-desc mio-t-sm mio-c-tertiary">{{ desc }}</text>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppTag from '@/components/app-tag/index.uvue'
 
 	withDefaults(defineProps<{
 		title: string
@@ -26,13 +25,13 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/typography.scss';
+	@import '@/styles/mio/typography.scss';
 
 	.demo-header {
-		padding-top: var(--std-gap-xs);
-		padding-bottom: var(--std-gap-xs);
-		padding-left: var(--std-gap-xs);
-		padding-right: var(--std-gap-xs);
+		padding-top: var(--mio-gap-xs);
+		padding-bottom: var(--mio-gap-xs);
+		padding-left: var(--mio-gap-xs);
+		padding-right: var(--mio-gap-xs);
 	}
 
 	.demo-header-top {
@@ -47,11 +46,11 @@
 	}
 
 	.demo-header-badge {
-		margin-left: var(--std-gap-sm);
+		margin-left: var(--mio-gap-sm);
 		flex-shrink: 0;
 	}
 
 	.demo-header-desc {
-		margin-top: var(--std-gap-xs);
+		margin-top: var(--mio-gap-xs);
 	}
 </style>

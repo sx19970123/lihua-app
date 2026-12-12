@@ -3,10 +3,10 @@
 		<demo-header title="输入框 Input" desc="三档尺寸、胶囊形态、密码强度指示、前后缀插槽与液态玻璃" badge="表单" />
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="交互预览" :extra="playSize + ' · ' + playShape">
-						<app-input v-model="playText" :size="playSizeTyped" :shape="playShapeTyped" :clearable="playClearable"
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="交互预览" :extra="playSize + ' · ' + playShape">
+						<mio-input v-model="playText" :size="playSizeTyped" :shape="playShapeTyped" :clearable="playClearable"
 							:password="playPassword" :show-strength="playStrength" :show-count="playCount"
 							:maxlength="playCount ? 16 : undefined" :disabled="playDisabled" :readonly="playReadonly"
 							:placeholder="playPassword ? '请输入密码' : '请输入任意内容'"
@@ -14,97 +14,98 @@
 							:root-style="useRootStyle ? customRootStyle : undefined"
 							:glass="glassSupported ? { enabled: usePreviewGlass } : undefined">
 							<template v-if="playPrepend" #prepend>
-								<app-icon name="search" class="input-demo-icon" />
+								<mio-icon name="search" class="input-demo-icon" />
 							</template>
 							<template v-if="playAppend" #append>
-								<app-tag text="校验" color="primary" size="small" round />
+								<mio-tag text="校验" color="primary" size="small" round />
 							</template>
-						</app-input>
+						</mio-input>
 
 						<view class="demo-status-bar">
-							<text class="demo-status-text">当前值：{{ playText || '（空）' }}（{{ playText.length }} 字）</text>
+							<text v-if="playPassword" class="demo-status-text">密码长度 {{ playText.length }} 字</text>
+							<text v-else class="demo-status-text">当前值：{{ playText || '（空）' }}（{{ playText.length }} 字）</text>
 						</view>
 
 						<view class="demo-controls">
 							<view class="demo-prop-group demo-prop-group-first">
 								<text class="demo-prop-label">尺寸（size）</text>
-								<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+								<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">形状（shape）</text>
-								<app-segmented v-model="playShape" :options="shapeOptions" size="small" />
+								<mio-segmented v-model="playShape" :options="shapeOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
-								<app-space wrap gap="md">
-									<app-space-item><app-checkbox v-model:checked="playClearable" label="清除按钮" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playPassword" label="密码模式" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playStrength" label="强度条" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playCount" label="字数统计(16)" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playPrepend" label="前缀图标" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playAppend" label="后缀标签" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playReadonly" label="只读" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item><mio-checkbox v-model:checked="playClearable" label="清除按钮" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playPassword" label="密码模式" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playStrength" label="强度条" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playCount" label="字数统计(16)" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playPrepend" label="前缀图标" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playAppend" label="后缀标签" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playDisabled" label="禁用" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playReadonly" label="只读" /></mio-space-item>
+								</mio-space>
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">外壳样式</text>
-								<app-space wrap gap="md">
-									<app-space-item>
-										<app-checkbox v-model:checked="useRootClass" label="调低不透明度（root-class）" />
-									</app-space-item>
-									<app-space-item>
-										<app-checkbox v-model:checked="useRootStyle" label="收窄输入框（root-style）" />
-									</app-space-item>
-									<app-space-item v-if="glassSupported">
-										<app-checkbox v-model:checked="usePreviewGlass" label="液态玻璃" />
-									</app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item>
+										<mio-checkbox v-model:checked="useRootClass" label="调低不透明度（root-class）" />
+									</mio-space-item>
+									<mio-space-item>
+										<mio-checkbox v-model:checked="useRootStyle" label="收窄输入框（root-style）" />
+									</mio-space-item>
+									<mio-space-item v-if="glassSupported">
+										<mio-checkbox v-model:checked="usePreviewGlass" label="液态玻璃" />
+									</mio-space-item>
+								</mio-space>
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="尺寸与形态对照">
-						<app-space direction="vertical" align="stretch" gap="md">
-							<app-space-item>
-								<app-input v-model="sizeText" size="small" placeholder="small（32px）" clearable />
-							</app-space-item>
-							<app-space-item>
-								<app-input v-model="sizeText" placeholder="default（44px）" clearable />
-							</app-space-item>
-							<app-space-item>
-								<app-input v-model="sizeText" size="large" placeholder="large（52px）" clearable />
-							</app-space-item>
-							<app-space-item>
-								<app-input v-model="sizeText" shape="round" placeholder="round 胶囊输入框" clearable>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="尺寸与形态对照">
+						<mio-space direction="vertical" align="stretch" gap="md">
+							<mio-space-item>
+								<mio-input v-model="sizeText" size="small" placeholder="small（32px）" clearable />
+							</mio-space-item>
+							<mio-space-item>
+								<mio-input v-model="sizeText" placeholder="default（44px）" clearable />
+							</mio-space-item>
+							<mio-space-item>
+								<mio-input v-model="sizeText" size="large" placeholder="large（52px）" clearable />
+							</mio-space-item>
+							<mio-space-item>
+								<mio-input v-model="sizeText" shape="round" placeholder="round 胶囊输入框" clearable>
 									<template #prepend>
-										<app-icon name="search" class="input-demo-icon" />
+										<mio-icon name="search" class="input-demo-icon" />
 									</template>
-								</app-input>
-							</app-space-item>
-						</app-space>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="密码、字数限制与焦点事件" :extra="'blur ' + inputBlurCount + ' 次'">
-						<app-space direction="vertical" align="stretch" gap="md">
-							<app-space-item>
-								<app-input v-model="inputPwd" password :maxlength="12" show-count show-strength
+								</mio-input>
+							</mio-space-item>
+						</mio-space>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="密码、字数限制与焦点事件" :extra="'blur ' + inputBlurCount + ' 次'">
+						<mio-space direction="vertical" align="stretch" gap="md">
+							<mio-space-item>
+								<mio-input v-model="inputPwd" password :maxlength="12" show-count show-strength
 									placeholder="密码（≤12 位，带实时强度条）" />
-							</app-space-item>
-							<app-space-item>
-								<app-input v-model="inputBlur" password placeholder="输入后失焦触发 @blur"
+							</mio-space-item>
+							<mio-space-item>
+								<mio-input v-model="inputBlur" password placeholder="输入后失焦触发 @blur"
 									@focus="focusState = '已聚焦'" @blur="onInputBlur" />
-							</app-space-item>
-						</app-space>
+							</mio-space-item>
+						</mio-space>
 						<view class="demo-status-bar">
 							<text class="demo-status-text">密码长度 {{ inputPwd.length }} · 焦点状态：{{ focusState }} · 失焦 {{ inputBlurCount }} 次</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="浮动搜索框（滚动切换液态玻璃）" :extra="atTop ? '普通样式' : '玻璃激活'">
-						<text class="demo-hint input-hint-top">向下滚动列表超过 {{ GLASS_SCROLL_THRESHOLD }}px 后，顶部悬浮搜索框自动切换为液态玻璃样式。</text>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="浮动搜索框（滚动切换液态玻璃）" :extra="resolvedGlass.enabled ? '请求玻璃样式' : '普通样式'">
+						<text class="demo-hint input-hint-top">向下滚动列表超过 {{ GLASS_SCROLL_THRESHOLD }}px 后，顶部悬浮搜索框自动切换为液态玻璃样式。聚焦时延迟到失焦再切换。</text>
 						<text v-if="!glassSupported" class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端保持普通样式。</text>
 						<view class="demo-row input-demo-search-preview">
 							<scroll-view class="input-demo-search-scroll" direction="vertical" @scroll="onSearchScroll">
@@ -116,33 +117,25 @@
 							</scroll-view>
 							<view class="input-demo-search-floating"
 								:class="{ 'input-demo-search-floating-interactive': glassInteractive }">
-								<app-space class="app-glass-overflow" direction="vertical" align="stretch" gap="none">
-									<app-space-item>
-										<app-input v-model="query" :glass="glass" shape="round" placeholder="搜索组件" clearable>
-											<template #prepend><app-icon name="search" class="input-demo-icon" /></template>
-										</app-input>
-									</app-space-item>
-								</app-space>
+								<mio-space class="mio-overflow-visible" direction="vertical" align="stretch" gap="none">
+									<mio-space-item>
+										<mio-input v-model="query" :glass="glass" shape="round" placeholder="搜索组件" clearable>
+											<template #prepend><mio-icon name="search" class="input-demo-icon" /></template>
+										</mio-input>
+									</mio-space-item>
+								</mio-space>
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-			</app-space>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppIcon from '@/components/app-icon/index.uvue'
-	import AppInput from '@/components/app-input/app-input.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import AppTag from '@/components/app-tag/index.uvue'
-	import { resolveGlassOptions, supportsGlass } from '@/utils/components/glass'
-	import type { GlassOptions } from '@/utils/components/glass'
+	import { resolveGlassOptions, supportsGlass } from '@/utils/mio/components/glass'
+	import type { GlassOptions } from '@/utils/mio/components/glass'
 	import DemoHeader from './demo-header.uvue'
 
 	const GLASS_SCROLL_THRESHOLD = 20
@@ -200,7 +193,7 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/glass-overflow.scss';
+	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 
@@ -209,7 +202,7 @@
 	}
 
 	.input-demo-icon {
-		color: var(--std-emphasis-color);
+		color: var(--mio-emphasis-color);
 		font-size: 18px;
 	}
 
@@ -221,8 +214,8 @@
 
 	.input-demo-search-scroll {
 		height: 100%;
-		background-color: var(--std-secondary-bg);
-		border-radius: var(--std-radius);
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius);
 		overflow: hidden;
 	}
 
@@ -234,11 +227,11 @@
 		height: 52px;
 		padding: 0 16px;
 		justify-content: center;
-		border-bottom: 1px solid var(--std-border-color);
+		border-bottom: 1px solid var(--mio-border-color);
 	}
 
 	.input-demo-search-result-text {
-		color: var(--std-emphasis-color);
+		color: var(--mio-emphasis-color);
 		font-size: 17px;
 	}
 

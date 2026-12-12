@@ -1,0 +1,86 @@
+<template>
+	<view class="mio-space" :class="props.rootClass" :style="resolvedRootStyle">
+		<view class="mio-space-layout" :class="layoutClasses" :style="layoutMargins">
+			<slot />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { MIO_GAP_XS, MIO_GAP_SM, MIO_GAP_MD, MIO_GAP_LG, MIO_GAP_XL } from '@/utils/mio/tokens'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { SPACE_ITEM_MARGINS_KEY } from '../shared/mio/space-context'
+	import type { SpaceItemMargins } from '../shared/mio/space-context'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		// 应用到整组外壳，内层布局负责对齐和间距补偿。
+		rootClass?: string
+		rootStyle?: StyleValue
+		// 主轴排列方向。
+		direction?: 'horizontal' | 'vertical'
+		// 间距由 mio-space-item 的外边距实现。直接插入的元素参与 Flex 排列，但不会自动获得间距。
+		gap?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+		// 子项在交叉轴的对齐方式。
+		align?: 'start' | 'center' | 'end' | 'stretch'
+		// 子项在主轴的对齐方式。
+		justify?: 'start' | 'center' | 'end' | 'between'
+		// 横排空间不足时是否换行。
+		wrap?: boolean
+	}>(), {
+		direction: 'horizontal',
+		gap: 'sm',
+		align: 'start',
+		justify: 'start',
+		wrap: false
+	})
+
+	defineSlots<{ default(): unknown }>()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	const layoutClasses = computed(() => [
+		'mio-space-' + props.direction,
+		'mio-space-align-' + props.align,
+		'mio-space-justify-' + props.justify,
+		props.wrap && props.direction === 'horizontal' ? 'mio-space-wrap' : ''
+	])
+	// 每个子项分担一半间距，布局层抵消最外侧的半间距。
+	const gapSizes = { none: 0, xs: MIO_GAP_XS, sm: MIO_GAP_SM, md: MIO_GAP_MD, lg: MIO_GAP_LG, xl: MIO_GAP_XL }
+	const halfGap = computed(() => (gapSizes[props.gap] ?? gapSizes.sm) / 2)
+	const horizontalGap = computed(() => props.direction === 'horizontal' ? halfGap.value : 0)
+	const verticalGap = computed(() => props.direction === 'vertical' || props.wrap ? halfGap.value : 0)
+	const itemMargins : SpaceItemMargins = computed(() => `margin: ${verticalGap.value}px ${horizontalGap.value}px`)
+	const layoutMargins = computed(() => `margin: ${-verticalGap.value}px ${-horizontalGap.value}px`)
+
+	provide(SPACE_ITEM_MARGINS_KEY, itemMargins)
+
+</script>
+
+<style lang="scss">
+	.mio-space {
+		overflow: visible;
+		width: 100%;
+		flex-direction: column;
+	}
+
+	.mio-space-layout {
+		overflow: visible;
+		flex-grow: 1;
+	}
+
+	.mio-space-horizontal { flex-direction: row; }
+	.mio-space-vertical { flex-direction: column; }
+	.mio-space-wrap { flex-wrap: wrap; }
+
+	.mio-space-align-start { align-items: flex-start; }
+	.mio-space-align-center { align-items: center; }
+	.mio-space-align-end { align-items: flex-end; }
+	.mio-space-align-stretch { align-items: stretch; }
+
+	.mio-space-justify-start { justify-content: flex-start; }
+	.mio-space-justify-center { justify-content: center; }
+	.mio-space-justify-end { justify-content: flex-end; }
+	.mio-space-justify-between { justify-content: space-between; }
+</style>

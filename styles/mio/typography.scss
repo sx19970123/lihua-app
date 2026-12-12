@@ -1,0 +1,19 @@
+/* 全局文本标准类：mio-t-* 字号+行高配对、mio-c-* 语义色（token 亮暗自动）。
+   页面直接可用；组件内使用须在组件 style 头 @import 本文件。字号与行高须成对修改 */
+.mio-t-2xs  { font-size: var(--mio-text-2xs);  line-height: var(--mio-leading-2xs);  }
+.mio-t-sm   { font-size: var(--mio-text-sm);   line-height: var(--mio-leading-sm);   }
+.mio-t-base { font-size: var(--mio-text-base); line-height: var(--mio-leading-base); }
+.mio-t-lg   { font-size: var(--mio-text-lg);   line-height: var(--mio-leading-lg);   }
+.mio-t-xl   { font-size: var(--mio-text-xl);   line-height: var(--mio-leading-xl);   }
+.mio-t-2xl  { font-size: var(--mio-text-2xl);  line-height: var(--mio-leading-2xl);  }
+.mio-t-3xl  { font-size: var(--mio-text-3xl);  line-height: var(--mio-leading-3xl);  }
+
+.mio-c-emphasis  { color: var(--mio-emphasis-color); }
+.mio-c-secondary { color: var(--mio-secondary-color); }
+.mio-c-tertiary  { color: var(--mio-tertiary-color); }
+.mio-c-fourth    { color: var(--mio-fourth-color); }
+.mio-c-primary   { color: var(--mio-primary); }
+.mio-c-danger    { color: var(--mio-danger); }
+.mio-c-disabled  { color: var(--mio-disabled-color); }
+
+.mio-w-bold { font-weight: 700; }

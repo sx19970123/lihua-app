@@ -1,0 +1,39 @@
+import { RippleMotion } from 'uts.sdk.modules.mioNativeRipple'
+
+// 尝试在已挂载视图上扩散波纹。
+export function expandRipple(element: UniElement, solid: boolean): boolean {
+	const view = element.getAndroidView()
+	if (view == null) return false
+	return RippleMotion.expandKotlin(view, solid)
+}
+
+// 尝试让现有波纹淡出。
+export function fadeRipple(element: UniElement, duration: number): boolean {
+	const view = element.getAndroidView()
+	if (view == null) return false
+	return RippleMotion.fadeKotlin(view, duration)
+}
+
+// 把页面坐标换算成相对位置，节点量测失败时交给普通按压。
+export function pressDrawableRipple(element: UniElement, clientX: number, clientY: number, color: string, radius: number, centered: boolean, opacity: number): boolean {
+	const view = element.getAndroidView()
+	if (view == null || !Number.isFinite(radius) || !Number.isFinite(opacity)) return false
+	try {
+		const rect = element.getBoundingClientRect()
+		if (rect == null || !Number.isFinite(rect.width) || !Number.isFinite(rect.height)
+			|| rect.width <= 0 || rect.height <= 0) return false
+		if (!centered && (!Number.isFinite(rect.left) || !Number.isFinite(rect.top)
+			|| !Number.isFinite(clientX) || !Number.isFinite(clientY))) return false
+		const x = centered ? 0.5 : Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
+		const y = centered ? 0.5 : Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+		return RippleMotion.pressDrawableKotlin(view, x, y, color, radius, rect.width, opacity)
+	} catch (e) {
+		return false
+	}
+}
+
+// 释放原生视图上的按下状态。
+export function releaseDrawableRipple(element: UniElement): void {
+	const view = element.getAndroidView()
+	if (view != null) RippleMotion.releaseDrawableKotlin(view)
+}

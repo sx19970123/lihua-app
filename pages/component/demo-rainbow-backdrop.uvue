@@ -5,13 +5,12 @@
 </template>
 
 <script setup lang="ts">
-	import { resolveColors } from '@/utils/components/color'
-	import { useThemeStore } from '@/stores/theme'
+	import { resolveColors } from '@/utils/mio/components/color'
+	import { useMioTheme } from '@/utils/mio/theme'
 
 	withDefaults(defineProps<{ square?: boolean }>(), { square: false })
 
-	const themeStore = useThemeStore()
-	themeStore.init()
+	const themeStore = useMioTheme()
 
 	const lightColors = ['#f1a3ae', '#f4b68d', '#f0d486', '#a9d5a1', '#95d5dc', '#a2b9e9', '#c6a8e9']
 	const darkColors = lightColors.map(color => resolveColors(color, true)!.tintBorderHover!)
@@ -26,7 +25,7 @@
 		bottom: 0;
 		left: 0;
 		flex-direction: column;
-		border-radius: var(--std-radius);
+		border-radius: var(--mio-radius);
 		overflow: hidden;
 		pointer-events: none;
 	}

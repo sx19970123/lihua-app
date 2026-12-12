@@ -1,6 +1,6 @@
 ---
 name: create-component
-description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 components/app-* 公共组件。覆盖官方优先与 sard 参考、样式 token、按压反馈、组件按职责拆分、公开类型归属、any 边界、动态数据、手势、异步量测、动画清理和跨端回归。平台实证见 cross-platform-pitfalls.md。
+description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 components/mio-* 公共组件。覆盖官方优先与 sard 参考、样式 token、按压反馈、组件按职责拆分、公开类型归属、any 边界、动态数据、手势、异步量测、动画清理和跨端回归。平台实证见 cross-platform-pitfalls.md。
 ---
 
 # 新建/修改公共组件（uni-app x 手搓组件规范）
@@ -8,20 +8,36 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 优先采用 uni-app x 内置组件和官方扩展。需要手搓时，以 sard-uniapp 为视觉和交互参考（源码参考
 `npm pack sard-uniapp` 解包后的 `components/<名>/`），按 x 端平台能力实现。
 
+## Mio UI 新组件约定
+
+- 新组件直接放在 `components/mio-<name>/mio-<name>.uvue`，例如 `mio-calendar/mio-calendar.uvue`。标签使用 `<mio-calendar />`，只靠默认 easycom。目录和入口同名，禁止公开入口使用 index.uvue、自定义匹配或另加转发壳。脚本 API、类型、内部视图按需显式导入。
+- 开发时组件在项目根目录的 `components/`，工具放 `utils/mio/`，样式放 `styles/mio/`，原生插件保留在 `uni_modules/mio-native-*/`。同组件内使用相对路径，跨目录优先用 `@/` 从项目根目录引用。打包脚本会将这些引用转换为发布路径。样式名用 `.mio-calendar-*`，变量用 `--mio-*`，排版用 `mio-t-*`、`mio-c-*`、`mio-w-*`，常量用 `MIO_*`。亮暗使用 `utils/mio/theme.ts` 的 `useMioTheme()`。禁用宿主 store、业务工具、全局业务样式和其他组件的私有文件。
+- 新公开类型如 `MioCalendarProps`、`MioCalendarExpose` 由组件的 `types.ts` 导出。复杂逻辑放 `core/`，平台差异放 `core/platform/`，私有视图放 `parts/`，仅按需建立目录。跨组件共享的视图和注入契约放 `components/shared/mio/`，通用工具放 `utils/mio/`。
+- 两个版本共用普通实现、标签和基础 API。Lite 必须单独可编译，保留框架内置组件与公开跨端 API。自研原生控件、原生插件、玻璃实现及专属属性、类型只进标准版。新增组件默认先让普通实现完整工作。新增增强能力需同步版本生成脚本和独立安装测试，禁止仅用运行时开关隐藏付费代码。
+- 每个版本分别验证 Android、iOS、微信小程序和 Web。鸿蒙预留普通路径，按能力选择增强，禁止把所有 APP 等同 iOS 或 Android。对不支持的分支给出可用回退。
+- 并行开发时，新组件窗口负责新增组件目录、独立 Demo 和路由与菜单的增量登记。公共依赖、存量组件和批量迁移由重构窗口统一处理。保留其他窗口的修改，不要在新组件中恢复旧前缀、复制过渡工具或另建主题。
+
+### 分版与交付
+
+- 仅在生成交付包时组装 `uni_modules/mio-ui/`，不要在该路径创建或维护开发源码。模块元数据位于 `scripts/mio-package.json`。
+- 普通组件不用写版本标记。标准版专属代码放在独立注释行 `// @mio:standard` 与 `// @mio:end` 之间，不嵌套。模板用 HTML 注释，样式用 CSS 注释。分支很长时直接抽到独立文件。
+- 共用标签的专属绑定可在其前一行标注 `<!-- @mio:omit :glass -->`。专属视图放 `parts/native-*.uvue`，其他专属文件登记到版本脚本。完整用法与安装验证见 [Mio UI 接入与迁移](../docs/mio-ui.md)。
+- 普通实现先在 Demo 里验证。发布时才把组件加入 `scripts/mio-components.json`，同步复跑 `npm run mio:test`。每次交付只取一个生成目录。
+
 ## 前置流程（落笔前必做）
 
 1. **官方优先三档**：① x 内置组件（button/checkbox/loading…）改 css 能用则直接用；
    ② uni-ui x 官方扩展（uni_modules）覆盖则导入用；
-   ③ 都没有才手搓。已定案：弹窗=uni.showModal（不封装）；badge、tag 自建组件
-   （app-badge / app-tag，不用 uni-badge-view）。
-   内置 loading 统一经 `components/app-loading/` 薄壳消费：iOS 出系统雪花（非矢量勿超
+   ③ 都没有才手搓。简单弹窗可用 uni.showModal，需要插槽、异步或自定义布局时复用 mio-modal。badge、tag 使用库内组件
+   （mio-badge / mio-tag，不用 uni-badge-view）。
+   内置 loading 统一经 `components/mio-loading/` 薄壳消费：iOS 出系统雪花（非矢量勿超
    37px）、其余端引擎弧线；border-color/color 不支持 CSS 变量——色值壳内 JS 解
    （优先级 color prop > primary prop 走主色 > 默认文本色，随亮暗切换）；常驻但隐藏的
    实例须传 paused 停转。
-2. **读 sard 源码再落笔**，别凭文档脑补样式（app-tree 复刻走弯路的教训）。
-3. 通用组件不带业务名（app-steps 非 setup-track），进 `app-*` 族；业务组件进业务域目录。
-   通用图标统一使用 `app-icon`，新增或修改字形时读 [图标维护规范](create-icon/SKILL.md)。
-4. 查现有 `app-*` 能力，优先复用遮罩、高度过渡等组件。修改存量组件先查正式入口、业务引用和
+2. **读 sard 源码再落笔**，别凭文档脑补样式（mio-tree 复刻走弯路的教训）。
+3. 通用组件不带业务名（mio-steps 非 setup-track），进 `mio-*` 族；业务组件进业务域目录。
+   通用图标统一使用 `mio-icon`，新增或修改字形时读 [图标维护规范](create-icon/SKILL.md)。
+4. 查现有 `mio-*` 能力，优先复用遮罩、高度过渡等组件。修改存量组件先查正式入口、业务引用和
    demo，核对 props、默认值、事件顺序、插槽参数和 `defineExpose`。类型整理与行为修复分别验证。
    涉及平台能力时读 [跨端坑点](cross-platform-pitfalls.md)
    和 [条件编译](conditional-compilation.md)，接入玻璃时读 [液态玻璃组件适配](liquid-glass-component-adaptation/SKILL.md)。
@@ -40,7 +56,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 
 - 原生可用性按具体控件判断，iOS、鸿蒙等平台分别接入。`supportsGlass()` 只用于判断玻璃表面。原生不可用或挂载失败时，若同时请求了玻璃则尝试玻璃分支，否则直接使用常规实现。
 - 各分支共用值、禁用状态和对外事件约定。切换模式或回退时同步当前值，只响应一次用户操作。专属插槽、样式和动效在 Props 或 Demo 中注明适用分支。
-- 迁移曾用 `glass.enabled` 选择系统控件的组件（如 Switch）时，仅在省略 `useNative` 时兼容旧调用，并保持旧调用原有的平台和版本范围。显式 `:use-native="false"` 跳过原生分支。实现时保留“省略”和“传 false”的区别。
+- Switch、Segmented 和滚轮的系统控件由 useNative 显式选择。不得将 glass 作为旧的系统控件开关。
 
 ### 系统控件的实现边界
 
@@ -59,13 +75,8 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 - 无伪类（:first-child/:not）、无伪元素（::before）——分隔线用独立 1px view，首末行
   特殊化用烘焙字段。
 - **rpx 归零**，全 px（官方推荐；rpx 仅随屏宽的 width 合法，本项目无此场景）。
-- 颜色/间距值层/圆角/字号/行高全走 `styles/tokens-std.scss`（`--std-*` 唯一 token 文件——
-  色板 2026-11-25 平移并入，暗色自动 media dark；老 `styles/tokens.scss` 已删除，
-  `--lh-*` 全族勿再引用）；字号行高经标准类 `app-t-*`/`app-c-*` 消费
-  （styles/typography.scss，详规见「尺度基准」节）。
-  JS/keyframes 里的行高数值走 `utils/tokens-std.ts` 镜像常量（与 scss 成对改）。
-- **text 样式不继承**：每段 text 显式 color/font-size/line-height（行高用 leading 比例
-  token，固定 px 行高+token 字号混用会裁字）。
+- 样式取值按下文「样式取值顺序」执行。字号与行高成对使用，颜色遵循「暗色模式」和「动态取色」，不再引用 `--lh-*`。
+- **text 样式不继承**：每段 text 显式 color/font-size/line-height（字号和行高使用同一档的文本工具类，避免仅覆盖其中一项导致裁字）。
 - 横向 flex 布局必须显式 `flex-direction: row`——**uvue view 默认 column**，
   justify-content 管的是竖轴（水平偏移踩坑实录）。
 - `overflow` 默认 hidden（W3C 才是 visible）；子元素越盒渲染需显式 `overflow: visible`
@@ -77,14 +88,14 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
   =上下 padding×2+文字行高，**禁用 min-height 抬行**——App 端引擎按 content 区计
   （min+padding 叠加）、MP 按 border-box，同一声明两种高度（2026-11-22 诊断卡实锤）；
   布局有固定行高要求时，图形列（icon/arrow）使用明确的容器高度和 `overflow: visible`，
-  `app-icon` 自身保留字体行高；tree 式 max-height 钳制法（内容自然高+max 单属性）也是一种做法。
+  `mio-icon` 自身保留字体行高；tree 式 max-height 钳制法（内容自然高+max 单属性）也是一种做法。
 - 条件编译铁律：业务页面禁 #ifdef；平台分叉收敛在工具类/组件内。
 - **层序只在同父兄弟间排**：需要互相压盖的层做成同一父级的直接子元素并各给显式
   z-index；跨层级（孙辈压叔辈）iOS 蒸汽端不生效（cross-platform-pitfalls 坑⑧）。
 
 ## 外部排版
 
-- 公共组件负责内部布局和内距，组件与相邻内容之间的距离由页面容器决定。连续排列优先用 `app-space` / `app-space-item` 的 `gap`，单块与前后内容的留白用页面自己的布局容器。
+- 公共组件负责内部布局和内距，组件与相邻内容之间的距离由页面容器决定。连续排列优先用 `mio-space` / `mio-space-item` 的 `gap`，单块与前后内容的留白用页面自己的布局容器。
 - Demo 同样遵循此规则。把用于排版的外边距挂在外层布局节点，保持组件根节点只承担组件自身的样式，避免依赖跨组件的边距类透传。
 
 ## 公共组件的根样式
@@ -92,36 +103,39 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 - 新增有可见外壳的公共组件时，同时提供 `root-class` 和 `root-style`。在公开 Props 中声明可选的 `rootClass?: string` 和 `rootStyle?: StyleValue`（从 `vue` 导入类型）。省略或清除属性时应恢复组件默认外观。
 - 先选定调用方要装饰的可见节点，在属性注释中写明两个属性共同作用的层。组选整组容器，单项选单项外壳；像 `dict-tag` 这样复用现有可见组件的包装层，将两项透传给实际组件。普通、液态玻璃和平台回退使用不同节点时，逐个分支绑定并说明落点。内部文字、格子、滑块等局部外观沿用各自的属性或插槽。
 - 用 `defineOptions({ externalClasses: ['root-class'] })` 注册外部类，将 `props.rootClass` 与落点已有的状态类一起绑定。经过私有表面组件时，公开入口和表面组件均注册该外部类，并逐层透传两个属性。组件有静态调用入口时，也从公开选项传到同一落点。
-- 用 `@/utils/components/style` 的 `normalizeStyleObject(props.rootStyle)` 响应式归一化字符串、对象或数组，再与落点现有样式合并。保留组件维护的动画位移、测量高度等必要样式；外壳尺寸影响手势或指示器定位时，沿用组件的量测流程更新坐标。
-- 纯逻辑、协调层和私有辅助组件按需开放。若页面层与原生绘制层共同组成外观，先核对样式能覆盖的范围。例如 `app-mask` 的 UTS 原生条带与页面遮罩需要视觉一致，因此保留统一外观并记录例外。已有组件的落点与例外见[公共组件的样式入口](../docs/todo.md#公共组件的样式入口)。
+- 用 `@/utils/mio/components/style` 的 `normalizeStyleObject(props.rootStyle)` 响应式归一化字符串、对象或数组，再与落点现有样式合并。保留组件维护的动画位移、测量高度等必要样式；外壳尺寸影响手势或指示器定位时，沿用组件的量测流程更新坐标。
+- 纯逻辑、协调层和私有辅助组件按需开放。若页面层与原生绘制层共同组成外观，先核对样式能覆盖的范围。例如 `mio-mask` 的 UTS 原生条带与页面遮罩需要视觉一致，因此保留统一外观并记录例外。已有组件的落点与例外见[公共组件的样式入口](../docs/todo.md#公共组件的样式入口)。
+
+## 样式取值顺序
+
+CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，数值恰好相等时也要区分含义。
+
+1. **优先使用公共 token**。字号、行高、内外边距、间隙、圆角和主题色先查 `styles/mio/tokens.scss` 和 `styles/mio/typography.scss`。脚本布局和原生属性优先取 `utils/mio/tokens.ts` 的对应值。跨组件共享的动效时长由公共样式或共享逻辑统一提供。
+2. **组件内复用的规则放在组件目录**。公共取值不能表达、且多个状态、节点或私有子组件共用的尺寸和样式，集中在该组件自己的 `tokens.scss` 或按职责命名的 CSS/SCSS 文件中。按需在组件及其私有视图导入，使用局部 Sass 变量或带组件前缀的单类，避免污染全局。只有脚本计算或原生属性需要的值，放在同目录的 `tokens.ts` 或现有尺寸模块。CSS 和 JS 都要消费时保持同一来源或校验镜像一致。
+3. **最后才用局部字面量**。只用一次、含义明确且没有合适公共或组件内规则的值可以就近写在组件中。后续出现相同用途的重复取值时再提取。避免为单个控件的特殊几何尺寸增加全局 token。
 
 ## 尺度基准（2026-11-24 定，iOS 式：高度不进全局 token）
 
-- 标准两层：`styles/tokens-std.scss`（唯一 token 文件 `--std-*`：Apple 数值+间距/圆角/
-  色板语义层）+ `styles/typography.scss`（文本标准类，消费 std）；JS 侧镜像
-  `utils/tokens-std.ts`（keyframes/算式消费的数值）。老 `styles/tokens.scss` 已于
-  2026-11-25 全量迁毕删除。
-  文本标准=CSS 工具类形态（2026-11-24 拍板，组件形态否决：MP 每文本节点一个组件实例的
-  热路径成本；旧版 sard 工具类 sar-text-* 同构先例）。
-- **独立文本节点默认挂标准类**：`app-t-2xs|sm|base|lg|xl|2xl|3xl`（字号+行高配对原子，
-  项目跨端统一字号/行高：11/13、13/17、15/20、17/22、22/27、28/33、34/39；std 层行高为**绝对值成对制**，改字号必连行高=改 tokens-std/
+- 文本排版沿用 CSS 工具类，避免小程序在高频列表里为每个文本节点创建组件实例。
+- **独立文本节点默认挂标准类**：`mio-t-2xs|sm|base|lg|xl|2xl|3xl`（字号+行高配对原子，
+  项目跨端统一字号/行高：11/13、13/17、15/20、17/22、22/27、28/33、34/39；Mio 层行高为**绝对值成对制**，改字号必连行高=改 tokens/
   typography 单点，勿在使用处单覆写一边）+
-  `app-c-emphasis|secondary|tertiary|fourth|primary|danger|disabled`（语义色，暗色自动）+
-  `app-w-bold`；行内富文本片段（一段话内变色词）仍裸 text+组件本地类（text 子节点不能是
+  `mio-c-emphasis|secondary|tertiary|fourth|primary|danger|disabled`（语义色，暗色自动）+
+  `mio-w-bold`；行内富文本片段（一段话内变色词）仍裸 text+组件本地类（text 子节点不能是
   组件）。**组件内使用须在 style 头 @import typography.scss**（样式隔离 2.0，全局类进不了
   组件，press.scss 同款纪律）。
-- **间距语义层**（tokens-std.scss）：边距按**用途**挂 `--std-*` 语义 token——page-margin-x 16/
+- **间距语义层**（tokens.scss）：边距按**用途**挂 `--mio-*` 语义 token——page-margin-x 16/
   list-pad-y 15·x 16/list-title-margin 16·16·8/list-icon-gap 12/card-pad-y 12·x 12/
   form-gap 12/control-pad-y-sm 6·control-pad-y 11·control-pad-y-lg 14/btn-pad-y 11/section-gap 32——同名值不同位置=不同 token，一眼可读用途；x 端值不可嵌套
   var→各带字面量=独立旋钮。**建名纪律**：只为跨页面复用概念建名（≥2 消费点），组件内
-  一次性微距留组件本地；通用无概念小间隙用 `--std-gap-*` 值层（xs4/sm8/md12/lg16/xl20/
+  一次性微距留组件本地；通用无概念小间隙用 `--mio-gap-*` 值层（xs4/sm8/md12/lg16/xl20/
   2xl24/3xl32，与语义层同文件）。
 - **高度档位表（2026-11-24 统一轮落地，同日两次按 Apple 真机截图实测修正）**：
   高度 = 行盒 + 纵向留白×2（带边框件再+边框×2）。Apple 实测三档（iPhone 402pt 机型，
   原生截图 px/3）：**小号 32 / 默认 44 / 列表行 52**，每档=行盒+对称留白——
   **紧凑档 32**（App Store「获取」胶囊 20+6×2；input small=17+6.5×2+边框2）；
   **控件档 44**（App Store 搜索框 44.0pt=HIG 默认控件 44×44；按钮/卡片头 22+11×2、带边框
-  input/选择行 20+11×2+边框2；内距走 --std-btn-pad-y / --std-control-pad-y）；
+  input/选择行 20+11×2+边框2；内距走 --mio-btn-pad-y / --mio-control-pad-y）；
   **列表行 52**（设置页实测 52.3pt=22+15×2；list-item/tree 节点/swipe 收起首档；
   input large 同高 22+14×2+边框2）。**普通分段器以 iOS 系统分段器为默认尺寸参考**：
   横向 small/default/large 的段位高 28/32/36，字号 11/13/15，滑块距轨道外缘 2px。
@@ -130,28 +144,28 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
   **行≠控件**：早先按 UIKit 默认行高 44 推的
   「行=控件 46」已作废。按钮/列表行=padding 直构不设 height；档位内距是语义 token 自带值
   （Apple 实测，不要求落在 4pt 刻度上）。卡片头 44（2026-11-26 归控件档，内距走
-  --std-btn-pad-y；卡片体/脚内距仍是 card-pad-y 12）。
+  --mio-btn-pad-y；卡片体/脚内距仍是 card-pad-y 12）。
 - **三档字号（2026-12-08 统一）**：带 size 三档的组件（按钮、输入框、复选框、标签、
   实验室滚轮 v2）small/default/large 一律挂文本档 sm/base/lg=13/15/17、行盒 17/20/22，三档
   字号各不同；纵向留白按各组件的高度档位取值，图标随档 16/18/20；标签整体上移
   一档（原 11/13/15），内距不变。
 - 档位做在组件 size prop（small/default/large ↔ 留白见高度档位表），高度数字由公式长出
   （iOS 原生同型：档位是组件枚举，高度是 intrinsic 产物，无公开高度 token）。组件专用的
-  非典型尺寸（如 checkbox 方块）取值写在组件内，不建 token。list-item 不设 size 档
+  非典型尺寸（如 checkbox 方块）按「样式取值顺序」留在组件目录内。list-item 不设 size 档
   （行高单一；带描述的行到时由内容撑高）。
 - HIG 明文仅字号阶梯/控件 44×44pt/带边框控件间距 12pt；行高等无官方数值，按本公式自定。
-- **JS 侧镜像**：`utils/tokens-std.ts`（STD_* 常量，与 tokens-std.scss 同名同值成对）——
+- **JS 侧镜像**：`utils/mio/tokens.ts`（MIO_* 常量，与 tokens.scss 同名同值成对）——
   供 @keyframes 与 TS 布局算式消费（CSS 变量进不了这两处）；改尺度值两处成对改。
 - **交编译前一致性自查（AI 必跑，内联临时脚本执行勿留检查文件；凡改 tokens/尺度/行高/
-  样式大改后）**，全绿才交用户：① tokens-std.scss ↔ tokens-std.ts 同名同值
-  （--std-list-pad-y↔STD_LIST_PAD_Y、--std-leading-lg/sm↔STD_LEADING_LG/SM、
-  --std-row-height↔STD_ROW_HEIGHT——显式定高消费=tree node max-height/hit-first/arrow，
+  样式大改后）**，全绿才交用户：① tokens.scss ↔ tokens.ts 同名同值
+  （--mio-list-pad-y↔MIO_LIST_PAD_Y、--mio-leading-lg/sm↔MIO_LEADING_LG/SM、
+  --mio-row-height↔MIO_ROW_HEIGHT——显式定高消费=tree node max-height/hit-first/arrow，
   @keyframes 用不了 var 仍为字面量）+派生式
-  （STD_ROW_HEIGHT=leading-lg+list-pad-y×2、STD_TREE_EMPTY_HEIGHT=leading-sm+8×2）；
+  （MIO_ROW_HEIGHT=leading-lg+list-pad-y×2、MIO_TREE_EMPTY_HEIGHT=leading-sm+8×2）；
   ② 行高字面量同步=派生行高，共三处 keyframes（CSS 变量进不了 keyframes，字面量永远
-  存在）：tree 收起 `app-tree-shrink` 的 from、tree 展开 `app-tree-grow` 的 to、
-  swipe `app-swipe-remove` 首帧；非动画处（tree node max-height/hit-first/arrow）须挂
-  `--std-row-height` 不得回退成字面量，唯一例外=tree `.app-tree-hit` 的 `height` 为派生
+  存在）：tree 收起 `mio-tree-shrink` 的 from、tree 展开 `mio-tree-grow` 的 to、
+  swipe `mio-swipe-remove` 首帧；非动画处（tree node max-height/hit-first/arrow）须挂
+  `--mio-row-height` 不得回退成字面量，唯一例外=tree `.mio-tree-hit` 的 `height` 为派生
   字面量「行高+1」（上探 1px 并入自身高度，行距恒=行高），一并核对（内联脚本解析前先剥
   块注释——keyframes 块内声明前常带注释，不剥会误报缺失）；
   ③ 注释提前闭合（`*/` 后同一行有内容）全仓零；④ 样式块括号配平（剥注释后
@@ -159,10 +173,10 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
   消费零。历史上两次跑偏（行 46 应 52、控件 46 应 44）均属此范围，机器查代替靠记忆。
 - 存量已统一（2026-11-24 统一轮）：全局正文 17px、list/tree 行 52、input 44（small 32/
   large 52）、checkbox 三档（方块 16/20/24、
-  文字档 sm/base/lg，组件专用尺寸留字面量；2026-11-26 落地待真机验）、按钮 44、
+  文字档 sm/base/lg，组件专用尺寸按局部规则维护；2026-11-26 落地待真机验）、按钮 44、
   卡片头 44、表单间距 12、手写 45/38/13px 清零；老 `--lh-text-*/leading-*/button-height/
   segmented-height*` 已退役删除。残留暂不动：index
-  尖峰页（S2-09 重做时按 std 写）、页面级锚（auth 80px/向导 48·24px）。
+  尖峰页（S2-09 重做时按 Mio 规范写）、页面级锚（auth 80px/向导 48·24px）。
 
 ## 暗色模式
 
@@ -172,33 +186,29 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 
 ## 动态取色（可自定义色组件标准，2026-11-30 定）
 
-- **唯一出口 `resolveColors(input, isDark)`**（utils/components/color.ts）：输入 = 语义名（primary/success/warning/danger/error/processing）/ antd 预设名 / hex / 八向渐变串；返回全量命名槽位 `ColorSet`（tintBg/tintBorder/hover/base/press/text 三态/solidText/backgroundImage），字段注释即取色规范（档位 + 推荐落位）。
+- **唯一出口 `resolveColors(input, isDark)`**（utils/mio/components/color.ts）：输入 = 语义名（primary/success/warning/danger/error/processing）/ antd 预设名 / hex / 八向渐变串；返回全量命名槽位 `ColorSet`（tintBg/tintBorder/hover/base/press/text 三态/solidText/backgroundImage），字段注释即取色规范（档位 + 推荐落位）。
 - **可自定义色组件只留一个 `color` prop**：组件内 `resolveColors(props.color ?? 'primary', themeStore.isDark)` 取槽位（底色=base、底上图标/文字=solidText）；**禁止第二套颜色 props**（hoverColor/borderColor/textColor 等）——派生是引擎的事，挑选是组件的事。首例 = captcha。
 - **中性灰组件（无主色身份）不设 color prop**：一律静态灰阶令牌。
-- `isDark` = **要哪套输出**而非输入标记：输入一律按亮色锚点解读；语义名在暗色下自动换暗锚点（STD_XXX_DARK），hex/预设经暗管道整组混底适配（canvas = 自家 #242628，非 antd #141414，唯一刻意分叉）。
-- 禁用态不进动态色，走灰阶令牌（--std-disabled-*）；`generate()` 十档原始数组仅限调试/测试页（首页颜色测试页），业务组件不得消费原始档位。
-- 未识别输入（含 'default'）返回 null → 组件回落 class 静态灰档，不抛错。
-- 算法与对拍：antd 色板阶梯移植（@ant-design/colors v8，686/686 平价，脚本 /tmp/duipai-color.ts + 参考包 /tmp/color-ref）；实底选字 AERT 亮度阈值 160（非 WCAG 严格对比度）。
+- `isDark` = **要哪套输出**而非输入标记：输入一律按亮色锚点解读；语义名在暗色下自动换暗锚点（MIO_XXX_DARK），hex/预设经暗管道整组混底适配（canvas = 自家 #242628，非 antd #141414，唯一刻意分叉）。
+- 禁用态不进动态色，走灰阶令牌（--mio-disabled-*）；`generate()` 十档原始数组仅限调试/测试页（首页颜色测试页），业务组件不得消费原始档位。
+- 未识别输入（含 'default'）返回 null。组件按自身的默认配色回退，使用主色的组件回退到当前主题主色，中性样式回退到静态灰阶。
+- 实色底上的前景优先取 `solidText`。黑白字和透明底文字使用 `color.ts` 的 `pickTextOn` 或 `pickTextOnTint`。需要保留色相并提高对比度时用 `readableColorOn`，传入实际底色。
 
-## 按压反馈与分隔线（styles/press.scss 统一维护）
+## 按压反馈与分隔线（styles/mio/press.scss 统一维护）
 
-- 统一用 `utils/components/press-feedback.ts` 的 `usePressFeedback` 接收触摸开始、移动、结束和取消。基础控件绑定 `pressed`，有原生 hover 的容器传入 `hoverClass` 并绑定返回值。Android 波纹目标可传节点 ref 或 `layerId`，节点层继续留在组件模板里，平台选择和波纹释放交由工具处理。
-- 按压四等级（组件 style 头 `@import '@/styles/press.scss'`，编译期合并进作用域）：
-  行级 `.app-pressed-row(-dark)`、卡片级 `.app-pressed-block(-dark)`、
-  灰底内嵌级 `.app-pressed-inset(-dark)`（secondary-bg 灰底载体：分段器段等——
+- 统一用 `utils/mio/components/press-feedback.ts` 的 `usePressFeedback` 接收触摸开始、移动、结束和取消。基础控件绑定 `pressed`，有原生 hover 的容器传入 `hoverClass` 并绑定返回值。Android 波纹目标可传节点 ref 或 `layerId`，节点层继续留在组件模板里，平台选择和波纹释放交由工具处理。
+- 按压四等级（组件 style 头 `@import '@/styles/mio/press.scss'`，编译期合并进作用域）：
+  行级 `.mio-pressed-row(-dark)`、卡片级 `.mio-pressed-block(-dark)`、
+  灰底内嵌级 `.mio-pressed-inset(-dark)`（secondary-bg 灰底载体：分段器段等——
   row/block 在该底色上各有一半场景同色不可见）、
-  文本级 `.app-pressed-text`（opacity .5，跨亮暗免双类）。
+  文本级 `.mio-pressed-text`（opacity .5，跨亮暗免双类）。
 - **hover 类不能走 var/@media**（原生驱动不重算，主题切换停旧色）——必须字面量双类。
-- **滑动/滚动自动抑制按压**：`usePressFeedback` 跟踪当前触点，任一轴位移超过 5 px 即清除按压或波纹。原生 hover 保持 `:hover-stay-time="100"`，根据 `suppressed` 叠加还原底色的类，直到下次触摸开始才复位，避免松手瞬间闪回。透明容器可用 `app-pressed-none`。`app-card` 用 `pressed` 直接控制高亮类，滑动时由反馈工具摘除高亮。手势状态机继续负责拖动方向和业务事件。
-- **线色强制=按压色（全组件统一，用户拍板 2026-11-21）**：带分隔线的载体，线色直接挂
-  同名按压类 `app-pressed-row`（行级载体）/`app-pressed-block`（卡片级载体）——常驻渲染
-  走类的 @media 暗色段自动亮暗，与按压色同一定义（按压时线画在灰上同色隐形，物理上
-  不可能不同色）；线自身类只管几何（position/端点/高度），双类叠加。
-  **组件禁止自定线色**；调按压色/线色只改 press.scss 一个文件。
+- **滑动/滚动自动抑制按压**：`usePressFeedback` 跟踪当前触点，任一轴位移超过 5 px 即清除按压或波纹。原生 hover 的保留时间取 `utils/mio/tokens.ts` 中的 `MIO_HOVER_STAY_MS`，根据 `suppressed` 叠加还原底色的类，直到下次触摸开始才复位，避免松手瞬间闪回。透明容器可用 `mio-pressed-none`。`mio-card` 用 `pressed` 直接控制高亮类，滑动时由反馈工具摘除高亮。手势状态机继续负责拖动方向和业务事件。
+- 分隔线使用 mio-divider 与 `--mio-row-divider-color`，按压反馈走 press.scss。两种语义分别维护。
 - **例外：高亮须与另一个元素同形同位、且层序在它之下**——hover-class 只能给被触元素
   自身上底色，做不到；改 JS 态驱动「影子层」：触摸落在哪段哪段现，位移 >5px 或松手
   即收，底色仍挂同一套按压类。开关用 `hover` prop（默认开，经 withDefaults）。
-  先例=app-segmented。
+  先例=mio-segmented。
 
 ## 动画
 
@@ -207,7 +217,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
   依赖它；**height 与 max-height 的 transition 在 Vapor 全灭**（Web/微信生效）。
 - keyframes 宽高动画可行（5.31+）但**只支持固定值**（动态目标高度做不了，改 JS 显式
   计算高度）。
-- **keyframes 收展动画四规则**（app-tree 收起/展开真机实证，2026-11-24/25；先例=
+- **keyframes 收展动画四规则**（mio-tree 收起/展开真机实证，2026-11-24/25；先例=
   swipe remove）：
   ① 动画类的**静态值取起始值**，终值靠 `animation-fill-mode: forwards` 保持（Vapor 仅支持
   forwards，backwards/both 标 ×）——静态值取终值时，起播前的间隙帧先落终值=先塌后弹
@@ -228,7 +238,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 - **滑块类到头不越界=自身压缩**：弹簧照常过冲（不给弹簧设墙），渲染时把越界量转成自身
   压缩——外缘钉在端点，宽度按「越界量×比例」变窄（封顶段宽 1/4）：
   `translateX(端点+压缩量/2) scaleX(剩余宽/段宽)`（缩放原点取默认居中），随弹簧恢复；
-  拖过尽头同理（越界量先按阻尼计入）。先例=app-segmented。**「轨道整体位移的弹簧垫」
+  拖过尽头同理（越界量先按阻尼计入）。先例=mio-segmented。**「轨道整体位移的弹簧垫」
   「撞墙反弹」两个方案都试过被否**（2026-11-25 用户：外轨道动画去掉、撞墙生硬），勿重提。
 
 ## 结构与响应性
@@ -253,9 +263,9 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 - **可选布尔属性不传即 `false`**（Vue 的布尔转换；编译产物是 `{ type: Boolean, required:
   false }`，可在 `unpackage/dist/dev/app-ios/app-service.js` 里核对）。默认开的开关必须
   `withDefaults(defineProps<{…}>(), { xxx: true })`，**不能写 `props.xxx !== false`**——
-  看着像默认开，实际默认关。先例教训=app-segmented 的 `block`（整页实例变成「宽度随
+  看着像默认开，实际默认关。先例教训=mio-segmented 的 `block`（整页实例变成「宽度随
   内容」，用户反馈两轮「没占满一行」才定位，2026-11-26）。同日用户拍板「全都默认开，可关闭」：
-  app-list-item 的 `divider`/`hover`、app-swipe-action 的 `divider` 一并改经 withDefaults
+  mio-list-item 的 `divider`/`hover`、mio-swipe-action 的 `divider` 一并改经 withDefaults
   默认开（原 `!== false` 写法=实际默认关）；**消费方约定不变**：首行或组内单行显式
   `:divider="false"`，不可点的行显式 `:hover="false"`。**脚本抽取模拟的桩必须复现这条
   转换**（没传的可选布尔先置 false、再套 withDefaults 默认值），否则测不出。
@@ -272,7 +282,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 每降一级都是维护成本的取舍，**落哪级须在组件头注释标明级位与原因**：
 
 1. **天然多端兼容（最优）**：选天然全端可用的实现——响应式 :style/烘焙 class/token/
-   computed 派生（app-card/list-item 形态）。设计期优先往这级靠。
+   computed 派生（mio-card/list-item 形态）。设计期优先往这级靠。
 2. **多端兼容且不伤体验的替代实现**：换全端受支持且 UX 无损的机制（如逐帧 setProperty
    直驱改全端响应式 :style——各端帧率观感可接受时；量测改全端字符估算）。降级条件=
    兼容做法在某端有可感知体验损失。
@@ -285,14 +295,14 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
    根本分歧（如 MP setData 撑不起逐帧跟手、须换 CSS transition 开合模型）；须用户
    明确拍板 + 双核文件头标「改动须双侧同步」纪律，双平台绿后尽快抽 engine 降回第 4 级。
 
-先例：app-swipe-action 已降至第 3 级（单核+platform/{app,mp}.ts 适配器；模板按钮组与
+先例：mio-swipe-action 已降至第 3 级（单核+platform/{app,mp}.ts 适配器；模板按钮组与
 内容层按平台 #ifdef 各一份、只差元素 ref——MP 真机上模板 ref 致拖动失效，开发工具掩盖）；
-其动画全面 JS 补间/弹簧驱动（CSS 过渡退役，见 cross-platform-pitfalls）。app-sheet 同为
+其动画全面 JS 补间/弹簧驱动（CSS 过渡退役，见 cross-platform-pitfalls）。mio-sheet 同为
 第 3 级，且已按职责拆成多文件（见「组件按职责拆分」）。
 
 **薄入口形态**（第 4/5 级共用）：
-- 入口 `index.uvue`：**script 条件 import** 选核心（`#ifdef MP-WEIXIN` 等），模板单份
-  `<Core>`+透传 props/events/slot/expose 代理——模板不做 #ifdef。
+- 入口 `mio-<name>.uvue`：**script 条件 import** 选核心（`#ifdef MP-WEIXIN` 等），模板单份
+  `<Core>`+透传 props/events/slot/expose 代理——原生专属节点可用条件编译隔离。
 - `core/` 核心在平台契约一致且验证通过时复用。展开每个受影响端的条件编译，核对关键写口仍能
   执行，尤其是 `APP` 共用文件里仅列出 iOS、Android 或 Web 的分支。只在实际能力分歧处拆开。
 - 共享模块是内部实现非契约，平台交互模型被迫分歧时该平台核心可自治。
@@ -310,8 +320,8 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 - **内部类型就近定义**。单文件组件的局部类型可留入口，简单样式用推断。共享内部状态留在
   `*-context.ts`，平台契约留在 `*-platform.ts`，单个模块所用的类型留在本文件。父子组件用
   `provide` / `inject` 协作时，共用注入键和值类型，并明确独立使用时的行为。
-- 公共能力复用已有模块。`GlassOptions` 继续由 `utils/components/glass.ts` 提供。共享的标签尺寸、
-  外观由 `app-tag` 拥有，组的选项和模型值由 `app-tag-group` 拥有。`TreeItem`、`SwipeAction`、
+- 公共能力复用已有模块。`GlassOptions` 继续由 `utils/mio/components/glass.ts` 提供。共享的标签尺寸、
+  外观由 `mio-tag` 拥有，组的选项和模型值由 `mio-tag-group` 拥有。`TreeItem`、`SwipeAction`、
   Mask 的 `setProgress` 句柄分别归各自组件。句柄只声明公开方法，ref 显式表达未挂载的 `null`。
 - **先写实际值域**。样式为窄对象，平台方法限定可写属性，元素 ref 使用已验证的元素类型。原生事件
   优先用 SDK 类型，跨端形状不一致时在入口提取核心需要的触点字段。选择器结果、平台公开事件等确实
@@ -320,26 +330,12 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
   参数用具体类型，逐个核对模板 `<slot>` 实际传参。新代码避免 `ref<any>`、`ComputedRef<any>`
   和 `as any` 穿过共享上下文或平台契约。迁移时先覆盖容易收紧的签名，再验证框架边界。
 
-## 组件按职责拆分（入口统一 `index.uvue`）
+## 组件按职责拆分
 
-脚本里有两类以上互不相干的职责（写层、量测、手势、动画、校验、请求…）或超过 300 行的
-组件按职责拆文件；职责单一的小组件不拆，汇报里列出没拆的和理由。**拆过的入口统一叫
-`index.uvue`**（用户定）。先例=`components/app-sheet/`，拆别的组件前先通读它：
+单一职责的小组件可只保留同名入口。脚本过长或存在两个以上独立职责时，按职责拆分。
+拆分后仍使用同名入口。以 `mio-sheet` 为例，`mio-sheet.uvue` 处理组装，
+`sheet-context.ts` 管理状态，`core/sheet-gesture.ts` 处理手势。无需创建空目录。
 
-```
-components/app-sheet/
-  index.uvue          入口：模板、props/emits/slots、样式、模板绑定的别名、watch、生命周期、defineExpose、组装
-  sheet-context.ts    共享状态：createSheetContext(props, emit, 页面实例, 组件实例)
-  core/sheet-platform.ts      写层契约
-  core/platform/{app,mp}.ts   App/Web 与微信小程序写层
-  core/sheet-{content,layout,motion,gesture}.ts   量测、布局、运动和手势
-  form/                      抽屉、卡片等面板形态
-```
-
-- **入口改名的前提是全仓显式 import**：本仓组件没有一处靠 easycom（默认规则只认
-  `组件名/组件名.uvue`，不认 index），pages.json 不用改。用 `git mv`，紧接着全仓 grep
-  旧路径改引用——HBuilder 开着会自动重编，这两步之间报一次「Cannot find module」属预期。
-  拆后入口内容过半，git 不识别为改名，追溯用 `git log --follow -M20%`。
 - **入口只留**：模板、props/emits/slots、样式、模板绑定的别名、watch、生命周期、
   defineExpose、各模块的组装；脚本 200 行以内。
 - **共享状态集中在一个 context 工厂**（`<名>-context.ts`）。各职责模块通过明确的状态或小接口协作，
@@ -352,7 +348,7 @@ components/app-sheet/
   或模板节点所需的条件编译。可选能力允许显式空实现或 `null`，必要能力要提供可用写口或回退。
 - **setup 专属调用留在入口**：`getCurrentInstance`、`useSlots`、各宏只能在入口 setup
   里调，结果以参数传入。`.ts` 里 Vue API 显式 `import { ref, computed, watch, nextTick }
-  from 'vue'`（先例=stores）；`uni.*` 可直接用。事件参数按「公开类型与平台边界」处理。
+  from 'vue'`（先例=utils/mio/theme.ts）；`uni.*` 可直接用。事件参数按「公开类型与平台边界」处理。
 - **纯结构拆分时原样搬运**：函数体、常量、注释照搬，只把自由变量换成 `ctx.xxx`；不顺手改行为、
   调参数、重命名。结构改动与行为改动分开提交。
 - **模板与样式逐字节不变**：用脚本拼接（保留原文件的模板段与样式段，只替换 script 段），
@@ -403,8 +399,8 @@ import 行，skills/docs 不改。
   非对称偏移收窄。
 - **视觉件不足 28 时用「内距 + 同值负外距」扩触区**：根节点 `padding: N; margin: -N`，
   热区四周各扩 N、占位不变（行高不撑到 32/44）；组内行距随之拆成「触区内距 + 下外距」
-  两个耦合值；伸出祖先盒子的部分接收不到触摸。先例=app-checkbox（待真机验）。
-- 触感反馈：统一走 `utils/haptic.ts`（`haptic(type, onText?)`，type=light/medium/heavy；
+  两个耦合值；伸出祖先盒子的部分接收不到触摸。先例=mio-checkbox（待真机验）。
+- 触感反馈：统一走 `utils/mio/haptic.ts`（`haptic(type, onText?)`，type=light/medium/heavy；
   try/catch 包住、接口缺失不抛出；安卓/iOS/鸿蒙与微信支持，Web 无此 API 已在工具内挡）。
   **排查「不震」用 demo 页触感自检，按显示分三种**：①「调用异常」=运行时里没有这个接口
   （`vibrate` 是 HBuilderX 5.14 才加的 API，iOS 基座比它旧就没有）→用当前 HBuilderX 重打
@@ -415,18 +411,18 @@ import 行，skills/docs 不改。
   自检显示调用异常、重打基座后正常，①已被证实）。定位手法可复用：蒸汽模式 `uni.*` 的原生实现在
   `HBuilderX.app/Contents/HBuilderX/plugins/uts-development-ios/.../DCloudUTSExtAPI.framework`
   （Swift 接口），JS 侧代理在同目录 `DCloudUniappRuntime.bundle/uni-app-x-framework-vapor.js`；
-  二进制用 `strings` 看返回文案。先例=app-segmented 拖动到位轻震。
+  二进制用 `strings` 看返回文案。先例=mio-segmented 拖动到位轻震。
 - **按下不冻结在途动画**：要支持「抓住飞行中的元素」的组件，冻结放在方向判定成立
   （确认横滑）那一刻，冻结位即起拖点；轻点/纵滚让位时动画照常走完。否则按下即冻结，
-  一旦那次触摸走不到松手复位（手势被页面抢走等），元素就停在半路（app-segmented 先例，
+  一旦那次触摸走不到松手复位（手势被页面抢走等），元素就停在半路（mio-segmented 先例，
   待真机验）。震动等附属调用排在手势主流程之后。
 - **只允许从滑块上起拖**（用户 2026-11-25 定：拖动整个轨道不应带动滑块）：按下时判触点
   是否落在滑块范围（组左缘 + 滑块位置，`Touch.clientX` 与矩形 `left` 同为「页面可显示
   区域」口径，左右各放宽 4px），是才允许接管横滑；其余位置只响应点选。位置未知时不
-  限制。先例=app-segmented（待真机验）。
+  限制。先例=mio-segmented（待真机验）。
 - **开态起拖不接盘对侧**（侧滑类）：一侧已展开时起拖，压向对侧的位移自中线起整段
   阻尼、松手复原到收起，勿让对侧线性滑出；拖拽中的原始位移（阻尼/橡皮筋段）在开/收
-  入口须先折回有效位移，补间不从原始值起跳。先例=app-swipe-action（待真机验）。
+  入口须先折回有效位移，补间不从原始值起跳。先例=mio-swipe-action（待真机验）。
 
 ## 注释规范（全仓适用：组件/页面/工具/样式）
 
@@ -455,7 +451,9 @@ import 行，skills/docs 不改。
 
 ## 收尾自查
 
+- 改动样式时检查公共 token 的复用、组件局部样式的作用域和剩余字面量的用途，避免同一数值在模板、样式和脚本中分别维护。
 - 标签配对校验（模板改动必做）；pages/ 零 #ifdef；注释按「注释规范」节。
+- 发布前在 `scripts/mio-components.json` 追加组件标签，运行 `npm run mio:check` 和 `npm run mio:build`。独立验证两个版本，不能依赖宿主环境。
 - 新组件在 `pages/component/` 建独立 demo 页（@import `styles/demo.scss`），加入 `pages.json`，
   并在 `pages/component/menu.uvue` 对应分组登记。
 - 在对应 Demo 放两个独立开关，分别用调用页的样式类和内联样式展示可见效果。核对单独开启、同时开启和关闭恢复；不同模式或平台使用不同落点时逐一验证，并记录尚待真机核对的分支。

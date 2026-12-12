@@ -1,0 +1,43 @@
+.mio-transition-slide-bottom-hidden {
+	transform: translateY(100%);
+}
+
+.mio-transition-slide-bottom-static {
+	transform: translateY(0);
+}
+
+@mixin slide-bottom-phases($native) {
+	@if $native {
+		.mio-transition-slide-bottom-entered {
+			transition-property: transform;
+			transition-duration: 360ms;
+			transition-timing-function: cubic-bezier(0.19, 1, 0.22, 1);
+			transform: translateY(0);
+		}
+
+		.mio-transition-slide-bottom-leaving {
+			transition-property: transform;
+			transition-duration: 300ms;
+			transition-timing-function: cubic-bezier(0.19, 1, 0.22, 1);
+			transform: translateY(100%);
+		}
+	} @else {
+		.mio-transition-slide-bottom-entered {
+			animation: mio-transition-slide-bottom-enter 360ms cubic-bezier(0.19, 1, 0.22, 1) forwards;
+		}
+
+		.mio-transition-slide-bottom-leaving {
+			animation: mio-transition-slide-bottom-leave 300ms cubic-bezier(0.19, 1, 0.22, 1) forwards;
+		}
+
+		@keyframes mio-transition-slide-bottom-enter {
+			from { transform: translateY(100%); }
+			to { transform: translateY(0); }
+		}
+
+		@keyframes mio-transition-slide-bottom-leave {
+			from { transform: translateY(0); }
+			to { transform: translateY(100%); }
+		}
+	}
+}

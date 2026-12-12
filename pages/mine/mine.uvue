@@ -1,59 +1,53 @@
 <template>
 	<view class="page-padding">
-		<app-list>
-			<app-list-item icon="grid" :divider="false" title="组件" arrow hover @click="goComponents" />
-		</app-list>
-		<app-list title="实验室">
-			<app-list-item icon="edit" :divider="false" title="字号与行高" arrow hover @click="goTypography" />
-		</app-list>
-		<!-- app-mask 的 tab 页自检面板：仅从组件 demo 页进入时出现（tabBar 条带只能在 tab 页上验），离开本页即退出 -->
-		<app-list v-if="probing" title="遮罩自检（tab 页）">
-			<app-list-item :hover="false">
+		<mio-list>
+			<mio-list-item icon="grid" :divider="false" title="组件" arrow hover @click="goComponents" />
+		</mio-list>
+		<mio-list title="实验室">
+			<mio-list-item icon="edit" :divider="false" title="字号与行高" arrow hover @click="goTypography" />
+		</mio-list>
+		<!-- mio-mask 的 tab 页自检面板：仅从组件 demo 页进入时出现（tabBar 条带只能在 tab 页上验），离开本页即退出 -->
+		<mio-list v-if="probing" title="遮罩自检（tab 页）">
+			<mio-list-item :hover="false">
 				<template #title>
-					<app-checkbox v-model:checked="coverTabBar" label="盖住 tabBar" />
+					<mio-checkbox v-model:checked="coverTabBar" label="盖住 tabBar" />
 				</template>
-			</app-list-item>
-			<app-list-item :hover="false" title="底部避让 / 系统安全区" :value="insetText" />
-			<app-list-item icon="eye" title="打开遮罩" arrow hover @click="maskVisible = true" />
-		</app-list>
+			</mio-list-item>
+			<mio-list-item :hover="false" title="底部避让 / 系统安全区" :value="insetText" />
+			<mio-list-item icon="eye" title="打开遮罩" arrow hover @click="maskVisible = true" />
+		</mio-list>
 		<!-- 遮罩与浮层同父兄弟：浮层层序须大于遮罩的 999 -->
-		<app-mask v-if="probing" :visible="maskVisible" :cover-tab-bar="coverTabBar" @click="maskVisible = false" />
+		<mio-mask v-if="probing" :visible="maskVisible" :cover-tab-bar="coverTabBar" @click="maskVisible = false" />
 		<view v-if="maskVisible" class="mine-mask-float">
-			<text class="app-t-lg app-c-emphasis">遮罩之上（点遮罩关闭）</text>
+			<text class="mio-t-lg mio-c-emphasis">遮罩之上（点遮罩关闭）</text>
 			<button size="mini" class="mine-mask-float-btn" @click="maskVisibleB = true">叠开第二层（不盖 tabBar）</button>
 		</view>
 		<!-- 第二层不盖 tabBar：tabBar 区域只按请求它的实例叠色，点 tabBar 条带关的是第一层 -->
-		<app-mask v-if="probing" :visible="maskVisibleB" :cover-tab-bar="false" @click="maskVisibleB = false" />
+		<mio-mask v-if="probing" :visible="maskVisibleB" :cover-tab-bar="false" @click="maskVisibleB = false" />
 		<view v-if="maskVisibleB" class="mine-mask-float mine-mask-float-b">
-			<text class="app-t-lg app-c-emphasis">第二层之上（点内容区关闭）</text>
+			<text class="mio-t-lg mio-c-emphasis">第二层之上（点内容区关闭）</text>
 			<button size="mini" class="mine-mask-float-btn" @click="maskVisibleB = false">关闭第二层</button>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	// 「我的」tab 页：个人中心入口聚合（组件 demo 库入口；另承载从组件 demo 页进入的 app-mask 自检面板）
-	import AppList from '@/components/app-list/app-list.uvue'
-	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppMask from '@/components/app-mask/index.uvue'
+	// 「我的」tab 页：个人中心入口聚合（组件 demo 库入口；另承载从组件 demo 页进入的 mio-mask 自检面板）
+	import { readDemoInsets } from '@/components/demo/platform'
 	import { useDemoProbeStore } from '@/stores/demo-probe'
 
 	const demoProbe = useDemoProbeStore()
-	const probing = computed<boolean>(() => demoProbe.tabProbe === 'app-mask')
+	const probing = computed<boolean>(() => demoProbe.tabProbe === 'mio-mask')
 	const maskVisible = ref<boolean>(false)
 	const coverTabBar = ref<boolean>(true)
 	// 自检的第二层：不盖 tabBar，从第一层的浮层里叠开
 	const maskVisibleB = ref<boolean>(false)
 
-	// 自检读数：页面底部避让距离（含悬浮 tabBar）与系统底部安全区，两者之差即 tabBar 占用的高度
 	const insetText = ref('')
-	// #ifdef APP || WEB
 	const instance = getCurrentInstance()
 	onReady(() => {
-		insetText.value = `${instance?.proxy?.$page?.safeAreaInsets.bottom ?? 0} / ${uni.getWindowInfo().safeAreaInsets.bottom}`
+		insetText.value = readDemoInsets(instance?.proxy?.$page)
 	})
-	// #endif
 
 	// 离开 tab 页即退出自检态，下次须从组件 demo 页重新进入
 	onPageHide(() => {
@@ -74,18 +68,18 @@
 	/* 浮层：与遮罩同父兄弟，层序在遮罩之上 */
 	.mine-mask-float {
 		position: fixed;
-		left: var(--std-page-margin-x);
-		right: var(--std-page-margin-x);
+		left: var(--mio-page-margin-x);
+		right: var(--mio-page-margin-x);
 		top: 160px;
 		z-index: 1000;
 		align-items: center;
-		padding: var(--std-card-pad-y) var(--std-card-pad-x);
-		border-radius: var(--std-radius);
-		background-color: var(--std-emphasis-bg);
+		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+		border-radius: var(--mio-radius);
+		background-color: var(--mio-emphasis-bg);
 	}
 
 	.mine-mask-float-btn {
-		margin-top: var(--std-gap-sm);
+		margin-top: var(--mio-gap-sm);
 	}
 
 	/* 第二层的浮层错开第一层；须排在 .mine-mask-float 之后才盖得住 top */

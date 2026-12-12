@@ -9,24 +9,24 @@
 				</view>
 
 				<view class="auth-field">
-					<app-input shape="round" placeholder="用户名" clearable
+					<mio-input shape="round" placeholder="用户名" clearable
 						@blur="handleCheckUsername" v-model="registerData.username">
 						<template #prepend>
-							<app-icon class="auth-icon" name="person" />
+							<mio-icon class="auth-icon" name="person" />
 						</template>
-					</app-input>
+					</mio-input>
 				</view>
 
 				<view class="auth-field">
-					<app-input shape="round" placeholder="密码" password showStrength :maxlength="30"
+					<mio-input shape="round" placeholder="密码" password showStrength :maxlength="30"
 						clearable v-model="registerData.password">
-					</app-input>
+					</mio-input>
 				</view>
 
 				<view class="auth-field">
-					<app-input shape="round" placeholder="再次输入" password :maxlength="30" clearable
+					<mio-input shape="round" placeholder="再次输入" password :maxlength="30" clearable
 						v-model="registerData.confirmPassword">
-					</app-input>
+					</mio-input>
 				</view>
 
 				<view class="login-btn-wrap">
@@ -35,18 +35,16 @@
 			</view>
 		</view>
 
-		<!-- 验证码：页内浮层（压暗用 app-mask），成功回传走 handleRegister；启用与否受后台开关控制 -->
+		<!-- 验证码：页内浮层（压暗用 mio-mask），成功回传走 handleRegister；启用与否受后台开关控制 -->
 		<Captcha ref="captchaRef" color="#b48d4d" @success="handleRegister" />
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
 import type { RegisterType } from '@/api/system/authentication/type/register-type'
 import { register, checkUserName } from '@/api/system/authentication/authentication'
 import { toast, toastRequestError } from '@/utils/toast'
 import { useSettingStore } from '@/stores/setting'
-import AppInput from '@/components/app-input/app-input.uvue'
 import Captcha from '@/components/captcha/index.uvue'
 
 const captchaRef = ref()

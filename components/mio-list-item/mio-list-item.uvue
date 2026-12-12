@@ -1,0 +1,199 @@
+<template>
+	<view ref="rowEl" class="mio-list-item" :class="[props.rootClass, {
+		'mio-list-item-with-line': divider,
+		'mio-pressed-none': hover && pressSuppressed
+	}]" :style="resolvedRootStyle"
+		:hover-class="hoverClass"
+		:hover-stay-time="100" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel" @click="onClick">
+		<!-- #ifdef APP-ANDROID -->
+		<view v-if="hover" ref="nativeRippleEl" class="mio-list-item-native-ripple" />
+		<mio-ripple v-if="rippleWaves.length > 0" :waves="rippleWaves" solid />
+		<!-- #endif -->
+		<mio-divider v-if="divider" class="mio-list-item-line" no-margin :hairline="false"
+			:root-style="icon || slots.icon ? iconLineStyle : lineStyle" />
+		<view v-if="icon || slots.icon" class="mio-list-item-icon">
+			<slot name="icon">
+				<mio-icon v-if="(icon ?? '') !== ''" class="mio-list-item-icon-glyph" :name="icon" />
+			</slot>
+		</view>
+		<view class="mio-list-item-title">
+			<slot name="title">
+				<text v-if="(title ?? '') !== ''" class="mio-t-lg mio-c-emphasis">{{ title }}</text>
+			</slot>
+		</view>
+		<view v-if="value || slots.value" class="mio-list-item-value">
+			<slot name="value">
+				<text v-if="(value ?? '') !== ''" class="mio-t-lg mio-c-tertiary">{{ value }}</text>
+			</slot>
+		</view>
+		<view v-if="arrow" class="mio-list-item-arrow">
+			<mio-icon class="mio-list-item-arrow-glyph" name="chevron-right" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	import { MIO_LIST_ICON_GAP, MIO_LIST_PAD_X, MIO_ROW_RIPPLE_COLOR, MIO_ROW_RIPPLE_COLOR_DARK } from '@/utils/mio/tokens'
+	import { useMioTheme } from '@/utils/mio/theme'
+
+	const themeStore = useMioTheme()
+
+	// 第 3 级，Android 使用波纹层，其余平台使用按压类。
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		// 两个根样式属性作用于整行可点击的容器。
+		rootClass?: string
+		rootStyle?: StyleValue
+		// 左侧标题（或用 #title 插槽）
+		title?: string
+		// 右侧值（或用 #value 插槽，如 badge/头像/对勾）
+		value?: string
+		// 左侧图标名，也可用 #icon 插槽自定义。
+		icon?: string
+		// 右侧箭头
+		arrow?: boolean
+		// 按压反馈（按压底色）；不可点的行显式 :hover="false"
+		hover?: boolean
+		// 行顶分隔线；首行或组内单行显式 :divider="false"
+		divider?: boolean
+		// 自定义图标占位较宽时可指定分隔线起点（px）。
+		dividerInset?: number
+	}>(), {
+		hover: true,
+		divider: true
+	})
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	const emit = defineEmits<{
+		// 点击整行时触发，关闭按压反馈不影响点击。
+		(e: 'click'): void
+	}>()
+
+	defineSlots<{
+		icon(): unknown
+		title(): unknown
+		value(): unknown
+	}>()
+	const slots = useSlots()
+	const rowEl = ref<UniElement | null>(null)
+	const nativeRippleEl = ref<UniElement | null>(null)
+	const press = usePressFeedback({
+		blocked: () => !props.hover,
+		hoverClass: () => themeStore.isDark ? 'mio-pressed-row-dark' : 'mio-pressed-row',
+		waveElement: () => rowEl.value,
+		singleTouch: true
+	})
+	const { hoverClass, waves: rippleWaves, suppressed: pressSuppressed,
+		move: onTouchMove, end: onTouchEnd, cancelTouch: onTouchCancel } = press
+
+	const validDividerInset = computed(() => {
+		const inset = props.dividerInset
+		return inset != null && Number.isFinite(inset) && inset >= 0 ? inset : null
+	})
+	const lineStyle = computed(() => ({ left: (validDividerInset.value ?? MIO_LIST_PAD_X) + 'px' }))
+	const iconLineStyle = computed(() => ({ left: (validDividerInset.value ?? (MIO_LIST_PAD_X + 24 + MIO_LIST_ICON_GAP)) + 'px' }))
+
+	// 转发行点击事件。
+	const onClick = () => {
+		emit('click')
+	}
+
+	// 列表行的波纹覆盖整行，跟随主题使用行级按压色。
+	function onTouchStart(event: UniTouchEvent) {
+		press.start(event, () => ({
+			element: nativeRippleEl.value,
+			color: themeStore.isDark ? MIO_ROW_RIPPLE_COLOR_DARK : MIO_ROW_RIPPLE_COLOR,
+			radius: 0
+		}))
+	}
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/press.scss';
+
+	/* #ifdef APP-ANDROID */
+	.mio-list-item-native-ripple {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		pointer-events: none;
+	}
+	/* #endif */
+
+	/* 行根：横向布局垂直居中；行高由上下内距 + 文字行高撑出（不设 height） */
+	.mio-list-item {
+		position: relative;
+		flex-direction: row;
+		align-items: center;
+		padding: var(--mio-list-pad-y) var(--mio-list-pad-x);
+		overflow: visible;
+	}
+
+	/* 带线行上探 1px：本行顶线画进上一行底缘；首行不带线不上探 */
+	.mio-list-item-with-line {
+		margin-top: -1px;
+	}
+
+	/* 行顶分隔线的右端贴行内缘，左端由图标占位决定。 */
+	.mio-list-item-line {
+		position: absolute;
+		top: 0;
+		left: var(--mio-list-pad-x);
+		right: var(--mio-list-pad-x);
+		height: 1px;
+	}
+
+	/* 左侧图标槽 */
+	.mio-list-item-icon {
+		flex-direction: row;
+		align-items: center;
+		margin-right: var(--mio-list-icon-gap);
+		/* 图标占位与单行文字等高。 */
+		height: var(--mio-leading-lg);
+		overflow: visible;
+	}
+
+	.mio-list-item-icon-glyph {
+		font-size: 24px;
+		color: var(--mio-emphasis-color);
+	}
+
+	/* 标题列：占满主轴，超长换行（value 是关键信息不压缩） */
+	.mio-list-item-title {
+		flex: 1;
+		flex-direction: row;
+		align-items: center;
+		/* line-height 双写（view 份）：MP 端靠容器继承，App 端吃 text 份 */
+		line-height: var(--mio-leading-lg);
+	}
+
+	/* 右侧值槽：自然宽贴右 */
+	.mio-list-item-value {
+		flex-direction: row;
+		align-items: center;
+		margin-left: var(--mio-gap-sm);
+		line-height: var(--mio-leading-lg);
+	}
+
+	/* 右侧箭头 */
+	.mio-list-item-arrow {
+		margin-left: var(--mio-gap-sm);
+		flex-direction: row;
+		align-items: center;
+		/* 图标占位与单行文字等高。 */
+		height: var(--mio-leading-lg);
+		overflow: visible;
+	}
+
+	.mio-list-item-arrow-glyph {
+		font-size: 16px;
+		color: var(--mio-tertiary-color);
+	}
+</style>

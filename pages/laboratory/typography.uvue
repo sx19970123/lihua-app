@@ -1,7 +1,7 @@
 <template>
 	<view class="page-padding">
 		<text class="lab-heading">字号 {{ current.size }}px · {{ current.name }}</text>
-		<app-segmented v-model="selected" :options="options" size="small" />
+		<mio-segmented v-model="selected" :options="options" size="small" />
 
 		<view class="lab-sheet">
 			<view class="lab-row lab-caption">
@@ -23,20 +23,19 @@
 </template>
 
 <script setup lang="ts">
-	import AppSegmented from '@/components/app-segmented/index.uvue'
 	import {
-		STD_TEXT_2XS, STD_TEXT_SM, STD_TEXT_BASE, STD_TEXT_LG, STD_TEXT_XL, STD_TEXT_2XL, STD_TEXT_3XL,
-		STD_LEADING_2XS, STD_LEADING_SM, STD_LEADING_BASE, STD_LEADING_LG, STD_LEADING_XL, STD_LEADING_2XL, STD_LEADING_3XL
-	} from '@/utils/tokens-std'
+		MIO_TEXT_2XS, MIO_TEXT_SM, MIO_TEXT_BASE, MIO_TEXT_LG, MIO_TEXT_XL, MIO_TEXT_2XL, MIO_TEXT_3XL,
+		MIO_LEADING_2XS, MIO_LEADING_SM, MIO_LEADING_BASE, MIO_LEADING_LG, MIO_LEADING_XL, MIO_LEADING_2XL, MIO_LEADING_3XL
+	} from '@/utils/mio/tokens'
 
 	const presets = [
-		{ name: '2xs', size: STD_TEXT_2XS, leading: STD_LEADING_2XS },
-		{ name: 'sm', size: STD_TEXT_SM, leading: STD_LEADING_SM },
-		{ name: 'base', size: STD_TEXT_BASE, leading: STD_LEADING_BASE },
-		{ name: 'lg', size: STD_TEXT_LG, leading: STD_LEADING_LG },
-		{ name: 'xl', size: STD_TEXT_XL, leading: STD_LEADING_XL },
-		{ name: '2xl', size: STD_TEXT_2XL, leading: STD_LEADING_2XL },
-		{ name: '3xl', size: STD_TEXT_3XL, leading: STD_LEADING_3XL }
+		{ name: '2xs', size: MIO_TEXT_2XS, leading: MIO_LEADING_2XS },
+		{ name: 'sm', size: MIO_TEXT_SM, leading: MIO_LEADING_SM },
+		{ name: 'base', size: MIO_TEXT_BASE, leading: MIO_LEADING_BASE },
+		{ name: 'lg', size: MIO_TEXT_LG, leading: MIO_LEADING_LG },
+		{ name: 'xl', size: MIO_TEXT_XL, leading: MIO_LEADING_XL },
+		{ name: '2xl', size: MIO_TEXT_2XL, leading: MIO_LEADING_2XL },
+		{ name: '3xl', size: MIO_TEXT_3XL, leading: MIO_LEADING_3XL }
 	]
 	const options = presets.map(p => ({ label: String(p.size), value: p.name }))
 	const selected = ref('sm')
@@ -54,32 +53,32 @@
 
 <style lang="scss" scoped>
 	.lab-heading {
-		font-size: var(--std-text-base);
-		color: var(--std-emphasis-color);
-		margin-bottom: var(--std-gap-sm);
+		font-size: var(--mio-text-base);
+		color: var(--mio-emphasis-color);
+		margin-bottom: var(--mio-gap-sm);
 	}
 	/* 测量区固定使用浅底深字，截图中可按颜色分别定位字形、文本框和参照线。 */
 	.lab-sheet {
-		margin-top: var(--std-gap-md);
-		padding: 0 var(--std-gap-sm);
+		margin-top: var(--mio-gap-md);
+		padding: 0 var(--mio-gap-sm);
 		background-color: #ffffff;
 	}
 	.lab-row {
 		flex-direction: row;
 		align-items: center;
 	}
-	.lab-caption { padding-top: var(--std-gap-sm); }
+	.lab-caption { padding-top: var(--mio-gap-sm); }
 	.lab-ruler {
 		width: 40px;
 		height: 3px;
 		background-color: #304860;
-		margin: 0 var(--std-gap-xs) 0 var(--std-gap-md);
+		margin: 0 var(--mio-gap-xs) 0 var(--mio-gap-md);
 	}
 	.lab-note, .lab-row-label {
 		font-size: 12px;
 		color: #344454;
 	}
-	.lab-legend { margin: var(--std-gap-xs) 0; }
+	.lab-legend { margin: var(--mio-gap-xs) 0; }
 	.lab-sample-row { height: 48px; }
 	.lab-row-label { width: 64px; }
 	.lab-em {
@@ -99,8 +98,8 @@
 		overflow: hidden;
 	}
 	.lab-help {
-		margin-top: var(--std-gap-sm);
-		font-size: var(--std-text-sm);
-		color: var(--std-secondary-color);
+		margin-top: var(--mio-gap-sm);
+		font-size: var(--mio-text-sm);
+		color: var(--mio-secondary-color);
 	}
 </style>

@@ -1,0 +1,100 @@
+<template>
+	<view class="mio-checkbox-group" :class="[props.rootClass, { 'mio-checkbox-group-horizontal': props.direction === 'horizontal' }]"
+		:style="resolvedRootStyle">
+		<slot v-if="slots.custom" name="custom" :value="values" :toggle="toggle"
+			:isSelected="isSelected" :disabled="props.disabled === true" :readonly="props.readonly === true" />
+		<slot v-else />
+	</view>
+</template>
+
+<script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/mio/components/style'
+import type { CheckboxDirection, CheckboxSize } from '@/components/mio-checkbox/types'
+import { CHECKBOX_GROUP_KEY } from '../shared/mio/checkbox-group-context'
+import type { CheckboxGroupContext } from '../shared/mio/checkbox-group-context'
+
+defineOptions({ externalClasses: ['root-class'] })
+
+// checkbox 组容器：provide 上下文，子 mio-checkbox 受控于选中值集合；勾选/取消转为 update:modelValue+change
+const props = defineProps<{
+	// 应用到组容器。
+	rootClass?: string
+	// 组容器内联样式。
+	rootStyle?: StyleValue
+	// 选中值集合（v-model，与子项 value 对应）
+	modelValue?: string[]
+	// 子项尺寸：子项自身传了 size 时以子项为准
+	size?: CheckboxSize
+	// 选项排列方向，默认纵向。
+	direction?: CheckboxDirection
+	// 禁用组内所有选项。
+	disabled?: boolean
+	// 保留正常外观，禁止通过选项改变选中值。
+	readonly?: boolean
+}>()
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+const emit = defineEmits<{
+	// 同步完整选中值集合。
+	(e: 'update:modelValue', value: string[]): void
+	// 用户切换选项后触发。
+	(e: 'change', value: string[]): void
+}>()
+
+defineSlots<{
+	default(): unknown
+	custom(props: {
+		value: string[]
+		toggle: (value: string) => void
+		isSelected: (value: string) => boolean
+		disabled: boolean
+		readonly: boolean
+	}): unknown
+}>()
+
+const slots = useSlots()
+const values = computed(() => props.modelValue ?? [])
+// 同一轮插槽回调可连续切换多项，渲染始终只读取父级确认的值。
+let pending: string[] | null = null
+
+// 判断指定选项当前是否已选。
+function isSelected(value: string): boolean {
+	return values.value.includes(value)
+}
+
+// 组内复选框和自定义选项共用同一个切换入口。
+function toggle(value: string) {
+	if (props.disabled || props.readonly) return
+	const list = pending ?? values.value
+	const next = list.includes(value) ? list.filter(item => item !== value) : list.concat(value)
+	pending = next
+	emit('update:modelValue', next)
+	emit('change', next)
+	nextTick(() => {
+		if (pending === next) pending = null
+	})
+}
+
+provide<CheckboxGroupContext>(CHECKBOX_GROUP_KEY, {
+	includes: isSelected,
+	toggle,
+	isDisabled: () => props.disabled === true,
+	isReadonly: () => props.readonly === true,
+	size: () => props.size ?? 'default',
+	direction: () => props.direction ?? 'vertical'
+})
+</script>
+
+<style>
+.mio-checkbox-group {
+	flex-direction: column;
+	/* 组首边距（与组尾对称） */
+	padding-top: var(--mio-gap-sm);
+}
+
+.mio-checkbox-group-horizontal {
+	flex-direction: row;
+	flex-wrap: wrap;
+}
+</style>

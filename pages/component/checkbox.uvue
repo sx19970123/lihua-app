@@ -3,11 +3,11 @@
 		<demo-header title="复选框 Checkbox" desc="独立复选、组内多选、横竖排与自定义卡片" badge="表单" />
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="交互预览" :extra="playChecked ? '已选中' : '未选中'">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="交互预览" :extra="playChecked ? '已选中' : '未选中'">
 						<view class="demo-stage demo-stage-left">
-							<app-checkbox v-model:checked="playChecked" :size="playSizeTyped" :disabled="playDisabled"
+							<mio-checkbox v-model:checked="playChecked" :size="playSizeTyped" :disabled="playDisabled"
 								:label="playShowLabel ? '已阅读并同意用户协议与隐私政策' : ''"
 								:root-class="useItemRootClass ? 'checkbox-demo-item-bg' : undefined"
 								:root-style="useItemRootStyle ? itemRootStyle : undefined" />
@@ -15,182 +15,175 @@
 
 						<view class="demo-status-bar">
 							<text class="demo-status-text">checked = {{ playChecked }} · size = {{ playSize }}</text>
-							<app-button text="切换选中" size="small" variant="filled" round :disabled="playDisabled"
+							<mio-button text="切换选中" size="small" variant="filled" round :disabled="playDisabled"
 								@click="playChecked = !playChecked" />
 						</view>
 
 						<view class="demo-controls">
 							<view class="demo-prop-group demo-prop-group-first">
 								<text class="demo-prop-label">尺寸（size）</text>
-								<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+								<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
-								<app-space wrap gap="md">
-									<app-space-item><app-checkbox v-model:checked="playShowLabel" label="显示文案（label）" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playDisabled" label="禁用（disabled）" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item><mio-checkbox v-model:checked="playShowLabel" label="显示文案（label）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playDisabled" label="禁用（disabled）" /></mio-space-item>
+								</mio-space>
 							</view>
 							<view class="demo-prop-group">
-								<app-space wrap gap="md">
-									<app-space-item><app-checkbox v-model:checked="useItemRootClass" label="底色（root-class）" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="useItemRootStyle" label="描边（root-style）" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item><mio-checkbox v-model:checked="useItemRootClass" label="底色（root-class）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="useItemRootStyle" label="描边（root-style）" /></mio-space-item>
+								</mio-space>
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="尺寸三档对照">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="尺寸三档对照">
 						<text class="demo-prop-label">带文字标签</text>
 						<view class="demo-mt-sm">
-							<app-space gap="xl" align="center" wrap>
-								<app-space-item><app-checkbox v-model:checked="sizeSmall" size="small" label="小号 small" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="sizeDefault" label="默认 default" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="sizeLarge" size="large" label="大号 large" /></app-space-item>
-							</app-space>
+							<mio-space gap="xl" align="center" wrap>
+								<mio-space-item><mio-checkbox v-model:checked="sizeSmall" size="small" label="小号 small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="sizeDefault" label="默认 default" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="sizeLarge" size="large" label="大号 large" /></mio-space-item>
+							</mio-space>
 						</view>
 
 						<text class="demo-prop-label demo-mt-lg">纯方块（无文字）</text>
 						<view class="demo-mt-sm">
-							<app-space gap="xl" align="center">
-								<app-space-item><app-checkbox v-model:checked="bareSmall" size="small" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="bareDefault" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="bareLarge" size="large" /></app-space-item>
-							</app-space>
+							<mio-space gap="xl" align="center">
+								<mio-space-item><mio-checkbox v-model:checked="bareSmall" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="bareDefault" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="bareLarge" size="large" /></mio-space-item>
+							</mio-space>
 						</view>
 
 						<view class="demo-status-bar">
 							<text class="demo-status-text">带文案：{{ sizeText }} · 无文案：{{ bareText }}</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="状态对照">
-						<app-space direction="vertical" gap="md">
-							<app-space-item><app-checkbox v-model:checked="single" label="独立受控（点击切换）" /></app-space-item>
-							<app-space-item><app-checkbox v-model:checked="disabledOn" label="禁用 · 选中态" disabled /></app-space-item>
-							<app-space-item><app-checkbox v-model:checked="disabledOff" label="禁用 · 未选中态" disabled /></app-space-item>
-						</app-space>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="复选组交互预览" :extra="groupValues.length + ' 项已选'">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="状态对照">
+						<mio-space direction="vertical" gap="md">
+							<mio-space-item><mio-checkbox v-model:checked="single" label="独立受控（点击切换）" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="disabledOn" label="禁用 · 选中态" disabled /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="disabledOff" label="禁用 · 未选中态" disabled /></mio-space-item>
+						</mio-space>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="复选组交互预览" :extra="groupValues.length + ' 项已选'">
 						<view class="demo-prop-group demo-prop-group-first">
 							<text class="demo-prop-label">组级尺寸（size）</text>
-							<app-segmented v-model="groupSize" :options="sizeOptions" size="small" />
+							<mio-segmented v-model="groupSize" :options="sizeOptions" size="small" />
 						</view>
 						<view class="demo-prop-group">
-							<app-checkbox v-model:checked="horizontal" label="横向排列（默认纵排）" />
+							<mio-checkbox v-model:checked="horizontal" label="横向排列（默认纵排）" />
 						</view>
 						<view class="demo-prop-group">
-							<app-checkbox v-model:checked="groupDisabled" label="禁用整组" />
+							<mio-checkbox v-model:checked="groupDisabled" label="禁用整组" />
 						</view>
 						<view class="demo-prop-group">
-							<app-checkbox v-model:checked="groupReadonly" label="整组只读" />
+							<mio-checkbox v-model:checked="groupReadonly" label="整组只读" />
 						</view>
 
 						<view class="demo-mt-md">
-							<app-checkbox-group v-model="groupValues" :size="groupSizeTyped"
+							<mio-checkbox-group v-model="groupValues" :size="groupSizeTyped"
 								:direction="horizontal ? 'horizontal' : 'vertical'" :disabled="groupDisabled" :readonly="groupReadonly"
 								:root-class="useRootClass ? 'checkbox-demo-group-bg' : undefined"
 								:root-style="useRootStyle ? groupRootStyle : undefined">
-								<app-checkbox value="react" label="Vue / uni-app x" />
-								<app-checkbox value="ios" label="iOS 原生玻璃" />
-								<app-checkbox value="android" label="Android 蒸汽引擎" />
-								<app-checkbox value="locked" label="不可变更项（disabled）" disabled />
-							</app-checkbox-group>
+								<mio-checkbox value="react" label="Vue / uni-app x" />
+								<mio-checkbox value="ios" label="iOS 原生玻璃" />
+								<mio-checkbox value="android" label="Android 蒸汽引擎" />
+								<mio-checkbox value="locked" label="不可变更项（disabled）" disabled />
+							</mio-checkbox-group>
 						</view>
 
 						<view class="demo-prop-group">
 							<text class="demo-prop-label">组容器样式</text>
-							<app-space wrap gap="md">
-								<app-space-item>
-									<app-checkbox v-model:checked="useRootClass" label="底色（root-class）" />
-								</app-space-item>
-								<app-space-item>
-									<app-checkbox v-model:checked="useRootStyle" label="描边（root-style）" />
-								</app-space-item>
-							</app-space>
+							<mio-space wrap gap="md">
+								<mio-space-item>
+									<mio-checkbox v-model:checked="useRootClass" label="底色（root-class）" />
+								</mio-space-item>
+								<mio-space-item>
+									<mio-checkbox v-model:checked="useRootStyle" label="描边（root-style）" />
+								</mio-space-item>
+							</mio-space>
 						</view>
 						<view class="demo-btn-row demo-mt-md">
 							<view class="demo-btn-cell">
-								<app-button text="全选可用项" size="small" variant="filled" block @click="selectAll" />
+								<mio-button text="全选可用项" size="small" variant="filled" block @click="selectAll" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="反选" size="small" type="default" block @click="invertSelect" />
+								<mio-button text="反选" size="small" type="default" block @click="invertSelect" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="清空" size="small" type="default" block @click="groupValues = []" />
+								<mio-button text="清空" size="small" type="default" block @click="groupValues = []" />
 							</view>
 						</view>
 
 						<view class="demo-status-bar">
 							<text class="demo-status-text">selected = {{ groupValuesText }}</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="只读复选组">
-						<app-checkbox-group :model-value="readonlyValues" readonly>
-							<app-checkbox value="app" label="应用通知" />
-							<app-checkbox value="sms" label="短信通知" />
-						</app-checkbox-group>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="只读复选组">
+						<mio-checkbox-group :model-value="readonlyValues" readonly>
+							<mio-checkbox value="app" label="应用通知" />
+							<mio-checkbox value="sms" label="短信通知" />
+						</mio-checkbox-group>
 						<view class="demo-status-bar">
 							<text class="demo-status-text">点击选项时，选中状态保持不变。</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="组级尺寸继承与子项覆写">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="组级尺寸继承与子项覆写">
 						<text class="demo-prop-label">组级 size="small"（子项全部继承小号）</text>
-						<app-checkbox-group v-model="smallValues" size="small">
-							<app-checkbox value="a" label="小号选项 A" />
-							<app-checkbox value="b" label="小号选项 B" />
-						</app-checkbox-group>
+						<mio-checkbox-group v-model="smallValues" size="small">
+							<mio-checkbox value="a" label="小号选项 A" />
+							<mio-checkbox value="b" label="小号选项 B" />
+						</mio-checkbox-group>
 
 						<text class="demo-prop-label demo-mt-lg">组级 size="large"（子项自传 small 优先）</text>
-						<app-checkbox-group v-model="largeValues" size="large">
-							<app-checkbox value="a" label="继承大号 A" />
-							<app-checkbox value="b" label="子项覆写为 small" size="small" />
-						</app-checkbox-group>
+						<mio-checkbox-group v-model="largeValues" size="large">
+							<mio-checkbox value="a" label="继承大号 A" />
+							<mio-checkbox value="b" label="子项覆写为 small" size="small" />
+						</mio-checkbox-group>
 
 						<view class="demo-status-bar">
 							<text class="demo-status-text">small = {{ smallText }} · large = {{ largeText }}</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="自定义样式 · 卡片多选" :extra="notifications.length + ' 项已选'">
-						<app-checkbox-group v-model="notifications">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="自定义样式 · 卡片多选" :extra="notifications.length + ' 项已选'">
+						<mio-checkbox-group v-model="notifications">
 							<template #custom="{ isSelected, toggle }">
-								<app-space direction="vertical" align="stretch" gap="sm">
-									<app-space-item v-for="option in notificationOptions" :key="option.value">
-										<app-card
+								<mio-space direction="vertical" align="stretch" gap="sm">
+									<mio-space-item v-for="option in notificationOptions" :key="option.value">
+										<mio-card
 											selectable :selected="isSelected(option.value)"
 											hover @click="toggle(option.value)">
-											<text class="app-t-base app-c-emphasis">{{ option.label }}</text>
-											<text class="app-t-sm app-c-secondary">{{ option.description }}</text>
-										</app-card>
-									</app-space-item>
-								</app-space>
+											<text class="mio-t-base mio-c-emphasis">{{ option.label }}</text>
+											<text class="mio-t-sm mio-c-secondary">{{ option.description }}</text>
+										</mio-card>
+									</mio-space-item>
+								</mio-space>
 							</template>
-						</app-checkbox-group>
-					</app-card>
-				</app-space-item>
-			</app-space>
+						</mio-checkbox-group>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckboxGroup from '@/components/app-checkbox-group/app-checkbox-group.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import type { CheckboxSize } from '@/components/app-checkbox/types'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
+	import type { CheckboxSize } from '@/components/mio-checkbox/types'
 	import DemoHeader from './demo-header.uvue'
 
 	const playChecked = ref<boolean>(true)
@@ -211,13 +204,13 @@
 	const useRootStyle = ref(false)
 	const useItemRootClass = ref(true)
 	const useItemRootStyle = ref(true)
-	const itemRootStyle = { borderWidth: '1px', borderStyle: 'solid', borderColor: 'var(--std-primary)' }
+	const itemRootStyle = { borderWidth: '1px', borderStyle: 'solid', borderColor: 'var(--mio-primary)' }
 	const groupRootStyle = {
 		borderWidth: '1px',
 		borderStyle: 'solid',
-		borderColor: 'var(--std-fourth-color)',
-		paddingLeft: 'var(--std-gap-md)',
-		paddingRight: 'var(--std-gap-md)'
+		borderColor: 'var(--mio-fourth-color)',
+		paddingLeft: 'var(--mio-gap-md)',
+		paddingRight: 'var(--mio-gap-md)'
 	}
 	const groupDisabled = ref(false)
 	const groupReadonly = ref(false)
@@ -272,10 +265,10 @@
 	@import './demo-common.scss';
 
 	.checkbox-demo-group-bg {
-		background-color: var(--std-secondary-bg);
+		background-color: var(--mio-secondary-bg);
 	}
 
 	.checkbox-demo-item-bg {
-		background-color: var(--std-emphasis-bg);
+		background-color: var(--mio-emphasis-bg);
 	}
 </style>

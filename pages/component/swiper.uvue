@@ -1,0 +1,85 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="轮播翻页 Swiper" desc="左右滑动翻月，也可以用按钮跳到年初或年末。" />
+
+		<view class="demo-section">
+			<mio-card>
+				<mio-swiper v-model="month" :min="1" :max="12" :height="144" :swipeable="swipeable"
+					:root-class="outline ? 'swiper-demo-outline' : undefined"
+					:root-style="narrow ? narrowStyle : undefined">
+					<template #default="{ index }">
+						<view class="swiper-demo-page">
+							<text class="mio-t-sm mio-c-secondary">{{ seasons[index - 1] }}</text>
+							<text class="mio-t-3xl mio-c-emphasis mio-w-bold demo-mt-sm">{{ index }} 月</text>
+						</view>
+					</template>
+				</mio-swiper>
+
+				<view class="demo-btn-row demo-mt-md">
+					<view class="demo-btn-cell">
+						<mio-button text="上个月" type="secondary" size="small" block :disabled="month === 1" @click="month--" />
+					</view>
+					<view class="swiper-demo-count">
+						<text class="mio-t-sm mio-c-secondary">{{ month }} / 12</text>
+					</view>
+					<view class="demo-btn-cell">
+						<mio-button text="下个月" type="secondary" size="small" block :disabled="month === 12" @click="month++" />
+					</view>
+				</view>
+				<view class="demo-btn-row demo-mt-sm">
+					<view class="demo-btn-cell">
+						<mio-button text="跳到 1 月" type="text" size="small" block :disabled="month === 1" @click="month = 1" />
+					</view>
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<mio-button text="跳到 12 月" type="text" size="small" block :disabled="month === 12" @click="month = 12" />
+					</view>
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="翻页设置">
+				<mio-space direction="vertical" align="stretch" gap="md">
+					<mio-space-item><mio-checkbox v-model:checked="swipeable" label="允许左右滑动" /></mio-space-item>
+					<mio-space-item><mio-checkbox v-model:checked="outline" label="窗口描边（root-class）" /></mio-space-item>
+					<mio-space-item><mio-checkbox v-model:checked="narrow" label="窗口宽度 80%（root-style）" /></mio-space-item>
+				</mio-space>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import DemoHeader from './demo-header.uvue'
+
+	const month = ref(6)
+	const seasons = ['冬季', '冬季', '春季', '春季', '春季', '夏季', '夏季', '夏季', '秋季', '秋季', '秋季', '冬季']
+	const swipeable = ref(true)
+	const outline = ref(false)
+	const narrow = ref(false)
+	const narrowStyle = { width: '80%', alignSelf: 'center' }
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import '@/styles/mio/typography.scss';
+	@import './demo-common.scss';
+
+	.swiper-demo-page {
+		height: 100%;
+		align-items: center;
+		justify-content: center;
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius-md);
+	}
+
+	.swiper-demo-count {
+		width: 80px;
+		align-items: center;
+	}
+
+	.swiper-demo-outline {
+		border: 1px solid var(--mio-primary);
+		border-radius: var(--mio-radius-md);
+	}
+</style>

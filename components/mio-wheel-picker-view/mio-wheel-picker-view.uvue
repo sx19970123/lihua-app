@@ -1,0 +1,204 @@
+<template>
+	<view class="mio-wheel-picker-view" :class="props.rootClass" :style="[viewportStyle, resolvedRootStyle]">
+		<!-- #ifdef APP-IOS || APP-ANDROID -->
+		<view v-for="column in columnCount" :key="column" class="mio-wheel-picker-view-column"
+			:class="dimmedColumns.includes(column - 1) ? 'mio-wheel-column-replacing' : 'mio-wheel-column-visible'">
+		<!-- #endif -->
+		<!-- #ifndef APP-IOS || APP-ANDROID -->
+		<view v-for="column in columnCount" :key="column" class="mio-wheel-picker-view-column">
+		<!-- #endif -->
+			<!-- @mio:omit :use-native -->
+			<mio-wheel-picker v-if="columns[column - 1]?.status === 'ready'"
+				:options="columns[column - 1].options" :model-value="columns[column - 1].value"
+				:item-size="extent" :visible-count="rows" :haptics="haptics" :use-native="props.useNative"
+				@update:model-value="select(column - 1, $event)" />
+			<view v-else-if="columns[column - 1]?.status === 'loading'" class="mio-wheel-picker-view-placeholder">
+				<slot name="loading" :column-index="column - 1">
+					<mio-loading :size="16" />
+					<text class="mio-t-sm mio-c-secondary">正在加载</text>
+				</slot>
+			</view>
+			<view v-else-if="columns[column - 1]?.status === 'error'" class="mio-wheel-picker-view-placeholder" @tap="retry(column - 1)">
+				<text class="mio-t-sm mio-c-secondary">加载失败，点击重试</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { wheelRows } from '@/components/shared/mio/wheel/size'
+	import { validWheelOptions } from '@/components/shared/mio/wheel/selection'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import type { WheelValue } from '@/components/mio-wheel-picker/types'
+	import type { WheelPickerLoadChildren, WheelPickerNode } from './types'
+
+	type Column = { status: 'ready' | 'loading' | 'error'; options: WheelPickerNode[]; value?: WheelValue }
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		/** 应用到包住所有列的容器。行高和可见行数由专用属性设置。 */
+		rootClass?: string
+		rootStyle?: StyleValue
+		/** 从左到右的选中值。 */
+		modelValue?: WheelValue[]
+		/** 第一列选项及已知的下级数据。 */
+		options: WheelPickerNode[]
+		/** 固定等宽列数，也是联动深度。 */
+		columnCount: number
+		// @mio:standard
+		/** 各列共用的 iOS 系统滚轮开关，默认关闭。切换时保留联动数据。 */
+		useNative?: boolean
+		// @mio:end
+		/** 仅在当前节点未声明 children 且不是叶子时加载下一列。 */
+		loadChildren?: WheelPickerLoadChildren
+		/** 所有列共用的行高，单位为 px。 */
+		itemSize?: number
+		/** 可见行数。 */
+		visibleCount?: number
+		/** 控制普通滚轮的触感。 */
+		haptics?: boolean
+	}>(), { itemSize: 44, visibleCount: 5, haptics: true })
+
+	const emit = defineEmits<{
+		/** 路径改变后同步有效选项，加载失败时保留已选前缀。 */
+		(e: 'update:modelValue', path: WheelValue[]): void
+	}>()
+
+	const columnCount = computed(() => Number.isFinite(props.columnCount) ? Math.max(1, Math.floor(props.columnCount)) : 1)
+	const extent = computed(() => Number.isFinite(props.itemSize) ? Math.max(24, props.itemSize) : 44)
+	const rows = computed(() => wheelRows(props.visibleCount))
+	const viewportStyle = computed(() => 'height:' + extent.value * rows.value + 'px;')
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const columns = shallowRef<Column[]>([])
+	let revision = 0
+
+	// #ifdef APP-IOS || APP-ANDROID
+	const dimmedColumns = ref<number[]>([])
+
+	// 列容器始终留在原位。上级改值或异步结果到达时，只让新出现的下级内容淡入。
+	watch(columns, (next, previous, onCleanup) => {
+		if (previous.length === 0) return
+		let parentChanged = false
+		const changed: number[] = []
+		next.forEach((column, index) => {
+			const old = previous[index]
+			if (index > 0 && column.status === 'ready' &&
+				(parentChanged || old?.status === 'loading' || dimmedColumns.value.includes(index))) {
+				changed.push(index)
+			}
+			if (column.value !== old?.value) parentChanged = true
+		})
+		dimmedColumns.value = changed
+		if (!changed.length) return
+		const timer = setTimeout(() => { dimmedColumns.value = [] }, 32)
+		onCleanup(() => clearTimeout(timer))
+	})
+	// #endif
+
+	/** 取已就绪列的选中路径。 */
+	function selectedPath(columns: Column[]): WheelValue[] {
+		const path: WheelValue[] = []
+		for (const column of columns) {
+			if (column.status === 'ready' && column.value != null) path.push(column.value)
+		}
+		return path
+	}
+
+	/** 比较路径长度及每一级的业务值。 */
+	function samePath(a: WheelValue[], b: WheelValue[]): boolean {
+		return a.length === b.length && a.every((value, index) => value === b[index])
+	}
+
+	/** 从起始列向右构建选中路径，只接收最近一轮加载结果。 */
+	async function rebuild(start: number, preferred: WheelValue[]) {
+		const request = ++revision
+		const next = columns.value.slice(0, start)
+		const path = selectedPath(next)
+
+		for (let index = start; index < columnCount.value; index++) {
+			let options = props.options
+			if (index > 0) {
+				const parent = next[index - 1]
+				const node = parent.options.find(item => item.value === parent.value)
+				if (node == null || node.isLeaf === true) break
+				if (node.children != null) options = node.children
+				else {
+					const load = props.loadChildren
+					if (load == null) break
+					columns.value = [...next, { status: 'loading', options: [] }]
+					try {
+						options = await load(node, path.slice())
+					} catch {
+						if (request !== revision) return
+						columns.value = [...next, { status: 'error', options: [] }]
+						if (!samePath(path, props.modelValue ?? [])) emit('update:modelValue', path)
+						return
+					}
+					if (request !== revision) return
+				}
+			}
+			options = validWheelOptions(options)
+			const choice = options.find(item => !item.disabled && item.value === preferred[index]) ?? options.find(item => !item.disabled)
+			if (choice == null) {
+				if (options.length > 0) next.push({ status: 'ready', options })
+				break
+			}
+			path.push(choice.value)
+			next.push({ status: 'ready', options, value: choice.value })
+		}
+
+		columns.value = next.slice()
+		if (!samePath(path, props.modelValue ?? [])) emit('update:modelValue', path)
+	}
+
+	/** 保留当前列左侧的已选路径，仅刷新子列。 */
+	function select(index: number, value: WheelValue) {
+		const column = columns.value[index]
+		if (column?.status !== 'ready' || column.value === value || !column.options.some(item => !item.disabled && item.value === value)) return
+		const preferred = (props.modelValue ?? []).slice()
+		preferred[index] = value
+		columns.value = [...columns.value.slice(0, index), { ...column, value }]
+		rebuild(index + 1, preferred)
+	}
+
+	/** 从加载失败的列继续。 */
+	function retry(index: number) {
+		if (columns.value[index]?.status !== 'error') return
+		rebuild(index, props.modelValue ?? [])
+	}
+
+	// 先标记数据源变化，再与同一轮的值变更合并，避免重复加载子列。
+	const sourceRevision = ref(0)
+	watch(() => [props.options, columnCount.value, props.loadChildren], () => { sourceRevision.value++ }, { deep: true })
+	watch([sourceRevision, () => props.modelValue], ([source, value], [previous]) => {
+		const preferred = value ?? []
+		// 失败后父组件回写已选前缀，保留错误行供用户重试。
+		if (source !== previous || columns.value.some(column => column.status === 'loading')
+			|| !samePath(selectedPath(columns.value), preferred)) rebuild(0, preferred.slice())
+	}, { deep: true, immediate: true, flush: 'post' })
+	onBeforeUnmount(() => { revision++ })
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+
+	.mio-wheel-picker-view { flex-direction: row; }
+	.mio-wheel-picker-view-column { flex: 1; min-width: 0; }
+	/* #ifdef APP-IOS || APP-ANDROID */
+	.mio-wheel-column-replacing { opacity: 0.45; }
+	.mio-wheel-column-visible {
+		opacity: 1;
+		transition-property: opacity;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+	}
+	/* #endif */
+	.mio-wheel-picker-view-placeholder {
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		gap: var(--mio-gap-sm);
+	}
+</style>

@@ -1,0 +1,188 @@
+<template>
+	<view class="mio-checkbox" :class="[props.rootClass, {
+		'mio-checkbox-pressed': pressed && !interactionBlocked,
+		'mio-checkbox-grouped': groupCtx != null,
+		'mio-checkbox-horizontal': horizontal
+	}]" :style="resolvedRootStyle"
+		@click.stop="onClick" @touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch">
+		<slot name="icon" :checked="isChecked" :disabled="isDisabled" :readonly="isReadonly" :size="curSize">
+			<view class="mio-checkbox-box" :class="{
+				'mio-checkbox-box-sm': curSize === 'small',
+				'mio-checkbox-box-lg': curSize === 'large',
+				'mio-checkbox-box-checked': isChecked,
+				'mio-checkbox-box-disabled': isDisabled,
+				'mio-checkbox-box-checked-disabled': isChecked && isDisabled
+			}">
+				<mio-icon v-if="isChecked" class="mio-checkbox-check" :size="checkSize" name="check" />
+			</view>
+		</slot>
+		<slot>
+			<text v-if="label" class="mio-checkbox-label" :class="{
+				'mio-checkbox-label-sm': curSize === 'small',
+				'mio-checkbox-label-lg': curSize === 'large',
+				'mio-checkbox-label-disabled': isDisabled
+			}">{{ label }}</text>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { CHECKBOX_GROUP_KEY } from '@/components/shared/mio/checkbox-group-context'
+import type { CheckboxGroupContext } from '@/components/shared/mio/checkbox-group-context'
+import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+import type { CheckboxSize } from './types'
+
+defineOptions({ externalClasses: ['root-class'] })
+
+const props = defineProps<{
+	// 应用到包含图标和标签的选项容器。
+	rootClass?: string
+	// 应用到选项容器的内联样式。
+	rootStyle?: StyleValue
+	// 勾选状态（独立模式 v-model:checked；group 模式下受控于值集合可不传）
+	checked?: boolean
+	// 文字标签。
+	label?: string
+	// group 模式下的选中标识
+	value?: string
+	// 尺寸：small/default/large（组内未传时沿用 mio-checkbox-group 的 size）
+	size?: CheckboxSize
+	// 禁止点击切换选中状态。
+	disabled?: boolean
+}>()
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+const emit = defineEmits<{
+	// 同步独立复选框的勾选状态。
+	(e: 'update:checked', value: boolean): void
+	// 用户切换独立复选框时触发。
+	(e: 'change', value: boolean): void
+}>()
+
+defineSlots<{
+	default(): unknown
+	icon(props: { checked: boolean, disabled: boolean, readonly: boolean, size: CheckboxSize }): unknown
+}>()
+
+const groupCtx = inject<CheckboxGroupContext | null>(CHECKBOX_GROUP_KEY, null)
+
+const isDisabled = computed(() => props.disabled === true || groupCtx?.isDisabled() === true)
+const isReadonly = computed(() => groupCtx?.isReadonly() === true)
+const interactionBlocked = computed(() => isDisabled.value || isReadonly.value)
+const horizontal = computed(() => groupCtx?.direction() === 'horizontal')
+const { pressed, start: startPress, move: movePress, end: endPress, cancelTouch } =
+	usePressFeedback({ blocked: () => interactionBlocked.value })
+
+// 生效档位：自身 size 优先，组内未传时沿用组
+const curSize = computed(() : CheckboxSize => props.size ?? groupCtx?.size() ?? 'default')
+
+// 勾标尺寸跟随实际生效的方框档位。
+const checkSize = computed(() => curSize.value === 'small' ? 11 : curSize.value === 'large' ? 17 : 14)
+
+// group 模式选中态随集合响应，独立模式随 prop
+const isChecked = computed(() => {
+	if (groupCtx) {
+		return props.value != null && groupCtx.includes(props.value)
+	}
+	return props.checked === true
+})
+
+// 组内由上层更新选中值集合，独立使用时同步布尔值。
+function onClick() {
+	if (interactionBlocked.value) {
+		return
+	}
+	if (groupCtx) {
+		if (props.value != null) groupCtx.toggle(props.value)
+		return
+	}
+	const next = !props.checked
+	emit('update:checked', next)
+	emit('change', next)
+}
+</script>
+
+<style lang="scss">
+.mio-checkbox {
+	flex-direction: row;
+	align-items: center;
+	/* 触区：内距撑大热区，外距同值负向抵消使占位等于视觉尺寸（伸出祖先盒子的部分接收不到触摸） */
+	padding: 6px;
+	margin: -6px;
+}
+
+.mio-checkbox-pressed {
+	opacity: var(--mio-active-opacity);
+}
+
+/* group 模式纵向行距（ucss 无 gap，由子项自带）= 触区内距 + 下外距，改其一须同步另一个 */
+.mio-checkbox-grouped {
+	margin-bottom: 2px;
+}
+
+.mio-checkbox-horizontal {
+	margin-right: var(--mio-gap-sm);
+}
+
+/* size 三档：方块、勾标、圆角是本组件专用尺寸，取值写在组件内 */
+.mio-checkbox-box {
+	width: 20px;
+	height: 20px;
+	border: 1px solid var(--mio-fourth-color);
+	border-radius: 3px;
+	justify-content: center;
+	align-items: center;
+}
+
+.mio-checkbox-box-sm {
+	width: 16px;
+	height: 16px;
+}
+
+.mio-checkbox-box-lg {
+	width: 24px;
+	height: 24px;
+	border-radius: 4px;
+}
+
+.mio-checkbox-box-checked {
+	/* 选中态 */
+	border-color: transparent;
+	background-color: var(--mio-primary);
+}
+
+.mio-checkbox-box-disabled {
+	border-color: var(--mio-disabled-border-color);
+}
+
+.mio-checkbox-box-checked-disabled {
+	background-color: var(--mio-disabled-color);
+}
+
+.mio-checkbox-check {
+	color: var(--mio-on-color);
+}
+
+.mio-checkbox-label {
+	margin-left: var(--mio-gap-sm);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
+	color: var(--mio-emphasis-color);
+}
+
+.mio-checkbox-label-sm {
+	font-size: var(--mio-text-sm);
+	line-height: var(--mio-leading-sm);
+}
+
+.mio-checkbox-label-lg {
+	font-size: var(--mio-text-lg);
+	line-height: var(--mio-leading-lg);
+}
+
+.mio-checkbox-label-disabled {
+	color: var(--mio-disabled-color);
+}
+</style>

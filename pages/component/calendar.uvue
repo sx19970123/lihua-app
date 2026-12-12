@@ -1,0 +1,296 @@
+<template>
+	<view class="page-padding demo-page">
+		<view class="demo-mt-sm">
+			<mio-segmented v-model="view" :options="views" />
+		</view>
+
+		<view class="demo-section">
+			<mio-card>
+				<mio-datetime-picker v-if="showPicker" :key="pickerMode" v-model="pickerModel" :mode="pickerMode"
+					:date-format="dateFormat" :time-format="timeFormat" :value-format="valueFormat"
+					:precision="precision" :shape="shape" :size="size" :color="demoColor" :week-starts-on="weekStart"
+					:disabled-dates="blockDates ? pickerDisabled : undefined" :swipeable="swipeable"
+					:show-action="showAction" :root-class="rootClass" :root-style="rootStyle">
+					<template #action-panel="{ select, clear }">
+						<view class="calendar-demo-presets">
+							<view v-for="preset in presets" :key="preset.label" class="calendar-demo-preset">
+								<mio-button block type="secondary" :text="preset.label" @click="select(preset.value)" />
+							</view>
+							<mio-button block type="text" text="清空选择" @click="clear()" />
+						</view>
+					</template>
+				</mio-datetime-picker>
+
+				<mio-calendar v-else-if="view === 'memo' && memoMode === 'single'" v-model="day" v-model:visible-month="month"
+					min="2025-09-10" max="2025-12-20" :disabled-dates="disabledDays" :marks="dayMarks"
+					:shape="shape" :size="size" :color="demoColor" :week-starts-on="weekStart" :swipeable="swipeable"
+					:root-class="rootClass" :root-style="rootStyle" :show-action="showAction" @action="clearMemo">
+					<template #action="icon">
+						<mio-icon name="mio:close" :size="icon.size" :color="icon.color" />
+					</template>
+				</mio-calendar>
+
+				<mio-calendar v-else-if="view === 'memo' && memoMode === 'multiple'" v-model="days" v-model:visible-month="month"
+					mode="multiple" min="2025-09-10" max="2025-12-20" :disabled-dates="disabledDays"
+					:shape="shape" :size="size" :color="demoColor" :week-starts-on="weekStart" :swipeable="swipeable"
+					:root-class="rootClass" :root-style="rootStyle" :show-action="showAction" @action="clearMemo">
+					<template #action="icon">
+						<mio-icon name="mio:close" :size="icon.size" :color="icon.color" />
+					</template>
+					<template #day="{ cell }">
+						<view class="calendar-demo-cell">
+							<text class="calendar-demo-label mio-t-sm" :style="{ color: cell.color }">{{ cell.label }}</text>
+							<text v-if="notes[cell.value]" class="mio-t-2xs" :style="{ color: cell.color }">{{ notes[cell.value] }}</text>
+						</view>
+					</template>
+				</mio-calendar>
+
+				<mio-calendar v-else-if="view === 'memo'" v-model="selectedMonth" precision="month"
+					min="2024-05" max="2026-10" :disabled-dates="disabledMonths" :shape="shape" :size="size" :color="demoColor"
+					:swipeable="swipeable" :root-class="rootClass" :root-style="rootStyle" :show-action="showAction" @action="clearMemo">
+					<template #action="icon">
+						<mio-icon name="mio:close" :size="icon.size" :color="icon.color" />
+					</template>
+					<template #month="{ cell }">
+						<view class="calendar-demo-cell">
+							<text class="calendar-demo-label" :class="size === 'small' ? 'mio-t-sm' : 'mio-t-base'" :style="{ color: cell.color }">{{ cell.label }}</text>
+							<text v-if="cell.value === '2025-10'" class="mio-t-2xs" :style="{ color: cell.color }">秋游</text>
+						</view>
+					</template>
+				</mio-calendar>
+
+				<mio-time-picker v-else v-model="time" min="08:30:00" max="17:45:30" :size="size"
+					:root-class="rootClass" :root-style="rootStyle" />
+			</mio-card>
+
+			<text v-if="showPicker" class="demo-hint">{{ pickerHint }}</text>
+			<text v-else-if="view === 'memo'" class="demo-hint">已选 {{ selectionLabel }}</text>
+			<text v-else class="demo-hint">已选 {{ time }}，可选时间为 08:30:00 至 17:45:30。</text>
+			<text v-if="showPicker && customFormat" class="demo-hint">绑定值 {{ bindingLabel || '空' }}</text>
+			<text v-if="showAction && view !== 'time'" class="demo-hint">{{ showPicker ? '点右上角打开快捷选择。' : '点右上角清空选中项，保留备忘标记。' }}</text>
+		</view>
+
+		<view class="demo-section">
+			<mio-card>
+				<view v-if="showPicker" class="calendar-demo-group">
+					<text class="demo-prop-label">选择精度</text>
+					<mio-segmented v-model="precision" :options="precisions" />
+				</view>
+				<view v-else-if="view === 'memo'" class="calendar-demo-group">
+					<text class="demo-prop-label">备忘日历</text>
+					<mio-segmented v-model="memoMode" :options="memoModes" />
+					<text v-if="memoMode === 'single'" class="demo-hint">再点已选日期可取消选择，备忘标记会保留。10 月 12 日、19 日不可选。</text>
+					<text v-else-if="memoMode === 'multiple'" class="demo-hint">日期插槽展示当天的安排，再点一次即可取消选中。</text>
+					<text v-else class="demo-hint">再点已选月份可取消选择。2025 年 7 月不可选。</text>
+				</view>
+
+				<view v-if="view !== 'time'" class="calendar-demo-group">
+					<text class="demo-prop-label">主题色</text>
+					<mio-segmented v-model="tone" :options="tones" />
+				</view>
+				<text class="demo-prop-label">尺寸</text>
+				<mio-segmented v-model="size" :options="sizes" />
+				<view class="demo-prop-group">
+					<mio-space wrap gap="md">
+						<mio-space-item v-if="view !== 'time'"><mio-checkbox v-model:checked="showAction" label="右上角操作" /></mio-space-item>
+						<mio-space-item v-if="showPicker"><mio-checkbox v-model:checked="customFormat" label="自定义格式" /></mio-space-item>
+						<mio-space-item v-if="showPicker"><mio-checkbox v-model:checked="blockDates" :label="disabledLabel" /></mio-space-item>
+						<mio-space-item v-if="view !== 'time'"><mio-checkbox v-model:checked="rounded" label="圆角矩形" /></mio-space-item>
+						<mio-space-item v-if="view !== 'time'"><mio-checkbox v-model:checked="swipeable" label="左右滑动" /></mio-space-item>
+						<mio-space-item v-if="showWeek"><mio-checkbox v-model:checked="monday" label="周一开头" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="outline" label="外壳描边（root-class）" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="dim" label="降低不透明度（root-style）" /></mio-space-item>
+					</mio-space>
+				</view>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onLoad } from '@dcloudio/uni-app'
+	import { createValueFormat } from '@/utils/mio/datetime-format'
+	import { daysInMonth, localToday } from '@/utils/mio/date'
+	import type { MioCalendarSize } from '@/components/mio-calendar/types'
+	import type { MioDatetimePrecision, MioDatetimeValue } from '@/components/mio-datetime-picker/types'
+
+	const views = [
+		{ label: '日期范围', value: 'range' }, { label: '单个日期', value: 'single' },
+		{ label: '备忘日历', value: 'memo' }, { label: '时间', value: 'time' }
+	]
+	const view = ref('range')
+	onLoad(query => {
+		if (query?.view === 'single' || query?.view === 'memo' || query?.view === 'time') view.value = query.view
+	})
+	const showPicker = computed(() => view.value === 'range' || view.value === 'single')
+	const pickerMode = computed(() => view.value === 'single' ? 'single' : 'range')
+
+	const precisions = [
+		{ label: '年', value: 'year' }, { label: '月', value: 'month' }, { label: '日', value: 'day' },
+		{ label: '时', value: 'hour' }, { label: '分', value: 'minute' }, { label: '秒', value: 'second' }
+	]
+	// 按精度分别保留用户在每个示例中的选择。
+	const initialRanges = {
+		year: ['2023', '2028'], month: ['2025-03', '2025-08'], day: ['2025-10-08', '2025-10-17'],
+		hour: ['2025-10-08 09', '2025-10-17 18'],
+		minute: ['2025-10-08 09:30', '2025-10-17 18:00'],
+		second: ['2025-10-01 00:00:00', '2025-10-24 23:59:59']
+	}
+	const initialSingles = {
+		year: '2025', month: '2025-10', day: '2025-10-08',
+		hour: '2025-10-08 09', minute: '2025-10-08 09:30', second: '2025-10-08 09:30:45'
+	}
+	const ranges = ref({ ...initialRanges })
+	const singles = ref({ ...initialSingles })
+	const pickerPrecision = ref<Record<'single' | 'range', MioDatetimePrecision>>({ single: 'second', range: 'second' })
+	const precision = computed({
+		get: () => pickerPrecision.value[pickerMode.value],
+		set: (unit: MioDatetimePrecision) => { pickerPrecision.value[pickerMode.value] = unit }
+	})
+	const showAction = ref(false)
+	const customFormat = ref(false)
+	const patterns = {
+		year: 'YYYY年', month: 'YYYYMM', day: 'YYYYMMDD',
+		hour: 'YYYYMMDDHH', minute: 'YYYYMMDDHHmm', second: 'YYYYMMDDHHmmss'
+	}
+	const valueFormat = computed(() => customFormat.value ? patterns[precision.value] : undefined)
+	const dateFormat = computed(() => {
+		if (!customFormat.value) return undefined
+		if (precision.value === 'year') return 'YYYY'
+		return precision.value === 'month' ? 'YYYY年M月' : 'M月D日'
+	})
+	const timeFormat = computed(() => {
+		if (!customFormat.value) return undefined
+		if (precision.value === 'hour') return 'H时'
+		return precision.value === 'minute' ? 'H时mm分' : 'HH:mm'
+	})
+	// 切换示例时同步转换已有的绑定值，保留刚才选中的日期和时间。
+	const codec = computed(() => createValueFormat(precision.value, valueFormat.value))
+	const pickerModel = computed<MioDatetimeValue>({
+		get: () => pickerMode.value === 'single'
+			? codec.value.format(singles.value[precision.value])
+			: ranges.value[precision.value].map(codec.value.format),
+		set: value => {
+			if (Array.isArray(value)) ranges.value[precision.value] = value.map(codec.value.parse)
+			else singles.value[precision.value] = codec.value.parse(value)
+		}
+	})
+	const bindingLabel = computed(() => Array.isArray(pickerModel.value) ? pickerModel.value.join(' → ') : pickerModel.value)
+
+	// 示例中的快捷项由使用方提供，带时间的预设可只传日期，由组件补齐全天。
+	const presets = computed(() => {
+		const today = localToday()
+		const year = today.slice(0, 4)
+		const current = today.slice(0, 7)
+		if (pickerMode.value === 'single') {
+			const now = precision.value === 'year' ? { label: '今年', value: year }
+				: precision.value === 'month' ? { label: '本月', value: current } : { label: '今天', value: today }
+			return [now, { label: '恢复示例日期', value: initialSingles[precision.value] }]
+		}
+		const last = daysInMonth(Number(year), Number(today.slice(5, 7)))
+		const items = precision.value === 'year'
+			? [{ label: '今年', value: [year, year] }, { label: '近三年', value: [String(Number(year) - 2), year] }]
+			: precision.value === 'month'
+				? [{ label: '本月', value: [current, current] }, { label: '今年', value: [year + '-01', year + '-12'] }]
+				: [{ label: '今天', value: [today, today] }, { label: '本月', value: [current + '-01', current + '-' + last] }]
+		return [...items, { label: '恢复示例范围', value: initialRanges[precision.value] }]
+	})
+	const pickerHint = computed(() => {
+		if (pickerMode.value === 'single') {
+			if (precision.value === 'year' || precision.value === 'month' || precision.value === 'day') {
+				return '再点已选项可取消。选择时、分或秒精度后，还能设置时间。'
+			}
+			return '选好日期后，点底部时间打开滚轮，再点一次保存。换日期会保留时间。'
+		}
+		if (precision.value === 'year') return '左右滑动可翻过 20 年，依次点选起止年份。'
+		if (precision.value === 'month') return '点左上角切换年份，依次点选起止月份。'
+		if (precision.value === 'day') return '可跨月选择起止日期。选好后再点起点或终点，可单独取消该日期。'
+		return '点时间打开滚轮，点另一端切换，再点高亮时间保存并收起。'
+	})
+
+	const memoModes = [
+		{ label: '单选日期', value: 'single' }, { label: '多选日期', value: 'multiple' }, { label: '选择月份', value: 'month' }
+	]
+	const month = ref('2025-10')
+	const day = ref('2025-10-08')
+	const days = ref(['2025-10-08', '2025-10-24'])
+	const selectedMonth = ref('2025-10')
+	const memoMode = ref('single')
+	function clearMemo(action: { clear: () => void }) {
+		action.clear()
+	}
+	const selectionLabel = computed(() => {
+		if (memoMode.value === 'month') return selectedMonth.value || '无'
+		if (memoMode.value === 'multiple') return days.value.join('、') || '无'
+		return day.value || '无'
+	})
+	const disabledDays = ['2025-10-12', '2025-10-19']
+	const disabledMonths = ['2025-07']
+	const blockDates = ref(false)
+	const pickerDisabled = computed(() => {
+		if (precision.value === 'year') return ['2024']
+		return precision.value === 'month' ? disabledMonths : disabledDays
+	})
+	const disabledLabel = computed(() => '禁用 ' + pickerDisabled.value.join('、'))
+	const dayMarks = [{ date: '2025-10-01', text: '假期' }, { date: '2025-10-08', dot: true }, { date: '2025-10-24', dot: true }]
+	const notes: Record<string, string> = { '2025-10-01': '假期', '2025-10-08': '开会', '2025-10-24': '秋游' }
+	const time = ref('12:34:56')
+
+	const tones = [
+		{ label: '跟随主题', value: 'theme' }, { label: '紫色', value: 'purple' },
+		{ label: '绿色', value: 'success' }, { label: '浅黄', value: '#fff2a0' }
+	]
+	const tone = ref('theme')
+	const demoColor = computed(() => tone.value === 'theme' ? undefined : tone.value)
+	const sizes = [
+		{ label: '小号', value: 'small' }, { label: '默认', value: 'default' }, { label: '大号', value: 'large' }
+	]
+	const size = ref<MioCalendarSize>('default')
+	const rounded = ref(false)
+	const shape = computed(() => rounded.value ? 'rounded' : 'circle')
+	const swipeable = ref(true)
+	const monday = ref(false)
+	const showWeek = computed(() => view.value === 'memo' ? memoMode.value !== 'month'
+		: showPicker.value && precision.value !== 'month' && precision.value !== 'year')
+	const weekStart = computed(() => monday.value ? 1 : 0)
+	const outline = ref(false)
+	const dim = ref(false)
+	const rootClass = computed(() => outline.value ? 'calendar-demo-outline' : undefined)
+	const rootStyle = computed(() => dim.value ? { opacity: 0.6 } : undefined)
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import '@/styles/mio/typography.scss';
+	@import './demo-common.scss';
+
+	.calendar-demo-group {
+		margin-bottom: var(--mio-gap-md);
+	}
+
+	.calendar-demo-presets {
+		align-self: center;
+		width: 66%;
+	}
+
+	.calendar-demo-preset {
+		margin-bottom: var(--mio-gap-sm);
+	}
+
+	.calendar-demo-cell {
+		width: 100%;
+		align-items: center;
+	}
+
+	.calendar-demo-label {
+		width: 100%;
+		text-align: center;
+		white-space: nowrap;
+		flex-shrink: 0;
+	}
+
+	.calendar-demo-outline {
+		border: 1px solid var(--mio-primary);
+		border-radius: var(--mio-radius-md);
+	}
+</style>

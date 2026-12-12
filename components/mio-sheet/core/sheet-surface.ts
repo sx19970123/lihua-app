@@ -1,0 +1,111 @@
+import type { SheetContext } from '../sheet-context'
+import { computed } from 'vue'
+import type { Slots } from 'vue'
+import { normalizeStyleObject } from '@/utils/mio/components/style'
+// @mio:standard
+import { ref, watch } from 'vue'
+import { resolveGlassOptions } from '@/utils/mio/components/glass'
+import type { GlassOptions } from '@/utils/mio/components/glass'
+import type { MioSheetProps } from '../types'
+// #ifdef APP-IOS
+import { useMioTheme } from '@/utils/mio/theme'
+import { MIO_RADIUS, MIO_SHEET_GLASS_TINT, MIO_SHEET_GLASS_TINT_DARK } from '@/utils/mio/tokens'
+import { positiveRadius } from '../form/sheet-form'
+import { applyCorner } from '@/uni_modules/mio-native-corner'
+// #endif
+
+// 默认关闭按钮和自定义右槽共用裁剪策略。
+export function createSheetControls(props : MioSheetProps, slots : Slots) {
+	const closeButtonGlass : GlassOptions = { enabled: true, interactive: true }
+	const closeButtonGlassInteractive = resolveGlassOptions(closeButtonGlass).interactive
+	// 右侧插槽可按内容显式选择是否放开裁剪。
+	const canOverflow = (hasTitleBar : boolean) => props.allowGlassOverflow
+		?? (hasTitleBar && closeButtonGlassInteractive && props.closable === true && !slots.right)
+	return { closeButtonGlass, canOverflow }
+}
+// @mio:end
+
+// 合并面板外观与位移，原生背景独立负责裁剪。
+export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflow : (hasTitleBar : boolean) => boolean) {
+	const { props, panelCls, panelId } = ctx
+	const { panelStyle } = ctx.platform
+	const overflowClass = computed(() => canOverflow(ctx.showHeader.value) ? 'mio-overflow-visible' : '')
+	const titleClass = computed(() => slots.title && overflowClass.value
+		? overflowClass.value : 'mio-sheet-title-clip')
+	const panelOverflowClass = computed(() => {
+		if (ctx.form.value.centered) return 'mio-sheet-panel-clip'
+		return overflowClass.value || 'mio-sheet-panel-clip'
+	})
+	const panelVisibilityClass = computed(() => ctx.preparingPeek.value ? ' mio-sheet-panel-preparing' : '')
+	const panelAppearance = computed(() => {
+		const style = { ...normalizeStyleObject(props.rootStyle) }
+		// App/Web 的逐帧位移直接写入元素，不经过 panelStyle。
+		delete style.transform
+		return style
+	})
+	const resolvedPanelStyle = computed(() => ({
+		...panelAppearance.value,
+		...panelStyle.value,
+		...(ctx.preparingPeek.value ? { opacity: 0 } : {})
+	}))
+	// @mio:standard
+	// #ifdef APP-IOS
+	const themeStore = useMioTheme()
+	const glassSurface = computed(() => resolveGlassOptions(props.glass))
+	const glassPeek = computed(() => ctx.peek.value && glassSurface.value.enabled)
+	const glassBackgroundRadii = computed(() => {
+		const win = ctx.win.value
+		const radii = win == null ? null : ctx.form.value.radii(win, props)
+		const top = ctx.customCorners.value ? positiveRadius(props.radius, MIO_RADIUS) : radii?.top ?? MIO_RADIUS
+		return { top, bottom: radii?.bottom ?? 0 }
+	})
+	const useNativeBackdrop = computed(() => ctx.customCorners.value && overflowClass.value !== '')
+	const nativeBackdropId = panelId + '-native-backdrop'
+	const nativeBackdropEl = ref<UniElement | null>(null)
+
+	// 背景层负责同心圆角裁剪，标题栏在背景层之外。
+	watch([nativeBackdropEl, ctx.shown, glassBackgroundRadii], () => {
+		if (nativeBackdropEl.value == null || !ctx.shown.value || !useNativeBackdrop.value) return
+		applyCorner({
+			elementId: nativeBackdropId,
+			radii: glassBackgroundRadii.value,
+			curve: { fit: true },
+			clipsToBounds: true
+		})
+	}, { flush: 'post' })
+
+	const glassPeekShadowStyle = computed(() => ({
+		borderTopLeftRadius: glassBackgroundRadii.value.top + 'px',
+		borderTopRightRadius: glassBackgroundRadii.value.top + 'px'
+	}))
+	const glassBackgroundStyle = computed(() => {
+		const { top, bottom } = glassBackgroundRadii.value
+		return {
+			borderTopLeftRadius: top + 'px',
+			borderTopRightRadius: top + 'px',
+			borderBottomLeftRadius: bottom + 'px',
+			borderBottomRightRadius: bottom + 'px'
+		}
+	})
+	const surfacePanelCls = computed(() => panelCls.value
+		+ (glassSurface.value.enabled || useNativeBackdrop.value ? ' mio-sheet-panel-transparent' : '')
+		+ (ctx.peek.value && ctx.peekShadowVisible.value && !glassSurface.value.enabled ? ' mio-sheet-panel-float-shadow' : '')
+		+ ' ' + (glassPeek.value ? 'mio-overflow-visible' : panelOverflowClass.value) + panelVisibilityClass.value)
+	const glassTint = computed(() => glassSurface.value.tintColor
+		?? (themeStore.isDark ? MIO_SHEET_GLASS_TINT_DARK : MIO_SHEET_GLASS_TINT))
+	return {
+		overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls,
+		glassSurface, glassPeek, glassPeekShadowStyle, glassBackgroundStyle,
+		useNativeBackdrop, nativeBackdropId, nativeBackdropEl, glassTint
+	}
+	// #endif
+	// #ifndef APP-IOS
+	// @mio:end
+	const surfacePanelCls = computed(() => panelCls.value
+		+ (ctx.peek.value && ctx.peekShadowVisible.value ? ' mio-sheet-panel-float-shadow' : '')
+		+ ' ' + panelOverflowClass.value + panelVisibilityClass.value)
+	return { overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls }
+	// @mio:standard
+	// #endif
+	// @mio:end
+}

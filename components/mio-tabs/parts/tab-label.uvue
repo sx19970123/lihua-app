@@ -1,0 +1,12 @@
+<template>
+	<text class="mio-t-base" :class="disabled ? 'mio-c-disabled' : ''"
+		:style="disabled ? '' : 'color:' + color">{{ label }}</text>
+</template>
+
+<script setup lang="ts">
+defineProps<{ label: string, color: string, disabled?: boolean }>()
+</script>
+
+<style lang="scss">
+@import '@/styles/mio/typography.scss';
+</style>

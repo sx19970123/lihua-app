@@ -1,0 +1,97 @@
+<template>
+	<view class="mio-load-more" :class="props.rootClass" :style="resolvedRootStyle">
+		<slot v-if="status === 'loading'" name="loading">
+			<view class="mio-load-more-content">
+				<mio-loading :size="16" />
+				<text class="mio-t-sm mio-c-secondary mio-load-more-loading-text">{{ loadingText }}</text>
+			</view>
+		</slot>
+		<slot v-else-if="status === 'complete'" name="complete">
+			<view class="mio-load-more-content">
+				<text class="mio-t-sm mio-c-secondary">{{ completeText }}</text>
+			</view>
+		</slot>
+		<slot v-else-if="status === 'error'" name="error" :retry="retry">
+			<view class="mio-load-more-content" @click="retry">
+				<text class="mio-t-sm mio-c-secondary">{{ errorText }}</text>
+			</view>
+		</slot>
+		<slot v-else name="idle" :loadMore="loadMore">
+			<view class="mio-load-more-content" @click="loadMore">
+				<text class="mio-t-sm mio-c-secondary">{{ idleText }}</text>
+			</view>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+
+	import type { LoadMoreStatus } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		// 应用到所有状态和自定义插槽共用的提示行外壳。
+		rootClass?: string
+		rootStyle?: StyleValue
+		// 页脚当前显示状态。
+		status?: LoadMoreStatus
+		// 空闲时的加载入口。
+		idleText?: string
+		// 请求进行中的文案。
+		loadingText?: string
+		// 没有更多内容时的文案。
+		completeText?: string
+		// 加载失败后的重试入口。
+		errorText?: string
+	}>(), {
+		status: 'idle',
+		idleText: '加载更多',
+		loadingText: '加载中',
+		completeText: '没有更多了',
+		errorText: '加载失败，点击重试'
+	})
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	const emit = defineEmits<{
+		// 空闲时点击加载入口。
+		(e: 'load-more'): void
+		// 失败时点击重试入口。
+		(e: 'retry'): void
+	}>()
+
+	defineSlots<{
+		idle(props: { loadMore: () => void }): unknown
+		loading(): unknown
+		complete(): unknown
+		error(props: { retry: () => void }): unknown
+	}>()
+
+	// 仅在空闲状态下请求下一页。
+	const loadMore = () => {
+		if (props.status === 'idle') emit('load-more')
+	}
+
+	// 仅在失败状态下请求重试。
+	const retry = () => {
+		if (props.status === 'error') emit('retry')
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+
+	.mio-load-more-content {
+		padding: var(--mio-gap-lg) var(--mio-gap-sm);
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.mio-load-more-loading-text {
+		margin-left: var(--mio-gap-xs);
+	}
+</style>

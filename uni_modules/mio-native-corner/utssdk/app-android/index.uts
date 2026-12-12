@@ -1,0 +1,39 @@
+import { HasNativeCorner, ApplyCorner, ClearCorner, ApplyCornerOptions, CornerCurve, ReadScreenRadius, ScreenCornerInfo } from '../interface.uts'
+import View from 'android.view.View'
+import { CornerLayer, ScreenCorner } from 'uts.sdk.modules.mioNativeCorner'
+
+export const hasNativeCorner : HasNativeCorner = function () : boolean {
+	return true
+}
+
+// 元素须是 native-view：首次调用创建底色层并绑定，之后只更新形状与颜色
+export const applyCorner : ApplyCorner = function (options : ApplyCornerOptions) : boolean {
+	const element = uni.getElementById(options.elementId)
+	if (element == null) {
+		return false
+	}
+	if (!(element instanceof UniNativeViewElement)) {
+		return false
+	}
+	const host = element as UniNativeViewElement
+	// 可选字段读取后是可空值
+	const curve : CornerCurve | null = options.curve ?? null
+	const direct = curve?.curve
+	const bound = host.getAndroidView()
+	return CornerLayer.applyKotlin(bound, options.radii.top, options.radii.bottom,
+		direct?.radius ?? null, direct?.radiusBottom ?? null, direct != null,
+		options.backgroundColor ?? null, (view : View) : void => {
+			host.bindAndroidView(view)
+		})
+}
+
+// 底色层随元素销毁，没有要摘的东西
+export const clearCorner : ClearCorner = function (_elementId : string) : void {}
+
+export const readScreenRadius : ReadScreenRadius = function () : number {
+	return ScreenCorner.radiusKotlin()
+}
+
+export const screenCornerInfo : ScreenCornerInfo = function () : string {
+	return ScreenCorner.probeKotlin()
+}

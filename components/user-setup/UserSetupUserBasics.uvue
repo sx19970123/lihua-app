@@ -1,37 +1,37 @@
 <template>
 	<view class="setup-step">
 		<view class="setup-step-header">
-			<app-icon class="setup-icon" name="person" />
+			<mio-icon class="setup-icon" name="person" />
 			<text class="setup-title">基础信息</text>
 			<text class="setup-desc">新用户首次登录需要录入基础信息</text>
 		</view>
 		<scroll-view class="setup-step-body" :bounces="false" :show-scrollbar="false">
 			<view class="setup-form">
 			<view class="setup-field">
-				<app-input shape="round" placeholder="请输入用户昵称" :maxlength="20" clearable
+				<mio-input :readonly="saveLoading" shape="round" placeholder="请输入用户昵称" :maxlength="20" clearable
 					v-model="nickname" />
 			</view>
 			<view class="setup-field">
-				<app-input shape="round" placeholder="请输入手机号码（非必填）" clearable v-model="phoneNumber" />
+				<mio-input :readonly="saveLoading" shape="round" placeholder="请输入手机号码（非必填）" clearable v-model="phoneNumber" />
 			</view>
 			<view class="setup-field">
-				<app-input shape="round" placeholder="请输入电子邮箱（非必填）" clearable v-model="email" />
+				<mio-input :readonly="saveLoading" shape="round" placeholder="请输入电子邮箱（非必填）" clearable v-model="email" />
 			</view>
 			<view class="setup-field">
 				<!-- 性别选择行：与输入框行同构（值/placeholder 居左+右箭头），点击弹底部操作菜单 -->
 				<view class="setup-select-row" @click="openGenderSheet">
 					<text class="setup-select-text"
 						:class="gender ? 'setup-select-filled' : 'setup-select-placeholder'">{{ genderLabel || '请选择用户性别（非必选）' }}</text>
-					<app-icon class="setup-select-arrow" name="chevron-down" />
+					<mio-icon class="setup-select-arrow" name="chevron-down" />
 				</view>
 			</view>
 		</view>
 		</scroll-view>
 		<view class="setup-step-footer">
 			<view class="setup-btns">
-				<button class="setup-btn" type="primary" :loading="saveLoading" @click="handleNext">下一步</button>
+				<button class="setup-btn" type="primary" :loading="saveLoading" :disabled="saveLoading" @click="handleNext">下一步</button>
 				<view class="setup-sub-btns">
-					<text class="setup-ghost-btn" @click="emit('prev')">上一步</text>
+					<text class="setup-ghost-btn" @click="handlePrev">上一步</text>
 				</view>
 			</view>
 		</view>
@@ -39,14 +39,12 @@
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
 	// 基础信息步：昵称/手机/邮箱选填 + 性别 picker；提交时做选填字段唯一性实时校验（与 web 端一致）
 	import { toast, toastRequestError } from '@/utils/toast'
 	import { initDict, getDictLabel } from '@/helpers/dict'
 	import { useUserStore } from '@/stores/user'
 	import { saveBasics } from '@/api/system/profile/profile'
 	import { checkPhoneNumber, checkEmail } from '@/api/system/user/user'
-	import AppInput from '@/components/app-input/app-input.uvue'
 
 	const emit = defineEmits<{next: [], prev: []}>()
 
@@ -69,6 +67,10 @@
 	// 底部操作菜单选性别；弹层打开时系统主题反转会糊底，监听主题反转主动关闭
 	const sheetVisible = ref<boolean>(false)
 
+	let disposed = false
+	onBeforeUnmount(() => { disposed = true })
+
+	// 系统配色变化时关闭已打开的操作菜单。
 	const onThemeFlip = () => {
 		if (sheetVisible.value) {
 			uni.hideActionSheet()
@@ -92,7 +94,9 @@
 		// #endif
 	})
 
+	// 仅允许在表单可编辑时选择性别。
 	const openGenderSheet = () => {
+		if (disposed || saveLoading.value || sheetVisible.value) return
 		if (genderLabels.value.length === 0) {
 			toast("性别选项加载中")
 			return
@@ -102,49 +106,62 @@
 			itemList: genderLabels.value,
 			success: (res) => {
 				const value = genderValues.value[res.tapIndex]
-				if (value !== undefined) {
+				if (!disposed && !saveLoading.value && value !== undefined) {
 					gender.value = value
 				}
 			},
 			complete: () => {
-				sheetVisible.value = false
+				if (!disposed) sheetVisible.value = false
 			}
 		})
 	}
 
+	// 保存中不离开当前步骤。
+	const handlePrev = () => {
+		if (!disposed && !saveLoading.value) emit('prev')
+	}
+
+	// 先校验提交快照，全部通过后保存同一份资料。
 	const handleNext = async () => {
-		if (!checkBasicData()) {
-			return
+		if (disposed || saveLoading.value || !checkBasicData()) return
+		const submitted = {
+			nickname: nickname.value,
+			gender: gender.value || undefined,
+			phoneNumber: phoneNumber.value || undefined,
+			email: email.value || undefined
 		}
 		try {
 			saveLoading.value = true
-			// 选填字段唯一性实时校验（占用时后端返回 false）
-			if (phoneNumber.value && !(await checkPhoneNumber(phoneNumber.value)).data) {
-				toast("该手机号已存在")
-				return
+			if (submitted.phoneNumber) {
+				const check = await checkPhoneNumber(submitted.phoneNumber)
+				if (disposed) return
+				if (!check.data) {
+					toast("该手机号已存在")
+					return
+				}
 			}
-			if (email.value && !(await checkEmail(email.value)).data) {
-				toast("该邮箱已存在")
-				return
+			if (submitted.email) {
+				const check = await checkEmail(submitted.email)
+				if (disposed) return
+				if (!check.data) {
+					toast("该邮箱已存在")
+					return
+				}
 			}
-			const resp = await saveBasics({
-				nickname: nickname.value,
-				gender: gender.value === '' ? undefined : gender.value,
-				phoneNumber: phoneNumber.value === '' ? undefined : phoneNumber.value,
-				email: email.value === '' ? undefined : email.value
-			})
+			const resp = await saveBasics(submitted)
+			if (disposed) return
 			if (resp.code === 200) {
-				// 刷新用户信息供后续步骤（默认部门）与首页使用
 				await userStore.initUserInfo()
-				emit('next')
+				if (!disposed) emit('next')
 			} else {
 				toast(resp.msg)
 			}
 		} catch (err) {
+			if (disposed) return
 			console.error(err)
 			toastRequestError(err)
 		} finally {
-			saveLoading.value = false
+			if (!disposed) saveLoading.value = false
 		}
 	}
 

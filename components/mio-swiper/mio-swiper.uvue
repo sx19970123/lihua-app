@@ -1,0 +1,40 @@
+<template>
+	<view class="mio-swiper" :class="props.rootClass" :style="rootStyle">
+		<swiper v-for="id in instances" :key="id" class="mio-swiper-track"
+			:style="trackStyle" :current="current" :circular="circular" :duration="milliseconds"
+			@touchstart="begin" @touchcancel="cancel" @change="change($event, id)">
+			<swiper-item v-for="(page, position) in pages" :key="position">
+				<slot :index="page" :active="page === frame.index" />
+			</swiper-item>
+		</swiper>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { MIO_SWIPER_DURATION_MS, pageIndex, useSwiper } from '@/components/shared/mio/swiper'
+	import type { MioSwiperProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioSwiperProps>(), { min: 0, duration: MIO_SWIPER_DURATION_MS, swipeable: true })
+	const emit = defineEmits<{
+		/** 仅手势落到另一页时更新逻辑页。 */
+		(e: 'update:modelValue', index: number): void
+		/** 通知调用方一次翻页，外部定位不回发。 */
+		(e: 'change', index: number): void
+	}>()
+	defineSlots<{ default(scope: { index: number, active: boolean }): any }>()
+
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const trackStyle = computed(() => ({ height: Math.max(0, pageIndex(props.height, 0)) + 'px' }))
+	const milliseconds = computed(() => Math.max(0, pageIndex(props.duration, MIO_SWIPER_DURATION_MS)))
+	const { instances, frame, pages, current, circular, begin, cancel, change } = useSwiper(() => props, index => {
+		emit('update:modelValue', index)
+		emit('change', index)
+	})
+</script>
+
+<style scoped>
+	.mio-swiper { align-self: stretch; flex-shrink: 0; overflow: hidden; }
+	.mio-swiper-track { width: 100%; }
+</style>

@@ -4,44 +4,38 @@
 			:badge="totalCount + ' 个组件'" />
 
 		<view class="menu-search">
-			<app-input v-model="keyword" shape="round" clearable placeholder="搜索组件名称或中文用途">
+			<mio-input v-model="keyword" shape="round" clearable placeholder="搜索组件名称或中文用途">
 				<template #prepend>
-					<app-icon name="search" class="menu-search-icon" />
+					<mio-icon name="search" class="menu-search-icon" />
 				</template>
-			</app-input>
+			</mio-input>
 		</view>
 
 		<template v-if="filteredGroups.length > 0">
 			<template v-for="group in filteredGroups" :key="group.title">
-				<app-list :title="group.title + '（' + group.items.length + '）'">
-					<app-list-item v-for="(item, index) in group.items" :key="item.name + '-' + index"
+				<mio-list :title="group.title + '（' + group.items.length + '）'">
+					<mio-list-item v-for="(item, index) in group.items" :key="item.name + '-' + index"
 						:divider="index > 0" :icon="item.icon" :title="item.name" :value="item.label" arrow hover
 						@click="goDemo(item.url)" />
-				</app-list>
+				</mio-list>
 			</template>
 		</template>
 
 		<view v-else class="demo-section">
-			<app-card>
+			<mio-card>
 				<view class="menu-empty">
-					<app-icon name="search" :size="28" class="menu-empty-icon" />
+					<mio-icon name="search" :size="28" class="menu-empty-icon" />
 					<text class="demo-hint">没有匹配「{{ keyword }}」的组件</text>
 					<view class="demo-mt-md">
-						<app-button text="清空搜索" size="small" variant="filled" round @click="keyword = ''" />
+						<mio-button text="清空搜索" size="small" variant="filled" round @click="keyword = ''" />
 					</view>
 				</view>
-			</app-card>
+			</mio-card>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppIcon from '@/components/app-icon/index.uvue'
-	import AppInput from '@/components/app-input/app-input.uvue'
-	import AppList from '@/components/app-list/app-list.uvue'
-	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import DemoHeader from './demo-header.uvue'
 
 	type ComponentEntry = { name: string, label: string, icon: string, url: string }
@@ -53,59 +47,63 @@
 		{
 			title: '基础',
 			items: [
-				{ name: 'app-icon', label: '图标', icon: 'search', url: '/pages/component/icon' },
-				{ name: 'app-space', label: '间距布局', icon: 'grid', url: '/pages/component/space' },
-				{ name: 'app-divider', label: '分割线', icon: 'list', url: '/pages/component/divider' },
-				{ name: 'app-card', label: '卡片', icon: 'image', url: '/pages/component/card' },
-				{ name: 'app-resize-transition', label: '高度过渡', icon: 'chevron-down', url: '/pages/component/resize-transition' },
-				{ name: 'app-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading' },
-				{ name: 'app-load-more', label: '加载更多', icon: 'refresh', url: '/pages/component/load-more' },
-				{ name: 'app-refresh-scroll', label: '下拉刷新与加载更多', icon: 'refresh', url: '/pages/component/refresh-scroll-menu' }
+				{ name: 'mio-icon', label: '图标', icon: 'search', url: '/pages/component/icon' },
+				{ name: 'mio-space', label: '间距布局', icon: 'grid', url: '/pages/component/space' },
+				{ name: 'mio-divider', label: '分割线', icon: 'list', url: '/pages/component/divider' },
+				{ name: 'mio-card', label: '卡片', icon: 'image', url: '/pages/component/card' },
+				{ name: 'mio-resize-transition', label: '高度过渡', icon: 'chevron-down', url: '/pages/component/resize-transition' },
+				{ name: 'mio-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading' },
+				{ name: 'mio-load-more', label: '加载更多', icon: 'refresh', url: '/pages/component/load-more' },
+				{ name: 'mio-refresh-scroll', label: '下拉刷新与加载更多', icon: 'refresh', url: '/pages/component/refresh-scroll-menu' }
 			]
 		},
 		{
 			title: '表单',
 			items: [
-				{ name: 'app-input', label: '输入框', icon: 'edit', url: '/pages/component/input' },
-				{ name: 'app-code-input', label: '验证码 / PIN', icon: 'lock', url: '/pages/component/code-input' },
-				{ name: 'app-checkbox', label: '复选框', icon: 'checkbox', url: '/pages/component/checkbox' },
-				{ name: 'app-radio', label: '单选与单选组', icon: 'circle', url: '/pages/component/radio' },
-				{ name: 'app-switch', label: '开关', icon: 'check', url: '/pages/component/switch' }
+				{ name: 'mio-input', label: '输入框', icon: 'edit', url: '/pages/component/input' },
+				{ name: 'mio-datetime-picker', label: '日期时间选择', icon: 'calendar', url: '/pages/component/calendar' },
+				{ name: 'mio-time-picker', label: '时间选择', icon: 'list', url: '/pages/component/calendar?view=time' },
+				{ name: 'mio-code-input', label: '验证码 / PIN', icon: 'lock', url: '/pages/component/code-input' },
+				{ name: 'mio-checkbox', label: '复选框', icon: 'checkbox', url: '/pages/component/checkbox' },
+				{ name: 'mio-radio', label: '单选与单选组', icon: 'circle', url: '/pages/component/radio' },
+				{ name: 'mio-switch', label: '开关', icon: 'check', url: '/pages/component/switch' }
 			]
 		},
 		{
 			title: '操作',
 			items: [
-				{ name: 'app-button', label: '按钮', icon: 'check', url: '/pages/component/button' },
-				{ name: 'app-tabs', label: '标签页', icon: 'list', url: '/pages/component/tabs' },
-				{ name: 'app-segmented', label: '分段器', icon: 'circle', url: '/pages/component/segmented' },
-				{ name: 'app-text', label: '文本', icon: 'list', url: '/pages/component/text' },
-				{ name: 'app-wheel-picker', label: '滚轮选择器', icon: 'list', url: '/pages/component/wheel-picker' },
-				{ name: 'app-image-cropper', label: '图片裁剪', icon: 'image', url: '/pages/component/image-cropper' }
+				{ name: 'mio-button', label: '按钮', icon: 'check', url: '/pages/component/button' },
+				{ name: 'mio-tabs', label: '标签页', icon: 'list', url: '/pages/component/tabs' },
+				{ name: 'mio-swiper', label: '轮播翻页', icon: 'image', url: '/pages/component/swiper' },
+				{ name: 'mio-segmented', label: '分段器', icon: 'circle', url: '/pages/component/segmented' },
+				{ name: 'mio-text', label: '文本', icon: 'list', url: '/pages/component/text' },
+				{ name: 'mio-wheel-picker', label: '滚轮选择器', icon: 'list', url: '/pages/component/wheel-picker' },
+				{ name: 'mio-image-cropper', label: '图片裁剪', icon: 'image', url: '/pages/component/image-cropper' }
 			]
 		},
 		{
 			title: '列表',
 			items: [
-				{ name: 'app-list', label: '列表容器', icon: 'list', url: '/pages/component/list' },
-				{ name: 'app-swipe-action', label: '侧滑操作', icon: 'chevron-right', url: '/pages/component/swipe-action' }
+				{ name: 'mio-list', label: '列表容器', icon: 'list', url: '/pages/component/list' },
+				{ name: 'mio-swipe-action', label: '侧滑操作', icon: 'chevron-right', url: '/pages/component/swipe-action' }
 			]
 		},
 		{
 			title: '数据展示',
 			items: [
-				{ name: 'app-badge', label: '徽标', icon: 'bell', url: '/pages/component/badge' },
-				{ name: 'app-tag', label: '标签', icon: 'star', url: '/pages/component/tag' },
-				{ name: 'app-tree', label: '树形控件', icon: 'person', url: '/pages/component/tree' },
-				{ name: 'app-steps', label: '步进容器', icon: 'check-circle', url: '/pages/component/steps' }
+				{ name: 'mio-badge', label: '徽标', icon: 'bell', url: '/pages/component/badge' },
+				{ name: 'mio-calendar', label: '备忘日历', icon: 'calendar', url: '/pages/component/calendar?view=memo' },
+				{ name: 'mio-tag', label: '标签', icon: 'star', url: '/pages/component/tag' },
+				{ name: 'mio-tree', label: '树形控件', icon: 'person', url: '/pages/component/tree' },
+				{ name: 'mio-steps', label: '步进容器', icon: 'check-circle', url: '/pages/component/steps' }
 			]
 		},
 		{
 			title: '弹层',
 			items: [
-				{ name: 'app-mask', label: '遮罩', icon: 'eye', url: '/pages/component/mask' },
-				{ name: 'app-sheet', label: '抽屉', icon: 'circle', url: '/pages/component/sheet' },
-				{ name: 'app-modal', label: '对话框', icon: 'circle', url: '/pages/component/modal' }
+				{ name: 'mio-mask', label: '遮罩', icon: 'eye', url: '/pages/component/mask' },
+				{ name: 'mio-sheet', label: '抽屉', icon: 'circle', url: '/pages/component/sheet' },
+				{ name: 'mio-modal', label: '对话框', icon: 'circle', url: '/pages/component/modal' }
 			]
 		},
 		{
@@ -150,22 +148,22 @@
 	@import './demo-common.scss';
 
 	.menu-search {
-		margin-top: var(--std-gap-md);
-		margin-bottom: var(--std-gap-xs);
+		margin-top: var(--mio-gap-md);
+		margin-bottom: var(--mio-gap-xs);
 	}
 
 	.menu-search-icon {
-		color: var(--std-tertiary-color);
+		color: var(--mio-tertiary-color);
 		font-size: 18px;
 	}
 
 	.menu-empty {
-		padding-top: var(--std-gap-lg);
-		padding-bottom: var(--std-gap-lg);
+		padding-top: var(--mio-gap-lg);
+		padding-bottom: var(--mio-gap-lg);
 		align-items: center;
 	}
 
 	.menu-empty-icon {
-		color: var(--std-fourth-color);
+		color: var(--mio-fourth-color);
 	}
 </style>

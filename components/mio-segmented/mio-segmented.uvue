@@ -1,0 +1,417 @@
+<template>
+	<view class="mio-segmented" :class="[rootCls, props.rootClass]" :style="resolvedRootStyle">
+		<!-- @mio:standard -->
+		<!-- #ifdef APP-IOS -->
+		<native-segmented v-if="nativeActive" :items="items" :selected="index" :disabled="!!props.disabled"
+			:block="props.block" @select="onNativeSelect" @unavailable="nativeFailed = true" />
+		<!-- #endif -->
+		<!-- @mio:end -->
+		<!-- 按形状重建轨道，让 App 端重新应用对应的圆角。 -->
+		<view v-if="!nativeActive" :key="trackKey" class="mio-segmented-track"
+			:class="[isRound ? 'mio-segmented-track-round' : 'mio-segmented-track-default', vertical ? 'mio-segmented-track-vertical' : '']"
+			@touchstart="onTouchStart" @touchmove="onFeedbackTouchMove"
+			@touchend="onFeedbackTouchEnd" @touchcancel="onFeedbackTouchCancel">
+			<view ref="groupEl" class="mio-segmented-group">
+				<!-- 按压高亮：与滑块同形同位，层序在滑块下 -->
+				<view v-if="showPressGhost && pressIdx >= 0 && ready" class="mio-segmented-ghost mio-segmented-pressed"
+					:class="[layerLayout, isRound ? 'mio-segmented-ghost--round' : '']" :style="ghostStyle" />
+				<!-- @mio:standard -->
+				<!-- #ifdef APP-ANDROID -->
+				<template v-if="hover && !disabled && ready">
+					<view v-for="(opt, i) in items" :key="opt.value" :id="pressLayerId(i.toString())"
+						class="mio-segmented-ghost mio-segmented-ripple" :class="layerLayout" :style="feedbackStyleAt(i)" />
+				</template>
+				<!-- #endif -->
+				<!-- @mio:end -->
+				<!-- 滑块落位后同步切换文字字重。 -->
+				<view class="mio-segmented-plain-thumb" :class="[pointerCls, layerLayout]" :style="pointerStyle" />
+				<!-- 内容层：层序在滑块上，兼触区 -->
+				<view class="mio-segmented-row" :class="rowCls">
+					<view v-for="(opt, i) in items" :key="opt.value" class="mio-segmented-item" :class="[itemCls, vertical && index === i ? 'mio-segmented-drag-vertical' : '']"
+						:style="cellStyle" @touchstart="onFeedbackTouchStart($event, i)" @click="onItemTap(i)">
+						<!-- 图标槽：icon 字段兜底，或 #icon 插槽按段自定义 -->
+						<view v-if="hasIcon" class="mio-segmented-icon" :class="iconCls">
+							<slot name="icon" :item="opt" :index="i" :selected="index === i">
+								<mio-icon v-if="opt.icon !== ''" class="mio-segmented-icon-glyph" :class="glyphCls[i]"
+									:name="opt.icon" />
+							</slot>
+						</view>
+						<text v-if="opt.label !== ''" class="mio-segmented-label" :class="labelCls[i]">{{ opt.label }}</text>
+					</view>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	// @mio:standard
+	import { MIO_EMPHASIS, MIO_EMPHASIS_DARK, MIO_RADIUS_MD } from '@/utils/mio/tokens'
+	// @mio:end
+
+	// @mio:standard
+	// #ifdef APP-IOS
+	import NativeSegmented from './parts/native-segmented.uvue'
+	import { isIOSAtLeast } from '@/utils/mio/components/platform'
+	// #endif
+	// @mio:end
+	import { observeElementSize } from '@/utils/mio/components/measure'
+	import { useFormFactor } from '@/utils/mio/form-factor'
+	// @mio:standard
+	import { useMioTheme } from '@/utils/mio/theme'
+	// @mio:end
+	import type { SegItem, SegmentedEmit, SegmentedProps } from './types'
+	import { createSegmentedContext } from './segmented-context'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
+	const props = withDefaults(defineProps<SegmentedProps>(), {
+		block : true,
+		hover : true
+	})
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	const emit = defineEmits<SegmentedEmit>()
+
+	// #icon 作用域插槽（item/index/selected）；内容与文字的间距由消费方自管
+	defineSlots<{
+		icon(props : { item : SegItem, index : number, selected : boolean }) : unknown
+	}>()
+
+	// 组件实例（段位量测用）
+	const owner = getCurrentInstance()?.proxy ?? null
+
+	// @mio:standard
+	const themeStore = useMioTheme()
+	// @mio:end
+
+	// 共享状态与各职责模块：模块之间只经 ctx 互调
+	const ctx = createSegmentedContext(props, emit, owner)
+	// @mio:standard
+	// @mio:end
+
+	// @mio:standard
+	// #ifdef APP-IOS
+	const nativeFailed = ref(false)
+	const nativeSupported = isIOSAtLeast(26)
+	// 系统文字段无法承载 Vue 图标插槽或项目图标，保留选项的完整内容。
+	const nativeActive = computed(() => !!props.useNative && !props.vertical && nativeSupported && !nativeFailed.value
+		&& !ctx.hasIcon.value)
+	watch(() => props.useNative, () => { nativeFailed.value = false })
+
+	// 回调携带选项值，选项重排时仍能定位到对应项。
+	function onNativeSelect(value: string) {
+		const i = ctx.selection.indexOfValue(value)
+		if (nativeActive.value && !props.disabled && i >= 0 && !ctx.items.value[i].disabled && i !== ctx.index.value) {
+			ctx.motion.commit(i)
+		}
+	}
+	// #endif
+	// #ifndef APP-IOS
+	const nativeActive = computed(() => false)
+	// #endif
+	// @mio:end
+	// @mio:lite const nativeActive = computed(() => false)
+
+	const press = usePressFeedback({ blocked: () => !props.hover || ctx.isDisabledAll.value, singleTouch: true })
+	// @mio:standard
+	const { pressed: showPressGhost, layerId: pressLayerId } = press
+	// @mio:end
+	// @mio:lite const { pressed: showPressGhost } = press
+
+	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
+	const { items, index, isRound, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon, pointerCls, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
+	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
+	const { onItemTouchStart, onItemTap } = ctx.tap
+
+	const { ready, pressIdx, feedbackStyleAt } = ctx
+	const trackKey = computed(() => (props.vertical ? 'v' : 'h') + (isRound.value ? '-round' : '-default'))
+	const layerLayout = computed(() => props.vertical ? 'mio-segmented-layer-vertical' : 'mio-segmented-layer-horizontal')
+	watch([ctx.items, trackKey], press.cancel)
+
+	// 按压影子和原生波纹共用段位的反馈范围。
+	function onFeedbackTouchStart(event: UniTouchEvent, itemIndex: number) {
+		const item = items.value[itemIndex]
+		if (itemIndex === index.value || item == null || item.disabled || !ready.value) return
+		// @mio:standard
+		if (press.start(event, () => ({
+			id: pressLayerId(itemIndex.toString()),
+			color: themeStore.isDark ? MIO_EMPHASIS_DARK : MIO_EMPHASIS,
+			radius: isRound.value ? -1 : MIO_RADIUS_MD - 2,
+			opacity: 0.12
+		})) && showPressGhost.value) onItemTouchStart(itemIndex)
+		// @mio:end
+		// @mio:lite if (press.start(event) && showPressGhost.value) onItemTouchStart(itemIndex)
+	}
+
+	// 滑动时先取消按压高亮，再由分段器处理滑块手势。
+	function onFeedbackTouchMove(event: UniTouchEvent) {
+		press.move(event)
+		onTouchMove(event)
+	}
+
+	// 松手时分别结束按压和滑块手势。
+	function onFeedbackTouchEnd(event: UniTouchEvent) {
+		press.end(event)
+		onTouchEnd(event)
+	}
+
+	// 系统取消触摸时清除按压与滑块手势。
+	function onFeedbackTouchCancel(event: UniTouchEvent) {
+		press.cancelTouch(event)
+		onTouchCancel(event)
+	}
+
+	const selectedIndex = (value = props.modelValue) => {
+		const idx = ctx.selection.indexOfValue(value)
+		if (idx >= 0 && (props.modelValue != null || !ctx.items.value[idx].disabled)) return idx
+		return ctx.items.value.findIndex(item => !item.disabled)
+	}
+
+	// 等父级处理完本次选择，再对齐最终值。正常接收 v-model 时沿用当前弹簧。
+	watch([() => props.modelValue, ctx.index], ([value], [previous]) => {
+		if (value == null && value === previous) return
+		const idx = selectedIndex()
+		if (idx === ctx.index.value && (value === previous || ctx.dragTouchId == null)) return
+		press.cancel()
+		// 先以当前画面为起点改向，再清理触点，避免正在拖动时跳回旧段位。
+		ctx.motion.commit(idx, undefined, false)
+		onTouchCancel(undefined, false)
+	}, { flush: 'post' })
+	watch(ctx.isDisabledAll, (disabled) => { if (disabled) onTouchCancel() })
+
+	let layoutRevision = 0
+	const resettle = (idx: number = selectedIndex()) => {
+		const revision = ++layoutRevision
+		ctx.layout.invalidate()
+		onTouchCancel(undefined, false)
+		ctx.springCtl.cancel()
+		ctx.animatedFrame.value = null
+		ctx.index.value = idx
+		ctx.segmentLength.value = 0
+		ctx.groupStart = null
+		nextTick(() => {
+			if (revision !== layoutRevision || nativeActive.value) return
+			if (ctx.isBlock.value || props.vertical) {
+				ctx.cellW.value = 0
+				ctx.layout.measure()
+			} else {
+				ctx.layout.fitCells()
+			}
+		})
+	}
+	watch(ctx.items, (_items, previous) => {
+		const value = props.modelValue ?? previous[ctx.index.value]?.value
+		resettle(selectedIndex(value))
+	})
+	// 仅布局或外观变化时，沿用当前选项，包括未绑定 v-model 的用法。
+	watch([nativeActive, trackKey, () => props.size, ctx.isBlock, ctx.hasIconSlot], () => {
+		press.cancel()
+		resettle(props.modelValue == null && ctx.index.value >= 0 ? ctx.index.value : selectedIndex())
+	})
+	const formFactor = useFormFactor()
+	const measurePlain = () => { if (!nativeActive.value) ctx.layout.measure() }
+	watch([() => props.rootClass, resolvedRootStyle], measurePlain, { deep: true, flush: 'post' })
+	watch(formFactor.events, measurePlain, { flush: 'post' })
+	let stopObserving : (() => void) | null = null
+	watch(groupEl, (element) => {
+		stopObserving?.()
+		stopObserving = element == null ? null : observeElementSize(element, () => {
+			if (groupEl.value === element) ctx.layout.measure()
+		})
+	}, { flush: 'post' })
+
+	onMounted(() => resettle())
+	onUnmounted(() => {
+		layoutRevision++
+		onTouchCancel(undefined, false)
+		stopObserving?.()
+		ctx.layout.invalidate()
+		ctx.springCtl.cancel()
+	})
+</script>
+
+<style lang="scss">
+	$thumb-inset: 2px;
+	.mio-segmented {
+		overflow: visible;
+		flex-direction: column;
+	}
+
+	.mio-segmented-track {
+		overflow: visible;
+		padding: 0 $thumb-inset;
+		background-color: var(--mio-secondary-bg);
+	}
+
+	.mio-segmented-track-vertical { padding: $thumb-inset; }
+
+	.mio-segmented-track-default { border-radius: var(--mio-radius-md); }
+	.mio-segmented-track-round { border-radius: var(--mio-radius-full); }
+
+	/* 内容宽模式：不拉伸占满，宽度随内容 */
+	.mio-segmented--hug {
+		align-self: flex-start;
+	}
+
+	/* 组：高亮、滑块、内容三层同父，按 z-index 排层序（层序只在同父兄弟间可靠） */
+	.mio-segmented-group {
+		overflow: visible;
+		position: relative;
+		z-index: 1;
+		flex-direction: row;
+		align-items: stretch;
+	}
+
+	.mio-segmented-layer-horizontal {
+		top: $thumb-inset;
+		bottom: $thumb-inset;
+		left: 0;
+	}
+
+	.mio-segmented-layer-vertical { top: 0; left: 0; right: 0; }
+
+	/* 按压高亮：几何与滑块一致 */
+	.mio-segmented-ghost {
+		position: absolute;
+		z-index: 0;
+		border-radius: calc(var(--mio-radius-md) - #{$thumb-inset});
+	}
+
+	/* @mio:standard */
+	/* #ifdef APP-ANDROID */
+	.mio-segmented-ripple { pointer-events: none; }
+	/* #endif */
+	/* @mio:end */
+
+	.mio-segmented-ghost--round {
+		border-radius: var(--mio-radius-full);
+	}
+
+	.mio-segmented-pressed { background-color: var(--mio-secondary-active-bg); }
+
+	/* 内容层：段位的父容器，兼触区 */
+	.mio-segmented-row {
+		position: relative;
+		z-index: 2;
+		flex: 1;
+		flex-direction: row;
+	}
+
+	.mio-segmented-row--vertical { flex-direction: column; }
+
+	/* #ifdef WEB */
+	.mio-segmented-drag-vertical { touch-action: pan-x; }
+	/* #endif */
+
+	.mio-segmented-row--hug {
+		flex: 0 0 auto;
+	}
+
+	/* 段位决定轨道高度，文字和图标分别在段内垂直居中。 */
+	.mio-segmented-item {
+		flex: 1;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+		min-width: 0;
+		height: 32px;
+		padding: 0 var(--mio-gap-md);
+	}
+
+	.mio-segmented-item--hug {
+		flex: 0 0 auto;
+	}
+
+	.mio-segmented-item--small {
+		height: 28px;
+	}
+
+	.mio-segmented-item--large {
+		height: 36px;
+	}
+
+	/* 文字按项目字号与行高配对，由段位垂直居中。 */
+	.mio-segmented-label {
+		flex-shrink: 1;
+		min-width: 0px;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+		font-size: var(--mio-text-sm);
+		line-height: var(--mio-leading-sm);
+		font-weight: 400;
+		color: var(--mio-emphasis-color);
+	}
+
+	.mio-segmented-label-selected { font-weight: 600; }
+
+	.mio-segmented-label-sm {
+		font-size: var(--mio-text-2xs);
+		line-height: var(--mio-leading-2xs);
+	}
+
+	.mio-segmented-label-lg {
+		font-size: var(--mio-text-base);
+		line-height: var(--mio-leading-base);
+	}
+
+	/* 图标槽独立按档位居中，不参与文字截断。 */
+	.mio-segmented-icon {
+		flex-shrink: 0;
+		flex-direction: row;
+		align-items: center;
+		height: var(--mio-leading-base);
+		overflow: visible;
+	}
+
+	.mio-segmented-icon-sm {
+		height: var(--mio-leading-sm);
+	}
+
+	.mio-segmented-icon-lg {
+		height: var(--mio-leading-lg);
+	}
+
+	.mio-segmented-icon-glyph {
+		font-size: 18px;
+		color: var(--mio-emphasis-color);
+	}
+
+	.mio-segmented-icon-glyph-sm {
+		font-size: 16px;
+	}
+
+	.mio-segmented-icon-glyph-lg {
+		font-size: 20px;
+	}
+
+	.mio-segmented-icon-gap {
+		margin-right: var(--mio-gap-xs);
+	}
+
+	.mio-segmented-disabled {
+		color: var(--mio-disabled-color);
+	}
+
+	/* 滑块：实色；圆角=主圆角减内缩量（同心）；宽=1/n，位移由 JS 驱动 */
+	.mio-segmented-pointer {
+		position: absolute;
+		z-index: 1;
+		border-radius: calc(var(--mio-radius-md) - #{$thumb-inset});
+	}
+
+	.mio-segmented-plain-thumb { background-color: var(--mio-emphasis-bg); }
+
+	.mio-segmented-pointer--round {
+		border-radius: var(--mio-radius-full);
+	}
+
+	.mio-segmented-pointer-hide {
+		opacity: 0;
+	}
+</style>

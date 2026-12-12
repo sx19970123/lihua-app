@@ -1,0 +1,146 @@
+<template>
+	<!-- @mio:standard -->
+	<view class="mio-tag-group" :class="[props.rootClass, { 'mio-tag-group-interactive': glassInteractive }]" :style="resolvedRootStyle">
+	<!-- @mio:end -->
+	<!-- @mio:lite <view class="mio-tag-group" :class="props.rootClass" :style="resolvedRootStyle"> -->
+		<mio-space :justify="justify" wrap align="center">
+			<!-- @mio:omit :class -->
+			<view v-for="option in uniqueOptions" :key="option.value" class="mio-tag-group-item"
+				:class="{ 'mio-tag-group-item-interactive': glassInteractive }">
+				<!-- @mio:omit :glass -->
+				<mio-tag :text="option.label" :color="option.color ?? ''" :size="size" :variant="variant"
+					:round="round" :glass="tagGlass" checkable :checked="option.checked"
+					@update:checked="onCheckedChange(option.value, $event)" />
+			</view>
+		</mio-space>
+	</view>
+</template>
+
+<script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/mio/components/style'
+import type { TagSize, TagVariant } from '@/components/mio-tag/types'
+import type { TagValue, TagGroupValue, TagOption } from './types'
+// @mio:standard
+import { resolveGlassOptions } from '@/utils/mio/components/glass'
+import type { GlassOptions } from '@/utils/mio/components/glass'
+import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
+// @mio:end
+
+defineOptions({ externalClasses: ['root-class'] })
+
+const props = withDefaults(defineProps<{
+	// 应用到组容器。
+	rootClass?: string
+	// 组容器的内联样式。
+	rootStyle?: StyleValue
+	// 当前页可见标签，同值选项保留第一项。
+	options: TagOption[]
+	// 多选值可跨页保留，切换选项列表时由调用方决定是否清空。
+	modelValue?: TagGroupValue
+	// 多选使用数组，单选使用一个标识或 null。
+	multiple?: boolean
+	// 允许再次点击已选的单选项取消选择。
+	allowDeselect?: boolean
+	// 组内标签尺寸。
+	size?: TagSize
+	// 标签填充方式。
+	variant?: TagVariant
+	// 使用胶囊外形。
+	round?: boolean
+	// 标签在每行内的对齐，一行放不下时换行。
+	justify?: 'start' | 'center' | 'end' | 'between'
+	// @mio:standard
+	// 组内标签开启 Q 弹时，玻璃底色统一透明，选中时只给文字着色。
+	glass?: GlassOptions
+	// @mio:end
+}>(), {
+	multiple: false,
+	allowDeselect: false,
+	size: 'default',
+	variant: 'filled',
+	round: false,
+	justify: 'start'
+})
+
+const emit = defineEmits<{
+	// 同步单选值或完整的跨页多选集合。
+	(e: 'update:modelValue', value: TagGroupValue): void
+}>()
+
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+// @mio:standard
+const glassInteractive = computed(() => resolveGlassOptions(props.glass).interactive)
+const tagGlass = computed<GlassOptions | undefined>(() => glassInteractive.value
+	? { ...props.glass, tintColor: MIO_GLASS_TINT }
+	: props.glass)
+// @mio:end
+
+const selectedValues = computed((): TagValue[] => {
+	const value = props.modelValue
+	return Array.isArray(value) ? value : []
+})
+
+// 预先计算选中状态，选项和跨页选中集合各扫描一次。
+const uniqueOptions = computed(() => {
+	const seen = new Set<TagValue>()
+	const selected = props.multiple ? new Set<TagValue>(selectedValues.value) : null
+	const options: (TagOption & { checked: boolean })[] = []
+	for (const option of props.options) {
+		const value = option.value
+		if ((typeof value === 'number' && !Number.isFinite(value)) || seen.has(value)) continue
+		seen.add(value)
+		const checked = selected == null ? props.modelValue === value : selected.has(value)
+		options.push({ ...option, checked })
+	}
+	return options
+})
+
+// 同轮连续点选使用最新提交的集合，渲染仍由父级确认。
+let pending: TagValue[] | null = null
+
+// 同步用户选择，保留不在当前页的已选值。
+function onCheckedChange(value: TagValue, checked: boolean) {
+	if (props.multiple) {
+		const current = pending ?? selectedValues.value
+		if (checked === current.includes(value)) return
+		const next = checked ? current.concat([value]) : current.filter(item => item !== value)
+		pending = next
+		emit('update:modelValue', next)
+		nextTick(() => {
+			if (pending === next) pending = null
+		})
+		return
+	}
+	if (checked) {
+		emit('update:modelValue', value)
+	} else if (props.allowDeselect) {
+		emit('update:modelValue', null)
+	}
+}
+</script>
+
+<style lang="scss" scoped>
+/* 每项四边各留半格，mio-space 抵消外侧半格。 */
+.mio-tag-group-item {
+	flex-shrink: 1;
+	min-width: 0;
+	margin: var(--mio-gap-xs);
+}
+
+/* @mio:standard */
+/* 四周留出 Q 弹形变余量。 */
+.mio-tag-group-interactive {
+	padding-top: var(--mio-gap-sm);
+	padding-right: var(--mio-gap-sm);
+	padding-bottom: var(--mio-gap-xs);
+	padding-left: var(--mio-gap-sm);
+	overflow: visible;
+}
+
+.mio-tag-group-item-interactive {
+	margin-bottom: var(--mio-gap-sm);
+	overflow: visible;
+}
+/* @mio:end */
+</style>

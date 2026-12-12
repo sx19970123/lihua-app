@@ -1,9 +1,0 @@
-{
-	"id": "lihua-segmented",
-	"displayName": "lihua 系统分段器",
-	"version": "1.0.0",
-	"description": "为 app-segmented 挂载 iOS 系统 UISegmentedControl",
-	"keywords": ["segmented", "UIKit"],
-	"engines": { "HBuilderX": "^5.38" },
-	"uni_modules": { "dependencies": [] }
-}

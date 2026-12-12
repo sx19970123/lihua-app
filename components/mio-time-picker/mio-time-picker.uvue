@@ -1,0 +1,71 @@
+<template>
+	<view class="mio-time-picker" :class="props.rootClass" :style="rootStyle">
+		<view v-for="(column, index) in columns" :key="column.unit" class="mio-time-picker-column">
+			<text class="mio-time-picker-unit mio-t-sm mio-c-secondary">{{ column.unit }}</text>
+			<!-- @mio:omit :use-native -->
+			<mio-wheel-picker :options="column.options" :model-value="column.value" :size="props.size"
+				:use-native="props.useNative" @update:model-value="onSelect(index, $event)" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 一级，各端共用时间范围计算，控件选择交给单列滚轮。
+	import type { WheelValue } from '@/components/mio-wheel-picker/types'
+	import { createValueFormat } from '@/utils/mio/datetime-format'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { clampTime, normalizeTime } from '@/utils/mio/time'
+	import { timeColumns } from './core/columns'
+	import type { MioTimePickerProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioTimePickerProps>(), {
+		precision: 'second', size: 'default',
+		// @mio:standard
+		useNative: true,
+		// @mio:end
+	})
+	const emit = defineEmits<{
+		/** 同步本次滚动选中的完整时间。 */
+		(e: 'update:modelValue', time: string): void
+		/** 用户选择变化时触发，外部赋值不触发。 */
+		(e: 'change', time: string): void
+	}>()
+
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const local = ref('')
+	const codec = computed(() => createValueFormat(props.precision, props.valueFormat, true))
+	const min = computed(() => normalizeTime(codec.value.parseInput(props.min ?? ''), props.precision))
+	const max = computed(() => normalizeTime(codec.value.parseInput(props.max ?? ''), props.precision, true))
+	const selected = computed(() => {
+		const time = props.modelValue === undefined ? local.value : codec.value.parse(props.modelValue)
+		return clampTime(normalizeTime(time, props.precision), min.value, max.value)
+	})
+	const columns = computed(() => timeColumns(selected.value, min.value, max.value))
+	let pending: string | null = null
+
+	/** 同轮内多列先后停稳时基于最新值合并，下一轮再以父级回写为准。 */
+	function onSelect(index: number, value: WheelValue) {
+		if (min.value > max.value || !columns.value[index]?.options.some(row => row.value === value)) return
+		const current = pending ?? selected.value
+		const offset = index * 3
+		const next = clampTime(current.slice(0, offset) + value + current.slice(offset + 2), min.value, max.value)
+		if (next === current) return
+		pending = next
+		if (props.modelValue === undefined) local.value = next
+		const output = codec.value.format(next)
+		emit('update:modelValue', output)
+		emit('change', output)
+		nextTick(() => {
+			if (pending === next) pending = null
+		})
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+
+	.mio-time-picker { flex-direction: row; }
+	.mio-time-picker-column { flex: 1; min-width: 0; }
+	.mio-time-picker-unit { text-align: center; font-weight: 600; margin: var(--mio-gap-sm) 0; }
+</style>

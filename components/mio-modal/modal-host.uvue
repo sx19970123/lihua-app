@@ -1,0 +1,98 @@
+<template>
+	<!-- @mio:omit :glass -->
+	<mio-modal v-if="current != null" :visible="visible" :confirm-loading="loading"
+		:root-class="current.options.rootClass" :root-style="current.options.rootStyle"
+		:title="current.options.title" :content="current.options.content"
+		:confirm-text="current.options.confirmText" :cancel-text="current.options.cancelText"
+		:show-cancel="current.options.showCancel" :button-layout="current.options.buttonLayout"
+		:reverse-buttons="current.options.reverseButtons" :confirm-variant="current.options.confirmVariant"
+		:glass="current.options.glass" :back-behavior="current.options.backBehavior"
+		:close-on-overlay="current.options.closeOnOverlay" :width="current.options.width"
+		@confirm="confirm" @cancel="cancel" @closed="finish" />
+</template>
+
+<script setup lang="ts">
+	import { registerModalHost } from './modal'
+	import type { ModalRequest } from './modal'
+	import type { ModalAction } from './types'
+
+	const page = getCurrentInstance()?.proxy?.$page as UniPage | null | undefined
+	const current = shallowRef<ModalRequest | null>(null)
+	const visible = ref(false)
+	const loading = ref(false)
+	const queue: ModalRequest[] = []
+	let action: ModalAction = 'cancel'
+	let unregister: (() => void) | null = null
+
+	// 当前请求结算后再显示下一条。
+	function showNext() {
+		if (current.value != null) return
+		const next = queue.shift()
+		if (next == null) return
+		action = 'cancel'
+		current.value = next
+		visible.value = true
+	}
+
+	// 所有静态调用按提交顺序排队。
+	function enqueue(request: ModalRequest) {
+		queue.push(request)
+		showNext()
+	}
+
+	// 异步确认期间不允许取消。
+	function cancel() {
+		if (visible.value && !loading.value) visible.value = false
+	}
+
+	// 异步确认的结果只交给发起它的请求。
+	async function confirm() {
+		const request = current.value
+		if (request == null || loading.value || !visible.value) return
+		loading.value = true
+		try {
+			const result = await request.options.onConfirm?.()
+			if (current.value === request && result !== false) {
+				action = 'confirm'
+				visible.value = false
+			}
+		} catch (error) {
+			console.error('Modal 确认操作失败', error)
+		} finally {
+			if (current.value === request) loading.value = false
+		}
+	}
+
+	// 只结算当前已关闭的请求，忽略迟到的关闭通知。
+	function finish() {
+		const request = current.value
+		if (request == null || visible.value) return
+		current.value = null
+		request.resolve({ action })
+		showNext()
+	}
+
+	// 首次渲染前就被取消的请求没有退场动画，也不会收到 closed。
+	watch(current, (request) => {
+		if (request != null && !visible.value) finish()
+	}, { flush: 'post' })
+
+	// 宿主卸载时同时结束当前请求和等待中的请求。
+	function cancelAll() {
+		const request = current.value
+		visible.value = false
+		loading.value = false
+		current.value = null
+		request?.resolve({ action: 'cancel' })
+		for (const pending of queue.splice(0)) pending.resolve({ action: 'cancel' })
+	}
+
+	onMounted(() => {
+		if (page != null) unregister = registerModalHost(page, { enqueue, cancel })
+	})
+	// 页面隐藏时保留当前请求和队列；页面真正卸载时再取消。
+	onUnmounted(() => {
+		unregister?.()
+		cancelAll()
+	})
+</script>

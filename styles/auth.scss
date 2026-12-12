@@ -15,11 +15,11 @@
 }
 
 .auth-title {
-	font-size: var(--std-text-2xl);
+	font-size: var(--mio-text-2xl);
 	font-weight: bold;
-	line-height: var(--std-leading-2xl);
-	color: var(--std-emphasis-color);
-	margin-bottom: var(--std-gap-lg);
+	line-height: var(--mio-leading-2xl);
+	color: var(--mio-emphasis-color);
+	margin-bottom: var(--mio-gap-lg);
 }
 
 /* 断连提示与注册入口互斥单槽：定高等于按钮行，状态切换零位移 */
@@ -27,37 +27,37 @@
 	height: 44px;
 	justify-content: center;
 	align-items: flex-start;
-	margin-bottom: var(--std-gap-sm);
+	margin-bottom: var(--mio-gap-sm);
 }
 
 /* 表单项与登录按钮的间距包裹 */
 .auth-field {
-	margin-top: var(--std-form-gap);
+	margin-top: var(--mio-form-gap);
 }
 
 /* 前置图标 */
 .auth-icon {
 	font-size: 18px;
-	color: var(--std-tertiary-color);
+	color: var(--mio-tertiary-color);
 }
 
 .login-btn-wrap {
-	margin-top: var(--std-section-gap);
+	margin-top: var(--mio-section-gap);
 }
 
 /* 登录按钮：原生 type=primary，高度由 padding 撑出（不设 height） */
 .auth-btn {
 	width: 100%;
-	padding: var(--std-btn-pad-y) var(--std-gap-lg);
-	border-radius: var(--std-radius-full);
-	background-color: var(--std-primary);
-	font-size: var(--std-text-lg);
-	line-height: var(--std-leading-lg);
+	padding: var(--mio-btn-pad-y) var(--mio-gap-lg);
+	border-radius: var(--mio-radius-full);
+	background-color: var(--mio-primary);
+	font-size: var(--mio-text-lg);
+	line-height: var(--mio-leading-lg);
 	color: #ffffff;
 }
 
 .remember-row {
-	margin-top: var(--std-gap-xl);
+	margin-top: var(--mio-gap-xl);
 	flex-direction: row;
 	align-items: center;
 }
@@ -68,26 +68,26 @@
 }
 
 .text-font {
-	font-size: var(--std-text-base);
-	line-height: var(--std-leading-base);
-	color: var(--std-emphasis-color);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
+	color: var(--mio-emphasis-color);
 }
 
 .text-btn {
-	font-size: var(--std-text-base);
-	line-height: var(--std-leading-base);
-	color: var(--std-primary);
-	margin-left: var(--std-gap-xs);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
+	color: var(--mio-primary);
+	margin-left: var(--mio-gap-xs);
 }
 
 .err-msg {
-	color: var(--std-danger);
+	color: var(--mio-danger);
 }
 
 /* 协议行常驻底部（x 端键盘覆盖不推挤布局，无需键盘联动显隐） */
 .auth-protocol {
 	position: fixed;
-	bottom: var(--std-gap-3xl);
+	bottom: var(--mio-gap-3xl);
 	left: 0;
 	right: 0;
 	flex-direction: row;
@@ -101,9 +101,9 @@
 }
 
 .protocol-text {
-	margin-left: var(--std-gap-xs);
-	color: var(--std-tertiary-color);
-	font-size: var(--std-text-base);
-	line-height: var(--std-leading-base);
+	margin-left: var(--mio-gap-xs);
+	color: var(--mio-tertiary-color);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
 }
 

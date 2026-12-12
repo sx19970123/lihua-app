@@ -1,0 +1,226 @@
+@import '@/styles/mio/typography.scss';
+@import '@/styles/mio/press.scss';
+
+// 辅助网格沿用半透明白色。
+$line: rgba(255, 255, 255, 0.54);
+
+.mio-cropper {
+	flex: 1;
+	position: relative;
+	background-color: var(--mio-page-bg);
+	overflow: hidden;
+}
+
+// 操作区和安全区统一叠在裁剪预览上方。
+.mio-cropper-header,
+.mio-cropper-surface {
+	position: relative;
+	z-index: 4;
+	/* #ifndef MP-WEIXIN */
+	backdrop-filter: blur(4px);
+	/* #endif */
+}
+
+.mio-cropper-header {
+	overflow: visible;
+	padding-left: var(--mio-gap-sm);
+	padding-right: var(--mio-gap-sm);
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.mio-cropper-action {
+	width: 76px;
+	overflow: visible;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.mio-cropper-action-leading { justify-content: flex-start; }
+.mio-cropper-action-trailing { justify-content: flex-end; }
+
+.mio-cropper-text { color: var(--mio-emphasis-color); }
+
+/* #ifdef MP-WEIXIN */
+// 小程序端操作按钮与胶囊同排：取消、完成靠左排成一组，复原独占屏幕中间。
+.mio-cropper-header { justify-content: flex-start; }
+.mio-cropper-action { width: auto; }
+.mio-cropper-action-trailing { margin-left: var(--mio-gap-sm); }
+.mio-cropper-reset {
+	position: absolute;
+	left: 50%;
+	top: 0;
+	width: 76px;
+	height: 100%;
+	margin-left: -38px;
+}
+/* #endif */
+
+// 允许原图延伸到操作栏下方，由外层裁剪屏幕边界。
+.mio-cropper-stage {
+	background-color: var(--mio-page-bg);
+	flex: 1;
+	position: relative;
+	z-index: 0;
+	overflow: visible;
+	justify-content: center;
+	align-items: center;
+	/* #ifdef WEB */
+	touch-action: none;
+	/* #endif */
+}
+
+.mio-cropper-photo { position: absolute; z-index: 1; pointer-events: none; }
+/* #ifdef APP-ANDROID */
+.mio-cropper-photo-surface { overflow: visible; }
+.mio-cropper-android-image { width: 100%; height: 100%; }
+/* #endif */
+// 清晰图只在裁剪框内露出。
+.mio-cropper-window { position: absolute; z-index: 3; overflow: hidden; }
+.mio-cropper-selection { position: absolute; overflow: hidden; }
+/* #ifdef MP-WEIXIN */
+// 小程序端垫一份模糊副本，清晰图片只露出裁剪框内，遮罩和操作区叠在副本上；图层只靠变换定位。
+.mio-cropper-photo { will-change: transform; }
+// 模糊副本裁在图片边界内，模糊不溢出到图片之外。
+.mio-cropper-photo-blur { overflow: hidden; }
+.mio-cropper-backdrop { flex: 1; filter: blur(6px); }
+/* #endif */
+// 整层调暗和模糊，裁剪窗口在其上显示清晰图。遮罩始终铺满舞台。
+.mio-cropper-shade {
+	position: absolute;
+	z-index: 2;
+	/* #ifdef APP-ANDROID */
+	box-sizing: border-box;
+	/* #endif */
+	/* #ifndef APP-ANDROID */
+	top: 0;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	/* #endif */
+	/* #ifndef MP-WEIXIN */
+	backdrop-filter: blur(4px);
+	/* #endif */
+	pointer-events: none;
+}
+
+.mio-cropper-frame {
+	position: absolute;
+	z-index: 4;
+	overflow: visible;
+	border-width: 1px;
+	border-style: solid;
+	border-color: var(--mio-emphasis-color);
+}
+
+.mio-cropper-grid-vertical {
+	position: absolute;
+	width: 1px;
+	top: 0;
+	bottom: 0;
+	background-color: $line;
+	pointer-events: none;
+}
+
+.mio-cropper-grid-horizontal {
+	position: absolute;
+	height: 1px;
+	left: 0;
+	right: 0;
+	background-color: $line;
+	pointer-events: none;
+}
+
+$grip-size: 32px;
+$grip-half: $grip-size * 0.5;
+$edge-length: 44px;
+$edge-mark-length: 28px;
+$edge-mark-inset: ($edge-length - $edge-mark-length) * 0.5;
+
+.mio-cropper-handle { position: absolute; width: $grip-size; height: $grip-size; }
+.mio-cropper-handle-horizontal { position: absolute; width: 15px; height: 3px; background-color: var(--mio-emphasis-color); }
+.mio-cropper-handle-vertical { position: absolute; width: 3px; height: 15px; background-color: var(--mio-emphasis-color); }
+@each $y in top, bottom {
+	@each $x in left, right {
+		.mio-cropper-handle-#{$y}-#{$x} {
+			#{$y}: -$grip-half;
+			#{$x}: -$grip-half;
+		}
+		.mio-cropper-corner-mark-#{$y}-#{$x} {
+			#{$y}: $grip-half;
+			#{$x}: $grip-half;
+		}
+	}
+}
+
+.mio-cropper-edge { position: absolute; }
+.mio-cropper-edge-mark { position: absolute; background-color: var(--mio-emphasis-color); }
+@each $side in top, bottom {
+	.mio-cropper-edge-#{$side} {
+		#{$side}: -$grip-half;
+		left: 50%;
+		margin-left: $edge-length * -0.5;
+		width: $edge-length;
+		height: $grip-size;
+	}
+	.mio-cropper-edge-mark-#{$side} { #{$side}: $grip-half; left: $edge-mark-inset; width: $edge-mark-length; height: 3px; }
+}
+@each $side in left, right {
+	.mio-cropper-edge-#{$side} {
+		#{$side}: -$grip-half;
+		top: 50%;
+		margin-top: $edge-length * -0.5;
+		width: $grip-size;
+		height: $edge-length;
+	}
+	.mio-cropper-edge-mark-#{$side} { #{$side}: $grip-half; top: $edge-mark-inset; width: 3px; height: $edge-mark-length; }
+}
+
+@media (prefers-color-scheme: light) {
+	.mio-cropper-frame { border-color: var(--mio-secondary-color); }
+	.mio-cropper-handle-horizontal,
+	.mio-cropper-handle-vertical,
+	.mio-cropper-edge-mark { background-color: var(--mio-secondary-color); }
+}
+
+.mio-cropper-tools {
+	height: 64px;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+}
+
+.mio-cropper-tool {
+	width: 90px;
+	flex-shrink: 0;
+	height: 56px;
+	justify-content: center;
+	align-items: center;
+}
+
+.mio-cropper-tool-icon {
+	height: 24px;
+	margin-bottom: var(--mio-gap-xs);
+	justify-content: center;
+	align-items: center;
+}
+
+// 比例选项单行展示，放不下时由 Tabs 横向滚动。
+.mio-cropper-ratios {
+	padding-bottom: var(--mio-gap-sm);
+	padding-top: var(--mio-gap-sm);
+	padding-left: var(--mio-page-margin-x);
+	padding-right: var(--mio-page-margin-x);
+}
+
+
+.mio-cropper-canvas {
+	position: absolute;
+	left: -9999px;
+	top: -9999px;
+	width: 1px;
+	height: 1px;
+	pointer-events: none;
+}

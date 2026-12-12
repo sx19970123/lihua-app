@@ -9,6 +9,9 @@
     "vue": "^3.5.45"
   },
   "scripts": {
+    "mio:test": "node scripts/test-mio.mjs",
+    "mio:build": "node scripts/build-mio.mjs",
+    "mio:check": "node scripts/build-mio.mjs --check",
     "theme": "node scripts/theme.mjs",
     "theme:check": "node scripts/theme.mjs --check"
   }

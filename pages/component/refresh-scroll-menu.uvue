@@ -2,18 +2,16 @@
 	<view class="page-padding demo-page">
 		<demo-header title="下拉刷新与加载更多" />
 		<view class="demo-section">
-			<app-list>
-				<app-list-item title="局部" arrow hover @click="openDemo('/pages/component/refresh-scroll-local')" />
-				<app-list-item title="整页" :divider="false" arrow hover
+			<mio-list>
+				<mio-list-item title="局部" :divider="false" arrow hover @click="openDemo('/pages/component/refresh-scroll-local')" />
+				<mio-list-item title="整页" arrow hover
 					@click="openDemo('/pages/component/refresh-scroll-full')" />
-			</app-list>
+			</mio-list>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppList from '@/components/app-list/app-list.uvue'
-	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
 	import DemoHeader from './demo-header.uvue'
 
 	const openDemo = (url: string) => {

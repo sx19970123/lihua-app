@@ -3,16 +3,16 @@
 		<demo-header title="标签 Tag & TagGroup" desc="自动色板衍生、三种变体、单多选标签组与原生液态玻璃" badge="数据展示" />
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="交互预览" :extra="playVariant + ' · ' + playSize">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="交互预览" :extra="playVariant + ' · ' + playSize">
 						<view class="demo-stage">
-							<app-tag v-if="playVisible" v-model:checked="playChecked" text="属性预览标签" :color="playColorStr"
+							<mio-tag v-if="playVisible" v-model:checked="playChecked" text="属性预览标签" :color="playColorStr"
 								:variant="playVariantTyped" :size="playSizeTyped" :round="playRound" :icon="playIcon ? 'star' : ''"
 								:root-class="dimTag ? 'tag-demo-dim' : undefined" :root-style="squareTag ? squareStyle : undefined"
 								:glass="glassAvailable ? { enabled: previewGlass } : undefined"
 								:checkable="playCheckable" :closable="playClosable" @close="playVisible = false" />
-							<app-button v-else text="标签已关闭，点击恢复" size="small" variant="filled" round @click="playVisible = true" />
+							<mio-button v-else text="标签已关闭，点击恢复" size="small" variant="filled" round @click="playVisible = true" />
 						</view>
 
 						<view v-if="playCheckable" class="demo-status-bar">
@@ -22,124 +22,124 @@
 						<view class="demo-controls">
 							<view class="demo-prop-group demo-prop-group-first">
 								<text class="demo-prop-label">变体（variant）</text>
-								<app-segmented v-model="playVariant" :options="variantOptions" size="small" />
+								<mio-segmented v-model="playVariant" :options="variantOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">尺寸（size）</text>
-								<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+								<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">颜色（color）</text>
-								<app-tag-group v-model="playColor" :options="playColorOptions" size="small" round />
+								<mio-tag-group v-model="playColor" :options="playColorOptions" size="small" round />
 							</view>
 							<view class="demo-prop-group">
-								<app-space wrap gap="md">
-									<app-space-item><app-checkbox v-model:checked="playRound" label="胶囊(round)" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playIcon" label="图标(icon)" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playCheckable" label="可选中" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playClosable" label="可关闭" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="dimTag" label="降低不透明度（root-class）" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="squareTag" label="直角外壳（root-style）" /></app-space-item>
-									<app-space-item v-if="glassAvailable"><app-checkbox v-model:checked="previewGlass" label="液态玻璃" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item><mio-checkbox v-model:checked="playRound" label="胶囊(round)" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playIcon" label="图标(icon)" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playCheckable" label="可选中" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playClosable" label="可关闭" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="dimTag" label="降低不透明度（root-class）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="squareTag" label="直角外壳（root-style）" /></mio-space-item>
+									<mio-space-item v-if="glassAvailable"><mio-checkbox v-model:checked="previewGlass" label="液态玻璃" /></mio-space-item>
+								</mio-space>
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="预设颜色（PRESET_COLORS）">
-						<app-space wrap gap="sm">
-							<app-space-item v-for="color in presetColors" :key="color">
-								<app-tag :text="color" :color="color" />
-							</app-space-item>
-						</app-space>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="语义状态、变体与自定义">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="预设颜色（PRESET_COLORS）">
+						<mio-space wrap gap="sm">
+							<mio-space-item v-for="color in presetColors" :key="color">
+								<mio-tag :text="color" :color="color" />
+							</mio-space-item>
+						</mio-space>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="语义状态、变体与自定义">
 						<text class="demo-prop-label">语义状态</text>
 						<view class="demo-mt-sm">
-							<app-space wrap gap="sm">
-								<app-space-item><app-tag text="默认" /></app-space-item>
-								<app-space-item><app-tag text="主色" color="primary" /></app-space-item>
-								<app-space-item><app-tag text="处理中" color="processing" /></app-space-item>
-								<app-space-item><app-tag text="成功" color="success" icon="check" /></app-space-item>
-								<app-space-item><app-tag text="警告" color="warning" /></app-space-item>
-								<app-space-item><app-tag text="错误" color="error" /></app-space-item>
-							</app-space>
+							<mio-space wrap gap="sm">
+								<mio-space-item><mio-tag text="默认" /></mio-space-item>
+								<mio-space-item><mio-tag text="主色" color="primary" /></mio-space-item>
+								<mio-space-item><mio-tag text="处理中" color="processing" /></mio-space-item>
+								<mio-space-item><mio-tag text="成功" color="success" icon="check" /></mio-space-item>
+								<mio-space-item><mio-tag text="警告" color="warning" /></mio-space-item>
+								<mio-space-item><mio-tag text="错误" color="error" /></mio-space-item>
+							</mio-space>
 						</view>
 
 						<text class="demo-prop-label demo-mt-lg">变体、尺寸、渐变与 #icon 插槽</text>
 						<view class="demo-mt-sm">
-							<app-space wrap gap="sm" align="center">
-								<app-space-item><app-tag text="淡底" color="purple" /></app-space-item>
-								<app-space-item><app-tag text="描边" color="purple" variant="outlined" /></app-space-item>
-								<app-space-item><app-tag text="实底" color="purple" variant="solid" /></app-space-item>
-								<app-space-item><app-tag text="小号" color="cyan" size="small" /></app-space-item>
-								<app-space-item><app-tag text="大号" color="cyan" size="large" /></app-space-item>
-								<app-space-item>
-									<app-tag text="自定义图标" color="#625be5" round>
+							<mio-space wrap gap="sm" align="center">
+								<mio-space-item><mio-tag text="淡底" color="purple" /></mio-space-item>
+								<mio-space-item><mio-tag text="描边" color="purple" variant="outlined" /></mio-space-item>
+								<mio-space-item><mio-tag text="实底" color="purple" variant="solid" /></mio-space-item>
+								<mio-space-item><mio-tag text="小号" color="cyan" size="small" /></mio-space-item>
+								<mio-space-item><mio-tag text="大号" color="cyan" size="large" /></mio-space-item>
+								<mio-space-item>
+									<mio-tag text="自定义图标" color="#625be5" round>
 										<template #icon="{ iconSize }">
-											<app-icon class="demo-tag-star" name="star" :size="iconSize" />
+											<mio-icon class="demo-tag-star" name="star" :size="iconSize" />
 										</template>
-									</app-tag>
-								</app-space-item>
-								<app-space-item>
-									<app-tag text="渐变" color="linear-gradient(to right,blue,purple)" variant="solid" round />
-								</app-space-item>
-							</app-space>
+									</mio-tag>
+								</mio-space-item>
+								<mio-space-item>
+									<mio-tag text="渐变" color="linear-gradient(to right,blue,purple)" variant="solid" round />
+								</mio-space-item>
+							</mio-space>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="选中与关闭交互">
-						<app-space wrap gap="md" align="center">
-							<app-space-item>
-								<app-tag v-model:checked="primaryChecked" text="主色选中" checkable round />
-							</app-space-item>
-							<app-space-item v-if="customVisible">
-								<app-tag v-model:checked="customChecked" text="科幻" color="geekblue" variant="outlined" checkable
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="选中与关闭交互">
+						<mio-space wrap gap="md" align="center">
+							<mio-space-item>
+								<mio-tag v-model:checked="primaryChecked" text="主色选中" checkable round />
+							</mio-space-item>
+							<mio-space-item v-if="customVisible">
+								<mio-tag v-model:checked="customChecked" text="科幻" color="geekblue" variant="outlined" checkable
 									closable round @close="customVisible = false" />
-							</app-space-item>
-							<app-space-item v-if="removableVisible">
-								<app-tag text="已看过" color="success" closable @close="removableVisible = false" />
-							</app-space-item>
-						</app-space>
+							</mio-space-item>
+							<mio-space-item v-if="removableVisible">
+								<mio-tag text="已看过" color="success" closable @close="removableVisible = false" />
+							</mio-space-item>
+						</mio-space>
 						<view class="demo-mt-md">
-							<app-button text="重置选中与关闭状态" size="small" variant="filled" round @click="reset" />
+							<mio-button text="重置选中与关闭状态" size="small" variant="filled" round @click="reset" />
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="标签组（app-tag-group）">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="标签组（mio-tag-group）">
 						<text class="demo-prop-label">单选 · 保留已选项（当前：{{ singleSelection ?? '无' }}）</text>
 						<view class="demo-mt-sm">
-							<app-tag-group v-model="singleSelection" :options="groupOptions" round
+							<mio-tag-group v-model="singleSelection" :options="groupOptions" round
 								:root-class="outlineGroup ? 'tag-demo-group-outline' : undefined"
 								:root-style="padGroup ? groupPadding : undefined" />
-							<app-space wrap gap="md">
-								<app-space-item><app-checkbox v-model:checked="outlineGroup" label="整组描边（root-class）" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="padGroup" label="整组内距（root-style）" /></app-space-item>
-							</app-space>
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="outlineGroup" label="整组描边（root-class）" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="padGroup" label="整组内距（root-style）" /></mio-space-item>
+							</mio-space>
 						</view>
 
 						<text class="demo-prop-label demo-mt-lg">单选 · 允许再点取消（当前：{{ optionalSelection ?? '无' }}）</text>
 						<view class="demo-mt-sm">
-							<app-tag-group v-model="optionalSelection" :options="groupOptions" allow-deselect round />
+							<mio-tag-group v-model="optionalSelection" :options="groupOptions" allow-deselect round />
 						</view>
 
 						<text class="demo-prop-label demo-mt-lg">多选模式（当前：{{ multipleSelection.join(', ') || '无' }}）</text>
 						<view class="demo-mt-sm">
-							<app-tag-group v-model="multipleSelection" :options="groupOptions" multiple round />
+							<mio-tag-group v-model="multipleSelection" :options="groupOptions" multiple round />
 						</view>
-					</app-card>
-				</app-space-item>
-			</app-space>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 
 		<view class="demo-section-head">
 			<text class="demo-section-title">液态玻璃标签与标签组</text>
-			<text class="app-t-2xs app-c-tertiary">{{ glassAvailable ? 'iOS 26+ 原生效果' : '需 iOS 26 及以上' }}</text>
+			<text class="mio-t-2xs mio-c-tertiary">{{ glassAvailable ? 'iOS 26+ 原生效果' : '需 iOS 26 及以上' }}</text>
 		</view>
 
 		<view class="demo-glass-stage">
@@ -147,34 +147,34 @@
 			<view class="demo-groups demo-glass-content">
 				<text class="demo-prop-label">单个玻璃标签</text>
 				<view class="demo-mt-sm">
-					<app-space class="app-glass-overflow" wrap gap="md" align="center">
-						<app-space-item><app-tag text="玻璃" round :glass="{ enabled: true }" /></app-space-item>
-						<app-space-item>
-							<app-tag text="着色玻璃" round :glass="{ enabled: true, tintColor: 'rgba(64, 128, 255, 0.35)' }" />
-						</app-space-item>
-						<app-space-item>
-							<app-tag v-model:checked="glassChecked" text="Q 弹选中" color="primary" checkable round
+					<mio-space class="mio-overflow-visible" wrap gap="md" align="center">
+						<mio-space-item><mio-tag text="玻璃" round :glass="{ enabled: true }" /></mio-space-item>
+						<mio-space-item>
+							<mio-tag text="着色玻璃" round :glass="{ enabled: true, tintColor: 'rgba(64, 128, 255, 0.35)' }" />
+						</mio-space-item>
+						<mio-space-item>
+							<mio-tag v-model:checked="glassChecked" text="Q 弹选中" color="primary" checkable round
 								:glass="{ enabled: true, interactive: true }" />
-						</app-space-item>
-					</app-space>
+						</mio-space-item>
+					</mio-space>
 				</view>
 
 				<text class="demo-prop-label demo-mt-lg">普通标签组</text>
 				<view class="demo-mt-sm">
-					<app-tag-group v-model="glassGroupSelection" :options="glassGroupOptions" multiple round />
+					<mio-tag-group v-model="glassGroupSelection" :options="glassGroupOptions" multiple round />
 				</view>
 				<text class="demo-prop-label demo-mt-md">居中标签组</text>
 				<view class="demo-mt-sm">
-					<app-tag-group v-model="glassGroupSelection" :options="glassGroupOptions" justify="center" multiple round />
+					<mio-tag-group v-model="glassGroupSelection" :options="glassGroupOptions" justify="center" multiple round />
 				</view>
 				<text class="demo-prop-label demo-mt-md">静态玻璃标签组</text>
 				<view class="demo-mt-sm">
-					<app-tag-group v-model="glassGroupSelection" :options="glassGroupOptions"
+					<mio-tag-group v-model="glassGroupSelection" :options="glassGroupOptions"
 						:glass="{ enabled: true }" multiple round />
 				</view>
 				<text class="demo-prop-label demo-mt-md">玻璃 + Q 弹标签组</text>
 				<view class="demo-mt-sm">
-					<app-tag-group v-model="glassGroupSelection" :options="glassGroupOptions"
+					<mio-tag-group v-model="glassGroupSelection" :options="glassGroupOptions"
 						:glass="{ enabled: true, interactive: true }" multiple round />
 				</view>
 			</view>
@@ -183,19 +183,10 @@
 </template>
 
 <script setup lang="ts">
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppIcon from '@/components/app-icon/index.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import AppTag from '@/components/app-tag/index.uvue'
-	import type { TagSize, TagVariant } from '@/components/app-tag/types'
-	import AppTagGroup from '@/components/app-tag-group/index.uvue'
-	import type { TagGroupValue } from '@/components/app-tag-group/types'
-	import { PRESET_COLORS } from '@/utils/components/color'
-	import { supportsGlass } from '@/utils/components/glass'
+	import type { TagSize, TagVariant } from '@/components/mio-tag/types'
+	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import { PRESET_COLORS } from '@/utils/mio/components/color'
+	import { supportsGlass } from '@/utils/mio/components/glass'
 	import DemoHeader from './demo-header.uvue'
 	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 
@@ -205,7 +196,7 @@
 	const previewGlass = ref(false)
 	const outlineGroup = ref(false)
 	const padGroup = ref(false)
-	const groupPadding = { padding: 'var(--std-gap-md)' }
+	const groupPadding = { padding: 'var(--mio-gap-md)' }
 
 	const playVariant = ref<string>('filled')
 	const playSize = ref<string>('default')
@@ -273,12 +264,12 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/glass-overflow.scss';
+	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 
 	.demo-tag-star {
-		color: var(--std-primary);
+		color: var(--mio-primary);
 	}
 
 	.demo-glass-stage {
@@ -293,13 +284,13 @@
 	}
 
 	.demo-groups {
-		padding: var(--std-gap-lg);
+		padding: var(--mio-gap-lg);
 	}
 	.tag-demo-dim {
 		opacity: 0.5;
 	}
 
 	.tag-demo-group-outline {
-		border: 1px solid var(--std-primary);
+		border: 1px solid var(--mio-primary);
 	}
 </style>

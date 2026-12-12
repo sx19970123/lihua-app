@@ -1,0 +1,58 @@
+import { HasNativeMask, ShowMaskRegions, ShowMaskRegionsChecked, SetMaskRegionAlphas, HideMask, MaskStrip, MaskTap } from '../interface.uts'
+import { UniPageImpl } from 'DCloudUniappRuntime'
+import { UIView } from 'UIKit'
+
+// 宿主页的页面根视图：按页面 id 取，没有 id 或取不到时取当前页
+function pageRootView(pageId : string | null) : UIView | null {
+	if (pageId != null) {
+		const view = new UniPageImpl(pageId = pageId!).getIOSView()
+		if (view != null) {
+			return view
+		}
+	}
+	const pages = getCurrentPages()
+	if (pages.length == 0) {
+		return null
+	}
+	return pages[pages.length - 1].getIOSView()
+}
+
+export const hasNativeMask : HasNativeMask = function () : boolean {
+	return true
+}
+
+let maskTap : MaskTap | null = null
+let maskGeneration = 0
+
+@UTSJS.keepAlive
+export function onMaskTap(callback : MaskTap) : void {
+	maskTap = callback
+}
+
+// 窗口条带拍平成 [top, bottom, …]；页顶条带挂宿主页的页面根视图
+export const showMaskRegionsChecked : ShowMaskRegionsChecked = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number, onReady : (ready : boolean) => void) : void {
+	const generation = ++maskGeneration
+	const rects : number[] = []
+	for (let i = 0; i < windowStrips.length; i++) {
+		rects.push(windowStrips[i].top, windowStrips[i].bottom)
+	}
+	MaskOverlay.showSwift(host = pageRootView(pageId), contentTop = contentTop, rects = rects, topAlpha = topAlpha, windowAlpha = windowAlpha, onTopTap = () => {
+		if (generation === maskGeneration) maskTap?.(false)
+	}, onWindowTap = () => {
+		if (generation === maskGeneration) maskTap?.(true)
+	}, onReady = onReady)
+}
+
+// 保留原调用签名。挂载回执只触发一次，不持有跨页面回调。
+export const showMaskRegions : ShowMaskRegions = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number) : void {
+	showMaskRegionsChecked(pageId, contentTop, windowStrips, topAlpha, windowAlpha, function (_ready : boolean) {})
+}
+
+export const setMaskRegionAlphas : SetMaskRegionAlphas = function (topAlpha : number, windowAlpha : number) : void {
+	MaskOverlay.setAlphaSwift(topAlpha = topAlpha, windowAlpha = windowAlpha)
+}
+
+export const hideMask : HideMask = function () : void {
+	maskGeneration++
+	MaskOverlay.hideSwift()
+}

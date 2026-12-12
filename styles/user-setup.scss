@@ -36,34 +36,34 @@
 
 .setup-icon {
 	font-size: 60px;
-	color: var(--std-primary);
+	color: var(--mio-primary);
 }
 
 .setup-title {
-	font-size: var(--std-text-2xl);
+	font-size: var(--mio-text-2xl);
 	font-weight: bold;
-	line-height: var(--std-leading-2xl);
+	line-height: var(--mio-leading-2xl);
 	/* 主字体色 */
-	color: var(--std-emphasis-color);
-	margin-top: var(--std-gap-2xl);
+	color: var(--mio-emphasis-color);
+	margin-top: var(--mio-gap-2xl);
 }
 
 .setup-desc {
-	font-size: var(--std-text-base);
-	line-height: var(--std-leading-base);
-	color: var(--std-tertiary-color);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
+	color: var(--mio-tertiary-color);
 	text-align: center;
-	margin-top: var(--std-gap-sm);
+	margin-top: var(--mio-gap-sm);
 }
 
 .setup-form {
 	width: 100%;
-	margin-top: var(--std-section-gap);
+	margin-top: var(--mio-section-gap);
 }
 
 /* 表单项间距（与登录页一致） */
 .setup-field {
-	margin-top: var(--std-form-gap);
+	margin-top: var(--mio-form-gap);
 }
 
 .setup-btns {
@@ -73,11 +73,11 @@
 /* 主按钮：与登录页 auth-btn 同视觉，高度由 padding 撑出 */
 .setup-btn {
 	width: 100%;
-	padding: var(--std-btn-pad-y) var(--std-gap-lg);
-	border-radius: var(--std-radius-full);
-	background-color: var(--std-primary);
-	font-size: var(--std-text-lg);
-	line-height: var(--std-leading-lg);
+	padding: var(--mio-btn-pad-y) var(--mio-gap-lg);
+	border-radius: var(--mio-radius-full);
+	background-color: var(--mio-primary);
+	font-size: var(--mio-text-lg);
+	line-height: var(--mio-leading-lg);
 	color: #ffffff;
 }
 
@@ -85,52 +85,52 @@
 	flex-direction: row;
 	justify-content: center;
 	align-items: center;
-	margin-top: var(--std-gap-lg);
+	margin-top: var(--mio-gap-lg);
 }
 
 /* 次级文字按钮（上一步/以后再说/返回登录） */
 .setup-ghost-btn {
-	font-size: var(--std-text-base);
-	line-height: var(--std-leading-base);
-	color: var(--std-tertiary-color);
-	padding: var(--std-gap-xs) var(--std-gap-sm);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
+	color: var(--mio-tertiary-color);
+	padding: var(--mio-gap-xs) var(--mio-gap-sm);
 }
 
 .setup-sub-divider {
-	margin: 0 var(--std-gap-md);
-	color: var(--std-tertiary-color);
+	margin: 0 var(--mio-gap-md);
+	color: var(--mio-tertiary-color);
 }
 
-/* 性别选择行：与 app-input 同视觉，值/placeholder 居左 + 右箭头 */
+/* 性别选择行：与 mio-input 同视觉，值/placeholder 居左 + 右箭头 */
 .setup-select-row {
 	flex-direction: row;
 	align-items: center;
 	width: 100%;
-	padding: var(--std-control-pad-y) var(--std-gap-md);
-	border: 1px solid var(--std-border-color);
-	border-radius: var(--std-radius-full);
-	background-color: var(--std-input-bg);
+	padding: var(--mio-control-pad-y) var(--mio-gap-md);
+	border: 1px solid var(--mio-border-color);
+	border-radius: var(--mio-radius-full);
+	background-color: var(--mio-input-bg);
 }
 
 
 
 .setup-select-text {
 	flex: 1;
-	font-size: var(--std-text-base);
-	line-height: var(--std-leading-base);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
 }
 
 .setup-select-placeholder {
-	color: var(--std-fourth-color);
+	color: var(--mio-fourth-color);
 }
 
 .setup-select-filled {
-	color: var(--std-emphasis-color);
+	color: var(--mio-emphasis-color);
 }
 
 .setup-select-arrow {
 	font-size: 14px;
-	color: var(--std-fourth-color);
+	color: var(--mio-fourth-color);
 }
 
-/* 部门步的卡片/筛选/树已封装进 app-tree */
+/* 部门步的卡片/筛选/树已封装进 mio-tree */

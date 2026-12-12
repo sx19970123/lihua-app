@@ -1,0 +1,225 @@
+<template>
+	<view class="mio-tabs" :class="props.rootClass" :style="resolvedRootStyle">
+		<slot name="left" />
+		<view ref="viewport" class="mio-tabs-window" :style="viewportMaskStyle">
+			<scroll-view direction="horizontal" class="mio-tabs-scroll" :show-scrollbar="false" :scroll-left="target"
+				:scroll-with-animation="animate" @scroll="onScroll" @touchstart="rememberScroll">
+				<view ref="trackElement" class="mio-tabs-track" :style="trackStyle">
+					<view v-if="frame && variant !== 'text'" class="mio-tabs-marker" :style="markerStyle">
+						<!-- @mio:standard -->
+						<tag-surface v-if="variant === 'pill'" :active="glassStyle.enabled" surface-class="mio-tag-round"
+							:interactive="false" :tint-color="glassStyle.tintColor ?? MIO_GLASS_TINT"
+							:surface-style="'width:100%;height:100%;' + (glassStyle.enabled ? 'border-width:0px;overflow:visible;' : 'background-color:' + tint)" />
+						<!-- @mio:end -->
+						<!-- @mio:lite <view v-if="variant === 'pill'" class="mio-tabs-pill" :style="{backgroundColor: tint}" /> -->
+						<slot v-else name="indicator"><view class="mio-tabs-line" :style="{backgroundColor: accent}" /></slot>
+					</view>
+					<view v-for="(item,index) in options" :key="item.value" ref="itemElements" class="mio-tabs-item" @click="select(item)">
+						<slot name="item" :item="item" :index="index" :selected="modelValue === item.value" :weight="labels[index].weight" :color="labels[index].color">
+							<tab-label :label="item.label" :disabled="disabled || item.disabled === true"
+								:color="labels[index].color" />
+						</slot>
+					</view>
+				</view>
+			</scroll-view>
+		</view>
+		<slot name="right" />
+	</view>
+</template>
+<script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onResize } from '@dcloudio/uni-app'
+import TabLabel from './parts/tab-label.uvue'
+// @mio:standard
+import TagSurface from '@/components/shared/mio/tag-surface.uvue'
+import { resolveGlassOptions, type GlassOptions } from '@/utils/mio/components/glass'
+import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
+// @mio:end
+import { darkPalette, lightPalette, mix, resolveColors } from '@/utils/mio/components/color'
+import { observeElementSize, readRectDimension } from '@/utils/mio/components/measure'
+import { useMioTheme } from '@/utils/mio/theme'
+import { enabledTabs, type TabOption, type TabsVariant } from './types'
+import { createTabsMarker } from './core/tabs-marker'
+import { createTabsEdge } from './core/tabs-edge'
+
+// 平台分叉第 3 级，标题与定位共用，边缘渐隐按端适配。
+defineOptions({ externalClasses: ['root-class'] })
+
+const props = withDefaults(defineProps<{
+	// 所有指示器模式共用的标签栏，包含两侧插槽和滚动窗口。
+	rootClass?: string
+	rootStyle?: StyleValue
+	/** 标签按展示顺序排列。 */
+	options: TabOption[]
+	/** 已确认的标签值。 */
+	modelValue: string
+	/** 有效页的连续位置，从零开始。 */
+	progress?: number | null
+	/** 选项未占满一行时居中。 */
+	centered?: boolean
+	/** 可滚动方向的边缘渐隐，关闭时移除整个窗口遮罩。 */
+	edgeFade?: boolean
+	/** 指示器外观。 */
+	variant?: TabsVariant
+	/** 高亮主题色或十六进制色。 */
+	activeColor?: string
+	/** 整组禁止点选。 */
+	disabled?: boolean
+// @mio:standard
+	/** 胶囊的玻璃配置。 */
+	glass?: GlassOptions
+// @mio:end
+	/** 横条宽度及厚度，单位 px。 */
+	indicatorWidth?: number
+	indicatorHeight?: number
+}>(), { progress:null, edgeFade:true, variant:'line', activeColor:'primary', disabled:false, indicatorWidth:20, indicatorHeight:3 })
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+// 点选新项时同步模型并通知调用方。
+const emit = defineEmits<{ 'update:modelValue':[value:string], change:[value:string] }>()
+const theme = useMioTheme()
+const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
+const colors = computed(() => resolveColors(props.activeColor, theme.isDark))
+const accent = computed(() => colors.value?.base ?? palette.value.primary)
+const tint = computed(() => colors.value?.tintBg ?? palette.value.secondaryBg)
+// @mio:standard
+const glassStyle = computed(() => resolveGlassOptions(props.glass))
+// @mio:end
+const pages = computed(() => enabledTabs(props.options))
+// 连续进度变化时复用有效页的索引。
+const pageIndices = computed(() => {
+	const indices = new Map<string, number>()
+	pages.value.forEach((item, index) => indices.set(item.value, index))
+	return indices
+})
+const followsProgress = computed(() => props.progress != null && Number.isFinite(props.progress))
+const position = computed(() => {
+	if (!pages.value.length) return -1
+	if (followsProgress.value) return Math.max(0, Math.min(pages.value.length-1, props.progress ?? 0))
+	return pageIndices.value.get(props.modelValue) ?? -1
+})
+// 只对当前页和相邻有效页进行混色。
+const labels = computed(() => props.options.map(item => {
+	const index = pageIndices.value.get(item.value) ?? -1
+	const weight = props.disabled || index < 0 || position.value < 0 ? 0 : Math.max(0, 1 - Math.abs(index - position.value))
+	const color = weight === 0 ? palette.value.secondaryColor : mix(palette.value.secondaryColor, accent.value, weight * 100)
+	return { weight, color }
+}))
+const { cells, frame, markerStyle, stopMarker } = createTabsMarker(props, pages, position, followsProgress)
+const itemElements = ref<UniElement[]>([])
+const viewport = ref<UniElement|null>(null)
+const trackElement = ref<UniElement|null>(null)
+const width = ref(0)
+const total = ref(0)
+const trackStyle = computed(() => {
+	if (total.value <= 0) return ''
+	const inset = props.centered ? Math.max(0, (width.value - total.value) / 2) : 0
+	return 'width:' + total.value + 'px;margin-left:' + inset + 'px;'
+})
+const actual = ref(0)
+const viewportMaskStyle = createTabsEdge(props, viewport, trackElement, width, total, actual)
+const target = ref(0)
+const animate = ref(false)
+// 记录原生滚动位置，重复点击时也可重新居中。
+function onScroll(event: UniScrollEvent) { actual.value = event.detail.scrollLeft }
+let manual = false
+let scrollBias = 0
+let biasOrigin = 0
+// 浏览标题栏后，从用户停留的位置接回轮播进度。
+function rememberScroll() {
+	manual = true
+	scrollBias = 0
+	command++
+}
+let command = 0
+// 程序滚动从当前可见位置接管，越界目标贴边。
+function center(smooth:boolean, previous?:number) {
+	const id = ++command
+	if (!frame.value) return
+	let dest = Math.max(0,Math.min(total.value-width.value,frame.value.center-width.value/2))
+	if (!smooth && previous != null && previous >= 0) {
+		if (manual) {
+			biasOrigin = previous
+			const priorPage = pages.value[Math.round(previous)]
+			const prior = priorPage ? cells.value.get(priorPage.value) : null
+			const priorScroll = prior ? Math.max(0,Math.min(total.value-width.value,prior.center-width.value/2)) : dest
+			scrollBias = actual.value-priorScroll
+		}
+		const remaining = Math.max(0,1-Math.abs(position.value-biasOrigin))
+		dest = Math.max(0,Math.min(total.value-width.value,dest+remaining*scrollBias))
+		if (remaining === 0) scrollBias = 0
+	} else scrollBias = 0
+	manual = false
+	animate.value = smooth
+	if (target.value === dest && Math.abs(actual.value-dest)>1) {
+		target.value = actual.value
+		nextTick(() => { if (id === command) target.value = dest })
+	} else target.value = dest
+}
+// 禁用项保留原生横滑，点击入口只接受有效项。
+function select(item:TabOption) {
+	if (props.disabled || item.disabled) return
+	if (item.value === props.modelValue) { center(true); return }
+	emit('update:modelValue',item.value)
+	emit('change',item.value)
+}
+const owner = getCurrentInstance()?.proxy
+let generation = 0
+let disposed = false
+let stopObserve:(()=>void)|null = null
+// 一次查询可视宽度及各项实际宽度，失效的查询结果直接丢弃。
+function measure() {
+	const id = ++generation
+	nextTick(() => {
+		if (disposed || id !== generation || !owner) return
+		try {
+			const query = uni.createSelectorQuery().in(owner)
+			query.select('.mio-tabs-window').boundingClientRect()
+			query.selectAll('.mio-tabs-item').boundingClientRect()
+			query.exec((rows: unknown[]) => {
+				if (disposed || id !== generation || !Array.isArray(rows) || !Array.isArray(rows[1])) return
+				const measured = readRectDimension(rows[0], 'width')
+				const rects = rows[1]
+				if (!measured || rects.length !== props.options.length) return
+				const next = new Map<string, { center: number, width: number }>()
+				let x = 0
+				for (let i = 0; i < rects.length; i++) {
+					const w = readRectDimension(rects[i], 'width')
+					if (!w) return
+					next.set(props.options[i].value, { center: x + w / 2, width: w })
+					x += w
+				}
+				width.value = measured
+				total.value = x
+				cells.value = next
+				center(false)
+			})
+		} catch {
+			// 节点暂不可查时保留上次布局，后续尺寸事件或 refresh 会重试。
+		}
+	})
+}
+watch(position, (_,previous) => center(!followsProgress.value,previous))
+// 自定义标题尺寸变化时更新位置；小程序调用方可用 refresh 主动刷新。
+watch(() => itemElements.value.slice(), (elements, _, cleanup) => {
+	const stops = elements.map(element => observeElementSize(element,measure))
+	cleanup(() => stops.forEach(stop => stop?.()))
+}, {flush:'post'})
+watch([() => props.options, () => props.rootClass, resolvedRootStyle], measure, { deep: true })
+onResize(measure)
+onMounted(() => { measure(); if(viewport.value) stopObserve = observeElementSize(viewport.value,measure) })
+onBeforeUnmount(() => { disposed=true; stopMarker(); command++; stopObserve?.() })
+defineExpose({refresh:measure})
+</script>
+<style lang="scss">
+@import '@/styles/mio/typography.scss';
+.mio-tabs { flex-direction:row; align-items:center; }
+.mio-tabs-window { flex:1; min-width:0; overflow:hidden; }
+.mio-tabs-scroll { width:100%; }
+.mio-tabs-track { position:relative; flex-direction:row; align-items:center; }
+.mio-tabs-item { flex-shrink:0; align-items:center; justify-content:center; padding:var(--mio-gap-md); overflow:visible; }
+.mio-tabs-marker { position:absolute; align-items:center; justify-content:center; overflow:visible; pointer-events:none; }
+.mio-tabs-pill { width:100%; height:100%; border-radius:var(--mio-radius-full); }
+.mio-tabs-line { width:100%; height:100%; border-radius:var(--mio-radius-full); }
+</style>

@@ -1,0 +1,31 @@
+<template>
+	<view class="mio-space-item" :class="props.rootClass" :style="[itemMargins, resolvedRootStyle]">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { SPACE_ITEM_MARGINS_KEY } from '@/components/shared/mio/space-context'
+	import type { SpaceItemMargins } from '@/components/shared/mio/space-context'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		// 应用于单项外壳，root-style 的 margin 会覆盖父组分配的间距。
+		rootClass?: string
+		rootStyle?: StyleValue
+	}>()
+	defineSlots<{ default(): unknown }>()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	// 作为 mio-space 的直接子项，按布局方向分担一半间距。
+	const itemMargins = inject<SpaceItemMargins | null>(SPACE_ITEM_MARGINS_KEY, null) ?? ''
+</script>
+
+<style lang="scss">
+	.mio-space-item {
+		overflow: visible;
+	}
+</style>

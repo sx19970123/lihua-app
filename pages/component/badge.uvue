@@ -3,14 +3,14 @@
 		<demo-header title="徽标 Badge" desc="数字角标、红点提示、封顶阈值与独立行内展示" badge="数据展示" />
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="交互预览" :extra="playDot ? '红点模式' : '数值 ' + playValue">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="交互预览" :extra="playDot ? '红点模式' : '数值 ' + playValue">
 						<view class="demo-stage">
-							<app-badge v-if="playAnchored" :value="playValue" :max="playMaxNum" :dot="playDot"
+							<mio-badge v-if="playAnchored" :value="playValue" :max="playMaxNum" :dot="playDot"
 								:root-class="outlineBadge ? 'badge-demo-outline' : undefined" :root-style="padBadge ? paddedStyle : undefined">
 								<view v-if="!playCustom" class="badge-anchor">
-									<app-icon name="bell" class="badge-icon" />
+									<mio-icon name="bell" class="badge-icon" />
 								</view>
 								<template v-if="playCustom" #badge>
 									<view class="badge-custom">
@@ -18,113 +18,103 @@
 									</view>
 								</template>
 								<view v-if="playCustom" class="badge-anchor">
-									<app-icon name="star" class="badge-icon" />
+									<mio-icon name="star" class="badge-icon" />
 								</view>
-							</app-badge>
-							<app-badge v-else :value="playValue" :max="playMaxNum" :dot="playDot"
+							</mio-badge>
+							<mio-badge v-else :value="playValue" :max="playMaxNum" :dot="playDot"
 								:root-class="outlineBadge ? 'badge-demo-outline' : undefined" :root-style="padBadge ? paddedStyle : undefined">
 								<template v-if="playCustom" #badge>
 									<view class="badge-custom">
 										<text class="badge-custom-label">HOT</text>
 									</view>
 								</template>
-							</app-badge>
+							</mio-badge>
 						</view>
 
 						<view class="demo-controls">
 							<view class="demo-prop-group demo-prop-group-first">
 								<text class="demo-prop-label">数值（value = {{ playValue }}）</text>
-								<app-space wrap gap="sm">
-									<app-space-item><app-button text="-1" size="small" variant="filled" @click="stepValue(-1)" /></app-space-item>
-									<app-space-item><app-button text="+1" size="small" variant="filled" @click="stepValue(1)" /></app-space-item>
-									<app-space-item><app-button text="+10" size="small" variant="filled" @click="stepValue(10)" /></app-space-item>
-									<app-space-item><app-button text="归零" size="small" type="default" @click="playValue = 0" /></app-space-item>
-									<app-space-item><app-button text="128" size="small" type="default" @click="playValue = 128" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="sm">
+									<mio-space-item><mio-button text="-1" size="small" variant="filled" @click="stepValue(-1)" /></mio-space-item>
+									<mio-space-item><mio-button text="+1" size="small" variant="filled" @click="stepValue(1)" /></mio-space-item>
+									<mio-space-item><mio-button text="+10" size="small" variant="filled" @click="stepValue(10)" /></mio-space-item>
+									<mio-space-item><mio-button text="归零" size="small" type="default" @click="playValue = 0" /></mio-space-item>
+									<mio-space-item><mio-button text="128" size="small" type="default" @click="playValue = 128" /></mio-space-item>
+								</mio-space>
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">封顶上限（max）</text>
-								<app-segmented v-model="playMax" :options="maxOptions" size="small" />
+								<mio-segmented v-model="playMax" :options="maxOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
-								<app-space wrap gap="md">
-									<app-space-item><app-checkbox v-model:checked="playDot" label="仅红点(dot)" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playAnchored" label="锚定目标元素" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="playCustom" label="自定义 #badge 插槽" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="outlineBadge" label="外壳描边（root-class）" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="padBadge" label="外壳内距（root-style）" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item><mio-checkbox v-model:checked="playDot" label="仅红点(dot)" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playAnchored" label="锚定目标元素" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playCustom" label="自定义 #badge 插槽" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="outlineBadge" label="外壳描边（root-class）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="padBadge" label="外壳内距（root-style）" /></mio-space-item>
+								</mio-space>
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="典型锚定形态">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="典型锚定形态">
 						<view class="demo-row badge-examples">
 							<view class="badge-sample">
-								<app-badge :value="128">
+								<mio-badge :value="128">
 									<view class="badge-anchor">
-										<app-icon name="bell" class="badge-icon" />
+										<mio-icon name="bell" class="badge-icon" />
 									</view>
-								</app-badge>
-								<text class="app-t-2xs app-c-tertiary demo-mt-sm">封顶 99+</text>
+								</mio-badge>
+								<text class="mio-t-2xs mio-c-tertiary demo-mt-sm">封顶 99+</text>
 							</view>
 							<view class="badge-sample">
-								<app-badge dot>
+								<mio-badge dot>
 									<view class="badge-anchor badge-avatar">
-										<app-icon name="person" class="badge-icon" />
+										<mio-icon name="person" class="badge-icon" />
 									</view>
-								</app-badge>
-								<text class="app-t-2xs app-c-tertiary demo-mt-sm">头像红点</text>
+								</mio-badge>
+								<text class="mio-t-2xs mio-c-tertiary demo-mt-sm">头像红点</text>
 							</view>
 							<view class="badge-sample">
-								<app-badge>
+								<mio-badge>
 									<view class="badge-anchor">
-										<app-icon name="star" class="badge-icon" />
+										<mio-icon name="star" class="badge-icon" />
 									</view>
 									<template #badge>
 										<view class="badge-custom">
 											<text class="badge-custom-label">新</text>
 										</view>
 									</template>
-								</app-badge>
-								<text class="app-t-2xs app-c-tertiary demo-mt-sm">自定义插槽</text>
+								</mio-badge>
+								<text class="mio-t-2xs mio-c-tertiary demo-mt-sm">自定义插槽</text>
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-			</app-space>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 
-		<app-list title="独立徽标（无默认插槽）">
-			<app-list-item title="应用更新" :divider="false" arrow hover>
+		<mio-list title="独立徽标（无默认插槽）">
+			<mio-list-item title="应用更新" :divider="false" arrow hover>
 				<template #value>
 					<view class="badge-version">
-						<app-badge dot />
+						<mio-badge dot />
 						<text class="demo-body-text badge-version-text">v3.1.0</text>
 					</view>
 				</template>
-			</app-list-item>
-			<app-list-item title="未读消息" arrow hover>
+			</mio-list-item>
+			<mio-list-item title="未读消息" arrow hover>
 				<template #value>
-					<app-badge :value="12" />
+					<mio-badge :value="12" />
 				</template>
-			</app-list-item>
-		</app-list>
+			</mio-list-item>
+		</mio-list>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppBadge from '@/components/app-badge/app-badge.uvue'
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppIcon from '@/components/app-icon/index.uvue'
-	import AppList from '@/components/app-list/app-list.uvue'
-	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
 	import DemoHeader from './demo-header.uvue'
 
 	const playValue = ref<number>(12)
@@ -135,7 +125,7 @@
 
 	const outlineBadge = ref(false)
 	const padBadge = ref(false)
-	const paddedStyle = { padding: 'var(--std-gap-md)' }
+	const paddedStyle = { padding: 'var(--mio-gap-md)' }
 
 	const maxOptions = [
 		{ label: 'max = 9', value: '9' },
@@ -150,11 +140,11 @@
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
-	@import '@/styles/typography.scss';
+	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
 
 	.badge-demo-outline {
-		border: 1px solid var(--std-primary);
+		border: 1px solid var(--mio-primary);
 	}
 
 	.badge-examples {
@@ -173,28 +163,29 @@
 		height: 48px;
 		align-items: center;
 		justify-content: center;
-		background-color: var(--std-disabled-shallow-bg);
-		border-radius: var(--std-radius);
+		background-color: var(--mio-disabled-shallow-bg);
+		border-radius: var(--mio-radius);
 	}
 
 	.badge-avatar {
-		border-radius: var(--std-radius-full);
+		border-radius: var(--mio-radius-full);
 	}
 
 	.badge-icon {
-		font-size: var(--std-text-xl);
-		color: var(--std-emphasis-color);
+		font-size: var(--mio-text-xl);
+		color: var(--mio-emphasis-color);
 	}
 
 	.badge-custom {
-		padding: 2px var(--std-gap-xs);
-		border-radius: var(--std-radius-sm);
-		background-color: var(--std-primary);
+		padding: 2px var(--mio-gap-xs);
+		border-radius: var(--mio-radius-sm);
+		background-color: var(--mio-primary);
 	}
 
 	.badge-custom-label {
-		font-size: var(--std-text-2xs);
-		color: #fff;
+		font-size: var(--mio-text-2xs);
+		line-height: var(--mio-leading-2xs);
+		color: var(--mio-on-color);
 	}
 
 	.badge-version {
@@ -203,6 +194,6 @@
 	}
 
 	.badge-version-text {
-		margin-left: var(--std-gap-sm);
+		margin-left: var(--mio-gap-sm);
 	}
 </style>

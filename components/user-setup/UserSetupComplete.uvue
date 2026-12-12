@@ -1,7 +1,7 @@
 <template>
 	<view class="setup-step">
 		<view class="setup-step-header">
-			<app-icon class="setup-icon" name="check" />
+			<mio-icon class="setup-icon" name="check" />
 			<text class="setup-title">完 成</text>
 			<text class="setup-desc">一切就绪！点击下方按钮进入系统。</text>
 		</view>
@@ -18,7 +18,6 @@
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
 	const emit = defineEmits<{complete: [], prev: []}>()
 </script>
 

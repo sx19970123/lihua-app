@@ -1,0 +1,46 @@
+<template>
+	<view>
+		<mio-mask ref="maskEl" @click="stack.dismissTop" />
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useBackManager } from '@/utils/mio/components/back-manager'
+	import type { MioMaskExpose } from '@/components/mio-mask/types'
+	import { createSheetStack, SHEET_STACK_KEY } from '../shared/mio/sheet-stack'
+
+	const props = withDefaults(defineProps<{
+		// 手机贴底 Sheet 叠开时，相邻两层顶边的间距（px）。
+		edgeOffset?: number
+	}>(), { edgeOffset: 10 })
+
+	const stack = createSheetStack(() => {
+		return Number.isFinite(props.edgeOffset) ? Math.max(0, props.edgeOffset) : 10
+	})
+	provide(SHEET_STACK_KEY, stack)
+	const maskEl = ref<MioMaskExpose | null>(null)
+	watch([maskEl, stack.maskProgress], () => {
+		maskEl.value?.setProgress(stack.maskProgress.value)
+	}, { flush: 'post' })
+
+	useBackManager(
+		() => stack.entries.value.length > 0,
+		() => {
+			const top = stack.touchTop.value
+			if (top != null) return top.backBehavior()
+			// 最后一层退场时仍拦住返回，显式放行的面板除外。
+			const entries = stack.entries.value
+			const last = entries[entries.length - 1]
+			if (last == null) return null
+			return last.backBehavior() === 'navigate' ? 'navigate' : 'block'
+		},
+		() => stack.touchTop.value?.close(),
+		0,
+		() => {
+			// 退场层仍然可见，原生侧滑等它完全移除后再恢复。
+			const entries = stack.entries.value
+			return entries[entries.length - 1]?.backBehavior() ?? null
+		}
+	)
+</script>

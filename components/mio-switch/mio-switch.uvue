@@ -1,0 +1,192 @@
+<template>
+	<!-- @mio:standard -->
+	<!-- #ifdef APP-IOS -->
+	<native-switch v-if="native" :checked="progress === 1" :disabled="!!props.disabled" :locked="busy || !!props.readonly"
+		:tint="nativeTint" :thumb-tint="thumbColors?.base ?? ''" :root-class="props.rootClass" :root-style="props.rootStyle"
+		@select="nativeSelect" @unavailable="nativeFailed = true" />
+	<!-- #endif -->
+	<!-- @mio:end -->
+	<view v-if="!native" class="mio-switch" :class="props.rootClass" :style="rootStyle"
+		@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
+		@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
+		<view class="mio-switch-hit" :style="{ top: hitInset, bottom: hitInset }" />
+		<view class="mio-switch-window">
+			<view class="mio-switch-fill" :style="{ backgroundColor: sides[1].background, backgroundImage: sides[1].image ?? 'none', opacity: progress }" />
+			<view v-if="busy" class="mio-switch-fill mio-switch-loading-shade" />
+			<view class="mio-switch-content-rail" :style="{ marginLeft: inset, marginRight: railRight, minWidth: minTravel + 'px' }">
+				<view class="mio-switch-carriage" :style="{ left: progress * 100 + '%' }">
+					<view v-for="side in sides" :key="side.key" class="mio-switch-row"
+						:class="{ 'mio-switch-row-with-content': side.text || side.icon || $slots['track-content'] }"
+						:style="[side.layout, { height: height + 'px' }]">
+						<view class="mio-switch-content" :style="{ minWidth: iconSize + 'px' }">
+							<slot name="track-content" :checked="side.checked" :color="side.color">
+								<mio-icon v-if="side.icon" :name="side.icon" :size="iconSize" :color="side.color" />
+								<text v-if="side.text" :class="textClass" :style="{ color: side.color, marginLeft: side.icon ? MIO_GAP_XS + 'px' : '0px' }">{{ side.text }}</text>
+							</slot>
+						</view>
+					</view>
+				</view>
+			</view>
+		</view>
+		<view ref="railElement" class="mio-switch-rail" :style="{ left: inset, right: railRight, top: inset, bottom: inset }">
+			<view class="mio-switch-thumb" :style="thumbStyle">
+				<view class="mio-switch-fill mio-switch-thumb-fill" :style="{ backgroundColor: thumbColors?.base ?? lightPalette.emphasisBg }" />
+				<view v-if="busy" class="mio-switch-fill mio-switch-spinner">
+					<slot name="loading"><mio-loading :size="iconSize" :color="thumbColors?.solidText ?? lightPalette.emphasisColor" /></slot>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+// @mio:standard
+// #ifdef APP-IOS
+import NativeSwitch from './parts/native-switch.uvue'
+import { isIOSAtLeast } from '@/utils/mio/components/platform'
+// #endif
+// @mio:end
+import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useMioTheme } from '@/utils/mio/theme'
+import { darkPalette, lightPalette, resolveColors } from '@/utils/mio/components/color'
+import { MIO_GAP_XS } from '@/utils/mio/tokens'
+import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { observeElementSize, readRectDimension } from '@/utils/mio/components/measure'
+import { useSwitchInteraction } from './core/interaction'
+import type { SwitchProps, SwitchValue } from './types'
+
+defineOptions({ externalClasses: ['root-class'] })
+const props = withDefaults(defineProps<SwitchProps>(), {
+	size: 'default', thumbShape: 'capsule', checkedColor: 'primary', haptic: true,
+	modelValue: undefined, checkedValue: true, uncheckedValue: false
+})
+const emit = defineEmits<{
+	/** 用户确认切换后同步绑定值。 */
+	(e: 'update:modelValue', value: SwitchValue): void
+	/** 在模型更新后通知业务。 */
+	(e: 'change', value: SwitchValue): void
+}>()
+defineSlots<{
+	'track-content'(props: { checked: boolean, color: string }): unknown
+	loading(): unknown
+}>()
+const theme = useMioTheme()
+const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
+const thumbColors = computed(() => props.thumbColor && !props.disabled ? resolveColors(props.thumbColor, theme.isDark) : null)
+// @mio:standard
+// #ifdef APP-IOS
+const nativeSupported = isIOSAtLeast(26)
+const nativeFailed = ref(false)
+const native = computed(() => !!props.useNative && nativeSupported && !nativeFailed.value)
+watch(() => props.useNative, () => { nativeFailed.value = false })
+const nativeTint = computed(() => resolveColors(props.checkedColor, theme.isDark)?.base ?? '')
+// #endif
+// #ifndef APP-IOS
+const native = computed(() => false)
+// #endif
+// @mio:end
+// @mio:lite const native = computed(() => false)
+// 以默认轨道高度为基准，按比例计算把手尺寸和位移。
+const height = computed(() => props.size === 'small' ? 24 : props.size === 'large' ? 32 : 28)
+const scale = computed(() => height.value / 28)
+// 向上下扩展点击区域，视觉高度保持紧凑。
+const hitInset = computed(() => (height.value - 44) / 2 + 'px')
+const thumbHeight = computed(() => 24 * scale.value)
+const thumbWidth = computed(() => props.thumbShape === 'circle' ? thumbHeight.value : 37 * scale.value)
+const minTravel = computed(() => props.thumbShape === 'circle' ? thumbHeight.value : 22 * scale.value)
+const edgeInset = computed(() => 2 * scale.value)
+const inset = computed(() => edgeInset.value + 'px')
+const railRight = computed(() => (thumbWidth.value + edgeInset.value) + 'px')
+const iconSize = computed(() => 14 * scale.value)
+const textClass = computed(() => props.size === 'small' ? 'mio-t-sm' : props.size === 'large' ? 'mio-t-lg' : 'mio-t-base')
+const owner = getCurrentInstance()?.proxy
+const railElement = ref<UniElement | null>(null)
+const distance = ref(0)
+let measurement = 0
+/** 提前缓存可移动宽度；按下时也补测，以兼容没有尺寸观察器的平台。 */
+function measure() {
+	const generation = ++measurement
+	if (!owner || native.value) return
+	try {
+		uni.createSelectorQuery().in(owner)?.select('.mio-switch-rail')?.boundingClientRect()?.exec((rows: unknown[]) => {
+			const width = readRectDimension(rows?.[0], 'width')
+			if (generation === measurement && width != null && width > 0) distance.value = width
+		})
+	} catch {
+		// 暂时无法量测时继续使用已有行程或默认值。
+	}
+}
+onMounted(measure)
+watch(railElement, (element, _, onCleanup) => {
+	distance.value = 0
+	measurement++
+	if (!element) return
+	const stop = observeElementSize(element, measure)
+	if (stop) onCleanup(stop)
+	measure()
+}, { flush: 'post' })
+watch(() => [props.size, props.thumbShape, props.checkedText, props.uncheckedText,
+	props.checkedIcon, props.uncheckedIcon, props.rootStyle, props.rootClass], measure, { flush: 'post' })
+onBeforeUnmount(() => { measurement++ })
+const interaction = useSwitchInteraction(
+	props, () => native.value, () => distance.value || minTravel.value, () => thumbWidth.value, measure, next => {
+		emit('update:modelValue', next)
+		emit('change', next)
+	})
+const { progress, thumbStretch, collision, busy, touchStart, touchMove, touchEnd, mouseDown } = interaction
+// @mio:standard
+const { nativeSelect } = interaction
+// @mio:end
+const thumbStyle = computed(() => {
+	// 把手和指示器共用形变后的边界，指示器自身保持正圆。
+	const frame = collision.value
+	const extra = thumbWidth.value * thumbStretch.value
+	const recoil = frame == null ? 0 : -frame.edge * frame.rebound
+	return { left: progress.value * 100 + '%', width: (thumbWidth.value + extra) + 'px',
+		height: thumbHeight.value + 'px', transform: `translateX(${-progress.value * extra + recoil}px)` }
+})
+/** 两行在同一位置参与自然宽度布局，较长的内容决定轨道宽度。 */
+const sides = computed(() => [false, true].map(checked => {
+	const input = checked ? props.checkedColor : props.uncheckedColor
+	const colors = props.disabled || !input ? null : resolveColors(input, theme.isDark)
+	const color = props.disabled ? palette.value.tertiaryColor : colors?.solidText ?? colors?.text ?? palette.value.emphasisColor
+	const layout = {
+		left: checked ? '-100%' : thumbWidth.value + 'px',
+		marginTop: checked ? -height.value + 'px' : '0px'
+	}
+	return { key: checked ? 'on' : 'off', checked, color, layout,
+		background: colors?.base ?? (props.disabled ? palette.value.disabledShallowBg
+			: checked ? palette.value.secondaryActiveBg : palette.value.switchOffBg),
+		image: colors?.backgroundImage, icon: checked ? props.checkedIcon : props.uncheckedIcon,
+		text: checked ? props.checkedText : props.uncheckedText }
+}))
+const rootStyle = computed(() => [{ backgroundColor: sides.value[0].background,
+	backgroundImage: sides.value[0].image ?? 'none' }, normalizeStyleObject(props.rootStyle)])
+</script>
+
+<style scoped lang="scss">
+@import '@/styles/mio/typography.scss';
+.mio-switch {
+	position: relative;
+	align-self: flex-start;
+	border-radius: var(--mio-radius-full);
+	overflow: visible;
+	/* #ifdef WEB */
+	touch-action: pan-y;
+	user-select: none;
+	/* #endif */
+}
+.mio-switch-hit { position: absolute; left: 0; right: 0; }
+.mio-switch-window { position: relative; overflow: hidden; border-radius: var(--mio-radius-full); }
+.mio-switch-loading-shade { background-color: rgba(0, 0, 0, 0.18); pointer-events: none; }
+.mio-switch-content-rail { position: relative; overflow: visible; }
+.mio-switch-carriage { position: relative; overflow: visible; }
+.mio-switch-row { position: relative; padding: 0 2px; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; }
+.mio-switch-row-with-content { padding: 0 var(--mio-gap-sm); }
+.mio-switch-content { flex-direction: row; align-items: center; justify-content: center; }
+.mio-switch-rail { position: absolute; overflow: visible; }
+.mio-switch-thumb { position: absolute; top: 0; overflow: visible; }
+.mio-switch-fill { position: absolute; top: 0; bottom: 0; left: 0; right: 0; border-radius: var(--mio-radius-full); }
+.mio-switch-thumb-fill { pointer-events: none; }
+.mio-switch-spinner { align-items: center; justify-content: center; pointer-events: none; }
+</style>

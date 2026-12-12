@@ -1,49 +1,49 @@
 /* 协议内容页共用（用户协议/隐私政策） */
 .proto-body {
-	padding-top: var(--std-gap-lg);
-	padding-bottom: var(--std-gap-3xl);
+	padding-top: var(--mio-gap-lg);
+	padding-bottom: var(--mio-gap-3xl);
 }
 
 .proto-title {
-	font-size: var(--std-text-2xl);
+	font-size: var(--mio-text-2xl);
 	font-weight: bold;
-	line-height: var(--std-leading-2xl);
-	color: var(--std-emphasis-color);
+	line-height: var(--mio-leading-2xl);
+	color: var(--mio-emphasis-color);
 	text-align: center;
-	margin-bottom: var(--std-gap-xl);
+	margin-bottom: var(--mio-gap-xl);
 }
 
 .proto-h3 {
-	font-size: var(--std-text-lg);
+	font-size: var(--mio-text-lg);
 	font-weight: bold;
-	line-height: var(--std-leading-lg);
-	color: var(--std-emphasis-color);
-	margin-top: var(--std-gap-xl);
+	line-height: var(--mio-leading-lg);
+	color: var(--mio-emphasis-color);
+	margin-top: var(--mio-gap-xl);
 }
 
 .proto-p {
-	font-size: var(--std-text-lg);
-	line-height: var(--std-leading-lg);
-	color: var(--std-emphasis-color);
-	margin-top: var(--std-gap-sm);
+	font-size: var(--mio-text-lg);
+	line-height: var(--mio-leading-lg);
+	color: var(--mio-emphasis-color);
+	margin-top: var(--mio-gap-sm);
 }
 
 .proto-li {
 	flex-direction: row;
-	margin-top: var(--std-gap-xs);
-	padding-left: var(--std-gap-lg);
+	margin-top: var(--mio-gap-xs);
+	padding-left: var(--mio-gap-lg);
 }
 
 .proto-bullet {
-	font-size: var(--std-text-lg);
-	line-height: var(--std-leading-lg);
-	color: var(--std-tertiary-color);
-	margin-right: var(--std-gap-xs);
+	font-size: var(--mio-text-lg);
+	line-height: var(--mio-leading-lg);
+	color: var(--mio-tertiary-color);
+	margin-right: var(--mio-gap-xs);
 }
 
 .proto-li-text {
 	flex: 1;
-	font-size: var(--std-text-lg);
-	line-height: var(--std-leading-lg);
-	color: var(--std-emphasis-color);
+	font-size: var(--mio-text-lg);
+	line-height: var(--mio-leading-lg);
+	color: var(--mio-emphasis-color);
 }

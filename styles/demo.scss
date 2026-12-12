@@ -1,35 +1,35 @@
 /** 组件 demo 页公共样式（pages/component/* 各页 @import） */
 
 .demo-body-text {
-	font-size: var(--std-text-base);
-	line-height: var(--std-leading-base);
-	color: var(--std-emphasis-color);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
+	color: var(--mio-emphasis-color);
 }
 
 .demo-label {
-	font-size: var(--std-text-sm);
-	line-height: var(--std-leading-sm);
-	color: var(--std-tertiary-color);
+	font-size: var(--mio-text-sm);
+	line-height: var(--mio-leading-sm);
+	color: var(--mio-tertiary-color);
 }
 
 .demo-row {
-	margin-top: var(--std-gap-md);
+	margin-top: var(--mio-gap-md);
 }
 
 .demo-value {
-	margin-top: var(--std-gap-sm);
-	font-size: var(--std-text-base);
-	line-height: var(--std-leading-base);
-	color: var(--std-emphasis-color);
+	margin-top: var(--mio-gap-sm);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
+	color: var(--mio-emphasis-color);
 }
 
 /* 自带卡片壳的组件（tree/list）不套外卡，标签直接落页面 */
 .demo-bare-label {
-	margin-top: var(--std-gap-lg);
-	margin-bottom: var(--std-gap-md);
-	font-size: var(--std-text-sm);
-	line-height: var(--std-leading-sm);
-	color: var(--std-tertiary-color);
+	margin-top: var(--mio-gap-lg);
+	margin-bottom: var(--mio-gap-md);
+	font-size: var(--mio-text-sm);
+	line-height: var(--mio-leading-sm);
+	color: var(--mio-tertiary-color);
 }
 
 /* 离场行退出布局，由外层高度过渡裁切。 */

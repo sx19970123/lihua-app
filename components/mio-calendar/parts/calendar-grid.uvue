@@ -1,0 +1,58 @@
+<template>
+	<view class="mio-calendar-grid" :style="gridStyle"
+		@touchmove="movePress" @touchend="endPress" @touchcancel="cancelPress" @click="emit('blank')">
+		<view v-for="(row, r) in rows" :key="r" class="mio-calendar-row">
+			<view v-for="(entry, c) in row.cells" :key="c" class="mio-calendar-cell">
+				<view v-if="entry" class="mio-calendar-chip" :style="entry.cell.selected ? chips.picked : chips.normal"
+					@touchstart="pressCell($event, entry)" @click.stop="!pressSuppressed && pick(entry)">
+					<view v-if="hasLayer(entry.value)" :id="layerId(entry.value)" class="mio-drawable-ripple-layer"
+						:class="rounded ? 'mio-calendar-ink' : 'mio-calendar-ink-round'" :style="layerStyle(entry.value)">
+						<!-- #ifdef APP-ANDROID -->
+						<mio-ripple v-if="waveGroups[layerId(entry.value)]" :waves="waveGroups[layerId(entry.value)]" :clip-radius="chips.normal.borderRadius" />
+						<!-- #endif -->
+					</view>
+					<text class="mio-calendar-label" :class="[metrics.text, entry.cell.selected ? 'mio-w-bold' : '']"
+						:style="{ color: entry.cell.color }">{{ entry.cell.label }}</text>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useCalendarPress } from '@/components/shared/mio/calendar-press'
+	import type { CalendarColors } from '@/components/shared/mio/calendar-colors'
+	import { calendarSize, calendarChips, gridRows, type GridOptions } from '../core/grid'
+	import type { MioCalendarCell, MioCalendarSize } from '../types'
+
+	const props = defineProps<{
+		page: number
+		options: GridOptions
+		colors: CalendarColors
+		size: MioCalendarSize
+		height: number
+		rounded: boolean
+	}>()
+	const emit = defineEmits<{
+		(e: 'pick', value: string): void
+		(e: 'blank'): void
+	}>()
+	const { pressCell, movePress, endPress, cancelPress, pressSuppressed,
+		layerId, hasLayer, layerStyle, waveGroups } = useCalendarPress(() => props.colors, () => props.rounded)
+	const metrics = computed(() => calendarSize(props.size))
+	const gridStyle = computed(() => ({ height: props.height + 'px' }))
+	const chips = computed(() => calendarChips(props.options.unit, props.rounded, metrics.value.item, props.colors.accent))
+	const rows = computed(() => gridRows(props.page, props.options, props.colors, props.rounded, metrics.value.item))
+
+	/** 禁用项保留自己的点击区域，避免误判为留白。 */
+	function pick(entry: { cell: MioCalendarCell }) {
+		if (!entry.cell.disabled) emit('pick', entry.cell.value)
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+	@import '@/components/shared/mio/calendar-press.scss';
+
+	@import '../grid.scss';
+</style>

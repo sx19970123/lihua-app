@@ -4,7 +4,7 @@
 
 		<view class="card">
 			<text class="label">输入：antd 预设名 / 语义名（primary·success·warning·danger·error·processing）/ hex / 八向渐变串</text>
-			<app-input class="input" v-model="colorInput" placeholder="#625be5、pink、success、linear-gradient(to right,#3b82f6,#22c55e)" clearable />
+			<mio-input class="input" v-model="colorInput" placeholder="#625be5、pink、success、linear-gradient(to right,#3b82f6,#22c55e)" clearable />
 			<view class="example-row">
 				<text v-for="(e, i) in EXAMPLES" :key="i" class="example-chip" @tap="fillExample(e)">{{ e }}</text>
 			</view>
@@ -56,12 +56,11 @@
 </template>
 
 <script setup lang="ts">
-import { useThemeStore } from '@/stores/theme'
-import { darkPalette, lightPalette, resolveColors, resolveSeed, generate, parseGradient } from '@/utils/components/color'
+import { useMioTheme } from '@/utils/mio/theme'
+import { darkPalette, lightPalette, resolveColors, resolveSeed, generate, parseGradient } from '@/utils/mio/components/color'
 import { setData as setUserSetupData, goUserSetup } from '@/helpers/user-setup'
 
-const themeStore = useThemeStore()
-themeStore.init()
+const themeStore = useMioTheme()
 
 const colorInput = ref('#625be5')
 const EXAMPLES = ['#625be5', 'pink', 'success', 'warning', 'linear-gradient(to right,#3b82f6,#22c55e)']
@@ -155,70 +154,70 @@ const goUserSetupTest = () => {
 
 <style>
 	.title {
-		font-size: var(--std-text-xl);
+		font-size: var(--mio-text-xl);
 		font-weight: bold;
-		color: var(--std-emphasis-color);
+		color: var(--mio-emphasis-color);
 	}
 
 	.card {
-		margin-top: var(--std-gap-md);
-		padding: var(--std-card-pad-y) var(--std-card-pad-x);
-		border-radius: var(--std-radius);
-		background-color: var(--std-secondary-bg);
+		margin-top: var(--mio-gap-md);
+		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+		border-radius: var(--mio-radius);
+		background-color: var(--mio-secondary-bg);
 	}
 
 	.label {
-		font-size: var(--std-text-sm);
-		color: var(--std-tertiary-color);
+		font-size: var(--mio-text-sm);
+		color: var(--mio-tertiary-color);
 	}
 
 	.value {
-		margin-top: var(--std-gap-xs);
-		font-size: var(--std-text-sm);
-		color: var(--std-emphasis-color);
+		margin-top: var(--mio-gap-xs);
+		font-size: var(--mio-text-sm);
+		color: var(--mio-emphasis-color);
 	}
 
 	.input {
-		margin-top: var(--std-gap-sm);
+		margin-top: var(--mio-gap-sm);
 	}
 
 	.example-row {
 		flex-direction: row;
 		flex-wrap: wrap;
-		margin-top: var(--std-gap-sm);
+		margin-top: var(--mio-gap-sm);
 	}
 
 	.example-chip {
-		margin: var(--std-gap-xs) var(--std-gap-sm) 0 0;
+		margin: var(--mio-gap-xs) var(--mio-gap-sm) 0 0;
 		padding: 4px 10px;
-		font-size: var(--std-text-2xs);
-		color: var(--std-tertiary-color);
+		font-size: var(--mio-text-2xs);
+		color: var(--mio-tertiary-color);
 		border-width: 1px;
 		border-style: solid;
-		border-color: var(--std-border-color);
-		border-radius: var(--std-radius-full);
+		border-color: var(--mio-border-color);
+		border-radius: var(--mio-radius-full);
 	}
 
 	.variant-row {
-		margin-top: var(--std-gap-sm);
+		margin-top: var(--mio-gap-sm);
 	}
 
 	.swatch {
-		margin-top: var(--std-gap-xs);
+		margin-top: var(--mio-gap-xs);
 		height: 44px;
-		border-radius: var(--std-radius-full);
+		border-radius: var(--mio-radius-full);
 		justify-content: center;
 		align-items: center;
-		background-color: var(--std-emphasis-bg);
+		background-color: var(--mio-emphasis-bg);
 	}
 
 	.swatch-text {
-		font-size: var(--std-text-sm);
+		font-size: var(--mio-text-sm);
 	}
 
 	.ladder-row {
 		flex-direction: row;
-		margin-top: var(--std-gap-xs);
+		margin-top: var(--mio-gap-xs);
 	}
 
 	.ladder-chip {
@@ -229,28 +228,28 @@ const goUserSetupTest = () => {
 	}
 
 	.btn {
-		margin-top: var(--std-gap-sm);
+		margin-top: var(--mio-gap-sm);
 	}
 
 	/* 暗色渲染的目验画布：底色由开关切换（默认暗底），swatch 色值恒为暗色派生 */
 	.dark-stage {
-		margin-top: var(--std-gap-xs);
-		padding: var(--std-gap-sm);
-		border-radius: var(--std-radius);
+		margin-top: var(--mio-gap-xs);
+		padding: var(--mio-gap-sm);
+		border-radius: var(--mio-radius);
 	}
 
 	.label-row {
 		flex-direction: row;
-		margin-top: var(--std-gap-sm);
+		margin-top: var(--mio-gap-sm);
 	}
 
 	.toggle-chip {
 		padding: 4px 10px;
-		font-size: var(--std-text-2xs);
-		color: var(--std-tertiary-color);
+		font-size: var(--mio-text-2xs);
+		color: var(--mio-tertiary-color);
 		border-width: 1px;
 		border-style: solid;
-		border-color: var(--std-border-color);
-		border-radius: var(--std-radius-full);
+		border-color: var(--mio-border-color);
+		border-radius: var(--mio-radius-full);
 	}
 </style>

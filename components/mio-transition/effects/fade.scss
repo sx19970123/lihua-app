@@ -1,0 +1,45 @@
+@import '@/styles/mio/motion.scss';
+
+.mio-transition-fade-hidden {
+	opacity: 0;
+}
+
+.mio-transition-fade-static {
+	opacity: 1;
+}
+
+@mixin fade-phases($native) {
+	@if $native {
+		.mio-transition-fade-entered {
+			transition-property: opacity;
+			transition-duration: $mio-fade-enter-duration;
+			transition-timing-function: ease-out;
+			opacity: 1;
+		}
+
+		.mio-transition-fade-leaving {
+			transition-property: opacity;
+			transition-duration: $mio-fade-leave-duration;
+			transition-timing-function: ease-in;
+			opacity: 0;
+		}
+	} @else {
+		.mio-transition-fade-entered {
+			animation: mio-transition-fade-enter $mio-fade-enter-duration ease-out forwards;
+		}
+
+		.mio-transition-fade-leaving {
+			animation: mio-transition-fade-leave $mio-fade-leave-duration ease-in forwards;
+		}
+
+		@keyframes mio-transition-fade-enter {
+			from { opacity: 0; }
+			to { opacity: 1; }
+		}
+
+		@keyframes mio-transition-fade-leave {
+			from { opacity: 1; }
+			to { opacity: 0; }
+		}
+	}
+}

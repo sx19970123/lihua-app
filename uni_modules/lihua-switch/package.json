@@ -1,9 +1,0 @@
-{
-	"id": "lihua-switch",
-	"displayName": "lihua 系统开关",
-	"version": "1.0.0",
-	"description": "为 app-switch 挂载 iOS 系统 UISwitch",
-	"keywords": ["switch", "UIKit"],
-	"engines": { "HBuilderX": "^5.38" },
-	"uni_modules": { "dependencies": [] }
-}

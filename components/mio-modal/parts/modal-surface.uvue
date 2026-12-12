@@ -1,0 +1,46 @@
+<template>
+	<!-- @mio:standard -->
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" class="mio-modal-surface mio-overflow-visible" :class="props.rootClass" :style="surfaceStyle"
+		glass-style="regular" interactive :tint-color="tintColor">
+		<slot />
+	</glass-effect-view>
+	<view v-else class="mio-modal-surface mio-modal-surface-plain mio-overflow-visible" :class="props.rootClass" :style="surfaceStyle"><slot /></view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<!-- @mio:end -->
+	<view class="mio-modal-surface mio-modal-surface-plain mio-overflow-visible" :class="props.rootClass" :style="surfaceStyle"><slot /></view>
+	<!-- @mio:standard -->
+	<!-- #endif -->
+	<!-- @mio:end -->
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = defineProps<{
+		// @mio:standard
+		active: boolean
+		tintColor: string
+		// @mio:end
+		rootClass?: string
+		rootStyle?: StyleValue
+	}>()
+	const surfaceStyle = computed(() => normalizeStyleObject(props.rootStyle))
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
+
+	.mio-modal-surface {
+		flex-direction: column;
+		flex-shrink: 1;
+		min-height: 0;
+		border-radius: var(--mio-radius);
+	}
+
+	.mio-modal-surface-plain {
+		background-color: var(--mio-emphasis-bg);
+	}
+</style>

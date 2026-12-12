@@ -1,0 +1,355 @@
+<template>
+	<!-- 面板+筛选框+树整体封装：外部只传数据与开关（filterable 控制搜索框显隐） -->
+	<view class="mio-tree-panel" :class="props.rootClass" :style="resolvedRootStyle">
+		<view v-if="filterable" class="mio-tree-search">
+			<mio-input shape="round" :size="searchSize" :height="searchHeight"
+				:placeholder="searchPlaceholder ?? '请输入关键词'" clearable v-model="keyword" />
+		</view>
+		<scroll-view class="mio-tree-scroll" :style="{height: scrollHeight + 'px'}">
+			<!-- 节点全量常驻：过滤/收起只切 class，元素不销毁；缩进按层级内联 -->
+			<view v-for="state in allStates" :key="state.key" :class="state.nodeCls"
+				:style="{paddingLeft: (state.level * 20) + 'px'}">
+				<view :class="[state.hitCls, activePressKey === state.key ? pressClass : '']"
+					:hover-class="hoverClass"
+					:hover-stay-time="100" @click="onSelect(state.item)"
+					@touchstart="onRowTouchStart($event, state.key)" @touchmove="movePress"
+					@touchend="endPress" @touchcancel="cancelTouchPress">
+					<!-- #ifdef APP-ANDROID -->
+					<view v-if="!readonly" :id="layerId(state.key)" class="mio-drawable-ripple-layer" />
+					<!-- #endif -->
+					<!-- 箭头槽常驻（叶子隐藏占位，标题跨层级对齐）；过滤中命中子树视为展开 -->
+					<view class="mio-tree-arrow" @click.stop="onArrowClick(state)">
+						<mio-icon v-if="state.hasChildren" class="mio-tree-arrow-icon" :class="state.arrowCls"
+							name="chevron-right" />
+					</view>
+					<!-- 关键词高亮=三段常驻 text（空串零宽度，无元素增删） -->
+					<text class="mio-tree-title"><text class="mio-tree-title-seg">{{ state.segBefore }}</text><text
+							class="mio-tree-title-hit">{{ state.segHit }}</text><text
+							class="mio-tree-title-seg">{{ state.segAfter }}</text></text>
+					<!-- 行尾三态：loadingKey 行转圈（loading 态优先）→ 选中对勾 -->
+					<mio-loading v-if="loading && state.item.key === loadingKey" class="mio-tree-loading" :paused="!state.shown" />
+					<mio-icon v-else-if="state.item.key === current" class="mio-tree-check"
+						name="check" />
+					<mio-divider v-show="state.showLine" class="mio-tree-line" no-margin :hairline="false" />
+				</view>
+			</view>
+			<view v-show="visibleCount === 0" class="mio-tree-empty"><text class="mio-tree-empty-text">无匹配数据</text></view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	import { MIO_ROW_RIPPLE_COLOR, MIO_ROW_RIPPLE_COLOR_DARK, MIO_RADIUS_MD } from '@/utils/mio/tokens'
+	// 通用树形组件：面板+可选筛选框+层级缩进+展开收起+单选（行尾对勾）+宽松过滤。
+	// 渲染=全量常驻+可见性切换（不销毁元素）；整块点击=选中，箭头点击=展开收起
+	// 文件分工：tree-context 共享状态；tree-model 数据拍平与展开选中；tree-filter 关键字与可见集；tree-bake 状态烘焙与容器高度。
+	import { RESIZE_TRANSITION_NOTIFY, type ResizeTransitionNotify } from '@/components/mio-resize-transition/types'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { createTreeContext } from './tree-context'
+	import type { TreeState } from './tree-context'
+	import type { TreeItem } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		// 两个样式属性作用于包含筛选框和节点滚动区的整块面板。
+		rootClass?: string
+		rootStyle?: StyleValue
+		data: TreeItem[]
+		// 默认展开全部节点
+		defaultExpandAll?: boolean
+		// 当前选中节点 key（v-model:current）
+		current?: string
+		// 显示内置筛选框（关键词宽松过滤+命中高亮）
+		filterable?: boolean
+		// 筛选框透传子集（转发给内置 mio-input；缺省 default 档）
+		searchPlaceholder?: string
+		searchSize?: 'small' | 'default' | 'large'
+		searchHeight?: number
+		// 只读：整行点击不触发选中与按压反馈（箭头展开收起保留）
+		readonly?: boolean
+		// 加载时锁定行选择，loadingKey 指定要显示进度的节点。
+		loading?: boolean
+		loadingKey?: string
+		// 滚动区最大高度（px，缺省 210；可由外部按视口计算传入）
+		maxHeight?: number
+	}>()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	const emit = defineEmits<{
+		(e: 'update:current', key: string): void
+		(e: 'select', key: string, item: TreeItem): void
+	}>()
+
+	// 共享状态与各职责模块：模块之间只经 ctx 互调
+	const ctx = createTreeContext(props, emit)
+
+
+	// 外层包着 mio-resize-transition 时，滚动区高度的每次变化都报给它；没有外层时注入值为 null
+	const notifyResize = inject<ResizeTransitionNotify | null>(RESIZE_TRANSITION_NOTIFY, null)
+	if (notifyResize != null) {
+		ctx.notifyResize = notifyResize
+	}
+
+	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
+	const { allStates, keyword } = ctx
+	const { toggleByItem, onSelect } = ctx.model
+	// 没有可展开的内容时，箭头槽也属于行的选择热区。
+	function onArrowClick(state: TreeState) {
+		if (state.hasChildren && !ctx.filtering.value) toggleByItem(state.item)
+		else onSelect(state.item)
+	}
+	const { visibleCount, scrollHeight } = ctx.bake
+
+	// 容器高度跟随可见行数：收起方向在渲染提交后起步、与行的收起动画同时长补间，展开方向立即到位；
+	// 行的动画类何时切回稳态类由烘焙模块自行安排（见 tree-bake）
+	let active = true
+	watch(ctx.bake.visibleCount, (rows) => {
+		if (ctx.bake.targetHeight.value < ctx.bake.containerHeight.value) {
+			nextTick(() => {
+				if (active && rows === ctx.bake.visibleCount.value) ctx.bake.tweenRows(rows)
+			})
+		} else {
+			ctx.bake.setRowsNow(rows)
+		}
+	})
+
+	onUnmounted(() => {
+		active = false
+		ctx.bake.stopTween()
+		ctx.bake.cancelRebake()
+	})
+
+	// 按压高亮亮暗感知（选 hover 亮/暗类）
+	const themeStore = useMioTheme()
+
+	const activePressKey = ref<string | null>(null)
+	const press = usePressFeedback({
+		blocked: () => props.readonly === true || props.loading === true,
+		hoverClass: () => themeStore.isDark ? 'mio-pressed-row-dark' : 'mio-pressed-row',
+		singleTouch: true
+	})
+	const { hoverClass, layerId, suppressed, move: movePress, end: endPress, cancelTouch: cancelTouchPress } = press
+
+	// Android 没有可用波纹时沿用行级按压底色。
+	const pressClass = computed(() => {
+		if (suppressed.value) return 'mio-pressed-none'
+		// #ifdef APP-ANDROID
+		if (press.pressed.value) return themeStore.isDark ? 'mio-pressed-row-dark' : 'mio-pressed-row'
+		// #endif
+		return ''
+	})
+
+	// 记录当前触摸行，滑动后只覆盖该行的 hover 底色。
+	function onRowTouchStart(event: UniTouchEvent, key: string) {
+		if (press.start(event, () => ({
+			id: layerId(key),
+			color: themeStore.isDark ? MIO_ROW_RIPPLE_COLOR_DARK : MIO_ROW_RIPPLE_COLOR,
+			radius: MIO_RADIUS_MD
+		}))) activePressKey.value = key
+	}
+
+	// filter 供调用方经组件 ref 置入关键词
+	defineExpose({ filter : ctx.filter.filter })
+</script>
+
+<style lang="scss">
+	/* 按压类（press.scss） */
+	@import '@/styles/mio/press.scss';
+	@import '@/styles/mio/drawable-ripple.scss';
+
+	/* 面板壳：底色/圆角走 token；上下内距 8px（scroll-view 的 css padding 在 x 端不生效） */
+	.mio-tree-panel {
+		flex-direction: column;
+		width: 100%;
+		padding-top: var(--mio-gap-sm);
+		padding-bottom: var(--mio-gap-sm);
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius);
+		overflow: hidden;
+	}
+
+	/* 搜索区内距：上下 8px（下内距与首行按压高亮留出间隙），左右=行内距 */
+	.mio-tree-search {
+		padding: var(--mio-gap-sm) var(--mio-list-pad-x);
+	}
+
+	/* 滚动区高度由 scrollHeight 显式驱动 */
+
+	/* 行基准：高度=行高 token；缩进 20px/级，箭头 16px 旋 90°，选中=行尾对勾 */
+	.mio-tree-node {
+		/* 高度权威源=max-height 单属性：展开=行高，收起=0，由动画过渡 */
+		max-height: var(--mio-row-height);
+		/* max-height 与 opacity 由收展动画以 forwards 驱动：各状态类都显式声明这两个属性，动画类撤掉后才有值还原 */
+		opacity: 1;
+		position: relative;
+		/* 允许按压块上探 1px 渲染 */
+		overflow: visible;
+		/* max-height 过渡：App 端不生效（走下方 keyframes），仅 Web/微信端用于被打断时的平滑收尾 */
+		transition-property: max-height;
+		transition-duration: 180ms;
+		transition-timing-function: ease;
+	}
+
+	/* 收起稳态：静态无 animation（常驻动画切后台恢复时会被重置） */
+	.mio-tree-node-collapsed {
+		max-height: 0px;
+		opacity: 0;
+		overflow: hidden;
+	}
+
+	/* 刚收起行的动画变体：静态值取起始值（行高、不透明），forwards 保持终值到重烘焙切回静态类 */
+	.mio-tree-node-collapsed-anim {
+		max-height: var(--mio-row-height);
+		opacity: 1;
+		overflow: hidden;
+		/* 内容贴底：行高变化时内容随底边滑动 */
+		justify-content: flex-end;
+		animation-name: mio-tree-shrink;
+		animation-duration: 180ms;
+		/* 快起缓收，与展开同曲线；容器的补间曲线须不快于它 */
+		animation-timing-function: ease-out;
+		animation-fill-mode: forwards;
+	}
+
+	/* 收起动画动 max-height 与透明度；这两个属性各状态类都须显式声明（见 .mio-tree-node），新增动画属性同此。
+	   透明度只占前 15%（约 27ms）先淡完：行在位移最大的头两帧已经看不见；高度仍是整段 180ms */
+	@keyframes mio-tree-shrink {
+		from {
+			/* 字面量须与 --mio-row-height 同值（keyframes 不支持 var） */
+			max-height: 52px;
+			opacity: 1;
+		}
+
+		15% {
+			opacity: 0;
+		}
+
+		to {
+			max-height: 0px;
+			opacity: 0;
+		}
+	}
+
+	/* 刚展开行的动画变体：与收起同构（起始 0 高、全透明，forwards 保持终值到重烘焙） */
+	.mio-tree-node-entering {
+		max-height: 0px;
+		opacity: 0;
+		overflow: hidden;
+		/* 内容贴底，同收起动画类 */
+		justify-content: flex-end;
+		animation-name: mio-tree-grow;
+		animation-duration: 180ms;
+		animation-timing-function: ease-out;
+		animation-fill-mode: forwards;
+	}
+
+	@keyframes mio-tree-grow {
+		from {
+			max-height: 0px;
+			opacity: 0;
+		}
+		to {
+			/* 字面量须与 --mio-row-height 同值（keyframes 不支持 var） */
+			max-height: 52px;
+			opacity: 1;
+		}
+	}
+
+	/* 按压块：高=行高+1，配 margin-top -1px 上探 1px（行距恒=行高，可盖住上一行底线）；左右内缩 8px */
+	.mio-tree-hit {
+		flex-direction: row;
+		align-items: center;
+		height: 53px;
+		margin-top: -1px;
+		margin-left: var(--mio-gap-sm);
+		margin-right: var(--mio-gap-sm);
+		border-radius: var(--mio-radius-md);
+		padding-left: 6px;
+		padding-right: var(--mio-gap-sm);
+		position: relative;
+	}
+
+	/* 首个可见行不上探（满行高，上方无线可盖） */
+	.mio-tree-hit-first {
+		height: var(--mio-row-height);
+		margin-top: 0;
+	}
+
+	/* 行底分隔线从箭头槽右端开始。 */
+	.mio-tree-line {
+		position: absolute;
+		left: 40px;
+		right: 8px;
+		bottom: 0;
+		height: 1px;
+	}
+
+	/* 箭头触区：宽 32×满行高（视觉图标 16 居中）；标题起点与分隔线 left 随之联动 */
+	.mio-tree-arrow {
+		width: 32px;
+		height: var(--mio-row-height);
+		justify-content: center;
+		align-items: center;
+	}
+
+	.mio-tree-arrow-icon {
+		font-size: 16px;
+		color: var(--mio-tertiary-color);
+		transition-property: transform;
+		transition-duration: 0.2s;
+	}
+
+	.mio-tree-arrow-open {
+		transform: rotate(90deg);
+	}
+
+	/* 标题单行省略（挂外层容器） */
+	.mio-tree-title {
+		flex: 1;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	/* 标题分段（text 样式不继承，字号/行高/颜色逐段显式） */
+	.mio-tree-title-seg {
+		font-size: var(--mio-text-lg);
+		line-height: var(--mio-leading-lg);
+		color: var(--mio-emphasis-color);
+	}
+
+	/* 过滤命中的关键词段 */
+	.mio-tree-title-hit {
+		font-size: var(--mio-text-lg);
+		line-height: var(--mio-leading-lg);
+		color: var(--mio-primary);
+	}
+
+	/* 选中态=行尾对勾（标题不高亮） */
+	.mio-tree-check {
+		font-size: 16px;
+		color: var(--mio-primary);
+		margin-left: var(--mio-gap-sm);
+	}
+
+	/* 行内加载（与对勾同位） */
+	.mio-tree-loading {
+		margin-left: var(--mio-gap-sm);
+	}
+
+	/* 空态：外包 view 承载居中；v-show 常驻不销毁 */
+	.mio-tree-empty {
+		justify-content: center;
+		padding: var(--mio-gap-sm) 0;
+	}
+
+	.mio-tree-empty-text {
+		font-size: var(--mio-text-sm);
+		line-height: var(--mio-leading-sm);
+		color: var(--mio-tertiary-color);
+	}
+</style>

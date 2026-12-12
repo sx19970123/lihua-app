@@ -47,19 +47,19 @@
 		{
 			"path": "pages/component/card",
 			"style": {
-				"navigationBarTitleText": "app-card"
+				"navigationBarTitleText": "mio-card"
 			}
 		},
 		{
 			"path": "pages/component/icon",
 			"style": {
-				"navigationBarTitleText": "app-icon"
+				"navigationBarTitleText": "mio-icon"
 			}
 		},
 		{
 			"path": "pages/component/button",
 			"style": {
-				"navigationBarTitleText": "app-button"
+				"navigationBarTitleText": "mio-button"
 			}
 		},
 		{
@@ -69,6 +69,14 @@
 		{
 			"path": "pages/component/wheel-picker",
 			"style": { "navigationBarTitleText": "滚轮选择器" }
+		},
+		{
+			"path": "pages/component/swiper",
+			"style": { "navigationBarTitleText": "轮播翻页" }
+		},
+		{
+			"path": "pages/component/calendar",
+			"style": { "navigationBarTitleText": "日历与时间" }
 		},
 		{
 			"path": "pages/component/image-cropper",
@@ -81,19 +89,19 @@
 		{
 			"path": "pages/component/input",
 			"style": {
-				"navigationBarTitleText": "app-input"
+				"navigationBarTitleText": "mio-input"
 			}
 		},
 		{
 			"path": "pages/component/code-input",
 			"style": {
-				"navigationBarTitleText": "app-code-input"
+				"navigationBarTitleText": "mio-code-input"
 			}
 		},
 		{
 			"path": "pages/component/checkbox",
 			"style": {
-				"navigationBarTitleText": "app-checkbox"
+				"navigationBarTitleText": "mio-checkbox"
 			}
 		},
 		{
@@ -106,60 +114,60 @@
 		},
 		{
 			"path": "pages/component/tabs",
-			"style": { "navigationBarTitleText": "app-tabs" }
+			"style": { "navigationBarTitleText": "mio-tabs" }
 		},
 		{
 			"path": "pages/component/segmented",
 			"style": {
-				"navigationBarTitleText": "app-segmented"
+				"navigationBarTitleText": "mio-segmented"
 			}
 		},
 		{
 			"path": "pages/component/list",
 			"style": {
-				"navigationBarTitleText": "app-list"
+				"navigationBarTitleText": "mio-list"
 			}
 		},
 		{
 			"path": "pages/component/swipe-action",
 			"style": {
-				"navigationBarTitleText": "app-swipe-action"
+				"navigationBarTitleText": "mio-swipe-action"
 			}
 		},
 		{
 			"path": "pages/component/badge",
 			"style": {
-				"navigationBarTitleText": "app-badge"
+				"navigationBarTitleText": "mio-badge"
 			}
 		},
 		{
 			"path": "pages/component/divider",
 			"style": {
-				"navigationBarTitleText": "app-divider"
+				"navigationBarTitleText": "mio-divider"
 			}
 		},
 		{
 			"path": "pages/component/space",
 			"style": {
-				"navigationBarTitleText": "app-space"
+				"navigationBarTitleText": "mio-space"
 			}
 		},
 		{
 			"path": "pages/component/tag",
 			"style": {
-				"navigationBarTitleText": "app-tag"
+				"navigationBarTitleText": "mio-tag"
 			}
 		},
 		{
 			"path": "pages/component/tree",
 			"style": {
-				"navigationBarTitleText": "app-tree"
+				"navigationBarTitleText": "mio-tree"
 			}
 		},
 		{
 			"path": "pages/component/steps",
 			"style": {
-				"navigationBarTitleText": "app-steps"
+				"navigationBarTitleText": "mio-steps"
 			}
 		},
 		{
@@ -177,37 +185,37 @@
 		{
 			"path": "pages/component/mask",
 			"style": {
-				"navigationBarTitleText": "app-mask"
+				"navigationBarTitleText": "mio-mask"
 			}
 		},
 		{
 			"path": "pages/component/sheet",
 			"style": {
-				"navigationBarTitleText": "app-sheet"
+				"navigationBarTitleText": "mio-sheet"
 			}
 		},
 		{
 			"path": "pages/component/modal",
 			"style": {
-				"navigationBarTitleText": "app-modal"
+				"navigationBarTitleText": "mio-modal"
 			}
 		},
 		{
 			"path": "pages/component/resize-transition",
 			"style": {
-				"navigationBarTitleText": "app-resize-transition"
+				"navigationBarTitleText": "mio-resize-transition"
 			}
 		},
 		{
 			"path": "pages/component/loading",
 			"style": {
-				"navigationBarTitleText": "app-loading"
+				"navigationBarTitleText": "mio-loading"
 			}
 		},
 		{
 			"path": "pages/component/load-more",
 			"style": {
-				"navigationBarTitleText": "app-load-more"
+				"navigationBarTitleText": "mio-load-more"
 			}
 		},
 		{

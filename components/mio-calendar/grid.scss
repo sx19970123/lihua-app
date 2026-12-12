@@ -1,0 +1,32 @@
+.mio-calendar-grid { flex-shrink: 0; }
+.mio-calendar-row { position: relative; flex-direction: row; flex: 1; }
+.mio-calendar-cell {
+	position: relative;
+	z-index: 1;
+	flex: 1;
+	min-width: 0;
+	align-items: center;
+	justify-content: center;
+	overflow: visible;
+}
+.mio-calendar-band {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	z-index: 0;
+	justify-content: center;
+	pointer-events: none;
+}
+.mio-calendar-chip {
+	position: relative;
+	flex-shrink: 0;
+	justify-content: center;
+	align-items: center;
+}
+/* 给数字留出左右绘制空间，选中加粗时保持文本框宽度不变。 */
+.mio-calendar-label {
+	width: 100%;
+	text-align: center;
+	white-space: nowrap;
+	flex-shrink: 0;
+}

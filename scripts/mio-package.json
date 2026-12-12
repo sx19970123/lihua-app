@@ -1,0 +1,19 @@
+{
+  "id": "mio-ui",
+  "displayName": "Mio UI",
+  "type": "module",
+  "version": "0.1.0",
+  "description": "uni-app x 跨平台组件库",
+  "uni_modules": {
+    "dependencies": [
+      "mio-native-corner",
+      "mio-native-edge-fade",
+      "mio-native-mask",
+      "mio-native-picker-fling",
+      "mio-native-ripple",
+      "mio-native-segmented",
+      "mio-native-switch",
+      "mio-native-wheel"
+    ]
+  }
+}

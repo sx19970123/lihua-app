@@ -3,46 +3,46 @@
 		<demo-header title="加载指示器 Loading" desc="iOS 呈现原生雪花，其余端呈现引擎弧线；支持暂停控制隐藏耗电" badge="基础" />
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="交互预览" :extra="paused ? '已暂停' : '旋转中'">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="交互预览" :extra="paused ? '已暂停' : '旋转中'">
 						<view class="demo-stage loading-preview-stage" :class="colorKey === 'white' ? 'loading-preview-dark' : ''">
-							<app-loading :size="sizeNum" :primary="colorKey === 'primary'" :color="customColor" :paused="paused"
+							<mio-loading :size="sizeNum" :primary="colorKey === 'primary'" :color="customColor" :paused="paused"
 								:root-class="outlineSpinner ? 'loading-demo-outline' : undefined" :root-style="dimSpinner ? dimStyle : undefined" />
-							<text class="app-t-sm demo-mt-sm"
-								:class="colorKey === 'white' ? 'loading-text-inverse' : 'app-c-secondary'">size = {{ sizeNum }}px · {{ colorLabel }}</text>
+							<text class="mio-t-sm demo-mt-sm"
+								:class="colorKey === 'white' ? 'loading-text-inverse' : 'mio-c-secondary'">size = {{ sizeNum }}px · {{ colorLabel }}</text>
 						</view>
 
 						<view class="demo-controls">
 							<view class="demo-prop-group demo-prop-group-first">
 								<text class="demo-prop-label">尺寸（size / px）</text>
-								<app-segmented v-model="sizeStr" :options="sizeOptions" size="small" />
+								<mio-segmented v-model="sizeStr" :options="sizeOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">指示色（primary / color）</text>
-								<app-tag-group v-model="colorKey" :options="colorOptions" size="small" round />
+								<mio-tag-group v-model="colorKey" :options="colorOptions" size="small" round />
 							</view>
 							<view class="demo-prop-group">
-								<app-space wrap gap="md">
-									<app-space-item><app-checkbox v-model:checked="outlineSpinner" label="外壳描边（root-class）" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="dimSpinner" label="降低不透明度（root-style）" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item><mio-checkbox v-model:checked="outlineSpinner" label="外壳描边（root-class）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="dimSpinner" label="降低不透明度（root-style）" /></mio-space-item>
+								</mio-space>
 							</view>
 							<view class="demo-prop-group">
-								<app-checkbox v-model:checked="paused" label="暂停旋转（paused，常驻隐藏时应开启）" />
+								<mio-checkbox v-model:checked="paused" label="暂停旋转（paused，常驻隐藏时应开启）" />
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="尺寸与色彩对照">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="尺寸与色彩对照">
 						<text class="demo-prop-label">默认文本色（16 / 20 / 24 / 32px）</text>
 						<view class="loading-row">
 							<view v-for="s in [16, 20, 24, 32]" :key="s" class="loading-cell">
 								<view class="loading-box">
-									<app-loading :size="s" />
+									<mio-loading :size="s" />
 								</view>
-								<text class="app-t-2xs app-c-tertiary">{{ s }}px</text>
+								<text class="mio-t-2xs mio-c-tertiary">{{ s }}px</text>
 							</view>
 						</view>
 
@@ -50,63 +50,55 @@
 						<view class="loading-row">
 							<view class="loading-cell">
 								<view class="loading-box">
-									<app-loading :size="22" primary />
+									<mio-loading :size="22" primary />
 								</view>
-								<text class="app-t-2xs app-c-tertiary">primary</text>
+								<text class="mio-t-2xs mio-c-tertiary">primary</text>
 							</view>
 							<view class="loading-cell">
 								<view class="loading-box">
-									<app-loading :size="22" color="#ef4444" />
+									<mio-loading :size="22" color="#ef4444" />
 								</view>
-								<text class="app-t-2xs app-c-tertiary">危险红</text>
+								<text class="mio-t-2xs mio-c-tertiary">危险红</text>
 							</view>
 							<view class="loading-cell">
 								<view class="loading-box">
-									<app-loading :size="22" color="#22c55e" />
+									<mio-loading :size="22" color="#22c55e" />
 								</view>
-								<text class="app-t-2xs app-c-tertiary">成功绿</text>
+								<text class="mio-t-2xs mio-c-tertiary">成功绿</text>
 							</view>
 							<view class="loading-cell">
 								<view class="loading-box loading-box-solid">
-									<app-loading :size="20" color="#ffffff" />
+									<mio-loading :size="20" color="#ffffff" />
 								</view>
-								<text class="app-t-2xs app-c-tertiary">深底反白</text>
+								<text class="mio-t-2xs mio-c-tertiary">深底反白</text>
 							</view>
 						</view>
 						<text class="demo-hint">iOS 系统雪花为非矢量图形，建议尺寸不超过 37px。</text>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="常见搭配场景">
-						<app-space wrap gap="md" align="center">
-							<app-space-item>
-								<app-button text="加载中" loading />
-							</app-space-item>
-							<app-space-item>
-								<app-button text="提交中" variant="filled" loading />
-							</app-space-item>
-						</app-space>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="常见搭配场景">
+						<mio-space wrap gap="md" align="center">
+							<mio-space-item>
+								<mio-button text="加载中" loading />
+							</mio-space-item>
+							<mio-space-item>
+								<mio-button text="提交中" variant="filled" loading />
+							</mio-space-item>
+						</mio-space>
 						<view class="loading-inline-row demo-mt-md">
-							<app-loading :size="16" primary />
-							<text class="app-t-base app-c-secondary loading-inline-text">正在同步数据…</text>
+							<mio-loading :size="16" primary />
+							<text class="mio-t-base mio-c-secondary loading-inline-text">正在同步数据…</text>
 						</view>
-					</app-card>
-				</app-space-item>
-			</app-space>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppLoading from '@/components/app-loading/index.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import AppTagGroup from '@/components/app-tag-group/index.uvue'
-	import type { TagGroupValue } from '@/components/app-tag-group/types'
+	import type { TagGroupValue } from '@/components/mio-tag-group/types'
 	import DemoHeader from './demo-header.uvue'
 
 	const outlineSpinner = ref(false)
@@ -146,11 +138,11 @@
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
-	@import '@/styles/typography.scss';
+	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
 
 	.loading-demo-outline {
-		border: 1px solid var(--std-primary);
+		border: 1px solid var(--mio-primary);
 	}
 
 	.loading-preview-stage {
@@ -158,19 +150,19 @@
 	}
 
 	.loading-preview-dark {
-		background-color: var(--std-primary);
+		background-color: var(--mio-primary);
 	}
 
 	.loading-text-inverse {
-		color: #ffffff;
+		color: var(--mio-on-color);
 	}
 
 	.loading-row {
 		flex-direction: row;
 		align-items: flex-end;
 		justify-content: space-around;
-		padding-top: var(--std-gap-sm);
-		padding-bottom: var(--std-gap-sm);
+		padding-top: var(--mio-gap-sm);
+		padding-bottom: var(--mio-gap-sm);
 	}
 
 	.loading-cell {
@@ -182,23 +174,23 @@
 		height: 40px;
 		align-items: center;
 		justify-content: center;
-		margin-bottom: var(--std-gap-xs);
-		border-radius: var(--std-radius-md);
+		margin-bottom: var(--mio-gap-xs);
+		border-radius: var(--mio-radius-md);
 	}
 
 	.loading-box-solid {
-		background-color: var(--std-primary);
+		background-color: var(--mio-primary);
 	}
 
 	.loading-inline-row {
 		flex-direction: row;
 		align-items: center;
-		padding: var(--std-gap-sm) var(--std-gap-md);
-		border-radius: var(--std-radius-md);
-		background-color: var(--std-secondary-bg);
+		padding: var(--mio-gap-sm) var(--mio-gap-md);
+		border-radius: var(--mio-radius-md);
+		background-color: var(--mio-secondary-bg);
 	}
 
 	.loading-inline-text {
-		margin-left: var(--std-gap-sm);
+		margin-left: var(--mio-gap-sm);
 	}
 </style>

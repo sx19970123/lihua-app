@@ -1,0 +1,191 @@
+<template>
+	<view class="mio-radio" :class="[props.rootClass, {
+		'mio-radio-pressed': pressed && !interactionBlocked,
+		'mio-radio-grouped': group != null,
+		'mio-radio-horizontal': horizontal
+	}]" :style="resolvedRootStyle" @click.stop="select" @touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch">
+		<slot name="icon" :checked="selected" :disabled="isDisabled" :readonly="isReadonly" :size="size">
+			<view class="mio-radio-ring" :class="{
+				'mio-radio-ring-sm': size === 'small',
+				'mio-radio-ring-lg': size === 'large',
+				'mio-radio-ring-selected': selected,
+				'mio-radio-ring-disabled': isDisabled
+			}">
+				<view v-if="selected" class="mio-radio-dot" :class="{
+					'mio-radio-dot-sm': size === 'small',
+					'mio-radio-dot-lg': size === 'large',
+					'mio-radio-dot-disabled': isDisabled
+				}" />
+			</view>
+		</slot>
+		<slot>
+			<text v-if="props.label" class="mio-radio-label" :class="{
+				'mio-radio-label-sm': size === 'small',
+				'mio-radio-label-lg': size === 'large',
+				'mio-radio-label-disabled': isDisabled
+			}">{{ props.label }}</text>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { RADIO_GROUP_KEY, isRadioValue } from '@/components/shared/mio/radio-group-context'
+import type { RadioGroupContext } from '@/components/shared/mio/radio-group-context'
+import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+import type { RadioSize, RadioValue } from './types'
+
+defineOptions({ externalClasses: ['root-class'] })
+
+const props = defineProps<{
+	// 应用到包含图标和标签的选项容器。
+	rootClass?: string
+	// 应用到选项容器的内联样式。
+	rootStyle?: StyleValue
+	// 独立模式下的选中状态。
+	modelValue?: boolean
+	// 默认标签文本。
+	label?: string
+	// 组内用于标识选项的唯一值。
+	value?: RadioValue
+	// 尺寸档位，优先于组级尺寸。
+	size?: RadioSize
+	// 禁用当前选项。
+	disabled?: boolean
+}>()
+const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+const emit = defineEmits<{
+	// 同步独立模式下的新选中状态。
+	(e: 'update:modelValue', value: boolean): void
+	// 用户选中独立单选项时触发。
+	(e: 'change', value: boolean): void
+}>()
+
+defineSlots<{
+	default(): unknown
+	icon(props: { checked: boolean, disabled: boolean, readonly: boolean, size: RadioSize }): unknown
+}>()
+
+const group = inject<RadioGroupContext | null>(RADIO_GROUP_KEY, null)
+const isDisabled = computed(() => props.disabled === true || group?.isDisabled() === true
+	|| (group != null && !isRadioValue(props.value)))
+const isReadonly = computed(() => group?.isReadonly() === true)
+const interactionBlocked = computed(() => isDisabled.value || isReadonly.value)
+const { pressed, start: startPress, move: movePress, end: endPress, cancelTouch } =
+	usePressFeedback({ blocked: () => interactionBlocked.value })
+const size = computed((): RadioSize => props.size ?? group?.size() ?? 'default')
+const horizontal = computed(() => group?.direction() === 'horizontal')
+const selected = computed(() => {
+	if (group == null) return props.modelValue === true
+	const value = props.value
+	return value != null && group.isSelected(value)
+})
+
+// 组内交由组更新，独立模式只允许点击选中。
+function select() {
+	if (interactionBlocked.value || selected.value) return
+	if (group != null) {
+		const value = props.value
+		if (value != null) group.select(value)
+		return
+	}
+	emit('update:modelValue', true)
+	emit('change', true)
+}
+</script>
+
+<style lang="scss">
+.mio-radio {
+	flex-direction: row;
+	align-items: center;
+	padding: 6px;
+	margin: -6px;
+}
+
+.mio-radio-pressed {
+	opacity: var(--mio-active-opacity);
+}
+
+.mio-radio-grouped {
+	margin-bottom: 2px;
+}
+
+.mio-radio-horizontal {
+	margin-right: var(--mio-gap-sm);
+}
+
+.mio-radio-ring {
+	width: 20px;
+	height: 20px;
+	flex-shrink: 0;
+	border: 1px solid var(--mio-fourth-color);
+	border-radius: 10px;
+	justify-content: center;
+	align-items: center;
+}
+
+.mio-radio-ring-sm {
+	width: 16px;
+	height: 16px;
+	border-radius: 8px;
+}
+
+.mio-radio-ring-lg {
+	width: 24px;
+	height: 24px;
+	border-radius: 12px;
+}
+
+.mio-radio-ring-selected {
+	border-color: var(--mio-primary);
+}
+
+.mio-radio-ring-disabled {
+	border-color: var(--mio-disabled-border-color);
+}
+
+.mio-radio-dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 5px;
+	background-color: var(--mio-primary);
+}
+
+.mio-radio-dot-sm {
+	width: 8px;
+	height: 8px;
+	border-radius: 4px;
+}
+
+.mio-radio-dot-lg {
+	width: 12px;
+	height: 12px;
+	border-radius: 6px;
+}
+
+.mio-radio-dot-disabled {
+	background-color: var(--mio-disabled-color);
+}
+.mio-radio-label {
+	margin-left: var(--mio-gap-sm);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
+	color: var(--mio-emphasis-color);
+}
+
+.mio-radio-label-sm {
+	font-size: var(--mio-text-sm);
+	line-height: var(--mio-leading-sm);
+}
+
+.mio-radio-label-lg {
+	font-size: var(--mio-text-lg);
+	line-height: var(--mio-leading-lg);
+}
+
+.mio-radio-label-disabled {
+	color: var(--mio-disabled-color);
+}
+</style>

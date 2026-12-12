@@ -1,37 +1,33 @@
 <template>
 	<view class="page-padding demo-page crop-demo" :style="insetStyle">
 		<demo-header title="图片裁剪" desc="用内置样图试试旋转、翻转、双指缩放和裁剪比例。" />
-		<app-checkbox v-model:checked="outlineEditor" label="编辑器描边（root-class）" />
-		<app-checkbox v-model:checked="insetEditor" label="工具栏下方留白（root-style）" />
-		<app-button text="裁剪内置样图" block @click="chooseSample" />
+		<mio-checkbox v-model:checked="outlineEditor" label="编辑器描边（root-class）" />
+		<mio-checkbox v-model:checked="insetEditor" label="工具栏下方留白（root-style）" />
+		<mio-button text="裁剪内置样图" block @click="chooseSample" />
 		<view class="crop-demo-action">
-			<app-button text="裁剪头像样图" type="secondary" block @click="chooseAvatar" />
+			<mio-button text="裁剪头像样图" type="secondary" block @click="chooseAvatar" />
 		</view>
 		<view class="crop-demo-action">
-			<text class="app-t-sm app-c-secondary">相册图片质量</text>
-			<app-segmented v-model="albumQuality" :options="qualityOptions" size="small" />
+			<text class="mio-t-sm mio-c-secondary">相册图片质量</text>
+			<mio-segmented v-model="albumQuality" :options="qualityOptions" size="small" />
 		</view>
 		<view class="crop-demo-action">
-			<app-button text="从相册选择" type="default" block @click="chooseAlbum" />
+			<mio-button text="从相册选择" type="default" block @click="chooseAlbum" />
 		</view>
 		<image v-if="resultPath.length > 0" :src="resultPath" class="crop-demo-result" mode="aspectFit" />
-		<text v-if="resultPath.length > 0" class="app-t-sm app-c-secondary">{{ resultSize }}</text>
+		<text v-if="resultPath.length > 0" class="mio-t-sm mio-c-secondary">{{ resultSize }}</text>
 		<view class="crop-demo-action">
-			<app-button text="返回组件目录" type="text" block @click="leave" />
+			<mio-button text="返回组件目录" type="text" block @click="leave" />
 		</view>
 	</view>
-	<app-image-cropper v-if="source.length > 0" :root-class="outlineEditor ? 'crop-demo-outline' : undefined"
+	<mio-image-cropper v-if="source.length > 0" :root-class="outlineEditor ? 'crop-demo-outline' : undefined"
 		:root-style="insetEditor ? editorInset : undefined" :src="source" :ratios="ratios" :show-original="!avatar"
 		:show-free="!avatar" :output-size="avatar ? 512 : 2048" :enter-animation="enterAnimation"
 		@confirm="onConfirm" @cancel="onCancel" @error="onError" />
 </template>
 
 <script setup lang="ts">
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-	import AppImageCropper from '@/components/app-image-cropper/index.uvue'
-	import type { ImageCropRatio, ImageCropResult } from '@/components/app-image-cropper/types'
+	import { releaseCropResult, type ImageCropRatio, type ImageCropResult } from '@/components/mio-image-cropper/types'
 	import DemoHeader from './demo-header.uvue'
 
 	const outlineEditor = ref(false)
@@ -90,18 +86,15 @@
 			onError('当前基座无法打开相册，可先试试内置样图')
 		}
 	}
-	// #ifdef WEB
+	// 旧结果退出预览后归还临时资源。
 	function releasePreview() {
-		if (resultPath.value.startsWith('blob:')) URL.revokeObjectURL(resultPath.value)
+		releaseCropResult(resultPath.value)
 	}
 	onBeforeUnmount(releasePreview)
-	// #endif
 
 	/** 退出裁剪并展示输出图。 */
 	function onConfirm(result: ImageCropResult) {
-		// #ifdef WEB
 		releasePreview()
-		// #endif
 		resultPath.value = result.tempFilePath
 		resultSize.value = result.width + ' × ' + result.height
 		source.value = ''
@@ -118,8 +111,8 @@
 	@import './demo-common.scss';
 	@import '@/styles/demo.scss';
 
-	.crop-demo-outline { border: 3px solid var(--std-primary); }
+	.crop-demo-outline { border: 3px solid var(--mio-primary); }
 	.crop-demo { flex: 1; }
-	.crop-demo-action { margin-top: var(--std-gap-md); }
-	.crop-demo-result { width: 100%; height: 140px; margin-top: var(--std-gap-lg); }
+	.crop-demo-action { margin-top: var(--mio-gap-md); }
+	.crop-demo-result { width: 100%; height: 140px; margin-top: var(--mio-gap-lg); }
 </style>

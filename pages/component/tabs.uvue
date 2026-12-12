@@ -2,54 +2,54 @@
 	<view class="page-padding demo-page">
 		<demo-header title="标签页 Tabs" desc="横滑浏览标签，或拖动内容观察指示器跟手移动" badge="导航" />
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="轮播联动">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="轮播联动">
 						<view class="tabs-preview">
 							<demo-rainbow-backdrop v-if="colorBackdrop" square />
-							<app-tabs :root-class="outlineBar ? 'tabs-demo-outline' : undefined" :root-style="insetBar ? barInset : undefined"
+							<mio-tabs :root-class="outlineBar ? 'tabs-demo-outline' : undefined" :root-style="insetBar ? barInset : undefined"
 								:model-value="active" :options="items" :progress="progress" :edge-fade="edgeFade" :variant="variant" :glass="{enabled:glass}" @update:modelValue="jump" />
 						</view>
 						<swiper class="pager" :duration="350" :current="requested" @touchstart="begin" @transition="move" @change="change" @animationfinish="finish">
 							<swiper-item v-for="item in pages" :key="item.value">
-								<view class="panel"><text class="app-t-lg app-c-emphasis">{{ item.label }}</text></view>
+								<view class="panel"><text class="mio-t-lg mio-c-emphasis">{{ item.label }}</text></view>
 							</swiper-item>
 						</swiper>
-						<app-segmented v-model="mode" :options="modes" />
-						<app-checkbox v-model:checked="outlineBar" label="标签栏描边（root-class）" />
-						<app-checkbox v-model:checked="insetBar" label="标签栏左右内距（root-style）" />
-						<app-checkbox v-model:checked="colorBackdrop" label="彩色背景" />
-						<app-checkbox v-model:checked="edgeFade" label="边缘渐隐" />
-						<app-checkbox v-model:checked="glass" label="胶囊液态玻璃（iOS 26+）" />
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="独立点选与禁用">
-						<app-tabs v-model="choice" :options="items" :disabled="locked" active-color="#986244" />
-						<app-checkbox v-model:checked="locked" label="整组禁用" />
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="固定两侧、消息红点与自定义指示条">
-						<app-tabs v-model="custom" :options="items" :indicator-width="8" :indicator-height="4">
-							<template #left><text class="app-t-sm app-c-secondary">频道</text></template>
+						<mio-segmented v-model="mode" :options="modes" />
+						<mio-checkbox v-model:checked="outlineBar" label="标签栏描边（root-class）" />
+						<mio-checkbox v-model:checked="insetBar" label="标签栏左右内距（root-style）" />
+						<mio-checkbox v-model:checked="colorBackdrop" label="彩色背景" />
+						<mio-checkbox v-model:checked="edgeFade" label="边缘渐隐" />
+						<mio-checkbox v-model:checked="glass" label="胶囊液态玻璃（iOS 26+）" />
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="独立点选与禁用">
+						<mio-tabs v-model="choice" :options="items" :disabled="locked" active-color="#986244" />
+						<mio-checkbox v-model:checked="locked" label="整组禁用" />
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="固定两侧、消息红点与自定义指示条">
+						<mio-tabs v-model="custom" :options="items" :indicator-width="8" :indicator-height="4">
+							<template #left><text class="mio-t-sm mio-c-secondary">频道</text></template>
 							<template #item="{item,color}">
-								<app-badge :dot="item.value === 'news'">
-									<tab-label :label="item.label" :color="color" :disabled="item.disabled === true" />
-								</app-badge>
+								<mio-badge :dot="item.value === 'news'">
+									<text class="mio-t-base" :class="item.disabled ? 'mio-c-disabled' : ''" :style="item.disabled ? '' : 'color:' + color">{{ item.label }}</text>
+								</mio-badge>
 							</template>
-							<template #right><text class="app-t-sm app-c-primary" @click="custom = pages[0].value">回首页</text></template>
+							<template #right><text class="mio-t-sm mio-c-primary" @click="custom = pages[0].value">回首页</text></template>
 							<template #indicator><view class="custom-marker" /></template>
-						</app-tabs>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="图文标签与点线指示条">
-						<app-tabs v-model="section" :options="sections" centered :indicator-width="24" :indicator-height="4">
+						</mio-tabs>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="图文标签与点线指示条">
+						<mio-tabs v-model="section" :options="sections" centered :indicator-width="24" :indicator-height="4">
 							<template #item="{item,color}">
 								<view class="section-tab">
-									<app-icon :name="item.value" :size="20" :color="color" />
-									<tab-label :label="item.label" :color="color" />
+									<mio-icon :name="item.value" :size="20" :color="color" />
+									<text class="mio-t-base" :style="{color: color}">{{ item.label }}</text>
 								</view>
 							</template>
 							<template #indicator>
@@ -58,29 +58,20 @@
 									<view class="section-marker-dot" />
 								</view>
 							</template>
-						</app-tabs>
-					</app-card>
-				</app-space-item>
-			</app-space>
+						</mio-tabs>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 	</view>
 </template>
 <script setup lang="ts">
-import AppSpaceItem from '@/components/app-space-item/index.uvue'
-import AppSpace from '@/components/app-space/index.uvue'
 import {computed,getCurrentInstance,nextTick,onMounted,ref} from 'vue'
 import {onResize} from '@dcloudio/uni-app'
-import TabLabel from '@/components/app-tabs/tab-label.uvue'
-import AppTabs from '@/components/app-tabs/index.uvue'
-import {enabledTabs,type TabOption,type TabsVariant} from '@/components/app-tabs/types'
-import AppIcon from '@/components/app-icon/index.uvue'
-import AppBadge from '@/components/app-badge/app-badge.uvue'
-import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-import AppSegmented from '@/components/app-segmented/index.uvue'
-import AppCard from '@/components/app-card/app-card.uvue'
+import {enabledTabs,type TabOption,type TabsVariant} from '@/components/mio-tabs/types'
 import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 import DemoHeader from './demo-header.uvue'
-import {readRectDimension} from '@/utils/components/measure'
+import {readRectDimension} from '@/utils/mio/components/measure'
 const items:TabOption[] = [
 	{label:'推荐',value:'home'}, {label:'关注',value:'follow'}, {label:'活动',value:'event',disabled:true},
 	{label:'本周排行榜',value:'rank'}, {label:'消息',value:'news'}, {label:'放送日历',value:'calendar'}, {label:'收藏',value:'saved'}
@@ -133,15 +124,15 @@ function finish(e:UniSwiperAnimationFinishEvent) { settled=e.detail.current; ori
 <style lang="scss">
 @import '@/styles/demo.scss';
 @import './demo-common.scss';
-@import '@/styles/typography.scss';
-.tabs-demo-outline { border:2px solid var(--std-primary); }
+@import '@/styles/mio/typography.scss';
+.tabs-demo-outline { border:2px solid var(--mio-primary); }
 .tabs-preview { position:relative; }
-.pager { height:120px; margin-bottom:var(--std-gap-md); }
-.panel { flex:1; align-items:center; justify-content:center; background-color:var(--std-secondary-bg); border-radius:var(--std-radius-sm); }
-.custom-marker { width:100%; height:100%; border-radius:var(--std-radius-full); background-color:var(--std-primary); }
-.section-tab { align-items:center; gap:var(--std-gap-xs); }
+.pager { height:120px; margin-bottom:var(--mio-gap-md); }
+.panel { flex:1; align-items:center; justify-content:center; background-color:var(--mio-secondary-bg); border-radius:var(--mio-radius-sm); }
+.custom-marker { width:100%; height:100%; border-radius:var(--mio-radius-full); background-color:var(--mio-primary); }
+.section-tab { align-items:center; gap:var(--mio-gap-xs); }
 .section-marker { width:100%; height:100%; flex-direction:row; align-items:center; }
-.section-marker-line, .section-marker-dot { height:100%; border-radius:var(--std-radius-full); background-color:var(--std-primary); }
-.section-marker-line { flex:1; margin-right:var(--std-gap-xs); }
+.section-marker-line, .section-marker-dot { height:100%; border-radius:var(--mio-radius-full); background-color:var(--mio-primary); }
+.section-marker-line { flex:1; margin-right:var(--mio-gap-xs); }
 .section-marker-dot { width:4px; }
 </style>

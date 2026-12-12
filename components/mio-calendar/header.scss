@@ -1,0 +1,26 @@
+$calendar-control-size: 44px;
+
+.mio-calendar-header { flex-direction: row; align-items: center; }
+.mio-calendar-header-pressed { opacity: $mio-pressed-content-opacity; }
+.mio-calendar-header-gap { height: var(--mio-gap-sm); }
+.mio-calendar-title {
+	flex-direction: row;
+	align-items: center;
+	height: $calendar-control-size;
+	padding-left: var(--mio-gap-sm);
+}
+.mio-calendar-disclosure {
+	margin-left: var(--mio-gap-xs);
+	transition-property: transform;
+	transition-duration: $mio-fade-enter-duration;
+	transform: rotate(0deg);
+}
+.mio-calendar-open { transform: rotate(90deg); }
+.mio-calendar-control {
+	position: relative;
+	align-items: center;
+	justify-content: center;
+	width: $calendar-control-size;
+	height: $calendar-control-size;
+	flex-shrink: 0;
+}

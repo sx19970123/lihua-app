@@ -1,89 +1,89 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="列表 List & ListItem" desc="iOS 风格分组容器，固定 52px 行高与四槽位插槽，自动避让按压反馈" badge="列表" />
+		<demo-header title="列表 List & ListItem" desc="分组展示列表，通过图标、标题和右侧内容三个插槽自定义行。" badge="列表" />
 
 		<view class="demo-section">
-			<app-card title="列表预览配置">
-				<app-space wrap gap="md">
-					<app-space-item><app-checkbox v-model:checked="cfgIcon" label="左侧图标(icon)" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="cfgValue" label="右侧文案(value)" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="cfgArrow" label="右侧箭头(arrow)" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="cfgHover" label="按压反馈(hover)" /></app-space-item>
-					<app-space-item><app-checkbox v-model:checked="cfgDivider" label="行间分隔线(divider)" /></app-space-item>
-				</app-space>
+			<mio-card title="列表预览配置">
+				<mio-space wrap gap="md">
+					<mio-space-item><mio-checkbox v-model:checked="cfgIcon" label="左侧图标(icon)" /></mio-space-item>
+					<mio-space-item><mio-checkbox v-model:checked="cfgValue" label="右侧文案(value)" /></mio-space-item>
+					<mio-space-item><mio-checkbox v-model:checked="cfgArrow" label="右侧箭头(arrow)" /></mio-space-item>
+					<mio-space-item><mio-checkbox v-model:checked="cfgHover" label="按压反馈(hover)" /></mio-space-item>
+					<mio-space-item><mio-checkbox v-model:checked="cfgDivider" label="行间分隔线(divider)" /></mio-space-item>
+				</mio-space>
 				<view class="demo-prop-group">
 					<text class="demo-prop-label">列表内容卡片</text>
-					<app-space wrap gap="md">
-						<app-space-item><app-checkbox v-model:checked="listOutline" label="描边（root-class）" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="listNarrow" label="收窄（root-style）" /></app-space-item>
-					</app-space>
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="listOutline" label="描边（root-class）" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="listNarrow" label="收窄（root-style）" /></mio-space-item>
+					</mio-space>
 				</view>
 				<view class="demo-prop-group">
 					<text class="demo-prop-label">个人资料行</text>
-					<app-space wrap gap="md">
-						<app-space-item><app-checkbox v-model:checked="rowTint" label="底色（root-class）" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="rowCompact" label="紧凑内距（root-style）" /></app-space-item>
-					</app-space>
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="rowTint" label="底色（root-class）" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="rowCompact" label="紧凑内距（root-style）" /></mio-space-item>
+					</mio-space>
 				</view>
-			</app-card>
+			</mio-card>
 		</view>
 
-		<app-list title="实时属性预览" :root-class="listOutline ? 'list-demo-outline' : undefined"
+		<mio-list title="实时属性预览" :root-class="listOutline ? 'list-demo-outline' : undefined"
 			:root-style="listNarrow ? narrowStyle : undefined">
-			<app-list-item :divider="false" :icon="cfgIcon ? 'person' : ''" title="个人资料"
+			<mio-list-item :divider="false" :icon="cfgIcon ? 'person' : ''" title="个人资料"
 				:root-class="rowTint ? 'list-demo-row-tint' : undefined" :root-style="rowCompact ? compactStyle : undefined"
 				:value="cfgValue ? '已完善' : ''" :arrow="cfgArrow" :hover="cfgHover"
 				@click="onPreviewClick('个人资料')" />
-			<app-list-item :divider="cfgDivider" :icon="cfgIcon ? 'lock' : ''" title="账号安全"
+			<mio-list-item :divider="cfgDivider" :icon="cfgIcon ? 'lock' : ''" title="账号安全"
 				:value="cfgValue ? '高强度' : ''" :arrow="cfgArrow" :hover="cfgHover"
 				@click="onPreviewClick('账号安全')" />
-			<app-list-item :divider="cfgDivider" :icon="cfgIcon ? 'bell' : ''" title="消息通知"
+			<mio-list-item :divider="cfgDivider" :icon="cfgIcon ? 'bell' : ''" title="消息通知"
 				:value="cfgValue ? '已开启' : ''" :arrow="cfgArrow" :hover="cfgHover"
 				@click="onPreviewClick('消息通知')" />
-		</app-list>
+		</mio-list>
 		<view class="demo-status-bar">
 			<text class="demo-status-text">最近点击：{{ previewLast || '（未点击）' }} · 共 {{ listClickCount }} 次</text>
 		</view>
 
-		<app-list title="插槽扩展（#icon / #title / #value）">
-			<app-list-item :divider="false" icon="star" title="会员等级" arrow hover @click="onListRowClick('会员等级')">
+		<mio-list title="插槽扩展（#icon / #title / #value）">
+			<mio-list-item :divider="false" icon="star" title="会员等级" arrow hover @click="onListRowClick('会员等级')">
 				<template #value>
-					<app-tag text="Pro" color="purple" size="small" round />
+					<mio-tag text="Pro" color="purple" size="small" round />
 				</template>
-			</app-list-item>
-			<app-list-item icon="refresh" title="同步状态" :hover="false">
-				<template #value>
-					<view class="list-slot-row">
-						<app-loading :size="16" primary />
-						<text class="app-t-base app-c-tertiary list-slot-gap">同步中</text>
-					</view>
-				</template>
-			</app-list-item>
-			<app-list-item icon="bell" title="版本更新" arrow hover @click="onListRowClick('版本更新')">
+			</mio-list-item>
+			<mio-list-item icon="refresh" title="同步状态" :hover="false">
 				<template #value>
 					<view class="list-slot-row">
-						<app-badge dot />
-						<text class="app-t-base app-c-tertiary list-slot-gap">v3.1.0</text>
+						<mio-loading :size="16" primary />
+						<text class="mio-t-base mio-c-tertiary list-slot-gap">同步中</text>
 					</view>
 				</template>
-			</app-list-item>
-			<app-list-item icon="settings" title="自动检查更新" :hover="false">
+			</mio-list-item>
+			<mio-list-item icon="bell" title="版本更新" arrow hover @click="onListRowClick('版本更新')">
 				<template #value>
-					<app-checkbox v-model:checked="autoUpdate" />
+					<view class="list-slot-row">
+						<mio-badge dot />
+						<text class="mio-t-base mio-c-tertiary list-slot-gap">v3.1.0</text>
+					</view>
 				</template>
-			</app-list-item>
-		</app-list>
+			</mio-list-item>
+			<mio-list-item icon="settings" title="自动检查更新" :hover="false">
+				<template #value>
+					<mio-checkbox v-model:checked="autoUpdate" />
+				</template>
+			</mio-list-item>
+		</mio-list>
 
-		<app-list title="动态列表（v-for）">
-			<app-list-item v-for="(row, index) in demoListRows" :key="row.label" :divider="index > 0"
+		<mio-list title="动态列表（v-for）">
+			<mio-list-item v-for="(row, index) in demoListRows" :key="row.label" :divider="index > 0"
 				:icon="row.icon" :title="row.label" arrow hover @click="onListRowClick(row.label)" />
-		</app-list>
+		</mio-list>
 
-		<app-list title="无图标纯文字行（52px 等高对照）">
-			<app-list-item :divider="false" title="纯文字加箭头" arrow hover @click="onListRowClick('纯文字加箭头')" />
-			<app-list-item title="纯文字加右侧值" value="v1.0.2" hover @click="onListRowClick('纯文字加右侧值')" />
-			<app-list-item title="纯文字三要素" value="已设置" arrow hover @click="onListRowClick('纯文字三要素')" />
-		</app-list>
+		<mio-list title="无图标纯文字行（52px 等高对照）">
+			<mio-list-item :divider="false" title="纯文字加箭头" arrow hover @click="onListRowClick('纯文字加箭头')" />
+			<mio-list-item title="纯文字加右侧值" value="v1.0.2" hover @click="onListRowClick('纯文字加右侧值')" />
+			<mio-list-item title="纯文字三要素" value="已设置" arrow hover @click="onListRowClick('纯文字三要素')" />
+		</mio-list>
 		<view class="demo-status-bar">
 			<text class="demo-status-text">下方列表点击：{{ listRowClick || '（未点击）' }}</text>
 		</view>
@@ -91,15 +91,6 @@
 </template>
 
 <script setup lang="ts">
-	import AppBadge from '@/components/app-badge/app-badge.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppList from '@/components/app-list/app-list.uvue'
-	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
-	import AppLoading from '@/components/app-loading/index.uvue'
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import AppTag from '@/components/app-tag/index.uvue'
 	import DemoHeader from './demo-header.uvue'
 
 	const cfgIcon = ref<boolean>(true)
@@ -137,15 +128,15 @@
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
-	@import '@/styles/typography.scss';
+	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
 
 	.list-demo-outline {
-		border: 1px solid var(--std-primary);
+		border: 1px solid var(--mio-primary);
 	}
 
 	.list-demo-row-tint {
-		background-color: var(--std-secondary-bg);
+		background-color: var(--mio-secondary-bg);
 	}
 
 	.list-slot-row {
@@ -154,6 +145,6 @@
 	}
 
 	.list-slot-gap {
-		margin-left: var(--std-gap-sm);
+		margin-left: var(--mio-gap-sm);
 	}
 </style>

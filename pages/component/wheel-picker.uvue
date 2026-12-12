@@ -3,117 +3,110 @@
 		<demo-header title="滚轮选择器" desc="滑动或点击选项，支持单列选择和多列联动。" />
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="滚轮设置">
-						<app-checkbox v-model:checked="useNative" label="使用 iOS 系统滚轮（use-native）" />
-						<text class="demo-hint">默认使用 picker-view。开启后，iOS 的单列和多列示例一起切换到 UIPickerView，其他平台保持普通滚轮。</text>
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="滚轮设置">
+						<mio-checkbox v-model:checked="useNative" label="使用 iOS 系统滚轮（use-native）" />
+						<text class="demo-hint">默认使用 picker-view。开启后，iOS 的单列和多列示例一起切换到 UIPickerView，系统滚轮沿用系统选中条外观，其他平台保持普通滚轮。</text>
 						<view class="demo-prop-group">
-							<text class="demo-prop-label">单列选中条圆角</text>
-							<app-segmented v-model="shape" :options="shapeOptions" />
+							<text class="demo-prop-label">普通滚轮的选中条圆角</text>
+							<mio-segmented v-model="shape" :options="shapeOptions" />
 						</view>
 						<view class="demo-prop-group">
 							<text class="demo-prop-label">单列尺寸</text>
-							<app-segmented v-model="playSize" :options="sizeOptions" size="small" />
+							<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
 							<text class="demo-hint">三档字号分别为 13、15、17px，对应行高 30、42、50px。</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="竖向 · 城市">
-						<app-wheel-picker :use-native="useNative" v-model="city" :options="cities" :size="sizeTyped" :indicator-capsule="capsule"
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="竖向 · 城市">
+						<mio-wheel-picker :use-native="useNative" v-model="city" :options="cities" :size="sizeTyped" :indicator-capsule="capsule"
 							:root-class="dimSingleWheel ? 'wheel-demo-dim' : undefined"
 							:root-style="narrowSingleWheel ? narrowWheelStyle : undefined" />
-						<text class="app-t-sm app-c-secondary">已选 {{ city }}</text>
+						<text class="mio-t-sm mio-c-secondary">已选 {{ city }}</text>
 						<view class="demo-prop-group">
-							<app-space wrap gap="md">
-								<app-space-item><app-checkbox v-model:checked="dimSingleWheel" label="降低单列不透明度（root-class）" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="narrowSingleWheel" label="收窄单列（root-style）" /></app-space-item>
-							</app-space>
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="dimSingleWheel" label="降低单列不透明度（root-class）" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="narrowSingleWheel" label="收窄单列（root-style）" /></mio-space-item>
+							</mio-space>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="竖向 · 禁用项与外部改值">
-						<app-wheel-picker :use-native="useNative" v-model="ratio" :options="ratioOptions" :size="sizeTyped" :indicator-capsule="capsule" />
-						<text class="app-t-sm app-c-secondary">已选 {{ ratio }}</text>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="竖向 · 禁用项与外部改值">
+						<mio-wheel-picker :use-native="useNative" v-model="ratio" :options="ratioOptions" :size="sizeTyped" :indicator-capsule="capsule" />
+						<text class="mio-t-sm mio-c-secondary">已选 {{ ratio }}</text>
 						<view class="demo-btn-row wheel-gap">
 							<view class="demo-btn-cell">
-								<app-button text="选禁用项 4:3" size="small" variant="filled" @click="ratio = '4:3'" />
+								<mio-button text="选禁用项 4:3" size="small" variant="filled" @click="ratio = '4:3'" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="选末项" size="small" variant="filled" @click="ratio = '21:9'" />
+								<mio-button text="选末项" size="small" variant="filled" @click="ratio = '21:9'" />
 							</view>
 						</view>
 						<view class="demo-btn-row wheel-gap-sm">
 							<view class="demo-btn-cell">
-								<app-button :text="shortList ? '还原列表' : '换短列表'" size="small" variant="filled" @click="toggleList" />
+								<mio-button :text="shortList ? '还原列表' : '换短列表'" size="small" variant="filled" @click="toggleList" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button :text="cleared ? '恢复选项' : '清空选项'" size="small" variant="filled" @click="toggleCleared" />
+								<mio-button :text="cleared ? '恢复选项' : '清空选项'" size="small" variant="filled" @click="toggleCleared" />
 							</view>
 						</view>
-						<text class="demo-hint wheel-gap-sm">禁用行留在列表里但不可选；滚轮停在禁用行时改道到最靠近的可选项（等距取右）。滚轮停稳后提交选中值，滑行途中经过的行不算；一个可选项都没有时可以拨动，但不会提交。</text>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="竖向 · 长文案">
-						<app-wheel-picker :use-native="useNative" v-model="story" :options="stories" :size="sizeTyped" :indicator-capsule="capsule" />
-						<text class="app-t-sm app-c-secondary">已选 {{ story }}</text>
+						<text class="demo-hint wheel-gap-sm">禁用行不可选，停下时选最近的可用项，等距取右。缩短列表移除当前项后改选首个可用项。清空或全部禁用时保留绑定值。</text>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="竖向 · 长文案">
+						<mio-wheel-picker :use-native="useNative" v-model="story" :options="stories" :size="sizeTyped" :indicator-capsule="capsule" />
+						<text class="mio-t-sm mio-c-secondary">已选 {{ story }}</text>
 						<text class="demo-hint">文字放不下时单行居中、超出部分截断，不滚动。</text>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="竖向 · 行首图标">
-						<app-wheel-picker :use-native="useNative" v-model="reminder" :options="reminders" :size="sizeTyped" :indicator-capsule="capsule" />
-						<text class="app-t-sm app-c-secondary">已选 {{ reminder }}</text>
-						<text class="demo-hint">普通滚轮支持 app-icon 的内置和自定义图标。iOS 系统滚轮仅显示内置图标。</text>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="竖向 · 可见 7 行">
-						<app-wheel-picker :use-native="useNative" v-model="compact" :options="numbers" :visible-count="7" :size="sizeTyped"
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="竖向 · 行首图标">
+						<mio-wheel-picker :use-native="useNative" v-model="reminder" :options="reminders" :size="sizeTyped" :indicator-capsule="capsule" />
+						<text class="mio-t-sm mio-c-secondary">已选 {{ reminder }}</text>
+						<text class="demo-hint">普通滚轮支持 mio-icon 的内置和自定义图标。iOS 系统滚轮仅显示内置图标。</text>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="竖向 · 可见 7 行">
+						<mio-wheel-picker :use-native="useNative" v-model="compact" :options="numbers" :visible-count="7" :size="sizeTyped"
 							:indicator-capsule="capsule" />
-						<text class="app-t-sm app-c-secondary">已选 {{ compact }}</text>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="三级联动 · 本地省市区">
-						<app-wheel-picker-view :use-native="useNative" v-model="regionPath" :options="regions" :column-count="3"
+						<text class="mio-t-sm mio-c-secondary">已选 {{ compact }}</text>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="三级联动 · 本地省市区">
+						<mio-wheel-picker-view :use-native="useNative" v-model="regionPath" :options="regions" :column-count="3"
 							:root-class="dimWheelGroup ? 'wheel-demo-dim' : undefined"
 							:root-style="narrowWheelGroup ? narrowWheelStyle : undefined" />
-						<text class="app-t-sm app-c-secondary">已选 {{ regionPath.join(' / ') }}</text>
+						<text class="mio-t-sm mio-c-secondary">已选 {{ regionPath.join(' / ') }}</text>
 						<view class="demo-prop-group">
-							<app-space wrap gap="md">
-								<app-space-item><app-checkbox v-model:checked="dimWheelGroup" label="降低整组不透明度（root-class）" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="narrowWheelGroup" label="收窄整组（root-style）" /></app-space-item>
-							</app-space>
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="dimWheelGroup" label="降低整组不透明度（root-class）" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="narrowWheelGroup" label="收窄整组（root-style）" /></mio-space-item>
+							</mio-space>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="两级联动 · 模拟异步加载">
-						<app-wheel-picker-view :use-native="useNative" v-model="asyncPath" :options="asyncRegions" :column-count="2" :load-children="loadCities" />
-						<text class="app-t-sm app-c-secondary">已选 {{ asyncPath.join(' / ') }}</text>
-					</app-card>
-				</app-space-item>
-			</app-space>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="两级联动 · 模拟异步加载">
+						<mio-wheel-picker-view :use-native="useNative" v-model="asyncPath" :options="asyncRegions" :column-count="2" :load-children="loadCities" />
+						<text class="mio-t-sm mio-c-secondary">已选 {{ asyncPath.join(' / ') }}</text>
+						<mio-checkbox v-model:checked="failNext" label="下一次加载失败，可点击错误列重试" />
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-	import type { SegmentedOption } from '@/components/app-segmented/types'
-	import AppWheelPickerView from '@/components/app-wheel-picker-view/index.uvue'
-	import type { WheelPickerNode as RegionOption } from '@/components/app-wheel-picker-view/types'
-	import AppWheelPicker from '@/components/app-wheel-picker/index.uvue'
-	import type { WheelOption, WheelSize, WheelValue } from '@/components/app-wheel-picker/types'
+	import type { SegmentedOption } from '@/components/mio-segmented/types'
+	import type { WheelPickerNode as RegionOption } from '@/components/mio-wheel-picker-view/types'
+	import type { WheelOption, WheelSize, WheelValue } from '@/components/mio-wheel-picker/types'
 	import DemoHeader from './demo-header.uvue'
 
 	const useNative = ref(false)
@@ -250,13 +243,19 @@
 	]
 
 	const regionPath = ref<WheelValue[]>(['浙江省', '杭州市', '西湖区'])
+	const failNext = ref(false)
 	const asyncPath = ref<WheelValue[]>(['浙江省'])
 	const asyncRegions = regions.map(item => ({ label: item.label, value: item.value }))
 
 	/** 模拟由省份请求城市列表。 */
 	function loadCities(parent: RegionOption): Promise<RegionOption[]> {
-		return new Promise(resolve => {
-			setTimeout(() => resolve(regions.find(item => item.value === parent.value)?.children ?? []), 450)
+		const fail = failNext.value
+		failNext.value = false
+		return new Promise((resolve, reject) => {
+			setTimeout(() => {
+				if (fail) reject(new Error('模拟加载失败'))
+				else resolve(regions.find(item => item.value === parent.value)?.children ?? [])
+			}, 450)
 		})
 	}
 </script>
@@ -265,7 +264,7 @@
 	@import './demo-common.scss';
 	@import '@/styles/demo.scss';
 
-	.wheel-gap { margin-top: var(--std-gap-lg); }
-	.wheel-gap-sm { margin-top: var(--std-gap-sm); }
+	.wheel-gap { margin-top: var(--mio-gap-lg); }
+	.wheel-gap-sm { margin-top: var(--mio-gap-sm); }
 	.wheel-demo-dim { opacity: 0.6; }
 </style>

@@ -40,8 +40,8 @@
 </script>
 
 <style lang="scss">
-	@import '@/styles/tokens-std.scss';
-	@import '@/styles/typography.scss';
+	@import '@/styles/mio/tokens.scss';
+	@import '@/styles/mio/typography.scss';
 	@import '@/styles/common.scss';
 
 	/*每个页面公共css */

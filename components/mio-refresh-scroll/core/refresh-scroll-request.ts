@@ -1,0 +1,131 @@
+import { computed, nextTick, ref } from 'vue'
+import type { LoadMoreStatus } from '@/components/mio-load-more/types'
+import type { MioRefreshResult, MioRefreshScrollProps } from '../types'
+import { haptic } from '@/utils/mio/haptic'
+
+type RefreshPhase = 'pulling' | 'ready' | 'loading' | 'result'
+
+// 刷新、分页互斥。切换数据源时使上一轮请求和提示计时器失效。
+export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold: () => number, measureBottom: () => void) {
+	const phase = ref<RefreshPhase>('pulling')
+	const result = ref<MioRefreshResult>('success')
+	const loadState = ref<LoadMoreStatus>('idle')
+	const distance = ref(0)
+	const refreshing = ref(false)
+	const progress = computed(() => Math.min(1, distance.value / getThreshold()))
+	const canLoad = computed(() => props.loadMore != null)
+	const footerStatus = computed<LoadMoreStatus>(() => props.hasMore ? loadState.value : 'complete')
+	let didVibrate = false
+	let disposed = false
+	let resultTimer: ReturnType<typeof setTimeout> | null = null
+	let refreshVersion = 0
+	let loadVersion = 0
+
+	// 释放本次下拉对分页的占用。
+	function clearDistance() {
+		distance.value = 0
+		didVibrate = false
+	}
+
+	// 刷新提示消失后恢复下拉初态。
+	function resetPull() {
+		if (refreshing.value) return
+		phase.value = 'pulling'
+		clearDistance()
+	}
+
+	// 撤掉分页器时不打断下拉刷新。
+	function resetLoad() {
+		loadVersion++
+		loadState.value = 'idle'
+	}
+
+	// 切换列表后立即允许新列表独立刷新和加载。
+	function resetSource() {
+		refreshVersion++
+		if (resultTimer != null) clearTimeout(resultTimer)
+		resultTimer = null
+		refreshing.value = false
+		resetPull()
+		resetLoad()
+	}
+
+	// 忽略卸载后返回的结果。
+	function disposeRequest() {
+		disposed = true
+		resetSource()
+	}
+
+	// 每次下拉首次达到刷新阈值时触发反馈。
+	function onPulling(event: UniRefresherEvent) {
+		if (disposed || refreshing.value || loadState.value === 'loading') return
+		const dy = event.detail.dy
+		distance.value = Number.isFinite(dy) ? Math.max(0, dy) : 0
+		phase.value = progress.value >= 1 ? 'ready' : 'pulling'
+		if (phase.value === 'ready' && !didVibrate) {
+			didVibrate = true
+			haptic('light')
+		}
+	}
+
+	// 刷新成功时允许重新加载，失败时保留原页脚状态。
+	async function onRefresh() {
+		if (disposed || refreshing.value || loadState.value === 'loading') return
+		const id = ++refreshVersion
+		refreshing.value = true
+		phase.value = 'loading'
+		let outcome: MioRefreshResult = 'success'
+		try {
+			await props.refresh()
+		} catch {
+			outcome = 'error'
+		}
+		if (id !== refreshVersion) return
+		if (outcome === 'success') resetLoad()
+		result.value = outcome
+		phase.value = 'result'
+		// 结果收起时即解除分页限制，提示内容保留到 restore。
+		resultTimer = setTimeout(() => {
+			if (id !== refreshVersion) return
+			resultTimer = null
+			refreshing.value = false
+			clearDistance()
+		}, outcome === 'success' ? 300 : 800)
+		await nextTick()
+		if (id === refreshVersion) measureBottom()
+	}
+
+	// 仅本轮分页请求可以更新页脚和触底状态。
+	async function loadNext() {
+		const request = props.loadMore
+		if (disposed || request == null || !props.hasMore || refreshing.value ||
+			loadState.value === 'loading' || distance.value > 0) return
+		const id = ++loadVersion
+		loadState.value = 'loading'
+		let outcome: LoadMoreStatus = 'idle'
+		try {
+			await request()
+		} catch {
+			outcome = 'error'
+		}
+		if (id !== loadVersion) return
+		loadState.value = outcome
+		await nextTick()
+		if (id === loadVersion) measureBottom()
+	}
+
+	// 用户主动重试失败的分页。
+	function retry() {
+		if (footerStatus.value === 'error') loadNext()
+	}
+
+	// 失败后等待用户重试，禁止触底事件持续重发。
+	function onReachBottom() {
+		if (footerStatus.value === 'idle') loadNext()
+	}
+
+	return {
+		phase, result, loadState, distance, refreshing, progress, canLoad, footerStatus,
+		resetPull, resetLoad, resetSource, disposeRequest, onPulling, onRefresh, loadNext, retry, onReachBottom
+	}
+}

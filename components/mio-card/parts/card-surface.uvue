@@ -1,0 +1,137 @@
+<template>
+	<!-- @mio:standard -->
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" class="mio-card-shell mio-card-shell-glass" glass-style="regular"
+		:class="rootClass" :style="resolvedRootStyle" :interactive="interactive" :tint-color="tintColor">
+		<view class="mio-card-shell" :class="pressedClass" @click="onClick"
+			@touchstart="onPressStart" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
+			<slot />
+		</view>
+	</glass-effect-view>
+	<view v-else class="mio-card-shell mio-card-shell-plain"
+		:class="[selectionClass, pressedClass, rootClass]" :style="resolvedRootStyle" @click="onClick"
+		@touchstart="onPressStart" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
+		<slot />
+	</view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<!-- @mio:end -->
+	<view class="mio-card-shell mio-card-shell-plain"
+		:class="[selectionClass, pressedClass, rootClass]" :style="resolvedRootStyle" @click="onClick"
+		@touchstart="onPressStart" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
+		<!-- @mio:standard -->
+		<!-- #ifdef APP-ANDROID -->
+		<view v-if="pressClassName !== 'none'" ref="rippleEl" class="mio-drawable-ripple-layer" />
+		<!-- #endif -->
+		<!-- @mio:end -->
+		<slot />
+	</view>
+	<!-- @mio:standard -->
+	<!-- #endif -->
+	<!-- @mio:end -->
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	// @mio:standard
+	import { MIO_RADIUS, MIO_ROW_RIPPLE_COLOR, MIO_ROW_RIPPLE_COLOR_DARK } from '@/utils/mio/tokens'
+	// @mio:end
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		// @mio:standard
+		active: boolean
+		interactive: boolean
+		tintColor: string
+		// @mio:end
+		// 卡片按下时使用的底色类，none 表示关闭按压反馈。
+		pressClassName: string
+		// 为可选卡片保留描边宽度。
+		selectable: boolean
+		// 高亮可选卡片的描边。
+		selected: boolean
+		// 应用到当前显示外壳的类名。
+		rootClass?: string
+		// 应用到当前显示的外壳。
+		rootStyle?: StyleValue
+	}>()
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const selectionClass = computed(() => ({
+		'mio-card-shell-selectable': props.selectable,
+		'mio-card-shell-selected': props.selectable && props.selected
+	}))
+
+	// @mio:standard
+	const rippleEl = ref<UniElement | null>(null)
+	// @mio:end
+	const press = usePressFeedback({
+		blocked: () => props.pressClassName === 'none',
+		singleTouch: true
+	})
+	const { pressed, move, end, cancelTouch } = press
+	const pressedClass = computed(() => pressed.value && props.pressClassName !== 'none' ? props.pressClassName : '')
+
+	// @mio:standard
+	// 以当前卡片的按压色和圆角绘制反馈。
+	function onPressStart(event: UniTouchEvent) {
+		press.start(event, () => ({
+			element: rippleEl.value,
+			color: props.pressClassName === 'mio-pressed-block-dark' ? MIO_ROW_RIPPLE_COLOR_DARK : MIO_ROW_RIPPLE_COLOR,
+			radius: MIO_RADIUS
+		}))
+	}
+
+	watch([() => props.pressClassName, () => props.active], press.cancel)
+	// @mio:end
+	// @mio:lite const onPressStart = press.start
+	// @mio:lite watch(() => props.pressClassName, press.cancel)
+
+	const emit = defineEmits<{
+		// 转发当前表面的点击。
+		(e: 'click'): void
+	}>()
+
+	// 点击回调保持各端相同。
+	const onClick = () => {
+		emit('click')
+	}
+</script>
+
+<style lang="scss">
+	.mio-card-shell {
+		flex-direction: column;
+		border-radius: var(--mio-radius);
+		overflow: hidden;
+	}
+
+	/* @mio:standard */
+	.mio-card-shell-glass {
+		overflow: visible;
+	}
+	/* @mio:end */
+
+	.mio-card-shell-plain {
+		background-color: var(--mio-emphasis-bg);
+	}
+
+	.mio-card-shell-selectable {
+		border: 1px solid var(--mio-fourth-color);
+	}
+
+	.mio-card-shell-selected {
+		border-color: var(--mio-primary);
+	}
+
+	@import '@/styles/mio/press.scss';
+	/* @mio:standard */
+	@import '@/styles/mio/drawable-ripple.scss';
+
+	/* #ifdef APP-ANDROID */
+	.mio-card-shell-plain { position: relative; }
+	/* #endif */
+	/* @mio:end */
+</style>

@@ -1,0 +1,362 @@
+<template>
+	<view class="mio-input">
+		<!-- @mio:standard -->
+		<input-surface :active="glassActive" :interactive="glassInteractive" :tint-color="glassTint"
+			:round="shape === 'round'" :root-class="props.rootClass" :root-style="props.rootStyle">
+		<!-- @mio:end -->
+			<view class="mio-input-card" :style="[cardStyle, plainRootStyle]" :class="[plainRootClass, cardClasses]">
+				<view v-if="slots.prepend" class="mio-input-prepend">
+					<slot name="prepend" />
+				</view>
+				<input class="mio-input-control" :class="{
+					'mio-input-control-readonly': readonly,
+					'mio-input-control-disabled': disabled,
+					'mio-input-control-sm': size === 'small',
+					'mio-input-control-lg': size === 'large'
+				}" :value="modelValue"
+					:password="password && !showPassword" :placeholder="placeholder" :disabled="disabled || readonly"
+					:maxlength="maxlength ?? -1" placeholder-class="mio-input-placeholder" @input="onInput"
+					@focus="onFocus" @blur="onBlur" />
+				<view v-if="clearable && !disabled && !readonly && modelValue" class="mio-input-tool" @click="onClear">
+					<mio-icon class="mio-input-tool-clear" name="close" />
+				</view>
+				<view v-if="password && !disabled" class="mio-input-tool" @click="togglePassword">
+					<mio-icon class="mio-input-tool-eye" :name="showPassword ? 'eye' : 'eye-off'" />
+				</view>
+				<text v-if="showCount && validMaxlength" class="mio-input-count">{{ (modelValue?.length ?? 0) }}/{{ maxlength }}</text>
+				<view v-if="slots.append" class="mio-input-append">
+					<slot name="append" />
+				</view>
+			</view>
+		<!-- @mio:standard -->
+		</input-surface>
+		<!-- @mio:end -->
+		<!-- 启用强度条时预留一行，输入或清空密码时只切换显隐 -->
+		<view v-if="password && showStrength" class="mio-input-strength"
+			:class="modelValue ? 'mio-input-strength-show' : ''">
+			<view class="mio-input-strength-seg">
+				<view class="mio-input-strength-fill mio-input-strength-red"
+					:class="strengthLevel >= 1 ? 'mio-input-strength-lit' : ''" />
+			</view>
+			<view class="mio-input-strength-seg">
+				<view class="mio-input-strength-fill mio-input-strength-orange"
+					:class="strengthLevel >= 2 ? 'mio-input-strength-lit' : ''" />
+			</view>
+			<view class="mio-input-strength-seg">
+				<view class="mio-input-strength-fill mio-input-strength-green"
+					:class="strengthLevel >= 3 ? 'mio-input-strength-lit' : ''" />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { getPasswordStrength } from '@/utils/mio/password-strength'
+import { normalizeStyleObject } from '@/utils/mio/components/style'
+// @mio:standard
+import InputSurface from './parts/input-surface.uvue'
+import { resolveGlassOptions } from '@/utils/mio/components/glass'
+import type { GlassOptions } from '@/utils/mio/components/glass'
+import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
+// @mio:end
+
+defineOptions({ externalClasses: ['root-class'] })
+
+const props = defineProps<{
+	// 作用于当前输入框的可见外壳。
+	rootClass?: string
+	// 与 rootClass 作用于相同外壳。
+	rootStyle?: StyleValue
+	// 输入值（v-model）
+	modelValue: string
+	// @mio:standard
+	// 聚焦期间保持当前输入节点，失焦后切换玻璃外壳。
+	glass?: GlassOptions
+	// @mio:end
+	// 密码模式
+	password?: boolean
+	// 空值提示。
+	placeholder?: string
+	// value 非空即显示清除钮
+	clearable?: boolean
+	// 形状：default 圆角卡片 / round 胶囊
+	shape?: 'default' | 'round'
+	// 尺寸
+	size?: 'small' | 'default' | 'large'
+	// 禁用（透传内置 input，含置灰样式）
+	disabled?: boolean
+	// 阻止键盘、指针和原生输入事件的值更新
+	readonly?: boolean
+	// 最大输入长度（透传内置 input）
+	maxlength?: number
+	// 显示字数统计（maxlength 有效时生效）
+	showCount?: boolean
+	// 显式卡片高度（px，可选；缺省按内容自然高）
+	height?: number
+	// 密码强度条（仅 password 模式生效，在卡片下方预留空间）
+	showStrength?: boolean
+}>()
+
+const emit = defineEmits<{
+	// 用户输入或清除时同步文本。
+	(e: 'update:modelValue', value: string): void
+	// 输入框获得焦点。
+	(e: 'focus'): void
+	// 输入框失去焦点。
+	(e: 'blur'): void
+}>()
+
+const slots = useSlots()
+// @mio:standard
+const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
+// 聚焦时保留同一个输入节点，避免切换外壳中断输入法。
+const focusedGlass = ref<boolean | null>(null)
+const glassActive = computed(() => !props.disabled && (focusedGlass.value ?? resolvedGlass.value.enabled))
+const glassInteractive = computed(() => glassActive.value && resolvedGlass.value.interactive)
+const glassTint = computed(() => resolvedGlass.value.tintColor ?? MIO_GLASS_TINT)
+const plainRootClass = computed(() => glassActive.value ? undefined : props.rootClass)
+const plainRootStyle = computed(() => glassActive.value ? undefined : normalizeStyleObject(props.rootStyle))
+watch(() => props.disabled || props.readonly, (blocked) => {
+	if (blocked) focusedGlass.value = null
+})
+// @mio:end
+// @mio:lite const plainRootClass = computed(() => props.rootClass)
+// @mio:lite const plainRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+const cardClasses = computed(() => ({
+	'mio-input-round': props.shape === 'round',
+	'mio-input-sm': props.size === 'small',
+	'mio-input-lg': props.size === 'large',
+	'mio-input-disabled': props.disabled,
+	// @mio:standard
+	'mio-input-card-glass': glassActive.value
+	// @mio:end
+}))
+
+// 密码明文切换（默认隐藏）
+const showPassword = ref<boolean>(false)
+watch(() => props.password && !props.disabled, (canReveal) => {
+	if (!canReveal) showPassword.value = false
+})
+
+// maxlength 有效值（>0 才启用 count）
+const validMaxlength = computed(() => props.maxlength !== undefined && props.maxlength > 0)
+
+// 显式卡片高度：对象语法 style 绑定
+const cardStyle = computed(() => {
+	const height = props.height
+	return height != null && Number.isFinite(height) && height > 0 ? { height: height + 'px' } : {}
+})
+
+// 强度等级：0 未达弱 / 1 弱 / 2 中 / 3 强（阈值见 helpers/password-strength）
+const strengthLevel = computed(() : number => getPasswordStrength(props.modelValue))
+
+// 只读和禁用时拒绝迟到的输入事件。
+function onInput(e: UniInputEvent) {
+	if (!props.disabled && !props.readonly) emit('update:modelValue', e.detail.value)
+}
+
+// 可编辑时通知调用方聚焦。
+function onFocus() {
+	if (props.disabled || props.readonly) return
+	// @mio:standard
+	focusedGlass.value = glassActive.value
+	// @mio:end
+	emit('focus')
+}
+
+// 失焦后通知调用方。
+function onBlur() {
+	// @mio:standard
+	focusedGlass.value = null
+	// @mio:end
+	emit('blur')
+}
+
+// 清空可编辑的输入框。
+function onClear() {
+	if (!props.disabled && !props.readonly) emit('update:modelValue', '')
+}
+
+// 切换密码是否可见。
+function togglePassword() {
+	if (props.password && !props.disabled) showPassword.value = !showPassword.value
+}
+</script>
+
+<style>
+/* 壳：纵向堆叠容器（卡片 + 强度条挂载点） */
+.mio-input {
+	flex-direction: column;
+	width: 100%;
+	overflow: visible;
+}
+
+/* 卡片层：height 显式定高，缺省自然高；勿加 flex:1 */
+.mio-input-card {
+	flex-direction: row;
+	align-items: center;
+	width: 100%;
+	/* 卡片底色 */
+	background-color: var(--mio-input-bg);
+	padding: var(--mio-control-pad-y) var(--mio-gap-md);
+	border: 1px solid var(--mio-border-color);
+	border-radius: var(--mio-radius);
+}
+
+/* @mio:standard */
+.mio-input-card-glass {
+	background-color: transparent;
+	/* 保留普通版的 1px 布局占位，轮廓由玻璃表面绘制。 */
+	border-color: transparent;
+}
+/* @mio:end */
+
+.mio-input-round {
+	border-radius: var(--mio-radius-full);
+}
+
+/* size 档内距：sm / lg 走控件留白 token */
+.mio-input-sm {
+	padding-top: var(--mio-control-pad-y-sm);
+	padding-bottom: var(--mio-control-pad-y-sm);
+}
+
+.mio-input-lg {
+	padding-top: var(--mio-control-pad-y-lg);
+	padding-bottom: var(--mio-control-pad-y-lg);
+}
+
+.mio-input-disabled {
+	background-color: var(--mio-disabled-shallow-bg);
+}
+
+.mio-input-prepend {
+	margin-right: var(--mio-gap-sm);
+}
+
+/* 内置 input：透明底，行高与字号配对 */
+.mio-input-control {
+	flex: 1;
+	height: var(--mio-leading-base);
+	font-size: var(--mio-text-base);
+	line-height: var(--mio-leading-base);
+	color: var(--mio-emphasis-color);
+	background-color: transparent;
+	padding: 0;
+}
+
+/* placeholder 色 */
+.mio-input-placeholder {
+	color: var(--mio-fourth-color);
+}
+
+/* size 三档：行盒与字号随之变化 */
+.mio-input-control-sm {
+	height: var(--mio-leading-sm);
+	font-size: var(--mio-text-sm);
+	line-height: var(--mio-leading-sm);
+}
+
+.mio-input-control-lg {
+	height: var(--mio-leading-lg);
+	font-size: var(--mio-text-lg);
+	line-height: var(--mio-leading-lg);
+}
+
+.mio-input-control-readonly {
+	/* 内置 input 无 readonly，pointer-events none 实现只读 */
+	pointer-events: none;
+}
+
+.mio-input-control-disabled {
+	color: var(--mio-disabled-color);
+}
+
+.mio-input-tool {
+	padding: 5px;
+	margin-top: -5px;
+	margin-bottom: -5px;
+}
+
+/* 清除/密码图标色 */
+.mio-input-tool-clear {
+	font-size: 18px;
+	color: var(--mio-tertiary-color);
+}
+
+.mio-input-tool-eye {
+	font-size: 18px;
+	color: var(--mio-fourth-color);
+}
+
+.mio-input-count {
+	font-size: var(--mio-text-sm);
+	line-height: var(--mio-leading-sm);
+	color: var(--mio-tertiary-color);
+	margin-left: var(--mio-gap-xs);
+}
+
+.mio-input-append {
+	margin-left: var(--mio-gap-sm);
+}
+
+.mio-input-strength {
+	flex-shrink: 0;
+	margin-left: var(--mio-gap-md);
+	margin-right: var(--mio-gap-md);
+	margin-top: var(--mio-gap-xs);
+	pointer-events: none;
+	flex-direction: row;
+	align-items: center;
+	height: 3px;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.3s;
+	transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mio-input-strength-show {
+	opacity: 1;
+}
+
+/* 强度条未点亮时的底色。 */
+.mio-input-strength-seg {
+	flex: 1;
+	height: 3px;
+	border-radius: 2px;
+	margin-left: 2px;
+	margin-right: 2px;
+	background-color: var(--mio-secondary-bg);
+}
+
+/* 填充层：lit 从左向右展开覆盖轨道 */
+.mio-input-strength-fill {
+	width: 100%;
+	height: 3px;
+	border-radius: 2px;
+	transform: scaleX(0);
+	transform-origin: left;
+	transition-property: transform;
+	transition-duration: 0.4s;
+	transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mio-input-strength-lit {
+	transform: scaleX(1);
+}
+
+/* 三段点亮色：红/橙/绿 */
+.mio-input-strength-red {
+	background-color: var(--mio-danger);
+}
+
+.mio-input-strength-orange {
+	background-color: var(--mio-warning);
+}
+
+.mio-input-strength-green {
+	background-color: var(--mio-success);
+}
+</style>

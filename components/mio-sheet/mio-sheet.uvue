@@ -1,0 +1,564 @@
+<template>
+	<view class="mio-sheet" :class="overflowClass">
+		<!-- 遮罩与面板同父兄弟、同为 fixed，层序靠显式 z-index（面板高于 mio-mask 的 999） -->
+		<mio-mask v-if="overlay && stack == null" ref="maskEl"
+			@click="onMaskClick" />
+		<!-- 面板元素引用：小程序模板不带 ref，位移走 :style 载体；App 用模板 ref，Web 按 id 取 -->
+		<!-- #ifdef MP-WEIXIN -->
+		<!-- 小程序：面板根监听拖动，保留内部 scroll-view 的默认滚动手势。 -->
+		<view :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
+			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		<!-- #ifdef APP-ANDROID -->
+		<!-- 安卓：面板首次显示时才创建，带着当时的样式直接实例化 -->
+		<view v-if="panelAlive" ref="panelEl" :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
+			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+		<!-- #endif -->
+		<!-- #ifndef APP-ANDROID -->
+		<view ref="panelEl" :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
+			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+		<!-- #endif -->
+		<!-- #endif -->
+			<!-- @mio:standard -->
+			<!-- #ifdef APP-ANDROID -->
+			<!-- 连续曲率的底色层：原生 View 自绘，铺满面板，垫在内容下面；init 时绑定，半径或底色变了就按 key 重建、重新绑定 -->
+			<native-view v-if="cornerLayer" :key="cornerKey" :id="layerId" class="mio-sheet-corner-layer" @init="onLayerInit" />
+			<!-- #endif -->
+			<!-- #ifdef APP-IOS -->
+			<view v-if="glassPeek && peekShadowVisible" class="mio-sheet-glass-peek-shadow"
+				:style="glassPeekShadowStyle" />
+			<view v-if="useNativeBackdrop" :id="nativeBackdropId" ref="nativeBackdropEl"
+				class="mio-sheet-native-backdrop" :class="glassSurface.enabled ? '' : 'mio-sheet-native-backdrop-solid'">
+				<glass-effect-view v-if="glassSurface.enabled" class="mio-sheet-glass-background"
+					glass-style="regular" :interactive="false" :tint-color="glassTint" />
+			</view>
+			<glass-effect-view v-else-if="glassSurface.enabled"
+				class="mio-sheet-glass-background" :style="glassBackgroundStyle"
+				glass-style="regular" :interactive="false" :tint-color="glassTint" />
+			<!-- #endif -->
+			<!-- @mio:end -->
+			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下 -->
+			<view v-if="mounted" class="mio-sheet-body" :class="overflowClass">
+				<!-- 头部（整条是拖动热区）：按 head 显示把手或标题栏；标题栏左右槽等宽。
+					触摸移动就地处理，不冒泡、不带动页面滚动（小程序端靠修饰符编译成 catch） -->
+				<view v-if="showHandle || showHeader" class="mio-sheet-header" :class="overflowClass" :style="headerStyle" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
+					<!-- 把手：停在关闭位时点击展开 -->
+					<view v-if="showHandle" class="mio-sheet-handle" @touchstart="onHandleTouchStart">
+						<view class="mio-sheet-handle-bar" />
+					</view>
+					<view v-if="showHeader" class="mio-sheet-row" :class="overflowClass">
+						<view class="mio-sheet-side" :class="overflowClass">
+							<view class="mio-sheet-side-fill" :class="overflowClass" :style="sideStyle">
+								<view class="mio-sheet-side-inner" :class="overflowClass">
+									<slot name="left" :close="close" />
+								</view>
+							</view>
+						</view>
+						<view class="mio-sheet-title" :class="titleClass">
+							<slot name="title" :close="close">
+								<text v-if="(title ?? '') !== ''" class="mio-sheet-title-text">{{ title }}</text>
+							</slot>
+						</view>
+						<view class="mio-sheet-side mio-sheet-side--end" :class="overflowClass">
+							<view class="mio-sheet-side-fill mio-sheet-side-fill--end" :class="overflowClass" :style="sideStyle">
+								<view class="mio-sheet-side-inner" :class="overflowClass">
+									<slot name="right" :close="close">
+										<!-- @mio:omit :glass -->
+										<mio-button v-if="showClose" type="secondary" variant="filled" icon="close"
+											aria-label="关闭" round :glass="closeButtonGlass" @click="close" />
+									</slot>
+								</view>
+							</view>
+						</view>
+					</view>
+				</view>
+				<view v-else class="mio-sheet-header mio-sheet-header-spacer" />
+				<!-- 内容区：铺满头部下方 -->
+				<!-- #ifdef APP-IOS -->
+				<view class="mio-sheet-main" :style="mainStyle" @touchmove.capture="onBodyTouchMoveCapture">
+				<!-- #endif -->
+				<!-- #ifndef APP-IOS -->
+				<view class="mio-sheet-main" :style="mainStyle">
+				<!-- #endif -->
+					<view class="mio-sheet-content" :class="autoFit ? 'mio-sheet-content-natural' : 'mio-sheet-content-fill'">
+						<slot :lift="contentLift" />
+						<view v-if="autoFit" class="mio-sheet-bottom-safe" />
+					</view>
+				</view>
+			</view>
+			<view v-if="stackTouchBlocked" class="mio-sheet-stack-shield"
+				@tap.stop="ignoreCoveredTouch" @touchstart.stop="ignoreCoveredTouch"
+				@touchmove.stop.prevent="ignoreCoveredTouch" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useFormFactor } from '@/utils/mio/form-factor'
+	import { useBackManager } from '@/utils/mio/components/back-manager'
+	import { createSheetContext } from './sheet-context'
+	import { createSheetSurface } from './core/sheet-surface'
+	// @mio:standard
+	import { createSheetControls } from './core/sheet-surface'
+	// @mio:end
+	import { watchSheetWindow } from './core/sheet-window-sync'
+	import { createSheetVisibility } from './core/sheet-visibility'
+	import type { MioSheetProps, MioSheetEmit, MioSheetExpose } from './types'
+
+	// 第 3 级适配。微信使用响应式位移，App 和 Web 直接写入元素。
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioSheetProps>(), {
+		closable : true,
+		draggable : true,
+		closeOnContentDrag : true,
+		bodyScrollable : true,
+		liftEnabled : true,
+		overlay : true,
+		// @mio:standard
+		allowGlassOverflow : null
+		// @mio:end
+	})
+	const emit = defineEmits<MioSheetEmit>()
+
+	// 头部三槽作用域给 close；自定义标题内容超长时的省略由调用方处理
+	defineSlots<{
+		// 内容区由调用方提供滚动容器。手机上提拉伸时，可用 lift（px）补列表末尾留白。居中卡片整体上移时 lift 为 0。
+		default(props : { lift : number }) : any
+		// 标题栏左侧，可调用 close() 收起面板。
+		left(props : { close : () => void }) : any
+		// 自定义标题，可调用 close() 收起面板。
+		title(props : { close : () => void }) : any
+		// 标题栏右侧，可放确认或关闭操作，调用 close() 收起面板。
+		right(props : { close : () => void }) : any
+	}>()
+
+	// 宿主页：面板顶部对齐其内容区（取内容区几何与安全区）
+	let page : UniPage | null = null
+	// #ifdef APP
+	page = getCurrentInstance()?.proxy?.$page ?? null
+	// #endif
+	// 组件实例（头部量测用）
+	const owner = getCurrentInstance()?.proxy
+
+	const slots = useSlots()
+	// @mio:standard
+	const { closeButtonGlass, canOverflow } = createSheetControls(props, slots)
+	// @mio:end
+	// @mio:lite const canOverflow = () => false
+	const ctx = createSheetContext(props, emit, page, owner, useFormFactor(), canOverflow)
+	const surface = createSheetSurface(ctx, slots, canOverflow)
+	const { overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls } = surface
+	// @mio:standard
+	// #ifdef APP-IOS
+	const { glassSurface, glassPeek, glassPeekShadowStyle, glassBackgroundStyle,
+		useNativeBackdrop, nativeBackdropId, nativeBackdropEl, glassTint } = surface
+	// #endif
+	// @mio:end
+	const stopWindowWatch = watchSheetWindow(ctx)
+	const visibility = createSheetVisibility(ctx)
+
+	// #ifdef APP-ANDROID
+	// 面板首次显示时才创建：带着当时的样式直接实例化
+	const panelAlive = ref<boolean>(false)
+	watch(ctx.shown, (v : boolean) => {
+		if (v) {
+			panelAlive.value = true
+		}
+	}, { flush: 'sync' })
+	// #endif
+
+	// 默认关闭钮：有标题行才显示；露头且停在关闭位时不显示
+	const showClose = computed<boolean>(() => props.closable === true && ctx.showHeader.value && !(ctx.peek.value && !ctx.opened.value))
+
+	const { stack, stackCovered, stackTouchBlocked } = ctx
+	// 已被覆盖的面板只拦截触摸。
+	const ignoreCoveredTouch = () => {}
+
+	// 遮罩点击与返回键：可关闭则关闭
+	const onMaskClick = () => {
+		if (props.closable === true) {
+			ctx.motion.close()
+		}
+	}
+
+	if (stack == null) {
+		useBackManager(
+			() => ctx.shown.value,
+			() => ctx.sheetY >= ctx.layout.yClosed() ? null : ctx.stackEntry.backBehavior(),
+			ctx.motion.close,
+			0,
+			() => ctx.peek.value && !ctx.opened.value && ctx.peekShadowVisible.value
+				? null
+				: ctx.stackEntry.backBehavior()
+		)
+	}
+
+	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
+	const { maskEl, panelId, mounted, autoFit, showHandle, showHeader, contentLift, peekShadowVisible } = ctx
+	const { panelEl } = ctx.platform
+	const { sideStyle } = ctx.content
+	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
+	// #ifdef APP-IOS
+	// 已接管时继续接收反向拖动；未接管时给已到底的正文一次接管机会。
+	const onBodyTouchMoveCapture = (event : UniTouchEvent) => {
+		if (ctx.mode !== 'sheet' && props.bodyAtBottom !== true) {
+			return
+		}
+		onTouchMove(event)
+		if (ctx.mode === 'sheet') {
+			event.stopPropagation()
+		}
+	}
+	// #endif
+	// @mio:standard
+	const { layerId } = ctx
+	const { layer : cornerLayer, layerKey : cornerKey, onLayerInit, headerStyle, mainStyle } = ctx.corner
+	// @mio:end
+	// @mio:lite const headerStyle = {}, mainStyle = {}
+	const { close } = ctx.motion
+
+	// #ifndef MP-WEIXIN
+	watch([ctx.stackScale, ctx.stackScaleY, ctx.stackOffset], () => {
+		ctx.platform.move(ctx.sheetY)
+	}, { flush: 'post' })
+	// #endif
+	watch(ctx.stackTop, () => {
+		if (ctx.shown.value && ctx.stackIndex.value >= 0) {
+			ctx.layout.refresh()
+		}
+	})
+	watch(maskEl, (mask) => {
+		if (mask != null) ctx.motion.syncMask()
+	}, { flush: 'post' })
+	watch(ctx.canDrag, (enabled) => {
+		if (!enabled && ctx.mode === 'sheet') ctx.gesture.onTouchCancel()
+	}, { flush: 'sync' })
+	watch(stackTouchBlocked, (blocked : boolean) => {
+		if (blocked) ctx.gesture.onTouchCancel()
+	})
+	watch(stackCovered, (covered : boolean) => {
+		if (!covered && ctx.shown.value) ctx.content.fitLayout()
+	})
+
+	watch(() => props.visible, (v : boolean) => {
+		if (v) {
+			ctx.motion.open()
+		} else {
+			ctx.motion.close()
+		}
+	})
+
+	watch(() => props.liftEnabled, ctx.layout.refresh)
+	watch([ctx.autoFit, () => props.height, () => props.inset], () => {
+		ctx.layout.refresh()
+		if (ctx.shown.value) ctx.content.fitLayout(true)
+	}, { flush: 'post' })
+
+	// 头部形态变化后，按新内容和留白测量关闭位。
+	watch([showHeader, showHandle], () => {
+		ctx.content.fitLayout(true)
+	}, { flush: 'post' })
+
+	// 显示或改变形态后同步面板位置与圆角。
+	watch([ctx.shown, ctx.panelTop, ctx.panelH, ctx.win, ctx.form], () => {
+		if (ctx.shown.value) {
+			ctx.platform.place()
+		}
+	}, { flush: 'post' })
+
+	onMounted(visibility.mount)
+	// 插槽内容变化后重量布局（自动高度时含内容自然高度）
+	onUpdated(() => {
+		if (!ctx.preparingPeek.value && !stackCovered.value) ctx.content.fitLayout()
+	})
+
+	onUnmounted(() => {
+		stack?.remove(ctx.stackEntry)
+		visibility.dispose()
+		stopWindowWatch()
+		ctx.content.dispose()
+		ctx.motion.stopAnims()
+		// @mio:standard
+		ctx.corner.clear()
+		// @mio:end
+	})
+
+	defineExpose<MioSheetExpose>({ close, fit: ctx.content.fit, fitBy: ctx.content.fitBy })
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/overflow-visible.scss';
+
+	/* 面板：几何由 JS 下发（top/height），位移由 JS 逐帧写入；层序须高于 mio-mask 的 999 */
+	.mio-sheet-panel {
+		position: fixed;
+		left: 0;
+		right: 0;
+		z-index: 1000;
+		transform-origin: center bottom;
+		border-top-left-radius: var(--mio-radius);
+		border-top-right-radius: var(--mio-radius);
+		border-bottom-left-radius: 0;
+		border-bottom-right-radius: 0;
+		background-color: var(--mio-emphasis-bg);
+		/* #ifndef APP */
+		will-change: transform;
+		/* #endif */
+	}
+
+	.mio-sheet-panel-clip {
+		overflow: hidden;
+	}
+
+	.mio-sheet-panel-preparing {
+		opacity: 0;
+	}
+
+	/* @mio:standard */
+	/* #ifdef APP-IOS */
+	.mio-sheet-panel-transparent {
+		background-color: transparent;
+	}
+
+	.mio-sheet-glass-peek-shadow {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: 24px;
+		pointer-events: none;
+		box-shadow: var(--mio-shadow-up-sm);
+	}
+
+	.mio-sheet-native-backdrop {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		pointer-events: none;
+		overflow: hidden;
+	}
+
+	.mio-sheet-native-backdrop-solid {
+		background-color: var(--mio-emphasis-bg);
+	}
+
+	.mio-sheet-glass-background {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		pointer-events: none;
+		overflow: hidden;
+	}
+	/* #endif */
+	/* @mio:end */
+
+	.mio-sheet-stack-shield {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 2;
+	}
+
+	.mio-sheet-panel-hide {
+		display: none;
+	}
+
+	/* 露头模式：面板浮在页面内容上，顶边向上投影；细线用于底色相近或暗色时勾出边界 */
+	.mio-sheet-panel-float {
+		border-top: 1px solid var(--mio-border-color);
+	}
+
+	.mio-sheet-panel-float-shadow {
+		box-shadow: var(--mio-shadow-up-sm);
+	}
+
+	.mio-sheet-panel-stacked-front {
+		border-top: 1px solid var(--mio-border-color);
+	}
+
+	/* 卡片与居中形态：圆角兜底值；左右边距与圆角由 JS 下发。整圈细线勾出轮廓；边框算在盒内，面板几何不变 */
+	.mio-sheet-panel-card {
+		box-sizing: border-box;
+		border: 1px solid var(--mio-border-color);
+		/* 四角分别写，避免 App 的样式引擎混用简写与长属性。 */
+		border-top-left-radius: var(--mio-radius);
+		border-top-right-radius: var(--mio-radius);
+		border-bottom-right-radius: var(--mio-radius);
+		border-bottom-left-radius: var(--mio-radius);
+	}
+
+	/* 居中形态：卡片的宽度固定，按尺寸档写在类里；高度与位置（top/left）由 JS 按量到的窗口以像素下发，与贴底形态同一条路。
+	   宽度只写在这里——写层的内联不写这个键，切回贴底形态时不用复位；窗口怎么变、读数怎么滞后，卡片宽度都不变。
+	   高度不写在类里：iOS 拍平引擎上面板这类 fixed 元素「类里有高度」时高度不落（模拟器实测只剩 41pt），抽屉一直靠内联高度工作。
+	   不用百分比或负外边距居中：同一个引擎对面板（父节点高度为 0 的 fixed 元素）的纵向百分比会解析成 0。各档宽度须与 form/form-center.ts 同值 */
+	.mio-sheet-panel-center--lg {
+		width: 578px;
+	}
+
+	/* 中号：11 寸级平板、安卓与鸿蒙 16:10 平板 */
+	.mio-sheet-panel-center--md {
+		width: 500px;
+	}
+
+	/* 小号：小平板、折叠屏展开态 */
+	.mio-sheet-panel-center--sm {
+		width: 420px;
+	}
+
+	/* 小号（手机上的卡片形态切到居中时用） */
+	.mio-sheet-panel-center--small {
+		width: 360px;
+	}
+
+	/* @mio:standard */
+	/* #ifdef APP-ANDROID */
+	/* 连续曲率的面板由原生底色层绘制。 */
+	.mio-sheet-panel-native {
+		background-color: transparent;
+	}
+	/* #endif */
+
+	/* #ifdef APP-ANDROID */
+	/* 连续曲率底色层：铺满面板，垫在内容下面 */
+	.mio-sheet-corner-layer {
+		position: absolute;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
+	}
+	/* #endif */
+	/* @mio:end */
+
+	/* 主体：铺满面板，头部在上、内容区在下 */
+	.mio-sheet-body {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+	}
+
+	/* 内容区：铺满头部下方 */
+	.mio-sheet-main {
+		flex: 1;
+		position: relative;
+	}
+
+	.mio-sheet-content-fill {
+		flex: 1;
+	}
+
+	/* #ifdef MP-WEIXIN */
+	.mio-sheet-main,
+	.mio-sheet-content-fill {
+		min-height: 0;
+	}
+
+	/* 微信会在作用域插槽外加一层 view，让单一正文容器也能承接剩余高度。 */
+	.mio-sheet-content-fill > view:only-child {
+		flex: 1;
+		min-height: 0;
+	}
+	/* #endif */
+
+	.mio-sheet-content-natural {
+		flex-shrink: 0;
+	}
+
+	.mio-sheet-bottom-safe {
+		height: var(--uni-safe-area-inset-bottom);
+	}
+
+	/* 头部由内容和上下内边距撑开。 */
+	.mio-sheet-header {
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+
+	.mio-sheet-header-spacer {
+		padding-top: var(--mio-gap-lg);
+	}
+
+	/* 把手行 */
+	.mio-sheet-handle {
+		padding: var(--mio-gap-xl) 0;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.mio-sheet-handle-bar {
+		width: 36px;
+		height: 4px;
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-fourth-color);
+	}
+
+	/* 标题行 */
+	.mio-sheet-row {
+		padding: var(--mio-gap-sm) 0;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	/* 左右槽：内距取页面边距，不参与压缩；两槽等宽（宽度由 fitLayout 量得），标题因此居中 */
+	.mio-sheet-side {
+		flex-shrink: 0;
+		padding: 0 var(--mio-page-margin-x);
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.mio-sheet-side--end {
+		justify-content: flex-end;
+	}
+
+	/* 占位层：最小宽度=两槽统一宽度；内层包插槽内容，保持自然宽供量测 */
+	.mio-sheet-side-fill {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.mio-sheet-side-fill--end {
+		justify-content: flex-end;
+	}
+
+	.mio-sheet-side-inner {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	/* 标题：占满两槽之间，内容居中。 */
+	.mio-sheet-title {
+		flex: 1;
+		min-width: 0;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.mio-sheet-title-clip {
+		overflow: hidden;
+	}
+
+	/* 标题文字：超长时收缩到可用宽度，尾部省略 */
+	.mio-sheet-title-text {
+		flex-shrink: 1;
+		min-width: 0;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+		font-weight: 600;
+		font-size: var(--mio-text-lg);
+		line-height: var(--mio-leading-lg);
+		color: var(--mio-emphasis-color);
+	}
+
+</style>

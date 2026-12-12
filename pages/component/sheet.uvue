@@ -3,77 +3,77 @@
 		<demo-header title="抽屉 Sheet" desc="支持贴底抽屉、露头、悬空卡片、自动高度、多层堆叠与原生液态玻璃" badge="弹层" />
 
 		<view class="demo-section">
-			<app-card title="基础抽屉与高度比例" :extra="sheetHeightStr">
+			<mio-card title="基础抽屉与高度比例" :extra="sheetHeightStr">
 				<view class="demo-prop-group demo-prop-group-first">
 					<text class="demo-prop-label">高度比例（height）</text>
-					<app-segmented v-model="sheetHeightStr" :options="heightOptions" size="small" />
+					<mio-segmented v-model="sheetHeightStr" :options="heightOptions" size="small" />
 				</view>
 				<view class="demo-prop-group">
-					<app-checkbox v-model:checked="shadowPanel" label="面板顶部投影（root-class）" />
-					<app-checkbox v-model:checked="dimPanel" label="面板半透明（root-style）" />
+					<mio-checkbox v-model:checked="shadowPanel" label="面板顶部投影（root-class）" />
+					<mio-checkbox v-model:checked="dimPanel" label="面板半透明（root-style）" />
 				</view>
 				<view v-if="sheetGlassSupported" class="demo-prop-group">
-					<app-checkbox v-model:checked="sheetDemoGlassEnabled" label="启用液态玻璃（glass）" />
+					<mio-checkbox v-model:checked="sheetDemoGlassEnabled" label="启用液态玻璃（glass）" />
 				</view>
 				<text v-else class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端显示普通抽屉。</text>
 				<view class="demo-mt-md">
-					<app-button text="打开基础抽屉" block @click="sheetDemoGlassVisible = true" />
+					<mio-button text="打开基础抽屉" block @click="sheetDemoGlassVisible = true" />
 				</view>
-			</app-card>
+			</mio-card>
 		</view>
 
-		<app-sheet v-model:visible="sheetDemoGlassVisible" title="基础抽屉"
+		<mio-sheet v-model:visible="sheetDemoGlassVisible" title="基础抽屉"
 			:root-class="shadowPanel ? 'sheet-demo-panel-shadow' : undefined"
 			:root-style="dimPanel ? { opacity: 0.72 } : undefined"
 			:glass="{ enabled: sheetDemoGlassEnabled }" :height="sheetHeightNum" body-at-top :body-scrollable="false">
 			<view class="sheet-demo-auto">
 				<text class="demo-body-text">当前高度比例为 {{ sheetHeightStr }}。从标题栏或正文上提，松手观察阻尼回弹。</text>
 			</view>
-		</app-sheet>
+		</mio-sheet>
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="卡片模式（mode=card）">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="卡片模式（mode=card）">
 						<text class="demo-hint sheet-hint-top">面板四周留出边距，宽屏自动切换为居中卡片；支持与液态玻璃组合。</text>
 						<view class="demo-btn-row demo-mt-md">
 							<view class="demo-btn-cell">
-								<app-button text="普通卡片 (80%)" size="small" variant="filled" block @click="openCard(false)" />
+								<mio-button text="普通卡片 (80%)" size="small" variant="filled" block @click="openCard(false)" />
 							</view>
 							<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="液态玻璃卡片" size="small" block @click="openCard(true)" />
+								<mio-button text="液态玻璃卡片" size="small" block @click="openCard(true)" />
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="自动高度（auto-height）">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="自动高度（auto-height）">
 						<text class="demo-hint sheet-hint-top">按内容自然高度展开，增减列表项时配合高度过渡平滑伸缩。</text>
 						<view class="demo-mt-md">
-							<app-button text="打开自动高度抽屉" variant="filled" block @click="autoVisible = true" />
+							<mio-button text="打开自动高度抽屉" variant="filled" block @click="autoVisible = true" />
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="三层堆叠（app-sheet-stack）" :extra="selectedStudio">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="三层堆叠（mio-sheet-stack）" :extra="selectedStudio">
 						<text class="demo-hint sheet-hint-top">手机上后层顶部边缘逐层露头退让；点击制作公司可打开第三层确认抽屉。</text>
 						<view v-if="sheetGlassSupported" class="demo-prop-group">
-							<app-checkbox v-model:checked="stackGlassEnabled" label="三层全部启用液态玻璃" />
+							<mio-checkbox v-model:checked="stackGlassEnabled" label="三层全部启用液态玻璃" />
 						</view>
 						<view class="demo-mt-md">
-							<app-button text="打开番剧筛选（三层）" block @click="stackFilterVisible = true" />
+							<mio-button text="打开番剧筛选（三层）" block @click="stackFilterVisible = true" />
 						</view>
-					</app-card>
-				</app-space-item>
-			</app-space>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 
-		<app-sheet-stack :edge-offset="10">
-			<app-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :glass="stackGlass"
+		<mio-sheet-stack :edge-offset="10">
+			<mio-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :glass="stackGlass"
 				:body-at-top="stackFilterAtTop" :body-at-bottom="stackFilterAtBottom"
 				@open="measureStackFilterViewport">
 				<template #right>
-					<app-button text="制作公司" size="small" variant="filled" round @click="stackStudioVisible = true" />
+					<mio-button text="制作公司" size="small" variant="filled" round @click="stackStudioVisible = true" />
 				</template>
 				<template #default="{ lift }">
 					<scroll-view ref="stackFilterScrollEl" class="sheet-demo-bare-scroll" direction="vertical"
@@ -83,15 +83,15 @@
 							<view class="sheet-demo-stack-head">
 								<text class="demo-prop-label">当前制作公司：{{ selectedStudio }}</text>
 							</view>
-							<app-list-item v-for="i in 24" :key="i" :divider="i > 1" :title="'筛选条件 ' + i" />
+							<mio-list-item v-for="i in 24" :key="i" :divider="i > 1" :title="'筛选条件 ' + i" />
 							<view class="sheet-demo-bottom-safe" />
 							<view :style="{ height: lift + 'px' }" />
 						</view>
 					</scroll-view>
 				</template>
-			</app-sheet>
+			</mio-sheet>
 
-			<app-sheet v-model:visible="stackStudioVisible" title="选择制作公司" :glass="stackGlass"
+			<mio-sheet v-model:visible="stackStudioVisible" title="选择制作公司" :glass="stackGlass"
 				:body-at-top="stackStudioAtTop" :body-at-bottom="stackStudioAtBottom"
 				@open="measureStackStudioViewport">
 				<template #default="{ lift }">
@@ -99,115 +99,115 @@
 						:bounces="false" @scroll="onStackStudioScroll" :lower-threshold="2"
 						@scrolltolower="onStackStudioReachBottom">
 						<view ref="stackStudioContentEl">
-							<app-list-item v-for="(studio, idx) in studios" :key="studio" :divider="idx > 0"
+							<mio-list-item v-for="(studio, idx) in studios" :key="studio" :divider="idx > 0"
 								:title="studio" arrow hover @click="selectStudio(studio)" />
 							<view class="sheet-demo-bottom-safe" />
 							<view :style="{ height: lift + 'px' }" />
 						</view>
 					</scroll-view>
 				</template>
-			</app-sheet>
+			</mio-sheet>
 
-			<app-sheet v-model:visible="stackConfirmVisible" title="确认制作公司" :glass="stackGlass" body-at-top
+			<mio-sheet v-model:visible="stackConfirmVisible" title="确认制作公司" :glass="stackGlass" body-at-top
 				:body-scrollable="false">
 				<view class="sheet-demo-auto">
 					<text class="demo-body-text">将筛选制作公司设为「{{ pendingStudio }}」？</text>
 					<view class="demo-mt-md">
-						<app-button text="应用筛选" block @click="confirmStudio" />
+						<mio-button text="应用筛选" block @click="confirmStudio" />
 					</view>
 				</view>
-			</app-sheet>
-		</app-sheet-stack>
+			</mio-sheet>
+		</mio-sheet-stack>
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="露头形态（mode=peek）" :extra="basicVisible ? '已展开' : (peekAlive ? '露头待命' : '未呼出')">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="露头形态（mode=peek）" :extra="basicVisible ? '已展开' : (peekAlive ? '露头待命' : '未呼出')">
 						<text class="demo-hint sheet-hint-top">首次呼出才挂载抽屉；收起后底部保留头部露头，展开直达 80%。</text>
 						<view class="demo-prop-group">
 							<text class="demo-prop-label">头部形态（head）</text>
-							<app-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
+							<mio-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
 						</view>
 
 						<view class="demo-btn-row demo-mt-md">
 							<view class="demo-btn-cell">
-								<app-button text="呼出" size="small" block @click="summonPeek(false)" />
+								<mio-button text="呼出" size="small" block @click="summonPeek(false)" />
 							</view>
 							<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="玻璃呼出" size="small" variant="filled" block @click="summonPeek(true)" />
+								<mio-button text="玻璃呼出" size="small" variant="filled" block @click="summonPeek(true)" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="展开" size="small" variant="filled" block @click="expandPeek" />
+								<mio-button text="展开" size="small" variant="filled" block @click="expandPeek" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="收起" size="small" type="default" block @click="basicVisible = false" />
+								<mio-button text="收起" size="small" type="default" block @click="basicVisible = false" />
 							</view>
 						</view>
 
 						<view class="demo-controls">
-							<app-space wrap gap="md">
-								<app-space-item><app-checkbox v-model:checked="closable" label="可关闭(closable)" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="draggable" label="可拖动(draggable)" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="closeOnContentDrag" label="内容顶下拉收起" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="peekLiftEnabled" label="上提阻尼" /></app-space-item>
-							</app-space>
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="closable" label="可关闭(closable)" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="draggable" label="可拖动(draggable)" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="closeOnContentDrag" label="内容顶下拉收起" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="peekLiftEnabled" label="上提阻尼" /></mio-space-item>
+							</mio-space>
 						</view>
 
 						<view class="demo-status-bar">
 							<text class="demo-status-text">visible={{ basicVisible }} · open × {{ openCount }} · close × {{ closeCount }}</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="滚动列表、下拉刷新与输入框">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="滚动列表、下拉刷新与输入框">
 						<view class="demo-prop-group demo-prop-group-first">
-							<app-space wrap gap="md">
-								<app-space-item><app-checkbox v-model:checked="bareRefreshEnabled" label="开启下拉刷新" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="bareBounces" label="列表原生回弹" /></app-space-item>
-							</app-space>
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="bareRefreshEnabled" label="开启下拉刷新" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="bareBounces" label="列表原生回弹" /></mio-space-item>
+							</mio-space>
 						</view>
 						<view class="demo-btn-row demo-mt-md">
 							<view class="demo-btn-cell">
-								<app-button text="滚动列表抽屉" size="small" variant="filled" block @click="bareVisible = true" />
+								<mio-button text="滚动列表抽屉" size="small" variant="filled" block @click="bareVisible = true" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="带输入框抽屉" size="small" variant="filled" block @click="inputVisible = true" />
+								<mio-button text="带输入框抽屉" size="small" variant="filled" block @click="inputVisible = true" />
 							</view>
 						</view>
 						<view class="demo-status-bar">
 							<text class="demo-status-text">顶部={{ topText || '空' }} · 末尾={{ bottomText || '空' }}</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="返回键与侧滑返回（backBehavior）">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="返回键与侧滑返回（backBehavior）">
 						<view class="demo-btn-row">
 							<view class="demo-btn-cell">
-								<app-button text="拦截返回" size="small" type="default" block @click="openBackDemo('block')" />
+								<mio-button text="拦截返回" size="small" type="default" block @click="openBackDemo('block')" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="返回关闭" size="small" variant="filled" block @click="openBackDemo('close')" />
+								<mio-button text="返回关闭" size="small" variant="filled" block @click="openBackDemo('close')" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="放行返回" size="small" type="default" block @click="openBackDemo('navigate')" />
+								<mio-button text="放行返回" size="small" type="default" block @click="openBackDemo('navigate')" />
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-			</app-space>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 
-		<app-sheet v-model:visible="backDemoVisible" title="返回行为测试" :back-behavior="backDemoBehavior"
+		<mio-sheet v-model:visible="backDemoVisible" title="返回行为测试" :back-behavior="backDemoBehavior"
 			:height="0.4" :body-scrollable="false">
 			<view class="sheet-demo-auto">
 				<text class="demo-body-text">{{ backDemoHint }}</text>
 				<view class="demo-mt-md">
-					<app-button text="关闭抽屉" block @click="backDemoVisible = false" />
+					<mio-button text="关闭抽屉" block @click="backDemoVisible = false" />
 				</view>
 			</view>
-		</app-sheet>
+		</mio-sheet>
 
-		<app-sheet v-if="peekAlive" v-model:visible="basicVisible" :body-at-top="peekAtTop"
+		<mio-sheet v-if="peekAlive" v-model:visible="basicVisible" :body-at-top="peekAtTop"
 			:body-at-bottom="peekAtBottom" mode="peek" :head="headMode" title="筛选"
 			:glass="{ enabled: peekGlassEnabled }" :height="0.8" :closable="closable" :draggable="draggable"
 			:close-on-content-drag="closeOnContentDrag" :lift-enabled="peekLiftEnabled" @open="onPeekOpen"
@@ -216,15 +216,15 @@
 				<scroll-view ref="peekScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false"
 					@scroll="onPeekScroll" :lower-threshold="2" @scrolltolower="onPeekReachBottom">
 					<view ref="peekContentEl">
-						<app-list-item v-for="i in 60" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+						<mio-list-item v-for="i in 60" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
 						<view class="sheet-demo-bottom-safe" />
 						<view :style="{ height: lift + 'px' }" />
 					</view>
 				</scroll-view>
 			</template>
-		</app-sheet>
+		</mio-sheet>
 
-		<app-sheet v-model:visible="bareVisible" title="消息列表" :body-at-top="bareAtTop"
+		<mio-sheet v-model:visible="bareVisible" title="消息列表" :body-at-top="bareAtTop"
 			:body-at-bottom="bareAtBottom" :close-on-content-drag="!bareRefreshEnabled" @open="measureBareViewport">
 			<template #default="{ lift }">
 				<scroll-view ref="bareScrollEl" class="sheet-demo-bare-scroll" direction="vertical"
@@ -232,88 +232,78 @@
 					:refresher-triggered="bareRefreshing" @scroll="onBareScroll" @refresherrefresh="onBareRefresh"
 					:lower-threshold="2" @scrolltolower="onBareReachBottom">
 					<view ref="bareContentEl">
-						<app-list-item v-for="i in 40" :key="i" :divider="i > 1" :title="'消息 ' + i" />
+						<mio-list-item v-for="i in 40" :key="i" :divider="i > 1" :title="'消息 ' + i" />
 						<view :style="{ height: lift + 'px' }" />
 					</view>
 				</scroll-view>
 			</template>
-		</app-sheet>
+		</mio-sheet>
 
-		<app-sheet v-model:visible="inputVisible" title="备注填写" :body-at-top="inputAtTop"
+		<mio-sheet v-model:visible="inputVisible" title="备注填写" :body-at-top="inputAtTop"
 			:body-at-bottom="inputAtBottom" @open="measureInputViewport">
 			<template #default="{ lift }">
 				<scroll-view ref="inputScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false"
 					@scroll="onInputScroll" :lower-threshold="2" @scrolltolower="onInputReachBottom">
 					<view ref="inputContentEl">
 						<view class="sheet-demo-field">
-							<app-input v-model="topText" placeholder="内容顶部的输入框" />
+							<mio-input v-model="topText" placeholder="内容顶部的输入框" />
 						</view>
-						<app-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+						<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
 						<view class="sheet-demo-field">
-							<app-input v-model="bottomText" placeholder="列表末尾的输入框" />
+							<mio-input v-model="bottomText" placeholder="列表末尾的输入框" />
 						</view>
 						<view class="sheet-demo-bottom-safe" />
 						<view :style="{ height: lift + 'px' }" />
 					</view>
 				</scroll-view>
 			</template>
-		</app-sheet>
+		</mio-sheet>
 
-		<app-sheet ref="autoSheet" v-model:visible="autoVisible" auto-height title="自动高度" body-at-top
+		<mio-sheet ref="autoSheet" v-model:visible="autoVisible" auto-height title="自动高度" body-at-top
 			:body-scrollable="false">
-			<app-resize-transition sync-frames @resize="onAutoRowsResize" @resize-frame="onAutoContentFrame">
+			<mio-resize-transition sync-frames :refresh-key="autoRows" @resize="onAutoRowsResize" @resize-frame="onAutoContentFrame">
 				<view class="demo-tail-rows">
 					<view v-for="i in autoRenderedRows" :key="i"
 						:class="i > autoRows ? 'demo-tail-row-leaving' : ''">
-						<app-list-item :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+						<mio-list-item :divider="i > 1" :title="'列表项 ' + i" value="详情" />
 					</view>
 				</view>
-			</app-resize-transition>
+			</mio-resize-transition>
 			<view class="sheet-demo-auto">
 				<view class="demo-btn-row">
 					<view class="demo-btn-cell">
-						<app-button text="增加一行" size="small" block :disabled="autoRows >= 6 || autoRowLeaving"
+						<mio-button text="增加一行" size="small" block :disabled="autoRows >= 6 || autoRowLeaving"
 							@click="addAutoRow" />
 					</view>
 					<view class="demo-btn-cell demo-btn-cell-gap">
-						<app-button text="减少一行" size="small" variant="filled" block
+						<mio-button text="减少一行" size="small" variant="filled" block
 							:disabled="autoRows <= 0 || autoRowLeaving" @click="removeAutoRow" />
 					</view>
 				</view>
 			</view>
-		</app-sheet>
+		</mio-sheet>
 
-		<app-sheet v-model:visible="cardVisible" :body-at-top="cardAtTop" :body-at-bottom="cardAtBottom" mode="card"
+		<mio-sheet v-model:visible="cardVisible" :body-at-top="cardAtTop" :body-at-bottom="cardAtBottom" mode="card"
 			:height="0.8" :glass="{ enabled: cardGlassEnabled }" title="卡片模式" @open="measureCardViewport">
 			<template #default="{ lift }">
 				<scroll-view ref="cardScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false"
 					@scroll="onCardScroll" :lower-threshold="2" @scrolltolower="onCardReachBottom">
 					<view ref="cardContentEl">
-						<app-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+						<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
 						<view class="sheet-demo-bottom-safe" />
 						<view :style="{ height: lift + 'px' }" />
 					</view>
 				</scroll-view>
 			</template>
-		</app-sheet>
+		</mio-sheet>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppInput from '@/components/app-input/app-input.uvue'
-	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
-	import AppResizeTransition from '@/components/app-resize-transition/index.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-	import AppSheet from '@/components/app-sheet/index.uvue'
-	import { useSheetScroll } from '@/components/app-sheet/use-sheet-scroll'
-	import AppSheetStack from '@/components/app-sheet-stack/index.uvue'
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import type { BackBehavior } from '@/utils/components/back-manager'
-	import { supportsGlass } from '@/utils/components/glass'
+	import type { MioSheetExpose } from '@/components/mio-sheet/types'
+	import { useSheetScroll } from '@/components/mio-sheet/use-sheet-scroll'
+	import type { BackBehavior } from '@/utils/mio/components/back-manager'
+	import { supportsGlass } from '@/utils/mio/components/glass'
 	import DemoHeader from './demo-header.uvue'
 	import { useDemoTailRows } from './use-demo-tail-rows'
 
@@ -382,7 +372,7 @@
 	} = useDemoTailRows(2)
 	const cardVisible = ref<boolean>(false)
 	const cardGlassEnabled = ref(false)
-	const autoSheet = ref<any>(null)
+	const autoSheet = ref<MioSheetExpose | null>(null)
 	const closable = ref<boolean>(true)
 	const draggable = ref<boolean>(true)
 	const closeOnContentDrag = ref<boolean>(true)
@@ -461,20 +451,11 @@
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
+	@import '@/components/demo/sheet-scroll.scss';
 
 	.sheet-hint-top {
 		margin-top: 0;
 	}
-
-	.sheet-demo-bare-scroll {
-		flex: 1;
-	}
-
-	/* #ifdef WEB */
-	.sheet-demo-bare-scroll :deep(.uni-scroll-view) {
-		overscroll-behavior: contain;
-	}
-	/* #endif */
 
 	.sheet-demo-bottom-safe {
 		height: var(--uni-safe-area-inset-bottom);
@@ -485,7 +466,7 @@
 	}
 
 	.sheet-demo-field {
-		padding: var(--std-gap-md) var(--std-page-margin-x);
+		padding: var(--mio-gap-md) var(--mio-page-margin-x);
 	}
 
 	.sheet-demo-panel-shadow {
@@ -493,10 +474,10 @@
 	}
 
 	.sheet-demo-auto {
-		padding: var(--std-gap-md) var(--std-page-margin-x);
+		padding: var(--mio-gap-md) var(--mio-page-margin-x);
 	}
 
 	.sheet-demo-stack-head {
-		padding: var(--std-gap-sm) var(--std-page-margin-x);
+		padding: var(--mio-gap-sm) var(--mio-page-margin-x);
 	}
 </style>

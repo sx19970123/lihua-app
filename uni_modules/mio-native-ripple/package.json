@@ -1,0 +1,9 @@
+{
+	"id": "mio-native-ripple",
+	"displayName": "Mio UI Android 涟漪动画",
+	"version": "1.0.0",
+	"description": "在 Android 原生视图上播放涟漪的缩放和淡出。",
+	"uni_modules": {
+		"dependencies": []
+	}
+}

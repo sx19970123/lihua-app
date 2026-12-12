@@ -3,143 +3,135 @@
 		<demo-header title="单选 Radio" desc="单项选中与组内互斥选择" badge="表单" />
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="独立使用">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="独立使用">
+						<text class="demo-hint">独立选项支持禁用。需要保留正常外观并限制选择时，可在单选组上设置只读。</text>
 						<view class="demo-stage demo-stage-left">
-							<app-radio v-model="checked" label="设为默认"
+							<mio-radio v-model="checked" label="设为默认"
 								:root-class="useItemRootClass ? 'radio-demo-item-bg' : undefined"
 								:root-style="useItemRootStyle ? itemRootStyle : undefined" />
 						</view>
 						<view class="demo-prop-group">
-							<app-space wrap gap="md">
-								<app-space-item><app-checkbox v-model:checked="useItemRootClass" label="底色（root-class）" /></app-space-item>
-								<app-space-item><app-checkbox v-model:checked="useItemRootStyle" label="描边（root-style）" /></app-space-item>
-							</app-space>
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="useItemRootClass" label="底色（root-class）" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="useItemRootStyle" label="描边（root-style）" /></mio-space-item>
+							</mio-space>
 						</view>
 						<view class="demo-mt-md">
-							<app-button text="重置" size="small" @click="checked = false" />
+							<mio-button text="重置" size="small" @click="checked = false" />
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="单选组">
-						<app-radio-group v-model="selected" size="large" :disabled="disabled"
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="单选组">
+						<mio-radio-group v-model="selected" size="large" :disabled="disabled"
 							:direction="horizontal ? 'horizontal' : 'vertical'"
 							:root-class="useRootClass ? 'radio-demo-group-bg' : undefined"
 							:root-style="useRootStyle ? groupRootStyle : undefined" @change="recordChange">
-							<app-radio value="system" label="跟随系统" />
-							<app-radio :value="0" label="浅色" size="small" />
-							<app-radio value="dark" label="深色" size="default" />
-							<app-radio value="locked" label="禁用项" disabled />
-						</app-radio-group>
+							<mio-radio value="system" label="跟随系统" />
+							<mio-radio :value="0" label="浅色" size="small" />
+							<mio-radio value="dark" label="深色" size="default" />
+							<mio-radio value="locked" label="禁用项" disabled />
+						</mio-radio-group>
 						<view class="demo-mt-md">
-							<app-checkbox v-model:checked="horizontal" label="横向排列" />
+							<mio-checkbox v-model:checked="horizontal" label="横向排列" />
 						</view>
 						<view class="demo-mt-md">
-							<app-checkbox v-model:checked="disabled" label="禁用整组" />
+							<mio-checkbox v-model:checked="disabled" label="禁用整组" />
 						</view>
 						<view class="demo-prop-group">
 							<text class="demo-prop-label">组容器样式</text>
-							<app-space wrap gap="md">
-								<app-space-item>
-									<app-checkbox v-model:checked="useRootClass" label="底色（root-class）" />
-								</app-space-item>
-								<app-space-item>
-									<app-checkbox v-model:checked="useRootStyle" label="描边（root-style）" />
-								</app-space-item>
-							</app-space>
+							<mio-space wrap gap="md">
+								<mio-space-item>
+									<mio-checkbox v-model:checked="useRootClass" label="底色（root-class）" />
+								</mio-space-item>
+								<mio-space-item>
+									<mio-checkbox v-model:checked="useRootStyle" label="描边（root-style）" />
+								</mio-space-item>
+							</mio-space>
 						</view>
 						<view class="demo-btn-row demo-mt-md">
 							<view class="demo-btn-cell">
-								<app-button text="设为浅色" size="small" block @click="selected = 0" />
+								<mio-button text="设为浅色" size="small" block @click="selected = 0" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="清空" size="small" block @click="selected = null" />
+								<mio-button text="清空" size="small" block @click="selected = null" />
 							</view>
 						</view>
 						<view class="demo-status-bar">
 							<text class="demo-status-text">当前值 {{ selected ?? '未选' }} · change 次数 {{ changes }}</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="只读单选组">
-						<app-radio-group model-value="pickup" readonly>
-							<app-radio value="pickup" label="到店自取" />
-							<app-radio value="shipping" label="送货上门" />
-						</app-radio-group>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="只读单选组">
+						<mio-radio-group model-value="pickup" readonly>
+							<mio-radio value="pickup" label="到店自取" />
+							<mio-radio value="shipping" label="送货上门" />
+						</mio-radio-group>
 						<view class="demo-status-bar">
 							<text class="demo-status-text">点击选项时，选中状态保持不变。</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="自定义图标">
-						<app-radio v-model="customIconChecked" label="收藏">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="自定义图标">
+						<mio-radio v-model="customIconChecked" label="收藏">
 							<template #icon="{ checked, disabled: iconDisabled }">
-								<app-icon :name="checked ? 'star' : 'circle'" :size="20" class="radio-demo-icon" :class="{
+								<mio-icon :name="checked ? 'star' : 'circle'" :size="20" class="radio-demo-icon" :class="{
 									'radio-demo-icon-checked': checked,
 									'radio-demo-icon-disabled': iconDisabled
 								}" />
 							</template>
-						</app-radio>
+						</mio-radio>
 						<view class="demo-mt-md">
-							<app-button text="重置" size="small" @click="customIconChecked = false" />
+							<mio-button text="重置" size="small" @click="customIconChecked = false" />
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="自定义样式 · 卡片单选" :extra="deliveryLabel">
-						<app-radio-group v-model="delivery" :disabled="disabled">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="自定义样式 · 卡片单选" :extra="deliveryLabel">
+						<mio-radio-group v-model="delivery" :disabled="disabled">
 							<template #custom="{ isSelected, toggle, disabled: groupDisabled }">
-								<app-space direction="vertical" align="stretch" gap="sm">
-									<app-space-item v-for="option in deliveryOptions" :key="option.value">
-										<app-card
+								<mio-space direction="vertical" align="stretch" gap="sm">
+									<mio-space-item v-for="option in deliveryOptions" :key="option.value">
+										<mio-card
 											selectable :selected="isSelected(option.value)"
 											:hover="!groupDisabled" @click="toggle(option.value)">
-											<text class="app-t-base" :class="groupDisabled ? 'app-c-disabled' : 'app-c-emphasis'">
+											<text class="mio-t-base" :class="groupDisabled ? 'mio-c-disabled' : 'mio-c-emphasis'">
 												{{ option.label }}
 											</text>
-											<text class="app-t-sm" :class="groupDisabled ? 'app-c-disabled' : 'app-c-secondary'">
+											<text class="mio-t-sm" :class="groupDisabled ? 'mio-c-disabled' : 'mio-c-secondary'">
 												{{ option.description }}
 											</text>
-										</app-card>
-									</app-space-item>
-								</app-space>
+										</mio-card>
+									</mio-space-item>
+								</mio-space>
 							</template>
-						</app-radio-group>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="标签选项">
-						<app-radio-group v-model="period" direction="horizontal" :disabled="disabled">
+						</mio-radio-group>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="标签选项">
+						<mio-radio-group v-model="period" direction="horizontal" :disabled="disabled">
 							<template #custom="{ value, toggle, disabled: groupDisabled }">
 								<view v-for="option in periods" :key="option" class="radio-demo-tag"
 									:class="{ 'radio-demo-tag-disabled': groupDisabled }">
-									<app-tag :text="option" :checked="value === option" checkable round
+									<mio-tag :text="option" :checked="value === option" checkable round
 										@update:checked="toggle(option)" />
 								</view>
 							</template>
-						</app-radio-group>
-					</app-card>
-				</app-space-item>
-			</app-space>
+						</mio-radio-group>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-import AppButton from '@/components/app-button/index.uvue'
-import AppCard from '@/components/app-card/app-card.uvue'
-import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-import AppIcon from '@/components/app-icon/index.uvue'
-import AppTag from '@/components/app-tag/index.uvue'
-import AppRadio from '@/components/app-radio/index.uvue'
-import AppRadioGroup from '@/components/app-radio-group/index.uvue'
-import type { RadioValue } from '@/components/app-radio/types'
+import type { RadioValue } from '@/components/mio-radio/types'
 import DemoHeader from './demo-header.uvue'
 
 const checked = ref(false)
@@ -150,13 +142,13 @@ const useRootClass = ref(false)
 const useRootStyle = ref(false)
 const useItemRootClass = ref(true)
 const useItemRootStyle = ref(true)
-const itemRootStyle = { borderWidth: '1px', borderStyle: 'solid', borderColor: 'var(--std-primary)' }
+const itemRootStyle = { borderWidth: '1px', borderStyle: 'solid', borderColor: 'var(--mio-primary)' }
 const groupRootStyle = {
 	borderWidth: '1px',
 	borderStyle: 'solid',
-	borderColor: 'var(--std-fourth-color)',
-	paddingLeft: 'var(--std-gap-md)',
-	paddingRight: 'var(--std-gap-md)'
+	borderColor: 'var(--mio-fourth-color)',
+	paddingLeft: 'var(--mio-gap-md)',
+	paddingRight: 'var(--mio-gap-md)'
 }
 const changes = ref(0)
 const customIconChecked = ref(false)
@@ -180,30 +172,30 @@ function recordChange() {
 @import './demo-common.scss';
 
 .radio-demo-icon {
-	color: var(--std-fourth-color);
+	color: var(--mio-fourth-color);
 }
 
 .radio-demo-icon-checked {
-	color: var(--std-primary);
+	color: var(--mio-primary);
 }
 
 .radio-demo-icon-disabled {
-	color: var(--std-disabled-color);
+	color: var(--mio-disabled-color);
 }
 
 
 .radio-demo-tag {
-	margin-right: var(--std-gap-sm);
+	margin-right: var(--mio-gap-sm);
 }
 
 .radio-demo-tag-disabled {
-	opacity: var(--std-active-opacity);
+	opacity: var(--mio-active-opacity);
 }
 .radio-demo-group-bg {
-	background-color: var(--std-secondary-bg);
+	background-color: var(--mio-secondary-bg);
 }
 
 .radio-demo-item-bg {
-	background-color: var(--std-emphasis-bg);
+	background-color: var(--mio-emphasis-bg);
 }
 </style>

@@ -1,0 +1,49 @@
+<template>
+	<view class="mio-list">
+		<view v-if="(title ?? '') !== ''" class="mio-list-title">
+			<text class="mio-t-sm mio-c-tertiary">{{ title }}</text>
+		</view>
+		<view class="mio-list-content" :class="props.rootClass" :style="resolvedRootStyle">
+			<slot />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		// 两个根样式属性作用于列表内容卡片（组标题在卡片外）。
+		rootClass?: string
+		rootStyle?: StyleValue
+		// 卡外组标题
+		title?: string
+	}>()
+	defineSlots<{ default(): unknown }>()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.mio-list {
+		flex-direction: column;
+	}
+
+	/* 组标题：左右与行内距对齐 */
+	.mio-list-title {
+		margin: var(--mio-list-title-margin);
+		line-height: var(--mio-leading-sm);
+	}
+
+	/* 内容区：卡片底色+圆角，overflow hidden 裁子项圆角 */
+	.mio-list-content {
+		flex-direction: column;
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius);
+		overflow: hidden;
+	}
+</style>

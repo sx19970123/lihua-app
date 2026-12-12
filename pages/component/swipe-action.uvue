@@ -3,62 +3,56 @@
 		<demo-header title="侧滑操作 SwipeAction" desc="双侧恒宽叠塔动作条，支持二次确认、异步冻结与平滑行移除" badge="列表" />
 
 		<view class="demo-section">
-			<app-card title="控制与程序化调用" :extra="demoSwipeRows.length + ' 条'">
-				<app-checkbox v-model:checked="markRows" label="整行侧边线（root-class）" />
-				<app-checkbox v-model:checked="tintRows" label="整行底色（root-style）" />
-				<app-checkbox v-model:checked="swipeDisabled" label="禁用侧滑手势（disabled）" />
+			<mio-card title="控制与程序化调用" :extra="demoSwipeRows.length + ' 条'">
+				<mio-checkbox v-model:checked="markRows" label="整行侧边线（root-class）" />
+				<mio-checkbox v-model:checked="tintRows" label="整行底色（root-style）" />
+				<mio-checkbox v-model:checked="swipeDisabled" label="禁用侧滑手势（disabled）" />
 
 				<view class="demo-btn-row demo-mt-md">
 					<view class="demo-btn-cell">
-						<app-button text="展开左侧" size="small" variant="filled" block
+						<mio-button text="展开左侧" size="small" variant="filled" block
 							:disabled="swipeDisabled || demoSwipeRows.length === 0" @click="openSample('left')" />
 					</view>
 					<view class="demo-btn-cell demo-btn-cell-gap">
-						<app-button text="展开右侧" size="small" variant="filled" block
+						<mio-button text="展开右侧" size="small" variant="filled" block
 							:disabled="swipeDisabled || demoSwipeRows.length === 0" @click="openSample('right')" />
 					</view>
 					<view class="demo-btn-cell demo-btn-cell-gap">
-						<app-button text="收起全部" size="small" type="default" block @click="closeAll" />
+						<mio-button text="收起全部" size="small" type="default" block @click="closeAll" />
 					</view>
 				</view>
 
 				<view class="demo-mt-sm">
-					<app-button text="重置示例列表" size="small" type="dashed" block @click="resetRows" />
+					<mio-button text="重置示例列表" size="small" type="dashed" block @click="resetRows" />
 				</view>
 
 				<view class="demo-status-bar">
 					<text class="demo-status-text">剩余 {{ demoSwipeRows.length }} 条 · 最近事件：{{ swipeActionResult || '（无）' }}</text>
 				</view>
-			</app-card>
+			</mio-card>
 		</view>
 
 		<view class="demo-section-head">
 			<text class="demo-section-title">左右滑动列表行体验</text>
-			<text class="app-t-2xs app-c-tertiary">{{ swipeLoading ? '处理中…' : '支持互斥展开' }}</text>
+			<text class="mio-t-2xs mio-c-tertiary">{{ swipeLoading ? '处理中…' : '支持互斥展开' }}</text>
 		</view>
 
-		<app-list v-if="demoSwipeRows.length > 0">
-			<app-swipe-action v-for="(row, index) in demoSwipeRows" :key="row.text" ref="swipeRefs"
+		<mio-list v-if="demoSwipeRows.length > 0">
+			<mio-swipe-action v-for="(row, index) in demoSwipeRows" :key="row.text" :ref="node => setRowRef(row.text, node)"
 				:root-class="markRows ? 'swipe-demo-mark' : undefined" :root-style="tintRows ? rowTint : undefined"
 				:actions="row.actions" :disabled="swipeDisabled" :divider="index < demoSwipeRows.length - 1"
-				:loading="swipeLoading" @action="act => onSwipeAction(act, index)">
-				<app-list-item :divider="false" :title="row.text" :value="row.desc" arrow hover />
-			</app-swipe-action>
-		</app-list>
-		<app-card v-else>
+				:loading="swipeLoading" @action="act => onSwipeAction(act, row.text)">
+				<mio-list-item :divider="false" :title="row.text" :value="row.desc" arrow hover />
+			</mio-swipe-action>
+		</mio-list>
+		<mio-card v-else>
 			<text class="demo-hint">所有行已删除，点击上方「重置示例列表」恢复。</text>
-		</app-card>
+		</mio-card>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppList from '@/components/app-list/app-list.uvue'
-	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
-	import AppSwipeAction from '@/components/app-swipe-action/index.uvue'
-	import type { SwipeAction } from '@/components/app-swipe-action/types'
+	import type { SwipeAction, SwipeActionHandle } from '@/components/mio-swipe-action/types'
 	import DemoHeader from './demo-header.uvue'
 
 	const swipeActionsDelete: SwipeAction[] = [
@@ -87,10 +81,17 @@
 	const demoSwipeRows = ref<DemoRow[]>(createInitialRows())
 	const markRows = ref(false)
 	const tintRows = ref(false)
-	const rowTint = { backgroundColor: 'var(--std-secondary-bg)' }
+	const rowTint = { backgroundColor: 'var(--mio-secondary-bg)' }
 	const swipeDisabled = ref<boolean>(false)
 	const swipeActionResult = ref<string>('')
-	const swipeRefs = ref<any[]>([])
+	const swipeRefs = new Map<string, SwipeActionHandle>()
+	// 按行标识持有控制句柄，删除或重排不改变其他行的归属。
+	function setRowRef(key: string, node: unknown) {
+		if (node == null) swipeRefs.delete(key)
+		else if (typeof node === 'object' && 'open' in node && 'remove' in node && 'close' in node) {
+			swipeRefs.set(key, node as SwipeActionHandle)
+		}
+	}
 	const swipeLoading = ref<boolean>(false)
 
 	const openSample = (side: 'left' | 'right') => {
@@ -101,11 +102,11 @@
 			uni.showToast({ title: '当前列表中没有含左侧按钮的行', icon: 'none' })
 			return
 		}
-		swipeRefs.value[targetIndex]?.open(side)
+		swipeRefs.get(demoSwipeRows.value[targetIndex].text)?.open(side)
 	}
 
 	const closeAll = () => {
-		for (const inst of swipeRefs.value) {
+		for (const inst of swipeRefs.values()) {
 			inst?.close()
 		}
 	}
@@ -124,37 +125,33 @@
 		})
 	}
 
-	const onSwipeAction = (action: SwipeAction, index: number) => {
+	// 删除操作等待对应行的退场动画，再同步列表和加载状态。
+	async function onSwipeAction(action: SwipeAction, key: string) {
+		const row = demoSwipeRows.value.find(item => item.text === key)
+		if (row == null || swipeLoading.value) return
 		swipeActionResult.value = `${action.text}（${action.event}）`
-		const row = demoSwipeRows.value[index]
-		if (row == null) return
-		const asyncOp = action.event === 'delete' || action.event === 'star' || row.asyncAll === true
-		if (!asyncOp) {
-			return
-		}
+		if (action.event !== 'delete' && action.event !== 'star' && !row.asyncAll) return
 		swipeLoading.value = true
-		fakeServerOp(row.text).then((ok: boolean) => {
-			if (!ok) {
-				swipeLoading.value = false
-				uni.showToast({ title: `${action.text}失败`, icon: 'none' })
+		try {
+			if (!await fakeServerOp(key)) {
+				uni.showToast({ title: action.text + '失败', icon: 'none' })
 				return
 			}
 			if (action.event === 'delete') {
-				swipeRefs.value[index]?.remove()?.then(() => {
-					demoSwipeRows.value = demoSwipeRows.value.filter((r) => r.text !== row.text)
-					swipeLoading.value = false
-				})
-			} else {
-				swipeLoading.value = false
+				await swipeRefs.get(key)?.remove()
+				demoSwipeRows.value = demoSwipeRows.value.filter(item => item.text !== key)
 			}
-		})
+		} finally {
+			swipeLoading.value = false
+		}
 	}
+
 </script>
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 	.swipe-demo-mark {
-		border-left: 4px solid var(--std-primary);
+		border-left: 4px solid var(--mio-primary);
 	}
 </style>

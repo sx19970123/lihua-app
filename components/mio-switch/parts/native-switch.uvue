@@ -1,0 +1,67 @@
+<template>
+	<view :id="viewId" class="mio-switch-native-host mio-overflow-visible" :class="props.rootClass" :style="hostStyle" />
+</template>
+<script setup lang="ts">
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
+import type { StyleValue } from 'vue'
+import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { attachSwitch, detachSwitch, updateSwitch } from '@/uni_modules/mio-native-switch'
+
+defineOptions({ externalClasses: ['root-class'] })
+const props = defineProps<{
+	checked: boolean
+	disabled: boolean
+	locked: boolean
+	tint: string
+	thumbTint: string
+	rootClass?: string
+	rootStyle?: StyleValue
+}>()
+const emit = defineEmits<{
+	(e: 'select', checked: boolean): void
+	(e: 'unavailable'): void
+}>()
+const viewId = 'mio-switch-native-' + getCurrentInstance()!.uid
+const hostStyle = computed(() => normalizeStyleObject(props.rootStyle))
+let attached = false
+let alive = true
+let attempts = 0
+let retry: ReturnType<typeof setTimeout> | null = null
+
+/** 业务拒绝一次切换时，即使受控值仍与上一帧相同也要恢复系统控件。 */
+function selected(checked: boolean) {
+	if (!alive || !attached) return
+	emit('select', checked)
+	nextTick(refresh)
+}
+/** 将受控值及锁定状态同步到系统开关。 */
+function refresh() {
+	if (attached) updateSwitch(viewId, props.checked, props.disabled, props.locked, props.tint, props.thumbTint)
+}
+/** 宿主未就绪时重试，桥接异常时直接切回普通分支。 */
+function mountControl() {
+	if (!alive) return
+	try {
+		attached = attachSwitch(viewId, props.checked, props.disabled, props.locked, props.tint, props.thumbTint, selected)
+	} catch {
+		emit('unavailable')
+		return
+	}
+	if (attached) return
+	if (++attempts < 6) retry = setTimeout(mountControl, 32)
+	else emit('unavailable')
+}
+watch(() => [props.checked, props.disabled, props.locked, props.tint, props.thumbTint], refresh)
+onMounted(mountControl)
+onBeforeUnmount(() => {
+	alive = false
+	if (retry != null) clearTimeout(retry)
+	if (attached) detachSwitch(viewId)
+	attached = false
+})
+</script>
+<style scoped lang="scss">
+@import '@/styles/mio/overflow-visible.scss';
+/* 两侧为系统轨道的圆角和按压形变预留绘制空间。 */
+.mio-switch-native-host { width: 80px; height: 44px; flex-shrink: 0; align-self: flex-start; }
+</style>

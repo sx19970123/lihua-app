@@ -3,118 +3,109 @@
 		<demo-header title="图标 Icon" desc="基于矢量字体的统一图标集，支持动态尺寸、颜色与自定义图标库" badge="基础" />
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="交互预览" :extra="selectedIcon">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="交互预览" :extra="selectedIcon">
 						<view class="demo-stage icon-preview-stage">
-							<app-icon :name="selectedIcon" :size="previewSizeNum" :color="previewColorValue"
+							<mio-icon :name="selectedIcon" :size="previewSizeNum" :color="previewColorValue"
 								:root-class="highlightIcon ? 'icon-demo-background' : undefined" :root-style="dimIcon ? dimmedStyle : undefined" />
-							<text class="icon-preview-code app-t-sm app-c-secondary">&lt;app-icon name="{{ selectedIcon }}" :size="{{ previewSizeNum }}"{{ previewColorAttr }}{{ highlightIcon ? ' root-class="icon-demo-background"' : '' }}{{ dimIcon ? ' root-style="opacity: 0.45"' : '' }} /&gt;</text>
+							<text class="icon-preview-code mio-t-sm mio-c-secondary">&lt;mio-icon name="{{ selectedIcon }}" :size="{{ previewSizeNum }}"{{ previewColorAttr }}{{ highlightIcon ? ' root-class="icon-demo-background"' : '' }}{{ dimIcon ? ' root-style="opacity: 0.45"' : '' }} /&gt;</text>
 						</view>
 
 						<view class="demo-controls">
 							<view class="demo-prop-group demo-prop-group-first">
 								<text class="demo-prop-label">尺寸（size）</text>
-								<app-segmented v-model="previewSize" :options="sizeOptions" size="small" />
+								<mio-segmented v-model="previewSize" :options="sizeOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">颜色（color）</text>
-								<app-tag-group v-model="previewColorKey" :options="colorTagOptions" size="small" round />
+								<mio-tag-group v-model="previewColorKey" :options="colorTagOptions" size="small" round />
 							</view>
 							<view class="demo-prop-group">
-								<app-space wrap gap="md">
-									<app-space-item><app-checkbox v-model:checked="highlightIcon" label="字形底色（root-class）" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="dimIcon" label="降低不透明度（root-style）" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item><mio-checkbox v-model:checked="highlightIcon" label="字形底色（root-class）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="dimIcon" label="降低不透明度（root-style）" /></mio-space-item>
+								</mio-space>
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="内置图标库" :extra="filteredIcons.length + ' / ' + iconNames.length">
-						<app-input v-model="search" size="small" shape="round" clearable placeholder="输入名称筛选（如 check、eye）">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="内置图标库" :extra="filteredIcons.length + ' / ' + iconNames.length">
+						<mio-input v-model="search" size="small" shape="round" clearable placeholder="输入名称筛选（如 check、eye）">
 							<template #prepend>
-								<app-icon name="search" class="icon-search-glyph" />
+								<mio-icon name="search" class="icon-search-glyph" />
 							</template>
-						</app-input>
+						</mio-input>
 
 						<view v-if="filteredIcons.length > 0" class="icon-grid">
 							<view v-for="name in filteredIcons" :key="name" class="icon-cell-wrap">
 								<view class="icon-cell" :class="selectedIcon === name ? 'icon-cell-active' : ''"
-									:hover-class="themeStore.isDark ? 'app-pressed-block-dark' : 'app-pressed-block'"
+									:hover-class="themeStore.isDark ? 'mio-pressed-block-dark' : 'mio-pressed-block'"
 									:hover-stay-time="100" @click="selectedIcon = name">
 									<view class="icon-glyph-box">
-										<app-icon :name="name" :size="24"
+										<mio-icon :name="name" :size="24"
 											:class="selectedIcon === name ? 'icon-glyph-active' : 'icon-glyph-normal'" />
 									</view>
-									<text class="icon-cell-name app-t-2xs"
-										:class="selectedIcon === name ? 'app-c-primary' : 'app-c-tertiary'">{{ name }}</text>
+									<text class="icon-cell-name mio-t-2xs"
+										:class="selectedIcon === name ? 'mio-c-primary' : 'mio-c-tertiary'">{{ name }}</text>
 								</view>
 							</view>
 						</view>
 						<text v-else class="demo-hint">没有匹配的内置图标</text>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="尺寸阶梯对照">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="尺寸阶梯对照">
 						<view class="icon-scale-row">
 							<view v-for="size in iconSizes" :key="size" class="icon-scale-item">
 								<view class="icon-scale-box">
-									<app-icon :name="selectedIcon" :size="size" class="icon-glyph-normal" />
+									<mio-icon :name="selectedIcon" :size="size" class="icon-glyph-normal" />
 								</view>
-								<text class="app-t-2xs app-c-tertiary">{{ size }}px</text>
+								<text class="mio-t-2xs mio-c-tertiary">{{ size }}px</text>
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="自定义图标库" extra="registerIconFamily">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="自定义图标库" extra="registerIconFamily">
 						<text class="demo-hint">支持通过 family 属性或「library:name」前缀引用外部注册的图标字体。</text>
 						<view class="icon-custom-row demo-mt-md">
 							<view class="icon-custom-card">
-								<app-icon family="icon-demo" name="lookup" :size="24" class="icon-glyph-normal" />
-								<text class="app-t-sm app-c-emphasis demo-mt-sm">family="icon-demo"</text>
-								<text class="app-t-2xs app-c-tertiary">name="lookup"</text>
+								<mio-icon family="icon-demo" name="lookup" :size="24" class="icon-glyph-normal" />
+								<text class="mio-t-sm mio-c-emphasis demo-mt-sm">family="icon-demo"</text>
+								<text class="mio-t-2xs mio-c-tertiary">name="lookup"</text>
 							</view>
 							<view class="icon-custom-card icon-custom-card-gap">
-								<app-icon name="icon-demo:marker" :size="24" class="icon-glyph-normal" />
-								<text class="app-t-sm app-c-emphasis demo-mt-sm">命名空间语法</text>
-								<text class="app-t-2xs app-c-tertiary">icon-demo:marker</text>
+								<mio-icon name="icon-demo:marker" :size="24" class="icon-glyph-normal" />
+								<text class="mio-t-sm mio-c-emphasis demo-mt-sm">命名空间语法</text>
+								<text class="mio-t-2xs mio-c-tertiary">icon-demo:marker</text>
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-			</app-space>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppIcon from '@/components/app-icon/index.uvue'
-	import { registerIconFamily } from '@/components/app-icon/index'
-	import { lihuaGlyphs } from '@/components/app-icon/glyphs'
-	import type { IconsType } from '@/components/app-icon/types'
-	import AppInput from '@/components/app-input/app-input.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
-	import AppTagGroup from '@/components/app-tag-group/index.uvue'
-	import type { TagGroupValue } from '@/components/app-tag-group/types'
-	import { useThemeStore } from '@/stores/theme'
-	import { STD_DANGER, STD_PRIMARY, STD_SUCCESS, STD_WARNING } from '@/utils/tokens-std'
+	import { registerIconFamily } from '@/components/mio-icon/index'
+	import { mioGlyphs } from '@/components/mio-icon/glyphs'
+	import type { IconsType } from '@/components/mio-icon/types'
+	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { MIO_DANGER, MIO_PRIMARY, MIO_SUCCESS, MIO_WARNING } from '@/utils/mio/tokens'
 	import DemoHeader from './demo-header.uvue'
 
 	registerIconFamily('icon-demo', {
 		fontFamily: 'LihuaUiIconsR3',
-		glyphs: { lookup: lihuaGlyphs.search, marker: lihuaGlyphs.circle }
+		glyphs: { lookup: mioGlyphs.search, marker: mioGlyphs.circle }
 	})
 
-	const themeStore = useThemeStore()
-	themeStore.init()
+	const themeStore = useMioTheme()
 
-	const iconNames: IconsType[] = Object.keys(lihuaGlyphs) as IconsType[]
+	const iconNames: IconsType[] = Object.keys(mioGlyphs) as IconsType[]
 	const selectedIcon = ref<IconsType>('star')
 	const search = ref<string>('')
 
@@ -141,10 +132,10 @@
 	]
 	const colorMap: Record<string, string | undefined> = {
 		default: undefined,
-		primary: STD_PRIMARY,
-		success: STD_SUCCESS,
-		warning: STD_WARNING,
-		danger: STD_DANGER
+		primary: MIO_PRIMARY,
+		success: MIO_SUCCESS,
+		warning: MIO_WARNING,
+		danger: MIO_DANGER
 	}
 	const previewColorValue = computed(() => colorMap[String(previewColorKey.value ?? 'default')])
 	const previewColorAttr = computed(() => previewColorValue.value != null ? ` color="${previewColorValue.value}"` : '')
@@ -160,33 +151,33 @@
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
-	@import '@/styles/typography.scss';
+	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
-	@import '@/styles/press.scss';
+	@import '@/styles/mio/press.scss';
 
 	.icon-demo-background {
-		background-color: var(--std-emphasis-bg);
+		background-color: var(--mio-emphasis-bg);
 	}
 
 	.icon-preview-stage {
-		padding-top: var(--std-gap-xl);
-		padding-bottom: var(--std-gap-md);
+		padding-top: var(--mio-gap-xl);
+		padding-bottom: var(--mio-gap-md);
 	}
 
 	.icon-preview-code {
-		margin-top: var(--std-gap-md);
+		margin-top: var(--mio-gap-md);
 		text-align: center;
 	}
 
 	.icon-search-glyph {
-		color: var(--std-tertiary-color);
+		color: var(--mio-tertiary-color);
 		font-size: 16px;
 	}
 
 	.icon-grid {
 		flex-direction: row;
 		flex-wrap: wrap;
-		margin-top: var(--std-gap-sm);
+		margin-top: var(--mio-gap-sm);
 		margin-left: -4px;
 		margin-right: -4px;
 	}
@@ -199,16 +190,16 @@
 	.icon-cell {
 		align-items: center;
 		justify-content: center;
-		padding: var(--std-gap-md) var(--std-gap-xs);
-		border-radius: var(--std-radius-md);
+		padding: var(--mio-gap-md) var(--mio-gap-xs);
+		border-radius: var(--mio-radius-md);
 		border-width: 1px;
 		border-style: solid;
 		border-color: transparent;
 	}
 
 	.icon-cell-active {
-		background-color: var(--std-secondary-bg);
-		border-color: var(--std-primary);
+		background-color: var(--mio-secondary-bg);
+		border-color: var(--mio-primary);
 	}
 
 	.icon-glyph-box {
@@ -219,15 +210,15 @@
 	}
 
 	.icon-glyph-normal {
-		color: var(--std-emphasis-color);
+		color: var(--mio-emphasis-color);
 	}
 
 	.icon-glyph-active {
-		color: var(--std-primary);
+		color: var(--mio-primary);
 	}
 
 	.icon-cell-name {
-		margin-top: var(--std-gap-xs);
+		margin-top: var(--mio-gap-xs);
 		text-align: center;
 	}
 
@@ -235,8 +226,8 @@
 		flex-direction: row;
 		align-items: flex-end;
 		justify-content: space-around;
-		padding-top: var(--std-gap-sm);
-		padding-bottom: var(--std-gap-sm);
+		padding-top: var(--mio-gap-sm);
+		padding-bottom: var(--mio-gap-sm);
 	}
 
 	.icon-scale-item {
@@ -248,7 +239,7 @@
 		align-items: center;
 		justify-content: center;
 		overflow: visible;
-		margin-bottom: var(--std-gap-xs);
+		margin-bottom: var(--mio-gap-xs);
 	}
 
 	.icon-custom-row {
@@ -257,13 +248,13 @@
 
 	.icon-custom-card {
 		flex: 1;
-		padding: var(--std-gap-md);
-		border-radius: var(--std-radius-md);
-		background-color: var(--std-secondary-bg);
+		padding: var(--mio-gap-md);
+		border-radius: var(--mio-radius-md);
+		background-color: var(--mio-secondary-bg);
 		align-items: center;
 	}
 
 	.icon-custom-card-gap {
-		margin-left: var(--std-gap-sm);
+		margin-left: var(--mio-gap-sm);
 	}
 </style>

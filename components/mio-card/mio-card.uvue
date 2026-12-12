@@ -1,0 +1,122 @@
+<template>
+	<!-- @mio:omit :active :interactive :tint-color -->
+	<card-surface :active="resolvedGlass.enabled" :interactive="resolvedGlass.interactive"
+		:tint-color="resolvedGlass.tintColor ?? MIO_GLASS_TINT" :press-class-name="pressClassName"
+		:selectable="props.selectable === true" :selected="props.selected === true"
+		:root-class="props.rootClass" :root-style="props.rootStyle" @click="onClick">
+		<view v-if="title || extra || slots.title || slots.extra" class="mio-card-header">
+			<view class="mio-card-title">
+				<slot name="title">
+					<text v-if="(title ?? '') !== ''" class="mio-t-lg mio-c-emphasis">{{ title }}</text>
+				</slot>
+			</view>
+			<view class="mio-card-extra">
+				<slot name="extra">
+					<text v-if="(extra ?? '') !== ''" class="mio-t-sm mio-c-tertiary">{{ extra }}</text>
+				</slot>
+			</view>
+		</view>
+		<mio-divider v-if="title || extra || slots.title || slots.extra" no-margin :hairline="false" />
+		<view class="mio-card-body">
+			<slot />
+		</view>
+		<mio-divider v-if="footer || slots.footer" no-margin :hairline="false" />
+		<view v-if="footer || slots.footer" class="mio-card-footer">
+			<slot name="footer">
+				<text v-if="(footer ?? '') !== ''" class="mio-t-base mio-c-tertiary">{{ footer }}</text>
+			</slot>
+		</view>
+	</card-surface>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { useMioTheme } from '@/utils/mio/theme'
+	// @mio:standard
+	import { resolveGlassOptions } from '@/utils/mio/components/glass'
+	import type { GlassOptions } from '@/utils/mio/components/glass'
+	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
+	// @mio:end
+	import CardSurface from './parts/card-surface.uvue'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const themeStore = useMioTheme()
+
+	const props = defineProps<{
+		// 头部左侧标题（或用 #title 插槽）
+		title?: string
+		// 头部右侧附加内容（或用 #extra 插槽）
+		extra?: string
+		// 底部内容（或用 #footer 插槽）
+		footer?: string
+		// 开启点击反馈（按压底色）
+		hover?: boolean
+		// 显示可选卡片的描边，用于普通表面。
+		selectable?: boolean
+		// 可选卡片的选中状态，由调用方控制。
+		selected?: boolean
+		// 当前卡片外壳的自定义类名。
+		rootClass?: string
+		// 当前卡片外壳的行内样式。
+		rootStyle?: StyleValue
+		// @mio:standard
+		// 玻璃表面忽略 selectable 与 selected。
+		glass?: GlassOptions
+		// @mio:end
+	}>()
+
+	const emit = defineEmits<{
+		// 点击卡片内容时触发。
+		(e: 'click'): void
+	}>()
+
+	defineSlots<{
+		title(): unknown
+		extra(): unknown
+		default(): unknown
+		footer(): unknown
+	}>()
+	const slots = useSlots()
+	// @mio:standard
+	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
+	// @mio:end
+	const pressClassName = computed(() => {
+		if (props.hover !== true) return 'none'
+		return themeStore.isDark ? 'mio-pressed-block-dark' : 'mio-pressed-block'
+	})
+
+	// 转发表面的点击。
+	const onClick = () => {
+		emit('click')
+	}
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.mio-card-header {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: var(--mio-btn-pad-y) var(--mio-card-pad-x);
+	}
+
+	.mio-card-title {
+		flex: 1;
+	}
+
+	.mio-card-extra {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.mio-card-body {
+		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+	}
+
+	.mio-card-footer {
+		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+	}
+
+</style>

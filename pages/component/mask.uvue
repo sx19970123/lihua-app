@@ -3,133 +3,126 @@
 		<demo-header title="遮罩 Mask" desc="全窗口同步压暗（含页顶原生导航条带与 tabBar），支持时长切换与逐帧进度" badge="弹层" />
 
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item>
-					<app-card title="声明式显隐（visible + duration）" :extra="durationStr + 'ms'">
-						<text class="demo-hint mask-hint-top">浮层应与 app-mask 为同父兄弟（z-index &gt; 999），从而可点且不被压暗。</text>
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="声明式显隐（visible + duration）" :extra="durationStr + 'ms'">
+						<text class="demo-hint mask-hint-top">浮层应与 mio-mask 为同父兄弟（z-index &gt; 999），从而可点且不被压暗。</text>
 						<view class="demo-prop-group">
 							<text class="demo-prop-label">淡入淡出时长（duration）</text>
-							<app-segmented v-model="durationStr" :options="durationOptions" size="small" />
+							<mio-segmented v-model="durationStr" :options="durationOptions" size="small" />
 						</view>
 						<view class="demo-mt-md">
-							<app-button :text="shown ? '关闭遮罩' : '打开遮罩'" block @click="toggle" />
+							<mio-button :text="shown ? '关闭遮罩' : '打开遮罩'" block @click="toggle" />
 						</view>
 						<view class="demo-status-bar">
 							<text class="demo-status-text">visible = {{ visible }} · 遮罩点击 {{ clickCount }} 次</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="手动逐帧进度（setProgress）" :extra="progressText">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="手动逐帧进度（setProgress）" :extra="progressText">
 						<text class="demo-hint mask-hint-top">拖动滑块或点快捷档位，验证导航栏条带与内容区同步明暗。</text>
 						<view class="demo-mt-sm">
 							<slider :value="progress * 100" @changing="onSlider" @change="onSlider" />
 						</view>
 						<view class="demo-btn-row demo-mt-sm">
 							<view class="demo-btn-cell">
-								<app-button text="0%" size="small" type="default" block @click="applyProgress(0)" />
+								<mio-button text="0%" size="small" type="default" block @click="applyProgress(0)" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="50%" size="small" variant="filled" block @click="applyProgress(0.5)" />
+								<mio-button text="50%" size="small" variant="filled" block @click="applyProgress(0.5)" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="100%" size="small" block @click="applyProgress(1)" />
+								<mio-button text="100%" size="small" block @click="applyProgress(1)" />
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="多实例叠加（A & B 独立遮罩）">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="多实例叠加（A & B 独立遮罩）">
 						<text class="demo-hint mask-hint-top">开着 A 时从浮层叠开 B，关闭 A 后 B 保持原暗度，点空白只关顶层实例。</text>
 						<view class="demo-btn-row demo-mt-md">
 							<view class="demo-btn-cell">
-								<app-button text="打开 A" size="small" block @click="visibleA = true" />
+								<mio-button text="打开 A" size="small" block @click="visibleA = true" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<app-button text="打开 B" size="small" variant="filled" block @click="visibleB = true" />
+								<mio-button text="打开 B" size="small" variant="filled" block @click="visibleB = true" />
 							</view>
 						</view>
 						<view class="demo-status-bar">
 							<text class="demo-status-text">A={{ visibleA }}({{ clickA }}) · B={{ visibleB }}({{ clickB }})</text>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="模态拦截（点空白不关闭）">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="模态拦截（点空白不关闭）">
 						<text class="demo-hint mask-hint-top">遮罩只上报点击事件，点空白处仅累加计数，需点浮层内关闭按钮收起。</text>
 						<view class="demo-mt-md">
-							<app-button text="打开模态浮层" size="small" variant="filled" block @click="visibleM = true" />
+							<mio-button text="打开模态浮层" size="small" variant="filled" block @click="visibleM = true" />
 						</view>
 						<view class="demo-status-bar">
 							<text class="demo-status-text">visible = {{ visibleM }} · 空白点击 {{ clickM }} 次</text>
 						</view>
-					</app-card>
-				</app-space-item>
-			</app-space>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 
-		<app-list title="tabBar 覆盖自检">
-			<app-list-item :divider="false" icon="eye" title="tab 页自检" value="盖住 tabBar" arrow hover
+		<mio-list title="tabBar 覆盖自检">
+			<mio-list-item :divider="false" icon="eye" title="tab 页自检" value="盖住 tabBar" arrow hover
 				@click="goTabProbe" />
-		</app-list>
+		</mio-list>
 
 		<view class="demo-section">
-			<app-card title="运行环境与底部触发">
+			<mio-card title="运行环境与底部触发">
 				<text class="demo-hint mask-hint-top">{{ envText }}{{ bodyText }}</text>
 				<view class="demo-mt-md">
-					<app-button text="打开遮罩（底部位置测试）" type="default" block @click="toggle" />
+					<mio-button text="打开遮罩（底部位置测试）" type="default" block @click="toggle" />
 				</view>
-			</app-card>
+			</mio-card>
 		</view>
 
 		<!-- 遮罩与浮层同父兄弟：浮层层序大于遮罩的 999 -->
-		<app-mask ref="maskEl" :visible="visible" :duration="durationNum" @click="onMaskClick" />
+		<mio-mask ref="maskEl" :visible="visible" :duration="durationNum" @click="onMaskClick" />
 		<view v-if="shown" class="demo-float">
-			<text class="demo-float-text app-t-lg app-c-emphasis">浮层在遮罩之上</text>
-			<app-button text="关闭" size="small" round @click="close" />
+			<text class="demo-float-text mio-t-lg mio-c-emphasis">浮层在遮罩之上</text>
+			<mio-button text="关闭" size="small" round @click="close" />
 		</view>
 
-		<app-mask :visible="visibleA" @click="onMaskClickA" />
+		<mio-mask :visible="visibleA" @click="onMaskClickA" />
 		<view v-if="visibleA" class="demo-float">
-			<text class="demo-float-text app-t-lg app-c-emphasis">实例 A 浮层</text>
+			<text class="demo-float-text mio-t-lg mio-c-emphasis">实例 A 浮层</text>
 			<view class="demo-float-ops">
-				<app-button text="叠开 B" size="small" variant="filled" round @click="visibleB = true" />
+				<mio-button text="叠开 B" size="small" variant="filled" round @click="visibleB = true" />
 				<view class="demo-float-btn">
-					<app-button text="关闭 A" size="small" type="default" round @click="visibleA = false" />
+					<mio-button text="关闭 A" size="small" type="default" round @click="visibleA = false" />
 				</view>
 			</view>
 		</view>
 
-		<app-mask :visible="visibleB" @click="onMaskClickB" />
+		<mio-mask :visible="visibleB" @click="onMaskClickB" />
 		<view v-if="visibleB" class="demo-float demo-float-b">
-			<text class="demo-float-text app-t-lg app-c-emphasis">实例 B 浮层</text>
+			<text class="demo-float-text mio-t-lg mio-c-emphasis">实例 B 浮层</text>
 			<view class="demo-float-ops">
-				<app-button text="叠开 A" size="small" variant="filled" round @click="visibleA = true" />
+				<mio-button text="叠开 A" size="small" variant="filled" round @click="visibleA = true" />
 				<view class="demo-float-btn">
-					<app-button text="关闭 B" size="small" type="default" round @click="visibleB = false" />
+					<mio-button text="关闭 B" size="small" type="default" round @click="visibleB = false" />
 				</view>
 			</view>
 		</view>
 
-		<app-mask :visible="visibleM" @click="onMaskClickM" />
+		<mio-mask :visible="visibleM" @click="onMaskClickM" />
 		<view v-if="visibleM" class="demo-float demo-float-m">
-			<text class="demo-float-text app-t-lg app-c-emphasis">模态浮层（空白点击 × {{ clickM }}）</text>
-			<app-button text="关闭" size="small" round @click="visibleM = false" />
+			<text class="demo-float-text mio-t-lg mio-c-emphasis">模态浮层（空白点击 × {{ clickM }}）</text>
+			<mio-button text="关闭" size="small" round @click="visibleM = false" />
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppList from '@/components/app-list/app-list.uvue'
-	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
-	import AppMask from '@/components/app-mask/index.uvue'
-	import AppSegmented from '@/components/app-segmented/index.uvue'
+	import type { MioMaskExpose } from '@/components/mio-mask/types'
 	import { useDemoProbeStore } from '@/stores/demo-probe'
-	import { hasNativeMask } from '@/uni_modules/lihua-mask'
+	import { supportsMaskStrips } from '@/components/mio-mask/core/mask-native'
 	import DemoHeader from './demo-header.uvue'
 
 	const demoProbe = useDemoProbeStore()
@@ -144,7 +137,7 @@
 	const durationNum = computed(() => Number(durationStr.value))
 
 	const progress = ref<number>(0)
-	const maskEl = ref<any>(null)
+	const maskEl = ref<MioMaskExpose | null>(null)
 
 	const shown = computed<boolean>(() => visible.value || progress.value > 0)
 	const progressText = computed<string>(() => Math.round(progress.value * 100) + '%')
@@ -202,25 +195,23 @@
 	}
 
 	const goTabProbe = () => {
-		demoProbe.enterTabProbe('app-mask')
+		demoProbe.enterTabProbe('mio-mask')
 		uni.switchTab({ url: '/pages/mine/mine' })
 	}
 
 	const bodyText = ref('')
-	// #ifdef APP || WEB
 	const instance = getCurrentInstance()
 	onReady(() => {
 		const body = instance?.proxy?.$page?.pageBody
-		bodyText.value = ` · 内容区 top ${body?.top} / bottom ${body?.bottom}`
+		if (body != null) bodyText.value = ` · 内容区 top ${body.top} / bottom ${body.bottom}`
 	})
-	// #endif
 	const win = uni.getWindowInfo()
-	const envText = `原生层 ${hasNativeMask() ? '有' : '无'} · 屏高 ${win.screenHeight} · 运行时 ${uni.getSystemInfoSync().uniRuntimeVersion}`
+	const envText = `原生层 ${supportsMaskStrips() ? '有' : '无'} · 屏高 ${win.screenHeight} · 运行时 ${uni.getSystemInfoSync().uniRuntimeVersion}`
 </script>
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
-	@import '@/styles/typography.scss';
+	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
 
 	.mask-hint-top {
@@ -229,22 +220,22 @@
 
 	.demo-float {
 		position: fixed;
-		left: var(--std-page-margin-x);
-		right: var(--std-page-margin-x);
+		left: var(--mio-page-margin-x);
+		right: var(--mio-page-margin-x);
 		top: 200px;
 		z-index: 1000;
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
-		padding: var(--std-card-pad-y) var(--std-card-pad-x);
-		border-radius: var(--std-radius);
-		background-color: var(--std-emphasis-bg);
+		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+		border-radius: var(--mio-radius);
+		background-color: var(--mio-emphasis-bg);
 	}
 
 	.demo-float-text {
 		flex: 1;
 		min-width: 0;
-		margin-right: var(--std-gap-sm);
+		margin-right: var(--mio-gap-sm);
 	}
 
 	.demo-float-ops {
@@ -253,7 +244,7 @@
 	}
 
 	.demo-float-btn {
-		margin-left: var(--std-gap-sm);
+		margin-left: var(--mio-gap-sm);
 	}
 
 	.demo-float-b {

@@ -1,0 +1,81 @@
+<template>
+	<!-- #ifdef MP-WEIXIN -->
+	<!-- 微信端保留原生滚动，用普通插槽渲染列表。 -->
+	<mio-sheet :visible="visible" @update:visible="emit('update:visible', $event)" title="消息列表" :height="0.75" :close-on-content-drag="false">
+		<mio-refresh-scroll :refresh="refresh" :load-more="loadMore" :has-more="count < total">
+	<!-- #endif -->
+	<!-- #ifndef MP-WEIXIN -->
+	<mio-sheet :visible="visible" @update:visible="emit('update:visible', $event)" title="消息列表" :height="0.75" :close-on-content-drag="false"
+		:body-at-bottom="count >= total && sheetAtBottom">
+		<template #default="{ lift }">
+			<mio-refresh-scroll :refresh="refresh" :load-more="loadMore" :has-more="count < total"
+				:bounces="count < total" @bottom-change="onSheetBottomChange">
+	<!-- #endif -->
+				<mio-list-item v-for="item in count" :key="item" :divider="item > 1" :hover="false"
+					:title="'消息 ' + item" :value="'第 ' + version + ' 批'" />
+				<template #result="{ status }">
+					<text class="sheet-demo-hint">{{ status === 'success' ? '消息已更新' : '消息更新失败' }}</text>
+				</template>
+				<template #load-more="{ status, loadMore, retry }">
+					<view class="sheet-demo-footer">
+						<mio-loading v-if="status === 'loading'" :size="16" />
+						<text v-else-if="status === 'complete'" class="sheet-demo-footer-text">全部消息已显示</text>
+						<mio-button v-else-if="status === 'error'" text="重试加载" variant="text" size="small" @click="retry" />
+						<mio-button v-else text="更多消息" variant="text" size="small" @click="loadMore" />
+					</view>
+					<!-- #ifndef MP-WEIXIN -->
+					<view :style="{ height: lift + 'px' }" />
+					<!-- #endif -->
+				</template>
+			</mio-refresh-scroll>
+		<!-- #ifndef MP-WEIXIN -->
+		</template>
+		<!-- #endif -->
+	</mio-sheet>
+</template>
+
+<script setup lang="ts">
+
+	// 第 3 级，微信端保留普通插槽及原生滚动，其他端在到底后交给面板上提。
+	defineProps<{
+		visible: boolean
+		count: number
+		total: number
+		version: number
+		refresh: () => Promise<void>
+		loadMore: () => Promise<void>
+	}>()
+	const emit = defineEmits<{
+		(e: 'update:visible', value: boolean): void
+	}>()
+
+	// #ifndef MP-WEIXIN
+	const sheetAtBottom = ref(false)
+
+	// 记录当前列表能否将上拉动作交给面板。
+	const onSheetBottomChange = (atBottom: boolean) => {
+		sheetAtBottom.value = atBottom
+	}
+	// #endif
+</script>
+
+<style lang="scss" scoped>
+	.sheet-demo-hint {
+		margin-top: var(--mio-gap-sm);
+		font-size: var(--mio-text-sm);
+		line-height: var(--mio-leading-sm);
+		color: var(--mio-tertiary-color);
+	}
+
+	.sheet-demo-footer {
+		padding: var(--mio-gap-lg) var(--mio-gap-sm);
+		align-items: center;
+		justify-content: center;
+	}
+
+	.sheet-demo-footer-text {
+		font-size: var(--mio-text-sm);
+		line-height: var(--mio-leading-sm);
+		color: var(--mio-secondary-color);
+	}
+</style>

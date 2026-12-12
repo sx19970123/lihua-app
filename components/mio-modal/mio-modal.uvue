@@ -1,0 +1,297 @@
+<template>
+	<view v-if="rendered" class="mio-modal-layer mio-overflow-visible" :style="layerStyle">
+		<mio-mask :visible="entered" :duration="MODAL_LEAVE_MS" @click="onOverlay" />
+		<!-- #ifdef MP-WEIXIN -->
+		<!-- 面板和遮罩是兄弟节点，面板内的滑动需要在这里拦住。 -->
+		<view class="mio-modal-panel mio-overflow-visible"
+			:style="panelStyle" @click.stop @touchmove.stop.prevent="onPanelTouchMove">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		<view class="mio-modal-panel mio-overflow-visible"
+			:style="panelStyle" @click.stop>
+		<!-- #endif -->
+			<mio-transition :show="visible" name="modal" @enter="onEnter" @after-leave="finishClose">
+				<!-- @mio:omit :active :tint-color -->
+				<modal-surface :root-class="props.rootClass" :root-style="props.rootStyle" :active="glassEnabled" :tint-color="glassTint">
+					<view class="mio-modal-content mio-overflow-visible">
+						<view v-if="title !== '' || slots.title" class="mio-modal-heading">
+							<slot name="title">
+								<text class="mio-modal-title">{{ title }}</text>
+							</slot>
+						</view>
+						<scroll-view v-if="content !== '' || slots.default" class="mio-modal-body"
+							:class="title !== '' || slots.title ? 'mio-modal-body-after-title' : ''" direction="vertical">
+							<slot>
+								<text class="mio-modal-text">{{ content }}</text>
+							</slot>
+						</scroll-view>
+						<view class="mio-modal-footer mio-overflow-visible">
+							<slot name="footer" :confirm="confirm" :cancel="cancel" :confirmLoading="displayConfirmLoading"
+								:confirmVariant="confirmVariant">
+								<view class="mio-modal-actions mio-overflow-visible" :class="actionsClass">
+									<view v-for="(action, index) in actions" :key="action" class="mio-modal-action mio-overflow-visible"
+										:class="[actionWidthClass, index === 0 ? '' : actionGapClass]">
+										<!-- @mio:omit :glass -->
+										<mio-button v-if="action === 'confirm'" :text="confirmText" :color="confirmVariant"
+											:glass="confirmGlass" :loading="displayConfirmLoading"
+											:disabled="!entered && !displayConfirmLoading" round block @click="confirm" />
+										<!-- @mio:omit :glass -->
+										<mio-button v-else :text="cancelText" type="default" :glass="cancelGlass"
+											:disabled="displayConfirmLoading || !entered" round block @click="cancel" />
+									</view>
+								</view>
+							</slot>
+						</view>
+					</view>
+				</modal-surface>
+			</mio-transition>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	defineOptions({ externalClasses: ['root-class'] })
+
+	import { MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
+	import ModalSurface from './parts/modal-surface.uvue'
+	import { useBackManager } from '@/utils/mio/components/back-manager'
+	import { useFormFactor, WIDE_MIN } from '@/utils/mio/form-factor'
+	// @mio:standard
+	import { resolveColors } from '@/utils/mio/components/color'
+	import { resolveGlassOptions } from '@/utils/mio/components/glass'
+	import type { GlassOptions } from '@/utils/mio/components/glass'
+	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
+	import { useMioTheme } from '@/utils/mio/theme'
+	// @mio:end
+	import { nextModalLayer } from './modal'
+	import type { ModalProps, ModalAction, ModalConfirmVariant } from './types'
+
+	const props = withDefaults(defineProps<ModalProps & { rootClass?: string, rootStyle?: StyleValue }>(), {
+		visible: false, title: '', content: '', confirmText: '确定', cancelText: '取消',
+		showCancel: true, buttonLayout: 'auto', reverseButtons: false,
+		confirmVariant: 'primary', backBehavior: 'block', closeOnOverlay: false,
+		confirmLoading: false
+	})
+	const emit = defineEmits<{
+		(e: 'update:visible', visible: boolean): void
+		(e: 'confirm' | 'cancel' | 'closed'): void
+	}>()
+	defineSlots<{
+		title(): unknown
+		default(): unknown
+		footer(props: { confirm: () => void, cancel: () => void, confirmLoading: boolean, confirmVariant: ModalConfirmVariant }): unknown
+	}>()
+	const slots = useSlots()
+	// @mio:standard
+	const theme = useMioTheme()
+	// @mio:end
+	const screenGutter = 24
+	const verticalGutter = 24
+	const rendered = ref(false)
+	const entered = ref(false)
+	const displayConfirmLoading = ref(false)
+	const layer = ref(1001)
+
+	// @mio:standard
+	const glass = computed(() => resolveGlassOptions(props.glass))
+	const glassEnabled = computed(() => glass.value.enabled)
+	const glassTint = computed(() => glass.value.tintColor ?? MIO_GLASS_TINT)
+	const cancelGlass = computed<GlassOptions>(() => ({ ...props.glass, enabled: glassEnabled.value, interactive: true, tintColor: glass.value.tintColor }))
+	const confirmGlass = computed<GlassOptions>(() => ({
+		...cancelGlass.value,
+		tintColor: resolveColors(props.confirmVariant, theme.isDark)?.base ?? glassTint.value
+	}))
+	// @mio:end
+	// 自动模式以 6 个全角字符为界，ASCII 字符按半宽估算。
+	function isLongButtonLabel(label: string): boolean {
+		let units = 0
+		for (const char of label) {
+			if (char === '\n' || char === '\r') return true
+			units += char.charCodeAt(0) <= 127 ? 1 : 2
+			if (units > 12) return true
+		}
+		return false
+	}
+	const verticalButtons = computed(() => {
+		if (props.buttonLayout !== 'auto') return props.buttonLayout === 'vertical'
+		return props.showCancel && (isLongButtonLabel(props.confirmText) || isLongButtonLabel(props.cancelText))
+	})
+	const actions = computed<ModalAction[]>(() => {
+		if (!props.showCancel) return ['confirm']
+		const confirmFirst = (verticalButtons.value) !== props.reverseButtons
+		return confirmFirst ? ['confirm', 'cancel'] : ['cancel', 'confirm']
+	})
+	const actionsClass = computed(() => verticalButtons.value ? 'mio-modal-actions-vertical' : 'mio-modal-actions-horizontal')
+	const actionWidthClass = computed(() => verticalButtons.value ? 'mio-modal-action-full' : 'mio-modal-action-equal')
+	const actionGapClass = computed(() => verticalButtons.value ? 'mio-modal-action-below' : 'mio-modal-action-beside')
+
+	const formFactor = useFormFactor()
+	const page = getCurrentInstance()?.proxy?.$page as UniPage | null | undefined
+	const windowInfo = computed(() => {
+		void formFactor.events.value
+		void rendered.value
+		return uni.getWindowInfo()
+	})
+	const verticalLayout = computed(() => {
+		const win = windowInfo.value
+		const screenHeight = win.screenHeight
+		let origin = win.windowTop ?? 0
+		let height = formFactor.height.value
+		let topBar = 0
+		let bottomBar = 0
+		let safeBottom = win.safeAreaInsets?.bottom ?? 0
+		// #ifdef APP
+		const body = page?.pageBody
+		origin = body?.top ?? origin
+		if (body != null && body.height > 0) height = body.height as number
+		safeBottom = page?.safeAreaInsets.bottom ?? safeBottom
+		// #endif
+		// #ifdef WEB
+		topBar = origin
+		bottomBar = win.windowBottom ?? 0
+		origin = 0
+		height += topBar + bottomBar
+		// #endif
+		const top = Math.max(topBar, (win.safeAreaInsets?.top ?? 0) - origin) + verticalGutter
+		const outsideBottom = Math.max(0, screenHeight - origin - height)
+		const bottom = Math.max(bottomBar, safeBottom - outsideBottom) + verticalGutter
+		const available = height - top - bottom
+		if (available <= 0) return { top, bottom, maxHeight: 0 }
+		// fixed 的原点可能在原生导航栏下方。先换算屏幕中点，再在页面可用范围内居中。
+		const center = screenHeight > 0 ? screenHeight / 2 - origin : height / 2
+		const offset = center - (top + available / 2)
+		const shift = Math.max(-available / 4, Math.min(offset, available / 4))
+		return {
+			top: top + 2 * Math.max(0, shift),
+			bottom: bottom + 2 * Math.max(0, -shift),
+			maxHeight: available - 2 * Math.abs(shift)
+		}
+	})
+	const layerStyle = computed(() => {
+		const { left = 0, right = 0 } = windowInfo.value.safeAreaInsets ?? {}
+		const vertical = verticalLayout.value
+		return 'z-index:' + layer.value + ';padding-left:' + (left + screenGutter) + 'px;padding-right:' + (right + screenGutter)
+			+ 'px;padding-top:' + vertical.top + 'px;padding-bottom:' + vertical.bottom + 'px'
+	})
+	const panelStyle = computed(() => {
+		const insets = windowInfo.value.safeAreaInsets
+		const windowWidth = formFactor.width.value
+		const defaultWidth = windowWidth > 0 && windowWidth < WIDE_MIN ? 350 : 320
+		const requestedWidth = props.width
+		const target = requestedWidth != null && Number.isFinite(requestedWidth) && requestedWidth > 0
+			? requestedWidth
+			: defaultWidth
+		const available = windowWidth - (insets?.left ?? 0) - (insets?.right ?? 0) - 2 * screenGutter
+		const width = windowWidth > 0 ? Math.max(0, Math.min(target, available)) : target
+		const availableHeight = verticalLayout.value.maxHeight
+		const maxHeightStyle = availableHeight > 0 ? ';max-height:' + availableHeight + 'px' : ''
+		return 'width:' + width + 'px' + maxHeightStyle
+	})
+
+	function onEnter() {
+		entered.value = true
+	}
+
+	function finishClose() {
+		if (props.visible) return
+		rendered.value = false
+		displayConfirmLoading.value = false
+		emit('closed')
+	}
+
+	function confirm() {
+		if (props.visible && entered.value && !props.confirmLoading) emit('confirm')
+	}
+
+	function cancel() {
+		if (!props.visible || !entered.value || props.confirmLoading) return
+		emit('update:visible', false)
+		emit('cancel')
+	}
+
+	function onOverlay() {
+		if (props.closeOnOverlay) cancel()
+	}
+
+	// #ifdef MP-WEIXIN
+	// 由模板编译出的 catchtouchmove 阻止手势继续传到宿主页。
+	function onPanelTouchMove() {}
+	// #endif
+
+	useBackManager(() => rendered.value, () =>
+		!props.visible || !entered.value || props.confirmLoading ? 'block' : props.backBehavior,
+	cancel, 1001)
+
+	// 关闭与清除 loading 可能在同一次更新里发生，退出期间保留按钮最后的可见状态。
+	watch(() => props.confirmLoading, (loading: boolean) => {
+		if (props.visible) displayConfirmLoading.value = loading
+	})
+
+	watch(() => props.visible, (visible: boolean) => {
+		entered.value = false
+		if (visible) {
+			displayConfirmLoading.value = props.confirmLoading
+			if (!rendered.value) layer.value = nextModalLayer()
+			rendered.value = true
+		}
+	}, { immediate: true })
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
+
+	.mio-modal-layer {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.mio-modal-panel {
+		position: relative;
+		z-index: 1000;
+		min-height: 0;
+		flex-shrink: 1;
+	}
+
+	.mio-modal-content {
+		min-height: 0;
+		flex-shrink: 1;
+		padding: var(--mio-gap-xl);
+	}
+
+	.mio-modal-heading { flex-shrink: 0; }
+	.mio-modal-title {
+		text-align: left;
+		font-weight: 600;
+		font-size: var(--mio-text-lg);
+		line-height: var(--mio-leading-lg);
+		color: var(--mio-emphasis-color);
+	}
+
+	.mio-modal-body {
+		min-height: 0;
+		flex-shrink: 1;
+	}
+
+	.mio-modal-body-after-title { margin-top: var(--mio-gap-lg); }
+
+	.mio-modal-text {
+		text-align: left;
+		font-size: var(--mio-text-base);
+		line-height: var(--mio-leading-base);
+		color: var(--mio-secondary-color);
+	}
+
+	.mio-modal-footer { flex-shrink: 0; margin-top: var(--mio-gap-lg); }
+	.mio-modal-actions-horizontal { width: 100%; flex-direction: row; }
+	.mio-modal-actions-vertical { flex-direction: column; }
+	.mio-modal-action-equal { flex-grow: 1; flex-basis: 0; min-width: 0; }
+	.mio-modal-action-full { width: 100%; }
+	.mio-modal-action-beside { margin-left: var(--mio-gap-sm); }
+	.mio-modal-action-below { margin-top: var(--mio-gap-sm); }
+</style>

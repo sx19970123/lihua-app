@@ -1,0 +1,125 @@
+<template>
+	<view ref="boxEl" class="mio-resize-transition" :class="animCls" :style="carrierStyle">
+		<view ref="contentEl" class="mio-resize-transition-content">
+			<view class="mio-resize-transition-body" :class="props.rootClass" :style="resolvedRootStyle">
+				<slot />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+
+	// 高度过渡：包住一段内容，内容高度变化时外层盒子的高度平滑跟过去，带它的卡片随之伸缩。
+	// 供其他组件内部使用，也可直接放进页面；内容按自然高度排布（不靠 flex 填满父级剩余高度），伸出内容盒的浮层会被裁切。
+	// 孤立的一次高度变化走补间，时长按落差定（24×√落差，钳在 140~360ms，见 resize-transition-motion.ts）；
+	// 内容自己在动高度时逐次直接落位。
+	// 变化检测：插槽内容经本组件更新时自动重量；App/Web 另监视内容层尺寸；
+	// 会自己动高度的组件（如 mio-tree）经注入把每一刻的高度变化量报给本组件，盒子同一拍加上去，不等量测。
+	// 小程序没有尺寸监听：插槽由父层更新时，用 refresh-key 或 refresh 主动重量。
+	// 平台分叉（第 3 级，因小程序端元素引用无 .style、没有尺寸监听，App 端 CSS 高度过渡不生效）：
+	// 写层 App/Web 走 setProperty 直驱，小程序走 :style 载体；高度补间 App 由 JS 逐帧驱动，Web/小程序交给 CSS 过渡。
+	// 文件分工：resize-transition-context 共享状态；resize-transition-platform 与 platform/ 写层、补间方式与尺寸监听；
+	// resize-transition-observe 变化检测与量测；resize-transition-motion 高度补间。
+
+	// #ifdef MP-WEIXIN
+	import { createPlatform } from './core/platform/mp'
+	// #endif
+	// #ifndef MP-WEIXIN
+	import { createPlatform } from './core/platform/app'
+	// #endif
+	import { createResizeTransitionContext } from './resize-transition-context'
+	import { RESIZE_TRANSITION_NOTIFY } from './types'
+	import type { MioResizeTransitionExpose, ResizeTransitionNotify } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		// 包裹插槽的自然高度内容容器。
+		rootClass?: string
+		// 内容容器的内联样式，内距和描边计入高度。
+		rootStyle?: StyleValue
+		// 由 JS 驱动高度，让外层可以在同一帧跟随。
+		syncFrames?: boolean
+		// 外部内容状态变化时触发重量，供没有尺寸监听的平台使用。
+		refreshKey?: string | number | boolean
+	}>()
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	const emit = defineEmits<{
+		// 内容高度有了新目标（px）与这次变化的过渡时长（ms，直接落位为 0）
+		(e : 'resize', height : number, duration : number) : void
+		// 同步帧模式每次高度写入后的变化量，单位 px。
+		(e : 'resize-frame', delta : number) : void
+	}>()
+
+	// 共享状态与各职责模块：模块之间只经 ctx 互调
+	// #ifdef MP-WEIXIN
+	const notifyParent = inject<ResizeTransitionNotify | null>(RESIZE_TRANSITION_NOTIFY, null)
+	const ctx = createResizeTransitionContext((event : 'resize' | 'resize-frame', heightOrDelta : number, duration = 0) => {
+		if (event === 'resize-frame') {
+			notifyParent?.(heightOrDelta, 0)
+			emit('resize-frame', heightOrDelta)
+		} else {
+			emit('resize', heightOrDelta, duration)
+		}
+	}, () => props.syncFrames === true, createPlatform)
+	// #endif
+	// #ifndef MP-WEIXIN
+	const ctx = createResizeTransitionContext(emit, () => props.syncFrames === true, createPlatform)
+	// #endif
+
+	// 模板绑定：只别名模板要用的
+	const { boxEl, contentEl } = ctx
+	const { carrierStyle } = ctx.platform
+
+	// CSS 过渡类在首次落值之后才挂，逐次直接落位期间摘掉
+	const animCls = computed<string>(() => ctx.ready.value && !ctx.direct.value && !ctx.syncFrames() ? ctx.platform.boxCls : '')
+
+	// 内容自己动高度时经注入收到每一刻的变化量，盒子同一拍加上去
+	provide(RESIZE_TRANSITION_NOTIFY, ctx.observe.notify)
+
+	onMounted(() => {
+		ctx.observe.start()
+	})
+
+	// 插槽内容经本组件更新后重量
+	onUpdated(() => {
+		ctx.observe.refresh()
+	})
+
+	watch(() => props.refreshKey, () => ctx.observe.refresh(), { flush: 'post' })
+
+	onUnmounted(() => {
+		ctx.observe.stop()
+		ctx.motion.cancel()
+	})
+
+	// 内容变化不经本组件更新时主动重量
+	defineExpose<MioResizeTransitionExpose>({ refresh : ctx.observe.refresh })
+</script>
+
+<style lang="scss">
+	/* 外层盒子：高度由 JS 下发，溢出裁切；内容层比它高时只露出顶部一段 */
+	.mio-resize-transition {
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	/* Web/小程序的高度过渡开关：挂上时带时长的写入才播过渡；时长每次由 JS 写在内联样式上。
+	   曲线同 resize-transition-motion.ts 的补间，成对改 */
+	.mio-resize-transition-anim {
+		transition-property: height;
+		transition-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+	}
+
+	/* 内容层：恒取自然高度，不随外层盒子压缩 */
+	.mio-resize-transition-content,
+	.mio-resize-transition-body {
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+</style>

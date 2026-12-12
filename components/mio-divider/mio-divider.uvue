@@ -1,0 +1,169 @@
+<template>
+	<view class="mio-divider" :class="[directionClass, marginClass, rootClass]" :style="resolvedRootStyle">
+		<template v-if="!vertical && slots.default">
+			<view :class="[lineClasses, position === 'left' ? 'mio-divider-short' : '']" :style="lineColorStyle" />
+			<view class="mio-divider-content">
+				<slot />
+			</view>
+			<view :class="[lineClasses, position === 'right' ? 'mio-divider-short' : '']" :style="lineColorStyle" />
+		</template>
+		<view v-else :class="lineClasses" :style="lineColorStyle" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		// 应用到横线或竖线的外层容器。
+		rootClass?: string
+		// 应用到外层容器，其中 border-color 同时设置内部线段颜色。
+		rootStyle?: StyleValue
+		// 线型，默认实线。
+		type?: 'solid' | 'dashed' | 'dotted'
+		// 将线宽缩至一半。
+		hairline?: boolean
+		// 横线插槽的位置。
+		position?: 'left' | 'center' | 'right'
+		// 显示竖线，忽略内容插槽。
+		vertical?: boolean
+		// 取消分割线两侧的默认留白。
+		noMargin?: boolean
+	}>(), {
+		rootStyle: '',
+		type: 'solid',
+		hairline: true,
+		position: 'center'
+	})
+
+	const slots = useSlots()
+	const directionClass = computed(() => props.vertical ? 'mio-divider-vertical' : 'mio-divider-horizontal')
+	const marginClass = computed(() => {
+		if (props.noMargin) return ''
+		return props.vertical ? 'mio-divider-margin-x' : 'mio-divider-margin-y'
+	})
+	const lineClasses = computed(() => {
+		const axis = props.vertical ? 'vertical' : 'horizontal'
+		const shape = props.type === 'solid' ? 'solid' : 'pattern'
+		return [
+			'mio-divider-line-' + axis,
+			'mio-divider-' + shape,
+			props.type === 'solid' ? '' : 'mio-divider-' + props.type + '-' + axis,
+			props.hairline ? 'mio-divider-hairline-' + axis : ''
+		]
+	})
+
+	// 每层先统一线色键名，让字符串和对象混排时也按最后一次声明生效。
+	function mergeDividerStyle(style: StyleValue, output: Record<string, string | number>) {
+		if (Array.isArray(style)) {
+			for (const entry of style) mergeDividerStyle(entry, output)
+			return
+		}
+		const normalized = normalizeStyleObject(style)
+		for (const key of Object.keys(normalized)) {
+			output[key === 'border-color' ? 'borderColor' : key] = normalized[key]
+		}
+	}
+
+	const resolvedRootStyle = computed(() => {
+		const style: Record<string, string | number> = {}
+		mergeDividerStyle(props.rootStyle, style)
+		return style
+	})
+
+	// 实线使用背景色绘制，虚线和点线使用边框色绘制。
+	const lineColorStyle = computed(() => {
+		const color = resolvedRootStyle.value.borderColor
+		if (color == null) return {}
+		return props.type === 'solid' ? { backgroundColor: color } : { borderColor: color }
+	})
+</script>
+
+<style lang="scss" scoped>
+	.mio-divider {
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.mio-divider-horizontal {
+		align-self: stretch;
+	}
+
+	.mio-divider-vertical {
+		height: var(--mio-text-base);
+	}
+
+	.mio-divider-margin-y {
+		margin-top: var(--mio-gap-lg);
+		margin-bottom: var(--mio-gap-lg);
+	}
+
+	.mio-divider-margin-x {
+		margin-left: var(--mio-gap-sm);
+		margin-right: var(--mio-gap-sm);
+	}
+
+	.mio-divider-line-horizontal {
+		flex: 1;
+		height: 1px;
+	}
+
+	.mio-divider-line-vertical {
+		align-self: stretch;
+		width: 1px;
+	}
+
+	.mio-divider-short {
+		flex: none;
+		width: 10%;
+	}
+
+	.mio-divider-solid {
+		background-color: var(--mio-row-divider-color);
+	}
+
+	.mio-divider-pattern {
+		box-sizing: border-box;
+		border-color: var(--mio-row-divider-color);
+	}
+
+	.mio-divider-dashed-horizontal {
+		border-top-width: 1px;
+		border-top-style: dashed;
+	}
+
+	.mio-divider-dotted-horizontal {
+		border-top-width: 1px;
+		border-top-style: dotted;
+	}
+
+	.mio-divider-dashed-vertical {
+		border-left-width: 1px;
+		border-left-style: dashed;
+	}
+
+	.mio-divider-dotted-vertical {
+		border-left-width: 1px;
+		border-left-style: dotted;
+	}
+
+	.mio-divider-hairline-horizontal {
+		transform: scaleY(0.5);
+	}
+
+	.mio-divider-hairline-vertical {
+		transform: scaleX(0.5);
+	}
+
+	.mio-divider-content {
+		flex-shrink: 1;
+		margin-left: var(--mio-gap-lg);
+		margin-right: var(--mio-gap-lg);
+		color: var(--mio-tertiary-color);
+		font-size: var(--mio-text-sm);
+	}
+</style>

@@ -2,32 +2,32 @@
 	<view class="page-padding demo-page">
 		<demo-header title="开关 Switch" desc="轻点切换，左右拖动预览，松手吸附" badge="表单" />
 		<view class="demo-section">
-			<app-space direction="vertical" align="stretch" gap="lg">
-				<app-space-item v-if="canUseNative">
-					<app-card title="同一设置 · 两种开关">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item v-if="canUseNative">
+					<mio-card title="同一设置 · 两种开关">
 						<view class="switch-demo-pair">
 							<view class="switch-demo-sample">
 								<text class="demo-prop-label">UIKit</text>
 								<view class="switch-demo-preview">
-									<app-switch v-model="comparison" use-native
+									<mio-switch v-model="comparison" use-native
 										:root-style="{ width: narrowHost ? '64px' : '80px' }" />
 								</view>
 							</view>
 							<view class="switch-demo-sample">
 								<text class="demo-prop-label">普通</text>
-								<view class="switch-demo-preview"><app-switch v-model="comparison" /></view>
+								<view class="switch-demo-preview"><mio-switch v-model="comparison" /></view>
 							</view>
 						</view>
 						<view class="demo-controls">
-							<app-checkbox v-model:checked="narrowHost" label="使用 64 px 宿主（默认 80 px）" />
+							<mio-checkbox v-model:checked="narrowHost" label="使用 64 px 宿主（默认 80 px）" />
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="外观与交互">
-						<view class="demo-stage app-glass-overflow">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="外观与交互">
+						<view class="demo-stage mio-overflow-visible">
 							<view class="switch-demo-preview">
-								<app-switch v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
+								<mio-switch v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
 									:use-native="useNative" :loading="loading" :disabled="disabled" :readonly="readonly"
 									:thumb-color="coloredThumb ? 'purple' : undefined"
 									:checked-text="labels ? '已开启通知' : ''" :unchecked-text="labels ? '关' : ''"
@@ -40,81 +40,73 @@
 						<view class="demo-controls">
 							<view class="demo-prop-group-first">
 								<text class="demo-prop-label">尺寸</text>
-								<app-radio-group v-model="size" direction="horizontal">
-									<app-radio value="small" label="小" />
-									<app-radio value="default" label="标准" />
-									<app-radio value="large" label="大" />
-								</app-radio-group>
+								<mio-radio-group v-model="size" direction="horizontal">
+									<mio-radio value="small" label="小" />
+									<mio-radio value="default" label="标准" />
+									<mio-radio value="large" label="大" />
+								</mio-radio-group>
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">外观</text>
-								<app-space wrap gap="md">
-									<app-space-item v-if="canUseNative"><app-checkbox v-model:checked="useNative" label="系统开关（use-native）" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="coloredThumb" label="自定义滑钮颜色（thumb-color）" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="circle" label="圆形滑钮" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="labels" label="轨道文字" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="icons" label="轨道图标" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="colors" label="自定义两端颜色" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item v-if="canUseNative"><mio-checkbox v-model:checked="useNative" label="系统开关（use-native）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="coloredThumb" label="自定义滑钮颜色（thumb-color）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="circle" label="圆形滑钮" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="labels" label="轨道文字" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="icons" label="轨道图标" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="colors" label="自定义两端颜色" /></mio-space-item>
+								</mio-space>
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">状态与交互</text>
-								<app-space wrap gap="md">
-									<app-space-item><app-checkbox v-model:checked="enabled" label="从外部切换开关" /></app-space-item>
-									<app-space-item><app-button size="small" text="测试轻震" @click="testHaptic" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="loading" label="加载中" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="disabled" label="禁用" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="readonly" label="只读" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item><mio-checkbox v-model:checked="enabled" label="从外部切换开关" /></mio-space-item>
+									<mio-space-item><mio-button size="small" text="测试轻震" @click="testHaptic" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="loading" label="加载中" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="disabled" label="禁用" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="readonly" label="只读" /></mio-space-item>
+								</mio-space>
 								<text v-if="hapticResult" class="demo-status-text">{{ hapticResult }}</text>
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">自定义样式</text>
-								<app-space wrap gap="md">
-									<app-space-item><app-checkbox v-model:checked="customClass" label="轨道描边（root-class）" /></app-space-item>
-									<app-space-item><app-checkbox v-model:checked="customStyle" label="轨道透明度（root-style）" /></app-space-item>
-								</app-space>
+								<mio-space wrap gap="md">
+									<mio-space-item><mio-checkbox v-model:checked="customClass" label="轨道描边（root-class）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="customStyle" label="轨道透明度（root-style）" /></mio-space-item>
+								</mio-space>
 							</view>
 						</view>
-					</app-card>
-				</app-space-item>
-				<app-space-item>
-					<app-card title="异步确认与轨道插槽">
-						<view class="demo-stage app-glass-overflow">
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="异步确认与轨道插槽">
+						<view class="demo-stage mio-overflow-visible">
 							<view class="switch-demo-preview">
-								<app-switch v-model="mode" checked-value="push" unchecked-value="mute"
+								<mio-switch v-model="mode" checked-value="push" unchecked-value="mute"
 									:use-native="useNative" :before-change="confirmChange">
 									<template #track-content="{ checked, color }">
-										<text class="app-t-base" :style="{ color }">{{ checked ? '允许推送' : '静音' }}</text>
+										<text class="mio-t-base" :style="{ color }">{{ checked ? '允许推送' : '静音' }}</text>
 									</template>
-								</app-switch>
+								</mio-switch>
 							</view>
 						</view>
 						<view class="demo-status-bar"><text class="demo-status-text">已提交的值：{{ mode }}</text></view>
 						<view class="demo-controls">
-							<app-checkbox v-model:checked="rejectChange" label="模拟请求失败" />
+							<mio-checkbox v-model:checked="rejectChange" label="模拟请求失败" />
 						</view>
-					</app-card>
-				</app-space-item>
-			</app-space>
+					</mio-card>
+				</mio-space-item>
+			</mio-space>
 		</view>
 	</view>
 </template>
 <script setup lang="ts">
 import { ref } from 'vue'
-import AppSwitch from '@/components/app-switch/index.uvue'
-import AppButton from '@/components/app-button/index.uvue'
-import { haptic } from '@/utils/haptic'
-import type { SwitchSize } from '@/components/app-switch/types'
-import AppCard from '@/components/app-card/app-card.uvue'
-import AppRadio from '@/components/app-radio/index.uvue'
-import AppRadioGroup from '@/components/app-radio-group/index.uvue'
-import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-import AppSpace from '@/components/app-space/index.uvue'
-import AppSpaceItem from '@/components/app-space-item/index.uvue'
+import { haptic } from '@/utils/mio/haptic'
+import type { SwitchSize } from '@/components/mio-switch/types'
 import DemoHeader from './demo-header.uvue'
 
-import { isIOSAtLeast } from '@/utils/components/platform'
+import { isIOSAtLeast } from '@/utils/mio/components/platform'
 
 const canUseNative = isIOSAtLeast(26)
 const comparison = ref(false)
@@ -146,12 +138,12 @@ function confirmChange(): Promise<boolean> {
 </script>
 <style lang="scss" scoped>
 @import './demo-common.scss';
-@import '@/styles/glass-overflow.scss';
-@import '@/styles/typography.scss';
+@import '@/styles/mio/overflow-visible.scss';
+@import '@/styles/mio/typography.scss';
 .switch-demo-pair { flex-direction: row; overflow: visible; }
 .switch-demo-sample { flex: 1; align-items: center; overflow: visible; }
 .switch-demo-preview { align-self: center; min-height: 44px; justify-content: center; overflow: visible; }
 </style>
 <style lang="scss">
-.switch-demo-outline { border: 2px solid var(--std-primary); }
+.switch-demo-outline { border: 2px solid var(--mio-primary); }
 </style>

@@ -1,0 +1,172 @@
+<template>
+	<!-- @mio:standard -->
+	<!-- #ifdef APP-IOS -->
+	<native-wheel v-if="nativeActive" :key="generation" :generation="generation" :options="optionsForWheel"
+		:index="selected" :placement="placement" :metrics="metrics" :rows="rows" :selected-color="selectedColor"
+		:root-class="props.rootClass" :root-style="props.rootStyle"
+		@select="onSelect" @unavailable="onNativeUnavailable" />
+	<!-- #endif -->
+	<!-- @mio:end -->
+	<!-- #ifdef MP-WEIXIN -->
+	<!-- 用列表键让微信在外部定位时真正替换组件，旧事件仍携带旧编号。 -->
+	<builtin-wheel v-for="instance in wxEngines" :key="instance.id" :generation="instance.id" :options="optionsForWheel"
+	<!-- #endif -->
+	<!-- #ifndef MP-WEIXIN -->
+	<builtin-wheel v-if="!nativeActive" :key="generation" :generation="generation" :options="optionsForWheel"
+	<!-- #endif -->
+		:index="selected" :placement="placement" :metrics="metrics" :rows="rows"
+		:selected-color="selectedColor" :haptics="haptics"
+		:indicator-capsule="indicatorCapsule" :root-class="props.rootClass" :root-style="props.rootStyle" @select="onSelect" />
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import BuiltinWheel from './parts/builtin-wheel.uvue'
+	// @mio:standard
+	// #ifdef APP-IOS
+	import { hasNativeWheel } from '@/uni_modules/mio-native-wheel'
+	import NativeWheel from './parts/native-wheel.uvue'
+	// #endif
+	// @mio:end
+	import { findValueIndex, selectableIndex, validWheelOptions } from '../shared/mio/wheel/selection'
+	import { stableList } from './core/stable-list'
+	import { wheelMetrics, wheelRows } from '../shared/mio/wheel/size'
+	import type { WheelOption, WheelSize, WheelValue } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		/** 应用到滚轮的宿主容器。行高和可见行数由专用属性设置。 */
+		rootClass?: string
+		rootStyle?: StyleValue
+		/** 选中值。被移除时回填首个可选项，空列表期间保留原值。 */
+		modelValue?: WheelValue
+		/** 按滚动顺序排列的选项。 */
+		options: WheelOption[]
+		// @mio:standard
+		/** 默认使用 picker-view。开启后 iOS 使用 UIPickerView，不可用时回退到普通滚轮。 */
+		useNative?: boolean
+		// @mio:end
+		/** 行高，单位为 px，优先于尺寸档。 */
+		itemSize?: number
+		/** 竖向可见行数。 */
+		visibleCount?: number
+		/** 竖向尺寸档。省略时沿用默认行高。 */
+		size?: WheelSize
+		/** 可用行的文字颜色，推荐使用三位或六位 HEX。 */
+		selectedColor?: string
+		/** 控制内置滚轮的轻触感。 */
+		haptics?: boolean
+		/** 普通滚轮选中条使用胶囊圆角，关闭后使用标准中圆角。 */
+		indicatorCapsule?: boolean
+	}>(), { visibleCount: 5, haptics: true, indicatorCapsule: true })
+
+	const emit = defineEmits<{
+		/** 提交可选项的值。 */
+		(e: 'update:modelValue', value: WheelValue): void
+	}>()
+
+	const metrics = computed(() => wheelMetrics(props.size, props.itemSize))
+	const rows = computed(() => wheelRows(props.visibleCount))
+	const selected = ref(0)
+	const generation = ref(0)
+	const placement = ref(0)
+	// @mio:standard
+	// #ifdef APP-IOS
+	const nativeFailed = ref(false)
+	const nativeActive = computed(() => {
+		if (!props.useNative || nativeFailed.value) return false
+		try { return hasNativeWheel() } catch { return false }
+	})
+	/** 仅回退当前挂载实例。 */
+	function onNativeUnavailable(source: number) {
+		if (source === generation.value) nativeFailed.value = true
+	}
+	watch(() => props.useNative, () => { nativeFailed.value = false })
+	// 只替换滚轮，保留已选行。切换前的延迟回调不能再提交选项。
+	watch(nativeActive, () => { generation.value++ }, { flush: 'sync' })
+	// #endif
+	// #ifndef APP-IOS
+	const nativeActive = computed(() => false)
+	// #endif
+	// @mio:end
+	// @mio:lite const nativeActive = computed(() => false)
+	// #ifdef MP-WEIXIN
+	const wxEngines = computed(() => [{ id: generation.value }])
+	// #endif
+	const optionsForWheel = computed(() => validWheelOptions(props.options))
+	const optionValues = stableList(() => optionsForWheel.value.map(item => item.value))
+	const optionDisabled = stableList(() => optionsForWheel.value.map(item => item.disabled === true))
+	let syncedValues = optionValues.value
+	let syncedDisabled = optionDisabled.value
+	let syncedModelValue = props.modelValue
+	let lastEmitted: WheelValue | undefined
+	let emission = 0
+
+	/** 同一轮只发送一次。若受控父级未接受本次选择，在更新后还原到父值。 */
+	function updateValue(value: WheelValue) {
+		if (value === props.modelValue || value === lastEmitted) return
+		const turn = ++emission
+		lastEmitted = value
+		emit('update:modelValue', value)
+		nextTick(() => {
+			if (turn !== emission || props.modelValue === value) return
+			lastEmitted = undefined
+			if (props.modelValue === undefined || !Object.is(syncedModelValue, props.modelValue)) return
+			const options = optionsForWheel.value
+			const target = selectableIndex(options, findValueIndex(options, props.modelValue))
+			if (target === selected.value) return
+			selected.value = target
+			placement.value++
+		})
+	}
+
+	/** 空列表与全部禁用时不改动绑定值。 */
+	function correctSelection() {
+		const item = optionsForWheel.value[selected.value]
+		if (props.modelValue !== undefined && item != null && !item.disabled) updateValue(item.value)
+	}
+
+	/** 应用外部值。选项位置或可用性变化时，让旧引擎的回调失效。 */
+	function synchronize() {
+		const structureChanged = syncedValues !== optionValues.value || syncedDisabled !== optionDisabled.value
+		if (!structureChanged && Object.is(syncedModelValue, props.modelValue)) return
+		syncedValues = optionValues.value
+		syncedDisabled = optionDisabled.value
+		syncedModelValue = props.modelValue
+		emission++
+		const acknowledged = props.modelValue === lastEmitted && lastEmitted != null
+		lastEmitted = undefined
+		const found = findValueIndex(optionsForWheel.value, props.modelValue)
+		const target = selectableIndex(optionsForWheel.value, found)
+		if (structureChanged || !acknowledged || target !== selected.value) generation.value++
+		selected.value = target
+		correctSelection()
+	}
+
+	/** 由当前引擎提交一行；停在禁用行时只在存在可选项的情况下改道。 */
+	function onSelect(source: number, index: number) {
+		if (source !== generation.value) return
+		// 原地改数据会先让计算值失效，监听器稍后才重建滚轮。
+		if (optionValues.value !== syncedValues || optionDisabled.value !== syncedDisabled || !Object.is(props.modelValue, syncedModelValue)) return
+		if (!Number.isInteger(index) || optionsForWheel.value[index] == null) return
+		const previous = selected.value
+		const target = selectableIndex(optionsForWheel.value, index)
+		selected.value = target
+		if (target !== index) placement.value++
+		const item = optionsForWheel.value[target]
+		if (!item.disabled && target !== previous) updateValue(item.value)
+	}
+
+	watch([() => props.modelValue, optionValues, optionDisabled], synchronize)
+	// #ifdef APP-ANDROID || APP-IOS
+	// 普通滚轮按新尺寸和当前选中行重新定位。
+	watch([() => metrics.value.rowHeight, rows], () => {
+		if (!nativeActive.value) generation.value++
+	})
+	// #endif
+	// 首次渲染直接定位；初始禁用值在挂载后纠正，父组件可正常接收事件。
+	selected.value = selectableIndex(optionsForWheel.value, findValueIndex(optionsForWheel.value, props.modelValue))
+	onMounted(correctSelection)
+	onBeforeUnmount(() => { emission++ })
+</script>

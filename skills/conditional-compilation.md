@@ -25,4 +25,4 @@ description: lihua-app（uni-app x）条件编译铁律：业务页面禁止 #if
 | POW | webview vs UTS 插件通道 | pow/ 域内部（页面只调统一 API） |
 | 检查更新 | apk 安装 / iOS 外链 | helpers/app-update（工具类） |
 | 返回退出 | Android onLastPageBackPress | App.uvue（属例外 2，全局生命周期） |
-| 触感 | vibrate 参数差异 | utils/haptic |
+| 触感 | vibrate 参数差异 | utils/mio/haptic |

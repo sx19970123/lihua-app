@@ -1,0 +1,17 @@
+{
+	"id": "mio-native-wheel",
+	"displayName": "Mio UI 系统滚轮",
+	"version": "1.0.0",
+	"description": "系统原生滚轮：iOS 把 UIPickerView 挂到元素的原生视图里（可含多列），行文案、行高、字号与文字颜色由调用方下发，渐隐交给系统；供滚轮选择器组件调用",
+	"keywords": [
+		"wheel",
+		"picker",
+		"picker-view"
+	],
+	"engines": {
+		"HBuilderX": "^5.11"
+	},
+	"uni_modules": {
+		"dependencies": []
+	}
+}

@@ -1,0 +1,33 @@
+/**
+ * 行文字颜色（#RRGGBB）：text=各行，disabled=禁用行。系统滚轮各行同色，选中条里的放大由系统处理
+ */
+export type WheelColors = { text : string, disabled : string }
+
+/**
+ * 当前平台是否有系统原生滚轮；false 时组件走官方 picker-view
+ */
+export type HasNativeWheel = () => boolean
+
+/**
+ * 给元素挂系统滚轮（替换已有）。labels 为各列文案首尾相接，icons 为各行行首图标在内置图标库中的字形
+ * （与 labels 一一对应，空串表示没有图标），counts 为各列行数，
+ * disabled 为禁用行在 labels 中的下标，selected 为各列当前行下标（缺省补 0）；
+ * rowHeight 和 fontSize 单位为逻辑 px，选中条使用系统样式。
+ * 元素未就绪时返回 false
+ */
+export type AttachWheel = (elementId : string, labels : string[], icons : string[], counts : number[], disabled : number[], selected : number[], rowHeight : number, fontSize : number, colors : WheelColors, onChange : (column : number, index : number) => void) => boolean
+
+/**
+ * 整体更新已挂滚轮的行、行高、字号、文字颜色，并停回 selected 指定的行（无动画）
+ */
+export type UpdateWheel = (elementId : string, labels : string[], icons : string[], counts : number[], disabled : number[], selected : number[], rowHeight : number, fontSize : number, colors : WheelColors) => void
+
+/**
+ * 让某一列滚到指定行
+ */
+export type SelectWheel = (elementId : string, column : number, index : number, animated : boolean) => void
+
+/**
+ * 摘掉元素上的系统滚轮
+ */
+export type DetachWheel = (elementId : string) => void

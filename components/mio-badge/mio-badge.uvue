@@ -1,0 +1,87 @@
+<template>
+	<view class="mio-badge" :class="[slots.default ? 'mio-badge-anchor' : '', props.rootClass]" :style="resolvedRootStyle">
+		<slot />
+		<view v-if="slots.badge || dot || label !== ''" :class="slots.default ? 'mio-badge-attached' : ''">
+			<slot name="badge">
+				<view v-if="dot" class="mio-badge-dot" />
+				<view v-else class="mio-badge-pill">
+					<text class="mio-t-2xs mio-badge-label">{{ label }}</text>
+				</view>
+			</slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		// 两个样式属性作用于徽标外层容器，锚定模式下包含目标元素和角标。
+		rootClass?: string
+		rootStyle?: StyleValue
+		// 正数时显示数字角标。
+		value?: number
+		// 只显示红点，忽略数字。
+		dot?: boolean
+		// 超出上限时在上限后追加加号。
+		max?: number
+	}>(), {
+		value: 0,
+		dot: false,
+		max: 99
+	})
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const slots = useSlots()
+	const label = computed((): string => {
+		if (props.value <= 0 || !Number.isFinite(props.value)) return ''
+		const max = Number.isFinite(props.max) && props.max >= 0 ? Math.floor(props.max) : 99
+		return props.value > max ? max + '+' : String(props.value)
+	})
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.mio-badge {
+		position: relative;
+		align-items: flex-start;
+		overflow: visible;
+	}
+
+	.mio-badge-anchor {
+		align-self: flex-start;
+	}
+
+	.mio-badge-attached {
+		position: absolute;
+		top: -4px;
+		right: -4px;
+		pointer-events: none;
+	}
+
+	.mio-badge-dot {
+		width: 8px;
+		height: 8px;
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-danger);
+	}
+
+	.mio-badge-pill {
+		height: 18px;
+		min-width: 18px;
+		padding-left: var(--mio-gap-xs);
+		padding-right: var(--mio-gap-xs);
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-danger);
+	}
+
+	.mio-badge-label {
+		color: var(--mio-on-color);
+	}
+</style>

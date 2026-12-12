@@ -1,0 +1,132 @@
+<template>
+	<scroll-view ref="scrollElement" class="mio-refresh-scroll" :class="props.rootClass" :style="resolvedRootStyle"
+		direction="vertical" :bounces="bounces"
+		:refresher-enabled="loadState !== 'loading'" refresher-default-style="none"
+		:refresher-threshold="threshold" :refresher-triggered="refreshing"
+		:lower-threshold="bottomThreshold" @refresherpulling="onPulling"
+		@refresherrefresh="onRefresh" @refresherrestore="resetPull" @refresherabort="resetPull"
+		@scroll="onScroll" @scrolltolower="onReachBottom">
+		<view ref="contentElement">
+			<slot />
+			<view v-if="canLoad">
+				<slot name="load-more" :status="footerStatus" :loadMore="loadNext" :retry="retry">
+					<mio-load-more :status="footerStatus" @load-more="loadNext" @retry="retry" />
+				</slot>
+			</view>
+			<view v-if="safeAreaBottom" class="mio-refresh-scroll-safe-bottom" />
+		</view>
+		<view slot="refresher" class="mio-refresh-scroll-header" :style="{ height: headerHeight + 'px' }">
+			<slot v-if="phase === 'result'" name="result" :status="result">
+				<text class="mio-refresh-scroll-text">{{ result === 'success' ? '刷新完成' : '刷新失败' }}</text>
+			</slot>
+			<slot v-else-if="phase === 'loading'" name="loading">
+				<view class="mio-refresh-scroll-feedback">
+					<mio-loading :size="16" />
+					<text class="mio-refresh-scroll-text mio-refresh-scroll-text-gap">正在刷新</text>
+				</view>
+			</slot>
+			<slot v-else-if="phase === 'ready'" name="ready" :distance="distance" :progress="progress">
+				<text class="mio-refresh-scroll-arrow">↑</text>
+				<text class="mio-refresh-scroll-text">松开刷新</text>
+			</slot>
+			<slot v-else name="pulling" :distance="distance" :progress="progress">
+				<text class="mio-refresh-scroll-arrow" :style="{ transform: 'rotate(' + progress * 180 + 'deg)' }">↓</text>
+				<text class="mio-refresh-scroll-text">下拉刷新</text>
+			</slot>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { createRefreshBottom } from './core/refresh-scroll-bottom'
+	import { createRefreshRequest } from './core/refresh-scroll-request'
+	import type { MioRefreshScrollProps, MioRefreshFooterSlot, MioRefreshPullSlot, MioRefreshResult } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<MioRefreshScrollProps>(), {
+		hasMore: true,
+		refreshThreshold: 80,
+		refreshHeaderHeight: 56,
+		lowerThreshold: 50,
+		safeAreaBottom: false,
+		bounces: true
+	})
+
+	const emit = defineEmits<{
+		// 内容是否已经到达底部，仅在状态变化时通知。
+		(e: 'bottom-change', atBottom: boolean): void
+	}>()
+
+	defineSlots<{
+		default(): unknown
+		'load-more'(props: MioRefreshFooterSlot): unknown
+		result(props: { status: MioRefreshResult }): unknown
+		loading(): unknown
+		ready(props: MioRefreshPullSlot): unknown
+		pulling(props: MioRefreshPullSlot): unknown
+	}>()
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const threshold = computed(() => Number.isFinite(props.refreshThreshold) ? Math.max(1, props.refreshThreshold) : 80)
+	const headerHeight = computed(() => Number.isFinite(props.refreshHeaderHeight) ? Math.max(1, props.refreshHeaderHeight) : 56)
+	const bottomThreshold = computed(() => Number.isFinite(props.lowerThreshold) ? Math.max(0, props.lowerThreshold) : 50)
+
+	const { scrollElement, contentElement, atBottom, measureBottom, onScroll, invalidateBottom, observeBottom, disposeBottom } = createRefreshBottom()
+	const {
+		phase, result, loadState, distance, refreshing, progress, canLoad, footerStatus,
+		resetPull, resetLoad, resetSource, disposeRequest, onPulling, onRefresh, loadNext, retry, onReachBottom
+	} = createRefreshRequest(props, () => threshold.value, measureBottom)
+
+	watch(atBottom, (value: boolean) => emit('bottom-change', value), { flush: 'sync' })
+	watch(() => props.sourceKey, () => {
+		invalidateBottom()
+		resetSource()
+	}, { flush: 'sync' })
+	watch(canLoad, (enabled: boolean) => {
+		if (!enabled) resetLoad()
+	}, { flush: 'sync' })
+	watch([() => props.sourceKey, canLoad, () => props.hasMore, () => props.safeAreaBottom,
+		() => props.rootClass, resolvedRootStyle], measureBottom, { flush: 'post' })
+
+	onMounted(observeBottom)
+	onUnmounted(() => {
+		disposeRequest()
+		disposeBottom()
+	})
+</script>
+
+<style lang="scss" scoped>
+	.mio-refresh-scroll {
+		flex: 1;
+	}
+
+	.mio-refresh-scroll-header,
+	.mio-refresh-scroll-feedback {
+		width: 100%;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.mio-refresh-scroll-safe-bottom {
+		height: var(--uni-safe-area-inset-bottom, 0px);
+	}
+
+	.mio-refresh-scroll-text,
+	.mio-refresh-scroll-arrow {
+		color: var(--mio-secondary-color);
+		font-size: var(--mio-text-sm);
+		line-height: var(--mio-leading-sm);
+	}
+
+	.mio-refresh-scroll-arrow {
+		margin-right: var(--mio-gap-xs);
+	}
+
+	.mio-refresh-scroll-text-gap {
+		margin-left: var(--mio-gap-xs);
+	}
+
+</style>

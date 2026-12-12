@@ -13,20 +13,20 @@
 				</view>
 
 				<view class="auth-field">
-					<app-input shape="round" placeholder="用户名" v-model="loginData.username" clearable>
+					<mio-input shape="round" placeholder="用户名" v-model="loginData.username" clearable>
 						<template #prepend>
-							<app-icon class="auth-icon" name="person" />
+							<mio-icon class="auth-icon" name="person" />
 						</template>
-					</app-input>
+					</mio-input>
 				</view>
 
 				<view class="auth-field">
-					<app-input shape="round" placeholder="密码" password v-model="loginData.password" clearable>
-					</app-input>
+					<mio-input shape="round" placeholder="密码" password v-model="loginData.password" clearable>
+					</mio-input>
 				</view>
 
 				<view class="remember-row">
-					<app-checkbox v-model:checked="enableRememberMe" label="记住账号" />
+					<mio-checkbox v-model:checked="enableRememberMe" label="记住账号" />
 				</view>
 
 				<view class="login-btn-wrap">
@@ -38,7 +38,7 @@
 			     整行为点击区（勾选/取消），仅两个链接文字 @click.stop 走跳转不参与勾选 -->
 			<view class="auth-protocol">
 				<view class="protocol-row" @click="toggleProtocol">
-					<app-checkbox v-model:checked="checkProtocol" />
+					<mio-checkbox v-model:checked="checkProtocol" />
 					<text class="protocol-text">我已阅读并同意</text>
 					<text class="text-btn" @click.stop="toUserAgreement">用户协议</text>
 					<text class="protocol-text">与</text>
@@ -48,13 +48,12 @@
 
 		</view>
 
-		<!-- 验证码：页内浮层（压暗用 app-mask），成功回传走 handleLogin -->
+		<!-- 验证码：页内浮层（压暗用 mio-mask），成功回传走 handleLogin -->
 		<Captcha ref="captchaRef" color="#b48d4d" @success="handleLogin" />
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
 import { useSettingStore } from '@/stores/setting'
 import type { LoginType } from '@/api/system/authentication/type/login-type'
 import { toast, toastRequestError } from '@/utils/toast'
@@ -63,8 +62,6 @@ import { setToken, removeToken } from '@/helpers/token'
 import { setData as setUserSetupData, clearData as clearUserSetupData, goUserSetup } from '@/helpers/user-setup'
 import { queryPostLoginCheckData } from '@/api/system/profile/profile'
 import { login } from "@/api/system/authentication/authentication"
-import AppInput from '@/components/app-input/app-input.uvue'
-import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
 import Captcha from '@/components/captcha/index.uvue'
 
 type ProtocolPendingAction = (() => void | Promise<void>) | null

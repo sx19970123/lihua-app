@@ -1,0 +1,206 @@
+// 分段器·手势：方向判定、滑块拖动、速度采样、松手选段与到位轻震
+import { findTouch, smoothDragVelocity, touchHasEnded } from '@/utils/mio/components/touch'
+import { damp } from '@/utils/mio/damping'
+import { haptic } from '@/utils/mio/haptic'
+import type { SegmentedContext } from '../segmented-context'
+
+// 拖过尽头时越界量的阻尼
+const OVER_DRAG = 0.3
+const DRAG_SLOP = 5
+const VELOCITY_DECAY_MS = 96
+const PROJECTION_MS = 85
+
+export type SegmentedGesture = {
+	onTouchStart : (e : UniTouchEvent) => void
+	onTouchMove : (e : UniTouchEvent) => void
+	onTouchEnd : (e : UniTouchEvent) => void
+	onTouchCancel : (e ?: UniTouchEvent, settle ?: boolean) => void
+}
+
+export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGesture => {
+	let startX = 0
+	let startY = 0
+	let lockPosition = 0
+	let baseOffset = 0
+	let dragging : boolean | null = null
+	let startClient = 0
+	let hitStart = 0, hitEnd = 0
+	// 跟踪滑块真实移动时的末速度，手指停住后连续衰减。
+	let velMs = 0
+	let lastOffset = 0
+	let trackT = 0
+	let originMeasurement: Promise<void> | null = null
+	let waitingForOrigin = false
+	let lastX = 0, lastY = 0
+
+	// 到位轻震：滑块最近段每变一下；松手目标不同于已震位置再补一下（fling 越段）。点选不震
+	let tickIndex = -1
+	const tick = () : void => {
+		haptic('light')
+	}
+
+	// 在可用段位中找离投影最近的一个；等距时顺着手势方向，停住时优先当前段。
+	const nearestEnabled = (position: number, direction: number): number => {
+		let best = ctx.index.value
+		let nearest = Infinity
+		ctx.items.value.forEach((item, i) => {
+			if (item.disabled) return
+			const distance = Math.abs(i - position)
+			if (distance < nearest || (distance === nearest && (direction > 0 || (direction === 0 && i === ctx.index.value)))) {
+				nearest = distance
+				best = i
+			}
+		})
+		return best
+	}
+
+	// 按下不冻结动画：确认沿排列方向拖动滑块才冻结，轻点/其他方向滑动时动画照常走完
+	const onTouchStart = (e : UniTouchEvent) => {
+		if (waitingForOrigin) onTouchCancel(undefined, false)
+		if (ctx.dragTouchId != null || ctx.index.value < 0 || ctx.isDisabledAll.value || ctx.items.value.length < 2) {
+			return
+		}
+		const t = e.changedTouches.length > 0 ? e.changedTouches[0] : e.touches[0]
+		if (t == null) {
+			return
+		}
+		ctx.dragTouchId = t.identifier
+		lastX = startX = t.screenX
+		lastY = startY = t.screenY
+		dragging = null
+		velMs = 0
+		trackT = Date.now()
+		startClient = ctx.props.vertical ? t.clientY : t.clientX
+		const x0 = ctx.motion.visualOffset()
+		const length = ctx.segmentLength.value
+		hitStart = ctx.index.value
+		hitEnd = hitStart + 1
+		if (length > 0) {
+			const frame = ctx.animatedFrame.value ?? ctx.springCtl.project(x0, (ctx.items.value.length - 1) * length, length)
+			hitStart = (frame.position + (frame.edge > 0 ? frame.compression : 0)) / length
+			hitEnd = hitStart + 1 - frame.compression / length
+		}
+		tickIndex = length > 0 ? nearestEnabled(x0 / length, 0) : ctx.index.value
+		originMeasurement = ctx.layout.measure(true)
+	}
+
+	// move 和 end 共用同一换算：有些平台最后一段位移只在松手事件里送达。
+	const dragTo = (position: number, now: number) => {
+		const length = ctx.segmentLength.value
+		const maxOffset = (ctx.items.value.length - 1) * length
+		const raw = baseOffset + position - lockPosition
+		const bounded = Math.max(0, Math.min(maxOffset, raw))
+		const x = bounded + damp(raw - bounded, OVER_DRAG)
+		const previous = ctx.dragOffset.value ?? baseOffset
+		if (x === previous) return
+		ctx.dragOffset.value = x
+		const dt = now - trackT
+		if (dt > 0) {
+			velMs = smoothDragVelocity(velMs, (x - lastOffset) / dt, dt)
+			lastOffset = x
+			trackT = now
+		}
+		const near = nearestEnabled(x / length, x - previous)
+		if (near !== tickIndex) {
+			tickIndex = near
+			tick()
+		}
+	}
+
+	const trackPoint = (x: number, y: number, now: number) => {
+		const length = ctx.segmentLength.value
+		if (length <= 0 || ctx.isDisabledAll.value || dragging === false) return
+		if (dragging == null) {
+			const dx = x - startX, dy = y - startY
+			if (Math.max(Math.abs(dx), Math.abs(dy)) <= DRAG_SLOP) return
+			ctx.pressIdx.value = -1
+			const along = ctx.props.vertical ? dy : dx
+			if (Math.abs(along) <= Math.abs(ctx.props.vertical ? dx : dy)) {
+				dragging = false
+				return
+			}
+			// 用新量测的容器原点和触下时的可见边界判定，动画途中也能抓住。
+			const origin = ctx.groupStart
+			if (origin == null) return
+			dragging = startClient >= origin + hitStart * length - 4 && startClient <= origin + hitEnd * length + 4
+			if (!dragging) return
+			const cur = ctx.motion.visualOffset()
+			ctx.springCtl.cancel()
+			ctx.animatedFrame.value = null
+			ctx.dragOffset.value = cur
+			const bounded = Math.max(0, Math.min((ctx.items.value.length - 1) * length, cur))
+			baseOffset = bounded + (cur - bounded) / OVER_DRAG
+			lastOffset = cur
+			lockPosition = (ctx.props.vertical ? startY : startX) + Math.sign(along) * DRAG_SLOP
+		}
+		dragTo(ctx.props.vertical ? y : x, now)
+	}
+
+	const onTouchMove = (e : UniTouchEvent) => {
+		const id = ctx.dragTouchId
+		if (id == null || waitingForOrigin) return
+		const p = findTouch(e.changedTouches, id) ?? findTouch(e.touches, id)
+		if (p == null) return
+		lastX = p.screenX
+		lastY = p.screenY
+		trackPoint(lastX, lastY, Date.now())
+		if (dragging) e.preventDefault()
+	}
+
+	const onTouchEnd = async (e : UniTouchEvent) => {
+		const id = ctx.dragTouchId
+		if (id != null && !touchHasEnded(e, id)) return
+		ctx.pressIdx.value = -1
+		if (id == null || waitingForOrigin) return
+		if (ctx.isDisabledAll.value) { onTouchCancel(); return }
+		const p = findTouch(e.changedTouches, id)
+		const x = p?.screenX ?? lastX, y = p?.screenY ?? lastY
+		const releasedAt = Date.now()
+		trackPoint(x, y, releasedAt)
+		if (dragging) e.preventDefault()
+		// 极快的甩动可能在首个布局回调前已松手。保留末点和松手时间，只补判这次手势。
+		if (dragging == null && ctx.groupStart == null && originMeasurement != null
+			&& Math.max(Math.abs(x - startX), Math.abs(y - startY)) > DRAG_SLOP) {
+			const measurement = originMeasurement
+			waitingForOrigin = true
+			await measurement
+			if (originMeasurement !== measurement || ctx.dragTouchId !== id) return
+			waitingForOrigin = false
+			trackPoint(x, y, releasedAt)
+		}
+		originMeasurement = null
+		ctx.dragTouchId = null
+		// 未成拖动（轻点/纵向让位/没按在滑块上）：动画没停过，无需复位
+		if (dragging !== true || ctx.segmentLength.value <= 0) {
+			dragging = null
+			return
+		}
+		dragging = null
+		const cur = ctx.dragOffset.value != null ? ctx.dragOffset.value : ctx.index.value * ctx.segmentLength.value
+		const length = ctx.segmentLength.value
+		const freshness = Math.max(0, 1 - (releasedAt - trackT) / VELOCITY_DECAY_MS)
+		const vel = velMs * freshness * freshness
+		// 预测短时间惯性，在当前位置前后最多预看 0.65 段，避免快甩意外跨过多段。
+		const lead = 0.65 * Math.tanh((vel * PROJECTION_MS) / (0.65 * length))
+		const target = nearestEnabled(cur / length + lead, vel)
+		ctx.motion.commit(target, vel * 1000)
+		if (target !== tickIndex) {
+			tickIndex = target
+			tick()
+		}
+	}
+	const onTouchCancel = (e ?: UniTouchEvent, settle : boolean = true) => {
+		const id = ctx.dragTouchId
+		if (e != null && id != null && e.changedTouches.length > 0 && findTouch(e.changedTouches, id) == null) return
+		waitingForOrigin = false
+		originMeasurement = null
+		ctx.dragTouchId = null
+		ctx.pressIdx.value = -1
+		dragging = null
+		if (ctx.dragOffset.value != null) {
+			if (settle) ctx.motion.commit(ctx.index.value, 0, false)
+			else ctx.dragOffset.value = null
+		}
+	}
+	return { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel }
+}

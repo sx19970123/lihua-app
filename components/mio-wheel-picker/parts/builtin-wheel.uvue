@@ -1,0 +1,203 @@
+<template>
+	<!-- #ifdef WEB -->
+	<view class="mio-wheel-builtin" :class="props.rootClass" :style="[viewportStyle, resolvedRootStyle]"
+		@touchstart="onTouchStart" @touchend="onTouchEnd"
+		@touchmove="onTouchMove" @touchcancel="onTouchCancel" @mousedown.capture="onMouseInput" @wheel.capture="onMouseInput">
+	<!-- #endif -->
+	<!-- #ifdef APP-ANDROID -->
+	<view ref="wheelHost" class="mio-wheel-builtin" :class="props.rootClass" :style="[viewportStyle, resolvedRootStyle]"
+		@touchstart="onTouchStart" @touchend="onTouchEnd"
+		@touchmove="onTouchMove" @touchcancel="onTouchCancel">
+	<!-- #endif -->
+	<!-- #ifndef WEB || APP-ANDROID -->
+	<view class="mio-wheel-builtin" :class="props.rootClass" :style="[viewportStyle, resolvedRootStyle]"
+		@touchstart="onTouchStart" @touchend="onTouchEnd"
+		@touchmove="onTouchMove" @touchcancel="onTouchCancel">
+	<!-- #endif -->
+		<view v-if="highlight" class="mio-wheel-builtin-highlight mio-wheel-builtin-highlight-fill" :class="rounded"
+			:style="highlightStyle" />
+		<!-- 各行同色，离中央的明暗由滚轮自带的上下蒙层承担 -->
+		<!-- #ifdef MP-WEIXIN -->
+		<picker-view v-for="instance in wxInstances" :key="instance.id" class="mio-wheel-builtin-view" :style="viewportStyle" :value="commanded"
+			:immediate-change="hasDisabledOptions" :indicator-style="indicatorStyle" indicator-class="mio-wheel-builtin-lineless"
+			:mask-style="mask.whole" :mask-top-style="mask.top" :mask-bottom-style="mask.bottom" @change="onChange($event, instance.id)"
+			@pickstart="onPickStart" @pickend="onPickEnd">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		<picker-view v-if="highlight" :key="pickerKey" class="mio-wheel-builtin-view" :style="viewportStyle" :value="commanded"
+			:indicator-style="indicatorStyle" indicator-class="mio-wheel-builtin-lineless"
+			:mask-style="mask.whole" :mask-top-style="mask.top" :mask-bottom-style="mask.bottom" @change="onChange"
+			@pickstart="onPickStart" @pickend="onPickEnd">
+		<!-- #endif -->
+			<picker-view-column>
+				<!-- #ifdef MP-WEIXIN -->
+				<view v-for="(item, index) in options" :key="item.value" class="mio-wheel-builtin-item"
+					:class="returnClass" :style="itemStyle" @tap="onTap(index)">
+				<!-- #endif -->
+				<!-- #ifndef MP-WEIXIN -->
+				<view v-for="(item, index) in options" :key="item.value" class="mio-wheel-builtin-item"
+					:style="itemStyle" @tap="onTap(index)">
+				<!-- #endif -->
+					<!-- 图标与文字挨着、整组居中 -->
+					<view class="mio-wheel-builtin-row">
+						<mio-icon v-if="item.icon != null" class="mio-wheel-builtin-icon"
+							:class="tones[index].className" :name="item.icon" :size="metrics.fontSize + 3"
+							:color="tones[index].iconColor" />
+						<view class="mio-wheel-builtin-copy">
+							<text class="mio-wheel-builtin-label" :class="[tones[index].className, 'mio-t-' + metrics.text]"
+								:style="tones[index].style">{{ item.label }}</text>
+						</view>
+					</view>
+				</view>
+			</picker-view-column>
+		</picker-view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { useWheelInteraction } from '../core/wheel-interaction'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	// @mio:standard
+	// #ifdef APP-ANDROID
+	import { stopPickerFlingHandoff } from '@/uni_modules/mio-native-picker-fling'
+	// #endif
+	// @mio:end
+	import { useWheelMask } from '../core/mask'
+	import type { WheelMetrics } from '../../shared/mio/wheel/size'
+	import type { WheelOption } from '../types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		rootClass?: string
+		rootStyle?: StyleValue
+		/** 本次挂载对应的回调来源。 */
+		generation: number
+		/** 自上而下排列的选项。 */
+		options: WheelOption[]
+		/** 初始行和程序定位的目标行。 */
+		index: number
+		/** 跳过禁用项等程序定位的指令序号。 */
+		placement: number
+		/** 文字与行高。 */
+		metrics: WheelMetrics
+		/** 可见行数。 */
+		rows: number
+		/** 可用行的文字颜色。 */
+		selectedColor?: string
+		/** 是否启用组件触感。 */
+		haptics: boolean
+		/** 是否使用胶囊圆角。 */
+		indicatorCapsule: boolean
+	}>()
+
+	const emit = defineEmits<{
+		/** 提交本次挂载下用户停在的行，由入口处理禁用项。 */
+		(e: 'select', generation: number, index: number): void
+	}>()
+
+	const generation = props.generation
+	const {
+		commanded, pickerKey, returnClass, onPickStart, onPickEnd, onMouseInput, onChange,
+		onTap, onTouchStart, onTouchMove, onTouchCancel, releaseTouch
+	} = useWheelInteraction(props, index => emit('select', generation, index))
+
+	const extent = computed(() => props.metrics.rowHeight)
+	const height = computed(() => extent.value * props.rows)
+	const viewportStyle = computed(() => 'height:' + height.value + 'px;')
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const itemStyle = computed(() => 'height:' + extent.value + 'px;')
+	const indicatorStyle = computed(() => itemStyle.value + 'background-color:transparent;border-color:transparent;opacity:0;')
+	const mask = useWheelMask()
+	// #ifdef APP-ANDROID
+	const wheelHost = ref<UniElement | null>(null)
+	// #endif
+	const tones = computed(() => props.options.map(item => {
+		const color = item.disabled ? undefined : props.selectedColor
+		return {
+			className: item.disabled ? 'mio-c-fourth' : 'mio-c-emphasis',
+			style: color ? 'color:' + color + ';' : '',
+			iconColor: color
+		}
+	}))
+	// #ifdef MP-WEIXIN
+	const wxInstances = computed(() => props.options.length ? [{ id: pickerKey.value }] : [])
+	const hasDisabledOptions = computed(() => props.options.some(item => item.disabled === true))
+	// #endif
+	const highlight = computed(() => props.options.length > 0)
+	const rounded = computed(() => props.indicatorCapsule ? '' : 'mio-wheel-builtin-highlight-rounded')
+	const highlightStyle = computed(() => 'top:' + (height.value - extent.value) / 2 + 'px;height:' + extent.value + 'px;')
+
+	/** 当前手势结束后等待滚轮停稳。 */
+	function onTouchEnd(event: UniTouchEvent) {
+		if (!releaseTouch(event)) return
+		// @mio:standard
+		// #ifdef APP-ANDROID
+		if (event.touches.every(touch => event.changedTouches.some(ended => ended.identifier === touch.identifier))) {
+			const host = wheelHost.value
+			if (host != null) stopPickerFlingHandoff(host)
+		}
+		// #endif
+		// @mio:end
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+
+	.mio-wheel-builtin { width: 100%; position: relative; }
+	.mio-wheel-builtin-view { width: 100%; position: relative; z-index: 1; }
+	.mio-wheel-builtin-highlight {
+		position: absolute;
+		left: var(--mio-gap-sm);
+		right: var(--mio-gap-sm);
+		border-radius: var(--mio-radius-full);
+		pointer-events: none;
+	}
+	.mio-wheel-builtin-highlight-rounded { border-radius: var(--mio-radius-md); }
+	.mio-wheel-builtin-highlight-fill { background-color: var(--mio-secondary-bg); }
+	.mio-wheel-builtin-item {
+		justify-content: center;
+		align-items: center;
+		padding-left: var(--mio-page-margin-x);
+		padding-right: var(--mio-page-margin-x);
+	}
+	/* 一行内容：图标与文字挨着，整组居中；超宽时只压文字 */
+	.mio-wheel-builtin-row {
+		width: 100%;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+	}
+	/* 行内图标随档位，行盒钉为同档文字行高，与文字之间留一处最小间距 */
+	.mio-wheel-builtin-icon {
+		flex-shrink: 0;
+		margin-right: var(--mio-gap-xs);
+	}
+	/* 文字的底座随文字宽，放不下时只让它让位，里面的文字在它的宽度内省略 */
+	.mio-wheel-builtin-copy {
+		flex-shrink: 1;
+		min-width: 0;
+	}
+	.mio-wheel-builtin-label {
+		text-align: center;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	/* #ifdef MP-WEIXIN */
+	.mio-wheel-return-from-above { animation: mio-wheel-return-above 200ms ease-out; }
+	.mio-wheel-return-from-below { animation: mio-wheel-return-below 200ms ease-out; }
+	@keyframes mio-wheel-return-above {
+		from { transform: translateY(-100%); }
+		to { transform: translateY(0); }
+	}
+	@keyframes mio-wheel-return-below {
+		from { transform: translateY(100%); }
+		to { transform: translateY(0); }
+	}
+	.mio-wheel-builtin-view :deep(.mio-wheel-builtin-lineless)::before,
+	.mio-wheel-builtin-view :deep(.mio-wheel-builtin-lineless)::after { display: none; }
+	/* #endif */
+</style>

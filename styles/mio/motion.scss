@@ -1,0 +1,6 @@
+// 动画时长在编译时写入样式，计时器使用 utils/mio/tokens.ts 中的同值常量。
+$mio-fade-enter-duration: 200ms;
+$mio-fade-leave-duration: 180ms;
+
+// 无底色按钮和导航图标按下时的内容不透明度。
+$mio-pressed-content-opacity: 0.75;

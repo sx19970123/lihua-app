@@ -1,0 +1,231 @@
+<template>
+	<view class="mio-datetime-picker" :class="props.rootClass" :style="rootStyle">
+		<mio-calendar ref="calendar" :model-value="dateValue" :mode="props.mode" :precision="bounds.date"
+			:min="bounds.min" :max="bounds.max" :disabled-dates="calendarDisabledDates" :size="props.size"
+			:color="props.color" :shape="props.shape" :week-starts-on="props.weekStartsOn" :swipeable="props.swipeable"
+			:show-action="showAction && !editing" @action="onAction"
+			:panel-open="editing || actionOpen" @update:panel-open="closeContent" @panel-closed="releaseClock"
+			@update:model-value="chooseDates">
+			<template #action="icon">
+				<slot name="action" :active="icon.active" :size="icon.size" :color="icon.color" :clear="clear">
+					<mio-icon :name="icon.active ? 'mio:close' : 'mio:grid'" :size="icon.size" :color="icon.color" />
+				</slot>
+			</template>
+			<template v-if="bounds.time || slots['action-panel']" #panel>
+				<template v-if="bounds.time && panels.length">
+					<!-- 用列表键让微信也在切换端点时中断上一组滚轮的惯性。 -->
+					<mio-time-picker v-for="panel in panels" :key="panel.id" :model-value="panel.value"
+						:precision="bounds.time" :min="panel.min" :max="panel.max" :size="props.size"
+						@update:model-value="editTime(panel.id, $event)" />
+				</template>
+				<slot v-else name="action-panel" :value="actionValue" :mode="mode" :precision="precision"
+					:min="actionMin" :max="actionMax" :select="applyPreset" :clear="clear" :close="closeAction" />
+			</template>
+		</mio-calendar>
+		<view class="mio-datetime-footer" :class="compact ? 'mio-datetime-footer-compact' : ''"
+			@touchmove="movePress" @touchend="endPress" @touchcancel="cancelPress" @click="dismissPanel">
+			<mio-divider no-margin />
+			<view class="mio-datetime-summary">
+				<view v-for="point in points" :key="point.index" class="mio-datetime-point">
+					<text v-if="point.index === 1" class="mio-datetime-arrow mio-t-base mio-c-tertiary">→</text>
+					<view class="mio-datetime-hit" @click.stop="!pressSuppressed && locate(point.date)"
+						@touchstart="point.date && !editing && startPress($event, point.dateKey)">
+						<view v-if="hasLayer(point.dateKey)" :id="layerId(point.dateKey)" class="mio-drawable-ripple-layer mio-calendar-ink"
+							:style="layerStyle(point.dateKey)">
+							<!-- #ifdef APP-ANDROID -->
+							<mio-ripple v-if="waveGroups[layerId(point.dateKey)]" :waves="waveGroups[layerId(point.dateKey)]" clip-radius="var(--mio-radius-md)" />
+							<!-- #endif -->
+						</view>
+						<text class="mio-t-sm" :class="!point.date || editing ? 'mio-c-tertiary' : 'mio-c-emphasis'">{{ point.label }}</text>
+					</view>
+					<view v-if="bounds.time" class="mio-datetime-hit" :class="range ? 'mio-datetime-gap-xs' : 'mio-datetime-gap-sm'"
+						@touchstart="point.date && startPress($event, point.timeKey, point.active)"
+						@click.stop="!pressSuppressed && toggleClock(point.index)">
+						<view class="mio-datetime-chip" :class="compact ? 'mio-datetime-chip-compact' : ''"
+							:style="{ backgroundColor: point.active ? colors.accent : colors.secondaryBg }">
+							<view v-if="hasLayer(point.timeKey)" :id="layerId(point.timeKey)" class="mio-drawable-ripple-layer mio-calendar-ink"
+								:style="layerStyle(point.timeKey)">
+								<!-- #ifdef APP-ANDROID -->
+								<mio-ripple v-if="waveGroups[layerId(point.timeKey)]" :waves="waveGroups[layerId(point.timeKey)]" clip-radius="var(--mio-radius-md)" />
+								<!-- #endif -->
+							</view>
+							<text class="mio-t-sm" :style="{ color: point.color }">{{ point.time }}</text>
+						</view>
+					</view>
+				</view>
+				<text v-if="count" class="mio-datetime-gap-sm mio-t-sm mio-c-tertiary">{{ count }}</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第 1 级，各端共用日历与时钟的组合布局。
+	import { createDisplayFormat, createValueFormat, mapSelection } from '@/utils/mio/datetime-format'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { calendarColors } from '@/components/shared/mio/calendar-colors'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useCalendarAction } from '@/components/shared/mio/calendar-action'
+	import type { MioCalendarActionIcon, MioCalendarExpose, MioCalendarValue } from '@/components/mio-calendar/types'
+	import type { MioDatetimeActionPanel, MioDatetimePickerProps, MioDatetimeValue } from './types'
+	import { useCalendarPress } from '@/components/shared/mio/calendar-press'
+	import { useDatetimeClock } from './core/clock'
+	import { combineDate, datetimeBounds, rangeLabel, readSelection, selectPreset } from './core/value'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioDatetimePickerProps>(), {
+		mode: 'single', precision: 'second', weekStartsOn: 0, swipeable: true, showAction: false, size: 'default', shape: 'circle'
+	})
+	const emit = defineEmits<{
+		/** 同步选日、保存时间或清空后的值。 */
+		(e: 'update:modelValue', value: MioDatetimeValue): void
+		/** 用户提交的值发生变化时触发。 */
+		(e: 'change', value: MioDatetimeValue): void
+		/** 未提供操作面板时触发。 */
+		(e: 'action', controls: { clear: () => void }): void
+	}>()
+
+	const slots = defineSlots<{
+		action(scope: MioCalendarActionIcon): unknown
+		'action-panel'(scope: MioDatetimeActionPanel): unknown
+	}>()
+
+	const calendar = ref<MioCalendarExpose | null>(null)
+	const theme = useMioTheme()
+	const colors = computed(() => calendarColors(theme.isDark, props.color))
+	const { startPress, movePress, endPress, cancelPress, pressSuppressed,
+		layerId, hasLayer, layerStyle, waveGroups } = useCalendarPress(() => colors.value)
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const range = computed(() => props.mode === 'range')
+	// 只在组件边界转换绑定格式。日历、滚轮、排序和草稿始终使用标准日期时间。
+	const codec = computed(() => createValueFormat(props.precision, props.valueFormat))
+	const bounds = computed(() => {
+		const { parseInput } = codec.value
+		return datetimeBounds(props.precision, parseInput(props.min ?? ''), parseInput(props.max ?? ''),
+			props.disabledDates?.map(parseInput))
+	})
+	const formatDate = computed(() => createDisplayFormat(bounds.value.date, props.dateFormat))
+	const formatTime = computed(() => createDisplayFormat(bounds.value.time ?? 'second', props.timeFormat))
+	const calendarDisabledDates = computed(() => Array.from(bounds.value.disabled))
+	// 仅秒级范围需要额外收紧时间块，其余精度保留原有内距。
+	const compact = computed(() => range.value && bounds.value.time === 'second')
+	const local = ref<MioDatetimeValue>('')
+	const model = computed(() => props.modelValue == null ? local.value : mapSelection(props.modelValue, codec.value.parse))
+	const selected = computed(() => readSelection(model.value, range.value, bounds.value))
+	const dates = computed(() => selected.value.map(value => value.slice(0, 10)))
+	const dateValue = computed(() => range.value ? dates.value : dates.value[0] ?? '')
+	const count = computed(() => bounds.value.time ? '' : rangeLabel(dates.value, bounds.value.date))
+
+	// 组合层保留完整时间精度，基础日历只负责显示图标和中间面板。
+	const { actionOpen, toggleAction, closeAction } = useCalendarAction(props,
+		() => !!slots['action-panel'], () => emit('action', { clear }))
+	const actionValue = computed(() => outputValue(selected.value))
+	const actionMin = computed(() => codec.value.format(bounds.value.min + (bounds.value.time ? ' ' + bounds.value.lower : '')))
+	const actionMax = computed(() => codec.value.format(bounds.value.max + (bounds.value.time ? ' ' + bounds.value.upper : '')))
+
+	const { draft, active, editing, clock, toggleClock, editTime, saveClock, releaseClock } =
+		useDatetimeClock(props, bounds, selected, focusDate, commit)
+	const panels = computed(() => draft.value.length ? [clock.value] : [])
+	const points = computed(() => {
+		const unit = bounds.value.date === 'year' ? '年份' : bounds.value.date === 'month' ? '月份' : '日期'
+		const values = editing.value ? draft.value : selected.value
+		return (range.value ? ['开始', '结束'] : ['']).map((name, index) => {
+			const date = dates.value[index] ?? ''
+			const label = formatDate.value(date)
+			const time = bounds.value.time ? formatTime.value(values[index]?.slice(11) ?? '--:--:--') : ''
+			const current = editing.value && active.value === index
+			const color = !date ? colors.value.disabled : current ? colors.value.solid : colors.value.timeText
+			return { index, dateKey: 'date' + index, timeKey: 'time' + index, date, label: label || '选择' + name + unit, time, active: current, color }
+		})
+	})
+
+	function outputValue(values: string[]) {
+		return mapSelection(range.value ? values : values[0] ?? '', codec.value.format)
+	}
+
+	/** 有效选值发生变化时统一输出对应模式的值。 */
+	function commit(values: string[]) {
+		// 限制收紧后选值可能暂时不可见，显式清空仍需移除原始模型。
+		if (values.length === 0 ? !(props.modelValue ?? local.value).length : values.join(',') === selected.value.join(',')) return
+		if (props.modelValue === undefined) local.value = range.value ? values.slice() : values[0] ?? ''
+		const next = outputValue(values)
+		emit('update:modelValue', next)
+		emit('change', next)
+	}
+
+	/** 新范围默认覆盖全天，补选终点或单选改日时保留已选时间。 */
+	function chooseDates(value: MioCalendarValue) {
+		if (editing.value || actionOpen.value) return
+		if (value === '' && !range.value) return commit([])
+		const days = Array.isArray(value) ? value : [value]
+		// 撤销端点后，另一端的时间随日期一起保留，即使它从结束栏移到开始栏。
+		if (range.value && dates.value.length === 2 && days.length === 1) {
+			const remaining = dates.value.indexOf(days[0])
+			if (remaining >= 0) return commit([selected.value[remaining]])
+		}
+		const previous = selected.value[0]
+		const values = days.map((date, index) => {
+			// 反向补选时，已编辑的起点随日期移到终点，默认零点则按全天重新补齐。
+			const same = days.length === 2 && date === dates.value[0]
+			const moved = index === 1 && days[0] !== date && previous !== combineDate(date, bounds.value, false)
+			const keep = !range.value || (same && (index === 0 || moved))
+			return combineDate(date, bounds.value, index === 1, keep ? previous?.slice(11) : undefined)
+		})
+		const checked = readSelection(values, range.value, bounds.value)
+		if (checked.length === values.length) commit(checked)
+	}
+
+	/** 轻点日期只移动日历浏览页。 */
+	function locate(date: string) {
+		if (editing.value || !date) return
+		focusDate(date)
+	}
+
+	function focusDate(date: string) {
+		closeAction()
+		calendar.value?.locate(date)
+	}
+
+	function onAction() {
+		if (editing.value || !props.showAction) return
+		// 滚轮淡出期间立即打开操作面板，先释放上一次的草稿。
+		releaseClock()
+		toggleAction()
+	}
+
+	function applyPreset(value: MioDatetimeValue) {
+		if (!actionOpen.value || editing.value) return false
+		const next = selectPreset(mapSelection(value, codec.value.parseInput), props.mode, bounds.value)
+		if (!next) return false
+		locate(next[0].slice(0, 10))
+		commit(next)
+		return true
+	}
+
+	function closeContent() {
+		if (editing.value) saveClock()
+		else closeAction()
+	}
+
+	/** 底部留白也可退出当前面板。 */
+	function dismissPanel() {
+		if (editing.value || actionOpen.value) closeContent()
+		else calendar.value?.collapse()
+	}
+
+	/** 清空后等待用户选择新的起点。 */
+	function clear() {
+		if (editing.value) return
+		closeAction()
+		calendar.value?.collapse()
+		commit([])
+	}
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/mio/typography.scss';
+	@import '@/components/shared/mio/calendar-press.scss';
+	@import './summary.scss';
+
+	.mio-datetime-picker { align-self: stretch; }
+</style>

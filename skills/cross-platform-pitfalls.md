@@ -79,7 +79,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
   内移动不取消，release.md:1796）**又废掉 up 摘除**（up 读当前值判「无 hover 态」→
   down 时类永久残留）。iOS 端两样都正常（实现晚一代，属性变化即时反映）。
 - **统一写法**：hover-class 恒定类名（亮暗双类字面量由 isDark 选）；滑动/滚动中自动
-  抑制按压=组件自治触摸检测（>5px 判滑动）+ `app-pressed-none` 透明覆盖类（详规见
+  抑制按压=组件自治触摸检测（>5px 判滑动）+ `mio-pressed-none` 透明覆盖类（详规见
   create-component「按压反馈」节），仍勿中途切 hover-class 值。轻放即滑（<50ms）不亮=
   hover-start-time 防误显，非 bug。
 
@@ -98,7 +98,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
   实测不成立：段位（static）内的内容层 `position: relative; z-index: 3` 仍被叔辈滑块
   （absolute，z-index 2）盖住——父级子树被当作整体按自身层序绘制。
 - **统一写法**：需要互相压盖的层做成**同一个父级的直接子元素**，各自显式 z-index
-  （先例=captcha 层级链；app-segmented=按压高亮 0 < 滑块 1 < 内容 2）。
+  （先例=captcha 层级链；mio-segmented=按压高亮 0 < 滑块 1 < 内容 2）。
 
 ### ⑨ 贴裁切边隐藏=小数宽度下露边（H5 实证，2026-11-26）
 
@@ -109,7 +109,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
   裁切边在物理像素上重合，而两者各自吸附——2 倍屏下三档宽度换算物理像素的小数部分为
   .203/.406/.609，最宽一档吸附后边缘落进裁切区内 0.39 物理像素（截图像素实测露头
   ≈38%），另两档落在区外不露。小程序走字符估算（整数宽）不触发。
-- **统一写法**：隐藏态不留贴着裁切边的被绘制元素——收起宽度归 0（先例=app-swipe-action
+- **统一写法**：隐藏态不留贴着裁切边的被绘制元素——收起宽度归 0（先例=mio-swipe-action
   彩带恒贴行缘、按进度长出），或位移留整像素余量；勿用「translateX(100%) 出裁切区」。
 
 ### ⑩ :style 载体的键会被重渲染贴回（H5 实证，2026-11-26）
@@ -121,7 +121,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
   载体里**没有**的键（如逐帧写的 width）不受影响。
 - **统一写法**：命令式写层不与 `:style` 载体共管同一个键。载体里出现过的键，其运行期
   常驻值必须经载体落下（app/鸿蒙/H5=载体+元素双写，MP=载体单通道，先例=
-  app-swipe-action 适配器 `settle`）；逐帧驱动只用载体里没有的键。App 端是否同样回贴
+  mio-swipe-action 适配器 `settle`）；逐帧驱动只用载体里没有的键。App 端是否同样回贴
   未单独验证——按「会回贴」防御即两端安全。
 
 ### ⑪ v-for 元素引用数组序≠DOM 序（H5 实证，2026-11-26）
@@ -133,7 +133,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
   末尾，而 DOM 里新节点排在前面。MP 不受影响（模板按 `index` 取响应式载体，无引用
   数组）。
 - **统一写法**：按序号取元素的 v-for 用**序号 key**（`:key="index"`，节点原地更新
-  不搬运，引用数组序恒等 DOM 序；先例=app-swipe-action 彩带），或改走响应式 :style
+  不搬运，引用数组序恒等 DOM 序；先例=mio-swipe-action 彩带），或改走响应式 :style
   载体。
 
 ### ⑫ 触摸标识符可为负数——不能拿 -1 当「无触摸」（iOS Safari 真机实证，2026-11-27）
@@ -150,7 +150,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
 - **范围**：桌面 Chromium 的标识符从 0 起递增，不受影响；安卓 Chrome、App 端未实测。
 - **统一写法**：跟踪中的触点标识用可空类型（`number | null`，`null`=未跟踪），只做
   `== null` 判空，不做大小比较；匹配触点只用 `===`。判空后先存局部常量再传给要求
-   `number` 的函数。先例=app-sheet / app-swipe-action / app-segmented。
+   `number` 的函数。先例=mio-sheet / mio-swipe-action / mio-segmented。
 
 ### ⑬ Web 端 scroll-view 的根节点不滚动（Web 实证，2026-11-27）
 
@@ -160,7 +160,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
   `div.uni-scroll-view` → `div.uni-scroll-view`（内联 overflow，真正滚动的一层）→
   `div.uni-scroll-view-content`。组件样式带作用域属性，直接写内层类名选不中。
 - **统一写法**：`/* #ifdef WEB */ .组件类 :deep(.uni-scroll-view) { … } /* #endif */`，
-  编译为 `.组件类[data-v-…] .uni-scroll-view`。先例=app-sheet：内容到边不带动页面用
+  编译为 `.组件类[data-v-…] .uni-scroll-view`。先例=mio-sheet：内容到边不带动页面用
   `overscroll-behavior: contain`（滚轮实测：规则关时内容到底后页面 420→1113，规则开不动）。
 - 蒸汽版 Web 运行时（`uni-h5/dist-x-vapor`）根节点即滚动盒子，本仓 Web 构建未用它；
   日后若切到蒸汽版 Web，此写法落空须复核。
@@ -177,7 +177,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
 - **统一写法**：需要滚动区内部触摸移动的处理，绑在滚动区内部的内容层上。同一元素上 wxs
   与逻辑层不能绑同一个事件：分两层嵌套，wxs 在外、逻辑层在内（wxs 返回 false 拦下时事件
   不再冒泡，逻辑层须在它内侧才收得到）。两端模板用条件编译注释把开始标签拆成两份，其余
-  端结构不变。先例=app-sheet 小程序端内容层。
+  端结构不变。先例=mio-sheet 小程序端内容层。
 
 ### ⑮ 小程序端在 uvue 里用 wxs 响应事件（开发者工具实测，2026-11-27）
 
@@ -200,7 +200,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
   露头抽屉关闭态直接摊在展开位（盖住整页）。
 - **机理一（取元素）**：Web 产物里 `hostOf()?.getElementById(id) ?? null` 整个表达式被折成
   常量 `null`（产物原文 `null==se&&(se=null)`），元素永远取不到。App 仍走
-  `$page.getElementById`；Web 改走 `document.getElementById`（收敛在 `utils/dom.ts` 的
+  `$page.getElementById`；Web 改走 `document.getElementById`（收敛在 `utils/mio/dom.ts` 的
   `domElementById`，其余端返回 null）。
 - **机理二（写样式语句编空）**：写层 `move` 原为一句
   `panelNodeOf()?.style.setProperty('transform', …)`，Web 产物里是 `move:e=>{}`。对照变体
@@ -216,7 +216,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
   无界面出包，未验。小程序产物里同类语句正常（写层走 :style 载体，不经这条路）；App 未编译。
 - **统一写法**：Web 取元素用 `document.getElementById`；命令式写样式先落局部 any 再判空
   （`const node : any = f(); if (node != null) { node.style.setProperty(…) }`）。先例=
-  app-sheet 写层的 `move` / `fade`。
+  mio-sheet 写层的 `move` / `fade`。
 
 ### ⑰ Web 编译把局部算术量内联进比较时丢括号（Web 构建实证，2026-11-27）
 
@@ -228,7 +228,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
 - **范围**：同一表达式在 MP 产物里保留局部变量、结果正确；App 未验。写法上统一规避。
 - **写法**：局部量参与比较时先归成布尔量——`const hasHead = showHandle || showHeader;
   const bad = hasHead && …`，不要把 `A + B` 直接写进 `> 0` / `===` 一类比较。先例=
-  app-sheet 的 `fitLayout`。
+  mio-sheet 的 `fitLayout`。
 
 ## 动效实现坑档案（Vapor / 微信 VDOM，captcha 2026-11 真机实测；鸿蒙版开发前必读）
 

@@ -1,0 +1,25 @@
+// 保持整行可点，只有时间色块自身绘制反馈。
+$summary-hit-height: 36px;
+
+.mio-datetime-footer { padding: var(--mio-gap-sm) var(--mio-gap-sm) 0; }
+.mio-datetime-footer-compact { padding: var(--mio-gap-xs) var(--mio-gap-xs) 0; }
+.mio-datetime-summary { flex-direction: row; flex-wrap: wrap; align-items: center; padding-top: var(--mio-gap-xs); }
+/* 窄容器按起止端换行，箭头随结束时间换行，日期和时间始终成对。 */
+.mio-datetime-point { flex-direction: row; align-items: center; flex-shrink: 0; }
+.mio-datetime-arrow { margin: 0 var(--mio-gap-xs); }
+.mio-datetime-gap-xs { margin-left: var(--mio-gap-xs); }
+.mio-datetime-gap-sm { margin-left: var(--mio-gap-sm); }
+.mio-datetime-hit {
+	position: relative;
+	justify-content: center;
+	align-items: center;
+	height: $summary-hit-height;
+}
+.mio-datetime-chip {
+	position: relative;
+	align-items: center;
+	justify-content: center;
+	padding: var(--mio-gap-xs) var(--mio-gap-md);
+	border-radius: var(--mio-radius-md);
+}
+.mio-datetime-chip-compact { padding: var(--mio-gap-xs); }

@@ -1,0 +1,42 @@
+<template>
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" class="mio-input-surface" :class="[props.rootClass, { 'mio-input-surface-round': round }]"
+		:style="resolvedRootStyle"
+		glass-style="regular" :interactive="interactive" :tint-color="tintColor">
+		<slot />
+	</glass-effect-view>
+	<slot v-else />
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<slot />
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		active: boolean
+		round: boolean
+		interactive: boolean
+		tintColor: string
+		rootClass?: string
+		rootStyle?: StyleValue
+	}>()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+</script>
+
+<style>
+	.mio-input-surface {
+		width: 100%;
+		overflow: visible;
+		border-radius: var(--mio-radius);
+	}
+
+	.mio-input-surface-round {
+		border-radius: var(--mio-radius-full);
+	}
+</style>

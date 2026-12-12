@@ -4,75 +4,37 @@
 			desc="在列表顶部下拉刷新，接近底部自动加载。失败时可在页脚重试。" badge="反馈" />
 
 		<view class="demo-section">
-			<app-card title="交互预览" :extra="'已显示 ' + preview.count + ' 条'">
+			<mio-card title="交互预览" :extra="'已显示 ' + preview.count + ' 条'">
 				<view class="demo-prop-group demo-prop-group-first">
-					<app-checkbox v-model:checked="outlineViewport" label="滚动窗口描边（root-class）" />
-					<app-checkbox v-model:checked="narrowViewport" label="收窄滚动窗口（root-style）" />
-					<app-checkbox v-model:checked="failRefresh" label="模拟刷新失败" />
-					<app-checkbox v-model:checked="failLoad" label="模拟下次加载失败" />
+					<mio-checkbox v-model:checked="outlineViewport" label="滚动窗口描边（root-class）" />
+					<mio-checkbox v-model:checked="narrowViewport" label="收窄滚动窗口（root-style）" />
+					<mio-checkbox v-model:checked="failRefresh" label="模拟刷新失败" />
+					<mio-checkbox v-model:checked="failLoad" label="模拟下次加载失败" />
 				</view>
 				<view class="demo-mt-sm">
-					<app-button text="打开列表 Sheet" size="small" @click="openSheet" />
+					<mio-button text="打开列表 Sheet" size="small" @click="openSheet" />
 				</view>
-			</app-card>
+			</mio-card>
 		</view>
 
 		<view class="refresh-demo-viewport">
-			<app-refresh-scroll :root-class="outlineViewport ? 'refresh-demo-outline' : undefined"
+			<mio-refresh-scroll :root-class="outlineViewport ? 'refresh-demo-outline' : undefined"
 				:root-style="narrowViewport ? { width: '75%' } : undefined"
 				:refresh="refreshPreview" :load-more="loadPreview" :has-more="preview.count < total">
-				<app-list inlaid>
-					<app-list-item v-for="item in preview.count" :key="item"
+				<mio-list>
+					<mio-list-item v-for="item in preview.count" :key="item" :divider="item > 1" :hover="false"
 						:title="'列表项 ' + item" :value="'第 ' + preview.version + ' 批'" />
-				</app-list>
-			</app-refresh-scroll>
+				</mio-list>
+			</mio-refresh-scroll>
 		</view>
 
-		<!-- #ifdef MP-WEIXIN -->
-		<!-- 微信端保留原生滚动，用普通插槽渲染列表。 -->
-		<app-sheet v-model:visible="sheetVisible" title="消息列表" :height="0.75" :close-on-content-drag="false">
-			<app-refresh-scroll :refresh="refreshSheet" :load-more="loadSheet" :has-more="sheet.count < total">
-		<!-- #endif -->
-		<!-- #ifndef MP-WEIXIN -->
-		<app-sheet v-model:visible="sheetVisible" title="消息列表" :height="0.75" :close-on-content-drag="false"
-			:body-at-bottom="sheet.count >= total && sheetAtBottom">
-			<template #default="{ lift }">
-				<app-refresh-scroll :refresh="refreshSheet" :load-more="loadSheet" :has-more="sheet.count < total"
-					:bounces="sheet.count < total" @bottom-change="onSheetBottomChange">
-		<!-- #endif -->
-					<app-list-item v-for="item in sheet.count" :key="item"
-						:title="'消息 ' + item" :value="'第 ' + sheet.version + ' 批'" />
-					<template #result="{ status }">
-						<text class="demo-hint">{{ status === 'success' ? '消息已更新' : '消息更新失败' }}</text>
-					</template>
-					<template #load-more="{ status, loadMore, retry }">
-						<view class="sheet-demo-footer">
-							<app-loading v-if="status === 'loading'" :size="16" />
-							<text v-else-if="status === 'complete'" class="sheet-demo-footer-text">全部消息已显示</text>
-							<app-button v-else-if="status === 'error'" text="重试加载" variant="text" size="small" @click="retry" />
-							<app-button v-else text="更多消息" variant="text" size="small" @click="loadMore" />
-						</view>
-						<!-- #ifndef MP-WEIXIN -->
-						<view :style="{ height: lift + 'px' }" />
-						<!-- #endif -->
-					</template>
-				</app-refresh-scroll>
-			<!-- #ifndef MP-WEIXIN -->
-			</template>
-			<!-- #endif -->
-		</app-sheet>
+		<refresh-scroll-sheet v-model:visible="sheetVisible" :count="sheet.count" :version="sheet.version"
+			:total="total" :refresh="refreshSheet" :load-more="loadSheet" />
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppList from '@/components/app-list/app-list.uvue'
-	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
-	import AppLoading from '@/components/app-loading/index.uvue'
-	import AppRefreshScroll from '@/components/app-refresh-scroll/index.uvue'
-	import AppSheet from '@/components/app-sheet/index.uvue'
+	import RefreshScrollSheet from '@/components/demo/refresh-scroll-sheet.uvue'
 	import DemoHeader from './demo-header.uvue'
 
 	type DemoList = { count: number, version: number }
@@ -86,9 +48,6 @@
 	const failRefresh = ref(false)
 	const failLoad = ref(false)
 	const sheetVisible = ref(false)
-	// #ifndef MP-WEIXIN
-	const sheetAtBottom = ref(false)
-	// #endif
 
 	const waitForRequest = (): Promise<void> => new Promise<void>((resolve) => {
 		setTimeout(() => resolve(), 700)
@@ -115,11 +74,6 @@
 	}
 	const refreshSheet = (): Promise<void> => refreshList(sheet, false)
 	const loadSheet = (): Promise<void> => loadList(sheet, false)
-	// #ifndef MP-WEIXIN
-	const onSheetBottomChange = (atBottom: boolean) => {
-		sheetAtBottom.value = atBottom
-	}
-	// #endif
 	const openSheet = () => {
 		sheetVisible.value = true
 	}
@@ -130,35 +84,23 @@
 	@import './demo-common.scss';
 
 	.refresh-demo-outline {
-		border: 3px solid var(--std-primary);
+		border: 3px solid var(--mio-primary);
 	}
 
 	.refresh-demo-page {
 		flex: 1;
 		min-height: 0;
-		padding-bottom: var(--std-gap-md);
+		padding-bottom: var(--mio-gap-md);
 	}
 
 	.refresh-demo-viewport {
 		flex: 1;
 		min-height: 0;
-		margin-top: var(--std-gap-md);
+		margin-top: var(--mio-gap-md);
 		border-width: 1px;
 		border-style: solid;
-		border-color: var(--std-border-color);
-		border-radius: var(--std-radius-md);
+		border-color: var(--mio-border-color);
+		border-radius: var(--mio-radius-md);
 		overflow: hidden;
 	}
-
-	.sheet-demo-footer {
-		padding: var(--std-gap-lg) var(--std-gap-sm);
-		align-items: center;
-		justify-content: center;
-	}
-
-	.sheet-demo-footer-text {
-		font-size: var(--std-text-sm);
-		color: var(--std-secondary-color);
-	}
-
 </style>

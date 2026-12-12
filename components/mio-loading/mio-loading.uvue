@@ -1,0 +1,63 @@
+<template>
+	<view class="mio-loading" :class="props.rootClass" :style="[sizeStyle, resolvedRootStyle]">
+		<loading :ios-spinner="iosSpinner" :paused="paused" :style="iconStyle" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { MIO_EMPHASIS, MIO_EMPHASIS_DARK, MIO_PRIMARY, MIO_PRIMARY_DARK } from '@/utils/mio/tokens'
+
+	// 第 3 级，框架内置 loading 在 iOS 显示系统雪花，其余端显示弧线。
+	// #ifdef APP-IOS
+	const iosSpinner : boolean = true
+	// #endif
+	// #ifndef APP-IOS
+	const iosSpinner : boolean = false
+	// #endif
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		// 应用到包住原生加载指示器的外壳。
+		rootClass?: string
+		rootStyle?: StyleValue
+		// 图标边长，单位 px。iOS 雪花建议不超过 37px。
+		size ?: number
+		// 指示色；空串或缺省走默认色（内置 loading 不支持 CSS 变量）
+		color ?: string
+		// 跟随主题主色；缺省走文本色
+		primary ?: boolean
+		// 暂停旋转；常驻但隐藏的实例须传 true
+		paused ?: boolean
+	}>(), { size : 16, paused : false })
+
+	// 雪花取 color、弧线取 border-color，两处同值各端各取所需
+	const themeStore = useMioTheme()
+	const resolvedColor = computed(() : string => {
+		if (props.color) return props.color
+		if (props.primary) return themeStore.isDark ? MIO_PRIMARY_DARK : MIO_PRIMARY
+		return themeStore.isDark ? MIO_EMPHASIS_DARK : MIO_EMPHASIS
+	})
+
+	const sizePx = computed(() => (Number.isFinite(props.size) && props.size > 0 ? props.size : 16) + 'px')
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const sizeStyle = computed(() => ({ width : sizePx.value, height : sizePx.value }))
+	const iconStyle = computed(() => ({
+		width : sizePx.value,
+		height : sizePx.value,
+		color : resolvedColor.value,
+		borderColor : resolvedColor.value
+	}))
+</script>
+
+<style lang="scss">
+	.mio-loading {
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+	}
+</style>

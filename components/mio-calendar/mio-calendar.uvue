@@ -1,0 +1,332 @@
+<template>
+	<view class="mio-calendar" :class="props.rootClass" :style="rootStyle">
+		<view class="mio-calendar-header" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelPress">
+			<view class="mio-calendar-title" :class="canExpand ? headerPressClass('title') : ''"
+				@touchstart="canExpand && startHeaderPress($event, 'title')" @click="!pressSuppressed && toggle()">
+				<text class="mio-c-emphasis mio-w-bold" :class="metrics.title">{{ title }}</text>
+				<view v-if="canExpand" class="mio-calendar-disclosure" :class="expanded ? 'mio-calendar-open' : ''">
+					<mio-icon name="mio:chevron-right" :size="metrics.icon" :color="colors.surfaceAccent" />
+				</view>
+			</view>
+			<view class="mio-calendar-spacer" @click="collapse" />
+			<slot v-if="panelOpen" name="panel-actions" />
+			<view v-for="arrow in arrows" :key="arrow.step" class="mio-calendar-arrow mio-calendar-control"
+				:class="arrow.disabled ? '' : headerPressClass('arrow' + arrow.step)"
+				@touchstart="!arrow.disabled && startHeaderPress($event, 'arrow' + arrow.step)"
+				@click="!pressSuppressed && !arrow.disabled && turn(arrow.step)">
+				<mio-icon :name="arrow.name" :size="metrics.icon" :color="arrow.disabled ? colors.disabled : colors.surfaceAccent" />
+			</view>
+			<view v-if="showAction" class="mio-calendar-action mio-calendar-control" :class="headerPressClass('action')"
+				@touchstart="startHeaderPress($event, 'action')" @click="!pressSuppressed && onAction()">
+				<slot name="action" :active="panelActive" :size="metrics.icon" :color="colors.surfaceAccent" :clear="clear">
+					<mio-icon :name="panelActive ? 'mio:close' : 'mio:grid'" :size="metrics.icon" :color="colors.surfaceAccent" />
+				</slot>
+			</view>
+		</view>
+		<view class="mio-calendar-header-gap" @click="collapse" />
+		<view class="mio-calendar-body">
+			<view class="mio-calendar-main" :class="expanded || panelActive ? 'mio-calendar-away' : ''">
+				<view v-if="precision === 'day'" class="mio-calendar-week" :style="weekStyle">
+					<text v-for="day in weekdays" :key="day" class="mio-calendar-weekday mio-t-sm mio-c-tertiary">{{ day }}</text>
+				</view>
+				<swiper v-for="id in instances" :key="id" :current="slide" :circular="circular" :duration="MIO_SWIPER_DURATION_MS"
+					:style="gridStyle" @touchstart="begin" @touchcancel="cancel" @change="change($event, id)">
+					<swiper-item v-for="(sheet, position) in sheets" :key="position">
+						<view class="mio-calendar-grid" :style="gridStyle"
+							@touchmove="movePress" @touchend="endPress" @touchcancel="cancelPress">
+							<view v-for="(row, r) in sheet.rows" :key="r" class="mio-calendar-row">
+								<view v-if="row.band" class="mio-calendar-band" :style="row.band.position">
+									<view :style="row.band.fill" />
+								</view>
+								<view v-for="(entry, c) in row.cells" :key="c" class="mio-calendar-cell"
+									@touchstart="pressCell($event, entry)" @click="!pressSuppressed && chooseCell(sheet.page, entry)">
+									<view v-if="entry" class="mio-calendar-chip" :style="entry.cell.selected ? chips.picked : chips.normal">
+										<view v-if="hasLayer(entry.value)" :id="layerId(entry.value)" class="mio-drawable-ripple-layer"
+											:class="rounded ? 'mio-calendar-ink' : 'mio-calendar-ink-round'" :style="layerStyle(entry.value)">
+											<!-- #ifdef APP-ANDROID -->
+											<mio-ripple v-if="waveGroups[layerId(entry.value)]" :waves="waveGroups[layerId(entry.value)]" :clip-radius="chips.normal.borderRadius" />
+											<!-- #endif -->
+										</view>
+										<slot v-if="precision === 'day' && slots.day" name="day" :cell="entry.cell" />
+										<slot v-else-if="precision === 'month' && slots.month" name="month" :cell="entry.cell" />
+										<slot v-else-if="precision === 'year' && slots.year" name="year" :cell="entry.cell" />
+										<template v-else>
+											<text class="mio-calendar-label" :class="[metrics.text, entry.cell.selected || entry.cell.today ? 'mio-w-bold' : '']"
+												:style="{ color: entry.cell.color }">{{ entry.cell.label }}</text>
+											<text v-if="entry.cell.mark && entry.cell.mark.text" class="mio-calendar-note mio-t-2xs"
+												:style="{ color: entry.markColor }">{{ entry.cell.mark.text }}</text>
+											<view v-else-if="entry.cell.mark && entry.cell.mark.dot" class="mio-calendar-dot"
+												:style="{ backgroundColor: entry.markColor }" />
+										</template>
+									</view>
+								</view>
+							</view>
+						</view>
+					</swiper-item>
+				</swiper>
+			</view>
+			<view class="mio-calendar-overlay" :class="expanded ? 'mio-calendar-front' : 'mio-calendar-back'">
+				<mio-transition name="fade" :show="expanded">
+					<mio-swiper :model-value="years.index" :min="years.min" :max="years.max" :height="yearHeight"
+						:swipeable="swipeable" @update:model-value="turnYears">
+						<template #default="{ index }">
+							<calendar-grid :page="index" :options="yearGrid" :height="yearHeight" :size="size"
+								:rounded="rounded" :colors="colors" @pick="chooseYear" @blank="collapse" />
+						</template>
+					</mio-swiper>
+					<template v-if="precision === 'day'">
+						<view class="mio-calendar-divider" @click="collapse"><mio-divider no-margin /></view>
+						<calendar-grid :page="year" :options="monthGrid" :height="monthHeight" :size="size"
+							:rounded="rounded" :colors="colors" @pick="chooseMonth" @blank="collapse" />
+					</template>
+				</mio-transition>
+			</view>
+			<view v-if="slots.panel || slots['action-panel']" class="mio-calendar-overlay mio-calendar-panel"
+				:class="panelActive ? 'mio-calendar-front' : 'mio-calendar-back'">
+				<!-- 只响应面板上下的留白，滚轮和插槽里的手势交给内容自己处理。 -->
+				<view class="mio-calendar-spacer" @click="collapse" />
+				<mio-transition name="fade" :show="panelActive" @after-leave="emit('panelClosed')">
+					<slot v-if="!panelOpen && slots['action-panel']" name="action-panel"
+						:value="actionValue" :mode="mode" :precision="precision" :min="actionMin" :max="actionMax"
+						:select="applyPreset" :clear="clear" :close="closeAction" />
+					<slot v-else name="panel" />
+				</mio-transition>
+				<view class="mio-calendar-spacer" @click="collapse" />
+			</view>
+		</view>
+		<slot name="footer" :visible-month="visible" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 一级，各端共用公历网格，滑动与进出场交由基础组件处理。
+	import { calendarBounds, isCalendarDate, localToday } from '@/utils/mio/date'
+	import { createValueFormat, mapSelection } from '@/utils/mio/datetime-format'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useCalendarAction } from '@/components/shared/mio/calendar-action'
+	import { calendarColors } from '@/components/shared/mio/calendar-colors'
+	import { MIO_SWIPER_DURATION_MS, useSwiper } from '@/components/shared/mio/swiper'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { useCalendarPress } from '@/components/shared/mio/calendar-press'
+	import { MIO_GAP_LG } from '@/utils/mio/tokens'
+	import CalendarGrid from './parts/calendar-grid.uvue'
+	import { calendarSize, calendarChips, gridRows, weekOffset, type GridOptions } from './core/grid'
+	import { useCalendarNavigation } from './core/navigation'
+	import { chooseDate, readSelection, selectPreset } from './core/selection'
+	import type { MioCalendarActionIcon, MioCalendarActionPanel, MioCalendarCell, MioCalendarExpose, MioCalendarProps, MioCalendarValue } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioCalendarProps>(), {
+		mode: 'single', precision: 'day', size: 'default', shape: 'circle', weekStartsOn: 0, swipeable: true,
+		showAction: false, panelOpen: false
+	})
+	const emit = defineEmits<{
+		/** 提交选中值，范围第一次点按只提交起点。 */
+		(e: 'update:modelValue', value: MioCalendarValue): void
+		/** 用户选择改变时触发。 */
+		(e: 'change', value: MioCalendarValue): void
+		/** 浏览位置改变时触发，始终返回 YYYY-MM。 */
+		(e: 'update:visibleMonth', month: string): void
+		/** 未提供操作面板时由业务响应图标点击。 */
+		(e: 'action', controls: { clear: () => void }): void
+		/** 点按留白时请求收起受控面板。 */
+		(e: 'update:panelOpen', open: boolean): void
+		/** 自定义面板淡出结束，可以释放面板内容。 */
+		(e: 'panelClosed'): void
+	}>()
+	const slots = defineSlots<{
+		day(scope: { cell: MioCalendarCell }): any
+		month(scope: { cell: MioCalendarCell }): any
+		year(scope: { cell: MioCalendarCell }): any
+		action(scope: MioCalendarActionIcon): unknown
+		'action-panel'(scope: MioCalendarActionPanel): unknown
+		panel(): any
+		'panel-actions'(): any
+		footer(scope: { visibleMonth: string }): any
+	}>()
+	const theme = useMioTheme()
+	const colors = computed(() => calendarColors(theme.isDark, props.color))
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const metrics = computed(() => calendarSize(props.size))
+	const rounded = computed(() => props.shape === 'rounded')
+	const { startHeaderPress, headerPressClass, pressCell, clearDeselectedPress, movePress, endPress, cancelPress, pressSuppressed,
+		layerId, hasLayer, layerStyle, waveGroups } = useCalendarPress(() => colors.value, () => rounded.value)
+	const weekStyle = computed(() => ({ height: metrics.value.week + 'px' }))
+	const gridHeight = computed(() => props.precision === 'day' ? metrics.value.row * 6 : metrics.value.body)
+	const monthHeight = computed(() => metrics.value.row * 2)
+	const yearHeight = computed(() => props.precision === 'day' ? metrics.value.body - monthHeight.value - MIO_GAP_LG : metrics.value.body)
+	const weekStart = computed(() => weekOffset(props.weekStartsOn))
+	const weekdays = computed(() => Array.from({ length: 7 }, (_, i) => '周' + '日一二三四五六'[(weekStart.value + i) % 7]))
+	// 业务配置也接受标准日期。转换后再比较、排序和查找标记。
+	const codec = computed(() => createValueFormat(props.precision, props.valueFormat))
+	const bounds = computed(() => calendarBounds(
+		codec.value.parseInput(props.min ?? ''), codec.value.parseInput(props.max ?? ''), props.precision
+	))
+	const disabledDates = computed(() => props.valueFormat ? props.disabledDates?.map(codec.value.parseInput) : props.disabledDates)
+	const disabled = computed(() => new Set(disabledDates.value))
+	const marks = computed(() => props.valueFormat
+		? props.marks?.map(mark => ({ ...mark, date: codec.value.parseInput(mark.date) })) : props.marks)
+	const local = ref<MioCalendarValue>('')
+	const today = localToday()
+
+	/** 校验受控值和来自网格的点击。 */
+	function allowed(value: string) {
+		return isCalendarDate(value, props.precision) && value >= bounds.value.min && value <= bounds.value.max && !disabled.value.has(value)
+	}
+	// 仅解析外部模型，本地选值始终保留标准日期，切换格式时无需迁移。
+	const model = computed(() => props.modelValue == null ? local.value : mapSelection(props.modelValue, codec.value.parse))
+	const values = computed(() => readSelection(model.value, props.mode, allowed))
+	const actionValue = computed(() => mapSelection(
+		props.mode === 'single' ? values.value[0] ?? '' : values.value, codec.value.format
+	))
+	const actionMin = computed(() => codec.value.format(bounds.value.min))
+	const actionMax = computed(() => codec.value.format(bounds.value.max))
+	const { actionOpen, toggleAction, closeAction } = useCalendarAction(props,
+		() => !!slots['action-panel'], () => emit('action', { clear }))
+	const panelActive = computed(() => props.panelOpen || actionOpen.value)
+	const { visible, main, years, current, title, year, expanded, locate: locatePage, toggle, turnMain, turnYears, turn,
+		chooseYear, chooseMonth, syncSelection } = useCalendarNavigation(props, () => bounds.value,
+			values.value[0] ?? today, month => emit('update:visibleMonth', month), () => panelActive.value)
+
+	const canExpand = computed(() => !panelActive.value && props.precision !== 'year')
+	const arrows = computed(() => panelActive.value ? [] : [
+		{ step: -1, name: 'mio:chevron-left', disabled: current.value.index <= current.value.min },
+		{ step: 1, name: 'mio:chevron-right', disabled: current.value.index >= current.value.max }
+	])
+	const grid = computed<GridOptions>(() => ({
+		...bounds.value, unit: props.precision, selected: values.value, range: props.mode === 'range',
+		disabledDates: disabledDates.value, marks: marks.value, today, weekStart: weekStart.value,
+		format: props.valueFormat ? codec.value.format : undefined
+	}))
+	const gridStyle = computed(() => ({ width: '100%', height: gridHeight.value + 'px' }))
+	const chips = computed(() => calendarChips(props.precision, rounded.value, metrics.value.item, colors.value.accent))
+	const { instances, pages, current: slide, circular, begin, cancel, change } = useSwiper(() => ({
+		modelValue: main.value.index, min: main.value.min, max: main.value.max, swipeable: props.swipeable
+	}), turnMain)
+	// 每个物理页单独缓存。翻页只替换离屏网格，日期插槽在本层循环中保留完整的位置索引。
+	const panels = Array.from({ length: 3 }, (_, position) => {
+		const page = computed(() => pages.value[position])
+		return computed(() => ({
+			page: page.value, rows: gridRows(page.value, grid.value, colors.value, rounded.value, metrics.value.item)
+		}))
+	})
+	const sheets = computed(() => pages.value.map((_, i) => panels[i].value))
+
+	/** 拦截空白和滑动结束后来自旧页的点击。 */
+	function chooseCell(page: number, entry: { value: string } | null) {
+		if (entry && page === main.value.index) choose(entry.value)
+	}
+	const yearGrid = computed<GridOptions>(() => ({
+		unit: 'year', min: bounds.value.min.slice(0, 4), max: bounds.value.max.slice(0, 4),
+		selected: [String(year.value).padStart(4, '0')]
+	}))
+	const monthGrid = computed<GridOptions>(() => {
+		const active = Math.floor(year.value / 20) === years.value.index
+		return {
+			unit: 'month', compact: true, min: bounds.value.min.slice(0, 7),
+			max: active ? bounds.value.max.slice(0, 7) : '',
+			selected: [String(year.value).padStart(4, '0') + visible.value.slice(4)]
+		}
+	})
+
+	/** 选中只更新模型，翻页和打开年份层都不经过此入口。 */
+	function choose(value: string) {
+		if (panelActive.value || expanded.value || !allowed(value)) return
+		commit(chooseDate(values.value, value, props.mode))
+	}
+
+	function commit(next: MioCalendarValue) {
+		// 清空要检查原值，避免临时禁用的日期在解除限制后重新选中。
+		if (!next.length) {
+			if (!(props.modelValue ?? local.value).length) return
+		} else if (Array.isArray(next) ? next.join(',') === values.value.join(',') : next === values.value[0]) return
+		if (props.modelValue === undefined) local.value = next
+		const output = mapSelection(next, codec.value.format)
+		emit('update:modelValue', output)
+		emit('change', output)
+	}
+
+	function onAction() {
+		if (!props.showAction) return
+		if (props.panelOpen) return collapse()
+		expanded.value = false
+		toggleAction()
+	}
+
+	function locate(value: string) {
+		closeAction()
+		locatePage(codec.value.parseInput(value))
+	}
+
+	/** 预设整体校验通过才回填，定位到范围起点。 */
+	function applyPreset(value: MioCalendarValue) {
+		if (!actionOpen.value || props.panelOpen) return false
+		const next = selectPreset(mapSelection(value, codec.value.parseInput), props.mode, allowed)
+		if (!next) return false
+		closeAction()
+		locatePage(next[0])
+		commit(props.mode === 'single' ? next[0] : next)
+		return true
+	}
+
+	function clear() {
+		collapse()
+		commit(props.mode === 'single' ? '' : [])
+	}
+
+	watch(() => props.panelOpen, closeAction)
+
+	/** 年月层直接返回原浏览页，自定义面板交由外层保存并收起。 */
+	function collapse() {
+		if (props.panelOpen) emit('update:panelOpen', false)
+		else if (actionOpen.value) closeAction()
+		else expanded.value = false
+	}
+
+	watch(values, (next, previous) => {
+		if (next.length === previous.length && next.every((value, i) => value === previous[i])) return
+		clearDeselectedPress(previous, next)
+		// 仅移除已有选项时保留当前页。外部整组换成更短的新列表仍需定位。
+		if (props.mode !== 'single' && next.length < previous.length) {
+			const before = new Set(previous)
+			if (next.every(value => before.has(value))) return
+		}
+		syncSelection(next)
+	})
+	defineExpose<MioCalendarExpose>({ locate, collapse })
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/mio/typography.scss';
+	@import '@/components/shared/mio/calendar-press.scss';
+	@import '@/styles/mio/motion.scss';
+	@import './grid.scss';
+	@import './header.scss';
+
+	.mio-calendar { align-self: stretch; }
+	.mio-calendar-spacer { flex: 1; align-self: stretch; }
+	.mio-calendar-body { position: relative; overflow: hidden; }
+	.mio-calendar-main {
+		position: relative;
+		z-index: 1;
+		opacity: 1;
+		transition-property: opacity;
+		transition-duration: $mio-fade-enter-duration;
+		transition-timing-function: ease-out;
+	}
+	.mio-calendar-away {
+		opacity: 0;
+		pointer-events: none;
+		transition-duration: $mio-fade-leave-duration;
+		transition-timing-function: ease-in;
+	}
+	.mio-calendar-week { flex-direction: row; align-items: center; }
+	.mio-calendar-weekday { flex: 1; text-align: center; }
+	.mio-calendar-overlay { position: absolute; top: 0; left: 0; right: 0; z-index: 0; }
+	.mio-calendar-panel { bottom: 0; justify-content: center; }
+	.mio-calendar-front { z-index: 2; }
+	.mio-calendar-back { pointer-events: none; }
+	.mio-calendar-divider { height: var(--mio-gap-lg); justify-content: center; }
+	.mio-calendar-note { width: 100%; text-align: center; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+	.mio-calendar-dot { width: var(--mio-gap-xs); height: var(--mio-gap-xs); border-radius: var(--mio-radius-full); }
+</style>

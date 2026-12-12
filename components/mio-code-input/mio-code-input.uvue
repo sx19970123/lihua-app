@@ -1,0 +1,159 @@
+<template>
+	<view class="mio-code-input" :class="props.rootClass" :style="resolvedRootStyle">
+		<view class="mio-code-input-cells" :style="rowStyle">
+			<view v-for="index in codeLength" :key="index" class="mio-code-input-cell" :style="index === 1 ? firstCellStyle : cellStyle" :class="{
+				'mio-code-input-cell-underline': variant === 'underline',
+				'mio-code-input-cell-active': focused && index === activeCell
+			}">
+				<template v-if="index <= code.length">
+					<view v-if="masked" class="mio-code-input-dot" />
+					<text v-else class="mio-code-input-character">{{ code.charAt(index - 1) }}</text>
+				</template>
+			</view>
+			<!-- 单个原生输入覆盖整行，保留系统的点击聚焦、粘贴和退格。 -->
+			<input class="mio-code-input-control" type="number" :password="masked" :value="nativeValue"
+				:maxlength="-1" @input="onInput" @focus="onFocus" @blur="focused = false" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		// 应用到包住整行验证码格子的外层容器。
+		rootClass?: string
+		// 整行验证码容器的内联样式。
+		rootStyle?: StyleValue
+		// 数字串，保留开头的零。
+		modelValue: string
+		// 缩短位数时同步裁剪已有值，调整位数不触发完成事件。
+		length?: 4 | 6 | 8
+		// 用圆点隐藏已输入的数字。
+		masked?: boolean
+		// 格子外观。
+		variant?: 'box' | 'underline'
+	}>(), {
+		length: 6,
+		masked: false,
+		variant: 'box'
+	})
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	const emit = defineEmits<{
+		// 同步可见格子对应的数字。
+		(e: 'update:modelValue', value: string): void
+		// 用户输入达到指定位数时触发。
+		(e: 'complete', value: string): void
+	}>()
+
+	const CELL_SIZE = 44
+	const CELL_GAP = 4
+	const codeLength = computed(() => props.length === 4 || props.length === 8 ? props.length : 6)
+	const rowStyle = computed(() => ({ maxWidth: (codeLength.value * CELL_SIZE + (codeLength.value - 1) * CELL_GAP) + 'px' }))
+	const firstCellStyle = { height: CELL_SIZE + 'px' }
+	const cellStyle = { height: CELL_SIZE + 'px', marginLeft: CELL_GAP + 'px' }
+	const focused = ref(false)
+	const caret = ref<number | null>(null)
+
+	// 保留允许的数字与长度。
+	const normalize = (value: string): string => value.replace(/[^0-9]/g, '').slice(0, codeLength.value)
+	const code = computed((): string => normalize(props.modelValue))
+	const nativeValue = ref(code.value)
+	const activeCell = computed((): number => Math.min((caret.value ?? code.value.length) + 1, codeLength.value))
+	watch(codeLength, (length, previous) => {
+		if (length < previous && props.modelValue.length > length) {
+			emit('update:modelValue', code.value)
+		}
+	})
+	watch(code, (value) => {
+		nativeValue.value = value
+		if (caret.value != null) caret.value = Math.min(caret.value, value.length)
+	})
+
+	let revision = 0
+	// 聚焦时等待原生输入事件更新光标。
+	function onFocus() {
+		focused.value = true
+		caret.value = null
+	}
+
+	// 同步光标、数字和完成状态。
+	function onInput(event: UniInputEvent): string {
+		const id = ++revision
+		const raw = event.detail.value
+		const next = normalize(raw)
+		const cursor = event.detail.cursor
+		caret.value = Number.isFinite(cursor) && cursor >= 0 ? normalize(raw.slice(0, cursor)).length : next.length
+		nativeValue.value = raw
+		if (next !== code.value) {
+			emit('update:modelValue', next)
+			if (next.length === codeLength.value) emit('complete', next)
+		}
+		// 回写归一后的受控值，即使去除非法字符后 modelValue 没变。
+		nextTick(() => { if (id === revision) nativeValue.value = code.value })
+		return next
+	}
+	onUnmounted(() => { revision++ })
+</script>
+
+<style>
+	.mio-code-input {
+		align-items: center;
+		width: 100%;
+	}
+
+	.mio-code-input-cells {
+		position: relative;
+		flex-direction: row;
+		width: 100%;
+	}
+
+	.mio-code-input-cell {
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		background-color: var(--mio-input-bg);
+		border: 1px solid var(--mio-border-color);
+		border-radius: var(--mio-radius-sm);
+	}
+
+	.mio-code-input-cell-underline {
+		background-color: transparent;
+		border-top-width: 0;
+		border-left-width: 0;
+		border-right-width: 0;
+		border-bottom-width: 2px;
+		border-radius: 0;
+	}
+
+	.mio-code-input-cell-active {
+		border-color: var(--mio-primary);
+	}
+
+	.mio-code-input-character {
+		font-size: var(--mio-text-xl);
+		line-height: var(--mio-leading-xl);
+		color: var(--mio-emphasis-color);
+	}
+
+	.mio-code-input-dot {
+		width: 10px;
+		height: 10px;
+		border-radius: 5px;
+		background-color: var(--mio-emphasis-color);
+	}
+
+	.mio-code-input-control {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		color: transparent;
+		opacity: 0.02;
+	}
+</style>

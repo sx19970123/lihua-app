@@ -1,0 +1,151 @@
+<template>
+	<view v-if="rendered" class="mio-transition" :class="rootClasses">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { transitionEnterMs, transitionLeaveMs } from './presets'
+	import type { TransitionName } from './presets'
+
+	// 组件库内部使用。动画容器只负责进出场，尺寸和手势由调用方管理。
+	const props = withDefaults(defineProps<{
+		// 是否显示动画内容。
+		show?: boolean
+		// 预设效果，默认 modal。
+		name?: TransitionName
+		// 是否播放入场动画。
+		enter?: boolean
+		// 是否播放退场动画。
+		leave?: boolean
+		// 是否固定铺满页面。
+		fullscreen?: boolean
+	}>(), {
+		show: false,
+		name: 'modal',
+		enter: true,
+		leave: true,
+		fullscreen: false
+	})
+
+	const emit = defineEmits<{
+		// 内容可交互时通知。
+		(e: 'enter'): void
+		// 退场完成、内容移除时通知。
+		(e: 'after-leave'): void
+	}>()
+
+	const rendered = ref(false)
+	const phase = ref<'hidden' | 'entered' | 'leaving'>('hidden')
+	const skipEnter = ref(false)
+	let timer: ReturnType<typeof setTimeout> | null = null
+	let revision = 0
+
+	const rootClasses = computed(() => {
+		const state = skipEnter.value && phase.value === 'entered' ? 'static' : phase.value
+		return [
+			props.fullscreen ? 'mio-transition-fullscreen' : '',
+			'mio-transition-' + props.name + '-' + state
+		]
+	})
+
+	// 切换方向或卸载时，取消上一轮动画的回调。
+	function cancelPending() {
+		revision++
+		if (timer != null) clearTimeout(timer)
+		timer = null
+	}
+
+	// 退场结束后卸载插槽。
+	function finishLeave() {
+		skipEnter.value = false
+		rendered.value = false
+		phase.value = 'hidden'
+		emit('after-leave')
+	}
+
+	watch(() => props.show, (show: boolean) => {
+		cancelPending()
+		if (show) {
+			if (!props.enter) {
+				skipEnter.value = true
+				phase.value = 'entered'
+				rendered.value = true
+				emit('enter')
+				return
+			}
+			skipEnter.value = false
+			// #ifdef APP
+			// 退场中重开时，从当前过渡值直接回到入场终点。
+			if (phase.value === 'leaving') {
+				phase.value = 'entered'
+				emit('enter')
+				return
+			}
+			// #endif
+			phase.value = 'hidden'
+			rendered.value = true
+			const opening = revision
+			// 让隐藏起始态先落到渲染层，再挂入场动画。
+			nextTick(() => {
+				if (opening !== revision) return
+				timer = setTimeout(() => {
+					timer = null
+					phase.value = 'entered'
+					// #ifndef APP
+					// 关键帧结束后切到同样的静态终点，释放 forwards 动画。
+					timer = setTimeout(() => {
+						timer = null
+						if (opening === revision) skipEnter.value = true
+					}, transitionEnterMs[props.name])
+					// #endif
+					emit('enter')
+				}, 32)
+			})
+		} else if (rendered.value) {
+			skipEnter.value = false
+			if (!props.leave || phase.value === 'hidden') {
+				finishLeave()
+				return
+			}
+			phase.value = 'leaving'
+			timer = setTimeout(() => {
+				timer = null
+				finishLeave()
+			}, transitionLeaveMs[props.name])
+		}
+	}, { immediate: true })
+
+	onUnmounted(cancelPending)
+</script>
+
+<style lang="scss" scoped>
+	@import './effects/modal';
+	@import './effects/slide-bottom';
+	@import './effects/fade';
+	.mio-transition {
+		min-height: 0;
+		flex-shrink: 1;
+		overflow: visible;
+	}
+
+	.mio-transition-fullscreen {
+		position: fixed;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 900;
+	}
+
+	/* #ifdef APP */
+	@include modal-phases(true);
+	@include slide-bottom-phases(true);
+	@include fade-phases(true);
+	/* #endif */
+	/* #ifndef APP */
+	@include modal-phases(false);
+	@include slide-bottom-phases(false);
+	@include fade-phases(false);
+	/* #endif */
+</style>

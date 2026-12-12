@@ -1,0 +1,288 @@
+<template>
+	<!-- @mio:omit :active :interactive :tint-color :root-class :root-style -->
+	<button-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :tint-color="displayedGlassTint"
+		:round="round" :block="block" :root-class="props.rootClass" :root-style="props.rootStyle">
+		<view class="mio-button"
+			:class="[buttonClass, text === '' && !slots.default && (icon !== '' || slots.icon) ? iconOnlyClass : '']"
+			:style="[buttonStyle, slots.default || slots.icon ? '' : pillStyle, plainRootStyle]">
+			<view v-if="gradientStyle !== ''" class="mio-button-background" :class="round ? 'mio-button-round' : ''"
+				:style="gradientStyle" />
+			<view v-else-if="fillStyle !== ''" class="mio-button-background" :class="round ? 'mio-button-round' : ''"
+				:style="fillStyle" />
+			<view v-if="feedbackStyle !== ''" class="mio-button-background mio-button-feedback"
+				:class="[round ? 'mio-button-round' : '', surfacePressed ? 'mio-button-feedback-pressed' : '']"
+				:style="feedbackStyle" />
+			<!-- @mio:standard -->
+			<!-- #ifdef APP-ANDROID -->
+			<view ref="nativeRippleEl" class="mio-drawable-ripple-layer" />
+			<!-- #endif -->
+			<!-- @mio:end -->
+			<!-- 纯文本按钮隐藏整块内容并保留占位，加载动画在按钮中央显示。 -->
+			<view class="mio-button-content" :class="loading && icon === '' && !slots.icon ? 'mio-button-content-hidden' : contentPressable && surfacePressed ? 'mio-button-content-pressed' : ''">
+				<view v-if="icon !== '' || slots.icon || (loading && text === '' && !slots.default)" class="mio-button-icon-box"
+					:class="[iconLineClass, text !== '' || slots.default ? 'mio-button-icon-gap' : 'mio-button-icon-center']"
+					:style="(text !== '' || slots.default) && (!opticalLayout || slots.icon || slots.default) ? '' : iconWidth">
+					<!-- 有图标时只隐藏图标内容，原来的宽度和旁边的文字位置不变。 -->
+					<view v-if="icon !== '' || slots.icon" class="mio-button-icon-content" :class="loading ? 'mio-button-content-hidden' : ''">
+						<slot name="icon" :iconSize="iconSize" :iconLineHeight="iconSize" :color="foreground">
+							<mio-icon v-if="icon !== ''" :name="icon" :size="iconSize" :color="foreground" :optical-alignment="opticalLayout" />
+						</slot>
+					</view>
+					<view v-if="loading && (icon !== '' || slots.icon)" class="mio-button-loading">
+						<mio-loading :size="iconSize" :color="foreground" />
+					</view>
+				</view>
+				<text v-if="text !== '' && !slots.default && !rule.underline" class="mio-button-label" :class="labelClass"
+					:style="labelStyle">{{ text }}</text>
+				<view v-else-if="text !== '' || slots.default" class="mio-button-label">
+					<slot>
+						<text :class="labelClass" :style="labelStyle">{{ text }}</text>
+					</slot>
+					<view v-if="rule.underline" class="mio-button-link-line" :style="linkLineStyle" />
+				</view>
+			</view>
+			<view v-if="loading && icon === '' && !slots.icon" class="mio-button-loading">
+				<mio-loading :size="iconSize" :color="foreground" />
+			</view>
+			<!-- #ifdef MP-WEIXIN -->
+			<button :id="buttonId" class="mio-button-native" :class="round ? 'mio-button-round' : ''" style="color:transparent;background-color:transparent" hover-class="none"
+				:disabled="blocked" :form-type="blocked ? '' : formType" :open-type="blocked ? '' : openType"
+				:lang="lang" :session-from="sessionFrom" :send-message-title="sendMessageTitle"
+				:send-message-path="sendMessagePath" :send-message-img="sendMessageImg" :show-message-card="showMessageCard"
+				:app-parameter="appParameter" :group-id="groupId" :guild-id="guildId" :public-id="publicId"
+				:phone-number-no-quota-toast="phoneNumberNoQuotaToast"
+				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"
+				@touchcancel="cancelTouchPress" @click="onClick"
+				@getuserinfo="emit('getuserinfo', $event)" @contact="emit('contact', $event)"
+				@getphonenumber="emit('getphonenumber', $event)" @getrealtimephonenumber="emit('getrealtimephonenumber', $event)"
+				@chooseavatar="emit('chooseavatar', $event)" @opensetting="emit('opensetting', $event)"
+				@launchapp="emit('launchapp', $event)" @error="emit('error', $event)"
+				@agreeprivacyauthorization="emit('agreeprivacyauthorization', $event)"
+				@chooseaddress="emit('chooseaddress', $event)" @chooseinvoicetitle="emit('chooseinvoicetitle', $event)"
+				@addgroupapp="emit('addgroupapp', $event)" @subscribe="emit('subscribe', $event)"
+				@login="emit('login', $event)" @createliveactivity="emit('createliveactivity', $event)">{{ ariaLabel ?? text }}</button>
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			<button class="mio-button-native" :class="round ? 'mio-button-round' : ''" style="color:transparent;background-color:transparent" hover-class="none"
+				:disabled="blocked" :form-type="blocked ? '' : formType"
+				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"
+				@touchcancel="cancelTouchPress" @click="onClick">{{ ariaLabel ?? text }}</button>
+			<!-- #endif -->
+		</view>
+	</button-surface>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	import { useMioTheme } from '@/utils/mio/theme'
+	// @mio:standard
+	import { MIO_RADIUS_MD } from '@/utils/mio/tokens'
+	// @mio:end
+	import ButtonSurface from './parts/button-surface.uvue'
+	import { useButtonStyle } from './core/button-style'
+	import { useButtonLayout } from './core/button-layout'
+	import type { ButtonIconSlotProps, ButtonProps } from './types'
+
+	// 第 3 级，保留微信开放能力与各端通用表单操作。
+	defineOptions({ externalClasses: ['root-class'] })
+
+	// iOS 增量编译可能沿用导入的 ButtonProps，新增的样式属性在组件内显式声明。
+	const props = withDefaults(defineProps<ButtonProps & {
+		rootClass?: string
+		rootStyle?: StyleValue
+	}>(), {
+		text: '', type: 'primary', size: 'default', round: false, opticalAlignment: true,
+		block: false, icon: '', loading: false, disabled: false, formType: '', openType: '', phoneNumberNoQuotaToast: true
+	})
+	const emit = defineEmits<{
+		// 可交互时转发按钮点击。
+		(event: 'click', value: UniPointerEvent): void
+		// 保留微信开放能力的原始事件。
+		(event: 'getuserinfo' | 'contact' | 'getphonenumber' | 'getrealtimephonenumber' | 'chooseavatar'
+			| 'opensetting' | 'launchapp' | 'error' | 'agreeprivacyauthorization' | 'chooseaddress'
+			| 'chooseinvoicetitle' | 'addgroupapp' | 'subscribe' | 'login' | 'createliveactivity', value: UniEvent): void
+	}>()
+	defineSlots<{ default(): unknown, icon(props: ButtonIconSlotProps): unknown }>()
+	const slots = useSlots()
+	const themeStore = useMioTheme()
+
+	const blocked = computed(() => props.disabled || props.loading)
+	const appearanceStyle = useButtonStyle(props, themeStore, blocked)
+	const { appearance, rule, plain, foreground, labelStyle, linkLineStyle, contentPressable,
+		gradientStyle, fillStyle, feedbackStyle, plainRootStyle, buttonStyle } = appearanceStyle
+	const { iconSize, labelClass, opticalLayout, iconLineClass, iconWidth, iconOnlyClass, pillStyle } =
+		useButtonLayout(props, () => rule.value.feedback === 'content')
+
+	// @mio:standard
+	const { color, resolvedGlass, glassInteractive, glassTint, pressedGlassTint } = appearanceStyle
+	const nativeRippleEl = ref<UniElement | null>(null)
+	const press = usePressFeedback({ blocked: () => blocked.value || glassInteractive.value, singleTouch: true })
+	// @mio:end
+	// @mio:lite const press = usePressFeedback({ blocked: () => blocked.value, singleTouch: true })
+	const { pressed, suppressed: pressSuppressed, move: onTouchMove, end: onTouchEnd, cancelTouch: cancelTouchPress } = press
+	const surfacePressed = computed(() => pressed.value && !blocked.value)
+	const buttonClass = computed(() => [
+		'mio-button-' + props.size,
+		props.round ? 'mio-button-round' : '',
+		contentPressable.value && !pressSuppressed.value ? 'mio-button-content-pressable' : '',
+		pressSuppressed.value ? 'mio-button-press-suppressed' : '',
+		plain.value ? props.rootClass ?? '' : ''
+	])
+
+	// @mio:standard
+	const displayedGlassTint = computed(() => surfacePressed.value ? pressedGlassTint.value ?? glassTint.value : glassTint.value)
+
+	// 原生按钮和视觉层使用同一次按压反馈。
+	function onTouchStart(event: UniTouchEvent) {
+		press.start(event, () => ({
+			element: nativeRippleEl.value,
+			color: foreground.value,
+			radius: props.round ? -1 : MIO_RADIUS_MD,
+			opacity: !themeStore.isDark && !resolvedGlass.value.enabled
+				&& color.value === 'secondary' && rule.value.feedback !== 'content' ? 0.20 : 0.56
+		}))
+	}
+	// @mio:end
+	// @mio:lite const onTouchStart = press.start
+	watch(appearance, press.cancel)
+
+	// 禁用与加载状态下不向外发出点击。
+	function onClick(event: UniPointerEvent) {
+		if (!blocked.value) emit('click', event)
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/motion.scss';
+	/* @mio:standard */
+	@import '@/styles/mio/drawable-ripple.scss';
+	/* @mio:end */
+
+	.mio-button {
+		position: relative;
+		display: flex;
+		align-self: stretch;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin: 0;
+		padding: var(--mio-control-pad-y) calc(var(--mio-gap-2xl) - 1px);
+		border: 1px solid transparent;
+		border-radius: var(--mio-radius-md);
+		background-color: transparent;
+		font-size: var(--mio-text-base);
+		line-height: var(--mio-leading-base);
+		font-weight: 400;
+		color: var(--mio-emphasis-color);
+	}
+
+	.mio-button-small {
+		padding-top: var(--mio-control-pad-y-sm);
+		padding-bottom: var(--mio-control-pad-y-sm);
+		font-size: var(--mio-text-sm);
+		line-height: var(--mio-leading-sm);
+	}
+
+	.mio-button-large {
+		padding-top: var(--mio-control-pad-y-lg);
+		padding-bottom: var(--mio-control-pad-y-lg);
+		font-size: var(--mio-text-lg);
+		line-height: var(--mio-leading-lg);
+	}
+	.mio-button-icon-only { padding-left: var(--mio-gap-md); padding-right: var(--mio-gap-md); }
+	.mio-button-icon-small { padding-left: 7px; padding-right: 7px; }
+	.mio-button-icon-large { padding-left: 15px; padding-right: 15px; }
+	.mio-button-background {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		border-radius: var(--mio-radius-md);
+		pointer-events: none;
+	}
+
+	.mio-button-content {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 1;
+		overflow: visible;
+		pointer-events: none;
+	}
+
+	.mio-button-label { position: relative; flex-shrink: 1; }
+	.mio-button-content-hidden { opacity: 0; }
+	.mio-button-content-pressed { opacity: $mio-pressed-content-opacity; }
+	.mio-button-loading {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+	}
+	.mio-button-link-line { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; }
+
+	.mio-button-icon-box {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		flex-shrink: 0;
+		align-items: center;
+		overflow: visible;
+	}
+
+	.mio-button-icon-content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		overflow: visible;
+	}
+
+	.mio-button-icon-line { height: var(--mio-leading-base); }
+	.mio-button-icon-line-small { height: var(--mio-leading-sm); }
+	.mio-button-icon-line-large { height: var(--mio-leading-lg); }
+	.mio-button-icon-center { justify-content: center; }
+	.mio-button-icon-gap { margin-right: var(--mio-gap-xs); }
+
+	/* 内容层允许触摸穿透，原生按钮覆盖整块触区。 */
+	.mio-button-native {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		z-index: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--mio-radius-md);
+		background-color: transparent;
+	}
+	.mio-button-round { border-radius: var(--mio-radius-full); }
+	.mio-button-feedback { opacity: 0; }
+	.mio-button-feedback-pressed { opacity: 1; }
+
+	/* #ifdef WEB || MP-WEIXIN */
+	.mio-button-native::after { border: 0; }
+	/* #endif */
+	/* #ifdef WEB */
+	@media (hover: hover) {
+		.mio-button:hover:not(.mio-button-press-suppressed) .mio-button-feedback { opacity: 0.45; }
+		.mio-button:hover .mio-button-feedback-pressed,
+		.mio-button:active:not(.mio-button-press-suppressed) .mio-button-feedback { opacity: 1; }
+		.mio-button-content-pressable:hover .mio-button-content:not(.mio-button-content-pressed) { opacity: 0.9; }
+		.mio-button-content-pressable:active .mio-button-content { opacity: $mio-pressed-content-opacity; }
+	}
+	/* #endif */
+</style>

@@ -1,0 +1,57 @@
+<template>
+	<text v-if="icon != null" class="mio-icon" :class="props.rootClass" :style="[glyphStyle, resolvedRootStyle]">{{ icon.glyph }}</text>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+
+	import { iconOpticalOffset, resolveIcon } from './index'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		// 两个样式属性作用于渲染图标字形的 text 节点。
+		rootClass?: string
+		rootStyle?: StyleValue
+		// 图标名或 family:name。
+		name?: string
+		// 显式指定的图标库优先于名称前缀。
+		family?: string
+		// 图标字号，单位 px。
+		size?: number
+		// 图标字形颜色。
+		color?: string
+		// 依据内置箭头字形的留白修正横向位置。
+		opticalAlignment?: boolean
+	}>()
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const icon = computed(() => resolveIcon(props.name ?? '', props.family))
+
+	// 直接给 text 指定字体，行高沿用字体默认值，给字形留足空间。
+	const glyphStyle = computed(() => {
+		const size = props.size != null && Number.isFinite(props.size) && props.size > 0 ? props.size : 0
+		const sizeStyle = size > 0 ? 'font-size:' + size + 'px;' : ''
+		const familyStyle = icon.value != null ? 'font-family:' + icon.value.fontFamily + ';' : ''
+		let offsetStyle = ''
+		const glyph = icon.value
+		if (props.opticalAlignment && size > 0 && glyph != null) {
+			const offset = iconOpticalOffset(glyph.glyph, glyph.fontFamily)
+			if (offset !== 0) offsetStyle = 'transform:translateX(' + size * offset + 'px);'
+		}
+		return familyStyle + sizeStyle + offsetStyle + (props.color != null ? 'color:' + props.color : '')
+	})
+</script>
+
+<style scoped>
+	@font-face {
+		font-family: LihuaUiIconsR3;
+		src: url('./assets/lihua-ui-icons.ttf');
+	}
+
+	.mio-icon {
+		font-weight: normal;
+		font-style: normal;
+	}
+</style>

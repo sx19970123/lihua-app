@@ -1,7 +1,7 @@
 <template>
 	<view class="lh-cap">
-		<!-- 遮罩与浮层同父兄弟、同为 fixed，层序靠显式 z-index（浮层高于 app-mask 的 999） -->
-		<app-mask :visible="visible" :duration="MODAL_LEAVE_MS" />
+		<!-- 遮罩与浮层同父兄弟、同为 fixed，层序靠显式 z-index（浮层高于 mio-mask 的 999） -->
+		<mio-mask :visible="visible" :duration="MODAL_LEAVE_MS" />
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 用 catchtouchmove 阻止背景页滚动，卡片内滑块仍先处理自身手势。 -->
 		<view v-if="visible || rendered" class="lh-cap-mask" @touchmove.stop.prevent="onMaskTouchMove">
@@ -10,38 +10,38 @@
 		<view v-if="visible || rendered" class="lh-cap-mask" @touchmove="onMaskTouchMove">
 		<!-- #endif -->
 			<view class="lh-cap-center" :style="centerStyle">
-				<app-transition :show="visible" name="modal" @enter="rendered = true" @after-leave="finishClose">
+				<mio-transition :show="visible" name="modal" @enter="rendered = true" @after-leave="finishClose">
 					<view class="lh-cap-card" :class="sizeClass">
 						<!-- 右上操作区：App/Web 常驻节点 opacity 过渡淡入淡出；微信端 v-if 挂卸 -->
 						<!-- 点击挂外层 view（uni-icons 的 click 转发在微信端不可靠） -->
 						<!-- #ifndef MP-WEIXIN -->
 						<view class="lh-cap-opts" :class="{ 'lh-cap-opts--show': optsVisible }">
-							<view class="lh-cap-opts-btn" hover-class="app-pressed-text" :hover-stay-time="100"
+							<view class="lh-cap-opts-btn" hover-class="mio-pressed-text" :hover-stay-time="100"
 								@click="refresh(false)">
-								<app-icon class="lh-cap-opts-icon" name="refresh" />
+								<mio-icon class="lh-cap-opts-icon" name="refresh" />
 							</view>
-							<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="app-pressed-text" :hover-stay-time="100"
+							<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="mio-pressed-text" :hover-stay-time="100"
 								@click="close()">
-								<app-icon class="lh-cap-opts-icon" name="close" />
+								<mio-icon class="lh-cap-opts-icon" name="close" />
 							</view>
 						</view>
 						<!-- #endif -->
 						<!-- #ifdef MP-WEIXIN -->
 						<view v-if="optsVisible" class="lh-cap-opts lh-cap-opts--show">
-							<view class="lh-cap-opts-btn" hover-class="app-pressed-text" :hover-stay-time="100"
+							<view class="lh-cap-opts-btn" hover-class="mio-pressed-text" :hover-stay-time="100"
 								@click="refresh(false)">
-								<app-icon class="lh-cap-opts-icon" name="refresh" />
+								<mio-icon class="lh-cap-opts-icon" name="refresh" />
 							</view>
-							<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="app-pressed-text" :hover-stay-time="100"
+							<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="mio-pressed-text" :hover-stay-time="100"
 								@click="close()">
-								<app-icon class="lh-cap-opts-icon" name="close" />
+								<mio-icon class="lh-cap-opts-icon" name="close" />
 							</view>
 						</view>
 						<!-- #endif -->
 
 						<!-- 切换期间中央 loading：滑出完成且响应未到才显示，数据到进 in 相位即藏 -->
 						<view v-if="slidePhase === 'waiting'" class="lh-cap-switch-loading">
-							<app-loading :size="24" />
+							<mio-loading :size="24" />
 							<text class="lh-cap-zone-text">正在加载...</text>
 						</view>
 
@@ -49,7 +49,7 @@
 						<view class="lh-cap-clip">
 							<!-- 加载 / 错误 -->
 							<view v-if="captchaLoading" class="lh-cap-zone">
-								<app-loading :size="24" />
+								<mio-loading :size="24" />
 								<text class="lh-cap-zone-text">加载中...</text>
 							</view>
 							<!-- view 承担居中，点击挂外层 -->
@@ -77,8 +77,8 @@
 										<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-unit-thumb">
 											<button class="lh-cap-thumb-button" hover-class="none"
 												:style="themeBg"></button>
-											<app-loading v-if="powPhase === 'mining'" :size="20" :color="thumbIconColor" />
-											<app-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
+											<mio-loading v-if="powPhase === 'mining'" :size="20" :color="thumbIconColor" />
+											<mio-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
 										</view>
 									</view>
 								</view>
@@ -134,8 +134,8 @@
 										<view v-if="!showResult" class="lh-cap-unit-thumb">
 											<button class="lh-cap-thumb-button" hover-class="none"
 												:style="themeBg"></button>
-											<app-loading v-if="verifying" :size="20" :color="thumbIconColor" />
-											<app-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
+											<mio-loading v-if="verifying" :size="20" :color="thumbIconColor" />
+											<mio-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
 										</view>
 									</view>
 								</view>
@@ -145,24 +145,20 @@
 						<!-- 校验期间透明阻断层 -->
 						<view v-if="verifying || !visible" class="lh-cap-freeze" @click.stop @touchmove="onFreezeTouchMove"></view>
 					</view>
-				</app-transition>
+				</mio-transition>
 			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import AppIcon from '@/components/app-icon/index.uvue'
 	// 验证码组件：业务页直接挂载，<Captcha ref @success> + captchaRef.open()，四端同一条路径。
-	// 压暗交给 app-mask（页面内层 + 导航栏/tabBar 原生条带）；本组件只出全屏浮层与卡片。
+	// 压暗交给 mio-mask（页面内层 + 导航栏/tabBar 原生条带）；本组件只出全屏浮层与卡片。
 	// 文件分工：captcha-context 共享状态；captcha-platform 与 platform/ 滑切写层；captcha-card 开关与任务清理；captcha-flow 取码滑切、提交与刷新；captcha-measure 量测；captcha-drag 触摸与直驱。
-	import AppMask from '@/components/app-mask/index.uvue'
-	import AppTransition from '@/components/app-transition/index.uvue'
-	import { MODAL_LEAVE_MS } from '@/components/app-transition/presets'
-	import AppLoading from '@/components/app-loading/index.uvue'
-	import { useThemeStore } from '@/stores/theme'
-	import { resolveColors } from '@/utils/components/color'
-	import { useFormFactor } from '@/utils/form-factor'
+	import { MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { resolveColors } from '@/utils/mio/components/color'
+	import { useFormFactor } from '@/utils/mio/form-factor'
 	// #ifdef MP-WEIXIN
 	import { createPlatform } from './platform/mp'
 	// #endif
@@ -176,15 +172,14 @@
 	import { createCaptchaMeasure } from './captcha-measure'
 
 	const props = defineProps<{
-		// 主色（取色标准：语义名/预设名/hex，单 prop，亮暗由引擎派生）；未识别回落 class 内 token var(--std-primary)
+		// 主色（取色标准：语义名/预设名/hex，单 prop，亮暗由引擎派生）；未识别回落 class 内 token var(--mio-primary)
 		color ?: string
 	}>()
 
 	// 取色标准（utils/components/color.ts）：resolveColors 唯一出口，底色取 base 槽、底上图标/文字取 solidText 自动选字
-	const themeStore = useThemeStore()
-	themeStore.init()
+	const themeStore = useMioTheme()
 	const themeSet = computed(() => resolveColors(props.color ?? 'primary', themeStore.isDark))
-	// 对象语法 style 绑定：bg 空串时 class 内 var(--std-primary) 接管
+	// 对象语法 style 绑定：bg 空串时 class 内 var(--mio-primary) 接管
 	const themeBg = computed(() : any => themeSet.value?.base ? { backgroundColor: themeSet.value.base } : {})
 	const baseColor = computed(() : string => themeSet.value?.base ?? '')
 	const thumbIconColor = computed(() : string => themeSet.value?.solidText ?? '#ffffff')
@@ -299,9 +294,9 @@
 
 <style lang="scss">
 	/* 按压类（styles/press.scss） */
-	@import '@/styles/press.scss';
+	@import '@/styles/mio/press.scss';
 
-	/* 全屏浮层：拦截触摸、居中卡片；压暗交给 app-mask，本层不画背景 */
+	/* 全屏浮层：拦截触摸、居中卡片；压暗交给 mio-mask，本层不画背景 */
 	.lh-cap-mask {
 		position: fixed;
 		top: 0;
@@ -324,11 +319,11 @@
 	.lh-cap-card {
 		position: relative;
 		width: 320px;
-		border-radius: var(--std-radius);
-		background-color: var(--std-emphasis-bg);
+		border-radius: var(--mio-radius);
+		background-color: var(--mio-emphasis-bg);
 		/* 浮层软影 */
 		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-		padding: var(--std-gap-lg);
+		padding: var(--mio-gap-lg);
 		overflow: hidden;
 		transition: height 300ms ease;
 	}
@@ -487,7 +482,7 @@
 
 	.lh-cap-opts-icon {
 		font-size: 20px;
-		color: var(--std-fourth-color);
+		color: var(--mio-fourth-color);
 	}
 
 	/* 中央区（loading / POW 结果） */
@@ -498,9 +493,9 @@
 	}
 
 	.lh-cap-zone-text {
-		margin-top: var(--std-gap-sm);
+		margin-top: var(--mio-gap-sm);
 		font-size: 14px;
-		color: var(--std-secondary-color);
+		color: var(--mio-secondary-color);
 	}
 
 	.lh-cap-error {
@@ -511,7 +506,7 @@
 
 	.lh-cap-error-text {
 		font-size: 14px;
-		color: var(--std-danger);
+		color: var(--mio-danger);
 	}
 
 	/* POW */
@@ -542,15 +537,15 @@
 	}
 
 	.lh-cap-ribbon-ok {
-		background-color: var(--std-success);
+		background-color: var(--mio-success);
 	}
 
 	.lh-cap-ribbon-no {
-		background-color: var(--std-danger);
+		background-color: var(--mio-danger);
 	}
 
 	.lh-cap-ribbon-text {
-		font-size: var(--std-text-sm);
+		font-size: var(--mio-text-sm);
 		color: #ffffff;
 		opacity: 0;
 		animation: lh-cap-ribbon-text 300ms ease 250ms forwards;
@@ -597,15 +592,15 @@
 	.lh-cap-tip {
 		font-size: 15px;
 		font-weight: bold;
-		color: var(--std-secondary-color);
+		color: var(--mio-secondary-color);
 		/* 上与左右=padding 16，下 12（内容总高不变） */
-		margin: 0 0 var(--std-gap-md) var(--std-gap-xs);
+		margin: 0 0 var(--mio-gap-md) var(--mio-gap-xs);
 	}
 
 	.lh-cap-click-tips {
 		flex-direction: row;
 		align-items: center;
-		margin-bottom: var(--std-gap-sm);
+		margin-bottom: var(--mio-gap-sm);
 	}
 
 	.lh-cap-click-hint {
@@ -697,11 +692,11 @@
 	}
 
 	.lh-cap-status-ok {
-		background-color: var(--std-success);
+		background-color: var(--mio-success);
 	}
 
 	.lh-cap-status-no {
-		background-color: var(--std-danger);
+		background-color: var(--mio-danger);
 	}
 
 	.lh-cap-status-text {
@@ -723,8 +718,8 @@
 		width: 26px;
 		height: 26px;
 		border-radius: 50%;
-		background-color: var(--std-primary);
-		border: 2px solid var(--std-click-dot-border);
+		background-color: var(--mio-primary);
+		border: 2px solid var(--mio-click-dot-border);
 		justify-content: center;
 		align-items: center;
 	}
@@ -738,9 +733,9 @@
 	.lh-cap-track {
 		width: 288px;
 		height: 40px;
-		margin-top: var(--std-gap-md);
-		border-radius: var(--std-radius-full);
-		background-color: var(--std-active-bg);
+		margin-top: var(--mio-gap-md);
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-active-bg);
 		position: relative;
 		overflow: hidden;
 	}
@@ -762,7 +757,7 @@
 		left: 0;
 		width: 328px;
 		height: 40px;
-		background-color: var(--std-primary);
+		background-color: var(--mio-primary);
 		opacity: 0.5;
 		border-radius: 0 20px 20px 0;
 		transform: translateX(-288px);
@@ -774,7 +769,7 @@
 		left: 288px;
 		width: 40px;
 		height: 40px;
-		border-radius: var(--std-radius-full);
+		border-radius: var(--mio-radius-full);
 		justify-content: center;
 		align-items: center;
 	}
@@ -788,8 +783,8 @@
 		margin: 0;
 		padding: 0;
 		border: 0;
-		border-radius: var(--std-radius-full);
-		background-color: var(--std-primary);
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-primary);
 	}
 
 	/* #ifdef MP-WEIXIN || WEB */
@@ -811,9 +806,9 @@
 		height: 40px;
 		line-height: 40px;
 		text-align: center;
-		font-size: var(--std-text-sm);
+		font-size: var(--mio-text-sm);
 		/* 色带划过时文字压在半透明主题色上，用次级灰保对比（fourth 灰叠色带上对比度 1.03 近隐形） */
-		color: var(--std-secondary-color);
+		color: var(--mio-secondary-color);
 	}
 
 	/* 校验阻断层 */

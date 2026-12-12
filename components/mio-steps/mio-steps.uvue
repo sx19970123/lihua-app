@@ -1,0 +1,96 @@
+<template>
+	<view ref="viewportEl" class="mio-steps-viewport" :class="props.rootClass" :style="resolvedRootStyle">
+		<!-- 内容经插槽常驻挂载（状态保留），槽宽由调用方按 1/count 给定 -->
+		<view class="mio-steps-track" :style="trackStyle" ref="trackEl">
+			<slot />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useFormFactor } from '@/utils/mio/form-factor'
+	import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
+	// 第 3 级，App 和 Web 直接写入轨道位移，其他端使用响应式样式。
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		// 两个样式属性作用于横向轨道外的可视窗口。
+		rootClass?: string
+		rootStyle?: StyleValue
+		// 当前步骤下标，从 0 开始。
+		current: number
+		// 步骤数，每个插槽子项宽度为轨道宽度的 1/count。
+		count: number
+	}>()
+	defineSlots<{ default(): unknown }>()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	const viewportEl = ref<UniElement | null>(null)
+	const trackEl = ref<UniElement | null>(null)
+	const formFactor = useFormFactor()
+	const viewportWidth = ref(0)
+	const width = computed(() => viewportWidth.value > 0 ? viewportWidth.value : formFactor.width.value)
+	const count = computed(() => Number.isFinite(props.count) ? Math.max(0, Math.floor(props.count)) : 0)
+	const current = computed(() => Number.isFinite(props.current)
+		? Math.max(0, Math.min(Math.floor(props.current), count.value - 1)) : 0)
+	const transform = computed(() => `translateX(${-(current.value * width.value)}px)`)
+	const trackStyle = computed(() => {
+		const trackWidth = (width.value * count.value) + 'px'
+		// #ifndef APP || WEB
+		return { width: trackWidth, transform: transform.value }
+		// #endif
+		// #ifdef APP || WEB
+		return { width: trackWidth }
+		// #endif
+	})
+
+	let measureId = 0
+	// 按窗口实测宽度更新轨道，忽略过时结果。
+	const measure = () => {
+		const element = viewportEl.value
+		const id = ++measureId
+		readElementRect(element).then((rect) => {
+			const w = rect?.width ?? 0
+			if (id === measureId && Number.isFinite(w) && w > 0) viewportWidth.value = w
+		})
+	}
+	watch([viewportEl, formFactor.events, () => props.rootClass, resolvedRootStyle], measure, { flush: 'post' })
+
+	let stopObserving : (() => void) | null = null
+	watch(viewportEl, (element) => {
+		stopObserving?.()
+		stopObserving = element == null ? null : observeElementSize(element, () => {
+			if (viewportEl.value === element) measure()
+		})
+	}, { flush: 'post' })
+	// #ifdef APP || WEB
+	watch([trackEl, transform], () => {
+		trackEl.value?.style.setProperty('transform', transform.value)
+	}, { flush: 'post' })
+	// #endif
+
+	// 不支持尺寸监听的环境可在父级布局变化后主动重测。
+	defineExpose({ refresh: measure })
+	onMounted(measure)
+	onUnmounted(() => {
+		measureId++
+		stopObserving?.()
+	})
+</script>
+
+<style lang="scss">
+	.mio-steps-viewport {
+		flex: 1;
+		overflow: hidden;
+	}
+
+	.mio-steps-track {
+		flex-direction: row;
+		height: 100%;
+		transition-property: transform;
+		transition-duration: 300ms;
+		transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+	}
+</style>

@@ -1,0 +1,132 @@
+<template>
+	<view :id="viewId" class="mio-wheel-native" :class="props.rootClass" :style="[viewportStyle, resolvedRootStyle]" />
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	// iOS：通过原生宿主挂载系统滚轮，选中项由 UIKit 回调。
+	import { isBuiltinIcon, resolveIcon } from '@/components/mio-icon/index'
+	import type { IconName } from '@/components/mio-icon/types'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { darkPalette, lightPalette } from '@/utils/mio/components/color'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { MIO_EMPHASIS, MIO_EMPHASIS_DARK } from '@/utils/mio/tokens'
+	import { attachWheel, detachWheel, selectWheel, updateWheel } from '@/uni_modules/mio-native-wheel'
+	import type { WheelColors } from '@/uni_modules/mio-native-wheel/utssdk/interface.uts'
+	import type { WheelOption } from '../types'
+	import type { WheelMetrics } from '../../shared/mio/wheel/size'
+	import { stableList } from '../core/stable-list'
+	import { nextWheelId } from '../core/wheel-id'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = defineProps<{
+		rootClass?: string
+		rootStyle?: StyleValue
+		/** 本次挂载对应的回调来源。 */
+		generation: number
+		/** 当前列的选项。 */
+		options: WheelOption[]
+		/** 初始行和程序定位的目标行。 */
+		index: number
+		/** 跳过禁用项等程序定位的指令序号。 */
+		placement: number
+		/** 文字与行高。 */
+		metrics: WheelMetrics
+		/** 可见行数。 */
+		rows: number
+		/** 行文字颜色，空串沿用主题色。 */
+		selectedColor?: string
+	}>()
+
+	const emit = defineEmits<{
+		/** UIKit 停在新的一行。 */
+		(e: 'select', generation: number, index: number): void
+		(e: 'unavailable', generation: number): void
+	}>()
+
+	const RETRY_MS = 32
+	const RETRIES = 5
+	const themeStore = useMioTheme()
+	const generation = props.generation
+	const viewId = nextWheelId()
+	const viewportStyle = computed(() => 'height:' + props.metrics.rowHeight * props.rows + 'px;')
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const labels = stableList(() => props.options.map(item => item.label))
+	const icons = stableList(() => props.options.map(item => nativeGlyph(item.icon)))
+	const disabled = stableList(() => {
+		const indices: number[] = []
+		props.options.forEach((item, index) => { if (item.disabled) indices.push(index) })
+		return indices
+	})
+	const colors = computed((): WheelColors => {
+		const dark = themeStore.isDark
+		const raw = props.selectedColor?.trim() ?? ''
+		const color = /^#[0-9a-f]{3}$/i.test(raw)
+			? '#' + raw[1] + raw[1] + raw[2] + raw[2] + raw[3] + raw[3]
+			: (/^#[0-9a-f]{6}$/i.test(raw) ? raw : '')
+		return {
+			text: color || (dark ? MIO_EMPHASIS_DARK : MIO_EMPHASIS),
+			disabled: dark ? darkPalette.fourthColor : lightPalette.fourthColor
+		}
+	})
+
+	let attached = false
+	let alive = true
+	let retries = 0
+	let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+	/** 取系统滚轮能渲染的内置图标字形。 */
+	function nativeGlyph(icon?: IconName): string {
+		const resolved = icon == null ? null : resolveIcon(icon)
+		return resolved != null && isBuiltinIcon(resolved) ? resolved.glyph : ''
+	}
+
+	/** 只接受当前挂载实例的单列选中回调。 */
+	function onNativeChange(column: number, index: number) {
+		if (alive && attached && column === 0) emit('select', generation, index)
+	}
+
+	/** 宿主尚未可用时重试挂载。 */
+	function attach() {
+		retryTimer = null
+		if (!alive || props.options.length === 0) return
+		const { rowHeight, fontSize } = props.metrics
+		try {
+			attached = attachWheel(viewId, labels.value, icons.value, [props.options.length], disabled.value, [props.index],
+				rowHeight, fontSize, colors.value, onNativeChange)
+		} catch (error) {
+			console.warn('[mio-wheel-picker] iOS 系统滚轮挂载异常', error)
+			emit('unavailable', generation)
+			return
+		}
+		if (attached) return
+		if (retries < RETRIES) {
+			retries++
+			retryTimer = setTimeout(attach, RETRY_MS)
+		} else emit('unavailable', generation)
+	}
+
+	/** 刷新文字、样式和尺寸，保持入口给出的选中行。 */
+	function refresh() {
+		if (!attached) return
+		const { rowHeight, fontSize } = props.metrics
+		updateWheel(viewId, labels.value, icons.value, [props.options.length], disabled.value, [props.index],
+			rowHeight, fontSize, colors.value)
+	}
+
+	watch([labels, icons, disabled, colors, () => props.metrics], refresh)
+	watch(() => props.placement, () => {
+		if (attached && props.options.length > 0) selectWheel(viewId, 0, props.index, true)
+	})
+	onMounted(attach)
+	onBeforeUnmount(() => {
+		alive = false
+		if (retryTimer != null) clearTimeout(retryTimer)
+		if (attached) detachWheel(viewId)
+	})
+</script>
+
+<style lang="scss" scoped>
+	.mio-wheel-native { width: 100%; }
+</style>

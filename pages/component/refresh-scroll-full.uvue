@@ -1,21 +1,18 @@
 <template>
-	<app-refresh-scroll :refresh="reload" :load-more="loadNext" :has-more="count < total" safe-area-bottom>
+	<mio-refresh-scroll :refresh="reload" :load-more="loadNext" :has-more="count < total" safe-area-bottom>
 		<view class="page-padding demo-page">
 			<demo-header title="整页下拉刷新" desc="回到顶部下拉刷新，接近底部加载更多。" />
 			<view class="demo-section">
-				<app-list :title="'已显示 ' + count + ' 条'">
-					<app-list-item v-for="item in count" :key="item"
+				<mio-list :title="'已显示 ' + count + ' 条'">
+					<mio-list-item v-for="item in count" :key="item" :divider="item > 1" :hover="false"
 						:title="'列表项 ' + item" :value="'第 ' + version + ' 批'" />
-				</app-list>
+				</mio-list>
 			</view>
 		</view>
-	</app-refresh-scroll>
+	</mio-refresh-scroll>
 </template>
 
 <script setup lang="ts">
-	import AppList from '@/components/app-list/app-list.uvue'
-	import AppListItem from '@/components/app-list-item/app-list-item.uvue'
-	import AppRefreshScroll from '@/components/app-refresh-scroll/index.uvue'
 	import DemoHeader from './demo-header.uvue'
 
 	const pageSize = 24

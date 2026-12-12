@@ -1,0 +1,404 @@
+<template>
+	<view class="mio-swipe-action" :class="[props.rootClass, removing ? 'mio-swipe-action-removing' : '']" :style="resolvedRootStyle"
+		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+		<!-- 行底分隔线（消费方内层行须 :divider="false"） -->
+		<mio-divider v-if="divider" class="mio-swipe-line" no-margin :hairline="false" />
+		<!-- 裁切层（上探 1px 的按钮容器）：裁掉初始藏行外的按钮组，并盖住上一行底线 -->
+		<view class="mio-swipe-clip">
+			<!-- 色块（恒宽叠塔）：宽=自身+靠内容侧全部，初始整体藏行外；DOM 顺序=层序 -->
+			<!-- 左组：锚行左缘，数组序=远端→贴内容 -->
+			<!-- 元素 ref 仅 app/鸿蒙/H5 使用；属性级无条件编译，按钮组按平台分两份（只差 ref） -->
+			<!-- #ifndef MP-WEIXIN -->
+			<view v-for="(action, index) in leftList" :key="action.event" ref="btnElsL" :id="elementId(SIDE_L, action.event, 'btn')" class="mio-swipe-btn mio-swipe-btn--left"
+					:style="btnStyleL[index]"
+					@touchstart="onBtnTouchStart($event, SIDE_L, index)"
+					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_L, index)">
+				<view class="mio-drawable-ripple-layer"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_L || pressedIndex !== index)
+						&& (!pressSuppressed || pressTarget?.side !== SIDE_L || pressTarget?.index !== index) ? 'mio-swipe-btn-paint-interactive' : ''"
+					:style="paintStyle(SIDE_L, index)">
+					<view v-if="paletteAt(SIDE_L, index).image !== '' && pressedSide === SIDE_L && pressedIndex === index"
+						class="mio-drawable-ripple-layer mio-swipe-btn-gradient-pressed" />
+				</view>
+				<!-- #ifdef APP-ANDROID -->
+				<view :id="actionRippleId(SIDE_L, index, false)" class="mio-drawable-ripple-layer mio-swipe-action-ripple"
+					:class="isConfirmBar(SIDE_L, index) ? 'mio-swipe-action-ripple-out' : ''"
+					:style="actionRippleStyle(SIDE_L, index)" />
+				<view v-if="isConfirmBar(SIDE_L, index)" :id="actionRippleId(SIDE_L, index, true)"
+					class="mio-drawable-ripple-layer" />
+				<!-- #endif -->
+				<view class="mio-swipe-btn-spinner" :class="spinnerAtL === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
+					<mio-loading :size="20" :color="paletteAt(SIDE_L, index).text" :paused="spinnerAtL !== index" />
+				</view>
+				<text ref="textElsL" :id="elementId(SIDE_L, action.event, 'text')" class="mio-swipe-btn-text" :class="spinnerAtL === index ? 'mio-swipe-btn-text--hidden' : ''" :style="[textStyleL[index], { color: paletteAt(SIDE_L, index).text }]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
+			</view>
+			<!-- 右组（恒宽叠塔）：锚行右缘藏行右外 -->
+			<view v-for="(action, index) in rightList" :key="action.event" ref="btnElsR" :id="elementId(SIDE_R, action.event, 'btn')" class="mio-swipe-btn"
+					:style="btnStyleR[index]"
+					@touchstart="onBtnTouchStart($event, SIDE_R, index)"
+					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_R, index)">
+				<view class="mio-drawable-ripple-layer"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_R || pressedIndex !== index)
+						&& (!pressSuppressed || pressTarget?.side !== SIDE_R || pressTarget?.index !== index) ? 'mio-swipe-btn-paint-interactive' : ''"
+					:style="paintStyle(SIDE_R, index)">
+					<view v-if="paletteAt(SIDE_R, index).image !== '' && pressedSide === SIDE_R && pressedIndex === index"
+						class="mio-drawable-ripple-layer mio-swipe-btn-gradient-pressed" />
+				</view>
+				<!-- #ifdef APP-ANDROID -->
+				<view :id="actionRippleId(SIDE_R, index, false)" class="mio-drawable-ripple-layer mio-swipe-action-ripple"
+					:class="isConfirmBar(SIDE_R, index) ? 'mio-swipe-action-ripple-out' : ''"
+					:style="actionRippleStyle(SIDE_R, index)" />
+				<view v-if="isConfirmBar(SIDE_R, index)" :id="actionRippleId(SIDE_R, index, true)"
+					class="mio-drawable-ripple-layer" />
+				<!-- #endif -->
+				<view class="mio-swipe-btn-spinner" :class="spinnerAtR === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
+					<mio-loading :size="20" :color="paletteAt(SIDE_R, index).text" :paused="spinnerAtR !== index" />
+				</view>
+				<text ref="textElsR" :id="elementId(SIDE_R, action.event, 'text')" class="mio-swipe-btn-text" :class="spinnerAtR === index ? 'mio-swipe-btn-text--hidden' : ''" :style="[textStyleR[index], { color: paletteAt(SIDE_R, index).text }]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
+			</view>
+			<!-- #endif -->
+			<!-- #ifdef MP-WEIXIN -->
+			<view v-for="(action, index) in leftList" :key="action.event" class="mio-swipe-btn mio-swipe-btn--left"
+					:style="btnStyleL[index]"
+					@touchstart="onBtnTouchStart($event, SIDE_L, index)" @touchmove="moveActionRipple"
+					@touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_L, index)">
+				<view class="mio-drawable-ripple-layer"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_L || pressedIndex !== index)
+						&& (!pressSuppressed || pressTarget?.side !== SIDE_L || pressTarget?.index !== index) ? 'mio-swipe-btn-paint-interactive' : ''"
+					:style="paintStyle(SIDE_L, index)">
+					<view v-if="paletteAt(SIDE_L, index).image !== '' && pressedSide === SIDE_L && pressedIndex === index"
+						class="mio-drawable-ripple-layer mio-swipe-btn-gradient-pressed" />
+				</view>
+				<view class="mio-swipe-btn-spinner" :class="spinnerAtL === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
+					<mio-loading :size="20" :color="paletteAt(SIDE_L, index).text" :paused="spinnerAtL !== index" />
+				</view>
+				<text class="mio-swipe-btn-text" :class="spinnerAtL === index ? 'mio-swipe-btn-text--hidden' : ''" :style="[textStyleL[index], { color: paletteAt(SIDE_L, index).text }]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
+			</view>
+			<!-- 右组（恒宽叠塔）：锚行右缘藏行右外 -->
+			<view v-for="(action, index) in rightList" :key="action.event" class="mio-swipe-btn"
+					:style="btnStyleR[index]"
+					@touchstart="onBtnTouchStart($event, SIDE_R, index)" @touchmove="moveActionRipple"
+					@touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_R, index)">
+				<view class="mio-drawable-ripple-layer"
+					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_R || pressedIndex !== index)
+						&& (!pressSuppressed || pressTarget?.side !== SIDE_R || pressTarget?.index !== index) ? 'mio-swipe-btn-paint-interactive' : ''"
+					:style="paintStyle(SIDE_R, index)">
+					<view v-if="paletteAt(SIDE_R, index).image !== '' && pressedSide === SIDE_R && pressedIndex === index"
+						class="mio-drawable-ripple-layer mio-swipe-btn-gradient-pressed" />
+				</view>
+				<view class="mio-swipe-btn-spinner" :class="spinnerAtR === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
+					<mio-loading :size="20" :color="paletteAt(SIDE_R, index).text" :paused="spinnerAtR !== index" />
+				</view>
+				<text class="mio-swipe-btn-text" :class="spinnerAtR === index ? 'mio-swipe-btn-text--hidden' : ''" :style="[textStyleR[index], { color: paletteAt(SIDE_R, index).text }]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
+			</view>
+			<!-- #endif -->
+		</view>
+		<!-- 内容层：透明，流内撑行高 -->
+		<!-- #ifndef MP-WEIXIN -->
+		<view ref="contentEl" class="mio-swipe-content" :style="contentStyle">
+			<slot />
+		</view>
+		<!-- #endif -->
+		<!-- #ifdef MP-WEIXIN -->
+		<view class="mio-swipe-content" :style="contentStyle">
+			<slot />
+		</view>
+		<!-- #endif -->
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	// 平台分叉第 3 级，微信使用响应式样式载体，其余端直接写入节点。
+	// #ifdef MP-WEIXIN
+	import { createPlatform } from './core/platform/mp'
+	// #endif
+	// #ifndef MP-WEIXIN
+	import { createPlatform } from './core/platform/app'
+	// #endif
+	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { resolveColors, lightPalette, darkPalette } from '@/utils/mio/components/color'
+	import { createSwipeActions } from './core/swipe-actions'
+	import { clearOpen } from './core/mutex'
+	import { SIDE_L, SIDE_R } from './core/swipe-platform'
+	import { createSwipeContext } from './swipe-context'
+	import type { SwipeAction } from './types'
+
+	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
+	defineOptions({ externalClasses: ['root-class'] })
+
+	const props = withDefaults(defineProps<{
+		// 包住可滑动内容、两侧操作区与分隔线的整行外壳。
+		rootClass?: string
+		rootStyle?: StyleValue
+		// 侧滑按钮组（组件自渲染，宽度自适应文案）
+		actions : SwipeAction[]
+		// 禁用手势（按钮不可滑出）
+		disabled ?: boolean
+		// 行底分隔线；末行或组内单行显式 :divider="false"
+		divider ?: boolean
+		// 行级加载态（两级通用）：确认链冻结二次确认现场（彩带不收回）、直点钮冻结
+		// 展开档；被点钮文字原位替换为 spinner；期间全操作拒绝；撤离自动收起（删除走 remove()）
+		loading ?: boolean
+	}>(), {
+		divider : true
+	})
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	const emit = defineEmits<{
+		// 直点按钮或二次确认后回传动作。需要删除行时，等待 remove() 结束后再移除数据。
+		(e : 'action', action : SwipeAction) : void
+		// 开始向指定方向展开（含程序化 open）
+		(e : 'open', side : string) : void
+		// 普通收起在动画开始时回传，手势惯性收起在落位后回传
+		(e : 'close') : void
+	}>()
+
+	// 共享状态与各职责模块：模块之间只经 ctx 互调
+	const pages = getCurrentPages()
+	const ctx = createSwipeContext(props, emit, createPlatform, pages[pages.length - 1] ?? null)
+	const { elementId } = ctx
+
+	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
+	const { removing, leftList, rightList, btnStyleL, btnStyleR, textStyleL, textStyleR, contentStyle, contentEl, btnElsL, textElsL, btnElsR, textElsR, spinnerAtL, spinnerAtR, spinnerStyleL, spinnerStyleR, confirmSide, confirmIndex, confirmLabel } = ctx
+	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
+	const { onActionClick } = ctx.confirm
+
+	const theme = useMioTheme()
+
+	// 根据动作语义和自定义颜色选择正常、按压和文字颜色。
+	function actionPalette(action: SwipeAction) {
+		const semantic = action.type === 'danger' ? 'danger' : 'primary'
+		const colors = resolveColors(action.color ?? semantic, theme.isDark)
+			?? resolveColors(semantic, theme.isDark)
+		const palette = theme.isDark ? darkPalette : lightPalette
+		const base = colors?.base ?? palette[semantic]
+		const image = colors?.backgroundImage ?? ''
+		const text = (image !== '' ? colors?.text : colors?.solidText) ?? lightPalette.emphasisBg
+		return {
+			base, image, text,
+			hover: colors?.hover ?? base,
+			press: colors?.press ?? base
+		}
+	}
+	const palettes = computed(() => [leftList.value.map(actionPalette), rightList.value.map(actionPalette)])
+	// 按所在侧和当前渲染顺序读取色板。
+	const paletteAt = (side: number, index: number) => palettes.value[side][index]
+	const press = usePressFeedback({ singleTouch: true })
+	const { pressed, suppressed: pressSuppressed, move: moveActionRipple, end: endActionRipple,
+		cancel: cancelActionRipple, cancelTouch: cancelActionPress, layerId: pressLayerId } = press
+	const pressTarget = ref<{ side: number, index: number } | null>(null)
+	const pressedSide = computed(() => pressed.value ? pressTarget.value?.side ?? -1 : -1)
+	const pressedIndex = computed(() => pressed.value ? pressTarget.value?.index ?? -1 : -1)
+
+	// 最上层按钮接收按压时仅替换当前按钮底色。
+	function paintStyle(side: number, index: number): string {
+		const palette = paletteAt(side, index)
+		const pressed = pressedSide.value === side && pressedIndex.value === index
+		const background = pressed ? palette.press : palette.base
+		return 'background-color:' + background + ';--mio-swipe-hover:' + palette.hover
+			+ (palette.image === '' ? '' : ';background-image:' + palette.image)
+	}
+
+	watch([() => props.disabled, () => props.loading, ctx.removing, ctx.confirming], cancelActionRipple)
+
+	// 生成普通按钮或确认层的波纹目标。
+	const actionRippleId = (side: number, index: number, confirm: boolean): string =>
+		pressLayerId(side + '-' + index + (confirm ? '-confirm' : '-action'))
+
+	// 确认当前按钮是否使用独立的确认层。
+	function isConfirmBar(side: number, index: number): boolean {
+		return ctx.confirming.value && confirmSide.value === side && confirmIndex.value === index
+	}
+
+	// #ifdef APP-ANDROID
+	const rippleFans = ref<number[][]>([[], []])
+	function actionRippleStyle(side: number, index: number): string {
+		// 固定首轮涟漪的范围，按钮展开时只淡出旧层。
+		const fan = rippleFans.value[side]
+		const inset = fan[index + 1] ?? 0
+		const width = (fan[index] ?? 0) - inset
+		const left = side === SIDE_L ? inset : 0
+		return 'left:' + left + 'px;right:auto;width:' + width + 'px'
+	}
+	// #endif
+
+	// 按钮反馈和侧滑手势分别消费同一个触摸事件。
+	function onBtnTouchStart(event: UniTouchEvent, side: number, index: number) {
+		const list = side === SIDE_L ? leftList.value : rightList.value
+		const canPress = ctx.confirming.value
+			? isConfirmBar(side, index) && !ctx.confirm.isConfirmTweening()
+			: list[index] != null
+		if (canPress && ctx.actionsReady && !props.disabled && !ctx.directBusy.value && !ctx.gear.isLocked()) {
+			if (press.start(event, () => ({
+				id: actionRippleId(side, index, isConfirmBar(side, index)),
+				color: paletteAt(side, index).text,
+				radius: 0,
+				opacity: 0.56
+			}))) pressTarget.value = { side, index }
+		} else {
+			cancelActionRipple()
+		}
+		ctx.gesture.onBtnTouchStart(event, side, index)
+	}
+
+	// loading 结束且未删除时，收起当前行。
+	watch(() => props.loading, (on : boolean) => {
+		if (ctx.removing.value) return
+		if (on === true) {
+			onTouchCancel()
+		} else if (ctx.confirming.value || ctx.directBusy.value) {
+			ctx.gear.closeSelf()
+		}
+	})
+
+	const actions = createSwipeActions(ctx, cancelActionRipple, () => {
+		// #ifdef APP-ANDROID
+		rippleFans.value = ctx.sides.map(side => side.g.fan.slice())
+		// #endif
+	})
+	onMounted(actions.measure)
+	watch(() => props.disabled, (disabled) => {
+		if (!disabled) return
+		if (ctx.dragTouchId != null) onTouchCancel()
+		else if (ctx.currentX !== 0 || ctx.confirming.value) ctx.gear.closeSelf()
+	})
+
+	defineExpose({ open : ctx.gear.openBy, close : () => ctx.gear.closeSelf(), remove : ctx.gear.remove })
+
+	onUnmounted(() => {
+		actions.dispose()
+		ctx.motion.cancelSpringTween()
+		ctx.gear.cancelInertia()
+		ctx.confirm.cancelConfirmTween()
+		clearOpen(ctx.page, ctx.gear.closeSelf)
+	})
+</script>
+
+<style lang="scss">
+	/* 按压类（press.scss） */
+	@import '@/styles/mio/press.scss';
+	@import '@/styles/mio/drawable-ripple.scss';
+
+	/* #ifdef APP-ANDROID */
+	.mio-swipe-action-ripple {
+		opacity: 1;
+	}
+
+	.mio-swipe-action-ripple-out {
+		opacity: 0;
+		transition-property: opacity;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+	}
+	/* #endif */
+
+	/* 根：消失动画时收口裁切；relative 供线/裁切层/按钮定位 */
+	.mio-swipe-action {
+		position: relative;
+		flex-direction: column;
+		overflow: visible;
+	}
+
+	.mio-swipe-action-removing {
+		overflow: hidden;
+		animation: mio-swipe-remove 300ms ease forwards;
+	}
+
+	/* 行收起动画（首档 52=列表行高，须与 --mio-row-height 同值） */
+	@keyframes mio-swipe-remove {
+		0% {
+			max-height: 52px;
+			opacity: 1;
+		}
+
+		100% {
+			max-height: 0;
+			opacity: 0;
+		}
+	}
+
+	/* 裁切层：absolute 上探 1px 的纯按钮容器，裁掉初始藏行外的按钮组 */
+	.mio-swipe-clip {
+		position: absolute;
+		top: -1px;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		overflow: hidden;
+	}
+
+	/* 分割线贴住行底。 */
+	.mio-swipe-line {
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		height: 1px;
+	}
+
+	/* 色块：右缘锚行右界，宽=叠塔宽（量测后设）；位移由 JS 内联直驱，首帧藏行右外 */
+	.mio-swipe-btn {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		right: 0;
+		flex-direction: row;
+		align-items: center;
+		transform: translateX(999px);
+	}
+
+	.mio-swipe-btn-gradient-pressed { background-color: rgba(0, 0, 0, 0.10); }
+
+	/* #ifdef WEB */
+	@media (hover: hover) {
+		.mio-swipe-btn:hover .mio-swipe-btn-paint-interactive {
+			background-color: var(--mio-swipe-hover) !important;
+		}
+	}
+	/* #endif */
+
+	/* 左向模式：锚行左缘（首帧藏行左外，方向镜像） */
+	.mio-swipe-btn--left {
+		left: 0;
+		right: auto;
+		transform: translateX(-999px);
+	}
+
+	/* spinner 与文本共用按钮位置，均保留原节点。 */
+	.mio-swipe-btn-spinner {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 20px;
+		display: none;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.mio-swipe-btn-spinner--on {
+		display: flex;
+	}
+
+	.mio-swipe-btn-text {
+		font-size: var(--mio-text-base);
+		line-height: var(--mio-leading-base);
+		color: var(--mio-emphasis-color);
+		white-space: nowrap;
+	}
+
+	.mio-swipe-btn-text--hidden {
+		opacity: 0;
+	}
+
+	/* 内容层：透明；z-index 钉在彩带之上 */
+	.mio-swipe-content {
+		position: relative;
+		z-index: 10;
+		flex: 1;
+		flex-direction: column;
+	}
+</style>

@@ -1,8 +1,0 @@
-{
-	"id": "lihua-picker-fling",
-	"displayName": "LiHua 安卓惯性隔离实验",
-	"version": "1.0.0",
-	"uni_modules": {
-		"dependencies": []
-	}
-}

@@ -1,0 +1,65 @@
+/* 设计 token（--mio-*）：字号/行高、间距、圆角、色板。JS 侧镜像见 tokens.ts（改值两处成对改） */
+page {
+	--mio-on-color: #ffffff;
+	/* 字号 */
+	--mio-text-2xs: 11px;
+	--mio-text-sm: 13px;
+	--mio-text-base: 15px;
+	--mio-text-lg: 17px;  /* 正文主字号 */
+	--mio-text-xl: 22px;
+	--mio-text-2xl: 28px;
+	--mio-text-3xl: 34px;
+
+	/* 图标尺寸，与 MIO_ICON_SIZE 同步 */
+	--mio-icon-sm: 16px;
+	--mio-icon-base: 18px;
+	--mio-icon-lg: 20px;
+
+	/* 行高（与同档字号配对） */
+	--mio-leading-2xs: 13px;
+	--mio-leading-sm: 17px;
+	--mio-leading-base: 20px;
+	--mio-leading-lg: 22px;
+	--mio-leading-xl: 27px;
+	--mio-leading-2xl: 33px;
+	--mio-leading-3xl: 39px;
+
+
+	/* 间距语义层：按用途命名 */
+	--mio-page-margin-x: 16px;  /* 页面左右边距 */
+
+	--mio-row-height: 52px;  /* 列表行/树节点高度 */
+	--mio-list-pad-y: 15px;  /* 列表行纵向内距 */
+	--mio-list-pad-x: 16px;  /* 列表行水平内距 */
+	--mio-list-title-margin: 16px 16px 8px;  /* 列表组标题外距（上 | 左右 | 下） */
+	--mio-list-icon-gap: 12px;  /* 列表行图标与文字间距 */
+
+	--mio-card-pad-y: 12px;  /* 卡片体/脚与浮层面板纵向内距 */
+	--mio-card-pad-x: 12px;  /* 卡片头/体/脚与浮层面板水平内距 */
+
+	--mio-form-gap: 12px;  /* 表单项纵向间距 */
+
+	--mio-control-pad-y-sm: 6.5px;  /* 紧凑控件纵向内距（输入框 small 档） */
+	--mio-control-pad-y: 11px;  /* 控件纵向内距（输入框/选择行 default 档） */
+	--mio-control-pad-y-lg: 14px;  /* 大档控件纵向内距（输入框 large 档） */
+	--mio-btn-pad-y: 11px;  /* 无边框控件纵向内距（按钮、卡片头） */
+
+	--mio-radius: 20px;  /* 主圆角 */
+	--mio-radius-md: 8px;  /* 中圆角 */
+	--mio-radius-sm: 6px;  /* 小圆角 */
+	--mio-radius-full: 9999px;  /* 胶囊圆角 */
+	--mio-shadow-up-sm: 0 -4px 16px rgba(0, 0, 0, 0.12);  /* 贴底浮层的向上轻阴影 */
+
+	--mio-section-gap: 32px;  /* 区块间距 */
+
+	/* 间距值层：通用小间隙 */
+	--mio-gap-xs: 4px;
+	--mio-gap-sm: 8px;
+	--mio-gap-md: 12px;
+	--mio-gap-lg: 16px;
+	--mio-gap-xl: 20px;
+	--mio-gap-2xl: 24px;
+	--mio-gap-3xl: 32px;
+}
+
+@import './theme-colors.generated.scss';

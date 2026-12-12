@@ -3,64 +3,64 @@
 		<demo-header title="步进容器 Steps" desc="横向受控轨道切换，常驻挂载所有步骤页面并保留内部表单状态" badge="数据展示" />
 
 		<view class="demo-section">
-			<app-card title="步骤进度" :extra="'第 ' + (current + 1) + ' / ' + panes.length + ' 步'">
+			<mio-card title="步骤进度" :extra="'第 ' + (current + 1) + ' / ' + panes.length + ' 步'">
 				<view class="steps-indicator">
 					<view v-for="(pane, idx) in panes" :key="pane.key" class="steps-dot-wrap" @click="current = idx">
 						<view class="steps-dot" :class="idx === current ? 'steps-dot-active' : (idx < current ? 'steps-dot-done' : '')">
 							<text class="steps-dot-num" :class="idx <= current ? 'steps-dot-num-on' : ''">{{ idx + 1 }}</text>
 						</view>
-						<text class="app-t-2xs steps-dot-label"
-							:class="idx === current ? 'app-c-primary' : 'app-c-tertiary'">{{ pane.short }}</text>
+						<text class="mio-t-2xs steps-dot-label"
+							:class="idx === current ? 'mio-c-primary' : 'mio-c-tertiary'">{{ pane.short }}</text>
 					</view>
 				</view>
 				<view class="demo-prop-group">
-					<app-space wrap gap="md">
-						<app-space-item><app-checkbox v-model:checked="dimViewport" label="降低窗口不透明度（root-class）" /></app-space-item>
-						<app-space-item><app-checkbox v-model:checked="narrowViewport" label="窗口宽度 70%（root-style）" /></app-space-item>
-					</app-space>
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="dimViewport" label="降低窗口不透明度（root-class）" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="narrowViewport" label="窗口宽度 70%（root-style）" /></mio-space-item>
+					</mio-space>
 				</view>
-			</app-card>
+			</mio-card>
 		</view>
 
 		<view class="demo-section">
-			<app-steps class="steps-stage" :current="current" :count="panes.length"
+			<mio-steps class="steps-stage" :current="current" :count="panes.length"
 				:root-class="dimViewport ? 'steps-demo-dim' : undefined" :root-style="narrowViewport ? narrowStyle : undefined">
 				<view class="steps-pane" :style="paneStyle">
-					<app-card title="1. 基本信息" extra="状态自动保留">
+					<mio-card title="1. 基本信息" extra="状态自动保留">
 						<text class="demo-prop-label">项目名称</text>
-						<app-input v-model="projectName" placeholder="输入名称后切到下一步，再切回仍保留" clearable />
+						<mio-input v-model="projectName" placeholder="输入名称后切到下一步，再切回仍保留" clearable />
 						<text class="demo-hint">current = {{ current }} · 轨道平移切换而不销毁页面</text>
-					</app-card>
+					</mio-card>
 				</view>
 
 				<view class="steps-pane" :style="paneStyle">
-					<app-card title="2. 功能模块" extra="多选状态保留">
-						<app-checkbox-group v-model="modules">
-							<app-checkbox value="glass" label="液态玻璃外观" />
-							<app-checkbox value="dark" label="自动暗色适配" />
-							<app-checkbox value="haptic" label="触感反馈增强" />
-						</app-checkbox-group>
-					</app-card>
+					<mio-card title="2. 功能模块" extra="多选状态保留">
+						<mio-checkbox-group v-model="modules">
+							<mio-checkbox value="glass" label="液态玻璃外观" />
+							<mio-checkbox value="dark" label="自动暗色适配" />
+							<mio-checkbox value="haptic" label="触感反馈增强" />
+						</mio-checkbox-group>
+					</mio-card>
 				</view>
 
 				<view class="steps-pane" :style="paneStyle">
-					<app-card title="3. 确认配置" extra="汇总核对">
+					<mio-card title="3. 确认配置" extra="汇总核对">
 						<text class="demo-body-text">项目名称：{{ projectName || '（未填写）' }}</text>
 						<text class="demo-hint">已选特性：{{ modules.join('、') || '无' }}</text>
 						<view class="demo-mt-md">
-							<app-tag text="准备就绪" color="success" icon="check" round />
+							<mio-tag text="准备就绪" color="success" icon="check" round />
 						</view>
-					</app-card>
+					</mio-card>
 				</view>
-			</app-steps>
+			</mio-steps>
 		</view>
 
 		<view class="demo-btn-row demo-mt-md">
 			<view class="demo-btn-cell">
-				<app-button text="上一步" type="default" block :disabled="current === 0" @click="step(-1)" />
+				<mio-button text="上一步" type="default" block :disabled="current === 0" @click="step(-1)" />
 			</view>
 			<view class="demo-btn-cell demo-btn-cell-gap">
-				<app-button :text="current === panes.length - 1 ? '回到第一步' : '下一步'" block
+				<mio-button :text="current === panes.length - 1 ? '回到第一步' : '下一步'" block
 					@click="current === panes.length - 1 ? (current = 0) : step(1)" />
 			</view>
 		</view>
@@ -68,15 +68,6 @@
 </template>
 
 <script setup lang="ts">
-	import AppButton from '@/components/app-button/index.uvue'
-	import AppCard from '@/components/app-card/app-card.uvue'
-	import AppCheckbox from '@/components/app-checkbox/app-checkbox.uvue'
-	import AppCheckboxGroup from '@/components/app-checkbox-group/app-checkbox-group.uvue'
-	import AppInput from '@/components/app-input/app-input.uvue'
-	import AppSpace from '@/components/app-space/index.uvue'
-	import AppSpaceItem from '@/components/app-space-item/index.uvue'
-	import AppSteps from '@/components/app-steps/app-steps.uvue'
-	import AppTag from '@/components/app-tag/index.uvue'
 	import DemoHeader from './demo-header.uvue'
 
 	const panes = [
@@ -103,7 +94,7 @@
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
-	@import '@/styles/typography.scss';
+	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
 
 	.steps-indicator {
@@ -119,25 +110,25 @@
 	.steps-dot {
 		width: 28px;
 		height: 28px;
-		border-radius: var(--std-radius-full);
-		background-color: var(--std-secondary-bg);
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-secondary-bg);
 		align-items: center;
 		justify-content: center;
 	}
 
 	.steps-dot-active {
-		background-color: var(--std-primary);
+		background-color: var(--mio-primary);
 	}
 
 	.steps-dot-done {
-		background-color: var(--std-primary);
+		background-color: var(--mio-primary);
 		opacity: 0.7;
 	}
 
 	.steps-dot-num {
-		font-size: var(--std-text-sm);
+		font-size: var(--mio-text-sm);
 		font-weight: 600;
-		color: var(--std-tertiary-color);
+		color: var(--mio-tertiary-color);
 	}
 
 	.steps-dot-num-on {
@@ -145,7 +136,7 @@
 	}
 
 	.steps-dot-label {
-		margin-top: var(--std-gap-xs);
+		margin-top: var(--mio-gap-xs);
 	}
 
 	.steps-demo-dim {

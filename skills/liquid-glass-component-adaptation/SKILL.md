@@ -16,10 +16,10 @@ description: 在 lihua-app 中适配或排查 uni-app x Vapor 的 iOS 液态玻�
 
 ## 配置与平台回退
 
-- 组件统一接收 `glass` 对象。公共 `GlassOptions` 和平台判断在 `utils/components/glass.ts`。默认关闭 `enabled` 和 `interactive`，Q 弹只在玻璃实际生效时开启。专属选项由组件的接口继承 `GlassOptions`。
+- 组件统一接收 `glass` 对象。公共 `GlassOptions` 和平台判断在 `utils/mio/components/glass.ts`。默认关闭 `enabled` 和 `interactive`，Q 弹只在玻璃实际生效时开启。专属选项由组件的接口继承 `GlassOptions`。
 - 用 `APP-IOS` 条件编译隔离 `glass-effect-view`，运行时确认 iOS 26 或更高版本。关闭玻璃或平台不支持时回退普通表面，保留尺寸、圆角、内容和交互。
-- `tintColor` 接受单个颜色值。显式值优先，省略时可沿用组件现有的单色色板。组件的固定默认玻璃着色统一从 `utils/tokens-std.ts` 取值，通常使用透明着色 token `STD_GLASS_TINT`。有独立观感要求的组件使用专用 token，按主题选取亮暗值。渐变输入回退到对应的默认着色。传给原生 `tint-color` 的是解析后的颜色字符串。
-- 组件共享工具集中在 `utils/components/`，迁入公共组件库时随组件和共享表面一起处理。
+- `tintColor` 接受单个颜色值。显式值优先，省略时可沿用组件现有的单色色板。组件的固定默认玻璃着色统一从 `utils/mio/tokens.ts` 取值，通常使用透明着色 token `MIO_GLASS_TINT`。有独立观感要求的组件使用专用 token，按主题选取亮暗值。渐变输入回退到对应的默认着色。传给原生 `tint-color` 的是解析后的颜色字符串。
+- 组件共享工具集中在 `utils/mio/components/`，只在标准版交付玻璃专属实现。
 - 在实际渲染原生表面的组件内定义背景、圆角、内边距等样式。Vapor 中，通过自定义组件传类名时，父组件里的样式可能无法应用到子组件渲染的节点。切换玻璃模式时对照普通底色、圆角和静止尺寸。
 
 ## 动画与层级
@@ -31,17 +31,17 @@ description: 在 lihua-app 中适配或排查 uni-app x Vapor 的 iOS 液态玻�
 
 - 按渲染层设置 `overflow`。Q 弹轮廓需要画出静止边界时，在允许形变通过的玻璃外壳、布局外层和相关祖先层检查或设置 `overflow: visible`。子层设为 `visible` 后，祖先的裁剪仍然有效。
 - 在需要约束内容轮廓的层保留 `overflow: hidden`，例如有圆角的滚动列表、面板内容层或需要文字省略的行盒。浮动玻璃与滚动内容可以作为共同容器内的兄弟层，将圆角裁剪放在滚动内容层，并保持浮动玻璃的静止位置。
-- `app-space` 和 `app-space-item` 已允许溢出。`glass-insets` 只负责预留布局空间。如果切口仍贴着组件的静止边界，先按切口位置从组件外壳向外检查祖先层和视口，再用真机确认原生 `glass-effect-view` 是否仍在自身边界裁剪。切口与外层边界重合时，再按实际形变幅度调整对应方向的留白。
+- `mio-space` 和 `mio-space-item` 已允许溢出。如果切口仍贴着组件的静止边界，先按切口位置从组件外壳向外检查祖先层和视口，再用真机确认原生 `glass-effect-view` 是否仍在自身边界裁剪。切口与外层边界重合时，再按实际形变幅度调整对应方向的留白。
 
-- 在 iOS 26+ 使用玻璃卡片做单选或多选时，选项布局可以接在组的 `#custom` 插槽下，用 `app-space` / `app-space-item` 排列。每项可用带内距、`overflow: visible` 的相对定位容器，把背景作为玻璃卡片的兄弟节点。彩虹背景可以在自己的节点内裁圆角。尽量避免用有圆角裁剪的普通 `app-card` 包裹一组原生玻璃选项。
-- `app-glass-overflow` 只对应用该类的节点设置 `overflow: visible`。自定义容器可引入 `@/styles/glass-overflow.scss`，把类加到实际渲染的布局节点。若父级还有裁剪，继续检查父级的布局和留白。
-- 通过 UTS 挂载 UIKit 控件时，先找到 `getIOSView()` 对应的宿主 `<view>`。系统圆弧或按压形变需要越过宿主边界时，在宿主组件内引入上述样式并给这个节点加 `app-glass-overflow`。页面包裹层的同名类只放开包裹层，宿主自身仍可能裁剪。可参照 [Switch 原生宿主](../../components/app-switch/native-switch.uvue)。
+- 在 iOS 26+ 使用玻璃卡片做单选或多选时，选项布局可以接在组的 `#custom` 插槽下，用 `mio-space` / `mio-space-item` 排列。每项可用带内距、`overflow: visible` 的相对定位容器，把背景作为玻璃卡片的兄弟节点。彩虹背景可以在自己的节点内裁圆角。尽量避免用有圆角裁剪的普通 `mio-card` 包裹一组原生玻璃选项。
+- `mio-overflow-visible` 只对应用该类的节点设置 `overflow: visible`。自定义容器可引入 `@/styles/mio/overflow-visible.scss`，把类加到实际渲染的布局节点。若父级还有裁剪，继续检查父级的布局和留白。
+- 通过 UTS 挂载 UIKit 控件时，先找到 `getIOSView()` 对应的宿主 `<view>`。系统圆弧或按压形变需要越过宿主边界时，在宿主组件内引入上述样式并给这个节点加 `mio-overflow-visible`。页面包裹层的同名类只放开包裹层，宿主自身仍可能裁剪。可参照 [Switch 原生宿主](../../components/mio-switch/parts/native-switch.uvue)。
 - Switch 对照中，64 pt 宿主在纯 UIKit 模拟器上允许溢出时，静止轮廓与 80 pt 一致；开启宿主裁剪后，64 pt 的右端少了约 2 个物理像素。实际页面只放开直接父容器时仍有遮挡。排查时固定在可复现的窄宽度，只切换宿主的溢出设置，再逐层检查祖先；加宽宿主会同时增加留白，可能掩盖裁剪。
-- `app-card` 启用原生玻璃时忽略 `selectable` 和 `selected`。点击、单选和多选继续由调用方或 Group 管理，普通表面仍可用这两个属性显示描边。
+- `mio-card` 启用原生玻璃时忽略 `selectable` 和 `selected`。点击、单选和多选继续由调用方或 Group 管理，普通表面仍可用这两个属性显示描边。
 - Card Demo 已在 iPhone 上做过单变量对照。保持背景、尺寸和位置一致，把紧贴玻璃卡片的祖先从 `overflow: visible` 切到 `overflow: hidden`，会复现左右边缘裁剪。排查同类现象时先对照最近的祖先，再逐层向外检查。早期布局同时改动了外层普通卡片和共享背景，对照结果只确认祖先裁剪足以复现，原布局的具体裁剪层未单独隔离。
 
 ## 余量与验收
 
-- 液态玻璃组件开启 Q 弹时，推荐使用 `app-space` 和 `app-space-item` 排列，并将实际生效的 Q 弹状态传给 Space 的 `glass-interactive`，为正常按下和回弹预留空间。默认上下各 **8 px**，左右各 **0 px**。`glass-insets` 可按边覆盖，单位为 px。省略的边沿用默认值，显式 `0` 清除该边余量。关闭后取消玻璃余量，`gap` 照常生效。
+- Q 弹需要额外空间时，使用外层容器的内边距预留，不向 mio-space 传入玻璃属性。
 - 用 iPhone 和 iPad 上完整的原生效果作基准。验收正常按下、松手和回弹时的轮廓、边缘和折射。刻意拖拽可以超出余量。参考线用来定位边界，轮廓越线后仍须检查效果是否完整。
 - 复现问题时固定尺寸、静止位置和手势，每次只改一个变量，例如着色、内容样式、选中状态、手势处理或父子层级。记录设备与触发时机，复测后再调整布局余量。

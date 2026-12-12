@@ -1,0 +1,67 @@
+<template>
+	<!-- @mio:standard -->
+	<!-- #ifdef APP-IOS -->
+	<glass-effect-view v-if="active" class="mio-button-surface" :class="[shapeClass, props.rootClass]" :style="resolvedRootStyle"
+		glass-style="regular" :interactive="interactive" :tint-color="tintColor ?? MIO_GLASS_TINT">
+		<slot />
+	</glass-effect-view>
+	<view v-else class="mio-button-surface" :class="shapeClass"><slot /></view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<!-- @mio:end -->
+	<view class="mio-button-surface" :class="shapeClass"><slot /></view>
+	<!-- @mio:standard -->
+	<!-- #endif -->
+	<!-- @mio:end -->
+</template>
+
+<script setup lang="ts">
+	// @mio:standard
+	// 第 3 级平台分叉：仅 iOS 渲染原生玻璃表面。
+	import type { StyleValue } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	// @mio:end
+
+	const props = defineProps<{
+		// @mio:standard
+		active: boolean
+		interactive: boolean
+		tintColor?: string
+		// @mio:end
+		round: boolean
+		block: boolean
+		// @mio:standard
+		rootClass?: string
+		rootStyle?: StyleValue
+		// @mio:end
+	}>()
+
+	// @mio:standard
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	// @mio:end
+	const shapeClass = computed(() =>
+		(props.round ? 'mio-button-surface-round' : '') + (props.block ? ' mio-button-surface-block' : '')
+	)
+</script>
+
+<style lang="scss" scoped>
+	.mio-button-surface {
+		display: flex;
+		flex-direction: column;
+		align-self: flex-start;
+		flex-shrink: 1;
+		border-radius: var(--mio-radius-md);
+		overflow: visible;
+	}
+
+	.mio-button-surface-round {
+		border-radius: var(--mio-radius-full);
+	}
+
+	.mio-button-surface-block {
+		width: 100%;
+	}
+</style>
