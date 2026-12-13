@@ -1,3 +1,5 @@
+import { computed } from 'vue'
+import type { Ref } from 'vue'
 import type { Box, Placement } from './popover-layout'
 import type { PreviewPlacement } from './preview-layout'
 import type { LiftFrame } from './popover-motion'
@@ -7,6 +9,16 @@ export type PreviewPlan = PreviewPlacement & {
 	returnOffset?: { x: number, y: number, lift: number }
 }
 export type PanelPlan = Placement | PreviewPlan
+
+/** 面板重排时让旧手势失效。选项更新引起的等价重算不改变触区引用。 */
+export function menuGeometry(plan: Readonly<Ref<Placement | null | undefined>>) {
+	return computed<Placement | null>(previous => {
+		const current = plan.value
+		if (current == null) return null
+		if (previous != null && previous.scrollable === current.scrollable && sameBox(previous, current)) return previous
+		return current
+	})
+}
 
 /** 预览和菜单占据同一个定位框，两个子项由 Flex 排列。 */
 export function panelStyles(panel: PanelPlan | null): {

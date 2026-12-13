@@ -9,7 +9,7 @@
 	<!-- #endif -->
 		<!-- @mio:standard -->
 		<!-- #ifdef APP-IOS -->
-		<native-segmented v-if="nativeActive" :items="items" :selected="index" :disabled="!!props.disabled"
+		<native-segmented v-if="nativeActive" :items="items" :icons="nativeIcons ?? []" :selected="index" :disabled="!!props.disabled"
 			:block="props.block" @select="onNativeSelect" @unavailable="nativeFailed = true" />
 		<!-- #endif -->
 		<!-- @mio:end -->
@@ -61,6 +61,7 @@
 	// @mio:standard
 	// #ifdef APP-IOS
 	import NativeSegmented from './parts/native-segmented.uvue'
+	import { resolveNativeIcon } from '@/components/mio-icon/index'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
 	// #endif
 	// @mio:end
@@ -102,17 +103,28 @@
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
 	const ctx = createSegmentedContext(props, emit, owner)
-	// @mio:standard
-	// @mio:end
 
 	// @mio:standard
 	// #ifdef APP-IOS
 	const nativeFailed = ref(false)
 	const nativeSupported = isIOSAtLeast(26)
-	// 系统文字段无法承载 Vue 图标插槽或项目图标，保留选项的完整内容。
-	const nativeActive = computed(() => !!props.useNative && !props.vertical && nativeSupported && !nativeFailed.value
-		&& !ctx.hasIcon.value)
-	watch(() => props.useNative, () => { nativeFailed.value = false })
+	// 每段可独立选文字或图片。图文同段、插槽或不可解析的图标保留完整的普通实现。
+	const nativeIcons = computed(() => {
+		if (!nativeSupported || !props.useNative || props.vertical || ctx.hasIconSlot.value) return null
+		const icons: string[] = []
+		for (const item of ctx.items.value) {
+			if (item.icon && item.label) return null
+			const token = item.icon ? resolveNativeIcon(item.icon) : ''
+			if (item.icon && !token) return null
+			icons.push(token)
+		}
+		return icons
+	})
+	const nativeActive = computed(() => nativeIcons.value != null && !nativeFailed.value)
+	// 更换图标或切换原生开关后允许重试，同一组无效字形不会反复重挂。
+	watch(nativeIcons, (next, prev) => {
+		if (!next || !prev || next.length !== prev.length || next.some((token, i) => token !== prev[i])) nativeFailed.value = false
+	})
 
 	// 回调携带选项值，选项重排时仍能定位到对应项。
 	function onNativeSelect(value: string) {

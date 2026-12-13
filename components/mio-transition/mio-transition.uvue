@@ -1,6 +1,10 @@
 <template>
 	<view v-if="rendered" class="mio-transition" :class="rootClasses">
-		<slot />
+		<!-- 弹窗外层淡入淡出，内层缩放。App 上每层只过渡一个属性。 -->
+		<view v-if="name === 'modal'" class="mio-transition" :class="'mio-transition-zoom-' + state">
+			<slot />
+		</view>
+		<slot v-else />
 	</view>
 </template>
 
@@ -41,13 +45,21 @@
 	let timer: ReturnType<typeof setTimeout> | null = null
 	let revision = 0
 
-	const rootClasses = computed(() => {
-		const state = skipEnter.value && phase.value === 'entered' ? 'static' : phase.value
-		return [
-			props.fullscreen ? 'mio-transition-fullscreen' : '',
-			'mio-transition-' + props.name + '-' + state
-		]
-	})
+	const state = computed(() => skipEnter.value && phase.value === 'entered' ? 'static' : phase.value)
+	const rootClasses = computed(() => [
+		props.fullscreen ? 'mio-transition-fullscreen' : '',
+		'mio-transition-' + props.name + '-' + state.value
+	])
+
+	// 弹窗在各端都用 transition，切换方向时可以从当前画面接着播。
+	function usesKeyframes(): boolean {
+		// #ifdef APP
+		return false
+		// #endif
+		// #ifndef APP
+		return props.name !== 'modal'
+		// #endif
+	}
 
 	// 切换方向或卸载时，取消上一轮动画的回调。
 	function cancelPending() {
@@ -75,14 +87,11 @@
 				return
 			}
 			skipEnter.value = false
-			// #ifdef APP
-			// 退场中重开时，从当前过渡值直接回到入场终点。
-			if (phase.value === 'leaving') {
+			if (phase.value === 'leaving' && !usesKeyframes()) {
 				phase.value = 'entered'
 				emit('enter')
 				return
 			}
-			// #endif
 			phase.value = 'hidden'
 			rendered.value = true
 			const opening = revision
@@ -92,13 +101,13 @@
 				timer = setTimeout(() => {
 					timer = null
 					phase.value = 'entered'
-					// #ifndef APP
 					// 关键帧结束后切到同样的静态终点，释放 forwards 动画。
-					timer = setTimeout(() => {
-						timer = null
-						if (opening === revision) skipEnter.value = true
-					}, transitionEnterMs[props.name])
-					// #endif
+					if (usesKeyframes()) {
+						timer = setTimeout(() => {
+							timer = null
+							if (opening === revision) skipEnter.value = true
+						}, transitionEnterMs[props.name])
+					}
 					emit('enter')
 				}, 32)
 			})
@@ -139,12 +148,10 @@
 	}
 
 	/* #ifdef APP */
-	@include modal-phases(true);
 	@include slide-bottom-phases(true);
 	@include fade-phases(true);
 	/* #endif */
 	/* #ifndef APP */
-	@include modal-phases(false);
 	@include slide-bottom-phases(false);
 	@include fade-phases(false);
 	/* #endif */

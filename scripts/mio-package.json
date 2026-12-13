@@ -6,8 +6,10 @@
   "description": "uni-app x 跨平台组件库",
   "uni_modules": {
     "dependencies": [
+      "mio-native-menu",
       "mio-native-corner",
       "mio-native-edge-fade",
+      "mio-native-icon",
       "mio-native-mask",
       "mio-native-picker-fling",
       "mio-native-ripple",

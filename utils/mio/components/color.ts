@@ -560,6 +560,9 @@ function themePalette(dark : boolean) {
         floatingBg: dark ? mix(surface, paper, 4) : surface,
         shadowFloat: '0 0 16px ' + alpha(ink, dark ? 0.5 : 0.16),
         borderColor: border, rowDividerColor: alpha(foreground, dark ? 0.09 : 0.07),
+        // 选中底色透出下方材质，按下时只加深底色。
+        selectionBg: alpha(foreground, dark ? 0.14 : 0.08),
+        selectionActiveBg: alpha(foreground, dark ? 0.20 : 0.14),
         rowRippleColor: rowRipple, activeBg: neutral(divider, 26),
         disabledColor: neutral('#b5b9bd', 26), disabledBorderColor: neutral('#d1d4d6', 38),
         disabledShallowBg: neutral(divider, 26), inputBg: surface,

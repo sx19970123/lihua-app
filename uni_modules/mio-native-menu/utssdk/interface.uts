@@ -1,0 +1,21 @@
+/** 挂载原生按钮，事件通过稳定的选项路径回传，宽度使用逻辑像素。 */
+export type AttachButtonMenu = (id: string, action: (event: string, path: string) => void, measure: (width: number) => void) => boolean
+/** 同时更新按钮与菜单，避免两次跨层调用之间出现旧选项。 */
+export type UpdateButtonMenu = (id: string, payload: string) => void
+/** 页面隐藏时取消展示，保留按钮。 */
+export type DismissButtonMenu = (id: string) => void
+/** 移除按钮及其交互和回调。 */
+export type DetachButtonMenu = (id: string) => void
+
+/** 每个原生视图绑定一次。token 标记同一卡片的不同按压。 */
+export type AttachContextMenu = (id: string, element: UniElement, action: (token: string, event: string, path: string) => void) => boolean
+/** 按下时同步检查菜单，无法完整显示时由自绘接手。 */
+export type PrepareContextMenu = (id: string, token: string, payload: string) => boolean
+/** 更新一次已接受的长按，不能借此打开新的菜单。 */
+export type UpdateContextMenu = (id: string, token: string, payload: string) => boolean
+/** 原触点结束，已经交给系统的预览仍可继续。 */
+export type EndContextMenuPress = (id: string, token: string) => void
+/** 程序主动取消或收起。 */
+export type DismissContextMenu = (id: string, token: string) => void
+/** 列表移除卡片时解除整条交互。 */
+export type DetachContextMenu = (id: string) => void

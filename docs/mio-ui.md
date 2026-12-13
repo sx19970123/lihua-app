@@ -17,6 +17,79 @@
 
 例如，本仓库从 `@/components/mio-sheet/types` 导入 `MioSheetExpose`，从 `@/utils/mio/theme` 导入 `useMioTheme`。全局样式引用 `@/styles/mio/tokens.scss` 和 `@/styles/mio/typography.scss`。构建后，外部工程使用下节的模块路径。
 
+### 按钮菜单（仓库开发版）
+
+[按钮菜单示例](../pages/component/button-menu.uvue) 直接传入 `MioMenuOptions`，无需插槽或控制器。
+
+```vue
+<mio-button-menu text="更多操作" icon="settings" type="secondary" round
+    :menu-options="options" @expand="loadChildren" @select="selectAction" />
+```
+
+- `text` 和 `icon` 指定触发按钮的内容，纯图标按钮用 `aria-label` 补充名称。选项各自的 `icon` 只显示在菜单内。
+- 自绘模式下，`root-class`、`root-style` 传给按钮的可见外壳。`block` 同时铺满按钮和定位区域。弹层内容默认宽 216px，窄窗口下会收窄。直接组合 `mio-popover` 时可用 `anchor-block` 和 `content-width` 分别控制这两个尺寸。
+- `@expand` 和 `@select` 与 `mio-menu` 一致，收到完整选项。需要连续选择时给对应项设置 `closeOnSelect: false`，并由页面更新 `checked`。
+- 按钮 `disabled`、`loading` 或没有可展示的选项时，菜单无法打开，已打开的菜单会收起。异步加载菜单内容时可用 `{ key: 'pending', loading: true }` 占一行。
+- 标准版可传 `:glass="{ enabled: true, interactive: true }"` 同时开启按钮和菜单的液态玻璃，按钮的按压回弹由 `interactive` 控制。
+
+#### 系统按钮菜单
+
+标准版在 iOS 26 及以上可使用 `use-native`，默认关闭。开启时由 UIKit 同时管理按钮、菜单、手势与过渡。原生模式忽略整个 `glass` 配置，`root-class` 和 `root-style` 作用于按钮宿主，菜单尺寸、圆角和动画由系统决定。
+
+```vue
+<mio-button-menu icon="settings" type="secondary" aria-label="追番偏好"
+    use-native :menu-options="options" @select="selectAction" @expand="loadChildren" />
+```
+
+- 默认按钮使用强调玻璃，`type="secondary"` 使用普通玻璃，`variant="text"` 使用透明按钮。标题和图标可分别省略。纯图标按钮请设置 `aria-label`。
+- 每级菜单内的 `key` 需要唯一。子菜单单独使用 `[{ key: 'waiting', loading: true }]` 时，进入后触发 `@expand`，系统显示加载指示器。用相同父项的 `children` 替换占位，加载失败也要提供可见的结果或重试项。
+- 横向操作按系统布局分行，纯图标每行最多 4 项，带文案最多 3 项。连续勾选仍由页面修改 `checked`。
+- 指定加载文案、混排加载行、需要同时展示勾选和可用子菜单入口，或使用显式描边、虚线、链接、渐变等系统样式无法表达的配置时，保留跨端实现。系统不支持或挂载失败时也会回退，回退后按 `glass` 设置选择材质。
+- iOS 基座需包含 `mio-native-menu` 和它依赖的 `mio-native-icon`。修改原生插件后重新编译基座，单独热更新页面无法替换 Swift 实现。
+
+#### 共用原生图标
+
+标准版的原生按钮菜单、长按菜单、滚轮和分段器共用 `mio-icon` 解析逻辑。内置图标仍用原名称。自定义库通过 `registerIconFamily` 注册，使用 `family:name` 引用。iOS 需要能读取该字体的单个字形，页面的 `@font-face` 别名与已登记的字体名不同，可额外传入 `iosFontName`（PostScript 名）。该字段不会安装字体，字体资源仍由应用提供。
+
+系统分段器支持各段独立使用文字或图标。图文同段、图标插槽和纵向布局沿用自绘。原生控件无法解析所需自定义图标时回退，调用方无需再维护一份图标映射。
+
+### 长按菜单（仓库开发版）
+
+[长按菜单示例](../pages/component/context-menu.uvue) 演示多张卡片共用一个菜单。页面创建一次控制器，把 `mio-context-menu` 放在循环外。一个控制器只绑定一个宿主。需要完全自定义菜单内容时，使用下一节的 `mio-popover` 组合。
+
+```ts
+import { usePopover } from '@/components/mio-popover/popover'
+import type { MioMenuOptions } from '@/components/mio-menu/types'
+
+const context = usePopover<Series>()
+function actions(item: Series): MioMenuOptions {
+    return [{ key: 'favorite', label: '收藏', icon: 'star', checked: item.favorite, closeOnSelect: false }]
+}
+```
+
+```vue
+<mio-popover-trigger v-for="item in series" :key="item.id"
+    :popover="context" :value="item" :disabled="item.disabled" @click="watchNext">
+    <series-card :item="item" />
+</mio-popover-trigger>
+
+<mio-context-menu :controller="context" :menu-options="actions" use-native :glass="{ enabled: true }"
+    @open="loadMenu" @close="cancelLoad" @expand="loadChildren"
+    @select="selectAction" @preview-click="showProgress">
+    <template #preview="{ value }">
+        <series-card :item="value" />
+    </template>
+</mio-context-menu>
+```
+
+- `menuOptions` 可传数组或同步函数。函数在按压准备阶段就可能运行，只读取数据。空数组不会打开预览。整层异步加载时先返回 `[{ key: 'pending', loading: true }]`，在 `open` 中请求并更新当前卡片的数据。子菜单把同样的占位项放入 `children`，在 `expand` 中加载。按卡片标识隔离请求，在关闭时取消或丢弃过期结果。
+- `open(item)` 在预览开始展示时触发，`close(item)` 在退场或离开页面时触发。提前松手和预排版取消都不发送这对事件。进入子菜单只发 `expand(item, option)`，选择操作发 `select(item, option)`。连续勾选由页面更新 `checked`。程序可调用 `context.close()` 收起。
+- 原卡轻点走 Trigger 的 `click(item)`，禁用长按仍可轻点。预览轻点走 `preview-click(item)`，原生由系统的预览提交回调决定。拖动后松手或点击遮罩不会触发预览点击。
+- 标准版 `use-native` 默认关闭。iOS 26+ 开启后，UIKit 直接预览触发视图，接管手势与动画，忽略 `glass`。初始配置无法完整展示、平台不支持或绑定失败时，复用自绘预览。已展示的原生菜单如果更新为不支持的内容会先收起，下次按压重新判定。两种菜单使用同一套 `mio-native-menu` 和 `mio-native-icon` 插件，切换新版时需重新编译 iOS 基座。
+- 请为回退提供 `#preview`，与原卡使用同一个组件和尺寸。只在自绘路径渲染副本，`content-width`、`root-class`、`root-style` 作用于自绘菜单面板。自绘菜单内容默认宽 250px，窄屏会自动收窄。Lite 不传 `use-native` 和 `glass`。
+- 自绘长按菜单会等比放大卡片，空间紧张时为操作区让位。圆角卡片给触发器设置同样的圆角，例如 `:root-style="{ borderRadius: MIO_RADIUS + 'px', overflow: 'hidden' }"`。系统预览和阴影共用触发器的圆角，内联样式可直接传给原生，使用 `root-class` 时读取生效的像素值。
+- 长按菜单的自绘加载行默认显示转圈和「正在加载…」，传入 `label` 可替换文案。需要系统原生加载效果时保留整层单条占位并省略 `label`。单独使用 `mio-menu` 时默认仍只显示转圈。
+
 ### 长按预览（仓库开发版）
 
 [长按预览示例](../pages/component/popover-trigger.uvue) 在页面里创建一次控制器。循环里只放触发器，循环外放一个弹出层。预览和列表复用[同一个卡片组件](../pages/component/demo-series-card.uvue)，保持尺寸和内容一致。
@@ -37,9 +110,9 @@ const popover = usePopover<Series>()
     <template #preview="{ value }">
         <series-card :item="value" />
     </template>
-    <template #default="{ value, close }">
+    <template #default="{ value }">
         <view style="width: 192px">
-            <mio-menu :options="menuOptions(value)" @select="selectAction(value, $event, close)" />
+            <mio-menu :options="menuOptions(value)" @select="selectAction(value, $event)" />
         </view>
     </template>
 </mio-popover>
@@ -48,9 +121,14 @@ const popover = usePopover<Series>()
 - 轻点事件绑定在触发器上，回调收到当前条目。设置 `disabled` 只停用长按。开始滚动、多指触摸或系统取消会中断尚未完成的长按。
 - 安卓会在按压后半段提前渲染预览和菜单，按满 400 毫秒才显示遮罩并触发轻震。提前松手时插槽可能已经挂载过，业务操作请放在点击或选中回调里。
 - 长按菜单始终位于预览卡片下方，横屏也一样。下方空间不足时卡片会向上让位，必要时等比缩小预览，过长的菜单可以滚动。
-- 长按后直接朝菜单滑动，预览和菜单保持原位。朝其他方向拖动时，整组小幅跟随，越往外拖阻力越大。松手后整组回弹，也可以再次按住预览拖动。
-- 滑入短菜单时，整组回到原位，手指可以滑动选项。滑出菜单后，整组从出界处开始向任意方向跟手，直到再次滑入。松手只确认指下的可用项，在菜单外或禁用项上松手会保留预览。需要滚动的菜单先松手，再滚动或点选。
-- 菜单操作完成时调用插槽的 `close()` 或页面里的 `popover.close()`。点预览、点遮罩或返回也会收起。
+- 自绘预览展开后，菜单位置固定。直接朝菜单滑动时，卡片保持原位。朝其他方向拖动时，只有卡片小幅跟随，越往外拖阻力越大。松手后卡片回弹，也可以再次按住预览拖动。
+- 滑入短菜单时，卡片回到原位，手指可以滑动选项。滑出菜单后，卡片从出界处开始向任意方向跟手，直到再次滑入。松手只确认指下的可用项，在菜单外或禁用项上松手会保留预览。需要滚动的菜单先松手，再滚动或点选。
+- 选择没有子菜单的选项时，`mio-menu` 发出 `select` 后默认收起弹层。需要连续选择时给对应选项设置 `closeOnSelect: false`，由页面更新 `checked`。自定义内容可调用插槽的 `close()` 或页面里的 `popover.close()`。
+- 进入 `children` 不触发 `select`。点顶部返回行、露出的父菜单或系统返回键会逐级返回。点预览或外围遮罩会关闭整个弹层。
+- 长按预览的插槽可能多次渲染。示例中的 `menuOptions(value)` 按进度和收藏状态缓存最近一份选项，避免反复创建选集列表。
+- [菜单示例](../pages/component/mio-menu.uvue) 展示了异步加载片单。纵向选项 `{ key: 'loading', loading: true }` 默认只显示转圈，可用 `label` 添加文案。加载行不能选中，也不会触发轻震。
+- 按需加载子菜单时，预先设置 `children: [{ key: 'loading', loading: true }]`。空数组会被当作没有子菜单。每次进入任意一级分支，根菜单的 `@expand` 收到当前父选项。页面按需发起请求、去重并替换 `children`，保留父项的稳定 `key`。空结果可放一条禁用提示，移除分支则自动退回。更新数据不会重复触发展开，也不会重新打开已返回的子菜单。
+- 各层的选项 `key` 在同一层内保持唯一。菜单移位或分支失效时，当前滑选会取消，用户可以重新按下。
 - 使用稳定的列表键。修改当前对象的字段可以同步刷新预览。更换条目对象、移除触发器或隐藏页面会结束当前预览。
 - [普通点击弹出](../pages/component/popover.uvue) 继续用 `#anchor`，无需控制器或预览插槽。标准版可在面板上加 `:glass="{ enabled: true }"`，菜单本身保持透明。
 
@@ -194,20 +272,53 @@ const time = ref('0930')
 
 ### 纵向滚动与抽屉
 
+`mio-sheet` 默认插槽自带滚动容器和底部安全区。省略 `height` 时，独立贴底的抽屉、卡片和 Peek 展开后随内容增减而伸缩，达到可用高度上限后只滚动正文。宽屏居中面板仍按尺寸档定高，`mio-sheet-stack` 内的面板仍由栈协调高度。
+
+```vue
+<mio-sheet v-model:visible="visible" title="操作">
+  <mio-list-item v-for="item in actions" :key="item.id" :title="item.title" />
+</mio-sheet>
+```
+
+从旧版本迁移时，移除 `auto-height`、`fit()` 和 `fitBy()`。页面自带 `mio-refresh-scroll` 或 `scroll-view` 时，把列表和固定操作栏一起放进 `#body`，自行处理底部安全区。此时只渲染 `#body`，省略高度就占满可用空间。两种插槽均可用 `height` 指定面板高度。
+
 `mio-refresh-scroll` 默认提供普通纵向滚动。按需传入 `refresh` 开启下拉刷新，或传入 `load-more` 和 `has-more` 开启分页。`refresh` 和 `load-more` 都接收返回 `Promise<void>` 的请求函数。可用 `:refresher-enabled="false"` 暂停已配置的刷新。
 
 ```vue
 <mio-sheet v-model:visible="visible" title="消息">
-  <mio-refresh-scroll :bounces="false" safe-area-bottom>
-    <mio-list-item v-for="item in messages" :key="item.id" :title="item.title" />
-  </mio-refresh-scroll>
+  <template #body>
+    <mio-refresh-scroll safe-area-bottom>
+      <mio-list-item v-for="item in messages" :key="item.id" :title="item.title" />
+    </mio-refresh-scroll>
+  </template>
 </mio-sheet>
 ```
 
-- 抽屉内自动识别滚动位置。列表在顶部起手下拉可收起，开启刷新时优先刷新，仍可拖动标题栏收起。
-- 微信小程序滚到顶部后，松手再下拉才能收起。正文到底后继续上推时不带动抽屉。App 和 Web 在最后一页到底后可上提回弹。
+- 抽屉内自动识别滚动位置。列表在顶部起手下拉可收起，开启刷新时优先刷新，仍可拖动标题栏收起。iOS 列表还在顶部回弹时，本次手势交给列表，等列表自然归位后重新下拉即可收起。微信小程序中途滚到顶部后，松手再下拉才能收起。
+- 列表到底后继续上滑，由列表自己处理回弹，抽屉保持原位。可用 `:bounces="false"` 关闭列表回弹。微信小程序保留边界拦截，避免背景页面跟着滚动。
+- 标题栏、把手和固定高度面板的静态正文（`:body-scrollable="false"`）可上提回弹。可用 `:lift-enabled="false"` 关闭抽屉的上提回弹。
 - 普通页面按原有方式给滚动容器留出高度。支持 `scroll-top`、`scroll-into-view`、`scroll-with-animation`、`show-scrollbar`、`upper-threshold` 和 `lower-threshold`。可监听 `scroll`、`scrolltoupper` 和 `scrolltolower`。判断是否真正到底请用 `bottom-change`。
-- 原生 `scroll-view` 可继续使用 `useSheetScroll()` 手动传入 `body-at-top` 和 `body-at-bottom`，并通过默认插槽的 `lift` 补齐底部留白。微信端的内部手势拦截由 `mio-refresh-scroll` 提供。
+- 使用原生 `scroll-view` 时，将 `useSheetScroll()` 返回的 `atTop` 传给抽屉的 `body-at-top`，将 `onScroll` 绑定到列表的 `@scroll`。拖动头部时，可通过 `#body` 的 `lift` 补齐底部留白。微信端的内部手势拦截由 `mio-refresh-scroll` 提供。
+
+### 多段停靠
+
+独立的 `drawer` 和 `peek` 可以用 `anchors` 指定多个停靠高度。用 `v-model:anchor` 绑定数组里的数值，例如 `0.3` 表示展开到可用高度的 30%，包含标题栏。只需要开关时，也可以只绑定 `v-model:visible`，打开时进入最低展开档。
+
+```vue
+<mio-sheet v-model:anchor="commentAnchor" mode="peek" head="header" title="评论"
+  :anchors="[0, 0.1, 0.3, 0.8]">
+  <template #body>
+    <mio-refresh-scroll :refresh="refresh" :load-more="loadMore" :has-more="hasMore">
+      <mio-list-item v-for="item in comments" :key="item.id" :title="item.text" />
+    </mio-refresh-scroll>
+    <view class="comment-bar"><text>写评论</text></view>
+  </template>
+</mio-sheet>
+```
+
+- `0` 表示收起，Peek 保留头部。正数不超过 1 时按比例计算，更大时按像素计算。有效档位优先于 `height`，按实际高度排序、去重，低于或等于露头高度的档位会跳过。卡片、宽屏居中和堆叠保持单段布局。
+- 慢拖标题栏后松手停在最近一档，快甩按方向选档。列表上滑仍滚动列表，顶部下拉沿用刷新优先的规则。切换展开档只更新 `anchor`，跨过收起位才触发开合事件。
+- 正文在停稳后按当前档位布局。在 `#body` 中把底栏放在列表之后，作为列表的同级元素，并为底栏预留安全区。内置列表和 `mio-refresh-scroll` 在切档前已滚到底时保持最后一项贴底，内容不满一屏时靠上，浏览中间内容时尽量保留原位置。使用原生 `scroll-view` 或页面已经控制滚动位置时，由页面管理滚动位置。
 
 ### 数据与布局更新
 

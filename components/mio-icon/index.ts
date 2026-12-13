@@ -21,7 +21,7 @@ export function registerIconFamily(name: string, family: IconFamily): void {
 	}
 	// 替换 shallowRef 的值，让已渲染的图标也能响应注册更新。
 	const next = new Map(families.value)
-	next.set(name, { fontFamily: family.fontFamily, glyphs: { ...family.glyphs } })
+	next.set(name, { ...family, glyphs: { ...family.glyphs } })
 	families.value = next
 }
 
@@ -34,11 +34,14 @@ export function setDefaultIconFamily(name: string): void {
 }
 
 // 把图标字符和它所属的字体一起交给渲染层。
-function resolveGlyph(name: string, family: IconFamily | undefined) {
+function resolveGlyph(name: string, family: IconFamily | undefined): (Omit<IconFamily, 'glyphs'> & { glyph: string }) | undefined {
 	const glyph = family?.glyphs[name]
-	return family != null && typeof glyph === 'string' && glyph !== ''
-		? { glyph, fontFamily: family.fontFamily }
-		: undefined
+	if (family == null || typeof glyph !== 'string' || !glyph) return undefined
+	const icon = { glyph, fontFamily: family.fontFamily }
+	// @mio:standard
+	if (family.iosFontName) return { ...icon, iosFontName: family.iosFontName }
+	// @mio:end
+	return icon
 }
 
 /** 支持 family 属性和 family:name 简写，属性优先。 */
@@ -57,6 +60,18 @@ export function resolveIcon(name: string, family?: string) {
 export function isBuiltinIcon(icon: ReturnType<typeof resolveIcon>) : boolean {
 	return icon != null && icon.fontFamily === builtinFamily.fontFamily
 }
+
+// @mio:standard
+/** 内置图标直接传字符，自定义图标携带字体名。空串表示没有可用字形。 */
+export function resolveNativeIcon(name?: string): string {
+	if (!name) return ''
+	const icon = resolveIcon(name)
+	if (icon == null || Array.from(icon.glyph).length !== 1) return ''
+	if (isBuiltinIcon(icon)) return icon.glyph
+	const font = icon.iosFontName?.trim() || icon.fontFamily.trim()
+	return font ? JSON.stringify([font, icon.glyph]) : ''
+}
+// @mio:end
 
 export function iconOpticalOffset(glyph: string, fontFamily: string): number {
 	if (fontFamily !== builtinFamily.fontFamily) return 0

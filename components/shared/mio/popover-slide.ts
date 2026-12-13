@@ -109,11 +109,11 @@ export function createPreviewSlide(startX: number, startY: number) {
 			return mode === 'initial' && Math.abs(dy) <= PREVIEW_SLOP && contains(box, x - dx, y - dy)
 		}
 
-		/** 先扣掉整组位移，再反算菜单自身的展开变换。无需逐帧量测。 */
+		/** 菜单不参与拖动，只还原它自身的开场缩放和屏底让位。 */
 		function update() {
 			if (!moved || ended || scale <= 0 || pan == null || panel == null || target == null || multiple) return
-			const mx = originX + (x - pan.x() - originX) / scale
-			const my = panel.top + (y - pan.y() - panel.top - offsetY) / scale
+			const mx = originX + (x - originX) / scale
+			const my = panel.top + (y - panel.top - offsetY) / scale
 			if (!contains(panel, mx, my)) {
 				if (mode === 'menu') {
 					// 出界点是下一段拖动的原点，不带入滑选前和菜单内的位移。
@@ -211,8 +211,6 @@ export function createPreviewSlide(startX: number, startY: number) {
 		pendingMenu = target == null
 		if (target == null) return
 		const contact = active
-		const gx = pan?.x() ?? 0
-		const gy = pan?.y() ?? 0
 		const interrupted = new Promise<null>(resolve => { abortRead = () => resolve(null) })
 		const timeout = setTimeout(contact.cancel, 160)
 		const element = target.element()
@@ -227,7 +225,7 @@ export function createPreviewSlide(startX: number, startY: number) {
 			contact.cancel()
 			return
 		}
-		bounds = relative ? rect : { left: rect.left - gx, top: rect.top - gy, width: rect.width, height: rect.height }
+		bounds = rect
 		measuredLayout = target.layout.value
 		contact.update()
 	}
@@ -251,7 +249,7 @@ export function createPreviewSlide(startX: number, startY: number) {
 		return active
 	}
 
-	/** 手指停住时，菜单仍可能随卡片抬升或回弹而换行。 */
+	/** 开场时即使手指停住，也按面板的实际缩放和位移更新命中。 */
 	function frame(zoom: number, shift: number) {
 		scale = zoom
 		offsetY = shift
@@ -261,7 +259,7 @@ export function createPreviewSlide(startX: number, startY: number) {
 	return {
 		move: primary.move, finish: primary.finish, cancel: primary.cancel, moved: primary.moved,
 		bind, bindDrag, layout, measure, frame, restart,
-		cancelActive: () => active?.cancel(), settle: () => active?.update()
+		cancelActive: () => active?.cancel()
 	}
 }
 

@@ -1,47 +1,47 @@
+// 与 presets.ts 的遮罩和卸载时长一致。退场时面板比遮罩稍晚淡尽。
+$modal-enter-duration: 320ms;
+$modal-leave-duration: 280ms;
+
 .mio-transition-modal-hidden {
 	opacity: 0;
-	transform: scale(1.12);
 }
 
 .mio-transition-modal-static {
 	opacity: 1;
+}
+
+.mio-transition-modal-entered {
+	transition-property: opacity;
+	transition-duration: $modal-enter-duration;
+	transition-timing-function: cubic-bezier(0.33, 1, 0.67, 1);
+	opacity: 1;
+}
+
+.mio-transition-modal-leaving {
+	transition-property: opacity;
+	transition-duration: $modal-leave-duration;
+	transition-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+	opacity: 0;
+}
+
+.mio-transition-zoom-hidden {
+	transform: scale(1.18);
+}
+
+.mio-transition-zoom-static {
 	transform: scale(1);
 }
 
-@mixin modal-phases($native) {
-	@if $native {
-		.mio-transition-modal-entered {
-			transition-property: opacity, transform;
-			transition-duration: 200ms;
-			transition-timing-function: ease-out;
-			opacity: 1;
-			transform: scale(1);
-		}
+.mio-transition-zoom-entered {
+	transition-property: transform;
+	transition-duration: $modal-enter-duration;
+	transition-timing-function: cubic-bezier(0.33, 0.9, 0.6, 1);
+	transform: scale(1);
+}
 
-		.mio-transition-modal-leaving {
-			transition-property: opacity, transform;
-			transition-duration: 180ms;
-			transition-timing-function: ease-in;
-			opacity: 0;
-			transform: scale(0.96);
-		}
-	} @else {
-		.mio-transition-modal-entered {
-			animation: mio-transition-modal-enter 200ms ease-out forwards;
-		}
-
-		.mio-transition-modal-leaving {
-			animation: mio-transition-modal-leave 180ms ease-in forwards;
-		}
-
-		@keyframes mio-transition-modal-enter {
-			from { opacity: 0; transform: scale(1.12); }
-			to { opacity: 1; transform: scale(1); }
-		}
-
-		@keyframes mio-transition-modal-leave {
-			from { opacity: 1; transform: scale(1); }
-			to { opacity: 0; transform: scale(0.96); }
-		}
-	}
+.mio-transition-zoom-leaving {
+	transition-property: transform;
+	transition-duration: 120ms;
+	transition-timing-function: ease-out;
+	transform: scale(1.01);
 }

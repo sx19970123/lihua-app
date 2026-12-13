@@ -1,7 +1,47 @@
 <template>
 	<view class="page-padding demo-page">
 		<demo-header title="菜单 Menu" badge="操作"
-			desc="按住一项上下滑动，高亮会跟随手指。切换到其他可选项时轻震一下，松手确认。" />
+			desc="按住菜单项滑动，切换到其他可选项时轻震一下，松手确认。" />
+
+		<view class="demo-section menu-demo-panel">
+			<view class="menu-demo-row">
+				<view class="menu-demo-summary">
+					<text class="mio-t-lg mio-c-emphasis mio-w-bold">追番列表</text>
+					<text class="demo-mt-sm mio-t-sm mio-c-primary">{{ summary }}</text>
+				</view>
+				<mio-popover :glass="{ enabled: true }">
+					<template #anchor="{ toggle }">
+						<mio-button icon="settings" type="secondary" round aria-label="设置追番列表" @click="toggle()" />
+					</template>
+					<template #default>
+						<view class="menu-demo-options">
+							<mio-menu :options="preferences" @select="selectPreference" />
+						</view>
+					</template>
+				</mio-popover>
+			</view>
+			<text class="demo-hint">点右侧设置切换视图。「筛选条件」可以多选，再点一次取消。点「更新日」选星期，点菜单顶部返回上一级。</text>
+		</view>
+
+		<view class="demo-section menu-demo-panel">
+			<view class="menu-demo-row">
+				<view class="menu-demo-summary">
+					<text class="mio-t-lg mio-c-emphasis mio-w-bold">异步加载片单</text>
+					<text class="demo-mt-sm mio-t-sm mio-c-primary">{{ playlist || '尚未选择' }}</text>
+				</view>
+				<mio-popover :glass="{ enabled: true }">
+					<template #anchor="{ open }">
+						<mio-button size="small" type="secondary" text="选择片单" @click="openPlaylists(open)" />
+					</template>
+					<template #default>
+						<view class="menu-demo-options">
+							<mio-menu :options="playlistOptions" @expand="expandPlaylist" @select="selectPlaylist" />
+						</view>
+					</template>
+				</mio-popover>
+			</view>
+			<text class="demo-hint">打开后加载云端片单，点进「共享片单」才加载第二级。两次请求各模拟 1.5 秒，等待时可以返回或选择本地片单。</text>
+		</view>
 
 		<view class="demo-section">
 			<mio-card title="追番列表排序" :extra="selected.label">
@@ -27,8 +67,130 @@
 </template>
 
 <script setup lang="ts">
-	import type { MioMenuOption } from '@/components/mio-menu/types'
+	import type { MioMenuOption, MioMenuOptions } from '@/components/mio-menu/types'
 	import DemoHeader from './demo-header.uvue'
+
+	const views = [
+		{ key: 'list', name: '列表', icon: 'list' },
+		{ key: 'grid', name: '网格', icon: 'grid' },
+		{ key: 'cover', name: '海报', icon: 'image' }
+	] as const
+	const filters = [
+		{ key: 'favorite', label: '收藏', icon: 'star' },
+		{ key: 'unwatched', label: '未看', icon: 'eye-off' },
+		{ key: 'reminder', label: '有提醒', icon: 'bell' }
+	] as const
+	const weekdays = ['不限', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
+	const currentView = ref<string>('grid')
+	const selectedFilters = ref(['favorite'])
+	const weekday = ref('不限')
+	const hasFilters = computed(() => selectedFilters.value.length > 0 || weekday.value !== '不限')
+	const summary = computed(() => {
+		const view = views.find(item => item.key === currentView.value) ?? views[0]
+		const labels: string[] = filters.filter(item => selectedFilters.value.includes(item.key)).map(item => item.label)
+		if (weekday.value !== '不限') labels.push(weekday.value + '更新')
+		return view.name + ' · ' + (labels.length > 0 ? labels.join('、') : '全部番剧')
+	})
+	const filterOptions = computed<MioMenuOptions>(() => [
+		{
+			direction: 'horizontal',
+			options: filters.map(item => ({
+				...item, checked: selectedFilters.value.includes(item.key), closeOnSelect: false
+			}))
+		},
+		{
+			key: 'weekday', label: '更新日', icon: 'calendar',
+			children: weekdays.map(label => ({ key: label, label, checked: label === weekday.value }))
+		}
+	])
+	const preferences = computed<MioMenuOptions>(() => [
+		{
+			direction: 'horizontal',
+			options: views.map(item => ({
+				key: item.key, icon: item.icon, checked: item.key === currentView.value, closeOnSelect: false
+			}))
+		},
+		{
+			direction: 'vertical',
+			options: [
+				{ key: 'filters', label: '筛选条件', icon: 'filter', children: filterOptions.value },
+				{ key: 'reset', label: '清空筛选', icon: 'trash', danger: true, disabled: !hasFilters.value }
+			]
+		}
+	])
+
+	// 用同一份筛选状态更新页面摘要和各层菜单勾选。
+	function selectPreference(option: MioMenuOption) {
+		const key = String(option.key)
+		if (views.some(item => item.key === key)) currentView.value = key
+		else if (weekdays.includes(key)) weekday.value = key
+		else if (key === 'reset') {
+			selectedFilters.value = []
+			weekday.value = '不限'
+		} else if (filters.some(item => item.key === key)) {
+			const selected = selectedFilters.value
+			selectedFilters.value = selected.includes(key) ? selected.filter(value => value !== key) : [...selected, key]
+		}
+	}
+
+	const playlist = ref('')
+	const localPlaylists = ['稍后再看', '本周追番']
+	const cloudPlaylists = ref<string[] | null>(null)
+	const sharedPlaylists = ref<string[] | null>(null)
+	let playlistTimer: ReturnType<typeof setTimeout> | null = null
+	let sharedTimer: ReturnType<typeof setTimeout> | null = null
+
+	// 示例片单名称唯一，更新列表时保留原来的选择和已展开的本地入口。
+	function playlistOption(label: string): MioMenuOption {
+		return { key: label, label, checked: label === playlist.value }
+	}
+	// 加载行让尚未返回数据的分支也能展开。空结果保留返回入口。
+	function playlistEntries(names: string[] | null): MioMenuOptions {
+		if (names == null) return [{ key: 'loading', loading: true }]
+		if (!names.length) return [{ key: 'empty', label: '暂无片单', disabled: true }]
+		return names.map(playlistOption)
+	}
+	const playlistOptions = computed<MioMenuOptions>(() => [
+		...playlistEntries(cloudPlaylists.value),
+		{ key: 'local', label: '本地片单', icon: 'list', children: localPlaylists.map(playlistOption) },
+		{ key: 'shared', label: '共享片单', icon: 'list', children: playlistEntries(sharedPlaylists.value) }
+	])
+
+	// 重开、选中本地片单或离开页面时，旧请求不能再替换选项。
+	function cancelPlaylistLoad() {
+		if (playlistTimer != null) clearTimeout(playlistTimer)
+		if (sharedTimer != null) clearTimeout(sharedTimer)
+		playlistTimer = null
+		sharedTimer = null
+	}
+
+	// 先展示可用的本地入口，再用模拟请求的结果替换加载行。
+	function openPlaylists(open: () => void) {
+		cancelPlaylistLoad()
+		cloudPlaylists.value = null
+		sharedPlaylists.value = null
+		open()
+		playlistTimer = setTimeout(() => {
+			playlistTimer = null
+			cloudPlaylists.value = ['周末补番', '治愈日常', '社团放映']
+		}, 1500)
+	}
+
+	// 首次进入共享片单才请求。同一次打开期间，返回再进入复用进行中的请求或结果。
+	function expandPlaylist(option: MioMenuOption) {
+		if (option.key !== 'shared' || sharedTimer != null || sharedPlaylists.value != null) return
+		sharedTimer = setTimeout(() => {
+			sharedTimer = null
+			sharedPlaylists.value = ['好友推荐', '一起追的新番', '周五放映室', '经典回顾', '音乐现场', '旅行与日常',
+				'科幻短篇', '推理之夜', '校园故事', '热血运动', '奇幻冒险', '动画电影']
+		}, 1500)
+	}
+
+	function selectPlaylist(option: MioMenuOption) {
+		cancelPlaylistLoad()
+		playlist.value = option.label
+	}
+	onBeforeUnmount(cancelPlaylistLoad)
 
 	const sorts: MioMenuOption[] = [
 		{ key: 'updated', label: '最近更新', icon: 'refresh' },
@@ -56,6 +218,24 @@
 	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
 
+	.menu-demo-panel {
+		padding: var(--mio-gap-lg);
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius);
+	}
+	.menu-demo-row {
+		flex-direction: row;
+		align-items: center;
+		overflow: visible;
+	}
+	.menu-demo-summary {
+		flex: 1;
+		min-width: 0;
+		margin-right: var(--mio-gap-md);
+	}
+	.menu-demo-options {
+		width: 216px;
+	}
 	.menu-demo-outline {
 		border: 1px solid var(--mio-primary);
 	}

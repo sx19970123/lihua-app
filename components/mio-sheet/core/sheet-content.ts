@@ -1,7 +1,7 @@
-// 内容量测：露头关闭位高度的初值、头部实高与左右槽自然宽、自动高度时的内容自然高度
-import { readRectDimension } from '@/utils/mio/components/measure'
-import { computed, ref } from 'vue'
-import type { ComputedRef } from 'vue'
+// 自然布局只读取成品面板的高度来同步手势行程。Peek 单独量头部，左右槽按需对齐。
+import { observeElementSize, readRectDimension } from '@/utils/mio/components/measure'
+import { computed, ref, watch } from 'vue'
+import type { ComputedRef, Slots } from 'vue'
 import type { SheetContext } from '../sheet-context'
 
 // 头部左右操作区的最小占位宽度。
@@ -10,19 +10,15 @@ const SIDE_MIN = 44
 export type SheetContent = {
 	// 标题行左右槽的最小宽度样式
 	sideStyle : ComputedRef<{ minWidth : string }>
-	// 量头部实高、左右槽自然宽与（自动高度时）默认插槽内容的自然高度并应用
+	// 按当前形态和插槽量测并应用布局
 	fitLayout : (force ?: boolean, done ?: (() => void) | null) => void
 	dispose : () => void
-	// 重新量取并应用自动高度；打开后默认插槽内容变了，由调用方在 nextTick 后调
-	fit : () => void
-	fitBy : (delta : number) => void
+	afterUpdate : () => void
 }
 
-export const createSheetContent = (ctx : SheetContext) : SheetContent => {
-	// 默认插槽内容的自然高度（px，含底部安全区）；-1=还没量到
-	let contentH = -1
-	let fittedHeadH = 0
+export const createSheetContent = (ctx : SheetContext, slots : Slots) : SheetContent => {
 	const sideW = ref<number>(SIDE_MIN)
+	const hasSides = () => ctx.showHeader.value && (slots.left != null || slots.right != null)
 
 	// 页面内容区的底部安全区高度（px），与样式变量 --uni-safe-area-inset-bottom 同值
 	const safeBottom = () : number => {
@@ -52,8 +48,10 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 		if (pendingOpen?.revision !== revision) pendingOpen = null
 		if (done != null) pendingOpen = { revision, done }
 		const forceFit = force || pendingOpen != null
+		const sides = hasSides()
+		if (!sides) sideW.value = SIDE_MIN
 		if (!forceFit && (ctx.motion.animating() || ctx.phase === 'drag')) {
-			if (ctx.autoFit.value) ctx.fitPending = true
+			if (ctx.autoFit.value || sides) ctx.fitPending = true
 			return
 		}
 
@@ -61,6 +59,7 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 		clearTimer()
 		const autoFit = ctx.autoFit.value
 		const form = ctx.form.value
+		const measureHead = form.peek
 		const current = () => !disposed && id === layoutId && revision === ctx.visibilityRevision
 		const complete = () => {
 			if (!current()) return
@@ -69,16 +68,24 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 			layoutId++
 			open?.done()
 		}
+		if (!autoFit && !measureHead && !sides) {
+			complete()
+			return
+		}
 		const consume = (ret : unknown[] | null) => {
 			if (!current()) return
 			clearTimer()
-			if (autoFit !== ctx.autoFit.value || form !== ctx.form.value) {
+			if (autoFit !== ctx.autoFit.value || form !== ctx.form.value || sides !== hasSides()) {
 				fit(forceFit, null, tries)
 				return
 			}
-			const head = readRectDimension(ret?.[0], 'height')
-			const body = autoFit ? readRectDimension(ret?.[1], 'height') : null
-			if ((head == null || head <= 0) || (autoFit && body == null)) {
+			// 与下方查询顺序一致。固定高度只量两侧时，结果从第 0 项开始。
+			let index = 0
+			const head = measureHead ? readRectDimension(ret?.[index++], 'height') : 0
+			const panel = autoFit ? readRectDimension(ret?.[index++], 'height') : null
+			const rects = sides ? ret?.[index] : null
+			if (head == null || (measureHead && head <= 0) || (autoFit && (panel == null || panel <= 0))
+				|| (!measureHead && !autoFit && (!Array.isArray(rects) || rects.length === 0))) {
 				if (forceFit && tries < 3) {
 					layoutId++
 					timer = setTimeout(() => {
@@ -90,21 +97,17 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 				}
 				return
 			}
-			const rects = ret?.[autoFit ? 2 : 1]
 			if (Array.isArray(rects)) {
 				let width = 0
 				for (const rect of rects) width = Math.max(width, readRectDimension(rect, 'width') ?? 0)
 				sideW.value = Math.max(SIDE_MIN, Math.ceil(width))
 			}
-			if (form.peek && head != null && head > 0) {
+			if (form.peek) {
 				ctx.headH = Math.max(1, Math.round(head) + safeBottom())
 			}
-			if (autoFit && body != null) {
-				contentH = body
-				fittedHeadH = Math.ceil(head)
-				ctx.layout.setNatural(fittedHeadH + Math.ceil(contentH))
-			}
-			ctx.layout.refresh()
+			// 上提时面板底部带临时留白，不把阻尼行程计入静止高度。
+			if (panel != null && ctx.lift.value === 0) ctx.layout.setNatural(Math.ceil(panel))
+			if (autoFit || measureHead) ctx.layout.refresh()
 			complete()
 		}
 
@@ -115,10 +118,11 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 				complete()
 				return
 			}
-			query.select('.mio-sheet-header').boundingClientRect()
-			if (autoFit) query.select('.mio-sheet-content').boundingClientRect()
+			if (measureHead) query.select('.mio-sheet-header').boundingClientRect()
+			if (autoFit) query.select('.mio-sheet-panel').boundingClientRect()
+			if (sides) query.selectAll('.mio-sheet-side-inner').boundingClientRect()
 			timer = setTimeout(() => consume(null), 200)
-			query.selectAll('.mio-sheet-side-inner').boundingClientRect().exec(consume)
+			query.exec(consume)
 		} catch {
 			consume(null)
 		}
@@ -128,40 +132,37 @@ export const createSheetContent = (ctx : SheetContext) : SheetContent => {
 		fit(force, done, 0)
 	}
 
+	// 只观察可见的自然高度面板。插槽内的异步图片或子组件变化不一定触发 Sheet 的 onUpdated。
+	let stopResize : (() => void) | null = null
+	// #ifdef APP || WEB
+	const panelEl = ctx.platform.panelEl!
+	watch([ctx.shown, ctx.autoFit, panelEl], () => {
+		stopResize?.()
+		stopResize = null
+		if (!ctx.shown.value || !ctx.autoFit.value || panelEl.value == null) return
+		stopResize = observeElementSize(panelEl.value, () => {
+			if (ctx.lift.value === 0 && !ctx.preparingPeek.value && pendingOpen == null) fitLayout()
+		})
+	}, { flush: 'post' })
+	// #endif
+
+	const afterUpdate = () => {
+		if (pendingOpen != null || (stopResize != null && !ctx.form.value.peek && !hasSides())) return
+		fitLayout()
+	}
+
 	const dispose = () => {
 		disposed = true
+		stopResize?.()
 		layoutId++
 		pendingOpen = null
 		clearTimer()
 	}
 
-	// 重新量取并应用自动高度；打开后默认插槽内容变了，由调用方在 nextTick 后调
-	const fitContent = () => {
-		if (ctx.autoFit.value && ctx.shown.value) {
-			fitLayout()
-		}
-	}
-
-	// 内容过渡已有帧值时，无需重复量测头部和插槽。
-	const fitBy = (delta : number) => {
-		if (!ctx.autoFit.value || !ctx.shown.value || !isFinite(delta)) return
-		if (contentH < 0 || pendingOpen != null || ctx.motion.animating() || ctx.phase === 'drag') {
-			fitContent()
-			return
-		}
-		layoutId++
-		clearTimer()
-		contentH = Math.max(0, contentH + delta)
-		ctx.layout.setNatural(fittedHeadH + Math.ceil(contentH))
-		ctx.layout.refresh()
-	}
-
 	return {
-		// 左右槽：最小宽度=两槽统一宽度，标题因此居中
 		sideStyle : computed(() => ({ minWidth: sideW.value + 'px' })),
 		fitLayout,
-		dispose,
-		fit : fitContent,
-		fitBy
+		afterUpdate,
+		dispose
 	}
 }

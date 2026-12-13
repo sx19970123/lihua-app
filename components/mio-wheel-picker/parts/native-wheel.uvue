@@ -5,8 +5,8 @@
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
 	// iOS：通过原生宿主挂载系统滚轮，选中项由 UIKit 回调。
-	import { isBuiltinIcon, resolveIcon } from '@/components/mio-icon/index'
-	import type { IconName } from '@/components/mio-icon/types'
+	import { resolveNativeIcon } from '@/components/mio-icon/index'
+	import { canRenderIcons } from '@/uni_modules/mio-native-icon'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { darkPalette, lightPalette } from '@/utils/mio/components/color'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
@@ -53,7 +53,7 @@
 	const viewportStyle = computed(() => 'height:' + props.metrics.rowHeight * props.rows + 'px;')
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const labels = stableList(() => props.options.map(item => item.label))
-	const icons = stableList(() => props.options.map(item => nativeGlyph(item.icon)))
+	const icons = stableList(() => props.options.map(item => resolveNativeIcon(item.icon)))
 	const disabled = stableList(() => {
 		const indices: number[] = []
 		props.options.forEach((item, index) => { if (item.disabled) indices.push(index) })
@@ -76,10 +76,12 @@
 	let retries = 0
 	let retryTimer: ReturnType<typeof setTimeout> | null = null
 
-	/** 取系统滚轮能渲染的内置图标字形。 */
-	function nativeGlyph(icon?: IconName): string {
-		const resolved = icon == null ? null : resolveIcon(icon)
-		return resolved != null && isBuiltinIcon(resolved) ? resolved.glyph : ''
+	/** 自定义字体未登记时整列回退，内置字形由滚轮按可见行加载。 */
+	function iconsReady() {
+		if (props.options.some((item, i) => item.icon && !icons.value[i])) return false
+		const external = icons.value.filter(token => token.startsWith('['))
+		if (!external.length) return true
+		try { return canRenderIcons(external) } catch { return false }
 	}
 
 	/** 只接受当前挂载实例的单列选中回调。 */
@@ -93,7 +95,7 @@
 		if (!alive || props.options.length === 0) return
 		const { rowHeight, fontSize } = props.metrics
 		try {
-			attached = attachWheel(viewId, labels.value, icons.value, [props.options.length], disabled.value, [props.index],
+			attached = iconsReady() && attachWheel(viewId, labels.value, icons.value, [props.options.length], disabled.value, [props.index],
 				rowHeight, fontSize, colors.value, onNativeChange)
 		} catch (error) {
 			console.warn('[mio-wheel-picker] iOS 系统滚轮挂载异常', error)
@@ -110,6 +112,10 @@
 	/** 刷新文字、样式和尺寸，保持入口给出的选中行。 */
 	function refresh() {
 		if (!attached) return
+		if (!iconsReady()) {
+			emit('unavailable', generation)
+			return
+		}
 		const { rowHeight, fontSize } = props.metrics
 		updateWheel(viewId, labels.value, icons.value, [props.options.length], disabled.value, [props.index],
 			rowHeight, fontSize, colors.value)

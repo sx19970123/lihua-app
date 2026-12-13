@@ -1,4 +1,4 @@
-// 遮罩·进度：唯一写口（页面内层与原生层同帧下发）、线性补间、外部逐帧驱动
+// 遮罩·进度：唯一写口（页面内层与原生层同帧下发）、显隐补间、外部逐帧驱动
 // @mio:standard
 import { updateMaskProgress } from './mask-manager'
 // @mio:end
@@ -7,7 +7,7 @@ import type { MaskContext } from '../mask-context'
 export type MaskMotion = {
 	// 初次挂载与切换透明背景时同步页面和原生遮罩。
 	syncOpacity : () => void
-	// 线性补间到目标进度，从当前进度起算
+	// 从当前进度过渡到目标值
 	tweenTo : (to : number) => void
 	// 外部逐帧驱动：调用后组件不再自行补间
 	setProgress : (p : number, keepOn ?: boolean) => void
@@ -58,7 +58,7 @@ export const createMaskMotion = (ctx : MaskContext) : MaskMotion => {
 		}
 	}
 
-	// 线性补间到目标进度，从当前进度起算
+	// 反向时保留当前进度，外部 setProgress 不经过缓动。
 	const tweenTo = (to : number) => {
 		cancelTween()
 		if (ctx.props.transparent) {
@@ -75,10 +75,12 @@ export const createMaskMotion = (ctx : MaskContext) : MaskMotion => {
 			apply(to)
 			return
 		}
+		const easeOut = ctx.props.easing === 'ease-out'
 		const t0 = Date.now()
 		tweenTimer = setInterval(() => {
 			const k = Math.min(1, (Date.now() - t0) / duration)
-			apply(from + (to - from) * k)
+			const progress = easeOut ? 1 - Math.pow(1 - k, 3) : k
+			apply(from + (to - from) * progress)
 			if (k >= 1) {
 				cancelTween()
 			}

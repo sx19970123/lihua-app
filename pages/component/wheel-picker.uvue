@@ -67,7 +67,7 @@
 					<mio-card title="竖向 · 行首图标">
 						<mio-wheel-picker :use-native="useNative" v-model="reminder" :options="reminders" :size="sizeTyped" :indicator-capsule="capsule" />
 						<text class="mio-t-sm mio-c-secondary">已选 {{ reminder }}</text>
-						<text class="demo-hint">普通滚轮支持 mio-icon 的内置和自定义图标。iOS 系统滚轮仅显示内置图标。</text>
+						<text class="demo-hint">内置图标和自定义图标都可使用。iOS 找不到自定义字体时整列改用普通滚轮。</text>
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>

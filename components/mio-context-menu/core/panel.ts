@@ -1,0 +1,60 @@
+import type { MioMenuOption } from '@/components/mio-menu/types'
+import { usePopover } from '@/components/mio-popover/popover'
+import type { MioPopoverHost, MioPopoverRequest } from '@/components/mio-popover/types'
+import type { ContextSession, ContextPresentation } from './session'
+
+/** 转交原请求的量测、滑选和复位操作，只补充菜单数据与生命周期。 */
+export function createContextPanel(session: ContextSession, hasPreview: () => boolean) {
+	const panel = usePopover()
+	let current: { preparing: boolean, source: MioPopoverRequest, request: MioPopoverRequest, item: ContextPresentation } | null = null
+
+	/** 安卓可提前排版。正式打开时必须复用同一请求，避免预览和菜单重复挂载。 */
+	function present(source: MioPopoverRequest, prepare: boolean) {
+		if (current != null) {
+			if (prepare || !current.preparing || current.source !== source) return false
+			current.preparing = false
+			if (session.available.value && panel.open(current.request)) return true
+			panel.cancel(current.request)
+			return false
+		}
+		if (!hasPreview()) return false
+		const item = session.begin(source.value)
+		if (item == null) return false
+		const request: MioPopoverRequest = {
+			...source,
+			// 系统长按预览中双列卡片约放大 14%，只改变浮起后的目标尺寸。
+			previewScale: 1.14,
+			onPreview(event) {
+				if (current?.request !== request) return
+				if (event === 'open') item.open()
+				else if (event === 'click') item.preview()
+				else {
+					current = null
+					item.finish()
+				}
+			}
+		}
+		current = { preparing: prepare, source, request, item }
+		const accepted = prepare ? panel.prepare?.(request) === true : panel.open(request)
+		if (!accepted) request.onPreview?.('release')
+		return accepted
+	}
+
+	const host: MioPopoverHost = {
+		get prepare() { return panel.prepare == null ? undefined : (source: MioPopoverRequest) => present(source, true) },
+		open: source => present(source, false),
+		close: panel.close,
+		cancel(source) {
+			if (source === current?.source) panel.cancel(current.request)
+		}
+	}
+	/** 换控制器或宿主卸载时同步恢复原卡。 */
+	function reset() {
+		if (current != null) panel.cancel(current.request)
+	}
+	return {
+		panel, host, reset,
+		select: (option: MioMenuOption) => current?.item.action('select', option),
+		expand: (option: MioMenuOption) => current?.item.action('expand', option)
+	}
+}

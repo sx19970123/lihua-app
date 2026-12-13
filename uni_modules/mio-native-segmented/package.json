@@ -5,5 +5,5 @@
 	"description": "为 mio-segmented 挂载 iOS 系统 UISegmentedControl",
 	"keywords": ["segmented", "UIKit"],
 	"engines": { "HBuilderX": "^5.38" },
-	"uni_modules": { "dependencies": [] }
+	"uni_modules": { "dependencies": ["mio-native-icon"] }
 }

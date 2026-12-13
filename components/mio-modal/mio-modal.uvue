@@ -1,6 +1,6 @@
 <template>
 	<view v-if="rendered" class="mio-modal-layer mio-overflow-visible" :style="layerStyle">
-		<mio-mask :visible="entered" :duration="MODAL_LEAVE_MS" @click="onOverlay" />
+		<mio-mask :visible="entered" :duration="entered ? MODAL_ENTER_MS : MODAL_LEAVE_MS" easing="ease-out" @click="onOverlay" />
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 面板和遮罩是兄弟节点，面板内的滑动需要在这里拦住。 -->
 		<view class="mio-modal-panel mio-overflow-visible"
@@ -13,7 +13,8 @@
 			<mio-transition :show="visible" name="modal" @enter="onEnter" @after-leave="finishClose">
 				<!-- @mio:omit :active :tint-color -->
 				<modal-surface :root-class="props.rootClass" :root-style="props.rootStyle" :active="glassEnabled" :tint-color="glassTint">
-					<view class="mio-modal-content mio-overflow-visible">
+					<!-- 退场只拦截交互，保留按钮原有颜色和加载状态。 -->
+					<view class="mio-modal-content mio-overflow-visible" :class="entered ? '' : 'mio-modal-inactive'">
 						<view v-if="title !== '' || slots.title" class="mio-modal-heading">
 							<slot name="title">
 								<text class="mio-modal-title">{{ title }}</text>
@@ -34,10 +35,10 @@
 										<!-- @mio:omit :glass -->
 										<mio-button v-if="action === 'confirm'" :text="confirmText" :color="confirmVariant"
 											:glass="confirmGlass" :loading="displayConfirmLoading"
-											:disabled="!entered && !displayConfirmLoading" round block @click="confirm" />
+											round block @click="confirm" />
 										<!-- @mio:omit :glass -->
 										<mio-button v-else :text="cancelText" type="default" :glass="cancelGlass"
-											:disabled="displayConfirmLoading || !entered" round block @click="cancel" />
+											:disabled="displayConfirmLoading" round block @click="cancel" />
 									</view>
 								</view>
 							</slot>
@@ -53,7 +54,7 @@
 	import type { StyleValue } from 'vue'
 	defineOptions({ externalClasses: ['root-class'] })
 
-	import { MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
+	import { MODAL_ENTER_MS, MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
 	import ModalSurface from './parts/modal-surface.uvue'
 	import { useBackManager } from '@/utils/mio/components/back-manager'
 	import { nextOverlayLayer, OVERLAY_PRIORITY } from '@/utils/mio/components/overlay-layer'
@@ -264,6 +265,7 @@
 		padding: var(--mio-gap-xl);
 	}
 
+	.mio-modal-inactive { pointer-events: none; }
 	.mio-modal-heading { flex-shrink: 0; }
 	.mio-modal-title {
 		text-align: left;

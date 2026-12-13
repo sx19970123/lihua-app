@@ -5,15 +5,16 @@ const SHEET_SCROLL_KEY = 'mio-sheet-body'
 
 type ScrollSource = {
 	atTop: Ref<boolean>
-	atBottom: Ref<boolean>
+	isTopSettled: () => boolean
 	canRefresh: ComputedRef<boolean>
-	hasMore: ComputedRef<boolean>
 	measure: () => void
+	beginResize: () => void
+	endResize: () => void
+	cancelResize: () => void
 }
 
 type BodyProps = {
 	bodyAtTop?: boolean | null
-	bodyAtBottom?: boolean | null
 	bodyScrollable?: boolean
 	closeOnContentDrag?: boolean
 }
@@ -23,6 +24,7 @@ export type SheetDragPoint = { id: number, y: number, time: number }
 // #endif
 
 type SheetScrollOptions = {
+	autoFit?: ComputedRef<boolean>
 	lift: ComputedRef<number>
 	cancel: () => void
 	// #ifdef MP-WEIXIN
@@ -52,17 +54,24 @@ export function provideSheetScroll(props: BodyProps, options: SheetScrollOptions
 		}
 	}
 
-	// null 表示自动读取对应边界，显式 false 也要保留。自动判底时，分页加载中或还有下一页都不交接上提。
+	// 仅在顶部交接下拉手势，显式传入的 false 优先于列表状态。
 	const atTop = computed(() => props.bodyAtTop ?? active.value?.atTop.value ?? false)
-	const atBottom = computed(() => props.bodyAtBottom ??
-		(active.value != null && !active.value.hasMore.value && active.value.atBottom.value))
 	const canClose = computed(() => props.closeOnContentDrag === true && !active.value?.canRefresh.value)
+	// 只在按下时判断归位。回弹中起手的整次手势都留给列表。
+	const canStartClose = () => {
+		if (!atTop.value || !canClose.value) return false
+		// #ifdef APP-IOS
+		if (props.bodyScrollable && active.value != null) return active.value.isTopSettled()
+		// #endif
+		return true
+	}
 	// 抽屉展开完成后重测常驻列表，覆盖关闭期间发生的尺寸变化。
 	const measure = () => lists.forEach(source => source.measure())
 	const host = {
 		attach, activate,
-		// 手动传入任一边界时，由调用方用默认插槽的 lift 补齐底部留白，避免重复占位。
-		lift: computed(() => props.bodyAtTop == null && props.bodyAtBottom == null ? options.lift.value : 0),
+		// 自然高度由面板在正文外补白，不把阻尼行程重复算进滚动内容。
+		autoFit: options.autoFit,
+		lift: computed(() => props.bodyAtTop == null && !options.autoFit?.value ? options.lift.value : 0),
 		// #ifdef MP-WEIXIN
 		axis: computed(() => options.canPull() && props.bodyAtTop !== false ? 'down' : ''),
 		lock: options.lock,
@@ -76,7 +85,11 @@ export function provideSheetScroll(props: BodyProps, options: SheetScrollOptions
 	const bodyGuardAxis = computed(() => outerGuard.value && options.canPull() ? 'down' : '')
 	// #endif
 	return {
-		atTop, atBottom, canClose, measure,
+		atTop, canClose, canStartClose, measure,
+		// 同一面板内的列表一起变高，各自保留原来的阅读位置。
+		beginResize: () => lists.forEach(source => source.beginResize()),
+		endResize: () => lists.forEach(source => source.endResize()),
+		cancelResize: () => lists.forEach(source => source.cancelResize()),
 		// #ifdef MP-WEIXIN
 		outerGuard, bodyGuardAxis,
 		// #endif

@@ -1,0 +1,79 @@
+<template>
+	<!-- @mio:omit :glass -->
+	<mio-popover :controller="panel" :content-width="props.contentWidth" :glass="props.glass"
+		:root-class="props.rootClass" :root-style="props.rootStyle">
+		<template #preview="{ value }">
+			<slot name="preview" :value="value" />
+		</template>
+		<template #default>
+			<mio-menu :options="options" @select="select" @expand="expand" />
+		</template>
+	</mio-popover>
+</template>
+
+<script setup lang="ts">
+	import type { MioMenuOption } from '../mio-menu/types'
+	import { MENU_LOADING_LABEL_KEY } from '@/components/shared/mio/popover-menu'
+	import type { MioContextMenuProps } from './types'
+	import { createContextSession } from './core/session'
+	import { createContextPanel } from './core/panel'
+
+	// @mio:standard
+	// #ifdef APP-IOS
+	import { useSystemContext } from './core/native'
+	import { isIOSAtLeast } from '@/utils/mio/components/platform'
+	import {
+		attachContextMenu, prepareContextMenu, updateContextMenu, endContextMenuPress, dismissContextMenu, detachContextMenu
+	} from '@/uni_modules/mio-native-menu'
+	// #endif
+	// @mio:end
+
+	defineOptions({ inheritAttrs: false, externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioContextMenuProps>(), { contentWidth: 250 })
+	provide(MENU_LOADING_LABEL_KEY, '正在加载…')
+	const slots = defineSlots<{
+		/** 自绘时复用列表卡片的内容与尺寸，系统预览直接使用触发视图。 */
+		preview(props: { value: unknown }): unknown
+	}>()
+	const emit = defineEmits<{
+		(e: 'open', value: unknown): void
+		(e: 'close', value: unknown): void
+		(e: 'preview-click', value: unknown): void
+		(e: 'select', value: unknown, option: MioMenuOption): void
+		(e: 'expand', value: unknown, option: MioMenuOption): void
+	}>()
+	const session = createContextSession(props, {
+		open: value => emit('open', value),
+		close: value => emit('close', value),
+		preview: value => emit('preview-click', value),
+		select: (value, option) => emit('select', value, option),
+		expand: (value, option) => emit('expand', value, option)
+	})
+	const { options, available } = session
+	const { panel, host, reset, select, expand } = createContextPanel(session, () => slots.preview != null)
+
+	// @mio:standard
+	// #ifdef APP-IOS
+	if (isIOSAtLeast(26)) {
+		const dismiss = useSystemContext(props, session, {
+			attach: attachContextMenu, prepare: prepareContextMenu, update: updateContextMenu,
+			end: endContextMenuPress, dismiss: dismissContextMenu, detach: detachContextMenu
+		})
+		host.close = () => { if (!dismiss()) panel.close() }
+		onPageHide(() => dismiss(true))
+	}
+	// #endif
+	// @mio:end
+
+	// 每个控制器只绑定一份菜单。旧控制器不能再关闭新的预览。
+	watch(() => props.controller, (controller, _old, cleanup) => {
+		const detach = controller.attach(host)
+		cleanup(() => {
+			detach()
+			reset()
+		})
+	}, { immediate: true, flush: 'sync' })
+	watch([session.active, available], ([item, ready]) => {
+		if (item != null && !ready) host.close()
+	})
+</script>

@@ -2,7 +2,7 @@ import type { StyleValue } from 'vue'
 import type { LoadMoreStatus } from '@/components/mio-load-more/types'
 
 // 默认是纵向滚动容器，父容器需提供可用高度。refresh 和 load-more 可单独使用，也可同时传入。
-// 直接放入 mio-sheet 默认插槽即可自动交接手势，无需手动绑定滚动边界或补 lift 留白。
+// 放入 mio-sheet 的 #body 插槽即可自动交接手势，无需手动绑定滚动边界或补 lift 留白。
 export interface MioRefreshScrollProps {
 	// 最外层滚动窗口的附加类名。
 	rootClass?: string
@@ -17,7 +17,7 @@ export interface MioRefreshScrollProps {
 	refresherEnabled?: boolean
 	// 请求下一页，省略时隐藏分页器。
 	loadMore?: () => Promise<void>
-	// 分页默认还有下一页。最后一页设为 false，请求结束且列表到底后，App 和 Web 才允许抽屉接管上提。
+	// 分页默认还有下一页。最后一页设为 false，停止加载更多。
 	hasMore?: boolean
 	// 下拉触发刷新的距离，单位 px。
 	refreshThreshold?: number

@@ -26,32 +26,30 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		// #endif
 		return panelNode
 	}
-	const panelStyle = computed<SheetPanelStyle>(() => {
-		const style = composePanelStyle(h, {})
+	const panelStyle = computed<SheetPanelStyle>(() => composePanelStyle(h, {
 		// #ifdef APP-ANDROID
-		// 叠层缩放会重算载体；面板已挂载时用当前位移，避免重刷成动画开始前的位置。
-		const restingY = landedY.value
-		const y = panelEl.value == null ? restingY : currentY
-		style.transform = panelTransformOf(h, y, true)
+		// 后层缩放和前层上提通过同一轮模板更新提交，避免回弹时后层停在上提位置。
+		// 普通位移仍由 move 直写，合并样式时取当前值，避免把动画刷回起点。
+		get transform() {
+			const restingY = landedY.value
+			return panelTransformOf(h, panelEl.value == null ? restingY : currentY, true)
+		}
 		// #endif
-		return style
-	})
+	}))
 	return {
 		panelStyle,
 		panelEl,
 		move : (y : number) => {
+			const node = panelNodeOf()
 			// #ifdef APP-ANDROID
 			currentY = y
 			// #endif
-			const node = panelNodeOf()
-			if (node != null) {
-				// #ifdef APP-ANDROID || APP-HARMONY
-				node.style.setProperty('transform', panelTransformOf(h, y, true))
-				// #endif
-				// #ifndef APP-ANDROID || APP-HARMONY
-				node.style.setProperty('transform', panelTransformOf(h, y))
-				// #endif
-			}
+			// #ifdef APP-ANDROID || APP-HARMONY
+			node?.style.setProperty('transform', panelTransformOf(h, y, true))
+			// #endif
+			// #ifndef APP-ANDROID || APP-HARMONY
+			node?.style.setProperty('transform', panelTransformOf(h, y))
+			// #endif
 		},
 		place : () => {
 			const node = panelNodeOf()

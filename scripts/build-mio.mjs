@@ -10,7 +10,9 @@ const alias = '@/uni_modules/'
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
 const names = readJson(join(root, 'scripts/mio-components.json'))
 const metadata = readJson(join(root, 'scripts/mio-package.json'))
-const plugins = metadata.uni_modules.dependencies
+// 按钮菜单和长按菜单共用一个插件。交付清单未包含任一入口时不打包。
+const plugins = metadata.uni_modules.dependencies.filter(id =>
+    id !== 'mio-native-menu' || names.includes('mio-button-menu') || names.includes('mio-context-menu'))
 const standardOnly = new Set([
     'utils/components/glass.ts',
     'components/mio-sheet/core/sheet-corner.ts',
@@ -18,6 +20,10 @@ const standardOnly = new Set([
     'components/mio-mask/core/mask-native.ts',
     'components/mio-input/parts/input-surface.uvue',
     'components/mio-wheel-picker/core/wheel-id.ts',
+    'components/mio-button-menu/core/native-menu.ts',
+    'components/mio-menu/native.ts',
+    'components/mio-context-menu/core/native.ts',
+    'shared/context-press.ts',
 ])
 const checkOnly = process.argv.includes('--check')
 
@@ -26,7 +32,11 @@ assert.equal(names.length, new Set(names).size, '组件清单中存在重复条�
 assert.equal(plugins.length, new Set(plugins).size, '原生插件清单中存在重复条目')
 for (const id of plugins) {
     assert.match(id, /^mio-native-[a-z0-9-]+$/)
-    assert.equal(readJson(join(modules, id, 'package.json')).id, id, '插件名与目录不一致')
+    const plugin = readJson(join(modules, id, 'package.json'))
+    assert.equal(plugin.id, id, '插件名与目录不一致')
+    for (const dep of plugin.uni_modules?.dependencies ?? []) {
+        if (dep.startsWith('mio-native-')) assert(plugins.includes(dep), id + ' 缺失原生依赖 ' + dep)
+    }
 }
 for (const name of [...names, ...plugins]) assert.match(name, /^mio-[a-z0-9]+(?:-[a-z0-9]+)*$/)
 
@@ -124,7 +134,7 @@ function collect(lite) {
     }
     const pkg = structuredClone(metadata)
     pkg.displayName = lite ? 'Mio UI Lite' : 'Mio UI Standard'
-    if (lite) pkg.uni_modules.dependencies = []
+    pkg.uni_modules.dependencies = lite ? [] : plugins
     files.set('mio-ui/package.json', JSON.stringify(pkg, null, 2) + '\n')
     return files
 }

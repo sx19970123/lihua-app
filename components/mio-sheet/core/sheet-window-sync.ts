@@ -1,4 +1,5 @@
 import { nextTick, watch } from 'vue'
+import { onPageShow } from '@dcloudio/uni-app'
 import { isWideWindow } from '@/utils/mio/form-factor'
 import type { SheetContext } from '../sheet-context'
 
@@ -32,57 +33,38 @@ export function watchSheetWindow(ctx : SheetContext) {
 	}
 	let resizeTimer : number | null = null
 	let resizeCheck : number | null = null
-	// 同一轮只重新量测一次。
-	const scheduleResize = (delay : number, includeHeight : boolean) => {
-		if (resizeTimer == null) {
-			resizeTimer = setTimeout(() => {
-				resizeTimer = null
-				onWindowResize(includeHeight)
-			}, delay)
-		}
+	// 同一轮只量一次。有待复核的尺寸变化时，先处理宽度和方向。
+	const scheduleResize = () => {
+		if (resizeTimer != null) return
+		resizeTimer = setTimeout(() => {
+			resizeTimer = null
+			onWindowResize(resizeCheck == null && heightCounts())
+		}, 0)
 	}
-	// 下一轮先测宽度，待键盘事件到达后复核高度。
-	const onResizeSignal = () => {
-		scheduleResize(0, false)
-		if (resizeCheck != null) {
-			clearTimeout(resizeCheck)
-		}
+	// 连续调整窗口时只在最后复核一次，给键盘高度事件留出时间。
+	const deferHeightCheck = () => {
+		if (resizeCheck != null) clearTimeout(resizeCheck)
 		resizeCheck = setTimeout(() => {
 			resizeCheck = null
-			scheduleResize(0, heightCounts())
+			onWindowResize(heightCounts())
 		}, 150)
 	}
-	watch(ctx.formFactor.events, () => {
-		if (needsWindow()) onResizeSignal()
+	const onResizeSignal = () => {
+		if (!needsWindow()) return
+		deferHeightCheck()
+		scheduleResize()
+	}
+	watch(ctx.formFactor.events, onResizeSignal)
+	watch(ctx.shown, (shown) => {
+		if (shown) onResizeSignal()
 	})
-
-	// 宽窗仅在连续两次量到高度变化时重新居中。
-	let pollTimer : number | null = null
-	let pollDiff = 0
-	watch(ctx.shown, (v : boolean) => {
-		if (v) {
-			onResizeSignal()
-		}
+	// 键盘弹出期间可能调整过浮窗，收起后补量一次。
+	watch(ctx.formFactor.keyboardH, (height) => {
+		if (height === 0 && ctx.shown.value && heightCounts()) deferHeightCheck()
 	})
-	watch(() => ctx.shown.value && heightCounts(), (enabled : boolean) => {
-		if (enabled) {
-			if (pollTimer == null) {
-				pollTimer = setInterval(() => {
-					const w = ctx.win.value
-					if (w == null) {
-						return
-					}
-					// App 取页面内容区的高（比 getWindowInfo 的读数新），其余端取 windowHeight
-					const nowH = (ctx.page?.pageBody?.height ?? uni.getWindowInfo().windowHeight) as number
-					pollDiff = nowH != w.height ? pollDiff + 1 : 0
-					onWindowResize(pollDiff >= 2 && heightCounts())
-				}, 500)
-			}
-		} else if (pollTimer != null) {
-			clearInterval(pollTimer)
-			pollTimer = null
-			pollDiff = 0
-		}
+	// 首次打开由面板自己量窗。返回页面时补查后台期间错过的变化。
+	onPageShow(() => {
+		if (ctx.win.value != null && needsWindow()) scheduleResize()
 	})
 
 	// 卸载时取消所有已排期的量测。
@@ -90,6 +72,5 @@ export function watchSheetWindow(ctx : SheetContext) {
 		disposed = true
 		if (resizeTimer != null) clearTimeout(resizeTimer)
 		if (resizeCheck != null) clearTimeout(resizeCheck)
-		if (pollTimer != null) clearInterval(pollTimer)
 	}
 }

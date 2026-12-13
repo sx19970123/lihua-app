@@ -9,7 +9,7 @@ export type WheelColors = { text : string, disabled : string }
 export type HasNativeWheel = () => boolean
 
 /**
- * 给元素挂系统滚轮（替换已有）。labels 为各列文案首尾相接，icons 为各行行首图标在内置图标库中的字形
+ * 给元素挂系统滚轮（替换已有）。labels 为各列文案首尾相接，icons 为各行行首图标字形（外部字库附带字体名）
  * （与 labels 一一对应，空串表示没有图标），counts 为各列行数，
  * disabled 为禁用行在 labels 中的下标，selected 为各列当前行下标（缺省补 0）；
  * rowHeight 和 fontSize 单位为逻辑 px，选中条使用系统样式。

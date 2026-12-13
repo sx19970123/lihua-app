@@ -15,6 +15,7 @@ export type MaskProps = {
 	transparent?: boolean
 	contained?: boolean
 	duration?: number
+	easing?: 'linear' | 'ease-out'
 	coverTabBar?: boolean
 }
 

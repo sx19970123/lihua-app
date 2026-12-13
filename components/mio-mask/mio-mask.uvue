@@ -44,6 +44,8 @@
 		contained?: boolean
 		// 淡入淡出时长（ms），缺省 200；0=瞬变，供外部逐帧驱动 setProgress 的场景
 		duration?: number
+		// 默认匀速，ease-out 让遮罩与弹窗一起减速。
+		easing?: 'linear' | 'ease-out'
 		// tab 页上是否压暗 tabBar
 		coverTabBar?: boolean
 	}>(), {

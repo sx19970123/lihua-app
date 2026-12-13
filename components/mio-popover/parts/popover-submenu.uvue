@@ -1,0 +1,137 @@
+<template>
+	<view v-if="panel != null" class="mio-popover-submenu" :style="[position, motionStyle]" @click.stop>
+		<!-- #ifdef APP-ANDROID -->
+		<view v-if="!leaving" class="mio-popover-shadow" />
+		<!-- #endif -->
+		<!-- @mio:omit :glass -->
+		<popover-surface :surface-style="surfaceStyle" :glass="props.glass">
+			<view v-if="pinned" class="mio-submenu-return" @touchmove.stop.prevent>
+				<menu-return :icon="panel.option.icon" :label="panel.option.label" :interactive="interactive" @back="back" />
+			</view>
+			<scroll-view class="mio-submenu-scroll" :style="scrollStyle" :direction="scrollable ? 'vertical' : 'none'"
+				:bounces="scrollable" :show-scrollbar="scrollable" @touchmove.stop>
+				<!-- 极小窗口让返回行参与滚动，给选项保留完整触区。 -->
+				<menu-return v-if="!pinned" :icon="panel.option.icon" :label="panel.option.label" :interactive="interactive" @back="back" />
+				<mio-menu v-if="panel.option.children != null" :options="panel.option.children" />
+			</scroll-view>
+			<popover-dim v-if="props.childId != null" :panel-id="props.childId" @back="emit('back')" />
+		</popover-surface>
+		<view v-if="!ready || leaving" class="mio-popover-guard" @click.stop @touchmove.stop.prevent />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { MioMenuOption } from '@/components/mio-menu/types'
+	import type { PopoverMenuHost } from '@/components/shared/mio/popover-menu'
+	import { POPOVER_INTERACTIVE_KEY, POPOVER_MENU_KEY, POPOVER_SCROLLABLE_KEY, POPOVER_SLIDE_KEY } from '@/components/shared/mio/popover-menu'
+	// #ifdef MP-WEIXIN
+	import { POPOVER_REFRESH_KEY } from '@/components/shared/mio/popover-menu'
+	// #endif
+	import MenuReturn from '@/components/shared/mio/menu-return.uvue'
+	import { MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
+	// @mio:standard
+	import type { MioPopoverProps } from '../types'
+	// @mio:end
+	import { createPopoverMotion } from '../core/popover-motion'
+	import { menuGeometry } from '../core/preview-presentation'
+	import type { SubmenuLookup } from '../core/submenus'
+	import { SUBMENU_PANELS } from '../core/submenus'
+	import PopoverSurface from './popover-surface.uvue'
+	import PopoverDim from './popover-dim.uvue'
+
+	const props = defineProps<{
+		/** 当前层的稳定标识。 */
+		panelId: number
+		/** 当前兄弟层的显示顺序。 */
+		order: number
+		/** 直接子层退场结束前仍拦截当前菜单的操作。 */
+		childId: number | null
+		/** 返回上一级或整个弹出层退场。 */
+		leaving: boolean
+		// @mio:standard
+		/** 沿用根面板的玻璃配置。 */
+		glass?: MioPopoverProps['glass']
+		// @mio:end
+	}>()
+	const emit = defineEmits<{
+		/** 请求回到上一层。 */
+		(e: 'back'): void
+		/** 退场结束后通知宿主释放此层。 */
+		(e: 'returned', id: number): void
+	}>()
+	const surfaceStyle = {}
+	const lookup = inject<SubmenuLookup>(SUBMENU_PANELS)
+	const panel = computed(() => lookup?.(props.panelId))
+	const plan = computed(() => panel.value?.plan)
+	const pinned = computed(() => (plan.value?.height ?? 0) >= MIO_ROW_HEIGHT * 2)
+	const scrollStyle = computed(() => ({ height: ((plan.value?.height ?? 0) - (pinned.value ? MIO_ROW_HEIGHT : 0)) + 'px' }))
+	const position = computed(() => {
+		const p = plan.value
+		if (p == null) return {}
+		return {
+			left: p.left + 'px', top: p.top + 'px', width: p.width + 'px', height: p.height + 'px',
+			transformOrigin: p.originX + 'px ' + p.originY + 'px', zIndex: props.order
+		}
+	})
+	const ready = ref(false)
+	const interactive = computed(() => ready.value && panel.value != null && props.childId == null && !props.leaving)
+	const scrollable = computed(() => plan.value?.scrollable ?? false)
+	const host = inject<PopoverMenuHost<MioMenuOption>>(POPOVER_MENU_KEY)
+	if (host != null) {
+		provide(POPOVER_MENU_KEY, {
+			rendered: host.rendered, width: computed(() => plan.value?.width ?? 0), geometry: menuGeometry(plan),
+			open: host.open, choose: host.choose
+		})
+	}
+	provide(POPOVER_SLIDE_KEY, null)
+	// #ifdef MP-WEIXIN
+	// 子面板根据自己的行数排版，无需让根面板重新读取页面坐标。
+	provide(POPOVER_REFRESH_KEY, null)
+	// #endif
+	provide(POPOVER_INTERACTIVE_KEY, interactive)
+	provide(POPOVER_SCROLLABLE_KEY, scrollable)
+
+	/** 返回行只在当前层落定后响应。 */
+	function back() {
+		if (interactive.value) emit('back')
+	}
+
+	// 遮罩与子菜单共用一条动画，快速返回时也从当前透明度反向淡出。
+	const motionStyle = shallowRef({ opacity: 0, transform: 'scale(1)' })
+	const motion = createPopoverMotion(frame => {
+		motionStyle.value = { opacity: frame.opacity, transform: 'scale(' + frame.scale + ')' }
+		const current = panel.value
+		if (current != null) current.opacity.value = frame.opacity
+	})
+	onMounted(() => {
+		if (props.leaving) emit('returned', props.panelId)
+		else motion.play(true, () => { ready.value = true })
+	})
+	watch(() => props.leaving, leaving => {
+		if (leaving) motion.play(false, () => emit('returned', props.panelId))
+	}, { flush: 'sync' })
+	onBeforeUnmount(motion.cancel)
+</script>
+
+<style lang="scss" scoped>
+	@import './panel.scss';
+
+	.mio-popover-submenu {
+		position: absolute;
+		overflow: visible;
+	}
+	.mio-submenu-return {
+		flex-shrink: 0;
+		height: var(--mio-row-height);
+	}
+	.mio-submenu-scroll {
+		flex-shrink: 0;
+		width: 100%;
+	}
+	/* #ifdef WEB */
+	.mio-submenu-scroll,
+	.mio-submenu-scroll :deep(.uni-scroll-view) {
+		overscroll-behavior: contain;
+	}
+	/* #endif */
+</style>

@@ -69,6 +69,18 @@
 			}
 		},
 		{
+			"path": "pages/component/button-menu",
+			"style": {
+				"navigationBarTitleText": "mio-button-menu"
+			}
+		},
+		{
+			"path": "pages/component/context-menu",
+			"style": {
+				"navigationBarTitleText": "mio-context-menu"
+			}
+		},
+		{
 			"path": "pages/component/text",
 			"style": { "navigationBarTitleText": "文本" }
 		},

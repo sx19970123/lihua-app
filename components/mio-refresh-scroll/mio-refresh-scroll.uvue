@@ -1,7 +1,7 @@
 <template>
-	<scroll-view ref="scrollElement" class="mio-refresh-scroll" :class="[props.rootClass, { 'mio-refresh-scroll-hosted': inSheet }]" :style="resolvedRootStyle"
+	<scroll-view ref="scrollElement" class="mio-refresh-scroll" :class="[props.rootClass, autoFit ? 'mio-refresh-scroll-natural' : 'mio-refresh-scroll-fill', { 'mio-refresh-scroll-hosted': inSheet }]" :style="resolvedRootStyle"
 		direction="vertical" :bounces="bounces" :show-scrollbar="showScrollbar"
-		:scroll-top="scrollTop" :scroll-into-view="scrollIntoView" :scroll-with-animation="scrollWithAnimation"
+		:scroll-top="resolvedScrollTop" :scroll-into-view="scrollIntoView" :scroll-with-animation="scrollWithAnimation"
 		:upper-threshold="topThreshold" @scrolltoupper="emit('scrolltoupper', $event)"
 		:refresher-enabled="refreshEnabled" refresher-default-style="none"
 		:refresher-threshold="threshold" :refresher-triggered="refreshing"
@@ -9,7 +9,7 @@
 		@refresherrefresh="onRefresh" @refresherrestore="resetPull" @refresherabort="resetPull"
 		@touchstart="activateList" @scroll="handleScroll" @scrolltolower="handleLower">
 		<!-- #ifdef MP-WEIXIN -->
-		<view ref="contentElement" :class="inSheet ? 'mio-refresh-scroll-sheet-body' : ''"
+		<view ref="contentElement" :class="inSheet && !autoFit ? 'mio-refresh-scroll-sheet-body' : ''"
 			data-viewport=".mio-refresh-scroll" :data-active="inSheet" :data-top="atTop" :data-bottom="atBottom"
 			:data-refresh="refreshEnabled" :data-axis="axis" :data-slop="DRAG_SLOP" :data-lock="lock"
 			@touchstart="scrollGuard.start" @touchmove="scrollGuard.move"
@@ -95,27 +95,35 @@
 	}>()
 
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const sheetScrollTop = ref(0)
+	// Android 原生 scroll-view 将未传的数值转为 NaN，设置位置时会中断整层视图的挂载。
+	const resolvedScrollTop = computed(() => {
+		const top = props.scrollTop ?? sheetScrollTop.value
+		return Number.isFinite(top) ? top : 0
+	})
 	const threshold = computed(() => Number.isFinite(props.refreshThreshold) ? Math.max(1, props.refreshThreshold) : 80)
 	const headerHeight = computed(() => Number.isFinite(props.refreshHeaderHeight) ? Math.max(1, props.refreshHeaderHeight) : 56)
 	const topThreshold = computed(() => Number.isFinite(props.upperThreshold) ? Math.max(0, props.upperThreshold) : 50)
 	const bottomThreshold = computed(() => Number.isFinite(props.lowerThreshold) ? Math.max(0, props.lowerThreshold) : 50)
 
 	const {
-		scrollElement, contentElement, atTop, atBottom, measureBottom, onScroll,
-		invalidateBottom, observeBottom, disposeBottom
-	} = createScrollEdges(props.scrollTop)
+		scrollElement, contentElement, atTop, isTopSettled, atBottom, measureBottom, scheduleBottom, onScroll,
+		invalidateBottom, observeBottom, disposeBottom, beginResize, endResize, cancelResize
+	} = createScrollEdges(resolvedScrollTop.value, (top: number) => {
+		if (Number.isFinite(props.scrollTop) || props.scrollIntoView) return false
+		sheetScrollTop.value = top
+		return true
+	})
 	const {
 		phase, result, loadState, distance, refreshing, progress, canRefresh, canLoad, footerStatus,
 		resetPull, resetLoad, resetSource, disposeRequest, onPulling, onRefresh, loadNext, retry, onReachBottom
-	} = createRefreshRequest(props, () => threshold.value, measureBottom)
+	} = createRefreshRequest(props, () => threshold.value, scheduleBottom)
 
 	const refreshEnabled = computed(() => canRefresh.value && loadState.value !== 'loading')
-	const source = {
-		atTop, atBottom, canRefresh, measure: measureBottom,
-		hasMore: computed(() => canLoad.value && (props.hasMore || loadState.value === 'loading'))
-	}
+	const source = { atTop, isTopSettled, canRefresh, measure: measureBottom, beginResize, endResize, cancelResize }
 	const host = useSheetScrollHost(source)
 	const inSheet = host != null
+	const autoFit = computed(() => host?.autoFit?.value === true)
 	const activateList = (event: UniTouchEvent) => {
 		if (event.touches.length === 1) host?.activate(source)
 	}
@@ -144,13 +152,14 @@
 	watch(atBottom, (value: boolean) => emit('bottom-change', value), { flush: 'sync' })
 	watch(() => props.sourceKey, () => {
 		invalidateBottom()
+		sheetScrollTop.value = 0
 		resetSource()
 	}, { flush: 'sync' })
 	watch(canLoad, (enabled: boolean) => {
 		if (!enabled) resetLoad()
 	}, { flush: 'sync' })
 	watch([() => props.sourceKey, canLoad, () => props.hasMore, () => props.safeAreaBottom,
-		() => props.rootClass, resolvedRootStyle], measureBottom, { flush: 'post' })
+		() => props.rootClass, resolvedRootStyle], scheduleBottom, { flush: 'post' })
 
 	onMounted(observeBottom)
 	onUnmounted(() => {
@@ -174,8 +183,15 @@
 	/* #endif */
 
 	.mio-refresh-scroll {
-		flex: 1;
 		min-height: 0;
+	}
+
+	.mio-refresh-scroll-fill {
+		flex: 1;
+	}
+
+	.mio-refresh-scroll-natural {
+		flex-shrink: 1;
 	}
 
 	/* #ifdef WEB */

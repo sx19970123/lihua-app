@@ -22,14 +22,9 @@ const cardRadiiOf = (props : SheetProps, inset : number) : { top : number, botto
 }
 
 export const cardForm : SheetForm = {
-	name : 'card',
 	centered : false,
 	peek : false,
-	autoHeight : true,
-	cardWidth : (_props : SheetProps) : number => {
-		return 0
-	},
-	enterCap : false,
+	cardWidth : 0,
 	layout : (win : SheetWindow, input : SheetLayoutInput) : SheetGeometry => {
 		const g = stackGeometry(win, input, cardInsetOf(win, input.props), false)
 		// 卡片底边与内容区底之间还留着边界距，关闭位要退到内容区底

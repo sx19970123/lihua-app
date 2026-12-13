@@ -1,0 +1,9 @@
+{
+	"id": "mio-native-icon",
+	"displayName": "Mio UI 原生图标",
+	"version": "1.0.0",
+	"description": "供 iOS 原生控件共用的字体查找、字形绘制和图片缓存",
+	"keywords": ["icon", "UIKit"],
+	"engines": { "HBuilderX": "^5.38" },
+	"uni_modules": { "dependencies": [] }
+}

@@ -3,6 +3,7 @@ import type { MioMaskExpose } from '@/components/mio-mask/types'
 import type { MioPopoverHost, MioPopoverRequest } from './types'
 import type { MotionTarget, PopoverPlatform } from './core/popover-platform'
 import { validBox } from '@/utils/mio/components/measure'
+import type { Box } from './core/popover-layout'
 import type { PanelPlan } from './core/preview-presentation'
 import { panelStyles, previewTransform } from './core/preview-presentation'
 import { createPopoverMotion } from './core/popover-motion'
@@ -25,6 +26,8 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 	const request = shallowRef<MioPopoverRequest | null>(null)
 	const widthLimit = ref<number | null>(null)
 	const placement = shallowRef<PanelPlan | null>(null)
+	const bounds = shallowRef<{ area: Box, top: number } | null>(null)
+	const branches = ref(0)
 	const phase = ref<Phase>('hidden')
 	const rendered = computed(() => phase.value !== 'hidden')
 	const platform = createPlatform({ frame, body, preview, dragEl })
@@ -52,12 +55,13 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 		}
 	})
 	const scroll = createPopoverScroll(placement)
-	const ctx = { page, anchor, layer, frame, viewport, body, preview, mask, request, widthLimit, placement, phase, motion, scroll }
+	const ctx = { page, anchor, layer, frame, viewport, body, preview, mask, request, widthLimit, placement, phase, motion, scroll, bounds, branches }
 	const visibility = createPopoverVisibility(ctx, deferPreviewRelease)
 
 	/** 只有空闲的宿主可以接收新卡片。 */
 	function accept(next: MioPopoverRequest) {
 		if (rendered.value || !validBox(next.rect) || !Number.isFinite(next.scale) || next.scale <= 0) return false
+		if (next.previewScale != null && (!Number.isFinite(next.previewScale) || next.previewScale <= 0)) return false
 		request.value = next
 		return true
 	}

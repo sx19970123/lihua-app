@@ -1,5 +1,5 @@
 import { computed, shallowRef } from 'vue'
-import { groupTransform, panelTransform } from '../popover-platform'
+import { previewDragTransform, panelTransform } from '../popover-platform'
 import type { FrameStyle, MotionTarget, PopoverPlatform } from '../popover-platform'
 import type { PreviewTransform } from '../preview-presentation'
 import type { MotionFrame } from '../popover-motion'
@@ -19,7 +19,7 @@ export function createPlatform(_target: MotionTarget): PopoverPlatform {
 		previewStyle: computed(() => preview.value == null ? {} : { opacity: 1, transform: preview.value.copy }),
 		dragStyle: computed(() => offset.value),
 		shift(x, y) {
-			offset.value = { transform: groupTransform(x, y) }
+			offset.value = { transform: previewDragTransform(x, y) }
 		},
 		write(value, transform) {
 			frame.value = value

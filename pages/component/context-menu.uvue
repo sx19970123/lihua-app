@@ -1,0 +1,208 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="长按菜单 ContextMenu" badge="操作" desc="轻点卡片记一集，长按后可连续切换收藏和提醒。点浮起的卡片查看进度。" />
+
+		<view class="demo-section context-settings">
+			<view v-if="nativeSupported" class="demo-switch-row">
+				<text class="mio-t-base mio-c-emphasis">优先使用 iOS 原生菜单</text>
+				<mio-switch v-model="useNative" />
+			</view>
+			<view class="demo-switch-row">
+				<text class="mio-t-base mio-c-emphasis">打开时加载整个菜单</text>
+				<mio-switch v-model="loadOnOpen" />
+			</view>
+			<text class="demo-hint">选择「调整进度」时再加载选集。加载途中可以关闭菜单，试试另一张卡片。</text>
+		</view>
+
+		<view class="context-grid">
+			<view v-for="item in series" :key="item.title" class="context-cell">
+				<mio-popover-trigger :popover="contextMenu" :value="item" :root-style="sourceStyle" @click="watchNext">
+					<demo-series-card :item="item" />
+				</mio-popover-trigger>
+			</view>
+		</view>
+
+		<view class="demo-section context-settings">
+			<text class="mio-t-lg mio-c-emphasis mio-w-bold">自绘菜单外观</text>
+			<text v-if="useNative" class="demo-hint">关闭原生菜单后，长按卡片对比自绘效果。</text>
+			<view v-if="glassSupported" class="demo-switch-row">
+				<text class="mio-t-base mio-c-secondary">液态玻璃</text>
+				<mio-switch v-model="glassEnabled" />
+			</view>
+			<view class="demo-switch-row">
+				<text class="mio-t-base mio-c-secondary">描边（root-class）</text>
+				<mio-switch v-model="outline" />
+			</view>
+			<view class="demo-switch-row">
+				<text class="mio-t-base mio-c-secondary">小圆角（root-style）</text>
+				<mio-switch v-model="smallRadius" />
+			</view>
+		</view>
+
+		<mio-context-menu :controller="contextMenu" :menu-options="menuOptions" :use-native="useNative"
+			:glass="{ enabled: glassEnabled }" :root-class="outline ? 'context-outline' : undefined"
+			:root-style="smallRadius ? compactStyle : undefined" @open="onOpen" @close="onClose"
+			@expand="onExpand" @select="onSelect" @preview-click="showProgress">
+			<template #preview="{ value }">
+				<demo-series-card v-if="isSeries(value)" :item="value" />
+			</template>
+		</mio-context-menu>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { usePopover } from '@/components/mio-popover/popover'
+	import type { MioMenuOption, MioMenuOptions } from '@/components/mio-menu/types'
+	import { supportsGlass } from '@/utils/mio/components/glass'
+	import { isIOSAtLeast } from '@/utils/mio/components/platform'
+	import { MIO_RADIUS, MIO_RADIUS_MD } from '@/utils/mio/tokens'
+	import DemoHeader from './demo-header.uvue'
+	import DemoSeriesCard from './demo-series-card.uvue'
+
+	const nativeSupported = isIOSAtLeast(26)
+	const useNative = ref(nativeSupported)
+	const glassSupported = supportsGlass()
+	const glassEnabled = ref(glassSupported)
+	const loadOnOpen = ref(false)
+	const outline = ref(false)
+	const smallRadius = ref(false)
+	// 触发器和原卡使用同一圆角，预览动画期间也裁掉透明外框的四角。
+	const sourceStyle = { borderRadius: MIO_RADIUS + 'px', overflow: 'hidden' }
+	const compactStyle = { borderRadius: MIO_RADIUS_MD + 'px' }
+
+	const series = ref([
+		{ title: '群青列车', color: '#4063b8', city: true, watched: 8, total: 12, favorite: true, remind: false },
+		{ title: '落日邮局', color: '#db7245', city: false, watched: 3, total: 10, favorite: false, remind: true },
+		{ title: '青岚小径', color: '#348779', city: false, watched: 0, total: 13, favorite: false, remind: false },
+		{ title: '月光放映室', color: '#8058a4', city: true, watched: 12, total: 12, favorite: true, remind: false },
+		{ title: '樱色信号', color: '#c35378', city: true, watched: 1, total: 6, favorite: false, remind: true },
+		{ title: '夏日观测站', color: '#2781a8', city: false, watched: 19, total: 24, favorite: true, remind: true }
+	])
+	type Series = (typeof series.value)[number]
+	const contextMenu = usePopover<Series>()
+	const pending: MioMenuOptions = [{ key: 'pending', loading: true }]
+	const loadedMenu = ref('')
+	const loadedEpisodes = ref('')
+	let activeTitle = ''
+	let timer: ReturnType<typeof setTimeout> | null = null
+
+	// 插槽和事件中的值来自本页的追番列表。
+	function isSeries(value: unknown): value is Series {
+		return value != null && typeof value === 'object' && 'title' in value
+			&& 'watched' in value && 'total' in value && 'favorite' in value && 'remind' in value
+			&& 'color' in value && 'city' in value
+	}
+
+	// 用标题找到当前列表项，保持触发器和预览引用同一份数据。
+	function findSeries(value: unknown) {
+		return isSeries(value) ? series.value.find(item => item.title === value.title) : undefined
+	}
+
+	// 长按预览只读取数据，确认打开或进入子菜单后再发起请求。
+	function menuOptions(value: unknown): MioMenuOptions {
+		const item = findSeries(value)
+		if (!item) return []
+		if (loadOnOpen.value && loadedMenu.value !== item.title) return pending
+		const complete = item.watched === item.total
+		return [
+			{ key: 'favorite', label: '收藏', icon: 'star', checked: item.favorite, closeOnSelect: false },
+			{ key: 'remind', label: '更新提醒', icon: 'bell', checked: item.remind, closeOnSelect: false, divider: true },
+			{
+				key: 'progress', label: '调整进度', icon: 'list',
+				children: loadedEpisodes.value !== item.title ? pending : Array.from({ length: item.total }, (_, index) => ({
+					key: index + 1, label: '看到第 ' + (index + 1) + ' 集', checked: item.watched === index + 1
+				}))
+			},
+			{ key: 'finish', label: complete ? '重新追番' : '标记看完', icon: complete ? 'refresh' : 'check-circle' }
+		]
+	}
+
+	// 模拟一次网络加载，快速重复展开同一分支时复用进行中的请求。
+	function load(title: string, result: typeof loadedMenu) {
+		if (activeTitle !== title || timer != null || result.value === title) return
+		timer = setTimeout(() => {
+			timer = null
+			if (activeTitle === title) result.value = title
+		}, 1000)
+	}
+
+	// 关闭或离开页面时取消请求，下次预览可重新体验加载。
+	function reset() {
+		if (timer != null) clearTimeout(timer)
+		timer = null
+		activeTitle = ''
+		loadedMenu.value = ''
+		loadedEpisodes.value = ''
+	}
+
+	// 只有整层异步示例在打开时请求数据。
+	function onOpen(value: unknown) {
+		if (!isSeries(value)) return
+		reset()
+		activeTitle = value.title
+		if (loadOnOpen.value) load(value.title, loadedMenu)
+	}
+
+	// 只收尾当前卡片的请求。
+	function onClose(value: unknown) {
+		if (isSeries(value) && activeTitle === value.title) reset()
+	}
+
+	// 展开进度菜单后按需加载集数。
+	function onExpand(value: unknown, option: MioMenuOption) {
+		if (isSeries(value) && option.key === 'progress') load(value.title, loadedEpisodes)
+	}
+
+	// 在原对象上更新进度和勾选状态。
+	function onSelect(value: unknown, option: MioMenuOption) {
+		const item = findSeries(value)
+		if (!item) return
+		if (typeof option.key === 'number') item.watched = option.key
+		else if (option.key === 'favorite') item.favorite = !item.favorite
+		else if (option.key === 'remind') item.remind = !item.remind
+		else if (option.key === 'finish') item.watched = item.watched === item.total ? 0 : item.total
+	}
+
+	// 轻点列表卡片时增加观看进度。
+	function watchNext(value: unknown) {
+		const item = findSeries(value)
+		if (!item) return
+		if (item.watched < item.total) item.watched++
+		else showProgress(item)
+	}
+
+	// 轻点浮起的预览时只查看进度。
+	function showProgress(value: unknown) {
+		const item = findSeries(value)
+		if (!item) return
+		uni.showToast({ title: item.title + ' · ' + item.watched + ' / ' + item.total + ' 集', icon: 'none' })
+	}
+
+	onBeforeUnmount(reset)
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import '@/styles/mio/typography.scss';
+	@import './demo-common.scss';
+
+	.context-settings {
+		padding: var(--mio-gap-lg);
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius);
+	}
+	.context-grid {
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		overflow: visible;
+	}
+	.context-cell {
+		width: 48%;
+		margin-top: var(--mio-gap-lg);
+		overflow: visible;
+	}
+	.context-outline {
+		border: 2px solid var(--mio-primary);
+	}
+</style>

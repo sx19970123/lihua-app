@@ -18,7 +18,7 @@ function lift(...args) {
 }
 
 // 只替换外部滚动状态、几何读数和震动设备。
-async function fixture(t, scrollable = false) {
+async function fixture(t, scrollable = false, targets) {
     const options = [
         { key: 0, label: '第一项', checked: true },
         { key: 'second', label: '第二项' },
@@ -27,12 +27,13 @@ async function fixture(t, scrollable = false) {
     ]
     const pulses = []
     const interactive = ref(true)
+    const scrolling = ref(scrollable)
     t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
     const { state, props, events } = await mount(t, 'menu', { options }, {
-        onPageHide() {}, usePopoverScrollable: () => ref(scrollable), usePopoverInteractive: () => interactive
-    })
+        onPageHide() {}, usePopoverScrollable: () => scrolling, usePopoverInteractive: () => interactive
+    }, {}, targets)
     state.list.value = { getBoundingClientRectAsync: async () => rect }
-    return { state, props, events, options, pulses, interactive }
+    return { state, props, events, options, pulses, interactive, scrolling }
 }
 
 test('菜单滑选超过 5px 仍高亮，跨项才轻震，松手后只提交最终项一次', async t => {
@@ -70,6 +71,25 @@ test('滑到禁用项或移出菜单后松手不选择，也不触发原行的�
     }
     assert.deepEqual(events, [])
     assert.deepEqual(pulses, [])
+})
+
+test('加载行不高亮、不轻震，同键数据到达时不补选手指下的新项', async t => {
+    const { state, props, events, pulses, options } = await fixture(t)
+    const ready = options[1]
+    props.options[1] = { key: ready.key, loading: true }
+    state.onClick(1)
+    state.onTouchStart(touch(0), 0)
+    await flush()
+    state.onTouchMove(touch(1))
+    assert.equal(state.activeIndex.value, -1)
+    props.options[1] = ready
+    state.onTouchEnd(lift(1))
+    state.onClick(1)
+    assert.deepEqual(events, [])
+    assert.deepEqual(pulses, [])
+    state.onTouchStart(touch(1), 1)
+    state.onTouchEnd(lift(1))
+    assert.deepEqual(events, [['select', ready]])
 })
 
 test('其他触点抬起不提交，系统取消后清除滑选', async t => {
@@ -266,4 +286,104 @@ test('第二指落在菜单外，滑动或松手检测到多指时不提交原�
     state.onTouchEnd({ ...lift(1), touches: other })
     state.onClick(1)
     assert.deepEqual(events, [])
+})
+
+test('独立菜单按住子项时入口消失，退回同键同形状的父层也不误选', async t => {
+    const { state, props, events } = await mount(t, 'menu', { options: [
+        { key: 1, label: '删除整册', danger: true },
+        { key: 2, label: '展开', children: [{ key: 1, label: '收藏' }] }
+    ] }, { onPageHide() {} })
+    state.list.value = { getBoundingClientRectAsync: async () => ({ ...rect, height: 52 }) }
+    state.onClick(1)
+    assert.deepEqual(events.shift(), ['expand', props.options[1]])
+    await flush()
+    state.onTouchStart(touch(0), 0)
+    assert.equal(state.activeIndex.value, 0)
+    props.options.splice(1, 1)
+    await flush()
+    assert.equal(state.parent.value, null)
+    assert.equal(state.activeIndex.value, -1)
+    state.onTouchEnd(lift(0))
+    state.onClick(0)
+    assert.deepEqual(events, [])
+})
+
+test('菜单样式等价重建不断手，实际更改样式、类名或滚动模式后取消旧触点', async t => {
+    const { state, props, events, scrolling } = await fixture(t)
+    props.rootStyle = { width: '208px', marginTop: '4px' }
+    await flush()
+    state.onTouchStart(touch(0), 0)
+    props.rootStyle = { marginTop: '4px', width: '208px' }
+    await flush()
+    assert.equal(state.activeIndex.value, 0)
+    state.onTouchEnd(lift(0))
+    for (const change of [
+        () => { props.rootStyle.marginTop = '20px' },
+        () => { props.rootClass = 'wide' },
+        () => { scrolling.value = true },
+        () => { scrolling.value = false }
+    ]) {
+        state.onTouchStart(touch(0), 0)
+        change()
+        await flush()
+        assert.equal(state.activeIndex.value, -1)
+        state.onTouchEnd(lift(1))
+        state.onClick(0)
+    }
+    assert.deepEqual(events, [['select', props.options[0]]])
+})
+
+test('三列布局改变列宽或宿主位置，旧量测与补发点击均不提交', async t => {
+    const width = ref(192)
+    const geometry = ref(rect)
+    const selected = []
+    const host = { width, geometry, rendered: ref(true), choose: option => selected.push(option.key) }
+    const { state } = await mount(t, 'menu', { options: [
+        { direction: 'horizontal', options: [1, 2, 3].map(key => ({ key, icon: 'star' })) }
+    ] }, { onPageHide() {}, inject: key => key === 'mio-popover-menu' ? host : null })
+    const delayed = Promise.withResolvers()
+    state.list.value = { getBoundingClientRectAsync: () => delayed.promise }
+    state.onTouchStart(touch(0), 0)
+    state.onTouchEnd(lift(0, 0, rect.left + 70))
+    width.value = 240
+    delayed.resolve({ ...rect, width: 192, height: 52 })
+    await flush()
+    state.onClick(0)
+    state.onTouchStart(touch(0), 0)
+    geometry.value = { ...rect, top: rect.top + 10 }
+    assert.equal(state.activeIndex.value, -1)
+    state.onTouchEnd(lift(0))
+    state.onClick(0)
+    assert.deepEqual(selected, [])
+})
+
+test('Web 左键拖选期间松开右键，继续跟踪到左键松开才提交', async t => {
+    const previous = globalThis.window
+    globalThis.window = new EventTarget()
+    t.after(() => {
+        if (previous == null) delete globalThis.window
+        else globalThis.window = previous
+    })
+    const { state, options, events, scrolling } = await fixture(t, false, new Set(['WEB']))
+    const mouse = (type, row, button, buttons) => Object.assign(new Event(type), touch(row).touches[0], { button, buttons })
+    state.onMouseDown(mouse('mousedown', 0, 0, 1), 0)
+    await flush()
+    window.dispatchEvent(mouse('mousemove', 1, 0, 1))
+    window.dispatchEvent(mouse('mouseup', 1, 2, 1))
+    assert.equal(state.activeIndex.value, 1)
+    assert.deepEqual(events, [])
+    window.dispatchEvent(mouse('mouseup', 3, 0, 0))
+    state.onClick(0)
+    assert.deepEqual(events, [['select', options[3]]])
+
+    // 可滚动列表仍走轻点，按住期间变为短列表则不能补选。
+    scrolling.value = true
+    state.onMouseDown(mouse('mousedown', 0, 0, 1), 0)
+    window.dispatchEvent(mouse('mouseup', 0, 0, 0))
+    state.onClick(0)
+    state.onMouseDown(mouse('mousedown', 1, 0, 1), 1)
+    scrolling.value = false
+    window.dispatchEvent(mouse('mouseup', 1, 0, 0))
+    state.onClick(1)
+    assert.deepEqual(events, [['select', options[3]], ['select', options[0]]])
 })

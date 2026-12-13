@@ -1,0 +1,58 @@
+import { PrepareContextMenu, UpdateContextMenu, EndContextMenuPress, DismissContextMenu, DetachContextMenu } from '../interface.uts'
+import { UpdateButtonMenu, DismissButtonMenu, DetachButtonMenu } from '../interface.uts'
+
+/** 只在宿主就绪后登记持续有效的事件回调。 */
+@UTSJS.keepAlive
+export function attachButtonMenu(id: string, action: (event: string, path: string) => void, measure: (width: number) => void): boolean {
+	const host = uni.getElementById(id)?.getIOSView()
+	if (host == null) return false
+	return MioButtonMenu.attach(id = id, host = host!, action = action, measure = measure)
+}
+
+/** 同步按钮与菜单。 */
+export const updateButtonMenu: UpdateButtonMenu = function(id: string, payload: string): void {
+	MioButtonMenu.update(id = id, payload = payload)
+}
+
+/** 结束当前展示。 */
+export const dismissButtonMenu: DismissButtonMenu = function(id: string): void {
+	MioButtonMenu.dismiss(id = id)
+}
+
+/** 释放原生控件。 */
+export const detachButtonMenu: DetachButtonMenu = function(id: string): void {
+	MioButtonMenu.detach(id = id)
+}
+
+/** 用当前触发器本身作为预览源，不移动 Vue 节点。 */
+@UTSJS.keepAlive
+export function attachContextMenu(id: string, element: UniElement, action: (token: string, event: string, path: string) => void): boolean {
+	const host = element.getIOSView()
+	if (host == null) return false
+	return MioContextMenu.attach(id = id, host = host!, action = action)
+}
+
+/** 让系统在请求配置时可以直接读取本次操作。 */
+export const prepareContextMenu: PrepareContextMenu = function(id: string, token: string, payload: string): boolean {
+	return MioContextMenu.prepare(id = id, token = token, payload = payload)
+}
+
+/** 更新等待中的子菜单、勾选状态或文案。 */
+export const updateContextMenu: UpdateContextMenu = function(id: string, token: string, payload: string): boolean {
+	return MioContextMenu.update(id = id, token = token, payload = payload)
+}
+
+/** 只结束触点，不抢走已交给系统的手势。 */
+export const endContextMenuPress: EndContextMenuPress = function(id: string, token: string): void {
+	MioContextMenu.endPress(id = id, token = token)
+}
+
+/** 关闭指定预览。 */
+export const dismissContextMenu: DismissContextMenu = function(id: string, token: string): void {
+	MioContextMenu.dismiss(id = id, token = token)
+}
+
+/** 从原卡解除交互。 */
+export const detachContextMenu: DetachContextMenu = function(id: string): void {
+	MioContextMenu.detach(id = id)
+}

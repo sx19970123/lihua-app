@@ -1,25 +1,27 @@
 <template>
 	<mio-sheet :visible="visible" @update:visible="emit('update:visible', $event)" title="消息列表" :height="0.75">
-		<mio-refresh-scroll :refresh="refresh" :load-more="loadMore" :has-more="count < total" :bounces="bounces">
-			<mio-list-item v-for="item in count" :key="item" :divider="item > 1" :hover="false"
-				:title="'消息 ' + item" :value="'第 ' + version + ' 批'" />
-			<template #result="{ status }">
-				<text class="sheet-demo-hint">{{ status === 'success' ? '消息已更新' : '消息更新失败' }}</text>
-			</template>
-			<template #load-more="{ status, loadMore, retry }">
-				<view class="sheet-demo-footer">
-					<mio-loading v-if="status === 'loading'" :size="16" />
-					<text v-else-if="status === 'complete'" class="sheet-demo-footer-text">全部消息已显示</text>
-					<mio-button v-else-if="status === 'error'" text="重试加载" variant="text" size="small" @click="retry" />
-					<mio-button v-else text="更多消息" variant="text" size="small" @click="loadMore" />
-				</view>
-			</template>
-		</mio-refresh-scroll>
+		<template #body>
+			<mio-refresh-scroll :refresh="refresh" :load-more="loadMore" :has-more="count < total">
+				<mio-list-item v-for="item in count" :key="item" :divider="item > 1" :hover="false"
+					:title="'消息 ' + item" :value="'第 ' + version + ' 批'" />
+				<template #result="{ status }">
+					<text class="sheet-demo-hint">{{ status === 'success' ? '消息已更新' : '消息更新失败' }}</text>
+				</template>
+				<template #load-more="{ status, loadMore, retry }">
+					<view class="sheet-demo-footer">
+						<mio-loading v-if="status === 'loading'" :size="16" />
+						<text v-else-if="status === 'complete'" class="sheet-demo-footer-text">全部消息已显示</text>
+						<mio-button v-else-if="status === 'error'" text="重试加载" variant="text" size="small" @click="retry" />
+						<mio-button v-else text="更多消息" variant="text" size="small" @click="loadMore" />
+					</view>
+				</template>
+			</mio-refresh-scroll>
+		</template>
 	</mio-sheet>
 </template>
 
 <script setup lang="ts">
-	const props = defineProps<{
+	defineProps<{
 		visible: boolean
 		count: number
 		total: number
@@ -30,14 +32,6 @@
 	const emit = defineEmits<{
 		(e: 'update:visible', value: boolean): void
 	}>()
-
-	// 微信端保留列表原生回弹，其他端最后一页由面板接管上提。
-	// #ifdef MP-WEIXIN
-	const bounces = true
-	// #endif
-	// #ifndef MP-WEIXIN
-	const bounces = computed(() => props.count < props.total)
-	// #endif
 </script>
 
 <style lang="scss" scoped>

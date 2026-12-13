@@ -51,7 +51,9 @@
 		if (request == null || loading.value || !visible.value) return
 		loading.value = true
 		try {
-			const result = await request.options.onConfirm?.()
+			// 同步确认在同一轮更新内完成，避免退场时把按钮换成加载圈。
+			const pending = request.options.onConfirm?.()
+			const result = pending == null || typeof pending === 'boolean' ? pending : await pending
 			if (current.value === request && result !== false) {
 				action = 'confirm'
 				visible.value = false

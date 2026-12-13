@@ -2,6 +2,8 @@
 import { computed, nextTick, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 // #ifdef APP-IOS
+import { ref } from 'vue'
+import type { Ref } from 'vue'
 import { positiveRadius } from '../form/sheet-form'
 import { MIO_RADIUS } from '@/utils/mio/tokens'
 // #endif
@@ -33,11 +35,13 @@ export type SheetCorner = {
 	layerKey : ComputedRef<string>
 	// 底色层初始化（安卓）：随面板一起实例化，而不是等面板显示后才插进来
 	onLayerInit : () => void
-	// 标题行与内容区的样式（安卓）：面板自身不裁圆弧，两处按圆弧裁到圆弧，收掉探进角的少量内容
+	// 面板允许溢出时，标题栏和正文分别控制裁剪。
 	headerStyle : ComputedRef<SheetClipStyle>
 	mainStyle : ComputedRef<SheetClipStyle>
-	// 按面板当前几何设曲率；元素还没就绪时稍后重试
-	fit : () => void
+	// #ifdef APP-IOS
+	mainId : string
+	mainEl : Ref<UniElement | null>
+	// #endif
 	// 摘掉本组件设的曲率
 	clear : () => void
 }
@@ -63,7 +67,7 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 	// 当前形态的原生曲率形状；不用原生的形态为 null
 	const shape = computed<SheetCornerShape | null>(() => {
 		if (!ctx.customCorners.value) return null
-		const win = ctx.layout.win.value
+		const win = ctx.win.value
 		return win == null ? null : ctx.form.value.corner(win, ctx.props)
 	})
 	const need = computed<boolean>(() => shape.value != null)
@@ -163,7 +167,6 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 		onLayerInit : () => fit(),
 		headerStyle,
 		mainStyle,
-		fit,
 		clear
 	}
 	// #endif
@@ -202,10 +205,45 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 		}
 	}, { flush : 'post' })
 
-	// 标题栏允许溢出时，正文仍沿底角裁剪。
+	// 标题栏允许溢出时，正文与背景共用同心底角。正文上沿紧贴标题栏，保持直角。
+	const mainId = ctx.panelId + '-main'
+	const mainEl = ref<UniElement | null>(null)
+	const clipMain = computed(() => ctx.customCorners.value && allowGlassOverflow())
+	const mainFallback = ref(false)
+	let mainApplied = false
+	watch([mainEl, ctx.shown, clipMain], (_, __, onCleanup) => {
+		mainFallback.value = false
+		if (mainEl.value == null || !ctx.shown.value) return
+		if (!clipMain.value) {
+			// 正文常驻，切回普通抽屉或由面板统一裁剪时要撤掉之前的底角。
+			if (mainApplied) clearCorner(mainId)
+			mainApplied = false
+			return
+		}
+		const fitMain = () => {
+			mainApplied = applyCorner({
+				elementId : mainId,
+				radii : { top : 0, bottom : 0 },
+				curve : { fit : true },
+				clipsToBounds : true
+			})
+		}
+		fitMain()
+		if (!mainApplied) {
+			// 首次挂载时原生视图可能晚于模板 ref 就绪，再试一次才回退到样式表。
+			const timer = setTimeout(() => {
+				fitMain()
+				mainFallback.value = !mainApplied
+			}, 32)
+			onCleanup(() => clearTimeout(timer))
+		}
+	}, { flush : 'post' })
+
 	const mainStyle = computed<SheetClipStyle>(() => {
+		if (!clipMain.value) return {}
+		// 样式表圆角和 UIKit 共用 cornerConfiguration，原生生效时不能再写固定半径。
 		const win = ctx.win.value
-		if (!ctx.customCorners.value || !allowGlassOverflow() || win == null) return {}
+		if (!mainFallback.value || win == null) return { overflow : 'hidden' }
 		const radii = ctx.form.value.radii(win, ctx.props)
 		const bottom = (radii?.bottom ?? 0) + 'px'
 		return { overflow : 'hidden', borderBottomLeftRadius : bottom, borderBottomRightRadius : bottom }
@@ -217,12 +255,13 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 		onLayerInit : () => {},
 		headerStyle : computed<SheetClipStyle>(() => ({})),
 		// #ifdef APP-IOS
+		mainId,
+		mainEl,
 		mainStyle,
 		// #endif
 		// #ifndef APP-IOS
 		mainStyle : computed<SheetClipStyle>(() => ({})),
 		// #endif
-		fit : () => {},
 		clear
 	}
 	// #endif

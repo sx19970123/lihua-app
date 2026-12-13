@@ -46,18 +46,21 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 本节记录标准版的原生能力。Lite 仅包含普通实现。
 
-提供可选原生控件的组件只保留普通和原生两种模式，不再单独提供 `glass` 属性。除时间选择器外默认使用普通模式，开启 `use-native` 后优先使用系统控件，不支持或挂载失败时直接回退到普通模式。系统自带的玻璃外观由系统管理。
+按钮菜单和长按菜单可在原生不可用时依次尝试玻璃和普通面板。以下其他可选原生控件只保留普通和原生两种模式，不再单独提供 `glass` 属性。除时间选择器外默认使用普通模式，开启 `use-native` 后优先使用系统控件，不支持或挂载失败时直接回退到普通模式。系统自带的玻璃外观由系统管理。
 
 - [x] 滚轮选择器 — `mio-wheel-picker` 和 `mio-wheel-picker-view` 默认使用 `picker-view`。开启 `use-native` 后 iOS 使用 `UIPickerView`，其他平台或挂载失败时使用普通滚轮。
-- [x] 分段器 — `mio-segmented` 已为 iOS 26+ 的横向文字选项接入 `use-native` / `UISegmentedControl`，纵向排列、图标、图标插槽及不支持的平台使用普通实现。
+- [x] 分段器 — `mio-segmented` 已为 iOS 26+ 的横向文字或纯图标选项接入 `use-native` / `UISegmentedControl`，纵向排列、图文同段、图标插槽及不支持的平台使用普通实现。
 - [x] 时间选择器 — 标准版 `mio-time-picker` 默认优先使用系统滚轮，Lite 构建移除专属绑定。公历网格由两版共用。
-- [ ] 按钮菜单 — 在 iOS 26+ 以原生玻璃按钮展开 `UIMenu`，支持轻点打开、嵌套子菜单和菜单项选择。全端版沿用相同的菜单数据和选择事件。
+- [x] 按钮菜单 — 在 iOS 26+ 以原生玻璃按钮展开 `UIMenu`，支持轻点打开、嵌套子菜单和菜单项选择。全端版沿用相同的菜单数据和选择事件。
+- [x] 长按菜单 — iOS 26+ 在触发视图上绑定 `UIContextMenuInteraction`，与按钮菜单共用 `mio-native-menu` 的选项构建和异步更新。
 
 ### 真机对照
 
 - [ ] [滚轮 Demo](../pages/component/wheel-picker.uvue) — 切换普通和系统滚轮，验证单列选中值、禁用项回位、三级联动路径与异步加载中的切换。
 - [ ] [开关 Demo](../pages/component/switch.uvue) — 对照普通与系统开关的切换、滑钮改色与恢复、只读和禁用。异步确认失败应恢复原值，成功时只触发一次 `change`。
-- [ ] [分段器 Demo](../pages/component/segmented.uvue) — 切换普通与系统模式，核对选中值和禁用项。切换到图标或纵向后应回退到普通模式，用户换选一次只触发一次 `change`。
+- [ ] [分段器 Demo](../pages/component/segmented.uvue) — 切换普通与系统模式，核对选中值和禁用项。纯图标应保持系统模式，图文同段或纵向时回退，用户换选一次只触发一次 `change`。
+- [ ] [按钮菜单 Demo](../pages/component/button-menu.uvue) — 对照系统与自绘的触发方式，检查原生玻璃过渡、连续勾选、三级异步子菜单、关闭后迟到的数据与禁用状态。
+- [ ] [长按菜单 Demo](../pages/component/context-menu.uvue) — 重新编译基座后对照两种模式，检查预览轻点、按住滑选、快速滚动、异步加载期间返回、连续切换不同卡片和子菜单。
 
 ## 组件：手搓（官方没有现成的）
 
@@ -67,8 +70,10 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] 进度条 — 拟名 `mio-progress`，sard `progress-bar`（条形）、`progress-circle`（环形）
 - [ ] 时间轴 — 拟名 `mio-timeline`，sard `timeline`、`timeline-item`
 - [x] [基础弹出层](../pages/component/popover.uvue) — `mio-popover` 支持点击触发、自动定位、透明遮罩和长内容滚动，iOS 26+ 可启用带按压回弹的液态玻璃。
-- [x] [基础纵向菜单](../pages/component/mio-menu.uvue) — `mio-menu` 支持点按、滑选和跨项轻震，弹出层超高时优先滚动。
+- [x] [菜单](../pages/component/mio-menu.uvue) — `mio-menu` 支持横竖分组、滑选、跨项轻震、多级子菜单与异步加载，弹出层超高时优先滚动。
+- [x] [按钮菜单](../pages/component/button-menu.uvue) — `mio-button-menu` 用 `menuOptions` 配置跨端菜单，支持连续勾选并透传展开和选择事件。
 - [x] [长按预览](../pages/component/popover-trigger.uvue) — 多个 `mio-popover-trigger` 通过 `usePopover` 共用一个弹出层，副本、菜单与遮罩联动。
+- [x] [长按菜单](../pages/component/context-menu.uvue) — `mio-context-menu` 在循环外共享宿主，接收静态或按卡片生成的选项，提供展示、关闭、预览点击、选择及展开事件。
 - [ ] 步骤条 — 名字待定，sard `steps`、`step`。`mio-steps` 已被指引流程的横向步进容器占用
 - [ ] 表格 — 拟名 `mio-table`，sard `table`、`table-row`、`table-cell`、`table-fixation`
 - [ ] 分页 — 拟名 `mio-pagination`，sard `pagination`
@@ -103,7 +108,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 有可见外壳的公共组件默认提供 `root-class` 和 `root-style`，并说明各模式下作用的节点。纯逻辑、纯文本和私有组件按需提供。局部内容通过插槽和专用属性定制，外部间距由布局容器管理。
 
 - [x] `mio-popover` 的根样式作用于普通或玻璃面板外壳，预览副本由业务插槽渲染。`mio-popover-trigger` 的根样式作用于保留占位的外层，内部内容单独缩放。
+- [x] `mio-context-menu` 的根样式只作用于自绘菜单面板。原卡片仍由 `mio-popover-trigger` 管理。
 - [x] `mio-menu` 的根样式作用于菜单外壳，行高亮共用列表按压底色。
+- [x] `mio-button-menu` 的根样式传给触发按钮，普通模式作用于按钮外壳，玻璃模式作用于按钮的玻璃表面，菜单面板独立布局。
 
 ### 每批实施要求
 

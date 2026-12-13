@@ -156,10 +156,15 @@ async function renderTemplate(path, state, slots = {}, targets) {
     return tree
 }
 
+// 空闲时只检查定位层，菜单本身尚未挂载或已经卸载。
+async function renderLayer(state, targets) {
+    const tree = await renderTemplate('components/mio-popover/mio-popover.uvue', state, {}, targets)
+    return tree.children.find(node => node.props?.ref === 'layer')
+}
+
 // 分别模拟手指命中全屏层、遮罩和面板。
 async function renderOverlay(state, targets) {
-    const tree = await renderTemplate('components/mio-popover/mio-popover.uvue', state, {}, targets)
-    const layer = tree.children.find(node => node.props?.ref === 'layer')
+    const layer = await renderLayer(state, targets)
     const group = layer.children.find(node => node.props?.class?.includes('mio-popover-group'))
     const frame = group.children.find(node => node.props?.ref === 'frame')
     const mask = layer.children.find(node => node.type === 'mio-mask')
@@ -300,6 +305,28 @@ test('横屏下先扣安全区与描边，再按换行后的高度定位', async
     assert.equal(state.ctx.placement.value.left, 40)
     assert.equal(state.ctx.placement.value.width, 310)
     assert.equal(state.ctx.placement.value.height, 144)
+})
+
+test('按钮菜单宽度扣除窗口边距和描边，窗口变宽后回到指定值，省略时恢复内容定宽', async t => {
+    const { state, rects, props, events } = await fixture(t)
+    props.contentWidth = 216
+    rects.layer = box(0, 88, 190, 756)
+    state.body.value.getBoundingClientRectAsync = async () => box(0, 0, parseFloat(state.contentBounds.value.width ?? '125'), 156)
+    await flush()
+    state.open()
+    await flush()
+    assert.equal(state.contentBounds.value.width, '170px')
+    assert.equal(state.ctx.placement.value.width, 174)
+    t.mock.timers.tick(416)
+    rects.layer = box(0, 88, 390, 756)
+    events.value++
+    await flush()
+    assert.equal(state.contentBounds.value.width, '216px')
+    assert.equal(state.ctx.placement.value.width, 220)
+    props.contentWidth = undefined
+    await flush()
+    assert.deepEqual(state.contentBounds.value, { maxWidth: '370px' })
+    assert.equal(state.ctx.placement.value.width, 129)
 })
 
 test('初次量测失败可以重试，面板外观切换可分别还原', async t => {
@@ -681,7 +708,7 @@ test('长按遮罩从量测起受控，引用延迟就绪也能补上当前暗�
 })
 
 // 原卡片接收整段触摸。延迟第一次窗口量测，在预览插槽挂载时注入真实菜单。
-async function heldCard(t, { bottom = false, rows = 3, earlyMove = false, waitForList = false, lazyOptions = false, menuStyle, prepare = false } = {}) {
+async function heldCard(t, { bottom = false, rows = 3, earlyMove = false, waitForList = false, lazyOptions = false, menuStyle, prepare = false, branch = false } = {}) {
     const targets = prepare ? android : undefined
     const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', targets))
     const popover = usePopover()
@@ -696,6 +723,7 @@ async function heldCard(t, { bottom = false, rows = 3, earlyMove = false, waitFo
     rects.layer = delay.promise
     rects.body = box(0, 0, 200, rows * 52)
     const options = Array.from({ length: rows }, (_, key) => ({ key, label: String(key), disabled: key === 1 }))
+    if (branch) options[2].children = Array.from({ length: 18 }, (_, key) => ({ key, label: String(key) }))
     let reads = 0
     function finger(y, x = 102, identifier = -1) {
         return { identifier, clientX: x, clientY: y, screenX: x + 40, screenY: y + 96 }
@@ -755,6 +783,42 @@ async function heldCard(t, { bottom = false, rows = 3, earlyMove = false, waitFo
     return { trigger, state, style, menu, options, pulses, start, move, lift, row, finger, listBox, pending, reads: () => reads }
 }
 
+for (const prepare of [false, true]) {
+    test((prepare ? '安卓预排版' : '直接打开') + '首指滑到分支，在入场中松手，卡片只定位一次且不误选', async t => {
+        const { state, menu, move, lift, row, trigger } = await heldCard(t, { bottom: true, branch: true, prepare })
+        t.mock.timers.tick(144)
+        const parent = state.ctx.placement.value
+        assert.equal(parent.height, 160)
+        move(row(2))
+        assert.equal(menu.state.activeIndex.value, 2)
+        lift(row(2))
+        assert.deepEqual(state.ids.value, [])
+        assert.deepEqual(menu.events, [])
+        t.mock.timers.tick(320)
+        await flush()
+        assert.equal(state.ctx.placement.value, parent)
+        assert.equal(state.ids.value.length, 1)
+        const { plan } = state.submenus.lookup(state.ids.value[0])
+        assert.equal(plan.left, parent.left)
+        assert.equal(plan.width, parent.width)
+        assert.equal(plan.height, 4 * 52)
+        assert.equal(plan.top, parent.top)
+        assert.equal(plan.scrollable, true)
+        assert.deepEqual(menu.events, [['expand', menu.props.options[2]]])
+        state.close()
+        t.mock.timers.tick(224)
+        if (prepare) {
+            assert.equal(trigger.state.hidden.value, true)
+            t.mock.timers.tick(16)
+            assert.equal(trigger.state.hidden.value, false)
+            t.mock.timers.tick(16)
+        }
+        await flush()
+        assert.equal(trigger.state.hidden.value, false)
+        assert.deepEqual(state.ids.value, [])
+    })
+}
+
 test('微信菜单等到插槽就绪才接续长按，入场缩放期间按实际行高命中，复用菜单仍可滑选', async t => {
     const weixin = new Set(['MP-WEIXIN'])
     const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', weixin))
@@ -810,7 +874,7 @@ test('微信菜单补测时松手，迟到的坐标不选中也不影响下一�
     let selections = 0
     slide.layout(panel, 96, false)
     await slide.measure()
-    slide.bindDrag({ x: () => 0, y: () => 0, release() {}, move() {} })
+    slide.bindDrag({ release() {}, move() {} })
     slide.frame(1, 0)
     slide.move({ clientX: 100, clientY: 338 })
     const list = { getBoundingClientRectAsync: () => pending.promise }
@@ -1053,7 +1117,7 @@ function previewEvent(x, y, up = false) {
     return { stopPropagation() {}, preventDefault() {}, changedTouches: [point], touches: up ? [] : [point] }
 }
 
-// 从卡片和菜单共同父层读取平移，内部仍各自保留缩放和入场位移。
+// 从预览外层读取跟手位移，内层副本保留缩放和入场位移。
 function offsetOf(style) {
     const transform = style['dragEl.transform']
     if (transform == null) return [0, 0]
@@ -1071,7 +1135,7 @@ function settleSpring(t) {
     for (let i = 0; i < 32; i++) t.mock.timers.tick(16)
 }
 
-test('屏底长按横拖整组移动，越拖越难拉动，松手回弹不误选指下的菜单', async t => {
+test('屏底长按横拖仅移动卡片，越拖越难拉动，松手回弹不误选指下的菜单', async t => {
     const { style, state, start, move, lift, row, menu, pulses, reads } = await heldCard(t, { bottom: true })
     t.mock.timers.tick(112)
     move(start, 150)
@@ -1140,7 +1204,7 @@ test('松手后再拖预览也能跟手，回弹中可再次拖动，拖后合�
     lift(start)
     t.mock.timers.tick(416)
     const { group } = await renderOverlay(state)
-    assert.equal(group.props.ref, 'dragEl')
+    assert.equal(group.props.ref, undefined)
     const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
     const event = (x, up = false) => {
         const point = finger(240, x)
@@ -1171,10 +1235,10 @@ test('滑出菜单后上下左右和斜向等距跟手，斜拉共用一个上�
     const { state, start, style, menu, move, lift, row, pulses, reads } = await heldCard(t)
     t.mock.timers.tick(416)
     const { group, frame } = await renderOverlay(state)
-    assert.equal(group.props.ref, 'dragEl')
+    assert.equal(group.props.ref, undefined)
     assert.equal(group.props.onTouchmove, undefined)
     assert.ok(group.children.includes(frame))
-    assert.ok(group.children.some(node => node.props?.class === 'mio-popover-preview'))
+    assert.equal(group.children.find(node => node.props?.class === 'mio-popover-preview').props.ref, 'dragEl')
     move(start + 4, 105)
     assert.deepEqual(offsetOf(style), [0, 0])
     move(row(1))
@@ -1202,7 +1266,7 @@ test('滑出菜单后上下左右和斜向等距跟手，斜拉共用一个上�
     assert.equal(reads(), 1)
 })
 
-test('拖到菜单原位仍在移动后的上边缘之外，进入可见区域才回弹接管', async t => {
+test('斜拖后滑入列表顶部 1px 立即高亮，卡片独立回弹', async t => {
     const { style, start, move, lift, listBox, menu, options, row, pulses, reads } = await heldCard(t)
     t.mock.timers.tick(416)
     const { top } = listBox()
@@ -1212,11 +1276,10 @@ test('拖到菜单原位仍在移动后的上边缘之外，进入可见区域�
     const [x, y] = offsetOf(style)
     assert.ok(x > 0 && y > 2)
     move(top + 1, 150)
-    assert.equal(menu.state.activeIndex.value, -1)
-    assert.ok(offsetOf(style)[1] > y)
-    move(top + offsetOf(style)[1] + 1, 150)
     assert.equal(menu.state.activeIndex.value, 0)
+    assert.deepEqual(offsetOf(style), [x, y])
     settleSpring(t)
+    assert.equal(menu.state.activeIndex.value, 0)
     assert.deepEqual(offsetOf(style), [0, 0])
     move(start - 100, 280)
     assert.equal(menu.state.activeIndex.value, -1)
@@ -1227,7 +1290,7 @@ test('拖到菜单原位仍在移动后的上边缘之外，进入可见区域�
     assert.equal(reads(), 1)
 })
 
-test('从右边横向滑入跟手菜单，回弹移出指下后自动清除高亮', async t => {
+test('横拖后按固定右边界判断接管，列表外留白不高亮，滑入 1px 即命中', async t => {
     const { style, menu, move, lift, listBox, row, pulses } = await heldCard(t)
     t.mock.timers.tick(416)
     const { left, width } = listBox()
@@ -1235,11 +1298,16 @@ test('从右边横向滑入跟手菜单，回弹移出指下后自动清除高�
     move(row(2), right + 45)
     const [x, y] = offsetOf(style)
     assert.ok(x > 1 && y > 0)
+    // 列表和外壳相差 2px，卡片的偏移不能改变边界。
+    move(row(2), right + 3)
+    assert.equal(menu.state.activeIndex.value, -1)
     move(row(2), right + 1)
+    assert.equal(menu.state.activeIndex.value, -1)
+    move(row(2), right - 1)
     assert.equal(menu.state.activeIndex.value, 2)
     settleSpring(t)
     assert.deepEqual(offsetOf(style), [0, 0])
-    assert.equal(menu.state.activeIndex.value, -1)
+    assert.equal(menu.state.activeIndex.value, 2)
     lift(row(2), right + 1)
     assert.deepEqual(menu.events, [])
     assert.deepEqual(pulses, ['light', 'light'])
@@ -1263,7 +1331,7 @@ test('先滑入禁用行也交出拖动，经过可用项只触发一次轻震',
     assert.deepEqual(pulses, ['light', 'light'])
 })
 
-test('手指停在两行之间时，回弹持续按可见行更新，松开确认最后一行', async t => {
+test('手指停在行分界下方 2px，回弹不换行、不重复轻震', async t => {
     const { start, style, menu, move, lift, row, pulses, options } = await heldCard(t)
     t.mock.timers.tick(416)
     move(row(1))
@@ -1272,7 +1340,8 @@ test('手指停在两行之间时，回弹持续按可见行更新，松开确�
     assert.ok(offsetOf(style)[1] > 2)
     const y = row(2) - 24
     move(y)
-    assert.equal(menu.state.activeIndex.value, -1)
+    assert.equal(menu.state.activeIndex.value, 2)
+    assert.deepEqual(pulses, ['light', 'light'])
     settleSpring(t)
     assert.equal(menu.state.activeIndex.value, 2)
     lift(y)
@@ -1282,6 +1351,8 @@ test('手指停在两行之间时，回弹持续按可见行更新，松开确�
 
 test('再次按住预览可以斜拖进入菜单，松手只提交一次，无需重测', async t => {
     const { state, start, style, lift, row, menu, options, reads, pulses } = await heldCard(t)
+    // 连续操作保留弹层，确保拖动后补发的预览点击不会误关。
+    menu.state.props.options[2].closeOnSelect = false
     lift(start)
     t.mock.timers.tick(416)
     const { group } = await renderOverlay(state)
@@ -1359,7 +1430,7 @@ test('同一触点从四边反复滑出菜单，位移从每次离开处重算�
     assert.equal(reads(), 1)
 })
 
-test('菜单还在回弹时滑出，停手能落回原位，继续拖动后在外面松手不提交', async t => {
+test('卡片还在回弹时滑出，停手能落回原位，继续拖动后在外面松手不提交', async t => {
     const { state, start, style, menu, move, lift, row, pulses } = await heldCard(t)
     t.mock.timers.tick(416)
     move(start, 184)
@@ -1448,7 +1519,7 @@ test('靠近菜单途中转向侧面，按转向后的距离跟手，不把前�
     assert.deepEqual(menu.events, [])
 })
 
-test('首次斜下拖动但方向偏出菜单侧边，仍然保留整组阻尼位移', async t => {
+test('首次斜下拖动但方向偏出菜单侧边，仍然保留卡片阻尼位移', async t => {
     const { start, style, move, menu, lift } = await heldCard(t)
     t.mock.timers.tick(416)
     move(start + 18, 175)
@@ -1710,6 +1781,51 @@ test('连续开合同一预览，等待量测时节点替换不会留下空遮�
 // 在同一套宿主几何下切换组件模板及其写入方式，Android 不依赖节点的命令式动画写入。
 const android = new Set(['APP', 'APP-ANDROID'])
 
+test('安卓普通弹层首次打开才挂载定位层，反复开合只替换遮罩和内容', async t => {
+    const { state } = await fixture(t, undefined, android)
+    assert.equal(await renderLayer(state, android), undefined)
+    let previous
+    for (const action of ['close', 'toggle', 'close']) {
+        state.open()
+        await flush()
+        t.mock.timers.tick(368)
+        const nodes = await renderOverlay(state, android)
+        assert.doesNotMatch(nodes.layer.props.class, /mio-popover-inactive/)
+        assert.equal(nodes.frame.props.style.opacity, 1)
+        assert.equal(nodes.mask.props.transparent, true)
+        if (previous) {
+            assert.equal(nodes.layer.key, previous.layer.key)
+            assert.ok(nodes.layer.props.style.zIndex > previous.layer.props.style.zIndex)
+            assert.notEqual(nodes.mask.key, previous.mask.key)
+            assert.notEqual(nodes.group.key, previous.group.key)
+        }
+        previous = nodes
+        state[action]()
+        t.mock.timers.tick(128)
+        await flush()
+        const idle = await renderLayer(state, android)
+        assert.equal(idle.key, nodes.layer.key)
+        assert.match(idle.props.class, /mio-popover-inactive/)
+        assert.ok(!idle.children.some(node => node.type === 'mio-mask' || node.props?.class?.includes('mio-popover-group')))
+    }
+})
+
+test('安卓模板把拖动样式挂在预览外层，固定菜单与卡片缩放各自独立', async t => {
+    const { state, start, move, lift, row, menu, options } = await heldCard(t, { prepare: true })
+    t.mock.timers.tick(416)
+    const { group, frame } = await renderOverlay(state, android)
+    move(start - 40, 180)
+    const moved = await renderOverlay(state, android)
+    const preview = moved.group.children.find(node => node.props?.ref === 'dragEl')
+    assert.equal(preview.props.class, 'mio-popover-preview')
+    assert.match(preview.props.style.transform, /^translate\(/)
+    assert.match(preview.children[0].props.style.transform, /scale\(/)
+    assert.deepEqual(moved.group.props.style, group.props.style)
+    assert.deepEqual(moved.frame.props.style, frame.props.style)
+    lift(row(2))
+    assert.deepEqual(menu.events, [['select', options[2]]])
+})
+
 test('安卓预排版后长按不松手，屏底卡片入场中仍可滑选，松手只应用一次', async t => {
     const { menu, state, trigger, move, lift, pulses, row, reads, options } = await heldCard(t, { bottom: true, prepare: true })
     assert.equal(state.phase.value, 'entering')
@@ -1740,13 +1856,9 @@ test('安卓长按只保留共享定位层，提前松手和滑动不挡页面�
     const point = { identifier: 2, screenX: 100, screenY: 200, clientX: 100, clientY: 200 }
     const down = { touches: [point], changedTouches: [point] }
     const up = { touches: [], changedTouches: [point] }
-    async function shell() {
-        const tree = await renderTemplate('components/mio-popover/mio-popover.uvue', state, {}, android)
-        return tree.children.find(node => node.props?.ref === 'layer')
-    }
-    const idle = await shell()
+    const idle = await renderLayer(state, android)
     assert.match(idle.props.class, /mio-popover-inactive/)
-    assert.ok(!idle.children.some(node => node.type === 'mio-mask' || node.props?.ref === 'dragEl'))
+    assert.ok(!idle.children.some(node => node.type === 'mio-mask' || node.props?.class?.includes('mio-popover-group')))
     for (const action of ['tap', 'scroll', 'hold']) {
         trigger.state.onTouchStart(down)
         t.mock.timers.tick(70)
@@ -1791,7 +1903,7 @@ test('安卓长按只保留共享定位层，提前松手和滑动不挡页面�
         await flush()
         assert.equal(state.phase.value, 'hidden')
         assert.equal(trigger.state.hidden.value, false)
-        assert.equal((await shell()).key, idle.key)
+        assert.equal((await renderLayer(state, android)).key, idle.key)
     }
     assert.equal(reads, 4) // 三次按住各一次，收起时校正位置一次。
     assert.deepEqual(trigger.events, [['click', item]])

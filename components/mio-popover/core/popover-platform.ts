@@ -27,7 +27,7 @@ export function panelTransform(scale: number, preview?: PreviewTransform): strin
 	return offset + 'scale(' + scale + ')'
 }
 
-/** 整组在页面坐标系内平移，卡片和菜单的相对距离保持不变。 */
-export function groupTransform(x: number, y: number): string {
+/** 只平移预览外层，避免影响菜单位置和副本自身的开合动画。 */
+export function previewDragTransform(x: number, y: number): string {
 	return 'translate(' + x + 'px, ' + y + 'px)'
 }

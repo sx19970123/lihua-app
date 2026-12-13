@@ -1,7 +1,7 @@
 <template>
 	<view class="lh-cap">
 		<!-- 遮罩与浮层同父兄弟、同为 fixed，层序靠显式 z-index（浮层高于 mio-mask 的 999） -->
-		<mio-mask :visible="visible" :duration="MODAL_LEAVE_MS" />
+		<mio-mask :visible="visible" :duration="visible ? MODAL_ENTER_MS : MODAL_LEAVE_MS" easing="ease-out" />
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 用 catchtouchmove 阻止背景页滚动，卡片内滑块仍先处理自身手势。 -->
 		<view v-if="visible || rendered" class="lh-cap-mask" @touchmove.stop.prevent="onMaskTouchMove">
@@ -155,7 +155,7 @@
 	// 验证码组件：业务页直接挂载，<Captcha ref @success> + captchaRef.open()，四端同一条路径。
 	// 压暗交给 mio-mask（页面内层 + 导航栏/tabBar 原生条带）；本组件只出全屏浮层与卡片。
 	// 文件分工：captcha-context 共享状态；captcha-platform 与 platform/ 滑切写层；captcha-card 开关与任务清理；captcha-flow 取码滑切、提交与刷新；captcha-measure 量测；captcha-drag 触摸与直驱。
-	import { MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
+	import { MODAL_ENTER_MS, MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { resolveColors } from '@/utils/mio/components/color'
 	import { useFormFactor } from '@/utils/mio/form-factor'

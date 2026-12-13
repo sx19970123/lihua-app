@@ -24,13 +24,15 @@ type Handles = {
 	request: Ref<MioPopoverRequest | null>
 	widthLimit: Ref<number | null>
 	placement: Ref<PanelPlan | null>
+	bounds: Ref<{ area: Box, top: number } | null>
+	branches: Ref<number>
 	phase: Ref<Phase>
 	motion: ReturnType<typeof createPopoverMotion>
 	scroll: ReturnType<typeof createPopoverScroll>
 }
 
 /** 把触发元素换算到固定层局部坐标，表面边框和内边距计入外尺寸。 */
-async function measure(ctx: Handles, active: () => boolean): Promise<{ plan: PanelPlan, layer: Box } | null> {
+async function measure(ctx: Handles, active: () => boolean): Promise<{ plan: PanelPlan, layer: Box, area: Box } | null> {
 	const request = ctx.request.value
 	// 长按首帧使用触发器已测好的原尺寸，窗口或内容变化时再更新原卡坐标。
 	const source = request == null ? readElementRect(ctx.anchor.value)
@@ -64,19 +66,19 @@ async function measure(ctx: Handles, active: () => boolean): Promise<{ plan: Pan
 		height: content.height + Math.max(0, frame.height - viewport.height)
 	}
 	if (request == null) {
-		const plan = placePopover(area, target, size)
+		const plan = placePopover(area, target, size, ctx.branches.value > 0)
 		if (plan == null) return null
 		// 超高菜单从底边放大时，过冲最多吃掉顶部的常规边距，保留阴影空间。
 		if (plan.originY > 0) plan.maxScale = 1 + Math.max(0, plan.top - area.top - MIO_GAP_SM) / plan.originY
-		return { plan, layer }
+		return { plan, layer, area }
 	}
-	const plan = placePreview(area, target, size)
+	const plan = placePreview(area, target, size, ctx.branches.value > 0, request.previewScale)
 	if (plan == null) return null
 	// 菜单接管按可见面板判断，坐标包含原生导航栏和固定层偏移。
 	request.slide?.layout({
 		left: layer.left + plan.left, top: layer.top + plan.top, width: plan.width, height: plan.height
 	}, plan.originX, plan.scrollable)
-	return { plan: { ...plan, source: target }, layer }
+	return { plan: { ...plan, source: target }, layer, area }
 }
 
 /** 预览缩放前可能比窗口大，只要求与固定层有交集。 */
@@ -119,8 +121,11 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		restored = false
 		ctx.phase.value = 'hidden'
 		ctx.placement.value = null
+		ctx.bounds.value = null
 		ctx.widthLimit.value = null
+		const finished = ctx.request.value
 		ctx.request.value = null
+		finished?.onPreview?.('release')
 	}
 
 	/** 待缩放回到一倍再读矩形，避免把动画中的视觉尺寸当成内容尺寸。 */
@@ -148,6 +153,7 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		}, request != null)
 		// play 同步写入副本首帧，原卡在同一轮更新中隐藏。
 		request?.setHidden(true)
+		if (request === ctx.request.value) request?.onPreview?.('open')
 	}
 
 	/** 首次挂载和副本挂载共用同一次量测预算。 */
@@ -181,7 +187,13 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 			retryLayout(run, attempt)
 			return
 		}
-		const { plan: result, layer } = measured
+		const { plan: result, layer, area } = measured
+		// 只在安全区或窗口原点变化时更新，避免小程序的 onUpdated 触发循环量测。
+		const previous = ctx.bounds.value
+		if (previous == null || previous.top !== layer.top || previous.area.top !== area.top ||
+			previous.area.left !== area.left || previous.area.width !== area.width || previous.area.height !== area.height) {
+			ctx.bounds.value = { area, top: layer.top }
+		}
 		const changed = !samePlan(ctx.placement.value, result)
 		if (changed) ctx.placement.value = result
 		if (ctx.phase.value === 'measuring' || ctx.phase.value === 'preparing') {

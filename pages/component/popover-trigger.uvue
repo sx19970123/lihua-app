@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="我的追番" badge="长按预览" desc="轻点记一集，长按预览。滑入菜单松手确认，滑出菜单继续拖动。" />
+		<demo-header title="我的追番" badge="长按预览" desc="轻点记一集，长按预览。滑到「调整进度」松手选集，滑出菜单继续拖动。" />
 		<view class="series-grid">
 			<view v-for="item in series" :key="item.title" class="series-cell">
 				<mio-popover-trigger :popover="popover" :value="item" @click="watchNext">
@@ -13,9 +13,9 @@
 			<template #preview="{ value }">
 				<demo-series-card v-if="isSeries(value)" :item="value" />
 			</template>
-			<template #default="{ value, close }">
+			<template #default="{ value }">
 				<view v-if="isSeries(value)" class="series-actions">
-					<mio-menu :options="menuOptions(value)" @select="selectAction(value, $event, close)" />
+					<mio-menu :options="menuOptions(value)" @select="selectAction(value, $event)" />
 				</view>
 			</template>
 		</mio-popover>
@@ -61,14 +61,26 @@
 		updateSeries(item, { watched: item.watched + 1 })
 	}
 
-	// 根据当前卡片的追番进度和收藏状态生成菜单。
+	// 只缓存一份选项。预览动画刷新插槽时，进度和收藏未变就复用选集列表。
+	let cachedMenu: Pick<Series, 'watched' | 'total' | 'favorite'> & { options: MioMenuOption[] } | null = null
 	function menuOptions(item: Series): MioMenuOption[] {
-		const complete = item.watched === item.total
-		return [
-			{ key: 'undo', label: '撤回一集', icon: 'minus', disabled: item.watched === 0 },
+		const { watched, total, favorite } = item
+		if (cachedMenu != null && cachedMenu.watched === watched && cachedMenu.total === total &&
+			cachedMenu.favorite === favorite) return cachedMenu.options
+		const complete = watched === total
+		const options: MioMenuOption[] = [
+			{ key: 'undo', label: '撤回一集', icon: 'minus', disabled: watched === 0 },
 			{ key: 'finish', label: complete ? '重新追番' : '标记看完', icon: complete ? 'refresh' : 'check-circle', divider: true },
-			{ key: 'favorite', label: item.favorite ? '取消收藏' : '加入收藏', icon: 'star' }
+			{ key: 'favorite', label: favorite ? '取消收藏' : '加入收藏', icon: 'star' },
+			{
+				key: 'progress', label: '调整进度', icon: 'list',
+				children: Array.from({ length: total }, (_, index) => ({
+					key: index + 1, label: '看到第 ' + (index + 1) + ' 集', checked: watched === index + 1
+				}))
+			}
 		]
+		cachedMenu = { watched, total, favorite, options }
+		return options
 	}
 
 	// 按标题找到列表里的原对象，保持预览退场期间触发器绑定的对象不变。
@@ -78,11 +90,11 @@
 	}
 
 	// 只更新唤起菜单的卡片。
-	function selectAction(item: Series, option: MioMenuOption, close: () => void) {
+	function selectAction(item: Series, option: MioMenuOption) {
+		if (typeof option.key === 'number') updateSeries(item, { watched: option.key })
 		if (option.key === 'undo') updateSeries(item, { watched: Math.max(0, item.watched - 1) })
 		if (option.key === 'finish') updateSeries(item, { watched: item.watched === item.total ? 0 : item.total })
 		if (option.key === 'favorite') updateSeries(item, { favorite: !item.favorite })
-		close()
 	}
 </script>
 

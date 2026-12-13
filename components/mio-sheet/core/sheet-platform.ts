@@ -5,6 +5,7 @@ import type { SheetStack } from '@/components/shared/mio/sheet-stack'
 import type { SheetProps } from '../sheet-context'
 import type { SheetForm } from '../form/sheet-form'
 import type { SheetWindow } from './sheet-window'
+import { TOP_GAP } from '../form/sheet-form'
 
 // 核心交给适配器的句柄
 export type SheetHandles = {
@@ -13,6 +14,7 @@ export type SheetHandles = {
 	panelTop : Ref<number>
 	// 面板可见高度（px）
 	panelH : Ref<number>
+	autoFit : ComputedRef<boolean>
 	lift : ComputedRef<number>
 	contentLift : ComputedRef<number>
 	// 当前形态：面板的水平定位与圆角向它要
@@ -43,6 +45,9 @@ export type SheetPanelStyle = SheetPositionStyle & {
 	zIndex ?: number
 	top ?: string
 	height ?: string
+	bottom ?: string
+	maxHeight ?: string
+	paddingBottom ?: string
 	transform ?: string
 }
 
@@ -66,9 +71,18 @@ export const composePanelStyle = (h : SheetHandles, style : SheetPanelStyle) : S
 	if (h.stack != null) {
 		style.zIndex = 1000 + h.stackIndex.value * 2
 	}
-	style.top = (h.panelTop.value - h.lift.value) + 'px'
-	style.height = (h.panelH.value + h.contentLift.value) + 'px'
 	const win = h.win.value
+	if (win != null && h.autoFit.value) {
+		// 底边由形态决定。内容的实高只供拖动使用，不能作为下一次布局的高度。
+		const inset = Math.max(0, win.areaTop + win.areaH - (h.panelTop.value + h.panelH.value))
+		const lift = h.lift.value
+		style.bottom = (win.barBottom + inset) + 'px'
+		style.maxHeight = (Math.max(1, win.areaH - inset - TOP_GAP) + lift) + 'px'
+		if (lift > 0) style.paddingBottom = lift + 'px'
+	} else {
+		style.top = (h.panelTop.value - h.lift.value) + 'px'
+		style.height = (h.panelH.value + h.contentLift.value) + 'px'
+	}
 	if (win != null) {
 		const extra = formStyleOf(h)
 		for (const key in extra) {

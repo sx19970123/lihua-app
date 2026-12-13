@@ -1,4 +1,4 @@
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { LoadMoreStatus } from '@/components/mio-load-more/types'
 import type { MioRefreshResult, MioRefreshScrollProps } from '../types'
 import { haptic } from '@/utils/mio/haptic'
@@ -6,7 +6,7 @@ import { haptic } from '@/utils/mio/haptic'
 type RefreshPhase = 'pulling' | 'ready' | 'loading' | 'result'
 
 // 刷新、分页互斥。切换数据源时使上一轮请求和提示计时器失效。
-export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold: () => number, measureBottom: () => void) {
+export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold: () => number, scheduleBottom: () => void) {
 	const phase = ref<RefreshPhase>('pulling')
 	const result = ref<MioRefreshResult>('success')
 	const loadState = ref<LoadMoreStatus>('idle')
@@ -102,8 +102,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 			refreshing.value = false
 			clearDistance()
 		}, outcome === 'success' ? 300 : 800)
-		await nextTick()
-		if (id === refreshVersion) measureBottom()
+		scheduleBottom()
 	}
 
 	// 仅本轮分页请求可以更新页脚和触底状态。
@@ -121,8 +120,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 		}
 		if (id !== loadVersion) return
 		loadState.value = outcome
-		await nextTick()
-		if (id === loadVersion) measureBottom()
+		scheduleBottom()
 	}
 
 	// 用户主动重试失败的分页。

@@ -8,12 +8,12 @@
 		<!-- 静态正文的移动在冒泡末端拦截，滚动正文按方向处理。 -->
 		<view :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
 			@touchstart="onTouchStart" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
-			:data-active="!bodyScrollable" @touchmove="dragGuard.blockActive">
+			:data-active="!scrollable" @touchmove="dragGuard.blockActive">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
 		<!-- #ifdef APP-ANDROID -->
 		<!-- 安卓：面板首次显示时才创建，带着当时的样式直接实例化 -->
-		<view v-if="panelAlive" ref="panelEl" :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
+		<view v-if="mounted" ref="panelEl" :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
 			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- #endif -->
 		<!-- #ifndef APP-ANDROID -->
@@ -29,7 +29,7 @@
 			<!-- #ifdef APP-IOS -->
 			<view v-if="glassPeek && peekShadowVisible" class="mio-sheet-glass-peek-shadow"
 				:style="glassPeekShadowStyle" />
-			<view v-if="useNativeBackdrop" :id="nativeBackdropId" ref="nativeBackdropEl"
+			<view v-if="useNativeBackdrop" :id="nativeBackdropId" ref="nativeBackdropEl" :style="nativeBackdropStyle"
 				class="mio-sheet-native-backdrop" :class="glassSurface.enabled ? '' : 'mio-sheet-native-backdrop-solid'">
 				<glass-effect-view v-if="glassSurface.enabled" class="mio-sheet-glass-background"
 					glass-style="regular" :interactive="false" :tint-color="glassTint" />
@@ -41,16 +41,16 @@
 			<!-- @mio:end -->
 			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下 -->
 			<!-- #ifdef MP-WEIXIN -->
-			<view v-if="mounted" class="mio-sheet-body" :class="overflowClass" @touchmove="!bodyScrollable && onTouchMove($event)">
+			<view v-if="mounted" class="mio-sheet-body" :style="bodyStyle" :class="[overflowClass, autoFit ? 'mio-sheet-natural' : 'mio-sheet-body-fill']" @touchmove="!scrollable && onTouchMove($event)">
 			<!-- #endif -->
 			<!-- #ifndef MP-WEIXIN -->
-			<view v-if="mounted" class="mio-sheet-body" :class="overflowClass">
+			<view v-if="mounted" class="mio-sheet-body" :style="bodyStyle" :class="[overflowClass, autoFit ? 'mio-sheet-natural' : 'mio-sheet-body-fill']">
 			<!-- #endif -->
 				<!-- 头部（整条是拖动热区）：按 head 显示把手或标题栏；标题栏左右槽等宽。
 					触摸移动就地处理，不冒泡、不带动页面滚动（小程序端靠修饰符编译成 catch） -->
 				<view v-if="showHandle || showHeader" class="mio-sheet-header" :class="overflowClass" :style="headerStyle" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
 					<!-- 把手：停在关闭位时点击展开 -->
-					<view v-if="showHandle" class="mio-sheet-handle" @touchstart="onHandleTouchStart">
+					<view v-if="showHandle" class="mio-sheet-handle">
 						<view class="mio-sheet-handle-bar" />
 					</view>
 					<view v-if="showHeader" class="mio-sheet-row" :class="overflowClass">
@@ -87,24 +87,31 @@
 				<!-- #endif -->
 				<!-- 内容区：铺满头部下方 -->
 				<!-- #ifdef APP-IOS -->
-				<view class="mio-sheet-main" :style="mainStyle" @touchmove.capture="onBodyTouchMoveCapture">
+				<!-- @mio:omit :id ref -->
+				<view :id="mainId" ref="mainEl" class="mio-sheet-main" :class="autoFit ? 'mio-sheet-natural' : 'mio-sheet-main-fill'" :style="mainStyle" @touchmove.capture="onBodyTouchMoveCapture">
 				<!-- #endif -->
 				<!-- #ifdef MP-WEIXIN -->
 				<!-- 已接入内部守卫的列表自行转交拖动，其他插槽保留外层捕获。 -->
-				<view class="mio-sheet-main" :style="mainStyle" @touchmove.capture="outerGuard && onTouchMove($event)">
-					<view class="mio-sheet-content" :class="autoFit ? 'mio-sheet-content-natural' : 'mio-sheet-content-fill'"
+				<view class="mio-sheet-main" :class="autoFit ? 'mio-sheet-natural' : 'mio-sheet-main-fill'" :style="mainStyle" @touchmove.capture="outerGuard && onTouchMove($event)">
+				<!-- #endif -->
+				<!-- #ifndef APP-IOS || MP-WEIXIN -->
+				<view class="mio-sheet-main" :class="autoFit ? 'mio-sheet-natural' : 'mio-sheet-main-fill'" :style="mainStyle">
+				<!-- #endif -->
+					<!-- 默认正文由 Sheet 管理，#body 直接放置自定义列表，避免嵌套滚动。 -->
+					<mio-refresh-scroll v-if="builtinScroll" safe-area-bottom>
+						<slot :lift="0" />
+					</mio-refresh-scroll>
+					<!-- #ifdef MP-WEIXIN -->
+					<view v-else class="mio-sheet-content mio-sheet-content-fill"
 						:data-axis="bodyGuardAxis" :data-top="bodyAtTop" :data-slop="DRAG_SLOP" :data-lock="LOCK"
 						@touchstart="dragGuard.start" @touchmove.capture="dragGuard.move"
 						@touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
 				<!-- #endif -->
-				<!-- #ifndef APP-IOS || MP-WEIXIN -->
-				<view class="mio-sheet-main" :style="mainStyle">
-				<!-- #endif -->
 					<!-- #ifndef MP-WEIXIN -->
-					<view class="mio-sheet-content" :class="autoFit ? 'mio-sheet-content-natural' : 'mio-sheet-content-fill'">
+					<view v-else class="mio-sheet-content mio-sheet-content-fill">
 					<!-- #endif -->
-						<slot :lift="contentLift" />
-						<view v-if="autoFit" class="mio-sheet-bottom-safe" />
+						<slot v-if="hasBody" name="body" :lift="contentLift" />
+						<slot v-else :lift="contentLift" />
 					</view>
 				</view>
 			</view>
@@ -139,7 +146,6 @@
 		closeOnContentDrag : true,
 		bodyScrollable : true,
 		bodyAtTop : null,
-		bodyAtBottom : null,
 		liftEnabled : true,
 		overlay : true,
 		// @mio:standard
@@ -150,8 +156,10 @@
 
 	// 头部三槽作用域给 close；自定义标题内容超长时的省略由调用方处理
 	defineSlots<{
-		// mio-refresh-scroll 自动处理上提留白。手动接入滚动区时，可在末尾补 lift（px），居中卡片的 lift 为 0。
+		// 默认正文自带滚动与底部安全区。
 		default(props : { lift : number }) : any
+		// 自定义正文优先于默认插槽。mio-refresh-scroll 自动处理上提留白，原生列表可在末尾补 lift（px）。
+		body(props : { lift : number }) : unknown
 		// 标题栏左侧，可调用 close() 收起面板。
 		left(props : { close : () => void }) : any
 		// 自定义标题，可调用 close() 收起面板。
@@ -173,27 +181,17 @@
 	const { closeButtonGlass, canOverflow } = createSheetControls(props, slots)
 	// @mio:end
 	// @mio:lite const canOverflow = () => false
-	const ctx = createSheetContext(props, emit, page, owner, useFormFactor(), canOverflow)
+	const ctx = createSheetContext(props, emit, page, owner, useFormFactor(), canOverflow, slots)
 	const surface = createSheetSurface(ctx, slots, canOverflow)
 	const { overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls } = surface
 	// @mio:standard
 	// #ifdef APP-IOS
 	const { glassSurface, glassPeek, glassPeekShadowStyle, glassBackgroundStyle,
-		useNativeBackdrop, nativeBackdropId, nativeBackdropEl, glassTint } = surface
+		useNativeBackdrop, nativeBackdropId, nativeBackdropEl, nativeBackdropStyle, glassTint } = surface
 	// #endif
 	// @mio:end
 	const stopWindowWatch = watchSheetWindow(ctx)
 	const visibility = createSheetVisibility(ctx)
-
-	// #ifdef APP-ANDROID
-	// 面板首次显示时才创建：带着当时的样式直接实例化
-	const panelAlive = ref<boolean>(false)
-	watch(ctx.shown, (v : boolean) => {
-		if (v) {
-			panelAlive.value = true
-		}
-	}, { flush: 'sync' })
-	// #endif
 
 	// 默认关闭钮：有标题行才显示；露头且停在关闭位时不显示
 	const showClose = computed<boolean>(() => props.closable === true && ctx.showHeader.value && !(ctx.peek.value && !ctx.opened.value))
@@ -222,19 +220,19 @@
 	}
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { maskEl, panelId, mounted, autoFit, showHandle, showHeader, contentLift, peekShadowVisible } = ctx
+	const { maskEl, panelId, mounted, hasBody, builtinScroll, autoFit, showHandle, showHeader, contentLift, peekShadowVisible } = ctx
+	const { bodyStyle } = ctx.anchors
 	const { panelEl } = ctx.platform
 	const { sideStyle } = ctx.content
-	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
+	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart } = ctx.gesture
 	// #ifdef MP-WEIXIN
+	const { scrollable } = ctx.gesture
 	const { outerGuard, bodyGuardAxis } = ctx.gesture.scroll
 	// #endif
 	// #ifdef APP-IOS
-	// 已接管时继续接收反向拖动；未接管时给已到底的正文一次接管机会。
+	// 仅在面板已接管时捕获后续移动，让列表自行处理到底后的回弹。
 	const onBodyTouchMoveCapture = (event : UniTouchEvent) => {
-		if (ctx.mode !== 'sheet' && !ctx.gesture.scroll.atBottom.value) {
-			return
-		}
+		if (ctx.mode !== 'sheet') return
 		onTouchMove(event)
 		if (ctx.mode === 'sheet') {
 			event.stopPropagation()
@@ -244,11 +242,14 @@
 	// @mio:standard
 	const { layerId } = ctx
 	const { layer : cornerLayer, layerKey : cornerKey, onLayerInit, headerStyle, mainStyle } = ctx.corner
+	// #ifdef APP-IOS
+	const { mainId, mainEl } = ctx.corner
+	// #endif
 	// @mio:end
 	// @mio:lite const headerStyle = {}, mainStyle = {}
 	const { close } = ctx.motion
 
-	// #ifndef MP-WEIXIN
+	// #ifndef MP-WEIXIN || APP-ANDROID
 	watch([ctx.stackScale, ctx.stackScaleY, ctx.stackOffset], () => {
 		ctx.platform.move(ctx.sheetY)
 	}, { flush: 'post' })
@@ -259,7 +260,7 @@
 		}
 	})
 	watch(maskEl, (mask) => {
-		if (mask != null) ctx.motion.syncMask()
+		if (mask != null) ctx.motion.syncMask(true)
 	}, { flush: 'post' })
 	watch(ctx.canDrag, (enabled) => {
 		if (!enabled && ctx.mode === 'sheet') ctx.gesture.onTouchCancel()
@@ -271,36 +272,35 @@
 		if (!covered && ctx.shown.value) ctx.content.fitLayout()
 	})
 
-	watch(() => props.visible, (v : boolean) => {
-		if (v) {
-			ctx.motion.open()
-		} else {
-			ctx.motion.close()
+	watch([() => props.visible, () => props.anchor], ([visible, anchor], [wasVisible, previous]) => {
+		// 两个模型同轮变化时以显式开合为准。只绑定档位也可以打开和收起。
+		if (visible !== wasVisible) {
+			if (visible) ctx.motion.open(anchor)
+			else ctx.motion.close()
+		} else if (ctx.anchors.configured && anchor != null && anchor !== previous) {
+			if (anchor > 0) ctx.motion.open(anchor)
+			else if (anchor === 0) ctx.motion.close()
 		}
 	})
 
 	watch(() => props.liftEnabled, ctx.layout.refresh)
-	watch([ctx.autoFit, () => props.height, () => props.inset], () => {
+	// 同轮修改高度、边距和头部只更新一次。形态切换引起的默认头部变化由 visibility 处理。
+	watch([ctx.autoFit, () => props.height, () => props.inset, () => props.head], () => {
 		ctx.layout.refresh()
 		if (ctx.shown.value) ctx.content.fitLayout(true)
 	}, { flush: 'post' })
 
-	// 头部形态变化后，按新内容和留白测量关闭位。
-	watch([showHeader, showHandle], () => {
-		ctx.content.fitLayout(true)
-	}, { flush: 'post' })
-
 	// 显示或改变形态后同步面板位置与圆角。
-	watch([ctx.shown, ctx.panelTop, ctx.panelH, ctx.win, ctx.form], () => {
+	watch([ctx.shown, ctx.panelTop, ctx.panelH, ctx.win, ctx.form, ctx.customCorners], () => {
 		if (ctx.shown.value) {
 			ctx.platform.place()
 		}
 	}, { flush: 'post' })
 
 	onMounted(visibility.mount)
-	// 插槽内容变化后重量布局（自动高度时含内容自然高度）
+	// 复核标题栏和缺少尺寸观察能力的端。
 	onUpdated(() => {
-		if (!ctx.preparingPeek.value && !stackCovered.value) ctx.content.fitLayout()
+		if (!ctx.preparingPeek.value && !stackCovered.value) ctx.content.afterUpdate()
 	})
 
 	onUnmounted(() => {
@@ -314,7 +314,7 @@
 		// @mio:end
 	})
 
-	defineExpose<MioSheetExpose>({ close, fit: ctx.content.fit, fitBy: ctx.content.fitBy })
+	defineExpose<MioSheetExpose>({ close })
 </script>
 
 <!-- #ifdef MP-WEIXIN -->
@@ -324,7 +324,7 @@
 <style lang="scss">
 	@import '@/styles/mio/overflow-visible.scss';
 
-	/* 面板：几何由 JS 下发（top/height），位移由 JS 逐帧写入；层序须高于 mio-mask 的 999 */
+	/* 面板：按布局策略下发 bottom/max-height 或 top/height，位移由 JS 逐帧写入；层序须高于 mio-mask 的 999 */
 	.mio-sheet-panel {
 		position: fixed;
 		left: 0;
@@ -472,7 +472,7 @@
 	/* @mio:end */
 
 	/* 主体：铺满面板，头部在上、内容区在下 */
-	.mio-sheet-body {
+	.mio-sheet-body-fill {
 		position: absolute;
 		top: 0;
 		left: 0;
@@ -482,10 +482,10 @@
 
 	/* 内容区：铺满头部下方 */
 	.mio-sheet-main {
-		flex: 1;
 		position: relative;
 	}
 
+	.mio-sheet-main-fill,
 	.mio-sheet-content-fill {
 		flex: 1;
 	}
@@ -503,12 +503,10 @@
 	}
 	/* #endif */
 
-	.mio-sheet-content-natural {
-		flex-shrink: 0;
-	}
-
-	.mio-sheet-bottom-safe {
-		height: var(--uni-safe-area-inset-bottom);
+	/* 自然高度下正文参与父级布局。只允许收缩，不能把短内容拉满。 */
+	.mio-sheet-natural {
+		flex-shrink: 1;
+		min-height: 0;
 	}
 
 	/* 头部由内容和上下内边距撑开。 */
@@ -542,7 +540,7 @@
 		align-items: center;
 	}
 
-	/* 左右槽：内距取页面边距，不参与压缩；两槽等宽（宽度由 fitLayout 量得），标题因此居中 */
+	/* 两侧默认等宽，自定义操作区按较宽的一侧对齐，保持标题居中。 */
 	.mio-sheet-side {
 		flex-shrink: 0;
 		padding: 0 var(--mio-page-margin-x);

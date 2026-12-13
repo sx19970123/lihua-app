@@ -7,8 +7,8 @@ export const PREVIEW_SLOP = 5
 const LIMIT = MIO_GAP_SM
 const STIFFNESS = 0.24
 
-/** 卡片和菜单共用一根弹簧。按拖动距离计算阻尼，沿触点方向分配，斜向也不会超过上限。 */
-export function createPreviewPan(write: (x: number, y: number) => void, onReturn: () => void) {
+/** 预览卡片按拖动距离计算阻尼，沿触点方向分配，斜向也不会超过上限。 */
+export function createPreviewPan(write: (x: number, y: number) => void) {
 	let spring: ReturnType<typeof createSpringControl> | null = null
 	let x = 0
 	let y = 0
@@ -16,13 +16,12 @@ export function createPreviewPan(write: (x: number, y: number) => void, onReturn
 	let baseY = 0
 	let dragging = false
 
-	/** 只写共同父层，不干扰卡片抬升和菜单展开。 */
+	/** 位置不变时跳过样式写入。 */
 	function paint(nextX: number, nextY: number) {
-		if (x === nextX && y === nextY) return false
+		if (x === nextX && y === nextY) return
 		x = nextX
 		y = nextY
 		write(x, y)
-		return true
 	}
 
 	/** 回弹途中再次抓住时，反推当前位置对应的拖动距离，避免起步跳动。 */
@@ -46,7 +45,7 @@ export function createPreviewPan(write: (x: number, y: number) => void, onReturn
 		paint(rawX * gain, rawY * gain)
 	}
 
-	/** 松手和进入菜单都沿原方向回到中心。回弹中仍需跟踪指下的菜单行。 */
+	/** 松手和进入菜单时，卡片都沿原方向回到中心。 */
 	function release() {
 		if (!dragging) return
 		dragging = false
@@ -56,7 +55,7 @@ export function createPreviewPan(write: (x: number, y: number) => void, onReturn
 		const uy = y / length
 		if (spring == null) spring = createSpringControl(420, 30, 0.05, 2, true)
 		spring.run(length, 0, 0, next => {
-			if (next !== length && paint(ux * next, uy * next)) onReturn()
+			if (next !== length) paint(ux * next, uy * next)
 		})
 	}
 
@@ -67,7 +66,7 @@ export function createPreviewPan(write: (x: number, y: number) => void, onReturn
 		paint(0, 0)
 	}
 
-	return { move, release, reset, x: () => x, y: () => y, moving: () => dragging || x !== 0 || y !== 0 }
+	return { move, release, reset, moving: () => dragging || x !== 0 || y !== 0 }
 }
 
 export type PreviewPan = ReturnType<typeof createPreviewPan>

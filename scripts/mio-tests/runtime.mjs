@@ -86,7 +86,7 @@ registerTS(() => undefined)
 const fs = { fileExists: existsSync, readFile: file => readFileSync(file, 'utf8') }
 
 // 由 Vue 展开编译宏，按语法树注入依赖。业务调用必须显式提供替身，不能触发真实请求。
-async function loadComponent(file, mocks, targets) {
+export async function loadComponent(file, mocks, targets) {
     const filename = fileURLToPath(file)
     // Vue 只编译逻辑层，微信视图层的独立 WXS 模块由手势用例加载。
     const source = preprocess(file, targets).replace(/<script\b[^>]*\blang="wxs"[^>]*>\s*<\/script>/g, '')

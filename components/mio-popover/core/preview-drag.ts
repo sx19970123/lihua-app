@@ -9,7 +9,7 @@ type Contact = { id: number | null, pointer: Pick<PreviewSlide, 'move' | 'finish
 /** 原手指和再次按住副本共用阻尼与菜单接管逻辑，预览层只监听从卡片开始的操作。 */
 export function createPreviewDrag(write: (x: number, y: number) => void, close: () => void,
 	slide: () => PreviewSlide | undefined, interactive: () => boolean) {
-	const pan = createPreviewPan(write, () => slide()?.settle())
+	const pan = createPreviewPan(write)
 	let contact: Contact | null = null
 	let ignoreClickUntil = 0
 	// #ifdef WEB
@@ -115,8 +115,10 @@ export function createPreviewDrag(write: (x: number, y: number) => void, close: 
 
 	/** 避免预览拖动结束后的合成点击收起弹层。 */
 	function click() {
-		if (Date.now() >= ignoreClickUntil) close()
+		const accepted = Date.now() >= ignoreClickUntil
 		ignoreClickUntil = 0
+		if (accepted) close()
+		return accepted
 	}
 
 	/** 隐藏或卸载后，上一张卡片的回弹不能影响下一张。 */

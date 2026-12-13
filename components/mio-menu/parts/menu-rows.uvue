@@ -1,0 +1,204 @@
+<template>
+	<view class="mio-menu-rows">
+		<view v-for="row in props.rows" :key="row.key" class="mio-menu-row" :style="{ height: row.height + 'px' }">
+			<view v-for="cell in row.cells" :key="cell.option.key" class="mio-menu-cell"
+				:class="{ 'mio-menu-active': !row.horizontal && props.activeIndex === cell.index && !cell.option.disabled, 'mio-menu-disabled': cell.option.disabled && !cell.option.loading }"
+				@touchstart="emit('press', $event, cell.index)" @mousedown="emit('mouse', $event, cell.index)">
+				<view v-if="row.horizontal" class="mio-menu-shortcut"
+					@touchstart="pressShortcut($event, cell)" @touchmove="move" @touchend="end" @touchcancel="cancelTouch"
+					@click="emit('tapItem', cell.index)">
+					<view class="mio-menu-shortcut-chip" :class="shortcutClass(cell)">
+						<mio-icon v-if="cell.option.icon" :name="cell.option.icon" class="mio-menu-shortcut-icon"
+							:class="cell.option.danger ? 'mio-c-danger' : 'mio-c-emphasis'" />
+						<text v-if="cell.option.label" class="mio-menu-shortcut-label mio-t-sm mio-menu-ellipsis"
+							:class="cell.option.danger ? 'mio-c-danger' : 'mio-c-emphasis'">{{ cell.option.label }}</text>
+					</view>
+				</view>
+				<view v-else-if="cell.option.loading" class="mio-menu-loading" :class="{ 'mio-menu-loading-row': loadingLabel }">
+					<view v-if="loadingLabel" class="mio-menu-loading-icon">
+						<mio-loading :size="MIO_ICON_SIZE.large" />
+					</view>
+					<mio-loading v-else />
+					<text v-if="cell.option.label || loadingLabel" class="mio-menu-loading-label mio-c-secondary mio-menu-ellipsis"
+						:class="loadingLabel ? 'mio-t-lg' : 'mio-t-sm'">{{ cell.option.label || loadingLabel }}</text>
+				</view>
+				<mio-list-item v-else :icon="cell.option.danger ? '' : cell.option.icon" :arrow="cell.branch"
+					:divider="false" :hover="props.interactive && props.scrollable && !cell.option.disabled"
+					@click="emit('tapItem', cell.index)">
+					<template #title>
+						<!-- #ifdef MP-WEIXIN -->
+						<!-- 微信多根插槽的自动包装层不能可靠继承横排方向。 -->
+						<view class="mio-menu-title">
+						<!-- #endif -->
+							<view v-if="cell.option.danger && cell.option.icon" class="mio-menu-danger-icon">
+								<mio-icon :name="cell.option.icon" :size="24" class="mio-c-danger" />
+							</view>
+							<text class="mio-menu-label mio-t-lg mio-menu-ellipsis"
+								:class="cell.option.danger ? 'mio-c-danger' : 'mio-c-emphasis'">{{ cell.option.label }}</text>
+						<!-- #ifdef MP-WEIXIN -->
+						</view>
+						<!-- #endif -->
+					</template>
+					<template #value>
+						<mio-icon v-if="cell.option.checked" name="check" class="mio-menu-check" />
+					</template>
+				</mio-list-item>
+			</view>
+			<view v-if="row.divider" class="mio-menu-divider">
+				<mio-divider no-margin />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { MENU_LOADING_LABEL_KEY } from '@/components/shared/mio/popover-menu'
+	import { MIO_ICON_SIZE } from '@/utils/mio/tokens'
+	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	import type { MenuRow } from '../core/layout'
+
+	const props = defineProps<{
+		/** 显示顺序和尺寸与滑选命中共用。 */
+		rows: MenuRow[]
+		/** 当前手指所在的可选项。 */
+		activeIndex: number
+		/** 有滚动空间时仅提供轻点反馈。 */
+		scrollable: boolean
+		/** 仅顶层且已落定的菜单可以响应。 */
+		interactive: boolean
+	}>()
+	const emit = defineEmits<{
+		/** 保留起始触点，按下禁用项也允许滑向可用项。 */
+		(e: 'press', event: UniTouchEvent, index: number): void
+		/** 转发鼠标拖选起点。 */
+		(e: 'mouse', event: MouseEvent, index: number): void
+		/** 轻点和滑选的去重由菜单统一处理。 */
+		(e: 'tapItem', index: number): void
+	}>()
+
+	const loadingLabel = inject<string>(MENU_LOADING_LABEL_KEY, '')
+	const pressedKey = ref<string | number | null>(null)
+	const { start, pressed, move, end, cancelTouch } = usePressFeedback({
+		singleTouch: true,
+		blocked: () => !props.scrollable || !props.interactive
+	})
+
+	type MenuCell = MenuRow['cells'][number]
+
+	/** 每格独立显示选中底色，按压和滑选只改变当前格的深浅。 */
+	function shortcutClass(cell: MenuCell) {
+		const { option, index } = cell
+		const active = !option.disabled && (props.activeIndex === index || (pressed.value && pressedKey.value === option.key))
+		if (option.checked) return active ? 'mio-menu-checked-active' : 'mio-menu-checked'
+		return active ? 'mio-menu-active' : ''
+	}
+
+	/** 仅滚动模式使用按下反馈，短菜单由滑选状态持续高亮。 */
+	function pressShortcut(event: UniTouchEvent, cell: MenuCell) {
+		if (!cell.option.disabled && start(event)) pressedKey.value = cell.option.key
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+
+	.mio-menu-rows {
+		flex-shrink: 0;
+	}
+	.mio-menu-row {
+		position: relative;
+		flex-direction: row;
+		flex-shrink: 0;
+	}
+	.mio-menu-cell {
+		flex: 1;
+		min-width: 0;
+	}
+	.mio-menu-loading {
+		flex: 1;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 0 var(--mio-list-pad-x);
+		gap: var(--mio-gap-sm);
+	}
+	.mio-menu-loading-label {
+		flex-shrink: 1;
+		min-width: 0;
+	}
+	/* 长按菜单与上方返回行共用图标列和文字起点，加载期间仍只占一行。 */
+	.mio-menu-loading-row {
+		justify-content: flex-start;
+		gap: var(--mio-list-icon-gap);
+		opacity: var(--mio-active-opacity);
+	}
+	.mio-menu-loading-icon {
+		width: var(--mio-gap-2xl);
+		flex-shrink: 0;
+		align-items: center;
+	}
+	.mio-menu-shortcut {
+		flex: 1;
+		padding: var(--mio-gap-xs);
+	}
+	.mio-menu-shortcut-chip {
+		flex: 1;
+		border-radius: calc(var(--mio-radius) - var(--mio-gap-xs));
+		align-items: center;
+		justify-content: center;
+		gap: var(--mio-gap-xs);
+	}
+	.mio-menu-shortcut-icon {
+		font-size: var(--mio-icon-lg);
+	}
+	.mio-menu-shortcut-label {
+		width: 100%;
+		text-align: center;
+	}
+	.mio-menu-checked {
+		background-color: var(--mio-selection-bg);
+	}
+	.mio-menu-checked-active {
+		background-color: var(--mio-selection-active-bg);
+	}
+	/* #ifdef MP-WEIXIN */
+	.mio-menu-title {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+		min-width: 0;
+	}
+	/* #endif */
+	.mio-menu-danger-icon {
+		height: var(--mio-leading-lg);
+		justify-content: center;
+		margin-right: var(--mio-list-icon-gap);
+		overflow: visible;
+	}
+	.mio-menu-label {
+		flex: 1;
+	}
+	.mio-menu-ellipsis {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.mio-menu-check {
+		font-size: var(--mio-icon-sm);
+		color: var(--mio-primary);
+	}
+	.mio-menu-active {
+		background-color: var(--mio-row-press);
+	}
+	.mio-menu-disabled {
+		opacity: var(--mio-active-opacity);
+	}
+	.mio-menu-divider {
+		position: absolute;
+		bottom: 0;
+		left: var(--mio-list-pad-x);
+		right: var(--mio-list-pad-x);
+		pointer-events: none;
+	}
+</style>

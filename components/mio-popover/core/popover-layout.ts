@@ -34,7 +34,7 @@ export function alignPopoverLeft(area: Box, startX: number, endX: number, width:
 }
 
 /** 优先完整放在下方或上方，再试侧边。内容过长时保留宽度并在最大可用高度内滚动。 */
-export function placePopover(area: Box, anchor: Box, content: Box): Placement | null {
+export function placePopover(area: Box, anchor: Box, content: Box, reserveSubmenu = false): Placement | null {
 	if (!validBox(area) || !validBox(anchor) || !validBox(content)) return null
 	const right = area.left + area.width
 	const bottom = area.top + area.height
@@ -55,8 +55,10 @@ export function placePopover(area: Box, anchor: Box, content: Box): Placement | 
 	const midY = (startY + endY) / 2
 	let side: Side = 'bottom'
 	let height = Math.min(bottom - topLimit, content.height)
-	if (below < height) {
-		if (above >= height) {
+	// 只有一个入口时也要给下一级的返回行和首个选项留位置，不撑高当前面板。
+	const required = reserveSubmenu ? Math.max(height, MIO_ROW_HEIGHT * 2) : height
+	if (below < required) {
+		if (above >= required) {
 			side = 'top'
 		} else if (Math.max(before, after) >= width) {
 			side = after >= before ? 'right' : 'left'

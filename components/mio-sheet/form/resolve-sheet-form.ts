@@ -8,8 +8,7 @@ import type { SheetProps } from '../sheet-context'
 import type { SheetWindow } from '../core/sheet-window'
 import { cardForm } from './form-card'
 import { centerLg, centerMd, centerSm, centerSmall, CENTER_LG_MIN, CENTER_MD_MIN } from './form-center'
-import { drawerForm } from './form-drawer'
-import { peekForm } from './form-peek'
+import { drawerForm, peekForm } from './form-drawer'
 import { WIDE_MIN } from '@/utils/mio/form-factor'
 
 // 手机形态：按 mode
@@ -36,5 +35,5 @@ export const resolveForm = (props : SheetProps, win : SheetWindow, wasCenter : b
 	}
 	const center = centerFormOf(props, win)
 	const need = CENTER_GAP * 2 + (wasCenter === false ? CENTER_HYST * 2 : 0)
-	return win.width >= center.cardWidth(props) + need ? center : phone
+	return win.width >= center.cardWidth + need ? center : phone
 }

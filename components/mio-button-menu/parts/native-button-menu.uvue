@@ -1,0 +1,96 @@
+<template>
+	<view :id="hostId" class="mio-button-menu-host" :class="props.rootClass" :style="[hostStyle, rootStyle]" />
+</template>
+
+<script setup lang="ts">
+	import type { StyleValue } from 'vue'
+	import { attachButtonMenu, detachButtonMenu, dismissButtonMenu, updateButtonMenu } from '@/uni_modules/mio-native-menu'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = defineProps<{
+		/** 只包含原生控件所需字段的快照。 */
+		payload: string
+		/** 与普通按钮一致的占位高度。 */
+		height: number
+		/** 按钮是否铺满可用宽度。 */
+		block?: boolean
+		/** 原生宿主的外部样式。 */
+		rootClass?: string
+		rootStyle?: StyleValue
+	}>()
+	const emit = defineEmits<{
+		/** 系统回传的操作和选项路径。 */
+		(e: 'action', event: string, path: string): void
+		/** 挂载失败或系统不能绘制所需内容。 */
+		(e: 'unavailable'): void
+	}>()
+	const hostId = 'mio-button-menu-' + getCurrentInstance()!.uid
+	const width = ref(0)
+	// App 的 max-width 仅支持数值。先取父级可用宽度，再用原生测得的宽度封顶。
+	const hostStyle = computed(() => {
+		const size = { width: '100%', height: props.height + 'px' }
+		return props.block ? size : { ...size, maxWidth: (width.value || props.height) + 'px' }
+	})
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	let alive = false
+	let attached = false
+	let hidden = false
+	let attempts = 0
+	let timer: ReturnType<typeof setTimeout> | null = null
+
+	/** 忽略上一次挂载中排队的点击与宽度回调。 */
+	function action(event: string, path: string) {
+		if (!alive || !attached) return
+		if (event === 'unavailable') emit('unavailable')
+		else if (!hidden) emit('action', event, path)
+	}
+
+	/** 系统依据按钮实际的标题和图标报告固有宽度。 */
+	function measured(value: number) {
+		if (alive && Number.isFinite(value) && value > 0) width.value = value
+	}
+
+	/** 仅配置变化时跨桥更新，布局回调不会触发重建菜单。 */
+	function update() {
+		if (!attached || !alive) return
+		try { updateButtonMenu(hostId, props.payload) } catch { emit('unavailable') }
+	}
+
+	/** 宿主尚未对应到原生视图时短暂重试。 */
+	function attach() {
+		timer = null
+		if (!alive) return
+		try { attached = attachButtonMenu(hostId, action, measured) } catch {
+			emit('unavailable')
+			return
+		}
+		if (attached) update()
+		else if (++attempts < 6) timer = setTimeout(attach, 32)
+		else emit('unavailable')
+	}
+
+	watch(() => props.payload, update)
+	onMounted(() => {
+		alive = true
+		attach()
+	})
+	onPageShow(() => { hidden = false })
+	onPageHide(() => {
+		hidden = true
+		if (attached) dismissButtonMenu(hostId)
+	})
+	onBeforeUnmount(() => {
+		alive = false
+		if (timer != null) clearTimeout(timer)
+		if (attached) detachButtonMenu(hostId)
+		attached = false
+	})
+</script>
+
+<style scoped>
+	.mio-button-menu-host {
+		flex-shrink: 1;
+		overflow: visible;
+	}
+</style>

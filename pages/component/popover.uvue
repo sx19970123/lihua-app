@@ -19,9 +19,9 @@
 					<template #anchor="{ toggle }">
 						<mio-button icon="grid" aria-label="设置追番提醒" round type="secondary" @click="toggle()" />
 					</template>
-					<template #default="{ close }">
+					<template #default>
 						<view class="popover-options">
-							<mio-menu :options="reminderOptions" @select="selectReminder($event, close)" />
+							<mio-menu :options="reminderOptions" @select="selectReminder" />
 						</view>
 					</template>
 				</mio-popover>
@@ -65,9 +65,9 @@
 					<template #anchor="{ toggle }">
 						<mio-button :text="'第 ' + episode + ' 集'" icon="list" round @click="toggle()" />
 					</template>
-					<template #default="{ close }">
+					<template #default>
 						<view class="popover-options">
-							<mio-menu :options="episodeOptions" @select="selectEpisode($event, close)" />
+							<mio-menu :options="episodeOptions" @select="selectEpisode" />
 						</view>
 					</template>
 				</mio-popover>
@@ -133,17 +133,15 @@
 	const smallRadius = ref(false)
 	const compactStyle = { borderRadius: MIO_RADIUS_MD + 'px' }
 
-	// 记录提醒时间并关闭当前弹出层。
-	function selectReminder(option: MioMenuOption, close: () => void) {
+	// 记录提醒时间，菜单选中后自动收起。
+	function selectReminder(option: MioMenuOption) {
 		reminder.value = option.label
-		close()
 	}
 
 	// 选集后把结果同步到触发按钮。
-	function selectEpisode(option: MioMenuOption, close: () => void) {
+	function selectEpisode(option: MioMenuOption) {
 		if (typeof option.key !== 'number') return
 		episode.value = option.key
-		close()
 	}
 </script>
 

@@ -12,6 +12,6 @@
 		"HBuilderX": "^5.11"
 	},
 	"uni_modules": {
-		"dependencies": []
+		"dependencies": ["mio-native-icon"]
 	}
 }

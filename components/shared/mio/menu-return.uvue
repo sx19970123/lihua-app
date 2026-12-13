@@ -1,0 +1,56 @@
+<template>
+	<view class="mio-menu-return">
+		<mio-list-item :icon="props.icon" :divider="false" :hover="props.interactive" @click="back">
+			<template #title>
+				<text class="mio-menu-return-label mio-t-lg mio-c-emphasis mio-w-bold">{{ props.label }}</text>
+			</template>
+			<template #value><mio-icon name="chevron-left" class="mio-c-secondary" /></template>
+		</mio-list-item>
+		<view class="mio-menu-return-divider"><mio-divider no-margin /></view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { IconName } from '@/components/mio-icon/types'
+
+	const props = defineProps<{
+		/** 沿用展开项图标。 */
+		icon?: IconName
+		/** 沿用展开项标题。 */
+		label: string
+		/** 仅当前可操作的菜单能返回。 */
+		interactive: boolean
+	}>()
+	const emit = defineEmits<{
+		/** 返回上一级，不提交选项。 */
+		(e: 'back'): void
+	}>()
+
+	/** 开合期间的补发点击不触发返回。 */
+	function back() {
+		if (props.interactive) emit('back')
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+
+	.mio-menu-return {
+		position: relative;
+		flex-shrink: 0;
+		height: var(--mio-row-height);
+	}
+	.mio-menu-return-label {
+		flex: 1;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.mio-menu-return-divider {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		pointer-events: none;
+	}
+</style>

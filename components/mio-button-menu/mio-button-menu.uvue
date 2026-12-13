@@ -1,0 +1,108 @@
+<template>
+	<!-- @mio:standard -->
+	<!-- #ifdef APP-IOS -->
+	<native-button-menu v-if="nativeModel != null" :payload="nativeModel.payload" :height="nativeModel.height"
+		:block="props.block" :root-class="props.rootClass" :root-style="props.rootStyle"
+		@action="onNativeAction" @unavailable="onUnavailable" />
+	<!-- #endif -->
+	<!-- @mio:end -->
+	<!-- @mio:omit :glass -->
+	<mio-popover v-if="!nativeActive" :anchor-block="props.block" :content-width="216" :glass="props.glass">
+		<template #anchor="{ open, close }">
+			<!-- @mio:omit :glass -->
+			<mio-button :text="props.text" :icon="props.icon" :aria-label="props.ariaLabel"
+				:type="props.type" :variant="props.variant" :size="props.size" :color="props.color"
+				:round="props.round" :block="props.block" :disabled="blocked" :loading="props.loading"
+				:root-class="props.rootClass" :root-style="props.rootStyle" :glass="props.glass"
+				@click="show(open, close)" />
+		</template>
+		<template #default>
+			<!-- @mio:omit ref -->
+			<mio-menu ref="activeMenu" :options="props.menuOptions" @expand="onExpand" @select="onSelect" />
+		</template>
+	</mio-popover>
+</template>
+
+<script setup lang="ts">
+	import { hasMenuEntries } from '../mio-menu/core/layout'
+	import type { MioMenuOption } from '../mio-menu/types'
+	import type { MioButtonMenuProps } from './types'
+
+	// @mio:standard
+	// #ifdef APP-IOS
+	import NativeButtonMenu from './parts/native-button-menu.uvue'
+	import { nativeMenu } from './core/native-menu'
+	import { nativeSelection } from '@/components/mio-menu/native'
+	import { isIOSAtLeast } from '@/utils/mio/components/platform'
+	import { useMioTheme } from '@/utils/mio/theme'
+	// #endif
+	// @mio:end
+
+	defineOptions({ inheritAttrs: false, externalClasses: ['root-class'] })
+	const props = defineProps<MioButtonMenuProps>()
+	const emit = defineEmits<{
+		/** 进入任意一级子菜单时通知页面，可按需加载子项。 */
+		(e: 'expand', option: MioMenuOption): void
+		/** 仅提交最终选项，是否收起由菜单自身处理。 */
+		(e: 'select', option: MioMenuOption): void
+	}>()
+
+	const blocked = computed(() => props.disabled || props.loading || !hasMenuEntries(props.menuOptions))
+	let closeMenu: (() => void) | null = null
+
+	// @mio:standard
+	// #ifdef APP-IOS
+	// 回退菜单打开期间保持当前实现，等退场卸载后再判断新配置能否交给系统。
+	const activeMenu = shallowRef<unknown>(null)
+	const supported = isIOSAtLeast(26)
+	const theme = useMioTheme()
+	const failed = ref(false)
+	const nativeModel = computed(() => supported && props.useNative && !failed.value && activeMenu.value == null
+		? nativeMenu(props, theme.isDark, blocked.value) : null)
+	const nativeActive = computed(() => nativeModel.value != null)
+	watch(() => props.useNative, () => { failed.value = false })
+	watch(nativeActive, active => { if (active) closeMenu = null })
+
+	/** 原生宿主不可用时仅回退当前实例，显式重新启用时允许重试。 */
+	function onUnavailable() {
+		failed.value = true
+	}
+
+	/** 只接受当前菜单仍可用的操作，分支与叶子不能互相代替。 */
+	function onNativeAction(event: string, path: string) {
+		const option = nativeSelection(nativeModel.value, event, path)
+		if (option == null) return
+		if (event === 'expand') onExpand(option)
+		else onSelect(option)
+	}
+	// #endif
+	// #ifndef APP-IOS
+	const nativeActive = false
+	// #endif
+	// @mio:end
+	// @mio:lite const nativeActive = false
+
+	/** 只保存当前弹层的关闭方法，开合状态交给弹层维护。 */
+	function show(open: () => void, close: () => void) {
+		if (blocked.value) return
+		closeMenu = close
+		open()
+	}
+
+	// 菜单打开后也可能被禁用，收起时复用原动画并取消进行中的手势。
+	watch(blocked, value => {
+		if (!value) return
+		closeMenu?.()
+		closeMenu = null
+	})
+
+	/** 按钮失效后忽略迟到的分支量测。 */
+	function onExpand(option: MioMenuOption) {
+		if (!blocked.value) emit('expand', option)
+	}
+
+	/** 透传菜单提供的完整选项，保留受控勾选和连续选择。 */
+	function onSelect(option: MioMenuOption) {
+		if (!blocked.value) emit('select', option)
+	}
+</script>

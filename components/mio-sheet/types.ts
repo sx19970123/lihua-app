@@ -7,7 +7,8 @@ import type { GlassOptions } from '@/utils/mio/components/glass'
 export interface MioSheetProps {
 	// 各形态共用的面板，包含背景、标题和正文。位移和尺寸由组件维护。
 	rootClass?: string
-	// 可见面板的附加样式，位移和尺寸由组件维护。
+	// 可用半透明 backgroundColor 和 backdropFilter 自定义磨砂背景。iOS 液态玻璃生效时优先使用原生背景。
+	// 位移和尺寸由组件维护。
 	rootStyle?: StyleValue
 	// 展开状态，支持 v-model:visible，默认 false。
 	visible?: boolean
@@ -20,26 +21,27 @@ export interface MioSheetProps {
 	// 默认 true，允许拖动面板，受 closable 约束。
 	draggable?: boolean
 	// 默认 true，允许在正文顶部起手下拉收起。mio-refresh-scroll 启用刷新时优先刷新。
+	// iOS 列表仍在顶部回弹时，本次下拉留给列表。归位后重新下拉可收起。
 	// 微信端若本次滑动中途才到顶，需松手后重新下拉。
 	closeOnContentDrag?: boolean
-	// 省略时读取 mio-refresh-scroll 的顶部状态。原生 scroll-view 可用 useSheetScroll() 手动传入边界。
-	// 显式传 false 禁止从正文下拉收起。静态正文传 true 可下拉收起。
+	// 省略时读取 mio-refresh-scroll 的顶部状态。原生 scroll-view 可传入 useSheetScroll() 的 atTop。
+	// 显式传 false 禁止从正文下拉收起。固定高度的静态正文传 true 可下拉收起。
 	bodyAtTop?: boolean | null
-	// 省略时读取 mio-refresh-scroll 的底部及分页状态。微信滚动正文到底后继续上推不触发面板阻尼。
-	bodyAtBottom?: boolean | null
-	// 正文是否可纵向滚动。静态正文或内容短于滚动视口时传 false，允许正文触发上提阻尼。
+	// 默认 true，列表自行处理上滑和底部回弹。固定高度的静态正文传 false 可上提面板。
 	bodyScrollable?: boolean
-	// 默认 true。允许越过展开位并产生上提阻尼和回弹。微信小程序仅头部和静态正文支持。
+	// 默认 true。允许头部和静态正文越过展开位，产生上提阻尼和回弹。
 	liftEnabled?: boolean
 	// 默认 true。显示遮罩，并启用 Sheet 的返回键处理。
 	overlay?: boolean
-	// 省略时顶部留白；0 < height ≤ 1 按可用高度的比例计算，大于 1 按像素计算。
-	// height=1 且开启上提时，顶部预留阻尼行程。贴底叠层的后续面板按相邻层顶边和间距定高。
-	// 居中形态按尺寸档定高。
+	// 独立贴底面板省略高度时随内容撑开，超出可用高度后正文内部滚动。
+	// 自带 mio-refresh-scroll 或 scroll-view 的内容放入 #body，省略高度时占满可用空间。
+	// 0 < height ≤ 1 按可用高度的比例计算，大于 1 按像素计算。height=1 开启上提时预留阻尼行程。
+	// 居中形态按尺寸档定高。堆叠面板沿用栈的间距与高度规则。
 	height?: number
-	// 默认 false。开启后按头部和默认插槽内容的自然高度量高，封顶为可用高度并覆盖 height。居中形态忽略此项。
-	// 使用滚动容器时，由调用方为面板指定高度。
-	autoHeight?: boolean
+	// 独立 drawer / peek 的停靠高度，单位同 height，优先于 height。0 为收起位，Peek 保留头部。
+	anchors?: number[]
+	// 当前档位的原始值（如 0.3），支持 v-model:anchor。未指定时从最低展开档开始。
+	anchor?: number
 	// 头部形态：handle=把手，header=标题栏，none=顶部留白。不传时露头形态为 handle，否则为 header
 	head?: string
 	// drawer：贴底抽屉（默认）；peek：收起时露出头部；card：与屏幕边缘留出间距的贴底卡片。
@@ -62,6 +64,8 @@ export interface MioSheetProps {
 export type MioSheetEmit = {
 	// 开合目标变化时通知调用方同步 v-model，可早于动画完成。
 	(e : 'update:visible', value : boolean) : void
+	// 只在目标档位变化时通知，拖动中不逐帧派发。
+	(e : 'update:anchor', value : number) : void
 	// 面板到达展开位时触发。中途反向会取消待发事件。
 	(e : 'open') : void
 	// 面板到达关闭位时触发，Peek 回到露头位也算。中途反向会取消待发事件。
@@ -71,8 +75,4 @@ export type MioSheetEmit = {
 export type MioSheetExpose = {
 	// 主动收起面板，Peek 回到露头位。
 	close : () => void
-	// 自动高度模式下重新测量插槽。
-	fit : () => void
-	// 按内容动画的逐帧增量调整高度，单位 px。
-	fitBy : (delta : number) => void
 }

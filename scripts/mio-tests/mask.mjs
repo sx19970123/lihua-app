@@ -97,6 +97,29 @@ test('安卓全屏宿主内的遮罩使用绝对定位，独立遮罩仍固定�
     assert.doesNotMatch(source, /\.mio-mask\s*\{[^}]*position:\s*fixed/)
 })
 
+test('弹窗遮罩从当前暗度反向淡出，普通遮罩仍匀速', async t => {
+    const bridge = attachBridge()
+    t.after(() => bridge.deregister())
+    t.mock.timers.enable({ apis: ['Date', 'setInterval'] })
+    for (const easing of [undefined, 'ease-out']) {
+        const { state, props, unmount } = await mount(t, 'mask', { duration: 320, easing }, mocks)
+        props.visible = true
+        await nextTick()
+        t.mock.timers.tick(160)
+        const halfway = state.ctx.progress
+        assert.equal(halfway, easing ? 0.875 : 0.5)
+        props.visible = false
+        props.duration = 256
+        await nextTick()
+        assert.equal(state.ctx.progress, halfway)
+        t.mock.timers.tick(128)
+        assert.equal(state.ctx.progress, halfway * (1 - halfway))
+        t.mock.timers.tick(128)
+        assert.equal(state.shown.value, false)
+        unmount()
+    }
+})
+
 test('透明遮罩拦截点击，动态切换与多实例叠加保持原生栏暗度和点击顺序', async t => {
     const bridge = attachBridge()
     t.after(() => bridge.deregister())

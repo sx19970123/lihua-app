@@ -1,0 +1,234 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="按钮菜单 ButtonMenu" badge="操作" desc="点按钮选集，或用右侧的设置图标调整追番偏好。" />
+
+		<view v-if="nativeSupported || glassSupported" class="demo-section button-menu-panel">
+			<view v-if="nativeSupported" class="demo-switch-row">
+				<text class="mio-t-base mio-c-emphasis">优先使用 iOS 原生菜单</text>
+				<mio-switch v-model="useNative" />
+			</view>
+			<view v-if="glassSupported" class="demo-switch-row">
+				<text class="mio-t-base mio-c-emphasis">自绘时使用液态玻璃</text>
+				<mio-switch v-model="glassEnabled" />
+			</view>
+			<text class="demo-hint">{{ useNative ? '原生按钮和菜单由系统绘制。仅在回退到自绘时应用玻璃开关。' : '切换玻璃开关，对比自绘按钮和菜单的两种外观。' }}</text>
+		</view>
+
+		<view class="demo-section button-menu-panel">
+			<view class="button-menu-row">
+				<view class="button-menu-summary">
+					<text class="mio-t-lg mio-c-emphasis mio-w-bold">观看进度</text>
+					<text class="demo-mt-sm mio-t-sm mio-c-secondary">已更新 {{ released }} 集，共 {{ total }} 集</text>
+				</view>
+				<mio-button-menu :text="'第 ' + episode + ' 集'" icon="list" round :use-native="useNative" :glass="glass"
+					:menu-options="episodeOptions" @select="selectEpisode" />
+			</view>
+			<text class="demo-hint">选中的集数会显示在按钮上，未更新的集数不可选。</text>
+		</view>
+
+		<view class="demo-section button-menu-panel">
+			<view class="button-menu-row">
+				<view class="button-menu-summary">
+					<text class="mio-t-lg mio-c-emphasis mio-w-bold">追番偏好</text>
+					<text class="demo-mt-sm mio-t-sm mio-c-primary">{{ preferences }}</text>
+				</view>
+				<mio-button-menu icon="settings" aria-label="设置追番偏好" type="secondary" round
+					:use-native="useNative" :glass="glass" :menu-options="preferenceOptions" @select="selectPreference" />
+			</view>
+			<text class="demo-hint">收藏和提醒可以连续勾选。开启提醒后，点「提醒时间」进入子菜单。</text>
+		</view>
+
+		<view class="demo-section button-menu-panel">
+			<text class="mio-t-lg mio-c-emphasis mio-w-bold">按钮状态与外观</text>
+			<view class="demo-mt-lg mio-overflow-visible">
+				<mio-button-menu :text="'所在片单 · ' + playlist" block :use-native="useNative" :glass="glass"
+					:disabled="disabled" :loading="loading" :menu-options="playlistOptions"
+					:root-class="dimmed ? 'button-menu-dimmed' : undefined"
+					:root-style="padded ? paddedStyle : undefined" @select="selectPlaylist" />
+			</view>
+			<view class="demo-controls">
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">禁用</text>
+					<mio-switch v-model="disabled" />
+				</view>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">加载中</text>
+					<mio-switch v-model="loading" />
+				</view>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">降低不透明度（root-class）</text>
+					<mio-switch v-model="dimmed" />
+				</view>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">增加上下内距（root-style）</text>
+					<mio-switch v-model="padded" />
+				</view>
+			</view>
+		</view>
+
+		<view class="demo-section button-menu-panel">
+			<view class="button-menu-row">
+				<view class="button-menu-summary">
+					<text class="mio-t-lg mio-c-emphasis mio-w-bold">片单浏览</text>
+					<text class="demo-mt-sm mio-t-sm mio-c-primary">{{ currentView }} · {{ source }}</text>
+				</view>
+				<mio-button-menu text="切换视图" variant="text" :use-native="useNative" :glass="glass"
+					:menu-options="browseOptions" @expand="expandSource" @select="selectBrowse" />
+			</view>
+			<text class="demo-hint">横排可切换视图。进入「选择来源」下的「共享片单」，模拟加载 1 秒。选回「全部番剧」后可再次体验。</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { MioMenuOption, MioMenuOptions } from '@/components/mio-menu/types'
+	import { supportsGlass } from '@/utils/mio/components/glass'
+	import { isIOSAtLeast } from '@/utils/mio/components/platform'
+	import { MIO_GAP_LG } from '@/utils/mio/tokens'
+	import DemoHeader from './demo-header.uvue'
+
+	const nativeSupported = isIOSAtLeast(26)
+	const useNative = ref(nativeSupported)
+	const glassSupported = supportsGlass()
+	const glassEnabled = ref(glassSupported)
+	const glass = computed(() => ({ enabled: glassEnabled.value, interactive: true }))
+
+	const released = 8
+	const total = 12
+	const episode = ref(3)
+	const episodeOptions = computed<MioMenuOption[]>(() => Array.from({ length: total }, (_, index) => ({
+		key: index + 1, label: '第 ' + (index + 1) + ' 集', disabled: index >= released, checked: index + 1 === episode.value
+	})))
+
+	// 选集后同步触发按钮的文字和菜单勾选。
+	function selectEpisode(option: MioMenuOption) {
+		if (typeof option.key === 'number') episode.value = option.key
+	}
+
+	const favorite = ref(false)
+	const remind = ref(true)
+	const times = ['准时提醒', '提前 5 分钟', '提前 15 分钟', '提前 30 分钟']
+	const time = ref(times[1])
+	const preferences = computed(() => (favorite.value ? '已收藏' : '未收藏') + ' · ' + (remind.value ? time.value : '不提醒'))
+	const preferenceOptions = computed<MioMenuOption[]>(() => [
+		{ key: 'favorite', label: '收藏', icon: 'star', checked: favorite.value, closeOnSelect: false },
+		{ key: 'remind', label: '更新提醒', icon: 'bell', checked: remind.value, closeOnSelect: false },
+		{
+			key: 'time', label: '提醒时间', icon: 'calendar', disabled: !remind.value,
+			children: times.map(label => ({ key: label, label, checked: label === time.value }))
+		}
+	])
+
+	// 常用开关允许连续操作，选定提醒时间后自动收起。
+	function selectPreference(option: MioMenuOption) {
+		if (option.key === 'favorite') favorite.value = !favorite.value
+		else if (option.key === 'remind') remind.value = !remind.value
+		else time.value = option.label
+	}
+
+	const playlists = ['本季追番', '周末补番', '经典重温']
+	const playlist = ref(playlists[0])
+	const playlistOptions = computed<MioMenuOption[]>(() => playlists.map(label => ({
+		key: label, label, checked: label === playlist.value
+	})))
+	const disabled = ref(false)
+	const loading = ref(false)
+	const dimmed = ref(false)
+	const padded = ref(false)
+	const paddedStyle = { paddingTop: MIO_GAP_LG + 'px', paddingBottom: MIO_GAP_LG + 'px' }
+
+	// 切换当前番剧所属的片单。
+	function selectPlaylist(option: MioMenuOption) {
+		playlist.value = option.label
+	}
+
+	const views = [
+		{ label: '列表', icon: 'list' },
+		{ label: '网格', icon: 'grid' },
+		{ label: '海报', icon: 'image' }
+	] as const
+	const currentView = ref<string>('网格')
+	const source = ref('全部番剧')
+	const shared = ref<string[] | null>(null)
+	let sharedTimer: ReturnType<typeof setTimeout> | null = null
+
+	// 片单名作为稳定标识，勾选状态由页面维护。
+	function sourceOption(label: string): MioMenuOption {
+		return { key: label, label, checked: source.value === label }
+	}
+
+	const browseOptions = computed<MioMenuOptions>(() => [
+		{
+			direction: 'horizontal',
+			options: views.map(view => ({
+				...view, key: view.label, checked: view.label === currentView.value, closeOnSelect: false
+			}))
+		},
+		{
+			key: 'source', label: '选择来源', icon: 'filter',
+			children: [
+				sourceOption('全部番剧'),
+				sourceOption('我的收藏'),
+				{
+					key: 'shared', label: '共享片单', icon: 'person',
+					children: shared.value?.map(sourceOption) ?? [{ key: 'pending', loading: true }]
+				}
+			]
+		}
+	])
+
+	// 只在进入第三级时发起模拟请求，连续展开复用同一次加载。
+	function expandSource(option: MioMenuOption) {
+		if (option.key !== 'shared' || sharedTimer != null || shared.value != null) return
+		sharedTimer = setTimeout(() => {
+			sharedTimer = null
+			shared.value = ['社团放映', '好友推荐', '周五电影夜', '经典回顾']
+		}, 1000)
+	}
+
+	// 切换模式、改选本地来源或离开时取消尚未完成的请求。
+	function cancelSharedLoad() {
+		if (sharedTimer != null) clearTimeout(sharedTimer)
+		sharedTimer = null
+	}
+
+	// 横向选项不收起菜单，选回全部后允许再次体验异步加载。
+	function selectBrowse(option: MioMenuOption) {
+		if (views.some(view => view.label === option.key)) {
+			currentView.value = option.label
+			return
+		}
+		cancelSharedLoad()
+		source.value = option.label
+		if (option.key === '全部番剧') shared.value = null
+	}
+
+	watch(useNative, cancelSharedLoad)
+	onBeforeUnmount(cancelSharedLoad)
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
+	@import './demo-common.scss';
+
+	.button-menu-panel {
+		padding: var(--mio-gap-lg);
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius);
+	}
+	.button-menu-row {
+		flex-direction: row;
+		align-items: center;
+		overflow: visible;
+	}
+	.button-menu-summary {
+		flex: 1;
+		min-width: 0;
+		margin-right: var(--mio-gap-md);
+	}
+	.button-menu-dimmed {
+		opacity: var(--mio-active-opacity);
+	}
+</style>

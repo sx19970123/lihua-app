@@ -30,14 +30,11 @@ export const CENTER_MD_MIN = 780
 const px = (n : number) : string => n + 'px'
 
 // 建一个居中形态：tier=尺寸档的修饰类后缀（小号为 small）
-const createCenterForm = (name : string, tier : string, size : CenterSize) : SheetForm => {
+const createCenterForm = (tier : string, size : CenterSize) : SheetForm => {
 	return {
-		name,
 		centered : true,
 		peek : false,
-		autoHeight : false,
-		cardWidth : (_props : SheetProps) : number => size.width,
-		enterCap : true,
+		cardWidth : size.width,
 		// 卡片按整个窗口上下居中（页面根之上还有原生导航栏：origin），顶不越过内容区顶（导航栏之下）。
 		// 窗口变矮时卡片可压矮，给底部留白和可选的上提行程让位。
 		// 定出的面板顶与高度交给写层按像素下发
@@ -80,7 +77,7 @@ const createCenterForm = (name : string, tier : string, size : CenterSize) : She
 	}
 }
 
-export const centerLg = createCenterForm('center-lg', 'lg', CENTER_LG)
-export const centerMd = createCenterForm('center-md', 'md', CENTER_MD)
-export const centerSm = createCenterForm('center-sm', 'sm', CENTER_SM)
-export const centerSmall = createCenterForm('center-small', 'small', CENTER_SMALL)
+export const centerLg = createCenterForm('lg', CENTER_LG)
+export const centerMd = createCenterForm('md', CENTER_MD)
+export const centerSm = createCenterForm('sm', CENTER_SM)
+export const centerSmall = createCenterForm('small', CENTER_SMALL)

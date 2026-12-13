@@ -31,7 +31,7 @@ export interface SegmentedProps {
 	/** 普通分段器的按压高亮，默认开启。 */
 	hover?: boolean
 	// @mio:standard
-	/** iOS 26+ 横向文字选项可使用系统分段器。纵向、图标和图标插槽使用普通实现。 */
+	/** iOS 26+ 横向时每段可用文字或图标。图文同段、插槽或原生字形不可用时整组回退。 */
 	useNative?: boolean
 	// @mio:end
 }

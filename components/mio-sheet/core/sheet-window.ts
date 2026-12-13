@@ -20,8 +20,6 @@ export type SheetWindow = {
 	areaH : number
 	// 页面底下被页内 tabBar 占去的高度（px）：Web 有，其余端为 0。页面根的高=areaTop+areaH+barBottom
 	barBottom : number
-	// 内容区的底部安全区高度（px），与样式变量 --uni-safe-area-inset-bottom 同值
-	safeBottom : number
 	// 整个窗口的高（px）：页面根之上还有原生导航栏等（origin），居中按它算留白、判宽窗口
 	fullH : number
 }
@@ -31,14 +29,12 @@ export type SheetWindowReader = {
 	read : () => SheetWindow
 	// 两份窗口量测对布局是否有别：宽、屏幕高、方向任一不同才算。只变窗口高不算：软键盘弹收也会改窗口高
 	same : (a : SheetWindow, b : SheetWindow) => boolean
-	// 读到的窗口已被采用：此后再拿事件自带的尺寸兜底，只认比这一刻更新的事件
-	accept : () => void
 }
 
 export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
-	// 上次采用窗口时的事件计数：之后又来过事件、而量到的尺寸与事件对不上，说明 getWindowInfo 与 pageBody 都还没更新
+	// 即使键盘弹出时没有更新布局，也不能在收起时把同一个尺寸事件再用一次。
 	let seenEvent = 0
-	// 采用事件尺寸那一刻数据源的值：数据源还停在这个值上，就继续按事件算，不能被滞留的读数改回去；数据源一动就以数据源为准
+	// 原生读数仍停在这个尺寸时，延迟复核继续沿用事件尺寸。
 	let staleW = -1
 	let staleH = -1
 	const read = () : SheetWindow => {
@@ -48,13 +44,11 @@ export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
 		let width = win.windowWidth
 		let height = win.windowHeight
 		let origin = 0
-		let safeBottom = win.safeAreaInsets.bottom ?? 0
 		// #ifndef WEB || MP-WEIXIN
 		// App：页面内容区（pageBody）比 getWindowInfo 的读数新——窗口拖动后读数会滞留（台前调度下实证），宽、高都以它为准；
 		// 内容区顶在窗口里的位置（原生导航栏之下）也从它取
 		const body = ctx.page?.pageBody
 		origin = body == null ? 0 : body.top
-		safeBottom = ctx.page?.safeAreaInsets.bottom ?? safeBottom
 		if (body != null) {
 			if (body.width > 0) {
 				width = body.width as number
@@ -64,17 +58,13 @@ export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
 			}
 		}
 		// #endif
-		const srcW = width
-		const srcH = height
-		// 事件比上次采用的结果新、而与量到的对不上：读数还没更新，按事件自带的尺寸算，记下此刻数据源的值
 		const ev = ctx.formFactor.eventSize
-		if (ev != null && ctx.formFactor.events.value != seenEvent && (ev.width != width || ev.height != height)) {
-			width = ev.width
-			height = ev.height
-			staleW = srcW
-			staleH = srcH
-		} else if (ev != null && srcW == staleW && srcH == staleH && (ev.width != srcW || ev.height != srcH)) {
-			// 没有新事件、数据源也没动：还在采用上次的事件尺寸
+		const event = ctx.formFactor.events.value
+		const pending = event !== seenEvent || (width === staleW && height === staleH)
+		seenEvent = event
+		if (pending && ev != null && (ev.width !== width || (ev.height !== height && ctx.formFactor.keyboardH.value <= 0))) {
+			staleW = width
+			staleH = height
 			width = ev.width
 			height = ev.height
 		} else {
@@ -111,7 +101,6 @@ export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
 			areaTop,
 			areaH,
 			barBottom,
-			safeBottom,
 			fullH : origin + areaTop + areaH + barBottom
 		}
 	}
@@ -120,9 +109,5 @@ export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
 		return a.width == b.width && a.screenH == b.screenH && a.orientation == b.orientation
 	}
 
-	const accept = () => {
-		seenEvent = ctx.formFactor.events.value
-	}
-
-	return { read, same, accept }
+	return { read, same }
 }

@@ -32,11 +32,11 @@
 						<mio-loading :size="iconSize" :color="foreground" />
 					</view>
 				</view>
-				<text v-if="text !== '' && !slots.default && !rule.underline" class="mio-button-label" :class="labelClass"
+				<text v-if="text !== '' && !slots.default && !rule.underline" class="mio-button-label mio-button-text" :class="labelClass"
 					:style="labelStyle">{{ text }}</text>
 				<view v-else-if="text !== '' || slots.default" class="mio-button-label">
 					<slot>
-						<text :class="labelClass" :style="labelStyle">{{ text }}</text>
+						<text class="mio-button-text" :class="labelClass" :style="labelStyle">{{ text }}</text>
 					</slot>
 					<view v-if="rule.underline" class="mio-button-link-line" :style="linkLineStyle" />
 				</view>
@@ -212,11 +212,17 @@
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 1;
+		min-width: 0;
 		overflow: visible;
 		pointer-events: none;
 	}
 
-	.mio-button-label { position: relative; flex-shrink: 1; }
+	.mio-button-label { position: relative; flex-shrink: 1; min-width: 0; }
+	.mio-button-text {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 	.mio-button-content-hidden { opacity: 0; }
 	.mio-button-content-pressed { opacity: $mio-pressed-content-opacity; }
 	.mio-button-loading {

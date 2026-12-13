@@ -4,7 +4,8 @@ import { haptic } from '@/utils/mio/haptic'
 import { readElementRect, validBox } from '@/utils/mio/components/measure'
 import type { ElementBox as Bounds } from '@/utils/mio/components/measure'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
-import type { MioMenuOption, MioMenuProps } from '../types'
+import { menuIndexAt } from './layout'
+import type { MenuLayout } from './layout'
 
 type Point = { clientX: number, clientY: number }
 type Gesture = {
@@ -20,20 +21,13 @@ type Gesture = {
 	ended: boolean
 }
 
-/** 按菜单实际可见的等高行命中，左右和上下滑出都取消高亮。 */
-function rowAt(box: Bounds, count: number, x: number, y: number): number {
-	const dx = x - box.left
-	const dy = y - box.top
-	if (dx < 0 || dy < 0 || dx >= box.width || dy >= box.height) return -1
-	return Math.floor(dy * count / box.height)
-}
-
 /** 短菜单跟手滑选，长菜单交给滚动容器并保留普通点击。 */
-export function createMenuGesture(props: MioMenuProps, list: Ref<UniElement | null>,
-	scrollable: Readonly<Ref<boolean>>, interactive: Readonly<Ref<boolean>>, select: (option: MioMenuOption) => void) {
+export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<UniElement | null>,
+	scrollable: Readonly<Ref<boolean>>, interactive: Readonly<Ref<boolean>>, select: (index: number) => void,
+	hitArea?: Readonly<Ref<object>>) {
 	const activeIndex = ref(-1)
 	let current: Gesture | null = null
-	let stopOptions: (() => void) | null = null
+	let stopTracking: (() => void) | null = null
 	let ignoreClickUntil = 0
 	// #ifdef WEB
 	let lastTouch = -Infinity
@@ -42,7 +36,7 @@ export function createMenuGesture(props: MioMenuProps, list: Ref<UniElement | nu
 
 	/** 只允许命中当前仍可用的选项。 */
 	function enabled(index: number) {
-		const option = props.options[index]
+		const option = layout.value.cells[index]?.option
 		return option != null && !option.disabled
 	}
 
@@ -51,8 +45,8 @@ export function createMenuGesture(props: MioMenuProps, list: Ref<UniElement | nu
 		// #ifdef WEB
 		if (current != null && current.id == null) removeMouseListeners()
 		// #endif
-		stopOptions?.()
-		stopOptions = null
+		stopTracking?.()
+		stopTracking = null
 		if (deadline != null) clearTimeout(deadline)
 		deadline = null
 		current = null
@@ -69,13 +63,13 @@ export function createMenuGesture(props: MioMenuProps, list: Ref<UniElement | nu
 	function commit(fromPreview = false) {
 		const index = activeIndex.value
 		reset(true)
-		if ((fromPreview ? !scrollable.value : interactive.value) && enabled(index)) select(props.options[index])
+		if ((fromPreview ? !scrollable.value : interactive.value) && enabled(index)) select(index)
 	}
 
 	/** 仅切换到另一有效项时轻震，经过空白或禁用项不重复触发。 */
 	function highlight(g: Gesture) {
 		if (g.bounds == null) return
-		const index = rowAt(g.bounds, props.options.length, g.x, g.y)
+		const index = menuIndexAt(layout.value, g.bounds, g.x, g.y)
 		activeIndex.value = enabled(index) ? index : -1
 		if (activeIndex.value < 0 || index === g.lastEnabled) return
 		g.lastEnabled = index
@@ -113,16 +107,21 @@ export function createMenuGesture(props: MioMenuProps, list: Ref<UniElement | nu
 			x: point.clientX, y: point.clientY, bounds, lastEnabled: first, ended: false
 		}
 		current = g
+		// 长按首指由预览层换算坐标，普通手势只在触区与滚动模式不变时沿用原量测。
+		const area = bounds == null ? hitArea?.value : undefined
 		// 插槽重绘可能重建整组选项。只比较键和可用性，滚动菜单只需跟踪起始行。
-		const initial = (scrolling ? [props.options[index]] : props.options).map(item => ({
-			key: item?.key, disabled: item?.disabled === true
+		const { cells, shape } = layout.value
+		const initial = (scrolling ? [cells[index]] : cells).map(cell => ({
+			key: cell?.option.key, disabled: cell?.option.disabled === true, branch: cell?.branch
 		}))
-		stopOptions = watch(() => {
-			const options = props.options
-			if (!scrolling && options.length !== initial.length) return true
+		stopTracking = watch(() => {
+			if (bounds == null && (scrollable.value !== scrolling || hitArea?.value !== area)) return true
+			const next = layout.value
+			if (next.shape !== shape) return true
 			return initial.some((item, i) => {
-				const row = options[scrolling ? index : i]
-				return row?.key !== item.key || (row?.disabled === true) !== item.disabled
+				const cell = next.cells[scrolling ? index : i]
+				return cell?.option.key !== item.key || (cell?.option.disabled === true) !== item.disabled
+					|| cell?.branch !== item.branch
 			})
 		}, cancel, { flush: 'sync' })
 		activeIndex.value = first
@@ -232,7 +231,7 @@ export function createMenuGesture(props: MioMenuProps, list: Ref<UniElement | nu
 			reset(true)
 			return
 		}
-		if (event.button !== 0 || scrollable.value || Date.now() - lastTouch < 700) return
+		if (event.button !== 0 || Date.now() - lastTouch < 700) return
 		start(event, null, index)
 		window.addEventListener('mousemove', mouseMove)
 		window.addEventListener('mouseup', mouseUp)
@@ -246,8 +245,9 @@ export function createMenuGesture(props: MioMenuProps, list: Ref<UniElement | nu
 		if (current != null && !current.ended) track(current, event)
 	}
 
-	/** 用鼠标松开时的坐标提交。 */
+	/** 只在左键松开时提交，其他按键不打断拖选。 */
 	function mouseUp(event: MouseEvent) {
+		if (event.button !== 0) return
 		const g = current
 		removeMouseListeners()
 		if (g == null || g.ended) return
@@ -265,7 +265,7 @@ export function createMenuGesture(props: MioMenuProps, list: Ref<UniElement | nu
 
 	/** 处理滚动列表的点击和未产生按压事件的辅助输入。 */
 	function onClick(index: number) {
-		if (interactive.value && current == null && Date.now() >= ignoreClickUntil && enabled(index)) select(props.options[index])
+		if (interactive.value && current == null && Date.now() >= ignoreClickUntil && enabled(index)) select(index)
 	}
 
 	return { activeIndex, beginSlide, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick, cancel }

@@ -5,67 +5,53 @@ import type { SheetContext } from '../sheet-context'
 
 // 帧间隔（ms）
 const FRAME_MS = 16
-// 入场时长（ms）：非露头模式从关闭位滑到展开位，行程较短时等比缩短（下限四分之一）；露头面板进场固定用全长
+// 点击关闭直接缓出，入场和中途重新展开保留渐进起步。
 const ENTER_MS = 360
-// 到位判定：距目标的位移不超过该值（px）视为已到达
+const REOPEN_MS = 300
+const CLOSE_MS = 220
+const enterRest = (t : number) => (1 - t) * (1 - t) * (1 - t) * (1 + 3 * t)
+const closeRest = (t : number) => (1 - t) * (1 - t)
 const SETTLE_X = 0.5
-// 松手回位：带速度松手（速度超过 SPRING_V，px/ms）走物理弹簧，停顿后松手走缓出补间；程序开合走 PANEL 曲线。
-// 补间与程序开合时长同为 PANEL_MS（ms）
-const SPRING_V = 0.3
-const PANEL_MS = 300
-const PANEL_AX = 0.22
-const PANEL_AY = 0.8
-const PANEL_BX = 0.28
-const PANEL_BY = 1
 
 export type SheetMotion = {
 	// 唯一写口：面板位移、遮罩进度同帧下发
 	writeY : (y : number) => void
-	// 遮罩重新挂载时同步当前位置。
-	syncMask : () => void
+	// 新挂载的遮罩即使进度未变也要同步当前位置。
+	syncMask : (force ?: boolean) => void
 	// 是否有动画在跑（补间、进场或弹簧）
 	animating : () => boolean
 	stopAnims : () => void
-	// 面板走到展开位或关闭位；enter=非露头模式从关闭位的入场；v=松手速度（px/ms，正值向下）；handOff=手指松手
-	slideTo : (open : boolean, enter ?: boolean, v ?: number, handOff ?: boolean) => void
+	// 传入松手速度（px/ms，向下为正）时由弹簧接手，停顿后松手传 0。
+	slideTo : (open : boolean, velocity ?: number) => void
 	// 露头面板进场：整块面板从屏幕外升到关闭位
 	slideIn : () => void
 	// 关闭位变化后重新对位
 	realign : () => void
-	// 切换目标并通知外部；返回是否有变化
-	setOpened : (next : boolean) => boolean
-	// 展开到全开；从关闭位展开时按入场处理
-	open : () => void
+	// 切换目标并通知外部
+	setOpened : (next : boolean, anchor ?: number) => void
+	// 展开到目标档位，从关闭位展开时按入场处理
+	open : (anchor ?: number) => void
 	// 收起到关闭位
 	close : () => void
 }
 
 export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
-	let animTimer : number | null = null
-	// #ifdef APP-IOS
 	let frameId : number | null = null
+	// 取消前排队的旧帧不能再写回上一个档位。
 	let frameGeneration = 0
-	// #endif
-	// 松手回位的物理弹簧：初速承接松手末速度；springing=弹簧在跑
-	const settleSpring = createSpringControl()
-	// 上提回位行程短，用更硬的弹簧；最后不到 1px 时直接落位。
-	const liftSpring = createSpringControl(360, 34, 0.8, 40, true)
+	// 面板位移和上提回弹互斥，共用同一个弹簧。
+	const spring = createSpringControl(360, 34, 0.8, 40, true)
 	let springing = false
+	let targetY = 0
+	const animating = () => frameId != null || springing
 
-	// 是否有动画在跑（补间、进场或弹簧）
-	const animating = () : boolean => {
-		// #ifdef APP-IOS
-		return frameId != null || springing
-		// #endif
-		// #ifndef APP-IOS
-		return animTimer != null || springing
-		// #endif
-	}
-
-	// 遮罩透明度取关闭位到展开位之间的进度。
-	const syncMask = () => {
+	// 露头进场时面板在移动，独立遮罩的进度始终为 0。
+	let maskProgress = -1
+	const syncMask = (force : boolean = false) => {
+		const mask = ctx.maskEl.value
+		if (ctx.stack == null && mask == null) return
 		const beyond = ctx.panelH.value - ctx.sheetY - ctx.closedH
-		const span = ctx.panelH.value - ctx.closedH
+		const span = (ctx.anchors.firstHeight ?? ctx.panelH.value) - ctx.closedH
 		const p = span > 0 ? Math.max(0, Math.min(1, beyond / span)) : 1
 		if (ctx.stack != null) {
 			ctx.stackEntry.progress.value = p
@@ -73,12 +59,16 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 				ctx.stack.add(ctx.stackEntry)
 			}
 		}
-		ctx.maskEl.value?.setProgress(p)
+		if (mask != null && (force || p !== maskProgress)) {
+			maskProgress = p
+			mask.setProgress(p)
+		}
 	}
 
 	// 位移和遮罩进度同帧下发，只有静止位需要同步平台落点。
 	const writeY = (y : number) => {
 		ctx.sheetY = y
+		ctx.anchors.expand(y)
 		ctx.platform.move(y)
 		if (!animating() && ctx.mode !== 'sheet') {
 			ctx.platform.rest(y)
@@ -87,93 +77,75 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		syncMask()
 	}
 
-	// 取消当前帧循环和回位弹簧。
+	// 新手势或反向开合接管时，旧动画不再发送完成事件。
 	const stopAnims = () => {
-		settleSpring.cancel()
-		liftSpring.cancel()
+		spring.cancel()
 		springing = false
-		// #ifdef APP-IOS
 		frameGeneration++
+		// #ifdef APP-IOS
 		if (frameId != null) cancelAnimationFrame(frameId)
-		frameId = null
 		// #endif
-		if (animTimer != null) {
-			clearInterval(animTimer)
-			animTimer = null
-		}
+		// #ifndef APP-IOS
+		if (frameId != null) clearInterval(frameId)
+		// #endif
+		frameId = null
 	}
 
-	// 帧循环：各段动画共用一个定时器，每帧送入自首帧起流逝的毫秒数（首帧记 FRAME_MS）
-	const startFrames = (frame : (ms : number) => void) => {
-		stopAnims()
-		let t0 = -1
-		// #ifdef APP-IOS
+	// 共用帧循环，曲线给出剩余行程比例。
+	const tweenTo = (to : number, duration : number, rest : (t : number) => number, done : () => void) => {
+		const from = ctx.sheetY
+		let start = -1
 		const generation = frameGeneration
 		const tick = () => {
+			if (generation !== frameGeneration) return
 			const now = Date.now()
-			if (t0 < 0) t0 = now - FRAME_MS
-			frame(now - t0)
+			if (start < 0) start = now - FRAME_MS
+			const t = (now - start) / duration
+			if (t >= 1) {
+				stopAnims()
+				writeY(to)
+				done()
+				return
+			}
+			writeY(to + (from - to) * rest(t))
+			// #ifdef APP-IOS
 			if (generation === frameGeneration) frameId = requestAnimationFrame(tick)
+			// #endif
 		}
+		// #ifdef APP-IOS
 		frameId = requestAnimationFrame(tick)
 		// #endif
 		// #ifndef APP-IOS
-		animTimer = setInterval(() => {
-			const now = Date.now()
-			if (t0 < 0) {
-				t0 = now - FRAME_MS
-			}
-			frame(now - t0)
-		}, FRAME_MS)
+		frameId = setInterval(tick, FRAME_MS)
 		// #endif
 	}
-
-	// 缓动曲线 cubic-bezier(ax, ay, bx, by)：入参为时间比例，返回走过的行程比例。
-	// 贝塞尔的横坐标不是时间：先用牛顿迭代由横坐标反解参数，再取纵坐标
-	const ease = (x : number, ax : number, ay : number, bx : number, by : number) : number => {
-		let t = x
-		for (let i = 0; i < 4; i++) {
-			const o = 1 - t
-			const cx = 3 * o * o * t * ax + 3 * o * t * t * bx + t * t * t - x
-			const dx = 3 * o * o * ax + 6 * o * t * (bx - ax) + 3 * t * t * (1 - bx)
-			if (dx == 0) {
-				break
-			}
-			t = t - cx / dx
-		}
-		t = Math.max(0, Math.min(1, t))
-		const o = 1 - t
-		return 3 * o * o * t * ay + 3 * o * t * t * by + t * t * t
-	}
-
-	// 停顿后松手的补间（缓出）：入参为时间比例，返回剩余行程比例
-	const tweenRest = (x : number) : number => (1 - x) * (1 - x)
-
-	// 入场曲线：速度线性升到峰值后按平方衰减；入参为时间比例，返回剩余行程比例
-	const enterRest = (x : number) : number => (1 - x) * (1 - x) * (1 - x) * (1 + 3 * x)
 
 	// 只保留最近一次开合目标的完成事件，反向时覆盖。
 	let pendingCompletion : 'open' | 'close' | null = null
 
-	// 到达展开位
+	// 动画期间的内容变化只补量一次，收起后已隐藏的面板跳过。
+	const flushFit = () => {
+		if (!ctx.fitPending) return
+		ctx.fitPending = false
+		if (ctx.shown.value) ctx.content.fitLayout()
+	}
+
 	const finishOpen = () => {
 		ctx.phase = 'open'
-		// 动画期间的内容变化收尾后补量
-		if (ctx.fitPending) {
-			ctx.fitPending = false
-			ctx.content.fitLayout()
-		}
+		const measuring = ctx.anchors.settle()
+		flushFit()
 		if (pendingCompletion === 'open') {
 			pendingCompletion = null
-			ctx.gesture.scroll.measure()
+			// 从露头直接拖到一档时，视口刚刚调整，沿用落位后排队的量测。
+			if (!measuring) ctx.gesture.scroll.measure()
 			ctx.emit('open')
 		}
 	}
 
 	// 到达关闭位并通知外部；露头模式面板常驻
 	const finishClose = () => {
-		writeY(ctx.layout.yClosed())
 		ctx.phase = 'closed'
+		ctx.anchors.reset()
 		ctx.stack?.remove(ctx.stackEntry)
 		if (ctx.stack != null) ctx.stackEntry.leaving.value = false
 		if (!ctx.form.value.peek) {
@@ -182,130 +154,71 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 			ctx.dragTouchId = null
 			ctx.mode = 'none'
 		}
-		// 动画期间的内容变化收尾后补量；收起后隐藏的面板不量
-		if (ctx.fitPending) {
-			ctx.fitPending = false
-			if (ctx.form.value.peek) {
-				ctx.content.fitLayout()
-			}
-		}
+		flushFit()
 		if (pendingCompletion === 'close') {
 			pendingCompletion = null
 			ctx.emit('close')
 		}
 	}
 
-	// 物理弹簧走到 to：v0=初速（px/s）。面板不越过展开位；终帧落到位再收尾
-	const springTo = (to : number, v0 : number, done : () => void) => {
+	const slideTo = (open : boolean, velocity ?: number) => {
 		stopAnims()
-		springing = true
-		settleSpring.run(ctx.sheetY, to, v0, (x : number) => {
-			writeY(x < 0 ? 0 : x)
-		}, () => {
-			springing = false
+		if (ctx.stack != null) ctx.stackEntry.leaving.value = !open
+		// 上提部分由独立的形变承载，回弹时不移动面板的底边。
+		targetY = open ? ctx.anchors.offset() : ctx.layout.yClosed()
+		if (open && ctx.lift.value > 0 && targetY === 0) {
+			ctx.phase = 'settle'
+			springing = true
+			spring.run(ctx.lift.value, 0, -(velocity ?? 0) * 1000, (x : number) => {
+				ctx.liftOffset.value = Math.max(0, Math.min(ctx.liftLimit.value * 0.99, x))
+			}, () => {
+				springing = false
+				writeY(0)
+				finishOpen()
+			})
+			return
+		}
+		ctx.liftOffset.value = 0
+		const entering = open && ctx.phase === 'closed'
+		ctx.phase = !open ? 'leave' : entering ? 'enter' : 'settle'
+		const to = targetY
+		const done = open ? finishOpen : finishClose
+		if (Math.abs(ctx.sheetY - to) <= SETTLE_X || (!open && ctx.sheetY > to)) {
 			writeY(to)
+			done()
+			return
+		}
+		if (velocity == null) {
+			if (open) tweenTo(to, entering ? ENTER_MS : REOPEN_MS, enterRest, done)
+			else tweenTo(to, CLOSE_MS, closeRest, done)
+			return
+		}
+		springing = true
+		spring.run(ctx.sheetY, to, velocity * 1000, (y : number) => {
+			// 快甩越过边界时，弹簧继续收敛，面板只在可见位置变化时更新。
+			const next = Math.max(0, Math.min(ctx.layout.yClosed(), y))
+			if (next !== ctx.sheetY) writeY(next)
+		}, () => {
+			// 即使提前到达边界，也要在结束时同步平台落点。
+			springing = false
+			ctx.platform.rest(to)
 			done()
 		})
 	}
 
-	// 面板走到展开位或关闭位。带速度松手走物理弹簧，停顿后松手走缓出补间；
-	// 程序开合（按钮、外部改 visible、点按回到当前目标）走 PANEL 曲线。
-	// enter=非露头模式从关闭位的入场，走入场曲线（行程越短越快，下限 ENTER_MS/4）。已在目标则直接收尾
-	const slideTo = (open : boolean, enter : boolean = false, v : number = 0, handOff : boolean = false) => {
-		stopAnims()
-		if (ctx.stack != null) ctx.stackEntry.leaving.value = !open
-		if (open && ctx.lift.value > 0) {
-			ctx.phase = 'settle'
-			springing = true
-			const finishLift = () => {
-				liftSpring.cancel()
-				ctx.liftOffset.value = 0
-				springing = false
-				writeY(0)
-				finishOpen()
-			}
-			liftSpring.run(ctx.lift.value, 0, -v * 1000, (x : number) => {
-				ctx.liftOffset.value = Math.max(0, Math.min(ctx.liftLimit.value * 0.99, x))
-			}, finishLift)
-			return
-		}
-		ctx.liftOffset.value = 0
-		const to = open ? 0 : ctx.layout.yClosed()
-		const from = ctx.sheetY
-		if (!open) {
-			ctx.phase = 'leave'
-			// 已在关闭位或更靠下（拖出屏外）直接收尾
-			if (from >= to - SETTLE_X) {
-				finishClose()
-				return
-			}
-		} else {
-			ctx.phase = enter ? 'enter' : 'settle'
-			if (Math.abs(from - to) <= SETTLE_X) {
-				writeY(to)
-				finishOpen()
-				return
-			}
-		}
-		const done = () => {
-			if (open) {
-				finishOpen()
-			} else {
-				finishClose()
-			}
-		}
-		if (enter && !ctx.form.value.peek) {
-			const travel = Math.abs(from - to)
-			const full = Math.max(ENTER_MS / 4, ENTER_MS * travel / ctx.panelH.value)
-			const ms = ctx.form.value.enterCap ? Math.min(ENTER_MS, full) : full
-			startFrames((t : number) => {
-				const x = Math.min(1, t / ms)
-				if (x >= 1) {
-					stopAnims()
-					writeY(to)
-					done()
-					return
-				}
-				writeY(to + (from - to) * enterRest(x))
-			})
-			return
-		}
-		if (handOff && Math.abs(v) > SPRING_V) {
-			springTo(to, v * 1000, done)
-			return
-		}
-		startFrames((t : number) => {
-			const x = Math.min(1, t / PANEL_MS)
-			if (x >= 1) {
-				stopAnims()
-				writeY(to)
-				done()
-				return
-			}
-			writeY(to + (from - to) * (handOff ? tweenRest(x) : 1 - ease(x, PANEL_AX, PANEL_AY, PANEL_BX, PANEL_BY)))
-		})
-	}
-
-	// 露头面板进场：整块面板从屏幕外升到关闭位，走入场曲线、时长用全长；期间仍是关闭态
+	// 露头从屏幕外滑到关闭位，期间仍是关闭态。
 	const slideIn = () => {
-		const from = ctx.sheetY
+		stopAnims()
 		const to = ctx.layout.yClosed()
-		if (from <= to) {
+		if (ctx.sheetY <= to) {
 			writeY(to)
-			return
+			flushFit()
+		} else {
+			tweenTo(to, ENTER_MS, enterRest, flushFit)
 		}
-		startFrames((t : number) => {
-			const x = Math.min(1, t / ENTER_MS)
-			if (x >= 1) {
-				stopAnims()
-				writeY(to)
-				return
-			}
-			writeY(to + (from - to) * enterRest(x))
-		})
 	}
 
-	// 关闭位变化后重新对位：静止的直接落到当前目标，运动中的从当前位置重走
+	// 窗口和档位变化后，以新的关闭位或目标展开位为准。
 	const realign = () => {
 		if (ctx.preparingPeek.value) {
 			writeY(ctx.panelH.value)
@@ -320,17 +233,21 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 				slideIn()
 			}
 		} else if (ctx.phase === 'open') {
-			writeY(0)
-		} else if (ctx.phase === 'enter' || ctx.phase === 'settle' || ctx.phase === 'leave') {
-			slideTo(ctx.opened.value)
+			writeY(ctx.anchors.offset())
+			ctx.anchors.settle()
+		} else if (ctx.phase === 'leave') {
+			slideTo(false)
+		} else if (ctx.phase === 'enter' || ctx.phase === 'settle') {
+			if (targetY !== ctx.anchors.offset()) slideTo(true)
+			else writeY(ctx.sheetY)
 		}
 	}
 
-	// 切换目标并通知外部；返回是否有变化
-	const setOpened = (next : boolean) : boolean => {
-		if (next === ctx.opened.value) {
-			return false
-		}
+	// 档位之间沿用当前开合状态，只在跨过收起位时改变可见性。
+	const setOpened = (next : boolean, anchor ?: number) => {
+		ctx.anchors.select(next, anchor)
+		if (next && ctx.phase === 'closed' && ctx.anchors.active) ctx.anchors.reset()
+		if (next === ctx.opened.value) return
 		ctx.visibilityRevision++
 		ctx.opened.value = next
 		pendingCompletion = next ? 'open' : 'close'
@@ -345,7 +262,6 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		} else {
 			ctx.emit('update:visible', false)
 		}
-		return true
 	}
 
 	// 外部开合目标优先，旧手势的 end/cancel 不再提交。
@@ -356,13 +272,14 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		}
 	}
 
-	// 展开到全开；从关闭位展开时按入场处理
-	const open = () => {
-		releaseDrag()
-		// 自动高度量取中：本次打开已受理，等量完再入场
-		if (ctx.opened.value && ctx.phase === 'closed') {
+	// 展开到目标档位，从关闭位展开时按入场处理
+	const open = (anchor ?: number) => {
+		// 手势提交后 v-model 会回写同一目标，保留在途的弹簧和量测。
+		if (ctx.opened.value && ctx.phase !== 'drag') {
+			if (anchor != null && ctx.anchors.select(true, anchor)) slideTo(true)
 			return
 		}
+		releaseDrag()
 		const enter = ctx.phase === 'closed'
 		ctx.preparingPeek.value = false
 		if (enter) {
@@ -371,14 +288,11 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 			ctx.mounted.value = true
 			ctx.shown.value = true
 		}
-		if (ctx.phase === 'open' && ctx.opened.value) {
-			return
-		}
-		setOpened(true)
+		setOpened(true, anchor)
 		if (enter) {
 			const revision = ctx.visibilityRevision
 			if (ctx.autoFit.value) {
-				// 先量内容再入场：面板此时停在关闭位，量定高度后从这里展开
+				// 自然布局完成后，按面板实际行程入场。
 				nextTick(() => {
 					if (revision !== ctx.visibilityRevision) {
 						return
@@ -388,7 +302,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 							return
 						}
 						writeY(ctx.layout.yClosed())
-						slideTo(true, true)
+						slideTo(true)
 					})
 				})
 				return
@@ -398,10 +312,8 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 					ctx.content.fitLayout(true)
 				}
 			})
-			slideTo(true, true)
-			return
 		}
-		slideTo(true, false)
+		slideTo(true)
 	}
 
 	// 收起到关闭位

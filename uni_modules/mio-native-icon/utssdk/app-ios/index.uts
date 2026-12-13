@@ -1,0 +1,4 @@
+/** 预检原生控件所需的字形，避免字体未登记时出现空白选项。 */
+export function canRenderIcons(icons: string[]): boolean {
+	return MioNativeIcon.canRender(icons)
+}

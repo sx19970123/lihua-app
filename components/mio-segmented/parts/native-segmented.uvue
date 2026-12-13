@@ -7,7 +7,7 @@ import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } 
 import { attachSegmented, updateSegmented, detachSegmented } from '@/uni_modules/mio-native-segmented'
 import type { SegItem } from '../types'
 
-const props = defineProps<{ items: SegItem[], selected: number, disabled: boolean, block: boolean }>()
+const props = defineProps<{ items: SegItem[], icons: string[], selected: number, disabled: boolean, block: boolean }>()
 const emit = defineEmits<{
 	(e: 'select', value: string): void
 	(e: 'unavailable'): void
@@ -38,19 +38,29 @@ function selected(value: string) {
 	nextTick(refresh)
 }
 
-/** 将选项和值作为同一份快照交给系统。 */
+/** 只处理当前宿主仍需要的字形，忽略卸载或换图后的迟到回调。 */
+function unavailable(icon: string) {
+	if (mounted && props.icons.includes(icon)) emit('unavailable')
+}
+
+/** 将选项和值作为同一份快照交给系统。图片段使用去掉库名前缀的图标名作为读屏标签。 */
 function refresh() {
 	if (!attached) return
 	const items = props.items
-	updateSegmented(hostId, items.map(item => item.label), items.map(item => item.value),
-		items.map((item, i) => item.disabled ? i : -1).filter(i => i >= 0), props.selected, props.disabled)
+	const labels = items.map(item => item.icon ? item.icon.slice(item.icon.indexOf(':') + 1) : item.label)
+	try {
+		updateSegmented(hostId, labels, props.icons, items.map(item => item.value),
+			items.map((item, i) => item.disabled ? i : -1).filter(i => i >= 0), props.selected, props.disabled)
+	} catch {
+		emit('unavailable')
+	}
 }
 
 /** 等待页面宿主就绪，挂载失败后交回普通分段器。 */
 function mountControl() {
 	if (!mounted) return
 	try {
-		attached = attachSegmented(hostId, selected, measured)
+		attached = attachSegmented(hostId, selected, measured, unavailable)
 	} catch {
 		emit('unavailable')
 		return
@@ -60,7 +70,7 @@ function mountControl() {
 	else emit('unavailable')
 }
 
-watch([() => props.items, () => props.selected, () => props.disabled], refresh)
+watch([() => props.items, () => props.icons, () => props.selected, () => props.disabled], refresh)
 onMounted(() => {
 	mounted = true
 	mountControl()

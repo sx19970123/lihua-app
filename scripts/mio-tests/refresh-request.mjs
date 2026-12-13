@@ -2,9 +2,81 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { effectScope, nextTick, reactive } from 'vue'
-import { mioSource, mount } from './runtime.mjs'
+import { mioSource, mount, preprocess } from './runtime.mjs'
 
 const { createRefreshRequest } = await import(mioSource('components/mio-refresh-scroll/core/refresh-scroll-request.ts'))
+const { createScrollEdges } = await import(mioSource('components/shared/mio/scroll-edges.ts'))
+
+test('Android 滚动容器始终向原生层传有限的 scroll-top，滚动事件不回写位置', async t => {
+    const android = new Set(['APP', 'APP-ANDROID'])
+    const source = preprocess(mioSource('components/mio-refresh-scroll/mio-refresh-scroll.uvue'), android)
+    assert.match(source, /:scroll-top="resolvedScrollTop"/)
+    const { state, props } = await mount(t, 'refresh-scroll', {}, {}, {}, android)
+    assert.equal(state.resolvedScrollTop.value, 0)
+    state.handleScroll({ detail: { scrollTop: 240, scrollHeight: 800 } })
+    assert.equal(state.atTop.value, false)
+    assert.equal(state.resolvedScrollTop.value, 0)
+    for (const value of [120.5, NaN, Infinity, -Infinity, 80, undefined]) {
+        props.scrollTop = value
+        await nextTick()
+        assert.equal(state.resolvedScrollTop.value, Number.isFinite(value) ? value : 0)
+    }
+})
+
+test('视口和正文同轮变高只读一组尺寸，主动重测立即执行，换源和卸载取消排队的读取', async t => {
+    const observers = []
+    const previous = globalThis.UniResizeObserver
+    globalThis.UniResizeObserver = class {
+        constructor(callback) { observers.push(callback) }
+        observe() {}
+        disconnect() {}
+    }
+    t.after(() => {
+        if (previous) globalThis.UniResizeObserver = previous
+        else delete globalThis.UniResizeObserver
+    })
+    const edges = createScrollEdges()
+    const read = t.mock.fn(async () => ({ height: 400 }))
+    edges.scrollElement.value = { getBoundingClientRectAsync: read }
+    edges.contentElement.value = { getBoundingClientRectAsync: read }
+    edges.observeBottom()
+    assert.equal(read.mock.callCount(), 2)
+    await flush()
+    const resize = () => observers.forEach(notify => notify())
+    resize()
+    edges.onScroll({ detail: { scrollTop: 20, scrollHeight: 950 } })
+    await flush()
+    assert.equal(read.mock.callCount(), 4)
+    assert.equal(edges.atBottom.value, false)
+    resize()
+    const pending = edges.measureBottom()
+    assert.equal(read.mock.callCount(), 6)
+    await pending
+    assert.equal(edges.atBottom.value, true)
+    resize()
+    edges.invalidateBottom()
+    await flush()
+    resize()
+    edges.disposeBottom()
+    await flush()
+    assert.equal(read.mock.callCount(), 6)
+})
+
+test('末页切换 hasMore 和分页完成只读一组尺寸，独立修改 hasMore 仍可重测', async t => {
+    const { state, props } = await mount(t, 'refresh-scroll', {
+        hasMore: true, loadMore: async () => { props.hasMore = false }
+    })
+    const read = t.mock.fn(async () => ({ height: 380 }))
+    state.scrollElement.value = { getBoundingClientRectAsync: read }
+    state.contentElement.value = { getBoundingClientRectAsync: read }
+    await state.loadNext()
+    await flush()
+    assert.equal(read.mock.callCount(), 2)
+    assert.equal(state.atBottom.value, true)
+    props.hasMore = true
+    await flush()
+    assert.equal(read.mock.callCount(), 4)
+})
 
 test('滚动组件按回调独立启用刷新、分页，旧用法传 refresh 即可下拉', async t => {
     const action = t.mock.fn(async () => {})

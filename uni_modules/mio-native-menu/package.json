@@ -1,0 +1,9 @@
+{
+	"id": "mio-native-menu",
+	"displayName": "Mio UI 系统菜单",
+	"version": "1.0.0",
+	"description": "为按钮和长按预览提供 iOS 26+ 的 UIKit 菜单",
+	"keywords": ["button", "menu", "UIKit"],
+	"engines": { "HBuilderX": "^5.38" },
+	"uni_modules": { "dependencies": ["mio-native-icon"] }
+}

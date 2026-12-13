@@ -40,9 +40,11 @@ export type SheetGeometry = {
 export type SheetLayoutInput = {
 	stackTop ?: number | null
 	props : SheetProps
+	// 多段抽屉的外层高度取最高档。
+	anchorHeight ?: number
 	// 自动高度：高度按内容自然高度走
 	auto : boolean
-	// 内容自然高度（px，头部实高+默认插槽自然高度）；还没量到为 -1
+	// 自然布局后的面板实高（px），仅用于手势与开合行程，未量时为 -1
 	naturalH : number
 	// 露头的头部高度（px）：关闭位露出高度按它取
 	headH : number
@@ -57,18 +59,12 @@ export type SheetCornerShape = { width : number, top : number, bottom : number }
 export type SheetFormStyle = { left : string, right : string }
 
 export type SheetForm = {
-	// 形态名
-	name : string
 	// 居中：卡片在页面里上下左右居中、尺寸固定不随窗口变
 	centered : boolean
 	// 关闭位常驻：面板与内容在挂载时创建，关闭位露出头部
 	peek : boolean
-	// 支持自动高度
-	autoHeight : boolean
 	// 固定宽度（px）：居中形态为卡片宽度，贴底形态为 0；窗口放不放得下按它判
-	cardWidth : (props : SheetProps) => number
-	// 入场时长不超过全长（行程比面板高时）
-	enterCap : boolean
+	cardWidth : number
 	// 按窗口量测结果定几何
 	layout : (win : SheetWindow, input : SheetLayoutInput) => SheetGeometry
 	// 面板样式里由形态决定的部分：水平定位（左右边距，像素值）。

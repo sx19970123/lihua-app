@@ -14,6 +14,18 @@ import { positiveRadius } from '../form/sheet-form'
 import { applyCorner } from '@/uni_modules/mio-native-corner'
 // #endif
 
+// root-style 可以是对象，也可以是 CSS 字符串。
+const backdropKeys = ['background', 'backgroundColor', 'background-color', 'backgroundImage', 'background-image',
+	'backdropFilter', 'backdrop-filter']
+
+// #ifdef APP-ANDROID
+export function hasSheetBackdrop(props : MioSheetProps) {
+	if (props.rootStyle == null) return false
+	const style = normalizeStyleObject(props.rootStyle)
+	return backdropKeys.some(key => style[key] != null && style[key] !== '')
+}
+// #endif
+
 // 默认关闭按钮和自定义右槽共用裁剪策略。
 export function createSheetControls(props : MioSheetProps, slots : Slots) {
 	const closeButtonGlass : GlassOptions = { enabled: true, interactive: true }
@@ -37,21 +49,41 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 		return overflowClass.value || 'mio-sheet-panel-clip'
 	})
 	const panelVisibilityClass = computed(() => ctx.preparingPeek.value ? ' mio-sheet-panel-preparing' : '')
+	// @mio:standard
+	// #ifdef APP-IOS
+	const glassSurface = computed(() => resolveGlassOptions(props.glass))
+	const useNativeBackdrop = computed(() => ctx.customCorners.value && overflowClass.value !== '')
+	// #endif
+	// @mio:end
 	const panelAppearance = computed(() => {
 		const style = { ...normalizeStyleObject(props.rootStyle) }
 		// App/Web 的逐帧位移直接写入元素，不经过 panelStyle。
 		delete style.transform
-		return style
+		// @mio:standard
+		// #ifdef APP-IOS
+		// 同心圆角卡片把背景放进裁剪层。原生玻璃生效时由系统绘制，不叠加第二层模糊。
+		if (props.rootStyle != null && (glassSurface.value.enabled || useNativeBackdrop.value)) {
+			const backdrop : Record<string, string | number> = {}
+			for (const key of backdropKeys) {
+				if (style[key] == null) continue
+				if (!glassSurface.value.enabled) backdrop[key] = style[key]
+				delete style[key]
+			}
+			return { style, backdrop }
+		}
+		// #endif
+		// @mio:end
+		return { style, backdrop: undefined }
 	})
 	const resolvedPanelStyle = computed(() => ({
-		...panelAppearance.value,
+		...panelAppearance.value.style,
 		...panelStyle.value,
 		...(ctx.preparingPeek.value ? { opacity: 0 } : {})
 	}))
 	// @mio:standard
 	// #ifdef APP-IOS
 	const themeStore = useMioTheme()
-	const glassSurface = computed(() => resolveGlassOptions(props.glass))
+	const nativeBackdropStyle = computed(() => panelAppearance.value.backdrop)
 	const glassPeek = computed(() => ctx.peek.value && glassSurface.value.enabled)
 	const glassBackgroundRadii = computed(() => {
 		const win = ctx.win.value
@@ -59,7 +91,6 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 		const top = ctx.customCorners.value ? positiveRadius(props.radius, MIO_RADIUS) : radii?.top ?? MIO_RADIUS
 		return { top, bottom: radii?.bottom ?? 0 }
 	})
-	const useNativeBackdrop = computed(() => ctx.customCorners.value && overflowClass.value !== '')
 	const nativeBackdropId = panelId + '-native-backdrop'
 	const nativeBackdropEl = ref<UniElement | null>(null)
 
@@ -96,7 +127,7 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 	return {
 		overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls,
 		glassSurface, glassPeek, glassPeekShadowStyle, glassBackgroundStyle,
-		useNativeBackdrop, nativeBackdropId, nativeBackdropEl, glassTint
+		useNativeBackdrop, nativeBackdropId, nativeBackdropEl, nativeBackdropStyle, glassTint
 	}
 	// #endif
 	// #ifndef APP-IOS

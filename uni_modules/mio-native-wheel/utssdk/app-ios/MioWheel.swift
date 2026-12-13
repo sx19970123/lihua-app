@@ -1,9 +1,10 @@
 import UIKit
+import unimoduleMioNativeIcon
 
 /**
  * 系统滚轮：UIPickerView 铺满元素的原生视图，可含多列；行文案、行首图标、行高、字号与文字颜色由调用方下发，
  * 渐隐与选中条处的折射交给系统。系统标题的字号是定值，所以字号靠整轮等比缩放实现：
- * 行高按同一比例换算后交给系统；行首图标取内置图标库的字形画成图片放进系统标题，随标题一起缩放
+ * 行高按同一比例换算后交给系统；行首图标取图标库的字形画成图片放进系统标题，随标题一起缩放
  */
 public class MioWheel: NSObject, UIPickerViewDataSource, UIPickerViewDelegate {
     // 元素 id → 实例
@@ -12,26 +13,13 @@ public class MioWheel: NSObject, UIPickerViewDataSource, UIPickerViewDelegate {
     private static let systemFontSize: CGFloat = 21
     // 行首图标比字号大的量，与按钮、分段器的行内图标一致
     private static let iconEmBonus: CGFloat = 3
-    // 内置图标字库被运行时登记后用的字体名
-    private static let iconFontName = "LihuaUIIconsR3-Regular"
-    // 运行时可能延迟登记字体，首次就绪后保留字库。
-    private static var iconFont: CGFont?
     // 字库没就绪时补找的次数与间隔
     private static let iconFontRetries = 3
     private static let iconFontRetryDelay: TimeInterval = 0.5
-    // 字形图片，键 = 字形 / 字号 / 颜色
-    private static let iconImages: NSCache<NSString, UIImage> = {
-        let cache = NSCache<NSString, UIImage>()
-        cache.countLimit = 128
-        return cache
-    }()
-    // 同一轮内找不到字体时，后续行共用结果，等待下一次重试。
-    private static var nextFontLookup: TimeInterval = 0
-
     let picker = UIPickerView()
     // 各列文案首尾相接
     private var labels: [String] = []
-    // 各行行首图标在内置图标字库中的字形，与 labels 一一对应；空串表示没有图标
+    // 各行行首图标字形，与 labels 一一对应；空串表示没有图标
     private var icons: [String] = []
     private var counts: [Int] = []
     // 禁用行在 labels 中的下标
@@ -56,7 +44,7 @@ public class MioWheel: NSObject, UIPickerViewDataSource, UIPickerViewDelegate {
     private let onChange: (NSNumber, NSNumber) -> Void
 
     /**
-     * 挂滚轮（替换已有）：labels 为各列文案首尾相接，icons 为各行行首图标在内置图标字库中的字形（空串表示没有图标），
+     * 挂滚轮（替换已有）：labels 为各列文案首尾相接，icons 为各行行首图标字形（空串表示没有图标），
      * counts 为各列行数，disabled 为禁用行在 labels 中的下标，selected 为各列当前行下标；
      */
     public static func attachSwift(id: String, host: UIView, labels: [String], icons: [String], counts: Array<NSNumber>, disabled: Array<NSNumber>, selected: Array<NSNumber>, rowHeight: NSNumber, fontSize: NSNumber, colorText: String, colorDisabled: String, onChange: @escaping (NSNumber, NSNumber) -> Void) {
@@ -149,11 +137,8 @@ public class MioWheel: NSObject, UIPickerViewDataSource, UIPickerViewDelegate {
                 return
             }
             wheel.iconRefresh = nil
-            if MioWheel.loadIconFont() != nil {
-                wheel.picker.reloadAllComponents()
-            } else {
-                wheel.scheduleIconRefresh()
-            }
+            // 重新绘制可见行，仍未就绪的行会合并下一次重试。
+            wheel.picker.reloadAllComponents()
         }
         iconRefresh = work
         DispatchQueue.main.asyncAfter(deadline: .now() + MioWheel.iconFontRetryDelay, execute: work)
@@ -244,81 +229,6 @@ public class MioWheel: NSObject, UIPickerViewDataSource, UIPickerViewDelegate {
         )
     }
 
-    /**
-     * 取内置图标字库：运行时已登记这份字体就直接用，否则到 uni-app x 的资源目录里找字体文件——
-     * 发行时在应用包里，运行到基座时在沙盒的文稿目录里。都没有就先当没有，下次取字形再找
-     */
-    private static func loadIconFont() -> CGFont? {
-        if let font = iconFont {
-            return font
-        }
-        let now = ProcessInfo.processInfo.systemUptime
-        guard now >= nextFontLookup else { return nil }
-        nextFontLookup = now + iconFontRetryDelay
-        if let font = UIFont(name: iconFontName, size: systemFontSize) {
-            iconFont = CTFontCopyGraphicsFont(font as CTFont, nil)
-            return iconFont
-        }
-        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-        let roots = [Bundle.main.bundleURL.appendingPathComponent("uni-app-x"), documents?.appendingPathComponent("uni-app-x")].compactMap { $0 }
-        for root in roots {
-            guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else {
-                continue
-            }
-            for case let file as URL in files
-            where file.pathExtension == "ttf" && file.lastPathComponent.hasPrefix("lihua-ui-icons") {
-                if let provider = CGDataProvider(url: file as CFURL), let font = CGFont(provider) {
-                    iconFont = font
-                    return font
-                }
-            }
-        }
-        return nil
-    }
-
-    /**
-     * 把字库里的一个字形画成图片：画布取字形外接框，整块用指定颜色填充。
-     * 画布按缩放前的尺寸出图，整轮缩小后仍然清晰
-     */
-    private static func glyphImage(_ char: UniChar, size: CGFloat, color: UIColor, scale: CGFloat) -> UIImage? {
-        var red: CGFloat = 0
-        var green: CGFloat = 0
-        var blue: CGFloat = 0
-        var alpha: CGFloat = 0
-        _ = color.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-        let key = "\(char)/\(size)/\(red)/\(green)/\(blue)/\(alpha)/\(scale)" as NSString
-        if let image = iconImages.object(forKey: key) {
-            return image
-        }
-        guard let font = loadIconFont() else {
-            return nil
-        }
-        let ctFont = CTFontCreateWithGraphicsFont(font, size, nil, nil)
-        var characters = [char]
-        var glyphs = [CGGlyph(0)]
-        guard CTFontGetGlyphsForCharacters(ctFont, &characters, &glyphs, 1),
-              let path = CTFontCreatePathForGlyph(ctFont, glyphs[0], nil) else {
-            return nil
-        }
-        let box = path.boundingBoxOfPath
-        let height = ceil(box.height)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = scale
-        format.opaque = false
-        let image = UIGraphicsImageRenderer(size: CGSize(width: ceil(box.width), height: height), format: format).image { context in
-            let cg = context.cgContext
-            // 画布原点在左上、y 向下，字形路径是 y 向上：先翻回来再画
-            cg.translateBy(x: 0, y: height)
-            cg.scaleBy(x: 1, y: -1)
-            cg.translateBy(x: -box.minX, y: -box.minY)
-            cg.addPath(path)
-            cg.setFillColor(color.cgColor)
-            cg.fillPath()
-        }
-        iconImages.setObject(image, forKey: key)
-        return image
-    }
-
     // 统一在主线程执行：挂载、更新、摘除按调用顺序生效
     private static func onMain(_ block: @escaping () -> Void) {
         if Thread.isMainThread {
@@ -359,15 +269,9 @@ public class MioWheel: NSObject, UIPickerViewDataSource, UIPickerViewDelegate {
         }
         let color = disabled.contains(flat) ? colorDisabled : colorText
         let text = NSAttributedString(string: labels[flat], attributes: [.foregroundColor: color])
-        guard flat < icons.count, let scalar = icons[flat].unicodeScalars.first, scalar.value > 0, scalar.value <= 0xFFFF else {
-            return text
-        }
-        guard MioWheel.loadIconFont() != nil else {
-            // 这一行该有图标、字库却还没就绪：稍后重取一遍各行标题，把图标补上
+        guard flat < icons.count, !icons[flat].isEmpty else { return text }
+        guard let image = MioNativeIcon.image(icons[flat], size: iconEm, color: color, scale: max(1, picker.traitCollection.displayScale)) else {
             scheduleIconRefresh()
-            return text
-        }
-        guard let image = MioWheel.glyphImage(UniChar(scalar.value), size: iconEm, color: color, scale: picker.traitCollection.displayScale) else {
             return text
         }
         let attachment = NSTextAttachment()

@@ -1,0 +1,4 @@
+/** 其他平台使用组件的跨端图标。 */
+export function canRenderIcons(_icons: string[]): boolean {
+	return false
+}

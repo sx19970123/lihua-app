@@ -27,7 +27,7 @@ export function createSheetVisibility(ctx : SheetContext) {
 	}
 
 	watch([ctx.form, () => ctx.props.mode], ([, mode], [, previousMode]) => {
-		if (!active) return
+		if (!active || (ctx.win.value == null && mode !== 'peek')) return
 		// 隐藏的抽屉不监听宽度。改为 Peek 时先刷新窗口，即使缓存的居中档位未变。
 		if (!ctx.shown.value && mode === 'peek' && previousMode !== mode) ctx.layout.measure()
 		if (ctx.phase === 'closed' && !ctx.opened.value) {
@@ -48,22 +48,27 @@ export function createSheetVisibility(ctx : SheetContext) {
 			}
 		}
 		ctx.layout.refresh()
-		if (ctx.shown.value) ctx.content.fitLayout(true)
+		if (ctx.shown.value && !ctx.preparingPeek.value) ctx.content.fitLayout(true)
 	}, { flush: 'post' })
 
-	// 挂载时先定窗口和起点，再接收外部打开请求。
-	const mount = () => {
-		ctx.layout.measure()
-		active = true
-		if (ctx.peek.value && ctx.props.visible !== true) {
-			preparePeek()
-		} else {
-			ctx.motion.writeY(ctx.layout.yClosed())
-		}
+	// 面板首次实际挂载后才补写位置，避免安卓在节点尚未创建时空重试。
+	watch(ctx.mounted, (mounted) => {
+		if (!active || !mounted) return
 		stopMountRewrite = ctx.platform.rewriteAfterMount(() => {
-			ctx.motion.writeY(ctx.sheetY)
+			if (ctx.shown.value) ctx.motion.writeY(ctx.sheetY)
 		})
-		if (ctx.props.visible === true) ctx.motion.open()
+	}, { flush: 'post' })
+
+	// 普通面板在 open 内量窗。只有收起的 Peek 需要先判断是否应当露头。
+	const mount = () => {
+		active = true
+		if (ctx.props.visible === true || (ctx.anchors.configured && (ctx.props.anchor ?? 0) > 0)) {
+			ctx.motion.open()
+		} else if (ctx.props.mode === 'peek') {
+			ctx.layout.measure()
+			if (ctx.peek.value) preparePeek()
+			else ctx.motion.writeY(ctx.layout.yClosed())
+		}
 	}
 
 	// 终止延后写入和旧量测。

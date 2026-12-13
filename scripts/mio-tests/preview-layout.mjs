@@ -17,8 +17,8 @@ function near(actual, expected) {
 }
 
 // 检查卡片等比缩放、两块均在安全区、菜单从卡片下方展开并保持间距。
-function check(area, anchor, content) {
-    const menu = placePreview(area, anchor, content)
+function check(area, anchor, content, scale = 1.03, reserveSubmenu = false) {
+    const menu = placePreview(area, anchor, content, reserveSubmenu, scale)
     assert.ok(menu)
     const card = menu.preview
     for (const rect of [card, menu]) {
@@ -28,7 +28,7 @@ function check(area, anchor, content) {
         assert.ok(rect.top + rect.height <= area.top + area.height + 1e-6)
     }
     near(card.width / anchor.width, card.height / anchor.height)
-    assert.ok(card.width / anchor.width <= 1.03 + 1e-6)
+    assert.ok(card.width / anchor.width <= scale + 1e-6)
     near(menu.width, Math.min(content.width, area.width))
     assert.equal(menu.scrollable, content.height - menu.height > 0.5)
     near(menu.originX, Math.max(0, Math.min(menu.width, card.left + card.width / 2 - menu.left)))
@@ -139,7 +139,12 @@ test('多种安全区和宽高比下，长按预览与菜单均不越界、不�
             for (const x of [0, 0.5, 0.97]) {
                 for (const y of [0, 0.5, 0.97]) {
                     const anchor = box(area.left + w * x, area.top + h * y, w * ratio, h * ratio)
-                    for (const count of [1, 3, 25]) check(area, anchor, box(0, 0, 208, count * MIO_ROW_HEIGHT))
+                    for (const count of [1, 3, 25]) {
+                        const content = box(0, 0, 208, count * MIO_ROW_HEIGHT)
+                        check(area, anchor, content)
+                        check(area, anchor, content, 1.14)
+                        check(area, anchor, content, 1.14, true)
+                    }
                 }
             }
         }

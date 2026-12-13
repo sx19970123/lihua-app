@@ -1,0 +1,38 @@
+<template>
+	<view class="mio-popover-dim" @click.stop="emit('back')" @touchmove.stop.prevent>
+		<view class="mio-popover-tint" :style="{ opacity }" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { SUBMENU_PANELS } from '../core/submenus'
+	import type { SubmenuLookup } from '../core/submenus'
+
+	const props = defineProps<{
+		/** 正在覆盖当前菜单的子面板。 */
+		panelId: number
+	}>()
+	const emit = defineEmits<{
+		/** 点击露出的父菜单只返回一级。 */
+		(e: 'back'): void
+	}>()
+
+	// 仅色层逐帧变化，触摸区始终存在，也不让根插槽跟着重绘和量测。
+	const lookup = inject<SubmenuLookup>(SUBMENU_PANELS)
+	// 局部遮罩只取全屏遮罩的两成，亮暗主题都轻微压暗父菜单。
+	const opacity = computed(() => (lookup?.(props.panelId)?.opacity.value ?? 0) * 0.2)
+</script>
+
+<style lang="scss" scoped>
+	.mio-popover-dim {
+		position: absolute;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
+	}
+	.mio-popover-tint {
+		flex: 1;
+		background-color: var(--mio-mask);
+	}
+</style>

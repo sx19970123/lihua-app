@@ -73,6 +73,8 @@
 			title: '操作',
 			items: [
 				{ name: 'mio-button', label: '按钮', icon: 'check', url: '/pages/component/button' },
+				{ name: 'mio-button-menu', label: '按钮菜单', icon: 'chevron-down', url: '/pages/component/button-menu' },
+				{ name: 'mio-context-menu', label: '长按菜单', icon: 'eye', url: '/pages/component/context-menu' },
 				{ name: 'mio-menu', label: '菜单', icon: 'list', url: '/pages/component/mio-menu' },
 				{ name: 'mio-tabs', label: '标签页', icon: 'list', url: '/pages/component/tabs' },
 				{ name: 'mio-swiper', label: '轮播翻页', icon: 'image', url: '/pages/component/swiper' },

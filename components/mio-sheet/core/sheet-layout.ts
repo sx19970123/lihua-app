@@ -1,12 +1,8 @@
 // 几何编排：量窗口、问当前形态要几何、跟踪内容自然高度；不含任何形态细节
-import type { Ref } from 'vue'
 import type { SheetContext } from '../sheet-context'
 import { createSheetWindow } from './sheet-window'
-import type { SheetWindow } from './sheet-window'
 
 export type SheetLayout = {
-	// 最近一次量到的窗口；还没量过为 null
-	win : Ref<SheetWindow | null>
 	// 量窗口并定几何；每次打开前调用
 	measure : () => void
 	// 窗口变了才重量；返回是否重量。includeHeight=true 时只变窗口高也算（手机上不传：软键盘弹收也会改窗口高）
@@ -15,7 +11,7 @@ export type SheetLayout = {
 	refresh : () => void
 	// 关闭位的面板位移；全开的位移恒为 0
 	yClosed : () => number
-	// 内容自然高度（px，含底部安全区）：自动高度按它定高度；-1=还没量到
+	// 同步已排版的面板实高（px），不会写回 CSS 高度
 	setNatural : (h : number) => void
 }
 
@@ -31,14 +27,16 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 		if (w == null) {
 			return false
 		}
+		const anchorsChanged = ctx.anchors.layout(w.areaH)
 		const g = ctx.form.value.layout(w, {
+			anchorHeight : ctx.anchors.height,
 			props : ctx.props,
 			auto : ctx.autoFit.value,
 			naturalH,
 			stackTop : ctx.stackTop.value,
 			headH : ctx.headH
 		})
-		const changed = g.top != ctx.panelTop.value || g.height != ctx.panelH.value || g.closedH != ctx.closedH
+		const changed = anchorsChanged || g.top != ctx.panelTop.value || g.height != ctx.panelH.value || g.closedH != ctx.closedH
 		ctx.panelTop.value = g.top
 		ctx.panelH.value = g.height
 		ctx.closedH = g.closedH
@@ -47,8 +45,9 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 	}
 
 	const measure = () => {
+		// 露头面板已在屏幕上，保留它的实际行程，避免重新量窗时把露头推到屏幕外。
+		if (!ctx.shown.value) naturalH = -1
 		win.value = reader.read()
-		reader.accept()
 		apply()
 	}
 
@@ -61,7 +60,6 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 			}
 		}
 		win.value = w
-		reader.accept()
 		apply()
 		return true
 	}
@@ -73,7 +71,6 @@ export const createSheetLayout = (ctx : SheetContext) : SheetLayout => {
 	}
 
 	return {
-		win,
 		measure,
 		syncToWindow,
 		refresh,

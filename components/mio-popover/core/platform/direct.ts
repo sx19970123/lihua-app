@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { groupTransform, panelTransform } from '../popover-platform'
+import { previewDragTransform, panelTransform } from '../popover-platform'
 import type { MotionTarget, PopoverPlatform } from '../popover-platform'
 
 /** iOS、鸿蒙与 Web 只改动独立动画层，页面更新不会覆盖当前缩放。 */
@@ -12,7 +12,7 @@ export function createPlatform(target: MotionTarget): PopoverPlatform {
 		previewStyle: empty,
 		dragStyle: empty,
 		shift(x, y) {
-			target.dragEl.value?.style.setProperty('transform', groupTransform(x, y))
+			target.dragEl.value?.style.setProperty('transform', previewDragTransform(x, y))
 		},
 		write(value, transform) {
 			const frame = target.frame.value
