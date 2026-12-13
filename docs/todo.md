@@ -66,7 +66,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] 空状态 — 拟名 `mio-empty`，sard `empty`
 - [ ] 进度条 — 拟名 `mio-progress`，sard `progress-bar`（条形）、`progress-circle`（环形）
 - [ ] 时间轴 — 拟名 `mio-timeline`，sard `timeline`、`timeline-item`
-- [ ] 气泡 — 拟名 `mio-popover`，sard `popover`、`popover-reference`
+- [x] [基础弹出层](../pages/component/popover.uvue) — `mio-popover` 支持点击触发、自动定位、透明遮罩和长内容滚动，iOS 26+ 可启用带按压回弹的液态玻璃。
+- [x] [基础纵向菜单](../pages/component/mio-menu.uvue) — `mio-menu` 支持点按、滑选和跨项轻震，弹出层超高时优先滚动。
+- [x] [长按预览](../pages/component/popover-trigger.uvue) — 多个 `mio-popover-trigger` 通过 `usePopover` 共用一个弹出层，副本、菜单与遮罩联动。
 - [ ] 步骤条 — 名字待定，sard `steps`、`step`。`mio-steps` 已被指引流程的横向步进容器占用
 - [ ] 表格 — 拟名 `mio-table`，sard `table`、`table-row`、`table-cell`、`table-fixation`
 - [ ] 分页 — 拟名 `mio-pagination`，sard `pagination`
@@ -99,6 +101,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ## 公共组件的样式入口
 
 有可见外壳的公共组件默认提供 `root-class` 和 `root-style`，并说明各模式下作用的节点。纯逻辑、纯文本和私有组件按需提供。局部内容通过插槽和专用属性定制，外部间距由布局容器管理。
+
+- [x] `mio-popover` 的根样式作用于普通或玻璃面板外壳，预览副本由业务插槽渲染。`mio-popover-trigger` 的根样式作用于保留占位的外层，内部内容单独缩放。
+- [x] `mio-menu` 的根样式作用于菜单外壳，行高亮共用列表按压底色。
 
 ### 每批实施要求
 

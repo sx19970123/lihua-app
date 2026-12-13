@@ -12,6 +12,8 @@ import type { MaskPlatform } from './core/mask-platform'
 
 export type MaskProps = {
 	visible?: boolean
+	transparent?: boolean
+	contained?: boolean
 	duration?: number
 	coverTabBar?: boolean
 }
@@ -30,7 +32,7 @@ export type MaskContext = {
 	nativeReady : boolean
 	// @mio:end
 	// ---- 响应式状态 ----
-	// 进度大于 0 才创建页面内层，归零即销毁（不显示时不占元素、不拦触摸）
+	// 进入动画可在零进度预挂载，结束后销毁并释放触摸
 	shown : Ref<boolean>
 	// 页面内层的元素引用
 	rootEl : Ref<UniElement | null>
@@ -58,7 +60,7 @@ export const createMaskContext = (props : MaskProps, emit : MaskEmit, page : Uni
 		page,
 		nativeReady: supportsMaskStrips(),
 		// @mio:end
-		// 进度大于 0 才创建页面内层，归零即销毁（不显示时不占元素、不拦触摸）
+		// 进入动画可在零进度预挂载，结束后销毁并释放触摸
 		shown : ref<boolean>(props.visible === true),
 		rootEl : ref<UniElement | null>(null),
 		// 当前进度（0~1）与原生层挂载态：非响应式，逐帧只经写层下发

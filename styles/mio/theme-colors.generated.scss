@@ -12,6 +12,8 @@ page {
 	--mio-fourth-color: #b5b9bd;
 	--mio-emphasis-color: #000000;
 	--mio-emphasis-bg: #ffffff;
+	--mio-floating-bg: #ffffff;
+	--mio-shadow-float: 0 0 16px rgba(0, 0, 0, 0.16);
 	--mio-border-color: #e2e3e4;
 	--mio-row-divider-color: rgba(0, 0, 0, 0.07);
 	--mio-active-bg: #ecedee;
@@ -42,6 +44,8 @@ page {
 		--mio-fourth-color: #737679;
 		--mio-emphasis-color: #ffffff;
 		--mio-emphasis-bg: #232424;
+		--mio-floating-bg: #2c2d2d;
+		--mio-shadow-float: 0 0 16px rgba(0, 0, 0, 0.5);
 		--mio-border-color: #4d4e4f;
 		--mio-row-divider-color: rgba(255, 255, 255, 0.09);
 		--mio-active-bg: #4f5050;

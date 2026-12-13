@@ -1,0 +1,103 @@
+var touch = require('./drag-guard.wxs')
+
+// 微信端将触摸事件绑在 scroll-view 的直接子节点，滚动区外层可能收不到 touchmove。
+var EDGE = 1
+
+// 用内容层与视口的位置差读取实际滚动位置，校验异步的滚动标记。
+function scrollBounds(event, owner, data) {
+    var content = event.instance
+    if (!data.viewport || typeof owner.selectComponent !== 'function') return null
+    if (!content || typeof content.getBoundingClientRect !== 'function') return null
+    var box = owner.selectComponent(data.viewport)
+    if (!box || typeof box.getBoundingClientRect !== 'function') return null
+    var outer = box.getBoundingClientRect()
+    var inner = content.getBoundingClientRect()
+    if (!outer || !inner || !(outer.height > 0) || !(inner.height > 0)) return null
+    if (typeof outer.top !== 'number' || typeof inner.top !== 'number') return null
+    var max = Math.max(0, inner.height - outer.height)
+    return { pos: Math.max(0, Math.min(max, outer.top - inner.top)), max: max }
+}
+
+// 仅在按下时确认已到顶且未启用刷新，才允许本次下拉带动抽屉。
+function scrollStart(event, owner) {
+    if (event.touches.length > 1) return
+    var state = owner.getState()
+    state.mioScroll = null
+    var data = event.currentTarget.dataset
+    var point = event.changedTouches[0] || event.touches[0]
+    if (!data.active || !point) return
+    var bounds = scrollBounds(event, owner, data)
+    var top = bounds ? bounds.pos <= EDGE : data.top
+    state.mioScroll = {
+        id: point.identifier,
+        x: point.clientX,
+        y: point.clientY,
+        lastY: point.clientY,
+        bounds: bounds,
+        refresh: top && data.refresh,
+        pull: bounds !== null && top && data.axis === 'down' && !data.refresh,
+        vertical: false,
+        claimed: false
+    }
+}
+
+// 抽屉接管后阻止列表滚动。列表到底继续上推时只拦截越界，避免带动背景页面。
+function scrollMove(event, owner) {
+    var state = owner.getState()
+    var drag = state.mioScroll
+    if (!drag) return
+    var data = event.currentTarget.dataset
+    if (!data.active) {
+        state.mioScroll = null
+        return
+    }
+    var point = touch.findPoint(event.changedTouches.length ? event.changedTouches : event.touches, drag.id)
+    if (!point) return
+    var dy = point.clientY - drag.y
+    if (!drag.vertical) {
+        var dx = Math.abs(point.clientX - drag.x)
+        if (Math.max(dx, Math.abs(dy)) <= data.slop) return
+        // 横滑或从顶部下拉刷新，整轮留给原组件。
+        if (dx >= Math.abs(dy) || (dy > 0 && drag.refresh)) {
+            state.mioScroll = null
+            return
+        }
+        drag.vertical = true
+        if (dy < 0) drag.pull = false
+    }
+    var delta = point.clientY - drag.lastY
+    drag.lastY = point.clientY
+    // 只认按下时就在顶部的下拉。接管后反向拖动仍由面板处理，直到首指松开。
+    if (!drag.claimed && drag.pull) {
+        if (data.axis !== 'down' || data.refresh || delta < 0) drag.pull = false
+        else if (dy >= data.lock && dy > Math.abs(point.clientX - drag.x)) drag.claimed = true
+    }
+    if (drag.claimed) {
+        owner.callMethod('onSheetDrag', { id: drag.id, y: point.clientY, time: event.timeStamp })
+        return false
+    }
+    if (delta === 0) return
+    // 中段按手指位移估算，接近对应边界才重测。只挡向外的一帧，反向立刻恢复滚动。
+    var bounds = drag.bounds
+    var down = delta > 0
+    var edge = down ? data.top : data.bottom
+    if (!bounds) {
+        if (edge) return false
+        return
+    }
+    if (edge || (down ? bounds.pos <= EDGE : bounds.pos >= bounds.max - EDGE)) {
+        bounds = scrollBounds(event, owner, data) || bounds
+        drag.bounds = bounds
+        if (down ? bounds.pos <= EDGE : bounds.pos >= bounds.max - EDGE) return false
+    }
+    bounds.pos = Math.max(0, Math.min(bounds.max, bounds.pos - delta))
+}
+
+// 首指松开或被系统取消时结束本轮交接。
+function scrollFinish(event, owner) {
+    var state = owner.getState()
+    var drag = state.mioScroll
+    if (drag && touch.released(event, drag.id)) state.mioScroll = null
+}
+
+module.exports = { start: scrollStart, move: scrollMove, finish: scrollFinish }

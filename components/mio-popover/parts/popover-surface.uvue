@@ -1,0 +1,76 @@
+<template>
+	<!-- @mio:standard -->
+	<!-- #ifdef APP-IOS -->
+	<!-- 默认使用系统原色。仅显式着色时给原生视图传入颜色。 -->
+	<glass-effect-view v-if="glassEnabled && tintColor == null" class="mio-popover-surface mio-popover-glass"
+		:class="props.rootClass" :style="props.surfaceStyle" glass-style="regular" :interactive="true">
+		<view class="mio-popover-surface mio-popover-clip" :style="clipStyle"><slot /></view>
+	</glass-effect-view>
+	<glass-effect-view v-else-if="glassEnabled" class="mio-popover-surface mio-popover-glass"
+		:class="props.rootClass" :style="props.surfaceStyle" glass-style="regular" :interactive="true" :tint-color="tintColor">
+		<view class="mio-popover-surface mio-popover-clip" :style="clipStyle"><slot /></view>
+	</glass-effect-view>
+	<view v-else class="mio-popover-surface mio-popover-plain" :class="props.rootClass" :style="props.surfaceStyle"><slot /></view>
+	<!-- #endif -->
+	<!-- #ifndef APP-IOS -->
+	<!-- @mio:end -->
+	<view class="mio-popover-surface mio-popover-plain" :class="props.rootClass" :style="props.surfaceStyle"><slot /></view>
+	<!-- @mio:standard -->
+	<!-- #endif -->
+	<!-- @mio:end -->
+</template>
+
+<script setup lang="ts">
+	// @mio:standard
+	import type { MioPopoverProps } from '../types'
+	// #ifdef APP-IOS
+	import { resolveGlassOptions } from '@/utils/mio/components/glass'
+	// #endif
+	// @mio:end
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = defineProps<{
+		// @mio:standard
+		glass?: MioPopoverProps['glass']
+		// @mio:end
+		rootClass?: string
+		surfaceStyle: Record<string, string | number>
+	}>()
+
+	// @mio:standard
+	// #ifdef APP-IOS
+	// 面板随浮层挂载。一次开合期间固定材质，避免替换正在滑动或量测的内容节点。
+	const { enabled: glassEnabled, tintColor } = resolveGlassOptions(props.glass)
+	// 外层保留回弹空间，只有滚动内容随面板圆角裁剪。
+	const clipStyle = computed(() => {
+		const radius = props.surfaceStyle.borderRadius ?? props.surfaceStyle['border-radius']
+		return radius == null ? {} : { borderRadius: radius }
+	})
+	// #endif
+	// @mio:end
+</script>
+
+<style lang="scss" scoped>
+	.mio-popover-surface {
+		flex: 1;
+		min-height: 0;
+		border-radius: var(--mio-radius);
+	}
+	.mio-popover-plain {
+		overflow: hidden;
+		background-color: var(--mio-floating-bg);
+		/* #ifndef APP-ANDROID */
+		box-shadow: var(--mio-shadow-float);
+		/* #endif */
+	}
+	/* @mio:standard */
+	/* #ifdef APP-IOS */
+	.mio-popover-glass {
+		overflow: visible;
+	}
+	.mio-popover-clip {
+		overflow: hidden;
+	}
+	/* #endif */
+	/* @mio:end */
+</style>

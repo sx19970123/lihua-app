@@ -52,6 +52,14 @@ export const setMaskRegionAlphas : SetMaskRegionAlphas = function (topAlpha : nu
 	MaskOverlay.setAlphaSwift(topAlpha = topAlpha, windowAlpha = windowAlpha)
 }
 
+// 页面节点未挂到原生视图时，调用方仍可使用普通样式写入。
+export function setMaskFrame(element : UniElement, opacity : number, topAlpha : number, windowAlpha : number) : boolean {
+	const content = element.getIOSView()
+	if (content == null) return false
+	MaskOverlay.setFrameSwift(content = content!, opacity = opacity, topAlpha = topAlpha, windowAlpha = windowAlpha)
+	return true
+}
+
 export const hideMask : HideMask = function () : void {
 	maskGeneration++
 	MaskOverlay.hideSwift()

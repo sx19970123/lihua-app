@@ -17,6 +17,43 @@
 
 例如，本仓库从 `@/components/mio-sheet/types` 导入 `MioSheetExpose`，从 `@/utils/mio/theme` 导入 `useMioTheme`。全局样式引用 `@/styles/mio/tokens.scss` 和 `@/styles/mio/typography.scss`。构建后，外部工程使用下节的模块路径。
 
+### 长按预览（仓库开发版）
+
+[长按预览示例](../pages/component/popover-trigger.uvue) 在页面里创建一次控制器。循环里只放触发器，循环外放一个弹出层。预览和列表复用[同一个卡片组件](../pages/component/demo-series-card.uvue)，保持尺寸和内容一致。
+
+```ts
+import { usePopover } from '@/components/mio-popover/popover'
+
+const popover = usePopover<Series>()
+```
+
+```vue
+<mio-popover-trigger v-for="item in series" :key="item.id"
+    :popover="popover" :value="item" @click="watchNext">
+    <series-card :item="item" />
+</mio-popover-trigger>
+
+<mio-popover :controller="popover">
+    <template #preview="{ value }">
+        <series-card :item="value" />
+    </template>
+    <template #default="{ value, close }">
+        <view style="width: 192px">
+            <mio-menu :options="menuOptions(value)" @select="selectAction(value, $event, close)" />
+        </view>
+    </template>
+</mio-popover>
+```
+
+- 轻点事件绑定在触发器上，回调收到当前条目。设置 `disabled` 只停用长按。开始滚动、多指触摸或系统取消会中断尚未完成的长按。
+- 安卓会在按压后半段提前渲染预览和菜单，按满 400 毫秒才显示遮罩并触发轻震。提前松手时插槽可能已经挂载过，业务操作请放在点击或选中回调里。
+- 长按菜单始终位于预览卡片下方，横屏也一样。下方空间不足时卡片会向上让位，必要时等比缩小预览，过长的菜单可以滚动。
+- 长按后直接朝菜单滑动，预览和菜单保持原位。朝其他方向拖动时，整组小幅跟随，越往外拖阻力越大。松手后整组回弹，也可以再次按住预览拖动。
+- 滑入短菜单时，整组回到原位，手指可以滑动选项。滑出菜单后，整组从出界处开始向任意方向跟手，直到再次滑入。松手只确认指下的可用项，在菜单外或禁用项上松手会保留预览。需要滚动的菜单先松手，再滚动或点选。
+- 菜单操作完成时调用插槽的 `close()` 或页面里的 `popover.close()`。点预览、点遮罩或返回也会收起。
+- 使用稳定的列表键。修改当前对象的字段可以同步刷新预览。更换条目对象、移除触发器或隐藏页面会结束当前预览。
+- [普通点击弹出](../pages/component/popover.uvue) 继续用 `#anchor`，无需控制器或预览插槽。标准版可在面板上加 `:glass="{ enabled: true }"`，菜单本身保持透明。
+
 ## 在新项目里使用
 
 1. 已拿到发布包时，直接使用其中的 `uni_modules/`。从源码生成发布包时，在仓库根目录使用 Node.js 22.18 或更高版本运行 `npm run mio:build`。
@@ -155,7 +192,24 @@ const time = ref('0930')
 
 脚本 API 仍需手动导入。使用 `Modal.show()` 时，本仓库从 `@/components/mio-modal/modal` 导入 `Modal`，外部工程从 `@/uni_modules/mio-ui/components/mio-modal/modal` 导入。两种情况下，都要从对应目录的 `modal-host.uvue` 导入 `ModalHost`，在调用页面挂载一次。图标注册仍由 `mio-icon/index.ts` 提供，保留原字体文件与已有的 `lihua:图标名` 引用。框架平台名、内置 `app-parameter` 等参数不可做全局文本替换。
 
-### 两处新增的基础能力
+### 纵向滚动与抽屉
+
+`mio-refresh-scroll` 默认提供普通纵向滚动。按需传入 `refresh` 开启下拉刷新，或传入 `load-more` 和 `has-more` 开启分页。`refresh` 和 `load-more` 都接收返回 `Promise<void>` 的请求函数。可用 `:refresher-enabled="false"` 暂停已配置的刷新。
+
+```vue
+<mio-sheet v-model:visible="visible" title="消息">
+  <mio-refresh-scroll :bounces="false" safe-area-bottom>
+    <mio-list-item v-for="item in messages" :key="item.id" :title="item.title" />
+  </mio-refresh-scroll>
+</mio-sheet>
+```
+
+- 抽屉内自动识别滚动位置。列表在顶部起手下拉可收起，开启刷新时优先刷新，仍可拖动标题栏收起。
+- 微信小程序滚到顶部后，松手再下拉才能收起。正文到底后继续上推时不带动抽屉。App 和 Web 在最后一页到底后可上提回弹。
+- 普通页面按原有方式给滚动容器留出高度。支持 `scroll-top`、`scroll-into-view`、`scroll-with-animation`、`show-scrollbar`、`upper-threshold` 和 `lower-threshold`。可监听 `scroll`、`scrolltoupper` 和 `scrolltolower`。判断是否真正到底请用 `bottom-change`。
+- 原生 `scroll-view` 可继续使用 `useSheetScroll()` 手动传入 `body-at-top` 和 `body-at-bottom`，并通过默认插槽的 `lift` 补齐底部留白。微信端的内部手势拦截由 `mio-refresh-scroll` 提供。
+
+### 数据与布局更新
 
 - 切换账号、筛选条件或列表来源时，给 `mio-refresh-scroll` 传更新后的 `:source-key="listKey"`。组件会清理上一轮的刷新、分页和量测。业务请求若会直接修改外部数组，也要由业务侧校验数据源。更换内联函数本身不会重置列表。
 - `mio-steps` 按实际容器宽度定位。无法自动观察尺寸变化时，通过组件引用调用 `refresh()` 重测。

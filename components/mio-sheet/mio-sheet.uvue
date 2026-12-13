@@ -5,9 +5,10 @@
 			@click="onMaskClick" />
 		<!-- 面板元素引用：小程序模板不带 ref，位移走 :style 载体；App 用模板 ref，Web 按 id 取 -->
 		<!-- #ifdef MP-WEIXIN -->
-		<!-- 小程序：面板根监听拖动，保留内部 scroll-view 的默认滚动手势。 -->
+		<!-- 静态正文的移动在冒泡末端拦截，滚动正文按方向处理。 -->
 		<view :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
-			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+			@touchstart="onTouchStart" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
+			:data-active="!bodyScrollable" @touchmove="dragGuard.blockActive">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
 		<!-- #ifdef APP-ANDROID -->
@@ -39,7 +40,12 @@
 			<!-- #endif -->
 			<!-- @mio:end -->
 			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下 -->
+			<!-- #ifdef MP-WEIXIN -->
+			<view v-if="mounted" class="mio-sheet-body" :class="overflowClass" @touchmove="!bodyScrollable && onTouchMove($event)">
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
 			<view v-if="mounted" class="mio-sheet-body" :class="overflowClass">
+			<!-- #endif -->
 				<!-- 头部（整条是拖动热区）：按 head 显示把手或标题栏；标题栏左右槽等宽。
 					触摸移动就地处理，不冒泡、不带动页面滚动（小程序端靠修饰符编译成 catch） -->
 				<view v-if="showHandle || showHeader" class="mio-sheet-header" :class="overflowClass" :style="headerStyle" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
@@ -73,15 +79,30 @@
 						</view>
 					</view>
 				</view>
+				<!-- #ifdef MP-WEIXIN -->
+				<view v-else class="mio-sheet-header mio-sheet-header-spacer" @touchmove.stop.prevent="onTouchMove" />
+				<!-- #endif -->
+				<!-- #ifndef MP-WEIXIN -->
 				<view v-else class="mio-sheet-header mio-sheet-header-spacer" />
+				<!-- #endif -->
 				<!-- 内容区：铺满头部下方 -->
 				<!-- #ifdef APP-IOS -->
 				<view class="mio-sheet-main" :style="mainStyle" @touchmove.capture="onBodyTouchMoveCapture">
 				<!-- #endif -->
-				<!-- #ifndef APP-IOS -->
+				<!-- #ifdef MP-WEIXIN -->
+				<!-- 已接入内部守卫的列表自行转交拖动，其他插槽保留外层捕获。 -->
+				<view class="mio-sheet-main" :style="mainStyle" @touchmove.capture="outerGuard && onTouchMove($event)">
+					<view class="mio-sheet-content" :class="autoFit ? 'mio-sheet-content-natural' : 'mio-sheet-content-fill'"
+						:data-axis="bodyGuardAxis" :data-top="bodyAtTop" :data-slop="DRAG_SLOP" :data-lock="LOCK"
+						@touchstart="dragGuard.start" @touchmove.capture="dragGuard.move"
+						@touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
+				<!-- #endif -->
+				<!-- #ifndef APP-IOS || MP-WEIXIN -->
 				<view class="mio-sheet-main" :style="mainStyle">
 				<!-- #endif -->
+					<!-- #ifndef MP-WEIXIN -->
 					<view class="mio-sheet-content" :class="autoFit ? 'mio-sheet-content-natural' : 'mio-sheet-content-fill'">
+					<!-- #endif -->
 						<slot :lift="contentLift" />
 						<view v-if="autoFit" class="mio-sheet-bottom-safe" />
 					</view>
@@ -105,6 +126,10 @@
 	import { watchSheetWindow } from './core/sheet-window-sync'
 	import { createSheetVisibility } from './core/sheet-visibility'
 	import type { MioSheetProps, MioSheetEmit, MioSheetExpose } from './types'
+	// #ifdef MP-WEIXIN
+	import { DRAG_SLOP } from '@/utils/mio/components/touch'
+	import { LOCK } from './core/sheet-gesture'
+	// #endif
 
 	// 第 3 级适配。微信使用响应式位移，App 和 Web 直接写入元素。
 	defineOptions({ externalClasses: ['root-class'] })
@@ -113,6 +138,8 @@
 		draggable : true,
 		closeOnContentDrag : true,
 		bodyScrollable : true,
+		bodyAtTop : null,
+		bodyAtBottom : null,
 		liftEnabled : true,
 		overlay : true,
 		// @mio:standard
@@ -123,7 +150,7 @@
 
 	// 头部三槽作用域给 close；自定义标题内容超长时的省略由调用方处理
 	defineSlots<{
-		// 内容区由调用方提供滚动容器。手机上提拉伸时，可用 lift（px）补列表末尾留白。居中卡片整体上移时 lift 为 0。
+		// mio-refresh-scroll 自动处理上提留白。手动接入滚动区时，可在末尾补 lift（px），居中卡片的 lift 为 0。
 		default(props : { lift : number }) : any
 		// 标题栏左侧，可调用 close() 收起面板。
 		left(props : { close : () => void }) : any
@@ -199,10 +226,13 @@
 	const { panelEl } = ctx.platform
 	const { sideStyle } = ctx.content
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart } = ctx.gesture
+	// #ifdef MP-WEIXIN
+	const { outerGuard, bodyGuardAxis } = ctx.gesture.scroll
+	// #endif
 	// #ifdef APP-IOS
 	// 已接管时继续接收反向拖动；未接管时给已到底的正文一次接管机会。
 	const onBodyTouchMoveCapture = (event : UniTouchEvent) => {
-		if (ctx.mode !== 'sheet' && props.bodyAtBottom !== true) {
+		if (ctx.mode !== 'sheet' && !ctx.gesture.scroll.atBottom.value) {
 			return
 		}
 		onTouchMove(event)
@@ -286,6 +316,10 @@
 
 	defineExpose<MioSheetExpose>({ close, fit: ctx.content.fit, fitBy: ctx.content.fitBy })
 </script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<!-- #endif -->
 
 <style lang="scss">
 	@import '@/styles/mio/overflow-visible.scss';

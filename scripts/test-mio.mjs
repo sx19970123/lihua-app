@@ -5,9 +5,16 @@ import { setImmediate as flush } from 'node:timers/promises'
 import { effectScope, nextTick, reactive, ref } from 'vue'
 import { mioSource, mount } from './mio-tests/runtime.mjs'
 import './mio-tests/sheet.mjs'
+import './mio-tests/refresh-request.mjs'
+import './mio-tests/drag-guard.mjs'
 import './mio-tests/calendar.mjs'
 import './mio-tests/time-picker.mjs'
 import './mio-tests/datetime-picker.mjs'
+import './mio-tests/popover.mjs'
+import './mio-tests/preview-layout.mjs'
+import './mio-tests/popover-trigger.mjs'
+import './mio-tests/menu.mjs'
+import './mio-tests/mask.mjs'
 
 const { resolveColors, resolveSeed } = await import(mioSource('utils/mio/components/color.ts'))
 const { resolveGlassOptions } = await import(mioSource('utils/mio/components/glass.ts'))
@@ -263,6 +270,7 @@ test('弹窗首次渲染前取消也能结算并打开下一条，卸载释放�
         getCurrentInstance: () => ({ proxy: { $page: page } })
     })
     const first = Modal.show({ title: 'A' })
+    globalThis.getCurrentPages = () => [{ $page: page }]
     Modal.hide()
     const second = Modal.show({ title: 'B' })
     const third = Modal.show({ title: 'C' })

@@ -1,0 +1,127 @@
+<template>
+	<view class="mio-menu" :class="props.rootClass" :style="rootStyle">
+		<view ref="list" class="mio-menu-list" :class="{ 'mio-menu-slide': !scrollable }"
+			@touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+			<view v-for="(option, index) in props.options" :key="option.key" class="mio-menu-row"
+				:class="{ 'mio-menu-active': activeIndex === index, 'mio-menu-disabled': option.disabled }"
+				@touchstart="onTouchStart($event, index)" @mousedown="onMouseDown($event, index)">
+				<mio-list-item :icon="option.icon" :divider="false" :hover="interactive && scrollable && !option.disabled"
+					@click="onClick(index)">
+					<template #title>
+						<text class="mio-menu-label mio-t-lg mio-c-emphasis">{{ option.label }}</text>
+					</template>
+					<template #value>
+						<mio-icon v-if="option.checked" name="check" class="mio-menu-check" />
+					</template>
+				</mio-list-item>
+				<view v-if="option.divider && index + 1 < props.options.length" class="mio-menu-divider">
+					<mio-divider no-margin />
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第三级：触摸共用一套命中逻辑，Web 额外接收鼠标拖选。
+	import type { BindPopoverSlide } from '@/components/shared/mio/popover-menu'
+	import { POPOVER_SLIDE_KEY, usePopoverInteractive, usePopoverScrollable } from '@/components/shared/mio/popover-menu'
+	// #ifdef MP-WEIXIN
+	import { POPOVER_REFRESH_KEY } from '@/components/shared/mio/popover-menu'
+	// #endif
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { createMenuGesture } from './core/menu-gesture'
+	import type { MioMenuOption, MioMenuProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = defineProps<MioMenuProps>()
+	const emit = defineEmits<{
+		/** 点击或滑选确认时传出当前选项。 */
+		(e: 'select', option: MioMenuOption): void
+	}>()
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	// 行高固定。相同内容的内联样式即使重新创建，也沿用本次量测。
+	type MenuLayout = { count: number, rootClass?: string, style: Record<string, string | number> }
+	const menuLayout = computed<MenuLayout>(previous => {
+		const count = props.options.length
+		const rootClass = props.rootClass
+		const style = rootStyle.value
+		if (previous != null && previous.count === count && previous.rootClass === rootClass) {
+			if (previous.style === style) return previous
+			const keys = Object.keys(style)
+			if (keys.length === Object.keys(previous.style).length && keys.every(key => style[key] === previous.style[key])) return previous
+		}
+		return { count, rootClass, style }
+	})
+	const list = ref<UniElement | null>(null)
+	const scrollable = usePopoverScrollable()
+	const interactive = usePopoverInteractive()
+	const gesture = createMenuGesture(props, list, scrollable, interactive, option => emit('select', option))
+	const { activeIndex, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
+
+	// 独立菜单和普通按钮弹层不接管卡片手势。
+	const bindSlide = inject<BindPopoverSlide | null>(POPOVER_SLIDE_KEY, null)
+	const detachSlide = bindSlide?.({
+		element: () => list.value,
+		begin: gesture.beginSlide,
+		layout: menuLayout
+	})
+	if (detachSlide != null) onBeforeUnmount(detachSlide)
+
+	// 弹层退场时立即释放触点，取消尚未返回的量测。
+	watch(interactive, ready => {
+		if (!ready) gesture.cancel()
+	}, { flush: 'sync' })
+	// #ifdef MP-WEIXIN
+	// 小程序缺少尺寸观察器，菜单自身的布局变化也要触发外层重新定位。
+	const refresh = inject<(() => void) | null>(POPOVER_REFRESH_KEY, null)
+	if (refresh != null) watch(menuLayout, refresh, { flush: 'post' })
+	// #endif
+	onPageHide(gesture.cancel)
+	onBeforeUnmount(gesture.cancel)
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+
+	.mio-menu {
+		overflow: hidden;
+	}
+	.mio-menu-list {
+		flex-shrink: 0;
+	}
+	.mio-menu-row {
+		height: var(--mio-row-height);
+		flex-shrink: 0;
+		position: relative;
+	}
+	.mio-menu-label {
+		flex: 1;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.mio-menu-check {
+		color: var(--mio-primary);
+	}
+	/* 与列表行 hover 共用半透明底色，高亮时机仍由滑选手势控制。 */
+	.mio-menu-active {
+		background-color: var(--mio-row-press);
+	}
+	.mio-menu-disabled {
+		opacity: var(--mio-active-opacity);
+	}
+	.mio-menu-divider {
+		position: absolute;
+		bottom: 0;
+		left: var(--mio-list-pad-x);
+		right: var(--mio-list-pad-x);
+		pointer-events: none;
+	}
+	/* #ifdef WEB */
+	.mio-menu-slide {
+		touch-action: none;
+		user-select: none;
+	}
+	/* #endif */
+</style>

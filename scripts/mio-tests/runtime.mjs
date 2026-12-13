@@ -11,7 +11,7 @@ const platform = new Set(['APP', 'APP-IOS'])
 // 直接运行单个用例文件时也提供主题、设备信息和触感接口。
 globalThis.uni ??= {
     getDeviceInfo: () => ({ osVersion: '26.0' }), vibrateShort() {},
-    getAppBaseInfo: () => ({ appTheme: 'light' }), onAppThemeChange() {},
+    getAppBaseInfo: () => ({ appTheme: 'light', hostTheme: 'light' }), onAppThemeChange() {}, onHostThemeChange() {},
     onOsThemeChange: () => 1, offOsThemeChange() {}
 }
 
@@ -21,14 +21,21 @@ function isMioSource(url) {
     return /^(?:components\/mio-[\w-]+|components\/shared\/mio|utils\/mio|styles\/mio)\//.test(url.slice(root.href.length))
 }
 
-export function mioSource(path) {
+// 平台标记随模块 URL 传递，避免同一个 TS 模块的不同条件编译结果共用缓存。
+function targetUrl(path, targets) {
     const url = new URL(path, root)
+    if (targets !== platform) url.searchParams.set('targets', [...targets].sort().join(','))
+    return url
+}
+
+export function mioSource(path, targets = platform) {
+    const url = targetUrl(path, targets)
     if (!isMioSource(url.href)) throw new Error('超出组件源码目录 ' + path)
     return url
 }
 
 // 只展开测试脚本涉及的单行条件编译指令。
-function preprocess(file) {
+export function preprocess(file, targets = platform) {
     const active = [true]
     const lines = readFileSync(file, 'utf8').split(/\r?\n/).filter(line => {
         const directive = line.match(/^\s*(?:\/\/|<!--|\/\*)\s*#(ifdef|ifndef|endif)\b(.*?)(?:-->|\*\/)?\s*$/)
@@ -36,7 +43,7 @@ function preprocess(file) {
         const [, kind, expression] = directive
         if (kind === 'endif') active.pop()
         else {
-            const enabled = expression.trim().split(/\s*\|\|\s*/).some(name => platform.has(name))
+            const enabled = expression.trim().split(/\s*\|\|\s*/).some(name => targets.has(name))
             active.push(active.at(-1) && (kind === 'ifdef' ? enabled : !enabled))
         }
         return false
@@ -48,7 +55,9 @@ function preprocess(file) {
 // 支持工程的 @/ 别名和不写扩展名的 TypeScript 导入。
 function sourceUrl(id, parent) {
     const url = id.startsWith('@/') ? new URL(id.slice(2), root) : new URL(id, parent)
-    return existsSync(new URL(url.href + '.ts')) ? url.href + '.ts' : url.href
+    if (existsSync(new URL(url.href + '.ts'))) url.pathname += '.ts'
+    url.search = new URL(parent).search
+    return url.href
 }
 
 registerHooks({
@@ -61,8 +70,11 @@ registerHooks({
         return next(id, context)
     },
     load(url, context, next) {
-        if (isMioSource(url) && url.endsWith('.ts')) {
-            const source = stripTypeScriptTypes(preprocess(new URL(url)), { sourceUrl: url })
+        if (isMioSource(url) && new URL(url).pathname.endsWith('.ts')) {
+            const file = new URL(url)
+            const flags = file.searchParams.get('targets')
+            const targets = flags == null ? platform : new Set(flags.split(','))
+            const source = stripTypeScriptTypes(preprocess(file, targets), { sourceUrl: url })
             return { format: 'module', source, shortCircuit: true }
         }
         return next(url, context)
@@ -74,9 +86,11 @@ registerTS(() => undefined)
 const fs = { fileExists: existsSync, readFile: file => readFileSync(file, 'utf8') }
 
 // 由 Vue 展开编译宏，按语法树注入依赖。业务调用必须显式提供替身，不能触发真实请求。
-async function loadComponent(file, mocks) {
+async function loadComponent(file, mocks, targets) {
     const filename = fileURLToPath(file)
-    const { descriptor, errors } = parse(preprocess(file), { filename })
+    // Vue 只编译逻辑层，微信视图层的独立 WXS 模块由手势用例加载。
+    const source = preprocess(file, targets).replace(/<script\b[^>]*\blang="wxs"[^>]*>\s*<\/script>/g, '')
+    const { descriptor, errors } = parse(source, { filename })
     if (errors.length) throw errors[0]
     const script = compileScript(descriptor, { id: filename, genDefaultAs: 'component', fs })
     const js = stripTypeScriptTypes(script.content)
@@ -112,9 +126,9 @@ const renderer = vue.createRenderer({
     parentNode: () => null, nextSibling: () => null
 })
 
-export async function mount(t, source, values = {}, mocks = {}, slots = {}) {
-    const file = source.endsWith('.uvue') ? new URL(source, root) : mioSource(`components/mio-${source}/mio-${source}.uvue`)
-    const component = await loadComponent(file, mocks)
+export async function mount(t, source, values = {}, mocks = {}, slots = {}, targets = platform) {
+    const file = source.endsWith('.uvue') ? targetUrl(source, targets) : mioSource(`components/mio-${source}/mio-${source}.uvue`, targets)
+    const component = await loadComponent(file, mocks, targets)
     const props = vue.reactive(values)
     const events = []
     let state, active = true

@@ -1,0 +1,46 @@
+import type { StyleValue } from 'vue'
+import type { PreviewSlide } from '@/components/shared/mio/popover-slide'
+import type { Box } from './core/popover-layout'
+// @mio:standard
+import type { GlassOptions } from '@/utils/mio/components/glass'
+// @mio:end
+
+/** 一次按压共用一份快照。位置使用页面逻辑像素。 */
+export interface MioPopoverRequest<T = unknown> {
+	value: T
+	rect: Box
+	scale: number
+	/** 长按预览期间共享拖动与滑选状态，普通点击和手动请求不需要。 */
+	slide?: PreviewSlide
+	/** 尺寸变化后重新读取原卡片占位。 */
+	readRect(): Promise<Box | null>
+	/** 副本就绪时隐藏原件，收起或中断时恢复。 */
+	setHidden(hidden: boolean): void
+}
+
+/** 由页面上的唯一一个面板接收请求。 */
+export interface MioPopoverHost<T = unknown> {
+	/** 可选的预排版。只有随后打开同一请求才显示，提前松手用 cancel 释放。 */
+	prepare?(request: MioPopoverRequest<T>): boolean
+	open(request: MioPopoverRequest<T>): boolean
+	close(): void
+	cancel(request: MioPopoverRequest<T>): void
+}
+
+export interface MioPopoverController<T = unknown> extends MioPopoverHost<T> {
+	/** 由面板挂载时绑定，返回解除绑定的方法。 */
+	attach(host: MioPopoverHost<T>): () => void
+}
+
+export interface MioPopoverProps {
+	/** 绑定时由长按触发器提供锚点和插槽值，省略时使用 anchor 插槽。 */
+	controller?: MioPopoverController
+	// @mio:standard
+	/** 每次打开时读取。iOS 26+ 启用后使用带按压回弹的 regular 玻璃。 */
+	glass?: Pick<GlassOptions, 'enabled' | 'tintColor'>
+	// @mio:end
+	/** 作用于当前面板外壳，不影响触发元素。 */
+	rootClass?: string
+	/** 作用于当前面板外壳，定位和动画由外层单独管理。 */
+	rootStyle?: StyleValue
+}

@@ -1,0 +1,275 @@
+<template>
+	<view v-if="props.controller == null" class="mio-popover-host">
+		<view ref="anchor" class="mio-popover-anchor">
+			<slot name="anchor" :open="open" :close="close" :toggle="toggle" />
+		</view>
+	</view>
+	<!-- 安卓长按共用一个固定空壳。层号只重建本次的遮罩和菜单，换卡不沿用旧触点。 -->
+	<view v-if="keepLayer || rendered" :key="keepLayer ? 0 : overlayLayer" ref="layer" class="mio-popover-layer"
+		:class="{ 'mio-popover-inactive': !blocking }" :style="{ zIndex: overlayLayer }"
+		@touchstart="cancelSlide" @click.stop="drag.click">
+		<mio-mask v-if="blocking" :key="'mask-' + overlayLayer" ref="mask"
+			:contained="isAndroid" :visible="transparentMask" :transparent="transparentMask"
+			:duration="0" @click="close" />
+		<view v-if="rendered" :key="overlayLayer" ref="dragEl" class="mio-popover-group"
+			:class="{ 'mio-popover-inactive': phase === 'measuring' || phase === 'preparing' }"
+			:style="[layout.group, dragStyle]">
+			<view v-if="request != null && layout.preview != null" class="mio-popover-preview"
+				:style="layout.preview" @click.stop="drag.click" @mousedown="drag.onMouseDown"
+				@touchstart.stop="drag.onTouchStart" @touchmove.stop.prevent="drag.onTouchMove"
+				@touchend="drag.onTouchEnd" @touchcancel="drag.cancel">
+				<view ref="preview" class="mio-popover-copy" :style="[layout.copy, previewStyle]">
+					<slot name="preview" :value="slotValue" />
+				</view>
+			</view>
+			<view ref="frame" class="mio-popover-frame" :style="[layout.frame, frameStyle]" @click.stop>
+				<!-- #ifdef APP-ANDROID -->
+				<!-- 阴影独立于圆角裁切，跟随面板入场，退场前移除投影节点。 -->
+				<view v-if="phase !== 'leaving' && shadowStyle != null" class="mio-popover-shadow" :style="shadowStyle" />
+				<!-- #endif -->
+				<!-- @mio:omit :glass -->
+				<popover-surface :root-class="props.rootClass" :surface-style="surfaceStyle" :glass="props.glass">
+					<view ref="viewport" class="mio-popover-viewport">
+						<scroll-view class="mio-popover-scroll" :class="{ 'mio-popover-scroll-static': !scrollable }"
+							:direction="scrollable ? 'vertical' : 'none'" :bounces="scrollable" :show-scrollbar="scrollable"
+							@touchstart="onTouchStart" @touchmove.stop @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+							<view class="mio-popover-flow">
+								<view ref="body" class="mio-popover-body" :style="[contentBounds, bodyStyle]">
+									<slot :value="slotValue" :close="close" />
+								</view>
+							</view>
+						</scroll-view>
+					</view>
+				</popover-surface>
+				<!-- 缩放中先挡住面板内部的新触摸，面板外仍可随时收起。 -->
+				<view v-if="!interactive" class="mio-popover-guard" @click.stop @touchmove.stop.prevent />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第三级：共用布局与动画，只切换样式写入方式。
+	// #ifdef MP-WEIXIN
+	import { POPOVER_REFRESH_KEY } from '@/components/shared/mio/popover-menu'
+	// #endif
+	// 只在支持节点直写且已验证的端启用。其余端默认通过模板绑定样式。
+	// #ifdef APP-IOS || APP-HARMONY || WEB
+	import { createPlatform } from './core/platform/direct'
+	// #endif
+	// #ifndef APP-IOS || APP-HARMONY || WEB
+	import { createPlatform } from './core/platform/bound'
+	// #endif
+	import { nextOverlayLayer, OVERLAY_PRIORITY } from '@/utils/mio/components/overlay-layer'
+	import type { BindPopoverSlide } from '@/components/shared/mio/popover-menu'
+	import { POPOVER_INTERACTIVE_KEY, POPOVER_SCROLLABLE_KEY, POPOVER_SLIDE_KEY } from '@/components/shared/mio/popover-menu'
+	import { useBackManager } from '@/utils/mio/components/back-manager'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useFormFactor } from '@/utils/mio/form-factor'
+	import PopoverSurface from './parts/popover-surface.uvue'
+	import { createPreviewDrag } from './core/preview-drag'
+	import { createPopoverContext } from './popover-context'
+	import type { MioPopoverHost, MioPopoverProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = defineProps<MioPopoverProps>()
+	const slots = defineSlots<{
+		anchor(props: { open: () => void, close: () => void, toggle: () => void }): unknown
+		preview(props: { value: unknown }): unknown
+		default(props: { value: unknown, close: () => void }): unknown
+	}>()
+
+	const owner = getCurrentInstance()?.proxy as { $page?: UniPage } | null
+	const page = owner?.$page ?? null
+	// 安卓的固定空壳在整个页面内复用，副本归位后再分帧交接原卡。
+	// #ifdef APP-ANDROID
+	const isAndroid = true
+	// #endif
+	// #ifndef APP-ANDROID
+	const isAndroid = false
+	// #endif
+	const ctx = createPopoverContext(page, createPlatform, isAndroid)
+	const { anchor, layer, frame, viewport, body, preview, dragEl, mask, request, phase, rendered, layout } = ctx
+	const { frameStyle, bodyStyle, previewStyle, dragStyle } = ctx.platform
+	const { scrollable, onTouchStart, onTouchEnd, onTouchCancel } = ctx.scroll
+	// App 端插槽内的属性可能在子组件卸载前再次求值。保留同一条数据到卸载完成，
+	// 不复制对象，旧预览的清理也不能覆盖紧接着打开的新卡片。
+	const slotValue = shallowRef<unknown>(undefined)
+	watch(request, current => {
+		if (current != null) slotValue.value = current.value
+		else nextTick(() => {
+			if (request.value == null) slotValue.value = undefined
+		})
+	}, { flush: 'sync' })
+	// 遮罩模式在本轮挂载时确定。退场清空请求时，旧遮罩仍可能收到属性更新。
+	const transparentMask = ref(true)
+	// 安卓会把嵌套的 fixed 分别挂到页面根部。遮罩留在全屏层内，和预览、菜单一起挂载。
+	const keepLayer = computed(() => isAndroid && props.controller != null)
+	const blocking = computed(() => rendered.value && phase.value !== 'preparing')
+	watch(mask, ctx.syncMask, { flush: 'post' })
+	if (ctx.platform.needsFrameSync) {
+		watch([frame, body, preview, phase], () => {
+			if (phase.value !== 'hidden' && phase.value !== 'measuring') ctx.motion.sync()
+		}, { flush: 'post' })
+	}
+	const interactive = computed(() => ctx.phase.value === 'open')
+	provide(POPOVER_INTERACTIVE_KEY, interactive)
+	provide(POPOVER_SCROLLABLE_KEY, scrollable)
+	// #ifdef MP-WEIXIN
+	// 微信作用域插槽可晚于面板挂载，也可能跨次打开复用。列表就绪后跟随本次请求。
+	const bindSlide: BindPopoverSlide = target => {
+		if (props.controller == null) return
+		return watch(() => target.element() != null ? request.value?.slide : undefined, (slide, _old, cleanup) => {
+			const detach = slide?.bind(target, frame.value)
+			if (detach != null) cleanup(detach)
+		}, { immediate: true, flush: 'post' })
+	}
+	// #endif
+	// #ifndef MP-WEIXIN
+	const bindSlide: BindPopoverSlide = target => request.value?.slide?.bind(target)
+	// #endif
+	provide(POPOVER_SLIDE_KEY, bindSlide)
+	// 原手指的事件留在触发器上，浮层内的新按下会中断上一根手指的滑选。
+	function cancelSlide() {
+		request.value?.slide?.cancelActive()
+	}
+	const overlayLayer = ref(OVERLAY_PRIORITY)
+	watch(rendered, active => {
+		if (!active) return
+		transparentMask.value = request.value == null
+		overlayLayer.value = nextOverlayLayer()
+	}, { flush: 'sync' })
+	const { open, close, toggle, refresh, dismiss } = ctx.visibility
+	const drag = createPreviewDrag(ctx.platform.shift, close, () => request.value?.slide, () => interactive.value)
+	watch(ctx.phase, phase => {
+		if (phase === 'entering') request.value?.slide?.bindDrag(drag.pan)
+		if (phase === 'leaving' && request.value != null) drag.cancel()
+		if (phase === 'hidden') drag.reset()
+	}, { flush: 'sync' })
+	// 控制器切换或宿主销毁时回收旧请求，原卡片不会继续隐藏。
+	const host: MioPopoverHost = {
+		...ctx.host,
+		// #ifdef APP-ANDROID
+		prepare: next => slots.preview != null && ctx.prepare(next),
+		// #endif
+		open: next => slots.preview != null && ctx.host.open(next)
+	}
+	watch(() => props.controller, (controller, _old, cleanup) => {
+		dismiss()
+		if (controller != null) cleanup(controller.attach(host))
+	}, { immediate: true, flush: 'sync' })
+	const surfaceStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	// #ifdef APP-ANDROID
+	// 自定义投影仍由调用方控制，默认投影跟随面板的圆角。
+	const shadowStyle = computed(() => {
+		const style = surfaceStyle.value
+		if (style.boxShadow != null || style['box-shadow'] != null) return null
+		const radius = style.borderRadius ?? style['border-radius']
+		return radius == null ? {} : { borderRadius: radius }
+	})
+	// #endif
+	const formFactor = useFormFactor()
+	const contentBounds = computed(() => ctx.widthLimit.value == null ? {} : { maxWidth: ctx.widthLimit.value + 'px' })
+	watch([formFactor.events, surfaceStyle, () => props.rootClass], refresh, { flush: 'post' })
+	// #ifdef MP-WEIXIN
+	provide(POPOVER_REFRESH_KEY, refresh)
+	// 小程序没有尺寸观察器，插槽更新后重新判断可用高度。
+	onUpdated(() => {
+		if (ctx.phase.value === 'open' && !drag.moving()) refresh()
+	})
+	// #endif
+	useBackManager(() => blocking.value, () => 'close', close, OVERLAY_PRIORITY)
+	onPageHide(dismiss)
+	onBeforeUnmount(dismiss)
+</script>
+
+<style lang="scss" scoped>
+	.mio-popover-host {
+		overflow: visible;
+	}
+	.mio-popover-anchor {
+		align-self: flex-start;
+		overflow: visible;
+	}
+	.mio-popover-layer {
+		position: fixed;
+		left: 0;
+		right: 0;
+		top: 0;
+		bottom: 0;
+	}
+	.mio-popover-group {
+		position: absolute;
+		z-index: 1000;
+		align-items: flex-start;
+		overflow: visible;
+	}
+	/* 空壳和预排版都不接管触摸，按压期间仍可正常滚动页面。 */
+	.mio-popover-inactive {
+		pointer-events: none;
+	}
+	.mio-popover-preview {
+		position: relative;
+		flex-shrink: 0;
+		overflow: visible;
+	}
+	.mio-popover-copy {
+		position: absolute;
+		top: 0;
+		left: 0;
+		opacity: 0;
+		overflow: visible;
+		pointer-events: none;
+	}
+	.mio-popover-frame {
+		position: relative;
+		flex-shrink: 0;
+		overflow: visible;
+		opacity: 0;
+	}
+	/* #ifdef APP-ANDROID */
+	.mio-popover-shadow {
+		position: absolute;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		border-radius: var(--mio-radius);
+		box-shadow: var(--mio-shadow-float);
+		pointer-events: none;
+	}
+	/* #endif */
+	.mio-popover-guard {
+		position: absolute;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
+	}
+	.mio-popover-viewport {
+		flex: 1;
+		min-height: 0;
+	}
+	.mio-popover-scroll {
+		width: 100%;
+		height: 100%;
+	}
+	.mio-popover-flow {
+		align-items: flex-start;
+		flex-shrink: 0;
+	}
+	.mio-popover-body {
+		flex-shrink: 0;
+		opacity: 0;
+	}
+	/* #ifdef WEB */
+	.mio-popover-preview,
+	.mio-popover-scroll-static {
+		touch-action: none;
+	}
+	.mio-popover-scroll,
+	.mio-popover-scroll :deep(.uni-scroll-view) {
+		overscroll-behavior: contain;
+	}
+	/* #endif */
+</style>

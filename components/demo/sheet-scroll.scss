@@ -1,9 +1,0 @@
-.sheet-demo-bare-scroll {
-	flex: 1;
-}
-
-/* #ifdef WEB */
-.sheet-demo-bare-scroll :deep(.uni-scroll-view) {
-	overscroll-behavior: contain;
-}
-/* #endif */

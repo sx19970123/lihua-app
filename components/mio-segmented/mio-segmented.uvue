@@ -1,5 +1,12 @@
 <template>
+	<!-- #ifdef MP-WEIXIN -->
+	<view class="mio-segmented" :class="[rootCls, props.rootClass]" :style="resolvedRootStyle"
+		:data-axis="guardAxis" :data-slop="DRAG_SLOP" data-thumb=".mio-segmented-plain-thumb" :data-margin="THUMB_HIT_MARGIN"
+		@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
+	<!-- #endif -->
+	<!-- #ifndef MP-WEIXIN -->
 	<view class="mio-segmented" :class="[rootCls, props.rootClass]" :style="resolvedRootStyle">
+	<!-- #endif -->
 		<!-- @mio:standard -->
 		<!-- #ifdef APP-IOS -->
 		<native-segmented v-if="nativeActive" :items="items" :selected="index" :disabled="!!props.disabled"
@@ -64,6 +71,10 @@
 	// @mio:end
 	import type { SegItem, SegmentedEmit, SegmentedProps } from './types'
 	import { createSegmentedContext } from './segmented-context'
+	// #ifdef MP-WEIXIN
+	import { DRAG_SLOP } from '@/utils/mio/components/touch'
+	import { THUMB_HIT_MARGIN } from './core/segmented-gesture'
+	// #endif
 
 	defineOptions({ externalClasses: ['root-class'] })
 
@@ -129,6 +140,11 @@
 	const { onItemTouchStart, onItemTap } = ctx.tap
 
 	const { ready, pressIdx, feedbackStyleAt } = ctx
+	// #ifdef MP-WEIXIN
+	// 只有可拖动的滑块才参与滚动拦截。
+	const guardAxis = computed(() => props.disabled || !ready.value || index.value < 0 || items.value.length < 2
+		? '' : props.vertical ? 'y' : 'x')
+	// #endif
 	const trackKey = computed(() => (props.vertical ? 'v' : 'h') + (isRound.value ? '-round' : '-default'))
 	const layerLayout = computed(() => props.vertical ? 'mio-segmented-layer-vertical' : 'mio-segmented-layer-horizontal')
 	watch([ctx.items, trackKey], press.cancel)
@@ -234,6 +250,10 @@
 		ctx.springCtl.cancel()
 	})
 </script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<!-- #endif -->
 
 <style lang="scss">
 	$thumb-inset: 2px;

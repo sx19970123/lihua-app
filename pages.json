@@ -57,6 +57,12 @@
 			}
 		},
 		{
+			"path": "pages/component/mio-menu",
+			"style": {
+				"navigationBarTitleText": "mio-menu"
+			}
+		},
+		{
 			"path": "pages/component/button",
 			"style": {
 				"navigationBarTitleText": "mio-button"
@@ -186,6 +192,18 @@
 			"path": "pages/component/mask",
 			"style": {
 				"navigationBarTitleText": "mio-mask"
+			}
+		},
+		{
+			"path": "pages/component/popover",
+			"style": {
+				"navigationBarTitleText": "mio-popover"
+			}
+		},
+		{
+			"path": "pages/component/popover-trigger",
+			"style": {
+				"navigationBarTitleText": "mio-popover-trigger"
 			}
 		},
 		{

@@ -1,4 +1,4 @@
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { LoadMoreStatus } from '@/components/mio-load-more/types'
 import type { MioRefreshResult, MioRefreshScrollProps } from '../types'
 import { haptic } from '@/utils/mio/haptic'
@@ -13,6 +13,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 	const distance = ref(0)
 	const refreshing = ref(false)
 	const progress = computed(() => Math.min(1, distance.value / getThreshold()))
+	const canRefresh = computed(() => typeof props.refresh === 'function' && (props.refresherEnabled ?? true))
 	const canLoad = computed(() => props.loadMore != null)
 	const footerStatus = computed<LoadMoreStatus>(() => props.hasMore ? loadState.value : 'complete')
 	let didVibrate = false
@@ -40,13 +41,22 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 		loadState.value = 'idle'
 	}
 
-	// 切换列表后立即允许新列表独立刷新和加载。
-	function resetSource() {
+	// 撤掉刷新能力时保留分页请求及页脚状态。
+	function resetRefresh() {
 		refreshVersion++
 		if (resultTimer != null) clearTimeout(resultTimer)
 		resultTimer = null
 		refreshing.value = false
 		resetPull()
+	}
+
+	watch(canRefresh, (enabled: boolean) => {
+		if (!enabled) resetRefresh()
+	}, { flush: 'sync' })
+
+	// 切换列表后立即允许新列表独立刷新和加载。
+	function resetSource() {
+		resetRefresh()
 		resetLoad()
 	}
 
@@ -58,7 +68,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 
 	// 每次下拉首次达到刷新阈值时触发反馈。
 	function onPulling(event: UniRefresherEvent) {
-		if (disposed || refreshing.value || loadState.value === 'loading') return
+		if (disposed || !canRefresh.value || refreshing.value || loadState.value === 'loading') return
 		const dy = event.detail.dy
 		distance.value = Number.isFinite(dy) ? Math.max(0, dy) : 0
 		phase.value = progress.value >= 1 ? 'ready' : 'pulling'
@@ -70,13 +80,14 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 
 	// 刷新成功时允许重新加载，失败时保留原页脚状态。
 	async function onRefresh() {
-		if (disposed || refreshing.value || loadState.value === 'loading') return
+		const request = props.refresh
+		if (disposed || !canRefresh.value || request == null || refreshing.value || loadState.value === 'loading') return
 		const id = ++refreshVersion
 		refreshing.value = true
 		phase.value = 'loading'
 		let outcome: MioRefreshResult = 'success'
 		try {
-			await props.refresh()
+			await request()
 		} catch {
 			outcome = 'error'
 		}
@@ -125,7 +136,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 	}
 
 	return {
-		phase, result, loadState, distance, refreshing, progress, canLoad, footerStatus,
+		phase, result, loadState, distance, refreshing, progress, canRefresh, canLoad, footerStatus,
 		resetPull, resetLoad, resetSource, disposeRequest, onPulling, onRefresh, loadNext, retry, onReachBottom
 	}
 }

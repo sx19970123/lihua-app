@@ -1,0 +1,69 @@
+<template>
+	<!-- #ifdef MP-WEIXIN -->
+	<!-- 原触点仍在卡片上。内容层先处理滑选，外层仅在长按成立后拦截滚动。 -->
+	<view ref="anchor" class="mio-popover-trigger" :class="props.rootClass" :style="rootStyle"
+		:data-active="guardActive" @touchmove="dragGuard.blockActive" @click.stop="onClick">
+		<view class="mio-popover-trigger-content" :style="contentStyle"
+			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+	<!-- #endif -->
+	<!-- #ifndef MP-WEIXIN -->
+	<view ref="anchor" class="mio-popover-trigger" :class="props.rootClass" :style="rootStyle"
+		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
+		@mousedown="onMouseDown" @click.stop="onClick">
+		<view class="mio-popover-trigger-content" :style="contentStyle">
+	<!-- #endif -->
+			<slot />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第三级：触摸与鼠标共用按压和预览交接，Web 额外跟踪移出卡片的鼠标。
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useTriggerGesture } from './core/trigger-gesture'
+	import type { MioPopoverTriggerProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = defineProps<MioPopoverTriggerProps>()
+	defineSlots<{ default(): unknown }>()
+	const emit = defineEmits<{
+		/** 普通轻点传出当前项，进入预览后不再触发。 */
+		(e: 'click', value: unknown): void
+	}>()
+
+	const anchor = ref<UniElement | null>(null)
+	// #ifdef MP-WEIXIN
+	const guardActive = ref(false)
+	// #endif
+	const gesture = useTriggerGesture(props, anchor, () => emit('click', props.value),
+		// #ifdef MP-WEIXIN
+		guardActive
+		// #endif
+	)
+	const { hidden, contentStyle, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
+	const rootStyle = computed(() => {
+		const style = normalizeStyleObject(props.rootStyle)
+		return hidden.value ? { ...style, opacity: 0 } : style
+	})
+	onPageHide(gesture.dispose)
+	onBeforeUnmount(gesture.dispose)
+</script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<!-- #endif -->
+
+<style lang="scss" scoped>
+	.mio-popover-trigger {
+		overflow: visible;
+		/* #ifdef WEB */
+		user-select: none;
+		-webkit-touch-callout: none;
+		/* #endif */
+	}
+	.mio-popover-trigger-content {
+		overflow: visible;
+		transition-property: transform;
+		transition-timing-function: ease-out;
+	}
+</style>

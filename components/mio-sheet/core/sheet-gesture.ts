@@ -1,6 +1,11 @@
 // 手势：触点跟踪与速度采样、拖动仲裁、松手选目标
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
+// #ifdef MP-WEIXIN
+import { DRAG_SLOP } from '@/utils/mio/components/touch'
+import type { SheetDragPoint } from '../../shared/mio/sheet-scroll'
+// #endif
 import { rubber, rubberDistance, rubberSlope } from '@/utils/mio/damping'
+import { provideSheetScroll } from '../../shared/mio/sheet-scroll'
 import type { SheetContext } from '../sheet-context'
 import { DOWN_RUBBER } from '../form/sheet-form'
 
@@ -12,12 +17,19 @@ const V_GAP = 40
 // 头部带动面板的起拖阈值（px）：纵向位移超过它才算拖动
 const CLAIM_SLOP = 3
 // 内容区带动面板的锁定阈值（px）：纵向位移超过它才接管，接管点之前的位移不带动面板
-const LOCK = 8
+export const LOCK = 8
 // 点击容差（px）：带动面板后位移仍在容差内且不算快甩的，按点击处理
 const TAP_SLOP = 8
 const LIFT_STIFFNESS = 0.75
 
+// #ifdef MP-WEIXIN
+// 滚动正文由列表或刷新器优先处理，只有可操作的展开层允许下拉收起。
+const canPullFromList = (ctx : SheetContext) : boolean => ctx.props.bodyScrollable === true &&
+	ctx.props.closeOnContentDrag === true && ctx.canDrag.value && ctx.opened.value && !ctx.stackTouchBlocked.value
+// #endif
+
 export type SheetGesture = {
+	scroll : ReturnType<typeof provideSheetScroll>
 	onTouchStart : (e : UniTouchEvent) => void
 	onTouchMove : (e : UniTouchEvent) => void
 	onTouchEnd : (e : UniTouchEvent) => void
@@ -50,6 +62,24 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 	let contentCanLift = false
 	let contentLiftOrigin = 0
 	let contentLiftAllowed = false
+	// #ifdef MP-WEIXIN
+	let fromList = false
+	// #endif
+
+	// 内部守卫发送视口坐标。列表的起点、移动与松手使用同一坐标系。
+	const touchY = (p : UniTouch) : number => {
+		// #ifdef MP-WEIXIN
+		if (fromList) return p.clientY ?? p.screenY
+		// #endif
+		return p.screenY ?? p.clientY
+	}
+
+	const touchX = (p : UniTouch) : number => {
+		// #ifdef MP-WEIXIN
+		if (fromList) return p.clientX ?? p.screenX
+		// #endif
+		return p.screenX ?? p.clientX
+	}
 
 	// 事件时刻（ms）：小程序端取事件自带的时间戳，其余端取处理时刻
 	const stampOf = (e : UniTouchEvent) : number => {
@@ -61,20 +91,19 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		// #endif
 	}
 
-
 	// 速度采样：取最近两段位移的平均速度（px/ms，正值向下）；同一时刻的多次移动并作一次。
 	// limit=采样间隔上限（ms）：相隔更久（按住停顿）时速度记 0
-	const sample = (p : UniTouch, now : number, limit : number = V_GAP) => {
+	const sample = (y : number, now : number, limit : number = V_GAP) => {
 		if (now == trackT) {
-			trackY = p.screenY
+			trackY = y
 			return
 		}
 		const dt = now - trackT
-		const inst = dt <= limit ? (p.screenY - trackY) / dt : 0
-		carryMs = prevT > 0 && now - prevT <= limit ? (p.screenY - prevY) / (now - prevT) : inst
+		const inst = dt <= limit ? (y - trackY) / dt : 0
+		carryMs = prevT > 0 && now - prevT <= limit ? (y - prevY) / (now - prevT) : inst
 		prevY = trackY
 		prevT = trackT
-		trackY = p.screenY
+		trackY = y
 		trackT = now
 	}
 
@@ -105,11 +134,19 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		return h - ctx.closedH > ctx.panelH.value - h
 	}
 
+	// 微信列表下拉接管后，反推最多回到展开位。
+	const dragLiftLimit = () : number => {
+		// #ifdef MP-WEIXIN
+		if (fromList) return 0
+		// #endif
+		return ctx.liftLimit.value
+	}
+
 	// 带动面板：冻结在途动画，冻结位即起拖基准，此后面板位移=手指相对 originY 的位移
 	const claim = (originY : number) => {
 		ctx.motion.stopAnims()
 		baseY = ctx.sheetY
-		const limit = ctx.liftLimit.value
+		const limit = dragLiftLimit()
 		if (limit > 0 && ctx.lift.value > 0) {
 			// 反解橡皮筋位移，重新抓住时从当前可见位置继续。
 			const lift = Math.min(ctx.lift.value, limit * 0.99)
@@ -125,11 +162,11 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 
 	const bodyCanLift = () : boolean => {
 		// #ifdef MP-WEIXIN
-		// 微信端的 preventDefault 无法停止原生滚动区回弹，只允许非滚动正文带动面板上提。
+		// 只有静态正文能主动上提，滚动正文的上滑留给列表。
 		return ctx.props.bodyScrollable === false
 		// #endif
 		// #ifndef MP-WEIXIN
-		return ctx.props.bodyScrollable === false || ctx.props.bodyAtBottom === true
+		return ctx.props.bodyScrollable === false || scroll.atBottom.value
 		// #endif
 	}
 
@@ -145,6 +182,11 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		if (!canStart) {
 			return
 		}
+		// #ifdef MP-WEIXIN
+		if (e.touches.length > 1) return
+		fromList = !fromHeader && ctx.props.bodyScrollable === true
+		if (fromList && !canPullFromList(ctx)) return
+		// #endif
 		// 进场中触摸：面板先落到关闭位，这次触摸按停在关闭位处理
 		if (ctx.motion.animating() && ctx.phase === 'closed') {
 			ctx.motion.stopAnims()
@@ -155,15 +197,15 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 			return
 		}
 		ctx.dragTouchId = t.identifier
-		startY = t.screenY
+		startY = touchY(t)
 		fromClosed = ctx.phase === 'closed'
-		startX = t.screenX
-		contentCanClaim = ctx.props.bodyAtTop === true && ctx.props.closeOnContentDrag === true
+		startX = touchX(t)
+		contentCanClaim = scroll.atTop.value && scroll.canClose.value
 		// 正文到达滚动边界后，可在同一次上滑里展开面板并进入阻尼。
 		contentLiftAllowed = ctx.liftLimit.value > 0
 		contentCanLift = contentLiftAllowed && bodyCanLift()
 		contentLiftOrigin = startY
-		trackY = t.screenY
+		trackY = startY
 		trackT = stampOf(e)
 		carryMs = 0
 		prevT = 0
@@ -174,12 +216,22 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		}
 	}
 
+	// 模式或刷新权限变化时放弃当前手势，松手也不能再提交关闭。
+	const canContinue = () : boolean => {
+		// #ifdef MP-WEIXIN
+		if (!fromHeader && fromList !== ctx.props.bodyScrollable) return false
+		if (fromList) return canPullFromList(ctx) && scroll.canClose.value
+		// #endif
+		if (!fromHeader && contentCanClaim && !scroll.canClose.value) return false
+		return ctx.mode !== 'sheet' || ctx.canDrag.value
+	}
+
 	const onTouchMove = (e : UniTouchEvent) => {
 		const id = ctx.dragTouchId
 		if (id == null) {
 			return
 		}
-		if (ctx.mode === 'sheet' && !ctx.canDrag.value) {
+		if (!canContinue()) {
 			onTouchCancel()
 			return
 		}
@@ -187,9 +239,19 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		if (p == null) {
 			return
 		}
+		const y = touchY(p)
+		const dy = y - startY
+		const dx = Math.abs(touchX(p) - startX)
 		// #ifdef MP-WEIXIN
-		// 带动面板之前的移动也采样
-		sample(p, stampOf(e))
+		if (fromList && ctx.mode === 'none') {
+			// 上滚、横滑或离顶后，本次手势不再交还面板。
+			if (!scroll.atTop.value || (Math.max(dx, Math.abs(dy)) > DRAG_SLOP && dy <= dx)) {
+				onTouchCancel()
+				return
+			}
+		}
+		// 带动面板之前的移动也采样。
+		sample(y, stampOf(e))
 		// #endif
 		if (ctx.mode === 'none') {
 			if (!ctx.canDrag.value) {
@@ -197,15 +259,13 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 			}
 			if (fromHeader) {
 				// 头部：纵向位移超过起拖阈值就带动，位移从按下点起算
-				if (Math.abs(p.screenY - startY) < CLAIM_SLOP) {
+				if (Math.abs(dy) < CLAIM_SLOP) {
 					return
 				}
 				claim(startY)
 			} else {
-				const dy = p.screenY - startY
-				const dx = Math.abs(p.screenX - startX)
 				const horizontal = dx >= LOCK && dx >= Math.abs(dy)
-				if (ctx.props.bodyAtTop !== true || dy <= -LOCK || (dx >= LOCK && dx >= dy)) {
+				if (!scroll.atTop.value || dy <= -LOCK || (dx >= LOCK && dx >= dy)) {
 					contentCanClaim = false
 				}
 				if (horizontal || dy >= LOCK) {
@@ -214,36 +274,51 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 				const atLiftBoundary = contentLiftAllowed && bodyCanLift()
 				if (atLiftBoundary && !contentCanLift) {
 					// 同一次上滑滚到底时，从交接位置重新计算阻尼行程。
-					contentLiftOrigin = p.screenY
+					contentLiftOrigin = y
 				}
 				contentCanLift = atLiftBoundary
-				const liftDy = contentLiftOrigin - p.screenY
+				const liftDy = contentLiftOrigin - y
 				if (contentCanLift && liftDy >= LOCK && -dy > dx) {
 					claim(contentLiftOrigin - LOCK)
-				} else if (contentCanClaim && ctx.props.closeOnContentDrag === true && dy >= LOCK && dy > dx) {
+				} else if (contentCanClaim && scroll.canClose.value && dy >= LOCK && dy > dx) {
 					claim(startY + LOCK)
 				} else {
 					return
 				}
 			}
 		}
-		// 抽屉拖动全程拦截默认行为：内容滚动区不参与这次手势
 		e.preventDefault()
+		movePanel(y, stampOf(e))
+	}
+
+	// #ifdef MP-WEIXIN
+	// 内部守卫已在视图层确认起点和方向，只把接管后的移动交给面板。
+	const onSheetDrag = (point : SheetDragPoint) => {
+		if (!fromList || ctx.dragTouchId == null || point.id !== ctx.dragTouchId) return
+		if (!canContinue()) {
+			onTouchCancel()
+			return
+		}
+		if (ctx.mode !== 'sheet') claim(startY + LOCK)
+		movePanel(point.y, point.time > 0 ? point.time : Date.now())
+	}
+	// #endif
+
+	const movePanel = (y : number, now : number) => {
 		const top = 0
 		const bottom = ctx.layout.yClosed()
-		const raw = baseY + (p.screenY - startY)
-		// 正文边界只决定何时接管。接管后的反向拖动与头部共用阻尼。
-		const limit = ctx.liftLimit.value
+		const raw = baseY + (y - startY)
+		const limit = dragLiftLimit()
 		ctx.liftOffset.value = Math.min(limit * 0.99, rubber(-raw, limit, LIFT_STIFFNESS))
-		let y = raw < top ? top : raw
+		let panelY = raw < top ? top : raw
 		if (raw > bottom) {
 			// 露头停在关闭位继续向下拖：橡皮筋；其余形态停在关闭位
-			y = ctx.form.value.peek ? bottom + rubber(raw - bottom, DOWN_RUBBER) : bottom
+			panelY = ctx.form.value.peek ? bottom + rubber(raw - bottom, DOWN_RUBBER) : bottom
 		}
-		if (y !== 0 || ctx.sheetY !== 0) {
-			ctx.motion.writeY(y)
+		if (panelY !== 0 || ctx.sheetY !== 0) {
+			ctx.motion.writeY(panelY)
 		}
-		sample(p, stampOf(e))
+		sample(y, now)
 	}
 
 	const onTouchEnd = (e : UniTouchEvent) => {
@@ -253,13 +328,13 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 			return
 		}
 		if (!touchHasEnded(e, ctx.dragTouchId)) return
-		if (ctx.mode === 'sheet' && !ctx.canDrag.value) {
+		if (!canContinue()) {
 			onTouchCancel()
 			return
 		}
 		// #ifdef MP-WEIXIN
 		const last = findTouch(e.changedTouches, ctx.dragTouchId)
-		if (last != null) sample(last, stampOf(e), V_STALE)
+		if (last != null) sample(touchY(last), stampOf(e), V_STALE)
 		// #endif
 		ctx.dragTouchId = null
 		const wasSheet = ctx.mode === 'sheet'
@@ -308,5 +383,18 @@ export const createSheetGesture = (ctx : SheetContext) : SheetGesture => {
 		ctx.mode = 'none'
 	}
 
-	return { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart }
+	const scroll = provideSheetScroll(ctx.props, {
+		lift: ctx.contentLift,
+		cancel: () => { if (!fromHeader) onTouchCancel() },
+		// #ifdef MP-WEIXIN
+		canPull: () => canPullFromList(ctx),
+		lock: LOCK,
+		drag: onSheetDrag,
+		// #endif
+	})
+
+	return {
+		scroll,
+		onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart, onHandleTouchStart
+	}
 }

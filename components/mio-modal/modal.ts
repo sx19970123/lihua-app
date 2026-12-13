@@ -11,12 +11,6 @@ type ModalHost = {
 }
 
 const hosts = new Map<UniPage, ModalHost>()
-let lastLayer = 1000
-
-// 与返回管理器的登记顺序一致，让后打开的 Modal 显示在上层。
-export function nextModalLayer(): number {
-	return ++lastLayer
-}
 
 export function registerModalHost(page: UniPage, host: ModalHost): () => void {
 	if (hosts.has(page)) throw new Error('每个页面只能挂载一个 ModalHost')
@@ -26,9 +20,11 @@ export function registerModalHost(page: UniPage, host: ModalHost): () => void {
 	}
 }
 
+/** 与宿主登记时的 $page 保持一致，兼容直接返回页面实例的平台。 */
 function activeHost(): ModalHost | undefined {
 	const pages = getCurrentPages()
-	const page = pages[pages.length - 1]
+	const top = pages[pages.length - 1] as (UniPage & { $page?: UniPage }) | undefined
+	const page = top?.$page ?? top
 	return page == null ? undefined : hosts.get(page)
 }
 

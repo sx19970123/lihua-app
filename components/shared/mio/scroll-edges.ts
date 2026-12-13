@@ -1,14 +1,15 @@
 import { ref } from 'vue'
 import { observeElementSize, readElementRect, readRectDimension } from '@/utils/mio/components/measure'
 
-// 用滚动事件和容器量测共同判断列表是否到底。
-export function createRefreshBottom() {
+// 原生滚动与 mio-refresh-scroll 共用真实边界，分页预加载的阈值不参与判定。
+export function createScrollEdges(initialTop: number = 0) {
 	const scrollElement = ref<UniElement | null>(null)
 	const contentElement = ref<UniElement | null>(null)
 	const atBottom = ref(false)
+	let scrollTop = Number.isFinite(initialTop) ? initialTop : 0
+	const atTop = ref(scrollTop <= 0)
 	let viewportHeight = 0
 	let contentHeight: number | null = null
-	let scrollTop = 0
 	let measurement = 0
 	let scrollRevision = 0
 	let disposed = false
@@ -27,15 +28,15 @@ export function createRefreshBottom() {
 		if (disposed) return
 		const id = ++measurement
 		const revision = scrollRevision
-		const [viewport, content] = await Promise.all([
-			readElementRect(scrollElement.value), readElementRect(contentElement.value)
-		])
-		if (disposed || id !== measurement) return
+		const windowEl = scrollElement.value
+		const bodyEl = contentElement.value
+		const [viewport, content] = await Promise.all([readElementRect(windowEl), readElementRect(bodyEl)])
+		if (disposed || id !== measurement || windowEl !== scrollElement.value || bodyEl !== contentElement.value) return
 		const height = readRectDimension(viewport, 'height')
 		const size = readRectDimension(content, 'height')
-		if (height == null || height <= 0 || size == null) return
+		if (height == null || height <= 0) return
 		viewportHeight = height
-		if (scrollRevision === revision) contentHeight = size
+		if (scrollRevision === revision && size != null) contentHeight = size
 		updateBottom()
 	}
 
@@ -43,12 +44,20 @@ export function createRefreshBottom() {
 	function onScroll(event: UniScrollEvent) {
 		const { scrollTop: nextTop, scrollHeight } = event.detail
 		if (disposed || !Number.isFinite(nextTop)) return
+		if (viewportHeight <= 0 && nextTop < scrollTop - 2) atBottom.value = false
 		scrollTop = nextTop
+		atTop.value = nextTop <= 0
 		if (Number.isFinite(scrollHeight) && scrollHeight > 0) {
 			scrollRevision++
 			contentHeight = scrollHeight
 		}
 		updateBottom()
+	}
+
+	// 仅供手动接入的原生列表在确认到底时调用。
+	function markBottom() {
+		scrollRevision++
+		atBottom.value = true
 	}
 
 	// 失效旧列表的在途量测，保留上一次已发布的状态直到新尺寸有效。
@@ -73,5 +82,8 @@ export function createRefreshBottom() {
 		stopContent?.()
 	}
 
-	return { scrollElement, contentElement, atBottom, measureBottom, onScroll, invalidateBottom, observeBottom, disposeBottom }
+	return {
+		scrollElement, contentElement, atTop, atBottom, measureBottom, onScroll, markBottom,
+		invalidateBottom, observeBottom, disposeBottom
+	}
 }

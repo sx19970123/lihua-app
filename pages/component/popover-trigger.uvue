@@ -1,0 +1,107 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="我的追番" badge="长按预览" desc="轻点记一集，长按预览。滑入菜单松手确认，滑出菜单继续拖动。" />
+		<view class="series-grid">
+			<view v-for="item in series" :key="item.title" class="series-cell">
+				<mio-popover-trigger :popover="popover" :value="item" @click="watchNext">
+					<demo-series-card :item="item" />
+				</mio-popover-trigger>
+			</view>
+		</view>
+
+		<mio-popover :controller="popover" :glass="{ enabled: true }">
+			<template #preview="{ value }">
+				<demo-series-card v-if="isSeries(value)" :item="value" />
+			</template>
+			<template #default="{ value, close }">
+				<view v-if="isSeries(value)" class="series-actions">
+					<mio-menu :options="menuOptions(value)" @select="selectAction(value, $event, close)" />
+				</view>
+			</template>
+		</mio-popover>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { usePopover } from '@/components/mio-popover/popover'
+	import type { MioMenuOption } from '@/components/mio-menu/types'
+	import DemoHeader from './demo-header.uvue'
+	import DemoSeriesCard from './demo-series-card.uvue'
+
+	const series = ref([
+		{ title: '群青列车', color: '#4063b8', city: true, watched: 8, total: 12, favorite: true },
+		{ title: '落日邮局', color: '#db7245', city: false, watched: 3, total: 10, favorite: false },
+		{ title: '青岚小径', color: '#348779', city: false, watched: 0, total: 13, favorite: false },
+		{ title: '月光放映室', color: '#8058a4', city: true, watched: 12, total: 12, favorite: true },
+		{ title: '樱色信号', color: '#c35378', city: true, watched: 1, total: 12, favorite: false },
+		{ title: '夏日观测站', color: '#2781a8', city: false, watched: 19, total: 24, favorite: true },
+		{ title: '山间的灯', color: '#b08532', city: false, watched: 5, total: 11, favorite: false },
+		{ title: '凌晨四点半', color: '#50638d', city: true, watched: 7, total: 13, favorite: false },
+		{ title: '风向标', color: '#338fa1', city: true, watched: 0, total: 12, favorite: true },
+		{ title: '野莓与星辰', color: '#a45688', city: false, watched: 12, total: 12, favorite: false },
+		{ title: '风吹麦浪', color: '#798942', city: false, watched: 8, total: 10, favorite: false },
+		{ title: '晚霞电台', color: '#c05c51', city: true, watched: 6, total: 12, favorite: true }
+	])
+	type Series = (typeof series.value)[number]
+	const popover = usePopover<Series>()
+
+	// 将通用触发器和插槽传回的数据收窄为本页的番剧条目。
+	function isSeries(value: unknown): value is Series {
+		return value != null && typeof value === 'object' && 'title' in value
+			&& 'watched' in value && 'total' in value && 'favorite' in value && 'color' in value && 'city' in value
+	}
+
+	// 已看完的番剧保留进度，重新追番需从菜单中选择。
+	function watchNext(item: unknown) {
+		if (!isSeries(item)) return
+		if (item.watched === item.total) {
+			uni.showToast({ title: '已看完，长按可重新追番', icon: 'none' })
+			return
+		}
+		updateSeries(item, { watched: item.watched + 1 })
+	}
+
+	// 根据当前卡片的追番进度和收藏状态生成菜单。
+	function menuOptions(item: Series): MioMenuOption[] {
+		const complete = item.watched === item.total
+		return [
+			{ key: 'undo', label: '撤回一集', icon: 'minus', disabled: item.watched === 0 },
+			{ key: 'finish', label: complete ? '重新追番' : '标记看完', icon: complete ? 'refresh' : 'check-circle', divider: true },
+			{ key: 'favorite', label: item.favorite ? '取消收藏' : '加入收藏', icon: 'star' }
+		]
+	}
+
+	// 按标题找到列表里的原对象，保持预览退场期间触发器绑定的对象不变。
+	function updateSeries(item: Series, changes: Partial<Series>) {
+		const current = series.value.find(entry => entry.title === item.title)
+		if (current != null) Object.assign(current, changes)
+	}
+
+	// 只更新唤起菜单的卡片。
+	function selectAction(item: Series, option: MioMenuOption, close: () => void) {
+		if (option.key === 'undo') updateSeries(item, { watched: Math.max(0, item.watched - 1) })
+		if (option.key === 'finish') updateSeries(item, { watched: item.watched === item.total ? 0 : item.total })
+		if (option.key === 'favorite') updateSeries(item, { favorite: !item.favorite })
+		close()
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+
+	.series-grid {
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		overflow: visible;
+	}
+	.series-cell {
+		width: 48%;
+		margin-top: var(--mio-gap-lg);
+		overflow: visible;
+	}
+	.series-actions {
+		width: 192px;
+	}
+</style>

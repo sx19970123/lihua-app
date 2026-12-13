@@ -38,7 +38,7 @@ const sources = [
     ['utils/mio', 'mio-ui/utils'],
     ...plugins.map(id => ['uni_modules/' + id, id]),
 ]
-const imports = /(?:<style\b[^>]*\bsrc\s*=\s*|\bfrom\s+|(?:^|\s)@?import\s*\(?\s*|\burl\(\s*)['"]([^'"\r\n]+)['"]/gm
+const imports = /(?:<(?:style|script)\b[^>]*\bsrc\s*=\s*|\bfrom\s+|(?:^|\s)@?import\s*\(?\s*|\burl\(\s*)['"]([^'"\r\n]+)['"]/gm
 
 // 同时处理别名和相对路径。组件与共享代码在交付包内的相对层级可能不同。
 function publishImports(text, source, file) {
@@ -113,7 +113,7 @@ function collect(lite) {
             const data = readFileSync(join(root, source))
             if (file.endsWith('.ttf')) files.set(file, data)
             else {
-                assert.match(file, /\.(?:uvue|ts|scss|json|uts|kt|swift|md)$/)
+                assert.match(file, /\.(?:uvue|ts|wxs|scss|json|uts|kt|swift|md)$/)
                 const text = selectEdition(data.toString(), source, lite)
                 files.set(file, /\.(?:uvue|ts|scss)$/.test(file) ? publishImports(text, source, file) : text)
             }

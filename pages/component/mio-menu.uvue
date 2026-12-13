@@ -1,0 +1,62 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="菜单 Menu" badge="操作"
+			desc="按住一项上下滑动，高亮会跟随手指。切换到其他可选项时轻震一下，松手确认。" />
+
+		<view class="demo-section">
+			<mio-card title="追番列表排序" :extra="selected.label">
+				<mio-menu :options="options" :root-class="outline ? 'menu-demo-outline' : undefined"
+					:root-style="narrow ? narrowStyle : undefined" @select="selectSort" />
+			</mio-card>
+			<text class="demo-hint">试试滑到禁用项或移出菜单再松手，原来的排序会保留。</text>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="菜单外观">
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">描边（root-class）</text>
+					<mio-switch v-model="outline" />
+				</view>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">收窄（root-style）</text>
+					<mio-switch v-model="narrow" />
+				</view>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { MioMenuOption } from '@/components/mio-menu/types'
+	import DemoHeader from './demo-header.uvue'
+
+	const sorts: MioMenuOption[] = [
+		{ key: 'updated', label: '最近更新', icon: 'refresh' },
+		{ key: 'airDate', label: '最早开播', icon: 'calendar' },
+		{ key: 'rating', label: '评分最高', icon: 'star' },
+		{ key: 'popularity', label: '热度优先（禁用）', icon: 'lock', disabled: true, divider: true },
+		{ key: 'added', label: '最近添加', icon: 'plus' }
+	]
+	const selected = ref<MioMenuOption>(sorts[0])
+	const options = computed<MioMenuOption[]>(() => sorts.map(item => ({
+		...item, checked: item.key === selected.value.key
+	})))
+	const outline = ref(false)
+	const narrow = ref(false)
+	const narrowStyle = { width: '85%', alignSelf: 'center' }
+
+	// 确认选项后同时更新卡片标题栏和菜单勾选。
+	function selectSort(option: MioMenuOption) {
+		selected.value = option
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import '@/styles/mio/typography.scss';
+	@import './demo-common.scss';
+
+	.menu-demo-outline {
+		border: 1px solid var(--mio-primary);
+	}
+</style>

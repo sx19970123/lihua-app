@@ -556,6 +556,9 @@ function themePalette(dark : boolean) {
         secondaryActiveBg, switchOffBg: dark ? secondaryActiveBg : '#c5c5c5',
         tertiaryColor: neutral('#74787c', 39),
         fourthColor: neutral('#b5b9bd', 26), emphasisColor: foreground, emphasisBg: surface,
+        // 悬浮面板在深色背景上同时靠底色和四周阴影区分层次。
+        floatingBg: dark ? mix(surface, paper, 4) : surface,
+        shadowFloat: '0 0 16px ' + alpha(ink, dark ? 0.5 : 0.16),
         borderColor: border, rowDividerColor: alpha(foreground, dark ? 0.09 : 0.07),
         rowRippleColor: rowRipple, activeBg: neutral(divider, 26),
         disabledColor: neutral('#b5b9bd', 26), disabledBorderColor: neutral('#d1d4d6', 38),

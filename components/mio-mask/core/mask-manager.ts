@@ -1,5 +1,8 @@
 // 同页实例共享原生条带。登记顺序即打开顺序；尺寸更新不改变点击优先级。
 import { onMaskTap, showMaskRegionsChecked, setMaskRegionAlphas, hideMask } from '@/uni_modules/mio-native-mask'
+// #ifdef APP-IOS
+import { setMaskFrame } from '@/uni_modules/mio-native-mask'
+// #endif
 import { MIO_MASK_ALPHA } from '@/utils/mio/tokens'
 import type { MaskContext } from '../mask-context'
 import type { MaskStrips } from './mask-platform'
@@ -19,6 +22,7 @@ function cancelRetry() {
 	retryTimer = null
 }
 
+// 等宿主页的布局稳定后重算条带。
 function retryLater(attempt : number) {
 	if (attempt >= retryDelays.length || retryTimer != null) return
 	retryTimer = setTimeout(() => {
@@ -33,6 +37,7 @@ function retryLater(attempt : number) {
 
 let tapRegistered = false
 
+// 每次只向覆盖该区域的顶层实例派发点击，包含透明遮罩。
 function tapRegion(windowStrip : boolean) {
 	for (let i = visible.length - 1; i >= 0; i--) {
 		const entry = visible[i]
@@ -43,10 +48,12 @@ function tapRegion(windowStrip : boolean) {
 	}
 }
 
+// 透明实例和页内节点尚未就绪的实例先拦截触摸，不能抢在页面之前压暗原生栏。
 function alphas() {
 	let topTransmission = 1
 	let barTransmission = 1
 	for (const { ctx, strips } of visible) {
+		if (ctx.props.transparent || ctx.rootEl.value == null) continue
 		const transmission = 1 - ctx.progress * MIO_MASK_ALPHA
 		if (strips.contentTop > 0) topTransmission *= transmission
 		if (strips.window.length > 0) barTransmission *= transmission
@@ -54,13 +61,25 @@ function alphas() {
 	return { top: 1 - topTransmission, bar: 1 - barTransmission }
 }
 
-export function updateMaskProgress(ctx : MaskContext) {
-	if (registration && visible.some(entry => entry.ctx === ctx)) {
-		const alpha = alphas()
-		setMaskRegionAlphas(alpha.top, alpha.bar)
+// 返回 true 表示原生已接管这一帧的页内透明度，不能再排一次样式更新。
+export function updateMaskProgress(ctx : MaskContext, opacity : number) : boolean {
+	if (!registration || !visible.some(entry => entry.ctx === ctx)) return false
+	const alpha = alphas()
+	// #ifdef APP-IOS
+	const element = ctx.rootEl.value
+	if (element != null) {
+		try {
+			if (setMaskFrame(element, opacity, alpha.top, alpha.bar)) return true
+		} catch {
+			// 自定义基座尚未更新时继续走分开写入的路径。
+		}
 	}
+	// #endif
+	setMaskRegionAlphas(alpha.top, alpha.bar)
+	return false
 }
 
+// 按当前宿主页及可见范围挂载或复用原生条带。
 export function refreshNativeMasks(attempt : number = 0) {
 	cancelRetry()
 	visible = entries.filter(entry => !entry.ctx.platform.isCovered())
@@ -104,6 +123,7 @@ export function refreshNativeMasks(attempt : number = 0) {
 	})
 }
 
+// 首次注册确定点击顺序，后续挂载只更新几何。
 export function attachMask(ctx : MaskContext) {
 	const strips = ctx.platform.buildStrips()
 	const existing = entries.find(entry => entry.ctx === ctx)
@@ -115,6 +135,7 @@ export function attachMask(ctx : MaskContext) {
 	refreshNativeMasks()
 }
 
+// 注销一层后恢复其余遮罩的颜色和点击。
 export function detachMask(ctx : MaskContext) {
 	const index = entries.findIndex(entry => entry.ctx === ctx)
 	if (index < 0) {

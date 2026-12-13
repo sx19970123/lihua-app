@@ -56,6 +56,7 @@
 	import { MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
 	import ModalSurface from './parts/modal-surface.uvue'
 	import { useBackManager } from '@/utils/mio/components/back-manager'
+	import { nextOverlayLayer, OVERLAY_PRIORITY } from '@/utils/mio/components/overlay-layer'
 	import { useFormFactor, WIDE_MIN } from '@/utils/mio/form-factor'
 	// @mio:standard
 	import { resolveColors } from '@/utils/mio/components/color'
@@ -64,7 +65,6 @@
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 	import { useMioTheme } from '@/utils/mio/theme'
 	// @mio:end
-	import { nextModalLayer } from './modal'
 	import type { ModalProps, ModalAction, ModalConfirmVariant } from './types'
 
 	const props = withDefaults(defineProps<ModalProps & { rootClass?: string, rootStyle?: StyleValue }>(), {
@@ -91,7 +91,7 @@
 	const rendered = ref(false)
 	const entered = ref(false)
 	const displayConfirmLoading = ref(false)
-	const layer = ref(1001)
+	const layer = ref<number>(OVERLAY_PRIORITY)
 
 	// @mio:standard
 	const glass = computed(() => resolveGlassOptions(props.glass))
@@ -221,7 +221,7 @@
 
 	useBackManager(() => rendered.value, () =>
 		!props.visible || !entered.value || props.confirmLoading ? 'block' : props.backBehavior,
-	cancel, 1001)
+	cancel, OVERLAY_PRIORITY)
 
 	// 关闭与清除 loading 可能在同一次更新里发生，退出期间保留按钮最后的可见状态。
 	watch(() => props.confirmLoading, (loading: boolean) => {
@@ -232,7 +232,7 @@
 		entered.value = false
 		if (visible) {
 			displayConfirmLoading.value = props.confirmLoading
-			if (!rendered.value) layer.value = nextModalLayer()
+			if (!rendered.value) layer.value = nextOverlayLayer()
 			rendered.value = true
 		}
 	}, { immediate: true })

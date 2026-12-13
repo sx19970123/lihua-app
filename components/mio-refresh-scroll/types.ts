@@ -1,24 +1,40 @@
 import type { StyleValue } from 'vue'
 import type { LoadMoreStatus } from '@/components/mio-load-more/types'
 
+// 默认是纵向滚动容器，父容器需提供可用高度。refresh 和 load-more 可单独使用，也可同时传入。
+// 直接放入 mio-sheet 默认插槽即可自动交接手势，无需手动绑定滚动边界或补 lift 留白。
 export interface MioRefreshScrollProps {
-	// 根样式作用于最外层的滚动窗口。
+	// 最外层滚动窗口的附加类名。
 	rootClass?: string
+	// 最外层滚动窗口的附加样式。
 	rootStyle?: StyleValue
 	// 数据源身份。切换时重置刷新及分页状态，调用方仍需隔离旧数据写入。
 	sourceKey?: string | number
-	// 下拉刷新请求，拒绝时显示刷新失败。
-	refresh: () => Promise<void>
+	// 下拉刷新请求，省略时不启用刷新；请求拒绝时显示刷新失败。
+	refresh?: () => Promise<void>
+	// 传入 refresh 后默认开启，顶部下拉优先刷新，仍可拖动抽屉头部收起。
+	// 关闭时清除刷新提示并忽略未完成的刷新结果，下一次顶部下拉可交给抽屉。
+	refresherEnabled?: boolean
 	// 请求下一页，省略时隐藏分页器。
 	loadMore?: () => Promise<void>
-	// 是否还可继续加载。
+	// 分页默认还有下一页。最后一页设为 false，请求结束且列表到底后，App 和 Web 才允许抽屉接管上提。
 	hasMore?: boolean
 	// 下拉触发刷新的距离，单位 px。
 	refreshThreshold?: number
 	// 刷新提示区高度，单位 px。
 	refreshHeaderHeight?: number
-	// 触发下一页时距底部的距离，单位 px。
+	// 距底部多少 px 时触发 scrolltolower 和预加载。判断是否真正到底请监听 bottom-change。
 	lowerThreshold?: number
+	// 距顶部多少 px 时触发 scrolltoupper。
+	upperThreshold?: number
+	// 纵向滚动位置，单位 px。
+	scrollTop?: number
+	// 滚动到指定子元素的 id。
+	scrollIntoView?: string
+	// 通过属性改变位置时使用动画。
+	scrollWithAnimation?: boolean
+	// 显示原生滚动条。
+	showScrollbar?: boolean
 	// 在列表末尾预留底部安全区。
 	safeAreaBottom?: boolean
 	// 允许滚动容器在边界回弹。

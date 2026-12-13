@@ -1,10 +1,23 @@
 <template>
+	<!-- #ifdef MP-WEIXIN -->
+	<!-- 内容和操作区先处理触摸，根节点按方向拦截背景滚动。 -->
+	<view class="mio-swipe-action" :class="[props.rootClass, removing ? 'mio-swipe-action-removing' : '']" :style="resolvedRootStyle"
+		:data-axis="guardAxis" :data-slop="DRAG_SLOP"
+		@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
+	<!-- #endif -->
+	<!-- #ifndef MP-WEIXIN -->
 	<view class="mio-swipe-action" :class="[props.rootClass, removing ? 'mio-swipe-action-removing' : '']" :style="resolvedRootStyle"
 		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+	<!-- #endif -->
 		<!-- 行底分隔线（消费方内层行须 :divider="false"） -->
 		<mio-divider v-if="divider" class="mio-swipe-line" no-margin :hairline="false" />
 		<!-- 裁切层（上探 1px 的按钮容器）：裁掉初始藏行外的按钮组，并盖住上一行底线 -->
+		<!-- #ifdef MP-WEIXIN -->
+		<view class="mio-swipe-clip" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
 		<view class="mio-swipe-clip">
+		<!-- #endif -->
 			<!-- 色块（恒宽叠塔）：宽=自身+靠内容侧全部，初始整体藏行外；DOM 顺序=层序 -->
 			<!-- 左组：锚行左缘，数组序=远端→贴内容 -->
 			<!-- 元素 ref 仅 app/鸿蒙/H5 使用；属性级无条件编译，按钮组按平台分两份（只差 ref） -->
@@ -100,7 +113,8 @@
 		</view>
 		<!-- #endif -->
 		<!-- #ifdef MP-WEIXIN -->
-		<view class="mio-swipe-content" :style="contentStyle">
+		<view class="mio-swipe-content" :style="contentStyle"
+			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 			<slot />
 		</view>
 		<!-- #endif -->
@@ -113,6 +127,8 @@
 	// 平台分叉第 3 级，微信使用响应式样式载体，其余端直接写入节点。
 	// #ifdef MP-WEIXIN
 	import { createPlatform } from './core/platform/mp'
+	import { isSwipeLocked } from './core/mutex'
+	import { DRAG_SLOP } from '@/utils/mio/components/touch'
 	// #endif
 	// #ifndef MP-WEIXIN
 	import { createPlatform } from './core/platform/app'
@@ -166,6 +182,11 @@
 	const { removing, leftList, rightList, btnStyleL, btnStyleR, textStyleL, textStyleR, contentStyle, contentEl, btnElsL, textElsL, btnElsR, textElsR, spinnerAtL, spinnerAtR, spinnerStyleL, spinnerStyleR, confirmSide, confirmIndex, confirmLabel } = ctx
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
 	const { onActionClick } = ctx.confirm
+	// #ifdef MP-WEIXIN
+	// 与逻辑层的同页互斥规则一致，拒绝侧滑时仍可滚动列表。
+	const guardAxis = computed(() => props.disabled || ctx.gear.isLocked() || ctx.confirming.value ||
+		props.actions.length === 0 || isSwipeLocked(ctx.page) ? '' : 'x')
+	// #endif
 
 	const theme = useMioTheme()
 
@@ -277,6 +298,10 @@
 		clearOpen(ctx.page, ctx.gear.closeSelf)
 	})
 </script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<!-- #endif -->
 
 <style lang="scss">
 	/* 按压类（press.scss） */

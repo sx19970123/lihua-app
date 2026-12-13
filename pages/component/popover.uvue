@@ -1,0 +1,195 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="弹出层 Popover" desc="点右侧按钮，按住菜单项上下滑动，松手确认。" badge="弹层" />
+
+		<view v-if="glassSupported" class="demo-section popover-card">
+			<view class="demo-switch-row">
+				<text class="mio-t-base mio-c-emphasis">液态玻璃 · Q 弹</text>
+				<mio-switch v-model="glassEnabled" />
+			</view>
+		</view>
+
+		<view class="demo-section popover-card">
+			<view class="popover-row">
+				<view class="popover-summary">
+					<text class="mio-t-lg mio-c-emphasis mio-w-bold">追番提醒</text>
+					<text class="demo-mt-sm mio-t-base mio-c-primary">{{ reminder }}</text>
+				</view>
+				<mio-popover :glass="glass">
+					<template #anchor="{ toggle }">
+						<mio-button icon="grid" aria-label="设置追番提醒" round type="secondary" @click="toggle()" />
+					</template>
+					<template #default="{ close }">
+						<view class="popover-options">
+							<mio-menu :options="reminderOptions" @select="selectReminder($event, close)" />
+						</view>
+					</template>
+				</mio-popover>
+			</view>
+		</view>
+
+		<view class="demo-section popover-card">
+			<text class="mio-t-lg mio-c-emphasis mio-w-bold">自动定位</text>
+			<text class="demo-hint">上下滚动页面，试试同一个按钮在屏幕边缘时的展开方向。</text>
+			<view class="popover-row demo-mt-lg">
+				<mio-popover v-for="place in places" :key="place" :glass="glass">
+					<template #anchor="{ toggle }">
+						<mio-button :text="place" variant="filled" round @click="toggle()" />
+					</template>
+					<template #default="{ close }">
+						<view class="popover-panel">
+							<text class="mio-t-lg mio-c-emphasis">{{ place }}按钮</text>
+							<text class="demo-hint">面板会根据按钮周围的剩余空间调整位置。</text>
+							<view class="demo-mt-md">
+								<mio-button size="small" block text="收起" @click="close()" />
+							</view>
+						</view>
+					</template>
+				</mio-popover>
+			</view>
+			<view class="demo-mt-lg">
+				<mio-button :text="'底层按钮 · 已点击 ' + taps + ' 次'" type="secondary" block @click="taps++" />
+			</view>
+			<text class="demo-hint">面板展开时点底层按钮，只会收起面板，次数保持不变。</text>
+		</view>
+
+		<view class="demo-section popover-card">
+			<text class="mio-t-lg mio-c-emphasis mio-w-bold">按需滚动</text>
+			<text class="demo-hint">列表较短时滑动选集，松手确认。列表超高时上下滚动，点按选集。</text>
+			<view class="demo-switch-row demo-mt-md">
+				<text class="mio-t-base mio-c-secondary">仅显示前 3 集</text>
+				<mio-switch v-model="shortList" />
+			</view>
+			<view class="demo-mt-md popover-start">
+				<mio-popover :glass="glass">
+					<template #anchor="{ toggle }">
+						<mio-button :text="'第 ' + episode + ' 集'" icon="list" round @click="toggle()" />
+					</template>
+					<template #default="{ close }">
+						<view class="popover-options">
+							<mio-menu :options="episodeOptions" @select="selectEpisode($event, close)" />
+						</view>
+					</template>
+				</mio-popover>
+			</view>
+		</view>
+
+		<view class="demo-section popover-card">
+			<text class="mio-t-lg mio-c-emphasis mio-w-bold">面板外观</text>
+			<view class="demo-switch-row demo-mt-md">
+				<text class="mio-t-base mio-c-secondary">描边（root-class）</text>
+				<mio-switch v-model="outline" />
+			</view>
+			<view class="demo-switch-row">
+				<text class="mio-t-base mio-c-secondary">小圆角（root-style）</text>
+				<mio-switch v-model="smallRadius" />
+			</view>
+			<view class="demo-mt-md popover-end">
+				<mio-popover :glass="glass" :root-class="outline ? 'popover-outline' : undefined"
+					:root-style="smallRadius ? compactStyle : undefined">
+					<template #anchor="{ toggle }">
+						<mio-button text="预览面板" icon="eye" round @click="toggle()" />
+					</template>
+					<template #default="{ close }">
+						<view class="popover-panel">
+							<text class="mio-t-lg mio-c-emphasis">{{ outline ? '主题色描边' : '无描边' }}</text>
+							<text class="demo-hint">{{ smallRadius ? '小圆角' : '默认圆角' }}</text>
+							<view class="demo-mt-md">
+								<mio-button text="收起" size="small" type="secondary" block @click="close()" />
+							</view>
+						</view>
+					</template>
+				</mio-popover>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { MioMenuOption } from '@/components/mio-menu/types'
+	import { supportsGlass } from '@/utils/mio/components/glass'
+	import { MIO_RADIUS_MD } from '@/utils/mio/tokens'
+	import DemoHeader from './demo-header.uvue'
+
+	const glassSupported = supportsGlass()
+	const glassEnabled = ref(glassSupported)
+	const glass = computed(() => ({ enabled: glassEnabled.value }))
+	const reminders = ['准时提醒', '提前 5 分钟', '提前 15 分钟', '提前 30 分钟', '提前 1 小时', '关闭提醒']
+	const places = ['左侧', '中间', '右侧']
+	const reminder = ref('提前 15 分钟')
+	const episode = ref(1)
+	const shortList = ref(false)
+	const reminderOptions = computed<MioMenuOption[]>(() => reminders.map(label => ({
+		key: label, label, checked: label === reminder.value
+	})))
+	const episodeOptions = computed<MioMenuOption[]>(() => {
+		const count = shortList.value ? 3 : 24
+		return Array.from({ length: count }, (_, index) => ({
+			key: index + 1, label: '第 ' + (index + 1) + ' 集', checked: index + 1 === episode.value, divider: index + 1 < count
+		}))
+	})
+	const taps = ref(0)
+	const outline = ref(false)
+	const smallRadius = ref(false)
+	const compactStyle = { borderRadius: MIO_RADIUS_MD + 'px' }
+
+	// 记录提醒时间并关闭当前弹出层。
+	function selectReminder(option: MioMenuOption, close: () => void) {
+		reminder.value = option.label
+		close()
+	}
+
+	// 选集后把结果同步到触发按钮。
+	function selectEpisode(option: MioMenuOption, close: () => void) {
+		if (typeof option.key !== 'number') return
+		episode.value = option.key
+		close()
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+	@import '@/styles/mio/typography.scss';
+
+	.popover-card {
+		padding: var(--mio-gap-lg);
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius);
+	}
+
+	.popover-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		overflow: visible;
+	}
+
+	.popover-summary {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.popover-start {
+		align-items: flex-start;
+		overflow: visible;
+	}
+
+	.popover-end {
+		align-items: flex-end;
+		overflow: visible;
+	}
+
+	.popover-options {
+		width: 208px;
+	}
+
+	.popover-panel {
+		width: 216px;
+		padding: var(--mio-gap-lg);
+	}
+
+	.popover-outline {
+		border: 2px solid var(--mio-primary);
+	}
+</style>

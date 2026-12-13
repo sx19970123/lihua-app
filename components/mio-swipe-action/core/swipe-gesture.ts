@@ -1,5 +1,5 @@
 // 侧滑·手势：触点跟踪、方向判定、跨域阻尼与松手选档
-import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
+import { DRAG_SLOP, findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 import { SIDE_L, SIDE_R } from './swipe-platform'
 import { closeOthers, markOpen } from './mutex'
 import type { SwipeContext } from '../swipe-context'
@@ -41,8 +41,9 @@ export const createSwipeGesture = (ctx : SwipeContext) : SwipeGesture => {
 		if (ctx.platform.takeConfirmBarHit()) {
 			return
 		}
-		if (ctx.dragTouchId != null || !ctx.actionsReady || ctx.props.disabled === true ||
-			ctx.gear.isLocked() || !closeOthers(ctx.page, ctx.gear.closeSelf)) return
+		// 其他行上的第二指不能收起首指正在操作的行。
+		if (e.touches.length > 1 || ctx.dragTouchId != null || !ctx.actionsReady || ctx.props.actions.length === 0 ||
+			ctx.props.disabled === true || ctx.gear.isLocked() || !closeOthers(ctx.page, ctx.gear.closeSelf)) return
 		ctx.dragCancelled = false
 		ctx.crossDamp = -1
 		lastDriveT = 0
@@ -56,8 +57,8 @@ export const createSwipeGesture = (ctx : SwipeContext) : SwipeGesture => {
 			return
 		}
 		ctx.dragTouchId = t.identifier
-		startX = t.screenX
-		startY = t.screenY
+		startX = t.screenX ?? t.clientX
+		startY = t.screenY ?? t.clientY
 		baseX = ctx.currentX
 		velMs = 0
 		trackX = baseX
@@ -74,11 +75,11 @@ export const createSwipeGesture = (ctx : SwipeContext) : SwipeGesture => {
 		if (p == null) {
 			return
 		}
-		const dx = p.screenX - startX
-		const dy = p.screenY - startY
+		const dx = (p.screenX ?? p.clientX) - startX
+		const dy = (p.screenY ?? p.clientY) - startY
 		if (horizontal == null) {
-			// 方向判定：位移过 5px 才定（与轻扫展开阈值匹配），纵向意图让位滚动
-			if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+			// 方向只判一次，纵向起手始终留给列表。
+			if (Math.abs(dx) > DRAG_SLOP || Math.abs(dy) > DRAG_SLOP) {
 				horizontal = Math.abs(dx) > Math.abs(dy) && markOpen(ctx.page, ctx.gear.closeSelf, ctx.gear.isLocked)
 				if (horizontal) {
 					// 确认横滑后从当前画面接管，纯点按和纵滚不打断补间。
@@ -139,9 +140,10 @@ export const createSwipeGesture = (ctx : SwipeContext) : SwipeGesture => {
 		ctx.platform.clearConfirmBarHit()
 		if (id == null) return
 		const end = findTouch(e.changedTouches, id)
+		const endX = end?.screenX ?? end?.clientX
 		if (horizontal === true && !ctx.dragCancelled && !ctx.props.disabled && !ctx.gear.isLocked() &&
-			end != null && Number.isFinite(end.screenX) && baseX + end.screenX - startX !== ctx.currentX) {
-			driveDrag(end.screenX - startX)
+			endX != null && Number.isFinite(endX) && baseX + endX - startX !== ctx.currentX) {
+			driveDrag(endX - startX)
 		}
 		ctx.dragTouchId = null
 		// 跨域受阻位：压进对侧的有效位移（须在清标记前折算），0=不在受阻位
@@ -175,9 +177,9 @@ export const createSwipeGesture = (ctx : SwipeContext) : SwipeGesture => {
 			return
 		}
 		// 分侧分向阈值：收起域起拖 5px 轻扫即开（灵敏）；开态域起拖回拖过半保持本侧开
-		if (-ctx.currentX > (fromR ? ctx.sides[SIDE_R].g.total / 2 : 5)) {
+		if (-ctx.currentX > (fromR ? ctx.sides[SIDE_R].g.total / 2 : DRAG_SLOP)) {
 			ctx.gear.openAt(ctx.sides[SIDE_R])
-		} else if (ctx.currentX > (fromL ? ctx.sides[SIDE_L].g.total / 2 : 5)) {
+		} else if (ctx.currentX > (fromL ? ctx.sides[SIDE_L].g.total / 2 : DRAG_SLOP)) {
 			ctx.gear.openAt(ctx.sides[SIDE_L])
 		} else {
 			// 收起档：EMA 末速承接（松手前停顿则作废）

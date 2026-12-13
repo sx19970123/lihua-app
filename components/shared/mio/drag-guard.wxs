@@ -1,0 +1,94 @@
+// 逻辑层先处理位移，视图层仅在本次拖动归组件时拦截滚动。
+
+// 其他手指的移动或抬起不改变首指的归属。
+function findPoint(points, id) {
+    for (var i = 0; i < points.length; i++) {
+        if (points[i].identifier === id) return points[i]
+    }
+    return null
+}
+
+// 触下时读取可见滑块，动画中途也按屏幕上的实际边界命中。
+function hitsThumb(owner, data, point) {
+    var thumb = owner.selectComponent(data.thumb)
+    if (!thumb) return false
+    var box = thumb.getBoundingClientRect()
+    if (!box) return false
+    var vertical = data.axis === 'y'
+    var position = vertical ? point.clientY : point.clientX
+    var start = vertical ? box.top : box.left
+    var length = vertical ? box.height : box.width
+    var margin = data.margin * 1
+    return length > 0 && position >= start - margin && position <= start + length + margin
+}
+
+// 一次按压只记录起点，点击和未达到阈值的微小位移不拦截。
+function start(event, owner) {
+    var state = owner.getState()
+    if (event.touches.length > 1) return
+    state.mioDrag = null
+    var data = event.currentTarget.dataset
+    var point = event.changedTouches[0] || event.touches[0]
+    if (!data.axis || !point || (data.thumb && !hitsThumb(owner, data, point))) return
+    if (data.axis === 'down' && !data.top) return
+    state.mioDrag = {
+        id: point.identifier,
+        x: point.clientX,
+        y: point.clientY,
+        axis: data.axis,
+        claimed: false
+    }
+}
+
+// 只在首次越过阈值时判方向。纵滚让行后不再抢回，拖动中转向仍保持拦截。
+function move(event, owner) {
+    var state = owner.getState()
+    var drag = state.mioDrag
+    if (!drag) return
+    var data = event.currentTarget.dataset
+    if (data.axis !== drag.axis || (!drag.claimed && drag.axis === 'down' && !data.top)) {
+        state.mioDrag = null
+        return
+    }
+    var point = findPoint(event.changedTouches, drag.id) || findPoint(event.touches, drag.id)
+    if (!point) return
+    if (!drag.claimed) {
+        var dx = Math.abs(point.clientX - drag.x)
+        var dy = Math.abs(point.clientY - drag.y)
+        if (Math.max(dx, dy) <= data.slop) return
+        // 单向下拉先排除横滑和上滚，再等到面板的起拖距离。
+        if (drag.axis === 'down') {
+            var down = point.clientY - drag.y > dx
+            if (down && dy < data.lock) return
+            drag.claimed = down
+        } else {
+            drag.claimed = drag.axis === 'y' ? dy > dx : dx > dy
+        }
+        if (!drag.claimed) {
+            state.mioDrag = null
+            return
+        }
+    }
+    return false
+}
+
+// 松手和系统取消共用清理路径。
+function released(event, id) {
+    return event.changedTouches.length > 0 ? findPoint(event.changedTouches, id) : !findPoint(event.touches, id)
+}
+
+function finish(event, owner) {
+    var state = owner.getState()
+    var drag = state.mioDrag
+    if (drag && released(event, drag.id)) state.mioDrag = null
+}
+
+// 已由组件独占的区域拦截所有方向的移动。
+function blockActive(event) {
+    if (event.currentTarget.dataset.active === true) return false
+}
+
+module.exports = {
+    start: start, move: move, finish: finish, blockActive: blockActive,
+    findPoint: findPoint, released: released
+}

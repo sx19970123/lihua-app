@@ -1,0 +1,85 @@
+import { computed, ref, shallowRef } from 'vue'
+import type { MioMaskExpose } from '@/components/mio-mask/types'
+import type { MioPopoverHost, MioPopoverRequest } from './types'
+import type { MotionTarget, PopoverPlatform } from './core/popover-platform'
+import { validBox } from '@/utils/mio/components/measure'
+import type { PanelPlan } from './core/preview-presentation'
+import { panelStyles, previewTransform } from './core/preview-presentation'
+import { createPopoverMotion } from './core/popover-motion'
+import { createPopoverScroll } from './core/popover-scroll'
+import { createPopoverVisibility } from './core/popover-visibility'
+
+export type Phase = 'hidden' | 'preparing' | 'measuring' | 'entering' | 'open' | 'leaving'
+
+/** 每个实例仅持有正在显示的请求，无需监听整份业务列表。 */
+export function createPopoverContext(page: UniPage | null, createPlatform: (target: MotionTarget) => PopoverPlatform,
+	deferPreviewRelease: boolean) {
+	const anchor = ref<UniElement | null>(null)
+	const layer = ref<UniElement | null>(null)
+	const frame = ref<UniElement | null>(null)
+	const viewport = ref<UniElement | null>(null)
+	const body = ref<UniElement | null>(null)
+	const preview = ref<UniElement | null>(null)
+	const dragEl = ref<UniElement | null>(null)
+	const mask = ref<MioMaskExpose | null>(null)
+	const request = shallowRef<MioPopoverRequest | null>(null)
+	const widthLimit = ref<number | null>(null)
+	const placement = shallowRef<PanelPlan | null>(null)
+	const phase = ref<Phase>('hidden')
+	const rendered = computed(() => phase.value !== 'hidden')
+	const platform = createPlatform({ frame, body, preview, dragEl })
+	let lastDim = 0
+	/** 遮罩引用可能晚于定位返回，补写这一帧，零进度也保持挂载。 */
+	function syncMask() {
+		if (request.value != null) mask.value?.setProgress(lastDim, true)
+	}
+	const motion = createPopoverMotion(value => {
+		const plan = placement.value
+		const current = request.value
+		if (value.preview == null || current == null || plan == null || !('preview' in plan)) {
+			lastDim = 0
+			const limit = plan?.maxScale
+			platform.write(limit != null && value.scale > limit ? { ...value, scale: limit } : value)
+			return
+		}
+		const transform = previewTransform(plan, value.preview, current.scale)
+		platform.write(value, transform)
+		// 内容可见即可交接原手指，新的点击仍等到开场动画完成。
+		if (value.content > 0) current.slide?.frame(value.scale, transform.offsetY)
+		if (lastDim !== value.preview.mask) {
+			lastDim = value.preview.mask
+			syncMask()
+		}
+	})
+	const scroll = createPopoverScroll(placement)
+	const ctx = { page, anchor, layer, frame, viewport, body, preview, mask, request, widthLimit, placement, phase, motion, scroll }
+	const visibility = createPopoverVisibility(ctx, deferPreviewRelease)
+
+	/** 只有空闲的宿主可以接收新卡片。 */
+	function accept(next: MioPopoverRequest) {
+		if (rendered.value || !validBox(next.rect) || !Number.isFinite(next.scale) || next.scale <= 0) return false
+		request.value = next
+		return true
+	}
+
+	/** 预排版不隐藏原卡、不挂载遮罩，复用正常打开时的量测和取消逻辑。 */
+	function prepare(next: MioPopoverRequest) {
+		if (!accept(next)) return false
+		visibility.prepare()
+		return true
+	}
+
+	const host: MioPopoverHost = {
+		open(next) {
+			if (phase.value === 'preparing' ? request.value !== next : !accept(next)) return false
+			visibility.open()
+			return true
+		},
+		close: visibility.close,
+		cancel(target) {
+			if (request.value === target) visibility.dismiss()
+		}
+	}
+	const layout = computed(() => panelStyles(placement.value))
+	return { ...ctx, dragEl, rendered, platform, layout, host, prepare, syncMask, visibility }
+}

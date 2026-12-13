@@ -69,43 +69,23 @@
 		</view>
 
 		<mio-sheet-stack :edge-offset="10">
-			<mio-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :glass="stackGlass"
-				:body-at-top="stackFilterAtTop" :body-at-bottom="stackFilterAtBottom"
-				@open="measureStackFilterViewport">
+			<mio-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :glass="stackGlass">
 				<template #right>
 					<mio-button text="制作公司" size="small" variant="filled" round @click="stackStudioVisible = true" />
 				</template>
-				<template #default="{ lift }">
-					<scroll-view ref="stackFilterScrollEl" class="sheet-demo-bare-scroll" direction="vertical"
-						:bounces="false" @scroll="onStackFilterScroll" :lower-threshold="2"
-						@scrolltolower="onStackFilterReachBottom">
-						<view ref="stackFilterContentEl">
-							<view class="sheet-demo-stack-head">
-								<text class="demo-prop-label">当前制作公司：{{ selectedStudio }}</text>
-							</view>
-							<mio-list-item v-for="i in 24" :key="i" :divider="i > 1" :title="'筛选条件 ' + i" />
-							<view class="sheet-demo-bottom-safe" />
-							<view :style="{ height: lift + 'px' }" />
-						</view>
-					</scroll-view>
-				</template>
+				<mio-refresh-scroll :bounces="false" safe-area-bottom>
+					<view class="sheet-demo-stack-head">
+						<text class="demo-prop-label">当前制作公司：{{ selectedStudio }}</text>
+					</view>
+					<mio-list-item v-for="i in 24" :key="i" :divider="i > 1" :title="'筛选条件 ' + i" />
+				</mio-refresh-scroll>
 			</mio-sheet>
 
-			<mio-sheet v-model:visible="stackStudioVisible" title="选择制作公司" :glass="stackGlass"
-				:body-at-top="stackStudioAtTop" :body-at-bottom="stackStudioAtBottom"
-				@open="measureStackStudioViewport">
-				<template #default="{ lift }">
-					<scroll-view ref="stackStudioScrollEl" class="sheet-demo-bare-scroll" direction="vertical"
-						:bounces="false" @scroll="onStackStudioScroll" :lower-threshold="2"
-						@scrolltolower="onStackStudioReachBottom">
-						<view ref="stackStudioContentEl">
-							<mio-list-item v-for="(studio, idx) in studios" :key="studio" :divider="idx > 0"
-								:title="studio" arrow hover @click="selectStudio(studio)" />
-							<view class="sheet-demo-bottom-safe" />
-							<view :style="{ height: lift + 'px' }" />
-						</view>
-					</scroll-view>
-				</template>
+			<mio-sheet v-model:visible="stackStudioVisible" title="选择制作公司" :glass="stackGlass">
+				<mio-refresh-scroll :bounces="false" safe-area-bottom>
+					<mio-list-item v-for="(studio, idx) in studios" :key="studio" :divider="idx > 0"
+						:title="studio" arrow hover @click="selectStudio(studio)" />
+				</mio-refresh-scroll>
 			</mio-sheet>
 
 			<mio-sheet v-model:visible="stackConfirmVisible" title="确认制作公司" :glass="stackGlass" body-at-top
@@ -207,56 +187,31 @@
 			</view>
 		</mio-sheet>
 
-		<mio-sheet v-if="peekAlive" v-model:visible="basicVisible" :body-at-top="peekAtTop"
-			:body-at-bottom="peekAtBottom" mode="peek" :head="headMode" title="筛选"
+		<mio-sheet v-if="peekAlive" v-model:visible="basicVisible" mode="peek" :head="headMode" title="筛选"
 			:glass="{ enabled: peekGlassEnabled }" :height="0.8" :closable="closable" :draggable="draggable"
-			:close-on-content-drag="closeOnContentDrag" :lift-enabled="peekLiftEnabled" @open="onPeekOpen"
+			:close-on-content-drag="closeOnContentDrag" :lift-enabled="peekLiftEnabled" @open="openCount++"
 			@close="closeCount++">
-			<template #default="{ lift }">
-				<scroll-view ref="peekScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false"
-					@scroll="onPeekScroll" :lower-threshold="2" @scrolltolower="onPeekReachBottom">
-					<view ref="peekContentEl">
-						<mio-list-item v-for="i in 60" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
-						<view class="sheet-demo-bottom-safe" />
-						<view :style="{ height: lift + 'px' }" />
-					</view>
-				</scroll-view>
-			</template>
+			<mio-refresh-scroll :bounces="false" safe-area-bottom>
+				<mio-list-item v-for="i in 60" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+			</mio-refresh-scroll>
 		</mio-sheet>
 
-		<mio-sheet v-model:visible="bareVisible" title="消息列表" :body-at-top="bareAtTop"
-			:body-at-bottom="bareAtBottom" :close-on-content-drag="!bareRefreshEnabled" @open="measureBareViewport">
-			<template #default="{ lift }">
-				<scroll-view ref="bareScrollEl" class="sheet-demo-bare-scroll" direction="vertical"
-					:bounces="bareBounces" :refresher-enabled="bareRefreshEnabled"
-					:refresher-triggered="bareRefreshing" @scroll="onBareScroll" @refresherrefresh="onBareRefresh"
-					:lower-threshold="2" @scrolltolower="onBareReachBottom">
-					<view ref="bareContentEl">
-						<mio-list-item v-for="i in 40" :key="i" :divider="i > 1" :title="'消息 ' + i" />
-						<view :style="{ height: lift + 'px' }" />
-					</view>
-				</scroll-view>
-			</template>
+		<mio-sheet v-model:visible="bareVisible" title="消息列表">
+			<mio-refresh-scroll :bounces="bareBounces" :refresh="onBareRefresh" :refresher-enabled="bareRefreshEnabled && bareVisible">
+				<mio-list-item v-for="i in 40" :key="i" :divider="i > 1" :title="'消息 ' + i" />
+			</mio-refresh-scroll>
 		</mio-sheet>
 
-		<mio-sheet v-model:visible="inputVisible" title="备注填写" :body-at-top="inputAtTop"
-			:body-at-bottom="inputAtBottom" @open="measureInputViewport">
-			<template #default="{ lift }">
-				<scroll-view ref="inputScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false"
-					@scroll="onInputScroll" :lower-threshold="2" @scrolltolower="onInputReachBottom">
-					<view ref="inputContentEl">
-						<view class="sheet-demo-field">
-							<mio-input v-model="topText" placeholder="内容顶部的输入框" />
-						</view>
-						<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
-						<view class="sheet-demo-field">
-							<mio-input v-model="bottomText" placeholder="列表末尾的输入框" />
-						</view>
-						<view class="sheet-demo-bottom-safe" />
-						<view :style="{ height: lift + 'px' }" />
-					</view>
-				</scroll-view>
-			</template>
+		<mio-sheet v-model:visible="inputVisible" title="备注填写">
+			<mio-refresh-scroll :bounces="false" safe-area-bottom>
+				<view class="sheet-demo-field">
+					<mio-input v-model="topText" placeholder="内容顶部的输入框" />
+				</view>
+				<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+				<view class="sheet-demo-field">
+					<mio-input v-model="bottomText" placeholder="列表末尾的输入框" />
+				</view>
+			</mio-refresh-scroll>
 		</mio-sheet>
 
 		<mio-sheet ref="autoSheet" v-model:visible="autoVisible" auto-height title="自动高度" body-at-top
@@ -283,25 +238,17 @@
 			</view>
 		</mio-sheet>
 
-		<mio-sheet v-model:visible="cardVisible" :body-at-top="cardAtTop" :body-at-bottom="cardAtBottom" mode="card"
-			:height="0.8" :glass="{ enabled: cardGlassEnabled }" title="卡片模式" @open="measureCardViewport">
-			<template #default="{ lift }">
-				<scroll-view ref="cardScrollEl" class="sheet-demo-bare-scroll" direction="vertical" :bounces="false"
-					@scroll="onCardScroll" :lower-threshold="2" @scrolltolower="onCardReachBottom">
-					<view ref="cardContentEl">
-						<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
-						<view class="sheet-demo-bottom-safe" />
-						<view :style="{ height: lift + 'px' }" />
-					</view>
-				</scroll-view>
-			</template>
+		<mio-sheet v-model:visible="cardVisible" mode="card"
+			:height="0.8" :glass="{ enabled: cardGlassEnabled }" title="卡片模式">
+			<mio-refresh-scroll :bounces="false" safe-area-bottom>
+				<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+			</mio-refresh-scroll>
 		</mio-sheet>
 	</view>
 </template>
 
 <script setup lang="ts">
 	import type { MioSheetExpose } from '@/components/mio-sheet/types'
-	import { useSheetScroll } from '@/components/mio-sheet/use-sheet-scroll'
 	import type { BackBehavior } from '@/utils/mio/components/back-manager'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import DemoHeader from './demo-header.uvue'
@@ -362,8 +309,6 @@
 	const bareVisible = ref<boolean>(false)
 	const bareBounces = ref<boolean>(false)
 	const bareRefreshEnabled = ref<boolean>(false)
-	const bareRefreshing = ref<boolean>(false)
-	let bareRefreshTimer: number | null = null
 	const inputVisible = ref<boolean>(false)
 	const autoVisible = ref<boolean>(false)
 	const {
@@ -382,51 +327,9 @@
 	const topText = ref<string>('')
 	const bottomText = ref<string>('')
 
-	const { atTop: stackFilterAtTop, atBottom: stackFilterAtBottom, scrollEl: stackFilterScrollEl, contentEl: stackFilterContentEl,
-		measure: measureStackFilterViewport, onScroll: onStackFilterScroll, onReachBottom: onStackFilterReachBottom } = useSheetScroll()
-
-	const { atTop: stackStudioAtTop, atBottom: stackStudioAtBottom, scrollEl: stackStudioScrollEl, contentEl: stackStudioContentEl,
-		measure: measureStackStudioViewport, onScroll: onStackStudioScroll, onReachBottom: onStackStudioReachBottom } = useSheetScroll()
-
-	const { atTop: peekAtTop, atBottom: peekAtBottom, scrollEl: peekScrollEl, contentEl: peekContentEl,
-		measure: measurePeekViewport, onScroll: onPeekScroll, onReachBottom: onPeekReachBottom } = useSheetScroll()
-
-	const { atTop: bareAtTop, atBottom: bareAtBottom, scrollEl: bareScrollEl, contentEl: bareContentEl,
-		measure: measureBareViewport, onScroll: onBareScroll, onReachBottom: onBareReachBottom } = useSheetScroll()
-
-	const { atTop: inputAtTop, atBottom: inputAtBottom, scrollEl: inputScrollEl, contentEl: inputContentEl,
-		measure: measureInputViewport, onScroll: onInputScroll, onReachBottom: onInputReachBottom } = useSheetScroll()
-
-	const { atTop: cardAtTop, atBottom: cardAtBottom, scrollEl: cardScrollEl, contentEl: cardContentEl,
-		measure: measureCardViewport, onScroll: onCardScroll, onReachBottom: onCardReachBottom } = useSheetScroll()
-
-	const onPeekOpen = () => {
-		openCount.value++
-		measurePeekViewport()
-	}
-
-	const stopBareRefresh = () => {
-		if (bareRefreshTimer != null) {
-			clearTimeout(bareRefreshTimer)
-			bareRefreshTimer = null
-		}
-		bareRefreshing.value = false
-	}
-
-	const onBareRefresh = () => {
-		if (!bareVisible.value || !bareRefreshEnabled.value || bareRefreshing.value) {
-			return
-		}
-		bareRefreshing.value = true
-		bareRefreshTimer = setTimeout(stopBareRefresh, 800)
-	}
-
-	watch(bareVisible, (visible: boolean) => {
-		if (!visible) {
-			stopBareRefresh()
-		}
+	const onBareRefresh = (): Promise<void> => new Promise<void>((resolve) => {
+		setTimeout(() => resolve(), 800)
 	})
-	onUnmounted(stopBareRefresh)
 
 	const summonPeek = (glassEnabled: boolean) => {
 		peekGlassEnabled.value = glassEnabled
@@ -451,14 +354,9 @@
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
-	@import '@/components/demo/sheet-scroll.scss';
 
 	.sheet-hint-top {
 		margin-top: 0;
-	}
-
-	.sheet-demo-bottom-safe {
-		height: var(--uni-safe-area-inset-bottom);
 	}
 
 	.sheet-demo-page {

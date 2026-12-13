@@ -14,6 +14,11 @@ export const showMaskRegionsChecked : ShowMaskRegionsChecked = function (_pageId
 
 export const setMaskRegionAlphas : SetMaskRegionAlphas = function (_topAlpha : number, _windowAlpha : number) : void {}
 
+// 仅 iOS 由原生层一并绘制页内遮罩。
+export function setMaskFrame(_element : UniElement, _opacity : number, _topAlpha : number, _windowAlpha : number) : boolean {
+	return false
+}
+
 export const hideMask : HideMask = function () : void {}
 
 export function onMaskTap(_callback : (windowStrip : boolean) => void) : void {}

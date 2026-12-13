@@ -10,6 +10,7 @@ import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import io.dcloud.uts.UTSAndroid
 import io.dcloud.uts.UTSArray
+import kotlin.math.roundToInt
 
 /**
  * 原生遮罩条带：页顶条带挂在宿主页的页面根视图上，窗口条带挂在页面 decorView 上
@@ -83,7 +84,7 @@ object MaskOverlay {
         }
         activity.runOnUiThread {
             for (view in strips) {
-                view.alpha = if (view === topStrip) topAlpha.toFloat() else windowAlpha.toFloat()
+                setShade(view, if (view === topStrip) topAlpha.toFloat() else windowAlpha.toFloat())
             }
         }
     }
@@ -110,10 +111,15 @@ object MaskOverlay {
         strips.add(view)
     }
 
+    // 仅修改绘制颜色，透明时保留宿主的点击和触摸。
+    private fun setShade(view: View, alpha: Float) {
+        view.setBackgroundColor((alpha.coerceIn(0f, 1f) * 255).roundToInt() shl 24)
+    }
+
+    // 创建一段可点击的矩形遮罩。
     private fun newStrip(context: Context, alpha: Float, onTap: () -> Unit): View {
         val view = View(context)
-        view.setBackgroundColor(0xFF000000.toInt())
-        view.alpha = alpha
+        setShade(view, alpha)
         view.isClickable = true
         view.setOnClickListener { onTap() }
         return view

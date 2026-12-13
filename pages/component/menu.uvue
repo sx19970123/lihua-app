@@ -73,6 +73,7 @@
 			title: '操作',
 			items: [
 				{ name: 'mio-button', label: '按钮', icon: 'check', url: '/pages/component/button' },
+				{ name: 'mio-menu', label: '菜单', icon: 'list', url: '/pages/component/mio-menu' },
 				{ name: 'mio-tabs', label: '标签页', icon: 'list', url: '/pages/component/tabs' },
 				{ name: 'mio-swiper', label: '轮播翻页', icon: 'image', url: '/pages/component/swiper' },
 				{ name: 'mio-segmented', label: '分段器', icon: 'circle', url: '/pages/component/segmented' },
@@ -102,6 +103,8 @@
 			title: '弹层',
 			items: [
 				{ name: 'mio-mask', label: '遮罩', icon: 'eye', url: '/pages/component/mask' },
+				{ name: 'mio-popover', label: '弹出层', icon: 'grid', url: '/pages/component/popover' },
+				{ name: 'mio-popover-trigger', label: '长按预览', icon: 'eye', url: '/pages/component/popover-trigger' },
 				{ name: 'mio-sheet', label: '抽屉', icon: 'circle', url: '/pages/component/sheet' },
 				{ name: 'mio-modal', label: '对话框', icon: 'circle', url: '/pages/component/modal' }
 			]

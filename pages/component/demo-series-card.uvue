@@ -1,0 +1,147 @@
+<template>
+	<view class="series-card">
+		<view class="series-cover" :style="sky">
+			<view class="series-sun" :class="item.city ? 'series-moon' : ''" />
+			<view class="series-cloud" />
+			<view v-if="item.city" class="series-skyline">
+				<view v-for="(height, index) in towers" :key="index" class="series-tower"
+					:style="{ height: height + 'px', backgroundColor: index % 2 === 0 ? colors.base : colors.hover }" />
+			</view>
+			<view v-else class="series-hill" :style="{ backgroundColor: colors.hover }" />
+			<view class="series-ridge" :class="item.city ? 'series-bank' : ''" :style="{ backgroundColor: colors.press }" />
+		</view>
+		<view class="series-info">
+			<text class="series-title mio-t-base mio-c-emphasis mio-w-bold">{{ item.title }}</text>
+			<view class="series-meta">
+				<text class="mio-t-sm mio-c-secondary">{{ item.watched === item.total ? '已看完' : item.watched + ' / ' + item.total + ' 集' }}</text>
+				<view v-if="item.favorite" class="series-favorite">
+					<mio-icon name="star" :size="16" :color="colors.base" />
+				</view>
+			</view>
+			<view class="series-track">
+				<view class="series-progress" :style="{ width: item.watched / item.total * 100 + '%', backgroundColor: colors.base }" />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { resolveColors } from '@/utils/mio/components/color'
+	import { useMioTheme } from '@/utils/mio/theme'
+
+	const props = defineProps<{
+		/** 列表与悬浮预览共用的番剧信息。 */
+		item: { title: string, color: string, city: boolean, watched: number, total: number, favorite: boolean }
+	}>()
+	const theme = useMioTheme()
+	const towers = [32, 54, 40, 25, 33, 22, 44, 28, 38]
+	const colors = computed(() => resolveColors(props.item.color, theme.isDark)!)
+	const sky = computed(() => ({
+		backgroundImage: 'linear-gradient(to bottom, ' + colors.value.tintBorderHover + ', ' + colors.value.tintBg + ')'
+	}))
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+
+	.series-card {
+		width: 100%;
+		border-radius: var(--mio-radius);
+		background-color: var(--mio-emphasis-bg);
+		overflow: hidden;
+	}
+	.series-cover {
+		position: relative;
+		height: 106px;
+		overflow: hidden;
+	}
+	.series-sun {
+		position: absolute;
+		left: 20%;
+		top: 22px;
+		width: 48px;
+		height: 48px;
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-on-color);
+	}
+	.series-moon {
+		left: 60%;
+		width: 32px;
+		height: 32px;
+	}
+	.series-cloud {
+		position: absolute;
+		left: 26%;
+		top: 42px;
+		width: 52%;
+		height: 5px;
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-on-color);
+		opacity: 0.6;
+	}
+	.series-skyline {
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		flex-direction: row;
+		align-items: flex-end;
+	}
+	.series-tower {
+		flex: 1;
+	}
+	.series-hill {
+		position: absolute;
+		left: -8%;
+		bottom: -46px;
+		width: 83%;
+		height: 94px;
+		border-radius: var(--mio-radius-full);
+		transform: rotate(15deg);
+	}
+	.series-ridge {
+		position: absolute;
+		right: -14%;
+		bottom: -55px;
+		width: 96%;
+		height: 100px;
+		border-radius: var(--mio-radius-full);
+		transform: rotate(-16deg);
+	}
+	.series-bank {
+		width: 130%;
+		bottom: -84px;
+		transform: rotate(-5deg);
+	}
+	.series-info {
+		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+	}
+	.series-title {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.series-meta {
+		position: relative;
+		margin-top: var(--mio-gap-xs);
+		overflow: visible;
+	}
+	.series-favorite {
+		position: absolute;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		justify-content: center;
+		overflow: visible;
+	}
+	.series-track {
+		margin-top: var(--mio-gap-sm);
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius-full);
+		overflow: hidden;
+	}
+	.series-progress {
+		height: 4px;
+		border-radius: var(--mio-radius-full);
+	}
+</style>

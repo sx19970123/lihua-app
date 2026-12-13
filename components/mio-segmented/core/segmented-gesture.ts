@@ -1,12 +1,13 @@
 // 分段器·手势：方向判定、滑块拖动、速度采样、松手选段与到位轻震
-import { findTouch, smoothDragVelocity, touchHasEnded } from '@/utils/mio/components/touch'
+import { DRAG_SLOP, findTouch, smoothDragVelocity, touchHasEnded } from '@/utils/mio/components/touch'
 import { damp } from '@/utils/mio/damping'
 import { haptic } from '@/utils/mio/haptic'
 import type { SegmentedContext } from '../segmented-context'
 
 // 拖过尽头时越界量的阻尼
 const OVER_DRAG = 0.3
-const DRAG_SLOP = 5
+// 滑块沿主轴两端各放宽的触摸范围（px）。
+export const THUMB_HIT_MARGIN = 4
 const VELOCITY_DECAY_MS = 96
 const PROJECTION_MS = 85
 
@@ -20,7 +21,7 @@ export type SegmentedGesture = {
 export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGesture => {
 	let startX = 0
 	let startY = 0
-	let lockPosition = 0
+	let lockPosition : number | null = null
 	let baseOffset = 0
 	let dragging : boolean | null = null
 	let startClient = 0
@@ -56,6 +57,7 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 
 	// 按下不冻结动画：确认沿排列方向拖动滑块才冻结，轻点/其他方向滑动时动画照常走完
 	const onTouchStart = (e : UniTouchEvent) => {
+		if (e.touches.length > 1) return
 		if (waitingForOrigin) onTouchCancel(undefined, false)
 		if (ctx.dragTouchId != null || ctx.index.value < 0 || ctx.isDisabledAll.value || ctx.items.value.length < 2) {
 			return
@@ -65,9 +67,10 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 			return
 		}
 		ctx.dragTouchId = t.identifier
-		lastX = startX = t.screenX
-		lastY = startY = t.screenY
+		lastX = startX = t.screenX ?? t.clientX
+		lastY = startY = t.screenY ?? t.clientY
 		dragging = null
+		lockPosition = null
 		velMs = 0
 		trackT = Date.now()
 		startClient = ctx.props.vertical ? t.clientY : t.clientX
@@ -86,6 +89,7 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 
 	// move 和 end 共用同一换算：有些平台最后一段位移只在松手事件里送达。
 	const dragTo = (position: number, now: number) => {
+		if (lockPosition == null) return
 		const length = ctx.segmentLength.value
 		const maxOffset = (ctx.items.value.length - 1) * length
 		const raw = baseOffset + position - lockPosition
@@ -110,7 +114,8 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 	const trackPoint = (x: number, y: number, now: number) => {
 		const length = ctx.segmentLength.value
 		if (length <= 0 || ctx.isDisabledAll.value || dragging === false) return
-		if (dragging == null) {
+		// 量测还在途中时也要记住首次越过阈值的方向，避免后续转向改变归属。
+		if (lockPosition == null) {
 			const dx = x - startX, dy = y - startY
 			if (Math.max(Math.abs(dx), Math.abs(dy)) <= DRAG_SLOP) return
 			ctx.pressIdx.value = -1
@@ -119,10 +124,14 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 				dragging = false
 				return
 			}
+			lockPosition = (ctx.props.vertical ? startY : startX) + Math.sign(along) * DRAG_SLOP
+		}
+		if (dragging == null) {
 			// 用新量测的容器原点和触下时的可见边界判定，动画途中也能抓住。
 			const origin = ctx.groupStart
 			if (origin == null) return
-			dragging = startClient >= origin + hitStart * length - 4 && startClient <= origin + hitEnd * length + 4
+			dragging = startClient >= origin + hitStart * length - THUMB_HIT_MARGIN &&
+				startClient <= origin + hitEnd * length + THUMB_HIT_MARGIN
 			if (!dragging) return
 			const cur = ctx.motion.visualOffset()
 			ctx.springCtl.cancel()
@@ -131,7 +140,6 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 			const bounded = Math.max(0, Math.min((ctx.items.value.length - 1) * length, cur))
 			baseOffset = bounded + (cur - bounded) / OVER_DRAG
 			lastOffset = cur
-			lockPosition = (ctx.props.vertical ? startY : startX) + Math.sign(along) * DRAG_SLOP
 		}
 		dragTo(ctx.props.vertical ? y : x, now)
 	}
@@ -141,8 +149,8 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 		if (id == null || waitingForOrigin) return
 		const p = findTouch(e.changedTouches, id) ?? findTouch(e.touches, id)
 		if (p == null) return
-		lastX = p.screenX
-		lastY = p.screenY
+		lastX = p.screenX ?? p.clientX
+		lastY = p.screenY ?? p.clientY
 		trackPoint(lastX, lastY, Date.now())
 		if (dragging) e.preventDefault()
 	}
@@ -154,7 +162,7 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 		if (id == null || waitingForOrigin) return
 		if (ctx.isDisabledAll.value) { onTouchCancel(); return }
 		const p = findTouch(e.changedTouches, id)
-		const x = p?.screenX ?? lastX, y = p?.screenY ?? lastY
+		const x = p?.screenX ?? p?.clientX ?? lastX, y = p?.screenY ?? p?.clientY ?? lastY
 		const releasedAt = Date.now()
 		trackPoint(x, y, releasedAt)
 		if (dragging) e.preventDefault()

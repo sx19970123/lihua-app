@@ -19,15 +19,17 @@ export interface MioSheetProps {
 	backBehavior?: BackBehavior
 	// 默认 true，允许拖动面板，受 closable 约束。
 	draggable?: boolean
-	// 默认 true，允许从内容顶部起手下拉收起。内容区启用下拉刷新时可设为 false。
+	// 默认 true，允许在正文顶部起手下拉收起。mio-refresh-scroll 启用刷新时优先刷新。
+	// 微信端若本次滑动中途才到顶，需松手后重新下拉。
 	closeOnContentDrag?: boolean
-	// 默认 false。滚动内容传入是否到顶；静态内容可传 true，让整个内容区响应下拉收起。
-	bodyAtTop?: boolean
-	// 滚动正文是否到达底部。同一次上滑到达底部后，面板可以接管后续拖动。
-	bodyAtBottom?: boolean
+	// 省略时读取 mio-refresh-scroll 的顶部状态。原生 scroll-view 可用 useSheetScroll() 手动传入边界。
+	// 显式传 false 禁止从正文下拉收起。静态正文传 true 可下拉收起。
+	bodyAtTop?: boolean | null
+	// 省略时读取 mio-refresh-scroll 的底部及分页状态。微信滚动正文到底后继续上推不触发面板阻尼。
+	bodyAtBottom?: boolean | null
 	// 正文是否可纵向滚动。静态正文或内容短于滚动视口时传 false，允许正文触发上提阻尼。
 	bodyScrollable?: boolean
-	// 默认 true。面板接管拖动后，允许越过展开位并产生上提阻尼和回弹。
+	// 默认 true。允许越过展开位并产生上提阻尼和回弹。微信小程序仅头部和静态正文支持。
 	liftEnabled?: boolean
 	// 默认 true。显示遮罩，并启用 Sheet 的返回键处理。
 	overlay?: boolean

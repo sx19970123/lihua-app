@@ -1,0 +1,1924 @@
+// 使用组件真实的布局、动画和开合流程，只提供宿主窗口、节点几何和帧时钟。
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { setImmediate as flush } from 'node:timers/promises'
+import { compile, h, provide, proxyRefs, ref } from 'vue'
+import { parse } from 'vue/compiler-sfc'
+import { renderToString } from 'vue/server-renderer'
+import { mioSource, mount, preprocess } from './runtime.mjs'
+
+const { placePopover } = await import(mioSource('components/mio-popover/core/popover-layout.ts'))
+const { readPopoverArea } = await import(mioSource('components/mio-popover/core/popover-window.ts'))
+const { usePopover } = await import(mioSource('components/mio-popover/popover.ts'))
+const { motionFrame, previewFrame } = await import(mioSource('components/mio-popover/core/popover-motion.ts'))
+const { createPreviewSlide } = await import(mioSource('components/shared/mio/popover-slide.ts'))
+const { POPOVER_SCROLLABLE_KEY, usePopoverScrollable } = await import(mioSource('components/shared/mio/popover-menu.ts'))
+
+// 创建页面逻辑像素坐标下的矩形。
+function box(left, top, width, height) {
+    return { left, top, width, height }
+}
+
+test('弹出层优先向下、向上，再选左右，缩放原点始终朝向按钮', () => {
+    const area = box(8, 8, 374, 484)
+    const panel = box(0, 0, 180, 240)
+    assert.deepEqual(placePopover(area, box(340, 20, 40, 40), panel),
+        { ...box(200, 68, 180, 240), scrollable: false, originX: 160, originY: 0 })
+    assert.deepEqual(placePopover(area, box(0, 440, 40, 40), panel),
+        { ...box(8, 192, 180, 240), scrollable: false, originX: 16, originY: 240 })
+    assert.deepEqual(placePopover(area, box(20, 230, 40, 40), panel),
+        { ...box(68, 130, 180, 240), scrollable: false, originX: 0, originY: 120 })
+    assert.deepEqual(placePopover(area, box(330, 230, 40, 40), panel),
+        { ...box(142, 130, 180, 240), scrollable: false, originX: 180, originY: 120 })
+})
+
+test('向上和向下弹出时按按钮所在区域贴左、居中或贴右，空间不足时避让安全区', () => {
+    const area = box(32, 8, 420, 492)
+    const panel = box(0, 0, 180, 120)
+    for (const [y, top] of [[40, 88], [424, 296]]) {
+        for (const [x, left, originX] of [[68, 68, 24], [200, 134, 90], [344, 212, 156]]) {
+            const placement = placePopover(area, box(x, y, 48, 40), panel)
+            assert.deepEqual(placement, { ...box(left, top, 180, 120), scrollable: false, originX, originY: y < top ? 0 : 120 })
+        }
+    }
+    const wide = box(0, 0, 398, 120)
+    assert.equal(placePopover(area, box(68, 40, 48, 40), wide).left, 54)
+    assert.equal(placePopover(area, box(344, 40, 48, 40), wide).left, 32)
+})
+
+test('超长内容限制在按钮一侧，超宽内容不越界，屏外按钮和无效尺寸不显示', () => {
+    const area = box(8, 8, 374, 484)
+    const panel = box(0, 0, 500, 920)
+    assert.deepEqual(placePopover(area, box(170, 230, 50, 40), panel),
+        { ...box(8, 278, 374, 214), scrollable: true, originX: 187, originY: 0 })
+    assert.equal(placePopover(area, box(0, -90, 50, 40), panel), null)
+    assert.equal(placePopover(area, box(0, 70, NaN, 40), panel), null)
+})
+
+test('弹出层的底部避让只扣除覆盖在页面上的安全区和悬浮栏', t => {
+    const original = uni.getWindowInfo
+    uni.getWindowInfo = () => ({ screenHeight: 844, safeAreaInsets: { top: 44, bottom: 34 } })
+    t.after(() => { uni.getWindowInfo = original })
+    const page = { pageBody: { top: 88 }, safeAreaInsets: { bottom: 34 } }
+    assert.deepEqual(readPopoverArea(box(0, 0, 390, 672), page), box(8, 8, 374, 656))
+    page.safeAreaInsets.bottom = 84
+    assert.deepEqual(readPopoverArea(box(0, 0, 390, 756), page), box(8, 8, 374, 656))
+})
+
+test('弹出层先显底色再显内容，轻微放大后落定，收起时同步淡出', () => {
+    const start = { scale: 0.37, opacity: 0, content: 0 }
+    const at30 = motionFrame(true, start, 30)
+    assert.ok(at30.opacity > 0)
+    assert.equal(at30.content, 0)
+    assert.equal(motionFrame(true, start, 100).scale, 0.94)
+    assert.equal(motionFrame(true, start, 200).scale, 1.027)
+    const end = motionFrame(true, start, 350)
+    assert.deepEqual(end, { scale: 1, opacity: 1, content: 1 })
+    assert.deepEqual(motionFrame(false, end, 110), { scale: 0.8, opacity: 0, content: 0 })
+})
+
+// 用可控的异步量测和帧时钟挂载组件，页面与浮层有一段坐标偏移。
+async function fixture(t, controller, targets) {
+    const original = uni.getWindowInfo
+    const raf = globalThis.requestAnimationFrame
+    const cancel = globalThis.cancelAnimationFrame
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    uni.getWindowInfo = () => ({ screenHeight: 844, windowTop: 88 })
+    globalThis.requestAnimationFrame = callback => setTimeout(callback, 16)
+    globalThis.cancelAnimationFrame = id => clearTimeout(id)
+    const events = ref(0)
+    let hide
+    const provided = new Map()
+    const { state, props, unmount } = await mount(t, 'popover', { controller }, {
+        onPageHide(callback) { hide = callback },
+        provide(key, value) { provided.set(key, value) },
+        useFormFactor: () => ({ width: ref(390), events }),
+        useBackManager() {}
+    }, controller == null ? {} : { preview: () => h('view') }, targets)
+    t.after(() => {
+        uni.getWindowInfo = original
+        globalThis.requestAnimationFrame = raf
+        globalThis.cancelAnimationFrame = cancel
+    })
+    const rects = {
+        anchor: box(40, 120, 40, 40), layer: box(0, 88, 390, 756),
+        viewport: box(2, 2, 386, 752),
+        body: box(2, 2, 200, 120), frame: box(0, 0, 390, 756)
+    }
+    const dim = []
+    if (controller != null) {
+        rects.dragEl = box(0, 0, 156, 188)
+        rects.preview = box(0, 0, 156, 188)
+        state.mask.value = { setProgress(value) { dim.push(value) } }
+    }
+    const style = {}
+    for (const key of Object.keys(rects)) {
+        state[key].value = {
+            getBoundingClientRectAsync: async () => rects[key],
+            style: { setProperty(name, value) { style[key + '.' + name] = value } }
+        }
+    }
+    return { state, props, events, rects, style, hide, unmount, provided, dim }
+}
+
+// 新平台默认绑定样式，只有直接写元素的适配器才需要重挂补帧。
+for (const [name, direct] of [
+    ['APP-IOS', true], ['APP-HARMONY', true], ['WEB', true],
+    ['APP-ANDROID', false], ['MP-WEIXIN', false], ['MP-OTHER', false]
+]) {
+    test(name + ' 弹层的样式写入方式与节点重挂策略一致', async t => {
+        const targets = new Set(name.startsWith('APP-') ? ['APP', name] : [name])
+        const { state, style } = await fixture(t, undefined, targets)
+        const platform = state.ctx.platform
+        assert.equal(platform.needsFrameSync, direct)
+        platform.write({ scale: 0.75, opacity: 0.6, content: 0.4 })
+        if (direct) {
+            assert.equal(style['frame.transform'], 'scale(0.75)')
+            assert.equal(style['body.opacity'], '0.4')
+            assert.deepEqual(state.frameStyle.value, {})
+        } else {
+            assert.equal(state.frameStyle.value.transform, 'scale(0.75)')
+            assert.equal(state.bodyStyle.value.opacity, 0.4)
+            assert.deepEqual(style, {})
+        }
+    })
+}
+
+// 模板与组件脚本使用相同的平台分支，让断言落在真实渲染属性上。
+async function renderTemplate(path, state, slots = {}, targets) {
+    const { descriptor } = parse(preprocess(mioSource(path), targets))
+    const render = compile(descriptor.template.content, { comments: false, isCustomElement: () => true })
+    let tree
+    await renderToString(h(() => {
+        tree = render(proxyRefs({ ...state, $slots: slots }), [])
+        return null
+    }))
+    return tree
+}
+
+// 分别模拟手指命中全屏层、遮罩和面板。
+async function renderOverlay(state, targets) {
+    const tree = await renderTemplate('components/mio-popover/mio-popover.uvue', state, {}, targets)
+    const layer = tree.children.find(node => node.props?.ref === 'layer')
+    const group = layer.children.find(node => node.props?.class?.includes('mio-popover-group'))
+    const frame = group.children.find(node => node.props?.ref === 'frame')
+    const mask = layer.children.find(node => node.type === 'mio-mask')
+    const surface = frame.children.find(node => node.type === 'popover-surface')
+    const viewport = surface.children.find(node => node.props?.ref === 'viewport')
+    const scroll = viewport.children.find(node => node.type === 'scroll-view')
+    return { layer, group, frame, mask, surface, scroll }
+}
+
+const surfacePath = 'components/mio-popover/parts/popover-surface.uvue'
+
+test('玻璃仅用于弹出面板，使用 regular 和按压回弹，开合中保留同一材质', async t => {
+    const { state, props } = await fixture(t)
+    props.glass = { enabled: true, tintColor: '#112233' }
+    props.rootClass = 'outline'
+    props.rootStyle = 'border-radius: 12px'
+    state.open()
+    await flush()
+    const { surface, mask } = await renderOverlay(state)
+    assert.equal(mask.props.glass, undefined)
+    const shell = await mount(t, surfacePath, surface.props)
+    const panel = await renderTemplate(surfacePath, shell.state)
+    assert.equal(panel.type, 'glass-effect-view')
+    assert.equal(panel.props['glass-style'], 'regular')
+    assert.equal(panel.props.interactive, true)
+    assert.equal(panel.props['tint-color'], '#112233')
+    assert.match(panel.props.class, /outline/)
+    assert.equal(panel.children[0].props.style.borderRadius, '12px')
+    shell.props.glass = { enabled: false }
+    shell.props.surfaceStyle = { borderRadius: '8px' }
+    await flush()
+    const changed = await renderTemplate(surfacePath, shell.state)
+    assert.equal(changed.type, 'glass-effect-view')
+    assert.equal(changed.children[0].props.style.borderRadius, '8px')
+})
+
+test('未启用和旧系统保留普通面板，默认玻璃或无效着色使用系统原色', async t => {
+    const original = uni.getDeviceInfo
+    t.after(() => { uni.getDeviceInfo = original })
+    for (const [osVersion, glass, active] of [
+        ['26.0', undefined, false], ['26.0', { enabled: false }, false],
+        ['18.6', { enabled: true }, false], ['26.0', { enabled: true }, true],
+        ['26.0', { enabled: true, tintColor: 'linear-gradient(red, blue)' }, true]
+    ]) {
+        uni.getDeviceInfo = () => ({ osVersion })
+        const { state } = await mount(t, surfacePath, { glass, surfaceStyle: {} })
+        const panel = await renderTemplate(surfacePath, state)
+        assert.equal(panel.type, active ? 'glass-effect-view' : 'view')
+        if (active) {
+            assert.equal(Object.hasOwn(panel.props, 'tint-color'), false)
+            assert.equal(panel.props['glass-style'], 'regular')
+            assert.equal(panel.props.interactive, true)
+        } else assert.match(panel.props.class, /mio-popover-plain/)
+    }
+})
+
+test('面板内点击不关闭，点全屏空白或透明遮罩均关闭并拦截底层点击', async t => {
+    const { state } = await fixture(t)
+    for (const target of ['layer', 'mask']) {
+        state.open()
+        await flush()
+        t.mock.timers.tick(360)
+        const nodes = await renderOverlay(state)
+        let stopped = false
+        const event = { stopPropagation() { stopped = true } }
+        nodes.frame.props.onClick(event)
+        assert.equal(stopped, true)
+        assert.equal(state.ctx.phase.value, 'open')
+        stopped = false
+        nodes[target].props.onClick(event)
+        if (target === 'layer') assert.equal(stopped, true)
+        assert.equal(state.ctx.phase.value, 'leaving', target)
+        t.mock.timers.tick(120)
+        assert.equal(state.rendered.value, false)
+    }
+})
+
+test('弹出层定位包含描边，退场中重开沿用当前缩放，窗口改变重新定位，退场结束再卸载', async t => {
+    const { state, events, rects, style } = await fixture(t)
+    assert.equal(state.rendered.value, false)
+    state.toggle()
+    await flush()
+    assert.deepEqual(state.ctx.placement.value, { ...box(40, 80, 204, 124), scrollable: false, originX: 20, originY: 0 })
+    t.mock.timers.tick(100)
+    state.close()
+    t.mock.timers.tick(48)
+    const partial = style['frame.transform']
+    state.open()
+    assert.equal(style['frame.transform'], partial)
+    t.mock.timers.tick(360)
+    assert.equal(state.ctx.phase.value, 'open')
+    rects.anchor.top = 780
+    events.value++
+    await flush()
+    assert.equal(state.ctx.placement.value.top, 560)
+    state.close()
+    t.mock.timers.tick(80)
+    assert.equal(state.rendered.value, true)
+    t.mock.timers.tick(40)
+    assert.equal(state.rendered.value, false)
+})
+
+test('晚回的量测不影响下一次打开，页面隐藏、量测超时及卸载均释放浮层', async t => {
+    const { state, rects, hide, unmount } = await fixture(t)
+    const late = Promise.withResolvers()
+    rects.body = late.promise
+    state.open()
+    await flush()
+    state.close()
+    rects.body = box(0, 0, 150, 80)
+    state.open()
+    await flush()
+    late.resolve(box(0, 0, 99, 99))
+    await flush()
+    assert.equal(state.ctx.placement.value.width, 154)
+    hide()
+    assert.equal(state.rendered.value, false)
+    rects.body = new Promise(() => {})
+    state.open()
+    await flush()
+    t.mock.timers.tick(1300)
+    assert.equal(state.rendered.value, false)
+    rects.body = box(0, 0, 150, 80)
+    state.open()
+    await flush()
+    unmount()
+    t.mock.timers.tick(400)
+    assert.equal(state.rendered.value, false)
+})
+
+test('横屏下先扣安全区与描边，再按换行后的高度定位', async t => {
+    const { state } = await fixture(t)
+    uni.getWindowInfo = () => ({ screenHeight: 844, windowTop: 88, safeAreaInsets: { left: 32, right: 32 } })
+    state.body.value.getBoundingClientRectAsync = async () => state.contentBounds.value.maxWidth === '306px'
+        ? box(0, 0, 306, 140) : box(0, 0, 372, 100)
+    state.open()
+    await flush()
+    assert.equal(state.ctx.placement.value.left, 40)
+    assert.equal(state.ctx.placement.value.width, 310)
+    assert.equal(state.ctx.placement.value.height, 144)
+})
+
+test('初次量测失败可以重试，面板外观切换可分别还原', async t => {
+    const { state, rects, props } = await fixture(t)
+    const original = rects.body
+    rects.body = null
+    state.open()
+    await flush()
+    assert.equal(state.ctx.phase.value, 'measuring')
+    rects.body = original
+    t.mock.timers.tick(25)
+    await flush()
+    assert.equal(state.ctx.phase.value, 'entering')
+    t.mock.timers.tick(360)
+    props.rootClass = 'outline'
+    props.rootStyle = { borderRadius: '8px' }
+    await flush()
+    assert.equal(state.surfaceStyle.value.borderRadius, '8px')
+    props.rootClass = undefined
+    await flush()
+    assert.equal(state.surfaceStyle.value.borderRadius, '8px')
+    props.rootStyle = undefined
+    await flush()
+    assert.deepEqual(state.surfaceStyle.value, {})
+    assert.equal(state.ctx.phase.value, 'open')
+})
+
+// 检查模板实际传给滚动容器的模式，同时核对后代读到的状态。
+async function expectScroll(host, enabled) {
+    const { scroll } = await renderOverlay(host.state)
+    assert.equal(scroll.props.direction, enabled ? 'vertical' : 'none')
+    assert.equal(scroll.props.bounces, enabled)
+    assert.equal(scroll.props['show-scrollbar'], enabled)
+    assert.equal(host.provided.get(POPOVER_SCROLLABLE_KEY).value, enabled)
+    return scroll.props
+}
+
+test('弹出层按最终可用高度启用滚动与回弹，换行、描边和窗口变化均参与判断', async t => {
+    const host = await fixture(t)
+    const { state, rects, events } = host
+    // 竖向可用 668px，描边占 4px。宽内容无法改到侧边。
+    rects.body = box(0, 0, 340, 664)
+    state.open()
+    await flush()
+    await expectScroll(host, false)
+    t.mock.timers.tick(360)
+    rects.body.height++
+    state.refresh()
+    await flush()
+    await expectScroll(host, true)
+    rects.layer.height += 100
+    events.value++
+    await flush()
+    await expectScroll(host, false)
+    state.body.value.getBoundingClientRectAsync = async () =>
+        state.contentBounds.value.maxWidth === '286px' ? box(0, 0, 286, 900) : box(0, 0, 340, 665)
+    rects.layer.width = 306
+    events.value++
+    await flush()
+    await expectScroll(host, true)
+})
+
+test('首指按下后滚动模式保持不变，忽略其他手指，松开或取消应用最新尺寸', async t => {
+    const host = await fixture(t)
+    const { state, rects } = host
+    state.open()
+    await flush()
+    t.mock.timers.tick(360)
+    const first = { identifier: -1 }
+    const other = { identifier: 0 }
+    const short = await expectScroll(host, false)
+    short.onTouchstart({ touches: [first], changedTouches: [first] })
+    rects.body.height = 1000
+    state.refresh()
+    await flush()
+    short.onTouchstart({ touches: [first, other], changedTouches: [other] })
+    short.onTouchend({ touches: [first], changedTouches: [other] })
+    short.onTouchcancel({ touches: [first], changedTouches: [other] })
+    await expectScroll(host, false)
+    short.onTouchend({ touches: [], changedTouches: [first] })
+    const long = await expectScroll(host, true)
+    long.onTouchstart({ touches: [other], changedTouches: [other] })
+    rects.body.height = 120
+    state.refresh()
+    await flush()
+    await expectScroll(host, true)
+    long.onTouchcancel({ touches: [], changedTouches: [] })
+    await expectScroll(host, false)
+})
+
+test('弹出层在触摸中收起后重新量测，旧手势和上次滚动状态均不保留', async t => {
+    const host = await fixture(t)
+    const { state, rects, hide } = host
+    rects.body.height = 1100
+    state.open()
+    await flush()
+    const long = await expectScroll(host, true)
+    long.onTouchstart({ touches: [{ identifier: 0 }], changedTouches: [] })
+    hide()
+    rects.body.height = 90
+    state.open()
+    await flush()
+    const short = await expectScroll(host, false)
+    short.onTouchstart({ touches: [{ identifier: 1 }], changedTouches: [] })
+    state.close()
+    t.mock.timers.tick(120)
+    rects.body.height = 1100
+    state.open()
+    await flush()
+    await expectScroll(host, true)
+})
+
+test('插槽内容共享弹出层的滚动权限，独立使用时不占用滚动手势', async t => {
+    const host = await fixture(t)
+    const values = []
+    const consumer = { setup() {
+        values.push(usePopoverScrollable())
+        return () => null
+    } }
+    const provider = { setup() {
+        provide(POPOVER_SCROLLABLE_KEY, host.provided.get(POPOVER_SCROLLABLE_KEY))
+        return () => h(consumer)
+    } }
+    await renderToString(h('view', [h(provider), h(consumer)]))
+    assert.deepEqual(values.map(v => v.value), [false, false])
+    host.rects.body.height = 1200
+    host.state.open()
+    await flush()
+    assert.deepEqual(values.map(v => v.value), [true, false])
+    host.hide()
+    assert.deepEqual(values.map(v => v.value), [false, false])
+})
+
+test('入场缩放期间记录内容变化，落定后再测，收起立即撤销交互和观察', async t => {
+    const previous = globalThis.UniResizeObserver
+    const observers = new Map()
+    globalThis.UniResizeObserver = class {
+        constructor(cb) { this.cb = cb }
+        observe(element) { this.el = element; observers.set(element, this.cb) }
+        disconnect() { observers.delete(this.el) }
+    }
+    t.after(() => {
+        if (previous == null) delete globalThis.UniResizeObserver
+        else globalThis.UniResizeObserver = previous
+    })
+    const { state, rects } = await fixture(t)
+    state.open()
+    await flush()
+    t.mock.timers.tick(100)
+    assert.equal(state.interactive.value, false)
+    rects.body.height = 1248
+    const resize = observers.get(state.body.value)
+    resize()
+    resize()
+    assert.equal(state.scrollable.value, false)
+    t.mock.timers.tick(260)
+    await flush()
+    assert.equal(state.interactive.value, true)
+    assert.equal(state.scrollable.value, true)
+    const layer = state.overlayLayer.value
+    state.close()
+    assert.equal(observers.size, 0)
+    assert.equal(state.interactive.value, false)
+    state.open()
+    assert.equal(state.overlayLayer.value, layer)
+    t.mock.timers.tick(360)
+    await flush()
+    assert.equal(state.interactive.value, true)
+})
+
+// 真实的控制器，原卡提供窗口坐标和显示权交接记录。
+function card(value, rect = box(208, 160, 156, 188)) {
+    const hidden = []
+    return {
+        value, rect, scale: 0.965, hidden,
+        readRect: async () => rect,
+        setHidden: state => hidden.push(state)
+    }
+}
+
+test('列表共用一个控制器，预览与菜单同层，交接后原卡保留占位，退回后可换另一张', async t => {
+    const controller = usePopover()
+    const a = card({ title: 'A' })
+    const b = card({ title: 'B' }, box(24, 620, 156, 188))
+    assert.equal(controller.open(a), false)
+    const { state, dim, style, unmount } = await fixture(t, controller)
+    assert.equal(controller.open(a), true)
+    assert.equal(controller.open(b), false)
+    assert.deepEqual(a.hidden, [])
+    await flush()
+    assert.deepEqual(a.hidden, [true])
+    assert.deepEqual(b.hidden, [])
+    assert.equal(state.request.value.value, a.value)
+    assert.equal(state.ctx.placement.value.source.top, 72)
+    assert.match(style['preview.transform'], /scale\(0\.965\)/)
+    const { group, frame, mask } = await renderOverlay(state)
+    const preview = group.children.find(node => node.props?.class === 'mio-popover-preview')
+    assert.ok(preview && frame)
+    assert.equal(mask.props.transparent, false)
+    assert.match(state.layout.value.group, /flex-direction:column;/)
+    t.mock.timers.tick(416)
+    assert.equal(state.interactive.value, true)
+    assert.equal(dim.at(-1), 1)
+    assert.match(style['preview.transform'], /scale\(1\.03\)/)
+    preview.props.onClick({ stopPropagation() {} })
+    assert.equal(state.interactive.value, false)
+    t.mock.timers.tick(112)
+    assert.deepEqual(a.hidden, [true])
+    assert.ok(dim.at(-1) > 0 && dim.at(-1) < 1)
+    t.mock.timers.tick(128)
+    assert.deepEqual(a.hidden, [true, false])
+    assert.equal(state.request.value, null)
+    assert.equal(dim.at(-1), 0)
+    assert.match(style['preview.transform'], /scale\(1\)/)
+    assert.equal(controller.open(b), true)
+    await flush()
+    assert.match(state.layout.value.group, /flex-direction:column;/)
+    controller.cancel(a)
+    assert.deepEqual(b.hidden, [true])
+    unmount()
+    assert.deepEqual(b.hidden, [true, false])
+    assert.equal(controller.open(a), false)
+})
+
+test('底部卡片抬起、退回或中途取消时，菜单顶边始终跟随卡片底边', async t => {
+    const controller = usePopover()
+    const { state, style } = await fixture(t, controller)
+    const item = card(1, box(200, 620, 156, 188))
+
+    // 用平台实际写入的变换计算两块的视觉间隔，菜单绕顶边缩放。
+    function checkFrame() {
+        const { preview, source } = state.ctx.placement.value
+        const [, y, scale] = style['preview.transform'].match(/, (.+)px\) scale\((.+)\)/)
+        const shift = Number(style['frame.transform'].match(/^translateY\((.+)px\) /)?.[1] ?? 0)
+        const center = Number(y) + source.height / 2
+        const bottom = center + source.height * Number(scale) / 2
+        assert.ok(Math.abs(shift + preview.height - bottom) < 1e-6)
+    }
+
+    for (const duration of [96, 416]) {
+        assert.ok(controller.open(item))
+        await flush()
+        for (let ms = 16; ms <= duration; ms += 16) {
+            t.mock.timers.tick(16)
+            checkFrame()
+        }
+        const current = style['frame.transform']
+        if (duration === 416) assert.equal(current, 'scale(1)')
+        else assert.match(current, /^translateY/)
+        controller.close()
+        assert.equal(style['frame.transform'], current)
+        for (let ms = 16; ms <= 208; ms += 16) {
+            t.mock.timers.tick(16)
+            checkFrame()
+        }
+        t.mock.timers.tick(16)
+        assert.equal(state.request.value, null)
+    }
+})
+
+test('无效位置和迟到的副本量测均不能留下隐藏的原卡', async t => {
+    const controller = usePopover()
+    const { state, rects, hide, props } = await fixture(t, controller)
+    assert.equal(controller.open(card(1, box(0, 0, 0, 10))), false)
+    assert.equal(controller.open({ ...card(2), scale: NaN }), false)
+    const copy = rects.preview
+    const late = Promise.withResolvers()
+    rects.preview = late.promise
+    const a = card('a')
+    const b = card('b')
+    controller.open(a)
+    await flush()
+    assert.deepEqual(a.hidden, [])
+    controller.cancel(a)
+    assert.deepEqual(a.hidden, [false])
+    rects.preview = copy
+    controller.open(b)
+    await flush()
+    late.resolve(copy)
+    await flush()
+    controller.close()
+    t.mock.timers.tick(250)
+    assert.deepEqual(a.hidden, [false])
+    assert.deepEqual(b.hidden, [true, false])
+    assert.equal(state.rendered.value, false)
+    const c = card('c')
+    controller.open(c)
+    await flush()
+    hide()
+    assert.deepEqual(c.hidden, [true, false])
+    props.controller = usePopover()
+    await flush()
+    assert.equal(controller.open(a), false)
+    assert.equal(props.controller.open(a), true)
+    props.controller = undefined
+    await flush()
+    assert.equal(state.rendered.value, false)
+    assert.deepEqual(a.hidden, [false, false])
+})
+
+test('无 preview 插槽时拒绝长按请求，普通锚点不受影响', async t => {
+    const controller = usePopover()
+    const { state, props } = await fixture(t)
+    props.controller = controller
+    await flush()
+    assert.equal(controller.open(card('a')), false)
+    props.controller = undefined
+    await flush()
+    state.open()
+    await flush()
+    assert.equal(state.request.value, null)
+    const { mask } = await renderOverlay(state)
+    assert.equal(mask.props.transparent, true)
+    assert.equal(mask.props.visible, true)
+    assert.equal(mask.props.contained, false)
+})
+
+test('旋转后预览重读原卡位置，更新回程终点，菜单改为滚动模式', async t => {
+    const controller = usePopover()
+    const host = await fixture(t, controller)
+    const { state, events, rects, style } = host
+    const trigger = card('active')
+    controller.open(trigger)
+    await flush()
+    t.mock.timers.tick(416)
+    trigger.rect.left = 72
+    trigger.rect.top = 200
+    rects.layer.width = 344
+    rects.layer.height = 456
+    rects.body.height = 860
+    events.value++
+    await flush()
+    assert.deepEqual(state.ctx.placement.value.source, box(72, 112, 156, 188))
+    await expectScroll(host, true)
+    const position = state.ctx.placement.value.preview
+    controller.close()
+    t.mock.timers.tick(240)
+    assert.equal(style['preview.transform'], 'translate(' + (72 - position.left) + 'px, ' + (112 - position.top) + 'px) scale(1)')
+    assert.deepEqual(trigger.hidden, [true, false])
+})
+
+test('长按时先抬起预览，打断入场从当前帧退回，内容先于副本隐去', () => {
+    const first = previewFrame(true, { scale: 0.37, opacity: 0, content: 0 }, 32)
+    assert.equal(first.opacity, 0)
+    assert.ok(first.preview.lift > 0 && first.preview.mask > 0)
+    const sample = previewFrame(true, { scale: 0.37, opacity: 0, content: 0 }, 135)
+    assert.deepEqual(previewFrame(false, sample, 0), sample)
+    const fading = previewFrame(false, sample, 115)
+    assert.equal(fading.opacity, 0)
+    assert.ok(fading.preview.lift > 0)
+    assert.deepEqual(previewFrame(false, sample, 220).preview, { lift: 0, press: 0, mask: 0 })
+})
+
+test('长按遮罩从量测起受控，引用延迟就绪也能补上当前暗度', async t => {
+    const controller = usePopover()
+    const { state, rects } = await fixture(t, controller)
+    const pending = Promise.withResolvers()
+    rects.body = pending.promise
+    state.mask.value = null
+    controller.open(card(1))
+    await flush()
+    const { mask } = await renderOverlay(state)
+    assert.equal(mask.props.visible, false)
+    assert.equal(mask.props.transparent, false)
+    const frames = []
+    state.mask.value = { setProgress: (...args) => frames.push(args) }
+    await flush()
+    assert.deepEqual(frames.at(-1), [0, true])
+    state.mask.value = null
+    pending.resolve(box(2, 2, 190, 140))
+    await flush()
+    t.mock.timers.tick(416)
+    state.mask.value = { setProgress: (...args) => frames.push(args) }
+    await flush()
+    assert.deepEqual(frames.at(-1), [1, true])
+    controller.close()
+    t.mock.timers.tick(240)
+    assert.deepEqual(frames.at(-1), [0, true])
+})
+
+// 原卡片接收整段触摸。延迟第一次窗口量测，在预览插槽挂载时注入真实菜单。
+async function heldCard(t, { bottom = false, rows = 3, earlyMove = false, waitForList = false, lazyOptions = false, menuStyle, prepare = false } = {}) {
+    const targets = prepare ? android : undefined
+    const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', targets))
+    const popover = usePopover()
+    const { state, rects, provided, style } = await fixture(t, popover, targets)
+    const pulses = []
+    t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
+    const anchor = box(24, bottom ? 620 : 160, 156, 188)
+    const trigger = await mount(t, 'popover-trigger', { popover, value: { watched: 8, total: 12 } }, { onPageHide() {} }, {}, targets)
+    trigger.state.anchor.value = { getBoundingClientRectAsync: async () => anchor }
+    const layer = rects.layer
+    const delay = Promise.withResolvers()
+    rects.layer = delay.promise
+    rects.body = box(0, 0, 200, rows * 52)
+    const options = Array.from({ length: rows }, (_, key) => ({ key, label: String(key), disabled: key === 1 }))
+    let reads = 0
+    function finger(y, x = 102, identifier = -1) {
+        return { identifier, clientX: x, clientY: y, screenX: x + 40, screenY: y + 96 }
+    }
+    function touch(y, x) {
+        const point = finger(y, x)
+        return { touches: [point], changedTouches: [point] }
+    }
+    const move = (y, x) => trigger.state.onTouchMove(touch(y, x))
+    const lift = (y, x) => trigger.state.onTouchEnd({ ...touch(y, x), touches: [] })
+    const start = anchor.top + 100
+    trigger.state.onTouchStart(touch(start))
+    t.mock.timers.tick(70)
+    t.mock.timers.tick(prepare ? 230 : 330)
+    if (earlyMove) move(388)
+    await flush()
+    assert.equal(state.ctx.phase.value, prepare ? 'preparing' : 'measuring')
+    // App 蒸汽版读取 props.options.length 时会重新求值插槽里的 menuOptions(item)。
+    const items = lazyOptions ? new Proxy(options, {
+        get(target, key, receiver) {
+            if (key === 'length') {
+                const item = state.request.value?.value
+                if (item.watched === item.total) return 1
+            }
+            return Reflect.get(target, key, receiver)
+        }
+    }) : options
+    const menu = await mount(t, 'menu', { options: items, rootStyle: menuStyle }, {
+        onPageHide() {}, inject: (key, fallback) => provided.get(key) ?? fallback,
+        usePopoverScrollable: () => state.scrollable, usePopoverInteractive: () => state.interactive
+    }, {}, targets)
+    function listBox() {
+        const panel = state.ctx.placement.value
+        return box(panel.left + layer.left + 2, panel.top + layer.top + 2, 200, rows * 52)
+    }
+    const pending = Promise.withResolvers()
+    menu.state.list.value = { async getBoundingClientRectAsync() {
+        reads++
+        return waitForList ? pending.promise : listBox()
+    } }
+    rects.layer = layer
+    delay.resolve(layer)
+    await flush()
+    if (prepare) {
+        assert.equal(reads, 1)
+        assert.deepEqual(pulses, [])
+        t.mock.timers.tick(100)
+        await flush()
+    }
+    // 从当前帧的实际位移和缩放算出可见行中心，覆盖屏底卡片上移时的触点转换。
+    function row(index) {
+        const transform = prepare ? state.frameStyle.value.transform : style['frame.transform']
+        const shift = Number(transform.match(/^translateY\((.+)px\) /)?.[1] ?? 0)
+        const scale = Number(transform.match(/scale\((.+)\)/)[1])
+        return listBox().top - 2 + shift + (2 + 52 * index + 26) * scale
+    }
+    return { trigger, state, style, menu, options, pulses, start, move, lift, row, finger, listBox, pending, reads: () => reads }
+}
+
+test('微信菜单等到插槽就绪才接续长按，入场缩放期间按实际行高命中，复用菜单仍可滑选', async t => {
+    const weixin = new Set(['MP-WEIXIN'])
+    const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', weixin))
+    const controller = usePopover()
+    const { state, rects, provided } = await fixture(t, controller, weixin)
+    const options = [1, 2, 3].map(key => ({ key, label: String(key) }))
+    const item = card(1, box(24, 160, 156, 188))
+    item.slide = createPreviewSlide(100, 240)
+    rects.body = box(0, 0, 192, 156)
+    assert.equal(controller.open(item), true)
+    await flush()
+    t.mock.timers.tick(96)
+    assert.equal(state.phase.value, 'entering')
+    const menu = await mount(t, 'menu', { options }, {
+        onPageHide() {}, inject: (key, fallback) => provided.get(key) ?? fallback,
+        usePopoverScrollable: () => state.scrollable, usePopoverInteractive: () => state.interactive
+    }, {}, weixin)
+    const panel = state.ctx.placement.value
+    const top = panel.top + rects.layer.top
+    const scale = Number(state.frameStyle.value.transform.match(/scale\((.+)\)/)[1])
+    const left = panel.left + panel.originX * (1 - scale)
+    rects.frame = box(left, top, panel.width * scale, panel.height * scale)
+    let list = box(left + 2 * scale, top + 2 * scale, 192 * scale, 156 * scale)
+    let reads = 0
+    item.slide.move({ clientX: 100, clientY: top + 80 * scale })
+    menu.state.list.value = { async getBoundingClientRectAsync() { reads++; return list } }
+    await flush()
+    assert.equal(menu.state.activeIndex.value, 1)
+    item.slide.finish()
+    assert.deepEqual(menu.events, [['select', options[1]]])
+    assert.equal(reads, 1)
+    controller.cancel(item)
+
+    // 微信可能保留同一个菜单实例，第二次打开不会再执行 setup。
+    const next = card(2, item.rect)
+    next.slide = createPreviewSlide(100, 240)
+    rects.frame = box(0, 0, 390, 756)
+    list = box(panel.left + 2, top + 2, 192, 156)
+    assert.equal(controller.open(next), true)
+    await flush()
+    t.mock.timers.tick(416)
+    next.slide.move({ clientX: 100, clientY: top + 132 })
+    assert.equal(menu.state.activeIndex.value, 2)
+    next.slide.finish()
+    assert.deepEqual(menu.events, [['select', options[1]], ['select', options[2]]])
+    assert.equal(reads, 2)
+})
+
+test('微信菜单补测时松手，迟到的坐标不选中也不影响下一次触摸', async () => {
+    const slide = createPreviewSlide(100, 140)
+    const panel = box(16, 260, 192, 156)
+    const pending = Promise.withResolvers()
+    let selections = 0
+    slide.layout(panel, 96, false)
+    await slide.measure()
+    slide.bindDrag({ x: () => 0, y: () => 0, release() {}, move() {} })
+    slide.frame(1, 0)
+    slide.move({ clientX: 100, clientY: 338 })
+    const list = { getBoundingClientRectAsync: () => pending.promise }
+    slide.bind({
+        layout: ref({}), element: () => list,
+        begin() { selections++; return { move() {}, finish() {}, cancel() {}, leave() {} } }
+    }, { getBoundingClientRectAsync: async () => panel })
+    slide.finish()
+    pending.resolve(panel)
+    await flush()
+    assert.equal(selections, 0)
+    const next = slide.restart(100, 140)
+    next.move({ clientX: 100, clientY: 338 })
+    await flush()
+    assert.equal(selections, 1)
+    next.finish()
+})
+
+test('长按后首指可在屏底入场中滑选，禁用项不震，末点生效一次，量测只做一次', async t => {
+    const { trigger, menu, state, move, lift, pulses, row, reads, options } = await heldCard(t, { bottom: true })
+    t.mock.timers.tick(96)
+    assert.equal(state.interactive.value, false)
+    move(row(0))
+    move(row(0) + 1)
+    assert.equal(menu.state.activeIndex.value, 0)
+    move(row(1))
+    assert.equal(menu.state.activeIndex.value, -1)
+    move(row(2))
+    assert.equal(menu.state.activeIndex.value, 2)
+    lift(row(0))
+    trigger.state.onClick()
+    menu.state.onClick(2)
+    assert.equal(menu.state.activeIndex.value, -1)
+    assert.deepEqual(menu.events, [['select', options[0]]])
+    assert.deepEqual(trigger.events, [])
+    assert.deepEqual(pulses, ['light', 'light', 'light', 'light'])
+    assert.equal(reads(), 1)
+})
+
+test('长按成立后立即移动，等菜单内容出现即命中，无需再次移动或抬手', async t => {
+    const { menu, state, style, lift, row, options, reads } = await heldCard(t, { earlyMove: true })
+    t.mock.timers.tick(64)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    assert.equal(menu.state.activeIndex.value, -1)
+    t.mock.timers.tick(48)
+    assert.equal(menu.state.activeIndex.value, 0)
+    t.mock.timers.tick(320)
+    assert.equal(state.interactive.value, true)
+    assert.equal(menu.state.activeIndex.value, 0)
+    lift(row(2))
+    assert.deepEqual(menu.events, [['select', options[2]]])
+    assert.equal(reads(), 1)
+})
+
+test('屏底菜单移到手指下方，原地松手和容差内抖动只保留预览', async t => {
+    const { trigger, menu, start, pulses, state, move, lift, row } = await heldCard(t, { bottom: true })
+    t.mock.timers.tick(416)
+    assert.ok(Math.abs(row(0) - start) < 26)
+    move(start + 5)
+    lift(start)
+    trigger.state.onClick()
+    assert.deepEqual(menu.events, [])
+    assert.deepEqual(trigger.events, [])
+    assert.deepEqual(pulses, ['light'])
+    assert.equal(state.interactive.value, true)
+    menu.state.onClick(0)
+    assert.equal(menu.events.length, 1)
+})
+
+test('首指滑入再移出不提交，重新移入后系统取消也不提交', async t => {
+    const { trigger, menu, state, move, lift, row } = await heldCard(t)
+    t.mock.timers.tick(416)
+    move(row(0))
+    assert.equal(menu.state.activeIndex.value, 0)
+    move(row(0), 350)
+    assert.equal(menu.state.activeIndex.value, -1)
+    move(row(2))
+    assert.equal(menu.state.activeIndex.value, 2)
+    trigger.state.onTouchCancel({ touches: [], changedTouches: [] })
+    assert.equal(menu.state.activeIndex.value, -1)
+    lift(row(2))
+    assert.deepEqual(menu.events, [])
+    assert.equal(state.interactive.value, true)
+})
+
+test('滚动菜单不接手原卡片的滑选，松手后仍可按普通方式操作', async t => {
+    const { menu, state, style, start, move, lift, row, listBox, pulses, reads } = await heldCard(t, { rows: 24 })
+    t.mock.timers.tick(416)
+    assert.equal(state.scrollable.value, true)
+    move((start + listBox().top) / 2)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    move(start - 35, 45)
+    assert.ok(offsetOf(style).every(v => v < 0))
+    move(row(0))
+    settleSpring(t)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    move(start - 35, 45)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    move(start - 25, 65)
+    assert.ok(offsetOf(style).every(v => v > 0))
+    lift(row(2))
+    assert.deepEqual(menu.events, [])
+    assert.deepEqual(pulses, ['light'])
+    assert.equal(reads(), 0)
+    menu.state.onClick(0)
+    assert.equal(menu.events.length, 1)
+})
+
+for (const interrupt of ['多指', '更换选项', '改变菜单间距', '退场', '卸载菜单']) {
+    test('长按滑选被' + interrupt + '打断时清除高亮，后续移动和松手都不提交', async t => {
+        const { trigger, menu, state, move, lift, row, finger } = await heldCard(t)
+        t.mock.timers.tick(128)
+        move(row(0))
+        assert.equal(menu.state.activeIndex.value, 0)
+        if (interrupt === '多指') trigger.state.onTouchMove({
+            touches: [finger(row(0)), finger(row(2), 100, 2)], changedTouches: [finger(row(2), 100, 2)]
+        })
+        if (interrupt === '更换选项') menu.state.props.options.reverse()
+        if (interrupt === '改变菜单间距') {
+            menu.props.rootStyle = { paddingTop: '16px' }
+            await flush()
+        }
+        if (interrupt === '退场') state.close()
+        if (interrupt === '卸载菜单') menu.unmount()
+        assert.equal(menu.state.activeIndex.value, -1)
+        move(row(2))
+        lift(row(0))
+        assert.deepEqual(menu.events, [])
+    })
+}
+
+test('菜单首次命中之前变更行数不使用旧尺寸，松开后预览仍在', async t => {
+    const { state, menu, move, lift, row, pulses } = await heldCard(t)
+    menu.state.props.options.push({ key: 3, label: '新增' })
+    t.mock.timers.tick(144)
+    move(row(1))
+    lift(row(1))
+    t.mock.timers.tick(320)
+    assert.deepEqual(pulses, ['light'])
+    assert.deepEqual(menu.events, [])
+    assert.equal(state.interactive.value, true)
+})
+
+for (const reason of ['提前松手', '等待超时']) {
+    test('菜单量测无响应时' + reason + '仍能打开预览，迟到结果无效', async t => {
+        const { state, menu, move, lift, pending, pulses } = await heldCard(t, { waitForList: true })
+        assert.equal(state.ctx.phase.value, 'measuring')
+        if (reason === '提前松手') lift(240)
+        else t.mock.timers.tick(160)
+        await flush()
+        assert.equal(state.ctx.phase.value, 'entering')
+        t.mock.timers.tick(416)
+        pending.resolve(box(20, 340, 200, 156))
+        await flush()
+        move(360)
+        lift(360)
+        assert.deepEqual(pulses, ['light'])
+        assert.deepEqual(menu.events, [])
+        assert.equal(state.interactive.value, true)
+        menu.state.onClick(2)
+        assert.equal(menu.events.length, 1)
+    })
+}
+
+for (const destination of ['禁用项', '菜单外']) {
+    test('长按滑到' + destination + '松开只保留预览，后续可重新点选', async t => {
+        const { state, menu, move, lift, row } = await heldCard(t)
+        t.mock.timers.tick(416)
+        move(row(0))
+        assert.equal(menu.state.activeIndex.value, 0)
+        if (destination === '禁用项') lift(row(1))
+        else lift(row(2), 350)
+        assert.equal(menu.state.activeIndex.value, -1)
+        assert.deepEqual(menu.events, [])
+        assert.equal(state.interactive.value, true)
+        const point = { identifier: 2, clientX: 102, clientY: row(2) }
+        menu.state.onTouchStart({ touches: [point], changedTouches: [point] }, 2)
+        menu.state.onTouchEnd({ touches: [], changedTouches: [point] })
+        assert.equal(menu.events.length, 1)
+    })
+}
+
+for (const action of ['原地松手后关闭', '滑选后关闭', '按住时退出', '重新按住滑选时退出']) {
+    test(action + '先恢复原卡，解除菜单对当前条目的同步读取', async t => {
+        const { state, trigger, start, move, lift, row } = await heldCard(t, { lazyOptions: true })
+        t.mock.timers.tick(416)
+        assert.equal(trigger.state.rootStyle.value.opacity, 0)
+        if (action === '原地松手后关闭') lift(start)
+        if (action === '滑选后关闭') {
+            move(row(2))
+            lift(row(2))
+        }
+        if (action === '重新按住滑选时退出') {
+            lift(start)
+            const { group } = await renderOverlay(state)
+            const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
+            preview.onTouchstart(previewEvent(90, start))
+            preview.onTouchmove(previewEvent(90, row(0)))
+            state.dismiss()
+        } else if (action === '按住时退出') state.dismiss()
+        else {
+            state.close()
+            t.mock.timers.tick(240)
+        }
+        assert.equal(trigger.state.hidden.value, false)
+        assert.notEqual(trigger.state.rootStyle.value.opacity, 0)
+        assert.equal(trigger.state.contentStyle.value.transform, 'scale(1)')
+        assert.equal(state.request.value, null)
+        await flush()
+    })
+}
+
+test('预览和菜单在卸载完成前保留同一条目，上一轮清理不会清空刚打开的新条目', async t => {
+    const controller = usePopover()
+    const { state } = await fixture(t, controller)
+    const first = card({ watched: 1, total: 12 })
+    const second = card({ watched: 4, total: 10 })
+    for (const item of [first, second]) {
+        assert.equal(controller.open(item), true)
+        await flush()
+        const values = []
+        const capture = ({ value }) => { values.push(value); return [h('view')] }
+        await renderTemplate('components/mio-popover/mio-popover.uvue', state, { preview: capture, default: capture })
+        assert.equal(values.length, 2)
+        for (const value of values) assert.equal(value, item.value)
+        t.mock.timers.tick(416)
+        controller.close()
+        t.mock.timers.tick(240)
+        assert.deepEqual(item.hidden, [true, false])
+        assert.equal(state.request.value, null)
+        assert.equal(state.slotValue.value, item.value)
+    }
+    await flush()
+    assert.equal(state.slotValue.value, undefined)
+})
+
+// 触点的页面坐标和屏幕坐标带有固定偏差。
+function previewEvent(x, y, up = false) {
+    const point = { identifier: 88, clientX: x, clientY: y, screenX: x + 40, screenY: y + 96 }
+    return { stopPropagation() {}, preventDefault() {}, changedTouches: [point], touches: up ? [] : [point] }
+}
+
+// 从卡片和菜单共同父层读取平移，内部仍各自保留缩放和入场位移。
+function offsetOf(style) {
+    const transform = style['dragEl.transform']
+    if (transform == null) return [0, 0]
+    const match = transform.match(/^translate\((.+)px, (.+)px\)$/)
+    assert.ok(match, transform)
+    return [Number(match[1]), Number(match[2])]
+}
+
+function shiftOf(style) {
+    return offsetOf(style)[0]
+}
+
+// 弹簧按每一帧的间隔积分，逐帧推进模拟时钟。
+function settleSpring(t) {
+    for (let i = 0; i < 32; i++) t.mock.timers.tick(16)
+}
+
+test('屏底长按横拖整组移动，越拖越难拉动，松手回弹不误选指下的菜单', async t => {
+    const { style, state, start, move, lift, row, menu, pulses, reads } = await heldCard(t, { bottom: true })
+    t.mock.timers.tick(112)
+    move(start, 150)
+    const first = shiftOf(style)
+    assert.ok(first > 0 && first < 5)
+    t.mock.timers.tick(320)
+    assert.ok(Math.abs(row(0) - start) < 26)
+    assert.equal(shiftOf(style), first)
+    const fixed = style['frame.transform']
+    const copy = style['preview.transform']
+    move(start + 2, 198)
+    const second = shiftOf(style)
+    assert.ok(second > first && second < first * 2)
+    move(start, 384)
+    assert.ok(shiftOf(style) > second && shiftOf(style) < 8)
+    move(start, 6)
+    assert.ok(Math.abs(shiftOf(style) + second) < 0.01)
+    assert.equal(style['frame.transform'], fixed)
+    assert.equal(style['preview.transform'], copy)
+    assert.equal(menu.state.activeIndex.value, -1)
+    lift(start, 150)
+    t.mock.timers.tick(48)
+    assert.ok(shiftOf(style) > 0 && shiftOf(style) < first)
+    settleSpring(t)
+    assert.equal(shiftOf(style), 0)
+    assert.equal(state.interactive.value, true)
+    assert.deepEqual(menu.events, [])
+    assert.deepEqual(pulses, ['light'])
+    assert.equal(reads(), 1)
+})
+
+test('先横拖再下滑，卡片回弹，菜单仍按实际触点高亮和确认', async t => {
+    const { style, start, move, lift, row, menu, options, pulses } = await heldCard(t, { bottom: true })
+    t.mock.timers.tick(416)
+    move(start, 172)
+    assert.ok(shiftOf(style) > 0)
+    move(row(2), 172)
+    assert.equal(menu.state.activeIndex.value, 2)
+    settleSpring(t)
+    assert.equal(shiftOf(style), 0)
+    move(row(2), 44)
+    assert.equal(shiftOf(style), 0)
+    lift(row(2), 44)
+    assert.deepEqual(menu.events, [['select', options[2]]])
+    assert.deepEqual(pulses, ['light', 'light'])
+})
+
+test('长菜单保留横拖，取消或销毁时回收位移，不会留下回弹任务', async t => {
+    const { style, state, start, move, trigger, menu } = await heldCard(t, { rows: 24 })
+    t.mock.timers.tick(416)
+    move(start, 52)
+    assert.ok(shiftOf(style) < 0)
+    trigger.state.onTouchCancel({ touches: [], changedTouches: [] })
+    t.mock.timers.tick(48)
+    assert.ok(shiftOf(style) < 0)
+    state.dismiss()
+    assert.equal(shiftOf(style), 0)
+    t.mock.timers.tick(512)
+    assert.equal(shiftOf(style), 0)
+    assert.deepEqual(menu.events, [])
+    assert.equal(trigger.state.hidden.value, false)
+})
+
+test('松手后再拖预览也能跟手，回弹中可再次拖动，拖后合成点击不关闭，轻点仍关闭', async t => {
+    const { style, state, start, lift, finger } = await heldCard(t)
+    lift(start)
+    t.mock.timers.tick(416)
+    const { group } = await renderOverlay(state)
+    assert.equal(group.props.ref, 'dragEl')
+    const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
+    const event = (x, up = false) => {
+        const point = finger(240, x)
+        return { stopPropagation() {}, preventDefault() {}, changedTouches: [point], touches: up ? [] : [point] }
+    }
+    preview.onTouchstart(event(90))
+    preview.onTouchmove(event(192))
+    const distance = shiftOf(style)
+    assert.ok(distance > 0)
+    preview.onTouchend(event(192, true))
+    preview.onClick(event(192))
+    assert.equal(state.interactive.value, true)
+    t.mock.timers.tick(32)
+    const interrupted = shiftOf(style)
+    preview.onTouchstart(event(100))
+    preview.onTouchmove(event(106))
+    assert.ok(shiftOf(style) >= interrupted && shiftOf(style) < interrupted + 1)
+    preview.onTouchcancel(event(106, true))
+    settleSpring(t)
+    assert.equal(shiftOf(style), 0)
+    preview.onTouchstart(event(100))
+    preview.onTouchend(event(100, true))
+    preview.onClick(event(100))
+    assert.equal(state.ctx.phase.value, 'leaving')
+})
+
+test('滑出菜单后上下左右和斜向等距跟手，斜拉共用一个上限，回弹不改变方向', async t => {
+    const { state, start, style, menu, move, lift, row, pulses, reads } = await heldCard(t)
+    t.mock.timers.tick(416)
+    const { group, frame } = await renderOverlay(state)
+    assert.equal(group.props.ref, 'dragEl')
+    assert.equal(group.props.onTouchmove, undefined)
+    assert.ok(group.children.includes(frame))
+    assert.ok(group.children.some(node => node.props?.class === 'mio-popover-preview'))
+    move(start + 4, 105)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    move(row(1))
+    move(start)
+    move(start, 152)
+    const r = shiftOf(style)
+    for (const [dx, dy] of [[-50, 0], [0, -50], [0, 50], [30, -40], [-40, 30], [40, 30]]) {
+        move(start + dy, 102 + dx)
+        const [x, y] = offsetOf(style)
+        assert.ok(Math.abs(Math.hypot(x, y) - r) < 1e-6)
+        assert.ok(Math.abs(x - r * dx / 50) < 1e-6 && Math.abs(y - r * dy / 50) < 1e-6)
+    }
+    move(start - 160, 222)
+    const length = Math.hypot(...offsetOf(style))
+    assert.ok(length > r && length < 8)
+    lift(start - 160, 222)
+    t.mock.timers.tick(32)
+    const [x, y] = offsetOf(style)
+    assert.ok(x > 0 && y < 0 && Math.hypot(x, y) < length)
+    assert.ok(Math.abs(x / y + 0.75) < 1e-6)
+    settleSpring(t)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    assert.deepEqual(pulses, ['light'])
+    assert.deepEqual(menu.events, [])
+    assert.equal(reads(), 1)
+})
+
+test('拖到菜单原位仍在移动后的上边缘之外，进入可见区域才回弹接管', async t => {
+    const { style, start, move, lift, listBox, menu, options, row, pulses, reads } = await heldCard(t)
+    t.mock.timers.tick(416)
+    const { top } = listBox()
+    move(row(1))
+    move(start)
+    move(start + 60, 150)
+    const [x, y] = offsetOf(style)
+    assert.ok(x > 0 && y > 2)
+    move(top + 1, 150)
+    assert.equal(menu.state.activeIndex.value, -1)
+    assert.ok(offsetOf(style)[1] > y)
+    move(top + offsetOf(style)[1] + 1, 150)
+    assert.equal(menu.state.activeIndex.value, 0)
+    settleSpring(t)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    move(start - 100, 280)
+    assert.equal(menu.state.activeIndex.value, -1)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    lift(row(2))
+    assert.deepEqual(menu.events, [['select', options[2]]])
+    assert.deepEqual(pulses, ['light', 'light', 'light'])
+    assert.equal(reads(), 1)
+})
+
+test('从右边横向滑入跟手菜单，回弹移出指下后自动清除高亮', async t => {
+    const { style, menu, move, lift, listBox, row, pulses } = await heldCard(t)
+    t.mock.timers.tick(416)
+    const { left, width } = listBox()
+    const right = left + width
+    move(row(2), right + 45)
+    const [x, y] = offsetOf(style)
+    assert.ok(x > 1 && y > 0)
+    move(row(2), right + 1)
+    assert.equal(menu.state.activeIndex.value, 2)
+    settleSpring(t)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    assert.equal(menu.state.activeIndex.value, -1)
+    lift(row(2), right + 1)
+    assert.deepEqual(menu.events, [])
+    assert.deepEqual(pulses, ['light', 'light'])
+})
+
+test('先滑入禁用行也交出拖动，经过可用项只触发一次轻震', async t => {
+    const { style, menu, move, lift, row, pulses, options } = await heldCard(t)
+    t.mock.timers.tick(416)
+    move(230, 174)
+    move(row(1))
+    assert.equal(menu.state.activeIndex.value, -1)
+    settleSpring(t)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    move(205, 190)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    move(225, 170)
+    assert.ok(shiftOf(style) < 0 && offsetOf(style)[1] > 0)
+    move(row(2))
+    lift(row(2))
+    assert.deepEqual(menu.events, [['select', options[2]]])
+    assert.deepEqual(pulses, ['light', 'light'])
+})
+
+test('手指停在两行之间时，回弹持续按可见行更新，松开确认最后一行', async t => {
+    const { start, style, menu, move, lift, row, pulses, options } = await heldCard(t)
+    t.mock.timers.tick(416)
+    move(row(1))
+    move(start)
+    move(start + 65)
+    assert.ok(offsetOf(style)[1] > 2)
+    const y = row(2) - 24
+    move(y)
+    assert.equal(menu.state.activeIndex.value, -1)
+    settleSpring(t)
+    assert.equal(menu.state.activeIndex.value, 2)
+    lift(y)
+    assert.deepEqual(menu.events, [['select', options[2]]])
+    assert.deepEqual(pulses, ['light', 'light'])
+})
+
+test('再次按住预览可以斜拖进入菜单，松手只提交一次，无需重测', async t => {
+    const { state, start, style, lift, row, menu, options, reads, pulses } = await heldCard(t)
+    lift(start)
+    t.mock.timers.tick(416)
+    const { group } = await renderOverlay(state)
+    const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
+    preview.onTouchstart(previewEvent(60, 214))
+    preview.onTouchmove(previewEvent(120, 300))
+    assert.deepEqual(offsetOf(style), [0, 0])
+    preview.onTouchmove(previewEvent(148, row(0)))
+    assert.equal(menu.state.activeIndex.value, 0)
+    settleSpring(t)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    preview.onTouchmove(previewEvent(140, 300))
+    assert.equal(menu.state.activeIndex.value, -1)
+    preview.onTouchmove(previewEvent(110, 280))
+    assert.ok(offsetOf(style).every(v => v < 0))
+    preview.onTouchend(previewEvent(160, row(2), true))
+    preview.onClick(previewEvent(160, row(2)))
+    assert.equal(state.interactive.value, true)
+    assert.deepEqual(menu.events, [['select', options[2]]])
+    assert.deepEqual(pulses, ['light', 'light', 'light'])
+    assert.equal(reads(), 1)
+})
+
+test('展开和收起期间不让新按下的手指滑选，首指已松开也不重新量测', async t => {
+    const { state, start, style, lift, row, menu, reads, pulses } = await heldCard(t)
+    lift(start)
+    const { group } = await renderOverlay(state)
+    const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
+    for (const phase of ['entering', 'leaving']) {
+        if (phase === 'leaving') state.close()
+        t.mock.timers.tick(112)
+        assert.equal(state.ctx.phase.value, phase)
+        preview.onTouchstart(previewEvent(80, start))
+        preview.onTouchmove(previewEvent(120, start - 48))
+        assert.deepEqual(offsetOf(style), [0, 0])
+        preview.onTouchmove(previewEvent(120, row(0)))
+        preview.onTouchend(previewEvent(120, row(0), true))
+        assert.deepEqual(menu.events, [])
+        t.mock.timers.tick(360)
+    }
+    assert.deepEqual(pulses, ['light'])
+    assert.equal(reads(), 1)
+    assert.equal(state.ctx.phase.value, 'hidden')
+})
+
+test('同一触点从四边反复滑出菜单，位移从每次离开处重算，重进同一行不重复轻震', async t => {
+    const { start, style, menu, move, lift, listBox, row, reads, pulses, options } = await heldCard(t)
+    t.mock.timers.tick(416)
+    const { left, top, width, height } = listBox()
+    move(start - 20, 176)
+    move(row(0))
+    for (const [x, y, dx, dy] of [
+        [102, top - 16, 0, -1], [left + width + 14, row(0), 1, 0],
+        [102, top + height + 14, 0, 1], [left - 10, row(0), -1, 0]
+    ]) {
+        settleSpring(t)
+        assert.equal(menu.state.activeIndex.value, 0)
+        move(y, x)
+        assert.equal(menu.state.activeIndex.value, -1)
+        assert.deepEqual(offsetOf(style), [0, 0])
+        // 已经在拖动，滑出后再走 1px 就应有反馈。
+        move(y + dy, x + dx)
+        const [sx, sy] = offsetOf(style)
+        assert.ok(sx * dx + sy * dy > 0 && Math.hypot(sx, sy) < 1)
+        move(y + 32 * dy, x + 32 * dx)
+        const [tx, ty] = offsetOf(style)
+        assert.ok(tx * dx + ty * dy > 2 && Math.hypot(tx, ty) < 8)
+        move(row(0))
+    }
+    assert.deepEqual(pulses, ['light', 'light'])
+    assert.deepEqual(menu.events, [])
+    lift(row(2))
+    assert.deepEqual(menu.events, [['select', options[2]]])
+    assert.deepEqual(pulses, ['light', 'light', 'light'])
+    assert.equal(reads(), 1)
+})
+
+test('菜单还在回弹时滑出，停手能落回原位，继续拖动后在外面松手不提交', async t => {
+    const { state, start, style, menu, move, lift, row, pulses } = await heldCard(t)
+    t.mock.timers.tick(416)
+    move(start, 184)
+    move(row(0))
+    t.mock.timers.tick(32)
+    const before = shiftOf(style)
+    assert.ok(before > 0)
+    move(265, 75)
+    assert.equal(shiftOf(style), before)
+    assert.equal(menu.state.activeIndex.value, -1)
+    settleSpring(t)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    move(285, 45)
+    const [x, y] = offsetOf(style)
+    assert.ok(x < 0 && y > 0)
+    lift(285, 45)
+    settleSpring(t)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    assert.deepEqual(pulses, ['light', 'light'])
+    assert.deepEqual(menu.events, [])
+    assert.equal(state.interactive.value, true)
+})
+
+test('屏底原长按位置在菜单内，第一次滑出后可以水平滑回原长按位置选中', async t => {
+    const { start, style, menu, move, lift, row, options, listBox } = await heldCard(t, { bottom: true })
+    t.mock.timers.tick(416)
+    const { left, width } = listBox()
+    move(row(2))
+    assert.equal(menu.state.activeIndex.value, 2)
+    move(start, left + width + 20)
+    move(start, left + width + 44)
+    assert.ok(shiftOf(style) > 0)
+    move(start)
+    assert.equal(menu.state.activeIndex.value, 0)
+    lift(start)
+    assert.deepEqual(menu.events, [['select', options[0]]])
+})
+
+test('首次斜向滑往菜单不带动浮层，出界后沿同一路径拖动可以跟手', async t => {
+    const { start, style, menu, move, lift, row, listBox, options, pulses, reads } = await heldCard(t)
+    t.mock.timers.tick(416)
+    const { top } = listBox()
+    for (const [x, y] of [[109, start + 12], [130, start + 52], [155, top - 5]]) {
+        move(y, x)
+        assert.deepEqual(offsetOf(style), [0, 0])
+        assert.equal(menu.state.activeIndex.value, -1)
+    }
+    move(row(0), 164)
+    assert.equal(menu.state.activeIndex.value, 0)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    move(start)
+    assert.equal(menu.state.activeIndex.value, -1)
+    move(start + 52, 130)
+    assert.ok(offsetOf(style).every(v => v > 0))
+    lift(row(2))
+    assert.deepEqual(menu.events, [['select', options[2]]])
+    assert.deepEqual(pulses, ['light', 'light', 'light'])
+    assert.equal(reads(), 1)
+})
+
+test('在菜单前停下不高亮也不触发位移，松手只保留预览', async t => {
+    const { start, state, style, menu, move, lift, pulses } = await heldCard(t)
+    t.mock.timers.tick(416)
+    for (let distance = 6; distance <= 80; distance += 2) {
+        move(start + distance)
+        assert.deepEqual(offsetOf(style), [0, 0])
+    }
+    lift(start + 80)
+    assert.deepEqual(pulses, ['light'])
+    assert.deepEqual(menu.events, [])
+    assert.equal(state.interactive.value, true)
+})
+
+test('靠近菜单途中转向侧面，按转向后的距离跟手，不把前一段下滑带回来', async t => {
+    const { start, style, move, menu, lift } = await heldCard(t)
+    t.mock.timers.tick(416)
+    move(start + 60)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    move(start + 60, 122)
+    const [x, y] = offsetOf(style)
+    assert.ok(x > 0 && x < 4)
+    assert.equal(y, 0)
+    lift(start + 60, 122)
+    settleSpring(t)
+    assert.deepEqual(offsetOf(style), [0, 0])
+    assert.deepEqual(menu.events, [])
+})
+
+test('首次斜下拖动但方向偏出菜单侧边，仍然保留整组阻尼位移', async t => {
+    const { start, style, move, menu, lift } = await heldCard(t)
+    t.mock.timers.tick(416)
+    move(start + 18, 175)
+    const [x, y] = offsetOf(style)
+    assert.ok(x > y && y > 0)
+    lift(start + 18, 175)
+    assert.deepEqual(menu.events, [])
+})
+
+test('开场中插槽重建等值选项和样式，首指高亮及跨行确认不中断', async t => {
+    const { move, lift, row, menu, pulses, reads } = await heldCard(t, { menuStyle: { width: '200px' } })
+    t.mock.timers.tick(128)
+    move(row(0))
+    assert.equal(menu.state.activeIndex.value, 0)
+    menu.props.options = menu.props.options.map(item => ({ ...item, label: item.label + '!' }))
+    await flush()
+    assert.equal(menu.state.activeIndex.value, 0)
+    menu.props.rootStyle = { width: '200px' }
+    await flush()
+    assert.equal(menu.state.activeIndex.value, 0)
+    t.mock.timers.tick(320)
+    move(row(2))
+    lift(row(2))
+    assert.deepEqual(menu.events, [['select', menu.props.options[2]]])
+    assert.deepEqual(pulses, ['light', 'light', 'light'])
+    assert.equal(reads(), 1)
+})
+
+test('松手后菜单行数变化但外壳大小未变，再次按住副本按新列表位置命中', async t => {
+    const { state, start, menu, lift, listBox, reads } = await heldCard(t)
+    t.mock.timers.tick(416)
+    lift(start)
+    const { left, top, width } = listBox()
+    menu.props.options = [menu.props.options[0], menu.props.options[2]]
+    let extraReads = 0
+    menu.state.list.value.getBoundingClientRectAsync = async () => {
+        extraReads++
+        return box(left, top, width, 104)
+    }
+    await flush()
+    const { group } = await renderOverlay(state)
+    const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
+    preview.onTouchstart(previewEvent(102, start))
+    await flush()
+    preview.onTouchmove(previewEvent(102, top + 63))
+    assert.equal(menu.state.activeIndex.value, 1)
+    preview.onTouchend(previewEvent(102, top + 63, true))
+    assert.deepEqual(menu.events, [['select', menu.props.options[1]]])
+    assert.equal(reads(), 1)
+    assert.equal(extraReads, 1)
+})
+
+test('同一次更新中切换卡片，为新预览重新挂载菜单及遮罩', async t => {
+    const controller = usePopover()
+    const { state } = await fixture(t, controller)
+    const first = card(1)
+    controller.open(first)
+    await flush()
+    t.mock.timers.tick(416)
+    const old = await renderOverlay(state)
+    controller.cancel(first)
+    controller.open(card(2))
+    await flush()
+    const next = await renderOverlay(state)
+    assert.notEqual(next.layer.key, old.layer.key)
+    assert.deepEqual(first.hidden, [true, false])
+})
+
+test('列表排序仅移动原卡时，退场返回最新位置，保持浮层和菜单布局不动', async t => {
+    const controller = usePopover()
+    const { state, style, rects } = await fixture(t, controller)
+    const item = card('排序', box(24, 160, 156, 188))
+    controller.open(item)
+    await flush()
+    t.mock.timers.tick(416)
+    const preview = state.ctx.placement.value.preview
+    const group = state.layout.value.group
+    const target = box(208, 380, 156, 188)
+    item.readRect = async () => target
+    controller.close()
+    assert.equal(state.ctx.phase.value, 'leaving')
+    await flush()
+    assert.equal(state.layout.value.group, group)
+    t.mock.timers.tick(240)
+    assert.equal(style['preview.transform'], 'translate(' + (target.left - rects.layer.left - preview.left) + 'px, ' + (target.top - rects.layer.top - preview.top) + 'px) scale(1)')
+    assert.deepEqual(item.hidden, [true, false])
+})
+
+test('退场中途读到新位置时从当前帧继续，原卡量测超时也不阻塞关闭', async t => {
+    const controller = usePopover()
+    const { state, style, rects } = await fixture(t, controller)
+    const item = card('慢返回', box(24, 160, 156, 188))
+    const late = Promise.withResolvers()
+    item.readRect = () => late.promise
+    controller.open(item)
+    await flush()
+    t.mock.timers.tick(416)
+    controller.close()
+    await flush()
+    t.mock.timers.tick(96)
+    const current = style['preview.transform']
+    const preview = state.ctx.placement.value.preview
+    const target = box(208, 380, 156, 188)
+    late.resolve(target)
+    await flush()
+    state.ctx.motion.sync()
+    assert.equal(style['preview.transform'], current)
+    t.mock.timers.tick(144)
+    assert.equal(style['preview.transform'], 'translate(' + (target.left - rects.layer.left - preview.left) + 'px, ' + (target.top - rects.layer.top - preview.top) + 'px) scale(1)')
+
+    const stale = Promise.withResolvers()
+    item.readRect = () => stale.promise
+    controller.open(item)
+    await flush()
+    t.mock.timers.tick(416)
+    controller.close()
+    await flush()
+    t.mock.timers.tick(240)
+    assert.equal(state.ctx.phase.value, 'hidden')
+    const next = card('另一张')
+    controller.open(next)
+    await flush()
+    t.mock.timers.tick(416)
+    const plan = state.ctx.placement.value
+    stale.resolve(box(200, 280, 156, 188))
+    await flush()
+    assert.equal(state.ctx.placement.value, plan)
+    assert.equal(state.ctx.phase.value, 'open')
+})
+
+test('退场量测失败沿用原位置，按时恢复原卡和释放遮罩', async t => {
+    const controller = usePopover()
+    const { state, style, rects } = await fixture(t, controller)
+    const item = card('不可量测')
+    controller.open(item)
+    await flush()
+    t.mock.timers.tick(416)
+    const preview = state.ctx.placement.value.preview
+    item.readRect = async () => { throw new Error('节点不可用') }
+    controller.close()
+    await flush()
+    t.mock.timers.tick(240)
+    const x = item.rect.left - rects.layer.left - preview.left
+    const y = item.rect.top - rects.layer.top - preview.top
+    assert.equal(style['preview.transform'], 'translate(' + x + 'px, ' + y + 'px) scale(1)')
+    assert.deepEqual(item.hidden, [true, false])
+    assert.equal(state.rendered.value, false)
+})
+
+test('长菜单避开导航栏，保留顶部阴影和回弹空间，不改变按钮的可见范围', async t => {
+    const host = await fixture(t)
+    const { state, rects, style } = host
+    rects.anchor = box(32, 820, 88, 24)
+    rects.body = box(0, 0, 340, 1200)
+    state.open()
+    await flush()
+    const panel = state.ctx.placement.value
+    assert.equal(panel.top, 24)
+    assert.equal(panel.top + panel.height + 8, rects.anchor.top - rects.layer.top)
+    await expectScroll(host, true)
+    t.mock.timers.tick(200)
+    const scale = Number(style['frame.transform'].slice(6, -1))
+    assert.ok(scale > 1 && panel.top - (scale - 1) * panel.originY >= 16 - 1e-6)
+    const area = box(8, 8, 374, 740)
+    const content = box(0, 0, 300, 1100)
+    const first = placePopover(area, box(20, 0, 45, 12), content)
+    assert.equal(first.top, 24)
+    assert.equal(first.top + first.height, 748)
+    const side = placePopover(area, box(12, 220, 44, 40), box(0, 0, 160, 1100))
+    assert.equal(side.top, 24)
+    assert.equal(side.left, 64)
+    assert.equal(side.height, 724)
+    const tiny = placePopover(box(8, 8, 230, 48), box(60, 10, 130, 44), content)
+    assert.equal(tiny.height, 48)
+})
+
+test('预览量测未落入固定层时保留原卡，重试成功才显示菜单和遮罩', async t => {
+    const controller = usePopover()
+    const { state, rects, dim, style } = await fixture(t, controller)
+    const item = card('预览')
+    rects.preview = box(390, 120, 156, 188)
+    controller.open(item)
+    assert.match(state.layout.value.group, /^left:0px;/)
+    await flush()
+    assert.equal(state.ctx.phase.value, 'measuring')
+    assert.deepEqual(item.hidden, [])
+    assert.ok(dim.every(value => value === 0))
+    rects.preview = box(206, 156, 156, 188)
+    t.mock.timers.tick(24)
+    await flush()
+    t.mock.timers.tick(416)
+    assert.equal(state.ctx.phase.value, 'open')
+    assert.deepEqual(item.hidden, [true])
+    assert.equal(style['preview.opacity'], '1')
+    assert.equal(dim.at(-1), 1)
+})
+
+test('副本持续在屏外时撤销入场，下一次长按同一张卡仍能打开', async t => {
+    const controller = usePopover()
+    const { state, rects, dim } = await fixture(t, controller)
+    const item = card('重试')
+    rects.preview = box(20, 844, 156, 188)
+    controller.open(item)
+    for (let i = 0; i < 4; i++) {
+        await flush()
+        t.mock.timers.tick(24)
+    }
+    assert.equal(state.rendered.value, false)
+    assert.deepEqual(item.hidden, [false])
+    assert.ok(dim.every(value => value === 0))
+    rects.preview = box(206, 156, 156, 188)
+    assert.ok(controller.open(item))
+    await flush()
+    t.mock.timers.tick(416)
+    assert.equal(state.ctx.phase.value, 'open')
+})
+
+test('连续开合同一预览，等待量测时节点替换不会留下空遮罩，打开后重挂会补画', async t => {
+    const controller = usePopover()
+    const { state, rects, dim, style } = await fixture(t, controller)
+    const item = card('同一张')
+    for (const key of ['body', 'frame', 'preview']) {
+        const late = Promise.withResolvers()
+        const rect = rects.preview
+        rects.preview = late.promise
+        assert.ok(controller.open(item))
+        await flush()
+        const original = state[key].value
+        state[key].value = null
+        late.resolve(rect)
+        await flush()
+        assert.equal(state.ctx.phase.value, 'measuring')
+        assert.ok(!item.hidden.at(-1))
+        assert.ok(!dim.at(-1))
+        rects.preview = rect
+        state[key].value = original
+        t.mock.timers.tick(24)
+        await flush()
+        t.mock.timers.tick(416)
+        assert.equal(state.ctx.phase.value, 'open')
+        state[key].value = null
+        await flush()
+        for (const field of ['frame', 'body', 'preview']) style[field + '.opacity'] = '0'
+        state.ctx.motion.sync()
+        for (const field of ['frame', 'body', 'preview']) {
+            assert.equal(style[field + '.opacity'], field === key ? '0' : '1')
+        }
+        state[key].value = original
+        await flush()
+        assert.equal(style[key + '.opacity'], '1')
+        controller.close()
+        await flush()
+        t.mock.timers.tick(240)
+        assert.equal(state.rendered.value, false)
+        assert.equal(item.hidden.at(-1), false)
+    }
+})
+
+// 在同一套宿主几何下切换组件模板及其写入方式，Android 不依赖节点的命令式动画写入。
+const android = new Set(['APP', 'APP-ANDROID'])
+
+test('安卓预排版后长按不松手，屏底卡片入场中仍可滑选，松手只应用一次', async t => {
+    const { menu, state, trigger, move, lift, pulses, row, reads, options } = await heldCard(t, { bottom: true, prepare: true })
+    assert.equal(state.phase.value, 'entering')
+    t.mock.timers.tick(112)
+    move(row(0))
+    assert.equal(menu.state.activeIndex.value, 0)
+    move(row(2))
+    lift(row(2))
+    trigger.state.onClick()
+    assert.deepEqual(trigger.events, [])
+    assert.deepEqual(menu.events, [['select', options[2]]])
+    assert.deepEqual(pulses, ['light', 'light', 'light'])
+    assert.equal(reads(), 1)
+})
+
+test('安卓长按只保留共享定位层，提前松手和滑动不挡页面，长按确认才显示和振动', async t => {
+    const popover = usePopover()
+    const { state } = await fixture(t, popover, android)
+    const pulses = []
+    t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
+    const item = { id: 1 }
+    const trigger = await mount(t, 'popover-trigger', { popover, value: item }, { onPageHide() {} }, {}, android)
+    let reads = 0
+    trigger.state.anchor.value = { getBoundingClientRectAsync: async () => {
+        reads++
+        return box(24, 160, 156, 188)
+    } }
+    const point = { identifier: 2, screenX: 100, screenY: 200, clientX: 100, clientY: 200 }
+    const down = { touches: [point], changedTouches: [point] }
+    const up = { touches: [], changedTouches: [point] }
+    async function shell() {
+        const tree = await renderTemplate('components/mio-popover/mio-popover.uvue', state, {}, android)
+        return tree.children.find(node => node.props?.ref === 'layer')
+    }
+    const idle = await shell()
+    assert.match(idle.props.class, /mio-popover-inactive/)
+    assert.ok(!idle.children.some(node => node.type === 'mio-mask' || node.props?.ref === 'dragEl'))
+    for (const action of ['tap', 'scroll', 'hold']) {
+        trigger.state.onTouchStart(down)
+        t.mock.timers.tick(70)
+        t.mock.timers.tick(329)
+        await flush()
+        const before = await renderOverlay(state, android)
+        assert.equal(state.phase.value, 'preparing')
+        assert.ok(state.ctx.placement.value)
+        assert.equal(before.layer.key, idle.key)
+        assert.equal(before.mask, undefined)
+        assert.match(before.layer.props.class, /mio-popover-inactive/)
+        assert.equal(trigger.state.hidden.value, false)
+        assert.deepEqual(pulses, [])
+        if (action === 'scroll') {
+            const moved = { ...point, screenY: 220 }
+            trigger.state.onTouchMove({ touches: [moved], changedTouches: [moved] })
+        } else if (action === 'hold') {
+            t.mock.timers.tick(1)
+            await flush()
+            const after = await renderOverlay(state, android)
+            assert.equal(after.layer.key, idle.key)
+            assert.equal(after.group.key, before.group.key)
+            assert.equal(after.mask.props.contained, true)
+            assert.doesNotMatch(after.layer.props.class, /mio-popover-inactive/)
+            assert.equal(state.phase.value, 'entering')
+            assert.equal(trigger.state.hidden.value, true)
+            assert.deepEqual(pulses, ['light'])
+        }
+        trigger.state.onTouchEnd(up)
+        trigger.state.onClick()
+        t.mock.timers.tick(416)
+        if (action === 'hold') {
+            popover.close()
+            await flush()
+            t.mock.timers.tick(224)
+            assert.equal(trigger.state.hidden.value, true)
+            t.mock.timers.tick(16)
+            assert.equal(trigger.state.hidden.value, false)
+            assert.equal(state.rendered.value, true)
+        }
+        t.mock.timers.tick(16)
+        await flush()
+        assert.equal(state.phase.value, 'hidden')
+        assert.equal(trigger.state.hidden.value, false)
+        assert.equal((await shell()).key, idle.key)
+    }
+    assert.equal(reads, 4) // 三次按住各一次，收起时校正位置一次。
+    assert.deepEqual(trigger.events, [['click', item]])
+})
+
+test('安卓确认长按时量测尚未返回，继续使用原请求，取消后迟到的量测不影响下一张', async t => {
+    const controller = usePopover()
+    const { state, rects } = await fixture(t, controller, android)
+    const slow = Promise.withResolvers()
+    const body = rects.body
+    rects.body = slow.promise
+    const first = card('a'), next = card('b')
+    assert.ok(controller.prepare(first))
+    await flush()
+    assert.equal(controller.open(next), false)
+    assert.ok(controller.open(first))
+    assert.equal(state.phase.value, 'measuring')
+    assert.deepEqual(first.hidden, [])
+    controller.cancel(first)
+    rects.body = body
+    assert.ok(controller.prepare(next))
+    await flush()
+    slow.resolve(body)
+    await flush()
+    assert.equal(state.phase.value, 'preparing')
+    assert.deepEqual(next.hidden, [])
+    assert.ok(controller.open(next))
+    assert.equal(state.phase.value, 'entering')
+    assert.deepEqual(next.hidden, [true])
+    assert.deepEqual(first.hidden, [false])
+})
+
+test('安卓普通弹层首帧已有独立阴影，跟随面板的缩放和圆角，退场移除投影节点', async t => {
+    const { state, props, style } = await fixture(t, undefined, android)
+    props.rootStyle = { borderRadius: '14px' }
+    state.open()
+    await flush()
+    t.mock.timers.tick(32)
+    const { frame, surface, mask } = await renderOverlay(state, android)
+    assert.equal(mask.props.contained, true)
+    assert.equal(mask.props.transparent, true)
+    const shadow = node => node.children.find(child => child.props?.class === 'mio-popover-shadow')
+    assert.equal(shadow(frame).props.style.borderRadius, '14px')
+    assert.ok(frame.props.style.opacity > 0 && frame.props.style.opacity < 1)
+    const shell = await mount(t, surfacePath, surface.props, {}, {}, android)
+    const plain = await renderTemplate(surfacePath, shell.state, {}, android)
+    assert.match(plain.props.class, /mio-popover-plain/)
+    assert.doesNotMatch(preprocess(mioSource(surfacePath), android), /box-shadow:/)
+    t.mock.timers.tick(368)
+    assert.equal((await renderOverlay(state, android)).frame.props.style.opacity, 1)
+    assert.equal(style['frame.opacity'], undefined)
+    state.close()
+    const closing = await renderOverlay(state, android)
+    assert.equal(shadow(closing.frame), undefined)
+    assert.ok(closing.surface)
+    assert.ok(closing.mask)
+})
+
+test('安卓长距离回程到位后才恢复原卡，交接中隐藏页面或换卡不会误收新预览', async t => {
+    const controller = usePopover()
+    const { state, hide, dim } = await fixture(t, controller, android)
+    for (const action of ['正常', '归位时隐藏', '交接时取消']) {
+        const item = card(action, box(24, 745, 156, 188))
+        assert.ok(controller.open(item))
+        await flush()
+        t.mock.timers.tick(416)
+        const { source, preview } = state.ctx.placement.value
+        assert.ok(source.top - preview.top > 150)
+        controller.close()
+        await flush()
+        t.mock.timers.tick(208)
+        assert.deepEqual(item.hidden, [true])
+        t.mock.timers.tick(16)
+        assert.equal(dim.at(-1), 0)
+        assert.equal(state.previewStyle.value.transform,
+            'translate(' + (source.left - preview.left) + 'px, ' + (source.top - preview.top) + 'px) scale(1)')
+        assert.deepEqual(item.hidden, [true])
+        if (action === '归位时隐藏') hide()
+        else {
+            t.mock.timers.tick(16)
+            assert.deepEqual(item.hidden, [true, false])
+            assert.equal(state.rendered.value, true)
+            assert.equal(state.previewStyle.value.opacity, 1)
+            if (action === '正常') t.mock.timers.tick(16)
+            else controller.cancel(item)
+        }
+        assert.equal(state.rendered.value, false)
+        assert.equal(state.transparentMask.value, false, '卸载旧预览时不触发透明遮罩的 visible 开关')
+        const next = card('下一张')
+        assert.ok(controller.open(next))
+        await flush()
+        t.mock.timers.tick(64)
+        assert.equal(state.request.value, next)
+        assert.deepEqual(item.hidden, [true, false])
+        assert.deepEqual(next.hidden, [true])
+        controller.cancel(next)
+    }
+})
+
+test('安卓同一张卡片反复开合，重建节点时模板仍带有预览、面板和内容的可见终态', async t => {
+    const controller = usePopover()
+    const { state, dim } = await fixture(t, controller, android)
+    const item = card('同卡重开')
+    for (let i = 0; i < 6; i++) {
+        assert.ok(controller.open(item))
+        await flush()
+        t.mock.timers.tick(416)
+        for (const key of ['frame', 'preview', 'body']) {
+            const previous = state[key].value
+            state[key].value = { getBoundingClientRectAsync: previous.getBoundingClientRectAsync }
+        }
+        await flush()
+        const { group, frame, scroll, mask } = await renderOverlay(state, android)
+        assert.equal(mask.props.contained, true)
+        assert.equal(mask.props.transparent, false)
+        const copy = group.children.find(node => node.props?.class === 'mio-popover-preview').children[0]
+        const body = scroll.children.find(node => node.props?.class === 'mio-popover-flow').children[0]
+        for (const node of [copy, frame, body]) assert.equal(node.props.style.opacity, 1)
+        assert.match(copy.props.style.transform, /scale\(/)
+        assert.equal(frame.props.style.transform, 'scale(1)')
+        assert.equal(dim.at(-1), 1)
+        controller.close()
+        await flush()
+        t.mock.timers.tick(224)
+        t.mock.timers.tick(16)
+        t.mock.timers.tick(16)
+        assert.equal(state.rendered.value, false)
+        assert.equal(item.hidden.at(-1), false)
+    }
+})

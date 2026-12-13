@@ -42,14 +42,28 @@ public class MaskOverlay {
         }
     }
 
-    /**
-     * 改全部条带的透明度（0~1）
-     */
+    // 页内遮罩与条带在同一次主线程提交中改变，避免导航栏滞后一帧。
+    public static func setFrameSwift(content: UIView, opacity: NSNumber, topAlpha: NSNumber, windowAlpha: NSNumber) {
+        onMain { [weak content] in
+            UIView.performWithoutAnimation {
+                content?.alpha = CGFloat(opacity.doubleValue)
+                MaskOverlay.paintStrips(topAlpha, windowAlpha)
+            }
+        }
+    }
+
+    // 只更新共享条带，供挂摘、切页或取不到页面节点时调用。
     public static func setAlphaSwift(topAlpha: NSNumber, windowAlpha: NSNumber) {
         onMain {
-            for view in MaskOverlay.strips {
-                view.alpha = CGFloat((view.isWindowStrip ? windowAlpha : topAlpha).doubleValue)
-            }
+            MaskOverlay.paintStrips(topAlpha, windowAlpha)
+        }
+    }
+
+    // 透明条带仍需响应点击，故只改变背景色的透明度。
+    private static func paintStrips(_ topAlpha: NSNumber, _ windowAlpha: NSNumber) {
+        for view in strips {
+            let alpha = view.isWindowStrip ? windowAlpha : topAlpha
+            view.backgroundColor = UIColor.black.withAlphaComponent(CGFloat(alpha.doubleValue))
         }
     }
 
@@ -66,7 +80,8 @@ public class MaskOverlay {
     private static func add(on owner: UIView, top: CGFloat, bottom: CGFloat, alpha: CGFloat, onTap: @escaping () -> Void, pinsBottom: Bool = false) {
         let view = MaskStripView(frame: CGRect(x: 0, y: top, width: owner.bounds.width, height: bottom - top))
         view.autoresizingMask = pinsBottom ? [.flexibleWidth, .flexibleTopMargin] : [.flexibleWidth]
-        view.alpha = alpha
+        // 只改变背景色的透明度，整条视图持续响应点击。
+        view.backgroundColor = UIColor.black.withAlphaComponent(alpha)
         view.isWindowStrip = pinsBottom
         view.onTap = onTap
         owner.addSubview(view)
@@ -95,7 +110,6 @@ class MaskStripView: UIView, UIGestureRecognizerDelegate {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = UIColor.black
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
         // 与所在视图树的其它手势同时识别：挂在页面根视图下时，点按不被根视图上的手势取消
         tap.delegate = self

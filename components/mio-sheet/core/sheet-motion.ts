@@ -165,6 +165,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		}
 		if (pendingCompletion === 'open') {
 			pendingCompletion = null
+			ctx.gesture.scroll.measure()
 			ctx.emit('open')
 		}
 	}

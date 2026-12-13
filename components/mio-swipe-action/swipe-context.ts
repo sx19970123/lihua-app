@@ -9,6 +9,7 @@ import { createSwipeMotion } from './core/swipe-motion'
 import { createSwipeSides } from './core/swipe-side'
 import { createSwipeCarrier } from './core/swipe-carrier'
 import type { SwipeCarrier } from './core/swipe-carrier'
+import type { SwipePage } from './core/mutex'
 import type { SwipeConfirm } from './core/swipe-confirm'
 import type { SwipeGesture } from './core/swipe-gesture'
 import type { SwipeGear } from './core/swipe-gear'
@@ -37,7 +38,7 @@ export type SwipeEmit = {
 }
 
 export type SwipeContext = {
-	page : UniPage | null
+	page : SwipePage
 	elementId : (side : number, event : string, kind : string) => string
 	props : SwipeProps
 	emit : SwipeEmit
@@ -105,7 +106,7 @@ export type SwipeContext = {
 let swipeSequence = 0
 
 // 装配单行的手势、动画与平台写入通道。
-export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit, createPlatform : (ctx : SwipeContext) => SwipePlatform, page : UniPage | null = null) : SwipeContext => {
+export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit, createPlatform : (ctx : SwipeContext) => SwipePlatform, page : SwipePage = null) : SwipeContext => {
 	const sideListOf = (s : string) => props.actions.filter((a : SwipeAction) => (a.side ?? 'right') === s)
 	// 左组渲染序反转：反转后数组序=贴行界→贴内容，与右组层序语义一致
 	const leftList = computed<SwipeAction[]>(() => sideListOf('left').slice().reverse())

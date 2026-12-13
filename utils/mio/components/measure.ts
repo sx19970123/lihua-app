@@ -1,3 +1,11 @@
+export type ElementBox = { left: number, top: number, width: number, height: number }
+
+/** 参与定位或命中的元素必须已有布局，坐标有限且宽高为正。 */
+export function validBox(box: ElementBox | null): box is ElementBox {
+	return box != null && Number.isFinite(box.left) && Number.isFinite(box.top)
+		&& Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0
+}
+
 export async function readElementRect(element : UniElement | null) {
 	try {
 		return await element?.getBoundingClientRectAsync() ?? null
