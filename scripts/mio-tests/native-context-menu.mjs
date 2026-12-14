@@ -206,7 +206,7 @@ for (const same of [true, false]) {
         assert.equal(presses[1].data.levels['[]'][0].items[0].label, '选择' + b.id)
         t.mock.timers.tick(90)
         old.send('close')
-        t.mock.timers.tick(400)
+        t.mock.timers.tick(700)
         await flush()
         assert.equal(fallback.length, 0)
         assert.equal(bindings.size, same ? 1 : 2)
@@ -233,7 +233,7 @@ test('iOS 轻点或系统接管后 close 尚在排队，下一次单指按压继
     first.state.onTouchCancel(lift)
     first.state.onTouchStart(touch)
     presses[1].send('close')
-    t.mock.timers.tick(500)
+    t.mock.timers.tick(700)
     await flush()
     assert.equal(presses.length, 3)
     assert.equal(fallback.length, 0)
@@ -265,6 +265,42 @@ test('iOS 卡片换数据、禁用和卸载都释放旧关联，不把操作投�
     assert.equal(bindings.size, 0)
 })
 
+test('自绘长按从原尺寸放大，提前松手可轻点，滑动取消，按满 700 毫秒才交接预览', async t => {
+    const { first, props, events, presses, fallback } = await fixture(t, [{ key: 1, label: '更多' }])
+    const { state } = first
+    const pulses = []
+    t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
+    props.useNative = false
+    await nextTick()
+    const moved = { ...finger, screenX: finger.screenX + 10 }
+    for (const scroll of [false, true]) {
+        state.onTouchStart(touch)
+        t.mock.timers.tick(99)
+        assert.equal(state.contentStyle.value.transform, 'scale(1)')
+        t.mock.timers.tick(1)
+        assert.equal(state.contentStyle.value.transform, 'scale(1.07)')
+        t.mock.timers.tick(599)
+        await flush()
+        if (scroll) state.onTouchMove({ touches: [moved], changedTouches: [moved] })
+        state.onTouchEnd(lift)
+        state.onClick()
+        t.mock.timers.tick(200)
+        await flush()
+        assert.equal(state.contentStyle.value.transform, 'scale(1)')
+    }
+    assert.deepEqual(first.events, [['click', first.props.value]])
+    assert.deepEqual(events, [])
+    assert.deepEqual(pulses, [])
+    state.onTouchStart(touch)
+    t.mock.timers.tick(700)
+    await flush()
+    assert.equal(presses.length, 0)
+    assert.equal(fallback.length, 1)
+    assert.equal(fallback[0].scale, 1.07)
+    assert.equal(fallback[0].previewScale, 1.14)
+    assert.deepEqual(pulses, ['light'])
+})
+
 for (const [name, overrides] of [
     ['低版本', { isIOSAtLeast: () => false }],
     ['原生绑定失败', { attachContextMenu: () => false }],
@@ -276,7 +312,11 @@ for (const [name, overrides] of [
         const label = name === '自定义加载文字' ? { loading: true } : {}
         const { first, events, presses, fallback, controller } = await fixture(t, [{ key: 1, label: '加载中', ...label }], overrides)
         first.state.onTouchStart(touch)
-        t.mock.timers.tick(460)
+        t.mock.timers.tick(699)
+        await flush()
+        assert.equal(first.state.contentStyle.value.transform, 'scale(1.07)')
+        assert.equal(fallback.length, 0)
+        t.mock.timers.tick(1)
         await flush()
         assert.equal(presses.length, 0)
         assert.equal(fallback.length, 1)
@@ -311,7 +351,7 @@ test('iOS 首次取不到触发视图时补试一次，迟到的绑定不创建�
     })
     await nextTick()
     first.state.onTouchStart(touch)
-    t.mock.timers.tick(500)
+    t.mock.timers.tick(700)
     await flush()
     assert.equal(attempts, 2)
     assert.equal(presses.length, 1)
@@ -329,7 +369,7 @@ test('iOS 首次展示同一轮更新成不支持的配置也能结束等待，�
     assert.equal(dismissed.length, 1)
     presses[0].send('close')
     first.state.onTouchStart(touch)
-    t.mock.timers.tick(450)
+    t.mock.timers.tick(700)
     await flush()
     assert.equal(presses.length, 1)
     assert.equal(fallback.length, 1)

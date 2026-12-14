@@ -1781,6 +1781,50 @@ test('连续开合同一预览，等待量测时节点替换不会留下空遮�
 // 在同一套宿主几何下切换组件模板及其写入方式，Android 不依赖节点的命令式动画写入。
 const android = new Set(['APP', 'APP-ANDROID'])
 
+test('安卓自绘长按菜单只在最后 140 毫秒预排版，副本首帧接续原卡放大比例', async t => {
+    const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', android))
+    const controller = usePopover()
+    const context = await mount(t, 'context-menu', {
+        controller, menuOptions: [{ key: 'star', label: '收藏' }]
+    }, {}, { preview() {} }, android)
+    const { state } = await fixture(t, context.state.panel, android)
+    const trigger = await mount(t, 'popover-trigger', {
+        popover: controller, value: 1, rootStyle: { borderRadius: '16px', overflow: 'hidden' }
+    }, { onPageHide() {} }, {}, android)
+    const card = trigger.state
+    card.anchor.value = { getBoundingClientRectAsync: async () => box(24, 160, 156, 188) }
+    const finger = { identifier: 1, screenX: 100, screenY: 200 }
+    for (const cancel of [true, false]) {
+        card.onTouchStart({ touches: [finger], changedTouches: [finger] })
+        t.mock.timers.tick(100)
+        t.mock.timers.tick(459)
+        await flush()
+        assert.equal(state.phase.value, 'hidden')
+        assert.equal(card.rootStyle.value.overflow, 'visible')
+        assert.equal(card.contentStyle.value.borderRadius, '16px')
+        assert.equal(card.contentStyle.value.overflow, 'hidden')
+        t.mock.timers.tick(1)
+        await flush()
+        assert.equal(state.phase.value, 'preparing')
+        assert.equal(card.hidden.value, false)
+        assert.deepEqual(context.events, [])
+        if (cancel) {
+            card.onTouchEnd({ touches: [], changedTouches: [finger] })
+            t.mock.timers.tick(150)
+            await flush()
+            assert.equal(card.rootStyle.value.overflow, 'hidden')
+            assert.equal(state.phase.value, 'hidden')
+        }
+    }
+    const prepared = state.request.value
+    t.mock.timers.tick(140)
+    await flush()
+    assert.equal(state.request.value, prepared)
+    assert.equal(card.hidden.value, true)
+    assert.match(state.previewStyle.value.transform, /scale\(1\.07\)$/)
+    assert.deepEqual(context.events, [['open', 1]])
+})
+
 test('安卓普通弹层首次打开才挂载定位层，反复开合只替换遮罩和内容', async t => {
     const { state } = await fixture(t, undefined, android)
     assert.equal(await renderLayer(state, android), undefined)

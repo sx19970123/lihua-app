@@ -87,7 +87,8 @@ function actions(item: Series): MioMenuOptions {
 - 原卡轻点走 Trigger 的 `click(item)`，禁用长按仍可轻点。预览轻点走 `preview-click(item)`，原生由系统的预览提交回调决定。拖动后松手或点击遮罩不会触发预览点击。
 - 标准版 `use-native` 默认关闭。iOS 26+ 开启后，UIKit 直接预览触发视图，接管手势与动画，忽略 `glass`。初始配置无法完整展示、平台不支持或绑定失败时，复用自绘预览。已展示的原生菜单如果更新为不支持的内容会先收起，下次按压重新判定。两种菜单使用同一套 `mio-native-menu` 和 `mio-native-icon` 插件，切换新版时需重新编译 iOS 基座。
 - 请为回退提供 `#preview`，与原卡使用同一个组件和尺寸。只在自绘路径渲染副本，`content-width`、`root-class`、`root-style` 作用于自绘菜单面板。自绘菜单内容默认宽 250px，窄屏会自动收窄。Lite 不传 `use-native` 和 `glass`。
-- 自绘长按菜单会等比放大卡片，空间紧张时为操作区让位。圆角卡片给触发器设置同样的圆角，例如 `:root-style="{ borderRadius: MIO_RADIUS + 'px', overflow: 'hidden' }"`。系统预览和阴影共用触发器的圆角，内联样式可直接传给原生，使用 `root-class` 时读取生效的像素值。
+- 自绘长按菜单在按下 100 毫秒后开始缓慢放大卡片，按满 700 毫秒后确认长按，预览从当前比例继续放大，空间紧张时为操作区让位。提前松手会平滑复位，滑动或多指触摸会取消长按。
+- 圆角卡片给触发器设置同样的圆角，例如 `:root-style="{ borderRadius: MIO_RADIUS + 'px', overflow: 'hidden' }"`。系统预览和阴影共用触发器的圆角，内联样式可直接传给原生，使用 `root-class` 时读取生效的像素值。
 - 长按菜单的自绘加载行默认显示转圈和「正在加载…」，传入 `label` 可替换文案。需要系统原生加载效果时保留整层单条占位并省略 `label`。单独使用 `mio-menu` 时默认仍只显示转圈。
 
 ### 长按预览（仓库开发版）

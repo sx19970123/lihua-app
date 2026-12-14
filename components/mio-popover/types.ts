@@ -25,6 +25,8 @@ export interface MioPopoverRequest<T = unknown> {
 
 /** 由页面上的唯一一个面板接收请求。 */
 export interface MioPopoverHost<T = unknown> {
+	/** 长按菜单在确认前缓慢浮起，普通预览沿用短按压反馈。 */
+	readonly liftOnHold?: boolean
 	/** 可选的预排版。只有随后打开同一请求才显示，提前松手用 cancel 释放。 */
 	prepare?(request: MioPopoverRequest<T>): boolean
 	open(request: MioPopoverRequest<T>): boolean

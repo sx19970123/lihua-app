@@ -40,10 +40,31 @@
 		guardActive
 		// #endif
 	)
-	const { hidden, contentStyle, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
+	const { hidden, lifting, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
+	const sourceStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const rootStyle = computed(() => {
-		const style = normalizeStyleObject(props.rootStyle)
-		return hidden.value ? { ...style, opacity: 0 } : style
+		if (hidden.value) return { ...sourceStyle.value, opacity: 0 }
+		return lifting.value ? { ...sourceStyle.value, overflow: 'visible' } : sourceStyle.value
+	})
+	// 外壳始终按原尺寸量测，浮起时让圆角裁剪跟着内容一起放大。
+	const liftClip = computed(() => {
+		if (!lifting.value) return null
+		const style = sourceStyle.value
+		let radius = style.borderRadius ?? style['border-radius']
+		let overflow = style.overflow
+		// 在外壳解除裁剪前读取一次，回落时沿用同一轮廓。
+		if (props.rootClass) {
+			try {
+				const css = anchor.value?.style
+				radius ??= css?.getPropertyValue('border-radius')
+				overflow ??= css?.getPropertyValue('overflow')
+			} catch { /* 部分平台只能读取内联样式。 */ }
+		}
+		return { ...(radius ? { borderRadius: radius } : {}), overflow: overflow || 'visible' }
+	})
+	const contentStyle = computed(() => {
+		const motion = gesture.contentStyle.value
+		return liftClip.value == null ? motion : { ...motion, ...liftClip.value }
 	})
 	onPageHide(gesture.dispose)
 	onBeforeUnmount(gesture.dispose)
