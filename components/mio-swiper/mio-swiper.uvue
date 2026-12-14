@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	import { MIO_SWIPER_DURATION_MS, pageIndex, useSwiper } from '@/components/shared/mio/swiper'
+	import { MIO_SWIPER_DURATION_MS, pageIndex, useSwiper } from '@/shared/mio/swiper'
 	import type { MioSwiperProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })

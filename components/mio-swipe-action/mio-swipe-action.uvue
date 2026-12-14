@@ -300,7 +300,7 @@
 </script>
 
 <!-- #ifdef MP-WEIXIN -->
-<script src="../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<script src="../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
 <!-- #endif -->
 
 <style lang="scss">

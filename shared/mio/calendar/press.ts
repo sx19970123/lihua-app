@@ -2,7 +2,7 @@ import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 import type { RippleWave } from '@/utils/mio/components/ripple'
 import { MIO_HOVER_STAY_MS, MIO_RADIUS_MD } from '@/utils/mio/tokens'
-import type { CalendarColors } from './calendar-colors'
+import type { CalendarColors } from './colors'
 
 // 安卓会对绑定的样式调用 Object.keys，空闲时也要传对象。所有格子共用这一份。
 const idleStyle = {}

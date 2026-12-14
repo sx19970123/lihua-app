@@ -20,8 +20,8 @@
 </template>
 
 <script setup lang="ts">
-	import { useCalendarPress } from '@/components/shared/mio/calendar-press'
-	import type { CalendarColors } from '@/components/shared/mio/calendar-colors'
+	import { useCalendarPress } from '@/shared/mio/calendar/press'
+	import type { CalendarColors } from '@/shared/mio/calendar/colors'
 	import { calendarSize, calendarChips, gridRows, type GridOptions } from '../core/grid'
 	import type { MioCalendarCell, MioCalendarSize } from '../types'
 
@@ -52,7 +52,7 @@
 
 <style lang="scss" scoped>
 	@import '@/styles/mio/typography.scss';
-	@import '@/components/shared/mio/calendar-press.scss';
+	@import '@/shared/mio/calendar/press.scss';
 
 	@import '../grid.scss';
 </style>

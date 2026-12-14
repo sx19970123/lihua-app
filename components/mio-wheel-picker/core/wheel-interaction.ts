@@ -1,9 +1,9 @@
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 import type { WheelOption } from '../types'
-import type { WheelMetrics } from '../../shared/mio/wheel/size'
+import type { WheelMetrics } from '@/shared/mio/wheel/size'
 // #ifdef MP-WEIXIN
-import { selectableIndex } from '../../shared/mio/wheel/selection'
+import { selectableIndex } from '@/shared/mio/wheel/selection'
 // #endif
 import { haptic } from '@/utils/mio/haptic'
 

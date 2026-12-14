@@ -5,8 +5,8 @@ import { mioSource, mount } from './runtime.mjs'
 
 const { calendarBounds, dayNumber, isCalendarDate, monthIndex, monthLabel } = await import(mioSource('utils/mio/date.ts'))
 const { lightPalette, darkPalette, resolveColors } = await import(mioSource('utils/mio/components/color.ts'))
-const { MIO_SWIPER_DURATION_MS, pageWindow } = await import(mioSource('components/shared/mio/swiper.ts'))
-const { calendarColors } = await import(mioSource('components/shared/mio/calendar-colors.ts'))
+const { MIO_SWIPER_DURATION_MS, pageWindow } = await import(mioSource('shared/mio/swiper.ts'))
+const { calendarColors } = await import(mioSource('shared/mio/calendar/colors.ts'))
 const { calendarChipStyle, calendarSize, gridRows } = await import(mioSource('components/mio-calendar/core/grid.ts'))
 const theme = { useMioTheme: () => ({ isDark: false }) }
 const touch = current => ({ detail: { current, source: 'touch' } })

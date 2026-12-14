@@ -2,7 +2,7 @@ import { nextTick, shallowReactive, toRaw, watch } from 'vue'
 import type { Ref, StyleValue } from 'vue'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
-import { PREVIEW_SLOP } from './preview-pan'
+import { PREVIEW_SLOP } from './popover/preview-pan'
 
 type Binding = {
 	start(value: unknown, previewRadius?: number): boolean

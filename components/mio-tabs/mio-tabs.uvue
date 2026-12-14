@@ -33,7 +33,7 @@ import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref
 import { onResize } from '@dcloudio/uni-app'
 import TabLabel from './parts/tab-label.uvue'
 // @mio:standard
-import TagSurface from '@/components/shared/mio/tag-surface.uvue'
+import TagSurface from '@/shared/mio/tag-surface.uvue'
 import { resolveGlassOptions, type GlassOptions } from '@/utils/mio/components/glass'
 import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 // @mio:end

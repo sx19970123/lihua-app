@@ -1,5 +1,5 @@
 import { MIO_CONTROL_PAD_Y, MIO_CONTROL_PAD_Y_LG, MIO_CONTROL_PAD_Y_SM, MIO_LEADING_BASE, MIO_LEADING_LG, MIO_LEADING_SM, MIO_TEXT_BASE, MIO_TEXT_LG, MIO_TEXT_SM } from '@/utils/mio/tokens'
-import type { WheelSize } from '../../../mio-wheel-picker/types'
+import type { WheelSize } from '@/components/mio-wheel-picker/types'
 
 export type WheelMetrics = { text: 'sm' | 'base' | 'lg', fontSize: number, rowHeight: number }
 

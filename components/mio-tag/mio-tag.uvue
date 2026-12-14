@@ -25,7 +25,7 @@
 import type { StyleValue } from 'vue'
 import { resolveTagLayout } from './core/tag-layout'
 import type { TagSize, TagVariant } from './types'
-import TagSurface from '../shared/mio/tag-surface.uvue'
+import TagSurface from '@/shared/mio/tag-surface.uvue'
 import { useMioTheme } from '@/utils/mio/theme'
 import { resolveColors } from '@/utils/mio/components/color'
 // @mio:standard

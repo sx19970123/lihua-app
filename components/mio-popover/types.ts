@@ -1,5 +1,5 @@
 import type { StyleValue } from 'vue'
-import type { PreviewSlide } from '@/components/shared/mio/popover-slide'
+import type { PreviewSlide } from '@/shared/mio/popover/slide'
 import type { Box } from './core/popover-layout'
 // @mio:standard
 import type { GlassOptions } from '@/utils/mio/components/glass'

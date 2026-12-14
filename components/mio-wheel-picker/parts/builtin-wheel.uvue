@@ -64,7 +64,7 @@
 	// #endif
 	// @mio:end
 	import { useWheelMask } from '../core/mask'
-	import type { WheelMetrics } from '../../shared/mio/wheel/size'
+	import type { WheelMetrics } from '@/shared/mio/wheel/size'
 	import type { WheelOption } from '../types'
 
 	defineOptions({ externalClasses: ['root-class'] })

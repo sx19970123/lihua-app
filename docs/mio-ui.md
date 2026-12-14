@@ -9,7 +9,7 @@
 | 内容 | 本仓库开发路径 | 外部工程安装后的路径 |
 | --- | --- | --- |
 | 公共组件 | `components/mio-button/mio-button.uvue` | `uni_modules/mio-ui/components/mio-button/mio-button.uvue` |
-| 共享视图与上下文 | `components/shared/mio/` | `uni_modules/mio-ui/shared/` |
+| 共享视图与上下文 | `shared/mio/` | `uni_modules/mio-ui/shared/` |
 | 工具与主题 | `utils/mio/` | `uni_modules/mio-ui/utils/` |
 | 样式 | `styles/mio/` | `uni_modules/mio-ui/styles/` |
 | 模块元数据 | `scripts/mio-package.json` | `uni_modules/mio-ui/package.json` |
@@ -327,7 +327,9 @@ const time = ref('0930')
 
 ## 新组件与版本维护
 
-- 在 `components/` 下新建与目录同名的入口，例如 `components/mio-calendar/mio-calendar.uvue`，按需补 `types.ts`、`core/`、`core/platform/` 和 `parts/`。多个组件共用的视图和上下文放 `components/shared/mio/`，公共工具放 `utils/mio/`，公共样式放 `styles/mio/`。普通逻辑避免依赖宿主页面、业务 store 或其他组件的私有实现。
+- 公共组件使用默认 easycom，在 `components/` 下新建与目录同名的入口，例如 `components/mio-calendar/mio-calendar.uvue`。组件私有实现留在本组件目录，按需补 `types.ts`、`core/`、`core/platform/` 和 `parts/`。
+- 多个组件共用的视图和交互逻辑放在 `shared/mio/`，按功能归入 `sheet/`、`calendar/`、`popover/`、`wheel/` 等子目录。共享视图显式导入，例如 `import TagSurface from '@/shared/mio/tag-surface.uvue'`。公共工具放 `utils/mio/`，公共样式放 `styles/mio/`。普通逻辑避免依赖宿主页面、业务 store 或其他组件的私有实现。
+- 微信 WXS 用相对路径引用。以 `mio-refresh-scroll` 为例，私有的 `scroll-guard.wxs` 放在组件目录，复用的 `drag-guard.wxs` 放在 `shared/mio/`。构建时会同时转换并校验 `<script src>` 和 WXS 中的 `require()` 路径。
 - 开发期间可直接在宿主的 Demo 验证。准备交付时，在 `scripts/mio-components.json` 追加名称。清单外的组件不会进入两个版本。被其他公共组件引用的组件也要登记。更新模块版本或原生插件依赖时，修改 `scripts/mio-package.json`。
 - 源码默认就是标准版。仅标准版代码用独占行的 `// @mio:standard` 和 `// @mio:end` 包住，不嵌套。模板和样式分别使用 HTML、CSS 注释。仅一行的普通回退可以在区块外写 `// @mio:lite 实际代码`。两个版本共用同一标签时，在前一行写 `<!-- @mio:omit :glass -->` 让 Lite 只删除该绑定。属性值用双引号，多个绑定以空格分开。
 - 专属视图用 `parts/native-*.uvue`。需要整文件排除的其他实现登记到 `scripts/build-mio.mjs` 的 `standardOnly`。平台条件编译只控制平台，版本标记只控制交付版本。生成后的代码无需执行版本脚本。

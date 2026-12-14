@@ -1,6 +1,6 @@
-import { createPreviewPan } from '@/components/shared/mio/preview-pan'
-import { createPreviewSlide } from '@/components/shared/mio/popover-slide'
-import type { PreviewSlide } from '@/components/shared/mio/popover-slide'
+import { createPreviewPan } from '@/shared/mio/popover/preview-pan'
+import { createPreviewSlide } from '@/shared/mio/popover/slide'
+import type { PreviewSlide } from '@/shared/mio/popover/slide'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 
 type Point = { screenX: number, screenY: number, clientX: number, clientY: number }

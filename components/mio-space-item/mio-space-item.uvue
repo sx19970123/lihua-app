@@ -7,8 +7,8 @@
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	import { SPACE_ITEM_MARGINS_KEY } from '@/components/shared/mio/space-context'
-	import type { SpaceItemMargins } from '@/components/shared/mio/space-context'
+	import { SPACE_ITEM_MARGINS_KEY } from '@/shared/mio/space-context'
+	import type { SpaceItemMargins } from '@/shared/mio/space-context'
 
 	defineOptions({ externalClasses: ['root-class'] })
 

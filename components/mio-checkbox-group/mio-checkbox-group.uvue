@@ -11,8 +11,8 @@
 import type { StyleValue } from 'vue'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import type { CheckboxDirection, CheckboxSize } from '@/components/mio-checkbox/types'
-import { CHECKBOX_GROUP_KEY } from '../shared/mio/checkbox-group-context'
-import type { CheckboxGroupContext } from '../shared/mio/checkbox-group-context'
+import { CHECKBOX_GROUP_KEY } from '@/shared/mio/checkbox-group-context'
+import type { CheckboxGroupContext } from '@/shared/mio/checkbox-group-context'
 
 defineOptions({ externalClasses: ['root-class'] })
 

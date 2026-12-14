@@ -3,7 +3,7 @@ import { readElementRect, validBox } from '@/utils/mio/components/measure'
 import type { ElementBox as Bounds } from '@/utils/mio/components/measure'
 import { PREVIEW_SLOP } from './preview-pan'
 import type { PreviewPan } from './preview-pan'
-import type { Selection, SlideTarget } from './popover-menu'
+import type { Selection, SlideTarget } from './menu'
 
 type Point = { clientX: number, clientY: number, screenX: number, screenY: number }
 

@@ -52,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-	import { MENU_LOADING_LABEL_KEY } from '@/components/shared/mio/popover-menu'
+	import { MENU_LOADING_LABEL_KEY } from '@/shared/mio/popover/menu'
 	import { MIO_ICON_SIZE } from '@/utils/mio/tokens'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 	import type { MenuRow } from '../core/layout'

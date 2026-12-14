@@ -12,7 +12,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 
 - 新组件直接放在 `components/mio-<name>/mio-<name>.uvue`，例如 `mio-calendar/mio-calendar.uvue`。标签使用 `<mio-calendar />`，只靠默认 easycom。目录和入口同名，禁止公开入口使用 index.uvue、自定义匹配或另加转发壳。脚本 API、类型、内部视图按需显式导入。
 - 开发时组件在项目根目录的 `components/`，工具放 `utils/mio/`，样式放 `styles/mio/`，原生插件保留在 `uni_modules/mio-native-*/`。同组件内使用相对路径，跨目录优先用 `@/` 从项目根目录引用。打包脚本会将这些引用转换为发布路径。样式名用 `.mio-calendar-*`，变量用 `--mio-*`，排版用 `mio-t-*`、`mio-c-*`、`mio-w-*`，常量用 `MIO_*`。亮暗使用 `utils/mio/theme.ts` 的 `useMioTheme()`。禁用宿主 store、业务工具、全局业务样式和其他组件的私有文件。
-- 新公开类型如 `MioCalendarProps`、`MioCalendarExpose` 由组件的 `types.ts` 导出。复杂逻辑放 `core/`，平台差异放 `core/platform/`，私有视图放 `parts/`，仅按需建立目录。跨组件共享的视图和注入契约放 `components/shared/mio/`，通用工具放 `utils/mio/`。
+- 新公开类型如 `MioCalendarProps`、`MioCalendarExpose` 由组件的 `types.ts` 导出。复杂逻辑放 `core/`，平台差异放 `core/platform/`，私有视图放 `parts/`，仅按需建立目录。跨组件共享的视图和注入契约放 `shared/mio/`，同一功能的多个文件按目录归类，例如 `shared/mio/sheet/`。共享视图显式导入，WXS 使用相对路径。通用工具放 `utils/mio/`。
 - 两个版本共用普通实现、标签和基础 API。Lite 必须单独可编译，保留框架内置组件与公开跨端 API。自研原生控件、原生插件、玻璃实现及专属属性、类型只进标准版。新增组件默认先让普通实现完整工作。新增增强能力需同步版本生成脚本和独立安装测试，禁止仅用运行时开关隐藏付费代码。
 - 每个版本分别验证 Android、iOS、微信小程序和 Web。鸿蒙预留普通路径，按能力选择增强，禁止把所有 APP 等同 iOS 或 Android。对不支持的分支给出可用回退。
 - 并行开发时，新组件窗口负责新增组件目录、独立 Demo 和路由与菜单的增量登记。公共依赖、存量组件和批量迁移由重构窗口统一处理。保留其他窗口的修改，不要在新组件中恢复旧前缀、复制过渡工具或另建主题。

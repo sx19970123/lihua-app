@@ -1,4 +1,4 @@
-import type { WheelOption, WheelValue } from '../../../mio-wheel-picker/types'
+import type { WheelOption, WheelValue } from '@/components/mio-wheel-picker/types'
 
 /** 只接收能在渲染键、选中值和联动路径中稳定匹配的值。 */
 export function validWheelOptions<T extends WheelOption>(options: T[]): T[] {

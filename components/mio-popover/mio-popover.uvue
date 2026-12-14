@@ -59,7 +59,7 @@
 <script setup lang="ts">
 	// 第三级：共用布局与动画，只切换样式写入方式。
 	// #ifdef MP-WEIXIN
-	import { POPOVER_REFRESH_KEY } from '@/components/shared/mio/popover-menu'
+	import { POPOVER_REFRESH_KEY } from '@/shared/mio/popover/menu'
 	// #endif
 	// 只在支持节点直写且已验证的端启用。其余端默认通过模板绑定样式。
 	// #ifdef APP-IOS || APP-HARMONY || WEB
@@ -69,8 +69,8 @@
 	import { createPlatform } from './core/platform/bound'
 	// #endif
 	import { nextOverlayLayer, OVERLAY_PRIORITY } from '@/utils/mio/components/overlay-layer'
-	import type { BindPopoverSlide } from '@/components/shared/mio/popover-menu'
-	import { POPOVER_MENU_KEY, POPOVER_INTERACTIVE_KEY, POPOVER_SCROLLABLE_KEY, POPOVER_SLIDE_KEY } from '@/components/shared/mio/popover-menu'
+	import type { BindPopoverSlide } from '@/shared/mio/popover/menu'
+	import { POPOVER_MENU_KEY, POPOVER_INTERACTIVE_KEY, POPOVER_SCROLLABLE_KEY, POPOVER_SLIDE_KEY } from '@/shared/mio/popover/menu'
 	import { useBackManager } from '@/utils/mio/components/back-manager'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { useFormFactor } from '@/utils/mio/form-factor'

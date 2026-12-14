@@ -28,9 +28,9 @@
 	import NativeWheel from './parts/native-wheel.uvue'
 	// #endif
 	// @mio:end
-	import { findValueIndex, selectableIndex, validWheelOptions } from '../shared/mio/wheel/selection'
+	import { findValueIndex, selectableIndex, validWheelOptions } from '@/shared/mio/wheel/selection'
 	import { stableList } from './core/stable-list'
-	import { wheelMetrics, wheelRows } from '../shared/mio/wheel/size'
+	import { wheelMetrics, wheelRows } from '@/shared/mio/wheel/size'
 	import type { WheelOption, WheelSize, WheelValue } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })

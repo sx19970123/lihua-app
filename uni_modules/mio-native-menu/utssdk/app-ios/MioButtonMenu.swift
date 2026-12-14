@@ -54,6 +54,8 @@ final class SystemMenuButton: UIButton, MioMenuActions {
     var displayScale: CGFloat { traitCollection.displayScale }
     private var naturalWidth: CGFloat = 0
     private var needsRootUpdate = false
+    private var restoreLayers: (() -> Void)?
+    private var transitionID = 0
     var waiting: [String: ([UIMenuElement]) -> Void] = [:]
 
     /// 保留可见的业务标题，选中和收起都由菜单负责。
@@ -83,9 +85,47 @@ final class SystemMenuButton: UIButton, MioMenuActions {
     override func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
                                          willEndFor configuration: UIContextMenuConfiguration,
                                          animator: UIContextMenuInteractionAnimating?) {
+        if let animator { raiseReturnPath(until: animator) }
         super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
         cancelWaiting()
         if needsRootUpdate { reloadRoot() }
+    }
+
+    /// 玻璃回收动画会回到按钮所在的视图树。逐级盖过同级内容，保留滚动容器和页面的层级。
+    private func raiseReturnPath(until animator: UIContextMenuInteractionAnimating) {
+        restoreLayers?()
+        transitionID += 1
+        let id = transitionID
+        var undo: [() -> Void] = []
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        var child: UIView = self
+        while let parent = child.superview, !(parent is UIWindow), !(child is UIScrollView),
+              !(child.next is UIViewController) {
+            let layer = child.layer
+            let original = layer.zPosition
+            if let top = parent.subviews.lazy.filter({ $0 !== child }).map({ $0.layer.zPosition }).max(),
+               top >= original {
+                let raised = top + 1
+                layer.zPosition = raised
+                undo.append { [weak layer] in
+                    if layer?.zPosition == raised { layer?.zPosition = original }
+                }
+            }
+            child = parent
+        }
+        CATransaction.commit()
+        restoreLayers = {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            undo.forEach { $0() }
+            CATransaction.commit()
+        }
+        animator.addCompletion { [weak self] in
+            guard let self, self.transitionID == id else { return }
+            self.restoreLayers?()
+            self.restoreLayers = nil
+        }
     }
 
     /// 系统按钮使用同一个原生控件处理按压、弹出与回收。
@@ -155,6 +195,8 @@ final class SystemMenuButton: UIButton, MioMenuActions {
         action = nil
         measure = nil
         dismiss()
+        restoreLayers?()
+        restoreLayers = nil
         menu = nil
         snapshot = nil
         removeFromSuperview()

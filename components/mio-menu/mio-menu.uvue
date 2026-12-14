@@ -14,16 +14,16 @@
 
 <script setup lang="ts">
 	// 第三级：触摸共用一套命中逻辑，Web 额外接收鼠标拖选。
-	import type { BindPopoverSlide, PopoverMenuHost } from '@/components/shared/mio/popover-menu'
-	import { POPOVER_MENU_KEY, POPOVER_SLIDE_KEY, usePopoverInteractive, usePopoverScrollable } from '@/components/shared/mio/popover-menu'
+	import type { BindPopoverSlide, PopoverMenuHost } from '@/shared/mio/popover/menu'
+	import { POPOVER_MENU_KEY, POPOVER_SLIDE_KEY, usePopoverInteractive, usePopoverScrollable } from '@/shared/mio/popover/menu'
 	// #ifdef MP-WEIXIN
-	import { POPOVER_REFRESH_KEY } from '@/components/shared/mio/popover-menu'
+	import { POPOVER_REFRESH_KEY } from '@/shared/mio/popover/menu'
 	// #endif
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { createMenuGesture } from './core/menu-gesture'
 	import { useMenuWidth } from './core/menu-width'
 	import { createMenuNavigation } from './core/navigation'
-	import MenuReturn from '@/components/shared/mio/menu-return.uvue'
+	import MenuReturn from '@/shared/mio/menu-return.uvue'
 	import MenuRows from './parts/menu-rows.uvue'
 	import type { MioMenuOption, MioMenuProps } from './types'
 

@@ -11,8 +11,8 @@ const { placePopover } = await import(mioSource('components/mio-popover/core/pop
 const { readPopoverArea } = await import(mioSource('components/mio-popover/core/popover-window.ts'))
 const { usePopover } = await import(mioSource('components/mio-popover/popover.ts'))
 const { motionFrame, previewFrame } = await import(mioSource('components/mio-popover/core/popover-motion.ts'))
-const { createPreviewSlide } = await import(mioSource('components/shared/mio/popover-slide.ts'))
-const { POPOVER_SCROLLABLE_KEY, usePopoverScrollable } = await import(mioSource('components/shared/mio/popover-menu.ts'))
+const { createPreviewSlide } = await import(mioSource('shared/mio/popover/slide.ts'))
+const { POPOVER_SCROLLABLE_KEY, usePopoverScrollable } = await import(mioSource('shared/mio/popover/menu.ts'))
 
 // 创建页面逻辑像素坐标下的矩形。
 function box(left, top, width, height) {

@@ -1,7 +1,7 @@
 import { computed, shallowRef, watch } from 'vue'
 import { buildNativeMenu, nativeSelection } from '@/components/mio-menu/native'
-import { registerContext } from '@/components/shared/mio/context-press'
-import type { BindContext } from '@/components/shared/mio/context-press'
+import { registerContext } from '@/shared/mio/context-press'
+import type { BindContext } from '@/shared/mio/context-press'
 import type {
 	AttachContextMenu, PrepareContextMenu, UpdateContextMenu, EndContextMenuPress, DismissContextMenu, DetachContextMenu
 } from '@/uni_modules/mio-native-menu/utssdk/interface.uts'

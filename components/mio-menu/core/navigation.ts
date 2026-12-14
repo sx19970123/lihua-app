@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
-import type { PopoverMenuHost } from '@/components/shared/mio/popover-menu'
+import type { PopoverMenuHost } from '@/shared/mio/popover/menu'
 import type { MioMenuOption, MioMenuProps } from '../types'
 import { layoutMenu, menuHeight } from './layout'
 

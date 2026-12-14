@@ -14,7 +14,7 @@
 	import { attachWheel, detachWheel, selectWheel, updateWheel } from '@/uni_modules/mio-native-wheel'
 	import type { WheelColors } from '@/uni_modules/mio-native-wheel/utssdk/interface.uts'
 	import type { WheelOption } from '../types'
-	import type { WheelMetrics } from '../../shared/mio/wheel/size'
+	import type { WheelMetrics } from '@/shared/mio/wheel/size'
 	import { stableList } from '../core/stable-list'
 	import { nextWheelId } from '../core/wheel-id'
 

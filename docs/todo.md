@@ -1,6 +1,6 @@
 # 待办
 
-Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-xxx.uvue`，共享视图和上下文放在 `components/shared/mio/`，工具和样式分别放在 `utils/mio/`、`styles/mio/`。原生插件保留在 `uni_modules/mio-native-*/`。发布清单和模块元数据分别维护在 `scripts/mio-components.json`、`scripts/mio-package.json`。两版产物路径与外部工程安装方式见 [Mio UI 接入与迁移](./mio-ui.md)。
+Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-xxx.uvue`，共享视图和上下文放在 `shared/mio/`，工具和样式分别放在 `utils/mio/`、`styles/mio/`。原生插件保留在 `uni_modules/mio-native-*/`。发布清单和模块元数据分别维护在 `scripts/mio-components.json`、`scripts/mio-package.json`。两版产物路径与外部工程安装方式见 [Mio UI 接入与迁移](./mio-ui.md)。
 
 组件部分以 sard-uniapp@1.30.6 官方索引的 110 个组件为基准，2026-12-02 盘点。做完一项就勾选并提交；要提前的直接挪位置，要新增的直接加一行。新建组件的规范见 `skills/create-component.md`，落笔前先读 sard 源码的 `components/<名>/`（`npm pack sard-uniapp` 解包）。
 

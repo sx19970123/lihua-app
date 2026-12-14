@@ -8,7 +8,7 @@ import { mioSource, mount, preprocess } from './runtime.mjs'
 
 const weixin = new Set(['MP-WEIXIN'])
 const module = { exports: {} }
-Function('module', readFileSync(mioSource('components/shared/mio/drag-guard.wxs'), 'utf8'))(module)
+Function('module', readFileSync(mioSource('shared/mio/drag-guard.wxs'), 'utf8'))(module)
 const guard = module.exports
 const noop = () => {}
 const touch = screenY => ({ changedTouches: [{ identifier: 1, screenY, screenX: 80 }], touches: [], preventDefault: noop })
@@ -1136,8 +1136,8 @@ test('微信正文先捕获位移再执行 WXS，其他平台保留原有事件�
 
 // 微信在 scroll-view 内部消费移动，外层只会收到起手和松手。这里刻意不发送外层 move。
 const scrollModule = { exports: {} }
-Function('module', 'require', readFileSync(mioSource('components/shared/mio/scroll-guard.wxs'), 'utf8'))(
-    scrollModule, file => { assert.equal(file, './drag-guard.wxs'); return guard }
+Function('module', 'require', readFileSync(mioSource('components/mio-refresh-scroll/scroll-guard.wxs'), 'utf8'))(
+    scrollModule, file => { assert.equal(file, '../../shared/mio/drag-guard.wxs'); return guard }
 )
 const scrollGuard = scrollModule.exports
 async function mountList(t, ctx, props = {}, targets) {
@@ -1305,7 +1305,7 @@ test('微信普通列表和刷新列表都在原生滚动区内拦截，其他�
 })
 
 test('微信滚动组件只接入最近的 Sheet，卸载最后一个列表后恢复外层处理', async t => {
-    const { provideSheetScroll, useSheetScrollHost } = await import(mioSource('components/shared/mio/sheet-scroll.ts', weixin))
+    const { provideSheetScroll, useSheetScrollHost } = await import(mioSource('shared/mio/sheet/scroll.ts', weixin))
     const parents = [], hosts = [], canceled = []
     const renderer = createRenderer({
         createElement: () => ({}), createComment: () => ({}), createText: () => ({}),
@@ -1641,7 +1641,7 @@ test('Android 单卡逐帧位移直接写入元素，改样式和几何时带上
 
 async function stackPanels(t, count, props, targets) {
     mockSheetBridge(t)
-    const { createSheetStack, SHEET_STACK_KEY } = await import(mioSource('components/shared/mio/sheet-stack.ts', targets))
+    const { createSheetStack, SHEET_STACK_KEY } = await import(mioSource('shared/mio/sheet/stack.ts', targets))
     const { createSheetContext } = await import(mioSource('components/mio-sheet/sheet-context.ts', targets))
     const stack = createSheetStack(() => 10)
     const panels = []

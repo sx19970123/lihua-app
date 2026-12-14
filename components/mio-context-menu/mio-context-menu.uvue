@@ -13,7 +13,7 @@
 
 <script setup lang="ts">
 	import type { MioMenuOption } from '../mio-menu/types'
-	import { MENU_LOADING_LABEL_KEY } from '@/components/shared/mio/popover-menu'
+	import { MENU_LOADING_LABEL_KEY } from '@/shared/mio/popover/menu'
 	import type { MioContextMenuProps } from './types'
 	import { createContextSession } from './core/session'
 	import { createContextPanel } from './core/panel'

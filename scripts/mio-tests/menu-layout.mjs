@@ -6,7 +6,7 @@ import { mioSource, mount } from './runtime.mjs'
 
 const { layoutMenu, menuIndexAt } = await import(mioSource('components/mio-menu/core/layout.ts'))
 const { createMenuGesture } = await import(mioSource('components/mio-menu/core/menu-gesture.ts'))
-const { createPreviewSlide } = await import(mioSource('components/shared/mio/popover-slide.ts'))
+const { createPreviewSlide } = await import(mioSource('shared/mio/popover/slide.ts'))
 
 // 同一组菜单包含纯图标、纵向分支、图文快捷操作和独立选项。
 function options() {

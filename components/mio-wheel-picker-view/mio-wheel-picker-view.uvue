@@ -27,8 +27,8 @@
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
-	import { wheelRows } from '@/components/shared/mio/wheel/size'
-	import { validWheelOptions } from '@/components/shared/mio/wheel/selection'
+	import { wheelRows } from '@/shared/mio/wheel/size'
+	import { validWheelOptions } from '@/shared/mio/wheel/selection'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import type { WheelValue } from '@/components/mio-wheel-picker/types'
 	import type { WheelPickerLoadChildren, WheelPickerNode } from './types'

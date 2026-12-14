@@ -103,11 +103,11 @@
 	import { calendarBounds, isCalendarDate, localToday } from '@/utils/mio/date'
 	import { createValueFormat, mapSelection } from '@/utils/mio/datetime-format'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	import { useCalendarAction } from '@/components/shared/mio/calendar-action'
-	import { calendarColors } from '@/components/shared/mio/calendar-colors'
-	import { MIO_SWIPER_DURATION_MS, useSwiper } from '@/components/shared/mio/swiper'
+	import { useCalendarAction } from '@/shared/mio/calendar/action'
+	import { calendarColors } from '@/shared/mio/calendar/colors'
+	import { MIO_SWIPER_DURATION_MS, useSwiper } from '@/shared/mio/swiper'
 	import { useMioTheme } from '@/utils/mio/theme'
-	import { useCalendarPress } from '@/components/shared/mio/calendar-press'
+	import { useCalendarPress } from '@/shared/mio/calendar/press'
 	import { MIO_GAP_LG } from '@/utils/mio/tokens'
 	import CalendarGrid from './parts/calendar-grid.uvue'
 	import { calendarSize, calendarChips, gridRows, weekOffset, type GridOptions } from './core/grid'
@@ -298,7 +298,7 @@
 
 <style scoped lang="scss">
 	@import '@/styles/mio/typography.scss';
-	@import '@/components/shared/mio/calendar-press.scss';
+	@import '@/shared/mio/calendar/press.scss';
 	@import '@/styles/mio/motion.scss';
 	@import './grid.scss';
 	@import './header.scss';

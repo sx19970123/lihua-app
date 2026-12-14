@@ -7,7 +7,7 @@ import { mioSource, mount, preprocess } from './runtime.mjs'
 
 const weixin = new Set(['MP-WEIXIN'])
 const module = { exports: {} }
-Function('module', readFileSync(mioSource('components/shared/mio/drag-guard.wxs'), 'utf8'))(module)
+Function('module', readFileSync(mioSource('shared/mio/drag-guard.wxs'), 'utf8'))(module)
 const guard = module.exports
 
 // 维持屏幕与视口坐标的偏移，防止滑块命中误用屏幕位置。
@@ -318,7 +318,7 @@ test('拖动拦截只编译到微信，内层保留位移事件', () => {
         const file = mioSource('components/mio-' + name + '/mio-' + name + '.uvue')
         const mp = preprocess(file, weixin)
         assert.match(mp, /@touchmove="dragGuard\.(?:move|blockActive)"[\s\S]*@touchmove="on(?:Feedback)?TouchMove"/)
-        assert.match(mp, /src="\.\.\/shared\/mio\/drag-guard\.wxs" module="dragGuard"/)
+        assert.match(mp, /src="\.\.\/\.\.\/shared\/mio\/drag-guard\.wxs" module="dragGuard"/)
         for (const target of ['APP-ANDROID', 'APP-IOS', 'WEB', 'APP-HARMONY']) {
             assert.doesNotMatch(preprocess(file, new Set([target])), /dragGuard|drag-guard\.wxs/)
         }

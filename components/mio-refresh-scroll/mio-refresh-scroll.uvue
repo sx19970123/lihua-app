@@ -53,13 +53,13 @@
 
 <script setup lang="ts">
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	import { createScrollEdges } from '../shared/mio/scroll-edges'
+	import { createScrollEdges } from '@/shared/mio/scroll-edges'
 	import { createRefreshRequest } from './core/refresh-scroll-request'
 	import type { MioRefreshScrollProps, MioRefreshFooterSlot, MioRefreshPullSlot, MioRefreshResult } from './types'
-	import { useSheetScrollHost } from '../shared/mio/sheet-scroll'
+	import { useSheetScrollHost } from '@/shared/mio/sheet/scroll'
 	// #ifdef MP-WEIXIN
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
-	import type { SheetDragPoint } from '../shared/mio/sheet-scroll'
+	import type { SheetDragPoint } from '@/shared/mio/sheet/scroll'
 	// #endif
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -170,8 +170,8 @@
 
 <!-- #ifdef MP-WEIXIN -->
 <!-- 单独打包滚动组件时也要输出 scroll-guard 依赖的公共触点工具。 -->
-<script src="../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
-<script src="../shared/mio/scroll-guard.wxs" module="scrollGuard" lang="wxs"></script>
+<script src="../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<script src="./scroll-guard.wxs" module="scrollGuard" lang="wxs"></script>
 <!-- #endif -->
 
 <style lang="scss" scoped>

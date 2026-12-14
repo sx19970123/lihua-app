@@ -1,6 +1,6 @@
 import { dayNumber, daysInMonth, monthLabel, twoDigits } from '@/utils/mio/date'
 import { MIO_ICON_SIZE, MIO_GAP_MD, MIO_GAP_SM, MIO_LEADING_BASE, MIO_LEADING_LG, MIO_LEADING_SM, MIO_RADIUS_MD } from '@/utils/mio/tokens'
-import type { CalendarColors } from '@/components/shared/mio/calendar-colors'
+import type { CalendarColors } from '@/shared/mio/calendar/colors'
 import { CALENDAR_CHIP_WIDTH, CALENDAR_METRICS } from '../tokens'
 import type { MioCalendarCell, MioCalendarMark, MioCalendarPrecision, MioCalendarSize } from '../types'
 

@@ -1,15 +1,15 @@
 // @mio:standard
 // #ifdef APP-IOS
-import { useContextPress } from '@/components/shared/mio/context-press'
+import { useContextPress } from '@/shared/mio/context-press'
 // #endif
 // @mio:end
 import { ref, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { MioPopoverController, MioPopoverRequest } from '@/components/mio-popover/types'
-import { cancelPopoverHold, trackPopoverHold } from '@/components/shared/mio/popover-hold'
-import { PREVIEW_SLOP } from '@/components/shared/mio/preview-pan'
-import { createPreviewSlide } from '@/components/shared/mio/popover-slide'
-import type { PreviewSlide } from '@/components/shared/mio/popover-slide'
+import { cancelPopoverHold, trackPopoverHold } from '@/shared/mio/popover/hold'
+import { PREVIEW_SLOP } from '@/shared/mio/popover/preview-pan'
+import { createPreviewSlide } from '@/shared/mio/popover/slide'
+import type { PreviewSlide } from '@/shared/mio/popover/slide'
 import { readElementRect } from '@/utils/mio/components/measure'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 import { haptic } from '@/utils/mio/haptic'

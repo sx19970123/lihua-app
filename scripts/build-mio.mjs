@@ -43,12 +43,14 @@ for (const name of [...names, ...plugins]) assert.match(name, /^mio-[a-z0-9]+(?:
 // 左侧是开发目录，右侧是交付包中相对于 uni_modules 的路径。只收集已登记的组件。
 const sources = [
     ...names.map(name => ['components/' + name, 'mio-ui/components/' + name]),
-    ['components/shared/mio', 'mio-ui/shared'],
+    ['shared/mio', 'mio-ui/shared'],
     ['styles/mio', 'mio-ui/styles'],
     ['utils/mio', 'mio-ui/utils'],
     ...plugins.map(id => ['uni_modules/' + id, id]),
 ]
-const imports = /(?:<(?:style|script)\b[^>]*\bsrc\s*=\s*|\bfrom\s+|(?:^|\s)@?import\s*\(?\s*|\burl\(\s*)['"]([^'"\r\n]+)['"]/gm
+// 微信 WXS 除了由 script src 引入，还会通过 require 引用其他 WXS。
+const moduleFile = /\.(?:uvue|ts|scss|wxs)$/
+const imports = /(?:<(?:style|script)\b[^>]*\bsrc\s*=\s*|\bfrom\s+|(?:^|\s)@?import\s*\(?\s*|\b(?:url|require)\(\s*)['"]([^'"\r\n]+)['"]/gm
 
 // 同时处理别名和相对路径。组件与共享代码在交付包内的相对层级可能不同。
 function publishImports(text, source, file) {
@@ -125,7 +127,7 @@ function collect(lite) {
             else {
                 assert.match(file, /\.(?:uvue|ts|wxs|scss|json|uts|kt|swift|md)$/)
                 const text = selectEdition(data.toString(), source, lite)
-                files.set(file, /\.(?:uvue|ts|scss)$/.test(file) ? publishImports(text, source, file) : text)
+                files.set(file, moduleFile.test(file) ? publishImports(text, source, file) : text)
             }
         }
     }
@@ -165,7 +167,7 @@ function verify(files, lite) {
                 }
             }
         }
-        if (!/\.(?:uvue|ts|scss)$/.test(file)) continue
+        if (!moduleFile.test(file)) continue
         for (const [, request] of text.matchAll(imports)) {
             if (request === 'vue' || request === '@dcloudio/uni-app') continue
             const target = request.startsWith(alias) ? request.slice(alias.length)

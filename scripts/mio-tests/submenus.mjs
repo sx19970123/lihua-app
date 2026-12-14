@@ -39,7 +39,7 @@ const renderer = createRenderer({
 
 // 在同一 Vue 树中挂载各层的脚本和模板，记录当前存活的组件。
 async function component(path, components, instances, targets) {
-    const file = mioSource('components/' + path + '.uvue', targets)
+    const file = mioSource(path + '.uvue', targets)
     const source = await loadComponent(file, {
         attachContextMenu: assert.fail, prepareContextMenu: assert.fail, updateContextMenu: assert.fail,
         endContextMenuPress: assert.fail, dismissContextMenu: assert.fail, detachContextMenu: assert.fail,
@@ -65,7 +65,7 @@ test('微信危险操作的图标和文案由同一个横排标题承载', async
     const targets = new Set(['MP-WEIXIN'])
     const { layoutMenu } = await import(mioSource('components/mio-menu/core/layout.ts', targets))
     const item = { setup: (_, { slots }) => () => h('item', slots.title()) }
-    const rows = await component('mio-menu/parts/menu-rows', { 'mio-list-item': item }, [], targets)
+    const rows = await component('components/mio-menu/parts/menu-rows', { 'mio-list-item': item }, [], targets)
     const options = [{ key: 'reset', icon: 'trash', label: '清空筛选', danger: true }]
     const container = {}
     const app = renderer.createApp({ render: () => h(rows, {
@@ -83,7 +83,7 @@ test('微信危险操作的图标和文案由同一个横排标题承载', async
 test('横排多选独立显示底色，滑过、禁用和取消不会改变其他项，纵排保留对勾', async t => {
     const { layoutMenu } = await import(mioSource('components/mio-menu/core/layout.ts'))
     const item = { setup: (_, { slots }) => () => h('item', slots.value()) }
-    const rows = await component('mio-menu/parts/menu-rows', { 'mio-list-item': item }, [])
+    const rows = await component('components/mio-menu/parts/menu-rows', { 'mio-list-item': item }, [])
     const options = ref([
         { key: 'a', icon: 'star', checked: true },
         { key: 'b', icon: 'bell', label: '提醒', checked: false },
@@ -127,14 +127,14 @@ async function menuTree(t, targets) {
     const roots = [], menus = [], panels = []
     const surface = { setup: (_, { slots }) => () => h('view', slots.default()) }
     const item = { emits: ['click'], setup: (_, { emit }) => () => h('item', { onClick: () => emit('click') }) }
-    const rows = await component('mio-menu/parts/menu-rows', { 'mio-list-item': item }, [], targets)
+    const rows = await component('components/mio-menu/parts/menu-rows', { 'mio-list-item': item }, [], targets)
     const header = await component('shared/mio/menu-return', { 'mio-list-item': item }, [], targets)
-    const menu = await component('mio-menu/mio-menu', { 'menu-rows': rows, 'menu-return': header }, menus, targets)
-    const dim = await component('mio-popover/parts/popover-dim', {}, [], targets)
-    const child = await component('mio-popover/parts/popover-submenu', {
+    const menu = await component('components/mio-menu/mio-menu', { 'menu-rows': rows, 'menu-return': header }, menus, targets)
+    const dim = await component('components/mio-popover/parts/popover-dim', {}, [], targets)
+    const child = await component('components/mio-popover/parts/popover-submenu', {
         'mio-menu': menu, 'popover-surface': surface, 'menu-return': header, 'popover-dim': dim
     }, panels, targets)
-    const popover = await component('mio-popover/mio-popover', {
+    const popover = await component('components/mio-popover/mio-popover', {
         'popover-submenu': child, 'popover-surface': surface, 'popover-dim': dim
     }, roots, targets)
     function renderTree(render) {
@@ -159,7 +159,7 @@ async function fixture(t, targets, extraShortcuts = [], buttonProps = null) {
     const { roots, menus, panels, menu, popover, renderTree, choose } = await menuTree(t, targets)
     const events = [], expanded = []
     const wrappers = []
-    const buttonMenu = buttonProps == null ? null : await component('mio-button-menu/mio-button-menu', {
+    const buttonMenu = buttonProps == null ? null : await component('components/mio-button-menu/mio-button-menu', {
         'mio-popover': popover, 'mio-menu': menu
     }, wrappers, targets)
     const checked = ref(false)
@@ -228,7 +228,7 @@ for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
     test(platform + ' 长按菜单只渲染当前卡片，等待、连续选择、展开及预览点击共用一份宿主', async t => {
         const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', targets))
         const { roots, menus, menu, popover, renderTree, choose } = await menuTree(t, targets)
-        const context = await component('mio-context-menu/mio-context-menu', {
+        const context = await component('components/mio-context-menu/mio-context-menu', {
             'mio-popover': popover, 'mio-menu': menu
         }, [], targets)
         const controller = usePopover()

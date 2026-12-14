@@ -23,8 +23,8 @@ import type { SheetContent } from './core/sheet-content'
 import type { SheetMotion } from './core/sheet-motion'
 import type { SheetGesture } from './core/sheet-gesture'
 import type { SheetPlatform } from './core/sheet-platform'
-import { SHEET_STACK_KEY } from '@/components/shared/mio/sheet-stack'
-import type { SheetStack, SheetStackEntry } from '@/components/shared/mio/sheet-stack'
+import { SHEET_STACK_KEY } from '@/shared/mio/sheet/stack'
+import type { SheetStack, SheetStackEntry } from '@/shared/mio/sheet/stack'
 // #ifdef MP-WEIXIN
 import { createPlatform } from './core/platform/mp'
 // #endif

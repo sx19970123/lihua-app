@@ -11,8 +11,8 @@
 import type { StyleValue } from 'vue'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import type { RadioDirection, RadioSize, RadioValue } from '@/components/mio-radio/types'
-import { RADIO_GROUP_KEY, isRadioValue } from '../shared/mio/radio-group-context'
-import type { RadioGroupContext } from '../shared/mio/radio-group-context'
+import { RADIO_GROUP_KEY, isRadioValue } from '@/shared/mio/radio-group-context'
+import type { RadioGroupContext } from '@/shared/mio/radio-group-context'
 
 defineOptions({ externalClasses: ['root-class'] })
 

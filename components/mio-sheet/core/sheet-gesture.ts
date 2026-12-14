@@ -4,10 +4,10 @@ import type { ComputedRef } from 'vue'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 // #ifdef MP-WEIXIN
 import { DRAG_SLOP } from '@/utils/mio/components/touch'
-import type { SheetDragPoint } from '../../shared/mio/sheet-scroll'
+import type { SheetDragPoint } from '@/shared/mio/sheet/scroll'
 // #endif
 import { rubber, rubberDistance, rubberSlope } from '@/utils/mio/damping'
-import { provideSheetScroll } from '../../shared/mio/sheet-scroll'
+import { provideSheetScroll } from '@/shared/mio/sheet/scroll'
 import type { SheetContext } from '../sheet-context'
 import { DOWN_RUBBER } from '../form/sheet-form'
 

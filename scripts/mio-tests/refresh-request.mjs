@@ -5,7 +5,7 @@ import { effectScope, nextTick, reactive } from 'vue'
 import { mioSource, mount, preprocess } from './runtime.mjs'
 
 const { createRefreshRequest } = await import(mioSource('components/mio-refresh-scroll/core/refresh-scroll-request.ts'))
-const { createScrollEdges } = await import(mioSource('components/shared/mio/scroll-edges.ts'))
+const { createScrollEdges } = await import(mioSource('shared/mio/scroll-edges.ts'))
 
 test('Android 滚动容器始终向原生层传有限的 scroll-top，滚动事件不回写位置', async t => {
     const android = new Set(['APP', 'APP-ANDROID'])

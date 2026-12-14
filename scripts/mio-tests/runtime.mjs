@@ -18,7 +18,7 @@ globalThis.uni ??= {
 // 开发源码与业务代码共用项目根目录。仅允许组件库内部模块和 Vue 参与实际执行。
 function isMioSource(url) {
     if (!url?.startsWith(root.href)) return false
-    return /^(?:components\/mio-[\w-]+|components\/shared\/mio|utils\/mio|styles\/mio)\//.test(url.slice(root.href.length))
+    return /^(?:components\/mio-[\w-]+|shared\/mio|utils\/mio|styles\/mio)\//.test(url.slice(root.href.length))
 }
 
 // 平台标记随模块 URL 传递，避免同一个 TS 模块的不同条件编译结果共用缓存。
@@ -96,6 +96,8 @@ export async function loadComponent(file, mocks, targets) {
     const js = stripTypeScriptTypes(script.content)
     const code = new MagicString(js)
     const scope = { ...vue, ...mocks }
+    // Node 24 为 CommonJS 命名空间添加的导出名不能作为 Function 形参。
+    delete scope['module.exports']
     for (const node of babelParse(js, { sourceType: 'module' }).program.body) {
         if (node.type !== 'ImportDeclaration') continue
         code.remove(node.start, node.end)

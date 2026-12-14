@@ -1,4 +1,4 @@
-var touch = require('./drag-guard.wxs')
+var touch = require('../../shared/mio/drag-guard.wxs')
 
 // 微信端将触摸事件绑在 scroll-view 的直接子节点，滚动区外层可能收不到 touchmove。
 var EDGE = 1

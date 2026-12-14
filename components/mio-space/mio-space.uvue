@@ -10,8 +10,8 @@
 	import type { StyleValue } from 'vue'
 	import { MIO_GAP_XS, MIO_GAP_SM, MIO_GAP_MD, MIO_GAP_LG, MIO_GAP_XL } from '@/utils/mio/tokens'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	import { SPACE_ITEM_MARGINS_KEY } from '../shared/mio/space-context'
-	import type { SpaceItemMargins } from '../shared/mio/space-context'
+	import { SPACE_ITEM_MARGINS_KEY } from '@/shared/mio/space-context'
+	import type { SpaceItemMargins } from '@/shared/mio/space-context'
 
 	defineOptions({ externalClasses: ['root-class'] })
 

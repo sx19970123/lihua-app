@@ -1,7 +1,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type { MioMenuOption } from '@/components/mio-menu/types'
-import type { MenuBranch, PopoverMenuHost } from '@/components/shared/mio/popover-menu'
+import type { MenuBranch, PopoverMenuHost } from '@/shared/mio/popover/menu'
 import { readElementRect, validBox } from '@/utils/mio/components/measure'
 import { MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
 import type { createPopoverContext } from '../popover-context'

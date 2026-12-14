@@ -5,7 +5,7 @@ import { onUnmounted, ref } from 'vue'
 import { mioSource, mount } from './runtime.mjs'
 
 async function sheetList(t, props = {}, targets) {
-    const { provideSheetScroll } = await import(mioSource('components/shared/mio/sheet-scroll.ts', targets))
+    const { provideSheetScroll } = await import(mioSource('shared/mio/sheet/scroll.ts', targets))
     let panel
     const list = await mount(t, 'refresh-scroll', props, {
         useSheetScrollHost(source) {

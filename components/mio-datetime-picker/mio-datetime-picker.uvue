@@ -63,12 +63,12 @@
 	// 第 1 级，各端共用日历与时钟的组合布局。
 	import { createDisplayFormat, createValueFormat, mapSelection } from '@/utils/mio/datetime-format'
 	import { useMioTheme } from '@/utils/mio/theme'
-	import { calendarColors } from '@/components/shared/mio/calendar-colors'
+	import { calendarColors } from '@/shared/mio/calendar/colors'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	import { useCalendarAction } from '@/components/shared/mio/calendar-action'
+	import { useCalendarAction } from '@/shared/mio/calendar/action'
 	import type { MioCalendarActionIcon, MioCalendarExpose, MioCalendarValue } from '@/components/mio-calendar/types'
 	import type { MioDatetimeActionPanel, MioDatetimePickerProps, MioDatetimeValue } from './types'
-	import { useCalendarPress } from '@/components/shared/mio/calendar-press'
+	import { useCalendarPress } from '@/shared/mio/calendar/press'
 	import { useDatetimeClock } from './core/clock'
 	import { combineDate, datetimeBounds, rangeLabel, readSelection, selectPreset } from './core/value'
 
@@ -224,7 +224,7 @@
 
 <style scoped lang="scss">
 	@import '@/styles/mio/typography.scss';
-	@import '@/components/shared/mio/calendar-press.scss';
+	@import '@/shared/mio/calendar/press.scss';
 	@import './summary.scss';
 
 	.mio-datetime-picker { align-self: stretch; }

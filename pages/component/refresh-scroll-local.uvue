@@ -34,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-	import RefreshScrollSheet from '@/components/demo/refresh-scroll-sheet.uvue'
+	import RefreshScrollSheet from './demo-refresh-scroll-sheet.uvue'
 	import DemoHeader from './demo-header.uvue'
 
 	type DemoList = { count: number, version: number }

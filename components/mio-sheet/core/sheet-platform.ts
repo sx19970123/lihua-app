@@ -1,7 +1,7 @@
 // 平台适配器契约：核心只认这张表，platform/ 各平台文件须实现全部成员。
 // 平台分叉（第 3 级，因小程序端元素引用无 .style）：小程序的位移与透明度走 :style 载体，App/Web 逐帧位移不进载体、取到元素后 setProperty 直驱
 import type { ComputedRef, Ref } from 'vue'
-import type { SheetStack } from '@/components/shared/mio/sheet-stack'
+import type { SheetStack } from '@/shared/mio/sheet/stack'
 import type { SheetProps } from '../sheet-context'
 import type { SheetForm } from '../form/sheet-form'
 import type { SheetWindow } from './sheet-window'

@@ -1,4 +1,4 @@
-import { cancelPopoverHold } from '@/components/shared/mio/popover-hold'
+import { cancelPopoverHold } from '@/shared/mio/popover/hold'
 import type { MioPopoverController, MioPopoverHost } from './types'
 
 /** 每个页面按需创建。只持有当前面板，不登记列表里的每个触发器。 */

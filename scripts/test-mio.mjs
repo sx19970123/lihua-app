@@ -27,8 +27,8 @@ import './mio-tests/modal.mjs'
 
 const { resolveColors, resolveSeed } = await import(mioSource('utils/mio/components/color.ts'))
 const { resolveGlassOptions } = await import(mioSource('utils/mio/components/glass.ts'))
-const { wheelMetrics, wheelRows } = await import(mioSource('components/shared/mio/wheel/size.ts'))
-const { validWheelOptions, selectableIndex } = await import(mioSource('components/shared/mio/wheel/selection.ts'))
+const { wheelMetrics, wheelRows } = await import(mioSource('shared/mio/wheel/size.ts'))
+const { validWheelOptions, selectableIndex } = await import(mioSource('shared/mio/wheel/selection.ts'))
 
 test('颜色表只匹配自有色名，非法渐变端点也安全回退', () => {
     for (const key of ['constructor', '__proto__', ' CONSTRUCTOR ', 'not-a-color']) {

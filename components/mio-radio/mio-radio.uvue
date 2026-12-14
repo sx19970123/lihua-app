@@ -31,8 +31,8 @@
 <script setup lang="ts">
 import type { StyleValue } from 'vue'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
-import { RADIO_GROUP_KEY, isRadioValue } from '@/components/shared/mio/radio-group-context'
-import type { RadioGroupContext } from '@/components/shared/mio/radio-group-context'
+import { RADIO_GROUP_KEY, isRadioValue } from '@/shared/mio/radio-group-context'
+import type { RadioGroupContext } from '@/shared/mio/radio-group-context'
 import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 import type { RadioSize, RadioValue } from './types'
 

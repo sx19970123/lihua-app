@@ -22,12 +22,12 @@
 
 <script setup lang="ts">
 	import type { MioMenuOption } from '@/components/mio-menu/types'
-	import type { PopoverMenuHost } from '@/components/shared/mio/popover-menu'
-	import { POPOVER_INTERACTIVE_KEY, POPOVER_MENU_KEY, POPOVER_SCROLLABLE_KEY, POPOVER_SLIDE_KEY } from '@/components/shared/mio/popover-menu'
+	import type { PopoverMenuHost } from '@/shared/mio/popover/menu'
+	import { POPOVER_INTERACTIVE_KEY, POPOVER_MENU_KEY, POPOVER_SCROLLABLE_KEY, POPOVER_SLIDE_KEY } from '@/shared/mio/popover/menu'
 	// #ifdef MP-WEIXIN
-	import { POPOVER_REFRESH_KEY } from '@/components/shared/mio/popover-menu'
+	import { POPOVER_REFRESH_KEY } from '@/shared/mio/popover/menu'
 	// #endif
-	import MenuReturn from '@/components/shared/mio/menu-return.uvue'
+	import MenuReturn from '@/shared/mio/menu-return.uvue'
 	import { MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
 	// @mio:standard
 	import type { MioPopoverProps } from '../types'
