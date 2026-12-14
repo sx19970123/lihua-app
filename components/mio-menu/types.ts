@@ -12,7 +12,7 @@ export interface MioMenuOption {
 	checked?: boolean
 	/** 禁用项不高亮，也不能选中。 */
 	disabled?: boolean
-	/** 纵向加载行只显示转圈和可选文案，不能选中或展开。 */
+	/** 自绘加载行左侧转圈，右侧默认显示「正在加载…」，可用 label 替换。不能选中或展开。 */
 	loading?: boolean
 	/** 使用危险操作的文字和图标颜色。 */
 	danger?: boolean

@@ -38,8 +38,6 @@ export const POPOVER_REFRESH_KEY = 'mio-popover-refresh'
 
 // 只在打开分支时提交当前入口。数据由菜单持有，面板负责摆放和返回。
 export const POPOVER_MENU_KEY = 'mio-popover-menu'
-// 仅在自绘时提供给当前菜单及其子层，不写入用于原生能力判断的选项。
-export const MENU_LOADING_LABEL_KEY = 'mio-menu-loading-label'
 
 export type MenuBranch<T> = {
 	/** 原列表包含滚动偏移，定位时只需量一次。 */
@@ -61,6 +59,10 @@ export type PopoverMenuHost<T> = {
 	widthLimit?: Readonly<Ref<number | null>>
 	/** 子层使用面板已知的宽度，根层按实际列表宽度排版。 */
 	width?: ComputedRef<number>
+	/** 子面板没有内容量测，列表把过渡中的实际高度交给定位层。 */
+	listHeight?: Ref<number | null>
+	/** 根面板根据列表高度同步移动锚点附近的外框，传 null 表示中断。 */
+	resizeMenu?(from: number, to: number): ((height: number | null) => void) | undefined
 	/** 仅面板触区或滚动权限变化时更新，勾选与文案更新仍可继续滑选。 */
 	geometry?: ComputedRef<(Bounds & { scrollable: boolean }) | null>
 	/** 根列表出现子菜单时，选择弹出方向和预览位置都要给子层留空间。 */

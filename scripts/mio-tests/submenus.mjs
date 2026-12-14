@@ -9,8 +9,10 @@ import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 const noop = () => {}
 const rect = (top, height = 156) => ({ left: 12, top, width: 192, height })
 const renderer = createRenderer({
-    createElement: tag => ({ tag, style: { setProperty: noop }, getBoundingClientRectAsync: async () => rect(148),
-        setProgress: tag === 'mio-mask' ? noop : undefined }),
+    createElement: tag => ({
+        tag, style: { setProperty(name, value) { this[name] = value } },
+        getBoundingClientRectAsync: async () => rect(148), setProgress: tag === 'mio-mask' ? noop : undefined
+    }),
     createComment: () => ({}), createText: () => ({}),
     insert(node, parent, anchor) {
         node.parent = parent
@@ -59,6 +61,18 @@ async function component(path, components, instances, targets) {
 
 function elements(node, matches) {
     return matches(node) ? [node] : (node.nodes ?? []).flatMap(child => elements(child, matches))
+}
+
+// 加载行和普通选项共用左右两列，转圈在左，文案在右。
+function assertLoadingRow(menu, label = '正在加载…') {
+    const rows = elements(menu.list.value, node => node.className?.split(' ').includes('mio-menu-loading-row'))
+    assert.equal(rows.length, 1)
+    const [icon, text] = rows[0].nodes.filter(node => node.tag)
+    assert.equal(icon.className, 'mio-menu-loading-icon')
+    assert.equal(elements(icon, node => node.tag === 'mio-loading').length, 1)
+    assert.equal(text.tag, 'text')
+    assert.match(text.className, /\bmio-menu-loading-label\b/)
+    assert.equal(text.text, label)
 }
 
 test('微信危险操作的图标和文案由同一个横排标题承载', async t => {
@@ -124,12 +138,15 @@ async function menuTree(t, targets) {
         app?.unmount()
         ;[uni.getWindowInfo, globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = before
     })
-    const roots = [], menus = [], panels = []
+    const roots = [], menus = [], panels = [], transitions = []
     const surface = { setup: (_, { slots }) => () => h('view', slots.default()) }
     const item = { emits: ['click'], setup: (_, { emit }) => () => h('item', { onClick: () => emit('click') }) }
     const rows = await component('components/mio-menu/parts/menu-rows', { 'mio-list-item': item }, [], targets)
     const header = await component('shared/mio/menu-return', { 'mio-list-item': item }, [], targets)
-    const menu = await component('components/mio-menu/mio-menu', { 'menu-rows': rows, 'menu-return': header }, menus, targets)
+    const resize = await component('components/mio-resize-transition/mio-resize-transition', {}, transitions, targets)
+    const menu = await component('components/mio-menu/mio-menu', {
+        'menu-rows': rows, 'menu-return': header, 'mio-resize-transition': resize
+    }, menus, targets)
     const dim = await component('components/mio-popover/parts/popover-dim', {}, [], targets)
     const child = await component('components/mio-popover/parts/popover-submenu', {
         'mio-menu': menu, 'popover-surface': surface, 'menu-return': header, 'popover-dim': dim
@@ -151,12 +168,17 @@ async function menuTree(t, targets) {
         t.mock.timers.tick(elapsed)
         await flush()
     }
-    return { roots, menus, panels, menu, popover, renderTree, choose }
+    // 比较真实过渡盒的逐帧高度，微信通过模板下发，App 和 Web 直接写入元素。
+    function listHeight(depth) {
+        const { carrierStyle, boxEl } = transitions[depth]
+        return parseFloat(targets?.has('MP-WEIXIN') ? carrierStyle.value.height : boxEl.value.style.height)
+    }
+    return { roots, menus, panels, menu, popover, renderTree, choose, listHeight }
 }
 
 // 每次插槽渲染都创建新选项。同一个 key 的勾选、文案和可用性可以在展开期间改变。
 async function fixture(t, targets, extraShortcuts = [], buttonProps = null) {
-    const { roots, menus, panels, menu, popover, renderTree, choose } = await menuTree(t, targets)
+    const { roots, menus, panels, menu, popover, renderTree, choose, listHeight } = await menuTree(t, targets)
     const events = [], expanded = []
     const wrappers = []
     const buttonMenu = buttonProps == null ? null : await component('components/mio-button-menu/mio-button-menu', {
@@ -219,15 +241,25 @@ async function fixture(t, targets, extraShortcuts = [], buttonProps = null) {
         const headers = elements(container, node => node.className === 'mio-menu-return')
         elements(headers.at(-1), node => node.tag === 'item')[0].click()
     }
-    return { root, menus, panels, disabled, prefix, events, expanded, choose, back, tapParent, tints, trigger, wrapper: wrappers[0] }
+    return { root, menus, panels, disabled, prefix, events, expanded, choose, back, tapParent, tints, trigger, listHeight, wrapper: wrappers[0] }
 }
+
+test('独立菜单加载行左侧转圈，右侧默认文案可以替换', async t => {
+    const { menu, menus, renderTree } = await menuTree(t)
+    const options = reactive([{ key: 'pending', loading: true }])
+    renderTree(() => h(menu, { options }))
+    assertLoadingRow(menus[0])
+    options[0].label = '同步片单'
+    await flush()
+    assertLoadingRow(menus[0], '同步片单')
+})
 
 const maxTint = 0.2
 for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
     const targets = new Set(platform.startsWith('APP-') ? ['APP', platform] : [platform])
     test(platform + ' 长按菜单只渲染当前卡片，等待、连续选择、展开及预览点击共用一份宿主', async t => {
         const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', targets))
-        const { roots, menus, menu, popover, renderTree, choose } = await menuTree(t, targets)
+        const { roots, menus, menu, popover, renderTree, choose, listHeight } = await menuTree(t, targets)
         const context = await component('components/mio-context-menu/mio-context-menu', {
             'mio-popover': popover, 'mio-menu': menu
         }, [], targets)
@@ -265,6 +297,8 @@ for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
         assert.equal(menus.length, 0)
         assert.deepEqual(events, [])
         const current = request(a)
+        current.rect = rect(600, 120)
+        current.readRect = async () => current.rect
         controller.prepare?.(current)
         assert.equal(controller.open(current), true)
         await settle()
@@ -274,16 +308,34 @@ for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
         assert.equal(card.width, current.rect.width * 1.14)
         assert.equal(card.height, current.rect.height * 1.14)
         assert.deepEqual(events, [['open', '甲']])
-        assert.equal(elements(container, node => node.tag === 'mio-loading').length, 1)
-        const loadingRows = depth => elements(menus[depth].list.value, node => node.className?.includes('mio-menu-loading-row'))
-        const loadingText = depth => elements(loadingRows(depth)[0], node => node.tag === 'text')[0].text
-        assert.equal(loadingText(0), '正在加载…')
+        assertLoadingRow(menus[0])
+        assert.equal(listHeight(0), 52)
+        // 屏底卡片需要为即将出现的分支让位，外框与卡片应同一拍移动。
+        const root = roots[0]
+        const original = root.body.value.getBoundingClientRectAsync
+        root.body.value.getBoundingClientRectAsync = async () => rect(148, listHeight(0))
+        root.refresh()
+        await flush()
+        const before = root.ctx.placement.value
+        assert.equal(before.height, 52)
         assert.equal(a.actions[0].label, undefined)
         a.actions = [
             { key: 'star', label: '收藏', checked: false, closeOnSelect: false },
             { key: 'cloud', label: '共享', children: [{ key: 'pending', loading: true }] }
         ]
         await flush()
+        assert.equal(listHeight(0), 52)
+        t.mock.timers.tick(64)
+        await flush()
+        assert.ok(listHeight(0) > 52 && listHeight(0) < 104)
+        const midway = root.ctx.placement.value
+        assert.equal(midway.height, listHeight(0))
+        assert.ok(midway.preview.top < before.preview.top)
+        await settle()
+        assert.equal(listHeight(0), 104)
+        assert.equal(root.ctx.placement.value.height, 104)
+        assert.ok(root.ctx.placement.value.preview.top < midway.preview.top)
+        root.body.value.getBoundingClientRectAsync = original
         // 占位行换成真实菜单后保持宽度，窄窗口仍由弹层收紧。
         assert.equal(roots[0].contentBounds.value.width, '250px')
         roots[0].ctx.widthLimit.value = 224
@@ -295,14 +347,15 @@ for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
         await flush()
         assert.equal(menus[0].model.value.cells[0].option.checked, true)
         await choose(0, 1)
-        assert.equal(loadingText(1), '正在加载…')
+        assertLoadingRow(menus[1])
         assert.equal(menus[1].model.value.height, 52)
         a.actions[1].children[0].label = '同步中'
         await flush()
-        assert.equal(loadingText(1), '同步中')
+        assertLoadingRow(menus[1], '同步中')
         assert.equal(menus[1].model.value.height, 52)
         a.actions[1].children = [{ key: 0, label: '共享片单' }]
         await flush()
+        assert.equal(listHeight(1), 52)
         await choose(1, 0, 16)
         assert.deepEqual(events, [['open', '甲'], ['select', '甲', 'star'], ['expand', '甲', 'cloud'], ['select', '甲', 0]])
         await settle()
@@ -355,6 +408,7 @@ for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
         assert.equal(root.interactive.value, true)
         await choose(0, 1)
         assert.deepEqual(expanded, [props.value.menuOptions[1]])
+        assertLoadingRow(menus[1])
         const leaf = { key: 0, label: '好友推荐', icon: 'star' }
         props.value.menuOptions[1].children = [leaf]
         await flush()
@@ -467,6 +521,7 @@ for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
 test('按钮菜单禁用、加载或只剩空组时收起，恢复可用后仍由原按钮打开', async t => {
     const props = ref({ text: '片单', menuOptions: [{ key: 'pending', loading: true }] })
     const { root, trigger, menus, events } = await fixture(t, undefined, [], props)
+    assertLoadingRow(menus[0])
     for (const unavailable of [
         { disabled: true }, { loading: true }, { menuOptions: [] },
         { menuOptions: [{ options: [] }, { direction: 'horizontal', options: [] }] }
@@ -492,32 +547,103 @@ test('按钮菜单禁用、加载或只剩空组时收起，恢复可用后仍�
     assert.deepEqual(events, [])
 })
 
-test('二级加载行默认只转圈，补入文案和长列表后保留面板并启用滚动', async t => {
-    const { root, menus, prefix, events, expanded, choose } = await fixture(t)
+test('混排的加载行在按钮上方展开，外框保持贴边，旧量测和退场后的帧不覆盖新面板', async t => {
+    const props = ref({ text: '片单', menuOptions: [{ key: 'local', label: '本地' }, { key: 'pending', loading: true }] })
+    const { root, menus, trigger, listHeight } = await fixture(t, undefined, [], props)
+    assertLoadingRow(menus[0])
+    root.anchor.value.getBoundingClientRectAsync = async () => rect(660, 52)
+    root.body.value.getBoundingClientRectAsync = async () => rect(148, listHeight(0))
+    root.refresh()
+    await flush()
+    const before = root.ctx.placement.value
+    assert.equal(before.height, 104)
+    const previous = Promise.withResolvers()
+    const read = root.body.value.getBoundingClientRectAsync
+    root.body.value.getBoundingClientRectAsync = () => previous.promise
+    root.refresh()
+    props.value.menuOptions.splice(1, 1, ...Array.from({ length: 6 }, (_, key) => ({ key, label: '片单' + key })))
+    await flush()
+    t.mock.timers.tick(64)
+    await flush()
+    const plan = root.ctx.placement.value
+    assert.ok(plan.height > 104 && plan.height < 364)
+    assert.equal(plan.height, listHeight(0))
+    assert.equal(plan.top + plan.height, before.top + before.height)
+    previous.resolve(rect(148, 104))
+    await flush()
+    assert.equal(root.ctx.placement.value, plan)
+    root.body.value.getBoundingClientRectAsync = read
+    root.close()
+    t.mock.timers.tick(144)
+    await flush()
+    assert.equal(menus.length, 0)
+    props.value.menuOptions = [{ key: 'new', label: '新片单' }]
+    trigger.click()
+    await flush()
+    t.mock.timers.tick(416)
+    await flush()
+    assert.equal(listHeight(0), 52)
+    assert.equal(root.phase.value, 'open')
+})
+
+test('二级加载行替换默认文案，长列表到达后面板跟随展开并启用滚动', async t => {
+    const { root, menus, panels, prefix, events, expanded, choose, listHeight } = await fixture(t)
     prefix.value = [{ key: 'cloud', label: '云端片单', children: [{ key: 'pending', loading: true }] }]
     await flush()
     await choose(0, 1)
     const id = root.ids.value[0]
     const child = menus[1]
-    const nodes = tag => elements(child.list.value, node => node.tag === tag)
-    assert.equal(nodes('mio-loading').length, 1)
-    assert.equal(nodes('text').length, 0)
+    assertLoadingRow(child)
     assert.equal(child.model.value.height, 52)
+    assert.equal(panels[0].plan.value.height, 104)
     assert.equal(child.scrollable.value, false)
     child.onClick(0)
     prefix.value[0].children[0].label = '正在同步'
     await flush()
-    assert.deepEqual(nodes('text').map(node => node.text), ['正在同步'])
+    assertLoadingRow(child, '正在同步')
     prefix.value[0].children = Array.from({ length: 24 }, (_, key) => ({ key, label: '片单' + key }))
     await flush()
     assert.deepEqual(root.ids.value, [id])
     assert.equal(menus[1], child)
-    assert.equal(nodes('mio-loading').length, 0)
+    assert.equal(elements(child.list.value, node => node.tag === 'mio-loading').length, 0)
+    assert.equal(panels[0].plan.value.height, 104)
+    t.mock.timers.tick(16)
+    await flush()
+    const expanding = panels[0].plan.value.height
+    assert.ok(expanding > 104)
+    assert.equal(expanding, 52 + listHeight(1))
+    t.mock.timers.tick(416)
+    await flush()
+    assert.equal(listHeight(1), 24 * 52)
+    assert.ok(panels[0].plan.value.height > expanding)
     assert.equal(child.scrollable.value, true)
     assert.deepEqual(expanded, ['cloud'])
     assert.deepEqual(events, [])
     await choose(1, 23)
     assert.deepEqual(events, [23])
+})
+
+test('二级加载完成展开途中返回，剩余动画帧不会恢复子层或提交选项', async t => {
+    const { root, panels, prefix, events, expanded, choose, back } = await fixture(t)
+    prefix.value = [{ key: 'cloud', label: '云端片单', children: [{ key: 'pending', loading: true }] }]
+    await flush()
+    await choose(0, 1)
+    prefix.value[0].children = Array.from({ length: 4 }, (_, key) => ({ key, label: '片单' + key }))
+    await flush()
+    t.mock.timers.tick(32)
+    await flush()
+    assert.ok(panels[0].plan.value.height > 104 && panels[0].plan.value.height < 260)
+    back()
+    await flush()
+    t.mock.timers.tick(128)
+    await flush()
+    assert.equal(panels.length, 0)
+    t.mock.timers.tick(416)
+    await flush()
+    assert.deepEqual(root.ids.value, [])
+    assert.equal(root.interactive.value, true)
+    assert.deepEqual(expanded, ['cloud'])
+    assert.deepEqual(events, [])
 })
 
 test('二级等待时可以返回，迟到的片单不重新展开或提交', async t => {

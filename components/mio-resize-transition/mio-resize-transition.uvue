@@ -43,6 +43,10 @@
 		rootStyle?: StyleValue
 		// 由 JS 驱动高度，让外层可以在同一帧跟随。
 		syncFrames?: boolean
+		// 已知的内容总高度（px），避免量测到祖先缩放动画中的视觉尺寸。
+		contentHeight?: number
+		// 本次指定高度直接落位，例如窗口变化引起的重新排版。
+		immediate?: boolean
 		// 外部内容状态变化时触发重量，供没有尺寸监听的平台使用。
 		refreshKey?: string | number | boolean
 	}>()
@@ -82,9 +86,14 @@
 	// 内容自己动高度时经注入收到每一刻的变化量，盒子同一拍加上去
 	provide(RESIZE_TRANSITION_NOTIFY, ctx.observe.notify)
 
-	onMounted(() => {
-		ctx.observe.start()
-	})
+	// 指定高度与自动量测只保留一个来源，切换时废弃未返回的量测。
+	function updateHeight(height?: number, previous?: number) {
+		if (height == null || !Number.isFinite(height)) return ctx.observe.start()
+		if (previous == null || !Number.isFinite(previous)) ctx.observe.stop()
+		ctx.motion.resizeTo(height, false, 0, props.immediate)
+	}
+	onMounted(() => updateHeight(props.contentHeight))
+	watch(() => props.contentHeight, updateHeight, { flush: 'post' })
 
 	// 插槽内容经本组件更新后重量
 	onUpdated(() => {

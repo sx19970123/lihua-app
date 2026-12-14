@@ -1,14 +1,17 @@
 <template>
 	<view class="mio-menu" :class="props.rootClass" :style="rootStyle">
 		<menu-return v-if="parent != null" :icon="parent.icon" :label="parent.label" :interactive="interactive" @back="back" />
-		<view ref="list" class="mio-menu-list" :class="{ 'mio-menu-slide': !scrollable }"
-			@touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
-			<!-- #ifdef MP-WEIXIN -->
-			<view v-if="host == null && horizontal" class="mio-menu-width-probe" :style="{ width: probeWidth + 'px' }" />
-			<!-- #endif -->
-			<menu-rows :rows="model.rows" :active-index="activeIndex" :scrollable="scrollable" :interactive="interactive"
-				@press="onTouchStart" @mouse="onMouseDown" @tap-item="onClick" />
-		</view>
+		<mio-resize-transition :content-height="model.height" :immediate="!animateResize" sync-frames
+			@resize="onResizeTarget" @resize-frame="onResizeFrame">
+			<view ref="list" class="mio-menu-list" :class="{ 'mio-menu-slide': !scrollable }"
+				@touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+				<!-- #ifdef MP-WEIXIN -->
+				<view v-if="host == null && horizontal" class="mio-menu-width-probe" :style="{ width: probeWidth + 'px' }" />
+				<!-- #endif -->
+				<menu-rows :rows="model.rows" :active-index="activeIndex" :scrollable="scrollable" :interactive="interactive"
+					@press="onTouchStart" @mouse="onMouseDown" @tap-item="onClick" />
+			</view>
+		</mio-resize-transition>
 	</view>
 </template>
 
@@ -41,6 +44,41 @@
 	const { width } = menuWidth
 	const { model, parent, depth, back, activate } = createMenuNavigation(props, list, width, host,
 		option => emit('select', option), option => emit('expand', option))
+	// 只补间同层加载行被内容替换时的高度变化。切换层级、横排换行仍直接排版。
+	const animateResize = ref(false)
+	watch([model, depth], ([next, level], [previous, from]) => {
+		animateResize.value = level === from && next.height > 0 && next.loading < previous.loading
+	})
+
+	let displayed: number | null = null
+	let resizePanel: ((height: number | null) => void) | undefined
+	/** 首次写入没有增量，后续只跟随实际帧，避免面板提前跳到目标高度。 */
+	function onResizeTarget(height: number, duration: number) {
+		if (displayed == null) {
+			displayed = height
+			if (host?.listHeight != null) host.listHeight.value = height
+			return
+		}
+		resizePanel?.(null)
+		resizePanel = duration > 0 ? host?.resizeMenu?.(displayed, height) : undefined
+	}
+	onBeforeUnmount(() => resizePanel?.(null))
+
+	/** 返回行在过渡盒外，菜单触区始终按内层列表的自然高度量测。 */
+	function onResizeFrame(delta: number) {
+		if (displayed == null) return
+		displayed = Math.round((displayed + delta) * 100) / 100
+		if (host?.listHeight != null) host.listHeight.value = displayed
+		if (resizePanel != null) {
+			resizePanel(displayed)
+			if (displayed === model.value.height) resizePanel = undefined
+			return
+		}
+		// #ifdef MP-WEIXIN
+		// 微信没有尺寸监听，等高度提交到视图层再通知根面板。
+		if (refresh != null) nextTick(refresh)
+		// #endif
+	}
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	// 插槽重建等价数据和样式时保持原来的手势量测。
 	type MenuGeometry = { shape: string, rootClass?: string, style: Record<string, string | number> }

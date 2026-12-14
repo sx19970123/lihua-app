@@ -8,7 +8,7 @@ import { placePopover } from './popover-layout'
 import type { MioPopoverRequest } from '../types'
 import { placePreview } from './preview-layout'
 import type { PanelPlan } from './preview-presentation'
-import { samePlan } from './preview-presentation'
+import { interpolatePanel, samePlan } from './preview-presentation'
 import type { createPopoverMotion } from './popover-motion'
 import type { createPopoverScroll } from './popover-scroll'
 import { readPopoverArea } from './popover-window'
@@ -31,8 +31,24 @@ type Handles = {
 	scroll: ReturnType<typeof createPopoverScroll>
 }
 
+type LayoutInput = { area: Box, target: Box, size: Box }
+
+/** 初次量测和菜单展开的终点沿用同一套安全区、分支预留与预览规则。 */
+function place(ctx: Handles, { area, target, size }: LayoutInput): PanelPlan | null {
+	const request = ctx.request.value
+	const branches = ctx.branches.value > 0
+	if (request != null) {
+		const plan = placePreview(area, target, size, branches, request.previewScale)
+		return plan == null ? null : { ...plan, source: target }
+	}
+	const plan = placePopover(area, target, size, branches)
+	// 超高菜单从底边放大时，过冲最多吃掉顶部的常规边距，保留阴影空间。
+	if (plan != null && plan.originY > 0) plan.maxScale = 1 + Math.max(0, plan.top - area.top - MIO_GAP_SM) / plan.originY
+	return plan
+}
+
 /** 把触发元素换算到固定层局部坐标，表面边框和内边距计入外尺寸。 */
-async function measure(ctx: Handles, active: () => boolean): Promise<{ plan: PanelPlan, layer: Box, area: Box } | null> {
+async function measure(ctx: Handles, active: () => boolean): Promise<(LayoutInput & { plan: PanelPlan, layer: Box }) | null> {
 	const request = ctx.request.value
 	// 长按首帧使用触发器已测好的原尺寸，窗口或内容变化时再更新原卡坐标。
 	const source = request == null ? readElementRect(ctx.anchor.value)
@@ -65,20 +81,13 @@ async function measure(ctx: Handles, active: () => boolean): Promise<{ plan: Pan
 		width: content.width + border,
 		height: content.height + Math.max(0, frame.height - viewport.height)
 	}
-	if (request == null) {
-		const plan = placePopover(area, target, size, ctx.branches.value > 0)
-		if (plan == null) return null
-		// 超高菜单从底边放大时，过冲最多吃掉顶部的常规边距，保留阴影空间。
-		if (plan.originY > 0) plan.maxScale = 1 + Math.max(0, plan.top - area.top - MIO_GAP_SM) / plan.originY
-		return { plan, layer, area }
-	}
-	const plan = placePreview(area, target, size, ctx.branches.value > 0, request.previewScale)
+	const plan = place(ctx, { area, target, size })
 	if (plan == null) return null
 	// 菜单接管按可见面板判断，坐标包含原生导航栏和固定层偏移。
-	request.slide?.layout({
+	request?.slide?.layout({
 		left: layer.left + plan.left, top: layer.top + plan.top, width: plan.width, height: plan.height
 	}, plan.originX, plan.scrollable)
-	return { plan: { ...plan, source: target }, layer, area }
+	return { plan, layer, area, target, size }
 }
 
 /** 预览缩放前可能比窗口大，只要求与固定层有交集。 */
@@ -95,19 +104,28 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 	let pending = false
 	let measuring = false
 	let restored = false
+	let input: LayoutInput | null = null
+	let resizing: ((height: number | null) => void) | undefined
 	const stops: Array<() => void> = []
 
-	/** 停止监听并作废在途的量测，防止上一次的回调关闭新面板。 */
-	function invalidate() {
+	/** 取消尚未返回的量测，包括重试和超时关闭。 */
+	function cancelMeasure() {
 		generation++
-		if (ctx.phase.value !== 'hidden') ctx.request.value?.slide?.cancelActive()
-		ctx.scroll.reset()
 		if (retry != null) clearTimeout(retry)
 		if (deadline != null) clearTimeout(deadline)
 		retry = null
 		deadline = null
 		measuring = false
 		pending = false
+	}
+
+	/** 停止监听并作废在途的量测，防止上一次的回调关闭新面板。 */
+	function invalidate() {
+		cancelMeasure()
+		resizing = undefined
+		input = null
+		if (ctx.phase.value !== 'hidden') ctx.request.value?.slide?.cancelActive()
+		ctx.scroll.reset()
 		for (const stop of stops) stop()
 		stops.length = 0
 	}
@@ -130,12 +148,42 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 
 	/** 待缩放回到一倍再读矩形，避免把动画中的视觉尺寸当成内容尺寸。 */
 	function refresh() {
-		if (ctx.phase.value === 'hidden' || ctx.phase.value === 'leaving') return
+		if (ctx.phase.value === 'hidden' || ctx.phase.value === 'leaving' || resizing != null) return
 		if (ctx.phase.value !== 'open' || measuring) {
 			pending = true
 			return
 		}
 		void layout()
+	}
+
+	/** 复用上一次量测的锚点、描边与留白，展开每帧只更新定位，结束后再校准真实尺寸。 */
+	function resizeMenu(from: number, to: number) {
+		const start = ctx.placement.value
+		if (input == null || start == null || resizing != null || from === to ||
+			(ctx.phase.value !== 'open' && ctx.phase.value !== 'entering')) return
+		const { area, target, size } = input
+		const extra = size.height - from
+		const destination = place(ctx, { area, target, size: { ...size, height: extra + to } })
+		if (destination == null) return
+		// 分支预留空间与列表更新可能在同一轮触发，旧量测不应覆盖展开动画。
+		if (measuring) cancelMeasure()
+		const request = ctx.request.value
+		request?.slide?.cancelActive()
+		const frame = (height: number | null) => {
+			if (resizing !== frame) return
+			if (height != null) {
+				// 中途收到下一批结果时，从当前可见高度继续。
+				size.height = extra + height
+				ctx.placement.value = height === to ? destination : interpolatePanel(start, destination, (height - from) / (to - from))
+				if (request != null) ctx.motion.sync()
+			}
+			if (height == null || height === to) {
+				resizing = undefined
+				nextTick(refresh)
+			}
+		}
+		resizing = frame
+		return frame
 	}
 
 	/** 入场期间的内容更新只做标记，等缩放落定后再量测。 */
@@ -188,6 +236,7 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 			return
 		}
 		const { plan: result, layer, area } = measured
+		input = measured
 		// 只在安全区或窗口原点变化时更新，避免小程序的 onUpdated 触发循环量测。
 		const previous = ctx.bounds.value
 		if (previous == null || previous.top !== layer.top || previous.area.top !== area.top ||
@@ -310,5 +359,5 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		else close()
 	}
 
-	return { prepare: () => start('preparing'), open, close, toggle, refresh, dismiss }
+	return { prepare: () => start('preparing'), open, close, toggle, refresh, resizeMenu, dismiss }
 }

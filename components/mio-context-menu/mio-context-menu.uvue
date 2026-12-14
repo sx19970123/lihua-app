@@ -13,7 +13,6 @@
 
 <script setup lang="ts">
 	import type { MioMenuOption } from '../mio-menu/types'
-	import { MENU_LOADING_LABEL_KEY } from '@/shared/mio/popover/menu'
 	import type { MioContextMenuProps } from './types'
 	import { createContextSession } from './core/session'
 	import { createContextPanel } from './core/panel'
@@ -30,7 +29,6 @@
 
 	defineOptions({ inheritAttrs: false, externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<MioContextMenuProps>(), { contentWidth: 250 })
-	provide(MENU_LOADING_LABEL_KEY, '正在加载…')
 	const slots = defineSlots<{
 		/** 自绘时复用列表卡片的内容与尺寸，系统预览直接使用触发视图。 */
 		preview(props: { value: unknown }): unknown

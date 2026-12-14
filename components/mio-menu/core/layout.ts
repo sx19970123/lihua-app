@@ -4,7 +4,7 @@ import type { MioMenuEntry, MioMenuOption, MioMenuOptions, MioMenuShortcut } fro
 
 type MenuCell = { index: number, option: MioMenuOption, branch: boolean, top: number }
 export type MenuRow = { key: string, horizontal: boolean, height: number, divider: boolean, cells: MenuCell[] }
-export type MenuLayout = { rows: MenuRow[], cells: MenuCell[], height: number, shape: string, branches: boolean }
+export type MenuLayout = { rows: MenuRow[], cells: MenuCell[], height: number, shape: string, branches: boolean, loading: number }
 
 // 图文快捷项为两行内容留出空间，纯图标保持普通列表行高度。
 const CAPTION_SIZE = MIO_ROW_HEIGHT + MIO_GAP_MD
@@ -22,7 +22,7 @@ function shortcut(item: MioMenuShortcut): MioMenuOption {
 
 /** 加载行沿用禁用项的命中规则，不继承原选项的分支和勾选。 */
 function vertical(item: MioMenuEntry): MioMenuOption {
-	if (!item.loading) return item
+	if (item.loading !== true) return item
 	return { key: item.key, loading: true, label: item.label ?? '', disabled: true, divider: item.divider }
 }
 
@@ -56,6 +56,7 @@ export function layoutMenu(options: MioMenuOptions, width: number): MenuLayout {
 	const cells: MenuCell[] = []
 	let height = 0
 	let branches = false
+	let loading = 0
 	let afterGroup = false
 	let shape = ''
 
@@ -63,6 +64,7 @@ export function layoutMenu(options: MioMenuOptions, width: number): MenuLayout {
 	function append(items: MioMenuOption[], horizontal: boolean, size: number) {
 		const first = items[0]
 		const row = items.map(option => {
+			if (option.loading) loading++
 			const branch = !horizontal && hasMenuEntries(option.children)
 			const cell = { index: cells.length, option, branch, top: height }
 			if (branch) branches = true
@@ -93,7 +95,7 @@ export function layoutMenu(options: MioMenuOptions, width: number): MenuLayout {
 		}
 	}
 	if (rows.length) rows[rows.length - 1].divider = false
-	return { rows, cells, height, shape: cells.length + shape, branches }
+	return { rows, cells, height, shape: cells.length + shape, branches, loading }
 }
 
 /** 从量测矩形映射到内容坐标。等高列表保持常数时间，混排只查找触点所在行。 */

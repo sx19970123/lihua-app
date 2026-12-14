@@ -10,6 +10,24 @@ export type PreviewPlan = PreviewPlacement & {
 }
 export type PanelPlan = Placement | PreviewPlan
 
+/** 只在起终点选择弹出方向和预留空间，避免展开途中突然换边或把屏底卡片顶上去。 */
+export function interpolatePanel(from: PanelPlan, to: PanelPlan, progress: number): PanelPlan {
+	const mix = (a: number, b: number) => a + (b - a) * progress
+	const frame: Placement = {
+		left: mix(from.left, to.left), top: mix(from.top, to.top),
+		width: mix(from.width, to.width), height: mix(from.height, to.height),
+		originX: mix(from.originX, to.originX), originY: mix(from.originY, to.originY),
+		scrollable: to.scrollable
+	}
+	if (!('preview' in from && 'preview' in to)) return frame
+	const a = from.preview
+	const b = to.preview
+	return { ...frame, source: from.source, preview: {
+		left: mix(a.left, b.left), top: mix(a.top, b.top),
+		width: mix(a.width, b.width), height: mix(a.height, b.height)
+	} }
+}
+
 /** 面板重排时让旧手势失效。选项更新引起的等价重算不改变触区引用。 */
 export function menuGeometry(plan: Readonly<Ref<Placement | null | undefined>>) {
 	return computed<Placement | null>(previous => {

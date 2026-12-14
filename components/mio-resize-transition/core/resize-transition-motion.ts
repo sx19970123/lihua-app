@@ -24,7 +24,7 @@ const durationOf = (distance : number) : number => {
 export type ResizeTransitionMotion = {
 	// 过渡到目标高度（px）；viaWatch=true 表示值来自尺寸监听或量测；duration>0 时用它作这次变化的时长（ms），
 	// 不按落差算。目标没变时不动在跑的补间
-	resizeTo : (height : number, viaWatch : boolean, duration : number) => void
+	resizeTo : (height : number, viaWatch : boolean, duration : number, immediate? : boolean) => void
 	// 内容自己动高度：盒子高度加上它的变化量（px）。duration=内容这段动画的时长（ms）：0=这是内容动画的一帧，盒子直接落位；
 	// 大于 0=内容一步到位、按该时长补间。返回 false=还没量过高度，无从加起
 	nudge : (delta : number, duration : number) => boolean
@@ -119,7 +119,7 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 		writeHeight(next, animated ? duration : 0)
 	}
 
-	const resizeTo = (height : number, viaWatch : boolean, duration : number) => {
+	const resizeTo = (height : number, viaWatch : boolean, duration : number, immediate = false) => {
 		const next = Math.max(0, Math.round(height * 100) / 100)
 		// 目标没变：不动在跑的补间
 		let changed = true
@@ -134,7 +134,7 @@ export const createResizeTransitionMotion = (ctx : ResizeTransitionContext) : Re
 		if (viaWatch && nudgeAt != null && now - nudgeAt < STREAM_GAP) {
 			return
 		}
-		const streaming = lastAt != null && now - lastAt < STREAM_GAP
+		const streaming = immediate || (lastAt != null && now - lastAt < STREAM_GAP)
 		lastAt = now
 		target = next
 		const cur = current

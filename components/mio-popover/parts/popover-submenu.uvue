@@ -80,6 +80,7 @@
 	if (host != null) {
 		provide(POPOVER_MENU_KEY, {
 			rendered: host.rendered, width: computed(() => plan.value?.width ?? 0), geometry: menuGeometry(plan),
+			listHeight: panel.value?.listHeight,
 			open: host.open, choose: host.choose
 		})
 	}

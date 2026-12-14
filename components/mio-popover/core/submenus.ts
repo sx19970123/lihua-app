@@ -11,7 +11,7 @@ import { placeSubmenu } from './submenu-layout'
 
 type Branch = MenuBranch<MioMenuOption>
 type Level = { id: number, branch: Branch, panel: ComputedRef<SubmenuPanel | null> }
-type SubmenuPanel = { id: number, option: MioMenuOption, plan: Placement, opacity: Ref<number> }
+type SubmenuPanel = { id: number, option: MioMenuOption, plan: Placement, opacity: Ref<number>, listHeight: Ref<number | null> }
 export const SUBMENU_PANELS = 'mio-submenu-panels'
 export type SubmenuLookup = (id: number) => SubmenuPanel | null
 
@@ -29,6 +29,7 @@ export function createSubmenus(ctx: ReturnType<typeof createPopoverContext>) {
 		const id = ++nextId
 		// 每层只驱动直接父菜单的遮罩。重排时保留当前进度，动画帧不参与定位。
 		const opacity = ref(0)
+		const listHeight = ref<number | null>(null)
 		const panel = computed(() => {
 			const root = ctx.placement.value
 			const bounds = ctx.bounds.value
@@ -37,9 +38,10 @@ export function createSubmenus(ctx: ReturnType<typeof createPopoverContext>) {
 			const entry = branch.entry()
 			if (entry == null) return null
 			const rowTop = parent.top + inset + entry.top
-			const height = MIO_ROW_HEIGHT + branch.height(entry.option, root.width)
+			// 首帧按选项预排版，挂载后跟随列表逐帧更新，返回行不参与过渡。
+			const height = MIO_ROW_HEIGHT + (listHeight.value ?? branch.height(entry.option, root.width))
 			const plan = placeSubmenu(bounds.area, root, rowTop, height)
-			return { id, option: entry.option, plan, opacity }
+			return { id, option: entry.option, plan, opacity, listHeight }
 		})
 		return { id, branch, panel }
 	}
@@ -163,6 +165,7 @@ export function createSubmenus(ctx: ReturnType<typeof createPopoverContext>) {
 
 	const host: PopoverMenuHost<MioMenuOption> = {
 		rendered: ctx.rendered, widthLimit: ctx.widthLimit, geometry: menuGeometry(ctx.placement), open, choose,
+		resizeMenu: ctx.visibility.resizeMenu,
 		reserve() {
 			ctx.branches.value++
 			return () => { ctx.branches.value-- }
