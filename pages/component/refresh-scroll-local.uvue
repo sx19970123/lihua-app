@@ -1,7 +1,7 @@
 <template>
 	<view class="page-padding demo-page refresh-demo-page">
 		<demo-header title="局部下拉刷新"
-			desc="在列表顶部下拉刷新，接近底部自动加载。失败时可在页脚重试。" badge="反馈" />
+			desc="在列表顶部下拉刷新，接近底部自动加载。失败时可在页脚重试。" badge="列表" />
 
 		<view class="demo-section">
 			<mio-card title="交互预览" :extra="'已显示 ' + preview.count + ' 条'">

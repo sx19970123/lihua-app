@@ -1,0 +1,346 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="文字提示 Tooltip" desc="按住圆点拖动，或轻点图标查看提示。气泡出现时，旁边的控件仍可操作。" badge="弹层" />
+
+		<view class="demo-section">
+			<mio-card title="移动跟随" :extra="overlap ? '气泡重叠' : '双目标'">
+				<view class="tip-field mio-overflow-visible">
+					<view class="tip-axis-x" />
+					<view class="tip-axis-y" />
+					<view ref="travel" class="tip-travel mio-overflow-visible">
+						<view v-for="(point, i) in points" :key="point.name" class="tip-target mio-overflow-visible"
+							:style="{ left: point.position.x + 'px', top: point.position.y + 'px', zIndex: active === i ? 2 : 1 }"
+							@touchstart="touchStart($event, i)" @touchmove.stop.prevent="touchMove"
+							@touchend="touchEnd($event, false)" @touchcancel="touchEnd($event, true)" @mousedown="mouseDown($event, i)">
+							<mio-tooltip trigger="manual" :movement="point.position" :visible="pinned || active === i"
+								:content="point.label" :color="point.color" :offset="2" :animated="false" @layout="recordLayout(i, $event)">
+								<template #anchor>
+									<view class="tip-hit">
+										<view class="tip-dot" :style="{ backgroundColor: swatches[i].base }">
+											<text class="mio-t-base mio-w-bold" :style="{ color: swatches[i].solidText }">{{ point.name }}</text>
+										</view>
+									</view>
+								</template>
+							</mio-tooltip>
+						</view>
+					</view>
+				</view>
+				<view class="demo-switch-row demo-mt-sm">
+					<mio-checkbox v-model:checked="pinned" label="同时显示两个坐标" />
+					<mio-button size="small" type="text" text="重置" icon="refresh" @click="resetPoints" />
+				</view>
+				<text class="demo-hint">横纵坐标均为 0 到 100。把两个圆点拖到一起，右上角会提示气泡重叠。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="触发方式" :extra="'按钮点击 ' + clicks + ' 次'">
+				<view class="tip-actions mio-overflow-visible">
+					<mio-tooltip content="两秒后自动关闭">
+						<template #anchor><mio-button text="轻点" round size="small" variant="filled" @click="clicks++" /></template>
+					</mio-tooltip>
+					<mio-tooltip trigger="longpress" content="松手后关闭">
+						<template #anchor><mio-button text="长按" round size="small" variant="filled" @click="clicks++" /></template>
+					</mio-tooltip>
+					<mio-tooltip trigger="hover">
+						<template #anchor><mio-button text="悬停" round size="small" variant="filled" @click="clicks++" /></template>
+						<template #default>
+							<view class="tip-slot">
+								<mio-icon name="star" :size="16" class="tip-slot-icon" />
+								<text class="mio-t-sm tip-slot-text">已点击 {{ clicks }} 次</text>
+							</view>
+						</template>
+					</mio-tooltip>
+				</view>
+				<text class="demo-hint">悬停示例使用自定义插槽。电脑可用鼠标或键盘聚焦，触屏可轻点。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="方向与外观" :extra="shown ? '实际方向 · ' + actualSide : '已隐藏'">
+				<view class="tip-preview mio-overflow-visible">
+					<demo-rainbow-backdrop v-if="glass && glassSupported" />
+					<mio-tooltip v-model:visible="preview" :duration="0" :placement="placement"
+						:position="fixed ? 'fixed' : 'absolute'" :close-on-scroll="false"
+						:content="longText ? '下次更新时，我们会在这里提醒你。' : '更新提醒'" :max-width="128"
+						:color="color || undefined" :arrow="arrow" :animated="animated" :disabled="disabled" :glass="{ enabled: glass }"
+						:root-class="outline ? 'tip-outline' : undefined" :root-style="round ? roundStyle : undefined"
+						@layout="updateSide" @show="shown = true" @hide="shown = false">
+						<template #anchor>
+							<mio-button icon="bell" round aria-label="切换更新提醒提示" />
+						</template>
+					</mio-tooltip>
+				</view>
+				<text class="demo-hint">轻点铃铛，提示会{{ animated ? '淡入淡出' : '立即显示或隐藏' }}。{{ fixed ? '跨层跟随时，快速滚动可能稍有滞后。' : '滚动页面，观察气泡跟随铃铛并自动换向。' }}</text>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">首选方向</text>
+					<mio-segmented v-model="side" :options="sides" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<text class="demo-prop-label">普通气泡颜色</text>
+					<mio-segmented v-model="color" :options="colors" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="fixed" label="跨层跟随" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="arrow" label="箭头" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="animated" label="淡入淡出" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="longText" label="长文字" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="disabled" label="禁用" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="outline" label="描边（root-class）" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="round" label="大圆角（root-style）" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="glass" label="液态玻璃" /></mio-space-item>
+					</mio-space>
+				</view>
+				<text v-if="glass" class="demo-hint">{{ glassSupported ? '玻璃气泡隐藏箭头。' : '液态玻璃需要 iOS 26 及以上，当前使用普通气泡。' }}</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="表单帮助">
+				<view class="tip-form">
+					<text class="mio-t-base mio-c-emphasis">昵称</text>
+					<mio-tooltip position="fixed" :offset="0" :visible="help" content="昵称将显示在你的评论旁" :duration="0" @update:visible="requestHelp">
+						<template #anchor><mio-button icon="help" type="text" aria-label="昵称说明" round /></template>
+					</mio-tooltip>
+				</view>
+				<mio-input v-model="nickname" placeholder="输入昵称" clearable />
+				<text class="demo-hint">{{ rejected ? '本次打开请求已被页面拒绝。' : '点问号显示说明，滚动页面就收起。提示显示时也能直接点输入框。' }}</text>
+				<view class="demo-mt-md">
+					<mio-checkbox v-model:checked="reject" label="拒绝打开请求" />
+				</view>
+				<view class="demo-mt-lg">
+					<mio-button block type="secondary" text="在抽屉中查看" @click="sheet = true" />
+				</view>
+			</mio-card>
+		</view>
+		<mio-sheet v-model:visible="sheet" title="滚动中的提示" :height="0.5">
+			<view v-for="episode in 12" :key="episode" class="tip-episode mio-overflow-visible">
+				<text class="mio-t-base mio-c-emphasis">第 {{ episode }} 集</text>
+				<mio-tooltip placement="left" :content="'第 ' + episode + ' 集仅限会员观看'" :duration="0">
+					<template #anchor><mio-button icon="lock" type="text" round aria-label="查看观看条件" /></template>
+				</mio-tooltip>
+			</view>
+		</mio-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+	import { onHide, onPageScroll, onReady, onResize } from '@dcloudio/uni-app'
+	import type { TooltipLayoutEvent, TooltipPlacement } from '@/components/mio-tooltip/types'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { resolveColors } from '@/utils/mio/components/color'
+	import { supportsGlass } from '@/utils/mio/components/glass'
+	import { readElementRect, type ElementBox } from '@/utils/mio/components/measure'
+	import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
+	import { MIO_RADIUS } from '@/utils/mio/tokens'
+	import DemoHeader from './demo-header.uvue'
+	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
+	import { trackDemoMouse } from './demo-platform'
+
+	const clicks = ref(0)
+	const preview = ref(true)
+	const shown = ref(false)
+	const glassSupported = supportsGlass()
+	const glass = ref(false)
+	const fixed = ref(false)
+	const animated = ref(true)
+	const longText = ref(false)
+	const disabled = ref(false)
+	const outline = ref(false)
+	const round = ref(false)
+	const arrow = ref(true)
+	const roundStyle = { borderRadius: MIO_RADIUS + 'px' }
+	const colors = [{ label: '默认', value: '' }, { label: '主题', value: 'primary' },
+		{ label: '成功', value: 'success' }, { label: '紫色', value: 'purple' }]
+	const color = ref('')
+	const sides = [{ label: '上', value: 'top' }, { label: '下', value: 'bottom' },
+		{ label: '左', value: 'left' }, { label: '右', value: 'right' }]
+	const side = ref('top')
+	const placement = computed(() => side.value as TooltipPlacement)
+	const actualSide = ref('')
+
+	// 用完成边界避让后的方向更新预览。
+	function updateSide(event: TooltipLayoutEvent) {
+		actualSide.value = sides.find(item => item.value === event.placement)?.label ?? ''
+	}
+
+	const sheet = ref(false)
+	const nickname = ref('')
+	const help = ref(false)
+	const reject = ref(false)
+	const rejected = ref(false)
+	// 受控模式下允许关闭，按页面设置决定是否接受打开请求。
+	function requestHelp(next: boolean) {
+		rejected.value = next && reject.value
+		if (!rejected.value) help.value = next
+	}
+	watch(reject, () => { rejected.value = false })
+
+	const travel = ref<UniElement | null>(null)
+	const pinned = ref(true)
+	const active = ref<number | null>(null)
+	const bounds = ref({ width: 0, height: 0 })
+	const initial = [{ name: 'A', color: 'primary', x: 0.22, y: 0.30 }, { name: 'B', color: 'purple', x: 0.78, y: 0.68 }]
+	const theme = useMioTheme()
+	const swatches = computed(() => initial.map(item => resolveColors(item.color, theme.isDark)!))
+	const values = ref(initial.slice())
+	const points = computed(() => bounds.value.width === 0 ? [] : values.value.map(point => ({
+		name: point.name, color: point.color,
+		position: { x: point.x * bounds.value.width, y: point.y * bounds.value.height },
+		label: Math.round(point.x * 100) + ', ' + Math.round(point.y * 100)
+	})))
+	const boxes = ref<(ElementBox | null)[]>([null, null])
+	const overlap = computed(() => {
+		const [a, b] = boxes.value
+		return pinned.value && a != null && b != null && a.left < b.left + b.width && b.left < a.left + a.width
+			&& a.top < b.top + b.height && b.top < a.top + a.height
+	})
+	// 对比两个 Tooltip 公开返回的气泡边界。
+	function recordLayout(index: number, event: TooltipLayoutEvent) {
+		boxes.value[index] = event.rect
+	}
+
+	let version = 0
+	// 行程由预览区内部的两个极限圆心决定，缩放时保持相对坐标。
+	async function measure() {
+		const id = ++version
+		await nextTick()
+		if (id !== version) return
+		const box = await readElementRect(travel.value)
+		if (id !== version || box == null || !Number.isFinite(box.width) || !Number.isFinite(box.height)) return
+		if (box.width > 0 && box.height > 0) bounds.value = { width: box.width, height: box.height }
+	}
+	onReady(measure)
+	// 微信小程序需要页面声明此钩子，子组件才能收到页面滚动事件。
+	onPageScroll(() => {})
+	onResize(measure)
+	let finger: number | null = null
+	let lastTouch = 0
+	let start = { x: 0, y: 0 }
+	let stopMouse: (() => void) | null = null
+
+	// 记录按下位置和原点的距离，防止按住圆点边缘时跳动。
+	function begin(index: number, x: number, y: number) {
+		const point = points.value[index]
+		start = { x: x - point.position.x, y: y - point.position.y }
+		active.value = index
+	}
+	// 把画布内的像素位置换算成归一化坐标。
+	function move(x: number, y: number) {
+		const index = active.value
+		const { width, height } = bounds.value
+		if (index == null || !width || !height) return
+		values.value[index] = {
+			...values.value[index],
+			x: Math.max(0, Math.min(1, (x - start.x) / width)),
+			y: Math.max(0, Math.min(1, (y - start.y) / height))
+		}
+	}
+	// 结束跟随并移除跨区域的鼠标监听。
+	function finish() {
+		stopMouse?.()
+		stopMouse = null
+		finger = null
+		active.value = null
+	}
+	// 还原两个圆点的起始位置。
+	function resetPoints() {
+		finish()
+		values.value = initial.slice()
+		measure()
+	}
+	// 每次只跟踪一个手指。
+	function touchStart(event: UniTouchEvent, index: number) {
+		const point = event.changedTouches[0]
+		if (!point || active.value != null) return
+		finger = point.identifier
+		begin(index, point.clientX, point.clientY)
+	}
+	// 忽略其他手指的位移。
+	function touchMove(event: UniTouchEvent) {
+		if (finger == null) return
+		const point = findTouch(event.changedTouches, finger)
+		if (point) move(point.clientX, point.clientY)
+	}
+	// 成功落位时补上最后一帧，取消时保留最后可见位置。
+	function touchEnd(event: UniTouchEvent, cancel: boolean) {
+		if (finger == null || !touchHasEnded(event, finger)) return
+		if (!cancel) touchMove(event)
+		lastTouch = Date.now()
+		finish()
+	}
+	// 避免移动浏览器的合成鼠标事件再次触发拖动。
+	function mouseDown(event: MouseEvent, index: number) {
+		if (event.button !== 0 || active.value != null || Date.now() - lastTouch < 700) return
+		event.preventDefault()
+		begin(index, event.clientX, event.clientY)
+		stopMouse = trackDemoMouse(e => move(e.clientX, e.clientY), e => {
+			move(e.clientX, e.clientY)
+			finish()
+		}, finish)
+	}
+	onHide(finish)
+	onBeforeUnmount(() => {
+		version++
+		finish()
+	})
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
+
+	.tip-field {
+		position: relative;
+		height: 228px;
+		background-color: var(--mio-page-bg);
+		border-radius: var(--mio-radius-md);
+	}
+	.tip-axis-x, .tip-axis-y { position: absolute; background-color: var(--mio-border-color); }
+	.tip-axis-x { left: 0; right: 0; top: 50%; height: 1px; }
+	.tip-axis-y { top: 0; bottom: 0; left: 50%; width: 1px; }
+	.tip-travel {
+		position: absolute;
+		top: 60px;
+		bottom: 60px;
+		left: var(--mio-gap-3xl);
+		right: var(--mio-gap-3xl);
+	}
+	.tip-target {
+		position: absolute;
+		margin-left: -22px;
+		margin-top: -22px;
+	}
+	.tip-hit { width: 44px; height: 44px; align-items: center; justify-content: center; }
+	.tip-dot {
+		width: 28px;
+		height: 28px;
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--mio-radius-full);
+		box-shadow: var(--mio-shadow-float);
+	}
+	.tip-actions, .tip-form, .tip-episode {
+		flex-direction: row;
+		align-items: center;
+	}
+	/* 让整行与下方的说明文字在同一父级排序。 */
+	.tip-actions { position: relative; z-index: 1; padding-top: 44px; justify-content: space-around; }
+	.tip-slot { flex-direction: row; align-items: center; }
+	.tip-slot-icon { color: var(--mio-warning); margin-right: var(--mio-gap-xs); }
+	.tip-slot-text { color: var(--mio-emphasis-bg); }
+	.tip-preview {
+		position: relative;
+		height: 192px;
+		border-radius: var(--mio-radius);
+		background-color: var(--mio-page-bg);
+		justify-content: center;
+		align-items: center;
+	}
+	.tip-outline { border: 2px solid var(--mio-warning); }
+	.tip-episode { justify-content: space-between; padding: var(--mio-gap-sm) var(--mio-gap-lg); }
+</style>

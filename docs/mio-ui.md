@@ -1,6 +1,6 @@
 # Mio UI 接入与迁移
 
-本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 41 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
+本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 42 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
 ## 在本仓库开发
 
@@ -16,6 +16,12 @@
 | 原生插件 | `uni_modules/mio-native-*/` | 标准版的 `uni_modules/mio-native-*/` |
 
 例如，本仓库从 `@/components/mio-sheet/types` 导入 `MioSheetExpose`，从 `@/utils/mio/theme` 导入 `useMioTheme`。全局样式引用 `@/styles/mio/tokens.scss` 和 `@/styles/mio/typography.scss`。构建后，外部工程使用下节的模块路径。
+
+### 文字提示
+
+[Tooltip](./mio-tooltip.md) 在 Lite 和标准版均可使用。将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
+
+气泡默认随锚点原位移动，拖动时可像[文字提示 Demo](../pages/component/tooltip.uvue) 一样传入 `movement` 实时避让。祖先裁切时可用 `mio-overflow-visible`，跨层遮挡时可用 `position="fixed"`。固定定位默认在页面滚动时收起，详见[跟随与裁切](./mio-tooltip.md#跟随与裁切)。
 
 ### 按钮菜单（仓库开发版）
 

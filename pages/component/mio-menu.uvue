@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="菜单 Menu" badge="操作"
+		<demo-header title="菜单 Menu" badge="菜单"
 			desc="按住菜单项滑动，切换到其他可选项时轻震一下，松手确认。" />
 
 		<view class="demo-section menu-demo-panel">

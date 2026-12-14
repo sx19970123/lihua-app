@@ -244,6 +244,8 @@ tool 显隐规则：clear 在 disabled/readonly 下隐藏；eye 在 disabled 下
 
 ### 补记 12：app-dialog 退役，弹窗采纳 uni.showModal（用户真机对比拍板）
 
+> 2026-12-14 更新：简单提示可继续使用 `uni.showModal`。需要插槽、异步交互或自定义布局时，使用 `mio-modal` 或 `Modal.show()`，接入方式见 [Mio UI 接入与迁移](./mio-ui.md#从-app-迁移)。以下保留当时的决策过程。
+
 尖峰页并排对比（app-dialog 聚合 vs uni.showModal）后用户拍板：**showModal 样式够好+官方维护+全端一个 API+暗色系统级自动 → 采纳原生，app-dialog 退役**。
 
 - **删**：components/app-dialog（page-container/dialogPage 双实现聚合）、pages/dialog/dialog.uvue、pages.json 注册、index 两张测试卡、Login 协议弹窗组件引用与 protocolDialogVisible 状态

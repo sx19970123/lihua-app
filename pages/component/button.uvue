@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="按钮 Button" desc="预设类型、六种变体、自动衍生语义色、加载态与原生液态玻璃" badge="操作" />
+		<demo-header title="按钮 Button" desc="预设类型、六种变体、自动衍生语义色、加载态与原生液态玻璃" badge="基础" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">

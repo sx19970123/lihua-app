@@ -1,0 +1,221 @@
+<template>
+	<view class="mio-tooltip mio-overflow-visible" :class="{ 'mio-tooltip-block': anchorBlock }" :style="hostStyle">
+		<view ref="anchor" class="mio-tooltip-anchor mio-overflow-visible" :class="{ 'mio-tooltip-block': anchorBlock }" @click="click" @touchstart="touchStart" @touchmove="touchMove"
+			@touchend="touchEnd" @touchcancel="touchCancel" @mousedown="mouseDown"
+			@mouseenter="mouseEnter" @mouseleave="mouseLeave" @focusin="focusIn" @focusout="focusOut">
+			<slot name="anchor" />
+		</view>
+		<view v-if="rendered" class="mio-tooltip-position mio-overflow-visible"
+			:class="{ 'mio-tooltip-fixed': props.position === 'fixed' }" :style="layerStyle">
+			<view ref="frame" class="mio-tooltip-frame mio-overflow-visible" :style="[position, motion]">
+				<view v-if="tipStyle != null" class="mio-tooltip-tip" :class="'mio-tooltip-tip-' + plan?.placement" :style="tipStyle" />
+				<!-- @mio:omit :active :tint-color -->
+				<tooltip-surface :active="surface.enabled" :tint-color="surface.tintColor" :root-class="rootClass" :surface-style="surfaceStyle">
+					<slot>
+						<text class="mio-t-sm mio-tooltip-text" :style="{ color: foreground }">{{ content }}</text>
+					</slot>
+				</tooltip-surface>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第二级：各端共用提示交互与定位，标准版可切换非交互玻璃表面。
+	import { computed, getCurrentInstance, onBeforeUnmount, onUpdated, ref, watch } from 'vue'
+	// #ifndef WEB
+	import { onPageScroll } from '@dcloudio/uni-app'
+	// #endif
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { useFormFactor } from '@/utils/mio/form-factor'
+	import { darkPalette, lightPalette, resolveColors } from '@/utils/mio/components/color'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { nextOverlayLayer } from '@/utils/mio/components/overlay-layer'
+	// @mio:standard
+	import { resolveGlassOptions, resolveGlassForeground } from '@/utils/mio/components/glass'
+	// @mio:end
+	import TooltipSurface from './parts/tooltip-surface.uvue'
+	import { useTooltipTrigger } from './core/trigger'
+	import { arrowStyle, useTooltipPosition } from './core/position'
+	import type { TooltipProps, TooltipEmit, TooltipExpose, TooltipLayoutEvent } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<TooltipProps>(), {
+		visible: undefined, trigger: 'click', duration: 2000, placement: 'top',
+		position: 'absolute', closeOnScroll: undefined, arrow: true, animated: true
+	})
+	const emit = defineEmits<TooltipEmit>()
+	const slots = defineSlots<{
+		anchor(): unknown
+		default?(): unknown
+	}>()
+	const theme = useMioTheme()
+	const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
+	const colors = computed(() => props.color ? resolveColors(props.color, theme.isDark) : null)
+	const background = computed(() => colors.value?.base ?? palette.value.emphasisColor)
+	// @mio:standard
+	const surface = computed(() => resolveGlassOptions(props.glass))
+	// @mio:end
+	// @mio:lite const surface = computed(() => ({ enabled: false }))
+	const arrow = computed(() => props.arrow && !surface.value.enabled)
+	const foreground = computed(() => {
+		// @mio:standard
+		if (surface.value.enabled) return surface.value.tintColor
+			? resolveGlassForeground(surface.value.tintColor, theme.isDark) : palette.value.emphasisColor
+		// @mio:end
+		return colors.value?.base ? colors.value.solidText ?? palette.value.emphasisBg : palette.value.emphasisBg
+	})
+	const customStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const surfaceStyle = computed(() => surface.value.enabled ? customStyle.value :
+		{ backgroundColor: background.value, ...customStyle.value })
+
+	const pageActive = ref(true)
+	const shown = ref(false)
+	const { wanted, click, touchStart, touchMove, touchEnd, touchCancel, mouseDown, mouseEnter, mouseLeave, focusIn, focusOut, reset } =
+		useTooltipTrigger(props, visible => emit('update:visible', visible), shown)
+	const custom = ref(slots.default != null)
+	const open = computed(() => pageActive.value && wanted.value && (custom.value || !!props.content?.trim()))
+	const instance = getCurrentInstance()
+	// 在实际打开时读取所属页，组件初始化时页面引用可能还未就绪。
+	const getPage = () => (instance?.proxy as { $page?: UniPage } | null)?.$page ?? null
+	const { anchor, frame, plan, position, refresh, resize, scroll } = useTooltipPosition(props, open, arrow, getPage, () => {
+		if (props.visible === undefined) reset()
+		emit('update:visible', false)
+	})
+	// #ifndef WEB
+	onPageScroll(scroll)
+	// #endif
+	const tipStyle = computed(() => arrowStyle(plan.value, background.value))
+	const formFactor = useFormFactor()
+	watch(formFactor.events, refresh, { flush: 'post' })
+	watch([customStyle, () => props.rootClass, () => surface.value.enabled], resize, { flush: 'post' })
+	onUpdated(() => {
+		custom.value = slots.default != null
+		// #ifdef MP-WEIXIN
+		if (custom.value) resize()
+		// #endif
+	})
+	watch(() => props.content, resize, { flush: 'post' })
+	defineExpose<TooltipExpose>({ refresh })
+
+	// #ifdef WEB
+	// 将说明关联到锚点中的原有可聚焦控件，保留调用方的其他描述。
+	const descriptionId = 'mio-tooltip-' + instance?.uid
+	watch([shown, anchor, frame], ([active, host, panel], _, cleanup) => {
+		if (!active || !(host instanceof Element) || !(panel instanceof Element)) return
+		panel.id = descriptionId
+		panel.setAttribute('role', 'tooltip')
+		const target = host.querySelector('button, a[href], input, textarea, select, [tabindex]') ?? host
+		const ids = target.getAttribute('aria-describedby')?.trim()
+		target.setAttribute('aria-describedby', ids ? ids + ' ' + descriptionId : descriptionId)
+		cleanup(() => {
+			const remaining = target.getAttribute('aria-describedby')?.split(/\s+/).filter(id => id !== descriptionId).join(' ')
+			if (remaining) target.setAttribute('aria-describedby', remaining)
+			else target.removeAttribute('aria-describedby')
+		})
+	}, { flush: 'post' })
+	// #endif
+
+	const fade = 120
+	const layer = ref(0)
+	const leaving = ref(false)
+	const rendered = computed(() => open.value || leaving.value)
+	// iOS 原生视图按同父节点排序。原位显示期间让整棵提示子树高于相邻控件。
+	const hostStyle = computed(() => props.position !== 'fixed' && (shown.value || leaving.value) ? { zIndex: layer.value } : {})
+	const layerStyle = computed(() => ({ width: position.value.maxWidth, zIndex: layer.value }))
+	// iOS 蒸汽端会跳过零高度定位层的透明度过渡。让有实际尺寸的气泡和箭头一起淡入淡出。
+	const motion = computed(() => ({
+		opacity: shown.value ? 1 : 0,
+		transitionDuration: (props.animated ? fade : 0) + 'ms'
+	}))
+	let exit: ReturnType<typeof setTimeout> | null = null
+	let previous: TooltipLayoutEvent | null = null
+
+	/** 取消旧的退场任务，避免快速重开后卸掉新气泡。 */
+	function stopExit() {
+		if (exit != null) clearTimeout(exit)
+		exit = null
+		leaving.value = false
+	}
+
+	/** 完成退场，只有实际出现过的气泡才通知隐藏。 */
+	function finishExit() {
+		stopExit()
+		emit('hide')
+	}
+
+	watch(open, active => {
+		if (active) {
+			stopExit()
+			layer.value = nextOverlayLayer()
+		}
+	}, { immediate: true, flush: 'sync' })
+	watch([open, plan], ([active, layout]) => {
+		if (!active || !layout) {
+			previous = null
+			if (!shown.value) return
+			shown.value = false
+			// 失去锚点的点击提示在滚回后不再重开。受控提示保留父级意图。
+			if (active && props.visible === undefined) reset()
+			if (props.animated && !active && pageActive.value && !props.disabled) {
+				leaving.value = true
+				exit = setTimeout(finishExit, fade)
+			} else finishExit()
+			return
+		}
+		if (!shown.value) {
+			shown.value = true
+			emit('show')
+		}
+		const { rect, placement } = layout
+		const last = previous?.rect
+		if (last && previous?.placement === placement && last.left === rect.left && last.top === rect.top
+			&& last.width === rect.width && last.height === rect.height) return
+		previous = { placement, rect: { ...rect } }
+		emit('layout', previous)
+	}, { flush: 'pre' })
+	onPageHide(() => {
+		pageActive.value = false
+		reset()
+		if (leaving.value) finishExit()
+	})
+	onPageShow(() => { pageActive.value = true })
+	onBeforeUnmount(stopExit)
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
+	.mio-tooltip { position: relative; }
+	.mio-tooltip-block { width: 100%; }
+	.mio-tooltip-anchor { align-self: flex-start; }
+	/* 用独立宽度约束换行，短锚点不会把内容挤成窄列。 */
+	.mio-tooltip-position {
+		position: absolute;
+		left: 0;
+		top: 0;
+		height: 0;
+		pointer-events: none;
+	}
+	.mio-tooltip-fixed { position: fixed; }
+	.mio-tooltip-frame {
+		position: relative;
+		align-self: flex-start;
+		flex-shrink: 0;
+		min-width: 28px;
+		pointer-events: none;
+		transition-property: opacity;
+		transition-timing-function: ease-out;
+	}
+	.mio-tooltip-tip {
+		position: absolute;
+		transform: rotate(45deg);
+		pointer-events: none;
+	}
+	/* 只圆化旋转后朝向锚点的角，保留与气泡相接的两条直边。 */
+	.mio-tooltip-tip-top { border-bottom-right-radius: 1.5px; }
+	.mio-tooltip-tip-bottom { border-top-left-radius: 1.5px; }
+	.mio-tooltip-tip-left { border-top-right-radius: 1.5px; }
+	.mio-tooltip-tip-right { border-bottom-left-radius: 1.5px; }
+	.mio-tooltip-text { pointer-events: none; }
+</style>

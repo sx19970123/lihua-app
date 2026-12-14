@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="树形控件 Tree" desc="全量常驻渲染、宽松关键词检索高亮、单选与行内加载态" badge="数据展示" />
+		<demo-header title="树形控件 Tree" desc="全量常驻渲染、宽松关键词检索高亮、单选与行内加载态" badge="展示" />
 
 		<view class="demo-section">
 			<mio-card title="属性配置">

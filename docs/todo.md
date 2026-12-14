@@ -4,17 +4,41 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 组件部分以 sard-uniapp@1.30.6 官方索引的 110 个组件为基准，2026-12-02 盘点。做完一项就勾选并提交；要提前的直接挪位置，要新增的直接加一行。新建组件的规范见 `skills/create-component.md`，落笔前先读 sard 源码的 `components/<名>/`（`npm pack sard-uniapp` 解包）。
 
-已有对应、不在此清单的 29 个：自建的 Card、List、Checkbox、Input、Segmented、Badge、Tag、Space、Loading、Overlay、Popup / Popout、FloatingPanel、SwipeAction、Tree、PasswordInput、ResizeSensor 和验证码三件（Puzzle / Rotate / SlideVerify）；走官方的 Button、Icon、Image、Style、StatusBar、Tabbar / TabbarPit、ActionSheet、Toast。
+## 当前进度（2026-12-14）
 
-## 表单组件清单（17 项）
+- [Tooltip 文字提示](./mio-tooltip.md) 已实现，下一项是 Slider。先完成 7 个基础组件，再从 Select 开始做组合组件。
+- 表单组件共 17 项，已完成 5 项，剩余 12 项。Tooltip 和 3 个展示组件不计入表单进度。
+- Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
+- 当前发布清单包含 42 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
 
-表单组件的完成状态以本节为准，每完成一个就勾选对应条目。
+## 第一阶段：基础组件
+
+### 提示类（1 项）
+
+- [x] [Tooltip 文字提示](./mio-tooltip.md) — `mio-tooltip` 支持点击、长按、悬停和手动控制，提供四向避让和标准版非交互玻璃。默认原位跟随，跨层可选 `fixed`，通过 `close-on-scroll` 控制滚动时是否收起。
+- [ ] [Tooltip Demo 真机验收](../pages/component/tooltip.uvue) — 对照 iOS 玻璃和普通气泡，检查快速滚动、连续拖动、抽屉滚动、触摸穿透、气泡裁切、跨行遮挡及外壳样式恢复。
+
+### 数值类（表单 3 项）
+
+- [ ] Slider 滑块 — 拟名 `mio-slider`，sard `slider`。数值提示只通过 `mio-tooltip` 的公开 API 实现。
+- [ ] Stepper 步进器 — 拟名 `mio-stepper`，sard `stepper`
+- [ ] Rate 评分 — 拟名 `mio-rate`，sard `rate`
+
+### 展示类（3 项）
+
+- [ ] 头像 — 拟名 `mio-avatar`，sard `avatar`、`avatar-group`
+- [ ] 空状态 — 拟名 `mio-empty`，sard `empty`
+- [ ] 进度条 — 拟名 `mio-progress`，sard `progress-bar`（条形）、`progress-circle`（环形）
+
+## 第二阶段：组合组件
+
+先做 Select，交互形式待定。其余表单组件按下方清单跟进。
 
 ### 选择类（4）
 
 - [x] Radio
 - [x] Switch — `mio-switch` 已接入普通开关和 iOS 26+ 的 `UISwitch`。原生开关用 `use-native` 开启，两种模式都支持 `thumb-color`。已移除旧的 `glass` 属性。
-- [ ] Select
+- [ ] Select — `mio-select`，参考 sard 的 `select`、`select-option`、`select-option-group`。
 - [ ] Cascader
 
 ### 日期类（4）
@@ -24,19 +48,13 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] Calendar — `mio-calendar` 支持公历单选、多选、范围、备忘标记和内容插槽。
 - [ ] DateStrip
 
-### 数值类（3）
-
-- [ ] Slider
-- [ ] Stepper
-- [ ] Rate
-
 ### 容器与载体（3）
 
-- [ ] Form
+- [ ] Form 表单 — 拟名 `mio-form`、`mio-form-item`，sard `form`、`form-item`（含校验）。`components/mio-sheet/form/` 单独维护 Sheet 的形态预设。
 - [ ] PopoutInput
-- [ ] Upload
+- [ ] Upload 上传 — 拟名 `mio-upload`，sard `upload`、`upload-preview`
 
-### 其它（3）
+## 其他表单组件（3 项）
 
 - [ ] ColorPicker
 - [ ] Signature
@@ -56,18 +74,15 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ### 真机对照
 
-- [ ] [滚轮 Demo](../pages/component/wheel-picker.uvue) — 切换普通和系统滚轮，验证单列选中值、禁用项回位、三级联动路径与异步加载中的切换。
-- [ ] [开关 Demo](../pages/component/switch.uvue) — 对照普通与系统开关的切换、滑钮改色与恢复、只读和禁用。异步确认失败应恢复原值，成功时只触发一次 `change`。
-- [ ] [分段器 Demo](../pages/component/segmented.uvue) — 切换普通与系统模式，核对选中值和禁用项。纯图标应保持系统模式，图文同段或纵向时回退，用户换选一次只触发一次 `change`。
-- [ ] [按钮菜单 Demo](../pages/component/button-menu.uvue) — 对照系统与自绘的触发方式，检查原生玻璃过渡、连续勾选、三级异步子菜单、关闭后迟到的数据与禁用状态。
-- [ ] [长按菜单 Demo](../pages/component/context-menu.uvue) — 重新编译基座后对照两种模式，检查预览轻点、按住滑选、快速滚动、异步加载期间返回、连续切换不同卡片和子菜单。
+- [x] [滚轮 Demo](../pages/component/wheel-picker.uvue) — 切换普通和系统滚轮，验证单列选中值、禁用项回位、三级联动路径与异步加载中的切换。
+- [x] [开关 Demo](../pages/component/switch.uvue) — 对照普通与系统开关的切换、滑钮改色与恢复、只读和禁用。异步确认失败应恢复原值，成功时只触发一次 `change`。
+- [x] [分段器 Demo](../pages/component/segmented.uvue) — 切换普通与系统模式，核对选中值和禁用项。纯图标应保持系统模式，图文同段或纵向时回退，用户换选一次只触发一次 `change`。
+- [x] [按钮菜单 Demo](../pages/component/button-menu.uvue) — 对照系统与自绘的触发方式，检查原生玻璃过渡、连续勾选、三级异步子菜单、关闭后迟到的数据与禁用状态。
+- [x] [长按菜单 Demo](../pages/component/context-menu.uvue) — 重新编译基座后对照两种模式，检查预览轻点、按住滑选、快速滚动、异步加载期间返回、连续切换不同卡片和子菜单。
 
 ## 组件：手搓（官方没有现成的）
 
 - [x] 分割线 — `mio-divider`
-- [ ] 头像 — 拟名 `mio-avatar`，sard `avatar`、`avatar-group`
-- [ ] 空状态 — 拟名 `mio-empty`，sard `empty`
-- [ ] 进度条 — 拟名 `mio-progress`，sard `progress-bar`（条形）、`progress-circle`（环形）
 - [ ] 时间轴 — 拟名 `mio-timeline`，sard `timeline`、`timeline-item`
 - [x] [基础弹出层](../pages/component/popover.uvue) — `mio-popover` 支持点击触发、自动定位、透明遮罩和长内容滚动，iOS 26+ 可启用带按压回弹的液态玻璃。
 - [x] [菜单](../pages/component/mio-menu.uvue) — `mio-menu` 支持横竖分组、滑选、跨项轻震、多级子菜单与异步加载，弹出层超高时优先滚动。
@@ -82,31 +97,28 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] 骨架屏 — 拟名 `mio-skeleton`，sard `skeleton`、`skeleton-avatar`、`skeleton-block`、`skeleton-paragraph`、`skeleton-title`
 - [ ] 浮动气泡 — 拟名 `mio-floating-bubble`，sard `floating-bubble`
 - [ ] 水印 — 拟名 `mio-watermark`，sard `watermark`
-- [ ] 图片剪裁 — 拟名 `mio-crop-image`，sard `crop-image`、`crop-image-agent`
+- [x] [图片裁剪](../pages/component/image-cropper.uvue) — `mio-image-cropper`，支持通用裁剪和头像裁剪。
 
 ## 组件：自建，替换官方现成的
 
 官方有内置或 uni-ui x 版本，但样式不满意，按 sard 形态自己实现。
 
-- [x] switch 开关 — `mio-switch`，进度见上方表单清单
+- [x] switch 开关 — `mio-switch`，进度见上方选择类清单
 - [x] radio 单选 — `mio-radio`、`mio-radio-group`，sard `radio`、`radio-group`，替换内置 `<radio>`，形态对齐 `mio-checkbox`
-- [ ] picker 选择器 — 拟名 `mio-picker`，sard `picker`、`picker-item`，替换内置 `<picker>`
+- [ ] picker 弹出选择器 — 已有单列和多列滚轮，弹出组合待做。拟名 `mio-picker`，sard `picker`、`picker-item`，替换内置 `<picker>`
 - [x] 基础轮播翻页 — `mio-swiper` 使用内置轮播与三个可复用页位，日历翻月与翻年共用翻页逻辑。
-- [ ] 下拉刷新 — 拟名 `mio-pull-down-refresh`，sard `pull-down-refresh`
-- [ ] 加载更多 — 拟名 `mio-load-more`，sard `load-more`
-- [ ] tabs 标签页 — 拟名 `mio-tabs`，sard `tabs`、`tab`
-- [ ] rate 评分 — 拟名 `mio-rate`，sard `rate`
-- [ ] upload 上传 — 拟名 `mio-upload`，sard `upload`、`upload-preview`
-- [ ] form 表单 — 拟名 `mio-form`、`mio-form-item`，sard `form`、`form-item`（含校验）。`components/mio-sheet/form/` 单独维护 Sheet 的形态预设。
+- [x] [下拉刷新](../pages/component/refresh-scroll-local.uvue) — `mio-refresh-scroll`，支持全屏、局部和 Sheet 内刷新。
+- [x] [加载更多](../pages/component/load-more.uvue) — `mio-load-more`。
+- [x] [标签页](../pages/component/tabs.uvue) — `mio-tabs`。
 - [x] 基础公历与日期时间组合 — 见上方日期清单和 [Mio UI 接入说明](./mio-ui.md#公历与时间)。
 - [ ] 农历标记与输入框、弹出选择等组合形式。
-- [ ] select 列表选择 — 拟名 `mio-select`，sard `select`、`select-option`、`select-option-group`
-- [ ] dialog 对话框 — 拟名 `mio-dialog`，sard `dialog`、`dialog-agent`。推翻此前「弹窗用 `uni.showModal`、不封装」的决定，落地时同步改 `skills/create-component.md` 和 `docs/uniappx-learning.md` 补记 12
+- [x] [对话框](../pages/component/modal.uvue) — 自定义弹窗使用 `mio-modal` 或 `Modal.show()`，简单提示可用 `uni.showModal`。
 
 ## 公共组件的样式入口
 
 有可见外壳的公共组件默认提供 `root-class` 和 `root-style`，并说明各模式下作用的节点。纯逻辑、纯文本和私有组件按需提供。局部内容通过插槽和专用属性定制，外部间距由布局容器管理。
 
+- [x] `mio-tooltip` 的两个属性作用于普通气泡外壳或原生玻璃外壳。锚点、箭头和定位层独立。Demo 可切换描边与大圆角。
 - [x] `mio-popover` 的根样式作用于普通或玻璃面板外壳，预览副本由业务插槽渲染。`mio-popover-trigger` 的根样式作用于保留占位的外层，内部内容单独缩放。
 - [x] `mio-context-menu` 的根样式只作用于自绘菜单面板。原卡片仍由 `mio-popover-trigger` 管理。
 - [x] `mio-menu` 的根样式作用于菜单外壳，行高亮共用列表按压底色。
@@ -122,9 +134,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 - [x] `mio-card` 提供 `root-class` 和 `root-style`，普通模式绑定卡片外壳，液态玻璃模式绑定原生玻璃外壳。
 - [x] `mio-card` 的自定义样式 Demo 已有圆角、描边和液态玻璃开关。真机对照确认：关闭液态玻璃时，自定义描边沿圆角绘制。开启后，描边画成直角。按当前玻璃模式的渲染限制记录。
-- [ ] 单独核对 `mio-card` 玻璃外壳的 `root-class` 圆角效果，关闭自定义描边后切换圆角开关。
+- [x] 单独核对 `mio-card` 玻璃外壳的 `root-class` 圆角效果，关闭自定义描边后切换圆角开关。
 - [x] `mio-divider` 已注册 `root-class`。两个属性都作用于 `.mio-divider` 外层容器，`root-style` 的 `border-color` 也用于内部线段。Demo 可用页面类加高竖线，并通过内联样式切换线色。
-- [ ] 真机验证 `mio-divider` 的竖线高度和各方向、线型的线色切换，取消自定义后应恢复默认高度和线色。
+- [x] 真机验证 `mio-divider` 的竖线高度和各方向、线型的线色切换，取消自定义后应恢复默认高度和线色。
 
 ### 第二批（4 项）
 
@@ -132,67 +144,67 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] `mio-radio-group` 的两个属性作用于 `.mio-radio-group` 组容器。
 - [x] `mio-checkbox` 的两个属性作用于 `.mio-checkbox` 选项容器，包含图标和标签。
 - [x] `mio-checkbox-group` 的两个属性作用于 `.mio-checkbox-group` 组容器。
-- [ ] 单选和复选 Demo 分别展示独立选项和组容器的底色与描边。待真机核对独立选项、组的横排和纵排、取消自定义后的恢复，并确认选择交互正常。
+- [x] 单选和复选 Demo 分别展示独立选项和组容器的底色与描边。真机核对独立选项、组的横排和纵排、取消自定义后的恢复，并确认选择交互正常。
 
 ### 第三批（3 项）
 
 - [x] `mio-button` 的两个属性在普通模式下作用于 `.mio-button`，玻璃模式下作用于原生玻璃外壳。Demo 展示不透明度和上下内距，可切换玻璃模式。
 - [x] `mio-input` 的两个属性在普通模式下作用于 `.mio-input-card`，玻璃模式下作用于原生玻璃外壳。密码强度条在外壳之外。Demo 展示不透明度和宽度，可切换玻璃模式。
 - [x] `mio-code-input` 的两个属性作用于 `.mio-code-input` 外层容器。Demo 展示整组底色和上下内距，可切换格子样式与位数。
-- [ ] 真机核对三个 Demo 的样式切换和默认样式恢复，覆盖按钮、输入框的普通外壳与玻璃外壳，并验证点击、输入与聚焦。
+- [x] 真机核对三个 Demo 的样式切换和默认样式恢复，覆盖按钮、输入框的普通外壳与玻璃外壳，并验证点击、输入与聚焦。
 
 ### 第四批（2 项）
 
 - [x] `mio-wheel-picker` 的两个属性作用于单列滚轮宿主。普通模式和回退时绑定 `.mio-wheel-builtin`，iOS 系统滚轮绑定 `.mio-wheel-native`。
 - [x] `mio-wheel-picker-view` 的两个属性作用于包住全部列的 `.mio-wheel-picker-view`，包括加载和错误状态。
-- [ ] 滚轮 Demo 分别展示单列和整组的不透明度与宽度切换。待核对 iOS 两种模式及其他平台的普通滚轮，验证样式恢复、滚动选中与多列联动。
+- [x] 滚轮 Demo 分别展示单列和整组的不透明度与宽度切换。核对 iOS 两种模式及其他平台的普通滚轮，验证样式恢复、滚动选中与多列联动。
 
 ### 第五批（2 项）
 
 - [x] `mio-list` 的两个属性作用于承载所有行的内容卡片 `.mio-list-content`，组标题位于卡片外。Demo 可切换整张卡片的描边和宽度。
 - [x] `mio-list-item` 的两个属性作用于接收点击和按压的整行 `.mio-list-item`。Demo 可单独切换「个人资料」行的底色和上下内距。
-- [ ] 真机核对列表和单行的样式切换、恢复，以及按压反馈和行间分隔线。
+- [x] 真机核对列表和单行的样式切换、恢复，以及按压反馈和行间分隔线。
 
 ### 第六批（2 项）
 
 - [x] `mio-space` 的两个属性作用于整组外壳 `.mio-space`，内部布局层负责排列和间距补偿。Demo 可切换整组描边和宽度。
 - [x] `mio-space-item` 的两个属性作用于承载插槽内容的 `.mio-space-item`。Demo 可单独切换第一项的描边和内距。项间距由父组的 `gap` 设置。
-- [ ] 真机核对横排、竖排和换行时的间距，验证整组和单项关闭自定义样式后的恢复。
+- [x] 真机核对横排、竖排和换行时的间距，验证整组和单项关闭自定义样式后的恢复。
 
 ### 第七批（2 项）
 
 - [x] `mio-badge` 的两个属性作用于 `.mio-badge` 外层容器，锚定模式下包含目标元素和角标。Demo 可在独立、锚定和自定义插槽模式下切换外壳描边和内距。
 - [x] `mio-icon` 的两个属性作用于渲染字形的 `text` 节点。Demo 可切换字形底色和不透明度。
-- [ ] 真机核对徽标外壳、角标定位和图标样式，关闭开关后应恢复默认外观。
+- [x] 真机核对徽标外壳、角标定位和图标样式，关闭开关后应恢复默认外观。
 
 ### 第八批（2 项）
 
 - [x] `mio-tag` 的两个属性作用于当前标签外壳，普通模式为 `view`，液态玻璃模式为原生 `glass-effect-view`。独立标签 Demo 可切换不透明度、直角和液态玻璃。
 - [x] `mio-tag-group` 的两个属性作用于包住全部选项的 `.mio-tag-group`。单选组 Demo 可切换整组描边和内距。
-- [ ] 真机核对普通与玻璃标签的外观及样式恢复，并验证标签的选择、关闭和标签组换行。
+- [x] 真机核对普通与玻璃标签的外观及样式恢复，并验证标签的选择、关闭和标签组换行。
 
 ### 第九批（2 项）
 
 - [x] `mio-steps` 的两个属性作用于包住横向轨道的可视窗口 `.mio-steps-viewport`。Demo 可调低窗口不透明度和收窄窗口，切换步骤时按窗口宽度定位。
 - [x] `mio-tree` 的两个属性作用于包含筛选框和节点滚动区的 `.mio-tree-panel`。交互树 Demo 可切换面板描边和直角。
-- [ ] 真机核对步骤窗口收窄和恢复后的翻页位置，以及树面板切换样式后的筛选、展开和选择。
+- [x] 真机核对步骤窗口收窄和恢复后的翻页位置，以及树面板切换样式后的筛选、展开和选择。
 
 ### 第十批（2 项）
 
 - [x] `mio-text` 的两个属性作用于换行和跑马灯共用的 `.mio-text` 可视窗口。Demo 可切换窗口底色和宽度；字号、字重和文字颜色由专用属性设置。
 - [x] `dict-tag` 的两个属性透传给 `mio-tag`，作用于可见的标签外壳。原有 `style` 作用于外层 `.dict-tag` 布局容器。Demo 可切换标签不透明度和内距。
-- [ ] 真机验证窗口宽度切换与恢复后的换行和滚动，并核对平面、树形字典标签的外壳样式。
+- [x] 真机验证窗口宽度切换与恢复后的换行和滚动，并核对平面、树形字典标签的外壳样式。
 
 ### 第十一批（2 项）
 
 - [x] `mio-loading` 的两个属性作用于包住原生指示器的 `.mio-loading`。Demo 可切换外壳描边和不透明度，图标尺寸与颜色由专用属性设置。
 - [x] `mio-load-more` 的两个属性作用于所有状态与插槽共用的 `.mio-load-more` 提示行外壳。[加载更多 Demo](../pages/component/load-more.uvue) 可切换整行描边、底色和四种状态。
-- [ ] 真机核对指示器旋转与暂停、提示行加载与重试，以及取消自定义后的外观。
+- [x] 真机核对指示器旋转与暂停、提示行加载与重试，以及取消自定义后的外观。
 
 ### 第十二批（1 项）
 
 - [x] `mio-modal` 的两个属性作用于普通和液态玻璃模式的可见面板，模板与 `Modal.show` 共用。宽度由 `width` 设置在外层。[对话框 Demo](../pages/component/modal.uvue) 可分别切换内距与圆角。
-- [ ] 真机核对模板和静态弹窗在普通、液态玻璃模式下的样式切换与恢复。
+- [x] 真机核对模板和静态弹窗在普通、液态玻璃模式下的样式切换与恢复。
 
 `mio-mask` 不开放 `root-class` / `root-style`。App 的全窗口遮罩由页面内容层和 UTS 绘制的原生条带共同组成，自定义样式只作用于内容层，会造成两处外观不一致。
 
@@ -200,29 +212,29 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 - [x] `mio-refresh-scroll` 的两个属性作用于最外层的 `scroll-view` 滚动窗口，全屏、局部和 Sheet 共用。[局部刷新 Demo](../pages/component/refresh-scroll-local.uvue) 可切换窗口描边和宽度。
 - [x] `mio-resize-transition` 的两个属性作用于测量层内包住插槽的内容容器。描边和内距计入自然高度，外层负责裁切与高度动画。[高度过渡 Demo](../pages/component/resize-transition.uvue) 的「增删行平滑过渡」可分别切换描边和内距。
-- [ ] 真机核对收窄与恢复后的下拉刷新和触底加载，以及切换内容样式、增删行时的测量高度与过渡。
+- [x] 真机核对收窄与恢复后的下拉刷新和触底加载，以及切换内容样式、增删行时的测量高度与过渡。
 
 ### 第十四批（2 项）
 
 - [x] `mio-segmented` 的两个属性作用于普通与系统分段器共用的 `.mio-segmented` 外壳。[分段器 Demo](../pages/component/segmented.uvue) 可分别切换整组左右内距和透明度。
 - [x] `mio-sheet` 的两个属性作用于贴底、露头、卡片和宽屏居中形态共用的 `.mio-sheet-panel`，包含背景、标题和正文。遮罩为独立节点，面板位移、高度和原生圆角由组件维护。[抽屉 Demo](../pages/component/sheet.uvue) 的基础抽屉可切换顶部投影、透明度和液态玻璃。
-- [ ] 真机核对分段器样式切换后的点选和拖动，以及普通和玻璃抽屉的投影、透明度、拖动与关闭。
+- [x] 真机核对分段器样式切换后的点选和拖动，以及普通和玻璃抽屉的投影、透明度、拖动与关闭。
 
 ### 第十五批（2 项）
 
 - [x] `mio-swipe-action` 的两个属性作用于 `.mio-swipe-action` 整行外壳，包含内容、左右操作区和分隔线。操作按钮的配色仍由各项 action 设置。[侧滑操作 Demo](../pages/component/swipe-action.uvue) 可独立切换整行侧边线和底色。
 - [x] `mio-tabs` 的两个属性作用于 `.mio-tabs` 标签栏，包含左右固定插槽和横向滚动窗口。横条、胶囊（含玻璃）和简洁模式共用这个节点。[标签页 Demo](../pages/component/tabs.uvue) 的「轮播联动」可切换标签栏描边和左右内距。
-- [ ] 真机核对侧滑行展开、确认和移除，以及标签栏切换样式后的滚动居中、指示器和轮播联动。
+- [x] 真机核对侧滑行展开、确认和移除，以及标签栏切换样式后的滚动居中、指示器和轮播联动。
 
 ### 第十六批（1 项）
 
 - [x] `mio-image-cropper` 的两个属性作用于全屏编辑器外壳 `.mio-cropper`，包住操作栏、裁剪舞台和底部工具栏。通用裁剪、头像裁剪及各端图片预览共用该节点。窗口决定外壳高度，舞台按实际位置与尺寸计算手势坐标。[图片裁剪 Demo](../pages/component/image-cropper.uvue) 可在打开编辑器前分别切换描边和底部留白。
-- [ ] 真机核对开启及关闭样式时的安全区、拖动裁剪框、缩放、旋转和导出结果。
+- [x] 真机核对开启及关闭样式时的安全区、拖动裁剪框、缩放、旋转和导出结果。
 
 ### 日历、时间与轮播（4 项）
 
 - [x] `mio-calendar`、`mio-time-picker`、`mio-datetime-picker`、`mio-swiper` 的 `root-class` / `root-style` 作用于各自的外层容器。
-- [ ] 真机核对 [日历](../pages/component/calendar.uvue) 的日期插槽、二级面板、同日时段和滚轮回退，以及 [轮播](../pages/component/swiper.uvue) 的连续翻页、反向手势和边界表现。
+- [x] 真机核对 [日历](../pages/component/calendar.uvue) 的日期插槽、二级面板、同日时段和滚轮回退，以及 [轮播](../pages/component/swiper.uvue) 的连续翻页、反向手势和边界表现。
 
 ### 按需开放的组件
 
@@ -230,9 +242,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 组件：未排期
 
-需要时挪到上面两组。
+以下为早期候选记录，已进入表单清单的项目以表单清单为准。
 
-- **官方有现成，暂用官方**：Sticky、Waterfall（内置 `waterflow`，微信小程序不支持）、Slider、Stepper、Cascader 系列、Accordion、Collapse、Ellipsis、ReadMore、ScrollList、NoticeBar、Marquee、Indexes、Navbar、Sidebar、Dnd、Fab
+- **官方有现成，暂用官方**：Sticky、Waterfall（内置 `waterflow`，微信小程序不支持）、Cascader 系列、Accordion、Collapse、Ellipsis、ReadMore、ScrollList、NoticeBar、Marquee、Indexes、Navbar、Sidebar、Dnd、Fab
 - **官方也没有，暂不做（17）**：Grid 宫格、Layout 栅格、Compact、Search、Keyboard、Signature、PopoutInput、CountDown、CountTo、ScrollSpy、Barcode、Qrcode、CoolIcon、BackTop、Dropdown、Notify、ShareSheet
 - **行内与弹出变体（8）**：CheckboxInput、CheckboxPopout、RadioInput、RadioPopout、PickerInput、PickerPopout、SelectInput、SelectPopout，做对应控件时顺带
 
@@ -240,7 +252,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 2026-12-02 对照 Vant 4.10、Ant Design Mobile 5.43、TDesign Mobile 1.17、NutUI 4.3、wot-design-uni 1.14、sard 1.30.6 六个库的组件清单，主流库普遍有、而上面没有的。多数已在「未排期」里，这里按公共库的重要性重排；要做的挪上去。
 
-- **六个库都有**：Textarea 多行输入、Collapse 折叠面板、Grid 宫格、Search 搜索、Navbar 导航栏、NoticeBar 公告栏、ActionSheet 动作面板（现用 `uni.showActionSheet`）、Toast 轻提示（现用 `uni.showToast`）、DatetimePicker 日期时间滚轮选择器、IndexBar 索引栏、Stepper 步进器、Slider 滑块（现用内置）、Sidebar 侧边导航
+- **六个库都有**：Textarea 多行输入、Collapse 折叠面板、Grid 宫格、Search 搜索、Navbar 导航栏、NoticeBar 公告栏、ActionSheet 动作面板（现用 `uni.showActionSheet`）、Toast 轻提示（现用 `uni.showToast`）、IndexBar 索引栏、Stepper 步进器、Slider 滑块（现用内置）、Sidebar 侧边导航
 - **五个库有**：Cascader 级联选择、Image 增强图片（懒加载、加载与失败占位、点击预览）、Notify 消息通知、Row / Col 栅格、DropdownMenu 下拉筛选、BackTop 回到顶部、CountDown 倒计时、NumberKeyboard 数字键盘、Signature 签名
 - **两到四个库有**：CountTo 数字滚动、Ellipsis 多行省略、TreeSelect 复选框多选树、Fab 悬浮按钮、Guide 引导、ShareSheet 分享面板、底部操作栏
 - **现有组件的功能缺口**：

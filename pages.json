@@ -207,6 +207,12 @@
 			}
 		},
 		{
+			"path": "pages/component/tooltip",
+			"style": {
+				"navigationBarTitleText": "mio-tooltip"
+			}
+		},
+		{
 			"path": "pages/component/popover",
 			"style": {
 				"navigationBarTitleText": "mio-popover"

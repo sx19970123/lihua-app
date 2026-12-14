@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="加载更多 LoadMore" desc="切换提示行状态，点击待加载或失败提示可进入加载中。" badge="反馈" />
+		<demo-header title="加载更多 LoadMore" desc="切换提示行状态，点击待加载或失败提示可进入加载中。" badge="列表" />
 		<view class="demo-section">
 			<mio-card title="加载更多提示行">
 				<mio-load-more :status="footerStatus" :root-class="outlineFooter ? 'load-more-demo-outline' : undefined"

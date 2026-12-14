@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="按钮菜单 ButtonMenu" badge="操作" desc="点按钮选集，或用右侧的设置图标调整追番偏好。" />
+		<demo-header title="按钮菜单 ButtonMenu" badge="菜单" desc="点按钮选集，或用右侧的设置图标调整追番偏好。" />
 
 		<view v-if="nativeSupported || glassSupported" class="demo-section button-menu-panel">
 			<view v-if="nativeSupported" class="demo-switch-row">

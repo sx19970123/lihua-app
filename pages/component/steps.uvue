@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="步进容器 Steps" desc="横向受控轨道切换，常驻挂载所有步骤页面并保留内部表单状态" badge="数据展示" />
+		<demo-header title="步进容器 Steps" desc="横向受控轨道切换，常驻挂载所有步骤页面并保留内部表单状态" badge="导航" />
 
 		<view class="demo-section">
 			<mio-card title="步骤进度" :extra="'第 ' + (current + 1) + ' / ' + panes.length + ' 步'">

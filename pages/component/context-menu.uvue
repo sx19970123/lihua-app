@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="长按菜单 ContextMenu" badge="操作" desc="轻点卡片记一集，长按后可连续切换收藏和提醒。点浮起的卡片查看进度。" />
+		<demo-header title="长按菜单 ContextMenu" badge="菜单" desc="轻点卡片记一集，长按后可连续切换收藏和提醒。点浮起的卡片查看进度。" />
 
 		<view class="demo-section context-settings">
 			<view v-if="nativeSupported" class="demo-switch-row">

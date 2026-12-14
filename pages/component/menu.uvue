@@ -1,22 +1,30 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="Lihua UI 组件库" desc="跨端原生质感组件集合，支持暗色模式与液态玻璃"
-			:badge="totalCount + ' 个组件'" />
+		<demo-header title="Mio UI 组件库" desc="按分类浏览，或搜索全部示例"
+			:badge="totalCount + ' 个示例'" />
 
 		<view class="menu-search">
-			<mio-input v-model="keyword" shape="round" clearable placeholder="搜索组件名称或中文用途">
+			<mio-input v-model="keyword" shape="round" clearable placeholder="搜索名称或用途，如弹窗、日期、拼图">
 				<template #prepend>
 					<mio-icon name="search" class="menu-search-icon" />
 				</template>
 			</mio-input>
 		</view>
 
+		<mio-tag-group v-if="keyword.trim() === ''" v-model="category" :options="categories" round />
+
 		<template v-if="filteredGroups.length > 0">
 			<template v-for="group in filteredGroups" :key="group.title">
 				<mio-list :title="group.title + '（' + group.items.length + '）'">
-					<mio-list-item v-for="(item, index) in group.items" :key="item.name + '-' + index"
-						:divider="index > 0" :icon="item.icon" :title="item.name" :value="item.label" arrow hover
-						@click="goDemo(item.url)" />
+					<mio-list-item v-for="(item, index) in group.items" :key="item.url"
+						:divider="index > 0" :icon="item.icon" arrow hover @click="goDemo(item.url)">
+						<template #title>
+							<view>
+								<text class="mio-t-lg mio-c-emphasis">{{ item.label }}</text>
+								<text class="mio-t-sm mio-c-tertiary">{{ item.name }}</text>
+							</view>
+						</template>
+					</mio-list-item>
 				</mio-list>
 			</template>
 		</template>
@@ -25,7 +33,7 @@
 			<mio-card>
 				<view class="menu-empty">
 					<mio-icon name="search" :size="28" class="menu-empty-icon" />
-					<text class="demo-hint">没有匹配「{{ keyword }}」的组件</text>
+					<text class="demo-hint">没有匹配「{{ keyword }}」的示例</text>
 					<view class="demo-mt-md">
 						<mio-button text="清空搜索" size="small" variant="filled" round @click="keyword = ''" />
 					</view>
@@ -36,9 +44,10 @@
 </template>
 
 <script setup lang="ts">
+	import type { TagGroupValue, TagOption } from '@/components/mio-tag-group/types'
 	import DemoHeader from './demo-header.uvue'
 
-	type ComponentEntry = { name: string, label: string, icon: string, url: string }
+	type ComponentEntry = { name: string, label: string, icon: string, url: string, aliases?: string }
 	type ComponentGroup = { title: string, items: ComponentEntry[] }
 
 	const keyword = ref<string>('')
@@ -47,78 +56,97 @@
 		{
 			title: '基础',
 			items: [
+				{ name: 'mio-button', label: '按钮', icon: 'check', url: '/pages/component/button' },
 				{ name: 'mio-icon', label: '图标', icon: 'search', url: '/pages/component/icon' },
-				{ name: 'mio-space', label: '间距布局', icon: 'grid', url: '/pages/component/space' },
+				{ name: 'mio-text', label: '文本', icon: 'list', url: '/pages/component/text', aliases: '文字 跑马灯' },
+				{ name: 'mio-space', label: '间距布局', icon: 'grid', url: '/pages/component/space', aliases: '布局 空白' },
 				{ name: 'mio-divider', label: '分割线', icon: 'list', url: '/pages/component/divider' },
 				{ name: 'mio-card', label: '卡片', icon: 'image', url: '/pages/component/card' },
-				{ name: 'mio-resize-transition', label: '高度过渡', icon: 'chevron-down', url: '/pages/component/resize-transition' },
-				{ name: 'mio-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading' },
-				{ name: 'mio-load-more', label: '加载更多', icon: 'refresh', url: '/pages/component/load-more' },
-				{ name: 'mio-refresh-scroll', label: '下拉刷新与加载更多', icon: 'refresh', url: '/pages/component/refresh-scroll-menu' }
+				{ name: 'mio-resize-transition', label: '高度过渡', icon: 'chevron-down', url: '/pages/component/resize-transition', aliases: '展开 收起 动画' }
 			]
 		},
 		{
 			title: '表单',
 			items: [
 				{ name: 'mio-input', label: '输入框', icon: 'edit', url: '/pages/component/input' },
-				{ name: 'mio-datetime-picker', label: '日期时间选择', icon: 'calendar', url: '/pages/component/calendar' },
-				{ name: 'mio-time-picker', label: '时间选择', icon: 'list', url: '/pages/component/calendar?view=time' },
-				{ name: 'mio-code-input', label: '验证码 / PIN', icon: 'lock', url: '/pages/component/code-input' },
-				{ name: 'mio-checkbox', label: '复选框', icon: 'checkbox', url: '/pages/component/checkbox' },
-				{ name: 'mio-radio', label: '单选与单选组', icon: 'circle', url: '/pages/component/radio' },
-				{ name: 'mio-switch', label: '开关', icon: 'check', url: '/pages/component/switch' }
+				{ name: 'mio-code-input', label: '验证码输入 / PIN', icon: 'lock', url: '/pages/component/code-input', aliases: '密码输入 短信' },
+				{ name: 'mio-radio', label: '单选与单选组', icon: 'circle', url: '/pages/component/radio', aliases: 'mio-radio-group 单选框' },
+				{ name: 'mio-checkbox', label: '复选框与复选组', icon: 'checkbox', url: '/pages/component/checkbox', aliases: 'mio-checkbox-group 多选框' },
+				{ name: 'mio-switch', label: '开关', icon: 'check', url: '/pages/component/switch' },
+				{ name: 'mio-wheel-picker', label: '滚轮选择器', icon: 'list', url: '/pages/component/wheel-picker', aliases: '滚动选择 联动 级联 mio-wheel-picker-view' }
 			]
 		},
 		{
-			title: '操作',
+			title: '日期时间',
 			items: [
-				{ name: 'mio-button', label: '按钮', icon: 'check', url: '/pages/component/button' },
-				{ name: 'mio-button-menu', label: '按钮菜单', icon: 'chevron-down', url: '/pages/component/button-menu' },
-				{ name: 'mio-context-menu', label: '长按菜单', icon: 'eye', url: '/pages/component/context-menu' },
-				{ name: 'mio-menu', label: '菜单', icon: 'list', url: '/pages/component/mio-menu' },
-				{ name: 'mio-tabs', label: '标签页', icon: 'list', url: '/pages/component/tabs' },
-				{ name: 'mio-swiper', label: '轮播翻页', icon: 'image', url: '/pages/component/swiper' },
-				{ name: 'mio-segmented', label: '分段器', icon: 'circle', url: '/pages/component/segmented' },
-				{ name: 'mio-text', label: '文本', icon: 'list', url: '/pages/component/text' },
-				{ name: 'mio-wheel-picker', label: '滚轮选择器', icon: 'list', url: '/pages/component/wheel-picker' },
-				{ name: 'mio-image-cropper', label: '图片裁剪', icon: 'image', url: '/pages/component/image-cropper' }
+				{ name: 'mio-datetime-picker', label: '日期范围选择', icon: 'calendar', url: '/pages/component/calendar', aliases: '日期时间选择 区间 范围选择 daterange' },
+				{ name: 'mio-datetime-picker', label: '单个日期选择', icon: 'calendar', url: '/pages/component/calendar?view=single', aliases: '日期时间选择 单选日期' },
+				{ name: 'mio-calendar', label: '备忘日历', icon: 'calendar', url: '/pages/component/calendar?view=memo', aliases: '月历 日程' },
+				{ name: 'mio-time-picker', label: '时间选择', icon: 'list', url: '/pages/component/calendar?view=time' }
 			]
 		},
 		{
-			title: '列表',
+			title: '菜单',
 			items: [
-				{ name: 'mio-list', label: '列表容器', icon: 'list', url: '/pages/component/list' },
-				{ name: 'mio-swipe-action', label: '侧滑操作', icon: 'chevron-right', url: '/pages/component/swipe-action' }
-			]
-		},
-		{
-			title: '数据展示',
-			items: [
-				{ name: 'mio-badge', label: '徽标', icon: 'bell', url: '/pages/component/badge' },
-				{ name: 'mio-calendar', label: '备忘日历', icon: 'calendar', url: '/pages/component/calendar?view=memo' },
-				{ name: 'mio-tag', label: '标签', icon: 'star', url: '/pages/component/tag' },
-				{ name: 'mio-tree', label: '树形控件', icon: 'person', url: '/pages/component/tree' },
-				{ name: 'mio-steps', label: '步进容器', icon: 'check-circle', url: '/pages/component/steps' }
+				{ name: 'mio-menu', label: '多级菜单', icon: 'list', url: '/pages/component/mio-menu' },
+				{ name: 'mio-button-menu', label: '按钮菜单', icon: 'chevron-down', url: '/pages/component/button-menu', aliases: '下拉菜单' },
+				{ name: 'mio-context-menu', label: '长按菜单', icon: 'eye', url: '/pages/component/context-menu', aliases: '上下文菜单 右键菜单' },
+				{ name: 'mio-popover-trigger', label: '长按预览', icon: 'eye', url: '/pages/component/popover-trigger', aliases: '弹层 按压预览' }
 			]
 		},
 		{
 			title: '弹层',
 			items: [
-				{ name: 'mio-mask', label: '遮罩', icon: 'eye', url: '/pages/component/mask' },
-				{ name: 'mio-popover', label: '弹出层', icon: 'grid', url: '/pages/component/popover' },
-				{ name: 'mio-popover-trigger', label: '长按预览', icon: 'eye', url: '/pages/component/popover-trigger' },
-				{ name: 'mio-sheet', label: '抽屉', icon: 'circle', url: '/pages/component/sheet' },
-				{ name: 'mio-modal', label: '对话框', icon: 'circle', url: '/pages/component/modal' }
+				{ name: 'mio-tooltip', label: '文字提示', icon: 'help', url: '/pages/component/tooltip', aliases: '气泡 帮助 悬停 提示框' },
+				{ name: 'mio-popover', label: '气泡弹出层', icon: 'grid', url: '/pages/component/popover', aliases: '浮层 弹窗 下拉 气泡菜单' },
+				{ name: 'mio-sheet', label: '底部抽屉', icon: 'circle', url: '/pages/component/sheet', aliases: '弹窗 半屏 面板 底部弹出层 堆叠 mio-sheet-stack' },
+				{ name: 'mio-modal', label: '对话框', icon: 'circle', url: '/pages/component/modal', aliases: '弹窗 弹框 确认框 dialog' },
+				{ name: 'mio-mask', label: '遮罩', icon: 'eye', url: '/pages/component/mask', aliases: '蒙层 overlay' }
 			]
 		},
 		{
-			title: '业务',
+			title: '导航',
 			items: [
-				{ name: 'captcha', label: '验证码', icon: 'check-circle', url: '/pages/component/captcha' },
+				{ name: 'mio-tabs', label: '标签页', icon: 'list', url: '/pages/component/tabs', aliases: '选项卡 页签' },
+				{ name: 'mio-segmented', label: '分段器', icon: 'circle', url: '/pages/component/segmented', aliases: '分段控制器 选项卡' },
+				{ name: 'mio-swiper', label: '轮播翻页', icon: 'image', url: '/pages/component/swiper', aliases: '轮播图 滑动翻页' },
+				{ name: 'mio-steps', label: '步骤引导', icon: 'check-circle', url: '/pages/component/steps', aliases: '步进容器 向导' }
+			]
+		},
+		{
+			title: '列表',
+			items: [
+				{ name: 'mio-list', label: '列表与列表项', icon: 'list', url: '/pages/component/list', aliases: 'mio-list-item 单元格 cell' },
+				{ name: 'mio-swipe-action', label: '侧滑操作', icon: 'chevron-right', url: '/pages/component/swipe-action', aliases: '左滑 右滑 滑动删除' },
+				{ name: 'mio-refresh-scroll', label: '局部下拉刷新', icon: 'refresh', url: '/pages/component/refresh-scroll-local', aliases: '加载更多 上拉 触底 刷新 局部刷新' },
+				{ name: 'mio-refresh-scroll', label: '整页下拉刷新', icon: 'refresh', url: '/pages/component/refresh-scroll-full', aliases: '加载更多 上拉 触底 全屏刷新 整页刷新' },
+				{ name: 'mio-load-more', label: '加载更多', icon: 'refresh', url: '/pages/component/load-more' }
+			]
+		},
+		{
+			title: '展示',
+			items: [
+				{ name: 'mio-badge', label: '徽标', icon: 'bell', url: '/pages/component/badge', aliases: '角标 红点' },
+				{ name: 'mio-tag', label: '标签', icon: 'star', url: '/pages/component/tag', aliases: 'mio-tag-group 标签组' },
+				{ name: 'mio-tree', label: '树形控件', icon: 'person', url: '/pages/component/tree' },
+				{ name: 'mio-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading', aliases: '反馈 加载动画 指示器' }
+			]
+		},
+		{
+			title: '业务与工具',
+			items: [
+				{ name: 'mio-image-cropper', label: '图片裁剪', icon: 'image', url: '/pages/component/image-cropper', aliases: '头像 裁切 剪裁 图片编辑' },
+				{ name: 'captcha', label: '图形验证码', icon: 'check-circle', url: '/pages/component/captcha', aliases: '拼图 拼接 旋转 点选 滑块 pow' },
 				{ name: 'dict-tag', label: '字典标签', icon: 'info', url: '/pages/component/dict-tag' }
 			]
 		}
 	]
+
+	const category = ref<TagGroupValue>('全部')
+	const categories: TagOption[] = [{ label: '全部', value: '全部' }]
+	for (const group of groups) {
+		categories.push({ label: group.title, value: group.title })
+	}
 
 	const totalCount = computed(() => {
 		let count = 0
@@ -130,11 +158,12 @@
 
 	const filteredGroups = computed<ComponentGroup[]>(() => {
 		const q = keyword.value.trim().toLowerCase()
-		if (q === '') return groups
+		if (q === '') return groups.filter(group => category.value === '全部' || category.value === group.title)
+		// 搜索覆盖全部分类，清空后恢复之前选中的分类。
 		const result: ComponentGroup[] = []
 		for (const group of groups) {
 			const matched = group.items.filter(item =>
-				item.name.toLowerCase().includes(q) || item.label.toLowerCase().includes(q)
+				(group.title + ' ' + item.name + ' ' + item.label + ' ' + (item.aliases ?? '')).toLowerCase().includes(q)
 			)
 			if (matched.length > 0) {
 				result.push({ title: group.title, items: matched })
@@ -154,7 +183,7 @@
 
 	.menu-search {
 		margin-top: var(--mio-gap-md);
-		margin-bottom: var(--mio-gap-xs);
+		margin-bottom: var(--mio-gap-md);
 	}
 
 	.menu-search-icon {

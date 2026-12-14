@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="标签 Tag & TagGroup" desc="自动色板衍生、三种变体、单多选标签组与原生液态玻璃" badge="数据展示" />
+		<demo-header title="标签 Tag & TagGroup" desc="自动色板衍生、三种变体、单多选标签组与原生液态玻璃" badge="展示" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">

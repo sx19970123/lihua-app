@@ -1,7 +1,7 @@
 <template>
 	<view class="page-padding">
 		<mio-list>
-			<mio-list-item icon="grid" :divider="false" title="组件" arrow hover @click="goComponents" />
+			<mio-list-item icon="grid" :divider="false" title="Mio UI 组件示例" arrow hover @click="goComponents" />
 		</mio-list>
 		<mio-list title="实验室">
 			<mio-list-item icon="edit" :divider="false" title="字号与行高" arrow hover @click="goTypography" />

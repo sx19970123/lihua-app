@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="分段器 Segmented" desc="支持点击与按住滑块拖动、弹簧落位、图标及 iOS 系统分段器" badge="操作" />
+		<demo-header title="分段器 Segmented" desc="支持点击与按住滑块拖动、弹簧落位、图标及 iOS 系统分段器" badge="导航" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">

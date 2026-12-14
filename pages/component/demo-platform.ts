@@ -17,3 +17,20 @@ export function readDemoInsets(page?: UniPage | null): string {
 	return ''
 	// #endif
 }
+
+// Web 鼠标拖出预览区后继续跟踪，交给页面在松手、失焦或离开时解除监听。
+export function trackDemoMouse(move: (event: MouseEvent) => void, end: (event: MouseEvent) => void, cancel: () => void) {
+	// #ifdef WEB
+	window.addEventListener('mousemove', move)
+	window.addEventListener('mouseup', end)
+	window.addEventListener('blur', cancel)
+	return () => {
+		window.removeEventListener('mousemove', move)
+		window.removeEventListener('mouseup', end)
+		window.removeEventListener('blur', cancel)
+	}
+	// #endif
+	// #ifndef WEB
+	return null
+	// #endif
+}

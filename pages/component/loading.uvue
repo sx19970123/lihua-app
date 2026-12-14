@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="加载指示器 Loading" desc="iOS 呈现原生雪花，其余端呈现引擎弧线；支持暂停控制隐藏耗电" badge="基础" />
+		<demo-header title="加载指示器 Loading" desc="iOS 呈现原生雪花，其余端呈现引擎弧线；支持暂停控制隐藏耗电" badge="展示" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
