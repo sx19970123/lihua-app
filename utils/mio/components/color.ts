@@ -528,6 +528,12 @@ export function resolveColors(input : string, isDark : boolean = false) : ColorS
     }
 }
 
+/** 为主题或组件的十六进制颜色设置透明度。 */
+export function alpha(color : string, opacity : number) : string {
+    const rgb = hexToRgb(color)
+    return rgb ? 'rgba(' + rgb.join(', ') + ', ' + Math.min(1, Math.max(0, opacity)) + ')' : color
+}
+
 // 中性色按用途派生。暗底、边框和文字以不同混合比例保持层次。
 function themePalette(dark : boolean) {
     const surface = dark ? darkSurface : paper
@@ -545,10 +551,6 @@ function themePalette(dark : boolean) {
     const border = neutral('#e2e3e4', 22)
     const rowRipple = neutral(divider, 16)
     const secondaryActiveBg = neutral('#d8dadd', 29)
-    const alpha = (color : string, opacity : number) => {
-        const rgb = hexToRgb(color)!
-        return 'rgba(' + rgb.join(', ') + ', ' + opacity + ')'
-    }
     return {
         primary: semantic(MIO_PRIMARY), success: semantic(MIO_SUCCESS),
         warning: semantic(MIO_WARNING), danger: semantic(MIO_DANGER),

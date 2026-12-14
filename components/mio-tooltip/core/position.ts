@@ -62,13 +62,15 @@ export function useTooltipPosition(
 		const box = origin.value
 		return box == null ? null : { ...box, left: box.left + dx.value, top: box.top + dy.value }
 	})
-	const position = computed(() => {
+	// 原位气泡已经由外层带着走。视口坐标变化时，只在局部偏移改变后更新定位样式。
+	const transform = computed(() => {
 		const body = plan.value?.body
 		const base = props.position === 'fixed' ? null : target.value
 		const x = body ? body.left - (base?.left ?? 0) : 0
 		const y = body ? body.top - (base?.top ?? 0) : 0
-		return { maxWidth: limit.value + 'px', transform: 'translate(' + x + 'px, ' + y + 'px)' }
+		return 'translate(' + x + 'px, ' + y + 'px)'
 	})
+	const position = computed(() => ({ maxWidth: limit.value + 'px', transform: transform.value }))
 
 	/** 拖动中保留仍可用的方向，普通滚动回到有空间的位置时恢复首选方向。 */
 	watch([() => props.placement, area, target, size, arrow, () => props.offset, intersects], ([side], [previous]) => {
@@ -203,11 +205,16 @@ export function useTooltipPosition(
 		})
 		// #endif
 	}, { immediate: true, flush: 'sync' })
+	let stopFrame: (() => void) | null = null
 	watch([anchor, frame, open], ([a, f, active], _, cleanup) => {
 		if (!active || !a || !f) return
 		const stopAnchor = observeElementSize(a, refresh)
-		const stopFrame = observeElementSize(f, resize)
-		cleanup(() => { stopAnchor?.(); stopFrame?.() })
+		stopFrame = observeElementSize(f, resize)
+		cleanup(() => {
+			stopAnchor?.()
+			stopFrame?.()
+			stopFrame = null
+		})
 		// #ifdef WEB
 		if (typeof IntersectionObserver !== 'undefined' && a instanceof Element) {
 			const observer = new IntersectionObserver(entries => {
@@ -218,6 +225,10 @@ export function useTooltipPosition(
 		}
 		// #endif
 		refresh()
+	}, { flush: 'post' })
+	// 移动中的数值频繁变化。首测完成后由尺寸观察器通知宽高变化，避免每个数字都跨端量测。
+	watch(() => props.content, () => {
+		if (props.movement == null || stopFrame == null || size.value == null) resize()
 	}, { flush: 'post' })
 	watch([() => props.anchorBlock, () => props.maxWidth], refresh, { flush: 'post' })
 	return { anchor, frame, plan, position, refresh, resize, scroll }

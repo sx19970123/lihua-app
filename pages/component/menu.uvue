@@ -73,6 +73,7 @@
 				{ name: 'mio-radio', label: '单选与单选组', icon: 'circle', url: '/pages/component/radio', aliases: 'mio-radio-group 单选框' },
 				{ name: 'mio-checkbox', label: '复选框与复选组', icon: 'checkbox', url: '/pages/component/checkbox', aliases: 'mio-checkbox-group 多选框' },
 				{ name: 'mio-switch', label: '开关', icon: 'check', url: '/pages/component/switch' },
+				{ name: 'mio-slider', label: '滑块', icon: 'minus', url: '/pages/component/slider', aliases: '双滑块 区间 范围 刻度 步长 拖动 数值' },
 				{ name: 'mio-wheel-picker', label: '滚轮选择器', icon: 'list', url: '/pages/component/wheel-picker', aliases: '滚动选择 联动 级联 mio-wheel-picker-view' }
 			]
 		},

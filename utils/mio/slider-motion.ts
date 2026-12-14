@@ -82,6 +82,27 @@ function sampleSpringFrom(offset: number, speed: number, stiffness: number, damp
 	}
 }
 
+// 临界阻尼经过十个时间常数后，最大残余形变低于上限的 0.13%。
+const EDGE_RELEASE_MS = 300
+
+/** 端点形变按视觉位移（px）和向外速度（px/s）释放。返回按已过时间（ms）取样的函数。 */
+export function createEdgeRelease(offset: number, velocity: number, limit: number): (elapsedMs: number) => number {
+	if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(offset)) return () => 0
+	const initial = Math.min(limit, Math.max(0, offset))
+	const from = initial / limit
+	const decay = 10 / (EDGE_RELEASE_MS / 1000)
+	// 以形变上限为单位。向内限制速度，令弹簧始终在原点同侧。
+	// 向外分量 v·t·exp(-decay·t) 的峰值为 v/(e·decay)，最多使用剩余空间。
+	const speed = Number.isFinite(velocity) ? velocity / limit : 0
+	const bounded = Math.max(-decay * from, Math.min(speed, Math.E * decay * (1 - from)))
+	const sample = sampleSpringFrom(from, bounded, decay * decay, 2 * decay)
+	return elapsedMs => {
+		if (!Number.isFinite(elapsedMs) || elapsedMs >= EDGE_RELEASE_MS) return 0
+		if (elapsedMs <= 0) return initial
+		return limit * Math.min(1, Math.max(0, sample(elapsedMs / 1000).offset))
+	}
+}
+
 export function createSliderMotion(material: SliderMaterial) {
 	const playback = createSliderPlayback()
 	function project(raw: number, travel: number, thumbLength: number, velocity = 0): SliderFrame {

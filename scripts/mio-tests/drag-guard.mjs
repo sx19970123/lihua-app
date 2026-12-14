@@ -324,3 +324,28 @@ test('拖动拦截只编译到微信，内层保留位移事件', () => {
         }
     }
 })
+
+test('微信双滑块两个热区都能起拖，空轨和跨轴滑动保留页面滚动', () => {
+    const storage = {}
+    const owner = {
+        getState: () => storage,
+        selectComponent: selector => ({
+            getBoundingClientRect: () => ({ left: 0, top: selector === '.first' ? 10 : 140, width: 44, height: 44 })
+        })
+    }
+    const dataset = { thumb: '.first', secondThumb: '.second', margin: 0, axis: 'y', slop: 5 }
+    // 当前端点与对侧端点均使用同一个视图层守卫。
+    function send(name, x, y) {
+        const p = point(x, y, -2)
+        return guard[name]({ touches: [p], changedTouches: [p], currentTarget: { dataset } }, owner)
+    }
+    for (const start of [30, 160]) {
+        send('start', 20, start)
+        assert.equal(send('move', 20, start + 12), false)
+        send('finish', 20, start + 12)
+        send('start', 20, start)
+        assert.notEqual(send('move', 36, start + 6), false)
+    }
+    send('start', 20, 85)
+    assert.notEqual(send('move', 20, 105), false)
+})

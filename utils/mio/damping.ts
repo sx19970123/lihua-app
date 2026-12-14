@@ -1,7 +1,12 @@
-// 越界阻尼：手指越过边界后的位移如何折成视觉位移。消费方：mio-swipe-action 橡皮筋段 / mio-segmented 到头拖动 / mio-sheet 露头模式到头拖动
+// 越界阻尼将手指越过边界的距离折算为视觉位移。
 
-// 线性阻尼：视觉越界 = 越界量 × factor（factor 0~1，越小越硬）
-export const damp = (over : number, factor : number) : number => over * factor
+// 不指定上限时保持线性阻尼。指定上限后沿越界方向应用橡皮筋，factor 是起始斜率。
+export const damp = (over : number, factor : number, limit ?: number) : number => {
+	if (limit == null) return over * factor
+	if (!Number.isFinite(over) || !Number.isFinite(factor) || !Number.isFinite(limit) || factor <= 0 || limit <= 0) return 0
+	const amount = rubber(Math.abs(over), limit, factor)
+	return Math.sign(over) * Math.min(limit, amount)
+}
 
 // 橡皮筋（分式衰减）：视觉越界随手指越界量 raw 渐近 limit、永不触顶；stiff 越大起始越跟手（常用 0.4）。
 // 越界量为 0 或上限非正时视为没有越界

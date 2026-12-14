@@ -9,8 +9,8 @@ function findPoint(points, id) {
 }
 
 // 触下时读取可见滑块，动画中途也按屏幕上的实际边界命中。
-function hitsThumb(owner, data, point) {
-    var thumb = owner.selectComponent(data.thumb)
+function hitsThumb(owner, data, point, selector) {
+    var thumb = owner.selectComponent(selector)
     if (!thumb) return false
     var box = thumb.getBoundingClientRect()
     if (!box) return false
@@ -29,7 +29,10 @@ function start(event, owner) {
     state.mioDrag = null
     var data = event.currentTarget.dataset
     var point = event.changedTouches[0] || event.touches[0]
-    if (!data.axis || !point || (data.thumb && !hitsThumb(owner, data, point))) return
+    if (!data.axis || !point) return
+    // 区间滑块的两个把手共用拖动方向，具体选中哪一个由逻辑层决定。
+    if (data.thumb && !hitsThumb(owner, data, point, data.thumb)
+        && (!data.secondThumb || !hitsThumb(owner, data, point, data.secondThumb))) return
     if (data.axis === 'down' && !data.top) return
     state.mioDrag = {
         id: point.identifier,

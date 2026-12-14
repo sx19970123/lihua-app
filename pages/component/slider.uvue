@@ -1,0 +1,188 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="滑块 Slider" desc="轻点轨道选值，拖动把手微调。双把手可以相互穿过。" badge="表单" />
+
+		<view class="demo-section">
+			<mio-card title="区间选择" :extra="range[0] + ' – ' + range[1]">
+				<view class="slider-demo-track mio-overflow-visible">
+					<!-- 分开声明两种示例，保证小程序关闭标记后能使用默认把手。 -->
+					<mio-slider v-if="identify" v-model="range" mode="range" thumb-shape="circle">
+						<template #thumb="{ index, width, height }">
+							<view class="slider-demo-thumb" :class="{ 'slider-demo-upper': index === 1 }" :style="{ width, height }">
+								<text class="mio-t-sm mio-w-bold" :class="index === 0 ? 'slider-demo-letter' : 'slider-demo-upper-letter'">{{ index === 0 ? 'A' : 'B' }}</text>
+							</view>
+						</template>
+					</mio-slider>
+					<mio-slider v-else v-model="range" mode="range" thumb-shape="circle" />
+				</view>
+				<view class="demo-switch-row demo-mt-sm">
+					<mio-checkbox v-model:checked="identify" label="标记 A / B" />
+					<view class="demo-btn-row">
+						<mio-button size="small" text="重合" variant="filled" round @click="overlap" />
+						<view class="demo-btn-cell-gap"><mio-button size="small" text="重置" type="text" @click="resetRange" /></view>
+					</view>
+				</view>
+				<text class="demo-hint">{{ identify ? 'B 始终在上层。重合后松手，再向任意方向拖动，先移动的都是 B。' : '两个把手可以交叉，区间始终按从小到大显示。' }}</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="音量" :extra="'当前 ' + volume + '% · 已确认 ' + savedVolume + '%'">
+				<view class="slider-demo-track mio-overflow-visible">
+					<mio-slider v-model="volume" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
+						:color="colored ? 'linear-gradient(to right, blue, purple)' : 'primary'"
+						:thumb-color="colored ? 'purple' : undefined" :track-color="colored ? '#D9D4F8' : undefined"
+						:track-size="colored ? 8 : undefined"
+						:disabled="disabled" :readonly="readOnly" :haptic="haptic"
+						:elastic="elastic" :inertia="inertia" :show-value="showValue"
+						:value-formatter="longValue ? formatLongVolume : formatVolume" @change="saveVolume"
+						:root-class="outline ? 'slider-demo-outline' : undefined"
+						:root-style="narrow ? narrowStyle : undefined" />
+				</view>
+				<text class="demo-hint">{{ longValue ? '按住把手，再试试「收窄」。空间不足时会先缩小文字，再只显示百分比。' : '把数字推到六成，它就会自动从另一端滑出来。轻点轨道，把手会滑到指尖。' }}</text>
+				<view class="demo-controls">
+					<mio-segmented v-model="size" :options="sizes" size="small" />
+					<view class="demo-prop-group">
+						<mio-space wrap gap="md">
+							<mio-space-item><mio-checkbox v-model:checked="showValue" label="轨内数值" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="elastic" label="端点拉伸" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="inertia" label="惯性滑动" /></mio-space-item>
+						</mio-space>
+					</view>
+					<view class="demo-prop-group">
+						<mio-space wrap gap="md">
+							<mio-space-item><mio-checkbox v-model:checked="circle" label="圆形把手" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="colored" label="渐变与加粗" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="haptic" label="轻震" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="disabled" label="禁用" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="readOnly" label="只读" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="longValue" label="长文案" /></mio-space-item>
+						</mio-space>
+					</view>
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">外层样式</text>
+						<mio-space wrap gap="md">
+							<mio-space-item><mio-checkbox v-model:checked="outline" label="描边（root-class）" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="narrow" label="收窄（root-style）" /></mio-space-item>
+						</mio-space>
+					</view>
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="播放速度" :extra="speed + '×'">
+				<view class="slider-demo-track mio-overflow-visible">
+					<mio-slider v-model="speed" :min="0.5" :max="2" :step="0.25" :marks="speeds" show-stops
+						:value-formatter="formatSpeed">
+						<template #mark="{ label, active }">
+							<text class="mio-t-sm" :class="active ? 'mio-c-primary' : 'mio-c-tertiary'">{{ label }}</text>
+						</template>
+					</mio-slider>
+				</view>
+				<text class="demo-hint">每格 0.25 倍。按住把手时，分隔缝会变成圆点。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="垂直与反向" :extra="level + '%'">
+				<view class="slider-demo-pair">
+					<view class="slider-demo-column">
+						<mio-slider v-model="level" vertical :root-style="verticalStyle" />
+						<text class="demo-hint">向上增大</text>
+					</view>
+					<view class="slider-demo-column">
+						<mio-slider v-model="level" vertical reverse thumb-shape="circle"
+							color="success" :root-style="verticalStyle" />
+						<text class="demo-hint">向下增大</text>
+					</view>
+				</view>
+				<text class="demo-hint">两个滑块共用一个值，拖动任意一边即可对照方向。</text>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import type { SliderMark, SliderSize, SliderValue } from '@/components/mio-slider/types'
+	import DemoHeader from './demo-header.uvue'
+
+	const range = ref<[number, number]>([25, 75])
+	const identify = ref(false)
+	// 将两个把手放在轨道中央，便于向两个方向重新起拖。
+	function overlap() {
+		range.value = [50, 50]
+	}
+	// 从外部恢复初始区间。
+	function resetRange() {
+		range.value = [25, 75]
+	}
+
+	const volume = ref(60)
+	const savedVolume = ref(volume.value)
+	const size = ref<SliderSize>('default')
+	const sizes = [{ label: '小号', value: 'small' }, { label: '标准', value: 'default' }, { label: '大号', value: 'large' }]
+	const circle = ref(false)
+	const colored = ref(false)
+	const disabled = ref(false)
+	const readOnly = ref(false)
+	const haptic = ref(true)
+	const showValue = ref(true)
+	const longValue = ref(false)
+	const elastic = ref(true)
+	const inertia = ref(true)
+	const outline = ref(false)
+	const narrow = ref(false)
+	const narrowStyle = { width: '75%' }
+	// 在轨道内显示百分比，保留模型中的数字。
+	function formatVolume(value: number): string {
+		return value + '%'
+	}
+	// 与收窄示例组合，观察空间不足时如何保留读数。
+	function formatLongVolume(value: number): string {
+		return '耳机媒体音量 ' + formatVolume(value)
+	}
+	// 只在最终落位时保存音量，便于对照惯性滑动中的实时值。
+	function saveVolume(value: SliderValue) {
+		if (typeof value === 'number') savedVolume.value = value
+	}
+
+	const speed = ref(1)
+	const speeds: SliderMark[] = [
+		{ value: 0.5, label: '0.5×' }, { value: 1, label: '正常' },
+		{ value: 1.5, label: '1.5×' }, { value: 2, label: '2×' }
+	]
+	// 为按压时显示的倍速补上单位。
+	function formatSpeed(value: number): string {
+		return value + '×'
+	}
+	const level = ref(35)
+	const verticalStyle = { height: '168px' }
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
+
+	/* 卡片自带 12px 内距，另留出一段空间供轨道向两侧拉伸。 */
+	.slider-demo-track { padding: 0 var(--mio-gap-md); }
+
+	.slider-demo-thumb {
+		align-items: center;
+		justify-content: center;
+		background-color: var(--mio-primary);
+		border-radius: var(--mio-radius-full);
+		box-shadow: var(--mio-shadow-float);
+	}
+	.slider-demo-upper { background-color: var(--mio-emphasis-color); }
+	.slider-demo-letter { color: var(--mio-on-color); }
+	.slider-demo-upper-letter { color: var(--mio-emphasis-bg); }
+	.slider-demo-pair { flex-direction: row; }
+	.slider-demo-column { flex: 1; align-items: center; }
+</style>
+<style lang="scss">
+	.slider-demo-outline { border: 1px solid var(--mio-primary); border-radius: var(--mio-radius-md); }
+</style>

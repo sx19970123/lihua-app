@@ -85,7 +85,13 @@
 	// #ifndef WEB
 	onPageScroll(scroll)
 	// #endif
-	const tipStyle = computed(() => arrowStyle(plan.value, background.value))
+	// 箭头尺寸固定，平移时复用它在气泡内部的样式。换边或靠近边界时仍跟随锚点。
+	const tipStyle = computed<ReturnType<typeof arrowStyle>>(previous => {
+		const next = arrowStyle(plan.value, background.value)
+		if (previous && next && previous.left === next.left && previous.top === next.top
+			&& previous.backgroundColor === next.backgroundColor) return previous
+		return next
+	})
 	const formFactor = useFormFactor()
 	watch(formFactor.events, refresh, { flush: 'post' })
 	watch([customStyle, () => props.rootClass, () => surface.value.enabled], resize, { flush: 'post' })
@@ -95,7 +101,6 @@
 		if (custom.value) resize()
 		// #endif
 	})
-	watch(() => props.content, resize, { flush: 'post' })
 	defineExpose<TooltipExpose>({ refresh })
 
 	// #ifdef WEB

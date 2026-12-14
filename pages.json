@@ -131,6 +131,10 @@
 			"style": { "navigationBarTitleText": "Switch 开关" }
 		},
 		{
+			"path": "pages/component/slider",
+			"style": { "navigationBarTitleText": "Slider 滑块" }
+		},
+		{
 			"path": "pages/component/tabs",
 			"style": { "navigationBarTitleText": "mio-tabs" }
 		},

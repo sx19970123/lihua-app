@@ -4,25 +4,42 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 组件部分以 sard-uniapp@1.30.6 官方索引的 110 个组件为基准，2026-12-02 盘点。做完一项就勾选并提交；要提前的直接挪位置，要新增的直接加一行。新建组件的规范见 `skills/create-component.md`，落笔前先读 sard 源码的 `components/<名>/`（`npm pack sard-uniapp` 解包）。
 
-## 当前进度（2026-12-14）
+## 当前进度（2026-12-15）
 
-- [Tooltip 文字提示](./mio-tooltip.md) 已实现，下一项是 Slider。先完成 7 个基础组件，再从 Select 开始做组合组件。
-- 表单组件共 17 项，已完成 5 项，剩余 12 项。Tooltip 和 3 个展示组件不计入表单进度。
+- [Tooltip 文字提示](./mio-tooltip.md) 和 [Slider 普通自绘版](./mio-ui.md#滑块) 已实现。继续打磨 Slider 时，先看[真机回归与玻璃滑钮试验](#slider-后续)。下一个新组件是 Stepper。先完成 7 个基础组件，再从 Select 开始做组合组件。
+- 本轮 `npm run mio:test` 的 515 项测试全部通过，Lite 和标准版均通过 `npm run mio:check`。iOS 真机复测确认 Slider 的渐变边缘已平滑，按下和越界拉伸时不再闪烁。
+- 表单组件共 17 项，已完成 6 项，剩余 11 项。Tooltip 和 3 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
-- 当前发布清单包含 42 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
+- 当前发布清单包含 43 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
 
 ## 第一阶段：基础组件
 
 ### 提示类（1 项）
 
 - [x] [Tooltip 文字提示](./mio-tooltip.md) — `mio-tooltip` 支持点击、长按、悬停和手动控制，提供四向避让和标准版非交互玻璃。默认原位跟随，跨层可选 `fixed`，通过 `close-on-scroll` 控制滚动时是否收起。
+- [x] Tooltip 拖动跟随优化 — 复用未变化的定位和箭头样式。移动时优先监听气泡尺寸变化，避免每次更新数字都重新量测。
 - [ ] [Tooltip Demo 真机验收](../pages/component/tooltip.uvue) — 对照 iOS 玻璃和普通气泡，检查快速滚动、连续拖动、抽屉滚动、触摸穿透、气泡裁切、跨行遮挡及外壳样式恢复。
 
 ### 数值类（表单 3 项）
 
-- [ ] Slider 滑块 — 拟名 `mio-slider`，sard `slider`。数值提示只通过 `mio-tooltip` 的公开 API 实现。
+- [x] [Slider 滑块](./mio-ui.md#滑块) — Lite 和标准版共用自绘实现。支持单值、可交叉区间、点按滑行、按压变形、端点拉伸、惯性滑动、刻度和标记。数值直接在轨道内显示，已移除气泡。
 - [ ] Stepper 步进器 — 拟名 `mio-stepper`，sard `stepper`
 - [ ] Rate 评分 — 拟名 `mio-rate`，sard `rate`
+
+#### Slider 后续
+
+[Slider Demo](../pages/component/slider.uvue) 真机回归
+
+- [ ] 「音量」轻点轨道后，把手滑向目标，中途可重新抓住。按住把手向下拖动，轨道应自然变细，下一次拖动仍能响应。切换「渐变与加粗」、描边和宽度，检查按压、拉伸与复原。
+- [ ] 打开「轨内数值」，检查「水管」动效。数字靠近边缘时逐字缩小、虚化，推到行程的 60% 前可以折返，达到 60% 后自动滑到对侧。组合「长文案」和「收窄」，检查读数避让与省略。
+- [ ] 「区间选择」打开「标记 A / B」，拖 A 穿过 B 并折返。点「重合」后向两侧起拖都应先移动 B，轨内只显示当前把手的值。另在「垂直与反向」检查拖动方向和页面滚动。
+- [ ] 「音量」分别切换端点拉伸和惯性。越界和快甩撞边后应平滑复原，无弹跳。惯性中实时值继续更新，最终有变化才触发一次 `change`。「播放速度」按下时分隔缝变为圆点，惯性减弱并按 0.25 倍落位。
+
+标准版候选方案（尚未实现，未新增公开属性）
+
+- **Glass 优先试验**。先在 iOS 26+ 的「音量」示例用 `#thumb` 放入 `glass-effect-view`，跟随插槽宽高变形。仅给滑钮加玻璃，保留自绘轨道、进度、轨内数值和手势。先试 `regular` 并关闭玻璃自身的交互动效，观察从静止时接近白色实体到按压时逐渐通透的效果。
+- **试验通过后再决定是否内置**。对照纯色和渐变，检查静止时进度分界是否透过滑钮、按压后轮廓是否清晰，以及快速拖动和双把手重合时是否掉帧或闪烁。
+- **Native 按需评估**。若需要系统手感，先评估横向单值的 `UISlider`。双把手、轨内数值穿越和自定义形变继续走自绘，避免切换模式后丢失交互。
 
 ### 展示类（3 项）
 
@@ -118,6 +135,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 有可见外壳的公共组件默认提供 `root-class` 和 `root-style`，并说明各模式下作用的节点。纯逻辑、纯文本和私有组件按需提供。局部内容通过插槽和专用属性定制，外部间距由布局容器管理。
 
+- [x] `mio-slider` 的两个属性作用于包含轨道、把手和标记的外壳。音量示例可分别切换描边和宽度。
 - [x] `mio-tooltip` 的两个属性作用于普通气泡外壳或原生玻璃外壳。锚点、箭头和定位层独立。Demo 可切换描边与大圆角。
 - [x] `mio-popover` 的根样式作用于普通或玻璃面板外壳，预览副本由业务插槽渲染。`mio-popover-trigger` 的根样式作用于保留占位的外层，内部内容单独缩放。
 - [x] `mio-context-menu` 的根样式只作用于自绘菜单面板。原卡片仍由 `mio-popover-trigger` 管理。
@@ -252,7 +270,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 2026-12-02 对照 Vant 4.10、Ant Design Mobile 5.43、TDesign Mobile 1.17、NutUI 4.3、wot-design-uni 1.14、sard 1.30.6 六个库的组件清单，主流库普遍有、而上面没有的。多数已在「未排期」里，这里按公共库的重要性重排；要做的挪上去。
 
-- **六个库都有**：Textarea 多行输入、Collapse 折叠面板、Grid 宫格、Search 搜索、Navbar 导航栏、NoticeBar 公告栏、ActionSheet 动作面板（现用 `uni.showActionSheet`）、Toast 轻提示（现用 `uni.showToast`）、IndexBar 索引栏、Stepper 步进器、Slider 滑块（现用内置）、Sidebar 侧边导航
+- **六个库都有**：Textarea 多行输入、Collapse 折叠面板、Grid 宫格、Search 搜索、Navbar 导航栏、NoticeBar 公告栏、ActionSheet 动作面板（现用 `uni.showActionSheet`）、Toast 轻提示（现用 `uni.showToast`）、IndexBar 索引栏、Stepper 步进器、Slider 滑块（已实现）、Sidebar 侧边导航
 - **五个库有**：Cascader 级联选择、Image 增强图片（懒加载、加载与失败占位、点击预览）、Notify 消息通知、Row / Col 栅格、DropdownMenu 下拉筛选、BackTop 回到顶部、CountDown 倒计时、NumberKeyboard 数字键盘、Signature 签名
 - **两到四个库有**：CountTo 数字滚动、Ellipsis 多行省略、TreeSelect 复选框多选树、Fab 悬浮按钮、Guide 引导、ShareSheet 分享面板、底部操作栏
 - **现有组件的功能缺口**：

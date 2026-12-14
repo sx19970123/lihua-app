@@ -12,7 +12,7 @@ async function fixture(t, input = {}, slots = {}, targets) {
         : { windowWidth: 360, windowHeight: 750, screenHeight: 750 }
     t.after(() => { uni.getWindowInfo = original })
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
-    let hide, show, scroll, count = 0
+    let hide, show, scroll, count = 0, sizeCount = 0
     const { state, events, props, unmount } = await mount(t, 'tooltip', {
         content: '提示', ...input
     }, {
@@ -24,9 +24,9 @@ async function fixture(t, input = {}, slots = {}, targets) {
     const anchor = { left: 120, top: 500, width: 40, height: 40 }
     const frame = { left: 0, top: 0, width: 60, height: 30 }
     state.anchor.value = { getBoundingClientRectAsync() { count++; return { ...anchor } } }
-    state.frame.value = { getBoundingClientRectAsync: () => ({ ...frame }) }
+    state.frame.value = { getBoundingClientRectAsync() { sizeCount++; return { ...frame } } }
     await flush()
-    return { state, events, props, unmount, anchor, frame, hide, show, scroll, reads: () => count }
+    return { state, events, props, unmount, anchor, frame, hide, show, scroll, reads: () => count, sizeReads: () => sizeCount }
 }
 
 test('Tooltip 受控请求被拒绝时不展示，放行后原位显示，刷新只报告真实变化', async t => {
@@ -207,22 +207,25 @@ test('Tooltip 微信端向左显示时原位跟随滚动，切换方向不重复
     assert.deepEqual(events.map(([name]) => name), ['show', 'layout', 'layout', 'layout'])
 })
 
-test('Tooltip 移动使用累计位移而不逐帧读取锚点，文案变化只更新气泡尺寸', async t => {
-    const { state, props, frame, events, reads } = await fixture(t, {
+test('Tooltip 无尺寸观察器时移动不逐帧读取锚点，文案变化主动量取气泡', async t => {
+    const { state, props, frame, events, reads, sizeReads } = await fixture(t, {
         visible: true, trigger: 'manual', movement: { x: 10, y: 50 }
     })
     const start = reads()
+    const initialSizes = sizeReads()
     assert.equal(state.position.value.transform, 'translate(-10px, -44px)')
     for (let i = 0; i < 20; i++) {
         props.movement.x++
         await nextTick()
     }
     assert.equal(state.plan.value.rect.left, 130)
+    assert.equal(sizeReads(), initialSizes)
     assert.equal(state.position.value.transform, 'translate(-10px, -44px)')
     props.content = '数值变宽了'
     frame.width = 100
     await flush()
     assert.equal(state.position.value.transform, 'translate(-30px, -44px)')
+    assert.equal(sizeReads(), initialSizes + 1)
     props.movement.x = -108
     await flush()
     assert.equal(state.plan.value.body.left, 8)
@@ -231,6 +234,52 @@ test('Tooltip 移动使用累计位移而不逐帧读取锚点，文案变化只
     props.placement = 'bottom'
     await flush()
     assert.equal(state.plan.value.placement, 'bottom')
+})
+
+test('Tooltip iOS 移动时同宽文案只更新位置，气泡实际变宽后重新量测', async t => {
+    const previous = globalThis.UniResizeObserver
+    const observers = new Map()
+    globalThis.UniResizeObserver = class {
+        constructor(callback) { this.callback = callback }
+        observe(el) { this.el = el; observers.set(el, this.callback) }
+        disconnect() { observers.delete(this.el) }
+    }
+    t.after(() => {
+        if (previous) globalThis.UniResizeObserver = previous
+        else delete globalThis.UniResizeObserver
+    })
+    const { state, props, frame, events, reads, sizeReads, unmount } = await fixture(t, {
+        trigger: 'manual', visible: true, movement: { x: 0, y: 0 }, content: '10%'
+    })
+    const anchors = reads(), sizes = sizeReads()
+    const position = state.position.value, arrow = state.tipStyle.value, layer = state.layerStyle.value
+    events.length = 0
+    for (let i = 1; i <= 20; i++) {
+        props.movement.x = i
+        props.content = (10 + i) + '%'
+        await flush()
+    }
+    assert.equal(reads(), anchors)
+    assert.equal(sizeReads(), sizes)
+    assert.equal(state.position.value, position)
+    assert.equal(state.tipStyle.value, arrow)
+    assert.equal(state.layerStyle.value, layer)
+    assert.equal(events.filter(([name]) => name === 'layout').length, 20)
+    assert.equal(events.at(-1)[1].rect.left, 130)
+    frame.width = 80
+    props.content = '100%'
+    observers.get(state.frame.value)()
+    await flush()
+    assert.equal(sizeReads(), sizes + 1)
+    assert.equal(events.at(-1)[1].rect.width, 80)
+    assert.notEqual(state.tipStyle.value.left, arrow.left)
+    assert.equal(state.position.value.transform, 'translate(-20px, -44px)')
+    props.movement = undefined
+    props.content = '普通文案'
+    await flush()
+    assert.equal(sizeReads(), sizes + 2)
+    unmount()
+    assert.equal(observers.size, 0)
 })
 
 test('Tooltip 测量中取消，旧结果迟到不能覆盖重开后的布局', async t => {

@@ -1,0 +1,397 @@
+<template>
+	<!-- #ifdef MP-WEIXIN -->
+	<view class="mio-slider mio-overflow-visible" :class="rootClasses" :style="rootStyle"
+		:data-axis="guardAxis" :data-slop="DRAG_SLOP" data-thumb=".mio-slider-first"
+		:data-second-thumb="values.length === 2 ? '.mio-slider-second' : ''" :data-margin="0"
+		@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
+	<!-- #endif -->
+	<!-- #ifndef MP-WEIXIN -->
+	<view class="mio-slider mio-overflow-visible" :class="rootClasses" :style="rootStyle">
+	<!-- #endif -->
+		<view class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle"
+			@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
+			@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
+			<view ref="rail" class="mio-slider-rail mio-overflow-visible" :style="railStyle">
+				<!-- rail 始终保持原始行程。只有内部的可见轨道改变尺寸。 -->
+				<view class="mio-slider-meter" :style="meterStyle">
+					<!-- #ifdef APP-IOS -->
+					<view v-for="tail in trackTails" :key="'track-' + tail.side" class="mio-slider-track-tail" :style="tail.style" />
+					<!-- #endif -->
+					<view v-if="fillStyle && colors.image !== 'none'" class="mio-slider-gradient-clip" :style="fillStyle">
+						<view class="mio-slider-gradient" :style="gradientStyle" />
+					</view>
+					<view v-else-if="fillStyle" class="mio-slider-fill" :style="fillStyle" />
+					<view v-for="item in readouts" :key="item.side" class="mio-slider-value mio-overflow-visible" :style="item.style">
+						<text v-for="(glyph, index) in item.glyphs" :key="index" class="mio-slider-glyph mio-w-bold"
+							:class="[item.small ? 'mio-t-2xs' : 'mio-t-sm', item.ellipsis ? 'mio-slider-ellipsis' : 'mio-overflow-visible']" :style="glyph.style">{{ glyph.char }}</text>
+					</view>
+				</view>
+				<!-- #ifdef WEB -->
+				<view v-for="stop in stops" :key="stop.value" v-memo="[stop.style]" class="mio-slider-stop" :style="stop.style" />
+				<!-- #endif -->
+				<!-- #ifndef WEB -->
+				<view v-for="stop in stops" :key="stop.value" class="mio-slider-stop" :style="stop.style" />
+				<!-- #endif -->
+				<view v-for="mark in marks" :key="mark.value" class="mio-slider-mark mio-overflow-visible" :style="mark.style">
+					<slot name="mark" :value="mark.value" :label="mark.label" :active="mark.active">
+						<text class="mio-t-sm" :style="{ color: mark.color }">{{ mark.label }}</text>
+					</slot>
+				</view>
+				<view v-for="thumb in thumbs" :key="thumb.index" class="mio-slider-hit mio-overflow-visible"
+					:class="[thumb.index === 0 ? 'mio-slider-first' : 'mio-slider-second', dragClass]" :style="thumb.style">
+					<slot name="thumb" :value="thumb.value" :index="thumb.index" :dragging="thumb.dragging"
+						:width="thumbStyle.width" :height="thumbStyle.height">
+						<view class="mio-slider-thumb mio-overflow-visible" :style="thumbStyle">
+							<!-- 触摸期间保持节点稳定，阴影只淡出。 -->
+							<view class="mio-slider-shadow" :style="{ opacity: 1 - press }" />
+						</view>
+					</slot>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第三级：共用数轴和手势，微信由视图层拦截拖动，Web 额外监听窗口鼠标事件。
+	import { computed } from 'vue'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { darkPalette, lightPalette, resolveColors, pickTextOn } from '@/utils/mio/components/color'
+	import { MIO_LEADING_SM, MIO_ON_COLOR } from '@/utils/mio/tokens'
+	// #ifdef MP-WEIXIN
+	import { DRAG_SLOP } from '@/utils/mio/components/touch'
+	// #endif
+	import { HIT_SIZE, useSliderInteraction } from './core/interaction'
+	import { createValueLayout, FILL_FADE_SPAN, fillOpacity, GRADIENT_BLEED, gradientClip, gradientTails, sliderShape, valueGlyphs,
+		valueBounds, valueSpace, type ValueSide } from './core/layout'
+	import { useValueFade, useValueTransfer } from './core/motion'
+	import type { SliderEmit, SliderMarkSlot, SliderProps, SliderThumb } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	// iOS 增量编译可能沿用外部类型中的旧属性表，在入口显式声明新增的交互属性。
+	const props = withDefaults(defineProps<SliderProps & {
+		elastic?: boolean
+		inertia?: boolean
+		showValue?: boolean
+		valueFormatter?: (value: number) => string
+	}>(), {
+		mode: 'single', min: 0, max: 100, step: 1, size: 'default', thumbShape: 'capsule', haptic: true, color: 'primary',
+		elastic: true, inertia: true, showValue: true
+	})
+	const emit = defineEmits<SliderEmit>()
+	defineSlots<{
+		thumb?(scope: SliderThumb): unknown
+		mark?(scope: SliderMarkSlot): unknown
+	}>()
+	const { rail, rootStyle, length, scale, values, ratios, active, dragging, moving, locked, press, stretch, focus, limit,
+		touchStart, touchMove, touchEnd, mouseDown, cancel } =
+		useSliderInteraction(props, emit)
+	onPageHide(cancel)
+
+	const vertical = computed(() => !!props.vertical)
+	// #ifdef MP-WEIXIN
+	const guardAxis = computed(() => locked.value ? '' : vertical.value ? 'y' : 'x')
+	// #endif
+	const dragClass = computed(() => locked.value ? '' : vertical.value ? 'mio-slider-drag-y' : 'mio-slider-drag-x')
+	const theme = useMioTheme()
+	const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
+	const colors = computed(() => {
+		const p = palette.value
+		if (props.disabled) return {
+			track: p.disabledShallowBg, fill: p.disabledBorderColor, image: 'none', thumb: p.disabledColor,
+			mark: p.disabledColor, activeMark: p.disabledColor, onFill: p.disabledColor, onTrack: p.disabledColor
+		}
+		const color = resolveColors(props.color, theme.isDark)
+		const track = resolveColors(props.trackColor ?? '', theme.isDark)?.base ?? p.secondaryActiveBg
+		return {
+			track, onTrack: pickTextOn(track) ?? p.emphasisColor,
+			onFill: color?.backgroundImage ? color.text ?? MIO_ON_COLOR : color?.solidText ?? MIO_ON_COLOR,
+			fill: color?.base ?? p.primary, image: color?.backgroundImage ?? 'none',
+			thumb: resolveColors(props.thumbColor ?? '', theme.isDark)?.base ?? MIO_ON_COLOR,
+			mark: p.tertiaryColor, activeMark: color?.backgroundImage ? p.primary : color?.text ?? p.primary
+		}
+	})
+	const rootClasses = computed(() => [props.rootClass, vertical.value ? 'mio-slider-vertical' : ''])
+	const radius = HIT_SIZE / 2
+	const metrics = computed(() => {
+		if (props.size === 'small') return { track: 3, thumb: 20 }
+		if (props.size === 'large') return { track: 5, thumb: 28 }
+		return { track: 4, thumb: 24 }
+	})
+	const thickness = computed(() => Number.isFinite(props.trackSize) && props.trackSize! > 0
+		? Math.min(HIT_SIZE, props.trackSize!) : metrics.value.track)
+	const fieldStyle = computed(() => vertical.value
+		? { width: HIT_SIZE + 'px', marginLeft: marks.value.length ? HIT_SIZE + 'px' : '0px' }
+		: { height: HIT_SIZE + 'px', marginBottom: marks.value.length ? MIO_LEADING_SM + 'px' : '0px' })
+	const shape = computed(() => sliderShape(metrics.value.thumb, props.thumbShape === 'circle', thickness.value,
+		press.value, stretch.value, limit.value))
+	const thumbStyle = computed(() => {
+		const { short, long } = shape.value
+		return { width: (vertical.value ? short : long) + 'px', height: (vertical.value ? long : short) + 'px',
+			backgroundColor: colors.value.thumb }
+	})
+	const railStyle = computed(() => {
+		const edge = radius + 'px'
+		const center = (radius - thickness.value / 2) + 'px'
+		const size = thickness.value + 'px'
+		return vertical.value ? { top: edge, bottom: edge, left: center, width: size }
+			: { left: edge, right: edge, top: center, height: size }
+	})
+	const selection = computed(() => {
+		const [a, b = scale.value.ratio(scale.value.min)] = ratios.value
+		return { a, b, low: Math.min(a, b), high: Math.max(a, b), span: Math.abs(a - b) }
+	})
+	// iOS 上按压展开时避免逐帧重绘背景图。量到行程后固定渐变原图的尺寸，只缩放裁剪框内的颜色。
+	const gradientBase = computed(() => {
+		// #ifdef APP-IOS
+		if (colors.value.image !== 'none' && length.value > 0 && !locked.value) return Math.ceil(length.value) + HIT_SIZE
+		// #endif
+		return 0
+	})
+	const gradientStyle = computed(() => {
+		const backgroundImage = colors.value.image
+		const base = gradientBase.value
+		if (!base) {
+			// #ifdef APP-IOS
+			return { backgroundImage, right: '-0.5px', bottom: '-0.5px' }
+			// #endif
+			// #ifndef APP-IOS
+			return { backgroundImage }
+			// #endif
+		}
+		const { start, end, breadth } = shape.value
+		// 短轴的裁剪框越过轨道上下沿，渐变再比裁剪框多铺半个像素。外轮廓只由轨道裁一次。
+		const along = (selection.value.span * length.value + start + end + 1) / base
+		const across = (breadth + 2 * GRADIENT_BLEED + 1) / HIT_SIZE
+		const x = vertical.value ? across : along
+		const y = vertical.value ? along : across
+		return { backgroundImage, width: (vertical.value ? HIT_SIZE : base) + 'px',
+			height: (vertical.value ? base : HIT_SIZE) + 'px', transform: 'scale(' + x + ', ' + y + ')' }
+	})
+	// iOS 渐变在量测完成后按实际位置分段。接近零点渐隐时仍需完整底色参与混合。
+	const splitTrack = computed(() => colors.value.image !== 'none' &&
+		(selection.value.span === 1 || (gradientBase.value > 0 && selection.value.span >= FILL_FADE_SPAN)))
+	// #ifdef APP-IOS
+	const trackTails = computed(() => {
+		if (!splitTrack.value) return []
+		const { low, high } = selection.value
+		return gradientTails(low, high, length.value, shape.value.breadth, vertical.value, colors.value.track)
+	})
+	// #endif
+	const meterStyle = computed(() => {
+		const { start, end, breadth } = shape.value
+		const cross = (thickness.value - breadth) / 2 + 'px'
+		const geometry = vertical.value
+			? { left: cross, width: breadth + 'px', top: -start + 'px', bottom: -end + 'px' }
+			: { top: cross, height: breadth + 'px', left: -start + 'px', right: -end + 'px' }
+		return { ...geometry, backgroundColor: splitTrack.value ? 'transparent' : colors.value.track }
+	})
+
+	/** 所有位置都以把手中心为准，允许其外缘伸出轨道。 */
+	function center(ratio: number) {
+		const p = ratio * 100 + '%'
+		return vertical.value ? { top: p, left: '50%' } : { left: p, top: '50%' }
+	}
+	// 双把手只让受力的一颗跟着轨道末端移动，另一颗保持原来的数值位置。
+	const points = computed(() => ratios.value.map((t, i) => t * length.value + (i === focus.value ? stretch.value : 0)))
+	/** 静止时按比例定位。拖动和松手滑行时使用像素平移，不改变热区大小。 */
+	function handleStyle(index: number) {
+		const px = moving.value ? points.value[index] : 0
+		const x = (vertical.value ? 0 : px) - radius
+		const y = (vertical.value ? px : 0) - radius
+		return { ...center(moving.value ? 0 : ratios.value[index]), width: HIT_SIZE + 'px', height: HIT_SIZE + 'px',
+			transform: 'translate(' + x + 'px, ' + y + 'px)' }
+	}
+	const thumbs = computed(() => values.value.map((value, index) => ({
+		value, index, dragging: dragging.value && active.value === index, style: handleStyle(index)
+	})))
+	/** 色条与轨道共用圆头尺寸，取值仍按把手中心计算。 */
+	const fillStyle = computed(() => {
+		const { a, b, low, high, span } = selection.value
+		// 零进度也保留已量测的渐变，避免从最小值起拖时临时创建背景图。
+		if (!moving.value && span === 0 && !gradientBase.value) return null
+		const opacity = fillOpacity(span, press.value)
+		if (colors.value.image !== 'none') {
+			const measured = moving.value || gradientBase.value > 0
+			const bleed = gradientBase.value ? GRADIENT_BLEED : 0
+			return { ...gradientClip(low, high, measured ? length.value : 0, shape.value.breadth, vertical.value, bleed), opacity }
+		}
+		const paint = { backgroundColor: colors.value.fill, opacity }
+		const axis = vertical.value ? 'Y' : 'X'
+		if (moving.value && ratios.value.length === 1) {
+			// 纯色单把手只平移整条胶囊，多余部分由轨道裁掉。缩放会把圆头压成椭圆。
+			const offset = (b === 0 ? a - 1 : a) * length.value
+			return { ...paint, top: '0%', left: '0%', width: '100%', height: '100%',
+				transform: 'translate' + axis + '(' + offset + 'px)' }
+		}
+		// 区间两端都要圆角，轨道扩出的两端正好是色条需要补的长度。
+		const start = moving.value ? '0%' : low * 100 + '%'
+		const size = moving.value ? (span * length.value + shape.value.start + shape.value.end) + 'px' : span * 100 + '%'
+		const offset = moving.value ? low * length.value : 0
+		return { ...paint, left: vertical.value ? '0%' : start, top: vertical.value ? start : '0%',
+			width: vertical.value ? '100%' : size, height: vertical.value ? size : '100%',
+			transform: 'translate' + axis + '(' + offset + 'px)' }
+	})
+	// 用两端和相邻刻度估算位数，覆盖 99.9 → 100 和负号。只在数轴变化时计算，不额外调用格式化函数。
+	const valueDigits = computed(() => {
+		const { min, max, step, snap } = scale.value
+		return Math.max(...[min, max, snap(min + step), snap(max - step)].map(value => String(value).length))
+	})
+	// 两端共用同一份格式化结果，位移只取决于把手位置。
+	const valueLayout = computed(() => {
+		if (!props.showValue || focus.value == null || !length.value) return null
+		const value = values.value[focus.value]
+		const text = props.valueFormatter?.(value) ?? String(value)
+		return text ? createValueLayout(text, vertical.value, metrics.value.thumb, valueDigits.value, length.value) : null
+	})
+	const bounds = computed(() => valueBounds(points.value, length.value, shape.value))
+	const label = computed(() => press.value > 0.45 ? valueLayout.value?.(bounds.value.capacity) ?? null : null)
+	const valueRoom = computed(() => {
+		const current = label.value
+		return current ? shape.value.breadth - (current.upright ? current.width : current.height) : 0
+	})
+	const placement = computed<ReturnType<typeof valueSpace>>(previous => {
+		if (!label.value || valueRoom.value <= 0) return null
+		return valueSpace(bounds.value, length.value, shape.value, label.value.span, previous?.side)
+	})
+	const transfer = useValueTransfer(placement)
+	const { outgoing, opacity: valueOpacity } = useValueFade(() => placement.value?.side ?? null)
+	const readouts = computed(() => {
+		const space = placement.value
+		const current = label.value
+		if (!space || !current) return []
+		const { text, width, height, span, rotate, small, ellipsis } = current
+		const { start, end, travel } = space
+		const progress = transfer.value
+		const { breadth, start: inset } = shape.value
+		const opacity = Math.min(valueRoom.value / 2, (press.value - 0.45) / 0.55) * valueOpacity.value
+		const [first, second = scale.value.ratio(scale.value.min) * length.value] = points.value
+		const place = (side: ValueSide, at: number, depth = 0) => {
+			// at 仍是刻度所在的行程坐标，绘制时才转入圆角轨道内部。
+			const inside = values.value.length === 1
+				? (second === 0 ? at < first : at > first)
+				: at > Math.min(first, second) && at < Math.max(first, second)
+			const x = (vertical.value ? breadth / 2 : at + inset) - width / 2
+			const y = (vertical.value ? at + inset : breadth / 2) - height / 2
+			const glyphs = valueGlyphs(current, side, depth, inside ? colors.value.onFill : colors.value.onTrack)
+			return { side, at, span, text, glyphs, small, ellipsis, style: { left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px',
+				transform: rotate ? 'rotate(-90deg)' : 'rotate(0deg)', opacity: opacity * (1 - 0.35 * depth) } }
+		}
+		const side = outgoing.value ?? space.side
+		if (outgoing.value || progress == null) return [place(side, space[side])]
+		// 两端共用一个位移，字形、虚化和刻度避让一起跟随。
+		const offset = travel * progress
+		return [place('start', start - offset, progress), place('end', end + travel - offset, 1 - progress)]
+	})
+	/** 标记和刻度使用同一段高亮范围，反向显示也按实际数值判断。 */
+	function selected(value: number) {
+		const [a, b = scale.value.min] = values.value
+		return value >= Math.min(a, b) && value <= Math.max(a, b)
+	}
+	// 刻度位置只跟数轴和行程有关。按压形变结束后，拖动只在已有样式之间切换。
+	const ticks = computed(() => props.showStops ? scale.value.stops(length.value).map(value => {
+		const ratio = scale.value.ratio(value)
+		return { value, at: ratio * length.value, position: center(ratio) }
+	}) : [])
+	const stopStyles = computed(() => {
+		if (!ticks.value.length) return []
+		const p = press.value
+		const gap = 3 + p
+		const cross = (thickness.value + 1) * (1 - p) + 4 * p
+		const size = { width: (vertical.value ? cross : gap) + 'px', height: (vertical.value ? gap : cross) + 'px',
+			borderRadius: 2 * p + 'px' }
+		return ticks.value.map(({ value, at, position }) => {
+			const base = { ...position, ...size }
+			const idle = { ...base, backgroundColor: p < 0.4 ? palette.value.floatingBg : colors.value.onTrack,
+				opacity: p < 0.4 ? 1 - p : 0.38 }
+			const normal = { value, style: idle }
+			const active = p < 0.4 ? normal : { value, style: { ...base, backgroundColor: colors.value.onFill, opacity: 0.75 } }
+			return { value, at, normal, active, hidden: { value, style: { ...idle, opacity: 0 } } }
+		})
+	})
+	const stops = computed(() => stopStyles.value.map(tick => {
+		const overlaps = readouts.value.some(item => Math.abs(item.at - tick.at) < item.span / 2 + 4)
+		return overlaps ? tick.hidden : selected(tick.value) ? tick.active : tick.normal
+	}))
+	const marks = computed(() => (props.marks ?? [])
+		.filter(mark => mark.value >= scale.value.min && mark.value <= scale.value.max)
+		.map(mark => {
+			const active = selected(mark.value)
+			const p = scale.value.ratio(mark.value) * 100 + '%'
+			const edge = (radius - thickness.value / 2) + 'px'
+			const style = vertical.value ? { top: p, right: '100%', marginRight: edge, transform: 'translateY(-50%)' }
+				: { left: p, top: '100%', marginTop: edge, minWidth: HIT_SIZE + 'px', transform: 'translateX(-50%)' }
+			return { value: mark.value, label: mark.label ?? String(mark.value), active, style,
+				color: active ? colors.value.activeMark : colors.value.mark }
+		}))
+</script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<!-- #endif -->
+
+<style scoped lang="scss">
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
+	.mio-slider { position: relative; }
+	.mio-slider-vertical { align-self: flex-start; height: 200px; }
+	.mio-slider-field { position: relative; }
+	.mio-slider-upright { flex: 1; }
+	.mio-slider-rail { position: absolute; border-radius: var(--mio-radius-full); }
+	.mio-slider-meter { position: absolute; overflow: hidden; border-radius: var(--mio-radius-full); }
+	.mio-slider-fill { position: absolute; border-radius: var(--mio-radius-full); pointer-events: none; }
+	/* #ifdef APP-IOS */
+	.mio-slider-track-tail { position: absolute; pointer-events: none; }
+	/* #endif */
+	.mio-slider-gradient-clip { position: absolute; overflow: hidden; pointer-events: none; }
+	.mio-slider-gradient {
+		position: absolute;
+		pointer-events: none;
+		/* #ifndef APP-IOS */
+		top: 0; right: 0; bottom: 0; left: 0;
+		/* #endif */
+		/* #ifdef APP-IOS */
+		top: -0.5px; left: -0.5px;
+		transform-origin: left top;
+		/* #endif */
+	}
+	.mio-slider-stop { position: absolute; transform: translate(-50%, -50%); }
+	.mio-slider-mark { position: absolute; flex-shrink: 0; align-items: center; }
+	.mio-slider-hit {
+		position: absolute;
+		justify-content: center;
+		align-items: center;
+	}
+	.mio-slider-first { z-index: 1; }
+	.mio-slider-second { z-index: 2; }
+	.mio-slider-value {
+		position: absolute;
+		pointer-events: none;
+	}
+	.mio-slider-glyph {
+		position: absolute;
+		top: 0;
+		height: 100%;
+		pointer-events: none;
+		text-align: center;
+		white-space: nowrap;
+	}
+	.mio-slider-ellipsis {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.mio-slider-thumb { border-radius: var(--mio-radius-full); pointer-events: none; }
+	.mio-slider-shadow {
+		position: absolute;
+		pointer-events: none;
+		width: 100%;
+		height: 100%;
+		border-radius: var(--mio-radius-full);
+		box-shadow: var(--mio-shadow-float);
+	}
+	/* #ifdef WEB */
+	.mio-slider-field { user-select: none; }
+	.mio-slider-drag-x { touch-action: pan-y; cursor: pointer; }
+	.mio-slider-drag-y { touch-action: pan-x; cursor: pointer; }
+	/* #endif */
+</style>
