@@ -167,20 +167,48 @@ test('Reaction 次指加入和松开不抢主指，主指容差内轻移仍可�
     assert.deepEqual(events, [['update:modelValue', true], ['change', true]])
 })
 
-test('Reaction 滚动、末帧才拖远和系统取消都只回弹，不提交也不震动', async t => {
-    const { start, touchMove, touchEnd, end, motion, events, pulses } = await setup(t)
+test('Reaction 触摸允许轻移 8px，松手帧才发生的偏移也只切换一次', async t => {
+    const { start, touchMove, touchEnd, events, pulses } = await setup(t)
     start()
     touchMove(touch(0, 6))
+    touchEnd(touch(0, 8, true), false)
+    start()
+    touchEnd(touch(-8, 0, true), false)
+    assert.deepEqual(events, [['update:modelValue', true], ['change', true], ['update:modelValue', false], ['change', false]])
+    assert.deepEqual(pulses, ['light', 'light'])
+})
+
+test('Reaction 滚动后折返、末帧才拖远和系统取消都只回弹，不提交也不震动', async t => {
+    const { start, touchMove, touchEnd, end, motion, events, pulses } = await setup(t)
+    start()
+    touchMove(touch(0, 9))
     end()
     assert.equal(motion.value.kind, 'release')
     start()
-    touchEnd(touch(-6, 0, true), false)
+    touchEnd(touch(-9, 0, true), false)
     assert.equal(motion.value.kind, 'release')
     start()
     end(true)
     assert.equal(motion.value.kind, 'release')
     assert.deepEqual(events, [])
     assert.deepEqual(pulses, [])
+})
+
+test('Reaction 只有视口坐标时仍能分辨轻点与滚动', async t => {
+    const { touchStart, touchMove, touchEnd, events } = await setup(t, {}, new Set(['MP-WEIXIN']))
+    const point = (clientY, ended = false) => {
+        const finger = { identifier: 0, clientX: 45, clientY }
+        return { touches: ended ? [] : [finger], changedTouches: [finger] }
+    }
+    touchStart(point(200))
+    touchMove(point(85))
+    touchEnd(point(200, true), false)
+    touchStart(point(200))
+    touchEnd(point(85, true), false)
+    assert.deepEqual(events, [])
+    touchStart(point(200))
+    touchEnd(point(207, true), false)
+    assert.deepEqual(events, [['update:modelValue', true], ['change', true]])
 })
 
 test('Reaction 粒子、动效和触感可独立关闭，仍然正常提交', async t => {
@@ -265,6 +293,21 @@ test('Reaction 示例由页面回退失败的收藏，忽略旧失败并在离�
     assert.equal(state.failed.value, false)
 })
 
+test('Reaction Web 松手时拦住文案缩短后的合成点击，滚动和系统取消仍交给浏览器', async t => {
+    const { start, touchEnd, events } = await setup(t, {}, new Set(['WEB']))
+    let prevented = 0
+    const end = { ...touch(0, 0, true), cancelable: true, preventDefault() { prevented++ } }
+    start()
+    touchEnd(end, false)
+    assert.equal(prevented, 1)
+    start()
+    touchEnd({ ...end, ...touch(0, 30, true), cancelable: false }, false)
+    start()
+    touchEnd(end, true)
+    assert.equal(prevented, 1)
+    assert.deepEqual(events, [['update:modelValue', true], ['change', true]])
+})
+
 test('Reaction Web 忽略触摸合成的鼠标点击，松手、拖远、失焦和卸载都回收窗口监听', async t => {
     t.mock.timers.enable({ apis: ['Date'], now: 1000 })
     const previous = globalThis.window
@@ -273,7 +316,7 @@ test('Reaction Web 忽略触摸合成的鼠标点击，松手、拖远、失焦�
         if (previous === undefined) delete globalThis.window
         else globalThis.window = previous
     })
-    const { mouseDown, unmount, events, tap } = await setup(t, {}, new Set(['WEB']))
+    const { captureMouse, mouseDown, unmount, events, tap } = await setup(t, {}, new Set(['WEB']))
     const left = { clientX: 20, clientY: 80, button: 0 }
     // 模拟鼠标移出图标后由窗口接收事件。
     function dispatch(name, overrides = {}) {
@@ -285,11 +328,18 @@ test('Reaction Web 忽略触摸合成的鼠标点击，松手、拖远、失焦�
     }
     mouseDown({ ...left, button: 2 })
     checkReleased()
+    const captured = []
+    const pointer = { ...left, pointerId: 3, currentTarget: { setPointerCapture(id) { captured.push(id) } } }
+    captureMouse({ ...pointer, pointerType: 'touch' })
     tap()
     mouseDown(left)
     dispatch('mouseup')
     assert.deepEqual(events.splice(0), [['update:modelValue', true], ['change', true]])
-    t.mock.timers.tick(700)
+    // 真实鼠标紧接触摸按下，无需等到合成点击的防重窗口结束。
+    t.mock.timers.tick(200)
+    captureMouse({ ...pointer, pointerType: 'mouse', button: 2 })
+    captureMouse({ ...pointer, pointerType: 'mouse' })
+    assert.deepEqual(captured, [3])
     mouseDown(left)
     dispatch('mouseup')
     assert.deepEqual(events.splice(0), [['update:modelValue', false], ['change', false]])

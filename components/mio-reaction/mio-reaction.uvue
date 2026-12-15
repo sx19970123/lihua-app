@@ -1,8 +1,10 @@
 <template>
 	<view class="mio-reaction" :class="[props.rootClass, { 'mio-reaction-action': !locked }]"
-		:style="[hitStyle, rootStyle]" @touchstart="touchStart" @touchmove="touchMove"
-		@touchend="touchEnd($event, false)" @touchcancel="touchEnd($event, true)" @mousedown="mouseDown" @click.stop>
-		<IconMotionView :size="diameter" :icon="filled" :color="activeColor" :motion="motion" reaction @launch="onRebound">
+		:style="[hitStyle, rootStyle]" @touchstart.stop="touchStart" @touchmove="touchMove"
+		@touchend.stop="touchEnd($event, false)" @touchcancel.stop="touchEnd($event, true)"
+		@pointerdown="captureMouse" @mousedown.stop="mouseDown" @click.stop>
+		<IconMotionView :size="diameter" :icon="filled" :color="activeColor" :motion="motion"
+			reaction :has-label="!!$slots.default" @launch="onRebound">
 			<mio-icon :name="showFill ? filled : outline" :size="diameter" :color="showFill ? activeColor : emptyColor" />
 		</IconMotionView>
 		<view v-if="$slots.default" class="mio-reaction-label">
@@ -51,7 +53,8 @@
 		return { minWidth: side + 'px', minHeight: side + 'px' }
 	})
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-	const feedback = usePressFeedback({ blocked: () => locked.value })
+	// 小图标允许指腹轻微偏移，鼠标仍沿用通用拖动阈值。
+	const feedback = usePressFeedback({ blocked: () => locked.value, movementTolerance: 8 })
 	const motion = shallowRef<IconMotion | null>(null)
 	const rebounded = ref<number | null>(null)
 	// 取消后只让实心字形跟着收缩，模型和插槽文案在松手时立即切换。
@@ -132,6 +135,10 @@
 	/** 仅主触点有效松开时切换一次。 */
 	function touchEnd(event: UniTouchEvent, cancelled: boolean) {
 		lastTouch = Date.now()
+		// #ifdef WEB
+		// 松手后文案可能变短，避免浏览器把合成点击派发给下方卡片。
+		if (!cancelled && event.cancelable) event.preventDefault()
+		// #endif
 		if (finger == null || !touchHasEnded(event, finger)) return
 		touchMove(event)
 		if (finger == null) return
@@ -139,6 +146,16 @@
 		feedback.end(event)
 		finger = null
 		toggle()
+	}
+
+	/** 拖出按钮时仍由它接收点击，防止浏览器改投共同父节点。 */
+	function captureMouse(event: PointerEvent) {
+		// #ifdef WEB
+		if (event.pointerType !== 'mouse' || event.button !== 0) return
+		lastTouch = -Infinity
+		const target = event.currentTarget as HTMLElement | null
+		target?.setPointerCapture?.(event.pointerId)
+		// #endif
 	}
 
 	/** 屏蔽触摸合成的鼠标事件。 */
@@ -180,12 +197,16 @@
 <style lang="scss">
 	.mio-reaction {
 		flex-direction: row;
+		align-self: center;
 		align-items: center;
 		justify-content: center;
+		max-width: 100%;
+		flex-shrink: 1;
 		overflow: visible;
 	}
 	.mio-reaction-label {
 		margin-left: var(--mio-gap-sm);
+		min-width: 0;
 		flex-shrink: 1;
 	}
 	/* #ifdef WEB */

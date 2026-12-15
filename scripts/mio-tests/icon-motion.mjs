@@ -6,6 +6,7 @@ import { mioSource, mount } from './runtime.mjs'
 const folder = 'shared/mio/icon-motion/'
 const { iconTrajectory, restingPose } = await import(mioSource(folder + 'trajectory.ts'))
 const { particlePaths, particleStyle } = await import(mioSource(folder + 'particles.ts'))
+const { MIO_GAP_SM } = await import(mioSource('utils/mio/tokens.ts'))
 
 // 逐轴比较图标平移、旋转及缩放，避免小数插值误差影响精确时点的断言。
 function checkPose(pose, expected) {
@@ -101,6 +102,37 @@ test('不同星级按指定数量向外发射，起点跟随接力延迟，结�
     }
 })
 
+test('点赞与收藏的粒子避开整列文字，纯图标与评分沿用原轨迹', () => {
+    const angles = paths => paths.map(p => Math.round(Math.atan2(p.y, p.x) * 180 / Math.PI))
+    for (const size of [20, 26, 34, 56]) {
+        for (const kind of ['like', 'favorite']) {
+            const motion = { kind, particles: 6 }
+            const plain = particlePaths(motion, 0, size)
+            const labeled = particlePaths(motion, 0, size, true)
+            assert.deepEqual(angles(plain), [-148, -112, -71, -34, 10, 156])
+            assert.equal(labeled.length, 6)
+            labeled.forEach((path, i) => {
+                const { x, y, ...settings } = path
+                const { x: oldX, y: oldY, ...original } = plain[i]
+                assert.deepEqual(settings, original)
+                if (oldX < 0) assert.deepEqual([x, y], [oldX, oldY])
+                // 逐帧检查旋转后的整个字形框，包括文案换成多行时的第一列。
+                for (let ms = 0; ms < path.duration; ms += 8) {
+                    const { transform } = particleStyle(path, path.start + ms)
+                    const [dx, , turn, scale] = transform.match(/-?[\d.]+/g).map(Number)
+                    const angle = turn * Math.PI / 180
+                    const halfWidth = size * scale / 2 * (Math.abs(Math.cos(angle)) + Math.abs(Math.sin(angle)))
+                    assert.ok(dx + halfWidth <= size / 2 + MIO_GAP_SM)
+                }
+            })
+        }
+    }
+    const score = { kind: 'pop', particles: 6 }
+    const paths = particlePaths(score, 280, 34)
+    assert.deepEqual(angles(paths), [-148, -34, -71, -112, 10, 156])
+    assert.deepEqual(particlePaths(score, 280, 34, true), paths)
+})
+
 // 用可控时钟验证视图接收动作、更换命令和回收旧帧的行为。
 async function fixture(t, targets = new Set(['MP-WEIXIN'])) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
@@ -118,6 +150,18 @@ async function fixture(t, targets = new Set(['MP-WEIXIN'])) {
     }
     return { ...view, hide, show, send }
 }
+
+test('图标视图按本次动作开始时的文字插槽状态选择轨迹，移除文字后恢复', async t => {
+    const { props, send, state } = await fixture(t)
+    for (const hasLabel of [true, false]) {
+        props.hasLabel = hasLabel
+        const motion = { kind: 'like', particles: 6 }
+        await send(motion)
+        t.mock.timers.tick(160)
+        const paths = particlePaths(motion, 0, 26, hasLabel)
+        assert.deepEqual(state.sparks.value, paths.map(path => particleStyle(path, 160)))
+    }
+})
 
 test('评分接力在各自弹跳开始的帧只通知一次上色，中途替换不再通知旧动作', async t => {
     const { send, events, state } = await fixture(t)

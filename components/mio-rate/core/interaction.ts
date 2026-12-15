@@ -58,6 +58,7 @@ export function useRateInteraction(props: RateProps, emit: RateEmit) {
 
 	/** 仅对新点亮的区间做接力，降分按相反的方向收回。 */
 	function tapMotion(before: number, next: number) {
+		motions.value = []
 		const end = iconIndex(next)
 		if (next > before) {
 			const first = Math.floor(displayScore.value)
@@ -124,8 +125,11 @@ export function useRateInteraction(props: RateProps, emit: RateEmit) {
 			left: x - (initial - step / 2) * width / count, width
 		}
 		current = g
-		motions.value = []
-		animate(iconIndex(initial), { kind: 'press' })
+		const index = iconIndex(initial)
+		const lit = illuminated.value
+		// 按住时让接力继续。待起跳格仍靠原动作通知上色，已亮格和接力外的格可立即压下。
+		if (lit == null) motions.value = []
+		if (lit == null || index < lit || !motions.value[index]) animate(index, { kind: 'press' })
 		if (!props.swipeable) return
 		const box = await readElementRect(rail.value)
 		if (current !== g || !validBox(box)) return
@@ -170,6 +174,7 @@ export function useRateInteraction(props: RateProps, emit: RateEmit) {
 				return
 			}
 			g.dragging = true
+			motions.value = []
 			illuminated.value = null
 		}
 		slide(g, x)

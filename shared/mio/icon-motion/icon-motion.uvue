@@ -30,6 +30,8 @@
 		motion: IconMotion | null
 		/** 使用单项按钮的按压幅度。 */
 		reaction?: boolean
+		/** 单项按钮右侧有文字时，让粒子从文字上下两侧散开。 */
+		hasLabel?: boolean
 	}>()
 	const emit = defineEmits<{
 		/** 在接力起跳或内收回弹的对应帧通知宿主切换图标。 */
@@ -69,7 +71,7 @@
 		}
 		const plan = iconTrajectory(motion, current, !!props.reaction)
 		let pending = plan.launchAt
-		const particles = particlePaths(motion, plan.delay, size.value)
+		const particles = particlePaths(motion, plan.delay, size.value, props.hasLabel)
 		const end = particles.reduce((ms, path) => Math.max(ms, path.start + path.duration), plan.end)
 		// 预挂载透明图标，接力等待期间只更新主图标。
 		if (particles.length || sparks.value.length) sparks.value = particles.map(path => particleStyle(path, 0))

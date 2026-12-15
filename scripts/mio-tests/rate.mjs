@@ -84,29 +84,85 @@ test('Rate 分数立即提交，接力从原分逐颗上色，末颗起跳时才
     assert.deepEqual(pulses, ['light'])
 })
 
-test('Rate 接力中改分、改为滑动或离页，旧动作不能提前点亮下一轮的星', async t => {
-    const { tap, start, move, end, hide, displayScore, motions, launch, set } = await setup(t)
+test('Rate 接力中长按待起跳格不会跳色或卡住，原有动作依次点亮至满分', async t => {
+    const { tap, start, end, score, displayScore, motions, launch, events, pulses } = await setup(t)
     tap(5)
-    const old = motions.value
+    const wave = motions.value.slice()
     assert.equal(displayScore.value, 1)
+    launch(1, wave[1].id)
+    start(3, 110)
+    assert.equal(score.value, 5)
+    assert.equal(displayScore.value, 2)
+    for (let i = 2; i < 5; i++) {
+        assert.equal(motions.value[i], wave[i])
+        launch(i, wave[i].id)
+        assert.equal(displayScore.value, i + 1)
+    }
+    assert.deepEqual(events, [['update:modelValue', 5], ['change', 5]])
+    assert.deepEqual(pulses, ['light'])
+    end(110)
+    assert.equal(displayScore.value, 3)
+    assert.deepEqual(motions.value.slice(2).map(m => m.kind), ['settle', 'fold', 'fold'])
+})
+
+test('Rate 接力时按已亮格立即压下，按待起跳的半星末格保留末颗动作和填充比例', async t => {
+    const { tap, start, end, displayScore, motions, launch } = await setup(t, { step: .5 })
+    for (const [value, x] of [[1, 33], [4.5, 187], [5, 209]]) {
+        tap(.5)
+        tap(4.5)
+        const wave = motions.value.slice()
+        start(value, x)
+        assert.equal(displayScore.value, 1)
+        if (value === 1) assert.equal(motions.value[0].kind, 'press')
+        for (let i = 1; i < 5; i++) {
+            assert.equal(motions.value[i], wave[i])
+            launch(i, wave[i].id)
+        }
+        assert.equal(displayScore.value, 4.5)
+        end(x)
+        assert.equal(displayScore.value, value)
+    }
+})
+
+test('Rate 接力中实际改分、滑动或离页后，旧动作不能提前点亮下一轮的星', async t => {
+    const { tap, start, move, end, hide, displayScore, motions, launch, set } = await setup(t)
+    tap(4)
+    const old = motions.value.slice()
+    start(5, 198)
+    assert.equal(motions.value[4].kind, 'press')
     launch(1, old[1].id)
     assert.equal(displayScore.value, 2)
+    end(198)
+    assert.equal(displayScore.value, 3)
+    assert.equal(motions.value[2].delay, 0)
+    assert.equal(motions.value[4].delay, 140)
+    launch(3, old[3].id)
+    assert.equal(displayScore.value, 3)
+    const pending = motions.value[4].id
     start(1, 22)
-    launch(4, old[4].id)
-    assert.equal(displayScore.value, 2)
+    assert.equal(displayScore.value, 3)
     end(22)
     assert.equal(displayScore.value, 1)
     tap(5)
-    launch(4, old[4].id)
+    launch(4, pending)
     assert.equal(displayScore.value, 2)
+    const interrupted = motions.value[4].id
     start(2, 66)
     move(145)
+    launch(4, interrupted)
+    assert.ok(motions.value.every(m => m.kind === 'glide'))
     assert.equal(displayScore.value, 4)
     end(145)
-    tap(1)
-    tap(5)
-    hide()
-    assert.equal(displayScore.value, 5)
+    for (const cancel of [() => end(110, true), hide, () => move(110, 40)]) {
+        tap(1)
+        tap(5)
+        start(3, 110)
+        cancel()
+        assert.equal(displayScore.value, 5)
+        assert.deepEqual(motions.value, [])
+        end(110)
+        assert.equal(displayScore.value, 5)
+    }
     tap(1)
     tap(5)
     await set({ modelValue: 3 })

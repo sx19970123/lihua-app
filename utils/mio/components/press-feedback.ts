@@ -6,12 +6,14 @@ import { pressNativeRipple, releaseNativeRipple } from './ripple'
 // @mio:end
 // #endif
 import type { RippleTarget, RippleWave } from './ripple'
-import { findTouch, touchHasEnded } from './touch'
+import { DRAG_SLOP, findTouch, touchHasEnded } from './touch'
 
 type PressFeedbackOptions = {
 	blocked?: () => boolean
 	hoverClass?: () => string
 	singleTouch?: boolean
+	/** 每个轴允许的触点偏移（px），默认沿用拖动阈值。 */
+	movementTolerance?: number
 	waveElement?: (target: RippleTarget) => UniElement | null
 }
 
@@ -21,6 +23,7 @@ let nextLayerGroup = 0
 export function usePressFeedback(options: PressFeedbackOptions = {}) {
 	const pressed = ref(false)
 	const suppressed = ref(false)
+	const tolerance = options.movementTolerance ?? DRAG_SLOP
 	const blocked = computed(() => options.blocked?.() === true)
 	const hoverClass = computed(() => {
 		// #ifdef APP-ANDROID
@@ -83,8 +86,8 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 		const touch = event.changedTouches[0] ?? event.touches[0]
 		if (touch == null) return false
 		touchId = touch.identifier
-		startX = touch.screenX
-		startY = touch.screenY
+		startX = touch.screenX ?? touch.clientX
+		startY = touch.screenY ?? touch.clientY
 		suppressed.value = false
 		// #ifdef APP-ANDROID
 		const target = rippleTarget?.()
@@ -100,12 +103,13 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 		return true
 	}
 
-	// 任一屏幕轴移动超过 5px 时停止反馈，保持触点身份到松手。
+	// 任一轴移动超过容差时停止反馈，保持触点身份到松手。
 	function move(event: UniTouchEvent) {
 		if (touchId == null || suppressed.value) return
 		const touch = findTouch(event.changedTouches, touchId) ?? findTouch(event.touches, touchId)
 		if ((options.singleTouch && (event.touches.length !== 1 || touch == null))
-			|| (touch != null && (Math.abs(touch.screenX - startX) > 5 || Math.abs(touch.screenY - startY) > 5))) {
+			|| (touch != null && (Math.abs((touch.screenX ?? touch.clientX) - startX) > tolerance
+				|| Math.abs((touch.screenY ?? touch.clientY) - startY) > tolerance))) {
 			suppressed.value = true
 			stopFeedback(true)
 		}
