@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nextTick } from 'vue'
 import { mount } from './runtime.mjs'
+import { tabularText } from './tabular-number.mjs'
 
 // 固定系统时间，通过真实的按钮入口切换截止时间和禁用状态。
 async function button(t, props = {}, platform = 'APP-IOS') {
@@ -46,6 +47,21 @@ test('Button 普通点击不开始冷却，截止时间生效后阻止点击，�
     click()
     tick(60000)
     assert.deepEqual(events, [['click', 'tap'], ['countdown-finish'], ['click', 'tap']])
+})
+
+test('Button 冷却配置只切换百分秒等宽显示，不重启计时或提前放行', async t => {
+    const countdown = { deadline: 10110, format: 's.SS 秒后重发' }
+    const { state, tick, click, change, events } = await button(t, { countdown })
+    assert.deepEqual(await tabularText('button', state), [])
+    tick(32)
+    await change({ countdown: { ...countdown, tabularDigits: true } })
+    assert.equal(state.labelText.value, '0.08 秒后重发')
+    assert.deepEqual(await tabularText('button', state), ['08'])
+    click()
+    assert.deepEqual(events, [])
+    tick(78)
+    assert.equal(state.labelText.value, '获取验证码')
+    assert.deepEqual(events, [['countdown-finish']])
 })
 
 test('Button 冷却结束保留原有 disabled 和 loading，不改变接口返回前的加载反馈', async t => {

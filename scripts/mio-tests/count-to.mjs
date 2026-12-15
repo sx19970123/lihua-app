@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { nextTick } from 'vue'
 import { mount } from './runtime.mjs'
+import { tabularText } from './tabular-number.mjs'
 
 // 通过组件真实的 Vue 监听和生命周期推进时间。
 async function setup(t, input) {
@@ -55,6 +56,59 @@ test('CountTo 首次 from 支持金额，格式切换不重播，0 时长立即�
     await change({ value: 9, minDigits: 2 })
     assert.equal(digits(), '09')
     assert.deepEqual(events, [['finish'], ['finish']])
+})
+
+test('等宽数字逐格显示，符号保留原文，格宽只随字号变化', async t => {
+    const { props, state } = await mount(t, 'shared/mio/tabular-number.uvue', {
+        text: '-1, 010.08', textStyle: { fontSize: '25px', color: 'red' }
+    })
+    const cells = digit => state.cells.value.filter(cell => cell.digit === digit).map(cell => cell.text)
+    assert.deepEqual(cells(true), ['1', '0', '1', '0', '0', '8'])
+    assert.equal(cells(false).join(''), '-, .')
+    assert.equal(state.digitStyle.value.width, '16px')
+    props.text = '99'
+    await nextTick()
+    assert.equal(state.digitStyle.value.width, '16px')
+    props.textStyle.fontSize = '50px'
+    await nextTick()
+    assert.equal(state.digitStyle.value.width, '32px')
+    assert.equal(state.digitStyle.value.color, 'red')
+})
+
+test('CountTo 等宽计数逐帧保留金额格式，切换排版不改变进度和完成时间', async t => {
+    const { state, change, tick, events } = await setup(t, {
+        from: -1001.01, value: -1810.1, precision: 2, separator: ',', duration: 160
+    })
+    assert.deepEqual(await tabularText('count-to', state), [])
+    for (let frame = 0; frame < 10; frame++) {
+        const text = state.text.value
+        const enabled = frame !== 4
+        await change({ tabularDigits: enabled })
+        assert.match(text, /^-1,\d{3}\.\d{2}$/)
+        assert.equal(state.text.value, text)
+        assert.deepEqual(await tabularText('count-to', state), enabled ? [text] : [])
+        assert.deepEqual(events, [])
+        tick(16)
+    }
+    assert.deepEqual(await tabularText('count-to', state), ['-1,810.10'])
+    assert.deepEqual(events, [['finish']])
+})
+
+test('CountTo 逐位滚动切换等宽开关不打断动画，00 与 11 占位相同', async t => {
+    const { state, change, tick, events, digits } = await setup(t, {
+        mode: 'roll', minDigits: 2, from: 0, value: 11, duration: 160
+    })
+    const width = state.layout.value.window.width
+    tick(48)
+    const frame = state.layout.value
+    await change({ tabularDigits: true })
+    assert.deepEqual(await tabularText('count-to', state), [])
+    assert.deepEqual(state.layout.value, frame)
+    assert.deepEqual(events, [])
+    tick(112)
+    assert.equal(digits(), '11')
+    assert.equal(state.layout.value.window.width, width)
+    assert.deepEqual(events, [['finish']])
 })
 
 test('CountTo 按位进位，未变化的百位不动，递减时方向相反', async t => {

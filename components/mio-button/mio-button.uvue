@@ -33,7 +33,8 @@
 						<mio-loading :size="iconSize" :color="foreground" />
 					</view>
 				</view>
-				<count-down-label v-if="showCountdown" :parts="countDisplay.parts" :instant="instant" :text-style="countStyle" />
+				<count-down-label v-if="showCountdown" :parts="countDisplay.parts" :instant="instant"
+					:tabular-digits="props.countdown?.tabularDigits" :text-style="countStyle" />
 				<text v-else-if="text !== '' && !slots.default && !rule.underline" class="mio-button-label mio-button-text" :class="labelClass"
 					:style="labelStyle">{{ text }}</text>
 				<view v-else-if="text !== '' || slots.default" class="mio-button-label">

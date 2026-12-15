@@ -1,4 +1,4 @@
-import type { numberStyle } from '@/shared/mio/number-style'
+import { MIO_DIGIT_WIDTH_EM, type numberStyle } from '@/shared/mio/number-style'
 import type { Column } from './roll'
 
 type Style = Record<string, string | number>
@@ -7,7 +7,7 @@ type Style = Record<string, string | number>
 function columnWidth(key: string, char: string) {
 	if (key === 'sign') return 0.45
 	if (key === 'point') return 0.32
-	if (!key.startsWith('s')) return 0.64
+	if (!key.startsWith('s')) return MIO_DIGIT_WIDTH_EM
 	let em = 0
 	for (const c of char) em += /[.,'\s]/.test(c) ? 0.32 : c.charCodeAt(0) < 128 ? 0.65 : 1
 	return em

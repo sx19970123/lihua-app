@@ -11,6 +11,8 @@ export interface MioCountDownProps {
 	format?: string
 	/** 变化的整数位沿倒计时方向滚动。 */
 	animated?: boolean
+	/** 默认展示的数字等宽，包括直接更新的小数秒。 */
+	tabularDigits?: boolean
 	/** 外框样式类。 */
 	rootClass?: string
 	/** 外框内联样式，文字样式同时传给默认数字和分隔符。 */

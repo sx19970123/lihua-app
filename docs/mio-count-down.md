@@ -6,6 +6,7 @@
 
 ```vue
 <mio-count-down :time="60000" />
+<mio-count-down :time="60000" format="mm:ss.SS" tabular-digits />
 <mio-count-down :deadline="order.expiresAt" format="mm:ss" @finish="refreshOrder" />
 <mio-count-down v-if="jumping" :time="5000" format="s 秒后返回首页" @finish="goHome" />
 ```
@@ -21,6 +22,7 @@
 | `auto-start` | `true` | 挂载或计时目标改变时自动开始。手动控制时设为 `false` |
 | `format` | `HH:mm:ss` | 控制时间字段、文字和显示精度 |
 | `animated` | `true` | 整数位沿倒计时方向滚动，小数秒直接更新。关闭后整行直接更新 |
+| `tabular-digits` | `false` | 默认展示的每位数字等宽，防止百分秒变化时整行左右晃动。关闭滚动后仍可使用。自定义插槽自行排版 |
 | `root-class` | 未传 | 外框样式类，可设置背景、内距和圆角 |
 | `root-style` | 未传 | 外框内联样式。字号、行高、字重、字体和颜色用于默认数字及分隔符 |
 
@@ -95,7 +97,7 @@ const recording = ref<MioCountDownExpose | null>(null)
   @click="sendCode" @countdown-finish="onResendReady" />
 ```
 
-`countdown` 接收 `{ deadline: number, format?: string }`，格式默认是 `s 秒`。将 `resendAt` 初始值设为 0。点击后由 `sendCode` 发起请求，发送成功后赋值为服务端返回的下次可发送时间，或用 `resendAt.value = Date.now() + 60_000` 开始 60 秒冷却。请求失败时保留原值，解除加载后即可重试。跨页恢复时传回同一个截止时间。
+`countdown` 接收 `{ deadline: number, format?: string, tabularDigits?: boolean }`，格式默认是 `s 秒`。显示小数秒时，可设置 `tabularDigits: true` 让数字等宽。将 `resendAt` 初始值设为 0。点击后由 `sendCode` 发起请求，发送成功后赋值为服务端返回的下次可发送时间，或用 `resendAt.value = Date.now() + 60_000` 开始 60 秒冷却。请求失败时保留原值，解除加载后即可重试。跨页恢复时传回同一个截止时间。
 
 冷却期间按钮禁止点击并显示倒计时。`loading` 优先显示，冷却照常计时。自然到期时恢复原文案并触发一次无参数的 `@countdown-finish`，外部设置的 `disabled` 和 `loading` 仍有效。清除配置或卸载按钮会取消本轮冷却。
 
@@ -103,7 +105,7 @@ const recording = ref<MioCountDownExpose | null>(null)
 
 | 场景 | 操作和预期 |
 | --- | --- |
-| 模拟录音 | 点击「开始录音」，核对 `01:00 → 00:59` 同向滚动。暂停 10 秒再继续，余量保持。切换滚动、底色、大字、百分秒，进度连续。重置后停在初值 |
+| 模拟录音 | 点击「开始录音」，核对 `01:00 → 00:59` 同向滚动。开启「百分秒」和「等宽数字」后，冒号和小数点保持原位，关闭滚动后也一样。暂停 10 秒再继续，余量保持。切换底色、大字或显示格式时进度连续。重置后停在初值 |
 | 验证码重发 | 勾选「模拟失败」后发送，确认能立即重试。取消勾选后发送，冷却 5 秒内连点无效，到期显示「可重新发送」 |
 | 订单支付 | 点「剩余 5 秒」再「暂停显示」，等 5 秒后继续显示，应提示「已超时」。重建订单后重新计时 |
 | 限时活动 | 核对超过 24 小时的时间按天、时、分、秒拆分，四组数字补齐两位 |

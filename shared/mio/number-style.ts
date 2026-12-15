@@ -4,10 +4,18 @@ import { MIO_LEADING_BASE, MIO_TEXT_BASE } from '@/utils/mio/tokens'
 
 type Style = Record<string, string | number>
 
+/** 静态数字和滚动数位共用的列宽，以字号为单位。 */
+export const MIO_DIGIT_WIDTH_EM = 0.64
+
 // 脚本布局和文本样式统一使用正的像素值。
 function pixels(value: string | number, fallback: number) {
 	const px = typeof value === 'string' ? Number(value.trim().replace(/px$/, '')) : value
 	return Number.isFinite(px) && px > 0 ? px : fallback
+}
+
+/** 每个数字占一格，字号变化时同步调整格宽。 */
+export function tabularDigitStyle(text: Style) {
+	return { ...text, width: pixels(text.fontSize, MIO_TEXT_BASE) * MIO_DIGIT_WIDTH_EM + 'px' }
 }
 
 /** App 的 text 不继承 view 字体，裁切窗口和数字共用同一份字号、行高。 */

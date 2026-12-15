@@ -1,10 +1,11 @@
 <template>
 	<view class="mio-count-to" :class="props.rootClass" :style="style.root">
-		<text v-if="props.mode !== 'roll'" class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ text }}</text>
-		<view v-else class="mio-count-to-window" :style="layout.window">
+		<view v-if="props.mode === 'roll'" class="mio-count-to-window" :style="layout.window">
 			<text v-for="glyph in layout.glyphs" :key="glyph.id" class="mio-t-base mio-c-emphasis mio-count-to-glyph"
 				:style="glyph.style">{{ glyph.char }}</text>
 		</view>
+		<tabular-number v-else-if="props.tabularDigits" :text="text" :text-style="style.text" />
+		<text v-else class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ text }}</text>
 	</view>
 </template>
 
@@ -13,6 +14,7 @@
 	import { computed } from 'vue'
 	import { layoutColumns } from './core/layout'
 	import { numberStyle } from '@/shared/mio/number-style'
+	import TabularNumber from '@/shared/mio/tabular-number.uvue'
 	import { useNumberMotion } from './core/motion'
 	import type { MioCountToEmit, MioCountToProps } from './types'
 

@@ -14,6 +14,8 @@ export interface ButtonCountdown {
 	deadline: number
 	/** 冷却期间的文案格式，默认显示剩余总秒数。 */
 	format?: string
+	/** 冷却倒计时使用等宽数字，包括小数秒。 */
+	tabularDigits?: boolean
 }
 
 // @mio:standard

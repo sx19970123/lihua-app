@@ -7,9 +7,12 @@
 				<view class="count-preview">
 					<text class="mio-t-2xl mio-w-bold mio-c-emphasis count-currency">¥</text>
 					<mio-count-to v-if="mountedAmount" :from="0" :value="amount" :precision="2" separator=","
-						:root-style="amountStyle" @finish="finished++" />
+						:tabular-digits="tabularDigits" :root-style="amountStyle" @finish="finished++" />
 				</view>
 				<mio-segmented v-model="period" :options="periods" />
+				<view class="demo-controls">
+					<mio-checkbox v-model:checked="tabularDigits" size="small" label="等宽数字" />
+				</view>
 				<view class="demo-switch-row demo-mt-sm">
 					<text class="mio-t-sm mio-c-tertiary">已完成 {{ finished }} 次动画</text>
 					<mio-button type="text" size="small" icon="refresh" text="从零重播" @click="replay" />
@@ -72,6 +75,7 @@
 	const period = ref(periods[1])
 	const amount = computed(() => period.value === periods[0] ? 936.5 : period.value === periods[1] ? 12888.66 : 65432.1)
 	const mountedAmount = ref(true)
+	const tabularDigits = ref(true)
 	const finished = ref(0)
 
 	// 重新挂载以重播 from 入场，切换统计周期则保留当前动画进度。

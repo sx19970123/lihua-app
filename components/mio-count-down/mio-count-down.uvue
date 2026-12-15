@@ -3,7 +3,8 @@
 		<slot :remaining="current.remaining" :totalSeconds="current.totalSeconds" :running="current.running"
 			:text="current.text" :days="current.days" :hours="current.hours" :minutes="current.minutes"
 			:seconds="current.seconds" :milliseconds="current.milliseconds">
-			<count-down-label v-if="props.animated" :parts="display.parts" :instant="instant" :text-style="style.text" />
+			<count-down-label v-if="props.animated || props.tabularDigits" :parts="display.parts"
+				:instant="!props.animated || instant" :tabular-digits="props.tabularDigits" :text-style="style.text" />
 			<text v-else class="mio-t-base mio-c-emphasis mio-count-down-text" :style="style.text">{{ current.text }}</text>
 		</slot>
 	</view>

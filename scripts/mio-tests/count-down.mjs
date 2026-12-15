@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { nextTick } from 'vue'
 import { mount } from './runtime.mjs'
+import { tabularText } from './tabular-number.mjs'
 
 const epoch = 100_000
 
@@ -187,6 +188,23 @@ test('CountDown 分钟精度只在显示变化时通知，重置后等待手动�
     assert.equal(current().text, '02')
     assert.equal(current().running, false)
     assert.deepEqual(log(), [60000])
+})
+
+test('CountDown 切换等宽和滚动后百分秒保留前导零，按原时刻归零', async t => {
+    const { state, tick, change, current, log } = await setup(t, { time: 110, format: 'mm:ss.SS 秒' })
+    assert.deepEqual(await tabularText('count-down', state), [])
+    await change({ tabularDigits: true })
+    assert.deepEqual(await tabularText('count-down', state), ['11'])
+    tick(16)
+    assert.deepEqual(await tabularText('count-down', state), ['10'])
+    await change({ animated: false })
+    tick(16)
+    assert.equal(current().text, '00:00.08 秒')
+    assert.deepEqual(await tabularText('count-down', state), ['08'])
+    await change({ tabularDigits: false })
+    assert.deepEqual(await tabularText('count-down', state), [])
+    tick(78)
+    assert.deepEqual(log(), [94, 78, 0, 'finish'])
 })
 
 test('CountDown 毫秒显示限制刷新频率，最后不足一帧仍按截止时间结束', async t => {

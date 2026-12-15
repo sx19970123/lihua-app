@@ -5,7 +5,7 @@
 		<view class="demo-section">
 			<mio-card title="模拟录音" :extra="recordState">
 				<view class="record-preview">
-					<mio-count-down ref="recording" :time="60000" :auto-start="false" :animated="animated"
+					<mio-count-down ref="recording" :time="60000" :auto-start="false" :animated="animated" :tabular-digits="tabularDigits"
 						:format="fraction ? 'mm:ss.SS' : 'mm:ss'" :root-class="tile ? 'record-tile' : undefined"
 						:root-style="large ? recordStyle : undefined" @finish="recordState = '录音结束'" />
 				</view>
@@ -18,11 +18,12 @@
 					</view>
 				</view>
 				<view class="demo-controls">
-					<mio-space wrap gap="sm" justify="between">
+					<mio-space wrap gap="md">
 						<mio-space-item><mio-checkbox v-model:checked="animated" size="small" label="滚动" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="fraction" size="small" label="百分秒" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="tabularDigits" size="small" label="等宽数字" /></mio-space-item>
 						<mio-space-item><mio-checkbox v-model:checked="tile" size="small" label="底色" /></mio-space-item>
 						<mio-space-item><mio-checkbox v-model:checked="large" size="small" label="大字" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="fraction" size="small" label="百分秒" /></mio-space-item>
 					</mio-space>
 				</view>
 			</mio-card>
@@ -110,7 +111,8 @@
 	const animated = ref(true)
 	const tile = ref(false)
 	const large = ref(true)
-	const fraction = ref(false)
+	const fraction = ref(true)
+	const tabularDigits = ref(true)
 	const recordStyle = { fontSize: MIO_TEXT_3XL + 'px', lineHeight: MIO_LEADING_3XL + 'px', fontWeight: '700' }
 	const recordAction = computed(() => {
 		if (recordState.value === '录音中') return '暂停'

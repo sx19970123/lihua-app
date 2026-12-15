@@ -74,12 +74,13 @@
 
 ```vue
 <mio-count-to :value="quantity" />
-<mio-count-to :value="amount" :from="0" :precision="2" separator="," @finish="onFinish" />
+<mio-count-to :value="amount" :from="0" :precision="2" separator="," tabular-digits @finish="onFinish" />
 <mio-count-to :value="seconds" mode="roll" :min-digits="2" />
 ```
 
 - `mode` 默认为 `count`，连续计数用时 1000 毫秒。设为 `roll` 时只滚动变化的数位，用时 200 毫秒。可用 `duration` 覆盖默认时长，传 `0` 直接更新。
 - `direction` 只影响逐位滚动。默认 `auto` 递增向上、递减向下。设为 `up` 或 `down` 可以让多个数字沿同一方向滚动。
+- `tabular-digits` 默认关闭。开启后，连续计数的每位数字占用相同宽度，符号保持自然宽度。逐位滚动始终等宽。位数变化仍会改变总宽度，可用 `min-digits` 补零。
 - `precision` 指定小数位数，默认根据数值自动判断，最多 20 位。`min-digits` 指定整数部分的最少位数，默认 1，最多 32，不足时左侧补零。`separator` 默认为空字符串，设为 `","` 时整数部分每三位用逗号分隔。
 - `root-class` 作用于外框。通过 `root-style` 设置数字的字号、行高、颜色和字重，字号与行高使用 `px`。
 - 只有最新一次变化到达目标值时才触发无参数的 `finish` 事件。被打断的动画和未传 `from` 的首次显示都不触发。完整声明见[公开类型](../components/mio-count-to/types.ts)。

@@ -1,0 +1,39 @@
+<template>
+	<view class="mio-tabular-number">
+		<text v-for="(cell, index) in cells" :key="index" class="mio-t-base mio-c-emphasis mio-tabular-cell"
+			:style="cell.digit ? digitStyle : textStyle">{{ cell.text }}</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { tabularDigitStyle } from './number-style'
+
+	const props = defineProps<{
+		/** 已格式化的数字串，保留前导零和分隔符。 */
+		text: string
+		/** 数字和符号共用的文字样式。 */
+		textStyle: Record<string, string | number>
+	}>()
+	const digitStyle = computed(() => tabularDigitStyle(props.textStyle))
+	// 按位置复用数字格，连续的非数字字符保留整段自然宽度。
+	const cells = computed(() => (props.text.match(/\d|\D+/g) ?? []).map(text => ({
+		text, digit: /\d/.test(text)
+	})))
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.mio-tabular-number {
+		flex-direction: row;
+		flex-shrink: 0;
+		align-items: center;
+	}
+
+	.mio-tabular-cell {
+		flex-shrink: 0;
+		text-align: center;
+		white-space: pre;
+	}
+</style>

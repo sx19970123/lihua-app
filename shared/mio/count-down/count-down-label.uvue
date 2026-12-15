@@ -2,20 +2,24 @@
 	<view class="mio-count-down-label">
 		<template v-for="part in parts" :key="part.key">
 			<mio-count-to v-if="part.value != null" :value="part.value" :min-digits="part.digits"
-				mode="roll" direction="down" :duration="instant ? 0 : undefined" :root-style="textStyle" />
+				mode="roll" direction="down" :duration="instant ? 0 : undefined" :tabular-digits="tabularDigits" :root-style="textStyle" />
+			<tabular-number v-else-if="tabularDigits && part.key === 'S'" :text="part.text" :text-style="textStyle" />
 			<text v-else class="mio-t-base mio-c-emphasis mio-count-down-unit" :style="textStyle">{{ part.text }}</text>
 		</template>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import TabularNumber from '../tabular-number.uvue'
 	import type { CountDownPart } from './format'
 
 	defineProps<{
 		/** 只有整数段滚动，单位、分隔符和小数秒直接显示。 */
 		parts: CountDownPart[]
-		/** 外部重新校准时间时直接显示新值。 */
+		/** 校准时间或关闭滚动时直接显示新值。 */
 		instant: boolean
+		/** 小数秒使用与整数位相同的数字格宽。 */
+		tabularDigits?: boolean
 		/** 数字与分隔符共用排版。 */
 		textStyle: Record<string, string | number>
 	}>()
