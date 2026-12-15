@@ -44,18 +44,43 @@ test('横滑一次经过后自动回正，快速反向从当前画面接续', ()
     checkPose(left.sample(1000), restingPose)
 })
 
-test('点赞收藏各自按时达峰与收回，降分和取消无残留', () => {
-    const held = iconTrajectory({ kind: 'press' }, restingPose, true).sample(70)
-    checkPose(held, [0, 1, 0, .88, .88])
-    for (const [kind, time] of [['like', 214], ['favorite', 246]]) {
-        const plan = iconTrajectory({ kind }, held, true)
-        checkPose(plan.sample(time), [0, -3.2, 8, 1.29, 1.31])
-        checkPose(plan.sample(400), restingPose)
+test('点赞收藏从按压姿态直接起跳，粒子在上升期间散开，轻点也不会二次下压', () => {
+    const press = iconTrajectory({ kind: 'press' }, restingPose, true)
+    checkPose(press.sample(56), [0, 1, -3, .88, .84])
+    for (const [kind, time, end, burst] of [['like', 140, 350, 42], ['favorite', 165, 375, 55]]) {
+        const sparks = particlePaths({ kind, particles: 6 }, 0, 26)
+        assert.equal(sparks[0].start, burst)
+        assert.ok(sparks.every(s => particleStyle(s, time).opacity > 0))
+        for (const hold of [0, 16, 85]) {
+            const initial = press.sample(hold)
+            const plan = iconTrajectory({ kind }, initial, true)
+            assert.equal(plan.end, end)
+            assert.equal(plan.launchAt, null)
+            checkPose(plan.sample(0), initial)
+            const first = plan.sample(16)
+            assert.ok(first[1] < initial[1] && first[3] > initial[3] && first[4] > initial[4])
+            assert.ok(plan.sample(50)[4] > 1)
+            checkPose(plan.sample(time), [0, -3.2, 8, 1.29, 1.31])
+            checkPose(plan.sample(end), restingPose)
+        }
     }
-    const times = { unlike: 110, unfavorite: 165, fold: 300, settle: 245, release: 145 }
+})
+
+test('取消点赞收藏在内收最深处切空心再回弹，评分降分和手势取消保持原节奏', () => {
+    const held = iconTrajectory({ kind: 'press' }, restingPose, true).sample(85)
+    for (const [kind, end] of [['unlike', 220], ['unfavorite', 250]]) {
+        const plan = iconTrajectory({ kind }, held, true)
+        assert.equal(plan.end, end)
+        assert.ok(plan.launchAt > 55 && plan.launchAt <= 71)
+        checkPose(plan.sample(plan.launchAt), [0, 1.5, -9, .73, .71])
+        assert.ok(plan.sample(end * .66)[4] > 1)
+        checkPose(plan.sample(end), restingPose)
+    }
+    const times = { fold: 300, settle: 245, release: 145 }
     for (const [kind, end] of Object.entries(times)) {
         const plan = iconTrajectory({ kind }, held, true)
         assert.equal(plan.end, end)
+        assert.equal(plan.launchAt, null)
         checkPose(plan.sample(0), held)
         checkPose(plan.sample(end), restingPose)
     }
@@ -180,7 +205,7 @@ test('显示帧已排队时连点或卸载，迟到的旧回调不会再写入�
         })
     }
     await send({ kind: 'like', particles: 6 })
-    t.mock.timers.tick(214)
+    t.mock.timers.tick(140)
     frames[0]()
     const peak = state.transform.value
     assert.ok(state.sparks.value[0].opacity > 0)

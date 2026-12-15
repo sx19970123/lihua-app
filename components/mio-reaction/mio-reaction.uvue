@@ -2,8 +2,8 @@
 	<view class="mio-reaction" :class="[props.rootClass, { 'mio-reaction-action': !locked }]"
 		:style="[hitStyle, rootStyle]" @touchstart="touchStart" @touchmove="touchMove"
 		@touchend="touchEnd($event, false)" @touchcancel="touchEnd($event, true)" @mousedown="mouseDown" @click.stop>
-		<IconMotionView :size="diameter" :icon="filled" :color="activeColor" :motion="motion" reaction>
-			<mio-icon :name="active ? filled : outline" :size="diameter" :color="active ? activeColor : emptyColor" />
+		<IconMotionView :size="diameter" :icon="filled" :color="activeColor" :motion="motion" reaction @launch="onRebound">
+			<mio-icon :name="showFill ? filled : outline" :size="diameter" :color="showFill ? activeColor : emptyColor" />
 		</IconMotionView>
 		<view v-if="$slots.default" class="mio-reaction-label">
 			<slot :active="active" />
@@ -53,10 +53,22 @@
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const feedback = usePressFeedback({ blocked: () => locked.value })
 	const motion = shallowRef<IconMotion | null>(null)
+	const rebounded = ref<number | null>(null)
+	// 取消后只让实心字形跟着收缩，模型和插槽文案在松手时立即切换。
+	const showFill = computed(() => {
+		const action = motion.value
+		return active.value || (action != null && action.id !== rebounded.value
+			&& (action.kind === 'unlike' || action.kind === 'unfavorite'))
+	})
 	let sequence = 0
 	let finger: number | null = null
 	let lastTouch = -Infinity
 	let mouse: { x: number, y: number } | null = null
+
+	/** 新操作接管后丢弃上一次回弹的通知。 */
+	function onRebound(id: number) {
+		if (motion.value?.id === id) rebounded.value = id
+	}
 
 	/** 新操作接管同一个图标，关闭动画时同步清除粒子。 */
 	function animate(kind: IconMotion['kind'], burst = false) {

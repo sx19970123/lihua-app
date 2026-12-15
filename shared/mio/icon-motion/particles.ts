@@ -10,7 +10,7 @@ const rays = [
 export function particlePaths(motion: IconMotion, delay: number, size: number) {
 	const reaction = motion.kind === 'like' || motion.kind === 'favorite'
 	const count = Number.isFinite(motion.particles) ? Math.max(0, Math.trunc(motion.particles!)) : 0
-	const start = delay + (motion.kind === 'like' ? 104 : reaction ? 127 : 122)
+	const start = delay + (motion.kind === 'like' ? 42 : reaction ? 55 : 122)
 	const ratio = size / (reaction ? 26 : 34) * (reaction ? .78 : 1)
 	const order = reaction ? [0, 3, 2, 1, 4, 5] : [0, 1, 2, 3, 4, 5]
 	return order.slice(0, count).map((ray, index) => {

@@ -72,10 +72,11 @@ Rate 用数字表示分值，Reaction 用布尔值表示激活状态。两者都
 - `v-model` 默认值为 `false`。默认 `type="like"` 用爱心和 `danger`，`type="favorite"` 用星星和 `gold`。`color` 接受单个预设色、语义色或 HEX 色号。默认插槽可按 `active` 展示文案，图标和文字共用点击区。
 - `size`、`icon-size`、`readonly`、`disabled`、`animated`、`burst`、`haptic` 的用法与 Rate 一致。`root-class` 和 `root-style` 作用于包住图标和文字的外壳。
 - 点按立即切换，依次触发 `update:modelValue`、`change`。请求、权限、连续点击的响应顺序与失败回退由页面处理。外部赋值只同步状态，不再次发事件或播放庆祝动画。
-- 激活时先压缩，再弹起并微旋转，向外散出 6 颗同形小图标。两种主图标均在 400ms 左右落稳，点赞约 214ms 达到峰值，收藏约 246ms。取消时轻微内缩并回正，点赞约 110ms，收藏约 165ms。
+- 按下时图标轻微压缩。激活时松手直接起跳，向外散出 6 颗同形小图标。点赞在 140ms 达到峰值，350ms 落稳。收藏在 165ms 达到峰值，375ms 落稳。
+- 取消时实心图标先缩小，在最小处切换为空心，随后轻轻回弹。点赞约 220ms 回正，收藏约 250ms 回正。模型、事件和插槽文案仍在松手时更新。关闭动效时字形也立即切换。
 
 ## 验证
 
-- [评分](../scripts/mio-tests/rate.mjs)、[点赞与收藏](../scripts/mio-tests/reaction.mjs)和[图标动效](../scripts/mio-tests/icon-motion.mjs)的 33 项专项用例覆盖事件顺序、接力上色、半星延迟量测、滑动回正、动效打断、明暗配色和请求回退等场景。
+- [评分](../scripts/mio-tests/rate.mjs)、[点赞与收藏](../scripts/mio-tests/reaction.mjs)和[图标动效](../scripts/mio-tests/icon-motion.mjs)的 35 项专项用例覆盖事件顺序、接力上色、半星延迟量测、滑动回正、松手起跳、取消回弹、连点打断、明暗配色和请求回退等场景。
 - 主项目、Lite 和标准版独立工程均通过 Web、微信小程序、iOS、Android 编译。Web 已检查 320px 和 375px 下的明暗主题、尺寸和样式开关，另测触摸、鼠标、滚动取消、快速折返和连续切换。
 - 真机还需检查按压和滑动触感、微信页面滚动、半星命中，以及接力和粒子的流畅度。字库新增 `star-filled`、`heart`、`heart-filled`，保留原编码。若热更新后缺少新图标，先完整重编译并重启应用加载新字库。

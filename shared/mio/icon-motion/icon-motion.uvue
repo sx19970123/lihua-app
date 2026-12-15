@@ -32,7 +32,7 @@
 		reaction?: boolean
 	}>()
 	const emit = defineEmits<{
-		/** 接力等待结束，在绘制首个弹跳帧时通知评分组件。 */
+		/** 在接力起跳或内收回弹的对应帧通知宿主切换图标。 */
 		(e: 'launch', id: number): void
 	}>()
 
@@ -68,15 +68,15 @@
 			return
 		}
 		const plan = iconTrajectory(motion, current, !!props.reaction)
-		let pending = plan.delay > 0 && (motion.kind === 'cross' || motion.kind === 'pop') ? motion.id : undefined
+		let pending = plan.launchAt
 		const particles = particlePaths(motion, plan.delay, size.value)
 		const end = particles.reduce((ms, path) => Math.max(ms, path.start + path.duration), plan.end)
 		// 预挂载透明图标，接力等待期间只更新主图标。
 		if (particles.length || sparks.value.length) sparks.value = particles.map(path => particleStyle(path, 0))
 		playback.play(elapsed => {
-			if (pending != null && elapsed >= plan.delay) {
-				emit('launch', pending)
-				pending = undefined
+			if (pending != null && elapsed >= pending) {
+				pending = null
+				if (motion.id != null) emit('launch', motion.id)
 			}
 			render(plan.sample(elapsed))
 			if (elapsed >= end) {

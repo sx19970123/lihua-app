@@ -52,19 +52,21 @@ function glide(velocity: number) {
 	] }
 }
 
-/** 点赞先于收藏达到弹跳峰值，取消时快速缩回。 */
+/** 松手后从按压姿态直接起跳。取消时先内收，再以较小的幅度回弹。 */
 function reactionJump(like: boolean, active: boolean) {
-	if (!active) return { duration: like ? 110 : 165, points: [
-		point(.28, 0, 1.5, -10, .73, .71), point(.46, 0, 1, -6, .83, .82),
-		point(.72, 0, -.6, 2, 1.045), point()
+	if (!active) return { duration: like ? 220 : 250, points: [
+		point(.28, 0, 1.5, -9, .73, .71),
+		point(.46, 0, .38, -4, .91, .94),
+		point(.66, 0, -.65, 2, 1.055, 1.065),
+		point(.87, 0, .12, -.4, .992, .985), point()
 	] }
 	const h = 3.2
-	return { duration: 400, points: [
-		point(like ? .18 : .15, 0, 1, -5, .88, .78),
-		point(like ? .535 : .615, 0, -h, 8, 1.29, 1.31),
-		point(like ? .665 : .71, 0, -h * .52, 3, 1.12),
-		point(like ? .805 : .83, 0, .55, -2, .96, .94),
-		point(.915, 0, -.3, 1, 1.025), point()
+	return { duration: like ? 350 : 375, points: [
+		point(.14, 0, -1.15, 1.5, 1.075, 1.13),
+		point(like ? .4 : .44, 0, -h, 8, 1.29, 1.31),
+		point(like ? .56 : .59, 0, -h * .55, 3, 1.12),
+		point(like ? .72 : .74, 0, .55, -2, .96, .94),
+		point(.87, 0, -.3, 1, 1.025), point()
 	] }
 }
 
@@ -72,7 +74,7 @@ function reactionJump(like: boolean, active: boolean) {
 function sequence(motion: IconMotion, reaction: boolean) {
 	switch (motion.kind) {
 		case 'press': return reaction
-			? { duration: 70, points: [point(1, 0, 1, 0, .88)] }
+			? { duration: 56, points: [point(1, 0, 1, -3, .88, .84)] }
 			: { duration: 87, points: [point(1, 0, .85, 0, .947, .91)] }
 		case 'cross': return scoreJump(false)
 		case 'pop': return scoreJump(true)
@@ -93,6 +95,9 @@ export function iconTrajectory(motion: IconMotion, initial: IconPose, reaction: 
 	const delay = Number.isFinite(motion.delay) ? Math.max(0, motion.delay!) : 0
 	const end = delay + duration
 	for (const frame of points) frame.time = delay + frame.time * duration
+	// 评分在各自接力开始时点亮，取消点赞或收藏在内收最深处切换为空心。
+	const launchAt = motion.kind === 'unlike' || motion.kind === 'unfavorite' ? points[0].time
+		: delay > 0 && (motion.kind === 'cross' || motion.kind === 'pop') ? delay : null
 	if (delay > 0) points.unshift({ time: delay, pose: restingPose })
 	if (delay > 140) points.unshift({ time: 140, pose: restingPose })
 	points.unshift({ time: 0, pose: initial })
@@ -125,5 +130,5 @@ export function iconTrajectory(motion: IconMotion, initial: IconPose, reaction: 
 		}
 		return pose
 	}
-	return { delay, end, sample }
+	return { delay, end, launchAt, sample }
 }
