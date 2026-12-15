@@ -33,6 +33,8 @@ export interface SegmentedProps {
 	block?: boolean
 	/** 自绘分段器的按压高亮，默认开启。 */
 	hover?: boolean
+	/** 自绘滑块拖过端点时，轨道随之拉伸，默认开启。 */
+	elastic?: boolean
 	// @mio:standard
 	/** iOS 26+ 横向时每段可用文字或图标。图文同段、插槽或原生字形不可用时整组回退。 */
 	useNative?: boolean

@@ -24,6 +24,8 @@ export interface SwitchProps {
 	thumbShape?: 'capsule' | 'circle'
 	/** 自绘把手最多拉长的距离（px），默认 12。设为 0 关闭拉长，仍可滑动和撞边压缩。 */
 	maxStretch?: number
+	/** 拖过端点时自绘轨道与滑钮一起拉伸，默认开启。 */
+	elastic?: boolean
 	/** 自绘开关拖入端点区或确认切换时轻震，同一端点松手不重复。默认开启。 */
 	haptic?: boolean
 	// @mio:standard

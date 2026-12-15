@@ -21,14 +21,20 @@ export const createSegmentedMotion = (ctx : SegmentedContext) : SegmentedMotion 
 		ctx.springCtl.cancel()
 		const previousValue = ctx.selection.valueAt(ctx.index.value)
 		const from = visualOffset()
+		// 只有越界松手才带动轨道回弹，点选和普通甩动保留撞边压缩。
+		const travel = (ctx.items.value.length - 1) * ctx.segmentLength.value
+		const edge = from < 0 ? -1 : from > travel ? 1 : 0
+		let releasing = edge !== 0 && (ctx.dragOffset.value != null || ctx.animatedFrame.value?.elasticRelease === true)
 		const to = Math.max(0, idx) * ctx.segmentLength.value
 		ctx.index.value = idx
 		ctx.dragOffset.value = null
 		if (ctx.segmentLength.value > 0 && (Math.abs(to - from) >= 0.5 || velocity !== 0)) {
 			const length = ctx.segmentLength.value
 			ctx.springCtl.run({ from, distance: to - from, velocity,
-				travel: (ctx.items.value.length - 1) * length, thumbLength: length },
-				frame => { ctx.animatedFrame.value = frame }, springDone)
+				travel, thumbLength: length }, frame => {
+				if (releasing && (frame.raw - frame.position) * edge <= 0) releasing = false
+				ctx.animatedFrame.value = releasing ? { ...frame, elasticRelease: true } : frame
+			}, springDone)
 		} else {
 			ctx.animatedFrame.value = null
 		}

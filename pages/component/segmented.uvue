@@ -11,7 +11,7 @@
 								:root-class="insetGroup ? 'seg-demo-inset' : undefined"
 								:root-style="dimGroup ? { opacity: 0.55 } : undefined"
 								:use-native="playNative" :glass="glassSupported ? { enabled: playGlass } : undefined"
-								:vertical="playVertical" :shape="playShapeTyped" :block="playBlock" :disabled="playDisabled" :hover="playHover"
+								:vertical="playVertical" :shape="playShapeTyped" :block="playBlock" :disabled="playDisabled" :hover="playHover" :elastic="playElastic"
 								@change="playChangeCount++" />
 						</view>
 
@@ -46,6 +46,7 @@
 									<mio-space-item><mio-checkbox v-model:checked="dimGroup" label="整组半透明（root-style）" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="playBlock" label="铺满宽度(block)" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="playHover" label="按压高亮(hover)" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playElastic" label="轨道拉伸(elastic)" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="playDisabled" label="全局禁用" /></mio-space-item>
 								</mio-space>
 							</view>
@@ -124,6 +125,7 @@
 	const playNative = ref(false)
 	const playBlock = ref<boolean>(true)
 	const playHover = ref<boolean>(true)
+	const playElastic = ref<boolean>(true)
 	const playDisabled = ref<boolean>(false)
 	const insetGroup = ref(false)
 	const dimGroup = ref(false)

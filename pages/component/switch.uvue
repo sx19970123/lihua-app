@@ -28,7 +28,7 @@
 						<view class="demo-stage mio-overflow-visible">
 							<view class="switch-demo-preview">
 								<mio-switch v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
-									:use-native="useNative" :loading="loading" :disabled="disabled" :readonly="readonly"
+									:elastic="elastic" :use-native="useNative" :loading="loading" :disabled="disabled" :readonly="readonly"
 									:thumb-color="coloredThumb ? 'purple' : undefined"
 									:checked-text="labels ? '已开启通知' : ''" :unchecked-text="labels ? '关' : ''"
 									:checked-icon="icons ? 'check' : undefined" :unchecked-icon="icons ? 'close' : undefined"
@@ -60,6 +60,7 @@
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">状态与交互</text>
 								<mio-space wrap gap="md">
+									<mio-space-item><mio-checkbox v-model:checked="elastic" label="轨道拉伸（elastic）" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="enabled" label="从外部切换开关" /></mio-space-item>
 									<mio-space-item><mio-button size="small" text="测试轻震" @click="testHaptic" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="loading" label="加载中" /></mio-space-item>
@@ -112,6 +113,7 @@ const canUseNative = isIOSAtLeast(26)
 const comparison = ref(false)
 const narrowHost = ref(false)
 const enabled = ref(false)
+const elastic = ref(true)
 const useNative = ref(canUseNative)
 const coloredThumb = ref(false)
 const size = ref<SwitchSize>('default')

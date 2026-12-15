@@ -15,9 +15,11 @@
 		<!-- @mio:end -->
 		<!-- 按形状重建轨道，让 App 端重新应用对应的圆角。 -->
 		<view v-if="!nativeActive" :key="trackKey" class="mio-segmented-track"
-			:class="[isRound ? 'mio-segmented-track-round' : 'mio-segmented-track-default', vertical ? 'mio-segmented-track-vertical' : '']"
+			:class="vertical ? 'mio-segmented-track-vertical' : ''"
 			@touchstart="onTouchStart" @touchmove="onFeedbackTouchMove"
 			@touchend="onFeedbackTouchEnd" @touchcancel="onFeedbackTouchCancel">
+			<view class="mio-segmented-backdrop" :style="trackStyle"
+				:class="isRound ? 'mio-segmented-track-round' : 'mio-segmented-track-default'" />
 			<view ref="groupEl" class="mio-segmented-group">
 				<!-- 按压高亮：与滑块同形同位，层序在滑块下 -->
 				<view v-if="showPressGhost && pressIdx >= 0 && ready" class="mio-segmented-ghost mio-segmented-pressed"
@@ -44,13 +46,13 @@
 					<view v-for="(opt, i) in items" :key="opt.value" class="mio-segmented-item" :class="[itemCls, vertical && index === i ? 'mio-segmented-drag-vertical' : '']"
 						:style="cellStyle" @touchstart="onFeedbackTouchStart($event, i)" @click="onItemTap(i)">
 						<!-- 图标槽：icon 字段兜底，或 #icon 插槽按段自定义 -->
-						<view v-if="hasIcon" class="mio-segmented-icon" :class="iconCls">
+						<view v-if="hasIcon" class="mio-segmented-icon" :class="iconCls" :style="contentStyle">
 							<slot name="icon" :item="opt" :index="i" :selected="index === i">
 								<mio-icon v-if="opt.icon !== ''" class="mio-segmented-icon-glyph" :class="glyphCls[i]"
 									:name="opt.icon" />
 							</slot>
 						</view>
-						<text v-if="opt.label !== ''" class="mio-segmented-label" :class="labelCls[i]">{{ opt.label }}</text>
+						<text v-if="opt.label !== ''" class="mio-segmented-label" :class="labelCls[i]" :style="contentStyle">{{ opt.label }}</text>
 					</view>
 				</view>
 			</view>
@@ -90,7 +92,8 @@
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
 	const props = withDefaults(defineProps<SegmentedProps>(), {
 		block : true,
-		hover : true
+		hover : true,
+		elastic : true
 	})
 
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
@@ -157,7 +160,7 @@
 	// @mio:lite const { pressed: showPressGhost } = press
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { items, index, isRound, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon, pointerCls, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
+	const { items, index, isRound, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon, pointerCls, trackStyle, contentStyle, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
 	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
 	const { onItemTouchStart, onItemTap } = ctx.tap
 
@@ -286,7 +289,17 @@
 
 	.mio-segmented-track {
 		overflow: visible;
+		position: relative;
 		padding: 0 $thumb-inset;
+	}
+
+	.mio-segmented-backdrop {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		pointer-events: none;
 		background-color: var(--mio-secondary-bg);
 	}
 

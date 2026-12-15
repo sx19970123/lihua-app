@@ -65,25 +65,32 @@ export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof u
 			origin = props.beforeChange ? endpoint() : progress.value
 			edgeZone = edgeAt(origin, null)
 		}
-		dragProgress = Math.min(1, Math.max(0, origin + dx / dragTravel))
-		if (!props.beforeChange) {
-			if (dragProgress !== progress.value) {
-				if (collision.value != null) {
-					origin += motion.resumeDrag()
-					dragProgress = Math.min(1, Math.max(0, origin + dx / dragTravel))
-				}
-				progress.value = dragProgress
-				const edge = edgeAt(dragProgress, edgeZone)
-				if (edge != null && edge !== edgeZone && tick()) lastFeedbackEdge = edge
-				edgeZone = edge
-				const towardWall = dragProgress === 1 ? velocity : -velocity
-				if ((dragProgress === 0 || dragProgress === 1) && towardWall > FLING_SPEED) motion.flingTo(dragProgress, towardWall)
-			}
+		let raw = origin * dragTravel + dx
+		dragProgress = Math.min(1, Math.max(0, raw / dragTravel))
+		if (props.beforeChange) {
+			// 等待确认的滑钮不跨端预览，只允许从当前端向外牵引。
+			motion.pullEdge(endpoint() === 0 ? Math.min(0, raw) : Math.max(0, raw - dragTravel))
+			return
 		}
+		if (collision.value != null && (dragProgress !== progress.value || (props.elastic && (raw < 0 || raw > dragTravel)))) {
+			origin += motion.resumeDrag()
+			raw = origin * dragTravel + dx
+			dragProgress = Math.min(1, Math.max(0, raw / dragTravel))
+		}
+		// 端点进度不再变化时，仍须逐帧更新牵引量。
+		motion.pullEdge(raw - Math.max(0, Math.min(dragTravel, raw)))
+		if (dragProgress === progress.value) return
+		progress.value = dragProgress
+		const edge = edgeAt(dragProgress, edgeZone)
+		if (edge != null && edge !== edgeZone && tick()) lastFeedbackEdge = edge
+		edgeZone = edge
+		const towardWall = dragProgress === 1 ? velocity : -velocity
+		if (!motion.pull.value && (dragProgress === 0 || dragProgress === 1) && towardWall > FLING_SPEED) motion.flingTo(dragProgress, towardWall)
 	}
 	/** 按松手位置提交一次，取消时吸附回已确认端。 */
 	function end(cancel: boolean) {
 		id = null
+		if (horizontal) motion.restorePull()
 		motion.release()
 		const speed = horizontal && Date.now() - sampleTime < 80 ? velocity : 0
 		let target = 1 - endpoint()
@@ -159,6 +166,7 @@ export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof u
 
 	/** 父值、锁定状态或控件模式变化时放弃本次手势。 */
 	function clear() {
+		if (id != null && horizontal) motion.restorePull()
 		id = null
 		// #ifdef WEB
 		removeMouse()

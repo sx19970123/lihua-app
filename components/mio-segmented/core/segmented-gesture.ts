@@ -1,6 +1,6 @@
 // 分段器·手势：方向判定、滑块拖动、速度采样、松手选段与到位轻震
 import { DRAG_SLOP, findTouch, smoothDragVelocity, touchHasEnded } from '@/utils/mio/components/touch'
-import { damp } from '@/utils/mio/damping'
+import { damp, rubberDistance } from '@/utils/mio/damping'
 import { haptic } from '@/utils/mio/haptic'
 import type { SegmentedContext } from '../segmented-context'
 
@@ -23,6 +23,8 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 	let startY = 0
 	let lockPosition : number | null = null
 	let baseOffset = 0
+	let heldPull = 0
+	let heldOver = 0
 	let dragging : boolean | null = null
 	let startClient = 0
 	let hitStart = 0, hitEnd = 0
@@ -79,9 +81,9 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 		hitStart = ctx.index.value
 		hitEnd = hitStart + 1
 		if (length > 0) {
-			const frame = ctx.animatedFrame.value ?? ctx.springCtl.project(x0, (ctx.items.value.length - 1) * length, length)
-			hitStart = (frame.position + (frame.edge > 0 ? frame.compression : 0)) / length
-			hitEnd = hitStart + 1 - frame.compression / length
+			const bounds = ctx.thumbBounds.value
+			hitStart = bounds.start / length
+			hitEnd = bounds.end / length
 		}
 		tickIndex = length > 0 ? nearestEnabled(x0 / length, 0) : ctx.index.value
 		originMeasurement = ctx.layout.measure(true)
@@ -94,14 +96,26 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 		const maxOffset = (ctx.items.value.length - 1) * length
 		const raw = baseOffset + position - lockPosition
 		const bounded = Math.max(0, Math.min(maxOffset, raw))
-		const x = bounded + damp(raw - bounded, OVER_DRAG)
+		const over = raw - bounded
+		let x: number
+		// 重抓后向内拖只消耗可见拉伸量，向外拖则继续沿原阻尼曲线延伸。
+		if (heldPull * over <= 0) {
+			heldPull = 0
+			x = bounded + damp(over, OVER_DRAG)
+		} else if (Math.abs(over) < Math.abs(heldPull)) {
+			x = bounded + Math.sign(over) * rubberDistance(Math.abs(over), ctx.thumbBounds.value.limit, 1)
+		} else {
+			x = bounded + heldOver + damp(over - heldPull, OVER_DRAG)
+		}
 		const previous = ctx.dragOffset.value ?? baseOffset
 		if (x === previous) return
 		ctx.dragOffset.value = x
 		const dt = now - trackT
 		if (dt > 0) {
-			velMs = smoothDragVelocity(velMs, (x - lastOffset) / dt, dt)
-			lastOffset = x
+			// 接管时反算出的弹簧位移可能远大于手指位移，不能用于预测松手速度。
+			const sample = heldPull ? bounded + ctx.thumbBounds.value.pull : x
+			velMs = smoothDragVelocity(velMs, (sample - lastOffset) / dt, dt)
+			lastOffset = sample
 			trackT = now
 		}
 		const near = nearestEnabled(x / length, x - previous)
@@ -134,12 +148,14 @@ export const createSegmentedGesture = (ctx : SegmentedContext) : SegmentedGestur
 				startClient <= origin + hitEnd * length + THUMB_HIT_MARGIN
 			if (!dragging) return
 			const cur = ctx.motion.visualOffset()
+			heldPull = ctx.thumbBounds.value.pull
 			ctx.springCtl.cancel()
 			ctx.animatedFrame.value = null
 			ctx.dragOffset.value = cur
 			const bounded = Math.max(0, Math.min((ctx.items.value.length - 1) * length, cur))
-			baseOffset = bounded + (cur - bounded) / OVER_DRAG
-			lastOffset = cur
+			heldOver = cur - bounded
+			baseOffset = bounded + (heldPull || heldOver / OVER_DRAG)
+			lastOffset = heldPull ? baseOffset : cur
 		}
 		dragTo(ctx.props.vertical ? y : x, now)
 	}

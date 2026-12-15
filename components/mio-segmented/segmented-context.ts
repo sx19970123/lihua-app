@@ -12,12 +12,17 @@ import type { SegmentedLayout } from './core/segmented-layout'
 import type { SegmentedMotion } from './core/segmented-motion'
 import type { SegmentedSelection } from './core/segmented-selection'
 import type { SegmentedTap } from './core/segmented-tap'
+import { rubber } from '@/utils/mio/damping'
 import { createSliderMotion, type SliderFrame } from '@/utils/mio/slider-motion'
 
 import type { SegmentedEmit, SegmentedOption, SegmentedProps, SegItem } from './types'
 
-// 入口已为这两项设置默认值。
-type ResolvedSegmentedProps = SegmentedProps & Required<Pick<SegmentedProps, 'block' | 'hover'>>
+// 入口已为以下属性设置默认值。
+type ResolvedSegmentedProps = SegmentedProps & Required<Pick<SegmentedProps, 'block' | 'hover' | 'elastic'>>
+
+const FOLLOW_RATIO = 0.25
+
+type SegmentedFrame = SliderFrame & { elasticRelease ?: boolean }
 
 type SegmentedTransformStyle = { width ?: string, height ?: string, transform : string }
 
@@ -50,7 +55,10 @@ export type SegmentedContext = {
 	// 每段沿排列方向的长度（px）；拖动位移 dragOffset 与弹簧位移 animatedFrame 是 :style 载体，null=该通道没有在用
 	segmentLength : Ref<number>
 	dragOffset : Ref<number | null>
-	animatedFrame : Ref<SliderFrame | null>
+	animatedFrame : Ref<SegmentedFrame | null>
+	thumbBounds : ComputedRef<{ start: number, end: number, pull: number, limit: number }>
+	contentStyle : ComputedRef<{ transform: string }>
+	trackStyle : ComputedRef<{ transform: string }>
 	pointerStyle : ComputedRef<SegmentedTransformStyle>
 	// 按压高亮的段序号；-1=没有
 	pressIdx : Ref<number>
@@ -136,27 +144,65 @@ export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : Se
 		+ (ready.value && index.value >= 0 ? '' : ' mio-segmented-pointer-hide'))
 
 	// 滑块位移：拖动 dragOffset 1:1 跟手 / 弹簧 animatedFrame 逐帧 / 稳态=index×segmentLength（全 JS 驱动，走 :style 绑定）；
-	// 越过两端时外缘钉在端点，越界量转成宽度压缩（缩放原点居中，平移量=压缩量的一半）
 	const segmentLength = ref<number>(0)
 	const dragOffset = ref<number | null>(null)
-	const animatedFrame = ref<SliderFrame | null>(null)
+	const animatedFrame = ref<SegmentedFrame | null>(null)
 	const springCtl = createSliderMotion({ stiffness: 300, damping: 27, compressionRatio: 0.32, maxCompressionRatio: 0.14 })
 	// 滑块、按压高亮与涟漪共享同一段的尺寸和偏移。
-	const segmentStyle = (offset : number, scale : number = 1) : SegmentedTransformStyle => {
+	const segmentStyle = (offset : number, scale : number = 1, cross : number = 1) : SegmentedTransformStyle => {
 		const count = items.value.length
 		const extent = count > 0 ? (100 / count) + '%' : '0px'
 		const axis = props.vertical ? 'Y' : 'X'
+		const crossAxis = props.vertical ? 'X' : 'Y'
 		const transform = `translate${axis}(${offset}px)` + (scale === 1 ? '' : ` scale${axis}(${scale})`)
+			+ (cross === 1 ? '' : ` scale${crossAxis}(${cross})`)
 		return props.vertical ? { height: extent, transform } : { width: extent, transform }
 	}
 
-	const pointerStyle = computed<SegmentedTransformStyle>(() => {
+	const thumbBounds = computed(() => {
 		const length = segmentLength.value
 		const end = Math.max(0, items.value.length - 1) * length
 		const frame = dragOffset.value == null && animatedFrame.value != null ? animatedFrame.value
 			: springCtl.project(dragOffset.value ?? Math.max(0, index.value) * length, end, length)
-		if (length <= 0 || frame.compression === 0) return segmentStyle(frame.position)
-		return segmentStyle(frame.position + frame.edge * frame.compression / 2, 1 - frame.compression / length)
+		// 手势已做一次线性阻尼。只对视觉位移限幅，保留原始弹簧速度与选段投影。
+		const over = frame.raw - frame.position
+		const limit = Math.min(14, length * 0.25)
+		const elastic = props.elastic && (dragOffset.value != null || animatedFrame.value?.elasticRelease === true)
+		const extra = elastic ? rubber(Math.abs(over), limit, 1) : 0
+		// 越界量的 1/4 带动整体平移，剩余部分只延伸受力端。
+		const pull = extra > 0 ? Math.sign(over) * extra : 0
+		const shift = pull * FOLLOW_RATIO
+		const stretch = pull - shift
+		const cross = limit > 0 ? 1 - 0.08 * Math.abs(stretch) / limit : 1
+		const compression = extra > 0 ? 0 : frame.compression
+		const start = frame.position + shift + Math.min(0, stretch) + (frame.edge > 0 ? compression : 0)
+		const delta = Math.abs(stretch) - compression
+		return { start, end: start + length + delta, delta, pull, limit, cross }
+	})
+
+	// 背景单独延伸，组的量测、文字与触区不参与缩放。
+	// 普通滑动只更新滑块。用数值隔离逐帧位置，避免为所有图文重复创建样式。
+	const pull = computed(() => thumbBounds.value.pull)
+	const shift = computed(() => pull.value * FOLLOW_RATIO)
+	const crossScale = computed(() => thumbBounds.value.cross)
+	const trackStyle = computed(() => {
+		const cross = crossScale.value
+		const start = Math.min(shift.value, pull.value) + 'px'
+		const end = -Math.max(shift.value, pull.value) + 'px'
+		return props.vertical
+			? { top: start, bottom: end, transform: `scaleX(${cross})` }
+			: { left: start, right: end, transform: `scaleY(${cross})` }
+	})
+
+	// 只平移图文，段位触区与 groupEl 的量测原点保持不变。
+	const contentStyle = computed(() => ({
+		transform: `translate${props.vertical ? 'Y' : 'X'}(${shift.value}px)`
+	}))
+
+	const pointerStyle = computed<SegmentedTransformStyle>(() => {
+		const length = segmentLength.value
+		const { start, delta, cross } = thumbBounds.value
+		return segmentStyle(start + delta / 2, length > 0 ? 1 + delta / length : 1, cross)
 	})
 
 	const pressIdx = ref<number>(-1)
@@ -204,6 +250,9 @@ export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : Se
 		segmentLength,
 		dragOffset,
 		animatedFrame,
+		thumbBounds,
+		trackStyle,
+		contentStyle,
 		pointerStyle,
 		pressIdx,
 		ghostStyle,

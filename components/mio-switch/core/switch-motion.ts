@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { damp } from '@/utils/mio/damping'
 import { createSpringControl } from '@/utils/mio/spring'
 import { createMagneticSliderMotion, createSliderPlayback, type SliderFrame } from '@/utils/mio/slider-motion'
 import type { SwitchProps } from '../types'
@@ -9,6 +10,7 @@ const PRESS_DURATION = 36
 const STANDARD_TAP_STRETCH_PX = 9.5
 const PRESS_SHARE = 0.35
 const DEFAULT_MAX_STRETCH = 12
+export const TRACK_PULL_LIMIT = 6
 const LOADING_STRETCH = 0.13
 
 // 从松手时显示的宽度连续采样；已经拉到峰值时直接进入复原。
@@ -33,16 +35,43 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 	let dragTravel = 1
 	let gliding = false
 	const progress = ref(endpoint())
+	// 轨道形变独立于开关进度，回弹中重新抓取时沿用可见位移。
+	const pull = ref(0)
+	const recovery = createSliderPlayback()
+	let held = 0
+	function clearPull() {
+		recovery.cancel()
+		held = pull.value = 0
+	}
+	watch(() => props.elastic, enabled => { if (!enabled) clearPull() })
+	function pullEdge(over: number) {
+		if (!props.elastic) return
+		// 接管时仅向原侧继续外拉才继承形变，不把上次位移计入切换行程。
+		if (over * held <= 0) held = 0
+		pull.value = held + damp(over, 0.35, TRACK_PULL_LIMIT - Math.abs(held))
+	}
+	function restorePull() {
+		const from = pull.value
+		if (!from) return
+		recovery.play(ms => {
+			const remaining = Math.max(0, 1 - ms / 200)
+			pull.value = from * remaining ** 3
+			return remaining === 0
+		})
+	}
 	// 相对静止宽度的变化量：正值拉长，负值压短。
 	const thumbStretch = ref(0)
+	const maxStretch = computed(() => {
+		const limit = props.maxStretch ?? DEFAULT_MAX_STRETCH
+		return Number.isFinite(limit) ? Math.max(0, limit) : DEFAULT_MAX_STRETCH
+	})
 	const tapStretch = computed(() => {
 		const width = thumbWidth()
-		const limit = props.maxStretch ?? DEFAULT_MAX_STRETCH
 		// 圆钮按直径、胶囊按行程计算拉伸上限。
 		const circle = props.thumbShape === 'circle'
 		const travelRatio = circle ? 0.5 : STANDARD_TAP_STRETCH_PX / 22
 		const widthRatio = circle ? 0.5 : 0.4
-		const px = Math.min(travel() * travelRatio, width * widthRatio, Number.isFinite(limit) ? limit : DEFAULT_MAX_STRETCH)
+		const px = Math.min(travel() * travelRatio, width * widthRatio, maxStretch.value)
 		return width > 0 ? Math.max(0, px) / width : 0
 	})
 	const pressStretch = computed(() => tapStretch.value * PRESS_SHARE)
@@ -149,6 +178,8 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 
 	/** 确认横拖后从当前可见位置接管，锁定本次手势的行程。 */
 	function beginDrag() {
+		recovery.cancel()
+		held = pull.value
 		dragTravel = Math.max(1, travel())
 		if (!props.beforeChange) {
 			const moving = gliding || flingTarget != null
@@ -188,6 +219,7 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 
 	/** 外部接管或模式切换时立即回到已提交的值。 */
 	function reset() {
+		clearPull()
 		release()
 		stopGlide()
 		stopFling()
@@ -238,6 +270,6 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 		if (!gliding && flingTarget == null && !props.beforeChange) slideTo(endpoint())
 	}
 
-	return { progress, thumbStretch: visibleStretch, collision, press, beginDrag, resumeDrag,
+	return { progress, pull, maxStretch, pullEdge, restorePull, thumbStretch: visibleStretch, collision, press, beginDrag, resumeDrag,
 		release, approve, reset, slideTo, flingTo, cancelPress }
 }
