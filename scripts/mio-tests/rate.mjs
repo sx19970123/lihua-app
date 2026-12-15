@@ -66,6 +66,56 @@ test('Rate 初始点满分，立即确认，只有最后一颗带粒子，降分
     assert.equal(pulses.length, 2)
 })
 
+test('Rate 分数立即提交，接力从原分逐颗上色，末颗起跳时才填充半星', async t => {
+    const { tap, score, color, items, motions, launch, set, events, pulses } = await setup(t, {
+        modelValue: 1.5, step: .5, color: ['danger', 'success']
+    })
+    tap(4.5)
+    await set({ modelValue: 4.5 })
+    assert.equal(score.value, 4.5)
+    const target = color.value
+    assert.deepEqual(items.value.map(item => item.fill), [1, 1, 0, 0, 0])
+    for (const index of [2, 3, 4]) {
+        launch(index, motions.value[index].id)
+        assert.deepEqual(items.value.map(item => item.fill), [1, 1, 1, index >= 3 ? 1 : 0, index === 4 ? .5 : 0])
+        assert.equal(color.value, target)
+    }
+    assert.deepEqual(events, [['update:modelValue', 4.5], ['change', 4.5]])
+    assert.deepEqual(pulses, ['light'])
+})
+
+test('Rate 接力中改分、改为滑动或离页，旧动作不能提前点亮下一轮的星', async t => {
+    const { tap, start, move, end, hide, displayScore, motions, launch, set } = await setup(t)
+    tap(5)
+    const old = motions.value
+    assert.equal(displayScore.value, 1)
+    launch(1, old[1].id)
+    assert.equal(displayScore.value, 2)
+    start(1, 22)
+    launch(4, old[4].id)
+    assert.equal(displayScore.value, 2)
+    end(22)
+    assert.equal(displayScore.value, 1)
+    tap(5)
+    launch(4, old[4].id)
+    assert.equal(displayScore.value, 2)
+    start(2, 66)
+    move(145)
+    assert.equal(displayScore.value, 4)
+    end(145)
+    tap(1)
+    tap(5)
+    hide()
+    assert.equal(displayScore.value, 5)
+    tap(1)
+    tap(5)
+    await set({ modelValue: 3 })
+    assert.equal(displayScore.value, 3)
+    await set({ modelValue: undefined, animated: false })
+    tap(5)
+    assert.equal(displayScore.value, 5)
+})
+
 test('Rate 逐级加分只弹起新增图标，粒子按比例分档，单独关闭动效和轻震', async t => {
     const { tap, motions, pulses, set, score } = await setup(t)
     for (const [index, particles] of [0, 0, 2, 4, 6].entries()) {

@@ -35,7 +35,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] Stepper 验证 — 31 项专项测试通过。主项目、Lite 和标准版独立示例均通过 iOS、Android、微信小程序和 Web 编译。Web 已在 320px、375px 和明暗主题检查外观切换、跨位、长按归零、收起时保留原数字及中途展开、输入框聚焦与多位数字显示、输入校正和触区。另测滚动取消和鼠标松开后的分隔线回位。
 - [ ] [Stepper 真机验收](../pages/component/stepper.uvue) — 检查双键挤压与轻震、长按归零后重新展开、滚动取消、点入不自动全选、手动选择与失焦提交，以及明暗主题下的按压反馈。
 - [x] [Rate 评分](./mio-rate.md) — `mio-rate` 支持整星、半星、横滑预览、接力弹跳和按分值散出粒子。配色可混用预设色、语义色和 HEX 色号。
-- [x] [Rate 与 Reaction 验证](./mio-rate.md#验证) — 30 项专项测试通过。主项目、Lite 和标准版独立工程均通过 iOS、Android、微信小程序和 Web 编译。Web 已检查 320px、375px 的明暗主题与触摸、鼠标操作。
+- [x] [Rate 与 Reaction 验证](./mio-rate.md#验证) — 33 项专项测试通过。主项目、Lite 和标准版独立工程均通过 iOS、Android、微信小程序和 Web 编译。Web 已检查 320px、375px 的明暗主题与触摸、鼠标操作，逐帧核对了满星和半星的接力上色。
 - [ ] [评分](../pages/component/rate.uvue)和[点赞收藏](../pages/component/reaction.uvue)真机验收 — 检查半星命中、纵向滚动、停指回正、触感、满分接力、粒子流畅度与连续点赞取消。
 
 #### Slider 验证记录

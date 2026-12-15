@@ -94,6 +94,24 @@ async function fixture(t, targets = new Set(['MP-WEIXIN'])) {
     return { ...view, hide, show, send }
 }
 
+test('评分接力在各自弹跳开始的帧只通知一次上色，中途替换不再通知旧动作', async t => {
+    const { send, events, state } = await fixture(t)
+    await send({ id: 1, kind: 'cross', delay: 70 })
+    t.mock.timers.tick(64)
+    assert.deepEqual(events, [])
+    assert.equal(state.transform.value, 'none')
+    t.mock.timers.tick(16)
+    assert.deepEqual(events, [['launch', 1]])
+    assert.notEqual(state.transform.value, 'none')
+    t.mock.timers.tick(80)
+    await send({ id: 2, kind: 'pop', delay: 280 })
+    t.mock.timers.tick(150)
+    await send({ id: 3, kind: 'pop', delay: 140 })
+    t.mock.timers.tick(160)
+    t.mock.timers.tick(600)
+    assert.deepEqual(events, [['launch', 1], ['launch', 3]])
+})
+
 test('评分接力期间改分仅保留新的粒子，等待时重设尺寸会取消本次弹跳', async t => {
     const { state, props, send } = await fixture(t)
     Object.assign(props, { reaction: false, size: 34, icon: 'star-filled' })

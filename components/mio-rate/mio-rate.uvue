@@ -11,7 +11,8 @@
 		<!-- #endif -->
 			<view v-for="item in items" :key="item.index" class="mio-rate-cell mio-overflow-visible"
 				:style="cellStyle">
-				<IconMotionView :size="scale.size" :color="color" :icon="props.icon" :motion="motions[item.index] ?? null">
+				<IconMotionView :size="scale.size" :color="color" :icon="props.icon" :motion="motions[item.index] ?? null"
+					@launch="launch(item.index, $event)">
 					<slot name="icon" :index="item.index" :fill="item.fill" :color="color" :inactiveColor="inactiveColor" :size="scale.size">
 						<view class="mio-rate-glyph mio-overflow-visible" :style="glyphStyle">
 							<mio-icon :name="item.fill === 1 ? props.icon : (props.inactiveIcon ?? props.icon)"
@@ -59,7 +60,7 @@
 	const emit = defineEmits<RateEmit>()
 	defineSlots<{ icon(props: RateIconSlot): unknown }>()
 	const theme = useMioTheme()
-	const { rail, locked, scale, score, motions, touchStart, touchMove, touchEnd, mouseDown, reset } = useRateInteraction(props, emit)
+	const { rail, locked, scale, score, displayScore, motions, launch, touchStart, touchMove, touchEnd, mouseDown, reset } = useRateInteraction(props, emit)
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const canSwipe = computed(() => props.swipeable && !locked.value)
 	const trackStyle = computed(() => ({ width: scale.value.width + 'px', height: scale.value.height + 'px' }))
@@ -81,7 +82,7 @@
 		return Array.from({ length: count / step }, (_, i) => (i + 1) * step)
 	})
 	const items = computed(() => Array.from({ length: scale.value.count }, (_, index) => {
-		const fill = Math.max(0, Math.min(1, score.value - index))
+		const fill = Math.max(0, Math.min(1, displayScore.value - index))
 		return { index, fill, clip: { width: fill * scale.value.size + 'px' } }
 	}))
 	onPageHide(reset)

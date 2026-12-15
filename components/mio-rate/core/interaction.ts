@@ -35,6 +35,9 @@ export function useRateInteraction(props: RateProps, emit: RateEmit) {
 	const confirmed = computed(() => scale.value.read(props.modelValue ?? local.value))
 	const preview = ref<number | null>(null)
 	const score = computed(() => preview.value ?? confirmed.value)
+	// 接力只限制已点亮的范围，分值、配色和事件仍使用本次确认的分数。
+	const illuminated = ref<number | null>(null)
+	const displayScore = computed(() => Math.min(score.value, illuminated.value ?? score.value))
 	const motions = ref<(IconMotion | null)[]>([])
 	let current: Gesture | null = null
 	let lastTouch = -Infinity
@@ -46,15 +49,24 @@ export function useRateInteraction(props: RateProps, emit: RateEmit) {
 		motions.value[index] = { ...motion, id: ++sequence }
 	}
 
+	/** 按动作序号过滤旧帧，最后一颗解除上限，保留半星的实际填充比例。 */
+	function launch(index: number, id: number) {
+		const motion = motions.value[index]
+		if (motion?.id !== id || illuminated.value == null) return
+		illuminated.value = motion.kind === 'pop' ? null : Math.max(illuminated.value, index + 1)
+	}
+
 	/** 仅对新点亮的区间做接力，降分按相反的方向收回。 */
 	function tapMotion(before: number, next: number) {
 		const end = iconIndex(next)
 		if (next > before) {
-			const first = Math.floor(before)
+			const first = Math.floor(displayScore.value)
+			illuminated.value = props.animated && first < end ? first + 1 : null
 			for (let i = first; i < end; i++) animate(i, { kind: 'cross', delay: (i - first) * WAVE_MS })
 			const particles = props.burst ? rateParticles(next / scale.value.count, props.burstThreshold) : 0
 			animate(end, { kind: 'pop', delay: (end - first) * WAVE_MS, particles })
 		} else {
+			illuminated.value = null
 			const start = iconIndex(before)
 			for (let i = start; i > end; i--) animate(i, { kind: 'fold', delay: (start - i) * FOLD_MS })
 			if (end >= 0) animate(end, { kind: next === before ? 'release' : 'settle' })
@@ -83,6 +95,7 @@ export function useRateInteraction(props: RateProps, emit: RateEmit) {
 	/** 中断当前交互并恢复最后一次确认的分值。 */
 	function reset() {
 		detach()
+		illuminated.value = null
 		motions.value = []
 		closePreview()
 	}
@@ -157,6 +170,7 @@ export function useRateInteraction(props: RateProps, emit: RateEmit) {
 				return
 			}
 			g.dragging = true
+			illuminated.value = null
 		}
 		slide(g, x)
 	}
@@ -223,5 +237,5 @@ export function useRateInteraction(props: RateProps, emit: RateEmit) {
 	})
 	watch([scale, locked, () => props.swipeable, () => props.animated, () => props.burst, () => props.icon], reset)
 	onBeforeUnmount(reset)
-	return { rail, locked, scale, score, motions, touchStart, touchMove, touchEnd, mouseDown, reset }
+	return { rail, locked, scale, score, displayScore, motions, launch, touchStart, touchMove, touchEnd, mouseDown, reset }
 }

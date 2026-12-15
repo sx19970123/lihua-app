@@ -31,6 +31,10 @@
 		/** 使用单项按钮的按压幅度。 */
 		reaction?: boolean
 	}>()
+	const emit = defineEmits<{
+		/** 接力等待结束，在绘制首个弹跳帧时通知评分组件。 */
+		(e: 'launch', id: number): void
+	}>()
 
 	const size = computed(() => Number.isFinite(props.size) && props.size > 0 ? props.size : MIO_ICON_XL)
 	const boxStyle = computed(() => ({ width: size.value + 'px', height: size.value + 'px' }))
@@ -64,11 +68,16 @@
 			return
 		}
 		const plan = iconTrajectory(motion, current, !!props.reaction)
+		let pending = plan.delay > 0 && (motion.kind === 'cross' || motion.kind === 'pop') ? motion.id : undefined
 		const particles = particlePaths(motion, plan.delay, size.value)
 		const end = particles.reduce((ms, path) => Math.max(ms, path.start + path.duration), plan.end)
 		// 预挂载透明图标，接力等待期间只更新主图标。
 		if (particles.length || sparks.value.length) sparks.value = particles.map(path => particleStyle(path, 0))
 		playback.play(elapsed => {
+			if (pending != null && elapsed >= plan.delay) {
+				emit('launch', pending)
+				pending = undefined
+			}
 			render(plan.sample(elapsed))
 			if (elapsed >= end) {
 				if (particles.length) sparks.value = []
