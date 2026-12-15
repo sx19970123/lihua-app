@@ -277,27 +277,35 @@ test('Stepper 编辑选中完整数值，确认、失焦相继到达也只提交
     assert.deepEqual(events, [['focus'], ['update:modelValue', 13.25], ['change', 13.25], ['blur']])
 })
 
-test('Stepper 只有允许输入的 split 显示输入框，聚焦变色，切换只读或禁用后恢复普通数字', async t => {
-    const { outlined, editorStyle, alignEnd, model, set, events } = await setup(t, { max: 10, unit: '位' })
-    assert.equal(outlined.value, false)
-    assert.equal(alignEnd.value, true)
+test('Stepper 只有可编辑的 split 为笔形提示留位，聚焦后数字仍靠右，底线跟随主题色', async t => {
+    const { inlineEdit, numberStyle, digitStyle, inputStyle, focusStyle, hintColor, model, set, events } =
+        await setup(t, { max: 10, unit: '位' })
+    assert.equal(inlineEdit.value, false)
+    assert.deepEqual(numberStyle.value, {})
     await set({ editable: true })
-    assert.equal(outlined.value, true)
-    assert.equal(alignEnd.value, false)
-    assert.deepEqual(editorStyle.value, {})
+    assert.equal(inlineEdit.value, true)
+    const width = numberStyle.value.width
+    assert.ok(parseFloat(width) > parseFloat(digitStyle.value.width))
+    const hint = hintColor.value
+    assert.ok(hint)
     model.beginEdit()
-    const color = editorStyle.value.borderColor
+    assert.equal(numberStyle.value.width, width)
+    assert.equal(inputStyle.value.textAlign, 'right')
+    assert.equal(focusStyle.value.width, inputStyle.value.width)
+    const color = focusStyle.value.backgroundColor
     assert.ok(color)
     await set({ color: 'purple' })
-    assert.notEqual(editorStyle.value.borderColor, color)
+    assert.notEqual(focusStyle.value.backgroundColor, color)
+    assert.equal(hintColor.value, hint)
     await set({ readonly: true })
-    assert.equal(outlined.value, false)
-    assert.deepEqual(editorStyle.value, {})
+    assert.equal(inlineEdit.value, false)
+    assert.deepEqual(numberStyle.value, {})
     await set({ readonly: false, disabled: true })
-    assert.equal(outlined.value, false)
+    assert.equal(inlineEdit.value, false)
     for (const variant of ['pill', 'collapsible']) {
         await set({ disabled: false, variant })
-        assert.equal(outlined.value, false)
+        assert.equal(inlineEdit.value, false)
+        assert.deepEqual(numberStyle.value, {})
     }
     assert.deepEqual(events, [])
 })

@@ -17,14 +17,19 @@
 				</view>
 				<view class="mio-stepper-field" :class="{ 'mio-stepper-before': split, 'mio-stepper-editable': canEdit }" @click.stop="editValue">
 					<view class="mio-stepper-label" :class="{ 'mio-stepper-middle': segmented }" :style="surface">
-						<view class="mio-stepper-number" :class="{ 'mio-stepper-outlined': outlined }" :style="editorStyle">
+						<view class="mio-stepper-number" :class="{ 'mio-stepper-inline': inlineEdit }" :style="numberStyle">
 							<input v-if="editing" class="mio-stepper-input" :style="inputStyle" :type="inputType" :inputmode="inputMode" :value="draft"
 								:focus="editing" :selection-start="selectionEnd < 0 ? -1 : 0" :selection-end="selectionEnd"
 								confirm-type="done" @focus="onFocus" @input="onInput"
 								@confirm="finishEdit(true, $event.detail.value)" @blur="finishEdit(true, $event.detail.value)" />
-							<view v-else class="mio-stepper-digits" :class="{ 'mio-stepper-end': alignEnd }" :style="digitStyle">
+							<view v-else class="mio-stepper-digits" :class="{ 'mio-stepper-end': alignEnd && !inlineEdit, 'mio-stepper-readout': inlineEdit }"
+								:style="inlineEdit ? numberStyle : digitStyle">
+								<view v-if="inlineEdit" class="mio-stepper-edit-hint">
+									<mio-icon name="edit" :size="MIO_ICON_SIZE.small" :color="hintColor" />
+								</view>
 								<mio-count-to :value="value" mode="roll" :precision="precision" :duration="duration" :root-style="textStyle" />
 							</view>
+							<view v-if="inlineEdit && editing" class="mio-stepper-focus" :style="focusStyle" />
 						</view>
 						<text v-if="props.unit" class="mio-stepper-unit" :style="textStyle">{{ props.unit }}</text>
 					</view>
@@ -49,7 +54,7 @@
 	import { computed } from 'vue'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
+	import { MIO_HIT_SIZE, MIO_ICON_SIZE } from '@/utils/mio/tokens'
 	import { useStepperModel } from './core/model'
 	import { useStepperInteraction } from './core/interaction'
 	import { useStepperMotion } from './core/motion'
@@ -64,8 +69,8 @@
 	const model = useStepperModel(props, emit)
 	const { value, precision, atMin, atMax, locked, editing, draft, duration, selectionEnd, canEdit, beginEdit, onFocus, onInput, finishEdit } = model
 	const { active, touchStart, touchMove, touchEnd, mouseDown, reset } = useStepperInteraction(props, model)
-	const { split, pill, round, separate, textStyle, inputStyle, digitStyle, alignEnd, outlined, editorStyle, surface, capsule, iconSize, button } =
-		useStepperAppearance(props, useMioTheme(), model)
+	const { split, pill, round, separate, textStyle, inputStyle, digitStyle, alignEnd, inlineEdit, numberStyle,
+		hintColor, focusStyle, surface, capsule, iconSize, button } = useStepperAppearance(props, useMioTheme(), model)
 	const collapsed = computed(() => separate.value && model.scale.value.min === 0 && value.value === 0)
 	const { offset, reveal, settle } = useStepperMotion(props, active, collapsed)
 	// 长按减到零后保留原触摸节点，直到松手或取消。
@@ -195,14 +200,23 @@
 		flex-shrink: 0;
 		overflow: visible;
 	}
-	.mio-stepper-outlined {
-		padding: 0 var(--mio-gap-sm);
-		background-color: var(--mio-emphasis-bg);
-		border: 1px solid var(--mio-border-color);
-		border-radius: var(--mio-radius-md);
+	.mio-stepper-inline { position: relative; align-items: flex-end; }
+	.mio-stepper-edit-hint {
+		height: var(--mio-icon-sm);
+		justify-content: center;
+		margin-right: var(--mio-gap-xs);
+		overflow: visible;
+	}
+	.mio-stepper-focus {
+		position: absolute;
+		right: 0;
+		bottom: 2px;
+		height: 1px;
+		pointer-events: none;
 	}
 	.mio-stepper-digits { align-items: center; overflow: visible; }
 	.mio-stepper-end { align-items: flex-end; }
+	.mio-stepper-readout { flex-direction: row; justify-content: flex-end; }
 	.mio-stepper-input { padding: 0; height: 100%; background-color: transparent; }
 	/* #ifdef WEB */
 	.mio-stepper-track { user-select: none; touch-action: manipulation; }

@@ -44,10 +44,9 @@ export function useStepperAppearance(props: StepperProps, theme: Readonly<{ isDa
 		fontSize: size.value.font + 'px', lineHeight: size.value.line + 'px',
 		color: props.disabled ? colors.value.palette.disabledColor : colors.value.palette.emphasisColor
 	}))
-	const outlined = computed(() => split.value && model.canEdit.value)
-	const editorStyle = computed(() => outlined.value && model.editing.value ? { borderColor: colors.value.icon } : {})
+	const inlineEdit = computed(() => split.value && model.canEdit.value)
 	// 已确认的数字完整显示，编辑时按草稿扩展，避免上限较小时只留一两位。
-	const digitStyle = computed(() => {
+	const digitWidth = computed(() => {
 		const { min, max } = model.scale.value
 		const reserved = Math.min(3, Math.trunc(Math.max(Math.abs(min), Math.abs(max))).toString().length)
 		const actual = Math.trunc(Math.abs(model.value.value)).toString().length
@@ -56,9 +55,15 @@ export function useStepperAppearance(props: StepperProps, theme: Readonly<{ isDa
 		const draft = model.editing.value ? Math.min(DRAFT_DIGITS, model.draft.value.length) : 0
 		const width = model.canEdit.value ? Math.max(EDIT_DIGITS, units, draft) : units
 		const caret = model.canEdit.value ? MIO_GAP_XS : 0
-		return { width: Math.ceil(width * MIO_DIGIT_WIDTH_EM * size.value.font) + caret + 'px' }
+		return Math.ceil(width * MIO_DIGIT_WIDTH_EM * size.value.font) + caret
 	})
-	const alignEnd = computed(() => !outlined.value && (split.value || !!props.unit))
+	const digitStyle = computed(() => ({ width: digitWidth.value + 'px' }))
+	// 给笔形提示留出位置，聚焦时保持原宽，数字和单位始终贴右对齐。
+	const numberStyle = computed(() => inlineEdit.value
+		? { width: digitWidth.value + MIO_ICON_SIZE.small + MIO_GAP_XS + 'px' } : {})
+	const hintColor = computed(() => colors.value.palette.tertiaryColor)
+	const focusStyle = computed(() => ({ ...digitStyle.value, backgroundColor: colors.value.icon }))
+	const alignEnd = computed(() => split.value || !!props.unit)
 	const inputStyle = computed(() => ({ ...textStyle.value, ...digitStyle.value, textAlign: alignEnd.value ? 'right' : 'center' }))
 	const surface = computed(() => ({ height: size.value.height + 'px' }))
 	const capsule = computed(() => ({
@@ -78,5 +83,6 @@ export function useStepperAppearance(props: StepperProps, theme: Readonly<{ isDa
 			highlight: pressed && !disabled && pill.value ? (theme.isDark ? 'mio-pressed-inset-dark' : 'mio-pressed-inset') : ''
 		}
 	}
-	return { split, pill, round, separate, iconSize, textStyle, inputStyle, digitStyle, alignEnd, outlined, editorStyle, surface, capsule, button }
+	return { split, pill, round, separate, iconSize, textStyle, inputStyle, digitStyle, alignEnd,
+		inlineEdit, numberStyle, hintColor, focusStyle, surface, capsule, button }
 }
