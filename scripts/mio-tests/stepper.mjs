@@ -277,7 +277,7 @@ test('Stepper 编辑选中完整数值，确认、失焦相继到达也只提交
     assert.deepEqual(events, [['focus'], ['update:modelValue', 13.25], ['change', 13.25], ['blur']])
 })
 
-test('Stepper 只有可编辑的 split 为笔形提示留位，聚焦后数字仍靠右，底线跟随主题色', async t => {
+test('Stepper 只有可编辑的 split 为笔形提示留位，聚焦后数字仍靠右，底线与铅笔同色且不随按钮换色', async t => {
     const { inlineEdit, numberStyle, digitStyle, inputStyle, focusStyle, hintColor, model, set, events } =
         await setup(t, { max: 10, unit: '位' })
     assert.equal(inlineEdit.value, false)
@@ -292,10 +292,9 @@ test('Stepper 只有可编辑的 split 为笔形提示留位，聚焦后数字�
     assert.equal(numberStyle.value.width, width)
     assert.equal(inputStyle.value.textAlign, 'right')
     assert.equal(focusStyle.value.width, inputStyle.value.width)
-    const color = focusStyle.value.backgroundColor
-    assert.ok(color)
+    assert.equal(focusStyle.value.backgroundColor, hint)
     await set({ color: 'purple' })
-    assert.notEqual(focusStyle.value.backgroundColor, color)
+    assert.equal(focusStyle.value.backgroundColor, hint)
     assert.equal(hintColor.value, hint)
     await set({ readonly: true })
     assert.equal(inlineEdit.value, false)
