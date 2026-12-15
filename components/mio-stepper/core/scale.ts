@@ -4,8 +4,17 @@ function decimals(value: number): number {
 	return Math.max(0, (base.split('.')[1]?.length ?? 0) - Number(exponent ?? 0))
 }
 
+/** 仅当短十进制与原数相差浮点尾差时采用它。小步长下进一步限制修正幅度。 */
+function cleanDecimal(value: number, step = Math.abs(value)): number {
+	if (Number.isInteger(value)) return value
+	const short = Number(value.toPrecision(12))
+	const error = Math.min(2 * Number.EPSILON * Math.abs(value), step * 1e-9)
+	return Math.abs(short - value) <= error ? short : value
+}
+
 /** 原位编辑使用十进制文本，避免小数在进入输入框时变成指数形式。 */
-export function stepperText(value: number) {
+export function stepperText(value: number, step?: number) {
+	value = cleanDecimal(value, step)
 	const [base, exponent] = String(Math.abs(value)).split('e')
 	if (exponent == null) return String(value)
 	const digits = base.replace('.', '')
@@ -18,14 +27,16 @@ export function stepperText(value: number) {
 export function createStepperScale(props: { min?: number, max?: number, step?: number }) {
 	const min = Number.isFinite(props.min) ? props.min! : 0
 	const upper = Number.isFinite(props.max) ? props.max! : Number.MAX_SAFE_INTEGER
-	const max = Math.max(min, upper)
-	const step = Number.isFinite(props.step) && props.step! > 0 ? props.step! : 1
-	const precision = Math.max(decimals(min), decimals(step))
+	const step = Number.isFinite(props.step) && props.step! > 0 ? cleanDecimal(props.step!) : 1
+	// 计算档位用校正后的起点，返回值仍受原始上下限约束。
+	const origin = cleanDecimal(min, step)
+	const max = Math.max(min, Math.min(upper, cleanDecimal(upper, step)))
+	const precision = Math.max(decimals(origin), decimals(step))
 
 	/** 每次从原点按档位还原，避免长按累加小数误差。 */
 	function tick(index: number): number {
 		if (index <= 0) return min
-		const value = min + index * step
+		const value = origin + index * step
 		const rounded = precision > 100 ? value : Number(value.toFixed(precision))
 		return Math.max(min, Math.min(max, rounded || 0))
 	}
@@ -34,7 +45,7 @@ export function createStepperScale(props: { min?: number, max?: number, step?: n
 	function snap(value: number): number {
 		if (!Number.isFinite(value) || value <= min) return min
 		if (value >= max) return max
-		const index = Math.floor((value - min) / step)
+		const index = Math.floor((value - origin) / step)
 		if (!Number.isSafeInteger(index)) return value
 		const lower = tick(index)
 		const higher = tick(index + 1)
@@ -50,7 +61,7 @@ export function createStepperScale(props: { min?: number, max?: number, step?: n
 	function move(value: number, direction: -1 | 1): number {
 		const current = snap(value)
 		if (direction > 0 ? current === max : current === min) return current
-		const index = Math.round((current - min) / step)
+		const index = Math.round((current - origin) / step)
 		if (!Number.isSafeInteger(index)) return Math.max(min, Math.min(max, current + direction * step))
 		if (current === max) {
 			const last = tick(index)

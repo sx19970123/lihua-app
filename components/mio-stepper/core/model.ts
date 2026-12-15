@@ -1,52 +1,75 @@
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { StepperProps, StepperEmit } from '../types'
 import { createStepperScale, stepperText } from './scale'
 
 /** 三种外观共用已确认的数值。编辑草稿不写入模型。 */
 export function useStepperModel(props: StepperProps, emit: StepperEmit) {
 	const scale = computed(() => createStepperScale(props))
-	const value = ref(scale.value.snap(props.modelValue ?? scale.value.min))
+	// 未绑定时本地保存。绑定后可以连续请求下一档，画面只显示父级接受的值。
+	const requested = ref(scale.value.snap(props.modelValue ?? scale.value.min))
+	const value = computed(() => props.modelValue == null ? requested.value : scale.value.snap(props.modelValue))
 	// 小数档位保留相同位数，末段上限可能比步长更精细。
-	const precision = computed(() => Math.max(scale.value.precision, stepperText(value.value).split('.')[1]?.length ?? 0))
+	const decimal = computed(() => stepperText(value.value, scale.value.step).split('.'))
+	const precision = computed(() => Math.max(scale.value.precision, decimal.value[1]?.length ?? 0))
+	const valueText = computed(() => {
+		const [whole, fraction = ''] = decimal.value
+		return precision.value ? whole + '.' + fraction.padEnd(precision.value, '0') : whole
+	})
 	const locked = computed(() => !!props.disabled || !!props.readonly)
 	const canEdit = computed(() => !locked.value && !!props.editable)
 	const editing = ref(false)
 	const draft = ref('')
 	const rollMs = ref(0)
 	const duration = computed(() => props.animated ? rollMs.value : 0)
-	const atMin = computed(() => value.value <= scale.value.min)
-	const atMax = computed(() => value.value >= scale.value.max)
+	// 输入只预览按键边界。无效草稿和空输入仍按原值预判。
+	const preview = computed(() => editing.value ? scale.value.parse(draft.value, value.value) : value.value)
+	const atMin = computed(() => preview.value <= scale.value.min)
+	const atMax = computed(() => preview.value >= scale.value.max)
+	const enteredZero = ref(false)
 	let focused = false
+	let disposed = false
+	let submission = 0
+	onBeforeUnmount(() => { disposed = true })
 
 	/** 到达边界时只停止相应方向。 */
 	function allowed(direction: -1 | 1) {
-		return !locked.value && !(direction < 0 ? atMin.value : atMax.value)
+		return !locked.value && (direction < 0 ? requested.value > scale.value.min : requested.value < scale.value.max)
 	}
 
 	/** 仅向宿主发送经过校正且确实变化的值。 */
 	function update(next: number, ms: number) {
-		if (next === value.value) return false
+		if (next === requested.value) return false
 		rollMs.value = ms
-		value.value = next
+		requested.value = next
 		emit('update:modelValue', next)
 		return true
 	}
 
 	/** 连续加减的动画在下一次步进前结束。 */
 	function advance(direction: -1 | 1, repeating: boolean) {
-		return allowed(direction) && update(scale.value.move(value.value, direction), repeating ? 110 : 180)
+		if (!allowed(direction)) return false
+		enteredZero.value = false
+		return update(scale.value.move(requested.value, direction), repeating ? 110 : 180)
 	}
 
-	/** 同值、取消编辑和父级同步都不提交 change。 */
-	function commit(initial: number) {
-		if (value.value !== initial) emit('change', value.value)
+	/** 受控更新等父级回写后再结算。拒绝时恢复按键起点，不提交未接受的值。 */
+	function commit(initial: number, done?: (changed: boolean) => void) {
+		const turn = ++submission
+		function finish() {
+			if (disposed) return
+			const changed = turn === submission && value.value !== initial
+			if (turn === submission) requested.value = value.value
+			if (changed) emit('change', value.value)
+			done?.(changed)
+		}
+		if (requested.value === value.value) finish()
+		else nextTick(finish)
 	}
 
 	/** 只在进入编辑时填入当前数字，光标和选区交给输入框。 */
 	function beginEdit() {
 		if (!canEdit.value || editing.value) return
-		const [whole, fraction = ''] = stepperText(value.value).split('.')
-		draft.value = precision.value ? whole + '.' + fraction.padEnd(precision.value, '0') : whole
+		draft.value = valueText.value
 		editing.value = true
 	}
 
@@ -74,14 +97,15 @@ export function useStepperModel(props: StepperProps, emit: StepperEmit) {
 				text = document.activeElement.value
 			}
 			// #endif
-			update(scale.value.parse(text ?? draft.value, previous), 0)
-			commit(previous)
-		}
-		if (focused) emit('blur')
+			const next = scale.value.parse(text ?? draft.value, previous)
+			enteredZero.value = next === 0
+			update(next, 0)
+			commit(previous, focused ? () => emit('blur') : undefined)
+		} else if (focused) emit('blur')
 		focused = false
 	}
 
 	watch(canEdit, enabled => { if (!enabled) finishEdit(false) })
-	return { scale, value, precision, locked, canEdit, editing, draft, rollMs, duration, atMin, atMax,
+	return { scale, value, requested, valueText, precision, locked, canEdit, editing, draft, enteredZero, rollMs, duration, atMin, atMax,
 		allowed, advance, commit, beginEdit, onFocus, onInput, finishEdit }
 }

@@ -4,8 +4,10 @@ import { MIO_LEADING_BASE, MIO_TEXT_BASE } from '@/utils/mio/tokens'
 
 type Style = Record<string, string | number>
 
-/** 静态数字和滚动数位共用的列宽，以字号为单位。 */
+/** 静态数字、滚动数位和带单位的数值布局共用列宽，以字号为单位。 */
 export const MIO_DIGIT_WIDTH_EM = 0.64
+export const MIO_SIGN_WIDTH_EM = 0.45
+export const MIO_POINT_WIDTH_EM = 0.32
 
 // 脚本布局和文本样式统一使用正的像素值。
 function pixels(value: string | number, fallback: number) {

@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import { darkPalette, lightPalette, readableColorOn, resolveColors, solidLabelColors, tintTextOn } from '@/utils/mio/components/color'
 import { MIO_GAP_XS, MIO_HIT_SIZE, MIO_ICON_SIZE, MIO_TEXT_SM, MIO_TEXT_BASE, MIO_TEXT_LG,
 	MIO_LEADING_SM, MIO_LEADING_BASE, MIO_LEADING_LG } from '@/utils/mio/tokens'
-import { MIO_DIGIT_WIDTH_EM } from '@/shared/mio/number-style'
+import { MIO_DIGIT_WIDTH_EM, MIO_SIGN_WIDTH_EM, MIO_POINT_WIDTH_EM } from '@/shared/mio/number-style'
 import type { StepperProps } from '../types'
 import type { useStepperModel } from './model'
 
@@ -53,13 +53,24 @@ export function useStepperAppearance(props: StepperProps, theme: Readonly<{ isDa
 		const fraction = Math.min(20, model.precision.value)
 		const units = Math.max(reserved, actual) + (min < 0 ? 1 : 0) + (fraction ? fraction + 0.5 : 0)
 		const draft = model.editing.value ? Math.min(DRAFT_DIGITS, model.draft.value.length) : 0
-		const width = model.canEdit.value ? Math.max(EDIT_DIGITS, units, draft) : units
-		const caret = model.canEdit.value ? MIO_GAP_XS : 0
+		const width = props.editable ? Math.max(EDIT_DIGITS, units, draft) : units
+		const caret = props.editable ? MIO_GAP_XS : 0
 		return Math.ceil(width * MIO_DIGIT_WIDTH_EM * size.value.font) + caret
 	})
-	const digitStyle = computed(() => ({ width: digitWidth.value + 'px' }))
+	// 一体式把数字左侧多余的留白分一半给单位右侧，按键和中段总宽保持不变。
+	const unitInset = computed(() => {
+		if (!pill.value || !props.unit) return 0
+		const text = model.editing.value ? model.draft.value : model.valueText.value
+		const point = text.includes('.') ? 1 : 0
+		const sign = text.startsWith('-') || text.startsWith('+') ? 1 : 0
+		const em = (text.length - sign - point) * MIO_DIGIT_WIDTH_EM + sign * MIO_SIGN_WIDTH_EM + point * MIO_POINT_WIDTH_EM
+		const occupied = Math.ceil(em * size.value.font)
+		return Math.max(0, (digitWidth.value - occupied) / 2)
+	})
+	const unitStyle = computed(() => ({ ...textStyle.value, marginRight: unitInset.value + 'px' }))
+	const digitStyle = computed(() => ({ width: digitWidth.value - unitInset.value + 'px' }))
 	// 给笔形提示留出位置，聚焦时保持原宽，数字和单位始终贴右对齐。
-	const numberStyle = computed(() => inlineEdit.value
+	const numberStyle = computed(() => split.value && props.editable
 		? { width: digitWidth.value + MIO_ICON_SIZE.small + MIO_GAP_XS + 'px' } : {})
 	const hintColor = computed(() => colors.value.palette.tertiaryColor)
 	const focusStyle = computed(() => ({ ...digitStyle.value, backgroundColor: textStyle.value.color }))
@@ -83,6 +94,6 @@ export function useStepperAppearance(props: StepperProps, theme: Readonly<{ isDa
 			highlight: pressed && !disabled && pill.value ? (theme.isDark ? 'mio-pressed-inset-dark' : 'mio-pressed-inset') : ''
 		}
 	}
-	return { split, pill, round, separate, iconSize, textStyle, inputStyle, digitStyle, alignEnd,
+	return { split, pill, round, separate, iconSize, textStyle, unitStyle, inputStyle, digitStyle, alignEnd,
 		inlineEdit, numberStyle, hintColor, focusStyle, surface, capsule, button }
 }

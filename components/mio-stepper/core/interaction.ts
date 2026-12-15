@@ -19,12 +19,18 @@ export function useStepperInteraction(props: StepperProps, model: ReturnType<typ
 	let mouse = false
 	let originX = 0
 	let originY = 0
+	// #ifdef WEB
+	let mousePath: EventTarget[] = []
+	// #endif
 
 	/** 不在到达上限或下限后继续排队。 */
 	function repeat() {
 		timer = null
 		const direction = active.value
 		if (!direction) return
+		// 父级拒绝上一档时停止连发，松手仍按已接受的最终值结算。
+		if (repeated && model.requested.value !== model.value.value) return
+		if (!repeated) initial = model.value.value
 		repeated = true
 		if (model.advance(direction, true) && model.allowed(direction)) timer = setTimeout(repeat, INTERVAL_MS)
 	}
@@ -34,7 +40,6 @@ export function useStepperInteraction(props: StepperProps, model: ReturnType<typ
 		model.finishEdit(true)
 		if (!model.allowed(direction)) return false
 		active.value = direction
-		initial = model.value.value
 		repeated = false
 		timer = setTimeout(repeat, HOLD_MS)
 		return true
@@ -51,6 +56,8 @@ export function useStepperInteraction(props: StepperProps, model: ReturnType<typ
 			window.removeEventListener('mousemove', mouseMove)
 			window.removeEventListener('mouseup', mouseUp)
 			window.removeEventListener('blur', cancel)
+			window.removeEventListener('scroll', mouseScroll, { capture: true })
+			mousePath = []
 		}
 		// #endif
 		mouse = false
@@ -61,9 +68,11 @@ export function useStepperInteraction(props: StepperProps, model: ReturnType<typ
 		const direction = active.value
 		clear()
 		if (!direction || model.locked.value) return
+		if (!repeated) initial = model.value.value
 		const tap = !repeated && model.advance(direction, false)
-		model.commit(initial)
-		if (tap) haptic('light')
+		model.commit(initial, changed => {
+			if (tap && changed) haptic('light')
+		})
 	}
 
 	/** 页面滚动或系统中断时保留已发出的步进，短按不再生效。 */
@@ -106,13 +115,20 @@ export function useStepperInteraction(props: StepperProps, model: ReturnType<typ
 		mouse = true
 		originX = event.clientX
 		originY = event.clientY
+		mousePath = event.composedPath?.() ?? []
 		window.addEventListener('mousemove', mouseMove)
 		window.addEventListener('mouseup', mouseUp)
 		window.addEventListener('blur', cancel)
+		window.addEventListener('scroll', mouseScroll, { capture: true })
 		// #endif
 	}
 
 	// #ifdef WEB
+	/** 捕获页面和按键所属容器的滚动，忽略无关区域的滚动。 */
+	function mouseScroll(event: Event) {
+		if (!mousePath.length || event.target == null || mousePath.includes(event.target)) cancel()
+	}
+
 	/** 主键按住时拖离起点，停止连按。 */
 	function mouseMove(event: MouseEvent) {
 		if (Math.abs(event.clientX - originX) > DRAG_SLOP || Math.abs(event.clientY - originY) > DRAG_SLOP) cancel()
@@ -130,15 +146,17 @@ export function useStepperInteraction(props: StepperProps, model: ReturnType<typ
 	function reset() {
 		clear()
 		model.finishEdit(false)
+		model.requested.value = model.value.value
+		model.enteredZero.value = false
 		model.rollMs.value = 0
 	}
 
 	watch([() => props.variant, () => props.variant === 'pill' && props.shape, () => props.size, model.locked], reset)
 	watch([model.scale, () => props.modelValue], ([scale, incoming], [previous]) => {
 		const next = scale.snap(incoming ?? model.value.value)
-		if (previous === scale && next === model.value.value) return
+		if (previous === scale && next === model.requested.value) return
 		reset()
-		model.value.value = next
+		model.requested.value = next
 	})
 	onBeforeUnmount(clear)
 	return { active, touchStart, touchMove, touchEnd, mouseDown, reset }

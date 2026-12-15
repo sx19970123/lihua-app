@@ -15,11 +15,12 @@
 						</view>
 					</view>
 				</view>
-				<view class="mio-stepper-field" :class="{ 'mio-stepper-before': split, 'mio-stepper-editable': canEdit }" @click.stop="editValue">
+				<view class="mio-stepper-field" :class="{ 'mio-stepper-before': split, 'mio-stepper-editable': canEdit }"
+					@mousedown="keepFocus" @click.stop="editValue">
 					<view class="mio-stepper-label" :class="{ 'mio-stepper-middle': segmented }" :style="surface">
-						<view class="mio-stepper-number" :class="{ 'mio-stepper-inline': inlineEdit }" :style="numberStyle">
+						<view class="mio-stepper-number" :class="{ 'mio-stepper-inline': split && props.editable }" :style="numberStyle">
 							<input v-if="editing" class="mio-stepper-input" :style="inputStyle" :type="inputType" :inputmode="inputMode" :value="draft"
-								:focus="editing" confirm-type="done" @focus="onFocus" @input="onInput"
+								:focus="editing" confirm-type="done" @mousedown.stop @focus="onFocus" @input="onInput"
 								@confirm="finishEdit(true, $event.detail.value)" @blur="finishEdit(true, $event.detail.value)" />
 							<view v-else class="mio-stepper-digits" :class="{ 'mio-stepper-end': alignEnd && !inlineEdit, 'mio-stepper-readout': inlineEdit }"
 								:style="inlineEdit ? numberStyle : readout.style">
@@ -30,7 +31,7 @@
 							</view>
 							<view v-if="inlineEdit && editing" class="mio-stepper-focus" :style="focusStyle" />
 						</view>
-						<text v-if="props.unit" class="mio-stepper-unit" :style="textStyle">{{ props.unit }}</text>
+						<text v-if="props.unit" class="mio-stepper-unit" :style="unitStyle">{{ props.unit }}</text>
 					</view>
 				</view>
 			</view>
@@ -68,13 +69,13 @@
 	const model = useStepperModel(props, emit)
 	const { value, precision, atMin, atMax, locked, editing, draft, duration, canEdit, beginEdit, onFocus, onInput, finishEdit } = model
 	const { active, touchStart, touchMove, touchEnd, mouseDown, reset } = useStepperInteraction(props, model)
-	const { split, pill, round, separate, textStyle, inputStyle, digitStyle, alignEnd, inlineEdit, numberStyle,
+	const { split, pill, round, separate, textStyle, unitStyle, inputStyle, digitStyle, alignEnd, inlineEdit, numberStyle,
 		hintColor, focusStyle, surface, capsule, iconSize, button } = useStepperAppearance(props, useMioTheme(), model)
 	const collapsed = computed(() => separate.value && model.scale.value.min === 0 && value.value === 0)
 	const { offset, reveal, settle } = useStepperMotion(props, active, collapsed)
-	// 数据立即归零。收起期间保留原数字、精度和宽度，完全隐藏或中途展开时再同步。
+	// 按键归零时带着原数字收起，手动输入的 0 已经可见，直接沿用。
 	const readout = computed<{ value: number, precision: number, style: typeof digitStyle.value }>(previous => {
-		if (collapsed.value && reveal.value > 0 && previous) return previous
+		if (collapsed.value && !model.enteredZero.value && reveal.value > 0 && previous) return previous
 		return { value: value.value, precision: precision.value, style: digitStyle.value }
 	})
 	// 长按减到零后保留原触摸节点，直到松手或取消。
@@ -98,6 +99,13 @@
 	const plus = computed(() => button(true, atMax.value, active.value === 1))
 	const minusClass = computed(() => [segmented.value ? 'mio-stepper-segment-left' : '', round.value ? 'mio-stepper-round-left' : ''])
 	const plusClass = computed(() => [segmented.value ? 'mio-stepper-segment-right' : '', round.value ? 'mio-stepper-round-right' : ''])
+
+	/** Web 点单位和空白时保留输入焦点，输入框自身仍可移动光标。 */
+	function keepFocus(event: MouseEvent) {
+		// #ifdef WEB
+		if (editing.value) event.preventDefault()
+		// #endif
+	}
 
 	/** 收起中的数字和长按中的控件不进入编辑。 */
 	function editValue() {
