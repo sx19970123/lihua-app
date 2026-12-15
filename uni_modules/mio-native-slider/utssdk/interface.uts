@@ -1,0 +1,3 @@
+export type AttachSlider = (id: string, steps: number, stops: boolean, input: (phase: string, index: number) => void) => boolean
+export type UpdateSlider = (id: string, index: number, disabled: boolean, locked: boolean, tint: string, trackTint: string, thumbTint: string) => void
+export type DetachSlider = (id: string) => void

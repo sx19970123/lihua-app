@@ -1,0 +1,82 @@
+<template>
+	<view :id="hostId" class="mio-slider-native-host" />
+</template>
+
+<script setup lang="ts">
+import { getCurrentInstance, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
+import { attachSlider, detachSlider, updateSlider } from '@/uni_modules/mio-native-slider'
+
+const props = defineProps<{
+	steps: number, stops: boolean, index: number, disabled: boolean, locked: boolean,
+	tint: string, trackTint: string, thumbTint: string
+}>()
+const emit = defineEmits<{
+	(e: 'input', phase: string, ratio: number): void
+	(e: 'unavailable'): void
+}>()
+const hostId = 'mio-slider-native-' + getCurrentInstance()!.uid
+let alive = false
+let attached = false
+let attempts = 0
+let retry: ReturnType<typeof setTimeout> | null = null
+let reportedIndex: number | null = null
+
+/** 数轴改变时宿主会重建。忽略旧控件的迟到回调。 */
+function input(phase: string, index: number) {
+	if (!alive || !attached || props.disabled || props.locked ||
+		!Number.isInteger(index) || index < 0 || index > props.steps) return
+	const finished = phase === 'select' || phase === 'end' || phase === 'cancel'
+	if (phase === 'input' || finished) reportedIndex = index
+	emit('input', phase, index / props.steps)
+	// 输入与取消可能合并在同一帧，起点未变时不会触发下方的 watch。
+	if (finished) nextTick(() => {
+		if (reportedIndex === index && props.index !== index) refresh()
+	})
+}
+
+/** 只有父级改值、外观切换和禁用状态需要写回系统。 */
+function refresh() {
+	if (!alive || !attached) return
+	reportedIndex = null
+	try {
+		updateSlider(hostId, props.index, props.disabled, props.locked, props.tint, props.trackTint, props.thumbTint)
+	} catch {
+		emit('unavailable')
+	}
+}
+
+/** 页面首帧可能还找不到原生宿主，短暂重试后交还自绘。 */
+function mountControl() {
+	if (!alive) return
+	try {
+		attached = attachSlider(hostId, props.steps, props.stops, input)
+	} catch {
+		emit('unavailable')
+		return
+	}
+	if (attached) refresh()
+	else if (++attempts < 6) retry = setTimeout(mountControl, 32)
+	else emit('unavailable')
+}
+
+// 过滤本次原生回调的回写，避免较慢的一帧把系统已经滑到的新位置拉回旧档。
+watch([() => props.index, () => props.disabled, () => props.locked, () => props.tint, () => props.trackTint,
+	() => props.thumbTint], ([index, ...style], [, ...previous]) => {
+	if (index !== reportedIndex || style.some((value, i) => value !== previous[i])) refresh()
+	reportedIndex = null
+})
+onMounted(() => {
+	alive = true
+	mountControl()
+})
+onBeforeUnmount(() => {
+	alive = false
+	if (retry != null) clearTimeout(retry)
+	if (attached) detachSlider(hostId)
+	attached = false
+})
+</script>
+
+<style scoped lang="scss">
+.mio-slider-native-host { height: 44px; overflow: visible; flex-shrink: 0; }
+</style>

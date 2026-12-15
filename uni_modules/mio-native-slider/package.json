@@ -1,0 +1,9 @@
+{
+	"id": "mio-native-slider",
+	"displayName": "Mio UI 系统滑块",
+	"version": "1.0.0",
+	"description": "为 mio-slider 挂载 iOS 系统 UISlider",
+	"keywords": ["slider", "UIKit"],
+	"engines": { "HBuilderX": "^5.38" },
+	"uni_modules": { "dependencies": [] }
+}

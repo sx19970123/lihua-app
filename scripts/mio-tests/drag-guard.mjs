@@ -340,8 +340,10 @@ test('微信滑块在轨道捕获位移，仅把手热区参与拦截，其他�
 
 // 微信在触下时命中把手，后续事件始终发给同一节点。捕获先于 WXS 冒泡拦截。
 async function sliderFixture(t, input = {}) {
+    // 只验证捕获和冒泡顺序，整组手势固定在同一帧，避免量测耗时影响松手速度。
+    t.mock.method(Date, 'now', () => 1000)
     const { state, props, events } = await mount(t, 'slider', {
-        haptic: false, inertia: false, modelValue: 50, ...input
+        haptic: false, modelValue: 50, ...input
     }, { onPageHide() {} }, {}, weixin)
     const storage = {}
     const owner = { getState: () => storage }

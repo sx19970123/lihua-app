@@ -3,12 +3,11 @@ import { damp, rubberSlope } from '@/utils/mio/damping'
 import { createEdgeRelease, createSliderPlayback } from '@/utils/mio/slider-motion'
 import type { valueSpace, ValueSide } from './layout'
 import type { createScale } from './scale'
-import type { SliderProps } from '../types'
 
 // 位移和速度分别使用 px、px/ms，只有公共弹簧使用 px/s。
 const RESISTANCE = 0.4
-const DECELERATION = 0.007
-const MIN_SPEED = 0.14
+const DECELERATION = 0.006
+const MIN_SPEED = 0.12
 const PRESS_MS = 150
 const RESTORE_MS = 185
 const VALUE_OUT_MS = 60
@@ -103,7 +102,7 @@ export function createTapMotion() {
 }
 
 /** 真实行程只决定取值，轨道的额外伸长量只参与绘制。 */
-export function useSliderMotion(props: SliderProps, length: Ref<number>, scale: ComputedRef<ReturnType<typeof createScale>>) {
+export function useSliderMotion(length: Ref<number>, scale: ComputedRef<ReturnType<typeof createScale>>) {
 	const press = ref(0)
 	const stretch = ref(0)
 	const focus = ref<number | null>(null)
@@ -117,7 +116,7 @@ export function useSliderMotion(props: SliderProps, length: Ref<number>, scale: 
 	})
 	// 常规百分比仍然可以快甩。相邻档位较远时，降低惯性和端点的形变幅度。
 	const stepped = computed(() => spacing.value >= 12)
-	const limit = computed(() => props.elastic === false ? 0 : Math.min(24, length.value * 0.08) * (stepped.value ? 0.65 : 1))
+	const limit = computed(() => Math.min(24, length.value * 0.08) * (stepped.value ? 0.65 : 1))
 
 	/** 松手时保留当前形状，等滑行和边缘卸力完成再收起。 */
 	function morph(target: number) {
@@ -125,16 +124,6 @@ export function useSliderMotion(props: SliderProps, length: Ref<number>, scale: 
 			if (!target) focus.value = null
 		})
 	}
-
-	// 关闭弹性时清掉手指接管的伸长量。只有松手后的端点卸力需要中断，轨内滑行继续。
-	watch(limit, value => {
-		if (value > 0) return
-		heldStretch = stretch.value = 0
-		if (focus.value != null && position.value == null) {
-			travel.cancel()
-			morph(0)
-		}
-	})
 
 	/** 在重新量测期间冻结可见帧，避免触点追赶仍在滑动的把手。 */
 	function pause() {
@@ -200,10 +189,10 @@ export function useSliderMotion(props: SliderProps, length: Ref<number>, scale: 
 			done()
 			return
 		}
-		// 关闭弹性后，手指在端点之外折返并松开，不能把这一段折返算作向内的甩动。
+		// 从轨道外折返，恰好在端点松手时，仍按到达边界处理。
 		if ((from === 0 && velocity > 0) || (from === 1 && velocity < 0)) velocity = 0
 		const direction = Math.sign(velocity)
-		const speed = props.inertia === false || Math.abs(velocity) < MIN_SPEED ? 0 : Math.min(3.5, Math.abs(velocity))
+		const speed = Math.abs(velocity) < MIN_SPEED ? 0 : Math.min(3.5, Math.abs(velocity))
 		const coast = speed * speed / (2 * DECELERATION)
 		const lead = stepped.value ? Math.min(coast * 0.3, spacing.value * 0.4) : coast
 		const target = scale.value.ratio(scale.value.at(from + direction * lead / size))

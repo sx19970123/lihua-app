@@ -2,23 +2,26 @@
 	<view class="page-padding demo-page">
 		<demo-header title="滑块 Slider" desc="轻点轨道选值，拖动把手微调。双把手可以相互穿过。" badge="表单" />
 
-		<view v-if="glassSupported" class="demo-switch-row demo-mt-md">
-			<text class="mio-t-base mio-c-emphasis">液态玻璃把手</text>
-			<mio-switch v-model="useGlass" />
+		<view v-if="nativeSupported || glassSupported" class="demo-mt-md">
+			<mio-space wrap gap="lg">
+				<mio-space-item v-if="nativeSupported"><mio-checkbox v-model:checked="useNative" label="优先原生" /></mio-space-item>
+				<mio-space-item v-if="glassSupported"><mio-checkbox v-model:checked="useGlass" label="液态玻璃把手" /></mio-space-item>
+			</mio-space>
+			<text v-if="useNative" class="demo-hint">在「音量」中试用系统滑块。区间、纵向和带文字标记的滑块仍使用自绘。</text>
 		</view>
 
 		<view class="demo-section">
 			<mio-card title="区间选择" :extra="range[0] + ' – ' + range[1]">
 				<view class="slider-demo-track mio-overflow-visible">
 					<!-- 分开声明两种示例，保证小程序关闭标记后能使用默认把手。 -->
-					<mio-slider v-if="identify" v-model="range" mode="range" thumb-shape="circle">
+					<mio-slider v-if="identify" v-model="range" :use-native="useNative" mode="range" thumb-shape="circle">
 						<template #thumb="{ index, width, height }">
 							<view class="slider-demo-thumb" :class="{ 'slider-demo-upper': index === 1 }" :style="{ width, height }">
 								<text class="mio-t-sm mio-w-bold" :class="index === 0 ? 'slider-demo-letter' : 'slider-demo-upper-letter'">{{ index === 0 ? 'A' : 'B' }}</text>
 							</view>
 						</template>
 					</mio-slider>
-					<mio-slider v-else v-model="range" :glass="glass" mode="range" thumb-shape="circle" />
+					<mio-slider v-else v-model="range" :use-native="useNative" :glass="glass" mode="range" thumb-shape="circle" />
 				</view>
 				<view class="demo-switch-row demo-mt-sm">
 					<mio-checkbox v-model:checked="identify" label="标记 A / B" />
@@ -34,34 +37,33 @@
 		<view class="demo-section">
 			<mio-card title="音量" :extra="'当前 ' + volume + '% · 已确认 ' + savedVolume + '%'">
 				<view class="slider-demo-track mio-overflow-visible">
-					<mio-slider v-model="volume" :glass="glass" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
+					<mio-slider v-model="volume" :use-native="useNative" :glass="glass" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
 						:color="colored ? 'linear-gradient(to right, blue, purple)' : 'primary'"
 						:thumb-color="colored ? 'purple' : undefined" :track-color="colored ? '#D9D4F8' : undefined"
 						:track-size="colored ? 8 : undefined"
-						:disabled="disabled" :readonly="readOnly" :haptic="haptic"
-						:elastic="elastic" :inertia="inertia" :show-value="showValue"
+						:disabled="disabled" :readonly="readOnly" :haptic="haptic" :show-value="showValue"
 						:value-formatter="longValue ? formatLongVolume : formatVolume" @change="saveVolume"
 						:root-class="outline ? 'slider-demo-outline' : undefined"
 						:root-style="narrow ? narrowStyle : undefined" />
 				</view>
-				<text class="demo-hint">{{ longValue ? '按住把手，再试试「收窄」。空间不足时会先缩小文字，再只显示百分比。' : '把数字推到六成，它就会自动从另一端滑出来。轻点轨道，把手会滑到指尖。' }}</text>
+				<text v-if="useNative && !colored" class="demo-hint">系统滑块不显示轨内数值。勾选「渐变与加粗」可切回自绘，音量保持不变。</text>
+				<text v-else-if="showValue" class="demo-hint">{{ longValue ? '按住把手，再试试「收窄」。空间不足时会先缩小文字，再只显示百分比。' : '把数字推到六成，它就会自动从另一端滑出来。轻点轨道，把手会滑到指尖。' }}</text>
 				<view class="demo-controls">
+					<text v-if="useNative" class="demo-prop-label">自绘外观与反馈</text>
 					<mio-segmented v-model="size" :options="sizes" size="small" />
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
 							<mio-space-item><mio-checkbox v-model:checked="showValue" label="轨内数值" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="elastic" label="端点拉伸" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="inertia" label="惯性滑动" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="longValue" label="长文案" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="circle" label="圆形把手" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="haptic" label="轻震" /></mio-space-item>
 						</mio-space>
 					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="circle" label="圆形把手" /></mio-space-item>
 							<mio-space-item><mio-checkbox v-model:checked="colored" label="渐变与加粗" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="haptic" label="轻震" /></mio-space-item>
 							<mio-space-item><mio-checkbox v-model:checked="disabled" label="禁用" /></mio-space-item>
 							<mio-space-item><mio-checkbox v-model:checked="readOnly" label="只读" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="longValue" label="长文案" /></mio-space-item>
 						</mio-space>
 					</view>
 					<view class="demo-prop-group">
@@ -76,16 +78,22 @@
 		</view>
 
 		<view class="demo-section">
-			<mio-card title="播放速度" :extra="speed + '×'">
+			<mio-card title="播放速度" :extra="speed + '× · 已提交 ' + speedChanges + ' 次'">
 				<view class="slider-demo-track mio-overflow-visible">
-					<mio-slider v-model="speed" :glass="glass" :min="0.5" :max="2" :step="0.25" :marks="speeds" show-stops
-						:value-formatter="formatSpeed">
+					<mio-slider v-if="showSpeedMarks" v-model="speed" :use-native="useNative" :glass="glass"
+						:min="0.5" :max="2" :step="0.25" :marks="speeds" show-stops :value-formatter="formatSpeed" @change="speedChanges++">
 						<template #mark="{ label, active }">
 							<text class="mio-t-sm" :class="active ? 'mio-c-primary' : 'mio-c-tertiary'">{{ label }}</text>
 						</template>
 					</mio-slider>
+					<mio-slider v-else v-model="speed" :use-native="useNative" :glass="glass"
+						:min="0.5" :max="2" :step="0.25" show-stops :value-formatter="formatSpeed" @change="speedChanges++" />
 				</view>
-				<text class="demo-hint">每格 0.25 倍。按住把手时，分隔缝会变成圆点。</text>
+				<view v-if="nativeSupported" class="demo-mt-sm">
+					<mio-checkbox v-model:checked="showSpeedMarks" label="文字标记" />
+				</view>
+				<text v-if="useNative" class="demo-hint">每格 0.25 倍。关闭「文字标记」可试用系统刻度，重新开启后恢复自绘。</text>
+				<text v-else class="demo-hint">每格 0.25 倍。按住把手时，分隔缝会变成圆点。</text>
 			</mio-card>
 		</view>
 
@@ -93,11 +101,11 @@
 			<mio-card title="垂直与反向" :extra="level + '%'">
 				<view class="slider-demo-pair">
 					<view class="slider-demo-column">
-						<mio-slider v-model="level" :glass="glass" vertical :root-style="verticalStyle" />
+						<mio-slider v-model="level" :use-native="useNative" :glass="glass" vertical :root-style="verticalStyle" />
 						<text class="demo-hint">向上增大</text>
 					</view>
 					<view class="slider-demo-column">
-						<mio-slider v-model="level" :glass="glass" vertical reverse thumb-shape="circle"
+						<mio-slider v-model="level" :use-native="useNative" :glass="glass" vertical reverse thumb-shape="circle"
 							color="success" :root-style="verticalStyle" />
 						<text class="demo-hint">向下增大</text>
 					</view>
@@ -112,9 +120,12 @@
 	import { computed, ref } from 'vue'
 	import type { SliderMark, SliderSize, SliderValue } from '@/components/mio-slider/types'
 	import { supportsGlass } from '@/utils/mio/components/glass'
+	import { isIOSAtLeast } from '@/utils/mio/components/platform'
 	import DemoHeader from './demo-header.uvue'
 
 	const glassSupported = supportsGlass()
+	const nativeSupported = isIOSAtLeast(26)
+	const useNative = ref(false)
 	const useGlass = ref(glassSupported)
 	const glass = computed(() => ({ enabled: useGlass.value }))
 
@@ -140,8 +151,6 @@
 	const haptic = ref(true)
 	const showValue = ref(true)
 	const longValue = ref(false)
-	const elastic = ref(true)
-	const inertia = ref(true)
 	const outline = ref(false)
 	const narrow = ref(false)
 	const narrowStyle = { width: '75%' }
@@ -159,6 +168,8 @@
 	}
 
 	const speed = ref(1)
+	const speedChanges = ref(0)
+	const showSpeedMarks = ref(true)
 	const speeds: SliderMark[] = [
 		{ value: 0.5, label: '0.5×' }, { value: 1, label: '正常' },
 		{ value: 1.5, label: '1.5×' }, { value: 2, label: '2×' }

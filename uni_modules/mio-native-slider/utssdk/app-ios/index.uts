@@ -1,0 +1,18 @@
+import { UpdateSlider, DetachSlider } from '../interface.uts'
+
+/** 系统控件与组件只交换整数档位，业务数值由共用数轴换算。 */
+@UTSJS.keepAlive
+export function attachSlider(id: string, steps: number, stops: boolean, input: (phase: string, index: number) => void): boolean {
+	const host = uni.getElementById(id)?.getIOSView()
+	if (host == null) return false
+	MioSlider.attach(id = id, host = host!, steps = steps, stops = stops, input = input)
+	return true
+}
+
+export const updateSlider: UpdateSlider = function(id: string, index: number, disabled: boolean, locked: boolean, tint: string, trackTint: string, thumbTint: string): void {
+	MioSlider.update(id = id, index = index, disabled = disabled, locked = locked, tint = tint, trackTint = trackTint, thumbTint = thumbTint)
+}
+
+export const detachSlider: DetachSlider = function(id: string): void {
+	MioSlider.detach(id = id)
+}

@@ -19,6 +19,7 @@ const standardOnly = new Set([
     'components/mio-mask/core/mask-manager.ts',
     'components/mio-mask/core/mask-native.ts',
     'components/mio-input/parts/input-surface.uvue',
+    'components/mio-slider/core/native.ts',
     'components/mio-wheel-picker/core/wheel-id.ts',
     'components/mio-button-menu/core/native-menu.ts',
     'components/mio-menu/native.ts',

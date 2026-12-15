@@ -28,7 +28,7 @@ async function fixture(t, input = {}) {
 }
 
 test('玻璃把手按需开启，拖动中切换材质保留位置，只读保留材质，禁用恢复普通把手', async t => {
-    const { state, props, start, move, end, emitted } = await fixture(t, { modelValue: 50, inertia: false })
+    const { state, props, start, move, end, emitted } = await fixture(t, { modelValue: 50 })
     assert.equal(state.glassActive.value, false)
     await start(100)
     move(130)
@@ -274,6 +274,23 @@ test('刻度以 min 起算，末段不足一步可达最大值，标记不改变
     await flush()
     assert.equal(state.locked.value, true)
     assert.equal(state.fillStyle.value, null)
+})
+
+test('等分小数刻度恰好间隔 6px 时仍应绘制，收窄后隐藏', async t => {
+    const { state } = await fixture(t, { max: 13.8, step: 0.3 })
+    assert.equal(state.scale.value.stops(276).length, 45)
+    assert.deepEqual(state.scale.value.stops(275), [])
+})
+
+test('横竖滑块从把手旁的文字标记起拖，不抢占滚动或更改数值', async t => {
+    for (const vertical of [false, true]) {
+        const { start, move, end, events } = await fixture(t, { modelValue: 50, vertical, marks: [{ value: 50 }] })
+        const point = x => vertical ? [-30, x] : [x, 32]
+        await start(...point(100))
+        move(...point(150))
+        await end(...point(150))
+        assert.deepEqual(events, [])
+    }
 })
 
 test('从空轨起拖和垂直滚动不改值，过期量测不能重启手势', async t => {

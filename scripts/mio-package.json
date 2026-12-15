@@ -14,6 +14,7 @@
       "mio-native-picker-fling",
       "mio-native-ripple",
       "mio-native-segmented",
+      "mio-native-slider",
       "mio-native-switch",
       "mio-native-wheel"
     ]

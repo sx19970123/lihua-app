@@ -32,19 +32,15 @@ export interface SliderProps {
 	disabled?: boolean
 	/** 禁用交互，保留正常外观。 */
 	readonly?: boolean
-	/** 越过端点时，允许轨道和把手一起拉伸。 */
-	elastic?: boolean
-	/** 松手后按速度滑行，粗分档自动限制距离。 */
-	inertia?: boolean
-	/** 按住时在轨道内部显示当前把手的值。 */
+	/** 自绘时按住显示轨内数值，默认开启。 */
 	showValue?: boolean
-	/** 自定义轨道内的短文本，不影响模型值。 */
+	/** 自绘轨道内的短文本，不影响模型值。 */
 	valueFormatter?: (value: number) => string
-	/** 到达端点或拖过间距较大的刻度时轻震。 */
+	/** 自绘时到达端点或拖过间距较大的刻度时轻震。 */
 	haptic?: boolean
-	/** 控制把手尺寸与默认轨道粗细。 */
+	/** 自绘把手尺寸与默认轨道粗细。 */
 	size?: SliderSize
-	/** 默认胶囊形，竖向时长边沿轨道。 */
+	/** 自绘把手默认胶囊形，竖向时长边沿轨道。 */
 	thumbShape?: 'capsule' | 'circle'
 	/** 选中段的主题色、预设色、HEX 或渐变。 */
 	color?: string
@@ -53,10 +49,12 @@ export interface SliderProps {
 	/** 默认把手单色。 */
 	thumbColor?: string
 	// @mio:standard
-	/** iOS 26+ 默认把手使用液态玻璃。形变和拖动由滑块控制，自定义把手优先。 */
+	/** iOS 26+ 优先使用系统横向单值滑块。轨内数值、形状和轻震等自绘选项不影响原生选择。 */
+	useNative?: boolean
+	/** iOS 26+ 自绘默认把手使用液态玻璃。系统控件和自定义把手优先。 */
 	glass?: Pick<GlassOptions, 'enabled'>
 	// @mio:end
-	/** 轨道粗细，单位 px。 */
+	/** 自绘轨道粗细，单位 px。 */
 	trackSize?: number
 	/** 沿步长显示刻度点，过密时自动隐藏。 */
 	showStops?: boolean

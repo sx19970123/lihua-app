@@ -1,5 +1,13 @@
 <template>
 	<view class="mio-slider mio-overflow-visible" :class="rootClasses" :style="rootStyle">
+		<!-- @mio:standard -->
+		<!-- #ifdef APP-IOS -->
+		<native-slider v-if="nativeActive" :key="nativeKey" :steps="nativeSteps" :stops="!!props.showStops"
+			:index="nativeIndex" :disabled="!!props.disabled" :locked="!!props.readonly"
+			:tint="nativeColors.fill" :track-tint="nativeColors.track" :thumb-tint="nativeColors.thumb"
+			@input="onNativeInput" @unavailable="nativeFailed = true" />
+		<!-- #endif -->
+		<!-- @mio:end -->
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 先在捕获阶段接收位移，再由起手的把手拦截沿轨拖动。空轨不经过把手。 -->
 		<view class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle"
@@ -7,66 +15,69 @@
 			@touchcancel="touchEnd($event, true)">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
-		<view class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle"
+		<!-- @mio:omit v-if -->
+		<view v-if="!nativeActive" class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle"
 			@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
 			@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
 		<!-- #endif -->
 			<view ref="rail" class="mio-slider-rail mio-overflow-visible" :style="railStyle">
-				<!-- rail 始终保持原始行程。只有内部的可见轨道改变尺寸。 -->
-				<view class="mio-slider-meter" :style="meterStyle">
-					<!-- #ifdef APP-IOS -->
-					<view v-for="tail in trackTails" :key="'track-' + tail.side" class="mio-slider-track-tail" :style="tail.style" />
-					<!-- #endif -->
-					<view v-if="fillStyle && colors.image !== 'none'" class="mio-slider-gradient-clip" :style="fillStyle">
-						<view class="mio-slider-gradient" :style="gradientStyle" />
-					</view>
-					<view v-else-if="fillStyle" class="mio-slider-fill" :style="fillStyle" />
-					<view v-for="item in readouts" :key="item.side" class="mio-slider-value mio-overflow-visible" :style="item.style">
-						<text v-for="(glyph, index) in item.glyphs" :key="index" class="mio-slider-glyph mio-w-bold"
-							:class="[item.small ? 'mio-t-2xs' : 'mio-t-sm', item.ellipsis ? 'mio-slider-ellipsis' : 'mio-overflow-visible']" :style="glyph.style">{{ glyph.char }}</text>
-					</view>
-				</view>
-				<!-- #ifdef WEB -->
-				<view v-for="stop in stops" :key="stop.value" v-memo="[stop.style]" class="mio-slider-stop" :style="stop.style" />
-				<!-- #endif -->
-				<!-- #ifndef WEB -->
-				<view v-for="stop in stops" :key="stop.value" class="mio-slider-stop" :style="stop.style" />
-				<!-- #endif -->
-				<view v-for="mark in marks" :key="mark.value" class="mio-slider-mark mio-overflow-visible" :style="mark.style">
-					<slot name="mark" :value="mark.value" :label="mark.label" :active="mark.active">
-						<text class="mio-t-sm" :style="{ color: mark.color }">{{ mark.label }}</text>
-					</slot>
-				</view>
-				<!-- #ifdef MP-WEIXIN -->
-				<!-- 直接使用微信命中的 44px 热区，避免按下时再查找移动中的把手。 -->
-				<view v-for="thumb in thumbs" :key="thumb.index" class="mio-slider-hit mio-overflow-visible"
-					:class="[thumb.index === 0 ? 'mio-slider-first' : 'mio-slider-second', dragClass]" :style="thumb.style"
-					:data-axis="guardAxis" :data-slop="DRAG_SLOP"
-					@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
-				<!-- #endif -->
-				<!-- #ifndef MP-WEIXIN -->
-				<view v-for="thumb in thumbs" :key="thumb.index" class="mio-slider-hit mio-overflow-visible"
-					:class="[thumb.index === 0 ? 'mio-slider-first' : 'mio-slider-second', dragClass]" :style="thumb.style">
-				<!-- #endif -->
-					<slot name="thumb" :value="thumb.value" :index="thumb.index" :dragging="thumb.dragging"
-						:press="thumb.press" :color="thumbStyle.backgroundColor" :width="thumbStyle.width" :height="thumbStyle.height">
-						<!-- @mio:standard -->
+				<!-- rail 保持量测原点，轨道、刻度、数值和把手在同一坐标系内平移。 -->
+				<view class="mio-slider-surface mio-overflow-visible" :style="surfaceStyle">
+					<view class="mio-slider-meter" :style="meterStyle">
 						<!-- #ifdef APP-IOS -->
-						<!-- 玻璃只负责材质。按压时保持原生表面和着色稳定，只淡出受力把手的实色内层。 -->
-						<glass-effect-view v-if="glassActive" class="mio-slider-grip mio-slider-thumb mio-overflow-visible"
-							:style="{ width: thumbStyle.width, height: thumbStyle.height }"
-							glass-style="regular" :interactive="false" :tint-color="MIO_GLASS_TINT">
-							<view class="mio-slider-glass-core" :style="{ backgroundColor: colors.thumb, opacity: 1 - thumb.press }" />
-						</glass-effect-view>
+						<view v-for="tail in trackTails" :key="'track-' + tail.side" class="mio-slider-track-tail" :style="tail.style" />
 						<!-- #endif -->
-						<!-- @mio:end -->
-						<!-- @mio:omit v-if -->
-						<view v-if="!glassActive" class="mio-slider-grip mio-overflow-visible">
-							<!-- Android 的投影会覆盖透明节点内部。先画阴影，再由实体把手盖住中心。 -->
-							<view class="mio-slider-shadow" :style="{ opacity: 1 - press }" />
-							<view class="mio-slider-thumb" :style="thumbStyle" />
+						<view v-if="fillStyle && colors.image !== 'none'" class="mio-slider-gradient-clip" :style="fillStyle">
+							<view class="mio-slider-gradient" :style="gradientStyle" />
 						</view>
-					</slot>
+						<view v-else-if="fillStyle" class="mio-slider-fill" :style="fillStyle" />
+						<view v-for="item in readouts" :key="item.side" class="mio-slider-value mio-overflow-visible" :style="item.style">
+							<text v-for="(glyph, index) in item.glyphs" :key="index" class="mio-slider-glyph mio-w-bold"
+								:class="[item.small ? 'mio-t-2xs' : 'mio-t-sm', item.ellipsis ? 'mio-slider-ellipsis' : 'mio-overflow-visible']" :style="glyph.style">{{ glyph.char }}</text>
+						</view>
+					</view>
+					<!-- #ifdef WEB -->
+					<view v-for="stop in stops" :key="stop.value" v-memo="[stop.style]" class="mio-slider-stop" :style="stop.style" />
+					<!-- #endif -->
+					<!-- #ifndef WEB -->
+					<view v-for="stop in stops" :key="stop.value" class="mio-slider-stop" :style="stop.style" />
+					<!-- #endif -->
+					<view v-for="mark in marks" :key="mark.value" class="mio-slider-mark mio-overflow-visible" :style="mark.style">
+						<slot name="mark" :value="mark.value" :label="mark.label" :active="mark.active">
+							<text class="mio-t-sm" :style="{ color: mark.color }">{{ mark.label }}</text>
+						</slot>
+					</view>
+					<!-- #ifdef MP-WEIXIN -->
+					<!-- 直接使用微信命中的 44px 热区，避免按下时再查找移动中的把手。 -->
+					<view v-for="thumb in thumbs" :key="thumb.index" class="mio-slider-hit mio-overflow-visible"
+						:class="[thumb.index === 0 ? 'mio-slider-first' : 'mio-slider-second', dragClass]" :style="thumb.style"
+						:data-axis="guardAxis" :data-slop="DRAG_SLOP"
+						@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
+					<!-- #endif -->
+					<!-- #ifndef MP-WEIXIN -->
+					<view v-for="thumb in thumbs" :key="thumb.index" class="mio-slider-hit mio-overflow-visible"
+						:class="[thumb.index === 0 ? 'mio-slider-first' : 'mio-slider-second', dragClass]" :style="thumb.style">
+					<!-- #endif -->
+						<slot name="thumb" :value="thumb.value" :index="thumb.index" :dragging="thumb.dragging"
+							:press="thumb.press" :color="thumbStyle.backgroundColor" :width="thumbStyle.width" :height="thumbStyle.height">
+							<!-- @mio:standard -->
+							<!-- #ifdef APP-IOS -->
+							<!-- 玻璃只负责材质。按压时保持原生表面和着色稳定，只淡出受力把手的实色内层。 -->
+							<glass-effect-view v-if="glassActive" class="mio-slider-grip mio-slider-thumb mio-overflow-visible"
+								:style="{ width: thumbStyle.width, height: thumbStyle.height }"
+								glass-style="regular" :interactive="false" :tint-color="MIO_GLASS_TINT">
+								<view class="mio-slider-glass-core" :style="{ backgroundColor: colors.thumb, opacity: 1 - thumb.press }" />
+							</glass-effect-view>
+							<!-- #endif -->
+							<!-- @mio:end -->
+							<!-- @mio:omit v-if -->
+							<view v-if="!glassActive" class="mio-slider-grip mio-overflow-visible">
+								<!-- Android 的投影会覆盖透明节点内部。先画阴影，再由实体把手盖住中心。 -->
+								<view class="mio-slider-shadow" :style="{ opacity: 1 - press }" />
+								<view class="mio-slider-thumb" :style="thumbStyle" />
+							</view>
+						</slot>
+					</view>
 				</view>
 			</view>
 		</view>
@@ -83,6 +94,9 @@
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	// #ifdef APP-IOS
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
+	import { watch } from 'vue'
+	import NativeSlider from './parts/native-slider.uvue'
+	import { useNativeSlider } from './core/native'
 	// #endif
 	// @mio:end
 	// #ifdef MP-WEIXIN
@@ -97,37 +111,48 @@
 	defineOptions({ externalClasses: ['root-class'] })
 	// iOS 增量编译可能沿用外部类型中的旧属性表，在入口显式声明新增的交互属性。
 	const props = withDefaults(defineProps<SliderProps & {
-		elastic?: boolean
-		inertia?: boolean
 		showValue?: boolean
 		valueFormatter?: (value: number) => string
 		// @mio:standard
 		glass?: SliderProps['glass']
+		useNative?: boolean
 		// @mio:end
 	}>(), {
 		mode: 'single', min: 0, max: 100, step: 1, size: 'default', thumbShape: 'capsule', haptic: true, color: 'primary',
-		elastic: true, inertia: true, showValue: true
+		showValue: true
 	})
 	const emit = defineEmits<SliderEmit>()
 	defineSlots<{
 		thumb?(scope: SliderThumb): unknown
 		mark?(scope: SliderMarkSlot): unknown
 	}>()
-	const { rail, rootStyle, length, scale, values, ratios, active, dragging, moving, locked, press, stretch, focus, limit,
-		touchStart, touchMove, touchEnd, mouseDown, cancel } =
-		useSliderInteraction(props, emit)
+	const interaction = useSliderInteraction(props, emit)
+	const { rail, rootStyle, length, scale, values, ratios, active, dragging, moving, locked, press, stretch, shift, focus, limit,
+		touchStart, touchMove, touchEnd, mouseDown, cancel } = interaction
 	onPageHide(cancel)
 
 	const vertical = computed(() => !!props.vertical)
+	const theme = useMioTheme()
 	// @mio:standard
+	// #ifdef APP-IOS
+	const { nativeActive, nativeFailed, nativeSteps, nativeKey, nativeIndex, nativeColors } =
+		useNativeSlider(props, scale, values, theme)
+	// 只在切换实现或更换数轴时打断旧手势。实时数值回写不重挂系统控件。
+	watch(nativeKey, interaction.resetInteraction)
+	function onNativeInput(phase: string, ratio: number) {
+		if (nativeActive.value) interaction.receiveNative(phase, ratio)
+	}
+	// #endif
+	// #ifndef APP-IOS
+	const nativeActive = computed(() => false)
+	// #endif
 	const glassSupported = computed(supportsGlass)
-	const glassActive = computed(() => !props.disabled && props.glass?.enabled === true && glassSupported.value)
+	const glassActive = computed(() => !nativeActive.value && !props.disabled && props.glass?.enabled === true && glassSupported.value)
 	// @mio:end
 	// #ifdef MP-WEIXIN
 	const guardAxis = computed(() => locked.value ? '' : vertical.value ? 'y' : 'x')
 	// #endif
 	const dragClass = computed(() => locked.value ? '' : vertical.value ? 'mio-slider-drag-y' : 'mio-slider-drag-x')
-	const theme = useMioTheme()
 	const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
 	const colors = computed(() => {
 		const p = palette.value
@@ -157,8 +182,12 @@
 	const fieldStyle = computed(() => vertical.value
 		? { width: HIT_SIZE + 'px', marginLeft: marks.value.length ? HIT_SIZE + 'px' : '0px' }
 		: { height: HIT_SIZE + 'px', marginBottom: marks.value.length ? MIO_LEADING_SM + 'px' : '0px' })
+	const surfaceStyle = computed(() => ({
+		transform: `translate${vertical.value ? 'Y' : 'X'}(${shift.value}px)`
+	}))
+	const extension = computed(() => stretch.value - shift.value)
 	const shape = computed(() => sliderShape(metrics.value.thumb, props.thumbShape === 'circle', thickness.value,
-		press.value, stretch.value, limit.value))
+		press.value, extension.value, limit.value))
 	const thumbStyle = computed(() => {
 		const { short, long } = shape.value
 		return { width: (vertical.value ? short : long) + 'px', height: (vertical.value ? long : short) + 'px',
@@ -226,8 +255,8 @@
 		const p = ratio * 100 + '%'
 		return vertical.value ? { top: p, left: '50%' } : { left: p, top: '50%' }
 	}
-	// 双把手只让受力的一颗跟着轨道末端移动，另一颗保持原来的数值位置。
-	const points = computed(() => ratios.value.map((t, i) => t * length.value + (i === focus.value ? stretch.value : 0)))
+	// 平移层内只给受力把手追加延伸量，另一颗与刻度保持对齐。
+	const points = computed(() => ratios.value.map((t, i) => t * length.value + (i === focus.value ? extension.value : 0)))
 	/** 静止时按比例定位。拖动和松手滑行时使用像素平移，不改变热区大小。 */
 	function handleStyle(index: number) {
 		const px = moving.value ? points.value[index] : 0
@@ -267,10 +296,11 @@
 			width: vertical.value ? '100%' : size, height: vertical.value ? size : '100%',
 			transform: 'translate' + axis + '(' + offset + 'px)' }
 	})
-	// 用两端和相邻刻度估算位数，覆盖 99.9 → 100 和负号。只在数轴变化时计算，不额外调用格式化函数。
+	// 两端各取相邻两档，避免第一档恰好省略末尾的 0。只在数轴变化时计算，不额外调用格式化函数。
 	const valueDigits = computed(() => {
 		const { min, max, step, snap } = scale.value
-		return Math.max(...[min, max, snap(min + step), snap(max - step)].map(value => String(value).length))
+		const samples = [min, max, snap(min + step), snap(min + 2 * step), snap(max - step), snap(max - 2 * step)]
+		return Math.max(...samples.map(value => String(value).length))
 	})
 	// 两端共用同一份格式化结果，位移只取决于把手位置。
 	const valueLayout = computed(() => {
@@ -374,6 +404,7 @@
 	.mio-slider-field { position: relative; }
 	.mio-slider-upright { flex: 1; }
 	.mio-slider-rail { position: absolute; border-radius: var(--mio-radius-full); }
+	.mio-slider-surface { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
 	.mio-slider-meter { position: absolute; overflow: hidden; border-radius: var(--mio-radius-full); }
 	.mio-slider-fill { position: absolute; border-radius: var(--mio-radius-full); pointer-events: none; }
 	/* #ifdef APP-IOS */

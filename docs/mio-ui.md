@@ -54,7 +54,7 @@
 
 ### 滑块
 
-[滑块 Demo](../pages/component/slider.uvue) 和 [公开类型](../components/mio-slider/types.ts) 展示了两版共用的轨道、把手与手势。标准版还可开启[玻璃滑块](#玻璃滑块)。
+[滑块 Demo](../pages/component/slider.uvue) 和 [公开类型](../components/mio-slider/types.ts) 展示了两版共用的自绘轨道、把手与手势。标准版还可开启 [iOS 系统滑块](#ios-系统滑块)和[玻璃滑块](#玻璃滑块)。
 
 ```vue
 <mio-slider v-model="volume" :value-formatter="formatVolume" @change="saveVolume" />
@@ -65,12 +65,35 @@
 - 按住时轨道变厚，进度色包住把手，沿圆弧留出 2px。选中段短于总行程的 8% 时，进度色随距离逐渐淡出，到最小值或双把手重合时消失。把手始终可见。
 - 按下时轨道内显示当前把手的数值。把手会把数字从轨道一端推到另一端，越靠近边缘的字越小、越模糊，竖向同理。数字移动不到穿越行程的 60% 时可原路折返，达到 60% 后会自动滑完并留在另一端。双把手挡住两端时，数字会避让到区间内，空间不足时隐藏。
 - 用 `:show-value="false"` 隐藏数值。`value-formatter` 接收数字并返回显示文本，例如 `function formatVolume(value: number) { return value + '%' }`。长文案先缩小一档，仍放不下时，单个读数会保留数字和常用单位，其他文案单行省略。连完整数字都放不下时会隐藏读数，不影响实际取值。
-- 拖过端点时，轨道随阻力拉长、变细，数值保持在边界。松手或快速甩到端点后平滑复原，不弹跳。分档较少时惯性减弱。`elastic` 和 `inertia` 均默认开启，可分别关闭端点拉伸和松手惯性。
+- 自绘滑块始终保留端点拉伸和松手惯性。拖过端点时，轨道、刻度和把手一起平移越界量的 25%，受力端再延伸其余 75%，轨道随拉伸变细，数值保持在边界。松手或快速甩到端点后平滑复原。慢拖或停稳再松手不滑行，分档较少时惯性减弱。旧版调用方可删除 `elastic` 和 `inertia` 绑定。
 - 双把手允许交叉，拖动中不会换手。`#thumb` 的 `index` 是固定绘制编号。两个把手重合时，重新按下总是先拖动上层的 1 号把手。
 - 微信小程序中，从把手沿轨道起拖后，手指偏离轨道也会继续调值，直到松手或取消。从横向把手直接上下滑、从空轨上下滑，或在禁用和只读状态下滑动，页面仍可滚动。页面无需额外设置滚动锁。
 - 自定义把手可将 `#thumb` 提供的 `width`、`height` 和 `color` 绑定到尺寸和背景色。`press` 是当前把手从静止到按下的连续进度（0 到 1），轻按不拖动也会变化。`dragging` 在确认拖动后才变为 `true`。
 - `vertical` 默认从下向上增大，`reverse` 反转方向。`root-class` 和 `root-style` 作用于整个外壳，可指定横向宽度或竖向高度。
 - `show-stops` 按步长显示分隔缝，按下时变成圆点，间距过小时隐藏。`marks` 只标记指定位置，可用 `#mark` 绘制内容。
+
+#### iOS 系统滑块
+
+标准版在 iOS 26+ 上可用 `use-native` 开启 [UISlider](https://developer.apple.com/documentation/uikit/uislider)，默认关闭。首次接入或更新插件后，需重新编译包含 `mio-native-slider` 的 iOS 基座。只更新页面代码无法装入原生插件。
+
+```vue
+<mio-slider v-model="volume" use-native @change="saveVolume" />
+<mio-slider v-model="speed" use-native :min="0.5" :max="2" :step="0.25" show-stops />
+<mio-slider v-model="volume" use-native :glass="{ enabled: true }" />
+```
+
+| 配置 | 开启 `use-native` 后的表现 |
+| --- | --- |
+| 横向单值、正向、默认步长 1 | 使用系统连续滑块，按从 `min` 起算的整数档位回传 |
+| `show-stops` 且步长能等分范围 | 使用系统刻度，支持小数。最多 256 个区间，包含两端共 257 个刻度 |
+| 区间、纵向、反向、文字标记、`#mark` 或 `#thumb` 插槽、渐变进度色 | 保留配置，回退自绘 |
+| 自定义步长且隐藏刻度、末段不足一步、范围无效、刻度过密 | 回退自绘，沿用原数轴的取值规则 |
+| `color`、`track-color`、`thumb-color` 单色 | 分别设置系统进度、轨道和把手颜色，未指定的轨道与把手沿用系统外观 |
+| `show-value`、`value-formatter`、`thumb-shape`、`size`、`track-size`、`haptic`、`glass` | 仅自绘时生效。即使显式开启轨内数值也能使用系统滑块 |
+
+原生不可用或挂载失败时，组件优先使用已开启且可用的玻璃把手，再回退普通把手。原生状态下由系统处理手势、惯性和按压反馈。自绘支持点按空轨选值，系统滑块请直接拖动把手。两种实现共用 `v-model`，最终落位与起点不同才提交一次 `change`。拖动中切换实现时，已绑定的滑块以父级最后接受的值为准，未绑定的滑块保留当前值。切换本身不触发 `change`。
+
+在 Demo 顶部勾选「优先原生」后，先拖动「音量」，再切换「渐变与加粗」观察回退。取消「播放速度」的「文字标记」可试用系统等分刻度，重新勾选后恢复自绘标记。
 
 ### 玻璃滑块
 
@@ -234,8 +257,8 @@ function save() {
 | --- | --- | --- |
 | 普通组件与基础 API | 保留 | 保留 |
 | 框架内置 input、picker-view、scroll-view、触感等 | 按平台支持 | 按平台支持 |
-| Switch、Segmented、单列与多列滚轮的系统控件 | 无 use-native 属性 | 支持时用 use-native 开启，不可用时回退 |
-| Slider 和 Segmented 的玻璃滑块 | 无 glass 属性与相关类型 | iOS 26+ 支持 glass.enabled，Segmented 优先使用已开启且可用的系统控件 |
+| Switch、Slider、Segmented、单列与多列滚轮的系统控件 | 无 use-native 属性 | 支持时用 use-native 开启，不可用时回退 |
+| Slider 和 Segmented 的玻璃滑块 | 无 glass 属性与相关类型 | iOS 26+ 支持 glass.enabled，优先使用已开启且可用的系统控件 |
 | Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | 无 glass 属性与相关类型 | iOS 26+ 按能力使用，Sheet 另有 allow-glass-overflow |
 | 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 

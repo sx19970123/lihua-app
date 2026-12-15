@@ -1,5 +1,7 @@
 import type { SliderProps, SliderValue } from '../types'
 
+export const MAX_STOP_INTERVALS = 256
+
 /** 仅在对外读写时排序，保持两颗把手在视图中的层级不变。 */
 export function sliderValue(values: number[]): SliderValue {
 	const [a, b] = values
@@ -31,6 +33,9 @@ export function createScale(props: SliderProps) {
 	const error = 2 * Number.EPSILON * Math.max(span, Math.abs(min), Math.abs(max))
 	const tolerance = (gap: number) => Math.min(error, gap * 1e-9)
 	const bias = tolerance(step) / step
+	// 非零起点相减也会引入尾差。原生分档和自绘刻度共用等分判定，保留真正不足一步的末段。
+	const nearest = Math.round(span / step)
+	const fullSteps = Number.isSafeInteger(nearest) && Math.abs(span - nearest * step) <= tolerance(step) ? nearest : 0
 
 	/** 以 min 为原点，末段不足一步时按两个实际端点就近取值。 */
 	function snap(value: number): number {
@@ -67,8 +72,8 @@ export function createScale(props: SliderProps) {
 
 	/** 过密的刻度不绘制，避免极小步长产生大量节点。 */
 	function stops(length: number): number[] {
-		const count = Math.ceil(span / step)
-		if (count > Math.min(256, length / 6)) return []
+		const count = fullSteps || Math.ceil(span / step)
+		if (count > Math.min(MAX_STOP_INTERVALS, length / 6)) return []
 		const result: number[] = []
 		for (let i = 1; i < count; i++) {
 			const value = snap(min + i * step)
@@ -77,5 +82,5 @@ export function createScale(props: SliderProps) {
 		return result
 	}
 
-	return { min, max, step, snap, read, at, ratio, stops }
+	return { min, max, step, fullSteps, snap, read, at, ratio, stops }
 }

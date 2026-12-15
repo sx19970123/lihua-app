@@ -38,10 +38,11 @@ async function fixture(t, props = {}, length = 300) {
     async function start(x) { state.touchStart(touch(x)); await flush() }
     function move(x) { frames(1); state.touchMove(touch(x)) }
     async function end(x) { state.touchEnd(touch(x, true), false); await flush() }
-    // 以 1.5px/ms 连续甩动四帧，中途松手。
-    async function fling() {
+    // 以 1.5px/ms 连续甩动四帧，可在松手前停留。
+    async function fling(holdFrames = 0) {
         await start(0)
         for (const x of [24, 48, 72, 96]) move(x)
+        frames(holdFrames)
         await end(96)
     }
     async function settle(check) { frames(96, check); await flush() }
@@ -165,6 +166,27 @@ test('滑行中再次按下就松手，量测没有返回也能收起，过期�
     assert.deepEqual(emitted('change'), [before])
 })
 
+test('按下时的旧量测迟到，拖动仍按收窄后的轨道计算', async t => {
+    const { state, input, start, move, frames, end, settle, emitted } = await fixture(t, { modelValue: 50 })
+    const old = Promise.withResolvers()
+    state.rail.value.getBoundingClientRectAsync = () => old.promise
+    await start(150)
+    // 轨道中心不动，行程由 300px 收窄到 150px。
+    state.rail.value.getBoundingClientRectAsync = async () => ({ left: 75, top: 0, width: 150, height: 4 })
+    input.rootStyle = { width: '50%' }
+    await flush()
+    assert.equal(state.length.value, 150)
+    old.resolve({ left: 0, top: 0, width: 300, height: 4 })
+    await flush()
+    move(180)
+    assert.deepEqual(emitted('update:modelValue'), [70])
+    input.modelValue = 70
+    frames(6)
+    await end(180)
+    await settle()
+    assert.deepEqual(emitted('change'), [70])
+})
+
 test('滑块持续按压后越过端点，拉伸有阻力，松手单向复原且数值不越界', async t => {
     const { state, frames, start, move, end, settle, emitted } = await fixture(t)
     await start(0)
@@ -206,13 +228,81 @@ test('滑块甩动松手即结束拖动，惯性期间按步长实时更新，�
     assert.deepEqual(emitted('change'), [updates.at(-1)])
 })
 
-test('滑块慢拖后停顿再放手，不产生额外滑行', async t => {
-    const { start, move, frames, end, settle, emitted } = await fixture(t)
+for (const [delay, min, max] of [[0, 48, 50], [1, 34, 36], [6, 21, 21]]) {
+    test(`以 1px/ms 拖动后隔 ${delay} 帧松手，惯性随停留时间减弱`, async t => {
+        const { start, move, frames, end, settle, emitted } = await fixture(t)
+        await start(0)
+        for (const x of [16, 32, 48, 64]) move(x)
+        frames(delay)
+        await end(64)
+        await settle()
+        assert.deepEqual(emitted('drag-end'), [21])
+        const changes = emitted('change')
+        assert.equal(changes.length, 1)
+        assert.ok(changes[0] >= min && changes[0] <= max)
+    })
+}
+
+for (const missing of [false, true]) {
+    test(`松手${missing ? '缺少末帧触点' : '带有末帧触点'}，量测晚到 96ms 不影响惯性`, async t => {
+        const { state, start, move, frames, end, settle, emitted } = await fixture(t)
+        const delayed = Promise.withResolvers()
+        state.rail.value.getBoundingClientRectAsync = () => delayed.promise
+        await start(0)
+        for (const x of [16, 32, 48, 64]) move(x)
+        if (missing) state.touchEnd({ touches: [], changedTouches: [] }, false)
+        else await end(64)
+        frames(6)
+        delayed.resolve({ left: 0, top: 0, width: 300, height: 4 })
+        await flush()
+        await settle()
+        assert.deepEqual(emitted('drag-end'), [21])
+        const changes = emitted('change')
+        assert.equal(changes.length, 1)
+        assert.ok(changes[0] >= 48 && changes[0] <= 50)
+    })
+}
+
+test('快甩后 4ms 内回拉 6px 松手，不沿原方向继续滑行', async t => {
+    const { start, move, end, settle, emitted } = await fixture(t)
     await start(0)
-    for (let x = 1; x <= 24; x++) move(x)
-    frames(12)
+    for (const x of [24, 48, 72, 96]) move(x)
+    t.mock.timers.tick(4)
+    await end(90)
+    await settle()
+    assert.deepEqual(emitted('drag-end'), [30])
+    assert.deepEqual(emitted('change'), [30])
+})
+
+test('松手前多收到一帧不足 1px 的抖动，惯性仍按最后的有效移动计算', async t => {
+    const { state, touch, start, move, end, settle, emitted } = await fixture(t)
+    await start(0)
+    for (const x of [24, 48, 72, 96]) move(x)
+    t.mock.timers.tick(8)
+    state.touchMove(touch(95.99))
+    await end(95.99)
+    await settle()
+    assert.deepEqual(emitted('drag-end'), [32])
+    assert.ok(emitted('change')[0] > 70)
+})
+
+test('轻甩达到 0.13px/ms 也能顺势滑入相邻刻度', async t => {
+    const { start, move, end, settle, emitted } = await fixture(t)
+    await start(0)
+    for (let i = 1; i <= 12; i++) move(i * 2.08)
+    await end(24.96)
+    await settle()
+    assert.deepEqual(emitted('drag-end'), [8])
+    assert.deepEqual(emitted('change'), [9])
+})
+
+test('慢拖接近下一刻度的取值边界，立即松手也不会滑过界', async t => {
+    const { start, move, end, settle, emitted } = await fixture(t)
+    await start(0)
+    // 每步 3px。第 8 格和第 9 格的分界在 25.5px，停在分界前 0.06px。
+    for (let i = 1; i <= 24; i++) move(i * 1.06)
     const updates = emitted('update:modelValue')
-    await end(24)
+    await end(25.44)
     await settle()
     assert.deepEqual(emitted('update:modelValue'), updates)
     assert.deepEqual(emitted('change'), [8])
@@ -233,18 +323,18 @@ test('滑块惯性期间重新按住把手，旧动画不再更新数值', async
     assert.deepEqual(emitted('update:modelValue'), held)
 })
 
-test('音量示例原地开关轨内数值、端点拉伸和惯性，百分比格式随开关恢复', async t => {
+test('音量示例开关轨内数值能恢复百分比格式，始终保留端点拉伸和松手惯性', async t => {
     const { state, input, start, move, end, frames, settle } = await fixture(t, {
         modelValue: 60, valueFormatter: v => v + '%'
     })
     for (const enabled of [true, false, true]) {
-        Object.assign(input, { showValue: enabled, elastic: enabled, inertia: enabled })
+        input.showValue = enabled
         await flush()
         await start(180)
         frames(12)
         assert.equal(state.readouts.value[0]?.text, enabled ? '60%' : undefined)
         move(360)
-        assert.equal(state.stretch.value > 0, enabled)
+        assert.ok(state.stretch.value > 0)
         state.cancel()
         await flush()
 
@@ -253,25 +343,21 @@ test('音量示例原地开关轨内数值、端点拉伸和惯性，百分比�
         move(132)
         await end(132)
         frames(4)
-        assert.equal(state.values.value[0] < 44, enabled)
+        assert.ok(state.values.value[0] < 44)
         // 父级保留 60，确保下一轮在同一把手位置验证。
         await settle()
         assert.deepEqual(state.values.value, [60])
     }
 })
 
-test('滑块关闭惯性和弹性，甩动停在释放值，越过端点也不拉伸', async t => {
-    const { state, fling, start, move, end, settle, emitted } = await fixture(t, { inertia: false, elastic: false })
-    await fling()
+test('快速拖动后停稳再松手，提交停留值且不再滑行', async t => {
+    const { fling, settle, emitted } = await fixture(t)
+    await fling(6)
+    const updates = emitted('update:modelValue')
     await settle()
+    assert.deepEqual(emitted('update:modelValue'), updates)
+    assert.deepEqual(emitted('drag-end'), [32])
     assert.deepEqual(emitted('change'), [32])
-    await start(96)
-    move(360)
-    assert.equal(state.stretch.value, 0)
-    assert.equal(state.values.value[0], 100)
-    await end(360)
-    await settle()
-    assert.deepEqual(emitted('change'), [32, 100])
 })
 
 test('倍速滑块快速甩动时惯性最多多走一档', async t => {
@@ -300,18 +386,19 @@ test('快速撞到上限时立即向内拖，手指无需先消耗不可见的�
     assert.ok(Math.abs(state.points.value[0] - 30) < 0.001)
 })
 
-test('关闭弹性后手指在轨道外折返松手，不在轨道内反向滑行', async t => {
-    const { start, move, end, settle, emitted } = await fixture(t, { elastic: false })
-    await start(0)
-    for (const x of [150, 330, 390, 330]) move(x)
-    await end(330)
-    await settle()
-    assert.deepEqual(emitted('change'), [100])
-    await start(300)
-    for (const x of [150, -30, -90, -30]) move(x)
-    await end(-30)
-    await settle()
-    assert.deepEqual(emitted('change'), [100, 0])
+test('拉伸后折返，在轨道外或恰好到端点时松手均不会反向滑行', async t => {
+    const { state, start, move, end, settle, emitted } = await fixture(t)
+    for (const extra of [30, 0]) {
+        await start(0)
+        for (const x of [150, 330, 390, 300 + extra]) move(x)
+        await end(300 + extra)
+        await settle(() => assert.equal(state.values.value[0], 100))
+        await start(300)
+        for (const x of [150, -30, -90, -extra]) move(x)
+        await end(-extra)
+        await settle(() => assert.equal(state.values.value[0], 0))
+    }
+    assert.deepEqual(emitted('change'), [100, 0, 100, 0])
 })
 
 test('惯性期间禁用，父级未接受的候选值和在途动画一起撤销', async t => {
@@ -345,7 +432,7 @@ test('按压展开后把手与轨道同心，拉伸时两端和两侧都保留 2
 
 for (const [name, props, origin] of [['横向', {}, 0], ['反向', { reverse: true }, 300], ['竖向', { vertical: true }, 300]]) {
     test(name + '进度包住把手，前 8% 按连续行程淡入，白色把手保持不透明', async t => {
-        const { state, start, frames, move, end, settle } = await fixture(t, { ...props, step: 10, inertia: false })
+        const { state, start, frames, move, end, settle } = await fixture(t, { ...props, step: 10 })
         const { vertical } = props
         const size = vertical ? 'height' : 'width'
         const cross = vertical ? 'width' : 'height'
@@ -369,6 +456,7 @@ for (const [name, props, origin] of [['横向', {}, 0], ['反向', { reverse: tr
             assert.equal(fill.transform, `translate${vertical ? 'Y' : 'X'}(${offset}px)`)
         }
         move(150)
+        frames(6)
         await end(150)
         await settle()
         assert.equal(state.meterStyle.value[cross], '4px')
@@ -734,15 +822,19 @@ test('小数步长穿越时从 0.75× 切到 0.5×，两端数字保持同向位
 
 test('小数滑过整数和负号时，轨道两端的数值不会因为位数变化反向跳动', async t => {
     const { state, start, frames, move, input } = await fixture(t, { modelValue: 60, step: 0.1 })
-    for (const min of [0, -10]) {
+    for (const [min, step, positions] of [
+        [0, 0.1, [30.3, 30, 29.7]], [-10, 0.1, [30.3, 30, 29.7]],
+        [0, 0.15, [31.95, 31.5, 31.05, 30.6]]
+    ]) {
         input.min = min
         input.max = min + 100
+        input.step = step
         await flush()
         await start(state.points.value[0])
         frames(12)
         await flush()
         let previous
-        for (const x of [30.3, 30, 29.7]) {
+        for (const x of positions) {
             move(x)
             const labels = state.readouts.value
             assert.equal(labels.length, 2)
@@ -925,7 +1017,7 @@ for (const [name, x, delay, direction] of [
     })
 }
 
-test('关闭弹性时清掉重新抓住的形变，也能终止松手后的卸力', async t => {
+test('重新抓住拉伸中的把手能接管形变，切换只读时中止松手后的卸力', async t => {
     const { state, start, frames, move, end, input, settle, emitted } = await fixture(t)
     await start(0)
     frames(12)
@@ -935,21 +1027,18 @@ test('关闭弹性时清掉重新抓住的形变，也能终止松手后的卸�
     const edge = state.stretch.value
     assert.ok(edge < 0)
     await start(edge)
-    input.elastic = false
-    await flush()
-    assert.equal(state.stretch.value, 0)
+    assert.equal(state.stretch.value, edge)
     move(-100)
-    assert.equal(state.stretch.value, 0)
+    assert.ok(state.stretch.value < edge)
     move(60)
+    assert.equal(state.stretch.value, 0)
     assert.equal(state.values.value[0], 20)
 
-    input.elastic = true
-    await flush()
     move(360)
     await end(360)
     frames(2)
     assert.ok(state.stretch.value > 0)
-    input.elastic = false
+    input.readonly = true
     await flush()
     assert.equal(state.stretch.value, 0)
     await settle(() => assert.equal(state.stretch.value, 0))
@@ -957,13 +1046,15 @@ test('关闭弹性时清掉重新抓住的形变，也能终止松手后的卸�
     assert.deepEqual(emitted('change'), [100])
 })
 
-test('在轨道内滑行时关闭弹性不打断惯性和最终提交', async t => {
+test('在轨道内滑行时隐藏数值不打断惯性和最终提交', async t => {
     const { state, input, fling, frames, settle, emitted } = await fixture(t)
     await fling()
     frames(2)
     const before = state.values.value[0]
-    input.elastic = false
+    assert.ok(state.readouts.value.length > 0)
+    input.showValue = false
     await flush()
+    assert.deepEqual(state.readouts.value, [])
     await settle()
     assert.ok(state.values.value[0] > before)
     assert.deepEqual(emitted('change'), [state.values.value[0]])
@@ -1070,7 +1161,7 @@ test('点选轨道时进度和把手一起滑动，全程只提交一次目标�
 })
 
 test('连点反向时从上一帧改向，按住移动中的把手可接着拖动', async t => {
-    const { state, start, end, frames, move, emitted, settle } = await fixture(t, { inertia: false })
+    const { state, start, end, frames, move, emitted, settle } = await fixture(t)
     await start(300)
     await end(300)
     frames(4)
@@ -1087,6 +1178,7 @@ test('连点反向时从上一帧改向，按住移动中的把手可接着拖�
     assert.equal(state.points.value[0], caught)
     move(caught + 30)
     assert.ok(Math.abs(state.points.value[0] - caught - 30) < 1e-6)
+    frames(6)
     await end(caught + 30)
     await settle()
     assert.deepEqual(emitted('change'), [100, 10, Math.round((caught + 30) / 3)])
@@ -1192,4 +1284,48 @@ test('区间超长说明单行省略，剩余空间不足时不显示残缺数�
     await flush()
     assert.deepEqual(state.readouts.value, [])
     assert.deepEqual(state.values.value, [25, 75])
+})
+
+for (const vertical of [false, true]) {
+    for (const reverse of [false, true]) {
+        test(`${vertical ? '竖向' : '横向'}${reverse ? '反向' : '正向'}区间越界时整体平移四分之一，受力端保留全部位移`, async t => {
+            const { state, frames, start, move, end, settle, events } = await fixture(t, {
+                vertical, reverse, mode: 'range', modelValue: [0, 100], showStops: true, marks: [{ value: 50 }]
+            })
+            const sign = vertical !== reverse ? 1 : -1
+            const origin = sign > 0 ? 300 : 0
+            const translate = px => `translate${vertical ? 'Y' : 'X'}(${px}px)`
+            await start(origin)
+            frames(12)
+            const cap = state.shape.value.start
+            move(origin + sign * 100)
+            frames(12)
+            const total = state.stretch.value
+            assert.ok(sign * total > 0)
+            assert.equal(state.surfaceStyle.value.transform, translate(total / 4))
+            assert.equal(state.points.value[1], 300 - origin)
+            assert.ok(Math.abs(state.points.value[0] + total / 4 - origin - total) < 1e-8)
+            assert.ok(Math.abs(state.shape.value.start + state.shape.value.end - 2 * cap - Math.abs(total) * 0.75) < 1e-8)
+            assert.deepEqual(state.values.value, [0, 100])
+            await end(origin + sign * 100)
+            await settle(() => assert.equal(state.surfaceStyle.value.transform, translate(state.stretch.value / 4)))
+            assert.equal(state.surfaceStyle.value.transform, translate(0))
+            assert.deepEqual(events, [['drag-start', [0, 100]], ['drag-end', [0, 100]]])
+        })
+    }
+}
+
+test('回弹中按平移后的另一颗把手外沿接管，不能误判为点击轨道', async t => {
+    const { state, frames, start, move, end } = await fixture(t, { mode: 'range', modelValue: [0, 100] })
+    await start(0)
+    frames(12)
+    move(-120)
+    frames(12)
+    await end(-120)
+    frames(1)
+    assert.ok(state.shift.value < -1)
+    await start(300 + state.shift.value - 21)
+    assert.equal(state.active.value, 1)
+    assert.equal(state.stretch.value, 0)
+    assert.deepEqual(state.values.value, [0, 100])
 })
