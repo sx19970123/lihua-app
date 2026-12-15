@@ -5,7 +5,6 @@ import type { MioPopoverController, MioPopoverHost } from './types'
 export function usePopover<T = unknown>(): MioPopoverController<T> {
 	let host: MioPopoverHost<T> | null = null
 	const controller: MioPopoverController<T> = {
-		get liftOnHold() { return host?.liftOnHold },
 		get prepare() { return host?.prepare },
 		attach(target) {
 			if (host != null) throw new Error('一个 usePopover 控制器只能绑定一个 mio-popover')

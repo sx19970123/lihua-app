@@ -736,8 +736,8 @@ async function heldCard(t, { bottom = false, rows = 3, earlyMove = false, waitFo
     const lift = (y, x) => trigger.state.onTouchEnd({ ...touch(y, x), touches: [] })
     const start = anchor.top + 100
     trigger.state.onTouchStart(touch(start))
-    t.mock.timers.tick(70)
-    t.mock.timers.tick(prepare ? 230 : 330)
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(prepare ? 500 : 600)
     if (earlyMove) move(388)
     await flush()
     assert.equal(state.ctx.phase.value, prepare ? 'preparing' : 'measuring')
@@ -1781,13 +1781,14 @@ test('连续开合同一预览，等待量测时节点替换不会留下空遮�
 // 在同一套宿主几何下切换组件模板及其写入方式，Android 不依赖节点的命令式动画写入。
 const android = new Set(['APP', 'APP-ANDROID'])
 
-test('安卓自绘长按菜单只在最后 140 毫秒预排版，副本首帧接续原卡放大比例', async t => {
+// 两种宿主使用相同的卡片、时钟和量测结果，核对按压、预排版、交接和回落。
+async function checkAndroidLift(t, withMenu) {
     const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', android))
     const controller = usePopover()
-    const context = await mount(t, 'context-menu', {
+    const context = withMenu ? await mount(t, 'context-menu', {
         controller, menuOptions: [{ key: 'star', label: '收藏' }]
-    }, {}, { preview() {} }, android)
-    const { state } = await fixture(t, context.state.panel, android)
+    }, {}, { preview() {} }, android) : null
+    const { state } = await fixture(t, context?.state.panel ?? controller, android)
     const trigger = await mount(t, 'popover-trigger', {
         popover: controller, value: 1, rootStyle: { borderRadius: '16px', overflow: 'hidden' }
     }, { onPageHide() {} }, {}, android)
@@ -1797,6 +1798,8 @@ test('安卓自绘长按菜单只在最后 140 毫秒预排版，副本首帧接
     for (const cancel of [true, false]) {
         card.onTouchStart({ touches: [finger], changedTouches: [finger] })
         t.mock.timers.tick(100)
+        assert.equal(card.contentStyle.value.transform, 'scale(1.07)')
+        assert.equal(card.contentStyle.value.transitionDuration, '520ms')
         t.mock.timers.tick(459)
         await flush()
         assert.equal(state.phase.value, 'hidden')
@@ -1807,7 +1810,7 @@ test('安卓自绘长按菜单只在最后 140 毫秒预排版，副本首帧接
         await flush()
         assert.equal(state.phase.value, 'preparing')
         assert.equal(card.hidden.value, false)
-        assert.deepEqual(context.events, [])
+        if (context) assert.deepEqual(context.events, [])
         if (cancel) {
             card.onTouchEnd({ touches: [], changedTouches: [finger] })
             t.mock.timers.tick(150)
@@ -1822,8 +1825,20 @@ test('安卓自绘长按菜单只在最后 140 毫秒预排版，副本首帧接
     assert.equal(state.request.value, prepared)
     assert.equal(card.hidden.value, true)
     assert.match(state.previewStyle.value.transform, /scale\(1\.07\)$/)
-    assert.deepEqual(context.events, [['open', 1]])
-})
+    if (context) assert.deepEqual(context.events, [['open', 1]])
+    t.mock.timers.tick(416)
+    assert.match(state.previewStyle.value.transform, /scale\(1\.14\)$/)
+    controller.close()
+    await flush()
+    t.mock.timers.tick(224)
+    assert.match(state.previewStyle.value.transform, /scale\(1\)$/)
+    t.mock.timers.tick(32)
+    assert.equal(card.hidden.value, false)
+    assert.equal(card.contentStyle.value.transform, 'scale(1)')
+}
+
+test('安卓长按预览只在最后 140 毫秒预排版，副本从原卡接续放大', t => checkAndroidLift(t, false))
+test('安卓自绘长按菜单只在最后 140 毫秒预排版，副本从原卡接续放大', t => checkAndroidLift(t, true))
 
 test('安卓普通弹层首次打开才挂载定位层，反复开合只替换遮罩和内容', async t => {
     const { state } = await fixture(t, undefined, android)
@@ -1905,8 +1920,8 @@ test('安卓长按只保留共享定位层，提前松手和滑动不挡页面�
     assert.ok(!idle.children.some(node => node.type === 'mio-mask' || node.props?.class?.includes('mio-popover-group')))
     for (const action of ['tap', 'scroll', 'hold']) {
         trigger.state.onTouchStart(down)
-        t.mock.timers.tick(70)
-        t.mock.timers.tick(329)
+        t.mock.timers.tick(100)
+        t.mock.timers.tick(599)
         await flush()
         const before = await renderOverlay(state, android)
         assert.equal(state.phase.value, 'preparing')

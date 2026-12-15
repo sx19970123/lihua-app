@@ -1,6 +1,7 @@
 import type { MioMenuOption } from '@/components/mio-menu/types'
 import { usePopover } from '@/components/mio-popover/popover'
 import type { MioPopoverHost, MioPopoverRequest } from '@/components/mio-popover/types'
+import { HOLD_PREVIEW_SCALE } from '@/shared/mio/popover/hold'
 import type { ContextSession, ContextPresentation } from './session'
 
 /** 转交原请求的量测、滑选和复位操作，只补充菜单数据与生命周期。 */
@@ -22,8 +23,7 @@ export function createContextPanel(session: ContextSession, hasPreview: () => bo
 		if (item == null) return false
 		const request: MioPopoverRequest = {
 			...source,
-			// 系统长按预览中双列卡片约放大 14%，只改变浮起后的目标尺寸。
-			previewScale: 1.14,
+			previewScale: source.previewScale ?? HOLD_PREVIEW_SCALE,
 			onPreview(event) {
 				if (current?.request !== request) return
 				if (event === 'open') item.open()
@@ -41,7 +41,6 @@ export function createContextPanel(session: ContextSession, hasPreview: () => bo
 	}
 
 	const host: MioPopoverHost = {
-		liftOnHold: true,
 		get prepare() { return panel.prepare == null ? undefined : (source: MioPopoverRequest) => present(source, true) },
 		open: source => present(source, false),
 		close: panel.close,

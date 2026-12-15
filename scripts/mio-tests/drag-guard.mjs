@@ -225,6 +225,8 @@ test('只有视口坐标时，逻辑层与微信视图层也能同步接管', as
     seg.send('cancel', null)
 })
 
+const holdMs = 700
+
 // 微信触点可以只有视口坐标，事件本身不提供可用的 preventDefault。
 async function trigger(t) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
@@ -258,12 +260,13 @@ test('微信长按前竖滑交给列表，确认后从量测到拖动、滑选�
     send('Start')
     t.mock.timers.tick(200)
     assert.equal(send('Move', 50, 126), false)
-    t.mock.timers.tick(500)
+    t.mock.timers.tick(holdMs)
+    await flush()
     assert.equal(request(), undefined)
     assert.equal(blocked(), false)
     send('End', 50, 126)
     send('Start')
-    t.mock.timers.tick(399)
+    t.mock.timers.tick(holdMs - 1)
     assert.equal(send('Move', 50, 125), false)
     t.mock.timers.tick(1)
     assert.equal(request(), undefined)
@@ -297,14 +300,14 @@ test('长按量测超时、系统取消、列表复用和页面隐藏均解除�
     const anchor = state.anchor.value
     state.anchor.value = { getBoundingClientRectAsync: () => new Promise(() => {}) }
     send('Start')
-    t.mock.timers.tick(400)
+    t.mock.timers.tick(holdMs)
     assert.equal(blocked(), true)
     t.mock.timers.tick(600)
     assert.equal(blocked(), false)
     state.anchor.value = anchor
     for (const stop of [() => send('Cancel'), async () => { props.value++; await flush() }, hide]) {
         send('Start')
-        t.mock.timers.tick(400)
+        t.mock.timers.tick(holdMs)
         await flush()
         assert.equal(blocked(), true)
         await stop()

@@ -6,7 +6,7 @@ import { useContextPress } from '@/shared/mio/context-press'
 import { ref, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { MioPopoverController, MioPopoverRequest } from '@/components/mio-popover/types'
-import { cancelPopoverHold, trackPopoverHold } from '@/shared/mio/popover/hold'
+import { cancelPopoverHold, HOLD_PREVIEW_SCALE, trackPopoverHold } from '@/shared/mio/popover/hold'
 import { PREVIEW_SLOP } from '@/shared/mio/popover/preview-pan'
 import { createPreviewSlide } from '@/shared/mio/popover/slide'
 import type { PreviewSlide } from '@/shared/mio/popover/slide'
@@ -15,14 +15,14 @@ import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 import { haptic } from '@/utils/mio/haptic'
 import type { MioPopoverTriggerProps } from '../types'
 
-const PRESS = { delay: 70, hold: 400, scale: 0.965, transition: '280ms' }
-// 对齐系统长按菜单：短暂静止后浮起，确认前留一点时间停在交接尺寸。
+// 短暂静止后浮起，确认前停在交接尺寸。
 const LIFT = { delay: 100, hold: 700, scale: 1.07, transition: '520ms' }
 const RELEASE_MS = 150
 // 支持预排版的宿主可利用按压末段挂载和量测，轻点与快速滑动不创建菜单。
 const PREPARE_LEAD_MS = 140
 const styles = {
 	rest: { transitionDuration: '0ms', transform: 'scale(1)' },
+	lift: { transitionDuration: LIFT.transition, transform: 'scale(' + LIFT.scale + ')' },
 	release: { transitionDuration: RELEASE_MS + 'ms', transform: 'scale(1)' }
 }
 
@@ -32,7 +32,6 @@ type Hold = {
 	x: number
 	y: number
 	popover: MioPopoverController
-	feedback: typeof PRESS
 	slide: PreviewSlide | null
 	prepared: MioPopoverRequest | null
 	request: MioPopoverRequest | null
@@ -85,9 +84,9 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		// #endif
 		hidden.value = false
 		if (mode === 'restore') finishLift()
-		else if (contentStyle.value !== styles.rest) {
+		else if (lifting.value) {
 			contentStyle.value = styles.release
-			if (lifting.value) lowering = setTimeout(finishLift, RELEASE_MS)
+			lowering = setTimeout(finishLift, RELEASE_MS)
 		}
 		suppressClick = mode !== 'tap'
 	}
@@ -114,7 +113,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		const rect = await readRect(hold)
 		if (rect == null) return null
 		const request: MioPopoverRequest = {
-			value: props.value, rect, scale: hold.feedback.scale, slide,
+			value: props.value, rect, scale: LIFT.scale, previewScale: HOLD_PREVIEW_SCALE, slide,
 			readRect: () => readRect(hold),
 			setHidden(value) {
 				if (current !== hold) return
@@ -182,19 +181,18 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 	function start(point: Point, id: number | null) {
 		suppressClick = false
 		if (props.disabled) return
-		const feedback = props.popover.liftOnHold ? LIFT : PRESS
 		const hold: Hold = {
 			id, x: point.screenX ?? point.clientX, y: point.screenY ?? point.clientY,
-			popover: props.popover, feedback, slide: null, prepared: null, request: null, lifted: false,
+			popover: props.popover, slide: null, prepared: null, request: null, lifted: false,
 			untrack: trackPopoverHold(props.popover, () => interrupt(hold)),
 			stop: watch([() => props.value, () => props.popover, () => props.disabled], dispose, { flush: 'sync' })
 		}
 		current = hold
-		const deadline = Date.now() + feedback.hold
+		const deadline = Date.now() + LIFT.hold
 		timer = setTimeout(() => {
 			if (current !== hold) return
-			lifting.value = feedback === LIFT
-			contentStyle.value = { transitionDuration: feedback.transition, transform: 'scale(' + feedback.scale + ')' }
+			lifting.value = true
+			contentStyle.value = styles.lift
 			const confirm = () => { void activate(hold) }
 			const left = deadline - Date.now()
 			if (hold.popover.prepare == null || left <= PREPARE_LEAD_MS) {
@@ -206,7 +204,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 				timer = setTimeout(confirm, Math.max(0, deadline - Date.now()))
 				void prepare(hold)
 			}, left - PREPARE_LEAD_MS)
-		}, feedback.delay)
+		}, LIFT.delay)
 	}
 
 	/** 鼠标和末次触点沿用行按压的移动容差。 */
@@ -304,6 +302,10 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		}
 		const point = findTouch(event.changedTouches, hold.id)
 		if (hold.slide != null) {
+			// #ifdef WEB
+			// 阻止松手后的合成点击落在刚浮起的预览或菜单上。
+			event.preventDefault?.()
+			// #endif
 			if (point != null) hold.slide.move(point)
 			finishSlide(hold)
 			return
