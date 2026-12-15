@@ -11,6 +11,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 3 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
 - 当前发布清单包含 48 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
+- `npm run mio:test` 全部 713 项测试通过，其中 Stepper 40 项，Rate、Reaction 和共享动效共 42 项。`npm run mio:check` 和 `npm run mio:build` 均通过。三个组件的真机验收仍待完成。
 
 ## 第一阶段：基础组件
 
@@ -36,7 +37,8 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] [Stepper 真机验收](../pages/component/stepper.uvue) — 检查双键挤压与轻震、长按归零后重新展开、滚动取消、点入不自动全选、手动选择与失焦提交，以及明暗主题下的按压反馈。
 - [x] [Rate 评分](./mio-rate.md) — `mio-rate` 支持整星、半星、横滑预览、接力弹跳和按分值散出粒子。配色可混用预设色、语义色和 HEX 色号。
 - [x] [Rate 与 Reaction 验证](./mio-rate.md#验证) — 42 项专项测试通过。主项目、Lite 和标准版独立工程均通过 iOS、Android、微信小程序和 Web 编译。Web 已检查 320px、375px 的明暗主题、卡片内点按和滚动、接力中途按住，逐帧核对了满星和半星上色、点赞收藏起跳与取消回弹、粒子避让多行文案。
-- [ ] [评分](../pages/component/rate.uvue)和[点赞收藏](../pages/component/reaction.uvue)真机验收 — 检查半星命中、纵向滚动、停指回正、触感、满分接力、粒子流畅度与连续点赞取消。
+- [ ] [评分真机验收](../pages/component/rate.uvue) — 检查半星命中、纵向滚动、停指回正和触感。点满分后立刻按住第三颗，确认五颗依次亮完，松手后才切到三星。
+- [ ] [点赞收藏真机验收](../pages/component/reaction.uvue) — 检查轻移点按、滚动取消、粒子避让和连续切换。勾选「模拟下次保存失败」后快速点两次收藏，确认晚到的失败响应不会改变第二次操作的结果。
 
 #### Slider 验证记录
 
@@ -161,6 +163,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 有可见外壳的公共组件默认提供 `root-class` 和 `root-style`，并说明各模式下作用的节点。纯逻辑、纯文本和私有组件按需提供。局部内容通过插槽和专用属性定制，外部间距由布局容器管理。
 
+- [x] [`mio-stepper`](../pages/component/stepper.uvue) 三种外观均作用于包住数值、单位和加减键的整组外壳。行李重量示例可分别切换描边和透明度。
+- [x] [`mio-rate`](../pages/component/rate.uvue) 作用于整组评分的外壳，单颗星的内容由 `#icon` 定制。示例可分别切换描边和透明度。
+- [x] [`mio-reaction`](../pages/component/reaction.uvue) 作用于包含图标和可选文字的按钮外壳。点赞和收藏共用这两个入口，示例可分别切换描边和透明度。
 - [x] `mio-slider` 的两个属性作用于包含轨道、把手和标记的外壳。音量示例可分别切换描边和宽度。
 - [x] `mio-tooltip` 的两个属性作用于普通气泡外壳或原生玻璃外壳。锚点、箭头和定位层独立。Demo 可切换描边与大圆角。
 - [x] `mio-popover` 的根样式作用于普通或玻璃面板外壳，预览副本由业务插槽渲染。`mio-popover-trigger` 的根样式作用于保留占位的外层，内部内容单独缩放。

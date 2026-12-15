@@ -107,19 +107,24 @@
 <mio-stepper v-model="weight" variant="pill" :step="0.25" unit="kg" editable @change="saveWeight" />
 ```
 
-长按期间 `v-model` 实时更新，结束时数值有变化才发出一次 `change`。直接输入默认关闭。[示例页](../pages/component/stepper.uvue) 可对照三种外观、数字进退位和小数输入。
+长按时，每调整一档就触发 `update:modelValue`，页面可以用 `v-model` 实时计算合计。长按结束时，只有父级实际接受的数值与起始值不同，组件才发出一次 `change`，供页面保存结果。
+
+直接输入默认关闭。开启 `editable` 后，点数字进入编辑，确认或失焦时提交。[步进器示例](../pages/component/stepper.uvue) 可对照三种外观、数字进退位和小数输入。
 
 ### 评分、点赞与收藏
 
-[Rate 和 Reaction](./mio-rate.md) 共用图标动效。评分绑定数字，横滑时用 `preview` 展示临时分数，松手后才确认。点赞和收藏绑定布尔值，点按立即切换，页面在 `change` 中保存，失败时可直接回写原值。
+[Rate 和 Reaction](./mio-rate.md) 共用图标动效。评分绑定数字，点赞和收藏各自绑定布尔值。两者都可在 `change` 中保存结果。
 
 ```vue
-<mio-rate v-model="score" :step="0.5" :color="['danger', '#FA3', 'success']" />
+<mio-rate v-model="score" :step="0.5" :color="['danger', '#FA3', 'success']"
+  @preview="preview = $event" @change="saveScore" />
 <mio-reaction v-model="liked" color="#FF476F" @change="saveLike" />
 <mio-reaction v-model="favorited" type="favorite" />
 ```
 
-[评分示例](../pages/component/rate.uvue) 可对照单色、首尾双色和逐星指定的效果。[点赞与收藏示例](../pages/component/reaction.uvue) 可模拟保存失败和连续操作。
+[评分示例](../pages/component/rate.uvue) 用 `const preview = ref<number | null>(null)` 保存横滑中的临时分数，模板用 `{{ preview ?? score }}` 显示当前分值。松手或取消时预览恢复为 `null`。点按加分时，分值在松手时确认，新增的星随各自起跳依次点亮。
+
+[点赞与收藏示例](../pages/component/reaction.uvue) 在松手时立即切换状态，由页面处理异步保存。连续点按时，给每次操作分配递增序号。只有最新操作失败时才回退到最近一次保存成功的状态，旧请求的失败响应不能撤销之后的选择。
 
 ### 滑块
 
