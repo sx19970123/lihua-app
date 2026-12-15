@@ -4,11 +4,16 @@ page {
 	--mio-success: #67c23a;
 	--mio-warning: #e6a23c;
 	--mio-danger: #ef4444;
+	--mio-primary-solid: #3472d8;
+	--mio-danger-solid: #d73d3d;
+	--mio-primary-text: #326fd1;
+	--mio-danger-text: #ce3a3a;
 	--mio-secondary-color: #505457;
 	--mio-secondary-bg: #ecedee;
 	--mio-secondary-active-bg: #d8dadd;
 	--mio-inactive-bg: #c5c5c5;
-	--mio-tertiary-color: #74787c;
+	--mio-tertiary-color: #6e7276;
+	--mio-placeholder-color: #747679;
 	--mio-fourth-color: #b5b9bd;
 	--mio-emphasis-color: #000000;
 	--mio-emphasis-bg: #ffffff;
@@ -26,6 +31,7 @@ page {
 	--mio-disabled-border-color: #d1d4d6;
 	--mio-disabled-shallow-bg: #ecedee;
 	--mio-row-press: rgba(236, 237, 238, 0.5);
+	--mio-gradient-press: rgba(0, 0, 0, 0.1);
 	/* @mio:standard */
 	--mio-glass-press: rgba(0, 0, 0, 0.06);
 	/* @mio:end */
@@ -39,11 +45,16 @@ page {
 		--mio-success: #5daa37;
 		--mio-warning: #c98f38;
 		--mio-danger: #d03f3f;
+		--mio-primary-solid: #3774d7;
+		--mio-danger-solid: #d03f3f;
+		--mio-primary-text: #578add;
+		--mio-danger-text: #da6767;
 		--mio-secondary-color: #e0e1e2;
 		--mio-secondary-bg: #4f5050;
 		--mio-secondary-active-bg: #626466;
 		--mio-inactive-bg: #626466;
 		--mio-tertiary-color: #b3b6b8;
+		--mio-placeholder-color: #888b8d;
 		--mio-fourth-color: #737679;
 		--mio-emphasis-color: #ffffff;
 		--mio-emphasis-bg: #232424;
@@ -61,6 +72,7 @@ page {
 		--mio-disabled-border-color: #7a7c7d;
 		--mio-disabled-shallow-bg: #4f5050;
 		--mio-row-press: rgba(55, 56, 57, 0.5);
+		--mio-gradient-press: rgba(0, 0, 0, 0.1);
 		/* @mio:standard */
 		--mio-glass-press: rgba(255, 255, 255, 0.1);
 		/* @mio:end */

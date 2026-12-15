@@ -1,11 +1,7 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
-import { resolveColors } from '@/utils/mio/components/color'
+import { darkPalette, lightPalette, readableColorOn, resolveColors, solidLabelColors, tintTextOn } from '@/utils/mio/components/color'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
-import {
-	MIO_EMPHASIS, MIO_EMPHASIS_DARK, MIO_PRIMARY, MIO_PRIMARY_DARK,
-	MIO_TERTIARY_COLOR, MIO_TERTIARY_COLOR_DARK
-} from '@/utils/mio/tokens'
 // @mio:standard
 import { isTransparentTint, resolvePressedTint } from '@/utils/mio/components/color'
 import { resolveGlassForeground, resolveGlassOptions } from '@/utils/mio/components/glass'
@@ -106,6 +102,8 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 		const colors = resolveColors(color.value, themeStore.isDark)
 		return colors?.backgroundImage != null && !rule.value.gradient ? null : colors
 	})
+	const solid = computed(() => rule.value.fill === 'solid' && palette.value != null
+		? solidLabelColors(color.value, palette.value, themeStore.isDark) : null)
 	const customOutlineColor = computed(() =>
 		outlined.value && !props.disabled && plain.value && palette.value == null ? literalOutlineColor(color.value) : '')
 	// 渐变独立绘制，离开渐变态时直接移除背景层。
@@ -114,25 +112,21 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 		return image == null ? '' : 'background-image:' + image
 	})
 	const foreground = computed(() => {
-		if (props.disabled) return themeStore.isDark ? MIO_TERTIARY_COLOR_DARK : MIO_TERTIARY_COLOR
+		const theme = themeStore.isDark ? darkPalette : lightPalette
+		if (props.disabled) return theme.tertiaryColor
 		// @mio:standard
 		if (resolvedGlass.value.enabled) {
 			return resolveGlassForeground(glassTint.value, themeStore.isDark, props.glass?.backgroundColor)
 		}
 		// @mio:end
 		if (customOutlineColor.value !== '') return customOutlineColor.value
-		if (rule.value.foreground === 'text' && color.value.trim().toLowerCase() === 'primary') {
-			return themeStore.isDark ? MIO_PRIMARY_DARK : MIO_PRIMARY
-		}
-		const fallback = themeStore.isDark ? MIO_EMPHASIS_DARK : MIO_EMPHASIS
 		const colors = palette.value
-		if (colors == null) return fallback
-		if (rule.value.foreground === 'on-solid') {
-			return colors.solidText ?? colors.text
-		}
-		if (rule.value.foreground === 'on-tint') return colors.press ?? colors.text
-		if (rule.value.foreground === 'base') return colors.base ?? colors.text
-		return colors.text
+		if (colors == null) return theme.emphasisColor
+		if (solid.value) return solid.value.text
+		if (rule.value.foreground === 'on-tint') return tintTextOn(colors)
+		if (color.value.trim().toLowerCase() === 'primary') return theme.primaryText
+		const seed = rule.value.foreground === 'base' ? colors.base ?? colors.text : colors.text
+		return readableColorOn(seed, themeStore.isDark ? theme.emphasisBg : theme.pageBg)
 	})
 	const labelStyle = computed(() => 'color:' + foreground.value)
 	const linkLineStyle = computed(() => 'background-color:' + foreground.value)
@@ -142,7 +136,7 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 		const prefix = 'background-color:'
 		if (props.disabled) return prefix + 'var(--mio-disabled-shallow-bg)'
 		if (colors == null) return prefix + 'var(--mio-secondary-bg)'
-		const background = rule.value.fill === 'tint' ? colors.tintBg : colors.base
+		const background = rule.value.fill === 'tint' ? colors.tintBg : solid.value?.background
 		return prefix + (background ?? 'transparent')
 	})
 	const feedbackStyle = computed(() => {
@@ -153,13 +147,13 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 		// @mio:end
 		if (blocked.value || !plain.value || rule.value.feedback === 'content') return ''
 		const prefix = 'background-color:'
-		if (gradientStyle.value !== '') return prefix + 'rgba(0,0,0,0.10)'
+		if (gradientStyle.value !== '') return prefix + 'var(--mio-gradient-press)'
 		if (rule.value.feedback === 'overlay') {
 			return prefix + 'var(--mio-row-press)'
 		}
 		const colors = palette.value
 		const background = rule.value.fill === 'tint' ? colors?.tintBgHover : colors?.press
-		return prefix + (background ?? 'var(--mio-secondary-active-bg)')
+		return prefix + (background ? readableColorOn(background, foreground.value) : 'var(--mio-secondary-active-bg)')
 	})
 	const plainRootStyle = computed(() => plain.value ? normalizeStyleObject(props.rootStyle) : undefined)
 	const buttonStyle = computed(() => {

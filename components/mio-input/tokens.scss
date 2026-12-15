@@ -1,0 +1,7 @@
+$input-tool-padding: 5px;
+
+// 密码强度条的占位、轨道与填充层保持同高。
+$input-strength-height: 3px;
+$input-strength-radius: 2px;
+$input-strength-half-gap: 2px;
+$input-strength-easing: cubic-bezier(0.16, 1, 0.3, 1);

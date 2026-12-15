@@ -163,7 +163,7 @@
 		{ label: 'large', value: 'large' }
 	]
 	const shapeOptions = [
-		{ label: '卡片方角', value: 'default' },
+		{ label: '默认圆角', value: 'default' },
 		{ label: '胶囊圆角', value: 'round' }
 	]
 	const playSizeTyped = computed(() => playSize.value as 'small' | 'default' | 'large')

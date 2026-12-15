@@ -5,6 +5,9 @@ export type CropEdit = { frame: CropRect; center: Point; scale: number; turns: n
 /** 拖动点相对裁剪框的方向：角是两轴各 ±1，边是单轴 ±1、另一轴为 0。 */
 export type Grip = { x: number; y: number }
 
+// 拖动角和边时遵循相同的裁剪框最短边限制，舞台不足时以可用空间为准。
+const MIN_FRAME_EDGE = 44
+
 /** 将有效区间内的数值限制在边界之间。 */
 export function clamp(value: number, min: number, max: number): number {
 	return Math.max(min, Math.min(max, value))
@@ -63,12 +66,12 @@ export function resizeFrame(frame: CropRect, area: CropRect, corner: Grip, delta
 	const maxHeight = corner.y < 0 ? anchorY - area.y : area.y + area.height - anchorY
 	const proposedWidth = frame.width + delta.x * corner.x
 	const proposedHeight = frame.height + delta.y * corner.y
-	let width = clamp(proposedWidth, Math.min(44, maxWidth), maxWidth)
-	let height = clamp(proposedHeight, Math.min(44, maxHeight), maxHeight)
+	let width = clamp(proposedWidth, Math.min(MIN_FRAME_EDGE, maxWidth), maxWidth)
+	let height = clamp(proposedHeight, Math.min(MIN_FRAME_EDGE, maxHeight), maxHeight)
 	if (ratio > 0) {
 		// 将拖动位移投影到锁定比例的对角线上。
 		const maximum = Math.min(maxWidth, maxHeight * ratio)
-		const minimum = Math.min(maximum, 44 * Math.max(1, ratio))
+		const minimum = Math.min(maximum, MIN_FRAME_EDGE * Math.max(1, ratio))
 		const inverse = 1 / ratio
 		width = clamp((proposedWidth + proposedHeight * inverse) / (1 + inverse * inverse), minimum, maximum)
 		height = width / ratio
@@ -90,7 +93,7 @@ export function resizeEdge(frame: CropRect, area: CropRect, edge: Grip, delta: P
 	// 锚点是对边，拖动轴上的尺寸最大只能长到舞台边界。
 	const anchor = sign < 0 ? start + size : start
 	let maximum = sign < 0 ? anchor - bound : bound + boundSize - anchor
-	let minimum = 44
+	let minimum = MIN_FRAME_EDGE
 	if (ratio > 0) {
 		// 另一轴要放得下，且两轴都保住最小尺寸。
 		maximum = Math.min(maximum, horizontal ? crossSize * ratio : crossSize / ratio)

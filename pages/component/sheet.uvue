@@ -100,7 +100,7 @@
 						<view class="sheet-demo-stack-head">
 							<text class="demo-prop-label">当前制作公司：{{ selectedStudio }}</text>
 						</view>
-						<mio-list-item v-for="i in 24" :key="i" :divider="i > 1" :title="'筛选条件 ' + i" />
+						<mio-list-item v-for="i in 24" :key="i" :divider="i > 1" :hover="false" :title="'筛选条件 ' + i" />
 					</mio-refresh-scroll>
 				</template>
 			</mio-sheet>
@@ -228,7 +228,7 @@
 			@close="closeCount++">
 			<template #body>
 				<mio-refresh-scroll safe-area-bottom>
-					<mio-list-item v-for="i in 60" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					<mio-list-item v-for="i in 60" :key="i" :divider="i > 1" :hover="false" :title="'列表项 ' + i" value="详情" />
 				</mio-refresh-scroll>
 			</template>
 		</mio-sheet>
@@ -253,7 +253,7 @@
 		<mio-sheet v-model:visible="bareVisible" title="消息列表">
 			<template #body>
 				<mio-refresh-scroll :bounces="bareBounces" :refresh="onBareRefresh" :refresher-enabled="bareRefreshEnabled && bareVisible">
-					<mio-list-item v-for="i in 40" :key="i" :divider="i > 1" :title="'消息 ' + i" />
+					<mio-list-item v-for="i in 40" :key="i" :divider="i > 1" :hover="false" :title="'消息 ' + i" />
 				</mio-refresh-scroll>
 			</template>
 		</mio-sheet>
@@ -264,7 +264,7 @@
 					<view class="sheet-demo-field">
 						<mio-input v-model="topText" placeholder="内容顶部的输入框" />
 					</view>
-					<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :hover="false" :title="'列表项 ' + i" value="详情" />
 					<view class="sheet-demo-field">
 						<mio-input v-model="bottomText" placeholder="列表末尾的输入框" />
 					</view>
@@ -288,7 +288,7 @@
 					</view>
 				</view>
 			</view>
-			<mio-list-item v-for="i in naturalRows" :key="i" :divider="i > 1" :title="'列表项 ' + i"
+			<mio-list-item v-for="i in naturalRows" :key="i" :divider="i > 1" :hover="false" :title="'列表项 ' + i"
 				:value="i === naturalRows ? '最后一项' : ''" />
 		</mio-sheet>
 
@@ -296,7 +296,7 @@
 			:height="0.8" :glass="{ enabled: cardGlassEnabled }" title="卡片模式">
 			<template #body>
 				<mio-refresh-scroll safe-area-bottom>
-					<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :title="'列表项 ' + i" value="详情" />
+					<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :hover="false" :title="'列表项 ' + i" value="详情" />
 				</mio-refresh-scroll>
 			</template>
 		</mio-sheet>

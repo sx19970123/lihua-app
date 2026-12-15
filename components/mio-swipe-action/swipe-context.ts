@@ -1,5 +1,6 @@
 // 侧滑各职责模块共用的上下文：属性与事件、响应式状态（模板绑定与 style 载体）、跨模块读写的普通状态。
 // 实例按依赖顺序组装，职责模块共享上下文。
+import { MIO_ICON_SIZE } from '@/utils/mio/tokens'
 import { computed, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { createSwipeGear } from './core/swipe-gear'
@@ -141,7 +142,7 @@ export const createSwipeContext = (props : SwipeProps, emit : SwipeEmit, createP
 		const geom = ctx.sides[sideId].g
 		const center = confirming.value ? (ctx.confirmW >= 0 ? ctx.confirmW : geom.fan[index]) / 2
 			: (geom.centers[index] ?? 0)
-		return { left: `${Math.max(0, center - 10)}px` }
+		return { left: `${Math.max(0, center - MIO_ICON_SIZE.large / 2)}px` }
 	})
 	const spinnerStyleL = spinnerStyleFor(SIDE_L, spinnerAtL)
 	const spinnerStyleR = spinnerStyleFor(SIDE_R, spinnerAtR)

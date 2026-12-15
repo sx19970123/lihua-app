@@ -59,6 +59,7 @@
 	import { useBackManager } from '@/utils/mio/components/back-manager'
 	import { nextOverlayLayer, OVERLAY_PRIORITY } from '@/utils/mio/components/overlay-layer'
 	import { useFormFactor, WIDE_MIN } from '@/utils/mio/form-factor'
+	import { MIO_GAP_2XL } from '@/utils/mio/tokens'
 	// @mio:standard
 	import { resolveColors } from '@/utils/mio/components/color'
 	import { resolveGlassOptions } from '@/utils/mio/components/glass'
@@ -87,8 +88,7 @@
 	// @mio:standard
 	const theme = useMioTheme()
 	// @mio:end
-	const screenGutter = 24
-	const verticalGutter = 24
+	const screenGutter = MIO_GAP_2XL
 	const rendered = ref(false)
 	const entered = ref(false)
 	const displayConfirmLoading = ref(false)
@@ -154,9 +154,9 @@
 		origin = 0
 		height += topBar + bottomBar
 		// #endif
-		const top = Math.max(topBar, (win.safeAreaInsets?.top ?? 0) - origin) + verticalGutter
+		const top = Math.max(topBar, (win.safeAreaInsets?.top ?? 0) - origin) + screenGutter
 		const outsideBottom = Math.max(0, screenHeight - origin - height)
-		const bottom = Math.max(bottomBar, safeBottom - outsideBottom) + verticalGutter
+		const bottom = Math.max(bottomBar, safeBottom - outsideBottom) + screenGutter
 		const available = height - top - bottom
 		if (available <= 0) return { top, bottom, maxHeight: 0 }
 		// fixed 的原点可能在原生导航栏下方。先换算屏幕中点，再在页面可用范围内居中。

@@ -6,6 +6,7 @@ import * as reset from './effects/reset'
 
 export const MODAL_ENTER_MS = 320
 export const MODAL_LEAVE_MS = 280
+export const SLIDE_BOTTOM_ENTER_MS = 360
 export const SLIDE_BOTTOM_LEAVE_MS = 300
 export const FADE_LEAVE_MS = MIO_FADE_LEAVE_MS
 
@@ -14,7 +15,7 @@ export type TransitionName = 'modal' | 'slide-bottom' | 'fade'
 // 与 effects 下各预设的入场时长一致。
 export const transitionEnterMs: Record<TransitionName, number> = {
 	modal: MODAL_ENTER_MS,
-	'slide-bottom': 360,
+	'slide-bottom': SLIDE_BOTTOM_ENTER_MS,
 	fade: MIO_FADE_ENTER_MS
 }
 

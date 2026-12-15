@@ -4,6 +4,8 @@ import { markOpen } from './mutex'
 import { SIDE_L, SIDE_R } from './swipe-platform'
 import type { SwipeContext } from '../swipe-context'
 
+const TWEEN_MS = 300
+
 // 补间控制器：run=300ms easeOutQuad setTimeout 链（代际 token，cancel 后已入队帧不执行）
 export type SwipeTweenControl = { cancel : () => void, run : (step : (e : number) => void, done ?: () => void) => void }
 
@@ -85,7 +87,7 @@ export const createSwipeMotion = (ctx : SwipeContext) : SwipeMotion => {
 				if (myGen !== gen) {
 					return
 				}
-				const k = clamp((Date.now() - t0) / 300, 0, 1)
+				const k = clamp((Date.now() - t0) / TWEEN_MS, 0, 1)
 				const e = 1 - (1 - k) * (1 - k)
 				step(e)
 				if (k < 1) {

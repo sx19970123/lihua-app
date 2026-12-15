@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } fro
 import { damp } from '@/utils/mio/damping'
 import { createSpringControl } from '@/utils/mio/spring'
 import { createMagneticSliderMotion, createSliderPlayback, type SliderFrame } from '@/utils/mio/slider-motion'
+import { SWITCH_CAPSULE_TRAVEL, SWITCH_CAPSULE_WIDTH } from '../tokens'
 import type { SwitchProps } from '../types'
 
 // 甩动速度阈值，单位为 px/ms。
@@ -69,7 +70,7 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 		const width = thumbWidth()
 		// 圆钮按直径、胶囊按行程计算拉伸上限。
 		const circle = props.thumbShape === 'circle'
-		const travelRatio = circle ? 0.5 : STANDARD_TAP_STRETCH_PX / 22
+		const travelRatio = circle ? 0.5 : STANDARD_TAP_STRETCH_PX / SWITCH_CAPSULE_TRAVEL
 		const widthRatio = circle ? 0.5 : 0.4
 		const px = Math.min(travel() * travelRatio, width * widthRatio, maxStretch.value)
 		return width > 0 ? Math.max(0, px) / width : 0
@@ -85,7 +86,7 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 		if (from === target) { stretch.value = target; return }
 		const started = Date.now()
 		// 接住压扁的把手时行程更长，按静止把手相同的拉伸速度接回按压态。
-		const referenceStretch = STANDARD_TAP_STRETCH_PX * PRESS_SHARE / 37
+		const referenceStretch = STANDARD_TAP_STRETCH_PX * PRESS_SHARE / SWITCH_CAPSULE_WIDTH
 		const duration = Math.ceil(PRESS_DURATION * Math.max(1, (target - from) / Math.max(target, referenceStretch)))
 		const sample = (elapsed: number) => {
 			stretch.value = from + (target - from) * Math.min(1, elapsed / duration)

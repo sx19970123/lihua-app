@@ -1,6 +1,13 @@
 import { alpha } from '@/utils/mio/components/color'
 import { MIO_GAP_XS, MIO_GAP_SM, MIO_LEADING_2XS, MIO_LEADING_SM, MIO_TEXT_SM, MIO_TEXT_2XS } from '@/utils/mio/tokens'
 
+// 静止时的轨道厚度与把手短边，横向、竖向共用。
+export const SLIDER_METRICS = {
+	small: { track: 3, thumb: 20 },
+	default: { track: 4, thumb: 24 },
+	large: { track: 5, thumb: 28 }
+} as const
+
 // 与圆角分段器保持相同内距。拉伸时先算轨道厚度，再向内收两侧的间距。
 const THUMB_INSET = 2
 const MAX_THINNING = 0.15

@@ -28,7 +28,7 @@ const darkSurface = mix(ink, divider, 15)
 
 /**
  * 动态色全量槽位（唯一出口的对象形态）：名字即角色，十档色阶各有其位，上游按需取用。
- * 单色输入：全部槽位有值；渐变输入：仅 text / solidText / backgroundImage，其余 undefined。
+ * 单色输入：全部色阶有值；渐变输入：仅 text / backgroundImage，其余 undefined。
  * 描边与否、hover 是否消费——都是组件的呈现决策（App 端无 hover，按压走影子层/press）。
  */
 export interface ColorSet {
@@ -44,7 +44,7 @@ export interface ColorSet {
     hover? : string
     /** 第 6 档 · 实底主色。推荐落位：主/语义按钮底、solid 标签底、开关开启色、进度条已过段、选中态图标色 */
     base? : string
-    /** 第 7 档 · 实底按下；淡底上的文字与此同档（antd tag 文字即取 7）。推荐落位：App 端按钮按下底（或配影子层）；tag/徽标/状态字等淡底上的文字 */
+    /** 第 7 档 · 实底按下。淡底文字用 tintTextOn 按实际底色校正。 */
     press? : string
     /** 第 8 档 · 彩色文字 hover。推荐落位：仅 web 端彩色链接悬停；App 端不消费 */
     textHover? : string
@@ -52,9 +52,9 @@ export interface ColorSet {
     text : string
     /** 第 10 档 · 彩色文字按下。推荐落位：web 端链接按下态；App 端文字按压一般走影子层，不消费 */
     textPress? : string
-    /** 实底上的自动选字（优先白色，特别浅的实底用黑色）。推荐落位：按钮文字/图标、solid 标签文字 */
+    /** 实底上的自动选字（优先白色，特别浅的实底用黑色）。带文字的按钮、标签使用 solidLabelColors 同时确定前景与底色 */
     solidText? : string
-    /** 渐变串；存在时除 text/solidText 外其余槽位 undefined。推荐落位：渐变标签底、装饰条、特殊按钮底 */
+    /** 渐变串；存在时除 text 外其余槽位 undefined。推荐落位：渐变标签底、装饰条、特殊按钮底 */
     backgroundImage? : string
 }
 
@@ -548,6 +548,10 @@ function themePalette(dark : boolean) {
     }
     const pageBg = neutral('#f7f7f8', -95)
     const semantic = (seed : string) => dark ? resolveColors(seed, true)!.base! : seed
+    const primary = semantic(MIO_PRIMARY)
+    const danger = semantic(MIO_DANGER)
+    // 同时用于页面与卡片的文字，以两者中对比度较低的底色为准。
+    const textSurface = dark ? surface : pageBg
     const border = neutral('#e2e3e4', 22)
     const rowRipple = neutral(divider, 16)
     const secondaryActiveBg = neutral('#d8dadd', 29)
@@ -555,11 +559,13 @@ function themePalette(dark : boolean) {
     const shadow = (geometry : string, lightAlpha : number, darkAlpha : number) =>
         geometry + ' ' + alpha(ink, dark ? darkAlpha : lightAlpha)
     return {
-        primary: semantic(MIO_PRIMARY), success: semantic(MIO_SUCCESS),
-        warning: semantic(MIO_WARNING), danger: semantic(MIO_DANGER),
+        primary, success: semantic(MIO_SUCCESS), warning: semantic(MIO_WARNING), danger,
+        primarySolid: readableColorOn(primary, paper), dangerSolid: readableColorOn(danger, paper),
+        primaryText: readableColorOn(primary, textSurface), dangerText: readableColorOn(danger, textSurface),
         secondaryColor: neutral('#505457', 64), secondaryBg: neutral(divider, 26),
         secondaryActiveBg, inactiveBg: dark ? secondaryActiveBg : '#c5c5c5',
-        tertiaryColor: neutral('#74787c', 39),
+        tertiaryColor: readableColorOn(neutral('#74787c', 39), textSurface),
+        placeholderColor: readableColorOn(neutral('#b5b9bd', 26), surface),
         fourthColor: neutral('#b5b9bd', 26), emphasisColor: foreground, emphasisBg: surface,
         floatingBg: dark ? mix(surface, paper, 4) : surface,
         shadowSm: shadow('0 0 8px', 0.14, 0.4),
@@ -574,6 +580,7 @@ function themePalette(dark : boolean) {
         disabledColor: neutral('#b5b9bd', 26), disabledBorderColor: neutral('#d1d4d6', 38),
         disabledShallowBg: neutral(divider, 26),
         rowPress: alpha(rowRipple, 0.5), blockPress: alpha(border, 0.5),
+        gradientPress: alpha(ink, 0.10),
         insetPress: alpha(dark ? rowRipple : border, 0.5),
         // @mio:standard
         glassPress: alpha(foreground, dark ? 0.10 : 0.06),
@@ -584,3 +591,18 @@ function themePalette(dark : boolean) {
 
 export const lightPalette = themePalette(false)
 export const darkPalette = themePalette(true)
+
+/** 保留原始色阶和按压色，只对淡底上的前景做对比度校正。 */
+export function tintTextOn(colors : ColorSet) : string {
+    return colors.tintBg && colors.press ? readableColorOn(colors.press, colors.tintBg) : colors.text
+}
+
+/** 语义主操作、危险操作保留白字，指定单色保留实底并按对比度选字。 */
+export function solidLabelColors(input : string, colors : ColorSet, dark : boolean) {
+    const palette = dark ? darkPalette : lightPalette
+    const key = input.trim().toLowerCase()
+    if (key === 'primary' || key === 'processing') return { background: palette.primarySolid, text: paper }
+    if (key === 'danger' || key === 'error') return { background: palette.dangerSolid, text: paper }
+    const background = colors.base ?? 'transparent'
+    return { background, text: pickTextOn(background) ?? colors.text }
+}

@@ -41,7 +41,7 @@
 					class="mio-drawable-ripple-layer" />
 				<!-- #endif -->
 				<view class="mio-swipe-btn-spinner" :class="spinnerAtL === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
-					<mio-loading :size="20" :color="paletteAt(SIDE_L, index).text" :paused="spinnerAtL !== index" />
+					<mio-loading :size="MIO_ICON_SIZE.large" :color="paletteAt(SIDE_L, index).text" :paused="spinnerAtL !== index" />
 				</view>
 				<text ref="textElsL" :id="elementId(SIDE_L, action.event, 'text')" class="mio-swipe-btn-text" :class="spinnerAtL === index ? 'mio-swipe-btn-text--hidden' : ''" :style="[textStyleL[index], { color: paletteAt(SIDE_L, index).text }]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
@@ -65,7 +65,7 @@
 					class="mio-drawable-ripple-layer" />
 				<!-- #endif -->
 				<view class="mio-swipe-btn-spinner" :class="spinnerAtR === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
-					<mio-loading :size="20" :color="paletteAt(SIDE_R, index).text" :paused="spinnerAtR !== index" />
+					<mio-loading :size="MIO_ICON_SIZE.large" :color="paletteAt(SIDE_R, index).text" :paused="spinnerAtR !== index" />
 				</view>
 				<text ref="textElsR" :id="elementId(SIDE_R, action.event, 'text')" class="mio-swipe-btn-text" :class="spinnerAtR === index ? 'mio-swipe-btn-text--hidden' : ''" :style="[textStyleR[index], { color: paletteAt(SIDE_R, index).text }]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
@@ -83,7 +83,7 @@
 						class="mio-drawable-ripple-layer mio-swipe-btn-gradient-pressed" />
 				</view>
 				<view class="mio-swipe-btn-spinner" :class="spinnerAtL === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
-					<mio-loading :size="20" :color="paletteAt(SIDE_L, index).text" :paused="spinnerAtL !== index" />
+					<mio-loading :size="MIO_ICON_SIZE.large" :color="paletteAt(SIDE_L, index).text" :paused="spinnerAtL !== index" />
 				</view>
 				<text class="mio-swipe-btn-text" :class="spinnerAtL === index ? 'mio-swipe-btn-text--hidden' : ''" :style="[textStyleL[index], { color: paletteAt(SIDE_L, index).text }]">{{ confirmSide === SIDE_L && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
@@ -100,7 +100,7 @@
 						class="mio-drawable-ripple-layer mio-swipe-btn-gradient-pressed" />
 				</view>
 				<view class="mio-swipe-btn-spinner" :class="spinnerAtR === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
-					<mio-loading :size="20" :color="paletteAt(SIDE_R, index).text" :paused="spinnerAtR !== index" />
+					<mio-loading :size="MIO_ICON_SIZE.large" :color="paletteAt(SIDE_R, index).text" :paused="spinnerAtR !== index" />
 				</view>
 				<text class="mio-swipe-btn-text" :class="spinnerAtR === index ? 'mio-swipe-btn-text--hidden' : ''" :style="[textStyleR[index], { color: paletteAt(SIDE_R, index).text }]">{{ confirmSide === SIDE_R && confirmIndex === index ? confirmLabel : action.text }}</text>
 			</view>
@@ -134,6 +134,7 @@
 	import { createPlatform } from './core/platform/app'
 	// #endif
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	import { MIO_ICON_SIZE } from '@/utils/mio/tokens'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { resolveColors, lightPalette, darkPalette } from '@/utils/mio/components/color'
 	import { createSwipeActions } from './core/swipe-actions'
@@ -306,7 +307,10 @@
 <style lang="scss">
 	/* 按压类（press.scss） */
 	@import '@/styles/mio/press.scss';
+	@import '@/styles/mio/metrics.scss';
 	@import '@/styles/mio/drawable-ripple.scss';
+
+	$swipe-remove-duration: 300ms; // 与 core/swipe-gear.ts 的 REMOVE_MS 同步
 
 	/* #ifdef APP-ANDROID */
 	.mio-swipe-action-ripple {
@@ -330,13 +334,13 @@
 
 	.mio-swipe-action-removing {
 		overflow: hidden;
-		animation: mio-swipe-remove 300ms ease forwards;
+		animation: mio-swipe-remove $swipe-remove-duration ease forwards;
 	}
 
-	/* 行收起动画（首档 52=列表行高，须与 --mio-row-height 同值） */
+	/* 收起时从列表行高开始裁切 */
 	@keyframes mio-swipe-remove {
 		0% {
-			max-height: 52px;
+			max-height: $mio-row-height;
 			opacity: 1;
 		}
 
@@ -376,7 +380,7 @@
 		transform: translateX(999px);
 	}
 
-	.mio-swipe-btn-gradient-pressed { background-color: rgba(0, 0, 0, 0.10); }
+	.mio-swipe-btn-gradient-pressed { background-color: var(--mio-gradient-press); }
 
 	/* #ifdef WEB */
 	@media (hover: hover) {
@@ -398,7 +402,7 @@
 		position: absolute;
 		top: 0;
 		bottom: 0;
-		width: 20px;
+		width: var(--mio-icon-lg);
 		display: none;
 		align-items: center;
 		justify-content: center;

@@ -46,6 +46,10 @@
 <style lang="scss">
 	@import '@/styles/mio/typography.scss';
 
+	$badge-dot-size: 8px;
+	$badge-offset: -4px;
+	$badge-pill-height: 18px;
+
 	.mio-badge {
 		position: relative;
 		align-items: flex-start;
@@ -58,27 +62,27 @@
 
 	.mio-badge-attached {
 		position: absolute;
-		top: -4px;
-		right: -4px;
+		top: $badge-offset;
+		right: $badge-offset;
 		pointer-events: none;
 	}
 
 	.mio-badge-dot {
-		width: 8px;
-		height: 8px;
+		width: $badge-dot-size;
+		height: $badge-dot-size;
 		border-radius: var(--mio-radius-full);
 		background-color: var(--mio-danger);
 	}
 
 	.mio-badge-pill {
-		height: 18px;
-		min-width: 18px;
+		height: $badge-pill-height;
+		min-width: $badge-pill-height;
 		padding-left: var(--mio-gap-xs);
 		padding-right: var(--mio-gap-xs);
 		align-items: center;
 		justify-content: center;
 		border-radius: var(--mio-radius-full);
-		background-color: var(--mio-danger);
+		background-color: var(--mio-danger-solid);
 	}
 
 	.mio-badge-label {

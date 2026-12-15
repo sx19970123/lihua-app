@@ -41,7 +41,7 @@
 					<!-- 图标与文字挨着、整组居中 -->
 					<view class="mio-wheel-builtin-row">
 						<mio-icon v-if="item.icon != null" class="mio-wheel-builtin-icon"
-							:class="tones[index].className" :name="item.icon" :size="metrics.fontSize + 3"
+							:class="tones[index].className" :name="item.icon" :size="metrics.iconSize"
 							:color="tones[index].iconColor" />
 						<view class="mio-wheel-builtin-copy">
 							<text class="mio-wheel-builtin-label" :class="[tones[index].className, 'mio-t-' + metrics.text]"
@@ -187,8 +187,10 @@
 		text-overflow: ellipsis;
 	}
 	/* #ifdef MP-WEIXIN */
-	.mio-wheel-return-from-above { animation: mio-wheel-return-above 200ms ease-out; }
-	.mio-wheel-return-from-below { animation: mio-wheel-return-below 200ms ease-out; }
+	// 与 core/wheel-interaction.ts 的 RETURN_MS 同步。
+	$wheel-return-duration: 200ms;
+	.mio-wheel-return-from-above { animation: mio-wheel-return-above $wheel-return-duration ease-out; }
+	.mio-wheel-return-from-below { animation: mio-wheel-return-below $wheel-return-duration ease-out; }
 	@keyframes mio-wheel-return-above {
 		from { transform: translateY(-100%); }
 		to { transform: translateY(0); }

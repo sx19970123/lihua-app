@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
 import type { ElementBox } from '@/utils/mio/components/measure'
 import { MIO_GAP_SM } from '@/utils/mio/tokens'
-import { placeTooltip, TOOLTIP_FLAT_HALF_WIDTH } from './layout'
+import { placeTooltip, TOOLTIP_ARROW_BOX, TOOLTIP_FLAT_HALF_WIDTH } from './layout'
 import type { TooltipLayout } from './layout'
 import type { TooltipProps } from '../types'
 
@@ -49,13 +49,14 @@ export function arrowGlyph(plan: TooltipLayout | null, radius: string | number |
 	return corner < Math.min(pixels, maxRadius) ? curvedTips[placement] : flatTips[placement]
 }
 
-/** 箭头字形以 16px 行盒中心为原点，定位到外壳边缘，随气泡一起移动。 */
+/** 箭头字形以行盒中心为原点，定位到外壳边缘，随气泡一起移动。 */
 export function arrowStyle(plan: TooltipLayout | null, color: string) {
 	if (plan == null || plan.arrowCenter == null) return null
 	const { placement, body, arrowCenter } = plan
 	const x = placement === 'left' ? body.width : placement === 'right' ? 0 : arrowCenter
 	const y = placement === 'top' ? body.height : placement === 'bottom' ? 0 : arrowCenter
-	return { left: x - 8 + 'px', top: y - 8 + 'px', color }
+	const half = TOOLTIP_ARROW_BOX / 2
+	return { left: x - half + 'px', top: y - half + 'px', color }
 }
 
 /** 将锚点量测与内容量测分开，拖动中仅根据容器已有的位移更新边缘避让。 */
@@ -72,8 +73,8 @@ export function useTooltipPosition(
 	const plan = shallowRef<TooltipLayout | null>(null)
 	const intersects = ref(true)
 	const limit = computed(() => {
-		const width = props.maxWidth ?? 240
-		return Math.min(Number.isFinite(width) && width > 0 ? width : 240, viewport.value?.width ?? Infinity)
+		const width = props.maxWidth
+		return Math.min(width != null && Number.isFinite(width) && width > 0 ? width : 240, viewport.value?.width ?? Infinity)
 	})
 	const dx = computed(() => Number.isFinite(props.movement?.x) ? props.movement!.x : 0)
 	const dy = computed(() => Number.isFinite(props.movement?.y) ? props.movement!.y : 0)

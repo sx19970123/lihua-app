@@ -1,13 +1,13 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
 import { DRAG_SLOP, findTouch, smoothDragVelocity, touchHasEnded } from '@/utils/mio/components/touch'
 import { createTapMotion, useSliderMotion } from './motion'
 import { haptic } from '@/utils/mio/haptic'
 import { createScale, sameValue, sliderValue } from './scale'
 import type { SliderEmit, SliderProps } from '../types'
 
-export const HIT_SIZE = 44
 const VELOCITY_WINDOW_MS = 90
 
 type Gesture = {
@@ -299,7 +299,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 			}
 		}
 		// 与微信视图层的方形热区保持一致，标记文字上的滑动不接管为拖动。
-		if (closest <= HIT_SIZE / 2 && Math.abs((props.vertical ? x : y) - box.cross) <= HIT_SIZE / 2) {
+		if (closest <= MIO_HIT_SIZE / 2 && Math.abs((props.vertical ? x : y) - box.cross) <= MIO_HIT_SIZE / 2) {
 			active.value = g.index
 			g.origin = motion.begin(g.index, ratios.value[g.index])
 		} else motion.reset()

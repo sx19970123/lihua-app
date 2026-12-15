@@ -75,10 +75,10 @@
 	width: 100%;
 	padding: var(--mio-control-pad-y) var(--mio-gap-lg);
 	border-radius: var(--mio-radius-full);
-	background-color: var(--mio-primary);
+	background-color: var(--mio-primary-solid);
 	font-size: var(--mio-text-lg);
 	line-height: var(--mio-leading-lg);
-	color: #ffffff;
+	color: var(--mio-on-color);
 }
 
 .setup-sub-btns {
@@ -112,8 +112,6 @@
 	background-color: var(--mio-emphasis-bg);
 }
 
-
-
 .setup-select-text {
 	flex: 1;
 	font-size: var(--mio-text-base);
@@ -121,7 +119,7 @@
 }
 
 .setup-select-placeholder {
-	color: var(--mio-fourth-color);
+	color: var(--mio-placeholder-color);
 }
 
 .setup-select-filled {
@@ -130,7 +128,7 @@
 
 .setup-select-arrow {
 	font-size: 14px;
-	color: var(--mio-fourth-color);
+	color: var(--mio-tertiary-color);
 }
 
 /* 部门步的卡片/筛选/树已封装进 mio-tree */

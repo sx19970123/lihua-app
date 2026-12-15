@@ -17,6 +17,10 @@
 			"style": { "navigationBarTitleText": "字号与行高" }
 		},
 		{
+			"path": "pages/laboratory/color",
+			"style": { "navigationBarTitleText": "颜色与主题" }
+		},
+		{
 			"path": "pages/login/Login",
 			"style": {
 				"navigationStyle": "custom",

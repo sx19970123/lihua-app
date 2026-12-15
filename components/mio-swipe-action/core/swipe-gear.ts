@@ -5,6 +5,9 @@ import { SIDE_L, SIDE_R } from './swipe-platform'
 import type { SwipeSide } from './swipe-side'
 import type { SwipeContext } from '../swipe-context'
 
+// 删除数据要等行收起动画结束。
+const REMOVE_MS = 300
+
 export type SwipeGear = {
 	// 动作列表发生变化后按目标档重新落位。
 	restorePosition : (reset : boolean) => void
@@ -163,7 +166,7 @@ export const createSwipeGear = (ctx : SwipeContext) : SwipeGear => {
 			ctx.removing.value = true
 			setTimeout(() => {
 				resolve()
-			}, 300)
+			}, REMOVE_MS)
 		})
 	}
 	return { isLocked, restorePosition, cancelInertia, closeWithInertia, openAt, closeSelf, openBy, remove }

@@ -1,3 +1,8 @@
+// 原生过渡和关键帧共用曲线与时长。计时器见 presets.ts。
+$slide-bottom-enter-duration: 360ms;
+$slide-bottom-leave-duration: 300ms;
+$slide-bottom-easing: cubic-bezier(0.19, 1, 0.22, 1);
+
 .mio-transition-slide-bottom-hidden {
 	transform: translateY(100%);
 }
@@ -10,24 +15,24 @@
 	@if $native {
 		.mio-transition-slide-bottom-entered {
 			transition-property: transform;
-			transition-duration: 360ms;
-			transition-timing-function: cubic-bezier(0.19, 1, 0.22, 1);
+			transition-duration: $slide-bottom-enter-duration;
+			transition-timing-function: $slide-bottom-easing;
 			transform: translateY(0);
 		}
 
 		.mio-transition-slide-bottom-leaving {
 			transition-property: transform;
-			transition-duration: 300ms;
-			transition-timing-function: cubic-bezier(0.19, 1, 0.22, 1);
+			transition-duration: $slide-bottom-leave-duration;
+			transition-timing-function: $slide-bottom-easing;
 			transform: translateY(100%);
 		}
 	} @else {
 		.mio-transition-slide-bottom-entered {
-			animation: mio-transition-slide-bottom-enter 360ms cubic-bezier(0.19, 1, 0.22, 1) forwards;
+			animation: mio-transition-slide-bottom-enter $slide-bottom-enter-duration $slide-bottom-easing forwards;
 		}
 
 		.mio-transition-slide-bottom-leaving {
-			animation: mio-transition-slide-bottom-leave 300ms cubic-bezier(0.19, 1, 0.22, 1) forwards;
+			animation: mio-transition-slide-bottom-leave $slide-bottom-leave-duration $slide-bottom-easing forwards;
 		}
 
 		@keyframes mio-transition-slide-bottom-enter {

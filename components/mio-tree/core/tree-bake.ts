@@ -7,7 +7,7 @@ import type { TreeContext } from '../tree-context'
 const ROW_HEIGHT = MIO_ROW_HEIGHT
 // 空态高度与 .mio-tree-empty 的小号行高和上下内距一致。
 const EMPTY_HEIGHT = MIO_LEADING_SM + MIO_GAP_SM * 2
-// 行收起动画时长与出帧间隔（ms）；时长同 index.uvue 的 mio-tree-shrink，成对改
+// 行收起动画时长与出帧间隔（ms）；时长同 mio-tree.uvue 的 $tree-row-duration，成对改
 const ROW_ANIM_MS = 180
 const FRAME = 16
 // 动画变体类的最短保持时长（ms）：不短于行动画时长，另加渲染提交的余量
@@ -15,7 +15,8 @@ const ANIM_HOLD_MS = 220
 // 重烘焙的延后（ms）：从最近一次挂动画类起算，须不短于保持时长
 const REBAKE_DELAY = 260
 // 容器补间比行晚起步的时间（ms，一个出帧间隔）：容器的样式写入与行的动画类可能不在同一帧生效
-const TWEEN_LEAD = 16
+const TWEEN_LEAD = FRAME
+const DEFAULT_MAX_HEIGHT = 210
 
 export type TreeBake = {
 	// 可见行数（空态显隐与容器高度的来源）
@@ -131,8 +132,8 @@ export const createTreeBake = (ctx : TreeContext) : TreeBake => {
 
 	// 视口上限独立于动画，切换上限后能恢复实际内容高度。
 	const scrollHeight = computed(() : number => {
-		const maxHeight = ctx.props.maxHeight ?? 210
-		const limit = Number.isFinite(maxHeight) ? Math.max(0, maxHeight) : 210
+		const maxHeight = ctx.props.maxHeight ?? DEFAULT_MAX_HEIGHT
+		const limit = Number.isFinite(maxHeight) ? Math.max(0, maxHeight) : DEFAULT_MAX_HEIGHT
 		return Math.min(containerHeight.value, limit)
 	})
 

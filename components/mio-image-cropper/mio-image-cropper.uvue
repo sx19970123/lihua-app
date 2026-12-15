@@ -71,15 +71,15 @@
 
 		<view class="mio-cropper-surface" :style="toolbarStyle">
 			<view class="mio-cropper-tools">
-				<view class="mio-cropper-tool" hover-class="mio-pressed-text" :hover-stay-time="100" @tap="rotate">
+				<view class="mio-cropper-tool" hover-class="mio-pressed-text" :hover-stay-time="MIO_HOVER_STAY_MS" @tap="rotate">
 					<view class="mio-cropper-tool-icon">
-						<mio-icon name="refresh" :size="24" color="var(--mio-emphasis-color)" />
+						<mio-icon name="refresh" :size="MIO_ICON_XL" color="var(--mio-emphasis-color)" />
 					</view>
 					<text class="mio-t-sm mio-cropper-text">旋转</text>
 				</view>
-				<view class="mio-cropper-tool" hover-class="mio-pressed-text" :hover-stay-time="100" @tap="flip">
+				<view class="mio-cropper-tool" hover-class="mio-pressed-text" :hover-stay-time="MIO_HOVER_STAY_MS" @tap="flip">
 					<view class="mio-cropper-tool-icon">
-						<mio-icon name="flip-horizontal" :size="24" color="var(--mio-emphasis-color)" />
+						<mio-icon name="flip-horizontal" :size="MIO_ICON_XL" color="var(--mio-emphasis-color)" />
 					</view>
 					<text class="mio-t-sm mio-cropper-text">翻转</text>
 				</view>
@@ -101,6 +101,7 @@
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { onResize } from '@dcloudio/uni-app'
 	import { useMioTheme } from '@/utils/mio/theme'
+	import { MIO_HOVER_STAY_MS, MIO_ICON_XL } from '@/utils/mio/tokens'
 	import { alpha, darkPalette, lightPalette } from '@/utils/mio/components/color'
 	// @mio:standard
 	import type { GlassOptions } from '@/utils/mio/components/glass'

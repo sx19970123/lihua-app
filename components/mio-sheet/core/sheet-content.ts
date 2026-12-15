@@ -1,11 +1,12 @@
 // 自然布局只读取成品面板的高度来同步手势行程。Peek 单独量头部，左右槽按需对齐。
 import { observeElementSize, readRectDimension } from '@/utils/mio/components/measure'
+import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
 import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Slots } from 'vue'
 import type { SheetContext } from '../sheet-context'
 
 // 头部左右操作区的最小占位宽度。
-const SIDE_MIN = 44
+const SIDE_MIN = MIO_HIT_SIZE
 
 export type SheetContent = {
 	// 标题行左右槽的最小宽度样式

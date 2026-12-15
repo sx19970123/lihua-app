@@ -199,6 +199,9 @@
 </script>
 
 <style scoped lang="scss">
+	/* 箭头为专用字形，行盒和绘制区域与 core/layout.ts 的 TOOLTIP_ARROW_BOX 同步。 */
+	$tooltip-arrow-box: 16px;
+
 	@import '@/styles/mio/typography.scss';
 	@import '@/styles/mio/overflow-visible.scss';
 	.mio-tooltip { position: relative; }
@@ -228,12 +231,12 @@
 	}
 	.mio-tooltip-tip {
 		position: absolute;
-		width: 16px;
-		height: 16px;
+		width: $tooltip-arrow-box;
+		height: $tooltip-arrow-box;
 		text-align: center;
 		font-family: MioTooltipArrow;
-		font-size: 16px;
-		line-height: 16px;
+		font-size: $tooltip-arrow-box;
+		line-height: $tooltip-arrow-box;
 		font-weight: normal;
 		pointer-events: none;
 	}

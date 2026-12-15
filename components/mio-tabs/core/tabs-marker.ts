@@ -1,6 +1,14 @@
 import { computed, ref, watch } from 'vue'
 import type { ComputedRef } from 'vue'
+import { MIO_GAP_XS } from '@/utils/mio/tokens'
 import type { TabsVariant, TabOption } from '../types'
+
+export const DEFAULT_INDICATOR_WIDTH = 20
+export const DEFAULT_INDICATOR_HEIGHT = 3
+const PILL_INSET_X = 2
+const PILL_INSET_Y = 6
+const REBOUND_MS = 100
+const MOVE_MS = 180
 
 type Cell = { center:number, width:number }
 
@@ -17,8 +25,14 @@ export function createTabsMarker(
 	position: ComputedRef<number>, followsProgress: ComputedRef<boolean>
 ) {
 	const cells = ref(new Map<string, Cell>())
-	const markerWidth = computed(() => Number.isFinite(props.indicatorWidth) ? Math.max(0, props.indicatorWidth ?? 20) : 20)
-	const markerHeight = computed(() => Number.isFinite(props.indicatorHeight) ? Math.max(0, props.indicatorHeight ?? 3) : 3)
+	function dimension(value: number | undefined, fallback: number) {
+		return value != null && Number.isFinite(value) ? Math.max(0, value) : fallback
+	}
+	const markerWidth = computed(() => dimension(props.indicatorWidth, DEFAULT_INDICATOR_WIDTH))
+	const markerHeight = computed(() => dimension(props.indicatorHeight, DEFAULT_INDICATOR_HEIGHT))
+	function baseWidth(width: number) {
+		return props.variant === 'pill' ? Math.max(0, width - PILL_INSET_X * 2) : markerWidth.value
+	}
 	const frame = computed(() => {
 		const p = position.value
 		if (p < 0) return null
@@ -59,7 +73,7 @@ export function createTabsMarker(
 		if (Math.abs(amplitude) < 0.25) { stopMarker(); return }
 		const started = Date.now()
 		function tick() {
-			const t = Math.min(1,(Date.now()-started)/100)
+			const t = Math.min(1,(Date.now()-started)/REBOUND_MS)
 			if (t >= 1) { stopMarker(); return }
 			const offset = amplitude*4*t*(1-t)**2
 			movingMarker.value = {center:target.center+offset,width:target.width,stretch:0}
@@ -94,11 +108,11 @@ export function createTabsMarker(
 		function tick() {
 			const now = Date.now()
 			if (started == null) started = now
-			const elapsed = Math.min(1,(now-started)/180)
+			const elapsed = Math.min(1,(now-started)/MOVE_MS)
 			if (elapsed >= 1) { rebound(to!,distance); return }
 			const t = 1-(1-elapsed)**2
 			const w = start!.width+(to!.width-start!.width)*t
-			const base = props.variant === 'pill' ? Math.max(0,w-4) : markerWidth.value
+			const base = baseWidth(w)
 			movingMarker.value = {center:start!.center+distance*t,width:w,stretch:initialStretch*(1-t)+stretchWidth(distance,t,base)}
 			nextMarkerFrame(tick)
 		}
@@ -109,8 +123,7 @@ export function createTabsMarker(
 	const markerBounds = computed(() => {
 		const f = movingMarker.value ?? frame.value
 		if (!f) return null
-		const pill = props.variant === 'pill'
-		const w = pill ? Math.max(0,f.width-4) : markerWidth.value
+		const w = baseWidth(f.width)
 		const p = position.value
 		const first = pages.value[Math.floor(p)]
 		const last = pages.value[Math.ceil(p)]
@@ -121,7 +134,10 @@ export function createTabsMarker(
 	const markerStyle = computed(() => {
 		const bounds = markerBounds.value
 		if (!bounds) return ''
-		return 'left:'+(bounds.center-bounds.width/2)+'px;width:'+bounds.width+'px;'+(props.variant === 'pill' ? 'top:6px;bottom:6px;' : 'bottom:4px;height:'+markerHeight.value+'px;')+(props.disabled?'opacity:0.35;':'')
+		const vertical = props.variant === 'pill'
+			? 'top:'+PILL_INSET_Y+'px;bottom:'+PILL_INSET_Y+'px;'
+			: 'bottom:'+MIO_GAP_XS+'px;height:'+markerHeight.value+'px;'
+		return 'left:'+(bounds.center-bounds.width/2)+'px;width:'+bounds.width+'px;'+vertical+(props.disabled?'opacity:0.35;':'')
 	})
 
 	return { cells, frame, markerStyle, stopMarker }

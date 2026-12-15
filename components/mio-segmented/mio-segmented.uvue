@@ -433,16 +433,16 @@
 	}
 
 	.mio-segmented-icon-glyph {
-		font-size: 18px;
+		font-size: var(--mio-icon-base);
 		color: var(--mio-emphasis-color);
 	}
 
 	.mio-segmented-icon-glyph-sm {
-		font-size: 16px;
+		font-size: var(--mio-icon-sm);
 	}
 
 	.mio-segmented-icon-glyph-lg {
-		font-size: 20px;
+		font-size: var(--mio-icon-lg);
 	}
 
 	.mio-segmented-icon-gap {

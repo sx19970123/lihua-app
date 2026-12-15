@@ -3,6 +3,9 @@
 
 // 辅助网格沿用半透明白色。
 $line: rgba(255, 255, 255, 0.54);
+$grid-stroke: 1px;
+$overlay-blur: 4px;
+$action-width: 76px;
 
 .mio-cropper {
 	flex: 1;
@@ -17,7 +20,7 @@ $line: rgba(255, 255, 255, 0.54);
 	position: relative;
 	z-index: 4;
 	/* #ifndef MP-WEIXIN */
-	backdrop-filter: blur(4px);
+	backdrop-filter: blur($overlay-blur);
 	/* #endif */
 }
 
@@ -31,7 +34,7 @@ $line: rgba(255, 255, 255, 0.54);
 }
 
 .mio-cropper-action {
-	width: 76px;
+	width: $action-width;
 	overflow: visible;
 	flex-direction: row;
 	align-items: center;
@@ -52,9 +55,9 @@ $line: rgba(255, 255, 255, 0.54);
 	position: absolute;
 	left: 50%;
 	top: 0;
-	width: 76px;
+	width: $action-width;
 	height: 100%;
-	margin-left: -38px;
+	margin-left: $action-width * -0.5;
 }
 /* #endif */
 
@@ -101,7 +104,7 @@ $line: rgba(255, 255, 255, 0.54);
 	right: 0;
 	/* #endif */
 	/* #ifndef MP-WEIXIN */
-	backdrop-filter: blur(4px);
+	backdrop-filter: blur($overlay-blur);
 	/* #endif */
 	pointer-events: none;
 }
@@ -117,7 +120,7 @@ $line: rgba(255, 255, 255, 0.54);
 
 .mio-cropper-grid-vertical {
 	position: absolute;
-	width: 1px;
+	width: $grid-stroke;
 	top: 0;
 	bottom: 0;
 	background-color: $line;
@@ -126,7 +129,7 @@ $line: rgba(255, 255, 255, 0.54);
 
 .mio-cropper-grid-horizontal {
 	position: absolute;
-	height: 1px;
+	height: $grid-stroke;
 	left: 0;
 	right: 0;
 	background-color: $line;
@@ -136,12 +139,14 @@ $line: rgba(255, 255, 255, 0.54);
 $grip-size: 32px;
 $grip-half: $grip-size * 0.5;
 $edge-length: 44px;
+$corner-mark-length: 15px;
+$mark-stroke: 3px;
 $edge-mark-length: 28px;
 $edge-mark-inset: ($edge-length - $edge-mark-length) * 0.5;
 
 .mio-cropper-handle { position: absolute; width: $grip-size; height: $grip-size; }
-.mio-cropper-handle-horizontal { position: absolute; width: 15px; height: 3px; background-color: var(--mio-emphasis-color); }
-.mio-cropper-handle-vertical { position: absolute; width: 3px; height: 15px; background-color: var(--mio-emphasis-color); }
+.mio-cropper-handle-horizontal { position: absolute; width: $corner-mark-length; height: $mark-stroke; background-color: var(--mio-emphasis-color); }
+.mio-cropper-handle-vertical { position: absolute; width: $mark-stroke; height: $corner-mark-length; background-color: var(--mio-emphasis-color); }
 @each $y in top, bottom {
 	@each $x in left, right {
 		.mio-cropper-handle-#{$y}-#{$x} {
@@ -165,7 +170,7 @@ $edge-mark-inset: ($edge-length - $edge-mark-length) * 0.5;
 		width: $edge-length;
 		height: $grip-size;
 	}
-	.mio-cropper-edge-mark-#{$side} { #{$side}: $grip-half; left: $edge-mark-inset; width: $edge-mark-length; height: 3px; }
+	.mio-cropper-edge-mark-#{$side} { #{$side}: $grip-half; left: $edge-mark-inset; width: $edge-mark-length; height: $mark-stroke; }
 }
 @each $side in left, right {
 	.mio-cropper-edge-#{$side} {
@@ -175,7 +180,7 @@ $edge-mark-inset: ($edge-length - $edge-mark-length) * 0.5;
 		width: $grip-size;
 		height: $edge-length;
 	}
-	.mio-cropper-edge-mark-#{$side} { #{$side}: $grip-half; top: $edge-mark-inset; width: 3px; height: $edge-mark-length; }
+	.mio-cropper-edge-mark-#{$side} { #{$side}: $grip-half; top: $edge-mark-inset; width: $mark-stroke; height: $edge-mark-length; }
 }
 
 @media (prefers-color-scheme: light) {
@@ -201,7 +206,7 @@ $edge-mark-inset: ($edge-length - $edge-mark-length) * 0.5;
 }
 
 .mio-cropper-tool-icon {
-	height: 24px;
+	height: var(--mio-icon-xl);
 	margin-bottom: var(--mio-gap-xs);
 	justify-content: center;
 	align-items: center;

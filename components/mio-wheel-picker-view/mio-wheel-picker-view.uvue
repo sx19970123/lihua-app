@@ -14,7 +14,7 @@
 				@update:model-value="select(column - 1, $event)" />
 			<view v-else-if="columns[column - 1]?.status === 'loading'" class="mio-wheel-picker-view-placeholder">
 				<slot name="loading" :column-index="column - 1">
-					<mio-loading :size="16" />
+					<mio-loading />
 					<text class="mio-t-sm mio-c-secondary">正在加载</text>
 				</slot>
 			</view>
@@ -27,9 +27,10 @@
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
-	import { wheelRows } from '@/shared/mio/wheel/size'
+	import { WHEEL_VISIBLE_COUNT, wheelMetrics, wheelRows } from '@/shared/mio/wheel/size'
 	import { validWheelOptions } from '@/shared/mio/wheel/selection'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
 	import type { WheelValue } from '@/components/mio-wheel-picker/types'
 	import type { WheelPickerLoadChildren, WheelPickerNode } from './types'
 
@@ -59,7 +60,7 @@
 		visibleCount?: number
 		/** 控制普通滚轮的触感。 */
 		haptics?: boolean
-	}>(), { itemSize: 44, visibleCount: 5, haptics: true })
+	}>(), { itemSize: MIO_HIT_SIZE, visibleCount: WHEEL_VISIBLE_COUNT, haptics: true })
 
 	const emit = defineEmits<{
 		/** 路径改变后同步有效选项，加载失败时保留已选前缀。 */
@@ -67,7 +68,7 @@
 	}>()
 
 	const columnCount = computed(() => Number.isFinite(props.columnCount) ? Math.max(1, Math.floor(props.columnCount)) : 1)
-	const extent = computed(() => Number.isFinite(props.itemSize) ? Math.max(24, props.itemSize) : 44)
+	const extent = computed(() => wheelMetrics(undefined, props.itemSize).rowHeight)
 	const rows = computed(() => wheelRows(props.visibleCount))
 	const viewportStyle = computed(() => 'height:' + extent.value * rows.value + 'px;')
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))

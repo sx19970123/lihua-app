@@ -50,10 +50,10 @@
 	width: 100%;
 	padding: var(--mio-control-pad-y) var(--mio-gap-lg);
 	border-radius: var(--mio-radius-full);
-	background-color: var(--mio-primary);
+	background-color: var(--mio-primary-solid);
 	font-size: var(--mio-text-lg);
 	line-height: var(--mio-leading-lg);
-	color: #ffffff;
+	color: var(--mio-on-color);
 }
 
 .remember-row {
@@ -76,12 +76,12 @@
 .text-btn {
 	font-size: var(--mio-text-base);
 	line-height: var(--mio-leading-base);
-	color: var(--mio-primary);
+	color: var(--mio-primary-text);
 	margin-left: var(--mio-gap-xs);
 }
 
 .err-msg {
-	color: var(--mio-danger);
+	color: var(--mio-danger-text);
 }
 
 /* 协议行常驻底部（x 端键盘覆盖不推挤布局，无需键盘联动显隐） */

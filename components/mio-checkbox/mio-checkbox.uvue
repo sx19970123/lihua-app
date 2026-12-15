@@ -2,6 +2,7 @@
 	<view class="mio-checkbox" :class="[props.rootClass, {
 		'mio-checkbox-pressed': pressed && !interactionBlocked,
 		'mio-checkbox-grouped': groupCtx != null,
+		'mio-checkbox-compact': groupCtx != null && (horizontal || curSize === 'small'),
 		'mio-checkbox-horizontal': horizontal
 	}]" :style="resolvedRootStyle"
 		@click.stop="onClick" @touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch">
@@ -105,31 +106,40 @@ function onClick() {
 </script>
 
 <style lang="scss">
+@import './tokens.scss';
+
 .mio-checkbox {
 	flex-direction: row;
 	align-items: center;
 	/* 触区：内距撑大热区，外距同值负向抵消使占位等于视觉尺寸（伸出祖先盒子的部分接收不到触摸） */
-	padding: 6px;
-	margin: -6px;
+	padding: $checkbox-hit-outset;
+	margin: -$checkbox-hit-outset;
 }
 
 .mio-checkbox-pressed {
 	opacity: var(--mio-active-opacity);
 }
 
-/* group 模式纵向行距（ucss 无 gap，由子项自带）= 触区内距 + 下外距，改其一须同步另一个 */
+/* 组内每项独占一行触区，换行时不向相邻项扩展。 */
 .mio-checkbox-grouped {
-	margin-bottom: 2px;
+	padding: 0;
+	margin: 0;
+	min-height: var(--mio-hit-size);
+}
+
+.mio-checkbox-compact {
+	min-height: var(--mio-hit-size-compact);
 }
 
 .mio-checkbox-horizontal {
+	padding: 0 $checkbox-hit-outset;
+	margin-left: -$checkbox-hit-outset;
 	margin-right: var(--mio-gap-sm);
 }
 
-/* size 三档：方块、勾标、圆角是本组件专用尺寸，取值写在组件内 */
 .mio-checkbox-box {
-	width: 20px;
-	height: 20px;
+	width: $checkbox-box;
+	height: $checkbox-box;
 	border: 1px solid var(--mio-fourth-color);
 	border-radius: 3px;
 	justify-content: center;
@@ -137,13 +147,13 @@ function onClick() {
 }
 
 .mio-checkbox-box-sm {
-	width: 16px;
-	height: 16px;
+	width: $checkbox-box-sm;
+	height: $checkbox-box-sm;
 }
 
 .mio-checkbox-box-lg {
-	width: 24px;
-	height: 24px;
+	width: $checkbox-box-lg;
+	height: $checkbox-box-lg;
 	border-radius: 4px;
 }
 

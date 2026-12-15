@@ -4,11 +4,12 @@ import type { SheetCornerShape, SheetForm, SheetGeometry, SheetLayoutInput } fro
 import type { SheetWindow } from '../core/sheet-window'
 import type { SheetProps } from '../sheet-context'
 import { fitRadiusOf } from '@/utils/mio/corner-curve'
+import { MIO_GAP_SM } from '@/utils/mio/tokens'
 import { stackGeometry } from './form-drawer'
 
-// 边界距（px）：面板与页面边缘的距离，缺省 8
+// 边界距（px）：面板与页面边缘的距离，缺省用小间距
 const cardInsetOf = (win : SheetWindow, props : SheetProps) : number => {
-	const inset = props.inset != null && Number.isFinite(props.inset) ? props.inset : 8
+	const inset = props.inset != null && Number.isFinite(props.inset) ? props.inset : MIO_GAP_SM
 	const maxInset = Math.min((win.width - 1) / 2, win.areaH - 1)
 	return Math.max(0, Math.min(inset, maxInset))
 }

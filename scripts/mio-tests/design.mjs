@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { nextTick, reactive, ref } from 'vue'
+import { mioSource, mount } from './runtime.mjs'
+
+const { lightPalette, darkPalette, resolveColors } = await import(mioSource('utils/mio/components/color.ts'))
+const { useButtonStyle } = await import(mioSource('components/mio-button/core/button-style.ts'))
+const tokens = await import(mioSource('utils/mio/tokens.ts'))
+
+function readStyles(path) {
+    return readFileSync(mioSource(path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+}
+
+test('公共尺度在样式、原生属性和布局计算中保持一致', () => {
+    const row = readStyles('styles/mio/metrics.scss').match(/\$mio-row-height:\s*([\d.]+px);/)?.[1]
+    assert.equal(row, tokens.MIO_ROW_HEIGHT + 'px')
+    const css = readStyles('styles/mio/tokens.scss').replace('#{$mio-row-height}', row)
+    const values = new Map(Array.from(css.matchAll(/--mio-([\w-]+):\s*([^;]+);/g), m => [m[1], m[2].trim()]))
+    assert.equal(values.get('row-height'), row)
+    assert.equal(values.get('on-color'), tokens.MIO_ON_COLOR)
+    const icons = { 'icon-sm': 'small', 'icon-base': 'default', 'icon-lg': 'large' }
+    for (const [name, value] of values) {
+        if (!value.endsWith('px')) continue
+        const key = 'MIO_' + name.toUpperCase().replaceAll('-', '_')
+        const size = icons[name] ? tokens.MIO_ICON_SIZE[icons[name]] : tokens[key]
+        assert.equal(value, size + 'px', '--mio-' + name)
+    }
+})
+
+test('淡入淡出、弹窗和底部滑入的动画时长与脚本计时一致', async () => {
+    const { transitionEnterMs, transitionLeaveMs } = await import(mioSource('components/mio-transition/presets.ts'))
+    for (const name of ['fade', 'modal', 'slide-bottom']) {
+        const path = name === 'fade' ? 'styles/mio/motion.scss' : 'components/mio-transition/effects/' + name + '.scss'
+        const prefix = name === 'fade' ? 'mio-fade' : name
+        const durations = new Map(Array.from(readStyles(path).matchAll(/\$([\w-]+)-duration:\s*(\d+)ms;/g), m => [m[1], Number(m[2])]))
+        assert.equal(durations.get(prefix + '-enter'), transitionEnterMs[name], name + ' enter')
+        assert.equal(durations.get(prefix + '-leave'), transitionLeaveMs[name], name + ' leave')
+    }
+})
+
+// 独立按 sRGB 相对亮度核对实际输出，不复用被测的校色函数。
+function luminance(hex) {
+    assert.match(hex, /^#[0-9a-f]{6}$/i)
+    const [r, g, b] = hex.slice(1).match(/../g).map(part => {
+        const v = parseInt(part, 16) / 255
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function readable(foreground, background) {
+    const a = luminance(foreground)
+    const b = luminance(background)
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    assert.ok(ratio >= 4.5, foreground + ' on ' + background + ' = ' + ratio)
+}
+
+for (const isDark of [false, true]) {
+    const theme = isDark ? darkPalette : lightPalette
+    const mode = isDark ? '暗色' : '亮色'
+    test(mode + '的输入提示和禁用色分开，文字和实底各自满足可读性', () => {
+        assert.notEqual(theme.placeholderColor, theme.disabledColor)
+        readable(theme.placeholderColor, theme.emphasisBg)
+        for (const surface of [theme.pageBg, theme.emphasisBg]) {
+            for (const text of [theme.primaryText, theme.dangerText, theme.tertiaryColor]) readable(text, surface)
+        }
+        assert.equal(theme.primary, resolveColors('primary', isDark).base)
+        readable('#ffffff', theme.primarySolid)
+        readable('#ffffff', theme.dangerSolid)
+    })
+
+    test(mode + '按钮和标签使用相同的实底、淡底色对，按下时仍能读清', async t => {
+        const props = reactive({ color: 'primary', variant: 'solid' })
+        const button = useButtonStyle(props, { isDark }, ref(false))
+        const tag = await mount(t, 'tag', { ...props, text: '待处理' }, { useMioTheme: () => ({ isDark }) })
+        for (const color of ['primary', 'processing', 'success', 'warning', 'danger', 'error', '#3b82f6', '#ffff00', '#000000']) {
+            for (const variant of ['solid', 'filled']) {
+                Object.assign(props, { color, variant })
+                Object.assign(tag.props, props)
+                await nextTick()
+                assert.equal(tag.state.surfaceStyle.value, button.fillStyle.value)
+                assert.equal(tag.state.textStyle.value, button.labelStyle.value)
+                const fill = button.fillStyle.value.split(':')[1]
+                readable(button.foreground.value, fill)
+                readable(button.foreground.value, button.feedbackStyle.value.split(':')[1])
+                if (variant === 'solid' && color.startsWith('#')) assert.equal(fill, resolveColors(color, isDark).base)
+                if (variant === 'solid' && color === 'primary') assert.equal(fill, theme.primarySolid)
+            }
+        }
+    })
+}
+
+test('可选择标签有按压反馈，滑动取消，静态标签不响应', async t => {
+    const { props, state } = await mount(t, 'tag', { text: '关注', checkable: false })
+    const touch = x => {
+        const point = { identifier: 1, screenX: x, screenY: 0 }
+        return { touches: [point], changedTouches: [point] }
+    }
+    state.startPress(touch(0))
+    assert.equal(state.pressed.value, false)
+    props.checkable = true
+    await nextTick()
+    state.startPress(touch(0))
+    assert.equal(state.pressed.value, true)
+    state.movePress(touch(10))
+    assert.equal(state.pressed.value, false)
+})
+
+test('自绘开关禁用后，开和关仍有不同的轨道底色', async t => {
+    const { state } = await mount(t, 'switch', { disabled: true })
+    const [off, on] = state.sides.value
+    assert.notEqual(off.background, on.background)
+})

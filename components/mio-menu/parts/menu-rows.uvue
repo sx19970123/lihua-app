@@ -29,7 +29,7 @@
 						<view class="mio-menu-title">
 						<!-- #endif -->
 							<view v-if="cell.option.danger && cell.option.icon" class="mio-menu-danger-icon">
-								<mio-icon :name="cell.option.icon" :size="24" class="mio-c-danger" />
+								<mio-icon :name="cell.option.icon" :size="MIO_ICON_XL" class="mio-c-danger" />
 							</view>
 							<text class="mio-menu-label mio-t-lg mio-menu-ellipsis"
 								:class="cell.option.danger ? 'mio-c-danger' : 'mio-c-emphasis'">{{ cell.option.label }}</text>
@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-	import { MIO_ICON_SIZE } from '@/utils/mio/tokens'
+	import { MIO_ICON_SIZE, MIO_ICON_XL } from '@/utils/mio/tokens'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 	import type { MenuRow } from '../core/layout'
 
@@ -133,7 +133,7 @@
 		min-width: 0;
 	}
 	.mio-menu-loading-icon {
-		width: var(--mio-gap-2xl);
+		width: var(--mio-icon-xl);
 		flex-shrink: 0;
 		align-items: center;
 	}

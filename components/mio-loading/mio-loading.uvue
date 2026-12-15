@@ -9,7 +9,7 @@
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 
 	import { useMioTheme } from '@/utils/mio/theme'
-	import { MIO_EMPHASIS, MIO_EMPHASIS_DARK, MIO_PRIMARY, MIO_PRIMARY_DARK } from '@/utils/mio/tokens'
+	import { MIO_EMPHASIS, MIO_EMPHASIS_DARK, MIO_ICON_SIZE, MIO_PRIMARY, MIO_PRIMARY_DARK } from '@/utils/mio/tokens'
 
 	// 第 3 级，框架内置 loading 在 iOS 显示系统雪花，其余端显示弧线。
 	// #ifdef APP-IOS
@@ -33,7 +33,7 @@
 		primary ?: boolean
 		// 暂停旋转；常驻但隐藏的实例须传 true
 		paused ?: boolean
-	}>(), { size : 16, paused : false })
+	}>(), { size : MIO_ICON_SIZE.small, paused : false })
 
 	// 雪花取 color、弧线取 border-color，两处同值各端各取所需
 	const themeStore = useMioTheme()
@@ -43,7 +43,7 @@
 		return themeStore.isDark ? MIO_EMPHASIS_DARK : MIO_EMPHASIS
 	})
 
-	const sizePx = computed(() => (Number.isFinite(props.size) && props.size > 0 ? props.size : 16) + 'px')
+	const sizePx = computed(() => (Number.isFinite(props.size) && props.size > 0 ? props.size : MIO_ICON_SIZE.small) + 'px')
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const sizeStyle = computed(() => ({ width : sizePx.value, height : sizePx.value }))
 	const iconStyle = computed(() => ({

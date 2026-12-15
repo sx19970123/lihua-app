@@ -3,7 +3,9 @@
 	<tag-surface :active="resolvedGlass.enabled" :interactive="resolvedGlass.interactive" :surface-class="surfaceClass"
 		:root-class="props.rootClass" :root-style="props.rootStyle"
 		:surface-style="surfaceStyle" :tint-color="glassTint">
-		<view class="mio-tag-body" :class="closable ? 'mio-tag-body-closable' : ''" :style="slots.icon ? layout.customBody : layout.body"
+		<view class="mio-tag-body" :class="{ 'mio-tag-body-closable': closable, 'mio-tag-pressed': pressed }"
+			:style="slots.icon ? layout.customBody : layout.body"
+			@touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch"
 			@click="onBodyClick">
 			<view v-if="icon !== '' || slots.icon" class="mio-tag-prefix mio-tag-icon-box" :class="iconBoxClass" :style="slots.icon ? '' : layout.prefix">
 				<slot name="icon" :iconSize="iconSize">
@@ -26,8 +28,9 @@ import type { StyleValue } from 'vue'
 import { resolveTagLayout } from './core/tag-layout'
 import type { TagSize, TagVariant } from './types'
 import TagSurface from '@/shared/mio/tag-surface.uvue'
+import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 import { useMioTheme } from '@/utils/mio/theme'
-import { resolveColors } from '@/utils/mio/components/color'
+import { resolveColors, solidLabelColors, tintTextOn } from '@/utils/mio/components/color'
 // @mio:standard
 import { resolveGlassOptions } from '@/utils/mio/components/glass'
 import type { GlassOptions } from '@/utils/mio/components/glass'
@@ -91,6 +94,14 @@ const themeStore = useMioTheme()
 // @mio:standard
 const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
 // @mio:end
+
+// 选项按下时即时反馈，交互玻璃由原生处理。
+const { pressed, start: startPress, move: movePress, end: endPress, cancelTouch } =
+	usePressFeedback({ blocked: () => !props.checkable
+		// @mio:standard
+		|| resolvedGlass.value.interactive
+		// @mio:end
+	})
 
 const isSolid = computed(() => props.variant === 'solid'
 	// @mio:standard
@@ -157,6 +168,9 @@ defineSlots<{
 	icon(props: { iconSize: number }): any
 }>()
 
+const solid = computed(() => isSolid.value && colors.value != null
+	? solidLabelColors(tagPalette.value ? props.color : 'primary', colors.value, themeStore.isDark) : null)
+
 const surfaceStyle = computed(() => {
 	// @mio:standard
 	if (resolvedGlass.value.enabled) return ''
@@ -168,8 +182,8 @@ const surfaceStyle = computed(() => {
 	if (palette.backgroundImage != null) {
 		return 'background-image:' + palette.backgroundImage
 	}
-	if (props.variant === 'solid') {
-		return 'background-color:' + (palette.base ?? '')
+	if (solid.value) {
+		return 'background-color:' + solid.value.background
 	}
 	const background = 'background-color:' + (palette.tintBg ?? '')
 	return props.variant === 'outlined' ? background + ';border-color:' + (palette.tintBorder ?? '') : background
@@ -180,8 +194,7 @@ const textStyle = computed(() => {
 	if (palette === null) {
 		return ''
 	}
-	const color = isSolid.value ? palette.solidText : palette.press
-	return 'color:' + (color ?? palette.text)
+	return 'color:' + (solid.value?.text ?? tintTextOn(palette))
 })
 
 const iconStyle = computed(() => {
@@ -211,6 +224,10 @@ function onBodyClick(event: UniPointerEvent) {
 	padding-bottom: calc(var(--mio-gap-xs) - 1px);
 	padding-left: calc(var(--mio-gap-sm) - 1px);
 	padding-right: calc(var(--mio-gap-sm) - 1px);
+}
+
+.mio-tag-pressed {
+	opacity: var(--mio-active-opacity);
 }
 
 .mio-tag-body-closable {

@@ -32,7 +32,8 @@
 		</view>
 		<view ref="railElement" class="mio-switch-rail" :style="{ left: inset, right: railRight, top: inset, bottom: inset }">
 			<view class="mio-switch-thumb" :style="thumbStyle">
-				<view class="mio-switch-fill mio-switch-thumb-fill" :style="{ backgroundColor: thumbColors?.base ?? lightPalette.emphasisBg }" />
+				<view class="mio-switch-fill mio-switch-thumb-fill" :class="props.disabled ? 'mio-switch-thumb-disabled' : ''"
+					:style="{ backgroundColor: thumbColors?.base ?? lightPalette.emphasisBg }" />
 				<view v-if="busy" class="mio-switch-fill mio-switch-spinner">
 					<slot name="loading"><mio-loading :size="iconSize" :color="thumbColors?.solidText ?? lightPalette.emphasisColor" /></slot>
 				</view>
@@ -51,11 +52,12 @@ import { isIOSAtLeast } from '@/utils/mio/components/platform'
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMioTheme } from '@/utils/mio/theme'
 import { darkPalette, lightPalette, resolveColors } from '@/utils/mio/components/color'
-import { MIO_GAP_XS } from '@/utils/mio/tokens'
+import { MIO_GAP_XS, MIO_HIT_SIZE } from '@/utils/mio/tokens'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { observeElementSize, readRectDimension } from '@/utils/mio/components/measure'
 import { TRACK_PULL_LIMIT } from './core/switch-motion'
 import { useSwitchInteraction } from './core/interaction'
+import { SWITCH_HEIGHT, SWITCH_INSET, SWITCH_THUMB_HEIGHT, SWITCH_CAPSULE_WIDTH, SWITCH_CAPSULE_TRAVEL } from './tokens'
 import type { SwitchProps, SwitchValue } from './types'
 
 defineOptions({ externalClasses: ['root-class'] })
@@ -90,14 +92,14 @@ const native = computed(() => false)
 // @mio:end
 // @mio:lite const native = computed(() => false)
 // 以默认轨道高度为基准，按比例计算把手尺寸和位移。
-const height = computed(() => props.size === 'small' ? 24 : props.size === 'large' ? 32 : 28)
-const scale = computed(() => height.value / 28)
+const height = computed(() => SWITCH_HEIGHT[props.size] ?? SWITCH_HEIGHT.default)
+const scale = computed(() => height.value / SWITCH_HEIGHT.default)
 // 向上下扩展点击区域，视觉高度保持紧凑。
-const hitInset = computed(() => (height.value - 44) / 2 + 'px')
-const thumbHeight = computed(() => 24 * scale.value)
-const thumbWidth = computed(() => props.thumbShape === 'circle' ? thumbHeight.value : 37 * scale.value)
-const minTravel = computed(() => props.thumbShape === 'circle' ? thumbHeight.value : 22 * scale.value)
-const edgeInset = computed(() => 2 * scale.value)
+const hitInset = computed(() => (height.value - MIO_HIT_SIZE) / 2 + 'px')
+const thumbHeight = computed(() => SWITCH_THUMB_HEIGHT * scale.value)
+const thumbWidth = computed(() => props.thumbShape === 'circle' ? thumbHeight.value : SWITCH_CAPSULE_WIDTH * scale.value)
+const minTravel = computed(() => props.thumbShape === 'circle' ? thumbHeight.value : SWITCH_CAPSULE_TRAVEL * scale.value)
+const edgeInset = computed(() => SWITCH_INSET * scale.value)
 const inset = computed(() => edgeInset.value + 'px')
 const railRight = computed(() => (thumbWidth.value + edgeInset.value) + 'px')
 const iconSize = computed(() => 14 * scale.value)
@@ -171,8 +173,8 @@ const sides = computed(() => [false, true].map(checked => {
 		marginTop: checked ? -height.value + 'px' : '0px'
 	}
 	return { key: checked ? 'on' : 'off', checked, color, layout,
-		background: colors?.base ?? (props.disabled ? palette.value.disabledShallowBg
-			: checked ? palette.value.secondaryActiveBg : palette.value.inactiveBg),
+		background: colors?.base ?? (checked ? palette.value.secondaryActiveBg
+			: props.disabled ? palette.value.disabledShallowBg : palette.value.inactiveBg),
 		image: colors?.backgroundImage, icon: checked ? props.checkedIcon : props.uncheckedIcon,
 		text: checked ? props.checkedText : props.uncheckedText }
 }))
@@ -210,5 +212,6 @@ const trackStyle = computed(() => {
 .mio-switch-thumb { position: absolute; top: 0; overflow: visible; }
 .mio-switch-fill { position: absolute; top: 0; bottom: 0; left: 0; right: 0; border-radius: var(--mio-radius-full); }
 .mio-switch-thumb-fill { pointer-events: none; }
+.mio-switch-thumb-disabled { border: 1px solid var(--mio-disabled-border-color); }
 .mio-switch-spinner { align-items: center; justify-content: center; pointer-events: none; }
 </style>

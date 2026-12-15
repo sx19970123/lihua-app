@@ -10,7 +10,8 @@
 			<view v-else-if="fillStyle !== ''" class="mio-button-background" :class="round ? 'mio-button-round' : ''"
 				:style="fillStyle" />
 			<view v-if="feedbackStyle !== ''" class="mio-button-background mio-button-feedback"
-				:class="[round ? 'mio-button-round' : '', surfacePressed ? 'mio-button-feedback-pressed' : '']"
+				:class="[round ? 'mio-button-round' : '', surfacePressed ? 'mio-button-feedback-pressed' : '',
+					rule.border !== 'none' ? 'mio-button-feedback-inset' : '']"
 				:style="feedbackStyle" />
 			<!-- @mio:standard -->
 			<!-- #ifdef APP-ANDROID -->
@@ -192,16 +193,25 @@
 		line-height: var(--mio-leading-lg);
 	}
 	.mio-button-icon-only { padding-left: var(--mio-gap-md); padding-right: var(--mio-gap-md); }
-	.mio-button-icon-small { padding-left: 7px; padding-right: 7px; }
-	.mio-button-icon-large { padding-left: 15px; padding-right: 15px; }
+	.mio-button-icon-small { padding-left: calc(var(--mio-gap-sm) - 1px); padding-right: calc(var(--mio-gap-sm) - 1px); }
+	.mio-button-icon-large { padding-left: calc(var(--mio-gap-lg) - 1px); padding-right: calc(var(--mio-gap-lg) - 1px); }
 	.mio-button-background {
 		position: absolute;
+		/* 填色铺到 1px 透明占位边框的外缘，与相邻输入框共用可见轮廓。 */
+		top: -1px;
+		right: -1px;
+		bottom: -1px;
+		left: -1px;
+		border-radius: var(--mio-radius-md);
+		pointer-events: none;
+	}
+
+	.mio-button-feedback-inset {
 		top: 0;
 		right: 0;
 		bottom: 0;
 		left: 0;
-		border-radius: var(--mio-radius-md);
-		pointer-events: none;
+		border-radius: calc(var(--mio-radius-md) - 1px);
 	}
 
 	.mio-button-content {
@@ -264,10 +274,10 @@
 	/* 内容层允许触摸穿透，原生按钮覆盖整块触区。 */
 	.mio-button-native {
 		position: absolute;
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
+		top: -1px;
+		left: -1px;
+		width: calc(100% + 2px);
+		height: calc(100% + 2px);
 		z-index: 0;
 		margin: 0;
 		padding: 0;

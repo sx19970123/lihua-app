@@ -89,8 +89,6 @@ provide<CheckboxGroupContext>(CHECKBOX_GROUP_KEY, {
 <style>
 .mio-checkbox-group {
 	flex-direction: column;
-	/* 组首边距（与组尾对称） */
-	padding-top: var(--mio-gap-sm);
 }
 
 .mio-checkbox-group-horizontal {

@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { MIO_GAP_XL } from '@/utils/mio/tokens'
 import type { CropOption } from './core/crop-options'
 import { cover, fitFrame, midpoint, orientedSize, sameEdit } from './core/geometry'
 import type { CropEdit, CropRect, Grip, Size } from './core/geometry'
@@ -16,7 +17,7 @@ export function createCropContext() {
 	/** 裁剪框左右各留的空白：连同拖动点的触摸区，一起让开屏幕边缘的系统返回手势。 */
 	const insetX = 40
 	/** 裁剪框上下各留的空白，给拖动点留出触摸区。 */
-	const insetY = 20
+	const insetY = MIO_GAP_XL
 
 	/** 裁剪框可占据的范围，四周留出拖动点的触摸空间；小舞台按四分之一收缩留白。 */
 	const area = computed<CropRect>(() => {

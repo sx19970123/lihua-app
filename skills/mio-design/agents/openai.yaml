@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mio 设计语言"
+  short_description: "设计与评审 Mio 组件和组合页面，检查轮廓、表单反馈、长内容、空状态和动效"
+  default_prompt: "使用 $mio-design 评审 Mio 组件的默认组合、交互和异常状态，保留既有字号与行高。"

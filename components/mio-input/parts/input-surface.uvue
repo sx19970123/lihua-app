@@ -33,7 +33,7 @@
 	.mio-input-surface {
 		width: 100%;
 		overflow: visible;
-		border-radius: var(--mio-radius);
+		border-radius: var(--mio-radius-md);
 	}
 
 	.mio-input-surface-round {

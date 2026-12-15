@@ -78,5 +78,5 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
-.mio-slider-native-host { height: 44px; overflow: visible; flex-shrink: 0; }
+.mio-slider-native-host { height: var(--mio-hit-size); overflow: visible; flex-shrink: 0; }
 </style>

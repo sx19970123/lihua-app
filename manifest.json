@@ -12,6 +12,9 @@
 	},
 	/* 快应用特有相关 */
 	"quickapp": {},
+	"web": {
+		"darkmode": true
+	},
 	/* 小程序特有相关 */
 	"mp-weixin": {
 		"appid": "wxa7cac788181a9fca",

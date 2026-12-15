@@ -1,6 +1,7 @@
 // 形态契约：每种形态只回答「长什么样、能拖到哪」；核心件不认识具体形态，一律经 ctx.form 问当前形态
 import type { SheetProps } from '../sheet-context'
 import type { SheetWindow } from '../core/sheet-window'
+import { MIO_GAP_3XL } from '@/utils/mio/tokens'
 
 // 默认高度时面板顶与内容区顶的留白（px）：各形态统一的顶部呼吸空间
 export const TOP_GAP = 40
@@ -18,7 +19,7 @@ export const positiveRadius = (radius : number | undefined, fallback : number = 
 
 // 居中形态四周留白的阈值（px，取 iPad 日历分享面板压缩时的上下留白）：两侧留白收到它仍放不下宽度才退回手机形态；
 // 下留白收到它就压矮卡片
-export const CENTER_GAP = 32
+export const CENTER_GAP = MIO_GAP_3XL
 
 // 居中形态的迟滞量（px）：从手机形态切回居中时每边要多留这么多（已在居中则留白不小于阈值就保持），
 // 拖窗口停在临界点时不会来回切

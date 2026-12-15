@@ -37,11 +37,11 @@ import TagSurface from '@/shared/mio/tag-surface.uvue'
 import { resolveGlassOptions, type GlassOptions } from '@/utils/mio/components/glass'
 import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 // @mio:end
-import { darkPalette, lightPalette, mix, resolveColors } from '@/utils/mio/components/color'
+import { darkPalette, lightPalette, mix, readableColorOn, resolveColors } from '@/utils/mio/components/color'
 import { observeElementSize, readRectDimension } from '@/utils/mio/components/measure'
 import { useMioTheme } from '@/utils/mio/theme'
 import { enabledTabs, type TabOption, type TabsVariant } from './types'
-import { createTabsMarker } from './core/tabs-marker'
+import { createTabsMarker, DEFAULT_INDICATOR_WIDTH, DEFAULT_INDICATOR_HEIGHT } from './core/tabs-marker'
 import { createTabsEdge } from './core/tabs-edge'
 
 // 平台分叉第 3 级，标题与定位共用，边缘渐隐按端适配。
@@ -74,7 +74,10 @@ const props = withDefaults(defineProps<{
 	/** 横条宽度及厚度，单位 px。 */
 	indicatorWidth?: number
 	indicatorHeight?: number
-}>(), { progress:null, edgeFade:true, variant:'line', activeColor:'primary', disabled:false, indicatorWidth:20, indicatorHeight:3 })
+}>(), {
+	progress:null, edgeFade:true, variant:'line', activeColor:'primary', disabled:false,
+	indicatorWidth:DEFAULT_INDICATOR_WIDTH, indicatorHeight:DEFAULT_INDICATOR_HEIGHT
+})
 const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 // 点选新项时同步模型并通知调用方。
 const emit = defineEmits<{ 'update:modelValue':[value:string], change:[value:string] }>()
@@ -83,6 +86,8 @@ const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
 const colors = computed(() => resolveColors(props.activeColor, theme.isDark))
 const accent = computed(() => colors.value?.base ?? palette.value.primary)
 const tint = computed(() => colors.value?.tintBg ?? palette.value.secondaryBg)
+const activeText = computed(() => readableColorOn(accent.value, props.variant === 'pill'
+	? tint.value : theme.isDark ? palette.value.emphasisBg : palette.value.pageBg))
 // @mio:standard
 const glassStyle = computed(() => resolveGlassOptions(props.glass))
 // @mio:end
@@ -103,7 +108,7 @@ const position = computed(() => {
 const labels = computed(() => props.options.map(item => {
 	const index = pageIndices.value.get(item.value) ?? -1
 	const weight = props.disabled || index < 0 || position.value < 0 ? 0 : Math.max(0, 1 - Math.abs(index - position.value))
-	const color = weight === 0 ? palette.value.secondaryColor : mix(palette.value.secondaryColor, accent.value, weight * 100)
+	const color = weight === 0 ? palette.value.secondaryColor : mix(palette.value.secondaryColor, activeText.value, weight * 100)
 	return { weight, color }
 }))
 const { cells, frame, markerStyle, stopMarker } = createTabsMarker(props, pages, position, followsProgress)

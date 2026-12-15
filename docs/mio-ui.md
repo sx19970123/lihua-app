@@ -17,9 +17,25 @@
 
 例如，本仓库从 `@/components/mio-sheet/types` 导入 `MioSheetExpose`，从 `@/utils/mio/theme` 导入 `useMioTheme`。全局样式引用 `@/styles/mio/tokens.scss` 和 `@/styles/mio/typography.scss`。构建后，外部工程使用下节的模块路径。
 
+### 组合与视觉迁移
+
+[通知设置示例](../pages/index/index.uvue) 演示了同级分组、表单内的局部操作和页面主操作。设计与验收方法见 [Mio 设计语言](../skills/mio-design/SKILL.md)。
+
+- 默认输入框圆角由 20px 调整为 8px，与 20px 卡片和 12px 内距配合。独立胶囊表单仍用 `shape="round"`。需要保留原有 20px 外观时，可给普通输入框传 `root-style="border-radius:20px"`。
+- 列表的常规单行文字、默认开关和小标签共用 52px 行高，长标题可自然撑高。单选和复选组的常规纵向选项改为 44px 独立触区，小号和横向项为 32px。检查曾为抵消组内空隙添加的外距及限高。
+- `--mio-primary` 和 `--mio-danger` 保留图形用色。普通文字使用对应的 `-text`，白字实底使用 `-solid`。输入提示用 `--mio-placeholder-color`。升级时请一起更新主题样式。
+
 ### 公共 token 与阴影
 
-公共 token 只描述通用的视觉属性、尺度和状态。组件和业务在各自目录选择、组合这些值。组件特有的尺寸公式、透明度、渐变和绘制方式也留在各自目录。
+判断一个值放在哪里，先看它应该跟谁一起变。
+
+| 适用范围 | 维护位置 | 例子 |
+| --- | --- | --- |
+| 跨组件、用途一致 | [公共样式](../styles/mio/tokens.scss) 和 [脚本尺度](../utils/mio/tokens.ts) | 常规和紧凑触区用 `--mio-hit-size`（44px）和 `--mio-hit-size-compact`（32px）。列表图标及分隔线缩进共用 24px 图标尺寸。 |
+| 组件内部需要联动 | 组件目录下的 `tokens.scss`、`tokens.ts` 或现有布局模块 | 单选内点按外圈直径推导。验证码单格的 44px 独立于公共触区。 |
+| 单处绘制或光学校正 | 保留在使用处，必要时注明依据 | 分隔线的 1px、图标的视觉偏移。 |
+
+修改公共尺度后运行 `npm run mio:test` 核对样式和脚本。树和侧滑动画的关键帧需要编译期数值，列表行高统一从 [metrics.scss](../styles/mio/metrics.scss) 取值。脚本按文字行高与上下内距计算。
 
 在样式里直接使用 `box-shadow: var(--mio-shadow-sm)`。四档阴影由 [color.ts](../utils/mio/components/color.ts) 统一生成，跟随深浅主题切换。脚本需要具体值时，从 `lightPalette` 或 `darkPalette` 读取对应字段。
 

@@ -2,6 +2,7 @@
 	<view class="mio-radio" :class="[props.rootClass, {
 		'mio-radio-pressed': pressed && !interactionBlocked,
 		'mio-radio-grouped': group != null,
+		'mio-radio-compact': group != null && (horizontal || size === 'small'),
 		'mio-radio-horizontal': horizontal
 	}]" :style="resolvedRootStyle" @click.stop="select" @touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch">
 		<slot name="icon" :checked="selected" :disabled="isDisabled" :readonly="isReadonly" :size="size">
@@ -97,45 +98,50 @@ function select() {
 </script>
 
 <style lang="scss">
+@import './tokens.scss';
+
 .mio-radio {
 	flex-direction: row;
 	align-items: center;
-	padding: 6px;
-	margin: -6px;
+	padding: $radio-hit-outset;
+	margin: -$radio-hit-outset;
 }
 
 .mio-radio-pressed {
 	opacity: var(--mio-active-opacity);
 }
 
+/* 组内每项独占一行触区，换行时不向相邻项扩展。 */
 .mio-radio-grouped {
-	margin-bottom: 2px;
+	padding: 0;
+	margin: 0;
+	min-height: var(--mio-hit-size);
+}
+
+.mio-radio-compact {
+	min-height: var(--mio-hit-size-compact);
 }
 
 .mio-radio-horizontal {
+	padding: 0 $radio-hit-outset;
+	margin-left: -$radio-hit-outset;
 	margin-right: var(--mio-gap-sm);
 }
 
 .mio-radio-ring {
-	width: 20px;
-	height: 20px;
+	@include radio-circle($radio-ring);
 	flex-shrink: 0;
 	border: 1px solid var(--mio-fourth-color);
-	border-radius: 10px;
 	justify-content: center;
 	align-items: center;
 }
 
 .mio-radio-ring-sm {
-	width: 16px;
-	height: 16px;
-	border-radius: 8px;
+	@include radio-circle($radio-ring-sm);
 }
 
 .mio-radio-ring-lg {
-	width: 24px;
-	height: 24px;
-	border-radius: 12px;
+	@include radio-circle($radio-ring-lg);
 }
 
 .mio-radio-ring-selected {
@@ -147,22 +153,16 @@ function select() {
 }
 
 .mio-radio-dot {
-	width: 10px;
-	height: 10px;
-	border-radius: 5px;
+	@include radio-circle($radio-ring * 0.5);
 	background-color: var(--mio-primary);
 }
 
 .mio-radio-dot-sm {
-	width: 8px;
-	height: 8px;
-	border-radius: 4px;
+	@include radio-circle($radio-ring-sm * 0.5);
 }
 
 .mio-radio-dot-lg {
-	width: 12px;
-	height: 12px;
-	border-radius: 6px;
+	@include radio-circle($radio-ring-lg * 0.5);
 }
 
 .mio-radio-dot-disabled {

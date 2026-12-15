@@ -8,10 +8,10 @@
 		<scroll-view class="mio-tree-scroll" :style="{height: scrollHeight + 'px'}">
 			<!-- 节点全量常驻：过滤/收起只切 class，元素不销毁；缩进按层级内联 -->
 			<view v-for="state in allStates" :key="state.key" :class="state.nodeCls"
-				:style="{paddingLeft: (state.level * 20) + 'px'}">
+				:style="{paddingLeft: (state.level * MIO_GAP_XL) + 'px'}">
 				<view :class="[state.hitCls, activePressKey === state.key ? pressClass : '']"
 					:hover-class="hoverClass"
-					:hover-stay-time="100" @click="onSelect(state.item)"
+					:hover-stay-time="MIO_HOVER_STAY_MS" @click="onSelect(state.item)"
 					@touchstart="onRowTouchStart($event, state.key)" @touchmove="movePress"
 					@touchend="endPress" @touchcancel="cancelTouchPress">
 					<!-- #ifdef APP-ANDROID -->
@@ -42,7 +42,7 @@
 	import type { StyleValue } from 'vue'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
-	import { MIO_ROW_RIPPLE_COLOR, MIO_ROW_RIPPLE_COLOR_DARK, MIO_RADIUS_MD } from '@/utils/mio/tokens'
+	import { MIO_ROW_RIPPLE_COLOR, MIO_ROW_RIPPLE_COLOR_DARK, MIO_RADIUS_MD, MIO_GAP_XL, MIO_HOVER_STAY_MS } from '@/utils/mio/tokens'
 	// 通用树形组件：面板+可选筛选框+层级缩进+展开收起+单选（行尾对勾）+宽松过滤。
 	// 渲染=全量常驻+可见性切换（不销毁元素）；整块点击=选中，箭头点击=展开收起
 	// 文件分工：tree-context 共享状态；tree-model 数据拍平与展开选中；tree-filter 关键字与可见集；tree-bake 状态烘焙与容器高度。
@@ -159,7 +159,10 @@
 <style lang="scss">
 	/* 按压类（press.scss） */
 	@import '@/styles/mio/press.scss';
+	@import '@/styles/mio/metrics.scss';
 	@import '@/styles/mio/drawable-ripple.scss';
+
+	$tree-row-duration: 180ms; // 与 core/tree-bake.ts 的 ROW_ANIM_MS 同步
 
 	/* 面板壳：底色/圆角走 token；上下内距 8px（scroll-view 的 css padding 在 x 端不生效） */
 	.mio-tree-panel {
@@ -190,7 +193,7 @@
 		overflow: visible;
 		/* max-height 过渡：App 端不生效（走下方 keyframes），仅 Web/微信端用于被打断时的平滑收尾 */
 		transition-property: max-height;
-		transition-duration: 180ms;
+		transition-duration: $tree-row-duration;
 		transition-timing-function: ease;
 	}
 
@@ -209,7 +212,7 @@
 		/* 内容贴底：行高变化时内容随底边滑动 */
 		justify-content: flex-end;
 		animation-name: mio-tree-shrink;
-		animation-duration: 180ms;
+		animation-duration: $tree-row-duration;
 		/* 快起缓收，与展开同曲线；容器的补间曲线须不快于它 */
 		animation-timing-function: ease-out;
 		animation-fill-mode: forwards;
@@ -219,8 +222,7 @@
 	   透明度只占前 15%（约 27ms）先淡完：行在位移最大的头两帧已经看不见；高度仍是整段 180ms */
 	@keyframes mio-tree-shrink {
 		from {
-			/* 字面量须与 --mio-row-height 同值（keyframes 不支持 var） */
-			max-height: 52px;
+			max-height: $mio-row-height;
 			opacity: 1;
 		}
 
@@ -242,7 +244,7 @@
 		/* 内容贴底，同收起动画类 */
 		justify-content: flex-end;
 		animation-name: mio-tree-grow;
-		animation-duration: 180ms;
+		animation-duration: $tree-row-duration;
 		animation-timing-function: ease-out;
 		animation-fill-mode: forwards;
 	}
@@ -253,8 +255,7 @@
 			opacity: 0;
 		}
 		to {
-			/* 字面量须与 --mio-row-height 同值（keyframes 不支持 var） */
-			max-height: 52px;
+			max-height: $mio-row-height;
 			opacity: 1;
 		}
 	}
@@ -263,7 +264,7 @@
 	.mio-tree-hit {
 		flex-direction: row;
 		align-items: center;
-		height: 53px;
+		height: $mio-row-height + 1px;
 		margin-top: -1px;
 		margin-left: var(--mio-gap-sm);
 		margin-right: var(--mio-gap-sm);
@@ -282,22 +283,22 @@
 	/* 行底分隔线从箭头槽右端开始。 */
 	.mio-tree-line {
 		position: absolute;
-		left: 40px;
-		right: 8px;
+		left: calc(var(--mio-hit-size-compact) + var(--mio-gap-sm));
+		right: var(--mio-gap-sm);
 		bottom: 0;
 		height: 1px;
 	}
 
 	/* 箭头触区：宽 32×满行高（视觉图标 16 居中）；标题起点与分隔线 left 随之联动 */
 	.mio-tree-arrow {
-		width: 32px;
+		width: var(--mio-hit-size-compact);
 		height: var(--mio-row-height);
 		justify-content: center;
 		align-items: center;
 	}
 
 	.mio-tree-arrow-icon {
-		font-size: 16px;
+		font-size: var(--mio-icon-sm);
 		color: var(--mio-tertiary-color);
 		transition-property: transform;
 		transition-duration: 0.2s;
@@ -326,12 +327,12 @@
 	.mio-tree-title-hit {
 		font-size: var(--mio-text-lg);
 		line-height: var(--mio-leading-lg);
-		color: var(--mio-primary);
+		color: var(--mio-primary-text);
 	}
 
 	/* 选中态=行尾对勾（标题不高亮） */
 	.mio-tree-check {
-		font-size: 16px;
+		font-size: var(--mio-icon-sm);
 		color: var(--mio-primary);
 		margin-left: var(--mio-gap-sm);
 	}

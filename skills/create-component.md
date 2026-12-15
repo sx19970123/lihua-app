@@ -5,6 +5,8 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 
 # 新建/修改公共组件（uni-app x 手搓组件规范）
 
+涉及视觉与布局时，先读 [Mio 设计语言](mio-design/SKILL.md)。保留现有字号和行高，优先调整留白、配色和轮廓，并在[组合示例](../pages/index/index.uvue)中检查相邻控件。
+
 优先采用 uni-app x 内置组件和官方扩展。需要手搓时，以 sard-uniapp 为视觉和交互参考（源码参考
 `npm pack sard-uniapp` 解包后的 `components/<名>/`），按 x 端平台能力实现。
 
@@ -137,7 +139,7 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
   **紧凑档 32**（App Store「获取」胶囊 20+6×2；input small=17+6.5×2+边框2）；
   **控件档 44**（App Store 搜索框 44.0pt=HIG 默认控件 44×44；按钮/卡片头 22+11×2、带边框
   input/选择行 20+11×2+边框2，内距走 --mio-control-pad-y）。
-  **列表行 52**（设置页实测 52.3pt=22+15×2；list-item/tree 节点/swipe 收起首档；
+  **列表行 52**（list-item 内容区最小 28 + 12×2，能放下默认开关，长标题可换行。tree 节点和 swipe 收起首档按 22+15×2；
   input large 同高 22+14×2+边框2）。**普通分段器以 iOS 系统分段器为默认尺寸参考**：
   横向 small/default/large 的段位高 28/32/36，字号 11/13/15，滑块距轨道外缘 2px。
   单行标签使用对应字号的全局行高，由段位垂直居中。
@@ -155,23 +157,19 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
   非典型尺寸（如 checkbox 方块）按「样式取值顺序」留在组件目录内。list-item 不设 size 档
   （行高单一；带描述的行到时由内容撑高）。
 - HIG 明文仅字号阶梯/控件 44×44pt/带边框控件间距 12pt；行高等无官方数值，按本公式自定。
-- **JS 侧镜像**：`utils/mio/tokens.ts`（MIO_* 常量，与 tokens.scss 同名同值成对）——
-  供 @keyframes 与 TS 布局算式消费（CSS 变量进不了这两处）；改尺度值两处成对改。
-- **交编译前一致性自查（AI 必跑，内联临时脚本执行勿留检查文件；凡改 tokens/尺度/行高/
-  样式大改后）**，全绿才交用户：① tokens.scss ↔ tokens.ts 同名同值
-  （--mio-row-pad-y↔MIO_ROW_PAD_Y、--mio-leading-lg/sm↔MIO_LEADING_LG/SM、
-  --mio-row-height↔MIO_ROW_HEIGHT——显式定高消费=tree node max-height/hit-first/arrow，
-  @keyframes 用不了 var 仍为字面量）+派生式
-  （MIO_ROW_HEIGHT=leading-lg+row-pad-y×2、tree-bake.ts 的 EMPTY_HEIGHT=leading-sm+gap-sm×2）。
-  ② 行高字面量同步=派生行高，共三处 keyframes（CSS 变量进不了 keyframes，字面量永远
-  存在）：tree 收起 `mio-tree-shrink` 的 from、tree 展开 `mio-tree-grow` 的 to、
-  swipe `mio-swipe-remove` 首帧；非动画处（tree node max-height/hit-first/arrow）须挂
-  `--mio-row-height` 不得回退成字面量，唯一例外=tree `.mio-tree-hit` 的 `height` 为派生
-  字面量「行高+1」（上探 1px 并入自身高度，行距恒=行高），一并核对（内联脚本解析前先剥
-  块注释——keyframes 块内声明前常带注释，不剥会误报缺失）；
-  ③ 注释提前闭合（`*/` 后同一行有内容）全仓零；④ 样式块括号配平（剥注释后
-  `{}`/`()`/`[]` 计数相等）零差；⑤ 老 token（--lh-text-/--lh-leading-/--lh-button-height）
-  消费零。历史上两次跑偏（行 46 应 52、控件 46 应 44）均属此范围，机器查代替靠记忆。
+- **公共尺度与脚本镜像**。样式取 `styles/mio/tokens.scss`，原生属性与布局算式取
+  `utils/mio/tokens.ts` 的同名同值常量。44px/32px 常规和紧凑触区分别取
+  `--mio-hit-size` 和 `--mio-hit-size-compact`，同值的组件专属尺寸仍留在组件目录。
+  24px 的大图标取 `--mio-icon-xl`，同值的间距取 `--mio-gap-2xl`。
+- **交编译前一致性自查**。改动公共尺度、行高或大范围样式后，执行 `npm run mio:test`
+  核对样式与脚本镜像。其余检查用临时脚本完成，不在项目里留临时文件。
+  1. `MIO_ROW_HEIGHT` 按 `MIO_LEADING_LG + MIO_ROW_PAD_Y * 2` 推导。
+     tree-bake.ts 的空态高度按 `MIO_LEADING_SM + MIO_GAP_SM * 2` 推导。
+  2. 关键帧不支持 var()，树的收起起点、展开终点和侧滑删除首帧共用
+     `styles/mio/metrics.scss` 的 `$mio-row-height`，核对编译值与脚本行高一致。
+     树的 node、hit-first、arrow 使用 `--mio-row-height`，其余 hit 的高度含上探的 1px。
+  3. 检查块注释提前结束、剥注释后样式括号配平、旧变量 `--lh-text-*`、`--lh-leading-*`
+     和 `--lh-button-height` 无残留。
 - 存量已统一（2026-11-24 统一轮）：全局正文 17px、list/tree 行 52、input 44（small 32/
   large 52）、checkbox 三档（方块 16/20/24、
   文字档 sm/base/lg，组件专用尺寸按局部规则维护；2026-11-26 落地待真机验）、按钮 44、
@@ -191,9 +189,9 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
 - **可自定义色组件只留一个 `color` prop**：组件内 `resolveColors(props.color ?? 'primary', themeStore.isDark)` 取槽位（底色=base、底上图标/文字=solidText）；**禁止第二套颜色 props**（hoverColor/borderColor/textColor 等）——派生是引擎的事，挑选是组件的事。首例 = captcha。
 - **中性灰组件（无主色身份）不设 color prop**：一律静态灰阶令牌。
 - `isDark` = **要哪套输出**而非输入标记：输入一律按亮色锚点解读；语义名在暗色下自动换暗锚点（MIO_XXX_DARK），hex/预设经暗管道整组混底适配（canvas = 自家 #242628，非 antd #141414，唯一刻意分叉）。
-- 禁用态不进动态色，走灰阶令牌（--mio-disabled-*）；`generate()` 十档原始数组仅限调试/测试页（首页颜色测试页），业务组件不得消费原始档位。
+- 禁用态不进动态色，走灰阶令牌（--mio-disabled-*）；`generate()` 十档原始数组仅限调试/测试页（我的 → 实验室 → 颜色测试），业务组件不得消费原始档位。
 - 未识别输入（含 'default'）返回 null。组件按自身的默认配色回退，使用主色的组件回退到当前主题主色，中性样式回退到静态灰阶。
-- 实色底上的前景优先取 `solidText`。黑白字和透明底文字使用 `color.ts` 的 `pickTextOn` 或 `pickTextOnTint`。需要保留色相并提高对比度时用 `readableColorOn`，传入实际底色。
+- 按钮和标签的实底与文字由 `solidLabelColors` 配对，淡底文字用 `tintTextOn`。其他实底图形可用 `solidText`。黑白字和透明底文字使用 `color.ts` 的 `pickTextOn` 或 `pickTextOnTint`。需要保留色相并提高对比度时用 `readableColorOn`，传入实际底色。
 
 ## 按压反馈与分隔线（styles/mio/press.scss 统一维护）
 
@@ -398,9 +396,7 @@ import 行，skills/docs 不改。
   28×28**——常规按 44 设计、紧凑件下限 28（旧口径 ≥32 作废）；**热区可大于视觉**
   （icon 居中留缓冲）。相邻按钮热区紧贴零死区（系统 toolbar 同款），视觉间距用盒内
   非对称偏移收窄。
-- **视觉件不足 28 时用「内距 + 同值负外距」扩触区**：根节点 `padding: N; margin: -N`，
-  热区四周各扩 N、占位不变（行高不撑到 32/44）；组内行距随之拆成「触区内距 + 下外距」
-  两个耦合值；伸出祖先盒子的部分接收不到触摸。先例=mio-checkbox（待真机验）。
+- 独立小控件可用内距和同值负外距扩大热区，注意祖先裁切。组内相邻项各自占用完整触区，避免负外距导致重叠。参考 mio-checkbox 和 mio-radio 的纵向常规项 44px、小号与横向项 32px。
 - 触感反馈：统一走 `utils/mio/haptic.ts`（`haptic(type, onText?)`，type=light/medium/heavy；
   try/catch 包住、接口缺失不抛出；安卓/iOS/鸿蒙与微信支持，Web 无此 API 已在工具内挡）。
   **排查「不震」用 demo 页触感自检，按显示分三种**：①「调用异常」=运行时里没有这个接口

@@ -2,7 +2,7 @@
 	<view class="mio-load-more" :class="props.rootClass" :style="resolvedRootStyle">
 		<slot v-if="status === 'loading'" name="loading">
 			<view class="mio-load-more-content">
-				<mio-loading :size="16" />
+				<mio-loading />
 				<text class="mio-t-sm mio-c-secondary mio-load-more-loading-text">{{ loadingText }}</text>
 			</view>
 		</slot>

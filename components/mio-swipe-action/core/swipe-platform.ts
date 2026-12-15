@@ -1,4 +1,5 @@
 // 侧滑平台适配器契约：mio-swipe-action.uvue 只认这张表，platform/ 各平台文件须实现全部成员
+import { MIO_TEXT_BASE } from '@/utils/mio/tokens'
 import type { Ref, ComputedRef } from 'vue'
 import type { SwipeAction } from '../types'
 
@@ -12,7 +13,7 @@ export const estimateWidth = (label : string) : number => {
 	for (let i = 0; i < label.length; i++) {
 		units += label.charCodeAt(i) > 255 ? 1 : 0.55
 	}
-	return Math.ceil(units * 15)
+	return Math.ceil(units * MIO_TEXT_BASE)
 }
 
 // 核心交给适配器的句柄：元素引用（app/鸿蒙/H5）+ 响应式 style 载体（MP）

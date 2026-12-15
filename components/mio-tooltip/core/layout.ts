@@ -13,7 +13,8 @@ export type TooltipLayout = {
 	arrowCenter: number | null
 }
 
-// 与 assets/arrow.ttf 的外露高度、底边半宽和内嵌深度保持一致。
+// 字形方框与 .mio-tooltip-tip 的行盒同大，其余尺寸按 assets/arrow.ttf 的轮廓标定。
+export const TOOLTIP_ARROW_BOX = 16
 const TOOLTIP_ARROW_HEIGHT = 6
 export const TOOLTIP_FLAT_HALF_WIDTH = 6
 const curvedHalfWidth = 7.25

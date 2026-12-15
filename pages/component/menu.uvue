@@ -56,6 +56,7 @@
 		{
 			title: '基础',
 			items: [
+				{ name: 'color.ts', label: '颜色测试', icon: 'grid', url: '/pages/laboratory/color', aliases: '主题 色板 色阶 深色模式' },
 				{ name: 'mio-button', label: '按钮', icon: 'check', url: '/pages/component/button' },
 				{ name: 'mio-icon', label: '图标', icon: 'search', url: '/pages/component/icon' },
 				{ name: 'mio-text', label: '文本', icon: 'list', url: '/pages/component/text', aliases: '文字 跑马灯' },
@@ -68,6 +69,7 @@
 		{
 			title: '表单',
 			items: [
+				{ name: 'Composition', label: '通知设置 · 组件组合', icon: 'bell', url: '/pages/index/index', aliases: '设计语言 同心圆角 表单 列表' },
 				{ name: 'mio-input', label: '输入框', icon: 'edit', url: '/pages/component/input' },
 				{ name: 'mio-code-input', label: '验证码输入 / PIN', icon: 'lock', url: '/pages/component/code-input', aliases: '密码输入 短信' },
 				{ name: 'mio-radio', label: '单选与单选组', icon: 'circle', url: '/pages/component/radio', aliases: 'mio-radio-group 单选框' },
@@ -175,6 +177,10 @@
 	})
 
 	const goDemo = (url: string) => {
+		if (url === '/pages/index/index') {
+			uni.switchTab({ url })
+			return
+		}
 		uni.navigateTo({ url })
 	}
 </script>

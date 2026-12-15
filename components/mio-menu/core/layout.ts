@@ -1,4 +1,4 @@
-import { MIO_GAP_MD, MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
+import { MIO_GAP_MD, MIO_HIT_SIZE, MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
 import type { ElementBox } from '@/utils/mio/components/measure'
 import type { MioMenuEntry, MioMenuOption, MioMenuOptions, MioMenuShortcut } from '../types'
 
@@ -8,7 +8,6 @@ export type MenuLayout = { rows: MenuRow[], cells: MenuCell[], height: number, s
 
 // 图文快捷项为两行内容留出空间，纯图标保持普通列表行高度。
 const CAPTION_SIZE = MIO_ROW_HEIGHT + MIO_GAP_MD
-const ICON_WIDTH = 44
 
 /** 按钮和分支共用是否可展开的判断。忽略空组，加载行和禁用项仍然需要展示。 */
 export function hasMenuEntries(options?: MioMenuOptions) {
@@ -29,7 +28,7 @@ function vertical(item: MioMenuEntry): MioMenuOption {
 /** 非空横排组先按可用宽度确定行数，再均分每行列数，测高和渲染沿用同一规则。 */
 function shortcutGrid(items: MioMenuShortcut[], width: number) {
 	const caption = items.some(item => !!item.label)
-	const capacity = width > 0 ? Math.max(1, Math.floor(width / (caption ? CAPTION_SIZE : ICON_WIDTH))) : items.length
+	const capacity = width > 0 ? Math.max(1, Math.floor(width / (caption ? CAPTION_SIZE : MIO_HIT_SIZE))) : items.length
 	const rows = Math.ceil(items.length / capacity)
 	return { rows, columns: Math.ceil(items.length / rows), rowHeight: caption ? CAPTION_SIZE : MIO_ROW_HEIGHT }
 }

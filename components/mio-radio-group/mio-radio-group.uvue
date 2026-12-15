@@ -80,7 +80,6 @@ provide<RadioGroupContext>(RADIO_GROUP_KEY, {
 <style lang="scss">
 .mio-radio-group {
 	flex-direction: column;
-	padding-top: var(--mio-gap-sm);
 }
 
 .mio-radio-group-horizontal {

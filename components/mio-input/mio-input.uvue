@@ -15,7 +15,8 @@
 					'mio-input-control-lg': size === 'large'
 				}" :value="modelValue"
 					:password="password && !showPassword" :placeholder="placeholder" :disabled="disabled || readonly"
-					:maxlength="maxlength ?? -1" placeholder-class="mio-input-placeholder" @input="onInput"
+					:maxlength="maxlength ?? -1" @input="onInput"
+					:placeholder-class="disabled ? 'mio-input-placeholder-disabled' : 'mio-input-placeholder'"
 					@focus="onFocus" @blur="onBlur" />
 				<view v-if="clearable && !disabled && !readonly && modelValue" class="mio-input-tool" @click="onClear">
 					<mio-icon class="mio-input-tool-clear" name="close" />
@@ -80,7 +81,7 @@ const props = defineProps<{
 	placeholder?: string
 	// value 非空即显示清除钮
 	clearable?: boolean
-	// 形状：default 圆角卡片 / round 胶囊
+	// 形状：default 与按钮同圆角 / round 胶囊
 	shape?: 'default' | 'round'
 	// 尺寸
 	size?: 'small' | 'default' | 'large'
@@ -185,7 +186,9 @@ function togglePassword() {
 }
 </script>
 
-<style>
+<style lang="scss">
+@import './tokens.scss';
+
 /* 壳：纵向堆叠容器（卡片 + 强度条挂载点） */
 .mio-input {
 	flex-direction: column;
@@ -202,7 +205,7 @@ function togglePassword() {
 	background-color: var(--mio-emphasis-bg);
 	padding: var(--mio-control-pad-y) var(--mio-gap-md);
 	border: 1px solid var(--mio-border-color);
-	border-radius: var(--mio-radius);
+	border-radius: var(--mio-radius-md);
 }
 
 /* @mio:standard */
@@ -249,7 +252,11 @@ function togglePassword() {
 
 /* placeholder 色 */
 .mio-input-placeholder {
-	color: var(--mio-fourth-color);
+	color: var(--mio-placeholder-color);
+}
+
+.mio-input-placeholder-disabled {
+	color: var(--mio-disabled-color);
 }
 
 /* size 三档：行盒与字号随之变化 */
@@ -275,20 +282,20 @@ function togglePassword() {
 }
 
 .mio-input-tool {
-	padding: 5px;
-	margin-top: -5px;
-	margin-bottom: -5px;
+	padding: $input-tool-padding;
+	margin-top: -$input-tool-padding;
+	margin-bottom: -$input-tool-padding;
 }
 
 /* 清除/密码图标色 */
 .mio-input-tool-clear {
-	font-size: 18px;
+	font-size: var(--mio-icon-base);
 	color: var(--mio-tertiary-color);
 }
 
 .mio-input-tool-eye {
-	font-size: 18px;
-	color: var(--mio-fourth-color);
+	font-size: var(--mio-icon-base);
+	color: var(--mio-tertiary-color);
 }
 
 .mio-input-count {
@@ -310,11 +317,11 @@ function togglePassword() {
 	pointer-events: none;
 	flex-direction: row;
 	align-items: center;
-	height: 3px;
+	height: $input-strength-height;
 	opacity: 0;
 	transition-property: opacity;
 	transition-duration: 0.3s;
-	transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+	transition-timing-function: $input-strength-easing;
 }
 
 .mio-input-strength-show {
@@ -324,23 +331,23 @@ function togglePassword() {
 /* 强度条未点亮时的底色。 */
 .mio-input-strength-seg {
 	flex: 1;
-	height: 3px;
-	border-radius: 2px;
-	margin-left: 2px;
-	margin-right: 2px;
+	height: $input-strength-height;
+	border-radius: $input-strength-radius;
+	margin-left: $input-strength-half-gap;
+	margin-right: $input-strength-half-gap;
 	background-color: var(--mio-secondary-bg);
 }
 
 /* 填充层：lit 从左向右展开覆盖轨道 */
 .mio-input-strength-fill {
 	width: 100%;
-	height: 3px;
-	border-radius: 2px;
+	height: $input-strength-height;
+	border-radius: $input-strength-radius;
 	transform: scaleX(0);
 	transform-origin: left;
 	transition-property: transform;
 	transition-duration: 0.4s;
-	transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+	transition-timing-function: $input-strength-easing;
 }
 
 .mio-input-strength-lit {

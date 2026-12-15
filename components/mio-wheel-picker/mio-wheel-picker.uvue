@@ -30,7 +30,7 @@
 	// @mio:end
 	import { findValueIndex, selectableIndex, validWheelOptions } from '@/shared/mio/wheel/selection'
 	import { stableList } from './core/stable-list'
-	import { wheelMetrics, wheelRows } from '@/shared/mio/wheel/size'
+	import { WHEEL_VISIBLE_COUNT, wheelMetrics, wheelRows } from '@/shared/mio/wheel/size'
 	import type { WheelOption, WheelSize, WheelValue } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -59,7 +59,7 @@
 		haptics?: boolean
 		/** 普通滚轮选中条使用胶囊圆角，关闭后使用标准中圆角。 */
 		indicatorCapsule?: boolean
-	}>(), { visibleCount: 5, haptics: true, indicatorCapsule: true })
+	}>(), { visibleCount: WHEEL_VISIBLE_COUNT, haptics: true, indicatorCapsule: true })
 
 	const emit = defineEmits<{
 		/** 提交可选项的值。 */

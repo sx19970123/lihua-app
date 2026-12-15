@@ -3,6 +3,7 @@ import { computed, shallowRef } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 
 export const SHEET_STACK_KEY = 'mio-sheet-stack'
+export const SHEET_STACK_EDGE_OFFSET = 10
 
 export type SheetStackEntry = {
 	progress : Ref<number>

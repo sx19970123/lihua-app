@@ -25,7 +25,7 @@ export function useWheelInteraction(props: WheelInteractionProps, select: (index
 	const pickerKey = ref(0)
 	const returnClass = ref('')
 	// #ifdef MP-WEIXIN
-	// 回位时只移动行内容，中央选中条固定。时长与下方动画一致。
+	// 回位时只移动行内容，中央选中条固定。与 parts/builtin-wheel.uvue 的 $wheel-return-duration 同步。
 	const RETURN_MS = 200
 	let returnTimer: ReturnType<typeof setTimeout> | null = null
 

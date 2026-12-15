@@ -1,0 +1,12 @@
+$radio-hit-outset: 6px;
+
+// 内点直径为外圈的一半，两层各按自身直径取圆角。
+$radio-ring-sm: 16px;
+$radio-ring: 20px;
+$radio-ring-lg: 24px;
+
+@mixin radio-circle($diameter) {
+	width: $diameter;
+	height: $diameter;
+	border-radius: $diameter * 0.5;
+}

@@ -35,7 +35,7 @@
 			</slot>
 			<slot v-else-if="phase === 'loading'" name="loading">
 				<view class="mio-refresh-scroll-feedback">
-					<mio-loading :size="16" />
+					<mio-loading />
 					<text class="mio-refresh-scroll-text mio-refresh-scroll-text-gap">正在刷新</text>
 				</view>
 			</slot>
@@ -55,6 +55,7 @@
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { createScrollEdges } from '@/shared/mio/scroll-edges'
 	import { createRefreshRequest } from './core/refresh-scroll-request'
+	import { REFRESH_HEADER_HEIGHT } from './tokens'
 	import type { MioRefreshScrollProps, MioRefreshFooterSlot, MioRefreshPullSlot, MioRefreshResult } from './types'
 	import { useSheetScrollHost } from '@/shared/mio/sheet/scroll'
 	// #ifdef MP-WEIXIN
@@ -71,7 +72,7 @@
 		upperThreshold: 50,
 		hasMore: true,
 		refreshThreshold: 80,
-		refreshHeaderHeight: 56,
+		refreshHeaderHeight: REFRESH_HEADER_HEIGHT,
 		lowerThreshold: 50,
 		safeAreaBottom: false,
 		bounces: true
@@ -102,7 +103,7 @@
 		return Number.isFinite(top) ? top : 0
 	})
 	const threshold = computed(() => Number.isFinite(props.refreshThreshold) ? Math.max(1, props.refreshThreshold) : 80)
-	const headerHeight = computed(() => Number.isFinite(props.refreshHeaderHeight) ? Math.max(1, props.refreshHeaderHeight) : 56)
+	const headerHeight = computed(() => Number.isFinite(props.refreshHeaderHeight) ? Math.max(1, props.refreshHeaderHeight) : REFRESH_HEADER_HEIGHT)
 	const topThreshold = computed(() => Number.isFinite(props.upperThreshold) ? Math.max(0, props.upperThreshold) : 50)
 	const bottomThreshold = computed(() => Number.isFinite(props.lowerThreshold) ? Math.max(0, props.lowerThreshold) : 50)
 

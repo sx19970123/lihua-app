@@ -1,4 +1,6 @@
 /* 公共 token 只表达通用尺度、状态和视觉属性。脚本侧镜像见 utils/mio/tokens.ts。 */
+@import './metrics.scss';
+
 page {
 	--mio-on-color: #ffffff;
 	/* 字号 */
@@ -10,10 +12,11 @@ page {
 	--mio-text-2xl: 28px;
 	--mio-text-3xl: 34px;
 
-	/* 图标尺寸，与 MIO_ICON_SIZE 同步 */
+	/* 图标尺寸，常规三档对应 MIO_ICON_SIZE，独立大图标对应 MIO_ICON_XL */
 	--mio-icon-sm: 16px;
 	--mio-icon-base: 18px;
 	--mio-icon-lg: 20px;
+	--mio-icon-xl: 24px;
 
 	/* 行高（与同档字号配对） */
 	--mio-leading-2xs: 13px;
@@ -27,7 +30,9 @@ page {
 	/* 布局与密度 */
 	--mio-page-margin-x: 16px;
 	--mio-section-gap: 32px;
-	--mio-row-height: 52px;
+	--mio-hit-size: 44px;
+	--mio-hit-size-compact: 32px;
+	--mio-row-height: #{$mio-row-height};
 	--mio-row-pad-y: 15px;
 	--mio-control-pad-y-sm: 6.5px;
 	--mio-control-pad-y: 11px;

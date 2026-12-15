@@ -89,7 +89,7 @@
 	import { computed } from 'vue'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { darkPalette, lightPalette, resolveColors, pickTextOn } from '@/utils/mio/components/color'
-	import { MIO_LEADING_SM, MIO_ON_COLOR } from '@/utils/mio/tokens'
+	import { MIO_HIT_SIZE, MIO_LEADING_SM, MIO_ON_COLOR } from '@/utils/mio/tokens'
 	// @mio:standard
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	// #ifdef APP-IOS
@@ -102,9 +102,9 @@
 	// #ifdef MP-WEIXIN
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
 	// #endif
-	import { HIT_SIZE, useSliderInteraction } from './core/interaction'
+	import { useSliderInteraction } from './core/interaction'
 	import { createValueLayout, FILL_FADE_SPAN, fillOpacity, GRADIENT_BLEED, gradientClip, gradientTails, sliderShape, valueGlyphs,
-		valueBounds, valueSpace, type ValueSide } from './core/layout'
+		SLIDER_METRICS, valueBounds, valueSpace, type ValueSide } from './core/layout'
 	import { useValueFade, useValueTransfer } from './core/motion'
 	import type { SliderEmit, SliderMarkSlot, SliderProps, SliderThumb } from './types'
 
@@ -171,17 +171,13 @@
 		}
 	})
 	const rootClasses = computed(() => [props.rootClass, vertical.value ? 'mio-slider-vertical' : ''])
-	const radius = HIT_SIZE / 2
-	const metrics = computed(() => {
-		if (props.size === 'small') return { track: 3, thumb: 20 }
-		if (props.size === 'large') return { track: 5, thumb: 28 }
-		return { track: 4, thumb: 24 }
-	})
+	const radius = MIO_HIT_SIZE / 2
+	const metrics = computed(() => SLIDER_METRICS[props.size] ?? SLIDER_METRICS.default)
 	const thickness = computed(() => Number.isFinite(props.trackSize) && props.trackSize! > 0
-		? Math.min(HIT_SIZE, props.trackSize!) : metrics.value.track)
+		? Math.min(MIO_HIT_SIZE, props.trackSize!) : metrics.value.track)
 	const fieldStyle = computed(() => vertical.value
-		? { width: HIT_SIZE + 'px', marginLeft: marks.value.length ? HIT_SIZE + 'px' : '0px' }
-		: { height: HIT_SIZE + 'px', marginBottom: marks.value.length ? MIO_LEADING_SM + 'px' : '0px' })
+		? { width: MIO_HIT_SIZE + 'px', marginLeft: marks.value.length ? MIO_HIT_SIZE + 'px' : '0px' }
+		: { height: MIO_HIT_SIZE + 'px', marginBottom: marks.value.length ? MIO_LEADING_SM + 'px' : '0px' })
 	const surfaceStyle = computed(() => ({
 		transform: `translate${vertical.value ? 'Y' : 'X'}(${shift.value}px)`
 	}))
@@ -207,16 +203,19 @@
 	// iOS 上按压展开时避免逐帧重绘背景图。量到行程后固定渐变原图的尺寸，只缩放裁剪框内的颜色。
 	const gradientBase = computed(() => {
 		// #ifdef APP-IOS
-		if (colors.value.image !== 'none' && length.value > 0 && !locked.value) return Math.ceil(length.value) + HIT_SIZE
+		if (colors.value.image !== 'none' && length.value > 0 && !locked.value) return Math.ceil(length.value) + MIO_HIT_SIZE
 		// #endif
 		return 0
 	})
+	// #ifdef APP-IOS
+	const gradientOffset = -GRADIENT_BLEED + 'px'
+	// #endif
 	const gradientStyle = computed(() => {
 		const backgroundImage = colors.value.image
 		const base = gradientBase.value
 		if (!base) {
 			// #ifdef APP-IOS
-			return { backgroundImage, right: '-0.5px', bottom: '-0.5px' }
+			return { backgroundImage, top: gradientOffset, left: gradientOffset, right: gradientOffset, bottom: gradientOffset }
 			// #endif
 			// #ifndef APP-IOS
 			return { backgroundImage }
@@ -224,12 +223,18 @@
 		}
 		const { start, end, breadth } = shape.value
 		// 短轴的裁剪框越过轨道上下沿，渐变再比裁剪框多铺半个像素。外轮廓只由轨道裁一次。
-		const along = (selection.value.span * length.value + start + end + 1) / base
-		const across = (breadth + 2 * GRADIENT_BLEED + 1) / HIT_SIZE
+		const clipBreadth = breadth + 2 * GRADIENT_BLEED
+		const along = (selection.value.span * length.value + start + end + 2 * GRADIENT_BLEED) / base
+		const across = (clipBreadth + 2 * GRADIENT_BLEED) / MIO_HIT_SIZE
 		const x = vertical.value ? across : along
 		const y = vertical.value ? along : across
-		return { backgroundImage, width: (vertical.value ? HIT_SIZE : base) + 'px',
-			height: (vertical.value ? base : HIT_SIZE) + 'px', transform: 'scale(' + x + ', ' + y + ')' }
+		return {
+			// #ifdef APP-IOS
+			top: gradientOffset, left: gradientOffset,
+			// #endif
+			backgroundImage, width: (vertical.value ? MIO_HIT_SIZE : base) + 'px',
+			height: (vertical.value ? base : MIO_HIT_SIZE) + 'px', transform: 'scale(' + x + ', ' + y + ')'
+		}
 	})
 	// iOS 渐变在量测完成后按实际位置分段。接近零点渐隐时仍需完整底色参与混合。
 	const splitTrack = computed(() => colors.value.image !== 'none' &&
@@ -262,7 +267,7 @@
 		const px = moving.value ? points.value[index] : 0
 		const x = (vertical.value ? 0 : px) - radius
 		const y = (vertical.value ? px : 0) - radius
-		return { ...center(moving.value ? 0 : ratios.value[index]), width: HIT_SIZE + 'px', height: HIT_SIZE + 'px',
+		return { ...center(moving.value ? 0 : ratios.value[index]), width: MIO_HIT_SIZE + 'px', height: MIO_HIT_SIZE + 'px',
 			transform: 'translate(' + x + 'px, ' + y + 'px)' }
 	}
 	const thumbs = computed(() => values.value.map((value, index) => ({
@@ -385,7 +390,7 @@
 			const p = scale.value.ratio(mark.value) * 100 + '%'
 			const edge = (radius - thickness.value / 2) + 'px'
 			const style = vertical.value ? { top: p, right: '100%', marginRight: edge, transform: 'translateY(-50%)' }
-				: { left: p, top: '100%', marginTop: edge, minWidth: HIT_SIZE + 'px', transform: 'translateX(-50%)' }
+				: { left: p, top: '100%', marginTop: edge, minWidth: MIO_HIT_SIZE + 'px', transform: 'translateX(-50%)' }
 			return { value: mark.value, label: mark.label ?? String(mark.value), active, style,
 				color: active ? colors.value.activeMark : colors.value.mark }
 		}))
@@ -418,7 +423,6 @@
 		top: 0; right: 0; bottom: 0; left: 0;
 		/* #endif */
 		/* #ifdef APP-IOS */
-		top: -0.5px; left: -0.5px;
 		transform-origin: left top;
 		/* #endif */
 	}

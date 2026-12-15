@@ -1,4 +1,5 @@
 // 侧滑·侧实体：一侧彩带的几何量测与宽度/位移驱动写层
+import { MIO_GAP_LG } from '@/utils/mio/tokens'
 import { SIDE_L, SIDE_R } from './swipe-platform'
 import type { SwipeButtonProperty, SwipeTextProperty } from './swipe-platform'
 import type { SwipeContext } from '../swipe-context'
@@ -94,7 +95,7 @@ export const createSwipeSides = (ctx : SwipeContext) : SwipeSide[] => {
 				const tw = ctx.platform.textWidth(side, i, labels[i] ?? '')
 				textWidths.push(tw)
 				// 彩带宽向上取整为整数像素：收起藏外时被绘制边与裁切边重合
-				const w = Math.ceil(tw) + 32
+				const w = Math.ceil(tw) + MIO_GAP_LG * 2
 				widths.push(w)
 				acc += w
 			}

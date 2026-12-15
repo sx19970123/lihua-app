@@ -20,6 +20,7 @@
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { MIO_GAP_XS } from '@/utils/mio/tokens'
 
 	defineOptions({ externalClasses: ['root-class'] })
 
@@ -51,11 +52,10 @@
 	}>()
 
 	const CELL_SIZE = 44
-	const CELL_GAP = 4
 	const codeLength = computed(() => props.length === 4 || props.length === 8 ? props.length : 6)
-	const rowStyle = computed(() => ({ maxWidth: (codeLength.value * CELL_SIZE + (codeLength.value - 1) * CELL_GAP) + 'px' }))
+	const rowStyle = computed(() => ({ maxWidth: (codeLength.value * CELL_SIZE + (codeLength.value - 1) * MIO_GAP_XS) + 'px' }))
 	const firstCellStyle = { height: CELL_SIZE + 'px' }
-	const cellStyle = { height: CELL_SIZE + 'px', marginLeft: CELL_GAP + 'px' }
+	const cellStyle = { height: CELL_SIZE + 'px', marginLeft: MIO_GAP_XS + 'px' }
 	const focused = ref(false)
 	const caret = ref<number | null>(null)
 
@@ -100,7 +100,9 @@
 	onUnmounted(() => { revision++ })
 </script>
 
-<style>
+<style lang="scss">
+	$code-dot-size: 10px;
+
 	.mio-code-input {
 		align-items: center;
 		width: 100%;
@@ -141,9 +143,9 @@
 	}
 
 	.mio-code-input-dot {
-		width: 10px;
-		height: 10px;
-		border-radius: 5px;
+		width: $code-dot-size;
+		height: $code-dot-size;
+		border-radius: $code-dot-size * 0.5;
 		background-color: var(--mio-emphasis-color);
 	}
 

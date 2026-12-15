@@ -8,15 +8,15 @@
 <script setup lang="ts">
 	import { useBackManager } from '@/utils/mio/components/back-manager'
 	import type { MioMaskExpose } from '@/components/mio-mask/types'
-	import { createSheetStack, SHEET_STACK_KEY } from '@/shared/mio/sheet/stack'
+	import { createSheetStack, SHEET_STACK_EDGE_OFFSET, SHEET_STACK_KEY } from '@/shared/mio/sheet/stack'
 
 	const props = withDefaults(defineProps<{
 		// 手机贴底 Sheet 叠开时，相邻两层顶边的间距（px）。
 		edgeOffset?: number
-	}>(), { edgeOffset: 10 })
+	}>(), { edgeOffset: SHEET_STACK_EDGE_OFFSET })
 
 	const stack = createSheetStack(() => {
-		return Number.isFinite(props.edgeOffset) ? Math.max(0, props.edgeOffset) : 10
+		return Number.isFinite(props.edgeOffset) ? Math.max(0, props.edgeOffset) : SHEET_STACK_EDGE_OFFSET
 	})
 	provide(SHEET_STACK_KEY, stack)
 	const maskEl = ref<MioMaskExpose | null>(null)

@@ -63,5 +63,5 @@ onBeforeUnmount(() => {
 <style scoped lang="scss">
 @import '@/styles/mio/overflow-visible.scss';
 /* 两侧为系统轨道的圆角和按压形变预留绘制空间。 */
-.mio-switch-native-host { width: 80px; height: 44px; flex-shrink: 0; align-self: flex-start; }
+.mio-switch-native-host { width: 80px; height: var(--mio-hit-size); flex-shrink: 0; align-self: flex-start; }
 </style>

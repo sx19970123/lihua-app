@@ -5,27 +5,30 @@
 			<text class="setup-title">基础信息</text>
 			<text class="setup-desc">新用户首次登录需要录入基础信息</text>
 		</view>
-		<scroll-view class="setup-step-body" :bounces="false" :show-scrollbar="false">
-			<view class="setup-form">
-			<view class="setup-field">
-				<mio-input :readonly="saveLoading" shape="round" placeholder="请输入用户昵称" :maxlength="20" clearable
-					v-model="nickname" />
-			</view>
-			<view class="setup-field">
-				<mio-input :readonly="saveLoading" shape="round" placeholder="请输入手机号码（非必填）" clearable v-model="phoneNumber" />
-			</view>
-			<view class="setup-field">
-				<mio-input :readonly="saveLoading" shape="round" placeholder="请输入电子邮箱（非必填）" clearable v-model="email" />
-			</view>
-			<view class="setup-field">
-				<!-- 性别选择行：与输入框行同构（值/placeholder 居左+右箭头），点击弹底部操作菜单 -->
-				<view class="setup-select-row" @click="openGenderSheet">
-					<text class="setup-select-text"
-						:class="gender ? 'setup-select-filled' : 'setup-select-placeholder'">{{ genderLabel || '请选择用户性别（非必选）' }}</text>
-					<mio-icon class="setup-select-arrow" name="chevron-down" />
+		<scroll-view class="setup-step-body" direction="vertical" :bounces="false" :show-scrollbar="false">
+			<view class="setup-profile-form">
+				<view class="setup-field">
+					<text class="setup-field-label">用户昵称</text>
+					<mio-input :readonly="saveLoading" shape="round" placeholder="最多 20 个字符" :maxlength="20" clearable
+						v-model="nickname" />
+				</view>
+				<view class="setup-field">
+					<text class="setup-field-label">手机号码（选填）</text>
+					<mio-input :readonly="saveLoading" shape="round" placeholder="11 位手机号码" clearable v-model="phoneNumber" />
+				</view>
+				<view class="setup-field">
+					<text class="setup-field-label">电子邮箱（选填）</text>
+					<mio-input :readonly="saveLoading" shape="round" placeholder="name@example.com" clearable v-model="email" />
+				</view>
+				<view class="setup-field">
+					<text class="setup-field-label">性别（选填）</text>
+					<view class="setup-select-row" @click="openGenderSheet">
+						<text class="setup-select-text"
+							:class="gender ? 'setup-select-filled' : 'setup-select-placeholder'">{{ genderLabel || '请选择' }}</text>
+						<mio-icon class="setup-select-arrow" name="chevron-down" />
+					</view>
 				</view>
 			</view>
-		</view>
 		</scroll-view>
 		<view class="setup-step-footer">
 			<view class="setup-btns">
@@ -39,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-	// 基础信息步：昵称/手机/邮箱选填 + 性别 picker；提交时做选填字段唯一性实时校验（与 web 端一致）
+	// 基础信息步：昵称必填，手机、邮箱和性别选填。提交时校验手机与邮箱的唯一性。
 	import { toast, toastRequestError } from '@/utils/toast'
 	import { initDict, getDictLabel } from '@/helpers/dict'
 	import { useUserStore } from '@/stores/user'
@@ -187,4 +190,17 @@
 
 <style lang="scss">
 @import "@/styles/user-setup.scss";
+
+.setup-profile-form {
+	padding-top: var(--mio-gap-sm);
+	padding-bottom: var(--mio-gap-lg);
+}
+
+.setup-field-label {
+	margin-left: var(--mio-gap-md);
+	margin-bottom: var(--mio-gap-sm);
+	font-size: var(--mio-text-sm);
+	line-height: var(--mio-leading-sm);
+	color: var(--mio-secondary-color);
+}
 </style>
