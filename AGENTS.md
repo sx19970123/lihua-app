@@ -6,7 +6,7 @@
 
 - **App 移植与业务开发**优先保持原有流程和交互。页面可以组合现有 Mio 组件。单个页面的特殊需求优先在调用处处理，避免把移植任务扩大为组件库重构。
 - **新建、修改或评审 Mio 组件**先读 [组件开发规范](skills/create-component.md)。涉及平台差异时查[跨端实证](skills/cross-platform-pitfalls.md)。
-- **涉及 Mio 视觉、交互或页面组合**主动使用 `$mio-design`。未安装该 Skill 时直接读取仓库内的 [Mio 设计语言](skills/mio-design/SKILL.md)。纯业务逻辑无需加载设计规范。
+- **涉及 Mio 视觉、交互或页面组合**使用项目内的 `$mio-design`。以仓库中的 [Mio 设计语言](skills/mio-design/SKILL.md) 为准。若未识别到项目 Skill 或存在同名全局版本，直接读取该文件并按需查阅其引用。纯业务逻辑无需加载设计规范。
 
 ## Mio UI 的独立性
 
