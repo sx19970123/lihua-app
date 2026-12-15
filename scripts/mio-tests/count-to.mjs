@@ -78,6 +78,24 @@ test('CountTo 按位进位，未变化的百位不动，递减时方向相反', 
     assert.equal(digits(), '129')
 })
 
+test('CountTo 99 与 999 切换时百位沿原路滑出，十位与个位保持静止', async t => {
+    const { tick, change, column, digits } = await setup(t, { value: 99, mode: 'roll', duration: 320 })
+    await change({ value: 999 })
+    tick(64)
+    const entering = column('i2')
+    assert.ok(entering.layers[0].y > 0)
+    tick(256)
+    assert.equal(digits(), '999')
+    await change({ value: 99 })
+    tick(64)
+    const leaving = column('i2')
+    assert.equal(leaving.layers[0].y, 1 - entering.layers[0].y)
+    assert.equal(leaving.layers[0].y, 1 - leaving.width)
+    for (const key of ['i1', 'i0']) assert.deepEqual(column(key).layers, [{ char: '9', y: 0 }])
+    tick(256)
+    assert.equal(digits(), '99')
+})
+
 test('CountTo 999 进千位再反向，原地接续并收回高位和分隔符', async t => {
     const { tick, change, digits, column, state, events } = await setup(t, {
         value: 1000, from: 999, mode: 'roll', duration: 320, separator: ','
@@ -93,10 +111,13 @@ test('CountTo 999 进千位再反向，原地接续并收回高位和分隔符',
         assert.ok(glyph.style.transform.endsWith('scaleX(' + width + ')'))
     }
     const offset = column('i0').layers[0].y
+    const incoming = column('i3').layers[0].y
     await change({ value: 999 })
     assert.deepEqual(state.layout.value, frame)
     tick(32)
     assert.ok(column('i3').width < width)
+    assert.ok(column('i3').layers[0].y > incoming)
+    assert.equal(column('s3').layers[0].y, 0)
     assert.ok(column('i0').layers[0].y > offset)
     tick(320)
     assert.equal(digits(), '999')

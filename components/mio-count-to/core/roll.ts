@@ -18,13 +18,13 @@ function moveColumn(key: string, before: Column | undefined, after: Column | und
 	const existing = layers.find(layer => layer.char === target)
 	if (after && existing?.y === 0 && width === 1) return () => after
 	let distance = existing?.y ?? 0
-	if (target != null && !existing) {
-		// 新字符紧跟当前可见字符。千分位、负号和小数点仅收放宽度。
+	if (!existing) {
+		// 退场相当于滚到下一格空位，已有字符沿同一方向移出窗口。符号仅收放宽度。
 		if (key.startsWith('i') || key.startsWith('f')) {
 			const edge = layers.reduce((max, layer) => Math.max(max, layer.y * direction), -1)
 			distance = (layers.length ? edge + 1 : 1) * direction
 		}
-		layers.push({ char: target, y: distance })
+		if (target != null) layers.push({ char: target, y: distance })
 	}
 	return (progress: number): Column => ({
 		key, width: width + (endWidth - width) * progress,
