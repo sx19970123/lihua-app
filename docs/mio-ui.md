@@ -1,6 +1,6 @@
 # Mio UI 接入与迁移
 
-本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 43 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
+本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 44 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
 ## 在本仓库开发
 
@@ -51,6 +51,21 @@
 [Tooltip](./mio-tooltip.md) 在 Lite 和标准版均可使用。将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
 
 气泡默认随锚点原位移动，拖动时可像[文字提示 Demo](../pages/component/tooltip.uvue) 一样传入 `movement` 实时避让。祖先裁切时可用 `mio-overflow-visible`，跨层遮挡时可用 `position="fixed"`。固定定位默认在页面滚动时收起，详见[跟随与裁切](./mio-tooltip.md#跟随与裁切)。
+
+### 数字动效
+
+[CountTo 示例](../pages/component/count-to.uvue)展示了金额计数、数量加减和时间补零。`mio-count-to` 只需传入数值 `value`，首次直接显示，后续从当前画面过渡到新值。传入 `from` 可以指定首次挂载时的起点。
+
+```vue
+<mio-count-to :value="quantity" />
+<mio-count-to :value="amount" :from="0" :precision="2" separator="," @finish="onFinish" />
+<mio-count-to :value="seconds" mode="roll" :min-digits="2" />
+```
+
+- `mode` 默认为 `count`，连续计数用时 1000 毫秒。设为 `roll` 时只滚动变化的数位，用时 200 毫秒。可用 `duration` 覆盖默认时长，传 `0` 直接更新。
+- `precision` 指定小数位数，默认根据数值自动判断，最多 20 位。`min-digits` 指定整数部分的最少位数，默认 1，最多 32，不足时左侧补零。`separator` 默认为空字符串，设为 `","` 时整数部分每三位用逗号分隔。
+- `root-class` 作用于外框。通过 `root-style` 设置数字的字号、行高、颜色和字重，字号与行高使用 `px`。
+- 只有最新一次变化到达目标值时才触发无参数的 `finish` 事件。被打断的动画和未传 `from` 的首次显示都不触发。完整声明见[公开类型](../components/mio-count-to/types.ts)。
 
 ### 滑块
 

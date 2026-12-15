@@ -128,6 +128,7 @@
 			title: '展示',
 			items: [
 				{ name: 'mio-badge', label: '徽标', icon: 'bell', url: '/pages/component/badge', aliases: '角标 红点' },
+				{ name: 'mio-count-to', label: '数字动效', icon: 'refresh', url: '/pages/component/count-to', aliases: 'CountTo 计数 数字滚动 金额' },
 				{ name: 'mio-tag', label: '标签', icon: 'star', url: '/pages/component/tag', aliases: 'mio-tag-group 标签组' },
 				{ name: 'mio-tree', label: '树形控件', icon: 'person', url: '/pages/component/tree' },
 				{ name: 'mio-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading', aliases: '反馈 加载动画 指示器' }

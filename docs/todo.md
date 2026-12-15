@@ -6,11 +6,11 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 当前进度（2026-12-15）
 
-- **下一项是 Stepper 步进器**。本阶段 7 个基础组件已完成 2 个，分别是 [Tooltip 文字提示](./mio-tooltip.md) 和 [Slider 滑块](./mio-ui.md#滑块)。完成其余 5 个基础组件后，从 Select 开始做组合组件。
+- **下一项是 CountDown 倒计时，之后做 Stepper 步进器**。本阶段 9 个基础组件已完成 3 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)和 [CountTo 数字动效](./mio-ui.md#数字动效)。完成其余 6 个基础组件后，从 Select 开始做组合组件。
 - Slider 功能开发已完成。Lite 和标准版共用自绘滑块，标准版另支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
-- 表单组件共 17 项，已完成 6 项，剩余 11 项。Tooltip 和 3 个展示组件不计入表单进度。
+- 表单组件共 17 项，已完成 6 项，剩余 11 项。Tooltip、CountTo、CountDown 和 3 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
-- 当前发布清单包含 43 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
+- 当前发布清单包含 44 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
 
 ## 第一阶段：基础组件
 
@@ -21,10 +21,16 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] Tooltip 收尾 — 四向矢量箭头按底边与圆角的交点选轮廓。横竖屏切换后统一更新定位，离屏时立即隐藏，淡出中重开不重复通知。47 项 Tooltip 测试通过，Web 已逐帧复测跨层离屏和快速重开。
 - [ ] [Tooltip Demo 真机验收](../pages/component/tooltip.uvue) — 对照 iOS 玻璃和普通气泡，检查快速滚动、连续拖动、抽屉滚动、触摸穿透、气泡裁切、跨行遮挡及外壳样式恢复。
 
+### 数字动效与倒计时（2 项）
+
+- [x] [CountTo 数字动效](./mio-ui.md#数字动效) — `mio-count-to` 支持连续计数和逐位滚动。连续更新时从当前画面接续，详见[数字动效示例](../pages/component/count-to.uvue)。
+- [ ] CountTo 真机验收 — 检查金额切换和重播、慢放时连续加减跨越千位、分秒补零，以及底色和大字的独立切换与恢复。
+- [ ] CountDown 倒计时 — 拟名 `mio-count-down`，复用 `mio-count-to` 显示补零的时间数字。
+
 ### 数值类（表单 3 项）
 
 - [x] [Slider 滑块](./mio-ui.md#滑块) — 支持单值、可交叉区间、纵向与反向、步长、刻度和标记。自绘模式支持轨内读数、点按滑行、按压变形、端点拉伸和松手惯性。
-- [ ] Stepper 步进器 — 拟名 `mio-stepper`，sard `stepper`
+- [ ] Stepper 步进器 — 拟名 `mio-stepper`，参考 sard `stepper`，数量变化时可复用 `mio-count-to` 的逐位滚动。
 - [ ] Rate 评分 — 拟名 `mio-rate`，sard `rate`
 
 #### Slider 验证记录
@@ -277,7 +283,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 以下为早期候选记录，已进入表单清单的项目以表单清单为准。
 
 - **官方有现成，暂用官方**：Sticky、Waterfall（内置 `waterflow`，微信小程序不支持）、Cascader 系列、Accordion、Collapse、Ellipsis、ReadMore、ScrollList、NoticeBar、Marquee、Indexes、Navbar、Sidebar、Dnd、Fab
-- **官方也没有，暂不做（17）**：Grid 宫格、Layout 栅格、Compact、Search、Keyboard、Signature、PopoutInput、CountDown、CountTo、ScrollSpy、Barcode、Qrcode、CoolIcon、BackTop、Dropdown、Notify、ShareSheet
+- **官方也没有，暂不做（15）**：Grid 宫格、Layout 栅格、Compact、Search、Keyboard、Signature、PopoutInput、ScrollSpy、Barcode、Qrcode、CoolIcon、BackTop、Dropdown、Notify、ShareSheet
 - **行内与弹出变体（8）**：CheckboxInput、CheckboxPopout、RadioInput、RadioPopout、PickerInput、PickerPopout、SelectInput、SelectPopout，做对应控件时顺带
 
 ## 组件：按公共库的尺子还缺的（候选）
@@ -285,8 +291,8 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 2026-12-02 对照 Vant 4.10、Ant Design Mobile 5.43、TDesign Mobile 1.17、NutUI 4.3、wot-design-uni 1.14、sard 1.30.6 六个库的组件清单，主流库普遍有、而上面没有的。多数已在「未排期」里，这里按公共库的重要性重排；要做的挪上去。
 
 - **六个库都有**：Textarea 多行输入、Collapse 折叠面板、Grid 宫格、Search 搜索、Navbar 导航栏、NoticeBar 公告栏、ActionSheet 动作面板（现用 `uni.showActionSheet`）、Toast 轻提示（现用 `uni.showToast`）、IndexBar 索引栏、Stepper 步进器、Slider 滑块（已实现）、Sidebar 侧边导航
-- **五个库有**：Cascader 级联选择、Image 增强图片（懒加载、加载与失败占位、点击预览）、Notify 消息通知、Row / Col 栅格、DropdownMenu 下拉筛选、BackTop 回到顶部、CountDown 倒计时、NumberKeyboard 数字键盘、Signature 签名
-- **两到四个库有**：CountTo 数字滚动、Ellipsis 多行省略、TreeSelect 复选框多选树、Fab 悬浮按钮、Guide 引导、ShareSheet 分享面板、底部操作栏
+- **五个库有**：Cascader 级联选择、Image 增强图片（懒加载、加载与失败占位、点击预览）、Notify 消息通知、Row / Col 栅格、DropdownMenu 下拉筛选、BackTop 回到顶部、CountDown 倒计时（已排期）、NumberKeyboard 数字键盘、Signature 签名
+- **两到四个库有**：CountTo 数字动效（已实现）、Ellipsis 多行省略、TreeSelect 复选框多选树、Fab 悬浮按钮、Guide 引导、ShareSheet 分享面板、底部操作栏
 - **现有组件的功能缺口**：
   - `mio-input` 只有单行，没有多行模式
   - `mio-tree` 只有单选，没有复选框多选和异步加载子节点

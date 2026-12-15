@@ -1,0 +1,123 @@
+<template>
+	<view class="page-padding demo-page count-page">
+		<demo-header title="数字动效 CountTo" desc="切换统计周期看金额变化，连续点加减看数字进位和退位。" badge="展示" />
+
+		<view class="demo-section">
+			<mio-card title="销售额" extra="连续计数">
+				<view class="count-preview">
+					<text class="mio-t-2xl mio-w-bold mio-c-emphasis count-currency">¥</text>
+					<mio-count-to v-if="mountedAmount" :from="0" :value="amount" :precision="2" separator=","
+						:root-style="amountStyle" @finish="finished++" />
+				</view>
+				<mio-segmented v-model="period" :options="periods" />
+				<view class="demo-switch-row demo-mt-sm">
+					<text class="mio-t-sm mio-c-tertiary">已完成 {{ finished }} 次动画</text>
+					<mio-button type="text" size="small" icon="refresh" text="从零重播" @click="replay" />
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="数量调节" extra="逐位滚动">
+				<view class="count-preview">
+					<mio-button icon="minus" aria-label="减少数量" variant="filled" round
+						:disabled="quantity <= 0" @click="quantity--" />
+					<view class="count-quantity">
+						<mio-count-to mode="roll" :value="quantity" :duration="slow ? 800 : undefined"
+							separator="," :root-style="quantityStyle" />
+					</view>
+					<mio-button icon="plus" aria-label="增加数量" variant="filled" round
+						:disabled="quantity >= 9999" @click="quantity++" />
+				</view>
+				<view class="demo-switch-row">
+					<mio-checkbox v-model:checked="slow" label="慢放" />
+					<view class="demo-btn-row">
+						<mio-button type="text" size="small" text="回到 99" @click="quantity = 99" />
+						<view class="demo-btn-cell-gap">
+							<mio-button variant="filled" size="small" text="跳到 999" @click="quantity = 999" />
+						</view>
+					</view>
+				</view>
+				<text class="demo-hint">跳到 999 后点加号，再立即点减号，观察千位和分隔符如何收回。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="分钟与秒" extra="两位补零">
+				<view class="count-preview">
+					<mio-count-to mode="roll" :value="minutes" :min-digits="2" :root-class="clockClass" :root-style="clockStyle" />
+					<text class="mio-c-emphasis mio-w-bold count-colon" :class="large ? 'mio-t-2xl' : 'mio-t-base'">:</text>
+					<mio-count-to mode="roll" :value="seconds" :min-digits="2" :root-class="clockClass" :root-style="clockStyle" />
+				</view>
+				<mio-segmented v-model="time" :options="times" />
+				<view class="demo-controls">
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="tile" label="底色（root-class）" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="large" label="大字（root-style）" /></mio-space-item>
+					</mio-space>
+				</view>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, nextTick, ref } from 'vue'
+	import { MIO_LEADING_2XL, MIO_LEADING_3XL, MIO_TEXT_2XL, MIO_TEXT_3XL } from '@/utils/mio/tokens'
+	import DemoHeader from './demo-header.uvue'
+
+	const amountStyle = { fontSize: MIO_TEXT_3XL + 'px', lineHeight: MIO_LEADING_3XL + 'px', fontWeight: '700' }
+	const quantityStyle = { fontSize: MIO_TEXT_2XL + 'px', lineHeight: MIO_LEADING_2XL + 'px', fontWeight: '700' }
+	const periods = ['今日', '近 7 天', '近 30 天']
+	const period = ref(periods[1])
+	const amount = computed(() => period.value === periods[0] ? 936.5 : period.value === periods[1] ? 12888.66 : 65432.1)
+	const mountedAmount = ref(true)
+	const finished = ref(0)
+
+	// 重新挂载以重播 from 入场，切换统计周期则保留当前动画进度。
+	async function replay() {
+		mountedAmount.value = false
+		await nextTick()
+		mountedAmount.value = true
+	}
+
+	const quantity = ref(99)
+	const slow = ref(false)
+	const times = [61, 60, 59, 9].map(value => ({ label: value + ' 秒', value: String(value) }))
+	const time = ref('60')
+	const minutes = computed(() => Math.floor(Number(time.value) / 60))
+	const seconds = computed(() => Number(time.value) % 60)
+	const tile = ref(true)
+	const large = ref(true)
+	const clockClass = computed(() => tile.value ? 'count-tile' : undefined)
+	const clockStyle = computed(() => large.value ? quantityStyle : undefined)
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+	@import '@/styles/mio/typography.scss';
+
+	.count-page {
+		flex-grow: 1;
+		background-color: var(--mio-page-bg);
+	}
+	.count-preview {
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding-top: var(--mio-gap-md);
+		padding-bottom: var(--mio-gap-xl);
+	}
+	.count-currency { margin-right: var(--mio-gap-xs); }
+	.count-quantity {
+		width: 120px;
+		align-items: center;
+	}
+	.count-colon { margin: 0 var(--mio-gap-sm); }
+	.count-tile {
+		padding: var(--mio-gap-sm) var(--mio-gap-md);
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius-md);
+	}
+</style>

@@ -1,0 +1,52 @@
+<template>
+	<view class="mio-count-to" :class="props.rootClass" :style="style.root">
+		<text v-if="props.mode !== 'roll'" class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ text }}</text>
+		<view v-else class="mio-count-to-window" :style="layout.window">
+			<text v-for="glyph in layout.glyphs" :key="glyph.id" class="mio-t-base mio-c-emphasis mio-count-to-glyph"
+				:style="glyph.style">{{ glyph.char }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第二级，App/Web 共用帧调度，小程序由同一播放器回退到定时器。
+	import { computed } from 'vue'
+	import { layoutColumns, numberStyle } from './core/layout'
+	import { useNumberMotion } from './core/motion'
+	import type { MioCountToEmit, MioCountToProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioCountToProps>(), { mode: 'count', minDigits: 1, separator: '' })
+	const emit = defineEmits<MioCountToEmit>()
+	const { text, columns, setHidden } = useNumberMotion(props, () => emit('finish'))
+	const style = computed(() => numberStyle(props.rootStyle))
+	const layout = computed(() => layoutColumns(columns.value, style.value))
+
+	onPageHide(() => setHidden(true))
+	onPageShow(() => setHidden(false))
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.mio-count-to {
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.mio-count-to-text { white-space: nowrap; }
+
+	.mio-count-to-window {
+		position: relative;
+		overflow: hidden;
+		flex-shrink: 0;
+	}
+
+	.mio-count-to-glyph {
+		position: absolute;
+		top: 0;
+		text-align: center;
+		white-space: nowrap;
+	}
+</style>
