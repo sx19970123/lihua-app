@@ -3,7 +3,7 @@
 	<button-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :tint-color="displayedGlassTint"
 		:round="round" :block="block" :root-class="props.rootClass" :root-style="props.rootStyle">
 		<view class="mio-button"
-			:class="[buttonClass, text === '' && !slots.default && (icon !== '' || slots.icon) ? iconOnlyClass : '']"
+			:class="[buttonClass, labelText === '' && !slots.default && (icon !== '' || slots.icon) ? iconOnlyClass : '']"
 			:style="[buttonStyle, slots.default || slots.icon ? '' : pillStyle, plainRootStyle]">
 			<view v-if="gradientStyle !== ''" class="mio-button-background" :class="round ? 'mio-button-round' : ''"
 				:style="gradientStyle" />
@@ -20,9 +20,9 @@
 			<!-- @mio:end -->
 			<!-- 纯文本按钮隐藏整块内容并保留占位，加载动画在按钮中央显示。 -->
 			<view class="mio-button-content" :class="loading && icon === '' && !slots.icon ? 'mio-button-content-hidden' : contentPressable && surfacePressed ? 'mio-button-content-pressed' : ''">
-				<view v-if="icon !== '' || slots.icon || (loading && text === '' && !slots.default)" class="mio-button-icon-box"
-					:class="[iconLineClass, text !== '' || slots.default ? 'mio-button-icon-gap' : 'mio-button-icon-center']"
-					:style="(text !== '' || slots.default) && (!opticalLayout || slots.icon || slots.default) ? '' : iconWidth">
+				<view v-if="icon !== '' || slots.icon || (loading && labelText === '' && !slots.default)" class="mio-button-icon-box"
+					:class="[iconLineClass, labelText !== '' || slots.default ? 'mio-button-icon-gap' : 'mio-button-icon-center']"
+					:style="(labelText !== '' || slots.default) && (!opticalLayout || slots.icon || slots.default) ? '' : iconWidth">
 					<!-- 有图标时只隐藏图标内容，原来的宽度和旁边的文字位置不变。 -->
 					<view v-if="icon !== '' || slots.icon" class="mio-button-icon-content" :class="loading ? 'mio-button-content-hidden' : ''">
 						<slot name="icon" :iconSize="iconSize" :iconLineHeight="iconSize" :color="foreground">
@@ -33,7 +33,8 @@
 						<mio-loading :size="iconSize" :color="foreground" />
 					</view>
 				</view>
-				<text v-if="text !== '' && !slots.default && !rule.underline" class="mio-button-label mio-button-text" :class="labelClass"
+				<count-down-label v-if="showCountdown" :parts="countDisplay.parts" :instant="instant" :text-style="countStyle" />
+				<text v-else-if="text !== '' && !slots.default && !rule.underline" class="mio-button-label mio-button-text" :class="labelClass"
 					:style="labelStyle">{{ text }}</text>
 				<view v-else-if="text !== '' || slots.default" class="mio-button-label">
 					<slot>
@@ -61,13 +62,13 @@
 				@agreeprivacyauthorization="emit('agreeprivacyauthorization', $event)"
 				@chooseaddress="emit('chooseaddress', $event)" @chooseinvoicetitle="emit('chooseinvoicetitle', $event)"
 				@addgroupapp="emit('addgroupapp', $event)" @subscribe="emit('subscribe', $event)"
-				@login="emit('login', $event)" @createliveactivity="emit('createliveactivity', $event)">{{ ariaLabel ?? text }}</button>
+				@login="emit('login', $event)" @createliveactivity="emit('createliveactivity', $event)">{{ ariaLabel ?? labelText }}</button>
 			<!-- #endif -->
 			<!-- #ifndef MP-WEIXIN -->
 			<button class="mio-button-native" :class="round ? 'mio-button-round' : ''" style="color:transparent;background-color:transparent" hover-class="none"
 				:disabled="blocked" :form-type="blocked ? '' : formType"
 				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"
-				@touchcancel="cancelTouchPress" @click="onClick">{{ ariaLabel ?? text }}</button>
+				@touchcancel="cancelTouchPress" @click="onClick">{{ ariaLabel ?? labelText }}</button>
 			<!-- #endif -->
 		</view>
 	</button-surface>
@@ -75,6 +76,8 @@
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
+	import { useCountDown } from '@/shared/mio/count-down/use-count-down'
+	import CountDownLabel from '@/shared/mio/count-down/count-down-label.uvue'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 	import { useMioTheme } from '@/utils/mio/theme'
 	// @mio:standard
@@ -99,6 +102,8 @@
 	const emit = defineEmits<{
 		// 可交互时转发按钮点击。
 		(event: 'click', value: UniPointerEvent): void
+		// 本轮按钮冷却自然到期。
+		(event: 'countdown-finish'): void
 		// 保留微信开放能力的原始事件。
 		(event: 'getuserinfo' | 'contact' | 'getphonenumber' | 'getrealtimephonenumber' | 'chooseavatar'
 			| 'opensetting' | 'launchapp' | 'error' | 'agreeprivacyauthorization' | 'chooseaddress'
@@ -108,12 +113,23 @@
 	const slots = useSlots()
 	const themeStore = useMioTheme()
 
-	const blocked = computed(() => props.disabled || props.loading)
-	const appearanceStyle = useButtonStyle(props, themeStore, blocked)
+	// 只跟踪配置里的截止时间，页面重建相同的对象不会重启冷却。
+	const { display: countDisplay, running: cooling, instant, setHidden } = useCountDown({
+		get deadline() { return props.countdown?.deadline ?? 0 },
+		get format() { return props.countdown?.format ?? 's 秒' }
+	}, () => emit('countdown-finish'))
+	onPageHide(() => setHidden(true))
+	onPageShow(() => setHidden(false))
+
+	const showCountdown = computed(() => cooling.value && !props.loading)
+	const labelText = computed(() => showCountdown.value ? countDisplay.value.current.text : props.text)
+	const disabled = computed(() => props.disabled || cooling.value)
+	const blocked = computed(() => disabled.value || props.loading)
+	const appearanceStyle = useButtonStyle(props, themeStore, blocked, disabled)
 	const { appearance, rule, plain, foreground, labelStyle, linkLineStyle, contentPressable,
 		gradientStyle, fillStyle, feedbackStyle, plainRootStyle, buttonStyle } = appearanceStyle
-	const { iconSize, labelClass, opticalLayout, iconLineClass, iconWidth, iconOnlyClass, pillStyle } =
-		useButtonLayout(props, () => rule.value.feedback === 'content')
+	const { iconSize, labelClass, opticalLayout, iconLineClass, iconWidth, iconOnlyClass, pillStyle, countStyle } =
+		useButtonLayout(props, () => rule.value.feedback === 'content', labelText, foreground)
 
 	// @mio:standard
 	const { color, resolvedGlass, glassInteractive, glassTint, pressedGlassTint } = appearanceStyle

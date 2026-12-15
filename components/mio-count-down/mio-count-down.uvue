@@ -1,0 +1,46 @@
+<template>
+	<view class="mio-count-down" :class="props.rootClass" :style="style.root">
+		<slot :remaining="current.remaining" :totalSeconds="current.totalSeconds" :running="current.running"
+			:text="current.text" :days="current.days" :hours="current.hours" :minutes="current.minutes"
+			:seconds="current.seconds" :milliseconds="current.milliseconds">
+			<count-down-label v-if="props.animated" :parts="display.parts" :instant="instant" :text-style="style.text" />
+			<text v-else class="mio-t-base mio-c-emphasis mio-count-down-text" :style="style.text">{{ current.text }}</text>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { numberStyle } from '@/shared/mio/number-style'
+	import { useCountDown } from '@/shared/mio/count-down/use-count-down'
+	import CountDownLabel from '@/shared/mio/count-down/count-down-label.uvue'
+	import type { MioCountDownCurrent, MioCountDownEmit, MioCountDownExpose, MioCountDownProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioCountDownProps>(), {
+		time: 0, autoStart: true, animated: true, format: 'HH:mm:ss'
+	})
+	const emit = defineEmits<MioCountDownEmit>()
+	defineSlots<{ default(current: MioCountDownCurrent): unknown }>()
+
+	const { display, instant, start, pause, reset, setHidden } = useCountDown(
+		props, () => emit('finish'), value => emit('change', value)
+	)
+	const current = computed(() => display.value.current)
+	const style = computed(() => numberStyle(props.rootStyle))
+	onPageHide(() => setHidden(true))
+	onPageShow(() => setHidden(false))
+	defineExpose<MioCountDownExpose>({ start, pause, reset })
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.mio-count-down {
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.mio-count-down-text { white-space: nowrap; }
+</style>

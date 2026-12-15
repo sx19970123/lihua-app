@@ -38,9 +38,10 @@ export function useNumberMotion(props: MioCountToProps, finish: () => void) {
 		}
 	}
 
-	// 以前后目标决定进退方向，接续屏幕上各数位的偏移。
+	// 只在目标变化时选定本次滚动方向，仍可见的目标字符从当前偏移回到中心。
 	function rollTo(next: number) {
-		const sample = planRoll(columns.value, splitNumber(next, props), next > target ? 1 : -1)
+		const up = props.direction === 'up' || (props.direction !== 'down' && next > target)
+		const sample = planRoll(columns.value, splitNumber(next, props), up ? 1 : -1)
 		return (p: number) => { columns.value = sample(p) }
 	}
 
@@ -80,14 +81,17 @@ export function useNumberMotion(props: MioCountToProps, finish: () => void) {
 
 	settle()
 	onMounted(() => update(value.value))
-	// 同一批次同时改变格式和值时，先用新格式生成起始帧。
-	watch([() => props.mode, () => props.precision, () => props.minDigits, () => props.separator, () => props.duration], () => {
-		const completed = playing && value.value === target
-		playback.cancel()
-		settle()
-		if (completed) finish()
+	// 同一帧从直接落位切回滚动时，先应用配置，再启动本次改值。
+	const settings = computed(() => [props.mode, props.precision, props.minDigits, props.separator, props.duration])
+	watch([value, settings], ([next, config], [, previous]) => {
+		if (config !== previous) {
+			const completed = playing && next === target
+			playback.cancel()
+			settle()
+			if (completed) finish()
+		}
+		update(next)
 	})
-	watch(value, update)
 	onBeforeUnmount(playback.cancel)
 	return { text, columns, setHidden }
 }

@@ -78,6 +78,74 @@ test('CountTo 按位进位，未变化的百位不动，递减时方向相反', 
     assert.equal(digits(), '129')
 })
 
+for (const direction of ['up', 'down']) {
+    test(`CountTo 固定 ${direction} 时，00 与 59 互换和增减百位都保持同向`, async t => {
+        const { tick, change, column, digits } = await setup(t, { value: 0, mode: 'roll', minDigits: 2, direction })
+        const sign = direction === 'up' ? 1 : -1
+        for (const value of [59, 0, 159, 0]) {
+            const hadHundreds = column('i2') != null
+            await change({ value })
+            tick(48)
+            for (const key of ['i1', 'i0']) {
+                const [old, next] = column(key).layers
+                assert.ok(old.y * sign < 0 && next.y * sign > 0)
+            }
+            if (value >= 100) assert.ok(column('i2').layers[0].y * sign > 0)
+            else if (hadHundreds) assert.ok(column('i2').layers[0].y * sign < 0)
+            tick(160)
+            assert.equal(digits(), String(value).padStart(2, '0'))
+        }
+    })
+}
+
+test('CountTo 单改方向只影响下一次滚动，快速改回原值复用可见字符', async t => {
+    const { tick, change, column, digits, state, events } = await setup(t, { value: 0, mode: 'roll' })
+    await change({ direction: 'down' })
+    tick(240)
+    assert.deepEqual(events, [])
+    await change({ value: 1 })
+    tick(32)
+    const frame = state.layout.value
+    const offset = column('i0').layers[0].y
+    assert.ok(offset > 0)
+    await change({ direction: 'up' })
+    assert.deepEqual(state.layout.value, frame)
+    tick(32)
+    assert.ok(column('i0').layers[0].y > offset)
+    assert.deepEqual(events, [])
+    tick(160)
+    await change({ value: 0 })
+    tick(32)
+    const rolled = state.layout.value
+    const previous = column('i0').layers[0].y
+    assert.ok(previous < 0)
+    await change({ value: 1 })
+    assert.deepEqual(state.layout.value, rolled)
+    tick(32)
+    const layers = column('i0').layers
+    assert.deepEqual(layers.map(layer => layer.char), ['1', '0'])
+    assert.ok(layers[0].y > previous && layers[0].y < 0)
+    tick(176)
+    assert.equal(digits(), '1')
+    assert.deepEqual(events, [['finish'], ['finish']])
+})
+
+test('CountTo 从直接落位切换到滚动时，同一批次的首次改值也会播放', async t => {
+    const { change, tick, column, digits, events } = await setup(t, {
+        value: 0, minDigits: 2, mode: 'roll', direction: 'down', duration: 0
+    })
+    await change({ value: 59, duration: undefined })
+    tick(48)
+    assert.deepEqual(events, [])
+    for (const key of ['i1', 'i0']) {
+        const [old, next] = column(key).layers
+        assert.ok(old.y > 0 && next.y < 0)
+    }
+    tick(160)
+    assert.equal(digits(), '59')
+    assert.deepEqual(events, [['finish']])
+})
+
 test('CountTo 99 与 999 切换时百位沿原路滑出，十位与个位保持静止', async t => {
     const { tick, change, column, digits } = await setup(t, { value: 99, mode: 'roll', duration: 320 })
     await change({ value: 999 })

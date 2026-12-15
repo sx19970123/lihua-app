@@ -9,6 +9,13 @@ export type ButtonType = 'primary' | 'default' | 'secondary' | 'dashed' | 'text'
 export type ButtonVariant = 'solid' | 'outlined' | 'dashed' | 'filled' | 'text' | 'link'
 export type ButtonFormType = '' | 'submit' | 'reset'
 
+export interface ButtonCountdown {
+	/** 下次允许点击的 Unix 毫秒时间戳。 */
+	deadline: number
+	/** 冷却期间的文案格式，默认显示剩余总秒数。 */
+	format?: string
+}
+
 // @mio:standard
 export type ButtonGlassOptions = GlassOptions
 // @mio:end
@@ -20,6 +27,8 @@ export interface ButtonProps {
 	rootStyle?: StyleValue
 	/** 默认文字，内容插槽优先。 */
 	text?: string
+	/** 截止时间在未来时禁止点击，并在文案位置显示倒计时。 */
+	countdown?: ButtonCountdown
 	/** 按钮外观预设。 */
 	type?: ButtonType
 	/** 显式传入时覆盖 type 的外观预设。 */

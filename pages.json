@@ -173,6 +173,12 @@
 			}
 		},
 		{
+			"path": "pages/component/count-down",
+			"style": {
+				"navigationBarTitleText": "mio-count-down"
+			}
+		},
+		{
 			"path": "pages/component/divider",
 			"style": {
 				"navigationBarTitleText": "mio-divider"

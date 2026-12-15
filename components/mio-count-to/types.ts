@@ -7,6 +7,8 @@ export interface MioCountToProps {
 	from?: number
 	/** 连续计数，或只滚动有变化的数位。 */
 	mode?: 'count' | 'roll'
+	/** 逐位滚动方向。默认递增向上、递减向下，也可固定方向。 */
+	direction?: 'auto' | 'up' | 'down'
 	/** 动画时长（毫秒），0 表示直接更新。 */
 	duration?: number
 	/** 固定小数位数，省略时按数值自动判断。 */

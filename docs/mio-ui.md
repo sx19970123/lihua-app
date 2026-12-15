@@ -1,6 +1,6 @@
 # Mio UI 接入与迁移
 
-本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 44 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
+本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 45 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
 ## 在本仓库开发
 
@@ -79,9 +79,23 @@
 ```
 
 - `mode` 默认为 `count`，连续计数用时 1000 毫秒。设为 `roll` 时只滚动变化的数位，用时 200 毫秒。可用 `duration` 覆盖默认时长，传 `0` 直接更新。
+- `direction` 只影响逐位滚动。默认 `auto` 递增向上、递减向下。设为 `up` 或 `down` 可以让多个数字沿同一方向滚动。
 - `precision` 指定小数位数，默认根据数值自动判断，最多 20 位。`min-digits` 指定整数部分的最少位数，默认 1，最多 32，不足时左侧补零。`separator` 默认为空字符串，设为 `","` 时整数部分每三位用逗号分隔。
 - `root-class` 作用于外框。通过 `root-style` 设置数字的字号、行高、颜色和字重，字号与行高使用 `px`。
 - 只有最新一次变化到达目标值时才触发无参数的 `finish` 事件。被打断的动画和未传 `from` 的首次显示都不触发。完整声明见[公开类型](../components/mio-count-to/types.ts)。
+
+### 倒计时
+
+[CountDown](./mio-count-down.md) 用 `time` 指定时长，用 `deadline` 指定固定截止时间，两者单位都是毫秒。录音限时可通过组件 ref 暂停或继续。订单到期后可监听 `finish` 刷新状态。
+
+```vue
+<mio-count-down :time="60000" format="mm:ss" />
+<mio-count-down :deadline="order.expiresAt" format="mm:ss" @finish="refreshOrder" />
+<mio-button text="获取验证码" :loading="sending" @click="sendCode"
+  :countdown="{ deadline: resendAt, format: 's 秒后重发' }" />
+```
+
+验证码重发只需给按钮传 `countdown`。发送成功后再将 `resendAt` 更新为下次可发送的时间戳。冷却到期触发 `countdown-finish`，外部的 `disabled` 和 `loading` 仍生效。[倒计时示例](../pages/component/count-down.uvue)还演示了自定义活动时间和取消自动跳转。
 
 ### 滑块
 

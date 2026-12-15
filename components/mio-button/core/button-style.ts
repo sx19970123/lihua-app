@@ -76,7 +76,8 @@ function literalOutlineColor(input: string): string {
 }
 
 // 统一计算各变体的前景、描边、填充、按压反馈和外壳样式。
-export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDark: boolean }, blocked: ComputedRef<boolean>) {
+export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDark: boolean }, blocked: ComputedRef<boolean>,
+	disabled = computed(() => !!props.disabled)) {
 	const preset = computed(() => presets[props.type ?? 'primary'] ?? presets.primary)
 	const appearance = computed(() => props.variant ?? preset.value.variant)
 	const rule = computed(() => variantRules[appearance.value] ?? variantRules.solid)
@@ -98,14 +99,14 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 	// @mio:lite const plain = computed(() => true)
 	// @mio:lite const contentPressable = computed(() => !blocked.value && rule.value.feedback === 'content')
 	const palette = computed(() => {
-		if (props.disabled || !plain.value || color.value === 'secondary') return null
+		if (disabled.value || !plain.value || color.value === 'secondary') return null
 		const colors = resolveColors(color.value, themeStore.isDark)
 		return colors?.backgroundImage != null && !rule.value.gradient ? null : colors
 	})
 	const solid = computed(() => rule.value.fill === 'solid' && palette.value != null
 		? solidLabelColors(color.value, palette.value, themeStore.isDark) : null)
 	const customOutlineColor = computed(() =>
-		outlined.value && !props.disabled && plain.value && palette.value == null ? literalOutlineColor(color.value) : '')
+		outlined.value && !disabled.value && plain.value && palette.value == null ? literalOutlineColor(color.value) : '')
 	// 渐变独立绘制，离开渐变态时直接移除背景层。
 	const gradientStyle = computed(() => {
 		const image = palette.value?.backgroundImage
@@ -113,7 +114,7 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 	})
 	const foreground = computed(() => {
 		const theme = themeStore.isDark ? darkPalette : lightPalette
-		if (props.disabled) return theme.tertiaryColor
+		if (disabled.value) return theme.tertiaryColor
 		// @mio:standard
 		if (resolvedGlass.value.enabled) {
 			return resolveGlassForeground(glassTint.value, themeStore.isDark, props.glass?.backgroundColor)
@@ -134,7 +135,7 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 		const colors = palette.value
 		if (!plain.value || rule.value.fill === 'none') return ''
 		const prefix = 'background-color:'
-		if (props.disabled) return prefix + 'var(--mio-disabled-shallow-bg)'
+		if (disabled.value) return prefix + 'var(--mio-disabled-shallow-bg)'
 		if (colors == null) return prefix + 'var(--mio-secondary-bg)'
 		const background = rule.value.fill === 'tint' ? colors.tintBg : solid.value?.background
 		return prefix + (background ?? 'transparent')
@@ -159,7 +160,7 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 	const buttonStyle = computed(() => {
 		let border = 'transparent'
 		if (plain.value && outlined.value) {
-			border = props.disabled ? 'var(--mio-disabled-border-color)'
+			border = disabled.value ? 'var(--mio-disabled-border-color)'
 				: palette.value != null || customOutlineColor.value !== '' ? foreground.value : 'var(--mio-border-color)'
 		}
 		const borderStyle = plain.value && rule.value.border === 'dashed' ? 'dashed' : 'solid'

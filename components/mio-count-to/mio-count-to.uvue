@@ -11,12 +11,13 @@
 <script setup lang="ts">
 	// 第二级，App/Web 共用帧调度，小程序由同一播放器回退到定时器。
 	import { computed } from 'vue'
-	import { layoutColumns, numberStyle } from './core/layout'
+	import { layoutColumns } from './core/layout'
+	import { numberStyle } from '@/shared/mio/number-style'
 	import { useNumberMotion } from './core/motion'
 	import type { MioCountToEmit, MioCountToProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
-	const props = withDefaults(defineProps<MioCountToProps>(), { mode: 'count', minDigits: 1, separator: '' })
+	const props = withDefaults(defineProps<MioCountToProps>(), { mode: 'count', direction: 'auto', minDigits: 1, separator: '' })
 	const emit = defineEmits<MioCountToEmit>()
 	const { text, columns, setHidden } = useNumberMotion(props, () => emit('finish'))
 	const style = computed(() => numberStyle(props.rootStyle))
