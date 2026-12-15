@@ -12,7 +12,6 @@ export function useStepperModel(props: StepperProps, emit: StepperEmit) {
 	const canEdit = computed(() => !locked.value && !!props.editable)
 	const editing = ref(false)
 	const draft = ref('')
-	const selectionEnd = ref(0)
 	const rollMs = ref(0)
 	const duration = computed(() => props.animated ? rollMs.value : 0)
 	const atMin = computed(() => value.value <= scale.value.min)
@@ -43,12 +42,11 @@ export function useStepperModel(props: StepperProps, emit: StepperEmit) {
 		if (value.value !== initial) emit('change', value.value)
 	}
 
-	/** 首次聚焦时选中完整数值，单位始终留在输入框外。 */
+	/** 只在进入编辑时填入当前数字，光标和选区交给输入框。 */
 	function beginEdit() {
 		if (!canEdit.value || editing.value) return
 		const [whole, fraction = ''] = stepperText(value.value).split('.')
 		draft.value = precision.value ? whole + '.' + fraction.padEnd(precision.value, '0') : whole
-		selectionEnd.value = draft.value.length
 		editing.value = true
 	}
 
@@ -59,10 +57,8 @@ export function useStepperModel(props: StepperProps, emit: StepperEmit) {
 		emit('focus')
 	}
 
-	/** 用户输入后不再强制全选。 */
 	function onInput(event: UniInputEvent) {
 		if (!editing.value || !canEdit.value) return
-		selectionEnd.value = -1
 		draft.value = event.detail.value
 	}
 
@@ -86,6 +82,6 @@ export function useStepperModel(props: StepperProps, emit: StepperEmit) {
 	}
 
 	watch(canEdit, enabled => { if (!enabled) finishEdit(false) })
-	return { scale, value, precision, locked, canEdit, editing, draft, selectionEnd, rollMs, duration, atMin, atMax,
+	return { scale, value, precision, locked, canEdit, editing, draft, rollMs, duration, atMin, atMax,
 		allowed, advance, commit, beginEdit, onFocus, onInput, finishEdit }
 }

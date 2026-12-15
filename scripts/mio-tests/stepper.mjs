@@ -259,15 +259,15 @@ test('Stepper 小程序长按中途滚动或取消，只结算已同步的值', 
     ])
 })
 
-test('Stepper 编辑选中完整数值，确认、失焦相继到达也只提交一次，输入时不改模型', async t => {
+test('Stepper 聚焦保留原值，再次点入不重置草稿，确认和失焦只提交一次', async t => {
     const { model, input, events } = await setup(t, { editable: true, modelValue: 12.25, step: 0.25, unit: 'kg' })
     model.beginEdit()
     model.onFocus()
     model.onFocus()
     assert.equal(model.draft.value, '12.25')
-    assert.equal(model.selectionEnd.value, 5)
     input('13.14')
-    assert.equal(model.selectionEnd.value, -1)
+    model.beginEdit()
+    assert.equal(model.draft.value, '13.14')
     assert.equal(model.value.value, 12.25)
     assert.deepEqual(events, [['focus']])
     model.finishEdit(true)

@@ -19,8 +19,7 @@
 					<view class="mio-stepper-label" :class="{ 'mio-stepper-middle': segmented }" :style="surface">
 						<view class="mio-stepper-number" :class="{ 'mio-stepper-inline': inlineEdit }" :style="numberStyle">
 							<input v-if="editing" class="mio-stepper-input" :style="inputStyle" :type="inputType" :inputmode="inputMode" :value="draft"
-								:focus="editing" :selection-start="selectionEnd < 0 ? -1 : 0" :selection-end="selectionEnd"
-								confirm-type="done" @focus="onFocus" @input="onInput"
+								:focus="editing" confirm-type="done" @focus="onFocus" @input="onInput"
 								@confirm="finishEdit(true, $event.detail.value)" @blur="finishEdit(true, $event.detail.value)" />
 							<view v-else class="mio-stepper-digits" :class="{ 'mio-stepper-end': alignEnd && !inlineEdit, 'mio-stepper-readout': inlineEdit }"
 								:style="inlineEdit ? numberStyle : digitStyle">
@@ -67,7 +66,7 @@
 	})
 	const emit = defineEmits<StepperEmit>()
 	const model = useStepperModel(props, emit)
-	const { value, precision, atMin, atMax, locked, editing, draft, duration, selectionEnd, canEdit, beginEdit, onFocus, onInput, finishEdit } = model
+	const { value, precision, atMin, atMax, locked, editing, draft, duration, canEdit, beginEdit, onFocus, onInput, finishEdit } = model
 	const { active, touchStart, touchMove, touchEnd, mouseDown, reset } = useStepperInteraction(props, model)
 	const { split, pill, round, separate, textStyle, inputStyle, digitStyle, alignEnd, inlineEdit, numberStyle,
 		hintColor, focusStyle, surface, capsule, iconSize, button } = useStepperAppearance(props, useMioTheme(), model)
@@ -82,7 +81,7 @@
 	const symbolStyle = computed(() => ({ transform: 'translateX(' + offset.value / 2 + 'px)' }))
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const inputMode = computed(() => model.scale.value.min < 0 ? 'text' : 'decimal')
-	// Web 的 number 输入框不支持选区，使用文本选区配合数字键盘。
+	// Web 用文本输入框保留小数草稿和手动选区，键盘由 inputmode 指定。
 	// #ifdef WEB
 	const inputType = 'text'
 	// #endif
