@@ -139,6 +139,10 @@
 			"style": { "navigationBarTitleText": "Slider 滑块" }
 		},
 		{
+			"path": "pages/component/stepper",
+			"style": { "navigationBarTitleText": "Stepper 步进器" }
+		},
+		{
 			"path": "pages/component/tabs",
 			"style": { "navigationBarTitleText": "mio-tabs" }
 		},

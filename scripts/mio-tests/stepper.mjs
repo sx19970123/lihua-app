@@ -1,0 +1,452 @@
+import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
+import test from 'node:test'
+import { nextTick } from 'vue'
+import { mount } from './runtime.mjs'
+
+// 松手的触点只出现在 changedTouches 中，保留负数标识和屏幕坐标。
+function touch(identifier = -1, dx = 0, dy = 0, ended = false) {
+    const point = { identifier, screenX: 50 + dx, screenY: 100 + dy }
+    return { touches: ended ? [] : [point], changedTouches: [point] }
+}
+
+// 让长按计时和按压回弹使用同一时钟，记录来自实际组件的触感和事件。
+async function setup(t, props = {}, targets) {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    const pulses = []
+    t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
+    let hide
+    const { state, events, unmount, props: input } = await mount(t, 'stepper', props, { onPageHide(fn) { hide = fn } }, {}, targets)
+    return {
+        ...state, events, unmount, hide, pulses,
+        tick: ms => t.mock.timers.tick(ms),
+        set: async values => { Object.assign(input, values); await nextTick() },
+        start: (direction = 1) => state.touchStart(touch(), direction),
+        end: (cancel = false) => state.touchEnd(touch(-1, 0, 0, true), cancel),
+        input: value => state.model.onInput({ detail: { value } }),
+    }
+}
+
+test('Stepper 默认不能直接输入，点按松手才增加一步并轻震一次', async t => {
+    const { model, start, end, tick, active, events, pulses } = await setup(t, { min: 1, step: 2 })
+    assert.equal(model.value.value, 1)
+    model.beginEdit()
+    assert.equal(model.editing.value, false)
+    start(-1)
+    assert.equal(active.value, 0)
+    end()
+    start()
+    tick(349)
+    assert.equal(active.value, 1)
+    assert.deepEqual(events, [])
+    end()
+    end()
+    tick(500)
+    assert.equal(active.value, 0)
+    assert.equal(model.value.value, 3)
+    assert.ok(model.duration.value > 0)
+    assert.deepEqual(events, [['update:modelValue', 3], ['change', 3]])
+    assert.deepEqual(pulses, ['light'])
+})
+
+test('Stepper 默认双键挤压向按下侧让位，长按不回弹，换向后反向移动，离页回中', async t => {
+    const { start, end, tick, offset, capsule, hide } = await setup(t, { modelValue: 2 })
+    const bounds = { ...capsule.value }
+    start()
+    await nextTick()
+    tick(350)
+    const pressed = offset.value
+    assert.ok(pressed < 0)
+    tick(150)
+    assert.equal(offset.value, pressed)
+    assert.deepEqual(capsule.value, bounds)
+    end()
+    await nextTick()
+    tick(16)
+    const returning = offset.value
+    assert.ok(returning > pressed && returning < 0)
+    start(-1)
+    await nextTick()
+    assert.ok(Math.abs(offset.value - returning) < 1e-9)
+    tick(200)
+    assert.equal(offset.value, -pressed)
+    hide()
+    tick(500)
+    assert.equal(offset.value, 0)
+})
+
+test('Stepper 一体式默认三段，切换胶囊保留数值，两种形状按压只高亮当前一端', async t => {
+    const { start, end, tick, set, segmented, round, offset, plus, minus, events } = await setup(t, { variant: 'pill', modelValue: 9 })
+    assert.equal(segmented.value, true)
+    for (const shape of ['default', 'round']) {
+        await set({ shape })
+        assert.equal(round.value, shape === 'round')
+        assert.equal(segmented.value, shape !== 'round')
+        start()
+        await nextTick()
+        tick(120)
+        assert.equal(offset.value, 0)
+        assert.ok(plus.value.highlight)
+        assert.ok(!minus.value.highlight)
+        end()
+        assert.ok(!plus.value.highlight)
+    }
+    assert.deepEqual(events, [
+        ['update:modelValue', 10], ['change', 10], ['update:modelValue', 11], ['change', 11],
+    ])
+})
+
+test('Stepper 零值只留加号，按住只变色，收展中可折返，最小值非零时不收起', async t => {
+    const { start, end, tick, set, visible, reveal, offset, plus, atMin } = await setup(t, { variant: 'collapsible' })
+    const idle = plus.value.style
+    assert.equal(visible.value, false)
+    start()
+    await nextTick()
+    tick(100)
+    assert.notEqual(plus.value.style.backgroundColor, idle.backgroundColor)
+    assert.equal(plus.value.style.width, idle.width)
+    assert.equal(plus.value.style.height, idle.height)
+    assert.equal(offset.value, 0)
+    end()
+    await nextTick()
+    tick(32)
+    assert.ok(reveal.value > 0 && reveal.value < 1)
+    assert.equal(visible.value, true)
+    start(-1)
+    end()
+    await nextTick()
+    tick(300)
+    assert.equal(visible.value, false)
+    await set({ min: 1 })
+    tick(300)
+    assert.equal(atMin.value, true)
+    assert.equal(visible.value, true)
+})
+
+test('Stepper 长按减到零，收起动画结束后保留触摸节点至松手，下一次加号正常展开', async t => {
+    const { start, tick, end, visible, active, events } = await setup(t, { variant: 'collapsible', modelValue: 1 })
+    start(-1)
+    tick(350)
+    await nextTick()
+    tick(600)
+    assert.equal(visible.value, true)
+    assert.deepEqual(events, [['update:modelValue', 0]])
+    end()
+    await nextTick()
+    tick(300)
+    assert.equal(visible.value, false)
+    assert.equal(active.value, 0)
+    start()
+    end()
+    await nextTick()
+    tick(300)
+    assert.equal(visible.value, true)
+    assert.deepEqual(events.slice(1), [['change', 0], ['update:modelValue', 1], ['change', 1]])
+})
+
+test('Stepper 仅一体式使用 shape，其他外观下更改形状不会打断已有操作', async t => {
+    const { start, end, tick, set, active, offset, events } = await setup(t)
+    for (const [variant, shape] of [['split', 'round'], ['collapsible', 'default']]) {
+        await set({ variant })
+        start()
+        await nextTick()
+        tick(350)
+        const held = offset.value
+        await set({ shape })
+        assert.equal(active.value, 1)
+        assert.equal(offset.value, held)
+        tick(150)
+        end()
+    }
+    assert.deepEqual(events, [
+        ['update:modelValue', 1], ['update:modelValue', 2], ['change', 2],
+        ['update:modelValue', 3], ['update:modelValue', 4], ['change', 4],
+    ])
+})
+
+test('Stepper 长按满 350ms 生效，之后每 150ms 一步，父级逐次回写不中断，松手只提交一次', async t => {
+    const { model, start, end, tick, set, events, pulses } = await setup(t, { modelValue: 10, step: 0.25 })
+    start(-1)
+    tick(349)
+    assert.deepEqual(events, [])
+    tick(1)
+    assert.deepEqual(events, [['update:modelValue', 9.75]])
+    assert.ok(model.duration.value > 0 && model.duration.value < 150)
+    await set({ modelValue: 9.75 })
+    tick(149)
+    assert.equal(model.value.value, 9.75)
+    tick(1)
+    await set({ modelValue: 9.5 })
+    tick(150)
+    assert.equal(model.value.value, 9.25)
+    assert.equal(events.length, 3)
+    end()
+    tick(500)
+    assert.deepEqual(events, [
+        ['update:modelValue', 9.75], ['update:modelValue', 9.5], ['update:modelValue', 9.25], ['change', 9.25],
+    ])
+    assert.deepEqual(pulses, [])
+})
+
+test('Stepper 从零长按到上限停住，释放后可立即反向，关闭数字动画仍能步进', async t => {
+    const { start, tick, model, end, events } = await setup(t, { variant: 'collapsible', animated: false, max: 3, step: 2 })
+    start()
+    tick(350)
+    tick(150)
+    tick(600)
+    assert.equal(model.atMax.value, true)
+    assert.equal(model.duration.value, 0)
+    assert.deepEqual(events, [['update:modelValue', 2], ['update:modelValue', 3]])
+    end()
+    start()
+    end()
+    start(-1)
+    end()
+    assert.deepEqual(events.slice(2), [['change', 3], ['update:modelValue', 2], ['change', 2]])
+})
+
+test('Stepper 忽略第二指的移动、取消和抬起，负标识的首指仍可松手提交', async t => {
+    const { touchStart, touchMove, touchEnd, start, end, active, events } = await setup(t, { modelValue: 5 })
+    const first = touch().touches[0]
+    const second = touch(0, 60).touches[0]
+    const both = { touches: [first, second], changedTouches: [second] }
+    touchStart(both, -1)
+    assert.equal(active.value, 0)
+    start()
+    for (const cancel of [true, false]) {
+        touchStart(both, -1)
+        touchMove(both)
+        touchEnd({ touches: [first], changedTouches: [second] }, cancel)
+        assert.equal(active.value, 1)
+        assert.deepEqual(events, [])
+    }
+    end()
+    assert.deepEqual(events, [['update:modelValue', 6], ['change', 6]])
+})
+
+test('Stepper 系统取消、滚动及松手才越过阈值均不误触，下一次轻微移动仍可点按', async t => {
+    const { start, end, touchMove, touchEnd, tick, events, pulses } = await setup(t)
+    start()
+    end(true)
+    start()
+    touchMove(touch(-1, 0, -6))
+    tick(500)
+    end()
+    start()
+    touchEnd(touch(-1, 6, 0, true), false)
+    tick(500)
+    assert.deepEqual(events, [])
+    assert.deepEqual(pulses, [])
+    start()
+    touchMove(touch(-1, 5, -5))
+    end()
+    assert.deepEqual(events, [['update:modelValue', 1], ['change', 1]])
+})
+
+test('Stepper 小程序长按中途滚动或取消，只结算已同步的值', async t => {
+    const { start, tick, touchMove, end, events } = await setup(t, {}, new Set(['MP-WEIXIN']))
+    start()
+    tick(350)
+    touchMove(touch(-1, 0, 20))
+    tick(600)
+    end()
+    start()
+    tick(350)
+    end(true)
+    tick(600)
+    assert.deepEqual(events, [
+        ['update:modelValue', 1], ['change', 1], ['update:modelValue', 2], ['change', 2],
+    ])
+})
+
+test('Stepper 编辑选中完整数值，确认、失焦相继到达也只提交一次，输入时不改模型', async t => {
+    const { model, input, events } = await setup(t, { editable: true, modelValue: 12.25, step: 0.25, unit: 'kg' })
+    model.beginEdit()
+    model.onFocus()
+    model.onFocus()
+    assert.equal(model.draft.value, '12.25')
+    assert.equal(model.selectionEnd.value, 5)
+    input('13.14')
+    assert.equal(model.selectionEnd.value, -1)
+    assert.equal(model.value.value, 12.25)
+    assert.deepEqual(events, [['focus']])
+    model.finishEdit(true)
+    model.finishEdit(true)
+    assert.equal(model.editing.value, false)
+    assert.equal(model.duration.value, 0)
+    assert.deepEqual(events, [['focus'], ['update:modelValue', 13.25], ['change', 13.25], ['blur']])
+})
+
+test('Stepper 快速确认采用事件终值，输入节流和迟到的失焦不会截断或覆盖小数', async t => {
+    const { model, input, events, digitStyle } = await setup(t, { variant: 'pill', editable: true, max: 23, step: 0.25, modelValue: 8.5 })
+    const before = digitStyle.value.width
+    model.beginEdit()
+    assert.equal(model.draft.value, '8.50')
+    input('8')
+    model.finishEdit(true, '8.72')
+    input('8.7')
+    model.finishEdit(true, '8')
+    assert.equal(digitStyle.value.width, before)
+    assert.deepEqual(events, [['update:modelValue', 8.75], ['change', 8.75]])
+})
+
+test('Stepper Web 快速输入后直接点加号，使用焦点框中的完整小数再步进', async t => {
+    const previous = { window: globalThis.window, document: globalThis.document, HTMLInputElement: globalThis.HTMLInputElement }
+    t.after(() => {
+        for (const [key, value] of Object.entries(previous)) {
+            if (value === undefined) delete globalThis[key]
+            else globalThis[key] = value
+        }
+    })
+    globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }) }
+    globalThis.HTMLInputElement = class { value = '12.25' }
+    globalThis.document = { activeElement: new HTMLInputElement() }
+    const { start, end, model, input, events } = await setup(t, {
+        editable: true, modelValue: 8.5, step: 0.25, variant: 'pill'
+    }, new Set(['WEB']))
+    model.beginEdit()
+    model.onFocus()
+    input('1')
+    start()
+    end()
+    assert.deepEqual(events, [
+        ['focus'], ['update:modelValue', 12.25], ['change', 12.25], ['blur'], ['update:modelValue', 12.5], ['change', 12.5]
+    ])
+})
+
+test('Stepper 极小步长在编辑时展开为十进制，空值终态仍恢复原值', async t => {
+    const { model, input, events } = await setup(t, { editable: true, min: -1e-7, step: 1e-8 })
+    model.beginEdit()
+    assert.equal(model.draft.value, '-0.00000010')
+    input('1')
+    model.finishEdit(true, '')
+    assert.equal(model.value.value, -1e-7)
+    assert.deepEqual(events, [])
+})
+
+test('Stepper 清空、无效值和同值只通知焦点变化，越界输入提交到边界', async t => {
+    const { model, input, events } = await setup(t, { modelValue: 5, max: 8, editable: true })
+    for (const text of ['', '-', '5.0', '99']) {
+        model.beginEdit()
+        assert.equal(model.draft.value, '5')
+        model.onFocus()
+        input(text)
+        model.finishEdit(true)
+        const changed = text === '99' ? [['update:modelValue', 8], ['change', 8]] : []
+        assert.deepEqual(events.splice(0), [['focus'], ...changed, ['blur']])
+    }
+    assert.equal(model.value.value, 8)
+})
+
+test('Stepper 编辑时点加号先提交草稿，迟到的失焦不会覆盖步进结果', async t => {
+    const { model, start, end, input, events } = await setup(t, { modelValue: 2, editable: true })
+    model.beginEdit()
+    model.onFocus()
+    input('9')
+    start()
+    model.finishEdit(true)
+    end()
+    assert.deepEqual(events, [
+        ['focus'], ['update:modelValue', 9], ['change', 9], ['blur'], ['update:modelValue', 10], ['change', 10],
+    ])
+})
+
+test('Stepper 关闭编辑或外部改值取消草稿，禁用与只读同时阻止加减和输入', async t => {
+    const { model, start, tick, end, input, set, events } = await setup(t, { editable: true, modelValue: 2 })
+    for (const change of [{ editable: false }, { modelValue: 7 }, { disabled: true }, { readonly: true }]) {
+        await set({ editable: true, disabled: false, readonly: false, modelValue: 2 })
+        model.beginEdit()
+        model.onFocus()
+        input('4')
+        await set(change)
+        assert.equal(model.editing.value, false)
+        model.finishEdit(true)
+        if (change.disabled || change.readonly) {
+            model.beginEdit()
+            assert.equal(model.editing.value, false)
+            start()
+            tick(500)
+            end()
+        }
+        assert.equal(model.value.value, change.modelValue ?? 2)
+        assert.deepEqual(events.splice(0), [['focus'], ['blur']])
+    }
+})
+
+test('Stepper 切换外观、形状或锁定状态停止连按，外部新值与范围优先，松手不重复通知', async t => {
+    const { model, start, tick, end, set, active, events } = await setup(t)
+    for (const change of [{ variant: 'pill' }, { shape: 'round' }, { disabled: true }, { readonly: true }, { modelValue: 20 }, { max: 3 }]) {
+        await set({ disabled: false, readonly: false })
+        const next = model.value.value + 1
+        start()
+        tick(350)
+        await set(change)
+        assert.equal(active.value, 0)
+        tick(500)
+        end()
+        assert.equal(model.value.value, change.max ?? change.modelValue ?? next)
+        assert.deepEqual(events.splice(0), [['update:modelValue', next]])
+    }
+})
+
+test('Stepper 离页与卸载清理在途手势和计时器，迟到的松手不改值', async t => {
+    const { start, end, tick, hide, unmount, events } = await setup(t)
+    start()
+    tick(349)
+    hide()
+    tick(500)
+    end()
+    assert.deepEqual(events, [])
+    start()
+    tick(350)
+    unmount()
+    tick(500)
+    end()
+    assert.deepEqual(events, [['update:modelValue', 1]])
+})
+
+test('Stepper Web 主键连按、拖离、窗口失焦和卸载均回收监听，触摸合成的鼠标事件不再加一次', async t => {
+    const previous = globalThis.window
+    const host = globalThis.window = new EventTarget()
+    host.matchMedia = () => ({ matches: false, addEventListener() {} })
+    t.after(() => {
+        if (previous === undefined) delete globalThis.window
+        else globalThis.window = previous
+    })
+    const { start, end, tick, mouseDown, unmount, events } = await setup(t, {}, new Set(['WEB']))
+    const left = { clientX: 20, clientY: 80, button: 0 }
+    // 松手、拖动与失焦从浏览器窗口派发。
+    function dispatch(name, overrides = {}) {
+        host.dispatchEvent(Object.assign(new Event(name), left, overrides))
+    }
+    // 未结束的鼠标操作才能保留窗口级监听。
+    function checkReleased() {
+        for (const name of ['mouseup', 'mousemove', 'blur']) assert.equal(getEventListeners(host, name).length, 0)
+    }
+    mouseDown({ ...left, button: 2 }, 1)
+    checkReleased()
+    start()
+    end()
+    mouseDown(left, 1)
+    dispatch('mouseup')
+    assert.deepEqual(events.splice(0), [['update:modelValue', 1], ['change', 1]])
+    tick(700)
+    mouseDown(left, 1)
+    tick(350)
+    tick(150)
+    dispatch('mouseup')
+    assert.deepEqual(events.splice(0), [['update:modelValue', 2], ['update:modelValue', 3], ['change', 3]])
+    checkReleased()
+    mouseDown(left, 1)
+    dispatch('mousemove', { clientX: 26 })
+    checkReleased()
+    mouseDown(left, 1)
+    dispatch('blur')
+    checkReleased()
+    mouseDown(left, 1)
+    unmount()
+    checkReleased()
+    tick(500)
+    dispatch('mouseup')
+    assert.deepEqual(events, [])
+})

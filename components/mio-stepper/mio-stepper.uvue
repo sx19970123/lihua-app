@@ -1,0 +1,198 @@
+<template>
+	<view class="mio-stepper" :class="props.rootClass" :style="rootStyle">
+		<view class="mio-stepper-track">
+			<view v-if="split || round" class="mio-stepper-capsule" :style="capsule">
+				<view v-if="split" class="mio-stepper-divider" :style="dividerStyle" />
+			</view>
+			<view v-if="visible" class="mio-stepper-body" :class="{ 'mio-stepper-docked': split }" :style="revealStyle">
+				<view class="mio-stepper-hit" :class="{ 'mio-stepper-dock': split, 'mio-stepper-action': !locked && !atMin }"
+					@touchstart="touchStart($event, -1)" @touchmove="touchMove" @touchend="touchEnd($event, false)"
+					@touchcancel="touchEnd($event, true)" @mousedown="mouseDown($event, -1)" @click.stop>
+					<view class="mio-stepper-key" :class="minusClass" :style="minus.style">
+						<view v-if="minus.highlight" class="mio-stepper-highlight" :class="minus.highlight" />
+						<view class="mio-stepper-symbol" :style="symbolStyle">
+							<mio-icon name="minus" :size="iconSize" :color="minus.color" />
+						</view>
+					</view>
+				</view>
+				<view class="mio-stepper-field" :class="{ 'mio-stepper-before': split, 'mio-stepper-action': canEdit }" @click.stop="editValue">
+					<view class="mio-stepper-label" :class="{ 'mio-stepper-middle': segmented }" :style="surface">
+						<input v-if="editing" class="mio-stepper-input" :style="inputStyle" :type="inputType" :inputmode="inputMode" :value="draft"
+							:focus="editing" :selection-start="selectionEnd < 0 ? -1 : 0" :selection-end="selectionEnd"
+							confirm-type="done" @focus="onFocus" @input="onInput"
+							@confirm="finishEdit(true, $event.detail.value)" @blur="finishEdit(true, $event.detail.value)" />
+						<view v-else class="mio-stepper-digits" :class="{ 'mio-stepper-end': alignEnd }" :style="digitStyle">
+							<mio-count-to :value="value" mode="roll" :precision="precision" :duration="duration" :root-style="textStyle" />
+						</view>
+						<text v-if="props.unit" class="mio-stepper-unit" :style="textStyle">{{ props.unit }}</text>
+					</view>
+				</view>
+			</view>
+			<view class="mio-stepper-hit" :class="{ 'mio-stepper-action': !locked && !atMax }"
+				@touchstart="touchStart($event, 1)" @touchmove="touchMove" @touchend="touchEnd($event, false)"
+				@touchcancel="touchEnd($event, true)" @mousedown="mouseDown($event, 1)" @click.stop>
+				<view class="mio-stepper-key" :class="plusClass" :style="plus.style">
+					<view v-if="plus.highlight" class="mio-stepper-highlight" :class="plus.highlight" />
+					<view class="mio-stepper-symbol" :style="symbolStyle">
+						<mio-icon name="plus" :size="iconSize" :color="plus.color" />
+					</view>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第三级，触摸共用同一套交互，Web 补充窗口级鼠标松开和失焦处理。
+	import { computed } from 'vue'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
+	import { useStepperModel } from './core/model'
+	import { useStepperInteraction } from './core/interaction'
+	import { useStepperMotion } from './core/motion'
+	import { useStepperAppearance } from './core/appearance'
+	import type { StepperProps, StepperEmit } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<StepperProps>(), {
+		variant: 'split', shape: 'default', size: 'default', min: 0, step: 1, animated: true, editable: false, color: 'primary'
+	})
+	const emit = defineEmits<StepperEmit>()
+	const model = useStepperModel(props, emit)
+	const { value, precision, atMin, atMax, locked, editing, draft, duration, selectionEnd, canEdit, beginEdit, onFocus, onInput, finishEdit } = model
+	const { active, touchStart, touchMove, touchEnd, mouseDown, reset } = useStepperInteraction(props, model)
+	const { split, pill, round, separate, textStyle, inputStyle, digitStyle, alignEnd, surface, capsule, iconSize, button } =
+		useStepperAppearance(props, useMioTheme(), model)
+	const collapsed = computed(() => separate.value && model.scale.value.min === 0 && value.value === 0)
+	const { offset, reveal, settle } = useStepperMotion(props, active, collapsed)
+	// 长按减到零后保留原触摸节点，直到松手或取消。
+	const visible = computed(() => !collapsed.value || reveal.value > 0 || active.value === -1)
+	const revealStyle = computed(() => separate.value ? {
+		opacity: reveal.value, transform: 'translateX(' + (1 - reveal.value) * MIO_HIT_SIZE + 'px)'
+	} : {})
+	const dividerStyle = computed(() => ({ transform: 'translateX(' + offset.value + 'px)' }))
+	const symbolStyle = computed(() => ({ transform: 'translateX(' + offset.value / 2 + 'px)' }))
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const inputMode = computed(() => model.scale.value.min < 0 ? 'text' : 'decimal')
+	// Web 的 number 输入框不支持选区，使用文本选区配合数字键盘。
+	// #ifdef WEB
+	const inputType = 'text'
+	// #endif
+	// #ifndef WEB
+	const inputType = computed(() => model.scale.value.min < 0 ? 'text' : 'digit')
+	// #endif
+	const segmented = computed(() => pill.value && !round.value)
+	const minus = computed(() => button(false, atMin.value, active.value === -1))
+	const plus = computed(() => button(true, atMax.value, active.value === 1))
+	const minusClass = computed(() => [segmented.value ? 'mio-stepper-segment-left' : '', round.value ? 'mio-stepper-round-left' : ''])
+	const plusClass = computed(() => [segmented.value ? 'mio-stepper-segment-right' : '', round.value ? 'mio-stepper-round-right' : ''])
+
+	/** 收起中的数字和长按中的控件不进入编辑。 */
+	function editValue() {
+		if (!collapsed.value && !active.value) beginEdit()
+	}
+
+	onPageHide(() => {
+		reset()
+		settle()
+	})
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.mio-stepper, .mio-stepper-track, .mio-stepper-body {
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+		flex-shrink: 0;
+	}
+	.mio-stepper-track, .mio-stepper-body { position: relative; }
+	.mio-stepper-docked { padding-right: var(--mio-hit-size); }
+	.mio-stepper-dock { position: absolute; right: 0; top: 0; }
+	.mio-stepper-capsule {
+		position: absolute;
+		right: 0;
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius-full);
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+	}
+	.mio-stepper-divider {
+		width: 1px;
+		height: 50%;
+		background-color: var(--mio-inactive-bg);
+	}
+	.mio-stepper-hit {
+		width: var(--mio-hit-size);
+		height: var(--mio-hit-size);
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+	.mio-stepper-key {
+		width: var(--mio-hit-size);
+		position: relative;
+		border-radius: var(--mio-radius-full);
+		align-items: center;
+		justify-content: center;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.mio-stepper-highlight {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+	.mio-stepper-symbol {
+		align-items: center;
+		justify-content: center;
+		height: 100%;
+		overflow: visible;
+	}
+	.mio-stepper-segment-left {
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius-md) 0 0 var(--mio-radius-md);
+	}
+	.mio-stepper-segment-right {
+		background-color: var(--mio-secondary-bg);
+		border-radius: 0 var(--mio-radius-md) var(--mio-radius-md) 0;
+	}
+	.mio-stepper-round-left { border-radius: var(--mio-radius-full) 0 0 var(--mio-radius-full); }
+	.mio-stepper-round-right { border-radius: 0 var(--mio-radius-full) var(--mio-radius-full) 0; }
+	.mio-stepper-field {
+		height: var(--mio-hit-size);
+		min-width: var(--mio-hit-size);
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+	.mio-stepper-before {
+		align-items: flex-end;
+		padding-right: var(--mio-gap-md);
+	}
+	.mio-stepper-label {
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+	.mio-stepper-middle {
+		background-color: var(--mio-secondary-bg);
+		min-width: var(--mio-hit-size);
+		padding: 0 var(--mio-gap-sm);
+		margin: 0 2px;
+	}
+	.mio-stepper-unit { margin-left: var(--mio-gap-xs); white-space: nowrap; }
+	.mio-stepper-digits { align-items: center; overflow: visible; }
+	.mio-stepper-end { align-items: flex-end; }
+	.mio-stepper-input { padding: 0; height: 100%; }
+	/* #ifdef WEB */
+	.mio-stepper-track { user-select: none; touch-action: manipulation; }
+	.mio-stepper-action { cursor: pointer; }
+	/* #endif */
+	@import '@/styles/mio/press.scss';
+</style>

@@ -1,6 +1,6 @@
 # Mio UI 接入与迁移
 
-本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 45 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
+本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 46 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
 ## 在本仓库开发
 
@@ -97,6 +97,17 @@
 ```
 
 验证码重发只需给按钮传 `countdown`。发送成功后再将 `resendAt` 更新为下次可发送的时间戳。冷却到期触发 `countdown-finish`，外部的 `disabled` 和 `loading` 仍生效。[倒计时示例](../pages/component/count-down.uvue)还演示了自定义活动时间和取消自动跳转。
+
+### 步进器
+
+[Stepper 步进器](./mio-stepper.md) 默认显示数值和一对加减键。设置 `variant="pill"` 使用圆角三段式，再加 `shape="round"` 切换为连续胶囊。`variant="collapsible"` 适用于从零开始选购的列表。只有默认的 `split` 外观有按压形变。
+
+```vue
+<mio-stepper v-model="adults" :min="1" :max="10" unit="位" />
+<mio-stepper v-model="weight" variant="pill" :step="0.25" unit="kg" editable @change="saveWeight" />
+```
+
+长按期间 `v-model` 实时更新，结束时数值有变化才发出一次 `change`。直接输入默认关闭。[示例页](../pages/component/stepper.uvue) 可对照三种外观、数字进退位和小数输入。
 
 ### 滑块
 
@@ -273,7 +284,7 @@ const popover = usePopover<Series>()
 ## 在新项目里使用
 
 1. 已拿到发布包时，直接使用其中的 `uni_modules/`。从源码生成发布包时，在仓库根目录使用 Node.js 22.18 或更高版本运行 `npm run mio:build`。
-2. 两套构建结果分别在 `dist/mio/lite/uni_modules/` 和 `dist/mio/standard/uni_modules/`。将选定版本的模块复制到目标工程的 `uni_modules/`。切换版本时完整替换旧的 Mio 模块，保留其他业务模块。Lite 只有 `mio-ui`。标准版同时带有 8 个 `mio-native-*` 插件。标准版升级插件或从 Lite 切换到标准版后，重建 App 自定义基座。
+2. 两套构建结果分别在 `dist/mio/lite/uni_modules/` 和 `dist/mio/standard/uni_modules/`。将选定版本的模块复制到目标工程的 `uni_modules/`。切换版本时完整替换旧的 Mio 模块，保留其他业务模块。Lite 只有 `mio-ui`。标准版同时带有包内 `mio-ui/package.json` 列出的 `mio-native-*` 插件。标准版升级插件或从 Lite 切换到标准版后，重建 App 自定义基座。
 3. 在 `App.uvue` 的全局样式引入变量与排版类。宿主有自己的全局样式时，把原来的样式保留在后面。
 
 ```scss
