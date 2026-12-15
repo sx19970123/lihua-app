@@ -200,7 +200,9 @@
 		align-self: center;
 		align-items: center;
 		justify-content: center;
+		/* #ifndef APP */
 		max-width: 100%;
+		/* #endif */
 		flex-shrink: 1;
 		overflow: visible;
 	}
