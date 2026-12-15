@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mioSource } from './runtime.mjs'
 
+const { arrowGlyph, arrowStyle } = await import(mioSource('components/mio-tooltip/core/position.ts'))
 const { placeTooltip } = await import(mioSource('components/mio-tooltip/core/layout.ts'))
 
 // 所有坐标都以视口为原点，保留容器与屏幕之间的偏移。
@@ -22,6 +23,49 @@ test('Tooltip 四向定位以箭头尖端计算间距，外接矩形包含箭头
     ]) {
         assert.deepEqual(placeTooltip(area, target, bubble, placement, 8, true), { placement, rect, body, arrowCenter })
     }
+})
+
+for (const length of [28, 32, 40, 64]) test(`Tooltip 圆形与胶囊气泡四向覆盖箭头侧角和背面，长边 ${length}px`, () => {
+    const diameter = Math.min(length, 40)
+    for (const placement of ['left', 'right', 'top', 'bottom']) {
+        const horizontal = placement === 'left' || placement === 'right'
+        const size = horizontal ? { width: length, height: diameter } : { width: diameter, height: length }
+        const plan = placeTooltip(area, target, size, placement, 8, true, undefined, true)
+        const style = arrowStyle(plan, '#000')
+        const edge = placement === 'left' || placement === 'top' ? length : 0
+        const radius = diameter / 2
+        assert.deepEqual(style, {
+            left: (horizontal ? edge : radius) - 8 + 'px',
+            top: (horizontal ? radius : edge) - 8 + 'px',
+            color: '#000'
+        })
+        // 检查字形的底边两端都落在圆弧内部。
+        const center = parseFloat(horizontal ? style.top : style.left) + 8
+        for (const corner of [center - 7.25, center + 7.25]) {
+            assert.ok(Math.hypot(radius - 3, corner - radius) < radius)
+        }
+    }
+})
+
+test('Tooltip 按箭头底边两端选择轮廓，刚好与圆角相切时保留直边', () => {
+    const size = { width: 60, height: 29 }
+    const side = placeTooltip(area, target, size, 'left', 8, true, undefined, true)
+    assert.equal(arrowGlyph(side, '14px'), '\ue907')
+    assert.equal(arrowGlyph(side, 8), '\ue903')
+    assert.equal(arrowGlyph(side, 8.5), '\ue903')
+    assert.equal(arrowGlyph(side, 20), '\ue907')
+    const top = placeTooltip(area, target, size, 'top', 8, true, undefined, true)
+    assert.equal(arrowGlyph(top, 20), '\ue900')
+})
+
+test('Tooltip 正圆贴边时保留安全偏移，侧角将露出时隐藏箭头', () => {
+    const circle = { width: 40, height: 40 }
+    const place = x => placeTooltip(area, box(x, 88, 24, 24), circle, 'top', 8, true, undefined, true)
+    assert.equal(place(14).arrowCenter, 18)
+    assert.equal(arrowGlyph(place(14), '50%'), '\ue904')
+    assert.equal(place(13).arrowCenter, null)
+    assert.equal(place(10).arrowCenter, null)
+    assert.deepEqual(place(10).rect, place(10).body)
 })
 
 test('Tooltip 靠近边缘时本体限位，箭头保持对准中心，遇到圆角或过短的边则隐藏', () => {

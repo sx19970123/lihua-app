@@ -151,6 +151,106 @@ test('Tooltip Web 滚动时只扣一次上下栏高度，切换 fixed 后请求�
     }
 })
 
+for (const controlled of [false, true]) test(`Tooltip 横竖屏切换只更新位置，保留${controlled ? '受控' : '非受控'}提示`, async t => {
+    const { state, events, anchor } = await fixture(t, controlled ? { visible: true } : { duration: 0 })
+    if (!controlled) {
+        state.click()
+        await flush()
+    }
+    events.length = 0
+    uni.getWindowInfo = () => ({ windowWidth: 750, windowHeight: 360, screenHeight: 360 })
+    Object.assign(anchor, { left: 260, top: 200 })
+    state.refresh()
+    await flush()
+    assert.equal(state.shown.value, true)
+    assert.deepEqual(events, [['layout', { placement: 'top', rect: { left: 250, top: 156, width: 60, height: 36 } }]])
+})
+
+test('Tooltip 连续改变窗口时丢弃过期量测，临时空尺寸重试期间保持原布局', async t => {
+    const { state, anchor, frame, events } = await fixture(t, { visible: true, maxWidth: 500 })
+    const initial = state.plan.value
+    let resolveOld
+    const read = state.anchor.value.getBoundingClientRectAsync
+    state.anchor.value.getBoundingClientRectAsync = () => new Promise(resolve => { resolveOld = resolve })
+    state.refresh()
+    await flush()
+    state.anchor.value.getBoundingClientRectAsync = read
+    uni.getWindowInfo = () => ({ windowWidth: 750, windowHeight: 360, screenHeight: 360 })
+    Object.assign(anchor, { left: 260, top: 200 })
+    frame.width = 0
+    state.refresh()
+    await flush()
+    assert.equal(state.position.value.maxWidth, '500px')
+    resolveOld({ left: 10, top: 700, width: 40, height: 40 })
+    await flush()
+    assert.deepEqual(state.plan.value, initial)
+    frame.width = 420
+    t.mock.timers.tick(32)
+    await flush()
+    assert.equal(state.plan.value.body.width, 420)
+    assert.equal(state.plan.value.body.top, 156)
+    assert.deepEqual(events.map(([name]) => name), ['show', 'layout', 'layout'])
+})
+
+test('Tooltip fixed 离屏时立即隐藏，不在视口原点淡出，重新入屏后正常显示', async t => {
+    const { state, scroll, anchor, events } = await fixture(t, { visible: true, position: 'fixed', closeOnScroll: false })
+    const before = state.position.value.transform
+    anchor.top = -100
+    scroll()
+    await flush()
+    assert.equal(state.plan.value, null)
+    assert.equal(state.position.value.transform, before)
+    assert.deepEqual(state.motion.value, { opacity: 0, transitionDuration: '0ms' })
+    anchor.top = 420
+    scroll()
+    await flush()
+    assert.equal(state.position.value.transform, 'translate(110px, 376px)')
+    assert.deepEqual(state.motion.value, { opacity: 1, transitionDuration: '120ms' })
+    assert.deepEqual(events.map(([name]) => name), ['show', 'layout', 'hide', 'show', 'layout'])
+})
+
+test('Tooltip 淡出未结束就重新显示，延续原来的一次展示', async t => {
+    const { state, props, events } = await fixture(t, { visible: true })
+    props.visible = false
+    await flush()
+    t.mock.timers.tick(48)
+    props.visible = true
+    await flush()
+    t.mock.timers.tick(120)
+    assert.equal(state.shown.value, true)
+    assert.deepEqual(events.map(([name]) => name), ['show', 'layout'])
+    props.visible = false
+    await flush()
+    t.mock.timers.tick(120)
+    assert.deepEqual(events.map(([name]) => name), ['show', 'layout', 'hide'])
+})
+
+for (const cancel of [true, false]) test(`Tooltip 淡出期间重开量测延迟，${cancel ? '再关闭仍通知隐藏' : '退场完成后才重新显示'}`, async t => {
+    const { state, props, events, anchor } = await fixture(t, { visible: true, position: 'fixed' })
+    const before = state.position.value.transform
+    const tip = state.tipStyle.value
+    props.visible = false
+    await flush()
+    t.mock.timers.tick(48)
+    let release
+    state.anchor.value.getBoundingClientRectAsync = () => new Promise(resolve => { release = resolve })
+    props.visible = true
+    await flush()
+    assert.equal(state.position.value.transform, before)
+    assert.equal(state.tipStyle.value, tip)
+    if (cancel) {
+        props.visible = false
+        await flush()
+    }
+    t.mock.timers.tick(72)
+    await flush()
+    assert.deepEqual(events.map(([name]) => name), ['show', 'layout', 'hide'])
+    release({ ...anchor })
+    await flush()
+    assert.equal(state.shown.value, !cancel)
+    assert.deepEqual(events.map(([name]) => name), cancel ? ['show', 'layout', 'hide'] : ['show', 'layout', 'hide', 'show', 'layout'])
+})
+
 test('Tooltip 原位提示抬升同级视图，退场完成后恢复原层级', async t => {
     const { state, props } = await fixture(t, { visible: false })
     assert.equal(state.hostStyle.value.zIndex, undefined)
@@ -189,6 +289,50 @@ test('Tooltip 只在气泡层淡入淡出，切换动画不重播，关闭动画
     t.mock.timers.tick(1)
     assert.equal(state.rendered.value, false)
     assert.deepEqual(events.map(([name]) => name), ['show', 'layout', 'hide', 'show', 'layout', 'hide'])
+})
+
+test('Tooltip 切换四向箭头时尖端朝向锚点，换色跟随外壳且无需重新量测', async t => {
+    const { state, props, reads, sizeReads } = await fixture(t, { visible: true })
+    const counts = [reads(), sizeReads()]
+    const initialColor = state.tipStyle.value.color
+    for (const [side, glyph] of [['top', '\ue900'], ['right', '\ue901'], ['bottom', '\ue902'], ['left', '\ue903']]) {
+        props.placement = side
+        await flush()
+        assert.equal(state.tipGlyph.value, glyph)
+    }
+    props.color = 'primary'
+    await flush()
+    assert.notEqual(state.tipStyle.value.color, initialColor)
+    assert.equal(state.tipStyle.value.color, state.surfaceStyle.value.backgroundColor)
+    assert.deepEqual([reads(), sizeReads()], counts)
+    props.arrow = false
+    await flush()
+    assert.equal(state.tipStyle.value, null)
+})
+
+test('Tooltip 大圆角胶囊在短边用弧形根部，长边和恢复默认圆角时用平直根部', async t => {
+    const { state, props, frame } = await fixture(t, { visible: true, placement: 'left', rootStyle: { borderRadius: '20px' } })
+    assert.equal(state.tipGlyph.value, '\ue907')
+    props.placement = 'top'
+    await flush()
+    assert.equal(state.tipGlyph.value, '\ue900')
+    frame.width = frame.height
+    state.refresh()
+    await flush()
+    for (const [side, glyph] of [['top', '\ue904'], ['right', '\ue905'], ['bottom', '\ue906'], ['left', '\ue907']]) {
+        props.placement = side
+        await flush()
+        assert.equal(state.tipGlyph.value, glyph)
+    }
+    props.rootStyle = 'border-radius: 20%'
+    await flush()
+    assert.equal(state.tipGlyph.value, '\ue903')
+    props.rootStyle = 'border-radius: 50%'
+    await flush()
+    assert.equal(state.tipGlyph.value, '\ue907')
+    props.rootStyle = undefined
+    await flush()
+    assert.equal(state.tipGlyph.value, '\ue903')
 })
 
 test('Tooltip 微信端向左显示时原位跟随滚动，切换方向不重复显隐', async t => {

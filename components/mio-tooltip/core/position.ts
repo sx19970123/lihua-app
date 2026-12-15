@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
 import type { ElementBox } from '@/utils/mio/components/measure'
 import { MIO_GAP_SM } from '@/utils/mio/tokens'
-import { placeTooltip, TOOLTIP_ARROW_HEIGHT } from './layout'
+import { placeTooltip, TOOLTIP_FLAT_HALF_WIDTH } from './layout'
 import type { TooltipLayout } from './layout'
 import type { TooltipProps } from '../types'
 
@@ -31,14 +31,31 @@ function availableArea(page: UniPage | null): ElementBox {
 		height: height - top - bottom - 2 * MIO_GAP_SM }
 }
 
-/** 箭头是一个绕边缘中心旋转的正方形，朝内的一半由气泡覆盖。 */
-export function arrowStyle(plan: TooltipLayout | null, backgroundColor: string) {
+// 字形按尖端指向排列，气泡在上时使用向下的箭头。
+const flatTips = { top: '\ue900', right: '\ue901', bottom: '\ue902', left: '\ue903' }
+const curvedTips = { top: '\ue904', right: '\ue905', bottom: '\ue906', left: '\ue907' }
+
+/** 依据箭头落在外壳的直边还是圆弧上选轮廓。大圆角胶囊横竖换向时也需要换形。 */
+export function arrowGlyph(plan: TooltipLayout | null, radius: string | number | undefined) {
+	if (plan == null || plan.arrowCenter == null) return ''
+	const { placement, body, arrowCenter } = plan
+	if (radius == null) return flatTips[placement]
+	const span = placement === 'left' || placement === 'right' ? body.height : body.width
+	const maxRadius = Math.min(body.width, body.height) / 2
+	const value = typeof radius === 'number' ? radius : parseFloat(radius)
+	const pixels = typeof radius === 'string' && radius.endsWith('%') ? span * value / 100 : value
+	// 直边字形的底角伸入圆弧时才换形，刚好相切仍用直边。
+	const corner = Math.min(arrowCenter, span - arrowCenter) - TOOLTIP_FLAT_HALF_WIDTH
+	return corner < Math.min(pixels, maxRadius) ? curvedTips[placement] : flatTips[placement]
+}
+
+/** 箭头字形以 16px 行盒中心为原点，定位到外壳边缘，随气泡一起移动。 */
+export function arrowStyle(plan: TooltipLayout | null, color: string) {
 	if (plan == null || plan.arrowCenter == null) return null
 	const { placement, body, arrowCenter } = plan
-	const side = TOOLTIP_ARROW_HEIGHT * Math.SQRT2
 	const x = placement === 'left' ? body.width : placement === 'right' ? 0 : arrowCenter
 	const y = placement === 'top' ? body.height : placement === 'bottom' ? 0 : arrowCenter
-	return { width: side + 'px', height: side + 'px', left: x - side / 2 + 'px', top: y - side / 2 + 'px', backgroundColor }
+	return { left: x - 8 + 'px', top: y - 8 + 'px', color }
 }
 
 /** 将锚点量测与内容量测分开，拖动中仅根据容器已有的位移更新边缘避让。 */
@@ -47,6 +64,8 @@ export function useTooltipPosition(
 ) {
 	const anchor = ref<UniElement | null>(null)
 	const frame = ref<UniElement | null>(null)
+	// 换向时先让气泡按新宽度换行。定位仍沿用上次完整量测的视口和坐标。
+	const viewport = shallowRef<ElementBox | null>(null)
 	const area = shallowRef<ElementBox | null>(null)
 	const origin = shallowRef<ElementBox | null>(null)
 	const size = shallowRef<{ width: number, height: number } | null>(null)
@@ -54,7 +73,7 @@ export function useTooltipPosition(
 	const intersects = ref(true)
 	const limit = computed(() => {
 		const width = props.maxWidth ?? 240
-		return Math.min(Number.isFinite(width) && width > 0 ? width : 240, area.value?.width ?? Infinity)
+		return Math.min(Number.isFinite(width) && width > 0 ? width : 240, viewport.value?.width ?? Infinity)
 	})
 	const dx = computed(() => Number.isFinite(props.movement?.x) ? props.movement!.x : 0)
 	const dy = computed(() => Number.isFinite(props.movement?.y) ? props.movement!.y : 0)
@@ -63,22 +82,25 @@ export function useTooltipPosition(
 		return box == null ? null : { ...box, left: box.left + dx.value, top: box.top + dy.value }
 	})
 	// 原位气泡已经由外层带着走。视口坐标变化时，只在局部偏移改变后更新定位样式。
-	const transform = computed(() => {
+	const transform = computed<string>(previous => {
 		const body = plan.value?.body
+		// 离屏或快速重开等待量测时，避免还未完全透明的气泡跳回原点。
+		if (!body) return previous ?? 'translate(0px, 0px)'
 		const base = props.position === 'fixed' ? null : target.value
-		const x = body ? body.left - (base?.left ?? 0) : 0
-		const y = body ? body.top - (base?.top ?? 0) : 0
+		const x = body.left - (base?.left ?? 0)
+		const y = body.top - (base?.top ?? 0)
 		return 'translate(' + x + 'px, ' + y + 'px)'
 	})
 	const position = computed(() => ({ maxWidth: limit.value + 'px', transform: transform.value }))
 
+	const customSurface = computed(() => !!props.rootClass || !!props.rootStyle)
 	/** 拖动中保留仍可用的方向，普通滚动回到有空间的位置时恢复首选方向。 */
-	watch([() => props.placement, area, target, size, arrow, () => props.offset, intersects], ([side], [previous]) => {
+	watch([() => props.placement, area, target, size, arrow, () => props.offset, intersects, customSurface], ([side], [previous]) => {
 		if (!open.value) return
 		const box = target.value
 		const last = props.movement != null && side === previous ? plan.value?.placement : undefined
 		plan.value = !intersects.value || !box || !size.value || !area.value ? null :
-			placeTooltip(area.value, box, size.value, side ?? 'top', props.offset ?? MIO_GAP_SM, arrow.value, last)
+			placeTooltip(area.value, box, size.value, side ?? 'top', props.offset ?? MIO_GAP_SM, arrow.value, last, customSurface.value)
 	})
 
 	let generation = 0
@@ -105,8 +127,10 @@ export function useTooltipPosition(
 		queued = false
 		if (!open.value) return
 		reading = true
-		const readAnchor = needAnchor
-		const readSize = needSize
+		const bounds = viewport.value
+		const newViewport = bounds !== area.value
+		const readAnchor = needAnchor || newViewport
+		const readSize = needSize || newViewport
 		needAnchor = needSize = false
 		const x = dx.value
 		const y = dy.value
@@ -117,15 +141,19 @@ export function useTooltipPosition(
 		if (turn !== generation) return
 		reading = false
 		if (!open.value) return
+		// 量测期间再次换向，丢弃前一视口的读数，合并到最新一轮。
+		if (bounds !== viewport.value) return queue(true, true)
 		const missingAnchor = readAnchor && !validBox(a)
 		const missingSize = readSize && !validBox(f)
-		if (validBox(a)) {
+		const ready = !newViewport || (!missingAnchor && !missingSize)
+		if (ready && newViewport) area.value = bounds
+		if (ready && validBox(a)) {
 			const base = origin.value
 			if (!base || base.left !== a.left - x || base.top !== a.top - y || base.width !== a.width || base.height !== a.height) {
 				origin.value = { left: a.left - x, top: a.top - y, width: a.width, height: a.height }
 			}
 		}
-		if (readSize && validBox(f) && (size.value?.width !== f.width || size.value.height !== f.height)) {
+		if (ready && validBox(f) && (size.value?.width !== f.width || size.value.height !== f.height)) {
 			size.value = { width: f.width, height: f.height }
 		}
 		if (missingAnchor || missingSize) {
@@ -145,7 +173,7 @@ export function useTooltipPosition(
 	/** 更新窗口和外部布局，重新计算可用宽度后再读取换行结果。 */
 	function refresh() {
 		if (!open.value) return
-		area.value = availableArea(getPage())
+		viewport.value = availableArea(getPage())
 		queue(true, true)
 	}
 

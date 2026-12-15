@@ -13,9 +13,20 @@ export type TooltipLayout = {
 	arrowCenter: number | null
 }
 
-// 等腰直角箭头的半宽与高度相同，底边避开两端圆角。
-export const TOOLTIP_ARROW_HEIGHT = 6
-const arrowInset = MIO_RADIUS_MD + TOOLTIP_ARROW_HEIGHT
+// 与 assets/arrow.ttf 的外露高度、底边半宽和内嵌深度保持一致。
+const TOOLTIP_ARROW_HEIGHT = 6
+export const TOOLTIP_FLAT_HALF_WIDTH = 6
+const curvedHalfWidth = 7.25
+const arrowDepth = 3
+
+// 自定义外壳可能是正圆或胶囊。按最大圆角计算侧角所在截面的弦长，留出抗锯齿余量。
+function arrowMargin(width: number, height: number, custom: boolean) {
+	const radius = Math.min(width, height) / 2
+	const depth = Math.min(radius, arrowDepth - 0.5)
+	const edge = custom ? radius - Math.sqrt(depth * (2 * radius - depth)) : 0
+	return Math.max(MIO_RADIUS_MD + TOOLTIP_FLAT_HALF_WIDTH, edge + curvedHalfWidth)
+}
+
 const opposite: Record<TooltipPlacement, TooltipPlacement> = {
 	top: 'bottom', bottom: 'top', left: 'right', right: 'left'
 }
@@ -27,7 +38,7 @@ function centered(start: number, length: number, center: number, size: number) {
 
 /** 在已扣除安全边距的区域内放置气泡，跟随时优先保留仍能完整显示的方向。 */
 export function placeTooltip(area: ElementBox, anchor: ElementBox, size: { width: number, height: number },
-	preferred: TooltipPlacement, offset: number, arrow: boolean, previous?: TooltipPlacement): TooltipLayout | null {
+	preferred: TooltipPlacement, offset: number, arrow: boolean, previous?: TooltipPlacement, customSurface = false): TooltipLayout | null {
 	const { width, height } = size
 	if (!validBox(area) || !validBox(anchor) || !(width > 0 && width <= area.width && height > 0 && height <= area.height)) return null
 	const right = area.left + area.width
@@ -45,6 +56,7 @@ export function placeTooltip(area: ElementBox, anchor: ElementBox, size: { width
 	order.push(cross, opposite[cross])
 	if (previous != null && previous !== preferred) order.unshift(previous)
 
+	const arrowInset = arrowMargin(width, height, customSurface)
 	const midX = anchor.left + anchor.width / 2
 	const midY = anchor.top + anchor.height / 2
 	const x = centered(area.left, area.width, midX, width)
@@ -69,5 +81,5 @@ export function placeTooltip(area: ElementBox, anchor: ElementBox, size: { width
 		return { placement, rect, body, arrowCenter }
 	}
 	// 低矮容器中先保留正文和指定间距，四向都无法放置箭头时去掉箭头重试。
-	return arrow ? placeTooltip(area, anchor, size, preferred, gap, false, previous) : null
+	return arrow ? placeTooltip(area, anchor, size, preferred, gap, false, previous, customSurface) : null
 }

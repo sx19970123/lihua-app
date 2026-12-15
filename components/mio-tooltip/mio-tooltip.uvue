@@ -8,7 +8,12 @@
 		<view v-if="rendered" class="mio-tooltip-position mio-overflow-visible"
 			:class="{ 'mio-tooltip-fixed': props.position === 'fixed' }" :style="layerStyle">
 			<view ref="frame" class="mio-tooltip-frame mio-overflow-visible" :style="[position, motion]">
-				<view v-if="tipStyle != null" class="mio-tooltip-tip" :class="'mio-tooltip-tip-' + plan?.placement" :style="tipStyle" />
+				<!-- #ifdef WEB -->
+				<text v-if="tipStyle != null" class="mio-tooltip-tip" aria-hidden="true" :style="tipStyle">{{ tipGlyph }}</text>
+				<!-- #endif -->
+				<!-- #ifndef WEB -->
+				<text v-if="tipStyle != null" class="mio-tooltip-tip" :style="tipStyle">{{ tipGlyph }}</text>
+				<!-- #endif -->
 				<!-- @mio:omit :active :tint-color -->
 				<tooltip-surface :active="surface.enabled" :tint-color="surface.tintColor" :root-class="rootClass" :surface-style="surfaceStyle">
 					<slot>
@@ -22,7 +27,7 @@
 
 <script setup lang="ts">
 	// 第二级：各端共用提示交互与定位，标准版可切换非交互玻璃表面。
-	import { computed, getCurrentInstance, onBeforeUnmount, onUpdated, ref, watch } from 'vue'
+	import { computed, getCurrentInstance, onBeforeUnmount, onUpdated, ref, shallowRef, watch } from 'vue'
 	// #ifndef WEB
 	import { onPageScroll } from '@dcloudio/uni-app'
 	// #endif
@@ -36,7 +41,8 @@
 	// @mio:end
 	import TooltipSurface from './parts/tooltip-surface.uvue'
 	import { useTooltipTrigger } from './core/trigger'
-	import { arrowStyle, useTooltipPosition } from './core/position'
+	import { arrowGlyph, arrowStyle, useTooltipPosition } from './core/position'
+	import type { TooltipLayout } from './core/layout'
 	import type { TooltipProps, TooltipEmit, TooltipExpose, TooltipLayoutEvent } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -85,11 +91,15 @@
 	// #ifndef WEB
 	onPageScroll(scroll)
 	// #endif
+	// 重开会清空定位结果，等到新布局可用前，旧箭头仍随气泡一起淡出。
+	const exitPlan = shallowRef<TooltipLayout | null>(null)
+	const tipPlan = computed(() => plan.value ?? exitPlan.value)
+	const tipGlyph = computed(() => arrowGlyph(tipPlan.value, customStyle.value.borderRadius ?? customStyle.value['border-radius']))
 	// 箭头尺寸固定，平移时复用它在气泡内部的样式。换边或靠近边界时仍跟随锚点。
 	const tipStyle = computed<ReturnType<typeof arrowStyle>>(previous => {
-		const next = arrowStyle(plan.value, background.value)
+		const next = arrowStyle(tipPlan.value, background.value)
 		if (previous && next && previous.left === next.left && previous.top === next.top
-			&& previous.backgroundColor === next.backgroundColor) return previous
+			&& previous.color === next.color) return previous
 		return next
 	})
 	const formFactor = useFormFactor()
@@ -123,7 +133,7 @@
 
 	const fade = 120
 	const layer = ref(0)
-	const leaving = ref(false)
+	const leaving = computed(() => exitPlan.value != null)
 	const rendered = computed(() => open.value || leaving.value)
 	// iOS 原生视图按同父节点排序。原位显示期间让整棵提示子树高于相邻控件。
 	const hostStyle = computed(() => props.position !== 'fixed' && (shown.value || leaving.value) ? { zIndex: layer.value } : {})
@@ -131,7 +141,7 @@
 	// iOS 蒸汽端会跳过零高度定位层的透明度过渡。让有实际尺寸的气泡和箭头一起淡入淡出。
 	const motion = computed(() => ({
 		opacity: shown.value ? 1 : 0,
-		transitionDuration: (props.animated ? fade : 0) + 'ms'
+		transitionDuration: (props.animated && (shown.value || leaving.value) ? fade : 0) + 'ms'
 	}))
 	let exit: ReturnType<typeof setTimeout> | null = null
 	let previous: TooltipLayoutEvent | null = null
@@ -140,37 +150,37 @@
 	function stopExit() {
 		if (exit != null) clearTimeout(exit)
 		exit = null
-		leaving.value = false
+		exitPlan.value = null
 	}
 
 	/** 完成退场，只有实际出现过的气泡才通知隐藏。 */
 	function finishExit() {
 		stopExit()
+		previous = null
 		emit('hide')
 	}
 
 	watch(open, active => {
-		if (active) {
-			stopExit()
-			layer.value = nextOverlayLayer()
-		}
+		if (active) layer.value = nextOverlayLayer()
 	}, { immediate: true, flush: 'sync' })
 	watch([open, plan], ([active, layout]) => {
 		if (!active || !layout) {
-			previous = null
 			if (!shown.value) return
 			shown.value = false
 			// 失去锚点的点击提示在滚回后不再重开。受控提示保留父级意图。
 			if (active && props.visible === undefined) reset()
-			if (props.animated && !active && pageActive.value && !props.disabled) {
-				leaving.value = true
+			if (props.animated && !active && layout && pageActive.value && !props.disabled) {
+				exitPlan.value = layout
 				exit = setTimeout(finishExit, fade)
 			} else finishExit()
 			return
 		}
 		if (!shown.value) {
+			// 新定位成功才中止退场，未完成的淡出和重开算同一次展示。
+			const resume = leaving.value
+			if (resume) stopExit()
 			shown.value = true
-			emit('show')
+			if (!resume) emit('show')
 		}
 		const { rect, placement } = layout
 		const last = previous?.rect
@@ -212,15 +222,20 @@
 		transition-property: opacity;
 		transition-timing-function: ease-out;
 	}
+	@font-face {
+		font-family: MioTooltipArrow;
+		src: url('./assets/arrow.ttf');
+	}
 	.mio-tooltip-tip {
 		position: absolute;
-		transform: rotate(45deg);
+		width: 16px;
+		height: 16px;
+		text-align: center;
+		font-family: MioTooltipArrow;
+		font-size: 16px;
+		line-height: 16px;
+		font-weight: normal;
 		pointer-events: none;
 	}
-	/* 只圆化旋转后朝向锚点的角，保留与气泡相接的两条直边。 */
-	.mio-tooltip-tip-top { border-bottom-right-radius: 1.5px; }
-	.mio-tooltip-tip-bottom { border-top-left-radius: 1.5px; }
-	.mio-tooltip-tip-left { border-top-right-radius: 1.5px; }
-	.mio-tooltip-tip-right { border-bottom-left-radius: 1.5px; }
 	.mio-tooltip-text { pointer-events: none; }
 </style>

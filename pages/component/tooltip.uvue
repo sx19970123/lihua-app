@@ -62,9 +62,9 @@
 					<demo-rainbow-backdrop v-if="glass && glassSupported" />
 					<mio-tooltip v-model:visible="preview" :duration="0" :placement="placement"
 						:position="fixed ? 'fixed' : 'absolute'" :close-on-scroll="false"
-						:content="longText ? '下次更新时，我们会在这里提醒你。' : '更新提醒'" :max-width="128"
+						:content="circle ? '新' : longText ? '下次更新时，我们会在这里提醒你。' : '更新提醒'" :max-width="128"
 						:color="color || undefined" :arrow="arrow" :animated="animated" :disabled="disabled" :glass="{ enabled: glass }"
-						:root-class="outline ? 'tip-outline' : undefined" :root-style="round ? roundStyle : undefined"
+						:root-class="outline ? 'tip-outline' : undefined" :root-style="circle ? circleStyle : round ? roundStyle : undefined"
 						@layout="updateSide" @show="shown = true" @hide="shown = false">
 						<template #anchor>
 							<mio-button icon="bell" round aria-label="切换更新提醒提示" />
@@ -85,10 +85,11 @@
 						<mio-space-item><mio-checkbox v-model:checked="fixed" label="跨层跟随" /></mio-space-item>
 						<mio-space-item><mio-checkbox v-model:checked="arrow" label="箭头" /></mio-space-item>
 						<mio-space-item><mio-checkbox v-model:checked="animated" label="淡入淡出" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="longText" label="长文字" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="circle" label="单字圆形" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="longText" :disabled="circle" label="长文字" /></mio-space-item>
 						<mio-space-item><mio-checkbox v-model:checked="disabled" label="禁用" /></mio-space-item>
 						<mio-space-item><mio-checkbox v-model:checked="outline" label="描边（root-class）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="round" label="大圆角（root-style）" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="round" :disabled="circle" label="大圆角（root-style）" /></mio-space-item>
 						<mio-space-item><mio-checkbox v-model:checked="glass" label="液态玻璃" /></mio-space-item>
 					</mio-space>
 				</view>
@@ -146,6 +147,8 @@
 	const glass = ref(false)
 	const fixed = ref(false)
 	const animated = ref(true)
+	const circle = ref(false)
+	const circleStyle = { width: '32px', height: '32px', padding: '0px', borderRadius: '16px', justifyContent: 'center' }
 	const longText = ref(false)
 	const disabled = ref(false)
 	const outline = ref(false)
