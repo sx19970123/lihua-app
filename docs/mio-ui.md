@@ -1,6 +1,6 @@
 # Mio UI 接入与迁移
 
-本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 46 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
+本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 48 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
 ## 在本仓库开发
 
@@ -108,6 +108,18 @@
 ```
 
 长按期间 `v-model` 实时更新，结束时数值有变化才发出一次 `change`。直接输入默认关闭。[示例页](../pages/component/stepper.uvue) 可对照三种外观、数字进退位和小数输入。
+
+### 评分、点赞与收藏
+
+[Rate 和 Reaction](./mio-rate.md) 共用图标动效。评分绑定数字，横滑时用 `preview` 展示临时分数，松手后才确认。点赞和收藏绑定布尔值，点按立即切换，页面在 `change` 中保存，失败时可直接回写原值。
+
+```vue
+<mio-rate v-model="score" :step="0.5" :color="['danger', '#FA3', 'success']" />
+<mio-reaction v-model="liked" color="#FF476F" @change="saveLike" />
+<mio-reaction v-model="favorited" type="favorite" />
+```
+
+[评分示例](../pages/component/rate.uvue) 可对照单色、首尾双色和逐星指定的效果。[点赞与收藏示例](../pages/component/reaction.uvue) 可模拟保存失败和连续操作。
 
 ### 滑块
 

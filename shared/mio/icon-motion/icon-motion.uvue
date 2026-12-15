@@ -1,0 +1,119 @@
+<template>
+	<view class="mio-icon-motion mio-overflow-visible" :style="boxStyle">
+		<view v-for="(spark, i) in sparks" :key="i" class="mio-icon-motion-spark mio-overflow-visible" :style="spark">
+			<mio-icon :name="props.icon" :size="size" :color="props.color" />
+		</view>
+		<view class="mio-icon-motion-body mio-overflow-visible" :style="{ transform }">
+			<slot />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第二级，单个图标独立刷新，App/Web 按显示帧调度，小程序共用定时器回退。
+	import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+	import type { IconName } from '@/components/mio-icon/types'
+	import { createSliderPlayback } from '@/utils/mio/slider-motion'
+	import { MIO_ICON_XL } from '@/utils/mio/tokens'
+	import { iconTrajectory, restingPose, type IconPose } from './trajectory'
+	import { particlePaths, particleStyle } from './particles'
+	import type { IconMotion } from './types'
+
+	const props = defineProps<{
+		/** 主图标正方形外框边长，单位 px。 */
+		size: number
+		/** 已按当前主题解析的粒子颜色。 */
+		color: string
+		/** 散出的小图标。 */
+		icon: IconName
+		/** 新动作替换在途动作，null 立即复位。 */
+		motion: IconMotion | null
+		/** 使用单项按钮的按压幅度。 */
+		reaction?: boolean
+	}>()
+
+	const size = computed(() => Number.isFinite(props.size) && props.size > 0 ? props.size : MIO_ICON_XL)
+	const boxStyle = computed(() => ({ width: size.value + 'px', height: size.value + 'px' }))
+	const transform = ref('none')
+	const sparks = shallowRef<ReturnType<typeof particleStyle>[]>([])
+	const playback = createSliderPlayback()
+	let current = restingPose
+	let hidden = false
+
+	/** 只变换主图标，触区和粒子发射点始终在原位。 */
+	function render(pose: IconPose) {
+		if (current === pose) return
+		current = pose
+		const [x, y, angle, sx, sy] = pose
+		transform.value = x === 0 && y === 0 && angle === 0 && sx === 1 && sy === 1 ? 'none'
+			: 'translate(' + x.toFixed(3) + 'px, ' + y.toFixed(3) + 'px) rotate(' + angle.toFixed(3) +
+				'deg) scale(' + sx.toFixed(4) + ', ' + sy.toFixed(4) + ')'
+	}
+
+	/** 取消待播放的接力和在途粒子，回到无变换状态。 */
+	function reset() {
+		playback.cancel()
+		render(restingPose)
+		if (sparks.value.length) sparks.value = []
+	}
+
+	/** 从上次绘制的姿态开始，主图标和粒子按同一个时钟推进。 */
+	function play(motion: IconMotion | null) {
+		if (motion == null || hidden) {
+			reset()
+			return
+		}
+		const plan = iconTrajectory(motion, current, !!props.reaction)
+		const particles = particlePaths(motion, plan.delay, size.value)
+		const end = particles.reduce((ms, path) => Math.max(ms, path.start + path.duration), plan.end)
+		// 预挂载透明图标，接力等待期间只更新主图标。
+		if (particles.length || sparks.value.length) sparks.value = particles.map(path => particleStyle(path, 0))
+		playback.play(elapsed => {
+			render(plan.sample(elapsed))
+			if (elapsed >= end) {
+				if (particles.length) sparks.value = []
+				return true
+			}
+			if (particles.length > 0 && elapsed > particles[0].start) sparks.value = particles.map(path => particleStyle(path, elapsed))
+			return false
+		})
+	}
+
+	watch([size, () => props.icon], reset)
+	watch(() => props.motion, play)
+	onPageHide(() => {
+		hidden = true
+		reset()
+	})
+	onPageShow(() => { hidden = false })
+	onBeforeUnmount(playback.cancel)
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/overflow-visible.scss';
+
+	.mio-icon-motion {
+		position: relative;
+		flex-shrink: 0;
+		pointer-events: none;
+	}
+
+	.mio-icon-motion-body, .mio-icon-motion-spark {
+		width: 100%;
+		height: 100%;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.mio-icon-motion-body {
+		transform-origin: 50% 55%;
+		z-index: 1;
+	}
+
+	.mio-icon-motion-spark {
+		position: absolute;
+		left: 0;
+		top: 0;
+		z-index: 0;
+	}
+</style>

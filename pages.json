@@ -143,6 +143,14 @@
 			"style": { "navigationBarTitleText": "Stepper 步进器" }
 		},
 		{
+			"path": "pages/component/rate",
+			"style": { "navigationBarTitleText": "Rate 评分" }
+		},
+		{
+			"path": "pages/component/reaction",
+			"style": { "navigationBarTitleText": "Reaction 点赞与收藏" }
+		},
+		{
 			"path": "pages/component/tabs",
 			"style": { "navigationBarTitleText": "mio-tabs" }
 		},

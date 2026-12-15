@@ -528,6 +528,16 @@ export function resolveColors(input : string, isDark : boolean = false) : ColorS
     }
 }
 
+/** 在等距的主题色节点间取色。节点由调用方按当前主题解析，位置范围为 0 到 1。 */
+export function interpolateColors(stops : string[], position : number, fallback : string) : string {
+    if (stops.length === 0) return fallback
+    if (stops.length === 1 || !Number.isFinite(position)) return stops[0]
+    const offset = Math.max(0, Math.min(1, position)) * (stops.length - 1)
+    const index = Math.floor(offset)
+    if (index === offset) return stops[index]
+    return mix(stops[index], stops[index + 1], (offset - index) * 100)
+}
+
 /** 为主题或组件的十六进制颜色设置透明度。 */
 export function alpha(color : string, opacity : number) : string {
     const rgb = hexToRgb(color)

@@ -1,0 +1,205 @@
+<template>
+	<view class="page-padding demo-page rate-page">
+		<demo-header title="评分 Rate" badge="表单" desc="点第五颗星看星星依次弹起。左右滑动可以预览分数，松手确认。" />
+
+		<view class="demo-section">
+			<mio-card>
+				<view class="rate-survey">
+					<text class="mio-t-lg mio-c-emphasis mio-w-bold">这次体验怎么样？</text>
+					<view class="rate-stars">
+						<mio-rate v-model="score" size="large" clearable @preview="preview = $event" />
+					</view>
+					<text class="mio-t-base" :class="displayScore === 0 ? 'mio-c-tertiary' : 'mio-c-secondary'">{{ description }}</text>
+				</view>
+				<mio-divider no-margin />
+				<view class="rate-actions">
+					<view class="rate-action">
+						<mio-reaction v-model="favorited" type="favorite">
+							<text class="rate-action-name mio-t-base mio-c-secondary">{{ favorited ? '已收藏' : '收藏' }}</text>
+						</mio-reaction>
+					</view>
+					<mio-divider vertical no-margin />
+					<view class="rate-action">
+						<mio-reaction v-model="liked" type="like">
+							<text class="rate-action-name mio-t-base mio-c-secondary">{{ liked ? '已点赞' : '点赞' }}</text>
+						</mio-reaction>
+					</view>
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="半星评分" :extra="'已提交 ' + changes + ' 次'">
+				<view class="rate-example">
+					<mio-rate v-model="halfScore" :step="0.5" color="#FF8A34" inactive-icon="star"
+						:clearable="clearable" :swipeable="swipeable" @preview="halfPreview = $event" @change="changes++" />
+				</view>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">已选 {{ halfScore }} 分</text>
+					<text class="mio-t-base mio-c-primary">{{ halfPreview == null ? '' : '预览 ' + halfPreview + ' 分' }}</text>
+				</view>
+				<view class="demo-mt-sm">
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="clearable" size="small" label="再次点选清空" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="swipeable" size="small" label="允许滑动" /></mio-space-item>
+					</mio-space>
+				</view>
+				<text class="demo-hint">点星星左半侧选半星，右半侧选整星。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="随分值变色" :extra="colorScore + ' 分'">
+				<view v-for="row in palettes" :key="row.label" class="demo-switch-row mio-overflow-visible">
+					<text class="mio-t-base mio-c-secondary">{{ row.label }}</text>
+					<mio-rate v-model="colorScore" size="small" :step="0.5" :color="row.colors" />
+				</view>
+				<text class="demo-hint">三组共用同一分数。三色示例用 danger、#FA3 和 success，分别对应 1、3、5 星。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="只读与禁用">
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">只读 4.7 分</text>
+					<mio-rate :model-value="4.7" readonly size="small" />
+				</view>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">禁用 3.5 分</text>
+					<mio-rate :model-value="3.5" disabled size="small" :step="0.5" />
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="自定义图标">
+				<view class="demo-switch-row mio-overflow-visible">
+					<text class="mio-t-base mio-c-secondary">三颗爱心</text>
+					<mio-rate v-model="hearts" :count="3" icon="heart-filled" inactive-icon="heart" color="#FF476F"
+						:icon-size="28" :gap="12" clearable />
+				</view>
+				<view class="demo-switch-row mio-overflow-visible">
+					<text class="mio-t-base mio-c-secondary">图标插槽</text>
+					<mio-rate v-model="checks" size="small" color="primary" icon="check-circle" clearable>
+						<template #icon="{ fill, color, inactiveColor, size }">
+							<mio-icon :name="fill > 0 ? 'check-circle' : 'circle'" :size="size" :color="fill > 0 ? color : inactiveColor" />
+						</template>
+					</mio-rate>
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="尺寸与反馈">
+				<view class="rate-example">
+					<mio-rate v-model="sample" :size="sampleSize" :animated="animated" :haptic="haptic" :burst="burst"
+						:burst-threshold="fullOnly ? 1 : 0.6" clearable
+						:root-class="outline ? 'rate-demo-outline' : undefined" :root-style="dim ? dimStyle : undefined" />
+				</view>
+				<view class="demo-controls">
+					<mio-segmented v-model="sampleSize" :options="sizes" size="small" />
+					<view class="demo-prop-group">
+						<mio-space wrap gap="md">
+							<mio-space-item><mio-checkbox v-model:checked="animated" size="small" label="动效" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="haptic" size="small" label="轻震" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="burst" size="small" label="小星星" :disabled="!animated" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="fullOnly" size="small" label="仅满分散出" :disabled="!animated || !burst" /></mio-space-item>
+						</mio-space>
+					</view>
+					<view class="demo-prop-group">
+						<mio-space wrap gap="md">
+							<mio-space-item><mio-checkbox v-model:checked="outline" size="small" label="描边（root-class）" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="dim" size="small" label="变淡（root-style）" /></mio-space-item>
+						</mio-space>
+					</view>
+				</view>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import type { RateSize } from '@/components/mio-rate/types'
+	import DemoHeader from './demo-header.uvue'
+
+	const score = ref(0)
+	const preview = ref<number | null>(null)
+	const displayScore = computed(() => preview.value ?? score.value)
+	const labels = ['未评分', '很不满意', '不满意', '一般', '满意', '很满意']
+	const description = computed(() => displayScore.value === 0 ? labels[0] : displayScore.value + ' 分 · ' + labels[displayScore.value])
+	const favorited = ref(false)
+	const liked = ref(false)
+
+	const halfScore = ref(3.5)
+	const halfPreview = ref<number | null>(null)
+	const changes = ref(0)
+	const clearable = ref(true)
+	const swipeable = ref(true)
+	const colorScore = ref(3)
+	const palettes = [
+		{ label: '双色过渡', colors: ['orange', '#FFD43B'] },
+		{ label: '三色过渡', colors: ['danger', '#FA3', 'success'] },
+		{ label: '逐星指定', colors: ['#FF476F', 'volcano', 'gold', 'lime', 'success'] }
+	]
+	const hearts = ref(2)
+	const checks = ref(3)
+	const sample = ref(2)
+	const sizes = [{ label: '小号', value: 'small' }, { label: '标准', value: 'default' }, { label: '大号', value: 'large' }]
+	const sampleSize = ref<RateSize>('default')
+	const animated = ref(true)
+	const haptic = ref(true)
+	const burst = ref(true)
+	const fullOnly = ref(false)
+	const outline = ref(false)
+	const dim = ref(false)
+	const dimStyle = { opacity: 0.65 }
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
+
+	.rate-page {
+		flex-grow: 1;
+		background-color: var(--mio-page-bg);
+	}
+	.rate-survey {
+		align-items: center;
+		padding-top: var(--mio-gap-lg);
+		padding-bottom: var(--mio-gap-xl);
+		overflow: visible;
+	}
+	.rate-stars {
+		margin-top: var(--mio-gap-lg);
+		margin-bottom: var(--mio-gap-lg);
+		overflow: visible;
+	}
+	.rate-actions {
+		flex-direction: row;
+		align-items: center;
+		padding-top: var(--mio-gap-sm);
+		overflow: visible;
+	}
+	.rate-action {
+		flex: 1;
+		align-items: center;
+		overflow: visible;
+	}
+	.rate-action-name {
+		width: 48px;
+	}
+	.rate-example {
+		align-items: center;
+		padding: var(--mio-gap-sm) 0;
+		overflow: visible;
+	}
+</style>
+<style lang="scss">
+	.rate-demo-outline {
+		border: 1px solid var(--mio-primary);
+		border-radius: var(--mio-radius-md);
+	}
+</style>

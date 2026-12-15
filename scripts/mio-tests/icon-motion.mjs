@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { nextTick } from 'vue'
+import { mioSource, mount } from './runtime.mjs'
+
+const folder = 'shared/mio/icon-motion/'
+const { iconTrajectory, restingPose } = await import(mioSource(folder + 'trajectory.ts'))
+const { particlePaths, particleStyle } = await import(mioSource(folder + 'particles.ts'))
+
+// 逐轴比较图标平移、旋转及缩放，避免小数插值误差影响精确时点的断言。
+function checkPose(pose, expected) {
+    assert.equal(pose.length, 5)
+    pose.forEach((value, i) => assert.ok(Math.abs(value - expected[i]) < 1e-6, pose + ' != ' + expected))
+}
+
+test('五星接力按延迟逐个起跳，已按下的末星先回正，等待期不提前起跳', () => {
+    const held = iconTrajectory({ kind: 'press' }, restingPose, false).sample(500)
+    checkPose(held, [0, .85, 0, .947, .91])
+    for (let i = 0; i < 5; i++) {
+        const delay = i * 70
+        const last = i === 4
+        const plan = iconTrajectory({ kind: last ? 'pop' : 'cross', delay }, last ? held : restingPose, false)
+        if (last) {
+            checkPose(plan.sample(0), held)
+            checkPose(plan.sample(140), restingPose)
+            checkPose(plan.sample(210), restingPose)
+        }
+        checkPose(plan.sample(delay), restingPose)
+        assert.equal(plan.end, delay + (last ? 518 : 426))
+        if (last) checkPose(plan.sample(delay + .402 * 518), [0, -7.4, 4, 1.17, 1.15])
+        else checkPose(plan.sample(delay + .4 * 426), [.95, -5.6, 4.5, 1.11, 1.09])
+        checkPose(plan.sample(plan.end), restingPose)
+    }
+})
+
+test('横滑一次经过后自动回正，快速反向从当前画面接续', () => {
+    const right = iconTrajectory({ kind: 'glide', velocity: .5 }, restingPose, false)
+    const current = right.sample(.3 * 296)
+    checkPose(current, [1.625, -3.45, 4.25, 1.1, 1.08])
+    const left = iconTrajectory({ kind: 'glide', velocity: -.5 }, current, false)
+    checkPose(left.sample(0), current)
+    checkPose(left.sample(.3 * 296), [-1.625, -3.45, -4.25, 1.1, 1.08])
+    checkPose(left.sample(296), restingPose)
+    checkPose(left.sample(1000), restingPose)
+})
+
+test('点赞收藏各自按时达峰与收回，降分和取消无残留', () => {
+    const held = iconTrajectory({ kind: 'press' }, restingPose, true).sample(70)
+    checkPose(held, [0, 1, 0, .88, .88])
+    for (const [kind, time] of [['like', 214], ['favorite', 246]]) {
+        const plan = iconTrajectory({ kind }, held, true)
+        checkPose(plan.sample(time), [0, -3.2, 8, 1.29, 1.31])
+        checkPose(plan.sample(400), restingPose)
+    }
+    const times = { unlike: 110, unfavorite: 165, fold: 300, settle: 245, release: 145 }
+    for (const [kind, end] of Object.entries(times)) {
+        const plan = iconTrajectory({ kind }, held, true)
+        assert.equal(plan.end, end)
+        checkPose(plan.sample(0), held)
+        checkPose(plan.sample(end), restingPose)
+    }
+})
+
+test('不同星级按指定数量向外发射，起点跟随接力延迟，结束时透明', () => {
+    for (const particles of [0, 2, 4, 6]) {
+        const paths = particlePaths({ kind: 'pop', particles }, 280, 34)
+        assert.equal(paths.length, particles)
+        if (particles === 0) continue
+        assert.equal(paths[0].start, 402)
+        assert.ok(paths[0].x < 0 && paths[1].x > 0)
+        for (const path of paths) {
+            assert.equal(particleStyle(path, path.start).opacity, 0)
+            assert.equal(particleStyle(path, path.start + 120).opacity, 1)
+            assert.equal(particleStyle(path, path.start + path.duration + 1).opacity, 0)
+        }
+    }
+})
+
+// 用可控时钟验证视图接收动作、更换命令和回收旧帧的行为。
+async function fixture(t, targets = new Set(['MP-WEIXIN'])) {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    let hide, show
+    const view = await mount(t, folder + 'icon-motion.uvue', {
+        size: 26, reaction: true, icon: 'heart-filled', color: '#FF476F', motion: null
+    }, {
+        onPageHide(callback) { hide = callback },
+        onPageShow(callback) { show = callback }
+    }, {}, targets)
+    // 每次替换为独立的动作对象，包含连续两次同名命令。
+    async function send(motion) {
+        view.props.motion = motion
+        await nextTick()
+    }
+    return { ...view, hide, show, send }
+}
+
+test('评分接力期间改分仅保留新的粒子，等待时重设尺寸会取消本次弹跳', async t => {
+    const { state, props, send } = await fixture(t)
+    Object.assign(props, { reaction: false, size: 34, icon: 'star-filled' })
+    await nextTick()
+    for (const particles of [2, 4, 6]) {
+        await send({ kind: 'pop', delay: 140, particles })
+        assert.equal(state.sparks.value.length, particles)
+        t.mock.timers.tick(250)
+        assert.ok(state.sparks.value.every(spark => spark.opacity === 0))
+        t.mock.timers.tick(120)
+        assert.ok(state.sparks.value.every(spark => spark.opacity > 0))
+    }
+    await send({ kind: 'pop', delay: 280, particles: 6 })
+    props.size = 28
+    await nextTick()
+    t.mock.timers.tick(520)
+    assert.equal(state.transform.value, 'none')
+    assert.equal(state.sparks.value.length, 0)
+})
+
+test('同名命令可以反复触发，改色不影响起播时刻，页面隐藏和清空均复位', async t => {
+    const { state, props, send, hide, show } = await fixture(t)
+    for (const kind of ['like', 'like', 'favorite']) {
+        await send({ kind, particles: 6 })
+        t.mock.timers.tick(150)
+        assert.equal(state.sparks.value.length, 6)
+        assert.ok(state.sparks.value[0].opacity > 0)
+        const pose = state.transform.value
+        assert.notEqual(pose, 'none')
+        props.color = '#ABC'
+        await nextTick()
+        assert.equal(state.transform.value, pose)
+        t.mock.timers.tick(500)
+        assert.equal(state.sparks.value.length, 0)
+        assert.equal(state.transform.value, 'none')
+    }
+    await send({ kind: 'like', particles: 6 })
+    t.mock.timers.tick(150)
+    hide()
+    assert.equal(state.sparks.value.length, 0)
+    assert.equal(state.transform.value, 'none')
+    await send({ kind: 'favorite', particles: 6 })
+    show()
+    t.mock.timers.tick(200)
+    assert.equal(state.sparks.value.length, 0)
+    await send({ kind: 'press' })
+    t.mock.timers.tick(80)
+    assert.notEqual(state.transform.value, 'none')
+    await send(null)
+    assert.equal(state.transform.value, 'none')
+})
+
+test('显示帧已排队时连点或卸载，迟到的旧回调不会再写入图标和粒子', async t => {
+    const { state, send, unmount } = await fixture(t, new Set(['WEB']))
+    const frames = []
+    const cancelled = []
+    for (const [name, fn] of Object.entries({
+        requestAnimationFrame: cb => frames.push(cb),
+        cancelAnimationFrame: id => cancelled.push(id)
+    })) {
+        const old = Object.getOwnPropertyDescriptor(globalThis, name)
+        globalThis[name] = fn
+        t.after(() => {
+            if (old) Object.defineProperty(globalThis, name, old)
+            else delete globalThis[name]
+        })
+    }
+    await send({ kind: 'like', particles: 6 })
+    t.mock.timers.tick(214)
+    frames[0]()
+    const peak = state.transform.value
+    assert.ok(state.sparks.value[0].opacity > 0)
+    await send({ kind: 'unlike' })
+    assert.equal(state.sparks.value.length, 0)
+    t.mock.timers.tick(30)
+    frames[1]()
+    assert.equal(state.transform.value, peak)
+    unmount()
+    t.mock.timers.tick(500)
+    frames[2]()
+    assert.equal(state.transform.value, peak)
+    assert.deepEqual(cancelled, [2, 3])
+    assert.equal(frames.length, 3)
+})

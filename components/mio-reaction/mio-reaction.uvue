@@ -1,0 +1,183 @@
+<template>
+	<view class="mio-reaction" :class="[props.rootClass, { 'mio-reaction-action': !locked }]"
+		:style="[hitStyle, rootStyle]" @touchstart="touchStart" @touchmove="touchMove"
+		@touchend="touchEnd($event, false)" @touchcancel="touchEnd($event, true)" @mousedown="mouseDown" @click.stop>
+		<IconMotionView :size="diameter" :icon="filled" :color="activeColor" :motion="motion" reaction>
+			<mio-icon :name="active ? filled : outline" :size="diameter" :color="active ? activeColor : emptyColor" />
+		</IconMotionView>
+		<view v-if="$slots.default" class="mio-reaction-label">
+			<slot :active="active" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 三级分叉。Web 在窗口接收鼠标松开，其他平台共用触摸反馈。
+	import IconMotionView from '@/shared/mio/icon-motion/icon-motion.uvue'
+	import type { IconMotion } from '@/shared/mio/icon-motion/types'
+	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { DRAG_SLOP, touchHasEnded } from '@/utils/mio/components/touch'
+	import { darkPalette, lightPalette, resolveColors } from '@/utils/mio/components/color'
+	import { MIO_HIT_SIZE, MIO_HIT_SIZE_COMPACT, MIO_ICON_SIZE, MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { haptic } from '@/utils/mio/haptic'
+	import type { ReactionEmit, ReactionProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<ReactionProps>(), {
+		modelValue: undefined, type: 'like', size: 'default', animated: true, burst: true, haptic: true
+	})
+	const emit = defineEmits<ReactionEmit>()
+	defineSlots<{ default(props: { active: boolean }): unknown }>()
+	const local = ref(props.modelValue ?? false)
+	const active = computed(() => props.modelValue ?? local.value)
+	const locked = computed(() => !!props.disabled || !!props.readonly)
+	const favorite = computed(() => props.type === 'favorite')
+	const filled = computed(() => favorite.value ? 'star-filled' : 'heart-filled')
+	const outline = computed(() => favorite.value ? 'star' : 'heart')
+	const theme = useMioTheme()
+	const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
+	const activeColor = computed(() => {
+		if (props.disabled) return palette.value.disabledColor
+		const custom = props.color ? resolveColors(props.color, theme.isDark)?.base : null
+		return custom ?? (favorite.value ? resolveColors('gold', theme.isDark)!.base! : palette.value.danger)
+	})
+	const emptyColor = computed(() => props.disabled ? palette.value.disabledBorderColor : palette.value.placeholderColor)
+	const diameter = computed(() => props.iconSize != null && Number.isFinite(props.iconSize) && props.iconSize > 0
+		? props.iconSize : props.size === 'small' ? MIO_ICON_SIZE.large : props.size === 'large' ? 34 : 26)
+	const hitStyle = computed(() => {
+		const side = props.size === 'small' ? MIO_HIT_SIZE_COMPACT : props.size === 'large' ? MIO_ROW_HEIGHT : MIO_HIT_SIZE
+		return { minWidth: side + 'px', minHeight: side + 'px' }
+	})
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const feedback = usePressFeedback({ blocked: () => locked.value })
+	const motion = shallowRef<IconMotion | null>(null)
+	let sequence = 0
+	let finger: number | null = null
+	let lastTouch = -Infinity
+	let mouse: { x: number, y: number } | null = null
+
+	/** 新操作接管同一个图标，关闭动画时同步清除粒子。 */
+	function animate(kind: IconMotion['kind'], burst = false) {
+		motion.value = props.animated ? { kind, id: ++sequence, particles: burst && props.burst ? 6 : 0 } : null
+	}
+
+	/** 点击结果立即提交，页面可在请求失败后回写原值。 */
+	function toggle() {
+		if (locked.value) return
+		const next = !active.value
+		local.value = next
+		animate(favorite.value ? (next ? 'favorite' : 'unfavorite') : (next ? 'like' : 'unlike'), next)
+		emit('update:modelValue', next)
+		emit('change', next)
+		if (props.haptic) haptic('light')
+	}
+
+	/** 解除所有按压来源，忽略后到的松手。 */
+	function detach() {
+		feedback.cancel()
+		finger = null
+		// #ifdef WEB
+		if (mouse) {
+			window.removeEventListener('mousemove', mouseMove)
+			window.removeEventListener('mouseup', mouseUp)
+			window.removeEventListener('blur', reset)
+		}
+		// #endif
+		mouse = null
+	}
+
+	/** 外部接管和离页时直接恢复静止状态。 */
+	function reset() {
+		detach()
+		motion.value = null
+	}
+
+	/** 滚动取消时只恢复图标，不切换模型。 */
+	function cancel() {
+		detach()
+		animate('release')
+	}
+
+	/** 从图标和可选文字的整个触区接收首指按压。 */
+	function touchStart(event: UniTouchEvent) {
+		lastTouch = Date.now()
+		if (locked.value || event.touches.length > 1) return
+		if (finger != null || mouse) reset()
+		if (!feedback.start(event)) return
+		finger = (event.changedTouches[0] ?? event.touches[0]).identifier
+		animate('press')
+	}
+
+	/** 移动超过按压容差就让给页面滚动。 */
+	function touchMove(event: UniTouchEvent) {
+		if (finger == null) return
+		feedback.move(event)
+		if (feedback.suppressed.value) cancel()
+	}
+
+	/** 仅主触点有效松开时切换一次。 */
+	function touchEnd(event: UniTouchEvent, cancelled: boolean) {
+		lastTouch = Date.now()
+		if (finger == null || !touchHasEnded(event, finger)) return
+		touchMove(event)
+		if (finger == null) return
+		if (cancelled) { cancel(); return }
+		feedback.end(event)
+		finger = null
+		toggle()
+	}
+
+	/** 屏蔽触摸合成的鼠标事件。 */
+	function mouseDown(event: MouseEvent) {
+		// #ifdef WEB
+		if (locked.value || finger != null || mouse || event.button !== 0 || Date.now() - lastTouch < 700) return
+		mouse = { x: event.clientX, y: event.clientY }
+		animate('press')
+		window.addEventListener('mousemove', mouseMove)
+		window.addEventListener('mouseup', mouseUp)
+		window.addEventListener('blur', reset)
+		// #endif
+	}
+	// #ifdef WEB
+	/** 主键拖出按压容差时取消。 */
+	function mouseMove(event: MouseEvent) {
+		if (mouse && (Math.abs(event.clientX - mouse.x) > DRAG_SLOP || Math.abs(event.clientY - mouse.y) > DRAG_SLOP)) cancel()
+	}
+	/** 松手前检查末帧坐标。 */
+	function mouseUp(event: MouseEvent) {
+		if (!mouse || event.button !== 0) return
+		mouseMove(event)
+		if (!mouse) return
+		detach()
+		toggle()
+	}
+	// #endif
+
+	watch(() => props.modelValue, value => {
+		if (value == null) return
+		if (finger != null || mouse || local.value !== value) reset()
+		local.value = value
+	})
+	watch([locked, favorite, diameter, () => props.animated, () => props.burst], reset)
+	onPageHide(reset)
+	onBeforeUnmount(detach)
+</script>
+
+<style lang="scss">
+	.mio-reaction {
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		overflow: visible;
+	}
+	.mio-reaction-label {
+		margin-left: var(--mio-gap-sm);
+		flex-shrink: 1;
+	}
+	/* #ifdef WEB */
+	.mio-reaction { user-select: none; touch-action: manipulation; }
+	.mio-reaction-action { cursor: pointer; }
+	/* #endif */
+</style>

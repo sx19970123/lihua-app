@@ -1,0 +1,174 @@
+<template>
+	<view class="page-padding demo-page reaction-page">
+		<demo-header title="点赞与收藏 Reaction" badge="展示" desc="点图标或文字切换状态，再点一次即可取消。" />
+
+		<view class="demo-section">
+			<mio-card>
+				<view class="reaction-question">
+					<text class="mio-t-lg mio-c-emphasis mio-w-bold">这篇笔记对你有帮助吗？</text>
+				</view>
+				<mio-divider no-margin />
+				<view class="reaction-actions">
+					<view class="reaction-action">
+						<mio-reaction v-model="favorited" type="favorite">
+							<text class="reaction-name mio-t-base mio-c-secondary">{{ favorited ? '已收藏' : '收藏' }}</text>
+						</mio-reaction>
+					</view>
+					<mio-divider vertical no-margin />
+					<view class="reaction-action">
+						<mio-reaction v-model="liked" type="like" color="#FF476F">
+							<text class="reaction-name mio-t-base mio-c-secondary">{{ liked ? '已点赞' : '点赞' }}</text>
+						</mio-reaction>
+					</view>
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="收藏同步" :extra="saving ? '保存中…' : '已操作 ' + changes + ' 次'">
+				<view class="demo-switch-row mio-overflow-visible">
+					<text class="mio-t-lg mio-c-emphasis">周末出行清单</text>
+					<mio-reaction v-model="bookmarked" type="favorite" color="orange" @change="saveBookmark">
+						<text class="reaction-name mio-t-base mio-c-secondary">{{ bookmarked ? '已收藏' : '收藏' }}</text>
+					</mio-reaction>
+				</view>
+				<view class="demo-mt-sm">
+					<mio-checkbox v-model:checked="failNext" size="small" label="模拟下次保存失败" />
+				</view>
+				<text v-if="failed" class="demo-mt-sm mio-t-sm mio-c-danger">保存失败，已恢复上次保存的状态。点星星重试。</text>
+				<text v-else class="demo-hint">点按后立即更新。勾选后快速连点两次，晚到的失败结果不会撤销第二次操作。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="外观与状态">
+				<view class="reaction-sample">
+					<mio-reaction v-model="sample" type="like" :size="size" :color="purple ? 'purple' : 'danger'"
+						:disabled="disabled" :readonly="readOnly" :animated="animated" :burst="burst" :haptic="haptic"
+						:root-class="outline ? 'reaction-demo-outline' : undefined" :root-style="dim ? dimStyle : undefined" />
+				</view>
+				<view class="demo-controls">
+					<mio-segmented v-model="size" :options="sizes" size="small" />
+					<view class="demo-prop-group">
+						<mio-space wrap gap="md">
+							<mio-space-item><mio-checkbox v-model:checked="purple" size="small" label="紫色" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="readOnly" size="small" label="只读" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="disabled" size="small" label="禁用" /></mio-space-item>
+						</mio-space>
+					</view>
+					<view class="demo-prop-group">
+						<mio-space wrap gap="md">
+							<mio-space-item><mio-checkbox v-model:checked="animated" size="small" label="动效" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="haptic" size="small" label="轻震" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="burst" size="small" label="散出爱心" :disabled="!animated" /></mio-space-item>
+						</mio-space>
+					</view>
+					<view class="demo-prop-group">
+						<mio-space wrap gap="md">
+							<mio-space-item><mio-checkbox v-model:checked="outline" size="small" label="描边（root-class）" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="dim" size="small" label="变淡（root-style）" /></mio-space-item>
+						</mio-space>
+					</view>
+				</view>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onBeforeUnmount, ref } from 'vue'
+	import type { ReactionSize } from '@/components/mio-reaction/types'
+	import DemoHeader from './demo-header.uvue'
+
+	const liked = ref(false)
+	const favorited = ref(false)
+	const bookmarked = ref(false)
+	const failNext = ref(false)
+	const failed = ref(false)
+	const saving = ref(false)
+	const changes = ref(0)
+	let savedId = 0
+	let saved = false
+	const requests = new Set<ReturnType<typeof setTimeout>>()
+
+	// 失败响应故意晚于成功响应，只有最新操作可更新界面或回退。
+	function saveBookmark(value: boolean) {
+		const id = ++changes.value
+		const reject = failNext.value
+		failNext.value = false
+		failed.value = false
+		saving.value = true
+		const timer = setTimeout(() => {
+			requests.delete(timer)
+			if (!reject && id > savedId) {
+				savedId = id
+				saved = value
+			}
+			if (id !== changes.value) return
+			saving.value = false
+			failed.value = reject
+			if (reject) bookmarked.value = saved
+		}, reject ? 1200 : 400)
+		requests.add(timer)
+	}
+
+	onBeforeUnmount(() => {
+		for (const timer of requests) clearTimeout(timer)
+		requests.clear()
+	})
+
+	const sizes = [{ label: '小号', value: 'small' }, { label: '标准', value: 'default' }, { label: '大号', value: 'large' }]
+	const size = ref<ReactionSize>('default')
+	const sample = ref(true)
+	const purple = ref(false)
+	const readOnly = ref(false)
+	const disabled = ref(false)
+	const animated = ref(true)
+	const haptic = ref(true)
+	const burst = ref(true)
+	const outline = ref(false)
+	const dim = ref(false)
+	const dimStyle = { opacity: 0.65 }
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
+
+	.reaction-page {
+		flex-grow: 1;
+		background-color: var(--mio-page-bg);
+	}
+	.reaction-question {
+		padding-top: var(--mio-gap-md);
+		padding-bottom: var(--mio-gap-xl);
+		align-items: center;
+	}
+	.reaction-actions {
+		flex-direction: row;
+		align-items: center;
+		padding-top: var(--mio-gap-sm);
+		overflow: visible;
+	}
+	.reaction-action {
+		flex: 1;
+		align-items: center;
+		overflow: visible;
+	}
+	.reaction-name {
+		width: 48px;
+	}
+	.reaction-sample {
+		align-items: center;
+		padding: var(--mio-gap-sm) 0;
+		overflow: visible;
+	}
+</style>
+<style lang="scss">
+	.reaction-demo-outline {
+		border: 1px solid var(--mio-primary);
+		border-radius: var(--mio-radius-md);
+	}
+</style>

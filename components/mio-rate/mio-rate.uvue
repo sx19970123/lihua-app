@@ -1,0 +1,133 @@
+<template>
+	<view class="mio-rate mio-overflow-visible" :class="props.rootClass" :style="rootStyle">
+		<!-- #ifdef MP-WEIXIN -->
+		<view ref="rail" class="mio-rate-track mio-overflow-visible" :style="trackStyle"
+			@touchmove.capture="touchMove" @touchend="touchEnd($event, false)" @touchcancel="touchEnd($event, true)">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		<view ref="rail" class="mio-rate-track mio-overflow-visible" :style="trackStyle"
+			:class="{ 'mio-rate-swipe': canSwipe }" @touchmove="touchMove"
+			@touchend="touchEnd($event, false)" @touchcancel="touchEnd($event, true)">
+		<!-- #endif -->
+			<view v-for="item in items" :key="item.index" class="mio-rate-cell mio-overflow-visible"
+				:style="cellStyle">
+				<IconMotionView :size="scale.size" :color="color" :icon="props.icon" :motion="motions[item.index] ?? null">
+					<slot name="icon" :index="item.index" :fill="item.fill" :color="color" :inactiveColor="inactiveColor" :size="scale.size">
+						<view class="mio-rate-glyph mio-overflow-visible" :style="glyphStyle">
+							<mio-icon :name="item.fill === 1 ? props.icon : (props.inactiveIcon ?? props.icon)"
+								:size="scale.size" :color="item.fill === 1 ? color : inactiveColor" />
+							<view v-if="item.fill > 0 && item.fill < 1" class="mio-rate-clip" :style="item.clip">
+								<view class="mio-rate-glyph" :style="glyphStyle">
+									<mio-icon :name="props.icon" :size="scale.size" :color="color" />
+								</view>
+							</view>
+						</view>
+					</slot>
+				</IconMotionView>
+			</view>
+			<!-- 固定的整格或半格独立命中，图标跳动和粒子不改变落点。 -->
+			<!-- #ifdef MP-WEIXIN -->
+			<view v-if="!locked" class="mio-rate-hits" :data-axis="canSwipe ? 'x' : ''" :data-slop="DRAG_SLOP"
+				@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			<view v-if="!locked" class="mio-rate-hits">
+			<!-- #endif -->
+				<view v-for="value in ticks" :key="value" class="mio-rate-hit"
+					@touchstart="touchStart($event, value)" @mousedown="mouseDown($event, value)" @click.stop />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 三级分叉。微信视图层处理横滑拦截，Web 补充鼠标拖动。
+	import IconMotionView from '@/shared/mio/icon-motion/icon-motion.uvue'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { darkPalette, lightPalette, interpolateColors, resolveColors } from '@/utils/mio/components/color'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { DRAG_SLOP } from '@/utils/mio/components/touch'
+	import { useRateInteraction } from './core/interaction'
+	import { ratePosition } from './core/scale'
+	import type { RateEmit, RateIconSlot, RateProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<RateProps>(), {
+		count: 5, step: 1, swipeable: true, size: 'default', icon: 'star-filled', color: 'gold',
+		animated: true, burst: true, burstThreshold: 0.6, haptic: true
+	})
+	const emit = defineEmits<RateEmit>()
+	defineSlots<{ icon(props: RateIconSlot): unknown }>()
+	const theme = useMioTheme()
+	const { rail, locked, scale, score, motions, touchStart, touchMove, touchEnd, mouseDown, reset } = useRateInteraction(props, emit)
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const canSwipe = computed(() => props.swipeable && !locked.value)
+	const trackStyle = computed(() => ({ width: scale.value.width + 'px', height: scale.value.height + 'px' }))
+	const cellStyle = computed(() => ({ width: scale.value.cell + 'px' }))
+	const glyphStyle = computed(() => ({ width: scale.value.size + 'px', height: scale.value.size + 'px' }))
+	const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
+	const inactiveColor = computed(() => props.disabled ? palette.value.disabledShallowBg : palette.value.secondaryActiveBg)
+	const gold = computed(() => resolveColors('gold', theme.isDark)!.base!)
+	// 每个节点按主题解析一次，横滑期间只在相邻两色之间插值。
+	const stops = computed(() => {
+		if (props.disabled) return []
+		const values = Array.isArray(props.color) ? props.color : [props.color]
+		return values.map(value => resolveColors(value, theme.isDark)?.base ?? gold.value)
+	})
+	const color = computed(() => props.disabled ? palette.value.disabledColor :
+		interpolateColors(stops.value, ratePosition(score.value, scale.value.count), gold.value))
+	const ticks = computed(() => {
+		const { count, step } = scale.value
+		return Array.from({ length: count / step }, (_, i) => (i + 1) * step)
+	})
+	const items = computed(() => Array.from({ length: scale.value.count }, (_, index) => {
+		const fill = Math.max(0, Math.min(1, score.value - index))
+		return { index, fill, clip: { width: fill * scale.value.size + 'px' } }
+	}))
+	onPageHide(reset)
+</script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<!-- #endif -->
+
+<style lang="scss">
+	@import '@/styles/mio/overflow-visible.scss';
+	.mio-rate, .mio-rate-track {
+		position: relative;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+	.mio-rate-cell, .mio-rate-glyph {
+		position: relative;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		pointer-events: none;
+	}
+	.mio-rate-clip {
+		position: absolute;
+		top: 0;
+		left: 0;
+		height: 100%;
+		align-items: flex-start;
+		overflow: hidden;
+	}
+	.mio-rate-hits {
+		position: absolute;
+		z-index: 2;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		flex-direction: row;
+	}
+	.mio-rate-hit { flex: 1; }
+	/* #ifdef WEB */
+	.mio-rate-track { user-select: none; }
+	.mio-rate-swipe { touch-action: pan-y; }
+	.mio-rate-hit { cursor: pointer; }
+	/* #endif */
+</style>

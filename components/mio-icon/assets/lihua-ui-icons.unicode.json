@@ -29,5 +29,8 @@
   "star": "U+E91B",
   "trash": "U+E91C",
   "warning": "U+E91D",
-  "flip-horizontal": "U+E91E"
+  "flip-horizontal": "U+E91E",
+  "star-filled": "U+E91F",
+  "heart": "U+E920",
+  "heart-filled": "U+E921"
 }

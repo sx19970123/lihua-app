@@ -6,11 +6,11 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 当前进度（2026-12-15）
 
-- **下一项是 Rate 评分**。本阶段 9 个基础组件已完成 5 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)和 [Stepper 步进器](./mio-stepper.md)。完成评分、头像、空状态和进度条后，从 Select 开始做组合组件。
+- **下一项是 Avatar 头像**。本阶段 9 个基础组件已完成 6 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)和 [Rate 评分](./mio-rate.md)。完成头像、空状态和进度条后，从 Select 开始做组合组件。
 - Slider 功能开发已完成。Lite 和标准版共用自绘滑块，标准版另支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
-- 表单组件共 17 项，已完成 7 项，剩余 10 项。Tooltip、CountTo、CountDown 和 3 个展示组件不计入表单进度。
+- 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 3 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
-- 当前发布清单包含 46 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
+- 当前发布清单包含 48 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
 
 ## 第一阶段：基础组件
 
@@ -34,7 +34,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] [Stepper 步进器](./mio-stepper.md) — `mio-stepper` 支持数值在前、一体式和零值收起。只有数值在前支持按压形变。一体式默认圆角三段，可切换连续胶囊。支持长按、逐位滚动和可选的直接输入。
 - [x] Stepper 验证 — 30 项专项测试通过。主项目、Lite 和标准版独立示例均通过 iOS、Android、微信小程序和 Web 编译。Web 已在 320px、375px 和明暗主题检查外观切换、跨位、长按归零、输入框聚焦与多位数字显示、输入校正和触区。另测滚动取消和鼠标松开后的分隔线回位。
 - [ ] [Stepper 真机验收](../pages/component/stepper.uvue) — 检查双键挤压与轻震、长按归零后重新展开、滚动取消、点入不自动全选、手动选择与失焦提交，以及明暗主题下的按压反馈。
-- [ ] Rate 评分 — 拟名 `mio-rate`，sard `rate`
+- [x] [Rate 评分](./mio-rate.md) — `mio-rate` 支持整星、半星、横滑预览、接力弹跳和按分值散出粒子。配色可混用预设色、语义色和 HEX 色号。
+- [x] [Rate 与 Reaction 验证](./mio-rate.md#验证) — 30 项专项测试通过。主项目、Lite 和标准版独立工程均通过 iOS、Android、微信小程序和 Web 编译。Web 已检查 320px、375px 的明暗主题与触摸、鼠标操作。
+- [ ] [评分](../pages/component/rate.uvue)和[点赞收藏](../pages/component/reaction.uvue)真机验收 — 检查半星命中、纵向滚动、停指回正、触感、满分接力、粒子流畅度与连续点赞取消。
 
 #### Slider 验证记录
 
@@ -123,6 +125,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ## 组件：手搓（官方没有现成的）
 
 - [x] 分割线 — `mio-divider`
+- [x] [Reaction 点赞与收藏](./mio-rate.md#reaction-点赞与收藏) — `mio-reaction` 独立绑定布尔值，与评分共享图标动效。点按立即切换，异步保存与失败回退由页面处理。
 - [ ] 时间轴 — 拟名 `mio-timeline`，sard `timeline`、`timeline-item`
 - [x] [基础弹出层](../pages/component/popover.uvue) — `mio-popover` 支持点击触发、自动定位、透明遮罩和长内容滚动，iOS 26+ 可启用带按压回弹的液态玻璃。
 - [x] [菜单](../pages/component/mio-menu.uvue) — `mio-menu` 支持横竖分组、滑选、跨项轻震、多级子菜单与异步加载，弹出层超高时优先滚动。

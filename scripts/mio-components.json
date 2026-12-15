@@ -21,6 +21,8 @@
   "mio-modal",
   "mio-radio",
   "mio-radio-group",
+  "mio-rate",
+  "mio-reaction",
   "mio-refresh-scroll",
   "mio-resize-transition",
   "mio-ripple",
