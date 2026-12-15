@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { darkPalette, lightPalette, readableColorOn, resolveColors, solidLabelColors, tintTextOn } from '@/utils/mio/components/color'
-import { MIO_HIT_SIZE, MIO_ICON_SIZE, MIO_TEXT_SM, MIO_TEXT_BASE, MIO_TEXT_LG,
+import { MIO_GAP_XS, MIO_HIT_SIZE, MIO_ICON_SIZE, MIO_TEXT_SM, MIO_TEXT_BASE, MIO_TEXT_LG,
 	MIO_LEADING_SM, MIO_LEADING_BASE, MIO_LEADING_LG } from '@/utils/mio/tokens'
 import { MIO_DIGIT_WIDTH_EM } from '@/shared/mio/number-style'
 import type { StepperProps } from '../types'
@@ -11,6 +11,10 @@ const metrics = {
 	default: { height: 32, font: MIO_TEXT_BASE, line: MIO_LEADING_BASE },
 	large: { height: 36, font: MIO_TEXT_LG, line: MIO_LEADING_LG }
 }
+
+// 可编辑时预留五位数字和光标。长草稿最多扩到八位，之后交给输入框滚动。
+const EDIT_DIGITS = 5
+const DRAFT_DIGITS = 8
 
 /** 将主题色一次解析为灰底图标、实底加号和淡底减号的前景与背景。 */
 export function stepperColors(color: string, dark: boolean) {
@@ -40,16 +44,21 @@ export function useStepperAppearance(props: StepperProps, theme: Readonly<{ isDa
 		fontSize: size.value.font + 'px', lineHeight: size.value.line + 'px',
 		color: props.disabled ? colors.value.palette.disabledColor : colors.value.palette.emphasisColor
 	}))
-	// 给常见的三位整数、非整步长和符号预留空间。超过预留位数时允许内容撑开。
+	const outlined = computed(() => split.value && model.canEdit.value)
+	const editorStyle = computed(() => outlined.value && model.editing.value ? { borderColor: colors.value.icon } : {})
+	// 已确认的数字完整显示，编辑时按草稿扩展，避免上限较小时只留一两位。
 	const digitStyle = computed(() => {
 		const { min, max } = model.scale.value
 		const reserved = Math.min(3, Math.trunc(Math.max(Math.abs(min), Math.abs(max))).toString().length)
 		const actual = Math.trunc(Math.abs(model.value.value)).toString().length
 		const fraction = Math.min(20, model.precision.value)
-		const width = Math.max(reserved, actual) + (min < 0 ? 1 : 0) + (fraction ? fraction + 0.5 : 0)
-		return { width: Math.ceil(width * MIO_DIGIT_WIDTH_EM * size.value.font) + 'px' }
+		const units = Math.max(reserved, actual) + (min < 0 ? 1 : 0) + (fraction ? fraction + 0.5 : 0)
+		const draft = model.editing.value ? Math.min(DRAFT_DIGITS, model.draft.value.length) : 0
+		const width = model.canEdit.value ? Math.max(EDIT_DIGITS, units, draft) : units
+		const caret = model.canEdit.value ? MIO_GAP_XS : 0
+		return { width: Math.ceil(width * MIO_DIGIT_WIDTH_EM * size.value.font) + caret + 'px' }
 	})
-	const alignEnd = computed(() => split.value || !!props.unit)
+	const alignEnd = computed(() => !outlined.value && (split.value || !!props.unit))
 	const inputStyle = computed(() => ({ ...textStyle.value, ...digitStyle.value, textAlign: alignEnd.value ? 'right' : 'center' }))
 	const surface = computed(() => ({ height: size.value.height + 'px' }))
 	const capsule = computed(() => ({
@@ -69,5 +78,5 @@ export function useStepperAppearance(props: StepperProps, theme: Readonly<{ isDa
 			highlight: pressed && !disabled && pill.value ? (theme.isDark ? 'mio-pressed-inset-dark' : 'mio-pressed-inset') : ''
 		}
 	}
-	return { split, pill, round, separate, iconSize, textStyle, inputStyle, digitStyle, alignEnd, surface, capsule, button }
+	return { split, pill, round, separate, iconSize, textStyle, inputStyle, digitStyle, alignEnd, outlined, editorStyle, surface, capsule, button }
 }

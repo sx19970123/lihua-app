@@ -277,6 +277,72 @@ test('Stepper 编辑选中完整数值，确认、失焦相继到达也只提交
     assert.deepEqual(events, [['focus'], ['update:modelValue', 13.25], ['change', 13.25], ['blur']])
 })
 
+test('Stepper 只有允许输入的 split 显示输入框，聚焦变色，切换只读或禁用后恢复普通数字', async t => {
+    const { outlined, editorStyle, alignEnd, model, set, events } = await setup(t, { max: 10, unit: '位' })
+    assert.equal(outlined.value, false)
+    assert.equal(alignEnd.value, true)
+    await set({ editable: true })
+    assert.equal(outlined.value, true)
+    assert.equal(alignEnd.value, false)
+    assert.deepEqual(editorStyle.value, {})
+    model.beginEdit()
+    const color = editorStyle.value.borderColor
+    assert.ok(color)
+    await set({ color: 'purple' })
+    assert.notEqual(editorStyle.value.borderColor, color)
+    await set({ readonly: true })
+    assert.equal(outlined.value, false)
+    assert.deepEqual(editorStyle.value, {})
+    await set({ readonly: false, disabled: true })
+    assert.equal(outlined.value, false)
+    for (const variant of ['pill', 'collapsible']) {
+        await set({ disabled: false, variant })
+        assert.equal(outlined.value, false)
+    }
+    assert.deepEqual(events, [])
+})
+
+test('Stepper 两位上限仍可看清五位草稿，长输入有界扩展，提交后才限制数值', async t => {
+    const { inputStyle, digitStyle, model, input, set, events } = await setup(t, { editable: true, max: 10, modelValue: 2 })
+    for (const [size, font] of [['small', 13], ['default', 15], ['large', 17]]) {
+        await set({ size })
+        const width = digitStyle.value.width
+        assert.ok(parseFloat(width) > font * 0.64 * 5)
+        model.beginEdit()
+        input('12345')
+        assert.equal(inputStyle.value.width, width)
+        assert.equal(model.value.value, 2)
+        input('12345678')
+        const expanded = parseFloat(inputStyle.value.width)
+        assert.ok(expanded > parseFloat(width))
+        input('9'.repeat(80))
+        assert.equal(parseFloat(inputStyle.value.width), expanded)
+        model.finishEdit(false)
+        assert.equal(digitStyle.value.width, width)
+    }
+    model.beginEdit()
+    input('12345')
+    model.finishEdit(true)
+    assert.deepEqual(events, [['update:modelValue', 10], ['change', 10]])
+})
+
+test('Stepper 可编辑的三种布局都能提交五位数，已确认的长数值不受草稿扩展上限限制', async t => {
+    const { inputStyle, digitStyle, model, input, set, events } = await setup(t, { editable: true, max: 99999 })
+    for (const variant of ['split', 'pill', 'collapsible']) {
+        await set({ variant, modelValue: 1 })
+        const width = digitStyle.value.width
+        model.beginEdit()
+        input('12345')
+        assert.equal(inputStyle.value.width, width)
+        model.finishEdit(true)
+        assert.equal(digitStyle.value.width, width)
+        assert.deepEqual(events.splice(0), [['update:modelValue', 12345], ['change', 12345]])
+        await set({ modelValue: 12345 })
+    }
+    await set({ max: 9999999999, modelValue: 1234567890 })
+    assert.ok(parseFloat(digitStyle.value.width) >= 10 * 0.64 * 15)
+})
+
 test('Stepper 快速确认采用事件终值，输入节流和迟到的失焦不会截断或覆盖小数', async t => {
     const { model, input, events, digitStyle } = await setup(t, { variant: 'pill', editable: true, max: 23, step: 0.25, modelValue: 8.5 })
     const before = digitStyle.value.width

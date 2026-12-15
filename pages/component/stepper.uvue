@@ -26,13 +26,12 @@
 		</view>
 
 		<view class="demo-section">
-			<mio-card title="打印份数" :extra="'已提交 ' + changes + ' 次'">
-				<view class="demo-switch-row">
-					<mio-checkbox v-model:checked="animated" size="small" label="数字滚动" />
-					<mio-stepper v-model="copies" :max="100" unit="份" :animated="animated" @change="saveCopies" />
+			<mio-card title="打印份数" :extra="changes === 0 ? '已提交 0 次' : '已提交 ' + changes + ' 次 · 上次 ' + savedCopies + ' 份'">
+				<view class="stepper-example">
+					<mio-stepper v-model="copies" :max="99999" unit="份" editable :animated="animated" @change="saveCopies" />
 				</view>
 				<view class="demo-switch-row">
-					<text class="mio-t-sm mio-c-secondary">{{ changes === 0 ? '最多 100 份' : '上次提交 ' + savedCopies + ' 份' }}</text>
+					<mio-checkbox v-model:checked="animated" size="small" label="数字滚动" />
 					<view class="demo-btn-row">
 						<mio-button size="small" variant="filled" text="设为 9" @click="copies = 9" />
 						<view class="demo-btn-cell-gap">
@@ -40,13 +39,13 @@
 						</view>
 					</view>
 				</view>
-				<text class="demo-hint">长按时份数实时变化，松手只提交一次。上下滑动页面可停止连加或连减。</text>
+				<text class="demo-hint">点数字可输入 0 至 99999 份。长按时份数实时变化，松手只提交一次。</text>
 			</mio-card>
 		</view>
 
 		<view class="demo-section">
 			<mio-card title="行李重量" extra="每次 0.25 kg">
-				<view class="stepper-weight">
+				<view class="stepper-example">
 					<mio-stepper v-model="weight" variant="pill" :size="size" :min="0.5" :max="23" :step="0.25" unit="kg"
 						editable :readonly="readOnly" :disabled="disabled"
 						:root-class="outline ? 'stepper-demo-outline' : undefined" :root-style="dim ? dimStyle : undefined" />
@@ -123,7 +122,7 @@
 		flex-grow: 1;
 		background-color: var(--mio-page-bg);
 	}
-	.stepper-weight {
+	.stepper-example {
 		align-items: center;
 		padding: var(--mio-gap-xs) 0;
 	}
