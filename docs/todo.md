@@ -31,7 +31,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ### 数值类（表单 3 项）
 
 - [x] [Slider 滑块](./mio-ui.md#滑块) — 支持单值、可交叉区间、纵向与反向、步长、刻度和标记。自绘模式支持轨内读数、点按滑行、按压变形、端点拉伸和松手惯性。
-- [ ] Stepper 步进器 — 拟名 `mio-stepper`，参考 sard `stepper`，数量变化时可复用 `mio-count-to` 的逐位滚动。
+- [ ] [Stepper 步进器](./mio-stepper.md) — 设计草案已整理。拟用一个 `mio-stepper`，通过 `variant` 切换数值在前、一体胶囊和零值收起。参考 sard `stepper`，复用 `mio-count-to` 的逐位滚动。
 - [ ] Rate 评分 — 拟名 `mio-rate`，sard `rate`
 
 #### Slider 验证记录
