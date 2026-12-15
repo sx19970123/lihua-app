@@ -22,11 +22,11 @@
 								:focus="editing" confirm-type="done" @focus="onFocus" @input="onInput"
 								@confirm="finishEdit(true, $event.detail.value)" @blur="finishEdit(true, $event.detail.value)" />
 							<view v-else class="mio-stepper-digits" :class="{ 'mio-stepper-end': alignEnd && !inlineEdit, 'mio-stepper-readout': inlineEdit }"
-								:style="inlineEdit ? numberStyle : digitStyle">
+								:style="inlineEdit ? numberStyle : readout.style">
 								<view v-if="inlineEdit" class="mio-stepper-edit-hint">
 									<mio-icon name="edit" :size="MIO_ICON_SIZE.small" :color="hintColor" />
 								</view>
-								<mio-count-to :value="value" mode="roll" :precision="precision" :duration="duration" :root-style="textStyle" />
+								<mio-count-to :value="readout.value" mode="roll" :precision="readout.precision" :duration="collapsed ? 0 : duration" :root-style="textStyle" />
 							</view>
 							<view v-if="inlineEdit && editing" class="mio-stepper-focus" :style="focusStyle" />
 						</view>
@@ -72,6 +72,11 @@
 		hintColor, focusStyle, surface, capsule, iconSize, button } = useStepperAppearance(props, useMioTheme(), model)
 	const collapsed = computed(() => separate.value && model.scale.value.min === 0 && value.value === 0)
 	const { offset, reveal, settle } = useStepperMotion(props, active, collapsed)
+	// 数据立即归零。收起期间保留原数字、精度和宽度，完全隐藏或中途展开时再同步。
+	const readout = computed<{ value: number, precision: number, style: typeof digitStyle.value }>(previous => {
+		if (collapsed.value && reveal.value > 0 && previous) return previous
+		return { value: value.value, precision: precision.value, style: digitStyle.value }
+	})
 	// 长按减到零后保留原触摸节点，直到松手或取消。
 	const visible = computed(() => !collapsed.value || reveal.value > 0 || active.value === -1)
 	const revealStyle = computed(() => separate.value ? {

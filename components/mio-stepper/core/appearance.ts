@@ -62,7 +62,7 @@ export function useStepperAppearance(props: StepperProps, theme: Readonly<{ isDa
 	const numberStyle = computed(() => inlineEdit.value
 		? { width: digitWidth.value + MIO_ICON_SIZE.small + MIO_GAP_XS + 'px' } : {})
 	const hintColor = computed(() => colors.value.palette.tertiaryColor)
-	const focusStyle = computed(() => ({ ...digitStyle.value, backgroundColor: hintColor.value }))
+	const focusStyle = computed(() => ({ ...digitStyle.value, backgroundColor: textStyle.value.color }))
 	const alignEnd = computed(() => split.value || !!props.unit)
 	const inputStyle = computed(() => ({ ...textStyle.value, ...digitStyle.value, textAlign: alignEnd.value ? 'right' : 'center' }))
 	const surface = computed(() => ({ height: size.value.height + 'px' }))

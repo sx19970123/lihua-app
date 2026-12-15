@@ -123,12 +123,48 @@ test('Stepper 零值只留加号，按住只变色，收展中可折返，最小
     assert.equal(visible.value, true)
 })
 
+test('Stepper 归零立即同步，收起时保留数字和精度，中途展开或切换外观不闪回旧值', async t => {
+    const { model, readout, reveal, start, end, tick, set, events } =
+        await setup(t, { variant: 'collapsible', modelValue: 0.25, max: 0.25, step: 1 })
+    const before = readout.value
+    assert.equal(before.value, 0.25)
+    assert.equal(before.precision, 2)
+    start(-1)
+    end()
+    await nextTick()
+    assert.equal(model.value.value, 0)
+    assert.deepEqual(events, [['update:modelValue', 0], ['change', 0]])
+    tick(48)
+    assert.ok(reveal.value > 0 && reveal.value < 1)
+    assert.deepEqual(readout.value, before)
+    start()
+    end()
+    await nextTick()
+    tick(300)
+    assert.equal(reveal.value, 1)
+    assert.deepEqual(readout.value, before)
+    assert.deepEqual(events.slice(2), [['update:modelValue', 0.25], ['change', 0.25]])
+    await set({ modelValue: 0 })
+    tick(48)
+    assert.deepEqual(readout.value, before)
+    await set({ variant: 'split' })
+    assert.equal(readout.value.value, 0)
+    assert.equal(readout.value.precision, 0)
+    assert.equal(events.length, 4)
+})
+
 test('Stepper 长按减到零，收起动画结束后保留触摸节点至松手，下一次加号正常展开', async t => {
-    const { start, tick, end, visible, active, events } = await setup(t, { variant: 'collapsible', modelValue: 1 })
+    const { start, tick, end, visible, active, events, readout, reveal } = await setup(t, { variant: 'collapsible', modelValue: 1 })
+    assert.equal(readout.value.value, 1)
     start(-1)
     tick(350)
     await nextTick()
+    tick(60)
+    assert.ok(reveal.value > 0 && reveal.value < 1)
+    assert.equal(readout.value.value, 1)
     tick(600)
+    assert.equal(reveal.value, 0)
+    assert.equal(readout.value.value, 0)
     assert.equal(visible.value, true)
     assert.deepEqual(events, [['update:modelValue', 0]])
     end()
@@ -277,7 +313,7 @@ test('Stepper 聚焦保留原值，再次点入不重置草稿，确认和失焦
     assert.deepEqual(events, [['focus'], ['update:modelValue', 13.25], ['change', 13.25], ['blur']])
 })
 
-test('Stepper 只有可编辑的 split 为笔形提示留位，聚焦后数字仍靠右，底线与铅笔同色且不随按钮换色', async t => {
+test('Stepper 只有可编辑的 split 为笔形提示留位，聚焦后数字仍靠右，下划线与数字同色且不随按钮换色', async t => {
     const { inlineEdit, numberStyle, digitStyle, inputStyle, focusStyle, hintColor, model, set, events } =
         await setup(t, { max: 10, unit: '位' })
     assert.equal(inlineEdit.value, false)
@@ -292,9 +328,11 @@ test('Stepper 只有可编辑的 split 为笔形提示留位，聚焦后数字�
     assert.equal(numberStyle.value.width, width)
     assert.equal(inputStyle.value.textAlign, 'right')
     assert.equal(focusStyle.value.width, inputStyle.value.width)
-    assert.equal(focusStyle.value.backgroundColor, hint)
+    const text = inputStyle.value.color
+    assert.notEqual(text, hint)
+    assert.equal(focusStyle.value.backgroundColor, text)
     await set({ color: 'purple' })
-    assert.equal(focusStyle.value.backgroundColor, hint)
+    assert.equal(focusStyle.value.backgroundColor, text)
     assert.equal(hintColor.value, hint)
     await set({ readonly: true })
     assert.equal(inlineEdit.value, false)
