@@ -1,4 +1,7 @@
 import type { StyleValue } from 'vue'
+// @mio:standard
+import type { GlassOptions } from '@/utils/mio/components/glass'
+// @mio:end
 
 export type SliderSize = 'small' | 'default' | 'large'
 export type SliderValue = number | [number, number]
@@ -49,6 +52,10 @@ export interface SliderProps {
 	trackColor?: string
 	/** 默认把手单色。 */
 	thumbColor?: string
+	// @mio:standard
+	/** iOS 26+ 默认把手使用液态玻璃。形变和拖动由滑块控制，自定义把手优先。 */
+	glass?: Pick<GlassOptions, 'enabled'>
+	// @mio:end
 	/** 轨道粗细，单位 px。 */
 	trackSize?: number
 	/** 沿步长显示刻度点，过密时自动隐藏。 */
@@ -68,6 +75,10 @@ export interface SliderThumb {
 	index: number
 	/** 当前手势是否正在拖动此把手。 */
 	dragging: boolean
+	/** 此把手的按压进度，静止为 0，完全按下为 1，松手后随形变复原。 */
+	press: number
+	/** 已按主题、禁用状态和 thumbColor 解析的默认把手颜色。 */
+	color: string
 	/** 含 px 单位的可见宽高，随按压、方向和端点拉伸变化。 */
 	width: string
 	height: string

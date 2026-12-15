@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { ref } from 'vue'
-import { mioSource, mount } from './runtime.mjs'
+import { mioSource, mount, preprocess } from './runtime.mjs'
 
 const { resolveNativeIcon, registerIconFamily } = await import(mioSource('components/mio-icon/index.ts'))
 const nativePath = 'components/mio-segmented/parts/native-segmented.uvue'
@@ -62,6 +62,84 @@ test('原生分段器识别新增字体，失效字形不重复挂载，更换�
     await flush()
     assert.equal(state.nativeActive.value, true)
     assert.deepEqual(state.nativeIcons.value, ['', ''])
+})
+
+test('分段器原生优先，纵向或原生失败时按需回退玻璃，切换材质保留选中值', async t => {
+    const { state, props, events } = await segmented(t)
+    props.glass = { enabled: true }
+    await flush()
+    assert.equal(state.nativeActive.value, true)
+    assert.equal(state.glassActive.value, false)
+    state.onNativeSelect('right')
+    for (const vertical of [true, false]) {
+        props.vertical = vertical
+        await flush()
+        assert.equal(state.nativeActive.value, !vertical)
+        assert.equal(state.glassActive.value, vertical)
+    }
+    state.nativeFailed.value = true
+    await flush()
+    assert.equal(state.nativeActive.value, false)
+    assert.equal(state.glassActive.value, true)
+    props.glass.enabled = false
+    await flush()
+    assert.equal(state.glassActive.value, false)
+    assert.equal(state.index.value, 2)
+    assert.deepEqual(events, [['update:modelValue', 'right'], ['change', 'right']])
+})
+
+test('自绘分段器只替换滑块材质，玻璃开关保留拖动位移，禁用时回到普通滑块', async t => {
+    const { state, props, events } = await segmented(t)
+    props.useNative = false
+    state.groupEl.value = { getBoundingClientRectAsync: async () => ({ left: 0, top: 0, width: 300, height: 32 }) }
+    await flush()
+    assert.equal(state.glassActive.value, false)
+    function touch(x) {
+        const p = { identifier: 1, clientX: x, clientY: 16 }
+        return { touches: [p], changedTouches: [p], preventDefault() {} }
+    }
+    state.onTouchStart(touch(50))
+    await flush()
+    state.onFeedbackTouchMove(touch(95))
+    assert.equal(state.ctx.dragOffset.value, 40)
+    const position = state.pointerStyle.value
+    props.glass = { enabled: true }
+    await flush()
+    assert.equal(state.glassActive.value, true)
+    assert.deepEqual(state.pointerStyle.value, position)
+    state.onFeedbackTouchMove(touch(125))
+    assert.equal(state.ctx.dragOffset.value, 70)
+    props.disabled = true
+    await flush()
+    assert.equal(state.glassActive.value, false)
+    assert.equal(state.ctx.dragOffset.value, null)
+    assert.deepEqual(events, [])
+})
+
+test('分段器玻璃仅限 iOS 26+，原生表面不接管按压交互', async t => {
+    const file = mioSource('components/mio-segmented/mio-segmented.uvue')
+    const surfaces = preprocess(file).match(/<glass-effect-view\b[^>]*>/g) ?? []
+    assert.equal(surfaces.length, 1)
+    assert.match(surfaces[0], /glass-style="regular"/)
+    assert.match(surfaces[0], /:interactive="false"/)
+    assert.match(surfaces[0], /:style="pointerStyle"/)
+    for (const name of ['APP-ANDROID', 'APP-HARMONY', 'MP-WEIXIN', 'WEB']) {
+        const targets = new Set(name.startsWith('APP-') ? ['APP', name] : [name])
+        assert.doesNotMatch(preprocess(file, targets), /<glass-effect-view\b/, name)
+        // 隔离 Android 原生波纹和 Web 的主题监听，保留真实平台判断。
+        const { state } = await mount(t, 'segmented', { options, useNative: true, glass: { enabled: true } }, {
+            usePressFeedback: () => ({ cancel() {} }), useMioTheme: () => ({ isDark: false }),
+            useFormFactor: () => ({ events: ref(0) })
+        }, {}, targets)
+        assert.equal(state.nativeActive.value, false, name)
+        assert.equal(state.glassActive.value, false, name)
+    }
+    t.mock.method(uni, 'getDeviceInfo', () => ({ osVersion: '18.6' }))
+    const { state, props } = await segmented(t)
+    props.glass = { enabled: true }
+    await flush()
+    assert.equal(state.nativeActive.value, false)
+    assert.equal(state.glassActive.value, false)
 })
 
 test('原生分段器桥接快照、字形失败与卸载后的迟到回调', async t => {

@@ -1,16 +1,16 @@
 <template>
-	<!-- #ifdef MP-WEIXIN -->
-	<view class="mio-slider mio-overflow-visible" :class="rootClasses" :style="rootStyle"
-		:data-axis="guardAxis" :data-slop="DRAG_SLOP" data-thumb=".mio-slider-first"
-		:data-second-thumb="values.length === 2 ? '.mio-slider-second' : ''" :data-margin="0"
-		@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
-	<!-- #endif -->
-	<!-- #ifndef MP-WEIXIN -->
 	<view class="mio-slider mio-overflow-visible" :class="rootClasses" :style="rootStyle">
-	<!-- #endif -->
+		<!-- #ifdef MP-WEIXIN -->
+		<!-- 先在捕获阶段接收位移，再由起手的把手拦截沿轨拖动。空轨不经过把手。 -->
+		<view class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle"
+			@touchstart="touchStart" @touchmove.capture="touchMove" @touchend="touchEnd($event, false)"
+			@touchcancel="touchEnd($event, true)">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
 		<view class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle"
 			@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
 			@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
+		<!-- #endif -->
 			<view ref="rail" class="mio-slider-rail mio-overflow-visible" :style="railStyle">
 				<!-- rail 始终保持原始行程。只有内部的可见轨道改变尺寸。 -->
 				<view class="mio-slider-meter" :style="meterStyle">
@@ -37,13 +37,34 @@
 						<text class="mio-t-sm" :style="{ color: mark.color }">{{ mark.label }}</text>
 					</slot>
 				</view>
+				<!-- #ifdef MP-WEIXIN -->
+				<!-- 直接使用微信命中的 44px 热区，避免按下时再查找移动中的把手。 -->
+				<view v-for="thumb in thumbs" :key="thumb.index" class="mio-slider-hit mio-overflow-visible"
+					:class="[thumb.index === 0 ? 'mio-slider-first' : 'mio-slider-second', dragClass]" :style="thumb.style"
+					:data-axis="guardAxis" :data-slop="DRAG_SLOP"
+					@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
+				<!-- #endif -->
+				<!-- #ifndef MP-WEIXIN -->
 				<view v-for="thumb in thumbs" :key="thumb.index" class="mio-slider-hit mio-overflow-visible"
 					:class="[thumb.index === 0 ? 'mio-slider-first' : 'mio-slider-second', dragClass]" :style="thumb.style">
+				<!-- #endif -->
 					<slot name="thumb" :value="thumb.value" :index="thumb.index" :dragging="thumb.dragging"
-						:width="thumbStyle.width" :height="thumbStyle.height">
-						<view class="mio-slider-thumb mio-overflow-visible" :style="thumbStyle">
-							<!-- 触摸期间保持节点稳定，阴影只淡出。 -->
+						:press="thumb.press" :color="thumbStyle.backgroundColor" :width="thumbStyle.width" :height="thumbStyle.height">
+						<!-- @mio:standard -->
+						<!-- #ifdef APP-IOS -->
+						<!-- 玻璃只负责材质。按压时保持原生表面和着色稳定，只淡出受力把手的实色内层。 -->
+						<glass-effect-view v-if="glassActive" class="mio-slider-grip mio-slider-thumb mio-overflow-visible"
+							:style="{ width: thumbStyle.width, height: thumbStyle.height }"
+							glass-style="regular" :interactive="false" :tint-color="MIO_GLASS_TINT">
+							<view class="mio-slider-glass-core" :style="{ backgroundColor: colors.thumb, opacity: 1 - thumb.press }" />
+						</glass-effect-view>
+						<!-- #endif -->
+						<!-- @mio:end -->
+						<!-- @mio:omit v-if -->
+						<view v-if="!glassActive" class="mio-slider-grip mio-overflow-visible">
+							<!-- Android 的投影会覆盖透明节点内部。先画阴影，再由实体把手盖住中心。 -->
 							<view class="mio-slider-shadow" :style="{ opacity: 1 - press }" />
+							<view class="mio-slider-thumb" :style="thumbStyle" />
 						</view>
 					</slot>
 				</view>
@@ -58,6 +79,12 @@
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { darkPalette, lightPalette, resolveColors, pickTextOn } from '@/utils/mio/components/color'
 	import { MIO_LEADING_SM, MIO_ON_COLOR } from '@/utils/mio/tokens'
+	// @mio:standard
+	import { supportsGlass } from '@/utils/mio/components/glass'
+	// #ifdef APP-IOS
+	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
+	// #endif
+	// @mio:end
 	// #ifdef MP-WEIXIN
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
 	// #endif
@@ -74,6 +101,9 @@
 		inertia?: boolean
 		showValue?: boolean
 		valueFormatter?: (value: number) => string
+		// @mio:standard
+		glass?: SliderProps['glass']
+		// @mio:end
 	}>(), {
 		mode: 'single', min: 0, max: 100, step: 1, size: 'default', thumbShape: 'capsule', haptic: true, color: 'primary',
 		elastic: true, inertia: true, showValue: true
@@ -89,6 +119,10 @@
 	onPageHide(cancel)
 
 	const vertical = computed(() => !!props.vertical)
+	// @mio:standard
+	const glassSupported = computed(supportsGlass)
+	const glassActive = computed(() => !props.disabled && props.glass?.enabled === true && glassSupported.value)
+	// @mio:end
 	// #ifdef MP-WEIXIN
 	const guardAxis = computed(() => locked.value ? '' : vertical.value ? 'y' : 'x')
 	// #endif
@@ -203,7 +237,8 @@
 			transform: 'translate(' + x + 'px, ' + y + 'px)' }
 	}
 	const thumbs = computed(() => values.value.map((value, index) => ({
-		value, index, dragging: dragging.value && active.value === index, style: handleStyle(index)
+		value, index, dragging: dragging.value && active.value === index,
+		press: focus.value === index ? press.value : 0, style: handleStyle(index)
 	})))
 	/** 色条与轨道共用圆头尺寸，取值仍按把手中心计算。 */
 	const fillStyle = computed(() => {
@@ -333,6 +368,7 @@
 <style scoped lang="scss">
 	@import '@/styles/mio/typography.scss';
 	@import '@/styles/mio/overflow-visible.scss';
+	@import '@/styles/mio/shadow.scss';
 	.mio-slider { position: relative; }
 	.mio-slider-vertical { align-self: flex-start; height: 200px; }
 	.mio-slider-field { position: relative; }
@@ -380,18 +416,33 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	.mio-slider-grip { position: relative; pointer-events: none; }
 	.mio-slider-thumb { border-radius: var(--mio-radius-full); pointer-events: none; }
-	.mio-slider-shadow {
+	/* @mio:standard */
+	/* #ifdef APP-IOS */
+	/* 静止时遮住进度分界，四周留出 1px 的玻璃轮廓。 */
+	.mio-slider-glass-core {
 		position: absolute;
-		pointer-events: none;
-		width: 100%;
-		height: 100%;
+		top: 1px;
+		right: 1px;
+		bottom: 1px;
+		left: 1px;
 		border-radius: var(--mio-radius-full);
-		box-shadow: var(--mio-shadow-float);
+		pointer-events: none;
+	}
+	/* #endif */
+	/* @mio:end */
+	.mio-slider-shadow {
+		@include mio-shadow-layer;
+		border-radius: var(--mio-radius-full);
+		box-shadow: var(--mio-shadow-sm);
 	}
 	/* #ifdef WEB */
 	.mio-slider-field { user-select: none; }
-	.mio-slider-drag-x { touch-action: pan-y; cursor: pointer; }
-	.mio-slider-drag-y { touch-action: pan-x; cursor: pointer; }
+	.mio-slider-drag-x, .mio-slider-drag-y { cursor: pointer; }
+	/* #endif */
+	/* #ifdef WEB || MP-WEIXIN */
+	.mio-slider-drag-x { touch-action: pan-y; }
+	.mio-slider-drag-y { touch-action: pan-x; }
 	/* #endif */
 </style>

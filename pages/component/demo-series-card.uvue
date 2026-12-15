@@ -114,7 +114,7 @@
 		transform: rotate(-5deg);
 	}
 	.series-info {
-		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+		padding: var(--mio-gap-md);
 	}
 	.series-title {
 		white-space: nowrap;

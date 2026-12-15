@@ -9,7 +9,8 @@ import type { GlassOptions } from '@/utils/mio/components/glass'
 import type { MioSheetProps } from '../types'
 // #ifdef APP-IOS
 import { useMioTheme } from '@/utils/mio/theme'
-import { MIO_RADIUS, MIO_SHEET_GLASS_TINT, MIO_SHEET_GLASS_TINT_DARK } from '@/utils/mio/tokens'
+import { alpha } from '@/utils/mio/components/color'
+import { MIO_ON_COLOR, MIO_RADIUS } from '@/utils/mio/tokens'
 import { positiveRadius } from '../form/sheet-form'
 import { applyCorner } from '@/uni_modules/mio-native-corner'
 // #endif
@@ -123,7 +124,7 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 		+ (ctx.peek.value && ctx.peekShadowVisible.value && !glassSurface.value.enabled ? ' mio-sheet-panel-float-shadow' : '')
 		+ ' ' + (glassPeek.value ? 'mio-overflow-visible' : panelOverflowClass.value) + panelVisibilityClass.value)
 	const glassTint = computed(() => glassSurface.value.tintColor
-		?? (themeStore.isDark ? MIO_SHEET_GLASS_TINT_DARK : MIO_SHEET_GLASS_TINT))
+		?? alpha(MIO_ON_COLOR, themeStore.isDark ? 0 : 0.45))
 	return {
 		overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls,
 		glassSurface, glassPeek, glassPeekShadowStyle, glassBackgroundStyle,

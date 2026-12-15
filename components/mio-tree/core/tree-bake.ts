@@ -1,12 +1,12 @@
 // 树·状态烘焙与容器高度：行字段烘焙、动画收尾重烘焙、高度补间与滚动区高度
 import { computed, ref, watchEffect } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
-import { MIO_ROW_HEIGHT, MIO_TREE_EMPTY_HEIGHT } from '@/utils/mio/tokens'
+import { MIO_GAP_SM, MIO_LEADING_SM, MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
 import type { TreeContext } from '../tree-context'
 
-// 行高/空态高度：Mio token 的 JS 镜像（tokens.ts）
 const ROW_HEIGHT = MIO_ROW_HEIGHT
-const EMPTY_HEIGHT = MIO_TREE_EMPTY_HEIGHT
+// 空态高度与 .mio-tree-empty 的小号行高和上下内距一致。
+const EMPTY_HEIGHT = MIO_LEADING_SM + MIO_GAP_SM * 2
 // 行收起动画时长与出帧间隔（ms）；时长同 index.uvue 的 mio-tree-shrink，成对改
 const ROW_ANIM_MS = 180
 const FRAME = 16

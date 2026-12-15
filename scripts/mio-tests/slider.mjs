@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { mount } from './runtime.mjs'
+import { mioSource, mount, preprocess } from './runtime.mjs'
 
 // 默认使用负触点标识，松手时只在 changedTouches 中保留该触点。
 function touch(x, y = 2, identifier = -1, ended = false) {
@@ -26,6 +26,50 @@ async function fixture(t, input = {}) {
         emitted(name) { return events.filter(([event]) => event === name).map(([, value]) => value) }
     }
 }
+
+test('玻璃把手按需开启，拖动中切换材质保留位置，只读保留材质，禁用恢复普通把手', async t => {
+    const { state, props, start, move, end, emitted } = await fixture(t, { modelValue: 50, inertia: false })
+    assert.equal(state.glassActive.value, false)
+    await start(100)
+    move(130)
+    const handle = state.thumbs.value[0].style
+    props.modelValue = 65
+    props.glass = { enabled: true }
+    await flush()
+    assert.equal(state.glassActive.value, true)
+    assert.deepEqual(state.thumbs.value[0].style, handle)
+    assert.equal(state.dragging.value, true)
+    move(150)
+    props.modelValue = 75
+    await end(150)
+    assert.deepEqual(emitted('change'), [75])
+    props.readonly = true
+    await flush()
+    assert.equal(state.glassActive.value, true)
+    props.disabled = true
+    await flush()
+    assert.equal(state.glassActive.value, false)
+    assert.deepEqual(state.values.value, [75])
+})
+
+test('玻璃只渲染在 iOS 26+ 的默认把手中，原生表面不参与手势', async t => {
+    const file = mioSource('components/mio-slider/mio-slider.uvue')
+    const slot = preprocess(file).match(/<slot name="thumb"[\s\S]*?<\/slot>/)[0]
+    assert.match(slot, /<glass-effect-view[^>]*glass-style="regular"[^>]*:interactive="false"/)
+    assert.match(slot, /opacity: 1 - thumb\.press/)
+    const props = { glass: { enabled: true } }
+    for (const target of ['APP-ANDROID', 'APP-HARMONY', 'MP-WEIXIN', 'WEB']) {
+        const targets = new Set(target.startsWith('APP-') ? ['APP', target] : [target])
+        assert.doesNotMatch(preprocess(file, targets), /<glass-effect-view\b/)
+        // Web 在下方带浏览器事件宿主的鼠标用例中挂载。
+        if (target === 'WEB') continue
+        const { state } = await mount(t, 'slider', props, { onPageHide() {} }, {}, targets)
+        assert.equal(state.glassActive.value, false, target)
+    }
+    t.mock.method(uni, 'getDeviceInfo', () => ({ osVersion: '18.6' }))
+    const { state } = await mount(t, 'slider', props, { onPageHide() {} })
+    assert.equal(state.glassActive.value, false)
+})
 
 test('滑块穿过重合点再折返，父级逐帧回传有序区间也不换手', async t => {
     const { state, props, start, move, end, emitted } = await fixture(t, { mode: 'range', modelValue: [20, 60] })
@@ -261,7 +305,8 @@ test('Web 鼠标拖出窗口后失焦会撤销，松手和卸载后不再响应�
         if (old === undefined) delete globalThis.window
         else globalThis.window = old
     })
-    const { state, events, unmount } = await mount(t, 'slider', {}, { onPageHide() {} }, {}, new Set(['WEB']))
+    const { state, events, unmount } = await mount(t, 'slider', { glass: { enabled: true } }, { onPageHide() {} }, {}, new Set(['WEB']))
+    assert.equal(state.glassActive.value, false)
     state.rail.value = { getBoundingClientRectAsync: async () => ({ left: 0, top: 0, width: 200, height: 4 }) }
     await flush()
     // 坐标相对于视口，拖出组件后仍由 window 接收。

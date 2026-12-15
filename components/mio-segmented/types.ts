@@ -1,4 +1,7 @@
 import type { StyleValue } from 'vue'
+// @mio:standard
+import type { GlassOptions } from '@/utils/mio/components/glass'
+// @mio:end
 
 export type SegmentedOption = {
 	label : string
@@ -18,9 +21,9 @@ export interface SegmentedProps {
 	/** 字符串同时作为值和标签。对象可单项禁用或带图标，空标签用于纯图标段。 */
 	options: (string | SegmentedOption)[]
 	modelValue?: string
-	/** 普通分段器的尺寸，默认 default。 */
+	/** 自绘分段器的尺寸，默认 default。 */
 	size?: 'small' | 'default' | 'large'
-	/** 普通分段器的胶囊形状。纵向时仅适用于 block=false 的纯图标组。 */
+	/** 自绘分段器的胶囊形状。纵向时仅适用于 block=false 的纯图标组。 */
 	shape?: 'default' | 'round'
 	/** 纵向排列并沿上下方向拖动，默认横向。 */
 	vertical?: boolean
@@ -28,11 +31,13 @@ export interface SegmentedProps {
 	disabled?: boolean
 	/** 默认铺满父容器宽度，关闭后按内容定宽并靠左。 */
 	block?: boolean
-	/** 普通分段器的按压高亮，默认开启。 */
+	/** 自绘分段器的按压高亮，默认开启。 */
 	hover?: boolean
 	// @mio:standard
 	/** iOS 26+ 横向时每段可用文字或图标。图文同段、插槽或原生字形不可用时整组回退。 */
 	useNative?: boolean
+	/** iOS 26+ 自绘分段器的玻璃滑块。系统分段器优先，整组禁用时自绘滑块使用普通材质。 */
+	glass?: Pick<GlassOptions, 'enabled'>
 	// @mio:end
 }
 

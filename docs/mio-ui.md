@@ -17,6 +17,35 @@
 
 例如，本仓库从 `@/components/mio-sheet/types` 导入 `MioSheetExpose`，从 `@/utils/mio/theme` 导入 `useMioTheme`。全局样式引用 `@/styles/mio/tokens.scss` 和 `@/styles/mio/typography.scss`。构建后，外部工程使用下节的模块路径。
 
+### 公共 token 与阴影
+
+公共 token 只描述通用的视觉属性、尺度和状态。组件和业务在各自目录选择、组合这些值。组件特有的尺寸公式、透明度、渐变和绘制方式也留在各自目录。
+
+在样式里直接使用 `box-shadow: var(--mio-shadow-sm)`。四档阴影由 [color.ts](../utils/mio/components/color.ts) 统一生成，跟随深浅主题切换。脚本需要具体值时，从 `lightPalette` 或 `darkPalette` 读取对应字段。
+
+| CSS 变量 | 色板字段 | 纵向偏移 | 模糊半径 | 亮色 / 暗色不透明度 |
+| --- | --- | ---: | ---: | ---: |
+| `--mio-shadow-sm` | `shadowSm` | 0 | 8px | 14% / 40% |
+| `--mio-shadow-md` | `shadowMd` | 0 | 12px | 15% / 45% |
+| `--mio-shadow-lg` | `shadowLg` | 0 | 16px | 16% / 50% |
+| `--mio-shadow-up-sm` | `shadowUpSm` | -4px | 16px | 12% / 36% |
+
+#### 从旧变量迁移
+
+旧名称已移除。项目中引用或覆盖过下列变量时，请同步更新。多个旧变量合并后，如需只改变一个组件的外观，可在组件局部设置样式。
+
+| 原变量 | 现用值 |
+| --- | --- |
+| `--mio-shadow-float` | `--mio-shadow-lg` 保留原效果，可按需要改用小档或中档 |
+| `--mio-switch-off-bg`、`--mio-input-bg` | 分别使用 `--mio-inactive-bg`、`--mio-emphasis-bg` |
+| `--mio-card-pad-x`、`--mio-card-pad-y`、`--mio-form-gap`、`--mio-list-icon-gap` | `--mio-gap-md` |
+| `--mio-list-pad-x`、`--mio-list-pad-y` | 分别使用 `--mio-gap-lg`、`--mio-row-pad-y` |
+| `--mio-list-title-margin` | 上、左右、下依次取 `gap-lg`、`gap-lg`、`gap-sm` |
+| `--mio-btn-pad-y` | `--mio-control-pad-y` |
+| `--mio-click-dot-border` | 验证码组件内部按主题计算 |
+
+脚本里的 `MIO_LIST_PAD_X`、`MIO_LIST_PAD_Y`、`MIO_LIST_ICON_GAP` 分别改用 `MIO_GAP_LG`、`MIO_ROW_PAD_Y`、`MIO_GAP_MD`。色板字段 `shadowFloat`、`switchOffBg`、`inputBg`、`navBg` 分别改用 `shadowLg`、`inactiveBg`、`emphasisBg`、`subtleBg`。树空态高度、抽屉玻璃染色、裁剪遮罩、滚轮渐隐和验证码描边由各自组件维护。
+
 ### 文字提示
 
 [Tooltip](./mio-tooltip.md) 在 Lite 和标准版均可使用。将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
@@ -25,7 +54,7 @@
 
 ### 滑块
 
-[滑块 Demo](../pages/component/slider.uvue) 和 [公开类型](../components/mio-slider/types.ts) 适用于 Lite 和标准版。两版目前都用普通自绘实现。
+[滑块 Demo](../pages/component/slider.uvue) 和 [公开类型](../components/mio-slider/types.ts) 展示了两版共用的轨道、把手与手势。标准版还可开启[玻璃滑块](#玻璃滑块)。
 
 ```vue
 <mio-slider v-model="volume" :value-formatter="formatVolume" @change="saveVolume" />
@@ -38,9 +67,22 @@
 - 用 `:show-value="false"` 隐藏数值。`value-formatter` 接收数字并返回显示文本，例如 `function formatVolume(value: number) { return value + '%' }`。长文案先缩小一档，仍放不下时，单个读数会保留数字和常用单位，其他文案单行省略。连完整数字都放不下时会隐藏读数，不影响实际取值。
 - 拖过端点时，轨道随阻力拉长、变细，数值保持在边界。松手或快速甩到端点后平滑复原，不弹跳。分档较少时惯性减弱。`elastic` 和 `inertia` 均默认开启，可分别关闭端点拉伸和松手惯性。
 - 双把手允许交叉，拖动中不会换手。`#thumb` 的 `index` 是固定绘制编号。两个把手重合时，重新按下总是先拖动上层的 1 号把手。
-- 自定义把手可将 `#thumb` 提供的 `width`、`height` 直接绑定到样式，跟随默认把手一起变形。
+- 微信小程序中，从把手沿轨道起拖后，手指偏离轨道也会继续调值，直到松手或取消。从横向把手直接上下滑、从空轨上下滑，或在禁用和只读状态下滑动，页面仍可滚动。页面无需额外设置滚动锁。
+- 自定义把手可将 `#thumb` 提供的 `width`、`height` 和 `color` 绑定到尺寸和背景色。`press` 是当前把手从静止到按下的连续进度（0 到 1），轻按不拖动也会变化。`dragging` 在确认拖动后才变为 `true`。
 - `vertical` 默认从下向上增大，`reverse` 反转方向。`root-class` 和 `root-style` 作用于整个外壳，可指定横向宽度或竖向高度。
 - `show-stops` 按步长显示分隔缝，按下时变成圆点，间距过小时隐藏。`marks` 只标记指定位置，可用 `#mark` 绘制内容。
+
+### 玻璃滑块
+
+标准版的 `mio-slider` 和 [`mio-segmented`](../components/mio-segmented/types.ts) 都可以在 iOS 26+ 上开启玻璃滑块。两者默认关闭，仅接受 `glass.enabled`。玻璃只用在移动的把手或选中块上，固定使用 `regular`，关闭系统交互动效。位置、按压和落位仍由组件控制。自绘时，整组禁用或设备不支持玻璃都会显示普通滑块。
+
+```vue
+<mio-slider v-model="volume" :glass="{ enabled: true }" />
+<mio-segmented v-model="tab" :options="['推荐', '关注', '收藏']" :glass="{ enabled: true }" />
+```
+
+- Slider 的单值、区间和竖向模式都支持玻璃。静止时实色内层遮住轨道分界，按下时只有当前把手的内层随 `press` 淡出，松手后恢复。传入 `#thumb` 时由插槽绘制把手。可在[滑块 Demo](../pages/component/slider.uvue) 顶部切换「液态玻璃把手」，「标记 A / B」展示自定义插槽。
+- 分段器同时开启 `use-native` 时优先使用系统控件，由系统管理外观。纵向排列、图文同段、自定义图标插槽、图标解析或原生挂载失败时，组件回到自绘并按 `glass.enabled` 选择材质。可在[分段器 Demo](../pages/component/segmented.uvue) 的「交互预览」勾选「玻璃滑块」和「优先原生」，再切换「纵向排列」观察回退。
 
 ### 按钮菜单（仓库开发版）
 
@@ -76,7 +118,7 @@
 
 标准版的原生按钮菜单、长按菜单、滚轮和分段器共用 `mio-icon` 解析逻辑。内置图标仍用原名称。自定义库通过 `registerIconFamily` 注册，使用 `family:name` 引用。iOS 需要能读取该字体的单个字形，页面的 `@font-face` 别名与已登记的字体名不同，可额外传入 `iosFontName`（PostScript 名）。该字段不会安装字体，字体资源仍由应用提供。
 
-系统分段器支持各段独立使用文字或图标。图文同段、图标插槽和纵向布局沿用自绘。原生控件无法解析所需自定义图标时回退，调用方无需再维护一份图标映射。
+系统分段器支持各段独立使用文字或图标。自定义图标无法解析时会[回退到自绘分段器](#玻璃滑块)，调用方无需再维护一份图标映射。
 
 ### 长按菜单（仓库开发版）
 
@@ -193,6 +235,7 @@ function save() {
 | 普通组件与基础 API | 保留 | 保留 |
 | 框架内置 input、picker-view、scroll-view、触感等 | 按平台支持 | 按平台支持 |
 | Switch、Segmented、单列与多列滚轮的系统控件 | 无 use-native 属性 | 支持时用 use-native 开启，不可用时回退 |
+| Slider 和 Segmented 的玻璃滑块 | 无 glass 属性与相关类型 | iOS 26+ 支持 glass.enabled，Segmented 优先使用已开启且可用的系统控件 |
 | Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | 无 glass 属性与相关类型 | iOS 26+ 按能力使用，Sheet 另有 allow-glass-overflow |
 | 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 

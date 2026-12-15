@@ -116,7 +116,7 @@
 		flex: 1;
 		align-items: center;
 		justify-content: center;
-		background-color: var(--mio-input-bg);
+		background-color: var(--mio-emphasis-bg);
 		border: 1px solid var(--mio-border-color);
 		border-radius: var(--mio-radius-sm);
 	}

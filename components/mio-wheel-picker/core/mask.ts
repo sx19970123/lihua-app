@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useMioTheme } from '@/utils/mio/theme'
-import { darkPalette, lightPalette } from '@/utils/mio/components/color'
+import { alpha, darkPalette, lightPalette } from '@/utils/mio/components/color'
 
 export type WheelMaskStyle = {
 	/** 整块蒙层，给只有一个蒙层节点的平台。 */
@@ -16,8 +16,10 @@ export type WheelMaskStyle = {
 export function useWheelMask() : ComputedRef<WheelMaskStyle> {
 	const themeStore = useMioTheme()
 	return computed(() : WheelMaskStyle => {
-		const palette = themeStore.isDark ? darkPalette : lightPalette
-		const fade = (direction : string) : string => 'linear-gradient(' + direction + ',' + palette.wheelMaskEdge + ',' + palette.wheelMaskInner + ')'
+		const surface = (themeStore.isDark ? darkPalette : lightPalette).emphasisBg
+		const edge = alpha(surface, 0.72)
+		const inner = alpha(surface, 0.28)
+		const fade = (direction : string) : string => 'linear-gradient(' + direction + ',' + edge + ',' + inner + ')'
 		return {
 			// 一个蒙层节点上叠两层：上层贴顶向下渐隐，下层贴底向上渐隐
 			whole: 'background-color:transparent;background-image:' + fade('to bottom') + ',' + fade('to top') +

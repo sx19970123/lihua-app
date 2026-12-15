@@ -60,7 +60,7 @@
 		overflow: hidden;
 		background-color: var(--mio-floating-bg);
 		/* #ifndef APP-ANDROID */
-		box-shadow: var(--mio-shadow-float);
+		box-shadow: var(--mio-shadow-lg);
 		/* #endif */
 	}
 	/* @mio:standard */

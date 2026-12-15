@@ -31,10 +31,32 @@ import './mio-tests/submenus.mjs'
 import './mio-tests/mask.mjs'
 import './mio-tests/modal.mjs'
 
-const { resolveColors, resolveSeed } = await import(mioSource('utils/mio/components/color.ts'))
+const { resolveColors, resolveSeed, lightPalette, darkPalette } = await import(mioSource('utils/mio/components/color.ts'))
 const { resolveGlassOptions } = await import(mioSource('utils/mio/components/glass.ts'))
 const { wheelMetrics, wheelRows } = await import(mioSource('shared/mio/wheel/size.ts'))
 const { validWheelOptions, selectableIndex } = await import(mioSource('shared/mio/wheel/selection.ts'))
+
+test('阴影随主题调整浓度，方向与模糊范围保持一致', () => {
+    const parse = value => {
+        const [, offset, blur, alpha] = value.match(/^0 (0|-\d+px) (\d+)px rgba\(0, 0, 0, ([\d.]+)\)$/)
+        return { offset: parseInt(offset), blur: Number(blur), alpha: Number(alpha) }
+    }
+    let previousBlur = 0
+    for (const key of ['shadowSm', 'shadowMd', 'shadowLg', 'shadowUpSm']) {
+        const light = parse(lightPalette[key])
+        const dark = parse(darkPalette[key])
+        assert.equal(light.offset, dark.offset)
+        assert.equal(light.blur, dark.blur)
+        assert.ok(light.alpha > 0 && light.alpha < dark.alpha && dark.alpha <= 1)
+        if (key === 'shadowUpSm') {
+            assert.ok(light.offset < 0)
+        } else {
+            assert.equal(light.offset, 0)
+            assert.ok(light.blur > previousBlur)
+            previousBlur = light.blur
+        }
+    }
+})
 
 test('颜色表只匹配自有色名，非法渐变端点也安全回退', () => {
     for (const key of ['constructor', '__proto__', ' CONSTRUCTOR ', 'not-a-color']) {

@@ -116,7 +116,7 @@
 									<!-- 点选蒙层：touchend 取坐标（click 事件无可靠坐标） -->
 									<view v-if="type === 'WORD_IMAGE_CLICK'" id="lh-cap-click-mask" class="lh-cap-click-mask" @touchend="onMaskTap">
 										<view v-for="(item, index) in trackArr" :key="index" class="lh-cap-click-dot"
-											:style="{ left: item.x - 13 + 'px', top: item.y - 13 + 'px', backgroundColor: baseColor }">
+											:style="{ left: item.x - 13 + 'px', top: item.y - 13 + 'px', backgroundColor: baseColor, borderColor: dotBorder }">
 											<text class="lh-cap-click-dot-text" :style="{ color: thumbIconColor }">{{ index + 1 }}</text>
 										</view>
 									</view>
@@ -157,7 +157,7 @@
 	// 文件分工：captcha-context 共享状态；captcha-platform 与 platform/ 滑切写层；captcha-card 开关与任务清理；captcha-flow 取码滑切、提交与刷新；captcha-measure 量测；captcha-drag 触摸与直驱。
 	import { MODAL_ENTER_MS, MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
 	import { useMioTheme } from '@/utils/mio/theme'
-	import { resolveColors } from '@/utils/mio/components/color'
+	import { alpha, darkPalette, lightPalette, resolveColors } from '@/utils/mio/components/color'
 	import { useFormFactor } from '@/utils/mio/form-factor'
 	// #ifdef MP-WEIXIN
 	import { createPlatform } from './platform/mp'
@@ -178,6 +178,7 @@
 
 	// 取色标准（utils/components/color.ts）：resolveColors 唯一出口，底色取 base 槽、底上图标/文字取 solidText 自动选字
 	const themeStore = useMioTheme()
+	const dotBorder = computed(() => alpha(themeStore.isDark ? darkPalette.borderColor : lightPalette.emphasisBg, 0.6))
 	const themeSet = computed(() => resolveColors(props.color ?? 'primary', themeStore.isDark))
 	// 对象语法 style 绑定：bg 空串时 class 内 var(--mio-primary) 接管
 	const themeBg = computed(() : any => themeSet.value?.base ? { backgroundColor: themeSet.value.base } : {})
@@ -322,7 +323,7 @@
 		border-radius: var(--mio-radius);
 		background-color: var(--mio-emphasis-bg);
 		/* 浮层软影 */
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+		box-shadow: var(--mio-shadow-lg);
 		padding: var(--mio-gap-lg);
 		overflow: hidden;
 		transition: height 300ms ease;
@@ -719,7 +720,8 @@
 		height: 26px;
 		border-radius: 50%;
 		background-color: var(--mio-primary);
-		border: 2px solid var(--mio-click-dot-border);
+		border-width: 2px;
+		border-style: solid;
 		justify-content: center;
 		align-items: center;
 	}

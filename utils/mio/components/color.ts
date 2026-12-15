@@ -551,35 +551,34 @@ function themePalette(dark : boolean) {
     const border = neutral('#e2e3e4', 22)
     const rowRipple = neutral(divider, 16)
     const secondaryActiveBg = neutral('#d8dadd', 29)
+    // 阴影档位只描述扩散范围、方向和浓度。两套主题共用几何尺寸。
+    const shadow = (geometry : string, lightAlpha : number, darkAlpha : number) =>
+        geometry + ' ' + alpha(ink, dark ? darkAlpha : lightAlpha)
     return {
         primary: semantic(MIO_PRIMARY), success: semantic(MIO_SUCCESS),
         warning: semantic(MIO_WARNING), danger: semantic(MIO_DANGER),
         secondaryColor: neutral('#505457', 64), secondaryBg: neutral(divider, 26),
-        secondaryActiveBg, switchOffBg: dark ? secondaryActiveBg : '#c5c5c5',
+        secondaryActiveBg, inactiveBg: dark ? secondaryActiveBg : '#c5c5c5',
         tertiaryColor: neutral('#74787c', 39),
         fourthColor: neutral('#b5b9bd', 26), emphasisColor: foreground, emphasisBg: surface,
-        // 悬浮面板在深色背景上同时靠底色和四周阴影区分层次。
         floatingBg: dark ? mix(surface, paper, 4) : surface,
-        shadowFloat: '0 0 16px ' + alpha(ink, dark ? 0.5 : 0.16),
+        shadowSm: shadow('0 0 8px', 0.14, 0.4),
+        shadowMd: shadow('0 0 12px', 0.15, 0.45),
+        shadowLg: shadow('0 0 16px', 0.16, 0.5),
+        shadowUpSm: shadow('0 -4px 16px', 0.12, 0.36),
         borderColor: border, rowDividerColor: alpha(foreground, dark ? 0.09 : 0.07),
         // 选中底色透出下方材质，按下时只加深底色。
         selectionBg: alpha(foreground, dark ? 0.14 : 0.08),
         selectionActiveBg: alpha(foreground, dark ? 0.20 : 0.14),
         rowRippleColor: rowRipple, activeBg: neutral(divider, 26),
         disabledColor: neutral('#b5b9bd', 26), disabledBorderColor: neutral('#d1d4d6', 38),
-        disabledShallowBg: neutral(divider, 26), inputBg: surface,
+        disabledShallowBg: neutral(divider, 26),
         rowPress: alpha(rowRipple, 0.5), blockPress: alpha(border, 0.5),
         insetPress: alpha(dark ? rowRipple : border, 0.5),
         // @mio:standard
         glassPress: alpha(foreground, dark ? 0.10 : 0.06),
-        sheetGlass: alpha(paper, dark ? 0 : 0.45),
         // @mio:end
-        clickDotBorder: alpha(dark ? border : paper, 0.6),
-        navBg: neutral('#f8f8f8', -95), pageBg,
-        cropShade: alpha(pageBg, 0.8),
-        cropToolbarShade: alpha(surface, 0.9),
-        // 滚轮上下蒙层：表面色，自外沿向指示条边渐隐
-        wheelMaskEdge: alpha(surface, 0.72), wheelMaskInner: alpha(surface, 0.28)
+        subtleBg: neutral('#f8f8f8', -95), pageBg
     }
 }
 

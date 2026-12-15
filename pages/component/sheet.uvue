@@ -462,7 +462,7 @@
 	}
 
 	.sheet-demo-panel-shadow {
-		box-shadow: 0 -6px 14px rgba(45, 105, 220, 0.65);
+		box-shadow: var(--mio-shadow-up-sm);
 	}
 
 	.sheet-demo-auto {

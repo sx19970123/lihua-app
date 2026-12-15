@@ -125,8 +125,8 @@
 		flex-direction: row;
 		align-items: center;
 		justify-content: flex-start;
-		padding: 0 var(--mio-list-pad-x);
-		gap: var(--mio-list-icon-gap);
+		padding: 0 var(--mio-gap-lg);
+		gap: var(--mio-gap-md);
 	}
 	.mio-menu-loading-label {
 		flex-shrink: 1;
@@ -173,7 +173,7 @@
 	.mio-menu-danger-icon {
 		height: var(--mio-leading-lg);
 		justify-content: center;
-		margin-right: var(--mio-list-icon-gap);
+		margin-right: var(--mio-gap-md);
 		overflow: visible;
 	}
 	.mio-menu-label {
@@ -197,8 +197,8 @@
 	.mio-menu-divider {
 		position: absolute;
 		bottom: 0;
-		left: var(--mio-list-pad-x);
-		right: var(--mio-list-pad-x);
+		left: var(--mio-gap-lg);
+		right: var(--mio-gap-lg);
 		pointer-events: none;
 	}
 </style>

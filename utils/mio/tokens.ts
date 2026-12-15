@@ -1,33 +1,25 @@
 // 尺度 token 的 JS 侧镜像（与 tokens.scss 同名同值，改值两处成对改）：供 @keyframes 与 TS 算式使用
 
-// 正文行盒
+// 行高与纵向内距
 export const MIO_LEADING_LG = 22
-// 列表行纵向内距
-export const MIO_LIST_PAD_Y = 15
-export const MIO_LIST_PAD_X = 16
-export const MIO_LIST_ICON_GAP = 12
-// 列表行/树节点高度 = 行盒 + 留白×2（消费：mio-tree 滚动区算高）
-export const MIO_ROW_HEIGHT = MIO_LEADING_LG + MIO_LIST_PAD_Y * 2
+export const MIO_ROW_PAD_Y = 15
+export const MIO_ROW_HEIGHT = MIO_LEADING_LG + MIO_ROW_PAD_Y * 2
 
-// Tag 图标字号与行高（对应 --mio-text-*）
+// 字号（对应 --mio-text-*）
 export const MIO_TEXT_2XS = 11
 export const MIO_TEXT_SM = 13
 export const MIO_TEXT_BASE = 15
 
-// 按钮和日历的图标共用三档尺寸。
+// 图标尺寸
 export const MIO_ICON_SIZE = { small: 16, default: 18, large: 20 } as const
 
 // 小字行盒
 export const MIO_LEADING_SM = 17
-// 树空态纵向内距（与 .mio-tree-empty 的 padding 同值）
-export const MIO_TREE_EMPTY_PAD_Y = 8
-// 树空态高度 = sm 行盒 + 留白×2（消费：mio-tree 空态槽高）
-export const MIO_TREE_EMPTY_HEIGHT = MIO_LEADING_SM + MIO_TREE_EMPTY_PAD_Y * 2
 
 // 遮罩不透明度（与 --mio-mask 的 alpha 同值；原生条带的透明度只能由 JS 下发）
 export const MIO_MASK_ALPHA = 0.35
 
-// 主圆角（与 --mio-radius 同值；消费：贴屏卡片读不到屏幕圆角时的兜底半径）
+// 主圆角（与 --mio-radius 同值）
 export const MIO_RADIUS = 20
 export const MIO_RADIUS_MD = 8
 export const MIO_GAP_XS = 4
@@ -63,12 +55,6 @@ export const MIO_TERTIARY_COLOR = lightPalette.tertiaryColor
 export const MIO_TERTIARY_COLOR_DARK = darkPalette.tertiaryColor
 export const MIO_ROW_RIPPLE_COLOR = lightPalette.rowRippleColor
 export const MIO_ROW_RIPPLE_COLOR_DARK = darkPalette.rowRippleColor
-// @mio:standard
-export const MIO_SHEET_GLASS_TINT = lightPalette.sheetGlass
-// @mio:end
-// @mio:standard
-export const MIO_SHEET_GLASS_TINT_DARK = darkPalette.sheetGlass
-// @mio:end
 export const MIO_PRIMARY_DARK = darkPalette.primary
 export const MIO_DANGER_DARK = darkPalette.danger
 

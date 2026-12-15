@@ -174,7 +174,7 @@
 
 	/* 搜索区内距：上下 8px（下内距与首行按压高亮留出间隙），左右=行内距 */
 	.mio-tree-search {
-		padding: var(--mio-gap-sm) var(--mio-list-pad-x);
+		padding: var(--mio-gap-sm) var(--mio-gap-lg);
 	}
 
 	/* 滚动区高度由 scrollHeight 显式驱动 */

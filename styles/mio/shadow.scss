@@ -1,0 +1,9 @@
+/* 独立阴影层放在实体之前，避免 Android 上透明投影覆盖实体。 */
+@mixin mio-shadow-layer {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	pointer-events: none;
+}

@@ -30,8 +30,15 @@
 				</template>
 				<!-- #endif -->
 				<!-- @mio:end -->
-				<!-- 滑块落位后同步切换文字字重。 -->
-				<view class="mio-segmented-plain-thumb" :class="[pointerCls, layerLayout]" :style="pointerStyle" />
+				<!-- @mio:standard -->
+				<!-- #ifdef APP-IOS -->
+				<!-- 两种材质共用滑块的位移、边缘压缩与弹簧落位。 -->
+				<glass-effect-view v-if="glassActive" class="mio-segmented-glass-thumb" :class="[pointerCls, layerLayout]"
+					:style="pointerStyle" glass-style="regular" :interactive="false" :tint-color="MIO_GLASS_TINT" />
+				<!-- #endif -->
+				<!-- @mio:end -->
+				<!-- @mio:omit v-if -->
+				<view v-if="!glassActive" class="mio-segmented-plain-thumb" :class="[pointerCls, layerLayout]" :style="pointerStyle" />
 				<!-- 内容层：层序在滑块上，兼触区 -->
 				<view class="mio-segmented-row" :class="rowCls">
 					<view v-for="(opt, i) in items" :key="opt.value" class="mio-segmented-item" :class="[itemCls, vertical && index === i ? 'mio-segmented-drag-vertical' : '']"
@@ -55,7 +62,8 @@
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 	// @mio:standard
-	import { MIO_EMPHASIS, MIO_EMPHASIS_DARK, MIO_RADIUS_MD } from '@/utils/mio/tokens'
+	import { supportsGlass } from '@/utils/mio/components/glass'
+	import { MIO_EMPHASIS, MIO_EMPHASIS_DARK, MIO_GLASS_TINT, MIO_RADIUS_MD } from '@/utils/mio/tokens'
 	// @mio:end
 
 	// @mio:standard
@@ -108,7 +116,7 @@
 	// #ifdef APP-IOS
 	const nativeFailed = ref(false)
 	const nativeSupported = isIOSAtLeast(26)
-	// 每段可独立选文字或图片。图文同段、插槽或不可解析的图标保留完整的普通实现。
+	// 每段可独立选文字或图片。图文同段、插槽或不可解析的图标改用自绘。
 	const nativeIcons = computed(() => {
 		if (!nativeSupported || !props.useNative || props.vertical || ctx.hasIconSlot.value) return null
 		const icons: string[] = []
@@ -137,6 +145,8 @@
 	// #ifndef APP-IOS
 	const nativeActive = computed(() => false)
 	// #endif
+	const glassSupported = computed(supportsGlass)
+	const glassActive = computed(() => !nativeActive.value && !props.disabled && props.glass?.enabled === true && glassSupported.value)
 	// @mio:end
 	// @mio:lite const nativeActive = computed(() => false)
 
@@ -430,7 +440,7 @@
 		color: var(--mio-disabled-color);
 	}
 
-	/* 滑块：实色；圆角=主圆角减内缩量（同心）；宽=1/n，位移由 JS 驱动 */
+	/* 滑块与轨道圆角同心，位移和压缩由 pointerStyle 驱动。 */
 	.mio-segmented-pointer {
 		position: absolute;
 		z-index: 1;
@@ -438,6 +448,12 @@
 	}
 
 	.mio-segmented-plain-thumb { background-color: var(--mio-emphasis-bg); }
+
+	/* @mio:standard */
+	/* #ifdef APP-IOS */
+	.mio-segmented-glass-thumb { pointer-events: none; overflow: visible; }
+	/* #endif */
+	/* @mio:end */
 
 	.mio-segmented-pointer--round {
 		border-radius: var(--mio-radius-full);

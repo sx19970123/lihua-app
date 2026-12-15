@@ -542,6 +542,29 @@ test('轨道逐渐展开和收起，松手收起稍慢，原地按压不提交�
     assert.deepEqual(events, [])
 })
 
+test('把手插槽从按下就能跟随形变，松手渐隐时另一颗把手保持静止', async t => {
+    const { state, start, frames, end, events } = await fixture(t, {
+        modelValue: [20, 80], mode: 'range', thumbColor: '#336699'
+    })
+    const progress = () => state.thumbs.value.map(thumb => thumb.press)
+    assert.deepEqual(progress(), [0, 0])
+    assert.equal(state.thumbStyle.value.backgroundColor, '#336699')
+    await start(240)
+    frames(5)
+    assert.ok(state.press.value > 0 && state.press.value < 1)
+    assert.deepEqual(progress(), [0, state.press.value])
+    assert.equal(state.thumbs.value[1].dragging, false)
+    frames(5)
+    assert.deepEqual(progress(), [0, 1])
+    await end(240)
+    frames(5)
+    assert.ok(state.press.value > 0 && state.press.value < 1)
+    assert.deepEqual(progress(), [0, state.press.value])
+    frames(7)
+    assert.deepEqual(progress(), [0, 0])
+    assert.deepEqual(events, [])
+})
+
 test('按下只展开可见轨道和把手，分隔缝变成圆点，格式化数值自动让开把手', async t => {
     const { state, start, frames, move, end, settle, input } = await fixture(t, {
         modelValue: 50, step: 10, showStops: true, valueFormatter: v => v + '%'

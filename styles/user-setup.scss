@@ -63,7 +63,7 @@
 
 /* 表单项间距（与登录页一致） */
 .setup-field {
-	margin-top: var(--mio-form-gap);
+	margin-top: var(--mio-gap-md);
 }
 
 .setup-btns {
@@ -73,7 +73,7 @@
 /* 主按钮：与登录页 auth-btn 同视觉，高度由 padding 撑出 */
 .setup-btn {
 	width: 100%;
-	padding: var(--mio-btn-pad-y) var(--mio-gap-lg);
+	padding: var(--mio-control-pad-y) var(--mio-gap-lg);
 	border-radius: var(--mio-radius-full);
 	background-color: var(--mio-primary);
 	font-size: var(--mio-text-lg);
@@ -109,7 +109,7 @@
 	padding: var(--mio-control-pad-y) var(--mio-gap-md);
 	border: 1px solid var(--mio-border-color);
 	border-radius: var(--mio-radius-full);
-	background-color: var(--mio-input-bg);
+	background-color: var(--mio-emphasis-bg);
 }
 
 

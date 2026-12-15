@@ -322,7 +322,7 @@
 		align-items: center;
 		justify-content: center;
 		border-radius: var(--mio-radius-full);
-		box-shadow: var(--mio-shadow-float);
+		box-shadow: var(--mio-shadow-md);
 	}
 	.tip-actions, .tip-form, .tip-episode {
 		flex-direction: row;

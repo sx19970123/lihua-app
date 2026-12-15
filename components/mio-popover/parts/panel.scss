@@ -1,13 +1,9 @@
 /* #ifdef APP-ANDROID */
+@import '@/styles/mio/shadow.scss';
 .mio-popover-shadow {
-	position: absolute;
-	left: 0;
-	top: 0;
-	right: 0;
-	bottom: 0;
+	@include mio-shadow-layer;
 	border-radius: var(--mio-radius);
-	box-shadow: var(--mio-shadow-float);
-	pointer-events: none;
+	box-shadow: var(--mio-shadow-lg);
 }
 /* #endif */
 .mio-popover-guard {

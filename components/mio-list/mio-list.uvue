@@ -35,7 +35,7 @@
 
 	/* 组标题：左右与行内距对齐 */
 	.mio-list-title {
-		margin: var(--mio-list-title-margin);
+		margin: var(--mio-gap-lg) var(--mio-gap-lg) var(--mio-gap-sm);
 		line-height: var(--mio-leading-sm);
 	}
 

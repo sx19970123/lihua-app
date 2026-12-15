@@ -156,7 +156,7 @@ const sides = computed(() => [false, true].map(checked => {
 	}
 	return { key: checked ? 'on' : 'off', checked, color, layout,
 		background: colors?.base ?? (props.disabled ? palette.value.disabledShallowBg
-			: checked ? palette.value.secondaryActiveBg : palette.value.switchOffBg),
+			: checked ? palette.value.secondaryActiveBg : palette.value.inactiveBg),
 		image: colors?.backgroundImage, icon: checked ? props.checkedIcon : props.uncheckedIcon,
 		text: checked ? props.checkedText : props.uncheckedText }
 }))

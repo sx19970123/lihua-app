@@ -14,7 +14,7 @@ function output(path, value) {
 
 const header = '// 由 npm run theme 生成，取色规则见 color.ts。\n'
 function css(palette, indent) {
-    const skip = ['navBg', 'cropShade', 'cropToolbarShade', 'wheelMaskEdge', 'wheelMaskInner', 'sheetGlass', 'insetPress', 'blockPress', 'rowRippleColor']
+    const skip = ['subtleBg', 'insetPress', 'blockPress', 'rowRippleColor']
     return Object.entries(palette).filter(([key]) => !skip.includes(key)).map(([key, value]) => {
         const name = key.replace(/[A-Z]/g, char => '-' + char.toLowerCase())
         const declaration = indent + '--mio-' + name + ': ' + value + ';'
@@ -37,9 +37,9 @@ function nativeTheme(palette, dark) {
     const style = dark ? 'white' : 'black'
     const icon = name => 'static/tabbar/' + name + (dark ? '-dark' : '') + '.png'
     return {
-        navBgColor: palette.navBg, navTxtStyle: style, bgColor: palette.pageBg,
+        navBgColor: palette.subtleBg, navTxtStyle: style, bgColor: palette.pageBg,
         tabColor: palette.tertiaryColor, tabSelectedColor: palette.primary,
-        tabBgColor: palette.navBg, tabBorderStyle: style,
+        tabBgColor: palette.subtleBg, tabBorderStyle: style,
         tabHomeIcon: icon('home-inactive'), tabHomeIconSel: icon('home-active'),
         tabMineIcon: icon('person-inactive'), tabMineIconSel: icon('person-active')
     }

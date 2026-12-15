@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="分段器 Segmented" desc="支持点击与按住滑块拖动、弹簧落位、图标及 iOS 系统分段器" badge="导航" />
+		<demo-header title="分段器 Segmented" desc="轻点选项或拖动滑块切换。iOS 26+ 可对比普通滑块、玻璃滑块和系统分段器。" badge="导航" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
@@ -10,7 +10,8 @@
 							<mio-segmented v-model="playValue" :options="playOptions" :size="playSizeTyped"
 								:root-class="insetGroup ? 'seg-demo-inset' : undefined"
 								:root-style="dimGroup ? { opacity: 0.55 } : undefined"
-								:vertical="playVertical" :use-native="playNative" :shape="playShapeTyped" :block="playBlock" :disabled="playDisabled" :hover="playHover"
+								:use-native="playNative" :glass="glassSupported ? { enabled: playGlass } : undefined"
+								:vertical="playVertical" :shape="playShapeTyped" :block="playBlock" :disabled="playDisabled" :hover="playHover"
 								@change="playChangeCount++" />
 						</view>
 
@@ -20,6 +21,14 @@
 
 						<view class="demo-controls">
 							<view class="demo-prop-group demo-prop-group-first">
+								<mio-space wrap gap="md">
+									<mio-space-item v-if="glassSupported"><mio-checkbox v-model:checked="playGlass" label="玻璃滑块" /></mio-space-item>
+									<mio-space-item v-if="nativeSupported"><mio-checkbox v-model:checked="playNative" label="优先原生" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playVertical" label="纵向排列" /></mio-space-item>
+								</mio-space>
+								<text v-if="playNative" class="demo-hint">优先使用系统分段器。纵向排列或选择「图标+文字」时，改用{{ playGlass && !playDisabled ? '玻璃滑块' : '普通滑块' }}。</text>
+							</view>
+							<view class="demo-prop-group">
 								<text class="demo-prop-label">选项形态（options）</text>
 								<mio-tag-group v-model="playOptionMode" :options="optionModeTags" size="small" round />
 							</view>
@@ -33,8 +42,6 @@
 							</view>
 							<view class="demo-prop-group">
 								<mio-space wrap gap="md">
-									<mio-space-item><mio-checkbox v-model:checked="playVertical" label="纵向排列（vertical）" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playNative" label="系统分段器（iOS 26+ 横向文字或图标）" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="insetGroup" label="整组左右内距（root-class）" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="dimGroup" label="整组半透明（root-style）" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="playBlock" label="铺满宽度(block)" /></mio-space-item>
@@ -103,12 +110,17 @@
 <script setup lang="ts">
 	import type { SegmentedOption } from '@/components/mio-segmented/types'
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import { supportsGlass } from '@/utils/mio/components/glass'
+	import { isIOSAtLeast } from '@/utils/mio/components/platform'
 	import DemoHeader from './demo-header.uvue'
 
 	const playOptionMode = ref<TagGroupValue>('text')
 	const playSize = ref<string>('default')
 	const playShape = ref<string>('default')
 	const playVertical = ref(false)
+	const glassSupported = supportsGlass()
+	const nativeSupported = isIOSAtLeast(26)
+	const playGlass = ref(glassSupported)
 	const playNative = ref(false)
 	const playBlock = ref<boolean>(true)
 	const playHover = ref<boolean>(true)

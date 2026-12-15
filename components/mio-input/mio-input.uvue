@@ -199,7 +199,7 @@ function togglePassword() {
 	align-items: center;
 	width: 100%;
 	/* 卡片底色 */
-	background-color: var(--mio-input-bg);
+	background-color: var(--mio-emphasis-bg);
 	padding: var(--mio-control-pad-y) var(--mio-gap-md);
 	border: 1px solid var(--mio-border-color);
 	border-radius: var(--mio-radius);

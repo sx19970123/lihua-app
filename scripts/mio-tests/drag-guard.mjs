@@ -325,27 +325,102 @@ test('拖动拦截只编译到微信，内层保留位移事件', () => {
     }
 })
 
-test('微信双滑块两个热区都能起拖，空轨和跨轴滑动保留页面滚动', () => {
-    const storage = {}
-    const owner = {
-        getState: () => storage,
-        selectComponent: selector => ({
-            getBoundingClientRect: () => ({ left: 0, top: selector === '.first' ? 10 : 140, width: 44, height: 44 })
-        })
+test('微信滑块在轨道捕获位移，仅把手热区参与拦截，其他端继续使用普通事件', () => {
+    const file = mioSource('components/mio-slider/mio-slider.uvue')
+    const mp = preprocess(file, weixin)
+    assert.match(mp, /mio-slider-field[^>]*@touchmove\.capture="touchMove"/)
+    assert.match(mp, /mio-slider-hit[^>]*:data-axis="guardAxis"[^>]*@touchstart="dragGuard.start"[^>]*@touchmove="dragGuard.move"[^>]*@touchend="dragGuard.finish"[^>]*@touchcancel="dragGuard.finish"/)
+    assert.doesNotMatch(mp, /data-(?:second-)?thumb=/)
+    for (const target of ['APP-ANDROID', 'APP-IOS', 'WEB', 'APP-HARMONY']) {
+        const source = preprocess(file, new Set([target]))
+        assert.doesNotMatch(source, /dragGuard|drag-guard\.wxs|@touchmove\.capture/)
+        assert.match(source, /@touchmove="touchMove"/)
     }
-    const dataset = { thumb: '.first', secondThumb: '.second', margin: 0, axis: 'y', slop: 5 }
-    // 当前端点与对侧端点均使用同一个视图层守卫。
-    function send(name, x, y) {
-        const p = point(x, y, -2)
-        return guard[name]({ touches: [p], changedTouches: [p], currentTarget: { dataset } }, owner)
-    }
-    for (const start of [30, 160]) {
-        send('start', 20, start)
-        assert.equal(send('move', 20, start + 12), false)
-        send('finish', 20, start + 12)
-        send('start', 20, start)
-        assert.notEqual(send('move', 36, start + 6), false)
-    }
-    send('start', 20, 85)
-    assert.notEqual(send('move', 20, 105), false)
 })
+
+// 微信在触下时命中把手，后续事件始终发给同一节点。捕获先于 WXS 冒泡拦截。
+async function sliderFixture(t, input = {}) {
+    const { state, props, events } = await mount(t, 'slider', {
+        haptic: false, inertia: false, modelValue: 50, ...input
+    }, { onPageHide() {} }, {}, weixin)
+    const storage = {}
+    const owner = { getState: () => storage }
+    const box = { left: 40, top: 90, width: input.vertical ? 4 : 200, height: input.vertical ? 200 : 4 }
+    state.rail.value = { getBoundingClientRectAsync: async () => box }
+    await flush()
+    let hit
+    function send(kind, x, y) {
+        const p = point(x, y, -2)
+        const done = kind === 'end' || kind === 'cancel'
+        const dataset = { axis: state.guardAxis.value, slop: state.DRAG_SLOP }
+        const e = { currentTarget: { dataset }, touches: done ? [] : [p], changedTouches: [p], preventDefault() {} }
+        if (kind === 'start') {
+            const offset = input.vertical ? y - box.top : x - box.left
+            hit = state.ratios.value.some(ratio => Math.abs(offset - ratio * 200) <= 22)
+            if (hit) guard.start(e, owner)
+            state.touchStart(e)
+        } else if (done) {
+            if (hit) guard.finish(e, owner)
+            state.touchEnd(e, kind === 'cancel')
+        } else {
+            state.touchMove(e)
+            return hit && guard.move(e, owner) === false
+        }
+    }
+    return { state, props, events, send, storage, box }
+}
+
+test('微信横滑在量测前锁定方向，手指离开热区或转向仍拖动，松手后可以立即滚动', async t => {
+    const { state, props, send, storage, box } = await sliderFixture(t)
+    const delayed = Promise.withResolvers()
+    state.rail.value.getBoundingClientRectAsync = () => delayed.promise
+    send('start', 140, 92)
+    assert.equal(send('move', 144, 93), false)
+    assert.equal(send('move', 155, 94), true)
+    assert.equal(send('move', 165, 172), true)
+    delayed.resolve(box)
+    await flush()
+    assert.equal(state.dragging.value, true)
+    assert.equal(send('move', 170, 190), true)
+    assert.deepEqual(state.values.value, [65])
+    props.modelValue = 65
+    send('end', 170, 190)
+    assert.equal(storage.mioDrag, null)
+    send('start', 170, 92)
+    assert.equal(send('move', 172, 110), false)
+    assert.equal(send('move', 215, 111), false)
+    send('end', 215, 111)
+    await flush()
+    assert.deepEqual(state.values.value, [65])
+})
+
+for (const vertical of [false, true]) {
+    test('微信' + (vertical ? '竖向' : '横向') + '区间滑块两个把手均能拦截，取消、空轨和只读禁用放行', async t => {
+        const { state, props, send, storage } = await sliderFixture(t, { vertical, mode: 'range', modelValue: [20, 80] })
+        const at = (kind, offset, cross = 0) => vertical
+            ? send(kind, 42 + cross, 90 + offset) : send(kind, 40 + offset, 92 + cross)
+        for (const start of [40, 160]) {
+            at('start', start)
+            await flush()
+            assert.equal(at('move', start + 10), true)
+            assert.equal(at('move', start + 20, 80), true)
+            assert.equal(state.dragging.value, true)
+            at('cancel', start + 20, 80)
+            assert.equal(storage.mioDrag, null)
+            assert.deepEqual(state.values.value, [20, 80])
+        }
+        at('start', 100)
+        await flush()
+        assert.equal(at('move', 130), false)
+        at('end', 130)
+        for (const key of ['readonly', 'disabled']) {
+            props[key] = true
+            await flush()
+            at('start', 40)
+            assert.equal(at('move', 60), false)
+            at('end', 60)
+            props[key] = false
+        }
+        assert.deepEqual(state.values.value, [20, 80])
+    })
+}

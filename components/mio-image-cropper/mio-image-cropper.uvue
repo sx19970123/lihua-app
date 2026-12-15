@@ -101,7 +101,7 @@
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { onResize } from '@dcloudio/uni-app'
 	import { useMioTheme } from '@/utils/mio/theme'
-	import { darkPalette, lightPalette } from '@/utils/mio/components/color'
+	import { alpha, darkPalette, lightPalette } from '@/utils/mio/components/color'
 	// @mio:standard
 	import type { GlassOptions } from '@/utils/mio/components/glass'
 	// @mio:end
@@ -163,12 +163,13 @@
 	const ratioTabs = computed<TabOption[]>(() => options.value.map(option => ({ label: option.label, value: option.id })))
 	const theme = useMioTheme()
 	const actionPalette = computed(() => theme.isDark ? darkPalette : lightPalette)
-	const toolbarStyle = computed(() => 'background-color:' + actionPalette.value.cropToolbarShade + ';')
+	const toolbarStyle = computed(() => 'background-color:' + alpha(actionPalette.value.emphasisBg, 0.9) + ';')
 	// @mio:standard
 	const resetGlass = computed<GlassOptions>(() => ({ ...actionGlass, tintColor: actionPalette.value.warning }))
 	const confirmGlass = computed<GlassOptions>(() => ({ ...actionGlass, tintColor: actionPalette.value.primary }))
 	// @mio:end
-	const picture = createCropPreview(ctx, motion, insets, () => actionPalette.value.cropShade)
+	const cropShade = computed(() => alpha(actionPalette.value.pageBg, 0.8))
+	const picture = createCropPreview(ctx, motion, insets, () => cropShade.value)
 	const { stageStyle, shadeStyle, frameStyle, photoStyle, selectionStyle, windowPhotoStyle } = picture
 	// #ifdef APP-ANDROID
 	const { androidRotation, windowAngle } = picture

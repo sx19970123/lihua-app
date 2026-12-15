@@ -36,7 +36,7 @@
 	import type { StyleValue } from 'vue'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
-	import { MIO_LIST_ICON_GAP, MIO_LIST_PAD_X, MIO_ROW_RIPPLE_COLOR, MIO_ROW_RIPPLE_COLOR_DARK } from '@/utils/mio/tokens'
+	import { MIO_GAP_MD, MIO_GAP_LG, MIO_ROW_RIPPLE_COLOR, MIO_ROW_RIPPLE_COLOR_DARK } from '@/utils/mio/tokens'
 	import { useMioTheme } from '@/utils/mio/theme'
 
 	const themeStore = useMioTheme()
@@ -94,8 +94,8 @@
 		const inset = props.dividerInset
 		return inset != null && Number.isFinite(inset) && inset >= 0 ? inset : null
 	})
-	const lineStyle = computed(() => ({ left: (validDividerInset.value ?? MIO_LIST_PAD_X) + 'px' }))
-	const iconLineStyle = computed(() => ({ left: (validDividerInset.value ?? (MIO_LIST_PAD_X + 24 + MIO_LIST_ICON_GAP)) + 'px' }))
+	const lineStyle = computed(() => ({ left: (validDividerInset.value ?? MIO_GAP_LG) + 'px' }))
+	const iconLineStyle = computed(() => ({ left: (validDividerInset.value ?? (MIO_GAP_LG + 24 + MIO_GAP_MD)) + 'px' }))
 
 	// 转发行点击事件。
 	const onClick = () => {
@@ -132,7 +132,7 @@
 		position: relative;
 		flex-direction: row;
 		align-items: center;
-		padding: var(--mio-list-pad-y) var(--mio-list-pad-x);
+		padding: var(--mio-row-pad-y) var(--mio-gap-lg);
 		overflow: visible;
 	}
 
@@ -145,8 +145,8 @@
 	.mio-list-item-line {
 		position: absolute;
 		top: 0;
-		left: var(--mio-list-pad-x);
-		right: var(--mio-list-pad-x);
+		left: var(--mio-gap-lg);
+		right: var(--mio-gap-lg);
 		height: 1px;
 	}
 
@@ -154,7 +154,7 @@
 	.mio-list-item-icon {
 		flex-direction: row;
 		align-items: center;
-		margin-right: var(--mio-list-icon-gap);
+		margin-right: var(--mio-gap-md);
 		/* 图标占位与单行文字等高。 */
 		height: var(--mio-leading-lg);
 		overflow: visible;

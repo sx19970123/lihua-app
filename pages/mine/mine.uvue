@@ -73,7 +73,7 @@
 		top: 160px;
 		z-index: 1000;
 		align-items: center;
-		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+		padding: var(--mio-gap-md);
 		border-radius: var(--mio-radius);
 		background-color: var(--mio-emphasis-bg);
 	}

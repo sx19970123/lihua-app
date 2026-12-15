@@ -199,7 +199,7 @@
 	}
 
 	.rt-block {
-		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+		padding: var(--mio-gap-md);
 		border-radius: var(--mio-radius-md);
 		background-color: var(--mio-secondary-bg);
 	}
@@ -220,7 +220,7 @@
 		height: 100px;
 		justify-content: center;
 		align-items: center;
-		padding: 0 var(--mio-card-pad-x);
+		padding: 0 var(--mio-gap-md);
 		background-color: var(--mio-secondary-bg);
 	}
 </style>

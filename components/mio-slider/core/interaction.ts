@@ -19,6 +19,7 @@ type Gesture = {
 	offset: number
 	origin: number
 	delta: number
+	alongAxis: boolean
 	sample: number
 	time: number
 	speed: number
@@ -198,7 +199,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 			}, 300)
 			return
 		}
-		if (dragging.value || Math.abs(g.delta) > DRAG_SLOP) {
+		if (g.alongAxis) {
 			if (active.value == null) { clear(); return }
 			if (!dragging.value) {
 				taps[g.index].clear()
@@ -225,7 +226,8 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		if (pending) commit(pending)
 		const g: Gesture = {
 			id, x, y, initial: values.value.slice(), length: 0,
-			index: 0, offset: 0, origin: 0, delta: 0, sample: 0, time: Date.now(), speed: 0, released: false
+			index: 0, offset: 0, origin: 0, delta: 0, alongAxis: false,
+			sample: 0, time: Date.now(), speed: 0, released: false
 		}
 		current = g
 		const box = await measure()
@@ -256,10 +258,14 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		if (!g || g.released) return
 		const dx = x - g.x, dy = y - g.y
 		g.delta = props.vertical ? dy : dx
-		const cross = Math.abs(props.vertical ? dx : dy)
-		if (!dragging.value && cross > DRAG_SLOP && cross >= Math.abs(g.delta)) {
-			yieldToScroll()
-			return
+		// 与微信视图层在同一帧判方向。量测尚未返回时也只判一次，途中转向不交还页面。
+		if (!g.alongAxis && Math.max(Math.abs(dx), Math.abs(dy)) > DRAG_SLOP) {
+			const cross = Math.abs(props.vertical ? dx : dy)
+			if (cross >= Math.abs(g.delta)) {
+				yieldToScroll()
+				return
+			}
+			g.alongAxis = true
 		}
 		// 抬手时不足 1px 的抖动只参与取值，沿用上次速度和采样时间，让惯性正常衰减。
 		const now = Date.now()

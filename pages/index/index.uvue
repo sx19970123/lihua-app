@@ -161,7 +161,7 @@ const goUserSetupTest = () => {
 
 	.card {
 		margin-top: var(--mio-gap-md);
-		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+		padding: var(--mio-gap-md);
 		border-radius: var(--mio-radius);
 		background-color: var(--mio-secondary-bg);
 	}

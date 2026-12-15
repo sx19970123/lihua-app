@@ -32,7 +32,7 @@
 
 /* 表单项与登录按钮的间距包裹 */
 .auth-field {
-	margin-top: var(--mio-form-gap);
+	margin-top: var(--mio-gap-md);
 }
 
 /* 前置图标 */
@@ -48,7 +48,7 @@
 /* 登录按钮：原生 type=primary，高度由 padding 撑出（不设 height） */
 .auth-btn {
 	width: 100%;
-	padding: var(--mio-btn-pad-y) var(--mio-gap-lg);
+	padding: var(--mio-control-pad-y) var(--mio-gap-lg);
 	border-radius: var(--mio-radius-full);
 	background-color: var(--mio-primary);
 	font-size: var(--mio-text-lg);

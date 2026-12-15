@@ -99,7 +99,7 @@
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
-		padding: var(--mio-btn-pad-y) var(--mio-card-pad-x);
+		padding: var(--mio-control-pad-y) var(--mio-gap-md);
 	}
 
 	.mio-card-title {
@@ -112,11 +112,11 @@
 	}
 
 	.mio-card-body {
-		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+		padding: var(--mio-gap-md);
 	}
 
 	.mio-card-footer {
-		padding: var(--mio-card-pad-y) var(--mio-card-pad-x);
+		padding: var(--mio-gap-md);
 	}
 
 </style>
