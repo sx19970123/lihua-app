@@ -262,12 +262,19 @@
 	}
 	// 平移层内只给受力把手追加延伸量，另一颗与刻度保持对齐。
 	const points = computed(() => ratios.value.map((t, i) => t * length.value + (i === focus.value ? extension.value : 0)))
-	/** 静止时按比例定位。拖动和松手滑行时使用像素平移，不改变热区大小。 */
+	// Android 量到行程后保持像素定位，避免松手时平移先归零、布局下一帧才更新。
+	const usePixels = computed(() => {
+		// #ifdef APP-ANDROID
+		if (length.value > 0) return true
+		// #endif
+		return moving.value
+	})
+	/** 把手与色条使用相同的定位方式，移动时保持热区大小。 */
 	function handleStyle(index: number) {
-		const px = moving.value ? points.value[index] : 0
+		const px = usePixels.value ? points.value[index] : 0
 		const x = (vertical.value ? 0 : px) - radius
 		const y = (vertical.value ? px : 0) - radius
-		return { ...center(moving.value ? 0 : ratios.value[index]), width: MIO_HIT_SIZE + 'px', height: MIO_HIT_SIZE + 'px',
+		return { ...center(usePixels.value ? 0 : ratios.value[index]), width: MIO_HIT_SIZE + 'px', height: MIO_HIT_SIZE + 'px',
 			transform: 'translate(' + x + 'px, ' + y + 'px)' }
 	}
 	const thumbs = computed(() => values.value.map((value, index) => ({
@@ -281,22 +288,30 @@
 		if (!moving.value && span === 0 && !gradientBase.value) return null
 		const opacity = fillOpacity(span, press.value)
 		if (colors.value.image !== 'none') {
-			const measured = moving.value || gradientBase.value > 0
+			const measured = usePixels.value || gradientBase.value > 0
 			const bleed = gradientBase.value ? GRADIENT_BLEED : 0
 			return { ...gradientClip(low, high, measured ? length.value : 0, shape.value.breadth, vertical.value, bleed), opacity }
 		}
 		const paint = { backgroundColor: colors.value.fill, opacity }
 		const axis = vertical.value ? 'Y' : 'X'
-		if (moving.value && ratios.value.length === 1) {
-			// 纯色单把手只平移整条胶囊，多余部分由轨道裁掉。缩放会把圆头压成椭圆。
-			const offset = (b === 0 ? a - 1 : a) * length.value
-			return { ...paint, top: '0%', left: '0%', width: '100%', height: '100%',
-				transform: 'translate' + axis + '(' + offset + 'px)' }
+		if (usePixels.value && ratios.value.length === 1) {
+			// 整条胶囊只平移，多余部分由轨道裁掉。
+			let start = '0%'
+			let offset = (b === 0 ? a - 1 : a) * length.value
+			// #ifdef APP-ANDROID
+			// 色条的活动端和把手从同一端平移，容器缩放、重新量测期间也保持对齐。
+			if (b === 0) {
+				start = '-100%'
+				offset = a * length.value + shape.value.start + shape.value.end
+			}
+			// #endif
+			return { ...paint, top: vertical.value ? start : '0%', left: vertical.value ? '0%' : start,
+				width: '100%', height: '100%', transform: 'translate' + axis + '(' + offset + 'px)' }
 		}
 		// 区间两端都要圆角，轨道扩出的两端正好是色条需要补的长度。
-		const start = moving.value ? '0%' : low * 100 + '%'
-		const size = moving.value ? (span * length.value + shape.value.start + shape.value.end) + 'px' : span * 100 + '%'
-		const offset = moving.value ? low * length.value : 0
+		const start = usePixels.value ? '0%' : low * 100 + '%'
+		const size = usePixels.value ? (span * length.value + shape.value.start + shape.value.end) + 'px' : span * 100 + '%'
+		const offset = usePixels.value ? low * length.value : 0
 		return { ...paint, left: vertical.value ? '0%' : start, top: vertical.value ? start : '0%',
 			width: vertical.value ? '100%' : size, height: vertical.value ? size : '100%',
 			transform: 'translate' + axis + '(' + offset + 'px)' }

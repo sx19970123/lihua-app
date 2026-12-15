@@ -6,9 +6,9 @@ import { mioSource, mount } from './runtime.mjs'
 const { sliderShape, valueInk } = await import(mioSource('components/mio-slider/core/layout.ts'))
 
 // 每帧 16ms，定时器和显示刷新共用同一个时钟。
-async function fixture(t, props = {}, length = 300) {
+async function fixture(t, props = {}, length = 300, targets) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: 1000 })
-    const { state, events, props: input } = await mount(t, 'slider', { haptic: false, ...props }, { onPageHide() {} })
+    const { state, events, props: input } = await mount(t, 'slider', { haptic: false, ...props }, { onPageHide() {} }, {}, targets)
     for (const [name, fn] of Object.entries({
         requestAnimationFrame: callback => setTimeout(() => callback(Date.now()), 16),
         cancelAnimationFrame: id => clearTimeout(id)
@@ -463,6 +463,62 @@ for (const [name, props, origin] of [['横向', {}, 0], ['反向', { reverse: tr
         assert.equal(state.fillStyle.value[size], '50%')
     })
 }
+
+for (const vertical of [false, true]) {
+    test('Android ' + (vertical ? '竖向' : '横向') + '松手收起到静止时把手与色条保持同一定位方式', async t => {
+        const { state, input, start, frames, move, end, settle, emitted } = await fixture(t,
+            { vertical, modelValue: 50 }, 300, new Set(['APP', 'APP-ANDROID']))
+        await start(150)
+        move(75)
+        input.modelValue = vertical ? 75 : 25
+        await flush()
+        frames(12)
+        const axis = vertical ? 'top' : 'left'
+        const size = vertical ? 'height' : 'width'
+        const handle = state.thumbs.value[0].style
+        const fillStart = state.fillStyle.value[axis]
+        await end(75)
+        // 布局和平移可能分帧生效。固定布局原点，色条的位移只随两端圆头收缩。
+        await settle(() => {
+            assert.deepEqual(state.thumbs.value[0].style, handle)
+            const fill = state.fillStyle.value
+            assert.equal(fill[axis], fillStart)
+            assert.equal(fill[size], '100%')
+            const caps = state.shape.value.start + state.shape.value.end
+            const offset = parseFloat(fill.transform.split('(')[1])
+            assert.ok(Math.abs(offset - (vertical ? 75 : 75 + caps)) < 1e-6)
+        })
+        assert.equal(state.moving.value, false)
+        assert.deepEqual(emitted('change'), [input.modelValue])
+        // 静止时改变行程，仍按同一比例对齐把手和色条。
+        state.rail.value = { getBoundingClientRectAsync: async () => ({
+            left: 0, top: 0, width: vertical ? 4 : 200, height: vertical ? 200 : 4
+        }) }
+        await flush()
+        const thumb = state.thumbs.value[0].style
+        assert.equal(thumb[axis], '0%')
+        assert.equal(thumb.transform, vertical ? 'translate(-22px, 28px)' : 'translate(28px, -22px)')
+        assert.equal(state.fillStyle.value[axis], vertical ? '0%' : '-100%')
+        assert.equal(state.fillStyle.value.transform, vertical ? 'translateY(50px)' : 'translateX(50px)')
+    })
+}
+
+test('Android 区间点选结束后，两颗把手和色条都保留平移位置', async t => {
+    const { state, start, end, settle, emitted } = await fixture(t,
+        { mode: 'range' }, 300, new Set(['APP', 'APP-ANDROID']))
+    await start(120)
+    await end(120)
+    assert.equal(state.moving.value, true)
+    await settle(() => {
+        assert.deepEqual(state.thumbs.value.map(thumb => thumb.style.left), ['0%', '0%'])
+        const fill = state.fillStyle.value
+        assert.equal(fill.left, '0%')
+        assert.equal(fill.transform, `translateX(${state.points.value[0]}px)`)
+    })
+    assert.equal(state.moving.value, false)
+    assert.equal(state.fillStyle.value.width, '180px')
+    assert.deepEqual(emitted('change'), [[40, 100]])
+})
 
 test('双把手跨过重合点时按区间长度淡入，两侧各留 20px 包住把手', async t => {
     const { state, start, frames, move } = await fixture(t, { mode: 'range', modelValue: [50, 50] })
