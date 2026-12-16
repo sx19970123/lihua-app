@@ -45,13 +45,14 @@
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
 	// #endif
 	import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
+	import { useProgressFill, useProgressValue } from '@/shared/mio/progress/value'
+	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
 	import { TRACK_METRICS, trackBreadth } from '@/shared/mio/track/geometry'
 	import { GRADIENT_BLEED, gradientTails, scaledGradient, trackCorners } from '@/shared/mio/track/gradient'
 	import { createSliderPlayback } from '@/utils/mio/slider-motion'
 	import { useProgressInteraction } from './core/interaction'
-	import { useProgressColors, useProgressFill, useProgressValue } from './core/presentation'
+	import { useProgressColors } from './core/presentation'
 	import { useProgressReadout } from './core/readout'
-	import { useProgressVisibility } from './core/visibility'
 	import type { MioProgressProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -121,6 +122,7 @@
 	const opacity = computed(() => props.showValue && visible.value ? Math.max(0, (open.value - revealAt) / (1 - revealAt)) : 0)
 	const readouts = useProgressReadout({
 		text, length: width, breadth, opacity,
+		thick: computed(() => props.thick),
 		pressable: computed(() => props.pressable !== false),
 		finger: computed(() => finger.value == null ? null : finger.value - start.value),
 		trackInk: computed(() => colors.value.trackInk), fillInk: computed(() => colors.value.fillInk)

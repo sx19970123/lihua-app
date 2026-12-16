@@ -21,6 +21,7 @@
   "mio-mask",
   "mio-modal",
   "mio-progress",
+  "mio-progress-circle",
   "mio-radio",
   "mio-radio-group",
   "mio-rate",

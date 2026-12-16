@@ -3,7 +3,7 @@ import { ref, watch, type ComponentPublicInstance, type Ref } from 'vue'
 import { readElementRect, validBox, type ElementBox } from '@/utils/mio/components/measure'
 // #endif
 
-// 轨道接近视口时提前恢复扫光，单位 px。
+// 组件接近视口时提前恢复动效，单位 px。
 const BUFFER = 64
 
 // #ifdef APP
@@ -21,9 +21,9 @@ function nearWindow(box: ElementBox | null): boolean | null {
 }
 // #endif
 
-/** 循环动效或连续上报时才跟踪轨道，未知可见性时保持播放。 */
+/** 循环动效或连续上报时才跟踪进度组件。微信使用组件内选择器，未知可见性时保持播放。 */
 export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, active: Readonly<Ref<boolean>>,
-	owner?: ComponentPublicInstance | null) {
+	owner?: ComponentPublicInstance | null, selector = '.mio-progress-rail') {
 	const inView = ref(true)
 	watch([rail, active], ([element, enabled], _, cleanup) => {
 		inView.value = true
@@ -78,7 +78,7 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 			if (!observer) return
 			dispose = () => observer.disconnect()
 			observer.relativeToViewport({ left: BUFFER, right: BUFFER, top: BUFFER, bottom: BUFFER })
-				.observe('.mio-progress-rail', entry => {
+				.observe(selector, entry => {
 					if (current()) inView.value = !Number.isFinite(entry.intersectionRatio) || entry.intersectionRatio > 0
 				})
 			// #endif

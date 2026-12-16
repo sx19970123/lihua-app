@@ -4,14 +4,14 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 组件部分以 sard-uniapp@1.30.6 官方索引的 110 个组件为基准，2026-12-02 盘点。做完一项就勾选并提交；要提前的直接挪位置，要新增的直接加一行。新建组件的规范见 `skills/create-component.md`，落笔前先读 sard 源码的 `components/<名>/`（`npm pack sard-uniapp` 解包）。
 
-## 当前进度（2026-12-16）
+## 当前进度（2026-12-17）
 
-- 本阶段 9 个基础组件已完成 8 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)和 [Progress 进度条](./mio-ui.md#进度条)。剩余头像，完成后从 Select 开始做组合组件。
+- 本阶段 10 个基础组件已完成 9 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)、[Progress 进度条](./mio-ui.md#进度条)和 [ProgressCircle 环形进度条](./mio-ui.md#环形进度条)。剩余头像，完成后从 Select 开始做组合组件。
 - Slider 功能开发已完成。Lite 和标准版共用自绘滑块，标准版另支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
-- 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 3 个展示组件不计入表单进度。
+- 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 4 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
-- 当前发布清单包含 50 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
-- `npm run mio:test` 全部 780 项测试通过，其中 Progress 58 项，Empty 4 项，Stepper 40 项，Rate、Reaction 和共享动效共 42 项。`npm run mio:check` 和 `npm run mio:build` 均通过。真机待验收场景见各组件清单。
+- 当前发布清单包含 51 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
+- `npm run mio:test` 全部 804 项测试通过，其中 ProgressCircle 20 项，Progress 62 项，Empty 4 项，Stepper 40 项，Rate、Reaction 和共享动效共 42 项。`npm run mio:check` 和 `npm run mio:build` 均通过。真机待验收场景见各组件清单。
 
 ## 第一阶段：基础组件
 
@@ -67,19 +67,22 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] [分段器 Demo](../pages/component/segmented.uvue) 真机勾选「玻璃滑块」，检查圆角、胶囊和纵向拖动。再勾选「优先原生」，横向纯文字应使用系统控件，切换图文同段或纵向时应显示玻璃滑块。仅切换材质应保留选中值，且不触发 `change`。
 - [ ] 重新编译包含 `mio-native-slider` 的 iOS 基座，在 26+ 真机勾选「优先原生」。保留「轨内数值」和「液态玻璃把手」，确认「音量」仍走系统控件。切换「渐变与加粗」检查回退与恢复。在「播放速度」取消「文字标记」，核对系统刻度、惯性落点与提交次数。
 
-### 展示类（3 项）
+### 展示类（4 项）
 
 - [x] [Empty 空状态](./mio-ui.md#空状态) — `mio-empty` 默认使用单色收件盒，可换成其他图标、图片或纯文字。图形和操作分别提供插槽。[组件目录](../pages/component/menu.uvue)在搜索无匹配时展示空状态和清空按钮。
 - [x] Empty 验证 — 主项目、Lite 和标准版独立示例通过 iOS、Android、微信小程序和 Web 编译，两版独立示例另通过鸿蒙编译。Web 已在 320px、375px 和明暗主题检查图形切换、长文案、样式恢复和通知筛选，另测图片失败回退、重新换源、长关键词换行和清空搜索。iOS 27.2 模拟器已核对默认字形、操作对齐、自定义图片、加载失败回退和长英文换行。
 - [ ] [Empty 真机验收](../pages/component/empty.uvue) — 在明暗主题下检查默认收件盒、小号和自定义图片。叠加长文案、收窄与底色后逐项恢复。点「查看全部通知」后重新打开「只看未读」，再到组件目录输入长关键词，检查键盘弹起、清空搜索和结果恢复。
 - [x] [Progress 进度条](./mio-ui.md#进度条) — `mio-progress` 提供只读横条，区分准备、进行、收尾、完成和失败。与 Slider 共用轨道尺寸、按压曲线和读数换边动效。支持常驻粗轨、进度脉冲和短文本格式化。
-- [x] Progress 验证 — 58 项专项测试通过。主项目、Lite 和标准版独立示例均通过 iOS、Android、微信小程序和 Web 编译。主项目和标准版 iOS 使用自定义基座。Web 已在 320px、375px 和明暗主题下检查按压与回弹、拉伸换边、上传各阶段、失败重试和外壳样式恢复。Lite 版另在 iOS 27.2 模拟器检查准备色块与文字对齐、收尾扫光、窄轨小数和渐变切回单色或失败色。
+- [x] Progress 验证 — 62 项专项测试通过。主项目、Lite 和标准版独立示例均通过 iOS、Android、微信小程序和 Web 编译。主项目和标准版 iOS 使用自定义基座。Web 已在 320px、375px 和明暗主题下检查按压与回弹、拉伸换边、上传各阶段、失败重试和外壳样式恢复。Lite 版另在 iOS 27.2 模拟器检查准备色块与文字对齐、收尾扫光、窄轨小数和渐变切回单色或失败色。
 - [x] Progress 连续更新 — 模拟 60Hz 和 120Hz 刷新，覆盖 8ms 高频更新、100ms、197ms 和 200ms 定期上报、间隔波动、回退和停止上报。Web 用 331px 轨道复测，100ms 和 200ms 上报时，上传中段均未出现填充静止的帧。
 - [x] Progress 离屏动效与读数 — Web 已核对开启和关闭脉冲时离屏直接同步进度，回到视口后正常跟进。94px 粗轨显示 `10.0%`、`100.0%` 时，按压、拉伸和松手均保持字号和内容。iOS 27.2 模拟器明暗主题下检查了零进度失败、50px 轨道显示 `>99%`、关闭按压后的「剩余 24 GB」和「失败 62%」。
 - [x] Progress 渐变边缘 — 复用 Slider 的渐变缩放、圆角裁切和分段底轨。iOS 27.2 模拟器深色模式下，用「存储空间」的 76% 渐变和浅色底轨对比 11 个静止与拉伸位置。修复前 3 处下沿出现一行底色，修复后 0 处。
 - [x] Progress 横拖与读数 — 横向起手后保持展开，竖向起手让页面滚动。Web 触摸和 iOS 27.2 模拟器已检查横拖折返、纵向偏移及松手复位。默认主色和失败色的读数与实底按钮使用相同的白字和背景色。微信小程序复用拖动拦截，两版独立工程均已编译。
-- [ ] [Progress 真机验收](../pages/component/progress.uvue) — 在阅读进度上轻拉、反向、松手再按和竖滑，确认读数在指腹靠近时才换边且进度不变。检查准备色块移过文字、收尾扫光、上传失败后重试、渐变轨收窄与明暗主题切换。深色模式下左右慢拉「存储空间」并松手，检查左端圆角和上下沿是否出现浅色细线。
-- [ ] 附件上传场景后续再规划环形进度条。
+- [x] Progress 粗轨点按 — Web 在 320px 深色和 375px 浅色下用触屏和鼠标检查双向穿梭、同侧连点和快速反向。进度不变，底轨与填充上的文字保持同步，默认细轨仍在展开时直接显示远端读数。
+- [ ] [Progress 真机验收](../pages/component/progress.uvue) — 在阅读进度上轻拉、反向、松手再按和竖滑，确认读数在指腹靠近时才换边且进度不变。在「模拟上传」的粗轨两端交替轻点，检查松手后文字能穿梭到位。检查准备色块移过文字、收尾扫光、上传失败后重试、渐变轨收窄与明暗主题切换。深色模式下左右慢拉「存储空间」并松手，检查左端圆角和上下沿是否出现浅色细线。
+- [x] [ProgressCircle 环形进度条](./mio-ui.md#环形进度条) — `mio-progress-circle` 支持传统圆环和圆内扇形。包裹图片后可按短边自动缩放，准备时从点展开，收尾时继续旋转，明确完成后散开。独立圆环可显示读数、状态图标或自定义中心内容。
+- [x] ProgressCircle 验证 — 20 项专项测试通过。主项目、Lite 和标准版独立工程均通过 iOS、Android、微信小程序和 Web 编译。Web 在 320px 深色、375px 浅色下检查尺寸切换、两种模式、遮罩、失败重试、收尾镂空、退场和外壳样式恢复。Lite 在 iOS 27.2 三倍屏模拟器检查明暗主题、读数与图标，在同一张封面上从 48px 切到 24px 再放大到 66px，确认进度始终居中且无裁切。
+- [ ] [ProgressCircle 真机验收](../pages/component/progress-circle.uvue) — 在图片上传中切换模式和尺寸，检查圆角、遮罩、满圆镂空与散开范围。中途失败并重试，离页后再返回。微信小程序另检查多张图片同时更新、滚动和图片点击。
 - [ ] 头像 — 拟名 `mio-avatar`，sard `avatar`、`avatar-group`
 
 ## 第二阶段：组合组件
@@ -173,6 +176,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 有可见外壳的公共组件默认提供 `root-class` 和 `root-style`，并说明各模式下作用的节点。纯逻辑、纯文本和私有组件按需提供。局部内容通过插槽和专用属性定制，外部间距由布局容器管理。
 
 - [x] [`mio-progress`](../pages/component/progress.uvue) 作用于包住触区和轨道的外壳。存储空间示例可单独切换底色和宽度。
+- [x] [`mio-progress-circle`](../pages/component/progress-circle.uvue) 作用于独立圆环或包住图片的外壳。阅读进度示例可单独切换底色和透明度。
 - [x] [`mio-empty`](../pages/component/empty.uvue) 作用于图形、文字和操作共用的外壳。示例可分别切换底色和宽度。
 - [x] [`mio-stepper`](../pages/component/stepper.uvue) 三种外观均作用于包住数值、单位和加减键的整组外壳。行李重量示例可分别切换描边和透明度。
 - [x] [`mio-rate`](../pages/component/rate.uvue) 作用于整组评分的外壳，单颗星的内容由 `#icon` 定制。示例可分别切换描边和透明度。

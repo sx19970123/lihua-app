@@ -3,27 +3,29 @@ import { MIO_GAP_SM, MIO_GAP_XS, MIO_HIT_SIZE, MIO_TEXT_SM } from '@/utils/mio/t
 import { createTrackValueLayout, pushValue, valueGlyphs, type ValueEnd } from '@/shared/mio/track/readout'
 import { useValueTransfer } from '@/shared/mio/track/readout-motion'
 
+const TAP_TRANSFER_MS = 160
+
 type ReadoutInput = {
 	text: Readonly<Ref<string>>
 	length: Readonly<Ref<number>>
 	finger: Readonly<Ref<number | null>>
 	breadth: Readonly<Ref<number>>
 	opacity: Readonly<Ref<number>>
+	thick: Readonly<Ref<boolean>>
 	pressable: Readonly<Ref<boolean>>
 	trackInk: Readonly<Ref<string>>
 	fillInk: Readonly<Ref<string>>
 }
 
-type Placement = ReturnType<typeof pushValue> & { finger: number | null, length: number, span: number }
+type Placement = ReturnType<typeof pushValue> & { finger: number | null, length: number, span: number, travelMs?: number }
 
 /** 静止或重新按下时只保留当前端，旧的挤压量不带到下一次触摸。 */
 function rest(side: ValueEnd, finger: number | null, length: number, span: number): Placement {
 	return { side, finger, length, span, progress: null, remaining: 0 }
 }
 
-/** 按下时选远端，指腹接近读数内缘时才开始推字。窄轨保留中间一段稳定区。 */
-function placeValue(finger: number, length: number, span: number, gap: number, previous?: Placement): Placement {
-	if (previous?.finger == null) return rest(finger < length / 2 ? 'end' : 'start', finger, length, span)
+/** 指腹接近读数内缘时才开始推字。窄轨保留中间一段稳定区。 */
+function placeValue(finger: number, length: number, span: number, gap: number, previous: Placement): Placement {
 	const distance = previous.side === 'start' ? finger : length - finger
 	if (finger === previous.finger && length === previous.length) {
 		if (span === previous.span) return previous
@@ -66,9 +68,22 @@ export function useProgressReadout(input: ReadoutInput) {
 		if (finger == null || !Number.isFinite(finger) || !Number.isFinite(length) || length <= 0 || !label.value) {
 			return rest(previous?.side ?? 'start', null, length, 0)
 		}
-		return placeValue(finger, length, label.value.current.span, label.value.gap, previous)
+		const { current, gap } = label.value
+		if (previous?.finger == null) {
+			const side = finger < length / 2 ? 'end' : 'start'
+			const next = rest(side, finger, length, current.span)
+			// 粗轨的读数已经可见，换端时从原处穿过去。细轨展开时直接在远端显现。
+			if (input.thick.value && previous && previous.side !== side) next.travelMs = TAP_TRANSFER_MS
+			return next
+		}
+		return placeValue(finger, length, current.span, gap, previous)
 	})
-	const transfer = useValueTransfer(computed(() => placement.value.finger == null ? null : placement.value))
+	const transfer = useValueTransfer(computed(() => {
+		const current = placement.value
+		// 快速点按松手后保留目的端，让穿梭播完。隐藏读数或关闭交互时立即停止。
+		if (current.finger != null) return current
+		return input.thick.value && input.pressable.value && input.opacity.value > 0 ? current : null
+	}))
 	return computed(() => {
 		const breadth = input.breadth.value
 		if (!label.value || !Number.isFinite(breadth) || breadth < label.value.current.height) return []

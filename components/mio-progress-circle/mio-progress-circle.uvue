@@ -1,0 +1,122 @@
+<template>
+	<view ref="root" class="mio-progress-circle" :class="[props.rootClass, { 'mio-progress-circle-wrap': attached && !rootStyle.width }]" :style="rootStyle">
+		<slot />
+		<view v-if="shown" class="mio-progress-circle-layer">
+			<view v-if="masked" class="mio-progress-circle-mask" :style="{ opacity: maskOpacity }" />
+			<canvas :id="canvasId" type="2d" class="mio-progress-circle-canvas" :style="canvasStyle" />
+			<view v-if="ring && (!!slots.center || colors.icon || label)" class="mio-progress-circle-center"
+				:class="{ 'mio-progress-circle-custom': !!slots.center }" :style="centerStyle">
+				<slot name="center">
+					<mio-icon v-if="colors.icon" :name="colors.icon" :color="colors.color" :size="iconSize" />
+					<text v-else class="mio-progress-circle-label" :class="labelClass" :style="{ color: colors.text }">{{ label }}</text>
+				</slot>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第三级。图形使用同一套 Canvas 2D 路径，仅画布像素尺寸和外壳量测按平台适配。
+	import { computed, getCurrentInstance, ref, shallowRef, useSlots, watchEffect } from 'vue'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { useProgressFill, useProgressValue } from '@/shared/mio/progress/value'
+	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
+	import { circleColors } from './core/presentation'
+	import { useCircleLayout } from './core/layout'
+	import { useCircleCanvas } from './core/canvas'
+	import { useCircleMotion } from './core/motion'
+	import { drawCircle } from './core/draw'
+	import type { MioProgressCircleProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioProgressCircleProps>(), {
+		phase: 'running', variant: 'ring', size: 'auto', mask: false, showValue: undefined
+	})
+	const slots = useSlots()
+	const attached = !!slots.default
+	const instance = getCurrentInstance()!
+	const canvasId = 'mio-progress-circle-' + instance.uid
+	const visible = ref(true)
+	onPageHide(() => { visible.value = false })
+	onPageShow(() => { visible.value = true })
+
+	const ring = computed(() => props.variant === 'ring')
+	const masked = computed(() => attached && props.mask)
+	const theme = useMioTheme()
+	const { root, rootStyle, metrics } = useCircleLayout(props, attached, visible)
+	const { value, phase, text, tracking } = useProgressValue({
+		get value() { return props.value ?? props.percent },
+		get phase() { return props.phase },
+		get showValue() { return props.showValue ?? !attached },
+		get valueFormatter() { return props.valueFormatter }
+	}, visible)
+	const colors = computed(() => circleColors(props, theme.isDark, masked.value))
+	const inView = useProgressVisibility(root, tracking, instance.proxy, '.mio-progress-circle')
+	const context = shallowRef<CanvasRenderingContext2D | null>(null)
+	const active = computed(() => visible.value && inView.value && context.value != null)
+	const fill = useProgressFill(value, phase, active)
+	const { appear, exit, spin, opacity } = useCircleMotion(phase, attached, active)
+	const shown = computed(() => metrics.value.side > 0 && (!attached || phase.value !== 'completed' || exit.value < 1))
+	const side = computed(() => root.value && shown.value && visible.value ? metrics.value.side : 0)
+	const canvasStyle = computed(() => ({ width: metrics.value.side + 'px', height: metrics.value.side + 'px' }))
+	const available = useCircleCanvas(instance.proxy!, canvasId, side, context)
+	const maskOpacity = computed(() => available.value ? opacity.value : 0)
+
+	// 内置读数仅用于能容纳短文本的圆环；小图标和操作可用 #center 自行安排。
+	const inside = computed(() => metrics.value.diameter - metrics.value.stroke * 2)
+	const iconSize = computed(() => Math.round(inside.value * .6))
+	const labelClass = computed(() => inside.value < 44 ? 'mio-t-2xs' : inside.value < 60 ? 'mio-t-sm' : 'mio-t-base')
+	const label = computed(() => ring.value && inside.value >= 32 && !slots.center && !colors.value.icon ? text.value : '')
+	const centerStyle = computed(() => ({
+		width: inside.value + 'px', height: inside.value + 'px', opacity: opacity.value
+	}))
+
+	watchEffect(() => {
+		const ctx = context.value
+		if (!ctx || !active.value || !shown.value) return
+		drawCircle(ctx, {
+			...metrics.value, ...spin.value, variant: props.variant, value: fill.value, phase: phase.value,
+			appear: appear.value, exit: exit.value, color: colors.value.color, trackColor: colors.value.trackColor
+		})
+	}, { flush: 'post' })
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.mio-progress-circle {
+		position: relative;
+		flex-shrink: 0;
+		overflow: hidden;
+	}
+	.mio-progress-circle-wrap { align-self: flex-start; }
+	.mio-progress-circle-layer, .mio-progress-circle-mask {
+		position: absolute;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		pointer-events: none;
+	}
+	.mio-progress-circle-layer {
+		z-index: 1;
+		align-items: center;
+		justify-content: center;
+	}
+	.mio-progress-circle-mask { background-color: var(--mio-mask); }
+	.mio-progress-circle-canvas { flex-shrink: 0; pointer-events: none; }
+	.mio-progress-circle-center {
+		position: absolute;
+		align-items: center;
+		justify-content: center;
+		overflow: hidden;
+	}
+	.mio-progress-circle-custom { pointer-events: auto; }
+	.mio-progress-circle-label {
+		width: 100%;
+		text-align: center;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+</style>

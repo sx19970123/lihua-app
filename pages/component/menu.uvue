@@ -133,6 +133,7 @@
 				{ name: 'mio-reaction', label: '点赞与收藏', icon: 'heart', url: '/pages/component/reaction', aliases: '喜欢 爱心 星标 like favorite' },
 				{ name: 'mio-empty', label: '空状态', icon: 'inbox', url: '/pages/component/empty', aliases: '暂无数据 搜索无结果 加载失败' },
 				{ name: 'mio-progress', label: '进度条', icon: 'minus', url: '/pages/component/progress', aliases: '上传 下载 百分比 任务进度 脉冲 粗轨' },
+				{ name: 'mio-progress-circle', label: '环形进度条', icon: 'circle', url: '/pages/component/progress-circle', aliases: 'ProgressCircle 圆形进度 圆环 扇形 图片上传 遮罩' },
 				{ name: 'mio-tag', label: '标签', icon: 'star', url: '/pages/component/tag', aliases: 'mio-tag-group 标签组' },
 				{ name: 'mio-tree', label: '树形控件', icon: 'person', url: '/pages/component/tree' },
 				{ name: 'mio-loading', label: '加载中', icon: 'refresh', url: '/pages/component/loading', aliases: '反馈 加载动画 指示器' }

@@ -119,7 +119,7 @@ test('准备失败时空轨有危险色提示，不虚构进度，重试或已�
 })
 
 test('脉冲和收尾扫光贯穿填充区，白字换边和显隐不改变行程', async t => {
-    const { state, set } = await fixture(t, { pulse: true, thick: true, value: 60 })
+    const { state, set, tick } = await fixture(t, { pulse: true, thick: true, value: 60 })
     state.length.value = 300
     const offset = () => parseFloat(state.shineStyle.value.transform.slice('translateX('.length))
     for (const [phase, start, end] of [['running', -180, 180], ['finishing', -126, 300]]) {
@@ -129,6 +129,9 @@ test('脉冲和收尾扫光贯穿填充区，白字换边和显隐不改变行�
         assert.ok(state.shineStyle.value.opacity > 0 && state.shineStyle.value.opacity < 1)
         assert.equal(offset(), start)
         state.finger.value = 10
+        assert.equal(offset(), start)
+        tick(160)
+        state.cycle.value = 0
         assert.equal(state.readouts.value[0].side, 'end')
         assert.equal(offset(), start)
         state.finger.value = 246

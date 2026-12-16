@@ -15,7 +15,7 @@ function fixture(t) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     const input = {
         text: ref('62%'), length: ref(300), finger: ref(null), breadth: ref(28), opacity: ref(1),
-        pressable: ref(true), trackInk: ref('#141414'), fillInk: ref('#ffffff')
+        thick: ref(false), pressable: ref(true), trackInk: ref('#141414'), fillInk: ref('#ffffff')
     }
     const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {} })
     let readouts
@@ -30,13 +30,15 @@ function fixture(t) {
     return { ...input, read: () => readouts.value, tick: ms => t.mock.timers.tick(ms) }
 }
 
-test('进度条粗轨未量到宽度时显示读数，按下选远端，文字更新和松手保留当前端', t => {
-    const { length, finger, text, read } = fixture(t)
+test('进度条粗轨未量到宽度时显示读数，按下滑到远端，文字更新和松手保留当前端', t => {
+    const { length, finger, thick, text, read, tick } = fixture(t)
+    thick.value = true
     length.value = 0
     assert.equal(read()[0].text, '62%')
     assert.equal(read()[0].side, 'start')
     length.value = 300
     finger.value = 60
+    tick(160)
     assert.equal(read()[0].side, 'end')
     for (const next of ['63%', '收尾中', '已完成']) {
         text.value = next
@@ -46,9 +48,11 @@ test('进度条粗轨未量到宽度时显示读数，按下选远端，文字�
     finger.value = null
     assert.equal(read()[0].side, 'end')
     finger.value = 250
+    tick(160)
     assert.equal(read()[0].side, 'start')
     finger.value = null
     finger.value = 120
+    tick(160)
     assert.equal(read()[0].side, 'end')
     length.value = 125
     assert.equal(read()[0].side, 'start')
@@ -84,6 +88,31 @@ test('进度条手指越过中线仍不推字，靠近后可停住或折返，�
     assert.deepEqual(read(), partial)
     finger.value = 180
     assert.deepEqual(read(), initial)
+})
+
+test('粗轨点按换边途中更新进度不打断，隐藏读数或关闭按压后清理动画', t => {
+    const { thick, finger, text, opacity, pressable, tick, read } = fixture(t)
+    thick.value = true
+    finger.value = 20
+    finger.value = null
+    tick(64)
+    const current = read()
+    assert.equal(current.length, 2)
+    text.value = '63%'
+    assert.deepEqual(read().map(item => item.style), current.map(item => item.style))
+    assert.ok(read().every(item => item.text === '63%'))
+    opacity.value = 0
+    assert.deepEqual(read(), [])
+    opacity.value = 1
+    assert.deepEqual(read().map(item => item.side), ['end'])
+    finger.value = 280
+    tick(64)
+    assert.equal(read().length, 2)
+    pressable.value = false
+    const stopped = read()
+    assert.deepEqual(stopped.map(item => item.side), ['start'])
+    tick(160)
+    assert.deepEqual(read(), stopped)
 })
 
 test('进度条关闭按压后用整轨显示文案，重新开启也不把状态或单位丢成一个数字', t => {

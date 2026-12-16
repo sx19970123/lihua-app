@@ -1,0 +1,220 @@
+<template>
+	<view class="page-padding demo-page circle-page">
+		<demo-header title="环形进度条 ProgressCircle" badge="展示" desc="切换扇形和圆环，看看同一笔上传在不同尺寸的图片上如何显示。" />
+
+		<view class="demo-section">
+			<mio-card title="图片上传" :extra="uploadHint">
+				<view class="circle-row">
+					<view class="circle-column">
+						<view class="circle-sample">
+							<mio-progress-circle mask :variant="variant" :size="diameter" :value="uploaded" :phase="phase" :root-style="avatarClip">
+								<image class="circle-avatar" src="/static/progress/mountain.png" mode="aspectFill" />
+							</mio-progress-circle>
+						</view>
+						<text class="demo-label demo-mt-sm">头像 · 48</text>
+					</view>
+					<view class="circle-column">
+						<mio-progress-circle mask :variant="variant" :size="diameter" :value="uploaded" :phase="phase" :root-style="thumbnail">
+							<image class="circle-image" src="/static/progress/sea.png" mode="aspectFill" />
+						</mio-progress-circle>
+						<text class="demo-label demo-mt-sm">缩略图 · 100</text>
+					</view>
+				</view>
+				<view class="circle-cover demo-mt-md">
+					<mio-progress-circle mask :variant="variant" :size="diameter" :value="uploaded" :phase="phase" :root-style="cover">
+						<image class="circle-image" src="/static/progress/city.png" mode="aspectFill" />
+					</mio-progress-circle>
+					<text class="demo-label demo-mt-sm">封面 · 240 × 135</text>
+				</view>
+				<view class="demo-controls">
+					<mio-segmented v-model="variant" :options="variants" size="small" />
+					<view class="demo-mt-sm">
+						<mio-segmented v-model="diameter" :options="diameters" size="small" />
+					</view>
+				</view>
+				<view class="demo-btn-row demo-mt-md">
+					<view class="demo-btn-cell">
+						<mio-button block :text="action" :disabled="busy" @click="startUpload" />
+					</view>
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<mio-button block variant="filled" :text="secondary" @click="changePreview" />
+					</view>
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="阅读进度" :extra="pagesRead + ' / 100 页'">
+				<view class="circle-row">
+					<view class="circle-column">
+						<view class="circle-ring">
+							<mio-progress-circle :value="pagesRead" :show-value="showValue" />
+						</view>
+						<text class="demo-label demo-mt-sm">默认</text>
+					</view>
+					<view class="circle-column">
+						<view class="circle-ring">
+							<mio-progress-circle :percent="pagesRead" :show-value="showValue" :size="64" :thickness="8"
+								color="purple" track-color="#D9D4F8" />
+						</view>
+						<text class="demo-label demo-mt-sm">线宽 8%</text>
+					</view>
+					<view class="circle-column">
+						<mio-progress-circle :value="pagesRead" :size="76" :stroke-width="4" color="success"
+							:root-class="tinted ? 'circle-demo-tint' : undefined" :root-style="dimmed ? dimStyle : undefined">
+							<template #center>
+								<text class="mio-t-base mio-c-emphasis mio-w-bold">{{ pagesRead }} 页</text>
+							</template>
+						</mio-progress-circle>
+						<text class="demo-label demo-mt-sm">线宽 4px</text>
+					</view>
+				</view>
+				<view class="demo-mt-sm">
+					<mio-slider v-model="pagesRead" />
+				</view>
+				<mio-space wrap gap="md">
+					<mio-space-item><mio-checkbox v-model:checked="showValue" label="显示百分比" size="small" /></mio-space-item>
+					<mio-space-item><mio-checkbox v-model:checked="tinted" label="底色（root-class）" size="small" /></mio-space-item>
+					<mio-space-item><mio-checkbox v-model:checked="dimmed" label="淡化（root-style）" size="small" /></mio-space-item>
+				</mio-space>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="任务状态">
+				<view class="circle-row">
+					<view v-for="item in statuses" :key="item.status" class="circle-column">
+						<mio-progress-circle :status="item.status" :value="item.value" />
+						<text class="demo-label demo-mt-sm">{{ item.label }}</text>
+					</view>
+				</view>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onBeforeUnmount, ref } from 'vue'
+	import { onHide, onShow } from '@dcloudio/uni-app'
+	import { MIO_RADIUS_FULL, MIO_RADIUS_MD } from '@/utils/mio/tokens'
+	import type { MioProgressCircleVariant, MioProgressPhase } from '@/components/mio-progress-circle/types'
+	import DemoHeader from './demo-header.uvue'
+
+	const variant = ref<MioProgressCircleVariant>('sector')
+	const variants = [{ label: '圆内扇形', value: 'sector' }, { label: '传统圆环', value: 'ring' }]
+	const diameter = ref<'auto' | '40px' | '50%'>('auto')
+	const diameters = [{ label: '自动', value: 'auto' }, { label: '固定 40px', value: '40px' }, { label: '短边 50%', value: '50%' }]
+
+	// 头像由图片撑开，缩略图和封面由外层定尺寸。
+	const avatarClip = { overflow: 'hidden', borderRadius: MIO_RADIUS_FULL + 'px' } as const
+	const thumbnail = { width: '100px', height: '100px', overflow: 'hidden', borderRadius: MIO_RADIUS_MD + 'px' } as const
+	const cover = { ...thumbnail, width: '240px', height: '135px' } as const
+	const preview = 64
+	const uploaded = ref(preview)
+	const phase = ref<MioProgressPhase>('running')
+	const busy = ref(false)
+	const action = computed(() => {
+		if (busy.value) return '上传中'
+		if (phase.value === 'failed') return '重试'
+		return phase.value === 'completed' ? '再次上传' : '开始上传'
+	})
+	const secondary = computed(() => busy.value ? '模拟失败' : phase.value === 'running' ? '预览散开' : '返回预览')
+	const uploadHint = computed(() => {
+		if (phase.value === 'preparing') return '正在读取图片'
+		if (phase.value === 'finishing') return '正在生成预览'
+		if (phase.value === 'completed') return '上传完成'
+		if (phase.value === 'failed') return '上传失败 · ' + uploaded.value + '%'
+		return (busy.value ? '上传中 · ' : '预览 · ') + uploaded.value + '%'
+	})
+
+	const prepareMs = 1500
+	const transferMs = 4000
+	const finishMs = 1500
+	let startedAt = 0
+	let timer: ReturnType<typeof setTimeout> | null = null
+
+	// 离页暂停计时，返回时按实际经过时间同步阶段。
+	function stopTimer() {
+		if (timer != null) clearTimeout(timer)
+		timer = null
+	}
+
+	function advanceUpload() {
+		timer = null
+		const elapsed = Date.now() - startedAt - prepareMs
+		uploaded.value = Math.max(0, Math.min(100, Math.floor(elapsed * 100 / transferMs)))
+		if (elapsed < 0) phase.value = 'preparing'
+		else if (elapsed < transferMs) phase.value = 'running'
+		else if (elapsed < transferMs + finishMs) phase.value = 'finishing'
+		else {
+			phase.value = 'completed'
+			busy.value = false
+			return
+		}
+		timer = setTimeout(advanceUpload, 80)
+	}
+
+	function startUpload() {
+		if (busy.value) return
+		busy.value = true
+		startedAt = Date.now()
+		advanceUpload()
+	}
+
+	function changePreview() {
+		if (busy.value) {
+			stopTimer()
+			busy.value = false
+			phase.value = 'failed'
+		} else if (phase.value === 'running') {
+			// 从收尾末段开始，单独观察遮罩散开。
+			busy.value = true
+			startedAt = Date.now() - prepareMs - transferMs - finishMs + 600
+			advanceUpload()
+		} else {
+			uploaded.value = preview
+			phase.value = 'running'
+		}
+	}
+
+	onHide(stopTimer)
+	onShow(() => {
+		if (busy.value && timer == null) advanceUpload()
+	})
+	onBeforeUnmount(stopTimer)
+
+	const pagesRead = ref(62)
+	const showValue = ref(true)
+	const tinted = ref(false)
+	const dimmed = ref(false)
+	const dimStyle = { opacity: .55 }
+	const statuses = [
+		{ status: 'success', value: 100, label: '成功' },
+		{ status: 'warning', value: 76, label: '警告' },
+		{ status: 'error', value: 36, label: '失败' }
+	] as const
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+	@import '@/styles/mio/typography.scss';
+
+	.circle-page {
+		flex-grow: 1;
+		background-color: var(--mio-page-bg);
+	}
+	.circle-row { flex-direction: row; align-items: center; }
+	.circle-column { flex: 1; min-width: 0; align-items: center; }
+	.circle-sample { height: 100px; align-items: center; justify-content: center; }
+	.circle-avatar { width: 48px; height: 48px; }
+	.circle-cover { align-items: center; }
+	.circle-image { width: 100%; height: 100%; }
+	.circle-ring { height: 76px; align-items: center; justify-content: center; }
+</style>
+<style lang="scss">
+	.circle-demo-tint {
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius-full);
+	}
+</style>

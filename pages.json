@@ -159,6 +159,10 @@
 			"style": { "navigationBarTitleText": "Progress 进度条" }
 		},
 		{
+			"path": "pages/component/progress-circle",
+			"style": { "navigationBarTitleText": "ProgressCircle 环形进度条" }
+		},
+		{
 			"path": "pages/component/tabs",
 			"style": { "navigationBarTitleText": "mio-tabs" }
 		},

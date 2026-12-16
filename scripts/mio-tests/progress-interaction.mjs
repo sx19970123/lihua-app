@@ -100,6 +100,81 @@ test('进度条回位中再次按住和反向，旧动画不清空新读数', as
     assert.equal(state.breadth.value, 28)
 })
 
+test('常驻粗轨左右轻点即松手，读数从当前管口穿到远端，填充保持原值', async t => {
+    const { state, start, end, tick, events } = await fixture(t, { thick: true })
+    const sides = () => state.readouts.value.map(item => item.side)
+    assert.deepEqual(sides(), ['start'])
+    for (const [x, destination] of [[40, 'end'], [220, 'start']]) {
+        start(x)
+        end(x)
+        assert.equal(state.finger.value, null)
+        tick(64)
+        assert.deepEqual(sides(), ['start', 'end'])
+        for (const item of state.readouts.value) {
+            assert.equal(item.text, '42%')
+            assert.ok(item.style.opacity < 1)
+            assert.deepEqual(item.glyphs.map(g => g.style.transform), item.fillGlyphs.map(g => g.style.transform))
+        }
+        tick(128)
+        assert.deepEqual(sides(), [destination])
+        assert.equal(state.readouts.value[0].style.opacity, 1)
+        assert.equal(state.layers.value[1].style.width, '42%')
+    }
+    assert.deepEqual(events, [])
+})
+
+test('常驻粗轨连续轻点同侧不重启穿梭，反向轻点衔接当前画面', async t => {
+    const { state, start, end, tick } = await fixture(t, { thick: true })
+    const left = () => parseFloat(state.readouts.value[0].style.left)
+    const origin = left()
+    start(40)
+    end(40)
+    tick(64)
+    const first = left()
+    assert.ok(first < origin)
+    start(40)
+    assert.equal(left(), first)
+    end(40)
+    tick(32)
+    assert.ok(left() < first)
+    tick(96)
+    assert.deepEqual(state.readouts.value.map(item => item.side), ['end'])
+    start(220)
+    end(220)
+    tick(64)
+    const halfway = left()
+    assert.ok(halfway < origin)
+    start(40)
+    assert.ok(Math.abs(left() - halfway) < 1e-6)
+    end(40)
+    tick(32)
+    assert.ok(left() < halfway)
+    tick(160)
+    assert.deepEqual(state.readouts.value.map(item => item.side), ['end'])
+})
+
+test('普通细轨展开时直接显示远端读数，关闭按压的粗轨轻点保持原位', async t => {
+    const { state, props, start, end, tick } = await fixture(t)
+    const sides = () => state.readouts.value.map(item => item.side)
+    start(40)
+    tick(96)
+    assert.deepEqual(sides(), ['end'])
+    end(40)
+    tick(200)
+    assert.deepEqual(sides(), [])
+    props.thick = true
+    props.pressable = false
+    await flush()
+    const resting = state.readouts.value
+    const x = resting[0].side === 'start' ? 40 : 220
+    start(x)
+    tick(64)
+    assert.deepEqual(state.readouts.value, resting)
+    end(x)
+    tick(200)
+    assert.deepEqual(state.readouts.value, resting)
+})
+
 test('默认进度条横滑后折返穿过起点，纵向漂移不收起读数', async t => {
     const { state, start, move, end, tick, events } = await fixture(t)
     start()
