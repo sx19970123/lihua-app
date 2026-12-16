@@ -1,0 +1,120 @@
+<template>
+	<view class="page-padding demo-page empty-page">
+		<demo-header title="空状态 Empty" badge="展示" desc="图标可以换成图片，也可只显示文字。" />
+
+		<view class="demo-section">
+			<mio-card>
+				<mio-segmented v-model="scene" :options="scenes" />
+				<view class="empty-preview">
+					<mio-empty :icon="display === 'text' ? '' : sample.icon" :image="display === 'image' ? sample.image : ''"
+						:text="longText ? sample.detail : sample.text" :size="small ? 'small' : 'default'"
+						:root-class="tinted ? 'empty-demo-tint' : undefined" :root-style="narrow ? narrowStyle : undefined" />
+				</view>
+				<mio-segmented v-model="display" :options="displays" size="small" />
+				<view class="demo-prop-group">
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="small" label="小号" size="small" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="longText" label="长文案" size="small" /></mio-space-item>
+					</mio-space>
+				</view>
+				<view class="demo-prop-group">
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="tinted" label="底色（root-class）" size="small" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="narrow" label="收窄（root-style）" size="small" /></mio-space-item>
+					</mio-space>
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="通知" extra="自定义图形与操作">
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-emphasis">只看未读</text>
+					<mio-switch v-model="unreadOnly" />
+				</view>
+				<view v-if="unreadOnly" class="empty-notices">
+					<mio-empty text="没有未读通知">
+						<template #image>
+							<view class="empty-bell">
+								<mio-icon name="bell" :size="MIO_ICON_XL" color="var(--mio-tertiary-color)" />
+							</view>
+						</template>
+						<mio-button text="查看全部通知" size="small" variant="filled" round @click="unreadOnly = false" />
+					</mio-empty>
+				</view>
+				<template v-else>
+					<view v-for="notice in notices" :key="notice" class="demo-row">
+						<mio-divider no-margin />
+						<text class="demo-mt-md mio-t-base mio-c-secondary">{{ notice }}</text>
+					</view>
+				</template>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { MIO_ICON_XL } from '@/utils/mio/tokens'
+	import DemoHeader from './demo-header.uvue'
+
+	const scenes = [
+		{ label: '暂无数据', value: 'empty' },
+		{ label: '无匹配项', value: 'search' },
+		{ label: '加载失败', value: 'error' }
+	]
+	const samples = {
+		empty: { icon: 'inbox', image: '/static/empty/empty.png', text: '暂无数据', detail: '还没有保存任何行程。收藏感兴趣的地点后，就可以在这里查看。' },
+		search: { icon: 'search', image: '/static/empty/search.png', text: '没有找到匹配的行程', detail: '没有找到符合条件的行程，试试缩短关键词，或放宽出发日期的范围。' },
+		error: { icon: 'warning', image: '/static/empty/error.png', text: '行程加载失败', detail: '暂时无法加载行程，请检查网络连接后重试。你选择的出发日期会保留。' }
+	} as const
+	const scene = ref<keyof typeof samples>('empty')
+	const sample = computed(() => samples[scene.value])
+	const displays = [
+		{ label: '图标', value: 'icon' },
+		{ label: '自定义图片', value: 'image' },
+		{ label: '纯文字', value: 'text' }
+	]
+	const display = ref('icon')
+	const longText = ref(false)
+	const small = ref(false)
+	const tinted = ref(false)
+	const narrow = ref(false)
+	const narrowStyle = { width: '72%', alignSelf: 'center' } as const
+	const unreadOnly = ref(true)
+	const notices = ['周六的徒步活动已确认', '你收藏的路线更新了集合地点']
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+	@import '@/styles/mio/typography.scss';
+
+	.empty-page {
+		flex-grow: 1;
+		background-color: var(--mio-page-bg);
+	}
+	.empty-preview {
+		justify-content: center;
+		min-height: 128px;
+		margin: var(--mio-gap-md) 0;
+	}
+	.empty-notices {
+		padding: var(--mio-gap-xl) 0 var(--mio-gap-md);
+	}
+	.empty-bell {
+		width: 48px;
+		height: 48px;
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-secondary-bg);
+	}
+</style>
+<style lang="scss">
+	.empty-demo-tint {
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius-md);
+		padding: var(--mio-gap-md);
+	}
+</style>

@@ -33,7 +33,8 @@ export const mioGlyphs = {
 	'flip-horizontal': '\ue91e',
 	'star-filled': '\ue91f',
 	'heart': '\ue920',
-	'heart-filled': '\ue921'
+	'heart-filled': '\ue921',
+	'inbox': '\ue922'
 }
 
 // 内置 TTF 的字形左侧留白，单位为字体设计单位（每 em 1200）。
@@ -72,4 +73,5 @@ export const mioLeftBearings: Record<string, number> = {
 	[mioGlyphs['star-filled']]: 130,
 	[mioGlyphs['heart']]: 100,
 	[mioGlyphs['heart-filled']]: 100,
+	[mioGlyphs['inbox']]: 125,
 }

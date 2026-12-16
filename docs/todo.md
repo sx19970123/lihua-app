@@ -4,14 +4,14 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 组件部分以 sard-uniapp@1.30.6 官方索引的 110 个组件为基准，2026-12-02 盘点。做完一项就勾选并提交；要提前的直接挪位置，要新增的直接加一行。新建组件的规范见 `skills/create-component.md`，落笔前先读 sard 源码的 `components/<名>/`（`npm pack sard-uniapp` 解包）。
 
-## 当前进度（2026-12-15）
+## 当前进度（2026-12-16）
 
-- **下一项是 Avatar 头像**。本阶段 9 个基础组件已完成 6 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)和 [Rate 评分](./mio-rate.md)。完成头像、空状态和进度条后，从 Select 开始做组合组件。
+- 本阶段 9 个基础组件已完成 7 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)和 [Empty 空状态](./mio-ui.md#空状态)。剩余头像和进度条，完成后从 Select 开始做组合组件。
 - Slider 功能开发已完成。Lite 和标准版共用自绘滑块，标准版另支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 3 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
-- 当前发布清单包含 48 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
-- `npm run mio:test` 全部 713 项测试通过，其中 Stepper 40 项，Rate、Reaction 和共享动效共 42 项。`npm run mio:check` 和 `npm run mio:build` 均通过。三个组件的真机验收仍待完成。
+- 当前发布清单包含 49 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
+- `npm run mio:test` 全部 722 项测试通过，其中 Empty 4 项，Stepper 40 项，Rate、Reaction 和共享动效共 42 项。`npm run mio:check` 和 `npm run mio:build` 均通过。真机待验收场景见各组件清单。
 
 ## 第一阶段：基础组件
 
@@ -69,8 +69,10 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ### 展示类（3 项）
 
+- [x] [Empty 空状态](./mio-ui.md#空状态) — `mio-empty` 默认使用单色收件盒，可换成其他图标、图片或纯文字。图形和操作分别提供插槽。[组件目录](../pages/component/menu.uvue)在搜索无匹配时展示空状态和清空按钮。
+- [x] Empty 验证 — 主项目、Lite 和标准版独立示例通过 iOS、Android、微信小程序和 Web 编译，两版独立示例另通过鸿蒙编译。Web 已在 320px、375px 和明暗主题检查图形切换、长文案、样式恢复和通知筛选，另测图片失败回退、重新换源、长关键词换行和清空搜索。iOS 27.2 模拟器已核对默认字形、操作对齐、自定义图片、加载失败回退和长英文换行。
+- [ ] [Empty 真机验收](../pages/component/empty.uvue) — 在明暗主题下检查默认收件盒、小号和自定义图片。叠加长文案、收窄与底色后逐项恢复。点「查看全部通知」后重新打开「只看未读」，再到组件目录输入长关键词，检查键盘弹起、清空搜索和结果恢复。
 - [ ] 头像 — 拟名 `mio-avatar`，sard `avatar`、`avatar-group`
-- [ ] 空状态 — 拟名 `mio-empty`，sard `empty`
 - [ ] 进度条 — 拟名 `mio-progress`，sard `progress-bar`（条形）、`progress-circle`（环形）
 
 ## 第二阶段：组合组件
@@ -163,6 +165,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 有可见外壳的公共组件默认提供 `root-class` 和 `root-style`，并说明各模式下作用的节点。纯逻辑、纯文本和私有组件按需提供。局部内容通过插槽和专用属性定制，外部间距由布局容器管理。
 
+- [x] [`mio-empty`](../pages/component/empty.uvue) 作用于图形、文字和操作共用的外壳。示例可分别切换底色和宽度。
 - [x] [`mio-stepper`](../pages/component/stepper.uvue) 三种外观均作用于包住数值、单位和加减键的整组外壳。行李重量示例可分别切换描边和透明度。
 - [x] [`mio-rate`](../pages/component/rate.uvue) 作用于整组评分的外壳，单颗星的内容由 `#icon` 定制。示例可分别切换描边和透明度。
 - [x] [`mio-reaction`](../pages/component/reaction.uvue) 作用于包含图标和可选文字的按钮外壳。点赞和收藏共用这两个入口，示例可分别切换描边和透明度。

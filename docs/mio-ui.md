@@ -1,6 +1,6 @@
 # Mio UI 接入与迁移
 
-本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 48 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
+本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 49 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
 ## 在本仓库开发
 
@@ -67,6 +67,22 @@
 [Tooltip](./mio-tooltip.md) 在 Lite 和标准版均可使用。将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
 
 气泡默认随锚点原位移动，拖动时可像[文字提示 Demo](../pages/component/tooltip.uvue) 一样传入 `movement` 实时避让。祖先裁切时可用 `mio-overflow-visible`，跨层遮挡时可用 `position="fixed"`。固定定位默认在页面滚动时收起，详见[跟随与裁切](./mio-tooltip.md#跟随与裁切)。
+
+### 空状态
+
+[`mio-empty`](../pages/component/empty.uvue) 默认居中显示单色收件盒和「暂无数据」。页面决定何时显示空状态，保留搜索框和筛选条件。首次请求结束后再判断结果是否为空，已有内容的分页失败交给 `mio-load-more` 处理。
+
+```vue
+<mio-empty />
+<mio-empty icon="search" text="没有找到匹配的行程">
+  <mio-button text="清空搜索" size="small" variant="filled" round @click="keyword = ''" />
+</mio-empty>
+<mio-empty size="small" icon="" text="暂无记录" />
+```
+
+- `icon` 接受 [Mio 图标名](../components/mio-icon/glyphs.ts) 或 `family:name`。传入 `image` 时按原比例显示图片，加载失败后回退到 `icon`。传入 `#image` 插槽可替换整个图形区。示例中的[三张插画](../static/empty/)由页面提供，[SVG 源稿](./empty-design/)可单独修改，两个组件包均不包含这些图片。
+- `text` 支持换行。将 `icon` 或 `text` 设为空字符串，可分别隐藏图标或提示文字。默认插槽位于提示下方，按钮和点击行为由页面提供。
+- 选择面板或短列表可用 `size="small"`。组件默认按内容撑高，父容器负责在页面或结果区中定位。`root-class` 和 `root-style` 作用于整个外壳，详见[公开类型](../components/mio-empty/types.ts)。
 
 ### 数字动效
 

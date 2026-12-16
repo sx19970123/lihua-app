@@ -151,6 +151,10 @@
 			"style": { "navigationBarTitleText": "Reaction 点赞与收藏" }
 		},
 		{
+			"path": "pages/component/empty",
+			"style": { "navigationBarTitleText": "Empty 空状态" }
+		},
+		{
 			"path": "pages/component/tabs",
 			"style": { "navigationBarTitleText": "mio-tabs" }
 		},

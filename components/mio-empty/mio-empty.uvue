@@ -1,0 +1,89 @@
+<template>
+	<view class="mio-empty" :class="props.rootClass" :style="rootStyle">
+		<view v-if="slots.image || src || props.icon" class="mio-empty-figure" :class="{ 'mio-empty-gap': props.text }">
+			<slot name="image">
+				<image v-if="src" :key="src" :src="src" mode="aspectFit" class="mio-empty-image"
+					:class="{ 'mio-empty-image-small': small }" @error="failed = true" />
+				<view v-else-if="props.icon" class="mio-empty-icon" :style="{ height: iconSize + 'px' }">
+					<mio-icon :name="props.icon" :size="iconSize" color="var(--mio-fourth-color)" />
+				</view>
+			</slot>
+		</view>
+		<text v-if="props.text" class="mio-empty-text mio-c-tertiary" :class="small ? 'mio-t-sm' : 'mio-t-base'">{{ props.text }}</text>
+		<view v-if="slots.default" class="mio-empty-actions"
+			:class="{ 'mio-empty-actions-gap': props.text || slots.image || src || props.icon }">
+			<slot />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第三级，各端共用图文结构，Web 和小程序允许超长单词在行内折断。
+	import { computed, ref, watch } from 'vue'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import type { EmptyProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<EmptyProps>(), {
+		icon: 'inbox', image: '', text: '暂无数据', size: 'default'
+	})
+	const slots = defineSlots<{
+		/** 自定义图形，优先于图片地址和图标。 */
+		image?(): unknown
+		/** 放置重试、清空搜索等操作。 */
+		default?(): unknown
+	}>()
+
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const small = computed(() => props.size === 'small')
+	const iconSize = computed(() => small.value ? 32 : 48)
+	const failed = ref(false)
+	const src = computed(() => failed.value ? '' : props.image?.trim() ?? '')
+	watch(() => props.image, () => { failed.value = false })
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.mio-empty {
+		align-self: stretch;
+		align-items: center;
+		justify-content: center;
+	}
+	.mio-empty-figure {
+		align-self: stretch;
+		align-items: center;
+	}
+	.mio-empty-gap {
+		margin-bottom: var(--mio-gap-sm);
+	}
+	.mio-empty-icon {
+		justify-content: center;
+		overflow: visible;
+	}
+	.mio-empty-image {
+		width: 100%;
+		max-width: 128px;
+		height: 96px;
+	}
+	.mio-empty-image-small {
+		max-width: 96px;
+		height: 72px;
+	}
+	.mio-empty-text {
+		align-self: stretch;
+		text-align: center;
+		/* #ifndef APP */
+		overflow-wrap: anywhere;
+		/* #endif */
+	}
+	.mio-empty-actions {
+		align-self: stretch;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+	}
+	.mio-empty-actions-gap {
+		margin-top: var(--mio-gap-lg);
+	}
+</style>
