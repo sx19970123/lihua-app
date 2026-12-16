@@ -5,7 +5,7 @@ import { parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import { mioSource, mount, preprocess } from './runtime.mjs'
 
-const { lightPalette, darkPalette, resolveColors } = await import(mioSource('utils/mio/components/color.ts'))
+const { lightPalette, darkPalette, resolveColors, readableColorOn } = await import(mioSource('utils/mio/components/color.ts'))
 const { useButtonStyle } = await import(mioSource('components/mio-button/core/button-style.ts'))
 
 async function fixture(t, props = {}, targets) {
@@ -88,6 +88,64 @@ test('进度条连续改值从当前画面接续，读数始终显示最新目�
     await set({ phase: 'failed', value: 7 })
     tick(500)
     assert.equal(state.fill.value, 7)
+})
+
+test('准备失败时空轨有危险色提示，不虚构进度，重试或已有进度时恢复底色', async t => {
+    const { state, theme, set } = await fixture(t)
+    for (const dark of [false, true]) {
+        theme.isDark = dark
+        const palette = dark ? darkPalette : lightPalette
+        const danger = resolveColors('danger', dark)
+        for (const trackColor of [undefined, 'primary']) {
+            await set({ phase: 'preparing', value: 0, trackColor, thick: false })
+            const track = state.trackStyle.value.backgroundColor
+            await set({ phase: 'failed' })
+            assert.equal(state.layers.value.length, 1)
+            assert.notEqual(state.trackStyle.value.backgroundColor, track)
+            assert.equal(state.trackStyle.value.backgroundColor, danger.tintBorder)
+            await set({ thick: true, value: -1 })
+            assert.equal(state.fill.value, 0)
+            assert.equal(state.readouts.value[0].text, '失败')
+            assert.equal(state.readouts.value[0].glyphs[0].style.color, readableColorOn(palette.danger, danger.tintBorder))
+            await set({ value: .5 })
+            assert.equal(state.layers.value[1].style.width, '0.5%')
+            assert.equal(state.trackStyle.value.backgroundColor, trackColor ? palette.primarySolid : track)
+            await set({ value: NaN, thick: false })
+            assert.equal(state.trackStyle.value.backgroundColor, danger.tintBorder)
+            await set({ phase: 'preparing' })
+            assert.equal(state.trackStyle.value.backgroundColor, track)
+        }
+    }
+})
+
+test('脉冲和收尾扫光贯穿填充区，白字换边和显隐不改变行程', async t => {
+    const { state, set } = await fixture(t, { pulse: true, thick: true, value: 60 })
+    state.length.value = 300
+    const offset = () => parseFloat(state.shineStyle.value.transform.slice('translateX('.length))
+    for (const [phase, start, end] of [['running', -180, 180], ['finishing', -126, 300]]) {
+        await set({ phase, valueFormatter: undefined })
+        state.cycle.value = 0
+        assert.equal(state.readouts.value[0].fillGlyphs[0].style.color, '#ffffff')
+        assert.ok(state.shineStyle.value.opacity > 0 && state.shineStyle.value.opacity < 1)
+        assert.equal(offset(), start)
+        state.finger.value = 10
+        assert.equal(state.readouts.value[0].side, 'end')
+        assert.equal(offset(), start)
+        state.finger.value = 246
+        assert.equal(state.readouts.value.length, 2)
+        assert.equal(offset(), start)
+        state.cycle.value = 1
+        assert.ok(Math.abs(offset() - end) < 1e-6)
+        state.finger.value = null
+        await set({ valueFormatter: () => '' })
+        assert.ok(Math.abs(offset() - end) < 1e-6)
+        assert.equal(state.shineStyle.value.opacity, 1)
+    }
+    await set({ phase: 'running', value: 1, valueFormatter: undefined })
+    state.finger.value = 290
+    assert.equal(offset(), -3)
+    await set({ color: '#ffeebb' })
+    assert.equal(offset(), -3)
 })
 
 test('进度条三档轨道和滑块一致，关闭按压只占可见高度，恢复细轨时同时收起读数', async t => {

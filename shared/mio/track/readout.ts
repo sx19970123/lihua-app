@@ -23,16 +23,16 @@ export function pushValue(from: ValueEnd, room: number, travel: number) {
 }
 
 /** 用每个字到管口的距离控制收缩。旋转过的竖排文字，最右边的字朝上。 */
-export function valueGlyphs(label: ReturnType<typeof valueSize>, side: ValueSide, depth: number, color: string) {
+export function valueGlyphs(label: ReturnType<typeof valueSize>, side: ValueSide, depth: number, color: string, gap = MIO_GAP_SM) {
 	const { cells, pitch, font, rotate, upright, span } = label
 	const ink = valueInk(color, depth)
 	const direction = (side === 'start') !== rotate ? 1 : -1
-	const travel = span + 2 * MIO_GAP_SM
+	const travel = span + 2 * gap
 	const center = (0.5 - depth) * travel
 	return cells.map(({ char, left, width }, index) => {
 		const distance = center + (index - (cells.length - 1) / 2) * pitch * direction
 		// 最靠近管口时高度减半，沿行进方向只收窄一点，保留字间距和辨识度。
-		const t = Math.max(0, Math.min(1, depth * travel / MIO_GAP_SM, 1 - distance / (font * 1.4)))
+		const t = Math.max(0, Math.min(1, depth * travel / gap, 1 - distance / (font * 1.4)))
 		const squeeze = t * t * (3 - 2 * t)
 		const along = 1 - 0.14 * squeeze
 		const across = 1 - 0.5 * squeeze
@@ -90,7 +90,8 @@ type ValueLayoutOptions = {
 	crossLimit?: number
 	reservedDigits?: number
 	limit?: number
-	compactText?: string
+	/** 未指定时提取单个数值，null 保留原文并按需省略。 */
+	compactText?: string | null
 }
 
 /** 按单侧可用宽度复用常规、紧凑和省略布局。 */
@@ -100,22 +101,22 @@ export function createTrackValueLayout(text: string, options: ValueLayoutOptions
 	const normal = valueSize(text, vertical, crossLimit, reserved, vertical)
 	let small: ReturnType<typeof valueSize> | undefined
 	let compact: ReturnType<typeof valueSize> | null | undefined
-	return (capacity: number) => {
+	return (capacity: number, numericCapacity = capacity) => {
 		const room = Math.min(capacity, limit)
 		if (normal.span <= room) return normal
 		small ??= vertical ? normal : valueSize(text, vertical, crossLimit, reserved, true)
 		if (small.span <= room) return small
 
 		// 只有一组数值时保留符号、小数和常用单位，不从时间、比值等复合文本中猜测主值。
-		if (compact === undefined) {
+		if (compact === undefined && compactText !== null) {
 			const numbers = compactText ? [compactText] : text.match(/[+\-−]?(?:\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][+\-]?\d+)?(?:\s?(?:[%％‰×℃℉]|°[CF]?|[a-zA-Z]+(?:\/[a-zA-Z]+)?))?/g)
 			compact = numbers?.length === 1 ? valueSize(numbers[0], vertical, crossLimit, reserved, true) : null
 		}
 		if (compact) {
 			if (compact.span <= capacity) return compact
-			// 极窄轨道可以舍弃预留位，但不能把截断的数字当成当前值。
+			// 紧凑数字仍放不下时，允许调用方提供额外空间。舍弃预留位，保留整个数值。
 			const tight = valueSize(compact.text, vertical, crossLimit, 0, true)
-			return tight.span <= capacity ? tight : null
+			return tight.span <= numericCapacity ? tight : null
 		}
 		if (capacity < 2 * MIO_TEXT_2XS) return null
 		return valueSize(text, vertical, crossLimit, 0, true, Math.min(capacity, Math.max(2 * MIO_TEXT_2XS, limit)))

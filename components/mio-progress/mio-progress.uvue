@@ -39,7 +39,7 @@
 
 <script setup lang="ts">
 	// 第三级，App 用实测像素移动扫光，Web 和微信用百分比关键帧。
-	import { computed, onBeforeUnmount, ref, watch } from 'vue'
+	import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 	import { useMioTheme } from '@/utils/mio/theme'
 	// #ifdef MP-WEIXIN
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
@@ -49,8 +49,9 @@
 	import { GRADIENT_BLEED, gradientTails, scaledGradient, trackCorners } from '@/shared/mio/track/gradient'
 	import { createSliderPlayback } from '@/utils/mio/slider-motion'
 	import { useProgressInteraction } from './core/interaction'
-	import { useProgressColors, useProgressValue } from './core/presentation'
+	import { useProgressColors, useProgressFill, useProgressValue } from './core/presentation'
 	import { useProgressReadout } from './core/readout'
+	import { useProgressVisibility } from './core/visibility'
 	import type { MioProgressProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -60,9 +61,11 @@
 	})
 	const theme = useMioTheme()
 	const visible = ref(true)
-	const { fill, text, effect } = useProgressValue(props, visible)
+	const { value, phase, text, effect, tracking } = useProgressValue(props, visible)
 	const { rail, length, rootStyle, press, finger, pull, tension, touchStart, touchMove, touchEnd,
 		mouseDown, cancel, resume } = useProgressInteraction(props)
+	const inView = useProgressVisibility(rail, tracking, getCurrentInstance()?.proxy)
+	const fill = useProgressFill(value, phase, computed(() => visible.value && inView.value))
 	onPageHide(() => {
 		visible.value = false
 		cancel()
@@ -118,32 +121,38 @@
 	const opacity = computed(() => props.showValue && visible.value ? Math.max(0, (open.value - revealAt) / (1 - revealAt)) : 0)
 	const readouts = useProgressReadout({
 		text, length: width, breadth, opacity,
+		pressable: computed(() => props.pressable !== false),
 		finger: computed(() => finger.value == null ? null : finger.value - start.value),
 		trackInk: computed(() => colors.value.trackInk), fillInk: computed(() => colors.value.fillInk)
 	})
 
 	// #ifdef APP
 	const loop = createSliderPlayback()
-	watch(effect, active => {
+	watch([effect, inView], ([active, shown], [previous]) => {
 		loop.cancel()
-		cycle.value = 0
-		if (active) loop.play(ms => {
-			cycle.value = (ms % 1000) / 1000
+		// 离屏保留当前位置，只有切换动效才从头播放。
+		if (active !== previous) cycle.value = 0
+		if (!active || !shown) return
+		const elapsed = cycle.value * 1000
+		loop.play(ms => {
+			cycle.value = ((elapsed + ms) % 1000) / 1000
 			return false
 		})
 	}, { immediate: true })
 	onBeforeUnmount(loop.cancel)
 	// #endif
 
-	const shine = computed(() => effect.value === 'pulse' ? 'mio-progress-pulse'
-		: effect.value === 'finish' ? 'mio-progress-finish' : '')
+	const paused = computed(() => inView.value ? '' : ' mio-progress-paused')
+	const shine = computed(() => effect.value === 'pulse' ? 'mio-progress-pulse' + paused.value
+		: effect.value === 'finish' ? 'mio-progress-finish' + paused.value : '')
+	// 脉冲和收尾扫光都贯穿整段填充，显示读数时只降低整体亮度。
 	const shineStyle = computed(() => {
-		const style = { backgroundImage: colors.value.sheen, opacity: 1 - .76 * opacity.value }
+		const style = { backgroundImage: colors.value.sheen, opacity: readouts.value.length ? 1 - .76 * opacity.value : 1 }
 		// #ifdef APP
 		const t = cycle.value
 		const offset = effect.value === 'finish' ? t * 1.42 - .42
-			: (1 - 2 * (1 - Math.min(1, t / .84)) ** 2) * fill.value / 100
-		return { ...style, transform: 'translateX(' + offset * width.value + 'px)' }
+			: 1 - 2 * (1 - Math.min(1, t / .84)) ** 2
+		return { ...style, transform: 'translateX(' + offset * width.value * span.value + 'px)' }
 		// #endif
 		// #ifndef APP
 		return style
@@ -170,7 +179,8 @@
 			plane: { ...plane, transform: 'translateX(' + -dx + 'px)' } }]
 		// #endif
 		// #ifndef APP
-		return [base, { ...selected, motion: 'mio-progress-prepare', counter: 'mio-progress-counter', plane: { width: '250%' } }]
+		return [base, { ...selected, motion: 'mio-progress-prepare' + paused.value,
+			counter: 'mio-progress-counter' + paused.value, plane: { width: '250%' } }]
 		// #endif
 	})
 </script>
@@ -241,5 +251,6 @@
 	.mio-progress-prepare, .mio-progress-finish { animation: mio-progress-forward 1s linear infinite; }
 	.mio-progress-counter { animation: mio-progress-reverse 1s linear infinite; }
 	.mio-progress-pulse { animation: mio-progress-wave 1s ease-out infinite; }
+	.mio-progress-paused { animation-play-state: paused; }
 	/* #endif */
 </style>
