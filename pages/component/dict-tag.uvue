@@ -74,7 +74,6 @@
 <script setup lang="ts">
 	import type { SysDictDataType } from '@/api/system/dict/type/sys-dict-data-type'
 	import DictTag from '@/components/dict-tag/index.uvue'
-	import DemoHeader from './demo-header.uvue'
 
 	const dimTag = ref(false)
 	const padTag = ref(false)

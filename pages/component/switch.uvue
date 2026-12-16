@@ -105,7 +105,6 @@
 import { ref } from 'vue'
 import { haptic } from '@/utils/mio/haptic'
 import type { SwitchSize } from '@/components/mio-switch/types'
-import DemoHeader from './demo-header.uvue'
 
 import { isIOSAtLeast } from '@/utils/mio/components/platform'
 

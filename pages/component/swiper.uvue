@@ -50,7 +50,6 @@
 </template>
 
 <script setup lang="ts">
-	import DemoHeader from './demo-header.uvue'
 
 	const month = ref(6)
 	const seasons = ['冬季', '冬季', '春季', '春季', '春季', '夏季', '夏季', '夏季', '秋季', '秋季', '秋季', '冬季']

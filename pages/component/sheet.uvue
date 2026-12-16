@@ -307,7 +307,6 @@
 	import type { BackBehavior } from '@/utils/mio/components/back-manager'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { useMioTheme } from '@/utils/mio/theme'
-	import DemoHeader from './demo-header.uvue'
 
 	const sheetGlassSupported = supportsGlass()
 	const sheetDemoGlassEnabled = ref(sheetGlassSupported)

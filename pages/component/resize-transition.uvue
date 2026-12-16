@@ -108,8 +108,7 @@
 <script setup lang="ts">
 	import type { MioResizeTransitionExpose } from '@/components/mio-resize-transition/types'
 	import type { TreeItem } from '@/components/mio-tree/types'
-	import { needsNestedFrameSync } from './demo-platform'
-	import DemoHeader from './demo-header.uvue'
+	import { needsNestedFrameSync } from '@/utils/demo-platform'
 	import { useDemoTailRows } from './use-demo-tail-rows'
 
 	const transitionMode = ref<string>('on')

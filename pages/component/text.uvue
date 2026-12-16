@@ -41,7 +41,6 @@
 </template>
 
 <script setup lang="ts">
-	import DemoHeader from './demo-header.uvue'
 
 	const tintWindow = ref(false)
 	const narrowWindow = ref(false)

@@ -104,7 +104,6 @@
 	import { computed, onBeforeUnmount, ref } from 'vue'
 	import type { MioCountDownExpose } from '@/components/mio-count-down/types'
 	import { MIO_LEADING_3XL, MIO_TEXT_3XL } from '@/utils/mio/tokens'
-	import DemoHeader from './demo-header.uvue'
 
 	const recording = ref<MioCountDownExpose | null>(null)
 	const recordState = ref('等待开始')

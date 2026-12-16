@@ -78,7 +78,6 @@
 <script setup lang="ts">
 	import { onBeforeUnmount, ref } from 'vue'
 	import type { ReactionSize } from '@/components/mio-reaction/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const liked = ref(false)
 	const favorited = ref(false)

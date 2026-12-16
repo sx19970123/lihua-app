@@ -25,7 +25,6 @@
 <script setup lang="ts">
 	import { usePopover } from '@/components/mio-popover/popover'
 	import type { MioMenuOption } from '@/components/mio-menu/types'
-	import DemoHeader from './demo-header.uvue'
 	import DemoSeriesCard from './demo-series-card.uvue'
 
 	const series = ref([

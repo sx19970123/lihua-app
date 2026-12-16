@@ -69,7 +69,6 @@
 	import { computed, onBeforeUnmount, ref } from 'vue'
 	import { onHide, onShow } from '@dcloudio/uni-app'
 	import type { MioProgressPhase, MioProgressSize } from '@/components/mio-progress/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const pagesRead = ref(62)
 	const uploaded = ref(0)

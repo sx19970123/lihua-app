@@ -136,9 +136,8 @@
 	import { readElementRect, type ElementBox } from '@/utils/mio/components/measure'
 	import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 	import { MIO_RADIUS } from '@/utils/mio/tokens'
-	import DemoHeader from './demo-header.uvue'
 	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
-	import { trackDemoMouse } from './demo-platform'
+	import { trackDemoMouse } from '@/utils/demo-platform'
 
 	const clicks = ref(0)
 	const preview = ref(true)

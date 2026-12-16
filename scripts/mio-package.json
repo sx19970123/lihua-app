@@ -12,6 +12,7 @@
       "mio-native-icon",
       "mio-native-mask",
       "mio-native-picker-fling",
+      "mio-native-progress-circle",
       "mio-native-ripple",
       "mio-native-segmented",
       "mio-native-slider",

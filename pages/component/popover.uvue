@@ -109,7 +109,6 @@
 	import type { MioMenuOption } from '@/components/mio-menu/types'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { MIO_RADIUS_MD } from '@/utils/mio/tokens'
-	import DemoHeader from './demo-header.uvue'
 
 	const glassSupported = supportsGlass()
 	const glassEnabled = ref(glassSupported)

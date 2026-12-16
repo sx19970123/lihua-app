@@ -68,7 +68,6 @@
 
 <script setup lang="ts">
 	import type { MioMenuOption, MioMenuOptions } from '@/components/mio-menu/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const views = [
 		{ key: 'list', name: '列表', icon: 'list' },

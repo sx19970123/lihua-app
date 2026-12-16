@@ -99,7 +99,6 @@
 
 <script setup lang="ts">
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const outlineSpinner = ref(false)
 	const dimSpinner = ref(false)

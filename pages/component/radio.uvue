@@ -132,7 +132,6 @@
 
 <script setup lang="ts">
 import type { RadioValue } from '@/components/mio-radio/types'
-import DemoHeader from './demo-header.uvue'
 
 const checked = ref(false)
 const selected = ref<RadioValue | null>('system')

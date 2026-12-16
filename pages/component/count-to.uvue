@@ -67,7 +67,6 @@
 <script setup lang="ts">
 	import { computed, nextTick, ref } from 'vue'
 	import { MIO_LEADING_2XL, MIO_LEADING_3XL, MIO_TEXT_2XL, MIO_TEXT_3XL } from '@/utils/mio/tokens'
-	import DemoHeader from './demo-header.uvue'
 
 	const amountStyle = { fontSize: MIO_TEXT_3XL + 'px', lineHeight: MIO_LEADING_3XL + 'px', fontWeight: '700' }
 	const quantityStyle = { fontSize: MIO_TEXT_2XL + 'px', lineHeight: MIO_LEADING_2XL + 'px', fontWeight: '700' }

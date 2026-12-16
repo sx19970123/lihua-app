@@ -41,7 +41,6 @@
 
 <script setup lang="ts">
 	import type { TagGroupValue, TagOption } from '@/components/mio-tag-group/types'
-	import DemoHeader from './demo-header.uvue'
 
 	type ComponentEntry = { name: string, label: string, icon: string, url: string, aliases?: string }
 	type ComponentGroup = { title: string, items: ComponentEntry[] }

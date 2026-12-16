@@ -56,7 +56,6 @@
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
 	import { MIO_RADIUS, MIO_RADIUS_MD } from '@/utils/mio/tokens'
-	import DemoHeader from './demo-header.uvue'
 	import DemoSeriesCard from './demo-series-card.uvue'
 
 	const nativeSupported = isIOSAtLeast(26)

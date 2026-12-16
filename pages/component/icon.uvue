@@ -96,7 +96,6 @@
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { MIO_DANGER, MIO_PRIMARY, MIO_SUCCESS, MIO_WARNING } from '@/utils/mio/tokens'
-	import DemoHeader from './demo-header.uvue'
 
 	registerIconFamily('icon-demo', {
 		fontFamily: 'LihuaUiIconsR3',

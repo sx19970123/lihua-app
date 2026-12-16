@@ -22,7 +22,6 @@
 
 <script setup lang="ts">
 	import type { LoadMoreStatus } from '@/components/mio-load-more/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const outlineFooter = ref(false)
 	const tintFooter = ref(false)

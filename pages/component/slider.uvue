@@ -121,7 +121,6 @@
 	import type { SliderMark, SliderSize, SliderValue } from '@/components/mio-slider/types'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
-	import DemoHeader from './demo-header.uvue'
 
 	const glassSupported = supportsGlass()
 	const nativeSupported = isIOSAtLeast(26)

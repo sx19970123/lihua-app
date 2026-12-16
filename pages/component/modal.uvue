@@ -112,7 +112,6 @@
 	import ModalHost from '@/components/mio-modal/modal-host.uvue'
 	import type { ModalButtonLayout, ModalConfirmVariant } from '@/components/mio-modal/types'
 	import { supportsGlass } from '@/utils/mio/components/glass'
-	import DemoHeader from './demo-header.uvue'
 
 	const padPanel = ref(false)
 	const roundPanel = ref(false)

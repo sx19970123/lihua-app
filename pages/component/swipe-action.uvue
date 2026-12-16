@@ -53,7 +53,6 @@
 
 <script setup lang="ts">
 	import type { SwipeAction, SwipeActionHandle } from '@/components/mio-swipe-action/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const swipeActionsDelete: SwipeAction[] = [
 		{ text: '删除', event: 'delete', type: 'danger', confirm: true, confirmText: '确认要删除此条目吗？' }

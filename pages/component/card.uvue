@@ -149,7 +149,6 @@
 	import type { StyleValue } from 'vue'
 	import type { RadioValue } from '@/components/mio-radio/types'
 	import { supportsGlass } from '@/utils/mio/components/glass'
-	import DemoHeader from './demo-header.uvue'
 	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 
 	const glassSupported = supportsGlass()

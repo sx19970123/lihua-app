@@ -91,7 +91,6 @@
 </template>
 
 <script setup lang="ts">
-	import DemoHeader from './demo-header.uvue'
 
 	const cfgIcon = ref<boolean>(true)
 	const cfgValue = ref<boolean>(true)

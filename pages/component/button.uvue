@@ -211,7 +211,6 @@
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import type { GlassOptions } from '@/utils/mio/components/glass'
 	import { MIO_PRIMARY, MIO_PRIMARY_DARK } from '@/utils/mio/tokens'
-	import DemoHeader from './demo-header.uvue'
 	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 
 	const useRootClass = ref(false)

@@ -123,7 +123,6 @@
 	import type { MioMaskExpose } from '@/components/mio-mask/types'
 	import { useDemoProbeStore } from '@/stores/demo-probe'
 	import { supportsMaskStrips } from '@/components/mio-mask/core/mask-native'
-	import DemoHeader from './demo-header.uvue'
 
 	const demoProbe = useDemoProbeStore()
 	const visible = ref<boolean>(false)

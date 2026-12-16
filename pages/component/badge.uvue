@@ -115,7 +115,6 @@
 </template>
 
 <script setup lang="ts">
-	import DemoHeader from './demo-header.uvue'
 
 	const playValue = ref<number>(12)
 	const playMax = ref<string>('99')

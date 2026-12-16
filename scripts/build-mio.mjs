@@ -10,9 +10,12 @@ const alias = '@/uni_modules/'
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
 const names = readJson(join(root, 'scripts/mio-components.json'))
 const metadata = readJson(join(root, 'scripts/mio-package.json'))
-// 按钮菜单和长按菜单共用一个插件。交付清单未包含任一入口时不打包。
-const plugins = metadata.uni_modules.dependencies.filter(id =>
-    id !== 'mio-native-menu' || names.includes('mio-button-menu') || names.includes('mio-context-menu'))
+// 交付清单未包含对应组件时不带入专属插件。
+const plugins = metadata.uni_modules.dependencies.filter(id => {
+    if (id === 'mio-native-menu') return names.includes('mio-button-menu') || names.includes('mio-context-menu')
+    if (id === 'mio-native-progress-circle') return names.includes('mio-progress-circle')
+    return true
+})
 const standardOnly = new Set([
     'utils/components/glass.ts',
     'components/mio-sheet/core/sheet-corner.ts',
@@ -20,6 +23,7 @@ const standardOnly = new Set([
     'components/mio-mask/core/mask-native.ts',
     'components/mio-input/parts/input-surface.uvue',
     'components/mio-slider/core/native.ts',
+    'components/mio-progress-circle/platform/native-circle.ts',
     'components/mio-wheel-picker/core/wheel-id.ts',
     'components/mio-button-menu/core/native-menu.ts',
     'components/mio-menu/native.ts',

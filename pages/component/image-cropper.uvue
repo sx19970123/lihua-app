@@ -28,7 +28,6 @@
 
 <script setup lang="ts">
 	import { releaseCropResult, type ImageCropRatio, type ImageCropResult } from '@/components/mio-image-cropper/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const outlineEditor = ref(false)
 	const insetEditor = ref(false)

@@ -11,7 +11,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 4 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
 - 当前发布清单包含 51 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
-- `npm run mio:test` 全部 804 项测试通过，其中 ProgressCircle 20 项，Progress 62 项，Empty 4 项，Stepper 40 项，Rate、Reaction 和共享动效共 42 项。`npm run mio:check` 和 `npm run mio:build` 均通过。真机待验收场景见各组件清单。
+- `npm run mio:test` 全部 814 项测试通过，其中 ProgressCircle 30 项，Progress 62 项，Empty 4 项，Stepper 40 项，Rate、Reaction 和共享动效共 42 项。`npm run mio:check` 和 `npm run mio:build` 均通过。真机待验收场景见各组件清单。
 
 ## 第一阶段：基础组件
 
@@ -81,7 +81,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] Progress 粗轨点按 — Web 在 320px 深色和 375px 浅色下用触屏和鼠标检查双向穿梭、同侧连点和快速反向。进度不变，底轨与填充上的文字保持同步，默认细轨仍在展开时直接显示远端读数。
 - [ ] [Progress 真机验收](../pages/component/progress.uvue) — 在阅读进度上轻拉、反向、松手再按和竖滑，确认读数在指腹靠近时才换边且进度不变。在「模拟上传」的粗轨两端交替轻点，检查松手后文字能穿梭到位。检查准备色块移过文字、收尾扫光、上传失败后重试、渐变轨收窄与明暗主题切换。深色模式下左右慢拉「存储空间」并松手，检查左端圆角和上下沿是否出现浅色细线。
 - [x] [ProgressCircle 环形进度条](./mio-ui.md#环形进度条) — `mio-progress-circle` 支持传统圆环和圆内扇形。包裹图片后可按短边自动缩放，准备时从点展开，收尾时继续旋转，明确完成后散开。独立圆环可显示读数、状态图标或自定义中心内容。
-- [x] ProgressCircle 验证 — 20 项专项测试通过。主项目、Lite 和标准版独立工程均通过 iOS、Android、微信小程序和 Web 编译。Web 在 320px 深色、375px 浅色下检查尺寸切换、两种模式、遮罩、失败重试、收尾镂空、退场和外壳样式恢复。Lite 在 iOS 27.2 三倍屏模拟器检查明暗主题、读数与图标，在同一张封面上从 48px 切到 24px 再放大到 66px，确认进度始终居中且无裁切。
+- [x] ProgressCircle 验证 — 30 项专项测试通过。主项目、Lite 和标准版独立工程均通过 iOS、Android、微信小程序和 Web 编译。Web 在 320px 深色、375px 浅色下检查尺寸切换、两种模式、遮罩、失败重试、收尾镂空、退场和外壳样式恢复。Lite 在 iOS 27.2 三倍屏模拟器检查明暗主题、读数与图标，在同一张封面上从 48px 切到 24px 再放大到 66px，确认进度始终居中且无裁切。
+- [x] ProgressCircle 清晰度与退场 — 微信开发者工具三倍屏确认 48px 圆环使用 144×144 位图。Android 12（骁龙 660）真机录屏检查三张图片同时完成模拟上传，扇形中心镂空，扇形和传统圆环的外圈均能扩散消失。
+- [x] ProgressCircle Android 标准版 — 两种模式全程由 Kotlin 绘制。在同一台骁龙 660 手机上同时模拟三张图片上传，按 `gfxinfo framestats` 统计点击后 7.46 秒内的窗口绘制。扇形由每秒 32.3 次提高至 57.5 次，传统圆环达到 56.7 次。真机检查了上传失败时三处图标、重试和退场后停帧。
 - [ ] [ProgressCircle 真机验收](../pages/component/progress-circle.uvue) — 在图片上传中切换模式和尺寸，检查圆角、遮罩、满圆镂空与散开范围。中途失败并重试，离页后再返回。微信小程序另检查多张图片同时更新、滚动和图片点击。
 - [ ] 头像 — 拟名 `mio-avatar`，sard `avatar`、`avatar-group`
 

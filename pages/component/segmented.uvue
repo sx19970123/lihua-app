@@ -113,7 +113,6 @@
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
-	import DemoHeader from './demo-header.uvue'
 
 	const playOptionMode = ref<TagGroupValue>('text')
 	const playSize = ref<string>('default')

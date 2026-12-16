@@ -1,0 +1,9 @@
+{
+	"id": "mio-native-progress-circle",
+	"displayName": "Mio UI Android 环形进度条",
+	"version": "1.0.0",
+	"description": "由 Android 显示帧同步绘制圆环、扇形和局部遮罩。",
+	"uni_modules": {
+		"dependencies": []
+	}
+}

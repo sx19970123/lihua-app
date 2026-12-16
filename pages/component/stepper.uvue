@@ -74,7 +74,6 @@
 <script setup lang="ts">
 	import { computed, ref } from 'vue'
 	import type { StepperSize, StepperVariant } from '@/components/mio-stepper/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const variants = [
 		{ label: '数值在前', value: 'split' },

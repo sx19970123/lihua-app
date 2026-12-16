@@ -68,7 +68,6 @@
 </template>
 
 <script setup lang="ts">
-	import DemoHeader from './demo-header.uvue'
 
 	const panes = [
 		{ key: 'info', short: '基本信息' },

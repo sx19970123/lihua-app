@@ -187,7 +187,6 @@
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
 	import { PRESET_COLORS } from '@/utils/mio/components/color'
 	import { supportsGlass } from '@/utils/mio/components/glass'
-	import DemoHeader from './demo-header.uvue'
 	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 
 	const dimTag = ref(false)

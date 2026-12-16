@@ -20,7 +20,10 @@
 		"appid": "wxa7cac788181a9fca",
 		"darkmode": true,
 		"setting": {
-			"urlCheck": false
+			"urlCheck": false,
+			"minified": true,
+			"minifyWXSS": true,
+			"minifyWXML": true
 		},
 		"usingComponents": true
 	},

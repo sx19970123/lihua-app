@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { markRaw } from 'vue'
@@ -13,12 +14,13 @@ function replace(t, key, value) {
 const box = { width: 88, height: 120, left: 0, top: 0 }
 
 // 真实入口负责阶段、量测和调度。绘制路径另有用例，这里记录收到的画布和帧。
-async function fixture(t, props, { attached = true, measure = async () => box, targets } = {}) {
+async function fixture(t, props, { attached = true, measure = async () => box, targets, pixelRatio, android = false } = {}) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     const requests = [], frames = [], page = {}
     replace(t, 'createCanvasContextAsync', request => requests.push(request))
-    replace(t, 'getWindowInfo', () => ({ windowWidth: 320, windowHeight: 600 }))
+    replace(t, 'getWindowInfo', () => ({ windowWidth: 320, windowHeight: 600, pixelRatio }))
     const app = await mount(t, 'progress-circle', props, {
+        ...(android ? {} : { useAndroidCircle() {} }),
         useMioTheme: () => ({ isDark: false }),
         onPageHide(fn) { page.hide = fn },
         onPageShow(fn) { page.show = fn },
@@ -34,9 +36,10 @@ async function fixture(t, props, { attached = true, measure = async () => box, t
         async tick(ms) { t.mock.timers.tick(ms); await flush() },
         async set(values) { Object.assign(app.props, values); await flush() },
         async ready(request = requests.at(-1)) {
-            const side = app.state.side.value
+            const size = parseFloat(app.state.canvasStyle.value.width) * (pixelRatio ?? 3)
+            const canvas = { width: size, height: size }
             const ctx = {
-                canvas: { width: side * 3, height: side * 3 },
+                canvas: targets?.has('APP') ? Object.freeze(canvas) : canvas,
                 scale(x, y) { this.ratio = [x, y] },
                 setTransform(...matrix) { this.matrix = matrix }
             }
@@ -194,6 +197,90 @@ test('Web 初始化失败后重试，旧尺寸的画布回调不能覆盖当前�
     assert.equal(state.fill.value, 100)
 })
 
+test('微信只提供窗口像素比时，圆环与扇形都使用高清位图且不扩大显示尺寸', async t => {
+    replace(t, 'getDeviceInfo', () => ({}))
+    const { state, ready, set } = await fixture(t, { size: 48 }, {
+        attached: false, targets: new Set(['MP-WEIXIN']), pixelRatio: 3
+    })
+    const ring = await ready()
+    assert.equal(state.canvasStyle.value.width, '48px')
+    assert.deepEqual([ring.canvas.width, ring.canvas.height], [144, 144])
+    assert.deepEqual(ring.ratio, [3, 3])
+    await set({ size: 24, variant: 'sector' })
+    const sector = await ready()
+    assert.equal(state.canvasStyle.value.width, '24px')
+    assert.deepEqual([sector.canvas.width, sector.canvas.height], [72, 72])
+    assert.deepEqual(sector.ratio, [3, 3])
+})
+
+test('Android 小圆环提高采样后居中缩回，扇形沿用原坐标，大画布恢复原倍率', async t => {
+    const { state, ready, frames, set } = await fixture(t, { size: 48 }, {
+        attached: false, targets: new Set(['APP', 'APP-ANDROID']), pixelRatio: 2.625
+    })
+    const ring = await ready()
+    assert.deepEqual(state.canvasStyle.value, { width: '96px', height: '96px', transform: 'scale(0.5)', opacity: 1 })
+    assert.equal(state.rootStyle.value.width, '48px')
+    assert.deepEqual(ring.matrix, [5.25, 0, 0, 5.25, 0, 0])
+    assert.equal(frames.at(-1).side, 48)
+    await set({ size: 128, variant: 'sector' })
+    await ready()
+    assert.equal(frames.at(-1).diameter, 128)
+    assert.equal(state.canvasStyle.value.width, '256px')
+    await set({ size: 160 })
+    const large = await ready()
+    assert.equal(state.canvasStyle.value.transform, 'scale(1)')
+    assert.equal(state.canvasStyle.value.width, '160px')
+    assert.deepEqual(large.matrix, [2.625, 0, 0, 2.625, 0, 0])
+})
+
+test('Android 退场不再排队绘制画布，首帧延迟后仍从中心掏空并向外散开', async t => {
+    const { state, ready, frames, tick, set } = await fixture(t, {
+        phase: 'finishing', variant: 'sector', mask: true, size: 40
+    }, { targets: new Set(['APP', 'APP-ANDROID']), pixelRatio: 2.5 })
+    await ready()
+    await tick(380)
+    const count = frames.length
+    assert.equal(state.exitStyle.value.outer.opacity, 0)
+    await set({ phase: 'completed' })
+    assert.equal(state.canvasStyle.value.opacity, 0)
+    const first = state.exitStyle.value
+    assert.equal(first.outer.opacity, 1)
+    assert.equal(first.outer.transform, 'scale(1)')
+    await tick(510)
+    assert.ok(state.exit.value > 0 && state.exit.value < .2)
+    assert.ok(parseFloat(state.exitStyle.value.center.borderWidth) < parseFloat(first.center.borderWidth))
+    for (let i = 0; i < 6; i++) await tick(40)
+    const expanding = state.exitStyle.value
+    assert.equal(expanding.center.opacity, 0)
+    assert.ok(expanding.outer.opacity > 0 && expanding.outer.opacity < 1)
+    assert.ok(parseFloat(expanding.outer.transform.slice(6)) > 1)
+    assert.ok(state.maskOpacity.value > 0 && state.maskOpacity.value < 1)
+    for (let i = 0; i < 5; i++) await tick(40)
+    assert.equal(frames.length, count)
+    assert.equal(state.shown.value, false)
+    assert.equal(state.context.value, null)
+})
+
+test('Android 圆环在重新量测画布时完成仍能散开，重试立即恢复画布', async t => {
+    const { state, ready, set, tick, frames } = await fixture(t, {
+        variant: 'ring', size: 28, phase: 'finishing', mask: true, color: 'purple'
+    }, { targets: new Set(['APP', 'APP-ANDROID']), pixelRatio: 2.5 })
+    await ready()
+    await set({ size: 40 })
+    assert.equal(state.context.value, null)
+    await set({ phase: 'completed' })
+    await tick(32)
+    assert.ok(state.exit.value > 0 && state.exit.value < 1)
+    assert.equal(state.exitStyle.value.outer.borderColor, state.colors.value.color)
+    await ready()
+    await set({ phase: 'preparing' })
+    assert.equal(state.canvasStyle.value.opacity, 1)
+    assert.equal(state.exitStyle.value.outer.opacity, 0)
+    await tick(500)
+    assert.equal(state.shown.value, true)
+    assert.equal(frames.at(-1).phase, 'preparing')
+})
+
 test('隐藏取消画布重试，恢复后可重新绘制，卸载丢弃在途回调', async t => {
     const { state, page, requests, frames, tick, ready, set, unmount } = await fixture(t, { phase: 'preparing' }, {
         attached: false, targets: new Set(['APP', 'APP-ANDROID'])
@@ -280,4 +367,149 @@ test('iOS 动态缩放跳过旧尺寸位图，等待新画布时保持原遮罩'
         assert.deepEqual(old.matrix, [3, 0, 0, 3, 0, 0])
         assert.equal(frames.at(-1).diameter, size)
     }
+})
+
+// 标准版只替换 UTS 边界。直接执行入口和 Android 适配器，检查跨层调用与资源释放。
+const layers = new Map()
+let id = 0
+export function bindProgressCircle(element, attached, onExit) {
+    if (element.pending) return 0
+    if (element.missing) throw new Error('插件不可用')
+    layers.set(++id, element)
+    Object.assign(element, { attached, onExit, writes: [], id })
+    return id
+}
+export function updateProgressCircle(handle, center, generation, active, phase, value, side, diameter, stroke, ring,
+    color, track, shadow, mask) {
+    layers.get(handle).writes.push({ center, generation, active, phase, value, side, diameter, stroke, ring,
+        color, track, shadow, mask })
+}
+export function clearProgressCircle(handle) {
+    assert.ok(layers.delete(handle))
+}
+
+async function androidFixture(t, props, { attached = true, layer = {} } = {}) {
+    const bridge = registerHooks({
+        resolve(id, context, next) {
+            if (id === '@/uni_modules/mio-native-progress-circle' && context.parentURL?.includes('/mio-progress-circle/')) {
+                return { url: import.meta.url, shortCircuit: true }
+            }
+            return next(id, context)
+        }
+    })
+    t.after(() => bridge.deregister())
+    const app = await fixture(t, props, { android: true, attached, targets: new Set(['APP', 'APP-ANDROID']) })
+    if (app.state.shown.value) app.state.surface.value = markRaw(layer)
+    await flush()
+    return { ...app, layer }
+}
+
+test('Android 原生扇形在一个图层完成全部阶段，播放期间不请求画布也不逐帧跨桥', async t => {
+    const { state, layer, tick, set, requests, frames } = await androidFixture(t, {
+        phase: 'preparing', variant: 'sector', mask: true, value: 44
+    })
+    assert.equal(state.accelerated.value, true)
+    assert.equal(layer.writes.length, 1)
+    const first = layer.writes[0]
+    assert.equal(first.value, 0)
+    assert.equal(first.mask, .35)
+    assert.equal(first.ring, false)
+    await tick(900)
+    assert.equal(layer.writes.length, 1)
+    await set({ phase: 'running' })
+    assert.equal(layer.writes.at(-1).value, 44)
+    await set({ value: 100 })
+    assert.equal(layer.writes.at(-1).phase, 'running')
+    await set({ phase: 'finishing' })
+    await tick(500)
+    await set({ phase: 'completed' })
+    assert.equal(state.shown.value, true)
+    assert.equal(layer.writes.length, 5)
+    assert.deepEqual([requests.length, frames.length], [0, 0])
+    layer.onExit(layer.writes.at(-1).generation)
+    await flush()
+    assert.equal(state.shown.value, false)
+    state.surface.value = null
+    await flush()
+    assert.equal(layers.has(layer.id), false)
+})
+
+test('Android 切换尺寸与圆环不重启原生时钟，前一次退场回调不能隐藏重试', async t => {
+    const { layer, state, set, unmount } = await androidFixture(t, { variant: 'sector', value: 72, mask: true })
+    const generation = layer.writes.at(-1).generation
+    const center = markRaw({})
+    state.center.value = center
+    await set({ variant: 'ring', size: 40, strokeWidth: 4 })
+    const ring = layer.writes.at(-1)
+    assert.equal(ring.center, center)
+    assert.equal(ring.generation, generation)
+    assert.equal(ring.ring, true)
+    assert.deepEqual([ring.diameter, ring.stroke], [40, 4])
+    assert.match(ring.track, /^rgba\(/)
+    await set({ phase: 'completed' })
+    const old = layer.writes.at(-1).generation
+    await set({ phase: 'preparing' })
+    await set({ phase: 'failed', value: 23 })
+    assert.equal(layer.writes.at(-1).value, 23)
+    assert.equal(state.colors.value.icon, 'close')
+    assert.deepEqual(state.iconBox.value, { width: state.iconSize.value + 'px' })
+    await set({ phase: 'completed' })
+    layer.onExit(old)
+    assert.equal(state.shown.value, true)
+    unmount()
+    assert.equal(layers.has(layer.id), false)
+    layer.onExit(layer.writes.at(-1).generation)
+    assert.equal(state.ended.value, false)
+})
+
+test('Android 原生层离页停播，后台完成直接撤去遮罩，返回不重播', async t => {
+    const { state, page, set, layer, requests } = await androidFixture(t, { phase: 'finishing', mask: true })
+    page.hide()
+    await flush()
+    assert.equal(layer.writes.at(-1).active, false)
+    await set({ phase: 'completed' })
+    assert.equal(state.shown.value, false)
+    page.show()
+    await flush()
+    assert.equal(state.shown.value, false)
+    assert.equal(requests.length, 0)
+})
+
+test('Android 独立原生圆环完成仍显示，真实读数和显示进度分离', async t => {
+    const { state, layer, set } = await androidFixture(t, { percent: 65 }, { attached: false })
+    assert.equal(layer.attached, false)
+    assert.equal(state.label.value, '65%')
+    await set({ phase: 'completed' })
+    assert.equal(layer.writes.at(-1).value, 100)
+    assert.equal(state.shown.value, true)
+    assert.equal(state.label.value, '已完成')
+})
+
+test('Android 旧基座缺少插件时一次性回退，后续阶段不切换绘制引擎', async t => {
+    const { state, requests, set, ready, frames } = await androidFixture(t, {
+        phase: 'running', value: 34
+    }, { layer: { missing: true } })
+    assert.equal(state.accelerated.value, false)
+    assert.equal(requests.length, 1)
+    await ready()
+    assert.equal(frames.at(-1).value, 34)
+    await set({ phase: 'finishing' })
+    assert.equal(state.accelerated.value, false)
+    assert.equal(frames.at(-1).value, 100)
+})
+
+test('Android 原生挂载等视图就绪后取最新进度，尚在重试时卸载会取消回调', async t => {
+    const { layer, state, tick, set, unmount } = await androidFixture(t, { value: 12 }, { layer: { pending: true } })
+    await set({ value: 78 })
+    layer.pending = false
+    await tick(32)
+    assert.equal(layer.writes[0].value, 78)
+    const other = markRaw({ pending: true })
+    state.surface.value = other
+    await flush()
+    assert.equal(layers.has(layer.id), false)
+    unmount()
+    other.pending = false
+    await tick(100)
+    assert.equal(other.id, undefined)
 })

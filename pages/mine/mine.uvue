@@ -38,7 +38,7 @@
 
 <script setup lang="ts">
 	// 「我的」tab 页：个人中心入口聚合（组件 demo 库入口；另承载从组件 demo 页进入的 mio-mask 自检面板）
-	import { readDemoInsets } from '@/pages/component/demo-platform'
+	import { readDemoInsets } from '@/utils/demo-platform'
 	import { setData as setUserSetupData, goUserSetup } from '@/helpers/user-setup'
 	import { useDemoProbeStore } from '@/stores/demo-probe'
 

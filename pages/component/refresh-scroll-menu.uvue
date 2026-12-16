@@ -12,7 +12,6 @@
 </template>
 
 <script setup lang="ts">
-	import DemoHeader from './demo-header.uvue'
 
 	const openDemo = (url: string) => {
 		uni.navigateTo({ url })

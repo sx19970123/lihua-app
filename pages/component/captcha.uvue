@@ -48,7 +48,6 @@
 <script setup lang="ts">
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
 	import Captcha from '@/components/captcha/index.uvue'
-	import DemoHeader from './demo-header.uvue'
 
 	const colorOptions = [
 		{ label: '琥珀金', value: '#b48d4d', color: 'gold' },

@@ -70,7 +70,6 @@ import {computed,getCurrentInstance,nextTick,onMounted,ref} from 'vue'
 import {onResize} from '@dcloudio/uni-app'
 import {enabledTabs,type TabOption,type TabsVariant} from '@/components/mio-tabs/types'
 import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
-import DemoHeader from './demo-header.uvue'
 import {readRectDimension} from '@/utils/mio/components/measure'
 const items:TabOption[] = [
 	{label:'推荐',value:'home'}, {label:'关注',value:'follow'}, {label:'活动',value:'event',disabled:true},

@@ -107,7 +107,6 @@
 	import type { SegmentedOption } from '@/components/mio-segmented/types'
 	import type { WheelPickerNode as RegionOption } from '@/components/mio-wheel-picker-view/types'
 	import type { WheelOption, WheelSize, WheelValue } from '@/components/mio-wheel-picker/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const useNative = ref(false)
 	const dimSingleWheel = ref(false)

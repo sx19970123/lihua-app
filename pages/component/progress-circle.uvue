@@ -8,21 +8,21 @@
 					<view class="circle-column">
 						<view class="circle-sample">
 							<mio-progress-circle mask :variant="variant" :size="diameter" :value="uploaded" :phase="phase" :root-style="avatarClip">
-								<image class="circle-avatar" src="/static/progress/mountain.png" mode="aspectFill" />
+								<image class="circle-avatar" :src="images.avatar" mode="aspectFill" />
 							</mio-progress-circle>
 						</view>
 						<text class="demo-label demo-mt-sm">头像 · 48</text>
 					</view>
 					<view class="circle-column">
 						<mio-progress-circle mask :variant="variant" :size="diameter" :value="uploaded" :phase="phase" :root-style="thumbnail">
-							<image class="circle-image" src="/static/progress/sea.png" mode="aspectFill" />
+							<image class="circle-image" :src="images.thumbnail" mode="aspectFill" />
 						</mio-progress-circle>
 						<text class="demo-label demo-mt-sm">缩略图 · 100</text>
 					</view>
 				</view>
 				<view class="circle-cover demo-mt-md">
 					<mio-progress-circle mask :variant="variant" :size="diameter" :value="uploaded" :phase="phase" :root-style="cover">
-						<image class="circle-image" src="/static/progress/city.png" mode="aspectFill" />
+						<image class="circle-image" :src="images.cover" mode="aspectFill" />
 					</mio-progress-circle>
 					<text class="demo-label demo-mt-sm">封面 · 240 × 135</text>
 				</view>
@@ -98,8 +98,13 @@
 	import { onHide, onShow } from '@dcloudio/uni-app'
 	import { MIO_RADIUS_FULL, MIO_RADIUS_MD } from '@/utils/mio/tokens'
 	import type { MioProgressCircleVariant, MioProgressPhase } from '@/components/mio-progress-circle/types'
-	import DemoHeader from './demo-header.uvue'
 
+	// 运行时从示例分包读取，避免编译器将静态 src 再复制到主包的 assets。
+	const images = {
+		avatar: '/pages/component/static/progress/mountain.png',
+		thumbnail: '/pages/component/static/progress/sea.png',
+		cover: '/pages/component/static/progress/city.png'
+	}
 	const variant = ref<MioProgressCircleVariant>('sector')
 	const variants = [{ label: '圆内扇形', value: 'sector' }, { label: '传统圆环', value: 'ring' }]
 	const diameter = ref<'auto' | '40px' | '50%'>('auto')

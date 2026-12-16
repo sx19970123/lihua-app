@@ -48,12 +48,8 @@ function cutArc(ctx: CanvasRenderingContext2D, radius: number, half: number, sta
 	ctx.closePath()
 }
 
-/** 画布已按设备像素比缩放。每帧从逻辑坐标的左上角开始，退出时保留调用方的变换。 */
-export function drawCircle(ctx: CanvasRenderingContext2D, frame: CircleFrame): void {
-	const { side, diameter, stroke, variant, color, trackColor, appear, exit, phase, strength, length } = frame
-	ctx.clearRect(0, 0, side, side)
-	if (appear <= 0 || exit >= 1 || diameter <= 0 || side <= 0) return
-
+/** Canvas 绘制和 Android 退场使用同一组外径、线宽和镂空曲线。 */
+export function circleShape({ side, diameter, stroke }: Pick<CircleFrame, 'side' | 'diameter' | 'stroke'>, appear: number, exit: number) {
 	// 入场从中心圆点展开。散开只使用画布空余空间，固定尺寸下原地收细淡出。
 	const k = diameter / 32
 	const grow = 1 - (1 - Math.max(0, (appear - .1) / .9)) ** 3
@@ -63,6 +59,20 @@ export function drawCircle(ctx: CanvasRenderingContext2D, frame: CircleFrame): v
 	const radius = 1.25 * k * (1 - grow) + rest * grow + expansion * smooth((exit - .08) / 1.05)
 	const width = (2.65 * k * (1 - grow) + stroke * grow) * (1 - .58 * fade)
 	const opacity = smooth(appear / .16) * (1 - fade)
+	const gap = Math.min(diameter * .1, Math.max(1.3, 2.05 * k))
+	const inner = (diameter / 2 - stroke - gap) * grow
+	const hollow = smooth(exit / .49)
+	const hole = (inner + .55 * k * grow) * hollow
+	return { k, grow, radius, width, opacity, inner, hole, diskOpacity: opacity * (1 - .72 * hollow * hollow) }
+}
+
+/** 画布已按设备像素比缩放。每帧从逻辑坐标的左上角开始，退出时保留调用方的变换。 */
+export function drawCircle(ctx: CanvasRenderingContext2D, frame: CircleFrame): void {
+	const { side, diameter, variant, color, trackColor, appear, exit, phase, strength, length } = frame
+	ctx.clearRect(0, 0, side, side)
+	if (appear <= 0 || exit >= 1 || diameter <= 0 || side <= 0) return
+
+	const { k, grow, radius, width, opacity, inner, hole, diskOpacity } = circleShape(frame, appear, exit)
 	const preparing = phase === 'preparing'
 	const finishing = phase === 'finishing' || phase === 'completed'
 	const amount = preparing ? 0 : Math.min(1, Math.max(0, frame.value / 100))
@@ -86,8 +96,6 @@ export function drawCircle(ctx: CanvasRenderingContext2D, frame: CircleFrame): v
 		}
 
 		// 小尺寸和粗边框下同步收紧内距、旋转半径和端帽，避免旋转弧碰到外框。
-		const gap = Math.min(diameter * .1, Math.max(1.3, 2.05 * k))
-		const inner = (diameter / 2 - stroke - gap) * grow
 		if (inner <= 0) return
 		const orbit = Math.min(7.2 * k * grow, inner * .72)
 		const band = Math.min(Math.max(1.35, 2.25 * k) * grow, orbit * .75) * strength
@@ -97,8 +105,6 @@ export function drawCircle(ctx: CanvasRenderingContext2D, frame: CircleFrame): v
 		}
 
 		// 退场先从中心向外掏空，再由外圈接续扩散。
-		const hollow = smooth(exit / .49)
-		const hole = (inner + .55 * k * grow) * hollow
 		if (amount <= 0 || hole >= inner) return
 		ctx.beginPath()
 		if (amount < 1 && !hole) ctx.moveTo(0, 0)
@@ -108,7 +114,7 @@ export function drawCircle(ctx: CanvasRenderingContext2D, frame: CircleFrame): v
 		if (finishing && amount === 1 && band > 0 && length > 0 && hole < orbit - band / 2) {
 			cutArc(ctx, orbit, band / 2, start, end)
 		}
-		ctx.globalAlpha = opacity * (1 - .72 * hollow * hollow)
+		ctx.globalAlpha = diskOpacity
 		ctx.fillStyle = color
 		ctx.fill()
 	} finally {

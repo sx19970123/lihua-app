@@ -43,282 +43,6 @@
 			}
 		},
 		{
-			"path": "pages/component/menu",
-			"style": {
-				"navigationBarTitleText": "组件"
-			}
-		},
-		{
-			"path": "pages/component/card",
-			"style": {
-				"navigationBarTitleText": "mio-card"
-			}
-		},
-		{
-			"path": "pages/component/icon",
-			"style": {
-				"navigationBarTitleText": "mio-icon"
-			}
-		},
-		{
-			"path": "pages/component/mio-menu",
-			"style": {
-				"navigationBarTitleText": "mio-menu"
-			}
-		},
-		{
-			"path": "pages/component/button",
-			"style": {
-				"navigationBarTitleText": "mio-button"
-			}
-		},
-		{
-			"path": "pages/component/button-menu",
-			"style": {
-				"navigationBarTitleText": "mio-button-menu"
-			}
-		},
-		{
-			"path": "pages/component/context-menu",
-			"style": {
-				"navigationBarTitleText": "mio-context-menu"
-			}
-		},
-		{
-			"path": "pages/component/text",
-			"style": { "navigationBarTitleText": "文本" }
-		},
-		{
-			"path": "pages/component/wheel-picker",
-			"style": { "navigationBarTitleText": "滚轮选择器" }
-		},
-		{
-			"path": "pages/component/swiper",
-			"style": { "navigationBarTitleText": "轮播翻页" }
-		},
-		{
-			"path": "pages/component/calendar",
-			"style": { "navigationBarTitleText": "日历与时间" }
-		},
-		{
-			"path": "pages/component/image-cropper",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTitleText": "图片裁剪",
-				"disableScroll": true
-			}
-		},
-		{
-			"path": "pages/component/input",
-			"style": {
-				"navigationBarTitleText": "mio-input"
-			}
-		},
-		{
-			"path": "pages/component/code-input",
-			"style": {
-				"navigationBarTitleText": "mio-code-input"
-			}
-		},
-		{
-			"path": "pages/component/checkbox",
-			"style": {
-				"navigationBarTitleText": "mio-checkbox"
-			}
-		},
-		{
-			"path": "pages/component/radio",
-			"style": { "navigationBarTitleText": "Radio 单选" }
-		},
-		{
-			"path": "pages/component/switch",
-			"style": { "navigationBarTitleText": "Switch 开关" }
-		},
-		{
-			"path": "pages/component/slider",
-			"style": { "navigationBarTitleText": "Slider 滑块" }
-		},
-		{
-			"path": "pages/component/stepper",
-			"style": { "navigationBarTitleText": "Stepper 步进器" }
-		},
-		{
-			"path": "pages/component/rate",
-			"style": { "navigationBarTitleText": "Rate 评分" }
-		},
-		{
-			"path": "pages/component/reaction",
-			"style": { "navigationBarTitleText": "Reaction 点赞与收藏" }
-		},
-		{
-			"path": "pages/component/empty",
-			"style": { "navigationBarTitleText": "Empty 空状态" }
-		},
-		{
-			"path": "pages/component/progress",
-			"style": { "navigationBarTitleText": "Progress 进度条" }
-		},
-		{
-			"path": "pages/component/progress-circle",
-			"style": { "navigationBarTitleText": "ProgressCircle 环形进度条" }
-		},
-		{
-			"path": "pages/component/tabs",
-			"style": { "navigationBarTitleText": "mio-tabs" }
-		},
-		{
-			"path": "pages/component/segmented",
-			"style": {
-				"navigationBarTitleText": "mio-segmented"
-			}
-		},
-		{
-			"path": "pages/component/list",
-			"style": {
-				"navigationBarTitleText": "mio-list"
-			}
-		},
-		{
-			"path": "pages/component/swipe-action",
-			"style": {
-				"navigationBarTitleText": "mio-swipe-action"
-			}
-		},
-		{
-			"path": "pages/component/badge",
-			"style": {
-				"navigationBarTitleText": "mio-badge"
-			}
-		},
-		{
-			"path": "pages/component/count-to",
-			"style": {
-				"navigationBarTitleText": "mio-count-to"
-			}
-		},
-		{
-			"path": "pages/component/count-down",
-			"style": {
-				"navigationBarTitleText": "mio-count-down"
-			}
-		},
-		{
-			"path": "pages/component/divider",
-			"style": {
-				"navigationBarTitleText": "mio-divider"
-			}
-		},
-		{
-			"path": "pages/component/space",
-			"style": {
-				"navigationBarTitleText": "mio-space"
-			}
-		},
-		{
-			"path": "pages/component/tag",
-			"style": {
-				"navigationBarTitleText": "mio-tag"
-			}
-		},
-		{
-			"path": "pages/component/tree",
-			"style": {
-				"navigationBarTitleText": "mio-tree"
-			}
-		},
-		{
-			"path": "pages/component/steps",
-			"style": {
-				"navigationBarTitleText": "mio-steps"
-			}
-		},
-		{
-			"path": "pages/component/dict-tag",
-			"style": {
-				"navigationBarTitleText": "字典标签"
-			}
-		},
-		{
-			"path": "pages/component/captcha",
-			"style": {
-				"navigationBarTitleText": "captcha"
-			}
-		},
-		{
-			"path": "pages/component/mask",
-			"style": {
-				"navigationBarTitleText": "mio-mask"
-			}
-		},
-		{
-			"path": "pages/component/tooltip",
-			"style": {
-				"navigationBarTitleText": "mio-tooltip"
-			}
-		},
-		{
-			"path": "pages/component/popover",
-			"style": {
-				"navigationBarTitleText": "mio-popover"
-			}
-		},
-		{
-			"path": "pages/component/popover-trigger",
-			"style": {
-				"navigationBarTitleText": "mio-popover-trigger"
-			}
-		},
-		{
-			"path": "pages/component/sheet",
-			"style": {
-				"navigationBarTitleText": "mio-sheet"
-			}
-		},
-		{
-			"path": "pages/component/modal",
-			"style": {
-				"navigationBarTitleText": "mio-modal"
-			}
-		},
-		{
-			"path": "pages/component/resize-transition",
-			"style": {
-				"navigationBarTitleText": "mio-resize-transition"
-			}
-		},
-		{
-			"path": "pages/component/loading",
-			"style": {
-				"navigationBarTitleText": "mio-loading"
-			}
-		},
-		{
-			"path": "pages/component/load-more",
-			"style": {
-				"navigationBarTitleText": "mio-load-more"
-			}
-		},
-		{
-			"path": "pages/component/refresh-scroll-menu",
-			"style": {
-				"navigationBarTitleText": "下拉刷新与加载更多"
-			}
-		},
-		{
-			"path": "pages/component/refresh-scroll-local",
-			"style": {
-				"navigationBarTitleText": "局部下拉刷新",
-				"disableScroll": true
-			}
-		},
-		{
-			"path": "pages/component/refresh-scroll-full",
-			"style": {
-				"navigationBarTitleText": "整页下拉刷新",
-				"disableScroll": true
-			}
-		},
-		{
 			"path": "pages/protocol/UserAgreement",
 			"style": {
 				"navigationBarTitleText": "用户协议"
@@ -329,6 +53,289 @@
 			"style": {
 				"navigationBarTitleText": "隐私政策"
 			}
+		}
+	],
+	"subPackages": [
+		{
+			"root": "pages/component",
+			"pages": [
+				{
+					"path": "menu",
+					"style": {
+						"navigationBarTitleText": "组件"
+					}
+				},
+				{
+					"path": "card",
+					"style": {
+						"navigationBarTitleText": "mio-card"
+					}
+				},
+				{
+					"path": "icon",
+					"style": {
+						"navigationBarTitleText": "mio-icon"
+					}
+				},
+				{
+					"path": "mio-menu",
+					"style": {
+						"navigationBarTitleText": "mio-menu"
+					}
+				},
+				{
+					"path": "button",
+					"style": {
+						"navigationBarTitleText": "mio-button"
+					}
+				},
+				{
+					"path": "button-menu",
+					"style": {
+						"navigationBarTitleText": "mio-button-menu"
+					}
+				},
+				{
+					"path": "context-menu",
+					"style": {
+						"navigationBarTitleText": "mio-context-menu"
+					}
+				},
+				{
+					"path": "text",
+					"style": { "navigationBarTitleText": "文本" }
+				},
+				{
+					"path": "wheel-picker",
+					"style": { "navigationBarTitleText": "滚轮选择器" }
+				},
+				{
+					"path": "swiper",
+					"style": { "navigationBarTitleText": "轮播翻页" }
+				},
+				{
+					"path": "calendar",
+					"style": { "navigationBarTitleText": "日历与时间" }
+				},
+				{
+					"path": "image-cropper",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTitleText": "图片裁剪",
+						"disableScroll": true
+					}
+				},
+				{
+					"path": "input",
+					"style": {
+						"navigationBarTitleText": "mio-input"
+					}
+				},
+				{
+					"path": "code-input",
+					"style": {
+						"navigationBarTitleText": "mio-code-input"
+					}
+				},
+				{
+					"path": "checkbox",
+					"style": {
+						"navigationBarTitleText": "mio-checkbox"
+					}
+				},
+				{
+					"path": "radio",
+					"style": { "navigationBarTitleText": "Radio 单选" }
+				},
+				{
+					"path": "switch",
+					"style": { "navigationBarTitleText": "Switch 开关" }
+				},
+				{
+					"path": "slider",
+					"style": { "navigationBarTitleText": "Slider 滑块" }
+				},
+				{
+					"path": "stepper",
+					"style": { "navigationBarTitleText": "Stepper 步进器" }
+				},
+				{
+					"path": "rate",
+					"style": { "navigationBarTitleText": "Rate 评分" }
+				},
+				{
+					"path": "reaction",
+					"style": { "navigationBarTitleText": "Reaction 点赞与收藏" }
+				},
+				{
+					"path": "empty",
+					"style": { "navigationBarTitleText": "Empty 空状态" }
+				},
+				{
+					"path": "progress",
+					"style": { "navigationBarTitleText": "Progress 进度条" }
+				},
+				{
+					"path": "progress-circle",
+					"style": { "navigationBarTitleText": "ProgressCircle 环形进度条" }
+				},
+				{
+					"path": "tabs",
+					"style": { "navigationBarTitleText": "mio-tabs" }
+				},
+				{
+					"path": "segmented",
+					"style": {
+						"navigationBarTitleText": "mio-segmented"
+					}
+				},
+				{
+					"path": "list",
+					"style": {
+						"navigationBarTitleText": "mio-list"
+					}
+				},
+				{
+					"path": "swipe-action",
+					"style": {
+						"navigationBarTitleText": "mio-swipe-action"
+					}
+				},
+				{
+					"path": "badge",
+					"style": {
+						"navigationBarTitleText": "mio-badge"
+					}
+				},
+				{
+					"path": "count-to",
+					"style": {
+						"navigationBarTitleText": "mio-count-to"
+					}
+				},
+				{
+					"path": "count-down",
+					"style": {
+						"navigationBarTitleText": "mio-count-down"
+					}
+				},
+				{
+					"path": "divider",
+					"style": {
+						"navigationBarTitleText": "mio-divider"
+					}
+				},
+				{
+					"path": "space",
+					"style": {
+						"navigationBarTitleText": "mio-space"
+					}
+				},
+				{
+					"path": "tag",
+					"style": {
+						"navigationBarTitleText": "mio-tag"
+					}
+				},
+				{
+					"path": "tree",
+					"style": {
+						"navigationBarTitleText": "mio-tree"
+					}
+				},
+				{
+					"path": "steps",
+					"style": {
+						"navigationBarTitleText": "mio-steps"
+					}
+				},
+				{
+					"path": "dict-tag",
+					"style": {
+						"navigationBarTitleText": "字典标签"
+					}
+				},
+				{
+					"path": "captcha",
+					"style": {
+						"navigationBarTitleText": "captcha"
+					}
+				},
+				{
+					"path": "mask",
+					"style": {
+						"navigationBarTitleText": "mio-mask"
+					}
+				},
+				{
+					"path": "tooltip",
+					"style": {
+						"navigationBarTitleText": "mio-tooltip"
+					}
+				},
+				{
+					"path": "popover",
+					"style": {
+						"navigationBarTitleText": "mio-popover"
+					}
+				},
+				{
+					"path": "popover-trigger",
+					"style": {
+						"navigationBarTitleText": "mio-popover-trigger"
+					}
+				},
+				{
+					"path": "sheet",
+					"style": {
+						"navigationBarTitleText": "mio-sheet"
+					}
+				},
+				{
+					"path": "modal",
+					"style": {
+						"navigationBarTitleText": "mio-modal"
+					}
+				},
+				{
+					"path": "resize-transition",
+					"style": {
+						"navigationBarTitleText": "mio-resize-transition"
+					}
+				},
+				{
+					"path": "loading",
+					"style": {
+						"navigationBarTitleText": "mio-loading"
+					}
+				},
+				{
+					"path": "load-more",
+					"style": {
+						"navigationBarTitleText": "mio-load-more"
+					}
+				},
+				{
+					"path": "refresh-scroll-menu",
+					"style": {
+						"navigationBarTitleText": "下拉刷新与加载更多"
+					}
+				},
+				{
+					"path": "refresh-scroll-local",
+					"style": {
+						"navigationBarTitleText": "局部下拉刷新",
+						"disableScroll": true
+					}
+				},
+				{
+					"path": "refresh-scroll-full",
+					"style": {
+						"navigationBarTitleText": "整页下拉刷新",
+						"disableScroll": true
+					}
+				}
+			]
 		}
 	],
 	// 底部液态玻璃 tabbar：iOS 26+ 系统 Liquid Glass（15-25 毛玻璃降级，材质随系统版本），

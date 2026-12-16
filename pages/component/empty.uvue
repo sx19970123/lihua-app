@@ -56,7 +56,6 @@
 <script setup lang="ts">
 	import { computed, ref } from 'vue'
 	import { MIO_ICON_XL } from '@/utils/mio/tokens'
-	import DemoHeader from './demo-header.uvue'
 
 	const scenes = [
 		{ label: '暂无数据', value: 'empty' },
@@ -64,9 +63,9 @@
 		{ label: '加载失败', value: 'error' }
 	]
 	const samples = {
-		empty: { icon: 'inbox', image: '/static/empty/empty.png', text: '暂无数据', detail: '还没有保存任何行程。收藏感兴趣的地点后，就可以在这里查看。' },
-		search: { icon: 'search', image: '/static/empty/search.png', text: '没有找到匹配的行程', detail: '没有找到符合条件的行程，试试缩短关键词，或放宽出发日期的范围。' },
-		error: { icon: 'warning', image: '/static/empty/error.png', text: '行程加载失败', detail: '暂时无法加载行程，请检查网络连接后重试。你选择的出发日期会保留。' }
+		empty: { icon: 'inbox', image: '/pages/component/static/empty/empty.png', text: '暂无数据', detail: '还没有保存任何行程。收藏感兴趣的地点后，就可以在这里查看。' },
+		search: { icon: 'search', image: '/pages/component/static/empty/search.png', text: '没有找到匹配的行程', detail: '没有找到符合条件的行程，试试缩短关键词，或放宽出发日期的范围。' },
+		error: { icon: 'warning', image: '/pages/component/static/empty/error.png', text: '行程加载失败', detail: '暂时无法加载行程，请检查网络连接后重试。你选择的出发日期会保留。' }
 	} as const
 	const scene = ref<keyof typeof samples>('empty')
 	const sample = computed(() => samples[scene.value])

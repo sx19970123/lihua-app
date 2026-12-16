@@ -50,6 +50,22 @@ export function useCircleMotion(phase: Readonly<Ref<MioProgressPhase>>, attached
 		const initial = strength.value
 		const start = resuming || leaving ? clock.value : 0
 		exit.value = 0
+		// #ifdef APP-ANDROID
+		// 老设备首帧偶尔延迟数百毫秒，避免一次跳过整个镂空阶段。
+		if (leaving) {
+			let last = 0
+			let elapsed = 0
+			strength.value = 0
+			player.play(ms => {
+				elapsed += Math.max(0, Math.min(ms - last, 48))
+				last = ms
+				appear.value = clamp(enteringFrom + elapsed / ENTER_MS)
+				exit.value = clamp(elapsed / EXIT_MS)
+				return exit.value === 1
+			})
+			return
+		}
+		// #endif
 		player.play(ms => {
 			appear.value = clamp(enteringFrom + ms / ENTER_MS)
 			if (leaving) exit.value = clamp(ms / EXIT_MS)

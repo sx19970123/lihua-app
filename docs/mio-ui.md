@@ -80,7 +80,7 @@
 <mio-empty size="small" icon="" text="暂无记录" />
 ```
 
-- `icon` 接受 [Mio 图标名](../components/mio-icon/glyphs.ts) 或 `family:name`。传入 `image` 时按原比例显示图片，加载失败后回退到 `icon`。传入 `#image` 插槽可替换整个图形区。示例中的[三张插画](../static/empty/)由页面提供，[SVG 源稿](./empty-design/)可单独修改，两个组件包均不包含这些图片。
+- `icon` 接受 [Mio 图标名](../components/mio-icon/glyphs.ts) 或 `family:name`。传入 `image` 时按原比例显示图片，加载失败后回退到 `icon`。传入 `#image` 插槽可替换整个图形区。示例中的[三张插画](../pages/component/static/empty/)由页面提供，[SVG 源稿](./empty-design/)可单独修改，两个组件包均不包含这些图片。
 - `text` 支持换行。将 `icon` 或 `text` 设为空字符串，可分别隐藏图标或提示文字。默认插槽位于提示下方，按钮和点击行为由页面提供。
 - 选择面板或短列表可用 `size="small"`。组件默认按内容撑高，父容器负责在页面或结果区中定位。`root-class` 和 `root-style` 作用于整个外壳，详见[公开类型](../components/mio-empty/types.ts)。
 
@@ -137,7 +137,8 @@
 | `completed` | 独立时保留满环 | 独立时保留满圆 |
 | `failed` | 保留进度，显示失败色和图标 | 保留扇形比例，外环和扇形显示失败色 |
 
-- `value` 和 `phase` 与横条共用相同的取值和插值规则。支持 Sard 的 `percent` 写法，同时传入时以 `value` 为准。进度达到 100 仍等待调用方确认完成。包裹内容时，切到 `completed` 后用 460ms 散开并撤去遮罩，保留原图。初始已完成或离屏时完成的任务不会在返回后重播退场。
+- 标准版在 Android 自动使用 [mio-native-progress-circle](../uni_modules/mio-native-progress-circle/)，无需传额外属性。圆环和扇形从入场、加载、进度变化到退场都由同一个原生绘制层处理，遮罩和中心内容的透明度随同一帧更新。升级时请一并更新标准版的原生插件。Lite、其他平台和 Android 插件挂载失败时沿用普通实现。
+- `value` 和 `phase` 与横条共用相同的取值和插值规则。支持 Sard 的 `percent` 写法，同时传入时以 `value` 为准。进度达到 100 仍等待调用方确认完成。包裹内容时，切到 `completed` 后用 460ms 散开并撤去遮罩，保留原图。Android 遇到掉帧时会适当延长退场，避免跳过镂空和扩散。初始已完成或离屏时完成的任务不会在返回后重播退场。
 - `size` 是外径。数字和 `40px` 指定像素，`50%` 取被包裹元素短边的一半。独立时默认 48px，最大 1024px。包裹内容时默认 `auto`，圆环取短边的 50% 并限制在 24–64px，扇形取 40% 并限制在 24–48px。外径和散开范围始终受短边约束。
 - `root-class` 和 `root-style` 作用于外壳。可由插槽内容撑起外壳，或直接指定外壳宽高。需要圆角裁切时把圆角设在外壳上。微信小程序动态改尺寸时可同步更新外壳样式以触发重新量测。
 - 线宽随外径缩放，`stroke-width` 指定像素，优先于 `thickness` 指定的百分比。圆环线宽上限为外径的 40%，扇形外框为 16%。`color` 和 `track-color` 支持语义色、预设色与 HEX 单色。扇形的轨道色控制外框。遮罩上默认用白色。

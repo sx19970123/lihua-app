@@ -64,7 +64,6 @@
 </template>
 
 <script setup lang="ts">
-	import DemoHeader from './demo-header.uvue'
 
 	const playType = ref<string>('solid')
 	const playPosition = ref<string>('center')

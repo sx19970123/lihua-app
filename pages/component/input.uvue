@@ -136,7 +136,6 @@
 <script setup lang="ts">
 	import { resolveGlassOptions, supportsGlass } from '@/utils/mio/components/glass'
 	import type { GlassOptions } from '@/utils/mio/components/glass'
-	import DemoHeader from './demo-header.uvue'
 
 	const GLASS_SCROLL_THRESHOLD = 20
 

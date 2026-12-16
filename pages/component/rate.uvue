@@ -121,7 +121,6 @@
 <script setup lang="ts">
 	import { computed, ref } from 'vue'
 	import type { RateSize } from '@/components/mio-rate/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const score = ref(0)
 	const preview = ref<number | null>(null)

@@ -55,7 +55,6 @@
 
 <script setup lang="ts">
 	import type { TreeItem } from '@/components/mio-tree/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const outlinePanel = ref(false)
 	const squarePanel = ref(false)

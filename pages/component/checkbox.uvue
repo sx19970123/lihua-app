@@ -184,7 +184,6 @@
 
 <script setup lang="ts">
 	import type { CheckboxSize } from '@/components/mio-checkbox/types'
-	import DemoHeader from './demo-header.uvue'
 
 	const playChecked = ref<boolean>(true)
 	const playSize = ref<string>('default')
