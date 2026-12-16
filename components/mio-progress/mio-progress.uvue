@@ -4,10 +4,13 @@
 			:style="railStyle" @touchstart="touchStart" @touchmove="touchMove"
 			@touchend="touchEnd" @touchcancel="touchEnd" @mousedown="mouseDown">
 			<view class="mio-progress-track" :style="trackStyle">
+				<!-- #ifdef APP-IOS -->
+				<view v-for="tail in trackTails" :key="tail.side" class="mio-progress-tail" :style="tail.style" />
+				<!-- #endif -->
 				<view v-for="layer in layers" :key="layer.key" class="mio-progress-layer"
 					:class="layer.motion" :style="layer.style">
 					<!-- iOS 复用节点时 backgroundImage 置为 none 仍会残留渐变，切回单色时移除绘制层。 -->
-					<view v-if="layer.filled && colors.gradient" class="mio-progress-gradient" :style="colors.gradient" />
+					<view v-if="layer.filled && gradientStyle" class="mio-progress-gradient" :style="gradientStyle" />
 					<view v-if="layer.filled && shine" class="mio-progress-sheen" :class="shine" :style="shineStyle" />
 					<!-- 填充层内的文字保持整条轨道的坐标，分界从字形中间经过时只改变前景色。 -->
 					<view class="mio-progress-plane" :class="layer.counter" :style="layer.plane">
@@ -29,6 +32,7 @@
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
 	import { TRACK_METRICS, trackBreadth } from '@/shared/mio/track/geometry'
+	import { GRADIENT_BLEED, gradientTails, scaledGradient, trackCorners } from '@/shared/mio/track/gradient'
 	import { createSliderPlayback } from '@/utils/mio/slider-motion'
 	import { useProgressInteraction } from './core/interaction'
 	import { progressColors, useProgressValue } from './core/presentation'
@@ -67,9 +71,33 @@
 	const start = computed(() => Math.min(pull.value, pull.value * .25))
 	const end = computed(() => Math.max(pull.value, pull.value * .25))
 	const width = computed(() => length.value + end.value - start.value)
+	const cycle = ref(0)
+	const preparing = computed(() => effect.value === 'prepare')
+	const span = computed(() => preparing.value ? .4 : fill.value / 100)
+	const offset = computed(() => preparing.value ? cycle.value * (1 + span.value) - span.value : 0)
+	// 静止宽度决定原图尺寸，拉伸后的宽度只参与缩放和底轨分段。
+	const bleed = computed(() => {
+		// #ifdef APP-IOS
+		if (colors.value.gradient && length.value > 0 && span.value > 0) return GRADIENT_BLEED
+		// #endif
+		return 0
+	})
+	const gradientStyle = computed(() => {
+		const gradient = colors.value.gradient
+		// #ifdef APP-IOS
+		if (gradient && bleed.value) return scaledGradient(gradient.backgroundImage, Math.ceil(length.value) + MIO_HIT_SIZE,
+			span.value * width.value, breadth.value, false)
+		// #endif
+		return gradient
+	})
+	// #ifdef APP-IOS
+	const trackTails = computed(() => bleed.value
+		? gradientTails(offset.value, offset.value + span.value, width.value, breadth.value, false, colors.value.track)
+		: [])
+	// #endif
 	const trackStyle = computed(() => ({
 		top: (height.value - breadth.value) / 2 + 'px', height: breadth.value + 'px',
-		left: start.value + 'px', right: -end.value + 'px', backgroundColor: colors.value.track
+		left: start.value + 'px', right: -end.value + 'px', backgroundColor: bleed.value ? 'transparent' : colors.value.track
 	}))
 	const opacity = computed(() => props.showValue && visible.value ? Math.max(0, (open.value - .45) / .55) : 0)
 	const readouts = useProgressReadout({
@@ -78,7 +106,6 @@
 		trackInk: computed(() => colors.value.trackInk), fillInk: computed(() => colors.value.fillInk)
 	})
 
-	const cycle = ref(0)
 	// #ifdef APP
 	const loop = createSliderPlayback()
 	watch(effect, active => {
@@ -107,16 +134,22 @@
 		// #endif
 	})
 	const layers = computed(() => {
-		const base = { key: 'track', filled: false, motion: '', counter: '', style: { width: '100%' }, plane: { width: '100%' } }
-		const preparing = effect.value === 'prepare'
-		if (!preparing && fill.value <= 0) return [base]
-		const style = { backgroundColor: colors.value.fill, width: preparing ? '40%' : fill.value + '%' }
-		const plane = { width: width.value > 0 ? width.value + 'px' : '100%' }
+		const full = width.value > 0 ? width.value + 'px' : '100%'
+		const base = { key: 'track', filled: false, motion: '', counter: '', style: { width: '100%' }, plane: { width: full } }
+		if (span.value <= 0) return [base]
+		const cross = -bleed.value + 'px'
+		const fixed = !!colors.value.gradient && !preparing.value
+		const style = {
+			backgroundColor: colors.value.fill, width: preparing.value ? '40%' : fill.value + '%',
+			top: cross, bottom: cross, ...trackCorners(fixed, fixed && span.value === 1, breadth.value, false)
+		}
+		// 只扩展填充裁切框，文字仍与底轨共用同一原点。
+		const plane = { width: full, top: bleed.value + 'px' }
 		const selected = { key: 'fill', filled: true, motion: '', counter: '', style, plane }
-		if (!preparing) return [base, selected]
+		if (!preparing.value) return [base, selected]
 		// 准备色块从左侧完整进入，反向移动其内部读数以抵消色块位移。
 		// #ifdef APP
-		const dx = (cycle.value * 1.4 - .4) * width.value
+		const dx = offset.value * width.value
 		return [base, { ...selected, style: { ...style, transform: 'translateX(' + dx + 'px)' },
 			plane: { ...plane, transform: 'translateX(' + -dx + 'px)' } }]
 		// #endif
@@ -131,13 +164,22 @@
 	@import '@/styles/mio/overflow-visible.scss';
 
 	.mio-progress, .mio-progress-rail { position: relative; }
-	.mio-progress-track, .mio-progress-layer {
+	.mio-progress-track {
 		position: absolute;
 		overflow: hidden;
 		border-radius: var(--mio-radius-full);
 		pointer-events: none;
 	}
-	.mio-progress-layer, .mio-progress-plane, .mio-progress-gradient, .mio-progress-sheen {
+	.mio-progress-tail { position: absolute; pointer-events: none; }
+	.mio-progress-layer {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.mio-progress-plane, .mio-progress-gradient, .mio-progress-sheen {
 		position: absolute;
 		top: 0;
 		left: 0;
@@ -153,6 +195,9 @@
 	}
 	.mio-progress-ellipsis { overflow: hidden; text-overflow: ellipsis; }
 	.mio-progress-gradient, .mio-progress-pulse { width: 100%; }
+	/* #ifdef APP-IOS */
+	.mio-progress-gradient { transform-origin: left top; }
+	/* #endif */
 	.mio-progress-finish { width: 42%; }
 	/* #ifdef WEB */
 	.mio-progress-active { user-select: none; cursor: pointer; touch-action: pan-y; }

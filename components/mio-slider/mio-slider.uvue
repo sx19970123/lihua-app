@@ -102,8 +102,9 @@
 	// #ifdef MP-WEIXIN
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
 	// #endif
+	import { GRADIENT_BLEED, gradientClip, gradientTails, scaledGradient } from '@/shared/mio/track/gradient'
 	import { useSliderInteraction } from './core/interaction'
-	import { createValueLayout, FILL_FADE_SPAN, fillOpacity, GRADIENT_BLEED, gradientClip, gradientTails, sliderShape, valueGlyphs,
+	import { createValueLayout, FILL_FADE_SPAN, fillOpacity, sliderShape, valueGlyphs,
 		SLIDER_METRICS, valueBounds, valueSpace, type ValueSide } from './core/layout'
 	import { useValueFade, useValueTransfer } from './core/motion'
 	import type { SliderEmit, SliderMarkSlot, SliderProps, SliderThumb } from './types'
@@ -222,19 +223,7 @@
 			// #endif
 		}
 		const { start, end, breadth } = shape.value
-		// 短轴的裁剪框越过轨道上下沿，渐变再比裁剪框多铺半个像素。外轮廓只由轨道裁一次。
-		const clipBreadth = breadth + 2 * GRADIENT_BLEED
-		const along = (selection.value.span * length.value + start + end + 2 * GRADIENT_BLEED) / base
-		const across = (clipBreadth + 2 * GRADIENT_BLEED) / MIO_HIT_SIZE
-		const x = vertical.value ? across : along
-		const y = vertical.value ? along : across
-		return {
-			// #ifdef APP-IOS
-			top: gradientOffset, left: gradientOffset,
-			// #endif
-			backgroundImage, width: (vertical.value ? MIO_HIT_SIZE : base) + 'px',
-			height: (vertical.value ? base : MIO_HIT_SIZE) + 'px', transform: 'scale(' + x + ', ' + y + ')'
-		}
+		return scaledGradient(backgroundImage, base, selection.value.span * length.value + start + end, breadth, vertical.value)
 	})
 	// iOS 渐变在量测完成后按实际位置分段。接近零点渐隐时仍需完整底色参与混合。
 	const splitTrack = computed(() => colors.value.image !== 'none' &&

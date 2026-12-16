@@ -273,3 +273,53 @@ test('Web 进度条忽略触摸合成的鼠标事件，窗口松手、失焦和�
         assert.equal(state.finger.value, null)
     }
 })
+
+test('iOS 渐变进度条拉伸和回弹时固定原图，浅底只铺到内圆头后面，文字不随颜色缩放', async t => {
+    const color = 'linear-gradient(to right, blue, purple)'
+    const { state, box, start, move, end, tick } = await fixture(t, {
+        color, value: 76, trackColor: '#D9D4F8', thick: true, valueFormatter: () => '剩余 24 GB'
+    })
+    box.width = 300.375
+    start(100)
+    await flush()
+    const initial = state.gradientStyle.value
+    const check = () => {
+        const paint = state.gradientStyle.value
+        assert.equal(paint.width, initial.width)
+        assert.equal(paint.height, initial.height)
+        const [, x, y] = paint.transform.match(/^scale\(([^,]+),\s*([^)]+)\)$/)
+        const track = state.trackStyle.value
+        const width = box.width - parseFloat(track.left) - parseFloat(track.right)
+        const height = parseFloat(track.height)
+        const [base, fill] = state.layers.value
+        assert.equal(fill.style.width, '76%')
+        assert.equal(fill.style.borderTopLeftRadius, '0px')
+        assert.equal(fill.style.borderBottomRightRadius, height / 2 + 'px')
+        assert.equal(fill.style.top, '-0.5px')
+        assert.equal(fill.style.bottom, '-0.5px')
+        assert.equal(paint.left, '-0.5px')
+        assert.equal(paint.top, '-0.5px')
+        assert.ok(Math.abs(parseFloat(paint.width) * Number(x) - width * .76 - 1) < 1e-6)
+        assert.ok(Math.abs(parseFloat(paint.height) * Number(y) - height - 2) < 1e-6)
+        assert.equal(track.backgroundColor, 'transparent')
+        assert.equal(state.trackTails.value.length, 1)
+        const [tail] = state.trackTails.value
+        assert.equal(tail.style.right, '0px')
+        assert.equal(tail.style.backgroundColor, state.colors.value.track)
+        assert.ok(Math.abs(parseFloat(tail.style.width) - (width * .24 + height / 2 + .5)) < 1e-6)
+        assert.equal(base.plane.width, fill.plane.width)
+        assert.equal(parseFloat(fill.plane.top) + parseFloat(fill.style.top), 0)
+    }
+    check()
+    for (const dx of [7, 13, 16, 23, 32, 42, 58, 77, -105, -186]) {
+        move(100 + dx)
+        tick(16)
+        check()
+    }
+    end(-86)
+    for (let frame = 0; frame < 13; frame++) {
+        tick(16)
+        check()
+    }
+    assert.deepEqual(state.gradientStyle.value, initial)
+})

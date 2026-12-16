@@ -198,3 +198,33 @@ test('进度条小程序和 Web 用相反的关键帧保持准备读数原位，
         unmount()
     }
 })
+
+test('iOS 渐变进度条在准备、微小进度、满格和失败之间切换时按实际边界裁圆', async t => {
+    const { state, set, tick } = await fixture(t, {
+        phase: 'preparing', thick: true, color: 'linear-gradient(to right, blue, purple)'
+    })
+    assert.equal(state.trackStyle.value.backgroundColor, state.colors.value.track)
+    state.length.value = 320
+    tick(500)
+    const moving = state.layers.value[1]
+    assert.equal(moving.style.borderTopLeftRadius, '14px')
+    assert.equal(moving.style.borderTopRightRadius, '14px')
+    assert.deepEqual(state.trackTails.value.map(tail => tail.side), ['start', 'end'])
+    await set({ phase: 'running', value: .5 })
+    assert.equal(state.layers.value[1].style.width, '0.5%')
+    assert.equal(state.text.value, '<1%')
+    assert.deepEqual(state.trackTails.value.map(tail => tail.side), ['end'])
+    await set({ phase: 'finishing' })
+    const full = state.layers.value[1]
+    assert.equal(full.style.borderTopLeftRadius, '0px')
+    assert.equal(full.style.borderTopRightRadius, '0px')
+    assert.equal(state.trackStyle.value.backgroundColor, 'transparent')
+    assert.deepEqual(state.trackTails.value, [])
+    await set({ phase: 'failed', value: 47 })
+    assert.equal(state.gradientStyle.value, null)
+    assert.equal(state.trackStyle.value.backgroundColor, state.colors.value.track)
+    assert.equal(state.layers.value[1].style.top, '0px')
+    await set({ phase: 'running', value: 0 })
+    assert.equal(state.layers.value.length, 1)
+    assert.equal(state.trackStyle.value.backgroundColor, state.colors.value.track)
+})
