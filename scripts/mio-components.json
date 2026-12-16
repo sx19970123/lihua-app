@@ -20,6 +20,7 @@
   "mio-loading",
   "mio-mask",
   "mio-modal",
+  "mio-progress",
   "mio-radio",
   "mio-radio-group",
   "mio-rate",

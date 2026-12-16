@@ -1,0 +1,177 @@
+<template>
+	<view class="mio-progress mio-overflow-visible" :class="props.rootClass" :style="rootStyle">
+		<view ref="rail" class="mio-progress-rail mio-overflow-visible" :class="{ 'mio-progress-active': props.pressable }"
+			:style="railStyle" @touchstart="touchStart" @touchmove="touchMove"
+			@touchend="touchEnd" @touchcancel="touchEnd" @mousedown="mouseDown">
+			<view class="mio-progress-track" :style="trackStyle">
+				<view v-for="layer in layers" :key="layer.key" class="mio-progress-layer"
+					:class="layer.motion" :style="layer.style">
+					<!-- iOS 复用节点时 backgroundImage 置为 none 仍会残留渐变，切回单色时移除绘制层。 -->
+					<view v-if="layer.filled && colors.gradient" class="mio-progress-gradient" :style="colors.gradient" />
+					<view v-if="layer.filled && shine" class="mio-progress-sheen" :class="shine" :style="shineStyle" />
+					<!-- 填充层内的文字保持整条轨道的坐标，分界从字形中间经过时只改变前景色。 -->
+					<view class="mio-progress-plane" :class="layer.counter" :style="layer.plane">
+						<view v-for="item in readouts" :key="item.side" class="mio-progress-value mio-overflow-visible" :style="item.style">
+							<text v-for="(glyph, i) in (layer.filled ? item.fillGlyphs : item.glyphs)" :key="i"
+								class="mio-progress-glyph mio-w-bold" :class="[item.small ? 'mio-t-2xs' : 'mio-t-sm',
+									item.ellipsis ? 'mio-progress-ellipsis' : 'mio-overflow-visible']" :style="glyph.style">{{ glyph.char }}</text>
+						</view>
+					</view>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第三级，App 用实测像素移动扫光，Web 和微信用百分比关键帧。
+	import { computed, onBeforeUnmount, ref, watch } from 'vue'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
+	import { TRACK_METRICS, trackBreadth } from '@/shared/mio/track/geometry'
+	import { createSliderPlayback } from '@/utils/mio/slider-motion'
+	import { useProgressInteraction } from './core/interaction'
+	import { progressColors, useProgressValue } from './core/presentation'
+	import { useProgressReadout } from './core/readout'
+	import type { MioProgressProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioProgressProps>(), {
+		value: 0, phase: 'running', size: 'default', color: 'primary',
+		pressable: true, showValue: true, thick: false, pulse: false
+	})
+	const theme = useMioTheme()
+	const colors = computed(() => progressColors(props, theme.isDark))
+	const visible = ref(true)
+	const { fill, text, effect } = useProgressValue(props, visible)
+	const { rail, length, rootStyle, press, finger, pull, tension, touchStart, touchMove, touchEnd,
+		mouseDown, cancel, resume } = useProgressInteraction(props)
+	onPageHide(() => {
+		visible.value = false
+		cancel()
+	})
+	onPageShow(() => {
+		visible.value = true
+		resume()
+	})
+
+	const metrics = computed(() => TRACK_METRICS[props.size] ?? TRACK_METRICS.default)
+	const resting = computed(() => props.trackSize != null && Number.isFinite(props.trackSize) && props.trackSize > 0
+		? Math.min(props.trackSize, MIO_HIT_SIZE) : metrics.value.track)
+	const open = computed(() => props.thick ? 1 : press.value)
+	const breadth = computed(() => trackBreadth(resting.value, Math.max(resting.value, metrics.value.expanded),
+		open.value, 1 - .1 * tension.value))
+	// 固定触区不跟随形变，关闭按压时只占轨道自身高度。
+	const height = computed(() => props.pressable ? MIO_HIT_SIZE : breadth.value)
+	const railStyle = computed(() => ({ height: height.value + 'px' }))
+	const start = computed(() => Math.min(pull.value, pull.value * .25))
+	const end = computed(() => Math.max(pull.value, pull.value * .25))
+	const width = computed(() => length.value + end.value - start.value)
+	const trackStyle = computed(() => ({
+		top: (height.value - breadth.value) / 2 + 'px', height: breadth.value + 'px',
+		left: start.value + 'px', right: -end.value + 'px', backgroundColor: colors.value.track
+	}))
+	const opacity = computed(() => props.showValue && visible.value ? Math.max(0, (open.value - .45) / .55) : 0)
+	const readouts = useProgressReadout({
+		text, length: width, breadth, opacity,
+		finger: computed(() => finger.value == null ? null : finger.value - start.value),
+		trackInk: computed(() => colors.value.trackInk), fillInk: computed(() => colors.value.fillInk)
+	})
+
+	const cycle = ref(0)
+	// #ifdef APP
+	const loop = createSliderPlayback()
+	watch(effect, active => {
+		loop.cancel()
+		cycle.value = 0
+		if (active) loop.play(ms => {
+			cycle.value = (ms % 1000) / 1000
+			return false
+		})
+	}, { immediate: true })
+	onBeforeUnmount(loop.cancel)
+	// #endif
+
+	const shine = computed(() => effect.value === 'pulse' ? 'mio-progress-pulse'
+		: effect.value === 'finish' ? 'mio-progress-finish' : '')
+	const shineStyle = computed(() => {
+		const style = { backgroundImage: colors.value.sheen, opacity: 1 - .76 * opacity.value }
+		// #ifdef APP
+		const t = cycle.value
+		const offset = effect.value === 'finish' ? t * 1.42 - .42
+			: (1 - 2 * (1 - Math.min(1, t / .84)) ** 2) * fill.value / 100
+		return { ...style, transform: 'translateX(' + offset * width.value + 'px)' }
+		// #endif
+		// #ifndef APP
+		return style
+		// #endif
+	})
+	const layers = computed(() => {
+		const base = { key: 'track', filled: false, motion: '', counter: '', style: { width: '100%' }, plane: { width: '100%' } }
+		const preparing = effect.value === 'prepare'
+		if (!preparing && fill.value <= 0) return [base]
+		const style = { backgroundColor: colors.value.fill, width: preparing ? '40%' : fill.value + '%' }
+		const plane = { width: width.value > 0 ? width.value + 'px' : '100%' }
+		const selected = { key: 'fill', filled: true, motion: '', counter: '', style, plane }
+		if (!preparing) return [base, selected]
+		// 准备色块从左侧完整进入，反向移动其内部读数以抵消色块位移。
+		// #ifdef APP
+		const dx = (cycle.value * 1.4 - .4) * width.value
+		return [base, { ...selected, style: { ...style, transform: 'translateX(' + dx + 'px)' },
+			plane: { ...plane, transform: 'translateX(' + -dx + 'px)' } }]
+		// #endif
+		// #ifndef APP
+		return [base, { ...selected, motion: 'mio-progress-prepare', counter: 'mio-progress-counter', plane: { width: '250%' } }]
+		// #endif
+	})
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
+
+	.mio-progress, .mio-progress-rail { position: relative; }
+	.mio-progress-track, .mio-progress-layer {
+		position: absolute;
+		overflow: hidden;
+		border-radius: var(--mio-radius-full);
+		pointer-events: none;
+	}
+	.mio-progress-layer, .mio-progress-plane, .mio-progress-gradient, .mio-progress-sheen {
+		position: absolute;
+		top: 0;
+		left: 0;
+		height: 100%;
+	}
+	.mio-progress-value { position: absolute; }
+	.mio-progress-glyph {
+		position: absolute;
+		top: 0;
+		height: 100%;
+		text-align: center;
+		white-space: nowrap;
+	}
+	.mio-progress-ellipsis { overflow: hidden; text-overflow: ellipsis; }
+	.mio-progress-gradient, .mio-progress-pulse { width: 100%; }
+	.mio-progress-finish { width: 42%; }
+	/* #ifdef WEB */
+	.mio-progress-active { user-select: none; cursor: pointer; touch-action: pan-y; }
+	/* #endif */
+	/* #ifndef APP */
+	@keyframes mio-progress-forward {
+		from { transform: translateX(-100%); }
+		to { transform: translateX(250%); }
+	}
+	@keyframes mio-progress-reverse {
+		from { transform: translateX(40%); }
+		to { transform: translateX(-100%); }
+	}
+	@keyframes mio-progress-wave {
+		from { transform: translateX(-100%); }
+		to { transform: translateX(100%); }
+	}
+	.mio-progress-prepare, .mio-progress-finish { animation: mio-progress-forward 1s linear infinite; }
+	.mio-progress-counter { animation: mio-progress-reverse 1s linear infinite; }
+	.mio-progress-pulse { animation: mio-progress-wave 1s ease-out infinite; }
+	/* #endif */
+</style>

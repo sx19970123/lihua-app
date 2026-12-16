@@ -1,58 +1,18 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { damp, rubberSlope } from '@/utils/mio/damping'
 import { createEdgeRelease, createSliderPlayback } from '@/utils/mio/slider-motion'
-import type { valueSpace, ValueSide } from './layout'
+import { animateProgress, PRESS_MS, RESTORE_MS } from '@/shared/mio/track/motion'
+import type { ValueSide } from './layout'
 import type { createScale } from './scale'
+
+export { useValueTransfer } from '@/shared/mio/track/readout-motion'
 
 // 位移和速度分别使用 px、px/ms，只有公共弹簧使用 px/s。
 const RESISTANCE = 0.4
 const DECELERATION = 0.006
 const MIN_SPEED = 0.12
-const PRESS_MS = 150
-const RESTORE_MS = 185
 const VALUE_OUT_MS = 60
 const VALUE_IN_MS = 100
-const VALUE_SNAP_MS = 80
-
-/** 按压和文字渐变都从当前进度继续，半途反向时按剩余距离缩短时长。 */
-function animateProgress(player: ReturnType<typeof createSliderPlayback>, progress: Ref<number>,
-	target: number, duration: number, done?: () => void) {
-	const from = progress.value
-	const time = Math.abs(target - from) * duration
-	player.play(ms => {
-		const t = time > 0 ? Math.min(1, ms / time) : 1
-		progress.value = from + (target - from) * t * t * (3 - 2 * t)
-		return t === 1
-	}, done)
-}
-
-/** 数字达到吸附阈值后，最后一小段自行滑完。再次推向另一端或让位给中间时，立即交还控制。 */
-export function useValueTransfer(placement: ComputedRef<ReturnType<typeof valueSpace>>) {
-	const player = createSliderPlayback()
-	const remaining = ref(0)
-	watch(() => {
-		const space = placement.value
-		return space?.progress != null ? 'pushing' : space?.side ?? null
-	}, () => {
-		const from = placement.value?.remaining ?? 0
-		if (from <= 0) {
-			player.cancel()
-			remaining.value = 0
-			return
-		}
-		player.play(ms => {
-			const t = Math.min(1, ms / VALUE_SNAP_MS)
-			remaining.value = from * (1 - t) ** 2
-			return t === 1
-		})
-	}, { flush: 'sync' })
-	onBeforeUnmount(player.cancel)
-	return computed(() => {
-		const space = placement.value
-		if (!space || !remaining.value) return space?.progress ?? null
-		return space.side === 'start' ? remaining.value : 1 - remaining.value
-	})
-}
 
 /** 两端之间由把手直接推送。只有双把手进出区间中部时才需要淡出换位。 */
 export function useValueFade(side: () => ValueSide | null) {

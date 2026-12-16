@@ -155,6 +155,10 @@
 			"style": { "navigationBarTitleText": "Empty 空状态" }
 		},
 		{
+			"path": "pages/component/progress",
+			"style": { "navigationBarTitleText": "Progress 进度条" }
+		},
+		{
 			"path": "pages/component/tabs",
 			"style": { "navigationBarTitleText": "mio-tabs" }
 		},

@@ -1,6 +1,6 @@
 # Mio UI 接入与迁移
 
-本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 49 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
+本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 50 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
 ## 在本仓库开发
 
@@ -83,6 +83,31 @@
 - `icon` 接受 [Mio 图标名](../components/mio-icon/glyphs.ts) 或 `family:name`。传入 `image` 时按原比例显示图片，加载失败后回退到 `icon`。传入 `#image` 插槽可替换整个图形区。示例中的[三张插画](../static/empty/)由页面提供，[SVG 源稿](./empty-design/)可单独修改，两个组件包均不包含这些图片。
 - `text` 支持换行。将 `icon` 或 `text` 设为空字符串，可分别隐藏图标或提示文字。默认插槽位于提示下方，按钮和点击行为由页面提供。
 - 选择面板或短列表可用 `size="small"`。组件默认按内容撑高，父容器负责在页面或结果区中定位。`root-class` 和 `root-style` 作用于整个外壳，详见[公开类型](../components/mio-empty/types.ts)。
+
+### 进度条
+
+[`mio-progress`](../components/mio-progress/types.ts) 显示只读的横向进度。[进度条示例](../pages/component/progress.uvue)可以模拟文件上传、校验、失败和重试。页面负责推进任务，组件只展示当前阶段。即使 `value` 已到 100，仍要由页面在校验结束后明确传入 `phase="completed"`。
+
+```vue
+<mio-progress :value="62" />
+<mio-progress :value="uploaded" :phase="phase" thick pulse />
+<mio-progress :value="76" thick :pressable="false" :value-formatter="formatFree" />
+```
+
+| `phase` | 轨道 | 默认读数 |
+| --- | --- | --- |
+| `preparing` | 定长色块在空轨上从左向右循环 | 准备中 |
+| `running`（默认） | 按 `value` 填充，开启 `pulse` 后在已填充部分叠加透明脉冲 | 百分比 |
+| `finishing` | 满轨持续扫光 | 收尾中 |
+| `completed` | 满轨静止 | 已完成 |
+| `failed` | 使用危险色，保留传入的进度 | 失败 |
+
+- `value` 默认为 0，限制在 0 到 100。按实际比例填充，小数读数四舍五入。两端的小数显示为 `<1%` 或 `>99%`。连续更新时从上一帧平滑过渡，读数直接显示最新值。
+- 默认轨道高 4px，触区高 44px。按住展开到 28px，读数出现在离手指较远的一侧。横拖会轻拉轨道并压薄，靠近读数时才能把文字推到另一端。松手立即开始回弹，进度值不随手势变化。
+- `thick` 让轨道常驻展开。传 `:pressable="false"` 关闭按压和拉伸，此时组件只占可见轨道的高度。传 `:show-value="false"` 可单独隐藏读数。
+- `value-formatter(value, phase)` 返回简短文字，例如 `function formatFree(value: number) { return '剩余 ' + (100 - value) + ' GB' }`。准备时参数为 0，收尾与完成时为 100。返回空串可隐藏该阶段的读数。较长说明放在轨道外。
+- `size` 可选 `small`、`default`、`large`，细轨依次高 3、4、5px，展开后高 24、28、32px。`track-size` 自定义细轨高度，单位 px，最大 44，展开时不会低于该值。
+- `color` 支持语义色、预设色、HEX 和双色线性渐变，`track-color` 设置底轨单色。`root-class` 和 `root-style` 都作用于包含触区和轨道的外壳。
 
 ### 数字动效
 
