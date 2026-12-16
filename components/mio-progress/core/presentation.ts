@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { createSliderPlayback } from '@/utils/mio/slider-motion'
-import { alpha, darkPalette, lightPalette, pickTextOn, resolveColors } from '@/utils/mio/components/color'
+import { alpha, darkPalette, lightPalette, mix, pickTextOn, resolveColors, solidLabelColors } from '@/utils/mio/components/color'
 import { MIO_ON_COLOR } from '@/utils/mio/tokens'
 import type { MioProgressPhase, MioProgressProps } from '../types'
 
@@ -52,21 +52,38 @@ export function useProgressValue(props: MioProgressProps, visible: Ref<boolean>)
 	return { value, fill, text, effect }
 }
 
-/** 底轨和填充分别选取文字颜色，收尾时使用更亮的扫光。 */
-export function progressColors(props: MioProgressProps, dark: boolean) {
+/** 有读数的实底沿用按钮的色对，底轨与填充分开选字。 */
+function progressColors(props: MioProgressProps, dark: boolean) {
 	const palette = dark ? darkPalette : lightPalette
-	const tint = resolveColors(props.phase === 'failed' ? 'danger' : props.color ?? 'primary', dark)
-	const track = resolveColors(props.trackColor ?? '', dark)?.base ?? palette.secondaryActiveBg
-	const fill = tint?.base ?? palette.primary
-	const trackInk = pickTextOn(track) ?? palette.emphasisColor
-	const fillInk = tint?.backgroundImage ? tint.text : pickTextOn(fill) ?? palette.emphasisColor
+	const input = props.phase === 'failed' ? 'danger' : props.color ?? 'primary'
+	const tint = resolveColors(input, dark)
+	const fill = tint ? solidLabelColors(input, tint, dark) : { background: palette.primarySolid, text: MIO_ON_COLOR }
+	const trackColor = props.trackColor ?? ''
+	const rail = resolveColors(trackColor, dark)
+	const track = rail?.base ? solidLabelColors(trackColor, rail, dark)
+		: { background: palette.secondaryActiveBg, text: pickTextOn(palette.secondaryActiveBg) ?? palette.emphasisColor }
 	const shine = props.phase === 'finishing'
 	const light = alpha(MIO_ON_COLOR, shine ? .64 : .43)
 	const clear = alpha(MIO_ON_COLOR, 0)
 	return {
-		track, trackInk, fillInk,
-		fill: tint?.backgroundImage ? 'transparent' : fill,
+		track: track.background, trackInk: track.text, fill: fill.background, fillInk: fill.text,
+		graphicTrack: rail?.base ?? track.background, graphicFill: tint ? tint.base ?? fill.background : palette.primary,
 		gradient: tint?.backgroundImage ? { backgroundImage: tint.backgroundImage } : null,
 		sheen: 'linear-gradient(to right,' + clear + ',' + light + (shine ? ' 54%,' : ' 83%,') + clear + ')'
 	}
+}
+
+/** 细轨保持图形色，在读数淡入前过渡到白字所需的实底色。 */
+export function useProgressColors(props: MioProgressProps, theme: { isDark: boolean }, reveal: Readonly<Ref<number>>) {
+	const palette = computed(() => progressColors(props, theme.isDark))
+	return computed(() => {
+		const colors = palette.value
+		const t = reveal.value
+		if (t >= 1 || (colors.fill === colors.graphicFill && colors.track === colors.graphicTrack)) return colors
+		return {
+			...colors,
+			fill: mix(colors.graphicFill, colors.fill, t * 100),
+			track: mix(colors.graphicTrack, colors.track, t * 100)
+		}
+	})
 }

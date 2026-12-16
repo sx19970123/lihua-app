@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compile, h, nextTick, proxyRefs, reactive } from 'vue'
+import { compile, h, nextTick, proxyRefs, reactive, ref } from 'vue'
 import { parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import { mioSource, mount, preprocess } from './runtime.mjs'
 
 const { lightPalette, darkPalette, resolveColors } = await import(mioSource('utils/mio/components/color.ts'))
+const { useButtonStyle } = await import(mioSource('components/mio-button/core/button-style.ts'))
 
 async function fixture(t, props = {}, targets) {
     if (!targets) t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
@@ -62,14 +63,14 @@ test('进度条实际数值与业务阶段独立，收尾和完成才强制满�
     assert.equal(state.text.value, '失败')
     assert.equal(state.fill.value, 37)
     assert.equal(state.shine.value, '')
-    assert.equal(state.layers.value[1].style.backgroundColor, lightPalette.danger)
+    assert.equal(state.layers.value[1].style.backgroundColor, lightPalette.dangerSolid)
     await set({ phase: 'preparing' })
     assert.equal(state.fill.value, 0)
     await set({ phase: 'completed' })
     assert.equal(state.fill.value, 100)
     assert.equal(state.text.value, '已完成')
     assert.equal(state.shine.value, '')
-    assert.equal(state.layers.value[1].style.backgroundColor, lightPalette.primary)
+    assert.equal(state.layers.value[1].style.backgroundColor, lightPalette.primarySolid)
 })
 
 test('进度条连续改值从当前画面接续，读数始终显示最新目标，切阶段终止旧动画', async t => {
@@ -144,7 +145,7 @@ test('进度条双色覆盖边界两侧分别取字色，切主题和撤掉自�
     assert.equal(state.colors.value.gradient.backgroundImage, resolveColors(color, true).backgroundImage)
     await set({ color: 'invalid', trackColor: 'invalid', rootStyle: undefined })
     assert.equal(state.trackStyle.value.backgroundColor, darkPalette.secondaryActiveBg)
-    assert.equal(state.layers.value[1].style.backgroundColor, darkPalette.primary)
+    assert.equal(state.layers.value[1].style.backgroundColor, darkPalette.primarySolid)
     assert.equal(state.colors.value.gradient, null)
     assert.doesNotMatch(await draw(), /mio-progress-gradient/)
     assert.deepEqual(state.rootStyle.value, {})
@@ -152,7 +153,7 @@ test('进度条双色覆盖边界两侧分别取字色，切主题和撤掉自�
     assert.equal(state.layers.value[1].style.backgroundColor, 'transparent')
     await set({ phase: 'failed' })
     assert.equal(state.colors.value.gradient, null)
-    assert.equal(state.layers.value[1].style.backgroundColor, darkPalette.danger)
+    assert.equal(state.layers.value[1].style.backgroundColor, darkPalette.dangerSolid)
     assert.doesNotMatch(await draw(), /mio-progress-gradient/)
 })
 
@@ -227,4 +228,47 @@ test('iOS 渐变进度条在准备、微小进度、满格和失败之间切换�
     await set({ phase: 'running', value: 0 })
     assert.equal(state.layers.value.length, 1)
     assert.equal(state.trackStyle.value.backgroundColor, state.colors.value.track)
+})
+
+test('进度条带读数的填充与实底按钮选用同一色对，底轨独立取色', async t => {
+    const { state, theme, set } = await fixture(t, { value: 76, thick: true })
+    const input = reactive({ color: 'primary', variant: 'solid' })
+    const button = useButtonStyle(input, theme, ref(false))
+    for (const dark of [false, true]) {
+        theme.isDark = dark
+        for (const color of ['primary', 'processing', 'danger', 'error', 'warning', 'purple',
+            '#ffeebb', '#012367', 'linear-gradient(to right, blue, purple)']) {
+            input.color = color
+            await set({ color })
+            const readout = state.readouts.value[0]
+            assert.equal(readout.fillGlyphs[0].style.color, button.foreground.value, color)
+            assert.equal('background-color:' + state.layers.value[1].style.backgroundColor, button.fillStyle.value)
+            assert.equal(readout.glyphs[0].style.color, dark ? '#ffffff' : '#000000')
+        }
+        await set({ phase: 'failed', trackColor: 'primary' })
+        const failed = state.readouts.value[0]
+        assert.equal(failed.fillGlyphs[0].style.color, '#ffffff')
+        assert.equal(failed.glyphs[0].style.color, '#ffffff')
+        assert.equal(state.trackStyle.value.backgroundColor, (dark ? darkPalette : lightPalette).primarySolid)
+        await set({ phase: 'running', trackColor: undefined })
+    }
+})
+
+test('进度条按压时在读数出现前转入实底，松手或关闭文字后恢复图形色', async t => {
+    const { state, set } = await fixture(t, { value: 62 })
+    const fillColor = () => state.layers.value[1].style.backgroundColor
+    assert.equal(fillColor(), lightPalette.primary)
+    state.press.value = .25
+    assert.notEqual(fillColor(), lightPalette.primary)
+    assert.notEqual(fillColor(), lightPalette.primarySolid)
+    assert.deepEqual(state.readouts.value, [])
+    state.press.value = 1
+    assert.equal(fillColor(), lightPalette.primarySolid)
+    assert.equal(state.readouts.value[0].fillGlyphs[0].style.color, '#ffffff')
+    state.press.value = 0
+    assert.equal(fillColor(), lightPalette.primary)
+    await set({ thick: true, showValue: false })
+    assert.equal(fillColor(), lightPalette.primary)
+    await set({ showValue: true, valueFormatter: () => '' })
+    assert.equal(fillColor(), lightPalette.primary)
 })

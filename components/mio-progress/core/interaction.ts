@@ -24,7 +24,7 @@ export function useProgressInteraction(props: MioProgressProps) {
 		return rest + damp(delta.value, 0.3, limit.value - Math.sign(delta.value) * rest)
 	})
 	const tension = computed(() => limit.value > 0 ? Math.abs(pull.value) / limit.value : 0)
-	let pointer: { id: number | null, startX: number, startY: number, x: number } | null = null
+	let pointer: { id: number | null, startX: number, startY: number, x: number, horizontal: boolean } | null = null
 	let left = 0
 	let lastTouch = -Infinity
 	let hidden = false
@@ -92,7 +92,7 @@ export function useProgressInteraction(props: MioProgressProps) {
 	/** 按压从当前帧起步，读数先使用已知坐标，再按最新量测修正。 */
 	function start(id: number | null, x: number, y: number) {
 		if (hidden || !rail.value || props.pressable === false || !Number.isFinite(x) || !Number.isFinite(y)) return false
-		pointer = { id, startX: x, startY: y, x }
+		pointer = { id, startX: x, startY: y, x, horizontal: false }
 		finger.value = length.value ? x - left : null
 		animateProgress(shape, press, 1, PRESS_MS)
 		measure()
@@ -112,14 +112,18 @@ export function useProgressInteraction(props: MioProgressProps) {
 		})
 	}
 
-	/** 移动只提供视觉反馈，不阻止父级接收横滑或纵向滚动。 */
+	/** 按触点起始位置计算读数和拉伸量。 */
 	function move(x: number, y: number) {
 		if (!pointer || !Number.isFinite(x) || !Number.isFinite(y)) return
 		const dx = x - pointer.startX
 		const dy = Math.abs(y - pointer.startY)
-		if (dy > DRAG_SLOP && dy >= Math.abs(dx)) {
-			release()
-			return
+		// 首次越过阈值时判定方向。横滑折返经过起点时保持展开。
+		if (!pointer.horizontal && Math.max(Math.abs(dx), dy) > DRAG_SLOP) {
+			if (dy >= Math.abs(dx)) {
+				release()
+				return
+			}
+			pointer.horizontal = true
 		}
 		pointer.x = x
 		if (length.value) finger.value = x - left
@@ -137,11 +141,18 @@ export function useProgressInteraction(props: MioProgressProps) {
 		start(p.identifier, p.clientX, p.clientY)
 	}
 
-	/** 多指交替移动时只采样当前触点。 */
+	/** App 仅在首指确认横拖后阻止默认滚动。 */
 	function touchMove(event: UniTouchEvent) {
 		if (pointer?.id == null) return
-		const p = findTouch(event.changedTouches, pointer.id) ?? findTouch(event.touches, pointer.id)
-		if (p) move(p.clientX, p.clientY)
+		// 缺少变化列表时，仅单指事件能确定移动的是当前触点。
+		const changed = event.changedTouches
+		if (!changed.length && event.touches.length !== 1) return
+		const p = findTouch(changed.length ? changed : event.touches, pointer.id)
+		if (!p) return
+		move(p.clientX, p.clientY)
+		// #ifdef APP
+		if (pointer?.horizontal) event.preventDefault()
+		// #endif
 	}
 
 	/** 松手与系统取消使用同一条回位曲线。 */

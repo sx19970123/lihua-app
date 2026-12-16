@@ -3,11 +3,12 @@ import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { mount } from './runtime.mjs'
 
-// 手势监听只能读取坐标，不能拦截父级的滚动或点击。
+// 分别观察默认滚动与事件冒泡。
 function touch(x, y = 10, identifier = -1, ended = false) {
     const point = { clientX: x, clientY: y, identifier }
     return { touches: ended ? [] : [point], changedTouches: [point],
-        preventDefault() { assert.fail('进度条不应阻止默认行为') },
+        prevented: false,
+        preventDefault() { this.prevented = true },
         stopPropagation() { assert.fail('进度条不应阻止冒泡') } }
 }
 
@@ -26,7 +27,11 @@ async function fixture(t, input = {}, targets) {
     return { ...app, lifecycle, box,
         tick(ms) { t.mock.timers.tick(ms) },
         start(x = 80) { state.touchStart(touch(x)) },
-        move(x, y) { state.touchMove(touch(x, y)) },
+        move(x, y) {
+            const event = touch(x, y)
+            state.touchMove(event)
+            return event.prevented
+        },
         end(x) { state.touchEnd(touch(x, 10, -1, true)) }
     }
 }
@@ -95,7 +100,74 @@ test('进度条回位中再次按住和反向，旧动画不清空新读数', as
     assert.equal(state.breadth.value, 28)
 })
 
-test('进度条只跟踪首指，其他触点结束不打断，转为纵滚时让出', async t => {
+test('默认进度条横滑后折返穿过起点，纵向漂移不收起读数', async t => {
+    const { state, start, move, end, tick, events } = await fixture(t)
+    start()
+    assert.equal(move(130, 13), true)
+    tick(160)
+    for (const [x, y] of [[80, 18], [55, 48], [105, 52]]) {
+        assert.equal(move(x, y), true)
+        tick(200)
+        assert.equal(state.finger.value, x - 30)
+        assert.equal(state.press.value, 1)
+        assert.equal(Math.sign(state.pull.value), Math.sign(x - 80))
+        assert.ok(state.readouts.value.length > 0)
+        assert.equal(state.layers.value[1].style.width, '42%')
+    }
+    end(105)
+    tick(200)
+    assert.equal(state.breadth.value, 4)
+    assert.deepEqual(events, [])
+})
+
+test('默认进度条横滑松手后重新判方向，起手纵滚或斜向等距时让出', async t => {
+    const { state, start, move, end, tick } = await fixture(t)
+    start()
+    move(100)
+    end(100)
+    for (const x of [83, 90]) {
+        start()
+        tick(160)
+        assert.equal(move(85, 10), false)
+        assert.equal(state.press.value, 1)
+        assert.equal(move(x, 20), false)
+        assert.equal(state.finger.value, null)
+        assert.equal(move(150), false)
+        tick(200)
+        assert.equal(state.press.value, 0)
+        assert.equal(state.pull.value, 0)
+        end(150)
+    }
+})
+
+test('App 只阻止已锁定横拖的首指滚动，第二指单独移动时保留默认行为', async t => {
+    const { state, start, move, end } = await fixture(t, {}, new Set(['APP', 'APP-ANDROID']))
+    start()
+    assert.equal(move(86, 13), true)
+    const extra = touch(160, 10, 0)
+    extra.touches.unshift(touch(86).touches[0])
+    state.touchStart(extra)
+    state.touchMove(extra)
+    assert.equal(extra.prevented, false)
+    assert.equal(state.finger.value, 56)
+    const unknown = { ...extra, changedTouches: [] }
+    state.touchMove(unknown)
+    assert.equal(unknown.prevented, false)
+    const first = touch(60, 40)
+    first.touches.push(extra.changedTouches[0])
+    state.touchMove(first)
+    assert.equal(first.prevented, true)
+    assert.equal(state.finger.value, 30)
+    state.touchEnd({ ...extra, touches: [first.touches[0]] })
+    const single = { ...touch(64), changedTouches: [] }
+    state.touchMove(single)
+    assert.equal(single.prevented, true)
+    assert.equal(state.finger.value, 34)
+    end(64)
+    assert.equal(move(90), false)
+})
+
+test('进度条只跟踪首指，其他触点结束不打断，系统取消时复位', async t => {
     const { state, start, move, tick } = await fixture(t, {}, new Set(['MP-WEIXIN']))
     start()
     tick(160)
@@ -106,9 +178,11 @@ test('进度条只跟踪首指，其他触点结束不打断，转为纵滚时�
     state.touchMove(extra)
     state.touchEnd({ ...extra, touches: [first] })
     assert.equal(state.finger.value, 50)
-    move(100)
+    assert.equal(move(100), false)
     assert.ok(state.pull.value > 0)
     move(101, 48)
+    assert.equal(state.finger.value, 71)
+    state.touchEnd({ type: 'touchcancel', touches: [], changedTouches: [] })
     move(155)
     tick(200)
     assert.equal(state.press.value, 0)
@@ -245,7 +319,7 @@ test('Web 进度条忽略触摸合成的鼠标事件，窗口松手、失焦和�
         if (original == null) delete globalThis.window
         else globalThis.window = original
     })
-    const { state, unmount, start, end, tick } = await fixture(t, {}, new Set(['WEB']))
+    const { state, unmount, start, move, end, tick } = await fixture(t, {}, new Set(['WEB']))
     // 按下事件来自触区，之后的事件来自窗口。
     function mouse(name, clientX, button = 0) {
         const event = Object.assign(new Event(name), { clientX, clientY: 10, button })
@@ -253,6 +327,7 @@ test('Web 进度条忽略触摸合成的鼠标事件，窗口松手、失焦和�
         else host.dispatchEvent(event)
     }
     start()
+    assert.equal(move(115), false)
     end(80)
     mouse('mousedown', 80)
     tick(720)

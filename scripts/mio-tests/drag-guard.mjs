@@ -429,3 +429,42 @@ for (const vertical of [false, true]) {
         assert.deepEqual(state.values.value, [20, 80])
     })
 }
+
+test('微信进度条捕获横拖位移，折返时继续拦截页面滚动，纵向起手与静态进度条放行', async t => {
+    const file = mioSource('components/mio-progress/mio-progress.uvue')
+    const mp = preprocess(file, weixin)
+    assert.match(mp, /mio-progress-rail[^>]*@touchmove\.capture="touchMove"/)
+    assert.match(mp, /mio-progress-hit[^>]*:data-axis="props.pressable \? 'x' : ''"[^>]*@touchmove="dragGuard.move"/)
+    const { state, props } = await mount(t, 'progress', {}, {
+        onPageShow() {}, onPageHide() {}
+    }, {}, weixin)
+    state.rail.value = { getBoundingClientRectAsync: async () => ({ top: 0, left: 0, width: 300, height: 44 }) }
+    await flush()
+    const storage = {}
+    const owner = { getState: () => storage }
+    function send(kind, x, y) {
+        const p = point(x, y)
+        const dataset = { axis: state.props.pressable ? 'x' : '', slop: state.DRAG_SLOP }
+        const event = { currentTarget: { dataset }, touches: kind === 'finish' ? [] : [p], changedTouches: [p] }
+        const handler = { start: state.touchStart, move: state.touchMove, finish: state.touchEnd }[kind]
+        handler(event)
+        return guard[kind](event, owner) === false
+    }
+    send('start', 80, 20)
+    assert.equal(send('move', 83, 21), false)
+    assert.equal(send('move', 110, 22), true)
+    assert.equal(send('move', 80, 39), true)
+    assert.equal(state.finger.value, 80)
+    send('finish', 80, 39)
+    assert.equal(storage.mioDrag, null)
+    send('start', 80, 20)
+    assert.equal(send('move', 81, 30), false)
+    assert.equal(send('move', 125, 31), false)
+    assert.equal(state.finger.value, null)
+    send('finish', 125, 31)
+    props.pressable = false
+    await flush()
+    send('start', 80, 20)
+    assert.equal(send('move', 130, 20), false)
+    assert.equal(state.finger.value, null)
+})
