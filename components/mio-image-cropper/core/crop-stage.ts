@@ -1,4 +1,5 @@
 import { computed, nextTick, ref } from 'vue'
+import { transitionDurations } from '@/components/mio-motion-transition/presets'
 import type { createCropContext } from '../crop-context'
 import type { createCropMotion } from './crop-motion'
 import type { CropOption } from './crop-options'
@@ -69,7 +70,7 @@ export function createCropStage(
 		enterMeasureTimer = setTimeout(() => {
 			enterMeasureTimer = null
 			if (!disposed && !closing()) measure()
-		}, 380)
+		}, transitionDurations['slide-bottom'].enter + 20)
 	}
 
 	// 使在途量测失效并移除延迟校准。

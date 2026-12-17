@@ -2,7 +2,7 @@
 
 本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 52 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
-[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()` 和 [Calendar](../components/mio-calendar/mio-calendar.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。两版 UI 都随包提供同版的 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。已有弹窗的属性、事件、插槽和调用方式保持不变。裁剪器仍使用旧过渡组件，升级时需保留两个组件目录。
+[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。两版 UI 都随包提供同版的 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。已有组件的属性、事件、插槽和调用方式保持不变。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
 
 ## 在本仓库开发
 
@@ -415,7 +415,8 @@ function save() {
 | Switch、Slider、Segmented、单列与多列滚轮的系统控件 | 无 use-native 属性 | 支持时用 use-native 开启，不可用时回退 |
 | Slider 和 Segmented 的玻璃滑块 | 无 glass 属性与相关类型 | iOS 26+ 支持 glass.enabled，优先使用已开启且可用的系统控件 |
 | Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | 无 glass 属性与相关类型 | iOS 26+ 按能力使用，Sheet 另有 allow-glass-overflow |
-| Modal 和 Calendar 面板过渡 | Web 使用浏览器动画，微信使用视图层过渡，App 使用通用时钟 | Web、微信与 Lite 相同，iOS 优先使用图层动画。无法整组执行时回退通用时钟 |
+| Modal、Calendar 面板、ImageCropper 全屏过渡与复原按钮 | Web 使用浏览器动画，微信使用视图层过渡，App 使用通用时钟 | Web、微信与 Lite 相同，iOS 优先使用图层动画。无法整组执行时回退通用时钟 |
+| ImageCropper 旋转、镜像、移动与复原 | Motion 通用时钟 | 与 Lite 相同，照片、选区和裁剪框按同一进度更新 |
 | 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 
 标准版保留原有的局部增强，例如抽屉的关闭按钮和裁剪工具栏。并非所有控件同时提供玻璃与系统模式。正在使用标准版专属属性或类型的页面，迁入 Lite 时先删除这些引用。Lite 发布时只取生成的 Lite 目录，开发仓库包含标准版源码。

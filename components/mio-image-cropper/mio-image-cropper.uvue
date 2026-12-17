@@ -1,5 +1,5 @@
 <template>
-	<mio-transition :show="visible" name="slide-bottom" :enter="enterAnimation" fullscreen
+	<mio-motion-transition :show="visible" name="slide-bottom" :enter="enterAnimation" fullscreen
 		@enter="stageLayout.onTransitionEnter(enterAnimation)" @after-leave="onTransitionLeave">
 		<view class="mio-cropper" :class="props.rootClass" :style="editorStyle">
 		<view class="mio-cropper-surface" :style="topInsetStyle + toolbarStyle" />
@@ -9,10 +9,10 @@
 				<mio-button text="取消" type="secondary" size="small" round :glass="actionGlass" :disabled="locked" @click="cancel" />
 			</view>
 			<view class="mio-cropper-action mio-cropper-reset">
-				<mio-transition :show="changed && !locked" name="fade">
+				<mio-motion-transition :show="changed && !locked" name="fade">
 					<!-- @mio:omit :glass -->
 					<mio-button text="复原" type="primary" color="warning" size="small" round :glass="resetGlass" :disabled="locked" @click="reset" />
-				</mio-transition>
+				</mio-motion-transition>
 			</view>
 			<view class="mio-cropper-action mio-cropper-action-trailing">
 				<!-- @mio:omit :glass -->
@@ -92,7 +92,7 @@
 		</view>
 		<canvas ref="canvasNode" id="crop-export-canvas" type="2d" class="mio-cropper-canvas" :style="exportCanvasStyle" />
 		</view>
-	</mio-transition>
+	</mio-motion-transition>
 </template>
 
 <script setup lang="ts">
@@ -107,6 +107,7 @@
 	import type { GlassOptions } from '@/utils/mio/components/glass'
 	// @mio:end
 	import type { TabOption } from '@/components/mio-tabs/types'
+	import { createMotion } from '@/shared/mio/motion/index'
 	import { createCropMotion } from './core/crop-motion'
 	import { createCropSession } from './core/crop-session'
 	import { createCropPreview } from './core/crop-preview'
@@ -139,7 +140,9 @@
 	const imageError = ref(false)
 	const ctx = createCropContext()
 	const { edit, changed, stage, image } = ctx
-	const motion = createCropMotion(edit)
+	// 照片、选区和裁剪框需要同一帧的几何数据。
+	const fx = createMotion({ driver: 'script' })
+	const motion = createCropMotion(edit, fx)
 	const options = computed(() => cropOptions(props))
 	const fallback: CropOption = { id: 'square', label: '正方形', aspect: 1 }
 	const initial = computed(() => options.value.find(item => item.id === props.initialRatio) ?? options.value[0] ?? fallback)
@@ -264,6 +267,7 @@
 	onBeforeUnmount(() => {
 		stageLayout.dispose()
 		session.dispose()
+		fx.dispose()
 	})
 
 	defineExpose({ cancel })

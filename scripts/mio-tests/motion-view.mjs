@@ -14,22 +14,30 @@ export async function view(path, mocks = {}, components = {}) {
     return { ...source, components, render, setup: (props, ctx) => ({ ...source.setup(props, ctx) }) }
 }
 
-// 只模拟节点和帧时钟，由父组件的模板驱动过渡及其完成事件。
-export async function mountMotionView(t, build) {
+export function frameClock() {
     let now = 0
     const frames = new Set()
     const clock = {
         now: () => now,
         subscribe(tick) { frames.add(tick); return () => frames.delete(tick) }
     }
-    async function advance(ms) {
+    function advance(ms) {
         now += ms
         for (const tick of [...frames]) if (frames.has(tick)) tick(now)
+    }
+    return { clock, frames, advance }
+}
+
+// 只模拟节点和帧时钟，由父组件的模板驱动过渡及其完成事件。
+export async function mountMotionView(t, build) {
+    const { clock, frames, advance: tick } = frameClock()
+    async function advance(ms) {
+        tick(ms)
         await flush()
     }
-    const transition = await view('mio-motion-transition/mio-motion-transition', {
-        createMotion: options => createMotionEngine(options, undefined, clock)
-    })
+    // 让宿主自身的动画和插槽过渡共用同一个模拟时钟。
+    const createMotion = options => createMotionEngine(options, undefined, clock)
+    const transition = await view('mio-motion-transition/mio-motion-transition', { createMotion })
     const root = {}
     const renderer = createRenderer({
         createElement(tag) {
@@ -53,7 +61,7 @@ export async function mountMotionView(t, build) {
         setText() {}, setElementText() {},
         patchProp(node, key, _, value) { if (key !== 'style') node[key] = value }
     })
-    const app = renderer.createApp(await build(transition))
+    const app = renderer.createApp(await build(transition, createMotion))
     app.mount(root)
     t.after(() => app.unmount())
     function find(name, node = root) {

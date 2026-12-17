@@ -2,26 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { nextTick } from 'vue'
+import { frameClock } from './motion-view.mjs'
 import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
 const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
 const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
 const { transitionStrategies, transitionDurations, playMotion } = await import(mioSource('components/mio-motion-transition/presets.ts'))
 const legacy = await import(mioSource('components/mio-transition/presets.ts'))
-
-function frameClock() {
-    let now = 0
-    const frames = new Set()
-    const clock = {
-        now: () => now,
-        subscribe(tick) { frames.add(tick); return () => frames.delete(tick) }
-    }
-    function advance(ms) {
-        now += ms
-        for (const tick of [...frames]) if (frames.has(tick)) tick(now)
-    }
-    return { clock, frames, advance }
-}
 
 // 控制显示时钟与原生通知的到达次序，执行真实的组件、轨迹和播放引擎。
 async function transition(t, props = {}, options = {}) {

@@ -1,13 +1,13 @@
 import { computed, shallowRef } from 'vue'
 import type { Ref } from 'vue'
-import { playMotion } from '@/components/mio-transition/presets'
-import type { MotionPreset } from '@/components/mio-transition/presets'
+import { playMotion, type MotionPreset } from '@/components/mio-motion-transition/presets'
+import type { Motion } from '@/shared/mio/motion/index'
 import { midpoint } from './geometry'
 import type { CropEdit } from './geometry'
 
 export const BACKDROP_FADE_MS = 150
 
-type Motion = { from: CropEdit; to: CropEdit; preset: MotionPreset; progress: number }
+type CropMotion = { from: CropEdit; to: CropEdit; preset: MotionPreset; progress: number }
 
 /** 将两个布局值按动画进度插值。 */
 function interpolate(from: number, to: number, progress: number): number {
@@ -15,8 +15,8 @@ function interpolate(from: number, to: number, progress: number): number {
 }
 
 /** 裁剪动作立即提交目标状态，预览单独播放到该状态。 */
-export function createCropMotion(edit: Ref<CropEdit | null>) {
-	const motion = shallowRef<Motion | null>(null)
+export function createCropMotion(edit: Ref<CropEdit | null>, fx: Motion) {
+	const motion = shallowRef<CropMotion | null>(null)
 	let stop: (() => void) | null = null
 	let pending: ReturnType<typeof setTimeout> | null = null
 
@@ -106,9 +106,12 @@ export function createCropMotion(edit: Ref<CropEdit | null>) {
 				finish()
 				return
 			}
-			stop = playMotion(preset, (progress) => {
-				if (progress >= 1 || edit.value !== to) finish()
-				else motion.value = { from, to, preset, progress }
+			stop = playMotion(fx, preset, progress => {
+				if (edit.value !== to) return finish()
+				if (progress >= 1) {
+					stop = null
+					motion.value = null
+				} else motion.value = { from, to, preset, progress }
 			})
 		}
 		if (preset === 'rotate' || preset === 'mirror') pending = setTimeout(play, BACKDROP_FADE_MS)

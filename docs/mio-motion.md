@@ -24,7 +24,7 @@
 
 ## 真实组件试接建议
 
-**[正式 Modal](../components/mio-modal/mio-modal.uvue) 和 [Calendar](../components/mio-calendar/mio-calendar.uvue) 已接入 Motion。** 维护者确认入场闪帧已修复。iOS 继续做组件对照，Web 和微信已完成[执行层接入与调试](#web-和微信小程序验证)。Android 和鸿蒙专项暂缓。
+**[正式 Modal](../components/mio-modal/mio-modal.uvue)、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已接入 Motion。** 维护者确认入场闪帧已修复。iOS 继续做组件对照，Web 和微信已完成[执行层接入与调试](#web-和微信小程序验证)。Android 和鸿蒙专项暂缓。
 
 **建议先用 ImageCropper 打样[连续动画接管](#连续动画接管)，再随 Slider 试接提取[微信私有拖动容器](#微信拖动接入安排)。** 裁剪器已能复现连点跳变。先用通用时钟验证从当前画面接续、同向续速、反向制动和旧回调失效。Slider 松手回弹时再次按下，也要从眼前的位置跟手，旧动画不能再改写滑块。微信模板接线可以独立开发，无需等 iOS 原生接管完成。验证码过渡迁移可并行收尾。
 
@@ -82,7 +82,22 @@
 - iOS 模拟器分别安装 Lite 和标准版。自定义面板在请求关闭 85ms 后重开，选中日期保留，最终关闭只收到一次 `panelClosed`。标准版另用 XCUITest 点开并收起年月层、时间滚轮，核对截图确认日期网格恢复，日期和时间保持不变。临时宿主需链接 `DCloudUniExtComponent` 以支持内置轮播。
 - 在 iOS 模拟器用标准版测试连续翻月、反向翻回、点选日期和年份列表翻页，确认 `#day`、`#month`、`#year` 内容跟随页号更新。关闭手势后，左右滑动不翻页，标题栏箭头仍可翻页。
 
-目前仍直接使用旧组件的正式调用方为 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 和[验证码](../components/captcha/index.uvue)。
+## 图片裁剪
+
+[ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 用 `slide-bottom` 控制全屏编辑器，用 `fade` 控制复原按钮。关闭入场动画时仍可直接操作，退场完成后再通知取消或交付导出结果。换图时取消旧动作并丢弃迟到的结果。
+
+[四个裁剪动作](../components/mio-image-cropper/core/crop-motion.ts)通过 `playMotion` 使用同一套预设。照片、裁剪框和选区需要同步计算几何数据，裁剪器为此单独创建 `driver: 'script'` 的 Motion 实例。拖动和双指缩放沿用原有手势逻辑。
+
+- 旋转和镜像先让背景淡出 150ms，再分别播放 300ms 和 260ms。镜像后旋转仍沿屏幕顺时针。
+- 切换比例和松手归中共用 380ms 的 `move`。连续切比例从当前预览接续。松手后等待 200ms，重新触摸会取消等待。
+- 复原用 220ms 的 `reset`，在透明度最低时切回初始构图。所有动作先提交目标构图，动画期间点击「完成」直接按目标导出。
+
+[裁剪联测](../scripts/mio-tests/image-cropper.mjs)覆盖动作中断、连续切比例、松手归中、按钮显隐、旋转中导出、导出或退场时换图。
+
+- iOS 模拟器分别安装标准版和 Lite。标准版用内置样图验证旋转、镜像、复原和 4∶3 裁剪，导出 300 × 225 图片并核对方向。头像模式跳过入场，取消后可再次打开。Lite 另验证拖角归中、切换比例和镜像导出。
+- 导出尺寸另有既存偏差。iPhone 17 模拟器的像素倍率为 3，头像设置 `outputSize=512`，原版和迁移版均返回 513 × 513。原版重新读取文件也为 513 × 513。临时改用小数布局尺寸后，画布报告 510 × 510，重新读图为 511 × 511。本次保留原有[画布换算](../components/mio-image-cropper/core/crop-session.ts)，未采用试验改动。
+
+连续点按旋转或翻转仍会跳过部分预览，复现步骤和改进方案见[连续动画接管](#连续动画接管)。正式调用方中仅[验证码](../components/captcha/index.uvue)仍使用 `mio-transition`。原组件保留用于对照。
 
 ## 开发记录
 
@@ -186,7 +201,7 @@
 | 追值、收展、绘制 | 通用时钟执行计数、滚字和进度联动。进度条用横向缩放，尺寸变化无需重启计数。圆环、扇形复用已有画布绘制器 |
 | 自然高度 | 准备场景时分别量取折叠和完整内容，动画只改外层的实际高度。iOS 四倍慢放，20 → 80 → 20px，上下行程各 744ms。中间截图中下方横线跟随裁切边界移动。覆盖固定内容，异步内容与嵌套 Tree 待验证 |
 | 独立安装 | Lite、标准版各自从生成目录装入空白工程。两版已在模拟器完成两节点暂停反向、手势初始化与改值、弹簧。额外用未链接原生插件的基座运行标准版，播放和手势均回退成功 |
-| 自动化 | [共享层](../scripts/mio-tests/motion.mjs) 26 项、[调试页](../scripts/mio-tests/motion-lab.mjs) 8 项、[过渡回归](../scripts/mio-tests/motion-transition.mjs) 20 项、[弹窗](../scripts/mio-tests/modal.mjs) 11 项、[日历、过渡与轮播联测](../scripts/mio-tests/calendar.mjs) 4 项纳入 `mio:test`，日历迁移独立回归 878 项通过。[UIKit 单测](../scripts/mio-tests/motion-ios.mjs)另有 29 项通过，覆盖呈现层同步、玻璃宿主透明度、末帧交接、中断、往返、生命周期、手势联动、惯性与重抓 |
+| 自动化 | [共享层](../scripts/mio-tests/motion.mjs) 26 项、[调试页](../scripts/mio-tests/motion-lab.mjs) 8 项、[过渡回归](../scripts/mio-tests/motion-transition.mjs) 20 项、[弹窗](../scripts/mio-tests/modal.mjs) 11 项、[日历、过渡与轮播联测](../scripts/mio-tests/calendar.mjs) 4 项、[裁剪器](../scripts/mio-tests/image-cropper.mjs) 7 项纳入 `mio:test`，裁剪器迁移独立回归 885 项通过。[UIKit 单测](../scripts/mio-tests/motion-ios.mjs)另有 29 项通过，覆盖呈现层同步、玻璃宿主透明度、末帧交接、中断、往返、生命周期、手势联动、惯性与重抓 |
 | 编译与交付 | uni-app x 5.38 完整工程 61 页 iOS 编译通过。插件 Swift 通过模拟器和 iPhoneOS SDK 类型检查。显隐组件与实验页脚本在补齐框架声明后通过严格 TS 检查。Motion 两版为 13 / 22 个文件，含 Motion 的 UI 两版为 324 / 405 个文件，`mio:check` 和隔离构建通过 |
 | Web 通用路径 | 本地构建通过。Edge 320px 深色和 360px 浅色检查窄屏操作区、暂停反向、数字追值与收展。每隔约 80ms 读取一次下方横线位置，展开时从 374px 经多个中间位置移到 434px。离线检查屏蔽了框架的远程阴影图片 |
 
@@ -275,7 +290,7 @@ const drag = motion.bindDrag(hitArea, {
 
 **2026-12-17 · 待打样，尚未实现。** 目标是让页面沿用原有调用方式。组件每次提交新的目标，Motion 根据当前画面和运动方向决定如何衔接。业务调用方无需判断播放状态、排队或分平台处理。
 
-**先复现 ImageCropper 的连点问题。** 用模拟时钟可以复现。[裁剪器](../components/mio-image-cropper/core/crop-motion.ts)立即提交目标构图，连续切比例会沿用当前预览，旋转和镜像则会取消上一次播放，从上一次的目标构图重新等待 150ms。间隔 100ms 连点时，第一次动画还没起播就被取消。旋转到 45° 再点一次，预览会跳到 90°，然后才向 180° 运动。两次输入都已生效。
+**先复现 ImageCropper 的连点问题。** 原版和迁移版都能用模拟时钟复现。[裁剪器](../components/mio-image-cropper/core/crop-motion.ts)立即提交目标构图，连续切比例会沿用当前预览，旋转和镜像则会取消上一次播放，从上一次的目标构图重新等待 150ms。间隔 100ms 连点时，第一次动画还没起播就被取消。旋转到 45° 再点一次，预览会跳到 90°，然后才向 180° 运动。两次输入都已生效。
 
 | 输入 | 期望表现 |
 | --- | --- |
@@ -290,7 +305,7 @@ const drag = motion.bindDrag(hitArea, {
 
 | 阶段 | 工作与验收 |
 | --- | --- |
-| 1 · 通用时钟 | 先在裁剪联测中补上等待期连点、半程同向追加和半程反向。记录接管前后的值、速度和剩余时间，检查位置不跳、同向不重新起速、反向无额外停顿 |
+| 1 · 通用时钟 | 先在[裁剪联测](../scripts/mio-tests/image-cropper.mjs)补上等待期连点、半程同向追加和半程反向。记录接管前后的值、速度和剩余时间，检查位置不跳、同向不重新起速、反向无额外停顿 |
 | 2 · iOS 上验证混合 | 用通用执行层对照旋转后镜像、镜像后旋转和快速交替。核对照片、选区、裁剪框同步，最终结果与按顺序逐次完成相同。回归 Modal 和 Calendar 的中途重开 |
 | 3 · iOS 原生接管 | 在可由 Core Animation 执行的轨道上核对实际呈现值与速度估算，比较交接帧、输入延迟和结束回调。无法保证整组一致时沿用通用时钟。其他平台专项暂缓 |
 

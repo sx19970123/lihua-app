@@ -7,12 +7,12 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ## 当前进度（2026-12-17）
 
 - 本阶段 10 个基础组件已完成 9 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)、[Progress 进度条](./mio-ui.md#进度条)和 [ProgressCircle 环形进度条](./mio-ui.md#环形进度条)。
-- **当前先做 [Mio Motion 动效专项](#当前专项-mio-motion)。** 正式 Modal 和 Calendar 已切换到 Motion。建议先用裁剪器验证[连续动画接管](./mio-motion.md#连续动画接管)，再随 Slider 试接提取[微信私有拖动容器](./mio-motion.md#微信拖动接入安排)。验证码迁移和 iOS 遮罩、玻璃、快速重开验证可并行。专项完成后继续头像，再按[七批计划](#开发顺序与工期)完善现有组件并做全库回归，随后从 [Select](#第三阶段组合组件) 开始做组合组件。动效专项单独跟踪，基础组件计数保持 9/10。
+- **当前先做 [Mio Motion 动效专项](#当前专项-mio-motion)。** 正式 Modal、Calendar 和 ImageCropper 已切换到 Motion。建议先用裁剪器验证[连续动画接管](./mio-motion.md#连续动画接管)，再随 Slider 试接提取[微信私有拖动容器](./mio-motion.md#微信拖动接入安排)。验证码迁移和 iOS 遮罩、玻璃、快速重开验证可并行。专项完成后继续头像，再按[七批计划](#开发顺序与工期)完善现有组件并做全库回归，随后从 [Select](#第三阶段组合组件) 开始做组合组件。动效专项单独跟踪，基础组件计数保持 9/10。
 - Slider 功能开发已完成。Lite 和标准版共用自绘滑块，标准版另支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 4 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
 - 当前发布清单包含 52 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
-- 本次工作区的 `npm run mio:test` 全部 890 项通过，其中 Motion 核心 26 项、Web 和微信执行层 12 项、调试页 8 项、过渡预设与组件 20 项、弹窗 11 项、日历、过渡与轮播联测 4 项，ProgressCircle 30 项，Progress 62 项，Empty 5 项，Stepper 40 项，Rate、Reaction 和共享动效共 42 项。Motion 另有 29 项 UIKit 检查在 iOS 模拟器通过。两套模块的 Lite 与标准版均通过 `npm run mio:check`、`npm run motion:build` 和 `npm run mio:build` 的对应检查与构建。真机待验收场景见各组件清单。
+- 本次工作区的 `npm run mio:test` 全部 897 项通过，其中 Motion 核心 26 项、Web 和微信执行层 12 项、调试页 8 项、过渡预设与组件 20 项、弹窗 11 项、日历、过渡与轮播联测 4 项、裁剪器 7 项，ProgressCircle 30 项，Progress 62 项，Empty 5 项，Stepper 40 项，Rate、Reaction 和共享动效共 42 项。Motion 另有 29 项 UIKit 检查在 iOS 模拟器通过。两套模块的 Lite 与标准版均通过 `npm run mio:check`、`npm run motion:build` 和 `npm run mio:build` 的对应检查与构建。真机待验收场景见各组件清单。
 
 ## 当前专项 Mio Motion
 
@@ -30,7 +30,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] [正式 Modal](../components/mio-modal/mio-modal.uvue) 和 `Modal.show()` 已接入 `mio-motion-transition`。对照页保留 [旧版 Modal](../laboratory/motion/legacy-modal.uvue) 和旧版宿主。两版 UI 各自带上同版 `mio-motion`，独立引擎仍可单独安装。
 - [ ] 重编 iOS 真机基座，对照默认遮罩与同一时间线的同步性和成本。复核原版遮罩点击和抽屉层序，检查玻璃、键盘、返回手势和 tabBar。Android 和鸿蒙暂缓专项实现。
 - [x] [Calendar](../components/mio-calendar/mio-calendar.uvue) 的年月层和自定义面板均改用 `mio-motion-transition`。两版在 iOS 模拟器验证退场中重开保留选中日期，最终只发一次 `panelClosed`。联测覆盖时间滚轮在退场末帧卸载。
-- [ ] 迁移 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 的全屏滑入、复位按钮淡入以及[四个裁剪动作](../components/mio-image-cropper/core/crop-motion.ts)。核对连续操作、中断、关闭和导出。
+- [x] [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 的全屏滑入、复原按钮和[四个裁剪动作](../components/mio-image-cropper/core/crop-motion.ts) 已接入 Motion。[联测](../scripts/mio-tests/image-cropper.mjs)覆盖连续切比例、重抓、导出、退场和换图。
 - [ ] 打样 [Motion 连续动画接管](./mio-motion.md#连续动画接管)。先用 ImageCropper 复现间隔 100ms 连点和旋转半程再点，再验证同向续速、反向制动和旋转与镜像混合。通用时钟先行，iOS 原生接管随后验证，业务页面沿用原调用方式。
 - [ ] 迁移[验证码](../components/captcha/index.uvue)的弹窗和遮罩时长。确认所有正式调用方完成回归后再将 `mio-transition` 移出发布清单。
 - [ ] 按[同一份输入](../pages/component/motion/scenes.ts)试验折返、重抓和多实例，记录帧间隔与触摸延迟。保留整组回退，其他[首版取舍](./mio-motion-api.md#待定取舍)待定。
@@ -261,6 +261,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] 浮动气泡 — 拟名 `mio-floating-bubble`，sard `floating-bubble`
 - [ ] 水印 — 拟名 `mio-watermark`，sard `watermark`
 - [x] [图片裁剪](../pages/component/image-cropper.uvue) — `mio-image-cropper`，支持通用裁剪和头像裁剪。
+- [ ] 核对 iOS 裁剪导出尺寸。在 3 倍屏模拟器上将头像 `outputSize` 设为 512，原版与 Motion 版都返回 513 × 513。验证时同时核对请求尺寸、`confirm` 返回值和文件实际像素，参见[对照记录](./mio-motion.md#图片裁剪)。
 
 ## 组件：自建，替换官方现成的
 
