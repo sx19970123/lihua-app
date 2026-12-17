@@ -91,7 +91,7 @@
 		</view>
 
 		<view v-else-if="sample.id === 'gradient'" class="motion-phrase">
-			<text ref="label" class="mio-t-lg mio-w-bold mio-c-secondary" :flatten="false">正在思考下一步</text>
+			<text ref="label" class="mio-t-lg mio-w-bold" :style="{ color: sweepColors.base }" :flatten="false">正在思考下一步</text>
 			<view v-if="sample.mask" ref="fill" class="motion-light" :flatten="false" />
 		</view>
 
@@ -103,9 +103,9 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+	import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 	import { createMotion, type DragHandle, type Playback } from '@/shared/mio/motion/index'
-	import { darkPalette, lightPalette } from '@/utils/mio/components/color'
+	import { darkPalette, lightPalette, readableColorOn } from '@/utils/mio/components/color'
 	import { readElementRect, observeElementSize } from '@/utils/mio/components/measure'
 	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
 	import { useMioTheme } from '@/utils/mio/theme'
@@ -121,6 +121,15 @@
 	const api = createMotion({ driver: props.driver })
 	const theme = useMioTheme()
 	const tint = computed(() => (theme.isDark ? darkPalette : lightPalette).primary)
+	const sweepColors = computed(() => {
+		const palette = theme.isDark ? darkPalette : lightPalette
+		// 暗色舞台沿用卡片底色，保证普通笔画可读，同时为白色高光留出亮度差。
+		return {
+			base: theme.isDark ? readableColorOn(palette.fourthColor, palette.emphasisBg) : palette.secondaryColor,
+			glint: theme.isDark ? palette.emphasisColor : palette.fourthColor,
+			primary: palette.primary, primaryText: palette.primaryText
+		}
+	})
 	const first = props.sample
 	const run = props.run
 	const visible = ref(true)
@@ -133,7 +142,8 @@
 	const strip = shallowRef<UniElement | null>(null)
 	const label = shallowRef<UniElement | null>(null)
 	const tracking = ref(false)
-	const inView = useProgressVisibility(label, tracking, getCurrentInstance()?.proxy, '.motion-phrase')
+	const host = getCurrentInstance()!.proxy!
+	const inView = useProgressVisibility(label, tracking, host, '.motion-phrase')
 	const hit = shallowRef<UniElement | null>(null)
 	const track = shallowRef<UniElement | null>(null)
 	const thumb = shallowRef<UniElement | null>(null)
@@ -333,8 +343,7 @@
 				offscreen = null
 				if (playback) api.dispose()
 				playback = null
-				const paints = sweep(api, label.value!, sample.mask ? fill.value : null,
-					theme.isDark ? darkPalette : lightPalette, theme.isDark ? darkPalette.emphasisColor : lightPalette.fourthColor)
+				const paints = sweep(api, label.value!, sample.mask ? fill.value : null, sweepColors.value)
 				if (typeof paints === 'string') {
 					tracking.value = false
 					status({ path: '静态文字', reason: paints })
@@ -364,7 +373,7 @@
 		const current = () => alive && ticket === measuring
 		const previous = travel
 		try {
-			await nextTick()
+			await host.$nextTick()
 			if (!current()) return
 			// #ifdef MP-WEIXIN
 			if (first.id === 'drag' || first.id === 'elastic') {

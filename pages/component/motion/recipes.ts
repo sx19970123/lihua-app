@@ -46,8 +46,8 @@ export function sequence(api: Motion, stars: UniElement[], sparks: UniElement[],
 
 /** 整段文字只占一个目标。光条的底色不动，移动的是它的透明度遮罩。 */
 export function sweep(api: Motion, label: UniElement, bar: UniElement | null,
-	palette: { secondaryColor: string, primary: string, primaryText: string }, glint: string) {
-	const base = palette.secondaryColor
+	palette: { base: string, glint: string, primary: string, primaryText: string }) {
+	const { base, glint } = palette
 	const travel = { position: -.25, width: .5 }
 	const end = { position: 1.25 }
 	const text = api.gradient(label, { ...travel, clip: 'text', colors: [base, glint, base] }, end)

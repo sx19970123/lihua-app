@@ -3,13 +3,13 @@ import test from 'node:test'
 import { compile, h, nextTick, proxyRefs } from 'vue'
 import { parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
-import { mount, preprocess } from './runtime.mjs'
+import { mioSource, mount, preprocess } from './runtime.mjs'
 import { sampleFor, scenes } from '../../pages/component/motion/scenes.ts'
 
-async function lab(t) {
+async function lab(t, theme = { isDark: false }) {
     let hide, show
     const { state, unmount } = await mount(t, 'pages/component/motion.uvue', {}, {
-        scenes, sampleFor, onHide(fn) { hide = fn }, onShow(fn) { show = fn }
+        scenes, sampleFor, useMioTheme: () => theme, onHide(fn) { hide = fn }, onShow(fn) { show = fn }
     })
     return { page: proxyRefs(state), hide, show, unmount }
 }
@@ -270,10 +270,62 @@ test('扫光只支持 Motion 与强制兼容，隐藏后废弃旧回调，慢放
     assert.equal(page.playing, false)
 })
 
-test('扫光在量测完成后只挂载一次，主题变化、重播与卸载都会释放旧图层', async t => {
+test('微信旧页面更新未结束时，新页面仍能挂载扫光并切换到划卡', async t => {
+    const targets = new Set(['MP-WEIXIN'])
+    const pending = { nextTick: () => new Promise(() => {}), useMioTheme: () => ({ isDark: true }) }
+    const { state } = await mount(t, 'pages/component/motion.uvue', {}, {
+        ...pending, scenes, sampleFor, onHide() {}, onShow() {}
+    }, {}, targets)
+    const page = proxyRefs(state)
+    page.selectScene('gradient')
+    await nextTick()
+    assert.equal(page.mounted, true)
+    let measured = 0
+    await mount(t, 'pages/component/motion/stage.uvue', {
+        run: page.run, driver: 'auto', speed: 1, sample: page.sample
+    }, {
+        ...pending, createMotion: () => ({ dispose() {} }), numberOutput: () => ({}), circleOutput: () => ({}),
+        sequence() {}, transition() {}, sweep: () => '静态文字',
+        readElementRect: async () => { measured++ }
+    }, {}, targets)
+    await nextTick()
+    assert.equal(measured, 1)
+    page.selectScene('deck')
+    await nextTick()
+    const deck = await mount(t, 'laboratory/motion/swipe-deck.uvue', {
+        run: page.run, driver: 'auto', threshold: page.sample.threshold
+    }, {
+        ...pending, uni: { getWindowInfo: () => ({ windowWidth: 375 }) },
+        createMotion: () => ({ dispose() {} }), bindDeck: () => ({ active: true, path: 'weixin' })
+    }, {}, targets)
+    await nextTick()
+    assert.equal(deck.events[0]?.[2]?.path, '微信 WXS')
+})
+
+test('调试页仅在暗色扫光时换用卡片底色，切换场景或回到亮色时恢复', async t => {
     const { reactive } = await import('vue')
+    const theme = reactive({ isDark: true })
+    const { page } = await lab(t, theme)
+    const { descriptor } = parse(preprocess(new URL('../../pages/component/motion.uvue', import.meta.url)))
+    const render = compile(descriptor.template.content, { isCustomElement: () => true, comments: false })
+    const darkStage = async () => (await renderToString(h(() => render(page, [])))).includes('motion-sweep-dark')
+    assert.equal(await darkStage(), false)
+    page.selectScene('gradient')
+    await nextTick()
+    assert.equal(await darkStage(), true)
+    theme.isDark = false
+    assert.equal(await darkStage(), false)
+    theme.isDark = true
+    page.selectScene('loop')
+    await nextTick()
+    assert.equal(await darkStage(), false)
+})
+
+test('扫光保持亮色配色，暗色底字可读且与高光有明显亮度差，重播和换色释放旧层', async t => {
+    const { reactive } = await import('vue')
+    const { darkPalette, lightPalette, readableColorOn } = await import(mioSource('utils/mio/components/color.ts'))
     const theme = reactive({ isDark: false })
-    const calls = []
+    const calls = [], colors = []
     const api = {
         to(paints, settings) {
             calls.push([paints.length, settings.duration, settings.repeat])
@@ -287,17 +339,23 @@ test('扫光在量测完成后只挂载一次，主题变化、重播与卸载�
         createMotion: () => api, numberOutput: () => ({}), circleOutput: () => ({}),
         sequence() {}, transition() {}, readElementRect: async () => ({ width: 120 }),
         useMioTheme: () => theme,
-        sweep(fx, label, bar, palette, glint) {
+        sweep(fx, label, bar, palette) {
             assert.equal(fx, api)
-            assert.equal(glint, theme.isDark ? palette.emphasisColor : palette.fourthColor)
+            colors.push(palette)
             return [{}, {}]
         }
     })
     await new Promise(resolve => setImmediate(resolve))
     const shot = [2, 7200, -1]
     assert.deepEqual(calls, [shot])
+    assert.deepEqual([colors[0].base, colors[0].glint], [lightPalette.secondaryColor, lightPalette.fourthColor])
     theme.isDark = true
     await nextTick()
+    const { base, glint, primary, primaryText } = colors[1]
+    assert.equal(glint, darkPalette.emphasisColor)
+    assert.equal(readableColorOn(base, darkPalette.emphasisBg), base)
+    assert.equal(readableColorOn(base, glint, 3), base)
+    assert.deepEqual([primary, primaryText], [darkPalette.primary, darkPalette.primaryText])
     stage.props.sample = sampleFor('gradient', true, 1)
     await nextTick()
     stage.unmount()

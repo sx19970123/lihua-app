@@ -10,7 +10,8 @@
 
 		<view class="demo-section">
 			<mio-card :title="scene.title" :extra="original ? scene.source : path">
-				<view class="demo-stage demo-stage-stretch motion-stage">
+				<view class="demo-stage demo-stage-stretch motion-stage"
+					:class="sample.id === 'gradient' && theme.isDark ? 'motion-sweep-dark' : ''">
 					<SwipeDeck v-if="mounted && sample.id === 'deck'" :run="run" :threshold="sample.threshold"
 						:driver="route === 'auto' ? 'auto' : 'script'" @signal="onSignal" @status="onStatus" />
 					<MotionReference v-else-if="mounted && original" :sample="sample" :run="run" @signal="onSignal" />
@@ -55,15 +56,18 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+	import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue'
 	import { onHide, onShow } from '@dcloudio/uni-app'
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import { useMioTheme } from '@/utils/mio/theme'
 	import SwipeDeck from '@/laboratory/motion/swipe-deck.uvue'
 	import MotionReference from './motion/reference.uvue'
 	import MotionStage from './motion/stage.uvue'
 	import { sampleFor, scenes } from './motion/scenes'
 	import type { LabStatus, Command } from './motion/scenes'
 
+	const page = getCurrentInstance()!.proxy!
+	const theme = useMioTheme()
 	const allRoutes = [
 		{ label: '原版', value: 'original' }, { label: 'Motion', value: 'auto' }, { label: '强制兼容', value: 'script' }
 	]
@@ -148,7 +152,8 @@
 		started = Date.now()
 		entries.value = []
 		record(scene.value.label + ' · ' + (option.value ? scene.value.option : '默认条件'))
-		nextTick(() => {
+		// 微信快速重进时，旧页可能仍有未回调的 setData。只等当前页卸载上一场景。
+		page.$nextTick(() => {
 			if (visible && run.value === id) mounted.value = true
 		})
 	}
@@ -199,6 +204,10 @@
 
 	.motion-stage {
 		min-height: 144px;
+	}
+
+	.motion-sweep-dark {
+		background-color: var(--mio-emphasis-bg);
 	}
 
 	.motion-options {
