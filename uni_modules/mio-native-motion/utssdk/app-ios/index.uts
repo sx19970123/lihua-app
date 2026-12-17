@@ -1,0 +1,51 @@
+import { UIView } from 'UIKit'
+import { PrepareMotionNode, PlayMotion, StopMotion, BindMotionDrag, SetMotionDrag } from '../interface.uts'
+
+// 只在提交期间保留目标。逐一解析 UniElement，避免把原生对象放进 JSON 或嵌套参数。
+const pending = new Map<string, UIView[]>()
+
+export const prepareMotionNode: PrepareMotionNode = function(id: string, element: UniElement): boolean {
+	const view = element.getIOSView()
+	if (view == null) return false
+	// 编译成 Swift 后 Array 是值类型，追加完成后再写回。
+	let views: UIView[] = pending.get(id) ?? []
+	views.push(view!)
+	pending.set(id, views)
+	return true
+}
+
+function takeViews(id: string): UIView[] | null {
+	let views = pending.get(id)
+	if (!pending.delete(id)) views = null
+	return views
+}
+
+export const playMotion: PlayMotion = function(id: string, data: string, done: (error: string) => void): boolean {
+	const views = takeViews(id)
+	if (views == null) return false
+	MioMotion.play(id = id, views = views!, data = data, done = done)
+	return true
+}
+
+export const stopMotion: StopMotion = function(id: string): number | null {
+	// 暂存阶段还没有启动动画或注册手势。
+	if (pending.delete(id)) return null
+	MioMotion.stop(id = id)
+	return MioMotionDrag.detach(id = id)
+}
+
+@UTSJS.keepAlive
+export function listenMotionDrags(input: (id: string, phase: string, value: number, speed: number) => void): void {
+	MioMotionDrag.listen(input = input)
+}
+
+export const bindMotionDrag: BindMotionDrag = function(id: string, area: UniElement, data: string): boolean {
+	const host = area.getIOSView()
+	const views = takeViews(id)
+	if (host == null || views == null) return false
+	return MioMotionDrag.attach(id = id, host = host!, views = views!, data = data)
+}
+
+export const setMotionDrag: SetMotionDrag = function(id: string, value: number): void {
+	MioMotionDrag.set(id = id, value = value)
+}

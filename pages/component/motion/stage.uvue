@@ -1,0 +1,481 @@
+<template>
+	<view class="motion-stage-inner">
+		<view v-if="sample.id === 'transition'" class="sample-center motion-transition">
+			<view ref="tile" :flatten="false">
+				<view v-if="visible" class="sample-tile">
+					<mio-icon name="check" :size="32" color="var(--mio-on-color)" />
+				</view>
+			</view>
+		</view>
+
+		<view v-else-if="sample.id === 'sequence'" class="sample-stars">
+			<view v-for="index in sample.count" :key="index" class="sample-star">
+				<view v-if="index === sample.count" class="motion-sparks">
+					<view v-for="i in sample.particles" :key="i" ref="sparks" class="motion-spark" :flatten="false">
+						<mio-icon name="star-filled" :size="28" :color="tint" />
+					</view>
+				</view>
+				<view ref="stars" :flatten="false">
+					<mio-icon name="star-filled" :size="28" :color="tint" />
+				</view>
+			</view>
+		</view>
+
+		<view v-else-if="sample.id === 'loop'" ref="viewport" class="sample-marquee motion-clip">
+			<view ref="strip" class="motion-row" :flatten="false">
+				<text ref="label" class="demo-body-text motion-line">{{ sample.text }}</text>
+				<view class="motion-space" />
+				<text class="demo-body-text motion-line">{{ sample.text }}</text>
+			</view>
+		</view>
+
+		<view v-else-if="sample.id === 'drag'" ref="hit" class="motion-drag" :flatten="false">
+			<view ref="track" class="motion-rail motion-slider-track">
+				<view ref="fill" class="motion-fill" :flatten="false" />
+			</view>
+			<view ref="thumb" class="motion-handle" :flatten="false">
+				<view class="motion-knob">
+					<text v-if="sample.showValue && touching" class="motion-readout">{{ readout }}</text>
+				</view>
+			</view>
+		</view>
+
+		<view v-else-if="sample.id === 'elastic'" class="sample-center">
+			<view ref="hit" class="motion-switch" :flatten="false">
+				<view class="motion-rail motion-switch-track">
+					<view ref="fill" class="motion-fill" :flatten="false" />
+				</view>
+				<view ref="thumb" class="motion-handle motion-switch-thumb" :flatten="false">
+					<view class="motion-knob" />
+				</view>
+			</view>
+		</view>
+
+		<view v-else-if="sample.id === 'value'">
+			<view class="sample-center">
+				<view v-if="sample.mode === 'roll'" class="motion-clip" :style="layout.window">
+					<text v-for="glyph in layout.glyphs" :key="glyph.id" class="motion-digit motion-glyph"
+						:style="glyph.style">{{ glyph.char }}</text>
+				</view>
+				<text v-else class="motion-digit">{{ text }}</text>
+			</view>
+			<view class="sample-track motion-rail">
+				<view ref="fill" class="motion-fill motion-progress" :flatten="false" />
+			</view>
+		</view>
+
+		<view v-else-if="sample.id === 'layout'" class="motion-flow">
+			<view ref="body" class="motion-body motion-clip">
+				<view ref="content" class="motion-content">
+					<text ref="row" class="demo-body-text">第 1 行</text>
+					<text v-for="i in sample.expandedRows - 1" :key="i" class="demo-body-text">第 {{ i + 1 }} 行</text>
+				</view>
+			</view>
+			<view class="sample-edge" />
+		</view>
+
+		<view v-else-if="sample.id === 'draw'" class="sample-center">
+			<canvas :id="canvasId" type="2d" :style="canvasStyle" />
+			<text v-if="!ready" class="demo-label">等待画布就绪</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+	import { createMotion, type DragHandle, type Playback } from '@/shared/mio/motion/index'
+	import { darkPalette, lightPalette } from '@/utils/mio/components/color'
+	import { readElementRect, observeElementSize } from '@/utils/mio/components/measure'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { circleOutput, numberOutput } from './outputs'
+	import { sequence, transition } from './recipes'
+	import type { Command, LabStatus, MotionSample } from './scenes'
+
+	const props = defineProps<{ sample: MotionSample, run: number, speed: number, driver: 'auto' | 'script' }>()
+	const emit = defineEmits<{
+		(e: 'signal', run: number, text: string): void
+		(e: 'status', run: number, status: LabStatus): void
+	}>()
+	const api = createMotion({ driver: props.driver })
+	const theme = useMioTheme()
+	const tint = computed(() => (theme.isDark ? darkPalette : lightPalette).primary)
+	const first = props.sample
+	const run = props.run
+	const visible = ref(true)
+	const touching = ref(false)
+	const readout = ref(60)
+	const tile = shallowRef<UniElement | null>(null)
+	const stars = shallowRef<UniElement[]>([])
+	const sparks = shallowRef<UniElement[]>([])
+	const viewport = shallowRef<UniElement | null>(null)
+	const strip = shallowRef<UniElement | null>(null)
+	const label = shallowRef<UniElement | null>(null)
+	const hit = shallowRef<UniElement | null>(null)
+	const track = shallowRef<UniElement | null>(null)
+	const thumb = shallowRef<UniElement | null>(null)
+	const fill = shallowRef<UniElement | null>(null)
+	const body = shallowRef<UniElement | null>(null)
+	const content = shallowRef<UniElement | null>(null)
+	const row = shallowRef<UniElement | null>(null)
+	const { text, layout, play: playNumber } = numberOutput(api, first.id === 'value' ? first.target : 0)
+	const { canvasId, canvasStyle, progress, ready } = circleOutput(api, first, () => theme.isDark)
+
+	let alive = true
+	let prepared = false
+	let generation = 0
+	let measuring = 0
+	let playback: Playback | null = null
+	let drag: DragHandle | null = null
+	let relay: ReturnType<typeof sequence> | null = null
+	let reversed = false
+	let travel = 0
+	let collapsedHeight = 0
+	let expandedHeight = 0
+	let watchSize: (() => void) | null = null
+
+	function signal(text: string) {
+		if (alive) emit('signal', run, text)
+	}
+
+	function status(info: LabStatus) {
+		if (alive) emit('status', run, info)
+	}
+
+	function report() {
+		if (!playback) return
+		const { state, path, reason } = playback
+		status({
+			state, reason, rewound: state === 'finished' && reversed,
+			path: state === 'failed' ? '执行失败' : path === 'ios' ? 'iOS 图层' : path === 'instant' ? '即时' : '通用时钟'
+		})
+	}
+
+	function control(command: Command) {
+		if (!playback) return
+		if (command === 'toggle') {
+			if (playback.state === 'paused') playback.resume()
+			else playback.pause()
+		} else if (command === 'reverse') {
+			reversed = !reversed
+			playback.reverse()
+		} else if (command === 'cancel') playback.cancel()
+		else playback.finish()
+		report()
+	}
+
+	defineExpose({ control })
+
+	function bind(sample: Extract<MotionSample, { id: 'drag' | 'elastic' }>, previous: number) {
+		const slider = sample.id === 'drag'
+		const length = slider ? travel : 28
+		const value = (px: number) => Math.round(px / length * (slider ? 100 : 1))
+		drag?.dispose()
+		const initial = drag && previous > 0 ? drag.value / previous : slider ? sample.initial / 100 : 0
+		touching.value = false
+		drag = api.bindDrag(hit.value!, {
+			axis: 'x', range: [0, length], initial: initial * length, step: length / (slider ? 100 : 1),
+			inertia: slider, overshoot: !slider && sample.stretch ? 10 : 0,
+			bindings: [
+				{ target: thumb.value!, property: 'x', output: [0, length] },
+				{ target: fill.value!, property: 'x', output: slider ? [-length, 0] : [-64, 0] }
+			],
+			onStart(n) {
+				touching.value = true
+				readout.value = value(n)
+				signal('drag-start · ' + readout.value)
+			},
+			onChange: slider && sample.showValue ? n => { readout.value = value(n) } : undefined,
+			onRelease(n) {
+				touching.value = false
+				signal('drag-end · ' + value(n))
+			},
+			onComplete(n) { signal('落位 · ' + (slider ? value(n) : n > 0 ? '开' : '关')) },
+			onCancel() {
+				touching.value = false
+				signal('手势已取消')
+			}
+		})
+		status({ path: drag.path === 'ios' ? 'iOS 手势' : '通用手势', reason: drag.reason })
+	}
+
+	function play(sample: MotionSample) {
+		const id = ++generation
+		const speed = props.speed
+		const wasVisible = visible.value
+		reversed = false
+		const options = {
+			onFallback(reason: string) {
+				if (id === generation) status({ path: '通用时钟', state: 'running', reason })
+			},
+			onError(reason: string) {
+				if (id === generation) status({ path: '执行失败', state: 'failed', reason })
+			},
+			onComplete() {
+				if (!alive || id !== generation) return
+				report()
+				if (reversed) {
+					visible.value = wasVisible
+					signal('反向播放完成')
+					return
+				}
+				if (sample.id === 'transition') {
+					visible.value = sample.show
+					signal(sample.show ? 'enter · 入场' : 'after-leave · 已移除')
+				} else signal(sample.id === 'value' ? 'finish · 计数完成' : '播放完成')
+			},
+			onCancel() {
+				if (!alive || id !== generation) return
+				report()
+				signal('停在当前画面')
+			}
+		}
+		switch (sample.id) {
+			case 'transition':
+				if (!visible.value) {
+					visible.value = true
+					api.set(tile.value!, { opacity: 0, scale: sample.preset === 'modal' ? 1.18 : 1 })
+				}
+				playback = transition(api, tile.value!, sample, speed, options)
+				break
+			case 'sequence':
+				if (!sample.trigger) return
+				if (stars.value.length !== sample.count || sparks.value.length !== sample.particles) {
+					throw new Error('星标或粒子节点尚未就绪')
+				}
+				relay = sequence(api, stars.value, sparks.value, sample, speed, options, relay?.posesAt(relay.handle.time) ?? [])
+				playback = relay.handle
+				break
+			case 'loop':
+				if (!sample.active || !travel) {
+					playback?.cancel()
+					playback = null
+					api.set(strip.value!, { x: 0 })
+					status({ path: travel ? '已停止' : '无需滚动' })
+					return
+				}
+				playback = api.fromTo(strip.value!, { x: 0 }, { ...options, x: -travel, ease: 'linear',
+					duration: travel / sample.speed * 1000 / speed, repeat: -1 })
+				break
+			case 'value':
+				playback = playNumber(sample, fill.value!, speed, options)
+				break
+			case 'layout': {
+				const height = sample.rows > 1 ? expandedHeight : collapsedHeight
+				const distance = Math.abs(height - (parseFloat(body.value!.style.getPropertyValue('height')) || collapsedHeight))
+				const duration = Math.round(Math.min(360, Math.max(140, 24 * Math.sqrt(distance))) / speed)
+				signal('目标 ' + Math.round(height) + ' px · ' + duration + ' ms')
+				playback = api.to(body.value!, { ...options, height, duration, ease: [1 / 3, 2 / 3, 2 / 3, 1] })
+				break
+			}
+			case 'draw':
+				playback = api.to(progress, { ...options, value: sample.target, duration: 380 / speed, ease: 'outCubic' })
+				break
+			default: return
+		}
+		report()
+	}
+
+	function fail(error: unknown) {
+		status({ path: '无法运行', reason: String(error) })
+		signal('请复位重试')
+	}
+
+	// 只在首次挂载和尺寸变化时量测。所有异步结果都限定在当前实例、当前轮次内。
+	async function prepare() {
+		const ticket = ++measuring
+		const current = () => alive && ticket === measuring
+		const previous = travel
+		try {
+			await nextTick()
+			if (!current()) return
+			if (first.id === 'drag') {
+				const box = await readElementRect(track.value)
+				if (!current()) return
+				if (!box?.width) throw new Error('未取得轨道宽度')
+				travel = box.width
+			} else if (first.id === 'loop') {
+				const [box, line] = await Promise.all([readElementRect(viewport.value), readElementRect(label.value)])
+				if (!current()) return
+				if (!box?.width || !line?.width) throw new Error('未取得文字宽度')
+				travel = line.width > box.width ? line.width + 24 : 0
+			} else if (first.id === 'layout') {
+				// 外层裁切并参与文档流，内层保留完整内容。变换期间不必逐帧量测。
+				const [line, full] = await Promise.all([readElementRect(row.value), readElementRect(content.value)])
+				if (!current()) return
+				if (!line?.height || !full?.height || full.height <= line.height) throw new Error('未取得内容自然高度')
+				collapsedHeight = line.height
+				expandedHeight = full.height
+				api.set(body.value!, { height: first.rows > 1 ? expandedHeight : collapsedHeight })
+			}
+			if (prepared && previous === travel) return
+			const sample = props.sample
+			if (sample.id === 'drag' || sample.id === 'elastic') bind(sample, previous)
+			if (first.id === 'value') api.set(fill.value!, { scaleX: first.target / 100 })
+			if (sample.id === 'loop' || (!prepared && sample !== first)) play(sample)
+			if (!prepared && (first.id === 'loop' || first.id === 'drag')) {
+				const node = first.id === 'loop' ? viewport.value : track.value
+				if (node) watchSize = observeElementSize(node, prepare)
+			}
+			prepared = true
+		} catch (error) {
+			if (current()) fail(error)
+		}
+	}
+
+	onMounted(prepare)
+	watch(() => props.sample, sample => {
+		if (!prepared || !alive) return
+		try { play(sample) } catch (error) { fail(error) }
+	}, { flush: 'post' })
+	onBeforeUnmount(() => {
+		alive = false
+		watchSize?.()
+		api.dispose()
+	})
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+	@import './samples.scss';
+
+	.motion-stage-inner {
+		overflow: visible;
+	}
+
+	.motion-transition {
+		overflow: visible;
+	}
+
+	.motion-sparks {
+		position: absolute;
+		width: 28px;
+		height: 28px;
+		top: var(--mio-gap-xs);
+		left: var(--mio-gap-xs);
+		overflow: visible;
+	}
+
+	.motion-spark {
+		position: absolute;
+		width: 28px;
+		height: 28px;
+		opacity: 0;
+		overflow: visible;
+	}
+
+	.motion-clip {
+		overflow: hidden;
+		position: relative;
+	}
+
+	.motion-row {
+		flex-direction: row;
+		width: 1800px;
+		align-items: center;
+	}
+
+	.motion-line {
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
+
+	.motion-space {
+		width: 24px;
+		flex-shrink: 0;
+	}
+
+	.motion-drag {
+		height: var(--mio-hit-size);
+		justify-content: center;
+		position: relative;
+	}
+
+	.motion-rail {
+		height: 8px;
+		background-color: var(--mio-inactive-bg);
+		border-radius: 4px;
+		overflow: hidden;
+	}
+
+	.motion-slider-track {
+		margin-left: 14px;
+		margin-right: 14px;
+	}
+
+	.motion-fill {
+		width: 100%;
+		height: 100%;
+		background-color: var(--mio-primary);
+	}
+
+	.motion-progress {
+		transform-origin: left top;
+	}
+
+	.motion-handle {
+		position: absolute;
+		width: 28px;
+		height: 28px;
+		overflow: visible;
+	}
+
+	/* iOS 的阴影可能挂在宿主外层，移动包含阴影的整个容器。 */
+	.motion-knob {
+		width: 28px;
+		height: 28px;
+		border-radius: 14px;
+		background-color: var(--mio-on-color);
+		box-shadow: var(--mio-shadow-sm);
+		align-items: center;
+		justify-content: center;
+	}
+
+	.motion-readout {
+		font-size: var(--mio-text-2xs);
+		line-height: var(--mio-leading-2xs);
+		color: var(--mio-primary-solid);
+		font-weight: 600;
+	}
+
+	.motion-switch {
+		width: 64px;
+		height: var(--mio-hit-size);
+		position: relative;
+		justify-content: center;
+		overflow: visible;
+	}
+
+	.motion-switch-track {
+		height: 36px;
+		border-radius: 18px;
+	}
+
+	.motion-switch-thumb {
+		left: 4px;
+	}
+
+	.motion-digit {
+		font-size: var(--mio-text-2xl);
+		line-height: var(--mio-leading-2xl);
+		font-weight: 700;
+		color: var(--mio-emphasis-color);
+		text-align: center;
+	}
+
+	.motion-glyph {
+		position: absolute;
+		top: 0;
+	}
+
+	.motion-flow {
+		height: 96px;
+	}
+
+	.motion-body {
+		height: var(--mio-leading-base);
+	}
+
+	.motion-content {
+		flex-shrink: 0;
+	}
+</style>

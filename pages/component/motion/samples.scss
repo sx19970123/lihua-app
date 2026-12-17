@@ -1,0 +1,39 @@
+.sample-center {
+	align-items: center;
+}
+
+.sample-tile {
+	width: 64px;
+	height: 64px;
+	border-radius: var(--mio-radius);
+	background-color: var(--mio-primary);
+	align-items: center;
+	justify-content: center;
+}
+
+.sample-stars {
+	flex-direction: row;
+	justify-content: center;
+	overflow: visible;
+}
+
+.sample-star {
+	padding: var(--mio-gap-xs);
+	overflow: visible;
+}
+
+.sample-marquee {
+	width: 100%;
+	max-width: 260px;
+	align-self: center;
+}
+
+.sample-track {
+	margin-top: var(--mio-gap-md);
+}
+
+.sample-edge {
+	margin-top: var(--mio-gap-sm);
+	height: 2px;
+	background-color: var(--mio-primary);
+}

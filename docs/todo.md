@@ -6,12 +6,28 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 当前进度（2026-12-17）
 
-- 本阶段 10 个基础组件已完成 9 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)、[Progress 进度条](./mio-ui.md#进度条)和 [ProgressCircle 环形进度条](./mio-ui.md#环形进度条)。剩余头像，完成后从 Select 开始做组合组件。
+- 本阶段 10 个基础组件已完成 9 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)、[Progress 进度条](./mio-ui.md#进度条)和 [ProgressCircle 环形进度条](./mio-ui.md#环形进度条)。
+- **当前先做 [Mio Motion 动效专项](#当前专项-mio-motion)。** 存量动效已归类，先在独立调试页逐项验证插件，再回到 Slider 等组件做对照。专项完成后继续头像，再按[七批计划](#开发顺序与工期)完善现有组件并做全库回归，随后从 [Select](#第三阶段组合组件) 开始做组合组件。动效专项单独跟踪，基础组件计数保持 9/10。
 - Slider 功能开发已完成。Lite 和标准版共用自绘滑块，标准版另支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 4 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
 - 当前发布清单包含 51 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
-- `npm run mio:test` 全部 814 项测试通过，其中 ProgressCircle 30 项，Progress 62 项，Empty 4 项，Stepper 40 项，Rate、Reaction 和共享动效共 42 项。`npm run mio:check` 和 `npm run mio:build` 均通过。真机待验收场景见各组件清单。
+- 本次工作区的 `npm run mio:test` 全部 849 项通过，其中 Motion 核心 26 项、调试页 8 项，ProgressCircle 30 项，Progress 62 项，Empty 5 项，Stepper 40 项，Rate、Reaction 和共享动效共 42 项。Motion 另有 28 项 UIKit 检查在 iOS 模拟器通过。两套模块的 Lite 与标准版均通过 `npm run mio:check`、`npm run motion:build` 和 `npm run mio:build` 的对应检查与构建。真机待验收场景见各组件清单。
+
+## 当前专项 Mio Motion
+
+**先保留完整效果和交互，再在行为等价的实现中选实测开销最低的一种。** 组件只通过一个 Motion API 描述动效。三端原生插件、框架动画和兼容实现由 Motion 内部选择。独立渲染线程是可利用的优化能力。详细设计、实施顺序和验收条件见 [Mio Motion 实施计划](./mio-motion.md)。
+
+- [x] 从 56 个组件目录中整理出 28 个直接实现动效的组件，按[驱动、输出、编排与中断](./mio-motion.md#现有动效可以怎样拆)归纳共性，保留 [Slider 逻辑基线](./mio-motion.md#slider-基线与真机对照)。
+- [x] 建立[独立调试页](./mio-motion.md#独立调试页)。从「组件 → 基础 → 动效调试」进入。过渡、编排、循环、跟手、弹性、追值、收展、绘制八组均有原版、Motion 和强制兼容路径。
+- [x] 实现独立 [Motion API](./mio-motion-api.md) 与 iOS 插件打样。两版分别安装到空白工程，验证原生播放、手势、回退、停播与中断。已记录[模拟器结果和踩坑](./mio-motion.md#开发记录)，尚未改动生产组件。
+- [x] 显隐组件定名为 `mio-motion-transition`，布局组件定名为 `mio-motion-layout`。独立动画引擎沿用 `mio-motion`。
+- [ ] **下一步**　重编 iOS 基座后在真机复查[入场结束闪帧](./mio-motion.md#2026-12-17--入场结束时闪回起始缩放)。按[同一份输入](../pages/component/motion/scenes.ts)试验折返、重抓和多实例，记录帧间隔与触摸延迟。保留整组回退，其他[首版取舍](./mio-motion-api.md#待定取舍)待定。其余平台等维护者回家后继续。
+- [ ] [建议先试接真实弹窗](./mio-motion.md#真实组件试接建议)。用 `mio-motion-transition` 验证遮罩与面板同步、退场重开、事件时机和插槽卸载。覆盖淡入、弹窗、底部滑入及现有调用方后再退役 `mio-transition`。
+- [ ] 回到 [Slider 示例](../pages/component/slider.uvue)的「音量」场景做真机对照。先比较单把手与色条的跟手延迟，再恢复读数、形变和惯性对比完整效果。联测多层遮罩和弹窗、树与容器的高度同步。
+- [ ] 在 Mio UI 内部验证布局协调。先让展开内容和后续节点同步移动，再核对自然高度、嵌套通知和 Tree。验收后由可选的 `mio-motion-layout` 替换 `mio-resize-transition`，独立 Motion API 只编排显式传入的目标。
+- [ ] 按[迁移清单](./mio-motion.md#存量动效与迁移顺序)逐组替换，补全缺失能力。每组核对原版、标准版和 Lite 的行为，移除组件内并行的动画实现。
+- [ ] 按[完成条件](./mio-motion.md#专项完成条件)做跨端回归，记录性能对照、回退原因和未覆盖项。完成后接回头像。
 
 ## 第一阶段：基础组件
 
@@ -85,9 +101,86 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] ProgressCircle 清晰度与退场 — 微信开发者工具三倍屏确认 48px 圆环使用 144×144 位图。Android 12（骁龙 660）真机录屏检查三张图片同时完成模拟上传，扇形中心镂空，扇形和传统圆环的外圈均能扩散消失。
 - [x] ProgressCircle Android 标准版 — 两种模式全程由 Kotlin 绘制。在同一台骁龙 660 手机上同时模拟三张图片上传，按 `gfxinfo framestats` 统计点击后 7.46 秒内的窗口绘制。扇形由每秒 32.3 次提高至 57.5 次，传统圆环达到 56.7 次。真机检查了上传失败时三处图标、重试和退场后停帧。
 - [ ] [ProgressCircle 真机验收](../pages/component/progress-circle.uvue) — 在图片上传中切换模式和尺寸，检查圆角、遮罩、满圆镂空与散开范围。中途失败并重试，离页后再返回。微信小程序另检查多张图片同时更新、滚动和图片点击。
-- [ ] 头像 — 拟名 `mio-avatar`，sard `avatar`、`avatar-group`
+- [ ] 头像 — [Mio Motion 专项](#当前专项-mio-motion)完成后继续。拟名 `mio-avatar`，sard `avatar`、`avatar-group`
 
-## 第二阶段：组合组件
+## 第二阶段：完善现有组件
+
+优先完善早期为 App 单一场景编写的组件。换到另一个 uni-app x 项目后，常见用法应能直接实现，默认搭配自然，操作中断或失败后可以恢复。Input 和 Tree 的通用能力缺口最大。Input、Checkbox、Radio 的交互重点参考 [Slider](./mio-ui.md#滑块) 和 [Stepper](./mio-stepper.md) 的按压、状态切换和回位体验。
+
+- [x] 2026-12-17 对照公开接口、[Demo](../pages/component/menu.uvue) 和实际调用，初步盘点了[发布清单](../scripts/mio-components.json)内的 51 个组件和清单外的 5 个菜单与预览组件。已列出 [6 组重点完善项](#重点完善)和 [7 组针对性增强项](#针对性增强)，共涉及 18 个组件。尚未逐个完成真机视觉复审。
+- [ ] 头像完成后，把实际交付的头像组件加入组合验证。每批先核对现有用法和复现场景，优先解决误操作、值丢失和跨端行为差异。下列新增能力按实际需求取舍，保留已有公开行为，单页业务逻辑留给调用方。
+
+### 开发顺序与工期
+
+**前四批预计 3.5–5 个工作日，七批合计预计 8–12 个工作日。** 工期从头像完成后算到全库回归结束，不含 Mio Motion 专项、头像和 Select。估算假设各批依次开发、复用现有实现且测试设备可用。前六批包含对应的示例、说明和行为测试。
+
+首周目标是完成前四批。届时根据各端输入法和手势的实测结果更新排期。后续工期主要取决于 Tree 在大量节点下的性能、异步加载与多选联动、轮播与 Tabs 的同步，以及真机回归发现的问题。
+
+| 批次 | 组件 | 本批重点 | 预计工作日 |
+| --- | --- | --- | ---: |
+| 1 | Badge、Tag、TagGroup | 用头像验证角标，补标签的选择与关闭反馈 | 1 |
+| 2 | Input、CodeInput | 从输入、清空、确认到验证码失败重试 | 1–1.5 |
+| 3 | Checkbox、CheckboxGroup、Radio、RadioGroup | 独立与成组选择、半选、禁用和选中动效 | 1–1.5 |
+| 4 | List、ListItem、Card | 在[通知设置](../pages/index/index.uvue)验证字段、说明、行内操作和卡片搭配 | 0.5–1 |
+| 5 | Tree | 先核对单选与重复提交，再验证父子多选、异步子节点和大量节点下的性能 | 1.5–2 |
+| 6 | Text、Swiper、SwipeAction、WheelPicker、WheelPickerView | 长内容、翻页联动、侧滑和滚轮的交互边界 | 2–3 |
+| 7 | 全库组合与跨端回归 | 按 [11 组清单](#分组清单)检查默认组合、异常恢复和两版独立接入 | 1–2 |
+
+### 重点完善
+
+- [ ] **[Input 输入框](../pages/component/input.uvue)**　[资料页](../components/user-setup/UserSetupUserBasics.uvue)的手机号和邮箱字段都使用 Input，当前无法分别指定键盘类型。补键盘类型、确认键与确认事件、主动聚焦、清除事件和错误状态。核对前后缀插槽、清除按钮、密码显隐与字数统计的布局，评估多行输入和输入格式化，检查格式化后的光标位置。
+- [ ] **[CodeInput 验证码输入](../pages/component/code-input.uvue)**　现有数字格、掩码、粘贴和完成事件。补自动聚焦、主动收起键盘、禁用、光标动效和错误反馈。检查提交时能否锁定输入，失败后能否重新输入并再次提交。
+- [ ] **[Checkbox 与 CheckboxGroup 复选框](../pages/component/checkbox.uvue)**　选项值目前只支持字符串，示例自行维护全选和反选。补半选、全选与反选、选择数量上下限、数字值、自定义颜色和形状。检查批量选择时能否保留禁用项的状态，以及连续勾选时的动效。
+- [ ] **[Radio 与 RadioGroup 单选框](../pages/component/radio.uvue)**　只读目前由组控制。评估独立只读、按选项数组生成、颜色与形状定制。核对选中动效和触感，避免重复点选、滚动取消或外部改值时多次反馈。
+- [ ] **[List 与 ListItem 列表](../pages/component/list.uvue)**　现有标题、右侧值和图标适合单行设置项。补描述行、必填标记、禁用态、上下布局、辅助信息和组底说明。长标题与长值并存时保留操作位，区分整行点击和内嵌控件的触区。
+- [ ] **[Tree 树形控件](../pages/component/tree.uvue)**　现有[默认部门](../components/user-setup/UserSetupDefaultDept.uvue)场景以筛选、单选和行内加载为主。补节点禁用、受控展开、复选、父子联动与半选、异步加载子节点及失败重试、自定义节点。区分空树和无匹配。先测大量节点下的首屏、筛选和展开性能，再决定渲染策略。
+
+### 针对性增强
+
+- [ ] **[Badge 徽标](../pages/component/badge.uvue)**　现有数字、封顶值、红点和自定义插槽。评估颜色、位置、偏移量、零值显示、文字徽标和数字变化动效。用不同尺寸的头像检查角标位置与裁切。
+- [ ] **[Tag 与 TagGroup 标签](../pages/component/tag.uvue)**　补单项禁用、整组禁用与只读、多选数量限制和 `change` 事件。核对选择反馈、关闭动效、跨页已选值与连续操作。
+- [ ] **[Card 卡片](../pages/component/card.uvue)**　评估无内距模式、分隔线开关、封面区域和禁用态。检查选中反馈、长标题与右侧操作的排布，保留玻璃模式自定义描边的已知限制。
+- [ ] **[Text 文本](../pages/component/text.uvue)**　现有换行与跑马灯。评估独立的单行和多行省略、展开收起、复制与文本装饰。检查长中文和连续无空格字符，复制时保留全文。
+- [ ] **[Swiper 轮播](../pages/component/swiper.uvue)**　保留日历依赖的有界翻页。评估自动播放、循环、指示器、纵向轮播和连续滑动进度，验证与 Tabs 联动。
+- [ ] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　评估图标按钮、自定义操作区、单个操作禁用、全滑触发和不同展开样式。确认中途取消、二次确认、加载和移除互不冲突。
+- [ ] **[WheelPicker 与 WheelPickerView 滚轮](../pages/component/wheel-picker.uvue)**　评估整组禁用与只读、主动定位、自定义空状态和错误状态。区分用户选中、选项改变后的自动回填和外部定位。
+
+### 已核对的行为与待办
+
+这四项均待处理。前三项的组件行为已通过逻辑测试复现，默认部门页的保存调用和第四项的轮播联动已核对源码。
+
+| 场景 | 当前行为 | 改进与验收 |
+| --- | --- | --- |
+| [Checkbox](../components/mio-checkbox/mio-checkbox.uvue) 在组内漏传 `value` | 按压未被拦截，点击却不更新选值。同场景下 [Radio](../components/mio-radio/mio-radio.uvue) 已禁用 | 统一缺值时的状态和反馈，补回有效值后可正常选择 |
+| [Tree](../components/mio-tree/core/tree-model.ts) 再次点选当前节点 | 仍发出 `update:current` 和 `select`，[默认部门页](../components/user-setup/UserSetupDefaultDept.uvue)会再次调用保存 | 区分点击与值变化，兼容既有 `select` 用法。验证同值不重复保存，失败后仍能重试 |
+| [TagGroup](../components/mio-tag-group/mio-tag-group.uvue) 切换选项 | 仅发出 `update:modelValue`，缺少其他选择组提供的 `change` | 验证单选、多选、取消和外部回写，用户每次实际改选只通知一次 `change` |
+| [Tabs 与轮播联动](../pages/component/tabs.uvue) | 示例自行测量页宽、换算滑动进度和同步最终选中页 | 评估复用这段逻辑，覆盖禁用页、快速折返和容器宽度变化 |
+
+### 分组清单
+
+第七批按下列分组回归，名称省略 `mio-` 前缀。Button 等已有能力较完整的组件以细节打磨和组合验证为主。Tooltip、Slider、CountTo、CountDown、Stepper、Rate、Reaction、Empty、Progress 和 ProgressCircle 作为质量参考，沿用第一阶段的专项记录，补测受影响的组合。
+
+- [ ] **输入与操作**（`input`、`code-input`、`button`、`card`）核对按钮按压、长文案、图标切换加载时的对齐、清空后的焦点、验证码重发和提交失败后的恢复。
+- [ ] **列表与行内操作**（`list`、`list-item`、`switch`、`swipe-action`）核对长标题与右侧内容对齐、整行和内嵌操作的点击范围、原生与自绘开关的值和事件。
+- [ ] **选择与分组**（`checkbox`、`checkbox-group`、`radio`、`radio-group`、`tag`、`tag-group`、`tree`）核对独立与成组使用、选项增删、外部改值和只读状态。
+- [ ] **内容与布局**（`text`、`icon`、`badge`、`divider`、`space`、`space-item`、第一阶段的头像组件）核对图文对齐、长内容换行、角标定位和图片失败回退。
+- [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`）核对分段器原生与自绘切换、长标签、动态换项、宽度变化和滑动中反向切换后的选中位置。
+- [ ] **日期与滚轮**（`calendar`、`time-picker`、`datetime-picker`、`wheel-picker`、`wheel-picker-view`）核对边界值、禁用项、联动更新和取消后的选值。
+- [ ] **弹层与提示**（`mask`、`modal`、`sheet`、`sheet-stack`、`tooltip`）核对多层开关、键盘避让、异步关闭、滚动接管和离页清理。
+- [ ] **菜单与预览**（`popover`、`popover-trigger`、`menu`、`button-menu`、`context-menu`）核对定位、滑选、异步返回和原生回退，单独记录 Lite 与标准版独立接入和发布准备情况。
+- [ ] **加载与图片**（`loading`、`load-more`、`refresh-scroll`、`empty`、`progress`、`progress-circle`、`image-cropper`）核对刷新与分页、空结果、失败重试、头像裁剪手势、导出异常和上传中途换图。
+- [ ] **数值与互动**（`count-to`、`count-down`、`slider`、`stepper`、`rate`、`reaction`）复用第一阶段的验证记录，补查连续操作、外部回写和动效中断。
+- [ ] **动效与反馈**（`ripple`、`transition`、`resize-transition`）在实际使用它们的组件中检查滚动取消、快速开合、内容变高和卸载。
+
+### 每组如何验收
+
+1. 对照[组件开发规范](../skills/create-component.md)核对公开属性、默认值、事件顺序、插槽和实例方法。兼容已有调用，按需补齐样例、用法说明和行为测试。
+2. 按 [Mio 设计语言](../skills/mio-design/SKILL.md)先用默认属性检查独立和组合效果。保留字号与行高，重点看 320px、375px 明暗主题下的长内容、触区和状态反馈。
+3. 按改动运行 `npm run mio:test` 和 `npm run mio:check`，按[发布前验收](./mio-ui.md#发布前验收)核对 Lite 与标准版。分别记录 iOS、Android、微信小程序和 Web 的编译、实际交互和待真机验证的场景，鸿蒙单独检查普通路径。
+
+组内每个组件都有结论，且本轮确定的改进都已完成并验证后，勾选该组。各组完成后进入第三阶段。
+
+## 第三阶段：组合组件
 
 先做 Select，交互形式待定。其余表单组件按下方清单跟进。
 
@@ -321,10 +414,6 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - **六个库都有**：Textarea 多行输入、Collapse 折叠面板、Grid 宫格、Search 搜索、Navbar 导航栏、NoticeBar 公告栏、ActionSheet 动作面板（现用 `uni.showActionSheet`）、Toast 轻提示（现用 `uni.showToast`）、IndexBar 索引栏、Stepper 步进器（已实现）、Slider 滑块（已实现）、Sidebar 侧边导航
 - **五个库有**：Cascader 级联选择、Image 增强图片（懒加载、加载与失败占位、点击预览）、Notify 消息通知、Row / Col 栅格、DropdownMenu 下拉筛选、BackTop 回到顶部、CountDown 倒计时（已实现）、NumberKeyboard 数字键盘、Signature 签名
 - **两到四个库有**：CountTo 数字动效（已实现）、Ellipsis 多行省略、TreeSelect 复选框多选树、Fab 悬浮按钮、Guide 引导、ShareSheet 分享面板、底部操作栏
-- **现有组件的功能缺口**：
-  - `mio-input` 只有单行，没有多行模式
-  - `mio-tree` 只有单选，没有复选框多选和异步加载子节点
-  - `mio-list-item` 没有描述行和必填标记
-  - `mio-checkbox` 没有半选
+- **现有组件的功能缺口**见第二阶段的[重点完善](#重点完善)和[针对性增强](#针对性增强)。
 - **Button** 已封装为 `mio-button`，内置按钮负责表单和平台能力。
 - **库级** 主题手动切换（现在只跟随系统）、国际化、测试、文档站、npm 包。Lite 和标准版的 `uni_modules` 包通过 `npm run mio:build` 生成。

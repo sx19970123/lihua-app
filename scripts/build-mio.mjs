@@ -10,6 +10,8 @@ const alias = '@/uni_modules/'
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
 const names = readJson(join(root, 'scripts/mio-components.json'))
 const metadata = readJson(join(root, 'scripts/mio-package.json'))
+const motion = readJson(join(root, 'scripts/motion-package.json'))
+const motionPlugins = motion.uni_modules.dependencies
 // 交付清单未包含对应组件时不带入专属插件。
 const plugins = metadata.uni_modules.dependencies.filter(id => {
     if (id === 'mio-native-menu') return names.includes('mio-button-menu') || names.includes('mio-context-menu')
@@ -31,16 +33,18 @@ const standardOnly = new Set([
     'shared/context-press.ts',
 ])
 const checkOnly = process.argv.includes('--check')
+const motionOnly = process.argv.includes('--motion')
 
 assert(names.length, '组件清单为空')
 assert.equal(names.length, new Set(names).size, '组件清单中存在重复条目')
 assert.equal(plugins.length, new Set(plugins).size, '原生插件清单中存在重复条目')
-for (const id of plugins) {
+for (const id of [...plugins, ...motionPlugins]) {
     assert.match(id, /^mio-native-[a-z0-9-]+$/)
     const plugin = readJson(join(modules, id, 'package.json'))
     assert.equal(plugin.id, id, '插件名与目录不一致')
     for (const dep of plugin.uni_modules?.dependencies ?? []) {
-        if (dep.startsWith('mio-native-')) assert(plugins.includes(dep), id + ' 缺失原生依赖 ' + dep)
+        const declared = motionPlugins.includes(id) ? motionPlugins : plugins
+        if (dep.startsWith('mio-native-')) assert(declared.includes(dep), id + ' 缺失原生依赖 ' + dep)
     }
 }
 for (const name of [...names, ...plugins]) assert.match(name, /^mio-[a-z0-9]+(?:-[a-z0-9]+)*$/)
@@ -53,17 +57,22 @@ const sources = [
     ['utils/mio', 'mio-ui/utils'],
     ...plugins.map(id => ['uni_modules/' + id, id]),
 ]
+const motionSources = [
+    ['shared/mio/motion', 'mio-motion'],
+    ...motionPlugins.map(id => ['uni_modules/' + id, id]),
+]
+const motionStandardOnly = new Set(['mio-motion/ios.ts', 'mio-motion/bridge.ts', 'mio-motion/keyframes.ts'])
 // 微信 WXS 除了由 script src 引入，还会通过 require 引用其他 WXS。
 const moduleFile = /\.(?:uvue|ts|scss|wxs)$/
 const imports = /(?:<(?:style|script)\b[^>]*\bsrc\s*=\s*|\bfrom\s+|(?:^|\s)@?import\s*\(?\s*|\b(?:url|require)\(\s*)['"]([^'"\r\n]+)['"]/gm
 
 // 同时处理别名和相对路径。组件与共享代码在交付包内的相对层级可能不同。
-function publishImports(text, source, file) {
+function publishImports(text, source, file, mappings) {
     return text.replace(imports, (match, request) => {
         const relative = request.startsWith('.')
         if (!relative && !request.startsWith('@/')) return match
         const path = relative ? posix.join(posix.dirname(source), request) : posix.normalize(request.slice(2))
-        const mapping = sources.find(([dir]) => path === dir || path.startsWith(dir + '/'))
+        const mapping = mappings.find(([dir]) => path === dir || path.startsWith(dir + '/'))
         assert(mapping, source + ' 引用了未登记的依赖 ' + request)
         const target = mapping[1] + path.slice(mapping[0].length)
         let next = relative ? posix.relative(posix.dirname(file), target) : alias + target
@@ -113,15 +122,19 @@ function selectEdition(text, file, lite) {
     return result.join('\n')
 }
 
-function collect(lite) {
+function collect(lite, standalone) {
     const files = new Map()
+    const mappings = standalone ? motionSources : sources
+    const dependencies = standalone ? motionPlugins : plugins
     function visit(sourceDir, dir) {
         for (const entry of readdirSync(join(root, sourceDir), { withFileTypes: true })) {
             if (entry.name.startsWith('.')) continue
             const source = sourceDir + '/' + entry.name
+            // Motion 目前独立交付。组件迁移前保持 UI 包的依赖和体积不变。
+            if (source === 'shared/mio/motion') continue
             const file = dir + '/' + entry.name
             const rel = file.slice('mio-ui/'.length)
-            if (lite && (standardOnly.has(rel) || /^native-.*\.uvue$/.test(entry.name))) continue
+            if (lite && (motionStandardOnly.has(file) || standardOnly.has(rel) || /^native-.*\.uvue$/.test(entry.name))) continue
             if (entry.isDirectory()) {
                 visit(source, file)
                 continue
@@ -132,24 +145,29 @@ function collect(lite) {
             else {
                 assert.match(file, /\.(?:uvue|ts|wxs|scss|json|uts|kt|swift|md)$/)
                 const text = selectEdition(data.toString(), source, lite)
-                files.set(file, moduleFile.test(file) ? publishImports(text, source, file) : text)
+                files.set(file, moduleFile.test(file) ? publishImports(text, source, file, mappings) : text)
             }
         }
     }
-    for (const [source, dir] of sources) {
-        if (!lite || !plugins.includes(dir)) visit(source, dir)
+    for (const [source, dir] of mappings) {
+        if (!lite || !dependencies.includes(dir)) visit(source, dir)
     }
-    const pkg = structuredClone(metadata)
-    pkg.displayName = lite ? 'Mio UI Lite' : 'Mio UI Standard'
-    pkg.uni_modules.dependencies = lite ? [] : plugins
-    files.set('mio-ui/package.json', JSON.stringify(pkg, null, 2) + '\n')
+    const pkg = structuredClone(standalone ? motion : metadata)
+    pkg.displayName += lite ? ' Lite' : ' Standard'
+    pkg.uni_modules.dependencies = lite ? [] : dependencies
+    files.set(pkg.id + '/package.json', JSON.stringify(pkg, null, 2) + '\n')
     return files
 }
 
 // 发布前检查两个隔离目录。即使插件恰好安装在宿主中，也不能掩盖包内漏带的文件。
-function verify(files, lite) {
+function verify(files, lite, standalone) {
     const errors = []
-    for (const name of names) {
+    if (standalone) {
+        assert(files.has('mio-motion/index.ts'), '缺少 Motion 入口')
+        for (const file of motionStandardOnly) assert.equal(files.has(file), !lite, file + ' 分版错误')
+        assert.equal(files.has('mio-native-motion/utssdk/app-ios/index.uts'), !lite, 'Motion 插件分版错误')
+    }
+    for (const name of standalone ? [] : names) {
         const dir = 'mio-ui/components/' + name
         assert(files.has(dir + '/' + name + '.uvue'), name + ' 缺少同名入口')
         assert(!files.has(dir + '/index.uvue'), name + ' 请移除旧入口')
@@ -162,7 +180,7 @@ function verify(files, lite) {
                 if (!files.has(posix.join(posix.dirname(file), path))) errors.push(file + ' 缺少 ' + path)
             }
         }
-        if (!file.startsWith('mio-ui/')) continue
+        if (!file.startsWith(standalone ? 'mio-motion/' : 'mio-ui/')) continue
         if (/\.(uts|kt|swift)$/.test(file)) errors.push(file + ' 原生代码应放入单独插件')
         if (/<\/?app-[a-z]|--std-|\bSTD_|@mio:/.test(text)) errors.push(file + ' 残留旧命名或版本标记')
         if (lite) {
@@ -174,7 +192,7 @@ function verify(files, lite) {
         }
         if (!moduleFile.test(file)) continue
         for (const [, request] of text.matchAll(imports)) {
-            if (request === 'vue' || request === '@dcloudio/uni-app') continue
+            if (!standalone && (request === 'vue' || request === '@dcloudio/uni-app')) continue
             const target = request.startsWith(alias) ? request.slice(alias.length)
                 : request.startsWith('.') ? posix.join(posix.dirname(file), request) : ''
             if (!['', '.ts', '.scss', '/index.ts', '/package.json'].some(ext => files.has(target + ext))) {
@@ -188,15 +206,17 @@ function verify(files, lite) {
     assert(!errors.length, errors.join('\n'))
 }
 
-const editions = new Map()
-for (const edition of ['lite', 'standard']) {
-    const files = collect(edition === 'lite')
-    verify(files, edition === 'lite')
-    editions.set(edition, files)
+const editions = []
+for (const standalone of checkOnly ? [false, true] : [motionOnly]) {
+    for (const edition of ['lite', 'standard']) {
+        const files = collect(edition === 'lite', standalone)
+        verify(files, edition === 'lite', standalone)
+        editions.push({ edition, files, standalone })
+    }
 }
-for (const [edition, files] of editions) {
+for (const { edition, files, standalone } of editions) {
     if (!checkOnly) {
-        const dest = join(root, 'dist/mio', edition, 'uni_modules')
+        const dest = join(root, standalone ? 'dist/motion' : 'dist/mio', edition, 'uni_modules')
         rmSync(dest, { force: true, recursive: true })
         for (const [path, data] of files) {
             const output = join(dest, path)
@@ -204,5 +224,5 @@ for (const [edition, files] of editions) {
             writeFileSync(output, data)
         }
     }
-    console.log(edition, names.length + ' 个组件，' + files.size + ' 个文件')
+    console.log(edition, (standalone ? 'Mio Motion' : names.length + ' 个组件') + '，' + files.size + ' 个文件')
 }

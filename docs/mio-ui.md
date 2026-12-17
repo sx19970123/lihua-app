@@ -2,6 +2,8 @@
 
 本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 51 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
+[Mio Motion](./mio-motion-api.md) 目前独立打样，在 `shared/mio/motion/` 维护。用 `npm run motion:build` 单独生成两版。现有 UI 包保持原依赖，单独使用 UI 无需安装 Motion。运行 `npm run mio:check` 会同时检查两个模块的分版。
+
 ## 在本仓库开发
 
 修改下表中间一列的源码，直接在 `pages/component/` 的 Demo 验证。打包脚本负责整理目录并转换导入路径。开发项目里不要再安装生成的 `mio-ui`，以免 easycom 匹配到两个同名组件。

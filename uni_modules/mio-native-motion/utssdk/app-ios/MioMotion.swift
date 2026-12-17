@@ -1,0 +1,188 @@
+import UIKit
+
+/// 计划解码时已核对五个分量。跟手期间只改局部数值，避免每次触摸改写数组触发复制。
+struct MotionPose {
+    var x, y, degrees, scaleX, scaleY: Double
+
+    init(_ values: [Double]) {
+        x = values[0]
+        y = values[1]
+        degrees = values[2]
+        scaleX = values[3]
+        scaleY = values[4]
+    }
+
+    var transform: CATransform3D {
+        let moved = CATransform3DMakeTranslation(x, y, 0)
+        let rotated = CATransform3DRotate(moved, degrees * .pi / 180, 0, 0, 1)
+        return CATransform3DScale(rotated, scaleX, scaleY, 1)
+    }
+}
+
+/// 同一组使用一个媒体时钟。每个宿主只添加自己的 key，不能暂停整层或移除系统动画。
+public final class MioMotion: NSObject, CAAnimationDelegate {
+    /// 只接管计划中声明的属性。并行播放的另一个任务可以拥有同一图层的其他属性。
+    private struct Endpoint {
+        var opacity: Float?
+        var transform: CATransform3D?
+
+        func apply(to layer: CALayer, from current: CALayer? = nil) {
+            if let opacity = opacity { layer.opacity = current?.opacity ?? opacity }
+            if let transform = transform { layer.transform = current?.transform ?? transform }
+        }
+    }
+
+    private static var running: [String: MioMotion] = [:]
+    private let id: String
+    private let layers: [CALayer]
+    private let done: (String) -> Void
+    private var endpoints: [Endpoint] = []
+    private var remaining: Int
+    private var key: String { "mio.motion." + id }
+
+    private init(id: String, layers: [CALayer], done: @escaping (String) -> Void) {
+        self.id = id
+        self.layers = layers
+        self.remaining = layers.count
+        self.done = done
+        super.init()
+    }
+
+    public static func play(id: String, views: [UIView], data: String, done: @escaping (String) -> Void) {
+        onMain {
+            let layers = views.map { $0.layer }
+            guard running[id] == nil,
+                  let plan = try? JSONDecoder().decode(MotionPlan.self, from: Data(data.utf8)),
+                  !layers.isEmpty, Set(layers.map(ObjectIdentifier.init)).count == layers.count,
+                  plan.valid(for: layers.count) else {
+                done("iOS 拒绝了动画参数或重复的图层")
+                return
+            }
+            let run = MioMotion(id: id, layers: layers, done: done)
+            running[id] = run
+            run.start(plan)
+        }
+    }
+
+    public static func stop(id: String) {
+        onMain { running[id]?.end("已停止") }
+    }
+
+    private func start(_ plan: MotionPlan) {
+        let duration = plan.duration / 1000
+        let endsAtStart = plan.yoyo && plan.rounds.isMultiple(of: 2)
+        let now = CACurrentMediaTime()
+        Self.withoutActions {
+            for (layer, frames) in zip(layers, plan.layers) {
+                var animations = [CAAnimation]()
+                var endpoint = Endpoint()
+                if let alpha = frames.opacity {
+                    let values = alpha.values.map { NSNumber(value: $0[0]) }
+                    animations.append(alpha.animation("opacity", values, duration))
+                    endpoint.opacity = (endsAtStart ? values[0] : values[values.count - 1]).floatValue
+                }
+                if let axes = frames.transform {
+                    let values = axes.values.map { NSValue(caTransform3D: MotionPose($0).transform) }
+                    animations.append(axes.animation("transform", values, duration))
+                    endpoint.transform = (endsAtStart ? values[0] : values[values.count - 1]).caTransform3DValue
+                }
+                endpoints.append(endpoint)
+                endpoint.apply(to: layer)
+                let group = CAAnimationGroup()
+                group.animations = animations
+                group.duration = duration
+                group.beginTime = layer.convertTime(now, from: nil) - plan.offset / 1000
+                group.autoreverses = plan.yoyo
+                if plan.rounds == 0 {
+                    group.repeatCount = .infinity
+                } else {
+                    group.repeatDuration = duration * Double(plan.rounds)
+                    // Vapor 可能在布局时把起始变换写回模型层。保留末帧，直到整组原子交接。
+                    group.fillMode = .forwards
+                    group.isRemovedOnCompletion = false
+                }
+                group.delegate = self
+                layer.add(group, forKey: key)
+            }
+        }
+    }
+
+    public func animationDidStop(_ animation: CAAnimation, finished: Bool) {
+        guard Self.running[id] === self else { return }
+        remaining -= 1
+        if !finished || remaining == 0 { end(finished ? "" : "iOS 图层动画被中断") }
+    }
+
+    private func end(_ error: String) {
+        guard Self.running[id] === self else { return }
+        Self.running.removeValue(forKey: id)
+        Self.withoutActions {
+            for (layer, endpoint) in zip(layers, endpoints) {
+                if error.isEmpty {
+                    endpoint.apply(to: layer)
+                } else if layer.animation(forKey: key) != nil, let current = layer.presentation() {
+                    // 中断只冻结当前画面，不抢先落到终点。
+                    endpoint.apply(to: layer, from: current)
+                }
+                layer.removeAnimation(forKey: key)
+            }
+        }
+        done(error)
+    }
+
+    static func withoutActions(_ work: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        work()
+        CATransaction.commit()
+    }
+
+    static func onMain(_ work: @escaping () -> Void) {
+        if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
+    }
+}
+
+private struct MotionPlan: Decodable {
+    let duration: Double
+    let rounds: Int   // 0 表示无限循环，往返时每个方向各算一轮。
+    let yoyo: Bool
+    let offset: Double
+    let layers: [Layer]
+
+    struct Layer: Decodable {
+        let opacity: Points?
+        let transform: Points?
+    }
+
+    struct Points: Decodable {
+        let times: [Double]
+        let values: [[Double]]
+        let curves: [[Float]]
+
+        func valid(_ width: Int) -> Bool {
+            guard (2...600).contains(times.count), times.first == 0, times.last == 1,
+                  times.count == values.count, curves.count + 1 == times.count,
+                  zip(times, times.dropFirst()).allSatisfy({ $0 < $1 }),
+                  values.allSatisfy({ $0.count == width }) else { return false }
+            return curves.allSatisfy { $0.count == 4 && (0...1).contains($0[0]) && (0...1).contains($0[2]) }
+        }
+
+        func animation(_ key: String, _ values: [Any], _ duration: Double) -> CAKeyframeAnimation {
+            let track = CAKeyframeAnimation(keyPath: key)
+            track.duration = duration
+            track.values = values
+            track.keyTimes = times.map { NSNumber(value: $0) }
+            track.timingFunctions = curves.map { CAMediaTimingFunction(controlPoints: $0[0], $0[1], $0[2], $0[3]) }
+            return track
+        }
+    }
+
+    func valid(for count: Int) -> Bool {
+        guard duration > 0, rounds >= 0, offset >= 0,
+              rounds == 0 || offset < duration * Double(rounds), layers.count == count else { return false }
+        return layers.allSatisfy { layer in
+            (layer.opacity != nil || layer.transform != nil) &&
+            layer.opacity?.valid(1) != false && layer.transform?.valid(5) != false
+        }
+    }
+}

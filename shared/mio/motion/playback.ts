@@ -1,0 +1,203 @@
+import type { Clock } from './clock'
+import { claim, release } from './ownership'
+import { isEffect, write } from './properties'
+import { channels, rebase, sample, type Plan } from './timeline'
+import type { ExecutionPath, Playback, PlaybackOptions, PlaybackState } from './types'
+
+export type Stop = () => void
+
+/** 返回释放函数，或给出本次整组不能接管的原因。结束通知只接受当前轮次。 */
+export type Submit = (plan: Plan, position: number, backwards: boolean,
+	end: (error?: string) => void) => Stop | string
+
+export function cycleTime(plan: Plan, position: number): number {
+	const d = plan.duration
+	if (d === 0) return 0
+	if (plan.repeat !== -1 && position >= d * (plan.repeat + 1)) {
+		return plan.yoyo && plan.repeat % 2 ? 0 : d
+	}
+	const i = Math.floor(position / d)
+	const t = position - i * d
+	return plan.yoyo && i % 2 ? d - t : t
+}
+
+export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>, clock: Clock,
+	submit: Submit | undefined, forced: boolean): Playback {
+	const { duration, repeat } = plan
+	const limit = repeat === -1 ? Infinity : duration * (repeat + 1)
+	const claims = plan.nodes.map(node => ({ target: node.target, keys: channels(node) }))
+	let position = 0
+	let backwards = false
+	let started = 0
+	let revision = 0
+	let state: PlaybackState = 'running'
+	let path: ExecutionPath = duration ? 'script' : 'instant'
+	let reason: string | null = null
+	let stop: Stop | null = null
+	let ready = false
+	let sampled = 0
+
+	function absolute(now: number) {
+		if (state !== 'running') return position
+		const elapsed = Math.max(0, now - started)
+		const value = position + (backwards ? -elapsed : elapsed)
+		return repeat < 0 ? value : Math.max(0, Math.min(limit, value))
+	}
+
+	function detach() {
+		revision++
+		const old = stop
+		stop = null
+		old?.()
+	}
+
+	function close(next: PlaybackState) {
+		state = next
+		detach()
+		release(handle, claims)
+		active.delete(handle)
+		if (next === 'finished') options.onComplete?.()
+		else if (next === 'cancelled') options.onCancel?.()
+		else if (next === 'failed') options.onError?.(reason!)
+	}
+
+	function render(at: number, force = false, t = cycleTime(plan, at)) {
+		const turn = revision
+		sampled = at
+		try {
+			for (const { target, tracks, frame } of plan.nodes) {
+				if (!isEffect(target) && target.isConnected === false) {
+					close('cancelled')
+					return false
+				}
+				for (const track of tracks) frame[track.key] = sample(track, t)
+				write(target, frame, force)
+				if (revision !== turn) return false
+			}
+			return true
+		} catch (error) {
+			reason = String(error)
+			close('failed')
+			return false
+		}
+	}
+
+	function finish() {
+		if (!active.has(handle)) return
+		detach()
+		position = backwards ? 0 : limit
+		if (repeat === -1) position = backwards ? 0 : duration
+		const t = repeat === -1 ? position : cycleTime(plan, position)
+		if (render(position, path === 'ios', t)) close('finished')
+	}
+
+	function tick(now: number) {
+		const next = absolute(now)
+		if (repeat >= 0 && (backwards ? next <= 0 : next >= limit)) finish()
+		else render(next)
+	}
+
+	function script(why: string) {
+		const changed = path !== 'script' || reason !== why
+		path = 'script'
+		reason = why
+		stop = clock.subscribe(tick)
+		if (!forced && changed) options.onFallback?.(why)
+	}
+
+	function start() {
+		state = 'running'
+		started = clock.now()
+		if (repeat >= 0 && (backwards ? position <= 0 : position >= limit)) {
+			finish()
+			return
+		}
+		// 已回退的同一份计划在暂停、反向和跳转后继续使用通用时钟，避免反复探测旧基座。
+		if (path === 'script' && reason) {
+			script(reason)
+			return
+		}
+		if (!submit || forced) {
+			script(forced ? '已指定兼容实现' : '当前构建没有原生执行层')
+			return
+		}
+		const turn = ++revision
+		path = 'ios'
+		reason = null
+		let result: Stop | string
+		try {
+			result = submit(plan, position, backwards, error => {
+				if (turn !== revision) return
+				if (!error) {
+					finish()
+					return
+				}
+				// 原生已撤销写入。按同一时间线的位置接续，避免回到起点。
+				detach()
+				if (render(absolute(clock.now()), true)) script(error)
+			})
+		} catch (error) {
+			result = '原生提交失败 · ' + String(error)
+		}
+		if (revision !== turn) return
+		if (typeof result === 'string') script(result)
+		else {
+			// 准备复杂轨迹与解析视图的时间不计入已经播放的时长。
+			started = clock.now()
+			stop = result
+		}
+	}
+
+	function freeze() {
+		position = absolute(clock.now())
+		state = 'paused'
+		detach()
+		return render(position, path === 'ios')
+	}
+
+	const handle: Playback = {
+		get state() { return state },
+		get reason() { return reason },
+		get path() { return path },
+		get duration() { return duration },
+		get time() { return state === 'finished' && repeat === -1 ? position : cycleTime(plan, absolute(clock.now())) },
+		pause() {
+			if (state === 'running') freeze()
+		},
+		resume() {
+			if (state === 'paused') start()
+		},
+		reverse() {
+			if (!active.has(handle)) return
+			const running = state === 'running'
+			if (running && !freeze()) return
+			backwards = !backwards
+			if (running) start()
+		},
+		seek(ms) {
+			if (!active.has(handle)) return
+			if (!Number.isFinite(ms)) throw new RangeError('跳转位置须为有限数')
+			const running = state === 'running'
+			detach()
+			position = Math.min(limit, Math.max(0, ms))
+			if (render(position, path === 'ios') && running) start()
+		},
+		cancel() {
+			if (!active.has(handle)) return
+			if (ready && state === 'running' && path === 'ios' && !freeze()) return
+			position = sampled
+			close('cancelled')
+		},
+		finish
+	}
+
+	active.add(handle)
+	const interrupted = claim(handle, claims)
+	if (!active.has(handle)) return handle
+	if (interrupted) rebase(plan)
+	ready = true
+	if (duration === 0) {
+		if (render(0, true)) close('finished')
+	} else if (render(0, true)) start()
+	return handle
+}

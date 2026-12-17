@@ -12,6 +12,8 @@
     "mio:test": "node scripts/test-mio.mjs",
     "mio:build": "node scripts/build-mio.mjs",
     "mio:check": "node scripts/build-mio.mjs --check",
+    "motion:test:ios": "node scripts/mio-tests/motion-ios.mjs",
+    "motion:build": "node scripts/build-mio.mjs --motion",
     "theme": "node scripts/theme.mjs",
     "theme:check": "node scripts/theme.mjs --check"
   }

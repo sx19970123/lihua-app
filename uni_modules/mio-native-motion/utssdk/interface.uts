@@ -1,0 +1,6 @@
+export type PrepareMotionNode = (id: string, element: UniElement) => boolean
+export type PlayMotion = (id: string, data: string, done: (error: string) => void) => boolean
+export type StopMotion = (id: string) => number | null
+export type ListenMotionDrags = (input: (id: string, phase: string, value: number, speed: number) => void) => void
+export type BindMotionDrag = (id: string, area: UniElement, data: string) => boolean
+export type SetMotionDrag = (id: string, value: number) => void

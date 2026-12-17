@@ -1,0 +1,10 @@
+{
+  "id": "mio-motion",
+  "displayName": "Mio Motion",
+  "type": "module",
+  "version": "0.1.0",
+  "description": "uni-app x 动画时间线、手势联动与数值效果",
+  "uni_modules": {
+    "dependencies": ["mio-native-motion"]
+  }
+}

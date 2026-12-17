@@ -1,0 +1,220 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="动效调试" badge="Mio Motion" desc="「原版」展示现有实现，另外两项用简化示例验证动效。右上角显示执行路径。" />
+		<view class="demo-controls">
+			<mio-segmented :options="routes" :model-value="route" @update:modelValue="selectRoute" />
+		</view>
+		<view class="demo-controls">
+			<mio-tag-group :options="options" :model-value="scene.id" round @update:modelValue="selectScene" />
+		</view>
+
+		<view class="demo-section">
+			<mio-card :title="scene.title" :extra="original ? scene.source : path">
+				<view class="demo-stage demo-stage-stretch motion-stage">
+					<MotionReference v-if="mounted && original" :sample="sample" :run="run" @signal="onSignal" />
+					<MotionStage v-else-if="mounted" ref="stage" :driver="route === 'auto' ? 'auto' : 'script'"
+						:sample="sample" :run="run" :speed="slow ? 0.25 : 1" @signal="onSignal" @status="onStatus" />
+				</view>
+				<text v-if="!original && reason" class="demo-hint">{{ reason }}</text>
+				<text class="demo-hint">{{ scene.hint }}</text>
+				<view class="demo-controls motion-options">
+					<mio-checkbox :label="scene.option" :checked="option" @update:checked="setOption" />
+					<view v-if="!original && action" class="motion-slow">
+						<mio-checkbox label="慢放 4 倍" :checked="slow" @update:checked="setSlow" />
+					</view>
+				</view>
+				<view v-if="!original && action" class="demo-btn-row demo-mt-sm">
+					<view v-for="item in controls" :key="item.id" class="demo-btn-cell">
+						<mio-button block variant="text" size="small" :disabled="!playing" :root-style="controlStyle"
+							:text="item.label" @click="control(item.id, item.label)" />
+					</view>
+				</view>
+				<view class="demo-btn-row demo-mt-md">
+					<view v-if="action" class="demo-btn-cell">
+						<mio-button block :text="action" @click="advance" />
+					</view>
+					<view class="demo-btn-cell" :class="action ? 'demo-btn-cell-gap' : ''">
+						<mio-button block variant="filled" text="复位" @click="reset" />
+					</view>
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="操作与事件" extra="最近 5 条">
+				<view v-for="entry in entries" :key="entry.id" class="motion-entry">
+					<text class="demo-label motion-time">{{ entry.ms }} ms</text>
+					<text class="demo-body-text motion-message">{{ entry.text }}</text>
+				</view>
+				<text class="demo-hint">时间从本轮开始计算，记录操作和组件通知，不代表画面上屏时间。</text>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+	import { onHide, onShow } from '@dcloudio/uni-app'
+	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import MotionReference from './motion/reference.uvue'
+	import MotionStage from './motion/stage.uvue'
+	import { sampleFor, scenes } from './motion/scenes'
+	import type { LabStatus, Command } from './motion/scenes'
+
+	const routes = [
+		{ label: '原版', value: 'original' }, { label: 'Motion', value: 'auto' }, { label: '强制兼容', value: 'script' }
+	]
+	const route = ref('auto')
+	const original = computed(() => route.value === 'original')
+	const stage = ref<{ control(command: Command): void } | null>(null)
+	const path = ref('待触发')
+	const reason = ref('')
+	const playing = ref(false)
+	const paused = ref(false)
+	const rewound = ref(false)
+	const slow = ref(false)
+	const controlStyle = { paddingLeft: 'var(--mio-gap-xs)', paddingRight: 'var(--mio-gap-xs)' }
+	const controls = computed(() => [
+		{ id: 'toggle', label: paused.value ? '继续' : '暂停' },
+		{ id: 'reverse', label: '反向' }, { id: 'cancel', label: '取消' }, { id: 'finish', label: '结束' }
+	] as const)
+	const options = scenes.map(item => ({ label: item.label, value: item.id }))
+	const scene = ref(scenes[0])
+	const option = ref(false)
+	const step = ref(0)
+	const sample = computed(() => sampleFor(scene.value.id, option.value, step.value))
+	const action = computed(() => scene.value.actions?.[(step.value + (rewound.value ? 1 : 0)) % 2] ?? '')
+	const mounted = ref(true)
+	const run = ref(0)
+	const entries = ref<{ id: number, ms: number, text: string }[]>([])
+	let started = Date.now()
+	let serial = 0
+	let visible = true
+
+	// 只记操作和离散事件。拖动和逐帧更新不写日志。
+	function record(text: string) {
+		entries.value = [{ id: ++serial, ms: Date.now() - started, text }, ...entries.value.slice(0, 4)]
+	}
+
+	function onSignal(id: number, text: string) {
+		if (mounted.value && id === run.value) record(text)
+	}
+
+	function onStatus(id: number, status: LabStatus) {
+		if (!mounted.value || id !== run.value || original.value) return
+		path.value = status.path
+		const detail = status.reason ?? ''
+		reason.value = detail.includes('undefined class') ? '当前基座未加载 Motion 插件，已启用兼容实现。'
+			: detail.length > 70 ? detail.slice(0, 69) + '…' : detail
+		paused.value = status.state === 'paused'
+		rewound.value = !!status.rewound
+		playing.value = paused.value || status.state === 'running'
+	}
+
+	function control(command: Command, label: string) {
+		if (!mounted.value || !playing.value) return
+		record(label)
+		stage.value?.control(command)
+	}
+
+	function advance() {
+		if (!mounted.value || !action.value) return
+		record(action.value)
+		// 反向回到起点后再按主按钮，应重新前往刚才的终点。
+		step.value += rewound.value ? 2 : 1
+		rewound.value = false
+	}
+
+	// 实际卸载旧场景，连同它的循环和手势一起释放。快速切换只挂载最后一次选择。
+	function stop() {
+		mounted.value = false
+		run.value++
+	}
+
+	function reset() {
+		stop()
+		const id = run.value
+		step.value = 0
+		path.value = '待触发'
+		reason.value = ''
+		playing.value = paused.value = rewound.value = false
+		started = Date.now()
+		entries.value = []
+		record(scene.value.label + ' · ' + (option.value ? scene.value.option : '默认条件'))
+		nextTick(() => {
+			if (visible && run.value === id) mounted.value = true
+		})
+	}
+
+	function selectScene(value: TagGroupValue) {
+		const next = scenes.find(item => item.id === value)
+		if (!next || scene.value.id === next.id) return
+		scene.value = next
+		option.value = false
+		slow.value = false
+		reset()
+	}
+
+	function selectRoute(value: string) {
+		if (value === route.value || !routes.some(it => it.value === value)) return
+		route.value = value
+		slow.value = false
+		reset()
+	}
+
+	function setSlow(value: boolean) {
+		slow.value = value
+		reset()
+	}
+
+	function setOption(value: boolean) {
+		option.value = value
+		reset()
+	}
+
+	record(scene.value.label + ' · 默认条件')
+	onHide(() => {
+		visible = false
+		stop()
+	})
+	onShow(() => {
+		if (visible) return
+		visible = true
+		reset()
+	})
+	onBeforeUnmount(stop)
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+
+	.motion-stage {
+		min-height: 144px;
+	}
+
+	.motion-options {
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+
+	.motion-slow {
+		margin-left: var(--mio-gap-md);
+	}
+
+	.motion-entry {
+		flex-direction: row;
+		align-items: center;
+		padding-top: var(--mio-gap-xs);
+		padding-bottom: var(--mio-gap-xs);
+	}
+
+	.motion-time {
+		width: 96px;
+	}
+
+	.motion-message {
+		flex: 1;
+	}
+</style>

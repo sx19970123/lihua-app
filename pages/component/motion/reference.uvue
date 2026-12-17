@@ -1,0 +1,106 @@
+<template>
+	<view>
+		<view v-if="sample.id === 'transition'" class="sample-center">
+			<mio-transition :show="sample.show" :name="sample.preset"
+				@enter="signal('enter · 入场')" @after-leave="signal('after-leave · 已移除')">
+				<view class="sample-tile">
+					<mio-icon name="check" :size="32" color="var(--mio-on-color)" />
+				</view>
+			</mio-transition>
+		</view>
+
+		<view v-else-if="sample.id === 'sequence'" class="sample-stars">
+			<view v-for="(motion, index) in motions" :key="index" class="sample-star">
+				<IconMotionView :motion="motion" icon="star-filled" :size="28" :color="tint"
+					@launch="onLaunch($event, index)">
+					<mio-icon name="star-filled" :size="28" :color="tint" />
+				</IconMotionView>
+			</view>
+		</view>
+
+		<view v-else-if="sample.id === 'loop'" class="sample-marquee">
+			<mio-text overflow="marquee" :active="sample.active" :speed="sample.speed" :text="sample.text" />
+		</view>
+
+		<mio-slider v-else-if="sample.id === 'drag'" v-model="volume" :haptic="false" :show-value="sample.showValue"
+			@drag-start="signal('drag-start · ' + $event)" @drag-end="signal('drag-end · ' + $event)"
+			@change="signal('change · ' + $event)" />
+
+		<view v-else-if="sample.id === 'elastic'" class="sample-center">
+			<mio-switch v-model="checked" :elastic="sample.stretch" :haptic="false"
+				@change="signal($event ? 'change · 开' : 'change · 关')" />
+		</view>
+
+		<view v-else-if="sample.id === 'value'">
+			<view class="sample-center">
+				<mio-count-to :value="sample.target" :duration="sample.duration" :mode="sample.mode"
+					:root-style="digitStyle" @finish="signal('finish · 计数完成')" />
+			</view>
+			<view class="sample-track">
+				<mio-progress :value="sample.target" :pressable="false" :show-value="false" />
+			</view>
+		</view>
+
+		<view v-else-if="sample.id === 'layout'">
+			<mio-resize-transition :refresh-key="sample.rows" @resize="onResize">
+				<text v-for="row in sample.rows" :key="row" class="demo-body-text">第 {{ row }} 行</text>
+			</mio-resize-transition>
+			<view class="sample-edge" />
+		</view>
+
+		<view v-else-if="sample.id === 'draw'" class="sample-center">
+			<mio-progress-circle :variant="sample.variant" :size="sample.size" :value="sample.target" :show-value="false" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import IconMotionView from '@/shared/mio/icon-motion/icon-motion.uvue'
+	import type { IconMotion } from '@/shared/mio/icon-motion/types'
+	import { darkPalette, lightPalette } from '@/utils/mio/components/color'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { MIO_LEADING_2XL, MIO_TEXT_2XL } from '@/utils/mio/tokens'
+	import type { MotionSample } from './scenes'
+
+	// 调试页只发操作。动画由对应的原组件或共享视图执行。
+	const props = defineProps<{ sample: MotionSample, run: number }>()
+	const emit = defineEmits<{ (e: 'signal', run: number, text: string): void }>()
+	const volume = ref<number>(props.sample.id === 'drag' ? props.sample.initial : 0)
+	const checked = ref(false)
+	const digitStyle = { fontSize: MIO_TEXT_2XL + 'px', lineHeight: MIO_LEADING_2XL + 'px', fontWeight: '700' }
+	const theme = useMioTheme()
+	const tint = computed(() => (theme.isDark ? darkPalette : lightPalette).primary)
+
+	// 复用 Rate 加分时的交错节奏。只在点击时换一组指令，记录事件不会重新触发。
+	const motions = computed((): (IconMotion | null)[] => {
+		const sample = props.sample
+		if (sample.id !== 'sequence') return []
+		return Array.from({ length: sample.count }, (_, index): IconMotion | null => {
+			if (sample.trigger === 0) return null
+			const last = index === sample.count - 1
+			return {
+				id: sample.trigger, kind: last ? 'pop' : 'cross', delay: index * sample.stagger,
+				particles: last ? sample.particles : 0
+			}
+		})
+	})
+
+	function signal(text: string) {
+		emit('signal', props.run, text)
+	}
+
+	function onLaunch(id: number, index: number) {
+		if (props.sample.id === 'sequence' && id === props.sample.trigger) signal('launch · 第 ' + (index + 1) + ' 颗起跳')
+	}
+
+	function onResize(height: number, duration: number) {
+		signal('目标 ' + Math.round(height) + ' px · ' + duration + ' ms')
+	}
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+
+	@import './samples.scss';
+</style>

@@ -66,6 +66,12 @@
 					}
 				},
 				{
+					"path": "motion",
+					"style": {
+						"navigationBarTitleText": "Mio Motion"
+					}
+				},
+				{
 					"path": "card",
 					"style": {
 						"navigationBarTitleText": "mio-card"
