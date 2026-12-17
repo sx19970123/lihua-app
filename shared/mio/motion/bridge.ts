@@ -1,4 +1,4 @@
-import { encode } from './keyframes'
+import { compileLayers } from './keyframes'
 import { currentValues, transforms } from './properties'
 import type { Backend } from './engine'
 import type { Input, Phase } from './drag-plan'
@@ -42,11 +42,14 @@ export function createBridge(plugin: Bridge): Backend {
 	}
 
 	return {
+		path: 'ios',
 		submit(plan, position, backwards, end) {
-			const payload = encode(plan, position, backwards)
+			const payload = compileLayers(plan, position, backwards)
 			if (typeof payload === 'string') return payload
+			const { elements, ...frames } = payload
+			const data = JSON.stringify(frames)
 			let ended = false
-			const id = prepare(payload.elements, key => plugin.playMotion(key, payload.data, error => {
+			const id = prepare(elements, key => plugin.playMotion(key, data, error => {
 				ended = true
 				end(error || undefined)
 			}))

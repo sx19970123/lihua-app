@@ -1,8 +1,8 @@
 # Mio Motion API
 
-0.1.0 · iOS 打样 · [实施与验证](./mio-motion.md) · [类型定义](../shared/mio/motion/types.ts) · [调试页](../pages/component/motion.uvue)
+0.1.0 · iOS、Web、微信小程序 · [实施与验证](./mio-motion.md) · [类型定义](../shared/mio/motion/types.ts) · [调试页](../pages/component/motion.uvue)
 
-Mio Motion 将一组目标、时间关系和结束条件交给同一个执行器。iOS 标准版优先提交 Core Animation，手势在 UIKit 里联动多个图层。需要真实布局、格式化或绘制时共用脚本时钟。调用方可以查询实际路径。
+Mio Motion 将一组目标、时间关系和结束条件交给同一个执行器。iOS 标准版优先提交 Core Animation，Web 使用 Web Animations，微信小程序使用视图层过渡和 WXS 手势。需要真实布局、格式化或绘制时共用脚本时钟。调用方可以查询实际路径。
 
 ## 安装与入口
 
@@ -17,10 +17,10 @@ import type { Playback, MotionProps } from '@/shared/mio/motion/index'
 
 | 版本 | 生成目录 | 内容 |
 | --- | --- | --- |
-| Lite | `dist/motion/lite/uni_modules/` | 只需 `mio-motion`，走通用实现 |
+| Lite | `dist/motion/lite/uni_modules/` | 只需 `mio-motion`。包含 Web 和微信执行层，App 使用通用实现 |
 | 标准版 | `dist/motion/standard/uni_modules/` | `mio-motion` 与 `mio-native-motion`。iOS 首次使用和原生源码变更后重新编译包含插件的基座 |
 
-外部工程改从 `@/uni_modules/mio-motion/index` 导入。同一个应用只使用一个入口，确保节点写入权由同一份模块管理。Motion 不依赖 Vue、业务代码或 Mio UI。标准版需要插件源码参与构建。即使编译时带上了插件源码，运行基座也可能尚未包含插件，这时会自动改用通用实现。
+外部工程改从 `@/uni_modules/mio-motion/index` 导入。同一个应用只使用一个入口，确保节点写入权由同一份模块管理。Motion 不依赖 Vue、业务代码或 Mio UI。标准版 iOS 需要插件源码参与构建。运行基座缺少插件时自动改用通用实现。Web 和微信在两版中的执行逻辑相同。
 
 ## 最小用法
 
@@ -53,6 +53,8 @@ onBeforeUnmount(() => fx.dispose())
 把变换交给独立的外层 `view`。避免模板、CSS 动画和 Motion 同时写它的 `transform` 或 `opacity`。iOS 的阴影可能挂在独立图层上，建议将 `box-shadow` 放在运动容器内部。隐去页面时根据交互需要暂停播放或销毁实例。示例页离开时直接卸载当前组，返回时重新初始化。
 
 ## 显隐组件试用
+
+Mio UI 的[公开动效预设](./mio-motion.md#动效组件的公开范围)只保留 `mio-motion-transition`。滑块联动、开关形变、树节点收展等由各组件内部编排。使用这些组件的页面无需额外包裹动效标签。
 
 [`mio-motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) 已加入 Mio UI 两版清单，供 [Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()` 和 [Calendar](../components/mio-calendar/mio-calendar.uvue) 共用。可在「组件 → 基础 → 显隐过渡」与原版对照。单独构建的 Motion 包只提供引擎及对应平台实现。
 
@@ -144,16 +146,25 @@ job.resume()
 - `pause()` 保留位置，`resume()` 继续，`reverse()` 翻转方向。已暂停时反向仍保持暂停。`seek(ms)` 传入包含重复轮次的绝对毫秒数，维持原先的暂停或运行状态。
 - `cancel()` 保留当前画面，只触发 `onCancel`。`finish()` 立即到当前方向的终点，只触发 `onComplete`。无限循环手动收尾时，正放去单轮终点，反放回单轮起点。终态不能再操控，重播从时间线重新 `play()`。
 - `state` 为 `running`、`paused`、`finished`、`cancelled` 或 `failed`。`duration` 是单轮时长，`time` 是考虑往返方向的当前轮位置。零时长可能同步完成，回调中避免读取尚未完成赋值的句柄变量。
-- `path` 为 `ios`、`script` 或 `instant`。`reason` 提供选择通用路径或失败的原因。自动选择通用路径会通知 `onFallback`。写入不可恢复地失败会通知 `onError`。指定 `createMotion({ driver: 'script' })` 可做对照，主动选择通用实现不报回退。
+- `path` 为 `ios`、`web`、`weixin`、`script` 或 `instant`。`reason` 提供选择通用路径或失败的原因。自动选择通用路径会通知 `onFallback`。写入不可恢复地失败会通知 `onError`。指定 `createMotion({ driver: 'script' })` 可做对照，主动选择通用实现不报回退。
 
-iOS 可以整组执行已知的变换和透明度，普通补间提交端点和曲线。弹簧、多轴异步和大角度旋转按需要预采样。单通道超过 600 个关键点、存在中段离散跳变、负缩放或相邻采样角度相差至少 180°，都会整组使用通用时钟。需要数值绘制、颜色、圆角、布局或插件不可用时也走通用时钟。原生执行过程中丢失图层时按经过时间接续。已回退的任务不会因暂停、反向或跳转再次试探同一个插件。启动新任务时会重新选择。
+iOS 和 Web 可以整组执行已知的变换和透明度，普通补间提交端点和曲线。弹簧、多轴异步和大角度旋转按需要预采样。单通道超过 600 个关键点、存在中段离散跳变、负缩放或相邻采样角度相差至少 180°，都会整组使用通用时钟。需要数值绘制、颜色、圆角、布局或插件不可用时也走通用时钟。原生执行过程中丢失图层时按经过时间接续。已回退的任务不会因暂停、反向或跳转再次试探同一个插件。启动新任务时会重新选择。
 
-首版保留整组回退，范围限定在一次播放任务。例如一次 `timeline.play()` 同时改变遮罩透明度和内容高度，两者都会由 Motion 内部的脚本时钟推进。其他独立任务仍可走原生路径。页面无需判断平台或另写一套逐帧逻辑。
+Web 为透明度和变换分别保留缓动曲线，组内共用文档时间起点。全部完成后写入最终样式并释放动画。缺少可用的 `Element.animate()`、部分节点提交失败或播放中被浏览器撤销时，整组切到通用时钟。
+
+微信对每个节点的 `transform` 和 `opacity` 各支持一段 CSS 过渡，可以分设延迟、时长和缓动。单向循环由 Motion 在轮次切换时重发端点。一轮短于 34ms、同一轨道有多段、往返循环、非线性曲线中途重新起播等情况会使用通用时钟。给 Motion 使用独立的包裹节点，避免同时从外部写 `transition`。
+
+首版保留整组回退，范围限定在一次播放任务。例如一次 `timeline.play()` 同时改变遮罩透明度和内容高度，两者都会由 Motion 内部的脚本时钟推进。其他独立任务仍可由平台接管。播放调用无需判断平台或另写一套逐帧逻辑。
 
 ## 拖动联动
 
+Web 使用主指针捕获，支持鼠标、触摸和笔。沿主轴拖动时联动目标，垂直于主轴的滚动留给页面。微信需要先接上[模板事件](#微信拖动接入)，其余参数与回调共用下面的写法。
+
 ```ts
 const drag = fx.bindDrag(hitArea, {
+    // #ifdef MP-WEIXIN
+    onView: command => { dragCommand.value = command },
+    // #endif
     axis: 'x',
     range: [0, travel],
     initial: travel * .6,
@@ -182,6 +193,45 @@ const drag = fx.bindDrag(hitArea, {
 
 `drag.active` 表示绑定仍有效，`drag.value` 是最近一次通知或外部设置的值。用 `drag.set(px)` 同步受控值，回写相同档位不会中断拖动。宽度变化时先用 `drag.dispose()` 解除绑定，再从 `drag.value` 取最后的档位并按新行程折算位置。手指移动阶段 iOS 在 UIKit 触摸回调中写入。只有松手后还有运动，才启动原生显示时钟。直接交给新的补间时，Motion 内部取回未按步长取整的连续位置。
 
+### 微信拖动接入
+
+**只在微信小程序直接使用独立引擎的 `bindDrag` 时需要以下接线。** 使用 Mio UI 组件的页面无需声明 WXS 事件。库内计划用[微信私有组件](./mio-motion.md#2026-12-17--微信拖动容器与插槽作用域)复用这部分适配。以下示例位于 `pages/home.uvue`，按页面实际层级调整 WXS 相对路径。完整接线见[调试页](../pages/component/motion/stage.uvue)。
+
+```vue
+<template>
+    <!-- #ifdef MP-WEIXIN -->
+    <view ref="hit" :motion="dragCommand" :change:motion="motionDrag.sync"
+        @touchstart="motionDrag.start" @touchmove="motionDrag.move"
+        @touchend="motionDrag.end" @touchcancel="motionDrag.cancel">
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN -->
+    <view ref="hit">
+    <!-- #endif -->
+        <view ref="fill" />
+        <view ref="thumb" />
+    </view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+// #ifdef MP-WEIXIN
+import { onMotionDrag } from '@/uni_modules/mio-motion/index'
+const dragCommand = ref('')
+defineExpose({ onMotionDrag })
+// #endif
+// 挂载后按上例调用 bindDrag，将 hit、fill、thumb 对应的元素传入。
+</script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../uni_modules/mio-motion/motion-drag.wxs" module="motionDrag" lang="wxs"></script>
+<!-- #endif -->
+```
+
+- 每个触摸区各有一个 `dragCommand`，同一组件共用 `onMotionDrag`。已有 `defineExpose` 时将方法合并进去。组件库组件在内部接线，业务页不需要传 WXS 配置。
+- 将触摸区和联动节点放在同一个组件模板里，给目标设置 `ref`。首次触下会按节点 ID 找到全部目标。找不到时，WXS 转发触点给 Motion 的通用手势，`drag.path` 和 `drag.reason` 会更新。强制兼容仍用同一套模板接收事件。
+- 自动路径在 WXS 中处理方向判定、跟手、惯性、吸附与回弹。未登记 `onChange` 时，移动中不逐帧通知逻辑层。微信中途解绑时只能同步最近一次回传的连续位置。`onChange` 的业务值按档位通知，若要获得每次移动的更新，可登记 `onChange` 并将 `step` 设为 0。
+- 组件卸载时调用 `drag.dispose()` 或 `fx.dispose()`。外部改值、重新绑定和销毁会让旧消息失效。
+
 ## 数字、文字和自绘
 
 ```ts
@@ -194,7 +244,7 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 
 ## 验证
 
-- `npm run mio:test` 验证共享逻辑与页面生命周期，`npm run mio:check` 检查 Motion、UI 两套交付物各自的 Lite 和标准版。
+- `npm run mio:test` 验证共享逻辑、[Web 与微信执行层](../scripts/mio-tests/motion-platform.mjs)和页面生命周期，`npm run mio:check` 检查 Motion、UI 两套交付物各自的 Lite 和标准版。
 - Mac 上安装 Xcode 并启动一个 iOS 模拟器后，运行 `npm run motion:test:ios -- booted`。也可以将 `booted` 换成目标模拟器 UDID。命令通过真实 API 生成参数，用 UIKit 宿主检查图层和手势逻辑，结束后卸载临时测试应用。该命令不覆盖 DCloud 桥接，完整链路另见[调试页验证记录](./mio-motion.md#验证记录)。
 - 在组件菜单搜索 `motion`，同一组场景分别勾选参数、重复触发、切换路径和复位。脚本调用次数与真机触摸延迟分开记录。
 
@@ -202,5 +252,4 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 
 1. **旧组件退役。** `mio-transition` 暂时保留，等裁剪器和验证码完成迁移及回归后再移除。
 2. **覆盖与控制。** 同一节点的变换由一个任务独占，冲突取消旧任务整组。终态重播需要再次调用 `play()`。时间和位置沿用毫秒与逻辑 px。
-3. **效果扩展。** 首版用数值适配器支撑滚字和绘制。淡入、弹窗和底部滑入先作为 UI 组件内部预设，供对照页复用。布局协调与 Tree 通知留给 Mio UI 内部，独立 API 仅处理明确给出的目标。
-4. **遮罩同步。** 默认保留 iOS 图层播放面板，遮罩沿用自身进度。将遮罩数值轨道加入同一时间线需要整组走通用时钟。真机比较后再决定是否需要为遮罩增加原生联动能力。
+3. **遮罩同步。** 默认保留 iOS 图层播放面板，遮罩沿用自身进度。将遮罩数值轨道加入同一时间线需要整组走通用时钟。真机比较后再决定是否需要为遮罩增加原生联动能力。

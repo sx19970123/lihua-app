@@ -415,7 +415,7 @@ function save() {
 | Switch、Slider、Segmented、单列与多列滚轮的系统控件 | 无 use-native 属性 | 支持时用 use-native 开启，不可用时回退 |
 | Slider 和 Segmented 的玻璃滑块 | 无 glass 属性与相关类型 | iOS 26+ 支持 glass.enabled，优先使用已开启且可用的系统控件 |
 | Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | 无 glass 属性与相关类型 | iOS 26+ 按能力使用，Sheet 另有 allow-glass-overflow |
-| Modal 和 Calendar 面板过渡 | Motion 通用时钟 | iOS 优先使用图层动画，插件不可用时回退通用时钟 |
+| Modal 和 Calendar 面板过渡 | Web 使用浏览器动画，微信使用视图层过渡，App 使用通用时钟 | Web、微信与 Lite 相同，iOS 优先使用图层动画。无法整组执行时回退通用时钟 |
 | 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 
 标准版保留原有的局部增强，例如抽屉的关闭按钮和裁剪工具栏。并非所有控件同时提供玻璃与系统模式。正在使用标准版专属属性或类型的页面，迁入 Lite 时先删除这些引用。Lite 发布时只取生成的 Lite 目录，开发仓库包含标准版源码。

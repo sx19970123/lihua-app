@@ -3,6 +3,15 @@ import type { MotionOptions } from './types'
 export type * from './types'
 
 let backend: Backend | undefined
+// #ifdef WEB
+import { web } from './web'
+backend = web
+// #endif
+// #ifdef MP-WEIXIN
+import { weixin } from './weixin'
+export { onMotionDrag } from './weixin-drag'
+backend = weixin
+// #endif
 // @mio:standard
 // #ifdef APP-IOS
 import { ios } from './ios'

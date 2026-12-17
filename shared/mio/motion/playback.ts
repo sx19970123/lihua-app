@@ -1,4 +1,5 @@
 import type { Clock } from './clock'
+import type { Backend } from './engine'
 import { claim, release } from './ownership'
 import { isEffect, write } from './properties'
 import { channels, rebase, sample, type Plan } from './timeline'
@@ -22,7 +23,7 @@ export function cycleTime(plan: Plan, position: number): number {
 }
 
 export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>, clock: Clock,
-	submit: Submit | undefined, forced: boolean): Playback {
+	backend: Backend | undefined, forced: boolean): Playback {
 	const { duration, repeat } = plan
 	const limit = repeat === -1 ? Infinity : duration * (repeat + 1)
 	const claims = plan.nodes.map(node => ({ target: node.target, keys: channels(node) }))
@@ -88,7 +89,7 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		position = backwards ? 0 : limit
 		if (repeat === -1) position = backwards ? 0 : duration
 		const t = repeat === -1 ? position : cycleTime(plan, position)
-		if (render(position, path === 'ios', t)) close('finished')
+		if (render(position, path !== 'script', t)) close('finished')
 	}
 
 	function tick(now: number) {
@@ -117,29 +118,32 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 			script(reason)
 			return
 		}
-		if (!submit || forced) {
+		if (!backend || forced) {
 			script(forced ? '已指定兼容实现' : '当前构建没有原生执行层')
 			return
 		}
 		const turn = ++revision
-		path = 'ios'
+		path = backend.path
 		reason = null
 		let result: Stop | string
 		try {
-			result = submit(plan, position, backwards, error => {
+			result = backend.submit(plan, position, backwards, error => {
 				if (turn !== revision) return
 				if (!error) {
 					finish()
 					return
 				}
-				// 原生已撤销写入。按同一时间线的位置接续，避免回到起点。
+				// 撤销整组后按同一时间线的位置接续，避免回到起点。
 				detach()
 				if (render(absolute(clock.now()), true)) script(error)
 			})
 		} catch (error) {
-			result = '原生提交失败 · ' + String(error)
+			result = '平台提交失败 · ' + String(error)
 		}
-		if (revision !== turn) return
+		if (revision !== turn) {
+			if (typeof result === 'function') result()
+			return
+		}
 		if (typeof result === 'string') script(result)
 		else {
 			// 准备复杂轨迹与解析视图的时间不计入已经播放的时长。
@@ -152,7 +156,7 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		position = absolute(clock.now())
 		state = 'paused'
 		detach()
-		return render(position, path === 'ios')
+		return render(position, path !== 'script')
 	}
 
 	const handle: Playback = {
@@ -180,11 +184,11 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 			const running = state === 'running'
 			detach()
 			position = Math.min(limit, Math.max(0, ms))
-			if (render(position, path === 'ios') && running) start()
+			if (render(position, path !== 'script') && running) start()
 		},
 		cancel() {
 			if (!active.has(handle)) return
-			if (ready && state === 'running' && path === 'ios' && !freeze()) return
+			if (ready && state === 'running' && path !== 'script' && !freeze()) return
 			position = sampled
 			close('cancelled')
 		},

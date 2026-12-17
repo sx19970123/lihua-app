@@ -1,5 +1,18 @@
 import type { Clock } from './clock'
+// #ifdef MP-WEIXIN
+import { attachWeixin } from './weixin-drag'
+// #endif
+// #ifdef WEB
+import { attachPointer } from './pointer'
+// #endif
 import { bounded, snapped, drawDrag, type DragPlan, type Input, type Gesture } from './drag-plan'
+
+export interface TouchInput {
+	down(id: number, clientX: number, clientY: number): void
+	move(clientX: number, clientY: number): boolean
+	up(): void
+	cancel(): void
+}
 
 // 这组公式和 iOS 手势层保持一致。惯性减速度为 6000 px/s²，低于 120 px/s 只吸附。
 function stretch(plan: DragPlan, raw: number) {
@@ -18,7 +31,8 @@ export function destination(plan: DragPlan, position: number, speed: number) {
 }
 
 /** 无原生插件时，跟手直接写合成属性，仅在松手阶段订阅时钟。 */
-export function attachTouches(area: UniElement, plan: DragPlan, input: Input, clock: Clock): Gesture {
+export function attachTouches(area: UniElement, plan: DragPlan, input: Input, clock: Clock,
+	onView?: (command: string) => void, forced = false): Gesture {
 	const x = plan.axis === 'x'
 	let position = plan.initial
 	let last = position
@@ -69,15 +83,14 @@ export function attachTouches(area: UniElement, plan: DragPlan, input: Input, cl
 		})
 	}
 
-	function down(event: UniTouchEvent) {
-		if (finger !== null || event.touches.length !== 1) return
-		const touch = event.touches[0]
+	function down(id: number, clientX: number, clientY: number) {
+		if (finger !== null) return
 		const wasMoving = !!settling
 		stop()
-		finger = touch.identifier
+		finger = id
 		initial = position
-		start = previous = x ? touch.clientX : touch.clientY
-		cross = x ? touch.clientY : touch.clientX
+		start = previous = x ? clientX : clientY
+		cross = x ? clientY : clientX
 		stamp = clock.now()
 		speed = 0
 		// 重抓越界中的把手，反解阻尼，避免下一次移动再压缩一遍。
@@ -97,32 +110,29 @@ export function attachTouches(area: UniElement, plan: DragPlan, input: Input, cl
 		}
 	}
 
-	function move(event: UniTouchEvent) {
-		if (finger === null) return
-		const touch = tracked(event.touches)
-		if (!touch) return
-		const main = x ? touch.clientX : touch.clientY
+	function move(clientX: number, clientY: number) {
+		if (finger === null) return false
+		const main = x ? clientX : clientY
 		const delta = main - start
-		const side = (x ? touch.clientY : touch.clientX) - cross
+		const side = (x ? clientY : clientX) - cross
 		const run = revision
 		if (!dragging) {
-			if (Math.max(Math.abs(delta), Math.abs(side)) < 4) return
-			if (Math.abs(side) > Math.abs(delta)) { stop(); return }
+			if (Math.max(Math.abs(delta), Math.abs(side)) < 4) return false
+			if (Math.abs(side) > Math.abs(delta)) { stop(); return false }
 			dragging = true
 			input('start', last, 0)
-			if (run !== revision) return
+			if (run !== revision) return false
 		}
-		// iOS Vapor 的原生方法没有 Function.call，不能写成可选调用。
-		event.preventDefault()
 		const now = clock.now()
 		if (now > stamp) speed = (main - previous) * 1000 / (now - stamp)
 		stamp = now
 		previous = main
 		paint(stretch(plan, base + delta))
+		return true
 	}
 
-	function up(event: UniTouchEvent) {
-		if (finger === null || !tracked(event.changedTouches)) return
+	function up() {
+		if (finger === null) return
 		const started = dragging
 		stop()
 		if (!started) return
@@ -160,9 +170,30 @@ export function attachTouches(area: UniElement, plan: DragPlan, input: Input, cl
 		}
 	}
 	try {
-		listen('touchstart', down)
-		listen('touchmove', move)
-		listen('touchend', up)
+		// #ifdef MP-WEIXIN
+		if (onView) return attachWeixin(plan, input, onView, forced, { down, move, up, cancel }, driver)
+		if (typeof area.addEventListener !== 'function') throw new Error('微信拖动需要绑定 motion-drag.wxs 和 onView')
+		// #endif
+		// #ifdef WEB
+		const off = attachPointer(area, x, { down, move, up, cancel })
+		if (off) {
+			remove.push(off)
+			return { ...driver, path: 'web' }
+		}
+		// #endif
+		listen('touchstart', event => {
+			if (event.touches.length !== 1) return
+			const p = event.touches[0]
+			down(p.identifier, p.clientX, p.clientY)
+		})
+		listen('touchmove', event => {
+			const p = tracked(event.touches)
+			// iOS Vapor 的原生方法没有 Function.call，不能写成可选调用。
+			if (p && move(p.clientX, p.clientY)) event.preventDefault()
+		})
+		listen('touchend', event => {
+			if (tracked(event.changedTouches)) up()
+		})
 		listen('touchcancel', cancel)
 	} catch (error) {
 		driver.dispose()

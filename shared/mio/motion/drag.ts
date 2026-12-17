@@ -3,7 +3,7 @@ import { attachTouches } from './touch'
 import { claim, release, type Claim } from './ownership'
 import { channel } from './properties'
 import { prepare, drawDrag, snapped, type Phase, type Gesture, type Bind } from './drag-plan'
-import type { DragOptions, DragHandle } from './types'
+import type { DragOptions, DragHandle, ExecutionPath } from './types'
 
 export function bindDrag(area: UniElement, options: DragOptions, active: Set<DragHandle>, clock: Clock,
 	bind: Bind | undefined, forced: boolean): DragHandle {
@@ -14,7 +14,7 @@ export function bindDrag(area: UniElement, options: DragOptions, active: Set<Dra
 		claims.push({ target, keys: mappings.map(m => channel(m.key)) })
 	}
 	let current = plan.initial
-	let native = false
+	let path: ExecutionPath = 'script'
 	let reason: string | null = null
 	let driver: Gesture | null = null
 	const owner = { cancel: () => handle.dispose() }
@@ -23,7 +23,7 @@ export function bindDrag(area: UniElement, options: DragOptions, active: Set<Dra
 		if (!active.has(handle)) return
 		current = value
 		// 原生只回传必要的档位和生命周期。终态同步缓存，避免用 JS 重写每个触摸位置。
-		if (native && phase !== 'change') drawDrag(plan, current, true)
+		if (path === 'ios' && phase !== 'change') drawDrag(plan, current, true)
 		if (phase === 'start') options.onStart?.(current)
 		if (phase === 'change') options.onChange?.(current)
 		if (phase === 'release') options.onRelease?.(current, velocity)
@@ -33,8 +33,8 @@ export function bindDrag(area: UniElement, options: DragOptions, active: Set<Dra
 
 	const handle: DragHandle = {
 		get active() { return active.has(handle) },
-		get path() { return native ? 'ios' : 'script' },
-		get reason() { return reason },
+		get path() { return forced ? 'script' : driver?.path ?? path },
+		get reason() { return driver?.reason ?? reason },
 		get value() { return current },
 		set(value) {
 			if (!active.has(handle)) return
@@ -43,10 +43,12 @@ export function bindDrag(area: UniElement, options: DragOptions, active: Set<Dra
 			if (current === next) return
 			current = next
 			driver?.set(current)
-			if (native) drawDrag(plan, current, true)
+			if (path === 'ios') drawDrag(plan, current, true)
 		},
 		dispose() {
 			if (!active.delete(handle)) return
+			path = handle.path
+			reason = handle.reason
 			release(owner, claims)
 			const position = driver?.dispose()
 			if (typeof position === 'number' && Number.isFinite(position)) {
@@ -68,14 +70,17 @@ export function bindDrag(area: UniElement, options: DragOptions, active: Set<Dra
 				const result = bind(area, plan, input)
 				if (typeof result === 'string') reason = result
 				else {
-					native = true
+					path = 'ios'
 					driver = result
 				}
 			} catch (error) {
 				reason = '原生手势绑定失败 · ' + String(error)
 			}
 		}
-		if (!driver) driver = attachTouches(area, plan, input, clock)
+		if (!driver) {
+			driver = attachTouches(area, plan, input, clock, options.onView, forced)
+			if (driver.path && !forced) reason = null
+		}
 		return handle
 	} catch (error) {
 		handle.dispose()

@@ -3,7 +3,7 @@ import { channel, currentValues, isEffect } from './properties'
 import { sample, spanAt, type NodePlan, type Plan, type Track } from './timeline'
 import type { Bezier } from './types'
 
-interface Points {
+export interface Points {
 	times: number[]
 	values: number[][]
 	curves: Bezier[]
@@ -78,8 +78,8 @@ function points(node: NodePlan, tracks: Track[], duration: number, backwards: bo
 	return frames
 }
 
-/** 原生只处理一个可一次性提交的完整组。布局、文本或效果目标保留通用执行路径。 */
-export function encode(plan: Plan, position: number, backwards: boolean) {
+/** 各端共用同一份曲线和往返相位，提交前先检查完整组。 */
+export function compileLayers(plan: Plan, position: number, backwards: boolean) {
 	const { duration, repeat, yoyo } = plan
 	const period = yoyo ? 2 * duration : duration
 	const rounds = repeat + 1
@@ -108,5 +108,5 @@ export function encode(plan: Plan, position: number, backwards: boolean) {
 		layers.push(layer)
 		elements.push(node.target)
 	}
-	return { elements, data: JSON.stringify({ duration, rounds, yoyo, offset, layers }) }
+	return { elements, duration, rounds, yoyo, offset, layers }
 }

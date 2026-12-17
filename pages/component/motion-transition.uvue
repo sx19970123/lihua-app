@@ -140,7 +140,8 @@
 		return route.value === 'script' ? 'script' : 'auto'
 	}
 	function labelOf(mode: string) {
-		return mode === 'ios' ? 'iOS 图层' : mode === 'script' ? '通用时钟' : '即时'
+		return mode === 'ios' ? 'iOS 图层' : mode === 'web' ? 'Web 动画' :
+			mode === 'weixin' ? '微信动画' : mode === 'script' ? '通用时钟' : '即时'
 	}
 	// 同播只在对照页启用。受控弹窗和静态队列分别拥有自己的遮罩进度。
 	provide<CreateModalMotionScope>(MODAL_MOTION_SCOPE, setProgress => {

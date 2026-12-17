@@ -64,7 +64,7 @@ const motionSources = [
     motionSource,
     ...motionPlugins.map(id => ['uni_modules/' + id, id]),
 ]
-const motionStandardOnly = new Set(['mio-motion/ios.ts', 'mio-motion/bridge.ts', 'mio-motion/keyframes.ts'])
+const motionStandardOnly = new Set(['mio-motion/ios.ts', 'mio-motion/bridge.ts'])
 // 微信 WXS 除了由 script src 引入，还会通过 require 引用其他 WXS。
 const moduleFile = /\.(?:uvue|ts|scss|wxs)$/
 const imports = /(?:<(?:style|script)\b[^>]*\bsrc\s*=\s*|\bfrom\s+|(?:^|\s)@?import\s*\(?\s*|\b(?:url|require)\(\s*)['"]([^'"\r\n]+)['"]/gm
@@ -166,7 +166,9 @@ function collect(lite, standalone) {
 // 发布前检查两个隔离目录。即使插件恰好安装在宿主中，也不能掩盖包内漏带的文件。
 function verify(files, lite, standalone) {
     const errors = []
-    assert(files.has('mio-motion/index.ts'), '缺少 Motion 入口')
+    for (const file of ['index.ts', 'web.ts', 'pointer.ts', 'weixin.ts', 'weixin-drag.ts', 'motion-drag.wxs']) {
+        assert(files.has('mio-motion/' + file), '缺少 Motion 文件 ' + file)
+    }
     assert(!files.has('mio-ui/shared/motion/index.ts'), 'UI 不应内嵌第二份 Motion')
     for (const file of motionStandardOnly) assert.equal(files.has(file), !lite, file + ' 分版错误')
     assert.equal(files.has('mio-native-motion/utssdk/app-ios/index.uts'), !lite, 'Motion 插件分版错误')

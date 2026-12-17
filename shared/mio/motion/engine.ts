@@ -4,11 +4,12 @@ import type { Bind } from './drag-plan'
 import { play, type Submit } from './playback'
 import { effect } from './properties'
 import { timeline } from './timeline'
-import type { DragHandle, Motion, MotionOptions, Playback, PlaybackOptions } from './types'
+import type { DragHandle, Motion, MotionOptions, PlatformPath, Playback, PlaybackOptions } from './types'
 
 export interface Backend {
+	path: PlatformPath
 	submit: Submit
-	bind: Bind
+	bind?: Bind
 }
 
 export function createMotionEngine(options: MotionOptions = {}, backend?: Backend, time: Clock = clock): Motion {
@@ -17,7 +18,7 @@ export function createMotionEngine(options: MotionOptions = {}, backend?: Backen
 	const gestures = new Set<DragHandle>()
 
 	function build(settings: PlaybackOptions = {}) {
-		return timeline(settings, plan => play(plan, settings, active, time, backend?.submit, forced))
+		return timeline(settings, plan => play(plan, settings, active, time, backend, forced))
 	}
 
 	return {

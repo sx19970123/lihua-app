@@ -47,7 +47,8 @@ export interface PlaybackOptions {
 export type Tween = MotionProps & Timing
 export type Keyframe = MotionProps & { offset?: number, ease?: Ease }
 export type PlaybackState = 'running' | 'paused' | 'finished' | 'cancelled' | 'failed'
-export type ExecutionPath = 'ios' | 'script' | 'instant'
+export type PlatformPath = 'ios' | 'web' | 'weixin'
+export type ExecutionPath = PlatformPath | 'script' | 'instant'
 
 export interface Playback {
 	readonly state: PlaybackState
@@ -86,7 +87,7 @@ export interface Timeline {
 }
 
 export interface MotionOptions {
-	/** 调试或验证无插件场景时可强制使用通用调度器。 */
+	/** 调试时可以强制使用通用调度器，保留各端必要的输入事件绑定。 */
 	driver?: 'auto' | 'script'
 }
 
@@ -96,6 +97,8 @@ export interface DragBinding {
 	output: readonly [number, number]
 }
 export interface DragOptions {
+	/** 微信小程序中把手势配置送给模板的 WXS 接收节点。 */
+	onView?: (command: string) => void
 	axis: 'x' | 'y'
 	range: readonly [number, number]
 	bindings: readonly DragBinding[]

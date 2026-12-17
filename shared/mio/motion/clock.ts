@@ -1,4 +1,4 @@
-/** 脚本执行层共享一个帧请求。原生动画不订阅这个时钟。 */
+/** 脚本执行层共享一个帧请求。平台接管的动画不订阅这个时钟。 */
 type Tick = (now: number) => void
 export interface Clock {
 	now(): number

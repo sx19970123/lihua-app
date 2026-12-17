@@ -1,0 +1,180 @@
+// 每个触摸区独立保存状态。只在绑定及重设时接收计划，移动和松手都由视图层绘制。
+function sync(value, old, owner, instance) {
+    var state = instance.getState()
+    if (state.motion) state.motion.run++
+    state.motion = null
+    if (!value) return
+    var p = JSON.parse(value)
+    p.position = p.last = p.initial
+    p.run = 0
+    p.finger = null
+    p.script = !p.layers.length
+    state.motion = p
+    // 拖动中被外部改回原值时，逻辑层可能会去重样式，视图层仍须回到指定位置。
+    if (old && !p.script && resolve(p, owner)) paint(owner, p, p.initial, true)
+}
+
+function resolve(p, owner) {
+    for (var i = 0; i < p.layers.length; i++) {
+        var layer = p.layers[i]
+        layer.node = owner.selectComponent('#' + layer.id)
+        if (!layer.node) return false
+    }
+    return true
+}
+
+function emit(owner, p, phase, value, speed) {
+    owner.callMethod('onMotionDrag', { id: p.id, phase: phase, value: value, position: p.position, speed: speed || 0 })
+}
+
+function forward(owner, p, event, x, y) {
+    owner.callMethod('onMotionDrag', { id: p.id, phase: 'touch', event: event, x: x, y: y })
+}
+
+function bound(p, n) {
+    return Math.max(p.min, Math.min(p.max, n))
+}
+
+function snap(p, n) {
+    var v = bound(p, n)
+    if (!p.step) return v
+    var nearest = p.min + Math.round((v - p.min) / p.step) * p.step
+    return p.max - v < Math.abs(nearest - v) ? p.max : Math.min(p.max, nearest)
+}
+
+function paint(owner, p, n, silent) {
+    p.position = n
+    var ratio = (n - p.min) / (p.max - p.min)
+    for (var i = 0; i < p.layers.length; i++) {
+        var layer = p.layers[i]
+        var b = layer.base
+        var v = { x: b[0], y: b[1], rotate: b[2], scaleX: b[3], scaleY: b[4] }
+        var style = {}
+        var transform = false
+        for (var j = 0; j < layer.mappings.length; j++) {
+            var m = layer.mappings[j]
+            var value = m.from + ratio * (m.to - m.from)
+            if (m.key === 'opacity') style.opacity = '' + Math.max(0, Math.min(1, value))
+            else {
+                transform = true
+                v[m.key] = value
+            }
+        }
+        if (transform) style.transform = 'translate(' + v.x + 'px, ' + v.y + 'px) rotate(' + v.rotate +
+            'deg) scale(' + v.scaleX + ', ' + v.scaleY + ')'
+        layer.node.setStyle(style)
+    }
+    var next = snap(p, n)
+    if (p.last === next) return
+    p.last = next
+    if (!silent && p.changes) emit(owner, p, 'change', next)
+}
+
+function point(list, id) {
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].identifier === id) return list[i]
+    }
+    return null
+}
+
+function start(event, owner) {
+    var p = event.instance.getState().motion
+    if (!p || p.finger !== null || event.touches.length !== 1) return
+    var t = event.touches[0]
+    p.finger = t.identifier
+    p.run++
+    p.x = t.clientX
+    p.y = t.clientY
+    p.stamp = event.timeStamp
+    p.previous = 0
+    p.speed = 0
+    p.dragging = p.settling || false
+    p.settling = false
+    if (!p.script && !resolve(p, owner)) p.script = true
+    if (p.script) return forward(owner, p, 'down', p.x, p.y)
+    p.origin = p.position
+    var edge = bound(p, p.position)
+    var extra = p.position - edge
+    var limit = p.overshoot
+    p.base = extra && limit > Math.abs(extra) ? edge + extra * limit / (0.4 * (limit - Math.abs(extra))) : p.position
+    if (p.dragging) emit(owner, p, 'start', p.last)
+}
+
+function move(event, owner) {
+    var p = event.instance.getState().motion
+    if (!p || p.finger === null) return
+    var t = point(event.touches, p.finger)
+    if (!t) return
+    var dx = t.clientX - p.x
+    var dy = t.clientY - p.y
+    var main = p.axis === 'x' ? dx : dy
+    var side = p.axis === 'x' ? dy : dx
+    if (p.script) forward(owner, p, 'move', t.clientX, t.clientY)
+    if (!p.dragging) {
+        if (Math.max(Math.abs(main), Math.abs(side)) < 4) return
+        if (Math.abs(side) > Math.abs(main)) {
+            p.finger = null
+            return
+        }
+        p.dragging = true
+        if (!p.script) emit(owner, p, 'start', p.last)
+    }
+    if (p.script) return false
+    var dt = event.timeStamp - p.stamp
+    if (dt > 0) p.speed = (main - p.previous) * 1000 / dt
+    p.stamp = event.timeStamp
+    p.previous = main
+    var raw = p.base + main
+    var edge = bound(p, raw)
+    var over = (raw - edge) * 0.4
+    var limit = p.overshoot
+    paint(owner, p, limit ? edge + limit * over / (limit + Math.abs(over)) : edge, false)
+    return false
+}
+
+// 与 touch.ts 共用同一组惯性、回弹和吸附参数。重新按下时废弃已排队的回调。
+function settle(owner, instance, p, speed) {
+    var from = p.position
+    var spring = bound(p, from) !== from
+    var coast = p.inertia && Math.abs(speed) >= 120 && !spring
+    var to = snap(p, from + (coast ? speed * Math.abs(speed) / 12000 : 0))
+    if (from === to) return emit(owner, p, 'complete', to)
+    var duration = spring ? 380 : coast ? Math.max(80, Math.min(320, Math.abs(speed) / 6)) : 160
+    var startTime = Date.now()
+    var run = p.run
+    p.settling = true
+    function step() {
+        if (run !== p.run) return
+        var t = Math.max(0, Math.min(1, (Date.now() - startTime) / duration))
+        var progress = spring ? 1 - Math.exp(-7 * t) * (Math.cos(10 * t) + 0.7 * Math.sin(10 * t))
+            : 1 - (1 - t) * (1 - t)
+        paint(owner, p, t === 1 ? to : from + (to - from) * progress, false)
+        if (t < 1) instance.requestAnimationFrame(step)
+        else {
+            p.settling = false
+            emit(owner, p, 'complete', to)
+        }
+    }
+    instance.requestAnimationFrame(step)
+}
+
+function finish(event, owner, cancelled) {
+    var p = event.instance.getState().motion
+    if (!p || p.finger === null) return
+    if (event.changedTouches.length && !point(event.changedTouches, p.finger)) return
+    p.finger = null
+    if (p.script) return forward(owner, p, cancelled ? 'abort' : 'up', 0, 0)
+    if (!p.dragging) return
+    if (cancelled) {
+        paint(owner, p, snap(p, p.origin), true)
+        return emit(owner, p, 'cancel', p.last)
+    }
+    var speed = event.timeStamp - p.stamp > 80 ? 0 : p.speed
+    emit(owner, p, 'release', p.last, speed)
+    settle(owner, event.instance, p, speed)
+}
+
+function end(event, owner) { finish(event, owner, false) }
+function cancel(event, owner) { finish(event, owner, true) }
+
+module.exports = { sync: sync, start: start, move: move, end: end, cancel: cancel }
