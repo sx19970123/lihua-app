@@ -1,0 +1,175 @@
+{
+	"path": "/",
+	"root": "/private/var/folders/xf/srg97jxs7q1cvgc3f7zjgw800000gn/T/HBuilder X/launcher/run_Tmp/iOS/lihua-app/Payload/UniAppX.app",
+	"bundle_id": "xyz.lihua",
+	"bundle_version": "1017",
+	"bundle_executable": "UniAppX",
+	"sha1": "4GlLj9jvqMuw6dSrk29uPYq3kJU=",
+	"sha256": "kyzLYx2v0av2eDnV4UIU6X8dAWjKof4OnsnYlBIvzVo=",
+	"name": "lihua-app",
+	"folders": [
+		{
+			"bundle_id": "io.dcloud.uts.DCloudUTSExtCanvas",
+			"bundle_version": "1",
+			"bundle_executable": "DCloudUTSExtCanvas",
+			"sha1": "I5ZKmnLadrMZfEOQEB8AiPyJWvI=",
+			"sha256": "G9j4WqwWMePoVtlY+ATaVkKeV+l+vXxhJPxImrQqHRA=",
+			"path": "Frameworks/DCloudUTSExtCanvas.framework"
+		},
+		{
+			"bundle_id": "io.dcloud.uts.unimoduleLihuaPow",
+			"bundle_version": "1",
+			"bundle_executable": "unimoduleLihuaPow",
+			"sha1": "vpUb+RkbitZzILhs3RVYGlkHYIo=",
+			"sha256": "BgrerWTKVDOrKfsOHkKT6roSZkKi25BmMTcL/Hu6HO8=",
+			"path": "Frameworks/unimoduleLihuaPow.framework"
+		},
+		{
+			"bundle_id": "io.dcloud.uts.unimoduleLihuaMask",
+			"bundle_version": "1",
+			"bundle_executable": "unimoduleLihuaMask",
+			"sha1": "1UT5f01idaz9lpCXUAF2aetNNfk=",
+			"sha256": "cnwoS9T4YW7DgMkmFG6r7dS38S15n8kgcV5Re8v9oCI=",
+			"path": "Frameworks/unimoduleLihuaMask.framework"
+		},
+		{
+			"bundle_id": "io.dcloud.DCloudUniAppRuntime",
+			"bundle_version": "1",
+			"bundle_executable": "DCloudUniappRuntime",
+			"sha1": "QNZhbyferlufy4xoUv7wgcXISFI=",
+			"sha256": "e7jwgBw306bLgXKTrNgdyliNcpNBH7llg+ijSXu85S4=",
+			"path": "Frameworks/DCloudUniappRuntime.framework"
+		},
+		{
+			"bundle_id": "io.dcloud.uts.DCloudUTSExtAPI",
+			"bundle_version": "1",
+			"bundle_executable": "DCloudUTSExtAPI",
+			"sha1": "JvF6VP8L2ZkakLUMAcNCWMpWy4M=",
+			"sha256": "od3ixkUFiWflO+qEaLJOhxQArNyUZOgYEAE7HW7yJc8=",
+			"path": "Frameworks/DCloudUTSExtAPI.framework"
+		},
+		{
+			"bundle_id": "io.dcloud.UniCanvas.DCloudUniCanvas",
+			"bundle_version": "1",
+			"bundle_executable": "DCloudUniCanvas",
+			"sha1": "lspt/4v9JxN9ge+HPVedudRAtNw=",
+			"sha256": "bad9qedeatBniXGPGVW2bxT2c9lhDCQ7BQUqomPP6U4=",
+			"path": "Frameworks/DCloudUniCanvas.framework"
+		},
+		{
+			"bundle_id": "uni.78B419C.xv",
+			"bundle_version": "1",
+			"bundle_executable": "unixv78B419C",
+			"sha1": "ryDx1xZB/B7TEDDIklzBc3SGJQw=",
+			"sha256": "SQk0/yWxxIRpmSNBB+JU4PNZEvo3BPIVp/sXpzjxGZI=",
+			"path": "Frameworks/unixv78B419C.framework"
+		},
+		{
+			"bundle_id": "io.dcloud.DCloudUniExtComponent",
+			"bundle_version": "1",
+			"bundle_executable": "DCloudUniExtComponent",
+			"sha1": "PM+qd32boGT9jChrjBpiOB7v31U=",
+			"sha256": "2gliF9p7xG5IdkTD0oLYM9EbQxZe1CiAq7ibBkNi5ho=",
+			"path": "Frameworks/DCloudUniExtComponent.framework"
+		},
+		{
+			"bundle_id": "uts.sdk.modules.unimoduleLihuaWheel",
+			"bundle_version": "1",
+			"bundle_executable": "unimoduleLihuaWheel",
+			"sha1": "j7LYAMG5SaI/hhp3u9z0c+bdh4g=",
+			"sha256": "ceXegrAcQ+4RO18pejD8an7u1GZIn/Es1gKz1/xv2Ig=",
+			"path": "Frameworks/unimoduleLihuaWheel.framework"
+		},
+		{
+			"bundle_id": "io.dcloud.uts.unimoduleLihuaCorner",
+			"bundle_version": "1",
+			"bundle_executable": "unimoduleLihuaCorner",
+			"sha1": "rm4hI7JbI7kNeOyWlKyfjgSNDps=",
+			"sha256": "VUuW9DWzkDJ6aoHqSWjsQlIFOJh77TuV70wK0dsRZYQ=",
+			"path": "Frameworks/unimoduleLihuaCorner.framework"
+		},
+		{
+			"bundle_id": "com.uni..SDWebImage",
+			"bundle_version": "1",
+			"bundle_executable": "SDWebImage",
+			"sha1": "lquqSoda26Kg4GwktXdEFnq1S6E=",
+			"sha256": "L0zkZTFEygrBPYXEsEk2LrbOqh8c5T65SUJcAUDxzuk=",
+			"path": "Frameworks/SDWebImage.framework"
+		},
+		{
+			"bundle_id": "org.cocoapods.KSCrash",
+			"bundle_version": "1",
+			"bundle_executable": "KSCrash",
+			"sha1": "qzXUIySdwRwgtkP0+qHg6SJTysY=",
+			"sha256": "+iQugLlX7W4kXK0wrw/EwVqax79hc6fRV2a3HjbFPvU=",
+			"path": "Frameworks/KSCrash.framework"
+		},
+		{
+			"bundle_id": "io.dcloud.DCloudUTSFoundation",
+			"bundle_version": "1",
+			"bundle_executable": "DCloudUTSFoundation",
+			"sha1": "0uBN0c2FS32nFp5sX3Kd0RhHStc=",
+			"sha256": "ux3rsbBkn6snfpEvTc3doxpSrwl9z9DKgdtK6ZEIh/4=",
+			"path": "Frameworks/DCloudUTSFoundation.framework"
+		}
+	],
+	"files": [
+		"UniAppX",
+		"Frameworks/DCloudUTSExtCanvas.framework/DCloudUTSExtCanvas",
+		"Frameworks/unimoduleLihuaPow.framework/unimoduleLihuaPow",
+		"Frameworks/unimoduleLihuaMask.framework/unimoduleLihuaMask",
+		"Frameworks/DCloudUniappRuntime.framework/DCloudUniappRuntime",
+		"Frameworks/DCloudUTSExtAPI.framework/DCloudUTSExtAPI",
+		"Frameworks/DCloudUniCanvas.framework/DCloudUniCanvas",
+		"Frameworks/unixv78B419C.framework/unixv78B419C",
+		"Frameworks/DCloudUniExtComponent.framework/DCloudUniExtComponent",
+		"Frameworks/unimoduleLihuaWheel.framework/unimoduleLihuaWheel",
+		"Frameworks/unimoduleLihuaCorner.framework/unimoduleLihuaCorner",
+		"Frameworks/SDWebImage.framework/SDWebImage",
+		"Frameworks/KSCrash.framework/KSCrash",
+		"Frameworks/DCloudUTSFoundation.framework/DCloudUTSFoundation"
+	],
+	"changed": [
+		"UniAppX",
+		"Frameworks/DCloudUTSExtCanvas.framework/DCloudUTSExtCanvas",
+		"Frameworks/unimoduleLihuaPow.framework/unimoduleLihuaPow",
+		"Frameworks/unimoduleLihuaMask.framework/unimoduleLihuaMask",
+		"Frameworks/DCloudUniappRuntime.framework/DCloudUniappRuntime",
+		"Frameworks/DCloudUTSExtAPI.framework/DCloudUTSExtAPI",
+		"Frameworks/DCloudUniCanvas.framework/DCloudUniCanvas",
+		"Frameworks/unixv78B419C.framework/unixv78B419C",
+		"Frameworks/DCloudUniExtComponent.framework/DCloudUniExtComponent",
+		"Frameworks/unimoduleLihuaWheel.framework/unimoduleLihuaWheel",
+		"Frameworks/unimoduleLihuaCorner.framework/unimoduleLihuaCorner",
+		"Frameworks/SDWebImage.framework/SDWebImage",
+		"Frameworks/KSCrash.framework/KSCrash",
+		"Frameworks/DCloudUTSFoundation.framework/DCloudUTSFoundation",
+		"Frameworks/DCloudUTSExtCanvas.framework/_CodeSignature/CodeResources",
+		"Frameworks/DCloudUTSExtCanvas.framework/DCloudUTSExtCanvas",
+		"Frameworks/unimoduleLihuaPow.framework/_CodeSignature/CodeResources",
+		"Frameworks/unimoduleLihuaPow.framework/unimoduleLihuaPow",
+		"Frameworks/unimoduleLihuaMask.framework/_CodeSignature/CodeResources",
+		"Frameworks/unimoduleLihuaMask.framework/unimoduleLihuaMask",
+		"Frameworks/DCloudUniappRuntime.framework/_CodeSignature/CodeResources",
+		"Frameworks/DCloudUniappRuntime.framework/DCloudUniappRuntime",
+		"Frameworks/DCloudUTSExtAPI.framework/_CodeSignature/CodeResources",
+		"Frameworks/DCloudUTSExtAPI.framework/DCloudUTSExtAPI",
+		"Frameworks/DCloudUniCanvas.framework/_CodeSignature/CodeResources",
+		"Frameworks/DCloudUniCanvas.framework/DCloudUniCanvas",
+		"Frameworks/unixv78B419C.framework/_CodeSignature/CodeResources",
+		"Frameworks/unixv78B419C.framework/unixv78B419C",
+		"Frameworks/DCloudUniExtComponent.framework/_CodeSignature/CodeResources",
+		"Frameworks/DCloudUniExtComponent.framework/DCloudUniExtComponent",
+		"Frameworks/unimoduleLihuaWheel.framework/_CodeSignature/CodeResources",
+		"Frameworks/unimoduleLihuaWheel.framework/unimoduleLihuaWheel",
+		"Frameworks/unimoduleLihuaCorner.framework/_CodeSignature/CodeResources",
+		"Frameworks/unimoduleLihuaCorner.framework/unimoduleLihuaCorner",
+		"Frameworks/SDWebImage.framework/_CodeSignature/CodeResources",
+		"Frameworks/SDWebImage.framework/SDWebImage",
+		"Frameworks/KSCrash.framework/_CodeSignature/CodeResources",
+		"Frameworks/KSCrash.framework/KSCrash",
+		"Frameworks/DCloudUTSFoundation.framework/_CodeSignature/CodeResources",
+		"Frameworks/DCloudUTSFoundation.framework/DCloudUTSFoundation",
+		"embedded.mobileprovision"
+	]
+}
