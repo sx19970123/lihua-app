@@ -30,13 +30,21 @@
 		</view>
 
 		<!-- #ifdef MP-WEIXIN -->
-		<view v-else-if="sample.id === 'drag'" ref="hit" class="motion-drag" :flatten="false"
-			:motion="dragCommand" :change:motion="motionDrag.sync" @touchstart="motionDrag.start"
-			@touchmove="motionDrag.move" @touchend="motionDrag.end" @touchcancel="motionDrag.cancel">
+		<view v-else-if="sample.id === 'drag' || sample.id === 'elastic'" :class="sample.id === 'drag' ? 'motion-drag' : 'sample-center'">
+			<view :class="sample.id === 'drag' ? 'motion-drag' : 'motion-switch'">
+				<weixin-drag-view ref="dragView" :track-style="wxTrack" :thumb-style="wxThumb">
+					<template #fill><view class="motion-fill" /></template>
+					<template #thumb>
+						<view class="motion-knob">
+							<text v-if="sample.id === 'drag' && sample.showValue && touching" class="motion-readout">{{ readout }}</text>
+						</view>
+					</template>
+				</weixin-drag-view>
+			</view>
+		</view>
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
 		<view v-else-if="sample.id === 'drag'" ref="hit" class="motion-drag" :flatten="false">
-		<!-- #endif -->
 			<view ref="track" class="motion-rail motion-slider-track">
 				<view ref="fill" class="motion-fill" :flatten="false" />
 			</view>
@@ -48,14 +56,7 @@
 		</view>
 
 		<view v-else-if="sample.id === 'elastic'" class="sample-center">
-			<!-- #ifdef MP-WEIXIN -->
-			<view ref="hit" class="motion-switch" :flatten="false"
-				:motion="dragCommand" :change:motion="motionDrag.sync" @touchstart="motionDrag.start"
-				@touchmove="motionDrag.move" @touchend="motionDrag.end" @touchcancel="motionDrag.cancel">
-			<!-- #endif -->
-			<!-- #ifndef MP-WEIXIN -->
 			<view ref="hit" class="motion-switch" :flatten="false">
-			<!-- #endif -->
 				<view class="motion-rail motion-switch-track">
 					<view ref="fill" class="motion-fill" :flatten="false" />
 				</view>
@@ -64,6 +65,7 @@
 				</view>
 			</view>
 		</view>
+		<!-- #endif -->
 
 		<view v-else-if="sample.id === 'value'">
 			<view class="sample-center">
@@ -179,15 +181,14 @@
 	}
 
 	// #ifdef MP-WEIXIN
-	import { onMotionDrag } from '@/shared/mio/motion/index'
-	const dragCommand = ref('')
+	import WeixinDragView from '@/shared/mio/weixin-drag-view.uvue'
+	const dragView = shallowRef<InstanceType<typeof WeixinDragView> | null>(null)
+	const inset = first.id === 'drag' ? '14px' : '0px'
+	const wxTrack = { left: inset, right: inset, top: '50%', transform: 'translateY(-50%)',
+		height: first.id === 'drag' ? '8px' : '36px', backgroundColor: 'var(--mio-inactive-bg)', borderRadius: '18px' }
+	const wxThumb = { left: first.id === 'drag' ? '0px' : '4px', top: '50%', transform: 'translateY(-50%)', width: '28px', height: '28px' }
 	// #endif
-	defineExpose({
-		control,
-		// #ifdef MP-WEIXIN
-		onMotionDrag
-		// #endif
-	})
+	defineExpose({ control })
 
 	function bind(sample: Extract<MotionSample, { id: 'drag' | 'elastic' }>, previous: number) {
 		const slider = sample.id === 'drag'
@@ -204,7 +205,7 @@
 		}
 		drag = api.bindDrag(hit.value!, {
 			// #ifdef MP-WEIXIN
-			onView: command => { dragCommand.value = command },
+			onView: dragView.value!.nodes().onView,
 			// #endif
 			axis: 'x', range: [0, length], initial: initial * length, step: length / (slider ? 100 : 1),
 			inertia: slider, overshoot: !slider && sample.stretch ? 10 : 0,
@@ -214,7 +215,7 @@
 			],
 			onStart(n) {
 				// WXS 触下时才知道所有目标是否都在同一组件作用域内。
-				if (drag?.reason) reportDrag()
+				if (drag?.path === 'weixin' || drag?.reason) reportDrag()
 				touching.value = true
 				readout.value = value(n)
 				signal('drag-start · ' + readout.value)
@@ -321,6 +322,15 @@
 		try {
 			await nextTick()
 			if (!current()) return
+			// #ifdef MP-WEIXIN
+			if (first.id === 'drag' || first.id === 'elastic') {
+				const view = dragView.value!.nodes()
+				hit.value = view.area
+				track.value = view.track
+				thumb.value = view.thumb
+				fill.value = view.fill
+			}
+			// #endif
 			if (first.id === 'drag') {
 				const box = await readElementRect(track.value)
 				if (!current()) return
@@ -366,10 +376,6 @@
 		api.dispose()
 	})
 </script>
-
-<!-- #ifdef MP-WEIXIN -->
-<script src="../../../shared/mio/motion/motion-drag.wxs" module="motionDrag" lang="wxs"></script>
-<!-- #endif -->
 
 <style scoped lang="scss">
 	@import '@/styles/demo.scss';

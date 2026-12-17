@@ -7,6 +7,7 @@ import { createTapMotion, useSliderMotion } from './motion'
 import { haptic } from '@/utils/mio/haptic'
 import { createScale, sameValue, sliderValue } from './scale'
 import type { SliderEmit, SliderProps } from '../types'
+import type { FollowPlan, FollowSample } from '@/shared/mio/motion/follow'
 
 const VELOCITY_WINDOW_MS = 90
 
@@ -56,6 +57,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	let measurement = 0
 	let measured: { turn: number, axis: number, cross: number, length: number } | null = null
 	let version = 0
+	const viewRevision = ref(0)
 
 	/** 按下和布局变化可能同时量测。原点、短轴中心和行程只采纳最新返回的有效布局。 */
 	async function measure() {
@@ -150,6 +152,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	/** 外部接管时终止手势和正在滑行的那次提交。 */
 	function clear() {
 		version++
+		viewRevision.value++
 		pending = null
 		taps.forEach(tap => tap.clear())
 		motion.reset()
@@ -264,8 +267,8 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		if (g.releasedAt != null) finish(g, g.releasedAt)
 	}
 
-	/** 热区相交时取更近的一颗。完全重合或等距时固定选择上层。 */
-	async function start(id: number, x: number, y: number) {
+	/** 连续按下时冻结当前画面，结算前一次已经发生的拖动。 */
+	function capture(id: number, x: number, y: number) {
 		if (locked.value) return
 		motion.pause()
 		taps.forEach(tap => tap.pause())
@@ -282,6 +285,13 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 			sample: 0, time: Date.now(), speed: 0, releasedAt: null
 		}
 		current = g
+		return g
+	}
+
+	/** 热区相交时取更近的一颗。完全重合或等距时固定选择上层。 */
+	async function start(id: number, x: number, y: number) {
+		const g = capture(id, x, y)
+		if (!g) return
 		const before = measurement
 		await measure()
 		if (current !== g) return
@@ -305,6 +315,54 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		} else motion.reset()
 		resumeTaps()
 		apply(g)
+	}
+
+	// 跟手时由执行层保管连续位置。换档和读数刷新不能将把手拉回上一档。
+	const viewPlan = computed<FollowPlan>(previous => {
+		const revision = viewRevision.value
+		const size = length.value
+		if (dragging.value && previous?.revision === revision && previous.length === size) return previous
+		const axis = props.vertical ? 'y' : 'x'
+		return { revision, axis, length: size, position: ratios.value[0] * size, stretch: stretch.value,
+			step: size / Math.max(1, scale.value.fullSteps), flipped: scale.value.ratio(scale.value.min) === 1,
+			slop: DRAG_SLOP, thumbOnly: true, inset: MIO_HIT_SIZE, relative: !moving.value }
+	})
+
+	/** 命中和方向由执行层判定。点选、形变、受控提交和松手仍走同一套逻辑。 */
+	function receiveView(event: FollowSample) {
+		if (event.phase === 'unavailable' || event.revision !== viewRevision.value || locked.value || !length.value) return
+		const { phase, raw } = event
+		if (phase === 'hold' || phase === 'tap') {
+			length.value = event.length
+			const g = capture(0, 0, 0)
+			if (!g) return
+			g.length = length.value
+			g.offset = raw
+			if (phase === 'tap') {
+				motion.reset()
+				finish(g, g.time)
+			} else {
+				active.value = 0
+				g.origin = motion.begin(0, event.position / g.length)
+			}
+			return
+		}
+		const g = current
+		if (!g) return
+		if (phase === 'cancel' || phase === 'yield') {
+			if (dragging.value) cancel()
+			else yieldToScroll()
+			return
+		}
+		if (phase === 'move' || (phase === 'release' && g.alongAxis)) {
+			g.alongAxis = true
+			g.delta = raw - g.origin
+			apply(g)
+		}
+		if (phase === 'release' && current === g) {
+			g.speed = event.speed
+			finish(g, g.time + event.age)
+		}
 	}
 
 	/** 方向确认前允许页面滚动；量测期间暂存最后一帧和松手信号。 */
@@ -406,6 +464,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		clear()
 	})
 	return { rail, rootStyle, length, scale, values, ratios, active, dragging, moving, locked, press, stretch, shift, focus, limit,
+		viewPlan, receiveView,
 		// @mio:standard
 		// #ifdef APP-IOS
 		receiveNative, resetInteraction,

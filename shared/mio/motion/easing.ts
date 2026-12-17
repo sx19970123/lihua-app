@@ -3,6 +3,10 @@ import type { Bezier, Ease, Spring } from './types'
 /** 可直接提交给系统的曲线保留控制点，弹簧按同一份解析解在端点之间取样。 */
 export interface Curve {
 	bezier: Bezier | null
+	/** 非贝塞尔曲线交给平台执行时的编号和参数。 */
+	parameters?: number[]
+	/** 曲线已知的归一化初速，每秒。 */
+	initialVelocity?: number
 	at(t: number): number
 }
 
@@ -66,6 +70,8 @@ function spring({ stiffness, damping, velocity = 0 }: Spring, duration: number):
 	}
 	return {
 		bezier: null,
+		parameters: [2, stiffness, damping, velocity],
+		initialVelocity: velocity,
 		at(t) {
 			if (t <= 0 || t >= 1) return t
 			const error = displacement(t * duration / 1000)

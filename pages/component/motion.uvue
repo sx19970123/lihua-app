@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="动效调试" badge="Mio Motion" desc="「原版」展示现有实现，另外两项用简化示例验证动效。右上角显示执行路径。" />
+		<demo-header title="动效调试" badge="Mio Motion" desc="切换执行路径，观察同一动作的表现。右上角显示实际使用的路径。" />
 		<view class="demo-controls">
 			<mio-segmented :options="routes" :model-value="route" @update:modelValue="selectRoute" />
 		</view>
@@ -11,12 +11,14 @@
 		<view class="demo-section">
 			<mio-card :title="scene.title" :extra="original ? scene.source : path">
 				<view class="demo-stage demo-stage-stretch motion-stage">
-					<MotionReference v-if="mounted && original" :sample="sample" :run="run" @signal="onSignal" />
+					<SwipeDeck v-if="mounted && sample.id === 'deck'" :run="run" :threshold="sample.threshold"
+						:driver="route === 'auto' ? 'auto' : 'script'" @signal="onSignal" @status="onStatus" />
+					<MotionReference v-else-if="mounted && original" :sample="sample" :run="run" @signal="onSignal" />
 					<MotionStage v-else-if="mounted" ref="stage" :driver="route === 'auto' ? 'auto' : 'script'"
 						:sample="sample" :run="run" :speed="slow ? 0.25 : 1" @signal="onSignal" @status="onStatus" />
 				</view>
 				<text v-if="!original && reason" class="demo-hint">{{ reason }}</text>
-				<text class="demo-hint">{{ scene.hint }}</text>
+				<text class="demo-hint">{{ hint }}</text>
 				<view class="demo-controls motion-options">
 					<mio-checkbox :label="scene.option" :checked="option" @update:checked="setOption" />
 					<view v-if="!original && action" class="motion-slow">
@@ -56,12 +58,13 @@
 	import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 	import { onHide, onShow } from '@dcloudio/uni-app'
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import SwipeDeck from '@/laboratory/motion/swipe-deck.uvue'
 	import MotionReference from './motion/reference.uvue'
 	import MotionStage from './motion/stage.uvue'
 	import { sampleFor, scenes } from './motion/scenes'
 	import type { LabStatus, Command } from './motion/scenes'
 
-	const routes = [
+	const allRoutes = [
 		{ label: '原版', value: 'original' }, { label: 'Motion', value: 'auto' }, { label: '强制兼容', value: 'script' }
 	]
 	const route = ref('auto')
@@ -80,9 +83,13 @@
 	] as const)
 	const options = scenes.map(item => ({ label: item.label, value: item.id }))
 	const scene = ref(scenes[0])
+	const routes = computed(() => scene.value.id === 'deck' ? allRoutes.slice(1) : allRoutes)
 	const option = ref(false)
 	const step = ref(0)
 	const sample = computed(() => sampleFor(scene.value.id, option.value, step.value))
+	const hint = computed(() => sample.value.id === 'deck'
+		? '向左、右或下拖满 ' + sample.value.threshold + ' px，松手选择主方向。' + scene.value.hint
+		: scene.value.hint)
 	const action = computed(() => scene.value.actions?.[(step.value + (rewound.value ? 1 : 0)) % 2] ?? '')
 	const mounted = ref(true)
 	const run = ref(0)
@@ -149,6 +156,7 @@
 	function selectScene(value: TagGroupValue) {
 		const next = scenes.find(item => item.id === value)
 		if (!next || scene.value.id === next.id) return
+		if (next.id === 'deck' && original.value) route.value = 'auto'
 		scene.value = next
 		option.value = false
 		slow.value = false
@@ -156,7 +164,7 @@
 	}
 
 	function selectRoute(value: string) {
-		if (value === route.value || !routes.some(it => it.value === value)) return
+		if (value === route.value || !routes.value.some(it => it.value === value)) return
 		route.value = value
 		slow.value = false
 		reset()

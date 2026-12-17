@@ -1,4 +1,5 @@
 import type { Clock } from './clock'
+import { listenTouches } from './contact'
 // #ifdef MP-WEIXIN
 import { attachWeixin } from './weixin-drag'
 // #endif
@@ -6,13 +7,6 @@ import { attachWeixin } from './weixin-drag'
 import { attachPointer } from './pointer'
 // #endif
 import { bounded, snapped, drawDrag, type DragPlan, type Input, type Gesture } from './drag-plan'
-
-export interface TouchInput {
-	down(id: number, clientX: number, clientY: number): void
-	move(clientX: number, clientY: number): boolean
-	up(): void
-	cancel(): void
-}
 
 // 这组公式和 iOS 手势层保持一致。惯性减速度为 6000 px/s²，低于 120 px/s 只吸附。
 function stretch(plan: DragPlan, raw: number) {
@@ -42,7 +36,7 @@ export function attachTouches(area: UniElement, plan: DragPlan, input: Input, cl
 	let dragging = false
 	let settling: (() => void) | null = null
 	let revision = 0
-	const remove: (() => void)[] = []
+	let contact: ReturnType<typeof listenTouches> | null = null
 
 	function stop() {
 		revision++
@@ -104,12 +98,6 @@ export function attachTouches(area: UniElement, plan: DragPlan, input: Input, cl
 		}
 	}
 
-	function tracked(touches: UniTouchEvent['touches']) {
-		for (let i = 0; i < touches.length; i++) {
-			if (touches[i].identifier === finger) return touches[i]
-		}
-	}
-
 	function move(clientX: number, clientY: number) {
 		if (finger === null) return false
 		const main = x ? clientX : clientY
@@ -151,21 +139,17 @@ export function attachTouches(area: UniElement, plan: DragPlan, input: Input, cl
 		input('cancel', last, 0)
 	}
 
-	function listen(name: string, callback: (event: UniTouchEvent) => void) {
-		const listener = area.addEventListener(name, callback)
-		// UniElement 返回解除监听的凭证，DOM 实现使用原回调。
-		remove.push(() => area.removeEventListener(name, listener ?? callback))
-	}
-
 	const driver: Gesture = {
 		set(value) {
+			contact?.reset()
 			stop()
 			position = last = value
 			drawDrag(plan, position)
 		},
 		dispose() {
 			stop()
-			remove.splice(0).forEach(off => off())
+			contact?.dispose()
+			contact = null
 			return position
 		}
 	}
@@ -175,26 +159,10 @@ export function attachTouches(area: UniElement, plan: DragPlan, input: Input, cl
 		if (typeof area.addEventListener !== 'function') throw new Error('微信拖动需要绑定 motion-drag.wxs 和 onView')
 		// #endif
 		// #ifdef WEB
-		const off = attachPointer(area, x, { down, move, up, cancel })
-		if (off) {
-			remove.push(off)
-			return { ...driver, path: 'web' }
-		}
+		contact = attachPointer(area, x, { down, move, up, cancel })
+		if (contact) return { ...driver, path: 'web' }
 		// #endif
-		listen('touchstart', event => {
-			if (event.touches.length !== 1) return
-			const p = event.touches[0]
-			down(p.identifier, p.clientX, p.clientY)
-		})
-		listen('touchmove', event => {
-			const p = tracked(event.touches)
-			// iOS Vapor 的原生方法没有 Function.call，不能写成可选调用。
-			if (p && move(p.clientX, p.clientY)) event.preventDefault()
-		})
-		listen('touchend', event => {
-			if (tracked(event.changedTouches)) up()
-		})
-		listen('touchcancel', cancel)
+		contact = listenTouches(area, { down, move, up, cancel })
 	} catch (error) {
 		driver.dispose()
 		throw error

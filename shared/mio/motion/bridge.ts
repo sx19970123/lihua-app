@@ -2,8 +2,16 @@ import { compileLayers } from './keyframes'
 import { currentValues, transforms } from './properties'
 import type { Backend } from './engine'
 import type { Input, Phase } from './drag-plan'
+import type { SceneFrame } from './scene-plan'
 
 interface Bridge {
+	listenMotionScenes(input: (id: string, data: string) => void): void
+	attachMotionFollow(id: string, area: UniElement, data: string): boolean
+	syncMotionFollow(id: string, data: string): boolean
+	attachMotionPan(id: string, area: UniElement, data: string): boolean
+	attachMotionScene(id: string, data: string): boolean
+	updateMotionScene(id: string, data: string): boolean
+	readMotionScene(id: string, presentation: boolean): string
 	prepareMotionNode(id: string, element: UniElement): boolean
 	playMotion(id: string, data: string, done: (error: string) => void): boolean
 	stopMotion(id: string): number | null
@@ -19,6 +27,8 @@ const prefix = 'motion.' + Date.now() + '.'
 export function createBridge(plugin: Bridge): Backend {
 	const listeners = new Map<string, Input>()
 	let listening = false
+	const scenes = new Map<string, (data: string) => void>()
+	let listeningScenes = false
 
 	function prepare(elements: UniElement[], launch: (id: string) => boolean) {
 		const id = prefix + ++sequence
@@ -32,17 +42,98 @@ export function createBridge(plugin: Bridge): Backend {
 			accepted = launch(id)
 			return accepted ? id : null
 		} finally {
-			if (!accepted && staged) stop(id)
+			if (!accepted && (staged || scenes.has(id))) stop(id)
 		}
 	}
 
 	function stop(id: string) {
 		listeners.delete(id)
+		scenes.delete(id)
 		return plugin.stopMotion(id)
+	}
+
+	function listenScenes() {
+		if (listeningScenes) return
+		plugin.listenMotionScenes((key, data) => { scenes.get(key)?.(data) })
+		listeningScenes = true
 	}
 
 	return {
 		path: 'ios',
+		attachFollow(area, thumb, fill, plan, receive) {
+			if (typeof plugin.attachMotionFollow !== 'function' || typeof plugin.syncMotionFollow !== 'function') return null
+			listenScenes()
+			let revision = plan.revision
+			const id = prepare([thumb, fill], key => {
+				scenes.set(key, data => {
+					let message
+					try { message = JSON.parse(data) } catch { message = null }
+					if (message && Number.isSafeInteger(message.revision) && message.revision !== revision) return
+					if (!message || message.revision !== revision || !['hold', 'move', 'release', 'cancel', 'yield', 'tap'].includes(message.phase) ||
+						![message.position, message.length, message.raw, message.speed, message.age].every(Number.isFinite) ||
+						message.length <= 0 || message.age < 0 || message.position < 0 || message.position > message.length) {
+						receive({ phase: 'unavailable', revision })
+					} else receive(message)
+				})
+				return plugin.attachMotionFollow(key, area, JSON.stringify(plan))
+			})
+			if (!id) return null
+			return {
+				path: 'ios',
+				sync(next) {
+					revision = next.revision
+					return plugin.syncMotionFollow(id, JSON.stringify(next))
+				},
+				dispose() { stop(id) }
+			}
+		},
+		attachPan(area, targets, plan, notify) {
+			if (typeof plugin.attachMotionPan !== 'function') return 'iOS 插件未提供二维手势'
+			listenScenes()
+			const data = JSON.stringify(plan)
+			const id = prepare(targets, key => {
+				scenes.set(key, message => {
+					let frame
+					try { frame = JSON.parse(message) }
+					catch { frame = { turn: Number.MAX_SAFE_INTEGER, error: '原生手势通知无法解析' } }
+					notify(frame)
+				})
+				return plugin.attachMotionPan(key, area, data)
+			})
+			if (!id) return 'iOS 无法取得全部手势视图或接受计划'
+			return {
+				path: 'ios',
+				dispose() {
+					try {
+						const last = plugin.readMotionScene(id, false)
+						if (last) return JSON.parse(last).values
+					} finally { stop(id) }
+				}
+			}
+		},
+		attachScene(targets, plan, notify) {
+			if (typeof plugin.attachMotionScene !== 'function') return 'iOS 插件未提供原生联动'
+			listenScenes()
+			const data = JSON.stringify(plan)
+			const id = prepare(targets, key => {
+				scenes.set(key, data => {
+					let frame: SceneFrame
+					try { frame = JSON.parse(data) }
+					catch { frame = { revision: -1, positions: [], events: [], error: '原生联动通知无法解析' } }
+					notify(frame)
+				})
+				return plugin.attachMotionScene(key, data)
+			})
+			if (!id) return 'iOS 无法取得全部联动视图或接受计划'
+			return {
+				update: (revision, tracks) => plugin.updateMotionScene(id, JSON.stringify({ revision, tracks })),
+				read(presentation = false) {
+					const data = plugin.readMotionScene(id, presentation)
+					return data ? JSON.parse(data) : null
+				},
+				dispose: () => stop(id)
+			}
+		},
 		submit(plan, position, backwards, end) {
 			const payload = compileLayers(plan, position, backwards)
 			if (typeof payload === 'string') return payload

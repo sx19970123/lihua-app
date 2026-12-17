@@ -166,7 +166,7 @@ function collect(lite, standalone) {
 // 发布前检查两个隔离目录。即使插件恰好安装在宿主中，也不能掩盖包内漏带的文件。
 function verify(files, lite, standalone) {
     const errors = []
-    for (const file of ['index.ts', 'web.ts', 'pointer.ts', 'weixin.ts', 'weixin-drag.ts', 'motion-drag.wxs']) {
+    for (const file of ['index.ts', 'web.ts', 'pointer.ts', 'contact.ts', 'follow.ts', 'weixin.ts', 'weixin-drag.ts', 'motion-drag.wxs', 'web-scene.ts', 'pan.ts', 'weixin-pan.ts', 'motion-pan.wxs']) {
         assert(files.has('mio-motion/' + file), '缺少 Motion 文件 ' + file)
     }
     assert(!files.has('mio-ui/shared/motion/index.ts'), 'UI 不应内嵌第二份 Motion')

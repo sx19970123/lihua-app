@@ -119,6 +119,9 @@ export function useSwitchInteraction(props: SwitchProps, native: () => boolean, 
 	const { touchStart, touchMove, touchEnd, mouseDown } = gesture
 	return {
 		progress, pull: motion.pull, maxStretch: motion.maxStretch, thumbStretch, collision, busy, touchStart, touchMove, touchEnd, mouseDown,
+		// #ifdef MP-WEIXIN
+		viewRevision: gesture.viewRevision, viewHeld: gesture.viewHeld, receiveView: gesture.receiveView, resetMotion,
+		// #endif
 		// @mio:standard
 		nativeSelect,
 		// @mio:end

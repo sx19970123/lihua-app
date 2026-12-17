@@ -12,6 +12,8 @@
     "mio:test": "node scripts/test-mio.mjs",
     "mio:build": "node scripts/build-mio.mjs",
     "mio:check": "node scripts/build-mio.mjs --check",
+    "motion:test:plan": "node scripts/mio-tests/motion-scene-plan.mjs",
+    "motion:test:web": "node --test scripts/mio-tests/motion-browser.mjs",
     "motion:test:ios": "node scripts/mio-tests/motion-ios.mjs",
     "motion:build": "node scripts/build-mio.mjs --motion",
     "theme": "node scripts/theme.mjs",

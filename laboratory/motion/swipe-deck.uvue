@@ -1,0 +1,108 @@
+<template>
+	<!-- #ifdef MP-WEIXIN -->
+	<view ref="area" class="deck" :motion="command" :change:motion="motionPan.sync"
+		@touchstart="motionPan.start" @touchmove="motionPan.move" @touchend="motionPan.end" @touchcancel="motionPan.cancel">
+	<!-- #endif -->
+	<!-- #ifndef MP-WEIXIN -->
+	<view ref="area" class="deck" :flatten="false">
+	<!-- #endif -->
+		<view ref="back" class="deck-card deck-back" :flatten="false"><text class="mio-t-lg mio-w-bold deck-ink">02</text></view>
+		<view ref="front" class="deck-card deck-front" :flatten="false"><text class="mio-t-lg mio-w-bold deck-light">01</text></view>
+		<view ref="left" class="deck-hint deck-left" :flatten="false"><text class="mio-t-sm mio-w-bold deck-light">左</text></view>
+		<view ref="right" class="deck-hint deck-right" :flatten="false"><text class="mio-t-sm mio-w-bold deck-light">右</text></view>
+		<view ref="down" class="deck-hint deck-down" :flatten="false"><text class="mio-t-sm mio-w-bold deck-light">下</text></view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+	import { createMotion, type MotionScene } from '@/shared/mio/motion/index'
+	import { bindDeck } from './swipe-deck'
+	// #ifdef MP-WEIXIN
+	import { onMotionPan } from '@/shared/mio/motion/index'
+	defineExpose({ onMotionPan })
+	// #endif
+	const props = defineProps<{ run: number, driver: 'auto' | 'script', threshold: number }>()
+	const emit = defineEmits<{
+		(e: 'signal', run: number, text: string): void
+		(e: 'status', run: number, status: { path: string, reason?: string | null }): void
+	}>()
+	const area = shallowRef<UniElement | null>(null)
+	const back = shallowRef<UniElement | null>(null)
+	const front = shallowRef<UniElement | null>(null)
+	const left = shallowRef<UniElement | null>(null)
+	const right = shallowRef<UniElement | null>(null)
+	const down = shallowRef<UniElement | null>(null)
+	const command = ref('')
+	const fx = createMotion({ driver: props.driver })
+	const run = props.run
+	let alive = true
+	let group: MotionScene | null = null
+	function report() {
+		if (!alive || !group?.active) return
+		const path = group.path === 'ios' ? 'iOS 手势' : group.path === 'web' ? 'Web 指针' :
+			group.path === 'weixin' ? '微信 WXS' : '通用手势'
+		emit('status', run, { path, reason: group.reason })
+	}
+	function fail(reason: string) {
+		if (alive) emit('status', run, { path: '无法运行', reason })
+	}
+	onMounted(async () => {
+		await nextTick()
+		if (!alive) return
+		try {
+			group = bindDeck(fx, {
+				area: area.value!, front: front.value!, back: back.value!,
+				left: left.value!, right: right.value!, down: down.value!
+			}, props.threshold, Math.max(340, uni.getWindowInfo().windowWidth), key => {
+				report()
+				emit('signal', run, '选择 · ' + key)
+			}, fail, data => { command.value = data })
+			report()
+		} catch (error) { fail(String(error)) }
+	})
+	onBeforeUnmount(() => { alive = false; fx.dispose() })
+</script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../../shared/mio/motion/motion-pan.wxs" module="motionPan" lang="wxs"></script>
+<!-- #endif -->
+
+<style scoped lang="scss">
+	.deck {
+		position: relative;
+		align-items: center;
+		justify-content: center;
+		height: 212px;
+		overflow: hidden;
+		/* #ifdef WEB */
+		user-select: none;
+		cursor: grab;
+		/* #endif */
+	}
+	.deck-card, .deck-hint {
+		position: absolute;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+	}
+	.deck-card {
+		width: 112px;
+		height: 144px;
+		border-radius: var(--mio-radius);
+	}
+	.deck-back { background-color: var(--mio-inactive-bg); }
+	.deck-front { background-color: var(--mio-primary-solid); }
+	.deck-ink { color: var(--mio-primary-text); }
+	.deck-light { color: var(--mio-on-color); }
+	.deck-hint {
+		width: 36px;
+		height: 36px;
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-primary-solid);
+		opacity: 0;
+	}
+	.deck-left { left: var(--mio-gap-sm); }
+	.deck-right { right: var(--mio-gap-sm); }
+	.deck-down { bottom: var(--mio-gap-sm); }
+</style>

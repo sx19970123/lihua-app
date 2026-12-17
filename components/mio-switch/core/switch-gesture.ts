@@ -2,6 +2,10 @@ import { onBeforeUnmount, type ComputedRef } from 'vue'
 import { findTouch, smoothDragVelocity, touchHasEnded } from '@/utils/mio/components/touch'
 import { FLING_SPEED, type useSwitchMotion } from './switch-motion'
 import type { SwitchProps } from '../types'
+// #ifdef MP-WEIXIN
+import { ref } from 'vue'
+import type { FollowSample } from '@/shared/mio/motion/weixin-drag'
+// #endif
 
 /** 跟踪单个触点，判定方向后再接管滑钮。 */
 export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof useSwitchMotion>, busy: ComputedRef<boolean>,
@@ -18,6 +22,10 @@ export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof u
 	let lastFeedbackEdge: number | null = null
 	let sampleX = 0, sampleTime = 0, velocity = 0
 	let lastTouch = -Infinity
+	// #ifdef MP-WEIXIN
+	const viewRevision = ref(0)
+	const viewHeld = ref(false)
+	// #endif
 
 	// 端点区取行程的 18%，最多 6px。离开时留一点余量，避免手指抖动连震。
 	function edgeAt(position: number, previous: number | null) {
@@ -65,7 +73,10 @@ export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof u
 			origin = props.beforeChange ? endpoint() : progress.value
 			edgeZone = edgeAt(origin, null)
 		}
-		let raw = origin * dragTravel + dx
+		place(origin * dragTravel + dx)
+	}
+	/** 横向位移由当前手势提供，端点震动、牵引和碰撞共用同一判定。 */
+	function place(raw: number) {
 		dragProgress = Math.min(1, Math.max(0, raw / dragTravel))
 		if (props.beforeChange) {
 			// 等待确认的滑钮不跨端预览，只允许从当前端向外牵引。
@@ -73,8 +84,9 @@ export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof u
 			return
 		}
 		if (collision.value != null && (dragProgress !== progress.value || (props.elastic && (raw < 0 || raw > dragTravel)))) {
-			origin += motion.resumeDrag()
-			raw = origin * dragTravel + dx
+			const offset = motion.resumeDrag()
+			origin += offset
+			raw += offset * dragTravel
 			dragProgress = Math.min(1, Math.max(0, raw / dragTravel))
 		}
 		// 端点进度不再变化时，仍须逐帧更新牵引量。
@@ -90,6 +102,9 @@ export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof u
 	/** 按松手位置提交一次，取消时吸附回已确认端。 */
 	function end(cancel: boolean) {
 		id = null
+		// #ifdef MP-WEIXIN
+		viewHeld.value = false
+		// #endif
 		if (horizontal) motion.restorePull()
 		motion.release()
 		const speed = horizontal && Date.now() - sampleTime < 80 ? velocity : 0
@@ -107,6 +122,30 @@ export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof u
 			requestChange(target, speed, impulse, lastFeedbackEdge !== target)
 		}
 	}
+	// #ifdef MP-WEIXIN
+	/** 视图层只传递按下、跨档、触边和松手。松手仍由开关按实际位置和末速度决策。 */
+	function receiveView(event: FollowSample) {
+		if (event.phase === 'unavailable' || event.revision !== viewRevision.value) return
+		if (event.phase === 'hold') {
+			start(0, 0, 0)
+			viewHeld.value = id != null
+			return
+		}
+		if (id == null) return
+		if (event.phase === 'yield' || event.phase === 'cancel') { end(true); return }
+		if (!horizontal && event.phase === 'move') {
+			horizontal = true
+			dragTravel = motion.beginDrag()
+			edgeZone = edgeAt(origin, null)
+		}
+		if (horizontal) {
+			velocity = event.speed
+			sampleTime = Date.now() - event.age
+			place(event.raw)
+		}
+		if (event.phase === 'release') end(false)
+	}
+	// #endif
 	/** 使用本次新增的触点开始交互。 */
 	function touchStart(e: UniTouchEvent) {
 		lastTouch = Date.now()
@@ -168,10 +207,18 @@ export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof u
 	function clear() {
 		if (id != null && horizontal) motion.restorePull()
 		id = null
+		// #ifdef MP-WEIXIN
+		viewRevision.value++
+		viewHeld.value = false
+		// #endif
 		// #ifdef WEB
 		removeMouse()
 		// #endif
 	}
 
-	return { active: () => id != null, clear, touchStart, touchMove, touchEnd, mouseDown }
+	return { active: () => id != null, clear, touchStart, touchMove, touchEnd, mouseDown,
+		// #ifdef MP-WEIXIN
+		viewRevision, viewHeld, receiveView
+		// #endif
+	}
 }

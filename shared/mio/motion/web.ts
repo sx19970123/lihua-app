@@ -1,3 +1,4 @@
+import { attachWebScene } from './web-scene'
 import type { Backend } from './engine'
 import { compileLayers, type Points } from './keyframes'
 import { transform } from './properties'
@@ -15,6 +16,7 @@ function keyframes(points: Points, alpha: boolean): Keyframe[] {
 /** 每条属性轨道保留自己的缓动，所有 Animation 共用同一起点和结束屏障。 */
 export const web: Backend = {
 	path: 'web',
+	attachScene: attachWebScene,
 	submit(plan, position, backwards, end) {
 		const batch = compileLayers(plan, position, backwards)
 		if (typeof batch === 'string') return batch

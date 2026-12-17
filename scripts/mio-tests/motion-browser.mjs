@@ -1,0 +1,173 @@
+// 可选浏览器回归。Node 22.18+ 和本机 Chrome / Edge，不启动 Web 服务，不使用现有浏览器配置。
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { mioSource, preprocess } from './runtime.mjs'
+
+// 用与脚本回归相同的条件展开，将实际模块注入空白页，浏览器负责动画、合成样式和指针捕获。
+function sources() {
+    const imports = {}
+    function add(name, file) {
+        const code = stripTypeScriptTypes(preprocess(file, new Set(['WEB']))).replaceAll("from './", "from 'motion/")
+        imports['motion/' + name] = 'data:text/javascript;base64,' + Buffer.from(code).toString('base64')
+    }
+    const dir = mioSource('shared/mio/motion/')
+    for (const file of readdirSync(dir)) {
+        if (file.endsWith('.ts')) add(file.slice(0, -3), new URL(file, dir))
+    }
+    add('deck', new URL('../../laboratory/motion/swipe-deck.ts', import.meta.url))
+    return { imports }
+}
+
+function browser(t) {
+    const path = process.env.MIO_BROWSER ?? [
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+        '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
+    ].find(existsSync)
+    assert.ok(path && existsSync(path), '请将 MIO_BROWSER 设为 Chrome 或 Edge 可执行文件路径')
+    const dir = mkdtempSync(join(tmpdir(), 'mio-browser-'))
+    const proc = spawn(path, ['--headless=new', '--no-first-run', '--no-default-browser-check',
+        '--disable-extensions', '--disable-background-networking', '--user-data-dir=' + dir,
+        '--remote-debugging-pipe', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] })
+    let sequence = 0, buffer = ''
+    const pending = new Map()
+    const closed = once(proc, 'close')
+    t.after(async () => {
+        proc.kill()
+        try { await closed } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }) }
+    })
+    proc.on('close', code => {
+        for (const request of pending.values()) request.reject(new Error('浏览器提前退出 ' + code))
+    })
+    // Chromium 的调试管道以零字节分隔 JSON 消息。
+    proc.stdio[4].setEncoding('utf8').on('data', chunk => {
+        const messages = (buffer + chunk).split('\0')
+        buffer = messages.pop()
+        for (const message of messages) {
+            const { id, error, result } = JSON.parse(message)
+            const request = pending.get(id)
+            if (!request) continue
+            pending.delete(id)
+            if (error) request.reject(new Error(error.message))
+            else request.resolve(result)
+        }
+    })
+    return (method, params, sessionId) => new Promise((resolve, reject) => {
+        const id = ++sequence
+        pending.set(id, { resolve, reject })
+        proc.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
+    })
+}
+
+test('真实 Web Animations 同步多节点，中断后接续，触摸取消后还能斜拖选择', { timeout: 20000 }, async t => {
+    const send = browser(t)
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
+    const call = (name, params) => send(name, params, sessionId)
+    async function evaluate(expression) {
+        const { result, exceptionDetails } = await call('Runtime.evaluate', {
+            expression, returnByValue: true, awaitPromise: true
+        })
+        if (exceptionDetails) throw new Error(result.description ?? exceptionDetails.text)
+        return result.value
+    }
+    async function until(condition) {
+        for (let i = 0; i < 120; i++) {
+            if (await evaluate(condition)) return
+            await delay(20)
+        }
+        assert.fail('等待浏览器更新超时 ' + condition)
+    }
+    await call('Emulation.setTouchEmulationEnabled', { enabled: true })
+    await evaluate(`(async () => {
+        const map = document.createElement('script')
+        map.type = 'importmap'
+        map.textContent = JSON.stringify(${JSON.stringify(sources())})
+        document.head.append(map)
+        const { createMotion } = await import('motion/index')
+        const { bindDeck } = await import('motion/deck')
+        const fx = createMotion(), x = fx.value(0), events = []
+        const area = document.body.appendChild(document.createElement('div'))
+        area.style.cssText = 'width:300px;height:240px'
+        const nodes = { area }
+        for (const key of ['front', 'back', 'left', 'right', 'down']) nodes[key] = area.appendChild(document.createElement('div'))
+        const { front, back } = nodes
+        const xy = () => {
+            const m = new DOMMatrix(getComputedStyle(front).transform)
+            return [m.m41, m.m42]
+        }
+        const group = fx.scene(s => {
+            s.bind(front, { x: x.mul(100) })
+            s.bind(back, { opacity: x })
+            s.on(x.gte(.5), 'enter', () => events.push('enter'))
+        })
+        const state = () => [group.path, xy()[0], +getComputedStyle(back).opacity, events.slice()]
+        const start = () => x.to(1, { duration: 800, ease: 'linear',
+            onFallback: () => events.push('fallback'), onComplete: () => events.push('done') })
+        const deck = () => {
+            group.dispose()
+            fx.set(back, { opacity: 1 })
+            events.length = 0
+            return bindDeck(fx, nodes, 52, 380, key => events.push(key), err => events.push(err)).path
+        }
+        Object.assign(window, { fx, x, events, nodes, xy, state, start, deck })
+    })()`)
+    await evaluate('window.job = start(); void 0')
+    await until('xy()[0] > 0')
+    const [path, position, opacity] = await evaluate('state()')
+    assert.equal(path, 'web')
+    assert.ok(position > 0 && position < 100 && Math.abs(position - opacity * 100) < .02)
+    const snapshot = await evaluate('job.pause(); x.snapshot()')
+    assert.equal(snapshot.source, 'web-animation')
+    const paused = await evaluate('state()')
+    await delay(70)
+    assert.deepEqual(await evaluate('state()'), paused)
+    await evaluate('job.resume(); nodes.front.getAnimations()[0].cancel()')
+    await until("job.state === 'finished'")
+    assert.deepEqual(await evaluate('state()'), ['script', 100, 1, ['fallback', 'enter', 'done']])
+    // 在确切时刻读取浏览器合成结果，避开显示器刷新率对短脉冲的影响。
+    const pulse = await evaluate(`(() => {
+        const target = document.body.appendChild(document.createElement('div'))
+        const v = fx.value(0)
+        const scene = fx.scene(s => s.bind(target, {
+            opacity: v.map([3.8, 4], [0, 1]).sub(v.map([4, 4.2], [0, 1]))
+        }))
+        v.to(100, { duration: 400, ease: 'linear' })
+        const animation = target.getAnimations()[0]
+        animation.pause()
+        const levels = [14, 16, 18].map(ms => {
+            animation.currentTime = ms
+            return +getComputedStyle(target).opacity
+        })
+        scene.dispose()
+        v.stop()
+        target.remove()
+        return levels
+    })()`)
+    assert.deepEqual(pulse, [0, 1, 0])
+    assert.equal(await evaluate('deck()'), 'web')
+    const touch = (type, x, y) => call('Input.dispatchTouchEvent', {
+        type: 'touch' + type, touchPoints: x == null ? [] : [{ id: 1, x, y }]
+    })
+    await touch('Start', 100, 80)
+    await touch('Move', 180, 140)
+    await until('xy()[0] === 80')
+    assert.deepEqual(await evaluate('xy()'), [80, 60])
+    await touch('Cancel')
+    await until('xy()[0] === 0 && xy()[1] === 0')
+    assert.deepEqual(await evaluate('[xy(), events]'), [[0, 0], []])
+    await touch('Start', 100, 80)
+    await touch('Move', 180, 140)
+    await touch('Move', 180, 180)
+    await touch('End')
+    await until('xy()[1] === 380')
+    assert.deepEqual(await evaluate('[xy(), events]'), [[80, 380], ['下']])
+    assert.deepEqual(await evaluate('fx.dispose(); [document.getAnimations().length, nodes.area.style.touchAction]'), [0, ''])
+})

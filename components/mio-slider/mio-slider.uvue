@@ -8,15 +8,49 @@
 			@input="onNativeInput" @unavailable="nativeFailed = true" />
 		<!-- #endif -->
 		<!-- @mio:end -->
+		<view v-if="viewActive" class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle">
+			<view ref="rail" class="mio-slider-rail" :style="railStyle" />
+			<!-- #ifdef MP-WEIXIN -->
+			<weixin-drag-view :follow="viewPlan" :area-style="surfaceStyle" :track-style="viewTrack" :thumb-style="viewThumb"
+				@sample="onViewSample">
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			<slider-drag-view :key="viewKey" :follow="viewPlan" :area-style="surfaceStyle" :track-style="viewTrack"
+				:thumb-style="viewThumb" :script="props.motionDriver === 'script'" @sample="onViewSample" @path="reportView">
+			<!-- #endif -->
+				<template #fill>
+					<view class="mio-slider-view-fill" :flatten="false" :style="{ backgroundColor: colors.fill, opacity: viewOpacity }" />
+				</template>
+				<template #overlay>
+					<!-- 显式铺满轨道，避免小程序给循环插槽补的普通流容器把读数挤到色条下方。 -->
+					<view class="mio-slider-surface mio-overflow-visible">
+						<view v-for="item in readouts" :key="item.side" class="mio-slider-value mio-overflow-visible" :style="item.style">
+							<text v-for="(glyph, index) in item.glyphs" :key="index" class="mio-slider-glyph mio-w-bold"
+								:class="[item.small ? 'mio-t-2xs' : 'mio-t-sm', item.ellipsis ? 'mio-slider-ellipsis' : 'mio-overflow-visible']" :style="glyph.style">{{ glyph.char }}</text>
+						</view>
+					</view>
+				</template>
+				<template #thumb>
+					<view class="mio-slider-grip mio-overflow-visible">
+						<view class="mio-slider-shadow" :style="{ opacity: 1 - press }" />
+						<view class="mio-slider-thumb" :style="thumbStyle" />
+					</view>
+				</template>
+			<!-- #ifdef MP-WEIXIN -->
+			</weixin-drag-view>
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			</slider-drag-view>
+			<!-- #endif -->
+		</view>
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 先在捕获阶段接收位移，再由起手的把手拦截沿轨拖动。空轨不经过把手。 -->
-		<view class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle"
+		<view v-else class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle"
 			@touchstart="touchStart" @touchmove.capture="touchMove" @touchend="touchEnd($event, false)"
 			@touchcancel="touchEnd($event, true)">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
-		<!-- @mio:omit v-if -->
-		<view v-if="!nativeActive" class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle"
+		<view v-else-if="drawActive" class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle"
 			@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
 			@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
 		<!-- #endif -->
@@ -100,8 +134,15 @@
 	// #endif
 	// @mio:end
 	// #ifdef MP-WEIXIN
+	import { ref, watch as watchView } from 'vue'
+	import WeixinDragView from '@/shared/mio/weixin-drag-view.uvue'
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
 	// #endif
+	// #ifndef MP-WEIXIN
+	import { ref, watch as watchView } from 'vue'
+	import SliderDragView from './parts/drag-view.uvue'
+	// #endif
+	import type { FollowSample } from '@/shared/mio/motion/follow'
 	import { GRADIENT_BLEED, gradientClip, gradientTails, scaledGradient } from '@/shared/mio/track/gradient'
 	import { useSliderInteraction } from './core/interaction'
 	import { createValueLayout, FILL_FADE_SPAN, fillOpacity, sliderShape, valueGlyphs,
@@ -112,6 +153,7 @@
 	defineOptions({ externalClasses: ['root-class'] })
 	// iOS 增量编译可能沿用外部类型中的旧属性表，在入口显式声明新增的交互属性。
 	const props = withDefaults(defineProps<SliderProps & {
+		motionDriver?: SliderProps['motionDriver']
 		showValue?: boolean
 		valueFormatter?: (value: number) => string
 		// @mio:standard
@@ -123,7 +165,7 @@
 		showValue: true
 	})
 	const emit = defineEmits<SliderEmit>()
-	defineSlots<{
+	const slots = defineSlots<{
 		thumb?(scope: SliderThumb): unknown
 		mark?(scope: SliderMarkSlot): unknown
 	}>()
@@ -242,6 +284,64 @@
 			? { left: cross, width: breadth + 'px', top: -start + 'px', bottom: -end + 'px' }
 			: { top: cross, height: breadth + 'px', left: -start + 'px', right: -end + 'px' }
 		return { ...geometry, backgroundColor: splitTrack.value ? 'transparent' : colors.value.track }
+	})
+
+	// @mio:standard
+	const drawActive = computed(() => !nativeActive.value)
+	const customSurface = computed(() => glassActive.value)
+	// @mio:end
+	// @mio:lite const drawActive = computed(() => true)
+	// @mio:lite const customSurface = computed(() => false)
+	// 单把手实色轨道可以整条平移。区间、渐变、标记和自定义把手继续沿用自身的命中和绘制。
+	const viewFailed = ref(false)
+	const { viewPlan, receiveView } = interaction
+	const viewKey = computed(() => (vertical.value ? 'y' : 'x') + (props.motionDriver ?? 'auto'))
+	const viewPath = ref('script')
+	// #ifdef MP-WEIXIN
+	viewPath.value = 'weixin'
+	// #endif
+	function reportView(path: string) { viewPath.value = path }
+	// 切换材质时等当前手势交回位置再更换模板，避免中途移除触摸区域。
+	const viewActive = computed<boolean>(previous => drawActive.value && props.motionDriver !== 'legacy' &&
+		// #ifdef MP-WEIXIN
+		props.motionDriver !== 'script' &&
+		// #endif
+		!viewFailed.value && !locked.value && length.value > 0 &&
+		props.mode !== 'range' && scale.value.fullSteps > 0 && !props.showStops && !props.marks?.length &&
+		!slots.thumb && colors.value.image === 'none' &&
+		(active.value != null && previous != null ? previous : !customSurface.value))
+	const motionPath = computed(() => !drawActive.value ? 'system' : viewActive.value ? viewPath.value : 'legacy')
+	defineExpose({ motionPath })
+	watchView(viewKey, () => {
+		if (active.value != null || moving.value) cancel()
+		viewFailed.value = false
+	})
+	watchView(viewActive, () => {
+		if (dragging.value || active.value != null) cancel()
+	})
+	// #ifdef MP-WEIXIN
+	watchView(length, () => { if (viewActive.value && active.value != null) cancel() }, { flush: 'sync' })
+	// #endif
+	/** 一个目标失效就切回完整的自绘模板，避免把手与色条分属两套手势。 */
+	function onViewSample(event: FollowSample) {
+		if (!viewActive.value) return
+		if (event.phase === 'unavailable') viewFailed.value = true
+		else receiveView(event)
+	}
+	const viewTrack = computed(() => {
+		const { start, end, breadth } = shape.value
+		const cross = (radius - breadth / 2) + 'px'
+		const geometry = vertical.value
+			? { left: cross, width: breadth + 'px', top: (radius - start) + 'px', bottom: (radius - end) + 'px' }
+			: { top: cross, height: breadth + 'px', left: (radius - start) + 'px', right: (radius - end) + 'px' }
+		return { ...geometry, borderRadius: 'var(--mio-radius-full)', backgroundColor: colors.value.track }
+	})
+	const viewOpacity = computed(() => fillOpacity(selection.value.span, press.value))
+	// 原点层的宽或高始终等于真实行程，静止时百分比随父级同步伸缩。
+	const viewThumb = computed(() => {
+		const start = extension.value + 'px', end = (MIO_HIT_SIZE - extension.value) + 'px'
+		return vertical.value ? { left: '0px', right: '0px', top: start, bottom: end }
+			: { left: start, right: end, top: '0px', bottom: '0px' }
 	})
 
 	/** 所有位置都以把手中心为准，允许其外缘伸出轨道。 */
@@ -416,6 +516,7 @@
 	.mio-slider-surface { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
 	.mio-slider-meter { position: absolute; overflow: hidden; border-radius: var(--mio-radius-full); }
 	.mio-slider-fill { position: absolute; border-radius: var(--mio-radius-full); pointer-events: none; }
+	.mio-slider-view-fill { width: 100%; height: 100%; border-radius: var(--mio-radius-full); }
 	/* #ifdef APP-IOS */
 	.mio-slider-track-tail { position: absolute; pointer-events: none; }
 	/* #endif */

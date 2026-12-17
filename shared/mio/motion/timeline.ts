@@ -1,4 +1,4 @@
-import { curveFor, type Curve } from './easing'
+import { curveFor, linear, type Curve } from './easing'
 import { channel, interpolate, isEffect, properties, read, type Property, type Values } from './properties'
 import type { Keyframe, MotionProps, MotionTarget, Playback, PlaybackOptions, Targets, Timeline, Timing } from './types'
 
@@ -34,7 +34,7 @@ export interface Plan {
 	yoyo: boolean
 }
 
-function milliseconds(value: number) {
+export function milliseconds(value: number) {
 	if (!Number.isFinite(value) || value < 0) throw new RangeError('时间须为非负毫秒数')
 	return value
 }
@@ -108,6 +108,17 @@ export function sample(track: Track, time: number): number {
 	if (time >= span.end) return span.to
 	const t = (time - span.start) / (span.end - span.start)
 	return interpolate(track.key, span.from, span.to, span.curve.at(t))
+}
+
+/** 速度来自同一轨迹，与上一帧间隔无关。线性段取精确斜率，其他曲线在采样点附近估算。 */
+export function velocity(track: Track, t: number) {
+	const { start, end, curve, from, to } = spanAt(track, t)
+	if (t < start || t >= end || from === to) return 0
+	if (t === start && curve.initialVelocity != null) return (to - from) * curve.initialVelocity
+	if (curve === linear) return (to - from) / (end - start) * 1000
+	const h = Math.min(.1, (end - start) / 1000)
+	const a = Math.max(start, t - h), b = Math.min(end, t + h)
+	return (sample(track, b) - sample(track, a)) / (b - a) * 1000
 }
 
 export function channels(node: NodePlan) {

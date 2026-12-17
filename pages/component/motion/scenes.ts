@@ -1,5 +1,5 @@
 // 示例页的对照条件。每组只改变一个选项，便于原版和插件重放同一组操作。
-export type SceneId = 'transition' | 'sequence' | 'loop' | 'drag' | 'elastic' | 'value' | 'layout' | 'draw'
+export type SceneId = 'transition' | 'sequence' | 'loop' | 'drag' | 'elastic' | 'value' | 'layout' | 'draw' | 'deck'
 
 interface Scene {
 	id: SceneId
@@ -43,6 +43,10 @@ export const scenes: Scene[] = [
 	{
 		id: 'draw', label: '绘制', title: '进度绘制', source: 'ProgressCircle', option: '切换为扇形',
 		actions: ['升至 90%', '降至 25%'], hint: '快速改变进度，观察弧线端点和扇形边缘。复位时检查有没有残留画面。'
+	},
+	{
+		id: 'deck', label: '划卡', title: '复杂联动 · 划卡', source: '狸花番研部', option: '提高阈值至 76 px',
+		hint: '试试先往右再转向下。飞出后点复位。'
 	}
 ]
 
@@ -58,6 +62,7 @@ export function sampleFor(id: SceneId, option: boolean, step: number) {
 		case 'elastic': return { id, stretch: option } as const
 		case 'value': return { id, target: alternate ? 100 : 8, mode: option ? 'roll' : 'count', duration: 800 } as const
 		case 'layout': return { id, rows: alternate ? (option ? 4 : 2) : 1, expandedRows: option ? 4 : 2 } as const
+		case 'deck': return { id, threshold: option ? 76 : 52 } as const
 		case 'draw': return { id, target: alternate ? 90 : 25, variant: option ? 'sector' : 'ring', size: 88 } as const
 	}
 }

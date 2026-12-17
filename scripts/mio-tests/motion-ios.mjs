@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
+import { bindDeck } from '../../laboratory/motion/swipe-deck.ts'
 import { mioSource } from './runtime.mjs'
 
 const device = process.argv[2]
@@ -25,7 +26,24 @@ async function fixtures() {
     const host = () => ({ style: { setProperty() {} } })
     const write = (name, data) => writeFileSync(join(app, name + '.json'), data)
     let name = 'group'
+    let submitted
     const backend = createBridge({
+        listenMotionScenes() {},
+        attachMotionFollow(_, area, data) { write('follow', data); return true },
+        syncMotionFollow(_, data) { write('sync', data); return true },
+        attachMotionPan(_, area, data) { write('deck', data); return true },
+        attachMotionScene(_, data) {
+            write('scene', data)
+            submitted = { revision: 0, positions: [0], events: [false] }
+            return true
+        },
+        readMotionScene() { return JSON.stringify(submitted) },
+        updateMotionScene(_, data) {
+            const { revision, tracks } = JSON.parse(data)
+            write('command' + revision, data)
+            submitted = { revision, positions: tracks.map(t => t.position), events: [tracks[0].value >= .5] }
+            return true
+        },
         prepareMotionNode: () => true,
         playMotion(_, data) { write(name, data); return true },
         stopMotion() {}, listenMotionDrags() {},
@@ -58,6 +76,27 @@ async function fixtures() {
         ],
         onChange() {}
     })
+    const progress = m.value(0)
+    const scene = m.scene(s => {
+        s.bind(host(), { y: progress.map([0, 1], [24, 0]), scale: progress.map([0, 1], [.9, 1]) })
+        s.bind(host(), { opacity: progress.mul(.5) })
+        s.on(progress.gte(.5), 'enter', () => {})
+    })
+    assert.equal(scene.path, 'ios')
+    const job = progress.to(1, { duration: 400, ease: 'linear' })
+    assert.equal(job.path, 'ios')
+    job.pause()
+    job.seek(200)
+    job.resume()
+    assert.equal(submitted.revision, 4)
+    const deck = bindDeck(m, { area: host(), front: host(), back: host(), left: host(), right: host(), down: host() },
+        52, 380, assert.fail, assert.fail)
+    assert.equal(deck.path, 'ios')
+    const follow = { revision: 0, axis: 'x', length: 300, position: 180, step: 3, slop: 5, inset: 44, stretch: 0 }
+    const pilot = backend.attachFollow(host(), host(), host(), follow, assert.fail)
+    assert.equal(pilot.path, 'ios')
+    assert.equal(pilot.sync({ ...follow, revision: 1, position: 48 }), true)
+    pilot.dispose()
     m.dispose()
 }
 
@@ -87,7 +126,8 @@ try {
     execFileSync('codesign', ['--force', '--sign', '-', app])
     run('simctl', 'install', device, app)
     installed = true
-    const output = run('simctl', 'launch', '--console', device, id)
+    // 管道模式下模拟器可能只打印进程 ID，使用终端模式保留 UIKit 宿主的逐项断言。
+    const output = run('simctl', 'launch', '--console-pty', device, id)
     console.log(output)
     assert.match(output, /MIO_MOTION_OK/)
 } finally {

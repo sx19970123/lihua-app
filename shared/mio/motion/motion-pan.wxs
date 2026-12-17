@@ -1,0 +1,280 @@
+// 与 expression.ts 共用编号。一个区域独立持有输入、计算缓存和松手帧，不保存业务回调。
+function sync(value, old, owner, instance) {
+    var state = instance.getState()
+    if (state.pan) state.pan.turn++
+    state.pan = null
+    if (!value) return
+    var p = JSON.parse(value)
+    state.pan = p
+    p.turn = 0
+    p.finger = null
+    p.script = !p.scene
+    if (p.script) return
+    p.values = p.scene.inputs
+    p.stamps = []
+    p.results = []
+    p.frame = 0
+    p.events = []
+    p.styles = []
+    p.targets = []
+    if (!resolve(p, owner)) { p.script = true; return; }
+    paint(p, owner, 0, 0, 0, 0, 0, true)
+}
+
+function resolve(p, owner) {
+    for (var i = 0; i < p.nodes.length; i++) {
+        var node = owner.selectComponent('#' + p.nodes[i])
+        if (!node || !node.setStyle) return false
+        p.targets[i] = node
+    }
+    return true
+}
+
+function compute(p, n) {
+    var op = n.op
+    var args = n.args
+    if (op === 'constant') return args[0]
+    if (op === 'input') return p.values[args[0]]
+    var a = read(p, args[0])
+    if (op === 'abs') return Math.abs(a)
+    if (op === 'when') return read(p, a ? args[1] : args[2])
+    if (op === 'and') return a && read(p, args[1])
+    if (op === 'or') return a || read(p, args[1])
+    if (op === 'map') {
+        var x = n.input
+        var y = n.output
+        if (a <= x[0]) return y[0]
+        for (var i = 1; i < x.length; i++) {
+            if (a < x[i]) return y[i - 1] + (y[i] - y[i - 1]) * ((a - x[i - 1]) / (x[i] - x[i - 1]))
+        }
+        return y[y.length - 1]
+    }
+    var b = read(p, args[1])
+    if (op === 'add') return a + b
+    if (op === 'sub') return a - b
+    if (op === 'mul') return a * b
+    if (op === 'div') return a / b
+    if (op === 'clamp') return Math.max(b, Math.min(read(p, args[2]), a))
+    if (op === 'hypot') {
+        var m = Math.max(Math.abs(a), Math.abs(b))
+        return m ? m * Math.sqrt((a / m) * (a / m) + (b / m) * (b / m)) : 0
+    }
+    if (op === 'lt') return a < b ? 1 : 0
+    if (op === 'lte') return a <= b ? 1 : 0
+    if (op === 'gt') return a > b ? 1 : 0
+    if (op === 'gte') return a >= b ? 1 : 0
+    return a === b ? 1 : 0
+}
+
+function read(p, id) {
+    if (p.stamps[id] !== p.frame) {
+        var v = compute(p, p.scene.code[id])
+        if (v - v !== 0) p.error = '手势表达式产生非有限结果'
+        p.results[id] = v
+        p.stamps[id] = p.frame
+    }
+    return p.results[id]
+}
+
+function report(p, owner, phase, index, values) {
+    owner.callMethod('onMotionPan', { id: p.id, turn: p.turn, phase: phase, index: index, error: p.error || '',
+        events: p.events.slice(0), values: values || p.values.slice(0) })
+}
+
+function failed(p, owner) {
+    if (!p.error) return false
+    p.locked = true
+    p.finger = null
+    report(p, owner, 'cancel', -1)
+    return true
+}
+
+// 全组先计算后写入，透明度和变换可以落在同一节点。
+function paint(p, owner, x, y, vx, vy, held, silent) {
+    p.values[0] = x
+    p.values[1] = y
+    p.values[2] = vx
+    p.values[3] = vy
+    p.values[4] = held
+    p.frame++
+    var i = 0
+    for (i = 0; i < p.scene.layers.length; i++) {
+        var layer = p.scene.layers[i]
+        var base = layer.base
+        var pose = { x: base[0], y: base[1], rotate: base[2], scaleX: base[3], scaleY: base[4] }
+        var style = {}
+        var transform = false
+        for (var j = 0; j < layer.bindings.length; j++) {
+            var b = layer.bindings[j]
+            var v = read(p, b.id)
+            if (b.key === 'opacity') style.opacity = Math.max(0, Math.min(1, v))
+            else { transform = true; pose[b.key] = v }
+        }
+        if (transform) style.transform = 'translate(' + pose.x + 'px, ' + pose.y + 'px) rotate(' + pose.rotate +
+            'deg) scale(' + pose.scaleX + ', ' + pose.scaleY + ')'
+        p.styles[i] = style
+    }
+    var crossed = false
+    for (i = 0; i < p.scene.events.length; i++) {
+        var next = !!read(p, p.scene.events[i])
+        if (p.events[i] !== next) crossed = true
+        p.events[i] = next
+    }
+    if (failed(p, owner)) return false
+    for (i = 0; i < p.targets.length; i++) p.targets[i].setStyle(p.styles[i])
+    if (crossed && !silent) report(p, owner, 'cross', -1)
+    return true
+}
+
+function forward(owner, p, event, x, y) {
+    owner.callMethod('onMotionPan', { id: p.id, phase: 'touch', event: event, x: x, y: y })
+}
+
+function point(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i]
+    return null
+}
+
+function start(e, owner) {
+    var p = e.instance.getState().pan
+    if (!p || p.locked || p.finger !== null || e.touches.length !== 1) return
+    var t = e.touches[0]
+    p.finger = t.identifier
+    p.turn++
+    p.px = t.clientX
+    p.py = t.clientY
+    p.time = e.timeStamp
+    if (!p.script && !resolve(p, owner)) {
+        if (p.settling || p.values[0] || p.values[1]) {
+            p.error = '手势联动节点已卸载'
+            failed(p, owner)
+            return
+        }
+        p.script = true
+    }
+    if (p.script) return forward(owner, p, 'down', p.px, p.py)
+    p.x0 = p.px - p.values[0]
+    p.y0 = p.py - p.values[1]
+    p.dragging = !!p.settling
+    p.settling = false
+    if (p.dragging) paint(p, owner, p.values[0], p.values[1], 0, 0, 1, false)
+}
+
+function update(p, t, time, owner) {
+    var dx = t.clientX - p.px
+    var dy = t.clientY - p.py
+    if (!p.dragging && Math.max(Math.abs(dx), Math.abs(dy)) < 4) return
+    if (dx || dy) {
+        var rate = time > p.time ? 1000 / (time - p.time) : 0
+        p.px = t.clientX
+        p.py = t.clientY
+        p.dragging = true
+        p.time = time
+        paint(p, owner, p.px - p.x0, p.py - p.y0, dx * rate, dy * rate, 1, false)
+    }
+    return false
+}
+
+function move(e, owner) {
+    var p = e.instance.getState().pan
+    if (!p || p.finger === null) return
+    var t = point(e.touches, p.finger)
+    if (!t) return
+    if (!p.script) return update(p, t, e.timeStamp, owner)
+    p.px = t.clientX
+    p.py = t.clientY
+    forward(owner, p, 'move', p.px, p.py)
+    return false
+}
+
+function cubic(t, a, b) {
+    var u = 1 - t
+    return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t
+}
+
+function ease(c, t, duration) {
+    if (t <= 0 || t >= 1 || !c[0]) return t
+    if (c[0] === 1) {
+        var lo = 0
+        var hi = 1
+        for (var i = 0; i < 25; i++) {
+            var mid = (lo + hi) / 2
+            if (cubic(mid, c[1], c[3]) < t) lo = mid
+            else hi = mid
+        }
+        return cubic((lo + hi) / 2, c[2], c[4])
+    }
+    var s = t * duration / 1000
+    var decay = c[2] / 2
+    var delta = c[1] - decay * decay
+    var w = Math.sqrt(Math.abs(delta))
+    var bias = c[3] - decay
+    var error = 0
+    if (w < 0.00001) error = (bias * s - 1) * Math.exp(-decay * s)
+    else if (delta > 0) error = (bias * Math.sin(w * s) / w - Math.cos(w * s)) * Math.exp(-decay * s)
+    else {
+        var slow = Math.exp((-decay + w) * s)
+        var fast = Math.exp((-decay - w) * s)
+        error = (bias / w * (slow - fast) - slow - fast) / 2
+    }
+    var u = Math.min(1, (1 - t) * 5)
+    return 1 + error * u * u * (3 - 2 * u)
+}
+
+function finish(e, owner, aborted) {
+    var instance = e.instance
+    var p = instance.getState().pan
+    if (!p || p.finger === null) return
+    var t = point(e.changedTouches, p.finger)
+    if (!t && e.touches.length && (!aborted || point(e.touches, p.finger))) return
+    p.finger = null
+    if (p.script) return forward(owner, p, aborted ? 'abort' : 'up', t ? t.clientX : p.px, t ? t.clientY : p.py)
+    if (!aborted && t) update(p, t, e.timeStamp, owner)
+    if (!p.dragging || p.error) return
+    p.dragging = false
+    var x = p.values[0]
+    var y = p.values[1]
+    if (e.timeStamp - p.time > 80 && !paint(p, owner, x, y, 0, 0, 1, false)) return
+    var rule = { x: 0, y: 0, duration: 220, curve: [1, 0, 0, 0.58, 1] }
+    var index = -1
+    if (!aborted) {
+        for (var i = 0; i < p.rules.length; i++) {
+            if (p.rules[i].test === null || read(p, p.rules[i].test)) {
+                rule = p.rules[i]
+                index = i
+                break
+            }
+        }
+        if (failed(p, owner)) return
+    }
+    var sample = p.values.slice(0)
+    p.locked = !!rule.lock
+    var toX = rule.x == null ? x : rule.x
+    var toY = rule.y == null ? y : rule.y
+    var duration = x === toX && y === toY ? 0 : rule.duration
+    var stamp = Date.now()
+    var turn = p.turn
+    if (!paint(p, owner, x, y, 0, 0, 0, !aborted)) return
+    if (!aborted) report(p, owner, 'release', index, sample)
+    function tick() {
+        if (p.turn !== turn) return
+        var t = duration ? Math.min(1, Math.max(0, (Date.now() - stamp) / duration)) : 1
+        var k = ease(rule.curve, t, duration)
+        var v = t === 1 ? 0 : (ease(rule.curve, Math.min(1, t + 0.0001), duration) - k) * 10000000 / duration
+        if (!paint(p, owner, t === 1 ? toX : x + (toX - x) * k, t === 1 ? toY : y + (toY - y) * k,
+            (toX - x) * v, (toY - y) * v, 0, t === 1)) return
+        if (t < 1) instance.requestAnimationFrame(tick)
+        else {
+            p.settling = false
+            report(p, owner, aborted ? 'cancel' : 'settled', index)
+        }
+    }
+    if (duration) {
+        p.settling = true
+        instance.requestAnimationFrame(tick)
+    } else tick()
+}
+
+function end(e, owner) { finish(e, owner, false) }
+function cancel(e, owner) { finish(e, owner, true) }
+module.exports = { sync: sync, start: start, move: move, end: end, cancel: cancel }

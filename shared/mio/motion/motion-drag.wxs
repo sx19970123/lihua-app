@@ -1,24 +1,65 @@
-// 每个触摸区独立保存状态。只在绑定及重设时接收计划，移动和松手都由视图层绘制。
+// 每个触摸区独立保存状态。普通拖动在视图层收尾，受控拖动在松手时交回控件。
 function sync(value, old, owner, instance) {
     var state = instance.getState()
-    if (state.motion) state.motion.run++
+    var previous = state.motion
+    if (previous) previous.run++
     state.motion = null
     if (!value) return
     var p = JSON.parse(value)
+    // 触下时旧的滑行帧可能仍在途中。按压引起的宽度变化只需更新行程，不覆盖当前触点。
+    if (p.follow && previous && previous.follow && p.follow.revision === previous.follow.revision &&
+        p.thumbId === previous.thumbId && p.fillId === previous.fillId && p.follow.axis === previous.axis &&
+        (previous.finger !== null || p.follow.length === previous.max)) {
+        state.motion = previous
+        if (p.frame < previous.frame || p.follow.length !== previous.max) return
+        previous.frame = p.frame
+        var mapping = previous.layers[0].mappings[0]
+        var travel = p.follow.travel == null ? previous.max : p.follow.travel
+        if (previous.finger !== null && mapping.to === travel) return
+        mapping.to = travel
+        if (previous.finger === null) {
+            previous.follow = p.follow
+            previous.position = p.follow.position
+        }
+        return paint(owner, previous, previous.position, true)
+    }
+    if (p.follow) configure(p)
     p.position = p.last = p.initial
     p.run = 0
     p.finger = null
     p.script = !p.layers.length
     state.motion = p
+    if (p.follow) {
+        if (!resolve(p, owner)) return unavailable(owner, state, p)
+        return paint(owner, p, p.initial, true)
+    }
     // 拖动中被外部改回原值时，逻辑层可能会去重样式，视图层仍须回到指定位置。
     if (old && !p.script && resolve(p, owner)) paint(owner, p, p.initial, true)
+}
+
+// 受控拖动只传递两个本地 id 和几何参数，复用普通拖动的逐层写入。
+function configure(p) {
+    var f = p.follow
+    var base = [0, 0, 0, 1, 1]
+    p.axis = f.axis
+    p.min = 0
+    p.max = f.length
+    p.step = f.step
+    // 反向坐标在半档处可能略小于实际值。与控件数轴一样只补偿浮点尾差。
+    p.bias = Math.min(0.000000001, Math.pow(2, -51) * p.max / p.step)
+    p.initial = f.position
+    var thumb = { key: f.axis, from: 0, to: f.travel == null ? f.length : f.travel }
+    var fill = f.fade ? { key: 'opacity', from: 0, to: 1 }
+        : { key: f.axis, from: f.flipped ? 0 : -f.length, to: f.flipped ? f.length : 0 }
+    p.layers = [{ id: p.thumbId, base: base, mappings: [thumb] }, { id: p.fillId, base: base, mappings: [fill] }]
 }
 
 function resolve(p, owner) {
     for (var i = 0; i < p.layers.length; i++) {
         var layer = p.layers[i]
+        if (!layer.id) return false
         layer.node = owner.selectComponent('#' + layer.id)
-        if (!layer.node) return false
+        if (!layer.node || !layer.node.setStyle) return false
     }
     return true
 }
@@ -38,18 +79,31 @@ function bound(p, n) {
 function snap(p, n) {
     var v = bound(p, n)
     if (!p.step) return v
-    var nearest = p.min + Math.round((v - p.min) / p.step) * p.step
+    var nearest = p.min + Math.round((v - p.min) / p.step + (p.bias || 0)) * p.step
     return p.max - v < Math.abs(nearest - v) ? p.max : Math.min(p.max, nearest)
 }
 
 function paint(owner, p, n, silent) {
     p.position = n
     var ratio = (n - p.min) / (p.max - p.min)
+    var relative = p.follow && p.follow.relative && p.finger === null
     for (var i = 0; i < p.layers.length; i++) {
         var layer = p.layers[i]
+        var style = {}
+        // 静止时交给布局，跟手前一次性清掉百分比，此后每帧只改 transform。
+        if (p.follow && p.follow.thumbOnly && (relative || layer.relative !== false)) {
+            style.left = style.top = '0px'
+            layer.relative = relative
+            if (relative) {
+                var anchor = i === 0 || p.follow.flipped ? ratio : ratio - 1
+                style[p.axis === 'x' ? 'left' : 'top'] = anchor * 100 + '%'
+                style.transform = 'none'
+                layer.node.setStyle(style)
+                continue
+            }
+        }
         var b = layer.base
         var v = { x: b[0], y: b[1], rotate: b[2], scaleX: b[3], scaleY: b[4] }
-        var style = {}
         var transform = false
         for (var j = 0; j < layer.mappings.length; j++) {
             var m = layer.mappings[j]
@@ -64,7 +118,7 @@ function paint(owner, p, n, silent) {
             'deg) scale(' + v.scaleX + ', ' + v.scaleY + ')'
         layer.node.setStyle(style)
     }
-    var next = snap(p, n)
+    var next = snap(p, p.follow && p.follow.flipped ? p.max - n : n)
     if (p.last === next) return
     p.last = next
     if (!silent && p.changes) emit(owner, p, 'change', next)
@@ -77,9 +131,91 @@ function point(list, id) {
     return null
 }
 
+// 自定义松手决策的控件接管当前帧。找不到目标时由整个控件换回原来的事件模板。
+function unavailable(owner, state, p) {
+    state.motion = null
+    owner.callMethod('onFollow', { revision: p.follow.revision, phase: 'unavailable' })
+}
+
+function sample(owner, p, phase, time) {
+    if (phase === 'release' || phase === 'cancel' || phase === 'yield') p.frame++
+    owner.callMethod('onFollow', { revision: p.follow.revision, phase: phase, raw: p.raw,
+        position: p.position, length: p.max, speed: p.speed, age: Math.max(0, time - p.stamp) })
+}
+
+// 仅在按下时读取热区。触点落在空轨时保留点选，沿轨滑动也不拦滚动。
+function hold(event, owner, p) {
+    var state = event.instance.getState()
+    if (!event.instance.getBoundingClientRect) return unavailable(owner, state, p)
+    var field = event.instance.getBoundingClientRect()
+    if (!field) return unavailable(owner, state, p)
+    var length = (p.axis === 'x' ? field.width : field.height) - p.follow.inset
+    if (length <= 0) return unavailable(owner, state, p)
+    // 微信没有尺寸观察器。父容器改变尺寸后在同一次触下中修正位置与档距。
+    var resized = Math.abs(length - p.max) > 0.5
+    if (resized) {
+        p.follow.length = length
+        p.follow.step *= length / p.max
+        p.follow.position = p.position * length / p.max
+        if (p.follow.travel != null) p.follow.travel += length - p.max
+        configure(p)
+    }
+    if (!resolve(p, owner)) return unavailable(owner, event.instance.getState(), p)
+    if (resized) p.position = p.initial
+    p.held = true
+    p.raw = p.base = p.position + (p.follow.stretch || 0)
+    if (p.follow.thumbOnly) {
+        if (!p.layers[0].node.getBoundingClientRect) return unavailable(owner, state, p)
+        var box = p.layers[0].node.getBoundingClientRect()
+        if (!box || !box.width || !box.height) return unavailable(owner, state, p)
+        p.held = p.x >= box.left && p.x <= box.left + box.width && p.y >= box.top && p.y <= box.top + box.height
+        if (!p.held) p.raw = p.axis === 'x' ? p.x - field.left - (field.width - p.max) / 2
+            : p.y - field.top - (field.height - p.max) / 2
+    }
+    if (p.held) {
+        if (resized || p.follow.relative) paint(owner, p, p.position, true)
+        sample(owner, p, 'hold', event.timeStamp)
+    }
+}
+
+// 同一档内持续绘制。越界量由控件自己的形变曲线处理，折返首帧也要解除形变。
+function follow(owner, p, main, side, time) {
+    var dt = time - p.stamp
+    var delta = main - p.previous
+    if (Math.abs(delta) >= 1 && dt >= 5) {
+        var speed = delta / dt
+        var keep = dt > 90 || speed * p.speed <= 0 ? 0 : Math.pow(0.7, dt / 16)
+        p.speed = p.speed * keep + speed * (1 - keep)
+        p.previous = main
+        p.stamp = time
+    } else if (Math.abs(delta) >= 1 && delta * p.speed < 0) p.speed = 0
+    var first = !p.dragging
+    if (first) {
+        if (Math.max(Math.abs(main), Math.abs(side)) <= p.follow.slop) return
+        if (!p.held || Math.abs(side) >= Math.abs(main)) {
+            p.finger = null
+            if (p.held) sample(owner, p, 'yield', time)
+            return
+        }
+        p.dragging = true
+    }
+    var last = p.last
+    var outside = p.raw !== p.position
+    var edge = p.position === p.min || p.position === p.max
+    p.raw = p.base + main
+    paint(owner, p, bound(p, p.raw), true)
+    if (first || last !== p.last || outside || p.raw !== p.position ||
+        edge !== (p.position === p.min || p.position === p.max)) sample(owner, p, 'move', time)
+    return false
+}
+
 function start(event, owner) {
     var p = event.instance.getState().motion
-    if (!p || p.finger !== null || event.touches.length !== 1) return
+    if (!p || event.touches.length !== 1) return
+    if (p.finger !== null) {
+        if (!p.follow) return
+        if (p.held) sample(owner, p, p.dragging ? 'release' : 'yield', event.timeStamp)
+    }
     var t = event.touches[0]
     p.finger = t.identifier
     p.run++
@@ -90,6 +226,7 @@ function start(event, owner) {
     p.speed = 0
     p.dragging = p.settling || false
     p.settling = false
+    if (p.follow) return hold(event, owner, p)
     if (!p.script && !resolve(p, owner)) p.script = true
     if (p.script) return forward(owner, p, 'down', p.x, p.y)
     p.origin = p.position
@@ -109,6 +246,7 @@ function move(event, owner) {
     var dy = t.clientY - p.y
     var main = p.axis === 'x' ? dx : dy
     var side = p.axis === 'x' ? dy : dx
+    if (p.follow) return follow(owner, p, main, side, event.timeStamp)
     if (p.script) forward(owner, p, 'move', t.clientX, t.clientY)
     if (!p.dragging) {
         if (Math.max(Math.abs(main), Math.abs(side)) < 4) return
@@ -161,7 +299,20 @@ function settle(owner, instance, p, speed) {
 function finish(event, owner, cancelled) {
     var p = event.instance.getState().motion
     if (!p || p.finger === null) return
-    if (event.changedTouches.length && !point(event.changedTouches, p.finger)) return
+    var t = point(event.changedTouches, p.finger)
+    if (!t && event.touches.length && (event.changedTouches.length || point(event.touches, p.finger))) return
+    if (p.follow) {
+        if (!cancelled && t && (p.x !== t.clientX || p.y !== t.clientY || p.dragging)) {
+            var dx = t.clientX - p.x
+            var dy = t.clientY - p.y
+            follow(owner, p, p.axis === 'x' ? dx : dy, p.axis === 'x' ? dy : dx, event.timeStamp)
+            if (p.finger === null) return
+        }
+        p.finger = null
+        if (!p.held && cancelled) return
+        var phase = cancelled ? 'cancel' : p.held ? 'release' : 'tap'
+        return sample(owner, p, phase, event.timeStamp)
+    }
     p.finger = null
     if (p.script) return forward(owner, p, cancelled ? 'abort' : 'up', 0, 0)
     if (!p.dragging) return

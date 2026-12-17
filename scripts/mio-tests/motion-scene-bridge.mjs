@@ -1,0 +1,514 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { frameClock } from './motion-view.mjs'
+import { mioSource } from './runtime.mjs'
+
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
+const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
+const { createCropContext } = await import(mioSource('components/mio-image-cropper/crop-context.ts'))
+const { createCropMotion, BACKDROP_FADE_MS } = await import(mioSource('components/mio-image-cropper/core/crop-motion.ts'))
+const linear = { duration: 400, ease: 'linear' }
+
+function node() {
+    const writes = []
+    return { isConnected: true, writes, style: { setProperty: (name, value) => writes.push([name, value]) } }
+}
+
+// 替身只保存跨桥消息。真实的数值求解与 UIKit 写入由 motion:test:plan 和 motion:test:ios 验证。
+function rig(options) {
+    const time = frameClock()
+    const log = { staged: [], opened: [], commands: [], stopped: [], reads: 0, listened: 0 }
+    let deliver
+    const plugin = {
+        prepareMotionNode(id, element) { log.staged.push(element); return !element.reject },
+        listenMotionScenes(callback) { log.listened++; deliver = callback },
+        attachMotionScene(id, data) {
+            const plan = JSON.parse(data)
+            log.opened.push({ id, plan })
+            log.frame = { revision: 0, events: plan.events.map(() => false), positions: plan.inputs.map(() => 0) }
+            return !plugin.reject
+        },
+        updateMotionScene(id, data) {
+            const command = JSON.parse(data)
+            log.commands.push(command)
+            if (plugin.reject) return false
+            Object.assign(log.frame, { revision: command.revision, positions: command.tracks.map(t => t.position) })
+            return true
+        },
+        readMotionScene() { log.reads++; return JSON.stringify(log.frame) },
+        stopMotion(id) { log.stopped.push(id) },
+        playMotion() { return false }
+    }
+    const fx = createMotionEngine(options, createBridge(plugin), time.clock)
+    return {
+        ...time, fx, log, plugin,
+        signal(update = {}, id = log.opened.at(-1).id) { deliver(id, JSON.stringify({ ...log.frame, ...update })) }
+    }
+}
+
+test('iOS 联动一次下发指令，普通显示帧不订阅脚本时钟，呈现层与轨迹分开读取', async () => {
+    const { fx, frames, advance, log, signal } = rig()
+    const a = node(), b = node(), p = fx.value(0), events = []
+    const scene = fx.scene(s => {
+        const k = p.map([0, 1], [.9, 1])
+        s.bind(a, { y: p.map([0, 1], [24, 0]), scale: k })
+        s.bind(b, { opacity: p.mul(.5) })
+        s.on(p.gte(.5), 'enter', () => events.push('enter'))
+    })
+    assert.deepEqual([scene.path, scene.reason], ['ios', null])
+    const job = p.to(1, { ...linear, onComplete: () => events.push('done'), onFallback: assert.fail })
+    assert.deepEqual([job.path, job.reason], ['ios', null])
+    assert.deepEqual(log.staged, [a, b])
+    const { plan } = log.opened[0]
+    assert.deepEqual(plan.inputs, [0])
+    assert.deepEqual(plan.layers[0].base, [0, 0, 0, 1, 1])
+    assert.equal(plan.layers[0].bindings[1].id, plan.layers[0].bindings[2].id)
+    assert.deepEqual(log.commands[0].tracks[0].spans[0].curve, [0])
+    const reads = log.reads
+    advance(220)
+    assert.equal(p.value, .55)
+    assert.deepEqual([frames.size, a.writes.length, b.writes.length, log.reads, log.commands.length], [0, 0, 0, reads, 1])
+    log.frame.positions = [200]
+    const sample = await p.snapshot()
+    assert.deepEqual(sample, { source: 'native-frame', timestamp: 220, velocity: 2.5, phase: 'running', target: 1,
+        value: .5, remaining: 200 })
+    assert.deepEqual((await scene.snapshot()).get(p), sample)
+    assert.equal((await scene.presentation()).size, 0)
+    log.frame.presentation = [{ transform: [.94, 0, 0, .94, 0, 13], opacity: 1 }, null]
+    assert.deepEqual(await scene.presentation(), new Map([[a, log.frame.presentation[0]]]))
+    assert.deepEqual(events, [])
+    signal({ events: [true] })
+    signal({ events: [true] })
+    signal({ positions: [400], events: [true] })
+    assert.deepEqual(events, ['enter', 'done'])
+    assert.equal(job.state, 'finished')
+    assert.equal(p.value, 1)
+    scene.dispose()
+    scene.dispose()
+    signal({ events: [false] })
+    assert.deepEqual([log.stopped.length, frames.size, (await scene.presentation()).size], [1, 0, 0])
+})
+
+test('iOS 联动以最近一次提交为准续播、反向、改目标，旧批次通知失效', async () => {
+    const { fx, advance, frames, log, signal } = rig()
+    const x = fx.value(0), y = fx.value(2), a = node(), done = []
+    const scene = fx.scene(s => s.bind(a, { x, y }))
+    const first = x.to(1, { ...linear, onCancel: () => done.push('cancel') })
+    advance(222)
+    log.frame.positions[0] = 200
+    const other = y.spring(50, { duration: 500, delay: 100, stiffness: 120, damping: 14, velocity: -1 })
+    const command = () => log.commands.at(-1).tracks
+    assert.equal(command()[0].position, 200)
+    assert.deepEqual(command()[1].spans[0].curve, [2, 120, 14, -1])
+    const old = structuredClone(log.frame)
+    const next = x.to(0, { ...linear, onComplete: () => done.push('new') })
+    assert.equal(first.state, 'cancelled')
+    assert.equal(command()[0].spans[0].from, .5)
+    log.frame.positions = [120, 50]
+    const frame = await scene.snapshot()
+    assert.equal(frame.get(x).timestamp, frame.get(y).timestamp)
+    assert.equal(frame.get(x).velocity, -1.25)
+    assert.equal(frame.get(y).phase, 'delayed')
+    next.pause()
+    assert.deepEqual(command()[0], { value: .35, direction: 0, duration: 0, position: 0, spans: [] })
+    next.seek(200)
+    assert.equal(x.value, .25)
+    next.reverse()
+    next.resume()
+    assert.deepEqual([command()[0].direction, command()[0].position], [-1, 200])
+    signal({ ...old, positions: [400, 600] })
+    assert.equal(next.state, 'running')
+    assert.equal(other.state, 'running')
+    signal({ positions: [0, 180] })
+    assert.equal(x.value, .5)
+    assert.equal(other.state, 'running')
+    log.frame.positions[1] = 180
+    other.cancel()
+    assert.equal(command()[1].direction, 0)
+    assert.deepEqual(done, ['cancel', 'new'])
+    assert.equal(frames.size, 0)
+    fx.dispose()
+})
+
+test('iOS 联动到站事件内反播，下一次到站时才完成，立即复位不重复触发', () => {
+    const { fx, log, signal } = rig()
+    const p = fx.value(0), events = []
+    let job
+    fx.scene(s => {
+        s.on(p.gte(1), 'enter', () => { events.push('in'); job.reverse() })
+        s.on(p.gte(1), 'leave', () => events.push('out'))
+    })
+    job = p.to(1, { ...linear, onComplete: () => events.push('done') })
+    Object.assign(log.frame, { positions: [400], events: [true, true] })
+    signal()
+    assert.equal(job.state, 'running')
+    assert.equal(log.commands.at(-1).tracks[0].direction, -1)
+    signal({ positions: [0], events: [false, false] })
+    p.set(0)
+    assert.deepEqual(events, ['in', 'out', 'done'])
+    assert.equal(job.state, 'finished')
+    fx.dispose()
+})
+
+test('iOS 联动拒绝宿主、拒绝计划、缺少插件、布局属性与强制兼容都整组退回', () => {
+    for (const mode of ['missing', 'target', 'attach', 'layout', 'forced']) {
+        const { fx, log, plugin, frames, advance } = rig({ driver: mode === 'forced' ? 'script' : 'auto' })
+        const p = fx.value(0), a = node(), b = node()
+        if (mode === 'missing') delete plugin.attachMotionScene
+        if (mode === 'target') b.reject = true
+        if (mode === 'attach') plugin.reject = true
+        const group = fx.scene(s => {
+            s.bind(a, { x: p })
+            s.bind(b, mode === 'layout' ? { width: p } : { opacity: p })
+        })
+        assert.equal(group.path, 'script')
+        assert.ok(group.reason)
+        assert.equal(log.stopped.length, ['target', 'attach'].includes(mode) ? 1 : 0)
+        const job = p.to(1, linear)
+        assert.equal(job.path, 'script')
+        assert.equal(frames.size, 1)
+        advance(200)
+        assert.equal(a.writes.length, 2)
+        assert.equal(b.writes.length, 2)
+        assert.equal(log.commands.length, 0)
+        fx.dispose()
+        assert.equal(frames.size, 0)
+    }
+})
+
+test('iOS 联动原生轨道被拒、输入共享和非法通知均从同一时刻接回一条脚本订阅', () => {
+    for (const mode of ['update', 'shared', 'bad']) {
+        const { fx, frames, advance, log, signal, plugin } = rig()
+        const a = node(), b = node(), x = fx.value(0), y = fx.value(0)
+        const group = fx.scene(s => { s.bind(a, { x }); s.bind(b, { opacity: y }) })
+        const first = x.to(100, linear)
+        y.to(1, linear)
+        advance(100)
+        log.frame.positions = [100, 100]
+        if (mode === 'shared') {
+            const other = fx.scene(s => s.bind(node(), { x }))
+            assert.equal(other.path, 'script')
+        } else if (mode === 'bad') signal({ positions: [] })
+        else {
+            plugin.reject = true
+            y.to(1, { duration: 300, ease: 'linear' })
+        }
+        assert.equal(group.path, 'script')
+        assert.equal(first.path, 'script')
+        assert.equal(frames.size, 1)
+        assert.equal(log.stopped.length, 1)
+        assert.match(a.writes.at(-1)[1], /translate\(25px/)
+        signal({ positions: [400, 400] })
+        advance(100)
+        assert.equal(x.value, 50)
+        assert.equal(y.value, .5)
+        advance(200)
+        assert.equal(first.state, 'finished')
+        assert.equal(frames.size, 0)
+        fx.dispose()
+    }
+})
+
+test('iOS 联动接管普通时间线时从末次平台位置起跑，失效后释放整组且只通知一次', () => {
+    const { fx, log, signal, frames, advance } = rig()
+    const a = node(), b = node(), x = fx.value(0), failures = []
+    const scene = fx.scene(s => s.bind(a, { x }))
+    x.to(100, linear)
+    advance(240)
+    log.frame.positions = [200]
+    fx.to(a, { x: 150, ...linear })
+    assert.equal(scene.active, false)
+    assert.match(a.writes.at(-1)[1], /translate\(50px/)
+    advance(200)
+    assert.match(a.writes.at(-1)[1], /translate\(100px/)
+    const next = fx.scene(s => s.bind(b, { y: x }), { onError: reason => failures.push(reason) })
+    signal({ error: '联动目标节点已卸载' })
+    signal({ error: '重复通知' })
+    assert.equal(next.active, false)
+    assert.equal(log.listened, 1)
+    assert.deepEqual(failures, ['联动目标节点已卸载'])
+    fx.dispose()
+    assert.equal(frames.size, 0)
+})
+
+const square = { id: 'square', aspect: 1 }
+function cropper(t) {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const test = rig(), { fx, log, signal } = test
+    const ctx = createCropContext()
+    ctx.stage.value = { x: 0, y: 0, width: 400, height: 600 }
+    ctx.image.value = { width: 1200, height: 800 }
+    ctx.initialize(square)
+    const layers = { selection: node(), rotation: node() }
+    const motion = createCropMotion(ctx.edit, fx, () => layers)
+    const turn = () => motion.run('rotate', () => ctx.rotate(square))
+    const flip = () => motion.run('mirror', ctx.flip)
+    const tracks = () => log.commands.at(-1).tracks
+    const frame = time => {
+        log.frame.positions = tracks().map(t => t.direction ? time : 0)
+    }
+    const complete = () => {
+        frame(Math.max(...tracks().map(t => t.duration)))
+        signal()
+    }
+    t.after(() => fx.dispose())
+    return { ...test, ctx, motion, turn, flip, tracks, layers, frame, complete }
+}
+
+test('iOS 裁剪固定选区只在改目标时读一次位置，旋转续速、镜像制动，归还临时变换层', t => {
+    const { turn, flip, log, tracks, motion, frame, complete, layers, frames, signal } = cropper(t)
+    turn()
+    assert.equal(log.opened.length, 0)
+    t.mock.timers.tick(BACKDROP_FADE_MS)
+    assert.deepEqual(log.staged, [layers.selection, layers.rotation])
+    assert.equal(frames.size, 0)
+    assert.equal(log.commands.length, 1)
+    const angle = tracks().findIndex(x => x.direction && x.spans[0].to === 90)
+    assert.deepEqual(tracks()[angle].spans[0].curve, [3])
+    const stale = structuredClone(log.frame)
+    frame(150)
+    turn()
+    assert.equal(log.reads, 1)
+    const next = tracks()[angle].spans[0]
+    assert.ok(Math.abs(next.from - 45) < 1e-7)
+    assert.equal(next.to, 180)
+    assert.equal(next.curve[0], 7)
+    assert.ok(Math.abs(next.curve[1] * (next.to - next.from) * 1000 / (next.end - next.start) - 150 * Math.PI) < .001)
+    frame(160)
+    flip()
+    const mirror = tracks().findIndex(x => x.spans[0]?.curve[0] === 4)
+    assert.deepEqual(tracks()[angle].spans[0], next)
+    frame(290)
+    flip()
+    assert.equal(log.reads, 3)
+    assert.deepEqual(tracks()[mirror].spans.map(s => s.curve[0]), [6, 7])
+    assert.ok(Math.abs(tracks()[mirror].spans[0].from) < 1e-7)
+    signal(stale)
+    assert.ok(motion.selectionMotion.value)
+    complete()
+    assert.equal(motion.selectionMotion.value, null)
+    assert.equal(motion.preview.value.angle, 180)
+    assert.equal(motion.preview.value.mirror, 1)
+    assert.equal(log.commands.length, 4, '末帧由模板合并提交，不提前归零临时层')
+    assert.deepEqual([log.opened.length, log.stopped.length, frames.size], [1, 1, 0])
+})
+
+test('iOS 裁剪中途换比例、原生拒绝续播、复原都从原生最后提交的 45 度交给脚本', t => {
+    const { turn, ctx, motion, frames, frame, advance, plugin, log } = cropper(t)
+    for (const mode of ['layout', 'rejected', 'reset']) {
+        ctx.initialize(square)
+        turn()
+        t.mock.timers.tick(BACKDROP_FADE_MS)
+        frame(150)
+        if (mode === 'layout') motion.run('move', () => ctx.select({ id: 'wide', aspect: 16 / 9 }))
+        if (mode === 'reset') motion.run('reset', ctx.reset)
+        if (mode === 'rejected') {
+            plugin.reject = true
+            turn()
+            plugin.reject = false
+        }
+        assert.ok(Math.abs(motion.preview.value.angle - 45) < 1e-6, mode + ' 交接应保留半程角度')
+        assert.equal(frames.size, 1)
+        advance(1000)
+        assert.equal(frames.size, 0)
+        assert.equal(motion.selectionMotion.value, null)
+        assert.equal(motion.preview.value.angle, mode === 'layout' ? 90 : mode === 'reset' ? 0 : 180)
+    }
+    assert.equal(log.stopped.length, 3)
+})
+
+test('iOS 裁剪触摸打断与换源卸载不保留残留回调或显示时钟', t => {
+    const { turn, motion, frames, frame, fx, log, signal } = cropper(t)
+    turn()
+    t.mock.timers.tick(BACKDROP_FADE_MS)
+    frame(75)
+    motion.finish()
+    const { id } = log.opened[0]
+    turn()
+    t.mock.timers.tick(BACKDROP_FADE_MS)
+    signal({ revision: 1 }, id)
+    assert.ok(motion.selectionMotion.value)
+    fx.dispose()
+    assert.deepEqual([log.opened.length, log.stopped.length, frames.size], [2, 2, 0])
+})
+
+test('iOS 联动读取丢失只返回轨迹估计，下一次控制命令才整组交接并通知一次', async () => {
+    const { fx, frames, advance, plugin, log } = rig()
+    const p = fx.value(0), a = node(), reasons = []
+    const group = fx.scene(s => s.bind(a, { x: p }))
+    const job = p.to(1, { ...linear, onFallback: message => reasons.push(message) })
+    advance(100)
+    plugin.readMotionScene = () => ''
+    assert.equal((await p.snapshot()).source, 'trajectory')
+    assert.equal((await group.snapshot()).get(p).source, 'trajectory')
+    assert.deepEqual([group.path, frames.size, a.writes.length, log.stopped.length, reasons.length], ['ios', 0, 0, 0, 0])
+    job.pause()
+    assert.equal(p.value, .25)
+    assert.equal(job.path, 'script')
+    assert.deepEqual(reasons, [group.reason])
+    assert.equal(job.reason, group.reason)
+    job.resume()
+    advance(300)
+    assert.equal(job.state, 'finished')
+    assert.equal(reasons.length, 1)
+    fx.dispose()
+})
+
+test('iOS 联动命令被拒仍保留本次越界和相同数值暂停，脚本不重复提交', () => {
+    const { fx, plugin, frames, advance } = rig()
+    const p = fx.value(0), a = node(), events = []
+    const group = fx.scene(s => {
+        s.bind(a, { x: p })
+        s.on(p.gte(.5), 'enter', () => events.push('enter'))
+    })
+    const job = p.to(1, { ...linear, onFallback: () => events.push('fallback') })
+    job.pause()
+    plugin.reject = true
+    job.seek(200)
+    assert.equal(group.path, 'script')
+    assert.equal(job.state, 'paused')
+    assert.deepEqual(events, ['enter', 'fallback'])
+    assert.equal(a.writes.length, 1)
+    job.resume()
+    advance(200)
+    assert.deepEqual(events, ['enter', 'fallback'])
+    assert.equal(frames.size, 0)
+    fx.dispose()
+})
+
+test('iOS 联动挂载在脚本最后两帧之间时不会遗留已经到站的运行任务', () => {
+    const { fx, clock, frames } = rig()
+    const p = fx.value(0), log = []
+    const job = p.to(1, { ...linear, onComplete: () => log.push('done') })
+    clock.now = () => 401
+    const scene = fx.scene(s => s.bind(node(), { x: p }))
+    assert.deepEqual([scene.path, p.value, job.state, frames.size], ['ios', 1, 'finished', 0])
+    assert.deepEqual(log, ['done'])
+    fx.dispose()
+})
+
+test('iOS 裁剪原生运行中失效，从最后提交帧接回脚本，迟到的完成不覆盖重定向', t => {
+    const { turn, motion, frame, log, signal, advance, frames } = cropper(t)
+    turn()
+    t.mock.timers.tick(BACKDROP_FADE_MS)
+    frame(150)
+    signal({ error: '模拟宿主中断' })
+    assert.equal(frames.size, 1)
+    assert.ok(Math.abs(motion.preview.value.angle - 45) < 1e-6)
+    turn()
+    signal({ positions: log.frame.positions.map(() => 300) })
+    assert.equal(frames.size, 1)
+    advance(400)
+    assert.deepEqual([motion.preview.value.angle, log.stopped.length, frames.size], [180, 1, 0])
+})
+
+test('iOS 裁剪读取异常时以轨迹估算改目标，重新定向整组走脚本', t => {
+    const { turn, motion, plugin, frames, advance, log } = cropper(t)
+    turn()
+    t.mock.timers.tick(BACKDROP_FADE_MS)
+    advance(150)
+    plugin.readMotionScene = () => 'invalid'
+    turn()
+    assert.equal(frames.size, 1)
+    assert.ok(Math.abs(motion.preview.value.angle - 45) < 1e-6)
+    assert.equal(log.stopped.length, 1)
+    advance(400)
+    assert.equal(motion.preview.value.angle, 180)
+    assert.equal(frames.size, 0)
+})
+
+test('iOS 联动到站通知还在跨桥时，另一输入改值不会把到站任务永久留在 running', () => {
+    const { fx, log, signal, advance, frames } = rig()
+    const x = fx.value(0), y = fx.value(0), events = []
+    fx.scene(s => s.bind(node(), { x, y }))
+    const job = x.to(1, { ...linear, onComplete: () => events.push('done') })
+    advance(400)
+    log.frame.positions = [400, 0]
+    const late = structuredClone(log.frame)
+    y.set(2)
+    signal(late)
+    assert.deepEqual([job.state, x.value, y.value, frames.size], ['finished', 1, 2, 0])
+    assert.deepEqual(events, ['done'])
+    fx.dispose()
+})
+
+test('iOS 联动替换时取消回调可查询新任务，旧轨道进度不会错套到新一轮', async () => {
+    const { fx, log, advance } = rig()
+    const x = fx.value(0), y = fx.value(0)
+    const scene = fx.scene(s => s.bind(node(), { x, y }))
+    let peek
+    x.to(1, { ...linear, onCancel: () => { peek = scene.snapshot() } })
+    advance(200)
+    log.frame.positions[0] = 200
+    const next = x.to(0, linear)
+    assert.equal((await peek).get(x).value, .5)
+    assert.equal(next.time, 0)
+    assert.equal(log.commands.at(-1).tracks[0].position, 0)
+    fx.dispose()
+})
+
+test('iOS 双输入联动在 4,000 步交错控制和独立到站时与通用时钟一致', async () => {
+    function create(options) {
+        const host = rig(options)
+        const values = [host.fx.value(0), host.fx.value(0)]
+        const scene = host.fx.scene(s => s.bind(node(), { x: values[0], y: values[1] }))
+        return { ...host, values, scene, jobs: [], events: [] }
+    }
+    const native = create(), script = create({ driver: 'script' })
+    let seed = 517
+    function random(n) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        return Math.floor(n * seed / 0x100000000)
+    }
+    function tick(ms) {
+        script.advance(ms)
+        native.advance(ms)
+        // 不重复实现采样，只模拟原生显示时钟前进，以及终点处的稀疏通知。
+        const last = native.log.commands.at(-1)
+        if (!last) return
+        let reached = false
+        const times = native.log.frame.positions
+        last.tracks.forEach(({ direction, duration }, i) => {
+            const before = times[i]
+            times[i] = Math.max(0, Math.min(duration, before + direction * ms))
+            if (before !== times[i] && times[i] === (direction > 0 ? duration : 0)) reached = true
+        })
+        if (reached) native.signal()
+    }
+    for (let step = 0; step < 4000; step++) {
+        const i = random(2), op = random(16), target = random(100) - 50, amount = random(320)
+        const delay = random(3) * 15, duration = [0, 47, 140, 300][random(4)]
+        const ease = ['linear', 'ease-out', { stiffness: 121, damping: 16 }][random(3)]
+        if (op >= 10) tick(amount % 72)
+        else for (const host of [native, script]) {
+            const p = host.values[i], job = host.jobs[i]
+            switch (op) {
+                case 0: p.set(target); break
+                case 1: job?.pause(); break
+                case 2: job?.resume(); break
+                case 3: job?.reverse(); break
+                case 4: job?.seek(amount); break
+                case 5: job?.finish(); break
+                case 6: p.stop(); break
+                default:
+                    host.jobs[i] = p.to(target, { duration, delay, ease,
+                        onComplete: () => host.events.push('done' + i),
+                        onCancel: () => host.events.push('cancel' + i) })
+            }
+        }
+        assert.equal(native.frames.size, 0)
+        assert.equal(native.scene.path, 'ios')
+        const observed = await native.scene.snapshot()
+        const expected = await script.scene.snapshot()
+        for (let axis = 0; axis < 2; axis++) {
+            const a = observed.get(native.values[axis]), b = expected.get(script.values[axis])
+            const description = 'step ' + step + ' op ' + op + ' axis ' + axis
+            assert.deepEqual({ ...a, source: b.source }, b, description)
+            assert.equal(native.jobs[axis]?.state, script.jobs[axis]?.state, description)
+        }
+        assert.deepEqual(native.events, script.events, 'step ' + step)
+        native.events.length = script.events.length = 0
+    }
+    native.fx.dispose()
+    script.fx.dispose()
+})

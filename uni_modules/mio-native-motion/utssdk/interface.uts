@@ -4,3 +4,10 @@ export type StopMotion = (id: string) => number | null
 export type ListenMotionDrags = (input: (id: string, phase: string, value: number, speed: number) => void) => void
 export type BindMotionDrag = (id: string, area: UniElement, data: string) => boolean
 export type SetMotionDrag = (id: string, value: number) => void
+export type ListenMotionScenes = (input: (id: string, data: string) => void) => void
+export type AttachMotionScene = (id: string, data: string) => boolean
+export type UpdateMotionScene = (id: string, data: string) => boolean
+export type ReadMotionScene = (id: string, presentation: boolean) => string
+export type AttachMotionPan = (id: string, area: UniElement, data: string) => boolean
+export type AttachMotionFollow = (id: string, area: UniElement, data: string) => boolean
+export type SyncMotionFollow = (id: string, data: string) => boolean

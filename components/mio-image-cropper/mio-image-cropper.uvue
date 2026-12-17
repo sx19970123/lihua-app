@@ -40,15 +40,17 @@
 			<view v-if="ready" class="mio-cropper-shade" :style="shadeStyle" />
 			<!-- 清晰图只在裁剪框内露出，盖在遮罩上。 -->
 			<view v-if="ready" class="mio-cropper-window" :style="frameStyle">
-				<view class="mio-cropper-selection" :style="selectionStyle">
-					<!-- #ifdef APP-ANDROID -->
-					<view v-if="src.length > 0" class="mio-cropper-photo mio-cropper-photo-surface" :style="windowPhotoStyle">
-						<image :key="src" :src="src" mode="scaleToFill" class="mio-cropper-android-image" :style="androidRotation(windowAngle)" />
+				<view ref="selectionNode" :flatten="false" class="mio-cropper-selection" :style="selectionStyle">
+					<view ref="rotationNode" :flatten="false" class="mio-cropper-rotation" :style="rotationStyle">
+						<!-- #ifdef APP-ANDROID -->
+						<view v-if="src.length > 0" class="mio-cropper-photo mio-cropper-photo-surface" :style="windowPhotoStyle">
+							<image :key="src" :src="src" mode="scaleToFill" class="mio-cropper-android-image" :style="androidRotation(windowAngle)" />
+						</view>
+						<!-- #endif -->
+						<!-- #ifndef APP-ANDROID -->
+						<image v-if="src.length > 0" :key="src" :src="src" mode="scaleToFill" class="mio-cropper-photo" :style="windowPhotoStyle" />
+						<!-- #endif -->
 					</view>
-					<!-- #endif -->
-					<!-- #ifndef APP-ANDROID -->
-					<image v-if="src.length > 0" :key="src" :src="src" mode="scaleToFill" class="mio-cropper-photo" :style="windowPhotoStyle" />
-					<!-- #endif -->
 				</view>
 			</view>
 			<view v-if="ready" class="mio-cropper-frame" :style="frameStyle">
@@ -140,9 +142,13 @@
 	const imageError = ref(false)
 	const ctx = createCropContext()
 	const { edit, changed, stage, image } = ctx
-	// 照片、选区和裁剪框需要同一帧的几何数据。
-	const fx = createMotion({ driver: 'script' })
-	const motion = createCropMotion(edit, fx)
+	const selectionNode = shallowRef<UniElement | null>(null)
+	const rotationNode = shallowRef<UniElement | null>(null)
+	const fx = createMotion()
+	const motion = createCropMotion(edit, fx, () => {
+		const selection = selectionNode.value, rotation = rotationNode.value
+		return selection && rotation ? { selection, rotation } : null
+	})
 	const options = computed(() => cropOptions(props))
 	const fallback: CropOption = { id: 'square', label: '正方形', aspect: 1 }
 	const initial = computed(() => options.value.find(item => item.id === props.initialRatio) ?? options.value[0] ?? fallback)
@@ -174,7 +180,7 @@
 	// @mio:end
 	const cropShade = computed(() => alpha(actionPalette.value.pageBg, 0.8))
 	const picture = createCropPreview(ctx, motion, insets, () => cropShade.value)
-	const { stageStyle, shadeStyle, frameStyle, photoStyle, selectionStyle, windowPhotoStyle } = picture
+	const { stageStyle, shadeStyle, frameStyle, photoStyle, selectionStyle, rotationStyle, windowPhotoStyle } = picture
 	// #ifdef APP-ANDROID
 	const { androidRotation, windowAngle } = picture
 	const { preview } = motion

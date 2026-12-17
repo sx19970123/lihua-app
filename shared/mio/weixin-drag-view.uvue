@@ -1,0 +1,70 @@
+<template>
+	<!-- 微信只能在同一组件作用域里查找运动节点。插槽只承载外观。 -->
+	<view ref="area" class="mio-drag-area" :style="areaStyle" :motion="plan" :change:motion="motionDrag.sync"
+		@touchstart="motionDrag.start" @touchmove="motionDrag.move" @touchend="motionDrag.end" @touchcancel="motionDrag.cancel">
+		<view ref="track" class="mio-drag-track" :style="trackStyle">
+			<view ref="fill" class="mio-drag-fill"><slot name="fill" /></view>
+			<slot name="overlay" />
+		</view>
+		<view class="mio-drag-origin" :style="thumbStyle">
+			<view ref="thumb" class="mio-drag-thumb" :class="{ 'mio-drag-hit': follow?.thumbOnly }"><slot name="thumb" /></view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+	import { onMotionDrag } from '@/shared/mio/motion/index'
+	import { followCommand, type FollowPlan, type FollowSample } from '@/shared/mio/motion/weixin-drag'
+
+	const props = defineProps<{
+		/** 相对父节点定位的触摸区域。 */
+		areaStyle?: Record<string, string>
+		/** 轨道负责裁剪整条平移的色条。 */
+		trackStyle: Record<string, string>
+		/** 把手的静止原点和热区，独立于 WXS 写入的位移。 */
+		thumbStyle: Record<string, string>
+		/** 控件需要自行处理松手、回弹或点选时使用。 */
+		follow?: FollowPlan
+	}>()
+	const emit = defineEmits<{ (e: 'sample', event: FollowSample): void }>()
+	const area = shallowRef<UniElement | null>(null)
+	const track = shallowRef<UniElement | null>(null)
+	const thumb = shallowRef<UniElement | null>(null)
+	const fill = shallowRef<UniElement | null>(null)
+	const command = ref('')
+	const frame = ref(0)
+	const plan = computed(() => {
+		if (!props.follow) return command.value
+		return thumb.value && fill.value && props.follow.length > 0
+			? followCommand(props.follow, thumb.value, fill.value, frame.value) : ''
+	})
+	let alive = true
+	onBeforeUnmount(() => { alive = false })
+
+	/** 组件换轨或卸载后忽略已排队的消息。 */
+	function onFollow(event: FollowSample) {
+		if (!alive || event.revision !== props.follow?.revision) return
+		emit('sample', event)
+		// 同一档内松手时逻辑层的目标值可能没变，仍需撤销 WXS 最后那点位移。
+		if (event.phase === 'release' || event.phase === 'cancel' || event.phase === 'yield') frame.value++
+	}
+
+	/** 节点由挂载后的调用方绑定，运动计划只在绑定、重设和释放时下发。 */
+	function nodes() {
+		return { area: area.value!, track: track.value!, thumb: thumb.value!, fill: fill.value!,
+			onView: (value: string) => { command.value = value } }
+	}
+	defineExpose({ nodes, onMotionDrag, onFollow })
+</script>
+
+<script src="./motion/motion-drag.wxs" module="motionDrag" lang="wxs"></script>
+
+<style scoped lang="scss">
+	.mio-drag-area { position: absolute; top: 0; bottom: 0; left: 0; right: 0; overflow: visible; }
+	.mio-drag-track { position: absolute; overflow: hidden; }
+	.mio-drag-fill { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+	.mio-drag-origin { position: absolute; overflow: visible; }
+	.mio-drag-thumb { position: relative; width: 100%; height: 100%; align-items: center; justify-content: center; overflow: visible; }
+	.mio-drag-hit { width: var(--mio-hit-size); height: var(--mio-hit-size); flex-shrink: 0; }
+</style>

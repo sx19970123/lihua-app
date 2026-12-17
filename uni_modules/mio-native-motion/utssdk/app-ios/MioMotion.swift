@@ -14,7 +14,7 @@ struct MotionPose {
 
     var transform: CATransform3D {
         let moved = CATransform3DMakeTranslation(x, y, 0)
-        let rotated = CATransform3DRotate(moved, degrees * .pi / 180, 0, 0, 1)
+        let rotated = CATransform3DRotate(moved, degrees * (.pi / 180), 0, 0, 1)
         return CATransform3DScale(rotated, scaleX, scaleY, 1)
     }
 }

@@ -210,6 +210,10 @@
 
 [滑块 Demo](../pages/component/slider.uvue) 和 [公开类型](../components/mio-slider/types.ts) 展示了两版共用的自绘轨道、把手与手势。标准版还可开启 [iOS 系统滑块](#ios-系统滑块)和[玻璃滑块](#玻璃滑块)。
 
+两版的普通单把手实色滑块默认用 [Mio Motion 跟手](./mio-motion.md#首版联动回归)。iOS 标准版优先使用原生手势，Web 使用主指针，微信用 WXS，其他 App 走通用触摸。组件保留读数、形变、轻震、吸附、惯性和最终提交。双把手、渐变、玻璃、标记、分隔缝、非整档末段和自定义把手沿用原有自绘。`use-native` 仍优先选择符合条件的系统滑块。
+
+需要对照时可设置 `motion-driver`。默认 `auto`，`script` 跳过 iOS 原生跟手和微信 WXS，Web 仍使用指针输入，微信回到原自绘。`legacy` 固定使用原自绘模板。通过组件引用的只读 `motionPath` 查看实际路径，取值为 `ios`、`web`、`weixin`、`script`、`legacy` 或 `system`。示例页「音量」默认关闭系统滑块与玻璃，检测到 iOS 原生手势后额外显示「通用」。
+
 ```vue
 <mio-slider v-model="volume" :value-formatter="formatVolume" @change="saveVolume" />
 <mio-slider v-model="price" mode="range" thumb-shape="circle" />
@@ -416,7 +420,8 @@ function save() {
 | Slider 和 Segmented 的玻璃滑块 | 无 glass 属性与相关类型 | iOS 26+ 支持 glass.enabled，优先使用已开启且可用的系统控件 |
 | Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | 无 glass 属性与相关类型 | iOS 26+ 按能力使用，Sheet 另有 allow-glass-overflow |
 | Modal、Calendar 面板、ImageCropper 全屏过渡与复原按钮 | Web 使用浏览器动画，微信使用视图层过渡，App 使用通用时钟 | Web、微信与 Lite 相同，iOS 优先使用图层动画。无法整组执行时回退通用时钟 |
-| ImageCropper 旋转、镜像、移动与复原 | Motion 通用时钟 | 与 Lite 相同，照片、选区和裁剪框按同一进度更新 |
+| ImageCropper 旋转、镜像、移动与复原 | Motion 通用时钟 | iOS 固定选区的旋转和镜像优先使用[原生联动](./mio-motion.md#ios-原生联动验证)。需要重新布局、复原或插件不可用时，整组沿用[通用时钟](./mio-motion.md#连续动画接管) |
+| 微信单轴跟手 | 普通单把手 Slider 和无内容 Switch 内部使用 [WXS 拖动容器](./mio-motion.md#微信拖动接入安排) | 与 Lite 相同，不新增公开组件或页面接线 |
 | 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 
 标准版保留原有的局部增强，例如抽屉的关闭按钮和裁剪工具栏。并非所有控件同时提供玻璃与系统模式。正在使用标准版专属属性或类型的页面，迁入 Lite 时先删除这些引用。Lite 发布时只取生成的 Lite 目录，开发仓库包含标准版源码。

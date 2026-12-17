@@ -102,9 +102,10 @@ export function read(target: MotionTarget, key: Property): number {
 	throw new Error('请用 fromTo 或 set 指定 ' + key + ' 的起点')
 }
 
-export function transform(values: Values): string {
-	return 'translate(' + values.x + 'px, ' + values.y + 'px) rotate(' + values.rotate +
-		'deg) scale(' + values.scaleX + ', ' + values.scaleY + ')'
+export function transform(values: Values, base: Values = values): string {
+	return 'translate(' + (values.x ?? base.x) + 'px, ' + (values.y ?? base.y) + 'px) rotate(' +
+		(values.rotate ?? base.rotate) + 'deg) scale(' + (values.scaleX ?? base.scaleX) + ', ' +
+		(values.scaleY ?? base.scaleY) + ')'
 }
 
 function styleValue(key: Property, value: number) {
@@ -128,9 +129,16 @@ export function write(target: MotionTarget, frame: Values, force = false) {
 		const key = name as Property
 		const value = frame[key]!
 		if (!force && state[key] === value) continue
-		if (channel(key) === 'transform') changed = true
-		else target.style.setProperty(styleName(key), styleValue(key, value))
+		if (channel(key) === 'transform') {
+			changed = true
+			continue
+		}
+		target.style.setProperty(styleName(key), styleValue(key, value))
 		state[key] = value
 	}
-	if (changed) target.style.setProperty('transform', transform(state))
+	if (changed) {
+		// 写入失败时保留上次成功提交的变换，下一轮从该位置接管。
+		target.style.setProperty('transform', transform(frame, state))
+		for (const key of transforms) if (frame[key] !== undefined) state[key] = frame[key]
+	}
 }

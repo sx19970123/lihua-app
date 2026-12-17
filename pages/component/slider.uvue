@@ -37,7 +37,7 @@
 		<view class="demo-section">
 			<mio-card title="音量" :extra="'当前 ' + volume + '% · 已确认 ' + savedVolume + '%'">
 				<view class="slider-demo-track mio-overflow-visible">
-					<mio-slider v-model="volume" :use-native="useNative" :glass="glass" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
+					<mio-slider ref="volumeSlider" v-model="volume" :motion-driver="driver" :use-native="useNative" :glass="glass" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
 						:color="colored ? 'linear-gradient(to right, blue, purple)' : 'primary'"
 						:thumb-color="colored ? 'purple' : undefined" :track-color="colored ? '#D9D4F8' : undefined"
 						:track-size="colored ? 8 : undefined"
@@ -49,8 +49,12 @@
 				<text v-if="useNative && !colored" class="demo-hint">系统滑块不显示轨内数值。勾选「渐变与加粗」可切回自绘，音量保持不变。</text>
 				<text v-else-if="showValue" class="demo-hint">{{ longValue ? '按住把手，再试试「收窄」。空间不足时会先缩小文字，再只显示百分比。' : '把数字推到六成，它就会自动从另一端滑出来。轻点轨道，把手会滑到指尖。' }}</text>
 				<view class="demo-controls">
-					<text v-if="useNative" class="demo-prop-label">自绘外观与反馈</text>
-					<mio-segmented v-model="size" :options="sizes" size="small" />
+					<text class="demo-prop-label">跟手路径 · {{ pathLabel }}</text>
+					<mio-segmented v-model="driver" :options="drivers" size="small" />
+					<view class="demo-prop-group">
+						<text v-if="useNative" class="demo-prop-label">自绘外观与反馈</text>
+						<mio-segmented v-model="size" :options="sizes" size="small" />
+					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
 							<mio-space-item><mio-checkbox v-model:checked="showValue" label="轨内数值" /></mio-space-item>
@@ -117,7 +121,7 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, ref } from 'vue'
+	import { computed, ref, watch } from 'vue'
 	import type { SliderMark, SliderSize, SliderValue } from '@/components/mio-slider/types'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
@@ -125,7 +129,7 @@
 	const glassSupported = supportsGlass()
 	const nativeSupported = isIOSAtLeast(26)
 	const useNative = ref(false)
-	const useGlass = ref(glassSupported)
+	const useGlass = ref(false)
 	const glass = computed(() => ({ enabled: useGlass.value }))
 
 	const range = ref<[number, number]>([25, 75])
@@ -139,6 +143,25 @@
 		range.value = [25, 75]
 	}
 
+	const volumeSlider = ref<{ motionPath?: string } | null>(null)
+	const driver = ref<'auto' | 'script' | 'legacy'>('auto')
+	// 只有实际挂载过 iOS 识别器时，通用手势才是第三种可单独比较的实现。
+	const hasNativeMotion = ref(false)
+	watch(() => volumeSlider.value?.motionPath, path => { if (path === 'ios') hasNativeMotion.value = true })
+	const drivers = computed(() => [
+		{ label: '自动', value: 'auto' },
+		...(hasNativeMotion.value ? [{ label: '通用', value: 'script' }] : []),
+		{ label: '原版', value: 'legacy' }
+	])
+	const pathLabel = computed(() => {
+		const path = volumeSlider.value?.motionPath
+		if (path === 'system') return '系统滑块'
+		if (path === 'ios') return 'iOS 手势'
+		if (path === 'web') return 'Web 指针'
+		if (path === 'weixin') return '微信 WXS'
+		if (path === 'script') return '通用手势'
+		return path === 'legacy' ? '原版自绘' : '准备中'
+	})
 	const volume = ref(60)
 	const savedVolume = ref(volume.value)
 	const size = ref<SliderSize>('default')

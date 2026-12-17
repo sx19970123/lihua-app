@@ -1,4 +1,5 @@
 export const move = {
+	parameters: [5],
 	duration: 380,
 	ease(time: number) {
 		// 临界阻尼弹簧在终点归一化，保留较长的减速段。

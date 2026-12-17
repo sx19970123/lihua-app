@@ -126,6 +126,118 @@ export interface DragHandle {
 	dispose(): void
 }
 
+/** 运动值和场景。派生表达式只描述计算，不能反写输入。 */
+export type MotionOperand = number | MotionExpression
+export interface MotionExpression {
+	add(other: MotionOperand): MotionExpression
+	sub(other: MotionOperand): MotionExpression
+	mul(other: MotionOperand): MotionExpression
+	div(other: MotionOperand): MotionExpression
+	hypot(other: MotionOperand): MotionExpression
+	abs(): MotionExpression
+	clamp(min: number, max: number): MotionExpression
+	map(input: readonly number[], output: readonly number[]): MotionExpression
+	lt(other: MotionOperand): MotionCondition
+	lte(other: MotionOperand): MotionCondition
+	gt(other: MotionOperand): MotionCondition
+	gte(other: MotionOperand): MotionCondition
+	eq(other: MotionOperand): MotionCondition
+}
+export interface MotionCondition {
+	and(other: MotionCondition): MotionCondition
+	or(other: MotionCondition): MotionCondition
+}
+
+export interface MotionValueSnapshot {
+	readonly value: number
+	/** 运动值单位/秒。 */
+	readonly velocity: number
+	readonly target: number | null
+	readonly phase: 'idle' | 'delayed' | 'running' | 'paused'
+	/** 当前方向到终点的剩余毫秒数，含等待。 */
+	readonly remaining: number
+	readonly timestamp: number
+	/** 同时钟轨迹估算，或平台上一次实际提交的轨道时间。 */
+	readonly source: 'trajectory' | 'native-frame' | 'web-animation'
+}
+
+export type MotionValueOptions = Pick<Timing, 'duration' | 'delay' | 'ease'> &
+	Pick<PlaybackOptions, 'onComplete' | 'onCancel' | 'onFallback' | 'onError'>
+export interface MotionValue extends MotionExpression {
+	readonly value: number
+	readonly velocity: number
+	readonly target: number | null
+	set(value: number): void
+	to(target: number, options?: MotionValueOptions): Playback
+	spring(target: number, options: Spring & Omit<MotionValueOptions, 'ease'>): Playback
+	stop(): void
+	snapshot(): Promise<MotionValueSnapshot>
+}
+
+export type MotionBindings = Partial<Record<Exclude<keyof MotionProps, 'color' | 'backgroundColor' | 'value'>, MotionOperand>>
+export interface MotionPanTarget {
+	key: string
+	/** 每个未指定的方向停在松手位置。 */
+	to: { x?: number, y?: number }
+	duration?: number
+	ease?: Ease
+	spring?: Spring
+	/** 选中后停止接受新手势，适合移出当前节点的动作。 */
+	lock?: boolean
+}
+
+export interface MotionPanEvent {
+	readonly key: string
+	readonly x: number
+	readonly y: number
+	readonly velocityX: number
+	readonly velocityY: number
+}
+
+export interface MotionPan {
+	readonly x: MotionExpression
+	readonly y: MotionExpression
+	readonly velocityX: MotionExpression
+	readonly velocityY: MotionExpression
+	readonly distance: MotionExpression
+	readonly dragging: MotionCondition
+	release(rules: {
+		cases: readonly (MotionPanTarget & { when: MotionCondition })[]
+		fallback: MotionPanTarget
+	}): void
+	on(event: 'release' | 'settled', listener: (event: MotionPanEvent) => void): void
+}
+
+export interface MotionSceneBuilder {
+	/** 单指二维位移，速度单位为逻辑 px/s。微信小程序用 onView 给 WXS 发送配置。 */
+	pan(area: UniElement, options?: { onView?: (command: string) => void }): MotionPan
+	onEnter(condition: MotionCondition, action: {
+		target: UniElement
+		keyframes: readonly Keyframe[]
+		duration?: number
+		ease?: Ease
+	}): void
+	bind(target: UniElement, bindings: MotionBindings): void
+	when(condition: MotionCondition, yes: MotionOperand, no: MotionOperand): MotionExpression
+	on(condition: MotionCondition, event: 'enter' | 'leave', listener: () => void): void
+}
+/** Core Animation 实际呈现层。保留仿射矩阵，避免把镜像、零缩放和多圈旋转反解成错误的运动值。 */
+export interface MotionPresentation {
+	readonly transform: readonly number[]
+	readonly opacity: number
+}
+
+export interface MotionScene {
+	readonly active: boolean
+	readonly path: ExecutionPath
+	readonly reason: string | null
+	/** 同一次读取中所有输入使用同一时间戳。 */
+	snapshot(): Promise<ReadonlyMap<MotionValue, MotionValueSnapshot>>
+	/** 仅包含读取到呈现层的节点。不可用时返回空集合。 */
+	presentation(): Promise<ReadonlyMap<UniElement, MotionPresentation>>
+	dispose(): void
+}
+
 export interface Motion {
 	set(target: Targets, props: MotionProps): Playback
 	to(target: Targets, props: Tween & PlaybackOptions): Playback
@@ -134,6 +246,8 @@ export interface Motion {
 	timeline(options?: PlaybackOptions): Timeline
 	effect(initial: number, render: (value: number) => void): MotionEffect
 	bindDrag(area: UniElement, options: DragOptions): DragHandle
-	/** 仅回收本实例的手势与在途播放。实例仍可用于下一轮。 */
+	value(initial: number): MotionValue
+	scene(declare: (scene: MotionSceneBuilder) => void, options?: Pick<PlaybackOptions, 'onError'>): MotionScene
+	/** 仅回收本实例的场景、手势与在途播放。实例仍可用于下一轮。 */
 	dispose(): void
 }

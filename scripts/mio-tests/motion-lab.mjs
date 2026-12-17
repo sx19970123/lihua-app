@@ -23,8 +23,8 @@ test('Motion 调试页每次只挂载当前场景的参考实现，切换条件�
         transition: 'mio-transition', sequence: 'IconMotionView', loop: 'mio-text', drag: 'mio-slider',
         elastic: 'mio-switch', value: 'mio-count-to', layout: 'mio-resize-transition', draw: 'mio-progress-circle'
     }
-    assert.deepEqual(new Set(page.options.map(item => item.value)), new Set(Object.keys(markers)))
-    for (const option of page.options) {
+    assert.deepEqual(new Set(page.options.map(item => item.value)), new Set([...Object.keys(markers), 'deck']))
+    for (const option of page.options.filter(item => item.value !== 'deck')) {
         page.selectScene(option.value)
         await nextTick()
         assert.equal(page.sample.id, option.value)
@@ -219,4 +219,30 @@ test('Motion 收展读取完整自然高度，快速收起不再量测或按行�
     stage.props.sample = sampleFor('layout', true, 2)
     await nextTick()
     assert.deepEqual(targets, [19, 86.5, 19])
+})
+
+test('划卡只保留自动与强制兼容，隐藏、复位或切换场景会清除旧选择', async t => {
+    const { page, hide, show } = await lab(t)
+    page.selectRoute('original')
+    page.selectScene('deck')
+    await nextTick()
+    assert.deepEqual([page.sample, page.route, page.routes.map(r => r.value)],
+        [{ id: 'deck', threshold: 52 }, 'auto', ['auto', 'script']])
+    page.selectRoute('original')
+    assert.equal(page.route, 'auto')
+    page.setOption(true)
+    const previous = page.run
+    await nextTick()
+    assert.equal(page.sample.threshold, 76)
+    assert.match(page.hint, /76 px/)
+    assert.doesNotMatch(page.hint, /52 px/)
+    hide()
+    show()
+    await nextTick()
+    page.onSignal(previous, '选择 · 右')
+    assert.equal(page.entries.length, 1)
+    page.selectScene('drag')
+    page.selectRoute('original')
+    await nextTick()
+    assert.equal(page.original, true)
 })

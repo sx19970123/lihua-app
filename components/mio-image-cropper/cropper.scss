@@ -82,7 +82,8 @@ $action-width: 76px;
 /* #endif */
 // 清晰图只在裁剪框内露出。
 .mio-cropper-window { position: absolute; z-index: 3; overflow: hidden; }
-.mio-cropper-selection { position: absolute; overflow: hidden; }
+.mio-cropper-selection { position: absolute; overflow: visible; }
+.mio-cropper-rotation { width: 100%; height: 100%; overflow: hidden; }
 /* #ifdef MP-WEIXIN */
 // 小程序端垫一份模糊副本，清晰图片只露出裁剪框内，遮罩和操作区叠在副本上；图层只靠变换定位。
 .mio-cropper-photo { will-change: transform; }

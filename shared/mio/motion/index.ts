@@ -10,6 +10,7 @@ backend = web
 // #ifdef MP-WEIXIN
 import { weixin } from './weixin'
 export { onMotionDrag } from './weixin-drag'
+export { onMotionPan } from './weixin-pan'
 backend = weixin
 // #endif
 // @mio:standard

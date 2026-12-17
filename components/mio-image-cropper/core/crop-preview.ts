@@ -89,22 +89,29 @@ export function createCropPreview(
 		const action = selectionMotion.value
 		const window = preview.value?.frame
 		if (action == null || window == null) return 'left:0;top:0;width:100%;height:100%;'
-		const { width, height } = action.from.frame
+		const { width, height } = action
 		return box({ x: action.center.x - window.x - width / 2, y: action.center.y - window.y - height / 2, width, height }) +
-			'transform:rotate(' + action.angle + 'deg) scale(' + action.scaleX + ',' + action.scaleY + ');'
+			'transform:scale(' + action.scaleX + ',' + action.scaleY + ');'
 	})
+	// 内层先转动选区，外层再沿屏幕横轴镜像。
+	// 结束时和内层照片一起撤销变换。即使模板的起始角为 0，原生层也可能已转过多圈。
+	const rotationStyle = computed(() => selectionMotion.value ?
+		'transform:rotate(' + selectionMotion.value.angle + 'deg);' : '')
 	/** 动作期间固定内层照片，只变换已裁出的那一块。 */
 	const windowPhotoStyle = computed(() => {
-		const from = selectionMotion.value?.from
-		if (from != null) return photoBox(from.frame.x, from.frame.y, {
-			...from, angle: from.turns * 90, mirror: from.flipped ? -1 : 1, opacity: 1
-		})
+		const action = selectionMotion.value
+		if (action) {
+			const { from, width, height } = action
+			const x = from.frame.x + (from.frame.width - width) / 2
+			const y = from.frame.y + (from.frame.height - height) / 2
+			return photoBox(x, y, { ...from, angle: from.turns * 90, mirror: from.flipped ? -1 : 1, opacity: 1 })
+		}
 		const frame = preview.value?.frame
 		return frame == null ? '' : photoBox(frame.x, frame.y)
 	})
 
 	return {
-		stageStyle, shadeStyle, frameStyle, photoStyle, selectionStyle, windowPhotoStyle,
+		stageStyle, shadeStyle, frameStyle, photoStyle, selectionStyle, rotationStyle, windowPhotoStyle,
 		// #ifdef APP-ANDROID
 		androidRotation, windowAngle,
 		// #endif

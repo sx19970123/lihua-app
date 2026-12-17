@@ -1,12 +1,22 @@
 import type { DragPlan, Gesture, Input, Phase } from './drag-plan'
 import { currentValues, transforms } from './properties'
-import type { TouchInput } from './touch'
+import type { TouchInput } from './contact'
+import type { FollowPlan } from './follow'
 
 type Message = { id: number, phase: Phase, value: number, position: number, speed: number }
 	| { id: number, phase: 'touch', event: 'down' | 'move' | 'up' | 'abort', x: number, y: number }
 
 let serial = 0
 const receivers = new Map<number, (event: Message) => void>()
+
+export type { FollowPlan, FollowSample } from './follow'
+
+/** 视图层按像素画把手和色条，只把档位、越界以及手势交接时的连续位置送回控件。 */
+export function followCommand(plan: FollowPlan, thumb: UniElement, fill: UniElement, frame: number) {
+	const thumbId = typeof thumb.getAttribute === 'function' ? thumb.getAttribute('id') : null
+	const fillId = typeof fill.getAttribute === 'function' ? fill.getAttribute('id') : null
+	return JSON.stringify({ follow: plan, thumbId, fillId, frame })
+}
 
 /** 作为同一组件的公开方法供 WXS 调用。重绑、外部改值或卸载后不再接受上一轮消息。 */
 export function onMotionDrag(event: Message) {

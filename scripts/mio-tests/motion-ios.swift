@@ -35,7 +35,7 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         }
         window?.makeKeyAndVisible()
         after(0.4) { self.play() }
-        after(10) { print("MIO_MOTION_TIMEOUT"); exit(2) }
+        after(15) { print("MIO_MOTION_TIMEOUT"); exit(2) }
     }
 
     private func after(_ delay: Double, _ run: @escaping () -> Void) {
@@ -186,9 +186,195 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
             self.check(self.a.layer.transform.m41 == 80 && self.b.layer.transform.m41 == -20, "外部改值同步吸附")
             self.check(MioMotionDrag.detach(id: "later")?.doubleValue == 80 && MioMotionDrag.detach(id: "later") == nil,
                        "解除绑定交回位置，仅一次有效")
-            print(self.errors == 0 ? "MIO_MOTION_OK" : "MIO_MOTION_FAILED")
-            fflush(stdout)
-            exit(0)
+            self.linked()
         }
+    }
+
+    private func linked() {
+        let id = "linked"
+        var notices = [String]()
+        MioMotionScene.listen { key, report in
+            if key == id { notices.append(report) }
+        }
+        let payload = data("scene")
+        check(!MioMotionScene.attach(id: id, views: [a], data: payload) &&
+              !MioMotionScene.attach(id: id, views: [a, a], data: payload) &&
+              !MioMotionScene.attach(id: id, views: [a, b], data: "{}"), "拒绝缺失、重复目标和无效指令")
+        check(MioMotionScene.attach(id: id, views: [a, b], data: payload) &&
+              a.layer.transform.m42 == 24 && a.layer.transform.m11 == 0.9 && b.alpha == 0, "联动初值同步提交")
+        check(MioMotionScene.update(id: id, data: data("command3")) &&
+              a.layer.transform.m42 == 12 && abs(a.layer.transform.m11 - 0.95) < 0.0001 && b.alpha == 0.25,
+              "暂停并跳到半程，面板和遮罩按同一进度更新")
+        check(!MioMotionScene.update(id: id, data: data("command2")) &&
+              !MioMotionScene.update(id: id, data: "{}") && a.layer.transform.m42 == 12,
+              "迟到命令和无效更新不覆盖暂停位置")
+        after(0.16) {
+            let read = MioMotionScene.read(id: id, presentation: true)
+            let result = try? JSONSerialization.jsonObject(with: Data(read.utf8)) as? [String: Any]
+            let frames = result?["presentation"] as? [[String: Any]]
+            let matrix = frames?.first?["transform"] as? [Double]
+            self.check(matrix?.count == 6 && matrix?.last == 12 &&
+                       frames?.last?["opacity"] as? Double == 0.25 && notices.isEmpty,
+                       "实际呈现层停在半程，读取不触发通知")
+            self.check(MioMotionScene.update(id: id, data: self.data("command4")), "从暂停位置重新启动")
+        }
+        after(0.54) {
+            self.check(notices.count == 1 && self.a.layer.transform.m42 == 0 && self.b.alpha == 0.5,
+                       "恢复后精确落位，仅通知一次结束")
+            MioMotionScene.detach(id: id)
+            notices.removeAll()
+            _ = MioMotionScene.attach(id: id, views: [self.a, self.b], data: payload)
+            _ = MioMotionScene.update(id: id, data: self.data("command1"))
+        }
+        after(0.68) {
+            let y = self.a.layer.transform.m42, alpha = self.b.alpha
+            self.check(y > 0 && y < 24 && abs(24 - y - alpha * 48) < 0.001,
+                       "每个显示帧共用一个进度，运行中 y=\(y), alpha=\(alpha)")
+        }
+        after(1.14) {
+            self.check(notices.count == 2 && self.a.layer.transform.m42 == 0 && self.b.alpha == 0.5,
+                       "整段播放仅回传越界、完成")
+            MioMotionScene.detach(id: id)
+            _ = MioMotionScene.attach(id: id, views: [self.a, self.b], data: payload)
+            _ = MioMotionScene.update(id: id, data: self.data("command1"))
+            MioMotionScene.detach(id: id)
+            MioMotionScene.detach(id: id)
+        }
+        after(1.64) {
+            self.check(MioMotionScene.read(id: id, presentation: false).isEmpty && notices.count == 2 &&
+                       self.a.layer.transform.m42 == 24 && self.b.alpha == 0, "卸载后无存留帧、写入或通知")
+            self.deck()
+        }
+    }
+
+    private func deck() {
+        let id = "pan", data = data("deck")
+        let left = UIView(), right = UIView(), down = UIView()
+        let views = [a, b, left, right, down]
+        for view in [left, right, down] { host.addSubview(view) }
+        var phases: [String] = []
+        var chosen = -1
+        MioMotionScene.listen { key, message in
+            guard key == id, let row = try? JSONSerialization.jsonObject(with: Data(message.utf8)) as? [String: Any]
+            else { return }
+            let phase = row["phase"] as? String ?? ""
+            phases.append(phase)
+            if phase == "release" { chosen = row["index"] as? Int ?? -1 }
+        }
+        check(!MioMotionPan.attach(id: id, host: host, views: views, data: "{}") &&
+              !MioMotionPan.attach(id: id, host: host, views: [a], data: data), "手势整组拒绝")
+        check(MioMotionPan.attach(id: id, host: host, views: views, data: data) &&
+              b.layer.transform.m42 == 11 && b.layer.transform.m11 == 0.955 && right.alpha == 0, "手势初值")
+        guard let input = (host.gestureRecognizers?.first as? MotionContact)?.handler else {
+            check(false, "手势安装")
+            finish()
+            return
+        }
+        check(input.contact(.zero, at: 0) == .pending && input.move(CGPoint(x: 2, y: 1), at: 0.01) == .pending,
+              "手指抖动保留点击")
+        _ = input.move(CGPoint(x: 80, y: 60), at: 0.08)
+        check(a.layer.transform.m41 == 80 && a.layer.transform.m42 == 60 &&
+              abs(a.layer.transform.m12 - sin(80.0 / 120 * 16 * Double.pi / 180)) < 0.0001 &&
+              abs(b.layer.transform.m11 - 0.9925) < 0.0001 && right.alpha == 1 && down.alpha == 0,
+              "斜拖同步平移、旋转、后卡缩放与方向")
+        input.end(at: 0.09, cancelled: true)
+        after(0.32) {
+            self.check(phases == ["cancel"] && self.a.layer.transform.m41 == 0 && self.b.layer.transform.m42 == 11 &&
+                       right.alpha == 0, "取消复位且无松手决策")
+            _ = input.contact(.zero, at: 1)
+            _ = input.move(CGPoint(x: -40, y: 20), at: 1.05)
+            input.end(at: 1.06, cancelled: false)
+            self.check(chosen == 3, "未越线走回弹分支")
+            let x = self.a.layer.transform.m41
+            self.check(input.contact(CGPoint(x: 20, y: 30), at: 1.07) == .accept, "回弹中重抓")
+            _ = input.move(CGPoint(x: 24, y: 30), at: 1.09)
+            self.check(self.a.layer.transform.m41 == x + 4, "重抓保留位移")
+            _ = input.move(CGPoint(x: 140, y: 70), at: 1.11)
+            self.check(right.alpha == 1 && down.alpha == 0, "右侧越界")
+            _ = input.move(CGPoint(x: 140, y: 110), at: 1.13)
+            self.check(down.alpha == 1 && right.alpha == 0 && phases == ["cancel", "release"],
+                       "主方向切换不向业务逐帧发送消息")
+            input.end(at: 1.14, cancelled: false)
+            self.check(chosen == 2 && input.contact(.zero, at: 1.15) == .yield, "唯一向下决策且不重复抓取")
+        }
+        after(0.82) {
+            self.check(phases == ["cancel", "release", "release", "settled"] &&
+                       self.a.layer.transform.m41 == 80 && self.a.layer.transform.m42 == 380 &&
+                       self.b.layer.transform.m11 == 1 && down.alpha == 0, "只结算新手势，保留未指定的轴")
+            self.check(!MioMotionPan.read(id: id).isEmpty, "交回最后一帧")
+            MioMotionPan.detach(id: id)
+            self.check(MioMotionPan.read(id: id).isEmpty && self.host.gestureRecognizers?.isEmpty != false, "释放手势和时钟")
+            self.follow()
+        }
+    }
+
+    private func follow() {
+        let id = "follow"
+        let plan = data("follow")
+        host.frame.size.width = 344
+        b.layer.transform = CATransform3DIdentity
+        let color = UIView(frame: b.bounds)
+        b.addSubview(color)
+        var events = [String]()
+        var last: [String: Any] = [:]
+        MioMotionScene.listen { key, message in
+            guard key == id, let row = try? JSONSerialization.jsonObject(with: Data(message.utf8)) as? [String: Any]
+            else { return }
+            last = row
+            events.append(row["phase"] as? String ?? "")
+        }
+        check(!MioMotionFollow.attach(id: id, host: host, views: [a, a], data: plan) &&
+              MioMotionFollow.attach(id: id, host: host, views: [a, b], data: plan), "受控跟手只接受两个不同的目标")
+        guard let input = (host.gestureRecognizers?.first as? MotionContact)?.handler else {
+            check(false, "受控跟手安装")
+            finish()
+            return
+        }
+        func point(_ x: Double, _ y: Double = 0) -> CGPoint {
+            host.convert(CGPoint(x: 22 + x, y: host.bounds.midY + y), to: nil)
+        }
+        // 模拟 Vapor 重新排版对外层变换的复位，填充子层仍需对齐在同一个位置。
+        b.bounds.size = CGSize(width: 340, height: 28)
+        color.frame = b.bounds
+        b.layer.transform = CATransform3DIdentity
+        check(abs(color.convert(CGPoint.zero, to: b).x + 120) < 0.0001, "轨道展开后填充仍对齐")
+        _ = input.contact(point(180), at: 1)
+        check(events == ["hold"] && input.move(point(180, 10), at: 1.03) == .yield &&
+              events.last == "yield", "先纵向移动让出滚动")
+        _ = input.contact(point(90), at: 2)
+        input.end(at: 2.03, cancelled: false)
+        check(events.last == "tap" && last["raw"] as? Double == 90, "空轨点击交给组件选值")
+        _ = input.contact(point(180), at: 3)
+        _ = input.move(point(174), at: 3.01)
+        let start = events.count
+        var exact = true
+        for i in 1...120 {
+            let x = 174.0 - Double(i <= 60 ? i : 120 - i) * 0.5
+            _ = input.move(point(x), at: 3.01 + Double(i) * 0.008)
+            exact = exact && abs(a.layer.transform.m41 - x) < 0.0001 && abs(color.convert(CGPoint.zero, to: b).x - x + 300) < 0.0001
+        }
+        let changes = events.count - start
+        check(exact && changes == 20, "120 次半像素往返保持双层同步，仅回传 \(changes) 次换档")
+        input.end(at: 4.02, cancelled: false)
+        check(events.last == "release" && (last["speed"] as? Double ?? 0) > 0 &&
+              (last["age"] as? Double ?? 0) > 45, "交回松手连续位置、方向和停留时间")
+        _ = input.contact(point(174), at: 5)
+        _ = input.move(point(325), at: 5.1)
+        check(a.layer.transform.m41 == 300 && color.convert(CGPoint.zero, to: b).x == 0 &&
+              (last["raw"] as? Double ?? 0) > 300, "越界量交给控件形变，填充停在边界")
+        check(MioMotionFollow.sync(id: id, data: data("sync")) &&
+              abs(a.layer.transform.m41 - 48) < 0.0001 && input.move(point(50), at: 5.15) == .yield,
+              "外部改值打断当前手势")
+        check(MioMotionFollow.sync(id: id, data: plan) && abs(a.layer.transform.m41 - 48) < 0.0001,
+              "旧版本不能回写")
+        MioMotionFollow.detach(id: id)
+        check(host.gestureRecognizers?.isEmpty != false, "卸载跟手手势")
+        finish()
+    }
+
+    private func finish() {
+        print(errors == 0 ? "MIO_MOTION_OK" : "MIO_MOTION_FAILED")
+        fflush(stdout)
+        exit(0)
     }
 }
