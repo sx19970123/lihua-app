@@ -39,14 +39,17 @@
 			<mio-card title="插槽过渡" :extra="previewPath">
 				<mio-segmented :options="presets" v-model="preset" size="small" />
 				<view class="demo-stage demo-controls transition-preview">
-					<mio-transition v-if="original" :key="preset" :show="preview" :name="name" :enter="enter" :leave="leave"
-						@enter="record('enter · 开始显示')" @after-leave="record('after-leave · 已移除')">
-						<mio-tag text="已保存" round color="success" />
-					</mio-transition>
-					<mio-motion-transition v-else :key="route + preset" :show="preview" :name="name" :enter="enter" :leave="leave"
-						@enter="record('enter · 开始显示')" @after-leave="record('after-leave · 已移除')">
-						<mio-tag text="已保存" round color="success" />
-					</mio-motion-transition>
+					<!-- 滑动距离为标签自身高度，裁切边界跟随内容。弹窗缩放需要保留溢出。 -->
+					<view :flatten="false" :class="name === 'slide-bottom' ? 'transition-clip' : 'transition-visible'">
+						<mio-transition v-if="original" :key="preset" :show="preview" :name="name" :enter="enter" :leave="leave"
+							@enter="record('enter · 开始显示')" @after-leave="record('after-leave · 已移除')">
+							<mio-tag text="已保存" round color="success" />
+						</mio-transition>
+						<mio-motion-transition v-else :key="route + preset" :show="preview" :name="name" :enter="enter" :leave="leave"
+							@enter="record('enter · 开始显示')" @after-leave="record('after-leave · 已移除')">
+							<mio-tag text="已保存" round color="success" />
+						</mio-motion-transition>
+					</view>
 				</view>
 				<view class="demo-btn-row demo-controls">
 					<view class="demo-btn-cell"><mio-checkbox v-model:checked="enter" label="入场动画" /></view>
@@ -252,7 +255,13 @@
 
 	.transition-preview {
 		height: 80px;
+	}
+	.transition-preview,
+	.transition-visible {
 		overflow: visible;
+	}
+	.transition-clip {
+		overflow: hidden;
 	}
 	.transition-event {
 		flex-direction: row;
