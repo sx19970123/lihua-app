@@ -1,5 +1,14 @@
 import type { StyleValue } from 'vue'
 
+export interface MioSwiperSlot {
+	/** 当前内容对应的逻辑页号。 */
+	index: number
+	/** 从 0 开始的可复用页位，翻页后同一位置可承载不同内容。 */
+	position: number
+	/** 是否为当前选中的页。 */
+	active: boolean
+}
+
 export interface MioSwiperProps {
 	/** 当前逻辑页，绑定后由调用方确认翻页。 */
 	modelValue?: number

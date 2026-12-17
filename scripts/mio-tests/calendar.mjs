@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextTick, reactive } from 'vue'
+import { setImmediate as flush } from 'node:timers/promises'
+import { h, nextTick, reactive } from 'vue'
+import { mountMotionView, view } from './motion-view.mjs'
 import { mioSource, mount } from './runtime.mjs'
 
+const { transitionDurations: { fade } } = await import(mioSource('components/mio-motion-transition/presets.ts'))
 const { calendarBounds, dayNumber, isCalendarDate, monthIndex, monthLabel } = await import(mioSource('utils/mio/date.ts'))
 const { lightPalette, darkPalette, resolveColors } = await import(mioSource('utils/mio/components/color.ts'))
 const { MIO_SWIPER_DURATION_MS, pageWindow } = await import(mioSource('shared/mio/swiper.ts'))
@@ -10,6 +13,9 @@ const { calendarColors } = await import(mioSource('shared/mio/calendar/colors.ts
 const { calendarChipStyle, calendarSize, gridRows } = await import(mioSource('components/mio-calendar/core/grid.ts'))
 const theme = { useMioTheme: () => ({ isDark: false }) }
 const touch = current => ({ detail: { current, source: 'touch' } })
+
+// 单页逻辑用例只需要一个页位，连续翻页另用真实轮播模板验证。
+const currentRows = state => state.rowsAt(state.main.value.index, 0)
 
 test('轮播长区间最多三页，双向跨越物理首尾，真实边界终止循环', () => {
     for (const count of [1, 2, 3, 4, 5, 6, 7, 2400]) {
@@ -112,7 +118,7 @@ test('日历和底部时间块跟随颜色与亮暗切换，保留选择和编�
     const check = colors => {
         for (const { state } of components) assert.deepEqual(state.colors.value, colors)
         const { state } = calendar
-        const row = state.sheets.value[state.slide.value].rows.find(row => row.band)
+        const row = currentRows(state).find(row => row.band)
         assert.equal(state.chips.value.picked.backgroundColor, colors.accent)
         assert.equal(row.band.fill.backgroundColor, colors.tint)
         assert.equal(row.cells.find(entry => entry?.cell.selected).cell.color, colors.solid)
@@ -202,16 +208,14 @@ test('同日和跨周、跨月的孤立端点不绘制半截底色', () => {
     }
 })
 
-test('日历滑动只替换离屏页，切换二十年并选月保留起点，反选排序且支持同日', async t => {
+test('日历翻月、切换二十年并选月保留起点，反选排序且支持同日', async t => {
     const { state, events } = await mount(t, 'calendar', { mode: 'range', min: '1980-03-03', max: '2039-12-31' }, theme)
     state.locate('2025-10')
     state.choose('2025-10-24')
     await nextTick()
-    const before = state.sheets.value.slice()
-    state.change(touch((state.slide.value + 1) % 3), state.instances.value[0])
+    state.turn(1)
     await nextTick()
     assert.equal(state.visible.value, '2025-11')
-    assert.equal(state.sheets.value.filter((sheet, i) => sheet === before[i]).length, 2)
     state.toggle()
     assert.equal(state.title.value, '2025年11月')
     state.turn(-1)
@@ -311,8 +315,7 @@ test('多选撤销本月最后一项保留当前页，备注和禁用数组原�
     props.marks.push({ date: '2025-10-12', text: '休息' })
     await nextTick()
     assert.equal(state.visible.value, '2025-10')
-    const current = state.sheets.value[state.slide.value]
-    const cell = current.rows.flatMap(row => row.cells).find(item => item?.cell.value === '2025-10-12').cell
+    const cell = currentRows(state).flatMap(row => row.cells).find(item => item?.cell.value === '2025-10-12').cell
     assert.equal(cell.disabled, true)
     assert.equal(cell.mark.text, '休息')
     state.toggle()
@@ -335,6 +338,154 @@ test('多选整体换成更短的新列表时定位到新选择，原地取消�
     assert.deepEqual(events, [])
 })
 
+async function calendarView(transition) {
+    return view('mio-calendar/mio-calendar', theme, {
+        'mio-motion-transition': transition,
+        'mio-swiper': await view('mio-swiper/mio-swiper')
+    })
+}
+
+test('主网格通过轮播翻月只替换离屏页，日期插槽跟随页位且旧页点击无效', async t => {
+    const months = [], changes = []
+    const props = reactive({
+        modelValue: '2025-10-08', marks: [],
+        'onUpdate:visibleMonth': month => months.push(month),
+        onChange: value => changes.push(value)
+    })
+    const { find } = await mountMotionView(t, async transition => {
+        const calendar = await calendarView(transition)
+        const day = ({ cell }) => h('day-cell', { class: cell.value, cell })
+        return { render: () => h(calendar, props, { day }) }
+    })
+    const track = find('mio-swiper-track')
+    const firstDays = () => track.children.filter(node => node.tag === 'swiper-item').map(page => find('day-cell', page).cell)
+    const before = firstDays()
+    assert.deepEqual(before.map(cell => cell.value), ['2025-09-01', '2025-10-01', '2025-11-01'])
+    const previousClick = find('2025-10-08').parent.parent.onClick
+    track.onChange(touch(2))
+    await nextTick()
+    const after = firstDays()
+    assert.equal(track.current, 2)
+    assert.equal(after[0].value, '2025-12-01')
+    assert.equal(after[1], before[1])
+    assert.equal(after[2], before[2])
+    props.marks.push({ date: '2025-12-01', text: '计划' })
+    await nextTick()
+    assert.equal(find('2025-12-01').cell.mark.text, '计划')
+    previousClick()
+    find('2025-11-08').parent.parent.onClick()
+    assert.deepEqual(months, ['2025-11'])
+    assert.deepEqual(changes, ['2025-11-08'])
+})
+
+async function mountCalendarMotion(t) {
+    const props = reactive({ panelOpen: false, onPanelClosed: t.mock.fn() })
+    const { find, frames, advance } = await mountMotionView(t, async transition => {
+        const calendar = await calendarView(transition)
+        return { render: () => h(calendar, props, { panel: () => h('panel-content') }) }
+    })
+    async function checkFadeIn() {
+        await flush()
+        const layer = find('mio-motion-transition')
+        assert.equal(layer.style.opacity, '0')
+        assert.equal(layer.style.transform, undefined)
+        await advance(fade.enter - 1)
+        assert.ok(+layer.style.opacity > 0 && +layer.style.opacity < 1)
+        await advance(1)
+        assert.equal(layer.style.opacity, '1')
+        return layer
+    }
+    return { props, find, frames, advance, checkFadeIn }
+}
+
+test('年月层按淡入淡出时长挂载和卸载，单独切换不通知 panelClosed', async t => {
+    const { props, find, frames, advance, checkFadeIn } = await mountCalendarMotion(t)
+    find('mio-calendar-title').onClick()
+    const layer = await checkFadeIn()
+    assert.ok(find('mio-swiper-track', layer))
+    assert.equal(find('panel-content'), null)
+    find('mio-calendar-header-gap').onClick()
+    await nextTick()
+    await advance(fade.leave - 1)
+    assert.equal(find('mio-motion-transition'), layer)
+    assert.ok(+layer.style.opacity > 0 && +layer.style.opacity < 1)
+    await advance(1)
+    assert.equal(find('mio-motion-transition'), null)
+    assert.equal(frames.size, 0)
+    assert.equal(props.onPanelClosed.mock.callCount(), 0)
+})
+
+test('受控面板淡出中重开沿用插槽和当前透明度，最终退场末帧只通知一次 panelClosed', async t => {
+    const { props, find, frames, advance, checkFadeIn } = await mountCalendarMotion(t)
+    props.panelOpen = true
+    const layer = await checkFadeIn()
+    const content = find('panel-content')
+    assert.ok(content)
+    const track = find('mio-swiper-track')
+    const current = track.current
+    track.onChange(touch((current + 1) % 3))
+    await flush()
+    assert.equal(track.current, current)
+    props.panelOpen = false
+    await nextTick()
+    await advance(fade.leave / 2)
+    const opacity = layer.style.opacity
+    assert.ok(+opacity > 0 && +opacity < 1)
+    props.panelOpen = true
+    await flush()
+    assert.equal(find('mio-motion-transition').style.opacity, opacity)
+    await advance(fade.enter)
+    assert.equal(find('panel-content'), content)
+    assert.equal(layer.style.opacity, '1')
+
+    props.panelOpen = false
+    await nextTick()
+    await advance(fade.leave - 1)
+    assert.equal(find('panel-content'), content)
+    assert.equal(props.onPanelClosed.mock.callCount(), 0)
+    await advance(1)
+    assert.equal(find('panel-content'), null)
+    assert.equal(props.onPanelClosed.mock.callCount(), 1)
+    assert.equal(frames.size, 0)
+})
+
+test('日期时间滚轮在面板折返后继续编辑，保存只提交一次并在淡出后卸载', async t => {
+    const changes = []
+    const props = reactive({
+        precision: 'minute',
+        modelValue: '2025-10-09 11:30',
+        'onUpdate:modelValue': value => { props.modelValue = value },
+        onChange: value => changes.push(value)
+    })
+    const { find, advance } = await mountMotionView(t, async transition => {
+        const picker = await view('mio-datetime-picker/mio-datetime-picker', theme, {
+            'mio-calendar': await calendarView(transition),
+            'mio-time-picker': await view('mio-time-picker/mio-time-picker')
+        })
+        return { render: () => h(picker, props) }
+    })
+    async function toggleTime() {
+        find('mio-datetime-chip').parent.onClick({ stopPropagation() {} })
+        await flush()
+    }
+    await toggleTime()
+    await advance(fade.enter)
+    await toggleTime()
+    await advance(fade.leave - 1)
+    assert.ok(find('mio-wheel-picker'))
+    await toggleTime()
+    await advance(fade.enter)
+    assert.deepEqual(changes, [])
+    find('mio-wheel-picker')['onUpdate:modelValue']('14')
+    await nextTick()
+    await toggleTime()
+    await advance(fade.leave - 1)
+    assert.ok(find('mio-wheel-picker'))
+    await advance(1)
+    assert.equal(find('mio-wheel-picker'), null)
+    assert.deepEqual(changes, ['2025-10-09 14:30'])
+})
+
 test('内容面板收起年月层，禁用标题、日期和迟到的翻页手势，关闭后恢复操作', async t => {
     const { state, props, events } = await mount(t, 'calendar', { modelValue: '2025-10-08' }, theme)
     state.toggle()
@@ -346,11 +497,11 @@ test('内容面板收起年月层，禁用标题、日期和迟到的翻页手�
     assert.deepEqual(state.arrows.value, [])
     state.toggle()
     state.turn(1)
-    state.change(touch((state.slide.value + 1) % 3), state.instances.value[0])
+    state.turnMain(state.main.value.index + 1)
     state.choose('2025-10-09')
     await nextTick()
     assert.equal(state.title.value, '2025年10月')
-    assert.equal(state.sheets.value[state.slide.value].page, state.main.value.index)
+    assert.equal(state.main.value.index, monthIndex('2025-10'))
     assert.deepEqual(events, [])
     props.panelOpen = false
     await nextTick()
@@ -501,16 +652,16 @@ test('自定义模型格式按日期排序选区，网格、标记和事件使�
     assert.deepEqual(state.actionValue.value, ['31/10/2025', '02/11/2025'])
     assert.deepEqual([state.actionMin.value, state.actionMax.value], ['15/10/2025', '28/11/2025'])
     assert.equal(state.visible.value, '2025-10')
-    const sheet = state.sheets.value[state.slide.value]
-    const day = label => sheet.rows.flatMap(row => row.cells).find(entry => entry?.cell.label === label)
+    const entries = currentRows(state).flatMap(row => row.cells)
+    const day = label => entries.find(entry => entry?.cell.label === label)
     assert.ok(day('14').cell.disabled && day('16').cell.disabled && day('17').cell.disabled)
     assert.ok(day('31').cell.selected && day('31').cell.inRange)
     assert.equal(day('31').cell.value, '31/10/2025')
     assert.equal(day('31').cell.mark.date, '31/10/2025')
     assert.equal(day('25').cell.mark.date, '25/10/2025')
     assert.equal(props.marks[1].date, '2025-10-25')
-    state.chooseCell(sheet.page, day('16'))
-    state.chooseCell(sheet.page, day('25'))
+    state.chooseCell(state.main.value.index, day('16'))
+    state.chooseCell(state.main.value.index, day('25'))
     assert.deepEqual(events, [['update:modelValue', ['25/10/2025']], ['change', ['25/10/2025']]])
     state.locate('20/11/2025')
     assert.deepEqual(events.at(-1), ['update:visibleMonth', '2025-11'])
@@ -558,12 +709,11 @@ test('年、月精度的单选插槽与模型同步格式，清空仍提交空�
         const { state, events } = await mount(t, 'calendar', {
             precision, valueFormat, modelValue, marks: [{ date: next, text: '计划' }]
         }, theme, { [precision]: () => null })
-        const sheet = state.sheets.value[state.slide.value]
-        const entries = sheet.rows.flatMap(row => row.cells)
+        const entries = currentRows(state).flatMap(row => row.cells)
         assert.equal(entries.find(entry => entry?.cell.selected).cell.value, modelValue)
         const target = entries.find(entry => entry?.cell.value === expected)
         assert.equal(target.cell.mark.date, expected)
-        state.chooseCell(sheet.page, target)
+        state.chooseCell(state.main.value.index, target)
         assert.deepEqual(events.at(-1), ['change', expected])
         state.clear()
         assert.deepEqual(events.at(-1), ['change', ''])
@@ -581,7 +731,7 @@ test('单选再点年月日清空并留在当前页，标记保留，范围仍�
         assert.equal(state.visible.value, at)
         assert.deepEqual(state.values.value, [])
         assert.deepEqual(events.slice(-2), [['update:modelValue', ''], ['change', '']])
-        const cell = state.sheets.value[state.slide.value].rows.flatMap(row => row.cells).find(e => e?.value === value).cell
+        const cell = currentRows(state).flatMap(row => row.cells).find(e => e?.value === value).cell
         assert.equal(cell.mark.dot, true)
         assert.equal(cell.selected, false)
     }
@@ -682,7 +832,7 @@ test('再次点选撤销时同步移除按压层，正常选中和同日范围�
     for (const mode of ['single', 'multiple', 'range']) {
         const { state } = await mount(t, 'calendar', { mode, visibleMonth: '2025-10' }, theme)
         const tap = async () => {
-            const entry = state.sheets.value[state.slide.value].rows.flatMap(row => row.cells).find(cell => cell?.value === day)
+            const entry = currentRows(state).flatMap(row => row.cells).find(cell => cell?.value === day)
             assert.ok(entry)
             state.pressCell(pressEvent(10, 10), entry)
             state.endPress(pressEvent(10, 10, true))
@@ -721,7 +871,8 @@ test('范围选齐后可撤销任一端，跨月保留浏览页，点其他日�
         assert.deepEqual(state.values.value, [other])
         assert.deepEqual(events.slice(-2), [['update:modelValue', [other]], ['change', [other]]])
         assert.equal(state.visible.value, at)
-        assert.ok(state.sheets.value.every(sheet => sheet.rows.every(row => !row.band)))
+        const { min, max, index: page } = state.main.value
+        assert.ok(pageWindow(page, min, max).pages.every((id, i) => state.rowsAt(id, i).every(row => !row.band)))
         state.choose(pair[index])
         assert.deepEqual(state.values.value, pair)
         state.choose('2025-10-30')

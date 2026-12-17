@@ -16,7 +16,7 @@
 
 ## 真实组件试接建议
 
-**[正式 Modal](../components/mio-modal/mio-modal.uvue) 已接入 Motion。** 维护者确认入场闪帧已修复。先完成旧过渡组件其余调用方的迁移，再做 Slider 跟手对照。继续使用 iOS 打样，暂缓其他平台专项实现。
+**[正式 Modal](../components/mio-modal/mio-modal.uvue) 和 [Calendar](../components/mio-calendar/mio-calendar.uvue) 已接入 Motion。** 维护者确认入场闪帧已修复。先完成旧过渡组件其余调用方的迁移，再做 Slider 跟手对照。继续使用 iOS 打样，暂缓其他平台专项实现。
 
 显隐组件定名为 `mio-motion-transition`，负责插槽挂载、进退场、中断和卸载，底层调用独立的 `mio-motion`。布局协调组件使用 `mio-motion-layout`。新组件接管并完成回归后，分别替代 `mio-transition` 和 `mio-resize-transition`。现阶段保留两个旧组件作对照。
 
@@ -62,7 +62,19 @@
 
 [过渡回归](../scripts/mio-tests/motion-transition.mjs)含 20 项，覆盖挂载期间保持策略、卸载后切换预设、四条曲线逐毫秒对照、并发与取消。[弹窗回归](../scripts/mio-tests/modal.mjs)含 11 项，覆盖原版事件和两套静态队列。正式版联测把宿主、弹窗和过渡组件挂载在同一棵 Vue 树上，验证确认加载、遮罩取消、退场末帧及下一条请求出队。另在临时副本里给裁剪器接入新策略，用模拟时钟对照 12 组操作，9,505 次预览和选区状态一致。
 
-真机仍需核对玻璃的动态效果、键盘和返回手势、导航栏与 tabBar 叠层、两种遮罩路径的成本。Calendar、ImageCropper、验证码仍使用原版 Transition，待逐个对照。
+真机仍需核对玻璃的动态效果、键盘和返回手势、导航栏与 tabBar 叠层、两种遮罩路径的成本。
+
+## 日历与日期时间面板
+
+[Calendar](../components/mio-calendar/mio-calendar.uvue) 的年月层、自定义面板都使用 `fade`，淡入 200ms、淡出 180ms。日期网格保持挂载，继续用原样式控制透明度和点击区域，避免切换时改变组件高度。只有自定义面板最终退场才触发 `panelClosed`。[日期时间选择器](../components/mio-datetime-picker/mio-datetime-picker.uvue) 据此释放时间滚轮草稿。
+
+日期主网格和年月层的年份列表都用 [mio-swiper](../components/mio-swiper/mio-swiper.uvue) 翻页。内置 `swiper` 负责手势与滑动，默认时长 260ms。主网格按插槽的 `position` 缓存行数据，按 `index` 校验点击，避免翻页后选中旧页日期。
+
+- [模板联测](../scripts/mio-tests/calendar.mjs)验证两处过渡的起止状态和退场中断。时间滚轮在退场第 179ms 仍挂载，此时重开可继续编辑，最终只提交一次。
+- iOS 模拟器分别安装 Lite 和标准版。自定义面板在请求关闭 85ms 后重开，选中日期保留，最终关闭只收到一次 `panelClosed`。标准版另用 XCUITest 点开并收起年月层、时间滚轮，核对截图确认日期网格恢复，日期和时间保持不变。临时宿主需链接 `DCloudUniExtComponent` 以支持内置轮播。
+- 在 iOS 模拟器用标准版测试连续翻月、反向翻回、点选日期和年份列表翻页，确认 `#day`、`#month`、`#year` 内容跟随页号更新。关闭手势后，左右滑动不翻页，标题栏箭头仍可翻页。
+
+目前仍直接使用旧组件的正式调用方为 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 和[验证码](../components/captcha/index.uvue)。
 
 ## 开发记录
 
@@ -143,7 +155,7 @@
 | 追值、收展、绘制 | 通用时钟执行计数、滚字和进度联动。进度条用横向缩放，尺寸变化无需重启计数。圆环、扇形复用已有画布绘制器 |
 | 自然高度 | 准备场景时分别量取折叠和完整内容，动画只改外层的实际高度。iOS 四倍慢放，20 → 80 → 20px，上下行程各 744ms。中间截图中下方横线跟随裁切边界移动。覆盖固定内容，异步内容与嵌套 Tree 待验证 |
 | 独立安装 | Lite、标准版各自从生成目录装入空白工程。两版已在模拟器完成两节点暂停反向、手势初始化与改值、弹簧。额外用未链接原生插件的基座运行标准版，播放和手势均回退成功 |
-| 自动化 | [共享层](../scripts/mio-tests/motion.mjs) 26 项、[调试页](../scripts/mio-tests/motion-lab.mjs) 8 项、[过渡回归](../scripts/mio-tests/motion-transition.mjs) 20 项、[弹窗](../scripts/mio-tests/modal.mjs) 11 项纳入 `mio:test`，全库 874 项通过。[UIKit 单测](../scripts/mio-tests/motion-ios.mjs)另有 29 项通过，覆盖呈现层同步、玻璃宿主透明度、末帧交接、中断、往返、生命周期、手势联动、惯性与重抓 |
+| 自动化 | [共享层](../scripts/mio-tests/motion.mjs) 26 项、[调试页](../scripts/mio-tests/motion-lab.mjs) 8 项、[过渡回归](../scripts/mio-tests/motion-transition.mjs) 20 项、[弹窗](../scripts/mio-tests/modal.mjs) 11 项、[日历、过渡与轮播联测](../scripts/mio-tests/calendar.mjs) 4 项纳入 `mio:test`，日历迁移独立回归 878 项通过。[UIKit 单测](../scripts/mio-tests/motion-ios.mjs)另有 29 项通过，覆盖呈现层同步、玻璃宿主透明度、末帧交接、中断、往返、生命周期、手势联动、惯性与重抓 |
 | 编译与交付 | uni-app x 5.38 完整工程 61 页 iOS 编译通过。插件 Swift 通过模拟器和 iPhoneOS SDK 类型检查。显隐组件与实验页脚本在补齐框架声明后通过严格 TS 检查。Motion 两版为 13 / 22 个文件，含 Motion 的 UI 两版为 324 / 405 个文件，`mio:check` 和隔离构建通过 |
 | Web 通用路径 | 本地构建通过。Edge 320px 深色和 360px 浅色检查窄屏操作区、暂停反向、数字追值与收展。每隔约 80ms 读取一次下方横线位置，展开时从 374px 经多个中间位置移到 434px。离线检查屏蔽了框架的远程阴影图片 |
 

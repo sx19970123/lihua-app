@@ -1,6 +1,6 @@
 import { computed, nextTick, ref, watch } from 'vue'
 
-/** 通用轮播和日历主网格共用的翻页时长。 */
+/** 轮播相邻页的默认翻页时长。 */
 export const MIO_SWIPER_DURATION_MS = 260
 
 export interface PageWindow {
@@ -41,7 +41,7 @@ interface SwiperInput {
 	swipeable: boolean
 }
 
-/** 轮播和需要直接渲染作用域插槽的网格共用翻页状态。 */
+/** 管理轮播页位和逻辑页号，协调手势与外部定位。 */
 export function useSwiper(input: () => SwiperInput, update: (value: number) => void) {
 	const settings = computed(input)
 	const first = computed(() => pageIndex(settings.value.min, 0))

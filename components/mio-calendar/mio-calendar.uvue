@@ -29,17 +29,17 @@
 				<view v-if="precision === 'day'" class="mio-calendar-week" :style="weekStyle">
 					<text v-for="day in weekdays" :key="day" class="mio-calendar-weekday mio-t-sm mio-c-tertiary">{{ day }}</text>
 				</view>
-				<swiper v-for="id in instances" :key="id" :current="slide" :circular="circular" :duration="MIO_SWIPER_DURATION_MS"
-					:style="gridStyle" @touchstart="begin" @touchcancel="cancel" @change="change($event, id)">
-					<swiper-item v-for="(sheet, position) in sheets" :key="position">
+				<mio-swiper :model-value="main.index" :min="main.min" :max="main.max" :height="gridHeight"
+					:swipeable="swipeable" @update:model-value="turnMain">
+					<template #default="{ index, position }">
 						<view class="mio-calendar-grid" :style="gridStyle"
 							@touchmove="movePress" @touchend="endPress" @touchcancel="cancelPress">
-							<view v-for="(row, r) in sheet.rows" :key="r" class="mio-calendar-row">
+							<view v-for="(row, r) in rowsAt(index, position)" :key="r" class="mio-calendar-row">
 								<view v-if="row.band" class="mio-calendar-band" :style="row.band.position">
 									<view :style="row.band.fill" />
 								</view>
 								<view v-for="(entry, c) in row.cells" :key="c" class="mio-calendar-cell"
-									@touchstart="pressCell($event, entry)" @click="!pressSuppressed && chooseCell(sheet.page, entry)">
+									@touchstart="pressCell($event, entry)" @click="!pressSuppressed && chooseCell(index, entry)">
 									<view v-if="entry" class="mio-calendar-chip" :style="entry.cell.selected ? chips.picked : chips.normal">
 										<view v-if="hasLayer(entry.value)" :id="layerId(entry.value)" class="mio-drawable-ripple-layer"
 											:class="rounded ? 'mio-calendar-ink' : 'mio-calendar-ink-round'" :style="layerStyle(entry.value)">
@@ -62,11 +62,11 @@
 								</view>
 							</view>
 						</view>
-					</swiper-item>
-				</swiper>
+					</template>
+				</mio-swiper>
 			</view>
 			<view class="mio-calendar-overlay" :class="expanded ? 'mio-calendar-front' : 'mio-calendar-back'">
-				<mio-transition name="fade" :show="expanded">
+				<mio-motion-transition name="fade" :show="expanded">
 					<mio-swiper :model-value="years.index" :min="years.min" :max="years.max" :height="yearHeight"
 						:swipeable="swipeable" @update:model-value="turnYears">
 						<template #default="{ index }">
@@ -79,18 +79,18 @@
 						<calendar-grid :page="year" :options="monthGrid" :height="monthHeight" :size="size"
 							:rounded="rounded" :colors="colors" @pick="chooseMonth" @blank="collapse" />
 					</template>
-				</mio-transition>
+				</mio-motion-transition>
 			</view>
 			<view v-if="slots.panel || slots['action-panel']" class="mio-calendar-overlay mio-calendar-panel"
 				:class="panelActive ? 'mio-calendar-front' : 'mio-calendar-back'">
 				<!-- 只响应面板上下的留白，滚轮和插槽里的手势交给内容自己处理。 -->
 				<view class="mio-calendar-spacer" @click="collapse" />
-				<mio-transition name="fade" :show="panelActive" @after-leave="emit('panelClosed')">
+				<mio-motion-transition name="fade" :show="panelActive" @after-leave="emit('panelClosed')">
 					<slot v-if="!panelOpen && slots['action-panel']" name="action-panel"
 						:value="actionValue" :mode="mode" :precision="precision" :min="actionMin" :max="actionMax"
 						:select="applyPreset" :clear="clear" :close="closeAction" />
 					<slot v-else name="panel" />
-				</mio-transition>
+				</mio-motion-transition>
 				<view class="mio-calendar-spacer" @click="collapse" />
 			</view>
 		</view>
@@ -105,7 +105,6 @@
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { useCalendarAction } from '@/shared/mio/calendar/action'
 	import { calendarColors } from '@/shared/mio/calendar/colors'
-	import { MIO_SWIPER_DURATION_MS, useSwiper } from '@/shared/mio/swiper'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { useCalendarPress } from '@/shared/mio/calendar/press'
 	import { MIO_GAP_LG } from '@/utils/mio/tokens'
@@ -200,17 +199,18 @@
 	}))
 	const gridStyle = computed(() => ({ width: '100%', height: gridHeight.value + 'px' }))
 	const chips = computed(() => calendarChips(props.precision, rounded.value, metrics.value.item, colors.value.accent))
-	const { instances, pages, current: slide, circular, begin, cancel, change } = useSwiper(() => ({
-		modelValue: main.value.index, min: main.value.min, max: main.value.max, swipeable: props.swipeable
-	}), turnMain)
-	// 每个物理页单独缓存。翻页只替换离屏网格，日期插槽在本层循环中保留完整的位置索引。
-	const panels = Array.from({ length: 3 }, (_, position) => {
-		const page = computed(() => pages.value[position])
-		return computed(() => ({
-			page: page.value, rows: gridRows(page.value, grid.value, colors.value, rounded.value, metrics.value.item)
-		}))
-	})
-	const sheets = computed(() => pages.value.map((_, i) => panels[i].value))
+	const panels: ReturnType<typeof createPanel>[] = []
+
+	function createPanel(page: number) {
+		const rows = computed(() => gridRows(page, grid.value, colors.value, rounded.value, metrics.value.item))
+		return { page, rows }
+	}
+
+	/** 每个轮播页位只缓存一份网格，普通翻页只替换离屏页。 */
+	function rowsAt(page: number, position: number) {
+		if (panels[position]?.page !== page) panels[position] = createPanel(page)
+		return panels[position].rows.value
+	}
 
 	/** 拦截空白和滑动结束后来自旧页的点击。 */
 	function chooseCell(page: number, entry: { value: string } | null) {

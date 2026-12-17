@@ -2,7 +2,7 @@
 
 本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 52 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
-[Modal](../components/mio-modal/mio-modal.uvue) 和 `Modal.show()` 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。两版 UI 都随包提供同版的 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。已有弹窗的属性、事件、插槽和调用方式保持不变。日历和裁剪器仍使用旧过渡组件，升级时需保留两个组件目录。
+[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()` 和 [Calendar](../components/mio-calendar/mio-calendar.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。两版 UI 都随包提供同版的 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。已有弹窗的属性、事件、插槽和调用方式保持不变。裁剪器仍使用旧过渡组件，升级时需保留两个组件目录。
 
 ## 在本仓库开发
 
@@ -415,7 +415,7 @@ function save() {
 | Switch、Slider、Segmented、单列与多列滚轮的系统控件 | 无 use-native 属性 | 支持时用 use-native 开启，不可用时回退 |
 | Slider 和 Segmented 的玻璃滑块 | 无 glass 属性与相关类型 | iOS 26+ 支持 glass.enabled，优先使用已开启且可用的系统控件 |
 | Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | 无 glass 属性与相关类型 | iOS 26+ 按能力使用，Sheet 另有 allow-glass-overflow |
-| Modal 面板过渡 | Motion 通用时钟 | iOS 优先使用图层动画，插件不可用时回退通用时钟 |
+| Modal 和 Calendar 面板过渡 | Motion 通用时钟 | iOS 优先使用图层动画，插件不可用时回退通用时钟 |
 | 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 
 标准版保留原有的局部增强，例如抽屉的关闭按钮和裁剪工具栏。并非所有控件同时提供玻璃与系统模式。正在使用标准版专属属性或类型的页面，迁入 Lite 时先删除这些引用。Lite 发布时只取生成的 Lite 目录，开发仓库包含标准版源码。
@@ -456,7 +456,7 @@ function clearSelection(action: { clear: () => void }) {
 | `mio-calendar` | `mode` 为 `single`、`multiple`、`range`，`precision` 为 `year`、`month`、`day` | 默认绑定公历字符串 `YYYY`、`YYYY-MM` 或 `YYYY-MM-DD`。通过 `visible-month` 或实例的 `locate(value)` 定位，浏览不会改选值。 |
 | `mio-time-picker` | `hour`、`minute`、`second` | 默认使用 24 小时制 `HH`、`HH:mm` 或 `HH:mm:ss`。标准版默认开启 `use-native`，不支持时由滚轮回退。Lite 只保留普通滚轮，调用方可省略这一属性。 |
 | `mio-datetime-picker` | 单选和范围共用同一组件，支持从年到秒的六档精度 | 默认按精度截取 `YYYY-MM-DD HH:mm:ss`。点时间打开滚轮，切换起止时间时保留草稿。再点高亮时间或组件内的留白，一次提交两端的修改。纯日期精度隐藏时间。 |
-| `mio-swiper` | `v-model` 为逻辑页号，`min`、`max` 为闭区间，`height` 单位 px | 默认插槽提供 `index` 和 `active`，最多渲染三页。横滑或外部更新页码都可翻页，真实边界不循环。 |
+| `mio-swiper` | `v-model` 为逻辑页号，`min`、`max` 为闭区间，`height` 单位 px | 默认插槽提供逻辑页号 `index`、是否为当前页 `active` 和从 0 开始的可复用页位 `position`。最多同时保留三页，翻页后同一 `position` 可对应新的 `index`。横滑或外部更新页码都可翻页，真实边界不循环。 |
 
 - `mio-datetime-picker` 底部整行显示起止日期和时间。空间不足时，结束日期和时间一起换行。
 - `mio-calendar` 和 `mio-datetime-picker` 都用 `show-action` 开启右上角入口，默认隐藏且不占位。编辑时间时入口暂时隐藏。可用 `#action="{ active, size, color, clear }"` 替换图标，组件负责点击区域。未提供 `#action-panel` 时，点击触发 `@action`，回调参数中的 `clear()` 可清空选中项。
@@ -466,7 +466,7 @@ function clearSelection(action: { clear: () => void }) {
 - 公历默认从 1900 到 2099 年，可以用对应精度的 `min`、`max` 覆盖。`week-starts-on` 的 0 代表周日，1 代表周一。日期计算使用内置 Date，按本地时间取今天。
 - 两个日期组件都支持 `disabled-dates`。默认按年、月、日分别传 `YYYY`、`YYYY-MM`、`YYYY-MM-DD` 字符串数组，带时间时仍用日期部分禁用整天。范围可跨过禁用日，但起止端点必须可选。快捷预设和手动点选遵循相同规则。
 - 备忘日历使用 `marks` 标记文字或圆点。要自定义单格内容，按当前精度使用 `#day="{ cell }"`、`#month="{ cell }"` 或 `#year="{ cell }"`。插槽替换格内默认数字和标记，可读取 `cell.label`、`cell.color`、`cell.mark` 等字段。网格、选区背景、禁用和点击仍由日历负责。`#footer` 可附加底部内容。
-- 组合组件可用 `v-model:panel-open`、`#panel` 和 `#panel-actions` 控制基础日历的中间区域和标题栏操作。受控面板打开时，右上角入口优先请求关闭当前面板。关闭后可继续使用 `#action-panel`。
+- 组合组件可用 `v-model:panel-open`、`#panel` 和 `#panel-actions` 控制基础日历的中间区域和标题栏操作。受控面板打开时，右上角入口优先请求关闭当前面板。关闭后可继续使用 `#action-panel`。自定义面板淡出结束后发出 `panelClosed`，可在此时释放内容。退场中重开会取消这次通知，单独收起年月层也不会触发它。
 - `mio-calendar` 和 `mio-datetime-picker` 支持 `color`。指定的语义色、预设色或十六进制颜色优先，例如 `color="success"`、`color="purple"`、`color="#fff2a0"`。省略、清除、传入无效值或渐变时跟随主题主色。主色用于选区、图标和底部时间块。独立和内嵌的时间滚轮数字统一使用浅色模式黑字、深色模式白字。
 - `shape="circle"` 使用圆形日期和胶囊形年月，`shape="rounded"` 全部使用圆角矩形。日历与时间的 `size` 为 `small`、`default`、`large`。设置 `:swipeable="false"` 后仍可点击日历标题栏箭头翻页。
 

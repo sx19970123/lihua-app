@@ -54,7 +54,7 @@ onBeforeUnmount(() => fx.dispose())
 
 ## 显隐组件试用
 
-[`mio-motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) 已加入 Mio UI 两版清单，供 [Modal](../components/mio-modal/mio-modal.uvue) 和 `Modal.show()` 共用。可在「组件 → 基础 → 显隐过渡」与原版对照。单独构建的 Motion 包只提供引擎及对应平台实现。
+[`mio-motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) 已加入 Mio UI 两版清单，供 [Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()` 和 [Calendar](../components/mio-calendar/mio-calendar.uvue) 共用。可在「组件 → 基础 → 显隐过渡」与原版对照。单独构建的 Motion 包只提供引擎及对应平台实现。
 
 ```vue
 <mio-motion-transition :show="visible" name="modal"
@@ -200,7 +200,7 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 
 ## 待定取舍
 
-1. **旧组件退役。** `mio-transition` 暂时保留，等日历、裁剪器和验证码完成迁移及回归后再移除。
+1. **旧组件退役。** `mio-transition` 暂时保留，等裁剪器和验证码完成迁移及回归后再移除。
 2. **覆盖与控制。** 同一节点的变换由一个任务独占，冲突取消旧任务整组。终态重播需要再次调用 `play()`。时间和位置沿用毫秒与逻辑 px。
 3. **效果扩展。** 首版用数值适配器支撑滚字和绘制。淡入、弹窗和底部滑入先作为 UI 组件内部预设，供对照页复用。布局协调与 Tree 通知留给 Mio UI 内部，独立 API 仅处理明确给出的目标。
 4. **遮罩同步。** 默认保留 iOS 图层播放面板，遮罩沿用自身进度。将遮罩数值轨道加入同一时间线需要整组走通用时钟。真机比较后再决定是否需要为遮罩增加原生联动能力。

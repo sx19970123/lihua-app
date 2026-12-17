@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { compile, createRenderer, nextTick, ref, watch } from 'vue'
-import { parse } from 'vue/compiler-sfc'
-import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
+import { nextTick, ref, watch } from 'vue'
+import { mountMotionView, view } from './motion-view.mjs'
+import { mioSource, mount } from './runtime.mjs'
 
 const { Modal } = await import(mioSource('components/mio-modal/modal.ts'))
 const { transitionDurations } = await import(mioSource('components/mio-motion-transition/presets.ts'))
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
 const duration = transitionDurations.modal
 
 test('原版过渡对照，入场起播时已通知 enter，提前关闭不再补发 enter', async t => {
@@ -105,69 +104,20 @@ for (const [name, source] of [['正式版'], ['原版对照', 'laboratory/motion
     })
 }
 
-// 同一棵 Vue 树实际执行宿主、弹窗和过渡模板，避免手动调用 finish 掩盖漏接的事件。
-async function view(path, mocks, components = {}) {
-    const file = mioSource('components/' + path + '.uvue')
-    const source = await loadComponent(file, mocks)
-    const { descriptor } = parse(preprocess(file))
-    const render = compile(descriptor.template.content, { isCustomElement: tag => !(tag in components) })
-    return { ...source, components, render, setup: (props, ctx) => ({ ...source.setup(props, ctx) }) }
-}
-
+// 同一棵 Vue 树执行宿主、弹窗和过渡模板，避免手动调用 finish 掩盖漏接的事件。
 async function mountStaticModal(t) {
-    let now = 0
-    const frames = new Set()
-    const clock = {
-        now: () => now,
-        subscribe(tick) { frames.add(tick); return () => frames.delete(tick) }
-    }
-    async function advance(ms) {
-        now += ms
-        for (const tick of [...frames]) tick(now)
-        await flush()
-    }
-    const transition = await view('mio-motion-transition/mio-motion-transition', {
-        createMotion: options => createMotionEngine(options, undefined, clock)
+    return mountMotionView(t, async transition => {
+        const modal = await view('mio-modal/mio-modal', {
+            uni: { getWindowInfo: () => ({ screenHeight: 844 }) },
+            WIDE_MIN: 600, useFormFactor: () => ({ width: ref(390), height: ref(844), events: ref(0) }),
+            useBackManager() {}, useMioTheme: () => ({ isDark: false })
+        }, { 'mio-motion-transition': transition })
+        return view('mio-modal/modal-host', hostPage(t), { 'mio-modal': modal })
     })
-    const modal = await view('mio-modal/mio-modal', {
-        uni: { getWindowInfo: () => ({ screenHeight: 844 }) },
-        WIDE_MIN: 600, useFormFactor: () => ({ width: ref(390), height: ref(844), events: ref(0) }),
-        useBackManager() {}, useMioTheme: () => ({ isDark: false })
-    }, { 'mio-motion-transition': transition })
-    const host = await view('mio-modal/modal-host', hostPage(t), { 'mio-modal': modal })
-    const nodes = {}
-    const renderer = createRenderer({
-        createElement(tag) {
-            const node = { style: { setProperty() {} } }
-            nodes[tag] = node
-            return node
-        },
-        createComment: () => ({}), createText: () => ({}),
-        insert(node, parent, anchor) {
-            node.parent = parent
-            const children = parent.children ??= []
-            children.splice(anchor == null ? children.length : children.indexOf(anchor), 0, node)
-        },
-        remove(node) {
-            const { children } = node.parent
-            children.splice(children.indexOf(node), 1)
-        },
-        parentNode: node => node.parent,
-        nextSibling(node) {
-            const { children } = node.parent
-            return children[children.indexOf(node) + 1] ?? null
-        },
-        setText() {}, setElementText() {},
-        patchProp(node, key, _, value) { if (key !== 'style') node[key] = value }
-    })
-    const app = renderer.createApp(host)
-    app.mount({})
-    t.after(() => app.unmount())
-    return { nodes, frames, advance }
 }
 
 test('正式静态 Modal 默认独立驱动遮罩，确认和点击遮罩都等 Motion 退场完成才结算', async t => {
-    const { nodes, frames, advance } = await mountStaticModal(t)
+    const { find, frames, advance } = await mountStaticModal(t)
     const pending = Promise.withResolvers()
     const results = []
     Modal.show({ showCancel: false, confirmText: '保存', onConfirm: () => pending.promise })
@@ -176,28 +126,28 @@ test('正式静态 Modal 默认独立驱动遮罩，确认和点击遮罩都等 
         .then(result => results.push(result.action))
     await flush()
     assert.equal(frames.size, 1)
-    assert.equal(nodes['mio-mask'].parent.flatten, false)
-    assert.ok(Object.hasOwn(nodes['mio-mask'], 'contained'))
-    assert.equal(nodes['mio-mask'].visible, true)
-    assert.equal(nodes['mio-mask'].duration, duration.enter)
-    nodes['mio-button'].onClick()
+    assert.equal(find('mio-mask').parent.flatten, false)
+    assert.ok(Object.hasOwn(find('mio-mask'), 'contained'))
+    assert.equal(find('mio-mask').visible, true)
+    assert.equal(find('mio-mask').duration, duration.enter)
+    find('mio-button').onClick()
     await nextTick()
-    assert.equal(nodes['mio-button'].loading, true)
+    assert.equal(find('mio-button').loading, true)
     await advance(duration.enter)
     pending.resolve(true)
     await flush()
-    assert.equal(nodes['mio-mask'].visible, false)
-    assert.equal(nodes['mio-mask'].duration, duration.leave)
+    assert.equal(find('mio-mask').visible, false)
+    assert.equal(find('mio-mask').duration, duration.leave)
     await advance(duration.leave - 1)
-    assert.equal(nodes['mio-button'].text, '保存')
-    assert.equal(nodes['mio-button'].loading, true)
+    assert.equal(find('mio-button').text, '保存')
+    assert.equal(find('mio-button').loading, true)
     assert.deepEqual(results, [])
 
     await advance(1)
     assert.deepEqual(results, ['confirm'])
-    assert.equal(nodes['mio-button'].text, '完成')
-    assert.equal(nodes['mio-mask'].visible, true)
-    nodes['mio-mask'].onClick()
+    assert.equal(find('mio-button').text, '完成')
+    assert.equal(find('mio-mask').visible, true)
+    find('mio-mask').onClick()
     await nextTick()
     await advance(duration.leave - 1)
     assert.deepEqual(results, ['confirm'])
