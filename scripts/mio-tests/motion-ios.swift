@@ -4,10 +4,18 @@ import UIKit
 @main
 final class MotionTests: UIResponder, UIApplicationDelegate {}
 
+/// 玻璃子视图依赖宿主的 alpha 更新，单独检查模型层的 opacity 无法发现遗漏。
+private final class PanelView: UIView {
+    var alphaWrites = [CGFloat]()
+    override var alpha: CGFloat {
+        didSet { alphaWrites.append(alpha) }
+    }
+}
+
 @objc(MotionScene)
 final class MotionScene: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    private let a = UIView(frame: CGRect(x: 100, y: 160, width: 60, height: 60))
+    private let a = PanelView(frame: CGRect(x: 100, y: 160, width: 60, height: 60))
     private let b = UIView(frame: CGRect(x: 100, y: 260, width: 60, height: 60))
     private let host = UIView(frame: CGRect(x: 30, y: 380, width: 300, height: 60))
     private var errors = 0
@@ -113,16 +121,18 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
 
     private func checkHandoff() {
         let display = CADisplayLink(target: self, selector: #selector(samplePanel))
+        a.alphaWrites.removeAll()
         MioMotion.play(id: "modal", views: [a], data: data("modal")) { error in
             self.check(error.isEmpty && self.a.layer.transform.m11 == 1 && self.a.layer.opacity == 1,
                        "入场回调前模型层已恢复终点")
+            self.check(self.a.alphaWrites == [1, 0, 1], "入场和交接通过 UIView 更新玻璃宿主透明度")
             self.completions += 1
         }
         after(0.065) {
             // 模拟宿主在播放开始后才把起始样式写回。检查上屏的每帧，不能只看最后的值。
             MioMotion.withoutActions {
                 self.a.layer.transform = CATransform3DMakeScale(1.18, 1.18, 1)
-                self.a.layer.opacity = 0
+                self.a.alpha = 0
             }
             display.add(to: .main, forMode: .common)
         }

@@ -27,7 +27,15 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
         var transform: CATransform3D?
 
         func apply(to layer: CALayer, from current: CALayer? = nil) {
-            if let opacity = opacity { layer.opacity = current?.opacity ?? opacity }
+            if let opacity = opacity {
+                let value = current?.opacity ?? opacity
+                // 直接写模型层会绕过 UIKit 对子视图可见性的更新，玻璃可能一直透明。
+                if let view = layer.delegate as? UIView, view.layer === layer {
+                    view.alpha = CGFloat(value)
+                } else {
+                    layer.opacity = value
+                }
+            }
             if let transform = transform { layer.transform = current?.transform ?? transform }
         }
     }

@@ -1,0 +1,182 @@
+<template>
+	<view v-if="rendered" ref="element" :flatten="false" class="mio-motion-transition"
+		:class="[fullscreen ? 'mio-motion-transition-fullscreen' : '', hiddenStart ? 'mio-motion-transition-start' : '']"
+		:style="fallbackStyle">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { inject, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
+	import { createMotion, type Playback } from '@/shared/mio/motion/index'
+	import { readElementRect } from '@/utils/mio/components/measure'
+	import { appendTransition } from './presets'
+	import { MOTION_TRANSITION_SCOPE, type MioMotionTransitionProps, type MotionTransitionScope } from './types'
+
+	// 各端共用显隐流程，Motion 为整条时间线选择执行路径。
+	const props = withDefaults(defineProps<MioMotionTransitionProps>(), {
+		show: false, name: 'modal', enter: true, leave: true, fullscreen: false
+	})
+	const emit = defineEmits<{
+		/** 入场起播即可交互，跳过动画时立即通知。 */
+		(e: 'enter'): void
+		/** 当前退场完成并移除内容时通知一次。 */
+		(e: 'after-leave'): void
+	}>()
+	const scope = inject<MotionTransitionScope | null>(MOTION_TRANSITION_SCOPE, null)
+	if (scope) provide(MOTION_TRANSITION_SCOPE, null)
+	const fx = createMotion({ driver: scope?.driver?.() })
+	const element = shallowRef<UniElement | null>(null)
+	const rendered = ref(false)
+	const hiddenStart = ref(false)
+	// iOS Vapor 首次渲染会枚举动态样式，空样式也必须是有效值。
+	const fallbackStyle = ref('')
+	let name = props.name
+	let revision = 0
+	let entered = false
+
+	/** 卸载前先作废在途量测和回调，取消播放不能再次触发关闭。 */
+	function dispose() {
+		revision++
+		fx.dispose()
+	}
+
+	/** 只在插槽仍属于这一轮退场时移除。 */
+	function finishLeave() {
+		dispose()
+		rendered.value = false
+		emit('after-leave')
+	}
+
+	/** 保持入场通知与动画结束解耦，避免遮罩晚一整段。 */
+	function enter() {
+		if (entered) return
+		entered = true
+		emit('enter')
+	}
+
+	/** 节点不可写时释放 Motion，把这一轮收在可交互或已卸载状态。 */
+	function settle(show: boolean, reason: string) {
+		scope?.report?.(show, 'instant', reason)
+		if (!show) return finishLeave()
+		dispose()
+		fallbackStyle.value = 'opacity:1;transform:translateY(0px)'
+		enter()
+	}
+
+	/** 跳过入场时也要接管尚未结束的退场，不能停在半透明状态。 */
+	function showImmediately(fresh: boolean) {
+		if (!fresh) {
+			dispose()
+			const node = element.value
+			if (!node) return settle(true, '过渡节点不可用')
+			try {
+				const result = fx.set(node, name === 'fade' ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 })
+				if (result.state !== 'finished') return settle(true, result.reason ?? '无法恢复显示')
+			} catch (error) {
+				return settle(true, String(error))
+			}
+		}
+		scope?.report?.(true, 'instant', null)
+		enter()
+	}
+
+	/** 一次提交全部属性，异步回退和原生完成通知都只接受当前轮次。 */
+	function play(id: number, show: boolean, fresh: boolean, node: UniElement, height: number) {
+		let job: Playback | null = null
+		// 播放失败或节点断开后仍需收尾，正常的反向接管已经更新了轮次。
+		function failed(reason: string) {
+			if (id === revision) settle(show, reason)
+		}
+		try {
+			const line = fx.timeline({
+				onComplete() {
+					if (id === revision && !show) finishLeave()
+				},
+				onFallback(reason) {
+					if (id === revision && job) scope?.report?.(show, 'script', reason)
+				},
+				onError: failed,
+				onCancel() { failed('播放已中断') }
+			})
+			const duration = appendTransition(line, node, name, show, fresh, height)
+			scope?.append?.(line, show, duration)
+			job = line.play()
+		} catch (error) {
+			failed(String(error))
+			return
+		}
+		if (id !== revision) return
+		scope?.report?.(show, job.path, job.reason)
+		if (show) enter()
+	}
+
+	/** 滑入距离取容器实际高度。重开从当前位移折返，无需重复量测。 */
+	async function start(id: number, show: boolean, fresh: boolean) {
+		if (id !== revision) return
+		const node = element.value
+		if (!node) return settle(show, '过渡节点不可用')
+		let height = 0
+		if (name === 'slide-bottom' && (fresh || !show)) {
+			const box = await readElementRect(node)
+			if (id !== revision) return
+			height = box?.height ?? 0
+			if (element.value !== node || !Number.isFinite(height) || height <= 0) {
+				return settle(show, '无法取得滑入高度')
+			}
+		}
+		play(id, show, fresh, node, height)
+	}
+
+	watch(() => props.show, show => {
+		const id = ++revision
+		if (!show) {
+			if (!rendered.value) return
+			const leaving = entered && props.leave && !fallbackStyle.value
+			entered = false
+			if (!leaving) {
+				scope?.report?.(false, 'instant', null)
+				return finishLeave()
+			}
+			start(id, false, false)
+			return
+		}
+		const fresh = !rendered.value
+		if (fresh) {
+			name = props.name
+			hiddenStart.value = props.enter
+			fallbackStyle.value = ''
+			rendered.value = true
+		}
+		if (!props.enter) {
+			showImmediately(fresh)
+		} else if (fresh) {
+			nextTick(() => start(id, true, true))
+		} else {
+			start(id, true, false)
+		}
+	}, { immediate: true })
+
+	onBeforeUnmount(dispose)
+</script>
+
+<style lang="scss" scoped>
+	.mio-motion-transition {
+		min-height: 0;
+		flex-shrink: 1;
+		overflow: visible;
+	}
+
+	.mio-motion-transition-start {
+		opacity: 0;
+	}
+
+	.mio-motion-transition-fullscreen {
+		position: fixed;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 900;
+	}
+</style>

@@ -1,0 +1,266 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="显隐过渡" badge="Mio Motion" desc="对照同一张弹窗，观察遮罩是否同步，以及退场中重开能否保留输入。" />
+		<view class="demo-controls">
+			<mio-segmented :options="routes" :model-value="route" @update:modelValue="selectRoute" />
+		</view>
+		<view class="demo-section">
+			<mio-card title="对话框" :extra="path">
+				<view class="demo-btn-row">
+					<view class="demo-btn-cell"><mio-button block text="打开弹窗" @click="run('open')" /></view>
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<mio-button block variant="filled" text="退场中重开" @click="run('reopen')" />
+					</view>
+				</view>
+				<view class="demo-btn-row demo-mt-sm">
+					<view class="demo-btn-cell"><mio-button block type="default" text="入场中关闭" @click="run('early')" /></view>
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<mio-button block type="default" text="连续开合" @click="run('repeat')" />
+					</view>
+				</view>
+				<view class="demo-btn-row demo-mt-sm">
+					<view class="demo-btn-cell"><mio-button block type="default" text="静态队列" @click="queue" /></view>
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<mio-button block type="default" text="叠加抽屉" @click="sheet = true" />
+					</view>
+				</view>
+				<view v-if="glassAvailable" class="demo-controls">
+					<mio-checkbox v-model:checked="glassEnabled" label="液态玻璃" />
+				</view>
+				<view v-if="!original" class="demo-controls">
+					<mio-checkbox v-model:checked="groupMask" label="遮罩加入同一时间线" />
+					<text v-if="groupMask" class="demo-hint">整组由通用时钟推进，页面和原生条带共用遮罩进度。</text>
+				</view>
+				<text v-if="reason" class="demo-hint">{{ reason }}</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="插槽过渡" :extra="previewPath">
+				<mio-segmented :options="presets" v-model="preset" size="small" />
+				<view class="demo-stage demo-controls transition-preview">
+					<mio-transition v-if="original" :key="preset" :show="preview" :name="name" :enter="enter" :leave="leave"
+						@enter="record('enter · 开始显示')" @after-leave="record('after-leave · 已移除')">
+						<mio-tag text="已保存" round color="success" />
+					</mio-transition>
+					<mio-motion-transition v-else :key="route + preset" :show="preview" :name="name" :enter="enter" :leave="leave"
+						@enter="record('enter · 开始显示')" @after-leave="record('after-leave · 已移除')">
+						<mio-tag text="已保存" round color="success" />
+					</mio-motion-transition>
+				</view>
+				<view class="demo-btn-row demo-controls">
+					<view class="demo-btn-cell"><mio-checkbox v-model:checked="enter" label="入场动画" /></view>
+					<view class="demo-btn-cell"><mio-checkbox v-model:checked="leave" label="退场动画" /></view>
+				</view>
+				<view class="demo-controls">
+					<mio-button block variant="filled" :text="preview ? '隐藏' : '显示'" @click="togglePreview" />
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="操作与事件" extra="最近 8 条">
+				<text v-if="!entries.length" class="demo-label">打开弹窗或切换显隐，查看本轮事件。</text>
+				<view v-for="entry in entries" :key="entry.id" class="transition-event">
+					<text class="demo-label transition-time">{{ entry.ms }} ms</text>
+					<text class="demo-body-text">{{ entry.text }}</text>
+				</view>
+			</mio-card>
+		</view>
+
+		<mio-sheet v-model:visible="sheet" title="抽屉上叠加弹窗" :height="0.4" :body-scrollable="false">
+			<view class="page-padding demo-controls">
+				<mio-button block text="打开上层弹窗" @click="run('open')" />
+			</view>
+		</mio-sheet>
+		<mio-modal v-if="original" v-model:visible="visible" :glass="glass" title="临时备注"
+			back-behavior="close" :close-on-overlay="true" @confirm="close" @cancel="stop" @closed="record('closed · 已关闭')">
+			<TransitionContent @reopen="reopen" @lifecycle="record" />
+		</mio-modal>
+		<MotionModal v-else v-model:visible="visible" :glass="glass" title="临时备注"
+			back-behavior="close" :close-on-overlay="true" @confirm="close" @cancel="stop" @closed="record('closed · 已关闭')">
+			<TransitionContent @reopen="reopen" @lifecycle="record" />
+		</MotionModal>
+		<ModalHost v-if="original" />
+		<MotionModalHost v-else />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
+	import { onHide } from '@dcloudio/uni-app'
+	import { supportsGlass } from '@/utils/mio/components/glass'
+	import { Modal } from '@/components/mio-modal/modal'
+	import ModalHost from '@/components/mio-modal/modal-host.uvue'
+	import MotionModal from '@/laboratory/motion/motion-modal.uvue'
+	import MotionModalHost from '@/laboratory/motion/motion-modal-host.uvue'
+	import { MOTION_MODAL_SETTINGS, type MotionModalSettings } from '@/laboratory/motion/settings'
+	import { MOTION_TRANSITION_SCOPE, type MotionTransitionName, type MotionTransitionScope } from '@/components/mio-motion-transition/types'
+	import TransitionContent from './motion/transition-content.uvue'
+
+	const routes = [
+		{ label: '原版', value: 'original' }, { label: 'Motion', value: 'auto' }, { label: '强制兼容', value: 'script' }
+	]
+	const presets = [
+		{ label: '淡入淡出', value: 'fade' }, { label: '弹窗', value: 'modal' }, { label: '底部滑入', value: 'slide-bottom' }
+	]
+	const route = ref('auto')
+	const original = computed(() => route.value === 'original')
+	const preset = ref('fade')
+	const name = computed(() => preset.value as MotionTransitionName)
+	const preview = ref(true)
+	const enter = ref(true)
+	const leave = ref(true)
+	const glassAvailable = supportsGlass()
+	const glassEnabled = ref(false)
+	const glass = computed(() => ({ enabled: glassEnabled.value }))
+	const groupMask = ref(false)
+	const visible = ref(false)
+	const sheet = ref(false)
+	const path = ref('待触发')
+	const previewPath = ref('待触发')
+	const reason = ref('')
+	const entries = ref<{ id: number, ms: number, text: string }[]>([])
+	let serial = 0
+	let start = Date.now()
+	let timer: ReturnType<typeof setTimeout> | null = null
+	let revision = 0
+
+	// 日志只记录离散事件，时间从本轮操作开始计算。
+	function record(text: string) {
+		entries.value = [{ id: ++serial, ms: Date.now() - start, text }, ...entries.value.slice(0, 7)]
+	}
+
+	// 弹窗和插槽可以同时播放。各自上报执行路径，晚到的回退也能正确归属。
+	function driver(): 'script' | 'auto' {
+		return route.value === 'script' ? 'script' : 'auto'
+	}
+	function labelOf(mode: string) {
+		return mode === 'ios' ? 'iOS 图层' : mode === 'script' ? '通用时钟' : '即时'
+	}
+	provide<MotionModalSettings>(MOTION_MODAL_SETTINGS, {
+		driver, groupMask: () => groupMask.value,
+		report(show, mode, detail) {
+			path.value = labelOf(mode)
+			reason.value = detail?.includes('undefined class') ? '基座未加载 Motion 插件' : detail ?? ''
+			record((show ? '面板入场 · ' : '面板退场 · ') + path.value)
+		}
+	})
+	provide<MotionTransitionScope>(MOTION_TRANSITION_SCOPE, {
+		driver,
+		report(show, mode, detail) {
+			previewPath.value = labelOf(mode)
+			record((show ? '插槽入场 · ' : '插槽退场 · ') + previewPath.value)
+			if (detail) record(detail)
+		}
+	})
+
+	// 手动操作优先，取消剩余的自动开关。
+	function stop() {
+		revision++
+		if (timer != null) clearTimeout(timer)
+		timer = null
+	}
+
+	// 切换实现时销毁旧实例，保留所选预设。
+	function selectRoute(value: string) {
+		if (route.value === value) return
+		stop()
+		visible.value = preview.value = false
+		route.value = value
+		path.value = previewPath.value = original.value ? '原版' : '待触发'
+		reason.value = ''
+		entries.value = []
+	}
+
+	// 只模拟输入间隔，动画的起止和卸载由组件处理。
+	function alternate(delays: number[]) {
+		const ms = delays.shift()
+		if (ms == null) return
+		const id = revision
+		timer = setTimeout(() => {
+			if (id !== revision) return
+			timer = null
+			visible.value = !visible.value
+			record(visible.value ? '请求重开' : '请求关闭')
+			alternate(delays)
+		}, ms)
+	}
+
+	// 三种路径重放同一组开关请求。
+	function run(action: string) {
+		stop()
+		start = Date.now()
+		entries.value = []
+		visible.value = true
+		record('请求打开')
+		if (action === 'early') alternate([120])
+		if (action === 'reopen') alternate([500, 140])
+		if (action === 'repeat') alternate([180, 120, 180, 120, 400])
+	}
+
+	// 用同一插槽检查用户输入在折返后仍可编辑。
+	function reopen() {
+		close()
+		alternate([140])
+	}
+
+	// 点击确认时停止脚本并关闭受控弹窗。
+	function close() {
+		stop()
+		visible.value = false
+		record('请求关闭')
+	}
+
+	// 同页只挂一个宿主，第二条等待异步确认和第一条退场。
+	async function queue() {
+		stop()
+		const id = revision
+		start = Date.now()
+		entries.value = []
+		record('两条请求入队')
+		const first = Modal.show({
+			title: '第一条请求', content: '点确定后等待 700ms，退场期间保持加载状态。', glass: glass.value,
+			onConfirm: () => new Promise<void>(resolve => setTimeout(resolve, 700))
+		})
+		const second = Modal.show({ title: '第二条请求', content: '上一条已关闭。', showCancel: false, glass: glass.value })
+		const a = await first
+		if (revision === id) record('第一条 · ' + a.action)
+		const b = await second
+		if (revision === id) record('第二条 · ' + b.action)
+	}
+
+	// 保留同一预设的组件实例以便连续折返。
+	function togglePreview() {
+		start = Date.now()
+		entries.value = []
+		preview.value = !preview.value
+		record(preview.value ? '显示插槽' : '隐藏插槽')
+	}
+
+	watch(preset, () => {
+		preview.value = false
+		previewPath.value = original.value ? '原版' : '待触发'
+	})
+	onHide(stop)
+	onBeforeUnmount(stop)
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+
+	.transition-preview {
+		height: 80px;
+		overflow: visible;
+	}
+	.transition-event {
+		flex-direction: row;
+		align-items: center;
+		padding-top: var(--mio-gap-xs);
+		padding-bottom: var(--mio-gap-xs);
+	}
+	.transition-time {
+		width: 92px;
+	}
+</style>

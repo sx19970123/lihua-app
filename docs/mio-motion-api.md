@@ -52,6 +52,24 @@ onBeforeUnmount(() => fx.dispose())
 
 把变换交给独立的外层 `view`。避免模板、CSS 动画和 Motion 同时写它的 `transform` 或 `opacity`。iOS 的阴影可能挂在独立图层上，建议将 `box-shadow` 放在运动容器内部。隐去页面时根据交互需要暂停播放或销毁实例。示例页离开时直接卸载当前组，返回时重新初始化。
 
+## 显隐组件试用
+
+仓库内的 [`mio-motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) 是基于 Motion 的 Mio UI 实验组件。可在「组件 → 基础 → 显隐过渡」与原版对照。它还没有加入 Mio UI 发布清单，独立 Motion 包也不包含 Vue 组件。
+
+```vue
+<mio-motion-transition :show="visible" name="modal"
+    @enter="onEnter" @after-leave="finishClose">
+    <view><text>已保存</text></view>
+</mio-motion-transition>
+```
+
+- `show` 默认为 `false`，由外层控制。容器按需挂载默认插槽，退场中重开保留同一份内容，从当前画面折返。完成退场才移除内容。
+- `name` 在本次挂载时确定。默认 `modal` 入场 320ms、退场 280ms，退场缩放在前 120ms 完成。`fade` 为 200ms / 180ms，`slide-bottom` 为 360ms / 300ms，滑动距离取容器实际高度。需要切换预设时先结束这一轮或切换组件的 `key`。
+- `enter` 和 `leave` 默认均为 `true`，可分别设为 `false` 跳过动画。`fullscreen` 默认关闭，开启后容器固定铺满页面。定位、触摸拦截和业务关闭逻辑由外层处理。
+- **`enter` 事件在入场起播时发出**，跳过时立即发出。可用于开放交互和同步启动遮罩。`after-leave` 只在当前退场完成或直接移除时发出一次。卸载组件时取消播放，旧的量测、完成和失败通知失效。
+
+实际播放路径和遮罩同播开关仅供[对照页](../pages/component/motion-transition.uvue)使用。普通用法无需单独创建 Motion 实例。详见[弹窗验证记录](./mio-motion.md#弹窗与显隐过渡)。
+
 ## 描述动作
 
 | 调用 | 返回 | 语义 |
@@ -182,4 +200,5 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 
 1. **交付边界。** 先将 Motion 作为独立模块发布，保留单独使用能力。等 UI 开始迁移时再决定标准版是否默认带上 Motion。
 2. **覆盖与控制。** 同一节点的变换由一个任务独占，冲突取消旧任务整组。终态重播需要再次调用 `play()`。时间和位置沿用毫秒与逻辑 px。
-3. **效果扩展。** 首版用数值适配器支撑滚字和绘制。是否把常用效果注册成可按名称调用的预设，等第一个真实组件接入后定。布局协调与 Tree 通知留给 Mio UI 内部，独立 API 仅处理明确给出的目标。
+3. **效果扩展。** 首版用数值适配器支撑滚字和绘制。淡入、弹窗和底部滑入先作为 UI 组件内部预设，供对照页复用。布局协调与 Tree 通知留给 Mio UI 内部，独立 API 仅处理明确给出的目标。
+4. **遮罩同步。** 默认保留 iOS 图层播放面板，遮罩沿用自身进度。将遮罩数值轨道加入同一时间线需要整组走通用时钟。真机比较后再决定是否需要为遮罩增加原生联动能力。

@@ -1,4 +1,4 @@
-import { transitionEnterMs, transitionLeaveMs } from '@/components/mio-transition/presets'
+import { appendTransition } from '@/components/mio-motion-transition/presets'
 import { iconTrajectory, restingPose, type IconPose } from '@/shared/mio/icon-motion/trajectory'
 import { particlePaths } from '@/shared/mio/icon-motion/particles'
 import type { Keyframe, Motion, PlaybackOptions } from '@/shared/mio/motion/index'
@@ -6,19 +6,12 @@ import type { MotionSample } from './scenes'
 
 type Sample<T> = Extract<MotionSample, { id: T }>
 
-/** 与 Transition 的两条曲线分别对照。快速折返时使用 Motion 保存的在途值。 */
+/** 与显隐组件共用轨迹，保留调试页的变速和播放控制。 */
 export function transition(api: Motion, node: UniElement, sample: Sample<'transition'>,
-	speed: number, options: PlaybackOptions) {
-	const { show, preset } = sample
-	const duration = (show ? transitionEnterMs : transitionLeaveMs)[preset] / speed
-	if (preset === 'fade') {
-		return api.to(node, { opacity: show ? 1 : 0, duration, ease: show ? 'ease-out' : 'ease-in', ...options })
-	}
-	return api.timeline(options)
-		.to(node, { opacity: show ? 1 : 0, duration, ease: show ? [.33, 1, .67, 1] : [.33, .67, .67, 1] }, 0)
-		.to(node, { scale: show ? 1 : 1.01, duration: show ? duration : 120 / speed,
-			ease: show ? [.33, .9, .6, 1] : 'ease-out' }, 0)
-		.play()
+	speed: number, options: PlaybackOptions, fresh: boolean) {
+	const line = api.timeline(options)
+	appendTransition(line, node, sample.preset, sample.show, fresh, 0, speed)
+	return line.play()
 }
 
 /** 已知轨迹只在启动前取样，播放时不再由页面计算姿态或控制接力时间。 */

@@ -220,7 +220,7 @@
 				}
 				if (sample.id === 'transition') {
 					visible.value = sample.show
-					signal(sample.show ? 'enter · 入场' : 'after-leave · 已移除')
+					signal(sample.show ? '入场完成' : 'after-leave · 已移除')
 				} else signal(sample.id === 'value' ? 'finish · 计数完成' : '播放完成')
 			},
 			onCancel() {
@@ -231,11 +231,9 @@
 		}
 		switch (sample.id) {
 			case 'transition':
-				if (!visible.value) {
-					visible.value = true
-					api.set(tile.value!, { opacity: 0, scale: sample.preset === 'modal' ? 1.18 : 1 })
-				}
-				playback = transition(api, tile.value!, sample, speed, options)
+				visible.value = true
+				playback = transition(api, tile.value!, sample, speed, options, !wasVisible)
+				if (sample.show && playback.state === 'running') signal('enter · 入场')
 				break
 			case 'sequence':
 				if (!sample.trigger) return

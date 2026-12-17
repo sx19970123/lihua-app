@@ -1,0 +1,28 @@
+<template>
+	<view>
+		<text class="demo-body-text">输入备注再点「中途重开」。弹窗会在退场途中折返，保留这次输入。</text>
+		<view class="demo-row">
+			<mio-input v-model="note" placeholder="仅保存在当前插槽" clearable />
+		</view>
+		<view class="demo-row">
+			<mio-button text="中途重开" variant="filled" block @click="emit('reopen')" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 输入仅存于插槽。意外重建时可以直接观察到丢失。
+	const note = ref('')
+	const emit = defineEmits<{
+		/** 请求退场后折返。 */
+		(e: 'reopen'): void
+		/** 标记实际的插槽挂载和卸载。 */
+		(e: 'lifecycle', message: string): void
+	}>()
+	onMounted(() => emit('lifecycle', '插槽挂载'))
+	onBeforeUnmount(() => emit('lifecycle', '插槽卸载'))
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+</style>

@@ -72,6 +72,12 @@
 					}
 				},
 				{
+					"path": "motion-transition",
+					"style": {
+						"navigationBarTitleText": "mio-motion-transition"
+					}
+				},
+				{
 					"path": "card",
 					"style": {
 						"navigationBarTitleText": "mio-card"

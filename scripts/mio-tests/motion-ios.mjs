@@ -21,6 +21,7 @@ const run = (...args) => execFileSync('xcrun', args, { encoding: 'utf8', timeout
 async function fixtures() {
     const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
     const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
+    const { appendTransition } = await import(mioSource('components/mio-motion-transition/presets.ts'))
     const host = () => ({ style: { setProperty() {} } })
     const write = (name, data) => writeFileSync(join(app, name + '.json'), data)
     let name = 'group'
@@ -44,10 +45,9 @@ async function fixtures() {
     m.fromTo(a, { x: 0 }, { x: 90, duration: 240, repeat: -1 }).cancel()
     name = 'modal'
     const panel = host()
-    m.timeline()
-        .fromTo(panel, { opacity: 0 }, { opacity: 1, duration: 320, ease: [.33, 1, .67, 1] }, 0)
-        .fromTo(panel, { scale: 1.18 }, { scale: 1, duration: 320, ease: [.33, .9, .6, 1] }, 0)
-        .play().cancel()
+    const line = m.timeline()
+    appendTransition(line, panel, 'modal', true, true)
+    line.play().cancel()
     m.set(a, { y: 14 })
     m.bindDrag(host(), {
         axis: 'x', range: [0, 100], initial: 40, step: 10, overshoot: 12, inertia: true,
