@@ -1,8 +1,6 @@
 <template>
-	<!-- 整个弹窗共用一个固定层。遮罩另建 fixed 层时，iOS 上的抽屉面板会盖在它上面。 -->
-	<view v-if="rendered" :flatten="false" class="mio-modal-layer mio-overflow-visible" :style="layerStyle">
-		<mio-mask contained ref="mask" :visible="!grouped && entered"
-			:duration="entered ? transitionDurations.modal.enter : transitionDurations.modal.leave" easing="ease-out" @click="onOverlay" />
+	<view v-if="rendered" class="mio-modal-layer mio-overflow-visible" :style="layerStyle">
+		<mio-mask :visible="entered" :duration="entered ? MODAL_ENTER_MS : MODAL_LEAVE_MS" easing="ease-out" @click="onOverlay" />
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 面板和遮罩是兄弟节点，面板内的滑动需要在这里拦住。 -->
 		<view class="mio-modal-panel mio-overflow-visible"
@@ -12,7 +10,7 @@
 		<view class="mio-modal-panel mio-overflow-visible"
 			:style="panelStyle" @click.stop>
 		<!-- #endif -->
-			<mio-motion-transition :show="visible" name="modal" @enter="onEnter" @after-leave="finishClose">
+			<mio-transition :show="visible" name="modal" @enter="onEnter" @after-leave="finishClose">
 				<!-- @mio:omit :active :tint-color -->
 				<modal-surface :root-class="props.rootClass" :root-style="props.rootStyle" :active="glassEnabled" :tint-color="glassTint">
 					<!-- 退场只拦截交互，保留按钮原有颜色和加载状态。 -->
@@ -47,7 +45,7 @@
 						</view>
 					</view>
 				</modal-surface>
-			</mio-motion-transition>
+			</mio-transition>
 		</view>
 	</view>
 </template>
@@ -56,11 +54,7 @@
 	import type { StyleValue } from 'vue'
 	defineOptions({ externalClasses: ['root-class'] })
 
-	import { transitionDurations } from '@/components/mio-motion-transition/presets'
-	import { MOTION_TRANSITION_SCOPE, type MotionTransitionScope } from '@/components/mio-motion-transition/types'
-	import type { MioMaskExpose } from '@/components/mio-mask/types'
-	import { motion } from '@/shared/mio/motion/index'
-	import { MOTION_MODAL_SETTINGS, type MotionModalSettings } from './settings'
+	import { MODAL_ENTER_MS, MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
 	import ModalSurface from '@/components/mio-modal/parts/modal-surface.uvue'
 	import { useBackManager } from '@/utils/mio/components/back-manager'
 	import { nextOverlayLayer, OVERLAY_PRIORITY } from '@/utils/mio/components/overlay-layer'
@@ -99,22 +93,6 @@
 	const entered = ref(false)
 	const displayConfirmLoading = ref(false)
 	const layer = ref<number>(OVERLAY_PRIORITY)
-
-	// 同播实验只由 Motion 推进遮罩。普通对照沿用 Mask 自己的显隐和原生条带。
-	const mask = shallowRef<MioMaskExpose | null>(null)
-	const scope = inject<MotionModalSettings | null>(MOTION_MODAL_SETTINGS, null)
-	const grouped = computed(() => scope?.groupMask() ?? false)
-	const progress = motion.effect(0, value => mask.value?.setProgress(value, true))
-	provide<MotionTransitionScope>(MOTION_TRANSITION_SCOPE, {
-		driver: scope?.driver,
-		append(line, show, duration) {
-			if (grouped.value) line.to(progress, { value: show ? 1 : 0, duration, ease: 'outCubic' }, 0)
-		},
-		report(show, path, reason) {
-			if (grouped.value && path === 'instant') mask.value?.setProgress(show ? 1 : 0, show)
-			scope?.report?.(show, path, reason)
-		}
-	})
 
 	// @mio:standard
 	const glass = computed(() => resolveGlassOptions(props.glass))

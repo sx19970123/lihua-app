@@ -1,6 +1,6 @@
 <template>
 	<!-- @mio:omit :glass -->
-	<MotionModal v-if="current != null" :visible="visible" :confirm-loading="loading"
+	<LegacyModal v-if="current != null" :visible="visible" :confirm-loading="loading"
 		:root-class="current.options.rootClass" :root-style="current.options.rootStyle"
 		:title="current.options.title" :content="current.options.content"
 		:confirm-text="current.options.confirmText" :cancel-text="current.options.cancelText"
@@ -12,7 +12,7 @@
 </template>
 
 <script setup lang="ts">
-	import MotionModal from './motion-modal.uvue'
+	import LegacyModal from './legacy-modal.uvue'
 	import { registerModalHost } from '@/components/mio-modal/modal'
 	import type { ModalRequest } from '@/components/mio-modal/modal'
 	import type { ModalAction } from '@/components/mio-modal/types'

@@ -12,8 +12,10 @@ const names = readJson(join(root, 'scripts/mio-components.json'))
 const metadata = readJson(join(root, 'scripts/mio-package.json'))
 const motion = readJson(join(root, 'scripts/motion-package.json'))
 const motionPlugins = motion.uni_modules.dependencies
+assert(metadata.uni_modules.dependencies.includes(motion.id), 'Mio UI 缺少 Motion 依赖')
 // 交付清单未包含对应组件时不带入专属插件。
 const plugins = metadata.uni_modules.dependencies.filter(id => {
+    if (id === motion.id) return false
     if (id === 'mio-native-menu') return names.includes('mio-button-menu') || names.includes('mio-context-menu')
     if (id === 'mio-native-progress-circle') return names.includes('mio-progress-circle')
     return true
@@ -57,8 +59,9 @@ const sources = [
     ['utils/mio', 'mio-ui/utils'],
     ...plugins.map(id => ['uni_modules/' + id, id]),
 ]
+const motionSource = ['shared/mio/motion', motion.id]
 const motionSources = [
-    ['shared/mio/motion', 'mio-motion'],
+    motionSource,
     ...motionPlugins.map(id => ['uni_modules/' + id, id]),
 ]
 const motionStandardOnly = new Set(['mio-motion/ios.ts', 'mio-motion/bridge.ts', 'mio-motion/keyframes.ts'])
@@ -124,14 +127,14 @@ function selectEdition(text, file, lite) {
 
 function collect(lite, standalone) {
     const files = new Map()
-    const mappings = standalone ? motionSources : sources
+    // 先匹配具体的 Motion 入口，再匹配 UI 的 shared/mio，避免生成两份引擎。
+    const mappings = standalone ? motionSources : [motionSource, ...sources]
     const dependencies = standalone ? motionPlugins : plugins
     function visit(sourceDir, dir) {
         for (const entry of readdirSync(join(root, sourceDir), { withFileTypes: true })) {
             if (entry.name.startsWith('.')) continue
             const source = sourceDir + '/' + entry.name
-            // Motion 目前独立交付。组件迁移前保持 UI 包的依赖和体积不变。
-            if (source === 'shared/mio/motion') continue
+            if (source === motionSource[0]) continue
             const file = dir + '/' + entry.name
             const rel = file.slice('mio-ui/'.length)
             if (lite && (motionStandardOnly.has(file) || standardOnly.has(rel) || /^native-.*\.uvue$/.test(entry.name))) continue
@@ -149,12 +152,13 @@ function collect(lite, standalone) {
             }
         }
     }
-    for (const [source, dir] of mappings) {
+    for (const [source, dir] of standalone ? motionSources : sources) {
         if (!lite || !dependencies.includes(dir)) visit(source, dir)
     }
     const pkg = structuredClone(standalone ? motion : metadata)
     pkg.displayName += lite ? ' Lite' : ' Standard'
-    pkg.uni_modules.dependencies = lite ? [] : dependencies
+    pkg.uni_modules.dependencies = lite ? [] : [...dependencies]
+    if (!standalone) pkg.uni_modules.dependencies.unshift(motion.id)
     files.set(pkg.id + '/package.json', JSON.stringify(pkg, null, 2) + '\n')
     return files
 }
@@ -162,11 +166,10 @@ function collect(lite, standalone) {
 // 发布前检查两个隔离目录。即使插件恰好安装在宿主中，也不能掩盖包内漏带的文件。
 function verify(files, lite, standalone) {
     const errors = []
-    if (standalone) {
-        assert(files.has('mio-motion/index.ts'), '缺少 Motion 入口')
-        for (const file of motionStandardOnly) assert.equal(files.has(file), !lite, file + ' 分版错误')
-        assert.equal(files.has('mio-native-motion/utssdk/app-ios/index.uts'), !lite, 'Motion 插件分版错误')
-    }
+    assert(files.has('mio-motion/index.ts'), '缺少 Motion 入口')
+    assert(!files.has('mio-ui/shared/motion/index.ts'), 'UI 不应内嵌第二份 Motion')
+    for (const file of motionStandardOnly) assert.equal(files.has(file), !lite, file + ' 分版错误')
+    assert.equal(files.has('mio-native-motion/utssdk/app-ios/index.uts'), !lite, 'Motion 插件分版错误')
     for (const name of standalone ? [] : names) {
         const dir = 'mio-ui/components/' + name
         assert(files.has(dir + '/' + name + '.uvue'), name + ' 缺少同名入口')
@@ -207,11 +210,20 @@ function verify(files, lite, standalone) {
 }
 
 const editions = []
-for (const standalone of checkOnly ? [false, true] : [motionOnly]) {
-    for (const edition of ['lite', 'standard']) {
-        const files = collect(edition === 'lite', standalone)
-        verify(files, edition === 'lite', standalone)
-        editions.push({ edition, files, standalone })
+for (const edition of ['lite', 'standard']) {
+    const lite = edition === 'lite'
+    // 先单独校验 Motion，确保它没有反向引用 UI，再将同一份模块随 UI 交付。
+    const engine = collect(lite, true)
+    verify(engine, lite, true)
+    if (checkOnly || motionOnly) editions.push({ edition, files: engine, standalone: true })
+    if (checkOnly || !motionOnly) {
+        const files = collect(lite, false)
+        for (const [path, data] of engine) {
+            assert(!files.has(path), '重复打包 ' + path)
+            files.set(path, data)
+        }
+        verify(files, lite, false)
+        editions.push({ edition, files, standalone: false })
     }
 }
 for (const { edition, files, standalone } of editions) {

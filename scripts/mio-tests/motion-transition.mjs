@@ -2,21 +2,31 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { nextTick } from 'vue'
-import { mioSource, mount, preprocess } from './runtime.mjs'
+import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
 const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
 const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
-const { transitionDurations } = await import(mioSource('components/mio-motion-transition/presets.ts'))
+const { transitionStrategies, transitionDurations, playMotion } = await import(mioSource('components/mio-motion-transition/presets.ts'))
 const legacy = await import(mioSource('components/mio-transition/presets.ts'))
 
-// 控制显示时钟与原生通知的到达次序，执行真实的组件、轨迹和播放引擎。
-async function transition(t, props = {}, options = {}) {
+function frameClock() {
     let now = 0
-    const frames = new Set(), plans = [], reports = [], styles = {}
+    const frames = new Set()
     const clock = {
         now: () => now,
         subscribe(tick) { frames.add(tick); return () => frames.delete(tick) }
     }
+    function advance(ms) {
+        now += ms
+        for (const tick of [...frames]) if (frames.has(tick)) tick(now)
+    }
+    return { clock, frames, advance }
+}
+
+// 控制显示时钟与原生通知的到达次序，执行真实的组件、轨迹和播放引擎。
+async function transition(t, props = {}, options = {}) {
+    const { clock, frames, advance } = frameClock()
+    const plans = [], reports = [], styles = {}
     const backend = options.ios ? createBridge({
         prepareMotionNode: () => true,
         playMotion(id, data, end) { plans.push({ ...JSON.parse(data), end }); return true },
@@ -39,21 +49,89 @@ async function transition(t, props = {}, options = {}) {
         await nextTick()
         await nextTick()
     }
-    function advance(ms) {
-        now += ms
-        for (const tick of [...frames]) if (frames.has(tick)) tick(now)
-    }
     return { ...vm, show, advance, node, frames, plans, styles, reports }
 }
 
-test('显隐预设沿用三组原版时长，容器不自行调度动画', () => {
-    for (const [name, { enter, leave }] of Object.entries(transitionDurations)) {
-        assert.equal(enter, legacy.transitionEnterMs[name])
-        assert.equal(leave, legacy.transitionLeaveMs[name])
+test('同一张策略表覆盖原版全部预设，容器保留名称校验且不自行调度动画', async () => {
+    for (const name of Object.keys(legacy.transitionEnterMs)) {
+        assert.equal(transitionStrategies[name].duration, transitionDurations[name])
+        assert.equal(transitionDurations[name].enter, legacy.transitionEnterMs[name])
+        assert.equal(transitionDurations[name].leave, legacy.transitionLeaveMs[name])
     }
-    const source = preprocess(mioSource('components/mio-motion-transition/mio-motion-transition.uvue'))
+    for (const [name, duration] of Object.entries(legacy.motionPresets)) {
+        assert.equal(transitionStrategies[name].duration, duration)
+        assert.equal(transitionDurations[name], undefined)
+    }
+    const file = mioSource('components/mio-motion-transition/mio-motion-transition.uvue')
+    const component = await loadComponent(file, { createMotion: createMotionEngine })
+    assert.equal(component.props.name.type, String)
+    assert.equal(component.props.name.default, 'modal')
+    const source = preprocess(file)
     assert.doesNotMatch(source, /setTimeout|setInterval|requestAnimationFrame|\.animate\(|@keyframes|transition-property|mio-native-/)
     assert.match(source, /v-if="rendered".*:flatten="false"/)
+})
+
+test('逐毫秒对照裁剪动画的原版曲线，起播不重复写入零，结束后释放时钟', async () => {
+    const { clock, frames, advance } = frameClock()
+    const fx = createMotionEngine({}, undefined, clock)
+    for (const [name, duration] of Object.entries(legacy.motionPresets)) {
+        const original = await import(mioSource(`components/mio-transition/effects/${name}.ts`))
+        const values = []
+        playMotion(fx, name, value => values.push(value))
+        assert.deepEqual(values, [])
+        for (let ms = 1; ms <= duration; ms++) {
+            advance(1)
+            assert.equal(values[ms - 1], original.ease(ms / duration), name + ' ' + ms + 'ms')
+        }
+        assert.equal(values.length, duration)
+        assert.equal(values.at(-1), 1)
+        assert.equal(frames.size, 0)
+    }
+})
+
+test('同一预设可以并发播放，取消、重复取消和实例销毁均不补发终点', () => {
+    const { clock, frames, advance } = frameClock()
+    const fx = createMotionEngine({}, undefined, clock)
+    const first = [], second = []
+    const stop = playMotion(fx, 'move', value => first.push(value))
+    playMotion(fx, 'move', value => second.push(value))
+    advance(50)
+    stop()
+    stop()
+    advance(50)
+    fx.dispose()
+    advance(400)
+    assert.equal(first.length, 1)
+    assert.equal(first[0], second[0])
+    assert.equal(second.length, 2)
+    assert.ok(second[0] < second[1] && second[1] < 1)
+    assert.equal(frames.size, 0)
+})
+
+test('一次挂载沿用同一策略，卸载后才切换到新预设的量测和轨迹', async t => {
+    const measure = t.mock.fn(async () => ({ height: 72 }))
+    const vm = await transition(t, { name: 'fade' }, { measure })
+    await vm.show(true)
+    vm.advance(200)
+    vm.props.name = 'slide-bottom'
+    await vm.show(false)
+    vm.advance(90)
+    vm.props.enter = false
+    await vm.show(true)
+    assert.equal(vm.styles.opacity, '1')
+    assert.equal(vm.styles.transform, undefined)
+    assert.equal(measure.mock.callCount(), 0)
+    await vm.show(false)
+    vm.advance(180)
+    assert.equal(vm.state.rendered.value, false)
+    vm.props.enter = true
+    await vm.show(true)
+    await flush()
+    assert.equal(measure.mock.callCount(), 1)
+    assert.match(vm.styles.transform, /translate\(0px, 72px\)/)
+    vm.advance(360)
+    assert.match(vm.styles.transform, /translate\(0px, 0px\)/)
+    assert.deepEqual(vm.events, [['enter'], ['enter'], ['after-leave'], ['enter']])
 })
 
 test('初始可见的弹窗等模板引用就绪后播放，渲染前被关闭时不发 enter', async t => {
@@ -273,14 +351,14 @@ test('离场高度晚于重开返回时，旧量测不会改写位移或触发�
     assert.equal(vm.frames.size, 0)
 })
 
-// 运行实验弹窗的实际 setup，只替代页面、原生遮罩和设备环境。
+// 让对照页给正式弹窗提供编排，保留真实的显隐组件、遮罩轨道与播放引擎。
 async function panel(t, grouped) {
     let scope
     const writes = []
-    const modal = await mount(t, 'laboratory/motion/motion-modal.uvue', { visible: true }, {
-        MOTION_MODAL_SETTINGS: 'modal-settings',
-        motion: createMotionEngine(),
-        inject: () => ({ groupMask: () => grouped }),
+    const page = await demo(t)
+    page.state.groupMask.value = grouped
+    const modal = await mount(t, 'modal', { visible: true }, {
+        inject: key => page.scopes[key],
         provide: (_, value) => { scope = value },
         useBackManager() {}, useFormFactor: () => ({}), WIDE_MIN: 600,
         useMioTheme: () => ({ isDark: false })
@@ -304,7 +382,7 @@ async function panel(t, grouped) {
     return { ...vm, show, writes, modal, notify }
 }
 
-test('实验 Modal 面板起播即可确认，退场锁交互并保留加载，末帧才 closed', async t => {
+test('正式 Modal 面板起播即可确认，退场锁交互并保留加载，末帧才 closed', async t => {
     const { modal, plans, show, writes, notify } = await panel(t, false)
     const { state, props, events } = modal
     assert.equal(plans.length, 1)
@@ -364,7 +442,7 @@ async function demo(t) {
     const scopes = {}
     let hide
     const vm = await mount(t, 'pages/component/motion-transition.uvue', {}, {
-        MOTION_MODAL_SETTINGS: 'modal',
+        motion: createMotionEngine(),
         provide: (key, value) => { scopes[key] = value },
         onHide: fn => { hide = fn }, supportsGlass: () => true
     })
@@ -388,7 +466,8 @@ test('对照页手动关闭、切换实现、页面隐藏与卸载都能取消�
 test('弹窗与插槽各自上报播放路径，同时切换兼容模式时保留预设', async t => {
     const { state, scopes } = await demo(t)
     const preview = scopes['mio-motion-transition-scope']
-    scopes.modal.report(true, 'ios', null)
+    const modal = scopes['mio-modal-motion-scope'](() => {})
+    modal.report(true, 'ios', null)
     preview.report(true, 'script', '插槽回退')
     assert.equal(state.path.value, 'iOS 图层')
     assert.equal(state.previewPath.value, '通用时钟')
@@ -396,7 +475,7 @@ test('弹窗与插槽各自上报播放路径，同时切换兼容模式时保�
     state.preset.value = 'slide-bottom'
     await nextTick()
     state.selectRoute('script')
-    assert.equal(scopes.modal.driver(), 'script')
+    assert.equal(modal.driver(), 'script')
     assert.equal(preview.driver(), 'script')
     assert.equal(state.name.value, 'slide-bottom')
     assert.equal(state.entries.value.length, 0)

@@ -13,7 +13,7 @@ import { createMotion, motion } from '@/shared/mio/motion/index'
 import type { Playback, MotionProps } from '@/shared/mio/motion/index'
 ```
 
-独立工程运行前先在本仓库执行 `npm run motion:build`。将所选版本 `uni_modules/` 下的目录复制到目标工程同名目录，两个版本选一个。当前已在 uni-app x 5.38 Vapor 的空白 iOS 工程分别试装。
+使用 [Mio UI 发布包](./mio-ui.md#在新项目里使用)时，`npm run mio:build` 已随 UI 生成同版的 `mio-motion`。完整复制该版的 `uni_modules/` 即可。单独使用 Motion 时执行 `npm run motion:build`，从下表选择一个版本，将其中的模块复制到目标工程同名目录。
 
 | 版本 | 生成目录 | 内容 |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ onBeforeUnmount(() => fx.dispose())
 
 ## 显隐组件试用
 
-仓库内的 [`mio-motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) 是基于 Motion 的 Mio UI 实验组件。可在「组件 → 基础 → 显隐过渡」与原版对照。它还没有加入 Mio UI 发布清单，独立 Motion 包也不包含 Vue 组件。
+[`mio-motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) 已加入 Mio UI 两版清单，供 [Modal](../components/mio-modal/mio-modal.uvue) 和 `Modal.show()` 共用。可在「组件 → 基础 → 显隐过渡」与原版对照。单独构建的 Motion 包只提供引擎及对应平台实现。
 
 ```vue
 <mio-motion-transition :show="visible" name="modal"
@@ -69,6 +69,8 @@ onBeforeUnmount(() => fx.dispose())
 - **`enter` 事件在入场起播时发出**，跳过时立即发出。可用于开放交互和同步启动遮罩。`after-leave` 只在当前退场完成或直接移除时发出一次。卸载组件时取消播放，旧的量测、完成和失败通知失效。
 
 实际播放路径和遮罩同播开关仅供[对照页](../pages/component/motion-transition.uvue)使用。普通用法无需单独创建 Motion 实例。详见[弹窗验证记录](./mio-motion.md#弹窗与显隐过渡)。
+
+同一张[内部策略表](../components/mio-motion-transition/presets.ts)还提供 `rotate`、`mirror`、`move` 和 `reset`。这四个预设通过 `playMotion(fx, name, render)` 把缓动后的进度交给调用方，返回取消函数。组件的 `name` 属性仍只接受 `modal`、`fade` 和 `slide-bottom`。
 
 ## 描述动作
 
@@ -198,7 +200,7 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 
 ## 待定取舍
 
-1. **交付边界。** 先将 Motion 作为独立模块发布，保留单独使用能力。等 UI 开始迁移时再决定标准版是否默认带上 Motion。
+1. **旧组件退役。** `mio-transition` 暂时保留，等日历、裁剪器和验证码完成迁移及回归后再移除。
 2. **覆盖与控制。** 同一节点的变换由一个任务独占，冲突取消旧任务整组。终态重播需要再次调用 `play()`。时间和位置沿用毫秒与逻辑 px。
 3. **效果扩展。** 首版用数值适配器支撑滚字和绘制。淡入、弹窗和底部滑入先作为 UI 组件内部预设，供对照页复用。布局协调与 Tree 通知留给 Mio UI 内部，独立 API 仅处理明确给出的目标。
 4. **遮罩同步。** 默认保留 iOS 图层播放面板，遮罩沿用自身进度。将遮罩数值轨道加入同一时间线需要整组走通用时钟。真机比较后再决定是否需要为遮罩增加原生联动能力。

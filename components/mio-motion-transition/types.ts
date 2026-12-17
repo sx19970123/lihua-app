@@ -1,6 +1,7 @@
 import type { ExecutionPath, Timeline } from '@/shared/mio/motion/index'
+import type { MotionTransitionName } from './presets'
 
-export type MotionTransitionName = 'modal' | 'fade' | 'slide-bottom'
+export type { MotionTransitionName } from './presets'
 
 export interface MioMotionTransitionProps {
 	/** 控制插槽的挂载和显隐。 */

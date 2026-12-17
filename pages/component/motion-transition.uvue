@@ -76,16 +76,16 @@
 				<mio-button block text="打开上层弹窗" @click="run('open')" />
 			</view>
 		</mio-sheet>
-		<mio-modal v-if="original" v-model:visible="visible" :glass="glass" title="临时备注"
+		<LegacyModal v-if="original" v-model:visible="visible" :glass="glass" title="临时备注"
+			back-behavior="close" :close-on-overlay="true" @confirm="close" @cancel="stop" @closed="record('closed · 已关闭')">
+			<TransitionContent @reopen="reopen" @lifecycle="record" />
+		</LegacyModal>
+		<mio-modal v-else :key="route" v-model:visible="visible" :glass="glass" title="临时备注"
 			back-behavior="close" :close-on-overlay="true" @confirm="close" @cancel="stop" @closed="record('closed · 已关闭')">
 			<TransitionContent @reopen="reopen" @lifecycle="record" />
 		</mio-modal>
-		<MotionModal v-else v-model:visible="visible" :glass="glass" title="临时备注"
-			back-behavior="close" :close-on-overlay="true" @confirm="close" @cancel="stop" @closed="record('closed · 已关闭')">
-			<TransitionContent @reopen="reopen" @lifecycle="record" />
-		</MotionModal>
-		<ModalHost v-if="original" />
-		<MotionModalHost v-else />
+		<LegacyModalHost v-if="original" />
+		<ModalHost v-else />
 	</view>
 </template>
 
@@ -95,9 +95,10 @@
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { Modal } from '@/components/mio-modal/modal'
 	import ModalHost from '@/components/mio-modal/modal-host.uvue'
-	import MotionModal from '@/laboratory/motion/motion-modal.uvue'
-	import MotionModalHost from '@/laboratory/motion/motion-modal-host.uvue'
-	import { MOTION_MODAL_SETTINGS, type MotionModalSettings } from '@/laboratory/motion/settings'
+	import LegacyModal from '@/laboratory/motion/legacy-modal.uvue'
+	import LegacyModalHost from '@/laboratory/motion/legacy-modal-host.uvue'
+	import { MODAL_MOTION_SCOPE, type CreateModalMotionScope } from '@/components/mio-modal/motion'
+	import { motion } from '@/shared/mio/motion/index'
 	import { MOTION_TRANSITION_SCOPE, type MotionTransitionName, type MotionTransitionScope } from '@/components/mio-motion-transition/types'
 	import TransitionContent from './motion/transition-content.uvue'
 
@@ -141,12 +142,20 @@
 	function labelOf(mode: string) {
 		return mode === 'ios' ? 'iOS 图层' : mode === 'script' ? '通用时钟' : '即时'
 	}
-	provide<MotionModalSettings>(MOTION_MODAL_SETTINGS, {
-		driver, groupMask: () => groupMask.value,
-		report(show, mode, detail) {
-			path.value = labelOf(mode)
-			reason.value = detail?.includes('undefined class') ? '基座未加载 Motion 插件' : detail ?? ''
-			record((show ? '面板入场 · ' : '面板退场 · ') + path.value)
+	// 同播只在对照页启用。受控弹窗和静态队列分别拥有自己的遮罩进度。
+	provide<CreateModalMotionScope>(MODAL_MOTION_SCOPE, setProgress => {
+		const progress = motion.effect(0, value => setProgress(value, true))
+		return {
+			driver, groupMask: () => groupMask.value,
+			append(line, show, duration) {
+				if (groupMask.value) line.to(progress, { value: show ? 1 : 0, duration, ease: 'outCubic' }, 0)
+			},
+			report(show, mode, detail) {
+				if (groupMask.value && mode === 'instant') setProgress(show ? 1 : 0, show)
+				path.value = labelOf(mode)
+				reason.value = detail?.includes('undefined class') ? '基座未加载 Motion 插件' : detail ?? ''
+				record((show ? '面板入场 · ' : '面板退场 · ') + path.value)
+			}
 		}
 	})
 	provide<MotionTransitionScope>(MOTION_TRANSITION_SCOPE, {

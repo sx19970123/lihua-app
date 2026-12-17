@@ -16,7 +16,7 @@
 
 ## 真实组件试接建议
 
-**iOS 已从独立小样推进到[弹窗与显隐过渡](#弹窗与显隐过渡)。** 维护者确认入场闪帧已修复。先用真实 Modal 对照原版、自动选择和强制兼容，再做 Slider。两者都保留原版，其他平台的专项实现暂缓。
+**[正式 Modal](../components/mio-modal/mio-modal.uvue) 已接入 Motion。** 维护者确认入场闪帧已修复。先完成旧过渡组件其余调用方的迁移，再做 Slider 跟手对照。继续使用 iOS 打样，暂缓其他平台专项实现。
 
 显隐组件定名为 `mio-motion-transition`，负责插槽挂载、进退场、中断和卸载，底层调用独立的 `mio-motion`。布局协调组件使用 `mio-motion-layout`。新组件接管并完成回归后，分别替代 `mio-transition` 和 `mio-resize-transition`。现阶段保留两个旧组件作对照。
 
@@ -31,14 +31,19 @@
 
 2026-12-17 · 在「组件 → 基础 → 显隐过渡」切换原版、Motion 和强制兼容。页面分开显示弹窗和插槽的实际执行路径，底部保留最近 8 条事件。首次运行或更新原生插件后需重编 iOS 基座。
 
-- [显隐组件](../components/mio-motion-transition/mio-motion-transition.uvue)控制插槽生命周期。与动效调试页共用[三套轨迹](../components/mio-motion-transition/presets.ts)。对外保持原有五个属性和两个事件，见[试用说明](./mio-motion-api.md#显隐组件试用)。一次挂载使用同一预设。
-- [实验 Modal](../laboratory/motion/motion-modal.uvue)和[实验宿主](../laboratory/motion/motion-modal-host.uvue)沿用原版的外观、按钮、交互和队列逻辑，复用 ModalSurface、Mask、类型和 `Modal.show()`。同页只注册当前选中的宿主。原版组件、业务调用和发布清单保持不变。正式迁移后再移除实验副本。
+- [显隐组件](../components/mio-motion-transition/mio-motion-transition.uvue)统一处理挂载、播放、中断和卸载。一次挂载沿用同一策略，中途修改 `name` 在下次挂载时生效。五个属性和两个事件见[试用说明](./mio-motion-api.md#显隐组件试用)。
+- 全部预设共用一个 [`effects/`](../components/mio-motion-transition/effects/) 目录和一张[策略表](../components/mio-motion-transition/presets.ts)。每个动效一个 TS 文件，新增时在 `transitionStrategies` 登记一次。TypeScript 根据策略提供的方法推导可用名称。
+- [弹窗](../components/mio-motion-transition/effects/modal.ts)、[淡入淡出](../components/mio-motion-transition/effects/fade.ts)和[底部滑入](../components/mio-motion-transition/effects/slide-bottom.ts)通过 [`append`](../components/mio-motion-transition/effects/strategy.ts) 添加轨道，供显隐组件和动效调试页使用。策略声明进退场时长、跳过入场时的显示状态和量测需求。遮罩时长取自同一份定义。
+- [旋转](../components/mio-motion-transition/effects/rotate.ts)、[镜像](../components/mio-motion-transition/effects/mirror.ts)、[移动](../components/mio-motion-transition/effects/move.ts)和[复位](../components/mio-motion-transition/effects/reset.ts)提供时长和 `ease` 曲线。`playMotion(fx, name, render)` 通过 Motion 的数值轨道推进进度，返回本次播放的取消函数。裁剪框、图像位置和复位时的构图切换仍由[裁剪器](../components/mio-image-cropper/core/crop-motion.ts)计算。
+- 受控弹窗与 `Modal.show()` 统一使用[正式 Modal](../components/mio-modal/mio-modal.uvue)。对照页选择「原版」时使用[旧版 Modal](../laboratory/motion/legacy-modal.uvue) 和[旧版宿主](../laboratory/motion/legacy-modal-host.uvue)，选择「Motion」或「强制兼容」时使用正式组件和[正式宿主](../components/mio-modal/modal-host.uvue)。两套宿主复用同一个 `Modal` 注册表，同页只挂载其中一套。
 - 默认让一个非扁平化节点承载透明度和缩放。面板起播后立即开放交互并触发原版 Mask，面板优先走 iOS 图层。关闭时立即拦截操作并保留加载状态，缩放用 120ms，透明度用 280ms。只有最后一次退场能触发 `closed`。
 - 可勾选「遮罩加入同一时间线」。这时关闭 Mask 自身的显隐补间，用 `motion.effect` 调用 `setProgress` 驱动页面和原生条带，起点为零时也拦截触摸。数值轨道使整组使用通用时钟。默认先保留面板的原生执行能力，待真机比较帧间隔、同步性和开销后再决定是否合并。
 
 ### iOS 验证记录
 
-uni-app x 5.38 Vapor 完整工程 61 页编译通过。另建临时宿主，载入真实页面、组件及 UTS 插件，在 iPhone 17 模拟器（iOS 27.2）用 XCUITest 驱动操作并查看截图和事件。以下记录仅反映模拟器行为。
+正式接入后，uni-app x 5.38 Vapor 完整工程 61 页 iOS 编译通过。将 Lite 和标准版分别安装到只包含正式 Modal 和静态宿主的空白工程，在 iPhone 17 模拟器上运行。两版均在请求退场 120ms 后重开，最终只收到一次 `closed`。连续调用两次 `Modal.show()` 并分别调用 `Modal.hide()` 后，两个请求按顺序返回 `cancel`，面板与遮罩均已移除。
+
+下表记录此前对照页的验证。在临时宿主中载入实际页面、组件及 UTS 插件，在 iPhone 17 模拟器（iOS 27.2）用 XCUITest 驱动操作并查看截图和事件。
 
 | 场景 | 结果 |
 | --- | --- |
@@ -49,13 +54,15 @@ uni-app x 5.38 Vapor 完整工程 61 页编译通过。另建临时宿主，载�
 | 插槽裁切 | 底部滑入只移动自身高度。示例用与标签等高的静止容器裁切，避免标签退场时仍留在预览区内。模拟器录屏确认原版、Motion 和强制兼容均能滑出边界，弹窗缩放保留溢出 |
 | 玻璃与多层遮罩 | 浅色和深色下核对了普通面板和玻璃。原生和强制兼容均能显示玻璃，原生中途重开后材质仍在。抽屉上叠加弹窗后，点击遮罩只关闭弹窗 |
 
-本轮排查了三处运行时差异。
+对照时排查了三处运行时差异。
 
 1. Vapor 会枚举动态样式，首次绑定 `null` 会导致节点未挂载。过渡容器默认使用空字符串，仅在无法播放时提供静态终态。
-2. 原版在这台模拟器可复现抽屉遮挡弹窗底部和页面遮罩点击无效。实验版让 Mask 使用已有的 `contained`，与面板同在一个固定层中，保留原生条带。暂未修改生产 Modal。
+2. 原版在这台模拟器可复现抽屉遮挡弹窗底部和页面遮罩点击无效。正式 Modal 沿用对照中验证过的布局，Mask 使用 `contained`，与面板共用一个固定层，标准版保留原生条带。
 3. 直接写 `CALayer.opacity` 时，弹窗文字正常，玻璃面板与按钮材质可能仍透明。[iOS 插件](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotion.swift)在同一无隐式动画事务中通过所属 `UIView.alpha` 交接透明度，保留原有末帧修复。独立图层仍写自身属性。
 
-[显隐回归](../scripts/mio-tests/motion-transition.mjs)含 17 项，另在[弹窗回归](../scripts/mio-tests/modal.mjs)覆盖原版事件和两套静态队列。真机仍需核对玻璃的动态效果、键盘和返回手势、导航栏与 tabBar 叠层、两种遮罩路径的成本。Calendar、ImageCropper、验证码仍使用原版 Transition，待逐个对照。
+[过渡回归](../scripts/mio-tests/motion-transition.mjs)含 20 项，覆盖挂载期间保持策略、卸载后切换预设、四条曲线逐毫秒对照、并发与取消。[弹窗回归](../scripts/mio-tests/modal.mjs)含 11 项，覆盖原版事件和两套静态队列。正式版联测把宿主、弹窗和过渡组件挂载在同一棵 Vue 树上，验证确认加载、遮罩取消、退场末帧及下一条请求出队。另在临时副本里给裁剪器接入新策略，用模拟时钟对照 12 组操作，9,505 次预览和选区状态一致。
+
+真机仍需核对玻璃的动态效果、键盘和返回手势、导航栏与 tabBar 叠层、两种遮罩路径的成本。Calendar、ImageCropper、验证码仍使用原版 Transition，待逐个对照。
 
 ## 开发记录
 
@@ -64,7 +71,7 @@ uni-app x 5.38 Vapor 完整工程 61 页编译通过。另建临时宿主，载�
 - 范围为独立 Motion API、iOS 原生插件和调试页。Android、鸿蒙、Web、微信暂不开发专属执行层。Web 后续验证 WAAPI 与 CSS，微信验证 WXS、平台动画和 CSS。
 - Motion 只处理调用者交给它的目标。布局协调由 Mio UI 内部处理，不扫描任意页面。可选的 `mio-motion-layout` 将在接管自然高度、嵌套通知和 Tree 联动并通过回归后替代 `mio-resize-transition`。现阶段保留后者作为原版对照。
 - B 展开时 C 必须连续下移，不能先空出整段空间。优先验证低开销属性动画。高度变化需要真实排版时单独记录开销，不能把图层缩放当成布局高度。
-- 独立 API 可以脱离组件库安装。打包脚本已从 UI 的共享目录中排除 Motion，保留原来 51 个组件的依赖边界。
+- Motion 可独立安装。UI 的 Lite 和标准版各自带上同版的 `mio-motion`。构建时把引擎的导入统一指向 `@/uni_modules/mio-motion/index`，不在 `mio-ui/shared/` 复制引擎。
 
 ### 2026-12-17 · 第一条播放链路
 
@@ -112,7 +119,7 @@ uni-app x 5.38 Vapor 完整工程 61 页编译通过。另建临时宿主，载�
 
 这些场景允许交叉。底层先抽出**时间、手势、物理运动和外部目标**四种驱动，再组合**样式、布局、数值文本和绘制**四类输出。编排、循环、打断和清理是通用规则。组件继续决定值域、业务状态和事件。
 
-统计组件总数时按直接实现动效的目录去重。Modal 复用 Mask 和 Transition，CountDown 复用数字动效，Button 等控件复用按压反馈和涟漪。这些组合另做回归。框架 Loading、Swiper 和系统滑块自身的运动交给控件，Mio 只处理关联效果，例如 [Tabs 指示器](../components/mio-tabs/core/tabs-marker.ts)跟随翻页进度。倒计时的剩余秒数、请求计时、长按识别无需改造成动画。
+统计组件总数时按直接实现动效的目录去重。Modal 复用 Mask 和 MotionTransition，CountDown 复用数字动效，Button 等控件复用按压反馈和涟漪。这些组合另做回归。框架 Loading、Swiper 和系统滑块自身的运动交给控件，Mio 只处理关联效果，例如 [Tabs 指示器](../components/mio-tabs/core/tabs-marker.ts)跟随翻页进度。倒计时的剩余秒数、请求计时、长按识别无需改造成动画。
 
 ## 独立调试页
 
@@ -136,8 +143,8 @@ uni-app x 5.38 Vapor 完整工程 61 页编译通过。另建临时宿主，载�
 | 追值、收展、绘制 | 通用时钟执行计数、滚字和进度联动。进度条用横向缩放，尺寸变化无需重启计数。圆环、扇形复用已有画布绘制器 |
 | 自然高度 | 准备场景时分别量取折叠和完整内容，动画只改外层的实际高度。iOS 四倍慢放，20 → 80 → 20px，上下行程各 744ms。中间截图中下方横线跟随裁切边界移动。覆盖固定内容，异步内容与嵌套 Tree 待验证 |
 | 独立安装 | Lite、标准版各自从生成目录装入空白工程。两版已在模拟器完成两节点暂停反向、手势初始化与改值、弹簧。额外用未链接原生插件的基座运行标准版，播放和手势均回退成功 |
-| 自动化 | [共享层](../scripts/mio-tests/motion.mjs) 26 项、[调试页](../scripts/mio-tests/motion-lab.mjs) 8 项、[显隐回归](../scripts/mio-tests/motion-transition.mjs) 17 项纳入 `mio:test`，全库 870 项通过。[UIKit 单测](../scripts/mio-tests/motion-ios.mjs)另有 29 项通过，覆盖呈现层同步、玻璃宿主透明度、末帧交接、中断、往返、生命周期、手势联动、惯性与重抓 |
-| 编译与交付 | uni-app x 5.38 完整工程 61 页 iOS 编译通过。插件 Swift 通过模拟器和 iPhoneOS SDK 类型检查。显隐组件与实验页脚本在补齐框架声明后通过严格 TS 检查。Motion 两版为 13 / 22 个文件，UI 两版为 299 / 371 个文件，`mio:check` 和隔离构建通过 |
+| 自动化 | [共享层](../scripts/mio-tests/motion.mjs) 26 项、[调试页](../scripts/mio-tests/motion-lab.mjs) 8 项、[过渡回归](../scripts/mio-tests/motion-transition.mjs) 20 项、[弹窗](../scripts/mio-tests/modal.mjs) 11 项纳入 `mio:test`，全库 874 项通过。[UIKit 单测](../scripts/mio-tests/motion-ios.mjs)另有 29 项通过，覆盖呈现层同步、玻璃宿主透明度、末帧交接、中断、往返、生命周期、手势联动、惯性与重抓 |
+| 编译与交付 | uni-app x 5.38 完整工程 61 页 iOS 编译通过。插件 Swift 通过模拟器和 iPhoneOS SDK 类型检查。显隐组件与实验页脚本在补齐框架声明后通过严格 TS 检查。Motion 两版为 13 / 22 个文件，含 Motion 的 UI 两版为 324 / 405 个文件，`mio:check` 和隔离构建通过 |
 | Web 通用路径 | 本地构建通过。Edge 320px 深色和 360px 浅色检查窄屏操作区、暂停反向、数字追值与收展。每隔约 80ms 读取一次下方横线位置，展开时从 374px 经多个中间位置移到 434px。离线检查屏蔽了框架的远程阴影图片 |
 
 2026-12-17，插件接入前。事件时间从本轮开始计算。`enter` 表示内容可交互，`launch` 只通知有延迟的星标起跳，`drag-end` 表示松手，惯性结束后才可能提交 `change`。这些时间不能当作上屏延迟或 FPS。
@@ -220,7 +227,7 @@ const drag = motion.bindDrag(hitArea, {
 
 ## 存量动效与迁移顺序
 
-本轮按 56 个组件源码目录核对，包含 5 个尚未发布的菜单与预览组件。Android 分支中，18 个组件自身有脚本逐帧路径，12 个有 CSS 动画路径，含 Lite 与回退实现。ImageCropper、SwipeAction、Tree 两类都有，合计 27 个。另列微信 WheelPicker 的回位动画。下表按主要验收场景各列一次，调用子组件的页面与组合组件另做联动回归。
+迁移前按 56 个组件源码目录核对，包含 5 个尚未发布的菜单与预览组件。Android 分支中，18 个组件自身有脚本逐帧路径，12 个有 CSS 动画路径，含 Lite 与回退实现。ImageCropper、SwipeAction、Tree 两类都有，合计 27 个。另列微信 WheelPicker 的回位动画。下表按主要验收场景各列一次，调用子组件的页面与组合组件另做联动回归。
 
 | 批次 | 组件 | 迁移前后必须一致的行为 |
 | --- | --- | --- |

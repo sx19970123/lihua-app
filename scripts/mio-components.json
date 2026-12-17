@@ -20,6 +20,7 @@
   "mio-loading",
   "mio-mask",
   "mio-modal",
+  "mio-motion-transition",
   "mio-progress",
   "mio-progress-circle",
   "mio-radio",

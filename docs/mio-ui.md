@@ -1,8 +1,8 @@
 # Mio UI 接入与迁移
 
-本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 51 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
+本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 52 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
-[Mio Motion](./mio-motion-api.md) 目前独立打样，在 `shared/mio/motion/` 维护。用 `npm run motion:build` 单独生成两版。现有 UI 包保持原依赖，单独使用 UI 无需安装 Motion。运行 `npm run mio:check` 会同时检查两个模块的分版。
+[Modal](../components/mio-modal/mio-modal.uvue) 和 `Modal.show()` 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。两版 UI 都随包提供同版的 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。已有弹窗的属性、事件、插槽和调用方式保持不变。日历和裁剪器仍使用旧过渡组件，升级时需保留两个组件目录。
 
 ## 在本仓库开发
 
@@ -11,7 +11,8 @@
 | 内容 | 本仓库开发路径 | 外部工程安装后的路径 |
 | --- | --- | --- |
 | 公共组件 | `components/mio-button/mio-button.uvue` | `uni_modules/mio-ui/components/mio-button/mio-button.uvue` |
-| 共享视图与上下文 | `shared/mio/` | `uni_modules/mio-ui/shared/` |
+| 共享视图与上下文 | `shared/mio/` 下除 `motion/` 外的内容 | `uni_modules/mio-ui/shared/` |
+| 动画引擎 | `shared/mio/motion/` | `uni_modules/mio-motion/` |
 | 工具与主题 | `utils/mio/` | `uni_modules/mio-ui/utils/` |
 | 样式 | `styles/mio/` | `uni_modules/mio-ui/styles/` |
 | 模块元数据 | `scripts/mio-package.json` | `uni_modules/mio-ui/package.json` |
@@ -381,7 +382,7 @@ const popover = usePopover<Series>()
 ## 在新项目里使用
 
 1. 已拿到发布包时，直接使用其中的 `uni_modules/`。从源码生成发布包时，在仓库根目录使用 Node.js 22.18 或更高版本运行 `npm run mio:build`。
-2. 两套构建结果分别在 `dist/mio/lite/uni_modules/` 和 `dist/mio/standard/uni_modules/`。将选定版本的模块复制到目标工程的 `uni_modules/`。切换版本时完整替换旧的 Mio 模块，保留其他业务模块。Lite 只有 `mio-ui`。标准版同时带有包内 `mio-ui/package.json` 列出的 `mio-native-*` 插件。标准版升级插件或从 Lite 切换到标准版后，重建 App 自定义基座。
+2. 两套构建结果分别在 `dist/mio/lite/uni_modules/` 和 `dist/mio/standard/uni_modules/`。将选定版本的模块复制到目标工程的 `uni_modules/`。切换版本时完整替换旧的 Mio 模块，保留其他业务模块。Lite 包含 `mio-ui` 和 `mio-motion`。标准版还包含两个模块各自声明的 `mio-native-*` 插件。本次标准版新增 `mio-native-motion`，请重建 iOS 自定义基座以启用图层动画。
 3. 在 `App.uvue` 的全局样式引入变量与排版类。宿主有自己的全局样式时，把原来的样式保留在后面。
 
 ```scss
@@ -414,6 +415,7 @@ function save() {
 | Switch、Slider、Segmented、单列与多列滚轮的系统控件 | 无 use-native 属性 | 支持时用 use-native 开启，不可用时回退 |
 | Slider 和 Segmented 的玻璃滑块 | 无 glass 属性与相关类型 | iOS 26+ 支持 glass.enabled，优先使用已开启且可用的系统控件 |
 | Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | 无 glass 属性与相关类型 | iOS 26+ 按能力使用，Sheet 另有 allow-glass-overflow |
+| Modal 面板过渡 | Motion 通用时钟 | iOS 优先使用图层动画，插件不可用时回退通用时钟 |
 | 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 
 标准版保留原有的局部增强，例如抽屉的关闭按钮和裁剪工具栏。并非所有控件同时提供玻璃与系统模式。正在使用标准版专属属性或类型的页面，迁入 Lite 时先删除这些引用。Lite 发布时只取生成的 Lite 目录，开发仓库包含标准版源码。
@@ -577,7 +579,7 @@ const time = ref('0930')
 - 公共组件使用默认 easycom，在 `components/` 下新建与目录同名的入口，例如 `components/mio-calendar/mio-calendar.uvue`。组件私有实现留在本组件目录，按需补 `types.ts`、`core/`、`core/platform/` 和 `parts/`。
 - 多个组件共用的视图和交互逻辑放在 `shared/mio/`，按功能归入 `sheet/`、`calendar/`、`popover/`、`wheel/` 等子目录。共享视图显式导入，例如 `import TagSurface from '@/shared/mio/tag-surface.uvue'`。公共工具放 `utils/mio/`，公共样式放 `styles/mio/`。普通逻辑避免依赖宿主页面、业务 store 或其他组件的私有实现。
 - 微信 WXS 用相对路径引用。以 `mio-refresh-scroll` 为例，私有的 `scroll-guard.wxs` 放在组件目录，复用的 `drag-guard.wxs` 放在 `shared/mio/`。构建时会同时转换并校验 `<script src>` 和 WXS 中的 `require()` 路径。
-- 开发期间可直接在宿主的 Demo 验证。准备交付时，在 `scripts/mio-components.json` 追加名称。清单外的组件不会进入两个版本。被其他公共组件引用的组件也要登记。更新模块版本或原生插件依赖时，修改 `scripts/mio-package.json`。
+- 开发期间可直接在宿主的 Demo 验证。准备交付时，在 `scripts/mio-components.json` 追加名称。清单外的组件不会进入两个版本。被其他公共组件引用的组件也要登记。UI 和 Motion 的版本及依赖分别维护在 `scripts/mio-package.json` 和 `scripts/motion-package.json`。`npm run motion:build` 可单独构建引擎。
 - 源码默认就是标准版。仅标准版代码用独占行的 `// @mio:standard` 和 `// @mio:end` 包住，不嵌套。模板和样式分别使用 HTML、CSS 注释。仅一行的普通回退可以在区块外写 `// @mio:lite 实际代码`。两个版本共用同一标签时，在前一行写 `<!-- @mio:omit :glass -->` 让 Lite 只删除该绑定。属性值用双引号，多个绑定以空格分开。
 - 专属视图用 `parts/native-*.uvue`。需要整文件排除的其他实现登记到 `scripts/build-mio.mjs` 的 `standardOnly`。平台条件编译只控制平台，版本标记只控制交付版本。生成后的代码无需执行版本脚本。
 - 核对主题用 `npm run theme:check`。修改取色规则后运行 `npm run theme` 再检查。运行 `npm run mio:test` 验证行为，`npm run mio:check` 检查入口、版本标记、原生依赖和包内引用，`npm run mio:build` 重建两份产物。生成目录不用于手工开发。

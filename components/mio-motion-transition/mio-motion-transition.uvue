@@ -10,7 +10,7 @@
 	import { inject, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
 	import { createMotion, type Playback } from '@/shared/mio/motion/index'
 	import { readElementRect } from '@/utils/mio/components/measure'
-	import { appendTransition } from './presets'
+	import { appendTransition, transitionStrategies } from './presets'
 	import { MOTION_TRANSITION_SCOPE, type MioMotionTransitionProps, type MotionTransitionScope } from './types'
 
 	// 各端共用显隐流程，Motion 为整条时间线选择执行路径。
@@ -71,7 +71,7 @@
 			const node = element.value
 			if (!node) return settle(true, '过渡节点不可用')
 			try {
-				const result = fx.set(node, name === 'fade' ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 })
+				const result = fx.set(node, transitionStrategies[name].shown)
 				if (result.state !== 'finished') return settle(true, result.reason ?? '无法恢复显示')
 			} catch (error) {
 				return settle(true, String(error))
@@ -117,7 +117,7 @@
 		const node = element.value
 		if (!node) return settle(show, '过渡节点不可用')
 		let height = 0
-		if (name === 'slide-bottom' && (fresh || !show)) {
+		if (transitionStrategies[name]?.measureHeight && (fresh || !show)) {
 			const box = await readElementRect(node)
 			if (id !== revision) return
 			height = box?.height ?? 0

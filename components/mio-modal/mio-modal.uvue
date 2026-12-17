@@ -1,6 +1,8 @@
 <template>
-	<view v-if="rendered" class="mio-modal-layer mio-overflow-visible" :style="layerStyle">
-		<mio-mask :visible="entered" :duration="entered ? MODAL_ENTER_MS : MODAL_LEAVE_MS" easing="ease-out" @click="onOverlay" />
+	<!-- 遮罩和面板共用固定层，避免 iOS 将下层抽屉排到遮罩上方。 -->
+	<view v-if="rendered" :flatten="false" class="mio-modal-layer mio-overflow-visible" :style="layerStyle">
+		<mio-mask contained ref="mask" :visible="!grouped && entered"
+			:duration="entered ? transitionDurations.modal.enter : transitionDurations.modal.leave" easing="ease-out" @click="onOverlay" />
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 面板和遮罩是兄弟节点，面板内的滑动需要在这里拦住。 -->
 		<view class="mio-modal-panel mio-overflow-visible"
@@ -10,7 +12,7 @@
 		<view class="mio-modal-panel mio-overflow-visible"
 			:style="panelStyle" @click.stop>
 		<!-- #endif -->
-			<mio-transition :show="visible" name="modal" @enter="onEnter" @after-leave="finishClose">
+			<mio-motion-transition :show="visible" name="modal" @enter="onEnter" @after-leave="finishClose">
 				<!-- @mio:omit :active :tint-color -->
 				<modal-surface :root-class="props.rootClass" :root-style="props.rootStyle" :active="glassEnabled" :tint-color="glassTint">
 					<!-- 退场只拦截交互，保留按钮原有颜色和加载状态。 -->
@@ -45,7 +47,7 @@
 						</view>
 					</view>
 				</modal-surface>
-			</mio-transition>
+			</mio-motion-transition>
 		</view>
 	</view>
 </template>
@@ -54,7 +56,10 @@
 	import type { StyleValue } from 'vue'
 	defineOptions({ externalClasses: ['root-class'] })
 
-	import { MODAL_ENTER_MS, MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
+	import type { MioMaskExpose } from '@/components/mio-mask/types'
+	import { transitionDurations } from '@/components/mio-motion-transition/presets'
+	import { MOTION_TRANSITION_SCOPE } from '@/components/mio-motion-transition/types'
+	import { MODAL_MOTION_SCOPE, type CreateModalMotionScope } from './motion'
 	import ModalSurface from './parts/modal-surface.uvue'
 	import { useBackManager } from '@/utils/mio/components/back-manager'
 	import { nextOverlayLayer, OVERLAY_PRIORITY } from '@/utils/mio/components/overlay-layer'
@@ -93,6 +98,13 @@
 	const entered = ref(false)
 	const displayConfirmLoading = ref(false)
 	const layer = ref<number>(OVERLAY_PRIORITY)
+
+	// 面板独享自己的过渡上下文，避免继承页面上其他显隐动画的轨道。
+	const mask = shallowRef<MioMaskExpose | null>(null)
+	const createScope = inject<CreateModalMotionScope | null>(MODAL_MOTION_SCOPE, null)
+	const scope = createScope?.((value, keep) => mask.value?.setProgress(value, keep)) ?? null
+	const grouped = computed(() => scope?.groupMask() ?? false)
+	provide(MOTION_TRANSITION_SCOPE, scope)
 
 	// @mio:standard
 	const glass = computed(() => resolveGlassOptions(props.glass))
