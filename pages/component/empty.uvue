@@ -6,9 +6,11 @@
 			<mio-card>
 				<mio-segmented v-model="scene" :options="scenes" />
 				<view class="empty-preview">
-					<mio-empty :icon="display === 'text' ? '' : sample.icon" :image="display === 'image' ? sample.image : ''"
-						:text="longText ? sample.detail : sample.text" :size="small ? 'small' : 'default'"
-						:root-class="tinted ? 'empty-demo-tint' : undefined" :root-style="narrow ? narrowStyle : undefined" />
+					<!-- 无操作的分支省略插槽，避免小程序为隐藏的按钮留出间距。 -->
+					<mio-empty v-if="scene === 'error'" v-bind="preview">
+						<mio-button text="重试" size="small" variant="filled" round @click="scene = 'empty'" />
+					</mio-empty>
+					<mio-empty v-else v-bind="preview" />
 				</view>
 				<mio-segmented v-model="display" :options="displays" size="small" />
 				<view class="demo-prop-group">
@@ -68,7 +70,6 @@
 		error: { icon: 'warning', image: '/pages/component/static/empty/error.png', text: '行程加载失败', detail: '暂时无法加载行程，请检查网络连接后重试。你选择的出发日期会保留。' }
 	} as const
 	const scene = ref<keyof typeof samples>('empty')
-	const sample = computed(() => samples[scene.value])
 	const displays = [
 		{ label: '图标', value: 'icon' },
 		{ label: '自定义图片', value: 'image' },
@@ -80,6 +81,18 @@
 	const tinted = ref(false)
 	const narrow = ref(false)
 	const narrowStyle = { width: '72%', alignSelf: 'center' } as const
+	const preview = computed(() => {
+		const sample = samples[scene.value]
+		return {
+			icon: display.value === 'text' ? '' : sample.icon,
+			image: display.value === 'image' ? sample.image : '',
+			text: longText.value ? sample.detail : sample.text,
+			size: small.value ? 'small' : 'default',
+			rootClass: tinted.value ? 'empty-demo-tint' : undefined,
+			rootStyle: narrow.value ? narrowStyle : undefined
+		} as const
+	})
+
 	const unreadOnly = ref(true)
 	const notices = ['周六的徒步活动已确认', '你收藏的路线更新了集合地点']
 </script>

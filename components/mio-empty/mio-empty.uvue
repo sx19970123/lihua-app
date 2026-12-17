@@ -1,17 +1,17 @@
 <template>
 	<view class="mio-empty" :class="props.rootClass" :style="rootStyle">
-		<view v-if="slots.image || src || props.icon" class="mio-empty-figure" :class="{ 'mio-empty-gap': props.text }">
+		<view v-if="slots.image || src || hasIcon" class="mio-empty-figure" :class="{ 'mio-empty-gap': props.text }">
 			<slot name="image">
 				<image v-if="src" :key="src" :src="src" mode="aspectFit" class="mio-empty-image"
 					:class="{ 'mio-empty-image-small': small }" @error="failed = true" />
-				<view v-else-if="props.icon" class="mio-empty-icon" :style="{ height: iconSize + 'px' }">
+				<view v-else-if="hasIcon" class="mio-empty-icon" :style="{ height: iconSize + 'px' }">
 					<mio-icon :name="props.icon" :size="iconSize" color="var(--mio-fourth-color)" />
 				</view>
 			</slot>
 		</view>
 		<text v-if="props.text" class="mio-empty-text mio-c-tertiary" :class="small ? 'mio-t-sm' : 'mio-t-base'">{{ props.text }}</text>
 		<view v-if="slots.default" class="mio-empty-actions"
-			:class="{ 'mio-empty-actions-gap': props.text || slots.image || src || props.icon }">
+			:class="{ 'mio-empty-actions-gap': props.text || slots.image || src || hasIcon }">
 			<slot />
 		</view>
 	</view>
@@ -20,6 +20,7 @@
 <script setup lang="ts">
 	// 第三级，各端共用图文结构，Web 和小程序允许超长单词在行内折断。
 	import { computed, ref, watch } from 'vue'
+	import { resolveIcon } from '@/components/mio-icon/index'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import type { EmptyProps } from './types'
 
@@ -37,6 +38,7 @@
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const small = computed(() => props.size === 'small')
 	const iconSize = computed(() => small.value ? 32 : 48)
+	const hasIcon = computed(() => !!props.icon && resolveIcon(props.icon) != null)
 	const failed = ref(false)
 	const src = computed(() => failed.value ? '' : props.image?.trim() ?? '')
 	watch(() => props.image, () => { failed.value = false })

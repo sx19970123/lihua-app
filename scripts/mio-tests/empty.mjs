@@ -5,6 +5,7 @@ import { parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import { mioSource, mount, preprocess } from './runtime.mjs'
 
+const { registerIconFamily } = await import(mioSource('components/mio-icon/index.ts'))
 const { descriptor } = parse(preprocess(mioSource('components/mio-empty/mio-empty.uvue')))
 const render = compile(descriptor.template.content, { comments: false, isCustomElement: () => true })
 
@@ -12,12 +13,25 @@ const render = compile(descriptor.template.content, { comments: false, isCustomE
 async function empty(t, props = {}, slots = {}) {
     const host = await mount(t, 'empty', props, {}, slots)
     const context = proxyRefs({ ...host.state, $slots: host.state.slots })
+    let tree
     return {
         ...host,
         async draw(changes = {}) {
             Object.assign(host.props, changes)
             await nextTick()
-            return renderToString(h(() => render(context, [])))
+            return renderToString(h(() => {
+                tree = render(context, [])
+                return tree
+            }))
+        },
+        // 触发当前图片在模板中绑定的加载失败事件。
+        imageError() {
+            const queue = [tree]
+            for (const node of queue) {
+                if (node.type === 'image') return node.props.onError(new Event('error'))
+                if (Array.isArray(node.children)) queue.push(...node.children)
+            }
+            assert.fail('当前未渲染 image')
         }
     }
 }
@@ -36,13 +50,31 @@ test('Empty 默认使用收件盒，切换小号与纯文字时同步更新图�
     assert.doesNotMatch(text, /mio-empty-figure|mio-empty-gap|mio-icon/)
 })
 
+test('Empty 未知图标不占位，图标库注册或更新时同步调整图形和操作间距', async t => {
+    const { draw } = await empty(t, { icon: 'empty-test:star' }, { default: () => h('button', '重试') })
+    const missing = await draw()
+    assert.doesNotMatch(missing, /mio-empty-figure|mio-empty-gap|mio-icon/)
+    assert.match(missing, /暂无数据.*mio-empty-actions-gap.*重试/)
+    const actionsOnly = await draw({ text: '' })
+    assert.doesNotMatch(actionsOnly, /mio-empty-figure|mio-empty-actions-gap/)
+    registerIconFamily('empty-test', { fontFamily: 'Test', glyphs: { star: '★' } })
+    assert.match(await draw(), /name="empty-test:star".*mio-empty-actions-gap.*重试/)
+    registerIconFamily('empty-test', { fontFamily: 'Test', glyphs: {} })
+    assert.equal(await draw(), actionsOnly)
+})
+
 test('Empty 自定义图片优先，加载失败回退到当前图标，更换地址后可以重试', async t => {
-    const { draw, state } = await empty(t, { icon: 'warning', image: '/a.png' })
+    const { draw, imageError } = await empty(t, { icon: 'warning', image: '/a.png' })
     assert.match(await draw(), /<image src="\/a.png" mode="aspectFit"/)
-    state.failed.value = true
-    assert.match(await draw(), /name="warning"/)
+    imageError()
+    const fallback = await draw()
+    assert.match(fallback, /name="warning"/)
+    assert.doesNotMatch(fallback, /<image/)
     assert.doesNotMatch(await draw({ icon: '' }), /mio-empty-figure/)
-    assert.match(await draw({ image: '/b.png' }), /src="\/b.png"/)
+    assert.match(await draw({ image: '/b.png', icon: 'missing:star' }), /src="\/b.png"/)
+    imageError()
+    assert.doesNotMatch(await draw(), /mio-empty-figure/)
+    assert.match(await draw({ image: '/a.png' }), /src="\/a.png"/)
     assert.match(await draw({ image: '  ', icon: 'star' }), /name="star"/)
 })
 
