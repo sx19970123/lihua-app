@@ -90,6 +90,7 @@ const horizontal = inputs.get(x)
 | `add`、`sub`、`mul`、`div`、`hypot`、`abs`、`clamp`、`map` | 返回只读表达式。二元运算支持常量或数值表达式。`clamp(min, max)` 使用有限常量。`map` 至少两点，两侧等长且输入严格递增。区间内线性插值，越界取端点，输出可反向 |
 | `lt`、`lte`、`gt`、`gte`、`eq`、`and`、`or` | 生成条件。`s.when(condition, yes, no)` 只求值选中的一侧，可用来避开除零。`s.on(condition, event, callback)` 首次只记录基线。条件变为真时触发 `enter`，变为假时触发 `leave`，均在整组写入后通知 |
 | `s.bind(node, props)` | 支持 `x`、`y`、`rotate`、`scale`、`scaleX`、`scaleY`、`opacity`、`width`、`height` 和 `borderRadius`。同节点可分次声明，禁止重复写同一属性。`scale` 同时占用两轴。跨任务争用任一变换会撤销旧组，单独的透明度可共存 |
+| `s.bind(paint, { value })` | 用共享运动值或派生结果控制[渐变与遮罩](./mio-motion-api.md#渐变与遮罩)。整组使用通用时钟，图层释放时解除该组绑定 |
 | `scene.dispose()`、`fx.dispose()` | 场景只解除自己的绑定和监听，独立启动的运动值可继续供其他场景使用。实例销毁会同时取消所有在途任务，之后可复用 |
 
 **交接速度。** `to` 从调用时刻的值开始，新速度由新曲线和时长决定。快照用运动值单位/秒，线性段和弹簧初速直接计算，其他曲线在采样点附近估算。弹簧参数沿用[归一化初速](./mio-motion-api.md#时间与曲线)。要显式接续时，目标与起点不同才可传入 `velocity: 当前速度 / (目标 - 当前值)`。已验证同向及反向弹簧都能从 +2.5 单位/秒起步。[裁剪器接管](./mio-motion.md#连续动画接管)已在内部连续轨道验证自动续速、制动和限速。它与运动值共用轨迹采样，按最近显示帧交接，普通 `to` 仍沿用指定曲线。

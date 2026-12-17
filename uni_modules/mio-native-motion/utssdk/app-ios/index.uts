@@ -1,6 +1,21 @@
 import { UIView } from 'UIKit'
-import { PrepareMotionNode, PlayMotion, StopMotion, BindMotionDrag, SetMotionDrag,
+import { AttachMotionGradient, SetMotionGradient, DetachMotionGradient,
+	PrepareMotionNode, PlayMotion, StopMotion, BindMotionDrag, SetMotionDrag,
 	AttachMotionScene, UpdateMotionScene, ReadMotionScene, AttachMotionPan, AttachMotionFollow, SyncMotionFollow } from '../interface.uts'
+
+export const attachMotionGradient: AttachMotionGradient = function(id: string, target: UniElement, data: string): boolean {
+	const host = target.getIOSView()
+	if (host == null) return false
+	return MioMotionGradient.attach(id = id, host = host!, data = data)
+}
+
+export const setMotionGradient: SetMotionGradient = function(id: string, progress: number): boolean {
+	return MioMotionGradient.set(id = id, progress = progress)
+}
+
+export const detachMotionGradient: DetachMotionGradient = function(id: string): void {
+	MioMotionGradient.detach(id = id)
+}
 
 // 只在提交期间保留目标。逐一解析 UniElement，避免把原生对象放进 JSON 或嵌套参数。
 const pending = new Map<string, UIView[]>()

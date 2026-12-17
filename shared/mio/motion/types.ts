@@ -74,6 +74,22 @@ export interface MotionEffect {
 	readonly value: number
 	write(value: number): void
 }
+/** 角度同 CSS，90° 从左向右。宽度与中心点按目标在渐变方向上的投影长度归一化。 */
+export interface GradientFrame {
+	colors: readonly string[]
+	stops?: readonly number[]
+	angle?: number
+	width?: number
+	position?: number
+}
+
+/** value 为两份渐变描述之间的进度。结束时保留画面，dispose 恢复宿主。 */
+export interface MotionGradient extends MotionEffect {
+	readonly active: boolean
+	readonly path: ExecutionPath
+	readonly reason: string | null
+	dispose(): void
+}
 export type MotionTarget = UniElement | MotionEffect
 export type Targets = MotionTarget | readonly MotionTarget[]
 
@@ -218,6 +234,7 @@ export interface MotionSceneBuilder {
 		ease?: Ease
 	}): void
 	bind(target: UniElement, bindings: MotionBindings): void
+	bind(target: MotionGradient, bindings: { value: MotionOperand }): void
 	when(condition: MotionCondition, yes: MotionOperand, no: MotionOperand): MotionExpression
 	on(condition: MotionCondition, event: 'enter' | 'leave', listener: () => void): void
 }
@@ -245,6 +262,8 @@ export interface Motion {
 	keyframes(target: Targets, frames: readonly Keyframe[], timing?: Timing & PlaybackOptions): Playback
 	timeline(options?: PlaybackOptions): Timeline
 	effect(initial: number, render: (value: number) => void): MotionEffect
+	gradient(target: UniElement, from: GradientFrame & { clip?: 'background' | 'text' }, to?: Partial<GradientFrame>): MotionGradient
+	mask(target: UniElement, from: GradientFrame, to?: Partial<GradientFrame>): MotionGradient
 	bindDrag(area: UniElement, options: DragOptions): DragHandle
 	value(initial: number): MotionValue
 	scene(declare: (scene: MotionSceneBuilder) => void, options?: Pick<PlaybackOptions, 'onError'>): MotionScene

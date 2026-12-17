@@ -28,6 +28,12 @@ async function fixtures() {
     let name = 'group'
     let submitted
     const backend = createBridge({
+        attachMotionGradient(id, target, data) {
+            write(target.name, data)
+            write(target.name + 'Id', id)
+            return true
+        },
+        setMotionGradient() { return true }, detachMotionGradient() {},
         listenMotionScenes() {},
         attachMotionFollow(_, area, data) { write('follow', data); return true },
         syncMotionFollow(_, data) { write('sync', data); return true },
@@ -97,6 +103,19 @@ async function fixtures() {
     assert.equal(pilot.path, 'ios')
     assert.equal(pilot.sync({ ...follow, revision: 1, position: 48 }), true)
     pilot.dispose()
+    const ink = { ...host(), name: 'glyph' }
+    const gradient = m.gradient(ink, { clip: 'text', colors: ['#336', '#fff', '#336'], width: .5, position: -.25 },
+        { position: 1.25 })
+    const mask = m.mask({ ...host(), name: 'mask' }, { colors: ['#0000', '#000f', '#0000'], width: .5, position: -.25 },
+        { position: 1.25 })
+    name = 'sweep'
+    const sweep = m.timeline().to([gradient, mask], { value: 1, duration: 600, ease: 'linear' })
+        .to(ink, { x: 120, duration: 600, ease: 'linear' }, 0).play()
+    assert.equal(sweep.path, 'ios')
+    sweep.cancel()
+    m.gradient({ ...host(), name: 'diagonal' }, { colors: ['#00f', '#f00', '#00f'], angle: 135 })
+    m.gradient({ ...host(), name: 'fill' }, { colors: ['#0000', '#123', '#fff'], stops: [0, .2, 1], angle: 60 },
+        { colors: ['#ffff', '#abc', '#fff'], stops: [0, .8, 1], angle: 120, width: .5 })
     m.dispose()
 }
 

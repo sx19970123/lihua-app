@@ -1,3 +1,4 @@
+import { cleanup } from './ownership'
 import type { Clock } from './clock'
 import { curveFor } from './easing'
 import { Expression, finite } from './expression'
@@ -81,13 +82,12 @@ export class Source {
 }
 
 /** 同实例共用一条帧订阅。先推进所有输入，再更新依赖它们的场景，最后结算完成事件。 */
-export function valueScope(clock: Clock, forced: boolean) {
+export function valueScope(clock: Clock, forced: boolean, disposing: () => boolean) {
 	const sources = new WeakMap<MotionValue, Source>()
 	const active = new Set<Driver>()
 	const running = new Set<Driver>()
 	const reason = forced ? '已指定兼容实现' : '共享运动值使用通用时钟'
 	let sequence = 0
-	let disposing = false
 	let unsubscribe: (() => void) | null = null
 
 	function schedule() {
@@ -132,8 +132,7 @@ export function valueScope(clock: Clock, forced: boolean) {
 			source.peer?.refresh(stamp)
 			const previous = source.job
 			source.job = null
-			source.update(next, stamp)
-			previous?.handle.cancel()
+			try { source.update(next, stamp) } finally { previous?.handle.cancel() }
 		}
 		to(target: number, options: MotionValueOptions = {}): Playback {
 			return drive(resolve(this), finite(target), options)
@@ -179,12 +178,17 @@ export function valueScope(clock: Clock, forced: boolean) {
 			return direction === 1 ? duration - t : t
 		}
 
-		function close(next: PlaybackState) {
-			if (!active.delete(job)) return
+		function remove(next: PlaybackState) {
+			if (!active.delete(job)) return false
 			state = next
 			running.delete(job)
 			if (input.job === job) input.job = null
 			schedule()
+			return true
+		}
+
+		function close(next: PlaybackState) {
+			if (!remove(next)) return
 			if (next === 'finished') options.onComplete?.()
 			else if (next === 'cancelled') options.onCancel?.()
 			else options.onError?.(error!)
@@ -331,22 +335,28 @@ export function valueScope(clock: Clock, forced: boolean) {
 			}
 		}
 
-		if (disposing) {
+		if (disposing()) {
 			state = 'cancelled'
 			return handle
 		}
 		const previous = input.job
 		input.job = job
 		active.add(job)
-		previous?.handle.cancel()
-		if (input.job !== job) return handle
-		if (!duration) handle.finish()
-		else {
-			input.update(from, now)
-			if (input.job === job && state === 'running') run()
-			if (!input.peer) job.fallback(input.scriptReason ?? reason)
+		try {
+			previous?.handle.cancel()
+			if (input.job !== job) return handle
+			if (!duration) handle.finish()
+			else {
+				input.update(from, now)
+				if (input.job === job && state === 'running') run()
+				if (!input.peer) job.fallback(input.scriptReason ?? reason)
+			}
+			return handle
+		} catch (cause) {
+			// 启动失败只清理本轮。回调中已经接管的下一轮仍持有自己的输入与时钟。
+			if (input.job === job && remove('failed') && input.peer) input.update(from, now)
+			throw cause
 		}
-		return handle
 	}
 
 	return {
@@ -357,13 +367,7 @@ export function valueScope(clock: Clock, forced: boolean) {
 			return input
 		},
 		dispose() {
-			if (disposing) return
-			disposing = true
-			try {
-				for (const job of Array.from(active)) job.handle.cancel()
-			} finally {
-				disposing = false
-			}
+			cleanup(Array.from(active, job => job.handle.cancel))
 		}
 	}
 }

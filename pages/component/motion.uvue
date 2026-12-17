@@ -83,7 +83,7 @@
 	] as const)
 	const options = scenes.map(item => ({ label: item.label, value: item.id }))
 	const scene = ref(scenes[0])
-	const routes = computed(() => scene.value.id === 'deck' ? allRoutes.slice(1) : allRoutes)
+	const routes = computed(() => scene.value.motionOnly ? allRoutes.slice(1) : allRoutes)
 	const option = ref(false)
 	const step = ref(0)
 	const sample = computed(() => sampleFor(scene.value.id, option.value, step.value))
@@ -156,7 +156,7 @@
 	function selectScene(value: TagGroupValue) {
 		const next = scenes.find(item => item.id === value)
 		if (!next || scene.value.id === next.id) return
-		if (next.id === 'deck' && original.value) route.value = 'auto'
+		if (next.motionOnly && original.value) route.value = 'auto'
 		scene.value = next
 		option.value = false
 		slow.value = false

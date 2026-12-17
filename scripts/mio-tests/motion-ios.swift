@@ -12,6 +12,14 @@ private final class PanelView: UIView {
     }
 }
 
+/// UIKit 自绘文字使用系统绘制缓存。用固定的笔画与空白，独立验证透明度和遮罩不会被烘入字形。
+private final class InkView: UIView {
+    override func draw(_ rect: CGRect) {
+        UIColor.white.setFill()
+        UIRectFill(bounds.insetBy(dx: 20, dy: 0))
+    }
+}
+
 @objc(MotionScene)
 final class MotionScene: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -369,7 +377,122 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
               "旧版本不能回写")
         MioMotionFollow.detach(id: id)
         check(host.gestureRecognizers?.isEmpty != false, "卸载跟手手势")
-        finish()
+        sweep()
+    }
+
+    /// 只采一个像素，避免把图层几何验算与执行层复用同一个公式。
+    private func pixel(_ layer: CALayer, x: CGFloat, channel: Int = 0) -> Int {
+        var bytes = [UInt8](repeating: 0, count: 4)
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let info = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        guard let ctx = CGContext(data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                  space: space, bitmapInfo: info) else { return -1 }
+        ctx.translateBy(x: -floor(layer.bounds.width * x), y: -floor(layer.bounds.midY))
+        layer.render(in: ctx)
+        return Int(bytes[channel])
+    }
+
+    private func sweep() {
+        let drawn = InkView(frame: CGRect(x: 8, y: 50, width: 100, height: 20))
+        drawn.isOpaque = false
+        drawn.backgroundColor = .clear
+        drawn.alpha = 0.4
+        window?.rootViewController?.view.addSubview(drawn)
+        drawn.setNeedsDisplay()
+        drawn.layer.displayIfNeeded()
+        let opening = CALayer()
+        opening.frame = CGRect(x: 0, y: 0, width: 40, height: 20)
+        opening.backgroundColor = UIColor.white.cgColor
+        drawn.layer.mask = opening
+        let attached = MioMotionGradient.attach(id: "capture", host: drawn, data: data("glyph"))
+        if attached, let glyphs = drawn.layer.sublayers?.last?.mask {
+            let samples = [0.05, 0.3, 0.6].map { pixel(glyphs, x: $0, channel: 3) }
+            check(samples == [0, 255, 255] && drawn.layer.mask === opening && abs(drawn.alpha - 0.4) < 0.01,
+                  "字形只包含笔画，不重复应用节点透明度与外部遮罩，alpha \(samples)")
+        } else { check(false, "取得系统绘制字形") }
+        MioMotionGradient.detach(id: "capture")
+        drawn.removeFromSuperview()
+        let text = UIView(frame: CGRect(x: 12, y: 90, width: 180, height: 40))
+        let bar = UIView(frame: CGRect(x: 12, y: 140, width: 180, height: 6))
+        text.isOpaque = false
+        bar.backgroundColor = .blue
+        window?.rootViewController?.view.addSubview(text)
+        window?.rootViewController?.view.addSubview(bar)
+        let ink = data("glyphId"), mask = data("maskId")
+        let gradient = data("glyph"), alpha = data("mask")
+        check(!MioMotionGradient.attach(id: ink, host: text, data: gradient) &&
+              !MioMotionGradient.attach(id: ink, host: text, data: "{}"), "无字形或参数不全时保留原样")
+        let external = CALayer()
+        bar.layer.mask = external
+        check(!MioMotionGradient.attach(id: mask, host: bar, data: alpha) && bar.layer.mask === external,
+              "不接管已有的宿主遮罩")
+        bar.layer.mask = nil
+        let renderer = UIGraphicsImageRenderer(bounds: text.bounds)
+        let bitmap = renderer.image { ctx in
+            ("正在思考下一步" as NSString).draw(at: .zero, withAttributes: [.font: UIFont.systemFont(ofSize: 20)])
+        }.cgImage!
+        text.layer.contents = bitmap
+        check(MioMotionGradient.attach(id: ink, host: text, data: gradient) &&
+              MioMotionGradient.attach(id: mask, host: bar, data: alpha), "分别挂载文字和透明度遮罩")
+        guard let glow = text.layer.sublayers?.last as? CAGradientLayer, let fade = bar.layer.mask as? CAGradientLayer else {
+            check(false, "取得独立渐变图层")
+            finish()
+            return
+        }
+        check(glow.mask?.contents as AnyObject? === bitmap && text.layer.contents == nil && glow.frame == text.bounds,
+              "沿用字形像素，原位图不叠画")
+        let changed = renderer.image { _ in ("换文" as NSString).draw(at: .zero, withAttributes: [:]) }.cgImage!
+        text.layer.contents = changed
+        text.bounds.size.width = 210
+        check(glow.mask?.contents as AnyObject? === changed && text.layer.contents == nil &&
+              glow.mask?.bounds == text.bounds && glow.frame == text.bounds, "换文与尺寸更新后遮罩跟随字形")
+        check(MioMotionGradient.set(id: ink, progress: 0.5) && glow.locations?[1] == 0.5 &&
+              !MioMotionGradient.set(id: ink, progress: 2), "定位到光带中央并拒绝越界写入")
+        _ = MioMotionGradient.set(id: ink, progress: 0)
+        let frames = data("sweep")
+        MioMotion.play(id: "wrong", views: [bar, text, text], data: frames) { error in
+            self.check(!error.isEmpty && glow.animationKeys()?.isEmpty != false, "错配的宿主整组拒绝")
+        }
+        var ended = false
+        MioMotion.play(id: "light", views: [text, bar, text], data: frames) { error in
+            ended = true
+            self.check(error.isEmpty, "渐变和同节点变换一起完成")
+        }
+        after(0.27) {
+            let x = text.layer.presentation()?.transform.m41 ?? 0
+            let spot = glow.presentation()?.locations?[1].doubleValue ?? -1
+            let cover = fade.presentation()?.locations?[1].doubleValue ?? -2
+            self.check(spot > 0.25 && spot < 0.75 && abs(spot - cover) < 0.025 &&
+                       abs((spot - 0.25) * 240 - x) < 6, "实际色标同步 x=\(x)，笔画=\(spot)，遮罩=\(cover)")
+        }
+        after(0.82) {
+            self.check(ended && glow.locations?[1] == 0.75 && fade.locations?[1] == 0.75 &&
+                       text.layer.transform.m41 == 120, "渐变末帧与变换在同一轮交接")
+            bar.layer.mask = external
+            MioMotionGradient.detach(id: mask)
+            MioMotionGradient.detach(id: ink)
+            MioMotionGradient.detach(id: ink)
+            self.check(text.layer.contents as AnyObject? === changed && glow.superlayer == nil &&
+                       bar.layer.mask === external && !MioMotionGradient.set(id: ink, progress: 0),
+                       "释放还原最新字形，保留外部接管的遮罩并拒绝迟到写入")
+            bar.layer.mask = nil
+            bar.layer.cornerRadius = 2
+            self.check(MioMotionGradient.attach(id: "fill", host: bar, data: self.data("fill")) &&
+                       MioMotionGradient.set(id: "fill", progress: 0.5), "背景参数联动")
+            let fill = bar.layer.sublayers?.first as? CAGradientLayer
+            let color = fill?.colors?.first as! CGColor
+            self.check(fill?.cornerRadius == 2 && fill?.locations?[1] == 0.5 && abs(color.alpha - 128.0 / 255) < 0.001 &&
+                       abs((fill?.startPoint.y ?? -1) - 0.5) < 0.001, "颜色透明度、水平投影、停靠点和圆角")
+            MioMotionGradient.detach(id: "fill")
+            let diagonal = MioMotionGradient.attach(id: "diagonal", host: bar, data: self.data("diagonal"))
+            if diagonal, let layer = bar.layer.sublayers?.first {
+                let samples = [0.05, 0.5, 0.95].map { self.pixel(layer, x: $0) }
+                self.check(samples[0] < 90 && samples[1] > 210 && samples[2] < 90,
+                           "长条 135° 渐变在两端为蓝，中间为红，红通道 \(samples)")
+            } else { self.check(false, "挂载斜向渐变") }
+            MioMotionGradient.detach(id: "diagonal")
+            self.finish()
+        }
     }
 
     private func finish() {

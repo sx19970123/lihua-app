@@ -1,7 +1,8 @@
+import { gradientBinding, type GradientDriver } from './gradient'
 import { linear } from './easing'
 import { channel, currentValues, isEffect } from './properties'
 import { sample, spanAt, type NodePlan, type Plan, type Track } from './timeline'
-import type { Bezier } from './types'
+import type { Bezier, PlatformPath } from './types'
 
 export interface Points {
 	times: number[]
@@ -9,6 +10,7 @@ export interface Points {
 	curves: Bezier[]
 }
 interface Layer {
+	paint?: Points & Pick<GradientDriver, 'id' | 'css'>
 	opacity?: Points
 	transform?: Points
 }
@@ -17,7 +19,7 @@ const identity = linear.bezier!
 const MAX_FRAMES = 600
 
 /** 普通补间只传关键帧和曲线。弹簧、长角度旋转、异步的多轴变换在提交前合成。 */
-function points(node: NodePlan, tracks: Track[], duration: number, backwards: boolean, alpha: boolean): Points | null {
+function points(node: NodePlan, tracks: Track[], duration: number, backwards: boolean, scalar: boolean): Points | null {
 	const boundaries = new Set([0, duration])
 	for (const { spans } of tracks) {
 		for (let i = 0; i < spans.length; i++) {
@@ -31,13 +33,13 @@ function points(node: NodePlan, tracks: Track[], duration: number, backwards: bo
 	const base = currentValues(node.target)
 	const rotation = tracks.find(track => track.key === 'rotate')
 	const frameAt = (time: number): number[] => {
-		if (alpha) return [sample(tracks[0], time)]
+		if (scalar) return [sample(tracks[0], time)]
 		const v = { ...base }
 		for (const track of tracks) v[track.key] = sample(track, time)
 		return [v.x!, v.y!, v.rotate!, v.scaleX!, v.scaleY!]
 	}
 	const frames: Points = { times: [0], values: [frameAt(0)], curves: [] }
-	if (!alpha && (frames.values[0][3] < 0 || frames.values[0][4] < 0)) return null
+	if (!scalar && (frames.values[0][3] < 0 || frames.values[0][4] < 0)) return null
 	for (let i = 1; i < times.length; i++) {
 		const start = times[i - 1], end = times[i]
 		let curve: Bezier | undefined
@@ -63,7 +65,7 @@ function points(node: NodePlan, tracks: Track[], duration: number, backwards: bo
 			const t = n === count ? end : start + (end - start) * n / count
 			const pose = frameAt(t)
 			// 矩阵插值有最短转向和镜像分解歧义。无法保留旋转方向时交由脚本按原始角度播放。
-			if (!alpha && (pose[3] < 0 || pose[4] < 0 ||
+			if (!scalar && (pose[3] < 0 || pose[4] < 0 ||
 				Math.abs(pose[2] - frames.values[frames.values.length - 1][2]) >= 180)) return null
 			frames.times.push(t / duration)
 			frames.values.push(pose)
@@ -79,7 +81,7 @@ function points(node: NodePlan, tracks: Track[], duration: number, backwards: bo
 }
 
 /** 各端共用同一份曲线和往返相位，提交前先检查完整组。 */
-export function compileLayers(plan: Plan, position: number, backwards: boolean) {
+export function compileLayers(plan: Plan, position: number, backwards: boolean, path: PlatformPath) {
 	const { duration, repeat, yoyo } = plan
 	const period = yoyo ? 2 * duration : duration
 	const rounds = repeat + 1
@@ -89,7 +91,20 @@ export function compileLayers(plan: Plan, position: number, backwards: boolean) 
 	const layers: Layer[] = []
 	const elements: UniElement[] = []
 	for (const node of plan.nodes) {
-		if (isEffect(node.target)) return '数值或绘制效果由通用时钟执行'
+		if (isEffect(node.target)) {
+			const paint = gradientBinding(node.target)
+			if (!paint) return '数值或绘制效果由通用时钟执行'
+			const { driver } = paint
+			if (driver.path !== path || !(driver.id || driver.css)) return '渐变参数插值使用通用时钟'
+			const curve = points(node, node.tracks, duration, reverse, true)
+			if (!curve || curve.values.some(([v]) => v < 0 || v > 1) ||
+				curve.curves.some(([, a, , b]) => a < 0 || a > 1 || b < 0 || b > 1)) {
+				return '不连续或超出范围的渐变进度使用通用时钟'
+			}
+			layers.push({ paint: { ...curve, id: driver.id, css: driver.css } })
+			elements.push(paint.node)
+			continue
+		}
 		const layer: Layer = {}
 		const transforms: Track[] = []
 		for (const track of node.tracks) {

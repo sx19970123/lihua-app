@@ -6,7 +6,7 @@ import { prepare, drawDrag, snapped, type Phase, type Gesture, type Bind } from 
 import type { DragOptions, DragHandle, ExecutionPath } from './types'
 
 export function bindDrag(area: UniElement, options: DragOptions, active: Set<DragHandle>, clock: Clock,
-	bind: Bind | undefined, forced: boolean): DragHandle {
+	bind: Bind | undefined, forced: boolean, disposing: boolean): DragHandle {
 	if (!area) throw new TypeError('需要可接收手势的节点')
 	const plan = prepare(options)
 	const claims: Claim[] = [{ target: area, keys: ['drag'] }]
@@ -59,10 +59,11 @@ export function bindDrag(area: UniElement, options: DragOptions, active: Set<Dra
 		}
 	}
 
+	if (disposing) return handle
 	active.add(handle)
-	claim(owner, claims)
-	if (!handle.active) return handle
 	try {
+		claim(owner, claims)
+		if (!handle.active) return handle
 		drawDrag(plan, current)
 		if (forced || !bind) reason = forced ? '已指定兼容实现' : '当前构建没有原生执行层'
 		else {

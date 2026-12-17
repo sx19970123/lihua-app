@@ -25,6 +25,7 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
     private struct Endpoint {
         var opacity: Float?
         var transform: CATransform3D?
+        var locations: [NSNumber]?
 
         func apply(to layer: CALayer, from current: CALayer? = nil) {
             if let opacity = opacity {
@@ -35,6 +36,9 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
                 } else {
                     layer.opacity = value
                 }
+            }
+            if let locations = locations, let gradient = layer as? CAGradientLayer {
+                gradient.locations = (current as? CAGradientLayer)?.locations ?? locations
             }
             if let transform = transform { layer.transform = current?.transform ?? transform }
         }
@@ -58,17 +62,30 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
 
     public static func play(id: String, views: [UIView], data: String, done: @escaping (String) -> Void) {
         onMain {
-            let layers = views.map { $0.layer }
-            guard running[id] == nil,
+            guard running[id] == nil, !views.isEmpty,
                   let plan = try? JSONDecoder().decode(MotionPlan.self, from: Data(data.utf8)),
-                  !layers.isEmpty, Set(layers.map(ObjectIdentifier.init)).count == layers.count,
-                  plan.valid(for: layers.count) else {
+                  plan.valid(for: views.count) else {
+                done("iOS 拒绝了动画参数")
+                return
+            }
+            var layers = views.map { $0.layer }
+            var paints: [Int: MioMotionGradient] = [:]
+            for (index, frame) in plan.layers.enumerated() {
+                guard let points = frame.paint else { continue }
+                guard let key = points.id, let paint = MioMotionGradient.resolve(key, in: views[index]) else {
+                    done("iOS 渐变图层不可用")
+                    return
+                }
+                layers[index] = paint.layer
+                paints[index] = paint
+            }
+            guard Set(layers.map(ObjectIdentifier.init)).count == layers.count else {
                 done("iOS 拒绝了动画参数或重复的图层")
                 return
             }
             let run = MioMotion(id: id, layers: layers, done: done)
             running[id] = run
-            run.start(plan)
+            run.start(plan, paints: paints)
         }
     }
 
@@ -76,12 +93,13 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
         onMain { running[id]?.end("已停止") }
     }
 
-    private func start(_ plan: MotionPlan) {
+    private func start(_ plan: MotionPlan, paints: [Int: MioMotionGradient]) {
         let duration = plan.duration / 1000
         let endsAtStart = plan.yoyo && plan.rounds.isMultiple(of: 2)
         let now = CACurrentMediaTime()
         Self.withoutActions {
-            for (layer, frames) in zip(layers, plan.layers) {
+            for (index, frames) in plan.layers.enumerated() {
+                let layer = layers[index]
                 var animations = [CAAnimation]()
                 var endpoint = Endpoint()
                 if let alpha = frames.opacity {
@@ -93,6 +111,11 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
                     let values = axes.values.map { NSValue(caTransform3D: MotionPose($0).transform) }
                     animations.append(axes.animation("transform", values, duration))
                     endpoint.transform = (endsAtStart ? values[0] : values[values.count - 1]).caTransform3DValue
+                }
+                if let track = frames.paint, let paint = paints[index] {
+                    let values = track.values.map { paint.locations($0[0]) }
+                    animations.append(track.animation("locations", values, duration))
+                    endpoint.locations = endsAtStart ? values[0] : values[values.count - 1]
                 }
                 endpoints.append(endpoint)
                 endpoint.apply(to: layer)
@@ -160,9 +183,11 @@ private struct MotionPlan: Decodable {
     struct Layer: Decodable {
         let opacity: Points?
         let transform: Points?
+        let paint: Points?
     }
 
     struct Points: Decodable {
+        let id: String?
         let times: [Double]
         let values: [[Double]]
         let curves: [[Float]]
@@ -189,8 +214,13 @@ private struct MotionPlan: Decodable {
         guard duration > 0, rounds >= 0, offset >= 0,
               rounds == 0 || offset < duration * Double(rounds), layers.count == count else { return false }
         return layers.allSatisfy { layer in
-            (layer.opacity != nil || layer.transform != nil) &&
-            layer.opacity?.valid(1) != false && layer.transform?.valid(5) != false
+            if let paint = layer.paint {
+                return layer.opacity == nil && layer.transform == nil && paint.valid(1) &&
+                    paint.values.allSatisfy { (0...1).contains($0[0]) } &&
+                    paint.curves.allSatisfy { (0...1).contains($0[1]) && (0...1).contains($0[3]) }
+            }
+            return (layer.opacity != nil || layer.transform != nil) &&
+                layer.opacity?.valid(1) != false && layer.transform?.valid(5) != false
         }
     }
 }

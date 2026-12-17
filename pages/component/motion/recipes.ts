@@ -43,3 +43,19 @@ export function sequence(api: Motion, stars: UniElement[], sparks: UniElement[],
 	})
 	return { handle: line.play(), posesAt: (ms: number) => paths.map(path => path.sample(ms * speed)) }
 }
+
+/** 整段文字只占一个目标。光条的底色不动，移动的是它的透明度遮罩。 */
+export function sweep(api: Motion, label: UniElement, bar: UniElement | null,
+	palette: { secondaryColor: string, primary: string, primaryText: string }, glint: string) {
+	const base = palette.secondaryColor
+	const travel = { position: -.25, width: .5 }
+	const end = { position: 1.25 }
+	const text = api.gradient(label, { ...travel, clip: 'text', colors: [base, glint, base] }, end)
+	if (!text.active) return text.reason ?? '文字图层不可用'
+	if (!bar) return [text]
+	const fill = api.gradient(bar, { colors: [palette.primaryText, palette.primary, palette.primaryText] })
+	const mask = api.mask(bar, { ...travel, colors: ['#0000', '#000f', '#0000'] }, end)
+	if (fill.active && mask.active) return [text, mask]
+	api.dispose()
+	return fill.reason ?? mask.reason ?? '遮罩图层不可用'
+}

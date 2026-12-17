@@ -1,20 +1,23 @@
 import { clock, type Clock } from './clock'
 import { bindDrag } from './drag'
 import type { Bind } from './drag-plan'
+import { mountGradient, type AttachGradient } from './gradient'
 import type { AttachFollow } from './follow'
 import type { AttachPan } from './pan'
 import { trackScopes } from './linked-tracks'
+import { cleanup } from './ownership'
 import { play, type Submit } from './playback'
 import { effect } from './properties'
 import { sceneScope } from './scene'
 import type { AttachScene } from './scene-plan'
 import { timeline } from './timeline'
-import type { DragHandle, Motion, MotionOptions, PlatformPath, Playback, PlaybackOptions } from './types'
+import type { DragHandle, Motion, MotionGradient, MotionOptions, PlatformPath, Playback, PlaybackOptions } from './types'
 
 export interface Backend {
 	path: PlatformPath
 	submit: Submit
 	bind?: Bind
+	attachGradient?: AttachGradient
 	attachScene?: AttachScene
 	attachPan?: AttachPan
 	attachFollow?: AttachFollow
@@ -23,19 +26,24 @@ export interface Backend {
 export function createMotionEngine(options: MotionOptions = {}, backend?: Backend, time: Clock = clock): Motion {
 	const forced = options.driver === 'script'
 	const active = new Set<Playback>()
+	const paints = new Set<MotionGradient>()
+	const attach = forced && backend?.path === 'ios' ? undefined : backend?.attachGradient
 	const gestures = new Set<DragHandle>()
+	let disposing = false
 	let scenes: ReturnType<typeof sceneScope> | undefined
 
 	function shared() {
-		return scenes ??= sceneScope(time, forced, fx, forced ? undefined : backend)
+		return scenes ??= sceneScope(time, forced, fx, () => disposing, forced ? undefined : backend)
 	}
 
 	function build(settings: PlaybackOptions = {}) {
-		return timeline(settings, plan => play(plan, settings, active, time, backend, forced))
+		return timeline(settings, plan => play(plan, settings, active, time, backend, forced, disposing))
 	}
 
 	const fx: Motion = {
 		effect,
+		gradient: (target, from, to) => mountGradient(paints, disposing ? undefined : attach, target, from.clip ?? 'background', from, to),
+		mask: (target, from, to) => mountGradient(paints, disposing ? undefined : attach, target, 'mask', from, to),
 		value: initial => shared().value(initial),
 		scene: (declare, options) => shared().scene(declare, options),
 		timeline: build,
@@ -43,12 +51,19 @@ export function createMotionEngine(options: MotionOptions = {}, backend?: Backen
 		to: (target, props) => build(props).to(target, props).play(),
 		fromTo: (target, from, to) => build(to).fromTo(target, from, to).play(),
 		keyframes: (target, frames, timing = {}) => build(timing).keyframes(target, frames, timing).play(),
-		bindDrag: (area, config) => bindDrag(area, config, gestures, time, backend?.bind, forced),
+		bindDrag: (area, config) => bindDrag(area, config, gestures, time, backend?.bind, forced, disposing),
 		dispose() {
-			for (const stop of Array.from(trackScopes.get(fx)?.stops ?? [])) stop()
-			scenes?.dispose()
-			for (const gesture of Array.from(gestures)) gesture.dispose()
-			for (const handle of Array.from(active)) handle.cancel()
+			if (disposing) return
+			disposing = true
+			try {
+				cleanup([
+					...Array.from(trackScopes.get(fx)?.stops ?? []),
+					() => scenes?.dispose(),
+					...Array.from(gestures, handle => handle.dispose),
+					...Array.from(active, handle => handle.cancel),
+					...Array.from(paints, handle => handle.dispose)
+				])
+			} finally { disposing = false }
 		}
 	}
 	if (!forced && backend?.path === 'ios' && backend.attachScene) trackScopes.set(fx, { attach: backend.attachScene, clock: time, stops: new Set() })

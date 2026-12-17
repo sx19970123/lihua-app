@@ -1,3 +1,4 @@
+import { gradientBinding } from './gradient'
 import { curveFor, linear, type Curve } from './easing'
 import { channel, interpolate, isEffect, properties, read, type Property, type Values } from './properties'
 import type { Keyframe, MotionProps, MotionTarget, Playback, PlaybackOptions, Targets, Timeline, Timing } from './types'
@@ -59,6 +60,8 @@ function compile(clips: Clip[], duration: number, options: PlaybackOptions): Pla
 	for (const clip of clips.slice().sort((a, b) => a.start - b.start)) {
 		let tracks = groups.get(clip.target)
 		if (!tracks) {
+			const paint = gradientBinding(clip.target)
+			if (paint === null || paint?.node.isConnected === false) throw new Error('渐变图层未挂载或已释放')
 			tracks = new Map()
 			groups.set(clip.target, tracks)
 		}

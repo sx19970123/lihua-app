@@ -66,7 +66,7 @@ function browser(t) {
     })
 }
 
-test('真实 Web Animations 同步多节点，中断后接续，触摸取消后还能斜拖选择', { timeout: 20000 }, async t => {
+async function page(t) {
     const send = browser(t)
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
@@ -91,6 +91,13 @@ test('真实 Web Animations 同步多节点，中断后接续，触摸取消后�
         map.type = 'importmap'
         map.textContent = JSON.stringify(${JSON.stringify(sources())})
         document.head.append(map)
+    })()`)
+    return { call, evaluate, until }
+}
+
+test('真实 Web Animations 同步多节点，中断后接续，触摸取消后还能斜拖选择', { timeout: 20000 }, async t => {
+    const { call, evaluate, until } = await page(t)
+    await evaluate(`(async () => {
         const { createMotion } = await import('motion/index')
         const { bindDeck } = await import('motion/deck')
         const fx = createMotion(), x = fx.value(0), events = []
@@ -170,4 +177,42 @@ test('真实 Web Animations 同步多节点，中断后接续，触摸取消后�
     await until('xy()[1] === 380')
     assert.deepEqual(await evaluate('[xy(), events]'), [[80, 380], ['下']])
     assert.deepEqual(await evaluate('fx.dispose(); [document.getAnimations().length, nodes.area.style.touchAction]'), [0, ''])
+})
+
+test('真实 Web 逐帧核对文字与遮罩位置，暂停、反向和释放保留宿主的内容和样式', { timeout: 20000 }, async t => {
+    const { evaluate, until } = await page(t)
+    await evaluate(`(async () => {
+        const { createMotion } = await import('motion/index')
+        const fx = createMotion()
+        const text = document.body.appendChild(document.createElement('div'))
+        text.textContent = '正在思考下一步'
+        text.style.cssText = 'width:200px;font:20px sans-serif;color:green;background-position:10% 25%'
+        const from = { colors: ['#456', '#abc', '#456'], width: .5, position: -.25 }
+        const paint = fx.gradient(text, { ...from, clip: 'text' }, { position: 1.25 })
+        const mask = fx.mask(text, { ...from, colors: ['#0000', '#000f', '#0000'] }, { position: 1.25 })
+        const job = fx.to([paint, mask], { value: 1, duration: 1600, ease: 'linear', repeat: -1 })
+        const positions = () => {
+            const style = getComputedStyle(text)
+            return [parseFloat(style.backgroundPosition), parseFloat(style.maskPosition)]
+        }
+        Object.assign(window, { fx, text, paint, mask, job, positions })
+    })()`)
+    assert.deepEqual(await evaluate(`[job.path, text.childNodes.length, text.getAnimations().length,
+        getComputedStyle(text).backgroundClip, getComputedStyle(text).webkitTextFillColor]`),
+        ['web', 1, 2, 'text', 'rgba(0, 0, 0, 0)'])
+    await until('positions()[0] < 80 && positions()[0] > 15')
+    const [x, y] = await evaluate('positions()')
+    assert.ok(Math.abs(x - y) < .05, '同一帧内文字和遮罩同步')
+    assert.deepEqual(await evaluate('job.pause(); job.seek(800); positions()'), [50, 50])
+    assert.equal(await evaluate('text.getAnimations().length'), 0)
+    await delay(40)
+    assert.deepEqual(await evaluate('positions()'), [50, 50])
+    await evaluate("text.textContent = '新文字'; job.reverse(); job.resume()")
+    await until('positions()[0] > 53')
+    assert.deepEqual(await evaluate(`paint.dispose(); [job.state, mask.active, text.getAnimations().length,
+        text.style.backgroundPosition, text.style.webkitTextFillColor, text.textContent]`),
+        ['cancelled', true, 0, '10% 25%', '', '新文字'])
+    assert.deepEqual(await evaluate(`fx.dispose(); [text.style.maskImage, text.style.maskPosition,
+        text.style.backgroundImage, text.style.backgroundClip, getComputedStyle(text).color]`),
+        ['', '', '', '', 'rgb(0, 128, 0)'])
 })

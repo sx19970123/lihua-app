@@ -657,3 +657,52 @@ test('Motion 兼容手势没有订阅档位变化时，解除绑定依然取得�
     assert.equal(thumb.x, 161)
     api.dispose()
 })
+
+test('Motion 旧取消回调抛错不遗留半接管的任务，其他冲突通道仍全部释放', () => {
+    const { api, pending } = fakeTime()
+    const a = target(), b = target()
+    api.to(a, { x: 3, onCancel() { throw new Error('业务取消异常') } })
+    const other = api.to(b, { x: 20 })
+    let ghost = 0
+    assert.throws(() => api.to([a, b], { x: 10, onCancel() { ghost++ } }), /业务取消异常/)
+    assert.equal(other.state, 'cancelled')
+    assert.equal(pending.size, 0)
+    const job = api.to([a, b], { x: 4 })
+    job.finish()
+    api.dispose()
+    assert.deepEqual([a.x, b.x, ghost], [4, 4, 0])
+})
+
+test('Motion 启动时的回退回调抛错后不遗留循环或播放权', () => {
+    const { api, pending, advance } = fakeTime()
+    const a = target()
+    let ghost = 0
+    const fail = () => { throw new Error('回退通知失败') }
+    assert.throws(() => api.to(a, { x: 1, repeat: -1, onFallback: fail, onCancel() { ghost++ } }), /通知失败/)
+    assert.equal(pending.size, 0)
+    const input = api.value(0)
+    assert.throws(() => input.to(10, { onFallback: fail, onCancel() { ghost++ } }), /通知失败/)
+    assert.deepEqual([input.target, pending.size], [null, 0])
+    input.to(100, { ...linear, onCancel: fail })
+    advance(30)
+    assert.throws(() => input.to(20, { onCancel() { ghost++ } }), /通知失败/)
+    assert.deepEqual([input.value, input.target, pending.size], [30, null, 0])
+    api.to(a, { x: 30 }).finish()
+    api.dispose()
+    assert.deepEqual([a.x, ghost], [30, 0])
+})
+
+test('Motion 取消回调在抛错前再次改目标时，新任务仍是唯一写入者', () => {
+    const { api, pending, advance } = fakeTime()
+    const input = api.value(0)
+    let latest
+    input.to(10, { ...linear, onCancel() {
+        latest = input.to(99, linear)
+        throw new Error('旧回调')
+    } })
+    assert.throws(() => input.to(20, linear), /旧回调/)
+    assert.equal(input.target, 99)
+    assert.equal(pending.size, 1)
+    advance(100)
+    assert.deepEqual([input.value, latest.state, pending.size], [99, 'finished', 0])
+})

@@ -23,7 +23,7 @@ export function cycleTime(plan: Plan, position: number): number {
 }
 
 export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>, clock: Clock,
-	backend: Backend | undefined, forced: boolean): Playback {
+	backend: Backend | undefined, forced: boolean, disposing: boolean): Playback {
 	const { duration, repeat } = plan
 	const limit = repeat === -1 ? Infinity : duration * (repeat + 1)
 	const claims = plan.nodes.map(node => ({ target: node.target, keys: channels(node) }))
@@ -52,11 +52,15 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		old?.()
 	}
 
-	function close(next: PlaybackState) {
+	function remove(next: PlaybackState) {
+		if (!active.delete(handle)) return false
 		state = next
-		detach()
-		release(handle, claims)
-		active.delete(handle)
+		try { detach() } finally { release(handle, claims) }
+		return true
+	}
+
+	function close(next: PlaybackState) {
+		if (!remove(next)) return
 		if (next === 'finished') options.onComplete?.()
 		else if (next === 'cancelled') options.onCancel?.()
 		else if (next === 'failed') options.onError?.(reason!)
@@ -102,8 +106,15 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		const changed = path !== 'script' || reason !== why
 		path = 'script'
 		reason = why
-		stop = clock.subscribe(tick)
-		if (!forced && changed) options.onFallback?.(why)
+		try {
+			stop = clock.subscribe(tick)
+			if (!forced && changed) options.onFallback?.(why)
+		} catch (cause) {
+			// 回调可能在句柄返回前抛错。撤销订阅，不给调用方留下无法取消的循环。
+			reason = String(cause)
+			remove('failed')
+			throw cause
+		}
 	}
 
 	function start() {
@@ -138,6 +149,7 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 				if (render(absolute(clock.now()), true)) script(error)
 			})
 		} catch (error) {
+			if (!active.has(handle)) throw error
 			result = '平台提交失败 · ' + String(error)
 		}
 		if (revision !== turn) {
@@ -195,10 +207,20 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		finish
 	}
 
+	if (disposing) {
+		state = 'cancelled'
+		return handle
+	}
 	active.add(handle)
-	const interrupted = claim(handle, claims)
-	if (!active.has(handle)) return handle
-	if (interrupted) rebase(plan)
+	try {
+		const interrupted = claim(handle, claims)
+		if (!active.has(handle)) return handle
+		if (interrupted) rebase(plan)
+	} catch (error) {
+		active.delete(handle)
+		release(handle, claims)
+		throw error
+	}
 	ready = true
 	if (duration === 0) {
 		if (render(0, true)) close('finished')

@@ -29,7 +29,7 @@ export function channel(key: Property) {
 	return transforms.includes(key) ? 'transform' : key
 }
 
-function parseColor(text: string): number {
+export function parseColor(text: string): number {
 	if (typeof text !== 'string' || !/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(text)) {
 		throw new RangeError('颜色请使用十六进制 RGB 或 RGBA')
 	}
@@ -108,7 +108,7 @@ export function transform(values: Values, base: Values = values): string {
 		(values.scaleY ?? base.scaleY) + ')'
 }
 
-function styleValue(key: Property, value: number) {
+export function styleValue(key: Property, value: number) {
 	if (lengths.includes(key)) return value + 'px'
 	if (key === 'color' || key === 'backgroundColor') {
 		return 'rgba(' + (value >>> 24) + ',' + ((value >>> 16) & 255) + ',' + ((value >>> 8) & 255) +

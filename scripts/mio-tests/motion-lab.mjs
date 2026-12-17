@@ -23,8 +23,8 @@ test('Motion 调试页每次只挂载当前场景的参考实现，切换条件�
         transition: 'mio-transition', sequence: 'IconMotionView', loop: 'mio-text', drag: 'mio-slider',
         elastic: 'mio-switch', value: 'mio-count-to', layout: 'mio-resize-transition', draw: 'mio-progress-circle'
     }
-    assert.deepEqual(new Set(page.options.map(item => item.value)), new Set([...Object.keys(markers), 'deck']))
-    for (const option of page.options.filter(item => item.value !== 'deck')) {
+    assert.deepEqual(new Set(page.options.map(item => item.value)), new Set([...Object.keys(markers), 'deck', 'gradient']))
+    for (const option of page.options.filter(item => item.value in markers)) {
         page.selectScene(option.value)
         await nextTick()
         assert.equal(page.sample.id, option.value)
@@ -176,7 +176,7 @@ test('Motion 轨道量测晚于卸载返回时不绑定手势，运行中的循�
     }
     const mocks = {
         createMotion: () => api, numberOutput: () => ({}), circleOutput: () => ({}),
-        sequence() {}, transition() {}, readElementRect: () => measurement.promise,
+        sequence() {}, transition() {}, sweep() {}, readElementRect: () => measurement.promise,
         observeElementSize: () => null
     }
     const input = id => ({ run: 1, driver: 'auto', speed: 1, sample: sampleFor(id, false, 0) })
@@ -208,7 +208,7 @@ test('Motion 收展读取完整自然高度，快速收起不再量测或按行�
                 dispose() {}
             }),
             numberOutput: () => ({}), circleOutput: () => ({}),
-            sequence() {}, transition() {}, readElementRect: async () => ({ height: heights.shift() }),
+            sequence() {}, transition() {}, sweep() {}, readElementRect: async () => ({ height: heights.shift() }),
             observeElementSize: () => null
         })
     await new Promise(resolve => setImmediate(resolve))
@@ -245,4 +245,108 @@ test('划卡只保留自动与强制兼容，隐藏、复位或切换场景会�
     page.selectRoute('original')
     await nextTick()
     assert.equal(page.original, true)
+})
+
+test('扫光只支持 Motion 与强制兼容，隐藏后废弃旧回调，慢放和光条条件在重播时保留', async t => {
+    const { page, hide, show } = await lab(t)
+    page.selectRoute('original')
+    page.selectScene('gradient')
+    await nextTick()
+    assert.deepEqual(page.routes.map(r => r.value), ['auto', 'script'])
+    assert.equal(page.route, 'auto')
+    page.setSlow(true)
+    page.setOption(true)
+    await nextTick()
+    page.advance()
+    assert.deepEqual(page.sample, { id: 'gradient', trigger: 1, mask: true })
+    const run = page.run
+    hide()
+    page.onStatus(run, { path: 'Web 动画', state: 'running' })
+    assert.equal(page.mounted, false)
+    show()
+    await nextTick()
+    assert.deepEqual([page.mounted, page.slow, page.sample.mask, page.sample.trigger], [true, true, true, 0])
+    page.onStatus(run, { path: '迟到', state: 'running' })
+    assert.equal(page.playing, false)
+})
+
+test('扫光在量测完成后只挂载一次，主题变化、重播与卸载都会释放旧图层', async t => {
+    const { reactive } = await import('vue')
+    const theme = reactive({ isDark: false })
+    const calls = []
+    const api = {
+        to(paints, settings) {
+            calls.push([paints.length, settings.duration, settings.repeat])
+            return { path: 'web', state: 'running', pause() {}, seek() {}, resume() {} }
+        },
+        dispose() { calls.push('dispose') }
+    }
+    const stage = await mount(t, 'pages/component/motion/stage.uvue', {
+        run: 1, driver: 'auto', speed: .25, sample: sampleFor('gradient', true, 0)
+    }, {
+        createMotion: () => api, numberOutput: () => ({}), circleOutput: () => ({}),
+        sequence() {}, transition() {}, readElementRect: async () => ({ width: 120 }),
+        useMioTheme: () => theme,
+        sweep(fx, label, bar, palette, glint) {
+            assert.equal(fx, api)
+            assert.equal(glint, theme.isDark ? palette.emphasisColor : palette.fourthColor)
+            return [{}, {}]
+        }
+    })
+    await new Promise(resolve => setImmediate(resolve))
+    const shot = [2, 7200, -1]
+    assert.deepEqual(calls, [shot])
+    theme.isDark = true
+    await nextTick()
+    stage.props.sample = sampleFor('gradient', true, 1)
+    await nextTick()
+    stage.unmount()
+    assert.deepEqual(calls, [shot, 'dispose', shot, 'dispose', shot, 'dispose'])
+})
+
+test('扫光离屏暂停、回屏续播，手动暂停与取消跨主题保留，隐藏期间不再重启', async t => {
+    const { reactive, ref } = await import('vue')
+    const theme = reactive({ isDark: false }), near = ref(true)
+    let runs = 0, current
+    const api = {
+        to(_, { onCancel }) {
+            runs++
+            current = {
+                path: 'web', state: 'running', time: 730,
+                pause() { this.state = 'paused' }, resume() { this.state = 'running' },
+                seek(value) { this.time = value }, cancel() { this.state = 'cancelled'; onCancel() }
+            }
+            return current
+        },
+        dispose() {}
+    }
+    const stage = await mount(t, 'pages/component/motion/stage.uvue', {
+        run: 11, driver: 'auto', speed: 1, sample: sampleFor('gradient', false, 0)
+    }, {
+        createMotion: () => api, numberOutput: () => ({}), circleOutput: () => ({}),
+        sequence() {}, transition() {}, readElementRect: async () => ({ width: 120 }),
+        useMioTheme: () => theme, useProgressVisibility: () => near, sweep: () => [{}]
+    })
+    await new Promise(resolve => setImmediate(resolve))
+    const visibility = async value => { near.value = value; await nextTick() }
+    await visibility(false)
+    assert.equal(current.state, 'paused')
+    await visibility(true)
+    assert.equal(current.state, 'running')
+    stage.state.control('toggle')
+    current.time = 590
+    await visibility(false)
+    theme.isDark = true
+    await nextTick()
+    await visibility(true)
+    assert.deepEqual([runs, current.state, current.time], [2, 'paused', 590])
+    stage.state.control('cancel')
+    theme.isDark = false
+    await nextTick()
+    assert.equal(runs, 2)
+    assert.equal(stage.events.at(-1)[2].path, '静态文字')
+    stage.unmount()
+    theme.isDark = true
+    await nextTick()
+    assert.equal(runs, 2)
 })

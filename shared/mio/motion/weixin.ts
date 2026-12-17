@@ -1,12 +1,14 @@
+import { cssGradient } from './gradient-css'
+import type { GradientDriver } from './gradient'
 import type { Backend } from './engine'
 import { compileLayers, type Points } from './keyframes'
 import { transform } from './properties'
 import { clock } from './clock'
 
-type Key = 'transform' | 'opacity'
+type Key = 'transform' | 'opacity' | 'paint'
 interface Segment {
 	node: UniElement
-	key: Key
+	key: string
 	from: string
 	to: string
 	start: number
@@ -15,9 +17,9 @@ interface Segment {
 }
 
 // 同一元素的位移和透明度可能分属不同的播放。每次只撤销自己登记的过渡。
-const transitions = new WeakMap<UniElement, { saved: string, rules: Map<Key, string> }>()
+const transitions = new WeakMap<UniElement, { saved: string, rules: Map<string, string> }>()
 
-function rule(node: UniElement, key: Key, value?: string) {
+function rule(node: UniElement, key: string, value?: string) {
 	if (!node.style) {
 		transitions.delete(node)
 		if (value) throw new Error('微信动画节点已卸载')
@@ -35,21 +37,22 @@ function rule(node: UniElement, key: Key, value?: string) {
 	node.style.setProperty('transition', Array.from(entry.rules.values()).join(', ') || entry.saved || 'none')
 }
 
-function pose(key: Key, values: number[]) {
+function pose(key: Key, values: number[], css?: GradientDriver['css']) {
+	if (css) return css.at(values[0])
 	const [x, y, rotate, scaleX, scaleY] = values
 	return key === 'opacity' ? String(x) : transform({ x, y, rotate, scaleX, scaleY })
 }
 
 /** 一条 CSS 过渡可以包含前后停留，但中途不能改变方向或更换曲线。 */
-function segment(node: UniElement, key: Key, points: Points, duration: number) {
+function segment(node: UniElement, key: Key, points: Points, duration: number, css?: GradientDriver['css']) {
 	let result: Segment | undefined
 	for (let i = 0; i < points.curves.length; i++) {
-		const from = pose(key, points.values[i]), to = pose(key, points.values[i + 1])
+		const from = pose(key, points.values[i], css), to = pose(key, points.values[i + 1], css)
 		if (from === to) continue
 		if (result) return null
 		const [x1, y1, x2, y2] = points.curves[i]
 		result = {
-			node, key, from, to, start: duration * points.times[i], end: duration * points.times[i + 1],
+			node, key: css?.key ?? key, from, to, start: duration * points.times[i], end: duration * points.times[i + 1],
 			curve: x1 === y1 && x2 === y2 ? 'linear' : 'cubic-bezier(' + [x1, y1, x2, y2].join(',') + ')'
 		}
 	}
@@ -59,6 +62,7 @@ function segment(node: UniElement, key: Key, points: Points, duration: number) {
 /** 小程序编译器把 UniElement.style 送到当前组件内的 WXS。只在轮次边界写样式。 */
 export const weixin: Backend = {
 	path: 'weixin',
+	attachGradient: cssGradient('weixin'),
 	submit(plan, position, backwards, end) {
 		if (plan.yoyo && plan.repeat !== 0) return '往返循环由通用时钟执行'
 		if (plan.duration < 34) return '短动画由通用时钟执行'
@@ -66,16 +70,16 @@ export const weixin: Backend = {
 		if (plan.nodes.some(node => node.tracks.some(track => track.spans.length > 1))) {
 			return '微信多段轨迹由通用时钟执行'
 		}
-		const batch = compileLayers(plan, position, backwards)
+		const batch = compileLayers(plan, position, backwards, 'weixin')
 		if (typeof batch === 'string') return batch
 		const { duration, elements, layers, rounds, offset } = batch
 		const segments: Segment[] = []
 		const phase = offset % duration
 		for (let i = 0; i < elements.length; i++) {
-			for (const key of ['opacity', 'transform'] as const) {
+			for (const key of ['opacity', 'transform', 'paint'] as const) {
 				const points = layers[i][key]
 				if (!points) continue
-				const part = segment(elements[i], key, points, duration)
+				const part = segment(elements[i], key, points, duration, key === 'paint' ? layers[i].paint?.css : undefined)
 				if (part === null) return '微信多段轨迹由通用时钟执行'
 				if (!part) continue
 				if (phase > part.start && phase < part.end && part.curve !== 'linear') {

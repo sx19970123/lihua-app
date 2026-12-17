@@ -2,7 +2,7 @@
 
 0.1.0 · iOS、Web、微信小程序 · [实施与验证](./mio-motion.md) · [类型定义](../shared/mio/motion/types.ts) · [调试页](../pages/component/motion.uvue)
 
-Mio Motion 将一组目标、时间关系和结束条件交给同一个执行器。iOS 标准版优先提交 Core Animation，Web 使用 Web Animations，微信小程序使用视图层过渡和 WXS 手势。需要真实布局、格式化或绘制时共用脚本时钟。调用方可以查询实际路径。
+Mio Motion 将一组目标、时间关系和结束条件交给同一个执行器。iOS 标准版优先提交 Core Animation，Web 使用 Web Animations，微信小程序使用视图层过渡和 WXS 手势。单纯移动[渐变或遮罩](#渐变与遮罩)可走平台动画。需要真实布局、格式化或自定义绘制时共用脚本时钟。调用方可以查询实际路径。
 
 首版提供三种联动入口。给一组已知目标编排动作时用 `timeline`，单轴拖动与简单映射用 [`bindDrag`](#拖动联动)。多个节点需要共享进度、手势或条件时，用 [`fx.scene`](#共享运动值与多节点绑定) 声明整组关系。支持[二维手势与松手决策](#二维手势与松手决策)。[平台表](./mio-motion-scene.md#五端执行与回退)列出了哪些计算能交给执行端。
 
@@ -22,7 +22,7 @@ import type { Playback, MotionProps } from '@/shared/mio/motion/index'
 | Lite | `dist/motion/lite/uni_modules/` | 只需 `mio-motion`。包含 Web 和微信执行层，App 使用通用实现 |
 | 标准版 | `dist/motion/standard/uni_modules/` | `mio-motion` 与 `mio-native-motion`。iOS 首次使用和原生源码变更后重新编译包含插件的基座 |
 
-外部工程改从 `@/uni_modules/mio-motion/index` 导入。同一个应用只使用一个入口，确保节点写入权由同一份模块管理。Motion 不依赖 Vue、业务代码或 Mio UI。标准版 iOS 需要插件源码参与构建。运行基座缺少插件时自动改用通用实现。Web 和微信在两版中的执行逻辑相同。
+外部工程改从 `@/uni_modules/mio-motion/index` 导入。同一个应用只使用一个入口，确保节点写入权由同一份模块管理。Motion 不依赖 Vue、业务代码或 Mio UI。标准版 iOS 需要插件源码参与构建。运行基座缺少插件时，普通轨道自动改用通用实现，无法绘制的渐变和文字遮罩保留原样。Web 和微信在两版中的执行逻辑相同。
 
 ## 最小用法
 
@@ -87,11 +87,13 @@ Mio UI 的[公开动效预设](./mio-motion.md#动效组件的公开范围)只�
 | `fx.timeline(options?)` | `Timeline` | 链式编排，调用 `play()` 才提交，可再次播放 |
 | `fx.bindDrag(area, options)` | `DragHandle` | 在命中区域绑定单指拖动，联动一个或多个目标 |
 | `fx.effect(initial, write)` | `MotionEffect` | 给可复用的数值、文字或绘制适配器登记写入函数 |
+| [`fx.gradient(node, from, to?)`](#渐变与遮罩) | `MotionGradient` | 在节点上挂载线性渐变，支持背景与整段文字 |
+| [`fx.mask(node, from, to?)`](#渐变与遮罩) | `MotionGradient` | 在节点上挂载透明度渐变遮罩 |
 | `fx.value(initial)`（试用） | `MotionValue` | 在多次播放间保留数值，支持[派生计算和轨迹快照](./mio-motion-scene.md#通用执行层用法) |
 | `fx.scene(declare, options?)`（试用） | `MotionScene` | 同步声明[多节点绑定和阈值事件](./mio-motion-scene.md#第一组用例)。可查 `path` 和 `reason`，按需读取 `snapshot()` 与 `presentation()` |
-| `fx.dispose()` | `void` | 取消本实例的在途播放，解除场景、手势和时钟订阅。可重复调用，之后可以开始新一轮 |
+| `fx.dispose()` | `void` | 取消本实例的在途播放，解除场景、手势、绘制层和时钟订阅。清理期间取消回调不能重启本实例，返回后可复用 |
 
-`target` 支持单节点、数值效果或非空目标数组。时间用毫秒，位置与尺寸用逻辑 px，角度用度。所有时长和位置参数要求有限数字，时长不能为负。
+`target` 支持单节点、数值效果、渐变绘制层或非空目标数组。时间用毫秒，位置与尺寸用逻辑 px，角度用度。所有时长和位置参数要求有限数字，时长不能为负。
 
 | 属性 | 取值与初始值 |
 | --- | --- |
@@ -100,7 +102,7 @@ Mio UI 的[公开动效预设](./mio-motion.md#动效组件的公开范围)只�
 | `opacity` | 限制在 0 到 1，先读已知值，再读样式，缺省为 1 |
 | `width`、`height`、`borderRadius` | 非负像素。首次写入时可用 `set` 或 `fromTo` 指定起点 |
 | `color`、`backgroundColor` | 十六进制 RGB / RGBA，支持 3、4、6、8 位。按通道插值 |
-| `value` | 只用于数值效果。样式与数值效果可以编排在同一时间线上 |
+| `value` | 数值效果与渐变使用这个属性，可与普通节点在同一时间线上编排 |
 
 Motion 不解析已有的任意变换矩阵，不自动量测 `auto`、百分比或整页布局。首次调用时已有变换需要显式告知 Motion。布局变化可在外部异步量测后传入数值。收展样例把内容裁切在外层，过渡外层的真实 `height`，下方节点按文档流移动。布局成本需要单独核对。
 
@@ -152,13 +154,65 @@ job.resume()
 - `state` 为 `running`、`paused`、`finished`、`cancelled` 或 `failed`。`duration` 是单轮时长，`time` 是考虑往返方向的当前轮时间。延时与缓动会影响实际位移，不能用 `time / duration` 直接推断屏幕上的位置。零时长可能同步完成，回调中避免读取尚未完成赋值的句柄变量。
 - `path` 为 `ios`、`web`、`weixin`、`script` 或 `instant`。`reason` 提供选择通用路径或失败的原因。自动选择通用路径会通知 `onFallback`。写入不可恢复地失败会通知 `onError`。指定 `createMotion({ driver: 'script' })` 可做对照，主动选择通用实现不报回退。
 
-普通补间和时间线在 iOS 和 Web 可以整组执行已知的变换和透明度，普通补间提交端点和曲线。弹簧、多轴异步和大角度旋转按需要预采样。单通道超过 600 个关键点、存在中段离散跳变、负缩放或相邻采样角度相差至少 180°，都会整组使用通用时钟。需要数值绘制、颜色、圆角、布局或插件不可用时也走通用时钟。原生执行过程中丢失图层时按经过时间接续。已回退的任务不会因暂停、反向或跳转再次试探同一个插件。启动新任务时会重新选择。`fx.scene` 在 iOS 由独立的显示时钟采样，允许负缩放和多圈旋转。
+普通补间和时间线在 iOS 和 Web 可以整组执行已知的变换、透明度和渐变位移，普通补间提交端点和曲线。弹簧、多轴异步和大角度旋转按需要预采样。单通道超过 600 个关键点、存在中段离散跳变、负缩放或相邻采样角度相差至少 180°，都会整组使用通用时钟。需要数值绘制、颜色、圆角、布局或插件不可用时也走通用时钟。原生执行过程中丢失图层时按经过时间接续。已回退的任务不会因暂停、反向或跳转再次试探同一个插件。启动新任务时会重新选择。`fx.scene` 在 iOS 由独立的显示时钟采样，允许负缩放和多圈旋转。
 
-Web 为透明度和变换分别保留缓动曲线，组内共用文档时间起点。全部完成后写入最终样式并释放动画。缺少可用的 `Element.animate()`、部分节点提交失败或播放中被浏览器撤销时，整组切到通用时钟。
+Web 为透明度、变换和渐变位移分别保留缓动曲线，组内共用文档时间起点。全部完成后写入最终样式并释放动画。缺少可用的 `Element.animate()`、部分节点提交失败或播放中被浏览器撤销时，整组切到通用时钟。
 
-微信对每个节点的 `transform` 和 `opacity` 各支持一段 CSS 过渡，可以分设延迟、时长和缓动。单向循环由 Motion 在轮次切换时重发端点。一轮短于 34ms、同一轨道有多段、往返循环、非线性曲线中途重新起播等情况会使用通用时钟。给 Motion 使用独立的包裹节点，避免同时从外部写 `transition`。
+微信对每个节点的 `transform`、`opacity`、背景位置和遮罩位置各支持一段 CSS 过渡，可以分设延迟、时长和缓动。单向循环由 Motion 在轮次切换时重发端点。一轮短于 34ms、同一轨道有多段、往返循环、非线性曲线中途重新起播等情况会使用通用时钟。给 Motion 使用独立的包裹节点，避免同时从外部写 `transition`。
 
 首版保留整组回退，范围限定在一次播放任务。例如一次 `timeline.play()` 同时改变遮罩透明度和内容高度，两者都会由 Motion 内部的脚本时钟推进。其他独立任务仍可由平台接管。播放调用无需判断平台或另写一套逐帧逻辑。
+
+## 渐变与遮罩
+
+在节点完成首次排版后挂载。下面的 `label` 是一个背景透明、带 `:flatten="false"` 的普通 `<text>`。整段文字仍在同一节点中。示例以亮色页面为例，正式使用时由调用方提供对应主题的颜色。
+
+```ts
+const fx = createMotion()
+const light = fx.gradient(label, {
+    clip: 'text',
+    colors: ['#505457', '#b5b9bd', '#505457'],
+    stops: [0, .5, 1],
+    width: .5, position: -.25
+}, { position: 1.25 })
+
+if (light.active) {
+    const job = fx.to(light, { value: 1, duration: 1800, ease: 'linear', repeat: -1 })
+    console.log(job.path, job.reason)
+} else {
+    console.log(light.reason)
+}
+// 组件卸载时调用 fx.dispose()。只移除这条光带时调用 light.dispose()。
+```
+
+`fx.gradient(node, from, to?)` 默认绘制背景。`from.clip` 也可选 `'text'`，亮带只覆盖字形。`fx.mask(node, from, to?)` 按渐变颜色的透明度显示整个节点及其子内容，`#0000` 完全透明，`#000f` 完全可见。颜色的 RGB 分量不影响遮罩。每个节点可同时挂一个填色层和一个透明度遮罩，再叠加位移、缩放等普通轨道。重复挂载同类图层会替换旧层，并取消写入旧层的整组任务。
+
+| `GradientFrame` 字段 | 取值与默认值 |
+| --- | --- |
+| `colors` | 起点至少两个十六进制 RGB 或 RGBA 颜色，支持 3、4、6、8 位。终点如指定，数量须与起点相同 |
+| `stops` | 与颜色等长的 0 到 1 非递减数组，允许重合。省略时等距分布 |
+| `angle` | CSS 角度，0° 向上，90° 向右，默认 90°。插值按给定角度变化 |
+| `width` | 在渐变方向上的相对宽度，大于 0 且不超过 1，默认 1 |
+| `position` | 相对中心位置，范围为 -0.5 到 1.5，默认 0.5。0 和 1 是节点在渐变方向的两端 |
+
+`to` 只需提供发生变化的字段，省略时直接显示起始渐变。`value` 是两份描述之间的进度，绘制时限制在 0 至 1。上例亮带半宽为 0.25，起点和终点都刚好在文字外，两端使用同一底色来消除循环接缝。`fx.set`、`fromTo`、`keyframes` 和时间线可直接使用绘制层。下面用同一份运动值来移动遮罩和指示点。
+
+```ts
+const fade = fx.mask(strip, { colors: ['#0000', '#000f', '#0000'], width: .5, position: 0 }, { position: 1 })
+if (fade.active) {
+    const progress = fx.value(0)
+    const group = fx.scene(s => {
+        s.bind(fade, { value: progress })
+        s.bind(dot, { x: progress.mul(120) })
+    })
+    progress.to(1, { duration: 600, ease: 'linear' })
+    // group.dispose() 解除绑定。fade.dispose() 还原宿主并解除仍在写入它的绑定。
+}
+```
+
+- 挂载失败时 `active` 为 `false`，`reason` 说明原因，保留原文或原样式。先判断 `active` 再编排。无效参数同步抛错。用 `light.path` 看绘制端，用 `job.path` 或 `group.path` 看本次播放实际走的路径。平台接管期间，`light.value` 是上一次脚本写入的进度，暂停、跳转、取消和完成时同步，不逐帧回传。
+- 只移动中心点时，iOS 标准版使用 Core Animation，Web 使用 Web Animations，微信小程序 WebView 使用 CSS 过渡。变化的颜色、停靠点、方向或宽度，以及 `scene` 中对绘制层的绑定由通用时钟采样。播放限制见[播放控制和诊断](#播放控制和诊断)。
+- iOS 需要包含新版插件的基座、独立视图和已排版的文字图层。Lite、旧基座、强制兼容模式和无法取字形时保留静态内容。已有 iOS 遮罩不会被覆盖。Web 和微信两版都提供绘制层，强制兼容时由脚本更新样式。使用支持文字裁切与 CSS 遮罩的渲染器，并为渐变预留独立的背景属性。
+- `pause()`、`cancel()`、`finish()` 都保留当前绘制层。`dispose()` 可重复调用，恢复挂载前的样式。换目标、卸载或长期停用时由调用方释放。更换颜色方案时重新挂载。参见[调试页的扫光示例](../pages/component/motion/recipes.ts)和[平台记录](./mio-motion.md#渐变遮罩与文字拆分)。
 
 ## 共享运动值与多节点绑定
 
@@ -186,6 +240,7 @@ job.resume()
 | `await progress.snapshot()` | 同一时刻的值、速度、目标、`phase`、剩余毫秒数 `remaining`、`timestamp`、`source`。`trajectory` 为轨迹估算，`native-frame` 为 iOS 最近提交的轨道时间，`web-animation` 依据浏览器动画时间 |
 | `await group.snapshot()`、`await group.presentation()` | 前者以显式创建的 `MotionValue` 为键，统一时间戳。后者只在可读取的 iOS 原生数值联动中返回节点的呈现层仿射矩阵与透明度，其余返回空 Map。快照不触发动画或通知 |
 | `s.bind(target, props)` | 可绑定平移、旋转、缩放、透明度、宽高和圆角。`scale` 占两轴，同一属性不可重复绑定。布局与圆角使整组使用通用时钟 |
+| `s.bind(paint, { value })` | 绑定[渐变或遮罩](#渐变与遮罩)进度，接收数字、运动值或派生表达式。同组用通用时钟更新 |
 | `group.path`、`group.reason`、`group.active` | 查看当前执行路径、原因和场景是否仍有效。启动被拒绝时整组交回脚本。运行中遇到无效运算或节点卸载会停止该组，并通过 `onError` 通知 |
 | `group.dispose()`、`fx.dispose()` | 前者释放该组的绑定、手势和条件动作，显式运动值的独立播放可继续。后者清理整个实例。组件卸载时调用 |
 
@@ -309,7 +364,7 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 
 ## 验证
 
-- `npm run mio:test` 验证共享逻辑、[运动值与联动](../scripts/mio-tests/motion-scene.mjs)、[Web 与微信执行层](../scripts/mio-tests/motion-platform.mjs)和页面生命周期，`npm run mio:check` 检查 Motion、UI 两套交付物各自的 Lite 和标准版。
+- `npm run mio:test` 验证共享逻辑、[渐变与遮罩](../scripts/mio-tests/motion-gradient.mjs)、[运动值与联动](../scripts/mio-tests/motion-scene.mjs)、[Web 与微信执行层](../scripts/mio-tests/motion-platform.mjs)和页面生命周期，`npm run mio:check` 检查 Motion、UI 两套交付物各自的 Lite 和标准版。
 - 本机装有 Chrome 或 Edge 时运行 `npm run motion:test:web`，可用 `MIO_BROWSER` 指定可执行文件路径。脚本使用临时配置和空白页，直接验证浏览器动画与触摸取消，不需要启动开发服务器。
 - 有 Swift 工具链时运行 `npm run motion:test:plan`，对照 TypeScript 生成的轨道位置、速度、节点结果和条件，无需模拟器。
 - Mac 上安装 Xcode 并启动一个 iOS 模拟器后，运行 `npm run motion:test:ios -- booted`。也可以将 `booted` 换成目标模拟器 UDID。命令通过真实 API 生成参数，用 UIKit 宿主检查图层和手势逻辑，结束后卸载临时测试应用。该命令不覆盖 DCloud 桥接，完整链路另见[iOS 原生联动验证](./mio-motion.md#ios-原生联动验证)。

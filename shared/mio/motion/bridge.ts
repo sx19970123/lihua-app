@@ -5,6 +5,9 @@ import type { Input, Phase } from './drag-plan'
 import type { SceneFrame } from './scene-plan'
 
 interface Bridge {
+	attachMotionGradient(id: string, target: UniElement, data: string): boolean
+	setMotionGradient(id: string, progress: number): boolean
+	detachMotionGradient(id: string): void
 	listenMotionScenes(input: (id: string, data: string) => void): void
 	attachMotionFollow(id: string, area: UniElement, data: string): boolean
 	syncMotionFollow(id: string, data: string): boolean
@@ -60,6 +63,20 @@ export function createBridge(plugin: Bridge): Backend {
 
 	return {
 		path: 'ios',
+		attachGradient(node, plan) {
+			if (typeof plugin.attachMotionGradient !== 'function' || typeof plugin.setMotionGradient !== 'function' ||
+				typeof plugin.detachMotionGradient !== 'function') return '当前 iOS 基座没有渐变模块'
+			const id = prefix + ++sequence
+			if (!plugin.attachMotionGradient(id, node, JSON.stringify(plan))) return 'iOS 无法取得独立图层或字形，保留原样'
+			return {
+				path: 'ios',
+				id: plan.slide ? id : undefined,
+				write(progress) {
+					if (!plugin.setMotionGradient(id, progress)) throw new Error('iOS 渐变图层已卸载')
+				},
+				dispose() { plugin.detachMotionGradient(id) }
+			}
+		},
 		attachFollow(area, thumb, fill, plan, receive) {
 			if (typeof plugin.attachMotionFollow !== 'function' || typeof plugin.syncMotionFollow !== 'function') return null
 			listenScenes()
@@ -135,7 +152,7 @@ export function createBridge(plugin: Bridge): Backend {
 			}
 		},
 		submit(plan, position, backwards, end) {
-			const payload = compileLayers(plan, position, backwards)
+			const payload = compileLayers(plan, position, backwards, 'ios')
 			if (typeof payload === 'string') return payload
 			const { elements, ...frames } = payload
 			const data = JSON.stringify(frames)

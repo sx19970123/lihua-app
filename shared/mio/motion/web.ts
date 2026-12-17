@@ -1,13 +1,20 @@
 import { attachWebScene } from './web-scene'
+import { cssGradient } from './gradient-css'
+import type { GradientDriver } from './gradient'
 import type { Backend } from './engine'
 import { compileLayers, type Points } from './keyframes'
 import { transform } from './properties'
 
-function keyframes(points: Points, alpha: boolean): Keyframe[] {
+function keyframes(points: Points, alpha: boolean, css?: GradientDriver['css']): Keyframe[] {
 	return points.times.map((offset, i) => {
 		const [x, y, rotate, scaleX, scaleY] = points.values[i]
 		const curve = points.curves[i]
 		const easing = curve ? 'cubic-bezier(' + curve.join(',') + ')' : 'linear'
+		if (css) {
+			const key = css.key === 'background-position' ? 'backgroundPosition'
+				: css.key === 'mask-position' ? 'maskPosition' : 'webkitMaskPosition'
+			return { offset, easing, [key]: css.at(x) }
+		}
 		return alpha ? { offset, easing, opacity: x }
 			: { offset, easing, transform: transform({ x, y, rotate, scaleX, scaleY }) }
 	})
@@ -17,8 +24,9 @@ function keyframes(points: Points, alpha: boolean): Keyframe[] {
 export const web: Backend = {
 	path: 'web',
 	attachScene: attachWebScene,
+	attachGradient: cssGradient('web', (key, value) => typeof CSS !== 'undefined' && CSS.supports(key, value)),
 	submit(plan, position, backwards, end) {
-		const batch = compileLayers(plan, position, backwards)
+		const batch = compileLayers(plan, position, backwards, 'web')
 		if (typeof batch === 'string') return batch
 		const { layers, duration, rounds, yoyo, offset } = batch
 		const nodes = batch.elements as unknown as Element[]
@@ -28,8 +36,8 @@ export const web: Backend = {
 			duration, delay: -offset, iterations: rounds || Infinity, fill: 'both',
 			direction: yoyo ? 'alternate' : 'normal'
 		}
-		function launch(node: Element, points: Points, alpha: boolean) {
-			const item = node.animate(keyframes(points, alpha), timing)
+		function launch(node: Element, points: Points, alpha: boolean, css?: GradientDriver['css']) {
+			const item = node.animate(keyframes(points, alpha, css), timing)
 			if (!item || typeof item.cancel !== 'function') throw new Error('无法取得可取消的动画')
 			animations.push(item)
 		}
@@ -42,7 +50,8 @@ export const web: Backend = {
 		}
 		try {
 			for (let i = 0; i < layers.length; i++) {
-				const { opacity, transform } = layers[i]
+				const { opacity, transform, paint } = layers[i]
+				if (paint) launch(nodes[i], paint, false, paint.css)
 				if (opacity) launch(nodes[i], opacity, true)
 				if (transform) launch(nodes[i], transform, false)
 			}

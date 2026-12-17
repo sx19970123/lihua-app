@@ -90,6 +90,11 @@
 			<view class="sample-edge" />
 		</view>
 
+		<view v-else-if="sample.id === 'gradient'" class="motion-phrase">
+			<text ref="label" class="mio-t-lg mio-w-bold mio-c-secondary" :flatten="false">正在思考下一步</text>
+			<view v-if="sample.mask" ref="fill" class="motion-light" :flatten="false" />
+		</view>
+
 		<view v-else-if="sample.id === 'draw'" class="sample-center">
 			<canvas :id="canvasId" type="2d" :style="canvasStyle" />
 			<text v-if="!ready" class="demo-label">等待画布就绪</text>
@@ -98,13 +103,14 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 	import { createMotion, type DragHandle, type Playback } from '@/shared/mio/motion/index'
 	import { darkPalette, lightPalette } from '@/utils/mio/components/color'
 	import { readElementRect, observeElementSize } from '@/utils/mio/components/measure'
+	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { circleOutput, numberOutput } from './outputs'
-	import { sequence, transition } from './recipes'
+	import { sequence, sweep, transition } from './recipes'
 	import type { Command, LabStatus, MotionSample } from './scenes'
 
 	const props = defineProps<{ sample: MotionSample, run: number, speed: number, driver: 'auto' | 'script' }>()
@@ -126,6 +132,8 @@
 	const viewport = shallowRef<UniElement | null>(null)
 	const strip = shallowRef<UniElement | null>(null)
 	const label = shallowRef<UniElement | null>(null)
+	const tracking = ref(false)
+	const inView = useProgressVisibility(label, tracking, getCurrentInstance()?.proxy, '.motion-phrase')
 	const hit = shallowRef<UniElement | null>(null)
 	const track = shallowRef<UniElement | null>(null)
 	const thumb = shallowRef<UniElement | null>(null)
@@ -141,6 +149,7 @@
 	let generation = 0
 	let measuring = 0
 	let playback: Playback | null = null
+	let offscreen: Playback | null = null
 	let drag: DragHandle | null = null
 	let relay: ReturnType<typeof sequence> | null = null
 	let reversed = false
@@ -160,6 +169,10 @@
 	function report() {
 		if (!playback) return
 		const { state, path, reason } = playback
+		if (first.id === 'gradient' && state !== 'running' && state !== 'paused') {
+			tracking.value = false
+			offscreen = null
+		}
 		status({
 			state, reason, rewound: state === 'finished' && reversed,
 			path: state === 'failed' ? '执行失败' : path === 'ios' ? 'iOS 图层' :
@@ -167,9 +180,24 @@
 		})
 	}
 
+	// 只有离屏导致的暂停允许自动续播。用户手动暂停或取消后仍保留原决定。
+	function syncVisibility() {
+		if (first.id !== 'gradient' || !playback || !alive) return
+		if (!inView.value && playback.state === 'running') {
+			offscreen = playback
+			playback.pause()
+		} else if (inView.value && offscreen === playback && playback.state === 'paused') {
+			offscreen = null
+			playback.resume()
+		} else return
+		report()
+	}
+	watch(inView, syncVisibility)
+
 	function control(command: Command) {
 		if (!playback) return
 		if (command === 'toggle') {
+			offscreen = null
 			if (playback.state === 'paused') playback.resume()
 			else playback.pause()
 		} else if (command === 'reverse') {
@@ -301,6 +329,22 @@
 				playback = api.to(body.value!, { ...options, height, duration, ease: [1 / 3, 2 / 3, 2 / 3, 1] })
 				break
 			}
+			case 'gradient': {
+				offscreen = null
+				if (playback) api.dispose()
+				playback = null
+				const paints = sweep(api, label.value!, sample.mask ? fill.value : null,
+					theme.isDark ? darkPalette : lightPalette, theme.isDark ? darkPalette.emphasisColor : lightPalette.fourthColor)
+				if (typeof paints === 'string') {
+					tracking.value = false
+					status({ path: '静态文字', reason: paints })
+					return
+				}
+				playback = api.to(paints, { ...options, value: 1, duration: 1800 / speed, ease: 'linear', repeat: -1 })
+				tracking.value = playback.state === 'running'
+				syncVisibility()
+				break
+			}
 			case 'draw':
 				playback = api.to(progress, { ...options, value: sample.target, duration: 380 / speed, ease: 'outCubic' })
 				break
@@ -341,6 +385,10 @@
 				if (!current()) return
 				if (!box?.width || !line?.width) throw new Error('未取得文字宽度')
 				travel = line.width > box.width ? line.width + 24 : 0
+			} else if (first.id === 'gradient') {
+				// 首次排版结束后才有独立的字形图层。
+				await readElementRect(label.value)
+				if (!current()) return
 			} else if (first.id === 'layout') {
 				// 外层裁切并参与文档流，内层保留完整内容。变换期间不必逐帧量测。
 				const [line, full] = await Promise.all([readElementRect(row.value), readElementRect(content.value)])
@@ -354,7 +402,7 @@
 			const sample = props.sample
 			if (sample.id === 'drag' || sample.id === 'elastic') bind(sample, previous)
 			if (first.id === 'value') api.set(fill.value!, { scaleX: first.target / 100 })
-			if (sample.id === 'loop' || (!prepared && sample !== first)) play(sample)
+			if (sample.id === 'loop' || sample.id === 'gradient' || (!prepared && sample !== first)) play(sample)
 			if (!prepared && (first.id === 'loop' || first.id === 'drag')) {
 				const node = first.id === 'loop' ? viewport.value : track.value
 				if (node) watchSize = observeElementSize(node, prepare)
@@ -366,6 +414,29 @@
 	}
 
 	onMounted(prepare)
+	watch(() => theme.isDark, () => {
+		if (!prepared || !alive || first.id !== 'gradient') return
+		const previous = playback
+		if (previous && previous.state !== 'paused' && previous.state !== 'running') {
+			api.dispose()
+			playback = null
+			status({ path: '静态文字' })
+			return
+		}
+		const paused = previous?.state === 'paused' && offscreen !== previous
+		const time = previous?.time ?? 0
+		const backward = reversed
+		try {
+			play(props.sample)
+			if (!playback || !previous) return
+			playback.pause()
+			playback.seek(time)
+			if (backward) control('reverse')
+			if (paused) offscreen = null
+			else if (inView.value) playback.resume()
+			report()
+		} catch (error) { fail(error) }
+	}, { flush: 'post' })
 	watch(() => props.sample, sample => {
 		if (!prepared || !alive) return
 		try { play(sample) } catch (error) { fail(error) }
@@ -380,9 +451,20 @@
 <style scoped lang="scss">
 	@import '@/styles/demo.scss';
 	@import './samples.scss';
+	@import '@/styles/mio/typography.scss';
 
 	.motion-stage-inner {
 		overflow: visible;
+	}
+
+	.motion-phrase {
+		align-self: center;
+	}
+
+	.motion-light {
+		margin-top: var(--mio-gap-sm);
+		height: 3px;
+		border-radius: 2px;
 	}
 
 	.motion-transition {

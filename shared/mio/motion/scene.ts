@@ -1,11 +1,12 @@
 import type { Clock } from './clock'
+import { gradientBinding } from './gradient'
 import { expressions, when } from './expression'
 import { declarePan, mountPan, type PanDriver } from './pan'
-import { claim, release, type Claim } from './ownership'
-import { channel, clamp, currentValues, properties, transforms, write, type Property, type Values } from './properties'
+import { claim, cleanup, release, type Claim } from './ownership'
+import { channel, clamp, currentValues, isEffect, properties, transforms, write, type Property, type Values } from './properties'
 import type { Backend } from './engine'
 import { sceneSession } from './scene-session'
-import type { Motion, MotionBindings, MotionPresentation, MotionScene, MotionSceneBuilder, MotionValueSnapshot, Playback } from './types'
+import type { Motion, MotionBindings, MotionGradient, MotionOperand, MotionPresentation, MotionScene, MotionSceneBuilder, MotionValueSnapshot, Playback } from './types'
 import { valueScope } from './value'
 
 interface Layer {
@@ -24,13 +25,14 @@ interface Listener {
 
 const supported: Property[] = [...transforms, 'opacity', 'width', 'height', 'borderRadius']
 
-export function sceneScope(clock: Clock, forced: boolean, fx: Motion, backend?: Backend) {
-	const values = valueScope(clock, forced)
+export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing: () => boolean, backend?: Backend) {
+	const values = valueScope(clock, forced, disposing)
 	const active = new Set<MotionScene>()
 
 	const scene: Motion['scene'] = (declare, options = {}) => {
 		const program = expressions()
 		const layers = new Map<UniElement, Layer>()
+		const paints = new Map<MotionGradient, { node: UniElement, id: number, frame: Values }>()
 		const listeners: Listener[] = []
 		let pan: ReturnType<typeof declarePan> | undefined
 		let driver: PanDriver | undefined
@@ -43,8 +45,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, backend?: 
 			if (sealed) throw new Error('联动声明已结束')
 		}
 
-		function bind(target: UniElement, bindings: MotionBindings) {
-			check()
+		function bindElement(target: UniElement, bindings: MotionBindings) {
 			if (!target || typeof target.style?.setProperty !== 'function' || target.isConnected === false) {
 				throw new TypeError('联动目标须为已挂载的可写节点')
 			}
@@ -61,6 +62,18 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, backend?: 
 				}
 			}
 			layers.set(target, layer)
+		}
+
+		// 微信会将压缩后的循环变量提升到函数作用域。把节点遍历与模块调用分开，只在声明时解析绘制层。
+		function bind(target: UniElement | MotionGradient, spec: MotionBindings | { value: MotionOperand }) {
+			check()
+			if (!target || !isEffect(target)) return bindElement(target, spec as MotionBindings)
+			const paint = gradientBinding(target)
+			if (!paint || !('value' in spec) || Object.keys(spec).length !== 1) {
+				throw new TypeError('渐变联动需要已挂载的绘制层及 value 属性')
+			}
+			if (paints.has(target)) throw new RangeError('重复的联动属性 value')
+			paints.set(target, { node: paint.node, id: program.number(spec.value), frame: {} })
 		}
 
 		const on: MotionSceneBuilder['on'] = (condition, event, notify) => {
@@ -99,10 +112,11 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, backend?: 
 		if (actions.some(action => layers.get(action.target)?.bindings.some(b => action.channels.has(channel(b.key))))) {
 			throw new RangeError('一次性动作不能覆盖同组的连续绑定')
 		}
-		if (!layers.size && !listeners.length) throw new RangeError('联动场景需要绑定或事件')
+		if (!layers.size && !paints.size && !listeners.length) throw new RangeError('联动场景需要绑定或事件')
 		const sources = program.inputs.map(values.resolve)
 		const nodes = Array.from(layers.values())
 		const claims: Claim[] = nodes.map(({ target, bindings }) => ({ target, keys: new Set(bindings.map(b => channel(b.key))) }))
+		paints.forEach((_, target) => claims.push({ target, keys: ['value'] }))
 		if (pan) claims.push({ target: pan.area, keys: ['drag'] })
 		const owner = { cancel: dispose }
 		const native = sceneSession(clock, sources, listeners.length, render, crossed, rejected, fail)
@@ -138,6 +152,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, backend?: 
 			}
 			release(owner, claims)
 			layers.clear()
+			paints.clear()
 			nodes.length = claims.length = listeners.length = 0
 		}
 
@@ -148,6 +163,10 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, backend?: 
 			for (const { target, bindings, frame } of nodes) {
 				if (target.isConnected === false) throw new Error('联动目标节点已卸载')
 				for (const { key, id } of bindings) frame[key] = clamp(key, program.read(id))
+			}
+			for (const [target, { node, id, frame }] of paints) {
+				if (!target.active || node.isConnected === false) throw new Error('渐变图层已卸载')
+				frame.value = program.read(id)
 			}
 			for (const listener of listeners) {
 				const next = !!program.read(listener.id)
@@ -204,6 +223,10 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, backend?: 
 						if (turn !== revision) return
 						write(target, frame, initial || force || !!rejected)
 					}
+					for (const [target, { frame }] of paints) {
+						if (turn !== revision) return
+						write(target, frame, initial || force)
+					}
 				}
 				if (!initial) notify(turn)
 				// 另一输入的命令可能比终点通知先到。新批次中静止的轨道不会再收到显示帧。
@@ -230,8 +253,12 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, backend?: 
 			const layout = nodes.some(layer => layer.bindings.some(b => !transforms.includes(b.key) && b.key !== 'opacity'))
 			if (pan) {
 				const host = { clock, active: () => handle.active, render, crossed, fail }
-				driver = mountPan(pan, host, nodes.map(n => n.target), plan(), forced, !layout && !sources.length, backend?.attachPan)
+				driver = mountPan(pan, host, nodes.map(n => n.target), plan(), forced, !layout && !paints.size && !sources.length, backend?.attachPan)
 				reason = driver.reason ?? null
+				return
+			}
+			if (paints.size) {
+				reason = '渐变联动使用通用时钟'
 				return
 			}
 			const attach = backend?.attachScene
@@ -276,6 +303,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, backend?: 
 			dispose
 		}
 
+		if (disposing()) return handle
 		const now = clock.now()
 		evaluate(now)
 		active.add(handle)
@@ -312,8 +340,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, backend?: 
 		scene,
 		value: values.value,
 		dispose() {
-			for (const handle of Array.from(active)) handle.dispose()
-			values.dispose()
+			cleanup([...Array.from(active, handle => handle.dispose), values.dispose])
 		}
 	}
 }
