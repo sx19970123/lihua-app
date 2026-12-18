@@ -1,13 +1,16 @@
 <template>
 	<view class="mio-pipe mio-overflow-visible" :style="{ opacity: ready ? opacity : 0 }">
-		<view v-for="(ink, layer) in inks" :key="layer" ref="ports" class="mio-pipe-port mio-overflow-visible"
+		<!-- 越界时轨道变薄，外层负责重新居中。iOS 重排会清掉同一节点上的原生位移。 -->
+		<view v-for="(ink, layer) in inks" :key="layer" class="mio-pipe-anchor mio-overflow-visible"
 			:flatten="false" :style="layer < 2 ? startStyle : endStyle">
-			<view class="mio-pipe-line mio-overflow-visible" :style="lineStyle">
-				<view v-for="(slot, i) in slots" :key="i" ref="cells" class="mio-pipe-cell mio-overflow-visible"
-					:flatten="false" :style="slot">
-					<text class="mio-pipe-glyph mio-w-bold" :class="[pipe.label.small ? 'mio-t-2xs' : 'mio-t-sm',
-						pipe.label.ellipsis ? 'mio-pipe-ellipsis' : 'mio-overflow-visible']"
-						:style="ink">{{ pipe.label.cells[i]?.char ?? '' }}</text>
+			<view ref="ports" class="mio-pipe-port mio-overflow-visible" :flatten="false">
+				<view class="mio-pipe-line mio-overflow-visible" :style="lineStyle">
+					<view v-for="(slot, i) in slots" :key="i" ref="cells" class="mio-pipe-cell mio-overflow-visible"
+						:flatten="false" :style="slot">
+						<text class="mio-pipe-glyph mio-w-bold" :class="[pipe.label.small ? 'mio-t-2xs' : 'mio-t-sm',
+							pipe.label.ellipsis ? 'mio-pipe-ellipsis' : 'mio-overflow-visible']"
+							:style="ink">{{ pipe.label.cells[i]?.char ?? '' }}</text>
+					</view>
 				</view>
 			</view>
 		</view>
@@ -92,7 +95,8 @@
 	@import '@/styles/mio/overflow-visible.scss';
 
 	.mio-pipe { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; }
-	.mio-pipe-port { position: absolute; }
+	.mio-pipe-anchor { position: absolute; }
+	.mio-pipe-port { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 	.mio-pipe-line { position: absolute; left: 0; width: 100%; height: 100%; }
 	.mio-pipe-cell { position: absolute; top: 0; height: 100%; }
 	.mio-pipe-glyph {

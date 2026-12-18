@@ -96,6 +96,17 @@ test('带内容 Switch 复用 Motion 时钟，锁定和卸载使过期的异步�
     assert.deepEqual(events, [])
 })
 
+test('Slider 越界拉伸时，读数居中样式与 Motion 位移分属独立节点', () => {
+    const template = readFileSync(mioSource('components/mio-slider/parts/value-pipe.uvue'), 'utf8').split('</template>')[0]
+    const views = template.match(/<view\b[^>]*>/g)
+    const anchor = views.find(tag => tag.includes('startStyle') && tag.includes('endStyle'))
+    const port = views.find(tag => tag.includes('ref="ports"'))
+    // 两层都须保留原生节点，否则 Vapor 重排时可能清掉 100% 的内距或把 0% 移出裁切区。
+    assert.match(anchor, /:flatten="false"/)
+    assert.match(port, /:flatten="false"/)
+    assert.doesNotMatch(port, /:style=/)
+})
+
 test('正式 Slider、Switch 和共用轨道不再分发旧播放器或原版选择器', () => {
     for (const path of ['components/mio-slider/mio-slider.uvue', 'components/mio-slider/types.ts',
         'components/mio-slider/core/motion.ts', 'components/mio-slider/core/interaction.ts',
