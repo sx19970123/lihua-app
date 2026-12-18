@@ -1,4 +1,5 @@
 import { cssGradient } from './gradient-css'
+import { canvasMorph } from './morph-canvas'
 import type { GradientDriver } from './gradient'
 import type { Backend } from './engine'
 import { compileLayers, type Points } from './keyframes'
@@ -62,6 +63,7 @@ function segment(node: UniElement, key: Key, points: Points, duration: number, c
 /** 小程序编译器把 UniElement.style 送到当前组件内的 WXS。只在轮次边界写样式。 */
 export const weixin: Backend = {
 	path: 'weixin',
+	attachMorph: canvasMorph('weixin'),
 	attachGradient: cssGradient('weixin'),
 	submit(plan, position, backwards, end) {
 		if (plan.yoyo && plan.repeat !== 0) return '往返循环由通用时钟执行'

@@ -85,7 +85,7 @@ struct MotionScenePlanTests {
         reject { try decode(input, events: "-1") }
         reject { try decode(comparison, binding: #"{"key":"opacity","id":1}"#) }
         reject { try decode(input, binding: #"{"key":"x","id":0},{"key":"x","id":0}"#) }
-        for key in ["left", "top", "width", "height", "borderRadius", "unknown"] {
+        for key in ["left", "top", "width", "height", "borderRadius", "value", "blur", "unknown"] {
             reject { try decode(input, binding: #"{"key":"\#(key)","id":0}"#) }
         }
         reject { try decode(input, binding: #"{"key":"x","id":1}"#) }

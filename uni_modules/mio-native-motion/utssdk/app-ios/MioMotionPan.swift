@@ -64,11 +64,10 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
         guard Thread.isMainThread, instances[id] == nil, data.utf8.count <= 1024 * 1024,
               let plan = try? JSONDecoder().decode(Plan.self, from: Data(data.utf8)), plan.valid,
               views.count == plan.scene.frames.count, Set(views.map(ObjectIdentifier.init)).count == views.count,
-              (try? plan.scene.evaluate(plan.scene.inputs)) != nil else { return false }
+              (try? plan.scene.evaluate(plan.scene.inputs)) != nil, MioMotionScene.paint(plan.scene, views) else { return false }
         let pan = MioMotionPan(id, views, plan)
         instances[id] = pan
         host.addGestureRecognizer(pan.recognizer)
-        MioMotionScene.paint(plan.scene, views)
         return true
     }
 
@@ -125,8 +124,8 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
         let next = [x, y, vx, vy, held ? 1.0 : 0.0]
         do { try plan.scene.evaluate(next) }
         catch { fail("手势表达式产生非有限结果"); return false }
+        guard MioMotionScene.paint(plan.scene, views) else { fail("手势文字图层已卸载"); return false }
         values = next
-        MioMotionScene.paint(plan.scene, views)
         let changed = events != plan.scene.events
         events = plan.scene.events
         let ticket = turn

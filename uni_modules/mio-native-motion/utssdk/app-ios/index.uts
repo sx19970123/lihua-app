@@ -1,7 +1,30 @@
 import { UIView } from 'UIKit'
 import { AttachMotionGradient, SetMotionGradient, DetachMotionGradient,
+	AttachMotionMorph, SetMotionMorph, RetargetMotionMorph, DetachMotionMorph,
 	PrepareMotionNode, PlayMotion, StopMotion, BindMotionDrag, SetMotionDrag,
 	AttachMotionScene, UpdateMotionScene, ReadMotionScene, AttachMotionPan, AttachMotionFollow, SyncMotionFollow } from '../interface.uts'
+
+// 原生字形只从字符串和排版参数构造，调用方保留布局与回退文字。
+export const attachMotionMorph: AttachMotionMorph = function(id: string, target: UniElement, data: string): boolean {
+	const host = target.getIOSView()
+	if (host == null) return false
+	return MioMotionMorph.attach(id = id, host = host!, data = data)
+}
+
+// 仅即时写入、播放交接和兼容路径需要跨桥更新。
+export const setMotionMorph: SetMotionMorph = function(id: string, value: number, blur: number): boolean {
+	return MioMotionMorph.set(id = id, value = value, blur = blur)
+}
+
+// 在原生层交换距离场，让当前画面直接成为下一段起点。
+export const retargetMotionMorph: RetargetMotionMorph = function(id: string, text: string): boolean {
+	return MioMotionMorph.retarget(id = id, text = text)
+}
+
+// 同步解除宿主与绘制资源的关联。
+export const detachMotionMorph: DetachMotionMorph = function(id: string): void {
+	MioMotionMorph.detach(id = id)
+}
 
 export const attachMotionGradient: AttachMotionGradient = function(id: string, target: UniElement, data: string): boolean {
 	const host = target.getIOSView()

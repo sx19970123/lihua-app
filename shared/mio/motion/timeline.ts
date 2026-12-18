@@ -1,4 +1,5 @@
 import { gradientBinding } from './gradient'
+import { morphBinding } from './morph'
 import { curveFor, linear, type Curve } from './easing'
 import { channel, interpolate, isEffect, properties, read, type Property, type Values } from './properties'
 import type { Keyframe, MotionProps, MotionTarget, Playback, PlaybackOptions, Targets, Timeline, Timing } from './types'
@@ -44,7 +45,10 @@ function validateTarget(target: MotionTarget, keys: Property[]) {
 	if (!target || (!isEffect(target) && !target.style?.setProperty)) {
 		throw new TypeError('动画目标须为已挂载的可写节点或 Motion 效果')
 	}
-	if (keys.some(key => (key === 'value') !== isEffect(target))) {
+	if (keys.includes('blur') && (!isEffect(target) || target.kind !== 'motion-morph')) {
+		throw new TypeError('blur 需要文字绘制层')
+	}
+	if (keys.some(key => (key === 'value' || key === 'blur') !== isEffect(target))) {
 		throw new TypeError('数值效果只接受 value，样式属性需要元素节点')
 	}
 }
@@ -60,6 +64,10 @@ function compile(clips: Clip[], duration: number, options: PlaybackOptions): Pla
 	for (const clip of clips.slice().sort((a, b) => a.start - b.start)) {
 		let tracks = groups.get(clip.target)
 		if (!tracks) {
+			if (isEffect(clip.target) && clip.target.kind === 'motion-morph') {
+				const binding = morphBinding(clip.target)
+				if (!binding || binding.node.isConnected === false) throw new Error('文字绘制层未挂载或已释放')
+			}
 			const paint = gradientBinding(clip.target)
 			if (paint === null || paint?.node.isConnected === false) throw new Error('渐变图层未挂载或已释放')
 			tracks = new Map()

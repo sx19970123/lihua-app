@@ -1,12 +1,14 @@
 import type { Clock } from './clock'
 import { gradientBinding } from './gradient'
+import { morphBinding } from './morph'
+import type { ScenePlan } from './scene-plan'
 import { expressions, when } from './expression'
 import { declarePan, mountPan, type PanDriver } from './pan'
 import { claim, cleanup, release, type Claim } from './ownership'
 import { channel, clamp, currentValues, isEffect, properties, transforms, write, type Property, type Values } from './properties'
 import type { Backend } from './engine'
 import { sceneSession } from './scene-session'
-import type { Motion, MotionBindings, MotionGradient, MotionOperand, MotionPresentation, MotionScene, MotionSceneBuilder, MotionValueSnapshot, Playback } from './types'
+import type { Motion, MotionBindings, MotionGradient, MotionMorph, MotionOperand, MotionPresentation, MotionScene, MotionSceneBuilder, MotionValueSnapshot, Playback } from './types'
 import { valueScope } from './value'
 
 interface Layer {
@@ -32,7 +34,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 	const scene: Motion['scene'] = (declare, options = {}) => {
 		const program = expressions()
 		const layers = new Map<UniElement, Layer>()
-		const paints = new Map<MotionGradient, { node: UniElement, id: number, frame: Values }>()
+		const paints = new Map<MotionGradient | MotionMorph, Layer & { morph?: string }>()
 		const listeners: Listener[] = []
 		let pan: ReturnType<typeof declarePan> | undefined
 		let driver: PanDriver | undefined
@@ -65,15 +67,21 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 		}
 
 		// 微信会将压缩后的循环变量提升到函数作用域。把节点遍历与模块调用分开，只在声明时解析绘制层。
-		function bind(target: UniElement | MotionGradient, spec: MotionBindings | { value: MotionOperand }) {
+		function bind(target: UniElement | MotionGradient | MotionMorph, spec: MotionBindings | { value?: MotionOperand, blur?: MotionOperand }) {
 			check()
 			if (!target || !isEffect(target)) return bindElement(target, spec as MotionBindings)
-			const paint = gradientBinding(target)
-			if (!paint || !('value' in spec) || Object.keys(spec).length !== 1) {
-				throw new TypeError('渐变联动需要已挂载的绘制层及 value 属性')
+			const morph = morphBinding(target)
+			const paint = morph ?? gradientBinding(target)
+			const keys = Object.keys(spec) as ('value' | 'blur')[]
+			if (!paint || !keys.length || keys.some(key => key !== 'value' && (!morph || key !== 'blur'))) {
+				throw new TypeError('联动需要已挂载的绘制层及 value 属性，文字层还支持 blur')
 			}
-			if (paints.has(target)) throw new RangeError('重复的联动属性 value')
-			paints.set(target, { node: paint.node, id: program.number(spec.value), frame: {} })
+			const layer: Layer & { morph?: string } = paints.get(target) ?? { target: paint.node, bindings: [], frame: {}, morph: morph?.driver.id }
+			for (const key of keys) {
+				if (layer.bindings.some(b => b.key === key)) throw new RangeError('重复的联动属性 ' + key)
+				layer.bindings.push({ key, id: program.number((spec as { value?: MotionOperand, blur?: MotionOperand })[key]!) })
+			}
+			paints.set(target, layer)
 		}
 
 		const on: MotionSceneBuilder['on'] = (condition, event, notify) => {
@@ -116,7 +124,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 		const sources = program.inputs.map(values.resolve)
 		const nodes = Array.from(layers.values())
 		const claims: Claim[] = nodes.map(({ target, bindings }) => ({ target, keys: new Set(bindings.map(b => channel(b.key))) }))
-		paints.forEach((_, target) => claims.push({ target, keys: ['value'] }))
+		paints.forEach(({ bindings }, target) => claims.push({ target, keys: bindings.map(b => b.key) }))
 		if (pan) claims.push({ target: pan.area, keys: ['drag'] })
 		const owner = { cancel: dispose }
 		const native = sceneSession(clock, sources, listeners.length, render, crossed, rejected, fail)
@@ -131,7 +139,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 					if (last?.length === 5 && last.every(Number.isFinite)) {
 						for (let i = 0; i < last.length; i++) program.values[sources.length + i] = last[i]
 						evaluate(clock.now())
-						for (const { target, frame } of nodes) write(target, frame, true)
+						commit(true)
 					}
 				} catch { /* 节点可能已卸载 */ }
 				driver = undefined
@@ -143,7 +151,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 				native.detach()
 				try {
 					evaluate(stamp)
-					for (const { target, frame } of nodes) write(target, frame, true)
+					commit(true)
 				} catch { /* 节点可能已卸载 */ }
 			}
 			for (const source of sources) {
@@ -164,9 +172,9 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 				if (target.isConnected === false) throw new Error('联动目标节点已卸载')
 				for (const { key, id } of bindings) frame[key] = clamp(key, program.read(id))
 			}
-			for (const [target, { node, id, frame }] of paints) {
-				if (!target.active || node.isConnected === false) throw new Error('渐变图层已卸载')
-				frame.value = program.read(id)
+			for (const [target, layer] of paints) {
+				if (!target.active || layer.target.isConnected === false) throw new Error('绘制层已卸载')
+				for (const { key, id } of layer.bindings) layer.frame[key] = clamp(key, program.read(id))
 			}
 			for (const listener of listeners) {
 				const next = !!program.read(listener.id)
@@ -211,6 +219,19 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			fallback(message)
 		}
 
+		// 场景交接与普通采样共用写入顺序，同一文字层的进度与虚化一起提交。
+		function commit(force: boolean) {
+			const turn = revision
+			for (const { target, frame } of nodes) {
+				if (turn !== revision) return
+				write(target, frame, force)
+			}
+			for (const [target, { frame }] of paints) {
+				if (turn !== revision) return
+				write(target, frame, force)
+			}
+		}
+
 		function render(now: number, initial = false, force = false) {
 			if (!handle.active) return
 			const turn = ++revision
@@ -218,16 +239,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 				if (!initial) evaluate(now)
 				const rejected = native.active ? native.update(now) : null
 				if (rejected) reason = rejected
-				if (!native.active) {
-					for (const { target, frame } of nodes) {
-						if (turn !== revision) return
-						write(target, frame, initial || force || !!rejected)
-					}
-					for (const [target, { frame }] of paints) {
-						if (turn !== revision) return
-						write(target, frame, initial || force)
-					}
-				}
+				if (!native.active) commit(initial || force || !!rejected)
 				if (!initial) notify(turn)
 				// 另一输入的命令可能比终点通知先到。新批次中静止的轨道不会再收到显示帧。
 				if (native.active) native.settle(now)
@@ -238,27 +250,40 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			}
 		}
 
-		function plan() {
-			return {
-				version: 1 as const, inputs: program.values.slice(), code: program.code,
+		function mount(now: number) {
+			const layout = nodes.some(layer => layer.bindings.some(b => !transforms.includes(b.key) && b.key !== 'opacity'))
+			const targets = nodes.map(n => n.target)
+			const plan: ScenePlan = {
+				version: 1, inputs: program.values.slice(), code: program.code,
 				events: listeners.map(listener => listener.id),
 				layers: nodes.map(({ target, bindings }) => {
 					const state = currentValues(target)
-					return { base: transforms.map(key => state[key]!), bindings }
+					return { base: transforms.map(key => state[key]!), bindings: bindings.slice() }
 				})
 			}
-		}
-
-		function mount(now: number) {
-			const layout = nodes.some(layer => layer.bindings.some(b => !transforms.includes(b.key) && b.key !== 'opacity'))
+			// 已注册文字层按宿主合并，避免与同节点的位移、透明度重复注册视图。
+			let compatible = !layout
+			for (const layer of paints.values()) {
+				if (backend?.path !== 'ios' || !layer.morph) {
+					compatible = false
+					break
+				}
+				let index = targets.indexOf(layer.target)
+				if (index < 0) {
+					index = targets.push(layer.target) - 1
+					plan.layers.push({ base: [0, 0, 0, 1, 1], bindings: [] })
+				}
+				plan.layers[index].morph = layer.morph
+				plan.layers[index].bindings.push(...layer.bindings)
+			}
 			if (pan) {
 				const host = { clock, active: () => handle.active, render, crossed, fail }
-				driver = mountPan(pan, host, nodes.map(n => n.target), plan(), forced, !layout && !paints.size && !sources.length, backend?.attachPan)
+				driver = mountPan(pan, host, targets, plan, forced, compatible && !sources.length, backend?.attachPan)
 				reason = driver.reason ?? null
 				return
 			}
-			if (paints.size) {
-				reason = '渐变联动使用通用时钟'
+			if (paints.size && !compatible) {
+				reason = Array.from(paints.keys()).some(t => t.kind === 'motion-morph') ? '文字绘制联动使用通用时钟' : '渐变联动使用通用时钟'
 				return
 			}
 			const attach = backend?.attachScene
@@ -272,7 +297,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 				return
 			}
 			try {
-				const next = attach(nodes.map(node => node.target), plan(), native.receive, clock)
+				const next = attach(targets, plan, native.receive, clock)
 				if (typeof next === 'string') reason = next
 				else reason = native.connect(next, now)
 			} catch (error) { reason = String(error) }

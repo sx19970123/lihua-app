@@ -1,15 +1,16 @@
-import type { MotionProps, MotionTarget, MotionEffect } from './types'
+import type { MotionProps, MotionTarget, MotionEffect, MotionMorph } from './types'
 
 export type Property = Exclude<keyof MotionProps, 'scale'>
 export type Values = Partial<Record<Property, number>>
 export const transforms: Property[] = ['x', 'y', 'rotate', 'scaleX', 'scaleY']
 const lengths = ['height', 'width', 'borderRadius']
-const supported = [...transforms, ...lengths, 'opacity', 'value', 'backgroundColor', 'color']
+const supported = [...transforms, ...lengths, 'opacity', 'value', 'blur', 'backgroundColor', 'color']
 const options = ['duration', 'delay', 'ease', 'onComplete', 'onCancel', 'onFallback', 'onError', 'stagger', 'repeat', 'yoyo', 'offset']
 const memory = new WeakMap<MotionTarget, Values>()
 
-export const isEffect = (target: MotionTarget): target is MotionEffect =>
-	(target as MotionEffect).kind === 'motion-effect'
+/** 仅绘制目标使用数值通道，元素样式独立处理。 */
+export const isEffect = (target: MotionTarget): target is MotionEffect | MotionMorph =>
+	(target as MotionEffect).kind === 'motion-effect' || (target as MotionMorph).kind === 'motion-morph'
 
 export function effect(initial: number, render: (value: number) => void): MotionEffect {
 	if (!Number.isFinite(initial)) throw new RangeError('效果初值须为有限数')
@@ -67,6 +68,7 @@ function styleName(key: Property) {
 
 export function clamp(key: Property, value: number) {
 	if (key === 'opacity') return Math.max(0, Math.min(1, value))
+	if (key === 'blur') return Math.max(0, Math.min(32, value))
 	return lengths.includes(key) ? Math.max(0, value) : value
 }
 
@@ -92,7 +94,7 @@ export function currentValues(target: MotionTarget) {
 
 /** 不强制同步量测。尺寸或颜色无法从行内样式读取时，调用方通过 fromTo 提供起点。 */
 export function read(target: MotionTarget, key: Property): number {
-	if (isEffect(target)) return target.value
+	if (isEffect(target)) return key === 'blur' && target.kind === 'motion-morph' ? target.blur : target.value
 	const known = currentValues(target)[key]
 	if (known !== undefined) return known
 	const raw = target.style.getPropertyValue ? target.style.getPropertyValue(styleName(key))?.trim() : ''
@@ -120,6 +122,11 @@ export function styleValue(key: Property, value: number) {
 /** 每个目标每次采样只写一次合成后的 transform。静止时间段不重复提交。 */
 export function write(target: MotionTarget, frame: Values, force = false) {
 	if (isEffect(target)) {
+		if (target.kind === 'motion-morph') {
+			if (force || (frame.value !== undefined && target.value !== frame.value) ||
+				(frame.blur !== undefined && target.blur !== frame.blur)) target.write(frame.value, frame.blur)
+			return
+		}
 		if (force || target.value !== frame.value) target.write(frame.value!)
 		return
 	}

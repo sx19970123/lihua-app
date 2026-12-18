@@ -1,0 +1,346 @@
+<template>
+	<!-- #ifdef MP-WEIXIN -->
+	<view ref="area" class="morph-area" :motion="command" :change:motion="motionPan.sync"
+		@touchstart="motionPan.start" @touchmove="motionPan.move" @touchend="motionPan.end" @touchcancel="motionPan.cancel">
+	<!-- #endif -->
+	<!-- #ifndef MP-WEIXIN -->
+	<view ref="area" class="morph-area" :class="mode === 'pan' ? 'morph-pan' : ''" :flatten="false">
+	<!-- #endif -->
+		<view ref="host" class="morph-host" :style="size" :flatten="false">
+			<!-- #ifdef WEB || MP-WEIXIN -->
+			<canvas :id="canvasId" type="2d" :style="size" />
+			<!-- #endif -->
+		</view>
+		<text class="morph-number mio-w-bold" :class="ready ? 'morph-drawn' : ''" :style="numberStyle">{{ text }}</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+	import { createMotion, type Motion, type MotionMorph, type Playback } from '@/shared/mio/motion/index'
+	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
+	import { darkPalette, lightPalette } from '@/utils/mio/components/color'
+	// #ifndef WEB || MP-WEIXIN
+	import { readElementRect } from '@/utils/mio/components/measure'
+	// #endif
+	// #ifdef MP-WEIXIN
+	import { weixinScope } from '@/utils/mio/components/measure'
+	// #endif
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { MIO_LEADING_3XL, MIO_TEXT_3XL } from '@/utils/mio/tokens'
+	import type { Command, LabStatus, MotionSample } from '@/pages/component/motion/scenes'
+	import { bindMorph, morphStyle, morphTarget, playMorph, type MorphMode } from './morph'
+
+	const props = defineProps<{
+		sample: Extract<MotionSample, { id: 'morph' }> | null
+		run: number
+		speed: number
+		driver: 'auto' | 'script'
+	}>()
+	const emit = defineEmits<{
+		(e: 'signal', run: number, text: string): void
+		(e: 'status', run: number, status: LabStatus): void
+	}>()
+	const instance = getCurrentInstance()!
+	const owner = instance.proxy!
+	const canvasId = 'motion-digits-' + instance.uid
+	const area = shallowRef<UniElement | null>(null)
+	const host = shallowRef<UniElement | null>(null)
+	const width = 128, height = 64
+	const size = { width: width + 'px', height: height + 'px' }
+	const numberStyle = { fontSize: MIO_TEXT_3XL + 'px', lineHeight: MIO_LEADING_3XL + 'px' }
+	const ready = ref(false)
+	const tracking = ref(false)
+	const inView = useProgressVisibility(host, tracking, owner, '.morph-host')
+	const text = ref('123')
+	const command = ref('')
+	const theme = useMioTheme()
+	let fx: Motion
+	let run = -1, generation = 0
+	let scale = false
+	const mode = ref<MorphMode>('liquid')
+	let alive = false
+	let turn = 0
+	let paint: MotionMorph | null = null
+	let job: Playback | null = null
+	let offscreen: Playback | null = null
+	let backward = false
+	let source = '123'
+	let target = '456'
+	let startValue = 0, startBlur = 0
+	let timer: ReturnType<typeof setTimeout> | null = null
+	let context: CanvasRenderingContext2D | undefined
+
+	// 画布未就绪、插件缺失或播放失败都保留同一份可读的目标文字。
+	function fail(message: string) {
+		if (!alive) return
+		turn++
+		ready.value = false
+		tracking.value = false
+		offscreen = null
+		job = null
+		paint = null
+		fx.dispose()
+		const reason = message.includes('undefined class') ? '当前基座没有文字融合模块，请重新编译基座。' : message
+		emit('status', run, { path: '静态文字', reason, state: 'failed' })
+	}
+
+	function report() {
+		if (!alive || !paint?.active) return
+		tracking.value = job?.state === 'running' || job?.state === 'paused'
+		if (!tracking.value) offscreen = null
+		const native = paint.path === 'ios'
+		const script = job?.path === 'script' || props.driver === 'script'
+		const path = native ? (script ? '通用时钟 · Metal' : 'iOS · Metal') :
+			paint.path === 'web' ? 'Web · Canvas' : '微信 · Canvas'
+		const reason = native && script ? job?.reason ?? '已指定兼容时钟' : null
+		emit('status', run, { path, reason, state: job?.state, rewound: mode.value !== 'interrupt' && backward && job?.state === 'finished' })
+	}
+
+	// 只有离开视口触发的暂停会自动恢复，手动暂停、跳转和取消仍由用户控制。
+	function syncVisibility() {
+		if (!alive || !job) return
+		if (!inView.value && job.state === 'running') {
+			offscreen = job
+			job.pause()
+		} else if (inView.value && offscreen === job && job.state === 'paused') {
+			offscreen = null
+			job.resume()
+		} else return
+		report()
+	}
+	watch(inView, syncVisibility)
+
+	// 先停止旧任务，确保它的回调不能清除新一轮的状态。
+	function play(step: number) {
+		if (!alive) return
+		const next = morphTarget(mode.value, step)
+		text.value = next
+		if (!paint?.active || !step || mode.value === 'pan') return
+		const ticket = ++turn
+		try {
+			job?.cancel()
+			offscreen = null
+			if (mode.value === 'interrupt' && next !== target) {
+				if (!paint.retarget(next)) return fail(paint.reason ?? '换目标失败')
+				source = target
+				target = next
+			}
+			startValue = paint.value
+			startBlur = paint.blur
+			backward = false
+			job = playMorph(fx, paint, host.value!, mode.value, next === target ? 1 : 0, scale, props.speed, {
+				onComplete() {
+					if (!alive || ticket !== turn) return
+					if (backward) text.value = startValue === 1 ? target : source
+					report()
+					emit('signal', run, backward ? '反向完成' : '完成 · ' + next)
+				},
+				onError(message) { if (ticket === turn) fail(message) }
+			})
+			report()
+			syncVisibility()
+		} catch (error) { fail(String(error)) }
+	}
+
+	function control(action: Command) {
+		if (!job || !alive) return
+		if (action !== 'reverse') offscreen = null
+		if (action === 'toggle') {
+			if (job.state === 'paused') job.resume()
+			else job.pause()
+		} else if (action === 'middle') {
+			job.pause()
+			job.seek(job.duration / 2)
+		} else if (action === 'reverse') {
+			backward = !backward
+			job.reverse()
+		} else if (action === 'cancel') job.cancel()
+		else job.finish()
+		report()
+	}
+	// #ifdef MP-WEIXIN
+	import { onMotionPan } from '@/shared/mio/motion/index'
+	defineExpose({ onMotionPan, control })
+	// #endif
+	// #ifndef MP-WEIXIN
+	defineExpose({ control })
+	// #endif
+
+	// 运行时才读取主题色，避免把 CSS 变量传给离屏绘制器。
+	function mount(rebuild = false) {
+		if (!alive || !host.value || !area.value || !props.sample) return
+		const step = props.sample.trigger
+		try {
+			const pixelRatio = uni.getWindowInfo().pixelRatio || 1
+			paint = fx.morphText(host.value, {
+				from: source, to: target, width, height, fontSize: MIO_TEXT_3XL, pixelRatio, context,
+				...morphStyle(mode.value, theme.isDark ? darkPalette : lightPalette)
+			})
+			if (!paint.active) return fail(paint.reason ?? '无法挂载文字层')
+			ready.value = true
+			if (mode.value === 'pan') {
+				const group = bindMorph(fx, paint, host.value, area.value, scale, key => {
+					if (!alive) return
+					text.value = key
+					emit('signal', run, '松手 · ' + key)
+				}, fail, data => { command.value = data })
+				if (!group.active) return fail(group.reason ?? '无法绑定手势')
+			}
+			report()
+			if (step && !rebuild) play(step)
+		} catch (error) { fail(String(error)) }
+	}
+
+	// #ifdef WEB || MP-WEIXIN
+	// #ifdef MP-WEIXIN
+	const canvasOwner = weixinScope(owner)
+	// #endif
+	// #ifdef WEB
+	const canvasOwner = owner
+	// #endif
+	// 微信节点随 setData 异步挂载。每次尝试只保留一个计时器，迟到的句柄不接管新场景。
+	function open(attempt: number, ticket: number) {
+		if (!alive || ticket !== generation) return
+		let pending = true
+		function accept() {
+			if (!alive || ticket !== generation || !pending) return false
+			pending = false
+			if (timer != null) clearTimeout(timer)
+			timer = null
+			return true
+		}
+		function retry() {
+			if (!accept()) return
+			if (attempt === 3) return fail('未取得 Canvas 2D 画布，显示目标文字。')
+			timer = setTimeout(() => open(attempt + 1, ticket), 16 * 2 ** attempt)
+		}
+		timer = setTimeout(retry, 500)
+		try {
+			uni.createCanvasContextAsync({
+				id: canvasId, component: canvasOwner, fail: retry,
+				success(handle) {
+					if (!alive || ticket !== generation || !pending) return
+					try {
+						const ctx = handle.getContext('2d')
+						if (!ctx) return retry()
+						if (!accept()) return
+						context = ctx
+						mount()
+					} catch { retry() }
+				}
+			})
+		} catch { retry() }
+	}
+	// #endif
+
+	// 画布跟随当前页，绘制层和手势只属于一轮。上一轮的异步请求不能覆盖下一轮。
+	function close() {
+		generation++
+		turn++
+		if (!alive) return
+		alive = false
+		if (timer != null) clearTimeout(timer)
+		timer = null
+		ready.value = tracking.value = false
+		offscreen = job = null
+		paint = null
+		fx.dispose()
+		if (scale && host.value && host.value.isConnected !== false) fx.set(host.value, { scale: 1 })
+	}
+
+	async function prepare() {
+		close()
+		if (!props.sample) return
+		const ticket = generation
+		run = props.run
+		mode.value = props.sample.mode
+		scale = props.sample.scale
+		backward = false
+		source = '123'
+		target = '456'
+		text.value = morphTarget(mode.value, props.sample.trigger)
+		fx = createMotion({ driver: props.driver })
+		alive = true
+		await (owner?.$nextTick?.() ?? nextTick())
+		if (!alive || ticket !== generation) return
+		// #ifdef WEB || MP-WEIXIN
+		if (context) mount()
+		else open(0, ticket)
+		// #endif
+		// #ifndef WEB || MP-WEIXIN
+		// 原生视图有实际尺寸后才分配显示纹理。
+		await readElementRect(host.value)
+		if (ticket === generation) mount()
+		// #endif
+	}
+	onMounted(prepare)
+	watch([() => props.run, () => props.sample != null], prepare, { flush: 'post' })
+	watch(() => props.sample?.trigger, step => {
+		if (step != null && run === props.run) play(step)
+	}, { flush: 'post' })
+	// 主题切换只重建绘制资源，已完成与取消的动作不重复发出通知。
+	watch(() => theme.isDark, () => {
+		if (!alive || !props.sample || !paint?.active) return
+		const state = job?.state
+		const auto = job != null && job === offscreen
+		const time = job?.time ?? 0
+		const reversed = backward
+		turn++
+		job?.cancel()
+		const value = paint.value, blur = paint.blur
+		fx.dispose()
+		job = null
+		mount(true)
+		if (!paint?.active || mode.value === 'pan') return
+		if (state !== 'running' && state !== 'paused') {
+			paint.write(value, blur)
+			return
+		}
+		paint.write(startValue, startBlur)
+		play(props.sample.trigger)
+		const current = job as Playback | null
+		if (!current) return
+		current.pause()
+		current.seek(time)
+		if (reversed) control('reverse')
+		offscreen = auto ? current : null
+		if (state === 'running' || auto) current.resume()
+		report()
+		syncVisibility()
+	}, { flush: 'post' })
+	onBeforeUnmount(() => {
+		close()
+		context = undefined
+	})
+</script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../../shared/mio/motion/motion-pan.wxs" module="motionPan" lang="wxs"></script>
+<!-- #endif -->
+
+<style scoped lang="scss">
+	.morph-area {
+		position: relative;
+		height: 104px;
+		align-items: center;
+		justify-content: center;
+	}
+	.morph-host, .morph-number {
+		pointer-events: none;
+	}
+	.morph-number {
+		position: absolute;
+		color: var(--mio-emphasis-color);
+	}
+	.morph-drawn {
+		color: transparent;
+	}
+	/* #ifdef WEB */
+	.morph-pan {
+		cursor: ew-resize;
+		user-select: none;
+		touch-action: pan-y;
+	}
+	/* #endif */
+</style>

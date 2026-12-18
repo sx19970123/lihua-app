@@ -2,7 +2,7 @@ import UIKit
 
 /// 只占用自身的渐变层。文字沿用宿主已经排好的字形位图，无需再创建 UILabel 或猜测换行。
 public final class MioMotionGradient: NSObject {
-    private struct Pose: Decodable {
+    struct Pose: Decodable {
         let colors: [UInt32]
         let stops: [Double]
         let angle, width, position: Double
@@ -14,7 +14,7 @@ public final class MioMotionGradient: NSObject {
         }
     }
 
-    private struct Plan: Decodable {
+    struct Plan: Decodable {
         enum Clip: String, Decodable { case background, text, mask }
         let clip: Clip
         let from, to: Pose

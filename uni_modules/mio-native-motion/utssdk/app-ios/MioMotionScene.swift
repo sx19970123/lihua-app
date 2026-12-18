@@ -51,8 +51,8 @@ public final class MioMotionScene: NSObject {
               (try? plan.evaluate(plan.inputs)) != nil
         else { return false }
         let scene = MioMotionScene(id, views, plan)
+        guard scene.paint() else { return false }
         instances[id] = scene
-        scene.paint()
         return true
     }
 
@@ -103,12 +103,11 @@ public final class MioMotionScene: NSObject {
             next[i] = tracks[i].position
             values[i] = tracks[i].sample(next[i])
         }
-        guard (try? plan.evaluate(values)) != nil else { return false }
+        guard (try? plan.evaluate(values)) != nil, paint() else { return false }
         revision = command.revision
         self.tracks = tracks
         swap(&next, &positions)
         for i in events.indices { events[i] = plan.events[i] }
-        paint()
         started = CACurrentMediaTime()
         if !tracks.contains(where: { $0.direction != 0 }) {
             idle()
@@ -150,8 +149,12 @@ public final class MioMotionScene: NSObject {
             Self.input?(id, report(error: "联动表达式产生非有限结果"))
             return
         }
+        guard paint() else {
+            idle()
+            Self.input?(id, report(error: "联动文字图层已卸载"))
+            return
+        }
         swap(&next, &positions)
-        paint()
         for i in events.indices where events[i] != plan.events[i] {
             events[i] = plan.events[i]
             notify = true
@@ -165,9 +168,15 @@ public final class MioMotionScene: NSObject {
         input?(id, data)
     }
 
-    private func paint() { Self.paint(plan, views) }
+    private func paint() -> Bool { Self.paint(plan, views) }
 
-    static func paint(_ plan: MotionScenePlan, _ views: [UIView]) {
+    static func paint(_ plan: MotionScenePlan, _ views: [UIView]) -> Bool {
+        for i in views.indices {
+            let frame = plan.frames[i]
+            guard let id = frame.morph else { continue }
+            guard let paint = MioMotionMorph.resolve(id, in: views[i]),
+                  paint.draw(frame.value, frame.blur) else { return false }
+        }
         var pose = MotionPose([0, 0, 0, 1, 1])
         MioMotion.withoutActions {
             for i in views.indices {
@@ -187,5 +196,6 @@ public final class MioMotionScene: NSObject {
                 }
             }
         }
+        return true
     }
 }

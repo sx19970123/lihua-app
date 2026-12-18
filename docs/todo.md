@@ -7,13 +7,13 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ## 当前进度（2026-12-18）
 
 - 本阶段 10 个基础组件已完成 9 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)、[Progress 进度条](./mio-ui.md#进度条)和 [ProgressCircle 环形进度条](./mio-ui.md#环形进度条)。
-- **当前先做 [Mio Motion 动效专项](#当前专项-mio-motion)。** [5.7 渐变与遮罩](./mio-motion.md#渐变遮罩与文字拆分)已完成 iOS 标准版、Web 和微信小程序的实现与首轮验证。普通单把手 Slider 已接入，划卡三项验证已结束，裁剪器通用层通过[首轮真机验证](./mio-motion.md#裁剪器首轮真机验证)。下一步在新基座和手机上[集中复测](./mio-motion.md#一次真机复测)，再按清单迁移存量动效。
+- **当前先做 [Mio Motion 动效专项](#当前专项-mio-motion)。** [5.7 渐变与遮罩](./mio-motion.md#渐变遮罩与文字拆分)与 [5.8 液态文字融合](./mio-motion.md#液态文字融合)已完成 iOS 标准版、Web 和微信小程序的实现与首轮验证。普通单把手 Slider 已接入，划卡三项验证已结束，裁剪器通用层通过[首轮真机验证](./mio-motion.md#裁剪器首轮真机验证)。下一步在新基座和手机上[集中复测](./mio-motion.md#一次真机复测)，再按清单迁移存量动效。
 - 专项完成后继续头像，再按[七批计划](#开发顺序与工期)完善现有组件并做全库回归，随后从 [Select](#第三阶段组合组件) 开始做组合组件。动效专项与划卡验证单独跟踪，基础组件计数保持 9/10。
 - Slider 功能开发已完成。Lite 和标准版共用自绘滑块，标准版另支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 4 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
 - 当前发布清单包含 52 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
-- [5.7 验证记录](./mio-motion.md#57-验证记录)已更新。全库 1,055 项测试、[Chrome 实测](../scripts/mio-tests/motion-browser.mjs) 2 组、[TypeScript 与 Swift 对照](../scripts/mio-tests/motion-scene-plan.mjs) 6,103 个采样点、[iOS 模拟器](../scripts/mio-tests/motion-ios.swift) 78 项 UIKit 回归和两版打包检查通过。本轮编译覆盖 iOS、Web 和微信小程序，之前的五端结果见[首版联动回归](./mio-motion.md#首版联动回归)。
+- [5.8 验证记录](./mio-motion.md#58-验证记录)已更新。全库 1,075 项测试、[Edge 实测](../scripts/mio-tests/motion-browser.mjs) 3 组、[TypeScript 与 Swift 对照](../scripts/mio-tests/motion-scene-plan.mjs) 6,103 个采样点、[iOS 模拟器](../scripts/mio-tests/motion-ios.swift) 98 项 UIKit 回归和两版打包检查通过。本轮编译覆盖 iOS、Web 和微信小程序，之前的五端结果见[首版联动回归](./mio-motion.md#首版联动回归)。
 
 ## 当前专项 Mio Motion
 
@@ -22,7 +22,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ### 已有能力与设计准备
 
 - [x] 从 56 个组件目录中整理出 28 个直接实现动效的组件，按[驱动、输出、编排与中断](./mio-motion.md#现有动效可以怎样拆)归纳共性，保留 [Slider 逻辑基线](./mio-motion.md#slider-基线与真机对照)。
-- [x] 建立[独立调试页](./mio-motion.md#独立调试页)。从「组件 → 基础 → 动效调试」进入。过渡、编排、循环、跟手、弹性、追值、收展、绘制八组均有原版、Motion 和强制兼容路径。
+- [x] 建立[独立调试页](./mio-motion.md#独立调试页)。从「组件 → 基础 → 动效调试」进入。过渡、编排、循环、跟手、弹性、追值、收展、绘制八组均有原版、Motion 和强制兼容路径。 另有划卡、扫光和融合三组，提供 Motion 和强制兼容两种路径。
 - [x] 实现独立 [Motion API](./mio-motion-api.md) 与 iOS 插件打样。两版分别安装到空白工程，验证原生播放、手势、回退、停播与中断。已记录[模拟器结果和踩坑](./mio-motion.md#开发记录)。
 - [x] [Web 与微信小程序适配](./mio-motion.md#web-和微信小程序验证)已接入 Lite 和标准版。两端检查八组场景、显隐组件与 Modal，覆盖自动执行和强制兼容，独立包均在空白工程编译通过。
 - [x] 确定[动效组件的公开范围](./mio-motion.md#动效组件的公开范围)。Mio UI 只保留 `mio-motion-transition` 作为公开动效预设。其他动效由各组件在内部调用独立的 `mio-motion` 编排。
@@ -44,7 +44,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] **5.5 二维手势、条件触发与松手决策**　[调试页](../pages/component/motion.uvue)第九组「复杂联动 · 划卡」在 iOS 模拟器、Chrome 和微信开发者工具验证斜拖联动、唯一方向飞出、未命中或取消回位。[三项验证结束](./mio-motion-swipe-deck.md#验证记录)，不移植业务页。
 - [x] **5.6 一致性与首版 API 定稿**　两版独立工程完成五端编译。用相同输入核对换档、折返、重抓、取消、多实例和旧回调，记录[桌面浏览器帧间隔与样式更新时间](./mio-motion.md#首版联动回归)。已整理[首版接口](./mio-motion-api.md#首版接口边界)和[使用边界](./mio-motion-scene.md#首版联动接口取舍)。真机性能单列。
 - [x] **5.7 渐变与遮罩**　独立 Motion 已支持[线性渐变与透明度遮罩](./mio-motion-api.md#渐变与遮罩)。[调试页](../pages/component/motion.uvue)用一个普通文字节点验证整段扫光，支持同步光条、主题切换、离屏暂停和还原。主工程与两版独立 Motion 包已在 Web、微信和 iOS 编译，见[验证记录](./mio-motion.md#渐变遮罩与文字拆分)。
-- [x] **调试页回归**　提高暗色扫光的底字与高光对比度，保留浅色配色。修复微信快速重进后旧页更新阻塞扫光和划卡的问题，补充[主题与场景切换测试](../scripts/mio-tests/motion-lab.mjs)。
+- [x] **调试页回归**　提高暗色扫光的底字与高光对比度，保留浅色配色。[场景切换测试](../scripts/mio-tests/motion-lab.mjs)覆盖微信旧页更新未返回和 iOS Vapor 实例缺少 `$nextTick` 两种情况。iOS 模拟器已对照有无 Motion 插件时的[实际执行路径](./mio-motion.md#57-验证记录)。
 
 ### 下一步与试接顺序
 
@@ -53,11 +53,13 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] **后续组件迁移 · Text 拆分与编排**　由 Mio UI 组件层负责按字素、词和自定义片段拆分，`mio-text` 管理有序节点。验证复杂表情、组合音标、标点空格与原文还原。Motion 复用现有时间线和交错播放。
 - [ ] **后续组件迁移 · Text 接入与跨端验证**　优先单行短文本，等迁移 `mio-text` 时接入整段扫光，再验证逐字弹出、波浪、逐词动画与手动编排。按[验证顺序](./mio-motion.md#渐变遮罩与文字拆分)检查超宽回退、波峰裁切、朗读、跑马灯与两版开销。
 
-### 5.8 候选 · 液态文字融合
+### 5.8 液态文字融合
 
-- [x] **可行性验证**　`123 → 456` 的独立原型已在 iOS 模拟器、Chrome 和微信开发者工具完成[离屏测量](./mio-motion.md#离屏绘制测量)。正式 API 尚未实现。
-- [ ] **Motion 绘制能力评估**　按[候选方案](./mio-motion.md#液态文字融合)先用固定位数的数字验证轮廓缓存、进度控制、打断与释放，再评估位数变化和单行短文本。拆字留在组件层。
-- [ ] **真机性能与回退**　分别记录首次绘制、缓存命中和连续换文的上屏延迟、帧间隔 P95、内存与功耗。验证绘制不可用时能显示完整目标文本。
+- [x] **可行性验证**　`123 → 456` 的独立原型已在 iOS 模拟器、Chrome 和微信开发者工具完成[离屏测量](./mio-motion.md#离屏绘制测量)。
+- [x] **固定位数数字**　[`fx.morphText`](./mio-motion-api.md#数字融合与前景虚化) 已接入 iOS 标准版、Web 和微信。支持轮廓缓存、直接融合、连珠、圆点、胶囊、自定义中间形态与渐变。虚化和换字可独立编排。
+- [x] **调试页与打断**　「动效调试 → 融合」包含[十种效果](./mio-motion.md#十种效果)。三端已验证中点、反向、缩放、手势、换目标与重入。iOS Lite 在独立工程显示完整目标数字。遇到进入页面报错或只显示静态文字时，见[调试页排查](./mio-motion.md#调试页排查)。
+- [ ] **扩展排版**　评估位数变化和单行短文本。当前 `99 → 100` 直接展示完整目标。拆字、业务文案及朗读留给调用方。
+- [ ] **真机性能与回退**　按[真机复测清单](./mio-motion.md#一次真机复测)分别记录首次绘制、缓存命中和连续换文的上屏延迟、帧间隔 P95、内存与功耗。验证绘制不可用时能显示完整目标文本。
 
 ### 已知优化点
 

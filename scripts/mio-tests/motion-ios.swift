@@ -1,4 +1,5 @@
 import UIKit
+import Metal
 
 /// 与 motion-ios.mjs 配套，在显示中的 UIKit 图层上验证脚本测试无法观测的行为。
 @main
@@ -491,8 +492,120 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
                            "长条 135° 渐变在两端为蓝，中间为红，红通道 \(samples)")
             } else { self.check(false, "挂载斜向渐变") }
             MioMotionGradient.detach(id: "diagonal")
-            self.finish()
+            self.morph()
         }
+    }
+
+    /// 只在测试中用有序队列的空提交等待 GPU 写完，读取实际显示帧的覆盖率。
+    private func coverage(_ paint: MioMotionMorph) -> [Float] {
+        let fence = MotionGlyphMetal.shared!.queue.makeCommandBuffer()!
+        fence.commit()
+        fence.waitUntilCompleted()
+        let pixels = paint.current.contents().assumingMemoryBound(to: SIMD2<Float>.self)
+        return (0..<(256 * 128)).map { pixels[$0].y }
+    }
+
+    /// 取中线，区分连珠、圆点、胶囊与自定义的狭窄椭圆。
+    private func runs(_ alpha: [Float]) -> [Int] {
+        var widths = [Int]()
+        var gap = true
+        for x in 0..<256 {
+            if alpha[64 * 256 + x] < 0.5 { gap = true; continue }
+            if gap { widths.append(0); gap = false }
+            widths[widths.count - 1] += 1
+        }
+        return widths
+    }
+
+    private func morph() {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 128, height: 64))
+        host.addSubview(view)
+        let id = data("digitsId")
+        check(MotionGlyphMetal.shared != nil, "设备创建 Metal 管线")
+        check(!MioMotionMorph.attach(id: id, host: view, data: "{}") &&
+              !MioMotionMorph.attach(id: id, host: UIView(), data: data("digits")), "无效字形计划、未布局的宿主不挂载")
+        guard MioMotionMorph.attach(id: id, host: view, data: data("digits")),
+              let paint = MioMotionMorph.resolve(id, in: view) else {
+            check(false, "挂载 Metal 文字层")
+            finish()
+            return
+        }
+        let original = coverage(paint)
+        check(original.contains(1) && original.contains { $0 > 0 && $0 < 1 } &&
+              original.prefix(256 * 10).allSatisfy { $0 == 0 }, "Core Text 上传灰阶字形，边距透明")
+        check(!MioMotionMorph.set(id: id, value: 2, blur: 0) &&
+              !MioMotionMorph.retarget(id: id, text: "1000"), "拒绝越界进度和变长数字")
+        check(MioMotionMorph.set(id: id, value: 0.5, blur: 4) && paint.blur == 4 &&
+              runs(coverage(paint)).count == 1, "连珠为一整块并叠加前景虚化")
+        check(MioMotionMorph.set(id: id, value: 0, blur: -1) && paint.blur == 4 &&
+              coverage(paint) == original, "独立写进度保持虚化，端点与原字逐像素一致")
+        check(MioMotionMorph.set(id: id, value: -1, blur: 0), "可独立关闭虚化")
+        MioMotion.play(id: "morph", views: [view, view], data: data("morph")) { error in
+            self.check(error.isEmpty && paint.value == 1 && paint.blur == 0 && view.layer.transform.m41 == 40 &&
+                       self.coverage(paint) != original, "同宿主混排 CA 与 Metal 一起到达末帧")
+            self.morphInteraction(view, paint, id)
+        }
+        after(0.235) {
+            self.check(paint.value > 0.1 && paint.value < 0.9 && paint.blur > 3 &&
+                       view.layer.animation(forKey: "mio.motion.morph") != nil, "两条文字轨道与位移共享媒体时钟")
+        }
+    }
+
+    private func morphInteraction(_ view: UIView, _ paint: MioMotionMorph, _ id: String) {
+        MioMotion.play(id: "morphYoyo", views: [view], data: data("morphYoyo")) { error in
+            self.check(error.isEmpty && paint.value == 0, "往返末帧回到起点")
+            self.check(!MioMotionScene.attach(id: "wrong", views: [self.b], data: self.data("morphScene")) &&
+                       MioMotionScene.attach(id: "letters", views: [view], data: self.data("morphScene")) &&
+                       paint.value == 0.25 && paint.blur == 2 && view.layer.transform.m41 == 20,
+                       "联动合并同一宿主并拒绝错配的文字层")
+            MioMotionScene.detach(id: "letters")
+            self.check(MioMotionPan.attach(id: "letters", host: view, views: [view], data: self.data("morphPan")),
+                       "安装文字手势联动")
+            let input = (view.gestureRecognizers?.first as? MotionContact)?.handler
+            _ = input?.contact(.zero, at: 0)
+            _ = input?.move(CGPoint(x: 40, y: 0), at: 0.1)
+            self.check(paint.value == 0.5 && paint.blur == 2, "拖动中只接管融合进度")
+            input?.end(at: 0.11, cancelled: false)
+            MioMotionPan.detach(id: "letters")
+            _ = paint.draw(0.71, 2)
+            let before = self.coverage(paint)
+            self.check(MioMotionMorph.retarget(id: id, text: "789") && paint.value == 0 && paint.blur == 2 &&
+                       self.coverage(paint) == before, "中途换目标复用当前轮廓，逐像素无跳变")
+            self.check(paint.draw(1, 0) && self.coverage(paint) != before, "新目标正常到达终点")
+            MioMotionMorph.detach(id: id)
+            MioMotionMorph.detach(id: id)
+            self.check(view.layer.sublayers?.isEmpty != false && !paint.draw(0, 0) &&
+                       !MioMotionMorph.set(id: id, value: 0, blur: 0), "释放后拒绝迟到的绘制")
+            self.morphShapes(view)
+        }
+    }
+
+    private func morphShapes(_ view: UIView) {
+        for name in ["dots", "capsule", "custom", "fade"] {
+            guard MioMotionMorph.attach(id: name, host: view, data: data(name)),
+                  let paint = MioMotionMorph.resolve(name, in: view) else {
+                check(false, "挂载 " + name)
+                continue
+            }
+            let start = coverage(paint)
+            _ = paint.draw(name == "custom" ? 0.35 : 0.5, 0)
+            let frame = coverage(paint), widths = runs(frame)
+            switch name {
+            case "dots": check(widths.count == 3, "圆点分为三块")
+            case "capsule": check(widths.count == 1 && widths[0] > 140, "胶囊横跨三个字位")
+            case "custom":
+                _ = paint.draw(0.65, 0)
+                check(widths.count == 1 && widths[0] < 32 && (runs(coverage(paint)).first ?? 0) > 140,
+                      "依次通过自定义椭圆和胶囊")
+            default:
+                _ = paint.draw(1, 0)
+                let end = coverage(paint)
+                check(start != end && frame.indices.allSatisfy { abs(frame[$0] - (start[$0] + end[$0]) / 2) < 0.001 },
+                      "交叉淡化直接混合覆盖率")
+            }
+            MioMotionMorph.detach(id: name)
+        }
+        finish()
     }
 
     private func finish() {

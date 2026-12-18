@@ -1,4 +1,5 @@
 import {
+	attachMotionMorph, setMotionMorph, retargetMotionMorph, detachMotionMorph,
 	prepareMotionNode, playMotion, stopMotion,
 	attachMotionGradient, setMotionGradient, detachMotionGradient,
 	listenMotionDrags, bindMotionDrag, setMotionDrag,
@@ -8,6 +9,7 @@ import {
 import { createBridge } from './bridge'
 
 export const ios = createBridge({
+	attachMotionMorph, setMotionMorph, retargetMotionMorph, detachMotionMorph,
 	prepareMotionNode, playMotion, stopMotion,
 	attachMotionGradient, setMotionGradient, detachMotionGradient,
 	listenMotionDrags, bindMotionDrag, setMotionDrag,

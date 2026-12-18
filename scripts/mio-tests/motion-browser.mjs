@@ -216,3 +216,56 @@ test('真实 Web 逐帧核对文字与遮罩位置，暂停、反向和释放保
         text.style.backgroundImage, text.style.backgroundClip, getComputedStyle(text).color]`),
         ['', '', '', '', 'rgb(0, 128, 0)'])
 })
+
+test('真实 Canvas 的等位数字、交叉淡化、连接形态、渐变虚化和换文', { timeout: 20000 }, async t => {
+    const { evaluate, until } = await page(t)
+    const result = await evaluate(`(async () => {
+        const { createMotion } = await import('motion/index')
+        const fx = createMotion()
+        const host = document.body.appendChild(document.createElement('canvas'))
+        const context = host.getContext('2d', { willReadFrequently: true })
+        const opts = { context, width: 144, height: 72, pixelRatio: 2, fontSize: 36, from: '123', to: '456' }
+        const read = () => context.getImageData(0, 0, host.width, host.height).data.filter((v, i) => i%4 === 3)
+        const equal = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
+        const runs = () => {
+            const bits = read().slice(72*288,73*288)
+            return bits.filter((v,i) => v>=128 && bits[i-1]<128).length
+        }
+        const morph = fx.morphText(host, opts)
+        if (!morph.active) throw new Error(morph.reason)
+        const a = read()
+        const play = fx.to(morph, { value: 1, duration: 600, ease: 'linear' })
+        play.pause()
+        play.seek(300)
+        const connected = runs()
+        play.seek(600)
+        const b = read()
+        const fade = fx.morphText(host, { ...opts, effect: 'crossfade' })
+        const start = equal(a, read())
+        fx.set(fade,{value:.5})
+        const half = read().every((v,i) => Math.abs(v-(a[i]+b[i])*.5)<=1)
+        fx.set(fade,{value:1})
+        const end = equal(b,read())
+        const digits = fx.morphText(host, { ...opts, via:'dots', fill:{colors:['#0055ff','#ff0055']} })
+        fx.set(digits,{value:.5})
+        const dots = runs(), pixels = context.getImageData(0,0,288,144).data
+        const chroma = pixels[(72*288+94)*4]<pixels[(72*288+194)*4]
+        fx.set(digits,{blur:3})
+        const soft = read(), visible = soft.filter(v=>v>0).length
+        const same = digits.retarget('789') && equal(soft,read())
+        const mask = fx.mask(host, { colors: ['#0000','#000f','#0000'], width: .6, position: 0 }, { position: 1 })
+        const job = fx.timeline()
+            .to(digits, { value: 1, blur: 0, duration: 180 }, 0)
+            .to(mask, { value: 1, duration: 180 }, 0)
+            .to(host, { opacity: .9, duration: 180 }, 0).play()
+        Object.assign(window,{fx,job,digits,mask,read,host,b,equal})
+        return [connected, dots, start, end, half, chroma, same, visible > a.filter(v=>v>0).length,
+            play.state, !morph.active, !fade.active]
+    })()`)
+    assert.deepEqual(result, [1, 3, true, true, true, true, true, true, 'cancelled', true, true])
+    await until("job.state === 'finished'")
+    assert.deepEqual(await evaluate(`[digits.value, digits.blur, equal(b,read()), digits.path, mask.value,
+        getComputedStyle(host).maskImage !== 'none', +getComputedStyle(host).opacity]`), [1, 0, false, 'web', 1, true, .9])
+    assert.deepEqual(await evaluate(`fx.dispose(); [digits.active, mask.active, host.style.maskImage,
+        host.width, host.height, read().some(v=>v>0)]`), [false, false, '', 300, 150, false])
+})

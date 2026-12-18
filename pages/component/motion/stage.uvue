@@ -103,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 	import { createMotion, type DragHandle, type Playback } from '@/shared/mio/motion/index'
 	import { darkPalette, lightPalette, readableColorOn } from '@/utils/mio/components/color'
 	import { readElementRect, observeElementSize } from '@/utils/mio/components/measure'
@@ -142,7 +142,7 @@
 	const strip = shallowRef<UniElement | null>(null)
 	const label = shallowRef<UniElement | null>(null)
 	const tracking = ref(false)
-	const host = getCurrentInstance()!.proxy!
+	const host = getCurrentInstance()?.proxy
 	const inView = useProgressVisibility(label, tracking, host, '.motion-phrase')
 	const hit = shallowRef<UniElement | null>(null)
 	const track = shallowRef<UniElement | null>(null)
@@ -373,7 +373,7 @@
 		const current = () => alive && ticket === measuring
 		const previous = travel
 		try {
-			await host.$nextTick()
+			await (host?.$nextTick?.() ?? nextTick())
 			if (!current()) return
 			// #ifdef MP-WEIXIN
 			if (first.id === 'drag' || first.id === 'elastic') {

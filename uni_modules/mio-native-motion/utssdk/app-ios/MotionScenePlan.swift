@@ -10,10 +10,12 @@ final class MotionScenePlan: Decodable {
         var x, y, rotate, scaleX, scaleY: Double
         var hasTransform = false
         var opacity: Double?
+        var morph: String?
+        var value, blur: Double?
     }
 
     private enum Property: String, Decodable {
-        case x, y, rotate, scaleX, scaleY, opacity
+        case x, y, rotate, scaleX, scaleY, opacity, value, blur
     }
 
     private struct Binding: Decodable {
@@ -22,6 +24,7 @@ final class MotionScenePlan: Decodable {
     }
 
     private struct Layer: Decodable {
+        let morph: String?
         let base: [Double]
         let bindings: [Binding]
     }
@@ -163,8 +166,15 @@ final class MotionScenePlan: Decodable {
             for binding in layer.bindings {
                 guard keys.insert(binding.key).inserted, code.indices.contains(binding.id),
                       !code[binding.id].op.isCondition else { throw SceneError.invalidPlan }
-                if binding.key != .opacity { frame.hasTransform = true }
+                switch binding.key {
+                case .value, .blur:
+                    guard let id = layer.morph, !id.isEmpty else { throw SceneError.invalidPlan }
+                    frame.morph = id
+                case .opacity: break
+                default: frame.hasTransform = true
+                }
             }
+            guard frame.morph == layer.morph else { throw SceneError.invalidPlan }
             frames.append(frame)
         }
         events = Array(repeating: false, count: conditions.count)
@@ -231,6 +241,8 @@ final class MotionScenePlan: Decodable {
                 case .scaleX: frame.scaleX = v
                 case .scaleY: frame.scaleY = v
                 case .opacity: frame.opacity = max(0, min(1, v))
+                case .value: frame.value = max(0, min(1, v))
+                case .blur: frame.blur = max(0, min(32, v))
                 }
             }
             frames[i] = frame

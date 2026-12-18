@@ -50,6 +50,10 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
     private let done: (String) -> Void
     private var endpoints: [Endpoint] = []
     private var remaining: Int
+    private var link: CADisplayLink?
+    private var drawings: [(MioMotionMorph, MotionPlan.Morph)] = []
+    private var clock: MotionPlan?
+    private var started = 0.0
     private var key: String { "mio.motion." + id }
 
     private init(id: String, layers: [CALayer], done: @escaping (String) -> Void) {
@@ -70,7 +74,17 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
             }
             var layers = views.map { $0.layer }
             var paints: [Int: MioMotionGradient] = [:]
+            var drawings: [(MioMotionMorph, MotionPlan.Morph)] = []
             for (index, frame) in plan.layers.enumerated() {
+                if let track = frame.morph {
+                    guard let paint = MioMotionMorph.resolve(track.id, in: views[index]) else {
+                        done("iOS 文字图层不可用")
+                        return
+                    }
+                    layers[index] = paint.layer
+                    drawings.append((paint, track))
+                    continue
+                }
                 guard let points = frame.paint else { continue }
                 guard let key = points.id, let paint = MioMotionGradient.resolve(key, in: views[index]) else {
                     done("iOS 渐变图层不可用")
@@ -84,6 +98,7 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
                 return
             }
             let run = MioMotion(id: id, layers: layers, done: done)
+            run.drawings = drawings
             running[id] = run
             run.start(plan, paints: paints)
         }
@@ -97,8 +112,21 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
         let duration = plan.duration / 1000
         let endsAtStart = plan.yoyo && plan.rounds.isMultiple(of: 2)
         let now = CACurrentMediaTime()
+        // 整组只给程序绘制内容开一个显示时钟，其余图层继续使用 Core Animation。
+        if !drawings.isEmpty {
+            started = now
+            clock = plan
+            guard draw(at: plan.offset, final: false) else { end("iOS 文字绘制失败"); return }
+            let driver = CADisplayLink(target: self, selector: #selector(display))
+            driver.add(to: .main, forMode: .common)
+            link = driver
+        }
         Self.withoutActions {
             for (index, frames) in plan.layers.enumerated() {
+                if frames.morph != nil {
+                    endpoints.append(Endpoint())
+                    continue
+                }
                 let layer = layers[index]
                 var animations = [CAAnimation]()
                 var endpoint = Endpoint()
@@ -138,6 +166,36 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
         }
     }
 
+    /// 轨道存放原始正向时间，按播放方向和往返轮次映射一次即可。
+    private func draw(at time: Double, final: Bool) -> Bool {
+        guard let plan = clock else { return false }
+        let period = plan.duration
+        var position = time.truncatingRemainder(dividingBy: period)
+        if final {
+            position = plan.yoyo && plan.rounds.isMultiple(of: 2) ? 0 : period
+        } else if plan.yoyo && time.truncatingRemainder(dividingBy: 2 * period) >= period {
+            position = period - position
+        }
+        for (paint, track) in drawings {
+            let t = track.reverse ? period - position : position
+            guard paint.draw(track.value?.sample(t), track.blur?.sample(t)) else { return false }
+        }
+        return true
+    }
+
+    @objc private func display(_ driver: CADisplayLink) {
+        guard link === driver, let plan = clock else { return }
+        let time = plan.offset + max(0, driver.targetTimestamp - started) * 1000
+        let final = plan.rounds > 0 && time >= plan.duration * Double(plan.rounds)
+        guard draw(at: time, final: final) else { end("iOS 文字绘制失败"); return }
+        if final {
+            driver.invalidate()
+            link = nil
+            remaining -= drawings.count
+            if remaining == 0 { end("") }
+        }
+    }
+
     public func animationDidStop(_ animation: CAAnimation, finished: Bool) {
         guard Self.running[id] === self else { return }
         remaining -= 1
@@ -147,6 +205,10 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
     private func end(_ error: String) {
         guard Self.running[id] === self else { return }
         Self.running.removeValue(forKey: id)
+        link?.invalidate()
+        link = nil
+        clock = nil
+        drawings.removeAll()
         Self.withoutActions {
             for (layer, endpoint) in zip(layers, endpoints) {
                 if error.isEmpty {
@@ -181,9 +243,23 @@ private struct MotionPlan: Decodable {
     let layers: [Layer]
 
     struct Layer: Decodable {
+        let morph: Morph?
         let opacity: Points?
         let transform: Points?
         let paint: Points?
+    }
+
+    struct Morph: Decodable {
+        let id: String
+        let reverse: Bool
+        let value, blur: MotionSceneTrack?
+
+        func valid(_ duration: Double) -> Bool {
+            let tracks = [value, blur].compactMap { $0 }
+            return !id.isEmpty && !tracks.isEmpty && tracks.allSatisfy {
+                $0.duration == duration && $0.direction == 1 && $0.position == 0
+            }
+        }
     }
 
     struct Points: Decodable {
@@ -214,6 +290,9 @@ private struct MotionPlan: Decodable {
         guard duration > 0, rounds >= 0, offset >= 0,
               rounds == 0 || offset < duration * Double(rounds), layers.count == count else { return false }
         return layers.allSatisfy { layer in
+            if let morph = layer.morph {
+                return layer.opacity == nil && layer.transform == nil && layer.paint == nil && morph.valid(duration)
+            }
             if let paint = layer.paint {
                 return layer.opacity == nil && layer.transform == nil && paint.valid(1) &&
                     paint.values.allSatisfy { (0...1).contains($0[0]) } &&

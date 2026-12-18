@@ -1,3 +1,12 @@
+// #ifdef MP-WEIXIN
+import type { ComponentPublicInstance } from 'vue'
+
+/** 部分微信 API 会枚举组件对象。优先传原生组件作用域，避免枚举 Vue 代理。 */
+export function weixinScope(owner: ComponentPublicInstance) {
+	return (owner as ComponentPublicInstance & { $scope?: ComponentPublicInstance }).$scope ?? owner
+}
+// #endif
+
 export type ElementBox = { left: number, top: number, width: number, height: number }
 
 /** 参与定位或命中的元素必须已有布局，坐标有限且宽高为正。 */

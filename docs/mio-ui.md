@@ -152,6 +152,8 @@
 
 [CountTo 示例](../pages/component/count-to.uvue)展示了金额计数、数量加减和时间补零。`mio-count-to` 只需传入数值 `value`，首次直接显示，后续从当前画面过渡到新值。传入 `from` 可以指定首次挂载时的起点。
 
+若要把 `123` 融合成一条胶囊再展开为 `456`，可直接调用随包提供的 [Motion 数字融合 API](./mio-motion-api.md#数字融合与前景虚化)，设置 `via: 'capsule'`。该能力使用独立绘制层，`mio-count-to` 仍只提供 `count` 和 `roll` 两种模式。
+
 ```vue
 <mio-count-to :value="quantity" />
 <mio-count-to :value="amount" :from="0" :precision="2" separator="," tabular-digits @finish="onFinish" />
@@ -386,7 +388,7 @@ const popover = usePopover<Series>()
 ## 在新项目里使用
 
 1. 已拿到发布包时，直接使用其中的 `uni_modules/`。从源码生成发布包时，在仓库根目录使用 Node.js 22.18 或更高版本运行 `npm run mio:build`。
-2. 两套构建结果分别在 `dist/mio/lite/uni_modules/` 和 `dist/mio/standard/uni_modules/`。将选定版本的模块复制到目标工程的 `uni_modules/`。切换版本时完整替换旧的 Mio 模块，保留其他业务模块。Lite 包含 `mio-ui` 和 `mio-motion`。标准版还包含两个模块各自声明的 `mio-native-*` 插件。本次标准版新增 `mio-native-motion`，请重建 iOS 自定义基座以启用图层动画。
+2. 两套构建结果分别在 `dist/mio/lite/uni_modules/` 和 `dist/mio/standard/uni_modules/`。将选定版本的模块复制到目标工程的 `uni_modules/`。切换版本时完整替换旧的 Mio 模块，保留其他业务模块。Lite 包含 `mio-ui` 和 `mio-motion`。标准版还包含两个模块各自声明的 `mio-native-*` 插件。首次接入或更新 `mio-native-motion` 后，重编包含该插件的 iOS 自定义基座。旧基座即使能播放普通图层动画，也可能缺少[数字融合接口](./mio-motion.md#调试页排查)。
 3. 在 `App.uvue` 的全局样式引入变量与排版类。宿主有自己的全局样式时，把原来的样式保留在后面。
 
 ```scss
@@ -422,6 +424,7 @@ function save() {
 | Modal、Calendar 面板、ImageCropper 全屏过渡与复原按钮 | Web 使用浏览器动画，微信使用视图层过渡，App 使用通用时钟 | Web、微信与 Lite 相同，iOS 优先使用图层动画。无法整组执行时回退通用时钟 |
 | ImageCropper 旋转、镜像、移动与复原 | Motion 通用时钟 | iOS 固定选区的旋转和镜像优先使用[原生联动](./mio-motion.md#ios-原生联动验证)。需要重新布局、复原或插件不可用时，整组沿用[通用时钟](./mio-motion.md#连续动画接管) |
 | 微信单轴跟手 | 普通单把手 Slider 和无内容 Switch 内部使用 [WXS 拖动容器](./mio-motion.md#微信拖动接入安排) | 与 Lite 相同，不新增公开组件或页面接线 |
+| [Motion 数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化) | Web、微信使用 Canvas 2D。App 由调用方显示完整目标文字 | Web、微信与 Lite 相同。iOS 使用 Core Text 和 Metal。绘制不可用时由调用方显示完整目标文字 |
 | 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 
 标准版保留原有的局部增强，例如抽屉的关闭按钮和裁剪工具栏。并非所有控件同时提供玻璃与系统模式。正在使用标准版专属属性或类型的页面，迁入 Lite 时先删除这些引用。Lite 发布时只取生成的 Lite 目录，开发仓库包含标准版源码。

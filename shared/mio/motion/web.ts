@@ -1,5 +1,6 @@
 import { attachWebScene } from './web-scene'
 import { cssGradient } from './gradient-css'
+import { canvasMorph } from './morph-canvas'
 import type { GradientDriver } from './gradient'
 import type { Backend } from './engine'
 import { compileLayers, type Points } from './keyframes'
@@ -24,6 +25,7 @@ function keyframes(points: Points, alpha: boolean, css?: GradientDriver['css']):
 export const web: Backend = {
 	path: 'web',
 	attachScene: attachWebScene,
+	attachMorph: canvasMorph('web'),
 	attachGradient: cssGradient('web', (key, value) => typeof CSS !== 'undefined' && CSS.supports(key, value)),
 	submit(plan, position, backwards, end) {
 		const batch = compileLayers(plan, position, backwards, 'web')

@@ -1,4 +1,7 @@
 import { ref, watch, type ComponentPublicInstance, type Ref } from 'vue'
+// #ifdef MP-WEIXIN
+import { weixinScope } from '@/utils/mio/components/measure'
+// #endif
 // #ifdef APP
 import { readElementRect, validBox, type ElementBox } from '@/utils/mio/components/measure'
 // #endif
@@ -74,7 +77,7 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 			// #ifdef MP-WEIXIN
 			if (!owner) return
 			// 初始比例按可见处理，使挂载时已在屏外的节点也能收到通知。
-			const observer = uni.createIntersectionObserver(owner, { initialRatio: 1, thresholds: [0, 0.001] })
+			const observer = uni.createIntersectionObserver(weixinScope(owner), { initialRatio: 1, thresholds: [0, 0.001] })
 			if (!observer) return
 			dispose = () => observer.disconnect()
 			observer.relativeToViewport({ left: BUFFER, right: BUFFER, top: BUFFER, bottom: BUFFER })

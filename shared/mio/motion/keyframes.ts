@@ -1,4 +1,6 @@
 import { gradientBinding, type GradientDriver } from './gradient'
+import { morphBinding } from './morph'
+import { describeTrack, type SceneTrack } from './scene-plan'
 import { linear } from './easing'
 import { channel, currentValues, isEffect } from './properties'
 import { sample, spanAt, type NodePlan, type Plan, type Track } from './timeline'
@@ -10,6 +12,7 @@ export interface Points {
 	curves: Bezier[]
 }
 interface Layer {
+	morph?: { id: string, reverse: boolean, value?: SceneTrack, blur?: SceneTrack }
 	paint?: Points & Pick<GradientDriver, 'id' | 'css'>
 	opacity?: Points
 	transform?: Points
@@ -92,6 +95,19 @@ export function compileLayers(plan: Plan, position: number, backwards: boolean, 
 	const elements: UniElement[] = []
 	for (const node of plan.nodes) {
 		if (isEffect(node.target)) {
+			if (node.target.kind === 'motion-morph') {
+				const glyph = morphBinding(node.target)
+				if (path !== 'ios' || !glyph?.driver.id) return 'Canvas 2D 使用通用时钟'
+				// 显示时钟直接采样原始轨道，保留多段缓动、弹簧和停留区间。
+				const morph: NonNullable<Layer['morph']> = { id: glyph.driver.id, reverse }
+				for (const track of node.tracks) {
+					if (track.key !== 'value' && track.key !== 'blur') return '文字绘制层不支持该属性'
+					morph[track.key] = describeTrack(track, track.spans[0].from, 0, duration, 1)
+				}
+				layers.push({ morph })
+				elements.push(glyph.node)
+				continue
+			}
 			const paint = gradientBinding(node.target)
 			if (!paint) return '数值或绘制效果由通用时钟执行'
 			const { driver } = paint

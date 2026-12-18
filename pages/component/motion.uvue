@@ -12,11 +12,18 @@
 			<mio-card :title="scene.title" :extra="original ? scene.source : path">
 				<view class="demo-stage demo-stage-stretch motion-stage"
 					:class="sample.id === 'gradient' && theme.isDark ? 'motion-sweep-dark' : ''">
+					<view v-if="morphOpened" v-show="morphSample != null">
+						<MorphStage ref="morphStage" :driver="route === 'auto' ? 'auto' : 'script'"
+							:sample="morphSample" :run="run" :speed="slow ? 0.25 : 1" @signal="onSignal" @status="onStatus" />
+					</view>
 					<SwipeDeck v-if="mounted && sample.id === 'deck'" :run="run" :threshold="sample.threshold"
 						:driver="route === 'auto' ? 'auto' : 'script'" @signal="onSignal" @status="onStatus" />
 					<MotionReference v-else-if="mounted && original" :sample="sample" :run="run" @signal="onSignal" />
-					<MotionStage v-else-if="mounted" ref="stage" :driver="route === 'auto' ? 'auto' : 'script'"
+					<MotionStage v-else-if="mounted && sample.id !== 'morph'" ref="stage" :driver="route === 'auto' ? 'auto' : 'script'"
 						:sample="sample" :run="run" :speed="slow ? 0.25 : 1" @signal="onSignal" @status="onStatus" />
+				</view>
+				<view v-if="sample.id === 'morph'" class="demo-controls">
+					<mio-tag-group :options="variants" :model-value="variant.value" round @update:modelValue="selectVariant" />
 				</view>
 				<text v-if="!original && reason" class="demo-hint">{{ reason }}</text>
 				<text class="demo-hint">{{ hint }}</text>
@@ -56,17 +63,19 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue'
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref } from 'vue'
 	import { onHide, onShow } from '@dcloudio/uni-app'
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import SwipeDeck from '@/laboratory/motion/swipe-deck.uvue'
+	import MorphStage from '@/laboratory/motion/morph-stage.uvue'
+	import { morphModes, morphTarget } from '@/laboratory/motion/morph'
 	import MotionReference from './motion/reference.uvue'
 	import MotionStage from './motion/stage.uvue'
 	import { sampleFor, scenes } from './motion/scenes'
 	import type { LabStatus, Command } from './motion/scenes'
 
-	const page = getCurrentInstance()!.proxy!
+	const page = getCurrentInstance()?.proxy
 	const theme = useMioTheme()
 	const allRoutes = [
 		{ label: '原版', value: 'original' }, { label: 'Motion', value: 'auto' }, { label: '强制兼容', value: 'script' }
@@ -74,6 +83,7 @@
 	const route = ref('auto')
 	const original = computed(() => route.value === 'original')
 	const stage = ref<{ control(command: Command): void } | null>(null)
+	const morphStage = ref<{ control(command: Command): void } | null>(null)
 	const path = ref('待触发')
 	const reason = ref('')
 	const playing = ref(false)
@@ -83,6 +93,7 @@
 	const controlStyle = { paddingLeft: 'var(--mio-gap-xs)', paddingRight: 'var(--mio-gap-xs)' }
 	const controls = computed(() => [
 		{ id: 'toggle', label: paused.value ? '继续' : '暂停' },
+		...(scene.value.id === 'morph' ? [{ id: 'middle' as const, label: '中点' }] : []),
 		{ id: 'reverse', label: '反向' }, { id: 'cancel', label: '取消' }, { id: 'finish', label: '结束' }
 	] as const)
 	const options = scenes.map(item => ({ label: item.label, value: item.id }))
@@ -90,12 +101,25 @@
 	const routes = computed(() => scene.value.motionOnly ? allRoutes.slice(1) : allRoutes)
 	const option = ref(false)
 	const step = ref(0)
-	const sample = computed(() => sampleFor(scene.value.id, option.value, step.value))
-	const hint = computed(() => sample.value.id === 'deck'
-		? '向左、右或下拖满 ' + sample.value.threshold + ' px，松手选择主方向。' + scene.value.hint
-		: scene.value.hint)
-	const action = computed(() => scene.value.actions?.[(step.value + (rewound.value ? 1 : 0)) % 2] ?? '')
+	const variants = morphModes.map(({ label, value }) => ({ label, value }))
+	const variant = ref<typeof morphModes[number]>(morphModes[0])
+	const sample = computed(() => sampleFor(scene.value.id, option.value, step.value, variant.value.value))
+	const hint = computed(() => {
+		if (sample.value.id === 'morph') return variant.value.hint
+		if (sample.value.id === 'deck') return '向左、右或下拖满 ' + sample.value.threshold + ' px，松手选择主方向。' + scene.value.hint
+		return scene.value.hint
+	})
+	const action = computed(() => {
+		if (sample.value.id === 'morph') {
+			const mode = sample.value.mode
+			return mode === 'pan' ? '' : '变为 ' + morphTarget(mode, step.value + (rewound.value ? 2 : 1))
+		}
+		return scene.value.actions?.[(step.value + (rewound.value ? 1 : 0)) % 2] ?? ''
+	})
 	const mounted = ref(true)
+	// 微信会为每张新画布注册页面卸载监听。首次进入才创建，切换时只释放画布上的任务。
+	const morphOpened = ref(false)
+	const morphSample = computed(() => mounted.value && sample.value.id === 'morph' ? sample.value : null)
 	const run = ref(0)
 	const entries = ref<{ id: number, ms: number, text: string }[]>([])
 	let started = Date.now()
@@ -125,7 +149,8 @@
 	function control(command: Command, label: string) {
 		if (!mounted.value || !playing.value) return
 		record(label)
-		stage.value?.control(command)
+		if (scene.value.id === 'morph') morphStage.value?.control(command)
+		else stage.value?.control(command)
 	}
 
 	function advance() {
@@ -136,13 +161,14 @@
 		rewound.value = false
 	}
 
-	// 实际卸载旧场景，连同它的循环和手势一起释放。快速切换只挂载最后一次选择。
+	// 释放旧场景、循环和手势。快速切换只运行最后一次选择。
 	function stop() {
 		mounted.value = false
 		run.value++
 	}
 
-	function reset() {
+	// 等旧场景卸载后，只挂载仍可见的最新一轮。
+	async function reset() {
 		stop()
 		const id = run.value
 		step.value = 0
@@ -151,20 +177,28 @@
 		playing.value = paused.value = rewound.value = false
 		started = Date.now()
 		entries.value = []
-		record(scene.value.label + ' · ' + (option.value ? scene.value.option : '默认条件'))
-		// 微信快速重进时，旧页可能仍有未回调的 setData。只等当前页卸载上一场景。
-		page.$nextTick(() => {
-			if (visible && run.value === id) mounted.value = true
-		})
+		const label = scene.value.id === 'morph' ? variant.value.label : scene.value.label
+		record(label + ' · ' + (option.value ? scene.value.option : '默认条件'))
+		// 微信只等当前页的 setData，未提供实例方法的运行时使用 Vue 的更新队列。
+		await (page?.$nextTick?.() ?? nextTick())
+		if (visible && run.value === id) mounted.value = true
 	}
 
 	function selectScene(value: TagGroupValue) {
 		const next = scenes.find(item => item.id === value)
 		if (!next || scene.value.id === next.id) return
 		if (next.motionOnly && original.value) route.value = 'auto'
+		if (next.id === 'morph') morphOpened.value = true
 		scene.value = next
 		option.value = false
 		slow.value = false
+		reset()
+	}
+
+	function selectVariant(value: TagGroupValue) {
+		const next = morphModes.find(mode => mode.value === value)
+		if (!next || variant.value.value === next.value) return
+		variant.value = next
 		reset()
 	}
 

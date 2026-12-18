@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-	import { getCurrentInstance, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+	import { getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 	import { createMotion, type MotionScene } from '@/shared/mio/motion/index'
 	import { bindDeck } from './swipe-deck'
 	// #ifdef MP-WEIXIN
@@ -27,7 +27,7 @@
 		(e: 'signal', run: number, text: string): void
 		(e: 'status', run: number, status: { path: string, reason?: string | null }): void
 	}>()
-	const host = getCurrentInstance()!.proxy!
+	const host = getCurrentInstance()?.proxy
 	const area = shallowRef<UniElement | null>(null)
 	const back = shallowRef<UniElement | null>(null)
 	const front = shallowRef<UniElement | null>(null)
@@ -49,9 +49,9 @@
 		if (alive) emit('status', run, { path: '无法运行', reason })
 	}
 	onMounted(async () => {
-		await host.$nextTick()
-		if (!alive) return
 		try {
+			await (host?.$nextTick?.() ?? nextTick())
+			if (!alive) return
 			group = bindDeck(fx, {
 				area: area.value!, front: front.value!, back: back.value!,
 				left: left.value!, right: right.value!, down: down.value!

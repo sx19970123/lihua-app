@@ -31,6 +31,14 @@ type Binding = { node: UniElement, driver: GradientDriver }
 const bindings = new WeakMap<MotionTarget, Binding | null>()
 export function gradientBinding(target: MotionTarget) { return bindings.get(target) }
 
+/** 补齐起止色标并快照调用方的数组，供图层和字形填色共用。 */
+export function gradientPlan(clip: GradientPlan['clip'], start: GradientFrame, end: Partial<GradientFrame> = {}): GradientPlan {
+	const from = pose(start), to = pose(end, from)
+	const slide = from.angle === to.angle && from.width === to.width &&
+		from.colors.every((v, i) => v === to.colors[i] && from.stops[i] === to.stops[i])
+	return { clip, from, to, slide }
+}
+
 function pose(frame: Partial<GradientFrame>, base?: GradientPose): GradientPose {
 	const colors = frame.colors === undefined ? base?.colors : Array.from(frame.colors, parseColor)
 	if (!colors || colors.length < 2 || (base && base.colors.length !== colors.length)) {
@@ -68,9 +76,7 @@ export function mountGradient(active: Set<MotionGradient>, attach: AttachGradien
 	clip: GradientPlan['clip'], start: GradientFrame, end: Partial<GradientFrame> = {}): MotionGradient {
 	if (!node || node.isConnected === false || !node.style?.setProperty) throw new TypeError('渐变需要已挂载的可写节点')
 	if (clip !== 'text' && clip !== 'background' && clip !== 'mask') throw new TypeError('无效的渐变裁切方式')
-	const from = pose(start), to = pose(end, from)
-	const slide = from.angle === to.angle && from.width === to.width &&
-		from.colors.every((v, i) => v === to.colors[i] && from.stops[i] === to.stops[i])
+	const plan = gradientPlan(clip, start, end)
 	const claims = [{ target: node, keys: [clip === 'mask' ? 'mask' : 'gradient'] }]
 	const owner = { cancel: dispose }
 	let progress = 0, closing = false
@@ -117,7 +123,7 @@ export function mountGradient(active: Set<MotionGradient>, attach: AttachGradien
 	try {
 		claim(owner, claims)
 		if (!handle.active) return handle
-		const result = attach(node, { clip, from, to, slide })
+		const result = attach(node, plan)
 		if (typeof result === 'string') reason = result
 		else {
 			driver = result

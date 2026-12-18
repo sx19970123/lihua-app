@@ -10,7 +10,7 @@ export interface ScenePlan {
 	version: 1
 	inputs: number[]
 	code: Instruction[]
-	layers: { base: number[], bindings: { key: Property, id: number }[] }[]
+	layers: { base: number[], bindings: { key: Property, id: number }[], morph?: string }[]
 	events: number[]
 }
 

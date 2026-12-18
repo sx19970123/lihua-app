@@ -2,6 +2,7 @@ import { clock, type Clock } from './clock'
 import { bindDrag } from './drag'
 import type { Bind } from './drag-plan'
 import { mountGradient, type AttachGradient } from './gradient'
+import { mountMorph, type AttachMorph } from './morph'
 import type { AttachFollow } from './follow'
 import type { AttachPan } from './pan'
 import { trackScopes } from './linked-tracks'
@@ -11,13 +12,14 @@ import { effect } from './properties'
 import { sceneScope } from './scene'
 import type { AttachScene } from './scene-plan'
 import { timeline } from './timeline'
-import type { DragHandle, Motion, MotionGradient, MotionOptions, PlatformPath, Playback, PlaybackOptions } from './types'
+import type { DragHandle, Motion, MotionGradient, MotionMorph, MotionOptions, PlatformPath, Playback, PlaybackOptions } from './types'
 
 export interface Backend {
 	path: PlatformPath
 	submit: Submit
 	bind?: Bind
 	attachGradient?: AttachGradient
+	attachMorph?: AttachMorph
 	attachScene?: AttachScene
 	attachPan?: AttachPan
 	attachFollow?: AttachFollow
@@ -27,6 +29,7 @@ export function createMotionEngine(options: MotionOptions = {}, backend?: Backen
 	const forced = options.driver === 'script'
 	const active = new Set<Playback>()
 	const paints = new Set<MotionGradient>()
+	const morphs = new Set<MotionMorph>()
 	const attach = forced && backend?.path === 'ios' ? undefined : backend?.attachGradient
 	const gestures = new Set<DragHandle>()
 	let disposing = false
@@ -42,6 +45,7 @@ export function createMotionEngine(options: MotionOptions = {}, backend?: Backen
 
 	const fx: Motion = {
 		effect,
+		morphText: (target, config) => mountMorph(morphs, disposing ? undefined : backend?.attachMorph, target, config),
 		gradient: (target, from, to) => mountGradient(paints, disposing ? undefined : attach, target, from.clip ?? 'background', from, to),
 		mask: (target, from, to) => mountGradient(paints, disposing ? undefined : attach, target, 'mask', from, to),
 		value: initial => shared().value(initial),
@@ -61,7 +65,8 @@ export function createMotionEngine(options: MotionOptions = {}, backend?: Backen
 					() => scenes?.dispose(),
 					...Array.from(gestures, handle => handle.dispose),
 					...Array.from(active, handle => handle.cancel),
-					...Array.from(paints, handle => handle.dispose)
+					...Array.from(paints, handle => handle.dispose),
+					...Array.from(morphs, handle => handle.dispose)
 				])
 			} finally { disposing = false }
 		}

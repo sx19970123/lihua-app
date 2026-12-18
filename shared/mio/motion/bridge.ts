@@ -5,6 +5,10 @@ import type { Input, Phase } from './drag-plan'
 import type { SceneFrame } from './scene-plan'
 
 interface Bridge {
+	attachMotionMorph(id: string, target: UniElement, data: string): boolean
+	setMotionMorph(id: string, value: number, blur: number): boolean
+	retargetMotionMorph(id: string, text: string): boolean
+	detachMotionMorph(id: string): void
 	attachMotionGradient(id: string, target: UniElement, data: string): boolean
 	setMotionGradient(id: string, progress: number): boolean
 	detachMotionGradient(id: string): void
@@ -63,6 +67,25 @@ export function createBridge(plugin: Bridge): Backend {
 
 	return {
 		path: 'ios',
+		attachMorph(node, plan) {
+			if (typeof plugin.attachMotionMorph !== 'function' || typeof plugin.setMotionMorph !== 'function' ||
+				typeof plugin.retargetMotionMorph !== 'function' || typeof plugin.detachMotionMorph !== 'function') {
+				return '当前 iOS 基座缺少文字融合模块，请重编基座'
+			}
+			const id = prefix + ++sequence
+			if (!plugin.attachMotionMorph(id, node, JSON.stringify(plan))) return 'iOS 文字绘制层不可用，请检查基座和宿主尺寸'
+			return {
+				path: 'ios', id,
+				write(value, blur) {
+					// 负值只表示本次不接管该轨道，保留另一条独立时间线的状态。
+					if (!plugin.setMotionMorph(id, value ?? -1, blur ?? -1)) throw new Error('iOS 文字绘制层不可用')
+				},
+				retarget(to) {
+					if (!plugin.retargetMotionMorph(id, to)) throw new Error('iOS 字形切换失败')
+				},
+				dispose() { plugin.detachMotionMorph(id) }
+			}
+		},
 		attachGradient(node, plan) {
 			if (typeof plugin.attachMotionGradient !== 'function' || typeof plugin.setMotionGradient !== 'function' ||
 				typeof plugin.detachMotionGradient !== 'function') return '当前 iOS 基座没有渐变模块'

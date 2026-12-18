@@ -2,7 +2,7 @@
 
 0.1.0 · iOS、Web、微信小程序 · [实施与验证](./mio-motion.md) · [类型定义](../shared/mio/motion/types.ts) · [调试页](../pages/component/motion.uvue)
 
-Mio Motion 将一组目标、时间关系和结束条件交给同一个执行器。iOS 标准版优先提交 Core Animation，Web 使用 Web Animations，微信小程序使用视图层过渡和 WXS 手势。单纯移动[渐变或遮罩](#渐变与遮罩)可走平台动画。需要真实布局、格式化或自定义绘制时共用脚本时钟。调用方可以查询实际路径。
+Mio Motion 将一组目标、时间关系和结束条件交给同一个执行器。iOS 标准版优先提交 Core Animation，Web 使用 Web Animations，微信小程序使用视图层过渡和 WXS 手势。单纯移动[渐变或遮罩](#渐变与遮罩)可走平台动画。[数字融合与前景虚化](#数字融合与前景虚化)在 iOS 标准版由 Metal 绘制，在 Web 和微信使用 Canvas 2D。真实布局、格式化与自定义回调共用脚本时钟。调用方可以查询实际路径。
 
 首版提供三种联动入口。给一组已知目标编排动作时用 `timeline`，单轴拖动与简单映射用 [`bindDrag`](#拖动联动)。多个节点需要共享进度、手势或条件时，用 [`fx.scene`](#共享运动值与多节点绑定) 声明整组关系。支持[二维手势与松手决策](#二维手势与松手决策)。[平台表](./mio-motion-scene.md#五端执行与回退)列出了哪些计算能交给执行端。
 
@@ -22,7 +22,7 @@ import type { Playback, MotionProps } from '@/shared/mio/motion/index'
 | Lite | `dist/motion/lite/uni_modules/` | 只需 `mio-motion`。包含 Web 和微信执行层，App 使用通用实现 |
 | 标准版 | `dist/motion/standard/uni_modules/` | `mio-motion` 与 `mio-native-motion`。iOS 首次使用和原生源码变更后重新编译包含插件的基座 |
 
-外部工程改从 `@/uni_modules/mio-motion/index` 导入。同一个应用只使用一个入口，确保节点写入权由同一份模块管理。Motion 不依赖 Vue、业务代码或 Mio UI。标准版 iOS 需要插件源码参与构建。运行基座缺少插件时，普通轨道自动改用通用实现，无法绘制的渐变和文字遮罩保留原样。Web 和微信在两版中的执行逻辑相同。
+外部工程改从 `@/uni_modules/mio-motion/index` 导入。同一个应用只使用一个入口，确保节点写入权由同一份模块管理。Motion 不依赖 Vue、业务代码或 Mio UI。标准版 iOS 需要插件源码参与构建。运行基座缺少插件时，普通轨道自动改用通用实现，无法绘制的渐变和文字遮罩保留原样。数字融合返回未激活的句柄，由调用方显示完整目标数字。Web 和微信在两版中的执行逻辑相同。
 
 ## 最小用法
 
@@ -89,11 +89,12 @@ Mio UI 的[公开动效预设](./mio-motion.md#动效组件的公开范围)只�
 | `fx.effect(initial, write)` | `MotionEffect` | 给可复用的数值、文字或绘制适配器登记写入函数 |
 | [`fx.gradient(node, from, to?)`](#渐变与遮罩) | `MotionGradient` | 在节点上挂载线性渐变，支持背景与整段文字 |
 | [`fx.mask(node, from, to?)`](#渐变与遮罩) | `MotionGradient` | 在节点上挂载透明度渐变遮罩 |
+| [`fx.morphText(host, options)`](#数字融合与前景虚化) | `MotionMorph` | 挂载等长数字绘制层，返回可独立控制 `value` 和 `blur` 的目标 |
 | `fx.value(initial)`（试用） | `MotionValue` | 在多次播放间保留数值，支持[派生计算和轨迹快照](./mio-motion-scene.md#通用执行层用法) |
 | `fx.scene(declare, options?)`（试用） | `MotionScene` | 同步声明[多节点绑定和阈值事件](./mio-motion-scene.md#第一组用例)。可查 `path` 和 `reason`，按需读取 `snapshot()` 与 `presentation()` |
 | `fx.dispose()` | `void` | 取消本实例的在途播放，解除场景、手势、绘制层和时钟订阅。清理期间取消回调不能重启本实例，返回后可复用 |
 
-`target` 支持单节点、数值效果、渐变绘制层或非空目标数组。时间用毫秒，位置与尺寸用逻辑 px，角度用度。所有时长和位置参数要求有限数字，时长不能为负。
+`target` 支持单节点、数值效果、渐变、数字绘制层或非空目标数组。时间用毫秒，位置与尺寸用逻辑 px，角度用度。所有时长和位置参数要求有限数字，时长不能为负。
 
 | 属性 | 取值与初始值 |
 | --- | --- |
@@ -102,7 +103,8 @@ Mio UI 的[公开动效预设](./mio-motion.md#动效组件的公开范围)只�
 | `opacity` | 限制在 0 到 1，先读已知值，再读样式，缺省为 1 |
 | `width`、`height`、`borderRadius` | 非负像素。首次写入时可用 `set` 或 `fromTo` 指定起点 |
 | `color`、`backgroundColor` | 十六进制 RGB / RGBA，支持 3、4、6、8 位。按通道插值 |
-| `value` | 数值效果与渐变使用这个属性，可与普通节点在同一时间线上编排 |
+| `value` | 数值效果使用原始数值。渐变和数字绘制层将进度限制在 0 到 1 |
+| `blur` | 仅数字绘制层支持，限制在 0 到 32 逻辑 px，默认 0。宿主背景保持清晰 |
 
 Motion 不解析已有的任意变换矩阵，不自动量测 `auto`、百分比或整页布局。首次调用时已有变换需要显式告知 Motion。布局变化可在外部异步量测后传入数值。收展样例把内容裁切在外层，过渡外层的真实 `height`，下方节点按文档流移动。布局成本需要单独核对。
 
@@ -213,6 +215,94 @@ if (fade.active) {
 - 只移动中心点时，iOS 标准版使用 Core Animation，Web 使用 Web Animations，微信小程序 WebView 使用 CSS 过渡。变化的颜色、停靠点、方向或宽度，以及 `scene` 中对绘制层的绑定由通用时钟采样。播放限制见[播放控制和诊断](#播放控制和诊断)。
 - iOS 需要包含新版插件的基座、独立视图和已排版的文字图层。Lite、旧基座、强制兼容模式和无法取字形时保留静态内容。已有 iOS 遮罩不会被覆盖。Web 和微信两版都提供绘制层，强制兼容时由脚本更新样式。使用支持文字裁切与 CSS 遮罩的渲染器，并为渐变预留独立的背景属性。
 - `pause()`、`cancel()`、`finish()` 都保留当前绘制层。`dispose()` 可重复调用，恢复挂载前的样式。换目标、卸载或长期停用时由调用方释放。更换颜色方案时重新挂载。参见[调试页的扫光示例](../pages/component/motion/recipes.ts)和[平台记录](./mio-motion.md#渐变遮罩与文字拆分)。
+
+## 数字融合与前景虚化
+
+`fx.morphText` 挂载文字层并画出起点，返回的 `MotionMorph` 可以交给 `set`、`to`、`fromTo`、`keyframes`、`timeline` 和 `s.bind`。先用 `value` 决定轮廓或交叉淡化的进度，填色后再按 `blur` 虚化前景。两个属性可以分开编排，同一时间线同一帧只合成一次。背景保持清晰，无需额外遮罩。
+
+| 要得到的效果 | 挂载选项 | 时间线 |
+| --- | --- | --- |
+| 旧数字收成横条再变为新数字 | `via: 'capsule'` | `value` 从 0 到 1，在 0.5 处形成胶囊 |
+| 先虚化，再换字，最后清晰 | `effect: 'crossfade'`，省略 `via` | 先增大 `blur`，保持虚化时推进 `value`，最后把 `blur` 降至 0 |
+| 融合时逐渐虚化 | 选用预设或自定义 `via` | `value` 从 0 到 1，同时让 `blur` 先增后减 |
+| 只虚化原有数字 | `from` 和 `to` 相同，省略 `via` | 只改变 `blur` |
+
+### 准备宿主
+
+使用固定尺寸的独立 `<view :flatten="false">`，保留一份用于朗读和回退的普通文本。iOS 标准版把空宿主交给原生层，等布局完成再挂载。Web 和微信在宿主内放一张等大的 `<canvas type="2d">`，用 `uni.createCanvasContextAsync` 按组件和唯一 id 取得 `handle.getContext('2d')`。画布由文字层独占，调用方只设置显示尺寸，Motion 管理位图尺寸。取得画布前若已切换场景，忽略旧回调。详见[三端调试页实现](../laboratory/motion/morph-stage.uvue)。
+
+```ts
+// host 为 128 × 64 的已布局视图。iOS 可省略 context 字段。
+// showText 控制普通文本的可见性，文本内容始终保留最新的目标值。
+const digits = fx.morphText(host, {
+    from: '123', to: '456', width: 128, height: 64,
+    fontSize: 34, fontWeight: 700, color: '#2353ab',
+    pixelRatio: uni.getWindowInfo().pixelRatio, via: 'liquid', context
+})
+
+if (digits.active) {
+    showText.value = false
+    fx.timeline({
+        onError() {
+            digits.dispose()
+            showText.value = true
+        }
+    })
+        .to(digits, { value: 1, duration: 600, ease: 'ease-in-out' }, 0)
+        .to(digits, { blur: 3, duration: 300 }, 0)
+        .to(digits, { blur: 0, duration: 300 }, 300)
+        .play()
+} else {
+    showText.value = true
+    console.log(digits.reason)
+}
+```
+
+| 选项 | 取值 |
+| --- | --- |
+| `from`、`to` | 1 至 12 位等长的 ASCII 数字串，保留前导零。首版用系统字体、固定字位、整段居中 |
+| `width`、`height`、`fontSize` | 必填，单位为逻辑 px。宽度至少为 `0.7 × fontSize × 位数`，高度至少为字号。留出空白容纳虚化边缘和中间形态 |
+| `fontWeight`、`pixelRatio` | 字重支持 400、500、600、700，默认 700。像素比默认 2、最高 4。位图最长 1024 px、最高 512 px、总计最多 160,000 像素，超过时按比例降低采样 |
+| `color`、`fill` | 默认 `#000`。可改用 `fill: { colors: ['#36e', '#f36'], angle: 90, to: { angle: 135 } }`。按 `value` 插值，沿用渐变参数，最多 16 个色标。另可对宿主使用 `fx.mask` |
+| `effect` | 默认 `'liquid'`。用 `'crossfade'` 直接混合字形覆盖率，跳过轮廓计算，此时不传 `via`。只想虚化同一串数字时可令 `from === to` 并只改 `blur` |
+| `via` | 默认连珠 `'liquid'`，还可选 `'dots'`、`'capsule'`、自定义椭圆组或有序的形态数组。`[]` 在两端字形间直接插值。单个形态位于 0.5 |
+| `context` | Web、微信的独占 2D 上下文。iOS 不传位图和上下文 |
+
+### 编排中间形态与虚化
+
+`at` 使用融合进度，须在 0 和 1 之间严格递增，最多 6 个中间形态。每组最多 16 个椭圆。中心 `x`、`y` 在 0 到 1 之间，半径大于 0 且不超过 1。横向以数字串占用的字位总宽为单位，纵向以字号为单位。椭圆直径至少一个实际像素。`smoothness` 以字号为单位，范围 0 到 1，默认 0.12，填 0 可关闭平滑合并。
+
+```ts
+// 用这个数组替换上例的 via: 'liquid'。先变成圆点，再经过两个相连的椭圆。
+const via = [
+    { at: 0.3, shape: 'dots' },
+    { at: 0.65, shape: {
+        smoothness: 0.14,
+        ellipses: [
+            { x: 0.31, y: 0.45, radiusX: 0.23, radiusY: 0.26 },
+            { x: 0.69, y: 0.55, radiusX: 0.23, radiusY: 0.26 }
+        ]
+    } }
+] as const
+```
+
+若要先虚化再换字，将挂载选项改为 `effect: 'crossfade'`，移除 `via`。在 `digits.active` 为真时，用下面的时间线替换上例的播放部分。
+
+```ts
+fx.timeline()
+    .to(digits, { blur: 4, duration: 180 }, 0)
+    .to(digits, { value: 1, duration: 240 }, 180)
+    .to(digits, { blur: 0, duration: 180 }, 420)
+    .play()
+```
+
+### 控制与释放
+
+- 播放句柄保留暂停、继续、跳转、反向、取消和立即结束。也能用 `s.bind(digits, { value: t, blur: t.map([0, .5, 1], [0, 3, 0]) })` 绑定共享进度或手势。见[十种编排](../laboratory/motion/morph.ts)。
+- 中途换目标先更新调用方保留的文本。若 `digits.retarget('789')` 返回 `true`，旧任务停止，当前轮廓和填色成为新起点，`value` 归零，`blur` 保留。再调用 `fx.to(digits, { value: 1, blur: 0, duration: 600 })` 即可接续。位数不同、宿主失效或绘制失败时返回 `false`，调用方显示完整目标文字。
+- `digits.path` 是绘制端。iOS 标准版为 `ios`，可用原生显示时钟。强制兼容时仍由 Metal 绘制，时钟改用脚本。Web 和微信分别为 `web`、`weixin`，播放句柄的 `path` 为 `script`。原生播放中 `digits.value` 和 `digits.blur` 只反映脚本最近一次同步的值，可在暂停或跳转后读取。
+- 文案或尺寸超出支持范围、画布不可用、iOS Lite 或基座缺少插件时，挂载会返回 `active === false` 和 `reason`。宿主未挂载或形态参数非法会抛出异常。更新原生代码后重编包含 `mio-native-motion` 的基座。各端的预期路径见[调试页排查](./mio-motion.md#调试页排查)。
+- 每个宿主同时只保留一个文字层。普通播放取消或结束保留画面，重新挂载会撤销旧层的进度与虚化任务。卸载时调用 `digits.dispose()` 或 `fx.dispose()`。
 
 ## 共享运动值与多节点绑定
 
@@ -364,7 +454,7 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 
 ## 验证
 
-- `npm run mio:test` 验证共享逻辑、[渐变与遮罩](../scripts/mio-tests/motion-gradient.mjs)、[运动值与联动](../scripts/mio-tests/motion-scene.mjs)、[Web 与微信执行层](../scripts/mio-tests/motion-platform.mjs)和页面生命周期，`npm run mio:check` 检查 Motion、UI 两套交付物各自的 Lite 和标准版。
+- `npm run mio:test` 验证共享逻辑、[数字融合与虚化](../scripts/mio-tests/motion-morph.mjs)、[渐变与遮罩](../scripts/mio-tests/motion-gradient.mjs)、[运动值与联动](../scripts/mio-tests/motion-scene.mjs)、[Web 与微信执行层](../scripts/mio-tests/motion-platform.mjs)和页面生命周期，`npm run mio:check` 检查 Motion、UI 两套交付物各自的 Lite 和标准版。
 - 本机装有 Chrome 或 Edge 时运行 `npm run motion:test:web`，可用 `MIO_BROWSER` 指定可执行文件路径。脚本使用临时配置和空白页，直接验证浏览器动画与触摸取消，不需要启动开发服务器。
 - 有 Swift 工具链时运行 `npm run motion:test:plan`，对照 TypeScript 生成的轨道位置、速度、节点结果和条件，无需模拟器。
 - Mac 上安装 Xcode 并启动一个 iOS 模拟器后，运行 `npm run motion:test:ios -- booted`。也可以将 `booted` 换成目标模拟器 UDID。命令通过真实 API 生成参数，用 UIKit 宿主检查图层和手势逻辑，结束后卸载临时测试应用。该命令不覆盖 DCloud 桥接，完整链路另见[iOS 原生联动验证](./mio-motion.md#ios-原生联动验证)。

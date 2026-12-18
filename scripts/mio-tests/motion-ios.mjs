@@ -26,8 +26,15 @@ async function fixtures() {
     const host = () => ({ style: { setProperty() {} } })
     const write = (name, data) => writeFileSync(join(app, name + '.json'), data)
     let name = 'group'
+    let panName = 'deck', sceneName = 'scene'
     let submitted
     const backend = createBridge({
+        attachMotionMorph(id, target, data) {
+            write(target.name, data)
+            write(target.name + 'Id', id)
+            return true
+        },
+        setMotionMorph() { return true }, retargetMotionMorph() { return true }, detachMotionMorph() {},
         attachMotionGradient(id, target, data) {
             write(target.name, data)
             write(target.name + 'Id', id)
@@ -37,9 +44,9 @@ async function fixtures() {
         listenMotionScenes() {},
         attachMotionFollow(_, area, data) { write('follow', data); return true },
         syncMotionFollow(_, data) { write('sync', data); return true },
-        attachMotionPan(_, area, data) { write('deck', data); return true },
+        attachMotionPan(_, area, data) { write(panName, data); return true },
         attachMotionScene(_, data) {
-            write('scene', data)
+            write(sceneName, data)
             submitted = { revision: 0, positions: [0], events: [false] }
             return true
         },
@@ -116,6 +123,42 @@ async function fixtures() {
     m.gradient({ ...host(), name: 'diagonal' }, { colors: ['#00f', '#f00', '#00f'], angle: 135 })
     m.gradient({ ...host(), name: 'fill' }, { colors: ['#0000', '#123', '#fff'], stops: [0, .2, 1], angle: 60 },
         { colors: ['#ffff', '#abc', '#fff'], stops: [0, .8, 1], angle: 120, width: .5 })
+    const options = { from: '123', to: '456', width: 128, height: 64, fontSize: 34, pixelRatio: 2 }
+    const digits = { ...host(), name: 'digits' }
+    const morph = m.morphText(digits, { ...options, fill: { colors: ['#f00', '#00f'], to: { angle: 130 } } })
+    assert.equal(morph.path, 'ios', morph.reason)
+    name = 'morph'
+    const change = m.timeline().to(morph, { value: 1, duration: 480, ease: 'linear' }, 0)
+        .to(morph, { blur: 4, duration: 180 }, 0).to(morph, { blur: 0, duration: 180 }, 300)
+        .to(digits, { x: 40, duration: 480 }, 0).play()
+    assert.equal(change.path, 'ios', change.reason)
+    change.cancel()
+    name = 'morphYoyo'
+    m.fromTo(morph, { value: 0 }, { value: 1, duration: 100, repeat: 1, yoyo: true }).cancel()
+    sceneName = 'morphScene'
+    const amount = m.value(.25)
+    const linked = m.scene(s => {
+        s.bind(digits, { x: amount.mul(80) })
+        s.bind(morph, { value: amount, blur: amount.mul(8) })
+    })
+    assert.equal(linked.path, 'ios', linked.reason)
+    linked.dispose()
+    panName = 'morphPan'
+    const pan = m.scene(s => {
+        const touch = s.pan(host())
+        s.bind(morph, { value: touch.x.div(80).clamp(0, 1) })
+        touch.release({ cases: [{ when: touch.x.gte(40), key: 'next', to: { x: 80 } }],
+            fallback: { key: 'restore', to: { x: 0 } } })
+    })
+    assert.equal(pan.path, 'ios', pan.reason)
+    pan.dispose()
+    for (const [mode, config] of Object.entries({
+        dots: { via: 'dots' }, capsule: { via: 'capsule' }, fade: { effect: 'crossfade' },
+        custom: { via: [{ at: .35, shape: { ellipses: [{ x: .5, y: .5, radiusX: .1, radiusY: .3 }] } },
+            { at: .65, shape: 'capsule' }] }
+    })) {
+        assert.equal(m.morphText({ ...host(), name: mode }, { ...options, ...config }).path, 'ios')
+    }
     m.dispose()
 }
 

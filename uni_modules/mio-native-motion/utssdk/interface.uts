@@ -1,3 +1,7 @@
+export type AttachMotionMorph = (id: string, target: UniElement, data: string) => boolean
+export type SetMotionMorph = (id: string, value: number, blur: number) => boolean
+export type RetargetMotionMorph = (id: string, text: string) => boolean
+export type DetachMotionMorph = (id: string) => void
 export type AttachMotionGradient = (id: string, target: UniElement, data: string) => boolean
 export type SetMotionGradient = (id: string, progress: number) => boolean
 export type DetachMotionGradient = (id: string) => void

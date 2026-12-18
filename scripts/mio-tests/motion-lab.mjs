@@ -1,18 +1,211 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compile, h, nextTick, proxyRefs } from 'vue'
+import { compile, h, nextTick, proxyRefs, reactive, ref } from 'vue'
+import { frameClock } from './motion-view.mjs'
 import { parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import { mioSource, mount, preprocess } from './runtime.mjs'
 import { sampleFor, scenes } from '../../pages/component/motion/scenes.ts'
+import { bindMorph, morphModes, morphStyle, morphTarget, playMorph } from '../../laboratory/motion/morph.ts'
 
 async function lab(t, theme = { isDark: false }) {
     let hide, show
     const { state, unmount } = await mount(t, 'pages/component/motion.uvue', {}, {
-        scenes, sampleFor, useMioTheme: () => theme, onHide(fn) { hide = fn }, onShow(fn) { show = fn }
+        scenes, sampleFor, morphModes, morphTarget, useMioTheme: () => theme, onHide(fn) { hide = fn }, onShow(fn) { show = fn }
     })
     return { page: proxyRefs(state), hide, show, unmount }
 }
+
+test('液态文字融合十组输入独立复位，手势隐藏播放操作，连续打断依次换目标', async t => {
+    const { page, hide, show } = await lab(t)
+    page.selectRoute('original')
+    page.selectScene('morph')
+    await nextTick()
+    assert.deepEqual(page.routes.map(x => x.value), ['auto', 'script'])
+    assert.equal(page.original, false)
+    assert.equal(page.variants.length, 10)
+    assert.ok(page.controls.some(c => c.id === 'middle'))
+    for (const { value, hint } of morphModes) {
+        page.selectVariant(value)
+        await nextTick()
+        assert.equal(page.hint, hint)
+        assert.equal(page.sample.mode, value)
+        assert.equal(page.sample.trigger, 0)
+        assert.equal(page.action, value === 'pan' ? '' : '变为 456')
+        page.advance()
+        if (value === 'pan') assert.equal(page.sample.trigger, 0)
+        else if (value === 'interrupt') {
+            assert.equal(page.action, '变为 789')
+            page.advance()
+            assert.equal(page.action, '变为 123')
+        } else assert.equal(page.action, '变为 123')
+    }
+    page.setSlow(true)
+    page.setOption(true)
+    hide()
+    show()
+    await nextTick()
+    assert.deepEqual(page.sample, sampleFor('morph', true, 0, 'interrupt'))
+    assert.equal(page.slow, true)
+    page.selectScene('gradient')
+    await nextTick()
+    assert.equal(page.controls.length, 4)
+})
+
+// 让 Vue 等到组件自己的挂载信号，随后使用真实时间线和可控时钟，只替换最终绘制器。
+async function morphStage(t, mode, platform = 'WEB', fallback = false) {
+    const targets = new Set(platform === 'APP-IOS' ? ['APP', platform] : [platform])
+    const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts', targets))
+    const { advance, clock, frames } = frameClock()
+    const near = ref(true), theme = reactive({ isDark: false })
+    const paints = [], requests = [], plans = [], changes = []
+    const scope = { native: true }
+    const tick = Promise.withResolvers()
+    const owner = platform === 'APP-IOS' ? {} : { $scope: scope, $nextTick: () => tick.promise }
+    const service = {
+        path: platform === 'APP-IOS' ? 'ios' : platform === 'WEB' ? 'web' : 'weixin',
+        attachMorph(node, plan, context) {
+            plans.push({ node, plan, context })
+            if (fallback) return 'undefined class: 旧插件'
+            return { path: service.path, write() {}, retarget(value) { changes.push(value) }, dispose() {} }
+        },
+        submit() { return '测试通用时钟' }
+    }
+    const createMotion = options => {
+        const fx = createMotionEngine(options, service, clock)
+        const mount = fx.morphText
+        fx.morphText = (...args) => { const item = mount(...args); paints.push(item); return item }
+        return fx
+    }
+    const { state, props, events, unmount } = await mount(t, 'laboratory/motion/morph-stage.uvue', {
+        run: 9, speed: 1, driver: 'auto', sample: sampleFor('morph', true, 0, mode)
+    }, {
+        createMotion, bindMorph, playMorph, morphStyle, morphTarget,
+        getCurrentInstance: () => ({ uid: 28, proxy: owner }), nextTick: () => tick.promise,
+        useProgressVisibility: () => near, useMioTheme: () => theme, readElementRect: async () => ({}),
+        uni: { getWindowInfo: () => ({ pixelRatio: 2 }), createCanvasContextAsync: request => requests.push(request) }
+    }, {}, targets)
+    state.host.value = { style: { setProperty(key, value) { this[key] = value } } }
+    state.area.value = {}
+    tick.resolve()
+    await nextTick()
+    await nextTick()
+    if (platform !== 'APP-IOS') {
+        assert.equal(requests.length, 1)
+        assert.equal(requests[0].component, platform === 'MP-WEIXIN' ? scope : owner)
+    }
+    const trigger = async step => {
+        props.sample = sampleFor('morph', true, step, mode)
+        await nextTick()
+    }
+    const open = () => requests[0].success({ getContext() { return { prepared: true } } })
+    const change = async (mode, run, step = 0) => {
+        props.run = run
+        props.sample = mode ? sampleFor('morph', false, step, mode) : null
+        await nextTick()
+        await nextTick()
+    }
+    return { near, theme, paints, frames, plans, changes, requests, advance, events, unmount, trigger, open, change,
+        view: proxyRefs(state), status: () => events.filter(e => e[0] === 'status').at(-1)?.[2] }
+}
+
+test('微信复位后复用同一张画布，迟到的获取请求、手势和时间线都不能覆盖新一轮', async t => {
+    const stage = await morphStage(t, 'liquid', 'MP-WEIXIN')
+    await stage.change(null, 10)
+    await stage.change('dots', 10)
+    assert.equal(stage.requests.length, 2)
+    stage.open()
+    assert.equal(stage.paints.length, 0)
+    stage.requests[1].success({ getContext: () => ({ prepared: true }) })
+    assert.equal(stage.paints.length, 1)
+    await stage.trigger(1)
+    stage.advance(100)
+    assert.equal(stage.frames.size, 1)
+    await stage.change('pan', 11)
+    assert.equal(stage.frames.size, 0)
+    assert.equal(stage.paints[0].active, false)
+    assert.ok(stage.view.command)
+    await stage.change(null, 12)
+    assert.equal(stage.view.command, '')
+    assert.equal(stage.paints[1].active, false)
+    for (let run = 13; run <= 40; run++) await stage.change('liquid', run)
+    assert.equal(stage.requests.length, 2)
+    assert.ok(stage.plans.every(plan => plan.context === stage.plans[0].context))
+    assert.equal(stage.paints.filter(p => p.active).length, 1)
+    await stage.trigger(1)
+    stage.advance(600)
+    assert.deepEqual(stage.events.filter(e => e[0] === 'signal'), [['signal', 40, '完成 · 456']])
+    stage.unmount()
+    assert.ok(!stage.paints.some(p => p.active))
+})
+
+test('画布晚就绪只回放最后一次选择，卸载后不再接管微信节点或写事件', async t => {
+    const run = await morphStage(t, 'interrupt', 'MP-WEIXIN')
+    await run.trigger(1)
+    await run.trigger(2)
+    assert.equal(run.view.text, '789')
+    assert.equal(run.view.ready, false)
+    run.open()
+    assert.equal(run.view.ready, true)
+    assert.equal(run.plans[0].context.prepared, true)
+    assert.deepEqual(run.changes, ['789'])
+    run.advance(260)
+    await run.trigger(3)
+    assert.deepEqual(run.changes, ['789', '123'])
+    run.advance(900)
+    assert.deepEqual(run.events.filter(e => e[0] === 'signal'), [['signal', 9, '完成 · 123']])
+    run.unmount()
+    assert.equal(run.frames.size, 0)
+    assert.equal(run.paints[0].active, false)
+    const stale = await morphStage(t, 'liquid', 'MP-WEIXIN')
+    stale.unmount()
+    stale.open()
+    assert.deepEqual([stale.events.length, stale.plans.length], [0, 0])
+})
+
+test('Vapor 没有实例 $nextTick 也能准备文字层，旧基座显示最新目标，不留下时间线', async t => {
+    const run = await morphStage(t, 'liquid', 'APP-IOS', true)
+    assert.equal(run.status()?.path, '静态文字')
+    assert.match(run.status().reason, /基座/)
+    await run.trigger(1)
+    assert.equal(run.view.text, '456')
+    assert.equal(run.view.ready, false)
+    assert.equal(run.frames.size, 0)
+    assert.equal(run.plans[0].context, undefined)
+})
+
+test('虚化先于换字，离屏自动暂停只自动恢复自己的任务，中点在切色和反向后保持', async t => {
+    const run = await morphStage(t, 'fade')
+    run.open()
+    await run.trigger(1)
+    run.advance(180)
+    const paint = run.paints[0]
+    assert.deepEqual([paint.value, paint.blur], [0, 4])
+    run.near.value = false
+    await nextTick()
+    assert.equal(run.status().state, 'paused')
+    run.advance(600)
+    run.near.value = true
+    await nextTick()
+    assert.equal(run.status().state, 'running')
+    run.view.control('middle')
+    assert.deepEqual([paint.value, paint.blur], [.5, 4])
+    run.near.value = false
+    await nextTick()
+    run.theme.isDark = true
+    await nextTick()
+    run.near.value = true
+    await nextTick()
+    const fresh = run.paints.at(-1)
+    assert.equal(paint.active, false)
+    assert.deepEqual([fresh.value, fresh.blur, run.status().state], [.5, 4, 'paused'])
+    run.view.control('reverse')
+    run.view.control('toggle')
+    run.advance(300)
+    assert.deepEqual([fresh.value, fresh.blur, run.status().rewound], [0, 0, true])
+    assert.equal(run.view.text, '123')
+    assert.deepEqual(run.events.filter(e => e[0] === 'signal'), [['signal', 9, '反向完成']])
+})
 
 test('Motion 调试页每次只挂载当前场景的参考实现，切换条件会改变输入', async t => {
     const { page } = await lab(t)
@@ -23,7 +216,7 @@ test('Motion 调试页每次只挂载当前场景的参考实现，切换条件�
         transition: 'mio-transition', sequence: 'IconMotionView', loop: 'mio-text', drag: 'mio-slider',
         elastic: 'mio-switch', value: 'mio-count-to', layout: 'mio-resize-transition', draw: 'mio-progress-circle'
     }
-    assert.deepEqual(new Set(page.options.map(item => item.value)), new Set([...Object.keys(markers), 'deck', 'gradient']))
+    assert.deepEqual(new Set(page.options.map(item => item.value)), new Set([...Object.keys(markers), 'deck', 'gradient', 'morph']))
     for (const option of page.options.filter(item => item.value in markers)) {
         page.selectScene(option.value)
         await nextTick()
@@ -270,21 +463,23 @@ test('扫光只支持 Motion 与强制兼容，隐藏后废弃旧回调，慢放
     assert.equal(page.playing, false)
 })
 
-test('微信旧页面更新未结束时，新页面仍能挂载扫光并切换到划卡', async t => {
-    const targets = new Set(['MP-WEIXIN'])
-    const pending = { nextTick: () => new Promise(() => {}), useMioTheme: () => ({ isDark: true }) }
+// 用相同的场景切换检查页面重挂、舞台量测和划卡绑定各自等待的渲染时机。
+async function checkSceneTicks(t, targets, ticks) {
+    const weixin = targets.has('MP-WEIXIN')
+    const mocks = { ...ticks, useMioTheme: () => ({ isDark: true }) }
     const { state } = await mount(t, 'pages/component/motion.uvue', {}, {
-        ...pending, scenes, sampleFor, onHide() {}, onShow() {}
+        ...mocks, scenes, sampleFor, morphModes, morphTarget, onHide() {}, onShow() {}
     }, {}, targets)
     const page = proxyRefs(state)
     page.selectScene('gradient')
+    assert.equal(page.mounted, false)
     await nextTick()
     assert.equal(page.mounted, true)
     let measured = 0
     await mount(t, 'pages/component/motion/stage.uvue', {
         run: page.run, driver: 'auto', speed: 1, sample: page.sample
     }, {
-        ...pending, createMotion: () => ({ dispose() {} }), numberOutput: () => ({}), circleOutput: () => ({}),
+        ...mocks, createMotion: () => ({ dispose() {} }), numberOutput: () => ({}), circleOutput: () => ({}),
         sequence() {}, transition() {}, sweep: () => '静态文字',
         readElementRect: async () => { measured++ }
     }, {}, targets)
@@ -292,14 +487,27 @@ test('微信旧页面更新未结束时，新页面仍能挂载扫光并切换�
     assert.equal(measured, 1)
     page.selectScene('deck')
     await nextTick()
+    assert.equal(page.mounted, true)
     const deck = await mount(t, 'laboratory/motion/swipe-deck.uvue', {
         run: page.run, driver: 'auto', threshold: page.sample.threshold
     }, {
-        ...pending, uni: { getWindowInfo: () => ({ windowWidth: 375 }) },
-        createMotion: () => ({ dispose() {} }), bindDeck: () => ({ active: true, path: 'weixin' })
+        ...mocks, uni: { getWindowInfo: () => ({ windowWidth: 375 }) },
+        createMotion: () => ({ dispose() {} }), bindDeck: () => ({ active: true, path: weixin ? 'weixin' : 'script' })
     }, {}, targets)
     await nextTick()
-    assert.equal(deck.events[0]?.[2]?.path, '微信 WXS')
+    assert.equal(deck.events[0]?.[2]?.path, weixin ? '微信 WXS' : '通用手势')
+}
+
+test('微信旧页面更新未结束时，新页面仍能挂载扫光并切换到划卡', async t => {
+    await checkSceneTicks(t, new Set(['MP-WEIXIN']), { nextTick: () => new Promise(() => {}) })
+})
+
+test('iOS Vapor 实例没有 $nextTick 时，页面、扫光和划卡使用 Vue 的 nextTick', async t => {
+    const tick = t.mock.fn(nextTick)
+    await checkSceneTicks(t, new Set(['APP', 'APP-IOS']), {
+        getCurrentInstance: () => ({ proxy: {} }), nextTick: tick
+    })
+    assert.equal(tick.mock.callCount(), 4)
 })
 
 test('调试页仅在暗色扫光时换用卡片底色，切换场景或回到亮色时恢复', async t => {

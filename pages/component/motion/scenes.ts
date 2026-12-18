@@ -1,5 +1,7 @@
+import type { MorphMode } from '@/laboratory/motion/morph'
+
 // 示例页的对照条件。每组只改变一个选项，便于原版和插件重放同一组操作。
-export type SceneId = 'transition' | 'sequence' | 'loop' | 'drag' | 'elastic' | 'value' | 'layout' | 'draw' | 'deck' | 'gradient'
+export type SceneId = 'transition' | 'sequence' | 'loop' | 'drag' | 'elastic' | 'value' | 'layout' | 'draw' | 'deck' | 'gradient' | 'morph'
 
 interface Scene {
 	id: SceneId
@@ -52,11 +54,14 @@ export const scenes: Scene[] = [
 	{
 		id: 'gradient', label: '扫光', title: '整段文字扫光', source: 'Motion', option: '同步显示遮罩光条',
 		motionOnly: true, actions: ['重播', '重播'], hint: '亮带只经过笔画。勾选光条后暂停、反向再继续，观察光条与文字是否同步。'
+	},
+	{
+		id: 'morph', motionOnly: true, label: '融合', title: '液态文字融合', source: 'Motion', option: '叠加缩放', hint: ''
 	}
 ]
 
 // 参考实现与 Motion 试件共用这些输入。一次触发只提交一次目标，不采样帧。
-export function sampleFor(id: SceneId, option: boolean, step: number) {
+export function sampleFor(id: SceneId, option: boolean, step: number, mode: MorphMode = 'liquid') {
 	const alternate = step % 2 === 1
 	switch (id) {
 		case 'transition': return { id, show: !alternate, preset: option ? 'modal' : 'fade' } as const
@@ -68,11 +73,12 @@ export function sampleFor(id: SceneId, option: boolean, step: number) {
 		case 'value': return { id, target: alternate ? 100 : 8, mode: option ? 'roll' : 'count', duration: 800 } as const
 		case 'layout': return { id, rows: alternate ? (option ? 4 : 2) : 1, expandedRows: option ? 4 : 2 } as const
 		case 'gradient': return { id, mask: option, trigger: step } as const
+		case 'morph': return { id, mode, scale: option, trigger: step } as const
 		case 'deck': return { id, threshold: option ? 76 : 52 } as const
 		case 'draw': return { id, target: alternate ? 90 : 25, variant: option ? 'sector' : 'ring', size: 88 } as const
 	}
 }
 
 export type MotionSample = ReturnType<typeof sampleFor>
-export type Command = 'toggle' | 'reverse' | 'cancel' | 'finish'
+export type Command = 'toggle' | 'reverse' | 'cancel' | 'finish' | 'middle'
 export type LabStatus = { path: string, reason?: string | null, state?: string, rewound?: boolean }

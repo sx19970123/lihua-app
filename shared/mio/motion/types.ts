@@ -23,6 +23,8 @@ export interface MotionProps {
 	color?: string
 	/** 仅用于数值或绘制效果。 */
 	value?: number
+	/** 文字绘制层的前景虚化半径，单位为逻辑 px。 */
+	blur?: number
 }
 
 export interface Timing {
@@ -90,7 +92,56 @@ export interface MotionGradient extends MotionEffect {
 	readonly reason: string | null
 	dispose(): void
 }
-export type MotionTarget = UniElement | MotionEffect
+/** 坐标和半径分别相对于数字排列的宽度和字号，原点在字框左上角。 */
+export interface MorphEllipse {
+	x: number
+	y: number
+	radiusX: number
+	radiusY: number
+}
+
+export type MorphShape = 'liquid' | 'dots' | 'capsule' | {
+	ellipses: readonly MorphEllipse[]
+	/** 平滑合并的宽度，相对于字号。 */
+	smoothness?: number
+}
+
+export interface MorphTextOptions {
+	/** 首版支持等长的十进制数字串。 */
+	from: string
+	to: string
+	/** 绘制区域和字号均为逻辑 px，字形在区域内居中。 */
+	width: number
+	height: number
+	fontSize: number
+	fontWeight?: 400 | 500 | 600 | 700
+	pixelRatio?: number
+	color?: string
+	/** 随融合进度插值的字内渐变，优先于 color。 */
+	fill?: GradientFrame & { to?: Partial<GradientFrame> }
+	/** crossfade 只混合字形透明度，跳过距离场计算。 */
+	effect?: 'liquid' | 'crossfade'
+	/** 省略时使用连珠。空数组表示直接在起止轮廓之间插值。 */
+	via?: MorphShape | readonly { at: number, shape: MorphShape }[]
+	/** Web 和微信传入独占的 2D 上下文，iOS 原生层直接接管宿主。 */
+	context?: CanvasRenderingContext2D
+}
+
+export interface MotionMorph {
+	readonly kind: 'motion-morph'
+	readonly active: boolean
+	readonly path: ExecutionPath
+	readonly reason: string | null
+	readonly value: number
+	readonly blur: number
+	/** 更新同一帧，省略的通道保留当前位置。 */
+	write(value?: number, blur?: number): void
+	/** 以当前轮廓为起点改到新数字，进度归零，保留虚化。 */
+	retarget(to: string): boolean
+	dispose(): void
+}
+
+export type MotionTarget = UniElement | MotionEffect | MotionMorph
 export type Targets = MotionTarget | readonly MotionTarget[]
 
 export interface Timeline {
@@ -190,7 +241,7 @@ export interface MotionValue extends MotionExpression {
 	snapshot(): Promise<MotionValueSnapshot>
 }
 
-export type MotionBindings = Partial<Record<Exclude<keyof MotionProps, 'color' | 'backgroundColor' | 'value'>, MotionOperand>>
+export type MotionBindings = Partial<Record<Exclude<keyof MotionProps, 'color' | 'backgroundColor' | 'value' | 'blur'>, MotionOperand>>
 export interface MotionPanTarget {
 	key: string
 	/** 每个未指定的方向停在松手位置。 */
@@ -235,6 +286,7 @@ export interface MotionSceneBuilder {
 	}): void
 	bind(target: UniElement, bindings: MotionBindings): void
 	bind(target: MotionGradient, bindings: { value: MotionOperand }): void
+	bind(target: MotionMorph, bindings: { value?: MotionOperand, blur?: MotionOperand }): void
 	when(condition: MotionCondition, yes: MotionOperand, no: MotionOperand): MotionExpression
 	on(condition: MotionCondition, event: 'enter' | 'leave', listener: () => void): void
 }
@@ -262,6 +314,7 @@ export interface Motion {
 	keyframes(target: Targets, frames: readonly Keyframe[], timing?: Timing & PlaybackOptions): Playback
 	timeline(options?: PlaybackOptions): Timeline
 	effect(initial: number, render: (value: number) => void): MotionEffect
+	morphText(target: UniElement, options: MorphTextOptions): MotionMorph
 	gradient(target: UniElement, from: GradientFrame & { clip?: 'background' | 'text' }, to?: Partial<GradientFrame>): MotionGradient
 	mask(target: UniElement, from: GradientFrame, to?: Partial<GradientFrame>): MotionGradient
 	bindDrag(area: UniElement, options: DragOptions): DragHandle
