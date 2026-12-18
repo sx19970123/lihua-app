@@ -2,6 +2,7 @@ import { computed } from 'vue'
 // #ifdef APP-HARMONY
 import { ref, watch } from 'vue'
 import { clock } from '@/shared/mio/motion/core/clock'
+import { MAX_VALUE_GLYPHS, type valueGlyphs } from '@/shared/mio/track/readout'
 // #endif
 import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
 import type { SliderProps } from '../../types'
@@ -54,3 +55,28 @@ export function useSliderTrack(props: SliderProps, state: TrackState) {
 	// #endif
 	return { metrics, thickness, extension, shape, labelShape, valueFocus, trackKey }
 }
+
+// #ifdef APP-HARMONY
+type Readout = {
+	small: boolean
+	ellipsis: boolean
+	glyphs: ReturnType<typeof valueGlyphs>
+	style: Record<string, string | number>
+}
+
+/** 换边时最多同时显示两份读数。拖动途中改位数或换边会让 Vapor 停止更新轨道布局，
+ *  因此从按住到回弹收拢都复用两组固定字位，只改变文本和样式。 */
+export function createReadoutRows(props: SliderProps, digits: number) {
+	const integer = !props.valueFormatter && [props.min, props.max, props.step].every(Number.isSafeInteger)
+	const count = integer ? Math.min(digits, MAX_VALUE_GLYPHS) : MAX_VALUE_GLYPHS
+	const blank = { char: '', style: { left: '0px', width: '0px' } }
+	const cells = Array.from({ length: count }, () => blank)
+	const hidden = { small: false, ellipsis: false, glyphs: cells, style: { opacity: 0 } }
+	function row(key: number, item?: Readout) {
+		if (!item) return { key, ...hidden }
+		const glyphs = item.glyphs.length === count ? item.glyphs : cells.map((empty, i) => item.glyphs[i] ?? empty)
+		return { key, small: item.small, ellipsis: item.ellipsis, style: item.style, glyphs }
+	}
+	return (items: Readout[]) => [row(0, items[0]), row(1, items[1])]
+}
+// #endif

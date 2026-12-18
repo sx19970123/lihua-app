@@ -42,7 +42,7 @@
 				</view>
 				<text v-if="!original && reason" class="demo-hint">{{ reason }}</text>
 				<text class="demo-hint">{{ hint }}</text>
-				<text v-if="cadence" class="demo-hint">{{ cadence }}</text>
+				<text v-show="cadence" class="demo-hint">{{ cadence }}</text>
 				<view class="demo-controls motion-options">
 					<mio-checkbox v-if="sample.id === 'drag'" label="记录拖动日志" :checked="logging" @update:checked="setLogging" />
 					<view v-if="sample.id !== 'drag' || sample.experiment === 'G'" :class="sample.id === 'drag' ? 'motion-slow' : ''">

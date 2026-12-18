@@ -445,7 +445,7 @@ Login.uvue 按"顶层零散装"重构，六工厂+声明顺序（依赖决定）
 
 **遗留**：Web 鼠标滚轮落在遮罩、标题行上仍会带动背景（uni-app x 没有 wheel 事件类型，模板里绑不了）。
 
-**实测方法与工具坑**：见 `skills/cross-platform-pitfalls.md`「小程序端自动化实测注意事项」。
+实测方法与工具限制见[微信小程序自动化记录](../skills/cross-platform-pitfalls/references/weixin.md#小程序端自动化实测注意事项)。
 
 ### 补记 29：app-sheet 自动高度（auto-height）——按默认插槽内容量高
 
@@ -460,7 +460,7 @@ Login.uvue 按"顶层零散装"重构，六工厂+声明顺序（依赖决定）
 - 打开后内容变化：动画/拖动中收到的重量请求只记待量标记，收尾后补量，避免改在途动画的目标。组件在 `onUpdated` 里也挂了重量，但实测页面侧改默认插槽内容（v-for 行数变化）时面板没有跟着变——这条路径为什么没生效没有查。**目前验证过的做法是调用方在 `nextTick` 后调组件暴露的 `fit()`**（demo 的「增加一行」即此用法）。
 - 露头模式走同一路径（设计如此，未测）：关闭位只露头部，展开高度按内容；内部几何（`panelH`/`yClosed`）变化不改变关闭位的可见高度（恒为头部高度）。
 
-**顺带修复 Web 位移**（发布版构建 `cli publish web` 实测；此前面板完全不位移，露头抽屉关闭态摊在展开位）。两个独立原因：① 取元素——Web 产物里 `$page.getElementById` 这条路径被折成常量 `null`，元素永远取不到；Web 改经 `utils/dom.ts` 的 `document.getElementById` 取，App 仍走 `$page.getElementById`。② 写样式——写层 `move` 原是一句 `panelNodeOf()?.style.setProperty(...)`，产物里是空函数体；改成局部 any + 判空后保留。两者都与模板字符串无关；②的触发点跟着被调函数走，具体原因没有分离出来，对照变体见 `skills/cross-platform-pitfalls.md` 坑⑯。另把布局判空的 `rows > 0` 改成布尔 `hasHead`：Web 编译把 `A+B > 0` 内联成 `(A)+(B>0)`，含把手行时判空恒真（坑⑰，按产物推演）。
+**顺带修复 Web 位移**（发布版构建 `cli publish web` 实测；此前面板完全不位移，露头抽屉关闭态摊在展开位）。两个独立原因：① 取元素——Web 产物里 `$page.getElementById` 这条路径被折成常量 `null`，元素永远取不到；Web 改经 `utils/dom.ts` 的 `document.getElementById` 取，App 仍走 `$page.getElementById`。② 写样式——写层 `move` 原是一句 `panelNodeOf()?.style.setProperty(...)`，产物里是空函数体；改成局部 any + 判空后保留。两者都与模板字符串无关；②的触发点跟着被调函数走，具体原因没有分离出来，对照变体见 [Web 记录 ⑯](../skills/cross-platform-pitfalls/references/web.md)。当时另把 `rows > 0` 改成了布尔量 `hasHead`。2026-12-19 复核旧产物中的表达式，12 组输入均符合原意，撤回此前关于内联导致优先级错误的推断，详见同页 ⑰。
 
 **验证**：Web 发布版构建 + 浏览器实测（1280×720）——露头抽屉关闭位只露把手 48、开合与 open/close 事件正常；自动高度短内容面板 273=头部 56+内容 217、底边贴视口底；调 `fit()` 增行后面板 273→324、底边不动；30 行内容封顶 676（视口 720−导航栏 44），内容 1531 在 620 的滚动视口内可滚到底 911；关闭过程淡入层正常；普通抽屉入场正常。mp-weixin 与 Web 编译通过，两端产物里的布局判空均为布尔形式。**未验证**：App 端未编译（写层的取元素与写法改动涉及 App 分支）；微信小程序未上真机；Web 开发版构建未验；本轮没有重跑触摸拖拽、head 切换、60%/400px 与 `#body` 抽屉的回归；露头+自动高度组合 demo 未放、未测。
 

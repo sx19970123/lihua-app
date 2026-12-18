@@ -102,7 +102,7 @@ test('微信私有容器独占事件与联动目标，其他端保留原有节�
     assert.match(source, /ref="area"[^>]*:change:motion="motionDrag.sync"/)
     assert.match(source, /\.mio-drag-fill\s*\{\s*position:\s*absolute/)
     const slider = preprocess(mioSource('components/mio-slider/mio-slider.uvue'), weixin).replace(/<!--[\s\S]*?-->/g, '')
-    assert.match(slider, /<template #overlay>\s*<view class="mio-slider-surface[^"]*">\s*<view v-for="item in readouts"/)
+    assert.match(slider, /<template #overlay>\s*<view class="mio-slider-surface[^"]*">\s*<view v-for="item in readoutRows" :key="item.key"/)
     for (const key of ['fill', 'thumb']) assert.match(source, new RegExp('ref="' + key + '"[^>]*><slot name="' + key + '"'))
     for (const path of ['pages/component/motion/stage.uvue', 'components/mio-slider/mio-slider.uvue', 'components/mio-switch/mio-switch.uvue']) {
         const file = new URL('../../' + path, import.meta.url)
@@ -143,6 +143,8 @@ test('微信音量每半像素同步滑块与色条，稳定的 120 帧只回传
     f.send('start', 180)
     await f.frames(12)
     assert.equal(f.state.readouts.value[0].text, '60')
+    assert.equal(f.state.readoutRows.value, f.state.readouts.value)
+    assert.deepEqual(f.state.readoutRows.value.map(item => [item.key, item.glyphs.length]), [['start', 2]])
     assert.equal(f.send('move', 174), false)
     f.props.modelValue = 58
     await f.render()

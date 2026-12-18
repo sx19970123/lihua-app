@@ -4,6 +4,8 @@ import { MIO_GAP_SM, MIO_LEADING_2XS, MIO_LEADING_SM, MIO_TEXT_SM, MIO_TEXT_2XS 
 // 读数比推动它的触点快一点，在触点抵达端点前完成穿越。
 export const VALUE_PUSH_SPEED = 1.25
 export const VALUE_SNAP_AT = 0.6
+/** 更长的文案由单个文字节点排版。 */
+export const MAX_VALUE_GLYPHS = 8
 const VALUE_BLUR_PX = 3
 
 export type ValueEnd = 'start' | 'end'
@@ -83,7 +85,7 @@ function valueSize(text: string, vertical: boolean, crossLimit: number, reserved
 	const ellipsis = natural > width
 	const rotate = vertical && width > crossLimit
 	const upright = vertical && !rotate
-	const split = !ellipsis && !upright && text.length <= 8 && /^[0-9.,+%‰×°℃:/a-zA-Z\u4e00-\u9fff-]+$/.test(text)
+	const split = !ellipsis && !upright && text.length <= MAX_VALUE_GLYPHS && /^[0-9.,+%‰×°℃:/a-zA-Z\u4e00-\u9fff-]+$/.test(text)
 	const cells = valueCells(text, width, font, split)
 	const pitch = valuePitch(width, font, cells.length)
 	return { text, width, height, rotate, upright, cells, pitch, font, small, ellipsis, span: upright ? MIO_LEADING_SM : width }

@@ -130,6 +130,9 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
         raw = if (held) base else distance
         dragging = false
         tracking = true
+        // 竖向把手与页面同轴，首个 MOVE 可能先被父级截走。只在命中把手时提前保留触摸，
+        // 方向和起拖阈值仍由 move 判断，横向让位、取消或松手时由 reset 归还。
+        if (held && !horizontal) blockIntercept()
         if (held) send("hold", time)
         return Claim.Pending
     }

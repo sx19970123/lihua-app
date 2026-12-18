@@ -50,4 +50,4 @@ description: 为 Mio UI（uni-app x、mio-*）设计或评审组件、表单和�
 
 - 在首页 pages/index/index.uvue 查看输入与验证按钮、列表、时段选择、复选组和主操作。再按需查看登录和资料页、筛选抽屉或自身 Demo。
 - 以 320px、375px 和明暗主题为常用对照。检查真实页面背景、长字、已填、禁用、加载和点击边界。记录实际测量值，区分浏览器验证、编译检查与真机体验。
-- 主题有改动时运行 npm run theme，勿手改生成文件。按范围执行 npm run theme:check、npm run mio:test、npm run mio:check，使用 Node 22.18+。具体跨端实现参照仓库 skills/create-component.md 与 skills/cross-platform-pitfalls.md。
+- 主题有改动时运行 npm run theme，勿手改生成文件。按范围执行 npm run theme:check、npm run mio:test、npm run mio:check，使用 Node 22.18+。具体实现参照[组件规范](../create-component.md)，平台差异按[跨端排障](../cross-platform-pitfalls/SKILL.md)选读。

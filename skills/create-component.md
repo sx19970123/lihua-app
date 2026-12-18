@@ -41,7 +41,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
    通用图标统一使用 `mio-icon`，新增或修改字形时读 [图标维护规范](create-icon/SKILL.md)。
 4. 查现有 `mio-*` 能力，优先复用遮罩、高度过渡等组件。修改存量组件先查正式入口、业务引用和
    demo，核对 props、默认值、事件顺序、插槽参数和 `defineExpose`。类型整理与行为修复分别验证。
-   涉及平台能力时读 [跨端坑点](cross-platform-pitfalls.md)
+   涉及平台能力时按[跨端排障](cross-platform-pitfalls/SKILL.md)选读对应分册
    和 [条件编译](conditional-compilation.md)，接入玻璃时读 [液态玻璃组件适配](liquid-glass-component-adaptation/SKILL.md)。
 
 ## 原生控件接入
@@ -442,7 +442,7 @@ import 行，skills/docs 不改。
   - 会过期的数字——尺寸档位这类以代码为准的值不在注释里重复（prop 注释写「三档」不写
     具体高度，数字只留在样式与 token 里）。
 - **去向**：设计决策链与否决理由→commit message；标准出处与演进史→本 skill 与记忆；
-  平台坑点清单→`cross-platform-pitfalls.md`，不放组件文件尾（档案式长注释不进代码）。
+  平台实证写入[对应分册](cross-platform-pitfalls/SKILL.md)，不放组件文件尾（档案式长注释不进代码）。
 - 文件头注释同样从简；模板 `<!-- -->`、script、style 三处一视同仁。组件头仍按「平台分叉
   组件」节标明分叉级位与原因（一句话）。改写旧代码时顺手把碰到的背景注释按本规范清掉。
 

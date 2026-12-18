@@ -19,6 +19,7 @@ class MotionTests : Activity() {
     private lateinit var fill: View
     private lateinit var label: View
     private val density get() = resources.displayMetrics.density
+    private var interceptBlocked = false
     private var count = 0
     private var closed = false
     private val messages = mutableListOf<JSONObject>()
@@ -26,7 +27,12 @@ class MotionTests : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        page = FrameLayout(this)
+        page = object : FrameLayout(this) {
+            override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+                interceptBlocked = disallowIntercept
+                super.requestDisallowInterceptTouchEvent(disallowIntercept)
+            }
+        }
         fun node() = View(this).also { page.addView(it, (120 * density).roundToInt(), (40 * density).roundToInt()) }
         area = node()
         thumb = node()
@@ -116,6 +122,51 @@ class MotionTests : Activity() {
         for (node in nodes) check(AndroidMotion.prepare(id, node))
     }
 
+    // 页面可能在子节点收到首个 MOVE 前就拦截。命中竖向把手时从 DOWN 起保留触摸，
+    // 但不能提前进入拖动态，也不能占用空轨或横向让位后的触摸。
+    private fun verticalSlider(follow: String) {
+        val w = area.width
+        val h = area.height
+        area.layout(0, 0, h, w)
+        val plan = JSONObject(follow).put("axis", "y").put("position", 50)
+        prepare("vertical", thumb, fill)
+        check(AndroidMotion.follow("vertical", area, plan.toString()))
+        touch(MotionEvent.ACTION_DOWN, 20, 15)
+        check(!interceptBlocked)
+        touch(MotionEvent.ACTION_MOVE, 20, 36)
+        check(!interceptBlocked)
+        touch(MotionEvent.ACTION_UP, 20, 36)
+        fun hold() {
+            touch(MotionEvent.ACTION_DOWN, 20, 60)
+            check(interceptBlocked && messages.last().getString("phase") == "hold")
+        }
+        hold()
+        touch(MotionEvent.ACTION_MOVE, 20, 62)
+        check(interceptBlocked && messages.last().getString("phase") == "hold")
+        touch(MotionEvent.ACTION_UP, 20, 62)
+        check(!interceptBlocked && !messages.last().has("cadence"))
+        hold()
+        touch(MotionEvent.ACTION_MOVE, 34, 60)
+        check(!interceptBlocked && messages.last().getString("phase") == "yield")
+        hold()
+        touch(MotionEvent.ACTION_CANCEL, 20, 60)
+        check(!interceptBlocked && messages.last().getString("phase") == "cancel")
+        hold()
+        touch(MotionEvent.ACTION_MOVE, 20, 85)
+        check(interceptBlocked && messages.last().getString("phase") == "move")
+        close(thumb.translationY / density.toDouble(), 75.0, 1e-5)
+        touch(MotionEvent.ACTION_UP, 20, 85)
+        check(!interceptBlocked && messages.last().getString("phase") == "release")
+        touch(MotionEvent.ACTION_DOWN, 20, 85)
+        check(interceptBlocked)
+        check(AndroidMotion.sync("vertical", plan.put("revision", 2).toString()))
+        check(!interceptBlocked)
+        hold()
+        AndroidMotion.stop("vertical")
+        check(!interceptBlocked)
+        area.layout(0, 0, w, h)
+    }
+
     private fun contacts() {
         val base = "[0,0,0,1,1]"
         val follow = """{"axis":"x","revision":1,"inset":20,"length":100,"position":20,"step":10,"slop":4}"""
@@ -127,11 +178,14 @@ class MotionTests : Activity() {
         val pipe = """{"version":2,"inputs":[0],"code":[$input],"events":[],"layers":[$layer],"follow":{"id":"slider","index":0}}"""
         check(AndroidMotion.scene("pipe", pipe))
         touch(MotionEvent.ACTION_DOWN, 30)
+        check(!interceptBlocked)
         touch(MotionEvent.ACTION_MOVE, 61)
+        check(interceptBlocked)
         close(thumb.translationX / density.toDouble(), 51.0, 1e-5)
         close(label.translationX.toDouble(), thumb.translationX.toDouble())
         close(fill.translationX / density.toDouble(), -49.0, 1e-5)
         touch(MotionEvent.ACTION_UP, 61)
+        check(!interceptBlocked)
         check(messages.map { it.getString("phase") } == listOf("hold", "move", "release"))
         touch(MotionEvent.ACTION_DOWN, 61)
         touch(MotionEvent.ACTION_MOVE, 61, 4)
@@ -176,6 +230,7 @@ class MotionTests : Activity() {
         check(release(84, 81, 81).getDouble("speed") < 0)
         AndroidMotion.stop("slider")
         check(AndroidMotion.find("pipe") == null)
+        verticalSlider(follow)
         prepare("switch", thumb, fill)
         check(AndroidMotion.follow("switch", area, follow.replace("\"x\"", "\"x-opacity\"")))
         touch(MotionEvent.ACTION_DOWN, 40)

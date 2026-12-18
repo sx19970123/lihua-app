@@ -50,7 +50,7 @@
 				<text v-else-if="showValue" class="demo-hint">{{ longValue ? '按住把手，再试试「收窄」。空间不足时会先缩小文字，再只显示百分比。' : '把数字推到六成，它就会自动从另一端滑出来。轻点轨道，把手会滑到指尖。' }}</text>
 				<view class="demo-controls">
 					<text class="demo-prop-label">跟手路径 · {{ pathLabel }}</text>
-					<text v-if="cadence" class="demo-prop-label">{{ cadence }}</text>
+					<text v-show="cadence" class="demo-prop-label">{{ cadence }}</text>
 					<view class="demo-prop-group">
 						<text v-if="useNative" class="demo-prop-label">自绘外观与反馈</text>
 						<mio-segmented v-model="size" :options="sizes" size="small" />

@@ -104,6 +104,125 @@ test('鸿蒙区间预排读数，按住和收起期间保留字位，紧接着�
     assert.deepEqual(events, [])
 })
 
+for (const right of [true, false]) {
+    test('鸿蒙区间' + (right ? '右端 99 → 100' : '左端换边并经过 10 → 9') + '，收展与越界回弹保持同一批读数节点', async t => {
+        const { state, input, start, move, end, frames, emitted } = await fixture(t, {
+            mode: 'range', modelValue: [25, 75], thumbShape: 'circle'
+        }, 300, harmony)
+        const rows = () => state.readoutRows.value
+        const keys = () => rows().map(row => [row.key, row.glyphs.length])
+        const texts = () => rows().map(row => row.glyphs.map(g => g.char).join('')).filter(Boolean)
+        assert.deepEqual(rows(), [])
+        await start(right ? 225 : 75)
+        const initial = keys()
+        assert.deepEqual(initial, [[0, 3], [1, 3]])
+        const widths = []
+        function sample() {
+            assert.deepEqual(keys(), initial)
+            widths.push(state.shape.value.breadth)
+            assert.deepEqual(texts(), state.readouts.value.map(r => r.text))
+        }
+        for (const x of right ? [252, 276, 297, 315, 335] : [45, 33, 30, 27, 0, -35]) {
+            move(x)
+            input.modelValue = emitted('update:modelValue').at(-1)
+            await flush()
+            sample()
+        }
+        frames(12, sample)
+        assert.deepEqual(texts(), [right ? '100' : '0'])
+        assert.ok(new Set(widths).size > 5)
+        const { start: head, end: tail, long } = state.shape.value
+        const extra = Math.abs(state.extension.value)
+        assert.ok(extra > 0)
+        assert.ok(Math.abs((right ? tail : head) - extra - long / 2 - 2) < 1e-6)
+        await end(right ? 335 : -35)
+        assert.deepEqual(emitted('change'), [right ? [25, 100] : [0, 75]])
+        widths.length = 0
+        frames(32, sample)
+        assert.ok(widths.filter(w => w > 5 && w < 26).length >= 6)
+        assert.equal(widths.at(-1), 4)
+        await flush()
+        frames(1)
+        assert.deepEqual(rows(), [])
+    })
+}
+
+test('鸿蒙区间从 100 向左起拖，穿过另一颗再折返，两端的读数共用原节点', async t => {
+    const { state, start, move, end, input, frames, emitted, settle } = await fixture(t, {
+        mode: 'range', modelValue: [25, 100], thumbShape: 'circle'
+    }, 300, harmony)
+    await start(300)
+    const seen = new Set()
+    for (const x of [294, 255, 145, 75, 15, -40, 150, 285, 340]) {
+        move(x)
+        input.modelValue = emitted('update:modelValue').at(-1)
+        await flush()
+        const sample = () => {
+            const rows = state.readoutRows.value
+            assert.deepEqual(rows.map(row => [row.key, row.glyphs.length]), [[0, 3], [1, 3]])
+            assert.equal(rows[0].glyphs.map(g => g.char).join(''), String(state.values.value[1]))
+            seen.add(state.readouts.value[0].side)
+        }
+        sample()
+        if (x === -40 || x === 340) {
+            frames(18, sample)
+            assert.equal(state.active.value, 1)
+        }
+    }
+    assert.ok(seen.has('start') && seen.has('end'))
+    await end(340)
+    await settle()
+    frames(1)
+    assert.deepEqual(state.readoutRows.value, [])
+    assert.deepEqual(emitted('change'), [])
+})
+
+test('鸿蒙区间从满量程往回拖，读数从中间移向端点时复用原字位', async t => {
+    const { state, start, move, end, frames, settle } = await fixture(t, {
+        mode: 'range', modelValue: [0, 100], thumbShape: 'circle'
+    }, 300, harmony)
+    const sample = () => {
+        const rows = state.readoutRows.value
+        assert.deepEqual(rows.map(row => [row.key, row.glyphs.length]), [[0, 3], [1, 3]])
+        assert.deepEqual(rows.map(row => row.glyphs.map(g => g.char).join('')).filter(Boolean),
+            [String(state.values.value[1])])
+    }
+    await start(300)
+    assert.equal(state.readouts.value[0].side, 'middle')
+    sample()
+    for (const x of [294, 275, 240, 213, 183]) {
+        move(x)
+        await flush()
+        sample()
+    }
+    frames(18, sample)
+    assert.equal(state.readouts.value[0].side, 'end')
+    await end(183)
+    await settle()
+    frames(1)
+    assert.deepEqual(state.readoutRows.value, [])
+})
+
+test('鸿蒙自定义读数暂时为空或由单个字位变为多字位时不增删节点，不保留旧字', async t => {
+    const { state, start, move, end, frames, settle } = await fixture(t, {
+        motionDriver: 'script', valueFormatter: value => value === 0 ? '' : value === 100 ? '任意长文案保留一个文字节点' : value + '%'
+    }, 300, harmony)
+    await start(0)
+    for (const x of [0, 60, 294, 300, 27, 0]) {
+        move(x)
+        frames(12)
+        const rows = state.readoutRows.value
+        assert.deepEqual(rows.map(row => row.glyphs.length), [8, 8])
+        assert.deepEqual(rows.map(row => row.glyphs.map(g => g.char).join('')).filter(Boolean),
+            state.readouts.value.map(item => item.text))
+        if (!x) assert.ok(rows.every(row => row.style.opacity === 0))
+    }
+    await end(0)
+    await settle()
+    frames(1)
+    assert.deepEqual(state.readoutRows.value, [])
+})
+
 test('鸿蒙零进度色条保持透明，关闭读数不排字，竖向切换规格只在空闲时重建轨道', async t => {
     const { state, input, start, frames, end, settle } = await fixture(t, {
         modelValue: 0, showValue: false, valueFormatter: () => assert.fail('不应排字'), vertical: true, motionDriver: 'script'
@@ -115,6 +234,7 @@ test('鸿蒙零进度色条保持透明，关闭读数不排字，竖向切换�
     assert.equal(state.meterStyle.value.width, '28px')
     assert.equal(state.fillStyle.value.opacity, 0)
     assert.deepEqual(state.readouts.value, [])
+    assert.deepEqual(state.readoutRows.value, [])
     input.size = 'small'
     assert.equal(state.trackKey.value, key)
     await end(300)
@@ -584,22 +704,57 @@ for (const vertical of [false, true]) {
     })
 }
 
-test('Android 区间点选结束后，两颗把手和色条都保留平移位置', async t => {
+test('Android 区间点选到静止，两侧留白和把手位置一起更新', async t => {
     const { state, start, end, settle, emitted } = await fixture(t,
         { mode: 'range' }, 300, new Set(['APP', 'APP-ANDROID']))
     await start(120)
     await end(120)
     assert.equal(state.moving.value, true)
     await settle(() => {
-        assert.deepEqual(state.thumbs.value.map(thumb => thumb.style.left), ['0%', '0%'])
-        const fill = state.fillStyle.value
-        assert.equal(fill.left, '0%')
-        assert.equal(fill.transform, `translateX(${state.points.value[0]}px)`)
+        const [left, right] = state.thumbs.value.map(thumb => thumb.style.left)
+        assert.equal(state.fillStyle.value.left, left)
+        assert.equal(right, '300px')
+        assert.equal(state.fillStyle.value.right, '0px')
     })
     assert.equal(state.moving.value, false)
-    assert.equal(state.fillStyle.value.width, '180px')
+    assert.equal(state.fillStyle.value.left, '120px')
     assert.deepEqual(emitted('change'), [[40, 100]])
 })
+
+for (const vertical of [false, true]) {
+    test('Android ' + (vertical ? '纵向' : '横向') + '区间拖动、交叉和越界时，固定端不依赖活动端的宽高或平移', async t => {
+        const { state, input, start, move, end, frames, emitted, settle } = await fixture(t, {
+            mode: 'range', vertical, reverse: vertical, modelValue: [25, 75], thumbShape: 'circle'
+        }, 300, new Set(['APP', 'APP-ANDROID']))
+        const [head, tail, size] = vertical ? ['top', 'bottom', 'height'] : ['left', 'right', 'width']
+        const offsets = state.thumbs.value.map(thumb => thumb.style.transform)
+        const check = () => {
+            const fill = state.fillStyle.value
+            const thumbs = state.thumbs.value.map(thumb => thumb.style)
+            assert.deepEqual(thumbs.map(style => style.transform), offsets)
+            assert.equal(thumbs[1][head], '225px')
+            assert.equal(fill.transform, undefined)
+            assert.equal(fill[size], undefined)
+            const [low, high] = thumbs.map(style => parseFloat(style[head])).sort((a, b) => a - b)
+            const { start, end, long } = state.shape.value
+            const inset = long / 2 + 2
+            assert.ok(Math.abs(low - (parseFloat(fill[head]) - start) - inset) < 1e-6)
+            assert.ok(Math.abs(300 + end - parseFloat(fill[tail]) - high - inset) < 1e-6)
+        }
+        await start(75)
+        frames(12)
+        for (const x of [107.5, 184, 225, 260, 335, 141, -30]) {
+            move(x)
+            input.modelValue = emitted('update:modelValue').at(-1)
+            await flush()
+            check()
+            if (x === 225) assert.equal(state.fillStyle.value.opacity, 0)
+        }
+        await end(-30)
+        await settle()
+        assert.deepEqual(emitted('change'), [[0, 75]])
+    })
+}
 
 test('双把手跨过重合点时按区间长度淡入，两侧各留 20px 包住把手', async t => {
     const { state, start, frames, move } = await fixture(t, { mode: 'range', modelValue: [50, 50] })

@@ -508,6 +508,22 @@ test('跟手日志跨组和复位保留，G 仅收拖动中的绑定值，暂停
     assert.deepEqual([other.page.logCount, out.stored()], [0, ''])
 })
 
+test('鸿蒙滑块松手后没有新采样时，刷新率行隐藏且保留文字节点', async () => {
+    const control = { motionPath: 'harmony', motionCadence: { maximum: 120, updates: 96, touches: 80 } }
+    for (const name of ['slider', 'motion']) {
+        const source = preprocess(new URL('../../pages/component/' + name + '.uvue', import.meta.url),
+            new Set(['APP', 'APP-HARMONY']))
+        const { descriptor } = parse(source)
+        const row = descriptor.template.content.match(/<text\b[^>]*>\s*{{\s*cadence\s*}}\s*<\/text>/)
+        assert.ok(row, name)
+        const render = compile(row[0], { isCustomElement: () => true })
+        const html = cadence => renderToString(h(() => render({ cadence }, [])))
+        assert.match(await html(controlCadence(control)), /系统报告 120 Hz/)
+        const hidden = await html(controlCadence({ ...control, motionCadence: null }))
+        assert.match(hidden, /<text\b[^>]*display:\s*none[^>]*><\/text>/)
+    }
+})
+
 test('跟手 G 显示正式 Slider 路径，管道切换输入、隐藏和复位都会中止回放', async t => {
     const { page, hide, show } = await lab(t)
     page.selectScene('drag')

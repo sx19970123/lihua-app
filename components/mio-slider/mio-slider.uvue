@@ -29,7 +29,7 @@
 							:start-color="flipped ? colors.onTrack : colors.onFill" :end-color="flipped ? colors.onFill : colors.onTrack"
 							@linked="pipeLinked = true" @unavailable="pipeFailed = true" />
 						<!-- #endif -->
-						<view v-for="item in readouts" :key="item.side" class="mio-slider-value mio-overflow-visible" :style="item.style">
+						<view v-for="item in readoutRows" :key="item.key" class="mio-slider-value mio-overflow-visible" :style="item.style">
 							<text v-for="(glyph, index) in item.glyphs" :key="index" class="mio-slider-glyph mio-w-bold"
 								:class="[item.small ? 'mio-t-2xs' : 'mio-t-sm', item.ellipsis ? 'mio-slider-ellipsis' : 'mio-overflow-visible']" :style="glyph.style">{{ glyph.char }}</text>
 						</view>
@@ -70,7 +70,7 @@
 							<view class="mio-slider-gradient" :style="gradientStyle" />
 						</view>
 						<view v-else-if="fillStyle" class="mio-slider-fill" :style="fillStyle" />
-						<view v-for="item in readouts" :key="item.side" class="mio-slider-value mio-overflow-visible" :style="item.style">
+						<view v-for="item in readoutRows" :key="item.key" class="mio-slider-value mio-overflow-visible" :style="item.style">
 							<text v-for="(glyph, index) in item.glyphs" :key="index" class="mio-slider-glyph mio-w-bold"
 								:class="[item.small ? 'mio-t-2xs' : 'mio-t-sm', item.ellipsis ? 'mio-slider-ellipsis' : 'mio-overflow-visible']" :style="glyph.style">{{ glyph.char }}</text>
 						</view>
@@ -151,6 +151,9 @@
 	import { GRADIENT_BLEED, gradientClip, gradientTails, scaledGradient } from '@/shared/mio/track/gradient'
 	import { useSliderInteraction } from './core/interaction'
 	import { useSliderTrack } from './core/platform/track'
+	// #ifdef APP-HARMONY
+	import { createReadoutRows } from './core/platform/track'
+	// #endif
 	import { createValueLayout, FILL_FADE_SPAN, fillOpacity, THUMB_INSET, valueGlyphs,
 		valueBounds, valueSpace, type ValueSide } from './core/layout'
 	import { useValueFade, useValueTransfer } from './core/motion'
@@ -371,12 +374,23 @@
 		// #endif
 		return moving.value
 	})
+	// #ifdef APP-ANDROID
+	// Vapor 的布局和平移可能分帧生效。区间两端和把手统一用布局定位，避免拖动时圆头忽宽忽窄。
+	const layoutRange = computed(() => length.value > 0 && ratios.value.length === 2)
+	// #endif
 	/** 把手与色条使用相同的定位方式，移动时保持热区大小。 */
 	function handleStyle(index: number) {
-		const px = usePixels.value ? points.value[index] : 0
+		const position = center(usePixels.value ? 0 : ratios.value[index])
+		let px = usePixels.value ? points.value[index] : 0
+		// #ifdef APP-ANDROID
+		if (layoutRange.value) {
+			position[vertical.value ? 'top' : 'left'] = px + 'px'
+			px = 0
+		}
+		// #endif
 		const x = (vertical.value ? 0 : px) - radius
 		const y = (vertical.value ? px : 0) - radius
-		return { ...center(usePixels.value ? 0 : ratios.value[index]), width: MIO_HIT_SIZE + 'px', height: MIO_HIT_SIZE + 'px',
+		return { ...position, width: MIO_HIT_SIZE + 'px', height: MIO_HIT_SIZE + 'px',
 			transform: 'translate(' + x + 'px, ' + y + 'px)' }
 	}
 	const thumbs = computed(() => values.value.map((value, index) => ({
@@ -397,6 +411,15 @@
 			return { ...gradientClip(low, high, measured ? length.value : 0, shape.value.breadth, vertical.value, bleed), opacity }
 		}
 		const paint = { backgroundColor: colors.value.fill, opacity }
+		// #ifdef APP-ANDROID
+		if (layoutRange.value) {
+			const before = low * length.value + 'px'
+			const after = (1 - high) * length.value + 'px'
+			return vertical.value
+				? { ...paint, left: '0px', width: '100%', top: before, bottom: after }
+				: { ...paint, top: '0px', height: '100%', left: before, right: after }
+		}
+		// #endif
 		const axis = vertical.value ? 'Y' : 'X'
 		if (usePixels.value && ratios.value.length === 1) {
 			// 整条胶囊只平移，多余部分由轨道裁掉。
@@ -518,7 +541,7 @@
 			const x = (vertical.value ? breadth / 2 : at + inset) - width / 2
 			const y = (vertical.value ? at + inset : breadth / 2) - height / 2
 			const glyphs = valueGlyphs(current, side, depth, inside ? colors.value.onFill : colors.value.onTrack)
-			return { side, at, span, text, glyphs, small, ellipsis, style: { left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px',
+			return { key: side, side, at, span, text, glyphs, small, ellipsis, style: { left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px',
 				transform: rotate ? 'rotate(-90deg)' : 'rotate(0deg)', opacity: opacity * (1 - 0.35 * depth) } }
 		}
 		const side = outgoing.value ?? space.side
@@ -527,6 +550,15 @@
 		const offset = travel * progress
 		return [place('start', start - offset, progress), place('end', end + travel - offset, 1 - progress)]
 	})
+	// #ifdef APP-HARMONY
+	// 仅模板需要预留字位。刻度避让继续按实际可见的读数计算。
+	const layoutRows = computed(() => createReadoutRows(props, valueDigits.value))
+	const readoutRows = computed(() => props.showValue && valueFocus.value != null && !showPipe.value
+		? layoutRows.value(readouts.value) : [])
+	// #endif
+	// #ifndef APP-HARMONY
+	const readoutRows = readouts
+	// #endif
 	/** 标记和刻度使用同一段高亮范围，反向显示也按实际数值判断。 */
 	function selected(value: number) {
 		const [a, b = scale.value.min] = values.value

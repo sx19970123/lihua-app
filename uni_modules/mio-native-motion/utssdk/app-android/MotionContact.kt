@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 internal enum class Claim { Pending, Accept, Yield }
 
-/** 跟踪首个触点，用屏幕坐标避免目标自身移动影响增量。仅在方向成立后阻止父级拦截。 */
+/** 跟踪首个触点，用屏幕坐标避免目标自身移动影响增量。父级拦截与拖动采样分别管理。 */
 internal abstract class MotionContact(id: String, protected val area: View, views: List<View>,
                                       preference: Boolean?, private val measure: Boolean = false) :
     MotionSession(id, views + area), View.OnTouchListener {
@@ -23,6 +23,7 @@ internal abstract class MotionContact(id: String, protected val area: View, view
     }
     private var finger = -1
     private var accepted = false
+    private var interceptBlocked = false
     private var multi = false
     private var updates = 0
     private var touches = 0
@@ -56,8 +57,15 @@ internal abstract class MotionContact(id: String, protected val area: View, view
 
     private fun idle() { display.stop() }
 
+    protected fun blockIntercept() {
+        if (interceptBlocked) return
+        area.parent?.requestDisallowInterceptTouchEvent(true)
+        interceptBlocked = true
+    }
+
     protected fun reset() {
-        if (accepted) area.parent?.requestDisallowInterceptTouchEvent(false)
+        if (interceptBlocked) area.parent?.requestDisallowInterceptTouchEvent(false)
+        interceptBlocked = false
         accepted = false
         finger = -1
         idle()
@@ -81,7 +89,7 @@ internal abstract class MotionContact(id: String, protected val area: View, view
             Claim.Pending -> return
             Claim.Yield -> reset()
             Claim.Accept -> {
-                if (!accepted) area.parent?.requestDisallowInterceptTouchEvent(true)
+                blockIntercept()
                 accepted = true
                 if (touches++ == 0) firstTouch = time
                 lastTouch = time

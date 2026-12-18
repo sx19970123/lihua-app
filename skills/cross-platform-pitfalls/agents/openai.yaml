@@ -1,0 +1,4 @@
+interface:
+  display_name: "uni-app x 跨端排障"
+  short_description: "按平台定位布局、动效和手势差异，查阅复现证据并补充回归记录"
+  default_prompt: "使用 $cross-platform-pitfalls 排查当前平台差异，按证据区分原因，验证修复并更新对应记录。"

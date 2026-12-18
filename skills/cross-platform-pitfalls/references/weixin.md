@@ -1,0 +1,42 @@
+# 微信小程序
+
+区分逻辑层 UniElement、视图层 WXS、开发者工具注入和手机真实触摸。开发者工具能验证事件路径、样式与回调，滚动拦截和跟手延迟仍需真机。
+
+## ③ UniElement 同步量测报错
+
+旧记录中逻辑层调用 `getBoundingClientRect()` 抛出 `is not a function`。组件常规量测走 `getBoundingClientRectAsync()` 或合适的选择器查询，检查节点仍属于当前实例。不要将这个限制外推到 WXS 的视图层对象，见 ⑮。图标与文字行高见[多端对照 ①②](shared.md)。
+
+## ⑭ scroll-view 内部移动事件丢失
+
+2026-11-27，开发者工具基础库 3.18.0。内部起手，外层能收到 start 和 end，中间只见滚动事件，逻辑层和 WXS 都可能收不到 move。绑在滚动区自身也未恢复。把处理函数放到滚动区内的内容节点后，每次移动都有记录。
+
+同一节点同一事件避免同时交给 WXS 和逻辑层。需要两者时分层，例如让逻辑层在内、WXS 在外，避免冒泡被提前拦截。分别从头部、内容顶部、内容中间起手，记录事件目标和滚动偏移。滚动是否被阻止要在真机上确认。
+
+## ⑮ 在 uvue 中接入 WXS
+
+2026-11-27 开发者工具验证。`MP-WEIXIN` 模板分支中用 `<script src="./x.wxs" module="guard" lang="wxs"></script>` 声明模块，放在组件脚本之后。模板可直接写 `@touchstart="guard.start"`，检查生成的 WXML 是否绑定到对应模块。WXS 使用 ES5 兼容写法，当前编译器还需避开科学计数法字面量。
+
+- `event.instance` 或 `ownerInstance.selectComponent(...)` 返回的视图层对象可同步取矩形，实测包含滚动偏移。`ownerInstance.getState()` 存手势状态，`callMethod` 调用组件通过 `defineExpose` 暴露的方法。`setStyle` 在当时使用单词或连字符形式的键生效。
+- **插槽作用域。** 2026-12-17，5.38 编译器与开发者工具。触摸区和运动节点分属不同组件，按 ID 查不到目标，拖动仍可能通过 `script` 生效。触下后在 `onStart` 看 `drag.path`。让[私有容器](../../../shared/mio/weixin-drag-view.uvue)自己声明触摸区、把手和色条，插槽只填外观。使用现成组件的页面无需添加 WXS。
+- **连续位置与档位。** [开发者工具对照](../../../docs/mio-motion.md#微信拖动接入安排)中移动 42px，目标和色条同步移动，业务回调可能按 10px 步长只报告 40px。逻辑层样式未逐帧变化也不能证明没动。检查松手、外部改回同一档、同页多个实例、缺目标时整组回退。见[回归用例](../../../scripts/mio-tests/weixin-drag-view.mjs)。
+
+## 动画合并与快速重进
+
+- 5.38 编译产物中 `UniAnimation.pause()`、`currentTime` 曾抛错，取消会写回末帧，生成的 WXS 无完成通知。首尾值同批写入还可能合并。[微信执行层](../../../shared/mio/motion/platform/weixin/weixin.ts)分批发端点并抵扣等待时间，时间线负责收尾与打断。升级编译器后重新对照暂停、反向、重播和取消。
+- 旧页的 `setData` 可能没有回调。优先等待当前实例 `await (owner?.$nextTick?.() ?? nextTick())`，返回后核对轮次和存活状态。5 次重进的对照使用编译产物模拟旧回调未返回，另在开发者工具切换扫光与融合。详见[场景切换记录](../../../docs/mio-motion.md#57-验证记录)。
+
+## 微信验证码与弹层
+
+2026-11 旧场景。相同分支改变 `key` 时容器仍可能复用。滑出到滑入直接改位移，可能横穿卡片。[验证码适配器](../../../components/captcha/platform/mp.ts)用关键帧类，`out/waiting` 用 `mp-out`，`in/idle` 保持 `mp-in`。曾把 idle 误映射到滑出导致整卡空白。删除静态起点也曾使滑入消失，原因未隔离。同例中高度过渡可用，见[多端对照](shared.md)。
+
+旧 WXSS 场景下 `pointer-events` 和图标点击转发不可靠，点击绑到外层 `view`。旧 `dialogPage` 内普通选择器和 `uni.getElementById` 曾返回空，异步回调中也取不到当前实例。需要时挂载期缓存所属实例和页面，再在正确作用域量测。普通业务页分开验证。
+
+## 小程序端自动化实测注意事项
+
+2026-11-27 基础库 3.18.0 及后续 3.18.2 开发者工具记录。以下命令参数按当时环境整理。
+
+- HBuilderV CLI 用 `launch mp-weixin --project <工程路径> --compile true` 编译。微信开发者工具 CLI 用 `auto --project <unpackage/dist/dev/mp-weixin> --auto-port 9420`，再用 `miniprogram-automator` 的 `connect({ wsEndpoint })`。遇到 `APPID_ERROR`，曾用现有 AppID 先 `open --project` 再对同一路径 `auto`。
+- `page.getElementByXpath("//*[@class='x']")` 能定位组件内元素。该版本 `A >>> B` 曾把句柄解析到页面根，逻辑层 `wx.createSelectorQuery()` 用 `>>>` 还曾引发栈溢出，需关闭对应测试工程再打开。`page.scrollTop()` 在抽屉页恒为 0，改查 `selectViewport().scrollOffset()`。
+- `element.touchstart / touchmove / touchend` 以给定元素为目标，不重新做坐标命中。传入 `touches` 和 `changedTouches`，需要屏幕坐标时显式给 `screenX / screenY`。注入可触发滚动，但不能验证 `catch`、`preventDefault` 或 `return false` 对真实输入的拦截。
+- `mp.evaluate` 可返回 Promise。临时诊断可由 WXS 调用暴露方法写测试标记，再用 `mp.callWxMethod('getStorageSync', key)` 读取。首帧采样注意工具库 `reLaunch` 曾额外等待 3 秒，可用 `callWxMethod('reLaunch', ...)` 对照。
+- 遇到 `[plugin:uts] ENOENT …uts2js…` 后编译不退出时，先确认进程和产物是否完整。历史案例在停止对应构建、清理该测试工程 `unpackage/cache/.mp-weixin/.uts2js` 后重编恢复。
