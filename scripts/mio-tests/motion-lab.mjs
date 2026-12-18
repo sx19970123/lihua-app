@@ -518,6 +518,12 @@ test('跟手 G 显示正式 Slider 路径，管道切换输入、隐藏和复位
     page.formal = { motionPath: 'ios', motionPipe: true, motionCadence: { maximum: 120, updates: 118, touches: 90 } }
     assert.equal(page.stagePath, 'Motion · iOS 手势 + 管道')
     assert.equal(page.cadence, '屏幕上限 120 Hz · 更新回调 118 Hz · 触摸 90 Hz')
+    page.formal = { motionPath: 'android', motionPipe: true, motionCadence: { maximum: 60, updates: 59, touches: 58 } }
+    assert.equal(page.stagePath, 'Motion · Android 手势 + 管道')
+    assert.equal(page.cadence, '屏幕上限 60 Hz · 更新回调 59 Hz · 触摸 58 Hz')
+    page.formal = { motionPath: 'harmony', motionPipe: true, motionCadence: { maximum: 90, updates: 89, touches: 65 } }
+    assert.equal(page.stagePath, 'Motion · 鸿蒙手势 + 管道')
+    assert.equal(page.cadence, '系统报告 90 Hz · 更新回调 89 Hz · 触摸 65 Hz')
     assert.equal(page.sample.showValue, true)
     page.confirmDrag(22)
     assert.equal(page.confirmed, 22)
@@ -525,7 +531,7 @@ test('跟手 G 显示正式 Slider 路径，管道切换输入、隐藏和复位
     await nextTick()
     assert.deepEqual([page.sample.showValue, page.dragValue, page.confirmed], [false, 60, 60])
     page.selectRoute('script')
-    page.formal = { motionPath: 'script' }
+    page.formal = null
     await nextTick()
     assert.equal(page.stagePath, 'Motion · 通用手势')
     assert.equal(page.cadence, '')

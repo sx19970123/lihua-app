@@ -33,7 +33,7 @@
 		<view v-else-if="sample.id === 'drag' || sample.id === 'elastic'" :class="sample.id === 'drag' ? 'motion-drag' : 'sample-center'">
 			<view :class="sample.id === 'drag' ? 'motion-drag' : 'motion-switch'">
 				<weixin-drag-view ref="dragView" :track-style="wxTrack" :thumb-style="wxThumb">
-					<template #fill><view class="motion-fill" /></template>
+					<template #fill><view class="motion-fill" :class="{ 'motion-switch-fill': sample.id === 'elastic' }" /></template>
 					<template #thumb>
 						<view class="motion-knob">
 							<text v-if="sample.id === 'drag' && sample.showValue && touching" class="motion-readout">{{ sample.experiment === 'F' ? modelValue : readout }}</text>
@@ -58,7 +58,7 @@
 		<view v-else-if="sample.id === 'elastic'" class="sample-center">
 			<view ref="hit" class="motion-switch" :flatten="false">
 				<view class="motion-rail motion-switch-track">
-					<view ref="fill" class="motion-fill" :flatten="false" />
+					<view ref="fill" class="motion-fill motion-switch-fill" :flatten="false" />
 				</view>
 				<view ref="thumb" class="motion-handle motion-switch-thumb" :flatten="false">
 					<view class="motion-knob" />
@@ -91,8 +91,18 @@
 		</view>
 
 		<view v-else-if="sample.id === 'gradient'" class="motion-phrase">
-			<text ref="label" class="mio-t-lg mio-w-bold" :style="{ color: sweepColors.base }" :flatten="false">正在思考下一步</text>
+			<view>
+				<text ref="label" class="mio-t-lg mio-w-bold" :style="{ color: sweepColors.base }" :flatten="false">正在思考下一步</text>
+				<!-- #ifdef APP-HARMONY -->
+				<native-view ref="surface" class="motion-surface" />
+				<!-- #endif -->
+			</view>
+			<!-- #ifdef APP-HARMONY -->
+			<native-view v-if="sample.mask" ref="fill" class="motion-light" />
+			<!-- #endif -->
+			<!-- #ifndef APP-HARMONY -->
 			<view v-if="sample.mask" ref="fill" class="motion-light" :flatten="false" />
+			<!-- #endif -->
 		</view>
 
 		<view v-else-if="sample.id === 'draw'" class="sample-center">
@@ -146,6 +156,7 @@
 	const viewport = shallowRef<UniElement | null>(null)
 	const strip = shallowRef<UniElement | null>(null)
 	const label = shallowRef<UniElement | null>(null)
+	const surface = shallowRef<UniElement | null>(null)
 	const tracking = ref(false)
 	const host = getCurrentInstance()?.proxy
 	const inView = useProgressVisibility(label, tracking, host, '.motion-phrase')
@@ -190,7 +201,7 @@
 		}
 		status({
 			state, reason, rewound: state === 'finished' && reversed,
-			path: state === 'failed' ? '执行失败' : path === 'ios' ? 'iOS 图层' :
+			path: state === 'failed' ? '执行失败' : path === 'harmony' ? '鸿蒙图层' : path === 'android' ? 'Android 图层' : path === 'ios' ? 'iOS 图层' :
 				path === 'web' ? 'Web 动画' : path === 'weixin' ? '微信动画' : path === 'instant' ? '即时' : '通用时钟'
 		})
 	}
@@ -262,7 +273,7 @@
 		}
 		function reportDrag() {
 			if (!drag) return
-			const path = drag.path === 'ios' ? 'iOS 手势' : drag.path === 'web' ? 'Web 指针' :
+			const path = drag.path === 'harmony' ? '鸿蒙手势' : drag.path === 'android' ? 'Android 手势' : drag.path === 'ios' ? 'iOS 手势' : drag.path === 'web' ? 'Web 指针' :
 				drag.path === 'weixin' ? '微信手势' : '通用手势'
 			status({ path, reason: drag.reason })
 		}
@@ -375,7 +386,7 @@
 				offscreen = null
 				if (playback) api.dispose()
 				playback = null
-				const paints = sweep(api, label.value!, sample.mask ? fill.value : null, sweepColors.value)
+				const paints = sweep(api, label.value!, sample.mask ? fill.value : null, sweepColors.value, surface.value ?? undefined)
 				if (typeof paints === 'string') {
 					tracking.value = false
 					status({ path: '静态文字', reason: paints })
@@ -503,6 +514,17 @@
 		align-self: center;
 	}
 
+	/* #ifdef APP-HARMONY */
+	.motion-surface {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+	/* #endif */
+
 	.motion-light {
 		margin-top: var(--mio-gap-sm);
 		height: 3px;
@@ -615,6 +637,14 @@
 	.motion-switch-track {
 		height: 36px;
 		border-radius: 18px;
+	}
+
+	/* 28px 行程允许再拉 10px。色条右端仍对齐开关，左端多留出对应的位移。 */
+	.motion-switch-fill {
+		position: absolute;
+		right: 0;
+		top: 0;
+		width: 96px;
 	}
 
 	.motion-switch-thumb {

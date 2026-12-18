@@ -212,7 +212,7 @@
 
 [开关 Demo](../pages/component/switch.uvue) 的「外观与交互」默认使用 Motion。普通开关由跟手层同步移动滑钮并调整填充透明度。带文字、图标、`#track-content` 或 `before-change` 的开关使用 Motion 通用手势。按压拉伸、越界牵引、触壁压缩和回弹共用 Motion 时钟。异步确认前保持已提交端点，拒绝时不触发 `change`。
 
-标准版 iOS 需要重新编译包含新版 `mio-native-motion` 的基座，才能启用滑钮位移和填充透明度的原生联动。旧基座会自动使用 Motion 通用手势。显式开启 `use-native` 且满足系统条件时由 UISwitch 接管。
+标准版 Android、鸿蒙和 iOS 需要包含新版 `mio-native-motion` 的基座，才能启用滑钮位移和填充透明度的原生联动。旧基座会自动使用 Motion 通用手势。显式开启 `use-native` 且满足系统条件时由 UISwitch 接管。
 
 ### 滑块
 
@@ -220,7 +220,7 @@
 
 两版自绘滑块都使用 [Mio Motion](./mio-motion.md#首版联动回归)。普通单把手实色滑块由跟手层同步移动把手和填充。双把手、渐变、玻璃、标记、分隔缝、非整档末段和自定义把手使用 Motion 通用手势。点按滑行、按压变形、读数换边、松手惯性和回弹都由 Motion 播放。标准版显式开启 `use-native` 时优先选择符合条件的系统滑块。
 
-`motion-driver` 默认 `auto`，设为 `script` 可固定使用 Motion 通用手势。滑块「音量」和开关「外观与交互」通过组件引用的只读 `motionPath` 显示实际路径。取值为 `ios`（标准版 iOS 原生手势）、`web`（Web 指针）、`weixin`（微信 WXS）、`script`（Motion 通用手势）或 `system`（系统控件）。
+`motion-driver` 默认 `auto`，设为 `script` 可固定使用 Motion 通用手势。滑块「音量」和开关「外观与交互」通过组件引用的只读 `motionPath` 显示实际路径。取值为 `android`（标准版 Android 原生手势）、`harmony`（标准版鸿蒙手势）、`ios`（标准版 iOS 原生手势）、`web`（Web 指针）、`weixin`（微信 WXS）、`script`（Motion 通用手势）或 `system`（系统控件）。
 
 ```vue
 <mio-slider v-model="volume" :value-formatter="formatVolume" @change="saveVolume" />
@@ -427,10 +427,10 @@ function save() {
 | Switch、Slider、Segmented、单列与多列滚轮的系统控件 | 无 use-native 属性 | 支持时用 use-native 开启，不可用时回退 |
 | Slider 和 Segmented 的玻璃滑块 | 无 glass 属性与相关类型 | iOS 26+ 支持 glass.enabled，优先使用已开启且可用的系统控件 |
 | Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | 无 glass 属性与相关类型 | iOS 26+ 按能力使用，Sheet 另有 allow-glass-overflow |
-| Modal、Calendar 面板、ImageCropper 全屏过渡与复原按钮 | Web 使用浏览器动画，微信使用视图层过渡，App 使用通用时钟 | Web、微信与 Lite 相同，iOS 优先使用图层动画。无法整组执行时回退通用时钟 |
-| ImageCropper 旋转、镜像、移动与复原 | Motion 通用时钟 | iOS 固定选区的旋转和镜像优先使用[原生联动](./mio-motion.md#ios-原生联动验证)。需要重新布局、复原或插件不可用时，整组沿用[通用时钟](./mio-motion.md#连续动画接管) |
+| Modal、Calendar 面板、ImageCropper 全屏过渡与复原按钮 | Web 使用浏览器动画，微信使用视图层过渡，App 使用通用时钟 | Web、微信与 Lite 相同，Android、鸿蒙和 iOS 优先使用原生图层动画。无法整组执行时回退通用时钟 |
+| ImageCropper 旋转、镜像、移动与复原 | Motion 通用时钟 | 固定选区的旋转和镜像优先使用 [Android](./mio-motion.md#android-真机验证)、[鸿蒙](./mio-motion.md#鸿蒙真机验证) 或 [iOS](./mio-motion.md#ios-原生联动验证) 原生联动。需要重新布局、复原或插件不可用时，整组沿用[通用时钟](./mio-motion.md#连续动画接管) |
 | 微信单轴跟手 | 普通单把手 Slider 和无内容 Switch 内部使用 [WXS 拖动容器](./mio-motion.md#微信拖动接入安排) | 与 Lite 相同，不新增公开组件或页面接线 |
-| [Motion 数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化) | Web、微信使用 Canvas 2D。App 由调用方显示完整目标文字 | Web、微信与 Lite 相同。iOS 使用 Core Text 和 Metal。绘制不可用时由调用方显示完整目标文字 |
+| [Motion 数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化) | Web、微信使用 Canvas 2D。App 由调用方显示完整目标文字 | Web、微信与 Lite 相同。Android 使用 Canvas，鸿蒙使用独立 native-view 与 ArkGraphics2D，iOS 使用 Core Text 和 Metal。绘制不可用时由调用方显示完整目标文字 |
 | 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 
 标准版保留原有的局部增强，例如抽屉的关闭按钮和裁剪工具栏。并非所有控件同时提供玻璃与系统模式。正在使用标准版专属属性或类型的页面，迁入 Lite 时先删除这些引用。Lite 发布时只取生成的 Lite 目录，开发仓库包含标准版源码。
@@ -601,6 +601,6 @@ const time = ref('0930')
 
 ## 发布前验收
 
-1. 分别用干净工程安装 Lite、标准版。测试页面直接写清单内的所有标签，不写组件 import，验证微信 `usingComponents` 每个标签都指向同名入口。按平台实际构建，单独检查鸿蒙普通路径。
+1. 分别用干净工程安装 Lite、标准版。测试页面直接写清单内的所有标签，不写组件 import，验证微信 `usingComponents` 每个标签都指向同名入口。按平台实际构建，在鸿蒙检查标准版 `harmony` 和 Lite 的通用路径。
 2. App 真机检查弹窗连续打开与取消、遮罩跨页和多层关闭、Sheet 露头与滚动接管、键盘聚焦时切换外观。标准版重建基座后，对照启用和停用系统控件、玻璃、Android 波纹的效果。
 3. 微信重点看嵌套高度过渡、短列表刷新和上拉到底。Web 检查亮暗切换、指针拖动、键盘输入、横向滚动。裁剪器在导出过程中更换图片，确认旧结果不会覆盖新图。

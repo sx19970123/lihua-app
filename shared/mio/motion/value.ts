@@ -4,13 +4,13 @@ import { curveFor } from './easing'
 import { Expression, finite } from './expression'
 import { describeTrack, stationary, type SceneTrack } from './scene-plan'
 import { milliseconds, sample, velocity, type Track } from './timeline'
-import type { MotionValue, MotionValueOptions, MotionValueSnapshot, Playback, PlaybackState, Spring } from './types'
+import type { MotionValue, MotionValueOptions, MotionValueSnapshot, Playback, PlaybackState, Spring, NativePath } from './types'
 
 type Render = (now: number) => void
 
 /** 一个输入只能归一组平台时钟所有。第二个观察者挂载前整组迁回通用时钟。 */
 export interface SceneClock {
-	readonly path: 'web' | 'ios'
+	readonly path: 'web' | NativePath
 	readonly origin: 'web-animation' | 'native-frame'
 	inspect(now: number): boolean
 	refresh(now: number): void

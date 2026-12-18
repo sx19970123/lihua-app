@@ -26,7 +26,7 @@ function node() {
     }
 }
 
-async function fixture(t, mode, props = {}, kind = 'slider') {
+async function fixture(t, mode, props = {}, kind = 'slider', targets) {
     t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     const vertical = !!props.vertical
@@ -45,7 +45,7 @@ async function fixture(t, mode, props = {}, kind = 'slider') {
     // 挂载真实控件，事件替身只代替平台输入，不改数轴、读数、形变和提交。
     const control = await mount(t, kind, { modelValue: kind === 'slider' ? 60 : undefined, haptic: false, ...props }, {
         onPageHide(fn) { hide = fn }
-    })
+    }, {}, targets)
     const { state, events } = control
     if (kind === 'slider') state.rail.value = { getBoundingClientRectAsync: async () => ({ left: 22, top: 22,
         width: vertical ? 4 : box.width - 44, height: vertical ? box.height - 44 : 4 }) }
@@ -76,6 +76,32 @@ async function fixture(t, mode, props = {}, kind = 'slider') {
     return { ...control, area, thumb, fill, box, win, hide, send, frames, messages, driver, off, reads: () => reads,
         emitted: name => events.filter(e => e[0] === name).map(e => e[1]) }
 }
+
+test('鸿蒙 Vapor 收起时保留隐藏的字位，轨道回到初始高度后再卸载', async t => {
+    const f = await fixture(t, 'script', { valueFormatter: x => x + '%' }, 'slider', new Set(['APP', 'APP-HARMONY']))
+    const { state } = f
+    const rest = state.viewTrack.value.height
+    state.setDriver(f.driver)
+    await f.send('start', 180)
+    await f.frames(12)
+    assert.equal(state.pipe.value.label.text, '60%')
+    await f.send('move', 180)
+    await f.frames(8)
+    await f.send('end', 180)
+    let hidden = 0
+    for (let i = 0; i < 24; i++) {
+        await f.frames(1)
+        if (state.viewTrack.value.height === rest) break
+        assert.ok(state.pipe.value)
+        if (!state.placement.value) {
+            hidden++
+            assert.equal(state.readoutOpacity.value, 0)
+        }
+    }
+    assert.ok(hidden > 0)
+    assert.equal(state.viewTrack.value.height, rest)
+    assert.equal(state.pipe.value, null)
+})
 
 for (const mode of ['web', 'script']) {
     test(mode + ' 正式音量在同档内连续推字，回拉、停手吸附和快速折返共用原手势', async t => {
@@ -372,19 +398,19 @@ test('吸附中从两位数变为三位数，只调整字距，不重挂管道',
     await f.send('end', 300)
 })
 
-test('原生联动按最新触点启动，失去来源后释放并恢复组件读数', async t => {
+for (const path of ['ios', 'android', 'harmony']) test(path + ' 原生联动按最新触点启动，失去来源后释放并恢复组件读数', async t => {
     const f = await fixture(t, 'script', { valueFormatter: x => x + '%' })
     const { state } = f
-    state.setDriver({ path: 'ios', id: 'live' })
+    state.setDriver({ path, id: 'live' })
     await f.send('start', 180)
     await f.frames(12)
     await f.send('move', 26.7)
     let detached = 0, commands = 0, broken = false
-    const fx = createMotionEngine({}, { path: 'ios', attachScene(_, plan) {
+    const fx = createMotionEngine({}, { path, attachScene(_, plan) {
         assert.equal(plan.follow.id, 'live')
         assert.ok(Math.abs(plan.inputs[plan.follow.index] - 26.7) < 1e-6)
         return {
-            read: () => ({ revision: commands, followPosition: 26.5, positions: plan.inputs.map(() => 0),
+            path, read: () => ({ revision: commands, followPosition: 26.5, positions: plan.inputs.map(() => 0),
                 events: [true, false, true, false] }),
             update(revision) { commands = revision; return !broken },
             dispose() { detached++ }
@@ -439,4 +465,28 @@ test('iOS 跟手桥接清除暂存节点，过滤旧轮次及卸载后的迟到�
     assert.deepEqual(samples, [sample, { revision: 4, phase: 'unavailable' }])
     assert.deepEqual(stopped, [previous, id])
     assert.equal(createBridge({}).attachFollow(area, thumb, fill, plan, () => {}), null)
+})
+
+test('Android Vapor 卸载读数时先清空 pipe，旧联动不再收到空字位数', async t => {
+    const changes = []
+    let disposed = 0
+    const pipe = { driver: { id: 'android' }, label: { cells: [{}], height: 12, span: 15 } }
+    const { state, props, unmount } = await mount(t, 'components/mio-slider/parts/value-pipe.uvue',
+        { pipe, startColor: '#fff', endColor: '#fff', opacity: 1, breadth: 32 },
+        { createMotion: () => ({ dispose() {} }), linkSliderPipe: () => ({
+            resize(n) { changes.push(n) }, dispose() { disposed++ }
+        }) }, {}, new Set(['APP', 'APP-ANDROID']))
+    state.cells.value = Array.from({ length: 16 }, node)
+    await flush()
+    assert.equal(state.ready.value, true)
+    props.pipe.label.cells.push({})
+    await nextTick()
+    // 模拟 Vapor 卸载插槽时的中间值，Vue 开发模式会提示必填属性为空。
+    const warn = t.mock.method(console, 'warn', message => assert.match(message, /Invalid prop.*"pipe"/))
+    props.pipe = null
+    await nextTick()
+    warn.mock.restore()
+    unmount()
+    assert.deepEqual(changes, [2])
+    assert.equal(disposed, 1)
 })

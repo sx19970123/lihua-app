@@ -6,15 +6,17 @@
 
 ## 先做什么
 
-**5.7 [渐变与遮罩](#渐变遮罩与文字拆分)已在 iOS 标准版、Web、微信小程序完成实现与首轮回归。** [Slider 与 Switch](#首版联动回归)的自绘手势和动效已全部迁移到 Motion，调试页的[划卡验证](./mio-motion-swipe-deck.md#通过条件)已结束，维护者已确认 [ImageCropper 通用时钟首轮体验](#裁剪器首轮真机验证)。下一步[集中复测](#一次真机复测)新基座和手机，再按[存量清单](#存量动效与迁移顺序)迁移。拆字和 `mio-text` 的接入留在组件迁移阶段。
+**Android 标准版已接入，[真机验证记录](#android-真机验证)见下文。** 独立 Motion 和随 UI 分发的两个版本都已在 Android 12 上运行。高刷机型和 Android 12 以下的绘制仍待验证。鸿蒙标准版已接入 [ArkTS 执行层](#鸿蒙真机验证)，Lite 沿用通用实现。
 
-**5.8 [液态文字融合](#液态文字融合)已在 iOS 标准版、Web 和微信小程序接入。** [绘制 API](./mio-motion-api.md#数字融合与前景虚化)支持固定位数的数字、可编排的中间形态和独立的前景虚化。调试页有十个效果，真机性能与位数变化留待后续验证。
+**5.7 [渐变与遮罩](#渐变遮罩与文字拆分)已在 Android、鸿蒙、iOS 标准版、Web 和微信小程序完成实现与首轮回归。** [Slider 与 Switch](#首版联动回归)的自绘手势和动效已全部迁移到 Motion，调试页的[划卡验证](./mio-motion-swipe-deck.md#通过条件)已结束，维护者已确认 [ImageCropper 通用时钟首轮体验](#裁剪器首轮真机验证)。下一步[集中复测](#一次真机复测)新基座和手机，再按[存量清单](#存量动效与迁移顺序)迁移。拆字和 `mio-text` 的接入留在组件迁移阶段。
+
+**5.8 [液态文字融合](#液态文字融合)已在 Android、鸿蒙、iOS 标准版、Web 和微信小程序接入。** [绘制 API](./mio-motion-api.md#数字融合与前景虚化)支持固定位数的数字、可编排的中间形态和独立的前景虚化。调试页有十个效果，真机性能与位数变化留待后续验证。
 
 | 顺序 | 交付物 | 何时可以进入下一步 |
 | --- | --- | --- |
 | 1 · 拆解存量 | 按驱动、输出、编排和中断整理[动效清单](#现有动效可以怎样拆) | 28 个直接实现动效的组件都有对应能力，能区分同一组件里的多种运动 |
 | 2 · 建立对照 | 单独建[调试页](#独立调试页)，复用现有实现演示八组场景 | 每次只挂一组，能反复触发、改条件、复位。原组件和发布包保持原样 |
-| 3 · iOS 打样 | 在独立调试页从透明度、缩放、反向与取消开始，随后验证编排、循环、跟手与松手、追值、收展和绘制 | 对照同一组输入，记录实际执行路径与回退原因。iOS 打样后已接入 Web 和微信，Android 与鸿蒙另行安排 |
+| 3 · iOS 打样 | 在独立调试页从透明度、缩放、反向与取消开始，随后验证编排、循环、跟手与松手、追值、收展和绘制 | 对照同一组输入，记录实际执行路径与回退原因。iOS 打样后已接入 Web、微信、Android 和鸿蒙 |
 | 4 · 共享状态与联动 | [通用层已验证](#共享运动值验证)分段映射、条件、阈值事件、改目标和同帧写入 | 一次采样驱动多个节点，可读轨迹快照，替换和销毁后旧任务失效。现有 `timeline` 和 `bindDrag` 回归通过 |
 | 5 · 交互验证（待真机对照） | [裁剪器、Slider 和 Switch](#真实组件试接建议)已接入连续接管和单轴跟手，二维联动通过[三项划卡验证](./mio-motion-swipe-deck.md#通过条件)，[扫光](#渐变遮罩与文字拆分)验证单节点文字与透明度遮罩，[融合](#液态文字融合)验证数字轮廓、前景虚化与打断换字 | [首版接口](./mio-motion-api.md#首版接口边界)已确定。真实组件仍需同机对照触摸、滚动和帧间隔 |
 | 6 · 分批迁移 | 按[存量清单](#存量动效与迁移顺序)先补行为测试，再替换，最后清理旧路径 | 每组核对效果、交互、事件和成本。遇到缺口先补 Motion 能力，原组件在验证通过前保持原样 |
@@ -24,16 +26,18 @@
 
 **5.7 已实现，尚未发布。** 独立 Motion 新增 [`fx.gradient` 与 `fx.mask`](./mio-motion-api.md#渐变与遮罩)。从「组件 → 基础 → 动效调试 → 扫光」打开[示例](../pages/component/motion/stage.uvue)。整句「正在思考下一步」只用一个普通 `<text>`，亮带在 1,800ms 内从左到右扫过字形。勾选「同步显示遮罩光条」后，另一节点固定渐变底色，透明度遮罩和文字在同一轮播放。勾选慢放可用暂停、继续、反向、取消、结束、重播和复位逐项对照。
 
-[绘制层](../shared/mio/motion/gradient.ts)支持线性渐变、十六进制 RGBA、可重复停靠点、方向、相对宽度和中心点。只平移时提交平台轨道。改变颜色、角度、宽度、停靠点或用 `s.bind(paint, { value: progress })` 联动时，整组使用通用时钟。取消和结束保留画面，释放绘制层或实例时还原宿主。离开视口自动暂停，回到视口只恢复之前自动暂停的任务。页面隐藏、切换场景或卸载后解除绑定。
+[绘制层](../shared/mio/motion/gradient.ts)支持线性渐变、十六进制 RGBA、可重复停靠点、方向、相对宽度和中心点。只平移时提交平台轨道。改变颜色、角度、宽度或停靠点时，Android 和鸿蒙标准版使用原生轨道，其他平台使用通用时钟。用 `s.bind(paint, { value: progress })` 联动时，各端整组使用通用时钟。取消和结束保留画面，释放绘制层或实例时还原宿主。离开视口自动暂停，回到视口只恢复之前自动暂停的任务。页面隐藏、切换场景或卸载后解除绑定。
 
 ### 5.7 验证记录
 
-2026-12-18 使用 HBuilderV 5.38 编译主工程，并在空白工程分别只装入 Lite 和标准版 Motion。主工程和两版独立工程各通过 Web、微信小程序与 iOS 编译。Android、鸿蒙未纳入本轮。
+2026-12-18 使用 HBuilderV 5.38 编译主工程，并在空白工程分别只装入 Lite 和标准版 Motion。主工程和两版独立工程各通过 Web、微信小程序与 iOS 编译。Android 在[后续真机回归](#android-真机验证)中补测，鸿蒙见[后续实机记录](#鸿蒙真机验证)。
 
 | 环境 | 执行路径与验证结果 |
 | --- | --- |
 | iOS 标准版 | [渐变图层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionGradient.swift)复用宿主排版，字形变化时才更新遮罩。Core Animation 播放色标位移。iPhone 17 模拟器 iOS 27.2 通过 UTS 基座验证整句扫光、换文、暂停、反向、重播与释放。暂停后两张捕获画面一致。另用 [UIKit 宿主](../scripts/mio-tests/motion-ios.swift)核对同一帧的位移、字形和遮罩位置，检验宽条 135° 渐变与外部遮罩叠加的像素 |
-| iOS Lite、缺少绘制能力或强制兼容 | 显示静态原文。调试页显示实际原因。Lite 独立工程验证未安装原生插件时文字和底色保持可见 |
+| Android 标准版 | [渐变绘制](../uni_modules/mio-native-motion/utssdk/app-android/MotionGradient.kt)按 CSS 角度投影。文字复用原节点排版，遮罩只裁切宿主。已在手机验证扫光、反向、暂停、换字与释放 |
+| 鸿蒙标准版 | [绘制层](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionGradient.ets)在独立 native-view 内绘制扫光和遮罩，普通背景支持固定横向、纵向渐变。见[宿主要求](./mio-motion-api.md#鸿蒙绘制宿主) |
+| iOS、Android、鸿蒙 Lite，缺少绘制能力或强制兼容 | 显示静态原文。调试页显示实际原因。Lite 独立工程验证未安装原生插件时文字和底色保持可见 |
 | Web 两版 | [CSS 渐变](../shared/mio/motion/gradient-css.ts)配合 Web Animations。Chrome 和模拟器 WKWebView 核对光带与遮罩位移。Chrome 另在窄屏滚出视口，活动动画从 2 条降到 0 条，回屏恢复 2 条。手动暂停后离屏回屏位置不变 |
 | 微信小程序两版 | 微信开发者工具 WebView 中用 CSS 过渡播放单段位移。两版均核对循环、换文、停止还原、重播和运动值联动。压缩构建的变量遮蔽问题已通过分离绑定与遍历修复，重新编译两版验证。多段和强制兼容使用通用时钟 |
 | 通用执行层与清理 | [渐变回归](../scripts/mio-tests/motion-gradient.mjs)覆盖参数校验、边界、跳转、曲线回退、同节点多通道、替换和卸载。[调试页回归](../scripts/mio-tests/motion-lab.mjs)覆盖主题与可见性。修复 Vue 代理导致的图层身份变化、释放时取消回调重启循环，以及回调抛错后残留的订阅与写入权 |
@@ -67,7 +71,7 @@
 **组件迁移验证顺序**
 
 1. 在 Mio UI 组件层验证拆分与还原。覆盖空串、重复字、连续空格、换行、中英混排、组合音标、旗帜、肤色和家庭表情。用短标题跑通弹出、波浪和分词。对照整句的字距、基线和总宽，检查首尾字符和波峰是否被文字窗口裁切。
-2. 用同一句文字验证连续扫光，检查字内明暗、空白透底、明暗主题、循环接缝与离屏暂停。iOS、Web、微信分别记录执行路径，Lite 与标准版单独验证。
+2. 用同一句文字验证连续扫光，检查字内明暗、空白透底、明暗主题、循环接缝与离屏暂停。Android、鸿蒙、iOS、Web、微信分别记录执行路径，Lite 与标准版单独验证。
 3. 对比静态、扫光、逐字和逐词的节点数、首次排版耗时、持续帧间隔和跨层调用。iOS 分开统计[逐节点注册](../shared/mio/motion/bridge.ts)与整组启动的耗时，参见[节点数组传参的实测记录](#2026-12-17--第一条播放链路)。复测换文、容器变窄、旋转、字体变化、取消、重播、卸载、无障碍朗读与现有跑马灯。
 
 2026-12-18 在 Node 中用 `Intl.Segmenter` 和现有 Motion 通用时钟做了可行性试验。`狸👨‍👩‍👧‍👦👍🏽🇨🇳é` 分成 5 个目标，单个波浪 600ms、间隔 150ms，整组 1,200ms 完成。此次使用模拟节点，未验证各端分词器、字体排版或遮罩渲染。
@@ -101,7 +105,8 @@
 | --- | --- |
 | 进入页面时出现 `page.$nextTick is not a function` | 更新[调试页](../pages/component/motion.uvue)及其示例代码。错误出在页面等待更新的逻辑，修复这处调用无需重编基座 |
 | iOS 标准版显示「iOS · Metal」 | 文字层已挂载。切到「强制兼容」后显示「通用时钟 · Metal」，仅切换驱动进度的时钟 |
-| iOS 显示「静态文字」 | Lite 直接显示完整目标。标准版先看卡片提示，缺少融合接口时重编包含新版 `mio-native-motion` 的基座。已更新插件时再检查宿主是否完成布局、文案和尺寸是否符合[绘制条件](./mio-motion-api.md#准备宿主) |
+| Android 标准版显示「Android · Canvas」 | [数字距离场](../uni_modules/mio-native-motion/utssdk/app-android/MotionGlyph.kt)按轨迹混合，Canvas 着色。强制兼容切换为通用时钟，仍使用 Android 绘制 |
+| Android 或 iOS 显示「静态文字」 | Lite 直接显示完整目标。标准版先看卡片提示，缺少融合接口时重编包含新版 `mio-native-motion` 的基座。已更新插件时再检查宿主是否完成布局、文案和尺寸是否符合[绘制条件](./mio-motion-api.md#准备宿主) |
 | Web 或微信显示「静态文字」 | 预期分别为「Web · Canvas」和「微信 · Canvas」。检查画布 id、组件作用域和 2D 上下文。切换或复位时只允许当前轮次接管画布 |
 
 ### 5.8 验证记录
@@ -157,7 +162,7 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 
 **可并行。** iOS、移动 Web 和微信可以集中做一次真机对照。验证码的弹窗和遮罩时长迁移可单独推进。重编 iOS 真机基座，在[显隐对照页](../pages/component/motion-transition.uvue)复核遮罩、玻璃、抽屉和快速折返，保留 Modal、Calendar 中途重开的事件回归。
 
-**平台验证。** 可提前用单个节点检查 Android 和鸿蒙的插件入口、节点可写性与取消。通用规则跑通后，优先用 iOS 和微信检查执行端联动，Web 对照指针输入。用 Slider 的相同输入评估低端 Android 原生增强，再按鸿蒙实测结果选路径。批量迁移前单列两版依赖、各平台已测能力与未覆盖项。
+**平台验证。** Android 已完成[首轮验证](#android-真机验证)。鸿蒙已完成[插件入口、节点写入、取消与恢复验证](#鸿蒙真机验证)。通用规则跑通后，优先用 iOS 和微信检查执行端联动，Web 对照指针输入。用 Slider 的相同输入评估低端 Android 原生增强，并复测鸿蒙的不同系统版本。批量迁移前单列两版依赖、各平台已测能力与未覆盖项。
 
 ## 弹窗与显隐过渡
 
@@ -227,7 +232,7 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 
 ### 2026-12-17 · 开始实现独立 API
 
-- 范围为独立 Motion API、iOS 原生插件和调试页。首轮只开发 iOS 专属执行层。随后按维护者确认的顺序继续 Web 和微信，保留 Android 和鸿蒙待办。
+- 范围为独立 Motion API、iOS 原生插件和调试页。首轮只开发 iOS 专属执行层。随后按维护者确认的顺序继续 Web 和微信，Android 已完成[第一轮接入](#android-真机验证)，鸿蒙已完成[真机验证](#鸿蒙真机验证)。
 - Motion 只处理调用者交给它的目标。自然高度量测、嵌套通知和后续节点联动留在使用它们的组件内部，见[公开范围](#动效组件的公开范围)。
 - B 展开时 C 必须连续下移，不能先空出整段空间。优先验证低开销属性动画。高度变化需要真实排版时单独记录开销，不能把图层缩放当成布局高度。
 - Motion 可独立安装。UI 的 Lite 和标准版各自带上同版的 `mio-motion`。构建时把引擎的导入统一指向 `@/uni_modules/mio-motion/index`，不在 `mio-ui/shared/` 复制引擎。
@@ -335,7 +340,7 @@ G 同时引入正式手势、按压形变和受控更新，无法单靠 F 与 G 
 | [连续位置](../laboratory/motion/pipe-stage.uvue) | Vue 每次收到把手位置都更新读数位置，沿用 Slider 的排字、挤压和吸附 |
 | 仅跨档更新 | 在上一组基础上，只在首动、换档和进出端点时向读数传入原始坐标 |
 
-iPhone 上先核对「Motion · iOS 图层」，保持文字选项相同，分别打开和关闭「优先高刷」。打开时向系统请求高刷新率，关闭时沿用系统默认值。每次完整往返后，「操作与事件」列出换字次数、显示回调平均频率和最长间隔。统计复用这组联动的原生显示时钟，无需开启跟手日志。其他两组显示把手移动和读数输入次数。这些数字都不能直接代表实际画面上屏帧率。
+iPhone 上先核对「Motion · iOS 图层」，Android 标准版核对「Motion · Android 图层」，保持文字选项相同，分别打开和关闭「优先高刷」。打开时向系统请求高刷新率，关闭时沿用系统默认值。每次完整往返后，「操作与事件」列出换字次数、显示回调平均频率和最长间隔。统计复用这组联动的原生显示时钟，无需开启跟手日志。其他两组显示把手移动和读数输入次数。这些数字都不能直接代表实际画面上屏帧率。
 
 **管口慢拖复现。** 在 300px 行程上从 60% 起拖，先移至 54px，再从 52px 到 27px 每次移动 0.5px，共 51 个采样。先前把跨档通知的坐标交给读数，把手移动了 51 次，文字只收到 52、49、46 至 28px 共 9 个位置。[固定文字回放](../scripts/mio-tests/motion-lab.mjs)也能复现。文字内容与文字位置需要分开驱动。
 
@@ -344,6 +349,7 @@ iPhone 上先核对「Motion · iOS 图层」，保持文字选项相同，分�
 | 执行路径 | 行为与验证 |
 | --- | --- |
 | 标准版 iOS | 重新编译含 `mio-native-motion` 的基座，核对「Motion · iOS 手势 + 管道」。[原生手势](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionFollow.swift)同一次移动里更新把手、色条和文字。[UIKit 测试](../scripts/mio-tests/motion-ios.swift)验证 51 个把手位置、51 个文字位置、9 次跨档及 1 次进入管口通知。继续移到 26.5px，仍在同档，越过六成会单独触发吸附 |
+| 标准版 Android | 核对「Motion · Android 手势 + 管道」。[原生跟手](../uni_modules/mio-native-motion/utssdk/app-android/MotionFollow.kt)直接写入把手、填充和读数位置。跨档和手势交接时通知组件，实测见 [Android 真机验证](#android-真机验证) |
 | Web 指针与通用跟手容器 | [脚本测试](../scripts/mio-tests/slider-follow.mjs)得到相同的 51 个位置和 9 次跨档。另验证竖向、快速折返、吸附期间换位数及挂载失败时的读数回退。浏览器实际页面按 251px 行程测试「音量」和 G，两个入口均得到 51 个位置和 11 个百分比 |
 | 微信小程序 | WXS 在管口附近补充同档坐标，组件更新插槽里的读数。中段仍按档通知。路径显示「Motion · 微信 WXS」，不显示「+ 管道」 |
 
@@ -351,7 +357,7 @@ iPhone 上先核对「Motion · iOS 图层」，保持文字选项相同，分�
 
 #### 原生更新频率
 
-本应用默认[跟随系统](./mio-motion-api.md#刷新率策略)。在「滑块 → 音量」或「跟手 → G」用 iOS 手势连续往返拖动 2–3 秒再松手。无须开启脚本日志。iOS 18 起，默认策略只被动观测系统更新。iOS 15–17 在请求高刷时才有显示时钟统计。[原生执行层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionDisplay.swift)在松手通知里带回最近一段连续移动的统计。少于 200ms 的采样不显示。管道回放的「优先高刷」默认关闭，勾选只影响该次联动，全局偏好保持不变。
+本应用默认[跟随系统](./mio-motion-api.md#刷新率策略)。在「滑块 → 音量」或「跟手 → G」用 iOS 或 Android 手势连续往返拖动 2–3 秒再松手。无须开启脚本日志。iOS 18 起，默认策略只被动观测系统更新。iOS 15–17 在请求高刷时才有显示时钟统计。[原生执行层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionDisplay.swift)在松手通知里带回最近一段连续移动的统计。少于 200ms 的采样不显示。管道回放的「优先高刷」默认关闭，勾选只影响该次联动，全局偏好保持不变。
 
 | 读数 | 含义 |
 | --- | --- |
@@ -399,7 +405,7 @@ iPhone 上先核对「Motion · iOS 图层」，保持文字选项相同，分�
 | [自动化用例](../scripts/mio-tests/motion-lab.mjs) | 覆盖场景独立挂载、切换选项、改目标、复位、失效事件、隐藏与卸载、星标接力。全库 819 项通过，两版 `mio:check` 通过 |
 | Web | 本地构建通过。在 Edge 以 320px 浅色和 360px 深色检查八组场景，验证菜单搜索、反向、接力、循环启停、模拟触摸、计数完成、收展与绘制。离线检查未加载框架的远程阴影图片 |
 | Android、iOS、微信小程序 | 工程编译通过，未做真机验证 |
-| 鸿蒙 | 单独保留调试页及其依赖时编译通过。整包编译在验证码依赖 [lihua-pow](../uni_modules/lihua-pow/utssdk/) 处中断，该插件缺少鸿蒙实现。未做真机验证 |
+| 鸿蒙 | 早期只验证了调试页的编译。后续已运行[完整工程和独立包](#鸿蒙真机验证) |
 
 ### Web 和微信小程序验证
 
@@ -430,7 +436,7 @@ iPhone 上先核对「Motion · iOS 图层」，保持文字选项相同，分�
 
 ### iOS 原生联动验证
 
-2026-12-17 · 5.2 · [调用方式与快照来源](./mio-motion-scene.md#ios-联动如何执行) · [原生执行器](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionScene.swift) · [跨桥回归](../scripts/mio-tests/motion-scene-bridge.mjs)
+2026-12-17 · 5.2 · [调用方式与快照来源](./mio-motion-scene.md#原生联动如何执行) · [原生执行器](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionScene.swift) · [跨桥回归](../scripts/mio-tests/motion-scene-bridge.mjs)
 
 - 运行 `npm run motion:test:plan`，用 TypeScript 生成 111 条轨道、3 个场景。Swift 对照 6,103 个采样点，覆盖普通曲线、弹簧、分段映射、短路条件、镜像、旋转、续速与制动。无效计划或求值异常不会提交半组结果。另用桥接替身对照 4,000 步双输入交错控制，核对相同时间戳的数值、速度、状态和同帧完成顺序。
 - 在 iPhone 17 模拟器、iOS 27.2 上运行 [UIKit 宿主](../scripts/mio-tests/motion-ios.mjs)，39 项通过。400ms 的面板与遮罩联动只回传一次越界和一次完成。暂停后跳到 200ms，实际呈现层为 y 12px、缩放 0.95、遮罩透明度 0.25。复测了过期命令、暂停恢复、重复释放与卸载后无通知。
@@ -524,7 +530,7 @@ const drag = motion.bindDrag(hitArea, {
 - [轨道测试](../scripts/mio-tests/motion-continuity.mjs)逐毫秒打断翻转，并用 1,000 次改目标验证交接速度、限速和终点。[裁剪联测](../scripts/mio-tests/image-cropper.mjs)包含 48 组横竖比例、偏心贴边与初始镜像组合，核对末帧的图像坐标、裁切覆盖和最终构图。另按五端条件编译分支检查旋转中切比例再翻转的样式。两组可单跑 `node --test scripts/mio-tests/motion-continuity.mjs scripts/mio-tests/image-cropper.mjs`。
 - 临时对照接管前后的单次动画。4 种比例、4 个起始方向、2 种镜像状态和 4 个动作共 128 组，逐毫秒核对 37,248 帧。原有预览和选区字段的数值偏差小于 0.000001。新增的选区裁切边界另由贴边联测覆盖。
 - HBuilderV 5.38 临时工程分别安装 Lite 和标准版，两版均通过 Web、微信小程序、iOS、Android、鸿蒙编译。桌面 Chrome 验证两版四连转只淡出和恢复一次、翻转折返、旋转中翻转、复原和 4∶3 导出。两版都得到 256 × 192。
-- 主工程副本通过 iOS、Android、Web 和微信编译。在 Chrome 打开[实际示例页](../pages/component/image-cropper.uvue)，按 4∶3 导出得到 2048 × 1536，随后验证头像裁剪取消后重开样图恢复初始状态。鸿蒙单独编译该页通过。完整工程在改动前后均因验证码插件 [lihua-pow](../uni_modules/lihua-pow/utssdk/) 缺少鸿蒙实现而中断。
+- 主工程副本通过 iOS、Android、Web 和微信编译。在 Chrome 打开[实际示例页](../pages/component/image-cropper.uvue)，按 4∶3 导出得到 2048 × 1536，随后验证头像裁剪取消后重开样图恢复初始状态。鸿蒙单独编译该页通过。该轮完整工程编译受验证码插件影响。[鸿蒙真机验证](#鸿蒙真机验证)记录了之后的整包结果。
 
 #### 裁剪器首轮真机验证
 
@@ -539,15 +545,61 @@ const drag = motion.bindDrag(hitArea, {
 
 记录机型、系统版本、点按顺序和出现问题的阶段。若能复现，附一段短录屏方便区分等待、制动和末帧交接。
 
+## Android 真机验证
+
+2026-12-18 · HBuilderV 5.38 Alpha，uni-app x Vapor 字节码，标准调试基座。OS105，Android 12（API 32），骁龙 660，1080 × 2160，屏幕只报告 60 Hz。通过 ADB 合成触摸，未用手指测量触摸延迟。
+
+- [标准版入口](../shared/mio/motion/native.ts)通过 UTS 逐个解析宿主，整组下发[原始轨道](../shared/mio/motion/native-tracks.ts)或联动计划。[显示时钟](../uni_modules/mio-native-motion/utssdk/app-android/MotionDisplay.kt)使用 [Choreographer](https://developer.android.com/reference/android/view/Choreographer)，在 UI 线程采样，直接写入变换和透明度。普通帧无需往返脚本。布局、圆角、普通颜色、自定义回调和不支持的组合仍使用通用时钟。
+- 独立 Motion、含 Slider 和 Switch 的 Mio UI 各用一个空白工程分别装入 Lite 和标准版。四个工程都在手机完成播放。标准版的图层、联动、渐变、遮罩和字形走 `android`，普通开关和滑块的 `motionPath` 也是 `android`。Lite 的播放和跟手走 `script`，文字保留静态回退。标准版绘制层静置 1.5 秒，`gfxinfo` 未记录新增绘制帧。
+- [主工程示例](../pages/component/motion.uvue)验证了星标接力与粒子、越界回弹中重抓、滑块纵向让位、划卡三个方向、管道往返和弹窗退场中重开。管道往返换字 200 次，显示回调约 59 Hz，最长间隔 57.2 ms。正式开关另测了点击、拖动、禁用和异步确认。裁剪内置样图连续旋转、翻转时，四次轨道更新都由同一 Android 会话接受。最终预览与导出朝向相同，原图和变换后导出文件均为 2048 × 2048。
+- Vapor 自绘文字可能在自身覆盖层之后才画字。使用父视图的独立画层重放叶节点，避免改动原文。暂停后的文字高光和遮罩光条在同一位置，反向后同步移动。切回前台后扫光继续播放，手动暂停后两张截图的扫光区域像素一致，1.4 秒内未记录新增绘制帧。另测了深色背景、换字、释放、连珠、渐变、虚化、连续打断和手势吸附。[数字绘制层](../uni_modules/mio-native-motion/utssdk/app-android/MotionMorph.kt)在 Android 12 及以上硬件画布上单独虚化前景，旧系统使用离屏遮罩。
+- `npm run motion:test:android -- <设备序列号>` 在临时 Activity 中运行[原生测试](../scripts/mio-tests/motion-android.kt)，对照[共用样本](../scripts/mio-tests/motion-fixtures.mjs)的 111 条轨道和 3 组表达式，共 6,103 个位置或场景采样点。另测触摸取消、重排、跨阈值通知、读取 View 属性、整组拒绝、绘制、卸载与反向。速度推算仍由共享层负责，原生对照只比较轨道位置、节点属性和事件。
+
+**滑块对照。** 在「动效调试 → 跟手 → G 正式滑块」开启轨内读数，反复切换 Motion 和强制兼容，交替各 8 轮。每次复位后，执行 `adb shell input swipe 616 1031 227 1031 1520`，松手后等 250 ms。每轮重置并读取 `dumpsys gfxinfo io.dcloud.uniappx framestats`。起止截图均为 60% → 9%。以下为调试构建的应用绘制记录，不能直接换算成上屏帧率。
+
+| 路径 | 拖动中段平均绘制帧数/秒 | 中段相邻帧间隔超过 25 ms | 全程系统标记的卡顿帧 |
+| --- | ---: | ---: | ---: |
+| Android 手势与读数管道 | 59.5 | 5 / 563 | 25 / 805 |
+| 强制兼容的模板手势 | 37.6 | 214 / 353 | 3 / 647 |
+
+中段为首个有效帧后 150 至 1,350 ms，间隔用 `Flags == 0` 的 `IntendedVsync` 差值。原生路径在拖动期间绘制更连续，但按下和松手附近仍有超时帧。另在正式「滑块 → 音量」对照迁移前的通用跟手管道和 Android 管道，各 4 轮，拖动中段约 59.6 和 59.8 帧/秒。原有管道已接近这台设备的刷新上限。两组的对照路径不同，不能据此推断迁移后的普遍提速幅度。
+
+`npm run mio:test` 通过 1,120 项，`npm run mio:check` 和两套分版构建通过。独立 Motion 的 Lite / 标准版分别包含 43 / 76 个文件，随 UI 分发的两版均含 52 个组件。共用样本另通过 Swift 对照，浏览器回归通过 3 组。
+
+待测项包括 90 / 120 Hz 设备的实际刷新率与释放、Android 12 以下设备、不同厂商系统、长时间功耗和发布构建。
+
+## 鸿蒙真机验证
+
+2026-12-18，华为畅享 90m Plus（JUY-AL50），HarmonyOS 7.0.0.130，API 26，HBuilderV 5.38 蒸汽模式。使用工程现有调试签名，本机编译并通过 HDC 安装。验证范围包括完整 App、仅安装 Motion 的两个空工程、安装 Mio UI 的两个空工程。标准版走 `harmony`，Lite 使用通用手势与时钟，未加载 Motion 原生插件。
+
+### 节点、时钟与绘制
+
+- [共享轨道](../shared/mio/motion/native-tracks.ts)保留动画分段、弹簧、镜像、相位和播放方向。[ArkTS 播放器](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionPlayback.ets)与[联动场景](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionScene.ets)复用[轨道求值](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionTrack.ets)和 [DisplaySync](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/js-apis-graphics-displaysync/)。最后一个活动任务退出后释放显示回调。手势直接处理 [UniElement](https://doc.dcloud.net.cn/uni-app-x/api/dom/element.html) 的触摸事件。
+- 这台设备的普通 view、text 即使设置 `:flatten="false"` 也没有可直接写入的 FrameNode。[输出层](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionOutput.ets)写入 transform 与 opacity，`presentation()` 读取最近可读的元素样式，可能滞后于当前计算。不能用这个值判断画面已经上屏。
+- [独立绘制层](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionSurface.ets)只在调用方提供的空 [native-view](https://doc.dcloud.net.cn/uni-app-x/api/dom/uninativeviewelement.html) 上绑定 FrameNode 和 RenderNode。[扫光和遮罩](./mio-motion-api.md#鸿蒙绘制宿主)与[数字融合](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionMorph.ets)使用 ArkGraphics2D。普通背景只能可靠地指定横向或纵向关键字，任意角度使用独立绘制层。文字层适用于单行系统字体，任意视图子树的遮罩未覆盖。
+
+### 实测范围
+
+| 场景 | 观测结果 |
+| --- | --- |
+| 数值与事件 | 用同一组 [TS 样本](../scripts/mio-tests/motion-fixtures.mjs)在本地和设备上各核对 6,103 个采样点。设备上的两个并行订阅各收到 80 次相同时间戳的显示回调。跨过中点时收到条件通知，前进和反向均到达目标 |
+| 跟手与管道 | 调试页 G 从 60% 拖到 10%，当前值和确认值一致。一次触摸时系统报告 90 Hz，显示回调约 89 Hz。一次开启优先高刷的管道往返换字 200 次，显示回调约 74 Hz，最长间隔 17.5 ms。两组数据均为回调观测 |
+| 真实组件 | Slider 区间交叉、拖动、点选、禁用、纵向让位和松手收轨。Switch 轻点、左右拖、禁用、异步通过及拒绝。Progress 按压显示读数，松手后恢复细轨 |
+| 过渡与绘制 | 划卡左、右、下及短拖回弹。弹窗入场中关闭、连续开合、退场折返保留输入。扫光暂停、反向、换字与释放。数字连珠、直接融合、圆点、胶囊、虚化换字、虚化融合、渐变、自定义、手势和连续打断 |
+| 裁剪 | 用内置样图旋转、翻转、改比例、拖动并导出。正方形和 4∶3 的结果均与预览方向一致。鸿蒙直接提交画布仿射矩阵，避开逐像素翻转时的局部缺图 |
+| 完整工程 `release` 运行包 | 播放中和暂停时分别切换前后台，调试页均按设计重建扫光，返回后光带移动，暂停和继续可用。渐变数字慢放中途暂停、继续至 456。星标接力、弹性开关双向越界回弹和 G 正式滑块 60% → 10% → 81% 均到达预期终点 |
+
+`npm run motion:test:harmony` 在 Node 中执行插件源码。测试替身只提供系统接口，设备显示、窗口调度和触摸需另外实测。复测入口为[动效调试](../pages/component/motion.uvue)、[显隐过渡](../pages/component/motion-transition.uvue)和对应组件页。未覆盖其他系统版本、120 Hz 设备、长时间功耗或 GPU 实际呈现帧率。
+
 ## 各端实现
 
-当前[执行层入口](../shared/mio/motion/index.ts)在标准版通过 [UTS 插件](../uni_modules/mio-native-motion/utssdk/interface.uts)接入 iOS，Web 和微信两版使用各自的执行层。Android、鸿蒙和 iOS Lite 暂用通用路径。下表包含后续试验。新场景按[五端执行与回退](./mio-motion-scene.md#五端执行与回退)分别核对输入、规则、节点与中断能力，遵循 [UTS 插件约定](https://doc.dcloud.net.cn/uni-app-x/plugin/uts-plugin.html)。
+当前[执行层入口](../shared/mio/motion/index.ts)在标准版通过 [UTS 插件](../uni_modules/mio-native-motion/utssdk/interface.uts)接入 Android、鸿蒙和 iOS，Web 和微信两版使用各自的执行层。App 三端的 Lite 版使用通用路径。下表包含后续试验。新场景按[五端执行与回退](./mio-motion-scene.md#五端执行与回退)分别核对输入、规则、节点与中断能力，遵循 [UTS 插件约定](https://doc.dcloud.net.cn/uni-app-x/plugin/uts-plugin.html)。
 
 | 平台 | 首轮验证 | 已知边界 |
 | --- | --- | --- |
 | iOS | 从 `getIOSView()` 取得 UIView。预设轨迹试用 Core Animation，跟手阶段直接更新视图，重抓读取当前显示位置 | 目标值和在途显示值可能不同。验证[图层显示状态](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/CoreAnimation_guide/CoreAnimationBasics/CoreAnimationBasics.html)、手势命中、玻璃和插槽同步 |
-| Android | 从 `getAndroidView()` 取得 View。比较原生手势与属性更新、框架动画和原生绘制 | 普通 [ValueAnimator](https://developer.android.com/reference/android/animation/ValueAnimator) 更新视图仍要占用 UI 线程。[独立播放的矢量动画](https://developer.android.com/reference/android/graphics/drawable/AnimatedVectorDrawable)只用于合适的内容 |
-| 鸿蒙 | 先在真实 `view` 验证 `getHarmonyFrameNode()`、`isModifiable()`、位移与取消。再试 ArkUI [关键帧动画](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/ts-keyframeanimateto/) | [UniElement](https://doc.dcloud.net.cn/uni-app-x/api/dom/unielement.html) 的节点入口要求 Vapor 5.36+。[FrameNode.createAnimation](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/js-apis-arkui-framenode/) 要求 API 20+ 且节点可修改。只读或不支持时走兼容实现，必要时验证 [native-view](https://doc.dcloud.net.cn/uni-app-x/component/native-view) |
+| Android | 从 `getAndroidView()` 取得 View。[Kotlin 执行层](../uni_modules/mio-native-motion/utssdk/app-android/)处理时间线、联动、手势和绘制 | 普通 [ValueAnimator](https://developer.android.com/reference/android/animation/ValueAnimator) 更新视图仍要占用 UI 线程。[独立播放的矢量动画](https://developer.android.com/reference/android/graphics/drawable/AnimatedVectorDrawable)只用于合适的内容 |
+| 鸿蒙 | ArkTS 通过 DisplaySync 推进时间线。UniElement 接收触摸并更新样式，native-view 承载自绘图层 | 普通 view、text 在当前真机上取不到可用 FrameNode。详见[实测和边界](#鸿蒙真机验证) |
 | Web 两版 | Web Animations 同步提交多节点变换和透明度，Pointer Events 接收鼠标、触摸和笔 | 需真实布局、条件跳变和动态除数等情况整组回退。二维手势在指针回调中计算，松手轨迹用浏览器帧时钟 |
 | 微信小程序两版 | 单段变换和透明度用视图层过渡，单轴及二维手势分别由 WXS 执行 | 显式运动值轨迹、多段时间线、往返循环、非线性中途接续等走通用时钟。需要同一组件作用域内的[模板接线](./mio-motion-api.md#二维手势与松手决策) |
 
@@ -603,7 +655,7 @@ Lite 与标准版共用一个微信私有组件。容器在同一模板内持有
 
 在 Node 中运行模板逻辑与实际 WXS，模拟 120 次半像素往返。稳定段只通知 20 次新档位，逻辑层未逐次下发位置。Lite 独立包在微信开发者工具 3.18.2 重放，120 次的两层位移差都为 299px，页面读数变化 20 次。两版独立包都复测了横向、竖向读数位置和父级改宽。另覆盖同档松手、重抓、受控拒绝、失效回退和销毁。此处统计的是消息与样式变化。
 
-**分版与编译。** 5.2 和 5.3 合并回归后，`npm run mio:test` 的 981 项和 `npm run mio:check` 均通过。Motion 的 Lite / 标准版为 26 / 36 个文件，UI 各含 52 个公开组件，私有容器随 UI 分发。两版装进空白工程后，Web、微信、iOS、Android、鸿蒙共 10 组编译通过。Chrome 验证暂停、跳转、完成和重播，非微信页面没有额外拖动容器。主工程副本通过前四端编译。鸿蒙单独编译动效调试、显隐过渡、Slider、Switch 和 ImageCropper 五页通过，完整工程仍受验证码插件 [lihua-pow](../uni_modules/lihua-pow/utssdk/) 缺少鸿蒙实现影响。
+**分版与编译。** 5.2 和 5.3 合并回归后，`npm run mio:test` 的 981 项和 `npm run mio:check` 均通过。Motion 的 Lite / 标准版为 26 / 36 个文件，UI 各含 52 个公开组件，私有容器随 UI 分发。两版装进空白工程后，Web、微信、iOS、Android、鸿蒙共 10 组编译通过。Chrome 验证暂停、跳转、完成和重播，非微信页面没有额外拖动容器。主工程副本通过前四端编译。鸿蒙单独编译动效调试、显隐过渡、Slider、Switch 和 ImageCropper 五页通过，该轮完整工程编译受验证码插件影响。[鸿蒙真机验证](#鸿蒙真机验证)记录了之后的整包结果。
 
 **真机入口。** 在微信「组件 → 基础 → 动效调试」分别用自动和强制兼容拖动跟手与弹性示例。到 [Slider 音量](../pages/component/slider.uvue)和 [Switch](../pages/component/switch.uvue)复测轻点、慢拖不换档、松手立即重抓、纵向滚动、系统取消和切后台恢复。开发者工具的合成事件只能确认方向判定，页面是否实际滚动和指尖延迟要在手机上判断。
 
@@ -614,12 +666,12 @@ Lite 与标准版共用一个微信私有组件。容器在同一模板内持有
 **三项实施结果**
 
 1. [Web 数值联动](../shared/mio/motion/web-scene.ts)把同一时间的变换与透明度提交到浏览器。整组共用起点，允许多个输入分时到站。分支跳变、布局、动态除数等走通用时钟。拒绝启动时撤销已提交的部分，运行中取消按可用读数交接。快照区分 `web-animation`、`native-frame`、`trajectory`。
-2. [二维手势](../shared/mio/motion/pan.ts)允许组件声明条件、一次性动作和有优先级的松手分支。iOS 原生与微信 WXS 在执行端完成手势采样、条件判断与收尾。Web 捕获主指针，手势回调更新节点。逻辑端只需处理条件变化和离散结果。[划卡验证](./mio-motion-swipe-deck.md#验证记录)到此结束。
+2. [二维手势](../shared/mio/motion/pan.ts)允许组件声明条件、一次性动作和有优先级的松手分支。Android、iOS 原生与微信 WXS 在执行端完成手势采样、条件判断与收尾。Web 捕获主指针，手势回调更新节点。逻辑端只需处理条件变化和离散结果。[划卡验证](./mio-motion-swipe-deck.md#验证记录)到此结束。
 3. [首版接口取舍](./mio-motion-scene.md#首版联动接口取舍)已确定。单轴 `bindDrag` 与二维 `s.pan` 并存。正式 Slider 与 Switch 共用的[跟手接口](../shared/mio/motion/follow.ts)、[私有容器](../shared/mio/follow-view.uvue)和裁剪器连续轨道保持私有。
 
 **正式 Slider 和 Switch**
 
-[Slider 音量](../pages/component/slider.uvue)与 [Switch 外观与交互](../pages/component/switch.uvue)默认启用 Motion，显示组件的 `motionPath`。普通单把手和无内容开关优先用 iOS 手势、Web 指针或微信 WXS，其他端使用 Motion 通用手势。滑块同步平移把手和色条，开关移动滑钮并调整填充透明度。切换到系统控件的条件见[接入说明](./mio-ui.md#开关)。
+[Slider 音量](../pages/component/slider.uvue)与 [Switch 外观与交互](../pages/component/switch.uvue)默认启用 Motion，显示组件的 `motionPath`。普通单把手和无内容开关优先用 Android、iOS 手势、Web 指针或微信 WXS，其他端使用 Motion 通用手势。滑块同步平移把手和色条，开关移动滑钮并调整填充透明度。切换到系统控件的条件见[接入说明](./mio-ui.md#开关)。
 
 双把手、渐变、玻璃、非整档末段、分隔缝、标记、自定义把手，以及带内容或等待业务确认的开关通过 [Motion 单轴输入](../shared/mio/motion/axis-input.ts)接收触点。组件决定数值、轻震和最终提交。各模式通过 [Motion 数值轨道](../shared/mio/motion/number-track.ts)播放按压、点按滑行、吸附、越界、惯性、碰撞、回弹和读数换边。进度条复用按压和读数换边。切换模式、外部写入、系统取消和页面隐藏都要释放旧触点。
 
@@ -664,7 +716,7 @@ Lite 与标准版共用一个微信私有组件。容器在同一模板内持有
 | `npm run motion:test:web` | [Chrome 实测](../scripts/mio-tests/motion-browser.mjs)通过，覆盖浏览器时间线、取消交接与指针输入 |
 | `npm run mio:check`、`npm run motion:build`、`npm run mio:build` | Lite 和标准版分别输出 32 和 45 个 Motion 文件、346 和 431 个 UI 文件。UI 均含 52 个公开组件 |
 
-HBuilderV 5.38，Lite 与标准版分别独立安装并通过 Web、微信、iOS、Android、鸿蒙共 10 组编译。主工程副本通过前四端编译。鸿蒙单独编译动效调试、显隐过渡、Slider、Switch 和 ImageCropper 五页通过。完整工程仍受验证码插件 [lihua-pow](../uni_modules/lihua-pow/utssdk/) 缺少鸿蒙实现影响。Android、鸿蒙两端只验证通用实现的编译和脚本行为。
+HBuilderV 5.38，Lite 与标准版分别独立安装并通过 Web、微信、iOS、Android、鸿蒙共 10 组编译。主工程副本通过前四端编译。鸿蒙单独编译动效调试、显隐过渡、Slider、Switch 和 ImageCropper 五页通过。该轮完整工程编译受验证码插件影响。[鸿蒙真机验证](#鸿蒙真机验证)记录了之后的整包结果。
 
 ### 一次真机复测
 

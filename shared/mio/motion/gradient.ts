@@ -21,11 +21,11 @@ export interface GradientDriver {
 	path: PlatformPath
 	write(progress: number): void
 	dispose(): void
-	/** 仅平移时用平台轨道。iOS 通过标识找回图层，CSS 通过属性和值获得关键帧。 */
+	/** 原生通过标识找到图层，CSS 通过属性和值获得关键帧。iOS 和 CSS 仅加速平移。 */
 	id?: string
 	css?: { key: string, at(progress: number): string }
 }
-export type AttachGradient = (node: UniElement, plan: GradientPlan) => GradientDriver | string
+export type AttachGradient = (node: UniElement, plan: GradientPlan, surface?: UniElement) => GradientDriver | string
 
 type Binding = { node: UniElement, driver: GradientDriver }
 const bindings = new WeakMap<MotionTarget, Binding | null>()
@@ -73,7 +73,7 @@ export function gradientPose({ from, to }: GradientPlan, progress: number) {
 
 /** 一个绘制层各自占用一个写入通道。播放的生命周期短于绘制层，暂停和结束均保持可见。 */
 export function mountGradient(active: Set<MotionGradient>, attach: AttachGradient | undefined, node: UniElement,
-	clip: GradientPlan['clip'], start: GradientFrame, end: Partial<GradientFrame> = {}): MotionGradient {
+	clip: GradientPlan['clip'], start: GradientFrame & { surface?: UniElement }, end: Partial<GradientFrame> = {}): MotionGradient {
 	if (!node || node.isConnected === false || !node.style?.setProperty) throw new TypeError('渐变需要已挂载的可写节点')
 	if (clip !== 'text' && clip !== 'background' && clip !== 'mask') throw new TypeError('无效的渐变裁切方式')
 	const plan = gradientPlan(clip, start, end)
@@ -123,7 +123,7 @@ export function mountGradient(active: Set<MotionGradient>, attach: AttachGradien
 	try {
 		claim(owner, claims)
 		if (!handle.active) return handle
-		const result = attach(node, plan)
+		const result = attach(node, plan, start.surface)
 		if (typeof result === 'string') reason = result
 		else {
 			driver = result

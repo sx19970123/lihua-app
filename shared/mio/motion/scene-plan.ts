@@ -3,7 +3,7 @@ import { linear } from './easing'
 import type { Instruction } from './expression'
 import type { Property } from './properties'
 import type { Track } from './timeline'
-import type { MotionFrameStats, MotionPresentation, MotionValue } from './types'
+import type { MotionFrameStats, MotionPresentation, MotionValue, NativePath } from './types'
 import type { FollowDriver } from './follow'
 
 const followIds = new WeakMap<MotionValue, string>()
@@ -60,7 +60,7 @@ export interface SceneFrame {
 }
 
 export interface SceneSession {
-	readonly path?: 'web' | 'ios'
+	readonly path?: 'web' | NativePath
 	update(revision: number, tracks: SceneTrack[]): boolean
 	read(presentation?: boolean): SceneFrame | null
 	dispose(): void

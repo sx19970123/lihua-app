@@ -239,12 +239,14 @@ function togglePassword() {
 	margin-right: var(--mio-gap-sm);
 }
 
-/* 内置 input：透明底，行高与字号配对 */
+/* 鸿蒙 Vapor 的单行 input 显式设置 line-height 会隐藏已输入的文字。三档都由相同行高 Token 固定行盒。 */
 .mio-input-control {
 	flex: 1;
 	height: var(--mio-leading-base);
 	font-size: var(--mio-text-base);
+	/* #ifndef APP-HARMONY */
 	line-height: var(--mio-leading-base);
+	/* #endif */
 	color: var(--mio-emphasis-color);
 	background-color: transparent;
 	padding: 0;
@@ -263,13 +265,17 @@ function togglePassword() {
 .mio-input-control-sm {
 	height: var(--mio-leading-sm);
 	font-size: var(--mio-text-sm);
+	/* #ifndef APP-HARMONY */
 	line-height: var(--mio-leading-sm);
+	/* #endif */
 }
 
 .mio-input-control-lg {
 	height: var(--mio-leading-lg);
 	font-size: var(--mio-text-lg);
+	/* #ifndef APP-HARMONY */
 	line-height: var(--mio-leading-lg);
+	/* #endif */
 }
 
 .mio-input-control-readonly {

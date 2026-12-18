@@ -2,8 +2,8 @@
 	"id": "mio-native-motion",
 	"displayName": "Mio Motion 原生执行层",
 	"version": "0.1.0",
-	"description": "为 Mio Motion 提供 iOS 图层动画和手势联动",
-	"keywords": ["motion", "Core Animation", "UIKit"],
+	"description": "为 Mio Motion 提供 Android、鸿蒙和 iOS 图层动画、绘制和手势联动",
+	"keywords": ["motion", "Core Animation", "UIKit", "Android", "HarmonyOS"],
 	"engines": { "HBuilderX": "^5.38" },
 	"uni_modules": { "dependencies": [] }
 }

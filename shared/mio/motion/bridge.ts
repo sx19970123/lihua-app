@@ -1,3 +1,5 @@
+import type { NativePath } from './types'
+import { compileNativeTracks } from './native-tracks'
 import { compileLayers } from './keyframes'
 import { currentValues, transforms } from './properties'
 import type { Backend } from './engine'
@@ -37,7 +39,8 @@ let sequence = 0
 const prefix = 'motion.' + Date.now() + '.'
 
 /** 先解析全部目标，再一次性启动整组。任何一步拒绝都撤销已暂存的目标。 */
-export function createBridge(plugin: Bridge): Backend {
+export function createBridge(plugin: Bridge, path: NativePath = 'ios'): Backend {
+	const platform = path === 'harmony' ? '鸿蒙' : path === 'android' ? 'Android' : 'iOS'
 	const listeners = new Map<string, Input>()
 	let listening = false
 	const scenes = new Map<string, (data: string) => void>()
@@ -72,36 +75,42 @@ export function createBridge(plugin: Bridge): Backend {
 	}
 
 	return {
-		path: 'ios',
+		path,
 		attachMorph(node, plan) {
 			if (typeof plugin.attachMotionMorph !== 'function' || typeof plugin.setMotionMorph !== 'function' ||
 				typeof plugin.retargetMotionMorph !== 'function' || typeof plugin.detachMotionMorph !== 'function') {
-				return '当前 iOS 基座缺少文字融合模块，请重编基座'
+				return '当前 ' + platform + ' 基座缺少文字融合模块，请重编基座'
 			}
 			const id = prefix + ++sequence
-			if (!plugin.attachMotionMorph(id, node, JSON.stringify(plan))) return 'iOS 文字绘制层不可用，请检查基座和宿主尺寸'
+			if (!plugin.attachMotionMorph(id, node, JSON.stringify(plan))) return platform + ' 文字绘制层不可用，请检查基座和宿主尺寸'
 			return {
-				path: 'ios', id,
+				path, id,
 				write(value, blur) {
 					// 负值只表示本次不接管该轨道，保留另一条独立时间线的状态。
-					if (!plugin.setMotionMorph(id, value ?? -1, blur ?? -1)) throw new Error('iOS 文字绘制层不可用')
+					if (!plugin.setMotionMorph(id, value ?? -1, blur ?? -1)) throw new Error(platform + ' 文字绘制层不可用')
 				},
 				retarget(to) {
-					if (!plugin.retargetMotionMorph(id, to)) throw new Error('iOS 字形切换失败')
+					if (!plugin.retargetMotionMorph(id, to)) throw new Error(platform + ' 字形切换失败')
 				},
 				dispose() { plugin.detachMotionMorph(id) }
 			}
 		},
-		attachGradient(node, plan) {
+		attachGradient(node, plan, surface) {
 			if (typeof plugin.attachMotionGradient !== 'function' || typeof plugin.setMotionGradient !== 'function' ||
-				typeof plugin.detachMotionGradient !== 'function') return '当前 iOS 基座没有渐变模块'
-			const id = prefix + ++sequence
-			if (!plugin.attachMotionGradient(id, node, JSON.stringify(plan))) return 'iOS 无法取得独立图层或字形，保留原样'
+				typeof plugin.detachMotionGradient !== 'function') return '当前 ' + platform + ' 基座没有渐变模块'
+			const overlay = path === 'harmony' && plan.clip === 'text' ? surface : undefined
+			if (path === 'harmony' && plan.clip === 'text' && !overlay) return '鸿蒙文字渐变需要独立的 native-view 绘制层'
+			if (path === 'harmony' && plan.clip !== 'text' && node.tagName !== 'NATIVE-VIEW' &&
+				(plan.clip === 'mask' || plan.from.angle !== plan.to.angle || plan.from.angle % 90 !== 0)) {
+				return '鸿蒙遮罩、斜向渐变和角度动画需要以独立的 native-view 为目标'
+			}
+			const id = prepare(overlay ? [overlay] : [], key => plugin.attachMotionGradient(key, node, JSON.stringify(plan)))
+			if (!id) return platform + ' 无法取得独立图层或字形，保留原样'
 			return {
-				path: 'ios',
-				id: plan.slide ? id : undefined,
+				path,
+				id: path !== 'ios' || plan.slide ? id : undefined,
 				write(progress) {
-					if (!plugin.setMotionGradient(id, progress)) throw new Error('iOS 渐变图层已卸载')
+					if (!plugin.setMotionGradient(id, progress)) throw new Error(platform + ' 渐变图层已卸载')
 				},
 				dispose() { plugin.detachMotionGradient(id) }
 			}
@@ -126,7 +135,7 @@ export function createBridge(plugin: Bridge): Backend {
 			})
 			if (!id) return null
 			return {
-				path: 'ios', id,
+				path, id,
 				sync(next) {
 					revision = next.revision
 					return plugin.syncMotionFollow(id, followPayload(next))
@@ -135,7 +144,7 @@ export function createBridge(plugin: Bridge): Backend {
 			}
 		},
 		attachPan(area, targets, plan, notify) {
-			if (typeof plugin.attachMotionPan !== 'function') return 'iOS 插件未提供二维手势'
+			if (typeof plugin.attachMotionPan !== 'function') return platform + ' 插件未提供二维手势'
 			listenScenes()
 			const data = JSON.stringify(plan)
 			const id = prepare(targets, key => {
@@ -147,9 +156,9 @@ export function createBridge(plugin: Bridge): Backend {
 				})
 				return plugin.attachMotionPan(key, area, data)
 			})
-			if (!id) return 'iOS 无法取得全部手势视图或接受计划'
+			if (!id) return platform + ' 无法取得全部手势视图或接受计划'
 			return {
-				path: 'ios',
+				path,
 				dispose() {
 					try {
 						const last = plugin.readMotionScene(id, false)
@@ -159,7 +168,7 @@ export function createBridge(plugin: Bridge): Backend {
 			}
 		},
 		attachScene(targets, plan, notify) {
-			if (typeof plugin.attachMotionScene !== 'function') return 'iOS 插件未提供原生联动'
+			if (typeof plugin.attachMotionScene !== 'function') return platform + ' 插件未提供原生联动'
 			listenScenes()
 			const data = JSON.stringify(plan)
 			const id = prepare(targets, key => {
@@ -171,8 +180,9 @@ export function createBridge(plugin: Bridge): Backend {
 				})
 				return plugin.attachMotionScene(key, data)
 			})
-			if (!id) return 'iOS 无法取得全部联动视图或接受计划'
+			if (!id) return platform + ' 无法取得全部联动视图或接受计划'
 			return {
+				path,
 				update: (revision, tracks) => plugin.updateMotionScene(id, JSON.stringify({ revision, tracks })),
 				read(presentation = false) {
 					const data = plugin.readMotionScene(id, presentation)
@@ -182,7 +192,7 @@ export function createBridge(plugin: Bridge): Backend {
 			}
 		},
 		submit(plan, position, backwards, end) {
-			const payload = compileLayers(plan, position, backwards, 'ios')
+			const payload = path === 'ios' ? compileLayers(plan, position, backwards, path) : compileNativeTracks(plan, position, backwards, path)
 			if (typeof payload === 'string') return payload
 			const { elements, ...frames } = payload
 			const data = JSON.stringify({ ...frames, preferHighFrameRate: plan.preferHighFrameRate })
@@ -191,7 +201,7 @@ export function createBridge(plugin: Bridge): Backend {
 				ended = true
 				end(error || undefined)
 			}))
-			if (!id) return 'iOS 无法取得全部宿主视图或启动动画'
+			if (!id) return platform + ' 无法取得全部宿主视图或启动动画'
 			return () => { if (!ended) stop(id) }
 		},
 		bind(area, plan, input) {
@@ -211,8 +221,9 @@ export function createBridge(plugin: Bridge): Backend {
 				listeners.set(key, input)
 				return plugin.bindMotionDrag(key, area, data)
 			})
-			if (!id) return 'iOS 手势区域或联动视图不可用'
+			if (!id) return platform + ' 手势区域或联动视图不可用'
 			return {
+				path,
 				set: value => plugin.setMotionDrag(id, value),
 				dispose: () => stop(id)
 			}

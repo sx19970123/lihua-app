@@ -1,3 +1,4 @@
+import { isNativePath } from './types'
 import type { Clock } from './clock'
 import { frameRateHint } from './frame-rate'
 import { gradientBinding } from './gradient'
@@ -287,7 +288,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			// 已注册文字层按宿主合并，避免与同节点的位移、透明度重复注册视图。
 			let compatible = !layout
 			for (const layer of paints.values()) {
-				if (backend?.path !== 'ios' || !layer.morph) {
+				if (!isNativePath(backend?.path) || !layer.morph) {
 					compatible = false
 					break
 				}
@@ -380,7 +381,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 				}
 				// 挂载恰好发生在最后两次脚本帧之间时，已到站的轨道不会再有平台回调。
 				native.settle(stamp)
-			} else if (driver?.path !== 'ios') {
+			} else if (!isNativePath(driver?.path)) {
 				render(stamp, true)
 				if (reason) fallback(reason)
 			}

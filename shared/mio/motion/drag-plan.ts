@@ -1,5 +1,5 @@
 import { clamp, currentValues, write, type Property, type Values } from './properties'
-import type { DragOptions } from './types'
+import type { DragOptions, ExecutionPath } from './types'
 import { frameRateHint } from './frame-rate'
 
 interface Mapping {
@@ -24,7 +24,7 @@ export interface DragPlan {
 export type Phase = 'start' | 'change' | 'release' | 'complete' | 'cancel'
 export type Input = (phase: Phase, value: number, velocity: number) => void
 export interface Gesture {
-	readonly path?: 'web' | 'weixin' | 'script'
+	readonly path?: ExecutionPath
 	readonly reason?: string | null
 	set(value: number): void
 	/** 原生跟手时回传当前连续位置，让下一段运动从可见位置接管。 */

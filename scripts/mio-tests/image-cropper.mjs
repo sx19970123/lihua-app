@@ -13,6 +13,37 @@ const { createCropMotion, BACKDROP_FADE_MS } = await import(mioSource('component
 const { 'slide-bottom': slide, fade } = transitionDurations
 const square = { id: 'square', aspect: 1 }
 
+for (const platform of ['APP-HARMONY', 'APP-ANDROID']) {
+    test(platform + ' 裁剪旋转后水平翻转，导出矩阵保留偏移且不回写像素', async t => {
+        const { exportImage } = await import(mioSource('components/mio-image-cropper/core/export-image.ts', new Set(['APP', platform])))
+        const original = globalThis.uni
+        t.after(() => { globalThis.uni = original })
+        const transforms = []
+        const drawing = {
+            canvas: { width: 400, height: 300 },
+            setTransform(...matrix) { transforms.push(matrix.map(n => n === 0 ? 0 : n)) },
+            fillRect() {},
+            drawImage(image, ...bounds) { assert.deepEqual(bounds, [-72, -72, 144, 144]) }
+        }
+        const context = {
+            getContext: () => drawing,
+            createImage: () => ({ set src(value) { this.onload() } }),
+            toDataURL: () => 'data:image/jpeg;base64,AA=='
+        }
+        globalThis.uni = {
+            env: { CACHE_PATH: '/cache' },
+            createCanvasContextAsync: options => options.success(context),
+            getFileSystemManager: () => ({ readFile: options => options.fail(), writeFile: options => options.success() })
+        }
+        const result = await exportImage({}, '/static/logo.png', { width: 72, height: 72 }, {
+            frame: { x: 10, y: 20, width: 100, height: 75 },
+            center: { x: 60, y: 55 }, turns: 1, flipped: true, scale: 2
+        }, 400, .9)
+        assert.deepEqual(transforms, [[1, 0, 0, 1, 0, 0], [0, 4, 4, 0, 200, 140]])
+        assert.deepEqual([result.width, result.height], [400, 300])
+    })
+}
+
 function editor(t) {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const { clock, frames, advance } = frameClock()

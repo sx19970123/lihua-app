@@ -32,7 +32,7 @@ export interface SliderProps {
 	disabled?: boolean
 	/** 禁用交互，保留正常外观。 */
 	readonly?: boolean
-	/** Motion 默认自动选路。script 固定使用通用手势，跳过 iOS 手势、Web 指针和微信 WXS。 */
+	/** Motion 默认自动选路。script 固定使用通用手势，跳过 iOS、Android 和鸿蒙手势、Web 指针和微信 WXS。 */
 	motionDriver?: 'auto' | 'script'
 	/** 自绘时按住显示轨内数值，默认开启。 */
 	showValue?: boolean

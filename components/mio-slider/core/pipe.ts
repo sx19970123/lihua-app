@@ -54,7 +54,7 @@ export function linkSliderPipe(fx: Motion, nodes: PipeNodes, options: SliderPipe
 			s.on(point.lt(reach), 'enter', () => { if (!end && lane.target != null) lane.set(0) })
 			s.on(point.gt(length - reach), 'enter', () => { if (end && lane.target != null) lane.set(1) })
 		}, { onError: fail })
-		if (driver.id && scene.path !== 'ios') {
+		if (driver.id && scene.path !== driver.path) {
 			scene.dispose()
 			throw new Error(scene.reason ?? '跟手联动不可用')
 		}

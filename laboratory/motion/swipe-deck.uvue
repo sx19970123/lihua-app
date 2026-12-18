@@ -41,7 +41,7 @@
 	let group: MotionScene | null = null
 	function report() {
 		if (!alive || !group?.active) return
-		const path = group.path === 'ios' ? 'iOS 手势' : group.path === 'web' ? 'Web 指针' :
+		const path = group.path === 'harmony' ? '鸿蒙手势' : group.path === 'android' ? 'Android 手势' : group.path === 'ios' ? 'iOS 手势' : group.path === 'web' ? 'Web 指针' :
 			group.path === 'weixin' ? '微信 WXS' : '通用手势'
 		emit('status', run, { path, reason: group.reason })
 	}

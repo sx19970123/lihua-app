@@ -237,14 +237,14 @@ export async function exportImage(
 			: imageSize
 
 		try {
-			// #ifdef APP-ANDROID
+			// #ifdef APP-ANDROID || APP-HARMONY
 			drawing.setTransform(1, 0, 0, 1, 0, 0)
 			// #endif
 			// JPEG 使用白底填充原图透明区域。
 			drawing.fillStyle = '#ffffff'
 			drawing.fillRect(0, 0, drawW, drawH)
-			// #ifdef APP-ANDROID
-			// 与预览相同：原图先旋转，再沿屏幕横轴镜像，最后移到裁剪框内的位置。
+			// #ifdef APP-ANDROID || APP-HARMONY
+			// 鸿蒙真机旋转后再回写镜像像素会丢失部分画面。把旋转和水平镜像一起交给绘制矩阵。
 			const sx = drawW / frame.width
 			const sy = drawH / frame.height
 			const signedX = totalFlipped ? -sx : sx
@@ -253,7 +253,7 @@ export async function exportImage(
 			drawing.setTransform(signedX * cos, sy * sin, -signedX * sin, sy * cos,
 				(edit.center.x - frame.x) * sx, (edit.center.y - frame.y) * sy)
 			// #endif
-			// #ifndef APP-ANDROID
+			// #ifndef APP-ANDROID || APP-HARMONY
 			drawing.scale(drawW / frame.width, drawH / frame.height)
 			// #ifdef APP
 			const tx = totalFlipped ? frame.width - (edit.center.x - frame.x) : edit.center.x - frame.x
@@ -270,7 +270,7 @@ export async function exportImage(
 			const drawHeight = rawSize.height * edit.scale
 			drawing.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight)
 			// #ifdef APP
-			// #ifndef APP-ANDROID
+			// #ifndef APP-ANDROID || APP-HARMONY
 			if (totalFlipped) flipCanvasHorizontally(drawing, drawW, drawH)
 			// #endif
 			// #endif

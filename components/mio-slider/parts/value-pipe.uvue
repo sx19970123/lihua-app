@@ -74,7 +74,7 @@
 	}
 	onMounted(async () => {
 		await (host?.$nextTick?.() ?? nextTick())
-		if (!alive) return
+		if (!alive || !props.pipe) return
 		if (cells.value.length !== capacity.value * 4) return fail()
 		try {
 			link = linkSliderPipe(fx, { ports: ports.value, cells: cells.value }, props.pipe, fail)
@@ -82,7 +82,10 @@
 			emit('linked')
 		} catch { fail() }
 	})
-	watch(() => props.pipe.label.cells.length, count => link?.resize(count), { flush: 'post' })
+	// Vapor 在移除条件插槽前可能先清空绑定，旧联动不再接收字位变化。
+	watch(() => props.pipe?.label.cells.length, count => {
+		if (alive && count != null) link?.resize(count)
+	}, { flush: 'post' })
 	onBeforeUnmount(() => {
 		alive = false
 		link?.dispose()

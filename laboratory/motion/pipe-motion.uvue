@@ -76,7 +76,7 @@
 
 	function report(state: string) {
 		if (!scene || !alive) return
-		const path = scene.path === 'ios' ? 'iOS 图层' : scene.path === 'web' ? 'Web 动画' : '通用时钟'
+		const path = scene.path === 'harmony' ? '鸿蒙图层' : scene.path === 'android' ? 'Android 图层' : scene.path === 'ios' ? 'iOS 图层' : scene.path === 'web' ? 'Web 动画' : '通用时钟'
 		emit('status', props.run, { path: 'Motion · ' + path, reason: scene.reason, state })
 	}
 	function fail(reason: string) {

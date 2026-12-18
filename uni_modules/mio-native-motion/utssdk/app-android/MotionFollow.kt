@@ -1,0 +1,184 @@
+package uts.sdk.modules.mioNativeMotion
+
+import android.view.View
+import org.json.JSONObject
+import kotlin.math.*
+
+internal class FollowPlan(data: JSONObject) {
+    val revision = data.getLong("revision")
+    val axis = data.getString("axis")
+    val length = data.number("length")
+    val position = data.number("position")
+    val step = data.number("step")
+    val slop = data.number("slop")
+    val inset = data.number("inset")
+    val stretch = data.optional("stretch") ?: 0.0
+    val travel = data.optional("travel") ?: length
+    val flipped = data.optBoolean("flipped")
+    init {
+        require(axis == "x" || axis == "y" || axis == "x-opacity")
+        require(length > 0 && step > 0 && inset > 0 && slop >= 0 && (length / step).isFinite())
+    }
+}
+
+// 把手、填充和读数在一次触摸中提交。只有跨档、越界、让位和交接需要通知组件。
+internal class MotionFollow(id: String, area: View, views: List<View>, private var plan: FollowPlan) :
+    MotionContact(id, area, views, null, plan.axis != "x-opacity") {
+    val fade = plan.axis == "x-opacity"
+    private val horizontal = plan.axis != "y"
+    private val thumb = views[0]
+    private val fill = views[1]
+    private var size = plan.length
+    private var held = false
+    private var tracking = false
+    private var dragging = false
+    private var start = 0.0
+    private var side = 0.0
+    private var base = 0.0
+    private var layoutShift = 0.0
+    private var raw = 0.0
+    private var tick = 0.0
+    private var stamp = 0.0
+    private var speed = 0.0
+    private var previous = 0.0
+    var position = 0.0
+        private set
+    var output: MotionScene? = null
+
+    init { require(views.size == 2 && thumb !== fill && area !in views) }
+
+    override fun start() {
+        paint(plan.position)
+        listen()
+    }
+
+    fun sync(next: FollowPlan): Boolean {
+        if (next.axis != plan.axis) return false
+        if (next.revision < plan.revision) return true
+        if (tracking && next.revision == plan.revision) {
+            if (abs(next.length - size) > .5) {
+                plan = next
+                size = next.length
+                layoutShift = shift(horizontal)
+                paint(next.position)
+            } else if (fade) {
+                // 按下拉长开关滑钮后，可见位移变短，量程不变。
+                plan = next
+                if (!dragging) {
+                    base = next.position
+                    raw = base
+                }
+                paint(if (dragging) position else next.position)
+            }
+            return true
+        }
+        if (tracking) reset()
+        tracking = false
+        plan = next
+        size = next.length
+        paint(next.position)
+        return true
+    }
+
+    private fun paint(px: Double) {
+        position = px.coerceIn(0.0, size)
+        val ratio = position / size
+        val steps = plan.length / plan.step
+        val value = (if (plan.flipped) 1 - ratio else ratio) * steps
+        tick = floor(value + min(1e-9, 2 * Math.ulp(1.0) * steps) + .5)
+        val offset = ((if (plan.flipped) position else position - size) * density).toFloat()
+        val travel = (ratio * (size + plan.travel - plan.length) * density).toFloat()
+        if (horizontal) {
+            thumb.translationX = travel
+            if (fade) fill.alpha = ratio.toFloat() else fill.translationX = offset
+        } else {
+            thumb.translationY = travel
+            fill.translationY = offset
+        }
+        output?.move(position)
+    }
+
+    private fun send(phase: String, time: Double) {
+        val frame = JSONObject().put("revision", plan.revision).put("phase", phase)
+            .put("position", position).put("raw", raw).put("length", size)
+            .put("speed", speed).put("age", max(0.0, time - stamp))
+        if (phase == "release" && dragging) frame.put("cadence", cadence())
+        AndroidMotion.emit?.invoke(id, frame.toString())
+    }
+
+    override fun down(x: Double, y: Double, time: Double): Claim {
+        val length = (if (horizontal) area.width else area.height) / density - plan.inset
+        if (length <= 0) {
+            send("unavailable", time)
+            return Claim.Yield
+        }
+        if (abs(length - size) > .5) {
+            val ratio = position / size
+            size = length
+            paint(size * ratio)
+        }
+        start = if (horizontal) x else y
+        side = if (horizontal) y else x
+        val distance = start - plan.inset / 2
+        val cross = side - (if (horizontal) area.height else area.width) / density / 2
+        speed = 0.0
+        previous = 0.0
+        stamp = time
+        layoutShift = 0.0
+        base = position + plan.stretch
+        held = fade || abs(distance - base) <= plan.inset / 2 && abs(cross) <= plan.inset / 2
+        raw = if (held) base else distance
+        dragging = false
+        tracking = true
+        if (held) send("hold", time)
+        return Claim.Pending
+    }
+
+    override fun move(x: Double, y: Double, time: Double): Claim {
+        if (!tracking) return Claim.Yield
+        val main = (if (horizontal) x else y) - start
+        val cross = (if (horizontal) y else x) - side
+        val dt = time - stamp
+        val delta = main - previous
+        if (abs(delta) >= 1 && dt >= 5) {
+            val velocity = delta / dt
+            val keep = if (dt > 90 || speed * velocity <= 0) 0.0 else .7.pow(dt / 16)
+            speed = speed * keep + velocity * (1 - keep)
+            previous = main
+            stamp = time
+        } else if (abs(delta) >= 1 && delta * speed < 0) speed = 0.0
+        val first = !dragging
+        if (first) {
+            if (max(abs(main), abs(cross)) <= plan.slop) return Claim.Pending
+            if (!held || abs(cross) >= abs(main)) {
+                tracking = false
+                if (held) send("yield", time)
+                return Claim.Yield
+            }
+            dragging = true
+        }
+        val old = tick
+        val outside = raw != position
+        val edge = position == 0.0 || position == size
+        raw = base + main - layoutShift
+        paint(raw)
+        if (first || old != tick || outside || raw != position || edge != (position == 0.0 || position == size))
+            send("move", time)
+        return Claim.Accept
+    }
+
+    override fun tap() {}
+
+    override fun end(time: Double, cancelled: Boolean) {
+        if (!tracking) return
+        tracking = false
+        if (held) send(if (cancelled) "cancel" else "release", time)
+        else if (!cancelled) send("tap", time)
+    }
+
+    override fun dispose() {
+        tracking = false
+        super.dispose()
+        output?.let { AndroidMotion.stop(it.id) }
+    }
+}

@@ -1,3 +1,4 @@
+import { isNativePath } from './types'
 import type { Clock } from './clock'
 import { attachTouches } from './touch'
 import { claim, release, type Claim } from './ownership'
@@ -23,7 +24,7 @@ export function bindDrag(area: UniElement, options: DragOptions, active: Set<Dra
 		if (!active.has(handle)) return
 		current = value
 		// 原生只回传必要的档位和生命周期。终态同步缓存，避免用 JS 重写每个触摸位置。
-		if (path === 'ios' && phase !== 'change') drawDrag(plan, current, true)
+		if (isNativePath(driver?.path) && phase !== 'change') drawDrag(plan, current, true)
 		if (phase === 'start') options.onStart?.(current)
 		if (phase === 'change') options.onChange?.(current)
 		if (phase === 'release') options.onRelease?.(current, velocity)
@@ -43,7 +44,7 @@ export function bindDrag(area: UniElement, options: DragOptions, active: Set<Dra
 			if (current === next) return
 			current = next
 			driver?.set(current)
-			if (path === 'ios') drawDrag(plan, current, true)
+			if (isNativePath(driver?.path)) drawDrag(plan, current, true)
 		},
 		dispose() {
 			if (!active.delete(handle)) return
@@ -71,7 +72,7 @@ export function bindDrag(area: UniElement, options: DragOptions, active: Set<Dra
 				const result = bind(area, plan, input)
 				if (typeof result === 'string') reason = result
 				else {
-					path = 'ios'
+					path = result.path ?? 'script'
 					driver = result
 				}
 			} catch (error) {

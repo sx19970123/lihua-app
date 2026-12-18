@@ -1,0 +1,87 @@
+import { AndroidMotion } from 'uts.sdk.modules.mioNativeMotion'
+
+export function setMotionHighFrameRate(enabled: boolean): void {
+	AndroidMotion.highRate(enabled)
+}
+
+export function prepareMotionNode(id: string, element: UniElement): boolean {
+	return AndroidMotion.prepare(id, element.getAndroidView())
+}
+
+export function playMotion(id: string, data: string, done: (error: string) => void): boolean {
+	return AndroidMotion.play(id, data, done)
+}
+
+export function stopMotion(id: string): number | null {
+	return AndroidMotion.stop(id)
+}
+
+@UTSJS.keepAlive
+export function listenMotionDrags(input: (id: string, phase: string, value: number, speed: number) => void): void {
+	AndroidMotion.listenDrags(input)
+}
+
+export function bindMotionDrag(id: string, area: UniElement, data: string): boolean {
+	return AndroidMotion.drag(id, area.getAndroidView(), data)
+}
+
+export function setMotionDrag(id: string, value: number): void {
+	AndroidMotion.setDrag(id, value)
+}
+
+@UTSJS.keepAlive
+export function listenMotionScenes(input: (id: string, data: string) => void): void {
+	AndroidMotion.listenScenes(input)
+}
+
+export function attachMotionScene(id: string, data: string): boolean {
+	return AndroidMotion.scene(id, data)
+}
+
+export function updateMotionScene(id: string, data: string): boolean {
+	return AndroidMotion.update(id, data)
+}
+
+export function readMotionScene(id: string, presentation: boolean): string {
+	return AndroidMotion.read(id, presentation)
+}
+
+export function attachMotionPan(id: string, area: UniElement, data: string): boolean {
+	return AndroidMotion.pan(id, area.getAndroidView(), data)
+}
+
+export function attachMotionFollow(id: string, area: UniElement, data: string): boolean {
+	return AndroidMotion.follow(id, area.getAndroidView(), data)
+}
+
+export function syncMotionFollow(id: string, data: string): boolean {
+	return AndroidMotion.sync(id, data)
+}
+
+export function attachMotionGradient(id: string, target: UniElement, data: string): boolean {
+	return AndroidMotion.gradient(id, target.getAndroidView(), data)
+}
+
+export function setMotionGradient(id: string, progress: number): boolean {
+	return AndroidMotion.setGradient(id, progress)
+}
+
+export function detachMotionGradient(id: string): void {
+	AndroidMotion.stop(id)
+}
+
+export function attachMotionMorph(id: string, target: UniElement, data: string): boolean {
+	return AndroidMotion.morph(id, target.getAndroidView(), data)
+}
+
+export function setMotionMorph(id: string, value: number, blur: number): boolean {
+	return AndroidMotion.setMorph(id, value, blur)
+}
+
+export function retargetMotionMorph(id: string, text: string): boolean {
+	return AndroidMotion.retarget(id, text)
+}
+
+export function detachMotionMorph(id: string): void {
+	AndroidMotion.stop(id)
+}

@@ -48,7 +48,7 @@
 					<view v-if="sample.id !== 'drag' || sample.experiment === 'G'" :class="sample.id === 'drag' ? 'motion-slow' : ''">
 						<mio-checkbox :label="scene.option" :checked="option" @update:checked="setOption" />
 					</view>
-					<view v-if="sample.id === 'pipe' && pipeInput === 'motion' && stagePath === 'Motion · iOS 图层'" class="motion-slow">
+					<view v-if="sample.id === 'pipe' && pipeInput === 'motion' && (stagePath === 'Motion · iOS 图层' || stagePath === 'Motion · Android 图层' || stagePath === 'Motion · 鸿蒙图层')" class="motion-slow">
 						<mio-checkbox label="优先高刷" :checked="pipeHighRate" @update:checked="setPipeHighRate" />
 					</view>
 					<view v-if="!original && action && sample.id !== 'pipe'" class="motion-slow">
@@ -161,6 +161,8 @@
 	const stagePath = computed(() => {
 		if (sample.value.id === 'pipe' && pipeInput.value !== 'motion') return 'Vue · 固定轨迹'
 		if (sample.value.id === 'drag' && sample.value.experiment === 'G') {
+			// 强制兼容时正式 Slider 直接用模板手势，不依赖 Vapor 重新挂载后的组件引用。
+			if (route.value === 'script') return controlPath('script', '系统滑块')
 			return controlPath(formal.value?.motionPath, '系统滑块', formal.value?.motionPipe)
 		}
 		return original.value ? scene.value.source : path.value

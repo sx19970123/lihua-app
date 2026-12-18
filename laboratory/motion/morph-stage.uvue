@@ -6,11 +6,16 @@
 	<!-- #ifndef MP-WEIXIN -->
 	<view ref="area" class="morph-area" :class="mode === 'pan' ? 'morph-pan' : ''" :flatten="false">
 	<!-- #endif -->
+		<!-- #ifdef APP-HARMONY -->
+		<native-view ref="host" class="morph-host" :style="size" />
+		<!-- #endif -->
+		<!-- #ifndef APP-HARMONY -->
 		<view ref="host" class="morph-host" :style="size" :flatten="false">
 			<!-- #ifdef WEB || MP-WEIXIN -->
 			<canvas :id="canvasId" type="2d" :style="size" />
 			<!-- #endif -->
 		</view>
+		<!-- #endif -->
 		<text class="morph-number mio-w-bold" :class="ready ? 'morph-drawn' : ''" :style="numberStyle">{{ text }}</text>
 	</view>
 </template>
@@ -89,9 +94,11 @@
 		if (!alive || !paint?.active) return
 		tracking.value = job?.state === 'running' || job?.state === 'paused'
 		if (!tracking.value) offscreen = null
-		const native = paint.path === 'ios'
+		const native = paint.path === 'ios' || paint.path === 'android' || paint.path === 'harmony'
 		const script = job?.path === 'script' || props.driver === 'script'
-		const path = native ? (script ? '通用时钟 · Metal' : 'iOS · Metal') :
+		const path = paint.path === 'harmony' ? (script ? '通用时钟 · 鸿蒙 Canvas' : '鸿蒙 · Canvas') :
+			paint.path === 'android' ? (script ? '通用时钟 · Android Canvas' : 'Android · Canvas') :
+			native ? (script ? '通用时钟 · Metal' : 'iOS · Metal') :
 			paint.path === 'web' ? 'Web · Canvas' : '微信 · Canvas'
 		const reason = native && script ? job?.reason ?? '已指定兼容时钟' : null
 		emit('status', run, { path, reason, state: job?.state, rewound: mode.value !== 'interrupt' && backward && job?.state === 'finished' })

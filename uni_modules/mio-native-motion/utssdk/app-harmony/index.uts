@@ -1,0 +1,30 @@
+import { SetMotionHighFrameRate, PrepareMotionNode, PlayMotion, StopMotion,
+  ListenMotionDrags, BindMotionDrag, SetMotionDrag, ListenMotionScenes, AttachMotionScene,
+  UpdateMotionScene, ReadMotionScene, AttachMotionPan, AttachMotionFollow, SyncMotionFollow,
+  AttachMotionGradient, SetMotionGradient, DetachMotionGradient,
+  AttachMotionMorph, SetMotionMorph, RetargetMotionMorph, DetachMotionMorph } from '../interface.uts'
+import { setHigh } from './MotionClock.ets'
+import { listenScenes, listenDrags, prepare, stop } from './MotionSession.ets'
+import { play, drag, setDrag, scene, update, read, pan, follow, sync, gradient, setGradient, morph, setMorph, retarget } from './HarmonyMotion.ets'
+
+export const setMotionHighFrameRate: SetMotionHighFrameRate = setHigh
+export const prepareMotionNode: PrepareMotionNode = prepare
+export const playMotion: PlayMotion = play
+export const stopMotion: StopMotion = stop
+export const listenMotionDrags: ListenMotionDrags = listenDrags
+export const bindMotionDrag: BindMotionDrag = drag
+export const setMotionDrag: SetMotionDrag = setDrag
+export const listenMotionScenes: ListenMotionScenes = listenScenes
+export const attachMotionScene: AttachMotionScene = scene
+export const updateMotionScene: UpdateMotionScene = update
+export const readMotionScene: ReadMotionScene = read
+export const attachMotionPan: AttachMotionPan = pan
+export const attachMotionFollow: AttachMotionFollow = follow
+export const syncMotionFollow: SyncMotionFollow = sync
+export const attachMotionGradient: AttachMotionGradient = gradient
+export const setMotionGradient: SetMotionGradient = setGradient
+export const detachMotionGradient: DetachMotionGradient = (id: string): void => { stop(id) }
+export const attachMotionMorph: AttachMotionMorph = morph
+export const setMotionMorph: SetMotionMorph = setMorph
+export const retargetMotionMorph: RetargetMotionMorph = retarget
+export const detachMotionMorph: DetachMotionMorph = (id: string): void => { stop(id) }

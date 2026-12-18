@@ -4,13 +4,13 @@
 
 **组件声明哪些输入驱动哪些属性，执行端在同一时刻算出整组结果。** 例如一个进度同时驱动面板位移、缩放和遮罩透明度。组件只在需要时读取状态或接收越过阈值的通知。
 
-本仓库的 [Motion 共享层](../shared/mio/motion/)提供 [`MotionValue`](../shared/mio/motion/value.ts)、[派生计算](../shared/mio/motion/expression.ts)、[多节点场景](../shared/mio/motion/scene.ts)及[二维手势](../shared/mio/motion/pan.ts)。标准版 iOS 可交给 Swift，Web 两版用浏览器动画和主指针，微信两版用 WXS 跑手势联动。其余情况见[五端执行与回退](#五端执行与回退)。
+本仓库的 [Motion 共享层](../shared/mio/motion/)提供 [`MotionValue`](../shared/mio/motion/value.ts)、[派生计算](../shared/mio/motion/expression.ts)、[多节点场景](../shared/mio/motion/scene.ts)及[二维手势](../shared/mio/motion/pan.ts)。标准版 Android 可交给 Kotlin，鸿蒙可交给 ArkTS，iOS 可交给 Swift，Web 两版用浏览器动画和主指针，微信两版用 WXS 跑手势联动。其余情况见[五端执行与回退](#五端执行与回退)。
 
 ## 现有接口能读到什么
 
 | 入口 | 可以依赖的结果 | 使用边界 |
 | --- | --- | --- |
-| [`MotionValue`](../shared/mio/motion/value.ts) | 同一时刻的值、速度、目标、阶段与剩余时间 | 用 `source` 区分脚本轨迹、浏览器时间与 iOS 最近提交帧。实际可见图层另查 `presentation()` |
+| [`MotionValue`](../shared/mio/motion/value.ts) | 同一时刻的值、速度、目标、阶段与剩余时间 | 用 `source` 区分脚本轨迹、浏览器时间与原生最近提交帧。实际可见图层另查 `presentation()` |
 | [`Playback`](../shared/mio/motion/playback.ts) | 状态、时长、当前轮时间、路径和原因 | 时间包含等待，进度比例不一定等于位移比例。要读位置与速度时保留输入的运动值 |
 | [`bindDrag`](../shared/mio/motion/drag.ts) | 一根轴上的连续位置映射到多个属性，`drag.value` 是最近通知或设置的值 | 同一触摸区后绑定的任务会取消前一个。需要双轴、条件或非线性映射时改用 `s.pan` |
 | [`s.pan`](../shared/mio/motion/pan.ts) | 两轴位移、速度、距离与拖动条件可直接参与绑定。松手、落位事件携带当前采样 | 输入只在本组可用，由手势或收尾轨迹持有。不会逐帧写回页面 |
@@ -84,30 +84,30 @@ const horizontal = inputs.get(x)
 | `fx.value(initial)` | 输入为有限数。只读的 `value`、`velocity`、`target` 各自按读取时刻求值。共用输入须由同一实例创建，可被多个场景引用。句柄放进 Vue 响应式容器后，内部帧状态仍由引擎维护 |
 | `set(n)`、`stop()` | 前者中断当前任务并立即赋值，后者停在调用时刻。两者都保留绑定，取消不会补发完成 |
 | `to(n, options?)`、`spring(n, options)` | 返回本轮 [`Playback`](./mio-motion-api.md#播放控制和诊断)。支持延时、时长、暂停、跳转、反播、取消、立即结束及播放回调。单次补间接受 `ease`，弹簧直接传 `stiffness`、`damping` 和可选 `velocity`。重复、往返编排仍用原时间线 |
-| `await value.snapshot()` | 返回 `value`、`velocity`、`target`、`phase`、`remaining`、`timestamp`、`source`。阶段为 `idle`、`delayed`、`running` 或 `paused`，空闲目标为 `null`。剩余时间含等待，单位 ms。时间戳为本次读取的脚本时钟。来源 `trajectory` 表示轨迹估算，`native-frame` 表示按 iOS 最近提交的轨道时间计算，`web-animation` 表示按浏览器动画时间计算 |
+| `await value.snapshot()` | 返回 `value`、`velocity`、`target`、`phase`、`remaining`、`timestamp`、`source`。阶段为 `idle`、`delayed`、`running` 或 `paused`，空闲目标为 `null`。剩余时间含等待，单位 ms。时间戳为本次读取的脚本时钟。来源 `trajectory` 表示轨迹估算，`native-frame` 表示按 Android、鸿蒙或 iOS 最近提交的轨道时间计算，`web-animation` 表示按浏览器动画时间计算 |
 | `await scene.snapshot()` | 以运动值句柄为键，返回本场景引用的 `fx.value` 输入在同一时间戳的快照。`s.pan` 的只读输入不在其中。两种快照都不触发写入或事件 |
-| `await scene.presentation()` | 以目标节点为键，读取 iOS 呈现层的仿射矩阵 `transform: [a, b, c, d, tx, ty]` 和 `opacity`。只返回读到的节点，其他平台和已销毁的场景返回空 Map |
+| `await scene.presentation()` | 以目标节点为键，读取 Android View 当前属性、鸿蒙最近提交的元素样式或 iOS 呈现层的仿射矩阵 `transform: [a, b, c, d, tx, ty]` 和 `opacity`。只返回读到的节点，其他平台和已销毁的场景返回空 Map |
 | `add`、`sub`、`mul`、`div`、`hypot`、`abs`、`clamp`、`map` | 返回只读表达式。二元运算支持常量或数值表达式。`clamp(min, max)` 使用有限常量。`map` 至少两点，两侧等长且输入严格递增。区间内线性插值，越界取端点，输出可反向 |
 | `lt`、`lte`、`gt`、`gte`、`eq`、`and`、`or` | 生成条件。`s.when(condition, yes, no)` 只求值选中的一侧，可用来避开除零。`s.on(condition, event, callback)` 首次只记录基线。条件变为真时触发 `enter`，变为假时触发 `leave`，均在整组写入后通知 |
 | `s.onStep(expression, callback)` | 运动值或手势表达式都可按整数变化通知。首次挂载不触发，跨多档只回调一次。与条件共用一次消息，事件中保留整数或布尔类型 |
 | `s.bind(node, props)` | 支持 `x`、`y`、`rotate`、`scale`、`scaleX`、`scaleY`、`opacity`、`width`、`height` 和 `borderRadius`。同节点可分次声明，禁止重复写同一属性。`scale` 同时占用两轴。跨任务争用任一变换会撤销旧组，单独的透明度可共存 |
 | `s.bind(paint, { value })` | 用共享运动值或派生结果控制[渐变与遮罩](./mio-motion-api.md#渐变与遮罩)。整组使用通用时钟，图层释放时解除该组绑定 |
-| `s.bind(digits, { value, blur })` | 控制[数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化)。可只绑定其中一个属性。iOS 标准版可与同宿主的变换、透明度合并到一份原生计划，Web 和微信用通用时钟绘制 |
+| `s.bind(digits, { value, blur })` | 控制[数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化)。可只绑定其中一个属性。Android、鸿蒙、iOS 标准版可与同宿主的变换、透明度合并到一份原生计划，Web 和微信用通用时钟绘制 |
 | `scene.dispose()`、`fx.dispose()` | 场景只解除自己的绑定和监听，独立启动的运动值可继续供其他场景使用。实例销毁会同时取消所有在途任务，之后可复用 |
 
 **交接速度。** `to` 从调用时刻的值开始，新速度由新曲线和时长决定。快照用运动值单位/秒，线性段和弹簧初速直接计算，其他曲线在采样点附近估算。弹簧参数沿用[归一化初速](./mio-motion-api.md#时间与曲线)。要显式接续时，目标与起点不同才可传入 `velocity: 当前速度 / (目标 - 当前值)`。已验证同向及反向弹簧都能从 +2.5 单位/秒起步。[裁剪器接管](./mio-motion.md#连续动画接管)已在内部连续轨道验证自动续速、制动和限速。它与运动值共用轨迹采样，按最近显示帧交接，普通 `to` 仍沿用指定曲线。
 
-## iOS 联动如何执行
+## 原生联动如何执行
 
-标准版 iOS 使用含新插件的基座，目标节点挂载后再声明，建议显式设置 `:flatten="false"`。检查 `scene.path` 和 `job.path`，原生联动为 `ios`。自动选择脚本路径时查看 `reason`。指定 `driver: 'script'` 可在同一设备对照。
+Android、鸿蒙和 iOS 标准版使用含新插件的基座，目标节点挂载后再声明，建议显式设置 `:flatten="false"`。检查 `scene.path` 和 `job.path`，原生联动分别为 `android`、`harmony` 和 `ios`。自动选择脚本路径时查看 `reason`。指定 `driver: 'script'` 可在同一设备对照。
 
 1. [编译器](../shared/mio/motion/expression.ts)把输入、派生表达式、条件和绑定编成编号。[桥接层](../shared/mio/motion/bridge.ts)先取得全部宿主，声明只提交一次。修改目标、暂停、反向和跳转时只更新轨道，旧批次的迟到通知会被忽略。
-2. [Swift](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionScene.swift)在同一个显示时钟上采样全部输入，按需计算表达式，计算成功后在同一事务内更新变换和透明度。暂停或全部到站时关闭显示时钟。常规帧不回传，越界、跨档、到站和错误才通知脚本。回调中可以重新定向或销毁场景。
-3. 支持平移、旋转、两轴缩放和透明度，允许负缩放与镜像过零。遇到宽高、圆角、同一输入供多个场景共享、宿主不可用或插件拒绝时，受影响的整组使用通用时钟。纯二维手势另由 [Swift 手势层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionPan.swift)复用同一套表达式计算与图层写入。
+2. [Kotlin](../uni_modules/mio-native-motion/utssdk/app-android/MotionScene.kt)、[ArkTS](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionScene.ets) 和 [Swift](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionScene.swift) 分别在本端的显示时钟上采样全部输入，按需计算表达式，计算成功后在同一帧内更新变换和透明度。暂停或全部到站时关闭显示时钟。常规帧不回传，越界、跨档、到站和错误才通知脚本。回调中可以重新定向或销毁场景。
+3. 支持平移、旋转、两轴缩放和透明度，允许负缩放与镜像过零。遇到宽高、圆角、同一输入供多个场景共享、宿主不可用或插件拒绝时，受影响的整组使用通用时钟。纯二维手势另由 [Android 手势层](../uni_modules/mio-native-motion/utssdk/app-android/MotionPan.kt)、[鸿蒙手势层](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionPan.ets) 和 [Swift 手势层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionPan.swift)复用同一套表达式计算与图层写入。
 
-用[管道回放](./mio-motion.md#跟手与管道对照)对比整数通知和连续绑定。旧版插件遇到无法解码的 `step` 指令时会拒绝这组计划，保留脚本路径。iOS 默认跟随系统，可用[全局或单次配置](./mio-motion-api.md#刷新率策略)请求高刷。显示时钟统计按场景启用。
+用[管道回放](./mio-motion.md#跟手与管道对照)对比整数通知和连续绑定。旧版插件遇到无法解码的 `step` 指令时会拒绝这组计划，保留脚本路径。Android、鸿蒙和 iOS 默认跟随系统，可用[全局或单次配置](./mio-motion-api.md#刷新率策略)请求高刷。显示时钟统计按场景启用。
 
-**单轴跟手输入。** 普通场景沿用版本 1。正式 Slider 通过[内部绑定](../shared/mio/motion/scene-plan.ts)生成版本 2 的计划，`follow` 指向已挂载的手势和一个只读输入。挂载时核对当前触点，随后[跟手层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionFollow.swift)每次移动把手时直接更新场景。吸附只为其余输入启动显示时钟，轨道命令不能覆盖触点。跨越阈值和主动读取时才需要把对应坐标同步给脚本。卸载读数会解除绑定，原手势仍可继续。基座拒绝这份计划或运行时失去来源时，组件恢复原有的读数布局，调试页不再显示「+ 管道」。
+**单轴跟手输入。** 普通场景沿用版本 1。正式 Slider 通过[内部绑定](../shared/mio/motion/scene-plan.ts)生成版本 2 的计划，`follow` 指向已挂载的手势和一个只读输入。挂载时核对当前触点，随后 [Android](../uni_modules/mio-native-motion/utssdk/app-android/MotionFollow.kt)、[鸿蒙](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionFollow.ets) 与 [iOS](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionFollow.swift) 的跟手层每次移动把手时直接更新场景。吸附只为其余输入启动显示时钟，轨道命令不能覆盖触点。跨越阈值和主动读取时才需要把对应坐标同步给脚本。卸载读数会解除绑定，原手势仍可继续。基座拒绝这份计划或运行时失去来源时，组件恢复原有的读数布局，调试页不再显示「+ 管道」。
 
 **读取状态。** 同步属性 `value.value`、`velocity` 和 `target` 供脚本按轨迹查询。调用快照时若读不到原生进度，来源退回 `trajectory`。呈现层可能比最近一次提交晚一帧，也可能还不存在。仿射矩阵无法唯一反推多圈角度、镜像方向或单个输入的瞬时速度，因此 `presentation()` 只返回实际读到的层属性。连续操作用上一次提交的轨道时间接续。
 
@@ -192,11 +192,13 @@ const deck = fx.scene(s => {
 | iOS Lite | 通用时钟 | 通用触摸，直接写节点，松手按通用时钟推进 | 与标准版的同机对照 |
 | Web 两版 | [Web Animations](../shared/mio/motion/web-scene.ts) 预采样已知轨迹，所有节点共享起点 | 主指针捕获，事件中计算并写入，松手使用帧时钟 | 移动 Safari 与真实滚动竞争 |
 | 微信两版 | 显式 `fx.value` 轨迹使用通用时钟 | [WXS](../shared/mio/motion/motion-pan.wxs) 本地计算触摸、条件、松手分支与回位。触摸区和目标在同一组件作用域 | 真机后台恢复、滚动让位和低端设备 |
-| Android 两版 | 通用时钟 | 通用触摸 | 原生 View 的写入、取消和成本 |
-| 鸿蒙两版 | 通用时钟 | 通用触摸 | FrameNode 与手势交接 |
+| Android 标准版 | Kotlin 通过 Choreographer 采样，整组写入 View | MotionEvent 主触点、表达式和松手决策共用同一计划 | [60 Hz 真机已验证](./mio-motion.md#android-真机验证)，高刷和旧系统待测 |
+| Android Lite | 通用时钟 | 通用触摸 | 已验证独立工程与单把手 Slider |
+| 鸿蒙标准版 | ArkTS 在 DisplaySync 采样，向 UniElement 写入变换和透明度 | 首个触点、表达式、松手条件与收尾共用计划 | [真机验证](./mio-motion.md#鸿蒙真机验证)，样式读取不代表已经上屏 |
+| 鸿蒙 Lite | 通用时钟 | 通用触摸 | 独立工程无需原生插件 |
 
 - **整组退回。** 同一个输入跨场景共享、宽高或圆角、外部运动值和手势混合时，整组走通用路径。其他独立场景继续按自己的能力选路。微信强制兼容仍需模板转发触摸。Lite 的 App 三端无需自研原生插件。
-- **数字融合。** [手势融合示例](../laboratory/motion/morph.ts)把横向位移映射到 `value`，还可以把派生值绑定到 `blur`。iOS 标准版可在原生端同步驱动文字和宿主变换。Web、微信含数字绘制层的场景用通用时钟，微信的 WXS 转交触点，像素始终留在本地画布。绑定前检查 `digits.active`，未挂载时直接显示目标文字。
+- **数字融合。** [手势融合示例](../laboratory/motion/morph.ts)把横向位移映射到 `value`，还可以把派生值绑定到 `blur`。Android、鸿蒙、iOS 标准版可在原生端同步驱动文字和宿主变换。Web、微信含数字绘制层的场景用通用时钟，微信的 WXS 转交触点，像素始终留在本地画布。绑定前检查 `digits.active`，未挂载时直接显示目标文字。
 - **浏览器轨迹。** 仅提交同一文档内可动画的节点。静态时间段、拐点和端点共用一份时间表。按依赖顺序补齐分段映射、限幅和绝对值的拐点，非线性轨迹按误差细分。仅为样式计算关键帧，事件里的条件保持短路求值。超过 512 个关键点、时间过长或振荡过快、`when` 跳变、动态除数等情况转回通用时钟。需要阈值通知或分时到站时才订阅浏览器帧时钟检查时间，不逐帧重写样式。
 - **中断。** 只要目标可用，部分提交失败就撤销已启动的整组动画。浏览器中断后从剩余动画、文档时间线或最后有效读数接回。节点卸载或表达式错误会停组并报告。控制器只接收当前轮次的消息，销毁后不补报完成。
 - **手势。** 首次移动到 4px 后确认单指二维拖动。重抓保留抓取偏移。停留超过 80ms 再释放按零速度判断。未声明松手规则时，默认用 220ms 回原点。系统取消同样归零并抑制选择，收尾过程中可再次抓取。平台上只把条件翻转、松手决策、落位或错误送回脚本。真实执行路径及回退原因见 `scene.path`、`scene.reason`。

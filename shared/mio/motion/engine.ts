@@ -1,3 +1,4 @@
+import { isNativePath } from './types'
 import { clock, type Clock } from './clock'
 import { bindDrag } from './drag'
 import type { Bind } from './drag-plan'
@@ -30,7 +31,8 @@ export function createMotionEngine(options: MotionOptions = {}, backend?: Backen
 	const active = new Set<Playback>()
 	const paints = new Set<MotionGradient>()
 	const morphs = new Set<MotionMorph>()
-	const attach = forced && backend?.path === 'ios' ? undefined : backend?.attachGradient
+	const native = isNativePath(backend?.path)
+	const attach = forced && native ? undefined : backend?.attachGradient
 	const gestures = new Set<DragHandle>()
 	let disposing = false
 	let scenes: ReturnType<typeof sceneScope> | undefined
@@ -71,6 +73,6 @@ export function createMotionEngine(options: MotionOptions = {}, backend?: Backen
 			} finally { disposing = false }
 		}
 	}
-	if (!forced && backend?.path === 'ios' && backend.attachScene) trackScopes.set(fx, { attach: backend.attachScene, clock: time, stops: new Set() })
+	if (!forced && native && backend?.attachScene) trackScopes.set(fx, { attach: backend.attachScene, clock: time, stops: new Set() })
 	return fx
 }

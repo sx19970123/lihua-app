@@ -15,7 +15,7 @@ function node() {
 }
 
 // 替身只保存跨桥消息。真实的数值求解与 UIKit 写入由 motion:test:plan 和 motion:test:ios 验证。
-function rig(options) {
+function rig(options, path = 'ios') {
     const time = frameClock()
     const log = { staged: [], opened: [], commands: [], stopped: [], reads: 0, listened: 0 }
     let deliver
@@ -40,7 +40,7 @@ function rig(options) {
         stopMotion(id) { log.stopped.push(id) },
         playMotion() { return false }
     }
-    const fx = createMotionEngine(options, createBridge(plugin), time.clock)
+    const fx = createMotionEngine(options, createBridge(plugin, path), time.clock)
     return {
         ...time, fx, log, plugin,
         signal(update = {}, id = log.opened.at(-1).id) { deliver(id, JSON.stringify({ ...log.frame, ...update })) }
@@ -115,8 +115,8 @@ test('iOS 显示间隔随到站通知提供，重播清空旧批次，过期和�
     fx.dispose()
 })
 
-test('iOS 联动一次下发指令，普通显示帧不订阅脚本时钟，呈现层与轨迹分开读取', async () => {
-    const { fx, frames, advance, log, signal } = rig()
+for (const path of ['ios', 'android', 'harmony']) test(path + ' 联动一次下发指令，普通显示帧不订阅脚本时钟，呈现层与轨迹分开读取', async () => {
+    const { fx, frames, advance, log, signal } = rig({}, path)
     const a = node(), b = node(), p = fx.value(0), events = []
     const scene = fx.scene(s => {
         const k = p.map([0, 1], [.9, 1])
@@ -124,9 +124,9 @@ test('iOS 联动一次下发指令，普通显示帧不订阅脚本时钟，呈�
         s.bind(b, { opacity: p.mul(.5) })
         s.on(p.gte(.5), 'enter', () => events.push('enter'))
     })
-    assert.deepEqual([scene.path, scene.reason], ['ios', null])
+    assert.deepEqual([scene.path, scene.reason], [path, null])
     const job = p.to(1, { ...linear, onComplete: () => events.push('done'), onFallback: assert.fail })
-    assert.deepEqual([job.path, job.reason], ['ios', null])
+    assert.deepEqual([job.path, job.reason], [path, null])
     assert.deepEqual(log.staged, [a, b])
     const { plan } = log.opened[0]
     assert.deepEqual(plan.inputs, [0])

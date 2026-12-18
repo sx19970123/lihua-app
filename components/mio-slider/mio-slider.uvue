@@ -453,10 +453,14 @@
 		return valueSpace(bounds.value, length.value, shape.value, label.value.span, previous?.side)
 	})
 	const flipped = computed(() => scale.value.ratio(scale.value.min) === 1)
-	const pipe = computed<SliderPipe | null>(() => {
+	const pipe = computed<SliderPipe | null>(previous => {
 		const driver = followDriver.value
 		if (!driver || pipeFailed.value || !viewActive.value) return null
 		const current = label.value, space = placement.value
+		// #ifdef APP-HARMONY
+		// Vapor 移除读数插槽时可能停在当帧布局，先隐去读数，轨道收拢后再释放联动。
+		if (!space && previous?.driver === driver && props.showValue && press.value > 0 && active.value == null) return previous
+		// #endif
 		if (!current || !space || space.side === 'middle') return null
 		const expanded = sliderShape(metrics.value.thumb, props.thumbShape === 'circle', thickness.value, 1, 0, 0)
 		const inset = expanded.start - expanded.long / 2
@@ -470,7 +474,7 @@
 	})
 	const transfer = useValueTransfer(computed(() => pipe.value ? null : placement.value))
 	const { outgoing, opacity: valueOpacity } = useValueFade(() => placement.value?.side ?? null)
-	const readoutOpacity = computed(() => Math.min(valueRoom.value / 2, (press.value - 0.45) / 0.55) * valueOpacity.value)
+	const readoutOpacity = computed(() => Math.max(0, Math.min(valueRoom.value / 2, (press.value - 0.45) / 0.55)) * valueOpacity.value)
 	const readouts = computed(() => {
 		if (pipe.value) return []
 		const space = placement.value

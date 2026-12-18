@@ -64,7 +64,7 @@ const motionSources = [
     motionSource,
     ...motionPlugins.map(id => ['uni_modules/' + id, id]),
 ]
-const motionStandardOnly = new Set(['mio-motion/ios.ts', 'mio-motion/bridge.ts'])
+const motionStandardOnly = new Set(['mio-motion/native.ts', 'mio-motion/native-tracks.ts', 'mio-motion/bridge.ts'])
 // 微信 WXS 除了由 script src 引入，还会通过 require 引用其他 WXS。
 const moduleFile = /\.(?:uvue|ts|scss|wxs)$/
 const imports = /(?:<(?:style|script)\b[^>]*\bsrc\s*=\s*|\bfrom\s+|(?:^|\s)@?import\s*\(?\s*|\b(?:url|require)\(\s*)['"]([^'"\r\n]+)['"]/gm
@@ -146,7 +146,7 @@ function collect(lite, standalone) {
             const data = readFileSync(join(root, source))
             if (file.endsWith('.ttf')) files.set(file, data)
             else {
-                assert.match(file, /\.(?:uvue|ts|wxs|scss|json|uts|kt|swift|md)$/)
+                assert.match(file, /\.(?:uvue|ts|wxs|scss|json|uts|kt|ets|swift|md)$/)
                 const text = selectEdition(data.toString(), source, lite)
                 files.set(file, moduleFile.test(file) ? publishImports(text, source, file, mappings) : text)
             }
@@ -174,6 +174,17 @@ function verify(files, lite, standalone) {
     }
     assert(!files.has('mio-ui/shared/motion/index.ts'), 'UI 不应内嵌第二份 Motion')
     for (const file of motionStandardOnly) assert.equal(files.has(file), !lite, file + ' 分版错误')
+    for (const file of ['index.uts', 'AndroidMotion.kt', 'MotionContact.kt', 'MotionDisplay.kt', 'MotionDrag.kt',
+        'MotionFollow.kt', 'MotionGlyph.kt', 'MotionGradient.kt', 'MotionMorph.kt', 'MotionPan.kt', 'MotionPlan.kt',
+        'MotionPlayback.kt', 'MotionScene.kt', 'MotionTrack.kt']) {
+        assert.equal(files.has('mio-native-motion/utssdk/app-android/' + file), !lite, file + ' Android Motion 插件分版错误')
+    }
+    for (const file of ['index.uts', 'HarmonyMotion.ets', 'MotionClock.ets', 'MotionDrag.ets', 'MotionField.ets',
+        'MotionFollow.ets', 'MotionGlyph.ets', 'MotionGradient.ets', 'MotionMorph.ets', 'MotionOutput.ets',
+        'MotionPan.ets', 'MotionPlan.ets', 'MotionPlayback.ets', 'MotionScene.ets', 'MotionSession.ets',
+        'MotionSurface.ets', 'MotionTouch.ets', 'MotionTrack.ets']) {
+        assert.equal(files.has('mio-native-motion/utssdk/app-harmony/' + file), !lite, file + ' 鸿蒙 Motion 插件分版错误')
+    }
     assert.equal(files.has('mio-native-motion/utssdk/app-ios/index.uts'), !lite, 'Motion 插件分版错误')
     assert.equal(files.has('mio-native-motion/utssdk/app-ios/MioMotionGradient.swift'), !lite, 'Motion 渐变插件分版错误')
     for (const file of ['MioMotionMorph.swift', 'MotionGlyphMetal.swift', 'MotionGlyphPlan.swift']) {
@@ -186,14 +197,15 @@ function verify(files, lite, standalone) {
     }
     for (const [file, text] of files) {
         if (typeof text !== 'string') continue
-        // UTS 插件的默认入口和各平台入口相隔一级，必须分别核对相对路径。
-        if (file.endsWith('.uts')) {
+        // UTS 插件的默认入口和各平台入口相隔一级，ArkTS 内部导入还可省略 .ets。
+        if (file.endsWith('.uts') || file.endsWith('.ets')) {
             for (const [, path] of text.matchAll(/\bfrom\s+['"](\.[^'"]+)['"]/g)) {
-                if (!files.has(posix.join(posix.dirname(file), path))) errors.push(file + ' 缺少 ' + path)
+                const dest = posix.join(posix.dirname(file), path)
+                if (!files.has(dest) && !(file.endsWith('.ets') && files.has(dest + '.ets'))) errors.push(file + ' 缺少 ' + path)
             }
         }
         if (!file.startsWith(standalone ? 'mio-motion/' : 'mio-ui/')) continue
-        if (/\.(uts|kt|swift)$/.test(file)) errors.push(file + ' 原生代码应放入单独插件')
+        if (/\.(uts|ets|kt|swift)$/.test(file)) errors.push(file + ' 原生代码应放入单独插件')
         if (/<\/?app-[a-z]|--std-|\bSTD_|@mio:/.test(text)) errors.push(file + ' 残留旧命名或版本标记')
         if (lite) {
             for (const line of text.split('\n')) {

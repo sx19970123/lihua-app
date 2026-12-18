@@ -16,10 +16,10 @@ export { onMotionPan } from './weixin-pan'
 backend = weixin
 // #endif
 // @mio:standard
-// #ifdef APP-IOS
-import { ios } from './ios'
+// #ifdef APP-IOS || APP-ANDROID || APP-HARMONY
+import { nativeMotion } from './native'
 import { setMotionHighFrameRate } from '@/uni_modules/mio-native-motion'
-backend = ios
+backend = nativeMotion
 if (typeof setMotionHighFrameRate === 'function') updateFrameRate = setMotionHighFrameRate
 // #endif
 // @mio:end

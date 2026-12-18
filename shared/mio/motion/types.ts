@@ -54,8 +54,13 @@ export interface PlaybackOptions {
 export type Tween = MotionProps & Timing
 export type Keyframe = MotionProps & { offset?: number, ease?: Ease }
 export type PlaybackState = 'running' | 'paused' | 'finished' | 'cancelled' | 'failed'
-export type PlatformPath = 'ios' | 'web' | 'weixin'
+export type NativePath = 'ios' | 'android' | 'harmony'
+export type PlatformPath = NativePath | 'web' | 'weixin'
 export type ExecutionPath = PlatformPath | 'script' | 'instant'
+
+export function isNativePath(path?: ExecutionPath): path is NativePath {
+	return path === 'ios' || path === 'android' || path === 'harmony'
+}
 
 export interface Playback {
 	readonly state: PlaybackState
@@ -128,7 +133,7 @@ export interface MorphTextOptions {
 	effect?: 'liquid' | 'crossfade'
 	/** 省略时使用连珠。空数组表示直接在起止轮廓之间插值。 */
 	via?: MorphShape | readonly { at: number, shape: MorphShape }[]
-	/** Web 和微信传入独占的 2D 上下文，iOS 原生层直接接管宿主。 */
+	/** Web 和微信传入独占的 2D 上下文，App 原生层直接接管宿主。 */
 	context?: CanvasRenderingContext2D
 }
 
@@ -297,7 +302,7 @@ export interface MotionSceneBuilder {
 	/** 按 Math.round 取整。挂载时不通知，同帧跨过多档只回传最终一档。 */
 	onStep(value: MotionExpression, listener: (step: number) => void): void
 }
-/** Core Animation 实际呈现层。保留仿射矩阵，避免把镜像、零缩放和多圈旋转反解成错误的运动值。 */
+/** 鸿蒙读取最近提交的元素样式，Android 读取 View 当前属性，iOS 读取 Core Animation 呈现层。保留矩阵以支持镜像和零缩放。 */
 export interface MotionPresentation {
 	readonly transform: readonly number[]
 	readonly opacity: number
@@ -314,11 +319,11 @@ export interface MotionScene {
 	readonly active: boolean
 	readonly path: ExecutionPath
 	readonly reason: string | null
-	/** 开启统计后，iOS 数值场景整组自然到站时提供。新命令清空上一轮统计。 */
+	/** 开启统计后，原生数值场景整组自然到站时提供。新命令清空上一轮统计。 */
 	readonly frameStats: MotionFrameStats | null
 	/** 同一次读取中所有输入使用同一时间戳。 */
 	snapshot(): Promise<ReadonlyMap<MotionValue, MotionValueSnapshot>>
-	/** 仅包含读取到呈现层的节点。不可用时返回空集合。 */
+	/** 仅包含原生端成功读取的节点。不可用时返回空集合。 */
 	presentation(): Promise<ReadonlyMap<UniElement, MotionPresentation>>
 	dispose(): void
 }
@@ -331,14 +336,15 @@ export interface Motion {
 	timeline(options?: PlaybackOptions): Timeline
 	effect(initial: number, render: (value: number) => void): MotionEffect
 	morphText(target: UniElement, options: MorphTextOptions): MotionMorph
-	gradient(target: UniElement, from: GradientFrame & { clip?: 'background' | 'text' }, to?: Partial<GradientFrame>): MotionGradient
+	/** 鸿蒙文字渐变需用 surface 指定与文字重叠的空 native-view。斜向或角度动画直接使用 native-view 作为目标。 */
+	gradient(target: UniElement, from: GradientFrame & { clip?: 'background' | 'text', surface?: UniElement }, to?: Partial<GradientFrame>): MotionGradient
 	mask(target: UniElement, from: GradientFrame, to?: Partial<GradientFrame>): MotionGradient
 	bindDrag(area: UniElement, options: DragOptions): DragHandle
 	value(initial: number): MotionValue
 	scene(declare: (scene: MotionSceneBuilder) => void, options?: Pick<PlaybackOptions, 'onError' | 'frameRate'> & {
 		/** 兼容原有场景参数。同时指定时以 frameRate 为准。 */
 		preferHighFrameRate?: boolean
-		/** 复用 iOS 数值联动的显示时钟统计回调间隔，默认关闭。 */
+		/** 复用原生数值联动的显示时钟统计回调间隔，默认关闭。 */
 		measureFrameIntervals?: boolean
 	}): MotionScene
 	/** 仅回收本实例的场景、手势与在途播放。实例仍可用于下一轮。 */

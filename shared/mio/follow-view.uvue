@@ -16,8 +16,8 @@
 	import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 	import { attachFollow, type AttachFollow, type FollowPlan, type FollowDriver, type FollowSample } from '@/shared/mio/motion/follow'
 	// @mio:standard
-	// #ifdef APP-IOS
-	import { ios } from '@/shared/mio/motion/ios'
+	// #ifdef APP-IOS || APP-ANDROID || APP-HARMONY
+	import { nativeMotion } from '@/shared/mio/motion/native'
 	// #endif
 	// @mio:end
 
@@ -50,8 +50,8 @@
 		driver?.dispose()
 		driver = null
 		// @mio:standard
-		// #ifdef APP-IOS
-		driver = connect(ios.attachFollow)
+		// #ifdef APP-IOS || APP-ANDROID || APP-HARMONY
+		driver = connect(nativeMotion.attachFollow)
 		// #endif
 		// @mio:end
 		driver ??= connect(attachFollow)

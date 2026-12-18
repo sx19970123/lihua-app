@@ -1,0 +1,276 @@
+import { strict as assert } from 'node:assert'
+import { mioSource } from './runtime.mjs'
+import { harmonyRuntime } from './harmony-runtime.mjs'
+import test from 'node:test'
+import { tracks, scenes } from './motion-fixtures.mjs'
+
+const native = await harmonyRuntime()
+const { Track, Plan, runtime } = native
+const keys = ['x', 'y', 'rotate', 'scaleX', 'scaleY', 'opacity', 'value', 'blur']
+
+function close(got, expected) {
+    assert.ok(Math.abs(got - expected) <= 1e-7 * Math.max(1, Math.abs(expected)), got + ' != ' + expected)
+}
+
+test('鸿蒙 ArkTS 轨道位置、原生节点的变换、透明度和事件与 TypeScript 的全部采样一致', () => {
+    let count = 0
+    for (const { track, samples } of tracks) {
+        const source = new Track(track)
+        for (const { time, value } of samples) {
+            close(source.sample(time), value)
+            count++
+        }
+    }
+    for (const { plan, samples } of scenes) {
+        const group = new Plan(structuredClone(plan))
+        for (const { inputs, frames, events } of samples) {
+            group.data.inputs = inputs
+            group.evaluate()
+            for (const [i, frame] of frames.entries()) {
+                for (const [key, expected] of Object.entries(frame)) close(group.poses[i].values[keys.indexOf(key)], expected)
+            }
+            assert.deepEqual(group.events, events)
+            count++
+        }
+    }
+    assert.ok(count > 6000)
+    console.log(tracks.length, '条轨道、', scenes.length, '个场景、', count, '个采样点')
+})
+
+test('鸿蒙先计算整组再写入，拒绝前向引用与重复通道，事件区分条件和档位', () => {
+    const plan = {
+        version: 1, inputs: [3, 2], layers: [{ base: [0, 0, 0, 1, 1],
+            bindings: [{ key: 'x', id: 0 }, { key: 'y', id: 2 }] }],
+        code: [{ op: 'input', args: [0] }, { op: 'input', args: [1] }, { op: 'div', args: [0, 1] },
+            { op: 'step', args: [2] }, { op: 'gt', args: [0, 1] }], events: [3, 4]
+    }
+    const group = new Plan(plan)
+    assert.deepEqual(group.events, [2, true])
+    plan.inputs = [6, 0]
+    assert.throws(() => group.evaluate())
+    assert.deepEqual(group.poses[0].values.slice(0, 2), [3, 1.5])
+    plan.inputs = [-3, 2]
+    assert.equal(group.evaluate(), true)
+    assert.deepEqual(group.events, [-1, false])
+    assert.equal(group.evaluate(), false)
+    plan.layers[0].bindings.push({ key: 'x', id: 3 })
+    assert.throws(() => new Plan(plan))
+    plan.layers[0].bindings.pop()
+    plan.code[2].args = [0, 2]
+    assert.throws(() => new Plan(plan))
+})
+
+function view() {
+    const listeners = new Map(), values = {}
+    return {
+        listeners, values, isConnected: true, tagName: 'VIEW',
+        style: {
+            getPropertyValue(k) { return values[k] ?? '' },
+            setProperty(k, v) { values[k] = v },
+            removeProperty(k) { delete values[k] }
+        },
+        getBoundingClientRect() { return { width: 344, height: 44, left: 0, top: 0 } },
+        addEventListener(name, fn) { listeners.set(name, fn); return fn },
+        removeEventListener(name, fn) { assert.equal(listeners.get(name), fn); listeners.delete(name) }
+    }
+}
+function source() {
+    assert.equal(runtime.displays.size, 1)
+    return [...runtime.displays][0]
+}
+function frame(ms) {
+    runtime.now += ms
+    source().frame({ timestamp: runtime.now * 1e6 })
+}
+function released() {
+    assert.equal(runtime.displays.size, 0)
+    assert.equal(runtime.visibility, null)
+}
+
+test('鸿蒙两条轨道共享 DisplaySync，换挡丢弃旧回调，后台及全部停止时释放订阅', t => {
+    const a = [], b = []
+    const one = new native.Clock(undefined, time => a.push(time))
+    const two = new native.Clock(false, time => b.push(time))
+    t.after(() => { one.stop(); two.stop(); native.setHigh(false) })
+    one.start()
+    two.start()
+    const old = source().frame
+    frame(16)
+    assert.deepEqual(a, b)
+    native.setHigh(true)
+    assert.equal(source().high, 120)
+    old({ timestamp: 0 })
+    assert.equal(a.length, 1)
+    frame(11)
+    assert.deepEqual(a, b)
+    assert.equal(a[1] - a[0], 11)
+    runtime.visibility(1)
+    assert.equal(runtime.displays.size, 0)
+    runtime.visibility(3)
+    assert.equal(source().high, 120)
+    one.stop()
+    assert.equal(source().high, undefined)
+    frame(16)
+    assert.deepEqual([a.length, b.length], [2, 3])
+    two.stop()
+    released()
+    runtime.fail = true
+    try { assert.throws(() => one.start()) } finally { runtime.fail = false }
+    released()
+})
+
+const linear = { position: 0, duration: 100, direction: 1, value: 0,
+    spans: [{ start: 0, end: 100, from: 0, to: 1, curve: [0] }] }
+const playback = { position: 0, duration: 100, repeat: 1, yoyo: true, backwards: false,
+    layers: [{ tracks: [{ ...linear, key: 'opacity' }] }] }
+
+test('鸿蒙原生时间线从指定相位反向，失效目标在同组写入前中断，结束仅通知一次', t => {
+    const target = view(), other = view(), events = []
+    const id = 'play'
+    const done = reason => events.push(reason)
+    t.after(() => native.stop(id))
+    assert.ok(native.prepare(id, target))
+    assert.ok(native.play(id, JSON.stringify({ ...playback, position: 150, backwards: true }), done))
+    close(+target.values.opacity, .5)
+    frame(50)
+    close(+target.values.opacity, 1)
+    frame(100)
+    close(+target.values.opacity, 0)
+    native.stop(id)
+    assert.deepEqual(events, [''])
+    released()
+    for (const node of [target, other]) native.prepare(id, node)
+    assert.ok(native.play(id, JSON.stringify({ ...playback, layers: playback.layers.concat(playback.layers) }), done))
+    frame(25)
+    other.isConnected = false
+    frame(25)
+    close(+target.values.opacity, .25)
+    assert.equal(events.length, 2)
+    assert.ok(events[1])
+    assert.equal(native.find(id), undefined)
+    released()
+})
+
+test('鸿蒙联动从宿主读回镜像和透明度，显式读取与过阈值、到站通知独立', t => {
+    const id = 'linked', target = view(), events = []
+    t.after(() => native.stop(id))
+    native.listenScenes((key, detail) => { assert.equal(key, id); events.push(JSON.parse(detail)) })
+    native.prepare(id, target)
+    assert.ok(native.scene(id, JSON.stringify({
+        version: 1, inputs: [0], events: [2], measureFrameIntervals: true,
+        code: [{ op: 'input', args: [0] }, { op: 'constant', args: [.5] }, { op: 'gte', args: [0, 1] }],
+        layers: [{ base: [15, 20, 0, -1, 1], bindings: [{ key: 'x', id: 0 }, { key: 'opacity', id: 0 }] }]
+    })))
+    assert.ok(native.update(id, JSON.stringify({ revision: 1, tracks: [linear] })))
+    frame(25)
+    const data = JSON.parse(native.read(id, true))
+    assert.deepEqual(data.presentation[0], { transform: [-1, 0, 0, 1, .25, 20], opacity: .25 })
+    assert.equal(events.length, 0)
+    frame(25)
+    frame(25)
+    frame(25)
+    assert.deepEqual(events.map(e => e.positions), [[50], [100]])
+    assert.equal(events[1].frameStats.intervals, 3)
+    assert.equal(events[1].frameStats.longestMs, 25)
+    assert.equal(native.update(id, JSON.stringify({ revision: 1, tracks: [linear] })), false)
+    released()
+})
+
+test('鸿蒙按住滑块再纵拖让给页面，横拖只接管主触点，释放后移除所有回调', t => {
+    const id = 'volume', area = view(), thumb = view(), fill = view(), messages = []
+    t.after(() => native.stop(id))
+    native.listenScenes((key, data) => {
+        assert.equal(key, id)
+        messages.push(JSON.parse(data))
+    })
+    native.prepare(id, thumb)
+    native.prepare(id, fill)
+    assert.ok(native.follow(id, area, JSON.stringify({ revision: 1, axis: 'x', length: 300,
+        position: 180, step: 3, slop: 4, inset: 44, thumbOnly: true })))
+    let intercepted = 0
+    function touch(type, x, y, identifier = 1) {
+        const p = { identifier, clientX: x, clientY: y }
+        const end = type === 'touchend' || type === 'touchcancel'
+        area.listeners.get(type)({ type, touches: end ? [] : [p], changedTouches: [p],
+            timeStamp: runtime.now, preventDefault() { intercepted++ } })
+    }
+    touch('touchstart', 202, 22)
+    touch('touchmove', 203, 41)
+    touch('touchend', 203, 41)
+    assert.equal(intercepted, 0)
+    assert.deepEqual(messages.map(m => m.phase), ['hold', 'yield'])
+    touch('touchstart', 202, 22)
+    touch('touchmove', 185, 22)
+    frame(11)
+    touch('touchend', 190, 22, 2)
+    touch('touchmove', 155, 23)
+    frame(11)
+    touch('touchmove', 85, 22)
+    frame(11)
+    touch('touchend', 85, 22)
+    assert.equal(intercepted, 3)
+    assert.equal(thumb.values.transform, 'translateX(63px)')
+    assert.equal(fill.values.transform, 'translateX(-237px)')
+    assert.equal(messages.at(-1).phase, 'release')
+    assert.equal(messages.at(-1).cadence.maximum, 90)
+    released()
+    native.stop(id)
+    assert.equal(area.listeners.size, 0)
+})
+
+test('鸿蒙数字场与 TS 在直接、分段、模糊换字的透明度和换目标快照上逐像素一致', async () => {
+    const ts = await import(mioSource('shared/mio/motion/morph-field.ts'))
+    const { morphPlan } = await import(mioSource('shared/mio/motion/morph-plan.ts'))
+    const config = { from: '123', to: '456', width: 96, height: 47, fontSize: 24, pixelRatio: 1.5 }
+    for (const option of [{ via: [] }, { via: 'liquid' }, { effect: 'crossfade' }, { via: [
+        { at: .15, shape: 'dots' }, { at: .63, shape: 'capsule' }, { at: .78, shape: {
+            ellipses: [{ x: .5, y: .4, radiusX: .3, radiusY: .22 }] } }
+    ] }]) {
+        const plan = morphPlan({ ...config, ...option })
+        const n = plan.width * plan.height
+        const fields = mod => {
+            const endpoint = k => {
+                const alpha = Uint8ClampedArray.from({ length: n }, (_, i) => i % k < 3 ? 255 : i % 11 ? 0 : 108)
+                return { alpha, distance: plan.fade ? undefined : mod.signedDistance(alpha, plan.width, plan.height) }
+            }
+            return [endpoint(27), ...plan.via.map(c => mod.shapeField(plan, c)), endpoint(43)]
+        }
+        const a = fields(ts), b = fields(native)
+        assert.deepEqual(a, b)
+        const frame = (mod, shapes, t) => {
+            const alpha = new Uint8ClampedArray(n), capture = new Float32Array(n)
+            mod.blendFields(plan, shapes, t, alpha, capture)
+            return { alpha, capture }
+        }
+        for (const t of [0, .15, .2, .49, .5, .63, .78, .88, 1]) {
+            assert.deepEqual(frame(native, b, t), frame(ts, a, t))
+        }
+    }
+})
+
+test('鸿蒙渐变对齐 TS 的色标、颜色和光带位置，清理普通背景时显式撤销渐变', async () => {
+    const { gradientPlan, gradientPose } = await import(mioSource('shared/mio/motion/gradient.ts'))
+    const plan = gradientPlan('background', { colors: ['#125a', '#b309f7ff', '#edef1200'], width: .5, position: -.25 },
+        { colors: ['#ef32', '#842abc11', '#ffffff'], position: 1.25, stops: [.01, .4, .9], angle: 167 })
+    const ramp = new native.Ramp(plan)
+    for (const t of [0, .15, .45, .7, 1]) {
+        ramp.set(t)
+        const p = gradientPose(plan, t)
+        const [a, b, colors, , stops] = ramp.shader(124, 71)
+        assert.deepEqual(colors, p.colors.map(c => (c & 255) * 0x1000000 + (c >>> 8)))
+        assert.deepEqual(stops, p.stops)
+        const dx = Math.sin(p.angle * Math.PI / 180), dy = -Math.cos(p.angle * Math.PI / 180)
+        const span = Math.abs(dx) * 124 + Math.abs(dy) * 71
+        close(b.x - a.x, dx * span * p.width)
+        close(b.y - a.y, dy * span * p.width)
+        close((a.x + b.x) / 2, 62 + dx * span * (p.position - .5))
+    }
+    const v = view(), id = 'ink'
+    assert.equal(native.gradient(id, v, JSON.stringify(plan)), false)
+    assert.equal(v.values['background-image'], undefined)
+    plan.to.angle = 90
+    assert.ok(native.gradient(id, v, JSON.stringify(plan)))
+    assert.match(v.values['background-image'], /^linear-gradient\(to right,/)
+    native.stop(id)
+    assert.equal(v.values['background-image'], 'none')
+})

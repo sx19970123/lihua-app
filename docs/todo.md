@@ -7,7 +7,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ## 当前进度（2026-12-18）
 
 - 本阶段 10 个基础组件已完成 9 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)、[Progress 进度条](./mio-ui.md#进度条)和 [ProgressCircle 环形进度条](./mio-ui.md#环形进度条)。
-- **当前先做 [Mio Motion 动效专项](#当前专项-mio-motion)。** [5.7 渐变与遮罩](./mio-motion.md#渐变遮罩与文字拆分)与 [5.8 液态文字融合](./mio-motion.md#液态文字融合)已完成 iOS 标准版、Web 和微信小程序的实现与首轮验证。Slider 和 Switch 的自绘手势及动效已全部接入，划卡三项验证已结束，裁剪器通用层通过[首轮真机验证](./mio-motion.md#裁剪器首轮真机验证)。下一步在新基座和手机上[集中复测](./mio-motion.md#一次真机复测)，再按清单迁移存量动效。
+- **当前先做 [Mio Motion 动效专项](#当前专项-mio-motion)。** [5.7 渐变与遮罩](./mio-motion.md#渐变遮罩与文字拆分)与 [5.8 液态文字融合](./mio-motion.md#液态文字融合)已完成 Android、鸿蒙和 iOS 标准版以及 Web 和微信小程序的实现与首轮验证。Slider 和 Switch 的自绘手势及动效已全部接入，划卡三项验证已结束，裁剪器通用层通过[首轮真机验证](./mio-motion.md#裁剪器首轮真机验证)。下一步在新基座和手机上[集中复测](./mio-motion.md#一次真机复测)，再按清单迁移存量动效。
 - 专项完成后继续头像，再按[七批计划](#开发顺序与工期)完善现有组件并做全库回归，随后从 [Select](#第三阶段组合组件) 开始做组合组件。动效专项与划卡验证单独跟踪，基础组件计数保持 9/10。
 - Slider 功能开发已完成。Lite 和标准版共用自绘滑块，标准版另支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 4 个展示组件不计入表单进度。
@@ -17,7 +17,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 当前专项 Mio Motion
 
-**先保留完整效果和交互，再在行为等价的实现中选实测开销最低的一种。** 组件声明联动关系，Motion 负责选择执行路径。当前有标准版 iOS 插件、两版 Web 和微信执行层，Android、鸿蒙及 iOS Lite 使用通用路径。详见[实施计划](./mio-motion.md)和[当前 API](./mio-motion-api.md)。
+**先保留完整效果和交互，再在行为等价的实现中选实测开销最低的一种。** 组件声明联动关系，Motion 负责选择执行路径。Android、鸿蒙和 iOS 标准版提供原生插件，Web 和微信两版都有专用执行层。App 三端 Lite 使用通用路径。详见[实施计划](./mio-motion.md)和[当前 API](./mio-motion-api.md)。
 
 ### 已有能力与设计准备
 
@@ -49,8 +49,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ### 下一步与试接顺序
 
 - [x] **iOS 刷新率策略**　[Motion 全局和单次配置](./mio-motion-api.md#刷新率策略)默认跟随系统。单次播放、时间线、拖动和场景可独立申请高刷。高刷 iPhone 的实际呈现帧率仍需真机验证。
-- [ ] **Android 刷新率策略**　尚未接入。研究[窗口刷新率偏好](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#preferredRefreshRate)与 Android 15 起的 [View 帧率请求](https://developer.android.com/develop/ui/views/animations/adaptive-refresh-rate)。按屏幕支持的档位申请，验证默认跟随系统、单次与全局并存、松手和窗口失活时释放，以及省电模式下的实际调度。
-- [ ] **鸿蒙刷新率策略**　尚未接入。评估 [DisplaySync 的期望帧率范围](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/js-apis-graphics-displaysync/)和 [ArkUI 动画的 expectedFrameRateRange](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/ts-explicit-animation/)。核对 uni-app x 能取得的执行对象、系统版本和屏幕上限，验证动画与跟手并存、取消和后台恢复。
+- [x] **Android 刷新率策略**　[显示时钟](../uni_modules/mio-native-motion/utssdk/app-android/MotionDisplay.kt)默认跟随系统。开启高刷时按同分辨率下的最高档申请，Android 15 起使用 [View 帧率请求](https://developer.android.com/reference/android/view/View#setRequestedFrameRate(float))，此前使用[窗口刷新率偏好](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#preferredRefreshRate)。[首轮真机](./mio-motion.md#android-真机验证)只支持 60 Hz。高刷机型仍需核对多任务并存、松手和窗口失焦时释放、恢复与省电模式下的实际调度。
+- [x] **鸿蒙标准版**　[真机回归](./mio-motion.md#鸿蒙真机验证)覆盖 DisplaySync、轨道、联动、手势、扫光、遮罩、数字融合及四个独立包。Lite 使用通用执行层。
+- [ ] **鸿蒙刷新率复测**　补测 120 Hz 设备、不同系统版本、连续切换前后台与实际呈现间隔。
 - [x] **Slider 跟手与管道**　[管道回放和正式单把手](./mio-motion.md#跟手与管道对照)共用连续位移和逐字挤压。脚本和 UIKit 在 300px 行程上均验证 51 个位置、9 次跨档。
 - [ ] **Slider 管道真机复测**　在高刷 iPhone 上重编含 `mio-native-motion` 的基座，按住「音量」或「跟手 → G」，核对「Motion · iOS 手势 + 管道」。慢推、反向、吸附途中松手，再单独切换 G 的日志复测。微信真机检查补点与页面滚动。Progress 单独评估。
 - [ ] **扫光真机复测**　重编含 `mio-native-motion` 的 iOS 基座，在「动效调试 → 扫光」与移动浏览器、微信真机对照。检查暗色下底字和亮带的可辨度、暂停换主题时的位置、循环接缝、慢放反向和离页重入。iOS Lite 与 iOS 强制兼容应保留静态原文。
@@ -61,7 +62,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ### 5.8 液态文字融合
 
 - [x] **可行性验证**　`123 → 456` 的独立原型已在 iOS 模拟器、Chrome 和微信开发者工具完成[离屏测量](./mio-motion.md#离屏绘制测量)。
-- [x] **固定位数数字**　[`fx.morphText`](./mio-motion-api.md#数字融合与前景虚化) 已接入 iOS 标准版、Web 和微信。支持轮廓缓存、直接融合、连珠、圆点、胶囊、自定义中间形态与渐变。虚化和换字可独立编排。
+- [x] **固定位数数字**　[`fx.morphText`](./mio-motion-api.md#数字融合与前景虚化) 已接入 Android、鸿蒙和 iOS 标准版、Web 和微信。支持轮廓缓存、直接融合、连珠、圆点、胶囊、自定义中间形态与渐变。虚化和换字可独立编排。
 - [x] **调试页与打断**　「动效调试 → 融合」包含[十种效果](./mio-motion.md#十种效果)。三端已验证中点、反向、缩放、手势、换目标与重入。iOS Lite 在独立工程显示完整目标数字。遇到进入页面报错或只显示静态文字时，见[调试页排查](./mio-motion.md#调试页排查)。
 - [ ] **扩展排版**　评估位数变化和单行短文本。当前 `99 → 100` 直接展示完整目标。拆字、业务文案及朗读留给调用方。
 - [ ] **真机性能与回退**　按[真机复测清单](./mio-motion.md#一次真机复测)分别记录首次绘制、缓存命中和连续换文的上屏延迟、帧间隔 P95、内存与功耗。验证绘制不可用时能显示完整目标文本。
@@ -75,7 +76,8 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] 迁移[验证码](../components/captcha/index.uvue)的弹窗和遮罩时长。确认所有正式调用方完成回归后再将 `mio-transition` 移出发布清单。
 - [ ] 重编 iOS 真机基座，对照[裁剪原生接管与通用时钟](./mio-motion.md#ios-原生联动验证)，检查连续镜像、切比例、末帧、换图和导出。另对照默认遮罩与同一时间线的同步性和成本。复核原版遮罩点击和抽屉层序，检查玻璃、键盘、返回手势和 tabBar。
 - [ ] 在移动浏览器和微信真机上验证滚动让位、松手重抓、后台恢复与低端设备帧间隔。区分 WXS 视图层跟手和强制兼容的逻辑层样式写入。
-- [ ] 按[五端方案](./mio-motion-scene.md#五端执行与回退)验证 Android、鸿蒙的节点访问、写入和取消。用低端 Android 比较原生与通用执行成本，鸿蒙核对 FrameNode 限制。未通过真机验证的路径单列。
+- [x] [Android 标准版首轮真机验证](./mio-motion.md#android-真机验证)覆盖原生轨道、联动、手势、绘制、取消与回退。主工程和两套交付物的 Lite、标准版都已在 Android 12 手机上运行。
+- [ ] Android 补测高刷屏、旧版系统和发布构建，继续检查滑块按下与松手阶段的帧开销。鸿蒙节点接入和交接结果见[五端方案](./mio-motion-scene.md#五端执行与回退)。
 - [ ] 在 Menu、Tree 等使用方内部接管收展。验证自然高度、嵌套通知和后续节点随展开连续移动。迁移完成并通过回归后退役 `mio-resize-transition`，不新增公开布局动效组件。
 - [ ] 按[迁移清单](./mio-motion.md#存量动效与迁移顺序)逐组替换，补全缺失能力。每组核对原版、标准版和 Lite 的行为，移除组件内并行的动画实现。
 - [ ] 按[完成条件](./mio-motion.md#专项完成条件)做跨端回归，记录性能对照、回退原因和未覆盖项。完成后接回头像。
