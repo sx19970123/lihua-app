@@ -399,7 +399,8 @@ import 行，skills/docs 不改。
 - 独立小控件可用内距和同值负外距扩大热区，注意祖先裁切。组内相邻项各自占用完整触区，避免负外距导致重叠。参考 mio-checkbox 和 mio-radio 的纵向常规项 44px、小号与横向项 32px。
 - 触感反馈：统一走 `utils/mio/haptic.ts`（`haptic(type, onText?)`，type=light/medium/heavy；
   try/catch 包住、接口缺失不抛出；安卓/iOS/鸿蒙与微信支持，Web 无此 API 已在工具内挡）。
-  **排查「不震」用 demo 页触感自检，按显示分三种**：①「调用异常」=运行时里没有这个接口
+  鸿蒙自检显示「成功」时，仍需[检查运行包权限和系统振动记录](cross-platform-pitfalls/references/harmony.md#拖动分段器没有轻震)。
+  **iOS 排查「不震」用 demo 页触感自检，按显示分三种**：①「调用异常」=运行时里没有这个接口
   （`vibrate` 是 HBuilderX 5.14 才加的 API，iOS 基座比它旧就没有）→用当前 HBuilderX 重打
   基座；②「失败 system not support」=原生判定设备/系统不支持；③「成功」却没震=系统设置
   （iOS 静音模式需开「静音时播放触感」、低电量）。iOS 原生实现=先判 `supportsHaptics`

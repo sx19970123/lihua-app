@@ -12,7 +12,7 @@
 <script setup lang="ts">
 	// @mio:standard
 	// 全窗口遮罩：页面内容区由本组件的页面内层压暗。内容区之外在 App 上由原生条带压暗（mio-native-mask 插件），两层同值同帧；
-	// 其中页顶条带（状态栏+导航栏）挂在宿主页的页面根视图上、随页面走，tabBar 条带挂在窗口上；
+	// Android 和 iOS 的页顶条带跟随宿主页。鸿蒙的页顶条带与各端的 tabBar 条带由窗口承载。
 	// Web 的导航栏与 tabBar 是页内元素，本层以层序直接盖过；小程序两者皆原生，覆盖不到。
 	// @mio:end
 	// 同一宿主内需要浮在遮罩上的内容与其做同父兄弟，层序大于 999。
@@ -127,8 +127,14 @@
 	}, { flush: 'post' })
 
 	// @mio:standard
-	// 页面栈在 hide 回调之后更新；保留登记顺序，返回时按最新进度和几何恢复。
+	// 保留登记顺序，返回时按最新进度和几何恢复。
 	onPageHide(() => {
+		// #ifdef APP-HARMONY
+		// 转场开始后页面栈仍可能指向旧页，窗口条带必须立即让出新页。
+		ctx.pageHidden = true
+		if (ctx.nativeOn) refreshNativeMasks()
+		// #endif
+		// #ifndef APP-HARMONY
 		if (!ctx.nativeOn) {
 			return
 		}
@@ -139,8 +145,12 @@
 			ctx.hideTimer = null
 			refreshNativeMasks()
 		}, 0)
+		// #endif
 	})
 	onPageShow(() => {
+		// #ifdef APP-HARMONY
+		ctx.pageHidden = false
+		// #endif
 		if (ctx.nativeOn) {
 			ctx.native.attachNative()
 		}

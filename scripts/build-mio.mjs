@@ -189,6 +189,9 @@ function verify(files, lite, standalone) {
         assert(files.has('mio-motion/' + file), '缺少 Motion 文件 ' + file)
     }
     assert(!files.has('mio-ui/shared/motion/index.ts'), 'UI 不应内嵌第二份 Motion')
+    for (const file of ['index.uts', 'MaskOverlay.ets']) {
+        assert.equal(files.has('mio-native-mask/utssdk/app-harmony/' + file), !lite && !standalone, file + ' 鸿蒙遮罩插件分版错误')
+    }
     for (const file of motionStandardOnly) assert.equal(files.has(file), !lite, file + ' 分版错误')
     for (const file of ['index.uts', 'AndroidMotion.kt', 'MotionContact.kt', 'MotionDisplay.kt', 'MotionDrag.kt',
         'MotionFollow.kt', 'MotionGlyph.kt', 'MotionGradient.kt', 'MotionMorph.kt', 'MotionPan.kt', 'MotionPlan.kt',

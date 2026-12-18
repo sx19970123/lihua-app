@@ -23,6 +23,14 @@
 
 **排查范围要包含组件外的相邻节点。** 单独将提示行改为 `v-show`，仍在原时机清空提示，保留节点。5 次复测分别采到 20、20、20、21、20 个不同的中间高度。移除量测后又用真机截图确认收起过程。见 [Slider 示例](../../../pages/component/slider.uvue)、[Motion 对照页](../../../pages/component/motion.uvue)和[模板回归](../../../scripts/mio-tests/motion-lab.mjs)。只处理同时增删节点且能复现停滞的场景，普通页面无需统一替换 `v-if`。
 
+## 遮罩漏掉导航栏和 tabBar，或切页后残留
+
+2026-12-19，同机通过系统触摸复测[遮罩示例](../../../pages/component/mask.uvue)及「我的」tab 页自检。页面内的 fixed 遮罩只能覆盖内容区。标准版由 [UTS 插件](../../../uni_modules/mio-native-mask/utssdk/app-harmony/MaskOverlay.ets)在窗口上分段绘制，避开中间的浮层按钮。更新原生插件后要重建运行包。Lite 只提供页面内遮罩。
+
+- **看实际占位。** 窗口高 802，页顶内容从 80 开始。普通 tabBar 将 `pageBody.bottom` 缩到 724。悬浮玻璃栏下它仍为 802，页面和窗口的底部安全区均为 28。此时从 tabBar 的 FrameNode 量到 282 个物理像素，换算为 94 个逻辑像素，包含拉伸留白。用[同一次量测](../../../components/mio-mask/core/platform/app.ts)把内层底边和原生条带顶边定在 708。切勿把样本高度写死。更换 Vapor 版本时复核原生页面的 tabBar 控制器及节点是否仍可读。
+- **看页面隐藏的时机。** 从浮层打开新页时，在 `onPageHide` 后延迟一轮读取页面栈仍可能得到旧页。两条窗口遮罩会留在新页上。鸿蒙在隐藏时立即暂停该页的登记，返回时按原顺序重算。用保留弹层的测试页验证单层、双层往返，检查新页返回按钮可点、回到旧页后原来的暗度和点击顺序都恢复。
+- **看触摸归属。** 半进度时顶部与内容区同步。透明层仍拦截点击。第二层不盖底栏时，点底栏只关闭第一层，再点页顶关闭第二层。关闭 `coverTabBar` 后可以切换 tab。见[回归脚本](../../../scripts/mio-tests/mask-harmony.mjs)。分屏窗口裁剪仅做了脚本对照。
+
 ## 自绘宿主与上屏判断
 
 2026-12-18 [真机验证](../../../docs/mio-motion.md#鸿蒙真机验证)。普通 `view`、`text` 设置 `:flatten="false"` 后仍取不到可直接写入的 FrameNode。常规变换和透明度继续写 UniElement。`presentation()` 读到的是最近可读的样式，可能滞后。DisplaySync 回调也不能证明该帧已经绘制。
@@ -33,6 +41,11 @@
 
 同次真机验证中，旋转后逐像素回写镜像会漏画。沿用[裁剪器导出](../../../components/mio-image-cropper/core/export-image.ts)的画布仿射矩阵，同时提交旋转和镜像。用不对称图形检查四角，在正方形和 4∶3 下比对预览与导出方向。Android 共用这段实现，缺图现象只在鸿蒙记录。
 
-## 待查 · 轻震调用返回 201
+## 拖动分段器没有轻震
 
-2026-12-19，调试包拖到端点时出现 `[uni-vibrate] harmony startVibration failed` 和 `201`。轨道修复后仍能看到日志。尚未确认原因，单独用[触感工具](../../../utils/mio/haptic.ts)检查成功和失败回调，对照关闭轻震、系统设置与实际运行包配置。此日志不能用来解释布局停滞。
+2026-12-19，同机用系统触摸拖动[间距示例](../../../pages/component/space.uvue)的「间距档位」，从 4 到 20 跨过四档。[分段器](../../../components/mio-segmented/core/segmented-gesture.ts)四次调用[轻震](../../../utils/mio/haptic.ts)。这版 Vapor 的 `uni.vibrateShort` 提交请求后就回调成功，原生 Promise 失败才打印 `[uni-vibrate] harmony startVibration failed`。自检显示成功时也要对照系统日志。
+
+- **返回 `201` 时先查包。** 原包四次都报权限错误，滑块拖到端点也曾出现同一错误。用 `hdc shell bm dump -n <包名>` 核对 `reqPermissions` 和 `reqPermissionStates`。在宿主的 [module.json5](../../../harmony-configs/entry/src/main/module.json5) 中给 `module.requestPermissions` 加上 `ohos.permission.VIBRATE`，重建并安装运行包。它由系统授权，无需弹窗。当前工具链会[整份覆盖模块配置](https://uniapp.dcloud.net.cn/tutorial/harmony/runbuild.html#鸿蒙权限配置指南)，只写权限片段会丢失入口。升级时对照新模板。
+- **已授权仍无反馈时查系统设置。** 本机「设置 → 声音和振动 → 系统触感反馈」关闭时，原手势四次返回 `14600101`，系统日志同时出现 `MiscdeviceService: in ShouldIgnoreVibrate`。这个[错误码](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/js-apis-vibrator/)泛指设备操作失败，单看它无法确定原因。保持 `usage: 'touch'`，尊重用户设置。
+
+**复测。** 经用户同意打开系统触感反馈后，保持同一运行包，用 `hdc shell 'hidumper -s MiscDeviceService -a "-r"'` 按包名和时间核对增量。间距从 4 慢拖到 20 和反向拖回各记录 4 次 15ms 的 `touch` 振动，点选和同档小幅拖动均为 0 次。[分段器示例](../../../pages/component/segmented.uvue)从「全部」拖到「已读」，横向、纵向各 2 次。[滑块示例](../../../pages/component/slider.uvue)的「音量」拖到左右端点各 1 次，关闭组件的「轻震」后拖到端点为 0 次。记录只验证系统接收，实际手感需在手机上确认。

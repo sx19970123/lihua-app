@@ -42,6 +42,8 @@ export type MaskContext = {
 	progress : number
 	// @mio:standard
 	nativeOn : boolean
+	// 鸿蒙的窗口条带在页面栈更新前先按生命周期避让。
+	pageHidden ?: boolean
 	// 宿主页隐藏后延后一拍再判是否被盖住的定时器；null=没有
 	hideTimer : number | null
 	// @mio:end

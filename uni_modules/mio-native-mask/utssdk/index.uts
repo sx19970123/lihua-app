@@ -1,6 +1,6 @@
 import { HasNativeMask, ShowMaskRegions, ShowMaskRegionsChecked, SetMaskRegionAlphas, HideMask, MaskStrip } from './interface.uts'
 
-// 跨平台回退（分平台目录缺失的平台走这里，如鸿蒙）：无原生层，遮罩由组件的页面内层承担
+// 未接入原生条带的平台只渲染页面内层。
 
 export const hasNativeMask : HasNativeMask = function () : boolean {
 	return false

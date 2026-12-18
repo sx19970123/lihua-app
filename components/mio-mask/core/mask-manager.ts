@@ -82,7 +82,7 @@ export function updateMaskProgress(ctx : MaskContext, opacity : number) : boolea
 // 按当前宿主页及可见范围挂载或复用原生条带。
 export function refreshNativeMasks(attempt : number = 0) {
 	cancelRetry()
-	visible = entries.filter(entry => !entry.ctx.platform.isCovered())
+	visible = entries.filter(entry => !entry.ctx.pageHidden && !entry.ctx.platform.isCovered())
 	// 同一宿主页共用页面顶边和 tabBar 几何，只有 coverTabBar 的选择随实例变化。
 	const topEntry = visible.find(entry => entry.strips.contentTop > 0)
 	const barEntry = visible.find(entry => entry.strips.window.length > 0)

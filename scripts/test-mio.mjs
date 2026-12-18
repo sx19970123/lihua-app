@@ -70,6 +70,7 @@ import './mio-tests/menu-layout.mjs'
 import './mio-tests/submenu-layout.mjs'
 import './mio-tests/submenus.mjs'
 import './mio-tests/mask.mjs'
+import './mio-tests/mask-harmony.mjs'
 import './mio-tests/modal.mjs'
 
 const { resolveColors, resolveSeed, lightPalette, darkPalette } = await import(mioSource('utils/mio/components/color.ts'))

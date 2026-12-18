@@ -1,0 +1,25 @@
+import { HasNativeMask, ShowMaskRegions, ShowMaskRegionsChecked, SetMaskRegionAlphas, HideMask, MaskStrip, MaskTap } from '../interface.uts'
+import { floatingInset, listen, show, update, hide } from './MaskOverlay.ets'
+
+export const hasNativeMask : HasNativeMask = () : boolean => true
+
+export function getMaskBarInset(pageId : string | null) : number {
+	return floatingInset(pageId)
+}
+
+export function onMaskTap(callback : MaskTap) : void {
+	listen(callback)
+}
+
+export const showMaskRegionsChecked : ShowMaskRegionsChecked = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number, onReady : (ready : boolean) => void) : void {
+	const rects : number[] = []
+	for (const item of windowStrips) rects.push(item.top, item.bottom)
+	onReady(show(pageId, contentTop, rects, topAlpha, windowAlpha))
+}
+
+export const showMaskRegions : ShowMaskRegions = function (pageId : string | null, contentTop : number, windowStrips : MaskStrip[], topAlpha : number, windowAlpha : number) : void {
+	showMaskRegionsChecked(pageId, contentTop, windowStrips, topAlpha, windowAlpha, (_ready : boolean) => {})
+}
+
+export const setMaskRegionAlphas : SetMaskRegionAlphas = update
+export const hideMask : HideMask = hide

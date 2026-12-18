@@ -433,6 +433,10 @@ function save() {
 | [Motion 数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化) | Web、微信使用 Canvas 2D。App 由调用方显示完整目标文字 | Web、微信与 Lite 相同。Android 使用 Canvas，鸿蒙使用独立 native-view 与 ArkGraphics2D，iOS 使用 Core Text 和 Metal。绘制不可用时由调用方显示完整目标文字 |
 | 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 
+鸿蒙 App 使用分段器、滑块等组件的触感反馈时，Lite 和标准版都需要宿主在 [`harmony-configs/entry/src/main/module.json5`](../harmony-configs/entry/src/main/module.json5) 的 `module.requestPermissions` 中加入 `{ "name": "ohos.permission.VIBRATE" }`，保留宿主原有入口和权限，重新构建并安装运行包。触感反馈还受手机「声音和振动 → 系统触感反馈」控制。
+
+标准版在 Android、iOS 和鸿蒙 App 上通过 [mio-native-mask](../uni_modules/mio-native-mask/) 补齐内容区外的遮罩。升级插件后需重建运行包。默认覆盖导航栏和 tabBar，传入 `:cover-tab-bar="false"` 可保留底栏操作。`transparent` 只隐藏底色，仍拦截覆盖区域内的点击。可从[遮罩示例](../pages/component/mask.uvue)进入「tab 页自检」核对。
+
 标准版保留原有的局部增强，例如抽屉的关闭按钮和裁剪工具栏。并非所有控件同时提供玻璃与系统模式。正在使用标准版专属属性或类型的页面，迁入 Lite 时先删除这些引用。Lite 发布时只取生成的 Lite 目录，开发仓库包含标准版源码。
 
 ## 公历与时间

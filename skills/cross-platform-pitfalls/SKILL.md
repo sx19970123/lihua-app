@@ -9,7 +9,7 @@ description: 排查和记录本仓 uni-app x、Mio UI 与 Motion 在鸿蒙、And
 
 | 运行环境 | 从现象找记录 |
 | --- | --- |
-| [鸿蒙](references/harmony.md) | 轨道不展开、把手越界、读数缺位、相邻提示消失时收起跳帧、FrameNode、镜像导出缺图、振动 201 待查 |
+| [鸿蒙](references/harmony.md) | 轨道不展开、把手越界、读数缺位、相邻提示消失时收起跳帧、遮罩漏掉导航栏和 tabBar、切页残留、FrameNode、镜像导出缺图、拖动分段器不震、振动 201 或 14600101 |
 | [Android](references/android.md) | 点按闪现、松手惯性停顿或倒退、区间蓝边闪烁、竖向拖动被滚动截走、按压态残留、同步量测慢、文字覆盖层 |
 | [iOS App](references/ios.md) | 跨层遮挡、冷启动偶发回退、结束时闪回、阴影或滑钮留在原地 |
 | [Web / H5](references/web.md) | 小数裁切露边、样式被覆盖、列表引用错位、Safari 拖不动、滚动穿透、发行包丢位移 |
