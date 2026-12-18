@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import type { createNumberTrack } from '@/shared/mio/motion/number-track'
+import type { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 
 export const PRESS_MS = 150
 export const RESTORE_MS = 185

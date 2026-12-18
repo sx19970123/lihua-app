@@ -15,8 +15,8 @@ for (const [path, target, platform] of [
     ['harmony', 'APP-HARMONY', '鸿蒙']
 ]) {
     const source = name => import(mioSource('shared/mio/motion/' + name + '.ts', new Set(['APP', target])))
-    const { createBridge } = await source('bridge')
-    const { createMotionEngine } = await source('engine')
+    const { createBridge } = await source('platform/native/bridge')
+    const { createMotionEngine } = await source('core/engine')
 
     function rig(options = {}) {
         const time = frameClock()

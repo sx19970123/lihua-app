@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef } from 'vue'
-import { createNumberTrack } from '@/shared/mio/motion/number-track'
+import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 import { animateProgress } from './motion'
 import type { ValueSide } from './readout'
 

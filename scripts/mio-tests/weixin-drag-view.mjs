@@ -9,7 +9,7 @@ import { mioSource, mount, preprocess } from './runtime.mjs'
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, actual + ' 与 ' + expected + ' 不符')
 const weixin = new Set(['MP-WEIXIN'])
 const container = 'shared/mio/weixin-drag-view.uvue'
-const wxs = readFileSync(mioSource('shared/mio/motion/motion-drag.wxs'), 'utf8')
+const wxs = readFileSync(mioSource('shared/mio/motion/platform/weixin/motion-drag.wxs'), 'utf8')
 const { createMotion, onMotionDrag } = await import(mioSource('shared/mio/motion/index.ts', weixin))
 
 // 按微信的组件作用域隔离查找。每个实例都使用相同的两个本地 id。

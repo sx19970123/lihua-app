@@ -5,8 +5,8 @@ import { setImmediate as flush } from 'node:timers/promises'
 import { nextTick } from 'vue'
 import { mioSource, mount } from './runtime.mjs'
 
-const { createNumberTrack } = await import(mioSource('shared/mio/motion/number-track.ts'))
-const { clock } = await import(mioSource('shared/mio/motion/clock.ts'))
+const { createNumberTrack } = await import(mioSource('shared/mio/motion/core/number-track.ts'))
+const { clock } = await import(mioSource('shared/mio/motion/core/clock.ts'))
 
 function timeline(t) {
     const callbacks = new Set()

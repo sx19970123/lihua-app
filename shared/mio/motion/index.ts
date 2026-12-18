@@ -1,23 +1,23 @@
-import { createMotionEngine, type Backend } from './engine'
-import { createFrameRateSetter } from './frame-rate'
+import { createMotionEngine, type Backend } from './core/engine'
+import { createFrameRateSetter } from './core/frame-rate'
 import type { MotionOptions } from './types'
 export type * from './types'
 
 let backend: Backend | undefined
 let updateFrameRate: ((enabled: boolean) => void) | undefined
 // #ifdef WEB
-import { web } from './web'
+import { web } from './platform/web/web'
 backend = web
 // #endif
 // #ifdef MP-WEIXIN
-import { weixin } from './weixin'
-export { onMotionDrag } from './weixin-drag'
-export { onMotionPan } from './weixin-pan'
+import { weixin } from './platform/weixin/weixin'
+export { onMotionDrag } from './platform/weixin/weixin-drag'
+export { onMotionPan } from './platform/weixin/weixin-pan'
 backend = weixin
 // #endif
 // @mio:standard
 // #ifdef APP-IOS || APP-ANDROID || APP-HARMONY
-import { nativeMotion } from './native'
+import { nativeMotion } from './platform/native/native'
 import { setMotionHighFrameRate } from '@/uni_modules/mio-native-motion'
 backend = nativeMotion
 if (typeof setMotionHighFrameRate === 'function') updateFrameRate = setMotionHighFrameRate

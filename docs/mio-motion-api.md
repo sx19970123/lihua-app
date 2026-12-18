@@ -194,7 +194,7 @@ job.resume()
 - `state` 为 `running`、`paused`、`finished`、`cancelled` 或 `failed`。`duration` 是单轮时长，`time` 是考虑往返方向的当前轮时间。延时与缓动会影响实际位移，不能用 `time / duration` 直接推断屏幕上的位置。零时长可能同步完成，回调中避免读取尚未完成赋值的句柄变量。
 - `path` 为 `android`、`harmony`、`ios`、`web`、`weixin`、`script` 或 `instant`。`reason` 提供选择通用路径或失败的原因。自动选择通用路径会通知 `onFallback`。写入不可恢复地失败会通知 `onError`。指定 `createMotion({ driver: 'script' })` 可做对照，主动选择通用实现不报回退。
 
-鸿蒙和 Android标准版将整组[原始轨道](../shared/mio/motion/native-tracks.ts)分别交给 [ArkTS 播放器](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionPlayback.ets)和 [Kotlin](../uni_modules/mio-native-motion/utssdk/app-android/MotionPlayback.kt)。变换、透明度、渐变、数字融合和前景虚化可混合编排。按原始角度和两轴缩放独立求值，支持多圈旋转、负缩放、镜像过零、循环和反向。用独立的 `<view :flatten="false">` 包含运动内容，挂载后再提交。任一目标不可写，或组内包含普通颜色、布局、圆角或自定义 `effect`，整组使用通用时钟。
+鸿蒙和 Android标准版将整组[原始轨道](../shared/mio/motion/platform/native/native-tracks.ts)分别交给 [ArkTS 播放器](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionPlayback.ets)和 [Kotlin](../uni_modules/mio-native-motion/utssdk/app-android/MotionPlayback.kt)。变换、透明度、渐变、数字融合和前景虚化可混合编排。按原始角度和两轴缩放独立求值，支持多圈旋转、负缩放、镜像过零、循环和反向。用独立的 `<view :flatten="false">` 包含运动内容，挂载后再提交。任一目标不可写，或组内包含普通颜色、布局、圆角或自定义 `effect`，整组使用通用时钟。
 
 普通补间和时间线在 iOS 和 Web 可以整组执行已知的变换、透明度和渐变位移，普通补间提交端点和曲线。弹簧、多轴异步和大角度旋转按需要预采样。单通道超过 600 个关键点、存在中段离散跳变、负缩放或相邻采样角度相差至少 180°，都会整组使用通用时钟。需要数值绘制、颜色、圆角、布局或插件不可用时也走通用时钟。原生执行过程中丢失图层时按经过时间接续。已回退的任务不会因暂停、反向或跳转再次试探同一个插件。启动新任务时会重新选择。`fx.scene` 在 Android、鸿蒙和 iOS 标准版由原生显示时钟采样，允许负缩放和多圈旋转。
 

@@ -4,7 +4,7 @@ import { observeElementSize, readElementRect, validBox } from '@/utils/mio/compo
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { DRAG_SLOP, findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 import { damp } from '@/utils/mio/damping'
-import { createNumberTrack } from '@/shared/mio/motion/number-track'
+import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 import type { MioProgressProps } from '../types'
 
 /** 触点只控制读数和轨道形变，按下和拉伸期间始终量取静止的触区。 */

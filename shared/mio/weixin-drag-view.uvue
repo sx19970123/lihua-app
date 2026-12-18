@@ -15,7 +15,7 @@
 <script setup lang="ts">
 	import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 	import { onMotionDrag } from '@/shared/mio/motion/index'
-	import { followCommand, type FollowPlan, type FollowSample } from '@/shared/mio/motion/weixin-drag'
+	import { followCommand, type FollowPlan, type FollowSample } from '@/shared/mio/motion/platform/weixin/weixin-drag'
 
 	const props = defineProps<{
 		/** 相对父节点定位的触摸区域。 */
@@ -58,7 +58,7 @@
 	defineExpose({ nodes, onMotionDrag, onFollow })
 </script>
 
-<script src="./motion/motion-drag.wxs" module="motionDrag" lang="wxs"></script>
+<script src="./motion/platform/weixin/motion-drag.wxs" module="motionDrag" lang="wxs"></script>
 
 <style scoped lang="scss">
 	.mio-drag-area { position: absolute; top: 0; bottom: 0; left: 0; right: 0; overflow: visible; }

@@ -1,4 +1,4 @@
-import type { FollowCadence } from '@/shared/mio/motion/follow'
+import type { FollowCadence } from '@/shared/mio/motion/gesture/follow'
 
 export type ControlStatus = { motionPath?: string, motionPipe?: boolean, motionCadence?: FollowCadence | null }
 

@@ -4,17 +4,17 @@
 
 **组件声明哪些输入驱动哪些属性，执行端在同一时刻算出整组结果。** 例如一个进度同时驱动面板位移、缩放和遮罩透明度。组件只在需要时读取状态或接收越过阈值的通知。
 
-本仓库的 [Motion 共享层](../shared/mio/motion/)提供 [`MotionValue`](../shared/mio/motion/value.ts)、[派生计算](../shared/mio/motion/expression.ts)、[多节点场景](../shared/mio/motion/scene.ts)及[二维手势](../shared/mio/motion/pan.ts)。标准版 Android 可交给 Kotlin，鸿蒙可交给 ArkTS，iOS 可交给 Swift，Web 两版用浏览器动画和主指针，微信两版用 WXS 跑手势联动。其余情况见[五端执行与回退](#五端执行与回退)。
+本仓库的 [Motion 共享层](../shared/mio/motion/)提供 [`MotionValue`](../shared/mio/motion/scene/value.ts)、[派生计算](../shared/mio/motion/scene/expression.ts)、[多节点场景](../shared/mio/motion/scene/scene.ts)及[二维手势](../shared/mio/motion/gesture/pan.ts)。标准版 Android 可交给 Kotlin，鸿蒙可交给 ArkTS，iOS 可交给 Swift，Web 两版用浏览器动画和主指针，微信两版用 WXS 跑手势联动。其余情况见[五端执行与回退](#五端执行与回退)。
 
 ## 现有接口能读到什么
 
 | 入口 | 可以依赖的结果 | 使用边界 |
 | --- | --- | --- |
-| [`MotionValue`](../shared/mio/motion/value.ts) | 同一时刻的值、速度、目标、阶段与剩余时间 | 用 `source` 区分脚本轨迹、浏览器时间与原生最近提交帧。实际可见图层另查 `presentation()` |
-| [`Playback`](../shared/mio/motion/playback.ts) | 状态、时长、当前轮时间、路径和原因 | 时间包含等待，进度比例不一定等于位移比例。要读位置与速度时保留输入的运动值 |
-| [`bindDrag`](../shared/mio/motion/drag.ts) | 一根轴上的连续位置映射到多个属性，`drag.value` 是最近通知或设置的值 | 同一触摸区后绑定的任务会取消前一个。需要双轴、条件或非线性映射时改用 `s.pan` |
-| [`s.pan`](../shared/mio/motion/pan.ts) | 两轴位移、速度、距离与拖动条件可直接参与绑定。松手、落位事件携带当前采样 | 输入只在本组可用，由手势或收尾轨迹持有。不会逐帧写回页面 |
-| [`effect`](../shared/mio/motion/properties.ts) | `effect.value` 能读到最后写入的数值 | 任意绘制回调让同一次播放走通用时钟，适用于画布和格式化输出 |
+| [`MotionValue`](../shared/mio/motion/scene/value.ts) | 同一时刻的值、速度、目标、阶段与剩余时间 | 用 `source` 区分脚本轨迹、浏览器时间与原生最近提交帧。实际可见图层另查 `presentation()` |
+| [`Playback`](../shared/mio/motion/core/playback.ts) | 状态、时长、当前轮时间、路径和原因 | 时间包含等待，进度比例不一定等于位移比例。要读位置与速度时保留输入的运动值 |
+| [`bindDrag`](../shared/mio/motion/gesture/drag.ts) | 一根轴上的连续位置映射到多个属性，`drag.value` 是最近通知或设置的值 | 同一触摸区后绑定的任务会取消前一个。需要双轴、条件或非线性映射时改用 `s.pan` |
+| [`s.pan`](../shared/mio/motion/gesture/pan.ts) | 两轴位移、速度、距离与拖动条件可直接参与绑定。松手、落位事件携带当前采样 | 输入只在本组可用，由手势或收尾轨迹持有。不会逐帧写回页面 |
+| [`effect`](../shared/mio/motion/core/properties.ts) | `effect.value` 能读到最后写入的数值 | 任意绘制回调让同一次播放走通用时钟，适用于画布和格式化输出 |
 
 [微信回归](../scripts/mio-tests/motion-platform.mjs)里，把手已移动到 42px，10px 步长的业务通知为 40px。接续动画要从 42px 开始。内部 `currentValues` 记住引擎上次写入的属性，原生播放或视图层跟手时可能滞后，不能直接公开成屏幕实时值。
 
@@ -101,13 +101,13 @@ const horizontal = inputs.get(x)
 
 Android、鸿蒙和 iOS 标准版使用含新插件的基座，目标节点挂载后再声明，建议显式设置 `:flatten="false"`。检查 `scene.path` 和 `job.path`，原生联动分别为 `android`、`harmony` 和 `ios`。自动选择脚本路径时查看 `reason`。指定 `driver: 'script'` 可在同一设备对照。
 
-1. [编译器](../shared/mio/motion/expression.ts)把输入、派生表达式、条件和绑定编成编号。[桥接层](../shared/mio/motion/bridge.ts)先取得全部宿主，声明只提交一次。修改目标、暂停、反向和跳转时只更新轨道，旧批次的迟到通知会被忽略。
+1. [编译器](../shared/mio/motion/scene/expression.ts)把输入、派生表达式、条件和绑定编成编号。[桥接层](../shared/mio/motion/platform/native/bridge.ts)先取得全部宿主，声明只提交一次。修改目标、暂停、反向和跳转时只更新轨道，旧批次的迟到通知会被忽略。
 2. [Kotlin](../uni_modules/mio-native-motion/utssdk/app-android/MotionScene.kt)、[ArkTS](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionScene.ets) 和 [Swift](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionScene.swift) 分别在本端的显示时钟上采样全部输入，按需计算表达式，计算成功后在同一帧内更新变换和透明度。暂停或全部到站时关闭显示时钟。常规帧不回传，越界、跨档、到站和错误才通知脚本。回调中可以重新定向或销毁场景。
 3. 支持平移、旋转、两轴缩放和透明度，允许负缩放与镜像过零。遇到宽高、圆角、同一输入供多个场景共享、宿主不可用或插件拒绝时，受影响的整组使用通用时钟。纯二维手势另由 [Android 手势层](../uni_modules/mio-native-motion/utssdk/app-android/MotionPan.kt)、[鸿蒙手势层](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionPan.ets) 和 [Swift 手势层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionPan.swift)复用同一套表达式计算与图层写入。
 
 用[管道回放](./mio-motion.md#跟手与管道对照)对比整数通知和连续绑定。旧版插件遇到无法解码的 `step` 指令时会拒绝这组计划，保留脚本路径。Android、鸿蒙和 iOS 默认跟随系统，可用[全局或单次配置](./mio-motion-api.md#刷新率策略)请求高刷。显示时钟统计按场景启用。
 
-**单轴跟手输入。** 普通场景沿用版本 1。正式 Slider 通过[内部绑定](../shared/mio/motion/scene-plan.ts)生成版本 2 的计划，`follow` 指向已挂载的手势和一个只读输入。挂载时核对当前触点，随后 [Android](../uni_modules/mio-native-motion/utssdk/app-android/MotionFollow.kt)、[鸿蒙](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionFollow.ets) 与 [iOS](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionFollow.swift) 的跟手层每次移动把手时直接更新场景。吸附只为其余输入启动显示时钟，轨道命令不能覆盖触点。跨越阈值和主动读取时才需要把对应坐标同步给脚本。卸载读数会解除绑定，原手势仍可继续。基座拒绝这份计划或运行时失去来源时，组件恢复原有的读数布局，调试页不再显示「+ 管道」。
+**单轴跟手输入。** 普通场景沿用版本 1。正式 Slider 通过[内部绑定](../shared/mio/motion/scene/scene-plan.ts)生成版本 2 的计划，`follow` 指向已挂载的手势和一个只读输入。挂载时核对当前触点，随后 [Android](../uni_modules/mio-native-motion/utssdk/app-android/MotionFollow.kt)、[鸿蒙](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionFollow.ets) 与 [iOS](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionFollow.swift) 的跟手层每次移动把手时直接更新场景。吸附只为其余输入启动显示时钟，轨道命令不能覆盖触点。跨越阈值和主动读取时才需要把对应坐标同步给脚本。卸载读数会解除绑定，原手势仍可继续。基座拒绝这份计划或运行时失去来源时，组件恢复原有的读数布局，调试页不再显示「+ 管道」。
 
 **读取状态。** 同步属性 `value.value`、`velocity` 和 `target` 供脚本按轨迹查询。调用快照时若读不到原生进度，来源退回 `trajectory`。呈现层可能比最近一次提交晚一帧，也可能还不存在。仿射矩阵无法唯一反推多圈角度、镜像方向或单个输入的瞬时速度，因此 `presentation()` 只返回实际读到的层属性。连续操作用上一次提交的轨道时间接续。
 
@@ -170,7 +170,7 @@ const deck = fx.scene(s => {
 
 ## 状态与执行
 
-例如 `pan.x.mul(0.16).clamp(-16, 16)` 表达「横向每移动 1px 转 0.16°，最多转 16°」。执行端可将它解析成下面的计算顺序。内部的[场景计划](../shared/mio/motion/scene-plan.ts)与[手势规则](../shared/mio/motion/pan.ts)由引擎维护，业务只依赖公开声明。
+例如 `pan.x.mul(0.16).clamp(-16, 16)` 表达「横向每移动 1px 转 0.16°，最多转 16°」。执行端可将它解析成下面的计算顺序。内部的[场景计划](../shared/mio/motion/scene/scene-plan.ts)与[手势规则](../shared/mio/motion/gesture/pan.ts)由引擎维护，业务只依赖公开声明。
 
 | 编号 | 运算 | 输入 | 当 x 为 120px |
 | --- | --- | --- | --- |
@@ -190,8 +190,8 @@ const deck = fx.scene(s => {
 | --- | --- | --- | --- |
 | iOS 标准版 | Swift 按显示时钟采样，整组写入变换与透明度 | UIKit 主触点与 Swift 规则共用一个计划，松手后按需启动显示时钟 | 新基座下的滚动竞争、低电量与高刷真机 |
 | iOS Lite | 通用时钟 | 通用触摸，直接写节点，松手按通用时钟推进 | 与标准版的同机对照 |
-| Web 两版 | [Web Animations](../shared/mio/motion/web-scene.ts) 预采样已知轨迹，所有节点共享起点 | 主指针捕获，事件中计算并写入，松手使用帧时钟 | 移动 Safari 与真实滚动竞争 |
-| 微信两版 | 显式 `fx.value` 轨迹使用通用时钟 | [WXS](../shared/mio/motion/motion-pan.wxs) 本地计算触摸、条件、松手分支与回位。触摸区和目标在同一组件作用域 | 真机后台恢复、滚动让位和低端设备 |
+| Web 两版 | [Web Animations](../shared/mio/motion/platform/web/web-scene.ts) 预采样已知轨迹，所有节点共享起点 | 主指针捕获，事件中计算并写入，松手使用帧时钟 | 移动 Safari 与真实滚动竞争 |
+| 微信两版 | 显式 `fx.value` 轨迹使用通用时钟 | [WXS](../shared/mio/motion/platform/weixin/motion-pan.wxs) 本地计算触摸、条件、松手分支与回位。触摸区和目标在同一组件作用域 | 真机后台恢复、滚动让位和低端设备 |
 | Android 标准版 | Kotlin 通过 Choreographer 采样，整组写入 View | MotionEvent 主触点、表达式和松手决策共用同一计划 | [60 Hz 真机已验证](./mio-motion.md#android-真机验证)，高刷和旧系统待测 |
 | Android Lite | 通用时钟 | 通用触摸 | 已验证独立工程与单把手 Slider |
 | 鸿蒙标准版 | ArkTS 在 DisplaySync 采样，向 UniElement 写入变换和透明度 | 首个触点、表达式、松手条件与收尾共用计划 | [真机验证](./mio-motion.md#鸿蒙真机验证)，样式读取不代表已经上屏 |

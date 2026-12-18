@@ -1,5 +1,5 @@
 // node 22.18+。仅发布登记过的组件，避免把其他窗口正在开发的目录带进产物。
-import { readFileSync, readdirSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
@@ -69,15 +69,29 @@ const motionStandardOnly = new Set(['mio-motion/native.ts', 'mio-motion/native-t
 const moduleFile = /\.(?:uvue|ts|scss|wxs)$/
 const imports = /(?:<(?:style|script)\b[^>]*\bsrc\s*=\s*|\bfrom\s+|(?:^|\s)@?import\s*\(?\s*|\b(?:url|require)\(\s*)['"]([^'"\r\n]+)['"]/gm
 
+// Motion 源码按职责分目录，发布时保留原有的模块和 WXS 路径。文件与引用使用同一套映射。
+function publishedPath(path, mappings, source = path) {
+    const mapping = mappings.find(([dir]) => path === dir || path.startsWith(dir + '/'))
+    assert(mapping, source + ' 引用了未登记的依赖 ' + path)
+    const [dir, dest] = mapping
+    if (dest === motion.id && path !== dir) {
+        // 先校验完整源码路径，避免移除目录后同名文件掩盖错误引用。
+        if (source !== path) {
+            const target = posix.extname(path) ? path : path + '.ts'
+            assert(existsSync(join(root, target)), source + ' 缺少 Motion 依赖 ' + path)
+        }
+        return dest + '/' + posix.basename(path)
+    }
+    return dest + path.slice(dir.length)
+}
+
 // 同时处理别名和相对路径。组件与共享代码在交付包内的相对层级可能不同。
 function publishImports(text, source, file, mappings) {
     return text.replace(imports, (match, request) => {
         const relative = request.startsWith('.')
         if (!relative && !request.startsWith('@/')) return match
         const path = relative ? posix.join(posix.dirname(source), request) : posix.normalize(request.slice(2))
-        const mapping = mappings.find(([dir]) => path === dir || path.startsWith(dir + '/'))
-        assert(mapping, source + ' 引用了未登记的依赖 ' + request)
-        const target = mapping[1] + path.slice(mapping[0].length)
+        const target = publishedPath(path, mappings, source)
         let next = relative ? posix.relative(posix.dirname(file), target) : alias + target
         if (relative && !next.startsWith('.')) next = './' + next
         return match.replace(request, next)
@@ -130,18 +144,20 @@ function collect(lite, standalone) {
     // 先匹配具体的 Motion 入口，再匹配 UI 的 shared/mio，避免生成两份引擎。
     const mappings = standalone ? motionSources : [motionSource, ...sources]
     const dependencies = standalone ? motionPlugins : plugins
-    function visit(sourceDir, dir) {
+    function visit(sourceDir) {
         for (const entry of readdirSync(join(root, sourceDir), { withFileTypes: true })) {
             if (entry.name.startsWith('.')) continue
             const source = sourceDir + '/' + entry.name
             if (source === motionSource[0]) continue
-            const file = dir + '/' + entry.name
-            const rel = file.slice('mio-ui/'.length)
-            if (lite && (motionStandardOnly.has(file) || standardOnly.has(rel) || /^native-.*\.uvue$/.test(entry.name))) continue
             if (entry.isDirectory()) {
-                visit(source, file)
+                if (lite && source === motionSource[0] + '/platform/native') continue
+                visit(source)
                 continue
             }
+            const file = publishedPath(source, mappings)
+            const rel = file.slice('mio-ui/'.length)
+            if (lite && (standardOnly.has(rel) || /^native-.*\.uvue$/.test(entry.name))) continue
+            assert(!files.has(file), source + ' 与其他文件的发布路径冲突 ' + file)
             assert(entry.isFile(), '禁止打包外部链接 ' + file)
             const data = readFileSync(join(root, source))
             if (file.endsWith('.ttf')) files.set(file, data)
@@ -153,7 +169,7 @@ function collect(lite, standalone) {
         }
     }
     for (const [source, dir] of standalone ? motionSources : sources) {
-        if (!lite || !dependencies.includes(dir)) visit(source, dir)
+        if (!lite || !dependencies.includes(dir)) visit(source)
     }
     const pkg = structuredClone(standalone ? motion : metadata)
     pkg.displayName += lite ? ' Lite' : ' Standard'

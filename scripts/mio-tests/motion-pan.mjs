@@ -9,16 +9,16 @@ import { frameClock } from './motion-view.mjs'
 import { mioSource } from './runtime.mjs'
 
 const flags = new Set(['MP-WEIXIN'])
-const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
-const { createMotionEngine: weixin } = await import(mioSource('shared/mio/motion/engine.ts', flags))
-const { onMotionPan } = await import(mioSource('shared/mio/motion/weixin-pan.ts', flags))
-const { createMotionEngine: web } = await import(mioSource('shared/mio/motion/engine.ts', new Set(['WEB'])))
-const wxSource = readFileSync(mioSource('shared/mio/motion/motion-pan.wxs'), 'utf8')
+const { createBridge } = await import(mioSource('shared/mio/motion/platform/native/bridge.ts'))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
+const { createMotionEngine: weixin } = await import(mioSource('shared/mio/motion/core/engine.ts', flags))
+const { onMotionPan } = await import(mioSource('shared/mio/motion/platform/weixin/weixin-pan.ts', flags))
+const { createMotionEngine: web } = await import(mioSource('shared/mio/motion/core/engine.ts', new Set(['WEB'])))
+const wxSource = readFileSync(mioSource('shared/mio/motion/platform/weixin/motion-pan.wxs'), 'utf8')
 
 const wcc = process.env.MIO_WCC ?? '/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec/wcc'
 test('微信原生模板编译器能编译单轴和二维手势 WXS', { skip: existsSync(wcc) ? false : '未安装微信开发者工具，可指定 MIO_WCC' }, () => {
-    const dir = fileURLToPath(new URL('../../shared/mio/motion/', import.meta.url))
+    const dir = fileURLToPath(new URL('../../shared/mio/motion/platform/weixin/', import.meta.url))
     execFileSync(wcc, ['./motion-pan.wxs', './motion-drag.wxs'], { cwd: dir })
 })
 

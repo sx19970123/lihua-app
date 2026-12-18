@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { damp } from '@/utils/mio/damping'
-import { createNumberTrack } from '@/shared/mio/motion/number-track'
+import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 import { planMagneticImpact } from '@/utils/mio/magnetic-impact'
 import { SWITCH_CAPSULE_TRAVEL, SWITCH_CAPSULE_WIDTH } from '../tokens'
 import type { SwitchProps } from '../types'

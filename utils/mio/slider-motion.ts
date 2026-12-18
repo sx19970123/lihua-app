@@ -1,4 +1,4 @@
-import { sampleSpringFrom } from '@/shared/mio/motion/elastic'
+import { sampleSpringFrom } from '@/shared/mio/motion/gesture/elastic'
 import { rubber } from './damping'
 
 export type SliderFrame = {

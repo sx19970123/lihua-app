@@ -3,11 +3,11 @@ import test from 'node:test'
 import { mioSource } from './runtime.mjs'
 
 const source = file => import(mioSource('shared/mio/motion/' + file + '.ts', new Set(['WEB'])))
-const { createMotionEngine } = await source('engine')
-const { createBridge } = await source('bridge')
-const { cssGradient } = await source('gradient-css')
-const { web } = await source('web')
-const { weixin } = await source('weixin')
+const { createMotionEngine } = await source('core/engine')
+const { createBridge } = await source('platform/native/bridge')
+const { cssGradient } = await source('platform/shared/gradient-css')
+const { web } = await source('platform/web/web')
+const { weixin } = await source('platform/weixin/weixin')
 const browser = { ...web, attachGradient: cssGradient('web', () => true) }
 const from = { colors: ['#456', '#ffff', '#445566ff'], width: .5, position: -.25 }
 const to = { position: 1.25 }
@@ -212,7 +212,7 @@ test('旧基座、缺失裁切能力与样式提交半途失败时保持原文�
 })
 
 test('微信背景与遮罩一轮只在两端写入，暂停后恢复各自通道与原始过渡', async t => {
-    const { clock } = await source('clock')
+    const { clock } = await source('core/clock')
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     t.mock.method(clock, 'now', () => Date.now())
     const { fx, advance, clocks } = engine(weixin)

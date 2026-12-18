@@ -66,7 +66,7 @@
 </script>
 
 <!-- #ifdef MP-WEIXIN -->
-<script src="../../shared/mio/motion/motion-pan.wxs" module="motionPan" lang="wxs"></script>
+<script src="../../shared/mio/motion/platform/weixin/motion-pan.wxs" module="motionPan" lang="wxs"></script>
 <!-- #endif -->
 
 <style scoped lang="scss">

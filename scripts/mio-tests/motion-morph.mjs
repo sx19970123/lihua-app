@@ -5,11 +5,11 @@ import { frameClock } from './motion-view.mjs'
 import { mioSource } from './runtime.mjs'
 
 const load = (name, flags) => import(mioSource('shared/mio/motion/' + name + '.ts', flags))
-const { createMotionEngine } = await load('engine')
-const { createBridge } = await load('bridge')
-const { signedDistance } = await load('morph-field')
-const { soften } = await load('morph-paint')
-const { morphPlan } = await load('morph-plan')
+const { createMotionEngine } = await load('core/engine')
+const { createBridge } = await load('platform/native/bridge')
+const { signedDistance } = await load('effects/morph-field')
+const { soften } = await load('effects/morph-paint')
+const { morphPlan } = await load('effects/morph-plan')
 const config = { width: 96, height: 48, fontSize: 28, pixelRatio: 1, from: '123', to: '456' }
 const host = () => ({ style: { setProperty(name, value) { this[name] = value } }, isConnected: true })
 
@@ -90,7 +90,7 @@ test('固定位数字位、曲线范围和绘制预算在挂载前验证，形�
 
 for (const platform of ['WEB', 'MP-WEIXIN']) {
     const flags = new Set([platform])
-    const backend = platform === 'WEB' ? (await load('web', flags)).web : (await load('weixin', flags)).weixin
+    const backend = platform === 'WEB' ? (await load('platform/web/web', flags)).web : (await load('platform/weixin/weixin', flags)).weixin
     const rig = (opts = {}) => {
         const timer = frameClock(), node = host(), draw = canvas()
         const fx = createMotionEngine({}, backend, timer.clock)

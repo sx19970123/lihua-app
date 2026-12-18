@@ -4,8 +4,8 @@ import { mioSource } from './runtime.mjs'
 import { frameClock } from './motion-view.mjs'
 
 const webFlags = new Set(['WEB'])
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts', webFlags))
-const { web } = await import(mioSource('shared/mio/motion/web.ts', webFlags))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts', webFlags))
+const { web } = await import(mioSource('shared/mio/motion/platform/web/web.ts', webFlags))
 const linear = { duration: 400, ease: 'linear' }
 
 function rig(options = {}) {

@@ -1,4 +1,4 @@
-// 数值协议与 shared/mio/motion/scene-plan 的 describeTrack 一致。时间轴为毫秒，弹簧按秒求值。
+// 数值协议与 shared/mio/motion/scene/scene-plan 的 describeTrack 一致。时间轴为毫秒，弹簧按秒求值。
 export function ensure(condition: boolean): void {
   if (!condition) throw new Error('无效的 Motion 计划')
 }

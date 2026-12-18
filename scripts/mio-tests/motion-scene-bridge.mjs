@@ -3,8 +3,8 @@ import test from 'node:test'
 import { frameClock } from './motion-view.mjs'
 import { mioSource } from './runtime.mjs'
 
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
-const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
+const { createBridge } = await import(mioSource('shared/mio/motion/platform/native/bridge.ts'))
 const { createCropContext } = await import(mioSource('components/mio-image-cropper/crop-context.ts'))
 const { createCropMotion, BACKDROP_FADE_MS } = await import(mioSource('components/mio-image-cropper/core/crop-motion.ts'))
 const linear = { duration: 400, ease: 'linear' }

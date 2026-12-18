@@ -6,11 +6,11 @@ import { frameClock } from './motion-view.mjs'
 import { mioSource, mount } from './runtime.mjs'
 
 const web = new Set(['WEB'])
-const { attachFollow: pointer } = await import(mioSource('shared/mio/motion/follow.ts', web))
-const { attachFollow: script } = await import(mioSource('shared/mio/motion/follow.ts'))
-const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
+const { attachFollow: pointer } = await import(mioSource('shared/mio/motion/gesture/follow.ts', web))
+const { attachFollow: script } = await import(mioSource('shared/mio/motion/gesture/follow.ts'))
+const { createBridge } = await import(mioSource('shared/mio/motion/platform/native/bridge.ts'))
 const { linkSliderPipe } = await import(mioSource('components/mio-slider/core/pipe.ts'))
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 
 function node() {
     const listeners = {}, writes = []

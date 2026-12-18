@@ -1,6 +1,6 @@
 import type { Motion } from '@/shared/mio/motion/types'
-import type { FollowDriver } from '@/shared/mio/motion/follow'
-import { linkFollow } from '@/shared/mio/motion/scene-plan'
+import type { FollowDriver } from '@/shared/mio/motion/gesture/follow'
+import { linkFollow } from '@/shared/mio/motion/scene/scene-plan'
 import { bindValuePipe, type PipeNodes } from '@/shared/mio/track/pipe'
 import { VALUE_PUSH_SPEED, VALUE_SNAP_AT, valuePitch, type ValueEnd, type createTrackValueLayout } from '@/shared/mio/track/readout'
 import { VALUE_SNAP_MS } from '@/shared/mio/track/readout-motion'

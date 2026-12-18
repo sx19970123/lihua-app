@@ -60,7 +60,7 @@ test('液态文字融合十组输入独立复位，手势隐藏播放操作，�
 // 让 Vue 等到组件自己的挂载信号，随后使用真实时间线和可控时钟，只替换最终绘制器。
 async function morphStage(t, mode, platform = 'WEB', fallback = false) {
     const targets = new Set(platform === 'APP-IOS' ? ['APP', platform] : [platform])
-    const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts', targets))
+    const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts', targets))
     const { advance, clock, frames } = frameClock()
     const near = ref(true), theme = reactive({ isDark: false })
     const paints = [], requests = [], plans = [], changes = []
@@ -570,7 +570,7 @@ test('跟手 G 显示正式 Slider 路径，管道切换输入、隐藏和复位
 })
 
 test('Motion 管道在整数之间连续挤压，双向吸附、换字、固定文字、重播与卸载共用一个时钟', async t => {
-    const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
+    const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
     const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' ≠ ' + b)
     const node = () => {
         const style = { setProperty(k, v) { style[k] = v } }

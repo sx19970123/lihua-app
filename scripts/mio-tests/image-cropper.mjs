@@ -6,7 +6,7 @@ import { frameClock, mountMotionView, view } from './motion-view.mjs'
 import { mioSource } from './runtime.mjs'
 
 const { transitionDurations, transitionStrategies } = await import(mioSource('components/mio-motion-transition/presets.ts'))
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 const { createCropContext } = await import(mioSource('components/mio-image-cropper/crop-context.ts'))
 const { cover, midpoint } = await import(mioSource('components/mio-image-cropper/core/geometry.ts'))
 const { createCropMotion, BACKDROP_FADE_MS } = await import(mioSource('components/mio-image-cropper/core/crop-motion.ts'))

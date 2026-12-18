@@ -110,7 +110,7 @@
 	import MotionStage from './motion/stage.uvue'
 	import { dragCases, sampleFor, scenes } from './motion/scenes'
 	import { controlCadence, controlPath, type ControlStatus } from './motion/control-path'
-	import { clock } from '@/shared/mio/motion/clock'
+	import { clock } from '@/shared/mio/motion/core/clock'
 	import { createDragLog } from './motion/drag-log'
 	import type { LabStatus, Command } from './motion/scenes'
 

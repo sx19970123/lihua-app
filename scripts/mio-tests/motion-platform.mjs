@@ -6,8 +6,8 @@ import { mioSource } from './runtime.mjs'
 
 const source = (platform, file) => import(mioSource('shared/mio/motion/' + file + '.ts', new Set([platform])))
 const { createMotion: webMotion } = await source('WEB', 'index')
-const { web } = await source('WEB', 'web')
-const { createMotionEngine } = await source('WEB', 'engine')
+const { web } = await source('WEB', 'platform/web/web')
+const { createMotionEngine } = await source('WEB', 'core/engine')
 
 function element() {
     const values = {}, animations = []
@@ -163,7 +163,7 @@ test('Web 主指针捕获、次指忽略、正交滚动、丢失捕获、离开�
 })
 
 const { createMotion: wxMotion, onMotionDrag } = await source('MP-WEIXIN', 'index')
-const { clock } = await source('MP-WEIXIN', 'clock')
+const { clock } = await source('MP-WEIXIN', 'core/clock')
 
 function timers(t) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
@@ -253,7 +253,7 @@ test('微信多段、混合和非线性中途反播整组回退，回退后不�
     assert.equal(a.x, 0)
 })
 
-const wxs = readFileSync(new URL('../../shared/mio/motion/motion-drag.wxs', import.meta.url), 'utf8')
+const wxs = readFileSync(new URL('../../shared/mio/motion/platform/weixin/motion-drag.wxs', import.meta.url), 'utf8')
 function view(t, { forced = false, missing = false, ...config } = {}) {
     const tick = timers(t), api = wxMotion({ driver: forced ? 'script' : 'auto' })
     const module = { exports: {} }, state = {}, messages = [], frames = []

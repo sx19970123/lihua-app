@@ -5,8 +5,8 @@ import { nextTick } from 'vue'
 import { frameClock } from './motion-view.mjs'
 import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
-const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
+const { createBridge } = await import(mioSource('shared/mio/motion/platform/native/bridge.ts'))
 const { transitionStrategies, transitionDurations, playMotion } = await import(mioSource('components/mio-motion-transition/presets.ts'))
 const legacy = await import(mioSource('components/mio-transition/presets.ts'))
 

@@ -17,7 +17,7 @@
 	import { createValueLayout, fillOpacity, SLIDER_METRICS, sliderShape, valueBounds, valueGlyphs,
 		valueSpace, type ValueSide } from '@/components/mio-slider/core/layout'
 	import { useValueTransfer } from '@/shared/mio/track/readout-motion'
-	import { createNumberTrack } from '@/shared/mio/motion/number-track'
+	import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 	import { darkPalette, lightPalette, pickTextOn } from '@/utils/mio/components/color'
 	import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
 	import { useMioTheme } from '@/utils/mio/theme'

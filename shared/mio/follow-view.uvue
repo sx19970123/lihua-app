@@ -14,10 +14,10 @@
 
 <script setup lang="ts">
 	import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-	import { attachFollow, type AttachFollow, type FollowPlan, type FollowDriver, type FollowSample } from '@/shared/mio/motion/follow'
+	import { attachFollow, type AttachFollow, type FollowPlan, type FollowDriver, type FollowSample } from '@/shared/mio/motion/gesture/follow'
 	// @mio:standard
 	// #ifdef APP-IOS || APP-ANDROID || APP-HARMONY
-	import { nativeMotion } from '@/shared/mio/motion/native'
+	import { nativeMotion } from '@/shared/mio/motion/platform/native/native'
 	// #endif
 	// @mio:end
 

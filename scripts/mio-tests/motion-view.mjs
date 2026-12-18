@@ -3,7 +3,7 @@ import { compile, createRenderer } from 'vue'
 import { parse } from 'vue/compiler-sfc'
 import { loadComponent, mioSource, preprocess } from './runtime.mjs'
 
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 
 // 运行真实模板和 setup，未登记的子组件只保留节点与属性。
 export async function view(path, mocks = {}, components = {}) {

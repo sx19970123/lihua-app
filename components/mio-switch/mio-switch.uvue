@@ -89,7 +89,7 @@ import WeixinDragView from '@/shared/mio/weixin-drag-view.uvue'
 // #ifndef MP-WEIXIN
 import FollowView from '@/shared/mio/follow-view.uvue'
 // #endif
-import type { FollowPlan, FollowSample } from '@/shared/mio/motion/follow'
+import type { FollowPlan, FollowSample } from '@/shared/mio/motion/gesture/follow'
 import { DRAG_SLOP } from '@/utils/mio/components/touch'
 
 defineOptions({ externalClasses: ['root-class'] })

@@ -3,9 +3,9 @@ import test from 'node:test'
 import { frameClock } from './motion-view.mjs'
 import { mioSource } from './runtime.mjs'
 
-const { retarget, continuousMotion } = await import(mioSource('shared/mio/motion/continuity.ts'))
-const { sample, velocity } = await import(mioSource('shared/mio/motion/timeline.ts'))
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
+const { retarget, continuousMotion } = await import(mioSource('shared/mio/motion/scene/continuity.ts'))
+const { sample, velocity } = await import(mioSource('shared/mio/motion/core/timeline.ts'))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 const { transitionStrategies: { rotate, mirror } } = await import(mioSource('components/mio-motion-transition/presets.ts'))
 const near = (actual, expected, tolerance = 1e-6) =>
     assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} 应接近 ${expected}`)

@@ -219,8 +219,8 @@ test('鸿蒙按住滑块再纵拖让给页面，横拖只接管主触点，释�
 })
 
 test('鸿蒙数字场与 TS 在直接、分段、模糊换字的透明度和换目标快照上逐像素一致', async () => {
-    const ts = await import(mioSource('shared/mio/motion/morph-field.ts'))
-    const { morphPlan } = await import(mioSource('shared/mio/motion/morph-plan.ts'))
+    const ts = await import(mioSource('shared/mio/motion/effects/morph-field.ts'))
+    const { morphPlan } = await import(mioSource('shared/mio/motion/effects/morph-plan.ts'))
     const config = { from: '123', to: '456', width: 96, height: 47, fontSize: 24, pixelRatio: 1.5 }
     for (const option of [{ via: [] }, { via: 'liquid' }, { effect: 'crossfade' }, { via: [
         { at: .15, shape: 'dots' }, { at: .63, shape: 'capsule' }, { at: .78, shape: {
@@ -249,7 +249,7 @@ test('鸿蒙数字场与 TS 在直接、分段、模糊换字的透明度和换�
 })
 
 test('鸿蒙渐变对齐 TS 的色标、颜色和光带位置，清理普通背景时显式撤销渐变', async () => {
-    const { gradientPlan, gradientPose } = await import(mioSource('shared/mio/motion/gradient.ts'))
+    const { gradientPlan, gradientPose } = await import(mioSource('shared/mio/motion/effects/gradient.ts'))
     const plan = gradientPlan('background', { colors: ['#125a', '#b309f7ff', '#edef1200'], width: .5, position: -.25 },
         { colors: ['#ef32', '#842abc11', '#ffffff'], position: 1.25, stops: [.01, .4, .9], angle: 167 })
     const ramp = new native.Ramp(plan)

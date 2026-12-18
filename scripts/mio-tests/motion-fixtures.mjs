@@ -2,13 +2,13 @@
 import { mioSource } from './runtime.mjs'
 
 const source = name => import(mioSource('shared/mio/motion/' + name + '.ts'))
-const { retarget } = await source('continuity')
-const { curveFor } = await source('easing')
-const { createMotionEngine } = await source('engine')
-const { expressions, when } = await source('expression')
-const { clamp } = await source('properties')
-const { describeTrack } = await source('scene-plan')
-const { sample, velocity } = await source('timeline')
+const { retarget } = await source('scene/continuity')
+const { curveFor } = await source('core/easing')
+const { createMotionEngine } = await source('core/engine')
+const { expressions, when } = await source('scene/expression')
+const { clamp } = await source('core/properties')
+const { describeTrack } = await source('scene/scene-plan')
+const { sample, velocity } = await source('core/timeline')
 const { transitionStrategies: { rotate, mirror, move } } =
     await import(mioSource('components/mio-motion-transition/presets.ts'))
 

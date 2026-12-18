@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import type { Clock } from '@/shared/mio/motion/clock'
+import type { Clock } from '@/shared/mio/motion/core/clock'
 import type { DragCase } from './scenes'
 
 const PREFIX = '[MIO-DRAG] '

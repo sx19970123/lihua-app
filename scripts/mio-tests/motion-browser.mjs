@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix, sep } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { mioSource, preprocess } from './runtime.mjs'
@@ -14,11 +14,14 @@ import { mioSource, preprocess } from './runtime.mjs'
 function sources() {
     const imports = {}
     function add(name, file) {
-        const code = stripTypeScriptTypes(preprocess(file, new Set(['WEB']))).replaceAll("from './", "from 'motion/")
+        // data URL 没有相对路径基准，按源文件目录解析跨目录导入。
+        const code = stripTypeScriptTypes(preprocess(file, new Set(['WEB'])))
+            .replace(/\bfrom\s+['"](\.{1,2}\/[^'"]+)['"]/g, (_, path) => "from 'motion/" + posix.join(posix.dirname(name), path) + "'")
         imports['motion/' + name] = 'data:text/javascript;base64,' + Buffer.from(code).toString('base64')
     }
     const dir = mioSource('shared/mio/motion/')
-    for (const file of readdirSync(dir)) {
+    for (const path of readdirSync(dir, { recursive: true })) {
+        const file = path.split(sep).join('/')
         if (file.endsWith('.ts')) add(file.slice(0, -3), new URL(file, dir))
     }
     add('deck', new URL('../../laboratory/motion/swipe-deck.ts', import.meta.url))

@@ -3,11 +3,11 @@ import test from 'node:test'
 import { mioSource } from './runtime.mjs'
 
 const source = name => mioSource('shared/mio/motion/' + name + '.ts', new Set(['APP']))
-const { createMotionEngine } = await import(source('engine'))
+const { createMotionEngine } = await import(source('core/engine'))
 const { createMotion, motion, setMotionFrameRate } = await import(source('index'))
-const { createFrameRateSetter } = await import(source('frame-rate'))
-const { createBridge } = await import(source('bridge'))
-const { curveFor } = await import(source('easing'))
+const { createFrameRateSetter } = await import(source('core/frame-rate'))
+const { createBridge } = await import(source('platform/native/bridge'))
+const { curveFor } = await import(source('core/easing'))
 
 function target() {
     const listeners = new Map(), styles = {}, writes = []

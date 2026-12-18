@@ -146,7 +146,7 @@
 	import FollowView from '@/shared/mio/follow-view.uvue'
 	import ValuePipe from './parts/value-pipe.uvue'
 	// #endif
-	import type { FollowCadence, FollowDriver, FollowSample } from '@/shared/mio/motion/follow'
+	import type { FollowCadence, FollowDriver, FollowSample } from '@/shared/mio/motion/gesture/follow'
 	import type { SliderPipe } from './core/pipe'
 	import { GRADIENT_BLEED, gradientClip, gradientTails, scaledGradient } from '@/shared/mio/track/gradient'
 	import { useSliderInteraction } from './core/interaction'

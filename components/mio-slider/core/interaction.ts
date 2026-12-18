@@ -3,12 +3,12 @@ import { observeElementSize, readElementRect, validBox } from '@/utils/mio/compo
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
 import { DRAG_SLOP } from '@/utils/mio/components/touch'
-import { createAxisInput } from '@/shared/mio/motion/axis-input'
+import { createAxisInput } from '@/shared/mio/motion/gesture/axis-input'
 import { createTapMotion, useSliderMotion } from './motion'
 import { haptic } from '@/utils/mio/haptic'
 import { createScale, sameValue, sliderValue } from './scale'
 import type { SliderEmit, SliderProps } from '../types'
-import type { FollowPlan, FollowSample } from '@/shared/mio/motion/follow'
+import type { FollowPlan, FollowSample } from '@/shared/mio/motion/gesture/follow'
 
 const VELOCITY_WINDOW_MS = 90
 

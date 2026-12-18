@@ -21,9 +21,9 @@ const run = (...args) => execFileSync('xcrun', args, { encoding: 'utf8', timeout
 
 // 用真实的 API 生成原生执行参数，使序列化格式与 Swift 解码一起接受回归。
 async function fixtures() {
-    const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
+    const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
     const { bindValuePipe } = await import(mioSource('shared/mio/track/pipe.ts'))
-    const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
+    const { createBridge } = await import(mioSource('shared/mio/motion/platform/native/bridge.ts'))
     const { appendTransition } = await import(mioSource('components/mio-motion-transition/presets.ts'))
     const host = () => ({ style: { setProperty() {} } })
     const write = (name, data) => writeFileSync(join(app, name + '.json'), data)

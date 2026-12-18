@@ -4,7 +4,7 @@ import { reactive, watchEffect } from 'vue'
 import { frameClock } from './motion-view.mjs'
 import { mioSource } from './runtime.mjs'
 
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 const linear = { duration: 400, ease: 'linear' }
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' ≠ ' + b)
 
