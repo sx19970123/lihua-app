@@ -1,13 +1,13 @@
 /**
  * POW 分片挖矿函数类型：从 start 起最多尝试 maxTries 个 nonce，
  * 命中（digest hex 前缀 === targetHex）返回该 nonce，未命中返回 -1。
- * 与 utils/pow/sha256.ts 纯 JS 版同签名同语义（真机对拍基准）
+ * 参数超出引擎支持范围返回 -2，原生计算不可用返回 -3。
  */
 export type MineSlice = (saltHex : string, targetHex : string, start : number, maxTries : number) => number
 
 /**
  * POW 后台分片挖矿函数类型：计算同 MineSlice，但在后台线程执行，结束后在调用线程回调结果
- * （命中=该 nonce，未命中=-1）；返回 false=当前平台不支持，调用方改走 MineSlice
+ * 返回 false 表示未提交，调用方改走 MineSlice。已提交但执行失败时回调 -3，由调用方用 JS 重试本片。
  */
 export type MineSliceAsync = (saltHex : string, targetHex : string, start : number, maxTries : number, onDone : (found : number) => void) => boolean
 

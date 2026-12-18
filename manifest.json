@@ -73,5 +73,10 @@
 			"icons": {},
 			"splashScreens": {}
 		}
-	}
+  },
+  "app-harmony": {
+    "distribute": {
+      "bundleName": "uni.app.UNI697415C"
+    }
+  }
 }

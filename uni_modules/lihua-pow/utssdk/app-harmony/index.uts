@@ -1,0 +1,17 @@
+import { MineSlice, MineSliceAsync, PrepareEngine, EngineName } from '../interface.uts'
+import { mineSliceHarmony, mineSliceInBackground } from './PowMiner.ets'
+
+export const mineSlice : MineSlice = mineSliceHarmony
+
+export const mineSliceAsync : MineSliceAsync = function (saltHex : string, targetHex : string, start : number, maxTries : number, onDone : (found : number) => void) : boolean {
+    mineSliceInBackground(saltHex, targetHex, start, maxTries).then(onDone)
+    return true
+}
+
+export const prepareEngine : PrepareEngine = function () : Promise<boolean> {
+    return Promise.resolve(true)
+}
+
+export const engineName : EngineName = function () : string {
+    return "native"
+}
