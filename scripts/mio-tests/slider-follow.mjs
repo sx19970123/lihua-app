@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { nextTick, watch } from 'vue'
+import { nextTick, queuePostFlushCb, watch } from 'vue'
 import { frameClock } from './motion-view.mjs'
 import { mioSource, mount } from './runtime.mjs'
 
@@ -25,6 +25,50 @@ function node() {
         removeEventListener(key, fn) { assert.equal(listeners[key], fn); delete listeners[key] }
     }
 }
+
+// 直接挂载共用跟手视图，让真实的 props 更新和 Vue 调度决定何时同步。
+async function followView(t, platform, thumbOnly = true) {
+    let mounted
+    const order = []
+    const follow = { axis: 'x', thumbOnly, revision: 1, length: 300, position: 180 }
+    const driver = { path: platform, sync(plan) { order.push(plan.position); return true }, dispose() {} }
+    const view = await mount(t, 'shared/mio/follow-view.uvue', { follow, areaStyle: {}, trackStyle: {}, thumbStyle: {} },
+        { onMounted(fn) { mounted = fn }, nativeMotion: { attachFollow: () => driver } }, {},
+        new Set(['APP', 'APP-' + platform.toUpperCase()]))
+    function refs() {
+        for (const name of ['area', 'thumb', 'fill']) view.state[name].value = node()
+    }
+    return { ...view, mounted, refs, order }
+}
+
+test('Android 滑块逐帧在渲染前同步，开关和其他端保留原来的时序', async t => {
+    for (const [platform, thumbOnly] of [['android', true], ['android', false], ['ios', true], ['harmony', true]]) {
+        const view = await followView(t, platform, thumbOnly)
+        view.refs()
+        await view.mounted()
+        const early = platform === 'android' && thumbOnly
+        for (const position of [140, 110, 90, 80]) {
+            view.props.follow = { ...view.props.follow, position }
+            queuePostFlushCb(() => view.order.push('post'))
+            await nextTick()
+            assert.deepEqual(view.order.splice(0), early ? [position, 'post'] : ['post', position])
+        }
+    }
+})
+
+test('iOS 滑块冷启动等候迟到的节点，卸载后不重连，仍缺节点才回退', async t => {
+    for (const outcome of ['ready', 'gone', 'missing']) {
+        const view = await followView(t, 'ios')
+        const pending = view.mounted()
+        assert.deepEqual(view.events, [])
+        if (outcome === 'gone') view.unmount()
+        if (outcome !== 'missing') view.refs()
+        await pending
+        if (outcome === 'ready') assert.deepEqual(view.events.map(e => e[0]), ['path', 'driver'])
+        if (outcome === 'gone') assert.deepEqual(view.events, [['driver', null]])
+        if (outcome === 'missing') assert.deepEqual(view.events, [['sample', { phase: 'unavailable', revision: 1 }]])
+    }
+})
 
 async function fixture(t, mode, props = {}, kind = 'slider', targets) {
     t.mock.method(performance, 'now', () => Date.now())
@@ -51,7 +95,9 @@ async function fixture(t, mode, props = {}, kind = 'slider', targets) {
         width: vertical ? 4 : box.width - 44, height: vertical ? box.height - 44 : 4 }) }
     await flush()
     assert.equal(state.viewActive.value, true)
-    const driver = (mode === 'web' ? pointer : script)(area, thumb, fill, state.viewPlan.value, message => {
+    const attach = mode === 'web' ? pointer : targets
+        ? (await import(mioSource('shared/mio/motion/gesture/follow.ts', targets))).attachFollow : script
+    const driver = attach(area, thumb, fill, state.viewPlan.value, message => {
         messages.push(message)
         state.onViewSample(message)
     })
@@ -77,30 +123,85 @@ async function fixture(t, mode, props = {}, kind = 'slider', targets) {
         emitted: name => events.filter(e => e[0] === name).map(e => e[1]) }
 }
 
-test('鸿蒙 Vapor 收起时保留隐藏的字位，轨道回到初始高度后再卸载', async t => {
+test('Android 滑块缺少原生插件时，末次坐标小幅回偏仍沿原方向滑行', async t => {
+    const f = await fixture(t, 'script', { modelValue: undefined }, 'slider', new Set(['APP', 'APP-ANDROID']))
+    await f.send('start', 0)
+    await f.frames(1)
+    await f.send('move', 24)
+    t.mock.timers.tick(6)
+    await f.send('end', 21)
+    const last = f.messages.at(-1)
+    assert.equal(last.phase, 'release')
+    assert.equal(last.position, 21)
+    assert.ok(last.speed > 0)
+    assert.equal(last.age, 6)
+    await f.frames(50)
+    assert.ok(f.state.values.value[0] > 7)
+    assert.deepEqual(f.emitted('change'), [f.state.values.value[0]])
+})
+
+test('Android 快甩保留轨内数字，持续按住等读数联动就绪再交接', async t => {
+    const f = await fixture(t, 'script', { valueFormatter: x => x + '%' }, 'slider', new Set(['APP', 'APP-ANDROID']))
+    const { state } = f
+    state.setDriver(f.driver)
+    await f.send('start', 180)
+    await f.frames(6)
+    await f.send('move', 195)
+    assert.equal(state.readouts.value[0].text, '65%')
+    assert.equal(state.pipeView.value, null)
+    await f.send('end', 195)
+    for (let i = 0; i < 30; i++) {
+        await f.frames(1)
+        assert.equal(state.pipeView.value, null)
+    }
+    await f.send('start', f.thumb.px)
+    await f.frames(12)
+    assert.ok(state.pipe.value)
+    assert.equal(state.readouts.value[0].text, state.pipe.value.label.text)
+    state.pipeLinked.value = true
+    assert.deepEqual(state.readouts.value, [])
+    const key = state.pipeKey.value
+    await f.send('end', f.thumb.px)
+    await f.frames(30)
+    assert.equal(state.pipe.value, null)
+    assert.equal(state.pipeKey.value, key)
+    assert.equal(state.motionPipe.value, true)
+    f.props.showValue = false
+    await nextTick()
+    assert.equal(state.pipeView.value, null)
+})
+
+test('鸿蒙 Vapor 先排字再展开，收起后下一帧卸载，重复按住仍走相同时序', async t => {
     const f = await fixture(t, 'script', { valueFormatter: x => x + '%' }, 'slider', new Set(['APP', 'APP-HARMONY']))
     const { state } = f
     const rest = state.viewTrack.value.height
     state.setDriver(f.driver)
-    await f.send('start', 180)
-    await f.frames(12)
-    assert.equal(state.pipe.value.label.text, '60%')
-    await f.send('move', 180)
-    await f.frames(8)
-    await f.send('end', 180)
-    let hidden = 0
-    for (let i = 0; i < 24; i++) {
-        await f.frames(1)
-        if (state.viewTrack.value.height === rest) break
-        assert.ok(state.pipe.value)
-        if (!state.placement.value) {
-            hidden++
-            assert.equal(state.readoutOpacity.value, 0)
+    for (let n = 0; n < 3; n++) {
+        await f.send('start', 180)
+        assert.equal(state.viewTrack.value.height, rest)
+        assert.equal(state.pipe.value.label.text, '60%')
+        assert.equal(state.readoutOpacity.value, 0)
+        const key = state.pipeKey.value
+        await f.frames(12)
+        assert.equal(state.viewTrack.value.height, '28px')
+        assert.equal(state.readoutOpacity.value, 1)
+        await f.send('end', 180)
+        let hidden = 0
+        for (let i = 0; i < 24; i++) {
+            await f.frames(1)
+            assert.equal(state.pipeKey.value, key)
+            if (state.viewTrack.value.height === rest) break
+            if (state.press.value <= 0.45) {
+                hidden++
+                assert.equal(state.readoutOpacity.value, 0)
+            }
         }
+        assert.ok(hidden > 0)
+        assert.equal(state.viewTrack.value.height, rest)
+        assert.equal(state.readoutOpacity.value, 0)
+        await f.frames(1)
+        assert.equal(state.pipeView.value, null)
     }
-    assert.ok(hidden > 0)
-    assert.equal(state.viewTrack.value.height, rest)
-    assert.equal(state.pipe.value, null)
 })
 
 for (const mode of ['web', 'script']) {
@@ -467,12 +568,38 @@ test('iOS 跟手桥接清除暂存节点，过滤旧轮次及卸载后的迟到�
     assert.equal(createBridge({}).attachFollow(area, thumb, fill, plan, () => {}), null)
 })
 
+test('读数节点复用时按需连接，隐藏即停止，下一次从新位置与新字数开始', async t => {
+    const calls = []
+    const pipe = { driver: { id: 'live' }, position: 60, label: { cells: [{}], height: 12, span: 15 } }
+    const { state, props, unmount } = await mount(t, 'components/mio-slider/parts/value-pipe.uvue',
+        { pipe, active: true, startColor: '#fff', endColor: '#fff', opacity: 1, breadth: 32 }, {
+            createMotion: () => ({ dispose() { calls.push('destroy') } }),
+            linkSliderPipe(_, nodes, current) {
+                calls.push([current.position, current.label.cells.length])
+                return { dispose() { calls.push('off') }, resize(n) { calls.push(n) } }
+            }
+        })
+    state.cells.value = Array.from({ length: 16 }, node)
+    await flush()
+    props.active = false
+    await nextTick()
+    assert.equal(state.ready.value, false)
+    props.pipe = { ...pipe, position: 97, label: { ...pipe.label, cells: [{}, {}, {}] } }
+    await nextTick()
+    assert.deepEqual(calls, [[60, 1], 'off'])
+    props.active = true
+    await nextTick()
+    assert.equal(state.ready.value, true)
+    unmount()
+    assert.deepEqual(calls, [[60, 1], 'off', [97, 3], 'off', 'destroy'])
+})
+
 test('Android Vapor 卸载读数时先清空 pipe，旧联动不再收到空字位数', async t => {
     const changes = []
     let disposed = 0
     const pipe = { driver: { id: 'android' }, label: { cells: [{}], height: 12, span: 15 } }
     const { state, props, unmount } = await mount(t, 'components/mio-slider/parts/value-pipe.uvue',
-        { pipe, startColor: '#fff', endColor: '#fff', opacity: 1, breadth: 32 },
+        { pipe, active: true, startColor: '#fff', endColor: '#fff', opacity: 1, breadth: 32 },
         { createMotion: () => ({ dispose() {} }), linkSliderPipe: () => ({
             resize(n) { changes.push(n) }, dispose() { disposed++ }
         }) }, {}, new Set(['APP', 'APP-ANDROID']))

@@ -154,6 +154,26 @@ class MotionTests : Activity() {
         close(label.translationX.toDouble(), thumb.translationX.toDouble())
         touch(MotionEvent.ACTION_UP, 52)
         area.layout(0, 0, width, area.height)
+        // 真机快速直线拖动时，最后一个 MOVE 有时越过了 UP。保留松手位置，
+        // 一次容差内的回偏不应把滑行方向倒过来。拖动中主动折返仍立即生效。
+        fun release(move: Int, up: Int, turn: Int? = null): JSONObject {
+            check(AndroidMotion.sync("slider", JSONObject(follow).put("revision", 3).put("position", 50).toString()))
+            touch(MotionEvent.ACTION_DOWN, 60)
+            touch(MotionEvent.ACTION_MOVE, move)
+            if (turn != null) touch(MotionEvent.ACTION_MOVE, turn)
+            touch(MotionEvent.ACTION_UP, up)
+            val sample = messages.last()
+            check(sample.getString("phase") == "release")
+            close(sample.getDouble("position"), up - 10.0, 1e-5)
+            return sample
+        }
+        val forward = release(84, 81)
+        check(forward.getDouble("speed") > 0 && forward.getDouble("age") == 16.0)
+        check(release(36, 39).getDouble("speed") < 0)
+        check(release(84, 78).getDouble("speed") > 0)
+        check(release(68, 62).getDouble("speed") < 0)
+        check(release(84, 71).getDouble("speed") < 0)
+        check(release(84, 81, 81).getDouble("speed") < 0)
         AndroidMotion.stop("slider")
         check(AndroidMotion.find("pipe") == null)
         prepare("switch", thumb, fill)

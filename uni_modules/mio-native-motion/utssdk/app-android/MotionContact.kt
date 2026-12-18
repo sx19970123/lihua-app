@@ -41,7 +41,7 @@ internal abstract class MotionContact(id: String, protected val area: View, view
     private var installed = false
 
     protected abstract fun down(x: Double, y: Double, time: Double): Claim
-    protected abstract fun move(x: Double, y: Double, time: Double): Claim
+    protected abstract fun move(x: Double, y: Double, time: Double, up: Boolean): Claim
     protected abstract fun end(time: Double, cancelled: Boolean)
 
     protected fun listen() {
@@ -122,7 +122,7 @@ internal abstract class MotionContact(id: String, protected val area: View, view
                 if (up && e.actionIndex != index) return true
                 val x = e.rawX + (e.getX(index) - e.x)
                 val y = e.rawY + (e.getY(index) - e.y)
-                claim(move((x - location[0]) / density, (y - location[1]) / density, time), time)
+                claim(move((x - location[0]) / density, (y - location[1]) / density, time, up), time)
                 if (up) finish(time, false)
             }
         }

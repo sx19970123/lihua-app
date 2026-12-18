@@ -143,7 +143,6 @@ export class Follow extends Contact {
     const box = this.area.getBoundingClientRect()
     const length = (this.horizontal ? box.width : box.height) - p.inset
     if (!(length > 0)) { this.send('unavailable', time); return Claim.Yield }
-    this.size = length
     this.edge = this.horizontal ? box.left : box.top
     this.origin = this.horizontal ? x : y
     this.side = this.horizontal ? y : x
@@ -151,7 +150,13 @@ export class Follow extends Contact {
     const cross = this.side - (this.horizontal ? box.top + box.height / 2 : box.left + box.width / 2)
     this.speed = this.previous = 0
     this.stamp = time
-    this.paint(p.position * length / p.length)
+    // 松手后的新计划可能还没到。滑块从最后一次绘制的位置接手，
+    // 行程变了才按同一比例重排。开关仍按计划中的滑钮行程换算。
+    if (this.fade || length !== this.size) {
+      const position = this.fade ? p.position * length / p.length : this.position * length / this.size
+      this.size = length
+      this.paint(position)
+    }
     this.base = this.position + (p.stretch ?? 0)
     this.held = this.fade || (Math.abs(distance - this.base) <= p.inset / 2 && Math.abs(cross) <= p.inset / 2)
     this.raw = this.held ? this.base : distance

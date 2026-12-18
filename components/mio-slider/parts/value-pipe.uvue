@@ -25,6 +25,7 @@
 
 	const props = defineProps<{
 		pipe: SliderPipe
+		active: boolean
 		breadth: number
 		opacity: number
 		startColor: string
@@ -69,26 +70,37 @@
 	const fx = createMotion({ driver: props.pipe.driver.id ? 'auto' : 'script' })
 	let link: ReturnType<typeof linkSliderPipe> | null = null
 	let alive = true
+	let mounted = false
 	function fail() {
 		if (alive) emit('unavailable')
 	}
-	onMounted(async () => {
-		await (host?.$nextTick?.() ?? nextTick())
-		if (!alive || !props.pipe) return
+	function connect() {
+		if (!alive || !mounted || link || !props.active || !props.pipe) return
 		if (cells.value.length !== capacity.value * 4) return fail()
 		try {
 			link = linkSliderPipe(fx, { ports: ports.value, cells: cells.value }, props.pipe, fail)
 			ready.value = true
 			emit('linked')
 		} catch { fail() }
+	}
+	function disconnect() {
+		ready.value = false
+		link?.dispose()
+		link = null
+	}
+	onMounted(async () => {
+		await (host?.$nextTick?.() ?? nextTick())
+		mounted = true
+		connect()
 	})
+	watch(() => props.active, active => active ? connect() : disconnect())
 	// Vapor 在移除条件插槽前可能先清空绑定，旧联动不再接收字位变化。
 	watch(() => props.pipe?.label.cells.length, count => {
 		if (alive && count != null) link?.resize(count)
 	}, { flush: 'post' })
 	onBeforeUnmount(() => {
 		alive = false
-		link?.dispose()
+		disconnect()
 		fx.dispose()
 	})
 </script>

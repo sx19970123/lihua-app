@@ -367,6 +367,9 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	// 多把手、插槽和复杂填充需要按实时布局命中。Motion 统一处理触点、方向、速度和松手。
 	const input = createAxisInput({
 		vertical: () => !!props.vertical, slop: DRAG_SLOP, windowMs: VELOCITY_WINDOW_MS, minDistance: 1, minInterval: 5,
+		// #ifdef APP-ANDROID
+		filterRelease: true,
+		// #endif
 		start(x, y) {
 			const g = capture(x, y)
 			if (!g) return false

@@ -5,7 +5,7 @@ import { createTrackValueLayout, pushValue, type ValueSide } from '@/shared/mio/
 export { valueGlyphs, valueInk, type ValueSide } from '@/shared/mio/track/readout'
 
 // 与圆角分段器保持相同内距。拉伸时先算轨道厚度，再向内收两侧的间距。
-const THUMB_INSET = 2
+export const THUMB_INSET = 2
 
 /** 把手短边与展开后的轨道等距。 */
 function sliderMetrics(size: keyof typeof TRACK_METRICS) {

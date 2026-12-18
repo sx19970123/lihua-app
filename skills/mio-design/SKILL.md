@@ -16,7 +16,7 @@ description: 为 Mio UI（uni-app x、mio-*）设计或评审组件、表单和�
 | [表单反馈](references/form.md) | 输入、选择、校验、提交。分别确定何时检查和如何提示 |
 | [组件组合](references/composition.md) | 卡片、列表、表单、浮层内的轮廓、对齐、操作层级与触区 |
 | [内容适应性](references/content.md) | 长选项、窄屏、混排、固定行高、数字与单位 |
-| [交互动效](references/motion.md) | 点按、拖动、选择、展开、打断、回位 |
+| [交互动效](references/motion.md) | 点按、拖动、选择、展开、打断、回位。鸿蒙收展动画同时增删子节点时，检查布局时序 |
 | [空状态与异常状态](references/states.md) | 加载、无数据、搜索无匹配、刷新或分页失败、重试 |
 | [图标光学对齐](references/icon.md) | 纯图标、图文排列、字形偏移、加载替换 |
 | [玻璃与材质](references/material.md) | 选择普通或增强表面、原生接入、裁切与回退 |

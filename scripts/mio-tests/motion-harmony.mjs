@@ -176,7 +176,7 @@ test('鸿蒙联动从宿主读回镜像和透明度，显式读取与过阈值�
     released()
 })
 
-test('鸿蒙按住滑块再纵拖让给页面，横拖只接管主触点，释放后移除所有回调', t => {
+function slider(t) {
     const id = 'volume', area = view(), thumb = view(), fill = view(), messages = []
     t.after(() => native.stop(id))
     native.listenScenes((key, data) => {
@@ -194,10 +194,16 @@ test('鸿蒙按住滑块再纵拖让给页面，横拖只接管主触点，释�
         area.listeners.get(type)({ type, touches: end ? [] : [p], changedTouches: [p],
             timeStamp: runtime.now, preventDefault() { intercepted++ } })
     }
+    return { id, area, thumb, fill, messages, touch, get intercepted() { return intercepted } }
+}
+
+test('鸿蒙按住滑块再纵拖让给页面，横拖只接管主触点，释放后移除所有回调', t => {
+    const input = slider(t)
+    const { id, area, thumb, fill, messages, touch } = input
     touch('touchstart', 202, 22)
     touch('touchmove', 203, 41)
     touch('touchend', 203, 41)
-    assert.equal(intercepted, 0)
+    assert.equal(input.intercepted, 0)
     assert.deepEqual(messages.map(m => m.phase), ['hold', 'yield'])
     touch('touchstart', 202, 22)
     touch('touchmove', 185, 22)
@@ -208,7 +214,7 @@ test('鸿蒙按住滑块再纵拖让给页面，横拖只接管主触点，释�
     touch('touchmove', 85, 22)
     frame(11)
     touch('touchend', 85, 22)
-    assert.equal(intercepted, 3)
+    assert.equal(input.intercepted, 3)
     assert.equal(thumb.values.transform, 'translateX(63px)')
     assert.equal(fill.values.transform, 'translateX(-237px)')
     assert.equal(messages.at(-1).phase, 'release')
@@ -216,6 +222,36 @@ test('鸿蒙按住滑块再纵拖让给页面，横拖只接管主触点，释�
     released()
     native.stop(id)
     assert.equal(area.listeners.size, 0)
+})
+
+test('鸿蒙松手后计划尚未回写，立即重抓以当前可见位置为准，改宽后按原比例接管', t => {
+    const { area, touch, messages, thumb, fill } = slider(t)
+    touch('touchstart', 202, 22)
+    touch('touchmove', 85, 22)
+    touch('touchend', 85, 22)
+    for (const width of [344, 644]) {
+        area.getBoundingClientRect = () => ({ width, height: 44, left: 0, top: 0 })
+        const position = width === 344 ? 63 : 126
+        touch('touchstart', position + 22, 22)
+        assert.equal(messages.at(-1).phase, 'hold')
+        assert.equal(messages.at(-1).position, position)
+        assert.equal(thumb.values.transform, `translateX(${position}px)`)
+        assert.equal(fill.values.transform, `translateX(${position - (width - 44)}px)`)
+        touch('touchend', position + 22, 22)
+        assert.equal(messages.at(-1).phase, 'release')
+    }
+    released()
+})
+
+test('鸿蒙滑块的触点编号为 -1 时仍能拖动和取消，再次按下可正常释放', t => {
+    const { touch, messages } = slider(t)
+    touch('touchstart', 202, 22, -1)
+    touch('touchmove', 212, 22, -1)
+    touch('touchcancel', 212, 22, -1)
+    touch('touchstart', 212, 22, -1)
+    touch('touchend', 212, 22, -1)
+    assert.deepEqual(messages.map(m => m.phase), ['hold', 'move', 'cancel', 'hold', 'release'])
+    released()
 })
 
 test('鸿蒙数字场与 TS 在直接、分段、模糊换字的透明度和换目标快照上逐像素一致', async () => {

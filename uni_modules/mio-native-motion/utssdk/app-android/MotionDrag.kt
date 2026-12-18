@@ -110,7 +110,7 @@ internal class MotionDrag(id: String, area: View, views: List<View>, data: JSONO
         return Claim.Accept
     }
 
-    override fun move(x: Double, y: Double, time: Double): Claim {
+    override fun move(x: Double, y: Double, time: Double, up: Boolean): Claim {
         val delta = (if (horizontal) x else y) - origin
         val side = (if (horizontal) y else x) - cross
         if (!dragging) {

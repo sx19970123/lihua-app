@@ -89,7 +89,7 @@ internal class MotionPan(id: String, area: View, views: List<View>, data: JSONOb
         return if (paint(values[0], values[1], 0.0, 0.0, true)) Claim.Accept else Claim.Yield
     }
 
-    override fun move(x: Double, y: Double, time: Double): Claim {
+    override fun move(x: Double, y: Double, time: Double, up: Boolean): Claim {
         val dx = x - px
         val dy = y - py
         if (!dragging && max(abs(dx), abs(dy)) < 4) return Claim.Pending

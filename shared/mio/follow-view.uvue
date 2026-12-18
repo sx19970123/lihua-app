@@ -13,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-	import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+	import { nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 	import { attachFollow, type AttachFollow, type FollowPlan, type FollowDriver, type FollowSample } from '@/shared/mio/motion/gesture/follow'
 	// @mio:standard
 	// #ifdef APP-IOS || APP-ANDROID || APP-HARMONY
@@ -46,7 +46,14 @@
 		try { return attach(area.value, thumb.value, fill.value, props.follow, receive) }
 		catch { return null }
 	}
-	function mount() {
+	async function mount() {
+		// #ifdef APP-IOS
+		// iOS 冷启动时量完行程才切入跟手视图，三个 ref 可能晚于 mounted 写入。
+		if (props.follow.thumbOnly && (!area.value || !thumb.value || !fill.value)) {
+			await nextTick()
+			if (!alive) return
+		}
+		// #endif
 		driver?.dispose()
 		driver = null
 		// @mio:standard
@@ -62,13 +69,19 @@
 		else receive({ phase: 'unavailable', revision: props.follow.revision })
 	}
 	onMounted(mount)
+	// Android Vapor 的 post 可能等到整段布局结束才执行。滑块点选和松手后的
+	// 位置由组件逐帧给出，须在本轮渲染前交给同一个驱动同步把手和色条。
+	let syncFlush: 'pre' | 'post' = 'post'
+	// #ifdef APP-ANDROID
+	if (props.follow.thumbOnly) syncFlush = 'pre'
+	// #endif
 	watch(() => props.follow, (next, previous) => {
 		if (!alive || !driver) return
 		try {
 			if (next.axis === previous.axis && driver.sync(next)) return
 		} catch { /* 整组交给 Motion 模板输入。 */ }
 		receive({ phase: 'unavailable', revision: next.revision })
-	}, { flush: 'post' })
+	}, { flush: syncFlush })
 	onBeforeUnmount(() => {
 		alive = false
 		emit('driver', null)

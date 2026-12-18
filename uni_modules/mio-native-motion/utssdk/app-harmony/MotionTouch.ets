@@ -13,7 +13,7 @@ export interface Cadence {
 // ArkTS 直接接收首个触点。确定方向后才拦截滚动，轻点、让位及取消都保留原来的组件语义。
 export abstract class Contact extends Session {
   protected area: UniElement
-  private finger: number = -1
+  private finger: number | null = null
   private remove: (() => void)[] = []
   private displayClock: Clock
   private lastMovement: number = 0
@@ -45,7 +45,7 @@ export abstract class Contact extends Session {
 
   protected bind(): void {
     this.listen('touchstart', (event: UniTouchEvent) => {
-      if (this.finger !== -1 || event.touches.length !== 1 || !this.alive()) return
+      if (this.finger !== null || event.touches.length !== 1 || !this.alive()) return
       const p = event.touches[0]
       this.touches = this.updates = 0
       this.finger = p.identifier
@@ -57,19 +57,19 @@ export abstract class Contact extends Session {
   }
 
   private handle(event: UniTouchEvent, up: boolean, cancelled: boolean): void {
-    if (this.finger === -1 || !this.alive()) return
+    if (this.finger === null || !this.alive()) return
     const list = up ? event.changedTouches : event.touches
     const p = list.find(t => t.identifier === this.finger)
     if (!p && (!up || list.length > 0 || event.touches.some(t => t.identifier === this.finger))) return
     if (p && !cancelled) this.claim(this.move(p.clientX, p.clientY, event.timeStamp), event)
-    if (up && this.finger !== -1 && this.alive()) {
+    if (up && this.finger !== null && this.alive()) {
       this.reset()
       this.end(event.timeStamp, cancelled)
     }
   }
 
   private claim(phase: Claim, event: UniTouchEvent): void {
-    if (this.finger === -1 || !this.alive()) return
+    if (this.finger === null || !this.alive()) return
     if (phase === Claim.Yield) this.reset()
     if (phase !== Claim.Accept || event.type !== 'touchmove') return
     event.preventDefault()
@@ -89,7 +89,7 @@ export abstract class Contact extends Session {
   }
 
   protected reset(): void {
-    this.finger = -1
+    this.finger = null
     this.displayClock.stop()
   }
 

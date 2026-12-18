@@ -51,6 +51,86 @@ async function fixture(t, props = {}, length = 300, targets) {
     return { state, input, frames, touch, start, move, end, fling, settle, emitted, events }
 }
 
+const harmony = new Set(['APP', 'APP-HARMONY'])
+
+for (const [name, turn, pause, up, direction] of [
+    ['松手时的小幅回偏不反转惯性', false, 6, 21, 1],
+    ['拖动中折返立即反向', true, 6, 21, -1],
+    ['快速移动后松手回偏 9px 在两倍起拖距离内', false, 16, 15, 1],
+    ['抬手折返 12px 超过容差仍取新方向', false, 40, 12, -1],
+    ['停住后小幅回偏不重启惯性', false, 120, 21, 0]
+]) {
+    test('Android 渐变滑块' + name, async t => {
+        const { start, move, end, settle, state, emitted } = await fixture(t, {
+            color: 'linear-gradient(to right, blue, purple)'
+        }, 300, new Set(['APP', 'APP-ANDROID']))
+        assert.equal(state.viewActive.value, false)
+        await start(0)
+        move(24)
+        if (turn) move(up)
+        t.mock.timers.tick(pause)
+        await end(up)
+        await settle()
+        const value = state.values.value[0]
+        assert.equal(Math.sign(value - up / 3), direction)
+        assert.deepEqual(emitted('change'), [value])
+    })
+}
+
+test('鸿蒙区间预排读数，按住和收起期间保留字位，紧接着按另一颗不会清掉新读数', async t => {
+    const { state, frames, start, end, events } = await fixture(t, { mode: 'range', modelValue: [25, 75] }, 300, harmony)
+    await start(75)
+    const keys = () => state.readouts.value.map(item => [item.side, item.glyphs.length])
+    const initial = keys()
+    assert.equal(initial.length, 1)
+    assert.equal(state.readouts.value[0].text, '25')
+    assert.equal(state.readoutOpacity.value, 0)
+    assert.equal(state.meterStyle.value.height, '4px')
+    frames(12, () => assert.deepEqual(keys(), initial))
+    assert.equal(state.meterStyle.value.height, '28px')
+    await end(75)
+    frames(12, () => assert.deepEqual(keys(), initial))
+    assert.equal(state.meterStyle.value.height, '4px')
+    assert.equal(state.readoutOpacity.value, 0)
+    await start(225)
+    frames(12)
+    assert.equal(state.readouts.value[0].text, '75')
+    assert.equal(state.meterStyle.value.height, '28px')
+    await end(225)
+    frames(12)
+    await flush()
+    frames(1)
+    assert.deepEqual(state.readouts.value, [])
+    assert.deepEqual(events, [])
+})
+
+test('鸿蒙零进度色条保持透明，关闭读数不排字，竖向切换规格只在空闲时重建轨道', async t => {
+    const { state, input, start, frames, end, settle } = await fixture(t, {
+        modelValue: 0, showValue: false, valueFormatter: () => assert.fail('不应排字'), vertical: true, motionDriver: 'script'
+    }, 300, harmony)
+    const key = state.trackKey.value
+    assert.equal(state.fillStyle.value.opacity, 0)
+    await start(300)
+    frames(12)
+    assert.equal(state.meterStyle.value.width, '28px')
+    assert.equal(state.fillStyle.value.opacity, 0)
+    assert.deepEqual(state.readouts.value, [])
+    input.size = 'small'
+    assert.equal(state.trackKey.value, key)
+    await end(300)
+    frames(20)
+    await flush()
+    assert.notEqual(state.trackKey.value, key)
+    assert.equal(state.meterStyle.value.width, '3px')
+    await start(300)
+    frames(12)
+    assert.equal(state.meterStyle.value.width, '24px')
+    await end(300)
+    await settle()
+    assert.equal(state.meterStyle.value.width, '3px')
+    assert.equal(state.moving.value, false)
+})
+
 for (const vertical of [false, true]) {
     test((vertical ? '竖轨横滑' : '横轨下滑') + '让出滚动，起拖前取消也按正常松手的曲线收起', async t => {
         const { state, frames, touch, start, events } = await fixture(t, { vertical, modelValue: 50 })

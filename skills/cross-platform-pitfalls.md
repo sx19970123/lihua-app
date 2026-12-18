@@ -230,6 +230,13 @@ description: 指导 lihua-app（uni-app x 蒸汽版）跨端（App-iOS/Android/H
   const bad = hasHead && …`，不要把 `A + B` 直接写进 `> 0` / `===` 一类比较。先例=
   mio-sheet 的 `fitLayout`。
 
+### ⑱ 鸿蒙收展时的布局停滞
+
+- **触发条件** 父容器逐帧改变尺寸，同时通过 `v-if` 或列表变化增删子节点。普通按住手势就能触发。Slider 的把手仍可移动，轨道却可能等到拖动才展开，或松手后卡在半高。
+- **对照实测** 2026-12-18，HBuilderV 5.38 Alpha，华为畅享 90m Plus，HarmonyOS 7，API 26。滑块目标和内联高度已到 28px，实际高度仍约 4px。改用定时器驱动 24 个普通 `view`，同帧插入子节点的 6 个样本停在约 14px。将插入和改高度分开一帧后，24 个样本均正常。同轮 Android 真机和 iOS 模拟器的滑块未观察到这种布局停滞。
+- **处理** 先挂载子节点，下一帧再展开。收起时保留已淡出的节点，等父容器回到静止尺寸后再移除。重开和卸载时清理待执行的回调。组件内部处理即可，页面调用保持原样。参考 [Slider 轨道布局](../components/mio-slider/core/platform/track.ts)。
+- **验证** 分别记录动画目标、内联样式和实际布局尺寸。按住不动检查展开，松手后检查回位，再连续重按、切换尺寸和读数开关。详见 [App 端滑块回归](../docs/mio-motion.md#slider-基线与真机对照)。
+
 ## 动效实现坑档案（Vapor / 微信 VDOM，captcha 2026-11 真机实测；鸿蒙版开发前必读）
 
 先例=captcha 的滑切/高度动画（`components/captcha/captcha.uvue`）。各端实现形态：

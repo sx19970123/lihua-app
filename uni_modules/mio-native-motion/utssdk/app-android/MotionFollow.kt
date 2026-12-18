@@ -134,19 +134,26 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
         return Claim.Pending
     }
 
-    override fun move(x: Double, y: Double, time: Double): Claim {
+    override fun move(x: Double, y: Double, time: Double, up: Boolean): Claim {
         if (!tracking) return Claim.Yield
         val main = (if (horizontal) x else y) - start
         val cross = (if (horizontal) y else x) - side
         val dt = time - stamp
         val delta = main - previous
-        if (abs(delta) >= 1 && dt >= 5) {
-            val velocity = delta / dt
-            val keep = if (dt > 90 || speed * velocity <= 0) 0.0 else .7.pow(dt / 16)
-            speed = speed * keep + velocity * (1 - keep)
-            previous = main
-            stamp = time
-        } else if (abs(delta) >= 1 && delta * speed < 0) speed = 0.0
+        // 快甩时最后一个 MOVE 可能越过真实抬手点。仍用 UP 的坐标落位，
+        // 仅忽略这一次容差内的反向测速，保留原采样时间让停留自然消耗惯性。
+        // 速度越快，回偏也可能越远。按下方 16ms 平滑窗口的一半估算，上限为两倍起拖距离。
+        val correction = up && !fade && dragging && delta * speed < 0 &&
+            abs(delta) <= (abs(speed) * 8).coerceIn(plan.slop, 2 * plan.slop)
+        if (abs(delta) >= 1 && !correction) {
+            if (dt >= 5) {
+                val velocity = delta / dt
+                val keep = if (dt > 90 || speed * velocity <= 0) 0.0 else .7.pow(dt / 16)
+                speed = speed * keep + velocity * (1 - keep)
+                previous = main
+                stamp = time
+            } else if (delta * speed < 0) speed = 0.0
+        }
         val first = !dragging
         if (first) {
             if (max(abs(main), abs(cross)) <= plan.slop) return Claim.Pending

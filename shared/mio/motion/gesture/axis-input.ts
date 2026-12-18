@@ -15,6 +15,8 @@ interface AxisOptions {
 	windowMs: number
 	minDistance?: number
 	minInterval?: number
+	/** 保留松手位置，但不让抬手时的小幅回偏覆盖拖动速度。 */
+	filterRelease?: boolean
 	start(x: number, y: number): boolean
 	/** 只有调用方已经取得拖动权才阻止滚动。 */
 	sample(frame: AxisSample): boolean
@@ -22,7 +24,7 @@ interface AxisOptions {
 }
 
 /** 单轴跟手的方向判定与速度过滤。半程折返立即舍弃相反方向的速度。 */
-export function axisTracker(options: Pick<AxisOptions, 'slop' | 'windowMs' | 'minDistance' | 'minInterval'>) {
+export function axisTracker(options: Pick<AxisOptions, 'slop' | 'windowMs' | 'minDistance' | 'minInterval' | 'filterRelease'>) {
 	let along = false
 	let stamp = 0, previous = 0, speed = 0
 	function reset(now: number) {
@@ -30,12 +32,17 @@ export function axisTracker(options: Pick<AxisOptions, 'slop' | 'windowMs' | 'mi
 		previous = speed = 0
 		along = false
 	}
-	function move(delta: number, cross: number, now: number) {
+	function move(delta: number, cross: number, now: number, released = false) {
+		const distance = delta - previous
+		// 与 Android MotionFollow 一致，按半个速度平滑窗口估算回偏，最多容许两倍起拖距离。
+		// 保留上一次测速时间，停留仍会消耗惯性。调用方继续使用本次的真实坐标。
+		if (released && options.filterRelease && along && speed * distance < 0 &&
+			Math.abs(distance) <= Math.min(2 * options.slop, Math.max(options.slop, Math.abs(speed) * 8))) return true
 		if (!along && Math.max(Math.abs(delta), Math.abs(cross)) > options.slop) {
 			if (Math.abs(cross) >= Math.abs(delta)) return false
 			along = true
 		}
-		const dt = now - stamp, distance = delta - previous
+		const dt = now - stamp
 		if (distance && Math.abs(distance) >= (options.minDistance ?? 0)) {
 			if (dt > 0 && dt >= (options.minInterval ?? 0)) {
 				const current = distance / dt
@@ -89,7 +96,7 @@ export function createAxisInput(options: AxisOptions) {
 		if (point && Number.isFinite(point.clientX) && Number.isFinite(point.clientY)) {
 			delta = (vertical ? point.clientY : point.clientX) - origin
 			const cross = (vertical ? point.clientX : point.clientY) - side
-			if (!tracker.move(delta, cross, now)) { cancel(); return false }
+			if (!tracker.move(delta, cross, now, released)) { cancel(); return false }
 		}
 		if (released) reset()
 		return options.sample({ delta, along: tracker.along, speed: tracker.speed, age: tracker.age(now), released })

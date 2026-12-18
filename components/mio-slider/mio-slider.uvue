@@ -25,7 +25,7 @@
 					<!-- 显式铺满轨道，避免小程序给循环插槽补的普通流容器把读数挤到色条下方。 -->
 					<view class="mio-slider-surface mio-overflow-visible">
 						<!-- #ifndef MP-WEIXIN -->
-						<value-pipe v-if="pipe" :key="pipeKey" :pipe="pipe" :breadth="shape.breadth" :opacity="readoutOpacity"
+						<value-pipe v-if="pipeView" :key="pipeKey" :pipe="pipeView" :active="!!pipe" :breadth="shape.breadth" :opacity="readoutOpacity"
 							:start-color="flipped ? colors.onTrack : colors.onFill" :end-color="flipped ? colors.onFill : colors.onTrack"
 							@linked="pipeLinked = true" @unavailable="pipeFailed = true" />
 						<!-- #endif -->
@@ -62,7 +62,7 @@
 			<view ref="rail" class="mio-slider-rail mio-overflow-visible" :style="railStyle">
 				<!-- rail 保持量测原点，轨道、刻度、数值和把手在同一坐标系内平移。 -->
 				<view class="mio-slider-surface mio-overflow-visible" :style="surfaceStyle">
-					<view class="mio-slider-meter" :style="meterStyle">
+					<view :key="trackKey" class="mio-slider-meter" :style="meterStyle">
 						<!-- #ifdef APP-IOS -->
 						<view v-for="tail in trackTails" :key="'track-' + tail.side" class="mio-slider-track-tail" :style="tail.style" />
 						<!-- #endif -->
@@ -150,8 +150,9 @@
 	import type { SliderPipe } from './core/pipe'
 	import { GRADIENT_BLEED, gradientClip, gradientTails, scaledGradient } from '@/shared/mio/track/gradient'
 	import { useSliderInteraction } from './core/interaction'
-	import { createValueLayout, FILL_FADE_SPAN, fillOpacity, sliderShape, valueGlyphs,
-		SLIDER_METRICS, valueBounds, valueSpace, type ValueSide } from './core/layout'
+	import { useSliderTrack } from './core/platform/track'
+	import { createValueLayout, FILL_FADE_SPAN, fillOpacity, THUMB_INSET, valueGlyphs,
+		valueBounds, valueSpace, type ValueSide } from './core/layout'
 	import { useValueFade, useValueTransfer } from './core/motion'
 	import type { SliderEmit, SliderMarkSlot, SliderProps, SliderThumb } from './types'
 
@@ -220,18 +221,14 @@
 	})
 	const rootClasses = computed(() => [props.rootClass, vertical.value ? 'mio-slider-vertical' : ''])
 	const radius = MIO_HIT_SIZE / 2
-	const metrics = computed(() => SLIDER_METRICS[props.size] ?? SLIDER_METRICS.default)
-	const thickness = computed(() => Number.isFinite(props.trackSize) && props.trackSize! > 0
-		? Math.min(MIO_HIT_SIZE, props.trackSize!) : metrics.value.track)
+	const { metrics, thickness, extension, shape, labelShape, valueFocus, trackKey } =
+		useSliderTrack(props, { press, focus, active, moving, stretch, shift, limit })
 	const fieldStyle = computed(() => vertical.value
 		? { width: MIO_HIT_SIZE + 'px', marginLeft: marks.value.length ? MIO_HIT_SIZE + 'px' : '0px' }
 		: { height: MIO_HIT_SIZE + 'px', marginBottom: marks.value.length ? MIO_LEADING_SM + 'px' : '0px' })
 	const surfaceStyle = computed(() => ({
 		transform: `translate${vertical.value ? 'Y' : 'X'}(${shift.value}px)`
 	}))
-	const extension = computed(() => stretch.value - shift.value)
-	const shape = computed(() => sliderShape(metrics.value.thumb, props.thumbShape === 'circle', thickness.value,
-		press.value, extension.value, limit.value))
 	const thumbStyle = computed(() => {
 		const { short, long } = shape.value
 		return { width: (vertical.value ? short : long) + 'px', height: (vertical.value ? long : short) + 'px',
@@ -300,7 +297,7 @@
 	// 普通单把手可由执行层连续平移。其余布局由 Motion 通用手势驱动同一组运动值。
 	const viewFailed = ref(false)
 	const { viewPlan: baseViewPlan, receiveView } = interaction
-	const viewKey = computed(() => (vertical.value ? 'y' : 'x') + (props.motionDriver ?? 'auto'))
+	const viewKey = computed(() => (vertical.value ? 'y' : 'x') + (props.motionDriver ?? 'auto') + trackKey.value)
 	const viewPath = ref('script')
 	// #ifdef MP-WEIXIN
 	viewPath.value = 'weixin'
@@ -389,8 +386,10 @@
 	/** 色条与轨道共用圆头尺寸，取值仍按把手中心计算。 */
 	const fillStyle = computed(() => {
 		const { a, b, low, high, span } = selection.value
-		// 零进度也保留已量测的渐变，避免从最小值起拖时临时创建背景图。
+		// 零进度保留已量测的渐变。鸿蒙也保留透明纯色色条，避免按压时增删节点。
+		// #ifndef APP-HARMONY
 		if (!moving.value && span === 0 && !gradientBase.value) return null
+		// #endif
 		const opacity = fillOpacity(span, press.value)
 		if (colors.value.image !== 'none') {
 			const measured = usePixels.value || gradientBase.value > 0
@@ -429,13 +428,14 @@
 	})
 	// 两端共用同一份格式化结果，位移只取决于把手位置。
 	const valueLayout = computed(() => {
-		if (!props.showValue || focus.value == null || !length.value) return null
-		const value = values.value[focus.value]
+		const index = valueFocus.value
+		if (!props.showValue || index == null || index >= values.value.length || !length.value) return null
+		const value = values.value[index]
 		const text = props.valueFormatter?.(value) ?? String(value)
 		return text ? createValueLayout(text, vertical.value, metrics.value.thumb, valueDigits.value, length.value) : null
 	})
-	const bounds = computed(() => valueBounds(points.value, length.value, shape.value))
-	const label = computed(() => press.value > 0.45 ? valueLayout.value?.(bounds.value.capacity) ?? null : null)
+	const bounds = computed(() => valueBounds(points.value, length.value, labelShape.value))
+	const label = computed(() => valueLayout.value?.(bounds.value.capacity) ?? null)
 	// #ifdef MP-WEIXIN
 	// 微信 WXS 无法直接绑定插槽内的字位。仅在可能推到文字的两端补充同档位置。
 	const edgeBand = computed(() => label.value ? label.value.span + 2 * MIO_GAP_SM + metrics.value.thumb : 0)
@@ -444,39 +444,63 @@
 	// #ifndef MP-WEIXIN
 	const viewPlan = baseViewPlan
 	// #endif
-	const valueRoom = computed(() => {
+	const labelBreadth = computed(() => {
 		const current = label.value
-		return current ? shape.value.breadth - (current.upright ? current.width : current.height) : 0
+		return current ? (current.upright ? current.width : current.height) : 0
 	})
+	const valueRoom = computed(() => label.value ? shape.value.breadth - labelBreadth.value : 0)
 	const placement = computed<ReturnType<typeof valueSpace>>(previous => {
-		if (!label.value || valueRoom.value <= 0) return null
+		if (!label.value || labelShape.value.breadth <= labelBreadth.value) return null
 		return valueSpace(bounds.value, length.value, shape.value, label.value.span, previous?.side)
 	})
 	const flipped = computed(() => scale.value.ratio(scale.value.min) === 1)
+	// #ifdef APP-ANDROID
+	// 快甩常在展开途中就松手。先用已有的轨内读数，展开布局完成且仍按住
+	// 才创建原生联动，避免字位挂载和场景编译占用惯性起步的几帧。
+	const expandedHold = ref(false)
+	watch(() => active.value != null && press.value === 1, held => { expandedHold.value = held }, { flush: 'post' })
+	// #endif
 	const pipe = computed<SliderPipe | null>(previous => {
+		// #ifdef APP-ANDROID
+		if (!previous && !expandedHold.value) return null
+		// #endif
 		const driver = followDriver.value
 		if (!driver || pipeFailed.value || !viewActive.value) return null
 		const current = label.value, space = placement.value
-		// #ifdef APP-HARMONY
-		// Vapor 移除读数插槽时可能停在当帧布局，先隐去读数，轨道收拢后再释放联动。
-		if (!space && previous?.driver === driver && props.showValue && press.value > 0 && active.value == null) return previous
-		// #endif
 		if (!current || !space || space.side === 'middle') return null
-		const expanded = sliderShape(metrics.value.thumb, props.thumbShape === 'circle', thickness.value, 1, 0, 0)
-		const inset = expanded.start - expanded.long / 2
-		if (length.value < 2 * (space.travel - inset)) return null
-		return { driver, label: current, vertical: vertical.value, length: length.value, inset, position: points.value[0], side: space.side }
+		if (length.value < 2 * (space.travel - THUMB_INSET)) return null
+		return { driver, label: current, vertical: vertical.value, length: length.value, inset: THUMB_INSET,
+			position: points.value[0], side: space.side }
+	})
+	// 安卓收起时复用四层字位。隐藏时解除联动，下一次按下从新的位置和文字开始。
+	const pipeView = computed<SliderPipe | null>(previous => {
+		const current = pipe.value
+		// #ifdef APP-ANDROID
+		if (!current && previous && props.showValue && viewActive.value && !pipeFailed.value &&
+			previous.driver === followDriver.value && previous.length === length.value) return previous
+		// #endif
+		return current
 	})
 	// 数值和位数的变化不重挂场景。尺寸变化时才重新确定两侧的接触位置。
 	const pipeKey = computed(() => {
-		const p = pipe.value
+		const p = pipeView.value
 		return p ? [p.length, p.label.span, p.label.font, p.label.cells.length > 4, p.label.rotate].join('/') : ''
 	})
-	const transfer = useValueTransfer(computed(() => pipe.value ? null : placement.value))
+	// #ifdef APP-ANDROID
+	// 首次绑定要等节点就绪。在此之前继续显示原读数，避免中途闪空。
+	watch(pipeKey, () => { pipeLinked.value = false })
+	// #endif
+	const showPipe = computed(() => {
+		// #ifdef APP-ANDROID
+		if (!pipeLinked.value) return false
+		// #endif
+		return pipe.value != null
+	})
+	const transfer = useValueTransfer(computed(() => showPipe.value ? null : placement.value))
 	const { outgoing, opacity: valueOpacity } = useValueFade(() => placement.value?.side ?? null)
 	const readoutOpacity = computed(() => Math.max(0, Math.min(valueRoom.value / 2, (press.value - 0.45) / 0.55)) * valueOpacity.value)
 	const readouts = computed(() => {
-		if (pipe.value) return []
+		if (showPipe.value) return []
 		const space = placement.value
 		const current = label.value
 		if (!space || !current) return []

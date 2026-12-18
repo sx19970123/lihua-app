@@ -72,7 +72,12 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 	let plan = initial
 	let disposed = false, held = false, dragging = false, tracking = false
 	let serial = 0, origin = 0, side = 0, base = 0, raw = 0, position = 0
-	const tracker = axisTracker({ slop: initial.slop, minDistance: 1, minInterval: 5, windowMs: 90 })
+	const tracker = axisTracker({
+		slop: initial.slop, minDistance: 1, minInterval: 5, windowMs: 90,
+		// #ifdef APP-ANDROID
+		filterRelease: initial.thumbOnly,
+		// #endif
+	})
 	let stamp = 0, size = initial.length
 	let pending: { x: number, y: number, time: number, up: boolean } | null = null
 	let measuring = false, startEdge = 0
@@ -114,11 +119,11 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 		receive({ revision: plan.revision, phase, position, raw, length: size, speed: tracker.speed, age: tracker.age(now) })
 	}
 
-	function move(x: number, y: number, now: number) {
+	function move(x: number, y: number, now: number, up = false) {
 		const main = (horizontal ? x : y) - origin
 		const cross = (horizontal ? y : x) - side
 		const first = !dragging
-		if (!tracker.move(main, cross, now) || (!held && tracker.along)) {
+		if (!tracker.move(main, cross, now, up) || (!held && tracker.along)) {
 			const yieldToScroll = held
 			reset()
 			if (yieldToScroll) emit('yield', now)
@@ -158,7 +163,7 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 		const point = pending
 		pending = null
 		if (!tracking || !point) return
-		move(point.x, point.y, point.time)
+		move(point.x, point.y, point.time, point.up)
 		if (point.up) end(point.time, false)
 	}
 
@@ -200,7 +205,7 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 				pending = { x: x ?? pending?.x ?? initialX, y: y ?? pending?.y ?? initialY, time: now, up: true }
 				return
 			}
-			if (x != null && y != null) move(x, y, now)
+			if (x != null && y != null) move(x, y, now, true)
 			end(now, false)
 		},
 		cancel() { end(clock.now(), true) }
