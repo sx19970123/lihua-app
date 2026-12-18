@@ -4,8 +4,9 @@ import { setImmediate as flush } from 'node:timers/promises'
 import { mount } from './runtime.mjs'
 
 async function fixture(t, props = {}) {
+    t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
-    const result = await mount(t, 'switch', { haptic: false, ...props })
+    const result = await mount(t, 'switch', { haptic: false, ...props }, { onPageHide() {} })
     const { state } = result
     function point(x, ended = false) {
         const p = { identifier: 0, clientX: x, clientY: 10 }
@@ -125,4 +126,14 @@ test('开关回弹时重新拖动，上一轮的视觉位移不改变切换阈�
     t.mock.timers.tick(100)
     end(12)
     assert.deepEqual(events, [['update:modelValue', true], ['change', true]])
+})
+
+test('开关回弹末帧的极小偏移不生成 App 无法解析的科学计数法长度', async t => {
+    const { state } = await fixture(t)
+    for (const pull of [3.1e-7, -3.1e-7]) {
+        state.pull.value = pull
+        for (const style of [state.trackStyle, state.contentStyle, state.thumbStyle, state.viewTrack, state.viewThumb]) {
+            assert.doesNotMatch(JSON.stringify(style.value), /e-\d+px/)
+        }
+    }
 })

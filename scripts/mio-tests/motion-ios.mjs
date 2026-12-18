@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { bindDeck } from '../../laboratory/motion/swipe-deck.ts'
+import { bindPipe } from '../../laboratory/motion/pipe-motion.ts'
 import { mioSource } from './runtime.mjs'
 
 const device = process.argv[2]
@@ -21,6 +22,7 @@ const run = (...args) => execFileSync('xcrun', args, { encoding: 'utf8', timeout
 // 用真实的 API 生成原生执行参数，使序列化格式与 Swift 解码一起接受回归。
 async function fixtures() {
     const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
+    const { bindValuePipe } = await import(mioSource('shared/mio/track/pipe.ts'))
     const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
     const { appendTransition } = await import(mioSource('components/mio-motion-transition/presets.ts'))
     const host = () => ({ style: { setProperty() {} } })
@@ -42,7 +44,7 @@ async function fixtures() {
         },
         setMotionGradient() { return true }, detachMotionGradient() {},
         listenMotionScenes() {},
-        attachMotionFollow(_, area, data) { write('follow', data); return true },
+        attachMotionFollow(_, area, data) { write(area.name ?? 'follow', data); return true },
         syncMotionFollow(_, data) { write('sync', data); return true },
         attachMotionPan(_, area, data) { write(panName, data); return true },
         attachMotionScene(_, data) {
@@ -94,7 +96,7 @@ async function fixtures() {
         s.bind(host(), { y: progress.map([0, 1], [24, 0]), scale: progress.map([0, 1], [.9, 1]) })
         s.bind(host(), { opacity: progress.mul(.5) })
         s.on(progress.gte(.5), 'enter', () => {})
-    })
+    }, { measureFrameIntervals: true })
     assert.equal(scene.path, 'ios')
     const job = progress.to(1, { duration: 400, ease: 'linear' })
     assert.equal(job.path, 'ios')
@@ -110,6 +112,11 @@ async function fixtures() {
     assert.equal(pilot.path, 'ios')
     assert.equal(pilot.sync({ ...follow, revision: 1, position: 48 }), true)
     pilot.dispose()
+    const toggle = backend.attachFollow({ ...host(), name: 'toggle' }, host(), host(), {
+        ...follow, length: 22, travel: 18, position: 0, step: 22 / 3, inset: 41, fade: true
+    }, assert.fail)
+    assert.equal(toggle.path, 'ios')
+    toggle.dispose()
     const ink = { ...host(), name: 'glyph' }
     const gradient = m.gradient(ink, { clip: 'text', colors: ['#336', '#fff', '#336'], width: .5, position: -.25 },
         { position: 1.25 })
@@ -143,6 +150,52 @@ async function fixtures() {
     })
     assert.equal(linked.path, 'ios', linked.reason)
     linked.dispose()
+    sceneName = 'pipe'
+    const ms = m.value(0)
+    const pipeNodes = {
+        thumb: host(), fill: host(), ports: Array.from({ length: 4 }, host), cells: Array.from({ length: 16 }, host)
+    }
+    const geometry = {
+        length: 300, shape: { start: 20, end: 20, long: 36 }, label: { font: 13, pitch: 9.36, span: 39 },
+        gap: 8, speed: 1.25, snapAt: .6, snapMs: 80, fade: .08
+    }
+    const pipe = m.scene(s => {
+        bindValuePipe(s, pipeNodes, bindPipe(s, ms, pipeNodes, geometry, () => {}))
+    }, { frameRate: 'maximum' })
+    assert.equal(pipe.path, 'ios')
+    pipe.dispose()
+    // 用正式 Slider 声明联动。模拟 Swift 首次跨过左侧阈值，记录实际生成的吸附命令。
+    const { linkSliderPipe } = await import(mioSource('components/mio-slider/core/pipe.ts'))
+    const { createValueLayout } = await import(mioSource('components/mio-slider/core/layout.ts'))
+    let cross, frame
+    const runtime = createMotionEngine({}, {
+        path: 'ios',
+        attachScene(targets, plan, receive) {
+            assert.equal(targets.length, 20)
+            assert.equal(plan.version, 2)
+            assert.equal(plan.inputs[plan.follow.index], 180)
+            write('livePipe', JSON.stringify(plan))
+            cross = receive
+            frame = { revision: 0, followPosition: 180, positions: plan.inputs.map(() => 0), events: [false, false, false, false] }
+            return { read: () => frame, dispose() {}, update(revision, tracks) {
+                write('liveSnap' + revision, JSON.stringify({ revision, tracks }))
+                frame.revision = revision
+                return true
+            } }
+        }
+    })
+    const live = linkSliderPipe(runtime, {
+        ports: Array.from({ length: 4 }, host), cells: Array.from({ length: 16 }, host)
+    }, {
+        driver: { path: 'ios', id: 'source' }, label: createValueLayout('60%', false, 24, 3, 300)(100),
+        vertical: false, length: 300, inset: 2, position: 180, side: 'start'
+    }, assert.fail)
+    frame.followPosition = 26.5
+    frame.events = [true, false, true, false]
+    cross(frame)
+    assert.equal(frame.revision, 2)
+    live.dispose()
+    runtime.dispose()
     panName = 'morphPan'
     const pan = m.scene(s => {
         const touch = s.pan(host())
@@ -174,6 +227,7 @@ try {
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>MinimumOSVersion</key><string>15.0</string>
+<key>CADisableMinimumFrameDurationOnPhone</key><true/>
 <key>UIApplicationSceneManifest</key><dict>
 <key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key>
 <array><dict><key>UISceneDelegateClassName</key><string>MotionScene</string></dict></array>

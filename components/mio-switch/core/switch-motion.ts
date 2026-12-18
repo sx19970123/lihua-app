@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { damp } from '@/utils/mio/damping'
-import { createSpringControl } from '@/utils/mio/spring'
-import { createMagneticSliderMotion, createSliderPlayback, type SliderFrame } from '@/utils/mio/slider-motion'
+import { createNumberTrack } from '@/shared/mio/motion/number-track'
+import { planMagneticImpact } from '@/utils/mio/magnetic-impact'
 import { SWITCH_CAPSULE_TRAVEL, SWITCH_CAPSULE_WIDTH } from '../tokens'
 import type { SwitchProps } from '../types'
 
@@ -38,7 +38,7 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 	const progress = ref(endpoint())
 	// 轨道形变独立于开关进度，回弹中重新抓取时沿用可见位移。
 	const pull = ref(0)
-	const recovery = createSliderPlayback()
+	const recovery = createNumberTrack()
 	let held = 0
 	function clearPull() {
 		recovery.cancel()
@@ -54,11 +54,7 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 	function restorePull() {
 		const from = pull.value
 		if (!from) return
-		recovery.play(ms => {
-			const remaining = Math.max(0, 1 - ms / 200)
-			pull.value = from * remaining ** 3
-			return remaining === 0
-		})
+		recovery.tween(from, 0, 200, value => { pull.value = value }, 'outCubic')
 	}
 	// 相对静止宽度的变化量：正值拉长，负值压短。
 	const thumbStretch = ref(0)
@@ -76,33 +72,23 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 		return width > 0 ? Math.max(0, px) / width : 0
 	})
 	const pressStretch = computed(() => tapStretch.value * PRESS_SHARE)
-	const pressPlayback = createSliderPlayback()
-	let stopPress: (() => void) | null = null
+	const pressPlayback = createNumberTrack()
 	/** 从当前形变平滑过渡到按下态。 */
 	function pressThumb(stretch: Ref<number>) {
-		stopPress?.()
+		pressPlayback.capture()
 		const from = Math.min(stretch.value, tapStretch.value)
 		const target = pressStretch.value
 		if (from === target) { stretch.value = target; return }
-		const started = Date.now()
 		// 接住压扁的把手时行程更长，按静止把手相同的拉伸速度接回按压态。
 		const referenceStretch = STANDARD_TAP_STRETCH_PX * PRESS_SHARE / SWITCH_CAPSULE_WIDTH
 		const duration = Math.ceil(PRESS_DURATION * Math.max(1, (target - from) / Math.max(target, referenceStretch)))
-		const sample = (elapsed: number) => {
-			stretch.value = from + (target - from) * Math.min(1, elapsed / duration)
-			return elapsed >= duration
-		}
-		stopPress = () => {
-			pressPlayback.cancel()
-			sample(Math.max(0, Date.now() - started))
-			stopPress = null
-		}
-		pressPlayback.play(sample, () => { stopPress = null })
+		pressPlayback.tween(from, target, duration, value => { stretch.value = value })
 	}
-	const glide = createSliderPlayback()
-	const collision = ref<SliderFrame | null>(null)
-	const flingMotion = createMagneticSliderMotion({ stiffness: 820, restitution: 0.28, attraction: 2400,
-		compressionRatio: 0.22, maxCompressionRatio: 0.15 })
+	const glide = createNumberTrack()
+	const collision = ref<{ edge: number, compression: number, rebound: number } | null>(null)
+	const flingMotion = createNumberTrack()
+	const material = { stiffness: 820, restitution: 0.28, attraction: 2400,
+		compressionRatio: 0.22, maxCompressionRatio: 0.15 }
 	let flingTarget: number | null = null
 	/** 清理碰撞动画和边缘形变。 */
 	function stopFling() {
@@ -113,8 +99,7 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 	/** 按释放速度滑向端点并回弹。 */
 	function flingTo(target: number, speed: number) {
 		flingTarget = target
-		stopPress?.()
-		const started = Date.now()
+		pressPlayback.capture()
 		const held = Math.min(thumbStretch.value, tapStretch.value)
 		const press = pressStretch.value
 		const peak = progress.value !== target && held < press ? press + Math.max(0, held) * 0.25 : held
@@ -122,30 +107,34 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 		const travelPx = dragTravel
 		const width = thumbWidth()
 		const from = progress.value * travelPx
-		flingMotion.run({ from, edge: target === 1 ? 1 : -1, speed: Math.min(speed, 1.5) * 1000,
-			travel: travelPx, thumbLength: width }, frame => {
-			const stretch = shape.sample(Date.now() - started)
-			// 在途时延续拉伸，触壁后由压缩接管，离壁时使用原宽。
-			if (frame.edge === 0) thumbStretch.value = stretch
+		const edge = target === 1 ? 1 : -1
+		const distance = Math.abs(target * travelPx - from)
+		const plan = planMagneticImpact(distance, Math.min(speed, 1.5) * 1000, width, travelPx, material)
+		flingMotion.play(plan.durationMs, elapsed => {
+			const { remaining, compression, rebound } = plan.sample(elapsed)
+			// 飞行和触壁共用同一个时间点。离壁的位移只在绘制层叠加一次。
+			if (remaining > 0) thumbStretch.value = shape.sample(elapsed)
 			else {
-				thumbStretch.value = Math.min(thumbStretch.value, stretch)
-				if (frame.rebound > 0 || frame.compression >= width * thumbStretch.value) thumbStretch.value = 0
+				thumbStretch.value = Math.min(thumbStretch.value, shape.sample(elapsed))
+				if (rebound > 0 || compression >= width * thumbStretch.value) thumbStretch.value = 0
 			}
-			progress.value = frame.edge === 0 ? frame.position / travelPx : Number(frame.edge > 0)
-			collision.value = frame
+			progress.value = target - edge * remaining / travelPx
+			collision.value = { edge: remaining > 0 ? 0 : edge, compression, rebound }
 		}, () => { flingTarget = null; collision.value = null })
 	}
 	const guardedPress = ref(false)
 	const waitingStretch = ref(0)
-	const waitingSpring = createSpringControl(250, 22, 0.001, 0.02)
+	const waitingSpring = createNumberTrack()
 	watch(() => native() ? 'idle' : busy.value ? 'loading' : guardedPress.value ? 'pressed' : 'idle', (state, previous) => {
-		if (previous === 'pressed') stopPress?.()
+		if (previous === 'pressed') pressPlayback.capture()
 		if (state === 'pressed') {
 			waitingSpring.cancel()
 			pressThumb(waitingStretch)
 		} else {
 			const target = state === 'loading' ? LOADING_STRETCH : 0
-			waitingSpring.run(waitingStretch.value, target, 0, stretch => { waitingStretch.value = stretch })
+			waitingSpring.tween(waitingStretch.value, target, 520, stretch => {
+				waitingStretch.value = stretch
+			}, { stiffness: 250, damping: 22 })
 		}
 	}, { immediate: true })
 	// 绘制和中断接管都使用把手的实际宽度：碰撞先抵消拉伸，再压入静止宽度以内。
@@ -201,7 +190,7 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 
 	/** 松开时保留当前帧宽度，供确认动画接手。 */
 	function release() {
-		stopPress?.()
+		pressPlayback.capture()
 		guardedPress.value = false
 	}
 
@@ -224,10 +213,12 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 		release()
 		stopGlide()
 		stopFling()
+		waitingSpring.cancel()
+		waitingStretch.value = busy.value && !native() ? LOADING_STRETCH : 0
 		thumbStretch.value = 0
 		progress.value = endpoint()
 	}
-	onBeforeUnmount(() => { reset(); waitingSpring.cancel() })
+	onBeforeUnmount(reset)
 
 	/** 只移动到已确定的目标；外部改值与用户提交共用同一段动画。 */
 	function slideTo(target: number, releaseVelocity = 0, tapImpulse = 0) {
@@ -255,13 +246,12 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 		const peak = tap > 0 ? Math.max(held, pressStretch.value + (tapStretch.value - pressStretch.value) * tap) : held
 		const shape = releaseShape(held, peak, 56 * tap, 80 + 32 * tap)
 		gliding = true
-		glide.play(ms => {
+		glide.play(Math.max(duration, shape.duration), ms => {
 			const t = duration === 0 ? 1 : Math.min(1, ms / duration)
 			// 轻点时位移缓起，先让前缘伸出，再由后缘追上；长按松手直接滑出。
 			const remaining = (1 - t) ** 2 * (1 + 2 * t * tap)
 			progress.value = target + (from - target) * remaining
 			thumbStretch.value = shape.sample(ms)
-			return ms >= duration && ms >= shape.duration
 		}, () => { gliding = false })
 	}
 

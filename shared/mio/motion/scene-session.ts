@@ -1,23 +1,27 @@
 import type { Clock } from './clock'
-import { stationary, type SceneFrame, type SceneSession, type SceneTrack } from './scene-plan'
+import { stationary, type SceneEvent, type SceneFrame, type SceneSession, type SceneTrack } from './scene-plan'
 import type { SceneClock, Source } from './value'
+import type { MotionFrameStats } from './types'
 
 /** 原生时钟只在命令、越界、到站与显式读取时校准。常规显示帧完全留在平台。 */
-export function sceneSession(clock: Clock, sources: Source[], conditions: number, render: (now: number) => void,
-	crossed: (events: boolean[]) => void, rejected: (reason: string) => void, fail: (reason: string) => void) {
+export function sceneSession(clock: Clock, sources: Source[], validEvents: (events: SceneEvent[]) => boolean, render: (now: number) => void,
+	crossed: (events: SceneEvent[]) => void, rejected: (reason: string) => void, fail: (reason: string) => void, follow?: number) {
 	let session: SceneSession | null = null
 	let generation = 0
 	let tracks: SceneTrack[] = []
 	let owners: (number | undefined)[] = []
+	let frameStats: MotionFrameStats | null = null
 
 	function valid(frame: SceneFrame | null): frame is SceneFrame {
 		return !!frame && frame.revision === generation &&
+			(follow == null || Number.isFinite(frame.followPosition)) &&
 			Array.isArray(frame.positions) && frame.positions.length === sources.length &&
 			frame.positions.every((t, i) => Number.isFinite(t) && t >= 0 && t <= (tracks[i]?.duration ?? 0)) &&
-			Array.isArray(frame.events) && frame.events.length === conditions && frame.events.every(value => typeof value === 'boolean')
+			validEvents(frame.events)
 	}
 
 	function align(frame: SceneFrame, now: number) {
+		if (follow != null) sources[follow].current = frame.followPosition!
 		for (let i = 0; i < sources.length; i++) {
 			// 换目标时旧任务的取消回调可以同步读取快照，回传的位置只属于已提交的那轮任务。
 			const job = sources[i].job
@@ -47,6 +51,7 @@ export function sceneSession(clock: Clock, sources: Source[], conditions: number
 		const previous = session
 		if (!previous) return
 		session = null
+		frameStats = null
 		tracks = []
 		owners = []
 		generation++
@@ -72,6 +77,7 @@ export function sceneSession(clock: Clock, sources: Source[], conditions: number
 
 	function update(now: number): string | null {
 		if (!session) return null
+		frameStats = null
 		try {
 			owners = sources.map(source => source.job?.id)
 			tracks = sources.map(source => source.job?.pack(now) ?? stationary(source.current))
@@ -91,6 +97,10 @@ export function sceneSession(clock: Clock, sources: Source[], conditions: number
 		align(frame, now)
 		if (frame.error) return fail(frame.error)
 		if (frame.fallback) return peer.fallback(frame.fallback)
+		const stats = frame.frameStats
+		if (stats && Number.isSafeInteger(stats.intervals) && stats.intervals > 0 &&
+			Number.isFinite(stats.elapsedMs) && Number.isFinite(stats.longestMs) &&
+			stats.longestMs > 0 && stats.elapsedMs >= stats.longestMs) frameStats = stats
 		const jobs = orderedJobs()
 		crossed(frame.events)
 		// 条件回调可以重新定向、反播或销毁，旧任务只有仍在终点时才能完成。
@@ -99,6 +109,7 @@ export function sceneSession(clock: Clock, sources: Source[], conditions: number
 
 	return {
 		get active() { return !!session },
+		get frameStats() { return frameStats },
 		get path() { return session ? peer.path : 'script' as const },
 		get origin() { return peer.origin },
 		connect(next: SceneSession, now: number) {

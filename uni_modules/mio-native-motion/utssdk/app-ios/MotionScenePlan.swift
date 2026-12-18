@@ -6,6 +6,19 @@ private enum SceneError: Error {
 
 /// 与 expression.ts 共用指令格式。解码时检查类型与引用，显示帧只访问数组下标。
 final class MotionScenePlan: Decodable {
+    enum Event: Equatable, Encodable {
+        case condition(Bool)
+        case step(Double)
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            switch self {
+            case .condition(let value): try container.encode(value)
+            case .step(let value): try container.encode(value)
+            }
+        }
+    }
+
     struct Frame {
         var x, y, rotate, scaleX, scaleY: Double
         var hasTransform = false
@@ -30,11 +43,11 @@ final class MotionScenePlan: Decodable {
     }
 
     private enum Op: String, Decodable {
-        case input, constant, abs, map, clamp, when, add, sub, mul, div, hypot, lt, lte, gt, gte, eq, and, or
+        case input, constant, abs, step, map, clamp, when, add, sub, mul, div, hypot, lt, lte, gt, gte, eq, and, or
 
         var arity: Int {
             switch self {
-            case .input, .constant, .abs, .map: return 1
+            case .input, .constant, .abs, .step, .map: return 1
             case .clamp, .when: return 3
             default: return 2
             }
@@ -122,8 +135,16 @@ final class MotionScenePlan: Decodable {
         }
     }
 
+    struct Follow: Decodable {
+        let id: String
+        let index: Int
+    }
+
     private struct Payload: Decodable {
         let version: Int
+        let follow: Follow?
+        let preferHighFrameRate: Bool?
+        let measureFrameIntervals: Bool?
         let inputs: [Double]
         let code: [Instruction]
         let layers: [Layer]
@@ -131,8 +152,11 @@ final class MotionScenePlan: Decodable {
     }
 
     let inputs: [Double]
+    let follow: Follow?
+    let preferHighFrameRate: Bool?
+    let measureFrameIntervals: Bool
     private(set) var frames: [Frame] = []
-    private(set) var events: [Bool]
+    private(set) var events: [Event]
     private let code: [Node]
     private let layers: [Layer]
     private let conditions: [Int]
@@ -142,10 +166,16 @@ final class MotionScenePlan: Decodable {
 
     init(from decoder: Decoder) throws {
         let data = try Payload(from: decoder)
-        guard data.version == 1, data.inputs.count <= 256, data.inputs.allSatisfy(\.isFinite),
+        guard data.version == (data.follow == nil ? 1 : 2), data.inputs.count <= 256, data.inputs.allSatisfy(\.isFinite),
               data.layers.count <= 256, data.events.count <= 256, data.code.count <= 4096,
               !data.layers.isEmpty || !data.events.isEmpty else { throw SceneError.invalidPlan }
         inputs = data.inputs
+        follow = data.follow
+        if let follow = data.follow {
+            guard !follow.id.isEmpty, inputs.indices.contains(follow.index) else { throw SceneError.invalidPlan }
+        }
+        preferHighFrameRate = data.preferHighFrameRate
+        measureFrameIntervals = data.measureFrameIntervals ?? false
         var nodes = [Node]()
         nodes.reserveCapacity(data.code.count)
         for raw in data.code {
@@ -156,7 +186,7 @@ final class MotionScenePlan: Decodable {
         layers = data.layers
         conditions = data.events
         for id in conditions {
-            guard code.indices.contains(id), code[id].op.isCondition else { throw SceneError.invalidPlan }
+            guard code.indices.contains(id), code[id].op.isCondition || code[id].op == .step else { throw SceneError.invalidPlan }
         }
         for layer in layers {
             let base = layer.base
@@ -177,7 +207,7 @@ final class MotionScenePlan: Decodable {
             guard frame.morph == layer.morph else { throw SceneError.invalidPlan }
             frames.append(frame)
         }
-        events = Array(repeating: false, count: conditions.count)
+        events = Array(repeating: .condition(false), count: conditions.count)
         stamps = Array(repeating: 0, count: code.count)
         results = Array(repeating: 0, count: code.count)
     }
@@ -200,6 +230,11 @@ final class MotionScenePlan: Decodable {
         case .constant: result = node.literal
         case .input: result = values[node.a]
         case .abs: result = try abs(read(node.a, values))
+        case .step:
+            // 与 Math.round 一致，恰好半档时向正方向取整，包括负数。
+            let value = try read(node.a, values)
+            let lower = floor(value)
+            result = value - lower < 0.5 ? lower : lower + 1
         case .map: result = try node.mapped(read(node.a, values))
         case .clamp: result = try max(code[node.b].literal, min(code[node.c].literal, read(node.a, values)))
         case .when: result = try read(read(node.a, values) != 0 ? node.b : node.c, values)
@@ -247,7 +282,10 @@ final class MotionScenePlan: Decodable {
             }
             frames[i] = frame
         }
-        for i in conditions.indices { events[i] = results[conditions[i]] != 0 }
+        for i in conditions.indices {
+            let id = conditions[i]
+            events[i] = code[id].op == .step ? .step(results[id]) : .condition(results[id] != 0)
+        }
     }
 }
 

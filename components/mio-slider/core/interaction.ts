@@ -2,7 +2,8 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
-import { DRAG_SLOP, findTouch, smoothDragVelocity, touchHasEnded } from '@/utils/mio/components/touch'
+import { DRAG_SLOP } from '@/utils/mio/components/touch'
+import { createAxisInput } from '@/shared/mio/motion/axis-input'
 import { createTapMotion, useSliderMotion } from './motion'
 import { haptic } from '@/utils/mio/haptic'
 import { createScale, sameValue, sliderValue } from './scale'
@@ -12,7 +13,6 @@ import type { FollowPlan, FollowSample } from '@/shared/mio/motion/follow'
 const VELOCITY_WINDOW_MS = 90
 
 type Gesture = {
-	id: number
 	x: number
 	y: number
 	initial: number[]
@@ -22,10 +22,9 @@ type Gesture = {
 	origin: number
 	delta: number
 	alongAxis: boolean
-	sample: number
-	time: number
 	speed: number
-	releasedAt: number | null
+	age: number
+	released: boolean
 }
 
 /** 一个手势只选择一次把手，按下时重新量取滚动后的轨道位置。 */
@@ -53,7 +52,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	// #endif
 	// @mio:end
 	let pending: Gesture | null = null
-	let lastTouch = -Infinity
+	let measureTimeout: ReturnType<typeof setTimeout> | null = null
 	let measurement = 0
 	let measured: { turn: number, axis: number, cross: number, length: number } | null = null
 	let version = 0
@@ -123,11 +122,11 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		// #endif
 		// @mio:end
 		active.value = null
-		// #ifdef WEB
-		window.removeEventListener('mousemove', mouseMove)
-		window.removeEventListener('mouseup', mouseUp)
-		window.removeEventListener('blur', cancel)
-		// #endif
+		input.reset()
+		if (measureTimeout != null) {
+			clearTimeout(measureTimeout)
+			measureTimeout = null
+		}
 		if (dragging.value) {
 			dragging.value = false
 			emit('drag-end', sliderValue(values.value))
@@ -222,10 +221,10 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	// @mio:end
 
 	/** 松手后停止采样。空轨点击仍然立即选值，按住把手则让末速度决定落点。 */
-	function finish(g: Gesture, releasedAt: number) {
+	function finish(g: Gesture) {
 		const held = active.value != null
 		// 只算手指实际停留的时间，抬手后等待布局的时间不衰减惯性。
-		const freshness = Math.max(0, 1 - (releasedAt - g.time) / VELOCITY_WINDOW_MS)
+		const freshness = Math.max(0, 1 - g.age / VELOCITY_WINDOW_MS)
 		const speed = dragging.value ? g.speed * freshness ** 1.75 : 0
 		detach()
 		if (!held) {
@@ -249,7 +248,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	function apply(g: Gesture) {
 		if (!g.length) {
 			// 快速重抓后已松手，量测若一直不返回，不能让上一轮动画永远停在按压态。
-			if (g.releasedAt != null) setTimeout(() => {
+			if (g.released && measureTimeout == null) measureTimeout = setTimeout(() => {
 				if (current === g && !g.length) clear()
 			}, 300)
 			return
@@ -264,11 +263,11 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 			const ratio = motion.drag(g.origin + g.delta, g.length)
 			update(g.index, scale.value.at(ratio))
 		}
-		if (g.releasedAt != null) finish(g, g.releasedAt)
+		if (g.released) finish(g)
 	}
 
 	/** 连续按下时冻结当前画面，结算前一次已经发生的拖动。 */
-	function capture(id: number, x: number, y: number) {
+	function capture(x: number, y: number) {
 		if (locked.value) return
 		motion.pause()
 		taps.forEach(tap => tap.pause())
@@ -280,18 +279,17 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		}
 		if (pending) commit(pending.initial)
 		const g: Gesture = {
-			id, x, y, initial: values.value.slice(), length: 0,
+			x, y, initial: values.value.slice(), length: 0,
 			index: 0, offset: 0, origin: 0, delta: 0, alongAxis: false,
-			sample: 0, time: Date.now(), speed: 0, releasedAt: null
+			speed: 0, age: 0, released: false
 		}
 		current = g
 		return g
 	}
 
 	/** 热区相交时取更近的一颗。完全重合或等距时固定选择上层。 */
-	async function start(id: number, x: number, y: number) {
-		const g = capture(id, x, y)
-		if (!g) return
+	async function locate(g: Gesture) {
+		const { x, y } = g
 		const before = measurement
 		await measure()
 		if (current !== g) return
@@ -334,13 +332,13 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		const { phase, raw } = event
 		if (phase === 'hold' || phase === 'tap') {
 			length.value = event.length
-			const g = capture(0, 0, 0)
+			const g = capture(0, 0)
 			if (!g) return
 			g.length = length.value
 			g.offset = raw
 			if (phase === 'tap') {
 				motion.reset()
-				finish(g, g.time)
+				finish(g)
 			} else {
 				active.value = 0
 				g.origin = motion.begin(0, event.position / g.length)
@@ -361,91 +359,37 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		}
 		if (phase === 'release' && current === g) {
 			g.speed = event.speed
-			finish(g, g.time + event.age)
+			g.age = event.age
+			finish(g)
 		}
 	}
 
-	/** 方向确认前允许页面滚动；量测期间暂存最后一帧和松手信号。 */
-	function move(x: number, y: number, released: boolean) {
-		const g = current
-		if (!g || g.releasedAt != null) return
-		const dx = x - g.x, dy = y - g.y
-		g.delta = props.vertical ? dy : dx
-		// 与微信视图层在同一帧判方向。量测尚未返回时也只判一次，途中转向不交还页面。
-		if (!g.alongAxis && Math.max(Math.abs(dx), Math.abs(dy)) > DRAG_SLOP) {
-			const cross = Math.abs(props.vertical ? dx : dy)
-			if (cross >= Math.abs(g.delta)) {
-				yieldToScroll()
-				return
-			}
-			g.alongAxis = true
-		}
-		// 不足 1px 的抖动只参与取值。采样间隔太短时不估算速度，但明确折返要消除旧方向的惯性。
-		const now = Date.now()
-		const elapsed = now - g.time
-		const distance = g.delta - g.sample
-		if (Math.abs(distance) >= 1 && elapsed >= 5) {
-			const speed = distance / elapsed
-			g.speed = elapsed > VELOCITY_WINDOW_MS || g.speed * speed <= 0 ? speed : smoothDragVelocity(g.speed, speed, elapsed)
-			g.sample = g.delta
-			g.time = now
-		} else if (Math.abs(distance) >= 1 && g.speed * distance < 0) g.speed = 0
-		if (released) g.releasedAt = now
-		apply(g)
-	}
-
-	/** 只追踪第一根手指。 */
-	function touchStart(event: UniTouchEvent) {
-		lastTouch = Date.now()
-		if (event.touches.length > 1) return
-		const p = event.changedTouches[0] ?? event.touches[0]
-		if (p) start(p.identifier, p.clientX, p.clientY)
-	}
-	/** 只拦截已确认归滑块的拖动。 */
-	function touchMove(event: UniTouchEvent) {
-		if (!current) return
-		const p = findTouch(event.changedTouches, current.id) ?? findTouch(event.touches, current.id)
-		if (!p) return
-		move(p.clientX, p.clientY, false)
-		if (dragging.value) event.preventDefault()
-	}
-	/** 使用结束事件中的最新位置，其他触点结束不影响当前手势。 */
-	function touchEnd(event: UniTouchEvent, cancelled: boolean) {
-		lastTouch = Date.now()
-		const g = current
-		if (!g || g.releasedAt != null) return
-		// 全部触点都已离开时，即使末帧缺少原编号也要结束，不能借用另一指的坐标。
-		if (event.touches.length > 0 && !touchHasEnded(event, g.id)) return
-		if (cancelled) {
-			// 页面也可能在首个越过阈值的 move 前直接发出 touchcancel。
+	// 多把手、插槽和复杂填充需要按实时布局命中。Motion 统一处理触点、方向、速度和松手。
+	const input = createAxisInput({
+		vertical: () => !!props.vertical, slop: DRAG_SLOP, windowMs: VELOCITY_WINDOW_MS, minDistance: 1, minInterval: 5,
+		start(x, y) {
+			const g = capture(x, y)
+			if (!g) return false
+			locate(g)
+			return true
+		},
+		sample(frame) {
+			const g = current
+			if (!g || g.released) return false
+			g.delta = frame.delta
+			g.alongAxis = frame.along
+			g.speed = frame.speed
+			g.age = frame.age
+			g.released = frame.released
+			apply(g)
+			return dragging.value
+		},
+		cancel() {
 			if (dragging.value) cancel()
 			else yieldToScroll()
-			return
 		}
-		const p = findTouch(event.changedTouches, g.id)
-		if (p) move(p.clientX, p.clientY, true)
-		else {
-			g.releasedAt = lastTouch
-			apply(g)
-		}
-	}
-
-	/** Web 鼠标拖出组件后仍可继续，忽略触摸生成的兼容事件。 */
-	function mouseDown(event: MouseEvent) {
-		// #ifdef WEB
-		if (locked.value || current || event.button !== 0 || Date.now() - lastTouch < 700) return
-		start(0, event.clientX, event.clientY)
-		window.addEventListener('mousemove', mouseMove)
-		window.addEventListener('mouseup', mouseUp)
-		window.addEventListener('blur', cancel)
-		// #endif
-	}
-	// #ifdef WEB
-	/** 跟踪窗口内的鼠标移动。 */
-	function mouseMove(event: MouseEvent) { move(event.clientX, event.clientY, false) }
-	/** 窗口内松开主键时提交。 */
-	function mouseUp(event: MouseEvent) { if (event.button === 0) move(event.clientX, event.clientY, true) }
-	// #endif
+	})
+	const { touchStart, touchMove, touchEnd, mouseDown } = input
 
 	/** 切换数轴或原生控件时取父级已接受的值。未绑定时保留当前值和把手顺序。 */
 	function resetInteraction() {

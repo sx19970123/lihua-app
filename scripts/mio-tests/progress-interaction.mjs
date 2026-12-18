@@ -14,6 +14,7 @@ function touch(x, y = 10, identifier = -1, ended = false) {
 
 // 用真实入口挂载，固定起始触区左缘，触点和轨道共用视口坐标。
 async function fixture(t, input = {}, targets) {
+    t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     const lifecycle = {
         onPageHide(fn) { lifecycle.hide = fn },

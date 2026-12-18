@@ -13,6 +13,7 @@ function touch(x, y = 2, identifier = -1, ended = false) {
 async function fixture(t, input = {}) {
     // 这些用例验证同步手势，固定在首帧。速度和逐帧滑行另用可推进的模拟时钟测试。
     t.mock.method(Date, 'now', () => 1000)
+    t.mock.method(performance, 'now', () => Date.now())
     const slider = await mount(t, 'slider', { haptic: false, ...input }, { onPageHide() {} })
     const { state, events } = slider
     const size = input.vertical ? { width: 4, height: 200 } : { width: 200, height: 4 }
@@ -26,6 +27,21 @@ async function fixture(t, input = {}) {
         emitted(name) { return events.filter(([event]) => event === name).map(([, value]) => value) }
     }
 }
+
+test('普通滑块固定使用 Motion 通用手势时仍可拖动，恢复自动后可重新接管', async t => {
+    const { state, props, start, move, end, emitted } = await fixture(t, { modelValue: 50, motionDriver: 'script' })
+    assert.equal(state.viewActive.value, false)
+    assert.equal(state.motionPath.value, 'script')
+    await start(100)
+    move(132)
+    props.modelValue = 66
+    await end(132)
+    assert.deepEqual(emitted('change'), [66])
+    props.motionDriver = 'auto'
+    await flush()
+    assert.equal(state.viewActive.value, true)
+    assert.deepEqual(state.values.value, [66])
+})
 
 test('玻璃把手按需开启，拖动中切换材质保留位置，只读保留材质，禁用恢复普通把手', async t => {
     const { state, props, start, move, end, emitted } = await fixture(t, { modelValue: 50 })
@@ -314,6 +330,7 @@ test('从空轨起拖和垂直滚动不改值，过期量测不能重启手势',
 
 test('Web 鼠标拖出窗口后失焦会撤销，松手和卸载后不再响应窗口事件', async t => {
     t.mock.method(Date, 'now', () => 1000)
+    t.mock.method(performance, 'now', () => Date.now())
     const old = globalThis.window
     const host = new EventTarget()
     globalThis.window = host

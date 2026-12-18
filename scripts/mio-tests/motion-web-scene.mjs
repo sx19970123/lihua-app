@@ -38,6 +38,20 @@ function rig(options = {}) {
     return { ...timer, a, b, fx, x, y, mount, seek }
 }
 
+test('Web 跨档按浏览器播放位置合并，跳帧不逐档追赶', () => {
+    const { mount, x, advance, seek, fx } = rig()
+    const results = []
+    const scene = mount(s => s.onStep(x, value => results.push(value)))
+    x.to(100, linear)
+    for (const ms of [1, 2, 5, 160, 161, 320]) {
+        seek(ms)
+        advance(8)
+    }
+    assert.equal(scene.path, 'web')
+    assert.deepEqual(results, [1, 40, 80])
+    fx.dispose()
+})
+
 test('Web 联动同一时间线整组提交，多节点只在首尾写样式，结束等待全组', async () => {
     const { mount, x, a, b, frames, advance, seek } = rig()
     const scene = mount(), done = []

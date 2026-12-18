@@ -345,6 +345,7 @@ test('微信滑块在轨道捕获位移，仅把手热区参与拦截，其他�
 async function sliderFixture(t, input = {}) {
     // 只验证捕获和冒泡顺序，整组手势固定在同一帧，避免量测耗时影响松手速度。
     t.mock.method(Date, 'now', () => 1000)
+    t.mock.method(performance, 'now', () => Date.now())
     const { state, props, events } = await mount(t, 'slider', {
         haptic: false, modelValue: 50, ...input
     }, { onPageHide() {} }, {}, weixin)

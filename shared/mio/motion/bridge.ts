@@ -2,6 +2,7 @@ import { compileLayers } from './keyframes'
 import { currentValues, transforms } from './properties'
 import type { Backend } from './engine'
 import type { Input, Phase } from './drag-plan'
+import type { FollowPlan } from './follow'
 import type { SceneFrame } from './scene-plan'
 
 interface Bridge {
@@ -25,6 +26,11 @@ interface Bridge {
 	listenMotionDrags(input: (id: string, phase: string, value: number, speed: number) => void): void
 	bindMotionDrag(id: string, area: UniElement, data: string): boolean
 	setMotionDrag(id: string, value: number): void
+}
+
+// 给横向位移加透明度联动使用独立的协议值。只支持双层平移的旧基座会明确拒绝，交给通用执行层。
+function followPayload(plan: FollowPlan) {
+	return JSON.stringify(plan.fade ? { ...plan, axis: 'x-opacity' } : plan)
 }
 
 let sequence = 0
@@ -101,6 +107,7 @@ export function createBridge(plugin: Bridge): Backend {
 			}
 		},
 		attachFollow(area, thumb, fill, plan, receive) {
+			if (plan.fade && plan.axis !== 'x') return null
 			if (typeof plugin.attachMotionFollow !== 'function' || typeof plugin.syncMotionFollow !== 'function') return null
 			listenScenes()
 			let revision = plan.revision
@@ -115,14 +122,14 @@ export function createBridge(plugin: Bridge): Backend {
 						receive({ phase: 'unavailable', revision })
 					} else receive(message)
 				})
-				return plugin.attachMotionFollow(key, area, JSON.stringify(plan))
+				return plugin.attachMotionFollow(key, area, followPayload(plan))
 			})
 			if (!id) return null
 			return {
-				path: 'ios',
+				path: 'ios', id,
 				sync(next) {
 					revision = next.revision
-					return plugin.syncMotionFollow(id, JSON.stringify(next))
+					return plugin.syncMotionFollow(id, followPayload(next))
 				},
 				dispose() { stop(id) }
 			}
@@ -178,7 +185,7 @@ export function createBridge(plugin: Bridge): Backend {
 			const payload = compileLayers(plan, position, backwards, 'ios')
 			if (typeof payload === 'string') return payload
 			const { elements, ...frames } = payload
-			const data = JSON.stringify(frames)
+			const data = JSON.stringify({ ...frames, preferHighFrameRate: plan.preferHighFrameRate })
 			let ended = false
 			const id = prepare(elements, key => plugin.playMotion(key, data, error => {
 				ended = true

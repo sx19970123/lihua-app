@@ -3,31 +3,11 @@
 		<demo-header title="开关 Switch" desc="轻点切换，左右拖动预览，松手吸附" badge="表单" />
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item v-if="canUseNative">
-					<mio-card title="同一设置 · 两种开关">
-						<view class="switch-demo-pair">
-							<view class="switch-demo-sample">
-								<text class="demo-prop-label">UIKit</text>
-								<view class="switch-demo-preview">
-									<mio-switch v-model="comparison" use-native
-										:root-style="{ width: narrowHost ? '64px' : '80px' }" />
-								</view>
-							</view>
-							<view class="switch-demo-sample">
-								<text class="demo-prop-label">普通</text>
-								<view class="switch-demo-preview"><mio-switch v-model="comparison" /></view>
-							</view>
-						</view>
-						<view class="demo-controls">
-							<mio-checkbox v-model:checked="narrowHost" label="使用 64 px 宿主（默认 80 px）" />
-						</view>
-					</mio-card>
-				</mio-space-item>
 				<mio-space-item>
 					<mio-card title="外观与交互">
 						<view class="demo-stage mio-overflow-visible">
 							<view class="switch-demo-preview">
-								<mio-switch v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
+								<mio-switch ref="demoSwitch" v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
 									:elastic="elastic" :use-native="useNative" :loading="loading" :disabled="disabled" :readonly="readonly"
 									:thumb-color="coloredThumb ? 'purple' : undefined"
 									:checked-text="labels ? '已开启通知' : ''" :unchecked-text="labels ? '关' : ''"
@@ -38,7 +18,8 @@
 							</view>
 						</view>
 						<view class="demo-controls">
-							<view class="demo-prop-group-first">
+							<text class="demo-prop-label">跟手路径 · {{ pathLabel }}</text>
+							<view class="demo-prop-group">
 								<text class="demo-prop-label">尺寸</text>
 								<mio-radio-group v-model="size" direction="horizontal">
 									<mio-radio value="small" label="小" />
@@ -79,6 +60,26 @@
 						</view>
 					</mio-card>
 				</mio-space-item>
+				<mio-space-item v-if="canUseNative">
+					<mio-card title="同一设置 · 两种开关">
+						<view class="switch-demo-pair">
+							<view class="switch-demo-sample">
+								<text class="demo-prop-label">UIKit</text>
+								<view class="switch-demo-preview">
+									<mio-switch v-model="comparison" use-native
+										:root-style="{ width: narrowHost ? '64px' : '80px' }" />
+								</view>
+							</view>
+							<view class="switch-demo-sample">
+								<text class="demo-prop-label">Motion</text>
+								<view class="switch-demo-preview"><mio-switch v-model="comparison" /></view>
+							</view>
+						</view>
+						<view class="demo-controls">
+							<mio-checkbox v-model:checked="narrowHost" label="使用 64 px 宿主（默认 80 px）" />
+						</view>
+					</mio-card>
+				</mio-space-item>
 				<mio-space-item>
 					<mio-card title="异步确认与轨道插槽">
 						<view class="demo-stage mio-overflow-visible">
@@ -102,7 +103,8 @@
 	</view>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { controlPath } from './motion/control-path'
 import { haptic } from '@/utils/mio/haptic'
 import type { SwitchSize } from '@/components/mio-switch/types'
 
@@ -113,7 +115,9 @@ const comparison = ref(false)
 const narrowHost = ref(false)
 const enabled = ref(false)
 const elastic = ref(true)
-const useNative = ref(canUseNative)
+const useNative = ref(false)
+const demoSwitch = ref<{ motionPath?: string } | null>(null)
+const pathLabel = computed(() => controlPath(demoSwitch.value?.motionPath, '系统开关'))
 const coloredThumb = ref(false)
 const size = ref<SwitchSize>('default')
 const circle = ref(false)

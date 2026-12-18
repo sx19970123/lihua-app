@@ -36,7 +36,7 @@
 					<template #fill><view class="motion-fill" /></template>
 					<template #thumb>
 						<view class="motion-knob">
-							<text v-if="sample.id === 'drag' && sample.showValue && touching" class="motion-readout">{{ readout }}</text>
+							<text v-if="sample.id === 'drag' && sample.showValue && touching" class="motion-readout">{{ sample.experiment === 'F' ? modelValue : readout }}</text>
 						</view>
 					</template>
 				</weixin-drag-view>
@@ -50,7 +50,7 @@
 			</view>
 			<view ref="thumb" class="motion-handle" :flatten="false">
 				<view class="motion-knob">
-					<text v-if="sample.showValue && touching" class="motion-readout">{{ readout }}</text>
+					<text v-if="sample.showValue && touching" class="motion-readout">{{ sample.experiment === 'F' ? modelValue : readout }}</text>
 				</view>
 			</view>
 		</view>
@@ -103,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+	import { computed, getCurrentInstance, inject, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, watch } from 'vue'
 	import { createMotion, type DragHandle, type Playback } from '@/shared/mio/motion/index'
 	import { darkPalette, lightPalette, readableColorOn } from '@/utils/mio/components/color'
 	import { readElementRect, observeElementSize } from '@/utils/mio/components/measure'
@@ -112,11 +112,13 @@
 	import { circleOutput, numberOutput } from './outputs'
 	import { sequence, sweep, transition } from './recipes'
 	import type { Command, LabStatus, MotionSample } from './scenes'
+	import type { DragLog } from './drag-log'
 
-	const props = defineProps<{ sample: MotionSample, run: number, speed: number, driver: 'auto' | 'script' }>()
+	const props = defineProps<{ sample: MotionSample, run: number, speed: number, driver: 'auto' | 'script', modelValue?: number }>()
 	const emit = defineEmits<{
 		(e: 'signal', run: number, text: string): void
 		(e: 'status', run: number, status: LabStatus): void
+		(e: 'update:modelValue', value: number): void
 	}>()
 	const api = createMotion({ driver: props.driver })
 	const theme = useMioTheme()
@@ -132,6 +134,9 @@
 	})
 	const first = props.sample
 	const run = props.run
+	const recorder = first.id === 'drag' ? inject<DragLog | null>('mio-motion-drag-log', null) : null
+	const trace = recorder?.enabled.value ? recorder : null
+	if (trace) onUpdated(() => trace.stageUpdated(run))
 	const visible = ref(true)
 	const touching = ref(false)
 	const readout = ref(60)
@@ -232,9 +237,29 @@
 		const slider = sample.id === 'drag'
 		const length = slider ? travel : 28
 		const value = (px: number) => Math.round(px / length * (slider ? 100 : 1))
+		if (drag) trace?.end(run, 'resize')
 		drag?.dispose()
 		const initial = drag && previous > 0 ? drag.value / previous : slider ? sample.initial / 100 : 0
 		touching.value = false
+		// 绑定时选一次。A 始终不订阅跨档事件，B 的业务回调保持为空。
+		const experiment = slider ? sample.experiment : null
+		let plain = 0
+		let onChange: ((px: number) => void) | undefined
+		if (experiment === 'B') onChange = () => {}
+		if (experiment === 'C') onChange = px => { plain = value(px) }
+		if (experiment === 'D' || experiment === 'E') onChange = px => { readout.value = value(px) }
+		if (experiment === 'F') onChange = px => {
+			if (!alive) return
+			readout.value = value(px)
+			emit('update:modelValue', readout.value)
+		}
+		if (trace && onChange) {
+			const change = onChange
+			onChange = px => {
+				trace.input(run, value(px))
+				change(px)
+			}
+		}
 		function reportDrag() {
 			if (!drag) return
 			const path = drag.path === 'ios' ? 'iOS 手势' : drag.path === 'web' ? 'Web 指针' :
@@ -252,20 +277,27 @@
 				{ target: fill.value!, property: 'x', output: slider ? [-length, 0] : [-64, 0] }
 			],
 			onStart(n) {
+				if (!alive) return
+				if (trace && slider) trace.start({ run, group: sample.experiment, from: value(n), readout: sample.showValue,
+					driver: props.driver, path: drag?.path ?? 'unknown' })
 				// WXS 触下时才知道所有目标是否都在同一组件作用域内。
 				if (drag?.path === 'weixin' || drag?.reason) reportDrag()
 				touching.value = true
-				readout.value = value(n)
+				plain = readout.value = value(n)
+				if (experiment === 'F') emit('update:modelValue', readout.value)
 				signal('drag-start · ' + readout.value)
 			},
-			onChange: slider && sample.showValue ? n => { readout.value = value(n) } : undefined,
+			onChange,
 			onRelease(n) {
+				trace?.end(run, 'release', value(n))
 				touching.value = false
-				signal('drag-end · ' + value(n))
+				signal('drag-end · ' + value(n) + (experiment === 'C' ? ' · 变量 ' + plain : ''))
 			},
 			onComplete(n) { signal('落位 · ' + (slider ? value(n) : n > 0 ? '开' : '关')) },
-			onCancel() {
+			onCancel(n) {
+				trace?.end(run, 'cancel', value(n))
 				touching.value = false
+				if (alive && experiment === 'F') emit('update:modelValue', value(n))
 				signal('手势已取消')
 			}
 		})
@@ -452,6 +484,7 @@
 	}, { flush: 'post' })
 	onBeforeUnmount(() => {
 		alive = false
+		trace?.end(run, 'unmount')
 		watchSize?.()
 		api.dispose()
 	})

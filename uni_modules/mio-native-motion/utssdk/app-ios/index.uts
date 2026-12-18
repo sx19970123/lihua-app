@@ -1,8 +1,12 @@
 import { UIView } from 'UIKit'
-import { AttachMotionGradient, SetMotionGradient, DetachMotionGradient,
+import { SetMotionHighFrameRate, AttachMotionGradient, SetMotionGradient, DetachMotionGradient,
 	AttachMotionMorph, SetMotionMorph, RetargetMotionMorph, DetachMotionMorph,
 	PrepareMotionNode, PlayMotion, StopMotion, BindMotionDrag, SetMotionDrag,
 	AttachMotionScene, UpdateMotionScene, ReadMotionScene, AttachMotionPan, AttachMotionFollow, SyncMotionFollow } from '../interface.uts'
+
+export const setMotionHighFrameRate: SetMotionHighFrameRate = function(enabled: boolean): void {
+	MioMotionDisplay.setHighRate(enabled = enabled)
+}
 
 // 原生字形只从字符串和排版参数构造，调用方保留布局与回退文字。
 export const attachMotionMorph: AttachMotionMorph = function(id: string, target: UniElement, data: string): boolean {

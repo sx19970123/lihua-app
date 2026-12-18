@@ -1,7 +1,19 @@
 import type { MorphMode } from '@/laboratory/motion/morph'
 
 // 示例页的对照条件。每组只改变一个选项，便于原版和插件重放同一组操作。
-export type SceneId = 'transition' | 'sequence' | 'loop' | 'drag' | 'elastic' | 'value' | 'layout' | 'draw' | 'deck' | 'gradient' | 'morph'
+export type SceneId = 'transition' | 'sequence' | 'loop' | 'drag' | 'pipe' | 'elastic' | 'value' | 'layout' | 'draw' | 'deck' | 'gradient' | 'morph'
+
+export const dragCases = [
+	{ value: 'A', label: 'A 无回调', hint: '只移动把手和色条。跨档时不通知页面，保留起拖、松手与落位事件。' },
+	{ value: 'B', label: 'B 空回调', hint: '每次跨档都调用空函数。与 A 对比，观察回调本身的影响。' },
+	{ value: 'C', label: 'C 普通变量', hint: '把位置换算成 0 至 100 的整数，写入普通变量，不更新界面。' },
+	{ value: 'D', label: 'D 响应式', hint: '同样的整数写入 ref，界面不订阅读数。与 C 对比响应式写入。' },
+	{ value: 'E', label: 'E 显示读数', hint: '把 D 的读数显示在把手内。与 D 对比数字更新时的手感。' },
+	{ value: 'F', label: 'F 父级联动', hint: '通过 v-model 把读数交给父页面，再在把手内显示父页面传回的数值。' },
+	{ value: 'G', label: 'G 正式滑块', hint: '正式 Slider 已关闭振动。关掉轨内数值后，上方音量仍会更新。切到强制兼容可对比两种手势。' }
+] as const
+
+export type DragCase = typeof dragCases[number]['value']
 
 interface Scene {
 	id: SceneId
@@ -28,11 +40,15 @@ export const scenes: Scene[] = [
 		actions: ['停止', '开始'], hint: '跟着开头的编号看一整圈。留意接缝处的速度，停止后文字应回到开头。'
 	},
 	{
-		id: 'drag', label: '跟手', title: '滑块与色条', source: 'Slider', option: '按住时显示读数',
-		hint: '按住滑块慢拖，再快速折返。松手滑行时重新按住，观察滑块与色条是否同步。'
+		id: 'drag', motionOnly: true, label: '跟手', title: '滑块与色条', source: 'Slider', option: '轨内数值',
+		hint: '从 60 开始慢拖，再快速折返。'
 	},
 	{
-		id: 'elastic', label: '弹性', title: '越界与回弹', source: 'Switch', option: '允许越界拉伸',
+		id: 'pipe', motionOnly: true, label: '管道', title: '管道动画', source: 'Slider', option: '固定显示 60%',
+		hint: '三组走同一条轨迹。先对比 Motion 联动和连续位置，再看仅跨档更新时数字是否跳步。固定文字可排除换字的影响。'
+	},
+	{
+		id: 'elastic', motionOnly: true, label: '弹性', title: '越界与回弹', source: 'Switch', option: '允许越界拉伸',
 		hint: '把开关拖过端点再松手。回弹途中反向拖动，观察把手能否从当前位置接续。'
 	},
 	{
@@ -61,14 +77,15 @@ export const scenes: Scene[] = [
 ]
 
 // 参考实现与 Motion 试件共用这些输入。一次触发只提交一次目标，不采样帧。
-export function sampleFor(id: SceneId, option: boolean, step: number, mode: MorphMode = 'liquid') {
+export function sampleFor(id: SceneId, option: boolean, step: number, mode: MorphMode = 'liquid', experiment: DragCase = 'A') {
 	const alternate = step % 2 === 1
 	switch (id) {
 		case 'transition': return { id, show: !alternate, preset: option ? 'modal' : 'fade' } as const
 		case 'sequence': return { id, trigger: step, count: 4, stagger: 70, particles: option ? 6 : 0 } as const
 		case 'loop': return { id, active: !alternate, speed: option ? 120 : 60,
 			text: '01  清晨出发　　02  穿过林间小路　　03  沿着河岸回到起点' } as const
-		case 'drag': return { id, initial: 60, showValue: option } as const
+		case 'drag': return { id, initial: 60, experiment, showValue: experiment === 'G' ? option : experiment === 'E' || experiment === 'F' } as const
+		case 'pipe': return { id, fixed: option, trigger: step } as const
 		case 'elastic': return { id, stretch: option } as const
 		case 'value': return { id, target: alternate ? 100 : 8, mode: option ? 'roll' : 'count', duration: 800 } as const
 		case 'layout': return { id, rows: alternate ? (option ? 4 : 2) : 1, expandedRows: option ? 4 : 2 } as const

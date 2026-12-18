@@ -2,8 +2,8 @@ import { alpha } from '@/utils/mio/components/color'
 import { MIO_GAP_SM, MIO_LEADING_2XS, MIO_LEADING_SM, MIO_TEXT_SM, MIO_TEXT_2XS } from '@/utils/mio/tokens'
 
 // 读数比推动它的触点快一点，在触点抵达端点前完成穿越。
-const VALUE_PUSH_SPEED = 1.25
-const VALUE_SNAP_AT = 0.6
+export const VALUE_PUSH_SPEED = 1.25
+export const VALUE_SNAP_AT = 0.6
 const VALUE_BLUR_PX = 3
 
 export type ValueEnd = 'start' | 'end'
@@ -68,6 +68,10 @@ function valueCells(text: string, width: number, font: number, split: boolean) {
 	})
 }
 
+export function valuePitch(width: number, font: number, count: number) {
+	return Math.min(font * 0.72, width / count)
+}
+
 /** 数值按两端和相邻刻度预留位数。长文案保留单个文字节点，由原生排版处理省略号。 */
 function valueSize(text: string, vertical: boolean, crossLimit: number, reservedDigits: number, small: boolean, maxWidth = Infinity) {
 	const font = small ? MIO_TEXT_2XS : MIO_TEXT_SM
@@ -81,7 +85,7 @@ function valueSize(text: string, vertical: boolean, crossLimit: number, reserved
 	const upright = vertical && !rotate
 	const split = !ellipsis && !upright && text.length <= 8 && /^[0-9.,+%‰×°℃:/a-zA-Z\u4e00-\u9fff-]+$/.test(text)
 	const cells = valueCells(text, width, font, split)
-	const pitch = Math.min(font * 0.72, width / cells.length)
+	const pitch = valuePitch(width, font, cells.length)
 	return { text, width, height, rotate, upright, cells, pitch, font, small, ellipsis, span: upright ? MIO_LEADING_SM : width }
 }
 

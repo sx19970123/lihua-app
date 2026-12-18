@@ -24,6 +24,25 @@ function setup(options = {}, backend) {
     return { ...time, fx: createMotionEngine(options, backend, time.clock) }
 }
 
+test('onStep 同档继续移动，跨多档只回传最终值，回调读到本帧且允许销毁', () => {
+    const { fx } = setup({ driver: 'script' })
+    const p = fx.value(1.25), target = node(), log = []
+    const scene = fx.scene(s => {
+        s.bind(target, { x: p })
+        s.onStep(p, value => {
+            log.push([value, target.x])
+            if (value === 8) scene.dispose()
+        })
+        s.on(p.gte(5), 'enter', () => log.push('late'))
+    })
+    p.set(1.49)
+    assert.equal(target.x, 1.49)
+    assert.deepEqual(log, [])
+    for (const v of [1.5, 2.25, -1.5, -1.51, 8.1, 20]) p.set(v)
+    assert.deepEqual(log, [[2, 1.5], [-1, -1.5], [-2, -1.51], [8, 8.1]])
+    assert.throws(() => fx.scene(s => s.onStep(p, null)), /跨档回调/)
+})
+
 test('MotionValue 一个进度驱动面板和遮罩，初始、半程、终点各合成一次', async () => {
     const { fx, frames, advance } = setup({ driver: 'script' })
     const panel = node(), mask = node(), progress = fx.value(0)

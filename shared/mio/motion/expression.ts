@@ -3,7 +3,7 @@ import type { MotionCondition, MotionExpression, MotionOperand, MotionValue } fr
 type Operand = MotionOperand | MotionCondition
 type MathOp = 'add' | 'sub' | 'mul' | 'div' | 'hypot'
 type Comparison = 'lt' | 'lte' | 'gt' | 'gte' | 'eq'
-type Operation = MathOp | Comparison | 'abs' | 'clamp' | 'map' | 'and' | 'or' | 'when'
+type Operation = MathOp | Comparison | 'abs' | 'clamp' | 'map' | 'and' | 'or' | 'when' | 'step'
 interface Formula {
 	op: Operation
 	args: Operand[]
@@ -135,6 +135,7 @@ export function expressions() {
 			})
 		},
 		number: (value: MotionOperand) => compile(number(value)),
+		step: (value: MotionExpression) => compile(numeric({ op: 'step', args: [number(value)] })),
 		condition: (value: MotionCondition) => compile(condition(value))
 	}
 }
@@ -158,6 +159,7 @@ export function interpreter(code: Instruction[], values: number[]) {
 		if (op === 'input') return values[args[0]]
 		const a = read(args[0])
 		if (op === 'abs') return Math.abs(a)
+		if (op === 'step') return Math.round(a)
 		if (op === 'map') return mapped(a, input!, output!)
 		if (op === 'when') return read(a ? args[1] : args[2])
 		if (op === 'and') return a && read(args[1])

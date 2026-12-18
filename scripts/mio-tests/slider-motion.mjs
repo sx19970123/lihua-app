@@ -7,6 +7,7 @@ const { sliderShape, valueInk } = await import(mioSource('components/mio-slider/
 
 // 每帧 16ms，定时器和显示刷新共用同一个时钟。
 async function fixture(t, props = {}, length = 300, targets) {
+    t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: 1000 })
     const { state, events, props: input } = await mount(t, 'slider', { haptic: false, ...props }, { onPageHide() {} }, {}, targets)
     for (const [name, fn] of Object.entries({

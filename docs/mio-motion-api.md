@@ -24,6 +24,40 @@ import type { Playback, MotionProps } from '@/shared/mio/motion/index'
 
 外部工程改从 `@/uni_modules/mio-motion/index` 导入。同一个应用只使用一个入口，确保节点写入权由同一份模块管理。Motion 不依赖 Vue、业务代码或 Mio UI。标准版 iOS 需要插件源码参与构建。运行基座缺少插件时，普通轨道自动改用通用实现，无法绘制的渐变和文字遮罩保留原样。数字融合返回未激活的句柄，由调用方显示完整目标数字。Web 和微信在两版中的执行逻辑相同。
 
+### 刷新率策略
+
+Motion 提供全局和单次调用两种配置。**默认 `system`，交给系统动态调度**，不指定最低档，也不把帧率限制在 60 Hz。需要优先申请屏幕支持的最高刷新率时选 `maximum`。实际频率由系统决定。
+
+```ts
+import { motion, setMotionFrameRate } from '@/uni_modules/mio-motion/index'
+
+// 可选。应用需要全局优先高刷时，在启动时设置一次。
+setMotionFrameRate('maximum')
+
+// 继承全局配置。
+motion.to(panel, { x: 100, duration: 240 })
+
+// 仅这次淡入沿用系统调度。
+motion.to(title, { opacity: 1, duration: 160, frameRate: 'system' })
+```
+
+| 作用范围 | 用法 |
+| --- | --- |
+| 全局 | `setMotionFrameRate('maximum')` 或 `setMotionFrameRate('system')` 返回前一次策略。已提交的动画不会重启。Slider、Switch 等内部未指定偏好的调用自动继承 |
+| 单次播放 | 在 `to`、`fromTo` 目标参数或 `keyframes` 的时间参数中传 `frameRate` |
+| 整条时间线 | `motion.timeline({ frameRate: 'maximum' })`，同一时间线的各段共享调度 |
+| 手势与联动 | `bindDrag` 的选项和 `scene` 的第二个参数支持 `frameRate`，包括场景内的二维手势与松手动画 |
+
+单次选项只影响本次请求，省略即继承全局值。同一屏幕由所有窗口和动画共享，单次 `system` 只表示本次不单独申请高刷。其他任务和全局窗口偏好仍可能让屏幕以高刷新率运行。示例见[管道回放](../laboratory/motion/pipe-motion.uvue)。
+
+**目前仅 iOS 标准版实现了原生调度。** iOS 18 起，全局 `maximum` 为每个前台窗口场景登记一个被动的 [UIUpdateLink](https://developer.apple.com/documentation/uikit/uiupdatelink/preferredframeraterange)，窗口失活时解除。切换全局 `system` 会撤销窗口偏好。静止时没有常驻的连续帧请求。
+
+选用 `maximum` 时，iOS 15 起原生动画组和显示时钟按屏幕上限设置首选刷新率。手势接管后使用 [UIUpdateLink 连续更新](https://developer.apple.com/documentation/uikit/uiupdatelink/requirescontinuousupdates)，iOS 15–17 使用 [CADisplayLink](https://developer.apple.com/documentation/quartzcore/cadisplaylink/preferredframeraterange)。松手、取消或停止移动约 160ms 后解除，下一次移动重新请求。手势按坐标直接提交。
+
+在 iPhone 上，将 `CADisableMinimumFrameDurationOnPhone` 以布尔值 `true` 合并到项目根目录的 [Info.plist](../Info.plist)，重新打包含插件的基座。参见 [uni-app x 的 iOS 打包配置](https://doc.dcloud.net.cn/uni-app-x/collocation/app-nativeresource-ios.html)。选择 `maximum` 时，120 Hz 屏幕的请求范围是 80–120 Hz，首选 120 Hz。60 Hz 屏幕沿用默认范围。实际帧率受负载、低电量模式和温度等条件影响，详见 [Apple ProMotion 指南](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays)。
+
+Android 和鸿蒙的原生接入见[待办清单](./todo.md#下一步与试接顺序)。Lite、Web 和微信小程序保留现有调度。
+
 ## 最小用法
 
 一次性调用用 `motion`。组件、页面和弹层优先 `createMotion()`，使批量清理只影响自己的播放和手势。所有示例中的节点均指已挂载的 `UniElement`。在 Vue 工程可从模板引用取得。
@@ -330,11 +364,20 @@ job.resume()
 | `await progress.snapshot()` | 同一时刻的值、速度、目标、`phase`、剩余毫秒数 `remaining`、`timestamp`、`source`。`trajectory` 为轨迹估算，`native-frame` 为 iOS 最近提交的轨道时间，`web-animation` 依据浏览器动画时间 |
 | `await group.snapshot()`、`await group.presentation()` | 前者以显式创建的 `MotionValue` 为键，统一时间戳。后者只在可读取的 iOS 原生数值联动中返回节点的呈现层仿射矩阵与透明度，其余返回空 Map。快照不触发动画或通知 |
 | `s.bind(target, props)` | 可绑定平移、旋转、缩放、透明度、宽高和圆角。`scale` 占两轴，同一属性不可重复绑定。布局与圆角使整组使用通用时钟 |
+| `s.onStep(expression, listener)` | 执行端按 `Math.round` 对表达式取整。挂载时记录初值，之后只在整数变化时通知。同一帧跨越多档只传最终整数。连续绑定仍使用原始值 |
 | `s.bind(paint, { value })` | 绑定[渐变或遮罩](#渐变与遮罩)进度，接收数字、运动值或派生表达式。同组用通用时钟更新 |
 | `group.path`、`group.reason`、`group.active` | 查看当前执行路径、原因和场景是否仍有效。启动被拒绝时整组交回脚本。运行中遇到无效运算或节点卸载会停止该组，并通过 `onError` 通知 |
+| `group.frameStats` | 开启统计后，iOS 原生数值联动整组自然结束时提供回调间隔数 `intervals`、累计时长 `elapsedMs` 和最大间隔 `longestMs`。新命令、释放或回退清空结果。其他路径、未开启或采样不足时为 `null` |
 | `group.dispose()`、`fx.dispose()` | 前者释放该组的绑定、手势和条件动作，显式运动值的独立播放可继续。后者清理整个实例。组件卸载时调用 |
 
 数值和手势均可派生只读表达式。`add/sub/mul/div`、`abs`、`hypot`、`clamp` 和分段线性 `map` 支持共享中间结果。`map` 输入严格递增，越界取对应端点。比较用 `lt/lte/gt/gte/eq`，组合用 `and/or`。`s.when(condition, yes, no)` 只计算命中的一边。`s.on(condition, 'enter' | 'leave', callback)` 挂载时只记录初值，之后只在条件翻转时通知。
+
+例如，把手连续移动，页面只在百分比变化时换字，可以在同一组内声明 `s.bind(thumb, { x: progress.mul(length) })` 和 `s.onStep(progress.mul(100), updatePercent)`。按每 5 个单位分档时，用 `s.onStep(value.div(5), i => updateValue(i * 5))`。回调适合离散读数，需要逐帧移动的节点应直接绑定表达式。
+
+`fx.scene` 的第二个参数可配置刷新率与显示统计。
+
+- `frameRate` 省略时继承[全局策略](#刷新率策略)。兼容原有的 `preferHighFrameRate` 布尔选项，同时指定时以 `frameRate` 为准。
+- `measureFrameIntervals` 默认关闭。开启后在 iOS 数值联动中复用现有的显示时钟，随最后一帧的完成消息返回统计。可在 `onComplete` 中读取 `group.frameStats`。用 `1000 * intervals / elapsedMs` 计算平均回调频率。该指标不能衡量最终上屏帧率。
 
 ## 二维手势与松手决策
 
@@ -462,7 +505,7 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 
 ## 首版接口边界
 
-1. 场景统一用 `s.bind`。保留单轴 `bindDrag` 和自绘 `effect`。Slider 的受控跟手与裁剪器的连续轨道属于组件内部实现。
+1. 场景统一用 `s.bind`。保留单轴 `bindDrag` 和自绘 `effect`。Slider 和 Switch 共用的受控跟手、数值轨道与裁剪器的连续轨道属于组件内部实现。
 2. 同一节点的变换由一个任务独占，冲突取消旧任务整组。终态重播再次调用 `play()`。单位为毫秒、逻辑 px 和度。
 3. 显隐组件默认让面板和遮罩分别播放。把遮罩数值轨道加入同一时间线时整组走通用时钟。需要共享进度的独立节点可以用 `fx.scene`。
 4. `mio-transition` 保留到验证码迁移及回归完成。多指缩放、滚动源和 Android、鸿蒙专用执行层留待后续验证。

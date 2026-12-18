@@ -34,7 +34,12 @@ export interface Timing {
 	/** 多目标开始时间的间隔。 */
 	stagger?: number
 }
+/** system 沿用系统动态调度，maximum 优先请求当前屏幕上限。 */
+export type MotionFrameRate = 'system' | 'maximum'
+
 export interface PlaybackOptions {
+	/** 仅作用于本次播放或整条时间线，省略时继承全局配置。 */
+	frameRate?: MotionFrameRate
 	/** 额外重复次数，-1 表示一直循环。 */
 	repeat?: number
 	yoyo?: boolean
@@ -163,7 +168,7 @@ export interface DragBinding {
 	property: 'x' | 'y' | 'opacity' | 'scale' | 'rotate'
 	output: readonly [number, number]
 }
-export interface DragOptions {
+export interface DragOptions extends Pick<PlaybackOptions, 'frameRate'> {
 	/** 微信小程序中把手势配置送给模板的 WXS 接收节点。 */
 	onView?: (command: string) => void
 	axis: 'x' | 'y'
@@ -289,6 +294,8 @@ export interface MotionSceneBuilder {
 	bind(target: MotionMorph, bindings: { value?: MotionOperand, blur?: MotionOperand }): void
 	when(condition: MotionCondition, yes: MotionOperand, no: MotionOperand): MotionExpression
 	on(condition: MotionCondition, event: 'enter' | 'leave', listener: () => void): void
+	/** 按 Math.round 取整。挂载时不通知，同帧跨过多档只回传最终一档。 */
+	onStep(value: MotionExpression, listener: (step: number) => void): void
 }
 /** Core Animation 实际呈现层。保留仿射矩阵，避免把镜像、零缩放和多圈旋转反解成错误的运动值。 */
 export interface MotionPresentation {
@@ -296,10 +303,19 @@ export interface MotionPresentation {
 	readonly opacity: number
 }
 
+/** 显示时钟连续两次回调之间的实测间隔。不能据此判断画面是否成功上屏。 */
+export interface MotionFrameStats {
+	readonly intervals: number
+	readonly elapsedMs: number
+	readonly longestMs: number
+}
+
 export interface MotionScene {
 	readonly active: boolean
 	readonly path: ExecutionPath
 	readonly reason: string | null
+	/** 开启统计后，iOS 数值场景整组自然到站时提供。新命令清空上一轮统计。 */
+	readonly frameStats: MotionFrameStats | null
 	/** 同一次读取中所有输入使用同一时间戳。 */
 	snapshot(): Promise<ReadonlyMap<MotionValue, MotionValueSnapshot>>
 	/** 仅包含读取到呈现层的节点。不可用时返回空集合。 */
@@ -319,7 +335,12 @@ export interface Motion {
 	mask(target: UniElement, from: GradientFrame, to?: Partial<GradientFrame>): MotionGradient
 	bindDrag(area: UniElement, options: DragOptions): DragHandle
 	value(initial: number): MotionValue
-	scene(declare: (scene: MotionSceneBuilder) => void, options?: Pick<PlaybackOptions, 'onError'>): MotionScene
+	scene(declare: (scene: MotionSceneBuilder) => void, options?: Pick<PlaybackOptions, 'onError' | 'frameRate'> & {
+		/** 兼容原有场景参数。同时指定时以 frameRate 为准。 */
+		preferHighFrameRate?: boolean
+		/** 复用 iOS 数值联动的显示时钟统计回调间隔，默认关闭。 */
+		measureFrameIntervals?: boolean
+	}): MotionScene
 	/** 仅回收本实例的场景、手势与在途播放。实例仍可用于下一轮。 */
 	dispose(): void
 }

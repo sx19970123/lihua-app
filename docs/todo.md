@@ -7,7 +7,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ## 当前进度（2026-12-18）
 
 - 本阶段 10 个基础组件已完成 9 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)、[Progress 进度条](./mio-ui.md#进度条)和 [ProgressCircle 环形进度条](./mio-ui.md#环形进度条)。
-- **当前先做 [Mio Motion 动效专项](#当前专项-mio-motion)。** [5.7 渐变与遮罩](./mio-motion.md#渐变遮罩与文字拆分)与 [5.8 液态文字融合](./mio-motion.md#液态文字融合)已完成 iOS 标准版、Web 和微信小程序的实现与首轮验证。普通单把手 Slider 已接入，划卡三项验证已结束，裁剪器通用层通过[首轮真机验证](./mio-motion.md#裁剪器首轮真机验证)。下一步在新基座和手机上[集中复测](./mio-motion.md#一次真机复测)，再按清单迁移存量动效。
+- **当前先做 [Mio Motion 动效专项](#当前专项-mio-motion)。** [5.7 渐变与遮罩](./mio-motion.md#渐变遮罩与文字拆分)与 [5.8 液态文字融合](./mio-motion.md#液态文字融合)已完成 iOS 标准版、Web 和微信小程序的实现与首轮验证。Slider 和 Switch 的自绘手势及动效已全部接入，划卡三项验证已结束，裁剪器通用层通过[首轮真机验证](./mio-motion.md#裁剪器首轮真机验证)。下一步在新基座和手机上[集中复测](./mio-motion.md#一次真机复测)，再按清单迁移存量动效。
 - 专项完成后继续头像，再按[七批计划](#开发顺序与工期)完善现有组件并做全库回归，随后从 [Select](#第三阶段组合组件) 开始做组合组件。动效专项与划卡验证单独跟踪，基础组件计数保持 9/10。
 - Slider 功能开发已完成。Lite 和标准版共用自绘滑块，标准版另支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 4 个展示组件不计入表单进度。
@@ -22,7 +22,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ### 已有能力与设计准备
 
 - [x] 从 56 个组件目录中整理出 28 个直接实现动效的组件，按[驱动、输出、编排与中断](./mio-motion.md#现有动效可以怎样拆)归纳共性，保留 [Slider 逻辑基线](./mio-motion.md#slider-基线与真机对照)。
-- [x] 建立[独立调试页](./mio-motion.md#独立调试页)。从「组件 → 基础 → 动效调试」进入。过渡、编排、循环、跟手、弹性、追值、收展、绘制八组均有原版、Motion 和强制兼容路径。 另有划卡、扫光和融合三组，提供 Motion 和强制兼容两种路径。
+- [x] 建立[独立调试页](./mio-motion.md#独立调试页)。从「组件 → 基础 → 动效调试」进入。跟手、弹性、划卡、扫光和融合提供 Motion 和强制兼容两种路径。过渡、编排、循环、追值、收展、绘制另有原版对照。
 - [x] 实现独立 [Motion API](./mio-motion-api.md) 与 iOS 插件打样。两版分别安装到空白工程，验证原生播放、手势、回退、停播与中断。已记录[模拟器结果和踩坑](./mio-motion.md#开发记录)。
 - [x] [Web 与微信小程序适配](./mio-motion.md#web-和微信小程序验证)已接入 Lite 和标准版。两端检查八组场景、显隐组件与 Modal，覆盖自动执行和强制兼容，独立包均在空白工程编译通过。
 - [x] 确定[动效组件的公开范围](./mio-motion.md#动效组件的公开范围)。Mio UI 只保留 `mio-motion-transition` 作为公开动效预设。其他动效由各组件在内部调用独立的 `mio-motion` 编排。
@@ -40,16 +40,21 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] **5.2 iOS 原生联动**　[Swift 执行层](./mio-motion.md#ios-原生联动验证)通过多输入、派生计算、整组绑定、阈值、重定向、回退与卸载验证。区分轨迹估算、原生已提交帧与呈现层。裁剪器固定选区已验证续速、制动、镜像过零和末帧交接。
 - [x] **5.3 微信 WXS 私有拖动容器**　[调试页、普通单把手 Slider 和无内容 Switch](./mio-motion.md#微信拖动接入安排)共用同一触摸区与运动节点结构。已验证实际路径、插槽、连续跟手、同档回位、重抓、方向让位与受控回写。其他端不依赖微信容器。
 - [x] **5.4 Web 联动与跨端回退**　[浏览器执行层](../shared/mio/motion/web-scene.ts)在同一文档时间线提交多节点，支持快照、折返、暂停、部分拒绝和中途取消。宽高、条件跳变、跨场景共享输入等情况整组回退。
-- [x] **正式 Slider 跟手**　普通单把手实色轨道自动选择 UIKit、Web 指针、微信 WXS 或通用手势。[音量示例](../pages/component/slider.uvue)显示实际路径，可切回原版。保留系统优先、区间、渐变、玻璃、标记和自定义把手等分支。
-- [x] **5.5 二维手势、条件触发与松手决策**　[调试页](../pages/component/motion.uvue)第九组「复杂联动 · 划卡」在 iOS 模拟器、Chrome 和微信开发者工具验证斜拖联动、唯一方向飞出、未命中或取消回位。[三项验证结束](./mio-motion-swipe-deck.md#验证记录)，不移植业务页。
+- [x] **正式 Slider 和 Switch**　[滑块音量](../pages/component/slider.uvue)和[开关外观与交互](../pages/component/switch.uvue)显示实际跟手路径。所有自绘模式共用 Motion 手势和数值轨道，覆盖双把手、渐变、标记、玻璃、自定义插槽、轨道内容和异步确认。移除旧播放器与原版入口，系统控件仍可通过 `use-native` 开启。
+- [x] **5.5 二维手势、条件触发与松手决策**　[调试页](../pages/component/motion.uvue)「复杂联动 · 划卡」在 iOS 模拟器、Chrome 和微信开发者工具验证斜拖联动、唯一方向飞出、未命中或取消回位。[三项验证结束](./mio-motion-swipe-deck.md#验证记录)，不移植业务页。
 - [x] **5.6 一致性与首版 API 定稿**　两版独立工程完成五端编译。用相同输入核对换档、折返、重抓、取消、多实例和旧回调，记录[桌面浏览器帧间隔与样式更新时间](./mio-motion.md#首版联动回归)。已整理[首版接口](./mio-motion-api.md#首版接口边界)和[使用边界](./mio-motion-scene.md#首版联动接口取舍)。真机性能单列。
 - [x] **5.7 渐变与遮罩**　独立 Motion 已支持[线性渐变与透明度遮罩](./mio-motion-api.md#渐变与遮罩)。[调试页](../pages/component/motion.uvue)用一个普通文字节点验证整段扫光，支持同步光条、主题切换、离屏暂停和还原。主工程与两版独立 Motion 包已在 Web、微信和 iOS 编译，见[验证记录](./mio-motion.md#渐变遮罩与文字拆分)。
 - [x] **调试页回归**　提高暗色扫光的底字与高光对比度，保留浅色配色。[场景切换测试](../scripts/mio-tests/motion-lab.mjs)覆盖微信旧页更新未返回和 iOS Vapor 实例缺少 `$nextTick` 两种情况。iOS 模拟器已对照有无 Motion 插件时的[实际执行路径](./mio-motion.md#57-验证记录)。
 
 ### 下一步与试接顺序
 
+- [x] **iOS 刷新率策略**　[Motion 全局和单次配置](./mio-motion-api.md#刷新率策略)默认跟随系统。单次播放、时间线、拖动和场景可独立申请高刷。高刷 iPhone 的实际呈现帧率仍需真机验证。
+- [ ] **Android 刷新率策略**　尚未接入。研究[窗口刷新率偏好](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#preferredRefreshRate)与 Android 15 起的 [View 帧率请求](https://developer.android.com/develop/ui/views/animations/adaptive-refresh-rate)。按屏幕支持的档位申请，验证默认跟随系统、单次与全局并存、松手和窗口失活时释放，以及省电模式下的实际调度。
+- [ ] **鸿蒙刷新率策略**　尚未接入。评估 [DisplaySync 的期望帧率范围](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/js-apis-graphics-displaysync/)和 [ArkUI 动画的 expectedFrameRateRange](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/ts-explicit-animation/)。核对 uni-app x 能取得的执行对象、系统版本和屏幕上限，验证动画与跟手并存、取消和后台恢复。
+- [x] **Slider 跟手与管道**　[管道回放和正式单把手](./mio-motion.md#跟手与管道对照)共用连续位移和逐字挤压。脚本和 UIKit 在 300px 行程上均验证 51 个位置、9 次跨档。
+- [ ] **Slider 管道真机复测**　在高刷 iPhone 上重编含 `mio-native-motion` 的基座，按住「音量」或「跟手 → G」，核对「Motion · iOS 手势 + 管道」。慢推、反向、吸附途中松手，再单独切换 G 的日志复测。微信真机检查补点与页面滚动。Progress 单独评估。
 - [ ] **扫光真机复测**　重编含 `mio-native-motion` 的 iOS 基座，在「动效调试 → 扫光」与移动浏览器、微信真机对照。检查暗色下底字和亮带的可辨度、暂停换主题时的位置、循环接缝、慢放反向和离页重入。iOS Lite 与 iOS 强制兼容应保留静态原文。
-- [ ] **Slider 与 Switch 真机对照**　用 [Slider 音量](../pages/component/slider.uvue)复测读数、形变、档位、惯性与重抓。对照双把手、复杂填充和带内容 Switch 的原交互，按[真机对照方法](./mio-motion.md#真机如何比较)记录触摸延迟与帧间隔。
+- [ ] **Slider 与 Switch 真机对照**　用 [Slider 音量](../pages/component/slider.uvue)复测读数、形变、档位、惯性与重抓。复测双把手交叉、渐变和带内容 Switch 的拖动、异步拒绝与取消，按[真机对照方法](./mio-motion.md#真机如何比较)记录触摸延迟与帧间隔。
 - [ ] **后续组件迁移 · Text 拆分与编排**　由 Mio UI 组件层负责按字素、词和自定义片段拆分，`mio-text` 管理有序节点。验证复杂表情、组合音标、标点空格与原文还原。Motion 复用现有时间线和交错播放。
 - [ ] **后续组件迁移 · Text 接入与跨端验证**　优先单行短文本，等迁移 `mio-text` 时接入整段扫光，再验证逐字弹出、波浪、逐词动画与手动编排。按[验证顺序](./mio-motion.md#渐变遮罩与文字拆分)检查超宽回退、波峰裁切、朗读、跑马灯与两版开销。
 
@@ -104,7 +109,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 #### Slider 验证记录
 
-- [x] 本轮 `npm run mio:test` 全部通过。124 项 Slider 专项测试覆盖[跟手与回退](../scripts/mio-tests/slider-follow.mjs)、快速折返、异步量测、双把手交叉、小数分档、原生取消和切换时的受控值同步。
+- [x] 本轮 `npm run mio:test` 全部通过。Slider 专项测试覆盖[跟手与回退](../scripts/mio-tests/slider-follow.mjs)、快速折返、异步量测、双把手交叉、小数分档、原生取消和切换时的受控值同步。
 - [x] Lite 和标准版均通过 `npm run mio:check`。主项目和两版独立示例分别在 iOS、Android、微信小程序和 Web 构建成功，共 12 次。
 - [x] Web 触摸测试确认越界时整条轨道跟随把手位移的 25%，松手后恢复原位。沿轨拖动时页面保持原位，松手后可重新滚动。
 - [x] 标准版接入 `mio-native-slider`。在 iOS 27.2 模拟器上验证慢拖、快甩、0.25 倍分档、只读和禁用。音量调整两次共提交两次，切换渐变、玻璃和原生后保留数值，未重复提交。

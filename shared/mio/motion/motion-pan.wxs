@@ -37,6 +37,7 @@ function compute(p, n) {
     if (op === 'input') return p.values[args[0]]
     var a = read(p, args[0])
     if (op === 'abs') return Math.abs(a)
+    if (op === 'step') return Math.round(a)
     if (op === 'when') return read(p, a ? args[1] : args[2])
     if (op === 'and') return a && read(p, args[1])
     if (op === 'or') return a || read(p, args[1])
@@ -116,7 +117,8 @@ function paint(p, owner, x, y, vx, vy, held, silent) {
     }
     var crossed = false
     for (i = 0; i < p.scene.events.length; i++) {
-        var next = !!read(p, p.scene.events[i])
+        var eventId = p.scene.events[i]
+        var next = p.scene.code[eventId].op === 'step' ? read(p, eventId) : !!read(p, eventId)
         if (p.events[i] !== next) crossed = true
         p.events[i] = next
     }

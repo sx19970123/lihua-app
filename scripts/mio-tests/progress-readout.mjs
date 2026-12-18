@@ -12,6 +12,7 @@ function extent({ style }) {
 
 // 用真实组件生命周期挂载轨内读数，在确定时刻检查同一触点的连续位置。
 function fixture(t) {
+    t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     const input = {
         text: ref('62%'), length: ref(300), finger: ref(null), breadth: ref(28), opacity: ref(1),
@@ -188,6 +189,7 @@ test('进度条窄轨两侧空间相近，比较符和百分比宽度的微小�
 })
 
 test('进度条 94px 可按压粗轨始终显示一位小数，横拖和松手不跳字号', async t => {
+    t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     const valueFormatter = value => value.toFixed(1) + '%'
     const { state, props } = await mount(t, 'progress', { thick: true, valueFormatter }, { onPageHide() {}, onPageShow() {} })

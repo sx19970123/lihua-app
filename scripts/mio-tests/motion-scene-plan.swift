@@ -47,15 +47,15 @@ struct MotionScenePlanTests {
         precondition(frame.hasTransform && frame.x == 5 && frame.y == -1 && frame.rotate == 1)
         precondition(frame.scaleX == 1 / 3 && frame.scaleY == 5 && frame.opacity == 0.5)
         precondition(!mask.hasTransform && mask.x == 10 && mask.scaleY == 3 && mask.opacity == 1)
-        precondition(plan.events == [true, true, true, false, true, true])
+        precondition(plan.events == [true, true, true, false, true, true].map(MotionScenePlan.Event.condition))
         try plan.evaluate([0, 0]) // when / and / or 都不得访问除零分支。
         precondition(plan.frames[0].scaleX == 0 && plan.frames[1].opacity == 0)
-        precondition(plan.events == [false, false, false, true, true, false])
+        precondition(plan.events == [false, false, false, true, true, false].map(MotionScenePlan.Event.condition))
         try plan.evaluate([-12, 1])
         precondition(plan.frames[1].opacity == 0 && plan.frames[0].opacity == 1)
         // 第二个节点溢出时，前一个节点和所有事件仍应保留先前的结果。
         reject { try plan.evaluate([1e200, 1e200]) }
-        precondition(plan.frames[0].y == -13 && plan.frames[1].opacity == 0 && !plan.events[0])
+        precondition(plan.frames[0].y == -13 && plan.frames[1].opacity == 0 && plan.events[0] == .condition(false))
         reject { try plan.evaluate([0]) }
         reject { try plan.evaluate([0, .infinity]) }
         reject { try plan.evaluate([.nan, 0]) }
@@ -76,7 +76,14 @@ struct MotionScenePlanTests {
         let comparison = input + #",{"op":"eq","args":[0,0]}"#
         let listeners = try decode(comparison, binding: "", events: "1,1")
         try listeners.evaluate([1])
-        precondition(listeners.events == [true, true] && listeners.frames.isEmpty)
+        precondition(listeners.events == [.condition(true), .condition(true)] && listeners.frames.isEmpty)
+        let steps = try decode(comparison + #",{"op":"step","args":[0]}"#, binding: "", events: "1,2")
+        for (input, expected) in [(-1.51, -2.0), (-1.5, -1), (-0.5, 0), (0.49, 0), (0.5, 1), (32.8, 33)] {
+            try steps.evaluate([input])
+            precondition(steps.events == [.condition(true), .step(expected)])
+        }
+        let data = try JSONEncoder().encode(steps.events)
+        precondition(String(decoding: data, as: UTF8.self) == "[true,33]")
         let constant = try decode(#"{"op":"constant","args":[-1.5]}"#, inputs: "")
         try constant.evaluate([])
         precondition(constant.frames[0].x == -1.5)
@@ -198,7 +205,7 @@ struct MotionScenePlanTests {
             precondition(!item.samples.isEmpty)
             for sample in item.samples {
                 try item.plan.evaluate(sample.inputs)
-                precondition(item.plan.events == sample.events && item.plan.frames.count == sample.frames.count)
+                precondition(item.plan.events == sample.events.map(MotionScenePlan.Event.condition) && item.plan.frames.count == sample.frames.count)
                 for (frame, expected) in zip(item.plan.frames, sample.frames) {
                     close(frame.x, expected.x)
                     close(frame.y, expected.y)

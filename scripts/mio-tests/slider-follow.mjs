@@ -2,12 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { nextTick, watch } from 'vue'
+import { frameClock } from './motion-view.mjs'
 import { mioSource, mount } from './runtime.mjs'
 
 const web = new Set(['WEB'])
 const { attachFollow: pointer } = await import(mioSource('shared/mio/motion/follow.ts', web))
 const { attachFollow: script } = await import(mioSource('shared/mio/motion/follow.ts'))
 const { createBridge } = await import(mioSource('shared/mio/motion/bridge.ts'))
+const { linkSliderPipe } = await import(mioSource('components/mio-slider/core/pipe.ts'))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
 
 function node() {
     const listeners = {}, writes = []
@@ -23,12 +26,13 @@ function node() {
     }
 }
 
-async function fixture(t, mode, props = {}) {
+async function fixture(t, mode, props = {}, kind = 'slider') {
+    t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     const vertical = !!props.vertical
     let hide
     const area = node(), win = node(), thumb = node(), fill = node(), messages = []
-    const box = { left: 0, top: 0, width: vertical ? 44 : 344, height: vertical ? 344 : 44 }
+    const box = { left: 0, top: 0, width: kind === 'switch' ? 63 : vertical ? 44 : 344, height: vertical ? 344 : 44 }
     let reads = 0
     const document = Object.assign(node(), { defaultView: win })
     area.ownerDocument = document
@@ -39,11 +43,11 @@ async function fixture(t, mode, props = {}) {
     area.getBoundingClientRect = () => { reads++; return box }
     area.getBoundingClientRectAsync = async () => area.getBoundingClientRect()
     // 挂载真实控件，事件替身只代替平台输入，不改数轴、读数、形变和提交。
-    const control = await mount(t, 'slider', { modelValue: 60, haptic: false, ...props }, {
+    const control = await mount(t, kind, { modelValue: kind === 'slider' ? 60 : undefined, haptic: false, ...props }, {
         onPageHide(fn) { hide = fn }
     })
     const { state, events } = control
-    state.rail.value = { getBoundingClientRectAsync: async () => ({ left: 22, top: 22,
+    if (kind === 'slider') state.rail.value = { getBoundingClientRectAsync: async () => ({ left: 22, top: 22,
         width: vertical ? 4 : box.width - 44, height: vertical ? box.height - 44 : 4 }) }
     await flush()
     assert.equal(state.viewActive.value, true)
@@ -74,6 +78,116 @@ async function fixture(t, mode, props = {}) {
 }
 
 for (const mode of ['web', 'script']) {
+    test(mode + ' 正式音量在同档内连续推字，回拉、停手吸附和快速折返共用原手势', async t => {
+        const f = await fixture(t, mode, { valueFormatter: x => x + '%' })
+        const { state } = f
+        state.setDriver(f.driver)
+        await f.send('start', 180)
+        await f.frames(12)
+        assert.equal(state.pipe.value.label.text, '60%')
+        assert.deepEqual(state.readouts.value, [])
+        const ports = Array.from({ length: 4 }, node), cells = Array.from({ length: 16 }, node)
+        const { clock, advance, frames } = frameClock()
+        const fx = createMotionEngine({ driver: 'script' }, undefined, clock)
+        const link = linkSliderPipe(fx, { ports, cells }, state.pipe.value, assert.fail)
+        const close = (value, expected) => assert.ok(Math.abs(value - expected) < .001, value + ' != ' + expected)
+        const x = () => parseFloat(ports[0].style.transform.split('(')[1])
+        const move = async pos => {
+            await f.send('move', pos)
+            f.props.modelValue = state.values.value[0]
+            await nextTick()
+        }
+        await move(54)
+        const updates = f.messages.length
+        const readings = new Set(), positions = new Set()
+        for (let px = 52; px >= 27; px -= .5) {
+            await move(px)
+            close(x(), 8 - (53 - px) * 1.25)
+            close(f.thumb.px, px)
+            readings.add(state.pipe.value.label.text)
+            positions.add(x())
+        }
+        assert.deepEqual([positions.size, readings.size, f.messages.length - updates, frames.size], [51, 9, 9, 0])
+        await move(40)
+        close(x(), 8 - 13 * 1.25)
+        await move(53)
+        close(x(), 8)
+        await move(26.7)
+        const previous = f.messages.length
+        await move(26.5)
+        assert.equal(f.messages.length, previous)
+        close(x(), 8 - 55 * .6)
+        advance(40)
+        close(x(), 8 - 55 * .9)
+        await move(45)
+        advance(40)
+        close(x(), 8 - 55)
+        assert.equal(frames.size, 0)
+        await move(260)
+        close(x(), 8 - 55 + 13 * 1.25)
+        await move(280)
+        advance(12)
+        await move(40)
+        close(x(), 8 - 13 * 1.25)
+        assert.equal(frames.size, 0)
+        await move(21)
+        advance(15)
+        const last = x()
+        link.dispose()
+        await move(30)
+        advance(100)
+        close(x(), last)
+        assert.equal(frames.size, 0)
+        fx.dispose()
+        await f.send('end', 30)
+        await f.frames(40)
+        assert.equal(state.pipe.value, null)
+        assert.equal(f.emitted('change').length, 1)
+    })
+
+    test(mode + ' 普通开关整轨可点，按压变宽时滑钮与填充同步，取消后复位', async t => {
+        const f = await fixture(t, mode, {}, 'switch')
+        const opacity = () => Number(f.fill.style.opacity)
+        assert.equal(opacity(), 0)
+        await f.send('start', 33)
+        await f.send('end', 33)
+        await f.frames(40)
+        assert.deepEqual([f.thumb.px, opacity(), f.emitted('change')], [22, 1, [true]])
+        await f.send('start', 22)
+        await f.frames(4)
+        await f.send('move', 11)
+        assert.equal(opacity(), 0.5)
+        assert.ok(f.state.viewPlan.value.travel < 22)
+        assert.ok(Math.abs(f.thumb.px - f.state.viewPlan.value.travel / 2) < 1e-6)
+        await f.send('cancel', 11)
+        await f.frames(40)
+        assert.deepEqual([f.thumb.px, opacity(), f.emitted('change')], [22, 1, [true]])
+        await f.send('start', 22)
+        await f.send('move', -8)
+        await f.send('end', -8)
+        await f.frames(40)
+        assert.deepEqual([f.thumb.px, opacity(), f.emitted('change')], [0, 0, [true, false]])
+    })
+
+    test(mode + ' 开关轻点后再按住，未越过拖动阈值时继续滑行，页面隐藏废弃旧触点', async t => {
+        const f = await fixture(t, mode, {}, 'switch')
+        await f.send('start', 0)
+        await f.send('end', 0)
+        await f.frames(2)
+        const start = Number(f.fill.style.opacity)
+        assert.ok(start > 0 && start < 1)
+        await f.send('start', 8)
+        await f.frames(4)
+        assert.ok(Number(f.fill.style.opacity) > start)
+        await f.send('move', -5)
+        assert.ok(Number(f.fill.style.opacity) < 0.5)
+        f.hide()
+        await nextTick()
+        await f.send('end', -6)
+        await f.frames(40)
+        assert.deepEqual([f.thumb.px, Number(f.fill.style.opacity), f.emitted('change')], [22, 1, [true]])
+    })
+
     test(mode + ' 正式音量 120 次半像素运动只有 20 次跨档，连续位置和填充保持同步', async t => {
         const f = await fixture(t, mode)
         await f.send('start', 180)
@@ -202,6 +316,94 @@ for (const mode of ['web', 'script']) {
         assert.deepEqual(f.emitted('change'), [60])
     })
 }
+
+test('竖向读数沿实际 Y 坐标连续移动，方向反转不影响挤压', async t => {
+    const f = await fixture(t, 'script', { vertical: true, valueFormatter: x => x + '%' })
+    f.state.setDriver(f.driver)
+    await f.send('start', 120)
+    await f.frames(12)
+    const options = f.state.pipe.value
+    assert.equal(options.label.rotate, true)
+    const ports = Array.from({ length: 4 }, node), cells = Array.from({ length: 16 }, node)
+    const fx = createMotionEngine({ driver: 'script' }, undefined, frameClock().clock)
+    const link = linkSliderPipe(fx, { ports, cells }, options, assert.fail)
+    const y = () => parseFloat(ports[0].style.transform.split(',')[1])
+    await f.send('move', 40)
+    const updates = f.messages.length
+    assert.equal(ports[0].px, 0)
+    const before = y()
+    assert.ok(Math.abs(before - (8 - (options.label.span + 16 - options.inset - 40) * 1.25)) < .001)
+    await f.send('move', 39.5)
+    assert.ok(Math.abs(y() - before + .625) < .001)
+    assert.equal(f.messages.length, updates)
+    link.dispose()
+    fx.dispose()
+    await f.send('cancel', 39.5)
+    await f.frames(30)
+    assert.equal(f.state.pipe.value, null)
+})
+
+test('吸附中从两位数变为三位数，只调整字距，不重挂管道', async t => {
+    const f = await fixture(t, 'script')
+    f.state.setDriver(f.driver)
+    await f.send('start', 180)
+    await f.frames(12)
+    const { clock, advance } = frameClock()
+    const fx = createMotionEngine({ driver: 'script' }, undefined, clock)
+    const ports = Array.from({ length: 4 }, node), cells = Array.from({ length: 16 }, node)
+    const link = linkSliderPipe(fx, { ports, cells }, f.state.pipe.value, assert.fail)
+    const key = f.state.pipeKey.value
+    await f.send('move', 15)
+    advance(80)
+    await f.send('move', 297)
+    advance(20)
+    assert.equal(f.state.pipe.value.label.text, '99')
+    const before = ports[0].px
+    assert.ok(before > 8 - 42 * .4 && before < 8)
+    await f.send('move', 300)
+    assert.equal(f.state.pipe.value.label.text, '100')
+    assert.equal(f.state.pipeKey.value, key)
+    link.resize(3)
+    assert.equal(ports[0].px, before)
+    advance(60)
+    assert.equal(ports[0].px, 8)
+    link.dispose()
+    fx.dispose()
+    await f.send('end', 300)
+})
+
+test('原生联动按最新触点启动，失去来源后释放并恢复组件读数', async t => {
+    const f = await fixture(t, 'script', { valueFormatter: x => x + '%' })
+    const { state } = f
+    state.setDriver({ path: 'ios', id: 'live' })
+    await f.send('start', 180)
+    await f.frames(12)
+    await f.send('move', 26.7)
+    let detached = 0, commands = 0, broken = false
+    const fx = createMotionEngine({}, { path: 'ios', attachScene(_, plan) {
+        assert.equal(plan.follow.id, 'live')
+        assert.ok(Math.abs(plan.inputs[plan.follow.index] - 26.7) < 1e-6)
+        return {
+            read: () => ({ revision: commands, followPosition: 26.5, positions: plan.inputs.map(() => 0),
+                events: [true, false, true, false] }),
+            update(revision) { commands = revision; return !broken },
+            dispose() { detached++ }
+        }
+    } }, frameClock().clock)
+    const nodes = { ports: Array.from({ length: 4 }, node), cells: Array.from({ length: 16 }, node) }
+    const pipe = linkSliderPipe(fx, nodes, state.pipe.value, () => { state.pipeFailed.value = true })
+    state.pipeLinked.value = true
+    assert.equal(commands, 2)
+    assert.equal(state.motionPipe.value, true)
+    broken = true
+    pipe.resize(3)
+    assert.equal(detached, 1)
+    assert.equal(state.motionPipe.value, false)
+    assert.equal(state.readouts.value[0].text, '9%')
+    pipe.dispose()
+    fx.dispose()
+    assert.equal(detached, 1)
+})
 
 test('iOS 跟手桥接清除暂存节点，过滤旧轮次及卸载后的迟到消息', () => {
     const area = node(), thumb = node(), fill = node(), plan = { revision: 3 }

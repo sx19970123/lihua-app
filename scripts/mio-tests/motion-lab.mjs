@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setImmediate as flush } from 'node:timers/promises'
 import { compile, h, nextTick, proxyRefs, reactive, ref } from 'vue'
 import { frameClock } from './motion-view.mjs'
 import { parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import { mioSource, mount, preprocess } from './runtime.mjs'
-import { sampleFor, scenes } from '../../pages/component/motion/scenes.ts'
+import { dragCases, sampleFor, scenes } from '../../pages/component/motion/scenes.ts'
+import { controlCadence, controlPath } from '../../pages/component/motion/control-path.ts'
+import { createDragLog } from '../../pages/component/motion/drag-log.ts'
 import { bindMorph, morphModes, morphStyle, morphTarget, playMorph } from '../../laboratory/motion/morph.ts'
+import { bindPipe } from '../../laboratory/motion/pipe-motion.ts'
 
 async function lab(t, theme = { isDark: false }) {
     let hide, show
     const { state, unmount } = await mount(t, 'pages/component/motion.uvue', {}, {
-        scenes, sampleFor, morphModes, morphTarget, useMioTheme: () => theme, onHide(fn) { hide = fn }, onShow(fn) { show = fn }
+        scenes, sampleFor, dragCases, controlPath, controlCadence, createDragLog, morphModes, morphTarget, useMioTheme: () => theme,
+        onHide(fn) { hide = fn }, onShow(fn) { show = fn }
     })
     return { page: proxyRefs(state), hide, show, unmount }
 }
@@ -213,10 +218,10 @@ test('Motion 调试页每次只挂载当前场景的参考实现，切换条件�
     const { descriptor } = parse(preprocess(new URL('../../' + path, import.meta.url)))
     const render = compile(descriptor.template.content, { isCustomElement: () => true, comments: false })
     const markers = {
-        transition: 'mio-transition', sequence: 'IconMotionView', loop: 'mio-text', drag: 'mio-slider',
-        elastic: 'mio-switch', value: 'mio-count-to', layout: 'mio-resize-transition', draw: 'mio-progress-circle'
+        transition: 'mio-transition', sequence: 'IconMotionView', loop: 'mio-text',
+        value: 'mio-count-to', layout: 'mio-resize-transition', draw: 'mio-progress-circle'
     }
-    assert.deepEqual(new Set(page.options.map(item => item.value)), new Set([...Object.keys(markers), 'deck', 'gradient', 'morph']))
+    assert.deepEqual(new Set(page.options.map(item => item.value)), new Set([...Object.keys(markers), 'drag', 'pipe', 'elastic', 'deck', 'gradient', 'morph']))
     for (const option of page.options.filter(item => item.value in markers)) {
         page.selectScene(option.value)
         await nextTick()
@@ -358,6 +363,347 @@ test('Motion 反向完成后按主按钮重新前往原终点，控件只向当�
     assert.deepEqual(calls, ['toggle', 'reverse', 'toggle'])
 })
 
+test('跟手 A 至 F 共用同一手势，逐步加入回调、局部读数和父页回写', async t => {
+    const { page } = await lab(t)
+    page.selectScene('drag')
+    await nextTick()
+    assert.equal(page.sample.experiment, 'A')
+    for (const id of 'ABCDEF') {
+        page.selectExperiment(id)
+        await nextTick()
+        assert.equal(page.sample.showValue, id === 'E' || id === 'F')
+        let options
+        const api = {
+            bindDrag(_, binding) { options = binding; return { path: 'ios' } },
+            dispose() {}
+        }
+        const { state, events, unmount } = await mount(t, 'pages/component/motion/stage.uvue', {
+            sample: page.sample, run: page.run, driver: 'auto', speed: 1, modelValue: 60
+        }, {
+            createMotion: () => api, numberOutput: () => ({}), circleOutput: () => ({}),
+            sequence() {}, transition() {}, sweep() {}, readElementRect: async () => ({ width: 300 }),
+            observeElementSize: () => null
+        })
+        await flush()
+        assert.deepEqual([options.range, options.initial, options.step], [[0, 300], 180, 3])
+        assert.equal(!!options.onChange, id !== 'A')
+        options.onStart(180)
+        events.length = 0
+        options.onChange?.(135)
+        assert.equal(state.readout.value, 'DEF'.includes(id) ? 45 : 60)
+        assert.deepEqual(events, id === 'F' ? [['update:modelValue', 45]] : [])
+        options.onRelease(135)
+        if (id === 'C') assert.match(events.at(-1)[2], /变量 45/)
+        unmount()
+    }
+})
+
+function captureDrags(t) {
+    const original = globalThis.uni
+    let stored = '', copied = ''
+    const lines = []
+    globalThis.uni = {
+        ...original, getDeviceInfo: () => ({ osName: 'ios', osVersion: '27', deviceId: 'private-id' }),
+        getStorageSync: () => stored, setStorageSync(_, value) { stored = value },
+        removeStorageSync() { stored = '' }, setClipboardData({ data }) { copied = data }
+    }
+    t.after(() => { globalThis.uni = original })
+    t.mock.method(console, 'log', line => { if (line.startsWith('[MIO-DRAG] ')) lines.push(line) })
+    return { lines, row: i => JSON.parse(lines.at(i).slice('[MIO-DRAG] '.length)), stored: () => stored, copied: () => copied }
+}
+
+test('拖动日志区分帧间隔和数值间隔，排除首尾等待、过期事件和松手惯性', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const out = captureDrags(t)
+    const { clock, frames, advance } = frameClock()
+    const log = createDragLog(clock)
+    const start = { group: 'F', run: 3, driver: 'auto', path: 'ios', from: 60, readout: true }
+    log.start(start)
+    assert.equal(frames.size, 0)
+    log.enabled.value = true
+    log.start(start)
+    advance(7)
+    log.input(3, 59)
+    log.input(2, 1)
+    log.input(3, 57)
+    log.stageUpdated(3)
+    advance(16)
+    log.modelFlushed()
+    advance(52)
+    log.input(3, 60)
+    log.end(2, 'unmount')
+    assert.deepEqual([frames.size, log.size.value, out.lines.length, out.stored()], [1, 0, 0, ''])
+    log.end(3, 'release', 60)
+    log.input(3, 70)
+    log.end(3, 'release', 70)
+    assert.deepEqual([frames.size, log.size.value, out.lines.length], [0, 1, 1])
+    const row = out.row(0)
+    assert.deepEqual([row.group, row.path, row.duration, row.from, row.to, row.stageUpdates],
+        ['F', 'ios', 75, 60, 60, 1])
+    assert.deepEqual(row.model, { flushes: 1, avgWait: 16, maxWait: 16, pending: true })
+    assert.deepEqual(row.frames, { count: 3, first: 7, tail: 0, p50: 16, p95: 52, max: 52,
+        peakAt: 23, over25: 1, over40: 1, capped: false })
+    assert.deepEqual([row.changes.count, row.changes.max, row.changes.maxBatch, row.changes.distance,
+        row.changes.maxJump, row.changes.turns], [3, 68, 2, 6, 3, 1])
+    assert.ok(!out.lines[0].includes('private-id'))
+    log.start({ ...start, group: 'A', run: 4, readout: false })
+    t.mock.timers.tick(600)
+    assert.equal(out.stored(), '')
+    log.end(4, 'cancel', 60)
+    assert.deepEqual([out.row(1).changes, out.row(1).frames.max, out.row(1).reason], [null, null, 'cancel'])
+    t.mock.timers.tick(500)
+    assert.equal(out.stored(), out.lines.join('\n'))
+})
+
+test('跟手日志跨组和复位保留，G 仅收拖动中的绑定值，暂停、复制、清空与离页可用', async t => {
+    const out = captureDrags(t)
+    const { page, hide, show } = await lab(t)
+    page.selectScene('drag')
+    assert.equal(page.logging, false)
+    page.setLogging(true)
+    page.selectExperiment('G')
+    await nextTick()
+    page.formal = { motionPath: 'ios' }
+    page.updateFormal(65)
+    page.startFormal(65)
+    page.updateFormal(68)
+    page.endFormal(68)
+    page.updateFormal(72)
+    page.confirmDrag(72)
+    assert.deepEqual([page.dragValue, page.confirmed, page.logCount, out.row(0).to, out.row(0).changes.count],
+        [72, 72, 1, 68, 1])
+    page.setOption(false)
+    await nextTick()
+    page.startFormal(60)
+    page.selectExperiment('A')
+    await nextTick()
+    assert.deepEqual([page.logCount, out.row(1).reason, out.row(1).readout], [2, 'reset', false])
+    page.setLogging(false)
+    page.selectExperiment('G')
+    await nextTick()
+    page.startFormal(60)
+    page.updateFormal(45)
+    page.endFormal(45)
+    assert.deepEqual([page.dragValue, page.logCount], [45, 2])
+    page.setLogging(true)
+    await nextTick()
+    page.startFormal(60)
+    hide()
+    assert.equal(out.row(2).reason, 'hide')
+    show()
+    await nextTick()
+    for (let i = 0; i < 40; i++) {
+        page.startFormal(60)
+        page.endFormal(55)
+    }
+    hide()
+    const saved = out.lines.slice(-40).join('\n')
+    assert.equal(out.stored(), saved)
+    const other = await lab(t)
+    other.page.selectScene('drag')
+    assert.equal(other.page.logCount, 40)
+    other.page.dragLog.copy()
+    assert.equal(out.copied(), saved)
+    other.page.dragLog.clear()
+    assert.deepEqual([other.page.logCount, out.stored()], [0, ''])
+})
+
+test('跟手 G 显示正式 Slider 路径，管道切换输入、隐藏和复位都会中止回放', async t => {
+    const { page, hide, show } = await lab(t)
+    page.selectScene('drag')
+    page.selectExperiment('G')
+    await nextTick()
+    page.formal = { motionPath: 'ios' }
+    assert.equal(page.stagePath, 'Motion · iOS 手势')
+    page.formal = { motionPath: 'ios', motionPipe: true, motionCadence: { maximum: 120, updates: 118, touches: 90 } }
+    assert.equal(page.stagePath, 'Motion · iOS 手势 + 管道')
+    assert.equal(page.cadence, '屏幕上限 120 Hz · 更新回调 118 Hz · 触摸 90 Hz')
+    assert.equal(page.sample.showValue, true)
+    page.confirmDrag(22)
+    assert.equal(page.confirmed, 22)
+    page.setOption(false)
+    await nextTick()
+    assert.deepEqual([page.sample.showValue, page.dragValue, page.confirmed], [false, 60, 60])
+    page.selectRoute('script')
+    page.formal = { motionPath: 'script' }
+    await nextTick()
+    assert.equal(page.stagePath, 'Motion · 通用手势')
+    assert.equal(page.cadence, '')
+    page.selectScene('pipe')
+    await nextTick()
+    assert.equal(page.pipeInput, 'motion')
+    page.onStatus(page.run, { path: 'Motion · iOS 图层' })
+    assert.equal(page.stagePath, 'Motion · iOS 图层')
+    assert.equal(page.pipeHighRate, false)
+    page.advance()
+    page.setPipeHighRate(true)
+    await nextTick()
+    assert.deepEqual([page.pipeHighRate, page.sample.trigger], [true, 0])
+    page.selectInput('continuous')
+    await nextTick()
+    assert.equal(page.stagePath, 'Vue · 固定轨迹')
+    assert.equal(page.action, '播放往返')
+    page.advance()
+    assert.equal(page.action, '重新播放')
+    page.advance()
+    assert.equal(page.sample.trigger, 2)
+    const previous = page.run
+    page.selectInput('stepped')
+    await nextTick()
+    assert.deepEqual([page.pipeInput, page.sample.trigger], ['stepped', 0])
+    page.onSignal(previous, '旧回放结束')
+    assert.equal(page.entries.length, 1)
+    page.setOption(true)
+    await nextTick()
+    page.advance()
+    hide()
+    show()
+    await nextTick()
+    assert.deepEqual(page.sample, { id: 'pipe', fixed: true, trigger: 0 })
+    assert.equal(page.pipeInput, 'stepped')
+})
+
+test('Motion 管道在整数之间连续挤压，双向吸附、换字、固定文字、重播与卸载共用一个时钟', async t => {
+    const { createMotionEngine } = await import(mioSource('shared/mio/motion/engine.ts'))
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' ≠ ' + b)
+    const node = () => {
+        const style = { setProperty(k, v) { style[k] = v } }
+        return { style, get x() { return parseFloat(style.transform.split('(')[1]) } }
+    }
+    for (const fixed of [false, true]) {
+        const { clock, frames, advance } = frameClock()
+        const theme = reactive({ isDark: false })
+        const preferences = []
+        let resize, width = 340
+        const { state, events, props, unmount } = await mount(t, 'laboratory/motion/pipe-motion.uvue',
+            { run: 2, trigger: 0, fixed, highRate: !fixed }, {
+                bindPipe, createMotion() {
+                    const fx = createMotionEngine({}, undefined, clock)
+                    const scene = fx.scene
+                    fx.scene = (declare, options) => {
+                        preferences.push(options.frameRate)
+                        return scene(declare, options)
+                    }
+                    return fx
+                }, useMioTheme: () => theme,
+                readElementRect: async () => ({ width }), observeElementSize(_, fn) { resize = fn; return () => { resize = null } }
+            })
+        state.rail.value = node()
+        const thumb = state.thumb.value = node()
+        const fill = state.fill.value = node()
+        const ports = state.ports.value = Array.from({ length: 4 }, node)
+        const cells = state.cells.value = Array.from({ length: 16 }, node)
+        await flush()
+        assert.equal(state.ready.value, true)
+        assert.equal(frames.size, 0)
+        assert.equal(thumb.x, 182)
+        const before = state.inks.value[2].color
+        theme.isDark = true
+        assert.notEqual(state.inks.value[2].color, before)
+        props.trigger++
+        await nextTick()
+        assert.equal(frames.size, 1)
+        const positions = new Set(), labels = new Set(), thumbs = new Set()
+        advance(1275)
+        for (let px = 52; px >= 27; px -= .5) {
+            advance(5)
+            near(thumb.x, px + 2)
+            near(ports[0].x, 8 - (55 - px - 2) * 1.25)
+            near(ports[2].x - ports[0].x, 340)
+            thumbs.add(thumb.x)
+            labels.add(state.text.value)
+            positions.add(ports[0].x)
+        }
+        assert.deepEqual([thumbs.size, labels.size, positions.size], [51, fixed ? 1 : 9, 51])
+        assert.equal(cells[0].style.transform, cells[4].style.transform)
+        assert.notEqual(cells[0].style.transform, cells[2].style.transform)
+        assert.ok(+ports[0].style.opacity < +ports[1].style.opacity)
+        advance(44)
+        near(ports[0].x, 8 - 55 * .9)
+        props.trigger++
+        await nextTick()
+        near(ports[0].x, 8)
+        near(thumb.x, 182)
+        assert.equal(state.text.value, '60%')
+        for (let t = 10; t <= 6400; t += 10) {
+            advance(10)
+            if (t === 1800 || t === 5000) {
+                assert.equal(state.text.value, fixed ? '60%' : t === 1800 ? '0%' : '100%')
+                near(ports[0].x, t === 1800 ? -47 : 8)
+                near(+fill.style.opacity, t === 1800 ? 0 : 1)
+            }
+            if (t === 4770) near(ports[0].x, 8 - 55 * .4 * (1 - 36 / 80) ** 2)
+        }
+        assert.equal(state.text.value, '60%')
+        assert.equal(frames.size, 0)
+        assert.deepEqual(events.filter(e => e[0] === 'signal'), [['signal', 2, '往返完成 · 换字 ' + (fixed ? 0 : 200) + ' 次']])
+        width = 360
+        await resize()
+        near(thumb.x, 194)
+        advance(100)
+        unmount()
+        assert.deepEqual(preferences, [fixed ? 'system' : 'maximum', fixed ? 'system' : 'maximum'])
+        assert.equal(resize, null)
+        assert.equal(frames.size, 0)
+        advance(6400)
+        assert.equal(events.filter(e => e[0] === 'signal').length, 1)
+    }
+})
+
+test('管道回放逐半像素推进，换字和固定读数都只由采样方式决定挤压位置数', async t => {
+    for (const fixed of [false, true]) for (const stepped of [false, true]) {
+        const { state, events, unmount } = await mount(t, 'laboratory/motion/pipe-stage.uvue',
+            { run: 1, trigger: 0, fixed, stepped }, { readElementRect: async () => ({ width: 340 }) })
+        await flush()
+        assert.equal(state.length.value, 300)
+        const positions = new Set(), labels = new Set(), thumbs = new Set()
+        state.move(54 / 300)
+        for (let px = 52; px >= 27; px -= .5) {
+            state.move(px / 300)
+            thumbs.add(state.thumbStyle.value.transform)
+            labels.add(state.text.value)
+            positions.add(state.readouts.value[0].at)
+        }
+        assert.deepEqual([thumbs.size, labels.size, positions.size], [51, fixed ? 1 : 9, stepped ? 9 : 51])
+        assert.deepEqual(events, [])
+        unmount()
+    }
+})
+
+test('管道往返经过两端并吸附，结束才报采样数，中途卸载不补发', async t => {
+    t.mock.method(performance, 'now', () => Date.now())
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    for (const stepped of [true, false]) {
+        const { state, props, events, unmount } = await mount(t, 'laboratory/motion/pipe-stage.uvue',
+            { run: 3, trigger: 0, fixed: false, stepped }, { readElementRect: async () => ({ width: 340 }) })
+        await flush()
+        const advance = ms => { for (let i = 0; i < ms; i += 16) t.mock.timers.tick(16) }
+        props.trigger++
+        await nextTick()
+        advance(1584)
+        assert.equal(state.placement.value.side, 'end')
+        props.trigger++
+        await nextTick()
+        assert.deepEqual([state.text.value, state.readouts.value.map(item => item.side)], ['60%', ['start']])
+        advance(1920)
+        assert.deepEqual([state.text.value, state.readouts.value[0].side], ['0%', 'end'])
+        advance(3200)
+        assert.deepEqual([state.text.value, state.readouts.value[0].side], ['100%', 'start'])
+        assert.deepEqual(events, [])
+        if (!stepped) unmount()
+        advance(1600)
+        if (!stepped) assert.deepEqual(events, [])
+        else {
+            assert.equal(state.text.value, '60%')
+            assert.equal(events.length, 1)
+            assert.deepEqual(events[0].slice(0, 2), ['signal', 3])
+            const [moves, inputs] = events[0][2].match(/\d+/g).map(Number)
+            assert.ok(moves > inputs && inputs >= 200)
+        }
+        unmount()
+    }
+})
+
 test('Motion 轨道量测晚于卸载返回时不绑定手势，运行中的循环在卸载时释放', async t => {
     const measurement = Promise.withResolvers()
     let binds = 0, disposed = 0
@@ -434,10 +780,16 @@ test('划卡只保留自动与强制兼容，隐藏、复位或切换场景会�
     await nextTick()
     page.onSignal(previous, '选择 · 右')
     assert.equal(page.entries.length, 1)
-    page.selectScene('drag')
-    page.selectRoute('original')
-    await nextTick()
-    assert.equal(page.original, true)
+    for (const id of ['drag', 'elastic']) {
+        page.selectScene('transition')
+        page.selectRoute('original')
+        assert.equal(page.original, true)
+        page.selectScene(id)
+        page.selectRoute('original')
+        await nextTick()
+        assert.equal(page.original, false)
+        assert.deepEqual(page.routes.map(r => r.value), ['auto', 'script'])
+    }
 })
 
 test('扫光只支持 Motion 与强制兼容，隐藏后废弃旧回调，慢放和光条条件在重播时保留', async t => {
@@ -468,7 +820,7 @@ async function checkSceneTicks(t, targets, ticks) {
     const weixin = targets.has('MP-WEIXIN')
     const mocks = { ...ticks, useMioTheme: () => ({ isDark: true }) }
     const { state } = await mount(t, 'pages/component/motion.uvue', {}, {
-        ...mocks, scenes, sampleFor, morphModes, morphTarget, onHide() {}, onShow() {}
+        ...mocks, scenes, sampleFor, dragCases, controlPath, controlCadence, createDragLog, morphModes, morphTarget, onHide() {}, onShow() {}
     }, {}, targets)
     const page = proxyRefs(state)
     page.selectScene('gradient')

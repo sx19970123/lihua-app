@@ -1,5 +1,6 @@
 import { clamp, currentValues, write, type Property, type Values } from './properties'
 import type { DragOptions } from './types'
+import { frameRateHint } from './frame-rate'
 
 interface Mapping {
 	key: Property
@@ -8,6 +9,7 @@ interface Mapping {
 }
 
 export interface DragPlan {
+	preferHighFrameRate?: boolean
 	axis: 'x' | 'y'
 	min: number
 	max: number
@@ -63,7 +65,8 @@ export function prepare(options: DragOptions): DragPlan {
 		items.set(target, mappings)
 	}
 	const layers = Array.from(items, ([target, mappings]) => ({ target, mappings, frame: {} }))
-	const plan = { axis, min, max, step, initial, overshoot, inertia, changes: !!options.onChange, layers }
+	const plan: DragPlan = { axis, min, max, step, initial, overshoot, inertia, changes: !!options.onChange, layers }
+	if (options.frameRate !== undefined) plan.preferHighFrameRate = frameRateHint(options.frameRate)
 	plan.initial = snapped(plan, initial)
 	return plan
 }

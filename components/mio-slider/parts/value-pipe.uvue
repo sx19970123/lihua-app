@@ -1,0 +1,108 @@
+<template>
+	<view class="mio-pipe mio-overflow-visible" :style="{ opacity: ready ? opacity : 0 }">
+		<view v-for="(ink, layer) in inks" :key="layer" ref="ports" class="mio-pipe-port mio-overflow-visible"
+			:flatten="false" :style="layer < 2 ? startStyle : endStyle">
+			<view class="mio-pipe-line mio-overflow-visible" :style="lineStyle">
+				<view v-for="(slot, i) in slots" :key="i" ref="cells" class="mio-pipe-cell mio-overflow-visible"
+					:flatten="false" :style="slot">
+					<text class="mio-pipe-glyph mio-w-bold" :class="[pipe.label.small ? 'mio-t-2xs' : 'mio-t-sm',
+						pipe.label.ellipsis ? 'mio-pipe-ellipsis' : 'mio-overflow-visible']"
+						:style="ink">{{ pipe.label.cells[i]?.char ?? '' }}</text>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { valueInk } from '@/shared/mio/track/readout'
+	import { linkSliderPipe, type SliderPipe } from '../core/pipe'
+
+	const props = defineProps<{
+		pipe: SliderPipe
+		breadth: number
+		opacity: number
+		startColor: string
+		endColor: string
+	}>()
+	const emit = defineEmits<{ (e: 'unavailable'): void, (e: 'linked'): void }>()
+	const host = getCurrentInstance()?.proxy
+	const ports = shallowRef<UniElement[]>([])
+	const cells = shallowRef<UniElement[]>([])
+	const ready = ref(false)
+	const inks = computed(() => [valueInk(props.startColor, 0), valueInk(props.startColor, 1),
+		valueInk(props.endColor, 0), valueInk(props.endColor, 1)])
+	const capacity = computed(() => props.pipe.label.cells.length <= 4 ? 4 : 8)
+	// 读数跨越两位数和三位数时保留同一批文字节点。
+	const slots = computed<{ left: string, width: string }[]>(previous => {
+		const glyphs = props.pipe.label.cells
+		if (previous?.length === capacity.value && previous.every((slot, i) => {
+			const { left, width } = glyphs[i] ?? glyphs[0]
+			return slot.left === left && slot.width === width
+		})) return previous
+		return Array.from({ length: capacity.value }, (_, i) => {
+			const { left, width } = glyphs[i] ?? glyphs[0]
+			return { left, width }
+		})
+	})
+	// 内容换字不改外框，避免重复下发由 Motion 正在移动的节点样式。
+	const width = computed(() => props.pipe.label.width)
+	const height = computed(() => props.pipe.label.height)
+	const vertical = props.pipe.vertical
+	function port(end: boolean) {
+		const origin = end ? '100%' : '0px'
+		const size = { width: width.value + 'px', height: height.value + 'px' }
+		return vertical ? { ...size, top: origin, left: (props.breadth - width.value) / 2 + 'px' }
+			: { ...size, left: origin, top: (props.breadth - height.value) / 2 + 'px' }
+	}
+	const startStyle = computed(() => port(false))
+	const endStyle = computed(() => port(true))
+	const lineStyle = {
+		top: (vertical ? (props.pipe.label.span - props.pipe.label.height) / 2 : 0) + 'px',
+		transform: props.pipe.label.rotate ? 'rotate(-90deg)' : 'rotate(0deg)'
+	}
+	const fx = createMotion({ driver: props.pipe.driver.id ? 'auto' : 'script' })
+	let link: ReturnType<typeof linkSliderPipe> | null = null
+	let alive = true
+	function fail() {
+		if (alive) emit('unavailable')
+	}
+	onMounted(async () => {
+		await (host?.$nextTick?.() ?? nextTick())
+		if (!alive) return
+		if (cells.value.length !== capacity.value * 4) return fail()
+		try {
+			link = linkSliderPipe(fx, { ports: ports.value, cells: cells.value }, props.pipe, fail)
+			ready.value = true
+			emit('linked')
+		} catch { fail() }
+	})
+	watch(() => props.pipe.label.cells.length, count => link?.resize(count), { flush: 'post' })
+	onBeforeUnmount(() => {
+		alive = false
+		link?.dispose()
+		fx.dispose()
+	})
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
+
+	.mio-pipe { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; }
+	.mio-pipe-port { position: absolute; }
+	.mio-pipe-line { position: absolute; left: 0; width: 100%; height: 100%; }
+	.mio-pipe-cell { position: absolute; top: 0; height: 100%; }
+	.mio-pipe-glyph {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		text-align: center;
+		white-space: nowrap;
+	}
+	.mio-pipe-ellipsis { overflow: hidden; text-overflow: ellipsis; }
+</style>

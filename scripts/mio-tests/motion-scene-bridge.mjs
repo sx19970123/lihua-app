@@ -25,7 +25,8 @@ function rig(options) {
         attachMotionScene(id, data) {
             const plan = JSON.parse(data)
             log.opened.push({ id, plan })
-            log.frame = { revision: 0, events: plan.events.map(() => false), positions: plan.inputs.map(() => 0) }
+            log.frame = { revision: 0, events: plan.events.map(id => plan.code[id].op === 'step' ? 0 : false),
+                positions: plan.inputs.map(() => 0) }
             return !plugin.reject
         },
         updateMotionScene(id, data) {
@@ -45,6 +46,74 @@ function rig(options) {
         signal(update = {}, id = log.opened.at(-1).id) { deliver(id, JSON.stringify({ ...log.frame, ...update })) }
     }
 }
+
+test('iOS 跨档只需一条事件，可与条件同报，错误类型触发整组回退', () => {
+    const { fx, log, signal, frames } = rig()
+    const x = fx.value(0), view = node(), results = []
+    const scene = fx.scene(s => {
+        s.bind(view, { x })
+        s.onStep(x, value => results.push(value))
+        s.on(x.gte(50), 'enter', () => results.push('enter'))
+    }, { preferHighFrameRate: true })
+    const { plan } = log.opened[0]
+    assert.deepEqual(plan.events.map(id => plan.code[id].op), ['step', 'gte'])
+    assert.equal(plan.preferHighFrameRate, true)
+    x.to(100, linear)
+    signal({ positions: [48], events: [12, false] })
+    signal({ positions: [49], events: [12, false] })
+    signal({ positions: [240], events: [60, true] })
+    assert.deepEqual([results, frames.size, view.writes.length], [[12, 60, 'enter'], 0, 0])
+    signal({ positions: [260], events: [65.5, true] })
+    assert.equal(scene.path, 'script')
+    assert.equal(frames.size, 1)
+    fx.dispose()
+})
+
+test('同一实例可为每次联动和二维手势独立选择策略，显式 system 优先于旧开关', () => {
+    const { fx, log, plugin } = rig()
+    for (const options of [{ frameRate: 'maximum' }, { frameRate: 'system', preferHighFrameRate: true }, {}]) {
+        const x = fx.value(0)
+        fx.scene(s => s.bind(node(), { x }), options)
+    }
+    assert.deepEqual(log.opened.map(row => row.plan.preferHighFrameRate), [true, false, undefined])
+    let pan
+    plugin.attachMotionPan = (id, area, data) => { pan = JSON.parse(data); return true }
+    fx.scene(s => {
+        const touch = s.pan(node())
+        s.bind(node(), { x: touch.x })
+        touch.release({ cases: [], fallback: { key: 'restore', to: { x: 0 } } })
+    }, { frameRate: 'maximum' })
+    assert.equal(pan.scene.preferHighFrameRate, true)
+    fx.dispose()
+})
+
+test('iOS 场景可以显式取消高刷偏好，不会被省略成原生默认值', () => {
+    const { fx, log } = rig()
+    const x = fx.value(0)
+    fx.scene(s => s.bind(node(), { x }), { preferHighFrameRate: false })
+    assert.equal(log.opened[0].plan.preferHighFrameRate, false)
+    fx.dispose()
+})
+
+test('iOS 显示间隔随到站通知提供，重播清空旧批次，过期和异常统计不能污染新批次', () => {
+    const { fx, log, signal, frames } = rig()
+    const x = fx.value(0), completed = []
+    const scene = fx.scene(s => s.bind(node(), { x }), { measureFrameIntervals: true })
+    const { plan } = log.opened[0]
+    assert.equal(plan.measureFrameIntervals, true)
+    assert.equal(plan.preferHighFrameRate, undefined)
+    const stats = { intervals: 47, elapsedMs: 392, longestMs: 10 }
+    x.to(100, { ...linear, onComplete: () => completed.push(scene.frameStats) })
+    signal({ positions: [400], frameStats: stats })
+    assert.deepEqual(completed, [stats])
+    x.to(0, linear)
+    assert.equal(scene.frameStats, null)
+    signal({ revision: 1, positions: [400], frameStats: stats })
+    signal({ positions: [400], frameStats: { ...stats, intervals: -1 } })
+    assert.equal(scene.frameStats, null)
+    assert.equal(frames.size, 0)
+    fx.dispose()
+})
 
 test('iOS 联动一次下发指令，普通显示帧不订阅脚本时钟，呈现层与轨迹分开读取', async () => {
     const { fx, frames, advance, log, signal } = rig()

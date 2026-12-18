@@ -1,9 +1,9 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef } from 'vue'
-import { createSliderPlayback } from '@/utils/mio/slider-motion'
+import { createNumberTrack } from '@/shared/mio/motion/number-track'
 import { animateProgress } from './motion'
 import type { ValueSide } from './readout'
 
-const VALUE_SNAP_MS = 80
+export const VALUE_SNAP_MS = 80
 
 type TransferPosition = {
 	side: ValueSide
@@ -15,7 +15,7 @@ type TransferPosition = {
 
 /** 数字达到吸附阈值后，最后一小段自行滑完。再次推向另一端或让位给中间时，立即交还控制。 */
 export function useValueTransfer(placement: ComputedRef<TransferPosition | null>) {
-	const player = createSliderPlayback()
+	const player = createNumberTrack()
 	const remaining = ref(0)
 	watch(() => {
 		const space = placement.value
@@ -34,11 +34,7 @@ export function useValueTransfer(placement: ComputedRef<TransferPosition | null>
 			remaining.value = 0
 			return
 		}
-		player.play(ms => {
-			const t = Math.min(1, ms / VALUE_SNAP_MS)
-			remaining.value = from * (1 - t) ** 2
-			return t === 1
-		})
+		player.tween(from, 0, VALUE_SNAP_MS, value => { remaining.value = value }, [1 / 3, 2 / 3, 2 / 3, 1])
 	}, { flush: 'sync' })
 	onBeforeUnmount(player.cancel)
 	return computed(() => {

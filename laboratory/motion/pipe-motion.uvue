@@ -1,0 +1,157 @@
+<template>
+	<view>
+		<text class="pipe-route mio-t-sm">60% → 0% → 100% → 60%</text>
+		<view ref="rail" class="pipe-rail" :flatten="false" :style="{ height: shape.breadth + 'px' }">
+			<view class="pipe-content" :style="{ opacity: ready ? 1 : 0 }">
+				<view ref="fill" class="pipe-fill" :flatten="false" />
+				<view v-for="(ink, layer) in inks" :key="layer" ref="ports" class="pipe-value"
+					:flatten="false" :style="portStyle">
+					<view v-for="(slot, i) in slots" :key="i" ref="cells" class="pipe-cell"
+						:flatten="false" :style="slot">
+						<text class="pipe-glyph mio-w-bold" :class="label.small ? 'mio-t-2xs' : 'mio-t-sm'"
+							:style="ink">{{ text.charAt(i) }}</text>
+					</view>
+				</view>
+				<view ref="thumb" class="pipe-thumb" :flatten="false" :style="thumbStyle" />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+	import { createMotion, type MotionScene } from '@/shared/mio/motion/index'
+	import { createValueLayout, FILL_FADE_SPAN, SLIDER_METRICS, sliderShape, valueInk } from '@/components/mio-slider/core/layout'
+	import { VALUE_PUSH_SPEED, VALUE_SNAP_AT } from '@/shared/mio/track/readout'
+	import { VALUE_SNAP_MS } from '@/shared/mio/track/readout-motion'
+	import { darkPalette, lightPalette, pickTextOn } from '@/utils/mio/components/color'
+	import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { MIO_GAP_SM, MIO_ON_COLOR } from '@/utils/mio/tokens'
+	import type { LabStatus } from '@/pages/component/motion/scenes'
+	import { bindValuePipe } from '@/shared/mio/track/pipe'
+	import { bindPipe } from './pipe-motion'
+
+	const props = defineProps<{ run: number, trigger: number, fixed: boolean, highRate: boolean }>()
+	const emit = defineEmits<{
+		(e: 'signal', run: number, text: string): void
+		(e: 'status', run: number, status: LabStatus): void
+	}>()
+	const theme = useMioTheme()
+	const inks = computed(() => {
+		const palette = theme.isDark ? darkPalette : lightPalette
+		const track = pickTextOn(palette.secondaryActiveBg) ?? palette.emphasisColor
+		return [valueInk(MIO_ON_COLOR, 0), valueInk(MIO_ON_COLOR, 1), valueInk(track, 0), valueInk(track, 1)]
+	})
+	const host = getCurrentInstance()?.proxy
+	const rail = shallowRef<UniElement | null>(null)
+	const thumb = shallowRef<UniElement | null>(null)
+	const fill = shallowRef<UniElement | null>(null)
+	const ports = shallowRef<UniElement[]>([])
+	const cells = shallowRef<UniElement[]>([])
+	const ready = ref(false)
+	const text = ref('60%')
+	const metrics = SLIDER_METRICS.default
+	const shape = sliderShape(metrics.thumb, false, metrics.track, 1, 0, 0)
+	const thumbStyle = {
+		top: (shape.breadth - shape.short) / 2 + 'px', width: shape.long + 'px', height: shape.short + 'px'
+	}
+	// 四个字位始终挂载，只有位数变化时切换排版，不让换字重建原生绑定。
+	const forms = ['0%', '00%', '100%'].map(value => createValueLayout(value, false, metrics.thumb, 3, Infinity)(Infinity)!)
+	const label = forms[2]
+	const portStyle = { left: '0px', top: (shape.breadth - label.height) / 2 + 'px',
+		width: label.width + 'px', height: label.height + 'px' }
+	const layouts = forms.map(form => label.cells.map((slot, i) => {
+		const { left, width } = form.cells[i] ?? slot
+		return { left, width }
+	}))
+	const slots = computed(() => layouts[text.value.length - 2])
+	const fx = createMotion()
+	const time = fx.value(0)
+	let scene: MotionScene | null = null
+	let length = 0
+	let changes = 0
+	let alive = true
+	let stopObserving: (() => void) | null = null
+
+	function report(state: string) {
+		if (!scene || !alive) return
+		const path = scene.path === 'ios' ? 'iOS 图层' : scene.path === 'web' ? 'Web 动画' : '通用时钟'
+		emit('status', props.run, { path: 'Motion · ' + path, reason: scene.reason, state })
+	}
+	function fail(reason: string) {
+		if (!alive) return
+		ready.value = false
+		emit('status', props.run, { path: '未就绪', reason })
+	}
+	function change(percent: number) {
+		text.value = percent + '%'
+		changes++
+	}
+	function replay() {
+		if (!alive || !scene?.active) return
+		time.set(0)
+		text.value = '60%'
+		changes = 0
+		if (props.trigger === 0) return report('idle')
+		time.to(6400, {
+			duration: 6400, ease: 'linear', onError: fail,
+			onFallback() { report('running') },
+			onComplete() {
+				report('finished')
+				const stats = scene?.frameStats
+				const rate = stats ? Math.round(1000 * stats.intervals / stats.elapsedMs) : 0
+				const result = stats ? ' · 显示回调 ' + rate + ' Hz · 最长间隔 ' + stats.longestMs.toFixed(1) + ' ms' : ''
+				emit('signal', props.run, '往返完成 · 换字 ' + changes + ' 次' + result)
+			}
+		})
+		report('running')
+	}
+	async function measure() {
+		const box = await readElementRect(rail.value)
+		if (!alive) return
+		const width = (box?.width ?? 0) - shape.start - shape.end
+		if (width === length && scene?.active) return
+		time.stop()
+		scene?.dispose()
+		scene = null
+		if (width < 2 * (label.span + 2 * MIO_GAP_SM)) return fail('轨道宽度不足，请复位重试')
+		if (!thumb.value || !fill.value || ports.value.length !== 4 || cells.value.length !== 16) {
+			return fail('未取得全部字位，请复位重试')
+		}
+		length = width
+		time.set(0)
+		const nodes = { thumb: thumb.value, fill: fill.value, ports: ports.value, cells: cells.value }
+		const geometry = { length, shape, label, gap: MIO_GAP_SM, speed: VALUE_PUSH_SPEED,
+			snapAt: VALUE_SNAP_AT, snapMs: VALUE_SNAP_MS, fade: FILL_FADE_SPAN }
+		try {
+			scene = fx.scene(s => {
+				const passage = bindPipe(s, time, nodes, geometry, props.fixed ? undefined : change)
+				bindValuePipe(s, nodes, passage)
+			}, { frameRate: props.highRate ? 'maximum' : 'system', measureFrameIntervals: true, onError: fail })
+			ready.value = true
+			replay()
+		} catch (error) { fail(String(error)) }
+	}
+
+	watch(() => props.trigger, replay)
+	onMounted(async () => {
+		await (host?.$nextTick?.() ?? nextTick())
+		if (!alive) return
+		await measure()
+		if (alive && rail.value) stopObserving = observeElementSize(rail.value, measure)
+	})
+	onBeforeUnmount(() => {
+		alive = false
+		stopObserving?.()
+		fx.dispose()
+	})
+</script>
+
+<style scoped lang="scss">
+	@import './pipe.scss';
+
+	.pipe-content { height: 100%; }
+	.pipe-cell { position: absolute; top: 0; height: 100%; overflow: visible; }
+	.pipe-glyph { left: 0; width: 100%; }
+</style>

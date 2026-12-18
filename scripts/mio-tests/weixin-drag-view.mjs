@@ -80,6 +80,7 @@ async function view(t, control = null, missing = false) {
 }
 
 async function fixture(t, kind = 'slider', props = {}, options = {}) {
+    t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     let hide
     const control = await mount(t, kind, { haptic: false, ...props }, { onPageHide(fn) { hide = fn } }, options.slots, weixin)
@@ -164,6 +165,26 @@ test('微信音量每半像素同步滑块与色条，稳定的 120 帧只回传
     assert.deepEqual(f.emitted('drag-end'), [58])
     assert.deepEqual(f.emitted('change'), [58])
     assert.equal(f.state.press.value, 0)
+})
+
+test('微信按住音量时只有管口补充同档坐标，数字和 v-model 仍按档变化', async t => {
+    const f = await fixture(t, 'slider', { modelValue: 60, valueFormatter: n => n + '%' })
+    f.send('start', 180)
+    await f.frames(12)
+    f.send('move', 54)
+    const positions = new Set(), values = new Set()
+    const count = f.emitted('update:modelValue').length
+    for (let px = 52; px >= 27; px -= .5) {
+        f.send('move', px)
+        await f.render()
+        positions.add(f.state.readouts.value[0].at)
+        values.add(f.state.readouts.value[0].text)
+    }
+    assert.deepEqual([positions.size, values.size, f.emitted('update:modelValue').length - count], [51, 9, 9])
+    f.send('move', 150)
+    const messages = f.messages.length
+    f.send('move', 150.5)
+    assert.equal(f.messages.length, messages)
 })
 
 test('微信粗档不改值也可以快速松手归位，结束事件补采最后位置', async t => {
@@ -287,7 +308,7 @@ test('微信受控滑块被拒绝、改值、锁定和隐藏后，失效的手�
     assert.equal(f.host.events.length, delivered)
 })
 
-test('微信滑块缺少目标时整组恢复原有命中与输入，复杂布局直接保留自绘', async t => {
+test('微信滑块缺少目标时整组改用 Motion 通用输入', async t => {
     const f = await fixture(t, 'slider', {}, { missing: true })
     await f.render()
     assert.equal(f.state.viewActive.value, false)
@@ -304,11 +325,12 @@ test('微信滑块缺少目标时整组恢复原有命中与输入，复杂布�
 for (const [name, props, slots] of [
     ['双把手', { mode: 'range' }], ['渐变', { color: 'linear-gradient(to right, blue, purple)' }],
     ['自定义把手', {}, { thumb: () => null }], ['标记', { marks: [{ value: 10 }] }], ['刻度', { showStops: true }],
-    ['不等分末档', { step: 3 }], ['禁用', { disabled: true }]
+    ['不等分末档', { step: 3 }], ['禁用', { disabled: true }], ['显式选择 script', { motionDriver: 'script' }]
 ]) {
-    test('微信滑块' + name + '保留原有手势模板', async t => {
+    test('微信滑块' + name + '使用 Motion 通用手势', async t => {
         const f = await fixture(t, 'slider', props, { slots })
         assert.equal(f.state.viewActive.value, false)
+        assert.equal(f.state.motionPath.value, 'script')
         assert.equal(f.host.state.plan.value, '')
     })
 }
@@ -368,9 +390,10 @@ for (const [name, props, slots] of [
     ['异步确认', { beforeChange: async () => false }], ['等待中', { loading: true }], ['文字', { checkedText: '开' }],
     ['内容插槽', {}, { 'track-content': () => null }]
 ]) {
-    test('微信开关' + name + '保留原交互', async t => {
+    test('微信开关' + name + '切换为 Motion 通用手势', async t => {
         const f = await fixture(t, 'switch', props, { slots })
         assert.equal(f.state.viewActive.value, false)
+        assert.equal(f.state.motionPath.value, 'script')
     })
 }
 

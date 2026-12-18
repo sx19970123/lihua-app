@@ -19,10 +19,18 @@ public final class MioMotionScene: NSObject {
         }
     }
 
+    private struct FrameStats: Encodable {
+        var intervals = 0
+        var elapsedMs = 0.0
+        var longestMs = 0.0
+    }
+
     private struct Report: Encodable {
         let revision: Int
         let positions: [Double]
-        let events: [Bool]
+        let followPosition: Double?
+        let events: [MotionScenePlan.Event]
+        let frameStats: FrameStats?
         let presentation: [Presentation?]?
         let error: String?
     }
@@ -36,9 +44,11 @@ public final class MioMotionScene: NSObject {
     private var link: CADisplayLink?
     private var revision = 0
     private var started = 0.0
+    private var previousFrame = 0.0
+    private var stats = FrameStats()
     private var tracks = [MotionSceneTrack]()
     private var positions, next, values: [Double]
-    private var events: [Bool]
+    private var events: [MotionScenePlan.Event]
 
     public static func listen(input: @escaping (String, String) -> Void) {
         MioMotion.onMain { self.input = input }
@@ -51,6 +61,12 @@ public final class MioMotionScene: NSObject {
               (try? plan.evaluate(plan.inputs)) != nil
         else { return false }
         let scene = MioMotionScene(id, views, plan)
+        if let source = plan.follow {
+            guard let px = MioMotionFollow.link(source.id, scene) else { return false }
+            scene.values[source.index] = px
+            guard (try? plan.evaluate(scene.values)) != nil else { return false }
+            scene.events = plan.events
+        }
         guard scene.paint() else { return false }
         instances[id] = scene
         return true
@@ -70,7 +86,11 @@ public final class MioMotionScene: NSObject {
     }
 
     public static func detach(id: String) {
-        MioMotion.onMain { instances.removeValue(forKey: id)?.idle() }
+        MioMotion.onMain {
+            guard let scene = instances.removeValue(forKey: id) else { return }
+            scene.idle()
+            if let source = scene.plan.follow { MioMotionFollow.unlink(source.id, scene) }
+        }
     }
 
     private init(_ id: String, _ views: [UIView], _ plan: MotionScenePlan) {
@@ -90,8 +110,10 @@ public final class MioMotionScene: NSObject {
         link = nil
     }
 
-    private func report(presentation: Bool = false, error: String? = nil) -> String {
-        let frame = Report(revision: revision, positions: positions, events: events,
+    private func report(presentation: Bool = false, error: String? = nil, finished: Bool = false) -> String {
+        let frame = Report(revision: revision, positions: positions,
+                           followPosition: plan.follow.map { values[$0.index] }, events: events,
+                           frameStats: finished && stats.intervals > 0 ? stats : nil,
                            presentation: presentation ? views.map { Presentation($0.layer) } : nil, error: error)
         guard let data = try? JSONEncoder().encode(frame) else { return "" }
         return String(decoding: data, as: UTF8.self)
@@ -101,6 +123,10 @@ public final class MioMotionScene: NSObject {
         let tracks = command.tracks
         for i in tracks.indices {
             next[i] = tracks[i].position
+            if i == plan.follow?.index {
+                guard tracks[i].direction == 0 else { return false }
+                continue
+            }
             values[i] = tracks[i].sample(next[i])
         }
         guard (try? plan.evaluate(values)) != nil, paint() else { return false }
@@ -109,18 +135,47 @@ public final class MioMotionScene: NSObject {
         swap(&next, &positions)
         for i in events.indices { events[i] = plan.events[i] }
         started = CACurrentMediaTime()
+        previousFrame = 0
+        stats = FrameStats()
         if !tracks.contains(where: { $0.direction != 0 }) {
             idle()
         } else if link == nil {
             let driver = CADisplayLink(target: self, selector: #selector(display))
-            driver.add(to: .main, forMode: .common)
+            MioMotionDisplay.schedule(driver, in: views.first, preferHigh: plan.preferHighFrameRate)
             link = driver
         }
         return true
     }
 
+    // 手指可以停在阈值之间。推入时与把手同步提交，吸附时另由原有显示时钟推进时间轨道。
+    func follow(_ position: Double) {
+        guard let source = plan.follow, position != values[source.index] else { return }
+        values[source.index] = position
+        guard (try? plan.evaluate(values)) != nil, paint() else {
+            idle()
+            MioMotionFollow.unlink(source.id, self)
+            Self.input?(id, report(error: "跟手联动目标已失效"))
+            return
+        }
+        if events != plan.events {
+            events = plan.events
+            Self.input?(id, report())
+        }
+    }
+
     @objc private func display(_ driver: CADisplayLink) {
         guard link === driver else { return }
+        // 只统计本轮真实回调间隔，不另开时钟。随整组到站消息一起上报。
+        if plan.measureFrameIntervals {
+            let now = CACurrentMediaTime()
+            if previousFrame > 0 {
+                let interval = (now - previousFrame) * 1000
+                stats.intervals += 1
+                stats.elapsedMs += interval
+                stats.longestMs = max(stats.longestMs, interval)
+            }
+            previousFrame = now
+        }
         for i in views.indices {
             if views[i].window != nil { mounted[i] = true }
             else if mounted[i] {
@@ -133,6 +188,7 @@ public final class MioMotionScene: NSObject {
         var running = false
         var notify = false
         for i in tracks.indices {
+            if i == plan.follow?.index { continue }
             let track = tracks[i]
             let t = track.position + Double(track.direction) * elapsed
             next[i] = min(track.duration, max(0, t))
@@ -161,7 +217,7 @@ public final class MioMotionScene: NSObject {
         }
         // 回调可重入、改目标或卸载，先完成本轮状态变更，再把控制交回调用方。
         if !running { idle() }
-        if notify { Self.input?(id, report()) }
+        if notify { Self.input?(id, report(finished: !running)) }
     }
 
     static func emit(_ id: String, _ data: String) {

@@ -1,4 +1,5 @@
 import { gradientBinding } from './gradient'
+import { frameRateHint } from './frame-rate'
 import { morphBinding } from './morph'
 import { curveFor, linear, type Curve } from './easing'
 import { channel, interpolate, isEffect, properties, read, type Property, type Values } from './properties'
@@ -30,6 +31,7 @@ export interface NodePlan {
 	frame: Values
 }
 export interface Plan {
+	preferHighFrameRate?: boolean
 	nodes: NodePlan[]
 	duration: number
 	repeat: number
@@ -89,7 +91,9 @@ function compile(clips: Clip[], duration: number, options: PlaybackOptions): Pla
 		}
 	}
 	const nodes = Array.from(groups, ([target, tracks]) => ({ target, tracks: Array.from(tracks.values()), frame: {} }))
-	return { nodes, duration, repeat, yoyo: !!options.yoyo }
+	const plan: Plan = { nodes, duration, repeat, yoyo: !!options.yoyo }
+	if (options.frameRate !== undefined) plan.preferHighFrameRate = frameRateHint(options.frameRate)
+	return plan
 }
 
 /** 替换在途任务时，先释放旧写入权，再取它停下来的值作为隐式起点。 */

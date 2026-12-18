@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { damp, rubberSlope } from '@/utils/mio/damping'
-import { createEdgeRelease, createSliderPlayback } from '@/utils/mio/slider-motion'
+import { createEdgeRelease, EDGE_RELEASE_MS } from '@/shared/mio/motion/elastic'
+import { createNumberTrack } from '@/shared/mio/motion/number-track'
 import { animateProgress, PRESS_MS, RESTORE_MS } from '@/shared/mio/track/motion'
 import type { ValueSide } from './layout'
 import type { createScale } from './scale'
@@ -16,7 +17,7 @@ const VALUE_IN_MS = 100
 
 /** 两端之间由把手直接推送。只有双把手进出区间中部时才需要淡出换位。 */
 export function useValueFade(side: () => ValueSide | null) {
-	const player = createSliderPlayback()
+	const player = createNumberTrack()
 	const outgoing = ref<ValueSide | null>(null)
 	const opacity = ref(1)
 	function enter() {
@@ -41,7 +42,7 @@ export function useValueFade(side: () => ValueSide | null) {
 
 /** 点选只移动外观。每颗把手保留自己的起点，快速连点可从当前帧改向。 */
 export function createTapMotion() {
-	const player = createSliderPlayback()
+	const player = createNumberTrack()
 	const position = ref<number | null>(null)
 	function clear() {
 		player.cancel()
@@ -52,11 +53,9 @@ export function createTapMotion() {
 		if (!distance) { clear(); return }
 		// 短距离快速对齐，跨越整条轨道最多 220ms。到点平滑停下，不触发端点拉伸。
 		const duration = 100 + 120 * Math.sqrt(distance)
-		player.play(ms => {
-			const t = Math.min(1, ms / duration)
-			position.value = from + (to - from) * (1 - (1 - t) ** 3)
-			return t === 1
-		}, () => { position.value = null })
+		player.tween(from, to, duration, value => { position.value = value }, 'outCubic', () => {
+			position.value = null
+		})
 	}
 	return { position, play, pause: player.cancel, clear }
 }
@@ -68,8 +67,8 @@ export function useSliderMotion(length: Ref<number>, scale: ComputedRef<ReturnTy
 	const focus = ref<number | null>(null)
 	const position = ref<number | null>(null)
 	let heldStretch = 0
-	const shape = createSliderPlayback()
-	const travel = createSliderPlayback()
+	const shape = createNumberTrack()
+	const travel = createNumberTrack()
 	const spacing = computed(() => {
 		const { min, max, step } = scale.value
 		return max > min ? length.value * Math.min(1, step / (max - min)) : 0
@@ -131,10 +130,9 @@ export function useSliderMotion(length: Ref<number>, scale: ComputedRef<ReturnTy
 		}
 		const slope = rubberSlope(offset, limit.value, RESISTANCE)
 		const sample = createEdgeRelease(offset, speed * slope * 1000, limit.value)
-		travel.play(ms => {
+		travel.play(EDGE_RELEASE_MS, ms => {
 			const amount = sample(ms)
 			stretch.value = amount ? edge * amount : 0
-			return ms > 0 && amount === 0
 		}, () => morph(0))
 	}
 
@@ -172,14 +170,13 @@ export function useSliderMotion(length: Ref<number>, scale: ComputedRef<ReturnTy
 			arrive()
 			return
 		}
-		travel.play(ms => {
-			const t = Math.min(1, ms / duration)
+		travel.play(duration, ms => {
+			const t = ms / duration
 			// 碰到边界时保留剩余速度。普通对齐刻度则自然减速至零。
 			const progress = moving ? t * (2 * speed - (speed - impact) * t) / (speed + impact) : t * (2 - t)
 			const ratio = t === 1 ? target : from + (target - from) * progress
 			position.value = ratio
 			update(ratio)
-			return t === 1
 		}, arrive)
 	}
 

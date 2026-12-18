@@ -2,7 +2,7 @@
 
 本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 52 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
-[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。两版 UI 都随包提供同版的 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。已有组件的属性、事件、插槽和调用方式保持不变。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
+[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。两版 UI 都随包提供同版的 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块) 和 [Switch](#开关) 的全部自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
 
 ## 在本仓库开发
 
@@ -208,13 +208,19 @@
 
 [点赞与收藏示例](../pages/component/reaction.uvue) 在松手时立即切换状态，由页面处理异步保存。连续点按时，给每次操作分配递增序号。只有最新操作失败时才回退到最近一次保存成功的状态，旧请求的失败响应不能撤销之后的选择。
 
+### 开关
+
+[开关 Demo](../pages/component/switch.uvue) 的「外观与交互」默认使用 Motion。普通开关由跟手层同步移动滑钮并调整填充透明度。带文字、图标、`#track-content` 或 `before-change` 的开关使用 Motion 通用手势。按压拉伸、越界牵引、触壁压缩和回弹共用 Motion 时钟。异步确认前保持已提交端点，拒绝时不触发 `change`。
+
+标准版 iOS 需要重新编译包含新版 `mio-native-motion` 的基座，才能启用滑钮位移和填充透明度的原生联动。旧基座会自动使用 Motion 通用手势。显式开启 `use-native` 且满足系统条件时由 UISwitch 接管。
+
 ### 滑块
 
 [滑块 Demo](../pages/component/slider.uvue) 和 [公开类型](../components/mio-slider/types.ts) 展示了两版共用的自绘轨道、把手与手势。标准版还可开启 [iOS 系统滑块](#ios-系统滑块)和[玻璃滑块](#玻璃滑块)。
 
-两版的普通单把手实色滑块默认用 [Mio Motion 跟手](./mio-motion.md#首版联动回归)。iOS 标准版优先使用原生手势，Web 使用主指针，微信用 WXS，其他 App 走通用触摸。组件保留读数、形变、轻震、吸附、惯性和最终提交。双把手、渐变、玻璃、标记、分隔缝、非整档末段和自定义把手沿用原有自绘。`use-native` 仍优先选择符合条件的系统滑块。
+两版自绘滑块都使用 [Mio Motion](./mio-motion.md#首版联动回归)。普通单把手实色滑块由跟手层同步移动把手和填充。双把手、渐变、玻璃、标记、分隔缝、非整档末段和自定义把手使用 Motion 通用手势。点按滑行、按压变形、读数换边、松手惯性和回弹都由 Motion 播放。标准版显式开启 `use-native` 时优先选择符合条件的系统滑块。
 
-需要对照时可设置 `motion-driver`。默认 `auto`，`script` 跳过 iOS 原生跟手和微信 WXS，Web 仍使用指针输入，微信回到原自绘。`legacy` 固定使用原自绘模板。通过组件引用的只读 `motionPath` 查看实际路径，取值为 `ios`、`web`、`weixin`、`script`、`legacy` 或 `system`。示例页「音量」默认关闭系统滑块与玻璃，检测到 iOS 原生手势后额外显示「通用」。
+`motion-driver` 默认 `auto`，设为 `script` 可固定使用 Motion 通用手势。滑块「音量」和开关「外观与交互」通过组件引用的只读 `motionPath` 显示实际路径。取值为 `ios`（标准版 iOS 原生手势）、`web`（Web 指针）、`weixin`（微信 WXS）、`script`（Motion 通用手势）或 `system`（系统控件）。
 
 ```vue
 <mio-slider v-model="volume" :value-formatter="formatVolume" @change="saveVolume" />

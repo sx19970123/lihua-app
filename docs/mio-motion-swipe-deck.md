@@ -2,7 +2,7 @@
 
 2026-12-17 · 三项能力验证已通过 · [示例声明](../laboratory/motion/swipe-deck.ts) · [手势接入](../laboratory/motion/swipe-deck.uvue) · [联动 API](./mio-motion-api.md#二维手势与松手决策) · [专项待办](./todo.md#当前专项-mio-motion)
 
-从「组件 → 基础 → 动效调试 → 划卡」打开[第九组](../pages/component/motion.uvue)。用两张占位卡和左、右、下三个提示验证二维联动，飞出后点「复位」即可重试。提供 Motion 与强制兼容两种路径。
+从「组件 → 基础 → 动效调试 → 划卡」打开[划卡示例](../pages/component/motion.uvue)。用两张占位卡和左、右、下三个提示验证二维联动，飞出后点「复位」即可重试。提供 Motion 与强制兼容两种路径。
 
 ## 通过条件
 

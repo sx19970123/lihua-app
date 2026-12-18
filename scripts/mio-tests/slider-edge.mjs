@@ -3,7 +3,7 @@ import test from 'node:test'
 import { mioSource } from './runtime.mjs'
 
 const { damp, rubber } = await import(mioSource('utils/mio/damping.ts'))
-const { createEdgeRelease } = await import(mioSource('utils/mio/slider-motion.ts'))
+const { createEdgeRelease } = await import(mioSource('shared/mio/motion/elastic.ts'))
 
 test('越界阻尼省略上限时保留线性结果，指定上限时两端对称且逐渐变硬', () => {
     for (const raw of [-200, -0, 0, 20, 1e6]) assert.equal(damp(raw, 0.3), raw * 0.3)

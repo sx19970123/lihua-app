@@ -8,10 +8,12 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
         let length, position, step, slop, inset: Double
         let stretch: Double?
         let flipped: Bool?
+        let travel: Double?
+        var fade: Bool { axis == "x-opacity" }
 
         var valid: Bool {
-            (axis == "x" || axis == "y") && length > 0 && step > 0 && inset > 0 && slop >= 0 &&
-                [length, position, step, slop, inset, stretch ?? 0, length / step].allSatisfy(\.isFinite)
+            (axis == "x" || axis == "y" || fade) && length > 0 && step > 0 && inset > 0 && slop >= 0 &&
+                [length, position, step, slop, inset, stretch ?? 0, travel ?? length, length / step].allSatisfy(\.isFinite)
         }
     }
 
@@ -19,9 +21,22 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
         let revision: Int
         let phase: String
         let raw, position, length, speed, age: Double
+        let cadence: MotionGestureRate.Sample?
     }
 
     private static var instances: [String: MioMotionFollow] = [:]
+    private weak var output: MioMotionScene?
+
+    /// 联动只借用位置，不增加识别器，也不改变档位通知。
+    static func link(_ id: String, _ scene: MioMotionScene) -> Double? {
+        guard let item = instances[id], !item.plan.fade, item.output == nil else { return nil }
+        item.output = scene
+        return item.position
+    }
+
+    static func unlink(_ id: String, _ scene: MioMotionScene) {
+        if let item = instances[id], item.output === scene { item.output = nil }
+    }
     private let id: String
     private var plan: Plan
     private let thumb, fill: UIView
@@ -29,7 +44,7 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
     private var tracking = false, held = false, dragging = false
     private var size = 0.0, base = 0.0, position = 0.0, raw = 0.0
     private var start = 0.0, side = 0.0, previous = 0.0, speed = 0.0, stamp = 0.0, tick = 0.0
-    private var horizontal: Bool { plan.axis == "x" }
+    private var horizontal: Bool { plan.axis != "y" }
 
     public static func attach(id: String, host: UIView, views: [UIView], data: String) -> Bool {
         guard Thread.isMainThread, instances[id] == nil, views.count == 2, views[0] !== views[1],
@@ -48,7 +63,15 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
               next.axis == item.plan.axis else { return false }
         if next.revision < item.plan.revision { return true }
         if item.tracking && next.revision == item.plan.revision {
-            if abs(next.length - item.size) > 0.5 {
+            if next.fade && abs(next.length - item.size) <= 0.5 {
+                // 按下拉长滑钮会缩短可见行程，手指仍然使用原始行程计量。
+                item.plan = next
+                if !item.dragging {
+                    item.base = next.position
+                    item.raw = next.position
+                }
+                item.paint(item.dragging ? item.position : next.position)
+            } else if abs(next.length - item.size) > 0.5 {
                 item.plan = next
                 item.size = next.length
                 item.paint(next.position)
@@ -82,11 +105,13 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
         size = plan.length
         super.init()
         recognizer.handler = self
+        recognizer.measureRate = !plan.fade
     }
 
     private func send(_ phase: String, _ time: Double) {
         let sample = Sample(revision: plan.revision, phase: phase, raw: raw, position: position, length: size,
-                            speed: speed, age: max(0, (time - stamp) * 1000))
+                            speed: speed, age: max(0, (time - stamp) * 1000),
+                            cadence: phase == "release" && dragging ? recognizer.rate.sample : nil)
         guard let data = try? JSONEncoder().encode(sample) else { return }
         MioMotionScene.emit(id, String(decoding: data, as: UTF8.self))
     }
@@ -99,11 +124,21 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
         let value = (reversed ? 1 - position / size : position / size) * steps
         tick = floor(value + min(1e-9, 2 * Double.ulpOfOne * steps) + 0.5)
         MioMotion.withoutActions {
+            if plan.fade {
+                let progress = position / size
+                let travel = size + ((plan.travel ?? plan.length) - plan.length)
+                // 按压和松手都会改变滑钮宽度。Vapor 重排时会清空容器自身的变换，
+                // 因此只移动内层绘制节点，让容器继续决定尺寸。
+                thumb.layer.sublayerTransform = CATransform3DMakeTranslation(progress * travel, 0, 0)
+                fill.layer.opacity = Float(progress)
+                return
+            }
             thumb.layer.transform = CATransform3DMakeTranslation(horizontal ? position : 0, horizontal ? 0 : position, 0)
             // Vapor 在按压和回位时反复更新裁切层尺寸，会重置跟随其布局的 transform。
             // 只平移专用容器里的填充子层，外层布局和读数继续由控件管理。
             fill.layer.sublayerTransform = CATransform3DMakeTranslation(horizontal ? offset : 0, horizontal ? 0 : offset, 0)
         }
+        output?.follow(position)
     }
 
     func contact(_ point: CGPoint, at time: Double) -> MotionClaim {
@@ -124,7 +159,7 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
         speed = 0
         stamp = time
         base = position + (plan.stretch ?? 0)
-        held = abs(distance - base) <= plan.inset / 2 && abs(cross) <= plan.inset / 2
+        held = plan.fade || abs(distance - base) <= plan.inset / 2 && abs(cross) <= plan.inset / 2
         raw = held ? base : distance
         dragging = false
         tracking = true

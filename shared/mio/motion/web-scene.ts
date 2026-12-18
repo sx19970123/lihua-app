@@ -45,7 +45,7 @@ function sampler(plan: ScenePlan, tracks: SceneTrack[]) {
 	}
 	function events(ms: number) {
 		begin(ms)
-		return plan.events.map(id => !!vm.read(id))
+		return plan.events.map(id => plan.code[id].op === 'step' ? vm.read(id) : !!vm.read(id))
 	}
 	function operand(id: number, ms: number) {
 		begin(ms)
@@ -261,7 +261,7 @@ export const attachWebScene: AttachScene = (targets, plan, notify, clock) => {
 					if (ended || revision !== id) return
 					const ms = elapsed()
 					if (ms == null || ms >= duration) return
-					let next: boolean[]
+					let next: typeof events
 					try { next = run.events(ms) } catch (error) { return abort(error) }
 					const changed = next.some((v, i) => v !== events[i]) ||
 						run.ends.some(end => end > previous && end <= ms)

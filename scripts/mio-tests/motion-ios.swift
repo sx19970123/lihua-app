@@ -43,7 +43,7 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
             v.backgroundColor = .systemBlue
         }
         window?.makeKeyAndVisible()
-        after(0.4) { self.play() }
+        after(0.4) { self.frameRate(screen) }
         after(15) { print("MIO_MOTION_TIMEOUT"); exit(2) }
     }
 
@@ -58,6 +58,59 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
     private func check(_ pass: Bool, _ text: String) {
         if !pass { errors += 1 }
         print((pass ? "ok  " : "FAIL  ") + text)
+    }
+
+    private func frameRate(_ screen: UIWindowScene) {
+        let rate = MotionGestureRate()
+        check(!MioMotionDisplay.highRate && MioMotionDisplay.range(120) == .default,
+              "冷启动跟随系统，不锁定最低或最高帧率")
+        if #available(iOS 18.0, *) {
+            rate.moved(in: host, at: 0, measure: true)
+            check(rate.active && !rate.continuous && MotionWindowRate.shared.links.isEmpty,
+                  "默认手势只被动观测系统更新，不申请连续帧")
+            rate.stop()
+        }
+        rate.moved(in: host, at: 0, preferHigh: true)
+        check(rate.continuous && !MioMotionDisplay.highRate &&
+              MioMotionDisplay.range(120, preferHigh: true).preferred == 120, "只有本次调用优先高刷")
+        rate.stop()
+        MioMotionDisplay.setHighRate(enabled: true)
+        let high = MioMotionDisplay.range(120)
+        check(high.maximum == 120 && high.preferred == 120 && high.minimum == 80, "高刷屏优先请求上限")
+        check(MioMotionDisplay.range(60) == .default && MioMotionDisplay.range(90).preferred == 90,
+              "普通屏沿用系统，其他高刷屏按实际能力取值")
+        if #available(iOS 18.0, *) {
+            let app = MotionWindowRate.shared
+            let link = app.links[ObjectIdentifier(screen)]
+            link?.preferredFrameRateRange = high
+            MioMotionDisplay.setHighRate(enabled: true)
+            check(link != nil && link === app.links[ObjectIdentifier(screen)] && link?.isEnabled == true &&
+                  link?.requiresContinuousUpdates == false, "前台窗口只登记一次，不常驻请求刷新")
+            MioMotionDisplay.setHighRate(enabled: false)
+            check(app.links.isEmpty && link?.isEnabled == false, "系统策略解除窗口联动")
+        }
+        MioMotionDisplay.setHighRate(enabled: false)
+        rate.moved(in: host, at: 0)
+        check(!rate.active && MioMotionDisplay.range(120) == .default, "系统策略不注册额外手势时钟")
+        MioMotionDisplay.setHighRate(enabled: true)
+        rate.moved(in: host, at: 1, preferHigh: false)
+        check(!rate.active && MioMotionDisplay.range(120, preferHigh: false) == .default &&
+              MioMotionDisplay.highRate, "手势场景可显式取消本次申请，保留全局偏好")
+        rate.moved(in: host, at: 1)
+        check(rate.active && rate.sample == nil, "正在移动才请求连续更新，短拖没有虚假的帧率")
+        for i in 1...6 {
+            self.after(0.05 * Double(i)) { rate.moved(in: self.host, at: 1 + Double(i) * 0.05) }
+        }
+        self.after(0.65) {
+            let sample = rate.sample
+            self.check(!rate.active && sample?.maximum == screen.screen.maximumFramesPerSecond &&
+                       sample?.touches == 20 && (sample?.updates ?? 0) > 0, "停手释放更新请求，区分触摸和显示回调")
+            rate.moved(in: self.host, at: 2)
+            self.check(rate.active && rate.sample == nil, "再次移动重新采样")
+            rate.stop()
+            self.check(!rate.active, "结束跟手立即停止请求")
+            self.play()
+        }
     }
 
     private func play() {
@@ -199,7 +252,40 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         }
     }
 
+    private func pipe() {
+        let views = (0..<22).map { _ in UIView() }
+        let id = "pipe"
+        guard MioMotionScene.attach(id: id, views: views, data: data(id)) else {
+            check(false, "挂载管道联动计划")
+            return
+        }
+        defer { MioMotionScene.detach(id: id) }
+        var digits = Set<Int>(), positions = Set<CGFloat>(), thumbs = Set<CGFloat>()
+        for i in 0...50 {
+            let ms = 1280 + i * 5
+            let command = """
+            {"revision":\(i+1),"tracks":[{"value":\(ms),"position":0,"duration":0,"direction":0,"spans":[]}]}
+            """
+            let updated = MioMotionScene.update(id: id, data: command)
+            let frame = MioMotionScene.read(id: id, presentation: false)
+            guard updated, let row = try? JSONSerialization.jsonObject(with: Data(frame.utf8)) as? [String: Any],
+                  let step = (row["events"] as? [Int])?.first else {
+                check(false, "管道原生帧与整数事件")
+                return
+            }
+            digits.insert(step)
+            thumbs.insert(views[0].layer.transform.m41)
+            positions.insert(views[2].layer.transform.m41)
+        }
+        check(thumbs.count == 51 && positions.count == 51 && digits.count == 9,
+              "同一管口慢移 51 个把手位置、51 个管道位置，只经过 9 个百分比")
+        check(views[4].layer.transform.m22 < views[8].layer.transform.m22 &&
+              views[2].alpha < views[3].alpha && abs(views[12].layer.transform.m41 - views[2].layer.transform.m41 - 340) < 0.001,
+              "左右相隔整条轨道，逐字挤压，实字与柔化字交替")
+    }
+
     private func linked() {
+        pipe()
         let id = "linked"
         var notices = [String]()
         MioMotionScene.listen { key, report in
@@ -243,6 +329,11 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         after(1.14) {
             self.check(notices.count == 2 && self.a.layer.transform.m42 == 0 && self.b.alpha == 0.5,
                        "整段播放仅回传越界、完成")
+            let reports = notices.compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+            let stats = reports.last?["frameStats"] as? [String: Any]
+            self.check(reports.first?["frameStats"] == nil && (stats?["intervals"] as? Int ?? 0) > 0 &&
+                       (stats?["elapsedMs"] as? Double ?? 0) >= (stats?["longestMs"] as? Double ?? 1),
+                       "显示回调间隔只随整组自然到站回传")
             MioMotionScene.detach(id: id)
             _ = MioMotionScene.attach(id: id, views: [self.a, self.b], data: payload)
             _ = MioMotionScene.update(id: id, data: self.data("command1"))
@@ -378,7 +469,84 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
               "旧版本不能回写")
         MioMotionFollow.detach(id: id)
         check(host.gestureRecognizers?.isEmpty != false, "卸载跟手手势")
-        sweep()
+        host.frame.size.width = 63
+        a.layer.transform = CATransform3DIdentity
+        b.layer.sublayerTransform = CATransform3DIdentity
+        events.removeAll()
+        check(MioMotionFollow.attach(id: id, host: host, views: [a, b], data: data("toggle")) &&
+              a.layer.sublayerTransform.m41 == 0 && b.layer.opacity == 0, "开关关闭时填充透明")
+        if let toggle = (host.gestureRecognizers?.first as? MotionContact)?.handler {
+            _ = toggle.contact(point(32), at: 6)
+            toggle.end(at: 6.05, cancelled: false)
+            check(events == ["hold", "release"], "整条开关均可轻点")
+            _ = toggle.contact(point(0), at: 7)
+            _ = toggle.move(point(11), at: 7.05)
+            check(abs(a.layer.sublayerTransform.m41 - 9) < 0.001 && abs(b.layer.opacity - 0.5) < 0.001,
+                  "开关滑钮按实际宽度移动，填充同步淡入")
+            _ = toggle.move(point(30), at: 7.15)
+            a.layer.transform = CATransform3DIdentity
+            check(a.layer.sublayerTransform.m41 == 18 && b.layer.opacity == 1 && (last["raw"] as? Double ?? 0) > 22,
+                  "滑钮重排后保持在端点，超出的位移交给弹性形变")
+            toggle.end(at: 7.2, cancelled: true)
+            check(events.last == "cancel", "开关取消交回组件")
+        } else { check(false, "开关手势安装") }
+        MioMotionFollow.detach(id: id)
+        a.layer.sublayerTransform = CATransform3DIdentity
+        b.layer.opacity = 1
+        host.frame.size.width = 344
+        livePipe()
+    }
+
+    private func livePipe() {
+        let id = "live", source = "source", payload = data("livePipe")
+        let views = (0..<20).map { _ in UIView() }
+        var steps = 0, reports = [[String: Any]]()
+        MioMotionScene.listen { key, json in
+            guard let row = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return }
+            if key == source && row["phase"] as? String == "move" { steps += 1 }
+            if key == id { reports.append(row) }
+        }
+        check(!MioMotionScene.attach(id: id, views: views, data: payload), "找不到手势时拒绝只读输入")
+        guard MioMotionFollow.attach(id: source, host: host, views: [a, b], data: data("follow")),
+              let input = (host.gestureRecognizers?.first as? MotionContact)?.handler,
+              MioMotionScene.attach(id: id, views: views, data: payload) else {
+            check(false, "挂载正式滑块联动")
+            finish()
+            return
+        }
+        func point(_ x: Double) -> CGPoint {
+            host.convert(CGPoint(x: x + 22, y: host.bounds.midY), to: nil)
+        }
+        _ = input.contact(point(180), at: 10)
+        _ = input.move(point(54), at: 10.2)
+        steps = 0
+        var exact = true, positions = Set<CGFloat>()
+        for i in 0...50 {
+            let x = 52 - Double(i) * 0.5
+            _ = input.move(point(x), at: 10.21 + Double(i) * 0.008)
+            let label = views[0].layer.transform.m41
+            exact = exact && abs(a.layer.transform.m41 - x) < 0.001 && abs(label - (8 - (53 - x) * 1.25)) < 0.001
+            positions.insert(label)
+        }
+        check(positions.count == 51 && exact && steps == 9 && reports.count == 1,
+              "真实手势 51 个坐标同步推字，9 次跨档和 1 次接触管口通知")
+        _ = input.move(point(26.5), at: 10.62)
+        check(steps == 9 && reports.count == 2 && reports.last?["followPosition"] as? Double == 26.5 &&
+              reports.last?["events"] as? [Bool] == [true, false, true, false], "同档跨过六成仍能启动吸附")
+        check(MioMotionScene.update(id: id, data: data("liveSnap1")) &&
+              MioMotionScene.update(id: id, data: data("liveSnap2")), "接收由阈值事件触发的吸附命令")
+        _ = input.move(point(34), at: 10.64)
+        after(0.16) {
+            self.check(abs(views[0].layer.transform.m41 + 47) < 0.001 && self.a.layer.transform.m41 == 34 &&
+                       reports.last?["followPosition"] as? Double == 34, "向内折返不拉回已换边文字，时钟不覆盖触点")
+            MioMotionScene.detach(id: id)
+            _ = input.move(point(273), at: 10.82)
+            self.check(abs(views[0].layer.transform.m41 + 47) < 0.001 && self.a.layer.transform.m41 == 273,
+                       "解除联动后手势仍工作，旧读数停止写入")
+            input.end(at: 10.84, cancelled: true)
+            MioMotionFollow.detach(id: source)
+            self.sweep()
+        }
     }
 
     /// 只采一个像素，避免把图层几何验算与执行层复用同一个公式。

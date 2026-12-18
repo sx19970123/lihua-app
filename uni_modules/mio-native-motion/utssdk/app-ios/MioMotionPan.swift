@@ -15,7 +15,7 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
         let rules: [Rule]
 
         var valid: Bool {
-            guard scene.inputs == [0, 0, 0, 0, 0], (1...256).contains(rules.count) else { return false }
+            guard scene.follow == nil, scene.inputs == [0, 0, 0, 0, 0], (1...256).contains(rules.count) else { return false }
             for (index, rule) in rules.enumerated() {
                 guard rule.duration.isFinite, rule.duration >= 0, rule.x != nil || rule.y != nil,
                       (rule.x ?? 0).isFinite, (rule.y ?? 0).isFinite,
@@ -30,7 +30,7 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
         let turn: Int
         let phase: String
         let values: [Double]
-        let events: [Bool]
+        let events: [MotionScenePlan.Event]
         let index: Int?
         let error: String?
     }
@@ -50,7 +50,7 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
     private let recognizer = MotionContact()
     private var mounted: [Bool]
     private var values: [Double]
-    private var events: [Bool]
+    private var events: [MotionScenePlan.Event]
     private var origin = CGPoint.zero
     private var last = CGPoint.zero
     private var stamp = 0.0
@@ -93,6 +93,7 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
         events = plan.scene.events
         super.init()
         recognizer.handler = self
+        recognizer.preferHighRate = plan.scene.preferHighFrameRate
     }
 
     private func interrupt() {
@@ -183,7 +184,7 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
         if rule.duration > 0 && (flight.toX != x || flight.toY != y) {
             let clock = CADisplayLink(target: self, selector: #selector(display))
             link = clock
-            clock.add(to: .main, forMode: .common)
+            MioMotionDisplay.schedule(clock, in: recognizer.view, preferHigh: plan.scene.preferHighFrameRate)
         }
         if !cancelled { MioMotionScene.emit(id, report("release", index, sample)) }
         if ticket == turn && link == nil { finish(flight) }

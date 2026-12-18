@@ -4,7 +4,7 @@ import { observeElementSize, readElementRect, validBox } from '@/utils/mio/compo
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { DRAG_SLOP, findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 import { damp } from '@/utils/mio/damping'
-import { createSliderPlayback } from '@/utils/mio/slider-motion'
+import { createNumberTrack } from '@/shared/mio/motion/number-track'
 import type { MioProgressProps } from '../types'
 
 /** 触点只控制读数和轨道形变，按下和拉伸期间始终量取静止的触区。 */
@@ -15,8 +15,8 @@ export function useProgressInteraction(props: MioProgressProps) {
 	const press = ref(0)
 	const delta = ref(0)
 	const returning = ref(0)
-	const shape = createSliderPlayback()
-	const recoil = createSliderPlayback()
+	const shape = createNumberTrack()
+	const recoil = createNumberTrack()
 	const limit = computed(() => Math.min(12, length.value * 0.05))
 	const pull = computed(() => {
 		// 快速重按时保留上一轮尚未释放的位移，只在剩余行程内施加阻力。
@@ -105,11 +105,7 @@ export function useProgressInteraction(props: MioProgressProps) {
 		animateProgress(shape, press, 0, RESTORE_MS)
 		const from = pull.value
 		delta.value = 0
-		recoil.play(ms => {
-			const t = Math.min(1, ms / RESTORE_MS)
-			returning.value = from * (1 - t) ** 3
-			return !from || t === 1
-		})
+		recoil.tween(from, 0, RESTORE_MS, value => { returning.value = value }, 'outCubic')
 	}
 
 	/** 按触点起始位置计算读数和拉伸量。 */

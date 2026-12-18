@@ -10,6 +10,7 @@ public final class MioMotionDrag: NSObject {
     private let targets: [CALayer]
     private let pan: MotionPan
     private var link: CADisplayLink?
+    private let rate = MotionGestureRate()
     private var motion: MotionDragPlan.Release?
     private var position: Double
     private var last: Double
@@ -102,13 +103,15 @@ public final class MioMotionDrag: NSObject {
         notify("start")
     }
 
-    func move(_ delta: Double) {
+    func move(_ delta: Double, at time: Double = CACurrentMediaTime()) {
         guard dragging else { return }
+        rate.moved(in: pan.view, at: time, preferHigh: plan.preferHighFrameRate)
         paint(plan.stretch(base + delta))
     }
 
     func lift(_ velocity: Double) {
         guard dragging else { return }
+        rate.stop()
         dragging = false
         let release = plan.release(position, velocity: velocity, at: CACurrentMediaTime())
         let ticket = revision
@@ -119,7 +122,7 @@ public final class MioMotionDrag: NSObject {
         motion = release
         let clock = CADisplayLink(target: self, selector: #selector(frame))
         link = clock
-        clock.add(to: .main, forMode: .common)
+        MioMotionDisplay.schedule(clock, in: pan.view, preferHigh: plan.preferHighFrameRate)
     }
 
     @objc private func frame(_ clock: CADisplayLink) {
@@ -142,6 +145,7 @@ public final class MioMotionDrag: NSObject {
 
     private func interrupt() {
         revision &+= 1
+        rate.stop()
         link?.invalidate()
         link = nil
         motion = nil
@@ -197,7 +201,7 @@ private final class MotionPan: UIGestureRecognizer {
         if touch.timestamp > stamp { speed = (delta - previous) / (touch.timestamp - stamp) }
         stamp = touch.timestamp
         previous = delta
-        handler?.move(delta)
+        handler?.move(delta, at: touch.timestamp)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {

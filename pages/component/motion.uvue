@@ -2,51 +2,84 @@
 	<view class="page-padding demo-page">
 		<demo-header title="动效调试" badge="Mio Motion" desc="切换执行路径，观察同一动作的表现。右上角显示实际使用的路径。" />
 		<view class="demo-controls">
-			<mio-segmented :options="routes" :model-value="route" @update:modelValue="selectRoute" />
+			<mio-segmented v-if="sample.id === 'pipe'" :options="pipeInputs" :model-value="pipeInput" @update:modelValue="selectInput" />
+			<mio-segmented v-else :options="routes" :model-value="route" @update:modelValue="selectRoute" />
 		</view>
 		<view class="demo-controls">
 			<mio-tag-group :options="options" :model-value="scene.id" round @update:modelValue="selectScene" />
 		</view>
 
 		<view class="demo-section">
-			<mio-card :title="scene.title" :extra="original ? scene.source : path">
+			<mio-card :title="scene.title" :extra="stagePath">
 				<view class="demo-stage demo-stage-stretch motion-stage"
 					:class="sample.id === 'gradient' && theme.isDark ? 'motion-sweep-dark' : ''">
 					<view v-if="morphOpened" v-show="morphSample != null">
 						<MorphStage ref="morphStage" :driver="route === 'auto' ? 'auto' : 'script'"
 							:sample="morphSample" :run="run" :speed="slow ? 0.25 : 1" @signal="onSignal" @status="onStatus" />
 					</view>
-					<SwipeDeck v-if="mounted && sample.id === 'deck'" :run="run" :threshold="sample.threshold"
+					<PipeMotion v-if="mounted && sample.id === 'pipe' && pipeInput === 'motion'"
+						:run="run" :trigger="sample.trigger" :fixed="sample.fixed" :high-rate="pipeHighRate"
+						@signal="onSignal" @status="onStatus" />
+					<PipeStage v-else-if="mounted && sample.id === 'pipe'" :run="run" :trigger="sample.trigger"
+						:fixed="sample.fixed" :stepped="pipeInput === 'stepped'" @signal="onSignal" />
+					<view v-else-if="mounted && sample.id === 'drag' && sample.experiment === 'G'">
+						<text class="demo-prop-label">当前 {{ dragValue }}% · 已确认 {{ confirmed }}%</text>
+						<mio-slider ref="formal" :model-value="dragValue" :motion-driver="route === 'auto' ? 'auto' : 'script'"
+							:show-value="sample.showValue" :value-formatter="percent" :haptic="false" @change="confirmDrag"
+							@drag-start="startFormal" @update:modelValue="updateFormal" @drag-end="endFormal" />
+					</view>
+					<SwipeDeck v-else-if="mounted && sample.id === 'deck'" :run="run" :threshold="sample.threshold"
 						:driver="route === 'auto' ? 'auto' : 'script'" @signal="onSignal" @status="onStatus" />
 					<MotionReference v-else-if="mounted && original" :sample="sample" :run="run" @signal="onSignal" />
-					<MotionStage v-else-if="mounted && sample.id !== 'morph'" ref="stage" :driver="route === 'auto' ? 'auto' : 'script'"
+					<MotionStage v-else-if="mounted && sample.id !== 'morph'" ref="stage" v-model="dragValue" :driver="route === 'auto' ? 'auto' : 'script'"
 						:sample="sample" :run="run" :speed="slow ? 0.25 : 1" @signal="onSignal" @status="onStatus" />
 				</view>
 				<view v-if="sample.id === 'morph'" class="demo-controls">
 					<mio-tag-group :options="variants" :model-value="variant.value" round @update:modelValue="selectVariant" />
 				</view>
+				<view v-if="sample.id === 'drag'" class="demo-controls">
+					<mio-tag-group :options="experiments" :model-value="experiment.value" round @update:modelValue="selectExperiment" />
+				</view>
 				<text v-if="!original && reason" class="demo-hint">{{ reason }}</text>
 				<text class="demo-hint">{{ hint }}</text>
+				<text v-if="cadence" class="demo-hint">{{ cadence }}</text>
 				<view class="demo-controls motion-options">
-					<mio-checkbox :label="scene.option" :checked="option" @update:checked="setOption" />
-					<view v-if="!original && action" class="motion-slow">
+					<mio-checkbox v-if="sample.id === 'drag'" label="记录拖动日志" :checked="logging" @update:checked="setLogging" />
+					<view v-if="sample.id !== 'drag' || sample.experiment === 'G'" :class="sample.id === 'drag' ? 'motion-slow' : ''">
+						<mio-checkbox :label="scene.option" :checked="option" @update:checked="setOption" />
+					</view>
+					<view v-if="sample.id === 'pipe' && pipeInput === 'motion' && stagePath === 'Motion · iOS 图层'" class="motion-slow">
+						<mio-checkbox label="优先高刷" :checked="pipeHighRate" @update:checked="setPipeHighRate" />
+					</view>
+					<view v-if="!original && action && sample.id !== 'pipe'" class="motion-slow">
 						<mio-checkbox label="慢放 4 倍" :checked="slow" @update:checked="setSlow" />
 					</view>
 				</view>
-				<view v-if="!original && action" class="demo-btn-row demo-mt-sm">
+				<view v-if="!original && action && sample.id !== 'pipe'" class="demo-btn-row demo-mt-sm">
 					<view v-for="item in controls" :key="item.id" class="demo-btn-cell">
 						<mio-button block variant="text" size="small" :disabled="!playing" :root-style="controlStyle"
 							:text="item.label" @click="control(item.id, item.label)" />
 					</view>
 				</view>
 				<view class="demo-btn-row demo-mt-md">
+					<view v-if="sample.id === 'drag'" class="demo-btn-cell">
+						<mio-button block :disabled="!logCount" :text="'复制日志 ' + logCount" @click="dragLog.copy" />
+					</view>
 					<view v-if="action" class="demo-btn-cell">
 						<mio-button block :text="action" @click="advance" />
 					</view>
-					<view class="demo-btn-cell" :class="action ? 'demo-btn-cell-gap' : ''">
+					<view class="demo-btn-cell" :class="action || sample.id === 'drag' ? 'demo-btn-cell-gap' : ''">
 						<mio-button block variant="filled" text="复位" @click="reset" />
 					</view>
 				</view>
+			</mio-card>
+		</view>
+
+		<view v-if="sample.id === 'drag'" class="demo-section">
+			<mio-card title="拖动日志" :extra="logging ? '记录中' : '已暂停'">
+				<text v-if="logMessage" class="demo-body-text">{{ logMessage }}</text>
+				<text class="demo-hint">松手后输出到控制台。本机保留最近 40 次，切换分组和复位都会保留日志。</text>
+				<mio-button v-if="logCount" variant="text" size="small" text="清空本机日志" @click="dragLog.clear" />
 			</mio-card>
 		</view>
 
@@ -63,16 +96,22 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref } from 'vue'
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 	import { onHide, onShow } from '@dcloudio/uni-app'
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import type { SliderValue } from '@/components/mio-slider/types'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import SwipeDeck from '@/laboratory/motion/swipe-deck.uvue'
 	import MorphStage from '@/laboratory/motion/morph-stage.uvue'
+	import PipeStage from '@/laboratory/motion/pipe-stage.uvue'
+	import PipeMotion from '@/laboratory/motion/pipe-motion.uvue'
 	import { morphModes, morphTarget } from '@/laboratory/motion/morph'
 	import MotionReference from './motion/reference.uvue'
 	import MotionStage from './motion/stage.uvue'
-	import { sampleFor, scenes } from './motion/scenes'
+	import { dragCases, sampleFor, scenes } from './motion/scenes'
+	import { controlCadence, controlPath, type ControlStatus } from './motion/control-path'
+	import { clock } from '@/shared/mio/motion/clock'
+	import { createDragLog } from './motion/drag-log'
 	import type { LabStatus, Command } from './motion/scenes'
 
 	const page = getCurrentInstance()?.proxy
@@ -103,13 +142,37 @@
 	const step = ref(0)
 	const variants = morphModes.map(({ label, value }) => ({ label, value }))
 	const variant = ref<typeof morphModes[number]>(morphModes[0])
-	const sample = computed(() => sampleFor(scene.value.id, option.value, step.value, variant.value.value))
+	const experiments = dragCases.map(({ label, value }) => ({ label, value }))
+	const experiment = ref<typeof dragCases[number]>(dragCases[0])
+	const dragValue = ref(60)
+	const confirmed = ref(60)
+	const formal = ref<ControlStatus | null>(null)
+	const cadence = computed(() => controlCadence(formal.value))
+	const dragLog = createDragLog(clock)
+	const { enabled: logging, size: logCount, message: logMessage } = dragLog
+	provide('mio-motion-drag-log', dragLog)
+	watch(dragValue, dragLog.modelFlushed, { flush: 'post' })
+	const percent = (value: number) => value + '%'
+	const pipeInputs = [{ label: 'Motion 联动', value: 'motion' }, { label: '连续位置', value: 'continuous' },
+		{ label: '仅跨档更新', value: 'stepped' }]
+	const pipeInput = ref('motion')
+	const pipeHighRate = ref(false)
+	const sample = computed(() => sampleFor(scene.value.id, option.value, step.value, variant.value.value, experiment.value.value))
+	const stagePath = computed(() => {
+		if (sample.value.id === 'pipe' && pipeInput.value !== 'motion') return 'Vue · 固定轨迹'
+		if (sample.value.id === 'drag' && sample.value.experiment === 'G') {
+			return controlPath(formal.value?.motionPath, '系统滑块', formal.value?.motionPipe)
+		}
+		return original.value ? scene.value.source : path.value
+	})
 	const hint = computed(() => {
+		if (sample.value.id === 'drag') return experiment.value.hint
 		if (sample.value.id === 'morph') return variant.value.hint
 		if (sample.value.id === 'deck') return '向左、右或下拖满 ' + sample.value.threshold + ' px，松手选择主方向。' + scene.value.hint
 		return scene.value.hint
 	})
 	const action = computed(() => {
+		if (sample.value.id === 'pipe') return step.value === 0 ? '播放往返' : '重新播放'
 		if (sample.value.id === 'morph') {
 			const mode = sample.value.mode
 			return mode === 'pan' ? '' : '变为 ' + morphTarget(mode, step.value + (rewound.value ? 2 : 1))
@@ -126,7 +189,7 @@
 	let serial = 0
 	let visible = true
 
-	// 只记操作和离散事件。拖动和逐帧更新不写日志。
+	// 页面事件列表只显示离散事件，拖动采样由 dragLog 独立保存。
 	function record(text: string) {
 		entries.value = [{ id: ++serial, ms: Date.now() - started, text }, ...entries.value.slice(0, 4)]
 	}
@@ -161,8 +224,32 @@
 		rewound.value = false
 	}
 
+	function startFormal(value: SliderValue) {
+		if (!mounted.value || typeof value !== 'number' || sample.value.id !== 'drag' || sample.value.experiment !== 'G') return
+		dragLog.start({ run: run.value, group: 'G', from: value, readout: sample.value.showValue,
+			driver: route.value === 'auto' ? 'auto' : 'script', path: formal.value?.motionPath ?? 'unknown' })
+	}
+
+	function updateFormal(value: SliderValue) {
+		if (!mounted.value || typeof value !== 'number') return
+		dragLog.input(run.value, value)
+		dragValue.value = value
+	}
+
+	function endFormal(value: SliderValue) {
+		if (typeof value === 'number') dragLog.end(run.value, 'end', value)
+	}
+
+	function confirmDrag(value: SliderValue) {
+		if (!mounted.value || typeof value !== 'number') return
+		confirmed.value = value
+		record('确认音量 · ' + percent(value))
+	}
+
 	// 释放旧场景、循环和手势。快速切换只运行最后一次选择。
-	function stop() {
+	function stop(reason: 'reset' | 'hide' | 'unmount' = 'reset') {
+		dragLog.end(run.value, reason)
+		if (reason !== 'reset') dragLog.save()
 		mounted.value = false
 		run.value++
 	}
@@ -172,12 +259,15 @@
 		stop()
 		const id = run.value
 		step.value = 0
+		dragValue.value = confirmed.value = 60
 		path.value = '待触发'
 		reason.value = ''
 		playing.value = paused.value = rewound.value = false
 		started = Date.now()
 		entries.value = []
-		const label = scene.value.id === 'morph' ? variant.value.label : scene.value.label
+		const label = scene.value.id === 'morph' ? variant.value.label
+			: scene.value.id === 'drag' ? experiment.value.label
+			: scene.value.id === 'pipe' ? pipeInputs.find(item => item.value === pipeInput.value)!.label : scene.value.label
 		record(label + ' · ' + (option.value ? scene.value.option : '默认条件'))
 		// 微信只等当前页的 setData，未提供实例方法的运行时使用 Vue 的更新队列。
 		await (page?.$nextTick?.() ?? nextTick())
@@ -189,9 +279,38 @@
 		if (!next || scene.value.id === next.id) return
 		if (next.motionOnly && original.value) route.value = 'auto'
 		if (next.id === 'morph') morphOpened.value = true
+		if (next.id === 'drag') {
+			experiment.value = dragCases[0]
+			dragLog.load()
+		}
+		if (next.id === 'pipe') pipeInput.value = 'motion'
 		scene.value = next
 		option.value = false
 		slow.value = false
+		reset()
+	}
+
+	function selectExperiment(value: TagGroupValue) {
+		const next = dragCases.find(item => item.value === value)
+		if (!next || next.value === experiment.value.value) return
+		experiment.value = next
+		option.value = next.value === 'G'
+		reset()
+	}
+
+	function setLogging(value: boolean) {
+		logging.value = value
+		reset()
+	}
+
+	function selectInput(value: string) {
+		if (value === pipeInput.value || !pipeInputs.some(item => item.value === value)) return
+		pipeInput.value = value
+		reset()
+	}
+
+	function setPipeHighRate(value: boolean) {
+		pipeHighRate.value = value
 		reset()
 	}
 
@@ -222,14 +341,14 @@
 	record(scene.value.label + ' · 默认条件')
 	onHide(() => {
 		visible = false
-		stop()
+		stop('hide')
 	})
 	onShow(() => {
 		if (visible) return
 		visible = true
 		reset()
 	})
-	onBeforeUnmount(stop)
+	onBeforeUnmount(() => stop('unmount'))
 </script>
 
 <style scoped lang="scss">

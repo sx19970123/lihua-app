@@ -1,0 +1,36 @@
+@import '@/styles/mio/typography.scss';
+
+.pipe-route {
+	margin-bottom: var(--mio-gap-md);
+	text-align: center;
+	color: var(--mio-secondary-color);
+}
+.pipe-rail {
+	position: relative;
+	overflow: hidden;
+	border-radius: var(--mio-radius-full);
+	background-color: var(--mio-secondary-active-bg);
+}
+.pipe-fill {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	background-color: var(--mio-primary);
+}
+.pipe-thumb {
+	position: absolute;
+	left: 0;
+	background-color: var(--mio-on-color);
+	border-radius: var(--mio-radius-full);
+}
+.pipe-value { position: absolute; overflow: visible; }
+.pipe-glyph {
+	position: absolute;
+	top: 0;
+	height: 100%;
+	overflow: visible;
+	text-align: center;
+	white-space: nowrap;
+}

@@ -96,6 +96,21 @@ function rig(mode = 'script', backend) {
 function close(a, b, tolerance = 1e-6) { assert.ok(Math.abs(a - b) <= tolerance, a + ' != ' + b) }
 
 for (const mode of ['script', 'web', 'wx', 'wx-script', 'wx-reject']) {
+    test(mode + ' 同档手势持续移动，跨档才通知，支持负数和折返', () => {
+        const { fx, nodes, onView, events, touch, errors } = rig(mode)
+        fx.scene(s => {
+            const pan = s.pan(nodes.area, { onView })
+            s.bind(nodes.front, { x: pan.x })
+            s.onStep(pan.x.div(10), value => events.push(value))
+        }, { onError: message => errors.push(message) })
+        touch('start', 100, 0)
+        for (const x of [110, 114, 115, 145, 85, 84]) touch('move', x, 0)
+        assert.equal(nodes.front.pose[0], -16)
+        assert.deepEqual(events, [1, 2, 5, -1, -2])
+        assert.deepEqual(errors, [])
+        fx.dispose()
+    })
+
     test(mode + ' 划卡斜拖共用同一帧，右转下只选中一次，未指定轴停在释放处', () => {
         const { deck, nodes: { front, back, right, down, left, area }, advance, touch, events, bridge, errors } = rig(mode)
         const scene = deck()

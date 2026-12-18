@@ -1,8 +1,10 @@
 import { createMotionEngine, type Backend } from './engine'
+import { createFrameRateSetter } from './frame-rate'
 import type { MotionOptions } from './types'
 export type * from './types'
 
 let backend: Backend | undefined
+let updateFrameRate: ((enabled: boolean) => void) | undefined
 // #ifdef WEB
 import { web } from './web'
 backend = web
@@ -16,7 +18,9 @@ backend = weixin
 // @mio:standard
 // #ifdef APP-IOS
 import { ios } from './ios'
+import { setMotionHighFrameRate } from '@/uni_modules/mio-native-motion'
 backend = ios
+if (typeof setMotionHighFrameRate === 'function') updateFrameRate = setMotionHighFrameRate
 // #endif
 // @mio:end
 
@@ -25,4 +29,6 @@ export function createMotion(options: MotionOptions = {}) {
 	return createMotionEngine(options, backend)
 }
 
+/** 设置全局刷新率偏好并返回前值。默认跟随系统。 */
+export const setMotionFrameRate = createFrameRateSetter(updateFrameRate)
 export const motion = createMotion()

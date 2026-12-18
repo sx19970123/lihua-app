@@ -1,12 +1,12 @@
 <template>
-	<view ref="area" class="mio-slider-area" :flatten="false">
-		<view class="mio-slider-body" :style="areaStyle">
-			<view class="mio-slider-clip" :style="trackStyle">
-				<view ref="fill" class="mio-slider-paint" :flatten="false"><slot name="fill" /></view>
+	<view ref="area" class="mio-follow-area" :style="follow.fade ? areaStyle : {}" :flatten="false">
+		<view class="mio-follow-body" :style="follow.fade ? {} : areaStyle">
+			<view class="mio-follow-clip" :style="trackStyle">
+				<view ref="fill" class="mio-follow-paint" :flatten="false"><slot name="fill" /></view>
 				<slot name="overlay" />
 			</view>
-			<view class="mio-slider-origin" :style="thumbStyle">
-				<view ref="thumb" class="mio-slider-moving" :flatten="false"><slot name="thumb" /></view>
+			<view class="mio-follow-origin" :style="thumbStyle">
+				<view ref="thumb" class="mio-follow-moving" :class="{ 'mio-follow-hit': follow.thumbOnly }" :flatten="false"><slot name="thumb" /></view>
 			</view>
 		</view>
 	</view>
@@ -26,11 +26,11 @@
 		areaStyle: Record<string, string>
 		trackStyle: Record<string, string>
 		thumbStyle: Record<string, string>
-		script: boolean
 	}>()
 	const emit = defineEmits<{
 		(e: 'sample', value: FollowSample): void
 		(e: 'path', value: string): void
+		(e: 'driver', value: FollowDriver | null): void
 	}>()
 	const area = shallowRef<UniElement | null>(null)
 	const thumb = shallowRef<UniElement | null>(null)
@@ -51,11 +51,14 @@
 		driver = null
 		// @mio:standard
 		// #ifdef APP-IOS
-		if (!props.script) driver = connect(ios.attachFollow)
+		driver = connect(ios.attachFollow)
 		// #endif
 		// @mio:end
 		driver ??= connect(attachFollow)
-		if (driver) emit('path', driver.path)
+		if (driver) {
+			emit('path', driver.path)
+			emit('driver', driver)
+		}
 		else receive({ phase: 'unavailable', revision: props.follow.revision })
 	}
 	onMounted(mount)
@@ -63,18 +66,19 @@
 		if (!alive || !driver) return
 		try {
 			if (next.axis === previous.axis && driver.sync(next)) return
-		} catch { /* 切回模板，外部接管打断旧拖动。 */ }
+		} catch { /* 整组交给 Motion 模板输入。 */ }
 		receive({ phase: 'unavailable', revision: next.revision })
 	}, { flush: 'post' })
 	onBeforeUnmount(() => {
 		alive = false
+		emit('driver', null)
 		driver?.dispose()
 		driver = null
 	})
 </script>
 
 <style scoped lang="scss">
-	.mio-slider-area, .mio-slider-body {
+	.mio-follow-area, .mio-follow-body {
 		position: absolute;
 		top: 0;
 		bottom: 0;
@@ -82,13 +86,13 @@
 		right: 0;
 		overflow: visible;
 	}
-	.mio-slider-clip { position: absolute; overflow: hidden; }
-	.mio-slider-paint { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-	.mio-slider-origin { position: absolute; overflow: visible; }
-	.mio-slider-moving {
+	.mio-follow-clip { position: absolute; overflow: hidden; }
+	.mio-follow-paint { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+	.mio-follow-origin { position: absolute; overflow: visible; }
+	.mio-follow-moving {
 		position: relative;
-		width: var(--mio-hit-size);
-		height: var(--mio-hit-size);
+		width: 100%;
+		height: 100%;
 		align-items: center;
 		justify-content: center;
 		overflow: visible;
@@ -96,4 +100,5 @@
 		cursor: pointer;
 		/* #endif */
 	}
+	.mio-follow-hit { width: var(--mio-hit-size); height: var(--mio-hit-size); flex-shrink: 0; }
 </style>

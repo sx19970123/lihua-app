@@ -1,0 +1,141 @@
+<template>
+	<view>
+		<text class="pipe-route mio-t-sm">60% → 0% → 100% → 60%</text>
+		<view ref="rail" class="pipe-rail" :flatten="false" :style="{ height: shape.breadth + 'px' }">
+			<view v-if="length > 0" class="pipe-fill" :style="fillStyle" />
+			<view v-for="item in readouts" :key="item.side" class="pipe-value" :style="item.style">
+				<text v-for="(glyph, index) in item.glyphs" :key="index" class="pipe-glyph mio-w-bold"
+					:class="item.small ? 'mio-t-2xs' : 'mio-t-sm'" :style="glyph.style">{{ glyph.char }}</text>
+			</view>
+			<view v-if="length > 0" class="pipe-thumb" :style="thumbStyle" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+	import { createValueLayout, fillOpacity, SLIDER_METRICS, sliderShape, valueBounds, valueGlyphs,
+		valueSpace, type ValueSide } from '@/components/mio-slider/core/layout'
+	import { useValueTransfer } from '@/shared/mio/track/readout-motion'
+	import { createNumberTrack } from '@/shared/mio/motion/number-track'
+	import { darkPalette, lightPalette, pickTextOn } from '@/utils/mio/components/color'
+	import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { MIO_ON_COLOR } from '@/utils/mio/tokens'
+
+	const props = defineProps<{ run: number, trigger: number, fixed: boolean, stepped: boolean }>()
+	const emit = defineEmits<{ (e: 'signal', run: number, text: string): void }>()
+	const theme = useMioTheme()
+	const trackInk = computed(() => {
+		const palette = theme.isDark ? darkPalette : lightPalette
+		return pickTextOn(palette.secondaryActiveBg) ?? palette.emphasisColor
+	})
+	const host = getCurrentInstance()?.proxy
+	const rail = shallowRef<UniElement | null>(null)
+	const metrics = SLIDER_METRICS.default
+	const shape = sliderShape(metrics.thumb, false, metrics.track, 1, 0, 0)
+	const length = ref(0)
+	const pressed = ref(false)
+	const head = ref(0.6)
+	const sampled = ref(0.6)
+	const player = createNumberTrack()
+	let moves = 0
+	let inputs = 0
+	let alive = true
+	let stopObserving: (() => void) | null = null
+
+	// 匀速往返，两端各停 200 ms。两组的把手始终取原始位置，读数只改变接收位置的时机。
+	function position(ms: number) {
+		if (ms < 1800) return (1800 - ms) / 3000
+		if (ms < 2000) return 0
+		if (ms < 5000) return (ms - 2000) / 3000
+		if (ms < 5200) return 1
+		return (8200 - ms) / 3000
+	}
+
+	const tick = (ratio: number) => Math.round(ratio * 100 + 2 * Number.EPSILON * 100)
+	function move(ratio: number) {
+		const last = head.value
+		if (ratio === last) return
+		head.value = ratio
+		moves++
+		// 模拟单把手跟手路径的首动、跨档和进出端点通知。跨档传入原始坐标，不把坐标取整。
+		if (props.stepped && moves > 1 && tick(ratio) === tick(last) &&
+			last > 0 && last < 1 && ratio > 0 && ratio < 1) return
+		sampled.value = ratio
+		inputs++
+	}
+
+	const thumbStyle = computed(() => ({
+		top: (shape.breadth - shape.short) / 2 + 'px', width: shape.long + 'px', height: shape.short + 'px',
+		transform: 'translateX(' + (head.value * length.value + shape.start - shape.long / 2) + 'px)'
+	}))
+	const fillStyle = computed(() => ({
+		transform: 'translateX(' + ((head.value - 1) * length.value - shape.end) + 'px)',
+		opacity: fillOpacity(head.value, 1)
+	}))
+
+	// 固定为完全按下的横向单把手，沿用 Slider 的排字、挤压、换边和吸附。
+	const point = computed(() => sampled.value * length.value)
+	const bounds = computed(() => valueBounds([point.value], length.value, shape))
+	const text = computed(() => (props.fixed ? 60 : tick(sampled.value)) + '%')
+	const layout = computed(() => createValueLayout(text.value, false, metrics.thumb, 3, length.value))
+	const label = computed(() => pressed.value && length.value > 0 ? layout.value(bounds.value.capacity) : null)
+	const placement = computed<ReturnType<typeof valueSpace>>(previous => label.value
+		? valueSpace(bounds.value, length.value, shape, label.value.span, previous?.side) : null)
+	const transfer = useValueTransfer(placement)
+	const readouts = computed(() => {
+		const space = placement.value
+		const current = label.value
+		if (!space || !current) return []
+		const { width, height, small } = current
+		const place = (side: ValueSide, at: number, depth = 0) => ({
+			side, at, small, glyphs: valueGlyphs(current, side, depth, at < point.value ? MIO_ON_COLOR : trackInk.value),
+			style: { left: at + shape.start - width / 2 + 'px', top: (shape.breadth - height) / 2 + 'px',
+				width: width + 'px', height: height + 'px', opacity: 1 - 0.35 * depth }
+		})
+		const progress = transfer.value
+		if (progress == null) return [place(space.side, space[space.side])]
+		const offset = space.travel * progress
+		return [place('start', space.start - offset, progress), place('end', space.end + space.travel - offset, 1 - progress)]
+	})
+
+	async function measure() {
+		const box = await readElementRect(rail.value)
+		if (alive && box?.width) length.value = Math.max(0, box.width - shape.start - shape.end)
+	}
+	function replay() {
+		if (!alive || !length.value) return
+		// 同一组件内重播。先让读数退出按下态，清除上次换边的位置和未完成的吸附。
+		player.cancel()
+		pressed.value = false
+		head.value = sampled.value = 0.6
+		moves = inputs = 0
+		pressed.value = true
+		if (props.trigger > 0) player.play(6400, ms => move(position(ms)), () => {
+			emit('signal', props.run, '把手移动 ' + moves + ' 次 · 读数输入 ' + inputs + ' 次')
+		})
+	}
+	watch(() => props.trigger, replay)
+	onMounted(async () => {
+		await (host?.$nextTick?.() ?? nextTick())
+		if (!alive) return
+		await measure()
+		if (!alive) return
+		if (!length.value) {
+			emit('signal', props.run, '未取得轨道宽度，请复位重试')
+			return
+		}
+		if (rail.value) stopObserving = observeElementSize(rail.value, measure)
+		replay()
+	})
+	onBeforeUnmount(() => {
+		alive = false
+		player.cancel()
+		stopObserving?.()
+	})
+</script>
+
+<style scoped lang="scss">
+	@import './pipe.scss';
+</style>

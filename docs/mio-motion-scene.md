@@ -89,6 +89,7 @@ const horizontal = inputs.get(x)
 | `await scene.presentation()` | 以目标节点为键，读取 iOS 呈现层的仿射矩阵 `transform: [a, b, c, d, tx, ty]` 和 `opacity`。只返回读到的节点，其他平台和已销毁的场景返回空 Map |
 | `add`、`sub`、`mul`、`div`、`hypot`、`abs`、`clamp`、`map` | 返回只读表达式。二元运算支持常量或数值表达式。`clamp(min, max)` 使用有限常量。`map` 至少两点，两侧等长且输入严格递增。区间内线性插值，越界取端点，输出可反向 |
 | `lt`、`lte`、`gt`、`gte`、`eq`、`and`、`or` | 生成条件。`s.when(condition, yes, no)` 只求值选中的一侧，可用来避开除零。`s.on(condition, event, callback)` 首次只记录基线。条件变为真时触发 `enter`，变为假时触发 `leave`，均在整组写入后通知 |
+| `s.onStep(expression, callback)` | 运动值或手势表达式都可按整数变化通知。首次挂载不触发，跨多档只回调一次。与条件共用一次消息，事件中保留整数或布尔类型 |
 | `s.bind(node, props)` | 支持 `x`、`y`、`rotate`、`scale`、`scaleX`、`scaleY`、`opacity`、`width`、`height` 和 `borderRadius`。同节点可分次声明，禁止重复写同一属性。`scale` 同时占用两轴。跨任务争用任一变换会撤销旧组，单独的透明度可共存 |
 | `s.bind(paint, { value })` | 用共享运动值或派生结果控制[渐变与遮罩](./mio-motion-api.md#渐变与遮罩)。整组使用通用时钟，图层释放时解除该组绑定 |
 | `s.bind(digits, { value, blur })` | 控制[数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化)。可只绑定其中一个属性。iOS 标准版可与同宿主的变换、透明度合并到一份原生计划，Web 和微信用通用时钟绘制 |
@@ -101,8 +102,12 @@ const horizontal = inputs.get(x)
 标准版 iOS 使用含新插件的基座，目标节点挂载后再声明，建议显式设置 `:flatten="false"`。检查 `scene.path` 和 `job.path`，原生联动为 `ios`。自动选择脚本路径时查看 `reason`。指定 `driver: 'script'` 可在同一设备对照。
 
 1. [编译器](../shared/mio/motion/expression.ts)把输入、派生表达式、条件和绑定编成编号。[桥接层](../shared/mio/motion/bridge.ts)先取得全部宿主，声明只提交一次。修改目标、暂停、反向和跳转时只更新轨道，旧批次的迟到通知会被忽略。
-2. [Swift](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionScene.swift)在同一个显示时钟上采样全部输入，按需计算表达式，计算成功后在同一事务内更新变换和透明度。暂停或全部到站时关闭显示时钟。常规帧不回传，越界、到站和错误才通知脚本。回调中可以重新定向或销毁场景。
+2. [Swift](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionScene.swift)在同一个显示时钟上采样全部输入，按需计算表达式，计算成功后在同一事务内更新变换和透明度。暂停或全部到站时关闭显示时钟。常规帧不回传，越界、跨档、到站和错误才通知脚本。回调中可以重新定向或销毁场景。
 3. 支持平移、旋转、两轴缩放和透明度，允许负缩放与镜像过零。遇到宽高、圆角、同一输入供多个场景共享、宿主不可用或插件拒绝时，受影响的整组使用通用时钟。纯二维手势另由 [Swift 手势层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionPan.swift)复用同一套表达式计算与图层写入。
+
+用[管道回放](./mio-motion.md#跟手与管道对照)对比整数通知和连续绑定。旧版插件遇到无法解码的 `step` 指令时会拒绝这组计划，保留脚本路径。iOS 默认跟随系统，可用[全局或单次配置](./mio-motion-api.md#刷新率策略)请求高刷。显示时钟统计按场景启用。
+
+**单轴跟手输入。** 普通场景沿用版本 1。正式 Slider 通过[内部绑定](../shared/mio/motion/scene-plan.ts)生成版本 2 的计划，`follow` 指向已挂载的手势和一个只读输入。挂载时核对当前触点，随后[跟手层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionFollow.swift)每次移动把手时直接更新场景。吸附只为其余输入启动显示时钟，轨道命令不能覆盖触点。跨越阈值和主动读取时才需要把对应坐标同步给脚本。卸载读数会解除绑定，原手势仍可继续。基座拒绝这份计划或运行时失去来源时，组件恢复原有的读数布局，调试页不再显示「+ 管道」。
 
 **读取状态。** 同步属性 `value.value`、`velocity` 和 `target` 供脚本按轨迹查询。调用快照时若读不到原生进度，来源退回 `trajectory`。呈现层可能比最近一次提交晚一帧，也可能还不存在。仿射矩阵无法唯一反推多圈角度、镜像方向或单个输入的瞬时速度，因此 `presentation()` 只返回实际读到的层属性。连续操作用上一次提交的轨道时间接续。
 

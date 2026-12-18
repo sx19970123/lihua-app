@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { setImmediate as flush } from 'node:timers/promises'
+import { nextTick } from 'vue'
+import { mioSource, mount } from './runtime.mjs'
+
+const { createNumberTrack } = await import(mioSource('shared/mio/motion/number-track.ts'))
+const { clock } = await import(mioSource('shared/mio/motion/clock.ts'))
+
+function timeline(t) {
+    const callbacks = new Set()
+    let now = 0
+    t.mock.method(clock, 'now', () => now)
+    t.mock.method(clock, 'subscribe', tick => {
+        callbacks.add(tick)
+        return () => callbacks.delete(tick)
+    })
+    return {
+        advance(ms, render = true) {
+            now += ms
+            if (render) for (const tick of [...callbacks]) if (callbacks.has(tick)) tick(now)
+        },
+        idle() { assert.equal(callbacks.size, 0) }
+    }
+}
+
+test('Motion 数值轨道能在两帧间交接，旧任务不再完成，接续任务随时可取消', t => {
+    const time = timeline(t)
+    const press = createNumberTrack(), glide = createNumberTrack()
+    let progress = 0, elapsed = 0
+    const done = []
+    press.tween(0, 1, 100, v => { progress = v }, 'linear', () => done.push('press'))
+    glide.play(40, ms => { elapsed = ms }, () => {
+        done.push('glide')
+        glide.play(100, ms => { elapsed = ms })
+    })
+    time.advance(20)
+    assert.deepEqual([progress, elapsed], [0.2, 20])
+    time.advance(5, false)
+    press.capture()
+    assert.equal(progress, 0.25)
+    time.advance(15)
+    time.advance(10)
+    assert.equal(elapsed, 10)
+    glide.cancel()
+    time.advance(500)
+    assert.deepEqual([progress, elapsed, done], [0.25, 10, ['glide']])
+    time.idle()
+})
+
+test('Motion 同步首帧中重启轨道时只保留新的写入和完成回调', t => {
+    const time = timeline(t)
+    const track = createNumberTrack()
+    let value = 0
+    track.tween(1, 2, 50, () => {
+        track.tween(3, 5, 100, v => { value = v })
+    }, 'linear', () => assert.fail('过期任务完成'))
+    time.advance(50)
+    assert.equal(value, 4)
+    time.advance(50)
+    assert.equal(value, 5)
+    time.idle()
+})
+
+test('带内容 Switch 复用 Motion 时钟，锁定和卸载使过期的异步确认失效', async t => {
+    const time = timeline(t)
+    let approve
+    const { state, props, events, unmount } = await mount(t, 'switch', {
+        checkedText: '声音', haptic: false, beforeChange: () => new Promise(resolve => { approve = resolve })
+    }, { onPageHide() {} })
+    assert.equal(state.viewActive.value, false)
+    assert.equal(state.motionPath.value, 'script')
+    const point = { identifier: 1, clientX: 0, clientY: 0 }
+    async function tap() {
+        state.touchStart({ touches: [point], changedTouches: [point] })
+        state.touchEnd({ touches: [], changedTouches: [point] }, false)
+        await nextTick()
+        time.advance(80)
+        assert.equal(state.busy.value, true)
+        assert.equal(state.progress.value, 0)
+    }
+    await tap()
+    props.disabled = true
+    await nextTick()
+    approve(true)
+    await flush()
+    assert.deepEqual(events, [])
+    props.disabled = false
+    await nextTick()
+    await tap()
+    unmount()
+    approve(true)
+    await flush()
+    time.idle()
+    assert.deepEqual(events, [])
+})
+
+test('正式 Slider、Switch 和共用轨道不再分发旧播放器或原版选择器', () => {
+    for (const path of ['components/mio-slider/mio-slider.uvue', 'components/mio-slider/types.ts',
+        'components/mio-slider/core/motion.ts', 'components/mio-slider/core/interaction.ts',
+        'components/mio-switch/mio-switch.uvue', 'components/mio-switch/core/switch-motion.ts',
+        'components/mio-switch/core/switch-gesture.ts', 'shared/mio/track/motion.ts', 'shared/mio/track/readout-motion.ts']) {
+        assert.doesNotMatch(readFileSync(mioSource(path), 'utf8'),
+            /legacy|createSliderPlayback|createMagneticSliderMotion|createSpringControl|requestAnimationFrame/, path)
+    }
+})

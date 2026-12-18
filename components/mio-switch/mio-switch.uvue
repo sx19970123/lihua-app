@@ -6,29 +6,33 @@
 		@select="nativeSelect" @unavailable="nativeFailed = true" />
 	<!-- #endif -->
 	<!-- @mio:end -->
-	<!-- #ifdef MP-WEIXIN -->
 	<view v-if="viewActive" class="mio-switch" :class="props.rootClass" :style="rootStyle">
 		<view :style="{ marginLeft: inset, marginRight: railRight, minWidth: minTravel + 'px', height: height + 'px' }" />
 		<view ref="railElement" class="mio-switch-rail" :style="{ left: inset, right: railRight, top: inset, bottom: inset }" />
+		<!-- #ifdef MP-WEIXIN -->
 		<weixin-drag-view :follow="viewPlan" :area-style="{ top: hitInset, bottom: hitInset }" :track-style="viewTrack"
 			:thumb-style="viewThumb" @sample="onViewSample">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		<follow-view :follow="viewPlan" :area-style="{ top: hitInset, bottom: hitInset }" :track-style="viewTrack"
+			:thumb-style="viewThumb" @sample="onViewSample" @path="reportView">
+		<!-- #endif -->
 			<template #fill>
 				<view class="mio-switch-fill" :style="{ backgroundColor: sides[1].background, backgroundImage: sides[1].image ?? 'none' }" />
 			</template>
 			<template #thumb>
-				<view class="mio-switch-fill mio-switch-thumb-fill" :style="{ backgroundColor: thumbColors?.base ?? lightPalette.emphasisBg }" />
+				<view class="mio-switch-fill mio-switch-thumb-fill" :flatten="false" :style="{ backgroundColor: thumbColors?.base ?? lightPalette.emphasisBg }" />
 			</template>
+		<!-- #ifdef MP-WEIXIN -->
 		</weixin-drag-view>
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		</follow-view>
+		<!-- #endif -->
 	</view>
-	<view v-else class="mio-switch" :class="props.rootClass" :style="rootStyle"
+	<view v-else-if="!native" class="mio-switch" :class="props.rootClass" :style="rootStyle"
 		@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
 		@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
-	<!-- #endif -->
-	<!-- #ifndef MP-WEIXIN -->
-	<view v-if="!native" class="mio-switch" :class="props.rootClass" :style="rootStyle"
-		@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
-		@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
-	<!-- #endif -->
 		<view class="mio-switch-hit" :style="{ top: hitInset, bottom: hitInset }" />
 		<view class="mio-switch-fill" :style="trackStyle">
 			<view class="mio-switch-fill" :style="{ backgroundColor: sides[1].background, backgroundImage: sides[1].image ?? 'none', opacity: progress }" />
@@ -81,9 +85,12 @@ import { SWITCH_HEIGHT, SWITCH_INSET, SWITCH_THUMB_HEIGHT, SWITCH_CAPSULE_WIDTH,
 import type { SwitchProps, SwitchValue } from './types'
 // #ifdef MP-WEIXIN
 import WeixinDragView from '@/shared/mio/weixin-drag-view.uvue'
-import type { FollowPlan, FollowSample } from '@/shared/mio/motion/weixin-drag'
-import { DRAG_SLOP } from '@/utils/mio/components/touch'
 // #endif
+// #ifndef MP-WEIXIN
+import FollowView from '@/shared/mio/follow-view.uvue'
+// #endif
+import type { FollowPlan, FollowSample } from '@/shared/mio/motion/follow'
+import { DRAG_SLOP } from '@/utils/mio/components/touch'
 
 defineOptions({ externalClasses: ['root-class'] })
 const props = withDefaults(defineProps<SwitchProps>(), {
@@ -169,8 +176,10 @@ const { nativeSelect } = interaction
 // @mio:end
 // 仅移动视觉层，根节点、轨道量测与触区保持原位。
 const shape = computed(() => {
-	const shift = pull.value * 0.25
-	const extension = pull.value - shift
+	// 回弹末帧的微小位移可能被序列化为科学计数法，App 无法解析这样的 px 值。
+	const offset = Math.abs(pull.value) < 0.0001 ? 0 : pull.value
+	const shift = offset * 0.25
+	const extension = offset - shift
 	const thin = Math.abs(extension) * 0.08 / TRACK_PULL_LIMIT
 	return { shift, extension, thin }
 })
@@ -215,17 +224,23 @@ const trackStyle = computed(() => {
 		left: shift + Math.min(0, extension) + 'px', right: -(shift + Math.max(0, extension)) + 'px',
 		top: insetY, bottom: insetY }
 })
+// 带内容时一并移动文字轨道，异步确认时不能预览另一端。这些布局使用 Motion 通用手势。
+const viewPath = ref('script')
 // #ifdef MP-WEIXIN
-// 带内容的开关还需移动文字轨道，异步确认期间不得预览另一端。两种情况保留原交互。
+viewPath.value = 'weixin'
+// #endif
+function reportView(path: string) { viewPath.value = path }
 const viewFailed = ref(false)
-const viewActive = computed(() => !viewFailed.value && !props.disabled && !props.readonly && !busy.value &&
+const viewActive = computed(() => !native.value && !viewFailed.value && !props.disabled && !props.readonly && !busy.value &&
 	!props.beforeChange && !props.checkedText && !props.uncheckedText && !props.checkedIcon && !props.uncheckedIcon &&
 	!slots['track-content'])
-const { viewRevision, viewHeld, resetMotion } = interaction
+const motionPath = computed(() => native.value ? 'system' : viewActive.value ? viewPath.value : 'script')
+defineExpose({ motionPath })
+const { viewRevision, viewDragging, resetMotion } = interaction
 const viewPlan = computed<FollowPlan>(previous => {
 	const revision = viewRevision.value
 	const length = distance.value || minTravel.value
-	const position = viewHeld.value && previous?.revision === revision ? previous.position : progress.value * length
+	const position = viewDragging.value && previous?.revision === revision ? previous.position : progress.value * length
 	return { revision, axis: 'x', length, position, travel: length - thumbFrame.value.extra,
 		step: length / 3, slop: DRAG_SLOP, fade: true, inset: thumbWidth.value + edgeInset.value * 2 }
 })
@@ -239,17 +254,17 @@ const viewThumb = computed(() => {
 })
 /** 手势中的尺寸变化和组件切换一次性释放两个联动目标。 */
 function onViewSample(event: FollowSample) {
-	if (!viewActive.value) return
+	if (!viewActive.value || event.revision !== viewRevision.value) return
 	if (event.phase === 'unavailable') { viewFailed.value = true; return }
 	if (event.phase === 'hold') distance.value = event.length
 	interaction.receiveView(event)
 }
-watch(viewActive, resetMotion)
+// 轨道切换只撤销未结束的触点，加载形变和已提交的切换仍由原来的 Motion 轨道播完。
+watch(viewActive, () => { if (interaction.gestureActive()) resetMotion() })
 watch(() => viewPlan.value.length, (size, old) => {
-	if (viewHeld.value && Math.abs(size - old) > 0.5) resetMotion()
+	if (interaction.gestureActive() && Math.abs(size - old) > 0.5) resetMotion()
 }, { flush: 'sync' })
 onPageHide(resetMotion)
-// #endif
 </script>
 
 <style scoped lang="scss">

@@ -108,7 +108,7 @@ test('可选择标签有按压反馈，滑动取消，静态标签不响应', as
 })
 
 test('自绘开关禁用后，开和关仍有不同的轨道底色', async t => {
-    const { state } = await mount(t, 'switch', { disabled: true })
+    const { state } = await mount(t, 'switch', { disabled: true }, { onPageHide() {} })
     const [off, on] = state.sides.value
     assert.notEqual(off.background, on.background)
 })

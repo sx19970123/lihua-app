@@ -1,3 +1,5 @@
+import { axisTracker } from './axis-input'
+import { clock } from './clock'
 import { listenTouches, type TouchInput } from './contact'
 import type { ExecutionPath } from './types'
 // #ifdef WEB
@@ -17,6 +19,8 @@ export interface FollowPlan {
 	thumbOnly?: boolean
 	/** 静止时按轨道百分比定位，随父容器布局变化。 */
 	relative?: boolean
+	/** 视图层无法直接联动插槽时，在两端带内提供连续位置，单位为 px。 */
+	edgeBand?: number
 	/** 从末端向起点绘制色条并取档。 */
 	flipped?: boolean
 	/** 色条随进度淡入，默认整条平移。 */
@@ -29,6 +33,13 @@ export interface FollowPlan {
 	inset: number
 }
 
+/** 屏幕报告的上限及本次拖动中的更新回调、触点交付频率。三者均不代表实测上屏帧率。 */
+export interface FollowCadence {
+	maximum: number
+	updates: number
+	touches: number
+}
+
 export type FollowSample = { revision: number, phase: 'unavailable' } | {
 	revision: number
 	phase: 'hold' | 'move' | 'release' | 'cancel' | 'yield' | 'tap'
@@ -39,10 +50,14 @@ export type FollowSample = { revision: number, phase: 'unavailable' } | {
 	/** 最近采样速度为 px/ms，停留时间为 ms。 */
 	speed: number
 	age: number
+	cadence?: FollowCadence
 }
 
 export interface FollowDriver {
 	readonly path: ExecutionPath
+	/** 原生端通过同一个手势编号接入联动。脚本端直接订阅绘制坐标。 */
+	readonly id?: string
+	observe?(paint: (position: number) => void): () => void
 	sync(plan: FollowPlan): boolean
 	dispose(): void
 }
@@ -50,29 +65,37 @@ export interface FollowDriver {
 export type AttachFollow = (area: UniElement, thumb: UniElement, fill: UniElement, plan: FollowPlan,
 	receive: (sample: FollowSample) => void) => FollowDriver | null
 
-/** 控件负责按压外观、数轴、受控写回和收尾。执行层只接管连续的两层平移。 */
+/** 控件负责按压外观、数轴、受控写回和收尾。执行层同步移动把手和填充，或随进度淡入填充。 */
 export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) => {
 	const horizontal = initial.axis === 'x'
 	const axis = horizontal ? 'X' : 'Y'
 	let plan = initial
 	let disposed = false, held = false, dragging = false, tracking = false
 	let serial = 0, origin = 0, side = 0, base = 0, raw = 0, position = 0
-	let previous = 0, stamp = 0, speed = 0, size = initial.length
+	const tracker = axisTracker({ slop: initial.slop, minDistance: 1, minInterval: 5, windowMs: 90 })
+	let stamp = 0, size = initial.length
 	let pending: { x: number, y: number, time: number, up: boolean } | null = null
 	let measuring = false, startEdge = 0
 	let last = -1, rendered = NaN, offset = NaN
 	let path: ExecutionPath = 'script'
+	let observer: ((position: number) => void) | undefined
 
 	function paint(px: number) {
 		position = Math.max(0, Math.min(size, px))
-		const start = plan.flipped ? position : position - size
-		if (rendered !== position) thumb.style.setProperty('transform', 'translate' + axis + '(' + position + 'px)')
-		if (offset !== start) fill.style.setProperty('transform', 'translate' + axis + '(' + start + 'px)')
-		rendered = position
+		const ratio = position / size
+		const travel = plan.travel == null ? position : ratio * (size + plan.travel - plan.length)
+		const start = plan.fade ? ratio : plan.flipped ? position : position - size
+		if (rendered !== travel) thumb.style.setProperty('transform', 'translate' + axis + '(' + travel + 'px)')
+		if (offset !== start) {
+			if (plan.fade) fill.style.setProperty('opacity', String(start))
+			else fill.style.setProperty('transform', 'translate' + axis + '(' + start + 'px)')
+		}
+		rendered = travel
 		offset = start
 		const steps = plan.length / plan.step
 		const value = (plan.flipped ? 1 - position / size : position / size) * steps
 		last = Math.round(value + Math.min(1e-9, 2 * Number.EPSILON * steps))
+		observer?.(position)
 	}
 
 	function reset() {
@@ -88,31 +111,21 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 	}
 
 	function emit(phase: Exclude<FollowSample['phase'], 'unavailable'>, now: number) {
-		receive({ revision: plan.revision, phase, position, raw, length: size, speed, age: Math.max(0, now - stamp) })
+		receive({ revision: plan.revision, phase, position, raw, length: size, speed: tracker.speed, age: tracker.age(now) })
 	}
 
 	function move(x: number, y: number, now: number) {
 		const main = (horizontal ? x : y) - origin
 		const cross = (horizontal ? y : x) - side
-		const dt = now - stamp, delta = main - previous
-		if (Math.abs(delta) >= 1 && dt >= 5) {
-			const v = delta / dt
-			const keep = dt > 90 || speed * v <= 0 ? 0 : Math.pow(.7, dt / 16)
-			speed = speed * keep + v * (1 - keep)
-			previous = main
-			stamp = now
-		} else if (Math.abs(delta) >= 1 && speed * delta < 0) speed = 0
 		const first = !dragging
-		if (first) {
-			if (Math.max(Math.abs(main), Math.abs(cross)) <= plan.slop) return false
-			if (!held || Math.abs(cross) >= Math.abs(main)) {
-				const yieldToScroll = held
-				reset()
-				if (yieldToScroll) emit('yield', now)
-				return false
-			}
-			dragging = true
+		if (!tracker.move(main, cross, now) || (!held && tracker.along)) {
+			const yieldToScroll = held
+			reset()
+			if (yieldToScroll) emit('yield', now)
+			return false
 		}
+		if (!tracker.along) return false
+		dragging = true
 		const tick = last, outside = raw !== position, edge = position === 0 || position === size
 		raw = base + main
 		try { paint(raw) } catch { unavailable(); return false }
@@ -132,13 +145,13 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 	function measure(box: { left: number, top: number, width: number, height: number }) {
 		if (!box || !(box.width > 0 && box.height > 0)) return unavailable()
 		size = (horizontal ? box.width : box.height) - plan.inset
-		if (size <= 0) return unavailable()
+		if (!Number.isFinite(size) || size <= 0) return unavailable()
 		startEdge = horizontal ? box.left : box.top
 		const distance = origin - startEdge - plan.inset / 2
 		const cross = side - (horizontal ? box.top + box.height / 2 : box.left + box.width / 2)
 		try { paint(plan.position * size / plan.length) } catch { return unavailable() }
 		base = position + (plan.stretch ?? 0)
-		held = Math.abs(distance - base) <= plan.inset / 2 && Math.abs(cross) <= plan.inset / 2
+		held = !!plan.fade || Math.abs(distance - base) <= plan.inset / 2 && Math.abs(cross) <= plan.inset / 2
 		raw = held ? base : distance
 		measuring = false
 		if (held) emit('hold', stamp)
@@ -154,8 +167,8 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 			if (disposed) return
 			reset()
 			tracking = measuring = true
-			stamp = Date.now()
-			previous = speed = 0
+			stamp = clock.now()
+			tracker.reset(stamp)
 			origin = horizontal ? x : y
 			side = horizontal ? y : x
 			const ticket = serial
@@ -175,13 +188,13 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 		},
 		move(x, y) {
 			if (!tracking) return false
-			if (!measuring) return move(x, y, Date.now())
-			pending = { x, y, time: Date.now(), up: false }
+			if (!measuring) return move(x, y, clock.now())
+			pending = { x, y, time: clock.now(), up: false }
 			return false
 		},
 		up(x, y) {
 			if (!tracking) return
-			const now = Date.now()
+			const now = clock.now()
 			if (measuring) {
 				const initialX = horizontal ? origin : side, initialY = horizontal ? side : origin
 				pending = { x: x ?? pending?.x ?? initialX, y: y ?? pending?.y ?? initialY, time: now, up: true }
@@ -190,7 +203,7 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 			if (x != null && y != null) move(x, y, now)
 			end(now, false)
 		},
-		cancel() { end(Date.now(), true) }
+		cancel() { end(clock.now(), true) }
 	}
 
 	paint(plan.position)
@@ -203,14 +216,26 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 	contact ??= listenTouches(area, input)
 	return {
 		path,
+		observe(paint) {
+			observer = paint
+			paint(position)
+			return () => { if (observer === paint) observer = undefined }
+		},
 		sync(next) {
-			if (disposed || next.axis !== plan.axis) return false
+			if (disposed || next.axis !== plan.axis || next.fade !== plan.fade) return false
 			if (next.revision < plan.revision) return true
 			if (next.revision !== plan.revision) {
 				reset()
 				contact?.reset()
 			}
 			if (tracking) {
+				if (next.fade && !measuring && next.length === size) {
+					// 按压会改变把手宽度，不能用上次跨档的位置覆盖手指的连续位置。
+					plan = next
+					if (!dragging) base = raw = next.position
+					paint(dragging ? position : next.position)
+					return true
+				}
 				if (!measuring && next.length !== size) {
 					const ticket = serial
 					plan = next
@@ -239,6 +264,7 @@ export const attachFollow: AttachFollow = (area, thumb, fill, initial, receive) 
 		},
 		dispose() {
 			disposed = true
+			observer = undefined
 			reset()
 			contact?.dispose()
 			contact = null

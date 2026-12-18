@@ -22,15 +22,6 @@
 			<mio-text overflow="marquee" :active="sample.active" :speed="sample.speed" :text="sample.text" />
 		</view>
 
-		<mio-slider v-else-if="sample.id === 'drag'" v-model="volume" :haptic="false" :show-value="sample.showValue"
-			@drag-start="signal('drag-start · ' + $event)" @drag-end="signal('drag-end · ' + $event)"
-			@change="signal('change · ' + $event)" />
-
-		<view v-else-if="sample.id === 'elastic'" class="sample-center">
-			<mio-switch v-model="checked" :elastic="sample.stretch" :haptic="false"
-				@change="signal($event ? 'change · 开' : 'change · 关')" />
-		</view>
-
 		<view v-else-if="sample.id === 'value'">
 			<view class="sample-center">
 				<mio-count-to :value="sample.target" :duration="sample.duration" :mode="sample.mode"
@@ -55,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, ref } from 'vue'
+	import { computed } from 'vue'
 	import IconMotionView from '@/shared/mio/icon-motion/icon-motion.uvue'
 	import type { IconMotion } from '@/shared/mio/icon-motion/types'
 	import { darkPalette, lightPalette } from '@/utils/mio/components/color'
@@ -66,8 +57,6 @@
 	// 调试页只发操作。动画由对应的原组件或共享视图执行。
 	const props = defineProps<{ sample: MotionSample, run: number }>()
 	const emit = defineEmits<{ (e: 'signal', run: number, text: string): void }>()
-	const volume = ref<number>(props.sample.id === 'drag' ? props.sample.initial : 0)
-	const checked = ref(false)
 	const digitStyle = { fontSize: MIO_TEXT_2XL + 'px', lineHeight: MIO_LEADING_2XL + 'px', fontWeight: '700' }
 	const theme = useMioTheme()
 	const tint = computed(() => (theme.isDark ? darkPalette : lightPalette).primary)

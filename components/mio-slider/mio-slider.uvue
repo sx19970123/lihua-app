@@ -15,8 +15,8 @@
 				@sample="onViewSample">
 			<!-- #endif -->
 			<!-- #ifndef MP-WEIXIN -->
-			<slider-drag-view :key="viewKey" :follow="viewPlan" :area-style="surfaceStyle" :track-style="viewTrack"
-				:thumb-style="viewThumb" :script="props.motionDriver === 'script'" @sample="onViewSample" @path="reportView">
+			<follow-view :key="viewKey" :follow="viewPlan" :area-style="surfaceStyle" :track-style="viewTrack"
+				:thumb-style="viewThumb" @sample="onViewSample" @path="reportView" @driver="setDriver">
 			<!-- #endif -->
 				<template #fill>
 					<view class="mio-slider-view-fill" :flatten="false" :style="{ backgroundColor: colors.fill, opacity: viewOpacity }" />
@@ -24,6 +24,11 @@
 				<template #overlay>
 					<!-- 显式铺满轨道，避免小程序给循环插槽补的普通流容器把读数挤到色条下方。 -->
 					<view class="mio-slider-surface mio-overflow-visible">
+						<!-- #ifndef MP-WEIXIN -->
+						<value-pipe v-if="pipe" :key="pipeKey" :pipe="pipe" :breadth="shape.breadth" :opacity="readoutOpacity"
+							:start-color="flipped ? colors.onTrack : colors.onFill" :end-color="flipped ? colors.onFill : colors.onTrack"
+							@linked="pipeLinked = true" @unavailable="pipeFailed = true" />
+						<!-- #endif -->
 						<view v-for="item in readouts" :key="item.side" class="mio-slider-value mio-overflow-visible" :style="item.style">
 							<text v-for="(glyph, index) in item.glyphs" :key="index" class="mio-slider-glyph mio-w-bold"
 								:class="[item.small ? 'mio-t-2xs' : 'mio-t-sm', item.ellipsis ? 'mio-slider-ellipsis' : 'mio-overflow-visible']" :style="glyph.style">{{ glyph.char }}</text>
@@ -40,7 +45,7 @@
 			</weixin-drag-view>
 			<!-- #endif -->
 			<!-- #ifndef MP-WEIXIN -->
-			</slider-drag-view>
+			</follow-view>
 			<!-- #endif -->
 		</view>
 		<!-- #ifdef MP-WEIXIN -->
@@ -119,8 +124,8 @@
 </template>
 
 <script setup lang="ts">
-	// 第三级：共用数轴和手势，微信由视图层拦截拖动，Web 额外监听窗口鼠标事件。
-	import { computed } from 'vue'
+	// 两类轨道共用 Motion 和数轴。复杂布局通过模板传入触点，简单布局可以直接平移两层。
+	import { computed, ref, shallowRef, watch } from 'vue'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { darkPalette, lightPalette, resolveColors, pickTextOn } from '@/utils/mio/components/color'
 	import { MIO_HIT_SIZE, MIO_LEADING_SM, MIO_ON_COLOR } from '@/utils/mio/tokens'
@@ -128,21 +133,21 @@
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	// #ifdef APP-IOS
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
-	import { watch } from 'vue'
 	import NativeSlider from './parts/native-slider.uvue'
 	import { useNativeSlider } from './core/native'
 	// #endif
 	// @mio:end
 	// #ifdef MP-WEIXIN
-	import { ref, watch as watchView } from 'vue'
 	import WeixinDragView from '@/shared/mio/weixin-drag-view.uvue'
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
+	import { MIO_GAP_SM } from '@/utils/mio/tokens'
 	// #endif
 	// #ifndef MP-WEIXIN
-	import { ref, watch as watchView } from 'vue'
-	import SliderDragView from './parts/drag-view.uvue'
+	import FollowView from '@/shared/mio/follow-view.uvue'
+	import ValuePipe from './parts/value-pipe.uvue'
 	// #endif
-	import type { FollowSample } from '@/shared/mio/motion/follow'
+	import type { FollowCadence, FollowDriver, FollowSample } from '@/shared/mio/motion/follow'
+	import type { SliderPipe } from './core/pipe'
 	import { GRADIENT_BLEED, gradientClip, gradientTails, scaledGradient } from '@/shared/mio/track/gradient'
 	import { useSliderInteraction } from './core/interaction'
 	import { createValueLayout, FILL_FADE_SPAN, fillOpacity, sliderShape, valueGlyphs,
@@ -292,41 +297,52 @@
 	// @mio:end
 	// @mio:lite const drawActive = computed(() => true)
 	// @mio:lite const customSurface = computed(() => false)
-	// 单把手实色轨道可以整条平移。区间、渐变、标记和自定义把手继续沿用自身的命中和绘制。
+	// 普通单把手可由执行层连续平移。其余布局由 Motion 通用手势驱动同一组运动值。
 	const viewFailed = ref(false)
-	const { viewPlan, receiveView } = interaction
+	const { viewPlan: baseViewPlan, receiveView } = interaction
 	const viewKey = computed(() => (vertical.value ? 'y' : 'x') + (props.motionDriver ?? 'auto'))
 	const viewPath = ref('script')
 	// #ifdef MP-WEIXIN
 	viewPath.value = 'weixin'
 	// #endif
 	function reportView(path: string) { viewPath.value = path }
+	const followDriver = shallowRef<FollowDriver | null>(null)
+	const pipeFailed = ref(false)
+	const pipeLinked = ref(false)
+	const motionCadence = shallowRef<FollowCadence | null>(null)
+	function setDriver(driver: FollowDriver | null) {
+		followDriver.value = driver
+		motionCadence.value = null
+		pipeFailed.value = pipeLinked.value = false
+	}
 	// 切换材质时等当前手势交回位置再更换模板，避免中途移除触摸区域。
-	const viewActive = computed<boolean>(previous => drawActive.value && props.motionDriver !== 'legacy' &&
-		// #ifdef MP-WEIXIN
-		props.motionDriver !== 'script' &&
-		// #endif
+	const viewActive = computed<boolean>(previous => drawActive.value && props.motionDriver !== 'script' &&
 		!viewFailed.value && !locked.value && length.value > 0 &&
 		props.mode !== 'range' && scale.value.fullSteps > 0 && !props.showStops && !props.marks?.length &&
 		!slots.thumb && colors.value.image === 'none' &&
 		(active.value != null && previous != null ? previous : !customSurface.value))
-	const motionPath = computed(() => !drawActive.value ? 'system' : viewActive.value ? viewPath.value : 'legacy')
-	defineExpose({ motionPath })
-	watchView(viewKey, () => {
+	const motionPath = computed(() => !drawActive.value ? 'system' : viewActive.value ? viewPath.value : 'script')
+	// 保留上次按压实际使用的路径，松手后也能在调试页核对。
+	const motionPipe = computed(() => !!props.showValue && viewActive.value && pipeLinked.value && !pipeFailed.value)
+	defineExpose({ motionPath, motionPipe, motionCadence })
+	watch(viewKey, () => {
 		if (active.value != null || moving.value) cancel()
 		viewFailed.value = false
 	})
-	watchView(viewActive, () => {
+	watch(viewActive, () => {
 		if (dragging.value || active.value != null) cancel()
 	})
 	// #ifdef MP-WEIXIN
-	watchView(length, () => { if (viewActive.value && active.value != null) cancel() }, { flush: 'sync' })
+	watch(length, () => { if (viewActive.value && active.value != null) cancel() }, { flush: 'sync' })
 	// #endif
-	/** 一个目标失效就切回完整的自绘模板，避免把手与色条分属两套手势。 */
+	/** 任一目标失效就整组切换到 Motion 通用手势，避免把手与色条分属两套手势。 */
 	function onViewSample(event: FollowSample) {
-		if (!viewActive.value) return
+		if (!viewActive.value || event.revision !== viewPlan.value.revision) return
 		if (event.phase === 'unavailable') viewFailed.value = true
-		else receiveView(event)
+		else {
+			if (event.phase === 'release') motionCadence.value = event.cadence ?? null
+			receiveView(event)
+		}
 	}
 	const viewTrack = computed(() => {
 		const { start, end, breadth } = shape.value
@@ -420,6 +436,14 @@
 	})
 	const bounds = computed(() => valueBounds(points.value, length.value, shape.value))
 	const label = computed(() => press.value > 0.45 ? valueLayout.value?.(bounds.value.capacity) ?? null : null)
+	// #ifdef MP-WEIXIN
+	// 微信 WXS 无法直接绑定插槽内的字位。仅在可能推到文字的两端补充同档位置。
+	const edgeBand = computed(() => label.value ? label.value.span + 2 * MIO_GAP_SM + metrics.value.thumb : 0)
+	const viewPlan = computed(() => edgeBand.value ? { ...baseViewPlan.value, edgeBand: edgeBand.value } : baseViewPlan.value)
+	// #endif
+	// #ifndef MP-WEIXIN
+	const viewPlan = baseViewPlan
+	// #endif
 	const valueRoom = computed(() => {
 		const current = label.value
 		return current ? shape.value.breadth - (current.upright ? current.width : current.height) : 0
@@ -428,9 +452,27 @@
 		if (!label.value || valueRoom.value <= 0) return null
 		return valueSpace(bounds.value, length.value, shape.value, label.value.span, previous?.side)
 	})
-	const transfer = useValueTransfer(placement)
+	const flipped = computed(() => scale.value.ratio(scale.value.min) === 1)
+	const pipe = computed<SliderPipe | null>(() => {
+		const driver = followDriver.value
+		if (!driver || pipeFailed.value || !viewActive.value) return null
+		const current = label.value, space = placement.value
+		if (!current || !space || space.side === 'middle') return null
+		const expanded = sliderShape(metrics.value.thumb, props.thumbShape === 'circle', thickness.value, 1, 0, 0)
+		const inset = expanded.start - expanded.long / 2
+		if (length.value < 2 * (space.travel - inset)) return null
+		return { driver, label: current, vertical: vertical.value, length: length.value, inset, position: points.value[0], side: space.side }
+	})
+	// 数值和位数的变化不重挂场景。尺寸变化时才重新确定两侧的接触位置。
+	const pipeKey = computed(() => {
+		const p = pipe.value
+		return p ? [p.length, p.label.span, p.label.font, p.label.cells.length > 4, p.label.rotate].join('/') : ''
+	})
+	const transfer = useValueTransfer(computed(() => pipe.value ? null : placement.value))
 	const { outgoing, opacity: valueOpacity } = useValueFade(() => placement.value?.side ?? null)
+	const readoutOpacity = computed(() => Math.min(valueRoom.value / 2, (press.value - 0.45) / 0.55) * valueOpacity.value)
 	const readouts = computed(() => {
+		if (pipe.value) return []
 		const space = placement.value
 		const current = label.value
 		if (!space || !current) return []
@@ -438,7 +480,7 @@
 		const { start, end, travel } = space
 		const progress = transfer.value
 		const { breadth, start: inset } = shape.value
-		const opacity = Math.min(valueRoom.value / 2, (press.value - 0.45) / 0.55) * valueOpacity.value
+		const opacity = readoutOpacity.value
 		const [first, second = scale.value.ratio(scale.value.min) * length.value] = points.value
 		const place = (side: ValueSide, at: number, depth = 0) => {
 			// at 仍是刻度所在的行程坐标，绘制时才转入圆角轨道内部。

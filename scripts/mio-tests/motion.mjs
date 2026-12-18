@@ -4,7 +4,8 @@ import { mioSource } from './runtime.mjs'
 
 const source = name => mioSource('shared/mio/motion/' + name + '.ts', new Set(['APP']))
 const { createMotionEngine } = await import(source('engine'))
-const { createMotion, motion } = await import(source('index'))
+const { createMotion, motion, setMotionFrameRate } = await import(source('index'))
+const { createFrameRateSetter } = await import(source('frame-rate'))
 const { createBridge } = await import(source('bridge'))
 const { curveFor } = await import(source('easing'))
 
@@ -74,6 +75,36 @@ function bridge(overrides = {}) {
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-5, actual + ' ≠ ' + expected)
 const linear = { duration: 100, ease: 'linear' }
+
+test('全局刷新率默认跟随系统，切换时只通知一次，未接入平台无需模拟帧', () => {
+    const changes = []
+    const setRate = createFrameRateSetter(high => changes.push(high))
+    assert.equal(setRate('system'), 'system')
+    assert.equal(setRate('maximum'), 'system')
+    assert.equal(setRate('maximum'), 'maximum')
+    assert.throws(() => setRate('low'), /刷新率/)
+    assert.equal(setRate('system'), 'maximum')
+    assert.deepEqual(changes, [true, false])
+    assert.equal(setMotionFrameRate('maximum'), 'system')
+    assert.equal(setMotionFrameRate('system'), 'maximum')
+})
+
+test('时间线、手势与单次播放各自传递刷新率，省略时留给全局策略', () => {
+    const { backend, plans } = bridge()
+    const { api, pending } = fakeTime(backend)
+    const a = target()
+    const play = api.to(a, { x: 100, frameRate: 'maximum', ...linear })
+    api.fromTo(target(), { x: 0 }, { x: 90, ...linear, frameRate: 'system' })
+    api.keyframes(target(), [{ x: 1 }, { x: 5 }], { ...linear, frameRate: 'maximum' })
+    api.timeline({ frameRate: 'system' }).to(target(), { y: 2, ...linear }).play()
+    api.bindDrag(target(), dragConfig(target(), target(), [], { frameRate: 'maximum' }))
+    api.to(target(), { x: 1, ...linear })
+    assert.deepEqual(plans.map(p => p.preferHighFrameRate), [true, false, true, false, true, undefined])
+    assert.equal(pending.size, 0)
+    assert.throws(() => api.to(a, { x: 50, frameRate: 'low' }), /刷新率/)
+    assert.equal(play.state, 'running')
+    api.dispose()
+})
 
 test('Motion 独立入口无需插件即可即时写入，实例按作用域清理', () => {
     const api = createMotion()

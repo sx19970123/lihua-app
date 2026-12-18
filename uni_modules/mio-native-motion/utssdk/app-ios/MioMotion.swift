@@ -100,7 +100,7 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
             let run = MioMotion(id: id, layers: layers, done: done)
             run.drawings = drawings
             running[id] = run
-            run.start(plan, paints: paints)
+            run.start(plan, paints: paints, views: views)
         }
     }
 
@@ -108,7 +108,7 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
         onMain { running[id]?.end("已停止") }
     }
 
-    private func start(_ plan: MotionPlan, paints: [Int: MioMotionGradient]) {
+    private func start(_ plan: MotionPlan, paints: [Int: MioMotionGradient], views: [UIView]) {
         let duration = plan.duration / 1000
         let endsAtStart = plan.yoyo && plan.rounds.isMultiple(of: 2)
         let now = CACurrentMediaTime()
@@ -118,7 +118,7 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
             clock = plan
             guard draw(at: plan.offset, final: false) else { end("iOS 文字绘制失败"); return }
             let driver = CADisplayLink(target: self, selector: #selector(display))
-            driver.add(to: .main, forMode: .common)
+            MioMotionDisplay.schedule(driver, in: views.first, preferHigh: plan.preferHighFrameRate)
             link = driver
         }
         Self.withoutActions {
@@ -148,6 +148,10 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
                 endpoints.append(endpoint)
                 endpoint.apply(to: layer)
                 let group = CAAnimationGroup()
+                if #available(iOS 15.0, *), plan.preferHighFrameRate ?? MioMotionDisplay.highRate {
+                    group.preferredFrameRateRange = MioMotionDisplay.range(MioMotionDisplay.maximum(views[index]),
+                                                                          preferHigh: plan.preferHighFrameRate)
+                }
                 group.animations = animations
                 group.duration = duration
                 group.beginTime = layer.convertTime(now, from: nil) - plan.offset / 1000
@@ -236,6 +240,7 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
 }
 
 private struct MotionPlan: Decodable {
+    let preferHighFrameRate: Bool?
     let duration: Double
     let rounds: Int   // 0 表示无限循环，往返时每个方向各算一轮。
     let yoyo: Bool

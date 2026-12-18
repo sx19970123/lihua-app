@@ -1,7 +1,7 @@
 import type { Clock } from './clock'
 import { curveFor, linear } from './easing'
 import { finite, type expressions } from './expression'
-import type { ScenePlan } from './scene-plan'
+import type { SceneEvent, ScenePlan } from './scene-plan'
 import { milliseconds } from './timeline'
 import { listenTouches, type TouchInput } from './contact'
 import type { ExecutionPath, MotionPan, MotionPanEvent, MotionPanTarget } from './types'
@@ -24,7 +24,7 @@ export interface PanFrame {
 	turn: number
 	phase: 'cross' | 'release' | 'settled' | 'cancel'
 	values: number[]
-	events: boolean[]
+	events: SceneEvent[]
 	index?: number
 	error?: string
 }
@@ -83,7 +83,8 @@ interface Host {
 	clock: Clock
 	active(): boolean
 	render(now: number): void
-	crossed(events: boolean[]): void
+	validEvents(events: SceneEvent[]): boolean
+	crossed(events: SceneEvent[]): void
 	fail(reason: string): void
 }
 
@@ -115,8 +116,7 @@ export function mountPan(declaration: Declaration, host: Host, targets: UniEleme
 		if (!active() || frame?.turn < turn) return
 		if (frame?.error) return fail(frame.error)
 		if (!frame || !Number.isSafeInteger(frame.turn) || !Array.isArray(frame.values) || frame.values.length !== 5 ||
-			!frame.values.every(Number.isFinite) || !Array.isArray(frame.events) || frame.events.length !== scene.events.length ||
-			!frame.events.every(v => typeof v === 'boolean')) return fail('无效的手势联动通知')
+			!frame.values.every(Number.isFinite) || !host.validEvents(frame.events)) return fail('无效的手势联动通知')
 		const { phase, index } = frame
 		if (phase !== 'cross' && phase !== 'release' && phase !== 'settled' && phase !== 'cancel') {
 			return fail('无效的手势阶段')

@@ -2,6 +2,7 @@ import UIKit
 
 /// 输入/输出均为逻辑 px。与通用触摸实现保持相同的取整、阻尼、目标与结束条件。
 struct MotionDragPlan: Decodable {
+    let preferHighFrameRate: Bool?
     let axis: String
     let min, max, step, initial, overshoot: Double
     let inertia, changes: Bool

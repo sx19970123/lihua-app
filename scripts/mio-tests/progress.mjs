@@ -9,7 +9,10 @@ const { lightPalette, darkPalette, resolveColors, readableColorOn } = await impo
 const { useButtonStyle } = await import(mioSource('components/mio-button/core/button-style.ts'))
 
 async function fixture(t, props = {}, targets) {
-    if (!targets) t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    if (!targets) {
+        t.mock.method(performance, 'now', () => Date.now())
+        t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    }
     const theme = reactive({ isDark: false })
     const page = {}
     const app = await mount(t, 'progress', props, {

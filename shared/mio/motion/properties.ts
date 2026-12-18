@@ -5,7 +5,7 @@ export type Values = Partial<Record<Property, number>>
 export const transforms: Property[] = ['x', 'y', 'rotate', 'scaleX', 'scaleY']
 const lengths = ['height', 'width', 'borderRadius']
 const supported = [...transforms, ...lengths, 'opacity', 'value', 'blur', 'backgroundColor', 'color']
-const options = ['duration', 'delay', 'ease', 'onComplete', 'onCancel', 'onFallback', 'onError', 'stagger', 'repeat', 'yoyo', 'offset']
+const options = ['duration', 'delay', 'ease', 'onComplete', 'onCancel', 'onFallback', 'onError', 'stagger', 'repeat', 'yoyo', 'offset', 'frameRate']
 const memory = new WeakMap<MotionTarget, Values>()
 
 /** 仅绘制目标使用数值通道，元素样式独立处理。 */
