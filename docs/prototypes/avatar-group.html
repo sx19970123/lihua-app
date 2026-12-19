@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mio UI · 头像组交互实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f8;color:#1b2032;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--blue:#3859ec;--edge:#fff;--radius:50%}
+main{max-width:1020px;margin:auto;padding:34px 26px 48px}
+header,.row,nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:32px}strong{font-size:18px;letter-spacing:-.5px;display:flex;align-items:center;gap:10px}strong i{width:19px;height:24px;background:var(--blue);border-radius:15px;box-shadow:9px 0 #95a7ff,18px 0 #cfd7ff;margin-right:18px;transform:skew(-12deg)}
+small,output,p{color:#697088;font-size:13px}h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-1px}h1 span{font-weight:450;color:#81879b;font-size:18px;letter-spacing:-.4px;margin-left:10px}h2{font-size:19px;display:flex;align-items:center;gap:10px}h2 b{font-size:12px;color:var(--blue);font-variant-numeric:tabular-nums}p{margin-top:6px}
+button{border:0;background:#eef1f9;color:#384565;font:inherit;font-weight:550;font-size:13px;border-radius:12px;padding:10px 16px;cursor:pointer;transition:background .18s,scale .15s;white-space:nowrap}
+button:disabled{opacity:.42;cursor:default}button:hover:not(:disabled){background:#dfe6ff}button:active:not(:disabled){scale:.96}button:focus-visible,.stage:focus-visible{outline:3px solid #8597ff;outline-offset:3px}
+nav{background:#e7eaf1;padding:4px;border-radius:13px;gap:0}nav button{padding:6px 14px;color:#697088;background:transparent;border-radius:10px}nav [aria-pressed=true]{background:white;color:#1a2540;box-shadow:0 1px 4px #15285412}
+article{background:white;border-radius:26px;padding:26px;box-shadow:0 3px 12px #2d315009,0 1px 2px #20285908;min-width:0;display:flex;flex-direction:column}
+.hero{margin:20px 0 18px;--edge:#e6ebff;background:var(--edge);position:relative;overflow:hidden}
+.hero:before{content:'';position:absolute;inset:0;background:radial-gradient(#889be455 .9px,transparent 1px) center / 17px 17px;mask-image:linear-gradient(105deg,#000,transparent 38%,transparent 62%,#000);pointer-events:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.stage{position:relative;min-height:164px;transition:height .42s;outline:none}
+#dock{height:198px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;min-height:0}
+#dock:active{cursor:grabbing}
+.face{position:absolute;top:0;left:0;border:var(--border,3px) solid var(--edge);border-radius:var(--radius);overflow:hidden;display:grid;place-items:center;transition:transform .46s cubic-bezier(.22,1.24,.36,1),opacity .24s,border-radius .32s,width .3s,height .3s;will-change:transform;pointer-events:none;background:#e9edff;color:#3551ce;font-weight:650;line-height:1;padding:0;user-select:none}
+.face svg{width:100%;height:100%;display:block}
+.tracking .face{transition:transform .105s ease-out}
+button.face{pointer-events:auto}
+#tip{position:absolute;left:0;top:0;background:#19264d;color:white;border-radius:12px;padding:5px 12px;opacity:0;transition:transform .11s,opacity .18s;pointer-events:none;font-size:13px;white-space:nowrap}
+.bar{position:relative;justify-content:center;flex-wrap:wrap}
+input{accent-color:var(--blue);width:120px;max-width:30vw;cursor:pointer}
+label{font-size:13px;color:#48567a;display:flex;align-items:center;gap:8px}output{font-variant-numeric:tabular-nums;min-width:46px}
+.primary,.primary:hover:not(:disabled){background:var(--blue);color:white}.primary:hover:not(:disabled){background:#2947d1}
+.scroller{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#d9def1 transparent;flex:1;display:grid;align-items:center}
+#expand{width:100%}#edit{flex:1}
+footer{margin-top:20px;text-align:center;color:#787f93;font-size:12px}
+@media(max-width:760px){main{padding:20px 14px 30px}header{margin-bottom:24px}.grid{grid-template-columns:1fr;gap:14px}article{padding:20px 16px}h1{font-size:26px}h1 span{display:none}h2{font-size:17px}.hero{margin:14px 0}#dock{height:170px}.stage{min-height:142px}nav button{padding:6px 11px}.bar button{padding:10px 13px}.hero .bar{gap:4px}.hero input{width:23vw}.hero label{gap:4px}.hero output{min-width:40px}.hero .bar button{padding:8px 10px}small{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<header><strong><i></i>Mio UI</strong><small>组件实验室　/　交互原型</small></header>
+<div class="row"><h1>头像组<span>Avatar Group</span></h1><nav id="shape"><button aria-pressed="true">圆形</button><button aria-pressed="false">圆角矩形</button></nav></div>
+<article class="hero">
+<div class="row"><h2><b>01</b>滑动聚焦</h2><small id="status">7 位成员</small></div>
+<p>按住头像左右滑动，松手收回。也可以用方向键逐个查看。</p>
+<div class="stage" id="dock" role="slider" aria-label="查看成员" tabindex="0" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1"><span id="tip"></span></div>
+<div class="bar"><label>间距 <input id="gap" aria-label="头像间距" type="range" min="-36" max="12" value="-22"><output id="value"></output></label><button id="reverse">左侧在上</button></div>
+</article>
+<div class="grid">
+<article><div class="row"><h2><b>02</b>展开与收拢</h2><small>12 位成员</small></div>
+<p>点人数展开，左右滚动查看更多成员。</p>
+<div class="scroller"><div class="stage" id="expand"></div></div>
+<div class="bar"><button class="primary" id="toggle" aria-expanded="false">展开全部</button></div>
+</article>
+<article><div class="row"><h2><b>03</b>成员变化</h2><nav id="mode"><button aria-pressed="true">堆叠</button><button aria-pressed="false">网格</button></nav></div>
+<p id="count" aria-live="polite"></p>
+<div class="stage" id="edit"></div>
+<div class="bar"><button class="primary" id="add">＋ 添加</button><button id="remove">移除</button><button id="shuffle">换序</button><button id="reset">重置</button></div>
+</article></div>
+<footer>交互预览 · Web 原型</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const names=['阿栗','奈奈','小麦','林森','小葵','阿青','朵朵','南风','小鱼','可可','小夏','阿乐']
+function portrait(i){
+ const bg=['ffbd82','bec5ff','ffe27b','8fd8c6','ffb7c6','9dd6ff','d6baff','ffce8c','a0e0df','ffc2ac','b8e68d','ffe38e'][i]
+ const skin=['#ffdfbd','#ffca99','#9f593e','#ffdbbe','#f7b67f','#bd7351'][i%6]
+ const hair=['#442526','#252441','#33202b','#202837','#a93726','#191e34','#6742a2','#703928'][i%8]
+ const shirt=['#ea492a','#5554d9','#fbf4dd','#227d68','#fcf4f0','#2a4ba0','#ff7249'][i%7]
+ const fringe=[
+ 'M17 51Q8 17 33 18Q47 -1 61 11Q92 9 81 55L69 35Q49 44 31 32L23 53Z',
+ 'M14 55Q5 8 49 7Q93 7 86 60L75 46L70 29L68 43L31 43L31 29L25 47Z',
+ 'M16 50Q2 40 12 27Q8 13 24 12Q33 -3 48 6Q65 -5 73 11Q91 10 88 28Q99 40 81 51L72 32Q64 37 54 31Q42 39 28 32Z',
+ 'M18 50Q10 20 22 10L29 17Q46 -1 74 11L85 7L80 19Q91 29 80 53L68 31L50 38L54 30L28 38Z',
+ 'M18 58Q3 13 41 10Q80 1 85 43L81 55Q68 42 59 28Q43 43 26 45Z',
+ 'M16 47Q7 10 51 11Q92 10 83 53L72 33Q52 28 28 34L23 50Z'][i%6]
+ return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#${bg}"/>
+ <g fill="${hair}">${[1,4].includes(i%6)?'<rect x="12" y="23" width="76" height="65" rx="24"/>':''}${i%6===4?'<circle cx="24" cy="18" r="15"/><circle cx="76" cy="18" r="15"/>':''}</g>
+ <path d="M5 110Q9 77 50 77Q91 77 95 110" fill="${shirt}"/>
+ <g fill="${skin}"><rect x="41" y="66" width="18" height="22" rx="9"/><circle cx="22" cy="55" r="8"/><circle cx="78" cy="55" r="8"/><rect x="22" y="20" width="56" height="59" rx="27"/></g>
+ <path fill="${hair}" d="${fringe}"/>
+ ${i%6===5?'<path d="M15 36Q10 5 48 4Q83 1 85 36" fill="#ff673b"/><rect x="11" y="27" width="78" height="13" rx="6" fill="#fc8738"/>':''}
+ <g stroke="#2d1c2a" stroke-width="3.5" stroke-linecap="round" fill="none"><path d="M38 51v4M62 51v4"/><path d="M44 65q6 6 12 -1" stroke-width="2.5"/>
+ ${[0,3,8].includes(i)?'<g stroke-width="2.4"><circle cx="37" cy="53" r="10"/><circle cx="63" cy="53" r="10"/><path d="M47 52h6"/></g>':''}</g>
+ <path d="M29 61h5M66 61h5" stroke="#ee7359" opacity=".58" stroke-width="4" stroke-linecap="round"/></svg>`
+}
+const dock=$('dock'),edit=$('edit'),expand=$('expand')
+function create(parent,id){
+ const el=document.createElement('div');el.className='face';el.innerHTML=portrait(id);el.setAttribute('aria-label',names[id]);el.setAttribute('role','img');parent.append(el);return el
+}
+const faces=names.slice(0,7).map((_,i)=>create(dock,i))
+const all=names.map((_,i)=>create(expand,(i+3)%12))
+const more=document.createElement('button');more.className='face';more.textContent='+8';more.setAttribute('aria-label','展开另外 8 位成员');expand.append(more)
+function place(el,x,y,s,z,scale=1,opacity=1){
+ Object.assign(el.style,{width:s+'px',height:s+'px',zIndex:z,transform:'translate3d('+(x-s/2)+'px,'+(y-s/2)+'px,0) scale('+scale+')',opacity})
+}
+let focusAt=null,leftTop=false,origin=0,step=0,pointer=null
+function focusLayout(){
+ const w=dock.clientWidth,h=dock.clientHeight,g=+$('gap').value
+ const s=Math.min(88,w/(1.6+6*(1+g/88))), pitch=s*(1+g/88)
+ origin=w/2-pitch*3;step=pitch
+ $('value').textContent=Math.round(pitch-s)+' px'
+ let idx=focusAt===null?-1:Math.round(focusAt)
+ let tx=0,ty=0
+ faces.forEach((el,i)=>{
+ const d=i-focusAt,weight=idx<0?0:Math.exp(-d*d*1.15)
+ const shift=idx<0?0:Math.tanh(d*2)*s*.29*Math.exp(-d*d*.11)
+ const x=origin+i*pitch+shift,y=h*.59-weight*s*.28
+ place(el,x,y,s,idx<0?(leftTop?7-i:i+1):30-Math.round(Math.abs(d)*3),1+weight*.34)
+ if(idx===i){tx=x;ty=y-s*.68-34}
+ })
+ const tip=$('tip');tip.style.opacity=idx<0?0:1
+ if(idx>=0){tip.textContent=names[idx];tip.style.transform='translate('+tx+'px,'+Math.max(0,ty)+'px) translateX(-50%)';dock.setAttribute('aria-valuenow',idx+1);dock.setAttribute('aria-valuetext',names[idx])}
+ $('status').textContent=idx<0?'7 位成员':names[idx]+'　'+(idx+1)+' / 7'
+}
+function move(e){if(e.pointerId!==pointer)return;focusAt=Math.max(0,Math.min(6,(e.clientX-dock.getBoundingClientRect().left-origin)/step));focusLayout()}
+dock.onpointerdown=e=>{if(pointer!==null||e.button!==0)return;pointer=e.pointerId;dock.setPointerCapture(pointer);dock.classList.add('tracking');move(e)}
+dock.onpointermove=move
+function release(){pointer=null;focusAt=null;dock.classList.remove('tracking');focusLayout()}
+dock.onlostpointercapture=dock.onpointercancel=dock.onpointerup=dock.onblur=release
+dock.onkeydown=e=>{if(e.key==='Escape')return release();if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();focusAt=e.key==='Home'?0:e.key==='End'?6:Math.min(6,Math.max(0,(focusAt??(e.key==='ArrowRight'?-1:7))+(e.key==='ArrowRight'?1:-1)));focusLayout()}
+$('reverse').onclick=()=>{leftTop=!leftTop;$('reverse').textContent=leftTop?'右侧在上':'左侧在上';focusLayout()}
+$('gap').oninput=focusLayout
+let open=false,grid=false,ids=[0,2,4,1,5],nodes=new Map()
+function expandLayout(){
+ const w=expand.parentElement.clientWidth,s=Math.min(65,w/4.1),dx=s*(open?1.1:.71),width=open?Math.max(w,dx*11+s):w
+ expand.style.width=width+'px'
+ const y=expand.clientHeight/2
+ all.forEach((el,i)=>{const hidden=!open&&i>=4;el.setAttribute('aria-hidden',String(hidden));place(el,width/2+(open?i-5.5:Math.min(i,4)-2)*dx,y,s,i+1,hidden?.6:1,hidden?0:1)})
+ place(more,w/2+2*s*.71,y,s,20,open?.6:1,open?0:1);more.disabled=open;more.style.visibility=open?'hidden':'visible'
+ $('toggle').textContent=open?'收拢':'展开全部';$('toggle').setAttribute('aria-expanded',open)
+}
+more.onclick=$('toggle').onclick=()=>{open=!open;expand.parentElement.scrollLeft=0;expandLayout()}
+function editLayout(){
+ const n=ids.length,w=edit.clientWidth,cols=grid?Math.min(4,n):n
+ const s=Math.min(grid?50:60,w/(grid?4.7:1+.52*(cols-1))),dx=grid?s+6:Math.min(s*.73,(w-s)/Math.max(1,n-1))
+ const rows=Math.ceil(n/cols),height=Math.max(148,rows*(s+6)+18);edit.style.height=height+'px'
+ for(const [id,el] of nodes)if(!ids.includes(id)){
+ nodes.delete(id);el.animate([{opacity:1,scale:1},{opacity:0,scale:.45}],{duration:190,fill:'forwards'}).onfinish=()=>el.remove()
+ }
+ ids.forEach((id,i)=>{
+ let el=nodes.get(id),fresh=!el
+ if(fresh){el=create(edit,id);nodes.set(id,el)}
+ const row=Math.floor(i/cols),len=Math.min(cols,n-row*cols)
+ place(el,w/2+(i%cols-(len-1)/2)*dx,height/2+(row-(rows-1)/2)*(s+6),s,i+1)
+ if(fresh)el.animate([{opacity:0,scale:.5},{opacity:1,scale:1}],{duration:330,easing:'cubic-bezier(.2,.8,.3,1.3)'})
+ })
+ $('count').textContent=n+' 位成员 · 在队伍中间增删，观察头像补位。'
+ $('add').disabled=n===12;$('remove').disabled=$('shuffle').disabled=n===1
+}
+$('add').onclick=()=>{ids.splice(Math.floor(ids.length/2),0,names.findIndex((_,i)=>!ids.includes(i)));editLayout()}
+$('remove').onclick=()=>{ids.splice(Math.floor((ids.length-1)/2),1);editLayout()}
+$('shuffle').onclick=()=>{ids.unshift(ids.pop());editLayout()}
+$('reset').onclick=()=>{ids=[0,2,4,1,5];$('mode').firstElementChild.click()}
+function nav(id,fn){const buttons=[...$(id).children];buttons.forEach((btn,i)=>btn.onclick=()=>{buttons.forEach(b=>b.setAttribute('aria-pressed',b===btn));fn(i)})}
+nav('shape',i=>document.body.style.setProperty('--radius',i?'28%':'50%'))
+nav('mode',i=>{grid=!!i;editLayout()})
+function layout(){focusLayout();expandLayout();editLayout()}
+layout();window.addEventListener('resize',layout)
+</script>
+</html>

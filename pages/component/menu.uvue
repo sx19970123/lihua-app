@@ -128,6 +128,7 @@
 		{
 			title: '展示',
 			items: [
+				{ name: 'mio-avatar', label: '头像', icon: 'person', url: '/pages/component/avatar', aliases: 'Avatar 用户 肖像' },
 				{ name: 'mio-badge', label: '徽标', icon: 'bell', url: '/pages/component/badge', aliases: '角标 红点' },
 				{ name: 'mio-count-to', label: '数字动效', icon: 'refresh', url: '/pages/component/count-to', aliases: 'CountTo 计数 数字滚动 金额' },
 				{ name: 'mio-count-down', label: '倒计时', icon: 'calendar', url: '/pages/component/count-down', aliases: 'CountDown 验证码重发 按钮冷却 支付超时 限时活动' },

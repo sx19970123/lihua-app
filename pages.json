@@ -220,6 +220,12 @@
 					}
 				},
 				{
+					"path": "avatar",
+					"style": {
+						"navigationBarTitleText": "mio-avatar"
+					}
+				},
+				{
 					"path": "count-to",
 					"style": {
 						"navigationBarTitleText": "mio-count-to"

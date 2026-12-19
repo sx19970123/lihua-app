@@ -40,3 +40,10 @@
 - `element.touchstart / touchmove / touchend` 以给定元素为目标，不重新做坐标命中。传入 `touches` 和 `changedTouches`，需要屏幕坐标时显式给 `screenX / screenY`。注入可触发滚动，但不能验证 `catch`、`preventDefault` 或 `return false` 对真实输入的拦截。
 - `mp.evaluate` 可返回 Promise。临时诊断可由 WXS 调用暴露方法写测试标记，再用 `mp.callWxMethod('getStorageSync', key)` 读取。首帧采样注意工具库 `reLaunch` 曾额外等待 3 秒，可用 `callWxMethod('reLaunch', ...)` 对照。
 - 遇到 `[plugin:uts] ENOENT …uts2js…` 后编译不退出时，先确认进程和产物是否完整。历史案例在停止对应构建、清理该测试工程 `unpackage/cache/.mp-weixin/.uts2js` 后重编恢复。
+
+## 条件默认插槽与图片换源
+
+2026-12-19，HBuilder 5.38，uni-app x 微信小程序构建。以下为编译产物对照，未做微信真机复测。
+
+- [头像示例](../../../pages/component/avatar.uvue)在同一个实例中用 `<template v-if="..." #default>` 切换自定义内容时，Web VDOM 可以增删插槽。微信 WXML 仍固定登记默认插槽，只有插槽内容带条件。依赖 `slots.default` 判断回退的组件可能显示空白。示例改为两条组件分支，复查 WXML，只有自定义分支登记默认插槽。
+- [头像组件](../../../components/mio-avatar/mio-avatar.uvue)换源时，单个 image 的动态 key 在 WXML 中是普通 key，事件包装函数读取当前请求。按请求 id 渲染单项列表后，产物有 wx:key，load 和 error 都绑定该项的回调与 id。真机还需交替切换好图、坏图及同地址重试，检查迟到事件和回退内容。

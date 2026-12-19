@@ -1,0 +1,290 @@
+<template>
+	<view class="mio-avatar" :class="props.rootClass" :style="[rootBoxStyle, resolvedRootStyle]" @click="onClick">
+		<view class="mio-avatar-frame" :style="frameStyle">
+			<view class="mio-avatar-clip" :style="clipStyle">
+				<view ref="contentEl" :flatten="false" class="mio-avatar-content">
+					<slot v-if="hasDefaultSlot" />
+					<image v-for="request in imageNodes" :key="request.id" class="mio-avatar-image"
+						:class="{ 'mio-avatar-pending': request.status === 'pending' }"
+						:src="request.src" mode="aspectFill" @load="request.onLoad" @error="request.onError" />
+					<template v-if="!hasDefaultSlot && image?.status !== 'loaded'">
+						<text v-if="displayText !== ''" class="mio-avatar-text" :style="textStyle">{{ displayText }}</text>
+						<mio-icon v-else-if="image?.status !== 'pending' || props.icon?.trim()" :name="resolvedIconName" :size="iconSize" :color="iconColor" />
+					</template>
+				</view>
+			</view>
+		</view>
+		<view v-if="slots.decoration" class="mio-avatar-decoration" :style="rootBoxStyle">
+			<slot name="decoration" :size="resolvedSize" :radius="visibleRadius" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第一级：各端共用声明式模板、纯函数几何计算与 Motion 轻微内容切换。
+	import { computed, inject, onBeforeUnmount, onBeforeUpdate, onMounted, ref, shallowRef, watch } from 'vue'
+	import { resolveIcon } from '@/components/mio-icon/index'
+	import { AVATAR_GROUP_KEY } from '@/shared/mio/avatar-context'
+	import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { resolveAvatarBorderColor, resolveAvatarSurfaceColors } from './core/avatar-colors'
+	import {
+		AVATAR_DEFAULT_ICON,
+		AVATAR_DEFAULT_MAX_LENGTH,
+		formatAvatarText,
+		resolveAvatarBorderWidth,
+		resolveAvatarContentKind,
+		resolveAvatarIconSize,
+		resolveAvatarInnerRadius,
+		resolveAvatarRadius,
+		resolveAvatarSize,
+		resolveAvatarTextMetrics
+	} from './core/avatar-layout'
+	import { useAvatarImage } from './core/image-state'
+	import { prefersReducedMotion } from './core/reduced-motion'
+	import type { AvatarContentKind, AvatarDecorationSlotProps, AvatarProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+
+	// 几何与描边属性不设 withDefaults 默认值，以便区分未传（继承组设置）与显式覆盖。
+	const props = withDefaults(defineProps<AvatarProps>(), {
+		src: '',
+		text: '',
+		maxLength: AVATAR_DEFAULT_MAX_LENGTH,
+		icon: ''
+	})
+
+	const emit = defineEmits<{
+		/** 当前有效图片加载完成时触发。 */
+		(e: 'load', event: unknown): void
+		/** 当前有效图片加载失败并回退时触发。 */
+		(e: 'error', event: unknown): void
+		/** 点击头像外层容器时触发。 */
+		(e: 'click', event: unknown): void
+	}>()
+
+	const slots = defineSlots<{
+		/** 自定义主体内容，优先级高于图片、文本和图标。 */
+		default?(): unknown
+		/** 覆盖在头像外轮廓之上的装饰层，不撑大占位、不拦截点击。 */
+		decoration?(props: AvatarDecorationSlotProps): unknown
+	}>()
+
+	const group = inject(AVATAR_GROUP_KEY, null)
+	const themeStore = useMioTheme()
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	// slots 本身不是响应式对象，父级动态增删默认插槽时同步到本次渲染。
+	const hasDefaultSlot = ref(Boolean(slots.default))
+	onBeforeUpdate(() => { hasDefaultSlot.value = Boolean(slots.default) })
+	const image = useAvatarImage(
+		() => hasDefaultSlot.value ? '' : props.src?.trim() ?? '',
+		event => emit('load', event),
+		event => emit('error', event)
+	)
+
+	// 单项列表让微信生成 wx:key，事件闭包绑定本轮请求，换图后不读取下一轮的回调。
+	const imageNodes = computed(() => {
+		const request = image.value
+		return request && request.status !== 'failed' ? [request] : []
+	})
+
+	// 几何尺寸：单项显式设置优先于组默认值。
+	const resolvedSize = computed(() => resolveAvatarSize(props.size ?? group?.size.value))
+	const resolvedShape = computed(() => props.shape ?? group?.shape.value ?? 'circle')
+	const resolvedCustomRadius = computed(() => props.radius ?? group?.radius.value)
+	const resolvedBorderWidth = computed(() =>
+		resolveAvatarBorderWidth(props.borderWidth ?? group?.borderWidth.value, resolvedSize.value)
+	)
+	const outerRadius = computed(() =>
+		resolveAvatarRadius(resolvedSize.value, resolvedShape.value, resolvedCustomRadius.value)
+	)
+	const innerSize = computed(() => Math.max(0, resolvedSize.value - resolvedBorderWidth.value * 2))
+
+	// 外/内圆角同步由 Motion 过渡，保持每帧同心。
+	const animatedOuterRadius = ref(outerRadius.value)
+	const visibleRadius = computed(() => Math.min(animatedOuterRadius.value, resolvedSize.value / 2))
+	const animatedInnerRadius = computed(() =>
+		resolveAvatarInnerRadius(visibleRadius.value, resolvedBorderWidth.value)
+	)
+
+	// 内容与色彩解析。
+	const displayText = computed(() => formatAvatarText(props.text, props.maxLength))
+	const resolvedIconName = computed(() => {
+		const name = props.icon?.trim() ?? ''
+		return name !== '' && resolveIcon(name) != null ? name : AVATAR_DEFAULT_ICON
+	})
+	// 请求中显示显式占位，但不把临时内容当成一次类型切换。
+	const contentKind = computed<AvatarContentKind | null>(() => {
+		if (image.value?.status === 'pending') return null
+		return resolveAvatarContentKind(hasDefaultSlot.value, image.value?.status === 'loaded', displayText.value)
+	})
+	const iconSize = computed(() => resolveAvatarIconSize(innerSize.value))
+	const textMetrics = computed(() => resolveAvatarTextMetrics(innerSize.value, displayText.value))
+
+	const surfaceColors = computed(() =>
+		resolveAvatarSurfaceColors(props.background, props.color, themeStore.isDark)
+	)
+	const borderColor = computed(() =>
+		resolveAvatarBorderColor(props.borderColor ?? group?.borderColor.value, themeStore.isDark)
+	)
+	const iconColor = computed(() =>
+		surfaceColors.value.foreground !== '' ? surfaceColors.value.foreground : 'var(--mio-secondary-color)'
+	)
+
+	// 样式对象。
+	const rootBoxStyle = computed(() => ({
+		width: resolvedSize.value + 'px',
+		height: resolvedSize.value + 'px'
+	}))
+
+	const frameStyle = computed(() => {
+		const style: Record<string, string | number> = {
+			width: resolvedSize.value + 'px',
+			height: resolvedSize.value + 'px',
+			borderRadius: visibleRadius.value + 'px',
+			borderWidth: resolvedBorderWidth.value + 'px'
+		}
+		if (resolvedBorderWidth.value > 0) {
+			style.borderStyle = 'solid'
+			// 用主题表面色描边隔开头像与外层悬停或按压背景。
+			style.borderColor = borderColor.value !== '' ? borderColor.value : 'var(--mio-emphasis-bg)'
+		}
+		if (surfaceColors.value.backgroundImage !== '') {
+			style.backgroundImage = surfaceColors.value.backgroundImage
+		} else if (surfaceColors.value.background !== '') {
+			style.backgroundColor = surfaceColors.value.background
+		}
+		return style
+	})
+
+	const clipStyle = computed(() => ({
+		borderRadius: animatedInnerRadius.value + 'px'
+	}))
+
+	const textStyle = computed(() => {
+		const style: Record<string, string> = {
+			width: Math.max(0, innerSize.value - textMetrics.value.padX * 2) + 'px',
+			fontSize: textMetrics.value.fontSize + 'px',
+			lineHeight: textMetrics.value.lineHeight + 'px'
+		}
+		if (surfaceColors.value.foreground !== '') {
+			style.color = surfaceColors.value.foreground
+		}
+		return style
+	})
+
+	// 仅在稳定内容类型切换时做轻微淡化与缩放，圆角切换独立经 Motion 过渡。
+	const contentEl = shallowRef<UniElement | null>(null)
+	let fx: ReturnType<typeof createMotion> | undefined
+	let radiusTrack: ReturnType<typeof createNumberTrack> | undefined
+	let lastKind = contentKind.value
+	let isMounted = false
+
+	onMounted(() => { isMounted = true })
+	onBeforeUnmount(() => {
+		isMounted = false
+		fx?.dispose()
+		radiusTrack?.cancel()
+	})
+
+	watch([resolvedSize, outerRadius], ([size, next], [oldSize]) => {
+		// 尺寸本身即时更新，同帧对齐轮廓，避免圆形放大时短暂变成圆角矩形。
+		if (size !== oldSize || !isMounted || prefersReducedMotion()) {
+			radiusTrack?.cancel()
+			animatedOuterRadius.value = next
+			return
+		}
+		radiusTrack ??= createNumberTrack()
+		radiusTrack.tween(visibleRadius.value, next, 280, value => {
+			animatedOuterRadius.value = value
+		}, 'ease-out')
+	})
+
+	watch(contentKind, next => {
+		if (next == null) return
+		const prev = lastKind
+		lastKind = next
+		if (!isMounted || prev == null || next === prev || prefersReducedMotion()) return
+		const node = contentEl.value
+		if (node == null) return
+		try {
+			fx ??= createMotion()
+			fx.fromTo(node, { opacity: 0.72, scale: 0.94 }, {
+				opacity: 1, scale: 1, duration: 180, ease: 'ease-out'
+			})
+		} catch {
+			// 节点不可写时保留静态内容呈现。
+		}
+	})
+
+	/** 转发外层点击事件。 */
+	function onClick(event: unknown) {
+		emit('click', event)
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+
+	.mio-avatar {
+		position: relative;
+		box-sizing: border-box;
+		flex-shrink: 0;
+		overflow: visible;
+	}
+
+	.mio-avatar-frame {
+		position: relative;
+		box-sizing: border-box;
+		background-color: var(--mio-secondary-bg);
+		overflow: hidden;
+	}
+
+	.mio-avatar-clip {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		overflow: hidden;
+	}
+
+	.mio-avatar-content {
+		width: 100%;
+		height: 100%;
+		align-items: center;
+		justify-content: center;
+		overflow: hidden;
+	}
+
+	.mio-avatar-pending {
+		opacity: 0;
+	}
+
+	.mio-avatar-image {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	.mio-avatar-text {
+		flex-shrink: 1;
+		min-width: 0;
+		color: var(--mio-secondary-color);
+		font-weight: 600;
+		text-align: center;
+		white-space: nowrap;
+		overflow: hidden;
+	}
+
+	.mio-avatar-decoration {
+		position: absolute;
+		left: 0;
+		top: 0;
+		overflow: visible;
+		pointer-events: none;
+	}
+</style>
