@@ -1,6 +1,6 @@
-# uni-app x 学习笔记（随迁移轮滚动追加）
+# uni-app x 迁移学习笔记（历史记录）
 
-> 配套 lihua-app → uni-app x 蒸汽模式迁移。每轮记「做了什么 + 为什么 + 心智模型」，可当迁移日志读。
+> 本文保留 App 迁移各轮的实现和取舍。旧组件名、插件路径及待验证项反映当时状态。当前接入方式见 [Mio UI 接入与迁移](./mio-ui.md)，平台问题见[跨端排障](../skills/cross-platform-pitfalls/SKILL.md)，未完成工作见[总待办](./todo.md)。
 
 ## 第 1 篇 · 基座接线与三个编译流（2026-11-14）
 
@@ -244,7 +244,7 @@ tool 显隐规则：clear 在 disabled/readonly 下隐藏；eye 在 disabled 下
 
 ### 补记 12：app-dialog 退役，弹窗采纳 uni.showModal（用户真机对比拍板）
 
-> 2026-12-14 更新：简单提示可继续使用 `uni.showModal`。需要插槽、异步交互或自定义布局时，使用 `mio-modal` 或 `Modal.show()`，接入方式见 [Mio UI 接入与迁移](./mio-ui.md#从-app-迁移)。以下保留当时的决策过程。
+> 2026-12-14 更新：简单提示可继续使用 `uni.showModal`。需要插槽、异步交互或自定义布局时，使用 `mio-modal` 或 `Modal.show()`，接入方式见 [Mio UI 接入与迁移](./mio-ui.md#从-app--迁移)。以下保留当时的决策过程。
 
 尖峰页并排对比（app-dialog 聚合 vs uni.showModal）后用户拍板：**showModal 样式够好+官方维护+全端一个 API+暗色系统级自动 → 采纳原生，app-dialog 退役**。
 
