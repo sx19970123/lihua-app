@@ -1,8 +1,6 @@
 import type { StyleValue } from 'vue'
 import type { BackBehavior } from '@/utils/mio/components/back-manager'
-// @mio:standard
 import type { GlassOptions } from '@/utils/mio/components/glass'
-// @mio:end
 
 export type ModalConfirmVariant = 'primary' | 'danger'
 export type ModalButtonLayout = 'horizontal' | 'vertical' | 'auto'
@@ -21,10 +19,8 @@ export interface ModalOptions {
 	buttonLayout?: ModalButtonLayout
 	reverseButtons?: boolean
 	confirmVariant?: ModalConfirmVariant
-	// @mio:standard
 	/** 玻璃背景与内置按钮均保留交互反馈。 */
 	glass?: GlassOptions
-	// @mio:end
 	backBehavior?: BackBehavior
 	closeOnOverlay?: boolean
 	/** 目标宽度，单位 px，受当前窗口的安全区和左右留白限制。 */

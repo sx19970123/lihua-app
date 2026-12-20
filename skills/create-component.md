@@ -15,15 +15,15 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 - 新组件直接放在 `components/mio-<name>/mio-<name>.uvue`，例如 `mio-calendar/mio-calendar.uvue`。标签使用 `<mio-calendar />`，只靠默认 easycom。目录和入口同名，禁止公开入口使用 index.uvue、自定义匹配或另加转发壳。脚本 API、类型、内部视图按需显式导入。
 - 开发时组件在项目根目录的 `components/`，工具放 `utils/mio/`，样式放 `styles/mio/`，原生插件保留在 `uni_modules/mio-native-*/`。同组件内使用相对路径，跨目录优先用 `@/` 从项目根目录引用。打包脚本会将这些引用转换为发布路径。样式名用 `.mio-calendar-*`，变量用 `--mio-*`，排版用 `mio-t-*`、`mio-c-*`、`mio-w-*`，常量用 `MIO_*`。亮暗使用 `utils/mio/theme.ts` 的 `useMioTheme()`。禁用宿主 store、业务工具、全局业务样式和其他组件的私有文件。
 - 新公开类型如 `MioCalendarProps`、`MioCalendarExpose` 由组件的 `types.ts` 导出。复杂逻辑放 `core/`，平台差异放 `core/platform/`，私有视图放 `parts/`，仅按需建立目录。跨组件共享的视图和注入契约放 `shared/mio/`，同一功能的多个文件按目录归类，例如 `shared/mio/sheet/`。共享视图显式导入，WXS 使用相对路径。通用工具放 `utils/mio/`。
-- 两个版本共用普通实现、标签和基础 API。Lite 必须单独可编译，保留框架内置组件与公开跨端 API。自研原生控件、原生插件、玻璃实现及专属属性、类型只进标准版。新增组件默认先让普通实现完整工作。新增增强能力需同步版本生成脚本和独立安装测试，禁止仅用运行时开关隐藏付费代码。
-- 每个版本分别验证 Android、iOS、微信小程序和 Web。鸿蒙预留普通路径，按能力选择增强，禁止把所有 APP 等同 iOS 或 Android。对不支持的分支给出可用回退。
+- Mio UI 统一交付普通实现、原生增强、玻璃效果和完整类型。先让普通实现完整工作，再按平台能力增强。新增原生依赖时同步模块元数据、构建检查和独立安装测试。
+- 分别验证 Android、iOS、鸿蒙、微信小程序和 Web。App 原生分支按具体平台区分。对不支持的分支给出可用回退。
 - 并行开发时，新组件窗口负责新增组件目录、独立 Demo 和路由与菜单的增量登记。公共依赖、存量组件和批量迁移由重构窗口统一处理。保留其他窗口的修改，不要在新组件中恢复旧前缀、复制过渡工具或另建主题。
 
-### 分版与交付
+### 构建与交付
 
 - 仅在生成交付包时组装 `uni_modules/mio-ui/`，不要在该路径创建或维护开发源码。模块元数据位于 `scripts/mio-package.json`。
-- 普通组件不用写版本标记。标准版专属代码放在独立注释行 `// @mio:standard` 与 `// @mio:end` 之间，不嵌套。模板用 HTML 注释，样式用 CSS 注释。分支很长时直接抽到独立文件。
-- 共用标签的专属绑定可在其前一行标注 `<!-- @mio:omit :glass -->`。专属视图放 `parts/native-*.uvue`，其他专属文件登记到版本脚本。完整用法与安装验证见 [Mio UI 接入与迁移](../docs/mio-ui.md)。
+- 平台差异用条件编译隔离，专属视图放在 `parts/native-*.uvue`。组件共享同一套公开属性与类型，保留原生能力不可用时的普通实现。
+- `npm run mio:build` 输出 `dist/mio/uni_modules/`，含 Motion 及所需的原生插件。`npm run motion:build` 输出 `dist/motion/uni_modules/`，可独立使用。安装验证见 [Mio UI 接入与迁移](../docs/mio-ui.md)。
 - 普通实现先在 Demo 里验证。发布时才把组件加入 `scripts/mio-components.json`，同步复跑 `npm run mio:test`。每次交付只取一个生成目录。
 
 ## 前置流程（落笔前必做）
@@ -451,7 +451,7 @@ import 行，skills/docs 不改。
 
 - 改动样式时检查公共 token 的复用、组件局部样式的作用域和剩余字面量的用途，避免同一数值在模板、样式和脚本中分别维护。
 - 标签配对校验（模板改动必做）；pages/ 零 #ifdef；注释按「注释规范」节。
-- 发布前在 `scripts/mio-components.json` 追加组件标签，运行 `npm run mio:check` 和 `npm run mio:build`。独立验证两个版本，不能依赖宿主环境。
+- 发布前在 `scripts/mio-components.json` 追加组件标签，运行 `npm run mio:check` 和 `npm run mio:build`。在空白工程独立验证，不能依赖宿主环境。
 - 新组件在 `pages/component/` 建独立 demo 页（@import `styles/demo.scss`），加入 `pages.json`，
   并在 `pages/component/menu.uvue` 对应分组登记。
 - 在对应 Demo 放两个独立开关，分别用调用页的样式类和内联样式展示可见效果。核对单独开启、同时开启和关闭恢复；不同模式或平台使用不同落点时逐一验证，并记录尚待真机核对的分支。

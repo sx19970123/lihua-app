@@ -75,7 +75,7 @@ function removeMember(key: AvatarGroupItem['key']) {
 | `expandable / expanded` | `expandable` 默认关闭。开启后点击计数项展开，再点同一按钮上的左箭头收拢。未绑定 `expanded` 时组内保存状态，传入布尔值时由父级控制。`v-model:expanded` 可以与外部按钮联动，两种用法都保留组内入口 |
 | `focusOnPress` | 默认关闭。折叠的单行数据组支持按住滑动、昵称预览和首尾拉伸。计数项原地淡出，松开后恢复。展开后横滑用于浏览成员 |
 | `previewTrigger` | 可选 `press` 或 `click`。有 `#detail` 默认点击操作，只有 `focus-on-press` 时默认按压预览。展开后 `press` 按下立刻显示 `#tip`，松开、取消或开始横滑时淡出。`click` 在确认点击后打开 `#detail`。单行组显式指定 `click` 且无详情插槽时，折叠和展开均可点按切换昵称，再点同一人收起。普通静态组不主动显示提示 |
-| `popoverProps` | 可选 `contentWidth`、`rootClass`、`rootStyle`，标准版还可传 `glass`。仅在点击操作且提供 `#detail` 时挂载面板 |
+| `popoverProps` | 可选 `contentWidth`、`rootClass`、`rootStyle` 和 `glass`。仅在点击操作且提供 `#detail` 时挂载面板 |
 | `#item / #overflow` | 分别提供 `{ item, index, size, focused, selected }` 和 `{ count, total, size }`。`focused` 表示正在预览，`selected` 表示正在展示详情。`#overflow` 定制计数头像，收展期间保留折叠人数，展开完成后只显示内置箭头。头像挂件使用 Avatar 的 `#decoration` |
 | `#detail` | 提供 `{ item, index, close }`。点面板外部或调用 `close()` 关闭。换序时按 key 保留并更新索引，成员被删除或收拢后不再展示时自动关闭。退场时保留原内容，上一轮的 `close()` 不会关闭新面板。成员点击事件仍正常发出 |
 | `#tip` | 提供 `{ item, index, label }`，可自定义整个提示气泡。组内只挂一个提示节点，负责位置、避让和显隐。自定义插槽可自行展示没有昵称的成员 |

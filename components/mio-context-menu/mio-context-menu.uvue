@@ -1,5 +1,4 @@
 <template>
-	<!-- @mio:omit :glass -->
 	<mio-popover :controller="panel" :content-width="props.contentWidth" :glass="props.glass"
 		:root-class="props.rootClass" :root-style="props.rootStyle">
 		<template #preview="{ value }">
@@ -17,7 +16,6 @@
 	import { createContextSession } from './core/session'
 	import { createContextPanel } from './core/panel'
 
-	// @mio:standard
 	// #ifdef APP-IOS
 	import { useSystemContext } from './core/native'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
@@ -25,7 +23,6 @@
 		attachContextMenu, prepareContextMenu, updateContextMenu, endContextMenuPress, dismissContextMenu, detachContextMenu
 	} from '@/uni_modules/mio-native-menu'
 	// #endif
-	// @mio:end
 
 	defineOptions({ inheritAttrs: false, externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<MioContextMenuProps>(), { contentWidth: 250 })
@@ -50,7 +47,6 @@
 	const { options, available } = session
 	const { panel, host, reset, select, expand } = createContextPanel(session, () => slots.preview != null)
 
-	// @mio:standard
 	// #ifdef APP-IOS
 	if (isIOSAtLeast(26)) {
 		const dismiss = useSystemContext(props, session, {
@@ -61,7 +57,6 @@
 		onPageHide(() => dismiss(true))
 	}
 	// #endif
-	// @mio:end
 
 	// 每个控制器只绑定一份菜单。旧控制器不能再关闭新的预览。
 	watch(() => props.controller, (controller, _old, cleanup) => {

@@ -9,11 +9,9 @@
 
 <script setup lang="ts">
 	import type { RippleWave } from '@/utils/mio/components/ripple'
-	// @mio:standard
 	// #ifdef APP-ANDROID
 	import { expandNativeWave, fadeNativeWave } from '@/utils/mio/components/ripple'
 	// #endif
-	// @mio:end
 
 	const props = defineProps<{
 		// 触点位置、颜色及松手后的淡出时长。
@@ -34,16 +32,13 @@
 		const position = positionEl.value
 		if (position == null) return
 		fadeStarted = true
-		// @mio:standard
 		// #ifdef APP-ANDROID
 		if (fadeNativeWave(position, duration)) return
 		// #endif
-		// @mio:end
 		cssFade.value = true
 	}
 
 	onMounted(() => {
-		// @mio:standard
 		const wave = waveEl.value
 		// #ifdef APP-ANDROID
 		if (wave != null && expandNativeWave(wave, props.solid)) {
@@ -51,7 +46,6 @@
 			return
 		}
 		// #endif
-		// @mio:end
 		cssWaveClass.value = props.solid ? 'mio-ripple-wave-css mio-ripple-wave-solid' : 'mio-ripple-wave-css'
 		release()
 	})

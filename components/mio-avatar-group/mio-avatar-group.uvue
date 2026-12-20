@@ -111,7 +111,6 @@
 				</view>
 			</template>
 		</view>
-		<!-- @mio:omit :glass -->
 		<mio-popover v-if="canDetail || detailContent" :controller="popover"
 			:content-width="props.popoverProps?.contentWidth" :glass="props.popoverProps?.glass"
 			:root-class="props.popoverProps?.rootClass" :root-style="props.popoverProps?.rootStyle">

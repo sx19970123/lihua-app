@@ -4,9 +4,7 @@ import type { MioPopoverProps } from '@/components/mio-popover/types'
 
 /** 面板外观可调整，定位、开合及当前成员由头像组维护。 */
 export type AvatarGroupPopoverProps = Pick<MioPopoverProps, 'contentWidth' | 'rootClass' | 'rootStyle'>
-	// @mio:standard
 	& Pick<MioPopoverProps, 'glass'>
-	// @mio:end
 
 /** 组内可统一设置的头像外观。 */
 export type AvatarGroupDefaults = Pick<AvatarProps, 'shape' | 'radius' | 'borderWidth' | 'borderColor'>

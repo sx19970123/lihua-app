@@ -2,7 +2,6 @@ import type { SheetContext } from '../sheet-context'
 import { computed } from 'vue'
 import type { Slots } from 'vue'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
-// @mio:standard
 import { ref, watch } from 'vue'
 import { resolveGlassOptions } from '@/utils/mio/components/glass'
 import type { GlassOptions } from '@/utils/mio/components/glass'
@@ -36,7 +35,6 @@ export function createSheetControls(props : MioSheetProps, slots : Slots) {
 		?? (hasTitleBar && closeButtonGlassInteractive && props.closable === true && !slots.right)
 	return { closeButtonGlass, canOverflow }
 }
-// @mio:end
 
 // 合并面板外观与位移，原生背景独立负责裁剪。
 export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflow : (hasTitleBar : boolean) => boolean) {
@@ -50,17 +48,14 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 		return overflowClass.value || 'mio-sheet-panel-clip'
 	})
 	const panelVisibilityClass = computed(() => ctx.preparingPeek.value ? ' mio-sheet-panel-preparing' : '')
-	// @mio:standard
 	// #ifdef APP-IOS
 	const glassSurface = computed(() => resolveGlassOptions(props.glass))
 	const useNativeBackdrop = computed(() => ctx.customCorners.value && overflowClass.value !== '')
 	// #endif
-	// @mio:end
 	const panelAppearance = computed(() => {
 		const style = { ...normalizeStyleObject(props.rootStyle) }
 		// App/Web 的逐帧位移直接写入元素，不经过 panelStyle。
 		delete style.transform
-		// @mio:standard
 		// #ifdef APP-IOS
 		// 同心圆角卡片把背景放进裁剪层。原生玻璃生效时由系统绘制，不叠加第二层模糊。
 		if (props.rootStyle != null && (glassSurface.value.enabled || useNativeBackdrop.value)) {
@@ -73,7 +68,6 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 			return { style, backdrop }
 		}
 		// #endif
-		// @mio:end
 		return { style, backdrop: undefined }
 	})
 	const resolvedPanelStyle = computed(() => ({
@@ -81,7 +75,6 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 		...panelStyle.value,
 		...(ctx.preparingPeek.value ? { opacity: 0 } : {})
 	}))
-	// @mio:standard
 	// #ifdef APP-IOS
 	const themeStore = useMioTheme()
 	const nativeBackdropStyle = computed(() => panelAppearance.value.backdrop)
@@ -132,12 +125,9 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 	}
 	// #endif
 	// #ifndef APP-IOS
-	// @mio:end
 	const surfacePanelCls = computed(() => panelCls.value
 		+ (ctx.peek.value && ctx.peekShadowVisible.value ? ' mio-sheet-panel-float-shadow' : '')
 		+ ' ' + panelOverflowClass.value + panelVisibilityClass.value)
 	return { overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls }
-	// @mio:standard
 	// #endif
-	// @mio:end
 }

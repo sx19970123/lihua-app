@@ -17,6 +17,6 @@
 
 ## 当前仓库中的开发与验证
 
-- 在 `components/mio-*/` 开发组件，共享实现放在 `shared/mio/`、`utils/mio/` 和 `styles/mio/`，原生插件在 `uni_modules/mio-native-*/`。构建脚本负责组装发布包，勿在生成的 `uni_modules/mio-ui/` 中维护源码。分版与发布见 [Mio UI 接入与迁移](docs/mio-ui.md)。
+- 在 `components/mio-*/` 开发组件，共享实现放在 `shared/mio/`、`utils/mio/` 和 `styles/mio/`，原生插件在 `uni_modules/mio-native-*/`。构建脚本负责组装发布包，勿在生成的 `uni_modules/mio-ui/` 中维护源码。统一发布与安装见 [Mio UI 接入与迁移](docs/mio-ui.md)。
 - 新组件在 `pages/component/` 提供独立示例，按需用[首页组合示例](pages/index/index.uvue)验证搭配。示例页只消费组件，组件默认效果应能脱离示例页样式成立。
-- 按改动范围运行 `npm run mio:test` 和 `npm run mio:check`，核对行为及 Lite、标准版打包边界。修改主题源后运行 `npm run theme` 和 `npm run theme:check`。说明已验证的平台、场景及未覆盖项。
+- 按改动范围运行 `npm run mio:test` 和 `npm run mio:check`，核对行为、Mio UI 完整包和 Mio Motion 独立包的依赖。修改主题源后运行 `npm run theme` 和 `npm run theme:check`。说明已验证的平台、场景及未覆盖项。

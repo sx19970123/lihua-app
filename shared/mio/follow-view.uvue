@@ -15,11 +15,9 @@
 <script setup lang="ts">
 	import { nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 	import { attachFollow, type AttachFollow, type FollowPlan, type FollowDriver, type FollowSample } from '@/shared/mio/motion/gesture/follow'
-	// @mio:standard
 	// #ifdef APP-IOS || APP-ANDROID || APP-HARMONY
 	import { nativeMotion } from '@/shared/mio/motion/platform/native/native'
 	// #endif
-	// @mio:end
 
 	const props = defineProps<{
 		follow: FollowPlan
@@ -56,11 +54,9 @@
 		// #endif
 		driver?.dispose()
 		driver = null
-		// @mio:standard
 		// #ifdef APP-IOS || APP-ANDROID || APP-HARMONY
 		driver = connect(nativeMotion.attachFollow)
 		// #endif
-		// @mio:end
 		driver ??= connect(attachFollow)
 		if (driver) {
 			emit('path', driver.path)

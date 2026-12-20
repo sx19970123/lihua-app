@@ -1,13 +1,11 @@
 <template>
 	<view class="mio-slider mio-overflow-visible" :class="rootClasses" :style="rootStyle">
-		<!-- @mio:standard -->
 		<!-- #ifdef APP-IOS -->
 		<native-slider v-if="nativeActive" :key="nativeKey" :steps="nativeSteps" :stops="!!props.showStops"
 			:index="nativeIndex" :disabled="!!props.disabled" :locked="!!props.readonly"
 			:tint="nativeColors.fill" :track-tint="nativeColors.track" :thumb-tint="nativeColors.thumb"
 			@input="onNativeInput" @unavailable="nativeFailed = true" />
 		<!-- #endif -->
-		<!-- @mio:end -->
 		<view v-if="viewActive" class="mio-slider-field mio-overflow-visible" :class="{ 'mio-slider-upright': vertical }" :style="fieldStyle">
 			<view ref="rail" class="mio-slider-rail" :style="railStyle" />
 			<!-- #ifdef MP-WEIXIN -->
@@ -99,7 +97,6 @@
 					<!-- #endif -->
 						<slot name="thumb" :value="thumb.value" :index="thumb.index" :dragging="thumb.dragging"
 							:press="thumb.press" :color="thumbStyle.backgroundColor" :width="thumbStyle.width" :height="thumbStyle.height">
-							<!-- @mio:standard -->
 							<!-- #ifdef APP-IOS -->
 							<!-- 玻璃只负责材质。按压时保持原生表面和着色稳定，只淡出受力把手的实色内层。 -->
 							<glass-effect-view v-if="glassActive" class="mio-slider-grip mio-slider-thumb mio-overflow-visible"
@@ -108,8 +105,6 @@
 								<view class="mio-slider-glass-core" :style="{ backgroundColor: colors.thumb, opacity: 1 - thumb.press }" />
 							</glass-effect-view>
 							<!-- #endif -->
-							<!-- @mio:end -->
-							<!-- @mio:omit v-if -->
 							<view v-if="!glassActive" class="mio-slider-grip mio-overflow-visible">
 								<!-- Android 的投影会覆盖透明节点内部。先画阴影，再由实体把手盖住中心。 -->
 								<view class="mio-slider-shadow" :style="{ opacity: 1 - press }" />
@@ -129,14 +124,12 @@
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { darkPalette, lightPalette, resolveColors, pickTextOn } from '@/utils/mio/components/color'
 	import { MIO_HIT_SIZE, MIO_LEADING_SM, MIO_ON_COLOR } from '@/utils/mio/tokens'
-	// @mio:standard
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	// #ifdef APP-IOS
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 	import NativeSlider from './parts/native-slider.uvue'
 	import { useNativeSlider } from './core/native'
 	// #endif
-	// @mio:end
 	// #ifdef MP-WEIXIN
 	import WeixinDragView from '@/shared/mio/weixin-drag-view.uvue'
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
@@ -165,10 +158,8 @@
 		motionDriver?: SliderProps['motionDriver']
 		showValue?: boolean
 		valueFormatter?: (value: number) => string
-		// @mio:standard
 		glass?: SliderProps['glass']
 		useNative?: boolean
-		// @mio:end
 	}>(), {
 		mode: 'single', min: 0, max: 100, step: 1, size: 'default', thumbShape: 'capsule', haptic: true, color: 'primary',
 		showValue: true
@@ -185,7 +176,6 @@
 
 	const vertical = computed(() => !!props.vertical)
 	const theme = useMioTheme()
-	// @mio:standard
 	// #ifdef APP-IOS
 	const { nativeActive, nativeFailed, nativeSteps, nativeKey, nativeIndex, nativeColors } =
 		useNativeSlider(props, scale, values, theme)
@@ -200,7 +190,6 @@
 	// #endif
 	const glassSupported = computed(supportsGlass)
 	const glassActive = computed(() => !nativeActive.value && !props.disabled && props.glass?.enabled === true && glassSupported.value)
-	// @mio:end
 	// #ifdef MP-WEIXIN
 	const guardAxis = computed(() => locked.value ? '' : vertical.value ? 'y' : 'x')
 	// #endif
@@ -291,12 +280,8 @@
 		return { ...geometry, backgroundColor: splitTrack.value ? 'transparent' : colors.value.track }
 	})
 
-	// @mio:standard
 	const drawActive = computed(() => !nativeActive.value)
 	const customSurface = computed(() => glassActive.value)
-	// @mio:end
-	// @mio:lite const drawActive = computed(() => true)
-	// @mio:lite const customSurface = computed(() => false)
 	// 普通单把手可由执行层连续平移。其余布局由 Motion 通用手势驱动同一组运动值。
 	const viewFailed = ref(false)
 	const { viewPlan: baseViewPlan, receiveView } = interaction
@@ -660,7 +645,6 @@
 	}
 	.mio-slider-grip { position: relative; pointer-events: none; }
 	.mio-slider-thumb { border-radius: var(--mio-radius-full); pointer-events: none; }
-	/* @mio:standard */
 	/* #ifdef APP-IOS */
 	/* 静止时遮住进度分界，四周留出 1px 的玻璃轮廓。 */
 	.mio-slider-glass-core {
@@ -673,7 +657,6 @@
 		pointer-events: none;
 	}
 	/* #endif */
-	/* @mio:end */
 	.mio-slider-shadow {
 		@include mio-shadow-layer;
 		border-radius: var(--mio-radius-full);

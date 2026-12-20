@@ -369,7 +369,7 @@ test('iOS 动态缩放跳过旧尺寸位图，等待新画布时保持原遮罩'
     }
 })
 
-// 标准版只替换 UTS 边界。直接执行入口和 Android 适配器，检查跨层调用与资源释放。
+// 只替换 UTS 边界。直接执行入口和 Android 适配器，检查跨层调用与资源释放。
 const layers = new Map()
 let id = 0
 export function bindProgressCircle(element, attached, onExit) {

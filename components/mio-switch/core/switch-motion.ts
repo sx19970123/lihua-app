@@ -224,12 +224,10 @@ export function useSwitchMotion(props: SwitchProps, native: () => boolean, trave
 	function slideTo(target: number, releaseVelocity = 0, tapImpulse = 0) {
 		release()
 		stopGlide()
-		// @mio:standard
 		if (native()) {
 			progress.value = target
 			return
 		}
-		// @mio:end
 		if (flingTarget === target && progress.value === target) return
 		if (flingTarget != null) takeOverFling()
 		const from = progress.value

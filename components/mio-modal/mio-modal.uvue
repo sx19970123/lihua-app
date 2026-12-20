@@ -13,7 +13,6 @@
 			:style="panelStyle" @click.stop>
 		<!-- #endif -->
 			<mio-motion-transition :show="visible" name="modal" @enter="onEnter" @after-leave="finishClose">
-				<!-- @mio:omit :active :tint-color -->
 				<modal-surface :root-class="props.rootClass" :root-style="props.rootStyle" :active="glassEnabled" :tint-color="glassTint">
 					<!-- 退场只拦截交互，保留按钮原有颜色和加载状态。 -->
 					<view class="mio-modal-content mio-overflow-visible" :class="entered ? '' : 'mio-modal-inactive'">
@@ -34,11 +33,9 @@
 								<view class="mio-modal-actions mio-overflow-visible" :class="actionsClass">
 									<view v-for="(action, index) in actions" :key="action" class="mio-modal-action mio-overflow-visible"
 										:class="[actionWidthClass, index === 0 ? '' : actionGapClass]">
-										<!-- @mio:omit :glass -->
 										<mio-button v-if="action === 'confirm'" :text="confirmText" :color="confirmVariant"
 											:glass="confirmGlass" :loading="displayConfirmLoading"
 											round block @click="confirm" />
-										<!-- @mio:omit :glass -->
 										<mio-button v-else :text="cancelText" type="default" :glass="cancelGlass"
 											:disabled="displayConfirmLoading" round block @click="cancel" />
 									</view>
@@ -65,13 +62,11 @@
 	import { nextOverlayLayer, OVERLAY_PRIORITY } from '@/utils/mio/components/overlay-layer'
 	import { useFormFactor, WIDE_MIN } from '@/utils/mio/form-factor'
 	import { MIO_GAP_2XL } from '@/utils/mio/tokens'
-	// @mio:standard
 	import { resolveColors } from '@/utils/mio/components/color'
 	import { resolveGlassOptions } from '@/utils/mio/components/glass'
 	import type { GlassOptions } from '@/utils/mio/components/glass'
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 	import { useMioTheme } from '@/utils/mio/theme'
-	// @mio:end
 	import type { ModalProps, ModalAction, ModalConfirmVariant } from './types'
 
 	const props = withDefaults(defineProps<ModalProps & { rootClass?: string, rootStyle?: StyleValue }>(), {
@@ -90,9 +85,7 @@
 		footer(props: { confirm: () => void, cancel: () => void, confirmLoading: boolean, confirmVariant: ModalConfirmVariant }): unknown
 	}>()
 	const slots = useSlots()
-	// @mio:standard
 	const theme = useMioTheme()
-	// @mio:end
 	const screenGutter = MIO_GAP_2XL
 	const rendered = ref(false)
 	const entered = ref(false)
@@ -106,7 +99,6 @@
 	const grouped = computed(() => scope?.groupMask() ?? false)
 	provide(MOTION_TRANSITION_SCOPE, scope)
 
-	// @mio:standard
 	const glass = computed(() => resolveGlassOptions(props.glass))
 	const glassEnabled = computed(() => glass.value.enabled)
 	const glassTint = computed(() => glass.value.tintColor ?? MIO_GLASS_TINT)
@@ -115,7 +107,6 @@
 		...cancelGlass.value,
 		tintColor: resolveColors(props.confirmVariant, theme.isDark)?.base ?? glassTint.value
 	}))
-	// @mio:end
 	// 自动模式以 6 个全角字符为界，ASCII 字符按半宽估算。
 	function isLongButtonLabel(label: string): boolean {
 		let units = 0

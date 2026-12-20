@@ -1,9 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 // #ifdef APP-ANDROID
 import { useRipple } from './ripple'
-// @mio:standard
 import { pressNativeRipple, releaseNativeRipple } from './ripple'
-// @mio:end
 // #endif
 import type { RippleTarget, RippleWave } from './ripple'
 import { DRAG_SLOP, findTouch, touchHasEnded } from './touch'
@@ -40,9 +38,7 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 	// #ifdef APP-ANDROID
 	const wave = options.waveElement != null ? useRipple() : null
 	const waves = wave?.waves ?? ref<RippleWave[]>([])
-	// @mio:standard
 	let rippleLayer: UniElement | null = null
-	// @mio:end
 	// #endif
 	// #ifndef APP-ANDROID
 	const waves = ref<RippleWave[]>([])
@@ -57,11 +53,9 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 	function stopFeedback(cancelled: boolean) {
 		pressed.value = false
 		// #ifdef APP-ANDROID
-		// @mio:standard
 		const layer = rippleLayer
 		rippleLayer = null
 		if (layer != null) releaseNativeRipple(layer)
-		// @mio:end
 		if (cancelled) wave?.cancel()
 		else wave?.end()
 		// #endif
@@ -92,10 +86,8 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 		// #ifdef APP-ANDROID
 		const target = rippleTarget?.()
 		if (target != null) {
-			// @mio:standard
 			rippleLayer = pressNativeRipple(target, touch)
 			if (rippleLayer != null) return true
-			// @mio:end
 			if (wave?.start(touch, options.waveElement?.(target) ?? null, target.color, false, target.id)) return true
 		}
 		// #endif

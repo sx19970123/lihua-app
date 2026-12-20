@@ -46,11 +46,9 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		index === focus.value && position.value != null ? position.value : taps[index].position.value ?? scale.value.ratio(value)))
 	const locked = computed(() => !!props.disabled || !!props.readonly || scale.value.max === scale.value.min)
 	let current: Gesture | null = null
-	// @mio:standard
 	// #ifdef APP-IOS
 	let nativeInitial: number[] | undefined
 	// #endif
-	// @mio:end
 	let pending: Gesture | null = null
 	let measureTimeout: ReturnType<typeof setTimeout> | null = null
 	let measurement = 0
@@ -116,11 +114,9 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	/** 松手即结束拖动，惯性阶段不再占用触点。 */
 	function detach() {
 		current = null
-		// @mio:standard
 		// #ifdef APP-IOS
 		nativeInitial = undefined
 		// #endif
-		// @mio:end
 		active.value = null
 		input.reset()
 		if (measureTimeout != null) {
@@ -161,11 +157,9 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	/** 系统取消时将已同步的实时值一同复原。 */
 	function cancel() {
 		let initial = current?.initial
-		// @mio:standard
 		// #ifdef APP-IOS
 		initial ??= nativeInitial
 		// #endif
-		// @mio:end
 		if (!initial) {
 			clear()
 			syncModel()
@@ -190,7 +184,6 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		})
 	}
 
-	// @mio:standard
 	// #ifdef APP-IOS
 	/** 系统控件自行处理触摸、惯性与反馈，复用同一份模型、取消和受控提交逻辑。 */
 	function receiveNative(phase: string, ratio: number) {
@@ -218,7 +211,6 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		}
 	}
 	// #endif
-	// @mio:end
 
 	/** 松手后停止采样。空轨点击仍然立即选值，按住把手则让末速度决定落点。 */
 	function finish(g: Gesture) {
@@ -412,10 +404,8 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	})
 	return { rail, rootStyle, length, scale, values, ratios, active, dragging, moving, locked, press, stretch, shift, focus, limit,
 		viewPlan, receiveView,
-		// @mio:standard
 		// #ifdef APP-IOS
 		receiveNative, resetInteraction,
 		// #endif
-		// @mio:end
 		touchStart, touchMove, touchEnd, mouseDown, cancel }
 }

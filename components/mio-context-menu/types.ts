@@ -1,9 +1,7 @@
 import type { StyleValue } from 'vue'
 import type { MioPopoverController } from '../mio-popover/types'
 import type { MioMenuOptions } from '../mio-menu/types'
-// @mio:standard
 import type { GlassOptions } from '@/utils/mio/components/glass'
-// @mio:end
 
 export interface MioContextMenuProps<T = unknown> {
 	/** 与列表中所有 mio-popover-trigger 共用，页面上只绑定一份。 */
@@ -16,10 +14,8 @@ export interface MioContextMenuProps<T = unknown> {
 	rootClass?: string
 	/** 作用于自绘菜单外壳。 */
 	rootStyle?: StyleValue
-	// @mio:standard
 	/** iOS 26+ 可优先使用系统长按预览。 */
 	useNative?: boolean
 	/** 仅自绘菜单使用玻璃表面。 */
 	glass?: Pick<GlassOptions, 'enabled' | 'tintColor'>
-	// @mio:end
 }

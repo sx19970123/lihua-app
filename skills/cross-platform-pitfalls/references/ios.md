@@ -26,7 +26,7 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 ## 冷启动偶发回退到通用手势
 
-2026-12-18 至 19 日，iPhone 17 Pro、iOS 26.5 模拟器，HBuilderV 5.38 调试构建。自绘单把手量完行程才切到[跟手视图](../../../shared/mio/follow-view.uvue)，触摸区、把手、色条的模板引用偶尔晚于 `mounted` 就绪。先核对基座与组件模式。Lite、渐变和区间滑块使用通用手势可能完全正常。
+2026-12-18 至 19 日，iPhone 17 Pro、iOS 26.5 模拟器，HBuilderV 5.38 调试构建。自绘单把手量完行程才切到[跟手视图](../../../shared/mio/follow-view.uvue)，触摸区、把手、色条的模板引用偶尔晚于 `mounted` 就绪。先核对基座与组件模式。原生能力不可用、渐变和区间滑块等场景使用通用手势可能完全正常。
 
 仅 iOS 的 `thumbOnly` 在缺节点时等一次 `nextTick`，卸载后放弃连接。再次缺失时走原有回退。冷启动先读 `motionPath`，再测按压、点选、松手、系统控件切回自绘。见[模拟器回归](../../../docs/mio-motion.md#slider-基线与真机对照)，该项尚无 iPhone 真机结论。
 

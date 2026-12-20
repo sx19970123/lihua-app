@@ -11,13 +11,11 @@ import { createSheetLayout } from './core/sheet-layout'
 import { createSheetContent } from './core/sheet-content'
 import { createSheetMotion } from './core/sheet-motion'
 import { createSheetGesture } from './core/sheet-gesture'
-// @mio:standard
 import type { SheetCorner } from './core/sheet-corner'
 import { createSheetCorner, supportsSheetCorner } from './core/sheet-corner'
 // #ifdef APP-ANDROID
 import { hasSheetBackdrop } from './core/sheet-surface'
 // #endif
-// @mio:end
 import type { SheetLayout } from './core/sheet-layout'
 import type { SheetContent } from './core/sheet-content'
 import type { SheetMotion } from './core/sheet-motion'
@@ -68,11 +66,9 @@ export type SheetContext = {
 	showHeader : ComputedRef<boolean>
 	// 面板的修饰类：未显示时隐藏，显示中为当前形态的类
 	panelCls : ComputedRef<string>
-	// @mio:standard
 	// 本轮挂载失败后退回样式表圆角。
 	cornerFailed : Ref<boolean>
 	// 当前形态在这个平台上用原生圆角；false 的端或形态按样式表圆角裁切
-	// @mio:end
 	customCorners : ComputedRef<boolean>
 	// 遮罩组件
 	maskEl : Ref<MioMaskExpose | null>
@@ -98,10 +94,8 @@ export type SheetContext = {
 	stackTop : ComputedRef<number | null>
 	// 面板元素 id（同页多个抽屉互不相同）
 	panelId : string
-	// @mio:standard
 	// 连续曲率底色层（安卓）的元素 id
 	layerId : string
-	// @mio:end
 	// ---- 跨模块读写的普通状态：读写一律经 ctx.xxx ----
 	phase : SheetPhase
 	// 当前面板位移（px）；全开为 0
@@ -127,9 +121,7 @@ export type SheetContext = {
 	platform : SheetPlatform
 	motion : SheetMotion
 	gesture : SheetGesture
-	// @mio:standard
 	corner : SheetCorner
-	// @mio:end
 }
 
 export const createSheetContext = (
@@ -168,7 +160,6 @@ export const createSheetContext = (
 	})
 	const showHandle = computed<boolean>(() => headMode.value === 'handle')
 	const showHeader = computed<boolean>(() => headMode.value === 'header')
-	// @mio:standard
 	// 卡片四角有原生连续曲率：只有 App 端有
 	const supportsCorners = supportsSheetCorner()
 	const cornerFailed = ref(false)
@@ -187,8 +178,6 @@ export const createSheetContext = (
 		return true
 		// #endif
 	})
-	// @mio:end
-	// @mio:lite const customCorners = computed(() => false)
 	// 首次打开后保留面板，收起时隐藏。露头面板常驻。
 	const shown = ref<boolean>(false)
 	const opened = ref<boolean>(false)
@@ -312,9 +301,7 @@ export const createSheetContext = (
 		showHandle,
 		showHeader,
 		panelCls,
-		// @mio:standard
 		cornerFailed,
-		// @mio:end
 		customCorners,
 		maskEl : ref<MioMaskExpose | null>(null),
 		// 面板高度与位移的初值同为 1：挂载量过几何之前面板不显示
@@ -337,9 +324,7 @@ export const createSheetContext = (
 		stackOffset,
 		stackTop,
 		panelId : `mio-sheet-panel-${nodeKey}`,
-		// @mio:standard
 		layerId : `mio-sheet-layer-${nodeKey}`,
-		// @mio:end
 		phase : 'closed',
 		sheetY : 1,
 		mode : 'none',
@@ -361,9 +346,7 @@ export const createSheetContext = (
 
 		get gesture() : SheetGesture { return gesture },
 
-		// @mio:standard
 		get corner() : SheetCorner { return corner }
-		// @mio:end
 	}
 	// 装配：模块只在调用时经 ctx 互调，创建顺序不影响
 	const anchors = createSheetAnchors(ctx)
@@ -372,8 +355,6 @@ export const createSheetContext = (
 	const gesture = createSheetGesture(ctx)
 	const layout = createSheetLayout(ctx)
 	const content = createSheetContent(ctx, slots)
-	// @mio:standard
 	const corner = createSheetCorner(ctx, () => canOverflow(ctx.showHeader.value))
-	// @mio:end
 	return ctx
 }

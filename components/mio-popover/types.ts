@@ -1,9 +1,7 @@
 import type { StyleValue } from 'vue'
 import type { PreviewSlide } from '@/shared/mio/popover/slide'
 import type { Box } from './core/popover-layout'
-// @mio:standard
 import type { GlassOptions } from '@/utils/mio/components/glass'
-// @mio:end
 
 /** 普通面板的动态锚点。按需读取页面坐标，原件始终留在列表中。 */
 export interface MioPopoverAnchor<T = unknown> {
@@ -57,10 +55,8 @@ export interface MioPopoverProps {
 	anchorBlock?: boolean
 	/** 内容期望宽度（px），最多占用安全区内的可用宽度，省略时由内容决定。 */
 	contentWidth?: number
-	// @mio:standard
 	/** 每次打开时读取。iOS 26+ 启用后使用带按压回弹的 regular 玻璃。 */
 	glass?: Pick<GlassOptions, 'enabled' | 'tintColor'>
-	// @mio:end
 	/** 作用于当前面板外壳，不影响触发元素。 */
 	rootClass?: string
 	/** 作用于当前面板外壳，定位和动画由外层单独管理。 */

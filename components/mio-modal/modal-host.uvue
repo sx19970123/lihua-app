@@ -1,5 +1,4 @@
 <template>
-	<!-- @mio:omit :glass -->
 	<mio-modal v-if="current != null" :visible="visible" :confirm-loading="loading"
 		:root-class="current.options.rootClass" :root-style="current.options.rootStyle"
 		:title="current.options.title" :content="current.options.content"

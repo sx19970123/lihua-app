@@ -1,9 +1,7 @@
 import { onUnmounted, ref } from 'vue'
-// @mio:standard
 // #ifdef APP-ANDROID
 import { pressDrawableRipple, releaseDrawableRipple, expandRipple, fadeRipple } from '@/uni_modules/mio-native-ripple'
 // #endif
-// @mio:end
 
 export type RippleTarget = {
 	element?: UniElement | null
@@ -13,7 +11,6 @@ export type RippleTarget = {
 	opacity?: number
 }
 
-// @mio:standard
 // #ifdef APP-ANDROID
 // 返回实际启动涟漪的图层。按下时节点可能正在更新或已经移除。
 export function pressNativeRipple(target: RippleTarget, touch: UniTouch): UniElement | null {
@@ -59,7 +56,6 @@ export function fadeNativeWave(element: UniElement, duration: number): boolean {
 	}
 }
 // #endif
-// @mio:end
 
 export type RippleWave = { id: number, layerId?: string, style: string, color: string, fadeMs: number }
 

@@ -7,12 +7,10 @@
 	<!-- #ifndef MP-WEIXIN -->
 	<view class="mio-segmented" :class="[rootCls, props.rootClass]" :style="resolvedRootStyle">
 	<!-- #endif -->
-		<!-- @mio:standard -->
 		<!-- #ifdef APP-IOS -->
 		<native-segmented v-if="nativeActive" :items="items" :icons="nativeIcons ?? []" :selected="index" :disabled="!!props.disabled"
 			:block="props.block" @select="onNativeSelect" @unavailable="nativeFailed = true" />
 		<!-- #endif -->
-		<!-- @mio:end -->
 		<!-- 按形状重建轨道，让 App 端重新应用对应的圆角。 -->
 		<view v-if="!nativeActive" :key="trackKey" class="mio-segmented-track"
 			:class="vertical ? 'mio-segmented-track-vertical' : ''"
@@ -24,22 +22,17 @@
 				<!-- 按压高亮：与滑块同形同位，层序在滑块下 -->
 				<view v-if="showPressGhost && pressIdx >= 0 && ready" class="mio-segmented-ghost mio-segmented-pressed"
 					:class="[layerLayout, isRound ? 'mio-segmented-ghost--round' : '']" :style="ghostStyle" />
-				<!-- @mio:standard -->
 				<!-- #ifdef APP-ANDROID -->
 				<template v-if="hover && !disabled && ready">
 					<view v-for="(opt, i) in items" :key="opt.value" :id="pressLayerId(i.toString())"
 						class="mio-segmented-ghost mio-segmented-ripple" :class="layerLayout" :style="feedbackStyleAt(i)" />
 				</template>
 				<!-- #endif -->
-				<!-- @mio:end -->
-				<!-- @mio:standard -->
 				<!-- #ifdef APP-IOS -->
 				<!-- 两种材质共用滑块的位移、边缘压缩与弹簧落位。 -->
 				<glass-effect-view v-if="glassActive" class="mio-segmented-glass-thumb" :class="[pointerCls, layerLayout]"
 					:style="pointerStyle" glass-style="regular" :interactive="false" :tint-color="MIO_GLASS_TINT" />
 				<!-- #endif -->
-				<!-- @mio:end -->
-				<!-- @mio:omit v-if -->
 				<view v-if="!glassActive" class="mio-segmented-plain-thumb" :class="[pointerCls, layerLayout]" :style="pointerStyle" />
 				<!-- 内容层：层序在滑块上，兼触区 -->
 				<view class="mio-segmented-row" :class="rowCls">
@@ -63,23 +56,17 @@
 <script setup lang="ts">
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
-	// @mio:standard
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { MIO_EMPHASIS, MIO_EMPHASIS_DARK, MIO_GLASS_TINT, MIO_RADIUS_MD } from '@/utils/mio/tokens'
-	// @mio:end
 
-	// @mio:standard
 	// #ifdef APP-IOS
 	import NativeSegmented from './parts/native-segmented.uvue'
 	import { resolveNativeIcon } from '@/components/mio-icon/index'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
 	// #endif
-	// @mio:end
 	import { observeElementSize } from '@/utils/mio/components/measure'
 	import { useFormFactor } from '@/utils/mio/form-factor'
-	// @mio:standard
 	import { useMioTheme } from '@/utils/mio/theme'
-	// @mio:end
 	import type { SegItem, SegmentedEmit, SegmentedProps } from './types'
 	import { createSegmentedContext } from './segmented-context'
 	// #ifdef MP-WEIXIN
@@ -108,14 +95,11 @@
 	// 组件实例（段位量测用）
 	const owner = getCurrentInstance()?.proxy ?? null
 
-	// @mio:standard
 	const themeStore = useMioTheme()
-	// @mio:end
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
 	const ctx = createSegmentedContext(props, emit, owner)
 
-	// @mio:standard
 	// #ifdef APP-IOS
 	const nativeFailed = ref(false)
 	const nativeSupported = isIOSAtLeast(26)
@@ -150,14 +134,9 @@
 	// #endif
 	const glassSupported = computed(supportsGlass)
 	const glassActive = computed(() => !nativeActive.value && !props.disabled && props.glass?.enabled === true && glassSupported.value)
-	// @mio:end
-	// @mio:lite const nativeActive = computed(() => false)
 
 	const press = usePressFeedback({ blocked: () => !props.hover || ctx.isDisabledAll.value, singleTouch: true })
-	// @mio:standard
 	const { pressed: showPressGhost, layerId: pressLayerId } = press
-	// @mio:end
-	// @mio:lite const { pressed: showPressGhost } = press
 
 	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
 	const { items, index, isRound, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon, pointerCls, trackStyle, contentStyle, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
@@ -178,15 +157,12 @@
 	function onFeedbackTouchStart(event: UniTouchEvent, itemIndex: number) {
 		const item = items.value[itemIndex]
 		if (itemIndex === index.value || item == null || item.disabled || !ready.value) return
-		// @mio:standard
 		if (press.start(event, () => ({
 			id: pressLayerId(itemIndex.toString()),
 			color: themeStore.isDark ? MIO_EMPHASIS_DARK : MIO_EMPHASIS,
 			radius: isRound.value ? -1 : MIO_RADIUS_MD - 2,
 			opacity: 0.12
 		})) && showPressGhost.value) onItemTouchStart(itemIndex)
-		// @mio:end
-		// @mio:lite if (press.start(event) && showPressGhost.value) onItemTouchStart(itemIndex)
 	}
 
 	// 滑动时先取消按压高亮，再由分段器处理滑块手势。
@@ -337,11 +313,9 @@
 		border-radius: calc(var(--mio-radius-md) - #{$thumb-inset});
 	}
 
-	/* @mio:standard */
 	/* #ifdef APP-ANDROID */
 	.mio-segmented-ripple { pointer-events: none; }
 	/* #endif */
-	/* @mio:end */
 
 	.mio-segmented-ghost--round {
 		border-radius: var(--mio-radius-full);
@@ -462,11 +436,9 @@
 
 	.mio-segmented-plain-thumb { background-color: var(--mio-emphasis-bg); }
 
-	/* @mio:standard */
 	/* #ifdef APP-IOS */
 	.mio-segmented-glass-thumb { pointer-events: none; overflow: visible; }
 	/* #endif */
-	/* @mio:end */
 
 	.mio-segmented-pointer--round {
 		border-radius: var(--mio-radius-full);

@@ -15,14 +15,12 @@ export { onMotionDrag } from './platform/weixin/weixin-drag'
 export { onMotionPan } from './platform/weixin/weixin-pan'
 backend = weixin
 // #endif
-// @mio:standard
 // #ifdef APP-IOS || APP-ANDROID || APP-HARMONY
 import { nativeMotion } from './platform/native/native'
 import { setMotionHighFrameRate } from '@/uni_modules/mio-native-motion'
 backend = nativeMotion
 if (typeof setMotionHighFrameRate === 'function') updateFrameRate = setMotionHighFrameRate
 // #endif
-// @mio:end
 
 /** 组件或页面创建独立实例，卸载时调用 dispose()。不需要批量收尾时可以直接使用 motion。 */
 export function createMotion(options: MotionOptions = {}) {

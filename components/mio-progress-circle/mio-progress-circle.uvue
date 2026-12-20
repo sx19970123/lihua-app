@@ -2,11 +2,9 @@
 	<view ref="root" class="mio-progress-circle" :class="[props.rootClass, { 'mio-progress-circle-wrap': attached && !rootStyle.width }]" :style="rootStyle">
 		<slot />
 		<view v-if="shown" class="mio-progress-circle-layer">
-			<!-- @mio:standard -->
 			<!-- #ifdef APP-ANDROID -->
 			<view v-if="accelerated" ref="surface" class="mio-progress-circle-surface" />
 			<!-- #endif -->
-			<!-- @mio:end -->
 			<template v-if="!accelerated">
 				<view v-if="masked" class="mio-progress-circle-mask" :style="{ opacity: maskOpacity }" />
 				<canvas :id="canvasId" type="2d" class="mio-progress-circle-canvas" :style="canvasStyle" />
@@ -28,7 +26,7 @@
 </template>
 
 <script setup lang="ts">
-	// 外壳、数值和插槽共用，Android 标准版将整段动画交给同一个原生绘制层。
+	// 外壳、数值和插槽共用，Android 将整段动画交给同一个原生绘制层。
 	import { computed, getCurrentInstance, ref, shallowRef, useSlots, watchEffect } from 'vue'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { useProgressFill, useProgressValue } from '@/shared/mio/progress/value'
@@ -40,9 +38,7 @@
 	import { drawCircle } from './core/draw'
 	// #ifdef APP-ANDROID
 	import { androidExitStyle } from './platform/android'
-	// @mio:standard
 	import { useAndroidCircle } from './platform/native-circle'
-	// @mio:end
 	// #endif
 	import type { MioProgressCircleProps } from './types'
 
@@ -73,13 +69,11 @@
 	const accelerated = ref(false)
 	const ended = ref(false)
 	const center = ref<UniElement | null>(null)
-	// @mio:standard
 	// #ifdef APP-ANDROID
 	const surface = ref<UniElement | null>(null)
 	useAndroidCircle({ attached, visible, inView, phase, value, ring, masked, metrics, colors },
 		surface, center, accelerated, ended)
 	// #endif
-	// @mio:end
 	const context = shallowRef<CanvasRenderingContext2D | null>(null)
 	const available = ref(false)
 	const active = computed(() => visible.value && inView.value && available.value)

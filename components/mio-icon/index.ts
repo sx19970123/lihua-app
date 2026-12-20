@@ -38,9 +38,7 @@ function resolveGlyph(name: string, family: IconFamily | undefined): (Omit<IconF
 	const glyph = family?.glyphs[name]
 	if (family == null || typeof glyph !== 'string' || !glyph) return undefined
 	const icon = { glyph, fontFamily: family.fontFamily }
-	// @mio:standard
 	if (family.iosFontName) return { ...icon, iosFontName: family.iosFontName }
-	// @mio:end
 	return icon
 }
 
@@ -61,7 +59,6 @@ export function isBuiltinIcon(icon: ReturnType<typeof resolveIcon>) : boolean {
 	return icon != null && icon.fontFamily === builtinFamily.fontFamily
 }
 
-// @mio:standard
 /** 内置图标直接传字符，自定义图标携带字体名。空串表示没有可用字形。 */
 export function resolveNativeIcon(name?: string): string {
 	if (!name) return ''
@@ -71,7 +68,6 @@ export function resolveNativeIcon(name?: string): string {
 	const font = icon.iosFontName?.trim() || icon.fontFamily.trim()
 	return font ? JSON.stringify([font, icon.glyph]) : ''
 }
-// @mio:end
 
 export function iconOpticalOffset(glyph: string, fontFamily: string): number {
 	if (fontFamily !== builtinFamily.fontFamily) return 0

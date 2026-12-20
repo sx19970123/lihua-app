@@ -5,17 +5,14 @@
 		<view class="mio-cropper-surface" :style="topInsetStyle + toolbarStyle" />
 		<view class="mio-cropper-header" :style="toolbarStyle + headerSizeStyle">
 			<view class="mio-cropper-action mio-cropper-action-leading">
-				<!-- @mio:omit :glass -->
 				<mio-button text="取消" type="secondary" size="small" round :glass="actionGlass" :disabled="locked" @click="cancel" />
 			</view>
 			<view class="mio-cropper-action mio-cropper-reset">
 				<mio-motion-transition :show="changed && !locked" name="fade">
-					<!-- @mio:omit :glass -->
 					<mio-button text="复原" type="primary" color="warning" size="small" round :glass="resetGlass" :disabled="locked" @click="reset" />
 				</mio-motion-transition>
 			</view>
 			<view class="mio-cropper-action mio-cropper-action-trailing">
-				<!-- @mio:omit :glass -->
 				<mio-button text="完成" type="primary" size="small" round :glass="confirmGlass" :disabled="!ready || closing" :loading="busy" @click="confirm" />
 			</view>
 		</view>
@@ -87,7 +84,6 @@
 				</view>
 			</view>
 			<view v-if="options.length > 1" class="mio-cropper-ratios">
-				<!-- @mio:omit :glass -->
 				<mio-tabs :options="ratioTabs" :model-value="active.id" variant="pill" centered :glass="actionGlass" :disabled="!ready || locked" @update:model-value="selectRatio" />
 			</view>
 			<view :style="bottomInsetStyle" />
@@ -105,9 +101,7 @@
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { MIO_HOVER_STAY_MS, MIO_ICON_XL } from '@/utils/mio/tokens'
 	import { alpha, darkPalette, lightPalette } from '@/utils/mio/components/color'
-	// @mio:standard
 	import type { GlassOptions } from '@/utils/mio/components/glass'
-	// @mio:end
 	import type { TabOption } from '@/components/mio-tabs/types'
 	import { createMotion } from '@/shared/mio/motion/index'
 	import { createCropMotion } from './core/crop-motion'
@@ -120,9 +114,7 @@
 	import type { Grip } from './core/geometry'
 	import type { ImageCropperProps, ImageCropResult } from './types'
 
-	// @mio:standard
 	const actionGlass: GlassOptions = { enabled: true, interactive: true }
-	// @mio:end
 
 	defineOptions({ externalClasses: ['root-class'] })
 
@@ -174,10 +166,8 @@
 	const theme = useMioTheme()
 	const actionPalette = computed(() => theme.isDark ? darkPalette : lightPalette)
 	const toolbarStyle = computed(() => 'background-color:' + alpha(actionPalette.value.emphasisBg, 0.9) + ';')
-	// @mio:standard
 	const resetGlass = computed<GlassOptions>(() => ({ ...actionGlass, tintColor: actionPalette.value.warning }))
 	const confirmGlass = computed<GlassOptions>(() => ({ ...actionGlass, tintColor: actionPalette.value.primary }))
-	// @mio:end
 	const cropShade = computed(() => alpha(actionPalette.value.pageBg, 0.8))
 	const picture = createCropPreview(ctx, motion, insets, () => cropShade.value)
 	const { stageStyle, shadeStyle, frameStyle, photoStyle, selectionStyle, rotationStyle, windowPhotoStyle } = picture

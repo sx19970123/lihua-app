@@ -1,5 +1,4 @@
 <template>
-	<!-- @mio:omit :active :interactive :tint-color -->
 	<card-surface :active="resolvedGlass.enabled" :interactive="resolvedGlass.interactive"
 		:tint-color="resolvedGlass.tintColor ?? MIO_GLASS_TINT" :press-class-name="pressClassName"
 		:selectable="props.selectable === true" :selected="props.selected === true"
@@ -32,11 +31,9 @@
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
 	import { useMioTheme } from '@/utils/mio/theme'
-	// @mio:standard
 	import { resolveGlassOptions } from '@/utils/mio/components/glass'
 	import type { GlassOptions } from '@/utils/mio/components/glass'
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
-	// @mio:end
 	import CardSurface from './parts/card-surface.uvue'
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -60,10 +57,8 @@
 		rootClass?: string
 		// 当前卡片外壳的行内样式。
 		rootStyle?: StyleValue
-		// @mio:standard
 		// 玻璃表面忽略 selectable 与 selected。
 		glass?: GlassOptions
-		// @mio:end
 	}>()
 
 	const emit = defineEmits<{
@@ -78,9 +73,7 @@
 		footer(): unknown
 	}>()
 	const slots = useSlots()
-	// @mio:standard
 	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
-	// @mio:end
 	const pressClassName = computed(() => {
 		if (props.hover !== true) return 'none'
 		return themeStore.isDark ? 'mio-pressed-block-dark' : 'mio-pressed-block'

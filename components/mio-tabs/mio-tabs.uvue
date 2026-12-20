@@ -6,12 +6,9 @@
 				:scroll-with-animation="animate" @scroll="onScroll" @touchstart="rememberScroll">
 				<view ref="trackElement" class="mio-tabs-track" :style="trackStyle">
 					<view v-if="frame && variant !== 'text'" class="mio-tabs-marker" :style="markerStyle">
-						<!-- @mio:standard -->
 						<tag-surface v-if="variant === 'pill'" :active="glassStyle.enabled" surface-class="mio-tag-round"
 							:interactive="false" :tint-color="glassStyle.tintColor ?? MIO_GLASS_TINT"
 							:surface-style="'width:100%;height:100%;' + (glassStyle.enabled ? 'border-width:0px;overflow:visible;' : 'background-color:' + tint)" />
-						<!-- @mio:end -->
-						<!-- @mio:lite <view v-if="variant === 'pill'" class="mio-tabs-pill" :style="{backgroundColor: tint}" /> -->
 						<slot v-else name="indicator"><view class="mio-tabs-line" :style="{backgroundColor: accent}" /></slot>
 					</view>
 					<view v-for="(item,index) in options" :key="item.value" ref="itemElements" class="mio-tabs-item" @click="select(item)">
@@ -32,11 +29,9 @@ import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onResize } from '@dcloudio/uni-app'
 import TabLabel from './parts/tab-label.uvue'
-// @mio:standard
 import TagSurface from '@/shared/mio/tag-surface.uvue'
 import { resolveGlassOptions, type GlassOptions } from '@/utils/mio/components/glass'
 import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
-// @mio:end
 import { darkPalette, lightPalette, mix, readableColorOn, resolveColors } from '@/utils/mio/components/color'
 import { observeElementSize, readRectDimension } from '@/utils/mio/components/measure'
 import { useMioTheme } from '@/utils/mio/theme'
@@ -67,10 +62,8 @@ const props = withDefaults(defineProps<{
 	activeColor?: string
 	/** 整组禁止点选。 */
 	disabled?: boolean
-// @mio:standard
 	/** 胶囊的玻璃配置。 */
 	glass?: GlassOptions
-// @mio:end
 	/** 横条宽度及厚度，单位 px。 */
 	indicatorWidth?: number
 	indicatorHeight?: number
@@ -88,9 +81,7 @@ const accent = computed(() => colors.value?.base ?? palette.value.primary)
 const tint = computed(() => colors.value?.tintBg ?? palette.value.secondaryBg)
 const activeText = computed(() => readableColorOn(accent.value, props.variant === 'pill'
 	? tint.value : theme.isDark ? palette.value.emphasisBg : palette.value.pageBg))
-// @mio:standard
 const glassStyle = computed(() => resolveGlassOptions(props.glass))
-// @mio:end
 const pages = computed(() => enabledTabs(props.options))
 // 连续进度变化时复用有效页的索引。
 const pageIndices = computed(() => {

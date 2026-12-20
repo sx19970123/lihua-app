@@ -1,5 +1,4 @@
 <template>
-	<!-- @mio:standard -->
 	<!-- #ifdef APP-IOS -->
 	<!-- 默认使用系统原色。仅显式着色时给原生视图传入颜色。 -->
 	<glass-effect-view v-if="glassEnabled && tintColor == null" class="mio-popover-surface mio-popover-glass"
@@ -13,31 +12,23 @@
 	<view v-else class="mio-popover-surface mio-popover-plain" :class="props.rootClass" :style="props.surfaceStyle"><slot /></view>
 	<!-- #endif -->
 	<!-- #ifndef APP-IOS -->
-	<!-- @mio:end -->
 	<view class="mio-popover-surface mio-popover-plain" :class="props.rootClass" :style="props.surfaceStyle"><slot /></view>
-	<!-- @mio:standard -->
 	<!-- #endif -->
-	<!-- @mio:end -->
 </template>
 
 <script setup lang="ts">
-	// @mio:standard
 	import type { MioPopoverProps } from '../types'
 	// #ifdef APP-IOS
 	import { resolveGlassOptions } from '@/utils/mio/components/glass'
 	// #endif
-	// @mio:end
 
 	defineOptions({ externalClasses: ['root-class'] })
 	const props = defineProps<{
-		// @mio:standard
 		glass?: MioPopoverProps['glass']
-		// @mio:end
 		rootClass?: string
 		surfaceStyle: Record<string, string | number>
 	}>()
 
-	// @mio:standard
 	// #ifdef APP-IOS
 	// 面板随浮层挂载。一次开合期间固定材质，避免替换正在滑动或量测的内容节点。
 	const { enabled: glassEnabled, tintColor } = resolveGlassOptions(props.glass)
@@ -47,7 +38,6 @@
 		return radius == null ? {} : { borderRadius: radius }
 	})
 	// #endif
-	// @mio:end
 </script>
 
 <style lang="scss" scoped>
@@ -63,7 +53,6 @@
 		box-shadow: var(--mio-shadow-lg);
 		/* #endif */
 	}
-	/* @mio:standard */
 	/* #ifdef APP-IOS */
 	.mio-popover-glass {
 		overflow: visible;
@@ -72,5 +61,4 @@
 		overflow: hidden;
 	}
 	/* #endif */
-	/* @mio:end */
 </style>

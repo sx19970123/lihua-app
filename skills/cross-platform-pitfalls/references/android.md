@@ -56,7 +56,7 @@
 
 [原生跟手](../../../uni_modules/mio-native-motion/utssdk/app-android/MotionFollow.kt)只在 DOWN 命中竖向把手时暂时阻止父级拦截。[触点管理](../../../uni_modules/mio-native-motion/utssdk/app-android/MotionContact.kt)将拦截状态和起拖分开，保留方向判断、起拖距离和采样时机。横向让位、松手、取消、重置和销毁都要归还拦截权。不要在整个轨道或所有拖动上锁住滚动。
 
-用包含新原生代码的构建复测，正反两个把手立即下拉分别到 0% 和 98%，页面位置不变。再验长按后拖动、两条轨道间滚动、从横向把手上下滚动。[原生测试](../../../scripts/mio-tests/motion-android.kt)覆盖拦截和释放。通用手势及 Lite 路径需分开验证。
+用包含新原生代码的构建复测，正反两个把手立即下拉分别到 0% 和 98%，页面位置不变。再验长按后拖动、两条轨道间滚动、从横向把手上下滚动。[原生测试](../../../scripts/mio-tests/motion-android.kt)覆盖拦截和释放。通用手势及原生能力不可用时的回退需分开验证。
 
 ## 快甩后惯性方向倒转
 

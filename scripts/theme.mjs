@@ -17,10 +17,7 @@ function css(palette, indent) {
     const skip = ['subtleBg', 'insetPress', 'blockPress', 'rowRippleColor']
     return Object.entries(palette).filter(([key]) => !skip.includes(key)).map(([key, value]) => {
         const name = key.replace(/[A-Z]/g, char => '-' + char.toLowerCase())
-        const declaration = indent + '--mio-' + name + ': ' + value + ';'
-        return key === 'glassPress'
-            ? indent + '/* @mio:standard */\n' + declaration + '\n' + indent + '/* @mio:end */'
-            : declaration
+        return indent + '--mio-' + name + ': ' + value + ';'
     }).join('\n')
 }
 output('styles/mio/theme-colors.generated.scss', header + 'page {\n' + css(lightPalette, '\t') +

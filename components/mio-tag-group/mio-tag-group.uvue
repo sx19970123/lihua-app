@@ -1,13 +1,8 @@
 <template>
-	<!-- @mio:standard -->
 	<view class="mio-tag-group" :class="[props.rootClass, { 'mio-tag-group-interactive': glassInteractive }]" :style="resolvedRootStyle">
-	<!-- @mio:end -->
-	<!-- @mio:lite <view class="mio-tag-group" :class="props.rootClass" :style="resolvedRootStyle"> -->
 		<mio-space :justify="justify" wrap align="center">
-			<!-- @mio:omit :class -->
 			<view v-for="option in uniqueOptions" :key="option.value" class="mio-tag-group-item"
 				:class="{ 'mio-tag-group-item-interactive': glassInteractive }">
-				<!-- @mio:omit :glass -->
 				<mio-tag :text="option.label" :color="option.color ?? ''" :size="size" :variant="variant"
 					:round="round" :glass="tagGlass" checkable :checked="option.checked"
 					@update:checked="onCheckedChange(option.value, $event)" />
@@ -21,11 +16,9 @@ import type { StyleValue } from 'vue'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import type { TagSize, TagVariant } from '@/components/mio-tag/types'
 import type { TagValue, TagGroupValue, TagOption } from './types'
-// @mio:standard
 import { resolveGlassOptions } from '@/utils/mio/components/glass'
 import type { GlassOptions } from '@/utils/mio/components/glass'
 import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
-// @mio:end
 
 defineOptions({ externalClasses: ['root-class'] })
 
@@ -50,10 +43,8 @@ const props = withDefaults(defineProps<{
 	round?: boolean
 	// 标签在每行内的对齐，一行放不下时换行。
 	justify?: 'start' | 'center' | 'end' | 'between'
-	// @mio:standard
 	// 组内标签开启 Q 弹时，玻璃底色统一透明，选中时只给文字着色。
 	glass?: GlassOptions
-	// @mio:end
 }>(), {
 	multiple: false,
 	allowDeselect: false,
@@ -69,12 +60,10 @@ const emit = defineEmits<{
 }>()
 
 const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-// @mio:standard
 const glassInteractive = computed(() => resolveGlassOptions(props.glass).interactive)
 const tagGlass = computed<GlassOptions | undefined>(() => glassInteractive.value
 	? { ...props.glass, tintColor: MIO_GLASS_TINT }
 	: props.glass)
-// @mio:end
 
 const selectedValues = computed((): TagValue[] => {
 	const value = props.modelValue
@@ -128,7 +117,6 @@ function onCheckedChange(value: TagValue, checked: boolean) {
 	margin: var(--mio-gap-xs);
 }
 
-/* @mio:standard */
 /* 四周留出 Q 弹形变余量。 */
 .mio-tag-group-interactive {
 	padding-top: var(--mio-gap-sm);
@@ -142,5 +130,4 @@ function onCheckedChange(value: TagValue, checked: boolean) {
 	margin-bottom: var(--mio-gap-sm);
 	overflow: visible;
 }
-/* @mio:end */
 </style>

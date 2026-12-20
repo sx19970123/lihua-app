@@ -1,8 +1,6 @@
-// @mio:standard
 // #ifdef APP-IOS
 import { useContextPress } from '@/shared/mio/context-press'
 // #endif
-// @mio:end
 import { ref, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { MioPopoverController, MioPopoverRequest } from '@/components/mio-popover/types'
@@ -50,11 +48,9 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 	let timer: ReturnType<typeof setTimeout> | null = null
 	let lowering: ReturnType<typeof setTimeout> | null = null
 	let suppressClick = false
-	// @mio:standard
 	// #ifdef APP-IOS
 	const nativePress = useContextPress(props, anchor, () => { suppressClick = true })
 	// #endif
-	// @mio:end
 	// #ifdef WEB
 	let lastTouch = -Infinity
 	// #endif
@@ -249,7 +245,6 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 			suppressClick = true
 			return
 		}
-		// @mio:standard
 		// #ifdef APP-IOS
 		// 原生已备好本次选项时，不运行自绘的缩放、长按计时和震动。
 		if (nativePress.start(point)) {
@@ -257,17 +252,14 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 			return
 		}
 		// #endif
-		// @mio:end
 		start(point, point.identifier)
 	}
 
 	/** 长按前让出列表滚动，已交接的首指仍在原卡片上派发移动事件。 */
 	function onTouchMove(event: UniTouchEvent) {
-		// @mio:standard
 		// #ifdef APP-IOS
 		nativePress.move(event)
 		// #endif
-		// @mio:end
 		const hold = current
 		if (hold?.id == null) return
 		const point = findTouch(event.changedTouches, hold.id) ?? findTouch(event.touches, hold.id)
@@ -286,11 +278,9 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 
 	/** 只结束起始触点，长按后的普通点击交给入口拦截。 */
 	function onTouchEnd(event: UniTouchEvent) {
-		// @mio:standard
 		// #ifdef APP-IOS
 		if (nativePress.end(event)) return
 		// #endif
-		// @mio:end
 		// #ifdef WEB
 		lastTouch = Date.now()
 		// #endif
@@ -315,14 +305,12 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 
 	/** 系统接管触摸时仅撤销未打开的操作。 */
 	function onTouchCancel(event: UniTouchEvent) {
-		// @mio:standard
 		// #ifdef APP-IOS
 		if (nativePress.end(event)) {
 			suppressClick = true
 			return
 		}
 		// #endif
-		// @mio:end
 		const hold = current
 		if (hold?.id == null || (event.changedTouches.length > 0 && !touchHasEnded(event, hold.id))) return
 		interrupt(hold)

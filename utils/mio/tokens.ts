@@ -48,9 +48,7 @@ export const MIO_MASK_ALPHA = 0.35
 // 原生属性需要实际颜色字符串，和样式层共享同一套派生结果。
 import { lightPalette, darkPalette } from './components/color'
 export { MIO_PRIMARY, MIO_SUCCESS, MIO_WARNING, MIO_DANGER } from './components/color'
-// @mio:standard
 export const MIO_GLASS_TINT = 'transparent'
-// @mio:end
 export const MIO_EMPHASIS = lightPalette.emphasisColor
 export const MIO_EMPHASIS_DARK = darkPalette.emphasisColor
 export const MIO_EMPHASIS_BG = lightPalette.emphasisBg

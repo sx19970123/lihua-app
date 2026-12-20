@@ -21,7 +21,6 @@
 			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 		<!-- #endif -->
 		<!-- #endif -->
-			<!-- @mio:standard -->
 			<!-- #ifdef APP-ANDROID -->
 			<!-- 连续曲率的底色层：原生 View 自绘，铺满面板，垫在内容下面；init 时绑定，半径或底色变了就按 key 重建、重新绑定 -->
 			<native-view v-if="cornerLayer" :key="cornerKey" :id="layerId" class="mio-sheet-corner-layer" @init="onLayerInit" />
@@ -38,7 +37,6 @@
 				class="mio-sheet-glass-background" :style="glassBackgroundStyle"
 				glass-style="regular" :interactive="false" :tint-color="glassTint" />
 			<!-- #endif -->
-			<!-- @mio:end -->
 			<!-- 内容在露头模式或首次打开时挂载，之后常驻；头部在上，内容区在下 -->
 			<!-- #ifdef MP-WEIXIN -->
 			<view v-if="mounted" class="mio-sheet-body" :style="bodyStyle" :class="[overflowClass, autoFit ? 'mio-sheet-natural' : 'mio-sheet-body-fill']" @touchmove="!scrollable && onTouchMove($event)">
@@ -70,7 +68,6 @@
 							<view class="mio-sheet-side-fill mio-sheet-side-fill--end" :class="overflowClass" :style="sideStyle">
 								<view class="mio-sheet-side-inner" :class="overflowClass">
 									<slot name="right" :close="close">
-										<!-- @mio:omit :glass -->
 										<mio-button v-if="showClose" type="secondary" variant="filled" icon="close"
 											aria-label="关闭" round :glass="closeButtonGlass" @click="close" />
 									</slot>
@@ -87,7 +84,6 @@
 				<!-- #endif -->
 				<!-- 内容区：铺满头部下方 -->
 				<!-- #ifdef APP-IOS -->
-				<!-- @mio:omit :id ref -->
 				<view :id="mainId" ref="mainEl" class="mio-sheet-main" :class="autoFit ? 'mio-sheet-natural' : 'mio-sheet-main-fill'" :style="mainStyle" @touchmove.capture="onBodyTouchMoveCapture">
 				<!-- #endif -->
 				<!-- #ifdef MP-WEIXIN -->
@@ -127,9 +123,7 @@
 	import { useBackManager } from '@/utils/mio/components/back-manager'
 	import { createSheetContext } from './sheet-context'
 	import { createSheetSurface } from './core/sheet-surface'
-	// @mio:standard
 	import { createSheetControls } from './core/sheet-surface'
-	// @mio:end
 	import { watchSheetWindow } from './core/sheet-window-sync'
 	import { createSheetVisibility } from './core/sheet-visibility'
 	import type { MioSheetProps, MioSheetEmit, MioSheetExpose } from './types'
@@ -148,9 +142,7 @@
 		bodyAtTop : null,
 		liftEnabled : true,
 		overlay : true,
-		// @mio:standard
 		allowGlassOverflow : null
-		// @mio:end
 	})
 	const emit = defineEmits<MioSheetEmit>()
 
@@ -177,19 +169,14 @@
 	const owner = getCurrentInstance()?.proxy
 
 	const slots = useSlots()
-	// @mio:standard
 	const { closeButtonGlass, canOverflow } = createSheetControls(props, slots)
-	// @mio:end
-	// @mio:lite const canOverflow = () => false
 	const ctx = createSheetContext(props, emit, page, owner, useFormFactor(), canOverflow, slots)
 	const surface = createSheetSurface(ctx, slots, canOverflow)
 	const { overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls } = surface
-	// @mio:standard
 	// #ifdef APP-IOS
 	const { glassSurface, glassPeek, glassPeekShadowStyle, glassBackgroundStyle,
 		useNativeBackdrop, nativeBackdropId, nativeBackdropEl, nativeBackdropStyle, glassTint } = surface
 	// #endif
-	// @mio:end
 	const stopWindowWatch = watchSheetWindow(ctx)
 	const visibility = createSheetVisibility(ctx)
 
@@ -239,14 +226,11 @@
 		}
 	}
 	// #endif
-	// @mio:standard
 	const { layerId } = ctx
 	const { layer : cornerLayer, layerKey : cornerKey, onLayerInit, headerStyle, mainStyle } = ctx.corner
 	// #ifdef APP-IOS
 	const { mainId, mainEl } = ctx.corner
 	// #endif
-	// @mio:end
-	// @mio:lite const headerStyle = {}, mainStyle = {}
 	const { close } = ctx.motion
 
 	// #ifndef MP-WEIXIN || APP-ANDROID
@@ -309,9 +293,7 @@
 		stopWindowWatch()
 		ctx.content.dispose()
 		ctx.motion.stopAnims()
-		// @mio:standard
 		ctx.corner.clear()
-		// @mio:end
 	})
 
 	defineExpose<MioSheetExpose>({ close })
@@ -349,7 +331,6 @@
 		opacity: 0;
 	}
 
-	/* @mio:standard */
 	/* #ifdef APP-IOS */
 	.mio-sheet-panel-transparent {
 		background-color: transparent;
@@ -389,7 +370,6 @@
 		overflow: hidden;
 	}
 	/* #endif */
-	/* @mio:end */
 
 	.mio-sheet-stack-shield {
 		position: absolute;
@@ -451,7 +431,6 @@
 		width: 360px;
 	}
 
-	/* @mio:standard */
 	/* #ifdef APP-ANDROID */
 	/* 连续曲率的面板由原生底色层绘制。 */
 	.mio-sheet-panel-native {
@@ -469,7 +448,6 @@
 		bottom: 0;
 	}
 	/* #endif */
-	/* @mio:end */
 
 	/* 主体：铺满面板，头部在上、内容区在下 */
 	.mio-sheet-body-fill {

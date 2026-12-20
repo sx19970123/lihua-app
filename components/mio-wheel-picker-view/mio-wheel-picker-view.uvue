@@ -7,7 +7,6 @@
 		<!-- #ifndef APP-IOS || APP-ANDROID -->
 		<view v-for="column in columnCount" :key="column" class="mio-wheel-picker-view-column">
 		<!-- #endif -->
-			<!-- @mio:omit :use-native -->
 			<mio-wheel-picker v-if="columns[column - 1]?.status === 'ready'"
 				:options="columns[column - 1].options" :model-value="columns[column - 1].value"
 				:item-size="extent" :visible-count="rows" :haptics="haptics" :use-native="props.useNative"
@@ -48,10 +47,8 @@
 		options: WheelPickerNode[]
 		/** 固定等宽列数，也是联动深度。 */
 		columnCount: number
-		// @mio:standard
 		/** 各列共用的 iOS 系统滚轮开关，默认关闭。切换时保留联动数据。 */
 		useNative?: boolean
-		// @mio:end
 		/** 仅在当前节点未声明 children 且不是叶子时加载下一列。 */
 		loadChildren?: WheelPickerLoadChildren
 		/** 所有列共用的行高，单位为 px。 */

@@ -1,7 +1,5 @@
 // 遮罩·进度：唯一写口（页面内层与原生层同帧下发）、显隐补间、外部逐帧驱动
-// @mio:standard
 import { updateMaskProgress } from './mask-manager'
-// @mio:end
 import type { MaskContext } from '../mask-context'
 
 export type MaskMotion = {
@@ -21,9 +19,7 @@ export const createMaskMotion = (ctx : MaskContext) : MaskMotion => {
 	// 透明遮罩靠背景色隐去，宿主始终可响应触摸。
 	const syncOpacity = () => {
 		const opacity = ctx.props.transparent ? 1 : ctx.progress
-		// @mio:standard
 		if (ctx.nativeOn && updateMaskProgress(ctx, opacity)) return
-		// @mio:end
 		ctx.platform.write(opacity)
 	}
 
@@ -35,19 +31,15 @@ export const createMaskMotion = (ctx : MaskContext) : MaskMotion => {
 		if (on !== ctx.shown.value) {
 			ctx.shown.value = on
 		}
-		// @mio:standard
 		if (on && ctx.nativeReady && !ctx.nativeOn) {
 			ctx.nativeOn = true
 			ctx.native.attachNative()
 		}
-		// @mio:end
 		syncOpacity()
-		// @mio:standard
 		if (!on && ctx.nativeOn) {
 			ctx.nativeOn = false
 			ctx.native.detachNative()
 		}
-		// @mio:end
 	}
 
 	// 取消未完成的显隐过渡。

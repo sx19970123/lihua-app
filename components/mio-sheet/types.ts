@@ -1,8 +1,6 @@
 import type { StyleValue } from 'vue'
 import type { BackBehavior } from '@/utils/mio/components/back-manager'
-// @mio:standard
 import type { GlassOptions } from '@/utils/mio/components/glass'
-// @mio:end
 
 export interface MioSheetProps {
 	// 各形态共用的面板，包含背景、标题和正文。位移和尺寸由组件维护。
@@ -53,12 +51,10 @@ export interface MioSheetProps {
 	radius?: number
 	// 手机卡片的底角取不到屏幕圆角时的兜底半径（px），覆盖全局兜底
 	radiusBottom?: number
-	// @mio:standard
 	// 面板使用非交互玻璃背景，不接管拖动手势。
 	glass?: GlassOptions
 	// 省略时随默认 Q 弹关闭按钮启用。自定义玻璃插槽可显式开启。
 	allowGlassOverflow?: boolean | null
-	// @mio:end
 }
 
 export type MioSheetEmit = {

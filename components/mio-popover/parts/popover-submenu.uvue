@@ -3,7 +3,6 @@
 		<!-- #ifdef APP-ANDROID -->
 		<view v-if="!leaving" class="mio-popover-shadow" />
 		<!-- #endif -->
-		<!-- @mio:omit :glass -->
 		<popover-surface :surface-style="surfaceStyle" :glass="props.glass">
 			<view v-if="pinned" class="mio-submenu-return" @touchmove.stop.prevent>
 				<menu-return :icon="panel.option.icon" :label="panel.option.label" :interactive="interactive" @back="back" />
@@ -29,9 +28,7 @@
 	// #endif
 	import MenuReturn from '@/shared/mio/menu-return.uvue'
 	import { MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
-	// @mio:standard
 	import type { MioPopoverProps } from '../types'
-	// @mio:end
 	import { createPopoverMotion } from '../core/popover-motion'
 	import { menuGeometry } from '../core/preview-presentation'
 	import type { SubmenuLookup } from '../core/submenus'
@@ -48,10 +45,8 @@
 		childId: number | null
 		/** 返回上一级或整个弹出层退场。 */
 		leaving: boolean
-		// @mio:standard
 		/** 沿用根面板的玻璃配置。 */
 		glass?: MioPopoverProps['glass']
-		// @mio:end
 	}>()
 	const emit = defineEmits<{
 		/** 请求回到上一层。 */

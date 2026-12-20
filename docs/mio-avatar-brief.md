@@ -6,7 +6,7 @@
 
 打开[头像组原型](./prototypes/avatar-group.html)，实际操作三组示例。原型以交互效果为准，正式示例沿用仓库 Demo 的页面结构、字号和主题。原型里的 HTML、DOM、CSS 过渡和浏览器动画只用于展示效果。正式代码使用 uni-app x 和仓库已有的 Mio Motion。仅提取需要的示例插画，放在示例资源中，勿让组件依赖示例。
 
-先读根目录 AGENTS.md、[组件规范](../skills/create-component.md)、[Mio 设计语言](../skills/mio-design/SKILL.md)及其组合、动效、图标分册。按规范参考 sard 的 avatar 和 avatar-group，核对 [Motion API](./mio-motion-api.md)、[五端执行与回退](./mio-motion-scene.md#五端执行与回退)。排查平台问题使用项目的 cross-platform-pitfalls。源码放 components/mio-*/，不改生成包。保持 App → Mio UI 的依赖方向，普通实现覆盖 Lite 和标准版。
+先读根目录 AGENTS.md、[组件规范](../skills/create-component.md)、[Mio 设计语言](../skills/mio-design/SKILL.md)及其组合、动效、图标分册。按规范参考 sard 的 avatar 和 avatar-group，核对 [Motion API](./mio-motion-api.md)、[五端执行与回退](./mio-motion-scene.md#五端执行与回退)。排查平台问题使用项目的 cross-platform-pitfalls。源码放 components/mio-*/，不改生成包。保持 App → Mio UI 的依赖方向，保留普通实现和平台回退。
 
 ## 1. 头像本体
 
@@ -39,5 +39,5 @@
 
 - 先完成头像本体及回退，再做静态组与溢出，最后逐个接入上述三组 Motion 交互。每一步实际运行和修正，勿停在方案描述。
 - 在 pages/component/ 提供两个独立 Demo，登记路由与组件菜单。头像页展示三种内容、回退、尺寸、形状、描边及装饰溢出。组页面复现原型三个场景，补测真实 Badge 组合。更新接入说明、公开类型、测试和相关待办。遵循现有发布清单约定，未验证的项目保持待验收。不要顺带启动其他新组件。
-- 自动化重点覆盖回退优先级、布局计算、max 边界、稳定 key、事件顺序、动画中断和清理。检查 320px、375px、暗色、长昵称、无图片、重复增删、快速折返、滚动冲突、两组同时存在与离页返回。用 npm run mio:test 和 npm run mio:check 验证两版。若修改主题源，另跑 npm run theme 与 npm run theme:check。
+- 自动化重点覆盖回退优先级、布局计算、max 边界、稳定 key、事件顺序、动画中断和清理。检查 320px、375px、暗色、长昵称、无图片、重复增删、快速折返、滚动冲突、两组同时存在与离页返回。用 npm run mio:test 和 npm run mio:check 验证行为和发布包。若修改主题源，另跑 npm run theme 与 npm run theme:check。
 - 交付时列出改动、用法、实际测试结果、已知限制。iOS、Android、鸿蒙、Web、微信小程序分别标明编译、模拟器、真机和未测场景，记录 Motion 实际路径及回退。编译通过不等同于交互通过。

@@ -2,7 +2,7 @@
 
 0.1.0 · Android、鸿蒙、iOS、Web、微信小程序 · [实施与验证](./mio-motion.md) · [类型定义](../shared/mio/motion/types.ts) · [调试页](../pages/component/motion.uvue)
 
-Mio Motion 将一组目标、时间关系和结束条件交给同一个执行器。Android 标准版用 Kotlin 随显示时钟更新 View，鸿蒙标准版用 ArkTS 和 DisplaySync 驱动元素与独立绘制层，iOS 标准版优先提交 Core Animation，Web 使用 Web Animations，微信小程序使用视图层过渡和 WXS 手势。单纯移动[渐变或遮罩](#渐变与遮罩)可走平台动画。[数字融合与前景虚化](#数字融合与前景虚化)在 Android 标准版使用 Canvas，在 iOS 标准版由 Metal 绘制，在 Web 和微信使用 Canvas 2D。真实布局、格式化与自定义回调共用脚本时钟。调用方可以查询实际路径。
+Mio Motion 将一组目标、时间关系和结束条件交给同一个执行器。Android 用 Kotlin 随显示时钟更新 View，鸿蒙用 ArkTS 和 DisplaySync 驱动元素与独立绘制层，iOS 优先提交 Core Animation，Web 使用 Web Animations，微信小程序使用视图层过渡和 WXS 手势。单纯移动[渐变或遮罩](#渐变与遮罩)可走平台动画。[数字融合与前景虚化](#数字融合与前景虚化)在 Android 使用 Canvas，在 iOS 由 Metal 绘制，在 Web 和微信使用 Canvas 2D。真实布局、格式化与自定义回调共用脚本时钟。调用方可以查询实际路径。
 
 首版提供三种联动入口。给一组已知目标编排动作时用 `timeline`，单轴拖动与简单映射用 [`bindDrag`](#拖动联动)。多个节点需要共享进度、手势或条件时，用 [`fx.scene`](#共享运动值与多节点绑定) 声明整组关系。支持[二维手势与松手决策](#二维手势与松手决策)。[平台表](./mio-motion-scene.md#五端执行与回退)列出了哪些计算能交给执行端。
 
@@ -15,14 +15,11 @@ import { createMotion, motion } from '@/shared/mio/motion/index'
 import type { Playback, MotionProps } from '@/shared/mio/motion/index'
 ```
 
-使用 [Mio UI 发布包](./mio-ui.md#在新项目里使用)时，`npm run mio:build` 已随 UI 生成同版的 `mio-motion`。完整复制该版的 `uni_modules/` 即可。单独使用 Motion 时执行 `npm run motion:build`，从下表选择一个版本，将其中的模块复制到目标工程同名目录。
+使用 [Mio UI 发布包](./mio-ui.md#在新项目里使用)时，`npm run mio:build` 已包含 Motion 和所需插件，直接使用 `dist/mio/uni_modules/` 中的模块。
 
-| 版本 | 生成目录 | 内容 |
-| --- | --- | --- |
-| Lite | `dist/motion/lite/uni_modules/` | 只需 `mio-motion`。包含 Web 和微信执行层，App 使用通用实现 |
-| 标准版 | `dist/motion/standard/uni_modules/` | `mio-motion` 与 `mio-native-motion`。Android、鸿蒙和 iOS 均需让插件源码参与编译，使用自定义基座时同步更新基座 |
+单独使用 Motion 时执行 `npm run motion:build`，将 `dist/motion/uni_modules/` 中的 `mio-motion` 与 `mio-native-motion` 一起复制到目标工程的 `uni_modules/`。Android、鸿蒙和 iOS 均需让插件源码参与编译，使用自定义基座时同步更新基座。
 
-外部工程改从 `@/uni_modules/mio-motion/index` 导入。同一个应用只使用一个入口，确保节点写入权由同一份模块管理。Motion 不依赖 Vue、业务代码或 Mio UI。运行基座缺少插件时，普通轨道自动改用通用实现，无法绘制的渐变和文字遮罩保留原样。数字融合返回未激活的句柄，由调用方显示完整目标数字。Web 和微信在两版中的执行逻辑相同。
+外部工程改从 `@/uni_modules/mio-motion/index` 导入。同一个应用只使用一个入口，确保节点写入权由同一份模块管理。Motion 不依赖 Vue、业务代码或 Mio UI。运行基座缺少插件时，普通轨道自动改用通用实现，无法绘制的渐变和文字遮罩保留原样。数字融合返回未激活的句柄，由调用方显示完整目标数字。
 
 ### 刷新率策略
 
@@ -50,17 +47,17 @@ motion.to(title, { opacity: 1, duration: 160, frameRate: 'system' })
 
 单次选项只影响本次请求，省略即继承全局值。同一屏幕由所有窗口和动画共享，单次 `system` 只表示本次不单独申请高刷。其他任务和全局窗口偏好仍可能让屏幕以高刷新率运行。示例见[管道回放](../laboratory/motion/pipe-motion.uvue)。
 
-**Android 标准版**在播放、跟手或收尾期间才请求高刷。按当前分辨率下的最高显示模式选取目标值。Android 15 起使用 [View.setRequestedFrameRate](https://developer.android.com/reference/android/view/View#setRequestedFrameRate(float))，更早版本在能定位所属窗口时使用 [preferredRefreshRate](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#preferredRefreshRate)。失焦或同一目标的最后一个请求结束时归还偏好，避免覆盖宿主随后设定的新值。系统决定实际刷新率。当前只在 [60 Hz 手机](./mio-motion.md#android-真机验证)验证了默认路径和开关切换。
+**Android**在播放、跟手或收尾期间才请求高刷。按当前分辨率下的最高显示模式选取目标值。Android 15 起使用 [View.setRequestedFrameRate](https://developer.android.com/reference/android/view/View#setRequestedFrameRate(float))，更早版本在能定位所属窗口时使用 [preferredRefreshRate](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#preferredRefreshRate)。失焦或同一目标的最后一个请求结束时归还偏好，避免覆盖宿主随后设定的新值。系统决定实际刷新率。当前只在 [60 Hz 手机](./mio-motion.md#android-真机验证)验证了默认路径和开关切换。
 
-**iOS 标准版**从 iOS 18 起，全局 `maximum` 为每个前台窗口场景登记一个被动的 [UIUpdateLink](https://developer.apple.com/documentation/uikit/uiupdatelink/preferredframeraterange)，窗口失活时解除。切换全局 `system` 会撤销窗口偏好。静止时没有常驻的连续帧请求。
+**iOS**从 iOS 18 起，全局 `maximum` 为每个前台窗口场景登记一个被动的 [UIUpdateLink](https://developer.apple.com/documentation/uikit/uiupdatelink/preferredframeraterange)，窗口失活时解除。切换全局 `system` 会撤销窗口偏好。静止时没有常驻的连续帧请求。
 
 选用 `maximum` 时，iOS 15 起原生动画组和显示时钟按屏幕上限设置首选刷新率。手势接管后使用 [UIUpdateLink 连续更新](https://developer.apple.com/documentation/uikit/uiupdatelink/requirescontinuousupdates)，iOS 15–17 使用 [CADisplayLink](https://developer.apple.com/documentation/quartzcore/cadisplaylink/preferredframeraterange)。松手、取消或停止移动约 160ms 后解除，下一次移动重新请求。手势按坐标直接提交。
 
 在 iPhone 上，将 `CADisableMinimumFrameDurationOnPhone` 以布尔值 `true` 合并到项目根目录的 [Info.plist](../Info.plist)，重新打包含插件的基座。参见 [uni-app x 的 iOS 打包配置](https://doc.dcloud.net.cn/uni-app-x/collocation/app-nativeresource-ios.html)。选择 `maximum` 时，120 Hz 屏幕的请求范围是 80–120 Hz，首选 120 Hz。60 Hz 屏幕沿用默认范围。实际帧率受负载、低电量模式和温度等条件影响，详见 [Apple ProMotion 指南](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays)。
 
-**鸿蒙标准版**使用共享的 [DisplaySync](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionClock.ets)。选择 `maximum` 时向系统申请 60 至 120 Hz 的期望范围。实际频率由系统决定。最后一项任务停止或窗口隐藏后解除帧订阅。回调频率只反映调度，不能推算已经上屏的帧数。
+**鸿蒙**使用共享的 [DisplaySync](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionClock.ets)。选择 `maximum` 时向系统申请 60 至 120 Hz 的期望范围。实际频率由系统决定。最后一项任务停止或窗口隐藏后解除帧订阅。回调频率只反映调度，不能推算已经上屏的帧数。
 
-Lite、Web 和微信小程序保留现有调度。
+Web 和微信小程序保留现有调度。
 
 ## 最小用法
 
@@ -96,7 +93,7 @@ onBeforeUnmount(() => fx.dispose())
 
 Mio UI 的[公开动效预设](./mio-motion.md#动效组件的公开范围)只保留 `mio-motion-transition`。滑块联动、开关形变、树节点收展等由各组件内部编排。使用这些组件的页面无需额外包裹动效标签。
 
-[`mio-motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) 已加入 Mio UI 两版清单，供 [Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 共用。可在「组件 → 基础 → 显隐过渡」与原版对照。单独构建的 Motion 包只提供引擎及对应平台实现。
+[`mio-motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) 已加入 Mio UI 发布清单，供 [Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 共用。可在「组件 → 基础 → 显隐过渡」与原版对照。单独构建的 Motion 包只提供引擎及对应平台实现。
 
 ```vue
 <mio-motion-transition :show="visible" name="modal"
@@ -194,9 +191,9 @@ job.resume()
 - `state` 为 `running`、`paused`、`finished`、`cancelled` 或 `failed`。`duration` 是单轮时长，`time` 是考虑往返方向的当前轮时间。延时与缓动会影响实际位移，不能用 `time / duration` 直接推断屏幕上的位置。零时长可能同步完成，回调中避免读取尚未完成赋值的句柄变量。
 - `path` 为 `android`、`harmony`、`ios`、`web`、`weixin`、`script` 或 `instant`。`reason` 提供选择通用路径或失败的原因。自动选择通用路径会通知 `onFallback`。写入不可恢复地失败会通知 `onError`。指定 `createMotion({ driver: 'script' })` 可做对照，主动选择通用实现不报回退。
 
-鸿蒙和 Android标准版将整组[原始轨道](../shared/mio/motion/platform/native/native-tracks.ts)分别交给 [ArkTS 播放器](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionPlayback.ets)和 [Kotlin](../uni_modules/mio-native-motion/utssdk/app-android/MotionPlayback.kt)。变换、透明度、渐变、数字融合和前景虚化可混合编排。按原始角度和两轴缩放独立求值，支持多圈旋转、负缩放、镜像过零、循环和反向。用独立的 `<view :flatten="false">` 包含运动内容，挂载后再提交。任一目标不可写，或组内包含普通颜色、布局、圆角或自定义 `effect`，整组使用通用时钟。
+鸿蒙和 Android 将整组[原始轨道](../shared/mio/motion/platform/native/native-tracks.ts)分别交给 [ArkTS 播放器](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionPlayback.ets)和 [Kotlin](../uni_modules/mio-native-motion/utssdk/app-android/MotionPlayback.kt)。变换、透明度、渐变、数字融合和前景虚化可混合编排。按原始角度和两轴缩放独立求值，支持多圈旋转、负缩放、镜像过零、循环和反向。用独立的 `<view :flatten="false">` 包含运动内容，挂载后再提交。任一目标不可写，或组内包含普通颜色、布局、圆角或自定义 `effect`，整组使用通用时钟。
 
-普通补间和时间线在 iOS 和 Web 可以整组执行已知的变换、透明度和渐变位移，普通补间提交端点和曲线。弹簧、多轴异步和大角度旋转按需要预采样。单通道超过 600 个关键点、存在中段离散跳变、负缩放或相邻采样角度相差至少 180°，都会整组使用通用时钟。需要数值绘制、颜色、圆角、布局或插件不可用时也走通用时钟。原生执行过程中丢失图层时按经过时间接续。已回退的任务不会因暂停、反向或跳转再次试探同一个插件。启动新任务时会重新选择。`fx.scene` 在 Android、鸿蒙和 iOS 标准版由原生显示时钟采样，允许负缩放和多圈旋转。
+普通补间和时间线在 iOS 和 Web 可以整组执行已知的变换、透明度和渐变位移，普通补间提交端点和曲线。弹簧、多轴异步和大角度旋转按需要预采样。单通道超过 600 个关键点、存在中段离散跳变、负缩放或相邻采样角度相差至少 180°，都会整组使用通用时钟。需要数值绘制、颜色、圆角、布局或插件不可用时也走通用时钟。原生执行过程中丢失图层时按经过时间接续。已回退的任务不会因暂停、反向或跳转再次试探同一个插件。启动新任务时会重新选择。`fx.scene` 在 Android、鸿蒙和 iOS 由原生显示时钟采样，允许负缩放和多圈旋转。
 
 Web 为透明度、变换和渐变位移分别保留缓动曲线，组内共用文档时间起点。全部完成后写入最终样式并释放动画。缺少可用的 `Element.animate()`、部分节点提交失败或播放中被浏览器撤销时，整组切到通用时钟。
 
@@ -252,10 +249,10 @@ if (fade.active) {
 ```
 
 - 挂载失败时 `active` 为 `false`，`reason` 说明原因，保留原文或原样式。先判断 `active` 再编排。无效参数同步抛错。用 `light.path` 看绘制端，用 `job.path` 或 `group.path` 看本次播放实际走的路径。平台接管期间，`light.value` 是上一次脚本写入的进度，暂停、跳转、取消和完成时同步，不逐帧回传。
-- 鸿蒙标准版的单行文字在 `from.surface` 传入与原文字重叠的空 `<native-view>`。遮罩、斜向渐变和角度动画直接把空 `<native-view>` 用作目标。普通背景支持固定的横向或纵向渐变，需独占 `background-image`。详见[鸿蒙绘制示例](#鸿蒙绘制宿主)。
-- Android 标准版用 `LinearGradient` 绘制。只平移时复用着色器，也可在原生时间线上改变色标、方向和宽度。文字使用已排版、背景透明的独立叶节点。Vapor 自绘文字由父视图覆盖层合成，建议独立包一层，避免和其他前景重叠。无法隔离时保留原文。释放会移除自己的绘制层。
-- 只移动中心点时，iOS 标准版使用 Core Animation，Web 使用 Web Animations，微信小程序 WebView 使用 CSS 过渡。这三端的颜色、停靠点、方向或宽度变化由通用时钟采样。各端在 `scene` 中绑定渐变进度时也使用通用时钟。播放限制见[播放控制和诊断](#播放控制和诊断)。
-- Android、鸿蒙和 iOS 需要包含新版插件的基座、独立视图和已排版的文字图层。Lite、旧基座、强制兼容模式和无法取字形时保留静态内容。已有 iOS 遮罩不会被覆盖。Web 和微信两版都提供绘制层，强制兼容时由脚本更新样式。使用支持文字裁切与 CSS 遮罩的渲染器，并为渐变预留独立的背景属性。
+- 鸿蒙的单行文字在 `from.surface` 传入与原文字重叠的空 `<native-view>`。遮罩、斜向渐变和角度动画直接把空 `<native-view>` 用作目标。普通背景支持固定的横向或纵向渐变，需独占 `background-image`。详见[鸿蒙绘制示例](#鸿蒙绘制宿主)。
+- Android 用 `LinearGradient` 绘制。只平移时复用着色器，也可在原生时间线上改变色标、方向和宽度。文字使用已排版、背景透明的独立叶节点。Vapor 自绘文字由父视图覆盖层合成，建议独立包一层，避免和其他前景重叠。无法隔离时保留原文。释放会移除自己的绘制层。
+- 只移动中心点时，iOS 使用 Core Animation，Web 使用 Web Animations，微信小程序 WebView 使用 CSS 过渡。这三端的颜色、停靠点、方向或宽度变化由通用时钟采样。各端在 `scene` 中绑定渐变进度时也使用通用时钟。播放限制见[播放控制和诊断](#播放控制和诊断)。
+- Android、鸿蒙和 iOS 需要包含新版插件的基座、独立视图和已排版的文字图层。旧基座、强制兼容模式和无法取字形时保留静态内容。已有 iOS 遮罩不会被覆盖。Web 和微信都提供绘制层，强制兼容时由脚本更新样式。使用支持文字裁切与 CSS 遮罩的渲染器，并为渐变预留独立的背景属性。
 - `pause()`、`cancel()`、`finish()` 都保留当前绘制层。`dispose()` 可重复调用，恢复挂载前的样式。换目标、卸载或长期停用时由调用方释放。更换颜色方案时重新挂载。参见[调试页的扫光示例](../pages/component/motion/recipes.ts)和[平台记录](./mio-motion.md#渐变遮罩与文字拆分)。
 
 ### 鸿蒙绘制宿主
@@ -298,7 +295,7 @@ if (ink.active && fill.active && mask.active) {
 
 ### 准备宿主
 
-使用固定尺寸的独立 `<view :flatten="false">`，保留一份用于朗读和回退的普通文本。Android 和 iOS 标准版把空宿主交给原生层。鸿蒙标准版用同尺寸的空 `<native-view>` 代替 `<view>`。各端均在布局完成后挂载。Web 和微信在宿主内放一张等大的 `<canvas type="2d">`，用 `uni.createCanvasContextAsync` 按组件和唯一 id 取得 `handle.getContext('2d')`。画布由文字层独占，调用方只设置显示尺寸，Motion 管理位图尺寸。取得画布前若已切换场景，忽略旧回调。详见[调试页实现](../laboratory/motion/morph-stage.uvue)。
+使用固定尺寸的独立 `<view :flatten="false">`，保留一份用于朗读和回退的普通文本。Android 和 iOS 把空宿主交给原生层。鸿蒙用同尺寸的空 `<native-view>` 代替 `<view>`。各端均在布局完成后挂载。Web 和微信在宿主内放一张等大的 `<canvas type="2d">`，用 `uni.createCanvasContextAsync` 按组件和唯一 id 取得 `handle.getContext('2d')`。画布由文字层独占，调用方只设置显示尺寸，Motion 管理位图尺寸。取得画布前若已切换场景，忽略旧回调。详见[调试页实现](../laboratory/motion/morph-stage.uvue)。
 
 ```ts
 // host 为 128 × 64 的已布局视图。Android、鸿蒙和 iOS 可省略 context 字段。
@@ -369,8 +366,8 @@ fx.timeline()
 
 - 播放句柄保留暂停、继续、跳转、反向、取消和立即结束。也能用 `s.bind(digits, { value: t, blur: t.map([0, .5, 1], [0, 3, 0]) })` 绑定共享进度或手势。见[十种编排](../laboratory/motion/morph.ts)。
 - 中途换目标先更新调用方保留的文本。若 `digits.retarget('789')` 返回 `true`，旧任务停止，当前轮廓和填色成为新起点，`value` 归零，`blur` 保留。再调用 `fx.to(digits, { value: 1, blur: 0, duration: 600 })` 即可接续。位数不同、宿主失效或绘制失败时返回 `false`，调用方显示完整目标文字。
-- `digits.path` 是绘制端。Android 标准版为 `android`，鸿蒙标准版为 `harmony`，iOS 标准版为 `ios`，都可用原生显示时钟。强制兼容时保留原生绘制，时钟改用脚本。Web 和微信分别为 `web`、`weixin`，播放句柄的 `path` 为 `script`。原生播放中 `digits.value` 和 `digits.blur` 只反映脚本最近一次同步的值，可在暂停或跳转后读取。
-- 文案或尺寸超出支持范围、画布不可用、App Lite 或基座缺少插件时，挂载会返回 `active === false` 和 `reason`。宿主未挂载或形态参数非法会抛出异常。更新原生代码后重编包含 `mio-native-motion` 的基座。各端的预期路径见[调试页排查](./mio-motion.md#调试页排查)。
+- `digits.path` 是绘制端。Android 为 `android`，鸿蒙为 `harmony`，iOS 为 `ios`，都可用原生显示时钟。强制兼容时保留原生绘制，时钟改用脚本。Web 和微信分别为 `web`、`weixin`，播放句柄的 `path` 为 `script`。原生播放中 `digits.value` 和 `digits.blur` 只反映脚本最近一次同步的值，可在暂停或跳转后读取。
+- 文案或尺寸超出支持范围、画布不可用、App 基座缺少插件时，挂载会返回 `active === false` 和 `reason`。宿主未挂载或形态参数非法会抛出异常。更新原生代码后重编包含 `mio-native-motion` 的基座。各端的预期路径见[调试页排查](./mio-motion.md#调试页排查)。
 - 每个宿主同时只保留一个文字层。普通播放取消或结束保留画面，重新挂载会撤销旧层的进度与虚化任务。卸载时调用 `digits.dispose()` 或 `fx.dispose()`。
 
 ## 共享运动值与多节点绑定
@@ -479,7 +476,7 @@ const drag = fx.bindDrag(hitArea, {
 
 `drag.active` 表示绑定仍有效，`drag.value` 是最近一次通知或外部设置的值。用 `drag.set(px)` 同步受控值，回写相同档位不会中断拖动。宽度变化时先用 `drag.dispose()` 解除绑定，再从 `drag.value` 取最后的档位并按新行程折算位置。
 
-Android 标准版在专用触摸区域安装 `OnTouchListener`，首个触点决定本轮动作。请给热区和联动目标显式设置 `:flatten="false"`，避免和其他原生触摸监听器共用同一个热区。沿主轴开始拖动后才阻止父级拦截，跨轴滑动交给外层滚动。鸿蒙使用 ArkTS 监听 UniElement 的主触点，iOS 使用 UIKit 手势。三端都在触摸回调中直接写入位置，松手后按需推进收尾。新的补间接管时可以取回未按步长取整的连续位置。微信中途解绑只能使用最近回传的位置，详见[微信拖动接入](#微信拖动接入)。
+Android 在专用触摸区域安装 `OnTouchListener`，首个触点决定本轮动作。请给热区和联动目标显式设置 `:flatten="false"`，避免和其他原生触摸监听器共用同一个热区。沿主轴开始拖动后才阻止父级拦截，跨轴滑动交给外层滚动。鸿蒙使用 ArkTS 监听 UniElement 的主触点，iOS 使用 UIKit 手势。三端都在触摸回调中直接写入位置，松手后按需推进收尾。新的补间接管时可以取回未按步长取整的连续位置。微信中途解绑只能使用最近回传的位置，详见[微信拖动接入](#微信拖动接入)。
 
 ### 微信拖动接入
 
@@ -532,7 +529,7 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 
 ## 验证
 
-- `npm run mio:test` 验证共享逻辑、[数字融合与虚化](../scripts/mio-tests/motion-morph.mjs)、[渐变与遮罩](../scripts/mio-tests/motion-gradient.mjs)、[运动值与联动](../scripts/mio-tests/motion-scene.mjs)、[Web 与微信执行层](../scripts/mio-tests/motion-platform.mjs)和页面生命周期，`npm run mio:check` 检查 Motion、UI 两套交付物各自的 Lite 和标准版。
+- `npm run mio:test` 验证共享逻辑、[数字融合与虚化](../scripts/mio-tests/motion-morph.mjs)、[渐变与遮罩](../scripts/mio-tests/motion-gradient.mjs)、[运动值与联动](../scripts/mio-tests/motion-scene.mjs)、[Web 与微信执行层](../scripts/mio-tests/motion-platform.mjs)和页面生命周期，`npm run mio:check` 检查 Motion 独立包和 UI 完整包的依赖与入口。
 - 本机装有 Chrome 或 Edge 时运行 `npm run motion:test:web`，可用 `MIO_BROWSER` 指定可执行文件路径。脚本使用临时配置和空白页，直接验证浏览器动画与触摸取消，不需要启动开发服务器。
 - `npm run motion:test:harmony` 直接运行 ArkTS 轨道、场景、触摸交接、字形和渐变计算。系统时钟与窗口由测试替身提供，绘制和实际调度另见[鸿蒙真机验证](./mio-motion.md#鸿蒙真机验证)。
 - Android 设备解锁并授权 ADB 后，运行 `npm run motion:test:android -- <设备序列号>`。需要 Android SDK（API 35+、Build Tools、platform-tools）、JDK、Kotlin 编译器和 zip。可设 `ANDROID_HOME`、`JAVA_HOME`、`KOTLIN_HOME`，macOS 也会查找本机 HBuilderV 的 JDK 与 Kotlin。脚本临时签名、安装独立随机包，检查轨道位置、表达式、触摸和绘制，结束后卸载。完整 UTS 链路另见 [Android 真机验证](./mio-motion.md#android-真机验证)。

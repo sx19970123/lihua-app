@@ -36,10 +36,7 @@ export const cardForm : SheetForm = {
 		return { left: inset, right: inset }
 	},
 	cls : (customCorners : boolean) : string => {
-		// @mio:standard
 		return customCorners ? 'mio-sheet-panel-native' : 'mio-sheet-panel-card'
-		// @mio:end
-		// @mio:lite return 'mio-sheet-panel-card'
 	},
 	radii : (win : SheetWindow, props : SheetProps) : { top : number, bottom : number } => {
 		return cardRadiiOf(props, cardInsetOf(win, props))

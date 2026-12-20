@@ -103,7 +103,7 @@ export function useCalendarPress(colors: () => CalendarColors, rounded: () => bo
 		// #endif
 	}
 
-	// Lite 或原生层不可用时按触区分组，连续点击不会将上一格的波纹搬到新格。
+	// 原生层不可用时按触区分组，连续点击不会将上一格的波纹搬到新格。
 	const waveGroups = computed(() => {
 		const groups: Record<string, RippleWave[]> = {}
 		for (const wave of press.waves.value) {

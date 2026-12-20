@@ -28,7 +28,6 @@
 				<!-- 阴影独立于圆角裁切，跟随面板入场，退场前移除投影节点。 -->
 				<view v-if="phase !== 'leaving' && shadowStyle != null" class="mio-popover-shadow" :style="shadowStyle" />
 				<!-- #endif -->
-				<!-- @mio:omit :glass -->
 				<popover-surface :root-class="props.rootClass" :surface-style="surfaceStyle" :glass="props.glass">
 					<view ref="viewport" class="mio-popover-viewport">
 						<scroll-view class="mio-popover-scroll" :class="{ 'mio-popover-scroll-static': !scrollable }"
@@ -48,7 +47,6 @@
 			</view>
 		</view>
 		<!-- 子面板与定位组同级，宽度和触区不受父菜单滚动视口裁剪。 -->
-		<!-- @mio:omit :glass -->
 		<popover-submenu v-for="(id, index) in ids" :key="id" :panel-id="id"
 			:order="1001 + index" :child-id="ids[index + 1] ?? null" :glass="props.glass"
 			:leaving="submenus.isLeaving(id)"

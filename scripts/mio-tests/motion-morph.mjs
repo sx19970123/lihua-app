@@ -317,7 +317,7 @@ test('iOS 只下发字形、原始轨道与控制命令，跳转、反播与改�
     assert.equal(paint.active, false)
 })
 
-test('iOS Lite、旧基座和未就绪宿主可识别静态回退，原生时钟拒绝后沿用绘制层', () => {
+test('iOS 缺少原生实现、旧基座和未就绪宿主可识别静态回退，原生时钟拒绝后沿用绘制层', () => {
     const node = host()
     for (const backend of [undefined, createBridge({}), createBridge({
         attachMotionMorph() { throw new Error('undefined class') },

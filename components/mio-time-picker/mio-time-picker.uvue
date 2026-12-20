@@ -2,7 +2,6 @@
 	<view class="mio-time-picker" :class="props.rootClass" :style="rootStyle">
 		<view v-for="(column, index) in columns" :key="column.unit" class="mio-time-picker-column">
 			<text class="mio-time-picker-unit mio-t-sm mio-c-secondary">{{ column.unit }}</text>
-			<!-- @mio:omit :use-native -->
 			<mio-wheel-picker :options="column.options" :model-value="column.value" :size="props.size"
 				:use-native="props.useNative" @update:model-value="onSelect(index, $event)" />
 		</view>
@@ -21,9 +20,7 @@
 	defineOptions({ externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<MioTimePickerProps>(), {
 		precision: 'second', size: 'default',
-		// @mio:standard
 		useNative: true,
-		// @mio:end
 	})
 	const emit = defineEmits<{
 		/** 同步本次滚动选中的完整时间。 */

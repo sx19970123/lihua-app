@@ -1,11 +1,9 @@
 <template>
-	<!-- @mio:standard -->
 	<!-- #ifdef APP-IOS -->
 	<native-switch v-if="native" :checked="progress === 1" :disabled="!!props.disabled" :locked="busy || !!props.readonly"
 		:tint="nativeTint" :thumb-tint="thumbColors?.base ?? ''" :root-class="props.rootClass" :root-style="props.rootStyle"
 		@select="nativeSelect" @unavailable="nativeFailed = true" />
 	<!-- #endif -->
-	<!-- @mio:end -->
 	<view v-if="viewActive" class="mio-switch" :class="props.rootClass" :style="rootStyle">
 		<view :style="{ marginLeft: inset, marginRight: railRight, minWidth: minTravel + 'px', height: height + 'px' }" />
 		<view ref="railElement" class="mio-switch-rail" :style="{ left: inset, right: railRight, top: inset, bottom: inset }" />
@@ -67,12 +65,10 @@
 </template>
 
 <script setup lang="ts">
-// @mio:standard
 // #ifdef APP-IOS
 import NativeSwitch from './parts/native-switch.uvue'
 import { isIOSAtLeast } from '@/utils/mio/components/platform'
 // #endif
-// @mio:end
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMioTheme } from '@/utils/mio/theme'
 import { darkPalette, lightPalette, resolveColors } from '@/utils/mio/components/color'
@@ -110,7 +106,6 @@ const slots = defineSlots<{
 const theme = useMioTheme()
 const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
 const thumbColors = computed(() => props.thumbColor && !props.disabled ? resolveColors(props.thumbColor, theme.isDark) : null)
-// @mio:standard
 // #ifdef APP-IOS
 const nativeSupported = isIOSAtLeast(26)
 const nativeFailed = ref(false)
@@ -121,8 +116,6 @@ const nativeTint = computed(() => resolveColors(props.checkedColor, theme.isDark
 // #ifndef APP-IOS
 const native = computed(() => false)
 // #endif
-// @mio:end
-// @mio:lite const native = computed(() => false)
 // 以默认轨道高度为基准，按比例计算把手尺寸和位移。
 const height = computed(() => SWITCH_HEIGHT[props.size] ?? SWITCH_HEIGHT.default)
 const scale = computed(() => height.value / SWITCH_HEIGHT.default)
@@ -171,9 +164,7 @@ const interaction = useSwitchInteraction(
 		emit('change', next)
 	})
 const { progress, pull, maxStretch, thumbStretch, collision, busy, touchStart, touchMove, touchEnd, mouseDown } = interaction
-// @mio:standard
 const { nativeSelect } = interaction
-// @mio:end
 // 仅移动视觉层，根节点、轨道量测与触区保持原位。
 const shape = computed(() => {
 	// 回弹末帧的微小位移可能被序列化为科学计数法，App 无法解析这样的 px 值。

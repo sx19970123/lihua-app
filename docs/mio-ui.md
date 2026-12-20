@@ -1,8 +1,8 @@
 # Mio UI 接入与迁移
 
-本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 56 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
+Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和完整类型。当前[发布清单](../scripts/mio-components.json)包含 56 个组件。原有模块 ID、标签、导入路径和属性默认值沿用原标准版。
 
-[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。两版 UI 都随包提供同版的 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块) 和 [Switch](#开关) 的全部自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
+[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。Mio UI 随包提供 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块) 和 [Switch](#开关) 的全部自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
 
 ## 在本仓库开发
 
@@ -16,7 +16,7 @@
 | 工具与主题 | `utils/mio/` | `uni_modules/mio-ui/utils/` |
 | 样式 | `styles/mio/` | `uni_modules/mio-ui/styles/` |
 | 模块元数据 | `scripts/mio-package.json` | `uni_modules/mio-ui/package.json` |
-| 原生插件 | `uni_modules/mio-native-*/` | 标准版的 `uni_modules/mio-native-*/` |
+| 原生插件 | `uni_modules/mio-native-*/` | `uni_modules/mio-native-*/` |
 
 例如，本仓库从 `@/components/mio-sheet/types` 导入 `MioSheetExpose`，从 `@/utils/mio/theme` 导入 `useMioTheme`。全局样式引用 `@/styles/mio/tokens.scss` 和 `@/styles/mio/typography.scss`。构建后，外部工程使用下节的模块路径。
 
@@ -67,13 +67,13 @@
 
 ### 文字提示
 
-[Tooltip](./mio-tooltip.md) 在 Lite 和标准版均可使用。将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
+使用 [Tooltip](./mio-tooltip.md) 时，将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
 
 气泡默认随锚点原位移动，拖动时可像[文字提示 Demo](../pages/component/tooltip.uvue) 一样传入 `movement` 实时避让。祖先裁切时可用 `mio-overflow-visible`，跨层遮挡时可用 `position="fixed"`。固定定位默认在页面滚动时收起，详见[跟随与裁切](./mio-tooltip.md#跟随与裁切)。
 
 ### 头像与头像组
 
-[Avatar 示例](../pages/component/avatar.uvue)展示图片、文字、图标、加载失败回退以及 `#decoration` 装饰层。[AvatarGroup 示例](../pages/component/avatar-group.uvue)可以滑动查看昵称、展开成员、切换网格和连续增删。两版都可以直接使用。
+[Avatar 示例](../pages/component/avatar.uvue)展示图片、文字、图标、加载失败回退以及 `#decoration` 装饰层。[AvatarGroup 示例](../pages/component/avatar-group.uvue)可以滑动查看昵称、展开成员、切换网格和连续增删。
 
 ```vue
 <template>
@@ -173,7 +173,7 @@
 | `completed` | 独立时保留满环 | 独立时保留满圆 |
 | `failed` | 保留进度，显示失败色和图标 | 保留扇形比例，外环和扇形显示失败色 |
 
-- 标准版在 Android 自动使用 [mio-native-progress-circle](../uni_modules/mio-native-progress-circle/)，无需传额外属性。圆环和扇形从入场、加载、进度变化到退场都由同一个原生绘制层处理，遮罩和中心内容的透明度随同一帧更新。升级时请一并更新标准版的原生插件。Lite、其他平台和 Android 插件挂载失败时沿用普通实现。
+- Android 自动使用 [mio-native-progress-circle](../uni_modules/mio-native-progress-circle/)，无需传额外属性。圆环和扇形从入场、加载、进度变化到退场都由同一个原生绘制层处理，遮罩和中心内容的透明度随同一帧更新。升级时请一并更新原生插件。其他平台和 Android 插件挂载失败时沿用普通实现。
 - `value` 和 `phase` 与横条共用相同的取值和插值规则。支持 Sard 的 `percent` 写法，同时传入时以 `value` 为准。进度达到 100 仍等待调用方确认完成。包裹内容时，切到 `completed` 后用 460ms 散开并撤去遮罩，保留原图。Android 遇到掉帧时会适当延长退场，避免跳过镂空和扩散。初始已完成或离屏时完成的任务不会在返回后重播退场。
 - `size` 是外径。数字和 `40px` 指定像素，`50%` 取被包裹元素短边的一半。独立时默认 48px，最大 1024px。包裹内容时默认 `auto`，圆环取短边的 50% 并限制在 24–64px，扇形取 40% 并限制在 24–48px。外径和散开范围始终受短边约束。
 - `root-class` 和 `root-style` 作用于外壳。可由插槽内容撑起外壳，或直接指定外壳宽高。需要圆角裁切时把圆角设在外壳上。微信小程序动态改尺寸时可同步更新外壳样式以触发重新量测。
@@ -245,15 +245,15 @@
 
 [开关 Demo](../pages/component/switch.uvue) 的「外观与交互」默认使用 Motion。普通开关由跟手层同步移动滑钮并调整填充透明度。带文字、图标、`#track-content` 或 `before-change` 的开关使用 Motion 通用手势。按压拉伸、越界牵引、触壁压缩和回弹共用 Motion 时钟。异步确认前保持已提交端点，拒绝时不触发 `change`。
 
-标准版 Android、鸿蒙和 iOS 需要包含新版 `mio-native-motion` 的基座，才能启用滑钮位移和填充透明度的原生联动。旧基座会自动使用 Motion 通用手势。显式开启 `use-native` 且满足系统条件时由 UISwitch 接管。
+Android、鸿蒙和 iOS 需要包含新版 `mio-native-motion` 的基座，才能启用滑钮位移和填充透明度的原生联动。旧基座会自动使用 Motion 通用手势。显式开启 `use-native` 且满足系统条件时由 UISwitch 接管。
 
 ### 滑块
 
-[滑块 Demo](../pages/component/slider.uvue) 和 [公开类型](../components/mio-slider/types.ts) 展示了两版共用的自绘轨道、把手与手势。标准版还可开启 [iOS 系统滑块](#ios-系统滑块)和[玻璃滑块](#玻璃滑块)。
+[滑块 Demo](../pages/component/slider.uvue) 和 [公开类型](../components/mio-slider/types.ts) 展示了自绘轨道、把手与手势。还可开启 [iOS 系统滑块](#ios-系统滑块)和[玻璃滑块](#玻璃滑块)。
 
-两版自绘滑块都使用 [Mio Motion](./mio-motion.md#首版联动回归)。普通单把手实色滑块由跟手层同步移动把手和填充。双把手、渐变、玻璃、标记、分隔缝、非整档末段和自定义把手使用 Motion 通用手势。点按滑行、按压变形、读数换边、松手惯性和回弹都由 Motion 播放。标准版显式开启 `use-native` 时优先选择符合条件的系统滑块。
+自绘滑块使用 [Mio Motion](./mio-motion.md#首版联动回归)。普通单把手实色滑块由跟手层同步移动把手和填充。双把手、渐变、玻璃、标记、分隔缝、非整档末段和自定义把手使用 Motion 通用手势。点按滑行、按压变形、读数换边、松手惯性和回弹都由 Motion 播放。显式开启 `use-native` 时优先选择符合条件的系统滑块。
 
-`motion-driver` 默认 `auto`，设为 `script` 可固定使用 Motion 通用手势。滑块「音量」和开关「外观与交互」通过组件引用的只读 `motionPath` 显示实际路径。取值为 `android`（标准版 Android 原生手势）、`harmony`（标准版鸿蒙手势）、`ios`（标准版 iOS 原生手势）、`web`（Web 指针）、`weixin`（微信 WXS）、`script`（Motion 通用手势）或 `system`（系统控件）。
+`motion-driver` 默认 `auto`，设为 `script` 可固定使用 Motion 通用手势。滑块「音量」和开关「外观与交互」通过组件引用的只读 `motionPath` 显示实际路径。取值为 `android`（Android 原生手势）、`harmony`（鸿蒙原生手势）、`ios`（iOS 原生手势）、`web`（Web 指针）、`weixin`（微信 WXS）、`script`（Motion 通用手势）或 `system`（系统控件）。
 
 ```vue
 <mio-slider v-model="volume" :value-formatter="formatVolume" @change="saveVolume" />
@@ -273,7 +273,7 @@
 
 #### iOS 系统滑块
 
-标准版在 iOS 26+ 上可用 `use-native` 开启 [UISlider](https://developer.apple.com/documentation/uikit/uislider)，默认关闭。首次接入或更新插件后，需重新编译包含 `mio-native-slider` 的 iOS 基座。只更新页面代码无法装入原生插件。
+在 iOS 26+ 上可用 `use-native` 开启 [UISlider](https://developer.apple.com/documentation/uikit/uislider)，默认关闭。首次接入或更新插件后，需重新编译包含 `mio-native-slider` 的 iOS 基座。只更新页面代码无法装入原生插件。
 
 ```vue
 <mio-slider v-model="volume" use-native @change="saveVolume" />
@@ -296,7 +296,7 @@
 
 ### 玻璃滑块
 
-标准版的 `mio-slider` 和 [`mio-segmented`](../components/mio-segmented/types.ts) 都可以在 iOS 26+ 上开启玻璃滑块。两者默认关闭，仅接受 `glass.enabled`。玻璃只用在移动的把手或选中块上，固定使用 `regular`，关闭系统交互动效。位置、按压和落位仍由组件控制。自绘时，整组禁用或设备不支持玻璃都会显示普通滑块。
+`mio-slider` 和 [`mio-segmented`](../components/mio-segmented/types.ts) 都可以在 iOS 26+ 上开启玻璃滑块。两者默认关闭，仅接受 `glass.enabled`。玻璃只用在移动的把手或选中块上，固定使用 `regular`，关闭系统交互动效。位置、按压和落位仍由组件控制。自绘时，整组禁用或设备不支持玻璃都会显示普通滑块。
 
 ```vue
 <mio-slider v-model="volume" :glass="{ enabled: true }" />
@@ -308,7 +308,7 @@
 
 ### 普通弹出层与动态锚点
 
-`mio-popover` 与 `mio-menu` 已列入 Lite 和标准版。单个触发器可直接使用 [`#anchor` 示例](../pages/component/popover.uvue)。列表里的多个触发器可共用一个 `usePopover<T>()` 控制器，在列表外放置一个绑定 `:controller` 的 `mio-popover`。调用 `openAt({ value, readRect, onClose, onClosed })` 打开普通面板，默认插槽接收 `{ value, close }`。锚点仍在原位，无需提供预览副本。
+`mio-popover` 与 `mio-menu` 已列入发布清单。单个触发器可直接使用 [`#anchor` 示例](../pages/component/popover.uvue)。列表里的多个触发器可共用一个 `usePopover<T>()` 控制器，在列表外放置一个绑定 `:controller` 的 `mio-popover`。调用 `openAt({ value, readRect, onClose, onClosed })` 打开普通面板，默认插槽接收 `{ value, close }`。锚点仍在原位，无需提供预览副本。
 
 `readRect()` 异步返回页面逻辑像素坐标 `{ left, top, width, height }`，锚点失效时返回 `null`。列表换序后可调用 `refresh()` 重新定位。可选的 `onClose` 在开始关闭时调用，`onClosed` 在面板释放后调用。宿主未挂载或面板正忙时 `openAt` 返回 `false`。
 
@@ -325,11 +325,11 @@
 - 自绘模式下，`root-class`、`root-style` 传给按钮的可见外壳。`block` 同时铺满按钮和定位区域。弹层内容默认宽 216px，窄窗口下会收窄。直接组合 `mio-popover` 时可用 `anchor-block` 和 `content-width` 分别控制这两个尺寸。
 - `@expand` 和 `@select` 与 `mio-menu` 一致，收到完整选项。需要连续选择时给对应项设置 `closeOnSelect: false`，并由页面更新 `checked`。
 - 按钮 `disabled`、`loading` 或没有可展示的选项时，菜单无法打开，已打开的菜单会收起。异步加载菜单内容时可用 `{ key: 'pending', loading: true }` 占一行。
-- 标准版可传 `:glass="{ enabled: true, interactive: true }"` 同时开启按钮和菜单的液态玻璃，按钮的按压回弹由 `interactive` 控制。
+- 可传 `:glass="{ enabled: true, interactive: true }"` 同时开启按钮和菜单的液态玻璃，按钮的按压回弹由 `interactive` 控制。
 
 #### 系统按钮菜单
 
-标准版在 iOS 26 及以上可使用 `use-native`，默认关闭。开启时由 UIKit 同时管理按钮、菜单、手势与过渡。原生模式忽略整个 `glass` 配置，`root-class` 和 `root-style` 作用于按钮宿主，菜单尺寸、圆角和动画由系统决定。
+在 iOS 26 及以上可使用 `use-native`，默认关闭。开启时由 UIKit 同时管理按钮、菜单、手势与过渡。原生模式忽略整个 `glass` 配置，`root-class` 和 `root-style` 作用于按钮宿主，菜单尺寸、圆角和动画由系统决定。
 
 ```vue
 <mio-button-menu icon="settings" type="secondary" aria-label="追番偏好"
@@ -344,7 +344,7 @@
 
 #### 共用原生图标
 
-标准版的原生按钮菜单、长按菜单、滚轮和分段器共用 `mio-icon` 解析逻辑。内置图标仍用原名称。自定义库通过 `registerIconFamily` 注册，使用 `family:name` 引用。iOS 需要能读取该字体的单个字形，页面的 `@font-face` 别名与已登记的字体名不同，可额外传入 `iosFontName`（PostScript 名）。该字段不会安装字体，字体资源仍由应用提供。
+原生按钮菜单、长按菜单、滚轮和分段器共用 `mio-icon` 解析逻辑。内置图标仍用原名称。自定义库通过 `registerIconFamily` 注册，使用 `family:name` 引用。iOS 需要能读取该字体的单个字形，页面的 `@font-face` 别名与已登记的字体名不同，可额外传入 `iosFontName`（PostScript 名）。该字段不会安装字体，字体资源仍由应用提供。
 
 系统分段器支持各段独立使用文字或图标。自定义图标无法解析时会[回退到自绘分段器](#玻璃滑块)，调用方无需再维护一份图标映射。
 
@@ -380,8 +380,8 @@ function actions(item: Series): MioMenuOptions {
 - `menuOptions` 可传数组或同步函数。函数在按压准备阶段就可能运行，只读取数据。空数组不会打开预览。整层异步加载时先返回 `[{ key: 'pending', loading: true }]`，在 `open` 中请求并更新当前卡片的数据。子菜单把同样的占位项放入 `children`，在 `expand` 中加载。按卡片标识隔离请求，在关闭时取消或丢弃过期结果。
 - `open(item)` 在预览开始展示时触发，`close(item)` 在退场或离开页面时触发。提前松手和预排版取消都不发送这对事件。进入子菜单只发 `expand(item, option)`，选择操作发 `select(item, option)`。连续勾选由页面更新 `checked`。程序可调用 `context.close()` 收起。
 - 原卡轻点走 Trigger 的 `click(item)`，禁用长按仍可轻点。预览轻点走 `preview-click(item)`，原生由系统的预览提交回调决定。拖动后松手或点击遮罩不会触发预览点击。
-- 标准版 `use-native` 默认关闭。iOS 26+ 开启后，UIKit 直接预览触发视图，接管手势与动画，忽略 `glass`。初始配置无法完整展示、平台不支持或绑定失败时，复用自绘预览。已展示的原生菜单如果更新为不支持的内容会先收起，下次按压重新判定。两种菜单使用同一套 `mio-native-menu` 和 `mio-native-icon` 插件，切换新版时需重新编译 iOS 基座。
-- 请为回退提供 `#preview`，与原卡使用同一个组件和尺寸。只在自绘路径渲染副本，`content-width`、`root-class`、`root-style` 作用于自绘菜单面板。自绘菜单内容默认宽 250px，窄屏会自动收窄。Lite 不传 `use-native` 和 `glass`。
+- `use-native` 默认关闭。iOS 26+ 开启后，UIKit 直接预览触发视图，接管手势与动画，忽略 `glass`。初始配置无法完整展示、平台不支持或绑定失败时，复用自绘预览。已展示的原生菜单如果更新为不支持的内容会先收起，下次按压重新判定。两种菜单使用同一套 `mio-native-menu` 和 `mio-native-icon` 插件，切换新版时需重新编译 iOS 基座。
+- 请为回退提供 `#preview`，与原卡使用同一个组件和尺寸。只在自绘路径渲染副本，`content-width`、`root-class`、`root-style` 作用于自绘菜单面板。自绘菜单内容默认宽 250px，窄屏会自动收窄。
 - 自绘长按菜单与[长按预览](#长按预览仓库开发版)共用触发器和浮层动画。提前松手时卡片平滑复位，滑动或多指触摸会取消长按。
 - 圆角卡片给触发器设置同样的圆角，例如 `:root-style="{ borderRadius: MIO_RADIUS + 'px', overflow: 'hidden' }"`。系统预览和阴影共用触发器的圆角，内联样式可直接传给原生，使用 `root-class` 时读取生效的像素值。
 - 自绘长按菜单与按钮菜单、独立菜单共用加载行样式。需要系统原生加载效果时保留整层单条占位并省略 `label`。
@@ -428,12 +428,12 @@ const popover = usePopover<Series>()
 - 按需加载子菜单时，预先设置 `children: [{ key: 'loading', loading: true }]`。空数组会被当作没有子菜单。每次进入任意一级分支，根菜单的 `@expand` 收到当前父选项。页面按需发起请求、去重并替换 `children`，保留父项的稳定 `key`。空结果可放一条禁用提示，移除分支则自动退回。更新数据不会重复触发展开，也不会重新打开已返回的子菜单。
 - 各层的选项 `key` 在同一层内保持唯一。菜单移位或分支失效时，当前滑选会取消，用户可以重新按下。
 - 使用稳定的列表键。修改当前对象的字段可以同步刷新预览。更换条目对象、移除触发器或隐藏页面会结束当前预览。
-- [普通点击弹出](../pages/component/popover.uvue) 继续用 `#anchor`，无需控制器或预览插槽。标准版可在面板上加 `:glass="{ enabled: true }"`，菜单本身保持透明。
+- [普通点击弹出](../pages/component/popover.uvue) 继续用 `#anchor`，无需控制器或预览插槽。可在面板上加 `:glass="{ enabled: true }"`，菜单本身保持透明。
 
 ## 在新项目里使用
 
 1. 已拿到发布包时，直接使用其中的 `uni_modules/`。从源码生成发布包时，在仓库根目录使用 Node.js 22.18 或更高版本运行 `npm run mio:build`。
-2. 两套构建结果分别在 `dist/mio/lite/uni_modules/` 和 `dist/mio/standard/uni_modules/`。将选定版本的模块复制到目标工程的 `uni_modules/`。切换版本时完整替换旧的 Mio 模块，保留其他业务模块。Lite 包含 `mio-ui` 和 `mio-motion`。标准版还包含两个模块各自声明的 `mio-native-*` 插件。首次接入或更新 `mio-native-motion` 后，重编包含该插件的 iOS 自定义基座。旧基座即使能播放普通图层动画，也可能缺少[数字融合接口](./mio-motion.md#调试页排查)。
+2. 将 `dist/mio/uni_modules/` 中的 `mio-ui`、`mio-motion` 和随附的 `mio-native-*` 模块一起复制到目标工程的 `uni_modules/`。升级时完整替换对应的 Mio 模块，保留其他业务模块。原 Lite 项目也需要补齐插件。首次接入或更新原生插件后，重新构建包含相应插件的 App 运行包或自定义基座。仅更新页面代码可能缺少[数字融合接口](./mio-motion.md#调试页排查)。
 3. 在 `App.uvue` 的全局样式引入变量与排版类。宿主有自己的全局样式时，把原来的样式保留在后面。
 
 ```scss
@@ -459,24 +459,25 @@ function save() {
 </script>
 ```
 
-| 能力 | Lite | 标准版 |
-| --- | --- | --- |
-| 普通组件与基础 API | 保留 | 保留 |
-| 框架内置 input、picker-view、scroll-view、触感等 | 按平台支持 | 按平台支持 |
-| Switch、Slider、Segmented、单列与多列滚轮的系统控件 | 无 use-native 属性 | 支持时用 use-native 开启，不可用时回退 |
-| Slider 和 Segmented 的玻璃滑块 | 无 glass 属性与相关类型 | iOS 26+ 支持 glass.enabled，优先使用已开启且可用的系统控件 |
-| Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | 无 glass 属性与相关类型 | iOS 26+ 按能力使用，Sheet 另有 allow-glass-overflow |
-| Modal、Calendar 面板、ImageCropper 全屏过渡与复原按钮 | Web 使用浏览器动画，微信使用视图层过渡，App 使用通用时钟 | Web、微信与 Lite 相同，Android、鸿蒙和 iOS 优先使用原生图层动画。无法整组执行时回退通用时钟 |
-| ImageCropper 旋转、镜像、移动与复原 | Motion 通用时钟 | 固定选区的旋转和镜像优先使用 [Android](./mio-motion.md#android-真机验证)、[鸿蒙](./mio-motion.md#鸿蒙真机验证) 或 [iOS](./mio-motion.md#ios-原生联动验证) 原生联动。需要重新布局、复原或插件不可用时，整组沿用[通用时钟](./mio-motion.md#连续动画接管) |
-| 微信单轴跟手 | 普通单把手 Slider 和无内容 Switch 内部使用 [WXS 拖动容器](./mio-motion.md#微信拖动接入安排) | 与 Lite 相同，不新增公开组件或页面接线 |
-| [Motion 数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化) | Web、微信使用 Canvas 2D。App 由调用方显示完整目标文字 | Web、微信与 Lite 相同。Android 使用 Canvas，鸿蒙使用独立 native-view 与 ArkGraphics2D，iOS 使用 Core Text 和 Metal。绘制不可用时由调用方显示完整目标文字 |
-| 自研插件 | 不包含。遮罩覆盖页面内容区，圆角、按压等使用普通实现 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
+### 平台能力与回退
 
-鸿蒙 App 使用分段器、滑块等组件的触感反馈时，Lite 和标准版都需要宿主在 [`harmony-configs/entry/src/main/module.json5`](../harmony-configs/entry/src/main/module.json5) 的 `module.requestPermissions` 中加入 `{ "name": "ohos.permission.VIBRATE" }`，保留宿主原有入口和权限，重新构建并安装运行包。触感反馈还受手机「声音和振动 → 系统触感反馈」控制。
+| 能力 | 默认行为与可选增强 |
+| --- | --- |
+| 框架内置 input、picker-view、scroll-view、触感等 | 按平台支持 |
+| Switch、Slider、Segmented、单列与多列滚轮的系统控件 | 支持时可用 `use-native` 开启，不可用时回退 |
+| Slider 和 Segmented 的玻璃滑块 | iOS 26+ 支持 `glass.enabled`，优先使用已开启且可用的系统控件 |
+| Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | iOS 26+ 按能力使用，Sheet 另有 `allow-glass-overflow` |
+| Modal、Calendar 面板、ImageCropper 全屏过渡与复原按钮 | Web 使用浏览器动画，微信使用视图层过渡，Android、鸿蒙和 iOS 优先使用原生图层动画。无法整组执行时回退通用时钟 |
+| ImageCropper 旋转、镜像、移动与复原 | 固定选区的旋转和镜像优先使用 [Android](./mio-motion.md#android-真机验证)、[鸿蒙](./mio-motion.md#鸿蒙真机验证) 或 [iOS](./mio-motion.md#ios-原生联动验证) 原生联动。需要重新布局、复原或插件不可用时，整组沿用[通用时钟](./mio-motion.md#连续动画接管) |
+| 微信单轴跟手 | 普通单把手 Slider 和无内容 Switch 内部使用 [WXS 拖动容器](./mio-motion.md#微信拖动接入安排)，无需页面接线 |
+| [Motion 数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化) | Web、微信使用 Canvas 2D。Android 使用 Canvas，鸿蒙使用独立 native-view 与 ArkGraphics2D，iOS 使用 Core Text 和 Metal。绘制不可用时由调用方显示完整目标文字 |
+| 自研插件 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 
-标准版在 Android、iOS 和鸿蒙 App 上通过 [mio-native-mask](../uni_modules/mio-native-mask/) 补齐内容区外的遮罩。升级插件后需重建运行包。默认覆盖导航栏和 tabBar，传入 `:cover-tab-bar="false"` 可保留底栏操作。`transparent` 只隐藏底色，仍拦截覆盖区域内的点击。可从[遮罩示例](../pages/component/mask.uvue)进入「tab 页自检」核对。
+鸿蒙 App 使用分段器、滑块等组件的触感反馈时，需要宿主在 [`harmony-configs/entry/src/main/module.json5`](../harmony-configs/entry/src/main/module.json5) 的 `module.requestPermissions` 中加入 `{ "name": "ohos.permission.VIBRATE" }`，保留宿主原有入口和权限，重新构建并安装运行包。触感反馈还受手机「声音和振动 → 系统触感反馈」控制。
 
-标准版保留原有的局部增强，例如抽屉的关闭按钮和裁剪工具栏。并非所有控件同时提供玻璃与系统模式。正在使用标准版专属属性或类型的页面，迁入 Lite 时先删除这些引用。Lite 发布时只取生成的 Lite 目录，开发仓库包含标准版源码。
+在 Android、iOS 和鸿蒙 App 上通过 [mio-native-mask](../uni_modules/mio-native-mask/) 补齐内容区外的遮罩。升级插件后需重建运行包。默认覆盖导航栏和 tabBar，传入 `:cover-tab-bar="false"` 可保留底栏操作。`transparent` 只隐藏底色，仍拦截覆盖区域内的点击。可从[遮罩示例](../pages/component/mask.uvue)进入「tab 页自检」核对。
+
+抽屉关闭按钮和裁剪工具栏等局部增强保持原有行为。各组件支持的玻璃与系统控件选项以对应的属性定义为准。
 
 ## 公历与时间
 
@@ -512,7 +513,7 @@ function clearSelection(action: { clear: () => void }) {
 | 组件 | 选择方式 | 值与交互 |
 | --- | --- | --- |
 | `mio-calendar` | `mode` 为 `single`、`multiple`、`range`，`precision` 为 `year`、`month`、`day` | 默认绑定公历字符串 `YYYY`、`YYYY-MM` 或 `YYYY-MM-DD`。通过 `visible-month` 或实例的 `locate(value)` 定位，浏览不会改选值。 |
-| `mio-time-picker` | `hour`、`minute`、`second` | 默认使用 24 小时制 `HH`、`HH:mm` 或 `HH:mm:ss`。标准版默认开启 `use-native`，不支持时由滚轮回退。Lite 只保留普通滚轮，调用方可省略这一属性。 |
+| `mio-time-picker` | `hour`、`minute`、`second` | 默认使用 24 小时制 `HH`、`HH:mm` 或 `HH:mm:ss`。默认开启 `use-native`，不支持时由滚轮回退。 |
 | `mio-datetime-picker` | 单选和范围共用同一组件，支持从年到秒的六档精度 | 默认按精度截取 `YYYY-MM-DD HH:mm:ss`。点时间打开滚轮，切换起止时间时保留草稿。再点高亮时间或组件内的留白，一次提交两端的修改。纯日期精度隐藏时间。 |
 | `mio-swiper` | `v-model` 为逻辑页号，`min`、`max` 为闭区间，`height` 单位 px | 默认插槽提供逻辑页号 `index`、是否为当前页 `active` 和从 0 开始的可复用页位 `position`。最多同时保留三页，翻页后同一 `position` 可对应新的 `index`。横滑或外部更新页码都可翻页，真实边界不循环。 |
 
@@ -632,18 +633,30 @@ const time = ref('0930')
 - 切换账号、筛选条件或列表来源时，给 `mio-refresh-scroll` 传更新后的 `:source-key="listKey"`。组件会清理上一轮的刷新、分页和量测。业务请求若会直接修改外部数组，也要由业务侧校验数据源。更换内联函数本身不会重置列表。
 - `mio-steps` 按实际容器宽度定位。无法自动观察尺寸变化时，通过组件引用调用 `refresh()` 重测。
 
-## 新组件与版本维护
+## 新组件与发布维护
 
 - 公共组件使用默认 easycom，在 `components/` 下新建与目录同名的入口，例如 `components/mio-calendar/mio-calendar.uvue`。组件私有实现留在本组件目录，按需补 `types.ts`、`core/`、`core/platform/` 和 `parts/`。
 - 多个组件共用的视图和交互逻辑放在 `shared/mio/`，按功能归入 `sheet/`、`calendar/`、`popover/`、`wheel/` 等子目录。共享视图显式导入，例如 `import TagSurface from '@/shared/mio/tag-surface.uvue'`。公共工具放 `utils/mio/`，公共样式放 `styles/mio/`。普通逻辑避免依赖宿主页面、业务 store 或其他组件的私有实现。
 - 微信 WXS 用相对路径引用。以 `mio-refresh-scroll` 为例，私有的 `scroll-guard.wxs` 放在组件目录，复用的 `drag-guard.wxs` 放在 `shared/mio/`。构建时会同时转换并校验 `<script src>` 和 WXS 中的 `require()` 路径。
-- 开发期间可直接在宿主的 Demo 验证。准备交付时，在 `scripts/mio-components.json` 追加名称。清单外的组件不会进入两个版本。被其他公共组件引用的组件也要登记。UI 和 Motion 的版本及依赖分别维护在 `scripts/mio-package.json` 和 `scripts/motion-package.json`。`npm run motion:build` 可单独构建引擎。
-- 源码默认就是标准版。仅标准版代码用独占行的 `// @mio:standard` 和 `// @mio:end` 包住，不嵌套。模板和样式分别使用 HTML、CSS 注释。仅一行的普通回退可以在区块外写 `// @mio:lite 实际代码`。两个版本共用同一标签时，在前一行写 `<!-- @mio:omit :glass -->` 让 Lite 只删除该绑定。属性值用双引号，多个绑定以空格分开。
-- 专属视图用 `parts/native-*.uvue`。需要整文件排除的其他实现登记到 `scripts/build-mio.mjs` 的 `standardOnly`。平台条件编译只控制平台，版本标记只控制交付版本。生成后的代码无需执行版本脚本。
-- 核对主题用 `npm run theme:check`。修改取色规则后运行 `npm run theme` 再检查。运行 `npm run mio:test` 验证行为，`npm run mio:check` 检查入口、版本标记、原生依赖和包内引用，`npm run mio:build` 重建两份产物。生成目录不用于手工开发。
+- 开发期间可直接在宿主的 Demo 验证。准备交付时，在 `scripts/mio-components.json` 追加名称。清单外的组件不会进入发布包。被其他公共组件引用的组件也要登记。UI 和 Motion 的版本及依赖分别维护在 `scripts/mio-package.json` 和 `scripts/motion-package.json`。`npm run motion:build` 可单独构建引擎。
+- 原生视图放在 `parts/native-*.uvue`，按目标平台做条件编译。原生能力不可用时检查普通实现，特别是交互、事件顺序与尺寸。
+- 核对主题用 `npm run theme:check`。修改取色规则后运行 `npm run theme` 再检查。运行 `npm run mio:test` 验证行为，`npm run mio:check` 检查入口、原生依赖和包内引用，`npm run mio:build` 重建 UI 完整包。生成目录不用于手工开发。
 
 ## 发布前验收
 
-1. 分别用干净工程安装 Lite、标准版。测试页面直接写清单内的所有标签，不写组件 import，验证微信 `usingComponents` 每个标签都指向同名入口。按平台实际构建，在鸿蒙检查标准版 `harmony` 和 Lite 的通用路径。
-2. App 真机检查弹窗连续打开与取消、遮罩跨页和多层关闭、Sheet 露头与滚动接管、键盘聚焦时切换外观。标准版重建基座后，对照启用和停用系统控件、玻璃、Android 波纹的效果。
+1. 在干净工程安装 UI 完整包。页面直接写清单内的所有标签，不写组件 import，验证微信 `usingComponents` 每个标签都指向同名入口。按平台实际构建，检查原生执行路径和通用回退。涉及 Motion 时另验引擎独立安装。
+2. App 真机检查弹窗连续打开与取消、遮罩跨页和多层关闭、Sheet 露头与滚动接管、键盘聚焦时切换外观。重建基座后，对照启用和停用系统控件、玻璃、Android 波纹的效果。
 3. 微信重点看嵌套高度过渡、短列表刷新和上拉到底。Web 检查亮暗切换、指针拖动、键盘输入、横向滚动。裁剪器在导出过程中更换图片，确认旧结果不会覆盖新图。
+
+### 统一发布验证
+
+2026-12-20，用改造前的工作区重新构建标准版，分别与统一后的完整包和独立引擎逐文件比对。以各自的 `uni_modules/` 为根目录，文件路径清单完全一致。
+
+| 产物 | 文件数 | 字节相同 | 其余差异 |
+| --- | ---: | ---: | --- |
+| Mio UI 完整包 | 549 | 544 | UI、Motion 两个模块的 `displayName` 去掉后缀，Calendar、ProgressCircle、Tooltip 各更新一处注释 |
+| Mio Motion 独立包 | 94 | 93 | Motion 的 `displayName` 去掉后缀 |
+
+原生插件、主题值、公开类型和执行代码均保持一致。完整包内的 Motion 与独立包逐字节相同。[打包回归](../scripts/mio-tests/package.mjs)检查输出路径、模块依赖和引擎一致性。`npm run mio:test` 从 1265/1265 增至 1266/1266，`npm run mio:check`、`npm run theme:check` 和配置严格类型检查通过。
+
+HBuilderV 5.38 本地编译器分别验证两个空白工程，Web、微信小程序、Android、iOS、鸿蒙共 10 组构建通过。UI 工程引用清单内全部 56 个组件，微信 `usingComponents` 全部指向同名入口。Chrome 验证 UI 按钮渲染与独立 Motion 实例创建。三个 App 端验证到 Vapor 字节码构建，未验证基座安装或真机交互。微信未做运行验收。

@@ -1,5 +1,4 @@
 <template>
-	<!-- @mio:omit :active :interactive :tint-color :root-class :root-style -->
 	<button-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :tint-color="displayedGlassTint"
 		:round="round" :block="block" :root-class="props.rootClass" :root-style="props.rootStyle">
 		<view class="mio-button"
@@ -13,11 +12,9 @@
 				:class="[round ? 'mio-button-round' : '', surfacePressed ? 'mio-button-feedback-pressed' : '',
 					rule.border !== 'none' ? 'mio-button-feedback-inset' : '']"
 				:style="feedbackStyle" />
-			<!-- @mio:standard -->
 			<!-- #ifdef APP-ANDROID -->
 			<view ref="nativeRippleEl" class="mio-drawable-ripple-layer" />
 			<!-- #endif -->
-			<!-- @mio:end -->
 			<!-- 纯文本按钮隐藏整块内容并保留占位，加载动画在按钮中央显示。 -->
 			<view class="mio-button-content" :class="loading && icon === '' && !slots.icon ? 'mio-button-content-hidden' : contentPressable && surfacePressed ? 'mio-button-content-pressed' : ''">
 				<view v-if="icon !== '' || slots.icon || (loading && labelText === '' && !slots.default)" class="mio-button-icon-box"
@@ -81,9 +78,7 @@
 	import CountDownLabel from '@/shared/mio/count-down/count-down-label.uvue'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 	import { useMioTheme } from '@/utils/mio/theme'
-	// @mio:standard
 	import { MIO_RADIUS_MD } from '@/utils/mio/tokens'
-	// @mio:end
 	import ButtonSurface from './parts/button-surface.uvue'
 	import { useButtonStyle } from './core/button-style'
 	import { useButtonLayout } from './core/button-layout'
@@ -132,12 +127,9 @@
 	const { iconSize, labelClass, opticalLayout, iconLineClass, iconWidth, iconOnlyClass, pillStyle, countStyle } =
 		useButtonLayout(props, () => rule.value.feedback === 'content', labelText, foreground)
 
-	// @mio:standard
 	const { color, resolvedGlass, glassInteractive, glassTint, pressedGlassTint } = appearanceStyle
 	const nativeRippleEl = ref<UniElement | null>(null)
 	const press = usePressFeedback({ blocked: () => blocked.value || glassInteractive.value, singleTouch: true })
-	// @mio:end
-	// @mio:lite const press = usePressFeedback({ blocked: () => blocked.value, singleTouch: true })
 	const { pressed, suppressed: pressSuppressed, move: onTouchMove, end: onTouchEnd, cancelTouch: cancelTouchPress } = press
 	const surfacePressed = computed(() => pressed.value && !blocked.value)
 	const buttonClass = computed(() => [
@@ -148,7 +140,6 @@
 		plain.value ? props.rootClass ?? '' : ''
 	])
 
-	// @mio:standard
 	const displayedGlassTint = computed(() => surfacePressed.value ? pressedGlassTint.value ?? glassTint.value : glassTint.value)
 
 	// 原生按钮和视觉层使用同一次按压反馈。
@@ -161,8 +152,6 @@
 				&& color.value === 'secondary' && rule.value.feedback !== 'content' ? 0.20 : 0.56
 		}))
 	}
-	// @mio:end
-	// @mio:lite const onTouchStart = press.start
 	watch(appearance, press.cancel)
 
 	// 禁用与加载状态下不向外发出点击。
@@ -174,9 +163,7 @@
 <style lang="scss" scoped>
 	@import '@/styles/mio/typography.scss';
 	@import '@/styles/mio/motion.scss';
-	/* @mio:standard */
 	@import '@/styles/mio/drawable-ripple.scss';
-	/* @mio:end */
 
 	.mio-button {
 		position: relative;

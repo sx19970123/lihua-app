@@ -10,16 +10,12 @@
 </template>
 
 <script setup lang="ts">
-	// @mio:standard
 	// 全窗口遮罩：页面内容区由本组件的页面内层压暗。内容区之外在 App 上由原生条带压暗（mio-native-mask 插件），两层同值同帧；
 	// Android 和 iOS 的页顶条带跟随宿主页。鸿蒙的页顶条带与各端的 tabBar 条带由窗口承载。
 	// Web 的导航栏与 tabBar 是页内元素，本层以层序直接盖过；小程序两者皆原生，覆盖不到。
-	// @mio:end
 	// 同一宿主内需要浮在遮罩上的内容与其做同父兄弟，层序大于 999。
 	// 平台分叉（第 3 级，因小程序端元素引用无 .style）：iOS 合并原生帧，其余 App/Web 走 setProperty 直驱，小程序走 :style 载体。
-	// @mio:standard
 	// 文件分工：mask-context 共享状态；mask-platform 与 platform/ 写层与平台能力；mask-motion 进度与补间；mask-manager 登记同页实例并合成原生条带；mask-native 挂摘的转接。
-	// @mio:end
 
 	// #ifdef APP || WEB
 	import { createPlatform } from './core/platform/app'
@@ -29,10 +25,8 @@
 	// #endif
 	import type { MioMaskExpose } from './types'
 	import { createMaskContext } from './mask-context'
-	// @mio:standard
 	import { refreshNativeMasks } from './core/mask-manager'
 	import { useFormFactor } from '@/utils/mio/form-factor'
-	// @mio:end
 
 	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
 	const props = withDefaults(defineProps<{
@@ -57,14 +51,11 @@
 		(e : 'click') : void
 	}>()
 
-	// @mio:standard
 	// 宿主页：原生条带的几何与 tabBar 避让取自其内容区位置
 	let page : UniPage | null = null
 	// #ifdef APP
 	page = getCurrentInstance()?.proxy?.$page ?? null
 	// #endif
-	// @mio:end
-	// @mio:lite const page = null
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
 	const ctx = createMaskContext(props, emit, page, createPlatform)
@@ -98,7 +89,6 @@
 	// 切换背景只更新绘制，不改变遮罩层级与点击优先级。
 	watch(() => props.transparent, ctx.motion.syncOpacity)
 
-	// @mio:standard
 	// 切换 tabBar 覆盖：显示中按新范围重挂条带（页面内层底边随之同步）
 	watch(() => props.coverTabBar, () => {
 		if (ctx.nativeOn) {
@@ -116,17 +106,13 @@
 	})
 
 	// 页面内层随显示才创建：创建后补写当前进度与底边（挂原生层那一刻元素可能还不存在）
-	// @mio:end
 	watch(rootEl, (el) => {
 		if (el != null) {
 			ctx.motion.syncOpacity()
-			// @mio:standard
 			ctx.platform.syncBottom()
-			// @mio:end
 		}
 	}, { flush: 'post' })
 
-	// @mio:standard
 	// 保留登记顺序，返回时按最新进度和几何恢复。
 	onPageHide(() => {
 		// #ifdef APP-HARMONY
@@ -155,21 +141,17 @@
 			ctx.native.attachNative()
 		}
 	})
-	// @mio:end
 
 	onMounted(() => {
-		// @mio:standard
 		if (ctx.progress > 0 && ctx.nativeReady) {
 			ctx.nativeOn = true
 			ctx.native.attachNative()
 		}
-		// @mio:end
 		ctx.motion.syncOpacity()
 	})
 
 	onBeforeUnmount(() => {
 		ctx.motion.cancelTween()
-		// @mio:standard
 		if (ctx.hideTimer != null) {
 			clearTimeout(ctx.hideTimer)
 			ctx.hideTimer = null
@@ -177,7 +159,6 @@
 		if (ctx.nativeOn) {
 			ctx.native.detachNative()
 		}
-		// @mio:end
 	})
 
 	defineExpose({ setProgress })

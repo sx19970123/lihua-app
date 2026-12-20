@@ -1,9 +1,7 @@
 <template>
 	<view class="mio-input">
-		<!-- @mio:standard -->
 		<input-surface :active="glassActive" :interactive="glassInteractive" :tint-color="glassTint"
 			:round="shape === 'round'" :root-class="props.rootClass" :root-style="props.rootStyle">
-		<!-- @mio:end -->
 			<view class="mio-input-card" :style="[cardStyle, plainRootStyle]" :class="[plainRootClass, cardClasses]">
 				<view v-if="slots.prepend" class="mio-input-prepend">
 					<slot name="prepend" />
@@ -29,9 +27,7 @@
 					<slot name="append" />
 				</view>
 			</view>
-		<!-- @mio:standard -->
 		</input-surface>
-		<!-- @mio:end -->
 		<!-- 启用强度条时预留一行，输入或清空密码时只切换显隐 -->
 		<view v-if="password && showStrength" class="mio-input-strength"
 			:class="modelValue ? 'mio-input-strength-show' : ''">
@@ -55,12 +51,10 @@
 import type { StyleValue } from 'vue'
 import { getPasswordStrength } from '@/utils/mio/password-strength'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
-// @mio:standard
 import InputSurface from './parts/input-surface.uvue'
 import { resolveGlassOptions } from '@/utils/mio/components/glass'
 import type { GlassOptions } from '@/utils/mio/components/glass'
 import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
-// @mio:end
 
 defineOptions({ externalClasses: ['root-class'] })
 
@@ -71,10 +65,8 @@ const props = defineProps<{
 	rootStyle?: StyleValue
 	// 输入值（v-model）
 	modelValue: string
-	// @mio:standard
 	// 聚焦期间保持当前输入节点，失焦后切换玻璃外壳。
 	glass?: GlassOptions
-	// @mio:end
 	// 密码模式
 	password?: boolean
 	// 空值提示。
@@ -109,7 +101,6 @@ const emit = defineEmits<{
 }>()
 
 const slots = useSlots()
-// @mio:standard
 const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
 // 聚焦时保留同一个输入节点，避免切换外壳中断输入法。
 const focusedGlass = ref<boolean | null>(null)
@@ -121,18 +112,13 @@ const plainRootStyle = computed(() => glassActive.value ? undefined : normalizeS
 watch(() => props.disabled || props.readonly, (blocked) => {
 	if (blocked) focusedGlass.value = null
 })
-// @mio:end
-// @mio:lite const plainRootClass = computed(() => props.rootClass)
-// @mio:lite const plainRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 const cardClasses = computed(() => ({
 	'mio-input-round': props.shape === 'round',
 	'mio-input-sm': props.size === 'small',
 	'mio-input-lg': props.size === 'large',
 	'mio-input-disabled': props.disabled,
-	// @mio:standard
 	'mio-input-card-glass': glassActive.value
-	// @mio:end
 }))
 
 // 密码明文切换（默认隐藏）
@@ -161,17 +147,13 @@ function onInput(e: UniInputEvent) {
 // 可编辑时通知调用方聚焦。
 function onFocus() {
 	if (props.disabled || props.readonly) return
-	// @mio:standard
 	focusedGlass.value = glassActive.value
-	// @mio:end
 	emit('focus')
 }
 
 // 失焦后通知调用方。
 function onBlur() {
-	// @mio:standard
 	focusedGlass.value = null
-	// @mio:end
 	emit('blur')
 }
 
@@ -208,13 +190,11 @@ function togglePassword() {
 	border-radius: var(--mio-radius-md);
 }
 
-/* @mio:standard */
 .mio-input-card-glass {
 	background-color: transparent;
 	/* 保留普通版的 1px 布局占位，轮廓由玻璃表面绘制。 */
 	border-color: transparent;
 }
-/* @mio:end */
 
 .mio-input-round {
 	border-radius: var(--mio-radius-full);

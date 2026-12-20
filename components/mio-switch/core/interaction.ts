@@ -47,9 +47,7 @@ export function useSwitchInteraction(props: SwitchProps, native: () => boolean, 
 		}
 	})
 	watch(() => props.loading, loading => { if (loading && gesture.active()) resetMotion() })
-	// @mio:standard
 	watch(native, resetMotion, { flush: 'sync' })
-	// @mio:end
 	onBeforeUnmount(invalidateRequest)
 
 	/** 自绘开关只在开启触感时振动。 */
@@ -84,9 +82,7 @@ export function useSwitchInteraction(props: SwitchProps, native: () => boolean, 
 			if (turn !== revision) return
 			pending.value = false
 			if (allowed !== true) {
-				// @mio:standard
 				if (native()) progress.value = endpoint()
-				// @mio:end
 				return
 			}
 		}
@@ -107,7 +103,6 @@ export function useSwitchInteraction(props: SwitchProps, native: () => boolean, 
 		}
 	}
 
-	// @mio:standard
 	/** UIKit 已完成手势判定，只传递最终选中的端点。 */
 	function nativeSelect(checked: boolean) {
 		if (!native() || props.disabled || props.readonly || busy.value || Number(checked) === endpoint()) return
@@ -115,14 +110,11 @@ export function useSwitchInteraction(props: SwitchProps, native: () => boolean, 
 		progress.value = Number(checked)
 		requestChange(Number(checked))
 	}
-	// @mio:end
 	const { touchStart, touchMove, touchEnd, mouseDown } = gesture
 	return {
 		progress, pull: motion.pull, maxStretch: motion.maxStretch, thumbStretch, collision, busy, touchStart, touchMove, touchEnd, mouseDown,
 		viewRevision: gesture.viewRevision, viewDragging: gesture.viewDragging, receiveView: gesture.receiveView,
 		gestureActive: gesture.active, resetMotion,
-		// @mio:standard
 		nativeSelect,
-		// @mio:end
 	}
 }

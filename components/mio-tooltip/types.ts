@@ -1,8 +1,6 @@
 import type { StyleValue } from 'vue'
 import type { ElementBox } from '@/utils/mio/components/measure'
-// @mio:standard
 import type { GlassOptions } from '@/utils/mio/components/glass'
-// @mio:end
 
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right'
 export type TooltipTrigger = 'click' | 'longpress' | 'hover' | 'manual'
@@ -38,10 +36,8 @@ export interface TooltipProps {
 	color?: string
 	/** 显隐时淡入淡出。 */
 	animated?: boolean
-	// @mio:standard
 	/** 只启用非交互玻璃表面。 */
 	glass?: Pick<GlassOptions, 'enabled' | 'tintColor'>
-	// @mio:end
 	/** 作用于当前气泡外壳，保留锚点和定位层。 */
 	rootClass?: string
 	/** 当前气泡外壳的内联样式。 */

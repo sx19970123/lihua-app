@@ -14,7 +14,6 @@
 				<!-- #ifndef WEB -->
 				<text v-if="tipStyle != null" class="mio-tooltip-tip" :style="tipStyle">{{ tipGlyph }}</text>
 				<!-- #endif -->
-				<!-- @mio:omit :active :tint-color -->
 				<tooltip-surface :active="surface.enabled" :tint-color="surface.tintColor" :root-class="rootClass" :surface-style="surfaceStyle">
 					<slot>
 						<text class="mio-t-sm mio-tooltip-text" :style="{ color: foreground }">{{ content }}</text>
@@ -26,7 +25,7 @@
 </template>
 
 <script setup lang="ts">
-	// 第二级：各端共用提示交互与定位，标准版可切换非交互玻璃表面。
+	// 第二级：各端共用提示交互与定位，支持时可切换非交互玻璃表面。
 	import { computed, getCurrentInstance, onBeforeUnmount, onUpdated, ref, shallowRef, watch } from 'vue'
 	// #ifndef WEB
 	import { onPageScroll } from '@dcloudio/uni-app'
@@ -36,9 +35,7 @@
 	import { darkPalette, lightPalette, resolveColors } from '@/utils/mio/components/color'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { nextOverlayLayer } from '@/utils/mio/components/overlay-layer'
-	// @mio:standard
 	import { resolveGlassOptions, resolveGlassForeground } from '@/utils/mio/components/glass'
-	// @mio:end
 	import TooltipSurface from './parts/tooltip-surface.uvue'
 	import { useTooltipTrigger } from './core/trigger'
 	import { arrowGlyph, arrowStyle, useTooltipPosition } from './core/position'
@@ -59,16 +56,11 @@
 	const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
 	const colors = computed(() => props.color ? resolveColors(props.color, theme.isDark) : null)
 	const background = computed(() => colors.value?.base ?? palette.value.emphasisColor)
-	// @mio:standard
 	const surface = computed(() => resolveGlassOptions(props.glass))
-	// @mio:end
-	// @mio:lite const surface = computed(() => ({ enabled: false }))
 	const arrow = computed(() => props.arrow && !surface.value.enabled)
 	const foreground = computed(() => {
-		// @mio:standard
 		if (surface.value.enabled) return surface.value.tintColor
 			? resolveGlassForeground(surface.value.tintColor, theme.isDark) : palette.value.emphasisColor
-		// @mio:end
 		return colors.value?.base ? colors.value.solidText ?? palette.value.emphasisBg : palette.value.emphasisBg
 	})
 	const customStyle = computed(() => normalizeStyleObject(props.rootStyle))

@@ -28,10 +28,8 @@ export interface SwitchProps {
 	elastic?: boolean
 	/** 自绘开关拖入端点区或确认切换时轻震，同一端点松手不重复。默认开启。 */
 	haptic?: boolean
-	// @mio:standard
 	/** iOS 26+ 可选 UISwitch，默认关闭。轨道内容、滑钮形状和自绘动效仅用于普通开关。 */
 	useNative?: boolean
-	// @mio:end
 	/** 滑钮单色，支持语义色、预设色和十六进制色值。省略时使用各自默认色。 */
 	thumbColor?: string
 	/** 两端轨道的主题基准色。 */

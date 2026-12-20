@@ -1,6 +1,6 @@
 # Rate 评分与 Reaction 点赞收藏
 
-Rate 用数字表示分值，Reaction 用布尔值表示激活状态。两者都可在 Lite 和标准版使用，各自处理手势和事件，复用[图标动效](../shared/mio/icon-motion/icon-motion.uvue)。省略 `v-model` 时由组件保存当前值。
+Rate 用数字表示分值，Reaction 用布尔值表示激活状态。两者各自处理手势和事件，复用[图标动效](../shared/mio/icon-motion/icon-motion.uvue)。省略 `v-model` 时由组件保存当前值。
 
 | 组件 | 示例 | 公开类型 |
 | --- | --- | --- |

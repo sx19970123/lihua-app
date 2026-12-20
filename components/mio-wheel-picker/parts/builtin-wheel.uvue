@@ -58,11 +58,9 @@
 	import type { StyleValue } from 'vue'
 	import { useWheelInteraction } from '../core/wheel-interaction'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	// @mio:standard
 	// #ifdef APP-ANDROID
 	import { stopPickerFlingHandoff } from '@/uni_modules/mio-native-picker-fling'
 	// #endif
-	// @mio:end
 	import { useWheelMask } from '../core/mask'
 	import type { WheelMetrics } from '@/shared/mio/wheel/size'
 	import type { WheelOption } from '../types'
@@ -132,14 +130,12 @@
 	/** 当前手势结束后等待滚轮停稳。 */
 	function onTouchEnd(event: UniTouchEvent) {
 		if (!releaseTouch(event)) return
-		// @mio:standard
 		// #ifdef APP-ANDROID
 		if (event.touches.every(touch => event.changedTouches.some(ended => ended.identifier === touch.identifier))) {
 			const host = wheelHost.value
 			if (host != null) stopPickerFlingHandoff(host)
 		}
 		// #endif
-		// @mio:end
 	}
 </script>
 

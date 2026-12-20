@@ -1,7 +1,5 @@
 import type { StyleValue } from 'vue'
-// @mio:standard
 import type { GlassOptions } from '@/utils/mio/components/glass'
-// @mio:end
 import type { IconName } from '@/components/mio-icon/types'
 
 export type ButtonSize = 'small' | 'default' | 'large'
@@ -18,9 +16,7 @@ export interface ButtonCountdown {
 	tabularDigits?: boolean
 }
 
-// @mio:standard
 export type ButtonGlassOptions = GlassOptions
-// @mio:end
 
 export interface ButtonProps {
 	/** 应用到当前可见的按钮外壳。 */
@@ -81,10 +77,8 @@ export interface ButtonProps {
 	publicId?: string
 	/** 获取手机号额度用尽时是否显示提示。 */
 	phoneNumberNoQuotaToast?: boolean
-	// @mio:standard
 	/** 可选的 iOS 玻璃表面。 */
 	glass?: ButtonGlassOptions
-	// @mio:end
 }
 
 export interface ButtonIconSlotProps {

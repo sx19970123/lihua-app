@@ -350,7 +350,6 @@ export function readableColorOn(foreground : string, background : string, minimu
     return mix(foreground, target, high)
 }
 
-// @mio:standard
 function parseTint(tint : string) : { color : string, alpha : number } | null {
     const value = tint.trim().toLowerCase()
     if (hexToRgb(value) !== null) return { color: value, alpha: 1 }
@@ -394,7 +393,6 @@ export function pickTextOnTint(tint : string, backdrop : string, renderedBackgro
     if (parsed.alpha === 1) return pickTextOn(parsed.color, blackMinLuminance)
     return pickTextOn(mix(backdrop, parsed.color, parsed.alpha * 100), blackMinLuminance)
 }
-// @mio:end
 
 const GRADIENT_WHITE_CONTRAST_BIAS = 3
 
@@ -592,9 +590,7 @@ function themePalette(dark : boolean) {
         rowPress: alpha(rowRipple, 0.5), blockPress: alpha(border, 0.5),
         gradientPress: alpha(ink, 0.10),
         insetPress: alpha(dark ? rowRipple : border, 0.5),
-        // @mio:standard
         glassPress: alpha(foreground, dark ? 0.10 : 0.06),
-        // @mio:end
         subtleBg: neutral('#f8f8f8', -95), pageBg
     }
 }

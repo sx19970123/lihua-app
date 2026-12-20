@@ -17,10 +17,8 @@ export interface MioTimePickerProps {
 	precision?: MioTimePrecision
 	/** 各列共用的字号和行高档位。 */
 	size?: WheelSize
-	// @mio:standard
 	/** 默认优先使用系统滚轮，不支持时沿用普通滚轮。 */
 	useNative?: boolean
-	// @mio:end
 	/** 作用于包含单位和所有滚轮的容器。 */
 	rootClass?: string
 	/** 作用于包含单位和所有滚轮的容器。 */

@@ -2,11 +2,9 @@ import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { darkPalette, lightPalette, readableColorOn, resolveColors, solidLabelColors, tintTextOn } from '@/utils/mio/components/color'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
-// @mio:standard
 import { isTransparentTint, resolvePressedTint } from '@/utils/mio/components/color'
 import { resolveGlassForeground, resolveGlassOptions } from '@/utils/mio/components/glass'
 import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
-// @mio:end
 import type { ButtonProps, ButtonType, ButtonVariant } from '../types'
 
 type VariantRule = {
@@ -83,7 +81,6 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 	const rule = computed(() => variantRules[appearance.value] ?? variantRules.solid)
 	const outlined = computed(() => rule.value.border !== 'none')
 	const color = computed(() => props.color ?? preset.value.color)
-	// @mio:standard
 	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
 	const plain = computed(() => !resolvedGlass.value.enabled)
 	const glassInteractive = computed(() => resolvedGlass.value.interactive && !blocked.value)
@@ -95,9 +92,6 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 	const contentPressable = computed(() => !blocked.value && !glassInteractive.value
 		&& !glassOverlayPressable.value
 		&& (rule.value.feedback === 'content' || (!plain.value && pressedGlassTint.value == null)))
-	// @mio:end
-	// @mio:lite const plain = computed(() => true)
-	// @mio:lite const contentPressable = computed(() => !blocked.value && rule.value.feedback === 'content')
 	const palette = computed(() => {
 		if (disabled.value || !plain.value || color.value === 'secondary') return null
 		const colors = resolveColors(color.value, themeStore.isDark)
@@ -115,11 +109,9 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 	const foreground = computed(() => {
 		const theme = themeStore.isDark ? darkPalette : lightPalette
 		if (disabled.value) return theme.tertiaryColor
-		// @mio:standard
 		if (resolvedGlass.value.enabled) {
 			return resolveGlassForeground(glassTint.value, themeStore.isDark, props.glass?.backgroundColor)
 		}
-		// @mio:end
 		if (customOutlineColor.value !== '') return customOutlineColor.value
 		const colors = palette.value
 		if (colors == null) return theme.emphasisColor
@@ -141,11 +133,9 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 		return prefix + (background ?? 'transparent')
 	})
 	const feedbackStyle = computed(() => {
-		// @mio:standard
 		if (glassOverlayPressable.value) {
 			return 'background-color:var(--mio-glass-press)'
 		}
-		// @mio:end
 		if (blocked.value || !plain.value || rule.value.feedback === 'content') return ''
 		const prefix = 'background-color:'
 		if (gradientStyle.value !== '') return prefix + 'var(--mio-gradient-press)'
@@ -170,8 +160,6 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 	return {
 		appearance, rule, color, plain, foreground, labelStyle, linkLineStyle, contentPressable,
 		gradientStyle, fillStyle, feedbackStyle, plainRootStyle, buttonStyle,
-		// @mio:standard
 		resolvedGlass, glassInteractive, glassTint, pressedGlassTint
-		// @mio:end
 	}
 }

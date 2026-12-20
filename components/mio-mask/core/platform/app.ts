@@ -1,7 +1,6 @@
 // 遮罩平台适配器·app/Web：页面内层 setProperty 直驱；原生条带几何与覆盖判定取宿主页。契约见 ../mask-platform.ts
 import { computed } from 'vue'
 import type { MaskHandles, MaskPlatform, MaskStyle } from '../mask-platform'
-// @mio:standard
 import type { MaskStrips, MaskStrip } from '../mask-platform'
 // #ifdef APP-HARMONY
 import { getMaskBarInset } from '@/uni_modules/mio-native-mask'
@@ -14,10 +13,8 @@ const nativePageId = (page : UniPage | null) : string | null => {
 	const id = (page as NativeMaskPage | null)?.__nativePageId
 	return id == null || id === '' ? null : String(id)
 }
-// @mio:end
 
 export const createPlatform = (h : MaskHandles) : MaskPlatform => {
-	// @mio:standard
 	// 挂载和重试都先 syncBottom，再 buildStrips。两层共用同一次量测，避免交界重复压暗。
 	let inset = 0
 	const floatingBarInset = () : number => {
@@ -33,7 +30,6 @@ export const createPlatform = (h : MaskHandles) : MaskPlatform => {
 		return 0
 		// #endif
 	}
-	// @mio:end
 	return {
 		// 写层：小程序走 :style 载体；App/Web 载体恒为空对象，运行期的值全部 setProperty 直驱
 		carrierStyle : computed<MaskStyle>(() => {
@@ -42,7 +38,6 @@ export const createPlatform = (h : MaskHandles) : MaskPlatform => {
 		write : (p : number) => {
 			h.rootEl.value?.style.setProperty('opacity', String(p))
 		},
-		// @mio:standard
 		// 悬浮 tabBar 盖在页面内容之上、压不到它下面的层：页面内层的底边抬到 tabBar 顶，该区域改由窗口条带压暗
 		syncBottom : () => {
 			inset = floatingBarInset()
@@ -88,6 +83,5 @@ export const createPlatform = (h : MaskHandles) : MaskPlatform => {
 			// #endif
 		},
 		pageId : () => nativePageId(h.page)
-		// @mio:end
 	}
 }

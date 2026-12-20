@@ -1,5 +1,4 @@
 <template>
-	<!-- @mio:standard -->
 	<!-- #ifdef APP-IOS -->
 	<glass-effect-view v-if="active" class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]" glass-style="regular"
 		:interactive="interactive" :tint-color="tintColor">
@@ -8,19 +7,14 @@
 	<view v-else class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]"><slot /></view>
 	<!-- #endif -->
 	<!-- #ifndef APP-IOS -->
-	<!-- @mio:end -->
 	<view class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]"><slot /></view>
-	<!-- @mio:standard -->
 	<!-- #endif -->
-	<!-- @mio:end -->
 </template>
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	// @mio:standard
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
-	// @mio:end
 
 	defineOptions({ externalClasses: ['root-class'] })
 
@@ -33,21 +27,17 @@
 		surfaceClass?: string
 		// 标签自身的动态底色和描边。
 		surfaceStyle?: string
-		// @mio:standard
 		// 是否挂载原生玻璃。
 		active: boolean
 		// 玻璃表面的着色。
 		tintColor?: string
 		// 是否启用玻璃交互。
 		interactive?: boolean
-		// @mio:end
 	}>(), {
 		surfaceClass: '',
 		surfaceStyle: '',
-		// @mio:standard
 		tintColor: MIO_GLASS_TINT,
 		interactive: false
-		// @mio:end
 	})
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 </script>

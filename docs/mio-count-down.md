@@ -2,7 +2,7 @@
 
 [组件入口](../components/mio-count-down/mio-count-down.uvue) · [公开类型](../components/mio-count-down/types.ts) · [按钮类型](../components/mio-button/types.ts) · [五个场景的示例页](../pages/component/count-down.uvue)
 
-**计一段时长用 `time`，到固定时刻结束用 `deadline`。** 两者都以毫秒为单位。独立展示使用 `mio-count-down`，验证码重发等按钮冷却直接用 `mio-button` 的 `countdown` 属性。Lite 和标准版用法相同。
+**计一段时长用 `time`，到固定时刻结束用 `deadline`。** 两者都以毫秒为单位。独立展示使用 `mio-count-down`，验证码重发等按钮冷却直接用 `mio-button` 的 `countdown` 属性。
 
 ```vue
 <mio-count-down :time="60000" />

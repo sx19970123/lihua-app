@@ -2,7 +2,7 @@
 
 [组件入口](../components/mio-stepper/mio-stepper.uvue) · [公开类型](../components/mio-stepper/types.ts) · [示例页](../pages/component/stepper.uvue)
 
-默认用加减键调整数值，长按可以连续调整。需要键盘输入时开启 `editable`。在默认的 `split` 外观下，可编辑数字左侧显示铅笔图标。点图标或数字即可输入，聚焦时图标隐藏，下划线与数字同色，单位保持原位。Lite 和标准版用法相同。
+默认用加减键调整数值，长按可以连续调整。需要键盘输入时开启 `editable`。在默认的 `split` 外观下，可编辑数字左侧显示铅笔图标。点图标或数字即可输入，聚焦时图标隐藏，下划线与数字同色，单位保持原位。
 
 ```vue
 <mio-stepper v-model="adults" :min="1" :max="10" unit="位" />

@@ -1,7 +1,5 @@
 import type { StyleValue } from 'vue'
-// @mio:standard
 import type { GlassOptions } from '@/utils/mio/components/glass'
-// @mio:end
 
 export type SegmentedOption = {
 	label : string
@@ -35,12 +33,10 @@ export interface SegmentedProps {
 	hover?: boolean
 	/** 自绘滑块拖过端点时，轨道随之拉伸，默认开启。 */
 	elastic?: boolean
-	// @mio:standard
 	/** iOS 26+ 横向时每段可用文字或图标。图文同段、插槽或原生字形不可用时整组回退。 */
 	useNative?: boolean
 	/** iOS 26+ 自绘分段器的玻璃滑块。系统分段器优先，整组禁用时自绘滑块使用普通材质。 */
 	glass?: Pick<GlassOptions, 'enabled'>
-	// @mio:end
 }
 
 export type SegmentedEmit = {

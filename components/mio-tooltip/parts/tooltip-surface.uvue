@@ -1,5 +1,4 @@
 <template>
-	<!-- @mio:standard -->
 	<!-- #ifdef APP-IOS -->
 	<glass-effect-view v-if="active" class="mio-tooltip-surface" :class="rootClass" :style="surfaceStyle"
 		glass-style="regular" :interactive="false" :tint-color="tintColor ?? MIO_GLASS_TINT">
@@ -8,25 +7,18 @@
 	<view v-else class="mio-tooltip-surface" :class="rootClass" :style="surfaceStyle"><slot /></view>
 	<!-- #endif -->
 	<!-- #ifndef APP-IOS -->
-	<!-- @mio:end -->
 	<view class="mio-tooltip-surface" :class="rootClass" :style="surfaceStyle"><slot /></view>
-	<!-- @mio:standard -->
 	<!-- #endif -->
-	<!-- @mio:end -->
 </template>
 
 <script setup lang="ts">
-	// @mio:standard
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
-	// @mio:end
 	defineOptions({ externalClasses: ['root-class'] })
 	defineProps<{
-		// @mio:standard
 		/** 启用系统玻璃外壳。 */
 		active?: boolean
 		/** 原生表面着色。 */
 		tintColor?: string
-		// @mio:end
 		/** 调用方给当前外壳的样式类。 */
 		rootClass?: string
 		/** 合并主题底色与调用方样式。 */
