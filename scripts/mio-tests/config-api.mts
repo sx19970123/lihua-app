@@ -1,0 +1,50 @@
+import { computed, reactive, ref, shallowRef, type App } from 'vue'
+import {
+	createMio, useMioConfig, useMioComponentConfig,
+	type MioConfig, type MioConfigProviderProps, type MioComponentConfig, type MioGlobalConfig, type MioThemeConfig,
+	type MioSize, type MioMotion, type MioFrameRate, type MioPlatform, type MioPlatformKey, type WithPlatform,
+	type ButtonConfig, type SwitchConfig, type AvatarConfig, type AvatarGroupConfig
+} from '@/shared/mio/config/index'
+import { createMio as install } from '@/shared/mio/config/create-mio'
+import { useMioConfig as read } from '@/shared/mio/config/use-config'
+
+declare const app: App
+const key: MioPlatformKey = 'app-ios'
+const platform: MioPlatform<MioGlobalConfig> = { [key]: { round: false } }
+const button: WithPlatform<ButtonConfig> = { platform: { mp: { color: '' } } }
+const toggle: SwitchConfig = { maxStretch: 0 }
+const avatar: AvatarConfig = { shape: 'square' }
+const avatarGroup: AvatarGroupConfig = { gap: 0 }
+const components: MioComponentConfig = { button, switch: toggle, avatar, avatarGroup }
+const config: MioConfig = { size: 'medium', platform, ...components }
+const options = ref<MioConfig | undefined>(config)
+const local: MioConfigProviderProps = { config: options.value }
+local.config = undefined
+// @ts-expect-error 局部配置与应用配置共用组件类型
+local.config = { avatar: { size: 'xxl' } }
+local.config = { avatar: { size: 40 }, avatarGroup: { size: 'xl' } }
+
+app.use(createMio())
+app.use(createMio({ size: 'large', button: { round: false } }))
+app.use(createMio(reactive(config)))
+app.use(install(ref<MioConfig>({})))
+app.use(createMio(options))
+app.use(createMio(shallowRef(config)))
+app.use(createMio(computed(() => options.value)))
+options.value = undefined
+
+const size: MioSize | undefined = read().get('size')
+const motion: MioMotion | undefined = useMioConfig().get('motion')
+const theme: MioThemeConfig | undefined = useMioConfig().get('theme')
+const rate: MioFrameRate | undefined = useMioComponentConfig('switch').get('frameRate')
+
+// @ts-expect-error 配置对象只接受已登记的字段
+createMio({ unknown: true })
+// @ts-expect-error 响应式输入沿用同一配置类型
+createMio(ref({ size: 0 }))
+// @ts-expect-error 不接受未登记的组件字段
+createMio({ button: { readonly: false } })
+// @ts-expect-error 读取器保留组件键约束
+useMioComponentConfig('switch').get('color')
+// @ts-expect-error 不从公共入口暴露内部注入键
+import { MIO_CONFIG_KEY } from '@/shared/mio/config/index'

@@ -197,6 +197,27 @@ function slider(t) {
     return { id, area, thumb, fill, messages, touch, get intercepted() { return intercepted } }
 }
 
+test('鸿蒙开关更新局部刷新率，各次拖动独立读取并释放偏好', t => {
+    const id = 'switch-rate', area = view()
+    t.after(() => native.stop(id))
+    native.listenScenes(() => {})
+    native.prepare(id, view())
+    native.prepare(id, view())
+    const plan = { axis: 'x-opacity', length: 300, position: 0, step: 100, slop: 4, inset: 44 }
+    assert.ok(native.follow(id, area, JSON.stringify({ ...plan, revision: 1 })))
+    let revision = 1
+    for (const preferHighFrameRate of [true, false, undefined]) {
+        assert.ok(native.sync(id, JSON.stringify({ ...plan, revision: ++revision, preferHighFrameRate })))
+        for (const type of ['touchstart', 'touchmove', 'touchend']) {
+            const p = { identifier: 1, clientX: type === 'touchstart' ? 22 : 134, clientY: 22 }
+            area.listeners.get(type)({ type, touches: type === 'touchend' ? [] : [p], changedTouches: [p],
+                timeStamp: runtime.now, preventDefault() {} })
+            if (type === 'touchmove') assert.equal(source().high, preferHighFrameRate ? 120 : undefined)
+        }
+        released()
+    }
+})
+
 test('鸿蒙按住滑块再纵拖让给页面，横拖只接管主触点，释放后移除所有回调', t => {
     const input = slider(t)
     const { id, area, thumb, fill, messages, touch } = input

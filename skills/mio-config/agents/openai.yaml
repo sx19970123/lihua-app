@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mio 组件配置接入"
+  short_description: "为新建或存量 Mio 组件选择可继承属性，接入配置并验证覆盖与撤销"
+  default_prompt: "使用 $mio-config 为指定的 Mio 组件接入应用和局部配置，保留无配置时的行为，并验证继承、覆盖与撤销。"

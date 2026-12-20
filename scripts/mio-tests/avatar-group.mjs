@@ -385,16 +385,30 @@ const previewProps = { items: people.slice(0, 7), size: 'small', focusOnPress: t
 const groupFile = mioSource('components/mio-avatar-group/mio-avatar-group.uvue')
 const web = new Set(['WEB'])
 
+// 计数头像通过默认作用域插槽提供颜色，不能把 mio-avatar 当成普通元素编译。
+function groupView(descriptor, state) {
+    const render = compile(descriptor.template.content, { comments: false, isCustomElement: tag => tag !== 'mio-avatar' })
+    const context = proxyRefs({ ...state, $slots: state.slots })
+    const components = { 'mio-avatar': (props, { slots }) => h('mio-avatar', props, slots.default?.({ color: '#505457' })) }
+    return async () => {
+        let tree
+        const html = await renderToString(h({ components, render() {
+            tree = render(context, [])
+            return tree
+        } }))
+        return { tree, html }
+    }
+}
+
 test('AvatarGroup 五端都保留触摸和点击，App 不下发 Web 属性，微信保留成员标签', async t => {
     const platforms = ['APP-ANDROID', 'APP-IOS', 'APP-HARMONY', 'MP-WEIXIN', 'WEB']
     for (const platform of platforms) {
         const targets = new Set(platform.startsWith('APP-') ? ['APP', platform] : [platform])
         const { descriptor, errors } = parse(preprocess(groupFile, targets))
         assert.deepEqual(errors, [], platform)
-        const render = compile(descriptor.template.content, { comments: false, isCustomElement: () => true })
         const { state, props } = await setup(t, { ...previewProps, max: 4, expandable: true }, {}, targets)
-        const context = proxyRefs({ ...state, $slots: state.slots })
-        const tree = render(context, [])
+        const draw = groupView(descriptor, state)
+        const { tree } = await draw()
         function find(node, ref) {
             if (node.props?.ref === ref || node.props?.class === ref) return node.props
             if (Array.isArray(node.children)) {
@@ -431,7 +445,7 @@ test('AvatarGroup 五端都保留触摸和点击，App 不下发 Web 属性，�
         for (const key of ['aria-label', 'aria-hidden']) assert.equal(key in cell, !targets.has('APP'), platform + ' ' + key)
         props.expanded = true
         await flush()
-        const opened = render(context, [])
+        const { tree: opened } = await draw()
         assert.ok(find(opened, 'arrow'), platform)
         assert.equal(find(opened, 'mio-avatar-group-shadow').style.opacity, 1, platform)
         const scroller = find(opened, 'mio-avatar-group-scroll')
@@ -455,7 +469,7 @@ test('AvatarGroup 五端都保留触摸和点击，App 不下发 Web 属性，�
         assert.equal(tail['aria-hidden'], targets.has('APP') ? undefined : true)
         assert.equal(tail.tabindex, platform === 'WEB' ? -1 : undefined)
         state.onScroll({ detail: { scrollLeft: state.layout.value.track - state.layout.value.port } })
-        const last = render(context, [])
+        const { tree: last } = await draw()
         assert.equal(find(last, 'control')['aria-hidden'], targets.has('APP') ? undefined : true)
         assert.equal(find(last, 'mio-avatar-group-tail')['aria-hidden'], targets.has('APP') ? undefined : false)
         assert.equal(find(last, 'mio-avatar-group-tail').tabindex, platform === 'WEB' ? 0 : undefined)
@@ -1125,7 +1139,6 @@ test('AvatarGroup 装饰圈位于滚动内容的绘制区内，收展均不增�
 
 test('AvatarGroup 的 item、tip、overflow 插槽读取原始成员、焦点、尺寸和真实计数', async t => {
     const { descriptor } = parse(preprocess(groupFile, web))
-    const render = compile(descriptor.template.content, { comments: false, isCustomElement: () => true })
     const slots = {
         item: ({ item, index, size, focused }) => h('span', 'member-' + [item.key, index, size, focused].join('-')),
         tip: ({ index, label }) => h('span', 'tip-' + index + '-' + label),
@@ -1134,8 +1147,8 @@ test('AvatarGroup 的 item、tip、overflow 插槽读取原始成员、焦点、
     const { state, props } = await setup(t, { ...previewProps, max: 4, expandable: true }, slots, web)
     state.keydown({ key: 'End', preventDefault() {} })
     await nextTick()
-    const context = proxyRefs({ ...state, $slots: state.slots })
-    const output = await renderToString(h(() => render(context, [])))
+    const draw = groupView(descriptor, state)
+    const { html: output } = await draw()
     assert.match(output, /member-0-0-48-false/)
     assert.match(output, /member-2-2-48-true/)
     assert.match(output, /tip-2-昵称2/)
@@ -1143,12 +1156,12 @@ test('AvatarGroup 的 item、tip、overflow 插槽读取原始成员、焦点、
     assert.doesNotMatch(output, /member-3-/)
     props.expanded = true
     await flush()
-    const open = await renderToString(h(() => render(context, [])))
+    const { html: open } = await draw()
     assert.doesNotMatch(open, /more-/)
     assert.match(open, /chevron-left/)
     props.expanded = false
     await flush()
-    assert.match(await renderToString(h(() => render(context, []))), /more-4-7-48/)
+    assert.match((await draw()).html, /more-4-7-48/)
 })
 
 test('AvatarGroup 队尾从右向左淡入、反向淡出，在新节点挂载前和离场结束后都不露出终态', async () => {
@@ -1275,7 +1288,6 @@ test('AvatarGroup 点击模式无详情时，点按和按键切换昵称，不�
 
 test('AvatarGroup 详情跟随稳定 key，换序保留，关闭、删除或折叠隐藏后清空，再加入不自动打开', async t => {
     const { descriptor } = parse(preprocess(groupFile, web))
-    const render = compile(descriptor.template.content, { comments: false, isCustomElement: () => true })
     let dismiss
     const slots = {
         item: ({ item, selected }) => h('span', 'selected-' + item.key + '-' + selected),
@@ -1285,8 +1297,8 @@ test('AvatarGroup 详情跟随稳定 key，换序保留，关闭、删除或折�
         }
     }
     const { state, ctx, props, advance, events } = await setup(t, { items: people.slice(0, 5), size: 'small' }, slots, web)
-    const context = proxyRefs({ ...state, $slots: state.slots })
-    const draw = () => renderToString(h(() => render(context, [])))
+    const view = groupView(descriptor, state)
+    const draw = async () => (await view()).html
     assert.doesNotMatch(await draw(), /detail-/)
     state.click(ctx.rows.value[2])
     assert.match(await draw(), /selected-2-true/)

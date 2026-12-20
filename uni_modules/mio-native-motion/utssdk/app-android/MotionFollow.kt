@@ -12,6 +12,7 @@ internal class FollowPlan(data: JSONObject) {
     val step = data.number("step")
     val slop = data.number("slop")
     val inset = data.number("inset")
+    val preferHighFrameRate = data.preference()
     val stretch = data.optional("stretch") ?: 0.0
     val travel = data.optional("travel") ?: length
     val flipped = data.optBoolean("flipped")
@@ -107,6 +108,7 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
     }
 
     override fun down(x: Double, y: Double, time: Double): Claim {
+        display.preferHigh = plan.preferHighFrameRate
         val length = (if (horizontal) area.width else area.height) / density - plan.inset
         if (length <= 0) {
             send("unavailable", time)

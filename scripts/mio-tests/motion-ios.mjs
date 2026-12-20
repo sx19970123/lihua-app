@@ -113,7 +113,7 @@ async function fixtures() {
     assert.equal(pilot.sync({ ...follow, revision: 1, position: 48 }), true)
     pilot.dispose()
     const toggle = backend.attachFollow({ ...host(), name: 'toggle' }, host(), host(), {
-        ...follow, length: 22, travel: 18, position: 0, step: 22 / 3, inset: 41, fade: true
+        ...follow, length: 22, travel: 18, position: 0, step: 22 / 3, inset: 41, fade: true, preferHighFrameRate: true
     }, assert.fail)
     assert.equal(toggle.path, 'ios')
     toggle.dispose()

@@ -8,9 +8,8 @@ export function useMioConfigScope(): MioConfigScope | undefined {
 	return inject<MioConfigScope | undefined>(MIO_CONFIG_KEY, undefined)
 }
 
-/** 只在 setup 注入一次，在调用方的 computed 或 watch 中读取具体字段并跟踪依赖。 */
-function useConfigReader<C extends MioConfigTarget>(component: C) {
-	const scope = useMioConfigScope()
+/** 内部复用已注入的作用域，组合组件可在同一作用域内比较字段来源。 */
+export function createMioConfigReader<C extends MioConfigTarget>(scope: MioConfigScope | undefined, component: C) {
 	return {
 		/** 未指定时返回 undefined，保留组件自身的默认行为。 */
 		get<K extends keyof MioConfigFields<C>>(field: K): MioConfigFields<C>[K] | undefined {
@@ -21,10 +20,10 @@ function useConfigReader<C extends MioConfigTarget>(component: C) {
 
 /** 读取公共偏好和主题。 */
 export function useMioConfig() {
-	return useConfigReader(undefined)
+	return createMioConfigReader(useMioConfigScope(), undefined)
 }
 
 /** 只开放该组件在配置索引中声明的字段。 */
 export function useMioComponentConfig<C extends keyof MioComponentConfig>(component: C) {
-	return useConfigReader(component)
+	return createMioConfigReader(useMioConfigScope(), component)
 }

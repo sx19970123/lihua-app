@@ -17,7 +17,7 @@ export function resolveAvatarRadius(size: number, shape: AvatarShape, customRadi
 /** 预设尺寸档位与像素映射。 */
 export const AVATAR_SIZE_MAP: Record<AvatarPresetSize, number> = {
 	small: 48,
-	default: AVATAR_DEFAULT_SIZE,
+	medium: AVATAR_DEFAULT_SIZE,
 	large: 80,
 	xl: 96
 }

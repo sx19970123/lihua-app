@@ -57,6 +57,7 @@ test('Avatar 尺寸、同心圆角、描边钳制与文本/图标自动比例计
     assert.equal(resolveAvatarSize('xs'), 64)
     assert.equal(resolveAvatarSize(24), 24)
     assert.equal(resolveAvatarSize('small'), 48)
+    assert.equal(resolveAvatarSize('medium'), 64)
     assert.equal(resolveAvatarSize('default'), 64)
     assert.equal(resolveAvatarSize('large'), 80)
     assert.equal(resolveAvatarSize('xl'), 96)

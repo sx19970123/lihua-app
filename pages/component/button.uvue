@@ -8,7 +8,7 @@
 					<mio-card title="交互预览" :extra="playVariant + ' · ' + playSize">
 						<view class="demo-stage button-demo-preview" :class="playBlock ? 'demo-stage-stretch' : ''">
 							<mio-button :text="playIconOnly ? '' : '交互预览按钮'" :variant="playVariantTyped" :color="playColorStr"
-								:size="playSizeTyped" :round="playRound" :block="playBlock" :loading="playLoading"
+								:size="playSize" :round="playRound" :block="playBlock" :loading="playLoading"
 								:disabled="playDisabled" :icon="playWithIcon || playIconOnly ? 'star' : ''"
 								:aria-label="playIconOnly ? '收藏' : undefined"
 								:root-class="useRootClass ? 'button-demo-custom-root' : undefined"
@@ -57,6 +57,30 @@
 									</mio-space-item>
 								</mio-space>
 							</view>
+						</view>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="配置继承与显式覆盖">
+						<mio-config-provider :config="buttonDefaults">
+							<mio-space wrap gap="md" align="center">
+								<mio-space-item>
+									<mio-button text="跟随配置" @click="inheritedClicks++" />
+								</mio-space-item>
+								<mio-space-item>
+									<mio-button text="显式覆盖" :round="false" :disabled="false" @click="explicitClicks++" />
+								</mio-space-item>
+							</mio-space>
+						</mio-config-provider>
+						<view class="demo-controls">
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="buttonDefaults.disabled" label="默认禁用" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="buttonDefaults.round" label="默认胶囊圆角" /></mio-space-item>
+							</mio-space>
+						</view>
+						<text class="demo-hint">两个按钮都继承成功色。第二个按钮始终可点，保持标准圆角。</text>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">跟随配置 {{ inheritedClicks }} 次 · 显式覆盖 {{ explicitClicks }} 次</text>
 						</view>
 					</mio-card>
 				</mio-space-item>
@@ -117,7 +141,7 @@
 							<mio-space-item>
 								<mio-space wrap gap="md" align="center">
 									<mio-space-item><mio-button text="小号" size="small" /></mio-space-item>
-									<mio-space-item><mio-button text="默认" /></mio-space-item>
+									<mio-space-item><mio-button text="中号" size="medium" /></mio-space-item>
 									<mio-space-item><mio-button text="大号" size="large" /></mio-space-item>
 									<mio-space-item><mio-button text="胶囊" round /></mio-space-item>
 									<mio-space-item><mio-button icon="search" aria-label="搜索" round @click="iconClicks++" /></mio-space-item>
@@ -151,7 +175,7 @@
 							<mio-space-item v-for="example in formSizes" :key="example.size">
 								<view class="button-demo-form-row">
 									<view class="button-demo-input">
-										<mio-input model-value="" :size="example.size" :placeholder="example.text + '输入框'" />
+										<mio-input model-value="" :size="example.size === 'medium' ? 'default' : example.size" :placeholder="example.text + '输入框'" />
 									</view>
 									<mio-button :size="example.size" :text="example.text" />
 								</view>
@@ -206,6 +230,7 @@
 
 <script setup lang="ts">
 	import type { ButtonSize, ButtonVariant } from '@/components/mio-button/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { supportsGlass } from '@/utils/mio/components/glass'
@@ -220,7 +245,10 @@
 
 	const playVariant = ref<TagGroupValue>('solid')
 	const playColor = ref<TagGroupValue>('primary')
-	const playSize = ref<string>('default')
+	const playSize = ref<ButtonSize>('medium')
+	const buttonDefaults = reactive<MioConfig>({ disabled: true, round: true, button: { color: 'success' } })
+	const inheritedClicks = ref(0)
+	const explicitClicks = ref(0)
 	const playRound = ref<boolean>(true)
 	const playBlock = ref<boolean>(false)
 	const playWithIcon = ref<boolean>(true)
@@ -246,14 +274,9 @@
 		{ label: '紫', value: '#722ed1', color: 'purple' },
 		{ label: '渐变（仅 solid）', value: 'linear-gradient(to right, #3b82f6, #8b5cf6)', color: 'geekblue' }
 	]
-	const sizeSegOptions = [
-		{ label: 'small', value: 'small' },
-		{ label: 'default', value: 'default' },
-		{ label: 'large', value: 'large' }
-	]
+	const sizeSegOptions: ButtonSize[] = ['small', 'medium', 'large']
 	const playVariantTyped = computed<ButtonVariant>(() => String(playVariant.value ?? 'solid') as ButtonVariant)
 	const playColorStr = computed<string>(() => String(playColor.value ?? 'primary'))
-	const playSizeTyped = computed<ButtonSize>(() => playSize.value as ButtonSize)
 
 	const variantColors = ['secondary', 'primary', 'danger', 'purple', '#722ed1']
 	const variantExamples: { value: ButtonVariant, text: string }[] = [
@@ -262,7 +285,7 @@
 	]
 	const formSizes: { size: ButtonSize, text: string }[] = [
 		{ size: 'small', text: '小号' },
-		{ size: 'default', text: '默认' },
+		{ size: 'medium', text: '中号' },
 		{ size: 'large', text: '大号' }
 	]
 

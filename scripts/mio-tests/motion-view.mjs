@@ -10,7 +10,11 @@ export async function view(path, mocks = {}, components = {}) {
     const file = mioSource('components/' + path + '.uvue')
     const source = await loadComponent(file, mocks)
     const { descriptor } = parse(preprocess(file))
-    const render = compile(descriptor.template.content, { isCustomElement: tag => !(tag in components) })
+    // Vue 的编译缓存只比较函数源码。让同一模板按实际注册的子组件区分缓存。
+    const render = compile(descriptor.template.content, {
+        filename: file.pathname + '?components=' + Object.keys(components).sort().join(','),
+        isCustomElement: tag => !(tag in components)
+    })
     return { ...source, components, render, setup: (props, ctx) => ({ ...source.setup(props, ctx) }) }
 }
 

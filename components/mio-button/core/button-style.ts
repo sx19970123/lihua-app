@@ -75,12 +75,12 @@ function literalOutlineColor(input: string): string {
 
 // 统一计算各变体的前景、描边、填充、按压反馈和外壳样式。
 export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDark: boolean }, blocked: ComputedRef<boolean>,
-	disabled = computed(() => !!props.disabled)) {
+	disabled = computed(() => !!props.disabled), inputColor = computed(() => props.color)) {
 	const preset = computed(() => presets[props.type ?? 'primary'] ?? presets.primary)
 	const appearance = computed(() => props.variant ?? preset.value.variant)
 	const rule = computed(() => variantRules[appearance.value] ?? variantRules.solid)
 	const outlined = computed(() => rule.value.border !== 'none')
-	const color = computed(() => props.color ?? preset.value.color)
+	const color = computed(() => inputColor.value ?? preset.value.color)
 	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
 	const plain = computed(() => !resolvedGlass.value.enabled)
 	const glassInteractive = computed(() => resolvedGlass.value.interactive && !blocked.value)

@@ -33,8 +33,9 @@
 								<view class="mio-modal-actions mio-overflow-visible" :class="actionsClass">
 									<view v-for="(action, index) in actions" :key="action" class="mio-modal-action mio-overflow-visible"
 										:class="[actionWidthClass, index === 0 ? '' : actionGapClass]">
+										<!-- 单按钮弹窗可能只有确认能退出，内置操作只受弹窗自身的加载状态限制。 -->
 										<mio-button v-if="action === 'confirm'" :text="confirmText" :color="confirmVariant"
-											:glass="confirmGlass" :loading="displayConfirmLoading"
+											:glass="confirmGlass" :loading="displayConfirmLoading" :disabled="false"
 											round block @click="confirm" />
 										<mio-button v-else :text="cancelText" type="default" :glass="cancelGlass"
 											:disabled="displayConfirmLoading" round block @click="cancel" />

@@ -46,8 +46,8 @@ export interface AvatarGroupProps {
 }
 
 export interface AvatarGroupConfig extends
-	Pick<MioGlobalConfig, 'size' | 'motion'>,
-	Pick<AvatarGroupProps, 'gap' | 'stackOrder' | 'avatarProps'> {}
+	Pick<MioGlobalConfig, 'motion'>,
+	Pick<AvatarGroupProps, 'size' | 'gap' | 'stackOrder' | 'avatarProps'> {}
 
 export interface AvatarGroupExpose {
 	/** 宿主布局改变后重新量取可用宽度并更新昵称和名片位置。 */

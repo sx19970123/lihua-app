@@ -1124,12 +1124,15 @@ test('微信抽屉示例不在懒挂载的插槽里提前引用原生滚动节�
 test('微信正文先捕获位移再执行 WXS，其他平台保留原有事件路径', () => {
     const file = mioSource('components/mio-sheet/mio-sheet.uvue')
     const mp = preprocess(file, weixin)
-    assert.match(mp, /mio-sheet-main[^>]*@touchmove\.capture="outerGuard && onTouchMove\(\$event\)"[\s\S]*?mio-sheet-content[^>]*@touchmove\.capture="dragGuard\.move"/)
-    assert.match(mp, /@touchmove="dragGuard\.blockActive"/)
+    const refresh = preprocess(mioSource('components/mio-refresh-scroll/mio-refresh-scroll.uvue'), weixin)
+    assert.match(mp, /drag-guard\.wxs" module="sheetDragGuard"/)
+    assert.doesNotMatch(refresh, /module="sheetDragGuard"/)
+    assert.match(mp, /mio-sheet-main[^>]*@touchmove\.capture="outerGuard && onTouchMove\(\$event\)"[\s\S]*?mio-sheet-content[^>]*@touchmove\.capture="sheetDragGuard\.move"/)
+    assert.match(mp, /@touchmove="sheetDragGuard\.blockActive"/)
     assert.match(mp, /@touchmove\.stop\.prevent="onTouchMove"/)
     for (const target of ['APP-IOS', 'APP-ANDROID', 'WEB', 'APP-HARMONY']) {
         const source = preprocess(file, new Set([target]))
-        assert.doesNotMatch(source, /dragGuard|drag-guard\.wxs|canPullFromList/)
+        assert.doesNotMatch(source, /sheetDragGuard|drag-guard\.wxs|canPullFromList/)
         assert.equal(source.includes('@touchmove.capture='), target === 'APP-IOS')
     }
 })

@@ -1,9 +1,10 @@
 import type { StyleValue } from 'vue'
 import type { GlassOptions } from '@/utils/mio/components/glass'
 import type { IconName } from '@/components/mio-icon/types'
+import type { MioSize } from '@/shared/mio/config/types/base'
 import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
 
-export type ButtonSize = 'small' | 'default' | 'large'
+export type ButtonSize = MioSize
 export type ButtonType = 'primary' | 'default' | 'secondary' | 'dashed' | 'text' | 'link'
 export type ButtonVariant = 'solid' | 'outlined' | 'dashed' | 'filled' | 'text' | 'link'
 export type ButtonFormType = '' | 'submit' | 'reset'
@@ -83,7 +84,7 @@ export interface ButtonProps {
 }
 
 export interface ButtonConfig extends
-	Pick<MioGlobalConfig, 'size' | 'round' | 'disabled' | 'motion'>,
+	Pick<MioGlobalConfig, 'size' | 'round' | 'disabled'>,
 	Pick<ButtonProps, 'opticalAlignment' | 'color'> {}
 
 export interface ButtonIconSlotProps {

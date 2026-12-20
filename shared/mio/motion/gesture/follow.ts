@@ -25,6 +25,8 @@ export interface FollowPlan {
 	flipped?: boolean
 	/** 色条随进度淡入，默认整条平移。 */
 	fade?: boolean
+	/** 本控件下一次原生拖动的刷新率偏好，省略时继承 Motion 全局策略。 */
+	preferHighFrameRate?: boolean
 	/** 重新抓住越界把手时的可见延伸。 */
 	stretch?: number
 	/** 按压拉长后把手实际可移动的距离。 */

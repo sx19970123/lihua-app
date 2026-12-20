@@ -86,7 +86,7 @@ internal object MotionDisplay {
 }
 
 /** 只在播放、收尾或手势统计期间订阅。切到后台暂停订阅，恢复时按实际时间推进。 */
-internal class MotionClock(private val host: View?, private val preferHigh: Boolean?,
+internal class MotionClock(private val host: View?, var preferHigh: Boolean?,
                           private val draw: (Double) -> Unit) :
     Choreographer.FrameCallback, ViewTreeObserver.OnWindowFocusChangeListener {
     private val clock = Choreographer.getInstance()

@@ -3,13 +3,13 @@
 		<view class="mio-avatar-frame" :style="frameStyle">
 			<view class="mio-avatar-clip" :style="clipStyle">
 				<view ref="contentEl" :flatten="false" class="mio-avatar-content">
-					<slot v-if="hasDefaultSlot" />
+					<slot v-if="hasDefaultSlot" :color="foregroundColor" />
 					<image v-for="request in imageNodes" :key="request.id" class="mio-avatar-image"
 						:class="{ 'mio-avatar-pending': request.status === 'pending' }"
 						:src="request.src" mode="aspectFill" @load="request.onLoad" @error="request.onError" />
 					<template v-if="!hasDefaultSlot && image?.status !== 'loaded'">
 						<text v-if="displayText !== ''" class="mio-avatar-text" :style="textStyle">{{ displayText }}</text>
-						<mio-icon v-else-if="image?.status !== 'pending' || props.icon?.trim()" :name="resolvedIconName" :size="iconSize" :color="iconColor" />
+						<mio-icon v-else-if="image?.status !== 'pending' || props.icon?.trim()" :name="resolvedIconName" :size="iconSize" :color="foregroundColor" />
 					</template>
 				</view>
 			</view>
@@ -35,16 +35,15 @@
 		AVATAR_DEFAULT_ICON,
 		AVATAR_DEFAULT_MAX_LENGTH,
 		formatAvatarText,
-		resolveAvatarBorderWidth,
 		resolveAvatarContentKind,
 		resolveAvatarIconSize,
 		resolveAvatarInnerRadius,
 		resolveAvatarRadius,
-		resolveAvatarSize,
 		resolveAvatarTextMetrics
 	} from './core/avatar-layout'
+	import { useAvatarConfig } from './core/avatar-config'
 	import { useAvatarImage } from './core/image-state'
-	import type { AvatarContentKind, AvatarDecorationSlotProps, AvatarProps } from './types'
+	import type { AvatarContentKind, AvatarDecorationSlotProps, AvatarDefaultSlotProps, AvatarProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
 
@@ -67,7 +66,7 @@
 
 	const slots = defineSlots<{
 		/** 自定义主体内容，优先级高于图片、文本和图标。 */
-		default?(): unknown
+		default?(props: AvatarDefaultSlotProps): unknown
 		/** 覆盖在头像外轮廓之上的装饰层，不撑大占位、不拦截点击。 */
 		decoration?(props: AvatarDecorationSlotProps): unknown
 	}>()
@@ -95,14 +94,8 @@
 		return request && request.status !== 'failed' ? [request] : []
 	})
 
-	// 几何尺寸：单项显式设置优先于组默认值。
-	const resolvedSize = computed(() => resolveAvatarSize(props.size ?? group?.size.value))
-	const resolvedShape = computed(() => props.shape ?? group?.shape.value ?? 'circle')
-	// 单项指定形状后不沿用组的自定义半径。
-	const resolvedCustomRadius = computed(() => props.radius ?? (props.shape == null ? group?.radius.value : undefined))
-	const resolvedBorderWidth = computed(() =>
-		resolveAvatarBorderWidth(props.borderWidth ?? group?.borderWidth.value, resolvedSize.value)
-	)
+	const config = useAvatarConfig(props, group)
+	const { size: resolvedSize, shape: resolvedShape, radius: resolvedCustomRadius, borderWidth: resolvedBorderWidth } = config
 	const outerRadius = computed(() =>
 		resolveAvatarRadius(resolvedSize.value, resolvedShape.value, resolvedCustomRadius.value)
 	)
@@ -130,12 +123,12 @@
 	const textMetrics = computed(() => resolveAvatarTextMetrics(innerSize.value, displayText.value))
 
 	const surfaceColors = computed(() =>
-		resolveAvatarSurfaceColors(props.background, props.color, themeStore.isDark)
+		resolveAvatarSurfaceColors(config.background.value, config.color.value, themeStore.isDark)
 	)
 	const borderColor = computed(() =>
-		resolveAvatarBorderColor(props.borderColor ?? group?.borderColor.value, themeStore.isDark)
+		resolveAvatarBorderColor(config.borderColor.value, themeStore.isDark)
 	)
-	const iconColor = computed(() =>
+	const foregroundColor = computed(() =>
 		surfaceColors.value.foreground !== '' ? surfaceColors.value.foreground : 'var(--mio-secondary-color)'
 	)
 
@@ -196,9 +189,16 @@
 		radiusTrack?.cancel()
 	})
 
+	watch(config.essential, essential => {
+		if (!essential) return
+		radiusTrack?.cancel()
+		animatedOuterRadius.value = outerRadius.value
+		if (contentTween?.state === 'running') contentTween.finish()
+	})
+
 	watch([resolvedSize, outerRadius], ([size, next], [oldSize]) => {
 		// 尺寸本身即时更新，同帧对齐轮廓，避免圆形放大时短暂变成圆角矩形。
-		if (size !== oldSize || !isMounted || prefersReducedMotion()) {
+		if (size !== oldSize || !isMounted || config.essential.value || prefersReducedMotion()) {
 			radiusTrack?.cancel()
 			animatedOuterRadius.value = next
 			return
@@ -215,7 +215,7 @@
 		lastKind = next
 		if (!isMounted || prev == null || next === prev) return
 		// 文本、图标和图片在短时间内接连变化时，共用内容层尚未结束的淡入。
-		if (prefersReducedMotion()) {
+		if (config.essential.value || prefersReducedMotion()) {
 			if (contentTween?.state === 'running') contentTween.finish()
 			return
 		}

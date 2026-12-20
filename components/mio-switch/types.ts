@@ -1,9 +1,10 @@
 import type { StyleValue } from 'vue'
 import type { IconName } from '@/components/mio-icon/types'
+import type { MioSize } from '@/shared/mio/config/types/base'
 import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
 
 export type SwitchValue = boolean | number | string
-export type SwitchSize = 'small' | 'default' | 'large'
+export type SwitchSize = MioSize
 
 export interface SwitchProps {
 	/** 传入时以父值为准；省略时由开关自行保存状态。 */

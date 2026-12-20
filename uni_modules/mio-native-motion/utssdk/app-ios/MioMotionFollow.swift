@@ -9,6 +9,7 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
         let stretch: Double?
         let flipped: Bool?
         let travel: Double?
+        let preferHighFrameRate: Bool?
         var fade: Bool { axis == "x-opacity" }
 
         var valid: Bool {
@@ -143,6 +144,7 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
 
     func contact(_ point: CGPoint, at time: Double) -> MotionClaim {
         guard let host = recognizer.view else { return .yield }
+        recognizer.preferHighRate = plan.preferHighFrameRate
         let local = host.convert(point, from: nil)
         let length = (horizontal ? host.bounds.width : host.bounds.height) - plan.inset
         if length <= 0 { send("unavailable", time); return .yield }

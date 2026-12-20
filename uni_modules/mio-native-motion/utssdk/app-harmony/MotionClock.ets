@@ -13,7 +13,7 @@ export function stage(): harmonyWindow.WindowStage {
 }
 
 export class Clock {
-  readonly preference?: boolean
+  preference?: boolean
   readonly frame: (stamp: number) => void
   active: boolean = false
 

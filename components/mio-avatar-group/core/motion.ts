@@ -165,7 +165,7 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 		const offset = ctx.scrollLeft - scroll
 		ctx.scrollLeft = scroll
 		// 人数增减也会触发自适应直径变化，仍需保留离场成员和补位轨迹。
-		if (!previous || previous.width !== layout.width || ctx.hidden || prefersReducedMotion() ||
+		if (!previous || previous.width !== layout.width || ctx.hidden || ctx.essential.value || prefersReducedMotion() ||
 			(previous.total === layout.total && previous.diameter !== layout.diameter)) {
 			settle(layout)
 			return
@@ -244,7 +244,7 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 	function focus(index: number, stretch = 0) {
 		const layout = ctx.layout.value
 		ctx.tipMember.value = ctx.focused.value
-		if ((!layout.focus && !layout.expandedFocus && ctx.detailId.value == null) || ctx.hidden || prefersReducedMotion()) return
+		if ((!layout.focus && !layout.expandedFocus && ctx.detailId.value == null) || ctx.hidden || ctx.essential.value || prefersReducedMotion()) return
 		if (pending || fold) settle(layout)
 		const scrollableRow = layout.expanded && !layout.grid && ctx.scrollable.value
 		const focusScroll = ctx.scrollLeft

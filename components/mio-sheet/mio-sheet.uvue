@@ -8,7 +8,7 @@
 		<!-- 静态正文的移动在冒泡末端拦截，滚动正文按方向处理。 -->
 		<view :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
 			@touchstart="onTouchStart" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
-			:data-active="!scrollable" @touchmove="dragGuard.blockActive">
+			:data-active="!scrollable" @touchmove="sheetDragGuard.blockActive">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
 		<!-- #ifdef APP-ANDROID -->
@@ -69,7 +69,7 @@
 								<view class="mio-sheet-side-inner" :class="overflowClass">
 									<slot name="right" :close="close">
 										<mio-button v-if="showClose" type="secondary" variant="filled" icon="close"
-											aria-label="关闭" round :glass="closeButtonGlass" @click="close" />
+											aria-label="关闭" round :disabled="false" :glass="closeButtonGlass" @click="close" />
 									</slot>
 								</view>
 							</view>
@@ -100,8 +100,8 @@
 					<!-- #ifdef MP-WEIXIN -->
 					<view v-else class="mio-sheet-content mio-sheet-content-fill"
 						:data-axis="bodyGuardAxis" :data-top="bodyAtTop" :data-slop="DRAG_SLOP" :data-lock="LOCK"
-						@touchstart="dragGuard.start" @touchmove.capture="dragGuard.move"
-						@touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
+						@touchstart="sheetDragGuard.start" @touchmove.capture="sheetDragGuard.move"
+						@touchend="sheetDragGuard.finish" @touchcancel="sheetDragGuard.finish">
 				<!-- #endif -->
 					<!-- #ifndef MP-WEIXIN -->
 					<view v-else class="mio-sheet-content mio-sheet-content-fill">
@@ -300,7 +300,8 @@
 </script>
 
 <!-- #ifdef MP-WEIXIN -->
-<script src="../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<!-- 与内置 RefreshScroll 使用不同模块名，避免微信按需编译时合并掉 Sheet 入口。 -->
+<script src="../../shared/mio/drag-guard.wxs" module="sheetDragGuard" lang="wxs"></script>
 <!-- #endif -->
 
 <style lang="scss">

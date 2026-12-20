@@ -13,7 +13,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - Slider 功能开发已完成。除自绘滑块外，还支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 4 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
-- 当前发布清单包含 56 个组件，包括头像组使用的 `mio-popover` 和子面板依赖的 `mio-menu`。`mio-popover-trigger`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查完整包和原生依赖。
+- 当前发布清单包含 57 个组件，包括 `mio-config-provider`、头像组使用的 `mio-popover` 和子面板依赖的 `mio-menu`。`mio-popover-trigger`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查完整包和原生依赖。
 - [5.8 验证记录](./mio-motion.md#58-验证记录)已更新。全库 1,075 项测试、[Edge 实测](../scripts/mio-tests/motion-browser.mjs) 3 组、[TypeScript 与 Swift 对照](../scripts/mio-tests/motion-scene-plan.mjs) 6,103 个采样点、[iOS 模拟器](../scripts/mio-tests/motion-ios.swift) 98 项 UIKit 回归和两版打包检查通过。本轮编译覆盖 iOS、Web 和微信小程序，之前的五端结果见[首版联动回归](./mio-motion.md#首版联动回归)。
 
 ## 当前专项 Mio Motion
@@ -167,14 +167,14 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] 2026-12-17 对照公开接口、[Demo](../pages/component/menu.uvue) 和实际调用，初步盘点了[发布清单](../scripts/mio-components.json)内的 51 个组件和清单外的 5 个菜单与预览组件。已列出 [6 组重点完善项](#重点完善)和 [7 组针对性增强项](#针对性增强)，共涉及 18 个组件。尚未逐个完成真机视觉复审。
 - [x] ConfigProvider P0 已建立[专项计划与多窗口进度](./mio-config-provider.md#多窗口进度)。
 - [x] ConfigProvider P1～P3 已完成公共类型、四个试点组件的配置契约、按字段解析和响应式读取，见[验证记录](./mio-config-provider.md#p3-验证记录)。
-- [ ] ConfigProvider P4 完成 `createMio`、公共导出、Provider 组件与示例，联调两个入口。
-- [ ] ConfigProvider P5 验证 Button、Switch、Avatar 与 AvatarGroup，固化组件接入规范。
-- [ ] ConfigProvider P6 随下方七批计划[逐组件适配](./mio-config-provider.md#逐组件进度)，按[配置与动效分工](./mio-component-motion.md#configprovider-如何接入)核对零配置默认值、局部覆盖、动态更新与动效偏好。
+- [x] ConfigProvider P4 已完成 `createMio`、公共导出、Provider 组件与示例。[五端编译和四端联调](./mio-config-provider.md#p4-验证记录)通过，鸿蒙运行待验证。
+- [x] ConfigProvider P5 已完成 [Button](./mio-config-provider.md#p5a-验证记录)、[Switch、Avatar 与 AvatarGroup](./mio-config-provider.md#p5b-与-p5c-验证记录) 四个试点。[P5d](./mio-config-provider.md#p5d-验证记录) 已将接入规范和示例整理为独立 [mio-config Skill](../skills/mio-config/SKILL.md)。
+- [ ] ConfigProvider P6 并入头像交付后的[逐组件打磨流程](./mio-component-polish.md#每批怎么做)，不单独排期。打磨到哪个组件，就核对该组件的配置需求，在[逐组件进度](./mio-config-provider.md#逐组件进度)记录适配结果或无需接入的原因。
 - [ ] 每批先核对现有用法和复现场景，优先解决误操作、值丢失和跨端行为差异。下列新增能力按实际需求取舍，保留已有公开行为，单页业务逻辑留给调用方。
 
 ### 开发顺序与工期
 
-头像交付后预计 **18～25 个开发日**。按[工期与周计划](./mio-component-polish.md#工期与周计划)推进，前六批随改随测，第七批覆盖全库。下表列出实施顺序，各批均包含示例、说明和行为测试。
+头像交付后预计 **18～25 个开发日**。按[工期与周计划](./mio-component-polish.md#工期与周计划)推进。前六批逐个组件核对功能、配置、交互与动效，同步补示例、说明和行为测试。每批最后联测相关组件，第七批补齐剩余组件并覆盖全库。
 
 | 批次 | 组件 | 本批重点 |
 | --- | --- | --- |
@@ -238,7 +238,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 2. 按 [Mio 设计语言](../skills/mio-design/SKILL.md)先用默认属性检查独立和组合效果。保留字号与行高，重点看 320px、375px 明暗主题下的长内容、触区和状态反馈。
 3. 按改动运行 `npm run mio:test` 和 `npm run mio:check`，按[发布前验收](./mio-ui.md#发布前验收)核对完整包的独立安装。逐组件记录 iOS、Android、鸿蒙、Web 和微信小程序的编译结果与实际交互表现。可复用仍适用的验证记录，补测缺失或受改动影响的场景。平台专属能力在其他端检查回退体验。
 
-组内每个组件在五端都完成适用场景验收，且本轮改进已复测通过后，勾选该组。仅编译通过或仍待实测的场景保持未勾选。全部分组通过后再进入第三阶段。
+逐个核对组内组件的[配置结论](./mio-config-provider.md#逐组件进度)。涉及父子继承或跨组件联动时，补测组合中的覆盖和撤销。组内每个组件在五端都完成适用场景验收，且本轮改进已复测通过后，勾选该组。仅编译通过或仍待实测的场景保持未勾选。全部分组通过后再进入第三阶段。
 
 ## 第三阶段：组合组件
 

@@ -35,6 +35,10 @@ test('按钮菜单只在显式开启的 iOS 26+ 上优先使用系统控件，�
     await nextTick()
     const initial = snapshot(state)
     assert.equal(initial.button.appearance, 'prominent')
+    props.size = 'medium'
+    await nextTick()
+    assert.equal(snapshot(state).button.iconSize, 18)
+    assert.deepEqual(snapshot(state), initial)
     props.glass = { enabled: true, tintColor: '#123456', interactive: false }
     await nextTick()
     assert.deepEqual(snapshot(state), initial)

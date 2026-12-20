@@ -1,10 +1,15 @@
-import { provide, type InjectionKey } from 'vue'
+import { provide, ref, type InjectionKey } from 'vue'
 import { createMioConfigScope, MIO_CONFIG_KEY, type MioConfigScope } from '@/shared/mio/config/context'
 import { resolveMioConfigField } from '@/shared/mio/config/resolve'
 import { useMioComponentConfig, useMioConfig, useMioConfigScope } from '@/shared/mio/config/use-config'
 import type { MioSize } from '@/shared/mio/config/types/base'
 import type { MioThemeConfig } from '@/shared/mio/config/types/theme'
 import type { AvatarGroupDefaults } from '@/components/mio-avatar-group/types'
+import { useButtonConfig } from '@/components/mio-button/core/button-config'
+import { useSwitchConfig } from '@/components/mio-switch/core/switch-config'
+import { useAvatarConfig } from '@/components/mio-avatar/core/avatar-config'
+import { useAvatarGroupConfig } from '@/components/mio-avatar-group/core/config'
+import type { AvatarSize } from '@/components/mio-avatar/types'
 
 // 仅静态检查，验证注入、读取和来源都使用真实索引推导。
 const parent = useMioConfigScope()
@@ -27,12 +32,40 @@ const theme: MioThemeConfig | undefined = global.get('theme')
 const depth: number | undefined = resolveMioConfigField(scope, 'switch', 'maxStretch')?.source.depth
 const colorDepth: number | undefined = resolveMioConfigField(scope, undefined, 'theme')?.source.primary?.depth
 
+// 接入后已兜底的字段不需要二次判空，未指定的颜色仍由 type 决定。
+const resolved = useButtonConfig({ type: 'default', disabled: false })
+const buttonSize: MioSize = resolved.size.value
+const flags: boolean[] = [resolved.round.value, resolved.disabled.value, resolved.opticalAlignment.value]
+const buttonColor: string | undefined = resolved.color.value
+// @ts-expect-error 未设置颜色时需保留预设
+const fixedColor: string = resolved.color.value
+// @ts-expect-error 尺寸不能退化为任意字符串或 any
+const legacySize: 'default' = resolved.size.value
+// @ts-expect-error 暴露只读的计算结果
+resolved.round.value = true
+
+const resolvedSwitch = useSwitchConfig({ maxStretch: 0, haptic: false })
+const handle: 'circle' | 'capsule' = resolvedSwitch.thumbShape.value
+const limit: number = resolvedSwitch.maxStretch.value
+const switchFlags: boolean[] = [resolvedSwitch.locked.value, resolvedSwitch.haptic.value, resolvedSwitch.elastic.value]
+const avatarSizes: (AvatarSize | undefined)[] = [avatar.get('size'), group.get('size')]
+const collection = useAvatarGroupConfig({ size: 52 }, ref(280), ref(false), ref(false), scope)
+const member = useAvatarConfig({ size: 'xl' }, collection.defaults)
+const diameter: number = member.size.value
+const radius: number | undefined = member.radius.value
+// @ts-expect-error 扩展尺寸不能缩窄成公共三档
+const tooNarrow: MioSize | undefined = avatar.get('size')
+// @ts-expect-error 业务确认只从实例输入
+toggle.get('beforeChange')
+
 // @ts-expect-error 只接受登记过的组件键
 useMioComponentConfig('avatar-group')
 // @ts-expect-error 拼写错误
 button.get('szie')
 // @ts-expect-error Button 没有只读能力
 button.get('readonly')
+// @ts-expect-error 公共 motion 不属于 Button 的可读字段
+button.get('motion')
 // @ts-expect-error 未命中时可以是 undefined
 const required: boolean = button.get('round')
 // @ts-expect-error 类型不能退化为 any

@@ -475,8 +475,9 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         events.removeAll()
         check(MioMotionFollow.attach(id: id, host: host, views: [a, b], data: data("toggle")) &&
               a.layer.sublayerTransform.m41 == 0 && b.layer.opacity == 0, "开关关闭时填充透明")
-        if let toggle = (host.gestureRecognizers?.first as? MotionContact)?.handler {
+        if let recognizer = host.gestureRecognizers?.first as? MotionContact, let toggle = recognizer.handler {
             _ = toggle.contact(point(32), at: 6)
+            check(recognizer.preferHighRate == true, "开关在触下时读取本次高刷偏好")
             toggle.end(at: 6.05, cancelled: false)
             check(events == ["hold", "release"], "整条开关均可轻点")
             _ = toggle.contact(point(0), at: 7)

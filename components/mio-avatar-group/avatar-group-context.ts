@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue'
 import { MIO_GAP_SM, MIO_TEXT_SM } from '@/utils/mio/tokens'
+import type { MioConfigScope } from '@/shared/mio/config/context'
 import { useAvatarGroupConfig } from './core/config'
 import { TIP_WIDTH, type Cell, type Member } from './core/layout'
 import type { Pose } from './core/reflow'
@@ -8,7 +9,7 @@ import type { AvatarGroupProps } from './types'
 let sequence = 0
 
 /** 每个头像组独立持有节点和当前交互状态。只有 defaults 提供给子头像。 */
-export function createAvatarGroupContext(props: AvatarGroupProps, customTip = false, detail = false) {
+export function createAvatarGroupContext(props: AvatarGroupProps, customTip = false, detail = false, scope?: MioConfigScope) {
 	const width = ref(0)
 	const open = ref(false)
 	const viewport = shallowRef<UniElement | null>(null)
@@ -26,7 +27,7 @@ export function createAvatarGroupContext(props: AvatarGroupProps, customTip = fa
 	const focused = shallowRef<Member | null>(null)
 	const hasDetail = ref(detail)
 	const detailId = ref<string | null>(null)
-	const config = useAvatarGroupConfig(props, width, open, hasDetail)
+	const config = useAvatarGroupConfig(props, width, open, hasDetail, scope)
 	// 一次聚焦过程中保持提示容器宽度稳定。短昵称贴近首尾头像的中心。
 	const tipWidth = computed(() => {
 		if (customTip) return Math.min(width.value, TIP_WIDTH)

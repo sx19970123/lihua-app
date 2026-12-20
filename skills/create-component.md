@@ -19,6 +19,12 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 - 分别验证 Android、iOS、鸿蒙、微信小程序和 Web。App 原生分支按具体平台区分。对不支持的分支给出可用回退。
 - 并行开发时，新组件窗口负责新增组件目录、独立 Demo 和路由与菜单的增量登记。公共依赖、存量组件和批量迁移由重构窗口统一处理。保留其他窗口的修改，不要在新组件中恢复旧前缀、复制过渡工具或另建主题。
 
+### 配置继承
+
+新组件设计 Props 时，先判断哪些字段适合作为同类组件的默认偏好。没有独立偏好时可以跳过配置接入。需要接入或评审时使用项目内的 `$mio-config`，按[配置接入规范](mio-config/SKILL.md)选字段、登记类型和验证覆盖。存量组件另看[迁移清单](mio-config/references/migration.md)。
+
+简单组件在入口用 `computed` 按字段读取，多个模块共用时再拆出配置函数。保留没有插件和 Provider 时的外观与行为。实例数据、操作状态和业务回调由调用方管理。
+
 ### 构建与交付
 
 - 仅在生成交付包时组装 `uni_modules/mio-ui/`，不要在该路径创建或维护开发源码。模块元数据位于 `scripts/mio-package.json`。
@@ -141,7 +147,7 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
   input/选择行 20+11×2+边框2，内距走 --mio-control-pad-y）。
   **列表行 52**（list-item 内容区最小 28 + 12×2，能放下默认开关，长标题可换行。tree 节点和 swipe 收起首档按 22+15×2；
   input large 同高 22+14×2+边框2）。**普通分段器以 iOS 系统分段器为默认尺寸参考**：
-  横向 small/default/large 的段位高 28/32/36，字号 11/13/15，滑块距轨道外缘 2px。
+  横向小、中、大三档的段位高 28/32/36，字号 11/13/15，滑块距轨道外缘 2px。
   单行标签使用对应字号的全局行高，由段位垂直居中。
   系统分段器使用 UIKit 返回的固有尺寸。
   **行≠控件**：早先按 UIKit 默认行高 44 推的
@@ -149,10 +155,12 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
   （Apple 实测，不要求落在 4pt 刻度上）。卡片头 44（2026-11-26 归控件档，内距走
   --mio-control-pad-y，卡片体和卡片脚内距用 --mio-gap-md 12）。
 - **三档字号（2026-12-08 统一）**：带 size 三档的组件（按钮、输入框、复选框、标签、
-  实验室滚轮 v2）small/default/large 一律挂文本档 sm/base/lg=13/15/17、行盒 17/20/22，三档
+  实验室滚轮 v2）小、中、大一律挂文本档 sm/base/lg=13/15/17、行盒 17/20/22，三档
   字号各不同；纵向留白按各组件的高度档位取值，图标随档 16/18/20；标签整体上移
   一档（原 11/13/15），内距不变。
-- 档位做在组件 size prop（small/default/large ↔ 留白见高度档位表），高度数字由公式长出
+- 新建或已迁移的公共三档尺寸用 `MioSize`（small/medium/large）。存量组件随接入迁移旧中档名
+  `default`，保留原有尺度和旧值的运行时回退。数值尺寸和自适应组件沿用自身语义。
+- 档位做在组件 size prop（留白见高度档位表），高度数字由公式长出
   （iOS 原生同型：档位是组件枚举，高度是 intrinsic 产物，无公开高度 token）。组件专用的
   非典型尺寸（如 checkbox 方块）按「样式取值顺序」留在组件目录内。list-item 不设 size 档
   （行高单一；带描述的行到时由内容撑高）。
@@ -259,15 +267,13 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
 - **业务集合与交互状态同步**。操作集合更新后，复核当前确认和 loading 绑定的动作身份。动作被
   删掉、换侧或被新动作替换时，清理对应状态和在途任务。二次确认发事件前再校验身份。
 - import 统一写 script 顶部。
-- **可选布尔属性不传即 `false`**（Vue 的布尔转换；编译产物是 `{ type: Boolean, required:
-  false }`，可在 `unpackage/dist/dev/app-ios/app-service.js` 里核对）。默认开的开关必须
-  `withDefaults(defineProps<{…}>(), { xxx: true })`，**不能写 `props.xxx !== false`**——
-  看着像默认开，实际默认关。先例教训=mio-segmented 的 `block`（整页实例变成「宽度随
-  内容」，用户反馈两轮「没占满一行」才定位，2026-11-26）。同日用户拍板「全都默认开，可关闭」：
-  mio-list-item 的 `divider`/`hover`、mio-swipe-action 的 `divider` 一并改经 withDefaults
-  默认开（原 `!== false` 写法=实际默认关）；**消费方约定不变**：首行或组内单行显式
-  `:divider="false"`，不可点的行显式 `:hover="false"`。**脚本抽取模拟的桩必须复现这条
-  转换**（没传的可选布尔先置 false、再套 withDefaults 默认值），否则测不出。
+- **布尔属性先区分是否继承**。Vue 会把没有默认值的可选 Boolean 在省略时转为 `false`。
+  可继承项在 `withDefaults` 中显式写 `disabled: undefined`，用
+  `computed(() => props.disabled ?? config.get('disabled') ?? false)` 让显式 false 覆盖上层，撤销后恢复继承。
+  仅实例控制且默认开启的项继续在 `withDefaults` 中设 `true`，不能靠 `props.xxx !== false` 推断省略。
+  保留 mio-segmented 的 `block`、mio-list-item 的 `divider`/`hover`、mio-swipe-action 的 `divider`
+  默认开启。首行或组内单行显式传 `:divider="false"`，不可点的行传 `:hover="false"`。
+  核对编译后的 Props。测试优先使用真实 Vue 挂载，脚本桩需复现省略、默认值和显式 false 的区别。
 
 ## 平台分叉组件（多端策略五级阶梯——自上而下尝试，降级须拍板）
 
@@ -449,6 +455,7 @@ import 行，skills/docs 不改。
 
 ## 收尾自查
 
+- 涉及配置时核对[类型、覆盖和撤销](mio-config/SKILL.md#按风险验证)，检查模板、交互与原生回退用的是同一份计算结果。
 - 改动样式时检查公共 token 的复用、组件局部样式的作用域和剩余字面量的用途，避免同一数值在模板、样式和脚本中分别维护。
 - 标签配对校验（模板改动必做）；pages/ 零 #ifdef；注释按「注释规范」节。
 - 发布前在 `scripts/mio-components.json` 追加组件标签，运行 `npm run mio:check` 和 `npm run mio:build`。在空白工程独立验证，不能依赖宿主环境。

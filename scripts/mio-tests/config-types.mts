@@ -7,6 +7,7 @@ import type { AvatarGroupProps } from '@/components/mio-avatar-group/types'
 
 // 独立编译时只补足类型依赖用到的宿主 API，不替换组件和配置类型。
 declare global {
+	const process: { env: { NODE_ENV?: string } }
 	interface UniElement {
 		getBoundingClientRectAsync(): Promise<{ left: number, top: number, width: number, height: number }>
 	}
@@ -34,7 +35,7 @@ check({
 		'mp-weixin': { size: 'small' }
 	},
 	button: {
-		size: 'medium', round: true, disabled: false, motion: 'essential', opticalAlignment: false,
+		size: 'medium', round: true, disabled: false, opticalAlignment: false,
 		platform: { mp: { round: false, size: 'medium', color: 'primary' } }
 	},
 	switch: {
@@ -80,6 +81,10 @@ check({ platform: { app: { platform: { web: {} } } } })
 check({ switch: { platform: { mp: { platform: {} } } } })
 // @ts-expect-error Button 未选择只读能力
 check({ button: { readonly: true } })
+// @ts-expect-error Button 不消费动效强度
+check({ button: { motion: 'essential' } })
+// @ts-expect-error Button 的平台覆盖同样不接受动效强度
+check({ button: { platform: { web: { motion: 'full' } } } })
 // @ts-expect-error Switch 不能使用 Button 专属字段
 check({ switch: { platform: { web: { opticalAlignment: true } } } })
 // @ts-expect-error 组件不能单独声明整套主题
@@ -96,10 +101,15 @@ check({ button: { glass: { enabled: true } } })
 check({ avatar: { round: true } })
 // @ts-expect-error 头像图片地址属于实例
 check({ avatar: { src: 'avatar.jpg' } })
-// @ts-expect-error 头像扩展尺寸留给直接设置
-check({ avatar: { size: 'xl' } })
-// @ts-expect-error 头像组配置只取公共三档
-check({ avatarGroup: { size: 48 } })
+check({ avatar: { size: 'xl', platform: { web: { size: 48 } } }, avatarGroup: { size: 52, platform: { app: { size: 'xl' } } } })
+// @ts-expect-error 公共尺寸不接受扩展档
+check({ size: 'xl' })
+// @ts-expect-error 公共平台尺寸不接受像素
+check({ platform: { app: { size: 52 } } })
+// @ts-expect-error Switch 只支持公共尺寸
+check({ switch: { size: 'xl' } })
+// @ts-expect-error 旧头像尺寸只在运行时兜底
+check({ avatar: { size: 'default' } })
 // @ts-expect-error 组内子项尺寸由组统一决定
 check({ avatarGroup: { avatarProps: { size: 'small' } } })
 // @ts-expect-error 组内成员数据不进入配置
@@ -107,9 +117,13 @@ check({ avatarGroup: { items: [] } })
 // @ts-expect-error 未登记组件不进入配置
 check({ popoverTrigger: {} })
 
-// 配置变更不应改写旧 Props 的字面量、扩展尺寸和事件能力。
-const button = { size: 'default', type: 'default', round: false } satisfies ButtonProps
-const toggle = { size: 'default', thumbShape: 'capsule', beforeChange: () => true } satisfies SwitchProps
+// Button 的尺寸中档与配置一致，type 仍允许 default。
+const button = { size: 'medium', type: 'default', round: false } satisfies ButtonProps
+// @ts-expect-error 旧尺寸名仅在运行时回退
+const legacyButton = { size: 'default' } satisfies ButtonProps
+const toggle = { size: 'medium', thumbShape: 'capsule', beforeChange: () => true } satisfies SwitchProps
+// @ts-expect-error 旧尺寸只在运行时兜底
+const legacySwitch = { size: 'default' } satisfies SwitchProps
 const avatar = { size: 'xl' } satisfies AvatarProps
 const group = { size: 48, avatarProps: { borderWidth: 0 } } satisfies AvatarGroupProps
 // @ts-expect-error 不向 Props 添加配置专用字段

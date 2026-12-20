@@ -94,7 +94,9 @@
 					<slot v-if="slots.overflow" name="overflow" :count="counter.count"
 						:total="counter.total" :size="layout.diameter" />
 					<mio-avatar v-else>
-						<text class="mio-avatar-group-count mio-w-bold" :style="countStyle">{{ counterText }}</text>
+						<template #default="{ color }">
+							<text class="mio-avatar-group-count mio-w-bold" :style="[countStyle, { color }]">{{ counterText }}</text>
+						</template>
 					</mio-avatar>
 				</template>
 				<view v-if="layout.expanded || folding" ref="arrow" class="mio-avatar-group-arrow" :style="arrowStyle" :flatten="false">
@@ -128,6 +130,7 @@
 	// #ifndef WEB
 	import { onPageScroll } from '@dcloudio/uni-app'
 	// #endif
+	import { useMioConfigScope } from '@/shared/mio/config/use-config'
 	import { AVATAR_GROUP_KEY } from '@/shared/mio/avatar-context'
 	import { createGroupStyles } from './core/styles'
 	import { createMotion } from '@/shared/mio/motion/index'
@@ -161,7 +164,7 @@
 		detail?(props: AvatarGroupDetailSlot): unknown
 	}>()
 
-	const ctx = createAvatarGroupContext(props, Boolean(slots.tip), Boolean(slots.detail))
+	const ctx = createAvatarGroupContext(props, Boolean(slots.tip), Boolean(slots.detail), useMioConfigScope())
 	onBeforeUpdate(() => { ctx.hasDetail.value = Boolean(slots.detail) })
 	const { viewport, nodes, tip, control, arrow, folding, nodeId, layout, focused, tipMember, dataMode } = ctx
 	provide(AVATAR_GROUP_KEY, ctx.defaults)
@@ -284,6 +287,12 @@
 		refresh()
 	}, { flush: 'post' })
 	watch([dataMode, rootStyle, () => props.rootClass], refresh, { flush: 'post' })
+	// 保留选中、昵称、横滚和展开状态。名片锚点与头像必须同时恢复到聚焦轮廓。
+	watch(ctx.essential, essential => {
+		if (essential) motion.settle(layout.value)
+		else if (detailId.value != null) motion.select(detailId.value)
+		if (detailId.value != null) popover.refresh()
+	})
 	watch([layout, ctx.trigger, canDetail], ([next, trigger, detail], [previous, lastTrigger, lastDetail]) => {
 		const sameMode = trigger === lastTrigger && detail === lastDetail
 		syncDetail()
@@ -354,7 +363,6 @@
 		overflow: visible;
 		box-shadow: var(--mio-shadow-sm);
 	}
-	.mio-avatar-group-count { color: var(--mio-secondary-color); }
 	.mio-avatar-group-tip {
 		position: fixed;
 		align-items: center;

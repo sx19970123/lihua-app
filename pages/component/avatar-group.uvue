@@ -20,6 +20,31 @@
 		</view>
 
 		<view class="demo-section">
+			<mio-card title="组内配置继承">
+				<mio-config-provider :config="groupDefaults">
+					<view class="group-stage">
+						<mio-avatar-group :items="reviewers" :max="4" expandable focus-on-press />
+					</view>
+					<view class="demo-stage demo-mt-md">
+						<mio-avatar-group>
+							<mio-avatar text="林" />
+							<mio-avatar text="顾" />
+							<mio-avatar text="周" shape="square" :border-width="0" />
+						</mio-avatar-group>
+					</view>
+				</mio-config-provider>
+				<view class="demo-controls">
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="touching" label="间距为 0" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="inheritShape" label="继承头像形状" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="essential" label="仅必要动效" /></mio-space-item>
+					</mio-space>
+				</view>
+				<text class="demo-hint">两组共用 52px 尺寸。撤销组内圆形后，成员继承圆角矩形，最后一个文字头像保持直角。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
 			<mio-card title="展开与收拢">
 				<template #extra>
 					<mio-segmented v-model="groupSize" size="small" :block="false" :options="groupSizes" />
@@ -135,6 +160,16 @@
 <script setup lang="ts">
 	import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
 	import type { AvatarGroupItem, AvatarGroupMember } from '@/components/mio-avatar-group/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
+	const touching = ref(false)
+	const inheritShape = ref(false)
+	const essential = ref(false)
+	const groupDefaults = computed<MioConfig>(() => ({
+		motion: essential.value ? 'essential' : 'full',
+		avatar: { shape: 'rounded', background: 'primary' },
+		avatarGroup: { size: 52, gap: touching.value ? 0 : -12,
+			avatarProps: { shape: inheritShape.value ? undefined : 'circle', borderWidth: 2 } }
+	}))
 	const names = ['阿栗', '奈奈', '小麦', '林森', '小葵', '阿青', '朵朵', '南风', '小鱼', '可可', '小夏', '阿乐']
 	const people: AvatarGroupItem[] = names.map((label, i) => ({
 		key: i + 1, label, src: '/pages/component/static/avatar/' + String(i + 1).padStart(2, '0') + '.png'

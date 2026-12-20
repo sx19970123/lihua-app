@@ -6,20 +6,22 @@ import {
 	MIO_CONTROL_PAD_Y_SM, MIO_CONTROL_PAD_Y, MIO_CONTROL_PAD_Y_LG
 } from '@/utils/mio/tokens'
 import type { ButtonProps } from '../types'
+import type { useButtonConfig } from './button-config'
 
 // 按字号、行高和图标字形估算对称内距。自定义插槽沿用模板的常规内距。
-export function useButtonLayout(props: Readonly<ButtonProps>, contentOnly: () => boolean,
-	labelText: ComputedRef<string>, foreground: ComputedRef<string>) {
-	const iconSize = computed(() => MIO_ICON_SIZE[props.size ?? 'default'] ?? MIO_ICON_SIZE.default)
-	const labelClass = computed(() => props.size === 'small' ? 'mio-t-sm' : props.size === 'large' ? 'mio-t-lg' : 'mio-t-base')
-	const opticalLayout = computed(() => !!props.opticalAlignment && !props.block && !contentOnly())
-	const iconLineClass = computed(() => 'mio-button-icon-line' + (props.size === 'default' ? '' : '-' + props.size))
+export function useButtonLayout(props: Readonly<ButtonProps>, config: ReturnType<typeof useButtonConfig>,
+	contentOnly: () => boolean, labelText: ComputedRef<string>, foreground: ComputedRef<string>) {
+	const { size, opticalAlignment } = config
+	const iconSize = computed(() => size.value === 'medium' ? MIO_ICON_SIZE.default : MIO_ICON_SIZE[size.value])
+	const labelClass = computed(() => size.value === 'small' ? 'mio-t-sm' : size.value === 'large' ? 'mio-t-lg' : 'mio-t-base')
+	const opticalLayout = computed(() => opticalAlignment.value && !props.block && !contentOnly())
+	const iconLineClass = computed(() => 'mio-button-icon-line' + (size.value === 'medium' ? '' : '-' + size.value))
 	const iconWidth = computed(() => 'width:' + iconSize.value + 'px')
-	const iconOnlyClass = computed(() => 'mio-button-icon-only mio-button-icon-' + props.size)
+	const iconOnlyClass = computed(() => 'mio-button-icon-only mio-button-icon-' + size.value)
 	// 冷却文案与胶囊内距共用按钮的文字尺度。
 	const metrics = computed(() => {
-		const small = props.size === 'small'
-		const large = props.size === 'large'
+		const small = size.value === 'small'
+		const large = size.value === 'large'
 		return {
 			fontSize: small ? MIO_TEXT_SM : large ? MIO_TEXT_LG : MIO_TEXT_BASE,
 			line: small ? MIO_LEADING_SM : large ? MIO_LEADING_LG : MIO_LEADING_BASE,

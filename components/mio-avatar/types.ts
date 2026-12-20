@@ -7,6 +7,11 @@ export type { AvatarPresetSize, AvatarShape, AvatarSize } from '@/shared/mio/ava
 /** 头像内部实际渲染的内容类型。 */
 export type AvatarContentKind = 'slot' | 'image' | 'text' | 'icon'
 
+/** 自定义内容可复用头像根据背景和主题解析的前景色。 */
+export interface AvatarDefaultSlotProps {
+	color: string
+}
+
 /** 装饰层作用域插槽参数。 */
 export interface AvatarDecorationSlotProps {
 	/** 头像实际渲染尺寸（px），描边计入在内。 */
@@ -45,7 +50,7 @@ export interface AvatarProps {
 	borderWidth?: number
 }
 
-/** 配置沿用公共三档，扩展档与像素尺寸由实例指定。 */
+/** 头像专属尺寸同时接受 xl 和像素值。 */
 export interface AvatarConfig extends
-	Pick<MioGlobalConfig, 'size' | 'motion'>,
-	Pick<AvatarProps, 'shape' | 'radius' | 'color' | 'background' | 'borderColor' | 'borderWidth'> {}
+	Pick<MioGlobalConfig, 'motion'>,
+	Pick<AvatarProps, 'size' | 'shape' | 'radius' | 'color' | 'background' | 'borderColor' | 'borderWidth'> {}

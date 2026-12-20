@@ -58,7 +58,7 @@ test('Config 微信与 Web 同一份配置，局部公共值先于父级组件�
     assert.equal(button(app, 'round', 'web'), true)
     assert.equal(button(app, 'size'), 'large')
     assert.equal(button(app, 'round'), false)
-    assert.equal(button(app, 'motion'), 'essential')
+    assert.equal(resolveMioConfigField(app, undefined, 'motion', 'mp-weixin').value, 'essential')
     assert.equal(button(child, 'size'), 'small')
     assert.equal(button(child, 'round'), false)
     local.button = { size: 'medium' }
@@ -129,7 +129,20 @@ test('Config 缺省尺寸继承，旧名与非法尺寸终止查找并回到 med
         assert.equal(local.button.size, size)
     }
     assert.equal(resolveMioConfigField(layer({ size: 'default' }, scope), 'avatar', 'size').value, 'medium')
-    assert.equal(resolveMioConfigField(layer({ avatarGroup: { size: 'xl' } }), 'avatarGroup', 'size').value, 'medium')
+})
+
+test('Config 头像专属尺寸支持 xl 和正像素，公共层和其他组件仍限三档', () => {
+    for (const component of ['avatar', 'avatarGroup']) {
+        const size = config => resolveMioConfigField(layer(config, layer({ size: 'large' })), component, 'size', 'app-ios').value
+        for (const value of ['xl', 52, 32.5]) {
+            assert.equal(size({ [component]: { size: value } }), value)
+            assert.equal(size({ [component]: { platform: { app: { size: value } } } }), value)
+            assert.equal(size({ size: value }), 'medium')
+            assert.equal(resolveMioConfigField(layer({ switch: { size: value } }), 'switch', 'size').value, 'medium')
+        }
+        for (const value of [0, -2, NaN, Infinity, '', 'default', '52']) assert.equal(size({ [component]: { size: value } }), 'medium')
+        assert.equal(size({ [component]: { size: undefined } }), 'large')
+    }
 })
 
 test('Config 主题按颜色跨平台和层级继承，缺省颜色不占位，结果不引用输入对象', () => {

@@ -6,7 +6,7 @@
 
 ## 多窗口进度
 
-新窗口先读本表与[配置契约](#配置契约)，按任务编号认领。先做 P1。P1 完成后，P2 和 P3a 可并行。P4 联调通过后可分三个窗口试点。P5 汇总通过后，按原七批打磨计划逐个适配。
+新窗口先读本表与[配置契约](#配置契约)，按任务编号认领。P6 随[七批打磨计划](./todo.md#开发顺序与工期)逐个适配，按 [mio-config](../skills/mio-config/SKILL.md) 选字段和验证。在[逐组件进度](#逐组件进度)认领具体组件，保留其他窗口已填写的行。
 
 | 编号 | 任务及交付 | 前置 | 状态 | 窗口 | 验收证据或下一步 |
 | --- | --- | --- | --- | --- | --- |
@@ -15,13 +15,14 @@
 | P2 | 组件配置契约、能力清单、试点类型 | P1 | 已完成 | Codex-P2 · 2026-12-20 | 补充 round 和 theme，登记[四个试点类型](#p2-组件类型)，完成[59 项盘点](#逐组件进度)。[验证记录](#p2-验证记录)含严格类型检查、1249 项回归和两版五端编译。P3b 仍需 P3a |
 | P3a | 平台识别、作用域和按字段解析、单元测试 | P1 | 已完成 | Codex-P3 · 2026-12-20 | [纯解析测试](../scripts/mio-tests/config-resolve.mjs) 12/12，全量 1261/1261，严格类型与两版检查通过 |
 | P3b | 注入契约、响应式读取、组件类型推导 | P2、P3a | 已完成 | Codex-P3 · 2026-12-20 | [验证记录](#p3-验证记录)含 Vue 注入、类型推导、两版五端编译和 Web 运行。P4a、P4b 可接续 |
-| P4a | createMio、公共导出、统一打包 | P3b | 待认领 | — | 独立工程验证应用注入与按需引用 |
-| P4b | mio-config-provider、独立示例、入口联调 | P3b | 待认领 | — | 可与 P4a 并行，完成前联测两个入口 |
-| P5a | Button 试点 | P4a、P4b | 待认领 | — | 尺寸、round、显式 false |
-| P5b | Switch 试点 | P4a、P4b | 待认领 | — | 动效、轻震、maxStretch 为 0、异步确认 |
-| P5c | Avatar 与 AvatarGroup 试点 | P4a、P4b | 待认领 | — | 组内优先级、尺寸映射、插槽和数据模式 |
-| P5d | 汇总试点，固定接入规范与示例 | P5a～P5c | 待认领 | — | 更新组件规范与接入文档，记录五端结果 |
-| P6 | 七批存量组件适配及发布回归 | P5d | 待认领 | — | 按下表逐项收口，复用试点结果 |
+| P4a | createMio、公共导出、统一打包 | P3b | 已完成 | Codex-P4 · 2026-12-20 | [应用入口](../shared/mio/config/create-mio.ts)、[公共 API](../shared/mio/config/index.ts)、[独立安装及五端编译](#p4-验证记录)通过。四端已运行，鸿蒙运行待验证 |
+| P4b | mio-config-provider、独立示例、入口联调 | P3b | 已完成 | Codex-P4 · 2026-12-20 | [组件](../components/mio-config-provider/mio-config-provider.uvue)、[示例](../pages/component/config-provider.uvue)已登记。[四端联调](#p4-验证记录)通过，鸿蒙运行待验证。P5 可接续 |
+| P5a | Button 试点 | P4a、P4b | 已完成 | Codex-P5a · 2026-12-20 | [五项配置](../components/mio-button/core/button-config.ts)与[示例](../pages/component/button.uvue)已接入。[五端编译、四端运行](#p5a-验证记录)通过，鸿蒙运行待验证 |
+| P5b | Switch 试点 | P4a、P4b | 已完成 | Codex-P5bc · 2026-12-20 | [开关配置](../components/mio-switch/core/switch-config.ts)与[示例](../pages/component/switch.uvue)已接入。[五端编译、四端运行](#p5b-与-p5c-验证记录)通过，鸿蒙运行待验证 |
+| P5c | Avatar 与 AvatarGroup 试点 | P4a、P4b | 已完成 | Codex-P5bc · 2026-12-20 | [头像](../pages/component/avatar.uvue)、[头像组](../pages/component/avatar-group.uvue)支持专属尺寸和组内继承。[五端编译、四端运行](#p5b-与-p5c-验证记录)通过，鸿蒙运行待验证 |
+| P5d | 汇总试点，固定接入规范与示例 | P5a～P5c | 已完成 | Codex-P5d · 2026-12-20 | [mio-config Skill](../skills/mio-config/SKILL.md)、[组件开发规范](../skills/create-component.md#配置继承)和[验证记录](#p5d-验证记录)已更新。P6 可按批次接续 |
+| P5 回归 | 组合按钮、开关锁定、头像组计数和刷新率范围 | P5a～P5d | 已完成 | Codex-P5 · 2026-12-20 | [回归验证](#p5-回归验证)通过，五端编译、四端运行。鸿蒙待实测，P6 仍按组件认领 |
+| P6 | 七批存量组件适配及发布回归 | P5d | 待认领 | — | 随[头像后的打磨计划](./mio-component-polish.md#每批怎么做)逐个组件认领和验证，复用试点结果，批末联测 |
 
 ### 认领与交接
 
@@ -95,7 +96,7 @@ export type WithPlatform<T> = T & { platform?: MioPlatform<T> }
 - `round` 是胶囊偏好。P3 保留省略和显式 false 的区别。P5、P6 按各组件的轮廓能力映射，普通控件关闭后用标准圆角。Switch 和 Slider 自绘把手在 true 时用 capsule，false 时用 circle。WheelPicker 映射到普通滚轮的 indicatorCapsule。显式形状优先。Avatar 保留独立 shape。
 - `theme` 仅在应用、Provider 及其公共平台覆盖上提供四个可选颜色。P3 按颜色字段独立继承，局部只传 primary 时保留上层其余颜色。组件通过共享主题上下文消费，无需逐个声明 theme。宿主负责明暗模式，保留媒体查询和 useMioTheme，不提供 theme.mode。
 - 正式颜色计算和注入留给主题专项。参考[跨页同步实测](../skills/cross-platform-pitfalls/references/shared.md#安装实验插件后的跨页同步)，四端同页覆盖和撤销通过，入口安装一次后四端组件注入跨页正常。页面根节点写入在 Android 转场先蓝后紫，微信未生效。
-- P2 只登记 Button、Switch、Avatar 和 AvatarGroup。按[头像组动效分工](./mio-component-motion.md#configprovider-如何接入)，两种头像配置复用公共三档，xl 和数值留给直接传入的 size。组内 `avatarProps` 仅含 shape、radius、borderWidth 和 borderColor。P5 接入时再迁移中档和检查组内优先级。
+- P2 只登记 Button、Switch、Avatar 和 AvatarGroup。P2 最初只给头像配置开放公共三档，P5c 已按[接入约定](#p5b-与-p5c-接入约定)扩展专属尺寸。组内 `avatarProps` 仅含 shape、radius、borderWidth 和 borderColor。
 
 ### P1 验证记录
 
@@ -109,9 +110,11 @@ export type WithPlatform<T> = T & { platform?: MioPlatform<T> }
 
 ```ts
 export interface ButtonConfig extends
-  Pick<MioGlobalConfig, 'size' | 'round' | 'disabled' | 'motion'>,
+  Pick<MioGlobalConfig, 'size' | 'round' | 'disabled'>,
   Pick<ButtonProps, 'opticalAlignment' | 'color'> {}
 ```
+
+2026-12-20，P5a 方案确认时移除 `ButtonConfig` 中的 `motion`。Button 不消费动效强度，组件配置、对应平台覆盖和读取器均不开放该字段。公共 `motion` 与其他组件配置保持不变。
 
 [组件索引](../shared/mio/config/types/components.ts)用 `import type` 引入四个试点，每个键独立套用 `WithPlatform`。[总配置](../shared/mio/config/types/index.ts)为 `WithPlatform<MioGlobalConfig> & MioComponentConfig`。公共类型和组件均不引用索引。公共平台覆盖只允许公共字段，组件平台覆盖只允许本组件字段。禁止 `platform.mp.button` 和多层 `platform`。
 
@@ -159,7 +162,7 @@ createMio({
 | 场景 | 预期 |
 | --- | --- |
 | Web，无 Provider | Button 为 medium、round 为 true |
-| 微信，无 Provider | Button 为 large、round 为 false，公共 motion 为 essential |
+| 微信，无 Provider | Button 为 large、round 为 false。公共读取器单独读取 motion，结果为 essential |
 | 微信，最近 Provider 只传 size 为 small | Button 为 small，round 仍为 false |
 | 同一 Provider 增加 button.size 为 medium | Button 为 medium |
 | 同层再配置 button.platform.mp.size 为 large、button.platform.mp-weixin.size 为 small | 微信取 small，组件显式 size 仍能覆盖 |
@@ -192,32 +195,164 @@ const primary = computed(() => global.get('theme')?.primary)
 
 ### P4 两个入口
 
-- `create-mio.ts` 负责应用级配置。用 `app.use(createMio(options))` 验证各端应用注入、不同应用实例隔离及响应式更新。公共导出与包路径通过独立安装工程确认。
-- `components/mio-config-provider/mio-config-provider.uvue` 读取父作用域，按相同契约提供当前作用域。验证插槽、多层嵌套、动态撤销、无额外布局影响。不得修改模块级全局状态。
-- 在 `pages/component/config-provider.uvue` 提供独立示例，演示 TS 单独使用、Provider 单独使用、两者叠加、并列隔离和按平台覆盖。P4 可先用读取结果验证，P5 换用真实组件补验。同步登记示例、测试和两个版本的构建入口。
+2026-12-20 确认。两个入口沿用 P3 的作用域与按字段读取契约。P5 起逐组件消费配置。P4 不改变现有组件行为，不计算色板或写入页面样式。
+
+- `shared/mio/config/create-mio.ts` 提供 `app.use(createMio(options))`。可省略配置、传入普通或响应式 `MioConfig`、传入值为 `MioConfig | undefined` 的 ref 或 computed。每次安装创建独立根作用域，保留传入引用。
+- `shared/mio/config/index.ts` 统一导出插件、两个读取器和配置类型，完整包从 `@/uni_modules/mio-ui` 导出，保留按需路径。注入键、作用域和来源解析留在库内。
+- `components/mio-config-provider/mio-config-provider.uvue` 只接收 `config?: MioConfig`，渲染默认插槽。读取最近父作用域，按需访问当前 props。可单独使用、嵌套或与应用配置叠加。
+- `pages/component/config-provider.uvue` 用专用子节点展示读取结果。独立工程验证安装、跨页、缓存和卸载重挂。页面根组件可按需包裹 Provider，库不依赖宿主路由或 `@uni-ku/root`。
+
+见[安装与使用](./mio-ui.md#应用与局部配置)。按需从 `shared/config/create-mio` 和 `shared/config/use-config` 导入时，使用同一份包内上下文。应用插件不注册组件。创建多个应用时分别传入独立的配置对象，主动传入同一份响应式对象时更新会共享。
+
+#### P4 验证记录
+
+2026-12-20。P4a 先通过 1270 项回归，独立 Web 工程从包根安装、按需读取，得到 large 和 false。P4b 接入后复测如下。
+
+- `node --test scripts/mio-tests/config-*.mjs` 通过 23/23。[插件测试](../scripts/mio-tests/config-install.mjs)验证 Vue 应用隔离、输入引用、computed 延迟求值和字段依赖。[组件测试](../scripts/mio-tests/config-provider.mjs)编译真实 setup 和插槽模板，验证多子节点、嵌套更新、兄弟隔离、整体替换、撤销、旧对象失效、KeepAlive、卸载和重挂。
+- TypeScript 7.0.2 执行 `tsc -p scripts/mio-tests/tsconfig.config-types.json` 通过。将三份类型用例的源码引用替换为独立工程的包路径复测通过。[入口类型用例](../scripts/mio-tests/config-api.mts)覆盖包根、按需引用、Provider Props 和非法输入。
+- `npm run mio:test` 通过 1274/1274，含[临时组包与根入口回归](../scripts/mio-tests/package.mjs)。`npm run mio:check`、`npm run mio:build` 通过。完整包 57 个组件、554 个文件，独立 Motion 94 个文件。最终完整包与用于编译的安装副本逐文件一致。
+- HBuilderV 5.38.2026112503-alpha 分别构建三个独立工程，覆盖双页联调、未装应用插件的布局对照和包含全部标签的示例。Web VDOM、微信小程序、Android、iOS、鸿蒙 Vapor 字节码共 15 组编译通过。双页工程仅使用配置及 Provider，五端 JS 产物各一处配置键，不含 Button 或 Motion 原生依赖。全标签工程的微信 `usingComponents` 57/57 指向同名入口。
+
+| 环境 | 运行证据 | 未覆盖 |
+| --- | --- | --- |
+| Web，Chrome 159 | 双页与布局对照通过。源码单独使用 Provider、完整包叠加应用插件两种示例均完成 375px 亮色、320px 暗色下的四个操作 | 移动 Safari |
+| 微信小程序，开发者工具基础库 3.18.2 | 双页与布局对照通过。核对最终画面、生命周期和 WXML 的纯插槽 | 微信真机 |
+| Android 12 真机，标准调试基座 | 双页与布局对照通过，核对注入读数、生命周期和节点尺寸 | 发行包 |
+| iOS 26.5，iPhone 17 Pro 模拟器 | 双页与布局对照通过，核对注入读数、生命周期和节点尺寸 | iOS 真机 |
+| 鸿蒙 | 编译通过，核对平台键、作用域和默认插槽产物 | 运行待验证，HDC 和模拟器列表均为空 |
+
+**复测步骤**
+
+1. 在独立工程安装 `dist/mio/uni_modules/`，从包根安装 ref 配置。从子节点按需读取公共主题、Button 尺寸与 round、Switch 拉伸量。内层覆盖为 medium、false、0、空主色，保留上层 success。撤销 size 后继承外层 small，整体替换后读到 large 和新主色，撤销整层后恢复外层。卸载内层，修改外层后重挂，检查新值和兄弟读数。
+2. 让外层撤销尺寸但保留主色，连续两次 `navigateTo` 新页并 `navigateBack`。新页只读到应用主色，分别将应用尺寸改为 medium 和 small。原页只挂载一次，两次返回均保留局部主色并读到最新应用尺寸。新页两次卸载，重进没有旧的局部覆盖。
+3. 不安装插件。两行均宽 240px，三个 48×24px 子项按 `space-between` 横排，第二行用 Provider 包住前两项。四端两行横坐标均为 8、104、200px，宽高一致。省略配置的嵌套 Provider 随父级从 small 更新为 medium，外部节点保持未配置。
+
+另在 Chrome 用 `switchTab` 往返两轮。A、B 常驻页各挂载一次，B 改动应用尺寸后，A 依次读到 medium、small，同时保留局部 round 和主色。未验证其他端的 tabBar 常驻页、真实 `@uni-ku/root` 集成或 P5 控件行为。宿主主题实验保持原样。
 
 ### P5 试点与 P6 逐项适配
 
 - Button 验证 size、round，确认省略和显式 false 可区分。Switch 验证 maxStretch 为 0、elastic、haptic 和异步确认。Avatar 与 AvatarGroup 验证显式子项、显式组设置、配置与默认值的顺序。复用原有组上下文。
 - `full` 保留完整表现，`essential` 保留状态表达、跟手与必要过渡。按组件成组处理增强效果，优先复用已有属性。记录直接效果开关和 motion 冲突时的行为。不得通过关闭交互改变热区、布局或事件。Switch 的 maxStretch 为 0 仍有撞边压缩，Slider 已移除 elastic 和 inertia，按现有实现分别验证。
-- 试点通过后更新[组件开发规范](../skills/create-component.md)与[接入文档](./mio-ui.md)，再沿用[原七批顺序](./todo.md#开发顺序与工期)。每个组件记录支持字段、无配置对照、嵌套和平台覆盖、运行时更新及动效取舍。无需接入的写明原因。
+- 试点经验见[组件开发规范](../skills/create-component.md#配置继承)与[接入文档](./mio-ui.md#应用与局部配置)。后续沿用[原七批顺序](./todo.md#开发顺序与工期)。每个组件记录支持字段、无配置对照、嵌套和平台覆盖、运行时更新及动效取舍。无需接入的写明原因。
 - 对适配范围执行 `npm run mio:test` 和 `npm run mio:check`，核对 Mio UI 完整包的独立安装及导出。区分 Web、微信小程序、Android、iOS、鸿蒙的编译与实测证据。未覆盖项保留待验证，已验证的试点不重复迁移。
+
+### P5a Button 接入约定
+
+2026-12-20。[Button](../components/mio-button/mio-button.uvue) 在 setup 中调用一次 [useButtonConfig](../components/mio-button/core/button-config.ts)。每个字段用一个 computed，先读对应的 Props，缺省才调用 `config.get(...)`，最后使用组件默认值。布局、视觉层和原生按钮复用同一组计算结果。无需复制配置、监听整棵对象或新增公共 API。
+
+- `ButtonSize` 复用 `MioSize`。中档改为 `medium`，高度仍为 44px，图标仍为 18px。省略尺寸可继承，显式旧值 `default` 和非法值在运行时直接回到中档。`type="default"` 保留。复用 ButtonProps 的 ButtonMenu 仅同步原生图标的中档映射，其配置适配仍在 P6。
+- `round`、`disabled`、`opticalAlignment` 在 Props 中显式设 `default: undefined`，最终默认值依次为 false、false、true。圆角同步外壳、背景、反馈层、原生按钮与 Android 水波纹半径。光学对齐仍受铺满、内容型变体及自定义插槽约束。
+- `color` 只从显式属性和 `button.color` 取值，两者均省略时沿用 type 对应的颜色。空字符串可覆盖上层。组件不读取 `motion`，不修改按压动效或主题生成。
+- 禁用偏好与倒计时冷却共同决定禁用外观，再叠加 loading 阻止交互。显式 `:disabled="false"` 可覆盖继承的禁用偏好，冷却和加载仍会拦截按压、点击、表单与开放能力。
+- Modal 内置操作与 Sheet 内置关闭按钮由弹层管理，避免继承 `disabled` 或 `button.disabled` 后无法退出。确认加载期间仍拦截操作，`closable` 仍控制关闭按钮是否显示。自定义插槽里的普通按钮继续继承。
+
+### P5a 验证记录
+
+2026-12-20。仅验收 Button 的配置接入，保留[原打磨计划](./mio-component-polish.md#输入与操作)的其他验收项。
+
+- [Button 用例](../scripts/mio-tests/config-button.mjs) 在 Vue 中挂载实际插件、Provider 和 Button 的 Props 与 setup。核对无配置对照、按字段缓存、平台覆盖、显式值、嵌套与兄弟隔离、动态更新、按压取消、冷却及恢复。配置、倒计时与 ButtonMenu 专项共 44/44，`npm run mio:test` 通过 1279/1279。
+- TypeScript 7.0.2 执行 `tsc -p scripts/mio-tests/tsconfig.config-types.json`，并在独立工程改用发布路径复测通过。检查只读计算结果、尺寸和颜色推导、禁止 Button 的 motion 及旧尺寸名。另对布局、样式、ButtonMenu 原生映射与示例中布尔值的回写执行严格检查通过。
+- `npm run mio:check` 与 `npm run mio:build` 通过。Mio UI 完整包 57 个组件、555 个文件，Motion 独立包检查 94 个文件。独立安装后验证包根与按需路径。
+- HBuilderV 5.38.2026112503-alpha 编译两个独立工程。一个联调应用与嵌套配置，另一个不安装插件，包含两个示例页和全标签页。共 10 组编译通过，逐端检查三个布尔值的缺省态和尺寸声明，微信示例的 57 个 easycom 路径均匹配。
+
+四端用同一组独立工程按钮测量。应用设 large，外层设 small，内层按钮设 large。撤销内层尺寸、整层换成 medium、撤销内层、撤销应用后，内层高度依次为 52 → 32 → 44 → 32 → 32px。显式 medium 和旧尺寸名始终为 44px，外层保持 32px，应用按钮最后由 52px 恢复到 44px。
+
+| 平台 | 运行结果 | 未覆盖 |
+| --- | --- | --- |
+| Web，Chrome 159 | 尺寸、圆角、禁用、加载和点击通过。未安装插件时在 375px 亮色与 320px 暗色切换三档尺寸和两项偏好，验证点击计数。配置示例依次撤销、替换、继承和恢复，B 始终为 44px | 移动 Safari |
+| 微信小程序，开发者工具基础库 3.18.2 | 尺寸通过。重新覆盖后图标插槽从 16 变为 20，核对原生按钮禁用和圆角。点击禁用、显式放行、加载三个按钮，仅放行按钮触发一次 | 微信真机、真实授权与表单提交 |
+| Android 12 真机，标准调试基座 | 五组尺寸及动态继承通过 | 真机触摸、水波纹观感与发行包 |
+| iOS 26.5，iPhone 17 Pro 模拟器 | 五组尺寸及动态继承通过，核对最终颜色、圆角和图标插槽 | 真机、触摸与原生玻璃 |
+| 鸿蒙 | Vapor 字节码编译和产物检查通过 | HDC 无在线设备，本机无可用模拟器，待运行 |
+
+### P5b 与 P5c 接入约定
+
+2026-12-20 确认。三个组件沿用 P5a 的 `computed` 写法，每个实例在 setup 中注入一次，按字段读取并缓存。未设置的字段才向上查找，保留 `false`、`0` 和空字符串。中档名统一为 `medium`，旧值 `default` 在运行时仍落到原中档。公共入口和组件索引不变。
+
+- [Switch](../components/mio-switch/core/switch-config.ts) 的自绘高度为 24、28、32px。显式 `thumbShape` 优先，其次按 `round` 映射。四个可继承布尔属性在 Props 层保留 `undefined`。加载与异步等待仍拦截操作。切到只读或禁用会取消手势并使在途确认失效，解除限制后旧结果也不能提交。修改外观、动效、轻震或实例的 `loading` 不会撤销业务确认。
+- `maxStretch: 0` 只关闭拉长，`elastic: false` 关闭越界牵引。必要动效优先于两项设置，保留跟手、落位和加载提示，停止拉伸、牵引和碰撞。恢复完整动效时旧形变不会重现。轻震独立控制，同一次拖到端点并松手只反馈一次。UIKit 接管时不追加轻震。
+- `beforeChange` 期间一旦观察到禁用或只读，立即撤销本次操作并清除按压形变。同一轮加锁再解除，或回调同步加锁并返回 true，都不会提交旧请求。
+- `frameRate` 仅用于 [Switch 的 App 自绘原生跟手](./mio-ui.md#开关)。触下时采用当次偏好，省略时沿用引擎策略，`system` 不主动申请高刷，`maximum` 申请可用上限。实际刷新率由平台决定。脚本手势与数值轨道、Web、微信 WXS 和 UIKit 系统开关沿用原调度。
+- [Avatar](../components/mio-avatar/core/avatar-config.ts) 和 [AvatarGroup](../components/mio-avatar-group/core/config.ts) 的专属尺寸及平台覆盖支持 `xl`（96px）和正有限像素值。公共尺寸仍限三档，映射为 48、64、80px。默认成员跟随组实际直径，独立 `avatar.size` 不改变组布局。省略尺寸和间距才启用原有自动尺寸，`gap: 0` 表示相接。`stackOrder` 沿用数据模式语义。
+- 组的 `avatarProps` 不开放尺寸。[四项外观](../shared/mio/avatar-appearance.ts)逐项比较单头像显式值、组显式值、最近作用域和默认值。同层先读 `avatarGroup.avatarProps`，再读 `avatar`。高优先级形状屏蔽低优先级半径，同一来源半径优先。组内共享计算结果，插槽另设 Provider 时按子项作用域读取。
+- Avatar 默认插槽提供解析后的前景色 `color`。AvatarGroup 的默认 `+N` 随头像配色更新和撤销，保留计数字号和行高。自定义溢出插槽仍由调用方控制。
+- 组的 `motion` 控制收展、重排和聚焦，头像的 `motion` 控制圆角和内容过渡。两者保留已有系统减少动态效果判断。切到必要动效时立即落位，保留选中、展开和提示。恢复完整动效时，打开的名片与头像一起恢复聚焦轮廓。
+
+### P5b 与 P5c 验证记录
+
+2026-12-20。验收配置接入。其他打磨项继续按[五端验收表](./mio-component-polish.md#逐组件验收表)跟进。
+
+- [Switch 用例](../scripts/mio-tests/config-switch.mjs)和[头像用例](../scripts/mio-tests/config-avatar.mjs)用真实 Vue 插件、Provider、组件 Props、setup 和生命周期，检查显式覆盖、动态撤销、兄弟隔离、等待中的只读与禁用、拖动及动画中切换动效、组内优先级、自动尺寸和名片锚点。配置与相关组件专项 155/155，`npm run mio:test` 1292/1292。
+- TypeScript 7.0.2 执行 `tsc -p scripts/mio-tests/tsconfig.config-types.json` 通过。两个独立工程从发布包根和按需路径复测通过。检查组件字段、只读结果、专属尺寸、平台覆盖，拒绝公共扩展尺寸、组内 `avatarProps.size` 和业务字段。
+- `npm run mio:check`、`npm run mio:build`、`npm run motion:build` 通过。Mio UI 完整包 57 个组件、558 个文件，Mio Motion 独立包 94 个文件。HBuilderV 5.38.2026112503-alpha 分别编译应用与局部联调工程、未装插件的三组件示例及全标签工程。五端共 10 组编译通过，核对尺寸、间距、四个布尔属性缺省态、跟手计划与微信端 57 个 easycom 路径。
+- `npm run motion:test:android` 在 Android 12 真机通过，含 6103 个 TypeScript 采样点。`npm run motion:test:ios` 在 iOS 26.5 模拟器通过，含触下时读取刷新率偏好。`npm run motion:test:harmony` 的模拟平台接口测试 11/11。未测物理屏幕刷新率和轻震手感。
+
+四个运行环境都量取同一套独立页面。应用设置大档、独立头像 xl、组 52px。局部设置小档、头像 56px、组 40px。撤销两个专属尺寸后继承本层小档，整体替换后再依次撤销局部和应用配置。每一步都有独立兄弟和显式尺寸作对照。
+
+| 测量对象（px） | 初始 | 撤销专属尺寸 | 替换局部配置 | 撤销局部 | 撤销应用 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 局部 Switch | 24 | 24 | 28 | 32 | 28 |
+| 局部 Avatar | 56 | 48 | 96 | 96 | 64 |
+| 局部 AvatarGroup，插槽与数据模式 | 40 | 48 | 52 | 52 | 64 |
+| 应用下的 Switch / Avatar / AvatarGroup | 32 / 96 / 52 | 32 / 96 / 52 | 32 / 96 / 52 | 32 / 96 / 52 | 28 / 64 / 64 |
+| 显式 Switch / Avatar | 28 / 36 | 28 / 36 | 28 / 36 | 28 / 36 | 28 / 36 |
+
+| 平台 | 运行结果 | 未覆盖 |
+| --- | --- | --- |
+| Web，Chrome 159 | 五轮尺寸通过。验证异步确认中只读、显式 false 放行和撤销后单次提交。375px 亮色、320px 暗色验证三个示例的确认、xl 与数值、直角与固定圆形、组间距、形状继承和七人展开 | 移动 Safari |
+| 微信小程序，开发者工具基础库 3.18.2 | 五轮尺寸通过。模拟触摸，等待中改为只读及只读期间再次点按均未提交。撤销后重新确认只触发一次 change | 微信真机、原生拖动手感 |
+| Android 12 真机，标准调试基座 | 五轮尺寸、两种组模式及动态继承通过，另跑原生 Motion 回归 | 组件实际拖动、震感和发行包 |
+| iOS 26.5，iPhone 17 Pro 模拟器 | 五轮尺寸、两种组模式及动态继承通过，另跑原生 Motion 回归 | 真机、UISwitch 实际触摸与触感 |
+| 鸿蒙 | Vapor 字节码编译和产物检查通过 | HDC 和本机模拟器列表都为空，待运行 |
+
+### P5d 验证记录
+
+2026-12-20。项目通过 `.agents/skills/mio-config` 发现 `$mio-config`，源文件放在 [skills/mio-config](../skills/mio-config/SKILL.md)。新建组件时先筛选偏好，没有独立偏好可跳过接入。首次接入只需在组件索引和公共出口登记一次。存量组件按[迁移清单](../skills/mio-config/references/migration.md)核对旧行为，涉及组约束、动效和异步交互时查[复杂场景](../skills/mio-config/references/advanced.md)。
+
+| 试点 | 可复用的做法 | 对照用例 |
+| --- | --- | --- |
+| Button | 从公共类型和 Props 各取所需字段，按字段用 computed 保留省略、显式 false 和颜色预设 | [基础接入](../scripts/mio-tests/config-button.mjs) |
+| Switch | 分开处理动效、轻震和操作锁定，验证等待期间变更配置及过期确认 | [交互与确认](../scripts/mio-tests/config-switch.mjs) |
+| Avatar | 专属尺寸保留合法扩展值，按来源处理形状和半径 | [外观与覆盖](../scripts/mio-tests/config-avatar.mjs) |
+| AvatarGroup | 组内共享实际直径和外观，插槽另设 Provider 时按子项作用域解析 | [嵌套和名片](../scripts/mio-tests/config-avatar.mjs) |
+
+- `quick_validate.py` 对源码目录和项目发现链接均通过。提取 Skill 与接入文档示例在临时目录检查，Button 读取、Vue 逐层撤销、Badge 候选上限计算、微信平台查找顺序共 4 项通过。Badge 只模拟候选输入，未加入配置索引。
+- TypeScript 7.0.2 严格检查通过。配置专项 40/40，`npm run mio:test` 1292/1292，`npm run mio:check` 通过。临时工程执行 `npm run mio:build` 和 `npm run motion:build` 通过，UI 完整包 57 个组件、558 个文件，Motion 独立包 94 个文件。独立安装后复核包根、按需路径和配置类型通过。
+- 本次只改规范和文档。五端证据沿用 [P5a](#p5a-验证记录) 和 [P5b、P5c](#p5b-与-p5c-验证记录) 的记录。五端编译通过，Web、微信开发者工具、Android 真机和 iOS 模拟器有运行记录，鸿蒙运行和各组件未覆盖项保留在[验收表](./mio-component-polish.md#逐组件验收表)。P5d 未重跑端侧编译或设备验证。
+
+P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后，再根据实际重复用例评估是否需要通用测试辅助函数。
+
+### P5 回归验证
+
+2026-12-20。新增 8 项回归，覆盖[弹层内置按钮](../scripts/mio-tests/config-button.mjs)、[开关锁定时序与刷新率传递](../scripts/mio-tests/config-switch.mjs)和[头像组默认计数](../scripts/mio-tests/config-avatar.mjs)。弹层只核对与 Button 的组合，保留 P6 的逐组件适配。
+
+- Vue 配置专项 49/49，`npm run mio:test` 1300/1300，`npm run mio:check` 通过。TypeScript 7.0.2 严格检查通过。临时副本执行 `npm run mio:build` 和 `npm run motion:build` 通过，UI 完整包 57 个组件、558 个文件，Motion 独立包 94 个文件。独立安装后复核包根、按需引入和类型。
+- Motion 专项在 Android 12 真机和 iOS 26.5 模拟器通过，鸿蒙模拟接口 11/11。验证偏好传递、撤销和不适用路径。未量测物理刷新率、拖动手感和震感。
+- HBuilderV 5.38.2026112503-alpha 独立工程五端编译通过。应用禁用普通按钮，局部放行开关。四个运行环境均验证单按钮弹窗确认、抽屉关闭、同步确认加锁不提交，以及头像与 `+2` 从深底白字一起恢复默认配色。
+
+| 平台 | 补充验证与边界 |
+| --- | --- |
+| Web，Chrome 159 | 按压时把手宽度从 37px 变为约 40.3px，同步加锁后回到 37px。异步等待时同一轮加锁再解除，旧请求未提交，重试仅提交一次 |
+| 微信小程序，开发者工具基础库 3.18.2 | 旧请求失效，重试提交一次。修复 [Sheet 间接引入 RefreshScroll 时入口文件缺失](../skills/cross-platform-pitfalls/references/weixin.md)后复核 JS、WXSS 和实际点击。待真机 |
+| Android 12 真机，标准调试基座 | 同步加锁后把手复位，解除后异步确认提交一次。另测无正文弹窗关闭与重开。未测发行包 |
+| iOS 26.5 模拟器 | XCTest 点击验证等待中加锁再解除后旧确认失效，普通开关仍可切换，抽屉关闭按钮和蒙层均可退出。待真机 |
+| 鸿蒙 | Vapor 字节码编译通过。无在线 HDC 设备或可用模拟器，未运行 |
 
 ## 逐组件进度
 
-按[五端验收表](./mio-component-polish.md#逐组件验收表)盘点 59 项，与[发布清单](../scripts/mio-components.json)核对后，56 项在包内，3 项仅记录源码能力。窗口和适配状态留给 P5、P6，接入时在末列追加验收依据或无需适配的原因。
+下表保留 P2 盘点的 59 个消费方，56 项在包内，3 项仅记录源码能力。P4 新增的配置入口单列在[五端验收表](./mio-component-polish.md#配置入口)，[发布清单](../scripts/mio-components.json)共 57 项。窗口和适配状态留给 P5、P6，接入时在末列追加验收依据或无需适配的原因。
 
-- **前四项已声明配置类型**。其余为 P6 候选，尚未加入索引。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
+- **前四项已接入配置**，其余为 P6 候选，尚未加入索引。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
 - 中档在现有三档 Props 中通常叫 `default`，配置中叫 `medium`。不传时保留组件默认行为，尤其是数值尺寸和自适应布局。禁用、只读默认关闭，组内约束单列。未指定 `motion`、`frameRate` 时保留当前动效与刷新策略。
 - 颜色默认值指现有表现。四个语义色由公共 `theme` 提供，背景、灰阶等沿用现有 Token。组件自己的颜色字段按其原有规则解释。
 - 只选表内字段。实例数据、事件、回调、插槽、根节点样式、播放实例、驱动节点以及原生或玻璃选项统一排除，末列另列易混项。
 
 | 组件 | 批次 | 窗口 | 公共字段 | 专属字段 | 现有默认值与映射 | 适配状态 | 排除项与下一步 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `button` | P5a | — | `size` `round` `disabled` `motion` | `opticalAlignment` `color` | 中档，标准圆角，光学对齐开启，颜色随 type（默认 primary） | 待认领 | 排除 type、loading、countdown、表单与开放能力，保留冷却锁定 |
-| `switch` | P5b | — | `size` `round` `disabled` `readonly` `motion` `frameRate` `haptic` | `elastic` `maxStretch` `checkedColor` `uncheckedColor` `thumbColor` | 中档，胶囊把手，弹性和轻震开启，拉长 12px，轨道 primary / 非激活色，浅色把手 | 待认领 | 排除业务值、loading、beforeChange。自绘 thumbShape 优先，0 仅关闭拉长 |
-| `avatar` | P5c | — | `size` `motion` | `shape` `radius` `color` `background` `borderColor` `borderWidth` | 三档 48/64/80px，默认 64px 圆形，半径自算，secondary 配色，描边 0px | 待认领 | 排除 src、text、icon、maxLength。xl 为 96px，也支持数值 |
-| `avatar-group` | P5c | — | `size` `motion` | `gap` `stackOrder` `avatarProps` | 默认 64px，堆叠时重叠直径的 1/4，右侧在上，组内默认描边 2px | 待认领 | 保留省略尺寸与间距时的自适应。排除 items、max、展开、聚焦与弹层控制 |
+| `button` | P5a | Codex-P5a | `size` `round` `disabled` | `opticalAlignment` `color` | medium，标准圆角，光学对齐开启，颜色随 type（默认 primary） | 已完成 | [验证记录](#p5a-验证记录)。排除 motion、type、loading、countdown、表单与开放能力，保留冷却锁定 |
+| `switch` | P5b | Codex-P5bc | `size` `round` `disabled` `readonly` `motion` `frameRate` `haptic` | `elastic` `maxStretch` `checkedColor` `uncheckedColor` `thumbColor` | medium，胶囊把手，弹性和轻震开启，拉长 12px，轨道 primary / 非激活色，浅色把手 | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。排除业务值、loading、beforeChange。自绘 thumbShape 优先，0 仅关闭拉长 |
+| `avatar` | P5c | Codex-P5bc | `size` `motion` | `shape` `radius` `color` `background` `borderColor` `borderWidth` | 公共三档 48/64/80px，默认 64px 圆形，半径自算，secondary 配色，描边 0px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。专属尺寸还支持 xl 和像素值。排除 src、text、icon、maxLength |
+| `avatar-group` | P5c | Codex-P5bc | `size` `motion` | `gap` `stackOrder` `avatarProps` | 默认 64px，堆叠时重叠直径的 1/4，右侧在上，组内默认描边 2px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。支持 xl、像素值和原有自适应。排除 items、max、展开、聚焦与弹层控制 |
 | `tag` | 1 | — | `size` `round` `motion` | `variant` `color` `opticalAlignment` | 中档，标准圆角，filled，默认空色，光学对齐开启 | 待认领 | 排除内容、checked、closable。动效只影响可选标签反馈 |
 | `tag-group` | 1 | — | `size` `round` | `variant` `justify` | 中档，标准圆角，filled，起始对齐 | 待认领 | 排除 options、multiple、allowDeselect，核对子项透传 |
 | `badge` | 1 | — | — | `max` | 默认上限 99，非圆点，危险色 | 待认领 | 排除 value、dot。圆点与计数自定尺寸 |

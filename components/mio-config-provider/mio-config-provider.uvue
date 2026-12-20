@@ -1,0 +1,18 @@
+<template>
+	<slot />
+</template>
+
+<script setup lang="ts">
+	import { provide } from 'vue'
+	import { createMioConfigScope, MIO_CONFIG_KEY } from '@/shared/mio/config/context'
+	import { useMioConfigScope } from '@/shared/mio/config/use-config'
+	import type { MioConfigProviderProps } from './types'
+
+	defineOptions({ inheritAttrs: false })
+	const props = defineProps<MioConfigProviderProps>()
+	defineSlots<{ default(): unknown }>()
+
+	// 只连接一次父级，后代读取时再访问 props，支持整体替换和撤销。
+	const parent = useMioConfigScope()
+	provide(MIO_CONFIG_KEY, createMioConfigScope(() => props.config, parent))
+</script>

@@ -4,12 +4,13 @@ import { clock } from '@/shared/mio/motion/core/clock'
 import type { FollowSample } from '@/shared/mio/motion/gesture/follow'
 import { DRAG_SLOP } from '@/utils/mio/components/touch'
 import { FLING_SPEED, type useSwitchMotion } from './switch-motion'
+import type { ResolvedSwitchConfig } from './switch-config'
 import type { SwitchProps } from '../types'
 
 const VELOCITY_WINDOW_MS = 80
 
 /** 跟踪单个触点，判定方向后再接管滑钮。 */
-export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof useSwitchMotion>, busy: ComputedRef<boolean>,
+export function useSwitchGesture(props: SwitchProps, config: ResolvedSwitchConfig, motion: ReturnType<typeof useSwitchMotion>, busy: ComputedRef<boolean>,
 	measure: () => void, endpoint: () => number, tick: () => boolean,
 	requestChange: (target: number, velocity: number, impulse: number, feedback: boolean) => void) {
 	const { progress, collision } = motion
@@ -36,7 +37,7 @@ export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof u
 
 	/** 在当前位置开始跟踪，拖动阈值以内保留轻点语义。 */
 	function start() {
-		if (pressed || props.disabled || props.readonly || busy.value) return false
+		if (pressed || config.locked.value || busy.value) return false
 		measure()
 		pressed = true
 		pressStarted = clock.now()
@@ -63,7 +64,7 @@ export function useSwitchGesture(props: SwitchProps, motion: ReturnType<typeof u
 			motion.pullEdge(endpoint() === 0 ? Math.min(0, raw) : Math.max(0, raw - dragTravel))
 			return
 		}
-		if (collision.value != null && (dragProgress !== progress.value || (props.elastic && (raw < 0 || raw > dragTravel)))) {
+		if (collision.value != null && (dragProgress !== progress.value || (config.elastic.value && (raw < 0 || raw > dragTravel)))) {
 			const offset = motion.resumeDrag()
 			origin += offset
 			raw += offset * dragTravel

@@ -23,7 +23,7 @@
 								<text class="demo-prop-label">尺寸</text>
 								<mio-radio-group v-model="size" direction="horizontal">
 									<mio-radio value="small" label="小" />
-									<mio-radio value="default" label="标准" />
+									<mio-radio value="medium" label="标准" />
 									<mio-radio value="large" label="大" />
 								</mio-radio-group>
 							</view>
@@ -57,6 +57,36 @@
 									<mio-space-item><mio-checkbox v-model:checked="customStyle" label="轨道透明度（root-style）" /></mio-space-item>
 								</mio-space>
 							</view>
+						</view>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="局部配置与确认">
+						<mio-config-provider :config="switchDefaults">
+							<view class="switch-demo-pair">
+								<view class="switch-demo-sample">
+									<text class="demo-prop-label">即时切换</text>
+									<view class="switch-demo-preview"><mio-switch v-model="instantValue" /></view>
+								</view>
+								<view class="switch-demo-sample">
+									<text class="demo-prop-label">等待确认</text>
+									<view class="switch-demo-preview">
+										<mio-switch v-model="savedValue" :before-change="saveValue" :haptic="false" />
+									</view>
+								</view>
+							</view>
+						</mio-config-provider>
+						<view class="demo-controls">
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="essential" label="仅必要动效" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="vibrate" label="轻震" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="noStretch" label="拉长上限为 0" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="lock" label="区域只读" /></mio-space-item>
+							</mio-space>
+						</view>
+						<text class="demo-hint">等待确认的开关单独关闭了轻震。在等待时开启只读，本次切换会取消。</text>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">已保存 · {{ savedValue ? '开' : '关' }}</text>
 						</view>
 					</mio-card>
 				</mio-space-item>
@@ -107,10 +137,24 @@ import { computed, ref } from 'vue'
 import { controlPath } from './motion/control-path'
 import { haptic } from '@/utils/mio/haptic'
 import type { SwitchSize } from '@/components/mio-switch/types'
+import type { MioConfig } from '@/shared/mio/config/index'
 
 import { isIOSAtLeast } from '@/utils/mio/components/platform'
 
 const canUseNative = isIOSAtLeast(26)
+const instantValue = ref(true)
+const savedValue = ref(false)
+const essential = ref(false)
+const vibrate = ref(true)
+const noStretch = ref(false)
+const lock = ref(false)
+const switchDefaults = computed<MioConfig>(() => ({
+	motion: essential.value ? 'essential' : 'full', haptic: vibrate.value, readonly: lock.value,
+	switch: { checkedColor: 'success', maxStretch: noStretch.value ? 0 : undefined }
+}))
+function saveValue(): Promise<boolean> {
+	return new Promise(resolve => setTimeout(() => resolve(true), 1500))
+}
 const comparison = ref(false)
 const narrowHost = ref(false)
 const enabled = ref(false)
@@ -119,7 +163,7 @@ const useNative = ref(false)
 const demoSwitch = ref<{ motionPath?: string } | null>(null)
 const pathLabel = computed(() => controlPath(demoSwitch.value?.motionPath, '系统开关'))
 const coloredThumb = ref(false)
-const size = ref<SwitchSize>('default')
+const size = ref<SwitchSize>('medium')
 const circle = ref(false)
 const labels = ref(false)
 const icons = ref(false)

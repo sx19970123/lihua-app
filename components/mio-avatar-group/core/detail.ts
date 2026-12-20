@@ -24,7 +24,7 @@ export function createGroupDetail(ctx: GroupContext, motion: ReturnType<typeof c
 		if (!cell) return null
 		const x = cell.x - ctx.scrollLeft
 		if (x >= l.port || x + l.diameter <= 0) return null
-		const pose = prefersReducedMotion() ? { x: 0, y: 0, scale: 1 } : selectedPose(l, cell, ctx.scrollLeft)
+		const pose = ctx.essential.value || prefersReducedMotion() ? { x: 0, y: 0, scale: 1 } : selectedPose(l, cell, ctx.scrollLeft)
 		const size = l.diameter * pose.scale
 		const inset = (l.diameter - size) / 2
 		return { left: viewport.left + x + pose.x + inset, top: viewport.top + cell.y + pose.y + inset,

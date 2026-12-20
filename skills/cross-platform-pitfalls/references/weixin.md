@@ -41,6 +41,12 @@
 - `mp.evaluate` 可返回 Promise。临时诊断可由 WXS 调用暴露方法写测试标记，再用 `mp.callWxMethod('getStorageSync', key)` 读取。首帧采样注意工具库 `reLaunch` 曾额外等待 3 秒，可用 `callWxMethod('reLaunch', ...)` 对照。
 - 遇到 `[plugin:uts] ENOENT …uts2js…` 后编译不退出时，先确认进程和产物是否完整。历史案例在停止对应构建、清理该测试工程 `unpackage/cache/.mp-weixin/.uts2js` 后重编恢复。
 
+## 按需编译时 Sheet 入口缺失
+
+2026-12-20，HBuilderV 5.38.2026112503-alpha，微信开发者工具基础库 3.18.2。独立工程只通过 Sheet 间接使用 RefreshScroll 时，两个组件用同一模块名引用 `drag-guard.wxs`，编译显示成功，但 `usingComponents` 指向的 `mio-sheet.js` 和同名 WXSS 缺失，页面白屏。自动化报 `page node not found`。旧版 Sheet 同样复现，页面单独再引用 RefreshScroll 时文件齐全，全标签工程容易漏掉这一问题。
+
+[Sheet](../../../components/mio-sheet/mio-sheet.uvue) 单独使用 `sheetDragGuard` 作为模块名，事件引用同步更新，仍与 RefreshScroll 共享同一份 WXS。复测只间接引入 RefreshScroll 的工程，入口文件齐全，页面可打开，内置关闭按钮可用。微信真机的拖动与滚动交接仍待复测。
+
 ## 条件默认插槽与图片换源
 
 2026-12-19，HBuilder 5.38，uni-app x 微信小程序构建。以下为编译产物对照，未做微信真机复测。

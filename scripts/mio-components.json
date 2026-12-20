@@ -8,6 +8,7 @@
   "mio-checkbox",
   "mio-checkbox-group",
   "mio-code-input",
+  "mio-config-provider",
   "mio-count-down",
   "mio-count-to",
   "mio-datetime-picker",

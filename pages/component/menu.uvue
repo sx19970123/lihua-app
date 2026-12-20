@@ -52,6 +52,7 @@
 			title: '基础',
 			items: [
 				{ name: 'color.ts', label: '颜色测试', icon: 'grid', url: '/pages/laboratory/color', aliases: '主题 色板 色阶 深色模式' },
+				{ name: 'mio-config-provider', label: '全局与局部配置', icon: 'grid', url: '/pages/component/config-provider', aliases: 'createMio ConfigProvider 应用 配置继承 平台覆盖' },
 				{ name: 'Mio Motion', label: '动效调试', icon: 'grid', url: '/pages/component/motion', aliases: '动画 插件 过渡 编排 循环 跟手 弹性 追值 收展 绘制' },
 				{ name: 'mio-motion-transition', label: '显隐过渡', icon: 'chevron-down', url: '/pages/component/motion-transition', aliases: '动画 弹窗 对话框 modal 遮罩 淡入 滑入' },
 				{ name: 'mio-button', label: '按钮', icon: 'check', url: '/pages/component/button' },

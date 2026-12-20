@@ -110,6 +110,8 @@ function collect(standalone) {
         }
     }
     for (const [source] of standalone ? motionSources : sources) visit(source)
+    // 公共 API 只转发一次，按需导入与包入口共享同一个注入键。
+    if (!standalone) files.set('mio-ui/index.ts', "export * from './shared/config/index'\n")
     const pkg = structuredClone(standalone ? motion : metadata)
     pkg.uni_modules.dependencies = standalone ? [...motionPlugins] : [motion.id, ...plugins]
     files.set(pkg.id + '/package.json', JSON.stringify(pkg, null, 2) + '\n')
@@ -126,6 +128,11 @@ function verify(files, standalone) {
         assert(files.has('mio-motion/' + file), '缺少 Motion 文件 ' + file)
     }
     assert(!files.has('mio-ui/shared/motion/index.ts'), 'UI 不应内嵌第二份 Motion')
+    if (!standalone) {
+        for (const file of ['index.ts', 'shared/config/index.ts', 'shared/config/create-mio.ts', 'shared/config/use-config.ts']) {
+            assert(files.has('mio-ui/' + file), '缺少配置入口 ' + file)
+        }
+    }
     for (const file of ['index.uts', 'MaskOverlay.ets']) {
         assert.equal(files.has('mio-native-mask/utssdk/app-harmony/' + file), !standalone, file + ' 鸿蒙遮罩插件依赖错误')
     }

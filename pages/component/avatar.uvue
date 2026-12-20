@@ -67,6 +67,31 @@
 				</mio-space-item>
 
 				<mio-space-item>
+					<mio-card title="头像配置与显式覆盖">
+						<mio-config-provider :config="avatarDefaults">
+							<view class="avatar-row">
+								<view class="avatar-cell">
+									<mio-avatar text="林" />
+									<text class="mio-t-2xs mio-c-tertiary avatar-caption">跟随配置</text>
+								</view>
+								<view class="avatar-cell">
+									<mio-avatar text="周" shape="circle" :size="52" :border-width="0" />
+									<text class="mio-t-2xs mio-c-tertiary avatar-caption">固定 52px</text>
+								</view>
+							</view>
+						</mio-config-provider>
+						<view class="demo-controls">
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="extraLarge" label="使用 xl" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="square" label="直角" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="essential" label="仅必要动效" /></mio-space-item>
+							</mio-space>
+						</view>
+						<text class="demo-hint">两个头像共用背景色，第二个头像始终为无描边的圆形。</text>
+					</mio-card>
+				</mio-space-item>
+
+				<mio-space-item>
 					<mio-card title="内容类型与回退优先级">
 						<view class="avatar-row">
 							<view class="avatar-cell">
@@ -232,6 +257,18 @@
 
 <script setup lang="ts">
 	import type { AvatarPresetSize, AvatarShape, AvatarSize } from '@/components/mio-avatar/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
+
+	const extraLarge = ref(true)
+	const square = ref(false)
+	const essential = ref(false)
+	const avatarDefaults = computed<MioConfig>(() => ({
+		avatar: {
+			size: extraLarge.value ? 'xl' : 52, radius: square.value ? 0 : 16,
+			borderColor: 'primary', borderWidth: 3, background: 'purple',
+			motion: essential.value ? 'essential' : 'full'
+		}
+	}))
 
 	const avatars = [
 		'/pages/component/static/avatar/01.png',
@@ -250,7 +287,7 @@
 
 	const playMode = ref<'image' | 'broken' | 'text' | 'icon' | 'slot'>('image')
 	const playShape = ref<AvatarShape>('circle')
-	const playSize = ref<AvatarPresetSize>('default')
+	const playSize = ref<AvatarPresetSize>('medium')
 	const playBg = ref('default')
 	const playBorder = ref(false)
 	const useRootClass = ref(false)
@@ -276,7 +313,7 @@
 
 	const sizeOptions = [
 		{ label: 'small', value: 'small' },
-		{ label: 'default', value: 'default' },
+		{ label: 'medium', value: 'medium' },
 		{ label: 'large', value: 'large' },
 		{ label: 'xl', value: 'xl' }
 	]
@@ -292,7 +329,7 @@
 	const sizeItems: Array<{ label: string, value: AvatarSize }> = [
 		{ label: '自定义 · 36', value: 36 },
 		{ label: 'small · 48', value: 'small' },
-		{ label: 'default · 64', value: 'default' },
+		{ label: 'medium · 64', value: 'medium' },
 		{ label: 'large · 80', value: 'large' },
 		{ label: 'xl · 96', value: 'xl' }
 	]

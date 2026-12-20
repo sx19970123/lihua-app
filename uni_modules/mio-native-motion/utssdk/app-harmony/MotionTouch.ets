@@ -15,7 +15,7 @@ export abstract class Contact extends Session {
   protected area: UniElement
   private finger: number | null = null
   private remove: (() => void)[] = []
-  private displayClock: Clock
+  protected displayClock: Clock
   private lastMovement: number = 0
   private firstTouch: number = 0
   private lastTouch: number = 0

@@ -13,7 +13,7 @@ export type MioConfigFields<C extends MioConfigTarget> = C extends keyof MioComp
 	: MioGlobalConfig
 
 /** depth 从最近的作用域算起，0 表示本层。省略组件或平台分别表示公共配置或通用值。 */
-interface MioConfigSource {
+export interface MioConfigSource {
 	depth: number
 	component?: keyof MioComponentConfig
 	platform?: MioPlatformKey
@@ -44,6 +44,14 @@ export function normalizeMioSize(value: unknown): MioSize | undefined {
 	return value === 'small' || value === 'medium' || value === 'large' ? value : MIO_DEFAULT_SIZE
 }
 
+/** 看命中值的来源，公共 size 即使被头像读取也只接受公共三档。 */
+function normalizeSize(value: unknown, component?: keyof MioComponentConfig) {
+	if (component === 'avatar' || component === 'avatarGroup') {
+		if (value === 'xl' || (typeof value === 'number' && Number.isFinite(value) && value > 0)) return value
+	}
+	return normalizeMioSize(value)
+}
+
 /** 在一个配置对象中按平台顺序找一个叶子值。 */
 function matchField(
 	config: WithPlatform<object>, path: readonly (MioPlatformKey | undefined)[],
@@ -55,7 +63,7 @@ function matchField(
 		const raw = (target as Record<string, unknown>)[field]
 		const value = part === undefined ? raw : (raw as Record<string, unknown> | undefined)?.[part]
 		if (value !== undefined) {
-			return { value: field === 'size' ? normalizeMioSize(value) : value, source: { depth, component, platform } }
+			return { value: field === 'size' ? normalizeSize(value, component) : value, source: { depth, component, platform } }
 		}
 	}
 }

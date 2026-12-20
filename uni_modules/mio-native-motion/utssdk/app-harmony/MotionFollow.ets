@@ -14,6 +14,7 @@ interface FollowData {
   stretch?: number
   travel?: number
   flipped?: boolean
+  preferHighFrameRate?: boolean
 }
 interface Sample {
   revision: number
@@ -140,6 +141,7 @@ export class Follow extends Contact {
 
   protected down(x: number, y: number, time: number): Claim {
     const p = this.plan
+    this.displayClock.preference = p.preferHighFrameRate
     const box = this.area.getBoundingClientRect()
     const length = (this.horizontal ? box.width : box.height) - p.inset
     if (!(length > 0)) { this.send('unavailable', time); return Claim.Yield }

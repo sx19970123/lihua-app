@@ -66,6 +66,12 @@
 					}
 				},
 				{
+					"path": "config-provider",
+					"style": {
+						"navigationBarTitleText": "mio-config-provider"
+					}
+				},
+				{
 					"path": "motion",
 					"style": {
 						"navigationBarTitleText": "Mio Motion"

@@ -1,0 +1,45 @@
+<template>
+	<view class="config-probe">
+		<view class="config-probe-line">
+			<text class="mio-t-base mio-w-bold mio-c-emphasis">{{ label }}</text>
+			<text class="mio-t-base mio-c-primary">{{ size ?? '未设置' }}</text>
+		</view>
+		<text class="mio-t-sm mio-c-secondary">{{ details }}</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { useMioConfig, useMioComponentConfig } from '@/shared/mio/config/index'
+
+	defineProps<{
+		/** 标识正在读取的作用域。 */
+		label: string
+	}>()
+
+	// 在插槽里的子组件读取，页面自身只能拿到页面上方的配置。
+	const config = useMioConfig()
+	const toggle = useMioComponentConfig('switch')
+	const size = computed(() => config.get('size'))
+	const details = computed(() => {
+		const round = config.get('round')
+		const primary = config.get('theme')?.primary
+		const stretch = toggle.get('maxStretch')
+		return '胶囊 ' + (round ?? '—') + ' · 拉伸 ' + (stretch ?? '—') + ' · 主色 ' + (primary === '' ? '空串' : primary ?? '—')
+	})
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.config-probe {
+		padding-top: var(--mio-gap-sm);
+		padding-bottom: var(--mio-gap-sm);
+	}
+	.config-probe-line {
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
+		margin-bottom: var(--mio-gap-xs);
+	}
+</style>

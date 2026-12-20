@@ -31,7 +31,7 @@ internal abstract class MotionContact(id: String, protected val area: View, view
     private var lastTouch = 0.0
     private var firstUpdate = 0.0
     private var lastUpdate = 0.0
-    private val display = MotionClock(area, preference) { time ->
+    protected val display = MotionClock(area, preference) { time ->
         if (measure) {
             if (updates++ == 0) firstUpdate = time
             lastUpdate = time

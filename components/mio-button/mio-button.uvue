@@ -1,15 +1,15 @@
 <template>
 	<button-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :tint-color="displayedGlassTint"
-		:round="round" :block="block" :root-class="props.rootClass" :root-style="props.rootStyle">
+		:round="resolvedRound" :block="block" :root-class="props.rootClass" :root-style="props.rootStyle">
 		<view class="mio-button"
 			:class="[buttonClass, labelText === '' && !slots.default && (icon !== '' || slots.icon) ? iconOnlyClass : '']"
 			:style="[buttonStyle, slots.default || slots.icon ? '' : pillStyle, plainRootStyle]">
-			<view v-if="gradientStyle !== ''" class="mio-button-background" :class="round ? 'mio-button-round' : ''"
+			<view v-if="gradientStyle !== ''" class="mio-button-background" :class="resolvedRound ? 'mio-button-round' : ''"
 				:style="gradientStyle" />
-			<view v-else-if="fillStyle !== ''" class="mio-button-background" :class="round ? 'mio-button-round' : ''"
+			<view v-else-if="fillStyle !== ''" class="mio-button-background" :class="resolvedRound ? 'mio-button-round' : ''"
 				:style="fillStyle" />
 			<view v-if="feedbackStyle !== ''" class="mio-button-background mio-button-feedback"
-				:class="[round ? 'mio-button-round' : '', surfacePressed ? 'mio-button-feedback-pressed' : '',
+				:class="[resolvedRound ? 'mio-button-round' : '', surfacePressed ? 'mio-button-feedback-pressed' : '',
 					rule.border !== 'none' ? 'mio-button-feedback-inset' : '']"
 				:style="feedbackStyle" />
 			<!-- #ifdef APP-ANDROID -->
@@ -45,7 +45,7 @@
 				<mio-loading :size="iconSize" :color="foreground" />
 			</view>
 			<!-- #ifdef MP-WEIXIN -->
-			<button :id="buttonId" class="mio-button-native" :class="round ? 'mio-button-round' : ''" style="color:transparent;background-color:transparent" hover-class="none"
+			<button :id="buttonId" class="mio-button-native" :class="resolvedRound ? 'mio-button-round' : ''" style="color:transparent;background-color:transparent" hover-class="none"
 				:disabled="blocked" :form-type="blocked ? '' : formType" :open-type="blocked ? '' : openType"
 				:lang="lang" :session-from="sessionFrom" :send-message-title="sendMessageTitle"
 				:send-message-path="sendMessagePath" :send-message-img="sendMessageImg" :show-message-card="showMessageCard"
@@ -63,7 +63,7 @@
 				@login="emit('login', $event)" @createliveactivity="emit('createliveactivity', $event)">{{ ariaLabel ?? labelText }}</button>
 			<!-- #endif -->
 			<!-- #ifndef MP-WEIXIN -->
-			<button class="mio-button-native" :class="round ? 'mio-button-round' : ''" style="color:transparent;background-color:transparent" hover-class="none"
+			<button class="mio-button-native" :class="resolvedRound ? 'mio-button-round' : ''" style="color:transparent;background-color:transparent" hover-class="none"
 				:disabled="blocked" :form-type="blocked ? '' : formType"
 				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"
 				@touchcancel="cancelTouchPress" @click="onClick">{{ ariaLabel ?? labelText }}</button>
@@ -80,6 +80,7 @@
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { MIO_RADIUS_MD } from '@/utils/mio/tokens'
 	import ButtonSurface from './parts/button-surface.uvue'
+	import { useButtonConfig } from './core/button-config'
 	import { useButtonStyle } from './core/button-style'
 	import { useButtonLayout } from './core/button-layout'
 	import type { ButtonIconSlotProps, ButtonProps } from './types'
@@ -92,8 +93,9 @@
 		rootClass?: string
 		rootStyle?: StyleValue
 	}>(), {
-		text: '', type: 'primary', size: 'default', round: false, opticalAlignment: true,
-		block: false, icon: '', loading: false, disabled: false, formType: '', openType: '', phoneNumberNoQuotaToast: true
+		// 可继承的布尔值要区分省略和显式 false。
+		round: undefined, opticalAlignment: undefined, disabled: undefined,
+		text: '', type: 'primary', block: false, icon: '', loading: false, formType: '', openType: '', phoneNumberNoQuotaToast: true
 	})
 	const emit = defineEmits<{
 		// 可交互时转发按钮点击。
@@ -108,6 +110,8 @@
 	defineSlots<{ default(): unknown, icon(props: ButtonIconSlotProps): unknown }>()
 	const slots = useSlots()
 	const themeStore = useMioTheme()
+	const config = useButtonConfig(props)
+	const { size, round: resolvedRound } = config
 
 	// 只跟踪配置里的截止时间，页面重建相同的对象不会重启冷却。
 	const { display: countDisplay, running: cooling, instant, setHidden } = useCountDown({
@@ -119,13 +123,13 @@
 
 	const showCountdown = computed(() => cooling.value && !props.loading)
 	const labelText = computed(() => showCountdown.value ? countDisplay.value.current.text : props.text)
-	const disabled = computed(() => props.disabled || cooling.value)
+	const disabled = computed(() => config.disabled.value || cooling.value)
 	const blocked = computed(() => disabled.value || props.loading)
-	const appearanceStyle = useButtonStyle(props, themeStore, blocked, disabled)
+	const appearanceStyle = useButtonStyle(props, themeStore, blocked, disabled, config.color)
 	const { appearance, rule, plain, foreground, labelStyle, linkLineStyle, contentPressable,
 		gradientStyle, fillStyle, feedbackStyle, plainRootStyle, buttonStyle } = appearanceStyle
 	const { iconSize, labelClass, opticalLayout, iconLineClass, iconWidth, iconOnlyClass, pillStyle, countStyle } =
-		useButtonLayout(props, () => rule.value.feedback === 'content', labelText, foreground)
+		useButtonLayout(props, config, () => rule.value.feedback === 'content', labelText, foreground)
 
 	const { color, resolvedGlass, glassInteractive, glassTint, pressedGlassTint } = appearanceStyle
 	const nativeRippleEl = ref<UniElement | null>(null)
@@ -133,8 +137,8 @@
 	const { pressed, suppressed: pressSuppressed, move: onTouchMove, end: onTouchEnd, cancelTouch: cancelTouchPress } = press
 	const surfacePressed = computed(() => pressed.value && !blocked.value)
 	const buttonClass = computed(() => [
-		'mio-button-' + props.size,
-		props.round ? 'mio-button-round' : '',
+		'mio-button-' + size.value,
+		resolvedRound.value ? 'mio-button-round' : '',
 		contentPressable.value && !pressSuppressed.value ? 'mio-button-content-pressable' : '',
 		pressSuppressed.value ? 'mio-button-press-suppressed' : '',
 		plain.value ? props.rootClass ?? '' : ''
@@ -147,7 +151,7 @@
 		press.start(event, () => ({
 			element: nativeRippleEl.value,
 			color: foreground.value,
-			radius: props.round ? -1 : MIO_RADIUS_MD,
+			radius: resolvedRound.value ? -1 : MIO_RADIUS_MD,
 			opacity: !themeStore.isDark && !resolvedGlass.value.enabled
 				&& color.value === 'secondary' && rule.value.feedback !== 'content' ? 0.20 : 0.56
 		}))

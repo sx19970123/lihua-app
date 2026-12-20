@@ -8,5 +8,5 @@
 		"strict": true,
 		"noEmit": true
 	},
-	"files": ["config-types.mts", "config-reader.mts"]
+	"files": ["config-types.mts", "config-reader.mts", "config-api.mts"]
 }

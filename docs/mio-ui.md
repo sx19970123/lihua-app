@@ -1,6 +1,6 @@
 # Mio UI 接入与迁移
 
-Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和完整类型。当前[发布清单](../scripts/mio-components.json)包含 56 个组件。原有模块 ID、标签、导入路径和属性默认值沿用原标准版。
+Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和完整类型。当前[发布清单](../scripts/mio-components.json)包含 57 个组件。原有模块 ID、标签、导入路径和属性默认值沿用原标准版。
 
 [Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。Mio UI 随包提供 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块) 和 [Switch](#开关) 的全部自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
 
@@ -11,6 +11,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 | 内容 | 本仓库开发路径 | 外部工程安装后的路径 |
 | --- | --- | --- |
 | 公共组件 | `components/mio-button/mio-button.uvue` | `uni_modules/mio-ui/components/mio-button/mio-button.uvue` |
+| 配置公共入口 | `shared/mio/config/index.ts` | `uni_modules/mio-ui/index.ts` 转发到 `shared/config/index.ts` |
 | 共享视图与上下文 | `shared/mio/` 下除 `motion/` 外的内容 | `uni_modules/mio-ui/shared/` |
 | 动画引擎 | `shared/mio/motion/` | `uni_modules/mio-motion/` |
 | 工具与主题 | `utils/mio/` | `uni_modules/mio-ui/utils/` |
@@ -99,6 +100,8 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 ```
 
 示例使用安装后的类型路径，本仓库改用 `@/components/mio-avatar-group/types`。直接放子头像时共享外观和间距，各自接收点击。使用 `items` 时由组管理位置和事件，`max` 包含计数项，空间足够时上例显示两人和 `+2`。
+
+头像组内置的 `+N` 会采用头像根据背景和主题算出的前景色。自定义 Avatar 内容也可通过 `#default="{ color }"` 取得这个颜色，传给文字或图标。原来的无参插槽和头像组的 `#overflow` 用法不变。
 
 开启 `expandable` 后，点击计数头像展开，按钮变为左箭头。长队使用横向 `scroll-view`，隐藏滚动条。成员从箭头下方经过时，箭头固定在右侧并显示阴影。到达队尾后阴影消失，支持系统回弹时箭头随整排头像移动。点击箭头即可收拢。可选的 `v-model:expanded` 方便联动外部按钮。单行组出现计数时，省略 `size` 和 `gap` 可让组件按可用宽度适配头像尺寸。
 
@@ -246,6 +249,8 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 [开关 Demo](../pages/component/switch.uvue) 的「外观与交互」默认使用 Motion。普通开关由跟手层同步移动滑钮并调整填充透明度。带文字、图标、`#track-content` 或 `before-change` 的开关使用 Motion 通用手势。按压拉伸、越界牵引、触壁压缩和回弹共用 Motion 时钟。异步确认前保持已提交端点，拒绝时不触发 `change`。
 
 Android、鸿蒙和 iOS 需要包含新版 `mio-native-motion` 的基座，才能启用滑钮位移和填充透明度的原生联动。旧基座会自动使用 Motion 通用手势。显式开启 `use-native` 且满足系统条件时由 UISwitch 接管。
+
+Switch 的 `frameRate` 只影响 App 自绘开关的原生跟手。实际 `motionPath` 为 `android`、`ios` 或 `harmony` 时，新手势在触下时采用当时的偏好。省略时沿用 Motion 全局策略，`system` 表示本次不主动请求高刷，`maximum` 表示申请可用上限。系统决定实际刷新率。Web、微信 WXS、脚本手势、按压和松手动画、UIKit 系统开关都沿用各自的调度。
 
 ### 滑块
 
@@ -458,6 +463,121 @@ function save() {
 }
 </script>
 ```
+
+### 应用与局部配置
+
+两个入口都可选。[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+
+**应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
+
+```ts
+import { createSSRApp, ref } from 'vue'
+import { createMio, type MioConfig } from '@/uni_modules/mio-ui'
+import App from './App.uvue'
+
+export function createApp() {
+  const app = createSSRApp(App)
+  const options = ref<MioConfig | undefined>({
+    size: 'medium', round: true,
+    platform: { mp: { size: 'small' } },
+    button: { color: 'success' },
+    switch: { maxStretch: 0 }
+  })
+  app.use(createMio(options))
+  return { app }
+}
+```
+
+插件保留输入引用。普通对象原地修改不会触发更新。传入 ref 时保留 ref 本身，后续可用 `options.value = { size: 'large' }` 替换，或赋为 `undefined` 撤销整层。每个应用独立创建作用域，多应用需要独立更新时分别创建配置对象。
+
+**局部配置**。默认 easycom 识别 `mio-config-provider`。只接收可选的 `config`，直接渲染默认插槽，可嵌套，也可在没有应用插件时单独使用。
+
+```vue
+<template>
+  <mio-config-provider :config="local">
+    <mio-button text="跟随配置" />
+    <mio-button text="仍可点击" :disabled="false" size="medium" />
+    <ConfigProbe />
+  </mio-config-provider>
+  <ConfigProbe />
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { MioConfig } from '@/uni_modules/mio-ui'
+import ConfigProbe from './ConfigProbe.uvue'
+
+const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: true } })
+</script>
+```
+
+第一个按钮继承大尺寸和禁用状态，第二个按钮显式指定中档并允许点击。两个按钮都用标准圆角，颜色继承应用的 `success`。将 `local.value.button = undefined` 即可撤销局部禁用。
+
+**Button 可配置项**
+
+| 字段 | 可设置位置 | 未设置时 |
+| --- | --- | --- |
+| `size` | 公共、`button` | `medium`，支持 `small`、`medium`、`large` |
+| `round` | 公共、`button` | 标准圆角 |
+| `disabled` | 公共、`button` | 允许点击，加载和冷却期间仍会拦截 |
+| `opticalAlignment` | `button` | 开启，沿用原有内容和布局限制 |
+| `color` | `button` | 跟随 `type` 预设 |
+
+显式属性优先。省略或传 `undefined` 时，由最近的 Provider 逐层向上查找。同一层先读 `button`，再读公共字段。每个对象内按具体平台、平台类别和通用值的顺序查找。Button 不读取 `motion`。
+
+配置 `disabled: true` 或 `button.disabled: true` 时，Modal 内置操作和 Sheet 内置关闭按钮仍按弹层自身的规则工作，避免禁用唯一出口。Modal 加载期间仍拦截确认和取消，Sheet 设置 `:closable="false"` 后仍隐藏关闭按钮。自定义插槽里的普通 Button 继续继承配置。
+
+例如应用设置 `button.size = 'large'`，局部 Provider 只设置 `size: 'small'`，其中的按钮会显示小档。局部再加 `button.platform['mp-weixin'].size = 'medium'`，微信小程序下的按钮就改用中档。撤销这一项后恢复小档，撤销整层后恢复大档。
+
+**Switch、Avatar 和 AvatarGroup**
+
+下面的对象可直接传给 `createMio` 或局部 Provider 的 `config`。
+
+```ts
+import type { MioConfig } from '@/uni_modules/mio-ui'
+
+const preferences = {
+  size: 'medium',
+  switch: { motion: 'essential', haptic: false, checkedColor: 'success' },
+  avatar: { size: 'xl', shape: 'rounded', background: 'primary' },
+  avatarGroup: { size: 52, gap: 0, avatarProps: { shape: 'circle', borderWidth: 2 } }
+} satisfies MioConfig
+```
+
+- **Switch** 继承 `size`、`round`、`disabled`、`readonly`、`motion`、`frameRate` 和 `haptic`。自绘开关默认胶囊把手，`round: false` 使用圆形，显式 `thumb-shape` 优先。专属项还有 `elastic`、`maxStretch`、`checkedColor`、`uncheckedColor` 和 `thumbColor`。
+- 自绘开关的 `maxStretch: 0` 只关闭拉长，`elastic: false` 关闭越界牵引。`motion: 'essential'` 同时省去拉长、牵引和碰撞，保留跟手、落位和加载提示。轻震独立控制。`frameRate` 仅用于[开关的原生跟手](#开关)。iOS 系统开关由 UIKit 处理动效与触感。
+- `before-change`、`loading` 和绑定值仍由实例管理。手势或确认期间一旦开关进入禁用或只读状态，本次操作即失效。即使同步确认返回 `true`，解除限制后也需要重新操作。
+- **Avatar** 使用 `size`、`motion`，可设置 `shape`、`radius`、`borderWidth`、`borderColor`、`background` 和 `color`。上例单头像为 96px 圆角矩形。公共三档对应 48、64、80px。`avatar.size` 和 `avatarGroup.size` 及其平台覆盖还支持 `'xl'` 和正有限数值（px）。
+- **AvatarGroup** 用自身的 `size` 或公共尺寸统一布局。上例组内头像为 52px 圆形，间距为 0。省略尺寸与间距可保留可展开组的自动尺寸。数据模式可设 `stackOrder`。组的 `motion` 控制收展、重排和聚焦，头像的 `motion` 控制圆角和内容过渡。
+- `avatarProps` 只接收形状、半径、描边宽度和描边颜色。单头像显式属性优先，其次是组显式属性，再逐层查配置。同一层先取 `avatarGroup.avatarProps`，再取 `avatar`。高优先级形状会屏蔽更低优先级的半径。同一来源同时给出形状和半径时以半径为准。设为 `undefined` 恢复继承，`0`、`false` 和空字符串均保留。
+
+这四个组件原有的 `size="default"` 请改成 `size="medium"`。旧尺寸名在运行时仍按中档显示。希望跟随上层尺寸时省略 `size`。次级按钮的 `type="default"` 保持不变。
+
+**读取配置**。在上例的 `ConfigProbe.uvue` 内注入。只有 Provider 的后代能读取它提供的配置，声明 Provider 的页面自身仍读取上层。
+
+```vue
+<template>
+  <text>{{ size ?? '未设置' }} · {{ stretch ?? '未设置' }}</text>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useMioConfig, useMioComponentConfig } from '@/uni_modules/mio-ui'
+
+const config = useMioConfig()
+const toggle = useMioComponentConfig('switch')
+const size = computed(() => config.get('size'))
+const stretch = computed(() => toggle.get('maxStretch'))
+</script>
+```
+
+按前面的应用和局部配置，第一个节点读到 large，第二个在小程序读到 small，其他端读到 medium。两处拉伸值均为 0。将 `local.value.size` 设为 `undefined` 或删除后，第一处恢复继承，`round: false` 仍保留。
+
+`get` 返回当前作用域的配置值，未命中时返回 `undefined`。实例的显式属性和内置默认值由组件自己处理。因此 `toggle.get('maxStretch')` 不会读到某一个开关上单独传入的值。用 `??` 保留合法的 false、0 和空字符串。主题按颜色分别继承。
+
+应用配置可跨页面读取。局部配置仅沿组件树传递，打开新页面不会带上来源页的局部覆盖。宿主若有统一页面根组件，可在其中放置 Provider，Mio 不依赖路由插件。
+
+需要按需引用时，插件位于 `@/uni_modules/mio-ui/shared/config/create-mio`，两个读取器位于 `@/uni_modules/mio-ui/shared/config/use-config`。包根同时导出 `MioConfig`、`MioConfigProviderProps`、公共配置、平台、主题及试点组件配置[类型](../shared/mio/config/index.ts)。安装插件不会全局注册控件。
 
 ### 平台能力与回退
 

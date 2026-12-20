@@ -25,7 +25,7 @@ function nativeButton(props: MioButtonMenuProps, dark: boolean, blocked: boolean
 		title: props.text ?? '', icon, voice: props.ariaLabel || props.text || props.icon || '', appearance, tint,
 		round: !!props.round, disabled: blocked, loading: !!props.loading, height: line + 2 * (pad + 1),
 		fontSize: small ? MIO_TEXT_SM : large ? MIO_TEXT_LG : MIO_TEXT_BASE,
-		iconSize: MIO_ICON_SIZE[props.size ?? 'default'], gap: MIO_GAP_SM
+		iconSize: small ? MIO_ICON_SIZE.small : large ? MIO_ICON_SIZE.large : MIO_ICON_SIZE.default, gap: MIO_GAP_SM
 	}
 }
 
