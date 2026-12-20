@@ -7,6 +7,24 @@
 - 跨端组件常规量测用 `getBoundingClientRectAsync()`。诊断时把同一轮数据放在一起，避免持续同步量测或每帧打印干扰结果。见 [Android ④⑤](android.md) 和[微信 ③](weixin.md)。
 - 动效复现同时保留起止与中间帧。先验证输入与执行路径，再比较同一属性是否同时由模板、命令式写入和动画控制。记录最早出现差异的一层。适配放在该层，复测未改的分支。
 
+## 动态主题变量的页面边界
+
+2026-12-20，用户在 Android、iOS、鸿蒙和微信小程序手测[动态主题实验](../../../pages/laboratory/theme-vars.uvue)，四端结果一致。App 在已有页面根节点写入 `--lab-accent`，微信用 `page-meta` 的 `page-style`。切绿后开启局部橙色，再恢复蓝色、撤销局部，三条色带依次为全绿、绿橙绿、蓝橙蓝、全蓝。保持绿色打开[只读对照页](../../../pages/laboratory/theme-readback.uvue)，新页仍为蓝色。此次写入仅覆盖当前页，跨页主题需另行同步。
+
+[局部 Provider](../../../pages/laboratory/theme/provider.uvue) 只渲染插槽，由[消费组件](../../../pages/laboratory/theme/sample.uvue)读取注入值并在自身根节点写入或移除变量。该结果仅适用于主动接入的组件。未验证任意插槽内容自动继承局部色、现有 Mio 色板联动或缓存页同步。Web 仅通过独立 Chrome Vue 测试，实际 uni-app x 路由待测。
+
+### 安装实验插件后的跨页同步
+
+2026-12-20，用户手测[跨页对照](../../../pages/laboratory/theme-readback.uvue)。入口只安装一次[实验插件](../../../pages/laboratory/theme/create-mio.ts)。[左侧色带](../../../pages/laboratory/theme/sync-panel.uvue)依赖插件在路由回调及 300ms 后向页面根节点写入变量，右侧由组件读取应用注入并在自身节点绑定变量。
+
+| 平台 | 左侧纯 CSS 继承 | 右侧组件注入 |
+| --- | --- | --- |
+| iOS、鸿蒙 | 正常，转场未见闪蓝 | 正常 |
+| Android | 先蓝后紫 | 正常，未见闪蓝 |
+| 微信小程序 | 保持蓝色 | 正常，未见闪蓝 |
+
+组件库可优先验证在已有组件根节点绑定注入值。页面任意 CSS 仍受根节点写入能力和时机限制。Android 尚未区分首次写入与延迟重试，微信结论限于本次根节点写入路径。未单独核实缓存 Tab、完整色板和 Web 实际路由。
+
 ## App 开发编译提示 view 不支持网页属性
 
 2026-12-20，HBuilderV 5.38，Android、iOS、鸿蒙 Vapor。用同一份头像组示例开发编译，两个 `view` 上的 `tabindex`、`role` 和 `aria-*` 共触发 10 条 `Property … is not supported on '<view>'` 警告。发行编译未提示，复测需要包含开发模式。

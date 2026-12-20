@@ -1,0 +1,16 @@
+<template>
+	<view class="page-padding">
+		<sync-panel hint="检查两条是否都为紫色，再选绿色并返回。原页两条都应变绿。若只有右侧变化，说明组件注入有效，页面 CSS 未同步。" />
+		<lab-sample label="独立对照 · 自然继承" />
+		<text class="lab-help mio-t-sm mio-c-secondary">这条色带只读取上一页下方实验的变量，不参与上方插件同步。</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import LabSample from './theme/sample.uvue'
+	import SyncPanel from './theme/sync-panel.uvue'
+</script>
+
+<style>
+	.lab-help { margin-top: 16px; }
+</style>

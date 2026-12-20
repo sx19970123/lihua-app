@@ -6,6 +6,7 @@
 		<mio-list title="实验室">
 			<mio-list-item icon="edit" :divider="false" title="字号与行高" arrow hover @click="goTypography" />
 			<mio-list-item icon="grid" title="颜色测试" arrow @click="goColor" />
+			<mio-list-item icon="grid" title="动态主题实验" arrow hover @click="goThemeVars" />
 		</mio-list>
 		<mio-list title="账号流程">
 			<mio-list-item icon="person" :divider="false" title="前往登录页" arrow @click="goLogin" />
@@ -70,6 +71,9 @@
 	}
 	const goColor = () => {
 		uni.navigateTo({ url: '/pages/laboratory/color' })
+	}
+	const goThemeVars = () => {
+		uni.navigateTo({ url: '/pages/laboratory/theme-vars' })
 	}
 	const goLogin = () => {
 		uni.navigateTo({ url: '/pages/login/Login' })

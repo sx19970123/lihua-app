@@ -1,0 +1,60 @@
+<template>
+	<view class="sync-panel">
+		<text class="mio-t-lg mio-w-bold mio-c-emphasis">跨页同步 · 应为{{ expected }}</text>
+		<text class="sync-note mio-t-sm mio-c-secondary">{{ message }}</text>
+		<view class="sync-row">
+			<view class="sync-cell">
+				<text class="mio-t-base mio-c-emphasis">纯 CSS 继承</text>
+				<view class="sync-swatch" />
+			</view>
+			<view class="sync-cell" :style="injectedStyle">
+				<text class="mio-t-base mio-c-emphasis">组件注入</text>
+				<view class="sync-swatch" />
+			</view>
+		</view>
+		<view class="sync-row">
+			<mio-button size="small" text="紫色" @click="setColor('#9333ea')" />
+			<mio-button size="small" text="绿色" @click="setColor('#059669')" />
+			<mio-button size="small" type="secondary" text="重置" @click="setColor('')" />
+		</view>
+		<text class="sync-note mio-t-sm mio-c-secondary">{{ hint }}</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { SYNC_KEY, SYNC_VAR, type LabTheme } from './create-mio'
+
+	defineProps<{ hint: string }>()
+	const theme = inject<LabTheme | null>(SYNC_KEY, null)
+	const color = computed(() => theme?.color.value ?? '')
+	const expected = computed(() => color.value === '' ? '蓝色' : color.value === '#9333ea' ? '紫色' : '绿色')
+	const message = computed(() => theme?.status.value ?? '未收到应用注入，请完整重启项目')
+	// 蓝色也明确写入，防止右侧误继承左侧所测的页面变量。
+	const injectedStyle = computed(() => SYNC_VAR + ':' + (color.value || '#2563eb') + ';')
+	function setColor(value: string) {
+		theme?.change(value)
+	}
+</script>
+
+<style>
+	.sync-panel {
+		margin-top: 16px;
+		padding-bottom: 16px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--mio-border-color);
+	}
+	.sync-row {
+		margin-top: 12px;
+		flex-direction: row;
+		justify-content: space-between;
+	}
+	.sync-cell { width: 48%; }
+	.sync-note { margin-top: 8px; }
+	.sync-swatch {
+		margin-top: 6px;
+		height: 32px;
+		border-radius: 8px;
+		background-color: var(--lab-sync-accent, #2563eb);
+	}
+</style>

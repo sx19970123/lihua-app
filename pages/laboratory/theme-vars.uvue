@@ -1,0 +1,97 @@
+<template>
+	<!-- #ifdef MP-WEIXIN -->
+	<page-meta :page-style="pageStyle" />
+	<!-- #endif -->
+	<view ref="pageRoot" class="page-padding">
+		<sync-panel hint="选紫色，再打开对照页。观察两条色带能否一起跨页，尤其留意刚进入时是否闪蓝。" />
+		<view class="lab-row">
+			<mio-button size="small" text="打开跨页对照" @click="openReadback" />
+		</view>
+		<text class="lab-title mio-t-lg mio-w-bold mio-c-emphasis">{{ target }}</text>
+		<text class="lab-note mio-t-sm mio-c-secondary">先切到绿色，再开启局部橙色。切回蓝色时，只有中间应保持橙色。撤销局部后应全部变蓝。</text>
+		<view class="lab-row">
+			<mio-button size="small" text="切到绿色" @click="changeRoot(true)" />
+			<mio-button size="small" type="secondary" text="恢复蓝色" @click="changeRoot(false)" />
+		</view>
+		<text v-if="error" class="lab-note mio-t-sm mio-c-danger">{{ error }}</text>
+
+		<text class="lab-title mio-t-base mio-c-emphasis">页面直接读取 · 应为{{ expected }}</text>
+		<view class="lab-page-swatch" />
+		<lab-provider :color="local ? '#ea580c' : ''">
+			<lab-sample :label="local ? '局部组件 · 应为橙色' : '局部组件 · 应为' + expected" />
+		</lab-provider>
+		<lab-sample :label="'外部兄弟组件 · 应为' + expected" />
+
+		<view class="lab-row">
+			<mio-button size="small" :text="local ? '撤销局部' : '局部橙色'" @click="local = !local" />
+		</view>
+		<text class="lab-note mio-t-sm mio-c-secondary">这三条色带使用独立变量。单页切色后也可打开对照页检查自然继承。</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import LabProvider from './theme/provider.uvue'
+	import LabSample from './theme/sample.uvue'
+	import SyncPanel from './theme/sync-panel.uvue'
+
+	const pageRoot = ref<UniElement | null>(null)
+	const green = ref(false)
+	const local = ref(false)
+	const error = ref('')
+	const expected = computed(() => green.value ? '绿色' : '蓝色')
+	// 独立变量避免改动业务主题。初始蓝色只来自 CSS var 的回退值。
+	const key = '--lab-accent'
+	// #ifdef WEB
+	const target = '独立对照 · Web 文档根节点'
+	const rootStyle = document.documentElement.style
+	const original = rootStyle.getPropertyValue(key)
+	onBeforeUnmount(() => rootStyle.setProperty(key, original))
+	// #endif
+	// #ifdef APP
+	const target = '独立对照 · App 页面根节点'
+	// #endif
+	// #ifdef MP-WEIXIN
+	const target = '独立对照 · 微信 page-meta'
+	const pageStyle = computed(() => green.value ? key + ':#059669;' : '')
+	// #endif
+
+	function changeRoot(enabled: boolean) {
+		error.value = ''
+		try {
+			// #ifdef WEB
+			rootStyle.setProperty(key, enabled ? '#059669' : original)
+			// #endif
+			// #ifdef APP
+			const root = pageRoot.value
+			if (root == null) {
+				error.value = '未获取到页面根节点'
+				return
+			}
+			root.style.setProperty(key, enabled ? '#059669' : '')
+			// #endif
+			green.value = enabled
+		} catch (e) {
+			error.value = '写入失败 · ' + String(e)
+		}
+	}
+
+	function openReadback() {
+		uni.navigateTo({ url: '/pages/laboratory/theme-readback' })
+	}
+</script>
+
+<style>
+	.lab-title { margin-top: 16px; }
+	.lab-note { margin-top: 8px; }
+	.lab-row {
+		margin-top: 16px;
+		flex-direction: row;
+		justify-content: space-between;
+	}
+	.lab-page-swatch {
+		margin-top: 6px;
+		height: 28px;
+		border-radius: 8px;
+		background-color: var(--lab-accent, #2563eb);
+	}
+</style>

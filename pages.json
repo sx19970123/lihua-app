@@ -21,6 +21,14 @@
 			"style": { "navigationBarTitleText": "颜色与主题" }
 		},
 		{
+			"path": "pages/laboratory/theme-vars",
+			"style": { "navigationBarTitleText": "动态主题实验" }
+		},
+		{
+			"path": "pages/laboratory/theme-readback",
+			"style": { "navigationBarTitleText": "跨页对照" }
+		},
+		{
 			"path": "pages/login/Login",
 			"style": {
 				"navigationStyle": "custom",

@@ -1,0 +1,9 @@
+<template>
+	<slot />
+</template>
+
+<script setup lang="ts">
+	// 不增加布局节点。由消费组件在自己的既有根节点应用局部变量。
+	const props = defineProps<{ color: string }>()
+	provide<() => string>('lab-theme-color', () => props.color)
+</script>

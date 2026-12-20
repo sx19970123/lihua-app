@@ -1,0 +1,25 @@
+<template>
+	<view class="lab-sample" :style="localStyle">
+		<text class="mio-t-base mio-c-emphasis">{{ label }}</text>
+		<view class="lab-swatch" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	defineProps<{ label: string }>()
+	const color = inject<() => string>('lab-theme-color', () => '')
+	// 撤销时移除声明，靠 CSS 继承最新的上层值，不把预期色传给色条。
+	const localStyle = computed(() => color() ? '--lab-accent:' + color() + ';' : '')
+</script>
+
+<style>
+	.lab-sample {
+		margin-top: 12px;
+	}
+	.lab-swatch {
+		margin-top: 6px;
+		height: 28px;
+		border-radius: 8px;
+		background-color: var(--lab-accent, #2563eb);
+	}
+</style>
