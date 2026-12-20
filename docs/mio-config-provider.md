@@ -1,12 +1,12 @@
 # Mio UI 全局配置与 ConfigProvider 开发计划
 
-2026-12-19 建立 · [总待办](./todo.md#开发顺序与工期) · [逐组件进度](#逐组件进度) · [五端验收](./mio-component-polish.md#逐组件验收表) · [动效分工](./mio-component-motion.md#configprovider-如何接入)
+2026-12-19 建立 · [总待办](./todo.md#开发顺序与工期) · [逐组件进度](#逐组件进度) · [五端记录](./mio-component-polish.md#五端记录) · [动效分工](./mio-component-motion.md#configprovider-如何接入)
 
 目标是让 `createMio(options)` 和 `<mio-config-provider>` 共享类型与配置解析。开发者可以单独使用任一入口，也可以嵌套使用。未配置时保留组件原有外观、交互和事件顺序。以下接口是开发约定，实际可用范围以进度和发布文档为准。
 
 ## 多窗口进度
 
-新窗口先读本表与[配置契约](#配置契约)，按任务编号认领。P6 随[七批打磨计划](./todo.md#开发顺序与工期)逐个适配，按 [mio-config](../skills/mio-config/SKILL.md) 选字段和验证。在[逐组件进度](#逐组件进度)认领具体组件，保留其他窗口已填写的行。
+P0～P5 已完成。P6 是[逐组件打磨](./mio-component-polish.md#每批怎么做)的第三项工作。新窗口从[逐组件验收表](./mio-component-polish.md#逐组件验收表)找到当前组件，读[配置契约](#配置契约)，对尚未接入的组件，在[逐组件进度](#逐组件进度)认领对应行。按 [mio-config](../skills/mio-config/SKILL.md) 核对增强后的能力和实际动画路径，确定哪些默认偏好适合继承。
 
 | 编号 | 任务及交付 | 前置 | 状态 | 窗口 | 验收证据或下一步 |
 | --- | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@
 | P5c | Avatar 与 AvatarGroup 试点 | P4a、P4b | 已完成 | Codex-P5bc · 2026-12-20 | [头像](../pages/component/avatar.uvue)、[头像组](../pages/component/avatar-group.uvue)支持专属尺寸和组内继承。[五端编译、四端运行](#p5b-与-p5c-验证记录)通过，鸿蒙运行待验证 |
 | P5d | 汇总试点，固定接入规范与示例 | P5a～P5c | 已完成 | Codex-P5d · 2026-12-20 | [mio-config Skill](../skills/mio-config/SKILL.md)、[组件开发规范](../skills/create-component.md#配置继承)和[验证记录](#p5d-验证记录)已更新。P6 可按批次接续 |
 | P5 回归 | 组合按钮、开关锁定、头像组计数和刷新率范围 | P5a～P5d | 已完成 | Codex-P5 · 2026-12-20 | [回归验证](#p5-回归验证)通过，五端编译、四端运行。鸿蒙待实测，P6 仍按组件认领 |
-| P6 | 七批存量组件适配及发布回归 | P5d | 待认领 | — | 随[头像后的打磨计划](./mio-component-polish.md#每批怎么做)逐个组件认领和验证，复用试点结果，批末联测 |
+| P6 | 存量组件配置适配 | P5d | 待认领 | — | 随[15 批计划](./todo.md#开发顺序与工期)逐项认领，复用试点结果。全部批次完成后随[全库组合回归](./todo.md#全库组合回归)验证跨批继承及独立交付 |
 
 ### 认领与交接
 
@@ -31,7 +31,7 @@
 - 认领前刷新文件，确认任务未被占用。填写窗口简称和日期，将状态从「待认领」改为「进行中」。未满足前置时可以盘点现状，先别依赖尚未落地的接口。
 - 状态还可用「待验证」「受阻」「已完成」。离开窗口前写清已改范围、测试命令与结果、未测平台、阻塞原因或下一步。较长记录链接到专项文档或测试文件。仅编译通过的任务保留「待验证」。
 - 各窗口只改自己认领的行和文件，保留其他窗口未提交的工作。P1 维护基础类型，P2 维护组件类型索引，P3 维护解析与上下文。P4a 汇总公共导出、构建和发布清单，P4b 维护组件、示例与路由。P5 起指定一个集成窗口统一登记新增导出、类型索引、测试入口及发布清单。组件窗口在自己的行写明待登记项。
-- 改动公共契约时先在本文记录决定和受影响任务。组件进度在本文维护，平台实测证据写回[五端验收表](./mio-component-polish.md#逐组件验收表)，总待办只跟踪里程碑。
+- 改动公共契约时先在本文记录决定和受影响任务。本文只跟踪配置字段、排除项和配置验证。整体验收状态写入[逐组件验收表](./mio-component-polish.md#逐组件验收表)，平台证据写入[五端记录](./mio-component-polish.md#五端记录)。
 
 ## 配置契约
 
@@ -233,7 +233,7 @@ const primary = computed(() => global.get('theme')?.primary)
 
 - Button 验证 size、round，确认省略和显式 false 可区分。Switch 验证 maxStretch 为 0、elastic、haptic 和异步确认。Avatar 与 AvatarGroup 验证显式子项、显式组设置、配置与默认值的顺序。复用原有组上下文。
 - `full` 保留完整表现，`essential` 保留状态表达、跟手与必要过渡。按组件成组处理增强效果，优先复用已有属性。记录直接效果开关和 motion 冲突时的行为。不得通过关闭交互改变热区、布局或事件。Switch 的 maxStretch 为 0 仍有撞边压缩，Slider 已移除 elastic 和 inertia，按现有实现分别验证。
-- 试点经验见[组件开发规范](../skills/create-component.md#配置继承)与[接入文档](./mio-ui.md#应用与局部配置)。后续沿用[原七批顺序](./todo.md#开发顺序与工期)。每个组件记录支持字段、无配置对照、嵌套和平台覆盖、运行时更新及动效取舍。无需接入的写明原因。
+- 试点经验见[组件开发规范](../skills/create-component.md#配置继承)与[接入文档](./mio-ui.md#应用与局部配置)。组件顺序以[逐组件验收表](./mio-component-polish.md#逐组件验收表)为准。每个组件记录支持字段、无配置对照、嵌套和平台覆盖、运行时更新及动效取舍。无需接入的写明原因。
 - 对适配范围执行 `npm run mio:test` 和 `npm run mio:check`，核对 Mio UI 完整包的独立安装及导出。区分 Web、微信小程序、Android、iOS、鸿蒙的编译与实测证据。未覆盖项保留待验证，已验证的试点不重复迁移。
 
 ### P5a Button 接入约定
@@ -280,7 +280,7 @@ const primary = computed(() => global.get('theme')?.primary)
 
 ### P5b 与 P5c 验证记录
 
-2026-12-20。验收配置接入。其他打磨项继续按[五端验收表](./mio-component-polish.md#逐组件验收表)跟进。
+2026-12-20。验收配置接入。其他打磨项继续按[五端记录](./mio-component-polish.md#五端记录)跟进。
 
 - [Switch 用例](../scripts/mio-tests/config-switch.mjs)和[头像用例](../scripts/mio-tests/config-avatar.mjs)用真实 Vue 插件、Provider、组件 Props、setup 和生命周期，检查显式覆盖、动态撤销、兄弟隔离、等待中的只读与禁用、拖动及动画中切换动效、组内优先级、自动尺寸和名片锚点。配置与相关组件专项 155/155，`npm run mio:test` 1292/1292。
 - TypeScript 7.0.2 执行 `tsc -p scripts/mio-tests/tsconfig.config-types.json` 通过。两个独立工程从发布包根和按需路径复测通过。检查组件字段、只读结果、专属尺寸、平台覆盖，拒绝公共扩展尺寸、组内 `avatarProps.size` 和业务字段。
@@ -340,71 +340,72 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 
 ## 逐组件进度
 
-下表保留 P2 盘点的 59 个消费方，56 项在包内，3 项仅记录源码能力。P4 新增的配置入口单列在[五端验收表](./mio-component-polish.md#配置入口)，[发布清单](../scripts/mio-components.json)共 57 项。窗口和适配状态留给 P5、P6，接入时在末列追加验收依据或无需适配的原因。
+按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)列出 59 个配置消费方，56 项在包内，3 项只核对源码。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。合计 60 个组件，其中 [57 个随包发布](../scripts/mio-components.json)。
 
-- **前四项已接入配置**，其余为 P6 候选，尚未加入索引。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
+- 批次列对应本轮打磨，适配状态只反映配置进度。Button（P5a）、Switch（P5b）、Avatar 和 AvatarGroup（P5c）已接入，保留原窗口和验证记录，分别在第 5、6、15 批复测。
+- 其余 55 项是 P6 候选。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
 - 中档在现有三档 Props 中通常叫 `default`，配置中叫 `medium`。不传时保留组件默认行为，尤其是数值尺寸和自适应布局。禁用、只读默认关闭，组内约束单列。未指定 `motion`、`frameRate` 时保留当前动效与刷新策略。
 - 颜色默认值指现有表现。四个语义色由公共 `theme` 提供，背景、灰阶等沿用现有 Token。组件自己的颜色字段按其原有规则解释。
-- 只选表内字段。实例数据、事件、回调、插槽、根节点样式、播放实例、驱动节点以及原生或玻璃选项统一排除，末列另列易混项。
+- 从表内候选中选择实际生效的字段。能力增强或动效迁移改变候选范围时，先更新本行并记录依据。实例数据、事件、回调、插槽、根节点样式、播放实例、驱动节点以及原生或玻璃选项统一排除，末列另列易混项。
 
 | 组件 | 批次 | 窗口 | 公共字段 | 专属字段 | 现有默认值与映射 | 适配状态 | 排除项与下一步 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `button` | P5a | Codex-P5a | `size` `round` `disabled` | `opticalAlignment` `color` | medium，标准圆角，光学对齐开启，颜色随 type（默认 primary） | 已完成 | [验证记录](#p5a-验证记录)。排除 motion、type、loading、countdown、表单与开放能力，保留冷却锁定 |
-| `switch` | P5b | Codex-P5bc | `size` `round` `disabled` `readonly` `motion` `frameRate` `haptic` | `elastic` `maxStretch` `checkedColor` `uncheckedColor` `thumbColor` | medium，胶囊把手，弹性和轻震开启，拉长 12px，轨道 primary / 非激活色，浅色把手 | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。排除业务值、loading、beforeChange。自绘 thumbShape 优先，0 仅关闭拉长 |
-| `avatar` | P5c | Codex-P5bc | `size` `motion` | `shape` `radius` `color` `background` `borderColor` `borderWidth` | 公共三档 48/64/80px，默认 64px 圆形，半径自算，secondary 配色，描边 0px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。专属尺寸还支持 xl 和像素值。排除 src、text、icon、maxLength |
-| `avatar-group` | P5c | Codex-P5bc | `size` `motion` | `gap` `stackOrder` `avatarProps` | 默认 64px，堆叠时重叠直径的 1/4，右侧在上，组内默认描边 2px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。支持 xl、像素值和原有自适应。排除 items、max、展开、聚焦与弹层控制 |
-| `tag` | 1 | — | `size` `round` `motion` | `variant` `color` `opticalAlignment` | 中档，标准圆角，filled，默认空色，光学对齐开启 | 待认领 | 排除内容、checked、closable。动效只影响可选标签反馈 |
-| `tag-group` | 1 | — | `size` `round` | `variant` `justify` | 中档，标准圆角，filled，起始对齐 | 待认领 | 排除 options、multiple、allowDeselect，核对子项透传 |
-| `badge` | 1 | — | — | `max` | 默认上限 99，非圆点，危险色 | 待认领 | 排除 value、dot。圆点与计数自定尺寸 |
-| `input` | 2 | — | `size` `round` `disabled` `readonly` `motion` | — | 中档，标准圆角，round 映射 shape，高度自适应 | 待认领 | 排除输入值、password、placeholder、maxlength。保留密码强度反馈 |
-| `code-input` | 2 | — | — | `variant` | 默认 box，另支持下划线 | 待认领 | 排除输入值、length、masked，格子按位数布局 |
-| `checkbox` | 3 | — | `size` `disabled` `motion` | — | 子项尺寸优先，其次组设置，默认中档。组禁用时子项禁用 | 待认领 | 排除勾选值、标签。只读由组控制 |
-| `checkbox-group` | 3 | — | `size` `disabled` `readonly` | `direction` | 中档，纵向排列 | 待认领 | 排除选中集合，核对子项覆盖与组锁定 |
-| `radio` | 3 | — | `size` `disabled` `motion` | — | 子项尺寸优先，其次组设置，默认中档。组禁用或值无效时禁用 | 待认领 | 排除选中值、标签。只读由组控制 |
-| `radio-group` | 3 | — | `size` `disabled` `readonly` | `direction` | 中档，纵向排列 | 待认领 | 排除绑定值，核对子项覆盖与组锁定 |
-| `card` | 4 | — | — | `hover` | 按压反馈默认关闭，卡片使用固定圆角 | 待认领 | 排除标题、选中状态和交互模式 |
-| `list` | 4 | — | — | — | 仅承载列表内容和标题 | 待认领 | 无独立配置，行样式归 ListItem |
-| `list-item` | 4 | — | `motion` | `hover` `divider` `dividerInset` | 默认有按压反馈和分隔线，缩进随前缀自算 | 待认领 | 排除标题、值、箭头与图标 |
-| `tree` | 5 | — | `readonly` `motion` | `searchSize` `searchHeight` | 搜索框中档，高度自适应，显式胶囊形 | 待认领 | 排除 data、筛选和加载状态。搜索框尺寸不作用于树行 |
-| `swipe-action` | 6 | — | `disabled` `motion` | `divider` | 默认有分隔线，操作色随操作类型 | 待认领 | 排除左右操作、加载状态和确认逻辑 |
-| `text` | 6 | — | `motion` | — | 独立字号 2xs 至 3xl，默认 base，换行显示 | 待认领 | 排除文案、字号、截断策略与播放状态。动效只考虑跑马灯 |
-| `swiper` | 6 | — | `motion` | — | 默认切换 260ms，可拖动 | 待认领 | 排除索引、布局、滑动开关和单次时长 |
-| `wheel-picker` | 6 | — | `size` `round` `haptic` | `selectedColor` | 默认 5 行，省略尺寸时 44px，显式中档 42px。indicatorCapsule 与 haptics 均开启，选中色随主题 | 待认领 | 显式 itemSize 优先。排除选项和选中值，只有普通滚轮映射胶囊 |
-| `wheel-picker-view` | 6 | — | `haptic` | — | 默认 5 行，每行 44px，haptics 开启 | 待认领 | 排除数据、级联回调和行高。选中条交给子滚轮 |
-| `icon` | 7 | — | — | `opticalAlignment` | 默认关闭光学对齐，尺寸为数值 | 待认领 | 排除 name、字库、颜色与具体字号 |
-| `divider` | 7 | — | — | `type` `hairline` | 默认 solid、细线，文字居中 | 待认领 | 排除方向、边距和插槽内容 |
-| `space` | 7 | — | — | `gap` | 默认间距 sm，横向起始对齐 | 待认领 | 排除排列方向、换行和对齐方式 |
-| `space-item` | 7 | — | — | — | 间距来自父级 Space | 待认领 | 无独立配置，保留父级间距计算 |
-| `segmented` | 7 | — | `size` `round` `disabled` `motion` `haptic` | `hover` `elastic` | 中档，标准圆角，悬停和弹性开启。自绘轮廓映射 shape | 待认领 | 排除选项、绑定值、方向和布局。核对原生分支 |
-| `tabs` | 7 | — | `disabled` `motion` | `variant` `activeColor` `edgeFade` | 默认 line、primary，边缘渐隐开启 | 待认领 | 排除选项、索引、联动进度与指示条几何尺寸 |
-| `steps` | 7 | — | `motion` | — | 默认过渡 300ms | 待认领 | 排除当前步骤和总数 |
-| `calendar` | 7 | — | `size` `motion` | `shape` `color` | 中档，选中日默认为圆形、primary，另支持圆角矩形 | 待认领 | 排除日期、禁用规则、标记、周起始日和格式。独立 shape |
-| `time-picker` | 7 | — | `size` | — | 中档，默认精确到秒 | 待认领 | 排除精度、时间范围、格式。轻震由滚轮处理 |
-| `datetime-picker` | 7 | — | `size` `motion` | `shape` `color` | 中档，日历选中日默认为圆形、primary，时间精确到秒 | 待认领 | 排除日期、禁用规则和各类格式。分别核对日历与时间子项 |
-| `mask` | 7 | — | `motion` | — | 默认覆盖 TabBar，淡入淡出 200ms | 待认领 | 排除可见性、透明模式、局部布局与外部驱动 |
-| `modal` | 7 | — | `motion` | `buttonLayout` `confirmVariant` `reverseButtons` | 默认自动排布，确认按钮 primary，顺序正常 | 待认领 | 排除文案、可见性、确认回调、加载及关闭策略 |
-| `sheet` | 7 | — | `motion` | `inset` `radius` | 默认 drawer，卡片模式边距 8px，圆角自算 | 待认领 | 排除锚点、可见性、尺寸、拖动和关闭策略 |
-| `sheet-stack` | 7 | — | — | `edgeOffset` | 默认层间偏移 10px | 待认领 | 排除实例栈与返回处理 |
-| `tooltip` | 7 | — | `disabled` `motion` | `placement` `offset` `arrow` `color` | 默认上方，偏移 8px，显示箭头，对比色背景，动画开启 | 待认领 | 排除锚点、内容、可见性、触发与计时 |
-| `popover` | 7 | — | `motion` | `contentWidth` | 默认内容宽度自适应，无块级锚点 | 待认领 | 排除控制器、测量节点、预览与活动插槽 |
-| `popover-trigger` | 7 | — | `disabled` `motion` `haptic` | — | 长按抬升默认放大到 1.07 倍，确认触发时轻震 | 待认领 | 发布清单外。禁用只限制长按。排除弹层实例和触发节点 |
-| `menu` | 7 | — | `motion` `haptic` | — | 默认纵向，滑动切项时轻震，选中后关闭 | 待认领 | 排除选项及其禁用、加载状态 |
-| `button-menu` | 7 | — | `size` `round` `disabled` | `color` | 沿用 Button 默认值，空菜单或加载时不可用 | 待认领 | 发布清单外。排除 menuOptions，核对透传和内部 Button 的优先级 |
-| `context-menu` | 7 | — | — | `contentWidth` | 普通菜单默认宽 250px | 待认领 | 发布清单外。排除控制器、选项和回调 |
-| `loading` | 7 | — | — | `color` | 数值尺寸默认 16px，跟随强调文本色 | 待认领 | 排除暂停状态、尺寸与 primary 开关。核对原生颜色输入 |
-| `load-more` | 7 | — | — | — | 默认 idle，加载指示器交给 Loading | 待认领 | 排除状态和各状态文案，无独立配置 |
-| `refresh-scroll` | 7 | — | `motion` `haptic` | `showScrollbar` | 默认显示滚动条，达到刷新阈值时轻震 | 待认领 | 排除刷新、加载、滚动位置与阈值 |
-| `empty` | 7 | — | `size` | — | 仅有 small 与中档，large 拟映射到中档 | 待认领 | 排除图标、图片和文案 |
-| `progress` | 7 | — | `size` `motion` | `color` `trackColor` `thick` | 中档，默认 primary，轨道自动配色，细条，失败态为 danger | 待认领 | 排除进度、阶段、格式化和轨道尺寸 |
-| `progress-circle` | 7 | — | `motion` | `variant` `color` `trackColor` | 默认 ring、primary，轨道自动配色。独立时默认 48px，附着时取短边 | 待认领 | 排除进度、阶段、格式化和自适应尺寸 |
-| `image-cropper` | 7 | — | `motion` `frameRate` | — | 默认开启入场动画，刷新率仅用于支持的播放调用 | 待认领 | 排除图片、裁剪比例、输出尺寸和质量 |
-| `count-to` | 7 | — | `motion` | `tabularDigits` | 默认 count 模式，非等宽数字，方向自动 | 待认领 | 排除起止值、精度、分隔符和时长 |
-| `count-down` | 7 | — | `motion` | `tabularDigits` | 默认开启动画，非等宽数字，显示 HH:mm:ss | 待认领 | 排除时间、截止点、格式和自动启动 |
-| `slider` | 7 | — | `size` `round` `disabled` `readonly` `motion` `frameRate` `haptic` | `color` `trackColor` `thumbColor` | 中档，胶囊把手，轻震开启。默认 primary、自动轨道色、白色把手 | 待认领 | 显式 thumbShape 优先。排除值、刻度、范围和步长，保留现有手势 |
-| `stepper` | 7 | — | `size` `round` `disabled` `readonly` `motion` `haptic` | `variant` `color` | 中档，默认 split、primary，动画开启。仅连体样式映射 shape | 待认领 | 排除值、上下限、步长、单位与编辑策略 |
-| `rate` | 7 | — | `size` `disabled` `readonly` `motion` `haptic` | `color` `burst` | 中档，默认 gold，粒子、动画和轻震开启 | 待认领 | 排除评分、数量、步长、滑动策略和触发阈值 |
-| `reaction` | 7 | — | `size` `disabled` `readonly` `motion` `haptic` | `color` `burst` | 中档，点赞默认 danger，收藏默认 gold，粒子、动画和轻震开启 | 待认领 | 排除类型、选中值及业务内容 |
+| `icon` | 1 | — | — | `opticalAlignment` | 默认关闭光学对齐，尺寸为数值 | 待认领 | 排除 name、字库、颜色与具体字号 |
+| `divider` | 1 | — | — | `type` `hairline` | 默认 solid、细线，文字居中 | 待认领 | 排除方向、边距和插槽内容 |
+| `space` | 1 | — | — | `gap` | 默认间距 sm，横向起始对齐 | 待认领 | 排除排列方向、换行和对齐方式 |
+| `space-item` | 1 | — | — | — | 间距来自父级 Space | 待认领 | 无独立配置，保留父级间距计算 |
+| `badge` | 2 | — | — | `max` | 默认上限 99，非圆点，危险色 | 待认领 | 排除 value、dot。圆点与计数自定尺寸 |
+| `tag` | 2 | — | `size` `round` `motion` | `variant` `color` `opticalAlignment` | 中档，标准圆角，filled，默认空色，光学对齐开启 | 待认领 | 排除内容、checked、closable。动效只影响可选标签反馈 |
+| `tag-group` | 2 | — | `size` `round` | `variant` `justify` | 中档，标准圆角，filled，起始对齐 | 待认领 | 排除 options、multiple、allowDeselect，核对子项透传 |
+| `text` | 2 | — | `motion` | — | 独立字号 2xs 至 3xl，默认 base，换行显示 | 待认领 | 排除文案、字号、截断策略与播放状态。动效只考虑跑马灯 |
+| `loading` | 3 | — | — | `color` | 数值尺寸默认 16px，跟随强调文本色 | 待认领 | 排除暂停状态、尺寸与 primary 开关。核对原生颜色输入 |
+| `empty` | 3 | — | `size` | — | 仅有 small 与中档，large 拟映射到中档 | 待认领 | 排除图标、图片和文案 |
+| `load-more` | 3 | — | — | — | 默认 idle，加载指示器交给 Loading | 待认领 | 排除状态和各状态文案，无独立配置 |
+| `refresh-scroll` | 3 | — | `motion` `haptic` | `showScrollbar` | 默认显示滚动条，达到刷新阈值时轻震 | 待认领 | 排除刷新、加载、滚动位置与阈值 |
+| `count-to` | 4 | — | `motion` | `tabularDigits` | 默认 count 模式，非等宽数字，方向自动 | 待认领 | 排除起止值、精度、分隔符和时长 |
+| `count-down` | 4 | — | `motion` | `tabularDigits` | 默认开启动画，非等宽数字，显示 HH:mm:ss | 待认领 | 排除时间、截止点、格式和自动启动 |
+| `progress` | 4 | — | `size` `motion` | `color` `trackColor` `thick` | 中档，默认 primary，轨道自动配色，细条，失败态为 danger | 待认领 | 排除进度、阶段、格式化和轨道尺寸 |
+| `progress-circle` | 4 | — | `motion` | `variant` `color` `trackColor` | 默认 ring、primary，轨道自动配色。独立时默认 48px，附着时取短边 | 待认领 | 排除进度、阶段、格式化和自适应尺寸 |
+| `button` | 5 | Codex-P5a | `size` `round` `disabled` | `opticalAlignment` `color` | medium，标准圆角，光学对齐开启，颜色随 type（默认 primary） | 已完成 | [验证记录](#p5a-验证记录)。排除 motion、type、loading、countdown、表单与开放能力，保留冷却锁定 |
+| `input` | 5 | — | `size` `round` `disabled` `readonly` `motion` | — | 中档，标准圆角，round 映射 shape，高度自适应 | 待认领 | 排除输入值、password、placeholder、maxlength。保留密码强度反馈 |
+| `code-input` | 5 | — | — | `variant` | 默认 box，另支持下划线 | 待认领 | 排除输入值、length、masked，格子按位数布局 |
+| `stepper` | 5 | — | `size` `round` `disabled` `readonly` `motion` `haptic` | `variant` `color` | 中档，默认 split、primary，动画开启。仅连体样式映射 shape | 待认领 | 排除值、上下限、步长、单位与编辑策略 |
+| `checkbox` | 6 | — | `size` `disabled` `motion` | — | 子项尺寸优先，其次组设置，默认中档。组禁用时子项禁用 | 待认领 | 排除勾选值、标签。只读由组控制 |
+| `checkbox-group` | 6 | — | `size` `disabled` `readonly` | `direction` | 中档，纵向排列 | 待认领 | 排除选中集合，核对子项覆盖与组锁定 |
+| `radio` | 6 | — | `size` `disabled` `motion` | — | 子项尺寸优先，其次组设置，默认中档。组禁用或值无效时禁用 | 待认领 | 排除选中值、标签。只读由组控制 |
+| `radio-group` | 6 | — | `size` `disabled` `readonly` | `direction` | 中档，纵向排列 | 待认领 | 排除绑定值，核对子项覆盖与组锁定 |
+| `switch` | 6 | Codex-P5bc | `size` `round` `disabled` `readonly` `motion` `frameRate` `haptic` | `elastic` `maxStretch` `checkedColor` `uncheckedColor` `thumbColor` | medium，胶囊把手，弹性和轻震开启，拉长 12px，轨道 primary / 非激活色，浅色把手 | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。排除业务值、loading、beforeChange。自绘 thumbShape 优先，0 仅关闭拉长 |
 | `ripple` | 7 | — | — | — | 默认裁剪半径 0px，非实心 | 待认领 | 绘制层由调用方控制，波纹数据和节点不入配置 |
-| `transition` | 7 | — | `motion` | — | 默认 modal，入场离场均开启 | 待认领 | 排除显示状态、布局和具体过渡名 |
-| `motion-transition` | 7 | — | `motion` `frameRate` | — | 默认 modal，入场离场均开启，刷新率仅用于支持的播放调用 | 待认领 | 排除显示状态、驱动、时间轴及回调 |
-| `resize-transition` | 7 | — | `motion` | — | 默认按内容高度过渡，不逐帧同步 | 待认领 | 排除测量高度、刷新键和联动控制 |
+| `list` | 7 | — | — | — | 仅承载列表内容和标题 | 待认领 | 无独立配置，行样式归 ListItem |
+| `list-item` | 7 | — | `motion` | `hover` `divider` `dividerInset` | 默认有按压反馈和分隔线，缩进随前缀自算 | 待认领 | 排除标题、值、箭头与图标 |
+| `card` | 7 | — | — | `hover` | 按压反馈默认关闭，卡片使用固定圆角 | 待认领 | 排除标题、选中状态和交互模式 |
+| `swipe-action` | 7 | — | `disabled` `motion` | `divider` | 默认有分隔线，操作色随操作类型 | 待认领 | 排除左右操作、加载状态和确认逻辑 |
+| `slider` | 8 | — | `size` `round` `disabled` `readonly` `motion` `frameRate` `haptic` | `color` `trackColor` `thumbColor` | 中档，胶囊把手，轻震开启。默认 primary、自动轨道色、白色把手 | 待认领 | 显式 thumbShape 优先。排除值、刻度、范围和步长，保留现有手势 |
+| `rate` | 8 | — | `size` `disabled` `readonly` `motion` `haptic` | `color` `burst` | 中档，默认 gold，粒子、动画和轻震开启 | 待认领 | 排除评分、数量、步长、滑动策略和触发阈值 |
+| `reaction` | 8 | — | `size` `disabled` `readonly` `motion` `haptic` | `color` `burst` | 中档，点赞默认 danger，收藏默认 gold，粒子、动画和轻震开启 | 待认领 | 排除类型、选中值及业务内容 |
+| `segmented` | 9 | — | `size` `round` `disabled` `motion` `haptic` | `hover` `elastic` | 中档，标准圆角，悬停和弹性开启。自绘轮廓映射 shape | 待认领 | 排除选项、绑定值、方向和布局。核对原生分支 |
+| `swiper` | 9 | — | `motion` | — | 默认切换 260ms，可拖动 | 待认领 | 排除索引、布局、滑动开关和单次时长 |
+| `tabs` | 9 | — | `disabled` `motion` | `variant` `activeColor` `edgeFade` | 默认 line、primary，边缘渐隐开启 | 待认领 | 排除选项、索引、联动进度与指示条几何尺寸 |
+| `steps` | 9 | — | `motion` | — | 默认过渡 300ms | 待认领 | 排除当前步骤和总数 |
+| `motion-transition` | 10 | — | `motion` `frameRate` | — | 默认 modal，入场离场均开启，刷新率仅用于支持的播放调用 | 待认领 | 排除显示状态、驱动、时间轴及回调 |
+| `mask` | 10 | — | `motion` | — | 默认覆盖 TabBar，淡入淡出 200ms | 待认领 | 排除可见性、透明模式、局部布局与外部驱动 |
+| `modal` | 10 | — | `motion` | `buttonLayout` `confirmVariant` `reverseButtons` | 默认自动排布，确认按钮 primary，顺序正常 | 待认领 | 排除文案、可见性、确认回调、加载及关闭策略 |
+| `transition` | 10 | — | `motion` | — | 默认 modal，入场离场均开启 | 待认领 | 排除显示状态、布局和具体过渡名 |
+| `sheet` | 11 | — | `motion` | `inset` `radius` | 默认 drawer，卡片模式边距 8px，圆角自算 | 待认领 | 排除锚点、可见性、尺寸、拖动和关闭策略 |
+| `sheet-stack` | 11 | — | — | `edgeOffset` | 默认层间偏移 10px | 待认领 | 排除实例栈与返回处理 |
+| `tooltip` | 11 | — | `disabled` `motion` | `placement` `offset` `arrow` `color` | 默认上方，偏移 8px，显示箭头，对比色背景，动画开启 | 待认领 | 排除锚点、内容、可见性、触发与计时 |
+| `wheel-picker` | 12 | — | `size` `round` `haptic` | `selectedColor` | 默认 5 行，省略尺寸时 44px，显式中档 42px。indicatorCapsule 与 haptics 均开启，选中色随主题 | 待认领 | 显式 itemSize 优先。排除选项和选中值，只有普通滚轮映射胶囊 |
+| `wheel-picker-view` | 12 | — | `haptic` | — | 默认 5 行，每行 44px，haptics 开启 | 待认领 | 排除数据、级联回调和行高。选中条交给子滚轮 |
+| `time-picker` | 12 | — | `size` | — | 中档，默认精确到秒 | 待认领 | 排除精度、时间范围、格式。轻震由滚轮处理 |
+| `calendar` | 12 | — | `size` `motion` | `shape` `color` | 中档，选中日默认为圆形、primary，另支持圆角矩形 | 待认领 | 排除日期、禁用规则、标记、周起始日和格式。独立 shape |
+| `datetime-picker` | 12 | — | `size` `motion` | `shape` `color` | 中档，日历选中日默认为圆形、primary，时间精确到秒 | 待认领 | 排除日期、禁用规则和各类格式。分别核对日历与时间子项 |
+| `tree` | 13 | — | `readonly` `motion` | `searchSize` `searchHeight` | 搜索框中档，高度自适应，显式胶囊形 | 待认领 | 排除 data、筛选和加载状态。搜索框尺寸不作用于树行 |
+| `menu` | 13 | — | `motion` `haptic` | — | 默认纵向，滑动切项时轻震，选中后关闭 | 待认领 | 排除选项及其禁用、加载状态 |
+| `resize-transition` | 13 | — | `motion` | — | 默认按内容高度过渡，不逐帧同步 | 待认领 | 排除测量高度、刷新键和联动控制 |
+| `popover` | 14 | — | `motion` | `contentWidth` | 默认内容宽度自适应，无块级锚点 | 待认领 | 排除控制器、测量节点、预览与活动插槽 |
+| `popover-trigger` | 14 | — | `disabled` `motion` `haptic` | — | 长按抬升默认放大到 1.07 倍，确认触发时轻震 | 待认领 | 发布清单外。禁用只限制长按。排除弹层实例和触发节点 |
+| `button-menu` | 14 | — | `size` `round` `disabled` | `color` | 沿用 Button 默认值，空菜单或加载时不可用 | 待认领 | 发布清单外。排除 menuOptions，核对透传和内部 Button 的优先级 |
+| `context-menu` | 14 | — | — | `contentWidth` | 普通菜单默认宽 250px | 待认领 | 发布清单外。排除控制器、选项和回调 |
+| `image-cropper` | 15 | — | `motion` `frameRate` | — | 默认开启入场动画，刷新率仅用于支持的播放调用 | 待认领 | 排除图片、裁剪比例、输出尺寸和质量 |
+| `avatar` | 15 | Codex-P5bc | `size` `motion` | `shape` `radius` `color` `background` `borderColor` `borderWidth` | 公共三档 48/64/80px，默认 64px 圆形，半径自算，secondary 配色，描边 0px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。专属尺寸还支持 xl 和像素值。排除 src、text、icon、maxLength |
+| `avatar-group` | 15 | Codex-P5bc | `size` `motion` | `gap` `stackOrder` `avatarProps` | 默认 64px，堆叠时重叠直径的 1/4，右侧在上，组内默认描边 2px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。支持 xl、像素值和原有自适应。排除 items、max、展开、聚焦与弹层控制 |

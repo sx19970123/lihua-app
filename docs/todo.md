@@ -6,10 +6,14 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 当前进度（2026-12-20）
 
+**当前任务是[逐个打磨存量组件](./mio-component-polish.md)。** 按依赖顺序分 15 批。逐项检查能力缺口、动画迁入 Mio Motion 的情况和全局 Config 的接入范围。最后单独做全库组合回归。
+
+[15 批顺序](#开发顺序与工期) · [功能缺口](#重点完善) · [Motion 专项](#当前专项-mio-motion) · [配置字段](./mio-config-provider.md#逐组件进度) · [全库组合回归](#全库组合回归)
+
 - [Mio UI](./mio-ui.md#在新项目里使用) 与 [Mio Motion](./mio-motion-api.md#安装与入口) 已取消分版，完整保留原标准版能力。[产物比对和独立工程验证](./mio-ui.md#统一发布验证)通过。下方历史记录保留当时的版本名称。
 - 本阶段 10 项基础组件已完成开发，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)、[Progress 进度条](./mio-ui.md#进度条)、[ProgressCircle 环形进度条](./mio-ui.md#环形进度条)和[头像与头像组](./mio-ui.md#头像与头像组)。
-- **[头像](../pages/component/avatar.uvue)和[头像组](../pages/component/avatar-group.uvue)已完成开发，合计一项。** [首轮验证](./mio-avatar-group.md#首轮验证)后仍需真机回归。暂停新增组件，集中打磨所有现有组件在 iOS、Android、鸿蒙、Web 和微信小程序上的体验。沿用[七批计划](#开发顺序与工期)，全库通过[五端验收](./mio-component-polish.md#逐组件验收表)后再从 [Select](#第三阶段组合组件) 开始下一批。
-- [Mio Motion 动效专项](#当前专项-mio-motion)与划卡验证单独跟踪。[5.7 渐变与遮罩](./mio-motion.md#渐变遮罩与文字拆分)与 [5.8 液态文字融合](./mio-motion.md#液态文字融合)已完成 Android、鸿蒙和 iOS 以及 Web 和微信小程序的实现与首轮验证。Slider 和 Switch 的自绘手势及动效已全部接入，划卡三项验证已结束，裁剪器通用层通过[首轮真机验证](./mio-motion.md#裁剪器首轮真机验证)。下一步在新基座和手机上[集中复测](./mio-motion.md#一次真机复测)，再按清单迁移存量动效。
+- **[头像](../pages/component/avatar.uvue)和[头像组](../pages/component/avatar-group.uvue)已完成开发，合计一项。** [首轮验证](./mio-avatar-group.md#首轮验证)后仍需真机回归。暂停新增组件，集中打磨所有现有组件在 iOS、Android、鸿蒙、Web 和微信小程序上的体验。完成[逐组件验收](./mio-component-polish.md#逐组件验收表)和[全库组合回归](#全库组合回归)后再从 [Select](#第三阶段组合组件) 开始下一批。
+- [Mio Motion 动效专项](#当前专项-mio-motion)与划卡验证单独跟踪。[5.7 渐变与遮罩](./mio-motion.md#渐变遮罩与文字拆分)与 [5.8 液态文字融合](./mio-motion.md#液态文字融合)已完成 Android、鸿蒙和 iOS 以及 Web 和微信小程序的实现与首轮验证。Slider 和 Switch 的自绘手势及动效已全部接入，划卡三项验证已结束，裁剪器通用层通过[首轮真机验证](./mio-motion.md#裁剪器首轮真机验证)。新基座和手机的[集中复测](./mio-motion.md#一次真机复测)继续跟踪。组件动效随本轮逐项迁移。
 - Slider 功能开发已完成。除自绘滑块外，还支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 4 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
@@ -80,7 +84,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] [Android 标准版首轮真机验证](./mio-motion.md#android-真机验证)覆盖原生轨道、联动、手势、绘制、取消与回退。主工程和两套交付物的 Lite、标准版都已在 Android 12 手机上运行。
 - [ ] Android 补测高刷屏、旧版系统和发布构建，继续检查滑块按下与松手阶段的帧开销。鸿蒙节点接入和交接结果见[五端方案](./mio-motion-scene.md#五端执行与回退)。
 - [ ] 在 Menu、Tree 等使用方内部接管收展。验证自然高度、嵌套通知和后续节点随展开连续移动。迁移完成并通过回归后退役 `mio-resize-transition`，不新增公开布局动效组件。
-- [ ] 按[迁移清单](./mio-motion.md#存量动效与迁移顺序)逐组替换，补全缺失能力。每组对照迁移前后的行为，分别核对原生和通用路径，移除组件内并行的动画实现。
+- [ ] 按[逐组件验收表](./mio-component-polish.md#逐组件验收表)迁移存量动画。参考[原动效清单](./mio-motion.md#存量动效与迁移顺序)核对迁移前后行为，分别验证原生和通用路径，再清理重复实现。
 - [ ] 按[完成条件](./mio-motion.md#专项完成条件)做跨端回归，记录性能对照、回退原因和未覆盖项。
 
 ## 第一阶段：基础组件
@@ -160,31 +164,41 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 第二阶段：完善现有组件
 
-[专项文档与逐组件验收表](./mio-component-polish.md)记录功能与 API 补齐、Motion 接入、五端缺陷和复测结果。本页保留批次顺序和分组进度。
+按[逐组件流程](./mio-component-polish.md#每批怎么做)执行。这里跟踪批次、能力缺口与组合回归。[验收表](./mio-component-polish.md#逐组件验收表)记录每个组件三项工作的结论和本轮状态，[五端记录](./mio-component-polish.md#五端记录)保留编译与实测证据。
 
-优先完善早期为 App 单一场景编写的组件。换到另一个 uni-app x 项目后，常见用法应能直接实现，默认搭配自然，操作中断或失败后可以恢复。Input 和 Tree 的通用能力缺口最大。Input、Checkbox、Radio 的交互重点参考 [Slider](./mio-ui.md#滑块) 和 [Stepper](./mio-stepper.md) 的按压、状态切换和回位体验。
+在对应批次重点检查早期为 App 单一场景编写的组件。换到另一个 uni-app x 项目后，常见用法应能直接实现，默认搭配自然，操作中断或失败后可以恢复。Input 和 Tree 的通用能力缺口最大。Input、Checkbox、Radio 的交互重点参考 [Slider](./mio-ui.md#滑块) 和 [Stepper](./mio-stepper.md) 的按压、状态切换和回位体验。
 
 - [x] 2026-12-17 对照公开接口、[Demo](../pages/component/menu.uvue) 和实际调用，初步盘点了[发布清单](../scripts/mio-components.json)内的 51 个组件和清单外的 5 个菜单与预览组件。已列出 [6 组重点完善项](#重点完善)和 [7 组针对性增强项](#针对性增强)，共涉及 18 个组件。尚未逐个完成真机视觉复审。
 - [x] ConfigProvider P0 已建立[专项计划与多窗口进度](./mio-config-provider.md#多窗口进度)。
 - [x] ConfigProvider P1～P3 已完成公共类型、四个试点组件的配置契约、按字段解析和响应式读取，见[验证记录](./mio-config-provider.md#p3-验证记录)。
 - [x] ConfigProvider P4 已完成 `createMio`、公共导出、Provider 组件与示例。[五端编译和四端联调](./mio-config-provider.md#p4-验证记录)通过，鸿蒙运行待验证。
 - [x] ConfigProvider P5 已完成 [Button](./mio-config-provider.md#p5a-验证记录)、[Switch、Avatar 与 AvatarGroup](./mio-config-provider.md#p5b-与-p5c-验证记录) 四个试点。[P5d](./mio-config-provider.md#p5d-验证记录) 已将接入规范和示例整理为独立 [mio-config Skill](../skills/mio-config/SKILL.md)。
-- [ ] ConfigProvider P6 并入头像交付后的[逐组件打磨流程](./mio-component-polish.md#每批怎么做)，不单独排期。打磨到哪个组件，就核对该组件的配置需求，在[逐组件进度](./mio-config-provider.md#逐组件进度)记录适配结果或无需接入的原因。
+- [ ] ConfigProvider P6 并入[逐组件打磨流程](./mio-component-polish.md#每批怎么做)，不单独排期。打磨到哪个组件，就核对该组件的配置需求，在[逐组件进度](./mio-config-provider.md#逐组件进度)记录适配结果或无需接入的原因。
 - [ ] 每批先核对现有用法和复现场景，优先解决误操作、值丢失和跨端行为差异。下列新增能力按实际需求取舍，保留已有公开行为，单页业务逻辑留给调用方。
 
 ### 开发顺序与工期
 
-头像交付后预计 **18～25 个开发日**。按[工期与周计划](./mio-component-polish.md#工期与周计划)推进。前六批逐个组件核对功能、配置、交互与动效，同步补示例、说明和行为测试。每批最后联测相关组件，第七批补齐剩余组件并覆盖全库。
+60 个组件分成 **15 批，每批 3～5 个**。按表中顺序先检查基础组件，再检查使用它们的组合组件。每批结束时联测直接相关的场景。全部批次完成后，单独进行[全库组合回归](#全库组合回归)。第一批后按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
-| 批次 | 组件 | 本批重点 |
+| 批次与验收表 | 批内顺序 | 为什么这样排 |
 | --- | --- | --- |
-| 1 | Badge、Tag、TagGroup | 用头像验证角标，补标签的选择与关闭反馈 |
-| 2 | Input、CodeInput | 从输入、清空、确认到验证码失败重试 |
-| 3 | Checkbox、CheckboxGroup、Radio、RadioGroup | 独立与成组选择、半选、禁用和选中动效 |
-| 4 | List、ListItem、Card | 在[通知设置](../pages/index/index.uvue)验证字段、说明、行内操作和卡片搭配 |
-| 5 | Tree | 先核对单选与重复提交，再验证父子多选、异步子节点和大量节点下的性能 |
-| 6 | Text、Swiper、SwipeAction、WheelPicker、WheelPickerView | 长内容、翻页联动、侧滑和滚轮的交互边界 |
-| 7 | 全库组合与跨端回归 | 按 [11 组清单](#分组清单)检查默认组合、异常恢复和独立接入 |
+| [01 配置与基础布局](./mio-component-polish.md#第一批-配置与基础布局) | ConfigProvider、Icon、Divider、Space、SpaceItem | 复用 P4 结果核对配置作用域，再核对图标、分隔线和间距。Space 向 SpaceItem 提供间距 |
+| [02 标记与文本](./mio-component-polish.md#第二批-标记与文本) | Badge、Tag、TagGroup、Text | Tag 用 Icon，TagGroup 用 Space 排列 Tag。单项先于组合 |
+| [03 加载与滚动](./mio-component-polish.md#第三批-加载与滚动) | Loading、Empty、LoadMore、RefreshScroll | 先核对加载、空态与分页提示，再验证 RefreshScroll 的刷新和分页 |
+| [04 数字与进度](./mio-component-polish.md#第四批-数字与进度) | CountTo、CountDown、Progress、ProgressCircle | CountDown 和按钮倒计时通过共享标签使用 CountTo，Stepper 也复用滚字 |
+| [05 输入与操作](./mio-component-polish.md#第五批-输入与操作) | Button、Input、CodeInput、Stepper | Button 复用 Loading 和倒计时，Stepper 使用 CountTo。输入和提交一起验证 |
+| [06 选择与开关](./mio-component-polish.md#第六批-选择与开关) | Checkbox、CheckboxGroup、Radio、RadioGroup、Switch | 先核对独立选项，再检查组约束。Switch 单独复核异步确认 |
+| [07 列表与行内操作](./mio-component-polish.md#第七批-列表与行内操作) | Ripple、List、ListItem、Card、SwipeAction | 先核对水波纹与列表行，再组合卡片、开关和侧滑操作 |
+| [08 拖动与评分](./mio-component-polish.md#第八批-拖动与评分) | Slider、Rate、Reaction | 集中验证连续手势、跨档反馈和触感，复用图标与既有手势基线 |
+| [09 导航与翻页](./mio-component-polish.md#第九批-导航与翻页) | Segmented、Swiper、Tabs、Steps | 先核对 Swiper 的页号和进度，再联测 Tabs。日历和裁剪器复用本批能力 |
+| [10 显隐与弹窗](./mio-component-polish.md#第十批-显隐与弹窗) | MotionTransition、Mask、Modal、Transition | Modal 依赖 MotionTransition、Mask 和 Button。对照旧显隐路径后再评估 Transition |
+| [11 抽屉与提示](./mio-component-polish.md#第十一批-抽屉与提示) | Sheet、SheetStack、Tooltip | Sheet 复用 Mask、Button、RefreshScroll，先单层再验证栈内交接 |
+| [12 滚轮与日期](./mio-component-polish.md#第十二批-滚轮与日期) | WheelPicker、WheelPickerView、TimePicker、Calendar、DatetimePicker | 单列滚轮支撑多列与时间选择。Calendar 复用 Swiper，日期和时间最后合并 |
+| [13 树与菜单收展](./mio-component-polish.md#第十三批-树与菜单收展) | Tree、Menu、ResizeTransition | Tree 依赖 Input，Menu 复用 ListItem。先核对两处收展，再评估 ResizeTransition |
+| [14 浮层与菜单入口](./mio-component-polish.md#第十四批-浮层与菜单入口) | Popover、PopoverTrigger、ButtonMenu、ContextMenu | Popover 子面板使用 Menu，先核对面板，再检查触发器与两种菜单入口 |
+| [15 图片与头像](./mio-component-polish.md#第十五批-图片与头像) | ImageCropper、Avatar、AvatarGroup | 裁剪器复用 Tabs、Button 和 MotionTransition，头像组依赖 Avatar 与 Popover |
+
+旧过渡组件的检查排在调用方之后。第 10 批核对验证码弹窗和显隐对照，第 13 批核对 Tree 的高度通知与 Menu 的收展。迁移和回归完成前保留原路径，详见[动效分工](./mio-component-motion.md#存量动画怎么迁)。
 
 ### 重点完善
 
@@ -216,9 +230,15 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 | [TagGroup](../components/mio-tag-group/mio-tag-group.uvue) 切换选项 | 仅发出 `update:modelValue`，缺少其他选择组提供的 `change` | 验证单选、多选、取消和外部回写，用户每次实际改选只通知一次 `change` |
 | [Tabs 与轮播联动](../pages/component/tabs.uvue) | 示例自行测量页宽、换算滑动进度和同步最终选中页 | 评估复用这段逻辑，覆盖禁用页、快速折返和容器宽度变化 |
 
-### 分组清单
+### 全库组合回归
 
-第七批按下列分组回归，名称省略 `mio-` 前缀。Button 等已有能力较完整的组件以细节打磨和组合验证为主。Tooltip、Slider、CountTo、CountDown、Stepper、Rate、Reaction、Empty、Progress 和 ProgressCircle 作为质量参考，沿用第一阶段的专项记录，补测受影响的组合。
+**待开始。** 第 15 批完成后，用同一版本联测全部 60 个组件。先核对配置入口，再执行下方 11 组跨批场景，最后验证独立交付。批末联测的证据可以复用，组间联动仍需实测。操作示例见[全库组合回归方法](./mio-component-polish.md#全库组合回归)。
+
+- [ ] **配置入口**（`config-provider`）分别验证无插件、仅局部、应用与局部嵌套。跨页往返、缓存、卸载和重新挂载后，检查配置替换、撤销和兄弟隔离。将证据写入[五端记录](./mio-component-polish.md#配置入口)。
+
+#### 分组清单
+
+下列 11 组按使用场景组织，覆盖其余 59 个组件，名称省略 `mio-`。每组都检查能力、动画与配置在组合中的表现。保留首轮专项记录，补测缺失或受改动影响的场景。
 
 - [ ] **输入与操作**（`input`、`code-input`、`button`、`card`）核对按钮按压、长文案、图标切换加载时的对齐、清空后的焦点、验证码重发和提交失败后的恢复。
 - [ ] **列表与行内操作**（`list`、`list-item`、`switch`、`swipe-action`）核对长标题与右侧内容对齐、整行和内嵌操作的点击范围、原生与自绘开关的值和事件。
@@ -232,13 +252,15 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] **数值与互动**（`count-to`、`count-down`、`slider`、`stepper`、`rate`、`reaction`）复用第一阶段的验证记录，补查连续操作、外部回写和动效中断。
 - [ ] **动效与反馈**（`ripple`、`transition`、`motion-transition`、`resize-transition`）在实际使用它们的组件中检查滚动取消、快速开合、内容变高和卸载。
 
-### 每组如何验收
+#### 每组如何验收
 
-1. 对照[组件开发规范](../skills/create-component.md)核对公开属性、默认值、事件顺序、插槽和实例方法。兼容已有调用，按需补齐样例、用法说明和行为测试。
-2. 按 [Mio 设计语言](../skills/mio-design/SKILL.md)先用默认属性检查独立和组合效果。保留字号与行高，重点看 320px、375px 明暗主题下的长内容、触区和状态反馈。
-3. 按改动运行 `npm run mio:test` 和 `npm run mio:check`，按[发布前验收](./mio-ui.md#发布前验收)核对完整包的独立安装。逐组件记录 iOS、Android、鸿蒙、Web 和微信小程序的编译结果与实际交互表现。可复用仍适用的验证记录，补测缺失或受改动影响的场景。平台专属能力在其他端检查回退体验。
+1. 逐个核对[本轮状态](./mio-component-polish.md#逐组件验收表)和[五端证据](./mio-component-polish.md#五端记录)。组内所有组件的三项工作都有结论，适用场景均已实测，已发现的问题均已修复并复测。
+2. 结合上面的分组场景，补测父子配置的覆盖与撤销、动画打断、跨组件事件顺序和异常恢复。组合通过后再勾选本组。仅编译通过或仍待实测的场景保持未勾选。
 
-逐个核对组内组件的[配置结论](./mio-config-provider.md#逐组件进度)。涉及父子继承或跨组件联动时，补测组合中的覆盖和撤销。组内每个组件在五端都完成适用场景验收，且本轮改进已复测通过后，勾选该组。仅编译通过或仍待实测的场景保持未勾选。全部分组通过后再进入第三阶段。
+#### 独立交付
+
+- [ ] 按[发布前验收](./mio-ui.md#发布前验收)构建 Mio UI 完整包和 Mio Motion 独立包。用空白工程验证安装、公共导出、按需引用和原生回退，核对独立 Motion 的依赖。清单外组件只在源码工程验证。
+- [ ] 核对[五端记录](./mio-component-polish.md#五端记录)和[缺陷复测](./mio-component-polish.md#缺陷记录与复测)，确认配置入口、11 组场景和独立交付均通过，再进入第三阶段。
 
 ## 第三阶段：组合组件
 
