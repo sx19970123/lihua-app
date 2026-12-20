@@ -1,0 +1,274 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="头像组 AvatarGroup" desc="按住头像滑动查看昵称，展开成员或调整排列。" badge="展示" />
+		<view class="demo-mt-md">
+			<mio-segmented v-model="shape" :options="shapes" size="small" />
+		</view>
+		<view class="demo-section">
+			<mio-card title="滑动聚焦" :extra="preview">
+				<view ref="stage" class="group-stage group-focus">
+					<mio-avatar-group :items="reviewers" size="small" :avatar-props="appearance" focus-on-press
+						:gap="gap" :stack-order="leftTop ? 'left' : 'right'" @focus-change="focus" @click-item="tap" />
+				</view>
+				<view class="group-bar">
+					<text class="demo-label">{{ '间距 ' + gap + ' px' }}</text>
+					<mio-button size="small" variant="filled" :text="leftTop ? '右侧在上' : '左侧在上'" @click="leftTop = !leftTop" />
+				</view>
+				<mio-slider :model-value="gap" :min="-20" :max="maxGap" :step="1" @update:model-value="setGap" />
+				<text class="demo-hint">{{ lastTap }}</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="展开与收拢">
+				<template #extra>
+					<mio-segmented v-model="groupSize" size="small" :block="false" :options="groupSizes" />
+				</template>
+				<view class="group-stage group-expand">
+					<mio-avatar-group v-model:expanded="open" :items="expandMembers" :max="5" :avatar-props="appearance"
+						expandable focus-on-press @click-item="tapExpanded" />
+				</view>
+				<view class="group-bar">
+					<text class="demo-label group-extra">{{ expandHint }}</text>
+					<mio-button size="small" variant="filled" :text="open ? '收拢' : '展开全部'" @click="open = !open" />
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="成员变化" :extra="team.length + ' 位成员'">
+				<view class="group-stage group-edit">
+					<mio-avatar-group :items="team" size="small" :avatar-props="appearance" :mode="mode" :columns="4" />
+				</view>
+				<view class="demo-mt-md">
+					<mio-segmented v-model="mode" :options="modes" size="small" />
+				</view>
+				<view class="group-bar">
+					<mio-button size="small" variant="filled" text="加入" :disabled="team.length === people.length" @click="insert" />
+					<mio-button size="small" variant="filled" text="移除" :disabled="team.length <= 1" @click="remove" />
+					<mio-button size="small" variant="filled" text="换序" :disabled="team.length <= 1" @click="rotate" />
+					<mio-button size="small" variant="filled" text="重置" @click="reset" />
+				</view>
+				<text class="demo-hint">从队尾加入或移除成员，连续点击可观察动画折返。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="直接组合与插槽">
+				<view class="group-stage">
+					<mio-avatar-group size="small" :gap="8" :avatar-props="appearance"
+						:root-class="useClass ? 'group-demo-fill' : undefined" :root-style="useStyle ? outline : undefined">
+						<mio-avatar :src="people[3].src" />
+						<mio-avatar text="林" background="primary" />
+						<mio-avatar icon="person" background="green" />
+					</mio-avatar-group>
+				</view>
+				<text class="demo-hint">直接放入三个头像，共用尺寸、形状和描边。</text>
+				<view class="group-stage group-focus demo-mt-md">
+					<mio-avatar-group :items="people" size="small" :avatar-props="appearance" :max="4"
+						:root-class="useClass ? 'group-demo-fill' : undefined" :root-style="useStyle ? outline : undefined"
+						:gap="8" focus-on-press expandable>
+						<template #item="{ item }">
+							<mio-badge v-if="item.key === 1" dot>
+								<mio-avatar :src="item.src" />
+							</mio-badge>
+							<mio-avatar v-else-if="item.key === 2" :src="item.src">
+								<template #decoration="{ size, radius }">
+									<view class="group-ring" :style="{ width: (size + 6) + 'px', height: (size + 6) + 'px', borderRadius: (radius + 3) + 'px' }" />
+								</template>
+							</mio-avatar>
+							<mio-avatar v-else :src="item.src" />
+						</template>
+						<template #tip="{ label }">
+							<view class="group-tip"><text class="mio-t-sm group-tip-text">{{ label }}</text></view>
+						</template>
+						<template #overflow="{ count }">
+							<mio-avatar background="primary" :text="'+' + count" :max-length="4" />
+						</template>
+					</mio-avatar-group>
+				</view>
+				<text class="demo-hint">按住滑动时计数头像淡出。展开后按下查看昵称，横滑继续浏览。</text>
+				<view class="demo-mt-md">
+					<mio-space direction="vertical" gap="sm">
+						<mio-space-item><mio-checkbox v-model:checked="useClass" label="整组背景（root-class）" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="useStyle" label="整组描边（root-style）" /></mio-space-item>
+					</mio-space>
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="成员管理" :extra="roster.length + ' 位成员'">
+				<mio-segmented v-model="trigger" :options="triggers" size="small" />
+				<view class="group-management demo-mt-md">
+					<mio-avatar-group v-model:expanded="manageOpen" :items="roster" size="small" :max="5" expandable
+						:gap="-6" :avatar-props="appearance" :preview-trigger="trigger" :popover-props="{ contentWidth: 216 }">
+						<template #detail="{ item, index, close }">
+							<view class="group-detail">
+								<view class="group-profile">
+									<mio-avatar :src="item.src" :size="40" :border-width="0" />
+									<view class="group-identity">
+										<text class="mio-t-lg mio-c-emphasis mio-w-bold">{{ item.label }}</text>
+										<text class="mio-t-sm mio-c-secondary">{{ '第 ' + (index + 1) + ' 位成员' }}</text>
+									</view>
+								</view>
+								<view class="group-bar">
+									<mio-button size="small" variant="text" color="neutral" text="关闭" @click="close()" />
+									<mio-button size="small" variant="filled" color="danger" text="移除成员"
+										:disabled="roster.length <= 1" @click="removeMember(item.key)" />
+								</view>
+							</view>
+						</template>
+					</mio-avatar-group>
+				</view>
+				<view class="group-bar">
+					<text class="demo-label group-extra">{{ membership }}</text>
+					<mio-button size="small" variant="filled" text="重置" @click="resetRoster" />
+				</view>
+				<text class="demo-hint">{{ trigger === 'press' ? '按下查看昵称，松开或开始横滑时收起。' :
+					'点中间任意头像，在名片中移除成员，观察两侧头像补位。' }}</text>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
+	import type { AvatarGroupItem, AvatarGroupMember } from '@/components/mio-avatar-group/types'
+	const names = ['阿栗', '奈奈', '小麦', '林森', '小葵', '阿青', '朵朵', '南风', '小鱼', '可可', '小夏', '阿乐']
+	const people: AvatarGroupItem[] = names.map((label, i) => ({
+		key: i + 1, label, src: '/pages/component/static/avatar/' + String(i + 1).padStart(2, '0') + '.png'
+	}))
+	const reviewers = people.slice(0, 7)
+	const shapes = [{ label: '圆形', value: 'circle' }, { label: '圆角矩形', value: 'rounded' }]
+	const modes = [{ label: '堆叠', value: 'stack' }, { label: '网格', value: 'grid' }]
+	const shape = ref<'circle' | 'rounded'>('circle')
+	const appearance = computed(() => ({ shape: shape.value }))
+	const leftTop = ref(false)
+	const useClass = ref(false)
+	const useStyle = ref(false)
+	const outline = { borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--mio-primary)' } as const
+	const preview = ref('7 位成员')
+	const lastTap = ref('轻点查看成员，按住滑到两端可继续外拉。')
+	const stage = shallowRef<UniElement | null>(null)
+	const requested = ref(-12)
+	const maxGap = ref(-18)
+	const gap = computed(() => Math.min(maxGap.value, requested.value))
+	function setGap(value: number | number[]) {
+		if (typeof value === 'number') requested.value = value
+	}
+	watch(stage, (node, _, cleanup) => {
+		if (!node) return
+		async function measure() {
+			const box = await readElementRect(node)
+			if (stage.value === node && box && box.width > 0) {
+				maxGap.value = Math.max(-19, Math.min(12, Math.floor((box.width - 48) / 6) - 48))
+			}
+		}
+		const stop = observeElementSize(node, measure)
+		cleanup(() => stop?.())
+		measure()
+	}, { flush: 'post' })
+	function focus(member: AvatarGroupMember | null) {
+		preview.value = member ? member.item.label + ' · ' + (member.index + 1) + ' / 7' : '7 位成员'
+	}
+	function tap(member: AvatarGroupMember) {
+		lastTap.value = '点击了' + member.item.label
+	}
+	const open = ref(false)
+	const groupSizes = ['6 人', '12 人']
+	const groupSize = ref('12 人')
+	const expandMembers = computed(() => groupSize.value === '6 人' ? people.slice(0, 6) : people)
+	const selected = ref('')
+	const expandHint = computed(() => selected.value || (!open.value ? '点击计数头像展开' :
+		expandMembers.value.length === 6 ? '按下头像查看昵称' : '横滑浏览，按下看昵称'))
+	watch(groupSize, () => { open.value = false; selected.value = '' })
+	/** 展示选中的成员，便于检查横滑后的点击位置。 */
+	function tapExpanded(member: AvatarGroupMember) {
+		selected.value = '点击了' + member.item.label
+	}
+	watch(open, () => { selected.value = '' })
+	const mode = ref<'stack' | 'grid'>('stack')
+	const initial = [people[0], people[2], people[4], people[1], people[5]]
+	const team = ref(initial.slice())
+	const removed: AvatarGroupItem[] = []
+	function insert() {
+		const next = removed.pop() ?? people.find(item => !team.value.some(member => member.key === item.key))
+		if (next) team.value.push(next)
+	}
+	function remove() {
+		if (team.value.length <= 1) return
+		const last = team.value.pop()
+		if (last) removed.push(last)
+	}
+	function rotate() {
+		const last = team.value.pop()
+		if (last) team.value.unshift(last)
+	}
+	function reset() {
+		removed.length = 0
+		team.value = initial.slice()
+		mode.value = 'stack'
+	}
+	const triggers = [{ label: '按压预览', value: 'press' }, { label: '点击操作', value: 'click' }]
+	const trigger = ref<'press' | 'click'>('click')
+	const manageOpen = ref(true)
+	const roster = ref(people.slice())
+	const membership = ref('全部成员')
+	function removeMember(key: AvatarGroupItem['key']) {
+		const target = roster.value.find(item => item.key === key)
+		if (!target || roster.value.length <= 1) return
+		roster.value = roster.value.filter(item => item.key !== key)
+		membership.value = '已移除' + target.label
+	}
+	function resetRoster() {
+		roster.value = people.slice()
+		manageOpen.value = true
+		membership.value = '全部成员'
+	}
+</script>
+
+<style lang="scss">
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+	/* 收起按钮贴齐内容区边缘，阴影可延伸到卡片的内边距。 */
+	.group-stage, .group-management { overflow: visible; }
+	.group-stage {
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius-md);
+		padding: var(--mio-gap-md) 0;
+		justify-content: center;
+	}
+	.group-focus {
+		padding-top: var(--mio-gap-xs);
+		padding-bottom: var(--mio-gap-2xl);
+		background-color: rgba(59, 130, 246, .09);
+	}
+	.group-edit { min-height: 148px; }
+	.group-expand { min-height: 108px; }
+	.group-demo-fill { background-color: var(--mio-selection-active-bg); }
+	.group-bar {
+		margin-top: var(--mio-gap-md);
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.group-extra { flex: 1; }
+	.group-detail { padding: var(--mio-gap-md); }
+	.group-profile { flex-direction: row; align-items: center; }
+	.group-identity { flex: 1; margin-left: var(--mio-gap-md); }
+	.group-ring {
+		position: absolute;
+		left: -3px;
+		top: -3px;
+		box-sizing: border-box;
+		border: 2px solid var(--mio-primary);
+		pointer-events: none;
+	}
+	.group-tip {
+		padding: var(--mio-gap-xs) var(--mio-gap-md);
+		border-radius: var(--mio-radius-md);
+		background-color: var(--mio-primary-solid);
+	}
+	.group-tip-text { color: #ffffff; }
+</style>

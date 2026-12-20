@@ -18,6 +18,12 @@ export function usePopover<T = unknown>(): MioPopoverController<T> {
 		open(request) {
 			return host?.open(request) ?? false
 		},
+		openAt(anchor) {
+			return host?.openAt?.(anchor) ?? false
+		},
+		refresh() {
+			host?.refresh?.()
+		},
 		close() {
 			cancelPopoverHold(controller)
 			host?.close()

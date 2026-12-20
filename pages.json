@@ -226,6 +226,12 @@
 					}
 				},
 				{
+					"path": "avatar-group",
+					"style": {
+						"navigationBarTitleText": "mio-avatar-group"
+					}
+				},
+				{
 					"path": "count-to",
 					"style": {
 						"navigationBarTitleText": "mio-count-to"

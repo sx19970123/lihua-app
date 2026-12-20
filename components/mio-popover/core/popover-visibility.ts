@@ -5,7 +5,7 @@ import { MIO_GAP_SM } from '@/utils/mio/tokens'
 import type { Box } from './popover-layout'
 import type { Phase } from '../popover-context'
 import { placePopover } from './popover-layout'
-import type { MioPopoverRequest } from '../types'
+import type { MioPopoverAnchor, MioPopoverRequest } from '../types'
 import { placePreview } from './preview-layout'
 import type { PanelPlan } from './preview-presentation'
 import { interpolatePanel, samePlan } from './preview-presentation'
@@ -16,6 +16,7 @@ import { readPopoverArea } from './popover-window'
 type Handles = {
 	page: UniPage | null
 	anchor: Ref<UniElement | null>
+	dynamicAnchor: Ref<MioPopoverAnchor | null>
 	layer: Ref<UniElement | null>
 	frame: Ref<UniElement | null>
 	viewport: Ref<UniElement | null>
@@ -51,7 +52,7 @@ function place(ctx: Handles, { area, target, size }: LayoutInput): PanelPlan | n
 async function measure(ctx: Handles, active: () => boolean): Promise<(LayoutInput & { plan: PanelPlan, layer: Box }) | null> {
 	const request = ctx.request.value
 	// 长按首帧使用触发器已测好的原尺寸，窗口或内容变化时再更新原卡坐标。
-	const source = request == null ? readElementRect(ctx.anchor.value)
+	const source = request == null ? ctx.dynamicAnchor.value?.readRect() ?? readElementRect(ctx.anchor.value)
 		: ctx.placement.value == null ? request.rect : request.readRect()
 	const [anchor, layer, frame, viewport, body] = await Promise.all([
 		source, readElementRect(ctx.layer.value),
@@ -132,6 +133,8 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 
 	/** 页面隐藏、卸载或退出完成时立即释放浮层。 */
 	function dismiss() {
+		const anchor = ctx.dynamicAnchor.value
+		const closing = ctx.phase.value === 'leaving'
 		invalidate()
 		ctx.motion.cancel()
 		// 原卡先接回画面，再卸载副本并释放请求。
@@ -143,6 +146,9 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		ctx.widthLimit.value = null
 		const finished = ctx.request.value
 		ctx.request.value = null
+		ctx.dynamicAnchor.value = null
+		if (!closing) anchor?.onClose?.()
+		anchor?.onClosed?.()
 		finished?.onPreview?.('release')
 	}
 
@@ -347,6 +353,7 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		}
 		invalidate()
 		ctx.phase.value = 'leaving'
+		ctx.dynamicAnchor.value?.onClose?.()
 		const request = ctx.request.value
 		// 原卡已移除或量测不可用时，沿用入场位置，不延长遮罩时间。
 		if (request != null) void refreshReturn(generation, request).catch(() => {})

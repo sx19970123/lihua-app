@@ -2,6 +2,18 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 鼠标横拖后第一次点击收起按钮无效
+
+2026-12-20，HBuilderV 5.38，主工程 Web 发行构建，Chrome，402px 宽。把头像组拖到队尾后单击箭头，第一次仍展开，第二次才收起。记录到 `mousedown` 后视口先失焦，焦点进入组内按钮，随后才收到 `mouseup` 和 `click`。视口的 `blur` 清理了刚刚开始的手势，并抑制了这次点击。
+
+[头像组](../../../components/mio-avatar-group/mio-avatar-group.uvue)改为监听 `focusout`，当 `relatedTarget` 仍在组内时保留手势。Chrome 复测滚轮到队尾、反向滚动、鼠标再拖到队尾，首次点击恢复 4 人和 `+8`，重新展开回到队首。模拟触摸横滑未误开名片。Safari、Firefox 仍需复测。
+
+## 触摸松手时打开名片，紧接着被遮罩关闭
+
+2026-12-20，HBuilderV 5.38，Lite 独立工程 Web 开发版，Chrome 模拟触摸。折叠的头像组同时启用 `focus-on-press` 和 `#detail`，点第二个头像时，成员事件正确，名片仅出现一瞬。记录事件顺序发现，`touchend` 已打开名片，浏览器随后补发的鼠标事件命中了新挂载的遮罩。只在头像自身过滤重复 `click` 无法拦截遮罩上的点击。
+
+[头像组交互](../../../components/mio-avatar-group/core/interaction.ts)在 Web 手势已接管名片点按时，随 `touchend` 阻止浏览器补发点击。普通点击和展开组仍依赖节点的 `click`，不能统一取消默认行为。Chrome 鼠标与模拟触摸均复测了点按打开、操作面板内关闭和无详情时切换昵称。移动 Safari 和 Android 浏览器仍需真机复测。
+
 ## ⑨ 收起后露出发丝线
 
 2026-11-26，H5 侧滑行只有部分宽度会露色边。两字量得 30.6px，按钮宽度 62.6、125.2、187.8px。平移自身宽度恰好贴住裁切边时，两条边各自吸附到物理像素，最宽一组在 2 倍屏上露出约 0.39 物理像素。该轮 App 和微信未见。

@@ -4,15 +4,15 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 组件部分以 sard-uniapp@1.30.6 官方索引的 110 个组件为基准，2026-12-02 盘点。做完一项就勾选并提交；要提前的直接挪位置，要新增的直接加一行。新建组件的规范见 `skills/create-component.md`，落笔前先读 sard 源码的 `components/<名>/`（`npm pack sard-uniapp` 解包）。
 
-## 当前进度（2026-12-19）
+## 当前进度（2026-12-20）
 
-- 本阶段 10 个基础组件已完成 9 个，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)、[Progress 进度条](./mio-ui.md#进度条)和 [ProgressCircle 环形进度条](./mio-ui.md#环形进度条)。
-- **当前先做 [Mio Motion 动效专项](#当前专项-mio-motion)。** [5.7 渐变与遮罩](./mio-motion.md#渐变遮罩与文字拆分)与 [5.8 液态文字融合](./mio-motion.md#液态文字融合)已完成 Android、鸿蒙和 iOS 标准版以及 Web 和微信小程序的实现与首轮验证。Slider 和 Switch 的自绘手势及动效已全部接入，划卡三项验证已结束，裁剪器通用层通过[首轮真机验证](./mio-motion.md#裁剪器首轮真机验证)。下一步在新基座和手机上[集中复测](./mio-motion.md#一次真机复测)，再按清单迁移存量动效。
-- 专项完成后继续头像。**头像完成后暂停新增组件，集中打磨所有现有组件在 iOS、Android、鸿蒙、Web 和微信小程序上的体验。** 沿用[七批计划](#开发顺序与工期)，全库通过[五端验收](./mio-component-polish.md#逐组件验收表)后再从 [Select](#第三阶段组合组件) 开始下一批。动效专项与划卡验证单独跟踪，基础组件计数保持 9/10。
+- 本阶段 10 项基础组件已完成开发，分别是 [Tooltip 文字提示](./mio-tooltip.md)、[Slider 滑块](./mio-ui.md#滑块)、[CountTo 数字动效](./mio-ui.md#数字动效)、[CountDown 倒计时](./mio-count-down.md)、[Stepper 步进器](./mio-stepper.md)、[Rate 评分](./mio-rate.md)、[Empty 空状态](./mio-ui.md#空状态)、[Progress 进度条](./mio-ui.md#进度条)、[ProgressCircle 环形进度条](./mio-ui.md#环形进度条)和[头像与头像组](./mio-ui.md#头像与头像组)。
+- **[头像](../pages/component/avatar.uvue)和[头像组](../pages/component/avatar-group.uvue)已完成开发，合计一项。** [首轮验证](./mio-avatar-group.md#首轮验证)后仍需真机回归。暂停新增组件，集中打磨所有现有组件在 iOS、Android、鸿蒙、Web 和微信小程序上的体验。沿用[七批计划](#开发顺序与工期)，全库通过[五端验收](./mio-component-polish.md#逐组件验收表)后再从 [Select](#第三阶段组合组件) 开始下一批。
+- [Mio Motion 动效专项](#当前专项-mio-motion)与划卡验证单独跟踪。[5.7 渐变与遮罩](./mio-motion.md#渐变遮罩与文字拆分)与 [5.8 液态文字融合](./mio-motion.md#液态文字融合)已完成 Android、鸿蒙和 iOS 标准版以及 Web 和微信小程序的实现与首轮验证。Slider 和 Switch 的自绘手势及动效已全部接入，划卡三项验证已结束，裁剪器通用层通过[首轮真机验证](./mio-motion.md#裁剪器首轮真机验证)。下一步在新基座和手机上[集中复测](./mio-motion.md#一次真机复测)，再按清单迁移存量动效。
 - Slider 功能开发已完成。Lite 和标准版共用自绘滑块，标准版另支持 [iOS 系统滑块](./mio-ui.md#ios-系统滑块)和[玻璃滑块](./mio-ui.md#玻璃滑块)。[验证记录](#slider-验证记录)和[待真机回归项](#slider-真机回归)分别列在下方。
 - 表单组件共 17 项，已完成 8 项，剩余 9 项。Tooltip、CountTo、CountDown、Reaction 和 4 个展示组件不计入表单进度。
 - Tooltip 之前的组件已由项目维护者确认完成真机测试。下方勾选项保留测试场景，便于后续回归。卡片玻璃模式下自定义描边仍按已知限制记录。
-- 当前发布清单包含 52 个组件。菜单与长按预览相关的 `mio-popover`、`mio-popover-trigger`、`mio-menu`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
+- 当前发布清单包含 56 个组件，包括头像组使用的 `mio-popover` 和子面板依赖的 `mio-menu`。`mio-popover-trigger`、`mio-button-menu`、`mio-context-menu` 已在仓库实现，尚未列入发布清单。发布前仍按[验收说明](./mio-ui.md#发布前验收)检查两版产物。
 - [5.8 验证记录](./mio-motion.md#58-验证记录)已更新。全库 1,075 项测试、[Edge 实测](../scripts/mio-tests/motion-browser.mjs) 3 组、[TypeScript 与 Swift 对照](../scripts/mio-tests/motion-scene-plan.mjs) 6,103 个采样点、[iOS 模拟器](../scripts/mio-tests/motion-ios.swift) 98 项 UIKit 回归和两版打包检查通过。本轮编译覆盖 iOS、Web 和微信小程序，之前的五端结果见[首版联动回归](./mio-motion.md#首版联动回归)。
 
 ## 当前专项 Mio Motion
@@ -80,7 +80,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] Android 补测高刷屏、旧版系统和发布构建，继续检查滑块按下与松手阶段的帧开销。鸿蒙节点接入和交接结果见[五端方案](./mio-motion-scene.md#五端执行与回退)。
 - [ ] 在 Menu、Tree 等使用方内部接管收展。验证自然高度、嵌套通知和后续节点随展开连续移动。迁移完成并通过回归后退役 `mio-resize-transition`，不新增公开布局动效组件。
 - [ ] 按[迁移清单](./mio-motion.md#存量动效与迁移顺序)逐组替换，补全缺失能力。每组核对原版、标准版和 Lite 的行为，移除组件内并行的动画实现。
-- [ ] 按[完成条件](./mio-motion.md#专项完成条件)做跨端回归，记录性能对照、回退原因和未覆盖项。完成后接回头像。
+- [ ] 按[完成条件](./mio-motion.md#专项完成条件)做跨端回归，记录性能对照、回退原因和未覆盖项。
 
 ## 第一阶段：基础组件
 
@@ -154,7 +154,8 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] ProgressCircle 清晰度与退场 — 微信开发者工具三倍屏确认 48px 圆环使用 144×144 位图。Android 12（骁龙 660）真机录屏检查三张图片同时完成模拟上传，扇形中心镂空，扇形和传统圆环的外圈均能扩散消失。
 - [x] ProgressCircle Android 标准版 — 两种模式全程由 Kotlin 绘制。在同一台骁龙 660 手机上同时模拟三张图片上传，按 `gfxinfo framestats` 统计点击后 7.46 秒内的窗口绘制。扇形由每秒 32.3 次提高至 57.5 次，传统圆环达到 56.7 次。真机检查了上传失败时三处图标、重试和退场后停帧。
 - [ ] [ProgressCircle 真机验收](../pages/component/progress-circle.uvue) — 在图片上传中切换模式和尺寸，检查圆角、遮罩、满圆镂空与散开范围。中途失败并重试，离页后再返回。微信小程序另检查多张图片同时更新、滚动和图片点击。
-- [ ] 头像 — [Mio Motion 专项](#当前专项-mio-motion)完成后继续。拟名 `mio-avatar`，sard `avatar`、`avatar-group`
+- [x] [头像](../pages/component/avatar.uvue)与[头像组](../pages/component/avatar-group.uvue) — `mio-avatar`、`mio-avatar-group`。两版已登记，[接入说明](./mio-ui.md#头像与头像组)与[首轮验证](./mio-avatar-group.md#首轮验证)已更新。
+- [ ] 头像与头像组真机验收。核对坏图恢复、圆角切换、装饰溢出、主触点与纵滚让位、昵称和徽标、横滚末尾收起、中断与释放，按端记录实际 Motion 路径。
 
 ## 第二阶段：完善现有组件
 
@@ -163,7 +164,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 优先完善早期为 App 单一场景编写的组件。换到另一个 uni-app x 项目后，常见用法应能直接实现，默认搭配自然，操作中断或失败后可以恢复。Input 和 Tree 的通用能力缺口最大。Input、Checkbox、Radio 的交互重点参考 [Slider](./mio-ui.md#滑块) 和 [Stepper](./mio-stepper.md) 的按压、状态切换和回位体验。
 
 - [x] 2026-12-17 对照公开接口、[Demo](../pages/component/menu.uvue) 和实际调用，初步盘点了[发布清单](../scripts/mio-components.json)内的 51 个组件和清单外的 5 个菜单与预览组件。已列出 [6 组重点完善项](#重点完善)和 [7 组针对性增强项](#针对性增强)，共涉及 18 个组件。尚未逐个完成真机视觉复审。
-- [ ] 头像完成后，把实际交付的头像组件加入组合验证。每批先核对现有用法和复现场景，优先解决误操作、值丢失和跨端行为差异。下列新增能力按实际需求取舍，保留已有公开行为，单页业务逻辑留给调用方。
+- [ ] 每批先核对现有用法和复现场景，优先解决误操作、值丢失和跨端行为差异。下列新增能力按实际需求取舍，保留已有公开行为，单页业务逻辑留给调用方。
 
 ### 开发顺序与工期
 
@@ -195,7 +196,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] **[Card 卡片](../pages/component/card.uvue)**　评估无内距模式、分隔线开关、封面区域和禁用态。检查选中反馈、长标题与右侧操作的排布，保留玻璃模式自定义描边的已知限制。
 - [ ] **[Text 文本](../pages/component/text.uvue)**　现有换行与跑马灯。评估独立的单行和多行省略、展开收起、复制与文本装饰。检查长中文和连续无空格字符，复制时保留全文。
 - [ ] **[Swiper 轮播](../pages/component/swiper.uvue)**　保留日历依赖的有界翻页。评估自动播放、循环、指示器、纵向轮播和连续滑动进度，验证与 Tabs 联动。
-- [ ] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　评估图标按钮、自定义操作区、单个操作禁用、全滑触发和不同展开样式。确认中途取消、二次确认、加载和移除互不冲突。
+- [ ] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　全组件专项优化时评估由列表统一管理退场和补位，让业务直接更新数据即可移除行，同时保留单行用法。评估图标按钮、自定义操作区、单个操作禁用、全滑触发和不同展开样式。确认中途取消、二次确认、加载和移除互不冲突。
 - [ ] **[WheelPicker 与 WheelPickerView 滚轮](../pages/component/wheel-picker.uvue)**　评估整组禁用与只读、主动定位、自定义空状态和错误状态。区分用户选中、选项改变后的自动回填和外部定位。
 
 ### 已核对的行为与待办
@@ -216,7 +217,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] **输入与操作**（`input`、`code-input`、`button`、`card`）核对按钮按压、长文案、图标切换加载时的对齐、清空后的焦点、验证码重发和提交失败后的恢复。
 - [ ] **列表与行内操作**（`list`、`list-item`、`switch`、`swipe-action`）核对长标题与右侧内容对齐、整行和内嵌操作的点击范围、原生与自绘开关的值和事件。
 - [ ] **选择与分组**（`checkbox`、`checkbox-group`、`radio`、`radio-group`、`tag`、`tag-group`、`tree`）核对独立与成组使用、选项增删、外部改值和只读状态。
-- [ ] **内容与布局**（`text`、`icon`、`badge`、`divider`、`space`、`space-item`、第一阶段的头像组件）核对图文对齐、长内容换行、角标定位和图片失败回退。
+- [ ] **内容与布局**（`text`、`icon`、`badge`、`divider`、`space`、`space-item`、`avatar`、`avatar-group`）核对图文对齐、长内容换行、角标定位和图片失败回退。
 - [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`）核对分段器原生与自绘切换、长标签、动态换项、宽度变化和滑动中反向切换后的选中位置。
 - [ ] **日期与滚轮**（`calendar`、`time-picker`、`datetime-picker`、`wheel-picker`、`wheel-picker-view`）核对边界值、禁用项、联动更新和取消后的选值。
 - [ ] **弹层与提示**（`mask`、`modal`、`sheet`、`sheet-stack`、`tooltip`）核对多层开关、键盘避让、异步关闭、滚动接管和离页清理。

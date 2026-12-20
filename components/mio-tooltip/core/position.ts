@@ -2,34 +2,11 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
 import type { ElementBox } from '@/utils/mio/components/measure'
+import { readOverlayArea } from '@/utils/mio/components/overlay-area'
 import { MIO_GAP_SM } from '@/utils/mio/tokens'
 import { placeTooltip, TOOLTIP_ARROW_BOX, TOOLTIP_FLAT_HALF_WIDTH } from './layout'
 import type { TooltipLayout } from './layout'
 import type { TooltipProps } from '../types'
-
-/** 将页面已经让出的导航栏和底栏从安全边距中扣除。 */
-function availableArea(page: UniPage | null): ElementBox {
-	const win = uni.getWindowInfo()
-	const safe = win.safeAreaInsets
-	const left = (safe?.left ?? 0) + MIO_GAP_SM
-	let height = win.windowHeight
-	let top = 0
-	let bottom = safe?.bottom ?? 0
-	// #ifdef APP
-	const origin = page?.pageBody?.top ?? win.windowTop ?? 0
-	top = Math.max(0, (safe?.top ?? 0) - origin)
-	bottom = Math.max(0, (page?.safeAreaInsets?.bottom ?? bottom) - Math.max(0, win.screenHeight - origin - win.windowHeight))
-	// #endif
-	// #ifdef WEB
-	// Web 的 windowHeight 已扣除上下栏，锚点坐标却以浏览器视口为原点。
-	height += (win.windowTop ?? 0) + (win.windowBottom ?? 0)
-	top = Math.max(win.windowTop ?? 0, safe?.top ?? 0)
-	bottom = Math.max(win.windowBottom ?? 0, bottom)
-	// #endif
-	return { left, top: top + MIO_GAP_SM,
-		width: win.windowWidth - left - (safe?.right ?? 0) - MIO_GAP_SM,
-		height: height - top - bottom - 2 * MIO_GAP_SM }
-}
 
 // 字形按尖端指向排列，气泡在上时使用向下的箭头。
 const flatTips = { top: '\ue900', right: '\ue901', bottom: '\ue902', left: '\ue903' }
@@ -174,7 +151,7 @@ export function useTooltipPosition(
 	/** 更新窗口和外部布局，重新计算可用宽度后再读取换行结果。 */
 	function refresh() {
 		if (!open.value) return
-		viewport.value = availableArea(getPage())
+		viewport.value = readOverlayArea(getPage())
 		queue(true, true)
 	}
 

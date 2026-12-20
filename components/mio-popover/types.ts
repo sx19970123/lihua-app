@@ -5,6 +5,14 @@ import type { Box } from './core/popover-layout'
 import type { GlassOptions } from '@/utils/mio/components/glass'
 // @mio:end
 
+/** 普通面板的动态锚点。按需读取页面坐标，原件始终留在列表中。 */
+export interface MioPopoverAnchor<T = unknown> {
+	value: T
+	readRect(): Promise<Box | null>
+	onClose?(): void
+	onClosed?(): void
+}
+
 /** 一次按压共用一份快照。位置使用页面逻辑像素。 */
 export interface MioPopoverRequest<T = unknown> {
 	value: T
@@ -25,6 +33,9 @@ export interface MioPopoverRequest<T = unknown> {
 
 /** 由页面上的唯一一个面板接收请求。 */
 export interface MioPopoverHost<T = unknown> {
+	/** 普通面板可以共用一个宿主，长按预览专用宿主不需要实现。 */
+	openAt?(anchor: MioPopoverAnchor<T>): boolean
+	refresh?(): void
 	/** 可选的预排版。只有随后打开同一请求才显示，提前松手用 cancel 释放。 */
 	prepare?(request: MioPopoverRequest<T>): boolean
 	open(request: MioPopoverRequest<T>): boolean
@@ -33,12 +44,14 @@ export interface MioPopoverHost<T = unknown> {
 }
 
 export interface MioPopoverController<T = unknown> extends MioPopoverHost<T> {
+	openAt(anchor: MioPopoverAnchor<T>): boolean
+	refresh(): void
 	/** 由面板挂载时绑定，返回解除绑定的方法。 */
 	attach(host: MioPopoverHost<T>): () => void
 }
 
 export interface MioPopoverProps {
-	/** 绑定时由长按触发器提供锚点和插槽值，省略时使用 anchor 插槽。 */
+	/** 绑定时由 openAt 或长按触发器提供锚点和插槽值，省略时使用 anchor 插槽。 */
 	controller?: MioPopoverController
 	/** 普通触发器及其定位区域铺满容器，适用于整行按钮。 */
 	anchorBlock?: boolean

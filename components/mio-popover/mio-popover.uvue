@@ -106,10 +106,11 @@
 	// App 端插槽内的属性可能在子组件卸载前再次求值。保留同一条数据到卸载完成，
 	// 不复制对象，旧预览的清理也不能覆盖紧接着打开的新卡片。
 	const slotValue = shallowRef<unknown>(undefined)
-	watch(request, current => {
+	const slotRequest = computed(() => request.value ?? ctx.dynamicAnchor.value)
+	watch(slotRequest, current => {
 		if (current != null) slotValue.value = current.value
 		else nextTick(() => {
-			if (request.value == null) slotValue.value = undefined
+			if (slotRequest.value == null) slotValue.value = undefined
 		})
 	}, { flush: 'sync' })
 	// 遮罩模式在本轮挂载时确定。退场清空请求时，旧遮罩仍可能收到属性更新。

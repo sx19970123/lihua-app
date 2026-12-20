@@ -1,6 +1,6 @@
 # Mio UI 接入与迁移
 
-本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 52 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
+本仓库直接在项目根目录开发标准版。发布时，构建脚本从同一份源码生成 Lite 和标准版两个独立的 `uni_modules` 包。当前发布清单有 56 个组件。两个版本使用相同的模块 ID、标签和基础接口，每个应用只装一个版本。
 
 [Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。两版 UI 都随包提供同版的 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块) 和 [Switch](#开关) 的全部自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
 
@@ -70,6 +70,39 @@
 [Tooltip](./mio-tooltip.md) 在 Lite 和标准版均可使用。将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
 
 气泡默认随锚点原位移动，拖动时可像[文字提示 Demo](../pages/component/tooltip.uvue) 一样传入 `movement` 实时避让。祖先裁切时可用 `mio-overflow-visible`，跨层遮挡时可用 `position="fixed"`。固定定位默认在页面滚动时收起，详见[跟随与裁切](./mio-tooltip.md#跟随与裁切)。
+
+### 头像与头像组
+
+[Avatar 示例](../pages/component/avatar.uvue)展示图片、文字、图标、加载失败回退以及 `#decoration` 装饰层。[AvatarGroup 示例](../pages/component/avatar-group.uvue)可以滑动查看昵称、展开成员、切换网格和连续增删。两版都可以直接使用。
+
+```vue
+<template>
+  <mio-avatar-group size="small" :gap="-12">
+    <mio-avatar text="林" background="primary" />
+    <mio-avatar icon="person" />
+  </mio-avatar-group>
+
+  <mio-avatar-group :items="members" :max="3" size="small"
+    :avatar-props="{ shape: 'rounded' }" focus-on-press expandable />
+</template>
+
+<script setup lang="ts">
+  import type { AvatarGroupItem } from '@/uni_modules/mio-ui/components/mio-avatar-group/types'
+
+  const members: AvatarGroupItem[] = [
+    { key: 'a', text: '林', label: '林小雨' },
+    { key: 'b', text: '周', label: '周然' },
+    { key: 'c', icon: 'person', label: '访客' },
+    { key: 'd', text: '乔', label: '乔安' }
+  ]
+</script>
+```
+
+示例使用安装后的类型路径，本仓库改用 `@/components/mio-avatar-group/types`。直接放子头像时共享外观和间距，各自接收点击。使用 `items` 时由组管理位置和事件，`max` 包含计数项，空间足够时上例显示两人和 `+2`。
+
+开启 `expandable` 后，点击计数头像展开，按钮变为左箭头。长队使用横向 `scroll-view`，隐藏滚动条。成员从箭头下方经过时，箭头固定在右侧并显示阴影。到达队尾后阴影消失，支持系统回弹时箭头随整排头像移动。点击箭头即可收拢。可选的 `v-model:expanded` 方便联动外部按钮。单行组出现计数时，省略 `size` 和 `gap` 可让组件按可用宽度适配头像尺寸。
+
+成员身份使用稳定的 `key`。启用 `focus-on-press` 后，折叠时按住滑动，展开后按下预览，横滑时提示淡出。可通过 `#item`、`#tip`、`#overflow` 定制头像与提示。提供 `#detail` 时默认点击打开内置 Popover，调用方只需编写[名片和操作内容](./mio-avatar-group.md#点击查看详情并移除成员)，直接更新成员数组即可移除。通过 `preview-trigger="press"` 或 `"click"` 切换两种模式。详见[交互与事件](./mio-avatar-group.md#输入与事件)、[头像类型](../components/mio-avatar/types.ts)和[头像组类型](../components/mio-avatar-group/types.ts)。
 
 ### 空状态
 
@@ -272,6 +305,12 @@
 
 - Slider 的单值、区间和竖向模式都支持玻璃。静止时实色内层遮住轨道分界，按下时只有当前把手的内层随 `press` 淡出，松手后恢复。传入 `#thumb` 时由插槽绘制把手。可在[滑块 Demo](../pages/component/slider.uvue) 顶部切换「液态玻璃把手」，「标记 A / B」展示自定义插槽。
 - 分段器同时开启 `use-native` 时优先使用系统控件，由系统管理外观。纵向排列、图文同段、自定义图标插槽、图标解析或原生挂载失败时，组件回到自绘并按 `glass.enabled` 选择材质。可在[分段器 Demo](../pages/component/segmented.uvue) 的「交互预览」勾选「玻璃滑块」和「优先原生」，再切换「纵向排列」观察回退。
+
+### 普通弹出层与动态锚点
+
+`mio-popover` 与 `mio-menu` 已列入 Lite 和标准版。单个触发器可直接使用 [`#anchor` 示例](../pages/component/popover.uvue)。列表里的多个触发器可共用一个 `usePopover<T>()` 控制器，在列表外放置一个绑定 `:controller` 的 `mio-popover`。调用 `openAt({ value, readRect, onClose, onClosed })` 打开普通面板，默认插槽接收 `{ value, close }`。锚点仍在原位，无需提供预览副本。
+
+`readRect()` 异步返回页面逻辑像素坐标 `{ left, top, width, height }`，锚点失效时返回 `null`。列表换序后可调用 `refresh()` 重新定位。可选的 `onClose` 在开始关闭时调用，`onClosed` 在面板释放后调用。宿主未挂载或面板正忙时 `openAt` 返回 `false`。
 
 ### 按钮菜单（仓库开发版）
 

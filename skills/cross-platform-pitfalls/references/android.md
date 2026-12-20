@@ -1,5 +1,41 @@
 # Android App
 
+## 头像组收起按钮的阴影在右侧或底部被截断
+
+2026-12-20，Android 12 真机，HBuilderV 5.38，Vapor 字节码，Lite 独立示例。把同一个展开组直接放进卡片，投影完整。包一层与头像组等宽等高的普通 `view` 后，投影右侧和底部消失。外层只增加上下留白时，右侧仍被裁掉。
+
+[头像组示例](../../../pages/component/avatar-group.uvue)在展示区和成员管理的外层 `view` 设置 `overflow: visible`，让投影画到卡片已有的内边距中。保留组件内部轨道的裁切，避免成员从按钮右侧露出。真机复测圆形、圆角矩形，以及滑到队尾后回滑。按钮仍贴齐原位置，投影能完整恢复。其他 Android 版本和基座仍需复测。
+
+## 横滚时仍然出现灰色滚动条
+
+2026-12-20，Android 12 真机，HBuilderV 5.38，Vapor 字节码，Lite 独立示例。并排测试多个 `scroll-view`，固定 `direction="horizontal"` 时 `:show-scrollbar="false"` 生效。方向从 `none` 切到 `horizontal` 时，固定的 `false` 仍会在滑动期间露出灰条。停下后灰条会淡出，需要在手指移动时截屏。
+
+[头像组](../../../components/mio-avatar-group/mio-avatar-group.uvue)仅在 Android 把开关绑定为 `:show-scrollbar="!nativeScroll"`。禁用滚动期间方向为 `none`，启用横滚时开关随方向变为 `false`，使原生滚动区重新收到隐藏设置。真机复测初始展开、收起再展开，横滑过程中灰条均已消失。其他 Android 版本和基座仍需复测。
+
+## 可展开头像组横拖不够连贯
+
+2026-12-20，Android 12 真机，HBuilderV 5.38，Vapor 字节码，Lite 独立调试工程，聚焦场景走 `script`。400px 宽，48px 头像，展开 12 人并固定收拢按钮。用 ADB 横拖 381 个物理像素，历时 840ms。按每次手势后首个新绘制帧起算，取第 80～720ms 内 `gfxinfo framestats` 的 `IntendedVsync` 记录。热身后的三轮对照中，点击模式收到 37～38 次移动，记录到 18～19 个绘制帧，按压模式为 24～25 帧。7 人紧凑聚焦为 34～39 帧，12 人无收拢按钮的原生横滚为 38 帧。绘制记录不能直接代表屏幕实际呈现帧率。
+
+旧实现通过响应式位移更新轨道样式。临时对照中只将位移改为同步写入轨道节点的 `transform`，其余手势、回弹和聚焦逻辑不变。按压和点击模式分别记录到 37～38 帧和 38 帧。恢复原路径后分别为 26 帧和 19 帧。
+
+[展开横拖](../../../components/mio-avatar-group/core/scroll.ts)现交给横向 `scroll-view`，组件只记录偏移并按需更新阴影和收起按钮。相同设备、行程和采样窗口下，三轮按压模式为 38、37、38 帧，点击模式为 39、39、38 帧，普通横滚三轮均为 39 帧。点击模式横拖期间头像组的 `onBeforeUpdate` 计数为 0，按压模式为 3。队尾实际滚动 352px，固定按钮隐藏，末位按钮无投影。此处测量的是横拖，不涵盖单次抬起和名片动画的显示帧率。其他设备、标准版和高刷屏仍需复测。
+
+## 头像名片关闭时读取空成员
+
+2026-12-20，Android 用户日志中 9 次出现 `Cannot read properties of null (reading 'item')`。对照本地 HBuilderV 5.38 的 Vapor 调试产物，调用栈从[名片退场完成](../../../components/mio-avatar-group/core/detail.ts)后清空 `content`，进入 `#detail` 的 `item` 取值函数。`v-if` 和作用域插槽参数分别生成更新逻辑，即使延迟到 `nextTick` 清空，取值函数仍可能访问已清空的引用。
+
+[头像组模板](../../../components/mio-avatar-group/mio-avatar-group.uvue)把名片和昵称各自转换成零行或一行，用带稳定身份的 `v-for` 局部变量传递参数。核对 Android 字节码构建，取值函数读取所属行。Chrome 和 iOS 26.5 模拟器已检查连续开关、删除成员和重新打开。Android 真机待复测。
+
+## 头像从收拢按钮右侧露出
+
+2026-12-20，坚果 OS105，Android 12，HBuilderV 5.38，Vapor 字节码，Lite 独立示例。给展开的[头像组](../../../components/mio-avatar-group/mio-avatar-group.uvue)设置 376px 宽度，脚本把成员轨道左移 236px。外层 `scroll-view` 关闭原生滚动，量得宽度为 328px，与预期的箭头中心位置一致。只给它设 `overflow: hidden` 时，真机截图中仍有半个头像露在箭头右侧。相同布局和位移下，iOS 26.5 模拟器没有露出。
+
+保持原来的 24px 右边距和横滚位置，给滚动区外加同宽的普通 `view`，设置 `overflow: hidden` 和 `:flatten="false"`，真机上越界内容消失。收拢按钮和阴影留在裁切层外。[布局](../../../components/mio-avatar-group/core/layout.ts)另按容器右侧定位箭头。去掉组件内的固定留白后，在 346px、376px 两种宽度下，箭头右侧与内容区右侧的差值均为 0px。横滚 236px 后裁切仍然有效。其他 Android 系统和基座版本仍需复测。
+
+## 气泡的百分比最大宽度
+
+2026-12-20，HBuilderV 5.38 Alpha，Android Vapor 编译。[头像组](../../../components/mio-avatar-group/mio-avatar-group.uvue)的昵称气泡使用 `max-width: 100%` 时，`uni:app-uvue-css` 报告该属性仅支持数值和像素。构建仍可能以成功退出，需同时检查样式诊断。改用容器和提示节点共同计算出的像素上限后，主工程和两版独立工程编译均无该诊断。真机仍需核对长昵称省略与首尾边界。
+
 ## 点按轨道或松手后滑块闪现
 
 **真机。** 2026-12-18 至 19 日，坚果 OS105，Android 12，60Hz，HBuilderV 5.38 Alpha，Vapor 调试构建，ADB 注入。普通单把手点远处时直接跳到终点，偶尔分两次跳。快甩后也会先停住再跳。[滑块真机对照](../../../docs/mio-motion.md#slider-基线与真机对照)记录了复现和修复结果。

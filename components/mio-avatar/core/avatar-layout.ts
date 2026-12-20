@@ -1,25 +1,13 @@
 import { avatarGraphemes } from './graphemes'
-import type { AvatarContentKind, AvatarPresetSize, AvatarShape, AvatarSize } from '../types'
+import type { AvatarContentKind } from '../types'
+export { AVATAR_DEFAULT_SIZE, AVATAR_SIZE_MAP, resolveAvatarRadius, resolveAvatarSize } from '@/shared/mio/avatar-size'
 
 /** 默认头像图标名，来自内置 mio-icon 字体。 */
 export const AVATAR_DEFAULT_ICON = 'person'
 
-/** 默认头像尺寸（px）。 */
-export const AVATAR_DEFAULT_SIZE = 64
-
 /** 默认最大文本字符数。 */
 export const AVATAR_DEFAULT_MAX_LENGTH = 2
 
-/** 预设尺寸档位与像素映射。 */
-export const AVATAR_SIZE_MAP: Record<AvatarPresetSize, number> = {
-	small: 48,
-	default: AVATAR_DEFAULT_SIZE,
-	large: 80,
-	xl: 96
-}
-
-/** 圆角矩形外圆角占直径比例。 */
-const ROUNDED_RATIO = 0.28
 /** 图标字号占内容区直径比例（补偿字体图标内置留白）。 */
 const ICON_RATIO = 0.72
 /** 文本最大高度字号占内容区直径比例。 */
@@ -29,32 +17,10 @@ const TEXT_PAD_RATIO = 0.1
 /** 文本行高相对字号的倍率。 */
 const TEXT_LINE_HEIGHT_RATIO = 1.2
 
-/** 将预设档位或数值解析为有限正像素尺寸。 */
-export function resolveAvatarSize(raw?: AvatarSize): number {
-	if (typeof raw === 'string' && Object.prototype.hasOwnProperty.call(AVATAR_SIZE_MAP, raw)) {
-		return AVATAR_SIZE_MAP[raw as AvatarPresetSize]
-	}
-	if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
-		return raw
-	}
-	return AVATAR_DEFAULT_SIZE
-}
-
 /** 将描边宽度钳制到合理区间，描边计入头像总尺寸。 */
 export function resolveAvatarBorderWidth(raw: number | undefined, size: number): number {
 	if (raw == null || !Number.isFinite(raw) || raw <= 0) return 0
 	return Math.min(raw, size / 2)
-}
-
-/** 计算外轮廓圆角半径，显式 radius 优先于 shape 并钳制为半边长。 */
-export function resolveAvatarRadius(size: number, shape: AvatarShape, customRadius?: number): number {
-	const half = size / 2
-	if (customRadius != null && Number.isFinite(customRadius) && customRadius >= 0) {
-		return Math.min(customRadius, half)
-	}
-	if (shape === 'square') return 0
-	if (shape === 'rounded') return Math.min(Math.round(size * ROUNDED_RATIO), half)
-	return half
 }
 
 /** 计算同心内裁切层圆角半径。 */

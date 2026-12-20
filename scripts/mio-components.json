@@ -1,4 +1,6 @@
 [
+  "mio-avatar",
+  "mio-avatar-group",
   "mio-badge",
   "mio-button",
   "mio-calendar",
@@ -19,7 +21,9 @@
   "mio-load-more",
   "mio-loading",
   "mio-mask",
+  "mio-menu",
   "mio-modal",
+  "mio-popover",
   "mio-motion-transition",
   "mio-progress",
   "mio-progress-circle",

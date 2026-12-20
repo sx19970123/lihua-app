@@ -229,6 +229,9 @@ test('Avatar 组上下文提供默认值，单项显式属性（含 default/0）
     assert.match(await inherited.draw(), /border-width:3px/)
     assert.match(await inherited.draw(), />96:10</)
 
+    const circle = await mountAvatar(t, { shape: 'circle' }, {}, group)
+    assert.equal(circle.state.outerRadius.value, 48)
+
     const overridden = await mountAvatar(t, { size: 'default', shape: 'circle', radius: 0, borderWidth: 0 }, {
         decoration: ({ size, radius }) => h('span', `${size}:${radius}`)
     }, group)
@@ -424,4 +427,26 @@ test('Avatar 文本切换到坏图再回退同一文本不播放动效，正常�
     avatar.findNode('image').props.onLoad({})
     await avatar.draw()
     assert.equal(plays, 1)
+})
+
+test('Avatar 内容快速从图标切到文本再到图片时复用正在播放的淡入，开启减少动效后立即完成', async t => {
+    let started = 0, reduced = false
+    const job = { state: 'running', finish() { this.state = 'finished' } }
+    const avatar = await mountAvatar(t, {}, {}, null, {
+        createMotion: () => ({ fromTo() { started++; job.state = 'running'; return job }, dispose() {} }),
+        prefersReducedMotion: () => reduced
+    })
+    avatar.state.contentEl.value = {}
+    await avatar.draw({ text: '林' })
+    await avatar.draw({ src: '/person.png' })
+    avatar.findNode('image').props.onLoad({})
+    await avatar.draw()
+    assert.equal(started, 1)
+    job.finish()
+    await avatar.draw({ src: '' })
+    assert.equal(started, 2)
+    reduced = true
+    await avatar.draw({ text: '' })
+    assert.equal(job.state, 'finished')
+    assert.equal(started, 2)
 })

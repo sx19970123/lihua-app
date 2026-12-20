@@ -1,5 +1,5 @@
 <template>
-	<view class="mio-avatar" :class="props.rootClass" :style="[rootBoxStyle, resolvedRootStyle]" @click="onClick">
+	<view class="mio-avatar" :class="props.rootClass" :style="[rootBoxStyle, groupMargin, resolvedRootStyle]" @click="onClick">
 		<view class="mio-avatar-frame" :style="frameStyle">
 			<view class="mio-avatar-clip" :style="clipStyle">
 				<view ref="contentEl" :flatten="false" class="mio-avatar-content">
@@ -26,7 +26,8 @@
 	import { resolveIcon } from '@/components/mio-icon/index'
 	import { AVATAR_GROUP_KEY } from '@/shared/mio/avatar-context'
 	import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
-	import { createMotion } from '@/shared/mio/motion/index'
+	import { createMotion, type Playback } from '@/shared/mio/motion/index'
+	import { prefersReducedMotion } from '@/utils/mio/components/reduced-motion'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { resolveAvatarBorderColor, resolveAvatarSurfaceColors } from './core/avatar-colors'
@@ -43,7 +44,6 @@
 		resolveAvatarTextMetrics
 	} from './core/avatar-layout'
 	import { useAvatarImage } from './core/image-state'
-	import { prefersReducedMotion } from './core/reduced-motion'
 	import type { AvatarContentKind, AvatarDecorationSlotProps, AvatarProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -73,6 +73,10 @@
 	}>()
 
 	const group = inject(AVATAR_GROUP_KEY, null)
+	const groupMargin = computed(() => {
+		const half = group?.halfGap?.value
+		return half ? { marginLeft: half + 'px', marginRight: half + 'px' } : {}
+	})
 	const themeStore = useMioTheme()
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
@@ -94,7 +98,8 @@
 	// 几何尺寸：单项显式设置优先于组默认值。
 	const resolvedSize = computed(() => resolveAvatarSize(props.size ?? group?.size.value))
 	const resolvedShape = computed(() => props.shape ?? group?.shape.value ?? 'circle')
-	const resolvedCustomRadius = computed(() => props.radius ?? group?.radius.value)
+	// 单项指定形状后不沿用组的自定义半径。
+	const resolvedCustomRadius = computed(() => props.radius ?? (props.shape == null ? group?.radius.value : undefined))
 	const resolvedBorderWidth = computed(() =>
 		resolveAvatarBorderWidth(props.borderWidth ?? group?.borderWidth.value, resolvedSize.value)
 	)
@@ -179,6 +184,7 @@
 	// 仅在稳定内容类型切换时做轻微淡化与缩放，圆角切换独立经 Motion 过渡。
 	const contentEl = shallowRef<UniElement | null>(null)
 	let fx: ReturnType<typeof createMotion> | undefined
+	let contentTween: Playback | undefined
 	let radiusTrack: ReturnType<typeof createNumberTrack> | undefined
 	let lastKind = contentKind.value
 	let isMounted = false
@@ -207,12 +213,18 @@
 		if (next == null) return
 		const prev = lastKind
 		lastKind = next
-		if (!isMounted || prev == null || next === prev || prefersReducedMotion()) return
+		if (!isMounted || prev == null || next === prev) return
+		// 文本、图标和图片在短时间内接连变化时，共用内容层尚未结束的淡入。
+		if (prefersReducedMotion()) {
+			if (contentTween?.state === 'running') contentTween.finish()
+			return
+		}
+		if (contentTween?.state === 'running') return
 		const node = contentEl.value
 		if (node == null) return
 		try {
 			fx ??= createMotion()
-			fx.fromTo(node, { opacity: 0.72, scale: 0.94 }, {
+			contentTween = fx.fromTo(node, { opacity: 0.72, scale: 0.94 }, {
 				opacity: 1, scale: 1, duration: 180, ease: 'ease-out'
 			})
 		} catch {

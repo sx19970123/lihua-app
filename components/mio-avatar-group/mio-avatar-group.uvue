@@ -1,0 +1,381 @@
+<template>
+	<view class="mio-avatar-group" :class="props.rootClass" :style="rootStyle">
+		<view v-if="!dataMode" class="mio-avatar-group-inline" :style="inlineStyle">
+			<slot />
+		</view>
+		<view v-else ref="viewport" class="mio-avatar-group-viewport" :style="viewportStyle"
+			<!-- #ifdef WEB -->
+			:class="{ 'mio-avatar-group-preview': layout.focus }"
+			:tabindex="layout.focus ? 0 : -1" :role="layout.focus ? 'slider' : 'group'"
+			:aria-valuemin="1" :aria-valuemax="layout.memberCount" :aria-valuenow="activeIndex + 1"
+			:aria-valuetext="focused?.label" @keydown="keydown" @focusout="focusOut" @mousedown="mouseDown"
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			@touchmove="touchMove"
+			<!-- #endif -->
+			@touchstart="touchStart" @touchend="touchEnd($event, false)"
+			@touchcancel="touchEnd($event, true)">
+			<!-- 固定按钮在裁切区外。滚动容器始终整行宽，交接时只改变外层裁切。 -->
+			<view class="mio-avatar-group-clip" :style="clipStyle" :flatten="false">
+				<!-- Android 从 none 切到 horizontal 会恢复滚动条。让开关随方向变化，在启用横滚时重新下发 false。 -->
+				<scroll-view class="mio-avatar-group-scroll" :style="scrollStyle" :direction="nativeScroll ? 'horizontal' : 'none'"
+					<!-- #ifdef WEB -->
+					:scroll-left="scrollTarget"
+					<!-- #endif -->
+					<!-- #ifdef APP-ANDROID -->
+					:android-overscroll="nativeScroll"
+					:show-scrollbar="!nativeScroll"
+					<!-- #endif -->
+					<!-- #ifndef APP-ANDROID -->
+					:show-scrollbar="false"
+					<!-- #endif -->
+					<!-- #ifdef MP-WEIXIN -->
+					:enhanced="true"
+					<!-- #endif -->
+					:bounces="nativeScroll" @scroll="onScroll">
+					<view class="mio-avatar-group-track" :style="trackStyle"
+						<!-- #ifdef MP-WEIXIN -->
+						@touchmove="touchMove"
+						<!-- #endif -->
+						:flatten="false">
+						<view v-for="(cell, i) in memberRows" :key="cell.id" ref="nodes" :id="nodeId(cell)"
+							class="mio-avatar-group-cell" :flatten="false" :style="cellStyles[i]"
+							:class="{ 'mio-avatar-group-leaving': i >= layout.memberCount }"
+							<!-- #ifdef WEB || MP-WEIXIN -->
+							:aria-hidden="i >= layout.memberCount" :aria-label="cell.member?.label"
+							<!-- #endif -->
+							<!-- #ifdef WEB -->
+							:tabindex="i >= layout.memberCount || layout.focus ? -1 : 0"
+							:role="layout.focus ? 'presentation' : 'button'"
+							@mousedown="markCell(cell)"
+							@keydown="cellKeydown($event, cell)"
+							<!-- #endif -->
+							@touchstart="markCell(cell)"
+							@click="click(cell)">
+							<template v-if="cell.member">
+								<slot v-if="slots.item" name="item" :item="cell.member.item" :index="cell.member.index"
+									:size="layout.diameter" :focused="focused?.id === cell.id" :selected="detailId === cell.id" />
+								<mio-avatar v-else :src="cell.member.item.src" :text="cell.member.item.text"
+									:icon="cell.member.item.icon" :background="cell.member.item.background"
+									:color="cell.member.item.color" :max-length="cell.member.item.maxLength" />
+							</template>
+						</view>
+						<view v-if="hasTail && buttonCell" class="mio-avatar-group-tail"
+							:style="tailStyle" :flatten="false"
+							<!-- #ifdef WEB || MP-WEIXIN -->
+							aria-label="收拢" :aria-hidden="!showTail"
+							<!-- #endif -->
+							<!-- #ifdef WEB -->
+							:aria-expanded="true" :tabindex="showTail ? 0 : -1" role="button"
+							@mousedown="markCell(buttonCell)" @keydown="cellKeydown($event, buttonCell)"
+							<!-- #endif -->
+							@touchstart="markCell(buttonCell)" @click="showTail && click(buttonCell)">
+							<mio-avatar icon="chevron-left" />
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+			<view v-if="buttonCell" ref="control" class="mio-avatar-group-cell" :flatten="false"
+				:style="buttonStyle" :class="{ 'mio-avatar-group-leaving': counterHidden }"
+				<!-- #ifdef MP-WEIXIN -->
+				@touchmove="touchMove"
+				<!-- #endif -->
+				<!-- #ifdef WEB || MP-WEIXIN -->
+				:aria-label="layout.expanded ? '收拢' : counterText" :aria-hidden="counterHidden || showTail"
+				<!-- #endif -->
+				<!-- #ifdef WEB -->
+				:aria-expanded="props.expandable ? layout.expanded : undefined"
+				@mousedown="markCell(buttonCell)"
+				:tabindex="counterHidden || showTail ? -1 : 0" role="button" @keydown="cellKeydown($event, buttonCell)"
+				<!-- #endif -->
+				@touchstart="markCell(buttonCell)"
+				@click="!showTail && click(buttonCell)">
+				<template v-if="!layout.expanded || folding">
+					<slot v-if="slots.overflow" name="overflow" :count="counter.count"
+						:total="counter.total" :size="layout.diameter" />
+					<mio-avatar v-else>
+						<text class="mio-avatar-group-count mio-w-bold" :style="countStyle">{{ counterText }}</text>
+					</mio-avatar>
+				</template>
+				<view v-if="layout.expanded || folding" ref="arrow" class="mio-avatar-group-arrow" :style="arrowStyle" :flatten="false">
+					<view class="mio-avatar-group-shadow" :style="shadowStyle" :flatten="false" />
+					<mio-avatar icon="chevron-left" />
+				</view>
+			</view>
+		</view>
+		<view v-if="layout.focus || layout.expandedFocus" ref="tip" class="mio-avatar-group-tip" :style="tipStyle" :flatten="false">
+			<template v-for="member in tipRows" :key="member.id">
+				<slot v-if="slots.tip" name="tip" :item="member.item" :index="member.index" :label="member.label" />
+				<view v-else-if="member.label" class="mio-avatar-group-bubble" :style="{ maxWidth: tipStyle.width }">
+					<text class="mio-avatar-group-label mio-t-sm">{{ member.label }}</text>
+				</view>
+			</template>
+		</view>
+		<!-- @mio:omit :glass -->
+		<mio-popover v-if="canDetail || detailContent" :controller="popover"
+			:content-width="props.popoverProps?.contentWidth" :glass="props.popoverProps?.glass"
+			:root-class="props.popoverProps?.rootClass" :root-style="props.popoverProps?.rootStyle">
+			<template v-for="member in detailRows" :key="member.id">
+				<slot name="detail" :item="member.item" :index="member.index" :close="member.close" />
+			</template>
+		</mio-popover>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第二级：各端共用布局、单轴输入和 Motion，节点与量测按实例隔离。
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, provide, ref, watch } from 'vue'
+	import { onResize } from '@dcloudio/uni-app'
+	// #ifndef WEB
+	import { onPageScroll } from '@dcloudio/uni-app'
+	// #endif
+	import { AVATAR_GROUP_KEY } from '@/shared/mio/avatar-context'
+	import { createGroupStyles } from './core/styles'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { readOverlayArea } from '@/utils/mio/components/overlay-area'
+	import { observeElementSize, readElementRect, type ElementBox } from '@/utils/mio/components/measure'
+	import { createAvatarGroupContext } from './avatar-group-context'
+	import { createGroupDetail } from './core/detail'
+	import { createGroupInteraction } from './core/interaction'
+	import { createAvatarGroupMotion } from './core/motion'
+	import { createGroupTip } from './core/tip'
+	import { sameLayout, type Cell, type Member } from './core/layout'
+	import type {
+		AvatarGroupProps, AvatarGroupMember, AvatarGroupOverflow, AvatarGroupExpose,
+		AvatarGroupItemSlot, AvatarGroupTipSlot, AvatarGroupOverflowSlot, AvatarGroupDetailSlot
+	} from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<AvatarGroupProps>(), { expanded: undefined })
+	const emit = defineEmits<{
+		(e: 'click-item', value: AvatarGroupMember): void
+		(e: 'click-overflow', value: AvatarGroupOverflow): void
+		(e: 'update:expanded', value: boolean): void
+		(e: 'focus-change', value: AvatarGroupMember | null): void
+	}>()
+	const slots = defineSlots<{
+		default?(): unknown
+		item?(props: AvatarGroupItemSlot): unknown
+		overflow?(props: AvatarGroupOverflowSlot): unknown
+		tip?(props: AvatarGroupTipSlot): unknown
+		detail?(props: AvatarGroupDetailSlot): unknown
+	}>()
+
+	const ctx = createAvatarGroupContext(props, Boolean(slots.tip), Boolean(slots.detail))
+	onBeforeUpdate(() => { ctx.hasDetail.value = Boolean(slots.detail) })
+	const { viewport, nodes, tip, control, arrow, folding, nodeId, layout, focused, tipMember, dataMode } = ctx
+	provide(AVATAR_GROUP_KEY, ctx.defaults)
+	const owner = getCurrentInstance()?.proxy
+	const motion = createAvatarGroupMotion(ctx, createMotion)
+	const counter = ref<AvatarGroupOverflow>({ count: 0, total: 0 })
+	const counterText = computed(() => counter.value.count > 999 ? '999+' : '+' + counter.value.count)
+	const countStyle = computed(() => {
+		const size = Math.floor(layout.value.diameter * (counterText.value.length > 3 ? .27 : .34))
+		return { fontSize: size + 'px', lineHeight: Math.ceil(size * 1.2) + 'px' }
+	})
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const inlineStyle = computed(() => ({ marginLeft: -ctx.halfGap.value + 'px', marginRight: -ctx.halfGap.value + 'px' }))
+	const { canDetail, detailId } = ctx
+	const { popover, detailMember, content: detailContent, openDetail, closeDetail, syncDetail } = createGroupDetail(ctx, motion, measure)
+	// Vapor 卸载时仍可能读取插槽参数。用当前行的局部变量，避免延迟读取已经清空的 ref。
+	const detailRows = computed(() => detailContent.value ? [detailContent.value] : [])
+	const tipRows = computed(() => tipMember.value ? [tipMember.value] : [])
+	const { placeTip, refreshTip, tipStyle } = createGroupTip(ctx, measure, () =>
+		readOverlayArea((owner as { $page?: UniPage } | null | undefined)?.$page ?? null))
+
+	/** 事件保留输入项的原始索引与 key。 */
+	function memberEvent(member: Member) {
+		return { item: member.item, index: member.index, key: member.key }
+	}
+	/** 受控模式仅请求切换，等待调用方回写。 */
+	function activate(cell: Cell) {
+		if (ctx.hidden) return
+		const current = layout.value.cells.find(candidate => candidate.id === cell.id)
+		if (!current) return
+		if (current.member) {
+			if (canDetail.value) {
+				if (focused.value) reset()
+				openDetail(current.member)
+			}
+			emit('click-item', memberEvent(current.member))
+			return
+		}
+		if (counterHidden.value) return
+		const expand = !layout.value.expanded
+		if (expand) emit('click-overflow', { ...counter.value })
+		if (!props.expandable) return
+		if (props.expanded === undefined) ctx.open.value = expand
+		emit('update:expanded', expand)
+	}
+	// #ifdef WEB
+	/** 拖完再点成员或收拢按钮时，焦点仍在组内，不取消这次 mousedown。 */
+	function focusOut(event: FocusEvent) {
+		const next = event.relatedTarget as Node | null
+		if (next && (event.currentTarget as Element | null)?.contains(next)) return
+		reset()
+	}
+	/** 聚焦模式的成员按键交给外层，其余按键复用点击。 */
+	function cellKeydown(event: { key: string, stopPropagation: () => void, preventDefault: () => void }, cell: Cell) {
+		if (layout.value.focus && cell.member) return
+		if (event.key !== 'Enter' && event.key !== ' ') return
+		event.stopPropagation()
+		event.preventDefault()
+		tap(cell, true)
+	}
+	// #endif
+	/** 优先量取实例自己的视口。 */
+	async function measure(): Promise<ElementBox | null> {
+		const box = await readElementRect(viewport.value)
+		if (box && box.width > 0) return box
+		if (!owner || !dataMode.value || ctx.hidden) return null
+		return new Promise(resolve => {
+			try {
+				const query = uni.createSelectorQuery().in(owner)
+				query.select('.mio-avatar-group-viewport').boundingClientRect()
+				query.exec((boxes: ElementBox[]) => resolve(boxes?.[0] ?? null))
+			} catch { resolve(null) }
+		})
+	}
+
+	const { touchStart, touchMove, touchEnd, mouseDown, markCell, click, tap, keydown, reset, scroll, onScroll } = createGroupInteraction(ctx, {
+		measure, placeTip, activate, closeDetail, preview: motion.focus, release: motion.releaseFocus,
+		change: member => emit('focus-change', member ? memberEvent(member) : null)
+	})
+	const { native: nativeScroll, target: scrollTarget, hasTail, showTail } = scroll
+	const { activeIndex, memberRows, buttonCell, counterHidden, viewportStyle, clipStyle, trackStyle,
+		scrollStyle, tailStyle, cellStyles, buttonStyle, arrowStyle, shadowStyle } = createGroupStyles(ctx, scroll, Boolean(slots.item))
+
+	/** 页面滚动后结束本次预览，提示不逐帧跟随。 */
+	function dismissTip() {
+		if (focused.value) reset()
+	}
+	// #ifndef WEB
+	onPageScroll(dismissTip)
+	// #endif
+	// #ifdef WEB
+	watch(() => focused.value != null, (active, _, cleanup) => {
+		if (!active || typeof window === 'undefined') return
+		const onScroll = (event: Event) => {
+			if (event.target instanceof Element && viewport.value instanceof Element && !event.target.contains(viewport.value)) return
+			dismissTip()
+		}
+		window.addEventListener('scroll', onScroll, true)
+		cleanup(() => window.removeEventListener('scroll', onScroll, true))
+	})
+	// #endif
+
+	let turn = 0
+	/** 只接受本轮仍可见的量测结果。 */
+	async function refresh() {
+		if (!dataMode.value || ctx.hidden) return
+		const id = ++turn
+		await nextTick()
+		if (id !== turn) return
+		const box = await measure()
+		if (id !== turn || !box || !Number.isFinite(box.width) || box.width < 0) return
+		if (ctx.width.value === box.width) refreshTip(box)
+		else ctx.width.value = box.width
+		if (detailId.value != null) popover.refresh()
+	}
+	watch(viewport, (node, _, cleanup) => {
+		if (!node) return
+		const stop = observeElementSize(node, refresh)
+		cleanup(() => stop?.())
+		refresh()
+	}, { flush: 'post' })
+	watch([dataMode, rootStyle, () => props.rootClass], refresh, { flush: 'post' })
+	watch([layout, ctx.trigger, canDetail], ([next, trigger, detail], [previous, lastTrigger, lastDetail]) => {
+		const sameMode = trigger === lastTrigger && detail === lastDetail
+		syncDetail()
+		if (next.overflow) counter.value = { count: next.overflow, total: next.total }
+		if (previous && sameMode && sameLayout(previous, next)) {
+			motion.refreshMembers(next)
+			return
+		}
+		reset()
+		// 切换交互时清理上一次聚焦，紧接着打开的面板使用新布局。
+		motion.transitionTo(next, sameMode ? previous : undefined, scroll.overshoot)
+		scroll.sync(previous)
+	}, { immediate: true })
+	watch([() => props.expandable, () => props.expanded, dataMode], () => { ctx.open.value = false })
+	/** 页面隐藏时停止手势和动画，保留目标布局。 */
+	function hide() {
+		ctx.hidden = true
+		turn++
+		closeDetail()
+		reset()
+		scroll.sync()
+		motion.settle(layout.value)
+	}
+	onMounted(refresh)
+	onResize(() => { dismissTip(); refresh() })
+	onPageHide(hide)
+	onPageShow(() => { ctx.hidden = false; refresh() })
+	onBeforeUnmount(() => { hide(); motion.dispose() })
+	defineExpose<AvatarGroupExpose>({ refresh })
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/shadow.scss';
+
+	.mio-avatar-group, .mio-avatar-group-viewport {
+		position: relative;
+		width: 100%;
+		overflow: visible;
+	}
+	.mio-avatar-group-inline {
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		overflow: visible;
+	}
+	.mio-avatar-group-clip { position: absolute; overflow: hidden; }
+	.mio-avatar-group-scroll { height: 100%; flex-shrink: 0; align-self: flex-start; }
+	.mio-avatar-group-track { position: relative; flex-shrink: 0; }
+	.mio-avatar-group-cell, .mio-avatar-group-tail {
+		position: absolute;
+		justify-content: center;
+		align-items: center;
+		overflow: visible;
+	}
+	.mio-avatar-group-leaving { pointer-events: none; }
+	.mio-avatar-group-arrow {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+		pointer-events: none;
+	}
+	.mio-avatar-group-shadow {
+		@include mio-shadow-layer;
+		overflow: visible;
+		box-shadow: var(--mio-shadow-sm);
+	}
+	.mio-avatar-group-count { color: var(--mio-secondary-color); }
+	.mio-avatar-group-tip {
+		position: fixed;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+	}
+	.mio-avatar-group-bubble {
+		border-radius: var(--mio-radius-md);
+		padding: var(--mio-gap-xs) var(--mio-gap-sm);
+		background-color: var(--mio-emphasis-color);
+	}
+	.mio-avatar-group-label {
+		color: var(--mio-emphasis-bg);
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+	/* #ifdef WEB */
+	.mio-avatar-group-preview { touch-action: pan-y; user-select: none; }
+	.mio-avatar-group-preview .mio-avatar-group-track { touch-action: pan-y; }
+	.mio-avatar-group-cell, .mio-avatar-group-tail { cursor: pointer; user-select: none; }
+	/* #endif */
+</style>

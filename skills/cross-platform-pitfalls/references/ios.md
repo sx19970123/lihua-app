@@ -2,6 +2,22 @@
 
 iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用户真机反馈、录屏和模拟器观察。
 
+## 头像装饰圈底部被滚动内容裁切
+
+2026-12-20，HBuilderV 5.38，iPhone 17 Pro、iOS 26.5 模拟器，标准版 Vapor 独立工程。使用[头像组示例](../../../pages/component/avatar-group.uvue)的第二个自定义成员，48px 头像外的 54px 蓝圈底部被切平。外层裁切区高 86px，内部轨道高 70px、下移 8px。虽然外层仍有余量，装饰超出的 3px 在轨道底部消失。
+
+[头像组](../../../components/mio-avatar-group/mio-avatar-group.uvue)将上下各 8px 的绘制空间计入滚动轨道的高度，在轨道内部下移成员，同时保持裁切区的负偏移。头像和按钮仍同高，整组对外占高仍为 70px。保留横向裁切，防止成员从收拢箭头右侧露出。
+
+同一模拟器截图核对了 48px 折叠、展开和 64px 折叠三种情况，蓝圈底边均完整。Android 12 真机 Lite 独立工程也复测了 48px 的折叠、展开和再次收起。[组件回归](../../../scripts/mio-tests/avatar-group.mjs)检查装饰位置与命中原点。iOS 真机和超出预留范围的自定义装饰仍需另行验证。
+
+## 模板引用已就绪，动画仍直接跳到终点
+
+2026-12-20，HBuilderV 5.38，iOS Vapor。用户反馈真机上头像组展开、收拢和成员增删都没有动画。在 iPhone 17 Pro、iOS 26.5 模拟器的独立工程复现。第一个 `nextTick` 已拿到模板引用，读取 `node.id` 始终为 `undefined`，同一节点的 `node.getAttribute('id')` 能读到模板 ID。继续等待 100ms 也没有改变。旧逻辑因此在创建 Motion 场景前直接落位。
+
+[头像组](../../../components/mio-avatar-group/core/motion.ts)用 `getAttribute('id')` 建表，按成员的稳定 ID 配对。向中间插入第 7 人时，布局顺序是 1、2、7、3、4、5，引用顺序仍为 1、2、3、4、5、7。不要在缺少 ID 时按下标配对。先对照引用、属性与预期 ID，再决定是否需要等待挂载。
+
+模拟器在 Lite 脚本路径和已链接插件的标准版 `ios` 路径均量到四种操作的多个中间位置。标准版缺少插件时也验证了脚本回退。[回归测试](../../../scripts/mio-tests/avatar-group.mjs)使用只提供 `getAttribute` 的模拟节点，检查中途折返与插入项透明度。原真机仍需复测。
+
 ## ⑧ 提高 z-index 后内容仍被盖住
 
 2026-11-25，用户真机反馈。iOS Vapor 中，分段器内容在静态父级内部设相对定位和 `z-index: 3`，仍被父级的兄弟滑块（绝对定位、层级 2）遮挡。

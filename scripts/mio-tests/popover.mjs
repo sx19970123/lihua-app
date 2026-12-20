@@ -2093,3 +2093,61 @@ test('安卓同一张卡片反复开合，重建节点时模板仍带有预览�
         assert.equal(item.hidden.at(-1), false)
     }
 })
+
+test('动态锚点共用普通面板，透明遮罩、无预览副本，重排后刷新并只释放一次', async t => {
+    const controller = usePopover()
+    const { state, dim } = await fixture(t, controller)
+    const calls = []
+    let x = 40
+    const request = {
+        value: { id: 2 }, readRect: async () => box(x, 120, 40, 40),
+        onClose: () => calls.push('closing'), onClosed: () => calls.push('closed')
+    }
+    assert.equal(controller.openAt(request), true)
+    assert.equal(controller.openAt(request), false)
+    await flush()
+    t.mock.timers.tick(360)
+    assert.equal(state.ctx.phase.value, 'open')
+    assert.equal(state.slotValue.value.id, 2)
+    assert.equal(state.ctx.request.value, null)
+    assert.equal(state.ctx.placement.value.left, 40)
+    assert.equal(state.transparentMask.value, true)
+    assert.equal(state.ctx.layout.value.preview, undefined)
+    assert.deepEqual(dim, [])
+    x = 80
+    controller.refresh()
+    await flush()
+    assert.equal(state.ctx.placement.value.left, 80)
+    const { mask } = await renderOverlay(state)
+    mask.props.onClick({})
+    controller.close()
+    assert.deepEqual(calls, ['closing'])
+    assert.equal(state.slotValue.value.id, 2)
+    t.mock.timers.tick(180)
+    await flush()
+    assert.deepEqual(calls, ['closing', 'closed'])
+    assert.equal(state.slotValue.value, undefined)
+    assert.equal(state.ctx.dynamicAnchor.value, null)
+})
+
+test('动态锚点量测中取消、离页与重新打开不会串到下一个成员', async t => {
+    const controller = usePopover()
+    const { state, hide } = await fixture(t, controller)
+    const events = []
+    let resolve
+    controller.openAt({ value: 1, readRect: () => new Promise(done => { resolve = done }),
+        onClose: () => events.push('close'), onClosed: () => events.push('done') })
+    await flush()
+    controller.close()
+    assert.deepEqual(events, ['close', 'done'])
+    assert.equal(controller.openAt({ value: 2, readRect: async () => box(120, 200, 48, 48),
+        onClosed: () => events.push('left') }), true)
+    resolve(box(20, 190, 48, 48))
+    await flush()
+    t.mock.timers.tick(360)
+    assert.equal(state.slotValue.value, 2)
+    assert.equal(state.ctx.phase.value, 'open')
+    hide()
+    assert.deepEqual(events, ['close', 'done', 'left'])
+    assert.equal(state.blocking.value, false)
+})

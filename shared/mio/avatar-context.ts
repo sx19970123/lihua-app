@@ -9,6 +9,8 @@ export type AvatarShape = 'circle' | 'rounded' | 'square'
 
 /** 头像组向子头像提供的默认外观配置，单项显式属性优先。 */
 export interface AvatarGroupContext {
+	/** 仅直接组合时由子头像分担横向间距。 */
+	halfGap?: ComputedRef<number>
 	size: ComputedRef<AvatarSize | undefined>
 	shape: ComputedRef<AvatarShape | undefined>
 	radius: ComputedRef<number | undefined>

@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef } from 'vue'
 import type { MioMaskExpose } from '@/components/mio-mask/types'
-import type { MioPopoverHost, MioPopoverRequest } from './types'
+import type { MioPopoverAnchor, MioPopoverHost, MioPopoverRequest } from './types'
 import type { MotionTarget, PopoverPlatform } from './core/popover-platform'
 import { validBox } from '@/utils/mio/components/measure'
 import type { Box } from './core/popover-layout'
@@ -24,6 +24,7 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 	const dragEl = ref<UniElement | null>(null)
 	const mask = ref<MioMaskExpose | null>(null)
 	const request = shallowRef<MioPopoverRequest | null>(null)
+	const dynamicAnchor = shallowRef<MioPopoverAnchor | null>(null)
 	const widthLimit = ref<number | null>(null)
 	const placement = shallowRef<PanelPlan | null>(null)
 	const bounds = shallowRef<{ area: Box, top: number } | null>(null)
@@ -55,7 +56,7 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 		}
 	})
 	const scroll = createPopoverScroll(placement)
-	const ctx = { page, anchor, layer, frame, viewport, body, preview, mask, request, widthLimit, placement, phase, motion, scroll, bounds, branches }
+	const ctx = { page, anchor, dynamicAnchor, layer, frame, viewport, body, preview, mask, request, widthLimit, placement, phase, motion, scroll, bounds, branches }
 	const visibility = createPopoverVisibility(ctx, deferPreviewRelease)
 
 	/** 只有空闲的宿主可以接收新卡片。 */
@@ -74,6 +75,13 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 	}
 
 	const host: MioPopoverHost = {
+		openAt(next) {
+			if (rendered.value) return false
+			dynamicAnchor.value = next
+			visibility.open()
+			return true
+		},
+		refresh: visibility.refresh,
 		open(next) {
 			if (phase.value === 'preparing' ? request.value !== next : !accept(next)) return false
 			visibility.open()

@@ -7,6 +7,12 @@
 - 跨端组件常规量测用 `getBoundingClientRectAsync()`。诊断时把同一轮数据放在一起，避免持续同步量测或每帧打印干扰结果。见 [Android ④⑤](android.md) 和[微信 ③](weixin.md)。
 - 动效复现同时保留起止与中间帧。先验证输入与执行路径，再比较同一属性是否同时由模板、命令式写入和动画控制。记录最早出现差异的一层。适配放在该层，复测未改的分支。
 
+## App 开发编译提示 view 不支持网页属性
+
+2026-12-20，HBuilderV 5.38，Android、iOS、鸿蒙 Vapor。用同一份头像组示例开发编译，两个 `view` 上的 `tabindex`、`role` 和 `aria-*` 共触发 10 条 `Property … is not supported on '<view>'` 警告。发行编译未提示，复测需要包含开发模式。
+
+[头像组](../../../components/mio-avatar-group/mio-avatar-group.uvue)在标签内按属性做条件编译。Web 保留键盘、鼠标和无障碍属性，微信保留成员的 `aria-label`、`aria-hidden`，各端共享触摸和点击。三个 App 端用 Lite 工程重新开发编译后均为 0 条。[五端模板回归](../../../scripts/mio-tests/avatar-group.mjs)检查渲染后的属性和事件，Chrome 验证键盘和指针操作。未验证真机读屏。
+
 ## ① 相同行高差出上下内边距之和
 
 2026-11-22 诊断卡。`min-height: 38px` 加上下各 8px，iOS 和 Android Vapor 实测总高 54px，显式 `box-sizing: border-box` 也未改变结果。微信和 Web 对照为 38px。同组 `max-height: 38px` 的树行两端都为 38px。鸿蒙未参加该轮对照。
