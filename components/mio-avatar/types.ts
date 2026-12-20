@@ -1,5 +1,6 @@
 import type { StyleValue } from 'vue'
 import type { AvatarShape, AvatarSize } from '@/shared/mio/avatar-context'
+import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
 
 export type { AvatarPresetSize, AvatarShape, AvatarSize } from '@/shared/mio/avatar-context'
 
@@ -43,3 +44,8 @@ export interface AvatarProps {
 	/** 描边宽度（px），计入总尺寸。 */
 	borderWidth?: number
 }
+
+/** 配置沿用公共三档，扩展档与像素尺寸由实例指定。 */
+export interface AvatarConfig extends
+	Pick<MioGlobalConfig, 'size' | 'motion'>,
+	Pick<AvatarProps, 'shape' | 'radius' | 'color' | 'background' | 'borderColor' | 'borderWidth'> {}

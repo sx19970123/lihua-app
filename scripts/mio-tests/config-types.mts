@@ -1,0 +1,118 @@
+// tsc -p scripts/mio-tests/tsconfig.config-types.json
+import type { MioConfig } from '@/shared/mio/config/types/index'
+import type { ButtonProps } from '@/components/mio-button/types'
+import type { SwitchProps } from '@/components/mio-switch/types'
+import type { AvatarProps } from '@/components/mio-avatar/types'
+import type { AvatarGroupProps } from '@/components/mio-avatar-group/types'
+
+// 独立编译时只补足类型依赖用到的宿主 API，不替换组件和配置类型。
+declare global {
+	interface UniElement {
+		getBoundingClientRectAsync(): Promise<{ left: number, top: number, width: number, height: number }>
+	}
+	class UniResizeObserver {
+		constructor(callback: () => void)
+		observe(element: UniElement): void
+		disconnect(): void
+	}
+	const uni: { getDeviceInfo(): { osVersion?: string } }
+}
+
+declare function check(config: MioConfig): void
+
+check({})
+check({
+	size: 'medium', round: true, disabled: false, readonly: true, motion: 'full', frameRate: 'maximum', haptic: false,
+	theme: { primary: '#6366f1', success: '#16a34a', warning: '#d97706', danger: '#dc2626' },
+	platform: {
+		app: { size: 'large' },
+		'app-ios': { haptic: true },
+		'app-android': { frameRate: 'system' },
+		'app-harmony': { disabled: true },
+		web: { readonly: false, round: false },
+		mp: { motion: 'essential', theme: { primary: '#07c160' } },
+		'mp-weixin': { size: 'small' }
+	},
+	button: {
+		size: 'medium', round: true, disabled: false, motion: 'essential', opticalAlignment: false,
+		platform: { mp: { round: false, size: 'medium', color: 'primary' } }
+	},
+	switch: {
+		size: 'small', round: false, disabled: false, motion: 'full', haptic: true, frameRate: 'system',
+		elastic: false, checkedColor: 'success', uncheckedColor: '', thumbColor: '#fff',
+		platform: { web: { maxStretch: 0, readonly: false } }
+	},
+	avatar: {
+		size: 'large', motion: 'essential', color: '#fff', background: 'primary',
+		platform: { app: { shape: 'rounded', radius: 0, borderColor: '#000', borderWidth: 0 } }
+	},
+	avatarGroup: {
+		size: 'medium', motion: 'full', gap: -8, stackOrder: 'left',
+		avatarProps: { shape: 'circle', radius: 0, borderColor: '#fff', borderWidth: 2 },
+		platform: { 'mp-weixin': { gap: 0, avatarProps: { borderWidth: 0 } } }
+	}
+})
+check({ size: undefined, theme: { danger: undefined }, button: { round: undefined } })
+
+// @ts-expect-error 旧尺寸仅在运行时容错
+check({ size: 'default' })
+// @ts-expect-error 未知尺寸
+check({ button: { size: 'sahdkhasjk' } })
+// @ts-expect-error 非法动效强度
+check({ motion: 'reduced' })
+// @ts-expect-error 刷新率只接受 Motion 策略
+check({ frameRate: 120 })
+// @ts-expect-error 只读开关为布尔值
+check({ readonly: 'false' })
+// @ts-expect-error 胶囊偏好为布尔值
+check({ round: 'circle' })
+// @ts-expect-error 明暗模式由宿主管理
+check({ theme: { mode: 'dark' } })
+// @ts-expect-error 语义色为字符串
+check({ platform: { web: { theme: { primary: 123 } } } })
+// @ts-expect-error 未支持的平台
+check({ platform: { ios: {} } })
+// @ts-expect-error 公共平台配置不能包含组件
+check({ platform: { mp: { size: 'small', button: { round: true } } } })
+// @ts-expect-error 公共平台配置不能递归嵌套
+check({ platform: { app: { platform: { web: {} } } } })
+// @ts-expect-error 组件平台配置不能递归嵌套
+check({ switch: { platform: { mp: { platform: {} } } } })
+// @ts-expect-error Button 未选择只读能力
+check({ button: { readonly: true } })
+// @ts-expect-error Switch 不能使用 Button 专属字段
+check({ switch: { platform: { web: { opticalAlignment: true } } } })
+// @ts-expect-error 组件不能单独声明整套主题
+check({ button: { theme: { primary: 'red' } } })
+// @ts-expect-error 倒计时状态不继承
+check({ button: { countdown: { deadline: 123 } } })
+// @ts-expect-error 不允许确认回调
+check({ switch: { beforeChange: () => true } })
+// @ts-expect-error 原生开关不进入公共配置
+check({ switch: { useNative: true } })
+// @ts-expect-error 玻璃参数不进入公共配置
+check({ button: { glass: { enabled: true } } })
+// @ts-expect-error 头像保留独立轮廓
+check({ avatar: { round: true } })
+// @ts-expect-error 头像图片地址属于实例
+check({ avatar: { src: 'avatar.jpg' } })
+// @ts-expect-error 头像扩展尺寸留给直接设置
+check({ avatar: { size: 'xl' } })
+// @ts-expect-error 头像组配置只取公共三档
+check({ avatarGroup: { size: 48 } })
+// @ts-expect-error 组内子项尺寸由组统一决定
+check({ avatarGroup: { avatarProps: { size: 'small' } } })
+// @ts-expect-error 组内成员数据不进入配置
+check({ avatarGroup: { items: [] } })
+// @ts-expect-error 未登记组件不进入配置
+check({ popoverTrigger: {} })
+
+// 配置变更不应改写旧 Props 的字面量、扩展尺寸和事件能力。
+const button = { size: 'default', type: 'default', round: false } satisfies ButtonProps
+const toggle = { size: 'default', thumbShape: 'capsule', beforeChange: () => true } satisfies SwitchProps
+const avatar = { size: 'xl' } satisfies AvatarProps
+const group = { size: 48, avatarProps: { borderWidth: 0 } } satisfies AvatarGroupProps
+// @ts-expect-error 不向 Props 添加配置专用字段
+const direct = { motion: 'full' } satisfies ButtonProps
+// @ts-expect-error 平台覆盖仅用于配置
+const directSwitch = { platform: { web: { size: 'small' } } } satisfies SwitchProps

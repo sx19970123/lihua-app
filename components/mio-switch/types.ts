@@ -1,5 +1,6 @@
 import type { StyleValue } from 'vue'
 import type { IconName } from '@/components/mio-icon/types'
+import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
 
 export type SwitchValue = boolean | number | string
 export type SwitchSize = 'small' | 'default' | 'large'
@@ -44,3 +45,7 @@ export interface SwitchProps {
 	rootClass?: string
 	rootStyle?: StyleValue
 }
+
+export interface SwitchConfig extends
+	Pick<MioGlobalConfig, 'size' | 'round' | 'disabled' | 'readonly' | 'motion' | 'frameRate' | 'haptic'>,
+	Pick<SwitchProps, 'elastic' | 'maxStretch' | 'checkedColor' | 'uncheckedColor' | 'thumbColor'> {}

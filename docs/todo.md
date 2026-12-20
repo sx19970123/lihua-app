@@ -165,6 +165,11 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 优先完善早期为 App 单一场景编写的组件。换到另一个 uni-app x 项目后，常见用法应能直接实现，默认搭配自然，操作中断或失败后可以恢复。Input 和 Tree 的通用能力缺口最大。Input、Checkbox、Radio 的交互重点参考 [Slider](./mio-ui.md#滑块) 和 [Stepper](./mio-stepper.md) 的按压、状态切换和回位体验。
 
 - [x] 2026-12-17 对照公开接口、[Demo](../pages/component/menu.uvue) 和实际调用，初步盘点了[发布清单](../scripts/mio-components.json)内的 51 个组件和清单外的 5 个菜单与预览组件。已列出 [6 组重点完善项](#重点完善)和 [7 组针对性增强项](#针对性增强)，共涉及 18 个组件。尚未逐个完成真机视觉复审。
+- [x] ConfigProvider P0 已建立[专项计划与多窗口进度](./mio-config-provider.md#多窗口进度)。
+- [x] ConfigProvider P1～P3 已完成公共类型、四个试点组件的配置契约、按字段解析和响应式读取，见[验证记录](./mio-config-provider.md#p3-验证记录)。
+- [ ] ConfigProvider P4 完成 `createMio`、公共导出、Provider 组件与示例，联调两个入口。
+- [ ] ConfigProvider P5 验证 Button、Switch、Avatar 与 AvatarGroup，固化组件接入规范。
+- [ ] ConfigProvider P6 随下方七批计划[逐组件适配](./mio-config-provider.md#逐组件进度)，按[配置与动效分工](./mio-component-motion.md#configprovider-如何接入)核对零配置默认值、局部覆盖、动态更新与动效偏好。
 - [ ] 每批先核对现有用法和复现场景，优先解决误操作、值丢失和跨端行为差异。下列新增能力按实际需求取舍，保留已有公开行为，单页业务逻辑留给调用方。
 
 ### 开发顺序与工期

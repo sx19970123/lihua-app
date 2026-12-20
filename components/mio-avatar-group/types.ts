@@ -1,6 +1,7 @@
 import type { StyleValue } from 'vue'
 import type { AvatarProps, AvatarSize } from '@/components/mio-avatar/types'
 import type { MioPopoverProps } from '@/components/mio-popover/types'
+import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
 
 /** 面板外观可调整，定位、开合及当前成员由头像组维护。 */
 export type AvatarGroupPopoverProps = Pick<MioPopoverProps, 'contentWidth' | 'rootClass' | 'rootStyle'>
@@ -43,6 +44,10 @@ export interface AvatarGroupProps {
 	/** 只在提供 detail 插槽并使用 click 时创建共享面板。 */
 	popoverProps?: AvatarGroupPopoverProps
 }
+
+export interface AvatarGroupConfig extends
+	Pick<MioGlobalConfig, 'size' | 'motion'>,
+	Pick<AvatarGroupProps, 'gap' | 'stackOrder' | 'avatarProps'> {}
 
 export interface AvatarGroupExpose {
 	/** 宿主布局改变后重新量取可用宽度并更新昵称和名片位置。 */

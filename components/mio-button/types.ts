@@ -1,6 +1,7 @@
 import type { StyleValue } from 'vue'
 import type { GlassOptions } from '@/utils/mio/components/glass'
 import type { IconName } from '@/components/mio-icon/types'
+import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
 
 export type ButtonSize = 'small' | 'default' | 'large'
 export type ButtonType = 'primary' | 'default' | 'secondary' | 'dashed' | 'text' | 'link'
@@ -80,6 +81,10 @@ export interface ButtonProps {
 	/** 可选的 iOS 玻璃表面。 */
 	glass?: ButtonGlassOptions
 }
+
+export interface ButtonConfig extends
+	Pick<MioGlobalConfig, 'size' | 'round' | 'disabled' | 'motion'>,
+	Pick<ButtonProps, 'opticalAlignment' | 'color'> {}
 
 export interface ButtonIconSlotProps {
 	iconSize: number

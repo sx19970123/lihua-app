@@ -1,0 +1,12 @@
+{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"paths": { "@/*": ["../../*"] },
+		"types": [],
+		"strict": true,
+		"noEmit": true
+	},
+	"files": ["config-types.mts", "config-reader.mts"]
+}
