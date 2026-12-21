@@ -2,115 +2,21 @@ import { cleanup } from '../core/ownership'
 import type { Clock } from '../core/clock'
 import { curveFor } from '../core/easing'
 import { Expression, finite } from './expression'
-import { describeTrack, stationary, type SceneTrack } from './scene-plan'
+import { describeSpans, stationary, type SceneTrack } from './scene-plan'
 import { milliseconds, sample, velocity, type Track } from '../core/timeline'
-import type { MotionValue, MotionValueOptions, MotionValueSnapshot, Playback, PlaybackState, Spring, NativePath } from '../types'
+import type { Motion, MotionValue, MotionValueOptions, MotionValueSnapshot, Playback, PlaybackState, Spring } from '../types'
+import { Source, type Driver } from './value-source'
+import { valueScheduler } from './value-scheduler'
+import { valueBatches } from './value-batch'
 
-type Render = (now: number) => void
-
-/** 一个输入只能归一组平台时钟所有。第二个观察者挂载前整组迁回通用时钟。 */
-export interface SceneClock {
-	readonly path: 'web' | NativePath
-	readonly origin: 'web-animation' | 'native-frame'
-	inspect(now: number): boolean
-	refresh(now: number): void
-	submit(now: number): void
-	fallback(reason: string): void
-}
-
-interface Driver {
-	/** 本轮进入运行队列的顺序，恢复播放时排到队尾。 */
-	id: number
-	fallback(message: string): void
-	pack(now: number): SceneTrack
-	align(position: number, now: number): void
-	route(): void
-	settle(now: number): void
-	handle: Playback
-	at(now: number): number
-	snapshot(now: number): MotionValueSnapshot
-	advance(now: number, dirty: Set<Render>, after: (() => void)[]): void
-}
-
-export class Source {
-	peer: SceneClock | null = null
-	scriptReason: string | null = null
-	readonly observers = new Set<Render>()
-	private projected = false
-	current: number
-	job: Driver | null = null
-
-	constructor(initial: number) { this.current = finite(initial) }
-
-	at(now: number) { return this.job ? this.job.at(now) : this.current }
-
-	// 两帧间新挂载的场景可能先呈现了轨迹上的位置，下一次复位仍须通知它。
-	forScene(now: number) {
-		const value = this.at(now)
-		if (value !== this.current) this.projected = true
-		return value
-	}
-
-	inspect(now: number): MotionValueSnapshot {
-		return this.job ? this.job.snapshot(now) : {
-			value: this.current, velocity: 0, target: null, phase: 'idle', remaining: 0, timestamp: now, source: 'trajectory'
-		}
-	}
-
-	snapshot(now: number): MotionValueSnapshot {
-		const native = this.peer?.inspect(now)
-		const frame = this.inspect(now)
-		return native && this.peer ? { ...frame, source: this.peer.origin } : frame
-	}
-
-	update(next: number, now: number, dirty?: Set<Render>) {
-		if (this.peer) {
-			// 换目标、暂停、反向等都可能保留相同的数值，但改变了后续播放。
-			this.current = finite(next)
-			this.peer.submit(now)
-			return
-		}
-		if (!this.projected && this.current === next) return
-		this.projected = false
-		this.current = finite(next)
-		if (dirty) {
-			for (const render of this.observers) dirty.add(render)
-		} else {
-			for (const render of Array.from(this.observers)) render(now)
-		}
-	}
-}
-
-/** 同实例共用一条帧订阅。先推进所有输入，再更新依赖它们的场景，最后结算完成事件。 */
-export function valueScope(clock: Clock, forced: boolean, disposing: () => boolean) {
+/** 创建运动值与播放句柄。平台接管和脚本调度共用同一条轨道。 */
+export function valueScope(fx: Motion, clock: Clock, forced: boolean, disposing: () => boolean) {
+	const batch = valueBatches(fx, clock)
 	const sources = new WeakMap<MotionValue, Source>()
 	const active = new Set<Driver>()
-	const running = new Set<Driver>()
+	const scheduler = valueScheduler(clock)
 	const reason = forced ? '已指定兼容实现' : '共享运动值使用通用时钟'
 	let sequence = 0
-	let unsubscribe: (() => void) | null = null
-
-	function schedule() {
-		if (!running.size) {
-			unsubscribe?.()
-			unsubscribe = null
-		} else if (!unsubscribe) {
-			const dirty = new Set<Render>()
-			const after: (() => void)[] = []
-			const off = clock.subscribe(now => {
-				if (off !== unsubscribe) return
-				try {
-					for (const job of running) job.advance(now, dirty, after)
-					for (const render of dirty) render(now)
-					for (const settle of after) settle()
-				} finally {
-					dirty.clear()
-					after.length = 0
-				}
-			})
-			unsubscribe = off
-		}
-	}
 
 	function resolve(input: MotionValue): Source {
 		const source = sources.get(input)
@@ -120,19 +26,20 @@ export function valueScope(clock: Clock, forced: boolean, disposing: () => boole
 
 	// 只把不可扩展的句柄交给调用方，避免响应式容器代理身份或跟踪内部帧状态。
 	class Value extends Expression implements MotionValue {
-		get value(): number { return resolve(this).at(clock.now()) }
-		get velocity(): number { return resolve(this).inspect(clock.now()).velocity }
-		get target(): number | null { return resolve(this).inspect(clock.now()).target }
+		get value(): number { return resolve(this).at(batch.now()) }
+		get velocity(): number { return resolve(this).job?.velocityAt(batch.now()) ?? 0 }
+		get target(): number | null { return resolve(this).job?.target() ?? null }
 		async snapshot(): Promise<MotionValueSnapshot> { return resolve(this).snapshot(clock.now()) }
 		stop() { resolve(this).job?.handle.cancel() }
 		set(next: number) {
 			finite(next)
 			const source = resolve(this)
-			const stamp = clock.now()
-			source.peer?.refresh(stamp)
+			if (source.unchanged(next)) return
+			const stamp = batch.now()
+			batch.refresh(source.peer, stamp)
 			const previous = source.job
 			source.job = null
-			try { source.update(next, stamp) } finally { previous?.handle.cancel() }
+			try { source.update(next, stamp, batch.dirty) } finally { previous?.handle.cancel() }
 		}
 		to(target: number, options: MotionValueOptions = {}): Playback {
 			return drive(resolve(this), finite(target), options)
@@ -149,8 +56,8 @@ export function valueScope(clock: Clock, forced: boolean, disposing: () => boole
 		const length = milliseconds(options.duration ?? 300)
 		const duration = milliseconds(start + length)
 		const curve = curveFor(options.ease, length)
-		const now = clock.now()
-		input.peer?.refresh(now)
+		const now = batch.now()
+		batch.refresh(input.peer, now)
 		const from = input.at(now)
 		const span = { start, end: duration, from, to: target, curve }
 		const track: Track = { key: 'value', implicit: false, spans: [span] }
@@ -160,6 +67,8 @@ export function valueScope(clock: Clock, forced: boolean, disposing: () => boole
 		let position = 0, started = now, direction = 1
 		let error: string | null = null
 		let sampled = -1, result = from
+		// 只在首次交给平台时编码曲线，换向、跳转与其他输入的命令复用同一条不可变轨道。
+		let spans: SceneTrack['spans'] | undefined
 
 		function time(stamp: number) {
 			if (state !== 'running') return position
@@ -178,12 +87,21 @@ export function valueScope(clock: Clock, forced: boolean, disposing: () => boole
 			return direction === 1 ? duration - t : t
 		}
 
+		/** 单独读速度时不构造快照，读取目标时也无需对曲线求导。 */
+		function speed(t: number) {
+			return state === 'paused' || !remaining(t) ? 0 : direction * velocity(track, t)
+		}
+
+		function nextChange(t: number, stamp: number) {
+			if (from === target || (direction < 0 && (t < start || (t === start && length > 0)))) return stamp + remaining(t)
+			return direction > 0 && t < start ? stamp + start - t : 0
+		}
+
 		function remove(next: PlaybackState) {
 			if (!active.delete(job)) return false
 			state = next
-			running.delete(job)
 			if (input.job === job) input.job = null
-			schedule()
+			scheduler.stop(job)
 			return true
 		}
 
@@ -201,85 +119,85 @@ export function valueScope(clock: Clock, forced: boolean, disposing: () => boole
 
 		function run() {
 			native = input.peer?.path
-			if (native) running.delete(job)
-			else running.add(job)
-			try { schedule() } catch (cause) { fail(cause) }
+			if (native) return scheduler.stop(job)
+			job.wakeAt = nextChange(position, started)
+			scheduler.run(job)
 		}
 
 		function seek(t: number, stamp: number) {
 			position = t
 			started = stamp
-			input.update(read(t), stamp)
+			input.update(read(t), stamp, batch.dirty)
 			if (state === 'running' && remaining(position) === 0) close('finished')
+			else if (state === 'running' && !input.peer) run()
 		}
 
 		const handle: Playback = {
 			get state() { return state },
-			get time() { return time(clock.now()) },
+			get time() { return time(batch.now()) },
 			duration,
 			get path() { return !duration ? 'instant' : native ?? 'script' },
 			get reason() { return error ?? (duration && !native ? fallback ?? reason : null) },
 			pause() {
 				if (state !== 'running') return
-				const stamp = clock.now()
-				if (input.job === job) input.peer?.refresh(stamp)
+				const stamp = batch.now()
+				if (input.job === job) batch.refresh(input.peer, stamp)
 				position = time(stamp)
 				state = 'paused'
-				running.delete(job)
-				schedule()
-				input.update(read(position), stamp)
+				scheduler.stop(job)
+				input.update(read(position), stamp, batch.dirty)
 			},
 			resume() {
 				if (state !== 'paused') return
-				started = clock.now()
-				input.peer?.refresh(started)
+				started = batch.now()
+				batch.refresh(input.peer, started)
 				job.id = ++sequence
 				state = 'running'
 				if (remaining(position)) {
 					run()
-					input.peer?.submit(started)
+					if (input.peer) input.update(read(position), started, batch.dirty)
 				}
 				else handle.finish()
 			},
 			reverse() {
 				if (input.job !== job) return
-				const stamp = clock.now()
-				input.peer?.refresh(stamp)
+				const stamp = batch.now()
+				batch.refresh(input.peer, stamp)
 				const t = time(stamp)
 				direction *= -1
 				seek(t, stamp)
 			},
 			seek(ms) {
 				if (input.job !== job) return
-				const stamp = clock.now()
-				input.peer?.refresh(stamp)
+				const stamp = batch.now()
+				batch.refresh(input.peer, stamp)
 				seek(Math.max(0, Math.min(duration, finite(ms))), stamp)
 			},
 			cancel() {
 				if (!active.has(job)) return
-				const stamp = clock.now()
-				if (input.job === job) input.peer?.refresh(stamp)
+				const stamp = batch.now()
+				if (input.job === job) batch.refresh(input.peer, stamp)
 				position = time(stamp)
 				started = stamp
 				if (input.job === job) {
 					if (input.peer) input.job = null
-					input.update(read(position), stamp)
+					input.update(read(position), stamp, batch.dirty)
 				}
 				close('cancelled')
 			},
 			finish() {
 				if (input.job !== job) return
-				const stamp = clock.now()
-				input.peer?.refresh(stamp)
+				const stamp = batch.now()
+				batch.refresh(input.peer, stamp)
 				position = direction === 1 ? duration : 0
 				started = stamp
-				input.update(direction === 1 ? target : from, stamp)
+				input.update(direction === 1 ? target : from, stamp, batch.dirty)
 				if (!remaining(position)) close('finished')
 			}
 		}
 
 		const job: Driver = {
-			id: ++sequence, handle,
+			id: ++sequence, handle, fail, wakeAt: 0,
 			fallback(message) {
 				if (forced || fallback || !duration || input.job !== job) return
 				fallback = message
@@ -292,8 +210,10 @@ export function valueScope(clock: Clock, forced: boolean, disposing: () => boole
 			},
 			pack(stamp) {
 				const t = time(stamp)
-				return state === 'running' && remaining(t) ?
-					describeTrack(track, read(t), t, duration, direction) : stationary(read(t))
+				const value = read(t)
+				if (state !== 'running' || !remaining(t)) return stationary(value)
+				spans ??= describeSpans(track)
+				return { value, position: t, duration, direction, spans }
 			},
 			align(t, stamp) {
 				if (state !== 'running') return
@@ -308,18 +228,20 @@ export function valueScope(clock: Clock, forced: boolean, disposing: () => boole
 				close('finished')
 			},
 			at: stamp => read(time(stamp)),
+			target: () => direction === 1 ? target : from,
+			velocityAt: stamp => speed(time(stamp)),
 			snapshot(stamp) {
 				const t = time(stamp)
 				return {
 					value: read(t),
-					velocity: state === 'paused' || !remaining(t) ? 0 : direction * velocity(track, t),
-					target: direction === 1 ? target : from,
+					velocity: speed(t), target: job.target(),
 					phase: state === 'paused' ? 'paused' : t < start ? 'delayed' : 'running',
 					remaining: remaining(t), timestamp: stamp, source: 'trajectory'
 				}
 			},
 			advance(stamp, dirty, after) {
 				const t = time(stamp)
+				job.wakeAt = nextChange(t, stamp)
 				try {
 					input.update(read(t), stamp, dirty)
 				} catch (cause) {
@@ -347,14 +269,14 @@ export function valueScope(clock: Clock, forced: boolean, disposing: () => boole
 			if (input.job !== job) return handle
 			if (!duration) handle.finish()
 			else {
-				input.update(from, now)
+				input.update(from, now, batch.dirty)
 				if (input.job === job && state === 'running') run()
 				if (!input.peer) job.fallback(input.scriptReason ?? reason)
 			}
 			return handle
 		} catch (cause) {
 			// 启动失败只清理本轮。回调中已经接管的下一轮仍持有自己的输入与时钟。
-			if (input.job === job && remove('failed') && input.peer) input.update(from, now)
+			if (input.job === job && remove('failed') && input.peer) input.update(from, now, batch.dirty)
 			throw cause
 		}
 	}

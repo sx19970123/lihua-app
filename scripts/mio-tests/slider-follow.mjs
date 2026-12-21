@@ -506,21 +506,26 @@ for (const path of ['ios', 'android', 'harmony']) test(path + ' 原生联动按�
     await f.send('start', 180)
     await f.frames(12)
     await f.send('move', 26.7)
-    let detached = 0, commands = 0, broken = false
+    let detached = 0, commands = 0, broken = false, snap
     const fx = createMotionEngine({}, { path, attachScene(_, plan) {
         assert.equal(plan.follow.id, 'live')
         assert.ok(Math.abs(plan.inputs[plan.follow.index] - 26.7) < 1e-6)
         return {
             path, read: () => ({ revision: commands, followPosition: 26.5, positions: plan.inputs.map(() => 0),
                 events: [true, false, true, false] }),
-            update(revision) { commands = revision; return !broken },
+            update(revision, tracks) {
+                commands = revision
+                snap = tracks.find(track => track.direction)
+                return !broken
+            },
             dispose() { detached++ }
         }
     } }, frameClock().clock)
     const nodes = { ports: Array.from({ length: 4 }, node), cells: Array.from({ length: 16 }, node) }
     const pipe = linkSliderPipe(fx, nodes, state.pipe.value, () => { state.pipeFailed.value = true })
     state.pipeLinked.value = true
-    assert.equal(commands, 2)
+    assert.equal(commands, 1)
+    assert.deepEqual([snap.value, snap.spans[0].from, snap.spans[0].to, snap.duration], [.6, .6, 1, 80])
     assert.equal(state.motionPipe.value, true)
     broken = true
     pipe.resize(3)

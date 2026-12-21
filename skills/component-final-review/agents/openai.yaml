@@ -1,0 +1,4 @@
+interface:
+  display_name: "组件收尾检查"
+  short_description: "从可读性、性能、发热与功耗、Bug 四个维度复查组件，验证修复效果"
+  default_prompt: "使用 $component-final-review 最后再检查一遍当前组件，修复已确认且不改变公开契约的问题，并说明验证结果。"

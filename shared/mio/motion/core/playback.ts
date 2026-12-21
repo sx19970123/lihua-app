@@ -1,4 +1,5 @@
-import type { Clock } from './clock'
+import { activity } from './activity'
+import { MIN_SLEEP, type Clock } from './clock'
 import type { Backend } from './engine'
 import { claim, release } from './ownership'
 import { isEffect, write } from './properties'
@@ -37,6 +38,8 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 	let stop: Stop | null = null
 	let ready = false
 	let sampled = 0
+	let schedule: ReturnType<typeof activity> | undefined
+	let waiting = false
 
 	function absolute(now: number) {
 		if (state !== 'running') return position
@@ -49,6 +52,7 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		revision++
 		const old = stop
 		stop = null
+		waiting = false
 		old?.()
 	}
 
@@ -66,17 +70,26 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		else if (next === 'failed') options.onError?.(reason!)
 	}
 
-	function render(at: number, force = false, t = cycleTime(plan, at)) {
+	function render(at: number, force = false, t = cycleTime(plan, at), changedOnly = false) {
 		const turn = revision
+		const batch = changedOnly && plan.nodes.length > 1 ? schedule : undefined
+		const last = batch ? cycleTime(plan, sampled) : t
+		const lo = Math.min(last, t), hi = Math.max(last, t)
 		sampled = at
 		try {
-			for (const { target, tracks, frame } of plan.nodes) {
+			for (let i = batch ? batch.first(lo) : 0; i < plan.nodes.length; i++) {
+				if (batch) {
+					const range = batch.bounds[i]
+					if (range.start > hi && batch.ordered) break
+					if (range.start > hi || range.end <= lo) continue
+				}
+				const { target, tracks, frame } = plan.nodes[i]
 				if (!isEffect(target) && target.isConnected === false) {
 					close('cancelled')
 					return false
 				}
 				for (const track of tracks) frame[track.key] = sample(track, t)
-				write(target, frame, force)
+				write(target, frame, force, tracks)
 				if (revision !== turn) return false
 			}
 			return true
@@ -99,7 +112,46 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 	function tick(now: number) {
 		const next = absolute(now)
 		if (repeat >= 0 && (backwards ? next <= 0 : next >= limit)) finish()
-		else render(next)
+		else {
+			const t = cycleTime(plan, next)
+			if (!render(next, false, t, true) || !schedule || schedule.continuous) return
+			try { request(next, t) } catch (error) {
+				reason = String(error)
+				close('failed')
+			}
+		}
+	}
+
+	// 等待期间只保留一次唤醒。时间仍由 started 推算，迟到的通知直接追到当前相位。
+	function request(at: number, t: number) {
+		let delay = 0
+		if (schedule?.constant) delay = repeat < 0 ? Infinity : backwards ? at : limit - at
+		else if (schedule && !schedule.continuous) {
+			const returning = plan.yoyo && Math.floor(at / duration) % 2 !== 0
+			delay = schedule.wait(t, backwards !== returning)
+		}
+		// 平台回退、整组写入和同帧前序任务可能已消耗部分等待时间。
+		if (clock.wake && delay >= MIN_SLEEP && delay !== Infinity) {
+			const elapsed = (absolute(clock.now()) - at) * (backwards ? -1 : 1)
+			delay -= Math.max(0, elapsed)
+		}
+		if (delay === Infinity || (clock.wake && delay >= MIN_SLEEP)) {
+			stop?.()
+			stop = null
+			waiting = true
+			const turn = ++revision
+			if (delay !== Infinity) stop = clock.wake!(delay, now => {
+				if (turn !== revision) return
+				waiting = false
+				stop = null
+				tick(now)
+			})
+		} else if (!stop) {
+			const turn = ++revision
+			stop = clock.subscribe(now => {
+				if (turn === revision) tick(now)
+			})
+		}
 	}
 
 	function script(why: string) {
@@ -107,7 +159,8 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		path = 'script'
 		reason = why
 		try {
-			stop = clock.subscribe(tick)
+			if (schedule === undefined) schedule = activity(plan)
+			request(sampled, cycleTime(plan, sampled))
 			if (!forced && changed) options.onFallback?.(why)
 		} catch (cause) {
 			// 回调可能在句柄返回前抛错。撤销订阅，不给调用方留下无法取消的循环。
@@ -201,7 +254,7 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		cancel() {
 			if (!active.has(handle)) return
 			if (ready && state === 'running' && path !== 'script' && !freeze()) return
-			position = sampled
+			position = waiting ? absolute(clock.now()) : sampled
 			close('cancelled')
 		},
 		finish

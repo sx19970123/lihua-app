@@ -117,6 +117,9 @@ export class Track {
   readonly data: TrackData
   readonly end: number
   private curves: Curve[] = []
+  private changes: SpanData[] = []
+
+  get constant(): boolean { return this.changes.length === 0 }
 
   constructor(data: TrackData) {
     const d = data.direction
@@ -127,12 +130,32 @@ export class Track {
     this.data = data
     this.end = d > 0 ? data.duration : 0
     let prior = 0
+    let previous = data.spans.length > 0 ? data.spans[0].from : data.value
     for (const span of data.spans) {
       ensure(numberValue(span.start) >= prior && numberValue(span.end) >= span.start && span.end <= data.duration)
       numberValue(numberValue(span.to) - numberValue(span.from))
       this.curves.push(new Curve(span.curve))
+      if (span.from !== span.to || span.from !== previous) this.changes.push(span)
+      previous = span.to
       prior = span.end
     }
+  }
+
+  // 按运动方向定位变化区间。起点突变或延迟 set 也需要唤醒。
+  delay(time: number, reverse: boolean): number {
+    let lo = 0
+    let hi = this.changes.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      const span = this.changes[mid]
+      const edge = reverse || span.from === span.to ? span.start : span.end
+      if (edge <= time) lo = mid + 1
+      else hi = mid
+    }
+    if (!reverse) return lo === this.changes.length ? Infinity : this.changes[lo].start - time
+    if (lo === 0) return Infinity
+    const span = this.changes[lo - 1]
+    return time - (span.from === span.to ? span.start : span.end)
   }
 
   sample(time: number): number {

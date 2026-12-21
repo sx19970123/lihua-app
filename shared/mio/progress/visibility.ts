@@ -10,27 +10,59 @@ import { readElementRect, validBox, type ElementBox } from '@/utils/mio/componen
 const BUFFER = 64
 
 // #ifdef APP
-/** 按页面可用窗口判断，布局或窗口尚未就绪时返回未知。 */
-function nearWindow(box: ElementBox | null): boolean | null {
-	if (!validBox(box)) return null
+interface Viewport { width: number, height: number }
+type Check = () => void
+const pending = new Map<Check, boolean>()
+let timer: ReturnType<typeof setTimeout> | null = null
+let snapshot: Viewport | null | undefined
+
+/** 同一批挂载或复测共享窗口读数。下一个批次重新读取，适应横竖屏和分屏变化。 */
+function viewport(): Viewport | null {
+	if (snapshot !== undefined) return snapshot
+	snapshot = null
+	Promise.resolve().then(() => { snapshot = undefined })
 	try {
 		const { windowWidth, windowHeight } = uni.getWindowInfo()
-		if (!Number.isFinite(windowWidth) || !Number.isFinite(windowHeight) || windowWidth <= 0 || windowHeight <= 0) return null
-		return box.left < windowWidth + BUFFER && box.left + box.width > -BUFFER
-			&& box.top < windowHeight + BUFFER && box.top + box.height > -BUFFER
-	} catch {
-		return null
-	}
+		if (Number.isFinite(windowWidth) && Number.isFinite(windowHeight) && windowWidth > 0 && windowHeight > 0) {
+			snapshot = { width: windowWidth, height: windowHeight }
+		}
+	} catch { /* 窗口尚未就绪 */ }
+	return snapshot
+}
+
+/** 只调度量测已经返回的节点。远离窗口且位置稳定时跳过一轮。 */
+function schedule() {
+	if (timer !== null || !pending.size) return
+	timer = setTimeout(() => {
+		timer = null
+		for (const [check, skip] of pending) {
+			if (skip) pending.set(check, false)
+			else {
+				pending.delete(check)
+				check()
+			}
+		}
+		schedule()
+	}, 250)
+}
+
+function intersects(box: ElementBox, view: Viewport, margin: number) {
+	return box.left < view.width + margin && box.left + box.width > -margin
+		&& box.top < view.height + margin && box.top + box.height > -margin
 }
 // #endif
 
-/** 循环动效或连续上报时才跟踪进度组件。微信使用组件内选择器，未知可见性时保持播放。 */
+/** 只在动效生效期间跟踪视口。Web 的循环动效可等首次相交通知再起播，避免给离屏节点提交动画。 */
 export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, active: Readonly<Ref<boolean>>,
-	owner?: ComponentPublicInstance | null, selector = '.mio-progress-rail') {
-	const inView = ref(true)
+	owner?: ComponentPublicInstance | null, selector = '.mio-progress-rail', options?: { waitForWebEntry?: boolean }) {
+	const waitForWebEntry = options?.waitForWebEntry === true
+	const inView = ref(!waitForWebEntry)
 	watch([rail, active], ([element, enabled], _, cleanup) => {
+		if (!element || !enabled) {
+			inView.value = !waitForWebEntry
+			return
+		}
 		inView.value = true
-		if (!element || !enabled) return
 		let stale = false
 		let dispose: (() => void) | null = null
 
@@ -48,19 +80,37 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 		cleanup(stop)
 
 		// #ifdef APP
-		let timer: ReturnType<typeof setTimeout> | null = null
 		let failures = 0
+		let distant: ElementBox | null = null
 		/** 读数返回后才安排下一轮。首次读不到时补测一次，连续失败则保持可见。 */
 		async function check() {
 			if (!current()) return
+			const view = viewport()
 			const box = await readElementRect(element)
 			if (!current()) return
-			const result = nearWindow(box)
-			inView.value = result ?? true
-			failures = result == null ? failures + 1 : 0
-			if (failures < 2) timer = setTimeout(check, 250)
+			let skip = false
+			if (view && validBox(box)) {
+				failures = 0
+				inView.value = intersects(box, view, BUFFER)
+				const far = !intersects(box, view, Math.max(BUFFER, view.height / 2))
+				skip = far && distant?.top === box.top && distant.left === box.left
+				distant = far ? box : null
+			} else {
+				distant = null
+				inView.value = true
+				if (++failures >= 2) return
+			}
+			if (!current()) return
+			pending.set(check, skip)
+			schedule()
 		}
-		dispose = () => { if (timer != null) clearTimeout(timer) }
+		dispose = () => {
+			pending.delete(check)
+			if (!pending.size && timer !== null) {
+				clearTimeout(timer)
+				timer = null
+			}
+		}
 		check()
 		// #endif
 
@@ -68,6 +118,7 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 		try {
 			// #ifdef WEB
 			if (typeof IntersectionObserver === 'undefined' || typeof Element === 'undefined' || !(element instanceof Element)) return
+			if (waitForWebEntry) inView.value = false
 			const webObserver = new IntersectionObserver(entries => {
 				if (current() && entries.length) inView.value = entries[entries.length - 1].isIntersecting !== false
 			}, { rootMargin: BUFFER + 'px' })

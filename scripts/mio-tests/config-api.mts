@@ -3,7 +3,7 @@ import {
 	createMio, useMioConfig, useMioComponentConfig,
 	type MioConfig, type MioConfigProviderProps, type MioComponentConfig, type MioGlobalConfig, type MioThemeConfig,
 	type MioSize, type MioMotion, type MioFrameRate, type MioPlatform, type MioPlatformKey, type WithPlatform,
-	type ButtonConfig, type SwitchConfig, type AvatarConfig, type AvatarGroupConfig
+	type IconConfig, type ButtonConfig, type SwitchConfig, type AvatarConfig, type AvatarGroupConfig
 } from '@/shared/mio/config/index'
 import { createMio as install } from '@/shared/mio/config/create-mio'
 import { useMioConfig as read } from '@/shared/mio/config/use-config'
@@ -15,7 +15,10 @@ const button: WithPlatform<ButtonConfig> = { platform: { mp: { color: '' } } }
 const toggle: SwitchConfig = { maxStretch: 0 }
 const avatar: AvatarConfig = { shape: 'square' }
 const avatarGroup: AvatarGroupConfig = { gap: 0 }
-const components: MioComponentConfig = { button, switch: toggle, avatar, avatarGroup }
+const icon: IconConfig = { opticalAlignment: false, motion: 'essential', frameRate: 'system' }
+// @ts-expect-error 连续旋转仅由图标实例控制
+const spinningIcon: IconConfig = { spin: true }
+const components: MioComponentConfig = { icon, button, switch: toggle, avatar, avatarGroup }
 const config: MioConfig = { size: 'medium', platform, ...components }
 const options = ref<MioConfig | undefined>(config)
 const local: MioConfigProviderProps = { config: options.value }

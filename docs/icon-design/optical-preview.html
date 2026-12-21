@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mio 图标 · 光学对齐</title>
+<style>
+@font-face{font-family:icons;src:url(../../components/mio-icon/assets/lihua-ui-icons.ttf)}
+body{color-scheme:light dark;background:Canvas;color:CanvasText;font:15px system-ui;margin:32px auto;padding:0 16px;max-width:980px}
+h1{font-size:24px}p{line-height:1.7}label{margin-right:18px}select{font:inherit}
+table{border-collapse:collapse;width:100%;margin-top:24px;font-variant-numeric:tabular-nums}
+td,th{padding:8px;border-bottom:1px solid #8884;text-align:center;white-space:nowrap}
+th{background:Canvas;position:sticky;top:0;z-index:1}
+td:first-child,th:first-child{text-align:left}
+span{display:inline-grid;place-items:center;width:48px;height:48px;border:1px solid #8886;border-radius:50%}
+.guides span{background:linear-gradient(#8885,#8885) center/100% 1px no-repeat,linear-gradient(#8885,#8885) center/1px 100% no-repeat}
+i{font:var(--size) icons}
+</style>
+<h1>Mio 图标 · 光学对齐</h1>
+<p>全部内置图标默认按面积重心修正。偏移量以字号为基准，X 向右为正，Y 向下为正。</p>
+<label>字号 <select id="size"><option>16</option><option>18</option><option selected>20</option><option>24</option></select> px</label>
+<label><input id="grid" type="checkbox" checked>中心线</label>
+<label><input id="dark" type="checkbox">深色</label>
+<table><thead><tr><th>图标</th><th>原始</th><th>自动修正</th><th>X</th><th>Y</th></tr></thead><tbody></tbody></table>
+<script>
+const rows = [
+["filter", "E911", 0.0027, 0.08957],
+["warning", "E91D", 0.00064, -0.08382],
+["heart", "E920", -0.0, 0.05662],
+["heart-filled", "E921", 0.0, 0.05085],
+["lock", "E906", -0.00027, -0.04655],
+["inbox", "E922", -0.00015, -0.03651],
+["list", "E916", -0.03627, -0.0],
+["bell", "E908", -0.0002, -0.03574],
+["chevron-right", "E904", -0.0311, -1e-05],
+["chevron-left", "E90E", 0.0311, -1e-05],
+["star-filled", "E91F", -2e-05, -0.02619],
+["star", "E91B", -2e-05, -0.02573],
+["help", "E913", -0.00309, 0.01668],
+["search", "E900", 0.01552, 0.01592],
+["check", "E903", -0.00063, -0.0152],
+["edit", "E90F", -0.01328, 0.01017],
+["image", "E914", 0.01274, -0.00755],
+["chevron-down", "E90D", -1e-05, 0.01056],
+["trash", "E91C", -0.0, 0.00588],
+["calendar", "E909", 0.0, -0.00324],
+["info", "E915", -6e-05, -0.00282],
+["eye-off", "E910", 0.00221, 0.0012],
+["check-circle", "E90A", -6e-05, -0.00048],
+["flip-horizontal", "E91E", -0.00045, 0.0],
+["checkbox-checked", "E90C", -5e-05, -0.00043],
+["refresh", "E919", -0.00034, 0.00034],
+["person", "E905", -0.00011, -0.00015],
+["eye", "E907", -0.0001, 9e-05],
+["circle", "E901", 0.0, -0.0],
+["close", "E902", 0.0, 0.0],
+["checkbox", "E90B", 0.0, -0.0],
+["grid", "E912", -0.0, 0.0],
+["minus", "E917", -0.0, 0.0],
+["plus", "E918", 0.0, -0.0],
+["settings", "E91A", 0.0, 0.0]
+]
+const pct = v => (100*v).toFixed(2)+'%'
+const sample = (code,x=0,y=0) => `<span><i style="transform:translate(${x}em,${y}em)">&#x${code};</i></span>`
+for (const [name,code,x,y] of rows) {
+  const tr = document.querySelector('tbody').insertRow()
+  for (const cell of [name,sample(code),sample(code,x,y),pct(x),pct(y)]) tr.insertCell().innerHTML=cell
+}
+function update(){
+  document.body.style.setProperty('--size',document.querySelector('#size').value+'px')
+  document.body.classList.toggle('guides',document.querySelector('#grid').checked)
+  document.body.style.colorScheme=document.querySelector('#dark').checked?'dark':'light'
+}
+document.addEventListener('change',update)
+update()
+</script>
+</html>

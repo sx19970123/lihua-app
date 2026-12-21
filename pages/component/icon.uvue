@@ -8,14 +8,27 @@
 					<mio-card title="交互预览" :extra="selectedIcon">
 						<view class="demo-stage icon-preview-stage">
 							<mio-icon :name="selectedIcon" :size="previewSizeNum" :color="previewColorValue"
+								:rotate="previewAngle" :flip="previewFlip" :spin="spin"
 								:root-class="highlightIcon ? 'icon-demo-background' : undefined" :root-style="dimIcon ? dimmedStyle : undefined" />
-							<text class="icon-preview-code mio-t-sm mio-c-secondary">&lt;mio-icon name="{{ selectedIcon }}" :size="{{ previewSizeNum }}"{{ previewColorAttr }}{{ highlightIcon ? ' root-class="icon-demo-background"' : '' }}{{ dimIcon ? ' root-style="opacity: 0.45"' : '' }} /&gt;</text>
+							<text class="icon-preview-code mio-t-sm mio-c-secondary">{{ previewCode }}</text>
 						</view>
 
 						<view class="demo-controls">
 							<view class="demo-prop-group demo-prop-group-first">
 								<text class="demo-prop-label">尺寸（size）</text>
 								<mio-segmented v-model="previewSize" :options="sizeOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">旋转角度（rotate）</text>
+								<mio-segmented v-model="angle" :options="angleOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<text class="demo-prop-label">镜像（flip）</text>
+								<mio-segmented v-model="flip" :options="flipOptions" size="small" />
+							</view>
+							<view class="demo-prop-group">
+								<mio-checkbox v-model:checked="spin" label="连续旋转（spin）" />
+								<text class="demo-hint">Mio Motion 每秒顺时针转一圈。关闭后回到所选角度，减少动效时保持静止。</text>
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">颜色（color）</text>
@@ -38,20 +51,38 @@
 							</template>
 						</mio-input>
 
-						<view v-if="filteredIcons.length > 0" class="icon-grid">
-							<view v-for="name in filteredIcons" :key="name" class="icon-cell-wrap">
-								<view class="icon-cell" :class="selectedIcon === name ? 'icon-cell-active' : ''"
-									:hover-class="themeStore.isDark ? 'mio-pressed-block-dark' : 'mio-pressed-block'"
-									:hover-stay-time="100" @click="selectedIcon = name">
-									<view class="icon-glyph-box">
-										<mio-icon :name="name" :size="24"
-											:class="selectedIcon === name ? 'icon-glyph-active' : 'icon-glyph-normal'" />
-									</view>
-									<text class="icon-cell-name mio-t-2xs"
-										:class="selectedIcon === name ? 'mio-c-primary' : 'mio-c-tertiary'">{{ name }}</text>
-								</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">光学偏移</text>
+							<mio-segmented v-model="offsetMode" :options="offsetOptions" size="small" />
+							<text class="demo-hint">自动修正按字形重心调整位置，偏移量随字号等比例变化。</text>
+						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">图标库字号（px）</text>
+							<mio-segmented v-model="gridSize" :options="gridSizes" size="small" />
+							<view class="demo-mt-md">
+								<mio-checkbox v-model:checked="showGuides" label="显示中心线" />
 							</view>
 						</view>
+
+						<scroll-view v-if="filteredIcons.length > 0" direction="vertical" class="icon-grid-scroll">
+							<view class="icon-grid">
+								<view v-for="name in filteredIcons" :key="name" class="icon-cell-wrap">
+									<view class="icon-cell" :class="selectedIcon === name ? 'icon-cell-active' : ''"
+										:hover-class="themeStore.isDark ? 'mio-pressed-block-dark' : 'mio-pressed-block'"
+										:hover-stay-time="100" @click="selectedIcon = name">
+										<view class="icon-glyph-box">
+											<view v-if="showGuides" class="icon-guide-x" />
+											<view v-if="showGuides" class="icon-guide-y" />
+											<mio-icon family="mio" :name="name" :size="gridSizeNum"
+												:optical-alignment="offsetMode === 'active'"
+												:class="selectedIcon === name ? 'icon-glyph-active' : 'icon-glyph-normal'" />
+										</view>
+										<text class="icon-cell-name mio-t-2xs"
+											:class="selectedIcon === name ? 'mio-c-primary' : 'mio-c-tertiary'">{{ name }}</text>
+									</view>
+								</view>
+							</view>
+						</scroll-view>
 						<text v-else class="demo-hint">没有匹配的内置图标</text>
 					</mio-card>
 				</mio-space-item>
@@ -92,7 +123,7 @@
 <script setup lang="ts">
 	import { registerIconFamily } from '@/components/mio-icon/index'
 	import { mioGlyphs } from '@/components/mio-icon/glyphs'
-	import type { IconsType } from '@/components/mio-icon/types'
+	import type { IconFlip, IconsType } from '@/components/mio-icon/types'
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { MIO_DANGER, MIO_PRIMARY, MIO_SUCCESS, MIO_WARNING } from '@/utils/mio/tokens'
@@ -105,7 +136,7 @@
 	const themeStore = useMioTheme()
 
 	const iconNames: IconsType[] = Object.keys(mioGlyphs) as IconsType[]
-	const selectedIcon = ref<IconsType>('star')
+	const selectedIcon = ref<IconsType>('search')
 	const search = ref<string>('')
 
 	const highlightIcon = ref(false)
@@ -120,6 +151,21 @@
 		{ label: '40', value: '40' }
 	]
 	const previewSizeNum = computed(() => Number(previewSize.value))
+	const angle = ref('0')
+	const angleOptions = [-90, 0, 45, 90, 180].map(value => ({ label: value + '°', value: String(value) }))
+	const previewAngle = computed(() => Number(angle.value))
+	const flip = ref('none')
+	const flipOptions = [
+		{ label: '无', value: 'none' },
+		{ label: '水平', value: 'horizontal' },
+		{ label: '垂直', value: 'vertical' },
+		{ label: '双向', value: 'both' }
+	]
+	const previewFlip = computed<IconFlip | undefined>(() => {
+		const value = flip.value
+		return value === 'horizontal' || value === 'vertical' || value === 'both' ? value : undefined
+	})
+	const spin = ref(false)
 
 	const previewColorKey = ref<TagGroupValue>('default')
 	const colorTagOptions = [
@@ -137,12 +183,29 @@
 		danger: MIO_DANGER
 	}
 	const previewColorValue = computed(() => colorMap[String(previewColorKey.value ?? 'default')])
-	const previewColorAttr = computed(() => previewColorValue.value != null ? ` color="${previewColorValue.value}"` : '')
+	const previewCode = computed(() => {
+		let code = '<mio-icon name="' + selectedIcon.value + '" :size="' + previewSizeNum.value + '"'
+		if (previewAngle.value !== 0) code += ' :rotate="' + previewAngle.value + '"'
+		if (previewFlip.value) code += ' flip="' + previewFlip.value + '"'
+		if (spin.value) code += ' spin'
+		if (previewColorValue.value) code += ' color="' + previewColorValue.value + '"'
+		if (highlightIcon.value) code += ' root-class="icon-demo-background"'
+		if (dimIcon.value) code += ' root-style="opacity: 0.45"'
+		return code + ' />'
+	})
 
-	const filteredIcons = computed<IconsType[]>(() => {
+	const offsetMode = ref('active')
+	const offsetOptions = [
+		{ label: '原始', value: 'original' },
+		{ label: '自动修正', value: 'active' }
+	]
+	const showGuides = ref(true)
+	const gridSize = ref('24')
+	const gridSizes = ['16', '18', '20', '24', '32', '40']
+	const gridSizeNum = computed(() => Number(gridSize.value))
+	const filteredIcons = computed(() => {
 		const q = search.value.trim().toLowerCase()
-		if (q === '') return iconNames
-		return iconNames.filter(name => name.toLowerCase().includes(q))
+		return q === '' ? iconNames : iconNames.filter(name => name.includes(q))
 	})
 
 	const iconSizes = [16, 18, 20, 24, 32]
@@ -173,12 +236,15 @@
 		font-size: 16px;
 	}
 
+	/* 单独滚动图标，让末行也能在同一位置切换偏移。 */
+	.icon-grid-scroll {
+		height: 320px;
+		margin-top: var(--mio-gap-sm);
+	}
+
 	.icon-grid {
 		flex-direction: row;
 		flex-wrap: wrap;
-		margin-top: var(--mio-gap-sm);
-		margin-left: -4px;
-		margin-right: -4px;
 	}
 
 	.icon-cell-wrap {
@@ -202,10 +268,30 @@
 	}
 
 	.icon-glyph-box {
-		height: 28px;
+		position: relative;
+		width: 48px;
+		height: 48px;
 		align-items: center;
 		justify-content: center;
 		overflow: visible;
+	}
+
+	.icon-guide-x {
+		position: absolute;
+		left: 0;
+		top: 23.5px;
+		width: 48px;
+		height: 1px;
+		background-color: var(--mio-fourth-color);
+	}
+
+	.icon-guide-y {
+		position: absolute;
+		left: 23.5px;
+		top: 0;
+		width: 1px;
+		height: 48px;
+		background-color: var(--mio-fourth-color);
 	}
 
 	.icon-glyph-normal {

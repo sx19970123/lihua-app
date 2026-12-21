@@ -119,8 +119,8 @@ export function styleValue(key: Property, value: number) {
 	return String(value)
 }
 
-/** 每个目标每次采样只写一次合成后的 transform。静止时间段不重复提交。 */
-export function write(target: MotionTarget, frame: Values, force = false) {
+/** 热路径复用编译好的属性列表，省去每个节点每帧的 Object.keys 分配。变换合并后只写一次。 */
+export function write(target: MotionTarget, frame: Values, force = false, bindings?: readonly { key: Property }[]) {
 	if (isEffect(target)) {
 		if (target.kind === 'motion-morph') {
 			if (force || (frame.value !== undefined && target.value !== frame.value) ||
@@ -132,8 +132,8 @@ export function write(target: MotionTarget, frame: Values, force = false) {
 	}
 	const state = currentValues(target)
 	let changed = false
-	for (const name of Object.keys(frame)) {
-		const key = name as Property
+	for (const field of bindings ?? Object.keys(frame)) {
+		const key = typeof field === 'string' ? field as Property : field.key
 		const value = frame[key]!
 		if (!force && state[key] === value) continue
 		if (channel(key) === 'transform') {

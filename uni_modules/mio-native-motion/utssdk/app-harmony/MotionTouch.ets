@@ -16,6 +16,7 @@ export abstract class Contact extends Session {
   private finger: number | null = null
   private remove: (() => void)[] = []
   protected displayClock: Clock
+  protected measure: boolean = false
   private lastMovement: number = 0
   private firstTouch: number = 0
   private lastTouch: number = 0
@@ -28,8 +29,10 @@ export abstract class Contact extends Session {
     super(id)
     this.area = area
     this.displayClock = new Clock(preference, (stamp: number) => {
-      if (this.updates++ === 0) this.firstFrame = stamp
-      this.lastFrame = stamp
+      if (this.measure) {
+        if (this.updates++ === 0) this.firstFrame = stamp
+        this.lastFrame = stamp
+      }
       if (now() - this.lastMovement > 100) this.displayClock.stop()
     })
   }
@@ -73,8 +76,15 @@ export abstract class Contact extends Session {
     if (phase === Claim.Yield) this.reset()
     if (phase !== Claim.Accept || event.type !== 'touchmove') return
     event.preventDefault()
-    if (this.touches++ === 0) this.firstTouch = event.timeStamp
-    this.lastTouch = event.timeStamp
+    // 只有滑块统计与显式高刷需要额外的显示回调，位置仍在触摸事件内直写。
+    if (!this.measure && !this.displayClock.high) {
+      this.displayClock.stop()
+      return
+    }
+    if (this.measure) {
+      if (this.touches++ === 0) this.firstTouch = event.timeStamp
+      this.lastTouch = event.timeStamp
+    }
     this.lastMovement = now()
     try { this.displayClock.start() } catch (_) { /* 触摸仍可直写 */ }
   }

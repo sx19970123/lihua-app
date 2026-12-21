@@ -4,7 +4,11 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 组件部分以 sard-uniapp@1.30.6 官方索引的 110 个组件为基准，2026-12-02 盘点。做完一项就勾选并提交；要提前的直接挪位置，要新增的直接加一行。新建组件的规范见 `skills/create-component.md`，落笔前先读 sard 源码的 `components/<名>/`（`npm pack sard-uniapp` 解包）。
 
-## 当前进度（2026-12-20）
+## 当前进度（2026-12-21）
+
+**下一项是第一批 03 [Divider 分割线](./mio-component-polish.md#第一批-配置与基础布局)。** [02 Icon](./mio-component-polish.md#icon-初评) 与 [Motion 两轮性能优化](./mio-motion.md#性能与功耗专项) 本阶段开发收尾，五端编译通过。Icon 的真机与组合回归、Motion 的高刷与功耗实测继续单列。01 ConfigProvider 待[真机回归](./mio-component-polish.md#配置入口)。
+
+文档站素材已整理到 [Icon 使用指南](../components/mio-icon/README.md) 和 [Motion 使用指南](../shared/mio/motion/README.md)。新增字形遵循[图标维护流程](../skills/create-icon/SKILL.md)。
 
 **当前任务是[逐个打磨存量组件](./mio-component-polish.md)。** 按依赖顺序分 15 批。逐项检查能力缺口、动画迁入 Mio Motion 的情况和全局 Config 的接入范围。最后单独做全库组合回归。
 
@@ -23,6 +27,12 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 ## 当前专项 Mio Motion
 
 **先保留完整效果和交互，再在行为等价的实现中选实测开销最低的一种。** 组件声明联动关系，Motion 负责选择执行路径。Android、鸿蒙和 iOS 提供原生插件，Web 和微信各有专用执行层。详见[实施计划](./mio-motion.md)和[当前 API](./mio-motion-api.md)。
+
+### 性能与功耗
+
+- [x] 完成[第一轮优化与同场景负载对照](./mio-motion.md#性能与功耗专项)。保留现有 API，隔离失败任务，减少等待、交错、离屏和普通跟手的连续工作，跳过同值提交，压缩匀速旋转关键点。
+- [x] 完成[第二轮联动与旋转优化](./mio-motion.md#第二轮联动与旋转优化)。合并 Slider 和 AvatarGroup 的关联输入，减少跨桥读回、静止层动画和临时分配，微信支持连续多段纯旋转。复查共享时钟失败、终态重入、跨档通知和微信压缩包，保留公开 API 与同步 `set` 语义。
+- [ ] 真机对照持续旋转、长列表离屏及重新入屏、交错和切后台。记录帧回调、高刷释放、耗电和温升。复测微信整圈接缝及 iOS 冷启动数字虚化同步。
 
 ### 已有能力与设计准备
 

@@ -50,7 +50,9 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
     private let done: (String) -> Void
     private var endpoints: [Endpoint] = []
     private var remaining: Int
-    private var link: CADisplayLink?
+    private let drawingClock = MotionFrameClock()
+    private weak var drawingView: UIView?
+    private var constant = false
     private var drawings: [(MioMotionMorph, MotionPlan.Morph)] = []
     private var clock: MotionPlan?
     private var started = 0.0
@@ -116,10 +118,9 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
         if !drawings.isEmpty {
             started = now
             clock = plan
+            drawingView = views.first
+            constant = drawings.allSatisfy { $0.1.value?.constant != false && $0.1.blur?.constant != false }
             guard draw(at: plan.offset, final: false) else { end("iOS 文字绘制失败"); return }
-            let driver = CADisplayLink(target: self, selector: #selector(display))
-            MioMotionDisplay.schedule(driver, in: views.first, preferHigh: plan.preferHighFrameRate)
-            link = driver
         }
         Self.withoutActions {
             for (index, frames) in plan.layers.enumerated() {
@@ -174,27 +175,39 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
     private func draw(at time: Double, final: Bool) -> Bool {
         guard let plan = clock else { return false }
         let period = plan.duration
-        var position = time.truncatingRemainder(dividingBy: period)
+        let phase = time.truncatingRemainder(dividingBy: period)
+        let returning = plan.yoyo && time.truncatingRemainder(dividingBy: 2 * period) >= period
+        var position = phase
+        var delay = period - phase
         if final {
             position = plan.yoyo && plan.rounds.isMultiple(of: 2) ? 0 : period
-        } else if plan.yoyo && time.truncatingRemainder(dividingBy: 2 * period) >= period {
+        } else if returning {
             position = period - position
         }
         for (paint, track) in drawings {
             let t = track.reverse ? period - position : position
             guard paint.draw(track.value?.sample(t), track.blur?.sample(t)) else { return false }
+            if delay > 0 {
+                let reverse = returning != track.reverse
+                if let value = track.value { delay = min(delay, value.delay(t, reverse: reverse)) }
+                if let blur = track.blur { delay = min(delay, blur.delay(t, reverse: reverse)) }
+            }
+        }
+        if !final {
+            if constant { delay = plan.rounds == 0 ? .infinity : period * Double(plan.rounds) - time }
+            drawingClock.start(after: delay, target: self, selector: #selector(display),
+                               in: drawingView, preferHigh: plan.preferHighFrameRate)
         }
         return true
     }
 
     @objc private func display(_ driver: CADisplayLink) {
-        guard link === driver, let plan = clock else { return }
+        guard drawingClock.link === driver, let plan = clock else { return }
         let time = plan.offset + max(0, driver.targetTimestamp - started) * 1000
         let final = plan.rounds > 0 && time >= plan.duration * Double(plan.rounds)
         guard draw(at: time, final: final) else { end("iOS 文字绘制失败"); return }
         if final {
-            driver.invalidate()
-            link = nil
+            drawingClock.stop()
             remaining -= drawings.count
             if remaining == 0 { end("") }
         }
@@ -209,8 +222,7 @@ public final class MioMotion: NSObject, CAAnimationDelegate {
     private func end(_ error: String) {
         guard Self.running[id] === self else { return }
         Self.running.removeValue(forKey: id)
-        link?.invalidate()
-        link = nil
+        drawingClock.stop()
         clock = nil
         drawings.removeAll()
         Self.withoutActions {

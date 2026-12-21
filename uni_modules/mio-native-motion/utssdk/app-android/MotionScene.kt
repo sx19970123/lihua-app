@@ -35,6 +35,7 @@ internal class MotionScene(id: String, views: List<View>, data: JSONObject) : Mo
     private var positions = DoubleArray(plan.inputs.size)
     private var next = DoubleArray(plan.inputs.size)
     private var started = 0.0
+    private var holdUntil = 0.0
     private var first = 0.0
     private var previous = 0.0
     private var longest = 0.0
@@ -78,12 +79,36 @@ internal class MotionScene(id: String, views: List<View>, data: JSONObject) : Mo
         previous = 0.0
         longest = 0.0
         intervals = 0
-        if (tracks.any { it.direction != 0.0 }) clock.start() else clock.stop()
+        schedule(0.0)
         return true
     }
 
+    // 共用一条显示时钟。最早的输入开始变化或到站时才需要下一次采样。
+    private fun schedule(elapsed: Double) {
+        var delay = Double.POSITIVE_INFINITY
+        for (i in tracks.indices) {
+            val track = tracks[i]
+            val t = positions[i]
+            if (track.direction == 0.0 || track.end == t) continue
+            delay = if (measure) 0.0 else minOf(delay, kotlin.math.abs(track.end - t), track.delay(t, track.direction < 0))
+            if (delay <= 0) break
+        }
+        holdUntil = if (delay.isFinite() && delay >= 16) elapsed + delay else 0.0
+        if (delay.isFinite()) clock.start(delay) else clock.stop()
+    }
+
+    // 停留时没有显示帧，命令交接仍按已经走过的时间读回。
+    private fun currentPositions(): DoubleArray {
+        if (holdUntil == 0.0) return positions
+        val elapsed = (nowMs() - started).coerceIn(0.0, holdUntil)
+        return DoubleArray(tracks.size) { i ->
+            val track = tracks[i]
+            (track.position + track.direction * elapsed).coerceIn(0.0, track.duration)
+        }
+    }
+
     fun report(presentation: Boolean = false, error: String? = null, finished: Boolean = false): String {
-        val frame = JSONObject().put("revision", revision).put("positions", positions.json()).put("events", plan.events())
+        val frame = JSONObject().put("revision", revision).put("positions", currentPositions().json()).put("events", plan.events())
         if (follow != null) frame.put("followPosition", plan.inputs[plan.followIndex])
         if (error != null) frame.put("error", error)
         if (presentation) frame.put("presentation", outputs.presentation())
@@ -127,13 +152,13 @@ internal class MotionScene(id: String, views: List<View>, data: JSONObject) : Mo
                 if (i == plan.followIndex) continue
                 val t = (track.position + track.direction * elapsed).coerceIn(0.0, track.duration)
                 next[i] = t
-                plan.inputs[i] = track.sample(t)
+                if (t != positions[i]) plan.inputs[i] = track.sample(t)
                 if (t != track.end) running = true else if (positions[i] != t) reached = true
             }
             outputs.paint()
         } catch (_: Exception) { return fail("联动表达式或绘制目标已失效") }
         commit()
-        if (!running) clock.stop()
+        schedule(elapsed)
         if (changed || reached) AndroidMotion.emit?.invoke(id, report(finished = !running))
     }
 }

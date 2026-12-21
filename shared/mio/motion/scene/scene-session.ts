@@ -1,6 +1,6 @@
 import type { Clock } from '../core/clock'
 import { stationary, type SceneEvent, type SceneFrame, type SceneSession, type SceneTrack } from './scene-plan'
-import type { SceneClock, Source } from './value'
+import type { SceneClock, Source } from './value-source'
 import type { MotionFrameStats } from '../types'
 
 /** 原生时钟只在命令、越界、到站与显式读取时校准。常规显示帧完全留在平台。 */
@@ -9,7 +9,8 @@ export function sceneSession(clock: Clock, sources: Source[], validEvents: (even
 	let session: SceneSession | null = null
 	let generation = 0
 	let tracks: SceneTrack[] = []
-	let owners: (number | undefined)[] = []
+	const owners: (number | undefined)[] = []
+	let moving = false
 	let frameStats: MotionFrameStats | null = null
 
 	function valid(frame: SceneFrame | null): frame is SceneFrame {
@@ -41,10 +42,41 @@ export function sceneSession(clock: Clock, sources: Source[], validEvents: (even
 		return null
 	}
 
-	// 通用帧按进入运行队列的先后结算。同帧到站时保持这一顺序，避免回调互相抢占。
+	/** 挂载时跟手坐标可能已经跨档，轨道也可能刚到站，不能再等下一次平台回调。 */
+	function start(now: number) {
+		if (follow != null) {
+			const first = read(now)
+			if (!first) throw new Error('无法读取跟手起点')
+			crossed(first.events)
+		}
+		settle(now)
+	}
+
+	// 按入队顺序结算，同一命令的多次跨档通知可复用任务快照。重入时新命令另建快照。
+	type Job = NonNullable<Source['job']>
+	let order: Job[] | null = null
 	function orderedJobs() {
-		return sources.map(source => source.job).filter((job): job is NonNullable<Source['job']> => !!job)
-			.sort((a, b) => a.id - b.id)
+		if (order) return order
+		const list: Job[] = []
+		for (const source of sources) if (source.job) list.push(source.job)
+		if (list.length > 1) list.sort((a, b) => a.id - b.id)
+		return order = list
+	}
+
+	/** 同帧到站的输入逐一交还写入权，避免一个完成回调抛错后其他输入永久处于播放中。 */
+	function settle(now: number, jobs = orderedJobs()) {
+		let failure: { cause: unknown } | undefined
+		let running = 0
+		for (const job of jobs) {
+			try { job.settle(now) } catch (cause) { failure ??= { cause } }
+			if (job.handle.state === 'running') running++
+		}
+		// 所有轨道到站后下一条命令无需读回。回调中已换批时，不能复位新批次。
+		if (order === jobs) {
+			if (!running) moving = false
+			if (running !== jobs.length) order = null
+		}
+		if (failure) throw failure.cause
 	}
 
 	function detach() {
@@ -53,18 +85,23 @@ export function sceneSession(clock: Clock, sources: Source[], validEvents: (even
 		session = null
 		frameStats = null
 		tracks = []
-		owners = []
+		owners.length = 0
+		order = null
 		generation++
 		try { previous.dispose() } catch { /* 宿主可能已经释放 */ }
 		for (const source of sources) source.peer = null
 		for (const job of orderedJobs()) job.route()
+		order = null
 	}
 
 	const peer: SceneClock = {
+		follow: follow == null ? undefined : sources[follow],
 		get path() { return session?.path ?? 'ios' },
 		get origin() { return peer.path === 'web' ? 'web-animation' : 'native-frame' },
 		inspect: now => !!read(now),
 		refresh(now) {
+			// 静止的普通输入与本地一致。原生跟手可独立于脚本前进，仍须读回。
+			if (!moving && follow == null) return
 			if (!read(now)) peer.fallback(peer.path === 'web' ? '无法读取浏览器联动进度' : '无法读取原生联动进度')
 		},
 		submit: render,
@@ -79,8 +116,19 @@ export function sceneSession(clock: Clock, sources: Source[], validEvents: (even
 		if (!session) return null
 		frameStats = null
 		try {
-			owners = sources.map(source => source.job?.id)
-			tracks = sources.map(source => source.job?.pack(now) ?? stationary(source.current))
+			order = null
+			moving = false
+			const next: SceneTrack[] = []
+			for (let i = 0; i < sources.length; i++) {
+				const { job, current } = sources[i]
+				owners[i] = job?.id
+				const last = tracks[i]
+				const track = job ? job.pack(now)
+					: last?.direction === 0 && last.value === current ? last : stationary(current)
+				if (track.direction) moving = true
+				next.push(track)
+			}
+			tracks = next
 			if (session.update(++generation, tracks)) return null
 		} catch (error) {
 			detach()
@@ -104,7 +152,7 @@ export function sceneSession(clock: Clock, sources: Source[], validEvents: (even
 		const jobs = orderedJobs()
 		crossed(frame.events)
 		// 条件回调可以重新定向、反播或销毁，旧任务只有仍在终点时才能完成。
-		for (const job of jobs) job.settle(now)
+		settle(now, jobs)
 	}
 
 	return {
@@ -120,7 +168,7 @@ export function sceneSession(clock: Clock, sources: Source[], validEvents: (even
 			}
 			return sources.some(source => source.job) ? update(now) : null
 		},
-		settle(now: number) { for (const job of orderedJobs()) job.settle(now) },
+		start, settle,
 		read, receive, update, detach
 	}
 }

@@ -91,8 +91,12 @@ internal abstract class MotionContact(id: String, protected val area: View, view
             Claim.Accept -> {
                 blockIntercept()
                 accepted = true
-                if (touches++ == 0) firstTouch = time
-                lastTouch = time
+                // 普通跟手已在触摸事件内写完，不为没有统计和高刷需求的手势另开显示回调。
+                if (!measure && !(display.preferHigh ?: MotionDisplay.highRate)) return idle()
+                if (measure) {
+                    if (touches++ == 0) firstTouch = time
+                    lastTouch = time
+                }
                 lastMovement = nowMs()
                 display.start()
             }

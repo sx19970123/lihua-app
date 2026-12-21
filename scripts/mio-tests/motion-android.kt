@@ -62,6 +62,13 @@ class MotionTests : Activity() {
 
     private fun fixtures() {
         fun data(name: String): JSONArray = assets.open(name + ".json").bufferedReader().use { JSONArray(it.readText()) }
+        val steps = MotionTrack(JSONObject("""{"value":1,"position":0,"direction":1,"duration":50,"spans":[
+            {"start":10,"end":10,"from":1,"to":2,"curve":[0]},
+            {"start":10,"end":10,"from":2,"to":3,"curve":[0]},
+            {"start":30,"end":50,"from":3,"to":5,"curve":[0]}]}"""))
+        check(steps.delay(0.0, false) == 10.0 && steps.delay(10.0, false) == 20.0)
+        check(steps.delay(20.0, true) == 10.0 && steps.delay(10.0, true) == 0.0)
+        check(steps.delay(40.0, true) <= 0 && steps.delay(50.0, false).isInfinite())
         val tracks = data("tracks")
         for (i in 0 until tracks.length()) {
             val record = tracks.getJSONObject(i)

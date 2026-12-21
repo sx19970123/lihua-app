@@ -72,6 +72,7 @@ export class Follow extends Contact {
     this.plan = read(raw)
     this.size = this.plan.length
     this.fade = this.plan.axis === 'x-opacity'
+    this.measure = !this.fade
     this.horizontal = this.plan.axis !== 'y'
     ensure(views.length === 2 && views[0] !== views[1] && !views.includes(area))
     this.thumb = views[0]

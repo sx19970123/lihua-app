@@ -28,6 +28,7 @@ export class Scene extends Session implements FollowOutput {
   private positions: number[]
   private next: number[]
   private started = 0
+  private holdUntil = 0
   private first = 0
   private previous = 0
   private longest = 0
@@ -45,7 +46,7 @@ export class Scene extends Session implements FollowOutput {
       if (!(source instanceof Follow) || source.output || source.fade) throw new Error('跟手来源不可用')
       this.follow = source
     }
-    this.clock = new Clock(data.preferHighFrameRate, (time: number) => this.advance(time))
+    this.clock = new Clock(data.preferHighFrameRate, (time: number) => this.advance(time), () => this.fail())
   }
 
   start(): void {
@@ -84,13 +85,36 @@ export class Scene extends Session implements FollowOutput {
     this.revision = cmd.revision
     this.started = now()
     this.previous = this.intervals = this.longest = 0
-    if (tracks.some(t => t.data.direction !== 0)) this.clock.start()
-    else this.clock.stop()
+    this.schedule(0)
     return true
   }
 
+  // 最早的输入开始变化或到站时才需要下一次采样。显式帧间隔统计保留显示回调。
+  private schedule(elapsed: number): void {
+    let delay = Infinity
+    for (let i = 0; i < this.tracks.length; i++) {
+      const track = this.tracks[i]
+      const t = this.positions[i]
+      if (track.data.direction === 0 || track.end === t) continue
+      delay = this.plan.data.measureFrameIntervals ? 0 :
+        Math.min(delay, Math.abs(track.end - t), track.delay(t, track.data.direction < 0))
+      if (delay <= 0) break
+    }
+    this.holdUntil = Number.isFinite(delay) && delay >= 16 ? elapsed + delay : 0
+    if (Number.isFinite(delay)) this.clock.start(delay)
+    else this.clock.stop()
+  }
+
+  // 停留时没有显示帧，命令交接仍按已经走过的时间读回。
+  private currentPositions(): number[] {
+    if (this.holdUntil === 0) return this.positions
+    const elapsed = bounded(now() - this.started, 0, this.holdUntil)
+    return this.tracks.map((track: Track) =>
+      bounded(track.data.position + track.data.direction * elapsed, 0, track.data.duration))
+  }
+
   report(presentation: boolean, finished: boolean = false, error?: string): string {
-    const data: Frame = { revision: this.revision, positions: this.positions, events: this.plan.events }
+    const data: Frame = { revision: this.revision, positions: this.currentPositions(), events: this.plan.events }
     if (this.follow) data.followPosition = this.plan.data.inputs[this.plan.followIndex]
     if (presentation) data.presentation = this.outputs.presentation()
     if (error) data.error = error
@@ -135,14 +159,14 @@ export class Scene extends Session implements FollowOutput {
         const track = this.tracks[i]
         const t = bounded(track.data.position + track.data.direction * elapsed, 0, track.data.duration)
         this.next[i] = t
-        this.plan.data.inputs[i] = track.sample(t)
+        if (t !== this.positions[i]) this.plan.data.inputs[i] = track.sample(t)
         if (t !== track.end) running = true
         else if (this.positions[i] !== t) reached = true
       }
       changed = this.outputs.paint()
     } catch (_) { this.fail(); return }
     this.commit()
-    if (!running) this.clock.stop()
+    this.schedule(elapsed)
     if (changed || reached) notify?.(this.id, this.report(false, !running))
   }
 }

@@ -513,6 +513,18 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 
 第一个按钮继承大尺寸和禁用状态，第二个按钮显式指定中档并允许点击。两个按钮都用标准圆角，颜色继承应用的 `success`。将 `local.value.button = undefined` 即可撤销局部禁用。
 
+**Icon 光学对齐**
+
+参阅 [Icon 组件文档](../components/mio-icon/README.md)，查看 `rotate` 静态旋转、`flip` 镜像、`spin` 连续旋转、展开箭头示例和完整属性表。连续旋转使用 Mio Motion，读取公共或 `icon` 下的 `motion` 和 `frameRate`。
+
+内置图标默认按字形面积重心自动修正横纵位置。显式传入数值 `size` 时，偏移量等于字号乘以[字典比例](../components/mio-icon/optical-offsets.ts)。`rootStyle` 指定 px 字号时按覆盖后的字号计算。仅靠样式类设置字号时按节点宽高折算，字体行高和拉伸可能影响结果。精确对照时请传 `size`。
+
+通过 `rootStyle.transform` 传入旋转或缩放时，先在字形坐标内修正，再应用调用方变换。样式类、普通 `style` 和动画的 transform 不会自动合并，独立动画可放在外层容器。关闭 `opticalAlignment` 可单独保留调用方变换。
+
+名称补全来自 `mioGlyphs`，仍接受动态字符串。命中自定义库时，即使复用内置字体名，也不查内置偏移和留白。默认库缺字并回退到内置字形时恢复内置修正。开发环境中，非空名称渲染失败会按字库与图标名提示一次，生产环境静默。
+
+可通过 `createMio({ icon: { opticalAlignment: false } })` 或局部 Provider 关闭。实例 `<mio-icon name="search" :size="20" :optical-alignment="false" />` 优先级最高，撤销后恢复继承。Button 和 Tag 自己显式控制图标对齐。新增图标按[维护流程](../skills/create-icon/SKILL.md)自动生成偏移。
+
 **Button 可配置项**
 
 | 字段 | 可设置位置 | 未设置时 |

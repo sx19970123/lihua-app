@@ -19,8 +19,9 @@
 					<!-- #endif -->
 					<!-- 箭头槽常驻（叶子隐藏占位，标题跨层级对齐）；过滤中命中子树视为展开 -->
 					<view class="mio-tree-arrow" @click.stop="onArrowClick(state)">
-						<mio-icon v-if="state.hasChildren" class="mio-tree-arrow-icon" :class="state.arrowCls"
-							name="chevron-right" />
+						<view v-if="state.hasChildren" class="mio-tree-arrow-rotation" :class="state.arrowCls">
+							<mio-icon class="mio-tree-arrow-icon" name="chevron-right" />
+						</view>
 					</view>
 					<!-- 关键词高亮=三段常驻 text（空串零宽度，无元素增删） -->
 					<text class="mio-tree-title"><text class="mio-tree-title-seg">{{ state.segBefore }}</text><text
@@ -300,6 +301,11 @@
 	.mio-tree-arrow-icon {
 		font-size: var(--mio-icon-sm);
 		color: var(--mio-tertiary-color);
+	}
+
+	/* 旋转与字形自身的光学平移分层，点击范围仍由外层负责。 */
+	.mio-tree-arrow-rotation {
+		overflow: visible;
 		transition-property: transform;
 		transition-duration: 0.2s;
 	}

@@ -24,9 +24,7 @@ export function createNumberTrack() {
 			if (turn === revision) done?.()
 			return
 		}
-		// 首帧同步交接。写入和完成通知都可能在返回句柄前启动下一段。
-		write(from)
-		if (turn !== revision) return
+		// to 会同步写入起点。首帧和完成通知都可能在返回句柄前启动下一段。
 		const target = fx.effect(from, write)
 		const next = fx.to(target, { value: to, duration, ease, onComplete() {
 			if (turn !== revision) return

@@ -1,0 +1,68 @@
+<template>
+	<view ref="element" :flatten="false" class="mio-icon-spin">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+	import { createMotion, type Playback } from '@/shared/mio/motion/index'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+
+	// 仅旋转时挂载。Motion 独占外层 transform，字形自身可独立换色、旋转、镜像。
+	const element = shallowRef<UniElement | null>(null)
+	const config = useMioComponentConfig('icon')
+	const visible = ref(true)
+	const reduced = useReducedMotion()
+	const active = computed(() => visible.value && !reduced.value)
+	const inView = useProgressVisibility(element, active, getCurrentInstance()?.proxy, '.mio-icon-spin', { waitForWebEntry: true })
+	let fx: ReturnType<typeof createMotion> | undefined
+	let playback: Playback | undefined
+
+	/** 离屏冻结当前角度。系统关闭动效时还原外层朝向，保留字形本身的旋转和镜像。 */
+	function syncPlayback() {
+		const node = element.value
+		if (!node || !visible.value) return
+		if (reduced.value || !inView.value) {
+			playback?.pause()
+			if (reduced.value && playback) {
+				// 离开页面时节点可能已脱离文档，被取消的播放无法再 seek。
+				if (playback.state === 'cancelled') fx?.set(node, { rotate: 0 })
+				else playback.seek(0)
+			}
+			return
+		}
+		if (playback?.state === 'running') return
+		if (playback?.state === 'paused') {
+			playback.resume()
+			return
+		}
+		// 每圈只声明一次起止角度，平台所需的旋转分段由 Motion 处理。
+		fx ??= createMotion()
+		playback = fx.fromTo(node, { rotate: 0 }, {
+			rotate: 360, duration: 1000, ease: 'linear', repeat: -1, frameRate: config.get('frameRate')
+		})
+	}
+
+	watch([element, active, inView], syncPlayback, { flush: 'post' })
+	onPageHide(() => {
+		visible.value = false
+		playback?.pause()
+	})
+	onPageShow(() => {
+		visible.value = true
+		// 隐藏期间新挂载的实例没有收到 hide，等节点重新接入页面、视口订阅恢复后再检查。
+		nextTick(syncPlayback)
+	})
+	onBeforeUnmount(() => fx?.dispose())
+</script>
+
+<style scoped>
+	.mio-icon-spin {
+		align-items: center;
+		justify-content: center;
+		overflow: visible;
+	}
+</style>

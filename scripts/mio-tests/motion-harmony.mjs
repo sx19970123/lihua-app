@@ -119,10 +119,112 @@ test('鸿蒙两条轨道共享 DisplaySync，换挡丢弃旧回调，后台及�
     released()
 })
 
+test('鸿蒙共享显示时钟隔离出错订阅，同帧和后续帧继续推进其他任务', t => {
+    const calls = []
+    const bad = new native.Clock(true, () => { calls.push('bad'); throw Error('draw') })
+    const good = new native.Clock(false, () => calls.push('good'))
+    t.after(() => { bad.stop(); good.stop() })
+    bad.start()
+    good.start()
+    assert.equal(source().high, 120)
+    assert.throws(() => frame(11), /draw/)
+    assert.equal(source().high, undefined)
+    frame(16)
+    frame(16)
+    assert.deepEqual(calls, ['bad', 'good', 'good', 'good'])
+    good.stop()
+    released()
+})
+
 const linear = { position: 0, duration: 100, direction: 1, value: 0,
     spans: [{ start: 0, end: 100, from: 0, to: 1, curve: [0] }] }
 const playback = { position: 0, duration: 100, repeat: 1, yoyo: true, backwards: false,
     layers: [{ tracks: [{ ...linear, key: 'opacity' }] }] }
+
+const delayed = { ...linear, duration: 1100, spans: [{ ...linear.spans[0], start: 1000, end: 1100 }] }
+
+test('鸿蒙延迟期间释放高刷，后台到期不唤醒，恢复后按原时钟完成', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const id = 'waiting', target = view(), events = []
+    t.after(() => native.stop(id))
+    const data = { ...playback, duration: 1100, repeat: 0, preferHighFrameRate: true,
+        layers: [{ tracks: [{ ...delayed, key: 'opacity' }] }] }
+    native.prepare(id, target)
+    assert.ok(native.play(id, JSON.stringify(data), reason => events.push(reason)))
+    assert.equal(runtime.displays.size, 0)
+    runtime.visibility(1)
+    runtime.now += 1000
+    t.mock.timers.tick(1000)
+    assert.equal(runtime.displays.size, 0)
+    runtime.visibility(3)
+    assert.equal(source().high, 120)
+    frame(50)
+    close(+target.values.opacity, .5)
+    frame(50)
+    assert.deepEqual(events, [''])
+    released()
+    native.prepare(id, target)
+    assert.ok(native.play(id, JSON.stringify(data), reason => events.push(reason)))
+    runtime.fail = true
+    try { t.mock.timers.tick(1000) } finally { runtime.fail = false }
+    assert.equal(events.length, 2)
+    assert.ok(events[1])
+    released()
+})
+
+test('鸿蒙恒定循环无帧订阅，交错的 100 层每帧只采样变化节点', t => {
+    const id = 'stagger', targets = Array.from({ length: 100 }, view)
+    t.after(() => native.stop(id))
+    native.prepare(id, targets[0])
+    const idle = { ...linear, key: 'opacity', spans: [{ ...linear.spans[0], to: 0 }] }
+    assert.ok(native.play(id, JSON.stringify({ ...playback, repeat: -1, layers: [{ tracks: [idle] }] }), () => {}))
+    released()
+    native.stop(id)
+    const layers = targets.map((node, i) => {
+        native.prepare(id, node)
+        return { tracks: [{ ...linear, key: 'opacity', duration: 10000,
+            spans: [{ ...linear.spans[0], start: i * 100, end: (i + 1) * 100 }] }] }
+    })
+    assert.ok(native.play(id, JSON.stringify({ ...playback, duration: 10000, layers }), () => {}))
+    const sample = t.mock.method(Track.prototype, 'sample')
+    for (let i = 0; i < 120; i++) frame(16)
+    assert.ok(sample.mock.callCount() < 150)
+    close(+targets[19].values.opacity, .2)
+    frame(8000)
+    close(+targets[99].values.opacity, .2)
+    frame(100)
+    close(+targets[99].values.opacity, .8)
+    frame(10000)
+    released()
+})
+
+test('鸿蒙联动等待时读回绝对进度，新命令和卸载都能取消唤醒', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const id = 'waiting-scene', target = view(), events = []
+    t.after(() => native.stop(id))
+    native.listenScenes((key, data) => events.push(JSON.parse(data)))
+    native.prepare(id, target)
+    assert.ok(native.scene(id, JSON.stringify({
+        version: 1, inputs: [0], events: [], code: [{ op: 'input', args: [0] }],
+        layers: [{ base: [0, 0, 0, 1, 1], bindings: [{ key: 'opacity', id: 0 }] }]
+    })))
+    function update(revision, track) {
+        assert.ok(native.update(id, JSON.stringify({ revision, tracks: [track] })))
+    }
+    update(1, delayed)
+    assert.equal(runtime.displays.size, 0)
+    runtime.now += 500
+    t.mock.timers.tick(500)
+    assert.deepEqual(JSON.parse(native.read(id, false)).positions, [500])
+    update(2, linear)
+    frame(100)
+    assert.deepEqual(events.map(frame => frame.revision), [2])
+    released()
+    update(3, delayed)
+    native.stop(id)
+    t.mock.timers.tick(2000)
+    released()
+})
 
 test('鸿蒙原生时间线从指定相位反向，失效目标在同组写入前中断，结束仅通知一次', t => {
     const target = view(), other = view(), events = []
@@ -212,7 +314,10 @@ test('鸿蒙开关更新局部刷新率，各次拖动独立读取并释放偏�
             const p = { identifier: 1, clientX: type === 'touchstart' ? 22 : 134, clientY: 22 }
             area.listeners.get(type)({ type, touches: type === 'touchend' ? [] : [p], changedTouches: [p],
                 timeStamp: runtime.now, preventDefault() {} })
-            if (type === 'touchmove') assert.equal(source().high, preferHighFrameRate ? 120 : undefined)
+            if (type === 'touchmove') {
+                if (preferHighFrameRate) assert.equal(source().high, 120)
+                else released()
+            }
         }
         released()
     }

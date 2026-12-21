@@ -114,6 +114,7 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
     }
 
     private func play() {
+        checkIdleAndSpin()
         let other = CABasicAnimation(keyPath: "cornerRadius")
         other.fromValue = 0
         other.toValue = 20
@@ -135,6 +136,41 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
             self.check(self.completions == 1 && self.a.layer.transform.m41 == 100 && self.b.layer.opacity == 1,
                        "结束只通知一次，模型层保留终点")
             self.repeatAndCancel()
+        }
+    }
+
+    private func checkIdleAndSpin() {
+        let spinner = UIView(frame: CGRect(x: 12, y: 12, width: 24, height: 24))
+        let badge = UIView(frame: spinner.frame)
+        host.addSubview(spinner)
+        host.addSubview(badge)
+        MioMotion.play(id: "spin", views: [spinner], data: data("spin")) { _ in }
+        let group = spinner.layer.animation(forKey: "mio.motion.spin") as? CAAnimationGroup
+        let rotation = group?.animations?.first as? CAKeyframeAnimation
+        check(rotation?.keyTimes?.count == 5, "五秒匀速整圈只提交五个关键点")
+        let plan = """
+        {"version":1,"inputs":[0],"events":[],"code":[{"op":"input","args":[0]}],
+         "layers":[{"base":[0,0,0,1,1],"bindings":[{"key":"opacity","id":0}]}]}
+        """
+        let command = """
+        {"revision":1,"tracks":[{"value":0,"position":0,"direction":1,"duration":450,
+         "spans":[{"start":300,"end":450,"from":0,"to":1,"curve":[0]}]}]}
+        """
+        check(MioMotionScene.attach(id: "delay", views: [badge], data: plan) &&
+              MioMotionScene.update(id: "delay", data: command), "启动延迟联动")
+        after(0.12) {
+            let json = MioMotionScene.read(id: "delay", presentation: false)
+            let report = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+            let t = (report?["positions"] as? [Double])?.first ?? 0
+            self.check(t > 0 && t <= 300 && badge.alpha == 0, "停留时读回绝对进度，不提前改动透明度")
+            self.check((spinner.layer.presentation()?.transform.m12 ?? 0) > 0, "整圈按正角度开始旋转")
+        }
+        after(0.60) {
+            self.check(badge.alpha == 1, "联动唤醒后按时到站")
+            MioMotionScene.detach(id: "delay")
+            MioMotion.stop(id: "spin")
+            badge.removeFromSuperview()
+            spinner.removeFromSuperview()
         }
     }
 
@@ -534,8 +570,7 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         _ = input.move(point(26.5), at: 10.62)
         check(steps == 9 && reports.count == 2 && reports.last?["followPosition"] as? Double == 26.5 &&
               reports.last?["events"] as? [Bool] == [true, false, true, false], "同档跨过六成仍能启动吸附")
-        check(MioMotionScene.update(id: id, data: data("liveSnap1")) &&
-              MioMotionScene.update(id: id, data: data("liveSnap2")), "接收由阈值事件触发的吸附命令")
+        check(MioMotionScene.update(id: id, data: data("liveSnap")), "一次接收阈值吸附的起点和目标")
         _ = input.move(point(34), at: 10.64)
         after(0.16) {
             self.check(abs(views[0].layer.transform.m41 + 47) < 0.001 && self.a.layer.transform.m41 == 34 &&
@@ -709,14 +744,17 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         check(MioMotionMorph.set(id: id, value: 0, blur: -1) && paint.blur == 4 &&
               coverage(paint) == original, "独立写进度保持虚化，端点与原字逐像素一致")
         check(MioMotionMorph.set(id: id, value: -1, blur: 0), "可独立关闭虚化")
+        let began = CACurrentMediaTime()
         MioMotion.play(id: "morph", views: [view, view], data: data("morph")) { error in
             self.check(error.isEmpty && paint.value == 1 && paint.blur == 0 && view.layer.transform.m41 == 40 &&
                        self.coverage(paint) != original, "同宿主混排 CA 与 Metal 一起到达末帧")
             self.morphInteraction(view, paint, id)
         }
         after(0.235) {
+            let elapsed = Int((CACurrentMediaTime() - began) * 1000)
+            let moving = view.layer.animation(forKey: "mio.motion.morph") != nil
             self.check(paint.value > 0.1 && paint.value < 0.9 && paint.blur > 3 &&
-                       view.layer.animation(forKey: "mio.motion.morph") != nil, "两条文字轨道与位移共享媒体时钟")
+                       moving, "两条文字轨道与位移共享媒体时钟 \(elapsed)ms value=\(paint.value) blur=\(paint.blur) CA=\(moving)")
         }
     }
 

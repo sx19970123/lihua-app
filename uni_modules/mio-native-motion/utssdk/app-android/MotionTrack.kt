@@ -112,6 +112,10 @@ internal class MotionTrack(data: JSONObject) {
     val direction = data.number("direction")
     private val value = data.number("value")
     private val spans = data.getJSONArray("spans").items(4096, ::Span)
+    private val changes = spans.filterIndexed { i, span ->
+        span.from != span.to || i > 0 && spans[i - 1].to != span.from
+    }
+    val constant get() = changes.isEmpty()
     val end = if (direction > 0) duration else 0.0
 
     init {
@@ -123,6 +127,22 @@ internal class MotionTrack(data: JSONObject) {
             require(span.start >= prior && span.end in span.start..duration && (span.to - span.from).isFinite())
             prior = span.end
         }
+    }
+
+    // 到下一段变化的距离。反向越过离散边界时，下一帧仍须还原边界前的值。
+    fun delay(time: Double, reverse: Boolean): Double {
+        var lo = 0
+        var hi = changes.size
+        while (lo < hi) {
+            val mid = (lo + hi) / 2
+            val span = changes[mid]
+            val edge = if (reverse || span.from == span.to) span.start else span.end
+            if (edge <= time) lo = mid + 1 else hi = mid
+        }
+        if (!reverse) return if (lo == changes.size) Double.POSITIVE_INFINITY else changes[lo].start - time
+        if (lo == 0) return Double.POSITIVE_INFINITY
+        val span = changes[lo - 1]
+        return time - if (span.from == span.to) span.start else span.end
     }
 
     fun sample(time: Double): Double {

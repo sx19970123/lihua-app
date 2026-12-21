@@ -8,6 +8,72 @@ const { createMotion, motion, setMotionFrameRate } = await import(source('index'
 const { createFrameRateSetter } = await import(source('core/frame-rate'))
 const { createBridge } = await import(source('platform/native/bridge'))
 const { curveFor } = await import(source('core/easing'))
+const { clock: sharedClock } = await import(source('core/clock'))
+
+test('Motion 时钟清除故障订阅，同一函数重新订阅时旧取消函数失效', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    let faulty = 0, ticks = 0, stop
+    const broken = sharedClock.subscribe(() => { faulty++; throw new Error('单帧错误') })
+    function healthy() {
+        if (++ticks === 1) {
+            first()
+            stop = sharedClock.subscribe(healthy)
+        } else stop()
+    }
+    const first = sharedClock.subscribe(healthy)
+    t.after(() => { broken(); first(); stop?.() })
+    assert.throws(() => t.mock.timers.tick(16), /单帧错误/)
+    assert.deepEqual([faulty, ticks], [1, 1])
+    first()
+    t.mock.timers.tick(16)
+    t.mock.timers.tick(32)
+    assert.deepEqual([faulty, ticks], [1, 2])
+})
+
+test('MotionValue 同帧完成事件抛错时其余事件照常结算，未结束的输入继续推进', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    let now = 0
+    t.mock.method(sharedClock, 'now', () => now)
+    const fx = createMotion({ driver: 'script' })
+    t.after(() => fx.dispose())
+    const logs = []
+    fx.value(0).to(1, { duration: 16, onComplete() { throw Error('回调失效') } })
+    fx.value(0).to(1, { duration: 16, onComplete() { logs.push('b') } })
+    const c = fx.value(0).to(1, { duration: 32, onComplete() { logs.push('c') } })
+    now = 16
+    assert.throws(() => t.mock.timers.tick(16), /回调失效/)
+    assert.deepEqual(logs, ['b'])
+    now = 32
+    t.mock.timers.tick(16)
+    assert.deepEqual(logs, ['b', 'c'])
+    assert.equal(c.state, 'finished')
+})
+
+test('Motion 拖动松手后节点写入失效只报错一次，同帧其他实例照常推进', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    let stamp = 0, faults = 0, completed = 0
+    t.mock.method(sharedClock, 'now', () => stamp)
+    const fx = createMotion({ driver: 'script' }), other = createMotion({ driver: 'script' })
+    t.after(() => { fx.dispose(); other.dispose() })
+    const area = target(), thumb = target(), sibling = target()
+    const drag = fx.bindDrag(area, {
+        axis: 'x', range: [0, 100], step: 20, bindings: [{ target: thumb, property: 'x', output: [0, 100] }],
+        onComplete() { completed++ }
+    })
+    area.touch('start')
+    stamp = 16
+    area.touch('move', 34)
+    area.touch('end', 34)
+    thumb.style.setProperty = () => { faults++; throw Error('目标失效') }
+    const job = other.fromTo(sibling, { opacity: 0 }, { opacity: 1, duration: 100, ease: 'linear' })
+    stamp += 16
+    assert.throws(() => t.mock.timers.tick(16), /目标失效/)
+    assert.deepEqual([drag.active, area.listeners.size, sibling.opacity], [false, 0, .16])
+    assert.match(drag.reason, /目标失效/)
+    stamp += 2000
+    t.mock.timers.tick(2000)
+    assert.deepEqual([faults, completed, job.state, sibling.opacity], [1, 0, 'finished', 1])
+})
 
 function target() {
     const listeners = new Map(), styles = {}, writes = []
@@ -344,6 +410,27 @@ test('Motion 原生往返反播和无限往返跳转编码共用周期', () => {
     assert.equal(plans.at(-1).rounds, 0)
     loop.reverse()
     assert.equal(plans.at(-1).offset, 60)
+    api.dispose()
+})
+
+test('iOS 长时匀速旋转只沿角度分段，反向、分段平移和非线性旋转保留原轨迹', () => {
+    const { backend, plans } = bridge()
+    const { api, advance } = fakeTime(backend)
+    const a = target()
+    const spin = api.fromTo(a, { rotate: 0 }, { rotate: 360, duration: 5000, ease: 'linear', repeat: -1 })
+    assert.equal(spin.path, 'ios')
+    const angles = () => plans.at(-1).layers[0].transform.values.map(v => v[2])
+    assert.deepEqual(angles(), [0, 90, 180, 270, 360])
+    advance(500)
+    spin.reverse()
+    assert.deepEqual(angles(), [360, 270, 180, 90, 0])
+    spin.cancel()
+    api.timeline().fromTo(a, { rotate: 0 }, { rotate: -360, duration: 12000, ease: 'linear' })
+        .to(a, { x: 10, duration: 6000, ease: 'linear' }, 0).play()
+    assert.deepEqual(angles(), [0, -90, -180, -270, -360])
+    assert.deepEqual(plans.at(-1).layers[0].transform.values.map(v => v[0]), [0, 5, 10, 10, 10])
+    api.fromTo(a, { rotate: 0 }, { rotate: 360, duration: 1000, ease: 'ease-in' })
+    assert.ok(angles().length > 5 && angles()[60] < 180)
     api.dispose()
 })
 

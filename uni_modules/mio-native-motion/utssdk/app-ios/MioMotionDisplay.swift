@@ -33,6 +33,38 @@ public final class MioMotionDisplay: NSObject {
     }
 }
 
+/// 只有程序绘制和联动需要显示时钟。等待时释放高刷偏好，到期后按原时间基准采样。
+final class MotionFrameClock {
+    private(set) var link: CADisplayLink?
+    private var wake: Timer?
+
+    func start(after ms: Double, target: NSObject, selector: Selector, in view: UIView?, preferHigh: Bool?) {
+        if ms >= 16 {
+            stop()
+            guard ms.isFinite else { return }
+            let timer = Timer(timeInterval: min(ms, 2147483647) / 1000, repeats: false) { [weak self, weak target, weak view] item in
+                guard let self = self, let target = target, self.wake === item else { return }
+                self.start(after: 0, target: target, selector: selector, in: view, preferHigh: preferHigh)
+            }
+            wake = timer
+            RunLoop.main.add(timer, forMode: .common)
+        } else if link == nil {
+            wake?.invalidate()
+            wake = nil
+            let driver = CADisplayLink(target: target, selector: selector)
+            MioMotionDisplay.schedule(driver, in: view, preferHigh: preferHigh)
+            link = driver
+        }
+    }
+
+    func stop() {
+        wake?.invalidate()
+        wake = nil
+        link?.invalidate()
+        link = nil
+    }
+}
+
 /// 每个前台窗口场景只保留一个被动偏好。没有更新时不唤醒应用，不注册逐帧回调。
 @available(iOS 18.0, *)
 final class MotionWindowRate: NSObject {

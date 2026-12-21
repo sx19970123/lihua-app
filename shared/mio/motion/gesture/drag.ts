@@ -80,7 +80,10 @@ export function bindDrag(area: UniElement, options: DragOptions, active: Set<Dra
 			}
 		}
 		if (!driver) {
-			driver = attachTouches(area, plan, input, clock, options.onView, forced)
+			driver = attachTouches(area, plan, input, clock, cause => {
+				handle.dispose()
+				reason = String(cause)
+			}, options.onView, forced)
 			if (driver.path && !forced) reason = null
 		}
 		return handle

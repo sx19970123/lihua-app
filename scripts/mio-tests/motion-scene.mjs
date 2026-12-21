@@ -5,8 +5,42 @@ import { frameClock } from './motion-view.mjs'
 import { mioSource } from './runtime.mjs'
 
 const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
+const { batchValues } = await import(mioSource('shared/mio/motion/scene/value-batch.ts'))
 const linear = { duration: 400, ease: 'linear' }
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' ≠ ' + b)
+
+test('组件内部合并输入时每个场景只交付一次，事件重入及其他实例的公开 set 仍立即生效', () => {
+    const fx = createMotionEngine(), other = createMotionEngine()
+    const x = fx.value(0), y = fx.value(0), z = other.value(0)
+    const a = node(), b = node(), c = node(), events = []
+    fx.scene(s => {
+        s.bind(a, { x, y })
+        s.on(x.add(y).gt(2), 'enter', () => {
+            events.push([a.x, a.y])
+            y.set(5)
+            events.push([a.x, a.y])
+        })
+    })
+    fx.scene(s => s.bind(b, { x }))
+    other.scene(s => s.bind(c, { x: z }))
+    batchValues(fx, () => {
+        x.set(1)
+        batchValues(fx, () => { x.set(2); y.set(2) })
+        z.set(3)
+        assert.deepEqual([x.value, y.value, a.x, c.x], [2, 2, 0, 3])
+    })
+    assert.deepEqual(events, [[2, 2], [2, 5]])
+    assert.deepEqual([a.writes.length, b.writes.length], [3, 2])
+    assert.throws(() => batchValues(fx, () => { x.set(4); y.set(NaN) }), /有限数/)
+    assert.equal(a.x, 4)
+    x.set(6)
+    assert.equal(a.x, 6)
+    y.set(8)
+    assert.equal(a.y, 8)
+    batchValues(fx, () => { x.set(9); fx.dispose() })
+    assert.equal(a.x, 6)
+    other.dispose()
+})
 
 function node() {
     const styles = {}, writes = []

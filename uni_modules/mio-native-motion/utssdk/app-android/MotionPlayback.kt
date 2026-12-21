@@ -70,6 +70,8 @@ internal class MotionPlayback(id: String, views: List<View>, data: JSONObject,
     private var started = 0.0
     private var failure = "Android 播放已中断"
     private val layers: Array<Layer>
+    private val constant: Boolean
+    private var previousRound = Double.NaN
 
     private class Layer(data: JSONObject, view: View, duration: Double) {
         private val pose = Pose(data.optJSONArray("base")?.numbers(5) ?: doubleArrayOf(0.0, 0.0, 0.0, 1.0, 1.0))
@@ -80,9 +82,25 @@ internal class MotionPlayback(id: String, views: List<View>, data: JSONObject,
 
         init { require(tracks.isNotEmpty()) }
 
-        fun sample(t: Double) {
-            for ((key, track) in tracks) pose[key] = track.sample(t)
+        val constant = tracks.all { it.second.constant }
+        private var next = 0.0
+        private var changed = false
+
+        // 每层缓存本轮下一次变化的位置，交错等待的节点不读取 View，也不重复求值。
+        fun sample(t: Double, reverse: Boolean, reset: Boolean): Double {
+            val cursor = if (reverse) -t else t
+            changed = reset || cursor >= next
+            if (!changed) return next - cursor
+            var delay = Double.POSITIVE_INFINITY
+            for ((key, track) in tracks) {
+                pose[key] = track.sample(t)
+                if (delay > 0) delay = min(delay, track.delay(t, reverse))
+            }
+            next = cursor + max(0.0, delay)
+            return delay
         }
+
+        fun paint() { if (changed) output.paint() }
     }
 
     init {
@@ -91,15 +109,16 @@ internal class MotionPlayback(id: String, views: List<View>, data: JSONObject,
         val items = data.getJSONArray("layers")
         require(items.length() == views.size)
         layers = Array(views.size) { Layer(items.getJSONObject(it), views[it], duration) }
+        constant = layers.all { it.constant }
     }
 
     override fun start() {
-        paint(position)
+        val delay = paint(position)
         started = nowMs()
-        clock.start()
+        if (delay.isFinite()) clock.start(delay)
     }
 
-    private fun paint(at: Double) {
+    private fun paint(at: Double): Double {
         val round = floor(at / duration)
         val offset = at - round * duration
         val t = when {
@@ -107,8 +126,13 @@ internal class MotionPlayback(id: String, views: List<View>, data: JSONObject,
             yoyo && round % 2 != 0.0 -> duration - offset
             else -> offset
         }
-        for (layer in layers) layer.sample(t)
-        for (layer in layers) layer.output.paint()
+        val reverse = backwards != (yoyo && round % 2 != 0.0)
+        var delay = if (reverse) t else duration - t
+        for (layer in layers) delay = min(delay, layer.sample(t, reverse, previousRound != round))
+        for (layer in layers) layer.paint()
+        previousRound = round
+        if (!constant) return delay
+        return if (repeat < 0) Double.POSITIVE_INFINITY else if (backwards) at else limit - at
     }
 
     private fun advance(now: Double) {
@@ -116,7 +140,8 @@ internal class MotionPlayback(id: String, views: List<View>, data: JSONObject,
         val at = position + if (backwards) -elapsed else elapsed
         val finished = repeat >= 0 && (if (backwards) at <= 0 else at >= limit)
         try {
-            paint(if (repeat < 0) at else at.coerceIn(0.0, limit))
+            val delay = paint(if (repeat < 0) at else at.coerceIn(0.0, limit))
+            if (!finished && delay >= 16) clock.start(delay)
         } catch (_: Exception) {
             AndroidMotion.stop(id)
             return

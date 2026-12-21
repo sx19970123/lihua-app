@@ -94,18 +94,30 @@ internal class MotionClock(private val host: View?, var preferHigh: Boolean?,
     private var pending = false
     var active = false
         private set
+    var waiting = false
+        private set
 
-    fun start() {
-        if (active) return
-        active = true
-        MotionDisplay.start(this)
-        host?.viewTreeObserver?.addOnWindowFocusChangeListener(this)
+    // 停留期间保留一次延迟帧，不持有窗口高刷请求。新命令可随时替换它。
+    fun start(delay: Double = 0.0) {
+        if (active && !waiting && delay < 16) return
+        if (!active) {
+            active = true
+            MotionDisplay.start(this)
+            host?.viewTreeObserver?.addOnWindowFocusChangeListener(this)
+        } else if (pending) {
+            clock.removeFrameCallback(this)
+            pending = false
+        }
+        waiting = delay >= 16
         refresh()
-        post()
+        if (waiting) {
+            pending = true
+            clock.postFrameCallbackDelayed(this, delay.toLong().coerceAtMost(Int.MAX_VALUE.toLong()))
+        } else post()
     }
 
     fun refresh() {
-        val high = active && (preferHigh ?: MotionDisplay.highRate) && host?.hasWindowFocus() == true
+        val high = active && !waiting && (preferHigh ?: MotionDisplay.highRate) && host?.hasWindowFocus() == true
         // 刷新率只是偏好，设备拒绝时仍按系统显示时钟运行。
         if (high && request == null) host?.let { request = runCatching { MotionDisplay.acquire(it) }.getOrNull() }
         if (!high) {
@@ -129,6 +141,10 @@ internal class MotionClock(private val host: View?, var preferHigh: Boolean?,
     override fun doFrame(frameTimeNanos: Long) {
         pending = false
         if (!active || host != null && host.windowVisibility != View.VISIBLE && !host.hasWindowFocus()) return
+        if (waiting) {
+            waiting = false
+            refresh()
+        }
         draw(frameTimeNanos / 1_000_000.0)
         post()
     }
@@ -136,6 +152,7 @@ internal class MotionClock(private val host: View?, var preferHigh: Boolean?,
     fun stop() {
         if (!active) return
         active = false
+        waiting = false
         if (pending) clock.removeFrameCallback(this)
         pending = false
         host?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnWindowFocusChangeListener(this)

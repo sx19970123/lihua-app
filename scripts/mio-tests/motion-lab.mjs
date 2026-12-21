@@ -756,6 +756,43 @@ test('Motion 轨道量测晚于卸载返回时不绑定手势，运行中的循�
     assert.equal(disposed, 2)
 })
 
+test('Motion 跑马灯只在离屏暂停后自动续播，手动暂停与停止不被相交事件覆盖', async t => {
+    const visible = ref(true), widths = [200, 420]
+    const playback = {
+        path: 'web', state: 'running',
+        pause() { this.state = 'paused' },
+        resume() { this.state = 'running' },
+        cancel() { this.state = 'cancelled' }
+    }
+    const { state } = await mount(t, 'pages/component/motion/stage.uvue',
+        { run: 1, driver: 'auto', speed: 1, sample: sampleFor('loop', false, 0) }, {
+            createMotion: () => ({ fromTo: () => playback, dispose() {} }),
+            sequence() {}, transition() {}, sweep() {},
+            numberOutput: () => ({}), circleOutput: () => ({}), observeElementSize: () => null,
+            readElementRect: async () => ({ width: widths.shift() }),
+            useProgressVisibility(node, active, owner, selector) {
+                assert.equal(selector, '.sample-marquee')
+                return visible
+            }
+        })
+    await flush()
+    assert.ok(state.tracking.value)
+    for (const entered of [false, true]) {
+        visible.value = entered
+        await nextTick()
+        assert.equal(playback.state, entered ? 'running' : 'paused')
+    }
+    state.control('toggle')
+    assert.equal(state.tracking.value, false)
+    visible.value = false
+    await nextTick()
+    visible.value = true
+    await nextTick()
+    assert.equal(playback.state, 'paused')
+    state.control('cancel')
+    assert.equal(state.tracking.value, false)
+})
+
 test('Motion 收展读取完整自然高度，快速收起不再量测或按行数推算', async t => {
     const heights = [19, 86.5], targets = []
     const stage = await mount(t, 'pages/component/motion/stage.uvue',

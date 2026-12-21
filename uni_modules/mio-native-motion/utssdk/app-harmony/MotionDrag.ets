@@ -81,7 +81,8 @@ export class Drag extends Contact {
     ensure(nodes.length > 0 && nodes.length === data.layers.length)
     this.horizontal = data.axis === 'x'
     this.position = this.last = data.initial
-    this.clock = new Clock(data.preferHighFrameRate, (time: number) => this.advance(time))
+    this.clock = new Clock(data.preferHighFrameRate, (time: number) => this.advance(time),
+      () => this.advance(this.started + this.duration))
     for (let i = 0; i < nodes.length; i++) this.layers.push(new Layer(nodes[i], data.layers[i]))
   }
 

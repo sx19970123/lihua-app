@@ -1,6 +1,7 @@
 import type { Motion } from '@/shared/mio/motion/types'
 import type { FollowDriver } from '@/shared/mio/motion/gesture/follow'
 import { linkFollow } from '@/shared/mio/motion/scene/scene-plan'
+import { batchValues } from '@/shared/mio/motion/scene/value-batch'
 import { bindValuePipe, type PipeNodes } from '@/shared/mio/track/pipe'
 import { VALUE_PUSH_SPEED, VALUE_SNAP_AT, valuePitch, type ValueEnd, type createTrackValueLayout } from '@/shared/mio/track/readout'
 import { VALUE_SNAP_MS } from '@/shared/mio/track/readout-motion'
@@ -33,9 +34,12 @@ export function linkSliderPipe(fx: Motion, nodes: PipeNodes, options: SliderPipe
 	function transfer(toEnd: boolean) {
 		if (toEnd === end) return
 		end = toEnd
-		lane.set(end ? VALUE_SNAP_AT : 1 - VALUE_SNAP_AT)
-		lane.to(end ? 1 : 0, { duration: VALUE_SNAP_MS, ease: [1 / 3, 2 / 3, 2 / 3, 1],
-			onError: fail, onFallback: () => { if (driver.id) fail() } })
+		// 吸附的起点和目标一起交给显示层，避免中间提交一条静止轨道。
+		batchValues(fx, () => {
+			lane.set(end ? VALUE_SNAP_AT : 1 - VALUE_SNAP_AT)
+			lane.to(end ? 1 : 0, { duration: VALUE_SNAP_MS, ease: [1 / 3, 2 / 3, 2 / 3, 1],
+				onError: fail, onFallback: () => { if (driver.id) fail() } })
+		})
 	}
 
 	try {

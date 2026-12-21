@@ -26,7 +26,7 @@ export function destination(plan: DragPlan, position: number, speed: number) {
 
 /** 无原生插件时，跟手直接写合成属性，仅在松手阶段订阅时钟。 */
 export function attachTouches(area: UniElement, plan: DragPlan, input: Input, clock: Clock,
-	onView?: (command: string) => void, forced = false): Gesture {
+	fail: (cause: unknown) => void, onView?: (command: string) => void, forced = false): Gesture {
 	const x = plan.axis === 'x'
 	let position = plan.initial
 	let last = position
@@ -47,8 +47,16 @@ export function attachTouches(area: UniElement, plan: DragPlan, input: Input, cl
 	}
 
 	function paint(next: number) {
+		const run = revision
+		try {
+			drawDrag(plan, next)
+		} catch (cause) {
+			// 失效节点不能在松手后的每帧重试。只清理仍持有写入权的这一轮。
+			if (revision === run) fail(cause)
+			throw cause
+		}
+		if (revision !== run) return
 		position = next
-		drawDrag(plan, next)
 		const value = snapped(plan, next)
 		if (value === last) return
 		last = value
@@ -69,7 +77,13 @@ export function attachTouches(area: UniElement, plan: DragPlan, input: Input, cl
 			const t = Math.max(0, Math.min(1, (now - started) / duration))
 			const progress = spring ? 1 - Math.exp(-7 * t) * (Math.cos(10 * t) + .7 * Math.sin(10 * t))
 				: 1 - (1 - t) ** 2
-			paint(t === 1 ? to : from + (to - from) * progress)
+			try {
+				paint(t === 1 ? to : from + (to - from) * progress)
+			} catch (cause) {
+				// onChange 也可能抛错，或已经在回调中重新接管。
+				if (run === revision) stop()
+				throw cause
+			}
 			if (run === revision && t === 1) {
 				stop()
 				input('complete', to, 0)

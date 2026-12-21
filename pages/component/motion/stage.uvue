@@ -159,7 +159,10 @@
 	const surface = shallowRef<UniElement | null>(null)
 	const tracking = ref(false)
 	const host = getCurrentInstance()?.proxy
-	const inView = useProgressVisibility(label, tracking, host, '.motion-phrase')
+	const marquee = first.id === 'loop'
+	const looping = marquee || first.id === 'gradient'
+	const inView = useProgressVisibility(marquee ? viewport : label, tracking, host,
+		marquee ? '.sample-marquee' : '.motion-phrase')
 	const hit = shallowRef<UniElement | null>(null)
 	const track = shallowRef<UniElement | null>(null)
 	const thumb = shallowRef<UniElement | null>(null)
@@ -195,9 +198,9 @@
 	function report() {
 		if (!playback) return
 		const { state, path, reason } = playback
-		if (first.id === 'gradient' && state !== 'running' && state !== 'paused') {
-			tracking.value = false
-			offscreen = null
+		if (looping) {
+			if (state !== 'paused') offscreen = null
+			tracking.value = state === 'running' || offscreen === playback
 		}
 		status({
 			state, reason, rewound: state === 'finished' && reversed,
@@ -208,7 +211,7 @@
 
 	// 只有离屏导致的暂停允许自动续播。用户手动暂停或取消后仍保留原决定。
 	function syncVisibility() {
-		if (first.id !== 'gradient' || !playback || !alive) return
+		if (!looping || !playback || !alive) return
 		if (!inView.value && playback.state === 'running') {
 			offscreen = playback
 			playback.pause()
@@ -325,7 +328,9 @@
 				if (id === generation) status({ path: '通用时钟', state: 'running', reason })
 			},
 			onError(reason: string) {
-				if (id === generation) status({ path: '执行失败', state: 'failed', reason })
+				if (id !== generation) return
+				tracking.value = false
+				status({ path: '执行失败', state: 'failed', reason })
 			},
 			onComplete() {
 				if (!alive || id !== generation) return
@@ -361,7 +366,9 @@
 				playback = relay.handle
 				break
 			case 'loop':
+				offscreen = null
 				if (!sample.active || !travel) {
+					tracking.value = false
 					playback?.cancel()
 					playback = null
 					api.set(strip.value!, { x: 0 })
@@ -393,8 +400,6 @@
 					return
 				}
 				playback = api.to(paints, { ...options, value: 1, duration: 1800 / speed, ease: 'linear', repeat: -1 })
-				tracking.value = playback.state === 'running'
-				syncVisibility()
 				break
 			}
 			case 'draw':
@@ -402,7 +407,8 @@
 				break
 			default: return
 		}
-		report()
+		if (looping && !inView.value && playback?.state === 'running') syncVisibility()
+		else report()
 	}
 
 	function fail(error: unknown) {

@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { stripTypeScriptTypes } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, posix, sep } from 'node:path'
@@ -43,8 +44,17 @@ function browser(t) {
     const pending = new Map()
     const closed = once(proc, 'close')
     t.after(async () => {
-        proc.kill()
-        try { await closed } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }) }
+        // 让浏览器先收回子进程。直接终止主进程后，仍可能有子进程往临时配置里写文件。
+        const timeout = setTimeout(() => proc.kill(), 3000)
+        try {
+            if (proc.exitCode === null && proc.signalCode === null) {
+                send('Browser.close').catch(() => proc.kill())
+            }
+            await closed
+        } finally {
+            clearTimeout(timeout)
+            await rm(dir, { recursive: true, force: true, maxRetries: 5 })
+        }
     })
     proc.on('close', code => {
         for (const request of pending.values()) request.reject(new Error('浏览器提前退出 ' + code))
@@ -62,11 +72,12 @@ function browser(t) {
             else request.resolve(result)
         }
     })
-    return (method, params, sessionId) => new Promise((resolve, reject) => {
+    const send = (method, params, sessionId) => new Promise((resolve, reject) => {
         const id = ++sequence
         pending.set(id, { resolve, reject })
         proc.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
     })
+    return send
 }
 
 async function page(t) {
@@ -180,6 +191,82 @@ test('真实 Web Animations 同步多节点，中断后接续，触摸取消后�
     await until('xy()[1] === 380')
     assert.deepEqual(await evaluate('[xy(), events]'), [[80, 380], ['下']])
     assert.deepEqual(await evaluate('fx.dispose(); [document.getAnimations().length, nodes.area.style.touchAction]'), [0, ''])
+})
+
+test('真实 Web 长时匀速旋转保持角度和转向，静态同值写入不替换联动动画', { timeout: 20000 }, async t => {
+    const { evaluate } = await page(t)
+    const state = await evaluate(`(async () => {
+        const { createMotion } = await import('motion/index')
+        const fx = createMotion(), x = fx.value(0), y = fx.value(0)
+        const node = document.body.appendChild(document.createElement('div'))
+        const spin = fx.fromTo(node, { rotate: 0 }, { rotate: 360, duration: 5000, repeat: -1, ease: 'linear' })
+        async function angles() {
+            const animation = node.getAnimations()[0]
+            await animation.ready
+            animation.pause()
+            return [0, 625, 1250, 2500, 3750, 4375, 5000].map(time => {
+                animation.currentTime = time
+                const m = new DOMMatrix(getComputedStyle(node).transform)
+                return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI + 360) % 360
+            })
+        }
+        const forward = await angles()
+        const keys = node.getAnimations()[0].effect.getKeyframes().length
+        spin.pause()
+        spin.seek(0)
+        spin.reverse()
+        spin.resume()
+        const backward = await angles()
+        spin.cancel()
+        const views = Array.from({ length: 10 }, () => document.body.appendChild(document.createElement('div')))
+        const scene = fx.scene(s => views.forEach(el => s.bind(el, { x, y })))
+        x.to(100, { duration: 1000, ease: 'linear' })
+        const running = views.map(el => el.getAnimations()[0])
+        for (let i = 0; i < 30; i++) y.set(0)
+        const kept = views.filter((el, i) => running[i] && running[i] === el.getAnimations()[0]).length
+        const paths = [spin.path, scene.path]
+        fx.dispose()
+        return { forward, backward, keys, kept, paths, pending: document.getAnimations().length }
+    })()`)
+    assert.deepEqual(state, { forward: [0, 45, 90, 180, 270, 315, 0], backward: [0, 315, 270, 180, 90, 45, 0],
+        keys: 5, kept: 10, paths: ['web', 'web'], pending: 0 })
+})
+
+test('真实 Web 十个节点批量换目标只建一组动画，单层变化其余层保持静止', { timeout: 20000 }, async t => {
+    const { evaluate } = await page(t)
+    const state = await evaluate(`(async () => {
+        const { createMotion } = await import('motion/index')
+        const { batchValues } = await import('motion/scene/value-batch')
+        const fx = createMotion(), x = fx.value(0), y = fx.value(0)
+        const views = Array.from({ length: 10 }, () => document.body.appendChild(document.createElement('div')))
+        const scene = fx.scene(s => views.forEach((el, i) => s.bind(el, i ? { x } : { x, y })))
+        let created = 0
+        for (const el of views) {
+            const animate = el.animate.bind(el)
+            el.animate = (...args) => { created++; return animate(...args) }
+        }
+        const timing = { duration: 1000, ease: 'linear' }
+        for (let i = 1; i <= 30; i++) {
+            batchValues(fx, () => { x.to(i + 50, timing); y.to(i + 51, timing) })
+        }
+        const grouped = [created, document.getAnimations().length]
+        batchValues(fx, () => { x.set(50); y.set(0) })
+        const only = y.to(80, timing)
+        const active = document.getAnimations()
+        const animation = views[0].getAnimations()[0]
+        await animation.ready
+        animation.pause()
+        animation.currentTime = 500
+        const read = el => { const m = new DOMMatrix(getComputedStyle(el).transform); return [m.m41, m.m42] }
+        const partial = [created, active.length, read(views[0]), read(views[9])]
+        const done = (await scene.snapshot()).get(y).value
+        only.finish()
+        const end = read(views[0])
+        fx.dispose()
+        return { grouped, partial, done, end, pending: document.getAnimations().length }
+    })()`)
+    assert.deepEqual(state, { grouped: [300, 10], partial: [301, 1, [50, 40], [50, 0]],
+        done: 40, end: [50, 80], pending: 0 })
 })
 
 test('真实 Web 逐帧核对文字与遮罩位置，暂停、反向和释放保留宿主的内容和样式', { timeout: 20000 }, async t => {

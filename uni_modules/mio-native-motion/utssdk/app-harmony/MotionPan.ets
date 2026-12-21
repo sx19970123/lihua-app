@@ -56,7 +56,7 @@ export class Pan extends Contact {
     this.outputs = new Outputs(this.plan, targets)
     this.values = data.scene.inputs
     this.rules = data.rules
-    this.clock = new Clock(data.scene.preferHighFrameRate, (t: number) => this.advance(t))
+    this.clock = new Clock(data.scene.preferHighFrameRate, (t: number) => this.advance(t), () => this.finish())
     ensure(!data.scene.follow && this.values.length === 5 && this.values.every(v => v === 0))
     ensure(this.rules.length > 0 && this.rules.length <= 256)
     for (let i = 0; i < this.rules.length; i++) {

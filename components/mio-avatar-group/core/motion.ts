@@ -1,6 +1,7 @@
 import { nextTick } from 'vue'
 import type { Motion, MotionScene, MotionSceneBuilder, MotionValue } from '@/shared/mio/motion/index'
 import { currentValues } from '@/shared/mio/motion/core/properties'
+import { batchValues } from '@/shared/mio/motion/scene/value-batch'
 import { EDGE_RELEASE_SPRING } from '@/shared/mio/motion/gesture/elastic'
 import { prefersReducedMotion } from '@/utils/mio/components/reduced-motion'
 import type { GroupContext } from '../avatar-group-context'
@@ -85,9 +86,11 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 	/** 只清理本轮实际拿到的节点，避免把旧样式留给复用的成员。 */
 	function stop(restore?: Layout) {
 		generation++
-		strength?.set(0)
-		cursor?.set(focusIndex)
-		row?.scroll.stop()
+		if (strength || cursor || row) batchValues(fx, () => {
+			strength?.set(0)
+			cursor?.set(focusIndex)
+			row?.scroll.stop()
+		})
 		row = null
 		progress?.stop()
 		scene?.dispose()
@@ -265,17 +268,20 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 		focusIndex = index
 		const position = index + (stretch ? stretch / layout.pitch : 0)
 		if (cursor && strength) {
-			if (row && ctx.focusAnimated.value && strength.value > 0) {
-				if ((cursor.target ?? cursor.value) !== position) cursor.to(position, handoff)
-				if ((row.scroll.target ?? row.scroll.value) !== focusScroll) row.scroll.to(focusScroll, handoff)
-			} else {
-				if (cursor.target !== position) cursor.set(position)
-				row?.scroll.set(focusScroll)
-			}
-			ctx.focusAnimated.value = true
-			if (strength.target === 0 || (strength.target == null && strength.value < 1)) {
-				strength.to(1, { duration: 150, ease: 'ease-out' })
-			}
+			const input = cursor, focusStrength = strength
+			batchValues(fx, () => {
+				if (row && ctx.focusAnimated.value && focusStrength.value > 0) {
+					if ((input.target ?? input.value) !== position) input.to(position, handoff)
+					if ((row.scroll.target ?? row.scroll.value) !== focusScroll) row.scroll.to(focusScroll, handoff)
+				} else {
+					if (input.target !== position) input.set(position)
+					row?.scroll.set(focusScroll)
+				}
+				ctx.focusAnimated.value = true
+				if (focusStrength.target === 0 || (focusStrength.target == null && focusStrength.value < 1)) {
+					focusStrength.to(1, { duration: 150, ease: 'ease-out' })
+				}
+			})
 			return
 		}
 		// 两侧各多绑定两个成员，短距离滑动后仍可复用同一场景。
@@ -286,17 +292,19 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 		try {
 			fx ??= factory()
 			const input = fx.value(initial > 0 ? origin : position)
-			const a = fx.value(initial)
+			const focusStrength = fx.value(initial)
 			const scroll = scrollableRow ? fx.value(offset) : null
 			if (scroll) row = { start, end: limit, scroll }
 			cursor = input
-			strength = a
+			strength = focusStrength
 			tipWidth = ctx.tip.value?.style?.setProperty ? fx.value(Math.min(layout.port, ctx.tipWidth.value)) : null
-			scene = fx.scene(s => bindFocus(s, ctx, { index, targets, input, strength: a, tipWidth, row }))
+			scene = fx.scene(s => bindFocus(s, ctx, { index, targets, input, strength: focusStrength, tipWidth, row }))
 			ctx.focusAnimated.value = true
-			if (initial > 0 && origin !== position) input.to(position, handoff)
-			if (scroll && offset !== focusScroll) scroll.to(focusScroll, handoff)
-			a.to(1, { duration: 150, ease: 'ease-out' })
+			batchValues(fx, () => {
+				if (initial > 0 && origin !== position) input.to(position, handoff)
+				if (scroll && offset !== focusScroll) scroll.to(focusScroll, handoff)
+				focusStrength.to(1, { duration: 150, ease: 'ease-out' })
+			})
 		} catch {
 			stop()
 		}
@@ -307,16 +315,19 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 		if (!ctx.focusAnimated.value) { ctx.tipMember.value = null; return }
 		if (!strength) return
 		const turn = generation
-		if (!row && cursor && cursor.value !== focusIndex && cursor.target !== focusIndex) {
-			cursor.spring(focusIndex, EDGE_RELEASE_SPRING)
-		}
-		strength.spring(0, { stiffness: 440, damping: 34, onComplete: () => {
-			if (generation !== turn) return
-			if (!row) { stop(); return }
-			// 归零后没有运行中的时钟，下一次点按复用本视口的联动绑定。
-			ctx.focusAnimated.value = false
-			ctx.tipMember.value = null
-		} })
+		const focusStrength = strength
+		batchValues(fx, () => {
+			if (!row && cursor && cursor.value !== focusIndex && cursor.target !== focusIndex) {
+				cursor.spring(focusIndex, EDGE_RELEASE_SPRING)
+			}
+			focusStrength.spring(0, { stiffness: 440, damping: 34, onComplete: () => {
+				if (generation !== turn) return
+				if (!row) { stop(); return }
+				// 归零后没有运行中的时钟，下一次点按复用本视口的联动绑定。
+				ctx.focusAnimated.value = false
+				ctx.tipMember.value = null
+			} })
+		})
 	}
 
 	/** 释放旧场景和实例时钟。 */

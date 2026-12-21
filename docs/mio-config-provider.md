@@ -22,7 +22,7 @@ P0～P5 已完成。P6 是[逐组件打磨](./mio-component-polish.md#每批怎�
 | P5c | Avatar 与 AvatarGroup 试点 | P4a、P4b | 已完成 | Codex-P5bc · 2026-12-20 | [头像](../pages/component/avatar.uvue)、[头像组](../pages/component/avatar-group.uvue)支持专属尺寸和组内继承。[五端编译、四端运行](#p5b-与-p5c-验证记录)通过，鸿蒙运行待验证 |
 | P5d | 汇总试点，固定接入规范与示例 | P5a～P5c | 已完成 | Codex-P5d · 2026-12-20 | [mio-config Skill](../skills/mio-config/SKILL.md)、[组件开发规范](../skills/create-component.md#配置继承)和[验证记录](#p5d-验证记录)已更新。P6 可按批次接续 |
 | P5 回归 | 组合按钮、开关锁定、头像组计数和刷新率范围 | P5a～P5d | 已完成 | Codex-P5 · 2026-12-20 | [回归验证](#p5-回归验证)通过，五端编译、四端运行。鸿蒙待实测，P6 仍按组件认领 |
-| P6 | 存量组件配置适配 | P5d | 待认领 | — | 随[15 批计划](./todo.md#开发顺序与工期)逐项认领，复用试点结果。全部批次完成后随[全库组合回归](./todo.md#全库组合回归)验证跨批继承及独立交付 |
+| P6 | 存量组件配置适配 | P5d | 进行中 | 按组件登记 | 随[15 批计划](./todo.md#开发顺序与工期)逐项认领，复用试点结果。全部批次完成后随[全库组合回归](./todo.md#全库组合回归)验证跨批继承及独立交付 |
 
 ### 认领与交接
 
@@ -350,7 +350,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 
 | 组件 | 批次 | 窗口 | 公共字段 | 专属字段 | 现有默认值与映射 | 适配状态 | 排除项与下一步 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `icon` | 1 | — | — | `opticalAlignment` | 默认关闭光学对齐，尺寸为数值 | 待认领 | 排除 name、字库、颜色与具体字号 |
+| `icon` | 1 | Codex-Icon · 2026-12-21 | `motion` `frameRate` | `opticalAlignment` | 默认光学对齐。essential 停止连续旋转，起播读取刷新率 | 待验证 | [已验证逐层撤销和 Chrome 播放偏好](./mio-component-polish.md#icon-初评)，待真机与组合回归。排除 name、字库、颜色、具体字号及 rotate、flip、spin |
 | `divider` | 1 | — | — | `type` `hairline` | 默认 solid、细线，文字居中 | 待认领 | 排除方向、边距和插槽内容 |
 | `space` | 1 | — | — | `gap` | 默认间距 sm，横向起始对齐 | 待认领 | 排除排列方向、换行和对齐方式 |
 | `space-item` | 1 | — | — | — | 间距来自父级 Space | 待认领 | 无独立配置，保留父级间距计算 |

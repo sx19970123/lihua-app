@@ -8,6 +8,8 @@ Mio Motion 将一组目标、时间关系和结束条件交给同一个执行器
 
 ## 安装与入口
 
+首次接入可先阅读 [Motion 快速上手与使用注意事项](../shared/mio/motion/README.md)，了解节点挂载、动画接管、离屏暂停和释放方式。
+
 本仓库直接使用源码，不需要构建或安装生成包。
 
 ```ts
@@ -46,6 +48,8 @@ motion.to(title, { opacity: 1, duration: 160, frameRate: 'system' })
 | 手势与联动 | `bindDrag` 的选项和 `scene` 的第二个参数支持 `frameRate`，包括场景内的二维手势与松手动画 |
 
 单次选项只影响本次请求，省略即继承全局值。同一屏幕由所有窗口和动画共享，单次 `system` 只表示本次不单独申请高刷。其他任务和全局窗口偏好仍可能让屏幕以高刷新率运行。示例见[管道回放](../laboratory/motion/pipe-motion.uvue)。
+
+Android 和鸿蒙在整组时间线等待时释放本次连续帧和高刷请求。普通跟手直接随输入事件更新。显式申请高刷或开启帧间隔统计会带来额外显示回调，性能对照时应保持配置一致。详见[性能与功耗专项](./mio-motion.md#性能与功耗专项)。
 
 **Android**在播放、跟手或收尾期间才请求高刷。按当前分辨率下的最高显示模式选取目标值。Android 15 起使用 [View.setRequestedFrameRate](https://developer.android.com/reference/android/view/View#setRequestedFrameRate(float))，更早版本在能定位所属窗口时使用 [preferredRefreshRate](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#preferredRefreshRate)。失焦或同一目标的最后一个请求结束时归还偏好，避免覆盖宿主随后设定的新值。系统决定实际刷新率。当前只在 [60 Hz 手机](./mio-motion.md#android-真机验证)验证了默认路径和开关切换。
 
@@ -152,6 +156,8 @@ Motion 不解析已有的任意变换矩阵，不自动量测 `auto`、百分比
 
 ### 串行、并行和交错
 
+延迟和停留计入时间线。等待中的任务仍为 `running`，保留通道并接受暂停、跳转和反向。脚本执行层在下一次变化或到站时按经过时间推进，也在采样节点时检查挂载状态。页面隐藏时由宿主暂停持续动效，卸载时取消任务或释放实例。恒定的无限播放即使没有帧回调也需要释放。
+
 ```ts
 const intro = fx.timeline({ onComplete: entered, onCancel: interrupted })
     .set(mask, { opacity: 0 })
@@ -193,11 +199,23 @@ job.resume()
 
 鸿蒙和 Android 将整组[原始轨道](../shared/mio/motion/platform/native/native-tracks.ts)分别交给 [ArkTS 播放器](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionPlayback.ets)和 [Kotlin](../uni_modules/mio-native-motion/utssdk/app-android/MotionPlayback.kt)。变换、透明度、渐变、数字融合和前景虚化可混合编排。按原始角度和两轴缩放独立求值，支持多圈旋转、负缩放、镜像过零、循环和反向。用独立的 `<view :flatten="false">` 包含运动内容，挂载后再提交。任一目标不可写，或组内包含普通颜色、布局、圆角或自定义 `effect`，整组使用通用时钟。
 
-普通补间和时间线在 iOS 和 Web 可以整组执行已知的变换、透明度和渐变位移，普通补间提交端点和曲线。弹簧、多轴异步和大角度旋转按需要预采样。单通道超过 600 个关键点、存在中段离散跳变、负缩放或相邻采样角度相差至少 180°，都会整组使用通用时钟。需要数值绘制、颜色、圆角、布局或插件不可用时也走通用时钟。原生执行过程中丢失图层时按经过时间接续。已回退的任务不会因暂停、反向或跳转再次试探同一个插件。启动新任务时会重新选择。`fx.scene` 在 Android、鸿蒙和 iOS 由原生显示时钟采样，允许负缩放和多圈旋转。
+普通补间和时间线在 iOS 和 Web 可以整组执行已知的变换、透明度和渐变位移，普通补间提交端点和曲线。匀速整圈直接写 `fx.fromTo(node, { rotate: 0 }, { rotate: 360, duration: 5000, ease: 'linear', repeat: -1 })`。Motion 将这一圈拆成四段以保留转向，时长增加不会增加关键点。弹簧、多轴异步和非线性大角度旋转按需要预采样。
+
+单通道超过 600 个关键点、存在中段离散跳变、负缩放或相邻采样角度相差至少 180°，都会整组使用通用时钟。需要数值绘制、颜色、圆角、布局或插件不可用时也走通用时钟。原生执行过程中丢失图层时按经过时间接续。已回退的任务不会因暂停、反向或跳转再次试探同一个插件。启动新任务时会重新选择。`fx.scene` 在 Android、鸿蒙和 iOS 由原生显示时钟采样，允许负缩放和多圈旋转。
 
 Web 为透明度、变换和渐变位移分别保留缓动曲线，组内共用文档时间起点。全部完成后写入最终样式并释放动画。缺少可用的 `Element.animate()`、部分节点提交失败或播放中被浏览器撤销时，整组切到通用时钟。
 
-微信对每个节点的 `transform`、`opacity`、背景位置和遮罩位置各支持一段 CSS 过渡，可以分设延迟、时长和缓动。单向循环由 Motion 在轮次切换时重发端点。一轮短于 34ms、同一轨道有多段、往返循环、非线性曲线中途重新起播等情况会使用通用时钟。给 Motion 使用独立的包裹节点，避免同时从外部写 `transition`。
+微信对每个节点的 `transform`、`opacity`、背景位置和遮罩位置各支持一段实际变化的 CSS 过渡，首尾可以停留。节点只做旋转时还支持连续多段。单段匀速旋转最多一圈，等速相邻段可合成一段。不同速度、换向或中间停留会保留分段。给 Motion 使用独立的包裹节点，避免同时从外部写 `transition`。
+
+```ts
+// 微信按 0 → 180 → 0 执行两段过渡，保留原来的转向和速度。
+const turn = fx.keyframes(node, [0, 90, 180, 0].map(rotate => ({ rotate })), {
+    duration: 3600, ease: 'linear', repeat: -1
+})
+// 停止展示时调用 turn.cancel() 或释放所属实例。
+```
+
+多段旋转要求起止角度连续，每段变化不超过 360°，合并后的每段至少 34ms，曲线可用 CSS 表达。微信用一个定时器为整组切段和换轮。跨过完整段时直接校准到当前段。遇到跳变、负缩放、弹簧、同一节点的多段复合变换、往返循环或从非线性段中途恢复等情况，整组按原轨迹使用通用时钟。可通过 `turn.path` 和 `turn.reason` 核对实际路径，见[负载与复测记录](./mio-motion.md#第二轮联动与旋转优化)。
 
 首版保留整组回退，范围限定在一次播放任务。例如一次 `timeline.play()` 同时改变遮罩透明度和内容高度，两者都会由 Motion 内部的脚本时钟推进。其他独立任务仍可由平台接管。播放调用无需判断平台或另写一套逐帧逻辑。
 
@@ -475,6 +493,8 @@ const drag = fx.bindDrag(hitArea, {
 | `onComplete`、`onCancel` | 最终落位或系统取消。重新抓住滑行中的把手会中断旧提交，系统取消时复原抓取时的档位 |
 
 `drag.active` 表示绑定仍有效，`drag.value` 是最近一次通知或外部设置的值。用 `drag.set(px)` 同步受控值，回写相同档位不会中断拖动。宽度变化时先用 `drag.dispose()` 解除绑定，再从 `drag.value` 取最后的档位并按新行程折算位置。
+
+脚本跟手或松手收尾时，如果写入目标抛错，Motion 会释放当前绑定并上报异常。此时 `drag.active` 为 `false`，可从 `drag.reason` 查看原因。失败的收尾不会触发 `onComplete`。
 
 Android 在专用触摸区域安装 `OnTouchListener`，首个触点决定本轮动作。请给热区和联动目标显式设置 `:flatten="false"`，避免和其他原生触摸监听器共用同一个热区。沿主轴开始拖动后才阻止父级拦截，跨轴滑动交给外层滚动。鸿蒙使用 ArkTS 监听 UniElement 的主触点，iOS 使用 UIKit 手势。三端都在触摸回调中直接写入位置，松手后按需推进收尾。新的补间接管时可以取回未按步长取整的连续位置。微信中途解绑只能使用最近回传的位置，详见[微信拖动接入](#微信拖动接入)。
 

@@ -76,6 +76,6 @@ export function drawDrag(plan: DragPlan, value: number, rememberOnly = false) {
 	for (const { target, mappings, frame } of plan.layers) {
 		for (const { key, from, to } of mappings) frame[key] = clamp(key, from + ratio * (to - from))
 		if (rememberOnly) Object.assign(currentValues(target), frame)
-		else write(target, frame)
+		else write(target, frame, false, mappings)
 	}
 }

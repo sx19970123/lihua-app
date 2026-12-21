@@ -73,11 +73,15 @@ export function stationary(value: number): SceneTrack {
 	return { value, position: 0, duration: 0, direction: 0, spans: [] }
 }
 
-export function describeTrack(track: Track, value: number, position: number, duration: number, direction: number): SceneTrack {
-	const spans = track.spans.map(({ start, end, from, to, curve }) => {
+/** 轨道各段的形状固定，编码结果可以随新的播放位置反复下发。 */
+export function describeSpans(track: Track): SceneTrack['spans'] {
+	return track.spans.map(({ start, end, from, to, curve }) => {
 		const parameters = curve === linear ? [0] : curve.bezier ? [1, ...curve.bezier] : curve.parameters
 		if (!parameters) throw new Error('此曲线需要脚本计算')
 		return { start, end, from, to, curve: parameters }
 	})
-	return { value, position, duration, direction, spans }
+}
+
+export function describeTrack(track: Track, value: number, position: number, duration: number, direction: number): SceneTrack {
+	return { value, position, duration, direction, spans: describeSpans(track) }
 }

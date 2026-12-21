@@ -41,7 +41,8 @@ public final class MioMotionScene: NSObject {
     private let plan: MotionScenePlan
     private let views: [UIView]
     private var mounted: [Bool]
-    private var link: CADisplayLink?
+    private let clock = MotionFrameClock()
+    private var holdUntil = 0.0
     private var revision = 0
     private var started = 0.0
     private var previousFrame = 0.0
@@ -106,12 +107,32 @@ public final class MioMotionScene: NSObject {
     }
 
     private func idle() {
-        link?.invalidate()
-        link = nil
+        clock.stop()
+        holdUntil = 0
+    }
+
+    private func schedule(_ elapsed: Double) {
+        var delay = Double.infinity
+        for i in tracks.indices where tracks[i].direction != 0 {
+            let track = tracks[i]
+            let reverse = track.direction < 0
+            let t = positions[i], end = reverse ? 0 : track.duration
+            if t == end { continue }
+            delay = plan.measureFrameIntervals ? 0 : min(delay, abs(end - t), track.delay(t, reverse: reverse))
+            if delay <= 0 { break }
+        }
+        holdUntil = delay.isFinite && delay >= 16 ? elapsed + delay : 0
+        clock.start(after: delay, target: self, selector: #selector(display), in: views.first, preferHigh: plan.preferHighFrameRate)
+    }
+
+    private func currentPositions() -> [Double] {
+        guard holdUntil > 0 else { return positions }
+        let elapsed = min(holdUntil, max(0, CACurrentMediaTime() - started) * 1000)
+        return tracks.map { min($0.duration, max(0, $0.position + Double($0.direction) * elapsed)) }
     }
 
     private func report(presentation: Bool = false, error: String? = nil, finished: Bool = false) -> String {
-        let frame = Report(revision: revision, positions: positions,
+        let frame = Report(revision: revision, positions: currentPositions(),
                            followPosition: plan.follow.map { values[$0.index] }, events: events,
                            frameStats: finished && stats.intervals > 0 ? stats : nil,
                            presentation: presentation ? views.map { Presentation($0.layer) } : nil, error: error)
@@ -137,13 +158,7 @@ public final class MioMotionScene: NSObject {
         started = CACurrentMediaTime()
         previousFrame = 0
         stats = FrameStats()
-        if !tracks.contains(where: { $0.direction != 0 }) {
-            idle()
-        } else if link == nil {
-            let driver = CADisplayLink(target: self, selector: #selector(display))
-            MioMotionDisplay.schedule(driver, in: views.first, preferHigh: plan.preferHighFrameRate)
-            link = driver
-        }
+        schedule(0)
         return true
     }
 
@@ -164,7 +179,7 @@ public final class MioMotionScene: NSObject {
     }
 
     @objc private func display(_ driver: CADisplayLink) {
-        guard link === driver else { return }
+        guard clock.link === driver else { return }
         // 只统计本轮真实回调间隔，不另开时钟。随整组到站消息一起上报。
         if plan.measureFrameIntervals {
             let now = CACurrentMediaTime()
@@ -192,7 +207,7 @@ public final class MioMotionScene: NSObject {
             let track = tracks[i]
             let t = track.position + Double(track.direction) * elapsed
             next[i] = min(track.duration, max(0, t))
-            values[i] = track.sample(next[i])
+            if next[i] != positions[i] { values[i] = track.sample(next[i]) }
             if track.direction != 0 {
                 let end = track.direction > 0 ? track.duration : 0
                 if next[i] != end { running = true }
@@ -216,7 +231,7 @@ public final class MioMotionScene: NSObject {
             notify = true
         }
         // 回调可重入、改目标或卸载，先完成本轮状态变更，再把控制交回调用方。
-        if !running { idle() }
+        schedule(elapsed)
         if notify { Self.input?(id, report(finished: !running)) }
     }
 

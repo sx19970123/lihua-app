@@ -6,6 +6,8 @@ import { frameClock } from './motion-view.mjs'
 const webFlags = new Set(['WEB'])
 const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts', webFlags))
 const { web } = await import(mioSource('shared/mio/motion/platform/web/web.ts', webFlags))
+const { sampler } = await import(mioSource('shared/mio/motion/platform/web/web-sampling.ts', webFlags))
+const { batchValues } = await import(mioSource('shared/mio/motion/scene/value-batch.ts', webFlags))
 const linear = { duration: 400, ease: 'linear' }
 
 function rig(options = {}) {
@@ -37,6 +39,200 @@ function rig(options = {}) {
     const seek = ms => { doc.timeline.currentTime = (a.job.startTime ?? 10) + ms; a.job.currentTime = b.job.currentTime = ms }
     return { ...timer, a, b, fx, x, y, mount, seek }
 }
+
+test('Web 成组更新只提交一份样式或动画，分开调用 set 仍同步写入有变化的节点', () => {
+    const { mount, a, b, x, y, fx, seek, frames } = rig()
+    mount()
+    batchValues(fx, () => { x.set(20); y.set(33) })
+    assert.deepEqual([a.writes.length, b.writes.length], [2, 2])
+    assert.match(a.writes.at(-1)[1], /translate\(20px, 33px\)/)
+    y.set(44)
+    assert.deepEqual([a.writes.length, b.writes.length], [3, 2])
+    const done = []
+    batchValues(fx, () => {
+        y.to(55, { ...linear, onComplete: () => done.push('y') })
+        x.to(100, { ...linear, onComplete: () => done.push('x') })
+    })
+    assert.deepEqual([a.jobs.length, b.jobs.length, frames.size], [1, 1, 0])
+    assert.match(a.job.points[0].transform, /translate\(20px, 44px\)/)
+    seek(400)
+    a.job.onfinish()
+    b.job.onfinish()
+    assert.deepEqual(done, ['y', 'x'])
+    fx.dispose()
+})
+
+test('Web 不给静止层分配动画，整组静止只保留一条时间线并按时完成', () => {
+    const { mount, a, b, x, y, fx, frames } = rig()
+    const scene = mount()
+    const job = y.to(50, linear)
+    assert.deepEqual([scene.path, a.jobs.length, b.jobs.length], ['web', 1, 0])
+    a.job.currentTime = 60
+    x.set(25)
+    assert.equal(b.jobs.length, 0)
+    assert.deepEqual(b.writes, [['opacity', '0'], ['opacity', '0.25']])
+    assert.equal(a.job.timing.duration, 340)
+    a.job.onfinish()
+    assert.equal(job.state, 'finished')
+    assert.equal(b.writes.length, 2)
+    const idle = y.to(50, linear)
+    assert.equal(a.jobs.length + b.jobs.length, 3)
+    assert.deepEqual([idle.state, frames.size], ['running', 0])
+    const active = [...a.jobs, ...b.jobs].filter(item => !item.cancels)
+    assert.equal(active.length, 1)
+    active[0].onfinish()
+    assert.equal(idle.state, 'finished')
+    fx.dispose()
+})
+
+test('Web 旧动画提交终态时触发新命令，不会把刚提交的动画一起撤销', () => {
+    const { mount, a, b, x, fx, seek } = rig()
+    mount()
+    x.to(100, linear)
+    seek(400)
+    const original = a.style
+    let replacement
+    Object.defineProperty(a, 'style', { value: {
+        setProperty(key, value) {
+            original.setProperty(key, value)
+            if (!replacement) replacement = x.to(60, linear)
+        }
+    } })
+    a.job.onfinish()
+    b.job.onfinish()
+    assert.deepEqual([replacement.state, a.job.cancels, b.job.cancels], ['running', 0, 0])
+    seek(400)
+    a.job.onfinish()
+    b.job.onfinish()
+    assert.equal(replacement.state, 'finished')
+    assert.equal(x.value, 60)
+    fx.dispose()
+})
+
+test('Web 未跨档时复用事件结果，越界和主动快照不修改旧事件', () => {
+    const run = sampler({
+        code: [{ op: 'input', args: [0] }, { op: 'step', args: [0] },
+            { op: 'constant', args: [1] }, { op: 'gte', args: [0, 2] }],
+        inputs: [0], events: [1, 3], layers: []
+    }, [{ direction: 1, position: 0, duration: 100, value: 0,
+        spans: [{ start: 0, end: 100, from: 0, to: 2, curve: [0] }] }])
+    const start = run.events(0)
+    assert.strictEqual(run.events(20, start), start)
+    const next = run.events(50, start)
+    assert.deepEqual(next, [1, true])
+    assert.deepEqual(start, [0, false])
+    assert.notStrictEqual(run.events(50), next)
+    assert.strictEqual(run.events(51, next), next)
+})
+
+test('Web 短轨道完成回调抛错后仍观察同组长轨道，不遗留额外订阅', () => {
+    const { mount, a, b, x, y, fx, clock, frames, seek, advance } = rig()
+    // 真实共享时钟会移除抛错的订阅。
+    clock.subscribe = fn => {
+        const tick = now => {
+            try { fn(now) } catch (error) { frames.delete(tick); throw error }
+        }
+        frames.add(tick)
+        return () => frames.delete(tick)
+    }
+    const events = []
+    mount(s => s.onStep(x.div(25), step => events.push(step)))
+    const long = x.to(100, linear)
+    const short = y.to(80, { duration: 100, ease: 'linear', onComplete() { throw Error('callback') } })
+    seek(100)
+    assert.throws(() => advance(100), /callback/)
+    assert.deepEqual([short.state, long.state, frames.size], ['finished', 'running', 1])
+    seek(200)
+    advance(100)
+    seek(400)
+    a.job.onfinish()
+    b.job.onfinish()
+    assert.deepEqual(events, [1, 2, 4])
+    assert.deepEqual([long.state, frames.size], ['finished', 0])
+    fx.dispose()
+})
+
+test('Web 静态输入重复赋同值不重启同组的浏览器动画', () => {
+    const { mount, a, b, x, y, fx } = rig()
+    mount()
+    x.to(100, linear)
+    for (let i = 0; i < 30; i++) y.set(0)
+    assert.deepEqual([a.jobs.length, b.jobs.length, a.job.cancels, b.job.cancels], [1, 1, 0, 0])
+    y.set(10)
+    assert.equal(a.jobs.length, 2)
+    fx.dispose()
+})
+
+test('Web 只在阈值依赖的输入运动时订阅帧，其他层持续运动不会阻止休眠', () => {
+    const { clock, mount, x, y, a, b, frames, seek, advance, fx } = rig()
+    const wakes = new Map(), events = []
+    clock.wake = (ms, tick) => {
+        wakes.set(ms, tick)
+        return () => wakes.delete(ms)
+    }
+    mount(s => {
+        s.onStep(x.add(5).div(10), n => events.push(n))
+        s.on(x.gte(12), 'enter', () => events.push('enter'))
+    })
+    const long = y.to(150, { ...linear, duration: 3000 })
+    assert.deepEqual([frames.size, wakes.size], [0, 0])
+    const short = x.to(20, { ...linear, delay: 500, duration: 200 })
+    assert.deepEqual([frames.size, ...wakes.keys()], [0, 500])
+    seek(500)
+    const wake = wakes.get(500)
+    wakes.clear()
+    wake()
+    assert.equal(frames.size, 1)
+    for (const ms of [600, 700]) { seek(ms); advance(100) }
+    assert.deepEqual([short.state, long.state, frames.size, wakes.size], ['finished', 'running', 0, 0])
+    // 挂载时已在第 1 档，只有后续实际跨档才通知。
+    assert.deepEqual(events, [2, 3, 'enter'])
+    seek(3000)
+    a.job.onfinish()
+    b.job.onfinish()
+    assert.equal(long.state, 'finished')
+    fx.dispose()
+})
+
+test('Web 一分钟等待只在变化时预采样并观察阈值，中途到站不需要常驻帧', () => {
+    const { clock, mount, x, y, a, b, frames, seek, advance, fx } = rig()
+    const wakes = new Map(), events = []
+    clock.wake = (ms, tick) => {
+        wakes.set(ms, tick)
+        return () => wakes.delete(ms)
+    }
+    function wake(delay, position) {
+        seek(position)
+        const tick = wakes.get(delay)
+        assert.ok(tick)
+        wakes.delete(delay)
+        tick(clock.now())
+    }
+    const scene = mount(s => s.on(x.gte(50), 'enter', () => events.push('enter')))
+    x.to(100, { ...linear, delay: 60000, onComplete: () => events.push('end') })
+    assert.equal(scene.path, 'web')
+    assert.ok(a.job.points.length < 24)
+    assert.equal(frames.size, 0)
+    wake(60000, 60000)
+    assert.equal(frames.size, 1)
+    seek(60200)
+    advance(16)
+    assert.deepEqual(events, ['enter'])
+    a.job.onfinish()
+    b.job.onfinish()
+    assert.deepEqual(events, ['enter', 'end'])
+    assert.equal(frames.size, 0)
+    scene.dispose()
+    mount()
+    x.to(0, linear)
+    y.to(10, { ...linear, duration: 200, onComplete: () => events.push('y') })
+    assert.equal(frames.size, 0)
+    wake(200, 200)
+    assert.equal(events.at(-1), 'y')
+    assert.equal(frames.size, 0)
+    fx.dispose()
+    assert.equal(wakes.size, 0)
+})
 
 test('Web 跨档按浏览器播放位置合并，跳帧不逐档追赶', () => {
     const { mount, x, advance, seek, fx } = rig()

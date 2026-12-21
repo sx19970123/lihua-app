@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**下一项是 [01 ConfigProvider](#第一批-配置与基础布局)，待认领。** 按表一次检查一个组件，记录能力、Motion、全局 Config 三项结论和验证结果，再看下一项。
+**下一项是 [03 Divider 分割线](#第一批-配置与基础布局)，待核对。** [02 Icon](#icon-初评) 已完成开发、五端编译和 Chrome 交互验证，真机与组合回归仍待补齐。
 
 [执行方法](#每批怎么做) · [15 批总览](./todo.md#开发顺序与工期) · [逐组件验收表](#逐组件验收表) · [全库组合回归](#全库组合回归) · [五端记录](#五端记录) · [已知功能缺口](./todo.md#重点完善) · [配置字段](./mio-config-provider.md#逐组件进度) · [工期估算](#工期与周计划)
 
@@ -34,17 +34,27 @@
 
 ### 第一批 配置与基础布局
 
-先复用 [P4 记录](./mio-config-provider.md#p4-验证记录)，在[配置示例](../pages/component/config-provider.uvue)依次撤销尺寸、整组替换、恢复继承，核对区域 B 保持独立。配置入口只补测受影响路径和未覆盖项。首个 P6 候选是 Icon。
+01 ConfigProvider 已完成开发，复用 [P4 验证记录](./mio-config-provider.md#p4-验证记录)。02 Icon 与 [Motion 专项](./mio-motion.md#性能与功耗专项) 同步收尾。后续从 Divider 的细线显示、文字对齐、明暗对比和配置继承开始核对。
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 01 [`config-provider`](../components/mio-config-provider/mio-config-provider.uvue) | 嵌套、跨页和无额外布局 | 无可见外壳，无需动画 | [P4 配置入口](./mio-config-provider.md#p4-验证记录)，复测撤销和隔离 | [待核对](#配置入口) |
-| 02 [`icon`](../components/mio-icon/mio-icon.uvue) | 图标基线和图文对齐 | 排查是否由调用方驱动 | 光学对齐与显式关闭 | [待核对](#内容与布局) |
+| 01 [`config-provider`](../components/mio-config-provider/mio-config-provider.uvue) | 保留嵌套与跨页隔离，纯插槽无额外布局 | 无可见外壳，无需动画 | P4 已覆盖替换、撤销和兄弟隔离 | [待验证](#配置入口)（真机回归） |
+| 02 [`icon`](../components/mio-icon/mio-icon.uvue) | 光学对齐、角度与镜像 | Mio Motion 连续旋转，离屏暂停，Tree 独立控制展开 | 对齐开关、动效偏好和刷新率 | [待验证](#icon-初评)（真机与组合场景） · Codex-Icon · 2026-12-21 |
 | 03 [`divider`](../components/mio-divider/mio-divider.uvue) | 细线、文字与明暗对比 | 核对静态绘制 | 线型与细线开关 | [待核对](#内容与布局) |
 | 04 [`space`](../components/mio-space/mio-space.uvue) | 换行和间距边界 | 核对静态布局 | 间距与嵌套隔离 | [待核对](#内容与布局) |
 | 05 [`space-item`](../components/mio-space-item/mio-space-item.uvue) | 子项换行和首尾留白 | 核对父级布局 | 核对间距归属 | [待核对](#内容与布局) |
 
 **批末联测**　用嵌套 Provider 包住 Space 和配置探针，切换、撤销局部配置，检查换行、间距与兄弟隔离。
+
+### Icon 初评
+
+2026-12-21，Codex-Icon。全部 35 个内置字形按面积重心[自动生成偏移](../skills/create-icon/SKILL.md)，28 个有非零位移，7 个保持原位。新增字形自动纳入。默认开启，实例、局部和应用可逐层关闭或撤销，见[配置用法](./mio-ui.md#应用与局部配置)。[示例](../pages/component/icon.uvue)和[对照页](./icon-design/optical-preview.html)保留原始与自动修正两档。
+
+- Icon 支持 [rotate、flip、spin](../components/mio-icon/README.md)。连续旋转由独立容器上的 Mio Motion 驱动，静态角度和镜像保留在字形层。Button 的左留白读取同一字典的 X 值。Tree 将展开旋转移至内层容器，保留外层点击范围。`rootStyle.transform` 与字形位移合并，样式类动画仍由调用方分层。
+- [字形测试](../scripts/mio-tests/native-icons.mjs)覆盖 35 个字形的六档字号、CSS 百分比回退、混合字号样式、根样式变换、缺字提示、逐层撤销和示例筛选。自定义库按名称订阅，注册 50 个其他字库不会触发已有图标重新解析。HBuilderV 内置 TypeScript 语言服务对 IconProps.name 返回 35 个名称，未验证编辑器模板弹窗。
+- [旋转测试](../scripts/mio-tests/icon-spin.mjs)用可控时钟覆盖跨圈、换图、暂停恢复、关闭和卸载，模拟 App 布局读数和微信相交回调。图标生成校验、增量导出、配置类型检查、全库 1315 项测试和两种发布包检查通过。
+- HBuilderV 5.38 独立工程带 Icon 示例通过 Web、微信小程序、iOS、Android、鸿蒙编译。Chrome 159 实测匀速旋转从 121 个关键帧降至 5 个，滚出视口暂停，切后台或打开减少动态效果后无动画。离页开关、返回、连续开关 30 次均恢复正常。375 × 640 视口中，横向放置 100 个旋转图标并在下方另放 1 个，17 个靠近视口的实例播放，101 个共用 1 个系统偏好监听。详见 [Web 复测](../skills/cross-platform-pitfalls/references/web.md#离开页面后切换旋转返回时图标停住)。
+- [待真机和组合回归](#内容与布局)。核对图文按钮、列表箭头、Tree 展开、明暗背景、CSS 字号回退和纵向偏移裁切。App [合并位置检查](./mio-motion.md#性能与功耗专项)，近处间隔约 250ms，稳定远离视口时约 500ms。需在长列表中核对快速滚回时的续播延迟，对照静态、播放、离屏和切后台时的功耗及温升。
 
 ### 第二批 标记与文本
 
@@ -214,6 +224,8 @@
 用同一组输入检查默认状态、长内容、明暗主题、禁用、失败恢复和连续操作。按[设计规范](../skills/mio-design/SKILL.md)保留字号与行高，检查 320px 和 375px 下的布局与触区。发现问题记入[缺陷记录](#缺陷记录与复测)，修复后回测原场景和相关组合。
 
 ### 配置入口
+
+2026-12-21，复核 P4、P5 和当前源码，未发现需要调整的逻辑。`node --test scripts/mio-tests/config-*.mjs` 通过 49/49。下表沿用既有平台记录。待在 iOS 真机、鸿蒙和微信真机复测局部撤销、整组替换、区域 B 隔离及跨页返回，按 [P4 步骤](./mio-config-provider.md#p4-验证记录)核对布局。动态主题实验使用独立插件，单独记录。
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |

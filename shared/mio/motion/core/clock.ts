@@ -3,9 +3,14 @@ type Tick = (now: number) => void
 export interface Clock {
 	now(): number
 	subscribe(tick: Tick): () => void
+	wake?(ms: number, tick: Tick): () => void
 }
 
+// 短于一帧的等待继续跟随原时钟，避免频繁切换定时器。
+export const MIN_SLEEP = 16
+
 const ticks = new Set<Tick>()
+let batch: Tick[] | null = null
 let pending: (() => void) | null = null
 
 function request() {
@@ -22,24 +27,42 @@ function request() {
 function flush() {
 	pending = null
 	const now = clock.now()
-	// 本帧启动的任务已提交起点，下一帧再采样。
-	try {
-		for (const tick of Array.from(ticks)) {
-			if (ticks.has(tick)) tick(now)
+	// 本帧启动的任务已提交起点，下一帧再采样。先让同帧的其他实例推进，再上报首个异常。
+	let failure: { cause: unknown } | undefined
+	// 只有订阅集合变化时才重建快照，不在每个显示帧分配数组。
+	const current = batch ??= Array.from(ticks)
+	for (const tick of current) {
+		if (!ticks.has(tick)) continue
+		try { tick(now) } catch (cause) {
+			ticks.delete(tick)
+			batch = null
+			failure ??= { cause }
 		}
-	} finally {
-		request()
 	}
+	request()
+	if (failure) throw failure.cause
 }
 
 export const clock: Clock = {
 	now: () => typeof performance !== 'undefined' && typeof performance.now === 'function'
 		? performance.now() : Date.now(),
-	subscribe(tick) {
+	wake(ms, tick) {
+		// 超过宿主定时器上限时分段等待，每次唤醒按绝对时间重新定位。
+		const id = setTimeout(() => tick(clock.now()), Math.min(2147483647, Math.ceil(ms)))
+		return () => clearTimeout(id)
+	},
+	subscribe(callback) {
+		// 每轮订阅有独立身份。旧回调抛错或取消不能误删它刚注册的新一轮。
+		const tick: Tick = now => callback(now)
 		ticks.add(tick)
-		request()
-		return () => {
+		batch = null
+		try { request() } catch (cause) {
 			ticks.delete(tick)
+			throw cause
+		}
+		return () => {
+			if (!ticks.delete(tick)) return
+			batch = null
 			if (!ticks.size) {
 				pending?.()
 				pending = null

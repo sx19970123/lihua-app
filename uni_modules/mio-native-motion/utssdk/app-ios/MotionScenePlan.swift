@@ -383,6 +383,8 @@ struct MotionSceneTrack: Decodable {
     let value, position, duration: Double
     let direction: Int
     private let spans: [Span]
+    private var changes = [Span]()
+    var constant: Bool { changes.isEmpty }
 
     init(from decoder: Decoder) throws {
         let data = try Payload(from: decoder)
@@ -399,12 +401,30 @@ struct MotionSceneTrack: Decodable {
         }
         guard !spans.isEmpty else { throw SceneError.invalidTrack }
         var previous = 0.0
+        var previousValue = spans[0].from
         for span in spans {
             guard span.start.isFinite, span.end.isFinite, span.start >= previous, span.end >= span.start,
                   span.end <= duration, span.from.isFinite, span.to.isFinite, (span.to - span.from).isFinite
             else { throw SceneError.invalidTrack }
+            if span.from != span.to || previousValue != span.from { changes.append(span) }
+            previousValue = span.to
             previous = span.end
         }
+    }
+
+    /// 返回距下一次变化的毫秒数。离散跳变也需要在边界唤醒。
+    func delay(_ time: Double, reverse: Bool) -> Double {
+        var lo = 0, hi = changes.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            let span = changes[mid]
+            let edge = reverse || span.from == span.to ? span.start : span.end
+            if edge <= time { lo = mid + 1 } else { hi = mid }
+        }
+        if !reverse { return lo == changes.count ? .infinity : changes[lo].start - time }
+        guard lo > 0 else { return .infinity }
+        let span = changes[lo - 1]
+        return time - (span.from == span.to ? span.start : span.end)
     }
 
     private func spanAt(_ time: Double) -> Span {

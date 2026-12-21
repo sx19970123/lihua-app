@@ -7,6 +7,7 @@ const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/en
 const { createBridge } = await import(mioSource('shared/mio/motion/platform/native/bridge.ts'))
 const { createCropContext } = await import(mioSource('components/mio-image-cropper/crop-context.ts'))
 const { createCropMotion, BACKDROP_FADE_MS } = await import(mioSource('components/mio-image-cropper/core/crop-motion.ts'))
+const { batchValues } = await import(mioSource('shared/mio/motion/scene/value-batch.ts'))
 const linear = { duration: 400, ease: 'linear' }
 
 function node() {
@@ -45,6 +46,64 @@ function rig(options, path = 'ios') {
         ...time, fx, log, plugin,
         signal(update = {}, id = log.opened.at(-1).id) { deliver(id, JSON.stringify({ ...log.frame, ...update })) }
     }
+}
+
+for (const path of ['ios', 'android', 'harmony']) {
+    test(path + ' 静止输入直接提交，同步改两轴只读一次平台并在同一时刻接续', () => {
+        const { fx, log, advance, signal, frames } = rig(undefined, path)
+        const x = fx.value(0), y = fx.value(0), done = []
+        fx.scene(s => s.bind(node(), { x, y }))
+        batchValues(fx, () => { x.set(10); y.set(20) })
+        assert.deepEqual([log.reads, log.commands.length], [0, 1])
+        assert.deepEqual(log.commands[0].tracks.map(t => t.value), [10, 20])
+        batchValues(fx, () => { x.to(110, linear); y.to(220, linear) })
+        assert.deepEqual([log.reads, log.commands.length], [0, 2])
+        advance(250)
+        log.frame.positions = [200, 100]
+        const late = structuredClone(log.frame)
+        batchValues(fx, () => {
+            y.to(0, { ...linear, onComplete() { done.push('y') } })
+            x.to(0, { ...linear, onComplete() { done.push('x') } })
+        })
+        assert.deepEqual([log.reads, log.commands.length], [1, 3])
+        assert.deepEqual(log.commands[2].tracks.map(t => [t.spans[0].from, t.position]), [[60, 0], [70, 0]])
+        signal(late)
+        signal({ positions: [400, 400] })
+        assert.deepEqual([done, x.value, y.value, frames.size], [['y', 'x'], 0, 0, 0])
+        y.set(1)
+        assert.deepEqual([log.reads, log.commands.length], [1, 4])
+        fx.dispose()
+    })
+
+    test(path + ' 同组完成通知抛错不会让其余输入一直处于运行中', () => {
+        const { fx, signal } = rig(undefined, path)
+        const x = fx.value(0), y = fx.value(0), events = []
+        fx.scene(s => s.bind(node(), { x, y }))
+        const a = x.to(100, { ...linear, onComplete() { throw Error('callback') } })
+        const b = y.to(200, { ...linear, onComplete() { events.push(y.value) } })
+        assert.throws(() => signal({ positions: [400, 400] }), /callback/)
+        signal({ positions: [400, 400] })
+        assert.deepEqual([a.state, b.state, events], ['finished', 'finished', [200]])
+        fx.dispose()
+    })
+
+    test(path + ' 同值静态输入不读回或重发整组，运行中或暂停的同值赋值仍能取消', () => {
+        const { fx, log } = rig(undefined, path)
+        const x = fx.value(0), y = fx.value(0), views = Array.from({ length: 10 }, node)
+        fx.scene(s => views.forEach(view => s.bind(view, { x, y })))
+        const moving = x.to(100, linear)
+        const before = [log.reads, log.commands.length]
+        for (let i = 0; i < 30; i++) y.set(0)
+        assert.deepEqual([log.reads, log.commands.length], before)
+        x.set(0)
+        assert.equal(moving.state, 'cancelled')
+        const paused = x.to(100, linear)
+        paused.pause()
+        x.set(0)
+        assert.equal(paused.state, 'cancelled')
+        assert.equal(log.commands.at(-1).tracks[0].direction, 0)
+        fx.dispose()
+    })
 }
 
 test('iOS 跨档只需一条事件，可与条件同报，错误类型触发整组回退', () => {

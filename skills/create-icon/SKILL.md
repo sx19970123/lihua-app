@@ -1,30 +1,56 @@
 ---
 name: create-icon
-description: 为 lihua-app 新增、修改或审查通用 UI 图标。用于维护 SVG 母稿、lihua 字体和 Unicode 映射，以及验证 uni-app x 上的小尺寸显示与对齐。
+description: 为 Mio UI 新增、修改或评审内置图标时使用。涵盖 GPT 绘制 SVG、增量导出字体、扫描光学偏移、生成字典和验收。仅在页面引用已有图标时无需运行。
 ---
 
-# 创建和维护通用图标
+# Mio 内置图标维护
 
-## 先确认用途
+从仓库根目录运行。先查 `components/mio-icon/glyphs.ts` 和实际调用，已有字形能传达相同动作时直接复用。新增或修改图标时完成下面整条流程。遵循 [Mio 图标对齐规范](../mio-design/references/icon.md)。
 
-- 扫描使用场景和现有字形。优先复用含义一致的图标，补充当前界面需要的动作、导航或状态图标。以实际用法决定名称，例如 `chevron-right` 表示进入或展开，`eye-off` 表示密码处于隐藏状态。
-- 图标统一通过 `mio-icon` 使用。按钮用 `icon` 属性，确有自定义内容时用 `#icon` 插槽。默认库 `mio` 使用项目自有字形。项目或下游应用可通过自定义 `family` 增补图标。
+## 1. GPT 绘制提示词
 
-## 绘制源稿
+将需求填入下列模板。由当前代理直接编写可编辑的 SVG 源码。模板同样可交给下一个负责绘制的 GPT。
 
-- 在 `docs/icon-design/` 中添加同名的可编辑 SVG，文件名用小写短横线。以同目录的 `circle.svg`、`search.svg` 和 `chevron-right.svg` 对照现有风格。
-- 使用 `viewBox="0 0 24 24"`、单色 `currentColor`、2 单位描边和圆形线帽及连接。检查描边外缘与画布边缘之间的留白。对称图标以 `(12, 12)` 为中心，不对称图标按小尺寸下的视觉平衡调整源稿。
-- 运行时资产直接放在 `components/mio-icon/assets/`。SVG 母稿与预览图随设计目录维护。
+> 为 Mio UI 绘制「{名称}」，表示「{动作或状态}」，用于「{组件、字号和背景}」。先看 docs/icon-design 下的 circle.svg、search.svg、chevron-right.svg 和语义最接近的图标。说明采用的主体轮廓和需要避免的歧义。按小写短横线命名，输出同名 SVG。
+>
+> 采用 24 × 24 画布，中心 (12, 12)。使用单色、等粗 2 单位线条、圆头、圆角连接和简洁的几何轮廓。主体外缘通常落在 2～22 之间，圆形主体参考半径 8 的 circle。细长箭头沿用同族留白，镜像对保持轮廓和轴线对应。16px 下仍能辨认核心动作，优先删减装饰，避免相邻笔画粘连。实心态沿用线框版的外轮廓。不要预先按重心移动源稿。
+>
+> 直接使用下面的 SVG 外壳。子元素只用 path、circle、rect，圆角矩形使用 rx。将变换写入坐标，不用分组、外部资源、文字、滤镜、渐变或局部样式。完成后按 create-icon 的流程导出、扫描和验证，报告自动偏移值和未测平台。
 
-## 导出与接入
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 在这里绘制主体 -->
+</svg>
+```
 
-1. 导出 TTF 时把描边转换为闭合轮廓，保留图标内部的镂空。沿用已验证的字体度量：每 em 1200 单位，每个图标的 advance width 为 1200，上升部 960，下降部 240（有符号字段为 `-240`），行间距 0。24 单位画布对应完整字体行盒。变更这些度量会影响整套图标，需要单独回归。
-2. 保留已发布图标名和 Unicode 编码。新增字形从 `lihua-ui-icons.unicode.json` 的未占用私用区码位追加。用同一次导出生成 `components/mio-icon/assets/lihua-ui-icons.ttf`、相邻的 `lihua-ui-icons.unicode.json`，以及 `components/mio-icon/glyphs.ts` 的 `mioGlyphs`。校验 TTF 的 `cmap`、JSON 和 TS 中每个名称与编码都一致。
-   内置库从 `U+E900` 起分配码位，避开旧版手机的私用区 emoji 编码。若字体更新后只在部分设备出现旧字形或缺字，检查是否仍在复用旧字体内部名称，并同步核对 CSS 的字体声明。
-3. 按需迁移调用方，保持原有动作和文字语义。`pages/component/icon.uvue` 从 `mioGlyphs` 读取图标目录。
+母稿保存到 `docs/icon-design/<name>.svg`。实心态以 `-filled` 结尾，根节点改为 `fill="currentColor"`。已有 refresh 的 1.7 描边和 180° 变换为历史例外。
 
-## 验收对齐
+## 2. 增量导出与全量扫描
 
-- 用导出的 TTF 渲染一张 16、18、20px 的预览，核对新增字形有完整轮廓、镂空清楚、没有裁切。修改字形后同步更新 `docs/icon-design/preview.png`。
-- 在 `pages/component/button.uvue` 的小号、默认、大号示例上检查纯图标和图标加文字。对照对称的圆圈识别基线问题，再检查放大镜、箭头等不对称字形。验收结论注明实际测试的平台。
-- `mio-icon` 保留字体的默认行高，调用方通过 `size` 设置字号。多个字形同时偏移时先检查字体度量和行盒裁切，个别图标偏移时修正 SVG 源稿。对齐修正落在字体或源稿上，避免使用 `top`、`translateY` 等逐端位移补偿。
+首次使用或清理 node_modules 后，若 Python 3 环境缺依赖，在项目内安装。依赖仅用于开发，不随 Mio UI 分发。
+
+```sh
+python3 -m pip install --target node_modules/.mio-icons -r scripts/icons/requirements.txt
+npm run icons
+```
+
+[生成器](../../scripts/icons/build.py)以已发布 TTF、Unicode JSON 和[上次扫描](../../docs/icon-design/measurements.json)为基线。保留这些文件。新增图标按名称排序，从已用最大码位之后追加，保留 U+E900 起的旧码位。只重新导出内容变化的 SVG，将描边转为闭合轮廓并保留镂空。改名、删除和变更旧码位需要单独迁移。
+
+每次全量核对 cmap 和字体度量，生成 `glyphs.ts`（编码和左留白）、`measurements.json`（母稿指纹和重心偏移）、`optical-preview.html`和 `optical-offsets.ts`。生成文件随母稿一起提交，不手改。字体缓存导致设备显示旧字形时核对内部字体名与 CSS 声明。
+
+## 3. 自动应用与复测
+
+全部内置字形自动写入 [偏移字典](../../components/mio-icon/optical-offsets.ts)，默认启用，无阈值或人工挑选。合并 TTF 填充轮廓后计算面积重心 (Cx, Cy)。每 em 和字宽为 1200，上升部 960、下降部 -240、行间距 0。X = (600 − Cx) / 1200，Y = (Cy − 360) / 1200。正值向右、向下。任意一轴非零时应用位移。保留字体默认行高。
+
+在[本地对照页](../../docs/icon-design/optical-preview.html)或 [Icon 示例](../../pages/component/icon.uvue)切换原始和自动修正，检查 16、18、20、24px 下的轮廓、镂空和裁切。用圆圈作参照，在 Button 示例对照纯图标、图文按钮和加载替换。发现异常时检查母稿、字体度量、容器和行盒，修正源头后重新生成。旧 preview.png 仅保留为历史快照。
+
+## 4. 交付检查
+
+```sh
+npm run icons:check
+npm run icons:test
+npm run mio:test
+npm run mio:check
+```
+
+检查旧码位和未改字形，说明实际验证环境及未覆盖项。若修改生成算法，另用临时副本验证导出效果。首次上线或切换渲染路径时检查 iOS、Android、鸿蒙、Web 和微信小程序的实际字号、基线、旋转及字体加载。

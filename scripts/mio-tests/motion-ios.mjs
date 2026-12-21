@@ -76,6 +76,10 @@ async function fixtures() {
     m.fromTo(a, { x: 30 }, { x: 90, duration: 140, repeat: 1, yoyo: true }).cancel()
     name = 'loop'
     m.fromTo(a, { x: 0 }, { x: 90, duration: 240, repeat: -1 }).cancel()
+    name = 'spin'
+    const spin = m.fromTo(host(), { rotate: 0 }, { rotate: 360, duration: 5000, repeat: -1, ease: 'linear' })
+    assert.equal(spin.path, 'ios')
+    spin.cancel()
     name = 'modal'
     const panel = host()
     const line = m.timeline()
@@ -178,7 +182,11 @@ async function fixtures() {
             cross = receive
             frame = { revision: 0, followPosition: 180, positions: plan.inputs.map(() => 0), events: [false, false, false, false] }
             return { read: () => frame, dispose() {}, update(revision, tracks) {
-                write('liveSnap' + revision, JSON.stringify({ revision, tracks }))
+                const moving = tracks.filter(track => track.direction)
+                assert.equal(moving.length, 1)
+                const [snap] = moving
+                assert.deepEqual([snap.value, snap.spans[0].from, snap.spans[0].to, snap.duration], [.6, .6, 1, 80])
+                write('liveSnap', JSON.stringify({ revision, tracks }))
                 frame.revision = revision
                 return true
             } }
@@ -193,7 +201,7 @@ async function fixtures() {
     frame.followPosition = 26.5
     frame.events = [true, false, true, false]
     cross(frame)
-    assert.equal(frame.revision, 2)
+    assert.equal(frame.revision, 1)
     live.dispose()
     runtime.dispose()
     panName = 'morphPan'

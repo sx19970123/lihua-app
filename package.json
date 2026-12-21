@@ -18,6 +18,9 @@
     "motion:test:harmony": "node --test scripts/mio-tests/motion-harmony.mjs",
     "motion:test:ios": "node scripts/mio-tests/motion-ios.mjs",
     "motion:build": "node scripts/build-mio.mjs --motion",
+    "icons": "PYTHONPATH=\"$PWD/node_modules/.mio-icons\" python3 scripts/icons/build.py",
+    "icons:check": "npm run icons -- --check",
+    "icons:test": "PYTHONPATH=\"$PWD/node_modules/.mio-icons\" python3 scripts/icons/test_build.py",
     "theme": "node scripts/theme.mjs",
     "theme:check": "node scripts/theme.mjs --check"
   }

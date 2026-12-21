@@ -132,6 +132,7 @@ struct MotionScenePlanTests {
         }
         let idle = try track("", direction: 0, duration: 0)
         precondition(idle.sample(5) == 9 && idle.velocity(5) == 0)
+        precondition(idle.constant && idle.delay(0, reverse: false).isInfinite)
         let steps = try track("""
             {"start":10,"end":10,"from":1,"to":2,"curve":[0]},
             {"start":10,"end":10,"from":2,"to":3,"curve":[0]},
@@ -140,6 +141,9 @@ struct MotionScenePlanTests {
         precondition(steps.sample(9) == 1 && steps.sample(10) == 3 && steps.sample(20) == 3)
         precondition(steps.velocity(10) == 0 && steps.velocity(30) == 100 && steps.velocity(50) == 0)
         precondition(steps.sample(40) == 4 && steps.sample(50) == 5)
+        precondition(steps.delay(0, reverse: false) == 10 && steps.delay(10, reverse: false) == 20)
+        precondition(steps.delay(20, reverse: true) == 10 && steps.delay(10, reverse: true) == 0)
+        precondition(steps.delay(40, reverse: true) <= 0 && steps.delay(50, reverse: false).isInfinite)
         let cases: [(String, Double, Double?)] = [
             ("0", 0.5, 10), ("1,0.25,0.5,0.75,1", 0.6875, nil),
             ("2,4,0,0", 1 - cos(1.0), 0), ("2,100,20,0", 1 - 6 * exp(-5.0), 0),

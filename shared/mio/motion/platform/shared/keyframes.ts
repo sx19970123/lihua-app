@@ -21,7 +21,7 @@ interface Layer {
 const identity = linear.bezier!
 const MAX_FRAMES = 600
 
-/** 普通补间只传关键帧和曲线。弹簧、长角度旋转、异步的多轴变换在提交前合成。 */
+/** 线性段可以在任意边界精确拆分。弹簧和不同步的非线性变换仍按时间采样。 */
 function points(node: NodePlan, tracks: Track[], duration: number, backwards: boolean, scalar: boolean): Points | null {
 	const boundaries = new Set([0, duration])
 	for (const { spans } of tracks) {
@@ -51,17 +51,20 @@ function points(node: NodePlan, tracks: Track[], duration: number, backwards: bo
 			const span = spanAt(track, start)
 			if (span.start >= end || span.end <= start || span.to === span.from) continue
 			const next = span.curve.bezier
-			if (span.start !== start || span.end !== end || !next ||
-				(curve && next.some((v, j) => v !== curve![j])) ||
-				(track.key === 'rotate' && Math.abs(span.to - span.from) >= 180)) {
+			const split = span.start !== start || span.end !== end
+			const longTurn = track.key === 'rotate' && Math.abs(span.to - span.from) >= 180
+			if (!next || ((split || longTurn) && span.curve !== linear) ||
+				(curve && next.some((v, j) => v !== curve![j]))) {
 				count = Math.max(2, Math.ceil((end - start) * .12))
 				break
 			}
 			curve = next
 		}
-		if (count > 1 && rotation) {
+		if (rotation && (count > 1 || curve === identity)) {
 			const angle = sample(rotation, end) - frames.values[frames.values.length - 1][2]
-			count = Math.max(count, Math.ceil(Math.abs(angle) / 90))
+			// 每圈四段就能明确旋转方向。慢速匀速转动的提交量与时长无关。
+			if (!Number.isFinite(angle)) return null
+			if (count > 1 || Math.abs(angle) >= 180) count = Math.max(count, Math.ceil(Math.abs(angle) / 90))
 		}
 		if (frames.times.length + count > MAX_FRAMES) return null
 		for (let n = 1; n <= count; n++) {

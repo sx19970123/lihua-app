@@ -63,6 +63,17 @@ test('Motion 同步首帧中重启轨道时只保留新的写入和完成回调'
     time.idle()
 })
 
+test('Motion 数值轨道同步交接只写一次起点，零时长仍直接提交终点', t => {
+    const time = timeline(t), track = createNumberTrack(), frames = []
+    track.tween(3, 9, 100, v => frames.push(v))
+    assert.deepEqual(frames, [3])
+    time.advance(50)
+    time.advance(50)
+    track.tween(9, 5, 0, v => frames.push(v))
+    assert.deepEqual(frames, [3, 6, 9, 5])
+    time.idle()
+})
+
 test('带内容 Switch 复用 Motion 时钟，锁定和卸载使过期的异步确认失效', async t => {
     const time = timeline(t)
     let approve

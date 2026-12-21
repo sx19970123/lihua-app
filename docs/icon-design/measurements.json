@@ -1,0 +1,247 @@
+{
+  "search": {
+    "code": "U+E900",
+    "svg": "aa08fef72afaaa72985b2fd0a8646e8d34e7e8e135b3440ee0fdabf89b8ac118",
+    "left": 188,
+    "x": 0.01552,
+    "y": 0.01592
+  },
+  "circle": {
+    "code": "U+E901",
+    "svg": "b56518f848e761d17f523ac2f30d9460972c0ed620c6d7e7569399fc2e5a92b0",
+    "left": 150,
+    "x": 0.0,
+    "y": -0.0
+  },
+  "close": {
+    "code": "U+E902",
+    "svg": "d46cf3aee440e9585eb23db4ca9649cde4dc9c75e6b6057b4033e69f2dbf6a98",
+    "left": 250,
+    "x": 0.0,
+    "y": 0.0
+  },
+  "check": {
+    "code": "U+E903",
+    "svg": "c57167b2ddd7737ab346785e647a7dca5115d041efc58692f8f0c87b959b62f8",
+    "left": 188,
+    "x": -0.00063,
+    "y": -0.0152
+  },
+  "chevron-right": {
+    "code": "U+E904",
+    "svg": "f306fc174ed987f79677669a57b4c7c266c09e46e012f97d3047f67b5a68222d",
+    "left": 450,
+    "x": -0.0311,
+    "y": -1e-05
+  },
+  "person": {
+    "code": "U+E905",
+    "svg": "44fc8b5524b64e90254026e69e914ebb6463dc7c7490c3ad54995595af72ca75",
+    "left": 200,
+    "x": -0.00011,
+    "y": -0.00015
+  },
+  "lock": {
+    "code": "U+E906",
+    "svg": "4e8e718c9a192b62dabf1140eaa419a174ca1741d73b9a79460415e3573c0d94",
+    "left": 200,
+    "x": -0.00027,
+    "y": -0.04655
+  },
+  "eye": {
+    "code": "U+E907",
+    "svg": "c5c6c0140603b9a010dbb713985fbac1156744aefd5bf90cee537aebed7689c2",
+    "left": 88,
+    "x": -0.0001,
+    "y": 9e-05
+  },
+  "bell": {
+    "code": "U+E908",
+    "svg": "c3d56bc908ea6dbb86e385aaff1ac177560c3e139efe76411bde55da4074920b",
+    "left": 200,
+    "x": -0.0002,
+    "y": -0.03574
+  },
+  "calendar": {
+    "code": "U+E909",
+    "svg": "ccc5ff2f750a976f390781bda65b92fc2716eba2aef445b5d5215dd94ed33fd7",
+    "left": 150,
+    "x": 0.0,
+    "y": -0.00324
+  },
+  "check-circle": {
+    "code": "U+E90A",
+    "svg": "2ca3a73b0bc54c84908560eac73dbe718538f93a84fddb449476731a500c8986",
+    "left": 150,
+    "x": -6e-05,
+    "y": -0.00048
+  },
+  "checkbox": {
+    "code": "U+E90B",
+    "svg": "f43123187330dc2078c344eae043bc1b505dfe1dcd4db48ac38f79757b32b043",
+    "left": 175,
+    "x": 0.0,
+    "y": -0.0
+  },
+  "checkbox-checked": {
+    "code": "U+E90C",
+    "svg": "1b41db77ad4f1e96268486c19ad7a0292bd44ae77e7975c30e0e45e85002a1a6",
+    "left": 175,
+    "x": -5e-05,
+    "y": -0.00043
+  },
+  "chevron-down": {
+    "code": "U+E90D",
+    "svg": "3868a6230ae776369fa9fd6300b16be017a69d2b44a39dafa24f46ebe68574f9",
+    "left": 225,
+    "x": -1e-05,
+    "y": 0.01056
+  },
+  "chevron-left": {
+    "code": "U+E90E",
+    "svg": "4a108b8e5771d0925a9e8fcb5e876e46384066b91feea69f31b80fdf81232007",
+    "left": 350,
+    "x": 0.0311,
+    "y": -1e-05
+  },
+  "edit": {
+    "code": "U+E90F",
+    "svg": "162ea7134e36e4005875e2d3bcc9b2884b4abe08aff7ab2bdfd9ff7b8cb6f6d7",
+    "left": 161,
+    "x": -0.01328,
+    "y": 0.01017
+  },
+  "eye-off": {
+    "code": "U+E910",
+    "svg": "e0b2814b82e86b9aaa58f4d3fe5861c919f3f4f9ed628a3acdac28750439c8d0",
+    "left": 87,
+    "x": 0.00221,
+    "y": 0.0012
+  },
+  "filter": {
+    "code": "U+E911",
+    "svg": "2747dc2a560df59d7bc02a0773a3afc6e7a103947412af13accb426a27b0530d",
+    "left": 149,
+    "x": 0.0027,
+    "y": 0.08957
+  },
+  "grid": {
+    "code": "U+E912",
+    "svg": "dcfbb16d51d1cc4ce9afd9da0b5bf5ba8534d76eb588667c9a5fe3dd86682f8b",
+    "left": 175,
+    "x": -0.0,
+    "y": 0.0
+  },
+  "help": {
+    "code": "U+E913",
+    "svg": "de0f014f260d6c07c3701f6e9ea69f481443260e2f31add654a22beba23ad1c0",
+    "left": 150,
+    "x": -0.00309,
+    "y": 0.01668
+  },
+  "image": {
+    "code": "U+E914",
+    "svg": "ffed4c15c36c69b6b1d672835311f864036283f89b899ceac06ba3c3525eee3c",
+    "left": 125,
+    "x": 0.01274,
+    "y": -0.00755
+  },
+  "info": {
+    "code": "U+E915",
+    "svg": "3e4df879d2a1bbe6321e75ed27f6c08a2331e638d4035867d227119ea31cbafb",
+    "left": 150,
+    "x": -6e-05,
+    "y": -0.00282
+  },
+  "list": {
+    "code": "U+E916",
+    "svg": "c9ec431da7bd95da3cf98a41ef0ff6d64ffcdb3d097cbbdc6b976ba7e8c5684f",
+    "left": 200,
+    "x": -0.03627,
+    "y": -0.0
+  },
+  "minus": {
+    "code": "U+E917",
+    "svg": "08fa7b36477e2d7391789a85b2606df84af9ea99513038546e6d87e643036459",
+    "left": 200,
+    "x": -0.0,
+    "y": 0.0
+  },
+  "plus": {
+    "code": "U+E918",
+    "svg": "0c40abdf2a6284c745f9fbc048ee09492929ae4db497a03d5e5c74db6fc5fe53",
+    "left": 200,
+    "x": 0.0,
+    "y": -0.0
+  },
+  "refresh": {
+    "code": "U+E919",
+    "svg": "0e0b21eaf6fe75ca889389ebc791dd17d275b83456d34e428798ea50e0009ae6",
+    "left": 233,
+    "x": -0.00034,
+    "y": 0.00034
+  },
+  "settings": {
+    "code": "U+E91A",
+    "svg": "a5071e9be656bf6876e70816fd4c89ffb6746deb987b5f7ff8850769d5f67185",
+    "left": 130,
+    "x": 0.0,
+    "y": 0.0
+  },
+  "star": {
+    "code": "U+E91B",
+    "svg": "1a509b5eb049db023df6547e2dba826efa7546064cedef566306b57d1b70ef85",
+    "left": 130,
+    "x": -2e-05,
+    "y": -0.02573
+  },
+  "trash": {
+    "code": "U+E91C",
+    "svg": "1813f24f86386f16434b2ee739019fcf8fdb7d6a2da6f3de0067d6ce5344fc0b",
+    "left": 175,
+    "x": -0.0,
+    "y": 0.00588
+  },
+  "warning": {
+    "code": "U+E91D",
+    "svg": "da6b63f14cfc5248349b93dee91abe1a3a63e36335d397616138038874593aa3",
+    "left": 119,
+    "x": 0.00064,
+    "y": -0.08382
+  },
+  "flip-horizontal": {
+    "code": "U+E91E",
+    "svg": "8d363a2cf736111293a0cc3ee3a34791eec213b7d7084f7dd9535bec76626ae3",
+    "left": 163,
+    "x": -0.00045,
+    "y": 0.0
+  },
+  "star-filled": {
+    "code": "U+E91F",
+    "svg": "fc4ebaeb50030ef5fd4ea3d8c36528b5416338e37090ef37e4f77f7a7addf5e7",
+    "left": 130,
+    "x": -2e-05,
+    "y": -0.02619
+  },
+  "heart": {
+    "code": "U+E920",
+    "svg": "56ce37fe2e63586cfa67741185d02fb7d77e3e51790693b21714cc1c32e9ab62",
+    "left": 100,
+    "x": -0.0,
+    "y": 0.05662
+  },
+  "heart-filled": {
+    "code": "U+E921",
+    "svg": "e3904842817469b1e463fa3680a8f757ac5ea5b6db6aba21e366285e886c814c",
+    "left": 100,
+    "x": 0.0,
+    "y": 0.05085
+  },
+  "inbox": {
+    "code": "U+E922",
+    "svg": "cc5d3e49fac54f5c42b01b3bdd12ee9e138bea71649926dfcdc43414f1b32ae8",
+    "left": 125,
+    "x": -0.00015,
+    "y": -0.03651
+  }
+}
