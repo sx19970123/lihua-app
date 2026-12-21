@@ -5,6 +5,7 @@
 			<text class="mio-t-base mio-c-primary">{{ size ?? '未设置' }}</text>
 		</view>
 		<text class="mio-t-sm mio-c-secondary">{{ details }}</text>
+		<text class="mio-t-sm mio-c-secondary">{{ colors }}</text>
 	</view>
 </template>
 
@@ -23,10 +24,18 @@
 	const size = computed(() => config.get('size'))
 	const details = computed(() => {
 		const round = config.get('round')
-		const primary = config.get('theme')?.primary
 		const stretch = toggle.get('maxStretch')
-		return '胶囊 ' + (round ?? '—') + ' · 拉伸 ' + (stretch ?? '—') + ' · 主色 ' + (primary === '' ? '空串' : primary ?? '—')
+		return '胶囊 ' + (round ?? '—') + ' · 开关拉伸 ' + (stretch ?? '—')
 	})
+	const colors = computed(() => {
+		const theme = config.get('theme')
+		return '主色 ' + colorLabel(theme?.primary) + ' · 成功色 ' + colorLabel(theme?.success)
+	})
+
+	/** 区分显式空字符串和未提供的颜色。 */
+	function colorLabel(color?: string) {
+		return color === '' ? '空串' : color ?? '—'
+	}
 </script>
 
 <style scoped lang="scss">

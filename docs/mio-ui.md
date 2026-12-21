@@ -466,7 +466,7 @@ function save() {
 
 ### 应用与局部配置
 
-两个入口都可选。[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -489,6 +489,8 @@ export function createApp() {
 ```
 
 插件保留输入引用。普通对象原地修改不会触发更新。传入 ref 时保留 ref 本身，后续可用 `options.value = { size: 'large' }` 替换，或赋为 `undefined` 撤销整层。每个应用独立创建作用域，多应用需要独立更新时分别创建配置对象。
+
+本仓库开发时从 `@/shared/mio/config/index` 导入正式插件。[main.ts](../main.ts) 中的 `createLabTheme` 只服务于跨页主题实验，和正式配置各自独立。安装发布包后使用上面的包根导入。
 
 **局部配置**。默认 easycom 识别 `mio-config-provider`。只接收可选的 `config`，直接渲染默认插槽，可嵌套，也可在没有应用插件时单独使用。
 
@@ -585,7 +587,11 @@ const stretch = computed(() => toggle.get('maxStretch'))
 
 按前面的应用和局部配置，第一个节点读到 large，第二个在小程序读到 small，其他端读到 medium。两处拉伸值均为 0。将 `local.value.size` 设为 `undefined` 或删除后，第一处恢复继承，`round: false` 仍保留。
 
-`get` 返回当前作用域的配置值，未命中时返回 `undefined`。实例的显式属性和内置默认值由组件自己处理。因此 `toggle.get('maxStretch')` 不会读到某一个开关上单独传入的值。用 `??` 保留合法的 false、0 和空字符串。主题按颜色分别继承。
+`get` 返回当前作用域的配置值，未命中时返回 `undefined`。实例的显式属性和内置默认值由组件自己处理。因此 `toggle.get('maxStretch')` 不会读到某一个开关上单独传入的值。用 `??` 保留合法的 false、0 和空字符串。
+
+同一层的多个实例按需共享相同组件、相同基础字段的计算。频繁修改时，优先在响应式对象上更新具体字段。整层替换会重新检查已使用的字段。主题色和 `avatarGroup.avatarProps` 分别按子项继承，每次读取返回独立结果。要改主色，应修改配置来源，读取时可用 `computed(() => config.get('theme')?.primary)`。
+
+从外部加载配置时，遇到 `config`、`button` 或 `platform.app` 等节点为 `null` 或其他非配置对象，读取器跳过该分支并继续查找。开发环境按作用域和路径提示一次。撤销配置请删除对应属性或赋为 `undefined`。字段值仍按各组件的类型约定处理。
 
 应用配置可跨页面读取。局部配置仅沿组件树传递，打开新页面不会带上来源页的局部覆盖。宿主若有统一页面根组件，可在其中放置 Provider，Mio 不依赖路由插件。
 

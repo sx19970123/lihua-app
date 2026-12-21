@@ -6,7 +6,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 当前进度（2026-12-21）
 
-**下一项是第一批 03 [Divider 分割线](./mio-component-polish.md#第一批-配置与基础布局)。** [02 Icon](./mio-component-polish.md#icon-初评) 与 [Motion 两轮性能优化](./mio-motion.md#性能与功耗专项) 本阶段开发收尾，五端编译通过。Icon 的真机与组合回归、Motion 的高刷与功耗实测继续单列。01 ConfigProvider 待[真机回归](./mio-component-polish.md#配置入口)。
+**下一项是第一批 03 [Divider 分割线](./mio-component-polish.md#第一批-配置与基础布局)。** [01 ConfigProvider](./mio-config-provider.md#配置读取优化)、[02 Icon](./mio-component-polish.md#icon-初评) 与 [Motion 两轮性能优化](./mio-motion.md#性能与功耗专项) 本阶段开发收尾，五端编译通过。ConfigProvider 的[真机回归](./mio-component-polish.md#配置入口)、Icon 的真机与组合回归、Motion 的高刷与功耗实测继续单列。
 
 文档站素材已整理到 [Icon 使用指南](../components/mio-icon/README.md) 和 [Motion 使用指南](../shared/mio/motion/README.md)。新增字形遵循[图标维护流程](../skills/create-icon/SKILL.md)。
 
@@ -183,6 +183,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [x] ConfigProvider P1～P3 已完成公共类型、四个试点组件的配置契约、按字段解析和响应式读取，见[验证记录](./mio-config-provider.md#p3-验证记录)。
 - [x] ConfigProvider P4 已完成 `createMio`、公共导出、Provider 组件与示例。[五端编译和四端联调](./mio-config-provider.md#p4-验证记录)通过，鸿蒙运行待验证。
 - [x] ConfigProvider P5 已完成 [Button](./mio-config-provider.md#p5a-验证记录)、[Switch、Avatar 与 AvatarGroup](./mio-config-provider.md#p5b-与-p5c-验证记录) 四个试点。[P5d](./mio-config-provider.md#p5d-验证记录) 已将接入规范和示例整理为独立 [mio-config Skill](../skills/mio-config/SKILL.md)。
+- [x] 2026-12-22 完成 [ConfigProvider 配置读取优化](./mio-config-provider.md#配置读取优化)及[组件 README](../components/mio-config-provider/README.md)。[五端编译与三端运行](./mio-component-polish.md#配置入口)通过，已核对首个读取者卸载、局部撤销、兄弟隔离及跨页返回。
 - [ ] ConfigProvider P6 并入[逐组件打磨流程](./mio-component-polish.md#每批怎么做)，不单独排期。打磨到哪个组件，就核对该组件的配置需求，在[逐组件进度](./mio-config-provider.md#逐组件进度)记录适配结果或无需接入的原因。
 - [ ] 每批先核对现有用法和复现场景，优先解决误操作、值丢失和跨端行为差异。下列新增能力按实际需求取舍，保留已有公开行为，单页业务逻辑留给调用方。
 

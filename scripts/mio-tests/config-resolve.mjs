@@ -113,6 +113,39 @@ test('Config 无配置时不填默认值，读取命中后不再访问上层，�
     })) assert.equal(resolveMioConfigField(scope, 'switch', field).value, value)
 })
 
+test('Config 异常节点只跳过当前分支，合法假值和无效尺寸仍按字段规则处理', t => {
+    const warnings = []
+    t.mock.method(console, 'warn', message => warnings.push(message))
+    const parent = layer({ button: { size: 'large' }, theme: { primary: 'blue' },
+        avatarGroup: { avatarProps: { radius: 0 } } })
+    let local = null
+    const scope = createMioConfigScope(() => local, parent)
+    const read = (owner, field) => resolveMioConfigField(scope, owner, field, 'app-ios')?.value
+    assert.equal(read('button', 'size'), 'large')
+    assert.equal(read('button', 'round'), undefined)
+    local = { size: 'small', button: null, theme: false }
+    assert.equal(read('button', 'size'), 'small')
+    assert.deepEqual(read(undefined, 'theme'), { primary: 'blue' })
+    local = { button: { platform: { 'app-ios': null, app: { size: 'medium', round: false } } },
+        platform: { 'app-ios': [], app: { theme: { primary: '' } } },
+        avatarGroup: { avatarProps: null } }
+    assert.equal(read('button', 'size'), 'medium')
+    assert.equal(read('button', 'round'), false)
+    assert.deepEqual(read(undefined, 'theme'), { primary: '' })
+    assert.deepEqual(read('avatarGroup', 'avatarProps'), { radius: 0 })
+    local.button = { platform: 'invalid', size: null }
+    assert.equal(read('button', 'size'), 'medium')
+    local.button = { size: undefined }
+    assert.equal(read('button', 'size'), 'large')
+    if (process.env.NODE_ENV === 'production') assert.deepEqual(warnings, [])
+    else {
+        assert.equal(warnings.length, 7)
+        assert.ok(warnings.every(message => message.includes('[mio-config]')))
+        assert.ok(warnings.some(message => message.includes('config.button.platform.app-ios')))
+        assert.ok(warnings.some(message => message.includes('config.avatarGroup.avatarProps')))
+    }
+})
+
 test('Config 缺省尺寸继承，旧名与非法尺寸终止查找并回到 medium', () => {
     const local = { button: {} }
     const scope = layer(local, layer({ size: 'large' }))
@@ -177,4 +210,29 @@ test('Config 头像组只继承组内外观，局部覆盖不丢失上层其他�
     assert.deepEqual(read('avatarProps'), { shape: 'rounded', radius: 5, borderWidth: 2 })
     assert.equal(read('gap'), -8)
     assert.equal(resolveMioConfigField(scope, 'avatar', 'shape'), undefined)
+})
+
+test('Config 组合字段每层只读一次，已确定的子项和已被遮盖的作用域不再读取', () => {
+    for (const [owner, field, keys, values] of [
+        [undefined, 'theme', ['primary', 'success', 'warning', 'danger'], ['', 'green', 'yellow', 'red']],
+        ['avatarGroup', 'avatarProps', ['shape', 'radius', 'borderWidth', 'borderColor'], ['circle', 0, 2, '']]
+    ]) {
+        const reads = [0, 0, 0]
+        const [first, second, third, last] = keys
+        const inputs = [
+            { platform: { 'app-ios': { [field]: { [first]: values[0] } }, app: { [field]: { [second]: values[1] } } } },
+            { [field]: { get [first]() { assert.fail('已命中子项') }, [third]: values[2] } },
+            { [field]: { [last]: values[3] } }
+        ]
+        let scope = createMioConfigScope(() => assert.fail('已经补齐所有子项'))
+        for (let i = 2; i >= 0; i--) {
+            const input = owner ? { [owner]: inputs[i] } : inputs[i]
+            scope = createMioConfigScope(() => { reads[i]++; return input }, scope)
+        }
+        const hit = resolveMioConfigField(scope, owner, field, 'app-ios')
+        assert.deepEqual(hit.value, Object.fromEntries(keys.map((key, i) => [key, values[i]])))
+        assert.deepEqual(keys.map(key => hit.source[key]), ['app-ios', 'app', undefined, undefined].map((platform, i) =>
+            ({ depth: [0, 0, 1, 2][i], component: owner, platform })))
+        assert.deepEqual(reads, [1, 1, 1])
+    }
 })

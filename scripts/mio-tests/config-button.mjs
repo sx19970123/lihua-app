@@ -202,7 +202,7 @@ test('Sheet 内置关闭按钮不继承禁用，仍遵守 closable', async t => 
             stackCovered: ref(false), stackTouchBlocked: ref(false), stackTop: ref(null),
             stackScale: ref(1), stackScaleY: ref(1), stackOffset: ref(0), canDrag: ref(false),
             autoFit: ref(false), shown: ref(true), panelTop: ref(0), panelH: ref(400),
-            win: ref(null), form: ref(null), customCorners: ref(false), anchors: {}, gesture: {},
+            win: ref(null), form: ref(null), customCorners: ref(false), anchors: {}, gesture: { onTouchMove() {} },
             platform: { panelEl: ref(null) }, corner: { mainEl: ref(null), clear() {} },
             layout: { refresh() {} }, content: { afterUpdate() {}, dispose() {} },
             motion: { close, stopAnims() {} }

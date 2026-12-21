@@ -25,6 +25,14 @@
 
 组件库可优先验证在已有组件根节点绑定注入值。页面任意 CSS 仍受根节点写入能力和时机限制。Android 尚未区分首次写入与延迟重试，微信结论限于本次根节点写入路径。未单独核实缓存 Tab、完整色板和 Web 实际路由。
 
+## 多个组件共享 computed 时首个读取者卸载后值停在旧状态
+
+2026-12-22，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行编译，Chrome 159。两个子组件依次读取同一个 Provider 的尺寸和应用圆角。共享 `computed` 初次在 A 的 setup 中创建。卸载 A，再将局部尺寸由 large 改为 small、应用圆角由 true 改为 false，B 仍显示 large 和 true。Node 使用相同的 Vue 3.4.21 可复现，Vue 3.5.45 未复现。
+
+在 Vue 3.4.21 中，共享计算会随创建它的组件作用域停止。局部配置用 [Provider 的作用域](../../../shared/mio/config/context.ts)创建[共享计算](../../../shared/mio/config/use-config.ts)。[应用配置](../../../shared/mio/config/create-mio.ts)单独管理作用域，有 `app.onUnmount` 时随应用释放，否则用 `onScopeDispose` 在最后一个读取者离开时释放。只用 WeakMap 缓存无法控制 Vue 订阅的生命周期。
+
+修复后重跑[首个读取者卸载](../../../scripts/mio-tests/config-provider.mjs)及[应用卸载与重挂](../../../scripts/mio-tests/config-install.mjs)，两个 Vue 版本均通过。Web、微信开发者工具基础库 3.18.1、iOS 26.5 模拟器复测通过。[真机和其他平台的验证范围](../../../docs/mio-component-polish.md#配置入口)单列。
+
 ## App 开发编译提示 view 不支持网页属性
 
 2026-12-20，HBuilderV 5.38，Android、iOS、鸿蒙 Vapor。用同一份头像组示例开发编译，两个 `view` 上的 `tabindex`、`role` 和 `aria-*` 共触发 10 条 `Property … is not supported on '<view>'` 警告。发行编译未提示，复测需要包含开发模式。

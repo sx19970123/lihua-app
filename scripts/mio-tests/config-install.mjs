@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { computed, createApp, reactive, ref, shallowRef } from 'vue'
+import { computed, createApp, effectScope, reactive, ref, shallowRef } from 'vue'
 import { mioSource } from './runtime.mjs'
 
 const api = await import(mioSource('shared/mio/config/index.ts'))
@@ -71,4 +71,44 @@ test('createMio 安装和注入时不提前求值 computed，替换后按需重�
     source.value = undefined
     assert.equal(count, 1)
     assert.equal(toggle.get('maxStretch'), undefined)
+})
+
+test('createMio 缺少应用卸载钩子时由最后一个使用者释放共享计算，重挂后重新读取', () => {
+    const options = ref({ size: 'small' })
+    const app = createApp({})
+    app.onUnmount = undefined
+    app.use(createMio(options))
+    const read = () => app.runWithContext(() => ({ scope: useMioConfigScope(), reader: useMioConfig() }))
+    const a = effectScope(), b = effectScope()
+    const first = a.run(read), second = b.run(read)
+    assert.equal(first.scope, second.scope)
+    assert.equal(a.run(() => first.reader.get('size')), 'small')
+    a.stop()
+    assert.equal(second.scope.owner.active, true)
+    options.value = { size: 'large' }
+    assert.equal(second.reader.get('size'), 'large')
+    b.stop()
+    assert.equal(second.scope.owner.active, false)
+    options.value.size = 'medium'
+    assert.equal(read().reader.get('size'), 'medium')
+    const next = effectScope()
+    const fresh = next.run(read)
+    assert.notEqual(fresh.scope, first.scope)
+    assert.equal(fresh.reader.get('size'), 'medium')
+    next.stop()
+    assert.equal(fresh.scope.owner.active, false)
+})
+
+test('createMio 的组合读取结果相互独立，修改返回值不影响同层实例或原配置', () => {
+    const input = reactive({ theme: { primary: '' }, avatarGroup: { avatarProps: { radius: 0 } } })
+    const app = createApp({}).use(createMio(input))
+    for (const [owner, field, key, expected] of [[undefined, 'theme', 'primary', ''], ['avatarGroup', 'avatarProps', 'radius', 0]]) {
+        const reader = () => app.runWithContext(() => owner ? api.useMioComponentConfig(owner) : useMioConfig())
+        const a = reader(), b = reader()
+        const result = a.get(field)
+        delete result[key]
+        assert.equal(a.get(field)[key], expected)
+        assert.equal(b.get(field)[key], expected)
+        assert.equal((owner ? input[owner] : input)[field][key], expected)
+    }
 })

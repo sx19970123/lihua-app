@@ -34,11 +34,11 @@
 
 ### 第一批 配置与基础布局
 
-01 ConfigProvider 已完成开发，复用 [P4 验证记录](./mio-config-provider.md#p4-验证记录)。02 Icon 与 [Motion 专项](./mio-motion.md#性能与功耗专项) 同步收尾。后续从 Divider 的细线显示、文字对齐、明暗对比和配置继承开始核对。
+01 ConfigProvider 已完成[配置读取优化](./mio-config-provider.md#配置读取优化)，用法见[组件 README](../components/mio-config-provider/README.md)。02 Icon 与 [Motion 专项](./mio-motion.md#性能与功耗专项) 同步收尾。后续从 Divider 的细线显示、文字对齐、明暗对比和配置继承开始核对。
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 01 [`config-provider`](../components/mio-config-provider/mio-config-provider.uvue) | 保留嵌套与跨页隔离，纯插槽无额外布局 | 无可见外壳，无需动画 | P4 已覆盖替换、撤销和兄弟隔离 | [待验证](#配置入口)（真机回归） |
+| 01 [`config-provider`](../components/mio-config-provider/mio-config-provider.uvue) | 跳过异常节点，纯插槽保留原布局 | 无可见外壳，无需动画 | [共享字段计算、组合字段继承](./mio-config-provider.md#配置读取优化)，已复测卸载、撤销与跨页隔离 | [待验证](#配置入口)（真机回归） · 2026-12-22 |
 | 02 [`icon`](../components/mio-icon/mio-icon.uvue) | 光学对齐、角度与镜像 | Mio Motion 连续旋转，离屏暂停，Tree 独立控制展开 | 对齐开关、动效偏好和刷新率 | [待验证](#icon-初评)（真机与组合场景） · Codex-Icon · 2026-12-21 |
 | 03 [`divider`](../components/mio-divider/mio-divider.uvue) | 细线、文字与明暗对比 | 核对静态绘制 | 线型与细线开关 | [待核对](#内容与布局) |
 | 04 [`space`](../components/mio-space/mio-space.uvue) | 换行和间距边界 | 核对静态布局 | 间距与嵌套隔离 | [待核对](#内容与布局) |
@@ -225,11 +225,17 @@
 
 ### 配置入口
 
-2026-12-21，复核 P4、P5 和当前源码，未发现需要调整的逻辑。`node --test scripts/mio-tests/config-*.mjs` 通过 49/49。下表沿用既有平台记录。待在 iOS 真机、鸿蒙和微信真机复测局部撤销、整组替换、区域 B 隔离及跨页返回，按 [P4 步骤](./mio-config-provider.md#p4-验证记录)核对布局。动态主题实验使用独立插件，单独记录。
+2026-12-22，[配置读取优化](./mio-config-provider.md#配置读取优化)后复测。Vue 3.4.21 和 3.5.45 分别运行 `node --test scripts/mio-tests/config-*.mjs`，均通过 57/57。全库 1368 项测试、配置类型检查、完整包及 Motion 独立包检查通过。
+
+HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验证源码示例仅用局部配置、发布包示例叠加应用配置、双页往返、无插件布局、首个读取者卸载。Web VDOM、微信小程序和 Android、iOS、鸿蒙 Vapor 字节码共 25 次编译全部通过。
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
-| `config-provider` | 26.5 模拟器通过，待真机 | 12 真机通过 | 已编译，待实测 | Chrome 159 通过 | 开发者工具 3.18.2 通过，待真机 |
+| `config-provider` | iOS 26.5 模拟器通过，待真机 | 本轮仅编译，[P4](./mio-config-provider.md#p4-验证记录) 曾在 Android 12 真机通过 | 仅编译，待实测 | Chrome 159 通过 | 开发者工具基础库 3.18.1 通过，待真机 |
+
+- Web、微信开发者工具和 iOS 模拟器均验证首个应用及局部读取者卸载后其余实例继续更新、局部撤销、整组替换、区域 B 隔离与连续两次跨页返回。新页只继承应用配置。
+- Web 的 375px 浅色与 320px 深色视口均无横向溢出。Web 和微信逐项操作[示例](../pages/component/config-provider.uvue)，共享按钮同步切换尺寸和圆角，显式指定属性的恢复按钮保持小号与标准圆角。微信实测共享按钮高依次为 44、52、32、44px，恢复按钮始终为 32px。
+- Web 与 iOS 模拟器另测无插件布局，240px 宽的父容器中，套入 Provider 前后三个子节点尺寸及横坐标一致。真机待按 [P4 步骤](./mio-config-provider.md#p4-验证记录)补测以上场景。动态主题实验使用独立插件，单独记录。
 
 [P5 组合回归](./mio-config-provider.md#p5-回归验证)补测了禁用时的弹层出口、Switch 确认中加锁及 AvatarGroup 计数配色。Web、微信开发者工具、Android 真机和 iOS 模拟器通过，鸿蒙仅编译。Switch 的形变、触感调用与跟手偏好，Avatar 的圆角与内容过渡降级，AvatarGroup 的聚焦、收展、重排和名片锚点均有[P5 专项记录](./mio-config-provider.md#p5b-与-p5c-验证记录)。Modal 和 Sheet 分别在第 10、11 批逐项验收。
 
@@ -373,6 +379,7 @@
 
 | 问题与复现证据 | 受影响组件、平台和路径 | 原因与修复 | 原场景及关联回归 | 状态 |
 | --- | --- | --- | --- | --- |
+| [首个读取者卸载后其他实例停在旧值](../skills/cross-platform-pitfalls/references/shared.md#多个组件共享-computed-时首个读取者卸载后值停在旧状态) | 本轮共享计算初版，Web Vue 3.4.21 的应用与局部配置 | 计算绑定到首个读取者，改由配置提供方管理 | [卸载重挂与跨页](#配置入口)，Vue 3.4.21、3.5.45 回归通过 | 2026-12-22 已修复，真机回归随组件进行 |
 
 ## 工期与周计划
 

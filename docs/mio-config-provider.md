@@ -2,7 +2,7 @@
 
 2026-12-19 建立 · [总待办](./todo.md#开发顺序与工期) · [逐组件进度](#逐组件进度) · [五端记录](./mio-component-polish.md#五端记录) · [动效分工](./mio-component-motion.md#configprovider-如何接入)
 
-目标是让 `createMio(options)` 和 `<mio-config-provider>` 共享类型与配置解析。开发者可以单独使用任一入口，也可以嵌套使用。未配置时保留组件原有外观、交互和事件顺序。以下接口是开发约定，实际可用范围以进度和发布文档为准。
+目标是让 `createMio(options)` 和 `<mio-config-provider>` 共享类型与配置解析。开发者可以单独使用任一入口，也可以嵌套使用。未配置时保留组件原有外观、交互和事件顺序。使用方法见[组件 README](../components/mio-config-provider/README.md)，最新验证见[配置读取优化](#配置读取优化)。
 
 ## 多窗口进度
 
@@ -138,7 +138,7 @@ const options: MioConfig = {
 
 ### P3 配置解析与测试
 
-`platform.ts` 识别当前目标，纯解析函数可传入测试平台。`context.ts` 保存响应式配置及父作用域。`resolve.ts` 每个字段独立查找，保留来源层级。`use-config.ts` 提供 `useMioConfig()` 和 `useMioComponentConfig('button')` 等读取能力。布局、动效和手势模块只消费解析结果。
+`platform.ts` 识别当前目标，纯解析函数可传入测试平台。`context.ts` 保存配置入口及父作用域。`resolve.ts` 按字段查找，按需记录来源层级。`use-config.ts` 提供 `useMioConfig()` 和 `useMioComponentConfig('button')` 等读取能力。布局、动效和手势模块只消费解析结果。
 
 1. 先看组件显式 Props。已有组组件的显式设置按该组件契约排在子项 Props 之后。
 2. 从最近的 Provider 逐层向上，最后检查 createMio。每层先查组件专属配置，再查该组件支持的公共配置。
@@ -173,7 +173,7 @@ createMio({
 
 #### P3 读取约定
 
-2026-12-20，P4 两个入口共用 [MIO_CONFIG_KEY 和 createMioConfigScope](../shared/mio/config/context.ts)。应用层省略父级，局部层在 setup 中用 `useMioConfigScope()` 取得父级。通过 `getConfig` 读取响应式来源，保留整体替换和撤销能力。普通对象原地修改不会触发 Vue 更新。
+两个入口共用 [MIO_CONFIG_KEY](../shared/mio/config/context.ts)。应用层省略父级，局部层在 setup 中用 `useMioConfigScope()` 取得父级。通过 `getConfig` 读取响应式来源，保留整体替换和撤销能力。普通对象原地修改不会触发 Vue 更新。
 
 P5、P6 在 setup 中取得[读取器](../shared/mio/config/use-config.ts)，在 computed 或 watch 的取值函数里调用 `get`。字段名和返回值由 P2 索引推导，不另建组件 Props 清单。显式 Props、显式组设置和内置默认值由组件接入时处理。可继承布尔值要保留省略态，测试节点使用 `default: undefined`。
 
@@ -184,7 +184,7 @@ const size = computed(() => normalizeMioSize(props.size) ?? button.get('size') ?
 const primary = computed(() => global.get('theme')?.primary)
 ```
 
-[纯解析器](../shared/mio/config/resolve.ts)的 `resolveMioConfigField(scope, 'button', 'size', 'mp-weixin')` 返回 `{ value, source }`，省略平台时使用[编译目标](../shared/mio/config/platform.ts)。来源记录距离当前作用域的层数、组件键和平台键。四个语义色和 `avatarGroup.avatarProps` 中的四项外观各自继承并记录来源。读取器只取值，未命中返回 `undefined`。
+[内部解析器](../shared/mio/config/resolve.ts)的 `resolveMioConfigField(scope, 'button', 'size', 'mp-weixin')` 返回 `{ value, source }`，省略平台时使用[编译目标](../shared/mio/config/platform.ts)。来源记录距离当前作用域的层数、组件键和平台键。四个语义色和 `avatarGroup.avatarProps` 中的四项外观各自继承并记录来源。公开读取器直接取值，未命中返回 `undefined`。
 
 #### P3 验证记录
 
@@ -338,12 +338,34 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | iOS 26.5 模拟器 | XCTest 点击验证等待中加锁再解除后旧确认失效，普通开关仍可切换，抽屉关闭按钮和蒙层均可退出。待真机 |
 | 鸿蒙 | Vapor 字节码编译通过。无在线 HDC 设备或可用模拟器，未运行 |
 
+## 配置读取优化
+
+2026-12-22，公开入口、类型、覆盖顺序和默认值保持不变。新增[组件用法](../components/mio-config-provider/README.md)与[共享配置演示](../pages/component/config-provider.uvue)。开发工程用 `createLabTheme` 标识主题实验，正式插件仍叫 `createMio`。
+
+- [节点检查](../shared/mio/config/nodes.ts)只在读取路径上检查配置对象。遇到 `null`、数组或非对象时跳过该分支。同一作用域的同一路径在开发环境最多提示一次。仅 `undefined` 表示撤销字段，非法尺寸仍按原约定回到中档。
+- [字段读取器](../shared/mio/config/use-config.ts)按作用域、组件和字段共享惰性计算。父级只在局部缺省时参与查找，兄弟分支能复用同一父级的结果。缓存按作用域弱引用管理，普通对象和浅层响应式对象保留直接读取。没有增加轮询或深度监听。
+- [应用入口](../shared/mio/config/create-mio.ts)与局部 Provider 各自管理共享计算的生命周期。修复了本轮初版在 [Vue 3.4 下首次读取的组件卸载后，其他实例停止更新](../skills/cross-platform-pitfalls/references/shared.md#多个组件共享-computed-时首个读取者卸载后值停在旧状态)的问题。旧运行时缺少 `app.onUnmount` 时，最后一个使用者离开即释放订阅。
+- [组合解析](../shared/mio/config/resolve.ts)每层只读一次，按优先级补齐 `theme`、`avatarGroup.avatarProps` 尚未命中的子项。每次返回独立结果，避免调用方修改影响其他实例。普通 `get` 省去来源记录，[头像外观](../shared/mio/avatar-appearance.ts)等需要比较优先级的内部查询仍保留每一项的来源。
+
+| 同一输入的观测项 | 优化前 | 优化后 |
+| --- | ---: | ---: |
+| 同层 100 个静态 search 图标，首次读取对齐字段 | 100 次 | 1 次 |
+| 只改 Switch，逐次替换配置 20 次，对齐字段读取 | 2000 次 | 20 次 |
+| 同上，图标样式计算和 Vue 宿主样式提交 | 各 2000 次 | 各 0 次 |
+| 三层配置，仅最外层指定一个颜色或一项组内外观，读取一次组合字段 | 12 次作用域读取 | 3 次作用域读取 |
+
+计数基于 Node 22.18 与 Vue 3.5 的真实组件模板、内存渲染宿主。逐次更新之间等待 `nextTick`。对照组原地修改 Switch 时，优化前后图标样式计算均为 0 次。实际切换对齐开关 20 次时，100 个图标均按预期更新。计数用于说明工作量，未测量设备温度或耗电。
+
+在 Node 中分别用 Vue 3.4.21 和 3.5.45 对照优化前的解析器。每个版本按五个平台的优先级比较 6 万次字段值及来源，再对三层配置混合执行原地修改、删除和整组替换。两个读取者合计 12 万次动态取值均与原实现一致。保留外部配置引用并连续创建、卸载应用 100 次，主动回收后两个版本均未观察到残留的作用域或读取器。
+
+回归用例见[配置与缓存](../scripts/mio-tests/config-provider.mjs)、[应用生命周期](../scripts/mio-tests/config-install.mjs)、[字段与来源](../scripts/mio-tests/config-resolve.mjs)。编译与实测范围见[五端记录](./mio-component-polish.md#配置入口)。
+
 ## 逐组件进度
 
 按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)列出 59 个配置消费方，56 项在包内，3 项只核对源码。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。合计 60 个组件，其中 [57 个随包发布](../scripts/mio-components.json)。
 
-- 批次列对应本轮打磨，适配状态只反映配置进度。Button（P5a）、Switch（P5b）、Avatar 和 AvatarGroup（P5c）已接入，保留原窗口和验证记录，分别在第 5、6、15 批复测。
-- 其余 55 项是 P6 候选。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
+- 批次列对应本轮打磨，适配状态只反映配置进度。Icon、Button（P5a）、Switch（P5b）、Avatar 和 AvatarGroup（P5c）已接入。四个试点保留原窗口和验证记录，分别在第 5、6、15 批复测。
+- 其余 54 项是 P6 候选。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
 - 中档在现有三档 Props 中通常叫 `default`，配置中叫 `medium`。不传时保留组件默认行为，尤其是数值尺寸和自适应布局。禁用、只读默认关闭，组内约束单列。未指定 `motion`、`frameRate` 时保留当前动效与刷新策略。
 - 颜色默认值指现有表现。四个语义色由公共 `theme` 提供，背景、灰阶等沿用现有 Token。组件自己的颜色字段按其原有规则解释。
 - 从表内候选中选择实际生效的字段。能力增强或动效迁移改变候选范围时，先更新本行并记录依据。实例数据、事件、回调、插槽、根节点样式、播放实例、驱动节点以及原生或玻璃选项统一排除，末列另列易混项。
