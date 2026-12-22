@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**下一项是 [03 Divider 分割线](#第一批-配置与基础布局)，待核对。** [02 Icon](#icon-初评) 已完成开发、五端编译和 Chrome 交互验证，真机与组合回归仍待补齐。
+**下一项是 [03 Divider 分割线](#第一批-配置与基础布局)。** [02 Icon](#icon-初评) 与 [09 Text 文本](#text-分阶段打磨)已完成开发、五端编译和 Web 交互验证，真机与组合回归仍待补齐。
 
 [执行方法](#每批怎么做) · [15 批总览](./todo.md#开发顺序与工期) · [逐组件验收表](#逐组件验收表) · [全库组合回归](#全库组合回归) · [五端记录](#五端记录) · [已知功能缺口](./todo.md#重点完善) · [配置字段](./mio-config-provider.md#逐组件进度) · [工期估算](#工期与周计划)
 
@@ -40,7 +40,7 @@
 | --- | --- | --- | --- | --- |
 | 01 [`config-provider`](../components/mio-config-provider/mio-config-provider.uvue) | 跳过异常节点，纯插槽保留原布局 | 无可见外壳，无需动画 | [共享字段计算、组合字段继承](./mio-config-provider.md#配置读取优化)，已复测卸载、撤销与跨页隔离 | [待验证](#配置入口)（真机回归） · 2026-12-22 |
 | 02 [`icon`](../components/mio-icon/mio-icon.uvue) | 光学对齐、角度与镜像 | Mio Motion 连续旋转，离屏暂停，Tree 独立控制展开 | 对齐开关、动效偏好和刷新率 | [待验证](#icon-初评)（真机与组合场景） · Codex-Icon · 2026-12-21 |
-| 03 [`divider`](../components/mio-divider/mio-divider.uvue) | 细线、文字与明暗对比 | 核对静态绘制 | 线型与细线开关 | [待核对](#内容与布局) |
+| 03 [`divider`](../components/mio-divider/mio-divider.uvue) | 半透明线色、多行居中、线段相对文字块垂直居中 | 静态绘制，长文策略复用 Text | 线型与细线开关 | [待核对](#内容与布局) |
 | 04 [`space`](../components/mio-space/mio-space.uvue) | 换行和间距边界 | 核对静态布局 | 间距与嵌套隔离 | [待核对](#内容与布局) |
 | 05 [`space-item`](../components/mio-space-item/mio-space-item.uvue) | 子项换行和首尾留白 | 核对父级布局 | 核对间距归属 | [待核对](#内容与布局) |
 
@@ -63,9 +63,33 @@
 | 06 [`badge`](../components/mio-badge/mio-badge.uvue) | 头像角标定位、封顶和零值 | 评估计数变化，静态时不启动 | 上限 `max`，保留 0 | [待核对](#内容与布局) |
 | 07 [`tag`](../components/mio-tag/mio-tag.uvue) | 选择、关闭、禁用与触区 | 按压、选择和关闭中断 | 尺寸、圆角和可选反馈 | [待核对](#选择与分组) |
 | 08 [`tag-group`](../components/mio-tag-group/mio-tag-group.uvue) | 多选限制、改选只通知一次 | 核对子项反馈，避免重复播放 | 组属性与子项覆盖、撤销 | [待核对](#选择与分组) |
-| 09 [`text`](../components/mio-text/mio-text.uvue) | 省略、展开、复制原文 | 跑马灯启停，评估扫光与拆字 | 必要动效下的内容可读性 | [待核对](#内容与布局) |
+| 09 [`text`](../components/mio-text/mio-text.uvue) | [排版、收展、复制、扫光与文案切换](#text-分阶段打磨) | 收展、跑马灯、扫光与换文已接入 | `motion`、`frameRate` | [待验证](#内容与布局) · Codex-Text · 2026-12-22 |
 
 **批末联测**　对照独立 Tag 和 TagGroup 生成的标签，核对长文本换行、关闭、改选次数和组配置撤销。用现有头像检查 Badge 定位，头像改动后在第 15 批复测。
+
+### Text 分阶段打磨
+
+为让 Divider 复用长文本处理，提前打磨 Text，原批次编号保留。
+
+1. **静态排版已完成开发**（2026-12-22）。[入口](../components/mio-text/mio-text.uvue)只在滚动模式挂载[跑马灯](../components/mio-text/parts/marquee.uvue)。默认换行和普通尾部省略只渲染窗口与文字。仅 Web 多行尾部省略且居中或右对齐时，[监听窗口宽度](../components/mio-text/core/clamp.ts)以防省略号被裁切。保留七档字号与行高，支持[单行和多行尾部省略、下划线、删除线](./mio-ui.md#文本展示)。
+2. **内容交互已完成开发**（2026-12-22）。[真实排版量测](../components/mio-text/core/measure.ts)与[按字素截断](../components/mio-text/core/truncate.ts)用于首部、中间省略和[行内展开](../components/mio-text/parts/expandable.uvue)。[收展动效](../components/mio-text/core/expand-motion.ts)用 Motion 改变占位高度，折返沿用当前高度。选择文字和[复制原文](../components/mio-text/parts/copy.uvue)可独立开启。见[用法与事件](./mio-ui.md#行内展开与复制)。
+3. **跑马灯与整段扫光已完成开发**（2026-12-22）。[跑马灯](../components/mio-text/parts/marquee.uvue)各端只保留原文和一份滚动副本。用 Motion 匀速移动一段文字加间距。[扫光](../components/mio-text/parts/shimmer.uvue)按整段字形裁切渐变。两者共用[单行量测](../components/mio-text/core/line.ts)和[播放控制](../components/mio-text/core/loop.ts)，离屏与后台暂停，主动关闭时复位。支持[应用与局部动效偏好](./mio-ui.md#应用与局部配置)。逐字与逐词动效另行评估，融合留在 Motion。
+4. **文案切换已完成开发**（2026-12-22）。[`transition`](./mio-ui.md#文案切换) 默认关闭。开启后[两层文字](../components/mio-text/parts/switch.uvue)轮流占位，[换文控制](../components/mio-text/core/switch.ts)只保留最新目标。[Motion 时间线](../components/mio-text/core/switch-motion.ts)合并透明度、遮罩与可选的整段扫光。相邻更新间隔短于 130ms 且连续写入四次时直接显示最新值，安静 240ms 后恢复后续过渡。异步量测超过 80ms 时直接淡入。
+
+[排版与交互](../scripts/mio-tests/text.mjs)、[循环动效](../scripts/mio-tests/text-motion.mjs)和[文案切换](../scripts/mio-tests/text-switch.mjs)共 50 项通过。全库 1,418 项、配置类型和两包依赖检查通过。HBuilderV 5.38 独立工程使用[实际示例](../pages/component/text.uvue)完成五端发行编译。另用最小工程核对了三个 App 端的[开发编译属性警告](../skills/cross-platform-pitfalls/references/shared.md#app-开发编译提示-view-不支持网页属性)。Edge 159 在 320px、375px 视口和明暗主题下验证了以下场景。
+
+- 第一阶段的中文换行、单行和两行省略高度依次为 60、20、40px。收窄到 60% 后连续英文数字可完整换行，切换滚动、停止、重启和恢复换行通过。另见 [Web 居中省略号复测](../skills/cross-platform-pitfalls/references/web.md#多行居中时省略号被裁切)。
+- 第二阶段的三行收起高度为 60px，自定义文案时展开到 140px 和 120px。容器收窄到 72% 再恢复、短文隐藏操作、外部控制、动画折返、减少动态效果和三种省略位置通过。[鼠标拖选](../skills/cross-platform-pitfalls/references/web.md#开启文字选择后仍无法拖选)可选到可见文字，用剪贴板替身核对写入的是完整文件名。
+- 第三阶段两种循环均走 Web Animations。默认速度下跑马灯 500ms 移动约 15px，改底色或收窄后仍超宽时沿用原动画。隐藏再等宽显示、离屏、切换标签页、系统减少动态效果与局部配置撤销通过。扫光限于字形，深色切换后重新取色，长文恢复换行。禁用 `Element.animate` 后两种动效均能走通用时钟并复位。
+- 第四阶段覆盖直接替换、淡入淡出、渐显、叠加扫光和换行。中途收到新文案时，旧文的遮罩与光带保留在打断位置再淡出。连续更新停在第 12 个文件。切换减少动态效果、离屏恢复、清空后关闭动效再写入、禁用 `Element.animate` 后打断均通过。
+
+**收尾复测**（2026-12-22，Edge 159 独立测试页）。在 256px 窗口中将 45,000 字正文收起到三行，[尾部截断](../components/mio-text/core/truncate.ts)的候选和全文量测合计从 18 次降到 9 次。父级缩放到 60% 后，展开首帧仍为 60px 布局高度。149px 到 157.9px 以 0.1px 递增时，10 字短文的展开入口与实际换行一致。
+
+多实例同时改底色 24 次、切换装饰 12 次，均未重建量测节点或重启动画。切换播放开关 40 次、卸载重挂 15 轮后，每个可见且生效的实例各有一条动画。最终卸载后剩余动画为零。同色扫光在更换主题产生色差后恢复。以上为布局和任务计数，未测设备温度或功耗。
+
+200 个普通实例各渲染一个文字节点，默认换行与单行尾省略各占一半。没有触发文字量宽、动画创建、尺寸观察或视口观察。改动其中一条时只更新一个正文节点。两个屏外换文实例各写入 10 次，提前监听可见性后，读取宽度从 20 次降到 0 次，创建动画从 40 次降到 0 次。另以约 25ms 间隔更新 35 次，进入高频模式后采样的最后 29 次没有读取宽度或创建动画。
+
+App 和微信仍需运行验证。重点检查字体和显式换行、行数撤销、末行操作命中、反向收展、长按选择和系统剪贴板写入。动效需核对微信衔接、原生字形绘制、遮罩打断、鸿蒙绘制宿主、后台恢复和实际功耗。
 
 ### 第三批 加载与滚动
 
@@ -273,7 +297,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
-| `text` | 待 | 待 | 待 | 待 | 待 |
+| `text` | 字节码编译通过，待实测 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [四个阶段 Edge 159 通过](#text-分阶段打磨) | 编译通过，待实测 |
 | `icon` | 待 | 待 | 待 | 待 | 待 |
 | `badge` | 待 | 待 | 待 | 待 | 待 |
 | `divider` | 待 | 待 | 待 | 待 | 待 |

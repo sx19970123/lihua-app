@@ -1,0 +1,97 @@
+<template>
+	<view ref="viewport" class="mio-text-window">
+		<view class="mio-text-ink" :class="placement">
+			<text ref="label" :flatten="false" :class="textClass" :style="inkStyle"
+				:user-select="props.selectable">{{ content }}</text>
+			<!-- #ifdef APP-HARMONY -->
+			<native-view v-if="fits" ref="surface" class="mio-text-surface" />
+			<!-- #endif -->
+		</view>
+		<view v-if="measuring" class="mio-text-measure" :style="measureStyle">
+			<text ref="sample" class="mio-text-line mio-text-single" :class="props.fontClass">{{ content }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onResize } from '@dcloudio/uni-app'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { useTextInk } from '../core/ink'
+	// #ifdef APP
+	import { readElementRect, validBox } from '@/utils/mio/components/measure'
+	// #endif
+	import { useMotionLine, type MotionLineProps } from '../core/line'
+	import { useTextLoop } from '../core/loop'
+
+	const props = defineProps<MotionLineProps & {
+		/** 文字渐变使用十六进制色。其他颜色保留原样显示。 */
+		color?: string
+	}>()
+	const label = shallowRef<UniElement | null>(null)
+	const surface = shallowRef<UniElement | null>(null)
+	const theme = useMioTheme()
+	const { base, glint, canShine, attach } = useTextInk(() => props.color, () => theme.isDark, () => true)
+	const inkStyle = computed(() => ({ color: base.value }))
+	const { viewport, sample, content, lineWidth, ready, overflows, measuring, measureStyle, measure, config } =
+		useMotionLine(props, () => canShine.value)
+	const fits = computed(() => ready.value && !overflows.value)
+	// 光带的行程取实际字宽。超宽时还原正文宽度和自然换行。
+	const placement = computed(() => {
+		if (!fits.value) return 'mio-text-full'
+		if (props.alignClass === 'mio-text-center') return 'mio-text-ink-center'
+		return props.alignClass === 'mio-text-end' ? 'mio-text-ink-end' : 'mio-text-ink-start'
+	})
+	const textClass = computed(() => [props.fontClass, props.decorationClass, props.alignClass,
+		fits.value ? 'mio-text-line' : 'mio-text-static', props.selectable ? 'mio-text-selectable' : ''])
+
+	const loop = useTextLoop({
+		viewport, selector: '.mio-text-window', create: createMotion,
+		ready: computed(() => fits.value && !!label.value
+			// #ifdef APP-HARMONY
+			&& !!surface.value
+			// #endif
+		),
+		changes: [label, surface, lineWidth, content, base, glint, () => props.fontClass],
+		// #ifdef APP
+		// 原生字形层需在单行排版及鸿蒙绘制宿主都就绪后挂载。
+		prepare: async () => validBox(await readElementRect(label.value)),
+		// #endif
+		start(fx, failed) {
+			const ink = attach(fx, label.value!, surface.value ?? undefined)
+			if (!ink.active) return
+			return fx.to(ink, { value: 1, duration: 1800, ease: 'linear', repeat: -1,
+				frameRate: config.get('frameRate'), onError: failed })
+		}
+	})
+	onResize(measure)
+	onPageHide(loop.hide)
+	onPageShow(() => {
+		measure()
+		loop.show()
+	})
+</script>
+
+<style lang="scss" scoped>
+	@import './line.scss';
+	.mio-text-ink { position: relative; }
+	.mio-text-ink-start { align-self: flex-start; }
+	.mio-text-ink-center { align-self: center; }
+	.mio-text-ink-end { align-self: flex-end; }
+	.mio-text-full { width: 100%; }
+	/* #ifdef WEB */
+	/* 窗口变窄时先按可用宽度换行，避免停播后改变观察器正在读取的高度。 */
+	.mio-text-ink { max-width: 100%; }
+	.mio-text-ink .mio-text-line { max-width: 100%; white-space: pre-line; overflow-wrap: anywhere; }
+	/* #endif */
+	/* #ifdef APP-HARMONY */
+	.mio-text-surface {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+	/* #endif */
+</style>

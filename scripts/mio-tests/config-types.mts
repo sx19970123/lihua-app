@@ -22,6 +22,13 @@ declare global {
 declare function check(config: MioConfig): void
 
 check({})
+check({ text: { motion: 'essential', platform: { 'app-ios': { frameRate: 'maximum' } } } })
+// @ts-expect-error 播放状态由单个实例维护
+check({ text: { active: true } })
+// @ts-expect-error 效果由单个实例选定
+check({ text: { effect: 'shimmer' } })
+// @ts-expect-error 文案过渡只在实例上开启
+check({ text: { transition: 'reveal' } })
 check({
 	size: 'medium', round: true, disabled: false, readonly: true, motion: 'full', frameRate: 'maximum', haptic: false,
 	theme: { primary: '#6366f1', success: '#16a34a', warning: '#d97706', danger: '#dc2626' },

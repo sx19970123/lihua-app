@@ -21,6 +21,11 @@ const button = useMioComponentConfig('button')
 const toggle = useMioComponentConfig('switch')
 const avatar = useMioComponentConfig('avatar')
 const group = useMioComponentConfig('avatarGroup')
+const text = useMioComponentConfig('text')
+const textMotion: 'full' | 'essential' | undefined = text.get('motion')
+const textRate: 'system' | 'maximum' | undefined = text.get('frameRate')
+// @ts-expect-error 文本字号不参与公共三档尺寸继承
+text.get('size')
 
 const size: MioSize | undefined = button.get('size')
 const round: boolean | undefined = button.get('round')

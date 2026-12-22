@@ -2,6 +2,26 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 开启文字选择后仍无法拖选
+
+2026-12-22，HBuilderV 5.38 Web VDOM 发行编译，macOS Edge 159。[Text 示例](../../../pages/component/text.uvue)的文件名传入 `user-select` 后，页面生成的 `uni-text` 带有 `user-select="true"`，但计算样式 `user-select` 仍为 `none`。检查时要同时看属性、计算样式和鼠标拖动得到的选区。
+
+[文字样式](../../../components/mio-text/label.scss)在 Web 上给允许选择的可见正文设置 `user-select: text`。量测内容、操作文案和滚动副本不启用选择。320px 深色、375px 浅色下拖选文件名开头均能读到「2026年自」。移动浏览器长按、App 和微信的原生选择仍需单独复测。
+
+## 多行居中时省略号被裁切
+
+2026-12-22，HBuilderV 5.38 Web VDOM 发行编译，macOS Edge 159。打开 [Text 示例](../../../pages/component/text.uvue)，320px 视口、264px 文本宽度、居中显示两行中文。使用 `-webkit-line-clamp: 2` 时高度为 40px，滚动宽度达 269px，末尾省略号只显示两点。只改左对齐后完整，单独改 `text-overflow: clip` 未解决。检查时同时看截图和行高。
+
+固定预留一个字宽会挤掉短文。160px 窗口内 10 个汉字从一行变成两行，20 个字则提前省略。[Text](../../../components/mio-text/core/clamp.ts) 在 Web 多行居中或右对齐时先按全宽排版。只有 `scrollWidth > offsetWidth` 才为居中左右各留半字，右对齐右侧留一字。换文、字形或窗口宽度变化时先撤销留位。复测 160px 下 10 字和 20 字分别高 20px 和 40px，264px 示例的省略号完整。
+
+观察文字节点再改其内边距会收到 `ResizeObserver loop completed with undelivered notifications`。改为观察外层窗口，连续切换 200px 和 264px 共 36 次后未再出现。类似地，[扫光](../../../components/mio-text/parts/shimmer.uvue)从单行变为多行时，先让 CSS 按可用宽度换行，避免在尺寸回调停播后才更新高度。来回切换 100px 和 264px 共 24 次，换行与恢复均正常。移动 Safari、其他字体和微信仍需单独复测。
+
+## 缩放时文字收展跳动，临界宽度的展开入口滞后
+
+2026-12-22，HBuilderV 5.38 Web VDOM 发行编译，macOS 26.6、Edge 159 无头浏览器。父容器 `transform: scale(0.6)` 时，三行正文的布局高度为 60px，可视矩形只有 36px。把 36px 写回后首帧再次缩小。另一个边界是窗口从 152.9px 变为 153px 时，10 字正文刚好从两行变为一行，`offsetWidth` 却始终为 153。
+
+[收展量测](../../../components/mio-text/core/measure.ts) 在 Web 使用布局高度，[宽度读取](../../../components/mio-text/core/size.ts) 保留计算样式中的小数像素。复测首帧与未缩放对照组同为 60px，最终恢复自然高度。149px 到 157.9px 以 0.1px 递增，展开入口与普通换行结果一致。见[回归测试](../../../scripts/mio-tests/text.mjs)和[收尾记录](../../../docs/mio-component-polish.md#text-分阶段打磨)。App 与微信保留各自量测路径，尚未真机验证。
+
 ## 匀速整圈放慢后切回脚本
 
 2026-12-21，Chrome 159 无头浏览器，本地空白页直接运行 Motion。`fromTo` 从 0° 匀速旋转到 360°，时长设为 5 秒，原实现按每秒 120 次采样，加上起点共 601 个关键点，超过 600 点上限，`path` 变成 `script`。排查慢速旋转时同时记录 `path`、`reason` 与 `getKeyframes()` 的数量。

@@ -72,6 +72,7 @@ export function createApp() {
 | --- | --- |
 | 公共 | `size`、`round`、`disabled`、`readonly`、`motion`、`frameRate`、`haptic`、`theme`。各组件按能力选用 |
 | [Icon](../mio-icon/README.md) | `opticalAlignment`、`motion`、`frameRate`。旋转开关 `spin` 由实例决定 |
+| [Text](../mio-text/types.ts) | `motion`、`frameRate`。仅必要动效时直接收展、替换文案，跑马灯和整段扫光保持静态 |
 | [Button](../mio-button/types.ts) | `size`、`round`、`disabled`、`opticalAlignment`、`color` |
 | [Switch](../mio-switch/types.ts) | 公共尺寸、圆角、禁用、只读、动效、帧率与触感，以及 `elastic`、`maxStretch`、`checkedColor`、`uncheckedColor`、`thumbColor` |
 | [Avatar](../mio-avatar/types.ts) | `size`、`motion`、`shape`、`radius`、`background`、`color`、`borderWidth`、`borderColor` |

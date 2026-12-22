@@ -1,0 +1,12 @@
+@import '../label.scss';
+
+.mio-text-window { position: relative; width: 100%; overflow: hidden; }
+.mio-text-measure {
+	position: absolute;
+	top: 0;
+	left: 0;
+	flex-direction: row;
+	opacity: 0;
+	pointer-events: none;
+}
+.mio-text-line { flex-shrink: 0; white-space: nowrap; color: var(--mio-emphasis-color); }

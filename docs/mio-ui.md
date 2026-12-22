@@ -66,6 +66,69 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 脚本里的 `MIO_LIST_PAD_X`、`MIO_LIST_PAD_Y`、`MIO_LIST_ICON_GAP` 分别改用 `MIO_GAP_LG`、`MIO_ROW_PAD_Y`、`MIO_GAP_MD`。色板字段 `shadowFloat`、`switchOffBg`、`inputBg`、`navBg` 分别改用 `shadowLg`、`inactiveBg`、`emphasisBg`、`subtleBg`。树空态高度、抽屉玻璃染色、裁剪遮罩、滚轮渐隐和验证码描边由各自组件维护。
 
+### 文本展示
+
+[`mio-text`](../components/mio-text/mio-text.uvue) 默认完整换行，`align` 可选 `start`、`center`、`end`。用 `overflow="ellipsis"` 开启省略，默认单行，传 `lines` 指定最大行数。正数向下取整，小于 1 或非有限值按一行处理。多行和可展开正文保留原文换行，普通单行与跑马灯将连续换行转为空格。
+
+```vue
+<mio-text :text="description" align="center" />
+<mio-text :text="title" overflow="ellipsis" />
+<mio-text :text="description" overflow="ellipsis" :lines="2" />
+<mio-text text="周六 10:00 出发" decoration="underline" strong />
+<mio-text text="原定周六 09:00 出发" size="sm" decoration="line-through" />
+```
+
+`decoration` 默认 `none`。字号与行高随 `size` 成对变化，`color` 设置文字颜色，`root-class` 与 `root-style` 设置外层窗口。Web 多行尾部省略时，居中和右对齐先用完整宽度排版，只有省略号越界才为它留位。
+
+`lines` 只影响 `ellipsis`。完整用法见[属性类型](../components/mio-text/types.ts)与[交互示例](../pages/component/text.uvue)。
+
+#### 文案切换
+
+保持同一个组件实例，更新 `text` 即可。首次挂载直接显示全文，相同文案不会重复播放。不要用文案作为组件的 `key`，否则每次修改都会重新挂载。
+
+```vue
+<mio-text :text="status" transition="reveal" effect="shimmer" />
+<mio-text :text="title" transition="fade" overflow="ellipsis" />
+```
+
+| `transition` | 文案变化时 |
+| --- | --- |
+| `none`（默认） | 直接替换。普通换行和单行尾省略只渲染一个文字节点 |
+| `fade` | 旧文淡出、新文淡入。单独使用时无需量宽 |
+| `reveal` | 旧文淡出，新文从左到右渐显。新文需要换行、无法及时量测或平台不支持遮罩时整段淡入 |
+
+- 换文适用于自然换行和普通单行尾省略。跑马灯、多行省略、首部或中间省略以及展开模式保留各自的排版与交互。
+- 可叠加 `effect="shimmer"`。能完整放下一行时，光带随新文扫过，随后每 3 秒扫过一次，其中约 2.2 秒保持原色。只需渐显时省略 `effect`。
+- 连续从 A 切到 B、C 时，B 已经显现的部分会停在当前位置淡出。两层都可见时，等旧层腾出就接上最新一句。尚未显现的中间值直接跳过。清空文字只淡出，从空值恢复只入场。
+- 持续快速更新时直接显示最新值。更新放缓后，下一次变化恢复过渡。关闭 `active`、启用仅必要动效或系统减少动态效果时，直接显示最新文案。离屏或切到后台期间的旧内容不会补播。
+
+#### 跑马灯与整段扫光
+
+```vue
+<mio-text :text="notice" overflow="marquee" :active="playing" static-ellipsis />
+<mio-text text="正在整理活动记录…" effect="shimmer" />
+```
+
+- `overflow="marquee"` 将换行转为空格，只在文字超宽时循环滚动。默认等待 350ms，以每秒 30px 移动，前后两份文字的默认间隔为 24px。可用 `:speed="40" :gap="0"` 调整速度和间距。`static-ellipsis` 控制等待和停止时的省略号。
+- `effect` 默认 `none`。单独使用 `shimmer` 时，光带在 1.8 秒内扫过整段笔画，保留背景与字间空白。需要默认的 `overflow="wrap"` 和能完整放入一行的文字。长文、显式换行、纯空白或平台缺少文字绘制能力时跳过扫光。指定 `color` 时支持三位或六位十六进制色，其他颜色及与光带相同的颜色按原样显示。显式省略或滚动优先。
+- `active` 默认开启。手动关闭会让跑马灯回到开头、扫光恢复静态。离屏或进入后台会暂停，返回可见区域后继续。应用、局部配置或系统偏好关闭连续动效时也会恢复静态。
+
+#### 行内展开与复制
+
+```vue
+<mio-text :text="description" overflow="ellipsis" :lines="3" expandable />
+<mio-text v-model:expanded="expanded" :text="description" overflow="ellipsis"
+  :lines="3" expandable expand-text="查看全文" collapse-text="收起全文" />
+<mio-text :text="filename" overflow="ellipsis" ellipsis-position="middle"
+  selectable copyable @copy="onCopy" @copy-error="onCopyError" />
+```
+
+- `expandable` 默认关闭。上例正文超过三行时，第三行末尾显示「… 展开」。组件按实际排版为省略号、间距和操作文案留位，刚好三行时不显示入口。展开后「收起」跟在全文末尾。传 `hide-collapse` 可隐藏它，仍能从外部收起。
+- 省略 `expanded` 时组件自行切换，换文后恢复收起。传入时以调用方的值为准。点击行内操作依次发出 `update:expanded`、`change`，参数都是目标布尔值。外部赋值不重复发事件。
+- 展开与收起用 Mio Motion 过渡实际高度。应用配置 `motion: 'essential'` 或系统开启减少动态效果时直接切换。
+- `ellipsis-position` 默认 `end`，`start` 保留末尾，`middle` 保留两端。只有可展开文本及首部、中间省略会挂载隐藏文字来确定截断位置。极窄时优先保留可操作的入口，文案过长可能换行。持续无法取得有效尺寸时显示完整正文。
+- `selectable` 开启平台的文字选择。非空文本设置 `copyable` 后，右侧显示「复制」。写入成功通过 `copy` 返回点击时的完整原文，保留换行且不含额外的省略号和操作文案。写入失败触发 `copy-error`。
+
 ### 文字提示
 
 使用 [Tooltip](./mio-tooltip.md) 时，将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
@@ -466,7 +529,7 @@ function save() {
 
 ### 应用与局部配置
 
-应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -526,6 +589,10 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 名称补全来自 `mioGlyphs`，仍接受动态字符串。命中自定义库时，即使复用内置字体名，也不查内置偏移和留白。默认库缺字并回退到内置字形时恢复内置修正。开发环境中，非空名称渲染失败会按字库与图标名提示一次，生产环境静默。
 
 可通过 `createMio({ icon: { opticalAlignment: false } })` 或局部 Provider 关闭。实例 `<mio-icon name="search" :size="20" :optical-alignment="false" />` 优先级最高，撤销后恢复继承。Button 和 Tag 自己显式控制图标对齐。新增图标按[维护流程](../skills/create-icon/SKILL.md)自动生成偏移。
+
+**Text 动效偏好**
+
+`createMio({ text: { motion: 'essential' } })` 让收展和[文案切换](#文案切换)直接落位，[跑马灯和扫光](#跑马灯与整段扫光)显示静态文字。局部 Provider 可覆盖或撤销。省略 `text.motion` 时继承公共偏好，系统减少动态效果仍优先。`text.frameRate` 或公共 `frameRate` 在起播时传给 Motion，实际刷新率由执行平台决定。字号、播放状态、速度与效果由实例控制。
 
 **Button 可配置项**
 

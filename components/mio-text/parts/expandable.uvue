@@ -1,0 +1,140 @@
+<template>
+	<view class="mio-text-layout">
+		<view ref="clip" class="mio-text-clip" :flatten="false">
+			<text class="mio-text-static" :class="[props.fontClass, props.decorationClass, props.alignClass, props.selectable ? 'mio-text-selectable' : '']"
+				:style="visibleStyle" :user-select="props.selectable">{{ visible.body }}<text v-if="visible.action"
+				:class="[actionClass, pressed ? 'mio-pressed-text' : '']" @touchstart="start" @touchmove="move"
+				@touchend="end" @touchcancel="cancelTouch" @click.stop="toggle">{{ visible.action }}</text></text>
+		</view>
+		<view class="mio-text-probe">
+			<view ref="ruler"><text class="mio-text-static" :class="props.fontClass">字</text></view>
+			<view ref="sample">
+				<text class="mio-text-static" :class="props.fontClass">{{ candidate.body }}<text v-if="candidate.action"
+					:class="actionClass">{{ candidate.action }}</text></text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onResize } from '@dcloudio/uni-app'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+	import { createExpandMotion } from '../core/expand-motion'
+	import { useTextMeasure } from '../core/measure'
+	import type { TextOptions } from '../core/truncate'
+	import type { MioTextSize } from '../types'
+
+	const props = withDefaults(defineProps<{
+		/** 原文、截断规则和行内操作文案。 */
+		options: TextOptions
+		/** 省略时由内部维护展开状态。 */
+		expanded?: boolean
+		/** 允许选择可见文字。 */
+		selectable?: boolean
+		/** 正文和操作文字使用同档行高。 */
+		size: MioTextSize
+		/** 正文字重与字号。 */
+		fontClass: string
+		/** 可见正文的下划线或删除线。 */
+		decorationClass: string
+		/** 段落对齐。 */
+		alignClass: string
+		/** 正文颜色，操作文字单独取主题色。 */
+		colorStyle: string
+		/** 窗口样式变化可影响无尺寸观察器平台的可用宽度。 */
+		windowClass?: string
+		/** 外层内联样式。 */
+		windowStyle: Record<string, string | number>
+		/** 复制入口会占用窗口宽度。 */
+		copyable: boolean
+	}>(), { expanded: undefined })
+	const emit = defineEmits<{
+		/** 只在有可用入口时请求切换。 */
+		(e: 'toggle', open: boolean): void
+	}>()
+
+	const clip = shallowRef<UniElement | null>(null)
+	const local = ref(false)
+	const expanded = computed(() => props.options.expandable && (props.expanded ?? local.value))
+	watch(() => props.options.text, () => { local.value = false })
+	const config = useMioComponentConfig('text')
+	const reduced = useReducedMotion()
+	const animate = computed(() => !reduced.value && config.get('motion') !== 'essential')
+	const motion = createExpandMotion(createMotion)
+	const actionClass = computed(() => 'mio-t-' + props.size + ' mio-c-primary mio-text-action')
+	const { ruler, sample, candidate, layout, pending, checkSize } = useTextMeasure(() => props.options, () => props.fontClass, [
+		() => props.windowClass, () => props.windowStyle, () => props.copyable
+	])
+	const showFull = ref(false)
+	const visible = computed(() => {
+		const result = layout.value
+		if (!result) return { body: props.options.text, action: '' }
+		return showFull.value ? result.expanded : result.collapsed
+	})
+	const visibleStyle = computed(() => {
+		if (!pending.value || expanded.value || layout.value) return props.colorStyle
+		return props.colorStyle + 'max-height:calc(var(--mio-leading-' + props.size + ') * ' + props.options.lines + ');overflow:hidden;'
+	})
+	const { pressed, start, move, end, cancelTouch } = usePressFeedback({ blocked: () => !visible.value.action })
+
+	/** 操作状态由父级回写，收展过程只改变可见区域。 */
+	function toggle() {
+		if (!visible.value.action) return
+		const open = !expanded.value
+		if (props.expanded === undefined) local.value = open
+		emit('toggle', open)
+	}
+
+	/** 初次排版、换文和动效偏好变化直接落位。 */
+	function settle() {
+		motion.reset()
+		showFull.value = expanded.value
+	}
+
+	watch([layout, animate], settle, { immediate: true })
+	watch(expanded, open => {
+		const result = layout.value
+		const node = clip.value
+		if (!result || !node?.style?.setProperty || !animate.value || result.expandedHeight <= result.collapsedHeight) {
+			settle()
+			return
+		}
+		const { collapsedHeight, expandedHeight } = result
+		showFull.value = true
+		motion.play(node, open ? collapsedHeight : expandedHeight, open ? expandedHeight : collapsedHeight,
+			() => { showFull.value = open }, config.get('frameRate'))
+	})
+	onResize(checkSize)
+	onBeforeUnmount(motion.dispose)
+</script>
+
+<style lang="scss" scoped>
+	@import '../label.scss';
+	@import '@/styles/mio/press.scss';
+
+	.mio-text-layout { position: relative; width: 100%; }
+	.mio-text-clip { overflow: hidden; }
+	.mio-text-probe {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		opacity: 0;
+		pointer-events: none;
+	}
+	/* #ifndef APP */
+	.mio-text-probe { user-select: none; }
+	/* #endif */
+	/* #ifdef WEB */
+	.mio-text-action {
+		display: inline-block;
+		max-width: 100%;
+		vertical-align: bottom;
+		cursor: pointer;
+		user-select: none;
+	}
+	/* #endif */
+</style>

@@ -1,25 +1,82 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="文本" desc="超宽文字循环滚动，首尾之间留有间隔。" />
+		<demo-header title="文本 Text" desc="试试长文展开、指定位置省略，以及状态文字的渐显与扫光。" />
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
 				<mio-space-item>
-					<mio-card title="滚动与换行示例的窗口样式">
-						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="tintWindow" label="窗口底色（root-class）" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="narrowWindow" label="窗口宽度 60%（root-style）" /></mio-space-item>
-						</mio-space>
+					<mio-card title="超长文本">
+						<mio-segmented v-model="mode" :options="modes" size="small" />
+						<view class="demo-mt-lg">
+							<mio-text :text="unbroken ? serial : paragraph" :overflow="overflow" :lines="mode === 'two' ? 2 : 1"
+								:align="center ? 'center' : 'start'" :active="active"
+								:root-class="tintWindow ? 'text-demo-tint' : undefined" :root-style="narrowWindow ? narrowStyle : undefined" />
+						</view>
+						<view class="demo-controls">
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="center" label="居中" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="unbroken" label="连续英文和数字" size="small" /></mio-space-item>
+							</mio-space>
+						</view>
+						<view class="demo-mt-sm">
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="tintWindow" label="底色（root-class）" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="narrowWindow" label="收窄（root-style）" size="small" /></mio-space-item>
+							</mio-space>
+						</view>
+						<view v-if="mode === 'marquee'" class="demo-mt-md">
+							<mio-button :text="active ? '停止滚动' : '开始滚动'" size="small" @click="toggle" />
+						</view>
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
-					<mio-card title="循环滚动">
-						<view class="text-demo-window">
-							<mio-text text="横向滚动时可以读完整段文字，下一轮会从右侧接上。" overflow="marquee" :active="active"
-								:root-class="tintWindow ? 'text-demo-tint' : undefined" :root-style="narrowWindow ? narrowStyle : undefined" />
+					<mio-card title="展开与收起" :extra="short || expanded ? '全文' : '最多三行'">
+						<mio-text v-model:expanded="expanded" :text="short ? '集合地点改到图书馆东门。' : notice"
+							overflow="ellipsis" :lines="3" expandable :expand-text="custom ? '查看全文' : '展开'"
+							:collapse-text="custom ? '收起全文' : '收起'" :hide-collapse="hideCollapse" selectable />
+						<view class="demo-controls">
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="short" label="短文" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="custom" label="自定义文案" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="hideCollapse" label="隐藏收起" size="small" /></mio-space-item>
+							</mio-space>
 						</view>
+						<view v-if="!short" class="demo-mt-md">
+							<mio-button :text="expanded ? '外部收起' : '外部展开'" size="small" @click="expanded = !expanded" />
+						</view>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="省略位置与复制">
+						<mio-segmented v-model="position" :options="positions" size="small" />
 						<view class="demo-mt-md">
-							<mio-button :text="active ? '停止滚动' : '开始滚动'" size="small" @click="toggle" />
+							<mio-text :text="filename" overflow="ellipsis" :ellipsis-position="position" selectable copyable
+								@copy="copyStatus = '已复制完整文件名'" @copy-error="copyStatus = '复制失败，请重试'" />
 						</view>
+						<text class="demo-hint">{{ copyStatus }}</text>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="文字装饰">
+						<mio-text text="周六 10:00 出发" strong decoration="underline" />
+						<view class="demo-mt-sm">
+							<mio-text text="原定周六 09:00 出发" size="sm" color="var(--mio-secondary-color)" decoration="line-through" />
+						</view>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="整段扫光">
+						<mio-config-provider :config="textConfig">
+							<mio-text :text="longShimmer ? paragraph : '正在整理活动记录…'" effect="shimmer"
+								:active="!stopShimmer" size="lg" strong />
+						</mio-config-provider>
+						<view class="demo-controls">
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="longShimmer" label="换成长文" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="stopShimmer" label="停止扫光" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="essential" label="仅必要动效" size="small" /></mio-space-item>
+							</mio-space>
+						</view>
+						<text class="demo-hint">文字放不下一行时会自动换行，停止扫光。</text>
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
@@ -28,11 +85,26 @@
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
-					<mio-card title="正常换行">
-						<view class="text-demo-window">
-							<mio-text text="当内容需要完整静态呈现时，文本按容器宽度自然换行。"
-								:root-class="tintWindow ? 'text-demo-tint' : undefined" :root-style="narrowWindow ? narrowStyle : undefined" />
+					<mio-card title="文案切换">
+						<mio-segmented v-model="transition" :options="transitions" size="small" />
+						<view class="demo-mt-md text-demo-status">
+							<mio-text :text="status" :transition="transition" :effect="glow ? 'shimmer' : 'none'"
+								:active="!stopTransition" />
 						</view>
+						<view class="demo-controls">
+							<mio-space wrap gap="sm">
+								<mio-space-item><mio-button text="下一条" size="small" type="primary" @click="nextStatus" /></mio-space-item>
+								<mio-space-item><mio-button text="中途打断" size="small" variant="filled" @click="interrupt" /></mio-space-item>
+								<mio-space-item><mio-button text="连续更新" size="small" variant="filled" @click="stream" /></mio-space-item>
+							</mio-space>
+						</view>
+						<view class="demo-controls">
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="glow" label="叠加扫光" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="stopTransition" label="关闭动效" size="small" /></mio-space-item>
+							</mio-space>
+						</view>
+						<text class="demo-hint">点「下一条」切换长短句。点「中途打断」看文字显现到一半时如何换成下一句。</text>
 					</mio-card>
 				</mio-space-item>
 			</mio-space>
@@ -41,20 +113,105 @@
 </template>
 
 <script setup lang="ts">
+	import { onHide } from '@dcloudio/uni-app'
+	import type { MioTextEllipsisPosition, MioTextOverflow, MioTextTransition } from '@/components/mio-text/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
 
+	const paragraph = '周六上午十点在图书馆东门集合。沿河步行到植物园后，大家可以在湖边休息，下午两点从南门返回。'
+	const serial = 'MIO20261222ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+	const modes = [
+		{ label: '换行', value: 'wrap' },
+		{ label: '单行', value: 'one' },
+		{ label: '两行', value: 'two' },
+		{ label: '滚动', value: 'marquee' }
+	]
+	const mode = ref('wrap')
+	const overflow = computed<MioTextOverflow>(() => mode.value === 'one' || mode.value === 'two' ? 'ellipsis'
+		: mode.value === 'marquee' ? 'marquee' : 'wrap')
+	const center = ref(true)
+	const unbroken = ref(false)
 	const tintWindow = ref(false)
 	const narrowWindow = ref(false)
 	const narrowStyle = { width: '60%' }
 	const active = ref(true)
+	const stopShimmer = ref(false)
+	const longShimmer = ref(false)
+	const essential = ref(false)
+	const textConfig = computed<MioConfig | undefined>(() => essential.value ? { text: { motion: 'essential' } } : undefined)
+	const notice = paragraph + '园内的温室正在维护，这次会绕过温室，沿木栈道参观水生植物区。请带上饮用水和午餐，穿一双适合步行的鞋。如遇大雨，活动顺延到下周六。'
+	const expanded = ref(false)
+	const short = ref(false)
+	const custom = ref(false)
+	const hideCollapse = ref(false)
+	const filename = '2026年自然观察小组周末活动记录与摄影作品选集（十二月修订版）.pdf'
+	const position = ref<MioTextEllipsisPosition>('middle')
+	const positions = [
+		{ label: '首部', value: 'start' },
+		{ label: '中间', value: 'middle' },
+		{ label: '尾部', value: 'end' }
+	]
+	const copyStatus = ref('可选择文字，点复制获取完整文件名。')
 
 	/** 切换循环滚动状态。 */
 	function toggle() {
 		active.value = !active.value
 	}
+
+	const transitions = [
+		{ label: '直接替换', value: 'none' },
+		{ label: '淡入淡出', value: 'fade' },
+		{ label: '渐显', value: 'reveal' }
+	]
+	const transition = ref<MioTextTransition>('reveal')
+	const glow = ref(true)
+	const stopTransition = ref(false)
+	const messages = ['正在思考', '正在执行 7 条命令', '已读取 3 个文件，搜索了 2 次', '已完成全部检查，正在整理本次修改并生成一份详细的验证报告。']
+	const status = ref(messages[0])
+	let timer: ReturnType<typeof setTimeout> | undefined
+
+	/** 按钮只模拟业务写入，播放和打断都由同一个 Text 实例处理。 */
+	function stopUpdates() {
+		clearTimeout(timer)
+		timer = undefined
+	}
+
+	/** 轮流展示短句、长句和自然换行。 */
+	function nextStatus() {
+		stopUpdates()
+		status.value = messages[(messages.indexOf(status.value) + 1) % messages.length]
+	}
+
+	/** 等新句显现到一半，再切回短句。 */
+	function interrupt() {
+		stopUpdates()
+		status.value = status.value === messages[2] ? messages[1] : messages[2]
+		timer = setTimeout(() => { status.value = messages[0] }, 300)
+	}
+
+	/** 只发送有限次进度，切换示例或离开页面时停止。 */
+	function stream() {
+		stopUpdates()
+		let count = 0
+		/** 每次只安排下一条进度。 */
+		function write() {
+			count++
+			status.value = '已处理 ' + count + ' 个文件'
+			if (count < 12) timer = setTimeout(write, 48)
+		}
+		write()
+	}
+	onHide(stopUpdates)
+	onBeforeUnmount(stopUpdates)
 </script>
 
 <style lang="scss" scoped>
 	@import './demo-common.scss';
 	.text-demo-tint { background-color: var(--mio-secondary-bg); }
-	.text-demo-window { width: 160px; }
+	.text-demo-status {
+		min-height: 64px;
+		padding: var(--mio-gap-sm) var(--mio-gap-md);
+		border-radius: var(--mio-radius-md);
+		background-color: var(--mio-page-bg);
+		justify-content: center;
+	}
 </style>

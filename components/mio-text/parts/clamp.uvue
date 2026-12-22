@@ -1,0 +1,24 @@
+<template>
+	<text ref="label" :style="padding" :user-select="props.selectable">{{ props.text }}</text>
+</template>
+
+<script setup lang="ts">
+	import { useClampInset } from '../core/clamp'
+
+	// 仅 Web 居中或右对齐的多行尾省略需要校验边缘。沿用入口传入的 class 和 style。
+	const props = defineProps<{
+		/** 完整正文。 */
+		text: string
+		/** 当前省略行数。 */
+		lines: number
+		/** 字号或字重变化时重新排版。 */
+		font: string
+		/** 居中时两侧平分预留宽度。 */
+		center: boolean
+		/** 允许原生选词。 */
+		selectable?: boolean
+	}>()
+	const label = shallowRef<UniElement | null>(null)
+	const inset = useClampInset(label, [() => props.text, () => props.lines, () => props.font, () => props.center])
+	const padding = computed(() => !inset.value ? '' : props.center ? 'padding-inline:0.5em;' : 'padding-right:1em;')
+</script>

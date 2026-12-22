@@ -1,4 +1,4 @@
-import { avatarGraphemes } from './graphemes'
+import { splitGraphemes } from '@/utils/mio/components/graphemes'
 import type { AvatarContentKind } from '../types'
 export { AVATAR_DEFAULT_SIZE, AVATAR_SIZE_MAP, resolveAvatarRadius, resolveAvatarSize } from '@/shared/mio/avatar-size'
 
@@ -37,7 +37,7 @@ export function resolveAvatarIconSize(innerSize: number): number {
 /** 估算文本的视觉宽度（以全角字符为 1 单位）。 */
 export function estimateAvatarTextUnits(text: string): number {
 	let units = 0
-	for (const ch of avatarGraphemes(text)) {
+	for (const ch of splitGraphemes(text)) {
 		const code = ch.codePointAt(0) ?? 0
 		if (ch.includes('\u20e3')) {
 			units += 1
@@ -59,7 +59,7 @@ export function formatAvatarText(raw: string | undefined, maxLength?: number): s
 	const limit = maxLength != null && Number.isFinite(maxLength) && maxLength >= 1
 		? Math.floor(maxLength)
 		: AVATAR_DEFAULT_MAX_LENGTH
-	return trimmed.length <= limit ? trimmed : avatarGraphemes(trimmed, limit).join('')
+	return trimmed.length <= limit ? trimmed : splitGraphemes(trimmed, limit).join('')
 }
 
 /** 按内容区空间与文本视觉宽度连续计算成对字号、行高与水平内距。 */

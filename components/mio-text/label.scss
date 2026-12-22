@@ -1,0 +1,20 @@
+@import '@/styles/mio/typography.scss';
+
+.mio-text-static { width: 100%; color: var(--mio-emphasis-color); }
+.mio-text-strong { font-weight: 600; }
+.mio-text-center { text-align: center; }
+.mio-text-end { text-align: right; }
+.mio-text-underline { text-decoration-line: underline; }
+.mio-text-line-through { text-decoration-line: line-through; }
+.mio-text-single { overflow: hidden; white-space: nowrap; }
+.mio-text-ellipsis { overflow: hidden; text-overflow: ellipsis; }
+/* #ifndef APP */
+.mio-text-static { overflow-wrap: anywhere; }
+/* #endif */
+/* #ifdef WEB */
+.mio-text-selectable {
+	-webkit-user-select: text;
+	user-select: text;
+	cursor: text;
+}
+/* #endif */

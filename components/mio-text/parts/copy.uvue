@@ -1,0 +1,61 @@
+<template>
+	<view class="mio-text-copy" :class="pressed ? 'mio-pressed-text' : ''"
+		@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch" @click.stop="copy">
+		<text class="mio-t-sm mio-c-primary">复制</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+
+	const props = defineProps<{
+		/** 始终取未经换行替换或省略处理的原文。 */
+		text: string
+	}>()
+	const emit = defineEmits<{
+		/** 写入成功时返回点击当时的原文。 */
+		(e: 'copy', text: string): void
+		/** 平台拒绝或剪贴板不可用。 */
+		(e: 'copyError'): void
+	}>()
+	const { pressed, start, move, end, cancelTouch } = usePressFeedback()
+	let alive = true
+	let copying = false
+
+	/** 同一时间只提交一次写入，忽略卸载后的回调。 */
+	function copy() {
+		const data = props.text
+		if (!alive || copying || !data) return
+		copying = true
+		let finished = false
+		/** 系统回调和同步异常共用释放路径。 */
+		function finish(ok: boolean) {
+			if (!alive || finished) return
+			finished = true
+			copying = false
+			if (ok) emit('copy', data)
+			else emit('copyError')
+		}
+		try {
+			uni.setClipboardData({ data, success: () => finish(true), fail: () => finish(false) })
+		} catch {
+			finish(false)
+		}
+	}
+	onBeforeUnmount(() => { alive = false })
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/press.scss';
+
+	.mio-text-copy {
+		width: var(--mio-hit-size);
+		height: var(--mio-hit-size-compact);
+		justify-content: center;
+		align-items: center;
+		/* #ifdef WEB */
+		cursor: pointer;
+		/* #endif */
+	}
+</style>

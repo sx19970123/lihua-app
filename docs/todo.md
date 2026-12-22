@@ -4,9 +4,11 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 组件部分以 sard-uniapp@1.30.6 官方索引的 110 个组件为基准，2026-12-02 盘点。做完一项就勾选并提交；要提前的直接挪位置，要新增的直接加一行。新建组件的规范见 `skills/create-component.md`，落笔前先读 sard 源码的 `components/<名>/`（`npm pack sard-uniapp` 解包）。
 
-## 当前进度（2026-12-21）
+## 当前进度（2026-12-22）
 
-**下一项是第一批 03 [Divider 分割线](./mio-component-polish.md#第一批-配置与基础布局)。** [01 ConfigProvider](./mio-config-provider.md#配置读取优化)、[02 Icon](./mio-component-polish.md#icon-初评) 与 [Motion 两轮性能优化](./mio-motion.md#性能与功耗专项) 本阶段开发收尾，五端编译通过。ConfigProvider 的[真机回归](./mio-component-polish.md#配置入口)、Icon 的真机与组合回归、Motion 的高刷与功耗实测继续单列。
+**下一项是第一批 [03 Divider 分割线](./mio-component-polish.md#第一批-配置与基础布局)。** [09 Text 四个阶段](./mio-component-polish.md#text-分阶段打磨)已完成开发与 Web 收尾复测，App 和微信仍待真机回归。Divider 优先检查半透明默认线色、多行文字居中和左右线段相对文本块的垂直居中，复用 Text 处理长文，不单独接入 Motion。
+
+[01 ConfigProvider](./mio-config-provider.md#配置读取优化)、[02 Icon](./mio-component-polish.md#icon-初评) 与 [Motion 两轮性能优化](./mio-motion.md#性能与功耗专项) 本阶段开发收尾，五端编译通过。ConfigProvider 的[真机回归](./mio-component-polish.md#配置入口)、Icon 的真机与组合回归、Motion 的高刷与功耗实测继续单列。
 
 文档站素材已整理到 [Icon 使用指南](../components/mio-icon/README.md) 和 [Motion 使用指南](../shared/mio/motion/README.md)。新增字形遵循[图标维护流程](../skills/create-icon/SKILL.md)。
 
@@ -71,10 +73,13 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] **Slider 管道真机复测**　在高刷 iPhone 上重编含 `mio-native-motion` 的基座，按住「音量」或「跟手 → G」，核对「Motion · iOS 手势 + 管道」。慢推、反向、吸附途中松手，再单独切换 G 的日志复测。微信真机检查补点与页面滚动。Progress 单独评估。
 - [ ] **扫光真机复测**　重编含 `mio-native-motion` 的 iOS 基座，在「动效调试 → 扫光」与移动浏览器、微信真机对照。检查暗色下底字和亮带的可辨度、暂停换主题时的位置、循环接缝、慢放反向和离页重入。iOS 缺少插件或强制兼容时应保留静态原文。
 - [ ] **Slider 与 Switch 真机对照**　用 [Slider 音量](../pages/component/slider.uvue)复测读数、形变、档位、惯性与重抓。复测双把手交叉、渐变和带内容 Switch 的拖动、异步拒绝与取消，按[真机对照方法](./mio-motion.md#真机如何比较)记录触摸延迟与帧间隔。
-- [ ] **后续组件迁移 · Text 拆分与编排**　由 Mio UI 组件层负责按字素、词和自定义片段拆分，`mio-text` 管理有序节点。验证复杂表情、组合音标、标点空格与原文还原。Motion 复用现有时间线和交错播放。
-- [ ] **后续组件迁移 · Text 接入与跨端验证**　优先单行短文本，等迁移 `mio-text` 时接入整段扫光，再验证逐字弹出、波浪、逐词动画与手动编排。按[验证顺序](./mio-motion.md#渐变遮罩与文字拆分)检查超宽回退、波峰裁切、朗读、跑马灯与各执行路径的开销。
+- [x] **Text 第三阶段 · 整段扫光**　已接入单行短文，见[用法](./mio-ui.md#跑马灯与整段扫光)和[验证范围](./mio-component-polish.md#text-分阶段打磨)。超宽时保留自然换行。
+- [x] **Text 第四阶段 · 文案切换**　[淡入淡出和渐显](./mio-ui.md#文案切换)按需开启，支持叠加扫光。中途切换保留当前画面，高频更新只显示最新值。见[示例](../pages/component/text.uvue)和[收尾复测](./mio-component-polish.md#text-分阶段打磨)。
+- [ ] **Text 后续评估 · 拆分与编排**　评估逐字弹出、波浪、逐词动画与自定义片段，按[验证顺序](./mio-motion.md#渐变遮罩与文字拆分)检查复杂字素、原文还原、波峰裁切、朗读与节点开销。复用 Motion 时间线和交错播放。
 
 ### 5.8 液态文字融合
+
+融合效果由 Mio Motion 独立提供。业务有需要时直接使用 `fx.morphText`，不纳入 `mio-text`。
 
 - [x] **可行性验证**　`123 → 456` 的独立原型已在 iOS 模拟器、Chrome 和微信开发者工具完成[离屏测量](./mio-motion.md#离屏绘制测量)。
 - [x] **固定位数数字**　[`fx.morphText`](./mio-motion-api.md#数字融合与前景虚化) 已接入 Android、鸿蒙和 iOS 标准版、Web 和微信。支持轮廓缓存、直接融合、连珠、圆点、胶囊、自定义中间形态与渐变。虚化和换字可独立编排。
@@ -225,7 +230,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] **[Badge 徽标](../pages/component/badge.uvue)**　现有数字、封顶值、红点和自定义插槽。评估颜色、位置、偏移量、零值显示、文字徽标和数字变化动效。用不同尺寸的头像检查角标位置与裁切。
 - [ ] **[Tag 与 TagGroup 标签](../pages/component/tag.uvue)**　补单项禁用、整组禁用与只读、多选数量限制和 `change` 事件。核对选择反馈、关闭动效、跨页已选值与连续操作。
 - [ ] **[Card 卡片](../pages/component/card.uvue)**　评估无内距模式、分隔线开关、封面区域和禁用态。检查选中反馈、长标题与右侧操作的排布，保留玻璃模式自定义描边的已知限制。
-- [ ] **[Text 文本](../pages/component/text.uvue)**　现有换行与跑马灯。评估独立的单行和多行省略、展开收起、复制与文本装饰。检查长中文和连续无空格字符，复制时保留全文。
+- [ ] **[Text 文本](../pages/component/text.uvue)**　[四个阶段](./mio-component-polish.md#text-分阶段打磨)已支持文字排版、[行内收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)和[文案切换](./mio-ui.md#文案切换)。Motion 与动效偏好已接入。App 与微信仍需运行验证。
 - [ ] **[Swiper 轮播](../pages/component/swiper.uvue)**　保留日历依赖的有界翻页。评估自动播放、循环、指示器、纵向轮播和连续滑动进度，验证与 Tabs 联动。
 - [ ] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　全组件专项优化时评估由列表统一管理退场和补位，让业务直接更新数据即可移除行，同时保留单行用法。评估图标按钮、自定义操作区、单个操作禁用、全滑触发和不同展开样式。确认中途取消、二次确认、加载和移除互不冲突。
 - [ ] **[WheelPicker 与 WheelPickerView 滚轮](../pages/component/wheel-picker.uvue)**　评估整组禁用与只读、主动定位、自定义空状态和错误状态。区分用户选中、选项改变后的自动回填和外部定位。

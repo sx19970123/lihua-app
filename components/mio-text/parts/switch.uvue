@@ -1,0 +1,56 @@
+<template>
+	<view ref="viewport" class="mio-text-switch">
+		<view v-for="(value, index) in texts" :key="index" ref="hosts" class="mio-text-plane"
+			:class="[placement, flow === index ? '' : 'mio-text-overlay']" :flatten="false">
+			<!-- #ifdef APP-HARMONY -->
+			<view class="mio-text-drawing">
+			<!-- #endif -->
+			<text ref="labels" class="mio-text-value" :class="[props.fontClass, props.decorationClass, props.alignClass,
+				props.single ? 'mio-text-single mio-text-ellipsis' : '',
+				props.selectable && index === current ? 'mio-text-selectable' : '']"
+				:style="inkStyle" :flatten="false" :user-select="props.selectable && index === current">{{ value }}</text>
+			<!-- #ifdef APP-HARMONY -->
+				<native-view v-if="props.transition === 'reveal' || props.shimmer" ref="surfaces" class="mio-text-surface" />
+			</view>
+			<!-- #endif -->
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onResize } from '@dcloudio/uni-app'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { useTextInk } from '../core/ink'
+	import { useTextSwitch, type SwitchProps } from '../core/switch'
+
+	const props = defineProps<SwitchProps>()
+	const theme = useMioTheme()
+	const ink = useTextInk(() => props.color, () => theme.isDark, () => props.shimmer)
+	const inkStyle = computed(() => ({ color: props.shimmer ? ink.base.value : props.color || 'var(--mio-emphasis-color)' }))
+	const placement = computed(() => props.alignClass === 'mio-text-center' ? 'mio-text-plane-center'
+		: props.alignClass === 'mio-text-end' ? 'mio-text-plane-end' : '')
+	const { viewport, hosts, labels, surfaces, texts, current, flow, page, checkLight } =
+		useTextSwitch(props, ink, createMotion)
+	onResize(checkLight)
+	onPageHide(() => { page.value = false })
+	onPageShow(() => { page.value = true })
+</script>
+
+<style lang="scss" scoped>
+	@import '../label.scss';
+
+	.mio-text-switch { position: relative; width: 100%; }
+	.mio-text-plane { width: 100%; flex-direction: row; }
+	.mio-text-plane-center { justify-content: center; }
+	.mio-text-plane-end { justify-content: flex-end; }
+	.mio-text-overlay { position: absolute; top: 0; left: 0; pointer-events: none; }
+	.mio-text-value { flex-shrink: 1; min-width: 0; }
+	/* #ifndef APP */
+	.mio-text-value { overflow-wrap: anywhere; }
+	/* #endif */
+	/* #ifdef APP-HARMONY */
+	.mio-text-drawing { position: relative; flex-shrink: 1; min-width: 0; }
+	.mio-text-surface { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+	/* #endif */
+</style>

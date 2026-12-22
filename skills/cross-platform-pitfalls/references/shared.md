@@ -39,6 +39,10 @@
 
 [头像组](../../../components/mio-avatar-group/mio-avatar-group.uvue)在标签内按属性做条件编译。Web 保留键盘、鼠标和无障碍属性，微信保留成员的 `aria-label`、`aria-hidden`，各端共享触摸和点击。三个 App 端用 Lite 工程重新开发编译后均为 0 条。[五端模板回归](../../../scripts/mio-tests/avatar-group.mjs)检查渲染后的属性和事件，Chrome 验证键盘和指针操作。未验证真机读屏。
 
+2026-12-22，HBuilderV 5.38 Vapor 字节码开发编译确认 `text` 也会提示不支持 `aria-hidden`。[Text](../../../components/mio-text/parts/) 在各端均已移除量测层、跑马灯副本和换文旧层上的该属性，涉及 4 个 `view` 和 1 个 `text`。[模板测试](../../../scripts/mio-tests/text.mjs)覆盖量测节点、滚动副本和换文时的占位切换。
+
+保留 Text 源码、关闭原生 Motion 与 Android 涟漪插件的最小工程开发编译中，Android、iOS、鸿蒙每端均从 5 条降至 0 条。完整示例五端发行编译通过。完整示例的 Android 开发构建缺少 UTS 运行扩展，iOS 命令行开发构建缺少基座路径，未验证真机运行或读屏。
+
 ## ① 相同行高差出上下内边距之和
 
 2026-11-22 诊断卡。`min-height: 38px` 加上下各 8px，iOS 和 Android Vapor 实测总高 54px，显式 `box-sizing: border-box` 也未改变结果。微信和 Web 对照为 38px。同组 `max-height: 38px` 的树行两端都为 38px。鸿蒙未参加该轮对照。

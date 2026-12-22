@@ -1,0 +1,76 @@
+<template>
+	<view ref="viewport" class="mio-text-window">
+		<view ref="track" class="mio-text-track" :class="scrolling ? 'mio-text-track-marquee' : ''"
+			:style="trackStyle" :flatten="false">
+			<text :class="firstTextClass" :style="scrolling ? copyStyle : props.colorStyle" :user-select="props.selectable">{{ content }}</text>
+			<view v-if="scrolling" class="mio-text-gap" :style="gapStyle" />
+			<text v-if="scrolling" class="mio-text-line" :class="textClass" :style="copyStyle">{{ content }}</text>
+		</view>
+		<view v-if="measuring" class="mio-text-measure" :style="measureStyle">
+			<text ref="sample" class="mio-text-line mio-text-single" :class="props.fontClass">{{ content }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onResize } from '@dcloudio/uni-app'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { useMotionLine, type MotionLineProps } from '../core/line'
+	import { useTextLoop } from '../core/loop'
+
+	const props = defineProps<MotionLineProps & {
+		/** 可见文字与副本共用的颜色。 */
+		colorStyle: string
+		/** 等待和停止时省略超宽文字。 */
+		staticEllipsis: boolean
+		/** 两份文案之间的空白，单位 px。 */
+		gap: number
+		/** 每秒滚动的像素数。 */
+		speed: number
+	}>()
+	const { viewport, sample, content, lineWidth, ready, overflows, measuring, measureStyle, measure, config } = useMotionLine(props)
+	const track = shallowRef<UniElement | null>(null)
+	const scrolling = ref(false)
+	const gap = computed(() => Number.isFinite(props.gap) ? Math.max(0, props.gap) : 24)
+	const speed = computed(() => Number.isFinite(props.speed) && props.speed > 0 ? props.speed : 30)
+	const distance = computed(() => lineWidth.value + gap.value)
+	const textClass = computed(() => props.fontClass + ' ' + props.decorationClass + ' mio-text-single' +
+		(!overflows.value && props.alignClass ? ' ' + props.alignClass : ''))
+	const firstTextClass = computed(() => textClass.value +
+		(props.selectable ? ' mio-text-selectable' : '') +
+		(scrolling.value ? ' mio-text-line' : ' mio-text-static') +
+		(!scrolling.value && props.staticEllipsis ? ' mio-text-ellipsis' : ''))
+	const copyStyle = computed(() => 'width:' + lineWidth.value + 'px;' + props.colorStyle)
+	const gapStyle = computed(() => 'width:' + gap.value + 'px;')
+	// Vue 只更新宽度，transform 始终归 Motion 管理。
+	const trackStyle = computed(() => ({ width: scrolling.value ? distance.value + lineWidth.value + 'px' : '100%' }))
+
+	const loop = useTextLoop({
+		viewport, selector: '.mio-text-window', delay: 350, create: createMotion,
+		ready: computed(() => ready.value && overflows.value && !!track.value),
+		changes: [track, content, distance, speed],
+		start(fx, failed) {
+			scrolling.value = true
+			return fx.fromTo(track.value!, { x: 0 }, {
+				x: -distance.value, duration: distance.value * 1000 / speed.value, ease: 'linear',
+				repeat: -1, frameRate: config.get('frameRate'), onError: failed
+			})
+		},
+		reset(fx) {
+			scrolling.value = false
+			if (track.value) fx.set(track.value, { x: 0 })
+		}
+	})
+	onResize(measure)
+	onPageHide(loop.hide)
+	onPageShow(() => {
+		measure()
+		loop.show()
+	})
+</script>
+
+<style lang="scss" scoped>
+	@import './line.scss';
+	.mio-text-track { flex-direction: row; align-items: center; }
+	.mio-text-gap { flex-shrink: 0; height: 1px; }
+</style>

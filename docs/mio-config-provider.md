@@ -364,8 +364,8 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 
 按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)列出 59 个配置消费方，56 项在包内，3 项只核对源码。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。合计 60 个组件，其中 [57 个随包发布](../scripts/mio-components.json)。
 
-- 批次列对应本轮打磨，适配状态只反映配置进度。Icon、Button（P5a）、Switch（P5b）、Avatar 和 AvatarGroup（P5c）已接入。四个试点保留原窗口和验证记录，分别在第 5、6、15 批复测。
-- 其余 54 项是 P6 候选。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
+- 批次列对应本轮打磨，适配状态只反映配置进度。Icon、Text、Button（P5a）、Switch（P5b）、Avatar 和 AvatarGroup（P5c）已接入。四个试点保留原窗口和验证记录，分别在第 5、6、15 批复测。
+- 其余 53 项是 P6 候选。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
 - 中档在现有三档 Props 中通常叫 `default`，配置中叫 `medium`。不传时保留组件默认行为，尤其是数值尺寸和自适应布局。禁用、只读默认关闭，组内约束单列。未指定 `motion`、`frameRate` 时保留当前动效与刷新策略。
 - 颜色默认值指现有表现。四个语义色由公共 `theme` 提供，背景、灰阶等沿用现有 Token。组件自己的颜色字段按其原有规则解释。
 - 从表内候选中选择实际生效的字段。能力增强或动效迁移改变候选范围时，先更新本行并记录依据。实例数据、事件、回调、插槽、根节点样式、播放实例、驱动节点以及原生或玻璃选项统一排除，末列另列易混项。
@@ -379,7 +379,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `badge` | 2 | — | — | `max` | 默认上限 99，非圆点，危险色 | 待认领 | 排除 value、dot。圆点与计数自定尺寸 |
 | `tag` | 2 | — | `size` `round` `motion` | `variant` `color` `opticalAlignment` | 中档，标准圆角，filled，默认空色，光学对齐开启 | 待认领 | 排除内容、checked、closable。动效只影响可选标签反馈 |
 | `tag-group` | 2 | — | `size` `round` | `variant` `justify` | 中档，标准圆角，filled，起始对齐 | 待认领 | 排除 options、multiple、allowDeselect，核对子项透传 |
-| `text` | 2 | — | `motion` | — | 独立字号 2xs 至 3xl，默认 base，换行显示 | 待认领 | 排除文案、字号、截断策略与播放状态。动效只考虑跑马灯 |
+| `text` | 2 | Codex-Text · 2026-12-22 | `motion` `frameRate` | — | 独立字号 2xs 至 3xl，默认 base，换行显示 | 待验证 | [收展、换文与循环动效](./mio-component-polish.md#text-分阶段打磨)读取公共和组件偏好。`essential` 直接收展、替换文案并停止跑马灯和扫光，起播读取刷新率。文案、字号、溢出策略、效果和播放状态由实例管理 |
 | `loading` | 3 | — | — | `color` | 数值尺寸默认 16px，跟随强调文本色 | 待认领 | 排除暂停状态、尺寸与 primary 开关。核对原生颜色输入 |
 | `empty` | 3 | — | `size` | — | 仅有 small 与中档，large 拟映射到中档 | 待认领 | 排除图标、图片和文案 |
 | `load-more` | 3 | — | — | — | 默认 idle，加载指示器交给 Loading | 待认领 | 排除状态和各状态文案，无独立配置 |

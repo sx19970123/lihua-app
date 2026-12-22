@@ -17,7 +17,7 @@ const {
     resolveAvatarTextMetrics
 } = await import(mioSource('components/mio-avatar/core/avatar-layout.ts'))
 const { resolveAvatarBorderColor, resolveAvatarSurfaceColors } = await import(mioSource('components/mio-avatar/core/avatar-colors.ts'))
-const { fallbackGraphemes } = await import(mioSource('components/mio-avatar/core/graphemes.ts'))
+const { fallbackGraphemes } = await import(mioSource('utils/mio/components/graphemes.ts'))
 
 const { descriptor } = parse(preprocess(mioSource('components/mio-avatar/mio-avatar.uvue')))
 const render = compile(descriptor.template.content, { comments: false, isCustomElement: () => true })
