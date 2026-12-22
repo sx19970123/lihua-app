@@ -1,6 +1,6 @@
 <template>
 	<view class="mio-tag-group" :class="[props.rootClass, { 'mio-tag-group-interactive': glassInteractive }]" :style="resolvedRootStyle">
-		<mio-space :justify="justify" wrap align="center">
+		<mio-space :justify="justify" wrap align="center" gap="sm">
 			<view v-for="option in uniqueOptions" :key="option.value" class="mio-tag-group-item"
 				:class="{ 'mio-tag-group-item-interactive': glassInteractive }">
 				<mio-tag :text="option.label" :color="option.color ?? ''" :size="size" :variant="variant"
@@ -110,11 +110,12 @@ function onCheckedChange(value: TagValue, checked: boolean) {
 </script>
 
 <style lang="scss" scoped>
-/* 每项四边各留半格，mio-space 抵消外侧半格。 */
+/* 普通 view 自行留出与 Space 一致的行列间距。 */
 .mio-tag-group-item {
 	flex-shrink: 1;
 	min-width: 0;
-	margin: var(--mio-gap-xs);
+	margin-left: var(--mio-gap-sm);
+	margin-top: var(--mio-gap-sm);
 }
 
 /* 四周留出 Q 弹形变余量。 */
@@ -127,7 +128,7 @@ function onCheckedChange(value: TagValue, checked: boolean) {
 }
 
 .mio-tag-group-item-interactive {
-	margin-bottom: var(--mio-gap-sm);
+	margin-bottom: var(--mio-gap-xs);
 	overflow: visible;
 }
 </style>

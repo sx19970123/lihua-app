@@ -13,6 +13,12 @@
 
 给两侧线段设置 `width: 10%` 和 `flex-shrink: 0`，用 `flex-grow: 1` 平分剩余空间。标题偏左时，左线设为 `flex-grow: 0`，右线占用余量。偏右时对调。中间容器允许收缩，设置 `min-width: 0`。调整后五端编译均无此诊断。Web 在 120 至 768px 的七种宽度下保留了两侧线段，短标题位置不变。iPhone 17 Pro 模拟器 iOS 27.2 的独立对照页中，370pt 容器内三行文字两端各为 37pt，明暗截图中线段均对齐文字块中点。App 和微信小程序仍需真机复测。
 
+## Space 的换行与内容尺寸
+
+2026-12-22，HBuilderV 5.38.2026112503-alpha，uni-app x Vapor 字节码。试排 [Space](../../../components/mio-space/mio-space.uvue) 时，iOS、Android 和鸿蒙 App 编译器都对 `max-width: 100%` 和 `align-items: baseline` 报错，进程仍返回 0。前者仅支持数值或像素，后者仅列出 `flex-start`、`center`、`flex-end` 和 `stretch`。检查构建日志中的样式诊断。横排换行时让子项用 `min-width: 0` 和 `flex-shrink: 1`，保留上述四档交叉轴对齐。五端复编无相应诊断。
+
+Edge 159、iPhone 17e 模拟器 iOS 27.2 和微信开发者工具 3.18.1 对照。两个竖排子项内容高 18px 和 26px，间距 5px，权重 1 和 2。自动高度下用 `flex-basis: 0px` 会使内容重叠，改成 `0%` 仍会挤压间距。用 `auto` 先保留内容尺寸后，三端总高均为 49px。换行或按内容定宽同样先让内容占位，仅普通横排用零基准分宽。App 真机、Android 与鸿蒙运行及微信真机待复测。[原生 gap 对照](ios.md#flex-容器的-gap-未生效)另记。
+
 ## 动态主题变量的页面边界
 
 2026-12-20，用户在 Android、iOS、鸿蒙和微信小程序手测[动态主题实验](../../../pages/laboratory/theme-vars.uvue)，四端结果一致。App 在已有页面根节点写入 `--lab-accent`，微信用 `page-meta` 的 `page-style`。切绿后开启局部橙色，再恢复蓝色、撤销局部，三条色带依次为全绿、绿橙绿、蓝橙蓝、全蓝。保持绿色打开[只读对照页](../../../pages/laboratory/theme-readback.uvue)，新页仍为蓝色。此次写入仅覆盖当前页，跨页主题需另行同步。

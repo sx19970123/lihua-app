@@ -1,6 +1,8 @@
 // tsc -p scripts/mio-tests/tsconfig.config-types.json
 import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioDividerProps } from '@/components/mio-divider/types'
+import type { MioSpaceProps } from '@/components/mio-space/types'
+import type { MioSpaceItemProps } from '@/components/mio-space-item/types'
 import type { ButtonProps } from '@/components/mio-button/types'
 import type { SwitchProps } from '@/components/mio-switch/types'
 import type { AvatarProps } from '@/components/mio-avatar/types'
@@ -23,6 +25,20 @@ declare global {
 declare function check(config: MioConfig): void
 
 check({})
+const pair = ['sm', 0] as const
+const space: MioSpaceProps = { wrap: true, gap: pair, justify: 'evenly', inline: true }
+const item: MioSpaceItemProps = { flex: 2 }
+check({ space: { gap: pair, platform: { mp: { gap: 'none' }, app: { gap: 0 } } } })
+// @ts-expect-error 仅允许预设或像素数
+check({ space: { gap: '12px' } })
+// @ts-expect-error 双轴间距须同时指定水平和垂直值
+check({ space: { gap: [10] } })
+// @ts-expect-error 换行由各个 Space 实例决定
+check({ space: { wrap: true } })
+// @ts-expect-error 间距是 Space 的专属字段
+check({ gap: 8 })
+// @ts-expect-error SpaceItem 没有独立间距
+const invalidItem: MioSpaceItemProps = { gap: 8 }
 const divider: MioDividerProps = { text: '未读消息', overflow: 'marquee', position: 'left' }
 check({ divider: { type: 'dotted', hairline: false, platform: { mp: { type: 'solid' } } } })
 // @ts-expect-error 线型限定为实线、虚线和点线

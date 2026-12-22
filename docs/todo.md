@@ -6,7 +6,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 当前进度（2026-12-22）
 
-**下一项是第一批 [04 Space 与 05 SpaceItem](./mio-component-polish.md#第一批-配置与基础布局)。** 先核对换行、方向、间距和嵌套隔离。[03 Divider](./mio-component-polish.md#divider-分割线) 已复用 [09 Text](./mio-component-polish.md#text-分阶段打磨) 处理长文，五端编译、Web 交互与 iOS 模拟器对照通过，App 和微信真机仍待回归。
+**下一项是第二批 [06 Badge 徽标](./mio-component-polish.md#第二批-标记与文本)。** 先核对数字、红点、定位与上限配置。[04 Space 与 05 SpaceItem](./mio-component-polish.md#space-与-spaceitem) 已支持双轴间距、权重布局和 `space.gap` 继承，五端编译及 Web、iOS 模拟器、微信开发者工具联测通过。
+
+[03 Divider](./mio-component-polish.md#divider-分割线) 已复用 [09 Text](./mio-component-polish.md#text-分阶段打磨) 处理长文，五端编译、Web 交互与 iOS 模拟器对照通过，App 和微信真机仍待回归。
 
 [01 ConfigProvider](./mio-config-provider.md#配置读取优化)、[02 Icon](./mio-component-polish.md#icon-初评) 与 [Motion 两轮性能优化](./mio-motion.md#性能与功耗专项) 本阶段开发收尾，五端编译通过。ConfigProvider 的[真机回归](./mio-component-polish.md#配置入口)、Icon 的真机与组合回归、Motion 的高刷与功耗实测继续单列。
 

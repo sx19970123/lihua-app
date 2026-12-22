@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**下一项是 [04 Space 间距](#第一批-配置与基础布局)，连同 05 SpaceItem 核对。** [02 Icon](#icon-初评)、[03 Divider](#divider-分割线) 与 [09 Text 文本](#text-分阶段打磨)已完成开发、五端编译和 Web 交互验证，真机与组合回归仍待补齐。
+**下一项是第二批 [06 Badge 徽标](#第二批-标记与文本)。** [04 Space 与 05 SpaceItem](#space-与-spaceitem) 已完成开发、五端编译和嵌套配置联测。第一批与 [09 Text](#text-分阶段打磨) 的真机及组合回归仍待补齐。
 
 [执行方法](#每批怎么做) · [15 批总览](./todo.md#开发顺序与工期) · [逐组件验收表](#逐组件验收表) · [全库组合回归](#全库组合回归) · [五端记录](#五端记录) · [已知功能缺口](./todo.md#重点完善) · [配置字段](./mio-config-provider.md#逐组件进度) · [工期估算](#工期与周计划)
 
@@ -34,17 +34,17 @@
 
 ### 第一批 配置与基础布局
 
-01 ConfigProvider 已完成[配置读取优化](./mio-config-provider.md#配置读取优化)，用法见[组件 README](../components/mio-config-provider/README.md)。02 Icon 与 [Motion 专项](./mio-motion.md#性能与功耗专项) 同步收尾。后续从 Divider 的细线显示、文字对齐、明暗对比和配置继承开始核对。
+01 ConfigProvider 已完成[配置读取优化](./mio-config-provider.md#配置读取优化)，用法见[组件 README](../components/mio-config-provider/README.md)。02 Icon 与 [Motion 专项](./mio-motion.md#性能与功耗专项) 同步收尾。03 Divider 已复用 Text，04 Space 与 05 SpaceItem 已完成[嵌套配置联测](#space-与-spaceitem)。
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 01 [`config-provider`](../components/mio-config-provider/mio-config-provider.uvue) | 跳过异常节点，纯插槽保留原布局 | 无可见外壳，无需动画 | [共享字段计算、组合字段继承](./mio-config-provider.md#配置读取优化)，已复测卸载、撤销与跨页隔离 | [待验证](#配置入口)（真机回归） · 2026-12-22 |
 | 02 [`icon`](../components/mio-icon/mio-icon.uvue) | 光学对齐、角度与镜像 | Mio Motion 连续旋转，离屏暂停，Tree 独立控制展开 | 对齐开关、动效偏好和刷新率 | [待验证](#icon-初评)（真机与组合场景） · Codex-Icon · 2026-12-21 |
 | 03 [`divider`](../components/mio-divider/mio-divider.uvue) | [两侧留线、居中换行、省略和滚动](#divider-分割线) | 线段静态绘制，滚动由 Text 驱动 | `type`、`hairline` | [待验证](#内容与布局) · Codex-Divider · 2026-12-22 |
-| 04 [`space`](../components/mio-space/mio-space.uvue) | 换行和间距边界 | 核对静态布局 | 间距与嵌套隔离 | [待核对](#内容与布局) |
-| 05 [`space-item`](../components/mio-space-item/mio-space-item.uvue) | 子项换行和首尾留白 | 核对父级布局 | 核对间距归属 | [待核对](#内容与布局) |
+| 04 [`space`](../components/mio-space/mio-space.uvue) | [双轴间距、按内容定宽、分布对齐](#space-与-spaceitem) | 静态 Flex 布局 | `space.gap` 整体继承 | [待验证](#内容与布局) · Codex-Space · 2026-12-22 |
+| 05 [`space-item`](../components/mio-space-item/mio-space-item.uvue) | [首尾补偿、长文收缩、权重分配](#space-与-spaceitem) | 静态布局，内容动效由插槽负责 | 只取最近 Space 的布局 | [待验证](#内容与布局) · Codex-Space · 2026-12-22 |
 
-**批末联测**　用嵌套 Provider 包住 Space 和配置探针，切换、撤销局部配置，检查换行、间距与兄弟隔离。
+**批末联测**　嵌套 Provider、配置探针、Space 和兄弟组件在 [Web、iOS 与微信模拟器](#space-与-spaceitem)通过切换和撤销。Android 与鸿蒙待运行，App 与微信仍需真机回归。
 
 ### Icon 初评
 
@@ -63,6 +63,16 @@
 - [回归用例](../scripts/mio-tests/divider.mjs)覆盖空白、方向、文字、插槽、线色、显式 `false` 和逐层撤销。配置类型、全库 1423 项测试及两种包的依赖检查通过。HBuilderV 5.38 Alpha 编译[示例](../pages/component/divider.uvue)和独立安装的完整包，五端均通过。微信产物中 57 个公开标签指向同名入口，只有插槽分支登记默认插槽。
 - Edge 159 实测 120 至 768px 七种容器宽度，换行、省略、滚动时两侧线段中点相对文字块中点偏移均为 0。明暗切换、样式撤销、局部配置和应用平台覆盖通过。200 条纯线空闲时未观察到动画、量测或 DOM 更新。滚动离屏和切后台暂停，返回时仅一条轨道播放，关闭动效时静态省略。
 - iPhone 17 Pro 模拟器，iOS 27.2，Vapor 字节码。明暗两种主题下核对多行、单行省略、左右定位、竖线、插槽、连续字符、局部点线和实例覆盖。间隔两秒的截图中，滚动文案位移，局部 `text.motion: 'essential'` 保持省略。微信开发者工具要求重新登录，未完成运行验证。待 App 与微信真机检查动态布局、滚动恢复、玻璃背景与功耗。
+
+### Space 与 SpaceItem
+
+2026-12-22，Codex-Space。[间距布局](./mio-ui.md#间距布局)保留默认横排、起始对齐和 8px 间距。新增数值、水平与垂直间距对、`inline`、`around`、`evenly` 及子项 `flex`。因 [iOS 模拟器的 Flex gap 未生效](../skills/cross-platform-pitfalls/references/ios.md#flex-容器的-gap-未生效)，继续用 SpaceItem。改由左、上两侧补偿，避免布局层向右、向下多占滚动空间。TagGroup 的普通子项保留固定 8px 间距。
+
+- [回归测试](../scripts/mio-tests/space.mjs)覆盖预设、双轴、增删重排、方向、显式零值、嵌套、样式撤销与复用。全库 1430 项、配置类型及两种包的依赖检查通过。HBuilderV 5.38 Alpha 编译[示例](../pages/component/space.uvue)及独立安装的完整包，五端通过。微信产物核对 57 个组件入口。
+- Edge 159、iPhone 17e 模拟器 iOS 27.2 Vapor 字节码、微信开发者工具基础库 3.18.1 对照。两项各宽 50px、间距 12px，容器宽 112px 同行，111px 换行。普通横排宽 220px、间距 10px，等分各 105px，权重 1 和 2 分得 70px 和 140px。竖排内容高 18px 和 26px，间距 5px，总高 49px。见[跨端边界](../skills/cross-platform-pitfalls/references/shared.md#space-的换行与内容尺寸)。
+- 三端独立安装后核对八个阶段。显式 0 → 内层 `[11, 5]` → 原地改为 `[0, 6]` → 外层 `lg` → 应用平台值 → 内置 `sm` → 新应用值 9 → 恢复两层配置。平台值分别为 Web `[14, 8]`、iOS `[12, 6]`、微信 `[13, 7]`。兄弟组与嵌套组各自保持预期值。Web 用元素坐标、iOS 用截图、微信用节点坐标核对。
+- Web 在 375px 视口的滚动宽度从 379px 恢复至 375px。220px 容器中开启换行后，长文从约 328px 收至 220px。320px 深色预览复测增减至空、恢复、组合外壳样式与撤销。组宽缩至 60% 且单行居中或靠右时，预览内容仍能从首项滚动到末项。两组各 200 项，改一项样式只更新该项，改局部间距仅该组更新，显式 0 后修改配置无子项样式更新。空闲、离屏、卸载与重挂期间未观察到 Space 子树动画或额外布局读取。静态组件没有定时器、观察器或 Motion 播放器。
+- 待 Android、鸿蒙运行及 App、微信真机检查长文、窄屏滚动、玻璃按压边界、动态增删、功耗与温升。
 
 ### 第二批 标记与文本
 
@@ -309,8 +319,8 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | `icon` | 待 | 待 | 待 | 待 | 待 |
 | `badge` | 待 | 待 | 待 | 待 | 待 |
 | `divider` | [iOS 27.2 模拟器](#divider-分割线)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#divider-分割线) | 编译与插槽登记通过，待实测 |
-| `space` | 待 | 待 | 待 | 待 | 待 |
-| `space-item` | 待 | 待 | 待 | 待 | 待 |
+| `space` | [iOS 27.2 模拟器](#space-与-spaceitem)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#space-与-spaceitem) | [开发者工具 3.18.1 通过](#space-与-spaceitem)，待真机 |
+| `space-item` | [iOS 27.2 模拟器](#space-与-spaceitem)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#space-与-spaceitem) | [开发者工具 3.18.1 通过](#space-与-spaceitem)，待真机 |
 | [`avatar`](../pages/component/avatar.uvue) | 26.5 模拟器尺寸通过，待真机 | 12 真机尺寸通过 | 已编译，待实测 | Chrome 159 尺寸与圆角通过 | 开发者工具 3.18.2 尺寸通过，待真机 |
 | [`avatar-group`](../pages/component/avatar-group.uvue) | 26.5 模拟器两种模式尺寸通过，待真机 | 12 真机两种模式尺寸通过 | 已编译，待实测 | [首轮验证](./mio-avatar-group.md#首轮验证)，Chrome 159 组内形状、间距和展开通过 | 开发者工具 3.18.2 两种模式尺寸通过，待真机 |
 
@@ -411,6 +421,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 问题与复现证据 | 受影响组件、平台和路径 | 原因与修复 | 原场景及关联回归 | 状态 |
 | --- | --- | --- | --- | --- |
+| [375px 视口出现 379px 滚动宽度，长文也超出容器](#space-与-spaceitem) | Space 与 SpaceItem，Edge 159，横排换行 | 双侧负外边距超出右边界，长项不能收缩。改用左、上补偿并在换行时允许收缩 | 375px 视口无额外横向滚动，220px 长文换行，112px 两项临界换行，TagGroup 仍留 8px | 2026-12-22 已修复，待真机 |
 | [首个读取者卸载后其他实例停在旧值](../skills/cross-platform-pitfalls/references/shared.md#多个组件共享-computed-时首个读取者卸载后值停在旧状态) | 本轮共享计算初版，Web Vue 3.4.21 的应用与局部配置 | 计算绑定到首个读取者，改由配置提供方管理 | [卸载重挂与跨页](#配置入口)，Vue 3.4.21、3.5.45 回归通过 | 2026-12-22 已修复，真机回归随组件进行 |
 
 ## 工期与周计划

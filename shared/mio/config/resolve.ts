@@ -24,7 +24,8 @@ export interface MioConfigSource {
 
 type MioConfigMatch<V> = {
 	value: V
-	source: V extends object ? Partial<Record<keyof V, MioConfigSource>> : MioConfigSource
+	source: V extends readonly unknown[] ? MioConfigSource
+		: V extends object ? Partial<Record<keyof V, MioConfigSource>> : MioConfigSource
 }
 
 // 仅公共字段允许回到作用域根查找，避免把宿主对象上的同名属性当作组件专属配置。

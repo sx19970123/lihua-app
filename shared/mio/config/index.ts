@@ -12,6 +12,7 @@ export type { MioConfigProviderProps } from '@/components/mio-config-provider/ty
 export type { IconConfig } from '@/components/mio-icon/types'
 export type { TextConfig } from '@/components/mio-text/types'
 export type { DividerConfig } from '@/components/mio-divider/types'
+export type { SpaceConfig } from '@/components/mio-space/types'
 export type { ButtonConfig } from '@/components/mio-button/types'
 export type { SwitchConfig } from '@/components/mio-switch/types'
 export type { AvatarConfig } from '@/components/mio-avatar/types'

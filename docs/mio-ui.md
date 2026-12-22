@@ -154,6 +154,20 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 <mio-divider v-else :text="title" />
 ```
 
+### 间距布局
+
+[Space 与 SpaceItem](../components/mio-space/README.md) 默认横排，占满父级宽度，间距 8px。每个独立排列的内容用一个 SpaceItem 包住。下面的标签在空间不足时换行，水平间距 12px、行距 6px。
+
+```vue
+<mio-space wrap :gap="['md', 6]">
+  <mio-space-item v-for="name in names" :key="name">
+    <mio-tag :text="name" />
+  </mio-space-item>
+</mio-space>
+```
+
+用 `direction="vertical"` 竖排，用 `inline` 让整组按内容定宽。普通横排时给两个 SpaceItem 都设置 `:flex="1"` 即可平分余宽。[交互示例](../pages/component/space.uvue)可切换间距、换行、对齐、外壳样式和局部配置。
+
 ### 文字提示
 
 使用 [Tooltip](./mio-tooltip.md) 时，将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
@@ -554,7 +568,7 @@ function save() {
 
 ### 应用与局部配置
 
-应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -622,6 +636,10 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 **Divider 线条偏好**
 
 `createMio({ divider: { type: 'dashed', hairline: false } })` 可统一设置线型和细线开关。局部 Provider 可按字段覆盖。实例显式指定的 `type` 和 `hairline` 优先，撤销后恢复继承。卡片、列表等组件内部的结构线显式指定了原有线型和粗细。方向、位置、边距、文案及溢出策略由实例决定，见[分割线用法](#分割线)。
+
+**Space 默认间距**
+
+`createMio({ space: { gap: 'md' } })` 给省略 `gap` 的 [Space](#间距布局) 设置 12px 默认间距。局部 Provider 可用 `{ space: { gap: [16, 6] } }` 整体覆盖水平与垂直间距。显式 `:gap="0"` 和 `gap="none"` 均保留零间距，改回 `undefined` 恢复继承。SpaceItem 的间距来自最近的 Space。TagGroup 的内部间距固定为 `sm`。
 
 **Button 可配置项**
 

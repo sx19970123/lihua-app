@@ -74,6 +74,7 @@ export function createApp() {
 | [Icon](../mio-icon/README.md) | `opticalAlignment`、`motion`、`frameRate`。旋转开关 `spin` 由实例决定 |
 | [Text](../mio-text/types.ts) | `motion`、`frameRate`。仅必要动效时直接收展、替换文案，跑马灯和整段扫光保持静态 |
 | [Divider](../mio-divider/types.ts) | `type`、`hairline`。默认细实线，文案、溢出策略、方向和间距由实例决定 |
+| [Space](../mio-space/README.md) | `gap`。省略时继承，成对间距按水平、垂直整体替换。实例显式传 0 或 `none` 可关闭间距 |
 | [Button](../mio-button/types.ts) | `size`、`round`、`disabled`、`opticalAlignment`、`color` |
 | [Switch](../mio-switch/types.ts) | 公共尺寸、圆角、禁用、只读、动效、帧率与触感，以及 `elastic`、`maxStretch`、`checkedColor`、`uncheckedColor`、`thumbColor` |
 | [Avatar](../mio-avatar/types.ts) | `size`、`motion`、`shape`、`radius`、`background`、`color`、`borderWidth`、`borderColor` |

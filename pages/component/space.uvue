@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="间距布局 Space" desc="以对称外边距驱动子项间隙，支持横纵排布、对齐与自动换行" badge="基础" />
+		<demo-header title="间距布局 Space" desc="用 SpaceItem 排列内容，可分别设置水平和垂直间距。" badge="基础" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
@@ -8,28 +8,33 @@
 					<mio-card title="交互预览" :extra="itemCount + ' 项'">
 						<view class="space-preview" :class="glassInteractive ? 'space-preview-glass' : ''">
 							<demo-rainbow-backdrop v-if="glassInteractive" />
-							<view class="space-preview-content">
-								<mio-space class="mio-overflow-visible space-preview-layout" :direction="previewDirection"
-									:root-class="groupOutline ? 'space-demo-outline' : undefined"
-									:root-style="groupNarrow ? narrowStyle : undefined" :gap="previewGap" :justify="previewJustify" :align="previewAlign" :wrap="wrap">
-									<mio-space-item v-for="(tag, index) in previewTags" :key="tag"
-										:root-class="index === 0 && itemOutline ? 'space-demo-outline' : undefined"
-										:root-style="index === 0 && itemPadded ? paddedStyle : undefined">
-										<mio-tag :text="tag" round :glass="{ enabled: glassInteractive, interactive: glassInteractive }" />
-									</mio-space-item>
-								</mio-space>
-							</view>
+							<scroll-view direction="horizontal" class="space-preview-content" :show-scrollbar="false">
+								<view class="space-preview-inset">
+									<text v-if="itemCount === 0" class="demo-hint">暂无标签，点击「增加一项」恢复。</text>
+									<mio-space v-else :direction="previewDirection" :justify="previewJustify" :align="previewAlign"
+										:wrap="wrap" :gap="previewGap" :root-class="previewClass"
+										:root-style="groupNarrow ? narrowStyle : undefined">
+										<mio-space-item v-for="(tag, index) in previewTags" :key="tag"
+											:root-class="index === 0 && itemOutline ? 'space-demo-outline' : undefined"
+											:root-style="index === 0 && itemPadded ? paddedStyle : undefined">
+											<mio-tag :text="tag" round :glass="tagGlass" />
+										</mio-space-item>
+									</mio-space>
+								</view>
+							</scroll-view>
 						</view>
 
-						<view class="demo-btn-row demo-mt-md">
-							<view class="demo-btn-cell">
-								<mio-button text="减少一项" size="small" variant="filled" block :disabled="itemCount <= 2"
-									@click="itemCount--" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="增加一项" size="small" variant="filled" block :disabled="itemCount >= 6"
-									@click="itemCount++" />
-							</view>
+						<view class="demo-mt-md">
+							<mio-space gap="sm">
+								<mio-space-item :flex="1">
+									<mio-button text="减少一项" size="small" variant="filled" block :disabled="itemCount === 0"
+										@click="itemCount--" />
+								</mio-space-item>
+								<mio-space-item :flex="1">
+									<mio-button text="增加一项" size="small" variant="filled" block :disabled="itemCount >= allTagLabels.length"
+										@click="itemCount++" />
+								</mio-space-item>
+							</mio-space>
 						</view>
 
 						<view class="demo-controls">
@@ -38,12 +43,16 @@
 								<mio-segmented v-model="direction" :options="directionOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
-								<text class="demo-prop-label">间距档位（gap / px）</text>
+								<text class="demo-prop-label">{{ splitGap ? '水平间距（px）' : '间距（px）' }}</text>
 								<mio-segmented v-model="gap" :options="gapOptions" size="small" />
+							</view>
+							<view v-if="splitGap" class="demo-prop-group">
+								<text class="demo-prop-label">垂直间距（px）</text>
+								<mio-segmented v-model="rowGap" :options="rowGapOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">主轴对齐（justify）</text>
-								<mio-segmented v-model="justify" :options="justifyOptions" size="small" />
+								<mio-tag-group v-model="justify" :options="justifyOptions" size="small" round />
 							</view>
 							<view class="demo-prop-group">
 								<text class="demo-prop-label">交叉轴对齐（align）</text>
@@ -56,7 +65,7 @@
 								<text class="demo-prop-label">整组外壳</text>
 								<mio-space wrap gap="md">
 									<mio-space-item><mio-checkbox v-model:checked="groupOutline" label="描边（root-class）" /></mio-space-item>
-										<mio-space-item><mio-checkbox v-model:checked="groupNarrow" label="整组宽度 60%（root-style）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="groupNarrow" label="整组宽度 60%（root-style）" /></mio-space-item>
 								</mio-space>
 							</view>
 							<view class="demo-prop-group">
@@ -73,17 +82,38 @@
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
-					<mio-card title="常见排版组合">
-						<text class="demo-prop-label">横排 · 默认间距（gap="sm"）</text>
+					<mio-card title="间距继承">
+						<text class="demo-prop-label">区域外 · 跟随应用设置</text>
 						<view class="space-example-box">
-							<mio-space>
-								<mio-space-item><mio-tag text="想看" /></mio-space-item>
-								<mio-space-item><mio-tag text="在看" color="primary" /></mio-space-item>
-								<mio-space-item><mio-tag text="看过" color="success" /></mio-space-item>
+							<mio-space wrap>
+								<mio-space-item v-for="tag in statusTags" :key="tag"><mio-tag :text="tag" color="primary" /></mio-space-item>
 							</mio-space>
 						</view>
-
-						<text class="demo-prop-label demo-mt-md">横排 · 整组靠右（justify="end"）</text>
+						<mio-config-provider :config="localConfig">
+							<text class="demo-prop-label demo-mt-md">区域内 · 跟随局部设置</text>
+							<view class="space-example-box">
+								<mio-space wrap>
+									<mio-space-item v-for="tag in statusTags" :key="tag"><mio-tag :text="tag" color="primary" /></mio-space-item>
+								</mio-space>
+							</view>
+							<text class="demo-prop-label demo-mt-md">区域内 · 实例优先</text>
+							<view class="space-example-box">
+								<mio-space wrap :gap="zeroGap ? 0 : undefined">
+									<mio-space-item v-for="tag in statusTags" :key="tag"><mio-tag :text="tag" color="primary" /></mio-space-item>
+								</mio-space>
+							</view>
+						</mio-config-provider>
+						<view class="demo-mt-md">
+							<mio-space direction="vertical" gap="sm">
+								<mio-space-item><mio-checkbox v-model:checked="useLocal" label="局部使用 16px 间距" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="zeroGap" label="最后一组单独设为 0px" /></mio-space-item>
+							</mio-space>
+						</view>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="常见排版组合">
+						<text class="demo-prop-label">横排 · 整组靠右（justify="end"）</text>
 						<view class="space-example-box">
 							<mio-space justify="end" align="center" gap="md">
 								<mio-space-item><mio-button text="取消" size="small" type="default" /></mio-space-item>
@@ -91,16 +121,24 @@
 							</mio-space>
 						</view>
 
-						<text class="demo-prop-label demo-mt-md">横排 · 自动换行（wrap）</text>
+						<text class="demo-prop-label demo-mt-md">自动换行 · 水平 12px，垂直 6px</text>
 						<view class="space-example-box">
-							<mio-space wrap gap="sm">
+							<mio-space wrap :gap="['md', 6]">
 								<mio-space-item v-for="tag in wrappingTags" :key="tag">
 									<mio-tag :text="tag" color="geekblue" round />
 								</mio-space-item>
 							</mio-space>
 						</view>
 
-						<text class="demo-prop-label demo-mt-md">竖排 · 子项靠右（direction="vertical" align="end"）</text>
+						<text class="demo-prop-label demo-mt-md">按内容宽度排列（inline）</text>
+						<view class="space-example-box">
+							<mio-space inline :gap="6" align="center" root-class="space-inline">
+								<mio-space-item><mio-icon name="star" :size="16" /></mio-space-item>
+								<mio-space-item><text class="demo-body-text">我的收藏</text></mio-space-item>
+							</mio-space>
+						</view>
+
+						<text class="demo-prop-label demo-mt-md">竖排 · 子项靠右（align="end"）</text>
 						<view class="space-example-box">
 							<mio-space direction="vertical" align="end" gap="sm">
 								<mio-space-item><mio-tag text="第一项" /></mio-space-item>
@@ -116,12 +154,16 @@
 </template>
 
 <script setup lang="ts">
+	import type { MioSpaceGap, MioSpaceGapValue, MioSpaceProps } from '@/components/mio-space/types'
+	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
 
 	const direction = ref<string>('horizontal')
-	const gap = ref<string>('sm')
-	const justify = ref<string>('start')
+	const gap = ref('sm')
+	const rowGap = ref('same')
+	const justify = ref<TagGroupValue>('start')
 	const align = ref<string>('center')
 	const wrap = ref<boolean>(true)
 	const groupOutline = ref(true)
@@ -131,29 +173,49 @@
 	const narrowStyle = { width: '60%' }
 	const paddedStyle = { padding: 'var(--mio-gap-sm)' }
 	const itemCount = ref<number>(4)
+	const useLocal = ref(true)
+	const zeroGap = ref(true)
+	const localConfig = computed<MioConfig | undefined>(() => useLocal.value ? { space: { gap: 'lg' } } : undefined)
 	const glassAvailable = supportsGlass()
 	const glassMode = ref<boolean>(false)
 	const glassInteractive = computed(() => glassAvailable && glassMode.value)
+	const tagGlass = computed(() => ({ enabled: glassInteractive.value, interactive: glassInteractive.value }))
 
 	const directionOptions = [{ value: 'horizontal', label: '横排' }, { value: 'vertical', label: '竖排' }]
 	const gapOptions = [
 		{ value: 'none', label: '0' }, { value: 'xs', label: '4' }, { value: 'sm', label: '8' },
 		{ value: 'md', label: '12' }, { value: 'lg', label: '16' }, { value: 'xl', label: '20' }
 	]
+	const rowGapOptions = [
+		{ value: 'same', label: '相同' }, { value: '0', label: '0' }, { value: '6', label: '6' },
+		{ value: '10', label: '10' }, { value: '18', label: '18' }
+	]
 	const justifyOptions = [
 		{ value: 'start', label: '起点' }, { value: 'center', label: '居中' },
-		{ value: 'end', label: '终点' }, { value: 'between', label: '两端' }
+		{ value: 'end', label: '终点' }, { value: 'between', label: '两端' },
+		{ value: 'around', label: '环绕' }, { value: 'evenly', label: '均匀' }
 	]
 	const alignOptions = [
 		{ value: 'start', label: '起点' }, { value: 'center', label: '居中' },
 		{ value: 'end', label: '终点' }, { value: 'stretch', label: '拉伸' }
 	]
 
-	const previewDirection = computed(() => direction.value as 'horizontal' | 'vertical')
-	const previewGap = computed(() => gap.value as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
-	const previewJustify = computed(() => justify.value as 'start' | 'center' | 'end' | 'between')
-	const previewAlign = computed(() => align.value as 'start' | 'center' | 'end' | 'stretch')
+	const previewDirection = computed(() => direction.value as MioSpaceProps['direction'])
+	const previewJustify = computed(() => justify.value as MioSpaceProps['justify'])
+	const previewAlign = computed(() => align.value as MioSpaceProps['align'])
+	const previewClass = computed(() => {
+		let name = 'space-preview-layout'
+		if (direction.value === 'horizontal' && !wrap.value) name += ' space-preview-row'
+		if (groupOutline.value) name += ' space-demo-outline'
+		return name
+	})
+	const splitGap = computed(() => direction.value === 'horizontal' && wrap.value)
+	const previewGap = computed<MioSpaceGap>(() => {
+		const value = gap.value as MioSpaceGapValue
+		return splitGap.value && rowGap.value !== 'same' ? [value, Number(rowGap.value)] : value
+	})
 
+	const statusTags = ['想看', '在看', '看过']
 	const allTagLabels = ['标签一', '标签二', '标签三', '标签四', '标签五', '标签六']
 	const previewTags = computed(() => allTagLabels.slice(0, itemCount.value))
 
@@ -161,7 +223,6 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 
@@ -173,26 +234,40 @@
 		position: relative;
 		overflow: visible;
 		min-height: 168px;
-		padding: var(--mio-gap-md);
 		background-color: var(--mio-secondary-bg);
 		border-radius: var(--mio-radius-md);
 	}
 
 	.space-preview-glass {
-		padding: 0;
 		border-radius: var(--mio-radius);
 	}
 
 	.space-preview-content {
 		position: relative;
 		z-index: 1;
-		flex: 1;
-		flex-direction: column;
-		align-items: flex-start;
+		flex-grow: 1;
+	}
+
+	/* 在滚动视口内为玻璃按压留出空间。 */
+	.space-preview-inset {
+		width: 100%;
+		padding: var(--mio-gap-md);
+		overflow: visible;
 	}
 
 	.space-preview-layout {
-		flex-grow: 1;
+		min-height: 144px;
+	}
+
+	/* 单行超宽时布局层向右延展，滚动起点仍能看到第一项。 */
+	.space-preview-row {
+		flex-direction: row;
+	}
+
+	.space-inline {
+		padding: var(--mio-gap-sm);
+		border-radius: var(--mio-radius-sm);
+		background-color: var(--mio-emphasis-bg);
 	}
 
 	.space-example-box {

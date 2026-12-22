@@ -11,6 +11,7 @@ import './mio-tests/config-context.mjs'
 import './mio-tests/config-install.mjs'
 import './mio-tests/config-provider.mjs'
 import './mio-tests/divider.mjs'
+import './mio-tests/space.mjs'
 import './mio-tests/motion-lab.mjs'
 import './mio-tests/motion.mjs'
 import './mio-tests/motion-performance.mjs'
@@ -236,23 +237,6 @@ test('列表合并根样式，分隔线支持零缩进且无效值回退，关�
     const inset = parseFloat(state.lineStyle.value.left)
     assert.ok(inset > 0 && Number.isFinite(inset))
     assert.ok(parseFloat(state.iconLineStyle.value.left) > inset)
-})
-
-test('间距组件换行和改方向时，子项间距与外侧补偿同步变化', async t => {
-    const provided = new Map()
-    const group = await mount(t, 'space', {}, { provide: (key, value) => provided.set(key, value) })
-    const item = await mount(t, 'space-item', {}, { inject: key => provided.get(key) })
-    const { MIO_GAP_SM } = await import(mioSource('utils/mio/tokens.ts'))
-    const gap = MIO_GAP_SM / 2
-    assert.equal(item.state.itemMargins.value, `margin: 0px ${gap}px`)
-    group.props.wrap = true
-    await nextTick()
-    assert.equal(item.state.itemMargins.value, `margin: ${gap}px ${gap}px`)
-    assert.equal(group.state.layoutMargins.value, `margin: -${gap}px -${gap}px`)
-    group.props.direction = 'vertical'
-    await nextTick()
-    assert.equal(item.state.itemMargins.value, `margin: ${gap}px 0px`)
-    assert.equal(group.state.layoutMargins.value, `margin: -${gap}px 0px`)
 })
 
 test('自定义分页插槽的旧回调只能在对应状态触发', async t => {

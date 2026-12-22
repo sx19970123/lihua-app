@@ -4,6 +4,7 @@ import { resolveMioConfigField } from '@/shared/mio/config/resolve'
 import { useMioComponentConfig, useMioConfig, useMioConfigScope } from '@/shared/mio/config/use-config'
 import type { MioSize } from '@/shared/mio/config/types/base'
 import type { MioThemeConfig } from '@/shared/mio/config/types/theme'
+import type { MioSpaceGap } from '@/components/mio-space/types'
 import type { AvatarGroupDefaults } from '@/components/mio-avatar-group/types'
 import { useButtonConfig } from '@/components/mio-button/core/button-config'
 import { useSwitchConfig } from '@/components/mio-switch/core/switch-config'
@@ -31,6 +32,13 @@ const dividerType: 'solid' | 'dashed' | 'dotted' | undefined = divider.get('type
 const dividerHairline: boolean | undefined = divider.get('hairline')
 // @ts-expect-error 滚动由 Text 消费动效配置
 divider.get('motion')
+const space = useMioComponentConfig('space')
+const gap: MioSpaceGap | undefined = space.get('gap')
+const gapDepth: number | undefined = resolveMioConfigField(scope, 'space', 'gap')?.source.depth
+// @ts-expect-error Space 的方向由实例控制
+space.get('direction')
+// @ts-expect-error SpaceItem 只读父级分配的间距
+useMioComponentConfig('spaceItem')
 
 const size: MioSize | undefined = button.get('size')
 const round: boolean | undefined = button.get('round')
