@@ -6,7 +6,7 @@
 			</template>
 			<template #value><mio-icon name="chevron-left" class="mio-c-secondary" /></template>
 		</mio-list-item>
-		<view class="mio-menu-return-divider"><mio-divider no-margin /></view>
+		<view class="mio-menu-return-divider"><mio-divider type="solid" no-margin hairline /></view>
 	</view>
 </template>
 

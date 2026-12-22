@@ -31,7 +31,7 @@
 					<mio-loading v-if="loading && state.item.key === loadingKey" class="mio-tree-loading" :paused="!state.shown" />
 					<mio-icon v-else-if="state.item.key === current" class="mio-tree-check"
 						name="check" />
-					<mio-divider v-show="state.showLine" class="mio-tree-line" no-margin :hairline="false" />
+					<mio-divider v-show="state.showLine" class="mio-tree-line" type="solid" no-margin :hairline="false" />
 				</view>
 			</view>
 			<view v-show="visibleCount === 0" class="mio-tree-empty"><text class="mio-tree-empty-text">无匹配数据</text></view>

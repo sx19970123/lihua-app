@@ -9,7 +9,7 @@
 		<view v-if="hover" ref="nativeRippleEl" class="mio-list-item-native-ripple" />
 		<mio-ripple v-if="rippleWaves.length > 0" :waves="rippleWaves" solid />
 		<!-- #endif -->
-		<mio-divider v-if="divider" class="mio-list-item-line" no-margin :hairline="false"
+		<mio-divider v-if="divider" class="mio-list-item-line" type="solid" no-margin :hairline="false"
 			:root-style="icon || slots.icon ? iconLineStyle : lineStyle" />
 		<view v-if="icon || slots.icon" class="mio-list-item-icon">
 			<slot name="icon">

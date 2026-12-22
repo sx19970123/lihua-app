@@ -6,7 +6,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 当前进度（2026-12-22）
 
-**下一项是第一批 [03 Divider 分割线](./mio-component-polish.md#第一批-配置与基础布局)。** [09 Text 四个阶段](./mio-component-polish.md#text-分阶段打磨)已完成开发与 Web 收尾复测，App 和微信仍待真机回归。Divider 优先检查半透明默认线色、多行文字居中和左右线段相对文本块的垂直居中，复用 Text 处理长文，不单独接入 Motion。
+**下一项是第一批 [04 Space 与 05 SpaceItem](./mio-component-polish.md#第一批-配置与基础布局)。** 先核对换行、方向、间距和嵌套隔离。[03 Divider](./mio-component-polish.md#divider-分割线) 已复用 [09 Text](./mio-component-polish.md#text-分阶段打磨) 处理长文，五端编译、Web 交互与 iOS 模拟器对照通过，App 和微信真机仍待回归。
 
 [01 ConfigProvider](./mio-config-provider.md#配置读取优化)、[02 Icon](./mio-component-polish.md#icon-初评) 与 [Motion 两轮性能优化](./mio-motion.md#性能与功耗专项) 本阶段开发收尾，五端编译通过。ConfigProvider 的[真机回归](./mio-component-polish.md#配置入口)、Icon 的真机与组合回归、Motion 的高刷与功耗实测继续单列。
 

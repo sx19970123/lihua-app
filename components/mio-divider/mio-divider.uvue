@@ -1,11 +1,13 @@
 <template>
 	<view class="mio-divider" :class="[directionClass, marginClass, rootClass]" :style="resolvedRootStyle">
-		<template v-if="!vertical && slots.default">
-			<view :class="[lineClasses, position === 'left' ? 'mio-divider-short' : '']" :style="lineColorStyle" />
+		<template v-if="!vertical && (slots.default || text?.trim())">
+			<view class="mio-divider-segment" :class="[lineClasses, position === 'left' ? 'mio-divider-short' : '']" :style="lineColorStyle" />
 			<view class="mio-divider-content">
-				<slot />
+				<slot v-if="slots.default" />
+				<mio-text v-else :text="text" :overflow="overflow" align="center" size="sm"
+					color="var(--mio-tertiary-color)" static-ellipsis />
 			</view>
-			<view :class="[lineClasses, position === 'right' ? 'mio-divider-short' : '']" :style="lineColorStyle" />
+			<view class="mio-divider-segment" :class="[lineClasses, position === 'right' ? 'mio-divider-short' : '']" :style="lineColorStyle" />
 		</template>
 		<view v-else :class="lineClasses" :style="lineColorStyle" />
 	</view>
@@ -13,33 +15,23 @@
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import type { MioDividerProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
 
-	const props = withDefaults(defineProps<{
-		// 应用到横线或竖线的外层容器。
-		rootClass?: string
-		// 应用到外层容器，其中 border-color 同时设置内部线段颜色。
-		rootStyle?: StyleValue
-		// 线型，默认实线。
-		type?: 'solid' | 'dashed' | 'dotted'
-		// 将线宽缩至一半。
-		hairline?: boolean
-		// 横线插槽的位置。
-		position?: 'left' | 'center' | 'right'
-		// 显示竖线，忽略内容插槽。
-		vertical?: boolean
-		// 取消分割线两侧的默认留白。
-		noMargin?: boolean
-	}>(), {
+	const props = withDefaults(defineProps<MioDividerProps>(), {
 		rootStyle: '',
-		type: 'solid',
-		hairline: true,
+		hairline: undefined,
+		text: '',
+		overflow: 'wrap',
 		position: 'center'
 	})
 
 	const slots = useSlots()
+	const config = useMioComponentConfig('divider')
+	const lineType = computed(() => props.type ?? config.get('type') ?? 'solid')
 	const directionClass = computed(() => props.vertical ? 'mio-divider-vertical' : 'mio-divider-horizontal')
 	const marginClass = computed(() => {
 		if (props.noMargin) return ''
@@ -47,12 +39,13 @@
 	})
 	const lineClasses = computed(() => {
 		const axis = props.vertical ? 'vertical' : 'horizontal'
-		const shape = props.type === 'solid' ? 'solid' : 'pattern'
+		const type = lineType.value
+		const hairline = props.hairline ?? config.get('hairline') ?? true
 		return [
 			'mio-divider-line-' + axis,
-			'mio-divider-' + shape,
-			props.type === 'solid' ? '' : 'mio-divider-' + props.type + '-' + axis,
-			props.hairline ? 'mio-divider-hairline-' + axis : ''
+			type === 'solid' ? 'mio-divider-solid' : 'mio-divider-pattern',
+			type === 'solid' ? '' : 'mio-divider-' + type + '-' + axis,
+			hairline ? 'mio-divider-hairline-' + axis : ''
 		]
 	})
 
@@ -70,7 +63,7 @@
 
 	const resolvedRootStyle = computed(() => {
 		const style: Record<string, string | number> = {}
-		mergeDividerStyle(props.rootStyle, style)
+		if (props.rootStyle) mergeDividerStyle(props.rootStyle, style)
 		return style
 	})
 
@@ -78,7 +71,7 @@
 	const lineColorStyle = computed(() => {
 		const color = resolvedRootStyle.value.borderColor
 		if (color == null) return {}
-		return props.type === 'solid' ? { backgroundColor: color } : { borderColor: color }
+		return lineType.value === 'solid' ? { backgroundColor: color } : { borderColor: color }
 	})
 </script>
 
@@ -108,7 +101,8 @@
 	}
 
 	.mio-divider-line-horizontal {
-		flex: 1;
+		flex-grow: 1;
+		flex-shrink: 0;
 		height: 1px;
 	}
 
@@ -117,9 +111,13 @@
 		width: 1px;
 	}
 
-	.mio-divider-short {
-		flex: none;
+	// 两端先各留一段线，长内容在剩余宽度内收缩。
+	.mio-divider-segment {
 		width: 10%;
+	}
+
+	.mio-divider-short {
+		flex-grow: 0;
 	}
 
 	.mio-divider-solid {
@@ -160,6 +158,7 @@
 	}
 
 	.mio-divider-content {
+		min-width: 0;
 		flex-shrink: 1;
 		margin-left: var(--mio-gap-lg);
 		margin-right: var(--mio-gap-lg);

@@ -75,7 +75,7 @@
 						</template>
 					</mio-swiper>
 					<template v-if="precision === 'day'">
-						<view class="mio-calendar-divider" @click="collapse"><mio-divider no-margin /></view>
+						<view class="mio-calendar-divider" @click="collapse"><mio-divider type="solid" no-margin hairline /></view>
 						<calendar-grid :page="year" :options="monthGrid" :height="monthHeight" :size="size"
 							:rounded="rounded" :colors="colors" @pick="chooseMonth" @blank="collapse" />
 					</template>

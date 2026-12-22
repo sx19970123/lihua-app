@@ -54,4 +54,5 @@
 2026-12-19，HBuilder 5.38，uni-app x 微信小程序构建。以下为编译产物对照，未做微信真机复测。
 
 - [头像示例](../../../pages/component/avatar.uvue)在同一个实例中用 `<template v-if="..." #default>` 切换自定义内容时，Web VDOM 可以增删插槽。微信 WXML 仍固定登记默认插槽，只有插槽内容带条件。依赖 `slots.default` 判断回退的组件可能显示空白。示例改为两条组件分支，复查 WXML，只有自定义分支登记默认插槽。
+- 2026-12-22，[分割线示例](../../../pages/component/divider.uvue)切换标签和内置文字时复现同样的登记方式。拆成有插槽和无插槽两条分支后，WXML 只有标签分支带默认插槽标记，文字与纯线分支不带。HBuilderV 5.38 Alpha 编译产物验证，微信运行待测。
 - [头像组件](../../../components/mio-avatar/mio-avatar.uvue)换源时，单个 image 的动态 key 在 WXML 中是普通 key，事件包装函数读取当前请求。按请求 id 渲染单项列表后，产物有 wx:key，load 和 error 都绑定该项的回调与 id。真机还需交替切换好图、坏图及同地址重试，检查迟到事件和回退内容。

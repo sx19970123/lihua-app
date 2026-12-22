@@ -10,7 +10,7 @@
 		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 	<!-- #endif -->
 		<!-- 行底分隔线（消费方内层行须 :divider="false"） -->
-		<mio-divider v-if="divider" class="mio-swipe-line" no-margin :hairline="false" />
+		<mio-divider v-if="divider" class="mio-swipe-line" type="solid" no-margin :hairline="false" />
 		<!-- 裁切层（上探 1px 的按钮容器）：裁掉初始藏行外的按钮组，并盖住上一行底线 -->
 		<!-- #ifdef MP-WEIXIN -->
 		<view class="mio-swipe-clip" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">

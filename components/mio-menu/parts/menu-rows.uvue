@@ -43,7 +43,7 @@
 				</mio-list-item>
 			</view>
 			<view v-if="row.divider" class="mio-menu-divider">
-				<mio-divider no-margin />
+				<mio-divider type="solid" no-margin hairline />
 			</view>
 		</view>
 	</view>

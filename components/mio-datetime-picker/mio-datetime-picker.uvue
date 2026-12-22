@@ -24,7 +24,7 @@
 		</mio-calendar>
 		<view class="mio-datetime-footer" :class="compact ? 'mio-datetime-footer-compact' : ''"
 			@touchmove="movePress" @touchend="endPress" @touchcancel="cancelPress" @click="dismissPanel">
-			<mio-divider no-margin />
+			<mio-divider type="solid" no-margin hairline />
 			<view class="mio-datetime-summary">
 				<view v-for="point in points" :key="point.index" class="mio-datetime-point">
 					<text v-if="point.index === 1" class="mio-datetime-arrow mio-t-base mio-c-tertiary">→</text>

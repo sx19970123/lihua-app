@@ -129,6 +129,31 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - `ellipsis-position` 默认 `end`，`start` 保留末尾，`middle` 保留两端。只有可展开文本及首部、中间省略会挂载隐藏文字来确定截断位置。极窄时优先保留可操作的入口，文案过长可能换行。持续无法取得有效尺寸时显示完整正文。
 - `selectable` 开启平台的文字选择。非空文本设置 `copyable` 后，右侧显示「复制」。写入成功通过 `copy` 返回点击时的完整原文，保留换行且不含额外的省略号和操作文案。写入失败触发 `copy-error`。
 
+### 分割线
+
+[`mio-divider`](../components/mio-divider/types.ts) 默认绘制半透明细实线，浅色主题用 7% 黑，深色主题用 9% 白。可用 `type="dashed"` 或 `type="dotted"` 切换线型，`:hairline="false"` 使用常规线宽。`no-margin` 取消外侧留白。通过 `root-style` 的 `border-color` 修改线色，撤销后恢复主题色。
+
+```vue
+<mio-divider />
+<mio-divider text="未读消息" position="left" />
+<mio-divider :text="notice" />
+<mio-divider :text="notice" overflow="ellipsis" />
+<mio-divider :text="notice" overflow="marquee" />
+<mio-divider vertical />
+```
+
+- 横线使用 [Text](#文本展示) 排版。`overflow` 默认 `wrap`，文字逐行居中，线段对齐整块文字的垂直中点。`position` 控制内容位置，支持 `left`、`center`、`right`。两端各保留至少 10% 宽度，文字占满剩余空间时自然居中。
+- `ellipsis` 单行尾部省略。`marquee` 仅在超宽时滚动，遵循 [Text 的动效偏好](#应用与局部配置)，关闭动效时回退到单行省略。
+- 无插槽且文案为空或只有空白字符时显示整线。竖线忽略文字和插槽。上述情况均不挂载 Text。
+- 默认插槽优先于 `text`。插槽自行控制内容的宽度、排版和溢出。动态切换时，像[示例页](../pages/component/divider.uvue)一样把条件放在组件上。只隐藏插槽内容可能保留两侧间距，微信还会[固定登记条件插槽](../skills/cross-platform-pitfalls/references/weixin.md#条件默认插槽与图片换源)。
+
+```vue
+<mio-divider v-if="saved">
+  <mio-tag text="已收藏" icon="star" size="small" />
+</mio-divider>
+<mio-divider v-else :text="title" />
+```
+
 ### 文字提示
 
 使用 [Tooltip](./mio-tooltip.md) 时，将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
@@ -529,7 +554,7 @@ function save() {
 
 ### 应用与局部配置
 
-应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -593,6 +618,10 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 **Text 动效偏好**
 
 `createMio({ text: { motion: 'essential' } })` 让收展和[文案切换](#文案切换)直接落位，[跑马灯和扫光](#跑马灯与整段扫光)显示静态文字。局部 Provider 可覆盖或撤销。省略 `text.motion` 时继承公共偏好，系统减少动态效果仍优先。`text.frameRate` 或公共 `frameRate` 在起播时传给 Motion，实际刷新率由执行平台决定。字号、播放状态、速度与效果由实例控制。
+
+**Divider 线条偏好**
+
+`createMio({ divider: { type: 'dashed', hairline: false } })` 可统一设置线型和细线开关。局部 Provider 可按字段覆盖。实例显式指定的 `type` 和 `hairline` 优先，撤销后恢复继承。卡片、列表等组件内部的结构线显式指定了原有线型和粗细。方向、位置、边距、文案及溢出策略由实例决定，见[分割线用法](#分割线)。
 
 **Button 可配置项**
 

@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="分割线 Divider" desc="区分内容区域，支持方向、线型、插槽与紧凑布局" badge="基础" />
+		<demo-header title="分割线 Divider" desc="切换长文的换行、省略和滚动方式，或用插槽放入标签。" badge="基础" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
@@ -9,11 +9,12 @@
 						<view class="demo-stage demo-stage-stretch">
 							<view :class="playVertical ? 'divider-inline' : ''">
 								<text class="demo-body-text">{{ playVertical ? '编辑' : '上方内容' }}</text>
-								<mio-divider v-if="playContent && !playVertical" :type="lineType" :position="contentPosition"
+								<mio-divider v-if="!playVertical && playContent === 'slot'" :type="lineType" :position="contentPosition"
 									:hairline="playHairline" :no-margin="playNoMargin" :root-style="customLineStyle">
-									<text class="demo-label">分割线</text>
+									<mio-tag text="已收藏" icon="star" size="small" color="primary" />
 								</mio-divider>
-								<mio-divider v-else :type="lineType" :vertical="playVertical"
+								<mio-divider v-else :type="lineType" :vertical="playVertical" :position="contentPosition"
+									:text="previewText" :overflow="overflow"
 									:hairline="playHairline" :no-margin="playNoMargin"
 									:root-class="playVertical && useCustomHeight ? 'divider-demo-tall' : undefined"
 									:root-style="customLineStyle" />
@@ -22,18 +23,28 @@
 						</view>
 
 						<view class="demo-controls">
-							<view class="demo-prop-group demo-prop-group-first">
+							<view v-if="!playVertical" class="demo-prop-group demo-prop-group-first">
+								<text class="demo-prop-label">内容（text / 插槽）</text>
+								<mio-segmented v-model="playContent" :options="contentOptions" size="small" />
+							</view>
+							<view v-if="!playVertical && playContent === 'long'" class="demo-prop-group">
+								<text class="demo-prop-label">长文显示（overflow）</text>
+								<mio-segmented v-model="playOverflow" :options="overflowOptions" size="small" />
+							</view>
+							<view class="demo-prop-group" :class="playVertical ? 'demo-prop-group-first' : ''">
 								<text class="demo-prop-label">线型（type）</text>
 								<mio-segmented v-model="playType" :options="typeOptions" size="small" />
 							</view>
-							<view v-if="!playVertical && playContent" class="demo-prop-group">
+							<view v-if="!playVertical && playContent !== 'none'" class="demo-prop-group">
 								<text class="demo-prop-label">内容位置（position）</text>
 								<mio-segmented v-model="playPosition" :options="positionOptions" size="small" />
 							</view>
 							<view class="demo-prop-group">
 								<mio-space wrap gap="md">
 									<mio-space-item><mio-checkbox v-model:checked="playVertical" label="竖线" /></mio-space-item>
-									<mio-space-item v-if="!playVertical"><mio-checkbox v-model:checked="playContent" label="插槽内容" /></mio-space-item>
+									<mio-space-item v-if="!playVertical && playContent === 'long'">
+										<mio-checkbox v-model:checked="unbroken" label="连续字符" />
+									</mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="playHairline" label="细线" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="playNoMargin" label="无边距" /></mio-space-item>
 								</mio-space>
@@ -52,6 +63,16 @@
 						</view>
 					</mio-card>
 				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="局部配置">
+						<mio-divider text="外层默认" />
+						<mio-config-provider :config="dividerConfig">
+							<mio-divider text="继承局部配置" />
+							<mio-divider text="实例指定细点线" type="dotted" hairline />
+						</mio-config-provider>
+						<mio-checkbox v-model:checked="useLocalConfig" label="局部使用虚线并关闭细线" />
+					</mio-card>
+				</mio-space-item>
 			</mio-space>
 		</view>
 
@@ -64,16 +85,33 @@
 </template>
 
 <script setup lang="ts">
+	import type { MioDividerPosition, MioDividerType } from '@/components/mio-divider/types'
+	import type { MioTextOverflow } from '@/components/mio-text/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
 
 	const playType = ref<string>('solid')
 	const playPosition = ref<string>('center')
 	const playVertical = ref(false)
-	const playContent = ref(true)
+	const playContent = ref('long')
+	const playOverflow = ref('wrap')
+	const unbroken = ref(false)
 	const playHairline = ref(true)
 	const playNoMargin = ref(false)
 	const useCustomHeight = ref(false)
 	const useCustomColor = ref(false)
+	const useLocalConfig = ref(true)
 
+	const contentOptions = [
+		{ label: '纯线', value: 'none' },
+		{ label: '短文', value: 'short' },
+		{ label: '长文', value: 'long' },
+		{ label: '插槽', value: 'slot' }
+	]
+	const overflowOptions = [
+		{ label: '换行', value: 'wrap' },
+		{ label: '省略', value: 'ellipsis' },
+		{ label: '滚动', value: 'marquee' }
+	]
 	const typeOptions = [
 		{ label: '实线', value: 'solid' },
 		{ label: '虚线', value: 'dashed' },
@@ -85,8 +123,18 @@
 		{ label: '右侧', value: 'right' }
 	]
 
-	const lineType = computed(() => playType.value as 'solid' | 'dashed' | 'dotted')
-	const contentPosition = computed(() => playPosition.value as 'left' | 'center' | 'right')
+	const previewText = computed(() => {
+		if (playContent.value === 'short') return '未读消息'
+		if (playContent.value !== 'long') return ''
+		return unbroken.value
+			? 'MIO20261222ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+			: '以下是你离线期间收到的消息，已按发送时间排序。你在其他设备上读过的消息会自动标为已读。'
+	})
+	const overflow = computed(() => playContent.value === 'long' ? playOverflow.value as MioTextOverflow : 'wrap')
+	const lineType = computed(() => playType.value as MioDividerType)
+	const contentPosition = computed(() => playPosition.value as MioDividerPosition)
+	const dividerConfig = computed<MioConfig | undefined>(() => useLocalConfig.value
+		? { divider: { type: 'dashed', hairline: false } } : undefined)
 	// 混用字符串和对象，最后一项覆盖前面的同名线色。
 	const customLineStyle = computed(() => useCustomColor.value
 		? ['border-color: var(--mio-danger)', { borderColor: 'var(--mio-primary)' }] : '')

@@ -34,6 +34,8 @@
 
 ## 气泡的百分比最大宽度
 
+百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
+
 2026-12-20，HBuilderV 5.38 Alpha，Android Vapor 编译。[头像组](../../../components/mio-avatar-group/mio-avatar-group.uvue)的昵称气泡使用 `max-width: 100%` 时，`uni:app-uvue-css` 报告该属性仅支持数值和像素。构建仍可能以成功退出，需同时检查样式诊断。改用容器和提示节点共同计算出的像素上限后，主工程和两版独立工程编译均无该诊断。真机仍需核对长昵称省略与首尾边界。
 
 ## 点按轨道或松手后滑块闪现

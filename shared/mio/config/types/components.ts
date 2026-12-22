@@ -2,6 +2,7 @@ import type { AvatarConfig } from '@/components/mio-avatar/types'
 import type { AvatarGroupConfig } from '@/components/mio-avatar-group/types'
 import type { IconConfig } from '@/components/mio-icon/types'
 import type { TextConfig } from '@/components/mio-text/types'
+import type { DividerConfig } from '@/components/mio-divider/types'
 import type { ButtonConfig } from '@/components/mio-button/types'
 import type { SwitchConfig } from '@/components/mio-switch/types'
 import type { WithPlatform } from './platform'
@@ -10,6 +11,7 @@ import type { WithPlatform } from './platform'
 export interface MioComponentConfig {
 	icon?: WithPlatform<IconConfig>
 	text?: WithPlatform<TextConfig>
+	divider?: WithPlatform<DividerConfig>
 	button?: WithPlatform<ButtonConfig>
 	switch?: WithPlatform<SwitchConfig>
 	avatar?: WithPlatform<AvatarConfig>

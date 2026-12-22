@@ -15,11 +15,11 @@
 				</slot>
 			</view>
 		</view>
-		<mio-divider v-if="title || extra || slots.title || slots.extra" no-margin :hairline="false" />
+		<mio-divider v-if="title || extra || slots.title || slots.extra" type="solid" no-margin :hairline="false" />
 		<view class="mio-card-body">
 			<slot />
 		</view>
-		<mio-divider v-if="footer || slots.footer" no-margin :hairline="false" />
+		<mio-divider v-if="footer || slots.footer" type="solid" no-margin :hairline="false" />
 		<view v-if="footer || slots.footer" class="mio-card-footer">
 			<slot name="footer">
 				<text v-if="(footer ?? '') !== ''" class="mio-t-base mio-c-tertiary">{{ footer }}</text>

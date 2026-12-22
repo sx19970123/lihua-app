@@ -7,6 +7,12 @@
 - 跨端组件常规量测用 `getBoundingClientRectAsync()`。诊断时把同一轮数据放在一起，避免持续同步量测或每帧打印干扰结果。见 [Android ④⑤](android.md) 和[微信 ③](weixin.md)。
 - 动效复现同时保留起止与中间帧。先验证输入与执行路径，再比较同一属性是否同时由模板、命令式写入和动画控制。记录最早出现差异的一层。适配放在该层，复测未改的分支。
 
+## App 编译时的百分比最小宽度
+
+2026-12-22，HBuilderV 5.38 Alpha，uni-app x Vapor 字节码。在[分割线](../../../components/mio-divider/mio-divider.uvue)的独立试排中，给标题两侧的线段设置 `min-width: 10%`，Web 能保留线段。Android、iOS 和鸿蒙 App 编译时，`uni:app-uvue-css` 均报告 `min-width` 只支持数值和像素。三端仍返回 0 并显示 `Build complete`，需同时检查样式诊断。
+
+给两侧线段设置 `width: 10%` 和 `flex-shrink: 0`，用 `flex-grow: 1` 平分剩余空间。标题偏左时，左线设为 `flex-grow: 0`，右线占用余量。偏右时对调。中间容器允许收缩，设置 `min-width: 0`。调整后五端编译均无此诊断。Web 在 120 至 768px 的七种宽度下保留了两侧线段，短标题位置不变。iPhone 17 Pro 模拟器 iOS 27.2 的独立对照页中，370pt 容器内三行文字两端各为 37pt，明暗截图中线段均对齐文字块中点。App 和微信小程序仍需真机复测。
+
 ## 动态主题变量的页面边界
 
 2026-12-20，用户在 Android、iOS、鸿蒙和微信小程序手测[动态主题实验](../../../pages/laboratory/theme-vars.uvue)，四端结果一致。App 在已有页面根节点写入 `--lab-accent`，微信用 `page-meta` 的 `page-style`。切绿后开启局部橙色，再恢复蓝色、撤销局部，三条色带依次为全绿、绿橙绿、蓝橙蓝、全蓝。保持绿色打开[只读对照页](../../../pages/laboratory/theme-readback.uvue)，新页仍为蓝色。此次写入仅覆盖当前页，跨页主题需另行同步。

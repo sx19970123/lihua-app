@@ -1,5 +1,6 @@
 // tsc -p scripts/mio-tests/tsconfig.config-types.json
 import type { MioConfig } from '@/shared/mio/config/types/index'
+import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { ButtonProps } from '@/components/mio-button/types'
 import type { SwitchProps } from '@/components/mio-switch/types'
 import type { AvatarProps } from '@/components/mio-avatar/types'
@@ -22,6 +23,18 @@ declare global {
 declare function check(config: MioConfig): void
 
 check({})
+const divider: MioDividerProps = { text: '未读消息', overflow: 'marquee', position: 'left' }
+check({ divider: { type: 'dotted', hairline: false, platform: { mp: { type: 'solid' } } } })
+// @ts-expect-error 线型限定为实线、虚线和点线
+check({ divider: { type: 'double' } })
+// @ts-expect-error 文字和位置由实例决定
+check({ divider: { text: '未读消息' } })
+// @ts-expect-error 溢出策略不参与配置继承
+check({ divider: { overflow: 'marquee' } })
+// @ts-expect-error 方向只在单个实例上指定
+check({ divider: { vertical: true } })
+// @ts-expect-error 溢出策略与 Text 保持一致
+const invalidDivider: MioDividerProps = { overflow: 'scroll' }
 check({ text: { motion: 'essential', platform: { 'app-ios': { frameRate: 'maximum' } } } })
 // @ts-expect-error 播放状态由单个实例维护
 check({ text: { active: true } })

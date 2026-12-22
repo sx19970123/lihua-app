@@ -26,6 +26,11 @@ const textMotion: 'full' | 'essential' | undefined = text.get('motion')
 const textRate: 'system' | 'maximum' | undefined = text.get('frameRate')
 // @ts-expect-error 文本字号不参与公共三档尺寸继承
 text.get('size')
+const divider = useMioComponentConfig('divider')
+const dividerType: 'solid' | 'dashed' | 'dotted' | undefined = divider.get('type')
+const dividerHairline: boolean | undefined = divider.get('hairline')
+// @ts-expect-error 滚动由 Text 消费动效配置
+divider.get('motion')
 
 const size: MioSize | undefined = button.get('size')
 const round: boolean | undefined = button.get('round')

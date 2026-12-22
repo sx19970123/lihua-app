@@ -364,8 +364,8 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 
 按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)列出 59 个配置消费方，56 项在包内，3 项只核对源码。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。合计 60 个组件，其中 [57 个随包发布](../scripts/mio-components.json)。
 
-- 批次列对应本轮打磨，适配状态只反映配置进度。Icon、Text、Button（P5a）、Switch（P5b）、Avatar 和 AvatarGroup（P5c）已接入。四个试点保留原窗口和验证记录，分别在第 5、6、15 批复测。
-- 其余 53 项是 P6 候选。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
+- 批次列对应本轮打磨，适配状态只反映配置进度。Icon、Divider、Text、Button（P5a）、Switch（P5b）、Avatar 和 AvatarGroup（P5c）已接入。四个试点保留原窗口和验证记录，分别在第 5、6、15 批复测。
+- 其余 52 项是 P6 候选。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
 - 中档在现有三档 Props 中通常叫 `default`，配置中叫 `medium`。不传时保留组件默认行为，尤其是数值尺寸和自适应布局。禁用、只读默认关闭，组内约束单列。未指定 `motion`、`frameRate` 时保留当前动效与刷新策略。
 - 颜色默认值指现有表现。四个语义色由公共 `theme` 提供，背景、灰阶等沿用现有 Token。组件自己的颜色字段按其原有规则解释。
 - 从表内候选中选择实际生效的字段。能力增强或动效迁移改变候选范围时，先更新本行并记录依据。实例数据、事件、回调、插槽、根节点样式、播放实例、驱动节点以及原生或玻璃选项统一排除，末列另列易混项。
@@ -373,7 +373,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | 组件 | 批次 | 窗口 | 公共字段 | 专属字段 | 现有默认值与映射 | 适配状态 | 排除项与下一步 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `icon` | 1 | Codex-Icon · 2026-12-21 | `motion` `frameRate` | `opticalAlignment` | 默认光学对齐。essential 停止连续旋转，起播读取刷新率 | 待验证 | [已验证逐层撤销和 Chrome 播放偏好](./mio-component-polish.md#icon-初评)，待真机与组合回归。排除 name、字库、颜色、具体字号及 rotate、flip、spin |
-| `divider` | 1 | — | — | `type` `hairline` | 默认 solid、细线，文字居中 | 待认领 | 排除方向、边距和插槽内容 |
+| `divider` | 1 | Codex-Divider · 2026-12-22 | — | `type` `hairline` | 默认 solid、细线，文字居中 | 待验证 | [覆盖与撤销](./mio-component-polish.md#divider-分割线)已验证，待真机回归。排除方向、位置、边距、文案、插槽与溢出策略。滚动偏好由 Text 读取 |
 | `space` | 1 | — | — | `gap` | 默认间距 sm，横向起始对齐 | 待认领 | 排除排列方向、换行和对齐方式 |
 | `space-item` | 1 | — | — | — | 间距来自父级 Space | 待认领 | 无独立配置，保留父级间距计算 |
 | `badge` | 2 | — | — | `max` | 默认上限 99，非圆点，危险色 | 待认领 | 排除 value、dot。圆点与计数自定尺寸 |
