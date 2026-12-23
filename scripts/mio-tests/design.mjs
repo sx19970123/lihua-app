@@ -63,11 +63,27 @@ for (const isDark of [false, true]) {
         assert.notEqual(theme.placeholderColor, theme.disabledColor)
         readable(theme.placeholderColor, theme.emphasisBg)
         for (const surface of [theme.pageBg, theme.emphasisBg]) {
-            for (const text of [theme.primaryText, theme.dangerText, theme.tertiaryColor]) readable(text, surface)
+            for (const text of [theme.primaryText, theme.successText, theme.warningText, theme.dangerText, theme.tertiaryColor]) {
+                readable(text, surface)
+            }
         }
         assert.equal(theme.primary, resolveColors('primary', isDark).base)
         readable('#ffffff', theme.primarySolid)
         readable('#ffffff', theme.dangerSolid)
+    })
+
+    test(mode + '文字标记和代码透出底色，默认文字在页面与卡片上可读', () => {
+        for (const tint of [theme.markBg, theme.codeBg]) {
+            const [r, g, b, alpha] = tint.match(/[\d.]+/g).map(Number)
+            assert.ok(alpha > 0 && alpha < 1)
+            for (const surface of [theme.pageBg, theme.emphasisBg]) {
+                const bg = surface.slice(1).match(/../g).map(channel => parseInt(channel, 16))
+                const blended = [r, g, b].map((value, i) => Math.round(value * alpha + bg[i] * (1 - alpha)))
+                const hex = '#' + blended.map(n => n.toString(16).padStart(2, '0')).join('')
+                readable(theme.emphasisColor, hex)
+                readable(theme.secondaryColor, hex)
+            }
+        }
     })
 
     test(mode + '按钮和标签使用相同的实底、淡底色对，按下时仍能读清', async t => {

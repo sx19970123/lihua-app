@@ -2,6 +2,7 @@
 
 .mio-text-static { width: 100%; color: var(--mio-emphasis-color); }
 .mio-text-strong { font-weight: 600; }
+.mio-text-italic { font-style: italic; }
 .mio-text-center { text-align: center; }
 .mio-text-end { text-align: right; }
 .mio-text-underline { text-decoration-line: underline; }
@@ -11,6 +12,35 @@
 /* #ifndef APP */
 .mio-text-static { overflow-wrap: anywhere; }
 /* #endif */
+
+/* 仅正文与收展需要自行收窄。跑马灯和换文已有按内容布局的轨道。 */
+@mixin mio-text-backgrounds($fit: false) {
+	.mio-text-mark { color: var(--mio-emphasis-color); background-color: var(--mio-mark-bg); }
+	.mio-text-code {
+		/* #ifdef APP-IOS */
+		font-family: Menlo;
+		/* #endif */
+		/* #ifndef APP-IOS */
+		font-family: monospace;
+		/* #endif */
+		color: var(--mio-emphasis-color);
+		background-color: var(--mio-code-bg);
+		padding-left: var(--mio-gap-xs);
+		padding-right: var(--mio-gap-xs);
+		border-radius: var(--mio-radius-sm);
+		/* #ifndef APP */
+		overflow-wrap: anywhere;
+		/* #endif */
+	}
+	@if $fit {
+		.mio-text-fit-start { align-self: flex-start; }
+		.mio-text-fit-center { align-self: center; }
+		.mio-text-fit-end { align-self: flex-end; }
+		/* #ifndef APP */
+		.mio-text-fit { max-width: 100%; }
+		/* #endif */
+	}
+}
 /* #ifdef WEB */
 .mio-text-selectable {
 	-webkit-user-select: text;

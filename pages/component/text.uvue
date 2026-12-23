@@ -1,8 +1,85 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="文本 Text" desc="试试长文展开、指定位置省略，以及状态文字的渐显与扫光。" />
+		<demo-header title="文本 Text" desc="查看手机上的标题层级、文字颜色和长文排版。" />
+		<view class="demo-section">
+			<mio-segmented v-model="preview" :options="previews" />
+		</view>
+		<view v-if="preview === 'guide'" class="text-demo-section">
+			<mio-text text="周末自然观察活动指南" variant="h1" />
+			<view class="demo-mt-sm">
+				<mio-text text="自然观察小组 · 周六上午" variant="caption" />
+			</view>
+			<view class="text-demo-section">
+				<mio-text text="行程安排" variant="h2" />
+				<view class="demo-mt-sm">
+					<mio-text text="上午十点在图书馆东门集合，沿河步行到植物园。午餐后自由参观，下午两点在南门集合，统一乘车返回。" variant="body" />
+				</view>
+			</view>
+			<view class="text-demo-block">
+				<mio-text text="出行提醒" variant="h3" />
+				<view class="demo-mt-sm">
+					<mio-text text="请自备饮用水和午餐" variant="body" mark />
+				</view>
+			</view>
+			<view class="text-demo-block">
+				<mio-card>
+					<view class="demo-btn-row">
+						<view class="demo-btn-cell"><mio-text text="活动签到码" variant="h4" /></view>
+						<view class="demo-btn-cell"><mio-text text="已报名" variant="caption" color="success" align="end" /></view>
+					</view>
+					<view class="demo-mt-sm">
+						<mio-text text="MIO-2607" code selectable copyable />
+					</view>
+				</mio-card>
+			</view>
+		</view>
+		<view v-else-if="preview === 'scale'" class="text-demo-section">
+			<mio-space direction="vertical" align="stretch" gap="md">
+				<mio-space-item>
+					<mio-text text="H1 主标题" variant="h1" :size="largeTitle ? '3xl' : undefined" :strong="regularTitle ? false : undefined" />
+				</mio-space-item>
+				<mio-space-item v-for="item in roles" :key="item.variant">
+					<mio-text :variant="item.variant" :text="item.text" />
+				</mio-space-item>
+			</mio-space>
+			<view class="demo-section">
+				<mio-space wrap gap="md">
+					<mio-space-item><mio-checkbox v-model:checked="largeTitle" label="放大 H1" size="small" /></mio-space-item>
+					<mio-space-item><mio-checkbox v-model:checked="regularTitle" label="H1 取消加粗" size="small" /></mio-space-item>
+				</mio-space>
+			</view>
+		</view>
+		<view v-else class="demo-section">
+			<mio-card>
+				<mio-space direction="vertical" align="stretch" gap="md">
+					<mio-space-item v-for="item in colors" :key="item.color">
+						<view class="demo-btn-row">
+							<view class="demo-btn-cell"><mio-text :text="item.text" :color="item.color" /></view>
+							<view class="demo-btn-cell"><mio-text :text="item.color" align="end" variant="caption" /></view>
+						</view>
+					</mio-space-item>
+				</mio-space>
+			</mio-card>
+		</view>
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-space-item>
+					<mio-card title="文字装饰">
+						<mio-text text="周六 10:00 出发" :strong="strong" :italic="italic" :decoration="decoration" :mark="mark" :code="code" />
+						<view class="demo-controls">
+							<mio-segmented v-model="decoration" :options="decorations" size="small" />
+						</view>
+						<view class="demo-controls">
+							<mio-space wrap gap="md">
+								<mio-space-item><mio-checkbox v-model:checked="strong" label="粗体" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="italic" label="斜体" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="mark" label="标记" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="code" label="代码" size="small" /></mio-space-item>
+							</mio-space>
+						</view>
+						<text v-if="mark && code" class="demo-hint">同时开启时，优先显示代码样式。</text>
+					</mio-card>
+				</mio-space-item>
 				<mio-space-item>
 					<mio-card title="超长文本">
 						<mio-segmented v-model="mode" :options="modes" size="small" />
@@ -32,10 +109,11 @@
 					<mio-card title="展开与收起" :extra="short || expanded ? '全文' : '最多三行'">
 						<mio-text v-model:expanded="expanded" :text="short ? '集合地点改到图书馆东门。' : notice"
 							overflow="ellipsis" :lines="3" expandable :expand-text="custom ? '查看全文' : '展开'"
-							:collapse-text="custom ? '收起全文' : '收起'" :hide-collapse="hideCollapse" selectable />
+							:collapse-text="custom ? '收起全文' : '收起'" :hide-collapse="hideCollapse" :mark="markNotice" selectable />
 						<view class="demo-controls">
 							<mio-space wrap gap="md">
 								<mio-space-item><mio-checkbox v-model:checked="short" label="短文" size="small" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="markNotice" label="标记正文" size="small" /></mio-space-item>
 								<mio-space-item><mio-checkbox v-model:checked="custom" label="自定义文案" size="small" /></mio-space-item>
 								<mio-space-item><mio-checkbox v-model:checked="hideCollapse" label="隐藏收起" size="small" /></mio-space-item>
 							</mio-space>
@@ -53,14 +131,6 @@
 								@copy="copyStatus = '已复制完整文件名'" @copy-error="copyStatus = '复制失败，请重试'" />
 						</view>
 						<text class="demo-hint">{{ copyStatus }}</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="文字装饰">
-						<mio-text text="周六 10:00 出发" strong decoration="underline" />
-						<view class="demo-mt-sm">
-							<mio-text text="原定周六 09:00 出发" size="sm" color="var(--mio-secondary-color)" decoration="line-through" />
-						</view>
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
@@ -114,8 +184,49 @@
 
 <script setup lang="ts">
 	import { onHide } from '@dcloudio/uni-app'
-	import type { MioTextEllipsisPosition, MioTextOverflow, MioTextTransition } from '@/components/mio-text/types'
+	import type { MioTextDecoration, MioTextEllipsisPosition, MioTextOverflow, MioTextTransition, MioTextVariant } from '@/components/mio-text/types'
 	import type { MioConfig } from '@/shared/mio/config/index'
+
+	const preview = ref('guide')
+	const previews = [
+		{ label: '活动指南', value: 'guide' },
+		{ label: '排版层级', value: 'scale' },
+		{ label: '语义颜色', value: 'colors' }
+	]
+	const largeTitle = ref(false)
+	const regularTitle = ref(false)
+	const roles: { variant: MioTextVariant, text: string }[] = [
+		{ variant: 'h2', text: 'H2 章节标题' },
+		{ variant: 'h3', text: 'H3 小节标题' },
+		{ variant: 'h4', text: 'H4 卡片小标题' },
+		{ variant: 'h5', text: 'H5 紧凑标题' },
+		{ variant: 'h6', text: 'H6 辅助分组' },
+		{ variant: 'body', text: 'Body 正文适合连续阅读。' },
+		{ variant: 'caption', text: 'Caption 辅助说明' },
+		{ variant: 'footnote', text: 'Footnote 简短注脚' }
+	]
+	const colors = [
+		{ color: 'emphasis', text: '活动详情' },
+		{ color: 'secondary', text: '自然观察小组' },
+		{ color: 'tertiary', text: '更新于昨天' },
+		{ color: 'fourth', text: '暂无备注' },
+		{ color: 'disabled', text: '不可报名' },
+		{ color: 'primary', text: '查看详情' },
+		{ color: 'success', text: '已报名' },
+		{ color: 'warning', text: '名额将满' },
+		{ color: 'danger', text: '取消报名' }
+	]
+	const strong = ref(true)
+	const italic = ref(false)
+	const mark = ref(false)
+	const code = ref(false)
+	const markNotice = ref(false)
+	const decoration = ref<MioTextDecoration>('underline')
+	const decorations = [
+		{ label: '无线条', value: 'none' },
+		{ label: '下划线', value: 'underline' },
+		{ label: '删除线', value: 'line-through' }
+	]
 
 	const paragraph = '周六上午十点在图书馆东门集合。沿河步行到植物园后，大家可以在湖边休息，下午两点从南门返回。'
 	const serial = 'MIO20261222ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
@@ -206,6 +317,8 @@
 
 <style lang="scss" scoped>
 	@import './demo-common.scss';
+	.text-demo-section { margin-top: var(--mio-gap-2xl); }
+	.text-demo-block { margin-top: var(--mio-gap-xl); }
 	.text-demo-tint { background-color: var(--mio-secondary-bg); }
 	.text-demo-status {
 		min-height: 64px;

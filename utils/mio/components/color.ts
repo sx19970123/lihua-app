@@ -557,6 +557,8 @@ function themePalette(dark : boolean) {
     const pageBg = neutral('#f7f7f8', -95)
     const semantic = (seed : string) => dark ? resolveColors(seed, true)!.base! : seed
     const primary = semantic(MIO_PRIMARY)
+    const success = semantic(MIO_SUCCESS)
+    const warning = semantic(MIO_WARNING)
     const danger = semantic(MIO_DANGER)
     // 同时用于页面与卡片的文字，以两者中对比度较低的底色为准。
     const textSurface = dark ? surface : pageBg
@@ -567,9 +569,10 @@ function themePalette(dark : boolean) {
     const shadow = (geometry : string, lightAlpha : number, darkAlpha : number) =>
         geometry + ' ' + alpha(ink, dark ? darkAlpha : lightAlpha)
     return {
-        primary, success: semantic(MIO_SUCCESS), warning: semantic(MIO_WARNING), danger,
+        primary, success, warning, danger,
         primarySolid: readableColorOn(primary, paper), dangerSolid: readableColorOn(danger, paper),
-        primaryText: readableColorOn(primary, textSurface), dangerText: readableColorOn(danger, textSurface),
+        primaryText: readableColorOn(primary, textSurface), successText: readableColorOn(success, textSurface),
+        warningText: readableColorOn(warning, textSurface), dangerText: readableColorOn(danger, textSurface),
         secondaryColor: neutral('#505457', 64), secondaryBg: neutral(divider, 26),
         secondaryActiveBg, inactiveBg: dark ? secondaryActiveBg : '#c5c5c5',
         tertiaryColor: readableColorOn(neutral('#74787c', 39), textSurface),
@@ -581,6 +584,8 @@ function themePalette(dark : boolean) {
         shadowLg: shadow('0 0 16px', 0.16, 0.5),
         shadowUpSm: shadow('0 -4px 16px', 0.12, 0.36),
         borderColor: border, rowDividerColor: alpha(foreground, dark ? 0.09 : 0.07),
+        // 荧光标记和行内代码都透出页面、卡片或玻璃的底色。
+        markBg: alpha(warning, dark ? 0.24 : 0.22), codeBg: alpha(foreground, dark ? 0.12 : 0.06),
         // 选中底色透出下方材质，按下时只加深底色。
         selectionBg: alpha(foreground, dark ? 0.14 : 0.08),
         selectionActiveBg: alpha(foreground, dark ? 0.20 : 0.14),

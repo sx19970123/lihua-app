@@ -2,6 +2,7 @@ import type { StyleValue } from 'vue'
 import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
 
 export type MioTextSize = '2xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl'
+export type MioTextVariant = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'body' | 'caption' | 'footnote'
 export type MioTextOverflow = 'wrap' | 'ellipsis' | 'marquee'
 export type MioTextEffect = 'none' | 'shimmer'
 export type MioTextTransition = 'none' | 'fade' | 'reveal'
@@ -38,14 +39,22 @@ export interface MioTextProps {
 	selectable?: boolean
 	/** 提供复制完整原文的入口。 */
 	copyable?: boolean
-	/** 字号与行高档位。 */
+	/** 标题、阅读正文、说明或注脚。省略时沿用普通文字。 */
+	variant?: MioTextVariant
+	/** 覆盖预设的字号与配套行高。 */
 	size?: MioTextSize
 	/** 静止文字对齐方式。 */
 	align?: 'start' | 'center' | 'end'
-	/** 文案颜色。 */
+	/** 支持 emphasis、secondary、tertiary、fourth、disabled、primary、success、warning、danger，也可传 CSS 变量或自定义颜色。 */
 	color?: string
-	/** 使用半粗字重。 */
+	/** 使用半粗字重，显式 false 取消标题预设的加粗。 */
 	strong?: boolean
+	/** 使用斜体。 */
+	italic?: boolean
+	/** 为整段文字添加半透明荧光标记，展开操作保持原样。 */
+	mark?: boolean
+	/** 以中性底色展示代码或编号，优先使用等宽字体。与 mark 同时开启时使用代码样式。 */
+	code?: boolean
 	/** 下划线或删除线，默认无装饰。 */
 	decoration?: MioTextDecoration
 	/** 默认无特效。shimmer 只对能完整放入一行的换行模式正文扫光。 */

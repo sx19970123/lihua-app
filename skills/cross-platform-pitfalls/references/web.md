@@ -16,6 +16,12 @@
 
 观察文字节点再改其内边距会收到 `ResizeObserver loop completed with undelivered notifications`。改为观察外层窗口，连续切换 200px 和 264px 共 36 次后未再出现。类似地，[扫光](../../../components/mio-text/parts/shimmer.uvue)从单行变为多行时，先让 CSS 按可用宽度换行，避免在尺寸回调停播后才更新高度。来回切换 100px 和 264px 共 24 次，换行与恢复均正常。移动 Safari、其他字体和微信仍需单独复测。
 
+## 行内标记破坏单行省略或撑高行距
+
+2026-12-23，HBuilderV 5.38 Web VDOM 发行版、macOS Edge 159。375px 视口、343px 正文区，在 `text` 里嵌一层 `text` 绘制行内背景。外层已设 `white-space: nowrap`，内层 `uni-text` 的计算样式仍是 `pre-line`，单行省略的长句占了 60px。另一个居中两行的例子中，外层字号 15px，内层回到 16px，实际高度 42px。
+
+[静态文字](../../../components/mio-text/mio-text.uvue)和[换文](../../../components/mio-text/parts/switch.uvue)给标记同步字号、行高、装饰和单行规则。[Web 居中省略](../../../components/mio-text/parts/clamp.uvue)的内层显式继承外层字体。原例恢复到 20px 和 40px，320px 复测可拖选标记文字。移动 Safari 与微信仍需单独检查。
+
 ## 缩放时文字收展跳动，临界宽度的展开入口滞后
 
 2026-12-22，HBuilderV 5.38 Web VDOM 发行编译，macOS 26.6、Edge 159 无头浏览器。父容器 `transform: scale(0.6)` 时，三行正文的布局高度为 60px，可视矩形只有 36px。把 36px 写回后首帧再次缩小。另一个边界是窗口从 152.9px 变为 153px 时，10 字正文刚好从两行变为一行，`offsetWidth` 却始终为 153。

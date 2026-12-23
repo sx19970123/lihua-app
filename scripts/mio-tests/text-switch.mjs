@@ -76,6 +76,22 @@ test('Text 初次展示、同文和改样式不播放，纯淡入淡出不量测
     assert.deepEqual(stats, { engines: 1, reads: 0, entries: 2 })
 })
 
+test('Text 换文用 CSS 语义色，叠加扫光时按主题切换真实字色且只保留一条光带', async t => {
+    const { lightPalette, darkPalette } = await import(mioSource('utils/mio/components/color.ts'))
+    const { props, state, theme, frames, unmount } = await switching(t, { color: 'warning' })
+    assert.equal(state.inkStyle.value.color, 'var(--mio-warning-text)')
+    props.shimmer = true
+    await flush()
+    assert.equal(state.inkStyle.value.color, lightPalette.warningText)
+    assert.equal(frames.size, 1)
+    theme.isDark = true
+    await flush()
+    assert.equal(state.inkStyle.value.color, darkPalette.warningText)
+    assert.equal(frames.size, 1)
+    unmount()
+    assert.equal(frames.size, 0)
+})
+
 test('Text 渐显途中换文冻结已经出现的字和光带，只淡出已显示的部分', async t => {
     const { change, tick, labels, hosts, texts, frames, unmount } = await switching(t, { shimmer: true })
     await change('B')

@@ -87,6 +87,134 @@ test('Text 默认换行保留换行符和原文，样式落在各自节点并可
     assert.doesNotMatch(reset.label.props.style, /color/)
 })
 
+test('Text 九种排版角色复用原生节点，字号、字重、斜体和颜色分别覆盖与撤销', async t => {
+    const draw = await textView(t, ['WEB'], { variant: 'h1' })
+    for (const [variant, size, weight, secondary] of [
+        ['h1', '2xl', 700], ['h2', 'xl', 700], ['h3', 'lg', 700], ['h4', 'base', 600],
+        ['h5', 'sm', 600], ['h6', 'sm', 600, true], ['body', 'lg', 400],
+        ['caption', 'sm', 400, true], ['footnote', '2xs', 400, true], [undefined, 'base', 400]
+    ]) {
+        const { label } = await draw({ variant })
+        assert.equal(label.type, 'text')
+        assert.equal(label.ref, null)
+        assert.equal(label.children, '甲\r\n乙')
+        const classes = label.props.class.split(' ')
+        assert.ok(classes.includes('mio-t-' + size))
+        assert.equal(classes.includes('mio-w-bold'), weight === 700)
+        assert.equal(classes.includes('mio-text-strong'), weight === 600)
+        assert.equal(label.props.style, secondary ? 'color:var(--mio-secondary-color);' : '')
+    }
+    const title = (await draw({ variant: 'h1', size: 'base', strong: false, italic: true, color: 'danger' })).label
+    assert.match(title.props.class, /mio-t-base mio-text-italic/)
+    assert.doesNotMatch(title.props.class, /bold|strong/)
+    assert.equal(title.props.style, 'color:var(--mio-danger-text);')
+    const reset = (await draw({ size: undefined, strong: undefined, italic: false, color: undefined })).label
+    assert.match(reset.props.class, /mio-t-2xl mio-w-bold/)
+    assert.doesNotMatch(reset.props.class, /italic/)
+    assert.equal(reset.props.style, '')
+    assert.match((await draw({ variant: 'body', strong: true })).label.props.class, /mio-text-strong/)
+})
+
+test('Text 九种语义色在静态和绘制时取同一主题字段，保留自定义色和 CSS 变量', async t => {
+    const draw = await textView(t, ['WEB'], { variant: 'caption' })
+    const { lightPalette, darkPalette } = await import(mioSource('utils/mio/components/color.ts'))
+    const { textColor } = await import(mioSource('components/mio-text/core/typography.ts'))
+    for (const color of ['emphasis', 'secondary', 'tertiary', 'fourth', 'disabled', 'primary', 'success', 'warning', 'danger']) {
+        const suffix = ['primary', 'success', 'warning', 'danger'].includes(color) ? 'text' : 'color'
+        const { label } = await draw({ color })
+        assert.equal(label.props.style, 'color:var(--mio-' + color + '-' + suffix + ');')
+        for (const palette of [lightPalette, darkPalette]) {
+            const field = color + (suffix === 'text' ? 'Text' : 'Color')
+            assert.equal(textColor(color, palette), palette[field])
+        }
+    }
+    for (const color of ['var(--custom)', '#345678', 'rgba(1,2,3,.6)', 'red']) {
+        assert.equal((await draw({ color })).label.props.style, 'color:' + color + ';')
+        assert.equal(textColor(color, darkPalette), color)
+    }
+    assert.equal((await draw({ color: undefined })).label.props.style, 'color:var(--mio-secondary-color);')
+})
+
+test('Text 字形预设同步到省略、滚动、收展、扫光和换文，鸿蒙斜体保留原字形', async t => {
+    const draw = await textView(t, ['WEB'], { variant: 'h2', text: 'Mio UI', color: 'success', italic: true })
+    const font = 'mio-t-xl mio-w-bold mio-text-italic'
+    const clamp = (await draw({ overflow: 'ellipsis', lines: 2, align: 'center' })).label
+    assert.equal(clamp.props.font, font)
+    const expand = (await draw({ expandable: true })).label
+    assert.equal(expand.props.size, 'xl')
+    assert.equal(expand.props['font-class'], font)
+    assert.equal(expand.props['color-style'], 'color:var(--mio-success-text);')
+    const marquee = (await draw({ overflow: 'marquee' })).label
+    assert.equal(marquee.props['font-class'], font)
+    assert.equal(marquee.props['color-style'], expand.props['color-style'])
+    const shine = (await draw({ overflow: 'wrap', effect: 'shimmer' })).label
+    assert.equal(shine.props['font-class'], font)
+    assert.equal(shine.props.color, 'success')
+    const transition = (await draw({ transition: 'reveal' })).label
+    assert.equal(transition.props.size, 'xl')
+    assert.equal(transition.props['font-class'], font)
+    assert.equal(transition.props.shimmer, true)
+    const harmony = await textView(t, ['APP', 'APP-HARMONY'], { text: 'Mio', italic: true, effect: 'shimmer' })
+    assert.equal((await harmony()).label.type, 'text')
+    const fade = (await harmony({ transition: 'reveal' })).label
+    assert.equal(fade.props.transition, 'fade')
+    assert.equal(fade.props.shimmer, false)
+    assert.equal((await harmony({ italic: false })).label.props.transition, 'reveal')
+})
+
+test('Text 五端标记随单行省略、选择和颜色走，代码优先，清空和撤销不留底色', async t => {
+    for (const platform of ['WEB', 'MP-WEIXIN', 'APP-IOS', 'APP-ANDROID', 'APP-HARMONY']) {
+        const targets = platform.startsWith('APP-') ? ['APP', platform] : [platform]
+        const draw = await textView(t, targets, {
+            mark: true, variant: 'h3', color: 'warning', decoration: 'underline', overflow: 'ellipsis',
+            align: 'end', selectable: true, copyable: true
+        })
+        const { root, label } = await draw()
+        assert.equal(label.props['user-select'], true)
+        assert.equal(root.children[1].children[0].props.text, '甲\r\n乙')
+        assert.doesNotMatch(label.props.class, /mio-text-mark/)
+        const [span] = label.children
+        assert.equal(span.type, 'text')
+        assert.equal(span.children, '甲 乙')
+        assert.match(span.props.class, /mio-text-mark mio-t-lg mio-w-bold mio-text-underline mio-text-single/)
+        assert.equal(span.props.style, 'color:var(--mio-warning-text);')
+        const code = (await draw({ code: true })).label
+        assert.equal(code.children, '甲 乙')
+        assert.match(code.props.class, /mio-text-fit-end/)
+        assert.match(code.props.class, /mio-text-code/)
+        assert.doesNotMatch(code.props.class, /mio-text-mark/)
+        assert.doesNotMatch((await draw({ text: '' })).label.props.class, /code|mark|fit/)
+        const plain = (await draw({ text: '正文', mark: false, code: false })).label
+        assert.equal(plain.children, '正文')
+        assert.doesNotMatch(plain.props.class, /code|mark|fit/)
+    }
+})
+
+test('Text 保留标记和代码时跳过扫光，支持淡入、跑马灯与行内展开', async t => {
+    const draw = await textView(t, ['WEB'], { text: 'MIO-2607', mark: true, effect: 'shimmer' })
+    assert.equal((await draw()).label.type, 'text')
+    const change = (await draw({ transition: 'reveal' })).label
+    assert.equal(change.props.mark, true)
+    assert.equal(change.props.transition, 'fade')
+    assert.equal(change.props.shimmer, false)
+    const rolling = (await draw({ overflow: 'marquee' })).label
+    assert.equal(rolling.props.compact, true)
+    assert.match(rolling.props['decoration-class'], /mio-text-mark/)
+    const clamp = (await draw({ overflow: 'ellipsis', lines: 2, align: 'center' })).label
+    assert.equal(clamp.props.mark, true)
+    const marked = (await draw({ expandable: true })).label
+    assert.equal(marked.props.mark, true)
+    assert.equal(marked.props['font-class'], 'mio-t-base')
+    const code = (await draw({ code: true })).label
+    assert.equal(code.props.mark, false)
+    assert.match(code.props['box-class'], /mio-text-fit-center/)
+    assert.match(code.props['font-class'], /mio-text-code/)
+    assert.equal((await draw({ overflow: 'wrap' })).label.props.transition, 'fade')
+    const reset = (await draw({ mark: false, code: false })).label
+    assert.equal(reset.props.transition, 'reveal')
+    assert.equal(reset.props.shimmer, true)
+})
+
 for (const platform of ['WEB', 'MP-WEIXIN', 'APP-IOS', 'APP-ANDROID', 'APP-HARMONY']) {
     const app = platform.startsWith('APP-')
     test('Text ' + platform + ' 单行、多行省略和恢复换行', async t => {
@@ -147,7 +275,7 @@ test('Text Web 多行居中或右对齐只在省略号越界时留宽，换文�
     assert.match(await padding({ text: fullText }), /padding-inline:0.5em/)
     const count = reads
     resize()
-    assert.match(await padding({ color: '#333' }), /padding-inline/)
+    assert.match(await padding({ color: '#333', mark: true }), /padding-inline/)
     assert.equal(reads, count)
     node.offsetWidth = 180
     resize()
@@ -325,7 +453,7 @@ async function expandableView(t, input = {}) {
     const preference = ref('full')
     const { state, props, events, unmount } = await mount(t, 'components/mio-text/parts/expandable.uvue', {
         options: { ...defaults }, size: 'base', fontClass: 'mio-t-base', decorationClass: '', alignClass: '',
-        colorStyle: '', windowStyle: {}, copyable: false, ...input
+        colorStyle: '', boxClass: 'mio-text-static', mark: false, windowStyle: {}, copyable: false, ...input
     }, {
         onResize() {},
         createMotion: () => createMotionEngine({}, undefined, clock),
@@ -368,6 +496,7 @@ test('Text Web 祖先缩放后仍用布局高度收展，装饰与对齐不打�
     advance(32)
     props.decorationClass = 'mio-text-underline'
     props.alignClass = 'mio-text-center'
+    props.mark = true
     await flush()
     assert.equal(frames.size, 1)
     assert.equal(reads, count)

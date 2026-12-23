@@ -114,6 +114,35 @@ test('Text 窗口仍超宽时沿用原动画，短文不启动，隐藏后同宽
     unmount()
 })
 
+test('Text 短代码按内容宽度对齐，变长后两份文案共用实测宽度，停播恢复', async t => {
+    const { state, props, sample, tick, jobs, frames } = await line(t, 'marquee', {
+        input: { compact: true, text: 'MIO-2607', fontClass: 'mio-t-base mio-text-code' }
+    })
+    sample.offsetWidth = 80
+    props.text = 'MIO-26'
+    await flush()
+    await tick(400)
+    assert.equal(state.placement.value, 'mio-text-track-center')
+    assert.match(state.firstTextClass.value, /mio-text-compact/)
+    props.alignClass = 'mio-text-end'
+    await flush()
+    assert.equal(state.placement.value, 'mio-text-track-end')
+    assert.equal(jobs.length, 0)
+    sample.offsetWidth = 204
+    props.text = 'MIO-2607-0123456789-TEST'
+    await flush()
+    await tick(350)
+    assert.equal(jobs.length, 1)
+    assert.match(state.copyStyle.value, /width:204px/)
+    assert.equal(state.distance.value, 228)
+    assert.match(state.textClass.value, /mio-text-code/)
+    assert.doesNotMatch(state.firstTextClass.value, /compact|mio-text-end/)
+    props.active = false
+    await flush()
+    assert.match(state.firstTextClass.value, /mio-text-compact/)
+    assert.equal(frames.size, 0)
+})
+
 test('Text 尺寸观察只响应实际变化，改装饰或底色不重复测字和起播', async t => {
     const previous = globalThis.UniResizeObserver
     let resize, active = 0, reads = 0

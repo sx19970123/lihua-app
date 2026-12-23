@@ -27,7 +27,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 - 默认输入框圆角由 20px 调整为 8px，与 20px 卡片和 12px 内距配合。独立胶囊表单仍用 `shape="round"`。需要保留原有 20px 外观时，可给普通输入框传 `root-style="border-radius:20px"`。
 - 列表的常规单行文字、默认开关和小标签共用 52px 行高，长标题可自然撑高。单选和复选组的常规纵向选项改为 44px 独立触区，小号和横向项为 32px。检查曾为抵消组内空隙添加的外距及限高。
-- `--mio-primary` 和 `--mio-danger` 保留图形用色。普通文字使用对应的 `-text`，白字实底使用 `-solid`。输入提示用 `--mio-placeholder-color`。升级时请一起更新主题样式。
+- 图形用色保留 `--mio-primary`、`--mio-success`、`--mio-warning`、`--mio-danger`。普通文字使用对应的 `-text`，白字实底使用 `--mio-primary-solid` 或 `--mio-danger-solid`。输入提示用 `--mio-placeholder-color`。升级时请一起更新主题样式。
 
 ### 公共 token 与阴影
 
@@ -82,6 +82,39 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 `lines` 只影响 `ellipsis`。完整用法见[属性类型](../components/mio-text/types.ts)与[交互示例](../pages/component/text.uvue)。
 
+#### 手机排版预设
+
+`variant` 为整段纯文本选择字号、行高、字重和默认颜色。页面负责段间留白，组件不加外边距。手机页面可从 `h1`、`h2`、`body` 和 `caption` 开始。紧凑卡片常用 `h4` 和普通文字。
+
+| `variant` | 适用内容 | `size` | 字号 / 行高（px） | 字重 | 默认色 |
+| --- | --- | --- | --- | --- | --- |
+| 省略 | 普通界面文字 | `base` | 15 / 20 | 400 | `emphasis` |
+| `h1` | 页面主标题 | `2xl` | 28 / 33 | 700 | `emphasis` |
+| `h2` | 章节标题 | `xl` | 22 / 27 | 700 | `emphasis` |
+| `h3` | 小节标题 | `lg` | 17 / 22 | 700 | `emphasis` |
+| `h4` | 卡片小标题 | `base` | 15 / 20 | 600 | `emphasis` |
+| `h5` | 紧凑标题 | `sm` | 13 / 17 | 600 | `emphasis` |
+| `h6` | 辅助分组 | `sm` | 13 / 17 | 600 | `secondary` |
+| `body` | 阅读正文 | `lg` | 17 / 22 | 400 | `emphasis` |
+| `caption` | 辅助说明 | `sm` | 13 / 17 | 400 | `secondary` |
+| `footnote` | 简短、非关键注脚 | `2xs` | 11 / 13 | 400 | `secondary` |
+
+```vue
+<mio-text text="周末自然观察活动指南" variant="h1" />
+<mio-text text="自然观察小组 · 周六上午" variant="caption" />
+<mio-text text="行程安排" variant="h2" />
+<mio-text :text="itinerary" variant="body" overflow="ellipsis" :lines="3" expandable />
+<mio-text text="请自备饮用水和午餐" variant="body" mark />
+<mio-text text="已报名" variant="caption" color="success" />
+<mio-text text="MIO-2607" code selectable copyable />
+<mio-text text="原定周六 09:00 出发" color="secondary" italic decoration="line-through" />
+```
+
+- `size`、`strong` 和 `color` 分别覆盖预设。短标题可用 `size="3xl"` 选 34 / 39。省略 `strong` 沿用预设，传 `true` 用 600，传 `false` 恢复 400。撤销覆盖后恢复当前预设。`italic` 与 `decoration` 可叠加，斜体效果取决于平台字体。
+- `color` 支持 `emphasis`、`secondary`、`tertiary`、`fourth`、`disabled` 和 `primary`、`success`、`warning`、`danger`，也接受原来的 CSS 变量和自定义色。状态色使用 [color.ts](../utils/mio/components/color.ts) 根据明暗主题校正的文字色。浅灰的 `fourth` 与 `disabled` 只用于弱提示或不可用内容。
+- `mark` 为每行文字添加半透明暖色底，展开和收起入口单独着色。`code` 使用半透明中性底、圆角和左右内距，优先使用系统等宽字体。两者同时开启时使用 `code`。底色分别取 `--mio-mark-bg` 和 `--mio-code-bg`。玻璃背景会透出下层色彩，优先保留默认前景色。
+- 两种底色都支持省略、收展、滚动、选择和复制。为保留文字底色，跳过扫光，`reveal` 采用淡入淡出。鸿蒙的斜体也采用这项回退。排版和装饰由实例决定，公共 Config 沿用 `text.motion` 和 `text.frameRate`。
+
 #### 文案切换
 
 保持同一个组件实例，更新 `text` 即可。首次挂载直接显示全文，相同文案不会重复播放。不要用文案作为组件的 `key`，否则每次修改都会重新挂载。
@@ -93,7 +126,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 | `transition` | 文案变化时 |
 | --- | --- |
-| `none`（默认） | 直接替换。普通换行和单行尾省略只渲染一个文字节点 |
+| `none`（默认） | 直接替换。普通换行和单行尾省略只渲染一个文字节点，开启 `mark` 后增加一个行内文字节点 |
 | `fade` | 旧文淡出、新文淡入。单独使用时无需量宽 |
 | `reveal` | 旧文淡出，新文从左到右渐显。新文需要换行、无法及时量测或平台不支持遮罩时整段淡入 |
 
@@ -110,7 +143,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 ```
 
 - `overflow="marquee"` 将换行转为空格，只在文字超宽时循环滚动。默认等待 350ms，以每秒 30px 移动，前后两份文字的默认间隔为 24px。可用 `:speed="40" :gap="0"` 调整速度和间距。`static-ellipsis` 控制等待和停止时的省略号。
-- `effect` 默认 `none`。单独使用 `shimmer` 时，光带在 1.8 秒内扫过整段笔画，保留背景与字间空白。需要默认的 `overflow="wrap"` 和能完整放入一行的文字。长文、显式换行、纯空白或平台缺少文字绘制能力时跳过扫光。指定 `color` 时支持三位或六位十六进制色，其他颜色及与光带相同的颜色按原样显示。显式省略或滚动优先。
+- `effect` 默认 `none`。单独使用 `shimmer` 时，光带在 1.8 秒内扫过整段笔画，保留背景与字间空白。需要默认的 `overflow="wrap"` 和能完整放入一行的文字。长文、显式换行、纯空白或平台缺少文字绘制能力时跳过扫光。指定 `color` 时支持[语义色](#手机排版预设)及三位或六位十六进制色，其他颜色及与光带相同的颜色按原样显示。显式省略或滚动优先。
 - `active` 默认开启。手动关闭会让跑马灯回到开头、扫光恢复静态。离屏或进入后台会暂停，返回可见区域后继续。应用、局部配置或系统偏好关闭连续动效时也会恢复静态。
 
 #### 行内展开与复制

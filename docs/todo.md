@@ -77,6 +77,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] **Slider 与 Switch 真机对照**　用 [Slider 音量](../pages/component/slider.uvue)复测读数、形变、档位、惯性与重抓。复测双把手交叉、渐变和带内容 Switch 的拖动、异步拒绝与取消，按[真机对照方法](./mio-motion.md#真机如何比较)记录触摸延迟与帧间隔。
 - [x] **Text 第三阶段 · 整段扫光**　已接入单行短文，见[用法](./mio-ui.md#跑马灯与整段扫光)和[验证范围](./mio-component-polish.md#text-分阶段打磨)。超宽时保留自然换行。
 - [x] **Text 第四阶段 · 文案切换**　[淡入淡出和渐显](./mio-ui.md#文案切换)按需开启，支持叠加扫光。中途切换保留当前画面，高频更新只显示最新值。见[示例](../pages/component/text.uvue)和[收尾复测](./mio-component-polish.md#text-分阶段打磨)。
+- [x] **Text 第五阶段 · 手机排版**　[标题、正文、说明与注脚](./mio-ui.md#手机排版预设)复用七档字号行高，补充语义色、斜体、荧光标记和代码样式。见[五端验证记录](./mio-component-polish.md#text-分阶段打磨)。
 - [ ] **Text 后续评估 · 拆分与编排**　评估逐字弹出、波浪、逐词动画与自定义片段，按[验证顺序](./mio-motion.md#渐变遮罩与文字拆分)检查复杂字素、原文还原、波峰裁切、朗读与节点开销。复用 Motion 时间线和交错播放。
 
 ### 5.8 液态文字融合
@@ -232,7 +233,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 - [ ] **[Badge 徽标](../pages/component/badge.uvue)**　现有数字、封顶值、红点和自定义插槽。评估颜色、位置、偏移量、零值显示、文字徽标和数字变化动效。用不同尺寸的头像检查角标位置与裁切。
 - [ ] **[Tag 与 TagGroup 标签](../pages/component/tag.uvue)**　补单项禁用、整组禁用与只读、多选数量限制和 `change` 事件。核对选择反馈、关闭动效、跨页已选值与连续操作。
 - [ ] **[Card 卡片](../pages/component/card.uvue)**　评估无内距模式、分隔线开关、封面区域和禁用态。检查选中反馈、长标题与右侧操作的排布，保留玻璃模式自定义描边的已知限制。
-- [ ] **[Text 文本](../pages/component/text.uvue)**　[四个阶段](./mio-component-polish.md#text-分阶段打磨)已支持文字排版、[行内收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)和[文案切换](./mio-ui.md#文案切换)。Motion 与动效偏好已接入。App 与微信仍需运行验证。
+- [ ] **[Text 文本](../pages/component/text.uvue)**　[五个阶段](./mio-component-polish.md#text-分阶段打磨)已支持[手机排版预设](./mio-ui.md#手机排版预设)、[行内收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)和[文案切换](./mio-ui.md#文案切换)。Motion 与动效偏好已接入。Web 与 iOS 模拟器已复测，App 和微信真机仍待验证。
 - [ ] **[Swiper 轮播](../pages/component/swiper.uvue)**　保留日历依赖的有界翻页。评估自动播放、循环、指示器、纵向轮播和连续滑动进度，验证与 Tabs 联动。
 - [ ] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　全组件专项优化时评估由列表统一管理退场和补位，让业务直接更新数据即可移除行，同时保留单行用法。评估图标按钮、自定义操作区、单个操作禁用、全滑触发和不同展开样式。确认中途取消、二次确认、加载和移除互不冲突。
 - [ ] **[WheelPicker 与 WheelPickerView 滚轮](../pages/component/wheel-picker.uvue)**　评估整组禁用与只读、主动定位、自定义空状态和错误状态。区分用户选中、选项改变后的自动回填和外部定位。

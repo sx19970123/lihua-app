@@ -1,8 +1,9 @@
 <template>
 	<view class="mio-text-layout">
 		<view ref="clip" class="mio-text-clip" :flatten="false">
-			<text class="mio-text-static" :class="[props.fontClass, props.decorationClass, props.alignClass, props.selectable ? 'mio-text-selectable' : '']"
-				:style="visibleStyle" :user-select="props.selectable">{{ visible.body }}<text v-if="visible.action"
+			<text :class="[props.boxClass, props.fontClass, props.decorationClass, props.alignClass, props.selectable ? 'mio-text-selectable' : '']"
+				:style="visibleStyle" :user-select="props.selectable">{{ props.mark ? '' : visible.body }}<text v-if="props.mark"
+				class="mio-text-mark" :class="[props.fontClass, props.decorationClass]" :style="props.colorStyle">{{ visible.body }}</text><text v-if="visible.action"
 				:class="[actionClass, pressed ? 'mio-pressed-text' : '']" @touchstart="start" @touchmove="move"
 				@touchend="end" @touchcancel="cancelTouch" @click.stop="toggle">{{ visible.action }}</text></text>
 		</view>
@@ -38,6 +39,10 @@
 		size: MioTextSize
 		/** 正文字重与字号。 */
 		fontClass: string
+		/** 代码按内容收窄，其他文字使用整个窗口。 */
+		boxClass: string
+		/** 仅标记正文，避免荧光底色延续到操作。 */
+		mark: boolean
 		/** 可见正文的下划线或删除线。 */
 		decorationClass: string
 		/** 段落对齐。 */
@@ -114,6 +119,7 @@
 <style lang="scss" scoped>
 	@import '../label.scss';
 	@import '@/styles/mio/press.scss';
+	@include mio-text-backgrounds($fit: true);
 
 	.mio-text-layout { position: relative; width: 100%; }
 	.mio-text-clip { overflow: hidden; }

@@ -34,6 +34,8 @@ export interface SwitchProps extends MotionLineProps {
 	shimmer: boolean
 	/** 只显示一行，超宽时在末尾省略。 */
 	single: boolean
+	/** 换文期间让标记跟随各自的文字。 */
+	mark?: boolean
 	/** 文字与行高档位。 */
 	size: MioTextSize
 	/** 自定义字色。 */

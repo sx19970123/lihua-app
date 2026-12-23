@@ -1,5 +1,6 @@
 <template>
-	<text ref="label" :style="padding" :user-select="props.selectable">{{ props.text }}</text>
+	<text ref="label" :style="padding" :user-select="props.selectable">{{ props.mark ? '' : props.text }}<text
+		v-if="props.mark" class="mio-text-clamp-mark">{{ props.text }}</text></text>
 </template>
 
 <script setup lang="ts">
@@ -13,6 +14,8 @@
 		lines: number
 		/** 字号或字重变化时重新排版。 */
 		font: string
+		/** 标记随每行字形截止。 */
+		mark: boolean
 		/** 居中时两侧平分预留宽度。 */
 		center: boolean
 		/** 允许原生选词。 */
@@ -22,3 +25,8 @@
 	const inset = useClampInset(label, [() => props.text, () => props.lines, () => props.font, () => props.center])
 	const padding = computed(() => !inset.value ? '' : props.center ? 'padding-inline:0.5em;' : 'padding-right:1em;')
 </script>
+
+<style scoped>
+	/* Web 的内层 uni-text 有独立的默认字号。 */
+	.mio-text-clamp-mark { font: inherit; color: inherit; background-color: var(--mio-mark-bg); }
+</style>

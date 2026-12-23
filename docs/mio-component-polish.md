@@ -81,7 +81,7 @@
 | 06 [`badge`](../components/mio-badge/mio-badge.uvue) | 头像角标定位、封顶和零值 | 评估计数变化，静态时不启动 | 上限 `max`，保留 0 | [待核对](#内容与布局) |
 | 07 [`tag`](../components/mio-tag/mio-tag.uvue) | 选择、关闭、禁用与触区 | 按压、选择和关闭中断 | 尺寸、圆角和可选反馈 | [待核对](#选择与分组) |
 | 08 [`tag-group`](../components/mio-tag-group/mio-tag-group.uvue) | 多选限制、改选只通知一次 | 核对子项反馈，避免重复播放 | 组属性与子项覆盖、撤销 | [待核对](#选择与分组) |
-| 09 [`text`](../components/mio-text/mio-text.uvue) | [排版、收展、复制、扫光与文案切换](#text-分阶段打磨) | 收展、跑马灯、扫光与换文已接入 | `motion`、`frameRate` | [待验证](#内容与布局) · Codex-Text · 2026-12-22 |
+| 09 [`text`](../components/mio-text/mio-text.uvue) | [手机排版、语义色、收展、复制与动效](#text-分阶段打磨) | 收展、跑马灯、扫光与换文已接入 | `motion`、`frameRate` | [待验证](#内容与布局) · Codex-Text · 2026-12-23 |
 
 **批末联测**　对照独立 Tag 和 TagGroup 生成的标签，核对长文本换行、关闭、改选次数和组配置撤销。用现有头像检查 Badge 定位，头像改动后在第 15 批复测。
 
@@ -93,6 +93,7 @@
 2. **内容交互已完成开发**（2026-12-22）。[真实排版量测](../components/mio-text/core/measure.ts)与[按字素截断](../components/mio-text/core/truncate.ts)用于首部、中间省略和[行内展开](../components/mio-text/parts/expandable.uvue)。[收展动效](../components/mio-text/core/expand-motion.ts)用 Motion 改变占位高度，折返沿用当前高度。选择文字和[复制原文](../components/mio-text/parts/copy.uvue)可独立开启。见[用法与事件](./mio-ui.md#行内展开与复制)。
 3. **跑马灯与整段扫光已完成开发**（2026-12-22）。[跑马灯](../components/mio-text/parts/marquee.uvue)各端只保留原文和一份滚动副本。用 Motion 匀速移动一段文字加间距。[扫光](../components/mio-text/parts/shimmer.uvue)按整段字形裁切渐变。两者共用[单行量测](../components/mio-text/core/line.ts)和[播放控制](../components/mio-text/core/loop.ts)，离屏与后台暂停，主动关闭时复位。支持[应用与局部动效偏好](./mio-ui.md#应用与局部配置)。逐字与逐词动效另行评估，融合留在 Motion。
 4. **文案切换已完成开发**（2026-12-22）。[`transition`](./mio-ui.md#文案切换) 默认关闭。开启后[两层文字](../components/mio-text/parts/switch.uvue)轮流占位，[换文控制](../components/mio-text/core/switch.ts)只保留最新目标。[Motion 时间线](../components/mio-text/core/switch-motion.ts)合并透明度、遮罩与可选的整段扫光。相邻更新间隔短于 130ms 且连续写入四次时直接显示最新值，安静 240ms 后恢复后续过渡。异步量测超过 80ms 时直接淡入。
+5. **手机排版预设已完成开发**（2026-12-23）。[同一入口](./mio-ui.md#手机排版预设)增加 `variant`、`italic`、`mark` 和 `code`。[排版解析](../components/mio-text/core/typography.ts)复用七档字号行高、现有加粗和线条装饰。九种文字语义色与两种半透明底色统一由 [color.ts](../utils/mio/components/color.ts) 输出。控件不增加公共配置。
 
 [排版与交互](../scripts/mio-tests/text.mjs)、[循环动效](../scripts/mio-tests/text-motion.mjs)和[文案切换](../scripts/mio-tests/text-switch.mjs)共 50 项通过。全库 1,418 项、配置类型和两包依赖检查通过。HBuilderV 5.38 独立工程使用[实际示例](../pages/component/text.uvue)完成五端发行编译。另用最小工程核对了三个 App 端的[开发编译属性警告](../skills/cross-platform-pitfalls/references/shared.md#app-开发编译提示-view-不支持网页属性)。Edge 159 在 320px、375px 视口和明暗主题下验证了以下场景。
 
@@ -107,7 +108,14 @@
 
 200 个普通实例各渲染一个文字节点，默认换行与单行尾省略各占一半。没有触发文字量宽、动画创建、尺寸观察或视口观察。改动其中一条时只更新一个正文节点。两个屏外换文实例各写入 10 次，提前监听可见性后，读取宽度从 20 次降到 0 次，创建动画从 40 次降到 0 次。另以约 25ms 间隔更新 35 次，进入高频模式后采样的最后 29 次没有读取宽度或创建动画。
 
-App 和微信仍需运行验证。重点检查字体和显式换行、行数撤销、末行操作命中、反向收展、长按选择和系统剪贴板写入。动效需核对微信衔接、原生字形绘制、遮罩打断、鸿蒙绘制宿主、后台恢复和实际功耗。
+**第五阶段收尾复测**（2026-12-23）。Text 57 项、[设计回归](../scripts/mio-tests/design.mjs) 10 项通过，均包含在全库 1,439 项中。主题生成与同步检查、两包依赖检查、整包构建以及 Motion 的 5 项浏览器回归通过。HBuilderV 5.38 在宿主和安装发布包的独立工程中分别完成五端发行编译，三个 App 端为 Vapor 字节码。微信另通过开发者工具的 WXML、WXS 和 WXSS 编译。
+
+- **可读性与行为**　预设集中解析，文案更新沿用同一份排版结果。显式 `size`、`strong` 和 `color` 独立覆盖与撤销。Edge 159 的 320px 视口下，「周末自然观察活动指南」在 288px 内容区保持一行、高 33px。核对了 375px 和 390px 视口、明暗切换、九种语义色、标记与代码优先级、框宽和底色开关、拖选、末行操作与事件顺序。复制用替身核对写入原文和换行。
+- **性能与包体**　独立 Web 页各挂载 200 个普通实例和 200 个混合样式实例，换行和单行尾省略各半。两组均未读取文字尺寸、创建动画或注册尺寸和视口观察器。普通组 200 个文字节点，混合组中 67 个标记各多一个行内节点。修改一条只更新一处，连续更新 120 次不触发量测。45,000 字正文收起到三行高 60px，换色和撤销标记不重新量测。沿用改动前的示例和编译选项，Web 产物增加 6,236 字节，逐文件 gzip 后合计约增加 1.2 KB。微信编译目录增加 6,000 字节。
+- **持续任务**　Edge 159 同屏运行跑马灯、整段扫光和换文扫光，另放一个屏外换文实例。模拟文档隐藏后运行中的动画归零，多次恢复后仍为三条。停用、卸载后均无残留动画、尺寸或视口观察器。35 次连续换文中，后 29 次没有读取宽度或新建动画。上述数据只反映任务和布局开销，未测设备温度或功耗。
+- **跨端问题与复测**　修复 [Web 嵌套文字恢复换行和默认字号](../skills/cross-platform-pitfalls/references/web.md#行内标记破坏单行省略或撑高行距)。iPhone 17 Pro / iOS 27.2 模拟器核对了[代码框和行内标记](../skills/cross-platform-pitfalls/references/ios.md#嵌套文字能标记字形代码底框需要独立排版)、亮暗主题、字重撤销、斜体、换行省略、受控收展、滚动和 Divider 旧用法。
+
+**下一步**　Android、鸿蒙和微信仍需运行验证。各端真机重点检查字体替换、玻璃底可读性、末行操作命中、反向收展、长按选择和系统剪贴板。动效还要核对微信衔接、原生字形绘制、遮罩打断、鸿蒙绘制宿主、后台恢复和实际功耗。
 
 ### 第三批 加载与滚动
 
@@ -315,7 +323,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
-| `text` | 字节码编译通过，待实测 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [四个阶段 Edge 159 通过](#text-分阶段打磨) | 编译通过，待实测 |
+| `text` | [iOS 27.2 模拟器排版与状态切换](#text-分阶段打磨)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [五个阶段 Edge 159 通过](#text-分阶段打磨) | 发行与模板样式编译通过，待实测 |
 | `icon` | 待 | 待 | 待 | 待 | 待 |
 | `badge` | 待 | 待 | 待 | 待 | 待 |
 | `divider` | [iOS 27.2 模拟器](#divider-分割线)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#divider-分割线) | 编译与插槽登记通过，待实测 |

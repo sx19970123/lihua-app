@@ -1,33 +1,38 @@
 <template>
 	<view class="mio-text" :class="[props.rootClass, canCopy ? 'mio-text-copyable' : '']" :style="rootStyle">
-		<TextMarquee v-if="props.overflow === 'marquee'" :text="props.text" :font-class="fontClass" :decoration-class="decorationClass"
-			:align-class="alignClass" :color-style="colorStyle" :window-class="props.rootClass" :window-style="rootStyle"
+		<TextMarquee v-if="props.overflow === 'marquee'" :text="props.text" :font-class="label.font"
+			:decoration-class="label.mark ? label.decoration + ' mio-text-mark' : label.decoration" :compact="label.mark || props.code"
+			:align-class="label.align" :color-style="label.colorStyle" :window-class="props.rootClass" :window-style="rootStyle"
 			:selectable="props.selectable" :copyable="canCopy"
 			:active="props.active" :static-ellipsis="props.staticEllipsis" :gap="props.gap" :speed="props.speed" />
 		<TextSwitch v-else-if="(props.transition === 'fade' || props.transition === 'reveal')
 			&& (props.overflow === 'wrap' || (lineLimit === 1 && !options))"
-			:text="content" :transition="props.transition" :shimmer="props.effect === 'shimmer' && props.overflow === 'wrap'"
-			:single="lineLimit === 1"
-			:font-class="fontClass" :decoration-class="decorationClass" :align-class="alignClass" :size="props.size"
-			:color="props.color" :active="props.active" :selectable="props.selectable" :copyable="canCopy"
+			:text="content" :transition="canPaint ? props.transition : 'fade'" :shimmer="shimmer"
+			:single="lineLimit === 1" :mark="label.mark"
+			:font-class="label.font" :decoration-class="label.decoration" :align-class="label.align" :size="label.size"
+			:color="label.color" :active="props.active" :selectable="props.selectable" :copyable="canCopy"
 			:window-class="props.rootClass" :window-style="rootStyle" />
-		<TextShimmer v-else-if="shimmer" :text="props.text" :font-class="fontClass" :decoration-class="decorationClass" :align-class="alignClass"
-			:color="props.color" :active="props.active" :window-class="props.rootClass" :window-style="rootStyle"
+		<TextShimmer v-else-if="shimmer && singleText" :text="props.text" :font-class="label.font" :decoration-class="label.decoration"
+			:align-class="label.align" :color="label.color" :active="props.active" :window-class="props.rootClass" :window-style="rootStyle"
 			:selectable="props.selectable" :copyable="canCopy" />
-		<ExpandableText v-else-if="options" :options="options" :expanded="props.expanded" :size="props.size"
-			:font-class="fontClass" :decoration-class="decorationClass" :align-class="alignClass" :color-style="colorStyle" :selectable="props.selectable"
+		<ExpandableText v-else-if="options" :options="options" :expanded="props.expanded" :size="label.size"
+			:mark="label.mark" :box-class="label.box" :font-class="label.font" :decoration-class="label.decoration"
+			:align-class="label.align" :color-style="label.colorStyle" :selectable="props.selectable"
 			:window-class="props.rootClass" :window-style="rootStyle" :copyable="canCopy" @toggle="toggle" />
-		<!-- #ifdef APP -->
-		<text v-else class="mio-text-static" :class="staticClass" :style="colorStyle" :max-lines="lineLimit"
-			:user-select="props.selectable">{{ content }}</text>
-		<!-- #endif -->
 		<!-- #ifdef WEB -->
-		<TextClamp v-else-if="lineLimit > 1 && alignClass" class="mio-text-static" :class="staticClass"
-			:style="staticStyle" :text="content" :lines="lineLimit" :font="fontClass"
+		<TextClamp v-else-if="lineLimit > 1 && label.align" :class="staticClass"
+			:style="staticStyle" :text="content" :lines="lineLimit" :font="label.font" :mark="label.mark"
 			:center="props.align === 'center'" :selectable="props.selectable" />
 		<!-- #endif -->
+		<!-- 仅标记需要行内文字，背景随每行文字截止。 -->
+		<text v-else-if="label.mark && content" :class="staticClass" :style="staticStyle" :max-lines="lineLimit" :user-select="props.selectable"><text
+			class="mio-text-mark" :class="[label.font, label.decoration, lineLimit === 1 ? 'mio-text-single' : '']"
+			:style="label.colorStyle">{{ content }}</text></text>
+		<!-- #ifdef APP -->
+		<text v-else :class="staticClass" :style="label.colorStyle" :max-lines="lineLimit" :user-select="props.selectable">{{ content }}</text>
+		<!-- #endif -->
 		<!-- #ifndef APP -->
-		<text v-else class="mio-text-static" :class="staticClass" :style="staticStyle" :user-select="props.selectable">{{ content }}</text>
+		<text v-else :class="staticClass" :style="staticStyle" :user-select="props.selectable">{{ content }}</text>
 		<!-- #endif -->
 		<view v-if="canCopy" class="mio-text-copy-slot">
 			<TextCopy :text="props.text" @copy="emit('copy', $event)" @copy-error="emit('copyError')" />
@@ -38,6 +43,7 @@
 <script setup lang="ts">
 	// App Vapor 由原生文本限制行数，Web 与小程序由样式裁切多行。
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { textStyle } from './core/typography'
 	import TextCopy from './parts/copy.uvue'
 	import ExpandableText from './parts/expandable.uvue'
 	import TextMarquee from './parts/marquee.uvue'
@@ -51,22 +57,23 @@
 
 	defineOptions({ externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<MioTextProps>(), {
-		overflow: 'wrap', lines: 1, size: 'base', align: 'start', decoration: 'none',
+		overflow: 'wrap', lines: 1, strong: undefined, align: 'start', decoration: 'none',
 		expanded: undefined, expandText: '展开', collapseText: '收起', ellipsisPosition: 'end',
 		effect: 'none', transition: 'none', active: true, gap: 24, speed: 30
 	})
 	const emit = defineEmits<MioTextEmits>()
 	const canCopy = computed(() => props.copyable === true && props.text.length > 0)
-	const shimmer = computed(() => props.effect === 'shimmer' && props.overflow === 'wrap'
-		&& props.text.length > 0 && !/[\r\n]/.test(props.text))
-
+	const label = computed(() => textStyle(props))
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-	const colorStyle = computed(() => props.color ? 'color:' + props.color + ';' : '')
-	// 量测只依赖字号和字重。切换装饰或对齐时保留原有截断结果和动画进度。
-	const fontClass = computed(() => 'mio-t-' + props.size + (props.strong ? ' mio-text-strong' : ''))
-	const decorationClass = computed(() => props.decoration === 'underline' || props.decoration === 'line-through'
-		? 'mio-text-' + props.decoration : '')
-	const alignClass = computed(() => props.align === 'center' ? 'mio-text-center' : props.align === 'end' ? 'mio-text-end' : '')
+	const singleText = computed(() => props.text.length > 0 && !/[\r\n]/.test(props.text))
+	// 渐变和标记共用背景层。鸿蒙另行绘制的字形也无法保留斜体。
+	const canPaint = computed(() => {
+		// #ifdef APP-HARMONY
+		if (props.italic) return false
+		// #endif
+		return !props.code && !props.mark
+	})
+	const shimmer = computed(() => props.effect === 'shimmer' && props.overflow === 'wrap' && canPaint.value)
 
 	// -1 解除原生行数限制。只有单行展示才将显式换行换成空格。
 	const lineLimit = computed(() => {
@@ -91,10 +98,12 @@
 	}
 
 	const staticClass = computed(() => {
-		let classes = fontClass.value
-		if (decorationClass.value) classes += ' ' + decorationClass.value
+		if (props.code && !props.text) return 'mio-text-static'
+		const { box, font, decoration, align } = label.value
+		let classes = box + ' ' + font
+		if (decoration) classes += ' ' + decoration
 		if (props.selectable) classes += ' mio-text-selectable'
-		if (alignClass.value) classes += ' ' + alignClass.value
+		if (align) classes += ' ' + align
 		if (lineLimit.value > 0) classes += ' mio-text-ellipsis'
 		if (lineLimit.value === 1) classes += ' mio-text-single'
 		// #ifndef APP
@@ -102,14 +111,17 @@
 		// #endif
 		return classes
 	})
-	// #ifndef APP
-	const staticStyle = computed(() => lineLimit.value > 1
-		? colorStyle.value + '-webkit-line-clamp:' + lineLimit.value + ';' : colorStyle.value)
-	// #endif
+	const staticStyle = computed(() => {
+		// #ifndef APP
+		if (lineLimit.value > 1) return label.value.colorStyle + '-webkit-line-clamp:' + lineLimit.value + ';'
+		// #endif
+		return label.value.colorStyle
+	})
 </script>
 
 <style lang="scss" scoped>
 	@import './label.scss';
+	@include mio-text-backgrounds($fit: true);
 
 	.mio-text { position: relative; width: 100%; overflow: hidden; }
 	.mio-text-copyable {

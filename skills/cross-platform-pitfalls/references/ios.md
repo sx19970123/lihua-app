@@ -4,6 +4,12 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 嵌套文字能标记字形，代码底框需要独立排版
+
+2026-12-23，HBuilderV 5.38.2026112503-alpha、模拟器基座 5.38.101138、iPhone 17 Pro / iOS 27.2，独立工程 Vapor 字节码。对同一串中英文设置 Menlo、背景、左右内距和圆角，嵌在 `text` 里的 `text` 能显示字形背景和字体，未显示外层文字可以呈现的留白与圆角。
+
+[Text](../../../components/mio-text/mio-text.uvue) 的 `mark` 使用内层文字，让背景在各行末尾截止，保留独立的展开入口。`code` 直接装饰外层文字，按对齐方式设置 `align-self`，横向内距同时参与量测。复测明暗切换、长编号换行、首尾保留的中间省略、受控收展和停播后的短文对齐通过。iOS 真机的字体替换、原生选择和操作命中仍需复测。
+
 ## Flex 容器的 gap 未生效
 
 2026-12-22，HBuilderV 5.38.2026112503-alpha、iOS 模拟器基座 5.38.101138、iPhone 17e / iOS 27.2，Vapor bytecode 独立工程。用新包名排除缓存。横向 Flex 容器放两个 50px 宽的 view，内联和 class 设置 `gap: 12px` 均紧贴，动态从 0 改为 24px 也无间隔。改为第二项 `margin-left: 12px` 后间距正常。纵排、112px 宽换行、插槽内自定义组件、嵌套也未出现预期间距。class 中的 `row-gap` 和 `column-gap` 有非标准属性警告。

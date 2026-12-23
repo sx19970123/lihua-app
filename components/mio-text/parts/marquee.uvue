@@ -1,6 +1,6 @@
 <template>
 	<view ref="viewport" class="mio-text-window">
-		<view ref="track" class="mio-text-track" :class="scrolling ? 'mio-text-track-marquee' : ''"
+		<view ref="track" class="mio-text-track" :class="placement"
 			:style="trackStyle" :flatten="false">
 			<text :class="firstTextClass" :style="scrolling ? copyStyle : props.colorStyle" :user-select="props.selectable">{{ content }}</text>
 			<view v-if="scrolling" class="mio-text-gap" :style="gapStyle" />
@@ -21,6 +21,8 @@
 	const props = defineProps<MotionLineProps & {
 		/** 可见文字与副本共用的颜色。 */
 		colorStyle: string
+		/** 停播时让标记和代码底色贴合短文。 */
+		compact?: boolean
 		/** 等待和停止时省略超宽文字。 */
 		staticEllipsis: boolean
 		/** 两份文案之间的空白，单位 px。 */
@@ -34,11 +36,17 @@
 	const gap = computed(() => Number.isFinite(props.gap) ? Math.max(0, props.gap) : 24)
 	const speed = computed(() => Number.isFinite(props.speed) && props.speed > 0 ? props.speed : 30)
 	const distance = computed(() => lineWidth.value + gap.value)
+	const placement = computed(() => {
+		if (scrolling.value) return 'mio-text-track-marquee'
+		if (!props.compact || overflows.value) return ''
+		return props.alignClass === 'mio-text-center' ? 'mio-text-track-center'
+			: props.alignClass === 'mio-text-end' ? 'mio-text-track-end' : ''
+	})
 	const textClass = computed(() => props.fontClass + ' ' + props.decorationClass + ' mio-text-single' +
 		(!overflows.value && props.alignClass ? ' ' + props.alignClass : ''))
 	const firstTextClass = computed(() => textClass.value +
 		(props.selectable ? ' mio-text-selectable' : '') +
-		(scrolling.value ? ' mio-text-line' : ' mio-text-static') +
+		(scrolling.value ? ' mio-text-line' : props.compact ? ' mio-text-compact' : ' mio-text-static') +
 		(!scrolling.value && props.staticEllipsis ? ' mio-text-ellipsis' : ''))
 	const copyStyle = computed(() => 'width:' + lineWidth.value + 'px;' + props.colorStyle)
 	const gapStyle = computed(() => 'width:' + gap.value + 'px;')
@@ -71,6 +79,10 @@
 
 <style lang="scss" scoped>
 	@import './line.scss';
+	@include mio-text-backgrounds;
 	.mio-text-track { flex-direction: row; align-items: center; }
+	.mio-text-track-center { justify-content: center; }
+	.mio-text-track-end { justify-content: flex-end; }
+	.mio-text-compact { flex-shrink: 1; min-width: 0; }
 	.mio-text-gap { flex-shrink: 0; height: 1px; }
 </style>

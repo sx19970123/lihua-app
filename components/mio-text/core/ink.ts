@@ -1,13 +1,14 @@
 import { computed } from 'vue'
 import { darkPalette, lightPalette, readableColorOn, resolveSeed } from '@/utils/mio/components/color'
 import type { Motion } from '@/shared/mio/motion/index'
+import { textColor } from './typography'
 
 /** 静态、换文与循环共用字色。不可绘制或光带同色时保留原文。 */
 export function useTextInk(color: () => string | undefined, dark: () => boolean, shimmer: () => boolean) {
 	const palette = computed(() => dark() ? darkPalette : lightPalette)
 	const base = computed(() => {
 		const custom = color()
-		if (custom) return custom
+		if (custom) return textColor(custom, palette.value)
 		if (!shimmer()) return palette.value.emphasisColor
 		return dark() ? readableColorOn(palette.value.fourthColor, palette.value.emphasisBg) : palette.value.secondaryColor
 	})

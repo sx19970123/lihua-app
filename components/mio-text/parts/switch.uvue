@@ -5,10 +5,12 @@
 			<!-- #ifdef APP-HARMONY -->
 			<view class="mio-text-drawing">
 			<!-- #endif -->
-			<text ref="labels" class="mio-text-value" :class="[props.fontClass, props.decorationClass, props.alignClass,
+			<text ref="labels" class="mio-text-value" :class="[value ? props.fontClass : '', props.decorationClass, props.alignClass,
 				props.single ? 'mio-text-single mio-text-ellipsis' : '',
 				props.selectable && index === current ? 'mio-text-selectable' : '']"
-				:style="inkStyle" :flatten="false" :user-select="props.selectable && index === current">{{ value }}</text>
+				:style="inkStyle" :flatten="false" :user-select="props.selectable && index === current">{{ props.mark ? '' : value }}<text
+				v-if="props.mark && value" class="mio-text-mark" :class="[props.fontClass, props.decorationClass, props.single ? 'mio-text-single' : '']"
+				:style="inkStyle">{{ value }}</text></text>
 			<!-- #ifdef APP-HARMONY -->
 				<native-view v-if="props.transition === 'reveal' || props.shimmer" ref="surfaces" class="mio-text-surface" />
 			</view>
@@ -22,12 +24,13 @@
 	import { createMotion } from '@/shared/mio/motion/index'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { useTextInk } from '../core/ink'
+	import { textColor } from '../core/typography'
 	import { useTextSwitch, type SwitchProps } from '../core/switch'
 
 	const props = defineProps<SwitchProps>()
 	const theme = useMioTheme()
 	const ink = useTextInk(() => props.color, () => theme.isDark, () => props.shimmer)
-	const inkStyle = computed(() => ({ color: props.shimmer ? ink.base.value : props.color || 'var(--mio-emphasis-color)' }))
+	const inkStyle = computed(() => ({ color: props.shimmer ? ink.base.value : textColor(props.color || 'emphasis') }))
 	const placement = computed(() => props.alignClass === 'mio-text-center' ? 'mio-text-plane-center'
 		: props.alignClass === 'mio-text-end' ? 'mio-text-plane-end' : '')
 	const { viewport, hosts, labels, surfaces, texts, current, flow, page, checkLight } =
@@ -39,6 +42,7 @@
 
 <style lang="scss" scoped>
 	@import '../label.scss';
+	@include mio-text-backgrounds;
 
 	.mio-text-switch { position: relative; width: 100%; }
 	.mio-text-plane { width: 100%; flex-direction: row; }
