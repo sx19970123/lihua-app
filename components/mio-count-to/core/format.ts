@@ -1,4 +1,6 @@
-export type NumberFormat = { precision?: number, minDigits?: number, separator?: string }
+import type { MioCountToProps } from '../types'
+
+export type NumberFormat = Pick<MioCountToProps, 'precision' | 'minDigits' | 'separator' | 'decimalSeparator' | 'trimTrailingZeros'>
 export type NumberPart = { key: string, char: string }
 
 const MAX_PRECISION = 20
@@ -30,34 +32,36 @@ function roundDigits(digits: string, length: number): string {
 /** 两种动效共用舍入、整数补零和符号判断，取整为零后隐藏负号。 */
 function parts(value: number, options: NumberFormat) {
 	const { digits, scale } = decimal(value)
-	const { precision, minDigits, separator } = options
+	const { precision, minDigits, separator, decimalSeparator, trimTrailingZeros } = options
 	const places = Math.max(0, Math.min(MAX_PRECISION, Number.isFinite(precision) ? Math.trunc(precision!) : scale))
 	const width = Number.isFinite(minDigits) ? Math.max(1, Math.min(MAX_MIN_DIGITS, Math.trunc(minDigits!))) : 1
 	const rounded = roundDigits(digits, digits.length - scale + places).padStart(width + places, '0')
 	const point = rounded.length - places
+	const fraction = rounded.slice(point)
 	return {
 		sign: value < 0 && /[1-9]/.test(rounded) ? '-' : '',
 		integer: rounded.slice(0, point),
-		fraction: rounded.slice(point),
+		fraction: trimTrailingZeros ? fraction.replace(/0+$/, '') : fraction,
+		decimalSeparator: typeof decimalSeparator === 'string' ? decimalSeparator : '.',
 		separator: typeof separator === 'string' ? separator : ''
 	}
 }
 
 /** 渐变逐帧只生成文本，不分配各数位的滚动节点。 */
 export function formatNumber(value: number, options: NumberFormat = {}): string {
-	const { sign, integer, fraction, separator } = parts(value, options)
+	const { sign, integer, fraction, separator, decimalSeparator } = parts(value, options)
 	let text = sign + integer
 	if (separator && integer.length > 3) {
 		let i = integer.length % 3 || 3
 		text = sign + integer.slice(0, i)
 		for (; i < integer.length; i += 3) text += separator + integer.slice(i, i + 3)
 	}
-	return fraction ? text + '.' + fraction : text
+	return fraction ? text + decimalSeparator + fraction : text
 }
 
 /** 按相对小数点的位置复用列，增减位数时保持个位和小数各位的身份。 */
 export function splitNumber(value: number, options: NumberFormat = {}): NumberPart[] {
-	const { sign, integer, fraction, separator } = parts(value, options)
+	const { sign, integer, fraction, separator, decimalSeparator } = parts(value, options)
 	const result: NumberPart[] = []
 	if (sign) result.push({ key: 'sign', char: sign })
 	for (let i = 0; i < integer.length; i++) {
@@ -65,7 +69,7 @@ export function splitNumber(value: number, options: NumberFormat = {}): NumberPa
 		result.push({ key: 'i' + index, char: integer[i] })
 		if (separator && index > 0 && index % 3 === 0) result.push({ key: 's' + index, char: separator })
 	}
-	if (fraction) result.push({ key: 'point', char: '.' })
+	if (fraction && decimalSeparator) result.push({ key: 'point', char: decimalSeparator })
 	for (let i = 0; i < fraction.length; i++) result.push({ key: 'f' + (i + 1), char: fraction[i] })
 	return result
 }

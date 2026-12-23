@@ -1,17 +1,24 @@
 <template>
 	<view class="page-padding demo-page count-page">
-		<demo-header title="数字动效 CountTo" desc="切换统计周期看金额变化，连续点加减看数字进位和退位。" badge="展示" />
+		<demo-header title="数字动效 CountTo" desc="切换周期看金额变化，点加号看未读数从 29 进到 30。" badge="展示" />
 
 		<view class="demo-section">
 			<mio-card title="销售额" extra="连续计数">
 				<view class="count-preview">
-					<text class="mio-t-2xl mio-w-bold mio-c-emphasis count-currency">¥</text>
-					<mio-count-to v-if="mountedAmount" :from="0" :value="amount" :precision="2" separator=","
-						:tabular-digits="tabularDigits" :root-style="amountStyle" @finish="finished++" />
+					<mio-config-provider :config="money">
+						<mio-config-provider :config="localFormat">
+							<mio-count-to v-if="mountedAmount" :from="0" :value="amount" :precision="2" prefix="¥"
+								:tabular-digits="tabularDigits" :root-style="amountStyle" @finish="finished++" />
+						</mio-config-provider>
+					</mio-config-provider>
 				</view>
 				<mio-segmented v-model="period" :options="periods" />
 				<view class="demo-controls">
-					<mio-checkbox v-model:checked="tabularDigits" size="small" label="等宽数字" />
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="tabularDigits" size="small" label="等宽数字" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="local" size="small" label="逗号小数点" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="trim" size="small" label="去掉尾零" /></mio-space-item>
+					</mio-space>
 				</view>
 				<view class="demo-switch-row demo-mt-sm">
 					<text class="mio-t-sm mio-c-tertiary">已完成 {{ finished }} 次动画</text>
@@ -21,38 +28,58 @@
 		</view>
 
 		<view class="demo-section">
-			<mio-card title="数量调节" extra="逐位滚动">
-				<view class="count-preview">
-					<mio-button icon="minus" aria-label="减少数量" variant="filled" round
-						:disabled="quantity <= 0" @click="quantity--" />
-					<view class="count-quantity">
-						<mio-count-to mode="roll" :value="quantity" :duration="slow ? 800 : undefined"
-							separator="," :root-style="quantityStyle" />
+			<mio-card title="未读消息" extra="逐位滚动">
+				<mio-config-provider :config="motion">
+					<view class="count-preview">
+						<mio-badge :value="quantity">
+							<view class="count-anchor">
+								<mio-icon name="bell" :size="MIO_ICON_XL" color="var(--mio-primary)" />
+							</view>
+						</mio-badge>
+						<mio-count-to mode="roll" :value="quantity" separator="," root-class="count-quantity" :root-style="quantityStyle">
+							<template #suffix><text class="mio-t-sm mio-c-secondary count-unit">条</text></template>
+						</mio-count-to>
 					</view>
-					<mio-button icon="plus" aria-label="增加数量" variant="filled" round
-						:disabled="quantity >= 9999" @click="quantity++" />
+					<view class="demo-switch-row">
+						<mio-checkbox v-model:checked="essential" size="small" label="减少动效" />
+						<mio-stepper v-model="quantity" variant="pill" :max="9999" size="small" />
+					</view>
+				</mio-config-provider>
+				<view class="demo-controls">
+					<mio-space wrap gap="sm">
+						<mio-space-item v-for="n in [9, 29, 99, 999]" :key="n">
+							<mio-button variant="filled" size="small" :text="'设为 ' + n" @click="quantity = n" />
+						</mio-space-item>
+					</mio-space>
 				</view>
-				<view class="demo-switch-row">
-					<mio-checkbox v-model:checked="slow" label="慢放" />
-					<view class="demo-btn-row">
-						<mio-button type="text" size="small" text="回到 99" @click="quantity = 99" />
-						<view class="demo-btn-cell-gap">
-							<mio-button variant="filled" size="small" text="跳到 999" @click="quantity = 999" />
+				<text class="demo-hint">29 加到 30 时个位先动，减回 29 时十位先动。长按可连续加减，超过 99 条时徽标显示 99+。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="消息备注" extra="输入字数">
+				<mio-input v-model="note" :maxlength="100" placeholder="输入或粘贴备注">
+					<template #append>
+						<view class="count-limit">
+							<mio-count-to mode="roll" :value="note.length" suffix="/100" :root-style="limitStyle" />
 						</view>
-					</view>
+					</template>
+				</mio-input>
+				<view class="demo-switch-row demo-mt-sm">
+					<mio-button size="small" type="text" text="恢复 9 字" @click="note = initialNote" />
+					<mio-button size="small" type="text" text="清空" @click="note = ''" />
 				</view>
-				<text class="demo-hint">跳到 999 后点加号，再立即点减号，观察千位和分隔符如何收回。</text>
 			</mio-card>
 		</view>
 
 		<view class="demo-section">
 			<mio-card title="分钟与秒" extra="两位补零">
 				<view class="count-preview">
-					<mio-count-to mode="roll" :value="minutes" :min-digits="2" :root-class="clockClass" :root-style="clockStyle" />
+					<mio-count-to mode="roll" direction="down" :value="minutes" :min-digits="2" :root-class="clockClass" :root-style="clockStyle" />
 					<text class="mio-c-emphasis mio-w-bold count-colon" :class="large ? 'mio-t-2xl' : 'mio-t-base'">:</text>
-					<mio-count-to mode="roll" :value="seconds" :min-digits="2" :root-class="clockClass" :root-style="clockStyle" />
+					<mio-count-to mode="roll" direction="down" :value="seconds" :min-digits="2" :root-class="clockClass" :root-style="clockStyle" />
 				</view>
-				<mio-segmented v-model="time" :options="times" />
+				<mio-segmented v-model="time" :options="times" size="small" />
 				<view class="demo-controls">
 					<mio-space wrap gap="md">
 						<mio-space-item><mio-checkbox v-model:checked="tile" label="底色（root-class）" /></mio-space-item>
@@ -66,7 +93,11 @@
 
 <script setup lang="ts">
 	import { computed, nextTick, ref } from 'vue'
-	import { MIO_LEADING_2XL, MIO_LEADING_3XL, MIO_TEXT_2XL, MIO_TEXT_3XL } from '@/utils/mio/tokens'
+	import type { MioConfig } from '@/shared/mio/config/index'
+	import {
+		MIO_ICON_XL, MIO_LEADING_SM, MIO_LEADING_2XL, MIO_LEADING_3XL,
+		MIO_TEXT_SM, MIO_TEXT_2XL, MIO_TEXT_3XL
+	} from '@/utils/mio/tokens'
 
 	const amountStyle = { fontSize: MIO_TEXT_3XL + 'px', lineHeight: MIO_LEADING_3XL + 'px', fontWeight: '700' }
 	const quantityStyle = { fontSize: MIO_TEXT_2XL + 'px', lineHeight: MIO_LEADING_2XL + 'px', fontWeight: '700' }
@@ -75,6 +106,15 @@
 	const amount = computed(() => period.value === periods[0] ? 936.5 : period.value === periods[1] ? 12888.66 : 65432.1)
 	const mountedAmount = ref(true)
 	const tabularDigits = ref(true)
+	const money: MioConfig = { countTo: { separator: ',', decimalSeparator: '.', trimTrailingZeros: false } }
+	const local = ref(false)
+	const trim = ref(false)
+	const localFormat = computed<MioConfig | undefined>(() => local.value || trim.value ? {
+		countTo: {
+			separator: local.value ? '.' : undefined, decimalSeparator: local.value ? ',' : undefined,
+			trimTrailingZeros: trim.value || undefined
+		}
+	} : undefined)
 	const finished = ref(0)
 
 	// 重新挂载以重播 from 入场，切换统计周期则保留当前动画进度。
@@ -84,10 +124,14 @@
 		mountedAmount.value = true
 	}
 
-	const quantity = ref(99)
-	const slow = ref(false)
-	const times = [61, 60, 59, 9].map(value => ({ label: value + ' 秒', value: String(value) }))
-	const time = ref('60')
+	const quantity = ref(29)
+	const essential = ref(false)
+	const motion = computed<MioConfig | undefined>(() => essential.value ? { motion: 'essential' } : undefined)
+	const limitStyle = { fontSize: MIO_TEXT_SM + 'px', lineHeight: MIO_LEADING_SM + 'px', color: 'var(--mio-tertiary-color)' }
+	const initialNote = '下午三点开项目例会'
+	const note = ref(initialNote)
+	const times = [60, 59, 40, 39, 9].map(value => ({ label: value + '秒', value: String(value) }))
+	const time = ref('40')
 	const minutes = computed(() => Math.floor(Number(time.value) / 60))
 	const seconds = computed(() => Number(time.value) % 60)
 	const tile = ref(true)
@@ -112,11 +156,17 @@
 		padding-top: var(--mio-gap-md);
 		padding-bottom: var(--mio-gap-xl);
 	}
-	.count-currency { margin-right: var(--mio-gap-xs); }
-	.count-quantity {
-		width: 120px;
+	.count-anchor {
+		width: 44px;
+		height: 44px;
 		align-items: center;
+		justify-content: center;
+		border-radius: var(--mio-radius-md);
+		background-color: var(--mio-secondary-bg);
 	}
+	.count-quantity { margin-left: var(--mio-gap-xl); }
+	.count-unit { margin-left: var(--mio-gap-xs); }
+	.count-limit { width: 60px; align-items: flex-end; }
 	.count-colon { margin: 0 var(--mio-gap-sm); }
 	.count-tile {
 		padding: var(--mio-gap-sm) var(--mio-gap-md);

@@ -73,6 +73,8 @@ export function createApp() {
 | 公共 | `size`、`round`、`disabled`、`readonly`、`motion`、`frameRate`、`haptic`、`theme`。各组件按能力选用 |
 | [Icon](../mio-icon/README.md) | `opticalAlignment`、`motion`、`frameRate`。旋转开关 `spin` 由实例决定 |
 | [Text](../mio-text/types.ts) | `motion`、`frameRate`。仅必要动效时直接收展、替换文案，跑马灯和整段扫光保持静态 |
+| [Badge](../mio-badge/types.ts) | `motion`、`frameRate`、`max`、`showZero`、`bordered`。默认上限 99、隐藏数字零、关闭描边，显式 0 和 false 优先 |
+| [CountTo](../mio-count-to/types.ts) | `motion`、`frameRate`、`direction`、`tabularDigits`、`separator`、`decimalSeparator`、`trimTrailingZeros`。仅必要动效时直接显示目标值 |
 | [Divider](../mio-divider/types.ts) | `type`、`hairline`。默认细实线，文案、溢出策略、方向和间距由实例决定 |
 | [Space](../mio-space/README.md) | `gap`。省略时继承，成对间距按水平、垂直整体替换。实例显式传 0 或 `none` 可关闭间距 |
 | [Button](../mio-button/types.ts) | `size`、`round`、`disabled`、`opticalAlignment`、`color` |

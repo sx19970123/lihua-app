@@ -1,29 +1,52 @@
 <template>
-	<view class="mio-count-to" :class="props.rootClass" :style="style.root">
+	<view ref="viewport" class="mio-count-to" :class="props.rootClass" :style="style.root">
+		<slot name="prefix">
+			<text v-if="props.prefix" class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ props.prefix }}</text>
+		</slot>
 		<view v-if="props.mode === 'roll'" class="mio-count-to-window" :style="layout.window">
+			<!-- #ifdef APP -->
+			<template v-for="glyph in layout.glyphs" :key="glyph.id">
+				<text ref="nodes" :id="nodePrefix + glyph.id" class="mio-t-base mio-c-emphasis mio-count-to-glyph"
+					:flatten="false" :style="glyph.style">{{ glyph.char }}</text>
+				<text v-if="glyph.soft" ref="nodes" :id="nodePrefix + glyph.id + '-soft'"
+					class="mio-t-base mio-c-emphasis mio-count-to-glyph" :flatten="false" :style="glyph.soft">{{ glyph.char }}</text>
+				<text v-if="glyph.deep" ref="nodes" :id="nodePrefix + glyph.id + '-deep'"
+					class="mio-t-base mio-c-emphasis mio-count-to-glyph" :flatten="false" :style="glyph.deep">{{ glyph.char }}</text>
+			</template>
+			<!-- #endif -->
+			<!-- #ifndef APP -->
 			<text v-for="glyph in layout.glyphs" :key="glyph.id" class="mio-t-base mio-c-emphasis mio-count-to-glyph"
 				:style="glyph.style">{{ glyph.char }}</text>
+			<!-- #endif -->
 		</view>
-		<tabular-number v-else-if="props.tabularDigits" :text="text" :text-style="style.text" />
+		<tabular-number v-else-if="tabular" :text="text" :text-style="style.text" />
 		<text v-else class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ text }}</text>
+		<slot name="suffix">
+			<text v-if="props.suffix" class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ props.suffix }}</text>
+		</slot>
 	</view>
 </template>
 
 <script setup lang="ts">
-	// 第二级，App/Web 共用帧调度，小程序由同一播放器回退到定时器。
+	// 第三级，共用数位轨迹。App 可把等宽换字交给 Motion 节点动画，Web 和微信直接柔化单字前景。
 	import { computed } from 'vue'
-	import { layoutColumns } from './core/layout'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { useRollLayout } from './core/layout'
 	import { numberStyle } from '@/shared/mio/number-style'
 	import TabularNumber from '@/shared/mio/tabular-number.uvue'
 	import { useNumberMotion } from './core/motion'
 	import type { MioCountToEmit, MioCountToProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
-	const props = withDefaults(defineProps<MioCountToProps>(), { mode: 'count', direction: 'auto', minDigits: 1, separator: '' })
+	const props = withDefaults(defineProps<MioCountToProps>(), {
+		mode: 'count', minDigits: 1, tabularDigits: undefined, trimTrailingZeros: undefined
+	})
 	const emit = defineEmits<MioCountToEmit>()
-	const { text, columns, setHidden } = useNumberMotion(props, () => emit('finish'))
+	defineSlots<{ prefix(): unknown, suffix(): unknown }>()
 	const style = computed(() => numberStyle(props.rootStyle))
-	const layout = computed(() => layoutColumns(columns.value, style.value))
+	const { text, columns, tabular, viewport, nodes, nodePrefix, setHidden } =
+		useNumberMotion(props, style, createMotion, () => emit('finish'))
+	const layout = useRollLayout(columns, () => style.value)
 
 	onPageHide(() => setHidden(true))
 	onPageShow(() => setHidden(false))
@@ -38,7 +61,7 @@
 		flex-shrink: 0;
 	}
 
-	.mio-count-to-text { white-space: nowrap; }
+	.mio-count-to-text { white-space: pre; }
 
 	.mio-count-to-window {
 		position: relative;
@@ -49,7 +72,8 @@
 	.mio-count-to-glyph {
 		position: absolute;
 		top: 0;
+		overflow: visible;
 		text-align: center;
-		white-space: nowrap;
+		white-space: pre;
 	}
 </style>

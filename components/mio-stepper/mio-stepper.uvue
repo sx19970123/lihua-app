@@ -27,7 +27,8 @@
 								<view v-if="inlineEdit" class="mio-stepper-edit-hint">
 									<mio-icon name="edit" :size="MIO_ICON_SIZE.small" :color="hintColor" />
 								</view>
-								<mio-count-to :value="readout.value" mode="roll" :precision="readout.precision" :duration="collapsed ? 0 : duration" :root-style="textStyle" />
+								<mio-count-to :value="readout.value" mode="roll" :precision="readout.precision"
+									separator="" decimal-separator="." :trim-trailing-zeros="false" :root-style="textStyle" />
 							</view>
 							<view v-if="inlineEdit && editing" class="mio-stepper-focus" :style="focusStyle" />
 						</view>
@@ -51,7 +52,8 @@
 
 <script setup lang="ts">
 	// 第三级，触摸共用同一套交互，Web 补充窗口级鼠标松开和失焦处理。
-	import { computed } from 'vue'
+	import { computed, provide } from 'vue'
+	import { COUNT_TO_INSTANT_KEY, COUNT_TO_REPEAT_KEY } from '@/shared/mio/count-to-context'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { MIO_HIT_SIZE, MIO_ICON_SIZE } from '@/utils/mio/tokens'
@@ -67,11 +69,14 @@
 	})
 	const emit = defineEmits<StepperEmit>()
 	const model = useStepperModel(props, emit)
-	const { value, precision, atMin, atMax, locked, editing, draft, duration, canEdit, beginEdit, onFocus, onInput, finishEdit } = model
-	const { active, touchStart, touchMove, touchEnd, mouseDown, reset } = useStepperInteraction(props, model)
+	const { value, precision, atMin, atMax, locked, editing, draft, canEdit, beginEdit, onFocus, onInput, finishEdit } = model
+	const { active, isRepeating, touchStart, touchMove, touchEnd, mouseDown, reset } = useStepperInteraction(props, model)
 	const { split, pill, round, separate, textStyle, unitStyle, inputStyle, digitStyle, alignEnd, inlineEdit, numberStyle,
 		hintColor, focusStyle, surface, capsule, iconSize, button } = useStepperAppearance(props, useMioTheme(), model)
 	const collapsed = computed(() => separate.value && model.scale.value.min === 0 && value.value === 0)
+	const instant = computed(() => collapsed.value || !props.animated || !model.stepped.value)
+	provide(COUNT_TO_INSTANT_KEY, instant)
+	provide(COUNT_TO_REPEAT_KEY, isRepeating)
 	const { offset, reveal, settle } = useStepperMotion(props, active, collapsed)
 	// 按键归零时带着原数字收起，手动输入的 0 已经可见，直接沿用。
 	const readout = computed<{ value: number, precision: number, style: typeof digitStyle.value }>(previous => {

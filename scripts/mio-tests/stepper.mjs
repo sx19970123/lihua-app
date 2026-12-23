@@ -35,7 +35,7 @@ async function setup(t, props = {}, targets, accept = value => value) {
 }
 
 test('Stepper 默认不能直接输入，点按松手才增加一步并轻震一次', async t => {
-    const { model, start, end, tick, active, events, pulses } = await setup(t, { min: 1, step: 2 })
+    const { model, start, end, tick, active, events, pulses, instant } = await setup(t, { min: 1, step: 2 })
     assert.equal(model.value.value, 1)
     model.beginEdit()
     assert.equal(model.editing.value, false)
@@ -51,7 +51,7 @@ test('Stepper 默认不能直接输入，点按松手才增加一步并轻震一
     tick(500)
     assert.equal(active.value, 0)
     assert.equal(model.value.value, 3)
-    assert.ok(model.duration.value > 0)
+    assert.equal(instant.value, false)
     assert.deepEqual(events, [['update:modelValue', 3], ['change', 3]])
     assert.deepEqual(pulses, ['light'])
 })
@@ -233,13 +233,13 @@ test('Stepper 仅一体式使用 shape，其他外观下更改形状不会打断
 })
 
 test('Stepper 长按满 350ms 生效，之后每 150ms 一步，父级逐次回写不中断，松手只提交一次', async t => {
-    const { model, start, end, tick, set, events, pulses } = await setup(t, { modelValue: 10, step: 0.25 })
+    const { model, start, end, tick, set, events, pulses, instant } = await setup(t, { modelValue: 10, step: 0.25 })
     start(-1)
     tick(349)
     assert.deepEqual(events, [])
     tick(1)
     assert.deepEqual(events, [['update:modelValue', 9.75]])
-    assert.ok(model.duration.value > 0 && model.duration.value < 150)
+    assert.equal(instant.value, false)
     await set({ modelValue: 9.75 })
     tick(149)
     assert.equal(model.value.value, 9.75)
@@ -258,13 +258,13 @@ test('Stepper 长按满 350ms 生效，之后每 150ms 一步，父级逐次回�
 })
 
 test('Stepper 从零长按到上限停住，释放后可立即反向，关闭数字动画仍能步进', async t => {
-    const { start, tick, model, end, events } = await setup(t, { variant: 'collapsible', animated: false, max: 3, step: 2 })
+    const { start, tick, model, end, events, instant } = await setup(t, { variant: 'collapsible', animated: false, max: 3, step: 2 })
     start()
     tick(350)
     tick(150)
     tick(600)
     assert.equal(model.atMax.value, true)
-    assert.equal(model.duration.value, 0)
+    assert.equal(instant.value, true)
     assert.deepEqual(events, [['update:modelValue', 2], ['update:modelValue', 3]])
     end()
     start()
@@ -330,7 +330,7 @@ test('Stepper 小程序长按中途滚动或取消，只结算已同步的值', 
 })
 
 test('Stepper 聚焦保留原值，再次点入不重置草稿，确认和失焦只提交一次', async t => {
-    const { model, input, events } = await setup(t, { editable: true, modelValue: 12.25, step: 0.25, unit: 'kg' })
+    const { model, input, events, instant } = await setup(t, { editable: true, modelValue: 12.25, step: 0.25, unit: 'kg' })
     model.beginEdit()
     model.onFocus()
     model.onFocus()
@@ -344,7 +344,7 @@ test('Stepper 聚焦保留原值，再次点入不重置草稿，确认和失焦
     model.finishEdit(true)
     await nextTick()
     assert.equal(model.editing.value, false)
-    assert.equal(model.duration.value, 0)
+    assert.equal(instant.value, true)
     assert.deepEqual(events, [['focus'], ['update:modelValue', 13.25], ['change', 13.25], ['blur']])
 })
 

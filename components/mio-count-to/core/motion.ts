@@ -1,97 +1,170 @@
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { createSliderPlayback } from '@/utils/mio/slider-motion'
-import { decimalPlaces, formatNumber, splitNumber } from './format'
-import { planRoll, restingColumns } from './roll'
-import type { Column } from './roll'
+import { computed, getCurrentInstance, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
+import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+import { COUNT_TO_INSTANT_KEY, COUNT_TO_REPEAT_KEY } from '@/shared/mio/count-to-context'
+import type { Motion } from '@/shared/mio/motion/index'
+import type { numberStyle } from '@/shared/mio/number-style'
+import { useProgressVisibility } from '@/shared/mio/progress/visibility'
+import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+import { decimalPlaces, formatNumber, splitNumber, type NumberFormat } from './format'
+import { createNumberPlayer } from './player'
+import { planRoll, restingColumns, type Column } from './roll'
 import type { MioCountToProps } from '../types'
 
-/** 管理目标值与正在显示的帧。首次挂载后只有 value 的变化启动新动画。 */
-export function useNumberMotion(props: MioCountToProps, finish: () => void) {
+type Display = string | Column[]
+
+/** 目标均已静止。同样的字串也要核对位次，例如隐藏小数点时的个位和十分位。 */
+function sameDisplay(a: Display, b: Display) {
+	if (typeof a === 'string' || typeof b === 'string') return a === b
+	return a.length === b.length && a.every((c, i) => c.key === b[i].key && c.layers[0].char === b[i].layers[0].char)
+}
+
+/** 实例管理数值，排版与动效偏好按字段继承。 */
+export function useNumberMotion(props: MioCountToProps, style: Readonly<Ref<ReturnType<typeof numberStyle>>>,
+	create: () => Motion, finish: () => void) {
+	const config = useMioComponentConfig('countTo')
+	const instant = inject(COUNT_TO_INSTANT_KEY, null)
+	const repeating = inject(COUNT_TO_REPEAT_KEY, null)
+	const reduced = useReducedMotion()
+	const direct = computed(() => instant?.value || reduced.value || config.get('motion') === 'essential')
+	const tabular = computed(() => props.tabularDigits ?? config.get('tabularDigits') ?? false)
+	// Provider 可整体替换。只有最终显示格式发生变化才需要打断并重新排版。
+	const format = computed<NumberFormat>(previous => {
+		const { precision, minDigits } = props
+		const separator = props.separator ?? config.get('separator') ?? ''
+		const decimalSeparator = props.decimalSeparator ?? config.get('decimalSeparator') ?? '.'
+		const trimTrailingZeros = props.trimTrailingZeros ?? config.get('trimTrailingZeros') ?? false
+		if (previous && previous.precision === precision && previous.minDigits === minDigits &&
+			previous.separator === separator && previous.decimalSeparator === decimalSeparator &&
+			previous.trimTrailingZeros === trimTrailingZeros) return previous
+		return { precision, minDigits, separator, decimalSeparator, trimTrailingZeros }
+	})
+	const value = computed(() => Number.isFinite(props.value) ? props.value : 0)
 	const text = ref('')
 	const columns = shallowRef<Column[]>([])
-	const playback = createSliderPlayback()
-	const value = computed(() => Number.isFinite(props.value) ? props.value : 0)
-	let target = Number.isFinite(props.from) ? props.from! : value.value
-	let current = target
-	let places = decimalPlaces(current)
+	const playing = ref(false)
+	const viewport = shallowRef<UniElement | null>(null)
+	const instance = getCurrentInstance()!
+	const nodePrefix = 'mio-count-' + instance.uid + '-'
+	const player = createNumberPlayer(create, () => config.get('frameRate'), style, columns, nodePrefix)
+	const inView = useProgressVisibility(viewport, playing, instance.proxy, '.mio-count-to')
 	let hidden = false
-	let playing = false
+	const from = Number.isFinite(props.from) ? props.from! : value.value
+	const initialSkip = from !== value.value && (direct.value || pageHidden())
+	let target = initialSkip ? value.value : from
+	let goal = display(target)
+	let current = target
+	let places = 0
 
-	// 落位时按目标重新格式化，清除过渡期间临时增加的小数位或列。
+	function pageHidden() {
+		// #ifdef WEB
+		if (typeof document !== 'undefined' && document.hidden) return true
+		// #endif
+		return hidden
+	}
+
+	/** 每次改值只排版一次目标，供判重、规划和最终落位共用。 */
+	function display(n: number, previous?: Display): Display {
+		if (props.mode !== 'roll') return formatNumber(n, format.value)
+		return restingColumns(splitNumber(n, format.value), Array.isArray(previous) ? previous : undefined)
+	}
+
+	/** 到达目标时用原值重排，插值误差、临时精度和退场列都不会留到下一轮。 */
 	function settle() {
-		playing = false
+		playing.value = false
 		current = target
-		places = decimalPlaces(target)
-		if (props.mode === 'roll') columns.value = restingColumns(splitNumber(target, props))
-		else text.value = formatNumber(target, props)
+		if (typeof goal === 'string') {
+			places = decimalPlaces(target)
+			text.value = goal
+			if (columns.value.length) columns.value = []
+		} else columns.value = goal
 	}
 
-	// 中途改值沿用上一段的显示精度，避免把插值的浮点尾数带入新动画。
-	function countTo(next: number) {
-		const start = current
+	function complete() {
+		settle()
+		if (!pageHidden()) finish()
+	}
+
+	/** 中途改值沿用上一段的显示精度，避免从插值的浮点尾数推断精度。 */
+	function count(next: number) {
 		places = Math.max(places, decimalPlaces(next))
-		const precision = Number.isFinite(props.precision) ? props.precision : places
-		const format = { precision, minDigits: props.minDigits, separator: props.separator }
-		return (p: number) => {
-			current = start * (1 - p) + next * p
-			text.value = formatNumber(current, format)
-		}
+		const options = { ...format.value, precision: Number.isFinite(props.precision) ? props.precision : places }
+		player.count(current, next, options.precision === 0, value => {
+			current = value
+			text.value = formatNumber(current, options)
+		}, complete)
 	}
 
-	// 只在目标变化时选定本次滚动方向，仍可见的目标字符从当前偏移回到中心。
-	function rollTo(next: number) {
-		const up = props.direction === 'up' || (props.direction !== 'down' && next > target)
-		const sample = planRoll(columns.value, splitNumber(next, props), up ? 1 : -1)
-		return (p: number) => { columns.value = sample(p) }
-	}
-
-	// 只为最新一次变化派发完成事件。页面隐藏时直接同步目标。
+	/** 只有目标变化才起播。方向和刷新率在起播时读取，不打断进行中的一段。 */
 	function update(next: number) {
 		if (next === target) return
-		const roll = props.mode === 'roll'
-		const duration = Number.isFinite(props.duration) ? props.duration! : roll ? 200 : 1000
-		if (hidden || duration <= 0) {
-			playback.cancel()
-			target = next
-			settle()
-			if (!hidden) finish()
+		const previous = target
+		const previousGoal = goal
+		target = next
+		const nextGoal = display(next, previousGoal)
+		const unchanged = sameDisplay(goal, nextGoal)
+		if (!unchanged) goal = nextGoal
+		if (pageHidden() || direct.value || !inView.value) {
+			player.cancel()
+			complete()
 			return
 		}
-		const render = roll ? rollTo(next) : countTo(next)
-		target = next
-		playing = true
-		playback.play(elapsed => {
-			if (elapsed >= duration) return true
-			if (elapsed > 0) render(1 - (1 - elapsed / duration) ** 3)
-			return false
-		}, () => {
-			settle()
-			finish()
+		if (unchanged) {
+			if (!playing.value) complete()
+			return
+		}
+		const rapid = playing.value || repeating?.() === true
+		player.cancel(true)
+		playing.value = true
+		if (typeof goal === 'string') return count(next)
+		const plan = planRoll(columns.value, goal, next - previous, {
+			direction: props.direction ?? config.get('direction'),
+			previous: rapid && typeof previousGoal !== 'string' ? previousGoal : undefined
 		})
+		player.roll(plan, complete)
 	}
 
-	// 隐藏后取消旧帧，返回页面时从最新值继续。
-	function setHidden(hide: boolean) {
-		hidden = hide
-		if (hidden) {
-			playback.cancel()
+	function stopIfHidden() {
+		if (playing.value && pageHidden()) {
+			player.cancel()
 			settle()
 		}
 	}
 
+	function setHidden(hide: boolean) {
+		hidden = hide
+		stopIfHidden()
+	}
+
+	// Web 切换标签不一定触发页面隐藏。静止时只在改值前读一次可见性。
+	// #ifdef WEB
+	watch(playing, (active, _, cleanup) => {
+		if (!active || typeof document === 'undefined') return
+		document.addEventListener('visibilitychange', stopIfHidden)
+		cleanup(() => document.removeEventListener('visibilitychange', stopIfHidden))
+		stopIfHidden()
+	}, { flush: 'post' })
+	// #endif
+	watch(inView, visible => {
+		if (!visible && playing.value) {
+			player.cancel()
+			complete()
+		}
+	})
 	settle()
-	onMounted(() => update(value.value))
-	// 同一帧从直接落位切回滚动时，先应用配置，再启动本次改值。
-	const settings = computed(() => [props.mode, props.precision, props.minDigits, props.separator, props.duration])
-	watch([value, settings], ([next, config], [, previous]) => {
-		if (config !== previous) {
-			const completed = playing && next === target
-			playback.cancel()
+	onMounted(() => {
+		if (initialSkip && !pageHidden() && target === value.value) finish()
+		else update(value.value)
+	})
+	watch([value, format, () => props.mode, direct], ([next, options, mode, skip], [, oldOptions, oldMode]) => {
+		if (options !== oldOptions || mode !== oldMode || (skip && playing.value)) {
+			const completed = playing.value && next === target
+			player.cancel()
+			if (options !== oldOptions || mode !== oldMode) goal = display(target)
 			settle()
-			if (completed) finish()
+			if (completed && !pageHidden()) finish()
 		}
 		update(next)
 	})
-	onBeforeUnmount(playback.cancel)
-	return { text, columns, setHidden }
+	onBeforeUnmount(player.dispose)
+	return { text, columns, tabular, viewport, nodes: player.nodes, nodePrefix, setHidden }
 }

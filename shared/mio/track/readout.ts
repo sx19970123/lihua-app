@@ -6,7 +6,7 @@ export const VALUE_PUSH_SPEED = 1.25
 export const VALUE_SNAP_AT = 0.6
 /** 更长的文案由单个文字节点排版。 */
 export const MAX_VALUE_GLYPHS = 8
-const VALUE_BLUR_PX = 3
+export const VALUE_BLUR_PX = 3
 
 export type ValueEnd = 'start' | 'end'
 export type ValueSide = ValueEnd | 'middle'
@@ -43,6 +43,11 @@ export function valueGlyphs(label: ReturnType<typeof valueSize>, side: ValueSide
 	})
 }
 
+/** 数字前景的同色柔化轮廓。偏移量只用于将窗口外的字形投影回原位。 */
+export function valueShadow(color: string, radius: number, offsetY = 0) {
+	return '0px ' + offsetY + 'px ' + radius + 'px ' + color
+}
+
 /** 只柔化穿过管口的字。逐渐减淡实字，用同色、零偏移的阴影保留轮廓，不模糊下方的进度色。 */
 export function valueInk(color: string, depth: number) {
 	// 字体越过管口大半时已接近完全裁掉。限制阴影档位，减少慢拖时重复更新文字样式。
@@ -51,7 +56,7 @@ export function valueInk(color: string, depth: number) {
 	if (!soft) return { color, textShadow: 'none' }
 	return {
 		color: alpha(color, 1 - 0.875 * soft),
-		textShadow: '0px 0px ' + VALUE_BLUR_PX * soft + 'px ' + alpha(color, soft)
+		textShadow: valueShadow(alpha(color, soft), VALUE_BLUR_PX * soft)
 	}
 }
 

@@ -1,54 +1,98 @@
 <template>
 	<view class="mio-badge" :class="[slots.default ? 'mio-badge-anchor' : '', props.rootClass]" :style="resolvedRootStyle">
 		<slot />
-		<view v-if="slots.badge || dot || label !== ''" :class="slots.default ? 'mio-badge-attached' : ''">
-			<slot name="badge">
-				<view v-if="dot" class="mio-badge-dot" />
-				<view v-else class="mio-badge-pill">
-					<text class="mio-t-2xs mio-badge-label">{{ label }}</text>
-				</view>
-			</slot>
+		<view v-if="content" class="mio-badge-box" :class="slots.default ? 'mio-badge-attached' : ''"
+			:style="slots.default ? positionStyle : {}">
+			<view ref="mark" :flatten="false" class="mio-badge-mark" :class="hiddenStart ? 'mio-badge-start' : ''"
+				:style="fallbackStyle">
+				<slot v-if="content.kind === 'custom'" name="badge" />
+				<template v-else>
+					<view v-if="bordered" class="mio-badge-border" />
+					<view class="mio-badge-face" :class="content.kind === 'dot' ? 'mio-badge-dot' : 'mio-badge-pill'"
+						:style="[colors.background, faceStyle]">
+						<view v-if="content.kind !== 'dot'" class="mio-badge-label" :style="labelBox">
+							<template v-if="content.kind === 'number'">
+								<mio-config-provider :config="digitConfig">
+									<mio-count-to mode="roll" :value="content.amount" separator="" decimal-separator="." :root-style="labelStyle" />
+								</mio-config-provider>
+								<view v-if="plus > 0" class="mio-badge-plus" :style="plusStyle">
+									<text class="mio-t-2xs mio-badge-text" :style="labelStyle">+</text>
+								</view>
+							</template>
+							<text v-else class="mio-t-2xs mio-badge-text" :style="labelStyle">{{ content.text }}</text>
+						</view>
+					</view>
+				</template>
+			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import type { StyleValue } from 'vue'
+	// 第三级。显隐由 Motion 变换内层节点，定位和点击区域始终跟随锚点。
+	import { computed, onBeforeUpdate, ref } from 'vue'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { createMotion } from '@/shared/mio/motion/index'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { MIO_LEADING_2XS, MIO_TEXT_2XS } from '@/utils/mio/tokens'
+	import {
+		badgeClipWidth, badgeColors, badgePosition, resolveBadge, type BadgeContent,
+		DOT_SIZE, PILL_HEIGHT, MIN_LABEL_WIDTH, PLUS_WIDTH
+	} from './core/model'
+	import { useBadgeMotion } from './core/motion'
+	import type { MioBadgeProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
-
-	const props = withDefaults(defineProps<{
-		// 两个样式属性作用于徽标外层容器，锚定模式下包含目标元素和角标。
-		rootClass?: string
-		rootStyle?: StyleValue
-		// 正数时显示数字角标。
-		value?: number
-		// 只显示红点，忽略数字。
-		dot?: boolean
-		// 超出上限时在上限后追加加号。
-		max?: number
-	}>(), {
-		value: 0,
-		dot: false,
-		max: 99
+	const props = withDefaults(defineProps<MioBadgeProps>(), {
+		dot: false, showZero: undefined, bordered: undefined, position: 'top-right'
 	})
+	const slots = defineSlots<{
+		/** 需要附着角标的目标元素。省略时独立展示。 */
+		default?(): unknown
+		/** 完整替换内置徽标，优先于圆点、数字和文字。 */
+		badge?(): unknown
+	}>()
+	// 父级可以动态增删插槽，slots 自身不会触发计算属性更新。
+	const custom = ref(Boolean(slots.badge))
+	onBeforeUpdate(() => { custom.value = Boolean(slots.badge) })
 
+	const config = useMioComponentConfig('badge')
+	const bordered = computed(() => props.bordered ?? config.get('bordered') ?? false)
+	const target = computed<BadgeContent | null>(previous => resolveBadge(props.value, custom.value, props.dot,
+		props.max ?? config.get('max') ?? 99, props.showZero ?? config.get('showZero') ?? false, previous))
+	const preferences = computed(() => ({ motion: config.get('motion'), frameRate: config.get('frameRate') }))
+	const { mark, content, pill, plus, hiddenStart, fallbackStyle, setHidden } = useBadgeMotion(target, preferences, createMotion)
+	// 只传给内置的数字，默认插槽和自定义角标保留调用方自己的动效偏好。
+	const numeric = computed(() => target.value?.kind === 'number')
+	const digitConfig = computed(() => ({ countTo: numeric.value
+		? preferences.value : { motion: 'essential' as const } }))
+
+	const theme = useMioTheme()
+	const colors = computed(() => badgeColors(props.color, theme.isDark))
+	const labelStyle = computed(() => ({
+		fontSize: MIO_TEXT_2XS + 'px', lineHeight: MIO_LEADING_2XS + 'px', color: colors.value.ink
+	}))
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-	const slots = useSlots()
-	const label = computed((): string => {
-		if (props.value <= 0 || !Number.isFinite(props.value)) return ''
-		const max = Number.isFinite(props.max) && props.max >= 0 ? Math.floor(props.max) : 99
-		return props.value > max ? max + '+' : String(props.value)
+	const positionStyle = computed(() => badgePosition(props.position, props.offset))
+	const clipWidth = computed(() => badgeClipWidth(content.value))
+	const faceStyle = computed(() => {
+		if (pill.value === 1) return { height: PILL_HEIGHT + 'px' }
+		if (content.value?.kind === 'dot') return { width: DOT_SIZE + 'px', height: DOT_SIZE + 'px' }
+		return {
+			height: DOT_SIZE + (PILL_HEIGHT - DOT_SIZE) * pill.value + 'px',
+			maxWidth: DOT_SIZE + clipWidth.value * pill.value + 'px'
+		}
 	})
+	const labelBox = computed(() => ({ minWidth: MIN_LABEL_WIDTH + 'px', opacity: pill.value }))
+	const plusStyle = computed(() => ({ width: PLUS_WIDTH * plus.value + 'px', opacity: plus.value }))
+
+	onPageHide(() => setHidden(true))
+	onPageShow(() => setHidden(false))
 </script>
 
 <style lang="scss">
 	@import '@/styles/mio/typography.scss';
-
-	$badge-dot-size: 8px;
-	$badge-offset: -4px;
-	$badge-pill-height: 18px;
 
 	.mio-badge {
 		position: relative;
@@ -60,32 +104,63 @@
 		align-self: flex-start;
 	}
 
+	.mio-badge-box { overflow: visible; }
+
 	.mio-badge-attached {
 		position: absolute;
-		top: $badge-offset;
-		right: $badge-offset;
 		pointer-events: none;
 	}
 
-	.mio-badge-dot {
-		width: $badge-dot-size;
-		height: $badge-dot-size;
+	.mio-badge-mark {
+		position: relative;
+		overflow: visible;
+	}
+
+	.mio-badge-start { opacity: 0; }
+
+	.mio-badge-border {
+		position: absolute;
+		left: -1.5px;
+		top: -1.5px;
+		right: -1.5px;
+		bottom: -1.5px;
 		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-emphasis-bg);
+	}
+
+	.mio-badge-face {
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--mio-radius-full);
+		overflow: hidden;
+	}
+
+	.mio-badge-dot {
 		background-color: var(--mio-danger);
 	}
 
 	.mio-badge-pill {
-		height: $badge-pill-height;
-		min-width: $badge-pill-height;
 		padding-left: var(--mio-gap-xs);
 		padding-right: var(--mio-gap-xs);
-		align-items: center;
-		justify-content: center;
-		border-radius: var(--mio-radius-full);
 		background-color: var(--mio-danger-solid);
 	}
 
 	.mio-badge-label {
-		color: var(--mio-on-color);
+		flex-shrink: 0;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.mio-badge-plus {
+		flex-shrink: 0;
+		align-items: center;
+		overflow: hidden;
+	}
+
+	.mio-badge-text {
+		flex-shrink: 0;
+		white-space: pre;
 	}
 </style>

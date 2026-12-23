@@ -32,7 +32,7 @@ export function useStepperInteraction(props: StepperProps, model: ReturnType<typ
 		if (repeated && model.requested.value !== model.value.value) return
 		if (!repeated) initial = model.value.value
 		repeated = true
-		if (model.advance(direction, true) && model.allowed(direction)) timer = setTimeout(repeat, INTERVAL_MS)
+		if (model.advance(direction) && model.allowed(direction)) timer = setTimeout(repeat, INTERVAL_MS)
 	}
 
 	/** 加减前先结束尚未失焦的编辑。 */
@@ -69,7 +69,7 @@ export function useStepperInteraction(props: StepperProps, model: ReturnType<typ
 		clear()
 		if (!direction || model.locked.value) return
 		if (!repeated) initial = model.value.value
-		const tap = !repeated && model.advance(direction, false)
+		const tap = !repeated && model.advance(direction)
 		model.commit(initial, changed => {
 			if (tap && changed) haptic('light')
 		})
@@ -148,7 +148,7 @@ export function useStepperInteraction(props: StepperProps, model: ReturnType<typ
 		model.finishEdit(false)
 		model.requested.value = model.value.value
 		model.enteredZero.value = false
-		model.rollMs.value = 0
+		model.stepped.value = false
 	}
 
 	watch([() => props.variant, () => props.variant === 'pill' && props.shape, () => props.size, model.locked], reset)
@@ -159,5 +159,6 @@ export function useStepperInteraction(props: StepperProps, model: ReturnType<typ
 		model.requested.value = next
 	})
 	onBeforeUnmount(clear)
-	return { active, touchStart, touchMove, touchEnd, mouseDown, reset }
+	const isRepeating = () => active.value !== 0 && repeated
+	return { active, isRepeating, touchStart, touchMove, touchEnd, mouseDown, reset }
 }

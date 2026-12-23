@@ -1,7 +1,8 @@
 import { computed, getCurrentInstance, onMounted, ref, shallowRef, watch } from 'vue'
 import { splitNumber } from '@/components/mio-count-to/core/format'
+import { countToDuration } from '@/components/mio-count-to/core/player'
 import { restingColumns, planRoll } from '@/components/mio-count-to/core/roll'
-import { layoutColumns } from '@/components/mio-count-to/core/layout'
+import { useRollLayout } from '@/components/mio-count-to/core/layout'
 import { circleCanvasStyle, useCircleCanvas } from '@/components/mio-progress-circle/core/canvas'
 import { drawCircle } from '@/components/mio-progress-circle/core/draw'
 import { circleColors, circleMetrics } from '@/components/mio-progress-circle/core/presentation'
@@ -15,18 +16,18 @@ export function numberOutput(api: Motion, initial: number) {
 	const style = numberStyle({ fontSize: MIO_TEXT_2XL + 'px', lineHeight: MIO_LEADING_2XL + 'px', fontWeight: '700' })
 	const text = ref(String(initial))
 	const columns = shallowRef(restingColumns(splitNumber(initial)))
-	const layout = computed(() => layoutColumns(columns.value, style))
+	const layout = useRollLayout(columns, () => style)
 	const count = api.effect(initial, n => { text.value = String(Math.round(n)) })
 	let previous = initial
 
 	function play(sample: Extract<MotionSample, { id: 'value' }>, fill: UniElement,
 		speed: number, options: PlaybackOptions) {
 		const { target, mode } = sample
-		const timing = { duration: sample.duration / speed, ease: 'outCubic' } as const
+		const timing = { duration: countToDuration(mode) / speed, ease: mode === 'roll' ? 'linear' : 'outCubic' } as const
 		const line = api.timeline(options)
 		if (mode === 'roll') {
-			const roll = planRoll(columns.value, splitNumber(target), target > previous ? 1 : -1)
-			const progress = api.effect(0, t => { columns.value = roll(t) })
+			const roll = planRoll(columns.value, restingColumns(splitNumber(target)), target - previous)
+			const progress = api.effect(0, t => { columns.value = roll.sample(t) })
 			line.to(progress, { value: 1, ...timing }, 0)
 		} else line.to(count, { value: target, ...timing }, 0)
 		previous = target

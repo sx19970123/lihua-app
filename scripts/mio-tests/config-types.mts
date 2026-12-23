@@ -1,6 +1,8 @@
 // tsc -p scripts/mio-tests/tsconfig.config-types.json
 import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioDividerProps } from '@/components/mio-divider/types'
+import type { MioBadgeProps } from '@/components/mio-badge/types'
+import type { MioCountToProps } from '@/components/mio-count-to/types'
 import type { MioSpaceProps } from '@/components/mio-space/types'
 import type { MioSpaceItemProps } from '@/components/mio-space-item/types'
 import type { ButtonProps } from '@/components/mio-button/types'
@@ -25,6 +27,31 @@ declare global {
 declare function check(config: MioConfig): void
 
 check({})
+const amount: MioCountToProps = { value: 1234, mode: 'roll', prefix: '¥', suffix: '元', decimalSeparator: '.', trimTrailingZeros: true }
+check({ countTo: {
+	direction: 'auto', tabularDigits: true, separator: ',', decimalSeparator: '.', trimTrailingZeros: false,
+	motion: 'full', platform: { app: { frameRate: 'maximum' }, mp: { direction: 'up' } }
+} })
+// @ts-expect-error 数字、前后缀及模式由实例给出
+check({ countTo: { prefix: '+' } })
+// @ts-expect-error 只接收三种滚动方向
+check({ countTo: { direction: 'left' } })
+// @ts-expect-error 动画时长由组件管理
+const timed: MioCountToProps = { value: 4, duration: 180 }
+// @ts-expect-error 数值始终由组件按位排版
+const formatted: MioCountToProps = { value: 4, formatter: String }
+// @ts-expect-error 不开放单位换算
+const abbreviated: MioCountToProps = { value: 4, notation: 'compact' }
+const badge: MioBadgeProps = { value: '03', position: 'bottom-left', offset: [-1, 3], color: 'success' }
+check({ badge: { max: 0, showZero: false, bordered: true, motion: 'essential', platform: { app: { frameRate: 'maximum' } } } })
+// @ts-expect-error 消息数由实例决定
+check({ badge: { value: 2 } })
+// @ts-expect-error 锚点与偏移仅在当前实例设置
+check({ badge: { position: 'top-left' } })
+// @ts-expect-error 偏移必须给出水平和垂直两个值
+const halfOffset: MioBadgeProps = { offset: [0] }
+// @ts-expect-error 动画时长由组件管理
+const timedBadge: MioBadgeProps = { duration: 200 }
 const pair = ['sm', 0] as const
 const space: MioSpaceProps = { wrap: true, gap: pair, justify: 'evenly', inline: true }
 const item: MioSpaceItemProps = { flex: 2 }

@@ -87,7 +87,7 @@ export function sampleFor(id: SceneId, option: boolean, step: number, mode: Morp
 		case 'drag': return { id, initial: 60, experiment, showValue: experiment === 'G' ? option : experiment === 'E' || experiment === 'F' } as const
 		case 'pipe': return { id, fixed: option, trigger: step } as const
 		case 'elastic': return { id, stretch: option } as const
-		case 'value': return { id, target: alternate ? 100 : 8, mode: option ? 'roll' : 'count', duration: 800 } as const
+		case 'value': return { id, target: alternate ? 100 : 8, mode: option ? 'roll' : 'count' } as const
 		case 'layout': return { id, rows: alternate ? (option ? 4 : 2) : 1, expandedRows: option ? 4 : 2 } as const
 		case 'gradient': return { id, mask: option, trigger: step } as const
 		case 'morph': return { id, mode, scale: option, trigger: step } as const

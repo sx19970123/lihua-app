@@ -3,7 +3,8 @@ import {
 	createMio, useMioConfig, useMioComponentConfig,
 	type MioConfig, type MioConfigProviderProps, type MioComponentConfig, type MioGlobalConfig, type MioThemeConfig,
 	type MioSize, type MioMotion, type MioFrameRate, type MioPlatform, type MioPlatformKey, type WithPlatform,
-	type IconConfig, type TextConfig, type DividerConfig, type SpaceConfig, type ButtonConfig, type SwitchConfig, type AvatarConfig, type AvatarGroupConfig
+	type IconConfig, type TextConfig, type CountToConfig, type BadgeConfig, type DividerConfig, type SpaceConfig,
+	type ButtonConfig, type SwitchConfig, type AvatarConfig, type AvatarGroupConfig
 } from '@/shared/mio/config/index'
 import { createMio as install } from '@/shared/mio/config/create-mio'
 import { useMioConfig as read } from '@/shared/mio/config/use-config'
@@ -19,9 +20,11 @@ const icon: IconConfig = { opticalAlignment: false, motion: 'essential', frameRa
 // @ts-expect-error 连续旋转仅由图标实例控制
 const spinningIcon: IconConfig = { spin: true }
 const text: TextConfig = { motion: 'essential', frameRate: 'system' }
+const countTo: CountToConfig = { separator: '', decimalSeparator: ',', trimTrailingZeros: false, direction: 'down' }
+const badge: BadgeConfig = { max: 0, showZero: true, bordered: false, frameRate: 'system' }
 const divider: DividerConfig = { type: 'dashed', hairline: false }
 const space: SpaceConfig = { gap: ['md', 8] }
-const components: MioComponentConfig = { icon, text, divider, space, button, switch: toggle, avatar, avatarGroup }
+const components: MioComponentConfig = { icon, text, countTo, badge, divider, space, button, switch: toggle, avatar, avatarGroup }
 const config: MioConfig = { size: 'medium', platform, ...components }
 const options = ref<MioConfig | undefined>(config)
 const local: MioConfigProviderProps = { config: options.value }

@@ -201,6 +201,29 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 用 `direction="vertical"` 竖排，用 `inline` 让整组按内容定宽。普通横排时给两个 SpaceItem 都设置 `:flex="1"` 即可平分余宽。[交互示例](../pages/component/space.uvue)可切换间距、换行、对齐、外壳样式和局部配置。
 
+### 徽标
+
+把目标元素放进 [Badge](../components/mio-badge/mio-badge.uvue) 的默认插槽。只更新 `value` 就能让角标出现、滚动和消失。省略默认插槽时，徽标按自身尺寸参与排版。
+
+```vue
+<mio-badge :value="unread">
+  <mio-icon name="bell" :size="28" />
+</mio-badge>
+<mio-badge dot bordered color="success" position="bottom-right" :offset="[-8, -8]">
+  <mio-avatar text="林" :size="56" />
+</mio-badge>
+<mio-badge value="NEW" color="primary" />
+<mio-badge :value="pending" :max="9" show-zero />
+```
+
+- `:value="0"` 传入数字，默认隐藏，`show-zero` 可让零值保持可见。负数、非有限数、空白字符串和未传值均隐藏。`value="0"`、`value="003"` 和 `value="新"` 是文字，原样显示，不滚动或封顶。
+- `max` 默认 99，正数超过上限时显示上限和加号。上限向下取整，负数或非有限值回退到 99。`:max="0"` 时任意正数显示 `0+`。
+- 内置圆点为 8px，数字和文字高 18px。单个数字保持圆形。`color` 接受 Mio 语义色、预设色、十六进制色或渐变，文字自动选色。`bordered` 默认关闭，开启后在外沿增加分隔描边，占位不变。
+- `position` 默认 `top-right`，还支持 `top-left`、`bottom-left` 和 `bottom-right`。默认向角外伸出 4px，`offset` 在此基础上按 `[x, y]` 调整，单位 px，正值向右、向下。只在锚定时生效。靠近裁切边缘时给父容器留出空间。
+- `#badge` 整体替换内置徽标，自行决定外观，优先级高于 `dot` 和 `value`。圆点忽略 `value`。锚定时角标不拦截点击，`root-class` 和 `root-style` 作用于包含目标的外层容器。
+
+[交互示例](../pages/component/badge.uvue)可以长按加减、切换圆点、文字与插槽。首次挂载已有内容时和从隐藏恢复时，角标缩放出现，数字直接显示目标值。后续数字交给 [CountTo 的逐位滚动](#数字动效)。从 99 变到 100 时只展开加号，封顶后继续增加保持静止。清零后收到新消息会接续当前缩放。开启减少动态效果时直接显示最新状态。
+
 ### 文字提示
 
 使用 [Tooltip](./mio-tooltip.md) 时，将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
@@ -321,22 +344,27 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 ### 数字动效
 
-[CountTo 示例](../pages/component/count-to.uvue)展示了金额计数、数量加减和时间补零。`mio-count-to` 只需传入数值 `value`，首次直接显示，后续从当前画面过渡到新值。传入 `from` 可以指定首次挂载时的起点。
-
-若要把 `123` 融合成一条胶囊再展开为 `456`，可直接调用随包提供的 [Motion 数字融合 API](./mio-motion-api.md#数字融合与前景虚化)，设置 `via: 'capsule'`。该能力使用独立绘制层，`mio-count-to` 仍只提供 `count` 和 `roll` 两种模式。
+[CountTo 示例](../pages/component/count-to.uvue)提供金额、未读消息、输入字数和分秒四种场景。只传 `value` 时首次直接显示，后续从当前画面接续。要从指定数值开始，可在首次挂载时传入 `from`。
 
 ```vue
-<mio-count-to :value="quantity" />
-<mio-count-to :value="amount" :from="0" :precision="2" separator="," tabular-digits @finish="onFinish" />
-<mio-count-to :value="seconds" mode="roll" :min-digits="2" />
+<mio-count-to :value="amount" :from="0" :precision="2" prefix="¥" separator="," tabular-digits @finish="onFinish" />
+<mio-count-to mode="roll" :value="note.length" suffix="/100" />
+<mio-count-to mode="roll" :value="seconds" direction="down" :min-digits="2" />
+<mio-count-to mode="roll" :value="unread">
+  <template #suffix><text class="mio-t-sm mio-c-secondary">条</text></template>
+</mio-count-to>
 ```
 
-- `mode` 默认为 `count`，连续计数用时 1000 毫秒。设为 `roll` 时只滚动变化的数位，用时 200 毫秒。可用 `duration` 覆盖默认时长，传 `0` 直接更新。
-- `direction` 只影响逐位滚动。默认 `auto` 递增向上、递减向下。设为 `up` 或 `down` 可以让多个数字沿同一方向滚动。
-- `tabular-digits` 默认关闭。开启后，连续计数的每位数字占用相同宽度，符号保持自然宽度。逐位滚动始终等宽。位数变化仍会改变总宽度，可用 `min-digits` 补零。
-- `precision` 指定小数位数，默认根据数值自动判断，最多 20 位。`min-digits` 指定整数部分的最少位数，默认 1，最多 32，不足时左侧补零。`separator` 默认为空字符串，设为 `","` 时整数部分每三位用逗号分隔。
-- `root-class` 作用于外框。通过 `root-style` 设置数字的字号、行高、颜色和字重，字号与行高使用 `px`。
-- 只有最新一次变化到达目标值时才触发无参数的 `finish` 事件。被打断的动画和未传 `from` 的首次显示都不触发。完整声明见[公开类型](../components/mio-count-to/types.ts)。
+- 默认 `mode="count"` 用 1000 毫秒连续计数。`mode="roll"` 用 200 毫秒滚动变化的数位。时长由组件内置，升级时移除原有的 `duration`。两种模式都由 Mio Motion 驱动。
+- `roll` 只滚动变化的数位。递增从低位开始，递减从高位开始。例如 29 → 30 时个位先动，30 → 29 时十位先动。数字移动时笔画柔化，越过基线后轻轻回到原位，字号保持不变。
+- 增加位数时左侧展开新位，原有数位向右移，减少位数时收回。大跨度变化直接滚到目标。连续输入时每位只显示一个字，移出时随速度增加而柔化，在速度最高时换字。新字从另一侧减速滚入，居中时已恢复清晰。中间值不排队。
+- `direction` 控制上下方向，默认 `auto` 递增向上、递减向下。固定为 `up` 或 `down` 时，数位的先后顺序仍跟随数值增减。`tabular-digits` 让连续计数的数字等宽，默认关闭。滚动始终使用等宽数字。
+- `precision` 指定小数位数，默认从数值推断，最多 20 位。`min-digits` 在整数左侧补零，默认 1，最多 32。四舍五入后，`trim-trailing-zeros` 可去掉小数末尾的零和多余的小数点，默认关闭。
+- `separator` 每三位整数分组，默认不分组。`decimal-separator` 默认是 `.`。例如 `:value="1234.5" :precision="2" separator="." decimal-separator=","` 显示 `1.234,50`，开启 `trim-trailing-zeros` 后显示 `1.234,5`。
+- 固定文字用 `prefix` 和 `suffix`。需要不同样式时，用 `#prefix`、`#suffix` 分别覆盖同名属性。两侧内容都在滚动区域外。`root-class` 作用于外框，`root-style` 可指定字号、行高、颜色和字重，字号与行高使用 `px`。
+- 只有最新目标到达时才触发无参数的 `finish`。首次直接显示、被后续值打断、进入后台和卸载都不触发。减少动效时直接显示目标。详情见[公开类型](../components/mio-count-to/types.ts)和[配置继承](#应用与局部配置)。
+
+需要胶囊融合时，可单独使用 [Motion 数字融合 API](./mio-motion-api.md#数字融合与前景虚化) 的 `via: 'capsule'` 绘制层。
 
 ### 倒计时
 
@@ -601,7 +629,7 @@ function save() {
 
 ### 应用与局部配置
 
-应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[CountTo](../pages/component/count-to.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -665,6 +693,18 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 **Text 动效偏好**
 
 `createMio({ text: { motion: 'essential' } })` 让收展和[文案切换](#文案切换)直接落位，[跑马灯和扫光](#跑马灯与整段扫光)显示静态文字。局部 Provider 可覆盖或撤销。省略 `text.motion` 时继承公共偏好，系统减少动态效果仍优先。`text.frameRate` 或公共 `frameRate` 在起播时传给 Motion，实际刷新率由执行平台决定。字号、播放状态、速度与效果由实例控制。
+
+**Badge 提示与计数**
+
+`createMio({ badge: { max: 99, showZero: false, bordered: false } })` 可统一[徽标](#徽标)的显示规则。局部 Provider 可按字段覆盖，实例显式设置的 `0` 和 `false` 优先，移除后恢复继承。
+
+`badge.motion` 和 `badge.frameRate` 省略时继承公共偏好。解析后的偏好只传给内置数字，默认插槽与自定义角标仍沿用调用方的配置。`motion: 'essential'` 会同时关闭显隐、轮廓过渡和数字滚动。
+
+**CountTo 数字动效与排版**
+
+`createMio({ countTo: { direction: 'auto', tabularDigits: true, separator: ',', decimalSeparator: '.', trimTrailingZeros: true } })` 为[数字动效](#数字动效)设置默认偏好。局部 Provider 可逐项覆盖，实例显式传入 `separator=""`、`:trim-trailing-zeros="false"` 能关闭相应偏好。移除属性后恢复继承。
+
+`countTo.motion`、`countTo.frameRate` 省略时继承公共偏好。`motion: 'essential'` 或系统减少动态效果让数字直接落位。方向和帧率在下一段起播时读取。数值、模式、精度、补零和前后缀由实例控制。
 
 **Divider 线条偏好**
 

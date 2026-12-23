@@ -4,9 +4,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 组件部分以 sard-uniapp@1.30.6 官方索引的 110 个组件为基准，2026-12-02 盘点。做完一项就勾选并提交；要提前的直接挪位置，要新增的直接加一行。新建组件的规范见 `skills/create-component.md`，落笔前先读 sard 源码的 `components/<名>/`（`npm pack sard-uniapp` 解包）。
 
-## 当前进度（2026-12-22）
+## 当前进度（2026-12-24）
 
-**下一项是第二批 [06 Badge 徽标](./mio-component-polish.md#第二批-标记与文本)。** 先核对数字、红点、定位与上限配置。[04 Space 与 05 SpaceItem](./mio-component-polish.md#space-与-spaceitem) 已支持双轴间距、权重布局和 `space.gap` 继承，五端编译及 Web、iOS 模拟器、微信开发者工具联测通过。
+**下一项是第二批 [07 Tag 标签](./mio-component-polish.md#第二批-标记与文本)。** [06 Badge 徽标](./mio-component-polish.md#badge-徽标)已接入首次缩放、[CountTo 滚动](./mio-component-polish.md#通知计数动效)和可选描边。五端编译、Web 交互与 iOS 模拟器联测通过。[04 Space 与 05 SpaceItem](./mio-component-polish.md#space-与-spaceitem) 已支持双轴间距、权重布局和 `space.gap` 继承。
 
 [03 Divider](./mio-component-polish.md#divider-分割线) 已复用 [09 Text](./mio-component-polish.md#text-分阶段打磨) 处理长文，五端编译、Web 交互与 iOS 模拟器对照通过，App 和微信真机仍待回归。
 
@@ -116,8 +116,8 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ### 数字动效与倒计时（2 项）
 
-- [x] [CountTo 数字动效](./mio-ui.md#数字动效) — `mio-count-to` 支持连续计数和逐位滚动。连续更新时从当前画面接续，详见[数字动效示例](../pages/component/count-to.uvue)。
-- [ ] CountTo 真机验收 — 检查金额切换和重播、慢放时连续加减跨越千位、分秒补零，以及底色和大字的独立切换与恢复。
+- [x] [CountTo 数字动效](./mio-ui.md#数字动效) — 两种模式接入 Mio Motion，支持跨位、连续更新、前后缀和配置继承。见[示例](../pages/component/count-to.uvue)和[五端记录](./mio-component-polish.md#数值与互动)。
+- [ ] CountTo 真机验收 — 复核长按连续进退位和反向、徽标 11px 小字、输入字数、分秒补零、金额重播及字号与底色切换。补测微信开发者工具交互和真机虚化、功耗。
 - [x] [CountDown 倒计时](./mio-count-down.md) — `mio-count-down` 支持相对时长与固定截止时间，通过插槽、事件和 ref 方法与页面交互。数字按位向下滚动，`mio-button` 可单独开启冷却。
 - [ ] [CountDown 真机验收](../pages/component/count-down.uvue) — 检查跨分钟滚动、百分秒切换、暂停与继续、后台到期校准、验证码失败重试和冷却结束后的按钮状态。
 
@@ -230,7 +230,8 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ### 针对性增强
 
-- [ ] **[Badge 徽标](../pages/component/badge.uvue)**　现有数字、封顶值、红点和自定义插槽。评估颜色、位置、偏移量、零值显示、文字徽标和数字变化动效。用不同尺寸的头像检查角标位置与裁切。
+- [x] **[Badge 徽标](../pages/component/badge.uvue)**　已支持数字滚动、封顶过渡、文字、零值、颜色、描边、四角偏移和配置继承。[复查记录](./mio-component-polish.md#badge-徽标)包含 iOS 模拟器和 Web 运行结果。
+- [ ] Badge 真机验收　补测微信运行时、App 真机角标裁切、连续改值、动效偏好与功耗。
 - [ ] **[Tag 与 TagGroup 标签](../pages/component/tag.uvue)**　补单项禁用、整组禁用与只读、多选数量限制和 `change` 事件。核对选择反馈、关闭动效、跨页已选值与连续操作。
 - [ ] **[Card 卡片](../pages/component/card.uvue)**　评估无内距模式、分隔线开关、封面区域和禁用态。检查选中反馈、长标题与右侧操作的排布，保留玻璃模式自定义描边的已知限制。
 - [ ] **[Text 文本](../pages/component/text.uvue)**　[五个阶段](./mio-component-polish.md#text-分阶段打磨)已支持[手机排版预设](./mio-ui.md#手机排版预设)、[行内收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)和[文案切换](./mio-ui.md#文案切换)。Motion 与动效偏好已接入。Web 与 iOS 模拟器已复测，App 和微信真机仍待验证。

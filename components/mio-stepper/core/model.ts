@@ -19,8 +19,7 @@ export function useStepperModel(props: StepperProps, emit: StepperEmit) {
 	const canEdit = computed(() => !locked.value && !!props.editable)
 	const editing = ref(false)
 	const draft = ref('')
-	const rollMs = ref(0)
-	const duration = computed(() => props.animated ? rollMs.value : 0)
+	const stepped = ref(false)
 	// 输入只预览按键边界。无效草稿和空输入仍按原值预判。
 	const preview = computed(() => editing.value ? scale.value.parse(draft.value, value.value) : value.value)
 	const atMin = computed(() => preview.value <= scale.value.min)
@@ -37,19 +36,19 @@ export function useStepperModel(props: StepperProps, emit: StepperEmit) {
 	}
 
 	/** 仅向宿主发送经过校正且确实变化的值。 */
-	function update(next: number, ms: number) {
+	function update(next: number, byStep: boolean) {
 		if (next === requested.value) return false
-		rollMs.value = ms
+		stepped.value = byStep
 		requested.value = next
 		emit('update:modelValue', next)
 		return true
 	}
 
-	/** 连续加减的动画在下一次步进前结束。 */
-	function advance(direction: -1 | 1, repeating: boolean) {
+	/** 点按和长按都从当前请求值向前步进一档。 */
+	function advance(direction: -1 | 1) {
 		if (!allowed(direction)) return false
 		enteredZero.value = false
-		return update(scale.value.move(requested.value, direction), repeating ? 110 : 180)
+		return update(scale.value.move(requested.value, direction), true)
 	}
 
 	/** 受控更新等父级回写后再结算。拒绝时恢复按键起点，不提交未接受的值。 */
@@ -99,13 +98,13 @@ export function useStepperModel(props: StepperProps, emit: StepperEmit) {
 			// #endif
 			const next = scale.value.parse(text ?? draft.value, previous)
 			enteredZero.value = next === 0
-			update(next, 0)
+			update(next, false)
 			commit(previous, focused ? () => emit('blur') : undefined)
 		} else if (focused) emit('blur')
 		focused = false
 	}
 
 	watch(canEdit, enabled => { if (!enabled) finishEdit(false) })
-	return { scale, value, requested, valueText, precision, locked, canEdit, editing, draft, enteredZero, rollMs, duration, atMin, atMax,
+	return { scale, value, requested, valueText, precision, locked, canEdit, editing, draft, enteredZero, stepped, atMin, atMax,
 		allowed, advance, commit, beginEdit, onFocus, onInput, finishEdit }
 }

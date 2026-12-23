@@ -25,6 +25,19 @@ test('CountTo 十进制四舍五入支持连续进位、补位和负零消除', 
     assert.equal(formatNumber(-1.25, { minDigits: 4, separator: ',' }), '-0,001.25')
 })
 
+test('CountTo 先舍入再去小数尾零，保留整数零和补位，空分隔符不产生空列', () => {
+    const style = { precision: 3, minDigits: 4, trimTrailingZeros: true, separator: '.', decimalSeparator: ',' }
+    assert.equal(formatNumber(12.5, style), '0.012,5')
+    assert.equal(formatNumber(-0.0001, style), '0.000')
+    assert.equal(formatNumber(999.9995, style), '1.000')
+    assert.equal(formatNumber(1000.0101, style), '1.000,01')
+    assert.equal(formatNumber(12.5, { ...style, trimTrailingZeros: false }), '0.012,500')
+    assert.deepEqual(splitNumber(1.05, { decimalSeparator: '' }), [
+        { key: 'i0', char: '1' }, { key: 'f1', char: '0' }, { key: 'f2', char: '5' }
+    ])
+    assert.equal(splitNumber(12, style).some(p => p.key === 'point'), false)
+})
+
 test('CountTo 数位以小数点对齐，千分位与小数点同字符时仍有独立标识', () => {
     assert.deepEqual(splitNumber(-1234.5, { precision: 2, separator: '.' }), [
         { key: 'sign', char: '-' },
@@ -47,7 +60,8 @@ test('CountTo 数位以小数点对齐，千分位与小数点同字符时仍有
 test('CountTo 数值渐变与逐位滚动输出一致，多字符分隔符按原文显示', () => {
     assert.equal(formatNumber(1234567, { separator: '$&' }), '1$&234$&567')
     for (const value of [-99999.995, -0.09, 0, 9, 1000.1, 1e-8, 1.09e25, Number.MAX_VALUE]) {
-        for (const options of [{}, { precision: 2, minDigits: 6, separator: '$&' }, { separator: '.' }]) {
+        for (const options of [{}, { precision: 2, minDigits: 6, separator: '$&', decimalSeparator: '点' },
+            { separator: '.' }, { precision: 3, trimTrailingZeros: true, decimalSeparator: '::' }, { decimalSeparator: '' }]) {
             const columns = splitNumber(value, options)
             assert.equal(columns.map(p => p.char).join(''), formatNumber(value, options))
             assert.equal(new Set(columns.map(p => p.key)).size, columns.length)

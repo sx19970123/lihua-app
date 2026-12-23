@@ -24,7 +24,7 @@
 
 		<view v-else-if="sample.id === 'value'">
 			<view class="sample-center">
-				<mio-count-to :value="sample.target" :duration="sample.duration" :mode="sample.mode"
+				<mio-count-to :value="sample.target" :mode="sample.mode"
 					:root-style="digitStyle" @finish="signal('finish · 计数完成')" />
 			</view>
 			<view class="sample-track">

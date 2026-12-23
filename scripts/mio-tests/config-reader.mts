@@ -27,6 +27,22 @@ const textMotion: 'full' | 'essential' | undefined = text.get('motion')
 const textRate: 'system' | 'maximum' | undefined = text.get('frameRate')
 // @ts-expect-error 文本字号不参与公共三档尺寸继承
 text.get('size')
+const countTo = useMioComponentConfig('countTo')
+const direction: 'auto' | 'up' | 'down' | undefined = countTo.get('direction')
+const trim: boolean | undefined = countTo.get('trimTrailingZeros')
+const point: string | undefined = countTo.get('decimalSeparator')
+// @ts-expect-error 实例决定小数精度
+countTo.get('precision')
+// @ts-expect-error 时长由组件内置
+countTo.get('duration')
+const badge = useMioComponentConfig('badge')
+const badgeMax: number | undefined = badge.get('max')
+const badgeBorder: boolean | undefined = badge.get('bordered')
+const badgeZero: boolean | undefined = badge.get('showZero')
+const badgeMotion: 'full' | 'essential' | undefined = badge.get('motion')
+const badgeRate: 'system' | 'maximum' | undefined = badge.get('frameRate')
+// @ts-expect-error 类型和文案由实例控制
+badge.get('dot')
 const divider = useMioComponentConfig('divider')
 const dividerType: 'solid' | 'dashed' | 'dotted' | undefined = divider.get('type')
 const dividerHairline: boolean | undefined = divider.get('hairline')

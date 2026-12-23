@@ -70,8 +70,11 @@
 		<view v-else-if="sample.id === 'value'">
 			<view class="sample-center">
 				<view v-if="sample.mode === 'roll'" class="motion-clip" :style="layout.window">
-					<text v-for="glyph in layout.glyphs" :key="glyph.id" class="motion-digit motion-glyph"
-						:style="glyph.style">{{ glyph.char }}</text>
+					<template v-for="glyph in layout.glyphs" :key="glyph.id">
+						<text class="motion-digit motion-glyph" :style="glyph.style">{{ glyph.char }}</text>
+						<text v-if="glyph.soft" class="motion-digit motion-glyph" :style="glyph.soft">{{ glyph.char }}</text>
+						<text v-if="glyph.deep" class="motion-digit motion-glyph" :style="glyph.deep">{{ glyph.char }}</text>
+					</template>
 				</view>
 				<text v-else class="motion-digit">{{ text }}</text>
 			</view>
