@@ -28,6 +28,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - 默认输入框圆角由 20px 调整为 8px，与 20px 卡片和 12px 内距配合。独立胶囊表单仍用 `shape="round"`。需要保留原有 20px 外观时，可给普通输入框传 `root-style="border-radius:20px"`。
 - 列表的常规单行文字、默认开关和小标签共用 52px 行高，长标题可自然撑高。单选和复选组的常规纵向选项改为 44px 独立触区，小号和横向项为 32px。检查曾为抵消组内空隙添加的外距及限高。
 - 图形用色保留 `--mio-primary`、`--mio-success`、`--mio-warning`、`--mio-danger`。普通文字使用对应的 `-text`，白字实底使用 `--mio-primary-solid` 或 `--mio-danger-solid`。输入提示用 `--mio-placeholder-color`。升级时请一起更新主题样式。
+- 按钮和标签等彩色实底使用[同一套黑白选字规则](../utils/mio/components/color.ts)。按当前主题的实际底色计算，白字对比度达到 2.1∶1 时用白字，低于该值时用黑字。渐变分别取黑字和白字在两端的最低对比度。若两种字都不足 2.1∶1，选最低对比度较高的一种。这个分界允许部分实底低于普通小字的 4.5∶1 目标。需要更高对比度时，可选淡底或加深实底。
 
 ### 公共 token 与阴影
 
@@ -223,6 +224,59 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - `#badge` 整体替换内置徽标，自行决定外观，优先级高于 `dot` 和 `value`。圆点忽略 `value`。锚定时角标不拦截点击，`root-class` 和 `root-style` 作用于包含目标的外层容器。
 
 [交互示例](../pages/component/badge.uvue)可以长按加减、切换圆点、文字与插槽。首次挂载已有内容时和从隐藏恢复时，角标缩放出现，数字直接显示目标值。后续数字交给 [CountTo 的逐位滚动](#数字动效)。从 99 变到 100 时只展开加号，封顶后继续增加保持静止。清零后收到新消息会接续当前缩放。开启减少动态效果时直接显示最新状态。
+
+### 标签
+
+[Tag](../components/mio-tag/mio-tag.uvue) 默认展示单行文字。需要选择时开启 `checkable`，用 `v-model:checked` 保存选中值。关闭按钮只发出 `close`，由调用方决定何时移除。
+
+```vue
+<template>
+  <mio-tag text="周末片单" color="primary" variant="outlined" round
+    checkable show-check v-model:checked="checked"
+    closable :show="visible" @close="visible = false" />
+  <mio-button v-if="!visible" text="恢复标签" @click="visible = true" />
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const checked = ref(false)
+const visible = ref(true)
+</script>
+```
+
+- **选择与关闭**　点可选主体依次发出 `update:checked(next)`、`change(next)`，每次请求各一次。选中外观跟随 `checked` 回写，外部赋值不触发事件。普通标签保留父容器的点击。点 × 不切换选中状态。需要确认时，在 `close` 回调中确认后再修改 `show`。
+- **显隐与锁定**　`show` 默认开启，首次挂载直接呈现。改为 `false` 后立即停止交互，退场结束时移除内部视图。重新显示可打断退场。父级 `v-if` 直接卸载，不保留过渡。外层的 SpaceItem 仍由调用方管理。`disabled` 降低不透明度，`readonly` 保留正常外观。两者都禁止选择与关闭。
+- **外观**　`size` 取 `small | medium | large`，默认中档。`variant` 取 `filled | outlined | solid`，默认淡底。可用 `round`、`color` 和 `optical-alignment` 设置胶囊、颜色和光学对齐。渐变仅用于普通实底。`root-class`、`root-style` 作用于普通或玻璃外壳。
+- **内容**　默认省略超长的 `text`，开启 `wrap` 允许换行。默认插槽收到 `{ checked, disabled, readonly }`，替换文字并自行处理排版。前置 `icon` 可用 `#icon="{ iconSize }"` 替换。`show-check` 为可选标签预留对勾，切换时宽度不变。可在[标签示例](../pages/component/tag.uvue)查看自定义收藏数、长文与配置撤销。
+
+### 标签组
+
+[TagGroup](../components/mio-tag-group/mio-tag-group.uvue) 用 [Space](#间距布局) 排列可选 [Tag](#标签)。默认单选，再点已选项保持原值。开启 `allow-deselect` 后可以清空为 `null`。多选使用数组。
+
+```vue
+<template>
+  <mio-tag-group v-model="selected" :options="genres" multiple :min="1" :max="3" show-check />
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const selected = ref<string[]>(['科幻'])
+const genres = [
+  { label: '科幻', value: '科幻' },
+  { label: '悬疑', value: '悬疑', color: 'purple' },
+  { label: '动画', value: '动画', icon: 'star' },
+  { label: '经典电影修复与重映单元', value: '经典', wrap: true },
+  { label: '暂未开放', value: '其他', disabled: true }
+]
+</script>
+```
+
+- **选项与回写**　`value` 接受字符串和有限数字，重复值只显示首项。数字 `0`、字符串 `"0"`、空串彼此独立。每次有效改选依次发出 `update:modelValue(next)`、`change(next)` 各一次，选中外观跟随父级回写。外部赋值、替换选项和被拦截的操作不发事件。
+- **多选数量**　按完整选中数组中的不同值计数。换页保留其他页的选择，移除选项时由调用方决定是否清除对应值。达到 `max` 后禁用未选项，达到 `min` 后已选项保持外观并禁止取消。两者仅限制用户操作，默认最少 0 项、上限不限。非负小数向下取整，负数或非有限数沿用默认值。下限高于上限时按上限处理，`:max="0"` 禁止新增选择。
+- **外观与交互**　`size`、`variant`、`color`、`round`、`showCheck` 优先取单项，其次取整组。省略时由 Tag 决定默认值。单项可以用 `icon` 和 `wrap` 设置图标和正文折行。`disabled` 或 `readonly` 在整组和单项任一处开启即生效。组的 `glass` 传给各项，`root-class`、`root-style` 作用于整组外壳。
+- **布局与配置**　组内自动换行，每行用 `justify` 对齐。`gap` 省略时继承 `space.gap`，默认 `sm`。外观、光学对齐和动效沿用 `tag` 偏好，无需配置 `tagGroup`。可在[跨页多选示例](../pages/component/tag.uvue)切换分类、覆盖和撤销配置。
 
 ### 文字提示
 
@@ -629,7 +683,7 @@ function save() {
 
 ### 应用与局部配置
 
-应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[CountTo](../pages/component/count-to.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -696,6 +750,8 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 
 **Badge 提示与计数**
 
+`createMio({ tag: { size: 'medium', round: true, variant: 'outlined', color: 'purple' } })` 可设置[标签](#标签)默认外观。还支持 `tag.opticalAlignment` 和 `tag.motion`。显式 `color=""` 取消继承色，移除属性后恢复继承。选中、关闭、禁用、只读和显隐由实例控制。设置 `motion: 'essential'` 或系统减少动态效果时保留即时按压反馈，选择和显隐直接落位。交互玻璃使用系统按压。
+
 `createMio({ badge: { max: 99, showZero: false, bordered: false } })` 可统一[徽标](#徽标)的显示规则。局部 Provider 可按字段覆盖，实例显式设置的 `0` 和 `false` 优先，移除后恢复继承。
 
 `badge.motion` 和 `badge.frameRate` 省略时继承公共偏好。解析后的偏好只传给内置数字，默认插槽与自定义角标仍沿用调用方的配置。`motion: 'essential'` 会同时关闭显隐、轮廓过渡和数字滚动。
@@ -712,7 +768,7 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 
 **Space 默认间距**
 
-`createMio({ space: { gap: 'md' } })` 给省略 `gap` 的 [Space](#间距布局) 设置 12px 默认间距。局部 Provider 可用 `{ space: { gap: [16, 6] } }` 整体覆盖水平与垂直间距。显式 `:gap="0"` 和 `gap="none"` 均保留零间距，改回 `undefined` 恢复继承。SpaceItem 的间距来自最近的 Space。TagGroup 的内部间距固定为 `sm`。
+`createMio({ space: { gap: 'md' } })` 给省略 `gap` 的 [Space](#间距布局) 和[标签组](#标签组)设置 12px 默认间距。局部 Provider 可用 `{ space: { gap: [16, 6] } }` 整体覆盖水平与垂直间距。显式 `:gap="0"` 和 `gap="none"` 均保留零间距，改回 `undefined` 恢复继承。SpaceItem 的间距来自最近的 Space。
 
 **Button 可配置项**
 

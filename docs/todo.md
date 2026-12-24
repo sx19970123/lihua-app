@@ -6,7 +6,7 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 当前进度（2026-12-24）
 
-**下一项是第二批 [07 Tag 标签](./mio-component-polish.md#第二批-标记与文本)。** [06 Badge 徽标](./mio-component-polish.md#badge-徽标)已接入首次缩放、[CountTo 滚动](./mio-component-polish.md#通知计数动效)和可选描边。五端编译、Web 交互与 iOS 模拟器联测通过。[04 Space 与 05 SpaceItem](./mio-component-polish.md#space-与-spaceitem) 已支持双轴间距、权重布局和 `space.gap` 继承。
+**下一项是第三批 [10 Loading 加载](./mio-component-polish.md#第三批-加载与滚动)。** [08 TagGroup](./mio-component-polish.md#taggroup-标签组) 复用 [07 Tag](./mio-component-polish.md#tag-标签) 和 [04 Space 与 05 SpaceItem](./mio-component-polish.md#space-与-spaceitem)，已完成开发、五端编译、Web 交互与 iOS 模拟器验证。[06 Badge 徽标](./mio-component-polish.md#badge-徽标)已接入首次缩放、[CountTo 滚动](./mio-component-polish.md#通知计数动效)和可选描边。
 
 [03 Divider](./mio-component-polish.md#divider-分割线) 已复用 [09 Text](./mio-component-polish.md#text-分阶段打磨) 处理长文，五端编译、Web 交互与 iOS 模拟器对照通过，App 和微信真机仍待回归。
 
@@ -232,7 +232,10 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 - [x] **[Badge 徽标](../pages/component/badge.uvue)**　已支持数字滚动、封顶过渡、文字、零值、颜色、描边、四角偏移和配置继承。[复查记录](./mio-component-polish.md#badge-徽标)包含 iOS 模拟器和 Web 运行结果。
 - [ ] Badge 真机验收　补测微信运行时、App 真机角标裁切、连续改值、动效偏好与功耗。
-- [ ] **[Tag 与 TagGroup 标签](../pages/component/tag.uvue)**　补单项禁用、整组禁用与只读、多选数量限制和 `change` 事件。核对选择反馈、关闭动效、跨页已选值与连续操作。
+- [x] **[Tag 标签](../pages/component/tag.uvue)**　已支持禁用、只读、`change`、选中标记、换行、内容插槽、独立按压反馈、受控显隐和配置继承。[验证记录](./mio-component-polish.md#tag-标签)。
+- [ ] Tag 真机验收　补测滚动取消、相邻触区、原生玻璃回弹与功耗。
+- [x] **[TagGroup 标签组](../components/mio-tag-group/mio-tag-group.uvue)**　支持整组和单项禁用、只读、跨页多选数量限制及 `change`。已核对连续操作、子项反馈和配置撤销，见[验证记录](./mio-component-polish.md#taggroup-标签组)。
+- [ ] TagGroup 真机验收　补测 Android、鸿蒙、微信运行及 App 与微信真机的滚动取消、连续点按和配置切换。
 - [ ] **[Card 卡片](../pages/component/card.uvue)**　评估无内距模式、分隔线开关、封面区域和禁用态。检查选中反馈、长标题与右侧操作的排布，保留玻璃模式自定义描边的已知限制。
 - [ ] **[Text 文本](../pages/component/text.uvue)**　[五个阶段](./mio-component-polish.md#text-分阶段打磨)已支持[手机排版预设](./mio-ui.md#手机排版预设)、[行内收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)和[文案切换](./mio-ui.md#文案切换)。Motion 与动效偏好已接入。Web 与 iOS 模拟器已复测，App 和微信真机仍待验证。
 - [ ] **[Swiper 轮播](../pages/component/swiper.uvue)**　保留日历依赖的有界翻页。评估自动播放、循环、指示器、纵向轮播和连续滑动进度，验证与 Tabs 联动。
@@ -241,13 +244,13 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ### 已核对的行为与待办
 
-这四项均待处理。前三项的组件行为已通过逻辑测试复现，默认部门页的保存调用和第四项的轮播联动已核对源码。
+TagGroup 的改选通知已补齐。其余三项待处理，Checkbox 与 Tree 的组件行为已通过逻辑测试复现，默认部门页的保存调用和轮播联动已核对源码。
 
 | 场景 | 当前行为 | 改进与验收 |
 | --- | --- | --- |
 | [Checkbox](../components/mio-checkbox/mio-checkbox.uvue) 在组内漏传 `value` | 按压未被拦截，点击却不更新选值。同场景下 [Radio](../components/mio-radio/mio-radio.uvue) 已禁用 | 统一缺值时的状态和反馈，补回有效值后可正常选择 |
 | [Tree](../components/mio-tree/core/tree-model.ts) 再次点选当前节点 | 仍发出 `update:current` 和 `select`，[默认部门页](../components/user-setup/UserSetupDefaultDept.uvue)会再次调用保存 | 区分点击与值变化，兼容既有 `select` 用法。验证同值不重复保存，失败后仍能重试 |
-| [TagGroup](../components/mio-tag-group/mio-tag-group.uvue) 切换选项 | 仅发出 `update:modelValue`，缺少其他选择组提供的 `change` | 验证单选、多选、取消和外部回写，用户每次实际改选只通知一次 `change` |
+| [TagGroup](../components/mio-tag-group/mio-tag-group.uvue) 切换选项 | 有效改选依次发出 `update:modelValue` 和 `change` | [已验证](../scripts/mio-tests/tag-group.mjs)单选、多选、取消和外部回写，受限操作不发通知 |
 | [Tabs 与轮播联动](../pages/component/tabs.uvue) | 示例自行测量页宽、换算滑动进度和同步最终选中页 | 评估复用这段逻辑，覆盖禁用页、快速折返和容器宽度变化 |
 
 ### 全库组合回归

@@ -394,18 +394,24 @@ export function pickTextOnTint(tint : string, backdrop : string, renderedBackgro
     return pickTextOn(mix(backdrop, parsed.color, parsed.alpha * 100), blackMinLuminance)
 }
 
-const GRADIENT_WHITE_CONTRAST_BIAS = 3
+// 彩色实底的白字偏好，白字对比度 2.1∶1 对应相对亮度 0.45。普通文字仍按 4.5∶1 校正。
+const SOLID_WHITE_MIN_CONTRAST = 2.1
 
-/** 比较渐变两端的最低对比度，对白字给予适度优先。 */
-function pickTextBetween(from : string, to : string) : '#ffffff' | '#000000' {
-    const fromRgb = hexToRgb(from)
-    const toRgb = hexToRgb(to)
-    if (fromRgb === null || toRgb === null) return '#ffffff'
-    const fromLum = luminance(fromRgb)
-    const toLum = luminance(toRgb)
-    const onWhite = Math.min(contrast(1, fromLum), contrast(1, toLum))
-    const onBlack = Math.min(contrast(0, fromLum), contrast(0, toLum))
-    return onWhite * GRADIENT_WHITE_CONTRAST_BIAS >= onBlack ? '#ffffff' : '#000000'
+/** 单色和渐变共用分界。若跨明暗的渐变两种字都不达标，取最低对比度更高的一种。 */
+export function pickSolidText(from : string, to ?: string) : '#ffffff' | '#000000' | null {
+    const first = hexToRgb(from)
+    if (first === null) return null
+    const start = luminance(first)
+    let end = start
+    if (to != null && to !== from) {
+        const last = hexToRgb(to)
+        if (last === null) return null
+        end = luminance(last)
+    }
+    const white = contrast(1, Math.max(start, end))
+    if (white >= SOLID_WHITE_MIN_CONTRAST) return paper
+    const black = contrast(0, Math.min(start, end))
+    return black > white ? ink : paper
 }
 
 // ===================== 渐变 =====================
@@ -495,7 +501,7 @@ export function resolveColors(input : string, isDark : boolean = false) : ColorS
             from = mix(darkSurface, from, GRADIENT_DARK_MIX)
             to = mix(darkSurface, to, GRADIENT_DARK_MIX)
         }
-        const text = pickTextBetween(from, to)
+        const text = pickSolidText(from, to) ?? paper
         return {
             backgroundImage: 'linear-gradient(' + grad.direction + ',' + from + ',' + to + ')',
             text: text
@@ -522,7 +528,7 @@ export function resolveColors(input : string, isDark : boolean = false) : ColorS
         textHover: steps[7],
         text: steps[8],
         textPress: steps[9],
-        solidText: pickTextOn(steps[5], 0.55) ?? undefined
+        solidText: pickSolidText(steps[5]) ?? undefined
     }
 }
 
@@ -608,12 +614,11 @@ export function tintTextOn(colors : ColorSet) : string {
     return colors.tintBg && colors.press ? readableColorOn(colors.press, colors.tintBg) : colors.text
 }
 
-/** 语义主操作、危险操作保留白字，指定单色保留实底并按对比度选字。 */
+/** 主操作和危险操作沿用校正后的实底，其余颜色保留色板的底色和配套字色。 */
 export function solidLabelColors(input : string, colors : ColorSet, dark : boolean) {
     const palette = dark ? darkPalette : lightPalette
     const key = input.trim().toLowerCase()
     if (key === 'primary' || key === 'processing') return { background: palette.primarySolid, text: paper }
     if (key === 'danger' || key === 'error') return { background: palette.dangerSolid, text: paper }
-    const background = colors.base ?? 'transparent'
-    return { background, text: pickTextOn(background) ?? colors.text }
+    return { background: colors.base ?? 'transparent', text: colors.solidText ?? colors.text }
 }

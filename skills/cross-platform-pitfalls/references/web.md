@@ -2,6 +2,16 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 列表卸载后页面显隐回调继续增加
+
+2026-12-24，HBuilderV 5.38 Web VDOM 发行版、macOS Edge 159。页面常驻 8 个 Tag，另有 250 项 TagGroup。逐项在 setup 注册 `onPageHide`、`onPageShow` 时，卸载组后页面仍各有 258 个回调，再挂载和卸载三轮后各有 1,008 个。该版本把这些钩子登记到页面，子项卸载后钩子仍在。
+
+[Tag 页面状态](../../../components/mio-tag/core/motion.ts)按页面弱引用共享一个显隐标记，回调只更新标记。Web 使用所在页面对象区分同一应用下的不同页面。反复卸载九轮后每页各一个回调。复测离页时取消按压、隐藏期间重挂、第二页播放和返回，静止后共享帧时钟没有订阅或待执行帧。未测移动 Safari 和设备功耗。
+
+## 短距离滑动没有收到 touchmove
+
+2026-12-24，同版 Edge 触摸仿真。Tag 主体移动 6px、10px，关闭区移动 9px，能收到 `touchstart`、`touchend` 和 `click`，中间没有 `touchmove`。最后的坐标在 `changedTouches` 中。[共享按压工具](../../../utils/mio/components/press-feedback.ts)松手时按当前触点和原有容差复核，缺少结束坐标时保留此前判断。[Tag 鼠标处理](../../../components/mio-tag/core/press.ts)在移动和松手时使用同一阈值。复测 5px 可点、6px 以上取消、下次点击正常，手机浏览器与 App 真机待测。
+
 ## 开启文字选择后仍无法拖选
 
 2026-12-22，HBuilderV 5.38 Web VDOM 发行编译，macOS Edge 159。[Text 示例](../../../pages/component/text.uvue)的文件名传入 `user-select` 后，页面生成的 `uni-text` 带有 `user-select="true"`，但计算样式 `user-select` 仍为 `none`。检查时要同时看属性、计算样式和鼠标拖动得到的选区。

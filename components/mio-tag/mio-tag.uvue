@@ -1,201 +1,235 @@
 <template>
-	<tag-surface :active="resolvedGlass.enabled" :interactive="resolvedGlass.interactive" :surface-class="surfaceClass"
-		:root-class="props.rootClass" :root-style="props.rootStyle"
-		:surface-style="surfaceStyle" :tint-color="glassTint">
-		<view class="mio-tag-body" :class="{ 'mio-tag-body-closable': closable, 'mio-tag-pressed': pressed }"
-			:style="slots.icon ? layout.customBody : layout.body"
-			@touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch"
-			@click="onBodyClick">
-			<view v-if="icon !== '' || slots.icon" class="mio-tag-prefix mio-tag-icon-box" :class="iconBoxClass" :style="slots.icon ? '' : layout.prefix">
-				<slot name="icon" :iconSize="iconSize">
-					<mio-icon v-if="icon !== ''" class="mio-tag-icon" :class="inverseTextClass" :style="iconStyle" :name="icon" :size="iconSize" :optical-alignment="opticalAlignment" />
-				</slot>
+	<template v-if="rendered">
+		<!-- #ifdef APP -->
+		<view class="mio-tag-bounds">
+		<!-- #endif -->
+			<view class="mio-tag-host" :style="hostStyle">
+				<tag-surface :active="resolvedGlass.enabled" :interactive="glassInteractive" :surface-class="surfaceClass"
+					:root-class="props.rootClass" :root-style="props.rootStyle"
+					:surface-style="surfaceStyle" :tint-color="glassTint">
+					<!-- iOS 复用外壳时清空 background-image 仍会残留渐变，离开渐变态时移除绘制层。 -->
+					<view v-if="gradientStyle" class="mio-tag-gradient" :style="gradientStyle" />
+					<view class="mio-tag-body" :class="{ 'mio-tag-body-closable': closable, 'mio-tag-pressed': instant && bodyDown }"
+						:style="slots.icon || slots.default ? layout.customBody : layout.body"
+						@touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch"
+						@pointerdown="mousePress($event, false)" @click="onBodyClick">
+						<view v-if="hasCheck" class="mio-tag-prefix mio-tag-icon-box" :class="iconBoxClass" :style="checkStyle">
+							<mio-icon class="mio-tag-icon" :style="iconStyle" name="check" :size="iconSize"
+								:optical-alignment="opticalAlignment" />
+						</view>
+						<view v-if="icon !== '' || slots.icon" class="mio-tag-prefix mio-tag-icon-box" :class="iconBoxClass" :style="slots.icon ? '' : layout.prefix">
+							<slot name="icon" :iconSize="iconSize">
+								<mio-icon v-if="icon !== ''" class="mio-tag-icon" :style="iconStyle"
+									:name="icon" :size="iconSize" :optical-alignment="opticalAlignment" />
+							</slot>
+						</view>
+						<view v-if="slots.default" class="mio-tag-custom" :style="layout.content">
+							<slot :checked="checked" :disabled="disabled" :readonly="readonly" />
+						</view>
+						<text v-else class="mio-tag-text" :class="labelLayout.classes" :style="labelLayout.style + textStyle">{{ text }}</text>
+					</view>
+					<view v-if="closable" class="mio-tag-close" :style="layout.closeTarget"
+						@touchstart="startClose" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch"
+						@pointerdown="mousePress($event, true)" @click.stop="onClose">
+						<view class="mio-tag-icon-box" :class="iconBoxClass" :style="slots.icon ? '' : layout.close">
+							<view class="mio-tag-close-mark" :style="closeStyle">
+								<mio-icon class="mio-tag-icon" :style="iconStyle"
+									name="close" :size="iconSize" :optical-alignment="opticalAlignment" />
+							</view>
+						</view>
+					</view>
+				</tag-surface>
 			</view>
-			<text class="mio-tag-text" :class="labelClass" :style="textStyle">{{ text }}</text>
+		<!-- #ifdef APP -->
 		</view>
-		<view v-if="closable" class="mio-tag-close" :style="layout.closeTarget"
-			@click.stop="emit('close')">
-			<view class="mio-tag-icon-box" :class="iconBoxClass" :style="slots.icon ? '' : layout.close">
-				<mio-icon class="mio-tag-icon" :class="inverseTextClass" :style="iconStyle" name="close" />
-			</view>
-		</view>
-	</tag-surface>
+		<!-- #endif -->
+	</template>
 </template>
 
 <script setup lang="ts">
-import type { StyleValue } from 'vue'
+import { computed, getCurrentInstance } from 'vue'
+import { tagAppearance } from './core/appearance'
+import { useTagMotion, useTagPageHidden } from './core/motion'
+import { useTagPress } from './core/press'
 import { resolveTagLayout } from './core/tag-layout'
-import type { TagSize, TagVariant } from './types'
+import type { MioTagProps } from './types'
 import TagSurface from '@/shared/mio/tag-surface.uvue'
-import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+import { MIO_DEFAULT_SIZE, normalizeMioSize } from '@/shared/mio/config/resolve'
+import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 import { useMioTheme } from '@/utils/mio/theme'
-import { resolveColors, solidLabelColors, tintTextOn } from '@/utils/mio/components/color'
+import { alpha, darkPalette, lightPalette } from '@/utils/mio/components/color'
 import { resolveGlassOptions } from '@/utils/mio/components/glass'
-import type { GlassOptions } from '@/utils/mio/components/glass'
 import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 
 defineOptions({ externalClasses: ['root-class'] })
-
-const props = withDefaults(defineProps<{
-	// 作用于可见标签外壳。
-	rootClass?: string
-	// 标签外壳的内联样式。
-	rootStyle?: StyleValue
-	// 标签文本。
-	text: string
-	// 前置图标，可被同名插槽覆盖。
-	icon?: string
-	// 语义色、预设色、色值或实底渐变。
-	color?: string
-	// 填充与描边样式。
-	variant?: TagVariant
-	// 标签文字与图标档位。
-	size?: TagSize
-	// 启用胶囊外形。
-	round?: boolean
-	/** 按可见内容调整两侧内距，默认开启。 */
-	opticalAlignment?: boolean
-	// 点击主体切换选中状态。
-	checkable?: boolean
-	// 当前选中状态。
-	checked?: boolean
-	// 显示独立的关闭按钮。
-	closable?: boolean
-	// 使用系统玻璃表面。
-	glass?: GlassOptions
-}>(), {
-	icon: '',
-	color: '',
-	variant: 'filled',
-	size: 'default',
-	round: false,
-	opticalAlignment: true,
-	checkable: false,
-	checked: false,
-	closable: false
+const props = withDefaults(defineProps<MioTagProps>(), {
+	text: '', icon: '', round: undefined, opticalAlignment: undefined, show: true,
+	checkable: false, checked: false, closable: false, showCheck: false, wrap: false, disabled: false, readonly: false
 })
-
 const emit = defineEmits<{
-	// 同步点击后的选中状态。
+	/** 用户请求切换，画面等待 checked 回写。 */
 	(e: 'update:checked', checked: boolean): void
-	// 通知调用方关闭标签。
+	/** 紧随用户发起的更新请求，外部赋值不触发。 */
+	(e: 'change', checked: boolean): void
+	/** 仅请求关闭，由调用方决定是否隐藏。 */
 	(e: 'close'): void
 }>()
-
-const slots = useSlots()
-
-const themeStore = useMioTheme()
-
-const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
-
-// 选项按下时即时反馈，交互玻璃由原生处理。
-const { pressed, start: startPress, move: movePress, end: endPress, cancelTouch } =
-	usePressFeedback({ blocked: () => !props.checkable
-		|| resolvedGlass.value.interactive
-	})
-
-const isSolid = computed(() => props.variant === 'solid'
-	&& !resolvedGlass.value.enabled
-)
-const tagPalette = computed(() => resolveColors(props.color, themeStore.isDark))
-
-const colors = computed(() => {
-	if (props.checkable && !props.checked) {
-		return null
-	}
-	const palette = tagPalette.value
-	if (palette !== null && (palette.backgroundImage == null || isSolid.value)) {
-		return palette
-	}
-	return props.checkable ? resolveColors('primary', themeStore.isDark) : null
-})
-
-const glassTint = computed(() => {
-	const explicitTint = resolvedGlass.value.tintColor
-	if (explicitTint != null) {
-		return explicitTint
-	}
-	if (tagPalette.value?.backgroundImage != null) {
-		return MIO_GLASS_TINT
-	}
-	// 选中切换发生在原生回弹期间，稳定玻璃着色，保留文字选中反馈。
-	if (resolvedGlass.value.interactive && props.checkable) {
-		return tagPalette.value?.tintBg ?? MIO_GLASS_TINT
-	}
-	return colors.value?.tintBg ?? MIO_GLASS_TINT
-})
-
-const surfaceClass = computed(() => {
-	const rounded = props.round ? 'mio-tag-round' : ''
-	if (resolvedGlass.value.enabled) return rounded
-	return rounded + ' mio-tag-plain'
-		+ (props.variant === 'outlined' ? ' mio-tag-outline' : '')
-		+ (isSolid.value && colors.value === null ? ' mio-tag-neutral-solid' : '')
-})
-
-const inverseTextClass = computed(() =>
-	isSolid.value && colors.value === null ? 'mio-tag-inverse-text' : ''
-)
-
-const labelClass = computed(() => [
-	props.size === 'large' ? 'mio-t-lg' : props.size === 'small' ? 'mio-t-sm' : 'mio-t-base',
-	inverseTextClass.value
-])
-
-const iconBoxClass = computed(() =>
-	props.size === 'large' ? 'mio-tag-icon-box-large' : props.size === 'small' ? 'mio-tag-icon-box-small' : ''
-)
-
-const layout = computed(() => resolveTagLayout(props))
-const iconSize = computed(() => layout.value.iconSize)
-
-defineSlots<{
-	icon(props: { iconSize: number }): any
+const slots = defineSlots<{
+	/** 替换内置文字，前置图标、选中标记和关闭按钮仍由标签管理。 */
+	default?(props: { checked: boolean, disabled: boolean, readonly: boolean }): unknown
+	/** 替换前置图标。 */
+	icon?(props: { iconSize: number }): unknown
 }>()
 
-const solid = computed(() => isSolid.value && colors.value != null
-	? solidLabelColors(tagPalette.value ? props.color : 'primary', colors.value, themeStore.isDark) : null)
+const config = useMioComponentConfig('tag')
+const size = computed(() => normalizeMioSize(props.size) ?? config.get('size') ?? MIO_DEFAULT_SIZE)
+const round = computed(() => props.round ?? config.get('round') ?? false)
+const variant = computed(() => props.variant ?? config.get('variant') ?? 'filled')
+const color = computed(() => props.color ?? config.get('color') ?? '')
+const opticalAlignment = computed(() => props.opticalAlignment ?? config.get('opticalAlignment') ?? true)
+const essential = computed(() => config.get('motion') === 'essential')
+const theme = useMioTheme()
+const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
+// Web 的 Vue 根实例可能跨页面共用，按所在页面区分。
+// #ifdef WEB
+const page = getCurrentInstance()?.proxy?.$page
+// #endif
+// #ifndef WEB
+const page = getCurrentInstance()?.root
+// #endif
+const hidden = useTagPageHidden(page, onPageHide, onPageShow)
+const blocked = computed(() => props.disabled || props.readonly || !props.show || hidden.value)
+const glassInteractive = computed(() => resolvedGlass.value.interactive && !blocked.value)
+const hasCheck = computed(() => props.checkable && props.showCheck)
 
-const surfaceStyle = computed(() => {
-	if (resolvedGlass.value.enabled) return ''
-	const palette = colors.value
-	if (palette === null) {
-		return ''
-	}
-	if (palette.backgroundImage != null) {
-		return 'background-image:' + palette.backgroundImage
-	}
-	if (solid.value) {
-		return 'background-color:' + solid.value.background
-	}
-	const background = 'background-color:' + (palette.tintBg ?? '')
-	return props.variant === 'outlined' ? background + ';border-color:' + (palette.tintBorder ?? '') : background
-})
+const { bodyDown, closeDown, suppressed, startPress, startClose, movePress, endPress, cancelTouch, mousePress } =
+	useTagPress(props, blocked, glassInteractive)
+const { rendered, hostStyle, selection, bodyPress, closePress, instant } =
+	useTagMotion(props, essential, hidden, bodyDown, closeDown, suppressed)
 
-const textStyle = computed(() => {
-	const palette = colors.value
-	if (palette === null) {
-		return ''
-	}
-	return 'color:' + (solid.value?.text ?? tintTextOn(palette))
-})
-
-const iconStyle = computed(() => {
-	const size = iconSize.value + 'px'
-	return 'font-size:' + size + ';line-height:' + size + ';' + textStyle.value
-})
-
-// 点击普通标签时保留父容器的点击事件。
+/** 普通标签保留冒泡，选择操作不会同时触发行操作。 */
 function onBodyClick(event: UniPointerEvent) {
-	if (props.checkable) {
-		event.stopPropagation()
-		emit('update:checked', !props.checked)
-	}
+	if (!props.checkable) return
+	event.stopPropagation()
+	if (blocked.value || suppressed.value) return
+	const next = !props.checked
+	emit('update:checked', next)
+	emit('change', next)
 }
+
+/** 关闭不改变选中状态，也不等待动画。 */
+function onClose() {
+	if (props.closable && !blocked.value && !suppressed.value) emit('close')
+}
+
+const appearance = computed(() => tagAppearance(color.value, variant.value, resolvedGlass.value.enabled, props.checkable, theme.isDark))
+const frame = computed(() => appearance.value.frame(props.checkable ? selection.value : 1, bodyPress.value))
+const gradientStyle = computed(() => frame.value.gradient)
+const textStyle = computed(() => frame.value.text)
+
+const glassTint = computed(() => {
+	const glass = resolvedGlass.value
+	if (glass.tintColor != null) return glass.tintColor
+	const { base, palette } = appearance.value
+	if (base?.backgroundImage != null) return MIO_GLASS_TINT
+	// 原生回弹期间保持着色稳定，只过渡文字与标记。
+	if (glass.interactive && props.checkable) return base?.tintBg ?? MIO_GLASS_TINT
+	return props.checkable && !props.checked ? MIO_GLASS_TINT : palette?.tintBg ?? MIO_GLASS_TINT
+})
+
+// iOS 恢复旧类名时可能带回当时的底色。可变外形与颜色一起更新，外部 root-style 仍最后生效。
+const decoration = computed(() => {
+	const outlined = appearance.value.outlined
+	// #ifdef APP-IOS
+	const style = (round.value ? 'border-radius:var(--mio-radius-full);' : '')
+		+ (props.disabled ? 'opacity:var(--mio-active-opacity);' : '')
+		+ (outlined && (!appearance.value.palette || (props.checkable && selection.value === 0))
+			? 'border-color:var(--mio-border-color);' : '')
+	return { classes: '', style }
+	// #endif
+	// #ifndef APP-IOS
+	const classes = (round.value ? 'mio-tag-round' : '') + (props.disabled ? ' mio-tag-disabled' : '')
+		+ (outlined ? ' mio-tag-outline' : '')
+	return { classes, style: '' }
+	// #endif
+})
+const surfaceStyle = computed(() => decoration.value.style + frame.value.surface)
+const surfaceClass = computed(() => {
+	const classes = decoration.value.classes
+	if (resolvedGlass.value.enabled) return classes
+	return classes + ' mio-tag-plain' + (gradientStyle.value ? ' mio-tag-gradient-host' : '')
+})
+const iconBoxClass = computed(() =>
+	size.value === 'large' ? 'mio-tag-icon-box-large' : size.value === 'small' ? 'mio-tag-icon-box-small' : ''
+)
+const layout = computed(() => resolveTagLayout({
+	size: size.value, icon: hasCheck.value ? 'check' : props.icon, text: props.text,
+	checkable: props.checkable, closable: props.closable, opticalAlignment: opticalAlignment.value
+}))
+const labelLayout = computed(() => {
+	const scale = size.value === 'large' ? 'lg' : size.value === 'small' ? 'sm' : 'base'
+	// #ifdef APP-IOS
+	// 换行或改字号时保持类名稳定，避免 Vapor 把正文颜色恢复到首次渲染的值。
+	const font = 'font-size:var(--mio-text-' + scale + ');line-height:var(--mio-leading-' + scale + ');'
+	const lines = props.wrap ? 'white-space:normal;' : 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+	return { classes: '', style: layout.value.content + font + lines }
+	// #endif
+	// #ifndef APP-IOS
+	const classes = 'mio-t-' + scale + (props.wrap ? ' mio-tag-wrap' : ' mio-tag-ellipsis')
+	return { classes, style: layout.value.content }
+	// #endif
+})
+const iconSize = computed(() => layout.value.iconSize)
+const iconStyle = computed(() => {
+	const px = iconSize.value + 'px'
+	return 'font-size:' + px + ';line-height:' + px + ';' + textStyle.value
+})
+const checkStyle = computed(() => ({
+	width: iconSize.value + 'px', opacity: selection.value, transform: 'scale(' + (.65 + .35 * selection.value) + ')'
+}))
+const closeStyle = computed(() => {
+	const progress = instant.value && closeDown.value ? 1 : closePress.value
+	const ink = (theme.isDark ? darkPalette : lightPalette).emphasisColor
+	return {
+		backgroundColor: alpha(ink, progress * .12),
+		transform: 'scale(' + (instant.value ? 1 : 1 - .18 * progress) + ')'
+	}
+})
 </script>
 
 <style lang="scss" scoped>
 @import '@/styles/mio/typography.scss';
+
+/* #ifdef APP */
+/* App 不支持百分比 max-width。外层承接列宽，内层按标签实际宽度缩放。 */
+.mio-tag-bounds {
+	flex-direction: row;
+	align-self: stretch;
+	flex-shrink: 1;
+	min-width: 0;
+	overflow: visible;
+}
+/* #endif */
+
+.mio-tag-host {
+	flex-direction: row;
+	align-self: flex-start;
+	flex-shrink: 1;
+	min-width: 0;
+	overflow: visible;
+	/* #ifndef APP */
+	max-width: 100%;
+	/* #endif */
+}
+
+.mio-tag-gradient {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	pointer-events: none;
+}
 
 .mio-tag-body {
 	flex-direction: row;
@@ -225,10 +259,33 @@ function onBodyClick(event: UniPointerEvent) {
 	padding-right: var(--mio-gap-sm);
 }
 
+.mio-tag-close-mark {
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--mio-radius-full);
+}
+
+.mio-tag-custom {
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 1;
+	min-width: 0;
+}
+
 .mio-tag-text {
 	flex-shrink: 1;
 	color: var(--mio-secondary-color);
 	min-width: 0;
+}
+
+.mio-tag-wrap {
+	white-space: normal;
+	/* #ifndef APP */
+	word-break: break-all;
+	/* #endif */
+}
+
+.mio-tag-ellipsis {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -257,9 +314,5 @@ function onBodyClick(event: UniPointerEvent) {
 
 .mio-tag-icon {
 	color: var(--mio-secondary-color);
-}
-
-.mio-tag-inverse-text {
-	color: var(--mio-emphasis-bg);
 }
 </style>

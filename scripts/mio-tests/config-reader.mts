@@ -35,6 +35,12 @@ const point: string | undefined = countTo.get('decimalSeparator')
 countTo.get('precision')
 // @ts-expect-error 时长由组件内置
 countTo.get('duration')
+const tag = useMioComponentConfig('tag')
+const tagVariant: 'filled' | 'outlined' | 'solid' | undefined = tag.get('variant')
+const tagSize: 'small' | 'medium' | 'large' | undefined = tag.get('size')
+const tagAlignment: boolean | undefined = tag.get('opticalAlignment')
+// @ts-expect-error 显隐由实例控制
+tag.get('show')
 const badge = useMioComponentConfig('badge')
 const badgeMax: number | undefined = badge.get('max')
 const badgeBorder: boolean | undefined = badge.get('bordered')

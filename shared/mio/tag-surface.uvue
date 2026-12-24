@@ -1,10 +1,10 @@
 <template>
 	<!-- #ifdef APP-IOS -->
-	<glass-effect-view v-if="active" class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]" glass-style="regular"
+	<glass-effect-view v-if="active" class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="clearedStyle ?? [surfaceStyle, resolvedRootStyle]" glass-style="regular"
 		:interactive="interactive" :tint-color="tintColor">
 		<slot />
 	</glass-effect-view>
-	<view v-else class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]"><slot /></view>
+	<view v-else class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="clearedStyle ?? [surfaceStyle, resolvedRootStyle]"><slot /></view>
 	<!-- #endif -->
 	<!-- #ifndef APP-IOS -->
 	<view class="mio-tag" :class="[surfaceClass, props.rootClass]" :style="[surfaceStyle, resolvedRootStyle]"><slot /></view>
@@ -40,6 +40,28 @@
 		interactive: false
 	})
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+
+	// #ifdef APP-IOS
+	/** iOS Vapor 切换类名可能带回节点首次绘制时的行内样式，包括已被撤销的属性。 */
+	function initialStyleKeys() {
+		return Object.keys(normalizeStyleObject([props.surfaceStyle, props.rootStyle]))
+	}
+
+	const clearedStyle = shallowRef<Record<string, string> | null>(null)
+	let initialKeys = initialStyleKeys()
+	watch([() => props.active, () => props.surfaceClass, () => props.rootClass], ([active], [previous]) => {
+		if (active !== previous) {
+			// 普通与玻璃使用不同节点，每次换壳重新记录。
+			initialKeys = initialStyleKeys()
+			return
+		}
+		// 仅类名改变时清掉旧属性，再按原优先级回填最新样式。保留插槽实例和按压状态。
+		const cleared: Record<string, string> = {}
+		for (const key of initialKeys) cleared[key] = ''
+		clearedStyle.value = cleared
+		nextTick(() => { clearedStyle.value = null })
+	})
+	// #endif
 </script>
 
 <style lang="scss">
@@ -54,8 +76,20 @@
 		border-color: transparent;
 	}
 
+	.mio-tag-disabled {
+		opacity: var(--mio-active-opacity);
+	}
+
 	.mio-tag-plain {
 		background-color: var(--mio-secondary-bg);
+	}
+
+	/* 渐变按外壳实际圆角裁切，用等宽内距保留透明边框的占位。 */
+	.mio-tag-gradient-host {
+		position: relative;
+		overflow: hidden;
+		border-width: 0;
+		padding: 1px;
 	}
 
 	.mio-tag-round {
@@ -64,9 +98,5 @@
 
 	.mio-tag-outline {
 		border-color: var(--mio-border-color);
-	}
-
-	.mio-tag-neutral-solid {
-		background-color: var(--mio-secondary-color);
 	}
 </style>

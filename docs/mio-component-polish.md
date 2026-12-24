@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**下一项是第二批 [07 Tag 标签](#第二批-标记与文本)。** [06 Badge 徽标](#badge-徽标)已复用 [14 CountTo](#通知计数动效)，开发和首轮复查完成。接下来核对 Tag 的选择、关闭、禁用和点击范围。[04 Space 与 05 SpaceItem](#space-与-spaceitem) 已完成开发、五端编译和嵌套配置联测。第一批与 [09 Text](#text-分阶段打磨) 的真机及组合回归仍待补齐。
+**下一项是第三批 [10 Loading 加载](#第三批-加载与滚动)。** 第二批的 [06 Badge](#badge-徽标)、[07 Tag](#tag-标签)、[08 TagGroup](#taggroup-标签组) 和 [09 Text](#text-分阶段打磨) 已完成开发和首轮验证。TagGroup 已联测 Tag、Space 与 SpaceItem。前两批的真机及组合回归仍待补齐。
 
 [执行方法](#每批怎么做) · [15 批总览](./todo.md#开发顺序与工期) · [逐组件验收表](#逐组件验收表) · [全库组合回归](#全库组合回归) · [五端记录](#五端记录) · [已知功能缺口](./todo.md#重点完善) · [配置字段](./mio-config-provider.md#逐组件进度) · [工期估算](#工期与周计划)
 
@@ -72,7 +72,7 @@
 
 ### Space 与 SpaceItem
 
-2026-12-22，Codex-Space。[间距布局](./mio-ui.md#间距布局)保留默认横排、起始对齐和 8px 间距。新增数值、水平与垂直间距对、`inline`、`around`、`evenly` 及子项 `flex`。因 [iOS 模拟器的 Flex gap 未生效](../skills/cross-platform-pitfalls/references/ios.md#flex-容器的-gap-未生效)，继续用 SpaceItem。改由左、上两侧补偿，避免布局层向右、向下多占滚动空间。TagGroup 的普通子项保留固定 8px 间距。
+2026-12-22，Codex-Space。[间距布局](./mio-ui.md#间距布局)保留默认横排、起始对齐和 8px 间距。新增数值、水平与垂直间距对、`inline`、`around`、`evenly` 及子项 `flex`。因 [iOS 模拟器的 Flex gap 未生效](../skills/cross-platform-pitfalls/references/ios.md#flex-容器的-gap-未生效)，继续用 SpaceItem。改由左、上两侧补偿，避免布局层向右、向下多占滚动空间。[TagGroup](#taggroup-标签组) 默认间距为 8px，可由 Space 配置覆盖。
 
 - [回归测试](../scripts/mio-tests/space.mjs)覆盖预设、双轴、增删重排、方向、显式零值、嵌套、样式撤销与复用。全库 1430 项、配置类型及两种包的依赖检查通过。HBuilderV 5.38 Alpha 编译[示例](../pages/component/space.uvue)及独立安装的完整包，五端通过。微信产物核对 57 个组件入口。
 - Edge 159、iPhone 17e 模拟器 iOS 27.2 Vapor 字节码、微信开发者工具基础库 3.18.1 对照。两项各宽 50px、间距 12px，容器宽 112px 同行，111px 换行。普通横排宽 220px、间距 10px，等分各 105px，权重 1 和 2 分得 70px 和 140px。竖排内容高 18px 和 26px，间距 5px，总高 49px。见[跨端边界](../skills/cross-platform-pitfalls/references/shared.md#space-的换行与内容尺寸)。
@@ -85,8 +85,8 @@
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 06 [`badge`](../components/mio-badge/mio-badge.uvue) | 文字、圆点、零值、描边和四角偏移 | 首次与再次出现、清零、轮廓过渡、CountTo 滚动 | `motion`、`frameRate`、`max`、`showZero`、`bordered` | [待验证](#badge-徽标) · Codex-Badge · 2026-12-24 |
-| 07 [`tag`](../components/mio-tag/mio-tag.uvue) | 选择、关闭、禁用与触区 | 按压、选择和关闭中断 | 尺寸、圆角和可选反馈 | [待核对](#选择与分组) |
-| 08 [`tag-group`](../components/mio-tag-group/mio-tag-group.uvue) | 多选限制、改选只通知一次 | 核对子项反馈，避免重复播放 | 组属性与子项覆盖、撤销 | [待核对](#选择与分组) |
+| 07 [`tag`](../components/mio-tag/mio-tag.uvue) | 禁用、只读、change、换行、插槽与对勾 | 两处按压、选择反向与显隐中断 | 尺寸、圆角、变体、颜色、光学对齐与动效 | [待验证](#tag-标签) · Codex-Tag · 2026-12-24 |
+| 08 [`tag-group`](../components/mio-tag-group/mio-tag-group.uvue) | 组与单项禁用和只读、跨页数量限制、改选通知 | 按压与改选均由 Tag 处理 | 复用 Tag 与 Space，逐级覆盖和撤销 | [待验证](#taggroup-标签组) · Codex-TagGroup · 2026-12-24 |
 | 09 [`text`](../components/mio-text/mio-text.uvue) | [手机排版、语义色、收展、复制与动效](#text-分阶段打磨) | 收展、跑马灯、扫光与换文已接入 | `motion`、`frameRate` | [待验证](#内容与布局) · Codex-Text · 2026-12-23 |
 
 **批末联测**　对照独立 Tag 和 TagGroup 生成的标签，核对长文本换行、关闭、改选次数和组配置撤销。用现有头像检查 Badge 定位，头像改动后在第 15 批复测。
@@ -99,6 +99,37 @@
 - **复查**　修复了圆点切换途中清零时的宽度跳变、不可写节点的异常和 iOS 独立徽标描边裁切。数字连续更新时复用配置对象。[16 项测试](../scripts/mio-tests/badge.mjs)覆盖显式 0 和 false、局部撤销、动态插槽、快速反向、隐藏、卸载及三端原生桥接。全量 1481 项通过，配置类型、组件核心严格类型及两包依赖检查通过。
 - **Web**　Chrome 320px 深色与 400px 浅色实测四角偏移、独立与锚定、两种根样式、长按、减少动效和插槽。右上角 `9 → 10` 宽度 18 → 23px，`99 → 99+` 宽度 23 → 31px，右沿固定。同屏 60 个徽标，连续 30 次改值只更新目标节点。封顶后再更新 120 次，徽标没有新增动画帧或 DOM 变化。静止与卸载后无徽标动画或视口观察器。
 - **跨端**　HBuilderV 5.38.2026112503-alpha，源码示例和独立安装发布包均通过 Web、微信小程序、三个 App 端 Vapor 字节码编译。iPhone 17 Pro / iOS 27.2 模拟器用原生 Motion 插件录屏核对首次出现、滚动、清零反向、描边、头像、圆点与封顶。独立与锚定的外层均保留溢出空间，参见[祖先裁切](../skills/cross-platform-pitfalls/references/ios.md#徽标紧贴行边缘时顶部和右侧被切平)与[条件插入](../skills/cross-platform-pitfalls/references/ios.md#在已有兄弟节点之前插入的内容占位但不可见)。待补微信运行时、各端真机触控、刷新率、发热与功耗。
+
+### Tag 标签
+
+2026-12-24，Codex-Tag。完成[独立标签](../components/mio-tag/mio-tag.uvue)、[示例](../pages/component/tag.uvue)、[用法](./mio-ui.md#标签)与[配置接入](./mio-config-provider.md#逐组件进度)。[Radio 自定义选项](../pages/component/radio.uvue)直接传递禁用状态。TagGroup 跟随中档名称改为 `medium`，组级能力留到 08。
+
+- **交互**　普通标签保留点击冒泡。可选主体发出更新请求和一次 `change`，只按父级回写改变选中外观。关闭区立即发出 `close`，受控 `show` 支持退场中重开。禁用和只读同时拦截两处操作。默认单行省略，`wrap` 换行。默认插槽留出一行高度，`show-check` 固定占位。
+- **动效**　[Motion 数值轨道](../components/mio-tag/core/motion.ts)按需启动。主体和关闭按钮分别缩至 0.96 和 0.82，按下 80ms、松开 160ms、滚动取消 100ms。单色、描边与对勾共用 180ms 选择进度，实底渐变整体切换。入场 220ms，退场 150ms。交互玻璃保留原生按压。必要动效或系统减少动态效果下直接落位。
+- **测试**　[Tag 专项用例](../scripts/mio-tests/tag.mjs)覆盖受控回写、多点取消、切后台、中途禁用、卸载、玻璃、渐变层移除与单色恢复、动态插槽、组内兼容与嵌套配置撤销。测试时钟下 60 个标签首次显示没有播放，改选一项只启动一条轨道。07 完成时全库 1,499 项、配置类型、Tag 核心严格类型和两包依赖检查通过。
+- **实底选字**　[配色测试](../scripts/mio-tests/design.mjs)核对 256 级灰、正反向渐变及选择动画中间帧。Web 和 iOS 模拟器同屏对照按钮与标签，成功绿、警告橙及「边界 C」渐变均用白字，浅色主题下的淡蓝紫渐变与浅黄实底用黑字。
+- **渐变切换**　[标签示例](../pages/component/tag.uvue)选择渐变时切到普通实底，切回淡底、描边或玻璃时恢复上次单色。iOS 模拟器和 Web 复测渐变与单色连续切换、取消和重新选中，参见[旧背景残留](../skills/cross-platform-pitfalls/references/ios.md#渐变切回单色后仍显示旧背景)。
+- **长文本**　修复[竖排长标签超宽](../skills/cross-platform-pitfalls/references/ios.md#竖排中的长标签把关闭按钮挤出容器)。iPhone 17 Pro 模拟器中，带图标的单行和折行标签均收在卡片的 346px 内容区内，右侧保留 28px 关闭区。Web 在 320、375、402、600px 下逐个点按关闭再恢复，宽度与行数均恢复。
+- **运行**　HBuilderV 5.38 Alpha 编译 Tag、Radio 示例及独立安装的完整包，五端通过。Edge 159 在 375px 浅色和 320px 深色下检查触摸、鼠标、禁用、只读、关闭、样式撤销、插槽和减少动态效果。预览标签改选前后均宽 117px，关闭触区 28 × 28px。319px 容器中，长文省略与换行分别高 30px 和 50px。iPhone 17e 模拟器 iOS 27.2，Vapor 字节码，独立包核对明暗主题、长中文、连续字符、玻璃、配置撤销及退场 70ms 后重开。微信产物核对组件入口、默认插槽与关闭事件登记。
+- **待验证**　Android、鸿蒙、微信运行和 App、微信真机。重点检查滚动取消、相邻触区、原生玻璃回弹、列表连续操作下的耗电与温升。
+
+### TagGroup 标签组
+
+2026-12-24，Codex-TagGroup。[标签组](../components/mio-tag-group/mio-tag-group.uvue) 使用 Space 和 SpaceItem 自动换行，间距沿用 `space.gap`，单项继续由 Tag 处理外观、按压、勾选和玻璃。外观按单项、组、局部和应用逐级回退，无独立配置键。参见[接入说明](./mio-ui.md#标签组)和[跨页多选示例](../pages/component/tag.uvue)。
+
+- **选择**　[选择逻辑](../components/mio-tag-group/core/selection.ts)保留首个同值选项，按全量去重后的已选值判断多选上下限。组与单项锁定叠加。连续操作接续同轮请求，显示等待父级回写。每次有效操作依次通知 `update:modelValue`、`change` 各一次。
+- **验证**　[专项测试](../scripts/mio-tests/tag-group.mjs)覆盖同值、取消、跨页、动态选项、连续点按、边界、配置撤销、玻璃及 iOS 恢复外观。HBuilderV 5.38 Alpha 编译 Tag、Radio、Button、Segmented、Space 和 Loading 示例及独立安装完整包的测试页，两套工程均通过五端编译。
+- **运行**　Edge 159 在 375px 浅色、320px 深色下检查跨页点按、长选项、禁用、只读和重置。4 次有效改选收到 4 次通知。iPhone 17 Pro / iOS 27.2 模拟器通过定时回写检查选中上限、长文、玻璃和配置撤销，修复[恢复圆角时的旧底色](../skills/cross-platform-pitfalls/references/ios.md#切回圆角或禁用样式时出现旧底色)。
+- **待验证**　Android、鸿蒙和微信运行，App 与微信真机的连续触摸、滚动取消和玻璃回弹。
+
+### Tag 与 TagGroup 联合复查
+
+2026-12-24。[Tag 20 项](../scripts/mio-tests/tag.mjs)和 [TagGroup 9 项](../scripts/mio-tests/tag-group.mjs)覆盖本轮回归。未调整公开配置、字号、行高或实底取字规则。
+
+- **交互**　[按压处理](../components/mio-tag/core/press.ts)集中管理主体与关闭区。按下时被锁定、按住时被锁定、失焦或取消后，旧点击不再触发选择和关闭。空文本和短插槽保留一行，Web 三档空文本的可选主体均为 28 × 28px。共享按压工具在松手时复核最后坐标。
+- **更新范围**　选项只随列表变化重建，逐项读取选中状态。Vue 测试宿主挂载 250 项，连续单选切换 50 次，SpaceItem 更新从 12,500 次降至 100 次。达到多选上限仍联动禁用未选项。Edge 159 发行构建关闭动效，同样输入每次等待 Vue 更新，四轮分别从 58、52、53、50ms 降至 9、7、7、8ms，不包含绘制时间。
+- **空闲负载**　Web 在按住时跳转、隐藏时改值及重新挂载、返回、连续显隐 100 次和开启减少动态效果后，共享帧时钟在稳定状态下均无订阅、无待执行帧。反复卸载九轮后保留一对页面显隐回调。未测设备耗电与温升。
+- **平台**　iPhone 17 Pro / iOS 27.2 模拟器对照复用节点和新建节点，覆盖倒序、头插、数字与字符串同名、切换外部类名、撤销外部样式、玻璃及渐变切回普通标签。详见下方[复测记录](#缺陷记录与复测)。Android、鸿蒙和微信仅编译，真机待测。
 
 ### Text 分阶段打磨
 
@@ -330,8 +361,8 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | `checkbox-group` | 待 | 待 | 待 | 待 | 待 |
 | `radio` | 待 | 待 | 待 | 待 | 待 |
 | `radio-group` | 待 | 待 | 待 | 待 | 待 |
-| `tag` | 待 | 待 | 待 | 待 | 待 |
-| `tag-group` | 待 | 待 | 待 | 待 | 待 |
+| `tag` | [iOS 27.2 模拟器](#tag-标签)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 明暗与交互通过](#tag-标签) | 编译与插槽登记通过，待实测 |
+| `tag-group` | [iOS 27.2 模拟器](#taggroup-标签组)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 明暗与交互通过](#taggroup-标签组) | 编译通过，待实测 |
 | `tree` | 待 | 待 | 待 | 待 | 待 |
 
 ### 内容与布局
@@ -460,6 +491,10 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 问题与复现证据 | 受影响组件、平台和路径 | 原因与修复 | 原场景及关联回归 | 状态 |
 | --- | --- | --- | --- | --- |
+| [倒序后多出标签](../skills/cross-platform-pitfalls/references/ios.md#数字和同名字符串混排时重排后出现重复项) | TagGroup，iOS Vapor | 渲染键区分类型，事件保留渲染时的原始标识 | 同组放入数字零、字符零和空串，倒序、换项后顺序与选中值一致，旧节点不能选择新项 | 2026-12-24 模拟器通过 |
+| [切换外部类名或折行后回到旧色](../skills/cross-platform-pitfalls/references/ios.md#切回圆角或禁用样式时出现旧底色) | Tag，iOS Vapor | 正文保持类名稳定，外壳类名变化时清除首次内联属性后回填 | 实底、淡底、描边、渐变和外部覆盖与新建实例对照 | 2026-12-24 模拟器通过 |
+| [换页后显隐回调累积](../skills/cross-platform-pitfalls/references/web.md#列表卸载后页面显隐回调继续增加) | Tag、TagGroup，Edge 159 | 每页共享一次登记，回调只更新显隐标记 | 250 项列表重挂、首项卸载、跨页隐藏与恢复 | 2026-12-24 Web 通过 |
+| [短滑误关或误改选](../skills/cross-platform-pitfalls/references/web.md#短距离滑动没有收到-touchmove) | Tag、TagGroup，Edge 159 | 移动事件可能缺失，松手时复核位置 | 触摸与鼠标移动 5px 保留点击，6px、10px 和 22px 均取消，关闭区 9px 不误关 | 2026-12-24 Web 通过 |
 | [375px 视口出现 379px 滚动宽度，长文也超出容器](#space-与-spaceitem) | Space 与 SpaceItem，Edge 159，横排换行 | 双侧负外边距超出右边界，长项不能收缩。改用左、上补偿并在换行时允许收缩 | 375px 视口无额外横向滚动，220px 长文换行，112px 两项临界换行，TagGroup 仍留 8px | 2026-12-22 已修复，待真机 |
 | [首个读取者卸载后其他实例停在旧值](../skills/cross-platform-pitfalls/references/shared.md#多个组件共享-computed-时首个读取者卸载后值停在旧状态) | 本轮共享计算初版，Web Vue 3.4.21 的应用与局部配置 | 计算绑定到首个读取者，改由配置提供方管理 | [卸载重挂与跨页](#配置入口)，Vue 3.4.21、3.5.45 回归通过 | 2026-12-22 已修复，真机回归随组件进行 |
 

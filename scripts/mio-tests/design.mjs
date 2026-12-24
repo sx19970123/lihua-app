@@ -4,6 +4,9 @@ import test from 'node:test'
 import { nextTick, reactive, ref } from 'vue'
 import { mioSource, mount } from './runtime.mjs'
 
+const { tagAppearance } = await import(mioSource('components/mio-tag/core/appearance.ts'))
+
+const tagLifecycle = { onPageShow() {}, onPageHide() {} }
 const { lightPalette, darkPalette, resolveColors } = await import(mioSource('utils/mio/components/color.ts'))
 const { useButtonStyle } = await import(mioSource('components/mio-button/core/button-style.ts'))
 const tokens = await import(mioSource('utils/mio/tokens.ts'))
@@ -56,6 +59,37 @@ function readable(foreground, background) {
     assert.ok(ratio >= 4.5, foreground + ' on ' + background + ' = ' + ratio)
 }
 
+// 彩色实底优先白字，按实际背景单独核对分界，淡底和普通文字仍需 4.5∶1。
+function solidText(background) {
+    return 1.05 / (luminance(background) + 0.05) >= 2.1 ? '#ffffff' : '#000000'
+}
+
+test('实底按亮度分界，同色渐变、双色渐变及反向渐变取字一致', () => {
+    for (let channel = 0; channel <= 255; channel++) {
+        const color = '#' + channel.toString(16).padStart(2, '0').repeat(3)
+        const expected = solidText(color)
+        assert.equal(resolveColors(color).solidText, expected, color)
+        assert.equal(resolveColors(`linear-gradient(to right, ${color}, ${color})`).text, expected, color)
+    }
+    for (const [a, b, expected] of [
+        ['#639af7', '#a37ff7', '#ffffff'], // Button 示例的边界 C
+        ['#67c23a', '#e6a23c', '#ffffff'],
+        ['#639af7', '#b2b2b2', '#ffffff'],
+        ['#639af7', '#b3b3b3', '#000000'],
+        ['#bfdbfe', '#ddd6fe', '#000000'],
+        ['#000000', '#dddddd', '#ffffff'], // 两种字都不达标，保留较高的最低对比度
+        ['#333333', '#ffffff', '#000000']
+    ]) {
+        for (const [from, to] of [[a, b], [b, a]]) {
+            const color = `linear-gradient(to right, ${from}, ${to})`
+            const button = useButtonStyle({ color, variant: 'solid' }, { isDark: false }, ref(false))
+            const tag = tagAppearance(color, 'solid', false, true, false).frame(1, 0)
+            assert.equal(button.foreground.value, expected, color)
+            assert.equal(tag.text, button.labelStyle.value, color)
+        }
+    }
+})
+
 for (const isDark of [false, true]) {
     const theme = isDark ? darkPalette : lightPalette
     const mode = isDark ? '暗色' : '亮色'
@@ -89,38 +123,56 @@ for (const isDark of [false, true]) {
     test(mode + '按钮和标签使用相同的实底、淡底色对，按下时仍能读清', async t => {
         const props = reactive({ color: 'primary', variant: 'solid' })
         const button = useButtonStyle(props, { isDark }, ref(false))
-        const tag = await mount(t, 'tag', { ...props, text: '待处理' }, { useMioTheme: () => ({ isDark }) })
-        for (const color of ['primary', 'processing', 'success', 'warning', 'danger', 'error', '#3b82f6', '#ffff00', '#000000']) {
+        const tag = await mount(t, 'tag', { ...props, text: '待处理' }, { ...tagLifecycle, useMioTheme: () => ({ isDark }) })
+        for (const color of ['primary', 'processing', 'success', 'warning', 'danger', 'error', 'orange', 'cyan',
+            '#67c23a', '#e6a23c', '#3b82f6', '#b2b2b2', '#b3b3b3', '#ffff00', '#000000']) {
             for (const variant of ['solid', 'filled']) {
                 Object.assign(props, { color, variant })
                 Object.assign(tag.props, props)
                 await nextTick()
                 assert.equal(tag.state.surfaceStyle.value, button.fillStyle.value)
                 assert.equal(tag.state.textStyle.value, button.labelStyle.value)
+                assert.ok(tag.state.iconStyle.value.endsWith(button.labelStyle.value))
+                const down = tagAppearance(color, variant, false, true, isDark).frame(1, 1)
+                readable(down.text.split(':')[1], down.surface.split(':')[1])
                 const fill = button.fillStyle.value.split(':')[1]
-                readable(button.foreground.value, fill)
+                if (variant === 'solid') {
+                    assert.equal(button.foreground.value, solidText(fill), color)
+                    if (color === 'success' || color === 'warning') assert.equal(fill, theme[color])
+                } else readable(button.foreground.value, fill)
                 readable(button.foreground.value, button.feedbackStyle.value.split(':')[1])
                 if (variant === 'solid' && color.startsWith('#')) assert.equal(fill, resolveColors(color, isDark).base)
                 if (variant === 'solid' && color === 'primary') assert.equal(fill, theme.primarySolid)
             }
         }
     })
+
+    test(mode + '实底标签选择动画按当前底色取字，临近终点不闪回旧字色', () => {
+        for (const color of ['success', 'warning', '#b2b2b2', '#fff2a0', 'purple']) {
+            const appearance = tagAppearance(color, 'solid', false, true, isDark)
+            for (const p of [.01, .25, .5, .75, .99, 1]) {
+                const frame = appearance.frame(p, 0)
+                assert.equal(frame.text, 'color:' + solidText(frame.surface.split(':')[1]), color + ' ' + p)
+            }
+        }
+    })
 }
 
 test('可选择标签有按压反馈，滑动取消，静态标签不响应', async t => {
-    const { props, state } = await mount(t, 'tag', { text: '关注', checkable: false })
+    const { props, state } = await mount(t, 'tag', { text: '关注', checkable: false }, tagLifecycle)
     const touch = x => {
         const point = { identifier: 1, screenX: x, screenY: 0 }
         return { touches: [point], changedTouches: [point] }
     }
+    const down = () => [state.bodyDown.value, state.closeDown.value]
     state.startPress(touch(0))
-    assert.equal(state.pressed.value, false)
+    assert.deepEqual(down(), [false, false])
     props.checkable = true
     await nextTick()
     state.startPress(touch(0))
-    assert.equal(state.pressed.value, true)
+    assert.deepEqual(down(), [true, false])
     state.movePress(touch(10))
-    assert.equal(state.pressed.value, false)
+    assert.deepEqual(down(), [false, false])
 })
 
 test('自绘开关禁用后，开和关仍有不同的轨道底色', async t => {

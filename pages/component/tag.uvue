@@ -6,17 +6,20 @@
 			<mio-space direction="vertical" align="stretch" gap="lg">
 				<mio-space-item>
 					<mio-card title="交互预览" :extra="playVariant + ' · ' + playSize">
-						<view class="demo-stage">
-							<mio-tag v-if="playVisible" v-model:checked="playChecked" text="属性预览标签" :color="playColorStr"
-								:variant="playVariantTyped" :size="playSizeTyped" :round="playRound" :icon="playIcon ? 'star' : ''"
-								:root-class="dimTag ? 'tag-demo-dim' : undefined" :root-style="squareTag ? squareStyle : undefined"
-								:glass="glassAvailable ? { enabled: previewGlass } : undefined"
-								:checkable="playCheckable" :closable="playClosable" @close="playVisible = false" />
-							<mio-button v-else text="标签已关闭，点击恢复" size="small" variant="filled" round @click="playVisible = true" />
+						<view class="demo-stage tag-demo-stage">
+							<view>
+								<mio-tag :show="playVisible" v-model:checked="playChecked" text="周末片单" :color="playColorStr"
+									:variant="playVariantTyped" :size="playSizeTyped" :round="playRound" :icon="playIcon ? 'star' : ''"
+									:root-class="dimTag ? 'tag-demo-dim' : undefined" :root-style="squareTag ? squareStyle : undefined"
+									:glass="glassAvailable ? { enabled: previewGlass } : undefined"
+									:checkable="playCheckable" :closable="playClosable" :show-check="playCheck"
+									:disabled="playDisabled" :readonly="playReadonly" @change="changeCount++" @close="playVisible = false" />
+							</view>
 						</view>
-
-						<view v-if="playCheckable" class="demo-status-bar">
-							<text class="demo-status-text">checkable 选中态：{{ playChecked }}</text>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">{{ playCheckable ? (playChecked ? '已选中' : '未选中') : '仅展示' }} · 改选 {{ changeCount }} 次</text>
+							<mio-button :text="playVisible ? '隐藏' : '重新显示'" size="small" variant="filled" round
+								@click="playVisible = !playVisible" />
 						</view>
 
 						<view class="demo-controls">
@@ -38,11 +41,55 @@
 									<mio-space-item><mio-checkbox v-model:checked="playIcon" label="图标(icon)" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="playCheckable" label="可选中" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="playClosable" label="可关闭" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playCheck" label="选中对勾" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playDisabled" label="禁用" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="playReadonly" label="只读" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="dimTag" label="降低不透明度（root-class）" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="squareTag" label="直角外壳（root-style）" /></mio-space-item>
 									<mio-space-item v-if="glassAvailable"><mio-checkbox v-model:checked="previewGlass" label="液态玻璃" /></mio-space-item>
 								</mio-space>
 							</view>
+						</view>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="长文本与自定义内容">
+						<text class="demo-prop-label">同一段文字，分别省略和换行</text>
+						<mio-space direction="vertical" gap="md" align="stretch">
+							<mio-space-item>
+								<mio-tag :text="longText" color="purple" icon="star" closable :show="shortVisible" @close="shortVisible = false" />
+							</mio-space-item>
+							<mio-space-item>
+								<mio-tag :text="longText" color="purple" icon="star" wrap closable :show="longVisible" @close="longVisible = false" />
+							</mio-space-item>
+							<mio-space-item>
+								<mio-tag v-model:checked="slotChecked" checkable show-check round>
+									<template #default="{ checked }">
+										<text class="mio-t-base" :class="checked ? 'mio-c-primary' : 'mio-c-secondary'">收藏夹</text>
+										<view class="tag-demo-count"><mio-badge :value="checked ? 13 : 12" /></view>
+									</template>
+								</mio-tag>
+							</mio-space-item>
+						</mio-space>
+						<view class="demo-mt-md">
+							<mio-button text="恢复长标签" size="small" variant="filled" round @click="restoreLong" />
+						</view>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="局部配置与实例覆盖">
+						<mio-config-provider :config="localConfig">
+							<mio-space wrap align="center" gap="sm">
+								<mio-space-item><mio-tag text="跟随配置" /></mio-space-item>
+								<mio-space-item><mio-tag text="实例覆盖" :round="false" color="" variant="filled" size="small" /></mio-space-item>
+								<mio-space-item><mio-tag text="点按选择" checkable show-check v-model:checked="localChecked" /></mio-space-item>
+							</mio-space>
+						</mio-config-provider>
+						<view class="demo-mt-md">
+							<mio-checkbox v-model:checked="useLocal" label="大号、紫色描边与胶囊圆角" />
+						</view>
+						<view class="demo-mt-sm">
+							<mio-checkbox v-model:checked="essential" label="仅保留必要反馈" />
 						</view>
 					</mio-card>
 				</mio-space-item>
@@ -117,7 +164,7 @@
 							<mio-tag-group v-model="singleSelection" :options="groupOptions" round
 								:root-class="outlineGroup ? 'tag-demo-group-outline' : undefined"
 								:root-style="padGroup ? groupPadding : undefined" />
-							<mio-space wrap gap="md">
+							<mio-space wrap gap="md" root-class="demo-mt-sm">
 								<mio-space-item><mio-checkbox v-model:checked="outlineGroup" label="整组描边（root-class）" /></mio-space-item>
 								<mio-space-item><mio-checkbox v-model:checked="padGroup" label="整组内距（root-style）" /></mio-space-item>
 							</mio-space>
@@ -132,6 +179,30 @@
 						<view class="demo-mt-sm">
 							<mio-tag-group v-model="multipleSelection" :options="groupOptions" multiple round />
 						</view>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
+					<mio-card title="跨页多选" :extra="'改选 ' + groupChanges + ' 次'">
+						<text class="demo-prop-label">两个分类共选 1 至 {{ pickLimit }} 项，切换分类保留选择</text>
+						<mio-segmented v-model="groupPage" :options="groupPages" size="small" />
+						<view class="demo-mt-md">
+							<mio-config-provider :config="groupConfig">
+								<mio-tag-group v-model="picks" :options="groupPage === '影片类型' ? genres : screenings"
+									multiple :min="1" :max="pickLimit" show-check :disabled="groupDisabled" :readonly="groupReadonly"
+									:gap="overrideGroup ? 'xs' : undefined" :round="overrideGroup ? false : undefined"
+									:color="overrideGroup ? 'success' : undefined" @change="groupChanges++" />
+							</mio-config-provider>
+						</view>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">{{ picks.length }}/{{ pickLimit }} · {{ picks.join('、') }}</text>
+							<mio-button text="重置选择" size="small" variant="filled" round @click="picks = ['科幻']" />
+						</view>
+						<mio-space wrap gap="md" root-class="demo-mt-md">
+							<mio-space-item><mio-checkbox v-model:checked="groupDisabled" label="整组禁用" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="groupReadonly" label="整组只读" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="inheritGroup" label="继承紫色描边和双轴间距" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="overrideGroup" label="整组改为绿色、小圆角和紧凑间距" /></mio-space-item>
+						</mio-space>
 					</mio-card>
 				</mio-space-item>
 			</mio-space>
@@ -183,8 +254,9 @@
 </template>
 
 <script setup lang="ts">
+	import type { MioConfig } from '@/shared/mio/config/index'
 	import type { TagSize, TagVariant } from '@/components/mio-tag/types'
-	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import type { TagGroupValue, TagOption, TagValue } from '@/components/mio-tag-group/types'
 	import { PRESET_COLORS } from '@/utils/mio/components/color'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
@@ -198,13 +270,29 @@
 	const groupPadding = { padding: 'var(--mio-gap-md)' }
 
 	const playVariant = ref<string>('filled')
-	const playSize = ref<string>('default')
+	const playSize = ref<string>('medium')
 	const playColor = ref<TagGroupValue>('primary')
 	const playRound = ref<boolean>(true)
-	const playIcon = ref<boolean>(true)
-	const playCheckable = ref<boolean>(false)
+	const playIcon = ref(false)
+	const playCheckable = ref(true)
 	const playChecked = ref<boolean>(true)
-	const playClosable = ref<boolean>(false)
+	const playClosable = ref(true)
+	const playCheck = ref(true)
+	const playDisabled = ref(false)
+	const playReadonly = ref(false)
+	const changeCount = ref(0)
+	const longText = '第十二届城市电影节 · 华东地区纪录片展映单元 · 周六下午场'
+	const shortVisible = ref(true)
+	const longVisible = ref(true)
+	const slotChecked = ref(false)
+	const useLocal = ref(true)
+	const essential = ref(false)
+	const localChecked = ref(true)
+	const localConfig = computed<MioConfig>(() => ({
+		tag: useLocal.value ? { size: 'large', variant: 'outlined', round: true, color: 'purple' } : undefined,
+		motion: essential.value ? 'essential' : undefined
+	}))
+
 	const playVisible = ref<boolean>(true)
 
 	const variantOptions = [
@@ -214,9 +302,10 @@
 	]
 	const sizeOptions = [
 		{ label: 'small', value: 'small' },
-		{ label: 'default', value: 'default' },
+		{ label: 'medium', value: 'medium' },
 		{ label: 'large', value: 'large' }
 	]
+	const gradientColor = 'linear-gradient(to right, #3b82f6, #8b5cf6)'
 	const playColorOptions = [
 		{ label: '默认', value: '' },
 		{ label: '主色', value: 'primary', color: 'primary' },
@@ -224,11 +313,26 @@
 		{ label: '警告', value: 'warning', color: 'warning' },
 		{ label: '极客蓝', value: 'geekblue', color: 'geekblue' },
 		{ label: '紫', value: 'purple', color: 'purple' },
-		{ label: '渐变', value: 'linear-gradient(to right, #3b82f6, #8b5cf6)', color: 'cyan' }
+		{ label: '渐变', value: gradientColor, color: 'cyan' }
 	]
 	const playVariantTyped = computed<TagVariant>(() => playVariant.value as TagVariant)
 	const playSizeTyped = computed<TagSize>(() => playSize.value as TagSize)
 	const playColorStr = computed<string>(() => String(playColor.value ?? ''))
+
+	// 渐变只在普通实底上显示。切换到其他材质或变体时恢复之前的单色。
+	let lastPlainColor: TagGroupValue = 'primary'
+	watch(playColor, (color, previous) => {
+		if (color !== gradientColor) return
+		lastPlainColor = previous
+		playVariant.value = 'solid'
+		previewGlass.value = false
+		if (playCheckable.value) playChecked.value = true
+	})
+	watch([playVariant, previewGlass], ([variant, glass]) => {
+		if (playColor.value === gradientColor && (variant !== 'solid' || glass)) {
+			playColor.value = lastPlainColor
+		}
+	})
 
 	const presetColors = Object.keys(PRESET_COLORS)
 	const groupOptions = [
@@ -239,6 +343,33 @@
 	const singleSelection = ref<string | number | null>('sci-fi')
 	const optionalSelection = ref<string | number | null>('sci-fi')
 	const multipleSelection = ref<(string | number)[]>(['sci-fi', 'fantasy'])
+
+	const groupPages = ['影片类型', '展映单元']
+	const groupPage = ref(groupPages[0])
+	const pickLimit = 3
+	const picks = ref<TagValue[]>(['科幻'])
+	const groupChanges = ref(0)
+	const groupDisabled = ref(false)
+	const groupReadonly = ref(false)
+	const inheritGroup = ref(true)
+	const overrideGroup = ref(false)
+	const groupConfig = computed<MioConfig>(() => inheritGroup.value ? {
+		tag: { color: 'purple', variant: 'outlined', round: true },
+		space: { gap: ['md', 6] }
+	} : {})
+	const genres: TagOption[] = [
+		{ label: '科幻', value: '科幻' },
+		{ label: '悬疑', value: '悬疑' },
+		{ label: '动画', value: '动画', icon: 'star', color: 'geekblue' },
+		{ label: '喜剧', value: '喜剧' },
+		{ label: '动作（禁用）', value: '动作', disabled: true },
+		{ label: '爱情（只读）', value: '爱情', readonly: true }
+	]
+	const screenings: TagOption[] = [
+		{ label: '经典修复', value: '经典' },
+		{ label: '导演首作', value: '首作' },
+		{ label: longText, value: '纪录片', wrap: true, round: false }
+	]
 
 	const glassAvailable = supportsGlass()
 	const glassGroupOptions = groupOptions.concat([
@@ -254,6 +385,13 @@
 	const customVisible = ref(true)
 	const removableVisible = ref(true)
 
+	/** 允许在退出途中重新显示。 */
+	function restoreLong() {
+		shortVisible.value = true
+		longVisible.value = true
+	}
+
+	/** 重置独立选择和关闭示例。 */
 	function reset() {
 		primaryChecked.value = true
 		customChecked.value = false
@@ -285,6 +423,18 @@
 	.demo-groups {
 		padding: var(--mio-gap-lg);
 	}
+	.tag-demo-stage {
+		flex-direction: row;
+		height: 64px;
+		background-color: var(--mio-page-bg);
+		padding: 0;
+		overflow: visible;
+	}
+
+	.tag-demo-count {
+		margin-left: var(--mio-gap-xs);
+	}
+
 	.tag-demo-dim {
 		opacity: 0.5;
 	}

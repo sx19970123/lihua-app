@@ -95,13 +95,18 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 		return true
 	}
 
+	/** 移动和松开共用同一坐标系与容差。 */
+	function moved(touch: UniTouch): boolean {
+		return Math.abs((touch.screenX ?? touch.clientX) - startX) > tolerance
+			|| Math.abs((touch.screenY ?? touch.clientY) - startY) > tolerance
+	}
+
 	// 任一轴移动超过容差时停止反馈，保持触点身份到松手。
 	function move(event: UniTouchEvent) {
 		if (touchId == null || suppressed.value) return
 		const touch = findTouch(event.changedTouches, touchId) ?? findTouch(event.touches, touchId)
 		if ((options.singleTouch && (event.touches.length !== 1 || touch == null))
-			|| (touch != null && (Math.abs((touch.screenX ?? touch.clientX) - startX) > tolerance
-				|| Math.abs((touch.screenY ?? touch.clientY) - startY) > tolerance))) {
+			|| (touch != null && moved(touch))) {
 			suppressed.value = true
 			stopFeedback(true)
 		}
@@ -110,6 +115,9 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 	// 当前触点松手时结束，忽略其他触点的结束事件。
 	function end(event: UniTouchEvent) {
 		if (touchId == null || !touchHasEnded(event, touchId)) return
+		// 浏览器可能省略短距离滑动的 touchmove，最后一个位置仍在 touchend 中。
+		const last = findTouch(event.changedTouches, touchId)
+		if (last != null && moved(last)) return cancel()
 		touchId = null
 		stopFeedback(false)
 	}

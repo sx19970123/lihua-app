@@ -12,6 +12,7 @@ export type { MioConfigProviderProps } from '@/components/mio-config-provider/ty
 export type { IconConfig } from '@/components/mio-icon/types'
 export type { TextConfig } from '@/components/mio-text/types'
 export type { CountToConfig } from '@/components/mio-count-to/types'
+export type { TagConfig } from '@/components/mio-tag/types'
 export type { BadgeConfig } from '@/components/mio-badge/types'
 export type { DividerConfig } from '@/components/mio-divider/types'
 export type { SpaceConfig } from '@/components/mio-space/types'

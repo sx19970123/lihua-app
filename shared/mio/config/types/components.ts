@@ -3,6 +3,7 @@ import type { AvatarGroupConfig } from '@/components/mio-avatar-group/types'
 import type { IconConfig } from '@/components/mio-icon/types'
 import type { TextConfig } from '@/components/mio-text/types'
 import type { CountToConfig } from '@/components/mio-count-to/types'
+import type { TagConfig } from '@/components/mio-tag/types'
 import type { BadgeConfig } from '@/components/mio-badge/types'
 import type { DividerConfig } from '@/components/mio-divider/types'
 import type { SpaceConfig } from '@/components/mio-space/types'
@@ -16,6 +17,7 @@ export interface MioComponentConfig {
 	text?: WithPlatform<TextConfig>
 	countTo?: WithPlatform<CountToConfig>
 	badge?: WithPlatform<BadgeConfig>
+	tag?: WithPlatform<TagConfig>
 	divider?: WithPlatform<DividerConfig>
 	space?: WithPlatform<SpaceConfig>
 	button?: WithPlatform<ButtonConfig>

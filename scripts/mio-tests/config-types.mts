@@ -1,6 +1,8 @@
 // tsc -p scripts/mio-tests/tsconfig.config-types.json
 import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioDividerProps } from '@/components/mio-divider/types'
+import type { MioTagProps } from '@/components/mio-tag/types'
+import type { MioTagGroupProps } from '@/components/mio-tag-group/types'
 import type { MioBadgeProps } from '@/components/mio-badge/types'
 import type { MioCountToProps } from '@/components/mio-count-to/types'
 import type { MioSpaceProps } from '@/components/mio-space/types'
@@ -42,6 +44,25 @@ const timed: MioCountToProps = { value: 4, duration: 180 }
 const formatted: MioCountToProps = { value: 4, formatter: String }
 // @ts-expect-error 不开放单位换算
 const abbreviated: MioCountToProps = { value: 4, notation: 'compact' }
+const tag: MioTagProps = { show: true, showCheck: true, wrap: true, disabled: false, readonly: true, size: 'medium' }
+check({ tag: { round: false, color: '', variant: 'outlined', opticalAlignment: false, platform: { app: { motion: 'essential' } } } })
+// @ts-expect-error 选中值和关闭能力由实例控制
+check({ tag: { checked: false } })
+// @ts-expect-error 不允许全局开启关闭按钮
+check({ tag: { closable: true } })
+// @ts-expect-error 中档已统一为 medium
+const legacyTag: MioTagProps = { size: 'default' }
+const tagGroup: MioTagGroupProps = {
+	options: [{ label: '可选', value: 0, wrap: true, icon: 'star', color: '', round: false }, { label: '只读', value: '', readonly: true }],
+	multiple: true, modelValue: [0, ''], min: 0, max: 2, disabled: false, readonly: false, showCheck: true,
+	size: 'medium', variant: 'outlined', round: true, gap: ['md', 0], justify: 'evenly', glass: { enabled: true }
+}
+// @ts-expect-error 标签组复用 tag 和 space 配置
+check({ tagGroup: { size: 'large' } })
+// @ts-expect-error 组内自动换行，正文换行由选项决定
+const groupWrap: MioTagGroupProps = { options: [], wrap: true }
+// @ts-expect-error 选中状态由组的 modelValue 决定
+const checkedOption: MioTagGroupProps = { options: [{ label: '手动', value: 'x', checked: true }] }
 const badge: MioBadgeProps = { value: '03', position: 'bottom-left', offset: [-1, 3], color: 'success' }
 check({ badge: { max: 0, showZero: false, bordered: true, motion: 'essential', platform: { app: { frameRate: 'maximum' } } } })
 // @ts-expect-error 消息数由实例决定

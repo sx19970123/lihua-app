@@ -116,9 +116,8 @@
 					<mio-card title="标签选项">
 						<mio-radio-group v-model="period" direction="horizontal" :disabled="disabled">
 							<template #custom="{ value, toggle, disabled: groupDisabled }">
-								<view v-for="option in periods" :key="option" class="radio-demo-tag"
-									:class="{ 'radio-demo-tag-disabled': groupDisabled }">
-									<mio-tag :text="option" :checked="value === option" checkable round
+								<view v-for="option in periods" :key="option" class="radio-demo-tag">
+									<mio-tag :disabled="groupDisabled" :text="option" :checked="value === option" checkable round
 										@update:checked="toggle(option)" />
 								</view>
 							</template>
@@ -187,9 +186,6 @@ function recordChange() {
 	margin-right: var(--mio-gap-sm);
 }
 
-.radio-demo-tag-disabled {
-	opacity: var(--mio-active-opacity);
-}
 .radio-demo-group-bg {
 	background-color: var(--mio-secondary-bg);
 }
