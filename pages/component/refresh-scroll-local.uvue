@@ -1,31 +1,38 @@
 <template>
 	<view class="page-padding demo-page refresh-demo-page">
 		<demo-header title="局部下拉刷新"
-			desc="在列表顶部下拉刷新，接近底部自动加载。失败时可在页脚重试。" badge="列表" />
+			desc="顶部下拉刷新，接近底部自动加载。切换列表后回到首条。" badge="列表" />
 
 		<view class="demo-section">
 			<mio-card title="交互预览" :extra="'已显示 ' + preview.count + ' 条'">
-				<view class="demo-prop-group demo-prop-group-first">
-					<mio-checkbox v-model:checked="outlineViewport" label="滚动窗口描边（root-class）" />
-					<mio-checkbox v-model:checked="narrowViewport" label="收窄滚动窗口（root-style）" />
-					<mio-checkbox v-model:checked="failRefresh" label="模拟刷新失败" />
-					<mio-checkbox v-model:checked="failLoad" label="模拟下次加载失败" />
-				</view>
-				<view class="demo-mt-sm">
-					<mio-button text="打开列表 Sheet" size="small" @click="openSheet" />
-				</view>
+				<mio-space>
+					<mio-space-item :flex="1"><mio-checkbox v-model:checked="outlineViewport" label="窗口描边" /></mio-space-item>
+					<mio-space-item :flex="1"><mio-checkbox v-model:checked="narrowViewport" label="收窄窗口" /></mio-space-item>
+				</mio-space>
+				<mio-space root-class="demo-mt-sm">
+					<mio-space-item :flex="1"><mio-checkbox v-model:checked="failRefresh" label="刷新失败" /></mio-space-item>
+					<mio-space-item :flex="1"><mio-checkbox v-model:checked="failLoad" label="下次分页失败" /></mio-space-item>
+				</mio-space>
+				<mio-checkbox v-model:checked="quiet" root-class="demo-mt-sm" label="精简箭头，关闭轻震和滚动条" />
+				<mio-space root-class="demo-mt-sm" wrap>
+					<mio-space-item><mio-button text="打开列表 Sheet" size="small" @click="openSheet" /></mio-space-item>
+					<mio-space-item><mio-button :text="source === 'A' ? '切到列表 B' : '切到列表 A'" size="small"
+						type="secondary" @click="switchList" /></mio-space-item>
+				</mio-space>
 			</mio-card>
 		</view>
 
 		<view class="refresh-demo-viewport">
-			<mio-refresh-scroll :root-class="outlineViewport ? 'refresh-demo-outline' : undefined"
-				:root-style="narrowViewport ? { width: '75%' } : undefined"
-				:refresh="refreshPreview" :load-more="loadPreview" :has-more="preview.count < total">
-				<mio-list>
-					<mio-list-item v-for="item in preview.count" :key="item" :divider="item > 1" :hover="false"
-						:title="'列表项 ' + item" :value="'第 ' + preview.version + ' 批'" />
-				</mio-list>
-			</mio-refresh-scroll>
+			<mio-config-provider :config="quiet ? quietConfig : undefined">
+				<mio-refresh-scroll :root-class="outlineViewport ? 'refresh-demo-outline' : undefined"
+					:root-style="narrowViewport ? { width: '75%' } : undefined" :source-key="source"
+					:refresh="refreshPreview" :load-more="loadPreview" :has-more="preview.count < total">
+					<mio-list>
+						<mio-list-item v-for="item in preview.count" :key="item" :divider="item > 1" :hover="false"
+							:title="'列表 ' + source + ' · ' + item" :value="'第 ' + preview.version + ' 批'" />
+					</mio-list>
+				</mio-refresh-scroll>
+			</mio-config-provider>
 		</view>
 
 		<refresh-scroll-sheet v-model:visible="sheetVisible" :count="sheet.count" :version="sheet.version"
@@ -35,23 +42,35 @@
 
 <script setup lang="ts">
 	import RefreshScrollSheet from './demo-refresh-scroll-sheet.uvue'
+	import type { MioConfig } from '@/shared/mio/config/index'
 
 	type DemoList = { count: number, version: number }
 
 	const pageSize = 14
 	const total = 42
-	const preview = reactive<DemoList>({ count: pageSize, version: 1 })
+	const source = ref('A')
+	const preview = ref<DemoList>({ count: pageSize, version: 1 })
 	const sheet = reactive<DemoList>({ count: pageSize, version: 1 })
 	const outlineViewport = ref(false)
 	const narrowViewport = ref(false)
 	const failRefresh = ref(false)
 	const failLoad = ref(false)
+	const quiet = ref(false)
+	const quietConfig: MioConfig = { refreshScroll: { motion: 'essential', haptic: false, showScrollbar: false } }
 	const sheetVisible = ref(false)
 
+	// 每次换源用新对象接收数据，旧请求只会修改原来的列表。
+	function switchList() {
+		source.value = source.value === 'A' ? 'B' : 'A'
+		preview.value = { count: pageSize, version: 1 }
+	}
+
+	// 模拟网络等待。
 	const waitForRequest = (): Promise<void> => new Promise<void>((resolve) => {
 		setTimeout(() => resolve(), 700)
 	})
 
+	// 刷新成功后替换第一页，失败保留原内容。
 	const refreshList = async (list: DemoList, shouldFail: boolean): Promise<void> => {
 		await waitForRequest()
 		if (shouldFail) throw new Error('刷新失败')
@@ -59,20 +78,26 @@
 		list.version += 1
 	}
 
+	// 成功后追加一页。
 	const loadList = async (list: DemoList, shouldFail: boolean): Promise<void> => {
 		await waitForRequest()
 		if (shouldFail) throw new Error('加载失败')
 		list.count = Math.min(total, list.count + pageSize)
 	}
 
-	const refreshPreview = (): Promise<void> => refreshList(preview, failRefresh.value)
+	// 刷新当前预览列表。
+	const refreshPreview = (): Promise<void> => refreshList(preview.value, failRefresh.value)
+	// 分页失败开关只影响下一次请求。
 	const loadPreview = (): Promise<void> => {
 		const shouldFail = failLoad.value
 		failLoad.value = false
-		return loadList(preview, shouldFail)
+		return loadList(preview.value, shouldFail)
 	}
+	// 抽屉单独管理刷新和分页。
 	const refreshSheet = (): Promise<void> => refreshList(sheet, false)
+	// 追加抽屉中的消息。
 	const loadSheet = (): Promise<void> => loadList(sheet, false)
+	// 打开独立列表。
 	const openSheet = () => {
 		sheetVisible.value = true
 	}

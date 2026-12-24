@@ -10,6 +10,7 @@ export function createScrollEdges(initialTop: number = 0, restoreTop?: (top: num
 	const atTop = ref(scrollTop <= 0)
 	let viewportHeight = 0
 	let contentHeight: number | null = null
+	let pendingAnchor = false
 	let measurement = 0
 	let queued = -1
 	let scrollRevision = 0
@@ -74,6 +75,15 @@ export function createScrollEdges(initialTop: number = 0, restoreTop?: (top: num
 		saved = null
 		if (height == null || height <= 0) return
 		viewportHeight = height
+		// 换源时锚点可能先于滚动事件落位，随本次尺寸一起读取。
+		if (pendingAnchor) {
+			pendingAnchor = false
+			const top = windowEl?.scrollTop
+			if (top != null && Number.isFinite(top)) {
+				scrollTop = top
+				atTop.value = top <= 0
+			}
+		}
 		if (scrollRevision === revision && size != null) contentHeight = size
 		// 仅原先到底的长列表跟随底边。短列表贴头，中部只在被临时视口挤走时复位。
 		if (previous != null && previous.top >= 0 && scrollTop >= 0 && size != null && contentHeight != null) {
@@ -94,6 +104,7 @@ export function createScrollEdges(initialTop: number = 0, restoreTop?: (top: num
 	function onScroll(event: UniScrollEvent) {
 		const { scrollTop: nextTop, scrollHeight } = event.detail
 		if (disposed || !Number.isFinite(nextTop)) return
+		pendingAnchor = false
 		if (viewportHeight <= 0 && nextTop < scrollTop - 2) atBottom.value = false
 		scrollTop = nextTop
 		atTop.value = nextTop <= 0
@@ -110,11 +121,16 @@ export function createScrollEdges(initialTop: number = 0, restoreTop?: (top: num
 		atBottom.value = true
 	}
 
-	// 失效旧列表的在途量测，保留上一次已发布的状态直到新尺寸有效。
-	function invalidateBottom() {
+	// 换源时丢弃旧尺寸和位置。null 表示由锚点定位，底边等新尺寸有效再通知。
+	function invalidateBottom(target: number | null = 0) {
 		cancelResize()
 		measurement++
 		contentHeight = null
+		const previous = scrollTop
+		pendingAnchor = target === null
+		scrollTop = target != null && Number.isFinite(target) ? target : 0
+		atTop.value = scrollTop <= 0
+		return previous
 	}
 
 	// 监听视口和内容的独立尺寸变化。

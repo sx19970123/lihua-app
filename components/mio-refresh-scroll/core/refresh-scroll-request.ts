@@ -1,22 +1,24 @@
 import { computed, ref, watch } from 'vue'
 import type { LoadMoreStatus } from '@/components/mio-load-more/types'
 import type { MioRefreshResult, MioRefreshScrollProps } from '../types'
-import { haptic } from '@/utils/mio/haptic'
 
 type RefreshPhase = 'pulling' | 'ready' | 'loading' | 'result'
 
 // 刷新、分页互斥。切换数据源时使上一轮请求和提示计时器失效。
-export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold: () => number, scheduleBottom: () => void) {
-	const phase = ref<RefreshPhase>('pulling')
+export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold: () => number,
+	scheduleBottom: () => void, onReady: () => void) {
+	const requestPhase = ref<'loading' | 'result' | null>(null)
 	const result = ref<MioRefreshResult>('success')
 	const loadState = ref<LoadMoreStatus>('idle')
 	const distance = ref(0)
 	const refreshing = ref(false)
 	const progress = computed(() => Math.min(1, distance.value / getThreshold()))
+	// 阈值可以在手指停住时改变。提示与插槽始终读取同一份进度。
+	const phase = computed<RefreshPhase>(() => requestPhase.value ?? (progress.value >= 1 ? 'ready' : 'pulling'))
 	const canRefresh = computed(() => typeof props.refresh === 'function' && (props.refresherEnabled ?? true))
-	const canLoad = computed(() => props.loadMore != null)
+	const canLoad = computed(() => typeof props.loadMore === 'function')
 	const footerStatus = computed<LoadMoreStatus>(() => props.hasMore ? loadState.value : 'complete')
-	let didVibrate = false
+	let reachedThreshold = false
 	let disposed = false
 	let resultTimer: ReturnType<typeof setTimeout> | null = null
 	let refreshVersion = 0
@@ -25,13 +27,13 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 	// 释放本次下拉对分页的占用。
 	function clearDistance() {
 		distance.value = 0
-		didVibrate = false
+		reachedThreshold = false
 	}
 
 	// 刷新提示消失后恢复下拉初态。
 	function resetPull() {
 		if (refreshing.value) return
-		phase.value = 'pulling'
+		requestPhase.value = null
 		clearDistance()
 	}
 
@@ -67,14 +69,14 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 	}
 
 	// 每次下拉首次达到刷新阈值时触发反馈。
-	function onPulling(event: UniRefresherEvent) {
+	function onPulling(event: UniRefresherEvent, offset: number = 0) {
 		if (disposed || !canRefresh.value || refreshing.value || loadState.value === 'loading') return
-		const dy = event.detail.dy
+		const dy = event.detail.dy - offset
 		distance.value = Number.isFinite(dy) ? Math.max(0, dy) : 0
-		phase.value = progress.value >= 1 ? 'ready' : 'pulling'
-		if (phase.value === 'ready' && !didVibrate) {
-			didVibrate = true
-			haptic('light')
+		requestPhase.value = null
+		if (!reachedThreshold && progress.value >= 1) {
+			reachedThreshold = true
+			onReady()
 		}
 	}
 
@@ -84,7 +86,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 		if (disposed || !canRefresh.value || request == null || refreshing.value || loadState.value === 'loading') return
 		const id = ++refreshVersion
 		refreshing.value = true
-		phase.value = 'loading'
+		requestPhase.value = 'loading'
 		let outcome: MioRefreshResult = 'success'
 		try {
 			await request()
@@ -94,7 +96,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 		if (id !== refreshVersion) return
 		if (outcome === 'success') resetLoad()
 		result.value = outcome
-		phase.value = 'result'
+		requestPhase.value = 'result'
 		// 结果收起时即解除分页限制，提示内容保留到 restore。
 		resultTimer = setTimeout(() => {
 			if (id !== refreshVersion) return
@@ -108,7 +110,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 	// 仅本轮分页请求可以更新页脚和触底状态。
 	async function loadNext() {
 		const request = props.loadMore
-		if (disposed || request == null || !props.hasMore || refreshing.value ||
+		if (disposed || typeof request !== 'function' || !props.hasMore || refreshing.value ||
 			loadState.value === 'loading' || distance.value > 0) return
 		const id = ++loadVersion
 		loadState.value = 'loading'

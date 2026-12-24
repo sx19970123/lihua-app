@@ -11,8 +11,8 @@
 					<view class="sheet-demo-footer">
 						<mio-loading v-if="status === 'loading'" :size="16" />
 						<text v-else-if="status === 'complete'" class="sheet-demo-footer-text">全部消息已显示</text>
-						<mio-button v-else-if="status === 'error'" text="重试加载" variant="text" size="small" @click="retry" />
-						<mio-button v-else text="更多消息" variant="text" size="small" @click="loadMore" />
+						<mio-button v-else-if="status === 'error'" text="重试加载" variant="text" color="neutral" size="small" @click="retry" />
+						<mio-button v-else text="更多消息" variant="text" color="neutral" size="small" @click="loadMore" />
 					</view>
 				</template>
 			</mio-refresh-scroll>
@@ -36,7 +36,6 @@
 
 <style lang="scss" scoped>
 	.sheet-demo-hint {
-		margin-top: var(--mio-gap-sm);
 		font-size: var(--mio-text-sm);
 		line-height: var(--mio-leading-sm);
 		color: var(--mio-tertiary-color);

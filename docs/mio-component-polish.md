@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**下一项是第三批 [10 Loading 加载](#第三批-加载与滚动)。** 第二批的 [06 Badge](#badge-徽标)、[07 Tag](#tag-标签)、[08 TagGroup](#taggroup-标签组) 和 [09 Text](#text-分阶段打磨) 已完成开发和首轮验证。TagGroup 已联测 Tag、Space 与 SpaceItem。前两批的真机及组合回归仍待补齐。
+**下一项是第四批 [15 CountDown 倒计时](#第四批-数字与进度)。** [14 CountTo](#通知计数动效) 已提前完成开发。[第三批](#第三批-加载与滚动) 已完成开发和首轮联测，见 [RefreshScroll 验证记录](#refreshscroll-刷新与滚动)。第二批的 [06 Badge](#badge-徽标)、[07 Tag](#tag-标签)、[08 TagGroup](#taggroup-标签组) 和 [09 Text](#text-分阶段打磨) 已完成开发和首轮验证。TagGroup 已联测 Tag、Space 与 SpaceItem。前三批的真机及组合回归仍待补齐。
 
 [执行方法](#每批怎么做) · [15 批总览](./todo.md#开发顺序与工期) · [逐组件验收表](#逐组件验收表) · [全库组合回归](#全库组合回归) · [五端记录](#五端记录) · [已知功能缺口](./todo.md#重点完善) · [配置字段](./mio-config-provider.md#逐组件进度) · [工期估算](#工期与周计划)
 
@@ -167,12 +167,47 @@
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 10 [`loading`](../components/mio-loading/mio-loading.uvue) | 暂停、恢复与多实例 | 循环启停和系统路径 | 颜色与原生回退 | [待核对](#加载与图片) |
-| 11 [`empty`](../components/mio-empty/mio-empty.uvue) | 空结果、插画和操作位 | 核对静态及插槽边界 | 尺寸和默认布局 | [待核对](#加载与图片) |
-| 12 [`load-more`](../components/mio-load-more/mio-load-more.uvue) | 失败重试与重复触发 | 核对加载图标的播放归属 | 核对是否有独立偏好 | [待核对](#加载与图片) |
-| 13 [`refresh-scroll`](../components/mio-refresh-scroll/mio-refresh-scroll.uvue) | 刷新、分页和滚动冲突 | 下拉跟手、释放与回位 | 滚动条、轻震与动效 | [待核对](#加载与图片) |
+| 10 [`loading`](../components/mio-loading/mio-loading.uvue) | 暂停、恢复与多实例 | 内置控件驱动，Web 离屏暂停 | `color` | [待验证](#loading-加载指示器) · Codex-Loading · 2026-12-24 |
+| 11 [`empty`](../components/mio-empty/mio-empty.uvue) | 图文层级、四个插槽和图片回退 | 静态展示，按需观察插槽 | `size` | [待验证](#empty-空状态) · Codex-Empty · 2026-12-24 |
+| 12 [`load-more`](../components/mio-load-more/mio-load-more.uvue) | 中性提示、窄栏换行与加载中拦截 | 复用 Loading | 无独立配置 | [待验证](#loadmore-加载更多) · Codex-LoadMore · 2026-12-24 |
+| 13 [`refresh-scroll`](../components/mio-refresh-scroll/mio-refresh-scroll.uvue) | 取消恢复、换源定位和真实触底 | 箭头随进度转动，原生回弹 | `showScrollbar`、`haptic`、`motion` | [待验证](#refreshscroll-刷新与滚动) · Codex-RefreshScroll · 2026-12-24 |
 
-**批末联测**　从首次加载切到空结果，再刷新、追加、失败重试，检查重复触发、滚动让位和离页停播。
+**批末联测**　[Loading](#loading-加载指示器)、[Empty](#empty-空状态)、[LoadMore](#loadmore-加载更多) 和 [RefreshScroll](#refreshscroll-刷新与滚动) 已在独立安装包验证空列表下拉、恢复内容、追加、分页失败重试和动画释放。平台范围见[加载与图片](#加载与图片)。
+
+### Loading 加载指示器
+
+2026-12-24，Codex-Loading。[组件](../components/mio-loading/mio-loading.uvue)保留内置加载指示器，旋转交给框架，未增加 Motion 播放器、逐帧脚本和 App 量测轮询。[示例](../pages/component/loading.uvue)支持局部设色和撤销。[加载指示器用法](./mio-ui.md#加载指示器)说明颜色优先级与常驻隐藏的处理。
+
+- **调用方**　Button、Switch、LoadMore 和 RefreshScroll 按加载状态挂载。Tree 随行显隐传入 `paused`，SwipeAction 只播放目标按钮的实例。Web 另处理[离屏后仍推进动画](../skills/cross-platform-pitfalls/references/web.md#内置加载指示器离屏后仍推进动画)，浏览器不接受的新颜色和空白输入回退到默认配色，避免保留旧色。
+- **Web**　Edge 159 发行版，1 个和 100 个同时播放的 24px 指示器在 1.1 秒内均合成 66 帧，未观察到 JS 动画帧回调、计时器触发或重复布局。整组离屏、显式暂停、冻结页面或卸载后，合成线程动画推进与绘制均为 0。恢复并切回可见标签页后 100 个继续旋转，再次离屏仍能停播。100 个实例连续开关 100 轮后保持 100 个有效视口订阅，卸载后归零。375px 浅色、320px 深色复测触摸、尺寸、配置撤销、外壳样式组合及返回页面。
+- **iOS**　iPhone 17e、iOS 27.2 模拟器，独立包同屏 100 个系统雪花，两轮暂停期间连续截图对比，网格区域像素不变，播放中的对照仍变化。恢复后网格继续旋转。核对局部颜色覆盖与撤销、暂停时换色、尺寸变化、Button 和 LoadMore 状态切换。
+- **验证边界**　[5 项专项测试](../scripts/mio-tests/loading.mjs)包含在全库 1,518 项中，配置类型、两包检查和完整包构建通过。HBuilderV 5.38.2026112503-alpha 源码示例、独立安装完整包均通过五端发行编译，App 三端使用 Vapor 字节码。微信另通过 WXML、WXS 和 WXSS 编译。Android、鸿蒙、微信运行和各端真机功耗、温升、后台恢复待测。
+
+### Empty 空状态
+
+2026-12-24，Codex-Empty。[组件](../components/mio-empty/mio-empty.uvue)默认显示收件盒与一句常规字重的提示。增加 `description` 后强调主句，字号和行高沿用现有档位。图形、主句、说明和操作可分别替换，隐藏内容收回相邻间距。图形和操作仍由调用方提供。[示例页](../pages/component/empty.uvue)可切换三张扁平插画，图片留在示例分包。[用法与插槽](./mio-ui.md#空状态)包含局部尺寸和微信条件插槽的注意事项。
+
+- **图片与尺寸**　与 Avatar 共用[图片请求管理](../shared/mio/image-request.ts)。换源、同地址重试及卸载后丢弃旧回调，加载失败且可回退图标时保留图形区高度。实例尺寸优先，随后按作用域读取 `empty.size` 或公共 `size`。旧值 `default` 与 `large` 使用中档布局。
+- **静态开销**　组件不启动播放器、定时器或轮询。Edge 159 下同时挂载 100 个默认实例，尺寸观察和主动读取布局均为 0。每个实例挂载四个插槽时，四个区域共用一个尺寸观察器。连续显隐 100 轮仍为 100 个，卸载后为 0。默认与四插槽两组各静置 1.05 秒，均未记录新增布局或脚本运行时间。微信分支在组件更新后核对自定义区域高度。
+- **运行**　Web 在 375px 浅色和 320px 深色下检查图文层级、三张插画、窄栏换行、重试、通知筛选、清空搜索、尺寸及样式撤销。独立安装包复测动态插槽、图片失败与换源、Avatar 加载及失败事件。144px 宽的容器中，两个按钮通过 Space 换行后仍居中，行距为 8px。iPhone 17e / iOS 27.2 模拟器检查明暗主题、图文间距、局部尺寸撤销、图片回退和恢复、条件插槽及双按钮组合。
+- **验证边界**　[11 项专项测试](../scripts/mio-tests/empty.mjs)随全量 `npm run mio:test` 通过 1,524 项。配置类型、`npm run mio:check` 和完整包构建通过。HBuilderV 5.38.2026112503-alpha 以源码示例和独立安装完整包分别通过五端发行编译，App 三端使用 Vapor 字节码。微信另通过 WXML、WXS 和 WXSS 编译。Android、鸿蒙、微信运行及各端真机功耗、温升待测。
+
+### LoadMore 加载更多
+
+2026-12-24，Codex-LoadMore。[组件](../components/mio-load-more/mio-load-more.uvue)保留中性色和既有字号、行高。加载和重试入口只在按下时压淡。滑动、取消、文案清空或切换状态时清除按压反馈。[示例](../pages/component/load-more.uvue)提供四态与窄栏、长文案和空文案的组合，见[用法与插槽](./mio-ui.md#加载更多)。
+
+- **请求与开销**　加载中和已完成时忽略加载及重试回调，包括已传给插槽的回调。保留受控状态，未增加连点限制。沿用 [RefreshScroll 的分页逻辑](../components/mio-refresh-scroll/core/refresh-scroll-request.ts)。默认指示器仅在加载时挂载，旋转和颜色由 Loading 管理。页脚无定时器、逐帧任务和布局量测。
+- **运行**　Edge 159 在 375px 浅色和 320px 深色下检查按下、滑动取消、状态切换、插槽和样式恢复。默认单行高 49px，150px 窄栏中的长文案可居中换行，加载图标完整可见。空白操作行从 32px 收至 0，单独显示指示器时水平居中。iPhone 17e / iOS 27.2 模拟器检查四态切换、插槽、图标居中和中英文换行。
+- **验证边界**　[4 项专项测试](../scripts/mio-tests/load-more.mjs)随全量 `npm run mio:test` 通过 1,528 项，严格类型检查、`npm run mio:check` 和完整包构建通过。HBuilderV 5.38.2026112503-alpha 源码示例和独立安装包均通过五端发行编译，App 三端使用 Vapor 字节码。微信另通过 WXML、WXS 和 WXSS 编译。Android、鸿蒙、微信运行及真机功耗待测。
+
+### RefreshScroll 刷新与滚动
+
+2026-12-24，Codex-RefreshScroll。[局部示例](../pages/component/refresh-scroll-local.uvue)可以切换数据源、精简配置和失败场景。保留[六个插槽](./mio-ui.md#下拉刷新与分页)、中性色和 13/17px 排版。
+
+- **刷新与分页**　提示、箭头和插槽共用当前进度，修改阈值立即生效。Web 校正首次移动的位移差，处理[触摸取消与回位](../skills/cross-platform-pitfalls/references/web.md#下拉刷新提前提示取消后下次点击误刷新)。切换数据源后，当前手指继续拖动也不会刷新新列表。失败后手动重试，加载中不重复请求。
+- **定位与配置**　换源默认回顶，保留外部数值和锚点。按新位置判断底边，追加和重试保留阅读位置。默认显示滚动条，首次过线轻震，精简模式仅切换箭头方向。应用、局部、实例及逐层撤销见[配置回归](../scripts/mio-tests/refresh-request.mjs)和[滚动回归](../scripts/mio-tests/refresh-scroll.mjs)。
+- **开销**　滚动和回弹由内置控件驱动，箭头直接读进度，加载时挂载 Loading。Edge 159 的 90 次滚动事件中，重新布局和列表内读取矩形均为 0 次。滚动前后各静置 1.2 秒，未测到持续脚本执行。反复挂载、卸载八轮后无残留加载动画，取消和卸载均释放临时触摸监听。真机功耗未测。
+- **验证**　`npm run mio:test` 1,538 项、配置类型检查、`npm run mio:check`、完整包及独立 Motion 构建通过。HBuilderV 5.38.2026112503-alpha 源码示例和空白工程安装包均通过五端编译，微信另过 WXML 和 WXSS。Web 触摸仿真覆盖明暗、窄屏、整页与局部、抽屉、动态阈值、换源、末页和失败恢复。iOS 27.2 模拟器 XCTest 验证刷新、换源、分页失败后重试、抽屉内刷新、空态恢复和自定义提示。Android、鸿蒙、微信运行及真机触感和手势待补。
 
 ### 第四批 数字与进度
 
@@ -421,10 +456,10 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
-| `loading` | 待 | 待 | 待 | 待 | 待 |
-| `load-more` | 待 | 待 | 待 | 待 | 待 |
-| `refresh-scroll` | 待 | 待 | 待 | 待 | 待 |
-| `empty` | 待 | 待 | 待 | 待 | 待 |
+| `loading` | [iOS 27.2 模拟器](#loading-加载指示器)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 离屏、暂停与恢复通过](#loading-加载指示器) | 编译通过，待实测 |
+| `load-more` | [iOS 27.2 模拟器](#loadmore-加载更多)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 四态、触摸及插槽通过](#loadmore-加载更多) | 编译通过，待实测 |
+| `refresh-scroll` | [iOS 27.2 模拟器](#refreshscroll-刷新与滚动)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 触摸、定位与插槽通过](#refreshscroll-刷新与滚动) | 编译及 WXML、WXSS 通过，待实测 |
+| `empty` | [iOS 27.2 模拟器](#empty-空状态)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 图文、插槽和换图通过](#empty-空状态) | 编译通过，待实测 |
 | `progress` | 待 | 待 | 待 | 待 | 待 |
 | `progress-circle` | 待 | 待 | 待 | 待 | 待 |
 | `image-cropper` | 待 | 待 | 待 | 待 | 待 |

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { onUnmounted, ref } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { mioSource, mount } from './runtime.mjs'
 
 async function sheetList(t, props = {}, targets) {
@@ -23,6 +23,63 @@ async function sheetList(t, props = {}, targets) {
     await state.measureBottom()
     return { ...list, panel, size, move, read }
 }
+
+test('相同长度换源也会从中部和底部回顶，普通追加保留阅读位置', async t => {
+    const { state, props, move, events, size } = await sheetList(t, { sourceKey: 'A' })
+    const positions = []
+    const stop = watch(state.resolvedScrollTop, value => positions.push(value), { flush: 'sync' })
+    t.after(stop)
+    move(400)
+    size.body += 300
+    await state.measureBottom()
+    assert.deepEqual(positions, [])
+    assert.equal(state.atTop.value, false)
+    props.sourceKey = 'B'
+    await flush()
+    assert.equal(state.atTop.value, true)
+    assert.equal(state.resolvedScrollTop.value, 0)
+    move(900)
+    assert.equal(state.atBottom.value, true)
+    props.sourceKey = 'C'
+    await flush()
+    assert.equal(state.atTop.value, true)
+    assert.equal(state.atBottom.value, false)
+    assert.deepEqual(positions, [400, 0, 900, 0])
+    assert.deepEqual(events.filter(([name]) => name === 'bottom-change'),
+        [['bottom-change', true], ['bottom-change', false]])
+})
+
+test('换源与外部定位同时更新，零值也能送达，锚点不被回顶覆盖', async t => {
+    for (const input of [{ scrollTop: 0 }, { scrollTop: 100 }, { scrollIntoView: 'row' }]) {
+        const { state, props, move } = await sheetList(t, { sourceKey: 'A' })
+        const positions = []
+        const stop = watch(state.resolvedScrollTop, value => positions.push(value), { flush: 'sync' })
+        move(220)
+        Object.assign(props, { sourceKey: 'B', ...input })
+        await flush()
+        stop()
+        assert.equal(state.resolvedScrollTop.value, input.scrollTop ?? 0)
+        if (input.scrollIntoView) assert.deepEqual(positions, [])
+        else assert.equal(positions.at(-1), input.scrollTop)
+    }
+})
+
+test('长列表换成短列表，位置和锚点不会借用旧偏移误报到底', async t => {
+    for (const [input, actual] of [
+        [{ scrollTop: 0 }, 0], [{ scrollTop: 40 }, 40],
+        [{ scrollIntoView: 'row-3' }, 88], [{ scrollIntoView: 'end' }, 200]
+    ]) {
+        const { state, props, move, size, events } = await sheetList(t, { sourceKey: 'A' })
+        move(520)
+        size.body = 500
+        if (input.scrollIntoView) state.scrollElement.value.scrollTop = actual
+        Object.assign(props, { sourceKey: 'B', ...input })
+        await flush()
+        move(actual)
+        assert.deepEqual(events.filter(([name]) => name === 'bottom-change'),
+            actual === 200 ? [['bottom-change', true]] : [])
+    }
+})
 
 test('多段抽屉只在落位后重测，原先到底的长列表贴底，内容不足时贴头', async t => {
     for (const flags of [['APP', 'APP-ANDROID'], ['APP', 'APP-IOS'], ['WEB'], ['MP-WEIXIN']]) {

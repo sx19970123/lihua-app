@@ -2,6 +2,20 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 下拉刷新提前提示，取消后下次点击误刷新
+
+2026-12-24，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版、样式隔离 2，macOS 无头 Edge 159，375px 宽触摸仿真。80px 阈值下手指移动 84px，实际只拉开约 65px。提示已变成「松开刷新」，松手却不刷新。超过阈值后触发 `touchcancel`，列表停在下拉位置，触底不分页，点页脚反而刷新。只移动一次就取消也可能把旧起点带到下一次下拉。
+
+该版 `scroll-view` 从按下开始报告 `detail.dy`，从首次移动开始计算可见高度，内部监听 `touchend`，取消时可能没有 `refresherabort`。[Web 手势处理](../../../components/mio-refresh-scroll/core/web-pull.ts)只在列表顶部记录首次移动的差值，松手、取消和卸载时移除监听。[RefreshScroll](../../../components/mio-refresh-scroll/mio-refresh-scroll.uvue) 在拖动时让容器自行控制位移，取消时将 `refresher-triggered` 从 `null` 设回 `false`，使容器复位。换源时等旧手势结束才恢复下拉。
+
+内置提示容器默认按阈值定高，内容靠底。阈值 28px、提示区 56px 时只显示半行。Web 使用实际露出高度居中，刷新停留期间至少保留一行，手势阈值不变。复测短拉、过线、反向、取消、换源、停用再启用、分页与重试。升级运行时后需复核事件位移、复位行为和 `.uni-scroll-view-refresher-container` 结构。移动 Safari 和 Android 真机浏览器待测。
+
+## 内置加载指示器离屏后仍推进动画
+
+2026-12-24，HBuilderV 5.38 Web VDOM 发行版、macOS 无头 Edge 159。100 个 24px 内置加载指示器放在同一容器，移到视口下方或把容器透明度设为 0。稳定后用浏览器跟踪 1.1 秒，两组的 `DrawFrame` 均为 0，`AnimationHost::TickAnimations` 均为 67 次，CSS 动画时间继续增长。显式传 `paused` 后时间不变。这些是页面合成线程的事件数，不能当作每个实例的帧数或设备功耗。
+
+[Loading](../../../components/mio-loading/mio-loading.uvue) 的 Web 分支复用[视口观察](../../../shared/mio/progress/visibility.ts)，接近视口 64px 时恢复，手动暂停和卸载时断开观察。复测离屏后 100 个动画都暂停，合成线程动画推进为 0，滚回后均恢复。相交观察不能判断透明度或上层遮挡，常驻隐藏仍由调用方传 `paused`。其他浏览器和移动设备待测。
+
 ## 列表卸载后页面显隐回调继续增加
 
 2026-12-24，HBuilderV 5.38 Web VDOM 发行版、macOS Edge 159。页面常驻 8 个 Tag，另有 250 项 TagGroup。逐项在 setup 注册 `onPageHide`、`onPageShow` 时，卸载组后页面仍各有 258 个回调，再挂载和卸载三轮后各有 1,008 个。该版本把这些钩子登记到页面，子项卸载后钩子仍在。

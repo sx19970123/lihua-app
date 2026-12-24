@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="加载指示器 Loading" desc="iOS 呈现原生雪花，其余端呈现引擎弧线；支持暂停控制隐藏耗电" badge="展示" />
+		<demo-header title="加载指示器 Loading" desc="iOS 使用系统雪花，其余端显示弧线。隐藏时可暂停旋转。" badge="展示" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
@@ -29,22 +29,25 @@
 								</mio-space>
 							</view>
 							<view class="demo-prop-group">
-								<mio-checkbox v-model:checked="paused" label="暂停旋转（paused，常驻隐藏时应开启）" />
+								<mio-checkbox v-model:checked="paused" label="暂停预览（paused）" />
 							</view>
 						</view>
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
 					<mio-card title="尺寸与色彩对照">
-						<text class="demo-prop-label">默认文本色（16 / 20 / 24 / 32px）</text>
-						<view class="loading-row">
-							<view v-for="s in [16, 20, 24, 32]" :key="s" class="loading-cell">
-								<view class="loading-box">
-									<mio-loading :size="s" />
+						<text class="demo-prop-label">{{ localColor ? '局部指示色' : '默认文本色' }}（16 / 20 / 24 / 32px）</text>
+						<mio-config-provider :config="localColor ? loadingConfig : undefined">
+							<view class="loading-row">
+								<view v-for="s in [16, 20, 24, 32]" :key="s" class="loading-cell">
+									<view class="loading-box">
+										<mio-loading :size="s" />
+									</view>
+									<text class="mio-t-2xs mio-c-tertiary">{{ s }}px</text>
 								</view>
-								<text class="mio-t-2xs mio-c-tertiary">{{ s }}px</text>
 							</view>
-						</view>
+						</mio-config-provider>
+						<mio-checkbox v-model:checked="localColor" label="使用局部颜色（仅上方四个）" />
 
 						<text class="demo-prop-label demo-mt-md">主色与自定义色</text>
 						<view class="loading-row">
@@ -99,7 +102,10 @@
 
 <script setup lang="ts">
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
 
+	const localColor = ref(false)
+	const loadingConfig: MioConfig = { loading: { color: '#9061dc' } }
 	const outlineSpinner = ref(false)
 	const dimSpinner = ref(false)
 	const dimStyle = { opacity: 0.45 }

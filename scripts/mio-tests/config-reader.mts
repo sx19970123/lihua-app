@@ -41,6 +41,22 @@ const tagSize: 'small' | 'medium' | 'large' | undefined = tag.get('size')
 const tagAlignment: boolean | undefined = tag.get('opticalAlignment')
 // @ts-expect-error 显隐由实例控制
 tag.get('show')
+const empty = useMioComponentConfig('empty')
+const emptySize: MioSize | undefined = empty.get('size')
+// @ts-expect-error 文案与图形由实例提供
+empty.get('description')
+const loading = useMioComponentConfig('loading')
+const indicatorColor: string | undefined = loading.get('color')
+// @ts-expect-error 内置指示器没有帧率配置
+loading.get('frameRate')
+const refreshScroll = useMioComponentConfig('refreshScroll')
+const scrollbar: boolean | undefined = refreshScroll.get('showScrollbar')
+const feedback: boolean | undefined = refreshScroll.get('haptic')
+const pullMotion: 'full' | 'essential' | undefined = refreshScroll.get('motion')
+// @ts-expect-error 刷新能力由实例控制
+refreshScroll.get('refresherEnabled')
+// @ts-expect-error 跟手旋转不指定刷新率
+refreshScroll.get('frameRate')
 const badge = useMioComponentConfig('badge')
 const badgeMax: number | undefined = badge.get('max')
 const badgeBorder: boolean | undefined = badge.get('bordered')

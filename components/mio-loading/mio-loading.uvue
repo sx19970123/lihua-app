@@ -1,56 +1,72 @@
 <template>
-	<view class="mio-loading" :class="props.rootClass" :style="[sizeStyle, resolvedRootStyle]">
-		<loading :ios-spinner="iosSpinner" :paused="paused" :style="iconStyle" />
+	<view class="mio-loading" :class="props.rootClass"
+		<!-- #ifdef WEB -->
+		ref="element"
+		<!-- #endif -->
+		:style="[sizeStyle, resolvedRootStyle]">
+		<loading :ios-spinner="iosSpinner" :paused="isPaused" :style="iconStyle" />
 	</view>
 </template>
 
 <script setup lang="ts">
-	import type { StyleValue } from 'vue'
+	import { computed } from 'vue'
+	// #ifdef WEB
+	import { shallowRef } from 'vue'
+	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
+	// #endif
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { MIO_EMPHASIS, MIO_EMPHASIS_DARK, MIO_ICON_SIZE, MIO_PRIMARY, MIO_PRIMARY_DARK } from '@/utils/mio/tokens'
+	import type { MioLoadingProps } from './types'
 
 	// 第 3 级，框架内置 loading 在 iOS 显示系统雪花，其余端显示弧线。
 	// #ifdef APP-IOS
-	const iosSpinner : boolean = true
+	const iosSpinner = true
 	// #endif
 	// #ifndef APP-IOS
-	const iosSpinner : boolean = false
+	const iosSpinner = false
 	// #endif
 
 	defineOptions({ externalClasses: ['root-class'] })
 
-	const props = withDefaults(defineProps<{
-		// 应用到包住原生加载指示器的外壳。
-		rootClass?: string
-		rootStyle?: StyleValue
-		// 图标边长，单位 px。iOS 雪花建议不超过 37px。
-		size ?: number
-		// 指示色；空串或缺省走默认色（内置 loading 不支持 CSS 变量）
-		color ?: string
-		// 跟随主题主色；缺省走文本色
-		primary ?: boolean
-		// 暂停旋转；常驻但隐藏的实例须传 true
-		paused ?: boolean
-	}>(), { size : MIO_ICON_SIZE.small, paused : false })
-
-	// 雪花取 color、弧线取 border-color，两处同值各端各取所需
+	const props = withDefaults(defineProps<MioLoadingProps>(), { size: MIO_ICON_SIZE.small, paused: false })
+	const config = useMioComponentConfig('loading')
 	const themeStore = useMioTheme()
-	const resolvedColor = computed(() : string => {
-		if (props.color) return props.color
+
+	// Web 离屏后合成线程仍会推进旋转。手动暂停时同时释放视口订阅。
+	// #ifdef WEB
+	const element = shallowRef<UniElement | null>(null)
+	const active = computed(() => !props.paused)
+	const inView = useProgressVisibility(element, active)
+	const isPaused = computed(() => props.paused || !inView.value)
+	// #endif
+	// #ifndef WEB
+	const isPaused = computed(() => props.paused)
+	// #endif
+
+	// 雪花取 color，弧线取 border-color。两端都使用最终色值。
+	const resolvedColor = computed(() => {
+		let color = props.color
+		if (color === undefined && !props.primary) color = config.get('color')
+		color = color?.trim()
+		// #ifdef WEB
+		// 浏览器忽略非法赋值时会保留旧色。
+		if (color && typeof CSS !== 'undefined' && CSS.supports && !CSS.supports('color', color)) color = undefined
+		// #endif
+		if (color) return color
 		if (props.primary) return themeStore.isDark ? MIO_PRIMARY_DARK : MIO_PRIMARY
 		return themeStore.isDark ? MIO_EMPHASIS_DARK : MIO_EMPHASIS
 	})
 
 	const sizePx = computed(() => (Number.isFinite(props.size) && props.size > 0 ? props.size : MIO_ICON_SIZE.small) + 'px')
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-	const sizeStyle = computed(() => ({ width : sizePx.value, height : sizePx.value }))
+	const sizeStyle = computed(() => ({ width: sizePx.value, height: sizePx.value }))
 	const iconStyle = computed(() => ({
-		width : sizePx.value,
-		height : sizePx.value,
-		color : resolvedColor.value,
-		borderColor : resolvedColor.value
+		width: sizePx.value,
+		height: sizePx.value,
+		color: resolvedColor.value,
+		borderColor: resolvedColor.value
 	}))
 </script>
 

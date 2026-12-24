@@ -6,7 +6,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ## 当前进度（2026-12-24）
 
-**下一项是第三批 [10 Loading 加载](./mio-component-polish.md#第三批-加载与滚动)。** [08 TagGroup](./mio-component-polish.md#taggroup-标签组) 复用 [07 Tag](./mio-component-polish.md#tag-标签) 和 [04 Space 与 05 SpaceItem](./mio-component-polish.md#space-与-spaceitem)，已完成开发、五端编译、Web 交互与 iOS 模拟器验证。[06 Badge 徽标](./mio-component-polish.md#badge-徽标)已接入首次缩放、[CountTo 滚动](./mio-component-polish.md#通知计数动效)和可选描边。
+**下一项是第四批 [15 CountDown 倒计时](./mio-component-polish.md#第四批-数字与进度)。** [14 CountTo](./mio-component-polish.md#通知计数动效) 已提前完成开发。[13 RefreshScroll](./mio-component-polish.md#refreshscroll-刷新与滚动) 已修复手势取消、刷新提示和换源定位，并与 [12 LoadMore](./mio-component-polish.md#loadmore-加载更多)、[11 Empty](./mio-component-polish.md#empty-空状态)、[10 Loading](./mio-component-polish.md#loading-加载指示器) 完成首轮联测。第三批已通过五端编译、Web 和 iOS 模拟器验证。Android、鸿蒙、微信运行和真机回归待补。
+
+[08 TagGroup](./mio-component-polish.md#taggroup-标签组) 复用 [07 Tag](./mio-component-polish.md#tag-标签) 和 [04 Space 与 05 SpaceItem](./mio-component-polish.md#space-与-spaceitem)，已完成开发、五端编译、Web 交互与 iOS 模拟器验证。[06 Badge 徽标](./mio-component-polish.md#badge-徽标)已接入首次缩放、[CountTo 滚动](./mio-component-polish.md#通知计数动效)和可选描边。
 
 [03 Divider](./mio-component-polish.md#divider-分割线) 已复用 [09 Text](./mio-component-polish.md#text-分阶段打磨) 处理长文，五端编译、Web 交互与 iOS 模拟器对照通过，App 和微信真机仍待回归。
 
@@ -161,9 +163,9 @@ Mio UI 在项目根目录开发。公共组件入口为 `components/mio-xxx/mio-
 
 ### 展示类（4 项）
 
-- [x] [Empty 空状态](./mio-ui.md#空状态) — `mio-empty` 默认使用单色收件盒，可换成其他图标、图片或纯文字。图形和操作分别提供插槽。[组件目录](../pages/component/menu.uvue)在搜索无匹配时展示空状态和清空按钮。
-- [x] Empty 验证 — 主项目、Lite 和标准版独立示例通过 iOS、Android、微信小程序和 Web 编译，两版独立示例另通过鸿蒙编译。Web 已在 320px、375px 和明暗主题检查图形切换、长文案、样式恢复和通知筛选，另测图片失败回退、重新换源、长关键词换行和清空搜索。iOS 27.2 模拟器已核对默认字形、操作对齐、自定义图片、加载失败回退和长英文换行。
-- [ ] [Empty 真机验收](../pages/component/empty.uvue) — 在明暗主题下检查默认收件盒、小号和自定义图片。叠加长文案、收窄与底色后逐项恢复。点「查看全部通知」后重新打开「只看未读」，再到组件目录输入长关键词，检查键盘弹起、清空搜索和结果恢复。
+- [x] [Empty 空状态](./mio-ui.md#空状态) — 默认单色收件盒和一句提示，添加说明后强调主句。图形、主句、说明与操作都可替换。组件目录在搜索无匹配时保留输入并提供清空入口。
+- [x] [Empty 验证](./mio-component-polish.md#empty-空状态) — 源码示例与完整包独立工程通过五端编译。Web 和 iOS 模拟器已核对明暗主题、图文层级、换图、插槽显隐与尺寸撤销。Web 另测窄屏换行、搜索恢复及 100 个实例的静态开销。
+- [ ] [Empty 真机验收](../pages/component/empty.uvue) — 明暗主题下切换默认图标、示例插画和纯文字，叠加小号、说明、长文案、收窄与底色后逐项恢复。检查图片失败回退、插槽显隐和操作间距，点「查看全部通知」后重新打开「只看未读」，再到组件目录验证键盘弹起和清空搜索。
 - [x] [Progress 进度条](./mio-ui.md#进度条) — `mio-progress` 提供只读横条，区分准备、进行、收尾、完成和失败。与 Slider 共用轨道尺寸、按压曲线和读数换边动效。支持常驻粗轨、进度脉冲和短文本格式化。
 - [x] Progress 验证 — 62 项专项测试通过。主项目、Lite 和标准版独立示例均通过 iOS、Android、微信小程序和 Web 编译。主项目和标准版 iOS 使用自定义基座。Web 已在 320px、375px 和明暗主题下检查按压与回弹、拉伸换边、上传各阶段、失败重试和外壳样式恢复。Lite 版另在 iOS 27.2 模拟器检查准备色块与文字对齐、收尾扫光、窄轨小数和渐变切回单色或失败色。
 - [x] Progress 连续更新 — 模拟 60Hz 和 120Hz 刷新，覆盖 8ms 高频更新、100ms、197ms 和 200ms 定期上报、间隔波动、回退和停止上报。Web 用 331px 轨道复测，100ms 和 200ms 上报时，上传中段均未出现填充静止的帧。
@@ -371,7 +373,7 @@ TagGroup 的改选通知已补齐。其余三项待处理，Checkbox 与 Tree �
 - [ ] picker 弹出选择器 — 已有单列和多列滚轮，弹出组合待做。拟名 `mio-picker`，sard `picker`、`picker-item`，替换内置 `<picker>`
 - [x] 基础轮播翻页 — 日历主网格和年份列表统一使用 `mio-swiper`。插槽提供可复用页位 `position`，相邻翻月只重算离屏网格。
 - [x] [下拉刷新](../pages/component/refresh-scroll-local.uvue) — `mio-refresh-scroll`，支持全屏、局部和 Sheet 内刷新。
-- [x] [加载更多](../pages/component/load-more.uvue) — `mio-load-more`。
+- [x] [加载更多](./mio-ui.md#加载更多) — 支持四种状态和对应插槽。空白操作行收起，加载中仅保留指示器。见[示例](../pages/component/load-more.uvue)与[验证范围](./mio-component-polish.md#loadmore-加载更多)。
 - [x] [标签页](../pages/component/tabs.uvue) — `mio-tabs`。
 - [x] 基础公历与日期时间组合 — 见上方日期清单和 [Mio UI 接入说明](./mio-ui.md#公历与时间)。
 - [ ] 农历标记与输入框、弹出选择等组合形式。

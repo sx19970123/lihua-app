@@ -3,6 +3,9 @@ import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { MioTagProps } from '@/components/mio-tag/types'
 import type { MioTagGroupProps } from '@/components/mio-tag-group/types'
+import type { EmptyProps } from '@/components/mio-empty/types'
+import type { MioLoadingProps } from '@/components/mio-loading/types'
+import type { MioRefreshScrollProps } from '@/components/mio-refresh-scroll/types'
 import type { MioBadgeProps } from '@/components/mio-badge/types'
 import type { MioCountToProps } from '@/components/mio-count-to/types'
 import type { MioSpaceProps } from '@/components/mio-space/types'
@@ -29,6 +32,32 @@ declare global {
 declare function check(config: MioConfig): void
 
 check({})
+const empty: EmptyProps = { text: '', icon: '', description: '没有匹配项', size: 'default' }
+check({ empty: { size: 'medium', platform: { app: { size: 'small' }, web: { size: 'large' } } } })
+// @ts-expect-error 旧值只用于兼容实例
+check({ empty: { size: 'default' } })
+// @ts-expect-error 空状态文案由调用方决定
+check({ empty: { text: '暂无数据' } })
+// @ts-expect-error 图形由实例决定
+check({ empty: { image: '/empty.png' } })
+// @ts-expect-error 静态组件不读取动效配置
+check({ empty: { motion: 'full' } })
+const spinner: MioLoadingProps = { size: 20, primary: true, paused: false, color: '' }
+check({ loading: { color: '', platform: { 'app-ios': { color: '#9061dc' } } } })
+// @ts-expect-error 暂停由调用方控制
+check({ loading: { paused: true } })
+// @ts-expect-error 图标边长不参与公共尺寸继承
+check({ loading: { size: 24 } })
+// @ts-expect-error 主色开关属于实例
+check({ loading: { primary: true } })
+const list: MioRefreshScrollProps = { refresh: async () => {}, haptic: false, motion: 'essential', scrollTop: 0 }
+check({ refreshScroll: { motion: 'full', haptic: false, platform: { web: { showScrollbar: false } } } })
+// @ts-expect-error 下拉阈值由实例决定
+check({ refreshScroll: { refreshThreshold: 40 } })
+// @ts-expect-error 滚动定位由调用方控制
+check({ refreshScroll: { scrollTop: 0 } })
+// @ts-expect-error 请求由具体列表提供
+check({ refreshScroll: { loadMore: async () => {} } })
 const amount: MioCountToProps = { value: 1234, mode: 'roll', prefix: '¥', suffix: '元', decimalSeparator: '.', trimTrailingZeros: true }
 check({ countTo: {
 	direction: 'auto', tabularDigits: true, separator: ',', decimalSeparator: '.', trimTrailingZeros: false,

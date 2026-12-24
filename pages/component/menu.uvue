@@ -31,7 +31,7 @@
 
 		<view v-else class="demo-section">
 			<mio-card>
-				<mio-empty icon="search" :text="'没有匹配「' + keyword + '」的示例'" root-class="menu-empty">
+				<mio-empty icon="search" text="没有匹配的示例" description="试试更短的关键词，或按用途搜索" root-class="menu-empty">
 					<mio-button text="清空搜索" size="small" variant="filled" round @click="keyword = ''" />
 				</mio-empty>
 			</mio-card>

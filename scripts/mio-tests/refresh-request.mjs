@@ -1,11 +1,207 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { effectScope, nextTick, reactive } from 'vue'
-import { mioSource, mount, preprocess } from './runtime.mjs'
+import { effectScope, h, nextTick, reactive, ref } from 'vue'
+import { Provider, configNode, mountConfigTree } from './config-fixture.mjs'
+import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
 const { createRefreshRequest } = await import(mioSource('components/mio-refresh-scroll/core/refresh-scroll-request.ts'))
 const { createScrollEdges } = await import(mioSource('shared/mio/scroll-edges.ts'))
+const file = mioSource('components/mio-refresh-scroll/mio-refresh-scroll.uvue')
+const RefreshScroll = await loadComponent(file, {})
+
+test('下拉期间改变阈值时，松手提示和箭头立即跟随新进度，同一手势只轻震一次', async t => {
+    const vibrate = t.mock.method(uni, 'vibrateShort', () => {})
+    const { props, state } = await mount(t, 'refresh-scroll', { refresh: async () => {} })
+    const pull = dy => state.onPulling({ detail: { dy } })
+    pull(40)
+    assert.equal(state.phase.value, 'pulling')
+    assert.equal(state.arrowStyle.value.transform, 'rotate(90deg)')
+    pull(80)
+    assert.equal(state.phase.value, 'ready')
+    assert.equal(state.arrowStyle.value.transform, 'rotate(180deg)')
+    props.refreshThreshold = 160
+    await nextTick()
+    assert.equal(state.progress.value, 0.5)
+    assert.equal(state.phase.value, 'pulling')
+    assert.equal(state.arrowStyle.value.transform, 'rotate(90deg)')
+    props.refreshThreshold = 40
+    await nextTick()
+    assert.equal(state.phase.value, 'ready')
+    pull(20)
+    pull(90)
+    assert.equal(vibrate.mock.callCount(), 1)
+    state.resetPull()
+    pull(60)
+    assert.equal(vibrate.mock.callCount(), 2)
+    await state.onRefresh()
+    props.refreshThreshold = 200
+    await nextTick()
+    assert.equal(state.phase.value, 'result')
+})
+
+test('Web 的刷新位移从首次移动算起，换手后重新计算，普通滚动不跟踪触点', async t => {
+    const web = new Set(['WEB'])
+    const { state } = await mount(t, 'refresh-scroll', { refresh: async () => {} }, {}, {}, web)
+    const root = new EventTarget()
+    const start = y => state.activateList({ currentTarget: root, touches: [{ pageY: y, identifier: 0 }] })
+    const move = y => root.dispatchEvent(Object.assign(new Event('touchmove'), { touches: [{ pageY: y, identifier: 0 }] }))
+    start(65)
+    move(101)
+    assert.notEqual(state.triggered.value, false)
+    state.cancelPull()
+    assert.equal(state.triggered.value, false)
+    assert.equal(state.distance.value, 0)
+    start(100)
+    move(120)
+    move(160)
+    state.onPulling({ detail: { dy: 84 } })
+    assert.equal(state.distance.value, 64)
+    assert.equal(state.phase.value, 'pulling')
+    state.onPulling({ detail: { dy: 100 } })
+    assert.equal(state.phase.value, 'ready')
+    state.cancelPull()
+    start(200)
+    root.dispatchEvent(new Event('touchend'))
+    move(322)
+    assert.equal(state.triggered.value, false)
+    start(300)
+    move(310)
+    state.onPulling({ detail: { dy: 50 } })
+    assert.equal(state.progress.value, 0.5)
+    state.cancelPull()
+    state.handleScroll({ detail: { scrollTop: 200, scrollHeight: 1000 } })
+    const listen = t.mock.method(root, 'addEventListener')
+    start(100)
+    assert.equal(listen.mock.callCount(), 0)
+})
+
+test('Web 未移动就松手、取消或卸载时，移除起手监听，不影响其他实例', async t => {
+    const web = new Set(['WEB'])
+    const props = { refresh: async () => {} }
+    const a = await mount(t, 'refresh-scroll', props, {}, {}, web)
+    const b = await mount(t, 'refresh-scroll', { ...props }, {}, {}, web)
+    const root = new EventTarget()
+    const start = () => a.state.activateList({ currentTarget: root, touches: [{ identifier: -1, pageY: 20 }] })
+    const counts = () => ['touchmove', 'touchend'].map(type => getEventListeners(root, type).length)
+    b.state.onPulling({ detail: { dy: 90 } })
+    for (const end of [() => root.dispatchEvent(new Event('touchend')), a.state.cancelPull, a.unmount]) {
+        start()
+        assert.deepEqual(counts(), [1, 1])
+        end()
+        assert.deepEqual(counts(), [0, 0])
+        assert.equal(b.state.phase.value, 'ready')
+    }
+})
+
+test('Web 换源或禁用打断下拉，旧手指继续拖动不能刷新新列表', async t => {
+    const { state, props } = await mount(t, 'refresh-scroll', { sourceKey: 1, refresh: async () => {} },
+        {}, {}, new Set(['WEB']))
+    const root = new EventTarget()
+    for (const action of ['source', 'disable']) {
+        state.activateList({ currentTarget: root, touches: [{ pageY: 15, identifier: 0 }] })
+        root.dispatchEvent(Object.assign(new Event('touchmove'), { touches: [{ pageY: 35, identifier: 0 }] }))
+        state.onPulling({ detail: { dy: 160 } })
+        if (action === 'source') props.sourceKey++
+        else props.refresherEnabled = false
+        await nextTick()
+        props.refresherEnabled = true
+        await nextTick()
+        assert.equal(state.distance.value, 0)
+        assert.equal(state.refreshEnabled.value, false)
+        root.dispatchEvent(new Event('touchend'))
+        assert.equal(state.refreshEnabled.value, true)
+        assert.equal(state.triggered.value, false)
+    }
+})
+
+test('Web 小阈值仍按原距离触发，刷新停留时至少能显示一行，结束后恢复阈值', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const props = { refreshThreshold: 8, refreshHeaderHeight: 8, refresh: async () => {} }
+    const { state } = await mount(t, 'refresh-scroll', props, {}, {}, new Set(['WEB']))
+    assert.equal(state.nativeThreshold.value, 8)
+    assert.equal(state.headerHeight.value, 17)
+    state.onPulling({ detail: { dy: 8 } })
+    assert.equal(state.phase.value, 'ready')
+    const pending = state.onRefresh()
+    assert.equal(state.nativeThreshold.value, 17)
+    await pending
+    assert.equal(state.nativeThreshold.value, 17)
+    t.mock.timers.tick(300)
+    assert.equal(state.nativeThreshold.value, 8)
+})
+
+test('Web 下拉被取消后复位滚动容器，不刷新也不阻塞分页，刷新期间的取消保留原请求', async t => {
+    const page = Promise.withResolvers()
+    const refresh = t.mock.fn(() => page.promise)
+    const loadMore = t.mock.fn(async () => {})
+    const { state } = await mount(t, 'refresh-scroll', { refresh, loadMore }, {}, {}, new Set(['WEB']))
+    for (const dy of [30, 160]) {
+        state.onPulling({ detail: { dy } })
+        const trigger = state.triggered.value
+        state.onReachBottom()
+        state.cancelPull()
+        await nextTick()
+        assert.notEqual(trigger, state.triggered.value)
+        assert.equal(state.triggered.value, false)
+        assert.equal(state.distance.value, 0)
+        assert.equal(state.phase.value, 'pulling')
+        state.onReachBottom()
+        await flush()
+    }
+    assert.equal(refresh.mock.callCount(), 0)
+    assert.equal(loadMore.mock.callCount(), 2)
+    const pending = state.onRefresh()
+    state.cancelPull()
+    assert.equal(state.triggered.value, true)
+    assert.equal(state.phase.value, 'loading')
+    page.resolve()
+    await pending
+    assert.equal(state.phase.value, 'result')
+    assert.equal(refresh.mock.callCount(), 1)
+})
+
+test('滚动条、跟手箭头和轻震支持应用、局部与实例逐层覆盖和撤销', async t => {
+    const vibrate = t.mock.method(uni, 'vibrateShort', () => {})
+    const item = configNode(RefreshScroll, { refresh: async () => {} })
+    const local = ref()
+    const app = ref()
+    mountConfigTree(t, () => h(Provider, { config: local.value }, item.render), app)
+    const { state, props } = item
+    const quiet = { motion: 'essential', haptic: false, showScrollbar: false }
+    const full = { motion: 'full', haptic: true, showScrollbar: true }
+    async function check(enabled) {
+        await nextTick()
+        const count = vibrate.mock.callCount()
+        assert.equal(state.showScrollbar.value, enabled)
+        state.onPulling({ detail: { dy: 40 } })
+        assert.equal(state.arrowStyle.value.transform, enabled ? 'rotate(90deg)' : 'rotate(0deg)')
+        state.onPulling({ detail: { dy: 90 } })
+        assert.equal(state.arrowStyle.value.transform, 'rotate(180deg)')
+        assert.equal(vibrate.mock.callCount(), count + Number(enabled))
+        state.resetPull()
+    }
+    await check(true)
+    app.value = { refreshScroll: { ...full, platform: { 'app-ios': quiet } } }
+    await check(false)
+    local.value = { motion: 'full', haptic: true, refreshScroll: { showScrollbar: true } }
+    await check(true)
+    Object.assign(props, quiet)
+    await check(false)
+    for (const key of Object.keys(quiet)) delete props[key]
+    await check(true)
+    local.value = undefined
+    await check(false)
+    app.value = undefined
+    await check(true)
+    state.onPulling({ detail: { dy: 40 } })
+    local.value = { motion: 'essential' }
+    await nextTick()
+    assert.equal(state.arrowStyle.value.transform, 'rotate(0deg)')
+    state.onPulling({ detail: { dy: 80 } })
+    assert.equal(vibrate.mock.calls.at(-1).arguments[0].type, 'light')
+})
 
 test('Android 滚动容器始终向原生层传有限的 scroll-top，滚动事件不回写位置', async t => {
     const android = new Set(['APP', 'APP-ANDROID'])
@@ -158,24 +354,24 @@ function requests(t, values = {}) {
     const props = reactive({ hasMore: true, refresherEnabled: true, ...values })
     const scope = effectScope()
     const measure = t.mock.fn()
-    const state = scope.run(() => createRefreshRequest(props, () => 80, measure))
+    const ready = t.mock.fn()
+    const state = scope.run(() => createRefreshRequest(props, () => 80, measure, ready))
     t.after(() => {
         scope.stop()
         state.disposeRequest()
     })
-    return { state, props, measure }
+    return { state, props, measure, ready }
 }
 
 test('普通滚动与仅分页都忽略原生下拉事件，不触发反馈也不阻塞分页', async t => {
-    const vibrate = t.mock.method(uni, 'vibrateShort', () => {})
-    const { state, props, measure } = requests(t)
+    const { state, props, measure, ready } = requests(t)
     assert.equal(state.canRefresh.value, false)
     assert.equal(state.canLoad.value, false)
     state.onPulling({ detail: { dy: 100 } })
     await state.onRefresh()
     assert.equal(state.refreshing.value, false)
     assert.equal(state.progress.value, 0)
-    assert.equal(vibrate.mock.callCount(), 0)
+    assert.equal(ready.mock.callCount(), 0)
     assert.equal(measure.mock.callCount(), 0)
     props.loadMore = t.mock.fn(async () => {})
     state.onPulling({ detail: { dy: 100 } })

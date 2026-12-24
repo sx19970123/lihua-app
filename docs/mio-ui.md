@@ -319,21 +319,93 @@ const genres = [
 
 成员身份使用稳定的 `key`。启用 `focus-on-press` 后，折叠时按住滑动，展开后按下预览，横滑时提示淡出。可通过 `#item`、`#tip`、`#overflow` 定制头像与提示。提供 `#detail` 时默认点击打开内置 Popover，调用方只需编写[名片和操作内容](./mio-avatar-group.md#点击查看详情并移除成员)，直接更新成员数组即可移除。通过 `preview-trigger="press"` 或 `"click"` 切换两种模式。详见[交互与事件](./mio-avatar-group.md#输入与事件)、[头像类型](../components/mio-avatar/types.ts)和[头像组类型](../components/mio-avatar-group/types.ts)。
 
+### 加载指示器
+
+[Loading 示例](../pages/component/loading.uvue)使用框架内置的 `loading`。iOS 显示系统雪花，其余端显示弧线。`size` 为边长，默认 16px，非正数或非有限值回退到默认值。iOS 建议不超过 37px。
+
+```vue
+<mio-loading v-if="fetching" primary />
+<mio-loading v-show="syncing" :paused="!syncing" :size="20" />
+<mio-config-provider :config="{ loading: { color: '#9061dc' } }">
+  <mio-loading />
+  <mio-loading color="" />
+</mio-config-provider>
+```
+
+- 按需显示时可直接用 `v-if`。保留节点时用 `paused` 暂停旋转，暂停本身不会隐藏指示器。透明度设为 0 或被其他视图盖住时也要主动暂停。
+- Web 支持相交观察时，远离视口自动暂停，接近视口后恢复。手动暂停始终优先。App 和微信端直接使用内置控件的暂停属性。
+- 优先使用实例 `color`，其次是 `primary` 主色。两者都未指定时，读取最近的 `loading.color`，再回退到随明暗变化的强调文本色。显式空串跳过继承。上例的两个指示器分别显示紫色和强调文本色。跨端请传实际颜色值，例如 `#9061dc`。
+- 应用和局部配置只开放 `loading.color`。尺寸、暂停和主色开关由实例决定。`root-class` 和 `root-style` 作用于外壳。
+
 ### 空状态
 
-[`mio-empty`](../pages/component/empty.uvue) 默认居中显示单色收件盒和「暂无数据」。页面决定何时显示空状态，保留搜索框和筛选条件。首次请求结束后再判断结果是否为空，已有内容的分页失败交给 `mio-load-more` 处理。
+[`mio-empty`](../pages/component/empty.uvue) 默认居中显示单色收件盒和「暂无数据」。只有一句话时用 `text`。需要解释原因或提供下一步时，补充 `description`，主句会自动加粗。保留页面上的搜索框和筛选条件，首次请求结束后再判断结果是否为空。已有内容的分页失败交给 `mio-load-more` 处理。
 
 ```vue
 <mio-empty />
-<mio-empty icon="search" text="没有找到匹配的行程">
+<mio-empty icon="search" text="没有匹配的示例" description="试试更短的关键词，或按用途搜索">
   <mio-button text="清空搜索" size="small" variant="filled" round @click="keyword = ''" />
 </mio-empty>
 <mio-empty size="small" icon="" text="暂无记录" />
 ```
 
-- `icon` 接受 [Mio 图标名](../components/mio-icon/glyphs.ts) 或 `family:name`。传入 `image` 时按原比例显示图片，加载失败后回退到 `icon`。传入 `#image` 插槽可替换整个图形区。示例中的[三张插画](../pages/component/static/empty/)由页面提供，[SVG 源稿](./empty-design/)可单独修改，两个组件包均不包含这些图片。
-- `text` 支持换行。将 `icon` 或 `text` 设为空字符串，可分别隐藏图标或提示文字。默认插槽位于提示下方，按钮和点击行为由页面提供。
-- 选择面板或短列表可用 `size="small"`。组件默认按内容撑高，父容器负责在页面或结果区中定位。`root-class` 和 `root-style` 作用于整个外壳，详见[公开类型](../components/mio-empty/types.ts)。
+| 从上到下 | 默认内容 | 插槽 |
+| --- | --- | --- |
+| 图形 | 优先展示 `image`，否则使用 `icon`，默认 `inbox` | `#image` 覆盖图片和图标 |
+| 主文案 | `text` 默认「暂无数据」，有说明时作为标题 | `#text` 替换主文案 |
+| 辅助说明 | `description` 默认留空，可以配合 `text=""` 单独使用 | `#description` 替换说明 |
+| 操作 | 默认没有按钮，点击行为由页面处理 | 默认插槽 `#default`，可以直接放按钮 |
+
+- 图形与文字间隔 8px，主句与说明间隔 4px，操作与上方内容间隔 16px。内置文字居中换行，空白文案不占位。自定义插槽的字体、颜色和内容由页面决定。多个按钮可用 [`mio-space` 和 `mio-space-item`](../pages/component/space.uvue) 配合 `justify="center" wrap gap="sm"` 居中换行。
+- `icon` 接受 [Mio 图标名](../components/mio-icon/glyphs.ts) 或 `family:name`，传空字符串隐藏图标。图片按原比例显示，失败时在原位置显示当前图标。没有可用图标时收起图形区。[三张示例插画](../pages/component/static/empty/)和 [SVG 源稿](./empty-design/)仅供页面选用，组件包不带插画。
+- 默认图标 48px，图片区域最大 128×96px。选择面板或短列表可用 `size="small"`，图标 32px，图片区域最大 96×72px。支持[应用和局部配置](#应用与局部配置)的 `empty.size` 与公共 `size`，实例优先。`large` 和旧实例值 `default` 使用 `medium` 布局。
+- 已声明的插槽优先，即使内容被隐藏也不会自动改用同名属性。微信小程序需要在自定义内容和内置图文间切换时，分别使用带插槽与不带插槽的组件分支，见[条件插槽说明](../skills/cross-platform-pitfalls/references/weixin.md#条件默认插槽与图片换源)。
+- 组件默认按内容撑高，父容器负责定位。`root-class` 和 `root-style` 作用于整个外壳，详见[公开类型](../components/mio-empty/types.ts)。
+
+### 加载更多
+
+[`mio-load-more`](../components/mio-load-more/types.ts) 用作列表页脚。独立使用时，页面在请求开始时将 `status` 设为 `loading`，根据结果切换到 `idle`、`complete` 或 `error`。失败时保留列表，重试当前页。[RefreshScroll](#下拉刷新与分页) 已内置这个页脚，传入分页函数和 `has-more` 即可。
+
+```vue
+<mio-load-more :status="status" @load-more="loadNext" @retry="loadNext" />
+```
+
+| 状态 | 默认内容 | 文案属性 | 自定义插槽 | 点击事件 |
+| --- | --- | --- | --- | --- |
+| `idle`（默认） | 加载更多 | `idle-text` | `#idle="{ loadMore }"` | `load-more` |
+| `loading` | 指示器和「加载中」 | `loading-text` | `#loading` | 无 |
+| `complete` | 没有更多了 | `complete-text` | `#complete` | 无 |
+| `error` | 加载失败，点击重试 | `error-text` | `#error="{ retry }"` | `retry` |
+
+[示例](../pages/component/load-more.uvue)可切换窄栏、长文案和空文案。默认文字始终使用中性色，按下可操作的提示行时文字压淡。文案为空或全是空白时，加载中只显示居中的指示器，其他状态收起内置内容及触区。自定义插槽仍可使用，`root-class` 与 `root-style` 作用于共用外壳。
+
+插槽中的操作由调用方绑定到 `loadMore` 或 `retry`。这两个回调执行时检查当前状态，加载中和已完成时均不发出事件。组件不做点击防抖。
+
+### 下拉刷新与分页
+
+[`mio-refresh-scroll`](../components/mio-refresh-scroll/types.ts) 是纵向滚动容器，父容器需提供可用高度。可以单独传入 `refresh` 或 `load-more`，也可以同时使用。两个函数都返回 `Promise<void>`，请求失败时应抛错或拒绝 Promise。
+
+```vue
+<mio-refresh-scroll :source-key="categoryId" :refresh="reload"
+  :load-more="loadNext" :has-more="hasMore">
+  <mio-list-item v-for="item in items" :key="item.id" :title="item.title" />
+</mio-refresh-scroll>
+```
+
+- 切换分类或搜索条件时，更换 `source-key`。组件会清除本轮提示和分页状态，默认回到顶部。已指定 `scroll-top` 或 `scroll-into-view` 时遵循外部定位。普通追加保留阅读位置。调用方仍需避免旧请求写入新列表，见[局部示例](../pages/component/refresh-scroll-local.uvue)。
+- 下拉达到 `refresh-threshold`（默认 80px）后松手刷新。提示区 `refresh-header-height` 默认 56px，至少保留一行。取消下拉会释放分页。设置 `:refresher-enabled="false"` 暂停刷新，正在执行的分页继续完成。
+- 进入 `lower-threshold`（默认 50px）时预加载，刷新和分页互斥。失败后等用户重试，`has-more` 为 `false` 时停止加载。用 `bottom-change` 接收是否真正到底的变化，短列表也可能已经到底。
+- [应用与局部配置](#应用与局部配置)支持 `refreshScroll.showScrollbar`、`refreshScroll.haptic` 和 `refreshScroll.motion`。默认显示滚动条，在支持的平台每次下拉首次达到阈值时轻震。默认箭头跟手旋转，`essential` 仅切换方向。三个实例属性优先，撤销后恢复继承。
+
+| 插槽 | 参数 | 默认内容 |
+| --- | --- | --- |
+| `#default` | 无 | 调用方提供的列表 |
+| `#pulling`、`#ready` | `distance` 为下拉距离（px），`progress` 为 0 到 1 的进度 | 箭头和「下拉刷新」或「松开刷新」 |
+| `#loading` | 无 | Loading 和「正在刷新」 |
+| `#result` | `status` 为 `success` 或 `error` | 「刷新完成」或「刷新失败」 |
+| `#load-more` | `status`、`loadMore`、`retry` | [LoadMore](#加载更多) |
+
+[整页示例](../pages/component/refresh-scroll-full.uvue)使用内置提示。[抽屉示例](../pages/component/demo-refresh-scroll-sheet.uvue)通过插槽替换结果和页脚，手势交接见[纵向滚动与抽屉](#纵向滚动与抽屉)。
 
 ### 进度条
 
@@ -683,7 +755,7 @@ function save() {
 
 ### 应用与局部配置
 
-应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue) 和 [AvatarGroup](../pages/component/avatar-group.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue)、[AvatarGroup](../pages/component/avatar-group.uvue)、[Loading](../pages/component/loading.uvue)、[Empty](../pages/component/empty.uvue) 和 [RefreshScroll](../pages/component/refresh-scroll-local.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -971,7 +1043,7 @@ const time = ref('0930')
 
 从旧版本迁移时，移除 `auto-height`、`fit()` 和 `fitBy()`。页面自带 `mio-refresh-scroll` 或 `scroll-view` 时，把列表和固定操作栏一起放进 `#body`，自行处理底部安全区。此时只渲染 `#body`，省略高度就占满可用空间。两种插槽均可用 `height` 指定面板高度。
 
-`mio-refresh-scroll` 默认提供普通纵向滚动。按需传入 `refresh` 开启下拉刷新，或传入 `load-more` 和 `has-more` 开启分页。`refresh` 和 `load-more` 都接收返回 `Promise<void>` 的请求函数。可用 `:refresher-enabled="false"` 暂停已配置的刷新。
+`mio-refresh-scroll` 默认提供普通纵向滚动。按需启用[下拉刷新与分页](#下拉刷新与分页)。
 
 ```vue
 <mio-sheet v-model:visible="visible" title="消息">

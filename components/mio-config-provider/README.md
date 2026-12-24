@@ -76,6 +76,9 @@ export function createApp() {
 | [Tag](../mio-tag/types.ts) | `size`、`round`、`variant`、`color`、`opticalAlignment`、`motion`。显式空色和 false 优先，选中、关闭与显隐由实例控制 |
 | [TagGroup](../mio-tag-group/types.ts) | 子项继承 `tag`，间距继承 `space.gap`。没有独立的 `tagGroup` 配置键。选项和组的显式外观依次优先，数量限制和锁定状态由实例管理 |
 | [Badge](../mio-badge/types.ts) | `motion`、`frameRate`、`max`、`showZero`、`bordered`。默认上限 99、隐藏数字零、关闭描边，显式 0 和 false 优先 |
+| [Loading](../mio-loading/types.ts) | `color`。显式颜色和主色开关优先，尺寸与暂停由实例决定 |
+| [Empty](../mio-empty/types.ts) | `size`。图形、文案及操作由实例提供 |
+| [RefreshScroll](../mio-refresh-scroll/types.ts) | `refreshScroll.showScrollbar`、`motion`、`haptic`。精简模式只切换箭头方向，滚动定位、阈值和请求由实例决定 |
 | [CountTo](../mio-count-to/types.ts) | `motion`、`frameRate`、`direction`、`tabularDigits`、`separator`、`decimalSeparator`、`trimTrailingZeros`。仅必要动效时直接显示目标值 |
 | [Divider](../mio-divider/types.ts) | `type`、`hairline`。默认细实线，文案、溢出策略、方向和间距由实例决定 |
 | [Space](../mio-space/README.md) | `gap`。省略时继承，成对间距按水平、垂直整体替换。实例显式传 0 或 `none` 可关闭间距 |

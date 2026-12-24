@@ -380,10 +380,10 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `tag` | 2 | Codex-Tag · 2026-12-24 | `size` `round` `motion` | `variant` `color` `opticalAlignment` | 中档，标准圆角，filled，默认空色，光学对齐开启 | [待验证](./mio-component-polish.md#tag-标签) | 排除内容、选择、关闭、显隐与锁定状态。空色、false、局部与应用平台配置逐层撤销通过。数值轨道不请求刷新率 |
 | `tag-group` | 2 | Codex-TagGroup · 2026-12-24 | — | — | Tag 的默认外观和动效，Space 的默认间距，自动换行、起始对齐 | [复用已有配置](./mio-component-polish.md#taggroup-标签组) | 按选项、组、局部、应用逐级覆盖与撤销。无独立配置键，选择、数量限制、锁定和对齐由实例决定 |
 | `text` | 2 | Codex-Text · 2026-12-22 | `motion` `frameRate` | — | 独立字号 2xs 至 3xl，默认 base，换行显示 | 待验证 | [收展、换文与循环动效](./mio-component-polish.md#text-分阶段打磨)读取公共和组件偏好。`essential` 直接收展、替换文案并停止跑马灯和扫光，起播读取刷新率。文案、字号、溢出策略、效果和播放状态由实例管理 |
-| `loading` | 3 | — | — | `color` | 数值尺寸默认 16px，跟随强调文本色 | 待认领 | 排除暂停状态、尺寸与 primary 开关。核对原生颜色输入 |
-| `empty` | 3 | — | `size` | — | 仅有 small 与中档，large 拟映射到中档 | 待认领 | 排除图标、图片和文案 |
-| `load-more` | 3 | — | — | — | 默认 idle，加载指示器交给 Loading | 待认领 | 排除状态和各状态文案，无独立配置 |
-| `refresh-scroll` | 3 | — | `motion` `haptic` | `showScrollbar` | 默认显示滚动条，达到刷新阈值时轻震 | 待认领 | 排除刷新、加载、滚动位置与阈值 |
+| `loading` | 3 | Codex-Loading | — | `color` | 数值尺寸默认 16px，跟随强调文本色 | 已完成 | [实例颜色和主色优先](./mio-ui.md#加载指示器)，空串跳过继承。暂停、尺寸和主色开关由实例控制。雪花与弧线共用色值 |
+| `empty` | 3 | Codex-Empty | `size` | — | medium。small 用于紧凑布局，large 沿用 medium | 已完成 | [配置和回归](./mio-component-polish.md#empty-空状态)。旧值 default 仅限实例。图形、文案与操作由实例提供 |
+| `load-more` | 3 | Codex-LoadMore | — | — | 默认 idle，指示器复用 Loading 配置 | 已完成 | [状态、文案和操作](./mio-ui.md#加载更多)由实例提供，无独立配置 |
+| `refresh-scroll` | 3 | Codex-RefreshScroll · 2026-12-24 | `motion` `haptic` | `showScrollbar` | 默认显示滚动条，箭头跟手，首次达到刷新阈值时轻震 | [待验证](./mio-component-polish.md#refreshscroll-刷新与滚动) | [refreshScroll](./mio-ui.md#下拉刷新与分页) 的应用、局部、显式 false 和逐层撤销通过。排除请求、滚动位置与阈值，待真机触感验证 |
 | `count-to` | 4 | Codex-CountTo · 2026-12-23 | `motion` `frameRate` | `direction` `tabularDigits` `separator` `decimalSeparator` `trimTrailingZeros` | 默认 count 模式、方向自动、非等宽、不分组、小数点为 `.`、保留小数末尾零 | 待验证 | [平台覆盖、撤销与组合联测](./mio-component-polish.md#数值与互动)，待真机。排除起止值、模式、精度、补零、前后缀、时长与根样式 |
 | `count-down` | 4 | — | `motion` | `tabularDigits` | 默认开启动画，非等宽数字，显示 HH:mm:ss | 待认领 | 排除时间、截止点、格式和自动启动 |
 | `progress` | 4 | — | `size` `motion` | `color` `trackColor` `thick` | 中档，默认 primary，轨道自动配色，细条，失败态为 danger | 待认领 | 排除进度、阶段、格式化和轨道尺寸 |

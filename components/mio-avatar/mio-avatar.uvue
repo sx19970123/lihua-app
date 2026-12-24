@@ -25,6 +25,7 @@
 	import { computed, inject, onBeforeUnmount, onBeforeUpdate, onMounted, ref, shallowRef, watch } from 'vue'
 	import { resolveIcon } from '@/components/mio-icon/index'
 	import { AVATAR_GROUP_KEY } from '@/shared/mio/avatar-context'
+	import { useImageRequest } from '@/shared/mio/image-request'
 	import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 	import { createMotion, type Playback } from '@/shared/mio/motion/index'
 	import { prefersReducedMotion } from '@/utils/mio/components/reduced-motion'
@@ -42,7 +43,6 @@
 		resolveAvatarTextMetrics
 	} from './core/avatar-layout'
 	import { useAvatarConfig } from './core/avatar-config'
-	import { useAvatarImage } from './core/image-state'
 	import type { AvatarContentKind, AvatarDecorationSlotProps, AvatarDefaultSlotProps, AvatarProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -82,17 +82,11 @@
 	// slots 本身不是响应式对象，父级动态增删默认插槽时同步到本次渲染。
 	const hasDefaultSlot = ref(Boolean(slots.default))
 	onBeforeUpdate(() => { hasDefaultSlot.value = Boolean(slots.default) })
-	const image = useAvatarImage(
+	const { image, imageNodes } = useImageRequest(
 		() => hasDefaultSlot.value ? '' : props.src?.trim() ?? '',
 		event => emit('load', event),
 		event => emit('error', event)
 	)
-
-	// 单项列表让微信生成 wx:key，事件闭包绑定本轮请求，换图后不读取下一轮的回调。
-	const imageNodes = computed(() => {
-		const request = image.value
-		return request && request.status !== 'failed' ? [request] : []
-	})
 
 	const config = useAvatarConfig(props, group)
 	const { size: resolvedSize, shape: resolvedShape, radius: resolvedCustomRadius, borderWidth: resolvedBorderWidth } = config

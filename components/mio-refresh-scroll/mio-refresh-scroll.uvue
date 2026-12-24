@@ -4,10 +4,10 @@
 		:scroll-top="resolvedScrollTop" :scroll-into-view="scrollIntoView" :scroll-with-animation="scrollWithAnimation"
 		:upper-threshold="topThreshold" @scrolltoupper="emit('scrolltoupper', $event)"
 		:refresher-enabled="refreshEnabled" refresher-default-style="none"
-		:refresher-threshold="threshold" :refresher-triggered="refreshing"
+		:refresher-threshold="nativeThreshold" :refresher-triggered="triggered"
 		:lower-threshold="bottomThreshold" @refresherpulling="onPulling"
 		@refresherrefresh="onRefresh" @refresherrestore="resetPull" @refresherabort="resetPull"
-		@touchstart="activateList" @scroll="handleScroll" @scrolltolower="handleLower">
+		@touchstart="activateList" @touchcancel="cancelPull" @scroll="handleScroll" @scrolltolower="handleLower">
 		<!-- #ifdef MP-WEIXIN -->
 		<view ref="contentElement" :class="inSheet && !autoFit ? 'mio-refresh-scroll-sheet-body' : ''"
 			data-viewport=".mio-refresh-scroll" :data-active="inSheet" :data-top="atTop" :data-bottom="atBottom"
@@ -40,11 +40,11 @@
 				</view>
 			</slot>
 			<slot v-else-if="phase === 'ready'" name="ready" :distance="distance" :progress="progress">
-				<text class="mio-refresh-scroll-arrow">↑</text>
+				<text class="mio-refresh-scroll-arrow" :style="arrowStyle">↓</text>
 				<text class="mio-refresh-scroll-text">松开刷新</text>
 			</slot>
 			<slot v-else name="pulling" :distance="distance" :progress="progress">
-				<text class="mio-refresh-scroll-arrow" :style="{ transform: 'rotate(' + progress * 180 + 'deg)' }">↓</text>
+				<text class="mio-refresh-scroll-arrow" :style="arrowStyle">↓</text>
 				<text class="mio-refresh-scroll-text">下拉刷新</text>
 			</slot>
 		</view>
@@ -52,12 +52,19 @@
 </template>
 
 <script setup lang="ts">
+	// 第三级，沿用原生滚动和回弹，Web 补齐打断回位，微信由 WXS 交接抽屉手势。
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { haptic } from '@/utils/mio/haptic'
+	import { MIO_LEADING_SM } from '@/utils/mio/tokens'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { createScrollEdges } from '@/shared/mio/scroll-edges'
 	import { createRefreshRequest } from './core/refresh-scroll-request'
 	import { REFRESH_HEADER_HEIGHT } from './tokens'
 	import type { MioRefreshScrollProps, MioRefreshFooterSlot, MioRefreshPullSlot, MioRefreshResult } from './types'
 	import { useSheetScrollHost } from '@/shared/mio/sheet/scroll'
+	// #ifdef WEB
+	import { useWebPull } from './core/web-pull'
+	// #endif
 	// #ifdef MP-WEIXIN
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
 	import type { SheetDragPoint } from '@/shared/mio/sheet/scroll'
@@ -67,7 +74,8 @@
 
 	const props = withDefaults(defineProps<MioRefreshScrollProps>(), {
 		refresherEnabled: true,
-		showScrollbar: true,
+		showScrollbar: undefined,
+		haptic: undefined,
 		scrollWithAnimation: false,
 		upperThreshold: 50,
 		hasMore: true,
@@ -79,8 +87,11 @@
 	})
 
 	const emit = defineEmits<{
+		// 透传原生滚动位置和内容尺寸。
 		(e: 'scroll', event: UniScrollEvent): void
+		// 进入顶部阈值。
 		(e: 'scrolltoupper', event: UniScrollToUpperEvent): void
+		// 进入预加载阈值，与实际到底分开通知。
 		(e: 'scrolltolower', event: UniScrollToLowerEvent): void
 		// 内容是否已经到达底部，仅在状态变化时通知。
 		(e: 'bottom-change', atBottom: boolean): void
@@ -95,15 +106,26 @@
 		pulling(props: MioRefreshPullSlot): unknown
 	}>()
 
+	const config = useMioComponentConfig('refreshScroll')
+	const showScrollbar = computed(() => props.showScrollbar ?? config.get('showScrollbar') ?? true)
+	const essential = computed(() => (props.motion ?? config.get('motion')) === 'essential')
+	// 只在手势首次越过阈值时读取轻震偏好。
+	function onReady() {
+		if (props.haptic ?? config.get('haptic') ?? true) haptic('light')
+	}
+
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-	const sheetScrollTop = ref(0)
-	// Android 原生 scroll-view 将未传的数值转为 NaN，设置位置时会中断整层视图的挂载。
+	const internalScrollTop = ref(0)
+	const previousSourceTop = ref<number | null>(null)
+	const controlled = computed(() => Number.isFinite(props.scrollTop) || !!props.scrollIntoView)
+	// Android 的原生滚动位置必须是有限数值。
 	const resolvedScrollTop = computed(() => {
-		const top = props.scrollTop ?? sheetScrollTop.value
+		const top = previousSourceTop.value ?? props.scrollTop ?? internalScrollTop.value
 		return Number.isFinite(top) ? top : 0
 	})
 	const threshold = computed(() => Number.isFinite(props.refreshThreshold) ? Math.max(1, props.refreshThreshold) : 80)
-	const headerHeight = computed(() => Number.isFinite(props.refreshHeaderHeight) ? Math.max(1, props.refreshHeaderHeight) : REFRESH_HEADER_HEIGHT)
+	const headerHeight = computed(() => Number.isFinite(props.refreshHeaderHeight)
+		? Math.max(MIO_LEADING_SM, props.refreshHeaderHeight) : REFRESH_HEADER_HEIGHT)
 	const topThreshold = computed(() => Number.isFinite(props.upperThreshold) ? Math.max(0, props.upperThreshold) : 50)
 	const bottomThreshold = computed(() => Number.isFinite(props.lowerThreshold) ? Math.max(0, props.lowerThreshold) : 50)
 
@@ -111,22 +133,62 @@
 		scrollElement, contentElement, atTop, isTopSettled, atBottom, measureBottom, scheduleBottom, onScroll,
 		invalidateBottom, observeBottom, disposeBottom, beginResize, endResize, cancelResize
 	} = createScrollEdges(resolvedScrollTop.value, (top: number) => {
-		if (Number.isFinite(props.scrollTop) || props.scrollIntoView) return false
-		sheetScrollTop.value = top
+		if (controlled.value) return false
+		internalScrollTop.value = top
 		return true
 	})
 	const {
 		phase, result, loadState, distance, refreshing, progress, canRefresh, canLoad, footerStatus,
-		resetPull, resetLoad, resetSource, disposeRequest, onPulling, onRefresh, loadNext, retry, onReachBottom
-	} = createRefreshRequest(props, () => threshold.value, scheduleBottom)
+		resetPull, resetLoad, resetSource, disposeRequest, onPulling: recordPull, onRefresh, loadNext, retry, onReachBottom
+	} = createRefreshRequest(props, () => threshold.value, scheduleBottom, onReady)
 
-	const refreshEnabled = computed(() => canRefresh.value && loadState.value !== 'loading')
+	const canPull = computed(() => canRefresh.value && loadState.value !== 'loading')
+	// #ifdef WEB
+	const webPull = useWebPull()
+	const refreshEnabled = computed(() => canPull.value && !webPull.interrupted.value)
+	// 手势中保持非受控。取消或重新启用时传回 false，让容器清掉自己的位移和起点。
+	const triggered = computed(() => {
+		if (refreshing.value) return true
+		return !refreshEnabled.value || webPull.offset.value != null || distance.value > 0 ? null : false
+	})
+	// Web 以阈值作为刷新停留高度。仅在松手后为提示保留一行。
+	const nativeThreshold = computed(() => refreshing.value ? Math.max(MIO_LEADING_SM, threshold.value) : threshold.value)
+	// 按滚动容器实际展开的距离更新箭头和插槽。
+	const onPulling = (event: UniRefresherEvent) => recordPull(event, webPull.offset.value ?? 0)
+	watch(canPull, enabled => {
+		if (!enabled) webPull.interrupt()
+	})
+	// #endif
+	// #ifndef WEB
+	const refreshEnabled = canPull
+	const triggered = refreshing
+	const nativeThreshold = threshold
+	const onPulling = recordPull
+	// #endif
+	const arrowStyle = computed(() => {
+		const angle = phase.value === 'ready' ? 180 : essential.value ? 0 : progress.value * 180
+		return { transform: 'rotate(' + angle + 'deg)' }
+	})
+
+	// 只结束尚未提交的下拉，已发出的请求继续等待结果。
+	function cancelPull() {
+		// #ifdef WEB
+		webPull.finish()
+		// #endif
+		if (distance.value > 0) resetPull()
+	}
+
 	const source = { atTop, isTopSettled, canRefresh, measure: measureBottom, beginResize, endResize, cancelResize }
 	const host = useSheetScrollHost(source)
 	const inSheet = host != null
 	const autoFit = computed(() => host?.autoFit?.value === true)
+	// 多列表共用一个抽屉时，由本次起手的列表提供滚动边界。
 	const activateList = (event: UniTouchEvent) => {
-		if (event.touches.length === 1) host?.activate(source)
+		if (event.touches.length !== 1) return
+		host?.activate(source)
+		// #ifdef WEB
+		if (canPull.value && !refreshing.value && atTop.value) webPull.start(event)
+		// #endif
 	}
 	// #ifndef MP-WEIXIN
 	const lift = computed(() => host?.lift.value ?? 0)
@@ -135,27 +197,40 @@
 	// 分页临时暂停刷新时也不把下拉交给面板。
 	const axis = computed(() => canRefresh.value ? '' : host?.axis.value ?? '')
 	const lock = host?.lock ?? 0
+	// 仅在列表不支持下拉刷新时让抽屉跟手。
 	const onSheetDrag = (point: SheetDragPoint) => {
 		if (!canRefresh.value) host?.drag(point)
 	}
 	defineExpose({ onSheetDrag })
 	// #endif
 
+	// 同步边界后再向外通知。
 	const handleScroll = (event: UniScrollEvent) => {
 		onScroll(event)
 		emit('scroll', event)
 	}
+	// 预加载被拦截时仍透传原生事件。
 	const handleLower = (event: UniScrollToLowerEvent) => {
 		onReachBottom()
 		emit('scrolltolower', event)
 	}
 
 	watch(atBottom, (value: boolean) => emit('bottom-change', value), { flush: 'sync' })
+	// 等同轮的定位属性到齐后，先同步实际位置，避免再次指定 0 时被视为同值。
 	watch(() => props.sourceKey, () => {
-		invalidateBottom()
-		sheetScrollTop.value = 0
 		resetSource()
-	}, { flush: 'sync' })
+		// #ifdef WEB
+		webPull.interrupt()
+		// #endif
+		const previous = invalidateBottom(props.scrollIntoView ? null : props.scrollTop)
+		if (props.scrollIntoView) return
+		previousSourceTop.value = Math.max(0, previous)
+		internalScrollTop.value = 0
+	})
+	// 提交外部指定的位置，未指定时回到顶部。
+	watch(() => props.sourceKey, () => {
+		previousSourceTop.value = null
+	}, { flush: 'post' })
 	watch(canLoad, (enabled: boolean) => {
 		if (!enabled) resetLoad()
 	}, { flush: 'sync' })
@@ -198,6 +273,13 @@
 	/* #ifdef WEB */
 	.mio-refresh-scroll-hosted :deep(.uni-scroll-view) {
 		overscroll-behavior: contain;
+	}
+
+	/* 刷新容器跟随实际露出的高度，提示区保留自己的尺寸。 */
+	.mio-refresh-scroll :deep(.uni-scroll-view-refresher-container) {
+		min-height: 100%;
+		max-height: 100%;
+		justify-content: center;
 	}
 	/* #endif */
 
