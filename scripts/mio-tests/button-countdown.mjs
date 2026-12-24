@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nextTick } from 'vue'
-import { mount } from './runtime.mjs'
+import { h, nextTick, reactive } from 'vue'
+import { loadComponent, mioSource, mount } from './runtime.mjs'
+import { mountConfigTree } from './config-fixture.mjs'
 import { tabularText } from './tabular-number.mjs'
 
 // 固定系统时间，通过真实的按钮入口切换截止时间和禁用状态。
@@ -124,4 +125,74 @@ test('Button 同值配置不重启，隐藏期间替换截止时间，恢复只�
     await nextTick()
     assert.equal(state.blocked.value, false)
     assert.deepEqual(events, [['countdown-finish']])
+})
+
+test('Button 页面先显示再替换或清空冷却，已过期的旧目标不通知', async t => {
+    const { hide, show, tick, state, props, events } = await button(t, { countdown: { deadline: 11000 } })
+    for (const countdown of [{ deadline: 13000 }, undefined]) {
+        hide()
+        tick(2000)
+        show()
+        props.countdown = countdown
+        await nextTick()
+        assert.deepEqual(events, [])
+        assert.equal(state.blocked.value, !!countdown)
+    }
+    props.countdown = { deadline: 15000 }
+    await nextTick()
+    tick(1000)
+    assert.deepEqual(events, [['countdown-finish']])
+})
+
+test('Button 加载遮住毫秒冷却时只等到期，结束加载立即校准，不影响阻止点击', async t => {
+    const { change, tick, state, events, click } = await button(t)
+    const timer = t.mock.method(globalThis, 'setTimeout')
+    await change({ countdown: { deadline: 15000, format: 's.SSS' }, loading: true })
+    assert.equal(timer.mock.calls[0].arguments[1], 5000)
+    tick(2200)
+    await change({ loading: false })
+    assert.equal(state.labelText.value, '2.800')
+    click()
+    tick(16)
+    assert.equal(state.labelText.value, '2.784')
+    await change({ loading: true })
+    assert.equal(timer.mock.calls.at(-1).arguments[1], 2784)
+    tick(2784)
+    click()
+    assert.equal(state.blocked.value, true)
+    assert.deepEqual(events, [['countdown-finish']])
+})
+
+test('Button 加载期间的超长冷却分段等待，避免定时器溢出后高频空转', async t => {
+    const { change, tick, state, events } = await button(t, { loading: true })
+    const timer = t.mock.method(globalThis, 'setTimeout')
+    const limit = 2 ** 31 - 1
+    await change({ countdown: { deadline: Date.now() + limit + 500 } })
+    tick(limit)
+    assert.equal(state.cooling.value, true)
+    assert.deepEqual(timer.mock.calls.map(c => c.arguments[1]), [limit, 500])
+    tick(500)
+    assert.equal(state.cooling.value, false)
+    assert.deepEqual(events, [['countdown-finish']])
+})
+
+test('Button 加载状态单独更新，不依赖整组件重渲染也能恢复冷却读数', async t => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 10000 })
+    const Button = await loadComponent(mioSource('components/mio-button/mio-button.uvue'), {
+        onPageHide() {}, onPageShow() {}
+    })
+    const props = reactive({ loading: true, countdown: { deadline: 30000 } })
+    let state
+    // Vapor 可以单独更新属性。渲染函数不读取 loading，避免 VDOM 的更新钩子代为校准。
+    const host = { setup(_, context) {
+        state = Button.setup(props, context)
+        return () => h('view')
+    } }
+    mountConfigTree(t, () => h(host))
+    t.mock.timers.tick(3200)
+    props.loading = false
+    await nextTick()
+    assert.equal(state.labelText.value, '17 秒')
+    t.mock.timers.tick(800)
+    assert.equal(state.labelText.value, '16 秒')
 })

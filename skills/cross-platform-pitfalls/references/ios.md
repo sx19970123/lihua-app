@@ -4,6 +4,14 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 运行中切换作用域插槽和按钮加载状态
+
+2026-12-24，HBuilderV 5.38.2026112503-alpha、基座 5.38.101138，iPhone 17e / iOS 27.2 模拟器，Vapor 字节码。在同一个实例上通过 `<template v-if="show" #default="{ totalSeconds }">` 增删作用域插槽，使用 `<slot>默认内容</slot>` 时一直显示初始分支。只有一个文字节点的测试组件也能复现。改用 `<slot v-if="slots.default" ... />` 和独立的 `v-else` 默认展示后，[CountDown](../../../components/mio-count-down/mio-count-down.uvue) 可双向切换。分钟格式下，新挂载的插槽和常驻插槽显示相同总秒数，移除后恢复分钟读数。
+
+同一工程中，[按钮](../../../components/mio-button/mio-button.uvue)的 `loading` 从真变假，依赖 `onBeforeUpdate` 恢复计时刷新时，文字会停在初始的 20 秒。让[计时逻辑](../../../shared/mio/count-down/use-count-down.ts)直接监听刷新方式后，结束加载就能显示当前余量并逐秒减少。Web VDOM 仍需在更新前核对非响应式插槽的增删。复测后台到期、切页换目标和恢复。iOS 真机、Android 和鸿蒙运行待测，微信另有[条件插槽限制](weixin.md#条件默认插槽与图片换源)。
+
+2026-12-25，同一模拟器补测离页后异步挂载首个倒计时。注册 `onPageShow` 当场收到回调，此时所属页仍在栈底。改为注册后核对页面栈，返回前不发完成事件，返回后各结算一次。参见[Web 对照](web.md#列表卸载后页面显隐回调继续增加)。
+
 ## 数字和同名字符串混排时重排后出现重复项
 
 2026-12-24，HBuilderV 5.38.2026112503-alpha，基座 5.38.101138，iPhone 17 Pro / iOS 27.2 模拟器，Vapor 字节码。在同一页并排显示持续复用和每次新建的 [TagGroup](../../../components/mio-tag-group/mio-tag-group.uvue)。用 `[0, '0', '', 1, 2]` 作为选项标识，直接按原值绑定 `key`。倒序后复用组多出一项数字零，再恢复顺序、删除首项并头插新项时，旧项仍可见。新建组始终为五项。

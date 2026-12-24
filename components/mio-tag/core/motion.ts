@@ -4,21 +4,6 @@ import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
 import type { MioTagProps } from '../types'
 
 type Flag = Readonly<Ref<boolean>>
-type PageHook = (callback: () => void) => void
-
-// uni-app x 将页面钩子登记在页面上。回调只持有共享标记，避免换项后留住已卸载的标签。
-const pageVisibility = new WeakMap<object, Flag>()
-
-/** 每个页面最多一对显隐钩子，隐藏中挂载的新标签直接沿用页面状态。 */
-export function useTagPageHidden(page: object | null | undefined, onHide: PageHook, onShow: PageHook): Flag {
-	const existing = page && pageVisibility.get(page)
-	if (existing) return existing
-	const hidden = ref(false)
-	if (page) pageVisibility.set(page, hidden)
-	onHide(() => { hidden.value = true })
-	onShow(() => { hidden.value = false })
-	return hidden
-}
 
 /** 第一次需要过渡时才创建轨道。短按在两帧之间结束时，先采样再回位。 */
 function channel(initial: number) {

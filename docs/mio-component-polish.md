@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**下一项是第四批 [15 CountDown 倒计时](#第四批-数字与进度)。** [14 CountTo](#通知计数动效) 已提前完成开发。[第三批](#第三批-加载与滚动) 已完成开发和首轮联测，见 [RefreshScroll 验证记录](#refreshscroll-刷新与滚动)。第二批的 [06 Badge](#badge-徽标)、[07 Tag](#tag-标签)、[08 TagGroup](#taggroup-标签组) 和 [09 Text](#text-分阶段打磨) 已完成开发和首轮验证。TagGroup 已联测 Tag、Space 与 SpaceItem。前三批的真机及组合回归仍待补齐。
+**下一项是第四批 [16 Progress 进度条](#第四批-数字与进度)。** [15 CountDown](#countdown-倒计时) 已联测 [14 CountTo](#通知计数动效) 和按钮冷却。[第三批](#第三批-加载与滚动) 已完成开发和首轮联测，见 [RefreshScroll 验证记录](#refreshscroll-刷新与滚动)。第二批的 [06 Badge](#badge-徽标)、[07 Tag](#tag-标签)、[08 TagGroup](#taggroup-标签组) 和 [09 Text](#text-分阶段打磨) 已完成开发和首轮验证。TagGroup 已联测 Tag、Space 与 SpaceItem。真机及组合回归仍待补齐。
 
 [执行方法](#每批怎么做) · [15 批总览](./todo.md#开发顺序与工期) · [逐组件验收表](#逐组件验收表) · [全库组合回归](#全库组合回归) · [五端记录](#五端记录) · [已知功能缺口](./todo.md#重点完善) · [配置字段](./mio-config-provider.md#逐组件进度) · [工期估算](#工期与周计划)
 
@@ -214,11 +214,20 @@
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 14 [`count-to`](../components/mio-count-to/mio-count-to.uvue) | [精度与事件](../scripts/mio-tests/count-to.mjs) | [连续改值、跨位与前后缀](#通知计数动效) | [方向、格式与动效偏好](./mio-config-provider.md#逐组件进度) | [待验证 · Codex-CountTo · 2026-12-23](#数值与互动) |
-| 15 [`count-down`](../components/mio-count-down/mio-count-down.uvue) | 后台恢复与结束次数 | 显示过渡与计时分离 | 等宽数字与动效降级 | [待核对](#数值与互动) |
+| 15 [`count-down`](../components/mio-count-down/mio-count-down.uvue) | [后台恢复、换目标与到期次数](../scripts/mio-tests/count-down.mjs) | 整数滚动复用 CountTo，计时单独调度 | [等宽数字与动效降级](./mio-count-down.md#默认数字的配置) | [待验证 · Codex-CountDown · 2026-12-24](#countdown-倒计时) |
 | 16 [`progress`](../components/mio-progress/mio-progress.uvue) | 连续上报和进度语义 | 中途改目标和读数同步 | 厚度、轨道色与动效 | [待核对](#加载与图片) |
 | 17 [`progress-circle`](../components/mio-progress-circle/mio-progress-circle.uvue) | 环内内容与换图 | 圆环绘制、镂空与退场 | 样式、颜色与动效 | [待核对](#加载与图片) |
 
 **批末联测**　在数字和进度动画中连续改值、置零、切后台再恢复，核对读数、末帧和结束事件。
+
+### CountDown 倒计时
+
+2026-12-24 至 25 日，Codex-CountDown。[倒计时](./mio-count-down.md)和[按钮冷却](../scripts/mio-tests/button-countdown.mjs)共用计时逻辑。整数段由 CountTo 通过 Motion 向下滚动，小数秒直接换字。默认数字支持 `countDown.motion` 和 `countDown.tabularDigits`，已验证应用、平台、局部、显式 false 及逐层撤销。插槽和按钮保留独立展示设置。
+
+- **事件**　返回页面时先处理同一轮传入的新目标。原目标保留且已到期时，只发一次最终 `change` 和 `finish`。已替换、重置或卸载的旧目标不再通知。异步数据在离页后才挂载第一个倒计时，返回前不会结算。固定截止时间在暂停显示期间仍有效，相对时长冻结精确余量。
+- **开销**　默认展示按最小显示单位唤醒，插槽保留总秒数更新，按钮加载时只等待到期。可控时钟下 60 个实例切换页面、格式与目标 20 轮，隐藏和卸载后计时器均为 0。以 16 毫秒间隔生成 10 万份 `HH:mm:ss.SSS` 快照，[复用未变化的数字段与分隔符](../scripts/mio-tests/count-down-format.mjs)后，段对象从 70 万个降到 101,633 个。未测真机功耗和温升。
+- **运行**　Edge 159 复测 320px、375px、明暗主题、[五个示例场景](../pages/component/count-down.uvue)、标签页切换和路由返回。倒计时与按钮反复卸载再挂载 10 轮，[每页显隐回调](../skills/cross-platform-pitfalls/references/web.md#列表卸载后页面显隐回调继续增加)始终各一个。iPhone 17e / iOS 27.2 模拟器复测暂停、继续、重置、前后台、订单超时和验证码重发。独立安装包在两端核对切页换目标、[动态插槽和加载结束后的读数](../skills/cross-platform-pitfalls/references/ios.md#运行中切换作用域插槽和按钮加载状态)。
+- **验证边界**　41 项专项测试随全库 1,555 项通过。配置类型、`npm run mio:check`、完整包及独立 Motion 构建通过。HBuilderV 5.38.2026112503-alpha 源码示例和空白工程安装包均通过五端编译。微信另过 WXML、WXSS 编译，[条件插槽](../skills/cross-platform-pitfalls/references/weixin.md#条件默认插槽与图片换源)需在槽内切换内容。Android、鸿蒙、微信运行及各端真机待测。
 
 ### 第五批 输入与操作
 
@@ -485,7 +494,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
 | `count-to` | 模拟器原生与回退通过，待真机 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Chrome 交互通过 | 编译通过，待登录复测 |
-| `count-down` | 模拟器分秒滚动通过，待真机 | 字节码编译通过 | 字节码编译通过 | VDOM 编译通过 | 编译通过 |
+| [`count-down`](#countdown-倒计时) | 模拟器交互与后台恢复通过，待真机 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 交互与切页通过 | 编译通过，待登录复测 |
 | `slider` | 待 | 待 | 待 | 待 | 待 |
 | `stepper` | 字节码编译和示例首屏通过 | 字节码编译通过 | 字节码编译通过 | Chrome 点按、长按和松手通过 | 编译通过 |
 | `rate` | 待 | 待 | 待 | 待 | 待 |

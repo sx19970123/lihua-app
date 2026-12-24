@@ -84,6 +84,21 @@ test('CountDown 原样文字和小数秒直接更新，数位跨进位保留独�
     assert.deepEqual(render(6000000, true).parts.map(part => part.key), keys)
 })
 
+test('CountDown 连续小数秒复用未变的时间段，跨分钟不改写旧快照', () => {
+    const { render } = compileFormat('HH:mm:ss.SS 秒')
+    const a = render(60040, true)
+    const b = render(60020, true)
+    const c = render(59980, true)
+    for (const [index, part] of a.parts.entries()) {
+        if (part.key !== 'S') assert.equal(b.parts[index], part)
+        if (!['m', 's', 'S'].includes(part.key)) assert.equal(c.parts[index], part)
+    }
+    for (const [snapshot, text] of [[a, '00:01:00.04 秒'], [b, '00:01:00.02 秒'], [c, '00:00:59.98 秒']]) {
+        assert.equal(snapshot.current.text, text)
+        assert.equal(snapshot.parts.map(part => part.text).join(''), text)
+    }
+})
+
 test('CountDown 非法格式整体回退，非正、越界及非有限时长直接归零', () => {
     for (const format of [null, 1, '', '剩余', '[ss]', 'HHH', 'HH:ss', 'ss:mm', 's s', 'ss[', 's]', 'ss[abc', 'ssX', 'S', 'm.S', 's.SSSS']) {
         const { step, render } = compileFormat(format)

@@ -75,6 +75,7 @@
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
 	import { useCountDown } from '@/shared/mio/count-down/use-count-down'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import CountDownLabel from '@/shared/mio/count-down/count-down-label.uvue'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 	import { useMioTheme } from '@/utils/mio/theme'
@@ -114,12 +115,14 @@
 	const { size, round: resolvedRound } = config
 
 	// 只跟踪配置里的截止时间，页面重建相同的对象不会重启冷却。
-	const { display: countDisplay, running: cooling, instant, setHidden } = useCountDown({
+	const { display: countDisplay, running: cooling, instant } = useCountDown({
 		get deadline() { return props.countdown?.deadline ?? 0 },
 		get format() { return props.countdown?.format ?? 's 秒' }
-	}, () => emit('countdown-finish'))
-	onPageHide(() => setHidden(true))
-	onPageShow(() => setHidden(false))
+	}, {
+		hidden: usePageHidden(onPageHide, onPageShow),
+		get refresh() { return props.loading ? 'finish' : 'display' },
+		finish: () => emit('countdown-finish')
+	})
 
 	const showCountdown = computed(() => cooling.value && !props.loading)
 	const labelText = computed(() => showCountdown.value ? countDisplay.value.current.text : props.text)

@@ -1,4 +1,8 @@
 import type { StyleValue } from 'vue'
+import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
+
+/** 配置只影响默认展示，计时目标、格式和启动方式由实例指定。 */
+export type CountDownConfig = Pick<MioGlobalConfig, 'motion'> & Pick<MioCountDownProps, 'tabularDigits'>
 
 export interface MioCountDownProps {
 	/** 从开始时刻计算的时长（毫秒）。 */

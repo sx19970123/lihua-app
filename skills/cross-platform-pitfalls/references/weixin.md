@@ -62,4 +62,5 @@
 - [头像示例](../../../pages/component/avatar.uvue)在同一个实例中用 `<template v-if="..." #default>` 切换自定义内容时，Web VDOM 可以增删插槽。微信 WXML 仍固定登记默认插槽，只有插槽内容带条件。依赖 `slots.default` 判断回退的组件可能显示空白。示例改为两条组件分支，复查 WXML，只有自定义分支登记默认插槽。
 - 2026-12-22，[分割线示例](../../../pages/component/divider.uvue)切换标签和内置文字时复现同样的登记方式。拆成有插槽和无插槽两条分支后，WXML 只有标签分支带默认插槽标记，文字与纯线分支不带。HBuilderV 5.38 Alpha 编译产物验证，微信运行待测。
 - 2026-12-24，HBuilderV 5.38.2026112503-alpha 独立包验证[Empty 的具名插槽](../../../docs/mio-ui.md#空状态)。同一实例用 `<template v-if="show" #text>` 时，Web VDOM 和 iOS 27.2 模拟器切回内置文案，微信 WXML 却始终在组件上登记 `u-s="{{['text']}}"`，只有内层文字带 `wx:if`。要恢复属性文案时，用 `v-if` 和 `v-else` 分别渲染带插槽和不带插槽的组件。复查 WXML，仅自定义分支登记 `text`，微信运行待测。
+- 同版独立包编译[CountDown](../../../docs/mio-count-down.md#事件和默认插槽)，`<template v-if="show" #default="{ totalSeconds }">` 始终登记 `u-s="{{['d']}}"`，`wx:if` 在插槽内部。相对时长更换组件实例会重新计时。需要保留进度时固定声明插槽，在里面按条件展示自定义内容或 `text`。WXML、WXSS 编译通过，微信运行待测。
 - [头像组件](../../../components/mio-avatar/mio-avatar.uvue)换源时，单个 image 的动态 key 在 WXML 中是普通 key，事件包装函数读取当前请求。按请求 id 渲染单项列表后，产物有 wx:key，load 和 error 都绑定该项的回调与 id。真机还需交替切换好图、坏图及同地址重试，检查迟到事件和回退内容。

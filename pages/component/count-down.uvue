@@ -5,9 +5,11 @@
 		<view class="demo-section">
 			<mio-card title="模拟录音" :extra="recordState">
 				<view class="record-preview">
-					<mio-count-down ref="recording" :time="60000" :auto-start="false" :animated="animated" :tabular-digits="tabularDigits"
-						:format="fraction ? 'mm:ss.SS' : 'mm:ss'" :root-class="tile ? 'record-tile' : undefined"
-						:root-style="large ? recordStyle : undefined" @finish="recordState = '录音结束'" />
+					<mio-config-provider :config="recordConfig">
+						<mio-count-down ref="recording" :time="60000" :auto-start="false"
+							:format="fraction ? 'mm:ss.SS' : 'mm:ss'" :root-class="tile ? 'record-tile' : undefined"
+							:root-style="large ? recordStyle : undefined" @finish="recordState = '录音结束'" />
+					</mio-config-provider>
 				</view>
 				<view class="demo-btn-row">
 					<view class="demo-btn-cell">
@@ -67,7 +69,7 @@
 							<view v-else class="demo-btn-row">
 								<view v-for="(value, index) in [days, hours, minutes, seconds]" :key="index" class="sale-part">
 									<view class="sale-tile">
-										<text class="mio-t-xl mio-w-bold mio-c-primary">{{ twoDigits(value) }}</text>
+										<text class="mio-t-xl mio-w-bold" :style="{ color: saleColor }">{{ twoDigits(value) }}</text>
 									</view>
 									<text class="sale-unit mio-t-sm mio-c-secondary">{{ units[index] }}</text>
 								</view>
@@ -103,6 +105,9 @@
 <script setup lang="ts">
 	import { computed, onBeforeUnmount, ref } from 'vue'
 	import type { MioCountDownExpose } from '@/components/mio-count-down/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
+	import { darkPalette, lightPalette, readableColorOn } from '@/utils/mio/components/color'
+	import { useMioTheme } from '@/utils/mio/theme'
 	import { MIO_LEADING_3XL, MIO_TEXT_3XL } from '@/utils/mio/tokens'
 
 	const recording = ref<MioCountDownExpose | null>(null)
@@ -112,6 +117,10 @@
 	const large = ref(true)
 	const fraction = ref(true)
 	const tabularDigits = ref(true)
+	// 只给录音倒计时设置偏好，撤销后沿用上层配置。
+	const recordConfig = computed<MioConfig | undefined>(() => animated.value && !tabularDigits.value ? undefined : {
+		countDown: { motion: animated.value ? undefined : 'essential', tabularDigits: tabularDigits.value || undefined }
+	})
 	const recordStyle = { fontSize: MIO_TEXT_3XL + 'px', lineHeight: MIO_LEADING_3XL + 'px', fontWeight: '700' }
 	const recordAction = computed(() => {
 		if (recordState.value === '录音中') return '暂停'
@@ -183,6 +192,11 @@
 
 	const saleEndsAt = Date.now() + ((2 * 24 + 12) * 60 + 31) * 60000
 	const units = ['天', '时', '分', '秒']
+	const theme = useMioTheme()
+	const saleColor = computed(() => {
+		const palette = theme.isDark ? darkPalette : lightPalette
+		return readableColorOn(palette.primaryText, palette.secondaryBg)
+	})
 
 	// 将插槽提供的时间分量补足两位。
 	function twoDigits(value: number) {

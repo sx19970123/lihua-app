@@ -755,7 +755,7 @@ function save() {
 
 ### 应用与局部配置
 
-应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue)、[AvatarGroup](../pages/component/avatar-group.uvue)、[Loading](../pages/component/loading.uvue)、[Empty](../pages/component/empty.uvue) 和 [RefreshScroll](../pages/component/refresh-scroll-local.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[CountDown](../pages/component/count-down.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue)、[AvatarGroup](../pages/component/avatar-group.uvue)、[Loading](../pages/component/loading.uvue)、[Empty](../pages/component/empty.uvue) 和 [RefreshScroll](../pages/component/refresh-scroll-local.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -833,6 +833,10 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 `createMio({ countTo: { direction: 'auto', tabularDigits: true, separator: ',', decimalSeparator: '.', trimTrailingZeros: true } })` 为[数字动效](#数字动效)设置默认偏好。局部 Provider 可逐项覆盖，实例显式传入 `separator=""`、`:trim-trailing-zeros="false"` 能关闭相应偏好。移除属性后恢复继承。
 
 `countTo.motion`、`countTo.frameRate` 省略时继承公共偏好。`motion: 'essential'` 或系统减少动态效果让数字直接落位。方向和帧率在下一段起播时读取。数值、模式、精度、补零和前后缀由实例控制。
+
+**CountDown 倒计时**
+
+`createMio({ countDown: { tabularDigits: true, motion: 'essential' } })` 让[倒计时的默认数字](./mio-count-down.md#默认数字的配置)等宽并直接更新。局部 Provider 可逐项覆盖，实例可用 `:tabular-digits="false"` 关闭等宽。撤销配置不重启计时。自定义插槽和按钮冷却各自设置展示方式。
 
 **Divider 线条偏好**
 

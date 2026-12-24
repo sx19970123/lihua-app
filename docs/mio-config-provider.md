@@ -364,7 +364,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 
 按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)列出 59 个配置消费方，56 项在包内，3 项只核对源码。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。合计 60 个组件，其中 [57 个随包发布](../scripts/mio-components.json)。
 
-- 批次列对应本轮打磨，适配状态只反映配置进度。Icon、Divider、Space、Badge、Tag、Text、CountTo、Button（P5a）、Switch（P5b）、Avatar 和 AvatarGroup（P5c）已接入。四个试点保留原窗口和验证记录，分别在第 5、6、15 批复测。
+- 批次列对应本轮打磨，适配状态只反映配置进度。Icon、Divider、Space、Badge、Tag、Text、Loading、Empty、RefreshScroll、CountTo、CountDown、Button（P5a）、Switch（P5b）、Avatar 和 AvatarGroup（P5c）已接入。四个试点保留原窗口和验证记录，分别在第 5、6、15 批复测。
 - SpaceItem 使用父级 Space 的间距，TagGroup 复用 Tag 和 Space 的偏好，两者均无独立配置。其余组件的候选字段见下表。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
 - 中档在现有三档 Props 中通常叫 `default`，配置中叫 `medium`。不传时保留组件默认行为，尤其是数值尺寸和自适应布局。禁用、只读默认关闭，组内约束单列。未指定 `motion`、`frameRate` 时保留当前动效与刷新策略。
 - 颜色默认值指现有表现。四个语义色由公共 `theme` 提供，背景、灰阶等沿用现有 Token。组件自己的颜色字段按其原有规则解释。
@@ -385,7 +385,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `load-more` | 3 | Codex-LoadMore | — | — | 默认 idle，指示器复用 Loading 配置 | 已完成 | [状态、文案和操作](./mio-ui.md#加载更多)由实例提供，无独立配置 |
 | `refresh-scroll` | 3 | Codex-RefreshScroll · 2026-12-24 | `motion` `haptic` | `showScrollbar` | 默认显示滚动条，箭头跟手，首次达到刷新阈值时轻震 | [待验证](./mio-component-polish.md#refreshscroll-刷新与滚动) | [refreshScroll](./mio-ui.md#下拉刷新与分页) 的应用、局部、显式 false 和逐层撤销通过。排除请求、滚动位置与阈值，待真机触感验证 |
 | `count-to` | 4 | Codex-CountTo · 2026-12-23 | `motion` `frameRate` | `direction` `tabularDigits` `separator` `decimalSeparator` `trimTrailingZeros` | 默认 count 模式、方向自动、非等宽、不分组、小数点为 `.`、保留小数末尾零 | 待验证 | [平台覆盖、撤销与组合联测](./mio-component-polish.md#数值与互动)，待真机。排除起止值、模式、精度、补零、前后缀、时长与根样式 |
-| `count-down` | 4 | — | `motion` | `tabularDigits` | 默认开启动画，非等宽数字，显示 HH:mm:ss | 待认领 | 排除时间、截止点、格式和自动启动 |
+| `count-down` | 4 | Codex-CountDown · 2026-12-24 | `motion` | `tabularDigits` | 默认向下滚动，非等宽数字，显示 HH:mm:ss | [待验证](./mio-component-polish.md#countdown-倒计时) | [默认数字](./mio-count-down.md#默认数字的配置)已测应用、平台、局部、显式 false 和逐层撤销，待真机。时长、截止时间、格式、自动启动和 animated 由实例决定 |
 | `progress` | 4 | — | `size` `motion` | `color` `trackColor` `thick` | 中档，默认 primary，轨道自动配色，细条，失败态为 danger | 待认领 | 排除进度、阶段、格式化和轨道尺寸 |
 | `progress-circle` | 4 | — | `motion` | `variant` `color` `trackColor` | 默认 ring、primary，轨道自动配色。独立时默认 48px，附着时取短边 | 待认领 | 排除进度、阶段、格式化和自适应尺寸 |
 | `button` | 5 | Codex-P5a | `size` `round` `disabled` | `opticalAlignment` `color` | medium，标准圆角，光学对齐开启，颜色随 type（默认 primary） | 已完成 | [验证记录](#p5a-验证记录)。排除 motion、type、loading、countdown、表单与开放能力，保留冷却锁定 |

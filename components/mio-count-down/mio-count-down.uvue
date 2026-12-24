@@ -1,17 +1,21 @@
 <template>
 	<view class="mio-count-down" :class="props.rootClass" :style="style.root">
-		<slot :remaining="current.remaining" :totalSeconds="current.totalSeconds" :running="current.running"
+		<!-- Vapor 运行中增删作用域插槽时，需要显式切换默认展示。 -->
+		<slot v-if="slots.default" :remaining="current.remaining" :totalSeconds="current.totalSeconds" :running="current.running"
 			:text="current.text" :days="current.days" :hours="current.hours" :minutes="current.minutes"
-			:seconds="current.seconds" :milliseconds="current.milliseconds">
-			<count-down-label v-if="props.animated || props.tabularDigits" :parts="display.parts"
-				:instant="!props.animated || instant" :tabular-digits="props.tabularDigits" :text-style="style.text" />
-			<text v-else class="mio-t-base mio-c-emphasis mio-count-down-text" :style="style.text">{{ current.text }}</text>
-		</slot>
+			:seconds="current.seconds" :milliseconds="current.milliseconds" />
+		<mio-config-provider v-else-if="props.animated || tabularDigits" :config="digitConfig">
+			<count-down-label :parts="display.parts" :instant="!props.animated || instant"
+				:tabular-digits="tabularDigits" :text-style="style.text" />
+		</mio-config-provider>
+		<text v-else class="mio-t-base mio-c-emphasis mio-count-down-text" :style="style.text">{{ current.text }}</text>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { computed } from 'vue'
+	import { computed, onBeforeUpdate } from 'vue'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { numberStyle } from '@/shared/mio/number-style'
 	import { useCountDown } from '@/shared/mio/count-down/use-count-down'
 	import CountDownLabel from '@/shared/mio/count-down/count-down-label.uvue'
@@ -19,18 +23,25 @@
 
 	defineOptions({ externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<MioCountDownProps>(), {
-		time: 0, autoStart: true, animated: true, format: 'HH:mm:ss'
+		time: 0, autoStart: true, animated: true, tabularDigits: undefined, format: 'HH:mm:ss'
 	})
 	const emit = defineEmits<MioCountDownEmit>()
-	defineSlots<{ default(current: MioCountDownCurrent): unknown }>()
+	const slots = defineSlots<{ default?(current: MioCountDownCurrent): unknown }>()
 
-	const { display, instant, start, pause, reset, setHidden } = useCountDown(
-		props, () => emit('finish'), value => emit('change', value)
-	)
+	const config = useMioComponentConfig('countDown')
+	const tabularDigits = computed(() => props.tabularDigits ?? config.get('tabularDigits') ?? false)
+	// 只覆盖内置 CountTo 的滚动偏好，插槽中的数字沿用调用方配置。
+	const digitConfig = computed(() => ({ countTo: { motion: config.get('motion') } }))
+	const { display, instant, start, pause, reset, syncRefresh } = useCountDown(props, {
+		hidden: usePageHidden(onPageHide, onPageShow),
+		get refresh() { return slots.default ? 'seconds' : 'display' },
+		finish: () => emit('finish'),
+		change: value => emit('change', value)
+	})
+	// VDOM 的插槽增删不一定触发 watch，首次渲染自定义读数前再核对一次。
+	onBeforeUpdate(() => syncRefresh())
 	const current = computed(() => display.value.current)
 	const style = computed(() => numberStyle(props.rootStyle))
-	onPageHide(() => setHidden(true))
-	onPageShow(() => setHidden(false))
 	defineExpose<MioCountDownExpose>({ start, pause, reset })
 </script>
 

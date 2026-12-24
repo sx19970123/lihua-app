@@ -47,9 +47,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance } from 'vue'
+import { computed } from 'vue'
 import { tagAppearance } from './core/appearance'
-import { useTagMotion, useTagPageHidden } from './core/motion'
+import { useTagMotion } from './core/motion'
+import { usePageHidden } from '@/shared/mio/page-hidden'
 import { useTagPress } from './core/press'
 import { resolveTagLayout } from './core/tag-layout'
 import type { MioTagProps } from './types'
@@ -90,14 +91,7 @@ const opticalAlignment = computed(() => props.opticalAlignment ?? config.get('op
 const essential = computed(() => config.get('motion') === 'essential')
 const theme = useMioTheme()
 const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
-// Web 的 Vue 根实例可能跨页面共用，按所在页面区分。
-// #ifdef WEB
-const page = getCurrentInstance()?.proxy?.$page
-// #endif
-// #ifndef WEB
-const page = getCurrentInstance()?.root
-// #endif
-const hidden = useTagPageHidden(page, onPageHide, onPageShow)
+const hidden = usePageHidden(onPageHide, onPageShow)
 const blocked = computed(() => props.disabled || props.readonly || !props.show || hidden.value)
 const glassInteractive = computed(() => resolvedGlass.value.interactive && !blocked.value)
 const hasCheck = computed(() => props.checkable && props.showCheck)

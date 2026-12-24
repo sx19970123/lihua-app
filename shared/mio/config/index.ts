@@ -12,6 +12,7 @@ export type { MioConfigProviderProps } from '@/components/mio-config-provider/ty
 export type { IconConfig } from '@/components/mio-icon/types'
 export type { TextConfig } from '@/components/mio-text/types'
 export type { CountToConfig } from '@/components/mio-count-to/types'
+export type { CountDownConfig } from '@/components/mio-count-down/types'
 export type { EmptyConfig } from '@/components/mio-empty/types'
 export type { LoadingConfig } from '@/components/mio-loading/types'
 export type { RefreshScrollConfig } from '@/components/mio-refresh-scroll/types'

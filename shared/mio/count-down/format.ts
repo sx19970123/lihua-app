@@ -41,6 +41,8 @@ function parseFormat(format?: string) {
 /** 格式变化时编译一次，调度和展示共用最小时间单位（毫秒）。 */
 export function compileFormat(format?: string) {
 	const { tokens, first, step } = parseFormat(format) ?? parseFormat('HH:mm:ss')!
+	// 缓存只属于当前格式。替换变化的段，已交给视图的数组和数位保持不变。
+	const segments: CountDownPart[] = tokens.map(({ key, text }) => ({ key, text }))
 
 	/** 先按精度进位再拆分，只有展示中的最高位累计更高单位。 */
 	function render(remaining: number, running: boolean) {
@@ -54,24 +56,23 @@ export function compileFormat(format?: string) {
 		const milliseconds = rounded % 1000
 		const values = [days, hours, minutes, seconds]
 		values[first] = Math.floor(rounded / units[first])
-		const parts: CountDownPart[] = []
 		let text = ''
-		for (const token of tokens) {
-			const { key, field } = token
-			const digits = token.text.length
-			if (field < 0) parts.push({ key, text: token.text })
-			else if (key === 'S') parts.push({ key, text: String(milliseconds).padStart(3, '0').slice(0, digits) })
-			else {
+		for (let i = 0; i < tokens.length; i++) {
+			const { key, field, text: pattern } = tokens[i]
+			if (key === 'S') {
+				segments[i] = { key, text: String(milliseconds).padStart(3, '0').slice(0, pattern.length) }
+			} else if (field >= 0 && segments[i].value !== values[field]) {
 				const value = values[field]
-				parts.push({ key, text: String(value).padStart(digits, '0'), value, digits })
+				const digits = pattern.length
+				segments[i] = { key, text: String(value).padStart(digits, '0'), value, digits }
 			}
-			text += parts[parts.length - 1].text
+			text += segments[i].text
 		}
 		const current: MioCountDownCurrent = {
 			remaining, totalSeconds: Math.ceil(ms / 1000), running: running && remaining > 0,
 			text, days, hours, minutes, seconds, milliseconds
 		}
-		return { current, parts }
+		return { current, parts: segments.slice() }
 	}
 
 	return { step, render }

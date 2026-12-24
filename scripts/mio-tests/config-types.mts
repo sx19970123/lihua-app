@@ -73,6 +73,15 @@ const timed: MioCountToProps = { value: 4, duration: 180 }
 const formatted: MioCountToProps = { value: 4, formatter: String }
 // @ts-expect-error 不开放单位换算
 const abbreviated: MioCountToProps = { value: 4, notation: 'compact' }
+check({ countDown: { motion: 'essential', tabularDigits: true, platform: { web: { tabularDigits: false } } } })
+// @ts-expect-error 时长由调用方定义
+check({ countDown: { time: 60000 } })
+// @ts-expect-error 截止时间由调用方定义
+check({ countDown: { deadline: 0 } })
+// @ts-expect-error 是否自动启动只由实例决定
+check({ countDown: { autoStart: false } })
+// @ts-expect-error 实例可以关闭滚动，继承的动效偏好使用 motion
+check({ countDown: { animated: false } })
 const tag: MioTagProps = { show: true, showCheck: true, wrap: true, disabled: false, readonly: true, size: 'medium' }
 check({ tag: { round: false, color: '', variant: 'outlined', opticalAlignment: false, platform: { app: { motion: 'essential' } } } })
 // @ts-expect-error 选中值和关闭能力由实例控制

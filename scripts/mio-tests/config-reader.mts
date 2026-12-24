@@ -35,6 +35,13 @@ const point: string | undefined = countTo.get('decimalSeparator')
 countTo.get('precision')
 // @ts-expect-error 时长由组件内置
 countTo.get('duration')
+const countDown = useMioComponentConfig('countDown')
+const tabular: boolean | undefined = countDown.get('tabularDigits')
+const countDownMotion: 'full' | 'essential' | undefined = countDown.get('motion')
+// @ts-expect-error 倒计时的精度随实例格式确定
+countDown.get('format')
+// @ts-expect-error 计时调度与数字动画帧率独立
+countDown.get('frameRate')
 const tag = useMioComponentConfig('tag')
 const tagVariant: 'filled' | 'outlined' | 'solid' | undefined = tag.get('variant')
 const tagSize: 'small' | 'medium' | 'large' | undefined = tag.get('size')

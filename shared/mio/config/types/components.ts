@@ -3,6 +3,7 @@ import type { AvatarGroupConfig } from '@/components/mio-avatar-group/types'
 import type { IconConfig } from '@/components/mio-icon/types'
 import type { TextConfig } from '@/components/mio-text/types'
 import type { CountToConfig } from '@/components/mio-count-to/types'
+import type { CountDownConfig } from '@/components/mio-count-down/types'
 import type { EmptyConfig } from '@/components/mio-empty/types'
 import type { LoadingConfig } from '@/components/mio-loading/types'
 import type { RefreshScrollConfig } from '@/components/mio-refresh-scroll/types'
@@ -19,6 +20,7 @@ export interface MioComponentConfig {
 	icon?: WithPlatform<IconConfig>
 	text?: WithPlatform<TextConfig>
 	countTo?: WithPlatform<CountToConfig>
+	countDown?: WithPlatform<CountDownConfig>
 	badge?: WithPlatform<BadgeConfig>
 	loading?: WithPlatform<LoadingConfig>
 	empty?: WithPlatform<EmptyConfig>
