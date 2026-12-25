@@ -8,6 +8,12 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 2026-12-25，HBuilderV 5.38，iPhone 17 Pro 模拟器 iOS 27.2，Vapor 字节码。[步进器](../../../components/mio-stepper/mio-stepper.uvue) 的胶囊示例中，三档尺寸的单独 `%` 都缺少右下角。仅禁止文字和读数行收缩仍会裁切。仅在 iOS 的单字符后缀末尾附加零宽空格，让文字按字符串自然排版，避免给窄字符预留固定字宽。复测 `9%`、`95%`、`100%`、`W`、`s`、`m²` 和中英文混排均完整。其他 iOS 版本和真机待复测。
 
+## 径向渐变编译通过但原生背景只有底色
+
+2026-12-25，HBuilderV 5.38.2026112503-alpha、iPhone 17e / iOS 27.2 模拟器，Vapor 字节码。在同一页的四个 30px 高原生视图上分别设置横向线性渐变、带椭圆参数的径向渐变、简写径向渐变和多色标线性渐变。两组线性渐变正常，两个 `radial-gradient` 均只显示原底色，构建无告警。同页 `image` 可以显示内嵌 PNG。
+
+[Progress 的原生雾层](../../../components/mio-progress/parts/progress-plane.uvue)用与 Web 相同的椭圆参数生成[小尺寸索引图](../../../components/mio-progress/core/platform/texture.ts)，复用透明度，换色只更新色表。基础档直接绘制线性渐变。独立示例和安装包在该模拟器上能显示雾层。此结论限于上述原生视图和基座，其他系统、真机和后续基座需分别复测。
+
 ## 运行中切换作用域插槽和按钮加载状态
 
 2026-12-24，HBuilderV 5.38.2026112503-alpha、基座 5.38.101138，iPhone 17e / iOS 27.2 模拟器，Vapor 字节码。在同一个实例上通过 `<template v-if="show" #default="{ totalSeconds }">` 增删作用域插槽，使用 `<slot>默认内容</slot>` 时一直显示初始分支。只有一个文字节点的测试组件也能复现。改用 `<slot v-if="slots.default" ... />` 和独立的 `v-else` 默认展示后，[CountDown](../../../components/mio-count-down/mio-count-down.uvue) 可双向切换。分钟格式下，新挂载的插槽和常驻插槽显示相同总秒数，移除后恢复分钟读数。

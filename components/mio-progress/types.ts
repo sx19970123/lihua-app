@@ -1,14 +1,27 @@
 import type { StyleValue } from 'vue'
-import type { MioProgressValueProps } from '../../shared/mio/progress/types'
+import type { MioMotion, MioSize } from '../../shared/mio/config/types/base'
+import type { MioProgressContext, MioProgressValueProps } from '../../shared/mio/progress/types'
 
-export type { MioProgressPhase } from '../../shared/mio/progress/types'
-export type MioProgressSize = 'small' | 'default' | 'large'
+export type { MioProgressContext, MioProgressPhase } from '../../shared/mio/progress/types'
+export type MioProgressSize = MioSize
+
+/** 进度读数在底轨和填充上按各自的前景色绘制。 */
+export interface MioProgressSlotProps extends MioProgressContext {
+	/** 应用 valueFormatter 后的文本。 */
+	text: string
+	/** 常驻粗轨或正在按住展开。 */
+	expanded: boolean
+	/** 当前绘制层的建议前景色。 */
+	color: string
+}
 
 export interface MioProgressProps extends MioProgressValueProps {
-	/** 常驻展开并显示读数，默认仅按下时展开。 */
+	/** 常驻粗轨，读数放在轨道内。 */
 	thick?: boolean
-	/** 允许按压查看和横向轻拉，手势不修改进度。 */
+	/** 允许按住细轨展开，不修改进度。 */
 	pressable?: boolean
+	/** 完整云雾或基础单层扫光。 */
+	motion?: MioMotion
 	/** 轨道静止与展开时的粗细档位。 */
 	size?: MioProgressSize
 	/** 自定义静止厚度，单位 px。展开时不小于该值。 */
@@ -22,3 +35,7 @@ export interface MioProgressProps extends MioProgressValueProps {
 	/** 同一外壳的内联样式。 */
 	rootStyle?: StyleValue
 }
+
+/** 仅继承外观与交互偏好。范围、实际值、阶段和自定义读数由实例提供。 */
+export type ProgressConfig = Pick<MioProgressProps,
+	'size' | 'thick' | 'pressable' | 'showValue' | 'pulse' | 'motion' | 'color' | 'trackColor'>

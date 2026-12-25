@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mio Progress · 云雾进度条</title>
+<style>
+:root{--blue:#3b82f6;--solid:#3472d8;--ink:#214c89;--page:#f7f7f8;--surface:#fff;--text:#000;--muted:#6e7276;--line:#0001;--soft:#ecedee;--rail:#eaf2ff}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--blue:#3774d7;--solid:#3774d7;--ink:#d2e5ff;--page:#151616;--surface:#232424;--text:#fff;--muted:#b3b6b8;--line:#fff2;--soft:#4f5050;--rail:#23334b}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font:14px system-ui,"PingFang SC",sans-serif;display:grid;min-height:100svh;place-items:center}
+main{width:min(480px,92vw);padding:32px 0}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{justify-content:flex-start;font-weight:650;letter-spacing:.06em;margin:0 4px 18px}
+svg{color:var(--blue)}
+article{background:var(--surface);border-radius:20px;padding:12px}
+h1{font-size:17px;line-height:22px;font-weight:500;margin:0}
+.heading{border-bottom:1px solid var(--line);padding:0 12px 12px;margin:0 -12px 12px;color:var(--muted);font-size:13px}
+.heading h1{color:var(--text)}
+p{margin:0;color:var(--muted);line-height:1.6}
+button,input{cursor:pointer;font:inherit;accent-color:var(--solid)}
+button{border:0;border-radius:8px;color:inherit;background:var(--soft);font-weight:550;height:46px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button:active{transform:scale(.985)}
+button:focus-visible{outline:3px solid var(--blue)}
+#stage{height:64px;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+#stage[role=button]{cursor:pointer}
+#stage:focus-visible{outline:2px solid var(--blue);border-radius:10px}
+.group{display:flex;padding:4px;gap:2px;background:var(--soft);border-radius:12px}
+.group button{flex:1;min-width:0;padding:0 2px;height:36px;font-size:13px;color:var(--muted)}
+.group button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 4px #0001;color:var(--ink)}
+#mode{margin-bottom:16px}
+#mode button{font-size:15px}
+#note{font-size:13px;margin:0 4px 12px}
+.failed{--solid:#d73d3d;--rail:#feecec;--ink:#b32c34}
+.settings{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+input[type=range]{min-width:0;flex:1;height:24px;margin:0 4px}
+output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
+footer{margin:18px 4px;color:var(--muted);font-size:13px}
+label{display:flex;align-items:center;gap:6px}
+input[type=checkbox]{width:17px;height:17px;margin:0}
+.ready{position:absolute;width:100%;border-radius:99px;background:var(--rail);color:var(--ink);pointer-events:none}
+.ready .preparing{border-radius:inherit}
+.reading{position:absolute;top:0;left:12px;line-height:20px;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;transform:translate(var(--x),var(--y))}
+.flow{position:absolute;inset:0;overflow:hidden}
+.preparing{--fog:59 130 246;--period:2.4s;opacity:var(--haze,.43)}
+.preparing .mist+.mist{--offset:-1.2s;transform:scaleY(-1)}
+@media(prefers-color-scheme:dark){.preparing{--fog:55 116 215;opacity:calc(var(--haze,.43) + .22)}}
+.transfer{position:absolute;inset:0;background:var(--solid);color:white;clip-path:inset(0 100% 0 0 round 14px)}
+.mist{width:var(--filled,100%)}
+/* 前沿集中，尾部拉长。以当前填充宽度为基准，抵达进度末端后淡出。 */
+.mist::before,.mist::after{content:"";position:absolute;inset:0;animation:surge var(--period,1.65s) var(--offset,0s) infinite}
+.mist::before{
+ background:
+  radial-gradient(ellipse 14% 77% at 86% 59%,rgb(var(--fog,255 255 255) / 0.4627),transparent),
+  radial-gradient(ellipse 19% 95% at 76% 12%,rgb(var(--fog,255 255 255) / 0.4118),transparent),
+  radial-gradient(ellipse 23% 85% at 65% 91%,rgb(var(--fog,255 255 255) / 0.3176),transparent),
+  radial-gradient(ellipse 43% 165% at 54% 48%,rgb(var(--fog,255 255 255) / 0.251),transparent);
+}
+.mist::after{
+ background:
+  radial-gradient(ellipse 15% 82% at 84% 86%,rgb(var(--fog,255 255 255) / 0.3333),transparent),
+  radial-gradient(ellipse 24% 95% at 60% 20%,rgb(var(--fog,255 255 255) / 0.3216),transparent),
+  radial-gradient(ellipse 34% 120% at 39% 91%,rgb(var(--fog,255 255 255) / 0.1961),transparent);
+ animation-delay:calc(var(--offset,0s) + 90ms);
+ animation-fill-mode:backwards;
+}
+@keyframes surge{
+ 0%{transform:translateX(-100%);opacity:0;animation-timing-function:ease-out}
+ 12%{transform:translateX(-84%);opacity:.58;animation-timing-function:cubic-bezier(.36,.12,.77,.5)}
+ 58%{transform:translateX(12%);opacity:1;animation-timing-function:ease-out}
+ 87%,100%{transform:translateX(85%);opacity:0}
+}
+#white{text-shadow:0 1px 2px #174a9666}
+.transfer>.mist:first-child{opacity:var(--pulse,.65)}
+#lastCloud{visibility:hidden}
+#lastCloud::before,#lastCloud::after{animation:coast 1900ms linear both paused}
+#lastCloud::after{animation-delay:100ms}
+@keyframes coast{
+ 0%{transform:translateX(-100%);opacity:0}
+ 15%{transform:translateX(-76%);opacity:.55}
+ 54%{transform:translateX(1%);opacity:.95}
+ 78%{transform:translateX(29%);opacity:.46}
+ 100%{transform:translateX(46%);opacity:0}
+}
+.controls{flex-wrap:wrap}
+#phases{margin:14px 0}
+#phases button{height:34px}
+#settings{margin-top:14px}
+#pause,#play{padding:0 9px}
+#play{color:var(--ink)}
+.status{margin:12px 0 16px;font-size:13px;color:var(--muted)}
+#hint{margin:0;font-size:13px;line-height:17px}
+.actions button{flex:1}
+#upload{background:var(--solid);color:white}
+button:disabled{opacity:.5;cursor:default}
+.controls{margin:12px 12px 26px;color:var(--muted);font-size:13px}
+.controls button{height:32px;padding:0 14px}
+</style>
+<main>
+<header><svg width="36" height="24" viewBox="0 0 36 24" fill="none" aria-hidden="true"><path d="M3 20Q12 -9 22 20Q27 4 33 20" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>Mio Progress</header>
+<div class="group" id="mode" aria-label="轨道模式">
+<button data-mode="thin">细条</button><button data-mode="thick">粗条</button><button data-mode="press" aria-pressed="true">按压展开</button>
+</div>
+<p id="note">按住进度条展开，松手收回。云雾会继续流动。</p>
+<article>
+<div class="heading row"><h1>海上风帆.mov</h1><span>模拟上传</span></div>
+<div id="stage" role="button" tabindex="0" aria-label="按住展开进度条">
+<div class="ready" role="progressbar" aria-label="文件上传">
+ <div class="flow preparing"><span class="flow mist"></span><span class="flow mist"></span></div>
+ <span class="reading" id="readout">准备中</span><span class="transfer" aria-hidden="true">
+  <span class="flow mist"></span>
+  <span class="flow mist" id="lastCloud"></span>
+  <span class="reading" id="white"></span>
+ </span>
+</div>
+</div>
+<div class="row status"><p id="hint" aria-live="polite">正在读取文件</p><label><input id="pulse" type="checkbox" checked>雾感脉冲</label></div>
+<div class="row actions"><button id="upload">开始上传</button><button id="reset" disabled>返回准备</button></div>
+</article>
+<div class="row controls"><button id="play">演示展开</button><button id="pause">暂停动效</button><label><input id="inspect" type="checkbox">慢放 × 0.25</label></div>
+<article>
+<div class="row"><h1>阶段预览</h1><span style="color:var(--muted);font-size:13px">点击切换</span></div>
+<div class="group" id="phases">
+<button data-phase="preparing">准备中</button><button data-phase="running">进行中</button><button data-phase="finishing">收尾中</button><button data-phase="completed">已完成</button><button data-phase="failed">失败</button>
+</div>
+<div class="row settings" id="settings"><label for="amount">进度</label><input id="amount" type="range" value="70" min="0" max="100"><output for="amount">70%</output></div>
+</article>
+</main>
+<script>
+const get=id=>document.getElementById(id)
+const stage=get('stage'),play=get('play'),slow=get('inspect'),amount=get('amount')
+const rail=document.querySelector('.ready'),flow=rail.querySelector('.preparing'),transfer=rail.querySelector('.transfer')
+const mist=transfer.querySelector('.mist'),pulse=get('pulse'),lastCloud=get('lastCloud')
+const pause=get('pause'),upload=get('upload'),reset=get('reset')
+const animations=el=>el.getAnimations({subtree:true})
+const preparation=animations(flow),pulses=animations(mist),closing=animations(lastCloud)
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+let mode='press',t=0,target=0,last=0,frame=0,timer=0,owner=null
+const smooth=x=>x*x*(3-2*x)
+function draw(){
+ const open=smooth(t),h=4+24*open
+ const x=open===1?0:10*Math.sin(Math.PI*open)
+ rail.style.top=(24-h/2)+'px'
+ rail.style.height=h+'px'
+ rail.style.setProperty('--x',x+'px')
+ rail.style.setProperty('--y',(h/2+18*(1-smooth(open))-10)+'px')
+ rail.style.setProperty('--haze',.6-.17*open)
+ rail.style.setProperty('--pulse',.88-.23*open)
+}
+function tick(now){
+ frame=0
+ const step=Math.max(0,now-last)*(slow.checked ? .25 : 1)/270
+ last=now
+ t=target?Math.min(1,t+step):Math.max(0,t-step)
+ draw()
+ if(t!==target)frame=requestAnimationFrame(tick)
+ else if(timer===-1&&target)timer=setTimeout(stop,850)
+}
+function move(to){
+ target=to
+ if(reduced){t=to;draw()}
+ last=performance.now()
+ if(!frame)frame=requestAnimationFrame(tick)
+}
+function cancelAuto(){clearTimeout(timer);timer=0;play.textContent='演示展开'}
+function stop(){owner=null;cancelAuto();move(mode==='thick'?1:0)}
+play.onclick=()=>{
+ if(timer)return stop()
+ owner=null;timer=-1;play.textContent='停止播放';move(1)
+}
+{
+ const el=stage
+ el.oncontextmenu=e=>e.preventDefault()
+ el.onpointerdown=e=>{
+  if(mode!=='press'||e.button!==0||owner!==null)return
+  el.setPointerCapture(e.pointerId);owner=e.pointerId;cancelAuto();move(1)
+ }
+ el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{if(e.pointerId===owner)stop()}
+ el.onkeydown=e=>{if(mode==='press'&&[' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat){owner=e.key;cancelAuto();move(1)}}}
+ el.onkeyup=e=>{if(owner===e.key)stop()}
+ el.onblur=()=>{if(typeof owner==='string')stop()}
+}
+window.addEventListener('blur',stop)
+function select(group,key,value){
+ for(const b of get(group).children)b.setAttribute('aria-pressed',b.dataset[key]===value)
+}
+for(const b of get('mode').children)b.onclick=()=>{
+ mode=b.dataset.mode
+ select('mode','mode',mode)
+ stop()
+ stage.tabIndex=mode==='press'?0:-1
+ if(mode==='press')stage.setAttribute('role','button')
+ else stage.removeAttribute('role')
+ play.disabled=mode!=='press'
+ get('note').textContent={thin:'读数固定在轨道左下方，云雾略微加深。',thick:'读数固定在轨道内，随填充边界反色。',press:'按住进度条展开，松手收回。云雾会继续流动。'}[mode]
+}
+let phase='',progress=0,playing=false,paused=false,taskFrame=0,stamp=0,elapsed=0
+function syncWaves(){
+ const active=pulse.checked&&progress>0&&['running','finishing'].includes(phase)
+ mist.style.visibility=active?'visible':'hidden'
+ for(const wave of preparation)paused||reduced||phase!=='preparing'?wave.pause():wave.play()
+ for(const wave of pulses)paused||reduced||!active?wave.pause():wave.play()
+ pause.textContent=paused?'继续动效':'暂停动效'
+ pause.disabled=['completed','failed'].includes(phase)
+}
+const labels={preparing:'准备中',finishing:'收尾中',completed:'已完成',failed:'失败'}
+function renderValue(value){
+ const old=progress
+ progress=value
+ const label=labels[phase]??value+'%'
+ get('readout').textContent=get('white').textContent=label
+ rail.setAttribute('aria-valuetext',label)
+ if(phase==='preparing')rail.removeAttribute('aria-valuenow')
+ else rail.setAttribute('aria-valuenow',value)
+ mist.style.setProperty('--filled',value+'%')
+ transfer.style.clipPath='inset(0 '+(100-value)+'% 0 0 round 14px)'
+ amount.value=value
+ document.querySelector('output').textContent=value+'%'
+ if(!old||!value)syncWaves()
+}
+function changePhase(next,value,auto=false){
+ cancelAnimationFrame(taskFrame)
+ phase=next
+ playing=auto
+ select('phases','phase',next)
+ rail.classList.toggle('failed',next==='failed')
+ flow.style.visibility=next==='preparing'?'visible':'hidden'
+ lastCloud.style.visibility=next==='finishing'&&!reduced?'visible':'hidden'
+ reset.disabled=next==='preparing'
+ renderValue(value)
+ syncWaves()
+ get('hint').textContent={preparing:'正在读取文件',running:auto?'正在上传文件':'固定进度预览',finishing:'正在校验文件',completed:'校验通过，上传完成',failed:'上传中断，可重试'}[next]
+ upload.textContent={preparing:'开始上传',running:auto?'固定进度':'继续上传',finishing:'重新上传',completed:'重新上传',failed:'重试'}[next]
+ elapsed=0
+ stamp=performance.now()
+ if(next==='finishing')for(const wave of closing)wave.currentTime=0
+ if(auto||next==='finishing')taskFrame=requestAnimationFrame(advance)
+}
+function advance(now){
+ if(paused)return
+ elapsed+=Math.max(0,now-stamp)*(slow.checked ? .25 : 1)
+ stamp=now
+ if(phase==='running'){
+  const delta=Math.floor(elapsed/50)
+  if(progress+delta>=100)return changePhase('finishing',100)
+  if(delta){elapsed-=delta*50;renderValue(progress+delta)}
+ }else if(phase==='finishing'){
+  if(elapsed>=2000)return changePhase('completed',100)
+  for(const wave of closing)wave.currentTime=elapsed
+ }else return
+ taskFrame=requestAnimationFrame(advance)
+}
+for(const b of get('phases').children)b.onclick=()=>{
+ const next=b.dataset.phase
+ changePhase(next,{preparing:0,running:70,finishing:100,completed:100,failed:48}[next])
+}
+upload.onclick=()=>{
+ if(playing)return changePhase('running',progress)
+ changePhase('running',phase==='running'&&progress<100?progress:0,true)
+}
+reset.onclick=()=>changePhase('preparing',0)
+amount.oninput=()=>changePhase('running',Number(amount.value))
+pulse.onchange=syncWaves
+slow.onchange=()=>{for(const wave of [...preparation,...pulses])wave.updatePlaybackRate(slow.checked ? .25 : 1)}
+pause.onclick=()=>{
+ paused=!paused
+ syncWaves()
+ cancelAnimationFrame(taskFrame)
+ stamp=performance.now()
+ if(playing||phase==='finishing')taskFrame=requestAnimationFrame(advance)
+}
+draw()
+changePhase('preparing',0)
+</script>
+</html>

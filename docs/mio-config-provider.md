@@ -386,7 +386,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `refresh-scroll` | 3 | Codex-RefreshScroll · 2026-12-24 | `motion` `haptic` | `showScrollbar` | 默认显示滚动条，箭头跟手，首次达到刷新阈值时轻震 | [待验证](./mio-component-polish.md#refreshscroll-刷新与滚动) | [refreshScroll](./mio-ui.md#下拉刷新与分页) 的应用、局部、显式 false 和逐层撤销通过。排除请求、滚动位置与阈值，待真机触感验证 |
 | `count-to` | 4 | Codex-CountTo · 2026-12-23 | `motion` `frameRate` | `direction` `tabularDigits` `separator` `decimalSeparator` `trimTrailingZeros` | 默认 count 模式、方向自动、非等宽、不分组、小数点为 `.`、保留小数末尾零 | 待验证 | [平台覆盖、撤销与组合联测](./mio-component-polish.md#数值与互动)，待真机。排除起止值、模式、精度、补零、前后缀、时长与根样式 |
 | `count-down` | 4 | Codex-CountDown · 2026-12-24 | `motion` | `tabularDigits` | 默认向下滚动，非等宽数字，显示 HH:mm:ss | [待验证](./mio-component-polish.md#countdown-倒计时) | [默认数字](./mio-count-down.md#默认数字的配置)已测应用、平台、局部、显式 false 和逐层撤销，待真机。时长、截止时间、格式、自动启动和 animated 由实例决定 |
-| `progress` | 4 | — | `size` `motion` | `color` `trackColor` `thick` | 中档，默认 primary，轨道自动配色，细条，失败态为 danger | 待认领 | 排除进度、阶段、格式化和轨道尺寸 |
+| `progress` | 4 | Codex-Progress · 2026-12-25 | `size` `motion` | `color` `trackColor` `thick` `pressable` `showValue` `pulse` | 中档细条，主色，允许按压，显示文字读数，默认关闭脉冲 | [待验证](./mio-component-polish.md#progress-进度条) | [范围、进度、阶段、格式化、读数插槽和自定义高度](./mio-ui.md#进度条)由实例提供 |
 | `progress-circle` | 4 | — | `motion` | `variant` `color` `trackColor` | 默认 ring、primary，轨道自动配色。独立时默认 48px，附着时取短边 | 待认领 | 排除进度、阶段、格式化和自适应尺寸 |
 | `button` | 5 | Codex-P5a | `size` `round` `disabled` | `opticalAlignment` `color` | medium，标准圆角，光学对齐开启，颜色随 type（默认 primary） | 已完成 | [验证记录](#p5a-验证记录)。排除 motion、type、loading、countdown、表单与开放能力，保留冷却锁定 |
 | `input` | 5 | — | `size` `round` `disabled` `readonly` `motion` | — | 中档，标准圆角，round 映射 shape，高度自适应 | 待认领 | 排除输入值、password、placeholder、maxlength。保留密码强度反馈 |

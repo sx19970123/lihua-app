@@ -7,6 +7,7 @@ import type { EmptyProps } from '@/components/mio-empty/types'
 import type { MioLoadingProps } from '@/components/mio-loading/types'
 import type { MioRefreshScrollProps } from '@/components/mio-refresh-scroll/types'
 import type { MioBadgeProps } from '@/components/mio-badge/types'
+import type { MioProgressProps, MioProgressSlotProps } from '@/components/mio-progress/types'
 import type { MioCountToProps } from '@/components/mio-count-to/types'
 import type { MioSpaceProps } from '@/components/mio-space/types'
 import type { MioSpaceItemProps } from '@/components/mio-space-item/types'
@@ -73,6 +74,33 @@ const timed: MioCountToProps = { value: 4, duration: 180 }
 const formatted: MioCountToProps = { value: 4, formatter: String }
 // @ts-expect-error 不开放单位换算
 const abbreviated: MioCountToProps = { value: 4, notation: 'compact' }
+const progress: MioProgressProps = {
+	min: -10, max: 190, value: 57, phase: 'paused', size: 'medium',
+	valueFormatter: ({ value, max, min, phase, percent }) => [value, max, min, phase, percent].join(' ')
+}
+const readProgress = ({ value, min, max, percent, text, expanded, color, phase }: MioProgressSlotProps) =>
+	({ value, min, max, percent, text, expanded, color, phase })
+check({ progress: { size: 'large', thick: false, color: 'primary', trackColor: '#ffffff',
+	showValue: true, pressable: false, pulse: true, motion: 'full',
+	platform: { 'mp-weixin': { motion: 'essential', thick: true } } } })
+// @ts-expect-error 旧签名不能混用于新的范围格式化
+const oldProgress: MioProgressProps = { valueFormatter: (value: number, phase: string) => phase + value }
+// @ts-expect-error 任务进度仅属于实例
+check({ progress: { value: 30 } })
+// @ts-expect-error 上下限由任务决定
+check({ progress: { max: 70 } })
+// @ts-expect-error 轨道像素厚度留在实例
+check({ progress: { trackSize: 4 } })
+// @ts-expect-error 阶段不能从平台配置继承
+check({ progress: { platform: { web: { phase: 'completed' } } } })
+// @ts-expect-error 仅完整与基础两种效果
+check({ progress: { motion: 'none' } })
+// @ts-expect-error 不提供条纹
+check({ progress: { striped: true } })
+// @ts-expect-error 状态图标由读数插槽提供
+check({ progress: { showIcon: true } })
+// @ts-expect-error 实例同样只接收读数插槽
+const iconProgress: MioProgressProps = { showIcon: true }
 check({ countDown: { motion: 'essential', tabularDigits: true, platform: { web: { tabularDigits: false } } } })
 // @ts-expect-error 时长由调用方定义
 check({ countDown: { time: 60000 } })

@@ -1,38 +1,66 @@
 <template>
 	<view class="page-padding demo-page progress-page">
-		<demo-header title="进度条 Progress" badge="展示" desc="按住细轨查看读数，慢慢把文字推到另一端。横拖不会改变进度。" />
-
-		<view class="demo-section">
-			<mio-card title="今日阅读" extra="目标 100 页">
-				<mio-progress :value="pagesRead" />
-				<view class="demo-switch-row">
-					<text class="mio-t-base mio-c-secondary">已读</text>
-					<mio-stepper v-model="pagesRead" :max="100" unit="页" editable />
-				</view>
-			</mio-card>
-		</view>
+		<demo-header title="进度条 Progress" badge="展示" desc="按住细条，读数会从左下方跳进轨道。松手后原路返回。" />
 
 		<view class="demo-section">
 			<mio-card title="海上风帆.mov" extra="模拟上传">
-				<mio-progress :value="uploaded" :phase="phase" thick :pulse="pulse" />
-				<view class="demo-switch-row">
+				<mio-config-provider :config="local ? uploadConfig : undefined">
+					<mio-progress :value="uploaded" :phase="phase" />
+				</mio-config-provider>
+				<view class="demo-switch-row demo-mt-sm">
 					<text class="progress-upload-hint mio-t-sm" :class="phase === 'failed' ? 'mio-c-danger' : 'mio-c-secondary'">{{ uploadHint }}</text>
-					<mio-checkbox v-model:checked="pulse" label="脉冲" size="small" />
+					<mio-checkbox v-model:checked="pulse" label="脉冲" size="small" :disabled="!local" />
 				</view>
 				<view class="demo-btn-row demo-mt-sm">
 					<view class="demo-btn-cell">
-						<mio-button block :text="action" :disabled="busy" @click="startUpload" />
+						<mio-button block :text="action" :disabled="busy && phase !== 'running'" @click="toggleUpload" />
 					</view>
 					<view class="demo-btn-cell demo-btn-cell-gap">
-						<mio-button block variant="filled" text="模拟失败" :disabled="!busy" @click="failUpload" />
+						<mio-button block variant="filled" text="模拟失败" :disabled="phase === 'failed' || phase === 'completed'" @click="previewPhase('failed')" />
 					</view>
+				</view>
+				<view class="demo-controls">
+					<text class="demo-prop-label">预览阶段</text>
+					<view class="demo-btn-row">
+						<view v-for="item in phases" :key="item.value" class="demo-btn-cell">
+							<mio-button size="small" block :text="item.label" :root-style="phaseStyle"
+								:variant="phase === item.value ? 'filled' : 'text'" :color="phase === item.value ? 'primary' : 'secondary'"
+								@click="previewPhase(item.value)" />
+						</view>
+					</view>
+				</view>
+				<view class="demo-controls">
+					<mio-segmented v-model="mode" :options="modes" size="small" :disabled="!local" />
+				</view>
+				<view class="demo-controls">
+					<mio-segmented v-model="motion" :options="motions" size="small" :disabled="!local" />
+				</view>
+				<view class="demo-prop-group">
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="local" size="small" label="局部配置" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="showValue" size="small" label="显示读数" :disabled="!local" /></mio-space-item>
+					</mio-space>
 				</view>
 			</mio-card>
 		</view>
 
 		<view class="demo-section">
-			<mio-card title="存储空间" extra="共 100 GB">
-				<mio-progress :value="76" :thick="thick" :size="size" :pressable="pressable" :show-value="showValue"
+			<mio-card title="今日阅读" extra="目标 200 页">
+				<mio-progress :value="pagesRead" :max="200" thick>
+					<template #value="{ value, max, color }">
+						<text class="mio-t-sm mio-w-bold" :style="{ color: color }">已读 {{ value }} / {{ max }} 页</text>
+					</template>
+				</mio-progress>
+				<view class="demo-switch-row demo-mt-md">
+					<text class="mio-t-base mio-c-secondary">当前页码</text>
+					<mio-stepper v-model="pagesRead" :max="200" unit="页" editable />
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="存储空间" extra="共 128 GB">
+				<mio-progress :value="96" :max="128" :thick="thick" :size="size" :pressable="pressable"
 					:color="gradient ? 'linear-gradient(to right, blue, purple)' : 'purple'"
 					:track-color="gradient ? '#D9D4F8' : undefined" :track-size="customTrack && !thick ? 8 : undefined"
 					:value-formatter="showFree ? formatFree : undefined"
@@ -41,22 +69,21 @@
 					<mio-segmented v-model="size" :options="sizes" size="small" />
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="thick" size="small" label="粗轨" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="thick" size="small" label="粗条" /></mio-space-item>
 							<mio-space-item><mio-checkbox v-model:checked="gradient" size="small" label="渐变" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="customTrack" size="small" label="细轨 8px" :disabled="thick" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="customTrack" size="small" label="细条 8px" :disabled="thick" /></mio-space-item>
 						</mio-space>
 					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="pressable" size="small" label="允许按压" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="showValue" size="small" label="显示读数" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="showFree" size="small" label="剩余容量" :disabled="!showValue" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="pressable" size="small" label="允许按压" :disabled="thick" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="showFree" size="small" label="剩余容量" /></mio-space-item>
 						</mio-space>
 					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="tinted" size="small" label="底色（root-class）" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="narrow" size="small" label="收窄（root-style）" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="tinted" size="small" label="底色" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="narrow" size="small" label="收窄" /></mio-space-item>
 						</mio-space>
 					</view>
 				</view>
@@ -68,67 +95,110 @@
 <script setup lang="ts">
 	import { computed, onBeforeUnmount, ref } from 'vue'
 	import { onHide, onShow } from '@dcloudio/uni-app'
-	import type { MioProgressPhase, MioProgressSize } from '@/components/mio-progress/types'
+	import type { MioConfig, MioMotion } from '@/shared/mio/config/index'
+	import type { MioProgressContext, MioProgressPhase, MioProgressSize } from '@/components/mio-progress/types'
 
-	const pagesRead = ref(62)
-	const uploaded = ref(0)
+	const modes = [{ label: '细条', value: 'thin' }, { label: '按压展开', value: 'press' }, { label: '粗条', value: 'thick' }]
+	const motions = [{ label: '完整云雾', value: 'full' }, { label: '基础扫光', value: 'essential' }]
+	const phases: { label: string, value: MioProgressPhase }[] = [
+		{ label: '准备', value: 'preparing' }, { label: '进行', value: 'running' }, { label: '暂停', value: 'paused' },
+		{ label: '收尾', value: 'finishing' }, { label: '完成', value: 'completed' }, { label: '失败', value: 'failed' }
+	]
+	const phaseStyle = { paddingLeft: '0px', paddingRight: '0px' }
+	const mode = ref('press')
+	const motion = ref<MioMotion>('full')
+	const local = ref(true)
+	const pulse = ref(true)
+	const showValue = ref(true)
+	const uploadConfig = computed<MioConfig>(() => ({
+		progress: {
+			thick: mode.value === 'thick', pressable: mode.value === 'press', motion: motion.value,
+			pulse: pulse.value, showValue: showValue.value
+		}
+	}))
+
+	const uploaded = ref(62)
 	const phase = ref<MioProgressPhase>('running')
 	const busy = ref(false)
-	const pulse = ref(true)
 	const action = computed(() => {
-		if (busy.value) return '上传中'
+		if (phase.value === 'paused') return '继续上传'
 		if (phase.value === 'failed') return '重试'
-		return phase.value === 'completed' ? '再次上传' : '开始上传'
+		if (phase.value === 'completed') return '再次上传'
+		if (!busy.value) return '开始上传'
+		return phase.value === 'running' ? '暂停上传' : phase.value === 'preparing' ? '准备中' : '校验中'
 	})
 	const uploadHint = computed(() => {
 		if (phase.value === 'failed') return '上传在 ' + uploaded.value + '% 时中断'
 		if (phase.value === 'completed') return '文件校验通过'
 		if (phase.value === 'preparing') return '正在读取文件'
+		if (phase.value === 'paused') return '传输已暂停'
 		if (phase.value === 'finishing') return '正在校验文件'
 		return busy.value ? '正在传输文件' : '传输结束后还需校验'
 	})
 	const prepareMs = 1800
 	const transferMs = 5000
-	const verifyMs = 2200
-	let startedAt = 0
+	const verifyMs = 2000
+	let transferStart = 0
+	let elapsed = 0
 	let timer: ReturnType<typeof setTimeout> | null = null
 
-	// 传输占比与校验结果分开计算，返回页面时按实际经过的时间恢复。
-	function advanceUpload() {
-		timer = null
-		const transfer = Date.now() - startedAt - prepareMs
-		uploaded.value = Math.max(0, Math.min(100, Math.floor(transfer * 100 / transferMs)))
-		if (transfer < 0) phase.value = 'preparing'
-		else if (transfer < transferMs) phase.value = 'running'
-		else if (transfer < transferMs + verifyMs) phase.value = 'finishing'
-		else {
-			phase.value = 'completed'
-			busy.value = false
-			return
-		}
-		timer = setTimeout(advanceUpload, 100)
-	}
-
-	// 从读取文件开始新一轮模拟。
-	function startUpload() {
-		if (busy.value) return
-		busy.value = true
-		startedAt = Date.now()
-		advanceUpload()
-	}
-
-	// 停止更新并保留当前进度。
+	/** 离页停止唤醒，返回时按实际经过的时间恢复。 */
 	function stopTimer() {
 		if (timer != null) clearTimeout(timer)
 		timer = null
 	}
 
-	// 任一阶段都可中断，保留失败时已传输的比例。
-	function failUpload() {
-		if (!busy.value) return
+	/** 准备和校验只在阶段边界唤醒，传输期间每 100ms 上报一次。 */
+	function advanceUpload() {
+		timer = null
+		const ms = Date.now() - transferStart
+		uploaded.value = Math.max(0, Math.min(100, Math.floor(ms * 100 / transferMs)))
+		if (ms < 0) {
+			phase.value = 'preparing'
+			timer = setTimeout(advanceUpload, -ms)
+		} else if (ms < transferMs) {
+			phase.value = 'running'
+			timer = setTimeout(advanceUpload, Math.min(100, transferMs - ms))
+		} else if (ms < transferMs + verifyMs) {
+			phase.value = 'finishing'
+			timer = setTimeout(advanceUpload, transferMs + verifyMs - ms)
+		} else {
+			phase.value = 'completed'
+			busy.value = false
+		}
+	}
+
+	/** 暂停后从原进度继续，其余阶段从准备重新开始。 */
+	function startUpload() {
+		busy.value = true
+		transferStart = Date.now() + (phase.value === 'paused' ? -elapsed : prepareMs)
+		advanceUpload()
+	}
+
+	/** 从暂停切回进行时续传。重复点当前阶段保留计时，切换到其它预览时停止模拟上传。 */
+	function previewPhase(key: MioProgressPhase) {
+		if (key === phase.value) return
+		if (key === 'running' && phase.value === 'paused') {
+			startUpload()
+			return
+		}
 		stopTimer()
-		phase.value = 'failed'
+		const pausing = key === 'paused' && busy.value && phase.value === 'running'
+		if (key === 'preparing') uploaded.value = 0
+		else if (key === 'completed' || key === 'finishing') uploaded.value = 100
+		else if (!pausing && key !== 'failed' && (uploaded.value === 0 || uploaded.value === 100)) uploaded.value = 62
+		if (key === 'paused') {
+			elapsed = pausing ? Math.min(transferMs, Date.now() - transferStart) : uploaded.value * transferMs / 100
+			uploaded.value = Math.floor(elapsed * 100 / transferMs)
+		}
 		busy.value = false
+		phase.value = key
+	}
+
+	/** 主按钮仅在传输中允许暂停。 */
+	function toggleUpload() {
+		if (!busy.value) startUpload()
+		else if (phase.value === 'running') previewPhase('paused')
 	}
 
 	onHide(stopTimer)
@@ -137,21 +207,21 @@
 	})
 	onBeforeUnmount(stopTimer)
 
-	const size = ref<MioProgressSize>('default')
-	const sizes = [{ label: '小号', value: 'small' }, { label: '标准', value: 'default' }, { label: '大号', value: 'large' }]
+	const pagesRead = ref(56)
+	const size = ref<MioProgressSize>('medium')
+	const sizes = [{ label: '小号', value: 'small' }, { label: '标准', value: 'medium' }, { label: '大号', value: 'large' }]
 	const thick = ref(true)
 	const gradient = ref(true)
 	const customTrack = ref(false)
 	const pressable = ref(true)
-	const showValue = ref(true)
 	const showFree = ref(true)
 	const tinted = ref(false)
 	const narrow = ref(false)
 	const narrowStyle = { width: '72%', alignSelf: 'center' } as const
 
-	// 轨道显示已用比例，读数显示剩余空间。
-	function formatFree(value: number): string {
-		return '剩余 ' + (100 - Math.round(value)) + ' GB'
+	/** 轨道显示已用比例，读数显示剩余空间。 */
+	function formatFree({ value, max }: MioProgressContext): string {
+		return '剩余 ' + (max - value) + ' GB'
 	}
 </script>
 

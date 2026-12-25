@@ -35,6 +35,14 @@ const point: string | undefined = countTo.get('decimalSeparator')
 countTo.get('precision')
 // @ts-expect-error 时长由组件内置
 countTo.get('duration')
+const progress = useMioComponentConfig('progress')
+const progressSize: MioSize | undefined = progress.get('size')
+const progressMotion: 'full' | 'essential' | undefined = progress.get('motion')
+const progressShowsText: boolean | undefined = progress.get('showValue')
+// @ts-expect-error 阶段由任务提供
+progress.get('phase')
+// @ts-expect-error 读数处理仅用于实例
+progress.get('valueFormatter')
 const countDown = useMioComponentConfig('countDown')
 const tabular: boolean | undefined = countDown.get('tabularDigits')
 const countDownMotion: 'full' | 'essential' | undefined = countDown.get('motion')

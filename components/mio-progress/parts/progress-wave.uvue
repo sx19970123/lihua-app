@@ -1,0 +1,53 @@
+<template>
+	<view class="mio-progress-wave" :style="waveStyle">
+		<view v-for="plane in planes" :key="plane.key"
+			class="mio-progress-sheet" :class="{ 'mio-progress-mirror': plane.flip }">
+			<progress-plane :kind="kind" :name="plane.name" :duration="plan.duration" :delay="plane.delay"
+				:length="length" :active="active" :color="color" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { wavePlan, type WaveKind } from '../core/fog'
+	import ProgressPlane from './progress-plane.uvue'
+
+	const props = defineProps<{
+		kind: WaveKind
+		full: boolean
+		active: boolean
+		color: string
+		length: number
+		portion: number
+		strength: number
+	}>()
+	const plan = computed(() => wavePlan(props.kind, props.full))
+	const planes = computed(() => plan.value.planes.map(plane => ({
+		...plane, key: props.kind + '-' + plane.name + (plane.flip ? '-second' : '')
+	})))
+	const waveStyle = computed(() => {
+		// #ifdef APP
+		// 原生按整条宽度提交位移，连续改值只缩放静止外框。
+		return { opacity: props.strength, width: props.length + 'px', transform: 'scaleX(' + props.portion + ')' }
+		// #endif
+		// #ifndef APP
+		return { opacity: props.strength }
+		// #endif
+	})
+</script>
+
+<style scoped>
+	.mio-progress-wave, .mio-progress-sheet {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	/* #ifdef APP */
+	.mio-progress-wave { transform-origin: left top; }
+	/* #endif */
+	.mio-progress-mirror { transform: scaleY(-1); }
+</style>

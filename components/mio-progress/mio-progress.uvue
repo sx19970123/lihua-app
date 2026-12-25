@@ -1,258 +1,167 @@
 <template>
 	<view class="mio-progress mio-overflow-visible" :class="props.rootClass" :style="rootStyle">
-		<!-- #ifdef MP-WEIXIN -->
-		<view ref="rail" class="mio-progress-rail mio-overflow-visible" :style="railStyle"
-			@touchstart="touchStart" @touchmove.capture="touchMove" @touchend="touchEnd" @touchcancel="touchEnd">
-		<!-- #endif -->
-		<!-- #ifndef MP-WEIXIN -->
-		<view ref="rail" class="mio-progress-rail mio-overflow-visible" :class="{ 'mio-progress-active': props.pressable }"
+		<view ref="rail" class="mio-progress-rail mio-overflow-visible" :class="{ 'mio-progress-active': pressable }"
+			<!-- #ifdef WEB -->
+			role="progressbar" aria-label="进度" :tabindex="pressable ? 0 : undefined"
+			:aria-valuemin="context.min" :aria-valuemax="context.max"
+			:aria-valuenow="phase === 'preparing' ? undefined : context.value" :aria-valuetext="text || undefined"
+			@mousedown="mouseDown" @keydown="keyDown" @keyup="keyUp" @focusout="keyUp()"
+			<!-- #endif -->
 			:style="railStyle" @touchstart="touchStart" @touchmove="touchMove"
-			@touchend="touchEnd" @touchcancel="touchEnd" @mousedown="mouseDown">
-		<!-- #endif -->
-			<view class="mio-progress-track" :style="trackStyle">
-				<!-- #ifdef APP-IOS -->
-				<view v-for="tail in trackTails" :key="tail.side" class="mio-progress-tail" :style="tail.style" />
-				<!-- #endif -->
-				<view v-for="layer in layers" :key="layer.key" class="mio-progress-layer"
-					:class="layer.motion" :style="layer.style">
-					<!-- iOS 复用节点时 backgroundImage 置为 none 仍会残留渐变，切回单色时移除绘制层。 -->
-					<view v-if="layer.filled && gradientStyle" class="mio-progress-gradient" :style="gradientStyle" />
-					<view v-if="layer.filled && shine" class="mio-progress-sheen" :class="shine" :style="shineStyle" />
-					<!-- 填充层内的文字保持整条轨道的坐标，分界从字形中间经过时只改变前景色。 -->
-					<view class="mio-progress-plane" :class="layer.counter" :style="layer.plane">
-						<view v-for="item in readouts" :key="item.side" class="mio-progress-value mio-overflow-visible" :style="item.style">
-							<text v-for="(glyph, i) in (layer.filled ? item.fillGlyphs : item.glyphs)" :key="i"
-								class="mio-progress-glyph mio-w-bold" :class="[item.small ? 'mio-t-2xs' : 'mio-t-sm',
-									item.ellipsis ? 'mio-progress-ellipsis' : 'mio-overflow-visible']" :style="glyph.style">{{ glyph.char }}</text>
-						</view>
+			@touchend="touchEnd" @touchcancel="touchCancel">
+			<view v-for="layer in layers" :key="layer.key" class="mio-progress-window"
+				:class="layer.filled ? 'mio-progress-clip' : 'mio-overflow-visible'" :style="trackStyle">
+				<view class="mio-progress-layer" :class="layer.filled ? 'mio-progress-crop' : 'mio-overflow-visible'" :style="layer.style">
+					<view v-if="!layer.filled" class="mio-progress-surface mio-progress-clip" :style="background">
+						<!-- #ifdef APP-IOS -->
+						<view v-for="tail in trackTails" :key="tail.side" class="mio-progress-tail" :style="tail.style" />
+						<!-- #endif -->
+						<progress-wave v-if="effect === 'prepare'" kind="prepare" :color="colors.fog" :full="full"
+							:length="length" :portion="1" :active="inView" :strength="haze" />
+					</view>
+					<template v-else>
+						<!-- iOS 复用节点时 backgroundImage 置空仍可能残留，切回单色直接移除渐变层。 -->
+						<view v-if="gradientStyle" class="mio-progress-surface mio-progress-gradient" :style="gradientStyle" />
+						<!-- 收尾额外叠一层慢雾，原脉冲留在同一节点上继续播放。 -->
+						<progress-wave v-if="showPulse" kind="pulse" :color="MIO_ON_COLOR" :full="full"
+							:length="length" :portion="portion" :active="inView" :strength="pulseStrength" />
+						<progress-wave v-if="effect === 'finish'" kind="finish" :color="MIO_ON_COLOR" :full="full"
+							:length="length" :portion="1" :active="inView" :strength="1" />
+					</template>
+					<!-- 上下两份读数共用原点。填充边界经过字形时由裁切层自然分色。 -->
+					<view v-if="reading && !label.hidden && (!layer.filled || thick || pressable)" class="mio-progress-value"
+						:style="layer.filled ? innerStyle : outerStyle">
+						<slot v-if="slots.value" name="value" :min="context.min" :max="context.max" :value="context.value"
+							:percent="value" :phase="phase" :text="text" :expanded="thick || held"
+							:color="layer.filled ? colors.fillInk : labelInk" />
+						<text v-else class="mio-progress-text mio-w-bold" :class="label.small ? 'mio-t-2xs' : 'mio-t-sm'"
+							:style="{ color: layer.filled ? colors.fillInk : labelInk }">{{ text }}</text>
 					</view>
 				</view>
 			</view>
-			<!-- #ifdef MP-WEIXIN -->
-			<!-- 逻辑层先捕获位移，视图层只在横拖已确认时拦截页面滚动。 -->
-			<view class="mio-progress-hit" :data-axis="props.pressable ? 'x' : ''" :data-slop="DRAG_SLOP"
-				@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish" />
-			<!-- #endif -->
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	// 第三级，App 用实测像素移动扫光，Web 和微信用百分比关键帧。
-	import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
+	import { computed, getCurrentInstance, onBeforeUpdate, ref } from 'vue'
 	import { useMioTheme } from '@/utils/mio/theme'
-	// #ifdef MP-WEIXIN
-	import { DRAG_SLOP } from '@/utils/mio/components/touch'
-	// #endif
-	import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
+	import { MIO_ON_COLOR } from '@/utils/mio/tokens'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { useProgressFill, useProgressValue } from '@/shared/mio/progress/value'
 	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
-	import { TRACK_METRICS, trackBreadth } from '@/shared/mio/track/geometry'
-	import { GRADIENT_BLEED, gradientTails, scaledGradient, trackCorners } from '@/shared/mio/track/gradient'
-	import { createSliderPlayback } from '@/utils/mio/slider-motion'
-	import { useProgressInteraction } from './core/interaction'
-	import { useProgressColors } from './core/presentation'
-	import { useProgressReadout } from './core/readout'
-	import type { MioProgressProps } from './types'
+	import { useProgressConfig } from './core/config'
+	import { useProgressInteraction, useProgressRail } from './core/interaction'
+	import { useProgressColors, useProgressLayers, useProgressLayout } from './core/presentation'
+	import { progressLabel } from './core/readout'
+	import ProgressWave from './parts/progress-wave.uvue'
+	import type { MioProgressProps, MioProgressSlotProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<MioProgressProps>(), {
-		value: 0, phase: 'running', size: 'default', color: 'primary',
-		pressable: true, showValue: true, thick: false, pulse: false
+		thick: undefined, pressable: undefined, showValue: undefined, pulse: undefined
 	})
+	const slots = defineSlots<{ value(props: MioProgressSlotProps): unknown }>()
+	const custom = ref(!!slots.value)
+	onBeforeUpdate(() => { custom.value = !!slots.value })
+	const config = useProgressConfig(props)
+	const { thick, pressable, showValue, pulse, full } = config
 	const theme = useMioTheme()
-	const visible = ref(true)
-	const { value, phase, text, effect, tracking } = useProgressValue(props, visible)
-	const { rail, length, rootStyle, press, finger, pull, tension, touchStart, touchMove, touchEnd,
-		mouseDown, cancel, resume } = useProgressInteraction(props)
-	const inView = useProgressVisibility(rail, tracking, getCurrentInstance()?.proxy)
-	const fill = useProgressFill(value, phase, computed(() => visible.value && inView.value))
-	onPageHide(() => {
-		visible.value = false
-		cancel()
-	})
-	onPageShow(() => {
-		visible.value = true
-		resume()
-	})
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const reduced = useReducedMotion()
+	const visible = computed(() => !hidden.value && !reduced.value)
+	const { context, value, phase, text, effect, tracking } = useProgressValue({
+		get min() { return props.min },
+		get max() { return props.max },
+		get value() { return props.value },
+		get phase() { return props.phase },
+		get valueFormatter() { return props.valueFormatter },
+		get showValue() { return showValue.value },
+		get pulse() { return pulse.value }
+	}, visible)
+	const { rail, length, rootStyle, refresh, measure } = useProgressRail(props, hidden)
+	const inView = useProgressVisibility(rail, tracking, getCurrentInstance()?.proxy, '.mio-progress-rail', { measure })
+	const animated = computed(() => visible.value && inView.value)
+	const fill = useProgressFill(value, phase, animated)
+	const enabled = computed(() => !hidden.value && pressable.value)
+	const { press, held, touchStart, touchMove, touchEnd, touchCancel, mouseDown, keyDown, keyUp } =
+		useProgressInteraction(enabled, full, reduced, refresh)
 
-	const metrics = computed(() => TRACK_METRICS[props.size] ?? TRACK_METRICS.default)
-	const resting = computed(() => props.trackSize != null && Number.isFinite(props.trackSize) && props.trackSize > 0
-		? Math.min(props.trackSize, MIO_HIT_SIZE) : metrics.value.track)
-	const open = computed(() => props.thick ? 1 : press.value)
-	const revealAt = .45
-	const colors = useProgressColors(props, theme, computed(() => open.value > 0 && text.value
-		? Math.min(1, open.value / revealAt) : 0))
-	const breadth = computed(() => trackBreadth(resting.value, Math.max(resting.value, metrics.value.expanded),
-		open.value, 1 - .1 * tension.value))
-	// 固定触区不跟随形变，关闭按压时只占轨道自身高度。
-	const height = computed(() => props.pressable ? MIO_HIT_SIZE : breadth.value)
-	const railStyle = computed(() => ({ height: height.value + 'px' }))
-	const start = computed(() => Math.min(pull.value, pull.value * .25))
-	const end = computed(() => Math.max(pull.value, pull.value * .25))
-	const width = computed(() => length.value + end.value - start.value)
-	const cycle = ref(0)
-	const preparing = computed(() => effect.value === 'prepare')
-	const span = computed(() => preparing.value ? .4 : fill.value / 100)
-	const offset = computed(() => preparing.value ? cycle.value * (1 + span.value) - span.value : 0)
-	// 静止宽度决定原图尺寸，拉伸后的宽度只参与缩放和底轨分段。
-	const bleed = computed(() => {
-		// #ifdef APP-IOS
-		if (colors.value.gradient && length.value > 0 && span.value > 0) return GRADIENT_BLEED
-		// #endif
-		return 0
+	const reading = computed(() => showValue.value && (custom.value || !!text.value))
+	const { pose, breadth, railStyle, trackStyle, labelOffset } = useProgressLayout(props, config, press, reading)
+	const reveal = computed(() => reading.value ? Math.min(1, pose.value.open / .45) : 0)
+	const colors = useProgressColors(config, theme, computed(() => phase.value === 'failed'), value, reveal)
+	const { layers, background, gradientStyle, trackTails, bleed } = useProgressLayers(colors, length, breadth, fill)
+	const labelInk = computed(() => pose.value.rise < .5 ? colors.value.outsideInk : colors.value.trackInk)
+	const label = computed(() => progressLabel(text.value, length.value, custom.value))
+	const outerStyle = computed(() => {
+		const { inset, height } = label.value
+		const available = length.value - 2 * inset
+		const x = available > 0 && available < 80 ? 0 : pose.value.x
+		const bounds = length.value ? { width: Math.max(0, available) + 'px' } : { right: inset + 'px' }
+		return { ...bounds, left: inset + x + 'px', top: labelOffset.value - height / 2 + 'px', height: height + 'px' }
 	})
-	const gradientStyle = computed(() => {
-		const gradient = colors.value.gradient
-		// #ifdef APP-IOS
-		if (gradient && bleed.value) return scaledGradient(gradient.backgroundImage, Math.ceil(length.value) + MIO_HIT_SIZE,
-			span.value * width.value, breadth.value, false)
-		// #endif
-		return gradient
-	})
-	// #ifdef APP-IOS
-	const trackTails = computed(() => bleed.value
-		? gradientTails(offset.value, offset.value + span.value, width.value, breadth.value, false, colors.value.track)
-		: [])
-	// #endif
-	const trackStyle = computed(() => ({
-		top: (height.value - breadth.value) / 2 + 'px', height: breadth.value + 'px',
-		left: start.value + 'px', right: -end.value + 'px', backgroundColor: bleed.value ? 'transparent' : colors.value.track
-	}))
-	const opacity = computed(() => props.showValue && visible.value ? Math.max(0, (open.value - revealAt) / (1 - revealAt)) : 0)
-	const readouts = useProgressReadout({
-		text, length: width, breadth, opacity,
-		thick: computed(() => props.thick),
-		pressable: computed(() => props.pressable !== false),
-		finger: computed(() => finger.value == null ? null : finger.value - start.value),
-		trackInk: computed(() => colors.value.trackInk), fillInk: computed(() => colors.value.fillInk)
-	})
+	const innerStyle = computed(() => bleed.value ? { ...outerStyle.value,
+		top: labelOffset.value - label.value.height / 2 + bleed.value + 'px' } : outerStyle.value)
 
-	// #ifdef APP
-	const loop = createSliderPlayback()
-	watch([effect, inView], ([active, shown], [previous]) => {
-		loop.cancel()
-		// 离屏保留当前位置，只有切换动效才从头播放。
-		if (active !== previous) cycle.value = 0
-		if (!active || !shown) return
-		const elapsed = cycle.value * 1000
-		loop.play(ms => {
-			cycle.value = ((elapsed + ms) % 1000) / 1000
-			return false
-		})
-	}, { immediate: true })
-	onBeforeUnmount(loop.cancel)
-	// #endif
-
-	const paused = computed(() => inView.value ? '' : ' mio-progress-paused')
-	const shine = computed(() => effect.value === 'pulse' ? 'mio-progress-pulse' + paused.value
-		: effect.value === 'finish' ? 'mio-progress-finish' + paused.value : '')
-	// 脉冲和收尾扫光都贯穿整段填充，显示读数时只降低整体亮度。
-	const shineStyle = computed(() => {
-		const style = { backgroundImage: colors.value.sheen, opacity: readouts.value.length ? 1 - .76 * opacity.value : 1 }
+	const showPulse = computed(() => effect.value === 'pulse' || (effect.value === 'finish' && full.value && pulse.value))
+	const haze = computed(() => ((theme.isDark ? 82 : 60) - 17 * pose.value.open) / 100)
+	const pulseStrength = computed(() => (88 - 23 * pose.value.open) / 100)
+	const portion = computed(() => {
 		// #ifdef APP
-		const t = cycle.value
-		const offset = effect.value === 'finish' ? t * 1.42 - .42
-			: 1 - 2 * (1 - Math.min(1, t / .84)) ** 2
-		return { ...style, transform: 'translateX(' + offset * width.value * span.value + 'px)' }
+		return fill.value / 100
 		// #endif
 		// #ifndef APP
-		return style
-		// #endif
-	})
-	const layers = computed(() => {
-		const full = width.value > 0 ? width.value + 'px' : '100%'
-		const base = { key: 'track', filled: false, motion: '', counter: '', style: { width: '100%' }, plane: { width: full } }
-		if (span.value <= 0) return [base]
-		const cross = -bleed.value + 'px'
-		const fixed = !!colors.value.gradient && !preparing.value
-		const style = {
-			backgroundColor: colors.value.fill, width: preparing.value ? '40%' : fill.value + '%',
-			top: cross, bottom: cross, ...trackCorners(fixed, fixed && span.value === 1, breadth.value, false)
-		}
-		// 只扩展填充裁切框，文字仍与底轨共用同一原点。
-		const plane = { width: full, top: bleed.value + 'px' }
-		const selected = { key: 'fill', filled: true, motion: '', counter: '', style, plane }
-		if (!preparing.value) return [base, selected]
-		// 准备色块从左侧完整进入，反向移动其内部读数以抵消色块位移。
-		// #ifdef APP
-		const dx = offset.value * width.value
-		return [base, { ...selected, style: { ...style, transform: 'translateX(' + dx + 'px)' },
-			plane: { ...plane, transform: 'translateX(' + -dx + 'px)' } }]
-		// #endif
-		// #ifndef APP
-		return [base, { ...selected, motion: 'mio-progress-prepare' + paused.value,
-			counter: 'mio-progress-counter' + paused.value, plane: { width: '250%' } }]
+		return 1
 		// #endif
 	})
 </script>
-
-<!-- #ifdef MP-WEIXIN -->
-<script src="../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
-<!-- #endif -->
 
 <style scoped lang="scss">
 	@import '@/styles/mio/typography.scss';
 	@import '@/styles/mio/overflow-visible.scss';
 
 	.mio-progress, .mio-progress-rail { position: relative; }
-	/* #ifdef MP-WEIXIN */
-	.mio-progress-hit { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
-	/* #endif */
-	.mio-progress-track {
+	.mio-progress-window {
 		position: absolute;
-		overflow: hidden;
-		border-radius: var(--mio-radius-full);
+		left: 0;
+		right: 0;
 		pointer-events: none;
 	}
-	.mio-progress-tail { position: absolute; pointer-events: none; }
+	.mio-progress-clip { overflow: hidden; border-radius: var(--mio-radius-full); }
+	.mio-progress-crop { overflow: hidden; }
 	.mio-progress-layer {
 		position: absolute;
 		top: 0;
 		bottom: 0;
 		left: 0;
-		overflow: hidden;
-		pointer-events: none;
 	}
-	.mio-progress-plane, .mio-progress-gradient, .mio-progress-sheen {
+	.mio-progress-surface {
 		position: absolute;
 		top: 0;
 		left: 0;
+		width: 100%;
 		height: 100%;
 	}
-	.mio-progress-value { position: absolute; }
-	.mio-progress-glyph {
-		position: absolute;
-		top: 0;
-		height: 100%;
-		text-align: center;
-		white-space: nowrap;
-	}
-	.mio-progress-ellipsis { overflow: hidden; text-overflow: ellipsis; }
-	.mio-progress-gradient, .mio-progress-pulse { width: 100%; }
 	/* #ifdef APP-IOS */
+	.mio-progress-tail { position: absolute; }
 	.mio-progress-gradient { transform-origin: left top; }
 	/* #endif */
-	.mio-progress-finish { width: 42%; }
+	.mio-progress-value {
+		position: absolute;
+		flex-direction: row;
+		align-items: center;
+		overflow: hidden;
+	}
+	.mio-progress-text {
+		flex-shrink: 1;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 	/* #ifdef WEB */
-	.mio-progress-active { user-select: none; cursor: pointer; touch-action: pan-y; }
-	/* #endif */
-	/* #ifndef APP */
-	@keyframes mio-progress-forward {
-		from { transform: translateX(-100%); }
-		to { transform: translateX(250%); }
-	}
-	@keyframes mio-progress-reverse {
-		from { transform: translateX(40%); }
-		to { transform: translateX(-100%); }
-	}
-	@keyframes mio-progress-wave {
-		from { transform: translateX(-100%); }
-		to { transform: translateX(100%); }
-	}
-	.mio-progress-prepare, .mio-progress-finish { animation: mio-progress-forward 1s linear infinite; }
-	.mio-progress-counter { animation: mio-progress-reverse 1s linear infinite; }
-	.mio-progress-pulse { animation: mio-progress-wave 1s ease-out infinite; }
-	.mio-progress-paused { animation-play-state: paused; }
+	.mio-progress-active { user-select: none; cursor: pointer; }
+	.mio-progress-text { font-variant-numeric: tabular-nums; }
 	/* #endif */
 </style>

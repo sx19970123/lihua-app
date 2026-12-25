@@ -1,100 +1,66 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { createSliderPlayback } from '@/utils/mio/slider-motion'
-import type { MioProgressPhase, MioProgressValueProps } from './types'
+import { createNumberFollower } from '@/shared/mio/motion/core/number-follower'
+import type { MioProgressContext, MioProgressPhase, MioProgressValueProps } from './types'
 
 const phaseText = { preparing: '准备中', finishing: '收尾中', completed: '已完成', failed: '失败' }
 const MAX_FILL_MS = 220
 
 /** 仅显式进入收尾或完成才强制满格。失败按调用方保留的数值展示。 */
-export function progressValue(value: number | undefined, phase: MioProgressPhase) {
-	if (phase === 'preparing') return 0
-	if (phase === 'finishing' || phase === 'completed') return 100
-	return value != null && Number.isFinite(value) ? Math.max(0, Math.min(value, 100)) : 0
+export function progressValue(value: number | undefined, phase: MioProgressPhase, min = 0, max = 100) {
+	if (phase === 'preparing') return min
+	if (phase === 'finishing' || phase === 'completed') return max
+	return value != null && Number.isFinite(value) ? Math.max(min, Math.min(value, max)) : min
 }
 
-/** 速度按每毫秒走过的百分点计算。单次变更只有缓出段，连续上报先从当前速度平滑衔接。 */
-function planFill(from: number, target: number, velocity: number, interval: number) {
-	const distance = target - from
-	// 给下一次上报留一帧余量。旧速度过快时限制接续速度，避免在下一次上报前提前停住。
-	const follow = interval >= 0 && interval <= MAX_FILL_MS
-		? Math.min(200, Math.max(32, interval + 16))
-		: 0
-	const initial = follow > 0 && Math.abs(velocity * follow) > Math.abs(distance) ? distance / follow : velocity
-	// 停更后用最多 64ms 减速，单次改值沿用原本的 90–220ms 缓出。
-	const brake = follow ? Math.min(64, MAX_FILL_MS - follow) : 90 + 130 * Math.sqrt(Math.abs(distance) / 100)
-	// 前段从 initial 匀变速到 speed，后段由 speed 减到零。两段速度曲线的面积恰好等于剩余距离。
-	const speed = (2 * distance - initial * follow) / (follow + brake)
-	return { from, target, initial, speed, follow, brake }
+/** 越界值截到端点。准备、收尾和完成时数值与轨道保持一致。 */
+export function progressContext(input: MioProgressValueProps): MioProgressContext {
+	const phase = input.phase ?? 'running'
+	let min = input.min ?? 0
+	let max = input.max ?? 100
+	if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
+		min = 0
+		max = 100
+	}
+	const value = progressValue(input.value, phase, min, max)
+	// 两个有限端点相减也可能溢出。先等比缩小跨度，再求比例。
+	const span = max - min
+	const ratio = Number.isFinite(span) ? (value - min) / span : (value / 2 - min / 2) / (max / 2 - min / 2)
+	const percent = min === 0 && max === 100 ? value : ratio * 100
+	return { min, max, value, percent, phase }
 }
 
-/** 同向上报接续上一帧的速度，反向、切阶段和离屏时清空惯性。 */
+/** 未到端点时避免四舍五入出 0% 或 100%。 */
+function percentage(value: number) {
+	if (value > 0 && value < 1) return '<1%'
+	if (value > 99 && value < 100) return '>99%'
+	return Math.round(value) + '%'
+}
+
+/** 仅可见且持续进行时平滑追随，切阶段或离屏时直接对齐真实值。 */
 export function useProgressFill(value: Readonly<Ref<number>>, phase: Readonly<Ref<MioProgressPhase>>, visible: Readonly<Ref<boolean>>) {
 	const fill = ref(value.value)
-	const player = createSliderPlayback()
-	let lastFrame: number | null = null
-	let lastReport = 0
-	let velocity = 0
-	let start = 0
-	let run: ReturnType<typeof planFill> | null = null
-
-	/** 按播放器时钟采样当前进度与速度。 */
-	function draw(ms: number) {
-		if (!run) return true
-		const { from, target, initial, speed, follow, brake } = run
-		const elapsed = ms - start
-		if (elapsed >= follow + brake) {
-			lastFrame = null
-			velocity = 0
-			fill.value = target
-			return true
-		}
-		lastFrame = ms
-		if (elapsed <= 0) return false
-		if (elapsed < follow) {
-			velocity = initial + (speed - initial) * elapsed / follow
-			fill.value = from + (initial + velocity) * elapsed / 2
-		} else {
-			const remaining = follow + brake - elapsed
-			velocity = speed * remaining / brake
-			fill.value = target - velocity * remaining / 2
-		}
-		return false
-	}
-
+	const track = createNumberFollower(fill.value, next => { fill.value = next },
+		{ span: 100, minDuration: 90, maxDuration: MAX_FILL_MS })
 	watch([value, phase, visible], ([target, state, shown], [, previous, wasShown]) => {
-		if (!shown || !wasShown || state !== 'running' || previous !== 'running' || target === fill.value) {
-			player.cancel()
-			lastFrame = null
-			run = null
-			velocity = 0
-			fill.value = target
-			return
-		}
-		const now = Date.now()
-		const sameDirection = run && (target - fill.value) * (run.target - run.from) > 0
-		if (!sameDirection) velocity = 0
-		run = planFill(fill.value, target, velocity, sameDirection ? now - lastReport : Infinity)
-		lastReport = now
-		// 多次改值共用已排队的下一帧，按上次绘制时间接续。
-		start = lastFrame ?? 0
-		if (lastFrame == null) player.play(draw)
+		if (shown && wasShown && state === 'running' && previous === 'running') track.to(target)
+		else track.set(target)
 	})
-	onBeforeUnmount(player.cancel)
+	onBeforeUnmount(track.cancel)
 	return fill
 }
 
 /** 读数和持续动效由真实进度决定，不受填充动画或组件是否离屏影响。 */
 export function useProgressValue(props: MioProgressValueProps, visible: Readonly<Ref<boolean>>) {
+	const context = computed(() => progressContext(props))
 	const phase = computed(() => props.phase ?? 'running')
-	const value = computed(() => progressValue(props.value, phase.value))
+	const value = computed(() => context.value.percent)
 	const text = computed(() => {
 		if (props.showValue === false) return ''
-		if (props.valueFormatter) return props.valueFormatter(value.value, phase.value)
+		const format = props.valueFormatter
+		if (format) return format(context.value)
+		if (phase.value === 'paused') return '已暂停 ' + percentage(value.value)
 		if (phase.value !== 'running') return phaseText[phase.value]
-		// 小数按真实比例填充，接近两端时避免提前显示为零或满格。
-		if (value.value > 0 && value.value < 1) return '<1%'
-		if (value.value > 99 && value.value < 100) return '>99%'
-		return Math.round(value.value) + '%'
+		return percentage(value.value)
 	})
 	const effect = computed(() => {
 		if (!visible.value) return ''
@@ -124,5 +90,5 @@ export function useProgressValue(props: MioProgressValueProps, visible: Readonly
 		cleanup(() => clearTimeout(timer))
 	})
 	const tracking = computed(() => !!effect.value || streaming.value)
-	return { value, phase, text, effect, tracking }
+	return { context, value, phase, text, effect, tracking }
 }

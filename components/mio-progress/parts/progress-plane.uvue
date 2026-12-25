@@ -1,0 +1,85 @@
+<template>
+	<view ref="element" :flatten="false" class="mio-progress-plane mio-progress-mist">
+		<!-- #ifdef APP -->
+		<image v-if="source" class="mio-progress-pixels" mode="scaleToFill" :src="source" :fade-show="false" @error="failed = true" />
+		<view v-else class="mio-progress-pixels" :style="pixels" />
+		<!-- #endif -->
+		<!-- #ifndef APP -->
+		<view class="mio-progress-pixels" :style="pixels" />
+		<!-- #endif -->
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
+	import { createMotion, type Playback } from '@/shared/mio/motion/index'
+	import { lightGradient, type Plane, type WaveKind } from '../core/fog'
+	import { waveFrames } from '../core/trajectory'
+	// #ifdef APP
+	import { ref } from 'vue'
+	import { mistTexture } from '../core/platform/texture'
+	// #endif
+	// #ifndef APP
+	import { mistGradient } from '../core/fog'
+	// #endif
+
+	const props = defineProps<{
+		kind: WaveKind
+		name: Plane
+		duration: number
+		delay: number
+		length: number
+		active: boolean
+		color: string
+	}>()
+	const element = shallowRef<UniElement | null>(null)
+	// #ifdef APP
+	const failed = ref(false)
+	const source = computed(() => props.name === 'light' || failed.value ? '' : mistTexture(props.color, props.name))
+	// #endif
+	const pixels = computed(() => {
+		// #ifndef APP
+		if (props.name !== 'light') return { backgroundImage: mistGradient(props.color, props.name) }
+		// #endif
+		return { backgroundImage: lightGradient(props.color) }
+	})
+	// #ifdef APP
+	const distance = computed(() => props.length)
+	const translateUnit = 'px'
+	// 原生各层在同一帧启动，滞后层从上一轮的对应位置接入。
+	const initialDelay = (props.delay - props.duration) % props.duration
+	// #endif
+	// #ifndef APP
+	const distance = computed(() => 100)
+	const translateUnit = '%'
+	const initialDelay = props.delay
+	// #endif
+	let fx: ReturnType<typeof createMotion> | undefined
+	let playback: Playback | undefined
+
+	// Motion 独占位移和透明度。离屏时保留相位，首次出现在屏内再创建播放。
+	watch([element, distance, () => props.active], ([node, length, active], [old, previous]) => {
+		if (node !== old || length !== previous) playback?.cancel()
+		if (!node || length <= 0) return
+		if (!active) return playback?.pause()
+		if (playback?.state === 'paused') return playback.resume()
+		if (playback?.state === 'running') return
+		fx ??= createMotion()
+		playback = fx.keyframes(node, waveFrames(props.kind, length), {
+			duration: props.duration, repeat: -1, ease: 'linear', translateUnit,
+			startDelay: playback ? -playback.time : initialDelay
+		})
+	}, { flush: 'post' })
+	onBeforeUnmount(() => fx?.dispose())
+</script>
+
+<style scoped>
+	.mio-progress-plane, .mio-progress-pixels {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+	}
+	.mio-progress-plane { opacity: 0; }
+</style>

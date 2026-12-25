@@ -1,13 +1,20 @@
 import { ref, watch, type ComponentPublicInstance, type Ref } from 'vue'
+import type { ElementBox } from '@/utils/mio/components/measure'
 // #ifdef MP-WEIXIN
 import { weixinScope } from '@/utils/mio/components/measure'
 // #endif
 // #ifdef APP
-import { readElementRect, validBox, type ElementBox } from '@/utils/mio/components/measure'
+import { readElementRect, validBox } from '@/utils/mio/components/measure'
 // #endif
 
 // 组件接近视口时提前恢复动效，单位 px。
 const BUFFER = 64
+
+interface VisibilityOptions {
+	waitForWebEntry?: boolean
+	/** App 已经要读取布局的组件可以复用同一次异步量测。 */
+	measure?: () => Promise<ElementBox | null>
+}
 
 // #ifdef APP
 interface Viewport { width: number, height: number }
@@ -54,7 +61,7 @@ function intersects(box: ElementBox, view: Viewport, margin: number) {
 
 /** 只在动效生效期间跟踪视口。Web 的循环动效可等首次相交通知再起播，避免给离屏节点提交动画。 */
 export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, active: Readonly<Ref<boolean>>,
-	owner?: ComponentPublicInstance | null, selector = '.mio-progress-rail', options?: { waitForWebEntry?: boolean }) {
+	owner?: ComponentPublicInstance | null, selector = '.mio-progress-rail', options?: VisibilityOptions) {
 	const waitForWebEntry = options?.waitForWebEntry === true
 	const inView = ref(!waitForWebEntry)
 	watch([rail, active], ([element, enabled], _, cleanup) => {
@@ -86,7 +93,7 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 		async function check() {
 			if (!current()) return
 			const view = viewport()
-			const box = await readElementRect(element)
+			const box = await (options?.measure?.() ?? readElementRect(element))
 			if (!current()) return
 			let skip = false
 			if (view && validBox(box)) {

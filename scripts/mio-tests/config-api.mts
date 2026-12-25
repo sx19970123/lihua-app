@@ -3,7 +3,7 @@ import {
 	createMio, useMioConfig, useMioComponentConfig,
 	type MioConfig, type MioConfigProviderProps, type MioComponentConfig, type MioGlobalConfig, type MioThemeConfig,
 	type MioSize, type MioMotion, type MioFrameRate, type MioPlatform, type MioPlatformKey, type WithPlatform,
-	type IconConfig, type TextConfig, type CountToConfig, type CountDownConfig, type BadgeConfig, type LoadingConfig,
+	type IconConfig, type TextConfig, type CountToConfig, type CountDownConfig, type ProgressConfig, type BadgeConfig, type LoadingConfig,
 	type EmptyConfig, type TagConfig, type DividerConfig, type SpaceConfig,
 	type RefreshScrollConfig, type ButtonConfig, type SwitchConfig, type AvatarConfig, type AvatarGroupConfig
 } from '@/shared/mio/config/index'
@@ -23,6 +23,10 @@ const spinningIcon: IconConfig = { spin: true }
 const text: TextConfig = { motion: 'essential', frameRate: 'system' }
 const countTo: CountToConfig = { separator: '', decimalSeparator: ',', trimTrailingZeros: false, direction: 'down' }
 const countDown: CountDownConfig = { motion: 'essential', tabularDigits: true }
+const progress: ProgressConfig = {
+	size: 'medium', thick: false, pressable: true, pulse: true, motion: 'full',
+	color: 'primary', trackColor: '#cceeff', showValue: true
+}
 const tag: TagConfig = { size: 'medium', color: '', round: false, motion: 'essential' }
 const empty: EmptyConfig = { size: 'small' }
 const loading: LoadingConfig = { color: '#9061dc' }
@@ -31,7 +35,7 @@ const badge: BadgeConfig = { max: 0, showZero: true, bordered: false, frameRate:
 const divider: DividerConfig = { type: 'dashed', hairline: false }
 const space: SpaceConfig = { gap: ['md', 8] }
 const components: MioComponentConfig = {
-	icon, text, countTo, countDown, badge, loading, empty, refreshScroll, tag, divider, space, button, switch: toggle, avatar, avatarGroup
+	icon, text, countTo, countDown, progress, badge, loading, empty, refreshScroll, tag, divider, space, button, switch: toggle, avatar, avatarGroup
 }
 const config: MioConfig = { size: 'medium', platform, ...components }
 const options = ref<MioConfig | undefined>(config)

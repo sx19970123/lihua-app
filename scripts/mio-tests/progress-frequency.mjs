@@ -5,6 +5,7 @@ import { mount } from './runtime.mjs'
 
 async function fixture(t, targets) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
     const page = {}
     const app = await mount(t, 'progress', { value: 0, thick: true }, {
         useMioTheme: () => ({ isDark: false }),
@@ -29,7 +30,7 @@ test('进度每 8ms 更新一次，小程序每帧跟进最新值，停止更新
     let frame = 0
     for (let value = 1; value <= 90; value++) {
         await set(value)
-        assert.equal(state.readouts.value[0].text, value + '%')
+        assert.equal(state.text.value, value + '%')
         tick(8)
         if (value % 2 === 0) {
             assert.ok(state.fill.value > frame && state.fill.value < value)

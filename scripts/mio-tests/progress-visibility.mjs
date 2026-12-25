@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { markRaw } from 'vue'
-import { mount } from './runtime.mjs'
+import { markRaw, nextTick, ref } from 'vue'
+import { loadComponent, mioSource, mount } from './runtime.mjs'
+import { configNode, mountConfigTree } from './config-fixture.mjs'
+import { guardProgressRipple } from './progress-platform.mjs'
 
 // 测试结束后还原设备接口，允许单文件和总入口共用相同环境。
 function replace(t, host, key, value) {
@@ -12,7 +14,9 @@ function replace(t, host, key, value) {
 }
 
 async function fixture(t, targets) {
+    if (targets?.has('APP-ANDROID')) guardProgressRipple(t)
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
     const page = {}
     const app = await mount(t, 'progress', { value: 50 }, {
         useMioTheme: () => ({ isDark: false }),
@@ -47,26 +51,23 @@ test('App 离屏暂停循环并低频复测，提前恢复，静态进度不跟�
     await set({ value: 78 })
     await tick(249)
     assert.equal(rail.reads, 1)
-    assert.equal(state.cycle.value, 0)
+    assert.equal(state.animated.value, false)
     assert.equal(state.fill.value, 78)
     rail.box.top = 635
     await tick(1)
     assert.equal(state.inView.value, true)
     await tick(32)
-    assert.ok(state.cycle.value > 0)
+    assert.equal(state.animated.value, true)
     rail.box.left = -300
     await tick(218)
     assert.equal(state.inView.value, false)
-    const paused = state.cycle.value
-    assert.ok(paused > 0)
+    assert.equal(state.animated.value, false)
     await tick(250)
-    assert.equal(state.cycle.value, paused)
+    assert.equal(state.animated.value, false)
     rail.box.left = 30
     await tick(250)
     assert.equal(state.inView.value, true)
-    assert.equal(state.cycle.value, paused)
-    await tick(32)
-    assert.ok(state.cycle.value > paused)
+    assert.equal(state.animated.value, true)
     await set({ pulse: false })
     await tick(800)
     assert.equal(rail.reads, 5)
@@ -80,7 +81,7 @@ test('App 量测未返回时先播放且不重复发起，隐藏和卸载后忽�
     rail.box = first.promise
     await set({ phase: 'preparing' })
     await tick(600)
-    assert.ok(state.cycle.value > 0)
+    assert.equal(state.animated.value, true)
     assert.equal(rail.reads, 1)
     page.hide()
     await flush()
@@ -242,7 +243,7 @@ for (const target of ['WEB', 'MP-WEIXIN']) {
         assert.ok(!app.observers[0].closed)
     })
 
-    test(target + ' 按需观察准备色块与扫光，换轨和隐藏后旧回调失效', async t => {
+    test(target + ' 按需观察云雾与扫光，换轨和隐藏后旧回调失效', async t => {
         const { state, page, set, unmount, observers, Rail } = await observedFixture(t, target)
         await set({ phase: 'preparing' })
         const [first] = observers
@@ -256,15 +257,17 @@ for (const target of ['WEB', 'MP-WEIXIN']) {
             assert.equal(first.margin.bottom, 64)
         }
         first.report(false)
-        assert.equal(state.layers.value[1].motion, 'mio-progress-prepare mio-progress-paused')
-        assert.equal(state.layers.value[1].counter, 'mio-progress-counter mio-progress-paused')
+        assert.equal(state.effect.value, 'prepare')
+        assert.equal(state.animated.value, false)
         await set({ phase: 'finishing' })
-        assert.equal(state.shine.value, 'mio-progress-finish mio-progress-paused')
+        assert.equal(state.effect.value, 'finish')
+        assert.equal(state.animated.value, false)
         await set({ phase: 'running', pulse: true })
-        assert.equal(state.shine.value, 'mio-progress-pulse mio-progress-paused')
+        assert.equal(state.showPulse.value, true)
+        assert.equal(state.animated.value, false)
         assert.equal(observers.length, 1)
         first.report(true)
-        assert.equal(state.shine.value, 'mio-progress-pulse')
+        assert.equal(state.animated.value, true)
         state.rail.value = markRaw(new Rail())
         await flush()
         assert.equal(first.closed, true)
@@ -281,3 +284,81 @@ for (const target of ['WEB', 'MP-WEIXIN']) {
         assert.equal(observers[2].closed, true)
     })
 }
+
+test('同页 60 条进度隔离改值，共用一个帧和一个视口检查，隐藏及卸载无残留', async t => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
+    const frames = new Set(), timeouts = new Set()
+    replace(t, globalThis, 'requestAnimationFrame', fn => { frames.add(fn); return fn })
+    replace(t, globalThis, 'cancelAnimationFrame', fn => frames.delete(fn))
+    const schedule = setTimeout, cancel = clearTimeout
+    t.mock.method(globalThis, 'setTimeout', (fn, ms) => {
+        const id = schedule(() => { timeouts.delete(id); fn() }, ms)
+        timeouts.add(id)
+        return id
+    })
+    t.mock.method(globalThis, 'clearTimeout', id => { timeouts.delete(id); cancel(id) })
+    const page = {}
+    let reads = 0, hides = 0, shows = 0
+    const Progress = await loadComponent(mioSource('components/mio-progress/mio-progress.uvue'), {
+        onPageHide(fn) { page.hide = fn; hides++ }, onPageShow(fn) { page.show = fn; shows++ }
+    })
+    const live = ref(true)
+    const items = Array.from({ length: 60 }, () => configNode(Progress, { value: 12 }))
+    mountConfigTree(t, () => live.value ? items.map(item => item.render()) : [])
+    for (const item of items) item.state.rail.value = markRaw({ async getBoundingClientRectAsync() {
+        reads++
+        return { top: 0, left: 0, width: 320, height: 44 }
+    } })
+    await flush()
+    const sample = () => [frames.size, timeouts.size]
+    assert.deepEqual([hides, shows, reads], [1, 1, 60])
+    assert.deepEqual(sample(), [0, 0])
+    const still = items[1].state.layers.value
+    items[0].props.value = 82
+    await nextTick()
+    assert.equal(items[1].state.layers.value, still)
+    assert.equal(reads, 60)
+    for (let n = 0; n < 20; n++) {
+        for (const item of items) Object.assign(item.props, { value: n % 2 ? 10 : 90, pulse: true })
+        await flush()
+        assert.deepEqual(sample(), [1, 1])
+        page.hide()
+        await flush()
+        assert.deepEqual(sample(), [0, 0])
+        page.show()
+        await flush()
+        assert.deepEqual(sample(), [0, 1])
+        for (const item of items) item.props.pulse = false
+        await flush()
+        assert.deepEqual(sample(), [0, 0])
+    }
+    // 每实例首帧只量一次，之后每轮开启脉冲和重新显示各量一次。
+    assert.equal(reads, 60 * (1 + 2 * 20))
+    for (const item of items) Object.assign(item.props, { value: 45, pulse: true })
+    await flush()
+    live.value = false
+    await flush()
+    assert.deepEqual(sample(), [0, 0])
+})
+
+test('App 首次布局为空时复用视口复测恢复雾层宽度，无尺寸观察器也能响应换宽', async t => {
+    const { state, set, tick } = await fixture(t)
+    replace(t, uni, 'getWindowInfo', () => ({ windowWidth: 320, windowHeight: 600 }))
+    let width = 0, reads = 0
+    state.rail.value = markRaw({ async getBoundingClientRectAsync() {
+        reads++
+        return { left: 0, top: 0, width, height: 28 }
+    } })
+    await set({ thick: true, phase: 'preparing' })
+    assert.equal(reads, 1)
+    assert.equal(state.length.value, 0)
+    width = 240
+    await tick(250)
+    assert.equal(state.length.value, width)
+    assert.equal(reads, 2)
+    width = 270
+    await tick(250)
+    assert.equal(state.length.value, width)
+    assert.equal(reads, 3)
+})

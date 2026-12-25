@@ -431,41 +431,29 @@ for (const vertical of [false, true]) {
     })
 }
 
-test('微信进度条捕获横拖位移，折返时继续拦截页面滚动，纵向起手与静态进度条放行', async t => {
-    const file = mioSource('components/mio-progress/mio-progress.uvue')
-    const mp = preprocess(file, weixin)
-    assert.match(mp, /mio-progress-rail[^>]*@touchmove\.capture="touchMove"/)
-    assert.match(mp, /mio-progress-hit[^>]*:data-axis="props.pressable \? 'x' : ''"[^>]*@touchmove="dragGuard.move"/)
-    const { state, props } = await mount(t, 'progress', {}, {
+test('微信进度条只响应按压，不拦截横滑和纵滚，过阈值后折返也不再展开', async t => {
+    const mp = preprocess(mioSource('components/mio-progress/mio-progress.uvue'), weixin)
+    assert.match(mp, /mio-progress-rail[^>]*@touchmove="touchMove"/)
+    assert.doesNotMatch(mp, /dragGuard|drag-guard|touchmove\.(capture|stop|prevent)/)
+    const { state, props } = await mount(t, 'progress', { value: 60 }, {
         onPageShow() {}, onPageHide() {}
     }, {}, weixin)
-    state.rail.value = { getBoundingClientRectAsync: async () => ({ top: 0, left: 0, width: 300, height: 44 }) }
-    await flush()
-    const storage = {}
-    const owner = { getState: () => storage }
-    function send(kind, x, y) {
+    function event(x, y) {
         const p = point(x, y)
-        const dataset = { axis: state.props.pressable ? 'x' : '', slop: state.DRAG_SLOP }
-        const event = { currentTarget: { dataset }, touches: kind === 'finish' ? [] : [p], changedTouches: [p] }
-        const handler = { start: state.touchStart, move: state.touchMove, finish: state.touchEnd }[kind]
-        handler(event)
-        return guard[kind](event, owner) === false
+        return { touches: [p], changedTouches: [p], preventDefault: assert.fail, stopPropagation: assert.fail }
     }
-    send('start', 80, 20)
-    assert.equal(send('move', 83, 21), false)
-    assert.equal(send('move', 110, 22), true)
-    assert.equal(send('move', 80, 39), true)
-    assert.equal(state.finger.value, 80)
-    send('finish', 80, 39)
-    assert.equal(storage.mioDrag, null)
-    send('start', 80, 20)
-    assert.equal(send('move', 81, 30), false)
-    assert.equal(send('move', 125, 31), false)
-    assert.equal(state.finger.value, null)
-    send('finish', 125, 31)
+    for (const [x, y] of [[100, 20], [80, 40]]) {
+        state.touchStart(event(80, 20))
+        state.touchMove(event(83, 21))
+        assert.equal(state.held.value, true)
+        state.touchMove(event(x, y))
+        state.touchMove(event(80, 20))
+        assert.equal(state.held.value, false)
+        state.touchEnd({ ...event(x, y), touches: [] })
+        assert.equal(state.fill.value, 60)
+    }
     props.pressable = false
     await flush()
-    send('start', 80, 20)
-    assert.equal(send('move', 130, 20), false)
-    assert.equal(state.finger.value, null)
+    state.touchStart(event(80, 20))
+    assert.equal(state.held.value, false)
 })
