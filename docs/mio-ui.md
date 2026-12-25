@@ -1,8 +1,8 @@
 # Mio UI 接入与迁移
 
-Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和完整类型。当前[发布清单](../scripts/mio-components.json)包含 57 个组件。原有模块 ID、标签、导入路径和属性默认值沿用原标准版。
+Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和完整类型。随包组件以[发布清单](../scripts/mio-components.json)为准。原有模块 ID、标签、导入路径和属性默认值沿用原标准版。
 
-[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。Mio UI 随包提供 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块)、[Switch](#开关) 和 [Progress](#进度条) 的自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
+[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。Mio UI 随包提供 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块)、[Switch](#开关)、[Progress](#进度条) 和 [ProgressCircle](#环形进度条) 的自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
 
 ## 在本仓库开发
 

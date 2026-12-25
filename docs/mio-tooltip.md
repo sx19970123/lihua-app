@@ -2,7 +2,7 @@
 
 [组件入口](../components/mio-tooltip/mio-tooltip.uvue) · [公开类型](../components/mio-tooltip/types.ts) · [文字提示 Demo](../pages/component/tooltip.uvue)
 
-`mio-tooltip` 在图标、文字或移动目标旁显示一段简短说明。气泡不占布局空间，不接收点击，不挂遮罩，不接管返回键。需要按钮、菜单或滚动内容时使用 [Popover](./mio-ui.md#长按预览仓库开发版)。
+`mio-tooltip` 在图标、文字或移动目标旁显示一段简短说明。气泡不占布局空间，不接收点击，不挂遮罩，不接管返回键。需要按钮、菜单或滚动内容时使用 [Popover](./mio-ui.md#普通弹出层与动态锚点)。
 
 ## 从三个用法看接口
 

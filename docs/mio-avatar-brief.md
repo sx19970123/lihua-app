@@ -1,6 +1,6 @@
-# Mio Avatar 与 AvatarGroup 实现任务
+# Mio Avatar 与 AvatarGroup 原始需求
 
-请在当前 lihua-app 仓库直接实现 `mio-avatar` 和 `mio-avatar-group`，包括示例、测试、文档和实际可运行的验证。设计已确认，先检查仓库现状，按下述设计落地。若已有部分实现，在其基础上补齐，保留工作区其他改动。
+> 首轮开发已结束。本文保留当时的设计要求和验收依据。当前用法见[头像与头像组](./mio-ui.md#头像与头像组)，实现与验证见[头像组说明](./mio-avatar-group.md)。
 
 ## 先看交互原型
 

@@ -1,6 +1,8 @@
 # Mio UI 存量组件逐项打磨
 
-**第四批 [17 ProgressCircle 环形进度条](#progresscircle-环形进度条) 已统一到 Motion，下一步核对配置继承。** [16 Progress](#progress-进度条) 已接入左侧读数、按压展开、云雾和配置继承。[15 CountDown](#countdown-倒计时) 已联测 [14 CountTo](#通知计数动效) 和按钮冷却。[第三批](#第三批-加载与滚动) 已完成开发和首轮联测，见 [RefreshScroll 验证记录](#refreshscroll-刷新与滚动)。第二批的 [06 Badge](#badge-徽标)、[07 Tag](#tag-标签)、[08 TagGroup](#taggroup-标签组) 和 [09 Text](#text-分阶段打磨) 已完成开发和首轮验证。TagGroup 已联测 Tag、Space 与 SpaceItem。真机及组合回归仍待补齐。
+**第四批 · 17 [ProgressCircle 环形进度条](#progresscircle-环形进度条)已完成 Motion 迁移，整体打磨仍在进行。** 下一步核对[配置继承](./mio-config-provider.md#逐组件进度)，再联测数字与进度组件。各端编译、运行及真机缺口见[五端记录](#五端记录)。
+
+01～16 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
 
 [执行方法](#每批怎么做) · [15 批总览](./todo.md#开发顺序与工期) · [逐组件验收表](#逐组件验收表) · [全库组合回归](#全库组合回归) · [五端记录](#五端记录) · [已知功能缺口](./todo.md#重点完善) · [配置字段](./mio-config-provider.md#逐组件进度) · [工期估算](#工期与周计划)
 
@@ -15,14 +17,6 @@
 | 3. 接入全局 Config | 按 [mio-config](../skills/mio-config/SKILL.md) 筛选可继承偏好。验证无配置、`createMio` 应用默认值、局部 Provider、显式 Props 和逐层撤销。保留 `false`、`0`、空字符串的语义 | 将实际字段、排除项和依据写进[配置表](./mio-config-provider.md#逐组件进度)。已有试点补测变化，无独立偏好写明原因 |
 
 **每项结束时**，更新示例、用法和回归用例，把页首的下一项移到下一个待核对组件。执行 `npm run mio:test`、`npm run mio:check`，涉及配置类型时加跑 `tsc -p scripts/mio-tests/tsconfig.config-types.json`。按[五端记录](#五端记录)填写环境、结果和未测项。批末只联测这批组件及直接关联的调用方。若修复了公共逻辑，同步复测受影响的其他组件。
-
-### 通知计数动效
-
-2026-12-23，14 CountTo 提前完成开发，保留原编号，第四批复用[运行记录](#数值与互动)。[数字动效示例](../pages/component/count-to.uvue)将同一份未读数交给 Stepper、完整读数与 Badge 的 `value`。Input 通过 `#append` 展示当前字数和固定的 `/100`。
-
-- `count` 和 `roll` 都使用 Mio Motion。时长、位移、虚化、回弹和错峰内置，不提供 `duration`。递增从低位开始，递减从高位开始。只有变化的数字会柔化并沿纵轴轻微过冲，字号保持不变。增减位数时原有数字跟随高位宽度移动。连发时每位只保留一个字，在速度最高时换字，居中时恢复清晰。方向和排版可[逐层覆盖和撤销](./mio-ui.md#应用与局部配置)。
-- [Stepper](./mio-stepper.md) 保留每 150 毫秒一档，编辑、折叠与关闭动效直接落位。[倒计时](./mio-count-down.md)固定向下滚动，重置、校准及恢复时直接显示。只有最新目标完成时才触发 CountTo 的 `finish`，后台不补发。
-- [徽标](#badge-徽标)直接复用逐位滚动。封顶时只处理加号的进出，同一封顶值保持静止。
 
 ### 用第二批的 Badge 示范一次检查
 
@@ -89,7 +83,7 @@
 | 08 [`tag-group`](../components/mio-tag-group/mio-tag-group.uvue) | 组与单项禁用和只读、跨页数量限制、改选通知 | 按压与改选均由 Tag 处理 | 复用 Tag 与 Space，逐级覆盖和撤销 | [待验证](#taggroup-标签组) · Codex-TagGroup · 2026-12-24 |
 | 09 [`text`](../components/mio-text/mio-text.uvue) | [手机排版、语义色、收展、复制与动效](#text-分阶段打磨) | 收展、跑马灯、扫光与换文已接入 | `motion`、`frameRate` | [待验证](#内容与布局) · Codex-Text · 2026-12-23 |
 
-**批末联测**　对照独立 Tag 和 TagGroup 生成的标签，核对长文本换行、关闭、改选次数和组配置撤销。用现有头像检查 Badge 定位，头像改动后在第 15 批复测。
+**批末联测**　对照独立 Tag 和 TagGroup 生成的标签，核对长文本换行、关闭、改选次数和组配置撤销。用现有头像检查 Badge 定位，头像改动后在第 5、7 批复测。
 
 ### Badge 徽标
 
@@ -220,6 +214,14 @@
 
 **批末联测**　在数字和进度动画中连续改值、置零、切后台再恢复，核对读数、末帧和结束事件。
 
+### 通知计数动效
+
+2026-12-23，14 CountTo 提前完成开发，保留原编号，第四批复用[运行记录](#数值与互动)。[数字动效示例](../pages/component/count-to.uvue)将同一份未读数交给 Stepper、完整读数与 Badge 的 `value`。Input 通过 `#append` 展示当前字数和固定的 `/100`。
+
+- `count` 和 `roll` 都使用 Mio Motion。时长、位移、虚化、回弹和错峰内置，不提供 `duration`。递增从低位开始，递减从高位开始。只有变化的数字会柔化并沿纵轴轻微过冲，字号保持不变。增减位数时原有数字跟随高位宽度移动。连发时每位只保留一个字，在速度最高时换字，居中时恢复清晰。方向和排版可[逐层覆盖和撤销](./mio-ui.md#应用与局部配置)。
+- [Stepper](./mio-stepper.md) 保留每 150 毫秒一档，编辑、折叠与关闭动效直接落位。[倒计时](./mio-count-down.md)固定向下滚动，重置、校准及恢复时直接显示。只有最新目标完成时才触发 CountTo 的 `finish`，后台不补发。
+- [徽标](#badge-徽标)直接复用逐位滚动。封顶时只处理加号的进出，同一封顶值保持静止。
+
 ### CountDown 倒计时
 
 2026-12-24 至 25 日，Codex-CountDown。[倒计时](./mio-count-down.md)和[按钮冷却](../scripts/mio-tests/button-countdown.mjs)共用计时逻辑。整数段由 CountTo 通过 Motion 向下滚动，小数秒直接换字。默认数字支持 `countDown.motion` 和 `countDown.tabularDigits`，已验证应用、平台、局部、显式 false 及逐层撤销。插槽和按钮保留独立展示设置。
@@ -253,82 +255,82 @@
 - **中断与换图**　Web 动态插入 160 × 112px 图片时，默认 48px 圆环调整为 56px，退场中移除图片后恢复独立圆环、读数或中心插槽。iOS 模拟器一次单帧截图只显示了部分退场圆环，后续用 768 帧录屏复核两种模式的正常退场、150ms 和 260ms 中断重试，未复现局部残留。六种尺寸从进行中切到收尾的首帧均已闭合。
 - **运行**　Edge 159 在 24、33、40、48、63、80px 六种尺寸下连续检查收尾前 10 帧，并用独立工程的[图片上传示例](../pages/component/progress-circle.uvue)验证失败重试、改尺寸、明暗主题和退场。iPhone 18 Pro 模拟器检查收尾闭合、内圆呼吸、短弧旋转与重试。HBuilderV 5.38.2026112503-alpha 宿主和独立安装工程通过五端编译，App 使用 Vapor 字节码。微信另通过 WXML、WXS、WXSS 编译。Android、鸿蒙、微信实际运行及各端真机功耗待复测。
 
-### 第五批 输入与操作
+### 第五批 基础与显隐
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 18 [`button`](../components/mio-button/mio-button.uvue) | 长文案、加载与弹层出口 | 按压取消和原生反馈 | [P5a 已接入](./mio-config-provider.md#p5a-验证记录)，不读 motion | [待核对](#输入与操作) |
-| 19 [`input`](../components/mio-input/mio-input.uvue) | 键盘、确认、清空后的焦点 | 密码强度切换和失焦 | 尺寸、形状、只读与禁用 | [待核对](#输入与操作) |
-| 20 [`code-input`](../components/mio-code-input/mio-code-input.uvue) | 粘贴、提交锁定与重试 | 光标与错误反馈的启停 | 格子样式，位数留给实例 | [待核对](#输入与操作) |
-| 21 [`stepper`](../components/mio-stepper/mio-stepper.uvue) | 步长、上下界与连续操作 | 收展和连续改值 | 尺寸、样式与禁用 | [待核对](#数值与互动) |
+| 19 [`motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) | 显隐状态与事件顺序 | 复测反向、重入和卸载 | 动效及单次刷新率 | [待核对](#动效与反馈) |
+| 20 [`mask`](../components/mio-mask/mio-mask.uvue) | 点击穿透与多层遮挡 | 与面板同进同退 | 必要动效下的遮挡时机 | [待核对](#弹层与提示) |
+| 21 [`modal`](../components/mio-modal/mio-modal.uvue) | 单按钮退出与确认加载 | 复测退场中重开 | 按钮布局、顺序与禁用例外 | [待核对](#弹层与提示) |
+| 22 [`avatar`](../components/mio-avatar/mio-avatar.uvue) | 图片失败、插槽和角标 | 复测圆角和内容切换 | [P5c 已接入](./mio-config-provider.md#p5b-与-p5c-验证记录)，复测尺寸和配色 | [待核对](#内容与布局) |
 
-**批末联测**　串联输入、清空、发送验证码、倒计时和失败重试。检查禁用期间的重复提交、键盘焦点及步进器受控回写。
+**批末联测**　验证遮罩与弹窗同步、退场中重开、确认加载和单按钮退出。另测 Avatar 的坏图回退与 Badge 定位。
 
-### 第六批 选择与开关
-
-| 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
-| --- | --- | --- | --- | --- |
-| 22 [`checkbox`](../components/mio-checkbox/mio-checkbox.uvue) | 缺值、半选及禁用态 | 勾选中途反向 | 尺寸与组禁用约束 | [待核对](#选择与分组) |
-| 23 [`checkbox-group`](../components/mio-checkbox-group/mio-checkbox-group.uvue) | 全选、反选、数量限制 | 批量改选时的子项反馈 | 排列方向、只读与子项覆盖 | [待核对](#选择与分组) |
-| 24 [`radio`](../components/mio-radio/mio-radio.uvue) | 重复点选和独立只读 | 选中回位与滚动取消 | 独立尺寸与组锁定 | [待核对](#选择与分组) |
-| 25 [`radio-group`](../components/mio-radio-group/mio-radio-group.uvue) | 选项变化与选中值回写 | 切换时新旧项交接 | 排列方向、组禁用和只读 | [待核对](#选择与分组) |
-| 26 [`switch`](../components/mio-switch/mio-switch.uvue) | 异步拒绝、锁定和解除 | 自绘已接入，复测拖动与震感 | [P5b 已接入](./mio-config-provider.md#p5b-与-p5c-验证记录)，核对跟手偏好 | [待核对](#列表与行内操作) |
-
-**批末联测**　用相同选项对照单项与成组用法，检查缺值、禁用、只读和外部回写。Switch 在等待确认时加锁再解除，旧确认应失效。
-
-### 第七批 列表与行内操作
+### 第六批 列表与菜单基础
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 27 [`ripple`](../components/mio-ripple/mio-ripple.uvue) | 边界裁切与触点定位 | 波纹扩散和滚动取消 | 核对绘制参数归属 | [待核对](#动效与反馈) |
-| 28 [`list`](../components/mio-list/mio-list.uvue) | 分组说明与内容布局 | 静态容器核对行反馈归属 | 核对偏好是否都归行 | [待核对](#列表与行内操作) |
-| 29 [`list-item`](../components/mio-list-item/mio-list-item.uvue) | 长标题、描述和内嵌操作 | 按压转滚动时取消 | 分隔线、缩进与按压开关 | [待核对](#列表与行内操作) |
-| 30 [`card`](../components/mio-card/mio-card.uvue) | 封面、内距与右侧操作 | 按压与选中状态分离 | hover 显式关闭与撤销 | [待核对](#输入与操作) |
-| 31 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | 确认、加载、取消与移除 | 侧滑、回位和列表补位 | 禁用、分隔线与展开中撤销 | [待核对](#列表与行内操作) |
+| 23 [`ripple`](../components/mio-ripple/mio-ripple.uvue) | 边界裁切与触点定位 | 波纹扩散和滚动取消 | 核对绘制参数归属 | [待核对](#动效与反馈) |
+| 24 [`list`](../components/mio-list/mio-list.uvue) | 分组说明与内容布局 | 静态容器核对行反馈归属 | 核对偏好是否都归行 | [待核对](#列表与行内操作) |
+| 25 [`list-item`](../components/mio-list-item/mio-list-item.uvue) | 长标题、描述和内嵌操作 | 按压转滚动时取消 | 分隔线、缩进与按压开关 | [待核对](#列表与行内操作) |
+| 26 [`menu`](../components/mio-menu/mio-menu.uvue) | 子菜单和滑选 | 收展与选项切换 | 动效与轻震解耦 | [待核对](#菜单与预览) |
+| 27 [`popover`](../components/mio-popover/mio-popover.uvue) | 预览、锚点与异步关闭 | 开合和重定位 | 宽度与自适应恢复 | [待核对](#菜单与预览) |
 
-**批末联测**　在[通知设置](../pages/index/index.uvue)和侧滑示例中交替点整行、操作开关、横滑和竖滚，核对事件归属、按压取消与删除补位。
+**批末联测**　在列表中按下后转为滚动，核对波纹取消。打开多级菜单，检查子面板定位、收展和异步换项。
 
-### 第八批 拖动与评分
-
-| 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
-| --- | --- | --- | --- | --- |
-| 32 [`slider`](../components/mio-slider/mio-slider.uvue) | 双把手、跨档和受控回写 | 自绘已接入，复测重抓与回位 | 形状、轻震与跟手偏好 | [待核对](#数值与互动) |
-| 33 [`rate`](../components/mio-rate/mio-rate.uvue) | 半星、滑动与提交 | 粒子接力和取消 | 步长归实例，核对粒子与轻震 | [待核对](#数值与互动) |
-| 34 [`reaction`](../components/mio-reaction/mio-reaction.uvue) | 点赞撤回与快速切换 | 粒子重入和回位 | 颜色、粒子与轻震 | [待核对](#数值与互动) |
-
-**批末联测**　对照慢拖、快速折返、越界、取消和父级拒绝回写，检查跨档或重复点击时有无多余触感，必要动效仍能表达最终值。
-
-### 第九批 导航与翻页
+### 第七批 头像与图片
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 35 [`segmented`](../components/mio-segmented/mio-segmented.uvue) | 系统与自绘切换 | 指示器跟手与吸附 | 形状、弹性与轻震 | [待核对](#导航与翻页) |
-| 36 [`swiper`](../components/mio-swiper/mio-swiper.uvue) | 有界翻页、循环与 Tabs 联动 | 拖动折返和吸附接管 | 动效偏好不改变逻辑页 | [待核对](#导航与翻页) |
-| 37 [`tabs`](../components/mio-tabs/mio-tabs.uvue) | 长标题、禁用页与动态换项 | 指示器与轮播折返同步 | 样式、选中色与边缘渐隐 | [待核对](#导航与翻页) |
-| 38 [`steps`](../components/mio-steps/mio-steps.uvue) | 步骤变化与状态表达 | 快速跨步和反向 | 必要动效仍显示当前步骤 | [待核对](#导航与翻页) |
+| 28 [`avatar-group`](../components/mio-avatar-group/mio-avatar-group.uvue) | 溢出计数、成员变更与名片 | 复测聚焦、重排与展开中断 | [P5c 已接入](./mio-config-provider.md#p5b-与-p5c-验证记录)，复测组内继承 | [待核对](#内容与布局) |
+| 29 [`swiper`](../components/mio-swiper/mio-swiper.uvue) | 有界翻页、循环与 Tabs 联动 | 拖动折返和吸附接管 | 动效偏好不改变逻辑页 | [待核对](#导航与翻页) |
+| 30 [`tabs`](../components/mio-tabs/mio-tabs.uvue) | 长标题、禁用页与动态换项 | 指示器与轮播折返同步 | 样式、选中色与边缘渐隐 | [待核对](#导航与翻页) |
+| 31 [`image-cropper`](../components/mio-image-cropper/mio-image-cropper.uvue) | 裁剪边界、换图与导出 | 复测镜像、旋转和缩放接管 | 核对刷新率的实际执行层 | [待核对](#加载与图片) |
 
-**批末联测**　用 [Tabs 示例](../pages/component/tabs.uvue)验证滑动中反向、禁用页、窗口变宽和动态换项。核对最终页、指示器与事件次数。
+**批末联测**　用 [Tabs 示例](../pages/component/tabs.uvue)验证滑动中反向、禁用页、窗口变宽和动态换项。核对最终页、指示器与事件次数。串联裁剪、换图、加载失败和头像回退。复测 Badge 定位、头像组计数配色、展开与成员名片，再核对焦点和触区。
 
-### 第十批 显隐与弹窗
-
-| 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
-| --- | --- | --- | --- | --- |
-| 39 [`motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) | 显隐状态与事件顺序 | 复测反向、重入和卸载 | 动效及单次刷新率 | [待核对](#动效与反馈) |
-| 40 [`mask`](../components/mio-mask/mio-mask.uvue) | 点击穿透与多层遮挡 | 与面板同进同退 | 必要动效下的遮挡时机 | [待核对](#弹层与提示) |
-| 41 [`modal`](../components/mio-modal/mio-modal.uvue) | 单按钮退出与确认加载 | 复测退场中重开 | 按钮布局、顺序与禁用例外 | [待核对](#弹层与提示) |
-| 42 [`transition`](../components/mio-transition/mio-transition.uvue) | 盘点剩余调用方 | 迁出旧显隐路径后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
-
-**批末联测**　验证遮罩与弹窗同步、退场中重开及单按钮退出。核对[验证码弹窗](../components/captcha/index.uvue)和[原版动效对照](../pages/component/motion/reference.uvue)的旧引用，迁移并回归前保留 Transition。
-
-### 第十一批 抽屉与提示
+### 第八批 弹层与提示
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 43 [`sheet`](../components/mio-sheet/mio-sheet.uvue) | 键盘、滚动与关闭入口 | 拖动交接和回弹 | 边距、圆角与关闭按钮 | [待核对](#弹层与提示) |
-| 44 [`sheet-stack`](../components/mio-sheet-stack/mio-sheet-stack.uvue) | 多层返回与操作范围 | 层间联动和中断 | 层间偏移及撤销 | [待核对](#弹层与提示) |
-| 45 [`tooltip`](../components/mio-tooltip/mio-tooltip.uvue) | 锚点定位和边界避让 | 快速显隐、离页清理 | 位置、偏移与禁用 | [待核对](#弹层与提示) |
+| 32 [`sheet`](../components/mio-sheet/mio-sheet.uvue) | 键盘、滚动与关闭入口 | 拖动交接和回弹 | 边距、圆角与关闭按钮 | [待核对](#弹层与提示) |
+| 33 [`sheet-stack`](../components/mio-sheet-stack/mio-sheet-stack.uvue) | 多层返回与操作范围 | 层间联动和中断 | 层间偏移及撤销 | [待核对](#弹层与提示) |
+| 34 [`tooltip`](../components/mio-tooltip/mio-tooltip.uvue) | 锚点定位和边界避让 | 快速显隐、离页清理 | 位置、偏移与禁用 | [待核对](#弹层与提示) |
+| 35 [`transition`](../components/mio-transition/mio-transition.uvue) | 盘点剩余调用方 | 迁出旧显隐路径后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
 
-**批末联测**　复测抽屉滚动与拖动交接、键盘避让、逐层返回和关闭入口。另测提示锚点移动、边界避让和离页清理。
+**批末联测**　复测抽屉滚动与拖动交接、键盘避让、逐层返回和关闭入口。另测提示锚点移动、边界避让和离页清理。核对[验证码弹窗](../components/captcha/index.uvue)和[原版动效对照](../pages/component/motion/reference.uvue)的旧引用，迁移并回归前保留 Transition。
+
+### 第九批 菜单与预览
+
+| 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
+| --- | --- | --- | --- | --- |
+| 36 [`popover-trigger`](../components/mio-popover-trigger/mio-popover-trigger.uvue)（源码） | 长按与普通点击区分 | 抬升取消和滚动让位 | 长按禁用与轻震 | [待核对](#菜单与预览) |
+| 37 [`button-menu`](../components/mio-button-menu/mio-button-menu.uvue)（源码） | 空菜单、加载和原生回退 | 核对内置按钮反馈 | 包装层与 Button 的优先级 | [待核对](#菜单与预览) |
+| 38 [`context-menu`](../components/mio-context-menu/mio-context-menu.uvue)（源码） | 预览位置与操作取消 | 核对预览和菜单联动 | 内容宽度与撤销 | [待核对](#菜单与预览) |
+
+**批末联测**　检查锚点重定位、长按转滑选、进入子菜单和异步返回。三项清单外组件在源码工程验证，另查发布包内的 Popover 与 Menu 能独立运行。
+
+### 第十批 布局与导航
+
+| 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
+| --- | --- | --- | --- | --- |
+| 39 [`card`](../components/mio-card/mio-card.uvue) | 封面、内距与右侧操作 | 按压与选中状态分离 | hover 显式关闭与撤销 | [待核对](#输入与操作) |
+| 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | 确认、加载、取消与移除 | 侧滑、回位和列表补位 | 禁用、分隔线与展开中撤销 | [待核对](#列表与行内操作) |
+| 41 [`segmented`](../components/mio-segmented/mio-segmented.uvue) | 系统与自绘切换 | 指示器跟手与吸附 | 形状、弹性与轻震 | [待核对](#导航与翻页) |
+| 42 [`steps`](../components/mio-steps/mio-steps.uvue) | 步骤变化与状态表达 | 快速跨步和反向 | 必要动效仍显示当前步骤 | [待核对](#导航与翻页) |
+
+**批末联测**　在[通知设置](../pages/index/index.uvue)和侧滑示例中交替点整行、操作开关、横滑和竖滚，核对事件归属、按压取消与删除补位。复测分段切换和步骤快速折返。
+
+### 第十一批 其他交互与收展
+
+| 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
+| --- | --- | --- | --- | --- |
+| 43 [`reaction`](../components/mio-reaction/mio-reaction.uvue) | 点赞撤回与快速切换 | 粒子重入和回位 | 颜色、粒子与轻震 | [待核对](#数值与互动) |
+| 44 [`tree`](../components/mio-tree/mio-tree.uvue) | 重复提交、异步子节点与半选 | 嵌套收展、重入与高度联动 | 只读、搜索框尺寸及动效 | [待核对](#选择与分组) |
+| 45 [`resize-transition`](../components/mio-resize-transition/mio-resize-transition.uvue) | 核对 Tree、Menu 等依赖 | 收展迁至使用方后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
+
+**批末联测**　检查连续点赞和保存失败回退。对照 Tree 的外层高度通知与 Menu 的直接引用，验证异步换项、嵌套收展和快速折返。调用方迁移及[高度过渡示例](../pages/component/resize-transition.uvue)回归完成前保留兼容路径。
 
 ### 第十二批 滚轮与日期
 
@@ -342,36 +344,36 @@
 
 **批末联测**　从单列禁用项、联动换列测到跨月边界和时间限制，核对取消、回填和外部改值。分别验证无配置与显式中档。
 
-### 第十三批 树与菜单收展
+### 第十三批 开关与数值
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 51 [`tree`](../components/mio-tree/mio-tree.uvue) | 重复提交、异步子节点与半选 | 嵌套收展、重入与高度联动 | 只读、搜索框尺寸及动效 | [待核对](#选择与分组) |
-| 52 [`menu`](../components/mio-menu/mio-menu.uvue) | 子菜单和滑选 | 收展与选项切换 | 动效与轻震解耦 | [待核对](#菜单与预览) |
-| 53 [`resize-transition`](../components/mio-resize-transition/mio-resize-transition.uvue) | 核对 Tree、Menu 等依赖 | 收展迁至使用方后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
+| 51 [`switch`](../components/mio-switch/mio-switch.uvue) | 异步拒绝、锁定和解除 | 自绘已接入，复测拖动与震感 | [P5b 已接入](./mio-config-provider.md#p5b-与-p5c-验证记录)，核对跟手偏好 | [待核对](#列表与行内操作) |
+| 52 [`slider`](../components/mio-slider/mio-slider.uvue) | 双把手、跨档和受控回写 | 自绘已接入，复测重抓与回位 | 形状、轻震与跟手偏好 | [待核对](#数值与互动) |
+| 53 [`rate`](../components/mio-rate/mio-rate.uvue) | 半星、滑动与提交 | 粒子接力和取消 | 步长归实例，核对粒子与轻震 | [待核对](#数值与互动) |
 
-**批末联测**　对照 Tree 的外层高度通知与 Menu 的直接引用，验证异步换项、嵌套收展和快速折返。调用方迁移及[高度过渡示例](../pages/component/resize-transition.uvue)回归完成前保留兼容路径。
+**批末联测**　对照慢拖、快速折返、越界、取消和父级拒绝回写，检查跨档或重复点击时有无多余触感，必要动效仍能表达最终值。Switch 在等待确认时加锁再解除，旧确认应失效。
 
-### 第十四批 浮层与菜单入口
-
-| 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
-| --- | --- | --- | --- | --- |
-| 54 [`popover`](../components/mio-popover/mio-popover.uvue) | 预览、锚点与异步关闭 | 开合和重定位 | 宽度与自适应恢复 | [待核对](#菜单与预览) |
-| 55 [`popover-trigger`](../components/mio-popover-trigger/mio-popover-trigger.uvue)（源码） | 长按与普通点击区分 | 抬升取消和滚动让位 | 长按禁用与轻震 | [待核对](#菜单与预览) |
-| 56 [`button-menu`](../components/mio-button-menu/mio-button-menu.uvue)（源码） | 空菜单、加载和原生回退 | 核对内置按钮反馈 | 包装层与 Button 的优先级 | [待核对](#菜单与预览) |
-| 57 [`context-menu`](../components/mio-context-menu/mio-context-menu.uvue)（源码） | 预览位置与操作取消 | 核对预览和菜单联动 | 内容宽度与撤销 | [待核对](#菜单与预览) |
-
-**批末联测**　检查锚点重定位、长按转滑选、进入子菜单和异步返回。三项清单外组件在源码工程验证，另查发布包内的 Popover 与 Menu 能独立运行。
-
-### 第十五批 图片与头像
+### 第十四批 单选与复选
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 58 [`image-cropper`](../components/mio-image-cropper/mio-image-cropper.uvue) | 裁剪边界、换图与导出 | 复测镜像、旋转和缩放接管 | 核对刷新率的实际执行层 | [待核对](#加载与图片) |
-| 59 [`avatar`](../components/mio-avatar/mio-avatar.uvue) | 图片失败、插槽和角标 | 复测圆角和内容切换 | [P5c 已接入](./mio-config-provider.md#p5b-与-p5c-验证记录)，复测尺寸和配色 | [待核对](#内容与布局) |
-| 60 [`avatar-group`](../components/mio-avatar-group/mio-avatar-group.uvue) | 溢出计数、成员变更与名片 | 复测聚焦、重排与展开中断 | [P5c 已接入](./mio-config-provider.md#p5b-与-p5c-验证记录)，复测组内继承 | [待核对](#内容与布局) |
+| 54 [`checkbox`](../components/mio-checkbox/mio-checkbox.uvue) | 缺值、半选及禁用态 | 勾选中途反向 | 尺寸与组禁用约束 | [待核对](#选择与分组) |
+| 55 [`checkbox-group`](../components/mio-checkbox-group/mio-checkbox-group.uvue) | 全选、反选、数量限制 | 批量改选时的子项反馈 | 排列方向、只读与子项覆盖 | [待核对](#选择与分组) |
+| 56 [`radio`](../components/mio-radio/mio-radio.uvue) | 重复点选和独立只读 | 选中回位与滚动取消 | 独立尺寸与组锁定 | [待核对](#选择与分组) |
+| 57 [`radio-group`](../components/mio-radio-group/mio-radio-group.uvue) | 选项变化与选中值回写 | 切换时新旧项交接 | 排列方向、组禁用和只读 | [待核对](#选择与分组) |
 
-**批末联测**　串联裁剪、换图、加载失败和头像回退。复测 Badge 定位、头像组计数配色、展开与成员名片，再核对焦点和触区。
+**批末联测**　用相同选项对照单项与成组用法，检查缺值、禁用、只读和外部回写。
+
+### 第十五批 输入与编辑
+
+| 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
+| --- | --- | --- | --- | --- |
+| 58 [`input`](../components/mio-input/mio-input.uvue) | 键盘、确认、清空后的焦点 | 密码强度切换和失焦 | 尺寸、形状、只读与禁用 | [待核对](#输入与操作) |
+| 59 [`code-input`](../components/mio-code-input/mio-code-input.uvue) | 粘贴、提交锁定与重试 | 光标与错误反馈的启停 | 格子样式，位数留给实例 | [待核对](#输入与操作) |
+| 60 [`stepper`](../components/mio-stepper/mio-stepper.uvue) | 步长、上下界与连续操作 | 收展和连续改值 | 尺寸、样式与禁用 | [待核对](#数值与互动) |
+
+**批末联测**　串联输入、清空、发送验证码、倒计时和失败重试。检查禁用期间的重复提交、键盘焦点及步进器受控回写。回到 Tree 复测搜索框、清空和筛选。
 
 ## 全库组合回归
 
@@ -401,7 +403,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 - Web 的 375px 浅色与 320px 深色视口均无横向溢出。Web 和微信逐项操作[示例](../pages/component/config-provider.uvue)，共享按钮同步切换尺寸和圆角，显式指定属性的恢复按钮保持小号与标准圆角。微信实测共享按钮高依次为 44、52、32、44px，恢复按钮始终为 32px。
 - Web 与 iOS 模拟器另测无插件布局，240px 宽的父容器中，套入 Provider 前后三个子节点尺寸及横坐标一致。真机待按 [P4 步骤](./mio-config-provider.md#p4-验证记录)补测以上场景。动态主题实验使用独立插件，单独记录。
 
-[P5 组合回归](./mio-config-provider.md#p5-回归验证)补测了禁用时的弹层出口、Switch 确认中加锁及 AvatarGroup 计数配色。Web、微信开发者工具、Android 真机和 iOS 模拟器通过，鸿蒙仅编译。Switch 的形变、触感调用与跟手偏好，Avatar 的圆角与内容过渡降级，AvatarGroup 的聚焦、收展、重排和名片锚点均有[P5 专项记录](./mio-config-provider.md#p5b-与-p5c-验证记录)。Modal 和 Sheet 分别在第 10、11 批逐项验收。
+[P5 组合回归](./mio-config-provider.md#p5-回归验证)补测了禁用时的弹层出口、Switch 确认中加锁及 AvatarGroup 计数配色。Web、微信开发者工具、Android 真机和 iOS 模拟器通过，鸿蒙仅编译。Switch 的形变、触感调用与跟手偏好，Avatar 的圆角与内容过渡降级，AvatarGroup 的聚焦、收展、重排和名片锚点均有[P5 专项记录](./mio-config-provider.md#p5b-与-p5c-验证记录)。Modal 和 Sheet 分别在第 5、8 批逐项验收。
 
 ### 输入与操作
 
@@ -568,16 +570,13 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 ## 工期与周计划
 
-原估算为 **18～25 个开发日**。第一批结束后，按三项工作和五端复测的实际耗时重估。按每周 5 个开发日计算，四周约 20 天，必要时延至第五周。Motion 引擎专项、已交付的头像开发和后续 Select 单独估算。设备齐备、已有验证可直接复用时约 15 天，多端原生执行层需要反复修复时约 30～35 天。
+截至 2026-12-25，按 12 月 21 日 Icon 初评至 25 日 Progress 首轮完成的 5 天计算，16 个组件完成首轮，平均每天 3.2 个。剩余 44 个含正在打磨的 ProgressCircle。按相同速度约需 14 天。提交集中在 22～25 日，部分工作跨日，按记录跨度估算。
 
-每周按实际完成的组件和未测平台更新进度。批次反映依赖顺序，复杂组件可以跨周。全库组合回归单独预留时间。
-
-| 进度 | 本段工作 | 复核重点 |
+| 剩余工作 | 预计开发日 | 复核重点 |
 | --- | --- | --- |
-| 第 1～4 批 | 配置、布局、标记、加载、数字与进度 | 确认共用的展示、反馈和数值更新行为，记录首批耗时 |
-| 第 5～8 批 | 输入、选择、列表与手势 | 外部回写、滚动取消、状态切换和触感 |
-| 第 9～12 批 | 导航、弹层、滚轮与日期 | 页面联动、中断、嵌套滚动与系统回退 |
-| 第 13～15 批 | 树与菜单收展、浮层入口、图片与头像 | 旧调用方迁移、菜单层级、换图与名片定位 |
-| 全库组合回归 | 11 组跨批场景、配置入口和独立交付 | 汇总五端证据、复测公共缺陷和性能，对照发布包 |
+| 第 4 批收尾及第 5～7 批 | 4～5 | 复用配置试点与 Motion 迁移结果，联测弹窗、菜单、头像组和裁剪器 |
+| 第 8～11 批 | 5～6 | 多层手势、菜单异步返回、树的高度通知与旧过渡兼容 |
+| 第 12～15 批 | 6～8 | 日期边界、连续改值、组约束、键盘与提交 |
+| 全库回归与交付 | 3～5 | 补真机验证，检查配置入口、11 组跨批场景和独立安装包 |
 
-各项工作量初估为功能与 API 5～7 天、视觉与交互 3～4 天、Motion 接入 4～6 天、五端测试与适配 5～7 天、Motion 底层修复 3～5 天、全库回归与交付检查 2～3 天。开发时同步接入和实测，同一次修复可覆盖多个组件，以上估算有重叠。每周根据已验收的组件、剩余平台和阻塞缺陷调整，按验收结果决定何时恢复新增。
+预计首轮打磨还需 **15～19 个开发日**，含集中回归共 **18～24 个开发日**。按每周 5 个开发日约 4～5 周。假设设备可用且能复用既有验证，未计设备等待、大规模原生返工或新表单组件开发。每周按实际完成数和未测平台复核。

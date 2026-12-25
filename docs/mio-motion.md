@@ -25,6 +25,8 @@
 
 ## 先做什么
 
+当前处于第 6 步，按[逐组件验收表](./mio-component-polish.md)推进。待补的设备验证见[Motion 专项](./todo.md#当前专项-mio-motion)。下表保留引擎开发顺序。
+
 **Android 已接入，[真机验证记录](#android-真机验证)见下文。** 独立 Motion 和随 UI 分发的 Motion 都已在 Android 12 上运行。高刷机型和 Android 12 以下的绘制仍待验证。鸿蒙已接入 [ArkTS 执行层](#鸿蒙真机验证)。
 
 **5.7 [渐变与遮罩](#渐变遮罩与文字拆分)已在 Android、鸿蒙、iOS、Web 和微信小程序完成实现与首轮回归。** [Slider 与 Switch](#首版联动回归)的自绘手势和动效已全部迁移到 Motion，调试页的[划卡验证](./mio-motion-swipe-deck.md#通过条件)已结束，维护者已确认 [ImageCropper 通用时钟首轮体验](#裁剪器首轮真机验证)。新基座和手机仍需[集中复测](#一次真机复测)。存量动效随[组件打磨](./mio-component-polish.md#逐组件验收表)逐项迁移，拆字和扫光在[第 2 批](./mio-component-polish.md#第二批-标记与文本)检查 Text 时评估。
@@ -713,7 +715,7 @@ const drag = motion.bindDrag(hitArea, {
 
 ## 存量动效与迁移顺序
 
-组件迁移按[逐组件验收表](./mio-component-polish.md#逐组件验收表)执行。第 10 批检查旧显隐过渡，第 13 批检查旧高度过渡。使用方完成迁移并通过回归后再评估退役。下表保留引擎打样时的五组场景，供核对原有行为。已迁移的 Modal、Calendar、ImageCropper、Slider 和 Switch 在对应批次复测，划卡示例不计入迁移清单。调用子组件的页面与组合组件另做联动回归。
+组件迁移按[逐组件验收表](./mio-component-polish.md#逐组件验收表)执行。第 8 批检查旧显隐过渡，第 11 批检查旧高度过渡。使用方完成迁移并通过回归后再评估退役。下表保留引擎打样时的五组场景，供核对原有行为。已迁移的 Modal、Calendar、ImageCropper、Slider 和 Switch 在对应批次复测，划卡示例不计入迁移清单。调用子组件的页面与组合组件另做联动回归。
 
 迁移前按 56 个组件源码目录核对，包含 5 个尚未发布的菜单与预览组件。Android 分支中，18 个组件自身有脚本逐帧路径，12 个有 CSS 动画路径，含 Lite 与回退实现。ImageCropper、SwipeAction、Tree 两类都有，合计 27 个。另列微信 WheelPicker 的回位动画。
 
