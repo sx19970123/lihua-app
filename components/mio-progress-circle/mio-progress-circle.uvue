@@ -1,21 +1,22 @@
 <template>
 	<view ref="root" class="mio-progress-circle" :class="[props.rootClass, { 'mio-progress-circle-wrap': attached && !rootStyle.width }]" :style="rootStyle">
 		<slot />
-		<view v-if="shown" class="mio-progress-circle-layer">
-			<!-- #ifdef APP-ANDROID -->
-			<view v-if="accelerated" ref="surface" class="mio-progress-circle-surface" />
-			<!-- #endif -->
-			<template v-if="!accelerated">
-				<view v-if="masked" class="mio-progress-circle-mask" :style="{ opacity: maskOpacity }" />
-				<canvas :id="canvasId" type="2d" class="mio-progress-circle-canvas" :style="canvasStyle" />
-				<!-- #ifdef APP-ANDROID -->
-				<!-- 先准备透明的圆形边框，避免同时完成的缩略图在首帧集中创建节点。 -->
-				<view v-if="attached" class="mio-progress-circle-exit" :style="exitStyle.outer" />
-				<view v-if="attached && !ring" class="mio-progress-circle-exit" :style="exitStyle.center" />
-				<!-- #endif -->
-			</template>
-			<view ref="center" v-if="ring && (accelerated || !!slots.center || colors.icon || label)" class="mio-progress-circle-center"
-				:class="{ 'mio-progress-circle-custom': !!slots.center }" :style="centerStyle">
+		<view v-if="shown" ref="layer" :flatten="false" class="mio-progress-circle-layer">
+			<view v-if="masked" class="mio-progress-circle-mask" />
+			<view ref="face" :flatten="false" class="mio-progress-circle-face" :style="faceStyle">
+				<view class="mio-progress-circle-track" :style="trackStyle" />
+				<view ref="piece" :flatten="false" class="mio-progress-circle-piece" :style="pieceStyle">
+					<circle-sweep v-if="phase !== 'preparing'" :value="value" :animated="active && phase === 'running'"
+						:diameter="pieceDiameter" :stroke="ring ? metrics.stroke : 0" :color="colors.color" />
+				</view>
+				<view v-if="spinning" ref="arc" :flatten="false" class="mio-progress-circle-piece" :style="arcBox">
+					<view class="mio-progress-circle-quarter" :flatten="false">
+						<view class="mio-progress-circle-arc" :style="arcStyle" />
+					</view>
+				</view>
+			</view>
+			<view v-if="ring && (custom || colors.icon || label)" class="mio-progress-circle-center"
+				:class="{ 'mio-progress-circle-custom': custom }" :style="centerStyle">
 				<slot name="center">
 					<mio-icon v-if="colors.icon" :name="colors.icon" :color="colors.color" :size="iconSize" :root-style="iconBox" />
 					<text v-else-if="label" class="mio-progress-circle-label" :class="labelClass" :style="{ color: colors.text }">{{ label }}</text>
@@ -26,20 +27,19 @@
 </template>
 
 <script setup lang="ts">
-	// 外壳、数值和插槽共用，Android 将整段动画交给同一个原生绘制层。
-	import { computed, getCurrentInstance, ref, shallowRef, useSlots, watchEffect } from 'vue'
+	import { computed, getCurrentInstance, onBeforeUpdate, ref, useSlots } from 'vue'
 	import { useMioTheme } from '@/utils/mio/theme'
-	import { useProgressFill, useProgressValue } from '@/shared/mio/progress/value'
+	import { alpha, lightPalette } from '@/utils/mio/components/color'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
+	import type { MioProgressContext } from '@/shared/mio/progress/types'
+	import { useProgressValue } from '@/shared/mio/progress/value'
 	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
-	import { circleColors } from './core/presentation'
+	import { circleColors, circleGeometry } from './core/presentation'
 	import { useCircleLayout } from './core/layout'
-	import { circleCanvasStyle, useCircleCanvas } from './core/canvas'
 	import { useCircleMotion } from './core/motion'
-	import { drawCircle } from './core/draw'
-	// #ifdef APP-ANDROID
-	import { androidExitStyle } from './platform/android'
-	import { useAndroidCircle } from './platform/native-circle'
-	// #endif
+	import CircleSweep from './parts/circle-sweep.uvue'
 	import type { MioProgressCircleProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -47,80 +47,60 @@
 		phase: 'running', variant: 'ring', size: 'auto', mask: false, showValue: undefined
 	})
 	const slots = useSlots()
-	const attached = !!slots.default
-	const instance = getCurrentInstance()!
-	const canvasId = 'mio-progress-circle-' + instance.uid
-	const visible = ref(true)
-	onPageHide(() => { visible.value = false })
-	onPageShow(() => { visible.value = true })
-
+	const attached = ref(!!slots.default)
+	const custom = ref(!!slots.center)
+	onBeforeUpdate(() => {
+		attached.value = !!slots.default
+		custom.value = !!slots.center
+	})
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const reduced = useReducedMotion()
+	const visible = computed(() => !hidden.value)
+	const animated = computed(() => visible.value && !reduced.value)
 	const ring = computed(() => props.variant === 'ring')
-	const masked = computed(() => attached && props.mask)
+	const masked = computed(() => attached.value && props.mask)
 	const theme = useMioTheme()
-	const { root, rootStyle, metrics } = useCircleLayout(props, attached, visible)
+	const { root, rootStyle, metrics, measure } = useCircleLayout(props, attached, visible)
+	// 圆形进度保持原本的百分比回调，适配器仅在调用方更换函数时重建。
+	const formatter = computed(() => {
+		const format = props.valueFormatter
+		return format ? ({ percent, phase }: MioProgressContext) => format(percent, phase) : undefined
+	})
 	const { value, phase, text, tracking } = useProgressValue({
 		get value() { return props.value ?? props.percent },
 		get phase() { return props.phase },
-		get showValue() { return props.showValue ?? !attached },
-		get valueFormatter() { return props.valueFormatter }
-	}, visible)
+		get showValue() { return props.showValue ?? !attached.value },
+		get valueFormatter() { return formatter.value }
+	}, animated)
 	const colors = computed(() => circleColors(props, theme.isDark, masked.value))
-	const inView = useProgressVisibility(root, tracking, instance.proxy, '.mio-progress-circle')
-	const accelerated = ref(false)
-	const ended = ref(false)
-	const center = ref<UniElement | null>(null)
-	// #ifdef APP-ANDROID
-	const surface = ref<UniElement | null>(null)
-	useAndroidCircle({ attached, visible, inView, phase, value, ring, masked, metrics, colors },
-		surface, center, accelerated, ended)
-	// #endif
-	const context = shallowRef<CanvasRenderingContext2D | null>(null)
-	const available = ref(false)
-	const active = computed(() => visible.value && inView.value && available.value)
-	const fill = useProgressFill(value, phase, active)
-	const { appear, exit, spin, opacity } = useCircleMotion(phase, attached, active)
-	const shown = computed(() => {
-		if (metrics.value.side <= 0) return false
-		if (accelerated.value) return !ended.value
-		return !attached || phase.value !== 'completed' || exit.value < 1
-	})
-	const side = computed(() => !accelerated.value && root.value && shown.value && visible.value ? metrics.value.side : 0)
-	// #ifdef APP-ANDROID
-	const leaving = computed(() => attached && phase.value === 'completed' && shown.value)
-	const exitStyle = computed(() => androidExitStyle(metrics.value, colors.value, ring.value, leaving.value,
-		leaving.value ? appear.value : 1, leaving.value ? exit.value : 0))
-	const canvasStyle = computed(() => ({ ...circleCanvasStyle(metrics.value.side), opacity: leaving.value ? 0 : 1 }))
-	// #endif
-	// #ifndef APP-ANDROID
-	const canvasStyle = computed(() => circleCanvasStyle(metrics.value.side))
-	// #endif
-	useCircleCanvas(instance.proxy!, canvasId, side, context, available)
-	const maskOpacity = computed(() => available.value ? opacity.value : 0)
+	const inView = useProgressVisibility(root, tracking, getCurrentInstance()?.proxy, '.mio-progress-circle', { measure })
+	const active = computed(() => animated.value && inView.value && metrics.value.diameter > 0)
+	const geometry = computed(() => circleGeometry(metrics.value, ring.value))
+	const expansion = computed(() => geometry.value.expansion)
+	const { layer, face, piece, arc, spinning, leaving } = useCircleMotion(phase, ring, attached, active, expansion, createMotion)
+	const shown = computed(() => metrics.value.diameter > 0 && (!attached.value || phase.value !== 'completed' || leaving.value))
+	const faceStyle = computed(() => ({ width: metrics.value.diameter + 'px', height: metrics.value.diameter + 'px' }))
+	const trackStyle = computed(() => ({ borderWidth: metrics.value.stroke + 'px', borderColor: colors.value.trackColor }))
+	const pieceDiameter = computed(() => geometry.value.piece)
+	const pieceStyle = computed(() => ({ width: pieceDiameter.value + 'px', height: pieceDiameter.value + 'px' }))
+	const arcBox = computed(() => ({ width: geometry.value.arc + 'px', height: geometry.value.arc + 'px' }))
+	const arcStyle = computed(() => ({
+		...arcBox.value, borderWidth: geometry.value.band + 'px',
+		borderColor: phase.value === 'finishing' ? alpha(lightPalette.emphasisColor, .36) : colors.value.color
+	}))
 
-	// 内置读数仅用于能容纳短文本的圆环；小图标和操作可用 #center 自行安排。
+	// 中心插槽优先于图标和内置读数。过小的圆环不调用格式化函数。
 	const inside = computed(() => metrics.value.diameter - metrics.value.stroke * 2)
 	const iconSize = computed(() => Math.round(inside.value * .6))
-	// Android 同一帧插入多枚状态图标时，给字形明确的占位，避免后续节点测得 0×0。
-	const iconBox = computed(() => accelerated.value ? { width: iconSize.value + 'px' } : undefined)
+	const iconBox = computed(() => ({ width: iconSize.value + 'px' }))
 	const labelClass = computed(() => inside.value < 44 ? 'mio-t-2xs' : inside.value < 60 ? 'mio-t-sm' : 'mio-t-base')
-	const label = computed(() => ring.value && inside.value >= 32 && !slots.center && !colors.value.icon ? text.value : '')
-	// Android 由同一个帧时钟更新中心内容透明度，布局更新时不能覆盖它。
-	const centerStyle = computed(() => {
-		const size = { width: inside.value + 'px', height: inside.value + 'px' }
-		return accelerated.value ? size : { ...size, opacity: opacity.value }
+	const label = computed(() => {
+		if (!ring.value || inside.value < 32 || custom.value || colors.value.icon) return ''
+		// 横条的「已暂停 80%」在默认圆环中会被截断，圆内由弧长表达进度。
+		if (phase.value === 'paused' && !formatter.value && text.value) return '已暂停'
+		return text.value
 	})
-
-	watchEffect(() => {
-		const ctx = context.value
-		if (!ctx || !active.value || !shown.value) return
-		// #ifdef APP-ANDROID
-		if (leaving.value) return
-		// #endif
-		drawCircle(ctx, {
-			...metrics.value, ...spin.value, variant: props.variant, value: fill.value, phase: phase.value,
-			appear: appear.value, exit: exit.value, color: colors.value.color, trackColor: colors.value.trackColor
-		})
-	}, { flush: 'post' })
+	const centerStyle = computed(() => ({ width: inside.value + 'px', height: inside.value + 'px' }))
 </script>
 
 <style scoped lang="scss">
@@ -132,7 +112,7 @@
 		overflow: hidden;
 	}
 	.mio-progress-circle-wrap { align-self: flex-start; }
-	.mio-progress-circle-layer, .mio-progress-circle-mask, .mio-progress-circle-surface {
+	.mio-progress-circle-layer, .mio-progress-circle-mask, .mio-progress-circle-track {
 		position: absolute;
 		left: 0;
 		top: 0;
@@ -146,15 +126,30 @@
 		justify-content: center;
 	}
 	.mio-progress-circle-mask { background-color: var(--mio-mask); }
-	.mio-progress-circle-canvas { flex-shrink: 0; pointer-events: none; }
-	/* #ifdef APP-ANDROID */
-	.mio-progress-circle-exit {
-		position: absolute;
-		border-style: solid;
-		border-radius: var(--mio-radius-full);
-		pointer-events: none;
+	.mio-progress-circle-face {
+		position: relative;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
 	}
-	/* #endif */
+	.mio-progress-circle-track, .mio-progress-circle-arc {
+		border-radius: var(--mio-radius-full);
+		border-style: solid;
+	}
+	.mio-progress-circle-piece {
+		position: absolute;
+		align-items: center;
+		justify-content: center;
+	}
+	.mio-progress-circle-quarter {
+		position: absolute;
+		top: 0;
+		right: 0;
+		width: 50%;
+		height: 50%;
+		overflow: hidden;
+	}
+	.mio-progress-circle-arc { position: absolute; right: 0; top: 0; }
 	.mio-progress-circle-center {
 		position: absolute;
 		align-items: center;

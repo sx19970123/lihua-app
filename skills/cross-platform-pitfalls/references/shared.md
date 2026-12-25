@@ -7,6 +7,12 @@
 - 跨端组件常规量测用 `getBoundingClientRectAsync()`。诊断时把同一轮数据放在一起，避免持续同步量测或每帧打印干扰结果。见 [Android ④⑤](android.md) 和[微信 ③](weixin.md)。
 - 动效复现同时保留起止与中间帧。先验证输入与执行路径，再比较同一属性是否同时由模板、命令式写入和动画控制。记录最早出现差异的一层。适配放在该层，复测未改的分支。
 
+## 圆形进度接近满格时出现直径细线
+
+2026-12-25，HBuilderV 5.38.2026112503-alpha，Edge 159 的 Web VDOM 和 iPhone 18 Pro 模拟器的 Vapor 字节码。扇形在 99.8% 时只应在十二点方向留缺口，部分尺寸下两片裁切边在六点方向也会露出底色。父层刚切到收尾时，如果等上一段追值结束再换整圆，画面还会短暂保留缺口。
+
+[圆形进度](../../../components/mio-progress-circle/parts/circle-sweep.uvue)过半后让第二片覆盖第一片，超过四分之三时用连续的下半圆托住接缝。满格或进入收尾直接显示一个完整圆面或圆环，再对内圆做缩放。用 24、33、40、48、63、80px 复测，包含追值中途切阶段和反向重试。见[首帧回归](../../../scripts/mio-tests/progress-circle-draw.mjs)。Android、鸿蒙、微信及真机仍需检查像素边缘。
+
 ## App 编译时的百分比最小宽度
 
 2026-12-22，HBuilderV 5.38 Alpha，uni-app x Vapor 字节码。在[分割线](../../../components/mio-divider/mio-divider.uvue)的独立试排中，给标题两侧的线段设置 `min-width: 10%`，Web 能保留线段。Android、iOS 和鸿蒙 App 编译时，`uni:app-uvue-css` 均报告 `min-width` 只支持数值和像素。三端仍返回 0 并显示 `Build complete`，需同时检查样式诊断。

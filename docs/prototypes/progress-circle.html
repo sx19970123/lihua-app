@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mio · 环形进度动效</title>
+<style>
+:root{--blue:#3477e8;--text:#172337;--soft:#f0f3f8;--dim:#637189;--paper:white;--line:#e7ebf2;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fb;color:var(--text);font:14px/1.5 system-ui,"PingFang SC",sans-serif;display:grid;min-height:100svh;place-items:center}
+main{width:min(760px,94vw);padding:32px 0}
+header,.row,footer,.buttons{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin:0 4px 20px}
+.brand{display:flex;align-items:center;gap:9px;color:var(--blue);font-size:13px;font-weight:700;letter-spacing:.09em}
+.logo{width:17px;height:17px;border:4px solid;border-right-color:transparent;transform:rotate(-35deg);border-radius:50%}
+h1{font-size:25px;line-height:34px;margin:6px 0 0;font-weight:650}
+article{background:var(--paper);padding:18px;border-radius:24px;box-shadow:0 10px 36px #1b39540a,0 2px 4px #1b395405}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+figure{margin:0;min-width:0}
+.photo{position:relative;overflow:hidden;border-radius:15px;aspect-ratio:1.45;display:grid;place-items:center;background:#374569 center/cover}
+#ring{background-image:url(../../pages/component/static/progress/city.png)}
+#sector{background-image:url(../../pages/component/static/progress/sea.png)}
+figcaption{display:flex;align-items:baseline;justify-content:space-between;margin:10px 3px 0;font-size:15px;font-weight:600}
+small,footer,label{font-size:13px;color:var(--dim);font-weight:400}
+.controls{margin:20px 4px 4px;padding-top:18px;border-top:1px solid var(--line)}
+button,input,select{font:inherit;color:inherit;cursor:pointer;accent-color:var(--blue);touch-action:manipulation}
+button,select{border:0;border-radius:10px;background:var(--soft);padding:0 16px;height:42px;font-weight:550}
+button:active{transform:scale(.97)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--blue)}
+button:hover{filter:brightness(.97)}
+.group{display:flex;gap:3px;background:var(--soft);border-radius:12px;padding:4px}
+.group button{padding:0 13px;color:var(--dim);height:34px;font-size:13px;flex:1;white-space:nowrap}
+.group [aria-pressed=true]{background:var(--paper);color:var(--blue);box-shadow:0 1px 4px #1a38641a}
+#phases{margin-top:18px}
+#phases button{height:38px;font-size:14px}
+output{font-size:22px;font-weight:630;font-variant-numeric:tabular-nums;color:var(--blue);min-width:66px;text-align:right}
+input[type=range]{min-width:0;flex:1;height:24px;margin:0}
+.buttons{margin-top:20px;justify-content:flex-start;gap:9px}
+#play{background:var(--blue);color:white;min-width:108px}
+.speed{margin-left:auto;display:flex;align-items:center;gap:7px}
+select{padding:0 8px}
+footer{margin:16px 5px 0;align-items:baseline}
+#hint{margin:0}
+footer span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.shade,.art *{position:absolute;inset:0}
+.shade{background:#0c132b66}
+.art{position:relative;width:var(--size);height:var(--size);--stroke:max(2px,calc(var(--size)*.065));color:white}
+.track,.arc,.half{border-radius:50%;border:var(--stroke) solid}
+.track{opacity:.34}
+#sector .track{opacity:.98}
+#sector .fill{inset:14%;border-radius:50%}
+#sector .fill.full{background:currentColor}
+#ring .fill.full{border-radius:50%;border:var(--stroke) solid}
+.fill.full>*{display:none}
+.fill.past:before{content:'';position:absolute;inset:0;border-radius:50%;clip-path:inset(50% 0 0)}
+#sector .fill.past:before{background:currentColor}
+#ring .fill.past:before{border:var(--stroke) solid}
+.clip{overflow:hidden;width:50%}
+.clip.right{left:50%}
+.clip.left{width:100%}
+.left .rotor{width:100%}
+.rotor{width:200%}
+.right .rotor{left:-100%}
+.slice{width:50%;overflow:hidden}
+.left .slice{left:50%}
+.half{width:200%}
+.left .half{left:-100%}
+#sector .half{background:currentColor;border:0}
+.cap:after,.tip:after{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:var(--stroke);height:var(--stroke);background:currentColor;border-radius:50%}
+#sector .cap,#sector .tip{display:none}
+.arc{border-color:currentColor transparent transparent transparent}
+#sector .wait{inset:19%}
+#ring .arc.finishing{color:#18274999}
+@media(max-width:560px){
+ main{padding:20px 0}h1{font-size:20px;line-height:26px}article{padding:10px;border-radius:18px}
+ .photo{aspect-ratio:.92;border-radius:12px}.pair{gap:8px}header{margin-bottom:14px}
+ .group button,#phases button{padding:0 7px;font-size:13px}
+ .controls{margin:14px 2px 3px;padding-top:12px}figcaption{font-size:14px}small{font-size:11px}
+ .buttons{gap:5px;flex-wrap:wrap}button,select{padding:0 8px;font-size:13px}
+ #play{min-width:80px}.speed span,footer span{display:none}footer{margin-top:10px}
+}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--text:#edf2fa;--paper:#20232a;--soft:#30343c;--line:#353a45;--dim:#afb8c7;--blue:#78abff}body{background:#14161a}#play{background:#306adc}}
+</style>
+<main>
+<header>
+<div><div class="brand"><i class="logo"></i>MIO UI</div><h1>环形进度动效</h1></div>
+<div class="group" id="sizes" aria-label="外径，像素"><button>24</button><button aria-pressed="true">48</button><button>80</button></div>
+</header>
+<article>
+<div class="pair">
+<figure><div class="photo" id="ring"></div><figcaption>圆环<small>Ring</small></figcaption></figure>
+<figure><div class="photo" id="sector"></div><figcaption>扇形<small>Sector</small></figcaption></figure>
+</div>
+<div class="controls">
+<div class="row"><label for="value">上传进度</label><input id="value" type="range" min="0" max="100" step=".1" value="62"><output id="percent">62%</output></div>
+<div class="group" id="phases"><button>准备</button><button>上传</button><button>收尾</button><button>退场</button><button>完成</button></div>
+<div class="buttons">
+<button id="play">播放全程</button><button id="exit">重播退场</button>
+<label class="speed"><span>播放速度</span><select id="speed" aria-label="播放速度"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option></select></label>
+</div>
+</div>
+</article>
+<footer><p id="hint"></p><span id="size">48 px</span></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s)
+const halves=['right','left'].map(side=>'<div class="clip '+side+'"><div class="rotor"><div class="slice"><div class="half"></div></div></div></div>').join('')
+for(const photo of document.querySelectorAll('.photo')){
+ photo.innerHTML='<div class="shade"></div><div class="art"><div class="track"></div><div class="fill">'+halves+'<div class="cap"></div><div class="tip"></div></div><div class="wait arc"></div></div>'
+}
+const hints=['从中心展开，短弧旋转等待。','拖动进度，观察半圈交接和圆头。','短弧沿圆环旋转，扇形内圆轻轻呼吸。','内圆收缩，外环扩散，遮罩同步淡出。','上传完成，显示原图。']
+const phases=[...$('#phases').children], sizes=[...$('#sizes').children]
+const value=$('#value'),speed=$('#speed'),play=$('#play')
+let stage=1,run='idle',paused=false,frame=0,start=0,offset=0,rate=1,progress=62
+function choose(list,n){list.forEach((b,i)=>b.setAttribute('aria-pressed',i===n))}
+function resize(i){choose(sizes,i);const size=sizes[i].textContent+'px';document.body.style.setProperty('--size',size);$('#size').textContent=sizes[i].textContent+' px'}
+sizes.forEach((b,i)=>b.onclick=()=>resize(i))
+const clamp=t=>Math.min(1,Math.max(0,t))
+const ease=t=>1-(1-clamp(t))**3
+const smooth=t=>clamp(t)**2*(3-2*clamp(t))
+const ringArc=$('#ring .arc')
+const fills=[...document.querySelectorAll('.fill')]
+const layers=[...document.querySelectorAll('.photo')].map(p=>Object.fromEntries(['shade','art','track','fill','tip','wait','right .rotor','left .rotor'].map(k=>[k,p.querySelector('.'+k).style])))
+function draw(n,t,p){
+ ringArc.classList.toggle('finishing',n===2)
+ const full=n>=2||p===100
+ for(const fill of fills){
+  fill.classList.toggle('full',full)
+  fill.classList.toggle('past',!full&&p>75)
+ }
+ stage=n;choose(phases,n)
+ $('#hint').textContent=hints[n]
+ progress=p;value.value=p;$('#percent').textContent=p>99&&p<100?'>99%':p>0&&p<1?'<1%':Math.round(p)+'%'
+ const entry=n===0?ease(t/300):1
+ const leave=n===3?t:n===4?380:0
+ const fade=smooth(leave/380), expand=ease((leave-60)/320)
+ const breathTime=n===2?t:n===3?(run==='exit'?750:1600):0
+ const breath=1-.085*(1-Math.cos(breathTime*Math.PI/530))/2
+ for(const [i,l] of layers.entries()){
+  l.shade.opacity=(1-fade)*(n===0?smooth(t/170):1)
+  l.art.transform='scale('+(0.07+entry*.93)+')'
+  l.art.opacity=n===0?smooth(t/55):1
+  l.track.transform='scale('+(1+.54*expand)+')'
+  l.track.opacity=(i?1:.34)*(1-smooth((leave-60)/320))
+  l.fill.opacity=p>0?(i?1-smooth(leave/140):1-smooth((leave-60)/320)):0
+  l.fill.transform='scale('+(i?breath*(1-ease(leave/140)):1+.54*expand)+')'
+  l['right .rotor'].transform='rotate('+Math.min(180,p*3.6)+'deg)'
+  l['left .rotor'].opacity=p>50?1:0
+  l['left .rotor'].transform='rotate('+Math.max(0,p*3.6-180)+'deg)'
+  l.tip.transform='rotate('+p*3.6+'deg)'
+  const finishing=i===0&&n===2
+  l.wait.opacity=n===0?smooth((t-120)/160):finishing?smooth(t/130):0
+  l.wait.transform=n===0||finishing?'rotate('+t*.45+'deg)':'none'
+ }
+}
+function stop(){
+ cancelAnimationFrame(frame);run='idle';paused=false;play.textContent='播放全程'
+}
+function time(){return offset+(performance.now()-start)*rate}
+function tick(){
+ const t=time()
+ if(run==='all'){
+  if(t<1300)draw(0,t,0)
+  else if(t<4800)draw(1,t-1300,100*smooth((t-1300)/3500))
+  else if(t<6400)draw(2,t-4800,100)
+  else if(t<6780)draw(3,t-6400,100)
+  else{stop();draw(4,0,100);return}
+ }else if(run==='exit'){
+  if(t<600)draw(2,t+150,100)
+  else if(t<980)draw(3,t-600,100)
+  else{stop();draw(4,0,100);return}
+ }else draw(stage,t,stage===0?0:100)
+ frame=requestAnimationFrame(tick)
+}
+function launch(mode){
+ stop();run=mode;start=performance.now();offset=0
+ play.textContent=mode==='stage'?'播放全程':'暂停'
+ tick()
+}
+phases.forEach((b,i)=>b.onclick=()=>{
+ stop();stage=i
+ if(i===0||i===2)launch('stage')
+ else if(i===3)launch('exit')
+ else draw(i,0,i===4?100:progress>0&&progress<100?progress:62)
+})
+value.oninput=()=>{stop();draw(1,0,+value.value)}
+$('#exit').onclick=()=>launch('exit')
+speed.onchange=()=>{if(!paused)offset=time();start=performance.now();rate=+speed.value}
+play.onclick=()=>{
+ if(run==='idle'||run==='stage')return launch('all')
+ if(paused){paused=false;start=performance.now();play.textContent='暂停';tick()}
+ else{offset=time();paused=true;cancelAnimationFrame(frame);play.textContent='继续'}
+}
+resize(1);draw(1,0,62)
+</script>
+</html>

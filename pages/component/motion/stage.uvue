@@ -109,8 +109,7 @@
 		</view>
 
 		<view v-else-if="sample.id === 'draw'" class="sample-center">
-			<canvas :id="canvasId" type="2d" :style="canvasStyle" />
-			<text v-if="!ready" class="demo-label">等待画布就绪</text>
+			<mio-progress-circle :variant="sample.variant" :size="sample.size" :value="reading" phase="paused" :show-value="false" />
 		</view>
 	</view>
 </template>
@@ -174,7 +173,7 @@
 	const content = shallowRef<UniElement | null>(null)
 	const row = shallowRef<UniElement | null>(null)
 	const { text, layout, play: playNumber } = numberOutput(api, first.id === 'value' ? first.target : 0)
-	const { canvasId, canvasStyle, progress, ready } = circleOutput(api, first, () => theme.isDark)
+	const { reading, progress } = circleOutput(api, first)
 
 	let alive = true
 	let prepared = false
@@ -406,7 +405,7 @@
 				break
 			}
 			case 'draw':
-				playback = api.to(progress, { ...options, value: sample.target, duration: 380 / speed, ease: 'outCubic' })
+				playback = api.to(progress!, { ...options, value: sample.target, duration: 380 / speed, ease: 'outCubic' })
 				break
 			default: return
 		}

@@ -17,7 +17,6 @@ assert(metadata.uni_modules.dependencies.includes(motion.id), 'Mio UI 缺少 Mot
 const plugins = metadata.uni_modules.dependencies.filter(id => {
     if (id === motion.id) return false
     if (id === 'mio-native-menu') return names.includes('mio-button-menu') || names.includes('mio-context-menu')
-    if (id === 'mio-native-progress-circle') return names.includes('mio-progress-circle')
     return true
 })
 const checkOnly = process.argv.includes('--check')

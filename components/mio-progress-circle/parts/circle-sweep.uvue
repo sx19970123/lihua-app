@@ -1,0 +1,83 @@
+<template>
+	<view class="mio-circle-sweep" :style="box">
+		<!-- 满格是单个圆面或圆边。收尾首帧不依赖两个裁切层的最后一次旋转。 -->
+		<view v-if="whole" class="mio-circle-round" :style="ink" />
+		<template v-else-if="partial">
+			<view class="mio-circle-half mio-circle-right" :flatten="false">
+				<view ref="right" class="mio-circle-rotor mio-circle-right" :flatten="false" :style="rightPose">
+					<view class="mio-circle-half mio-circle-left" :flatten="false">
+						<view class="mio-circle-round mio-circle-left" :style="ink" />
+					</view>
+				</view>
+			</view>
+			<!-- 过半后让第二个半圆旋入左侧，覆盖接缝，避免两个独立裁切边在小数坐标上露底。 -->
+			<view ref="left" class="mio-circle-overlay" :flatten="false" :style="leftPose">
+				<view class="mio-circle-half mio-circle-right" :flatten="false">
+					<view class="mio-circle-round mio-circle-right" :style="ink" />
+				</view>
+			</view>
+			<!-- 超过四分之三后，下半圆已经填满。用连续的圆面托住六点钟方向，避免接近满格时露缝。 -->
+			<view ref="bottom" class="mio-circle-bottom" :flatten="false" :style="bottomPose">
+				<view class="mio-circle-round mio-circle-base" :style="ink" />
+			</view>
+			<template v-if="ring">
+				<view class="mio-circle-cap" :style="cap" />
+				<view ref="tip" class="mio-circle-overlay" :flatten="false" :style="tipPose">
+					<view class="mio-circle-cap" :style="cap" />
+				</view>
+			</template>
+		</template>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { useCircleSweep } from '../core/sweep'
+
+	const props = defineProps<{
+		value: number
+		animated: boolean
+		diameter: number
+		stroke: number
+		color: string
+	}>()
+	const ring = computed(() => props.stroke > 0)
+	const { whole, partial, right, left, bottom, tip, rightPose, leftPose, bottomPose, tipPose } = useCircleSweep(props, ring, createMotion)
+	const box = computed(() => ({ width: props.diameter + 'px', height: props.diameter + 'px' }))
+	const ink = computed(() => ring.value
+		? { ...box.value, borderWidth: props.stroke + 'px', borderColor: props.color, borderStyle: 'solid' as const }
+		: { ...box.value, backgroundColor: props.color })
+	const cap = computed(() => ({
+		width: props.stroke + 'px', height: props.stroke + 'px',
+		left: (props.diameter - props.stroke) / 2 + 'px', backgroundColor: props.color
+	}))
+</script>
+
+<style scoped>
+	.mio-circle-sweep { position: relative; flex-shrink: 0; }
+	.mio-circle-round, .mio-circle-cap {
+		position: absolute;
+		top: 0;
+		border-radius: var(--mio-radius-full);
+	}
+	.mio-circle-half, .mio-circle-rotor, .mio-circle-overlay {
+		position: absolute;
+		top: 0;
+		height: 100%;
+	}
+	.mio-circle-half { width: 50%; overflow: hidden; }
+	.mio-circle-rotor { width: 200%; }
+	.mio-circle-overlay { left: 0; width: 100%; }
+	.mio-circle-left { left: 0; }
+	.mio-circle-right { right: 0; }
+	.mio-circle-bottom {
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		width: 100%;
+		height: 50%;
+		overflow: hidden;
+	}
+	.mio-circle-base { top: -100%; }
+</style>

@@ -1,11 +1,8 @@
-import { computed, getCurrentInstance, onMounted, ref, shallowRef, watch } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { splitNumber } from '@/components/mio-count-to/core/format'
 import { countToDuration } from '@/components/mio-count-to/core/player'
 import { restingColumns, planRoll } from '@/components/mio-count-to/core/roll'
 import { useRollLayout } from '@/components/mio-count-to/core/layout'
-import { circleCanvasStyle, useCircleCanvas } from '@/components/mio-progress-circle/core/canvas'
-import { drawCircle } from '@/components/mio-progress-circle/core/draw'
-import { circleColors, circleMetrics } from '@/components/mio-progress-circle/core/presentation'
 import { numberStyle } from '@/shared/mio/number-style'
 import type { Motion, PlaybackOptions } from '@/shared/mio/motion/index'
 import { MIO_LEADING_2XL, MIO_TEXT_2XL } from '@/utils/mio/tokens'
@@ -36,30 +33,9 @@ export function numberOutput(api: Motion, initial: number) {
 	return { text, layout, play }
 }
 
-/** 画布晚于动画就绪时只补画最新值，离开页面由 useCircleCanvas 清理异步准备。 */
-export function circleOutput(api: Motion, first: MotionSample, dark: () => boolean) {
-	const instance = getCurrentInstance()!
-	const canvasId = 'motion-circle-' + instance.uid
-	const ctx = shallowRef<CanvasRenderingContext2D | null>(null)
-	const ready = ref(false)
-	const side = ref(0)
-	const spec = first.id === 'draw' ? first : null
-	const metrics = circleMetrics(spec ?? {}, null)
-	const canvasStyle = circleCanvasStyle(metrics.side)
-	const colors = computed(() => circleColors(spec ?? {}, dark(), false))
-
-	function paint(value: number) {
-		if (!ctx.value || !spec) return
-		drawCircle(ctx.value, {
-			...metrics, ...colors.value, value, variant: spec.variant, phase: 'running',
-			appear: 1, exit: 0, angle: 0, length: 0, strength: 0
-		})
-	}
-	const progress = api.effect(spec?.target ?? 0, paint)
-	if (spec) {
-		useCircleCanvas(instance.proxy!, canvasId, side, ctx, ready)
-		onMounted(() => { side.value = metrics.side })
-		watch([ctx, colors], () => paint(progress.value), { flush: 'post' })
-	}
-	return { canvasId, canvasStyle, progress, ready }
+/** 调试页的时间线控制暂停、跳转和反向，圆环只展示本帧的值。 */
+export function circleOutput(api: Motion, first: MotionSample) {
+	const reading = ref(first.id === 'draw' ? first.target : 0)
+	const progress = first.id === 'draw' ? api.effect(reading.value, n => { reading.value = n }) : null
+	return { reading, progress }
 }

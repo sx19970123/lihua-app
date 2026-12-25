@@ -1,88 +1,91 @@
-import { computed, ref, watch, type Ref } from 'vue'
-import { createSliderPlayback } from '@/utils/mio/slider-motion'
+import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
+import type { Motion, Playback } from '@/shared/mio/motion/types'
 import type { MioProgressPhase } from '../types'
 
-const ENTER_MS = 300
-const EXIT_MS = 460
-const TAU = Math.PI * 2
-const clamp = (t: number) => Math.max(0, Math.min(1, t))
-function smooth(t: number) {
-	const x = clamp(t)
-	return x * x * (3 - 2 * x)
-}
+type Read<T> = Readonly<Ref<T>>
 
-/** 任务决定何时跨阶段。只在等待、入场或退场时请求动画帧，不给上传过程设置固定时长。 */
-export function useCircleMotion(phase: Readonly<Ref<MioProgressPhase>>, attached: boolean, active: Readonly<Ref<boolean>>) {
-	const player = createSliderPlayback()
-	const appear = ref(1)
-	const exit = ref(attached && phase.value === 'completed' ? 1 : 0)
-	const clock = ref(0)
-	const strength = ref(0)
-	const opacity = computed(() => smooth(appear.value * 1.7) * (1 - smooth(exit.value)))
-	const spin = computed(() => ({
-		angle: TAU * clock.value / 785,
-		length: (2.26 + .74 * Math.sin(TAU * clock.value / 920)) * strength.value,
-		strength: strength.value
-	}))
+/** 按阶段接管节点。进度层独立追值，准备和收尾每次只保留一个循环。 */
+export function useCircleMotion(phase: Read<MioProgressPhase>, ring: Read<boolean>, attached: Read<boolean>,
+	active: Read<boolean>, expansion: Read<number>, create: () => Motion) {
+	const layer = shallowRef<UniElement | null>(null)
+	const face = shallowRef<UniElement | null>(null)
+	const piece = shallowRef<UniElement | null>(null)
+	const arc = shallowRef<UniElement | null>(null)
+	const leaving = ref(false)
+	const spinning = computed(() => phase.value === 'preparing' || (ring.value && phase.value === 'finishing'))
+	let engine: Motion | undefined
+	const motion = () => engine ??= create()
 
-	let paused: MioProgressPhase | null = null
-	watch([phase, active], ([state, ready], [previous, wasReady], cleanup) => {
-		cleanup(player.cancel)
-		const leaving = attached && state === 'completed'
-		// 暂停保留当前弧线和时钟，恢复同一任务时不重播点扩展。
-		if (!ready && state === previous && !leaving) {
-			if (wasReady) paused = state
-			return
-		}
-		const resuming = paused === state
-		paused = null
-		// 初始已完成、离屏完成或页面恢复时直接展示原图，不让遮罩重新闪现。
-		if (!ready || (leaving && (!wasReady || previous === 'completed'))) {
-			exit.value = leaving ? 1 : 0
-			appear.value = 1
-			strength.value = 0
-			return
-		}
-		const preparing = state === 'preparing'
-		const finishing = state === 'finishing'
-		const entering = (preparing && !resuming) || (previous === 'completed' && attached && !leaving)
-		const enteringFrom = entering ? 0 : appear.value
-		const initial = strength.value
-		const start = resuming || leaving ? clock.value : 0
-		exit.value = 0
-		// #ifdef APP-ANDROID
-		// 老设备首帧偶尔延迟数百毫秒，避免一次跳过整个镂空阶段。
-		if (leaving) {
-			let last = 0
-			let elapsed = 0
-			strength.value = 0
-			player.play(ms => {
-				elapsed += Math.max(0, Math.min(ms - last, 48))
-				last = ms
-				appear.value = clamp(enteringFrom + elapsed / ENTER_MS)
-				exit.value = clamp(elapsed / EXIT_MS)
-				return exit.value === 1
-			})
-			return
-		}
-		// #endif
-		player.play(ms => {
-			appear.value = clamp(enteringFrom + ms / ENTER_MS)
-			if (leaving) exit.value = clamp(ms / EXIT_MS)
-			if (preparing || finishing) {
-				// 预备弧在点撑成圆环时出现；收尾时先让用户看见完整扇形。
-				const delay = preparing ? (1 - enteringFrom) * ENTER_MS - 24 : 90
-				const elapsed = ms + (resuming && start > 0 ? start : -delay)
-				strength.value = smooth(elapsed / 140)
-				clock.value = Math.max(0, elapsed)
-			} else if (leaving && previous === 'finishing' && wasReady) {
-				clock.value = start + ms
-				strength.value = initial * (1 - smooth(ms / 96))
-			} else {
-				strength.value = 0
+	let exitJob: Playback | undefined
+	// 保留已经显示的上传层直到淡出。初始已完成、离屏完成和后台完成直接显示原图。
+	watch([phase, active, attached], ([state, enabled, wrapped], [previous, wasActive, wasWrapped]) => {
+		// 重试必须先结束退场并归位，再启动新一轮入场，避免旧清理取消新动画。
+		if (leaving.value) {
+			leaving.value = false
+			exitJob?.cancel()
+			exitJob = undefined
+			if (!wrapped || state !== 'completed') {
+				if (layer.value) motion().set(layer.value, { opacity: 1 })
+				if (face.value) motion().set(face.value, { scale: 1, opacity: 1 })
+				if (piece.value) motion().set(piece.value, { scale: 1 })
 			}
-			return !preparing && !finishing && appear.value === 1 && (!leaving || exit.value === 1)
+		}
+		leaving.value = wrapped && wasWrapped && enabled && wasActive && state === 'completed' && previous !== state && !!layer.value
+	})
+
+	const loopTarget = computed(() => spinning.value ? arc.value : phase.value === 'finishing' ? piece.value : null)
+	let loop: Playback | undefined
+	watch([loopTarget, active], ([node, enabled], [previous]) => {
+		if (previous !== node) {
+			loop?.cancel()
+			// 退场接着当前呼吸比例向内收缩。回到上传则恢复原尺寸。
+			if (loop && previous && previous === piece.value && !leaving.value) motion().set(previous, { scale: 1 })
+			loop = undefined
+		}
+		if (!enabled) {
+			loop?.pause()
+			return
+		}
+		if (!node?.style?.setProperty) return
+		if (loop?.state === 'paused') loop.resume()
+		else if (loop?.state !== 'running') {
+			loop = spinning.value
+				? motion().fromTo(node, { rotate: 0 }, { rotate: 360, duration: 800, ease: 'linear', repeat: -1 })
+				: motion().fromTo(node, { scale: 1 }, { scale: .915, duration: 530, ease: 'ease-in-out', yoyo: true, repeat: -1 })
+		}
+	}, { flush: 'post' })
+
+	// 节点第一次就绪或重试才从点展开，页面恢复不重播。
+	watch([face, phase, active], ([node, state, enabled], [last, previous], cleanup) => {
+		if (!node?.style?.setProperty || !enabled || state === 'completed') return
+		if (previous !== 'completed' && (state !== 'preparing' || (last === node && state === previous))) return
+		const enter = motion().fromTo(node, { scale: .07, opacity: 0 }, {
+			scale: 1, opacity: 1, duration: 300, ease: 'outCubic'
 		})
-	}, { immediate: true })
-	return { appear, exit, spin, opacity }
+		cleanup(() => {
+			if (enter.state === 'running') enter.finish()
+		})
+	}, { flush: 'post' })
+
+	watch(leaving, exit => {
+		if (!exit) return
+		const root = layer.value, outer = face.value, disk = ring.value ? null : piece.value
+		if (!root?.style?.setProperty || !outer?.style?.setProperty) {
+			leaving.value = false
+			return
+		}
+		const fx = motion()
+		const done = () => {
+			leaving.value = false
+			exitJob = undefined
+		}
+		const line = fx.timeline({ onComplete: done, onError: done, onCancel: done })
+		line.fromTo(root, { opacity: 1 }, { opacity: 0, duration: 380, ease: 'ease-in-out' }, 0)
+		line.fromTo(outer, { scale: 1 }, { scale: expansion.value, duration: 320, ease: 'outCubic' }, 60)
+		if (disk?.style?.setProperty) line.to(disk, { scale: 0, duration: 140, ease: 'outCubic' }, 0)
+		exitJob = line.play()
+	}, { flush: 'post' })
+
+	onBeforeUnmount(() => engine?.dispose())
+	return { layer, face, piece, arc, spinning, leaving }
 }

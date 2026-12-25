@@ -3,13 +3,14 @@ import test from 'node:test'
 import { nextTick } from 'vue'
 import { mioSource, mount } from './runtime.mjs'
 
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 const { circleColors, circleMetrics } = await import(mioSource('components/mio-progress-circle/core/presentation.ts'))
 const { alpha, darkPalette, lightPalette, resolveColors } = await import(mioSource('utils/mio/components/color.ts'))
 const { MIO_ON_COLOR } = await import(mioSource('utils/mio/tokens.ts'))
 
 function fixture(t, props = {}, slots = {}) {
     return mount(t, 'progress-circle', props, {
-        useMioTheme: () => ({ isDark: false }), onPageHide() {}, onPageShow() {}
+        createMotion: () => createMotionEngine(), useMioTheme: () => ({ isDark: false }), onPageHide() {}, onPageShow() {}
     }, slots)
 }
 
@@ -111,4 +112,16 @@ test('主题、遮罩、单色外环和状态色各自生效，任务失败优�
         assert.equal(failed.color, palette.danger)
         assert.equal(failed.trackColor, alpha(palette.danger, .3))
     }
+})
+
+test('暂停的内置读数保留短文案，显式格式化、隐藏和真值优先级不变', async t => {
+    const { state, props } = await fixture(t, { value: 68, phase: 'paused' })
+    assert.equal(state.value.value, 68)
+    assert.equal(state.label.value, '已暂停')
+    props.valueFormatter = (n, phase) => phase === 'paused' ? n + '%' : '…'
+    await nextTick()
+    assert.equal(state.label.value, '68%')
+    props.showValue = false
+    await nextTick()
+    assert.equal(state.label.value, '')
 })
