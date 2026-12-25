@@ -15,13 +15,13 @@ export interface StepperProps {
 	step?: number
 	/** 数值在前、一体式或零值收起，默认 split。 */
 	variant?: StepperVariant
-	/** 仅一体式使用。默认圆角三段式，round 为连续胶囊。 */
+	/** 仅一体式使用。默认圆角三段式，round 为两端内嵌同心圆钮的胶囊。 */
 	shape?: StepperShape
 	/** 按键、数字和图标的尺寸档位。 */
 	size?: StepperSize
 	/** 数值右侧的单位，不参与输入或逐位滚动。 */
 	unit?: string
-	/** 加减键的主题色，支持语义色、预设色和十六进制颜色。 */
+	/** 加减键的主题色，支持语义色、预设色和十六进制颜色。胶囊圆钮的图标默认与数字同色。 */
 	color?: string
 	/** 允许点击数字原位编辑，默认关闭。 */
 	editable?: boolean

@@ -89,19 +89,76 @@ test('Stepper 一体式默认三段，切换胶囊保留数值，两种形状按
         await set({ shape })
         assert.equal(round.value, shape === 'round')
         assert.equal(segmented.value, shape !== 'round')
+        const resting = plus.value
+        const other = minus.value
         start()
         await nextTick()
         tick(120)
         assert.equal(offset.value, 0)
-        assert.ok(plus.value.highlight)
-        assert.ok(!minus.value.highlight)
+        if (round.value) assert.notEqual(plus.value.style.backgroundColor, resting.style.backgroundColor)
+        else assert.ok(plus.value.highlight)
+        assert.deepEqual(minus.value, other)
         end()
         await nextTick()
-        assert.ok(!plus.value.highlight)
+        assert.deepEqual(plus.value, resting)
     }
     assert.deepEqual(events, [
         ['update:modelValue', 10], ['change', 10], ['update:modelValue', 11], ['change', 11],
     ])
+})
+
+test('Stepper 胶囊三档圆钮与端弧同心，四周留白 4px，触区至少 44px', async t => {
+    const { set, capsule, hitStyle, fieldStyle, minus, plus, unitStyle } =
+        await setup(t, { variant: 'pill', shape: 'round', modelValue: 100, unit: '%' })
+    for (const [size, height] of [['small', 40], ['default', 44], ['large', 48]]) {
+        await set({ size })
+        const hit = parseFloat(hitStyle.value.width)
+        const inset = (hit - height) / 2 + 'px'
+        assert.ok(hit >= 44)
+        assert.equal(hitStyle.value.height, hitStyle.value.width)
+        assert.equal(fieldStyle.value.height, hitStyle.value.height)
+        assert.equal(capsule.value.height, height + 'px')
+        for (const edge of ['left', 'right', 'top']) assert.equal(capsule.value[edge], inset)
+        assert.equal(minus.value.style.width, height - 8 + 'px')
+        assert.equal(minus.value.style.height, minus.value.style.width)
+        assert.deepEqual(minus.value.style, plus.value.style)
+        assert.notEqual(minus.value.style.backgroundColor, capsule.value.backgroundColor)
+        assert.equal(fieldStyle.value.minWidth, '44px')
+    }
+    assert.equal(unitStyle.value.marginLeft, '0px')
+    await set({ variant: 'split' })
+    assert.equal(hitStyle.value.width, '44px')
+    assert.equal(capsule.value.width, '88px')
+    assert.equal(capsule.value.height, '36px')
+    assert.equal(unitStyle.value.marginLeft, '4px')
+})
+
+test('Stepper 后缀由文字自然撑宽，iOS 单字符使用零宽空格，切换单位不残留', async t => {
+    const { set, unitText, unitStyle, fieldStyle } = await setup(t, { variant: 'pill', shape: 'round', modelValue: 100 })
+    assert.equal(fieldStyle.value.minWidth, '64px')
+    for (const unit of ['%', '千瓦时／平方米', 'W', 's', 'Mbps', '']) {
+        await set({ unit })
+        assert.equal(unitText.value, unit.length === 1 ? unit + '\u200b' : unit)
+        assert.equal(unitStyle.value.width, undefined)
+        assert.equal(unitStyle.value.minWidth, undefined)
+    }
+})
+
+test('Stepper 胶囊默认图标与数字同色，自定义色只影响可用端，达到边界保留圆钮', async t => {
+    const { set, minus, plus, textStyle, start, active } =
+        await setup(t, { variant: 'pill', shape: 'round', modelValue: 1, max: 2 })
+    assert.equal(minus.value.color, textStyle.value.color)
+    assert.equal(plus.value.color, textStyle.value.color)
+    const fill = plus.value.style.backgroundColor
+    await set({ color: 'primary', modelValue: 2 })
+    assert.notEqual(minus.value.color, textStyle.value.color)
+    assert.notEqual(plus.value.color, minus.value.color)
+    assert.equal(plus.value.style.backgroundColor, fill)
+    start()
+    assert.equal(active.value, 0)
+    await set({ disabled: true })
+    assert.equal(minus.value.color, textStyle.value.color)
+    assert.deepEqual(minus.value, plus.value)
 })
 
 test('Stepper 零值只留加号，按住只变色，收展中可折返，最小值非零时不收起', async t => {

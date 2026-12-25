@@ -8,7 +8,7 @@
 <mio-stepper v-model="adults" :min="1" :max="10" unit="位" />
 <mio-stepper v-model="weight" variant="pill" :min="0.5" :max="23" :step="0.25" unit="kg" editable />
 <mio-stepper v-model="copies" :max="99999" unit="份" editable @change="saveCopies" />
-<mio-stepper v-model="rooms" variant="pill" shape="round" />
+<mio-stepper v-model="zoom" variant="pill" shape="round" :min="25" :max="200" :step="5" unit="%" />
 <mio-stepper v-model="quantity" variant="collapsible" color="purple" />
 ```
 
@@ -17,7 +17,7 @@
 | `variant` | 默认布局 | 按压反馈 |
 | --- | --- | --- |
 | `split` 数值在前 | 数字与单位连读，右侧加减键共用带短分隔线的胶囊 | 按下侧变宽，另一侧等量收窄 |
-| `pill` 一体式 | 默认分为减号、数字、加号三段，外角 8px，段间距 2px。设为 `shape="round"` 后整组共用连续的胶囊底色 | 只有按下端的底色加深，数字居中 |
+| `pill` 一体式 | 默认分为减号、数字、加号三段，外角 8px，段间距 2px。设为 `shape="round"` 后，两侧圆钮与胶囊端弧同心，数字与单位整体居中 | 只有按下的分段或圆钮变色 |
 | `collapsible` 零值收起 | 实底加号、淡底减号，最小值和当前值都为 0 时只显示加号 | 只有按下的圆钮变色 |
 
 **只有 `split` 支持按压形变。** 按住加号时，分隔线左移 6px，两键可见宽度从各 44px 变为 38px 和 50px。按减号时左右对调。长按期间保持形变，松手回弹，快速换向时承接当前位移和速度。外轮廓、数值、单位和两个 44 × 44px 的触区始终固定。
@@ -32,10 +32,10 @@
 | `min`、`max` | `0`、`Number.MAX_SAFE_INTEGER` | 可选范围。上限低于下限时固定在下限 |
 | `step` | `1` | 以 `min` 为起点的正数步长，支持小数。非正数或非有限值回退为 1 |
 | `variant` | `split` | 可选 `split`、`pill`、`collapsible` |
-| `shape` | `default` | 只对 `pill` 生效。可选圆角三段式 `default`、连续胶囊 `round` |
-| `size` | `default` | `small`、`default`、`large` 的可见高度分别为 28、32、36px，按键触区保持 44px |
+| `shape` | `default` | 只对 `pill` 生效。可选圆角三段式 `default`、内嵌圆钮的胶囊 `round` |
+| `size` | `default` | `small`、`default`、`large` 三档下，`pill + round` 胶囊高 40、44、48px，圆钮内缩 4px。其他外观高 28、32、36px。按键触区至少 44 × 44px |
 | `unit` | 未传 | 显示在数字右侧，不参与滚动和输入 |
-| `color` | `primary` | 加减键的语义色、预设色或十六进制颜色 |
+| `color` | 胶囊圆钮与数字同色，其他外观用 `primary` | 加减键的语义色、预设色或十六进制颜色。胶囊内只给加减图标着色 |
 | `editable` | `false` | 允许点数字直接编辑。关闭后加减键仍可用 |
 | `animated` | `true` | 开启 [CountTo 逐位滚动](./mio-ui.md#数字动效)。关闭后数字直接更新 |
 | `readonly`、`disabled` | `false` | 均禁止输入和加减。只读保留正常外观，禁用整组置灰 |

@@ -5,19 +5,19 @@
 				<view v-if="split" class="mio-stepper-divider" :style="dividerStyle" />
 			</view>
 			<view v-if="visible" class="mio-stepper-body" :class="{ 'mio-stepper-docked': split }" :style="revealStyle">
-				<view class="mio-stepper-hit" :class="{ 'mio-stepper-dock': split, 'mio-stepper-action': !locked && !atMin }"
+				<view class="mio-stepper-hit" :style="hitStyle" :class="{ 'mio-stepper-dock': split, 'mio-stepper-action': !locked && !atMin }"
 					@touchstart="touchStart($event, -1)" @touchmove="touchMove" @touchend="touchEnd($event, false)"
 					@touchcancel="touchEnd($event, true)" @mousedown="mouseDown($event, -1)" @click.stop>
-					<view class="mio-stepper-key" :class="minusClass" :style="minus.style">
+					<view class="mio-stepper-key" :class="{ 'mio-stepper-segment-left': segmented }" :style="minus.style">
 						<view v-if="minus.highlight" class="mio-stepper-highlight" :class="minus.highlight" />
 						<view class="mio-stepper-symbol" :style="symbolStyle">
 							<mio-icon name="minus" :size="iconSize" :color="minus.color" />
 						</view>
 					</view>
 				</view>
-				<view class="mio-stepper-field" :class="{ 'mio-stepper-before': split, 'mio-stepper-editable': canEdit }"
+				<view class="mio-stepper-field" :style="fieldStyle" :class="{ 'mio-stepper-before': split, 'mio-stepper-editable': canEdit }"
 					@mousedown="keepFocus" @click.stop="editValue">
-					<view class="mio-stepper-label" :class="{ 'mio-stepper-middle': segmented }" :style="surface">
+					<view class="mio-stepper-label" :class="{ 'mio-stepper-middle': segmented, 'mio-stepper-round-label': round }" :style="surface">
 						<view class="mio-stepper-number" :class="{ 'mio-stepper-inline': split && props.editable }" :style="numberStyle">
 							<input v-if="editing" class="mio-stepper-input" :style="inputStyle" :type="inputType" :inputmode="inputMode" :value="draft"
 								:focus="editing" confirm-type="done" @mousedown.stop @focus="onFocus" @input="onInput"
@@ -32,14 +32,14 @@
 							</view>
 							<view v-if="inlineEdit && editing" class="mio-stepper-focus" :style="focusStyle" />
 						</view>
-						<text v-if="props.unit" class="mio-stepper-unit" :style="unitStyle">{{ props.unit }}</text>
+						<text v-if="props.unit" class="mio-stepper-unit" :style="unitStyle">{{ unitText }}</text>
 					</view>
 				</view>
 			</view>
-			<view class="mio-stepper-hit" :class="{ 'mio-stepper-action': !locked && !atMax }"
+			<view class="mio-stepper-hit" :style="hitStyle" :class="{ 'mio-stepper-action': !locked && !atMax }"
 				@touchstart="touchStart($event, 1)" @touchmove="touchMove" @touchend="touchEnd($event, false)"
 				@touchcancel="touchEnd($event, true)" @mousedown="mouseDown($event, 1)" @click.stop>
-				<view class="mio-stepper-key" :class="plusClass" :style="plus.style">
+				<view class="mio-stepper-key" :class="{ 'mio-stepper-segment-right': segmented }" :style="plus.style">
 					<view v-if="plus.highlight" class="mio-stepper-highlight" :class="plus.highlight" />
 					<view class="mio-stepper-symbol" :style="symbolStyle">
 						<mio-icon name="plus" :size="iconSize" :color="plus.color" />
@@ -65,14 +65,14 @@
 
 	defineOptions({ externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<StepperProps>(), {
-		variant: 'split', shape: 'default', size: 'default', min: 0, step: 1, animated: true, editable: false, color: 'primary'
+		variant: 'split', shape: 'default', size: 'default', min: 0, step: 1, animated: true, editable: false
 	})
 	const emit = defineEmits<StepperEmit>()
 	const model = useStepperModel(props, emit)
 	const { value, precision, atMin, atMax, locked, editing, draft, canEdit, beginEdit, onFocus, onInput, finishEdit } = model
 	const { active, isRepeating, touchStart, touchMove, touchEnd, mouseDown, reset } = useStepperInteraction(props, model)
 	const { split, pill, round, separate, textStyle, unitStyle, inputStyle, digitStyle, alignEnd, inlineEdit, numberStyle,
-		hintColor, focusStyle, surface, capsule, iconSize, button } = useStepperAppearance(props, useMioTheme(), model)
+		hintColor, focusStyle, surface, hitStyle, fieldStyle, capsule, iconSize, button } = useStepperAppearance(props, useMioTheme(), model)
 	const collapsed = computed(() => separate.value && model.scale.value.min === 0 && value.value === 0)
 	const instant = computed(() => collapsed.value || !props.animated || !model.stepped.value)
 	provide(COUNT_TO_INSTANT_KEY, instant)
@@ -100,10 +100,16 @@
 	const inputType = computed(() => model.scale.value.min < 0 ? 'text' : 'digit')
 	// #endif
 	const segmented = computed(() => pill.value && !round.value)
+	const unitText = computed(() => {
+		const unit = props.unit ?? ''
+		// #ifdef APP-IOS
+		// Vapor 单字符量宽会裁掉 % 的右侧。零宽空格让它按字符串排版，不增加可见间距。
+		if (unit.length === 1) return unit + '\u200b'
+		// #endif
+		return unit
+	})
 	const minus = computed(() => button(false, atMin.value, active.value === -1))
 	const plus = computed(() => button(true, atMax.value, active.value === 1))
-	const minusClass = computed(() => [segmented.value ? 'mio-stepper-segment-left' : '', round.value ? 'mio-stepper-round-left' : ''])
-	const plusClass = computed(() => [segmented.value ? 'mio-stepper-segment-right' : '', round.value ? 'mio-stepper-round-right' : ''])
 
 	/** Web 点单位和空白时保留输入焦点，输入框自身仍可移动光标。 */
 	function keepFocus(event: MouseEvent) {
@@ -137,7 +143,6 @@
 	.mio-stepper-dock { position: absolute; right: 0; top: 0; }
 	.mio-stepper-capsule {
 		position: absolute;
-		right: 0;
 		background-color: var(--mio-secondary-bg);
 		border-radius: var(--mio-radius-full);
 		align-items: center;
@@ -150,8 +155,6 @@
 		background-color: var(--mio-inactive-bg);
 	}
 	.mio-stepper-hit {
-		width: var(--mio-hit-size);
-		height: var(--mio-hit-size);
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 0;
@@ -186,11 +189,7 @@
 		background-color: var(--mio-secondary-bg);
 		border-radius: 0 var(--mio-radius-md) var(--mio-radius-md) 0;
 	}
-	.mio-stepper-round-left { border-radius: var(--mio-radius-full) 0 0 var(--mio-radius-full); }
-	.mio-stepper-round-right { border-radius: 0 var(--mio-radius-full) var(--mio-radius-full) 0; }
 	.mio-stepper-field {
-		height: var(--mio-hit-size);
-		min-width: var(--mio-hit-size);
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 0;
@@ -201,6 +200,7 @@
 	}
 	.mio-stepper-label {
 		flex-direction: row;
+		flex-shrink: 0;
 		align-items: center;
 		justify-content: center;
 	}
@@ -210,7 +210,11 @@
 		padding: 0 var(--mio-gap-sm);
 		margin: 0 2px;
 	}
-	.mio-stepper-unit { margin-left: var(--mio-gap-xs); white-space: nowrap; }
+	.mio-stepper-round-label { padding: 0 var(--mio-gap-sm); }
+	.mio-stepper-unit {
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
 	.mio-stepper-number {
 		height: 100%;
 		justify-content: center;

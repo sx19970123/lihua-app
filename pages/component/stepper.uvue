@@ -3,6 +3,14 @@
 		<demo-header title="步进器 Stepper" badge="表单" desc="长按加减键可连续调整。切换外观时，已选人数保持不变。" />
 
 		<view class="demo-section">
+			<mio-card title="缩放比例" extra="一体式胶囊">
+				<view class="stepper-example">
+					<mio-stepper v-model="zoom" variant="pill" shape="round" :min="25" :max="200" :step="5" unit="%" />
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
 			<mio-card title="乘客人数" :extra="'合计 ' + total + ' 位'">
 				<mio-segmented v-model="variant" :options="variants" />
 				<view class="demo-mt-sm">
@@ -10,7 +18,7 @@
 						<text class="mio-t-lg mio-c-emphasis">{{ passenger.label }}</text>
 						<mio-stepper v-model="passenger.count" :min="passenger.min" :max="10" :variant="variant"
 							:shape="round ? 'round' : 'default'" :unit="variant === 'split' ? '位' : ''"
-							:editable="editable" :color="purple ? 'purple' : 'primary'" />
+							:editable="editable" :color="purple ? 'purple' : undefined" />
 					</view>
 				</view>
 				<mio-divider no-margin />
@@ -75,6 +83,7 @@
 	import { computed, ref } from 'vue'
 	import type { StepperSize, StepperVariant } from '@/components/mio-stepper/types'
 
+	const zoom = ref(100)
 	const variants = [
 		{ label: '数值在前', value: 'split' },
 		{ label: '一体式', value: 'pill' },
