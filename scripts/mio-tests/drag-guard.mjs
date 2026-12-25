@@ -431,7 +431,7 @@ for (const vertical of [false, true]) {
     })
 }
 
-test('微信进度条只响应按压，不拦截横滑和纵滚，过阈值后折返也不再展开', async t => {
+test('微信进度条横滑和纵滚时保持展开，不拦截移动，松手后释放', async t => {
     const mp = preprocess(mioSource('components/mio-progress/mio-progress.uvue'), weixin)
     assert.match(mp, /mio-progress-rail[^>]*@touchmove="touchMove"/)
     assert.doesNotMatch(mp, /dragGuard|drag-guard|touchmove\.(capture|stop|prevent)/)
@@ -447,9 +447,11 @@ test('微信进度条只响应按压，不拦截横滑和纵滚，过阈值后�
         state.touchMove(event(83, 21))
         assert.equal(state.held.value, true)
         state.touchMove(event(x, y))
+        assert.equal(state.held.value, true)
         state.touchMove(event(80, 20))
-        assert.equal(state.held.value, false)
+        assert.equal(state.held.value, true)
         state.touchEnd({ ...event(x, y), touches: [] })
+        assert.equal(state.held.value, false)
         assert.equal(state.fill.value, 60)
     }
     props.pressable = false

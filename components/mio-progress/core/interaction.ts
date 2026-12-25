@@ -61,7 +61,11 @@ export function useProgressRail(props: MioProgressProps, hidden: Flag) {
 export function useProgressInteraction(enabled: Flag, full: Flag, reduced: Flag, refresh: () => void) {
 	const press = ref(0)
 	const desktop = ref('')
-	const touch = usePressFeedback({ blocked: () => !enabled.value || !!desktop.value })
+	// 首指滑出触区仍保持展开，直到抬手或系统取消。移动事件继续交给页面。
+	const touch = usePressFeedback({
+		blocked: () => !enabled.value || !!desktop.value,
+		movementTolerance: Infinity
+	})
 	const held = computed(() => enabled.value && (touch.pressed.value || !!desktop.value))
 	const shape = createNumberTrack()
 	let lastTouch = -Infinity

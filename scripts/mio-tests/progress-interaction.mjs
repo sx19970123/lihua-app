@@ -22,6 +22,7 @@ async function fixture(t, input = {}, targets) {
         onPageHide(fn) { lifecycle.hide = fn },
         onPageShow(fn) { lifecycle.show = fn }
     }
+    if (targets?.has('WEB') && !globalThis.window) lifecycle.useMioTheme = () => ({ isDark: false })
     const app = await mount(t, 'progress', { value: 42, ...input }, lifecycle, {}, targets)
     const { state } = app
     const box = { width: 200, height: 44, left: 30, top: 0 }
@@ -35,7 +36,7 @@ async function fixture(t, input = {}, targets) {
             state.touchMove(event)
             return event.prevented
         },
-        end(x) { state.touchEnd(touch(x, 10, -1, true)) }
+        end(x, y = 10) { state.touchEnd(touch(x, y, -1, true)) }
     }
 }
 
@@ -123,37 +124,55 @@ test('常驻粗轨和禁按细轨不响应触摸，中途改形态立即释放�
     assert.equal(state.breadth.value, 28)
 })
 
-for (const target of ['APP-ANDROID', 'APP-IOS', 'APP-HARMONY', 'MP-WEIXIN']) {
-    test(target + ' 任一方向滑出容差即交给页面，折返不会拉伸、推字或修改数值', async t => {
+for (const target of ['WEB', 'APP-ANDROID', 'APP-IOS', 'APP-HARMONY', 'MP-WEIXIN']) {
+    test(target + ' 按住滑出四边仍保持展开，在触区外抬手才收回，滑动交给页面', async t => {
         const flags = new Set(target.startsWith('APP') ? ['APP', target] : [target])
         const { state, events, tick, start, move, end } = await fixture(t, {}, flags)
-        for (const [x, y] of [[86, 10], [74, 10], [80, 16], [76, 4]]) {
+        for (const [x, y] of [[280, 10], [5, 10], [80, 120], [80, -50]]) {
             start()
-            tick(160)
-            assert.equal(move(85, 15), false)
-            assert.equal(state.held.value, true)
+            tick(270)
+            assert.equal(state.breadth.value, 28)
             assert.equal(move(x, y), false)
-            assert.equal(move(80, 10), false)
-            tick(240)
-            assert.equal(state.held.value, false)
-            assert.equal(state.press.value, 0)
+            tick(400)
+            assert.equal(state.held.value, true)
+            assert.equal(state.breadth.value, 28)
             assert.equal(state.outerStyle.value.left, '12px')
             assert.equal(state.layers.value[1].style.width, '42%')
-            end(80)
+            end(x, y)
+            assert.equal(state.held.value, false)
+            tick(135)
+            assert.equal(state.press.value, .5)
+            tick(135)
+            assert.equal(state.breadth.value, 4)
         }
         assert.deepEqual(events, [])
     })
 }
 
+test('基础档起按后立即滑出再折返，展开不中断，松手后正常收回', async t => {
+    const { state, start, tick, move, end } = await fixture(t, { motion: 'essential' })
+    start()
+    assert.equal(move(260, 80), false)
+    tick(60)
+    assert.equal(state.press.value, .5)
+    assert.equal(move(80, 10), false)
+    tick(60)
+    assert.equal(state.press.value, 1)
+    end(80)
+    tick(120)
+    assert.equal(state.press.value, 0)
+})
+
 test('只接受首指触摸，第二指松开不打断，系统取消后读数复位', async t => {
-    const { state, start, tick } = await fixture(t)
-    const first = touch(80)
+    const { state, start, move, tick } = await fixture(t)
+    const first = touch(260)
     const second = touch(90, 18, 2)
     const both = { touches: [...first.touches, ...second.touches], changedTouches: second.changedTouches }
     state.touchStart(both)
     assert.equal(state.held.value, false)
     start()
     tick(120)
+    move(260, 10)
     state.touchStart(both)
     state.touchEnd({ ...first, changedTouches: second.changedTouches })
     assert.equal(state.held.value, true)
