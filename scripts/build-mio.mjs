@@ -122,7 +122,7 @@ function collect(standalone) {
 function verify(files, standalone) {
     const errors = []
     for (const file of ['index.ts', 'gradient.ts', 'gradient-css.ts', 'web.ts', 'pointer.ts', 'contact.ts', 'follow.ts',
-        'axis-input.ts', 'number-track.ts', 'elastic.ts', 'native.ts', 'native-tracks.ts', 'bridge.ts',
+        'axis-input.ts', 'number-track.ts', 'number-follower.ts', 'elastic.ts', 'native.ts', 'native-tracks.ts', 'bridge.ts',
         'morph.ts', 'morph-plan.ts', 'morph-field.ts', 'morph-paint.ts', 'morph-canvas.ts',
         'weixin.ts', 'weixin-drag.ts', 'motion-drag.wxs', 'web-scene.ts', 'pan.ts', 'weixin-pan.ts', 'motion-pan.wxs']) {
         assert(files.has('mio-motion/' + file), '缺少 Motion 文件 ' + file)

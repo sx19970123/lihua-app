@@ -1,5 +1,7 @@
 import { clock } from '../../core/clock'
+import { remainingBezier } from '../../core/easing'
 import type { Stop } from '../../core/playback'
+import type { Bezier } from '../../types'
 
 export interface Step {
 	from: string
@@ -7,6 +9,7 @@ export interface Step {
 	start: number
 	end: number
 	curve: string
+	bezier?: Bezier
 }
 
 export interface Transition {
@@ -15,6 +18,7 @@ export interface Transition {
 	steps: Step[]
 	index: number
 	readyAt?: number
+	resumeCurve?: string
 }
 
 // 同一元素的位移和透明度可能分属不同的播放。每次只撤销自己登记的过渡。
@@ -54,7 +58,11 @@ export function playTransitions(tracks: Transition[], duration: number, rounds: 
 		const { steps } = track
 		while (track.index < steps.length && steps[track.index].end <= origin) track.index++
 		const step = steps[track.index]
-		if (step && origin > step.start && step.curve !== 'linear') return '微信曲线中途接续由通用时钟执行'
+		if (step && origin > step.start && step.curve !== 'linear') {
+			const curve = step.bezier && remainingBezier(step.bezier, (origin - step.start) / (step.end - step.start))
+			if (!curve) return '微信曲线中途接续由通用时钟执行'
+			track.resumeCurve = 'cubic-bezier(' + curve.join(',') + ')'
+		}
 	}
 	// 恰好从轮次边界反播要接上一轮的末值。0° 和 360° 姿态相同，CSS 起止角度相同却不会转动。
 	if (backwards && origin === 0) {
@@ -82,6 +90,7 @@ export function playTransitions(tracks: Transition[], duration: number, rounds: 
 		let index = 0
 		while (index < steps.length && steps[index].end <= time) index++
 		track.index = index
+		track.resumeCurve = undefined
 		track.readyAt = time + 16
 		node.style.setProperty(key, index ? steps[index - 1].to : steps[0].from)
 	}
@@ -121,7 +130,8 @@ export function playTransitions(tracks: Transition[], duration: number, rounds: 
 					continue
 				}
 				const begin = Math.max(origin, step.start)
-				rule(node, key, key + ' ' + (step.end - begin) + 'ms ' + step.curve + ' ' + (begin - time) + 'ms')
+				rule(node, key, key + ' ' + (step.end - begin) + 'ms ' + (track.resumeCurve ?? step.curve) + ' ' + (begin - time) + 'ms')
+				track.resumeCurve = undefined
 				node.style.setProperty(key, step.to)
 				if (++track.index < steps.length) next = Math.min(next, step.end)
 			}

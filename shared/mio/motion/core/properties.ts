@@ -104,8 +104,8 @@ export function read(target: MotionTarget, key: Property): number {
 	throw new Error('请用 fromTo 或 set 指定 ' + key + ' 的起点')
 }
 
-export function transform(values: Values, base: Values = values): string {
-	return 'translate(' + (values.x ?? base.x) + 'px, ' + (values.y ?? base.y) + 'px) rotate(' +
+export function transform(values: Values, base: Values = values, unit: 'px' | '%' = 'px'): string {
+	return 'translate(' + (values.x ?? base.x) + unit + ', ' + (values.y ?? base.y) + unit + ') rotate(' +
 		(values.rotate ?? base.rotate) + 'deg) scale(' + (values.scaleX ?? base.scaleX) + ', ' +
 		(values.scaleY ?? base.scaleY) + ')'
 }
@@ -120,7 +120,8 @@ export function styleValue(key: Property, value: number) {
 }
 
 /** 热路径复用编译好的属性列表，省去每个节点每帧的 Object.keys 分配。变换合并后只写一次。 */
-export function write(target: MotionTarget, frame: Values, force = false, bindings?: readonly { key: Property }[]) {
+export function write(target: MotionTarget, frame: Values, force = false, bindings?: readonly { key: Property }[],
+	unit?: '%') {
 	if (isEffect(target)) {
 		if (target.kind === 'motion-morph') {
 			if (force || (frame.value !== undefined && target.value !== frame.value) ||
@@ -145,7 +146,7 @@ export function write(target: MotionTarget, frame: Values, force = false, bindin
 	}
 	if (changed) {
 		// 写入失败时保留上次成功提交的变换，下一轮从该位置接管。
-		target.style.setProperty('transform', transform(frame, state))
+		target.style.setProperty('transform', transform(frame, state, unit))
 		for (const key of transforms) if (frame[key] !== undefined) state[key] = frame[key]
 	}
 }

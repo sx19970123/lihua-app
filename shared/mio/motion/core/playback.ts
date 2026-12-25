@@ -10,7 +10,7 @@ export type Stop = () => void
 
 /** 返回释放函数，或给出本次整组不能接管的原因。结束通知只接受当前轮次。 */
 export type Submit = (plan: Plan, position: number, backwards: boolean,
-	end: (error?: string) => void) => Stop | string
+	end: (error?: string) => void, startDelay?: number) => Stop | string
 
 export function cycleTime(plan: Plan, position: number): number {
 	const d = plan.duration
@@ -24,11 +24,12 @@ export function cycleTime(plan: Plan, position: number): number {
 }
 
 export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>, clock: Clock,
-	backend: Backend | undefined, forced: boolean, disposing: boolean): Playback {
+	backend: Backend | undefined, forced: boolean, disposing: boolean, startDelay = 0): Playback {
 	const { duration, repeat } = plan
 	const limit = repeat === -1 ? Infinity : duration * (repeat + 1)
 	const claims = plan.nodes.map(node => ({ target: node.target, keys: channels(node) }))
-	let position = 0
+	let position = Math.min(limit, Math.max(0, -startDelay))
+	let initialWait = Math.max(0, startDelay)
 	let backwards = false
 	let started = 0
 	let revision = 0
@@ -43,7 +44,7 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 
 	function absolute(now: number) {
 		if (state !== 'running') return position
-		const elapsed = Math.max(0, now - started)
+		const elapsed = Math.max(0, now - started - initialWait)
 		const value = position + (backwards ? -elapsed : elapsed)
 		return repeat < 0 ? value : Math.max(0, Math.min(limit, value))
 	}
@@ -89,7 +90,7 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 					return false
 				}
 				for (const track of tracks) frame[track.key] = sample(track, t)
-				write(target, frame, force, tracks)
+				write(target, frame, force, tracks, plan.translateUnit)
 				if (revision !== turn) return false
 			}
 			return true
@@ -160,7 +161,8 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		reason = why
 		try {
 			if (schedule === undefined) schedule = activity(plan)
-			request(sampled, cycleTime(plan, sampled))
+			if (initialWait > 0 && clock.now() < started + initialWait) waitForStart()
+			else request(sampled, cycleTime(plan, sampled))
 			if (!forced && changed) options.onFallback?.(why)
 		} catch (cause) {
 			// 回调可能在句柄返回前抛错。撤销订阅，不给调用方留下无法取消的循环。
@@ -170,11 +172,35 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		}
 	}
 
+	/** 首次等待独立于循环。按真实经过时间接续，暂停保留剩余等待。 */
+	function waitForStart() {
+		const turn = ++revision
+		waiting = true
+		/** 长延迟可能分多次唤醒，短延迟也可能因宿主时钟精度而提前。 */
+		const wake = (now: number) => {
+			if (turn !== revision) return
+			const left = started + initialWait - now
+			if (left > 0) {
+				if (clock.wake) stop = clock.wake(left, wake)
+				return
+			}
+			position = absolute(now)
+			initialWait = 0
+			detach()
+			if (render(position)) start()
+		}
+		stop = clock.wake ? clock.wake(Math.max(0, started + initialWait - clock.now()), wake) : clock.subscribe(wake)
+	}
+
 	function start() {
 		state = 'running'
 		started = clock.now()
 		if (repeat >= 0 && (backwards ? position <= 0 : position >= limit)) {
 			finish()
+			return
+		}
+		if (initialWait > 0 && (backend?.path !== 'web' || forced || reason)) {
+			waitForStart()
 			return
 		}
 		// 已回退的同一份计划在暂停、反向和跳转后继续使用通用时钟，避免反复探测旧基座。
@@ -200,7 +226,7 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 				// 撤销整组后按同一时间线的位置接续，避免回到起点。
 				detach()
 				if (render(absolute(clock.now()), true)) script(error)
-			})
+			}, initialWait)
 		} catch (error) {
 			if (!active.has(handle)) throw error
 			result = '平台提交失败 · ' + String(error)
@@ -218,7 +244,9 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 	}
 
 	function freeze() {
-		position = absolute(clock.now())
+		const now = clock.now()
+		position = absolute(now)
+		initialWait = Math.max(0, initialWait - Math.max(0, now - started))
 		state = 'paused'
 		detach()
 		return render(position, path !== 'script')
@@ -248,6 +276,7 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 			if (!Number.isFinite(ms)) throw new RangeError('跳转位置须为有限数')
 			const running = state === 'running'
 			detach()
+			initialWait = 0
 			position = Math.min(limit, Math.max(0, ms))
 			if (render(position, path !== 'script') && running) start()
 		},
@@ -275,8 +304,8 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		throw error
 	}
 	ready = true
-	if (duration === 0) {
-		if (render(0, true)) close('finished')
-	} else if (render(0, true)) start()
+	if (position === limit) {
+		if (render(position, true)) close('finished')
+	} else if (render(position, true)) start()
 	return handle
 }

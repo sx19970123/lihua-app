@@ -53,6 +53,12 @@ export interface PlaybackOptions {
 
 export type Tween = MotionProps & Timing
 export type Keyframe = MotionProps & { offset?: number, ease?: Ease }
+export interface KeyframeOptions extends Timing, PlaybackOptions {
+	/** 仅在首次播放前等待的毫秒数。负值从已经过的时间开始，不改变单轮时长。 */
+	startDelay?: number
+	/** 位移单位。Web 和微信的独立装饰层可按自身宽高的百分比平移。 */
+	translateUnit?: 'px' | '%'
+}
 export type PlaybackState = 'running' | 'paused' | 'finished' | 'cancelled' | 'failed'
 export type NativePath = 'ios' | 'android' | 'harmony'
 export type PlatformPath = NativePath | 'web' | 'weixin'
@@ -332,7 +338,7 @@ export interface Motion {
 	set(target: Targets, props: MotionProps): Playback
 	to(target: Targets, props: Tween & PlaybackOptions): Playback
 	fromTo(target: Targets, from: MotionProps, to: Tween & PlaybackOptions): Playback
-	keyframes(target: Targets, frames: readonly Keyframe[], timing?: Timing & PlaybackOptions): Playback
+	keyframes(target: Targets, frames: readonly Keyframe[], timing?: KeyframeOptions): Playback
 	timeline(options?: PlaybackOptions): Timeline
 	effect(initial: number, render: (value: number) => void): MotionEffect
 	morphText(target: UniElement, options: MorphTextOptions): MotionMorph

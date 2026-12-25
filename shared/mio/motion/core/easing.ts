@@ -24,6 +24,35 @@ function cubic(t: number, first: number, second: number): number {
 	return 3 * u * u * t * first + 3 * u * t * t * second + t * t * t
 }
 
+/** 用时间横坐标反求曲线参数。斜率接近 0 时以二分保证端点稳定。 */
+function parameter(progress: number, x1: number, x2: number) {
+	let lo = 0, hi = 1, t = progress
+	for (let i = 0; i < 18; i++) {
+		const delta = cubic(t, x1, x2) - progress
+		if (Math.abs(delta) < 1e-7) break
+		if (delta < 0) lo = t
+		else hi = t
+		const u = 1 - t
+		const slope = 3 * (u * u * x1 + 2 * u * t * (x2 - x1) + t * t * (1 - x2))
+		const next = t - delta / slope
+		t = next > lo && next < hi ? next : (lo + hi) / 2
+	}
+	return t
+}
+
+/** 从当前时间切开三次贝塞尔曲线，把右半段归一化到新的起点与终点。 */
+export function remainingBezier([x1, y1, x2, y2]: Bezier, progress: number): Bezier | null {
+	const t = parameter(progress, x1, x2)
+	const u = 1 - t
+	const x = cubic(t, x1, x2), y = cubic(t, y1, y2)
+	if (1 - x < 1e-7 || Math.abs(1 - y) < 1e-7) return null
+	const a = (u * u * x1 + 2 * u * t * x2 + t * t - x) / (1 - x)
+	const b = (u * u * y1 + 2 * u * t * y2 + t * t - y) / (1 - y)
+	const c = (u * x2 + t - x) / (1 - x)
+	const d = (u * y2 + t - y) / (1 - y)
+	return [Math.min(1, Math.max(0, a)), b, Math.min(1, Math.max(0, c)), d]
+}
+
 function bezier(points: Bezier): Curve {
 	const [x1, y1, x2, y2] = points
 	if (points.length !== 4 || !points.every(Number.isFinite) || x1 < 0 || x1 > 1 || x2 < 0 || x2 > 1) {
@@ -32,21 +61,7 @@ function bezier(points: Bezier): Curve {
 	if (x1 === y1 && x2 === y2) return linear
 	return {
 		bezier: [x1, y1, x2, y2],
-		at(progress) {
-			let lo = 0, hi = 1, t = progress
-			// 横坐标代表时间。斜率接近 0 时以二分保证端点稳定。
-			for (let i = 0; i < 18; i++) {
-				const delta = cubic(t, x1, x2) - progress
-				if (Math.abs(delta) < 1e-7) break
-				if (delta < 0) lo = t
-				else hi = t
-				const u = 1 - t
-				const slope = 3 * (u * u * x1 + 2 * u * t * (x2 - x1) + t * t * (1 - x2))
-				const next = t - delta / slope
-				t = next > lo && next < hi ? next : (lo + hi) / 2
-			}
-			return cubic(t, y1, y2)
-		}
+		at: progress => cubic(parameter(progress, x1, x2), y1, y2)
 	}
 }
 

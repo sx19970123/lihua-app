@@ -12,10 +12,10 @@ import type { NodePlan } from '../../core/timeline'
 type Key = 'transform' | 'opacity' | 'paint'
 
 /** 按 CSS 使用的函数顺序输出一帧。 */
-function pose(key: Key, values: number[], css?: GradientDriver['css']) {
+function pose(key: Key, values: number[], css?: GradientDriver['css'], unit?: '%') {
 	if (css) return css.at(values[0])
 	const [x, y, rotate, scaleX, scaleY] = values
-	return key === 'opacity' ? String(x) : transform({ x, y, rotate, scaleX, scaleY })
+	return key === 'opacity' ? String(x) : transform({ x, y, rotate, scaleX, scaleY }, undefined, unit)
 }
 
 // 微信提交的是相同函数列表的 CSS 字符串。只合并原计划中单段、至多一圈的匀速纯旋转。
@@ -26,25 +26,30 @@ function singleTurn(node: NodePlan) {
 	return span.curve === linear && Math.abs(span.to - span.from) <= 360
 }
 
-/** 一条 CSS 过渡可以包含前后停留，但中途不能改变方向或更换曲线。 */
-function segment(key: Key, points: Points, duration: number, turn: boolean, css?: GradientDriver['css']) {
-	let result: Step | undefined
+/** 按原始端点提交位移与透明度，过密的采样点和复合变换交给通用时钟。 */
+function segments(key: Key, points: Points, duration: number, node: NodePlan, unit?: '%', css?: GradientDriver['css']) {
+	const turn = key === 'transform' && singleTurn(node)
+	const split = node.tracks.some(t => t.key === 'opacity') &&
+		node.tracks.every(t => t.key === 'x' || t.key === 'y' || t.key === 'opacity')
+	const steps: Step[] = []
 	for (let i = 0; i < points.curves.length; i++) {
-		const from = pose(key, points.values[i], css), to = pose(key, points.values[i + 1], css)
+		const from = pose(key, points.values[i], css, unit), to = pose(key, points.values[i + 1], css, unit)
 		if (from === to) continue
-		if (result) {
-			if (!turn) return null
-			result.end = duration * points.times[i + 1]
-			result.to = to
+		if (steps.length && turn) {
+			steps[0].end = duration * points.times[i + 1]
+			steps[0].to = to
 			continue
 		}
+		if (steps.length && !split) return null
 		const [x1, y1, x2, y2] = points.curves[i]
-		result = {
+		steps.push({
 			from, to, start: duration * points.times[i], end: duration * points.times[i + 1],
+			bezier: split ? points.curves[i] : undefined,
 			curve: x1 === y1 && x2 === y2 ? 'linear' : 'cubic-bezier(' + [x1, y1, x2, y2].join(',') + ')'
-		}
+		})
 	}
-	return result
+	if (steps.length > 1 && steps.some(step => step.end - step.start < 34)) return null
+	return steps
 }
 
 /** 小程序编译器把 UniElement.style 送到当前组件内的 WXS。只在段落或轮次边界写样式。 */
@@ -74,9 +79,9 @@ export const weixin: Backend = {
 				const points = layers[i][key]
 				if (!points) continue
 				const css = key === 'paint' ? layers[i].paint?.css : undefined
-				const part = segment(key, points, duration, key === 'transform' && singleTurn(ordinary[i]), css)
-				if (part === null) return '微信多段轨迹由通用时钟执行'
-				if (part) transitions.push({ node: elements[i], key: css?.key ?? key, steps: [part], index: 0 })
+				const steps = segments(key, points, duration, ordinary[i], plan.translateUnit, css)
+				if (!steps) return '微信多段轨迹由通用时钟执行'
+				if (steps.length) transitions.push({ node: elements[i], key: css?.key ?? key, steps, index: 0 })
 			}
 		}
 		if (!transitions.length) return '没有变化的微信过渡'

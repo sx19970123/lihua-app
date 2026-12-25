@@ -192,6 +192,7 @@ export function createBridge(plugin: Bridge, path: NativePath = 'ios'): Backend 
 			}
 		},
 		submit(plan, position, backwards, end) {
+			if (plan.translateUnit === '%') return '相对位移使用通用时钟'
 			const payload = path === 'ios' ? compileLayers(plan, position, backwards, path) : compileNativeTracks(plan, position, backwards, path)
 			if (typeof payload === 'string') return payload
 			const { elements, ...frames } = payload

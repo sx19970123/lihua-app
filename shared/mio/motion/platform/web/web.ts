@@ -6,7 +6,14 @@ import type { Backend } from '../../core/engine'
 import { compileLayers, type Points } from '../shared/keyframes'
 import { transform } from '../../core/properties'
 
-function keyframes(points: Points, alpha: boolean, css?: GradientDriver['css']): Keyframe[] {
+/** 只有每个区间的起止时刻和控制点都一致，位移与透明度才能共享浏览器动画。 */
+function sameTiming(a: Points, b: Points) {
+	return a.times.length === b.times.length && a.times.every((time, i) => time === b.times[i]) &&
+		a.curves.every((curve, i) => curve.every((value, k) => value === b.curves[i][k]))
+}
+
+/** 将 Motion 端点转换为浏览器关键帧，保留每段缓动与位移单位。 */
+function keyframes(points: Points, alpha: boolean, css?: GradientDriver['css'], unit?: '%'): Keyframe[] {
 	return points.times.map((offset, i) => {
 		const [x, y, rotate, scaleX, scaleY] = points.values[i]
 		const curve = points.curves[i]
@@ -17,7 +24,7 @@ function keyframes(points: Points, alpha: boolean, css?: GradientDriver['css']):
 			return { offset, easing, [key]: css.at(x) }
 		}
 		return alpha ? { offset, easing, opacity: x }
-			: { offset, easing, transform: transform({ x, y, rotate, scaleX, scaleY }) }
+			: { offset, easing, transform: transform({ x, y, rotate, scaleX, scaleY }, undefined, unit) }
 	})
 }
 
@@ -27,7 +34,7 @@ export const web: Backend = {
 	attachScene: attachWebScene,
 	attachMorph: canvasMorph('web'),
 	attachGradient: cssGradient('web', (key, value) => typeof CSS !== 'undefined' && CSS.supports(key, value)),
-	submit(plan, position, backwards, end) {
+	submit(plan, position, backwards, end, startDelay = 0) {
 		const batch = compileLayers(plan, position, backwards, 'web')
 		if (typeof batch === 'string') return batch
 		const { layers, duration, rounds, yoyo, offset } = batch
@@ -35,11 +42,12 @@ export const web: Backend = {
 		if (nodes.some(node => typeof node.animate !== 'function')) return '当前节点不支持 Web Animations'
 		const animations: Animation[] = []
 		const timing: KeyframeAnimationOptions = {
-			duration, delay: -offset, iterations: rounds || Infinity, fill: 'both',
+			duration, delay: startDelay - offset, iterations: rounds || Infinity, fill: 'both',
 			direction: yoyo ? 'alternate' : 'normal'
 		}
-		function launch(node: Element, points: Points, alpha: boolean, css?: GradientDriver['css']) {
-			const item = node.animate(keyframes(points, alpha, css), timing)
+		/** 收集同一组提交，部分失败时一并撤销。 */
+		function launch(node: Element, frames: Keyframe[]) {
+			const item = node.animate(frames, timing)
 			if (!item || typeof item.cancel !== 'function') throw new Error('无法取得可取消的动画')
 			animations.push(item)
 		}
@@ -53,9 +61,14 @@ export const web: Backend = {
 		try {
 			for (let i = 0; i < layers.length; i++) {
 				const { opacity, transform, paint } = layers[i]
-				if (paint) launch(nodes[i], paint, false, paint.css)
-				if (opacity) launch(nodes[i], opacity, true)
-				if (transform) launch(nodes[i], transform, false)
+				if (paint) launch(nodes[i], keyframes(paint, false, paint.css))
+				const frames = transform && keyframes(transform, false, undefined, plan.translateUnit)
+				if (opacity) {
+					if (!rounds && frames && transform && sameTiming(transform, opacity)) {
+						for (let j = 0; j < frames.length; j++) frames[j].opacity = opacity.values[j][0]
+					} else launch(nodes[i], keyframes(opacity, true))
+				}
+				if (frames) launch(nodes[i], frames)
 			}
 			if (!animations.length) return '没有可提交的 Web 动画'
 			let pending = animations.length

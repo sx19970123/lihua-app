@@ -39,6 +39,90 @@ function engine(backend) {
 }
 const timing = { duration: 100, ease: 'linear' }
 
+test('Web 相对位移和透明度共用循环，首次等待不计入单轮时长，换向或跳转后不重复等待', () => {
+    const { api, tick, pending } = engine(web), a = element()
+    const frames = [{ x: -100, opacity: 0 }, { x: 0, opacity: 1 }, { x: 100, opacity: 0 }]
+    const job = api.keyframes(a, frames, { ...timing, translateUnit: '%', repeat: -1, startDelay: 40 })
+    assert.equal(job.path, 'web')
+    assert.equal(job.duration, 100)
+    assert.equal(a.animations.length, 1)
+    const first = a.animations[0]
+    assert.equal(first.options.delay, 40)
+    assert.match(first.frames[0].transform, /-100%, 0%/)
+    assert.deepEqual(first.frames.map(f => f.opacity), [0, 1, 0])
+    tick(13)
+    job.pause()
+    tick(30)
+    assert.equal(job.time, 0)
+    job.resume()
+    assert.equal(a.animations.at(-1).options.delay, 27)
+    tick(152)
+    job.pause()
+    assert.equal(job.time, 25)
+    assert.match(a.values.transform, /-50%, 0%/)
+    assert.equal(a.values.opacity, '0.5')
+    job.seek(160)
+    job.reverse()
+    job.resume()
+    assert.equal(a.animations.at(-1).options.delay, -40)
+    assert.equal(pending.size, 0)
+    assert.throws(() => api.keyframes(a, frames, { startDelay: Infinity }), RangeError)
+    assert.throws(() => api.keyframes(a, frames, { translateUnit: 'em' }), RangeError)
+    assert.equal(job.state, 'running')
+    api.dispose()
+    assert.ok(a.animations.every(p => p.stopped))
+})
+
+test('Web 曲线不同的循环分别提交，负延迟直接从对应相位开始，回退后沿用百分比', () => {
+    const { api, tick, pending } = engine(web), a = element()
+    const frames = [{ x: -100 }, { x: 100 }]
+    const job = api.keyframes(a, frames, { ...timing, translateUnit: '%', repeat: -1, startDelay: -125 })
+    assert.equal(a.animations.length, 1)
+    assert.equal(job.time, 25)
+    assert.equal(a.animations[0].options.delay, -25)
+    assert.match(a.values.transform, /-50%, 0%/)
+    tick(15)
+    a.animations[0].oncancel()
+    assert.equal(job.path, 'script')
+    assert.match(a.values.transform, /-20%, 0%/)
+    tick(25)
+    assert.match(a.values.transform, /30%, 0%/)
+    job.cancel()
+    const b = element()
+    api.timeline({ repeat: -1 }).to(b, { ...timing, x: 30 })
+        .to(b, { ...timing, opacity: 0, ease: 'ease-in' }, 0).play()
+    assert.equal(b.animations.length, 2)
+    api.dispose()
+    assert.equal(pending.size, 0)
+})
+
+test('不支持 Web Animations 时首次等待支持暂停、接管、跳转和迟到的首帧', () => {
+    const { api, tick, pending } = engine(web), a = element()
+    delete a.animate
+    const run = () => api.keyframes(a, [{ x: 0 }, { x: 100 }], { ...timing, startDelay: 90, repeat: -1 })
+    const first = run()
+    tick(30)
+    assert.equal(first.time, 0)
+    first.pause()
+    assert.equal(pending.size, 0)
+    tick(1000)
+    first.resume()
+    tick(83)
+    assert.equal(a.x, 23)
+    tick(100)
+    assert.equal(a.x, 23)
+    const next = run()
+    assert.equal(first.state, 'cancelled')
+    tick(15)
+    next.seek(59)
+    assert.equal(a.x, 59)
+    tick(16)
+    assert.equal(a.x, 75)
+    run()
+    api.dispose()
+    assert.equal(pending.size, 0)
+})
+
 test('Web 多节点、独立缓动共用文档时间，最后一条完成才释放填充并提交终态', () => {
     const a = element(), b = element()
     const { api, pending } = engine(web)
@@ -170,6 +254,77 @@ function timers(t) {
     t.mock.method(clock, 'now', () => Date.now())
     return ms => t.mock.timers.tick(ms)
 }
+
+test('微信多段平移和渐隐只提交端点，接入半程后按剩余曲线播放，下一轮恢复完整曲线', async t => {
+    const { curveFor } = await source('MP-WEIXIN', 'core/easing')
+    const tick = timers(t), api = wxMotion(), node = element()
+    const write = node.style.setProperty
+    let moves = 0
+    node.style.setProperty = (key, value) => { if (key === 'transform') moves++; write(key, value) }
+    const ease = [.36, .12, .77, .5]
+    const job = api.keyframes(node, [
+        { x: -100, opacity: 0 }, { offset: .2, x: -80, opacity: .5, ease: 'ease-out' },
+        { offset: .8, x: 20, opacity: 1, ease }, { x: 80, opacity: 0 }
+    ], { ...timing, translateUnit: '%', duration: 1000, startDelay: -500, repeat: -1 })
+    assert.equal(job.path, 'weixin')
+    const at = curveFor(ease, 600).at
+    assert.ok(Math.abs(node.x - (-80 + 100 * at(.5))) < 1e-6)
+    tick(16)
+    assert.match(node.values.transition, /opacity 300ms cubic-bezier.*-16ms, transform 300ms cubic-bezier.*-16ms/)
+    const tail = node.values.transition.match(/transform 300ms cubic-bezier\(([^)]+)\)/)[1].split(',').map(Number)
+    const remaining = curveFor(tail, 300).at
+    for (let i = 0; i <= 100; i++) {
+        const expected = at(.5 + i / 200)
+        const actual = at(.5) + (1 - at(.5)) * remaining(i / 100)
+        assert.ok(Math.abs(actual - expected) < 1e-6)
+    }
+    assert.match(node.values.transform, /20%, 0%/)
+    for (let i = 0; i < 17; i++) tick(16)
+    assert.equal(moves, 2)
+    tick(12)
+    assert.equal(node.x, 80)
+    tick(200)
+    assert.equal(node.x, -100)
+    tick(16)
+    assert.match(node.values.transition, /transform 200ms cubic-bezier\(0,0,0.58,1\)/)
+    tick(184)
+    assert.match(node.values.transition, /transform 600ms cubic-bezier\(0.36,0.12,0.77,0.5\)/)
+    job.pause()
+    assert.equal(node.x, -80)
+    assert.equal(node.values.transition, 'none')
+    api.dispose()
+    const stopped = moves
+    tick(5000)
+    assert.equal(moves, stopped)
+})
+
+test('微信关键帧只在首次起步等待，等待中暂停、离开、接管和迟到均不丢相位', t => {
+    const tick = timers(t), api = wxMotion(), a = element()
+    const run = () => api.keyframes(a, [{ x: 0, opacity: 0 }, { x: 100, opacity: 1 }],
+        { ...timing, duration: 200, startDelay: 90, repeat: -1 })
+    const first = run()
+    tick(40)
+    first.pause()
+    tick(1000)
+    assert.equal(first.time, 0)
+    first.resume()
+    tick(60)
+    assert.equal(first.path, 'weixin')
+    assert.equal(first.time, 10)
+    assert.equal(a.x, 5)
+    tick(16)
+    assert.match(a.values.transition, /transform 190ms linear -16ms/)
+    tick(184)
+    assert.equal(first.time, 10)
+    const second = run()
+    assert.equal(first.state, 'cancelled')
+    tick(20)
+    api.dispose()
+    assert.equal(second.state, 'cancelled')
+    tick(1000)
+    assert.equal(a.x, 0)
+    assert.equal(a.values.transition, 'none')
+})
 
 test('Web 五秒匀速整圈只提交五个关键帧，避免回退和脚本逐帧改样式', () => {
     const api = webMotion(), node = element()

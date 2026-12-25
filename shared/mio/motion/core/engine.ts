@@ -56,7 +56,15 @@ export function createMotionEngine(options: MotionOptions = {}, backend?: Backen
 		set: (target, props) => build().set(target, props).play(),
 		to: (target, props) => build(props).to(target, props).play(),
 		fromTo: (target, from, to) => build(to).fromTo(target, from, to).play(),
-		keyframes: (target, frames, timing = {}) => build(timing).keyframes(target, frames, timing).play(),
+		keyframes(target, frames, timing = {}) {
+			const { startDelay = 0, translateUnit = 'px' } = timing
+			if (!Number.isFinite(startDelay)) throw new RangeError('首次延迟须为有限毫秒数')
+			if (translateUnit !== 'px' && translateUnit !== '%') throw new RangeError('位移单位须为 px 或 %')
+			return timeline(timing, plan => {
+				if (translateUnit === '%') plan.translateUnit = '%'
+				return play(plan, timing, active, time, backend, forced, disposing, startDelay)
+			}).keyframes(target, frames, timing).play()
+		},
 		bindDrag: (area, config) => bindDrag(area, config, gestures, time, backend?.bind, forced, disposing),
 		dispose() {
 			if (disposing) return

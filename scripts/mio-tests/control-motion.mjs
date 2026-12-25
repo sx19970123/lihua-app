@@ -6,6 +6,7 @@ import { nextTick } from 'vue'
 import { mioSource, mount } from './runtime.mjs'
 
 const { createNumberTrack } = await import(mioSource('shared/mio/motion/core/number-track.ts'))
+const { createNumberFollower } = await import(mioSource('shared/mio/motion/core/number-follower.ts'))
 const { clock } = await import(mioSource('shared/mio/motion/core/clock.ts'))
 
 function timeline(t) {
@@ -24,6 +25,57 @@ function timeline(t) {
         idle() { assert.equal(callbacks.size, 0) }
     }
 }
+
+test('Motion 数值追随在一个帧间隔内只登记一次，反向、停止和重置都丢弃旧目标', t => {
+    const time = timeline(t)
+    const values = []
+    const track = createNumberFollower(-50, value => values.push(value), {
+        span: 200, minDuration: 90, maxDuration: 220
+    })
+    for (let value = -49; value <= 150; value++) track.to(value)
+    assert.equal(clock.subscribe.mock.callCount(), 1)
+    assert.deepEqual(values, [])
+    time.advance(48)
+    assert.deepEqual(values, [75])
+    track.to(0)
+    time.advance(16)
+    assert.ok(values[1] < 75 && values[1] > 0)
+    track.cancel()
+    time.idle()
+    time.advance(300)
+    assert.equal(values.length, 2)
+    track.to(80)
+    track.set(-50)
+    time.idle()
+    assert.equal(values.at(-1), -50)
+    track.to(150)
+    time.advance(220)
+    assert.equal(values.at(-1), 150)
+    time.idle()
+})
+
+test('Motion 追随轨道拒绝非法数值，绘制失败后可重新接管，结束时允许直接派发下一段', t => {
+    const time = timeline(t)
+    const config = { span: 1, minDuration: 90, maxDuration: 220 }
+    assert.throws(() => createNumberFollower(0, () => {}, { ...config, span: 0 }), RangeError)
+    const values = []
+    const track = createNumberFollower(0, value => {
+        values.push(value)
+        if (values.length === 1) throw Error('写入失败')
+        if (value === 1) track.to(0)
+    }, config)
+    track.to(1)
+    assert.throws(() => track.to(NaN), RangeError)
+    assert.throws(() => track.set(Infinity), RangeError)
+    assert.throws(() => time.advance(20), /写入失败/)
+    time.idle()
+    track.set(0)
+    track.to(1)
+    time.advance(220)
+    time.advance(220)
+    assert.deepEqual(values.slice(-3), [0, 1, 0])
+    time.idle()
+})
 
 test('Motion 数值轨道能在两帧间交接，旧任务不再完成，接续任务随时可取消', t => {
     const time = timeline(t)

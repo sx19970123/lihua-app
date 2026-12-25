@@ -32,6 +32,7 @@ export interface NodePlan {
 }
 export interface Plan {
 	preferHighFrameRate?: boolean
+	translateUnit?: '%'
 	nodes: NodePlan[]
 	duration: number
 	repeat: number
