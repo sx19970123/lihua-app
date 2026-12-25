@@ -2,7 +2,7 @@
 
 Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和完整类型。当前[发布清单](../scripts/mio-components.json)包含 57 个组件。原有模块 ID、标签、导入路径和属性默认值沿用原标准版。
 
-[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。Mio UI 随包提供 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块) 和 [Switch](#开关) 的全部自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
+[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。Mio UI 随包提供 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块)、[Switch](#开关) 和 [Progress](#进度条) 的自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
 
 ## 在本仓库开发
 
@@ -409,31 +409,70 @@ const genres = [
 
 ### 进度条
 
-[`mio-progress`](../components/mio-progress/types.ts) 显示只读的横向进度。[进度条示例](../pages/component/progress.uvue)可以模拟文件上传、校验、失败和重试。页面负责推进任务，组件只展示当前阶段。即使 `value` 已到 100，仍要由页面在校验结束后明确传入 `phase="completed"`。
+[`mio-progress`](../components/mio-progress/types.ts) 展示只读进度。按住细条，左下方的读数跳进轨道，松手原路返回。传 `thick` 让读数常驻轨道内。可以在[进度条示例](../pages/component/progress.uvue)切换六个阶段、粗细形态和动效，或模拟上传、暂停、失败与重试。
 
 ```vue
 <mio-progress :value="62" />
 <mio-progress :value="uploaded" :phase="phase" thick pulse />
-<mio-progress :value="76" thick :pressable="false" :value-formatter="formatFree" />
+<mio-progress :value="96" :max="128" :value-formatter="formatFree" />
+<mio-progress :value="pagesRead" :max="200" thick>
+  <template #value="{ value, max, color }">
+    <text class="mio-t-sm mio-w-bold" :style="{ color }">已读 {{ value }} / {{ max }} 页</text>
+  </template>
+</mio-progress>
 ```
 
-| `phase` | 轨道 | 默认读数 |
-| --- | --- | --- |
-| `preparing` | 定长色块在空轨上从左向右循环 | 准备中 |
-| `running`（默认） | 按 `value` 填充，开启 `pulse` 后在已填充部分叠加透明脉冲 | 百分比 |
-| `finishing` | 满轨持续扫光 | 收尾中 |
-| `completed` | 满轨静止 | 已完成 |
-| `failed` | 保留传入的进度并用危险色填充。进度为 0 时只将底轨改为浅红色，重试时恢复原底色 | 失败 |
+**数值和阶段**
 
-- `value` 默认为 0，限制在 0 到 100。按实际比例填充，小数读数四舍五入。两端的小数显示为 `<1%` 或 `>99%`。
-- 单次改值时填充逐渐减速到位。连续同向更新时，填充根据上一帧的速度和上报间隔平滑跟进。读数始终显示最新值，最后一次更新的动画时长不超过 220ms。切换阶段时立即显示该阶段对应的进度。
-- 默认轨道高 4px，触区高 44px。按住展开到 28px，读数出现在离手指较远的一侧。横拖会轻拉轨道并压薄，靠近读数时才能把文字推到另一端。横拖确认后，折返或上下偏移都会保持展开。松手立即开始回弹，进度值不随手势变化。竖向起手仍可滚动页面。
-- `thick` 让轨道常驻展开。点按读数所在的半边，文字用 160ms 从这一端逐字缩入，再从另一端穿出。轻点即松手也能播完，连续点同一侧不会重播，反向点按从当前位置折返。传 `:pressable="false"` 关闭按压和拉伸，此时组件只占可见轨道的高度。传 `:show-value="false"` 可单独隐藏读数。
-- `value-formatter(value, phase)` 返回简短文字，例如 `function formatFree(value: number) { return '剩余 ' + (100 - value) + ' GB' }`。准备时参数为 0，收尾与完成时为 100。返回空串可隐藏该阶段的读数。关闭按压后，文字能用整条轨道的宽度。开启按压时，单侧放不下的纯数值和百分比可用整轨宽度显示，保留小数和比较符，仍放不下则隐藏。长文案单行省略，较长说明放在轨道外。
-- `size` 可选 `small`、`default`、`large`，细轨依次高 3、4、5px，展开后高 24、28、32px。`track-size` 自定义细轨高度，单位 px，最大 44，展开时不会低于该值。
-- `color` 支持语义色、预设色、HEX 和双色线性渐变，`track-color` 设置底轨单色。显示读数时，填充和底轨分别按实底按钮的规则取色。默认主色和失败色的填充用白字，浅底保留深色字。脉冲扫过整个填充区，收尾扫光扫过整条轨道。显示读数时两种动效都整体减弱，文字换边不影响行程。
-- 循环动效或连续上报期间，组件会跟踪轨道位置。确认离屏后暂停准备色块、脉冲和收尾扫光，填充直接同步最新进度。接近视口后从当前进度继续。Web 和微信小程序监听元素可见性。App 低频检查页面窗口，局部滚动容器内被遮住的轨道仍可能播放。
-- `root-class` 和 `root-style` 都作用于包含触区和轨道的外壳。
+`min` 和 `max` 默认是 0 和 100。传入非有限端点或 `max <= min` 时整组回退到 0–100。`value` 超出范围时截到最近端点，省略或非有限时取下限。填充使用实际比例，百分比文本四舍五入，接近端点时显示 `<1%` 或 `>99%`。到达上限仍保持业务传入的阶段，校验通过后再传 `completed`。
+
+| `phase` | 填充与动效 | 默认读数 |
+| --- | --- | --- |
+| `preparing` | 取下限，两组浅主题色云雾交替流过底轨 | 准备中 |
+| `running`（默认） | 按实际比例填充。开启 `pulse` 后，白雾从填充区左端向前推进 | 百分比 |
+| `paused` | 按传入值静止显示，停止脉冲。调用方暂停任务时一并停止上报 | 已暂停 62% |
+| `finishing` | 取上限。完整动效保留已开启的脉冲，叠加一层慢速消散的白雾 | 收尾中 |
+| `completed` | 取上限，停止云雾，保留进度色 | 已完成 |
+| `failed` | 按传入值显示危险色。空轨失败时底轨变为浅红色，重试恢复 | 失败 |
+
+读数立即显示最新值。填充在单次改值后减速到位，连续上报时接续当前速度，停止上报后最多 220ms 到位。切换阶段直接同步。传入进度可以回退，例如重新计算总量或重试。
+
+**读数与插槽**
+
+`valueFormatter` 接收一个 [`MioProgressContext`](../shared/mio/progress/types.ts) 对象。`value` 是按阶段校正后的实际值，`percent` 是 0–100 的比例。返回空串隐藏内置读数。短数字会先缩小留白和字号，仍无法完整显示时隐藏，长文案单行省略。
+
+```ts
+import type { MioProgressContext } from '@/uni_modules/mio-ui/components/mio-progress/types'
+
+function formatFree({ max, value, phase, percent }: MioProgressContext) {
+  if (phase === 'failed') return '失败 ' + Math.round(percent) + '%'
+  return '剩余 ' + (max - value) + ' GB'
+}
+```
+
+所有阶段默认只显示文字。需要状态图标时，在 `#value` 插槽中按 `phase` 自行添加。将当前层的 `color` 同时传给文字和图标，填充边界经过时两者会一起变色。
+
+```vue
+<mio-progress :value="uploaded" :phase="phase" thick>
+  <template #value="{ phase, text, color }">
+    <text class="mio-t-sm mio-w-bold" :style="{ color }">{{ text }}</text>
+    <mio-icon v-if="phase === 'paused'" name="pause" :size="16" :color="color" />
+  </template>
+</mio-progress>
+```
+
+- `#value` 替换内置文字，可读取 `min`、`max`、`value`、`percent`、`phase`、格式化后的 `text`、是否展开的 `expanded` 和当前层的 `color`。组件会在底轨和填充层分别绘制插槽，保持两份内容的排版一致，交互和业务副作用放在外部。
+- `showValue` 默认开启。`:show-value="false"` 同时隐藏内置文字和插槽。
+- 从旧版升级时，把 `valueFormatter(value, phase)` 改为 `valueFormatter({ percent, phase })` 可保留原百分比含义。使用自定义范围时，按需要选取实际值 `value`。圆形进度的格式化签名保持原样。
+
+**外观和动效**
+
+- `size` 可选 `small`、`medium`（默认）、`large`，细条依次高 3、4、5px，展开后高 24、28、32px。旧的标准尺寸 `default` 改用 `medium`。`trackSize` 自定义静止高度，单位 px，最大 44，展开时不会更细。
+- `thick` 默认关闭，`pressable` 默认开启。可按压时预留至少 44px 的固定触区，按住不挤动相邻内容，滑动交给页面。Web 可聚焦后按住空格或回车。关闭按压后读数仍固定在细条左下方，同时关闭读数则只占轨道本身的高度。常驻粗条没有按压动作。
+- `color` 默认 `primary`，支持语义色、预设色、HEX 和双色线性渐变。`trackColor` 指定单色底轨，省略时跟随进度色。`rootClass` 和 `rootStyle` 作用于整个外壳。
+- 进度追随、按压展开、读数移动、云雾和基础扫光均由 [Mio Motion](./mio-motion-api.md#时间与曲线) 播放。连续改值沿用当前速度，读数直接显示真实进度。按住或松开时保留云雾的播放位置。
+- `pulse` 默认关闭。`motion="full"` 使用完整云雾，按下和松开沿同一条弧线运动，单程 270ms。`motion="essential"` 保留填充跟随，改用单层线性扫光和 120ms 直入。支持系统减少动态效果检测的环境会停止循环并直接切换到目标位置。
+- 页面隐藏时停止播放。循环动画和连续上报期间，Web 与微信监听可见性，App 低频检查窗口位置。离屏时暂停循环并同步数值，回到视口后继续。App 内部滚动容器遮住但仍在窗口范围内的轨道可能继续播放。
 
 ### 环形进度条
 
@@ -456,12 +495,14 @@ const genres = [
 | --- | --- | --- |
 | `preparing` | 从点展开，短弧沿轨道旋转 | 从点展开，外环固定后，短弧在圆心旋转 |
 | `running`（默认） | 从十二点起顺时针描边 | 外环保持静止，内部扇形顺时针填充 |
-| `finishing` | 满环上有旋转的暗弧 | 满圆内有镂空的旋转弧，能看到下方图片 |
+| `paused` | 保留进度，默认显示「已暂停」 | 保留当前扇形，停止动画 |
+| `finishing` | 短弧沿满环旋转 | 首帧直接闭合为整圆，外框静止，只有内圆轻微缩放 |
 | `completed` | 独立时保留满环 | 独立时保留满圆 |
 | `failed` | 保留进度，显示失败色和图标 | 保留扇形比例，外环和扇形显示失败色 |
 
-- Android 自动使用 [mio-native-progress-circle](../uni_modules/mio-native-progress-circle/)，无需传额外属性。圆环和扇形从入场、加载、进度变化到退场都由同一个原生绘制层处理，遮罩和中心内容的透明度随同一帧更新。升级时请一并更新原生插件。其他平台和 Android 插件挂载失败时沿用普通实现。
-- `value` 和 `phase` 与横条共用相同的取值和插值规则。支持 Sard 的 `percent` 写法，同时传入时以 `value` 为准。进度达到 100 仍等待调用方确认完成。包裹内容时，切到 `completed` 后用 460ms 散开并撤去遮罩，保留原图。Android 遇到掉帧时会适当延长退场，避免跳过镂空和扩散。初始已完成或离屏时完成的任务不会在返回后重播退场。
+- 各端共用 Mio Motion。普通视图通过裁切和旋转呈现进度，满格只显示一个完整圆面或圆环。无需 Canvas 或单独的 Android 环形进度插件。页面隐藏、离屏或系统开启减少动效时，持续动效停播。
+- `value` 范围为 0–100，兼容 Sard 的 `percent` 写法，同时传入时以 `value` 为准。连续上报时图形从当前位置追随，读数始终显示真实值。切到 `finishing` 或 `completed` 立即满格，单独上报 100 仍等待调用方确认完成。
+- 包裹内容时，切到 `completed` 后用 380ms 散开并撤去遮罩，保留原图。扇形的内圆先向中心收起。初始已完成、离屏或后台完成的任务不会在返回后重播退场。退场期间重试会立即恢复上传层。
 - `size` 是外径。数字和 `40px` 指定像素，`50%` 取被包裹元素短边的一半。独立时默认 48px，最大 1024px。包裹内容时默认 `auto`，圆环取短边的 50% 并限制在 24–64px，扇形取 40% 并限制在 24–48px。外径和散开范围始终受短边约束。
 - `root-class` 和 `root-style` 作用于外壳。可由插槽内容撑起外壳，或直接指定外壳宽高。需要圆角裁切时把圆角设在外壳上。微信小程序动态改尺寸时可同步更新外壳样式以触发重新量测。
 - 线宽随外径缩放，`stroke-width` 指定像素，优先于 `thickness` 指定的百分比。圆环线宽上限为外径的 40%，扇形外框为 16%。`color` 和 `track-color` 支持语义色、预设色与 HEX 单色。扇形的轨道色控制外框。遮罩上默认用白色。
@@ -755,7 +796,7 @@ function save() {
 
 ### 应用与局部配置
 
-应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[CountDown](../pages/component/count-down.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue)、[AvatarGroup](../pages/component/avatar-group.uvue)、[Loading](../pages/component/loading.uvue)、[Empty](../pages/component/empty.uvue) 和 [RefreshScroll](../pages/component/refresh-scroll-local.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[CountDown](../pages/component/count-down.uvue)、[Progress](../pages/component/progress.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue)、[AvatarGroup](../pages/component/avatar-group.uvue)、[Loading](../pages/component/loading.uvue)、[Empty](../pages/component/empty.uvue) 和 [RefreshScroll](../pages/component/refresh-scroll-local.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -837,6 +878,10 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 **CountDown 倒计时**
 
 `createMio({ countDown: { tabularDigits: true, motion: 'essential' } })` 让[倒计时的默认数字](./mio-count-down.md#默认数字的配置)等宽并直接更新。局部 Provider 可逐项覆盖，实例可用 `:tabular-digits="false"` 关闭等宽。撤销配置不重启计时。自定义插槽和按钮冷却各自设置展示方式。
+
+**Progress 横向进度**
+
+`createMio({ progress: { thick: true, pulse: true, platform: { mp: { motion: 'essential' } } } })` 让[进度条](#进度条)默认使用粗条和脉冲，小程序采用单层扫光。也可配置 `size`、`pressable`、`showValue`、`color` 和 `trackColor`。`size` 与 `motion` 还可继承公共偏好。显式 `false` 可以关闭上层设置，移除实例属性或局部配置后恢复继承。[示例](../pages/component/progress.uvue)可切换「局部配置」对照默认效果。
 
 **Divider 线条偏好**
 

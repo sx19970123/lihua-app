@@ -84,7 +84,7 @@ Chrome 对照在同一个本地空白页交替运行两版代码。100 个 24px 
 - **提交与接管**　[Slider 吸附](../components/mio-slider/core/pipe.ts)和 [AvatarGroup 焦点移动](../components/mio-avatar-group/core/motion.ts)在一次操作内合并输入，按同一时间读回并提交。普通静止场景省去命令前的读回，跟手输入和显式快照继续查询平台。公开的 `x.set()` 和 `y.set()` 仍各自同步生效，见[联动用法](./mio-motion-scene.md#通用执行层用法)。
 - **脚本与内存**　分开维护[绑定和平台计划](../shared/mio/motion/scene/scene-layers.ts)、[输入状态](../shared/mio/motion/scene/value-source.ts)、[共享调度](../shared/mio/motion/scene/value-scheduler.ts)和[批量提交](../shared/mio/motion/scene/value-batch.ts)。纯脚本场景跳过平台会话和传输计划。观察者不变时复用列表，轨道只在首次交给平台时编码，读取目标值不会触发曲线采样。
 - **Web**　[预采样](../shared/mio/motion/platform/web/web-sampling.ts)按递归深度复用中间帧，未越界时复用事件结果。全程静止的层不再各建一条动画。整组都静止且有待完成的任务时，只留一条浏览器时间线。
-- **微信**　[连续纯旋转](../shared/mio/motion/platform/weixin/weixin-rotation.ts)可以按原端点交给视图层。等速段可合并，变速、停留和反向由[过渡调度器](../shared/mio/motion/platform/weixin/weixin-transition.ts)切段，整组共用一个定时器。支持条件与回退见[播放控制和诊断](./mio-motion-api.md#播放控制和诊断)。
+- **微信**　[平移与透明度联动](../shared/mio/motion/platform/weixin/weixin.ts)和[连续纯旋转](../shared/mio/motion/platform/weixin/weixin-rotation.ts)可以按原端点交给视图层。等速段可合并，变速、停留和反向由[过渡调度器](../shared/mio/motion/platform/weixin/weixin-transition.ts)切段，整组共用一个定时器。支持条件与回退见[播放控制和诊断](./mio-motion-api.md#播放控制和诊断)。
 
 下表以第一轮结束时的代码为基线。双输入测试每组更新 10 个节点，连续操作 30 次。合并只用于组件内部明确属于同一次操作的命令。
 
@@ -404,9 +404,9 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 | 循环 | 时间、路程和速度 → 周期性位置或绘制进度 | [Text](../components/mio-text/mio-text.uvue) 超宽才滚动，Progress 的准备、脉冲与收尾，ProgressCircle 不定进度 | 内容或宽度变化后重算路程，接缝无停顿，隐藏、离屏、卸载停止消耗 |
 | 跟手 | 触摸位置、抓取偏移和量测范围 → 多目标同步映射 | [Slider](../components/mio-slider/core/interaction.ts)、Switch、Segmented、Sheet、SwipeAction、Tabs、Popover 滑选，Rate 滑过预览，ImageCropper 平移缩放 | 同档内仍要连续，垂直滚动让位，取消不误提交，联动节点不能各自启动缓动 |
 | 弹性 | 起点、速度、阻力与边界 → 惯性、吸附、越界形变、回弹 | [Switch](../components/mio-switch/core/switch-motion.ts) 撞边与回位，[Slider](../components/mio-slider/core/motion.ts) 松手滑行，[Stepper](../components/mio-stepper/core/motion.ts) 按压挤压，Segmented、Sheet、SwipeAction、Popover 等的回位，WheelPicker 微信禁用项回位 | 区分按时间回位与按速度接续。中途重抓不跳，异步拒绝能退回，末帧精确落位 |
-| 追值 | 连续输入的新目标 → 插值值、文本、滚动数字列、填充比例 | [Progress 与 ProgressCircle](../shared/mio/progress/value.ts) 共享数值追赶，CountTo 计数与滚字，Slider 与 Progress 共用[读数换边](../shared/mio/track/readout-motion.ts) | 区分实际值和显示值。未结束又改值时从当前画面接续，跨位、反向和旧结束回调分别验证 |
+| 追值 | 连续输入的新目标 → 插值值、文本、滚动数字列、填充比例 | [Progress 的填充](../shared/mio/progress/value.ts) 使用 [Motion 数值追随](../shared/mio/motion/core/number-follower.ts)，CountTo 计数与滚字，Slider 的[读数换边](../shared/mio/track/readout-motion.ts)与 Progress 的[按压展开](../components/mio-progress/core/interaction.ts) | 区分实际值和显示值。未结束又改值时从当前画面接续，跨位、反向和旧结束回调分别验证 |
 | 收展 | 内容量测或已知尺寸 → 高度、宽度、裁切和邻项位置 | [ResizeTransition](../components/mio-resize-transition/mio-resize-transition.uvue) 自然高度，Tree 级联展开，Stepper 收展，SwipeAction 移除 | 量测和写入分开。内层已逐帧报告高度时外层直接跟随，避免两次补间 |
-| 绘制 | 时间或进度 → 图形、遮罩、字形和离散内容 | [ProgressCircle](../components/mio-progress-circle/core/draw.ts) 圆弧、扇形、镂空与退场，Ripple 涟漪，轨内[逐字挤压](../shared/mio/track/readout.ts) | 多实例共存，画布晚就绪，原生绘制不可用，重试不能带回旧画面 |
+| 绘制 | 时间或进度 → 图形、遮罩、字形和离散内容 | [ProgressCircle](../components/mio-progress-circle/core/sweep.ts) 用一个运动值联动裁切层和圆头，[独立编排收尾和退场](../components/mio-progress-circle/core/motion.ts)，Ripple 涟漪，轨内[逐字挤压](../shared/mio/track/readout.ts) | 多实例共存，收尾首帧闭合，重试不能带回旧画面 |
 
 这些场景允许交叉。底层先抽出**时间、手势、物理运动和外部目标**四种驱动，再组合**样式、布局、数值文本和绘制**四类输出。编排、循环、打断和清理是通用规则。组件继续决定值域、业务状态和事件。
 
@@ -457,7 +457,7 @@ iPhone 上先核对「Motion · iOS 图层」，Android 核对「Motion · Andro
 | Web 指针与通用跟手容器 | [脚本测试](../scripts/mio-tests/slider-follow.mjs)得到相同的 51 个位置和 9 次跨档。另验证竖向、快速折返、吸附期间换位数及挂载失败时的读数回退。浏览器实际页面按 251px 行程测试「音量」和 G，两个入口均得到 51 个位置和 11 个百分比 |
 | 微信小程序 | WXS 在管口附近补充同档坐标，组件更新插槽里的读数。中段仍按档通知。路径显示「Motion · 微信 WXS」，不显示「+ 管道」 |
 
-本轮覆盖普通单把手且有足够读数空间的布局。双把手、自定义把手、渐变和带刻度的滑块保留通用手势。Progress 尚未接入这组联动。高刷 iPhone 的实际显示帧率和开关日志对跟手的影响仍需同机测试。
+本轮覆盖普通单把手且有足够读数空间的布局。双把手、自定义把手、渐变和带刻度的滑块保留通用手势。Progress 保持左侧读数，不参与滑块换边。高刷 iPhone 的实际显示帧率和开关日志对跟手的影响仍需同机测试。
 
 #### 原生更新频率
 
@@ -495,7 +495,7 @@ iPhone 上先核对「Motion · iOS 图层」，Android 核对「Motion · Andro
 | --- | --- |
 | 过渡、编排、循环 | iOS 图层执行淡出再入场、缩放暂停后反向、四星接力与粒子取消、跑马灯。主图标复用现有轨迹，粒子按原发射参数简化成四个姿态 |
 | 跟手、弹性 | iOS 手势联动把手与色条，开关越界后回弹。强制兼容可拖动并换档。这里只验证增量拖动，完整的轻点选值、玻璃或双把手在 Slider 示例中验证 |
-| 追值、收展、绘制 | 通用时钟执行计数、滚字和进度联动。进度条用横向缩放，尺寸变化无需重启计数。圆环、扇形复用已有画布绘制器 |
+| 追值、收展、绘制 | 通用时钟执行计数、滚字和进度联动。进度条用横向缩放，尺寸变化无需重启计数。调试页把时间线的当前值交给 ProgressCircle，使用暂停阶段避免二次插值 |
 | 自然高度 | 准备场景时分别量取折叠和完整内容，动画只改外层的实际高度。iOS 四倍慢放，20 → 80 → 20px，上下行程各 744ms。中间截图中下方横线跟随裁切边界移动。覆盖固定内容，异步内容与嵌套 Tree 待验证 |
 | 独立安装 | Lite、标准版各自从生成目录装入空白工程。两版已在模拟器完成两节点暂停反向、手势初始化与改值、弹簧。额外用未链接原生插件的基座运行标准版，播放和手势均回退成功 |
 | 自动化 | [共享层](../scripts/mio-tests/motion.mjs) 26 项、[调试页](../scripts/mio-tests/motion-lab.mjs) 8 项、[过渡回归](../scripts/mio-tests/motion-transition.mjs) 20 项、[弹窗](../scripts/mio-tests/modal.mjs) 11 项、[日历、过渡与轮播联测](../scripts/mio-tests/calendar.mjs) 4 项、[裁剪器](../scripts/mio-tests/image-cropper.mjs) 7 项纳入 `mio:test`，裁剪器迁移独立回归 885 项通过。[UIKit 单测](../scripts/mio-tests/motion-ios.mjs)另有 29 项通过，覆盖呈现层同步、玻璃宿主透明度、末帧交接、中断、往返、生命周期、手势联动、惯性与重抓 |
@@ -605,7 +605,9 @@ const drag = motion.bindDrag(hitArea, {
 
 **新效果先在需要它的组件内实现。** 轨迹已知时可预计算关键帧，跟手或自绘时由 Motion 提供位置或进度。只有底层缺少通用能力时才扩充引擎。专用原生实现通过同一组行为用例后再启用。
 
-例如 Slider 读数接近端点时逐字挤压、虚化并从对侧出现。Slider 和 Progress 可在库内复用[字形计算](../shared/mio/track/readout.ts)与[换边规则](../shared/mio/track/readout-motion.ts)，各自决定何时显示读数、怎样跟随位置。
+例如 Slider 读数接近端点时逐字挤压、虚化并从对侧出现。Slider 在库内复用[字形计算](../shared/mio/track/readout.ts)与[换边规则](../shared/mio/track/readout-motion.ts)。Progress 使用[左侧读数](../components/mio-progress/core/readout.ts)，按住时只在轨道内外移动。
+
+[Progress](./mio-component-polish.md#progress-进度条) 的填充使用 [Motion 数值追随](../shared/mio/motion/core/number-follower.ts)。同向更新衔接已显示的速度，帧内改值共用一次采样。按压展开和读数移动共用一条 [Motion 数值轨道](../components/mio-progress/core/interaction.ts)。准备、脉冲、收尾和基础扫光共用[关键帧](../components/mio-progress/core/trajectory.ts)，各平台只区分静态纹理和位移单位。
 
 组件不接收用来手写动画的逐帧 `onUpdate`，也不自行拼接 CSS 过渡、关键帧、动画定时器、`requestAnimationFrame` 或平台插件。静态 CSS、用户输入处理、业务倒计时和正常的数据绑定仍由原有代码负责。系统控件自带的跟手和反馈由系统处理，Motion 只协调 Mio 额外提供的动效，避免叠加反馈。
 
@@ -688,7 +690,7 @@ const drag = motion.bindDrag(hitArea, {
 | --- | --- |
 | 数值与事件 | 用同一组 [TS 样本](../scripts/mio-tests/motion-fixtures.mjs)在本地和设备上各核对 6,103 个采样点。设备上的两个并行订阅各收到 80 次相同时间戳的显示回调。跨过中点时收到条件通知，前进和反向均到达目标 |
 | 跟手与管道 | 调试页 G 从 60% 拖到 10%，当前值和确认值一致。一次触摸时系统报告 90 Hz，显示回调约 89 Hz。一次开启优先高刷的管道往返换字 200 次，显示回调约 74 Hz，最长间隔 17.5 ms。两组数据均为回调观测 |
-| 真实组件 | Slider 区间交叉、拖动、点选、禁用、纵向让位和松手收轨。Switch 轻点、左右拖、禁用、异步通过及拒绝。Progress 按压显示读数，松手后恢复细轨 |
+| 真实组件 | Slider 区间交叉、拖动、点选、禁用、纵向让位和松手收轨。Switch 轻点、左右拖、禁用、异步通过及拒绝。Progress 按住时读数跳入轨道，松手后回到细轨左下方 |
 | 过渡与绘制 | 划卡左、右、下及短拖回弹。弹窗入场中关闭、连续开合、退场折返保留输入。扫光暂停、反向、换字与释放。数字连珠、直接融合、圆点、胶囊、虚化换字、虚化融合、渐变、自定义、手势和连续打断 |
 | 裁剪 | 用内置样图旋转、翻转、改比例、拖动并导出。正方形和 4∶3 的结果均与预览方向一致。鸿蒙直接提交画布仿射矩阵，避开逐像素翻转时的局部缺图 |
 | 完整工程 `release` 运行包 | 播放中和暂停时分别切换前后台，调试页均按设计重建扫光，返回后光带移动，暂停和继续可用。渐变数字慢放中途暂停、继续至 456。星标接力、弹性开关双向越界回弹和 G 正式滑块 60% → 10% → 81% 均到达预期终点 |
@@ -705,9 +707,9 @@ const drag = motion.bindDrag(hitArea, {
 | Android | 从 `getAndroidView()` 取得 View。[Kotlin 执行层](../uni_modules/mio-native-motion/utssdk/app-android/)处理时间线、联动、手势和绘制 | 普通 [ValueAnimator](https://developer.android.com/reference/android/animation/ValueAnimator) 更新视图仍要占用 UI 线程。[独立播放的矢量动画](https://developer.android.com/reference/android/graphics/drawable/AnimatedVectorDrawable)只用于合适的内容 |
 | 鸿蒙 | ArkTS 通过 DisplaySync 推进时间线。UniElement 接收触摸并更新样式，native-view 承载自绘图层 | 普通 view、text 在当前真机上取不到可用 FrameNode。详见[实测和边界](#鸿蒙真机验证) |
 | Web | Web Animations 同步提交多节点变换和透明度，Pointer Events 接收鼠标、触摸和笔 | 需真实布局、条件跳变和动态除数等情况整组回退。二维手势在指针回调中计算，松手轨迹用浏览器帧时钟 |
-| 微信小程序 | 单段变换、透明度和[连续多段纯旋转](./mio-motion-api.md#播放控制和诊断)用视图层过渡，单轴及二维手势分别由 WXS 执行 | 显式运动值轨迹、多段复合变换、往返循环、非线性中途接续等走通用时钟。需要同一组件作用域内的[模板接线](./mio-motion-api.md#二维手势与松手决策) |
+| 微信小程序 | 单段变换、多段平移与透明度联动和[连续多段纯旋转](./mio-motion-api.md#播放控制和诊断)用视图层过渡，单轴及二维手势分别由 WXS 执行 | 显式运动值轨迹、多段复合变换、往返循环、不能拆分的曲线接续等走通用时钟。需要同一组件作用域内的[模板接线](./mio-motion-api.md#二维手势与松手决策) |
 
-独立渲染可用时优先验证。某条路径若要逐帧跨语言回调才能同步关联元素，就把这部分成本一并计入对照。框架已有能力能稳定保留效果且实测成本更低时，Motion 直接复用。已有 [iOS 系统滑块](../uni_modules/mio-native-slider/utssdk/app-ios/MioSlider.swift)、[Android 圆环绘制](../uni_modules/mio-native-progress-circle/utssdk/app-android/ProgressCircle.kt)和[涟漪](../uni_modules/mio-native-ripple/utssdk/app-android/RippleMotion.kt)按职责接入，避免重复开发。
+独立渲染可用时优先验证。某条路径若要逐帧跨语言回调才能同步关联元素，就把这部分成本一并计入对照。框架已有能力能稳定保留效果且实测成本更低时，Motion 直接复用。已有 [iOS 系统滑块](../uni_modules/mio-native-slider/utssdk/app-ios/MioSlider.swift)和[涟漪](../uni_modules/mio-native-ripple/utssdk/app-android/RippleMotion.kt)按职责接入，避免重复开发。
 
 ## 存量动效与迁移顺序
 
@@ -721,7 +723,7 @@ const drag = motion.bindDrag(hitArea, {
 | 2 | Mask、Transition、Text、Tooltip、Steps、Calendar、Input | 弹窗与多层遮罩同起同停，快速重开不闪回。跑马灯无缝循环，隐藏停播。输入、日期与步骤切换不丢焦点和状态 |
 | 3 | Switch、Segmented、Sheet、SwipeAction、Tabs、Popover、PopoverTrigger、Menu | 吸附、拉伸与压缩、折返、异步拒绝、滚动交接、长按预览与滑选、侧滑确认和移除。联测 Swiper、SheetStack 和两种菜单入口 |
 | 4 | Progress、CountTo、Stepper、Tree、ResizeTransition | 连续上报保留速度，进度读数与填充各守语义。逐位滚字中途改值，计步器收展，树和容器高度同步。联测 CountDown |
-| 5 | Rate、Reaction、ImageCropper、ProgressCircle、Ripple、WheelPickerView、WheelPicker | 半星接力、粒子轨迹、裁剪旋转与镜像、圆环镂空与退场、按压取消、滚轮禁用项回位。检查多实例、后台恢复与失败重试 |
+| 5 | Rate、Reaction、ImageCropper、ProgressCircle、Ripple、WheelPickerView、WheelPicker | 半星接力、粒子轨迹、裁剪旋转与镜像、圆环旋转与内圆呼吸、按压取消、滚轮禁用项回位。检查多实例、后台恢复与失败重试 |
 
 轮到每个组件时，先列出现有效果、触发条件、事件和参考画面。复用[全库分组](./todo.md#分组清单)覆盖其余组合与系统控件。按真实依赖补充清单，组件发布范围仍由[发布清单](../scripts/mio-components.json)决定。
 
@@ -801,7 +803,7 @@ Slider 和 Switch 共用一个微信私有组件。容器在同一模板内持�
 
 [Slider 音量](../pages/component/slider.uvue)与 [Switch 外观与交互](../pages/component/switch.uvue)默认启用 Motion，显示组件的 `motionPath`。普通单把手和无内容开关优先用 Android、iOS 手势、Web 指针或微信 WXS，其他端使用 Motion 通用手势。滑块同步平移把手和色条，开关移动滑钮并调整填充透明度。切换到系统控件的条件见[接入说明](./mio-ui.md#开关)。
 
-双把手、渐变、玻璃、非整档末段、分隔缝、标记、自定义把手，以及带内容或等待业务确认的开关通过 [Motion 单轴输入](../shared/mio/motion/gesture/axis-input.ts)接收触点。组件决定数值、轻震和最终提交。各模式通过 [Motion 数值轨道](../shared/mio/motion/core/number-track.ts)播放按压、点按滑行、吸附、越界、惯性、碰撞、回弹和读数换边。进度条复用按压和读数换边。切换模式、外部写入、系统取消和页面隐藏都要释放旧触点。
+双把手、渐变、玻璃、非整档末段、分隔缝、标记、自定义把手，以及带内容或等待业务确认的开关通过 [Motion 单轴输入](../shared/mio/motion/gesture/axis-input.ts)接收触点。组件决定数值、轻震和最终提交。各模式通过 [Motion 数值轨道](../shared/mio/motion/core/number-track.ts)播放按压、点按滑行、吸附、越界、惯性、碰撞、回弹和读数换边。进度条复用数值轨道，左侧读数随按压进出轨道。切换模式、外部写入、系统取消和页面隐藏都要释放旧触点。
 
 **2026-12-18 两版组件回归**
 
