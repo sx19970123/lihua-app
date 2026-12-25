@@ -37,4 +37,5 @@ export const mioOpticalOffsets: Record<string, { x: number, y: number }> = {
 	[mioGlyphs['heart']]: { x: 0, y: 0.05662 },
 	[mioGlyphs['heart-filled']]: { x: 0, y: 0.05085 },
 	[mioGlyphs['inbox']]: { x: -0.00015, y: -0.03651 },
+	[mioGlyphs['pause']]: { x: 0, y: 0 },
 }
