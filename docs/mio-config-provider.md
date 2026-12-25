@@ -362,7 +362,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 
 ## 逐组件进度
 
-按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)列出 59 个配置消费方，56 项在包内，3 项只核对源码。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。合计 60 个组件，其中 [57 个随包发布](../scripts/mio-components.json)。
+按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)列出 59 个配置消费方，56 项在包内，第 9 批 3 项留在愿望池，首发跳过。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。合计 60 个组件，其中 [57 个随包发布](../scripts/mio-components.json)。
 
 - 批次列对应本轮打磨，适配状态只反映配置进度。四个试点保留原验证记录，Button 与 Avatar 在第 5 批复测，AvatarGroup 在第 7 批，Switch 在第 13 批。
 - SpaceItem 使用父级 Space 的间距，TagGroup 复用 Tag 和 Space 的偏好，两者均无独立配置。其余组件的候选字段见下表。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。

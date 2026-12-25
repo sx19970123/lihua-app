@@ -1,10 +1,45 @@
 # 项目待办
 
-当前按 [15 批顺序](#开发顺序与工期)打磨现有组件。**从[组件打磨记录](./mio-component-polish.md)查看正在处理的组件和下一步。** 完成[全库组合回归](#全库组合回归)后优先开发 [Form 和 FormItem](#第三阶段组合组件)。
+**首发目标是让一个独立的 uni-app x 项目用 Mio UI 完成导航、列表查询、表格查看、表单编辑和提交反馈。** 当前继续[打磨存量组件](./mio-component-polish.md)，完成后补齐下表，再做[全库组合回归](#全库组合回归)和[独立交付](#独立交付)。
 
-[功能缺口](#重点完善) · [Motion 专项](#当前专项-mio-motion) · [配置字段](./mio-config-provider.md#逐组件进度) · [真机验收](#第一阶段基础组件) · [文档导航](./README.md)
+[打磨顺序](#开发顺序与工期) · [真机验收](#第一阶段基础组件) · [配置字段](./mio-config-provider.md#逐组件进度) · [愿望池](./wishlist.md) · [文档导航](./README.md)
 
-基础组件已完成首轮开发。表单按 2026-12-02 的 sard-uniapp@1.30.6 清单统计，17 项中完成 8 项。Tooltip、CountTo、CountDown、Reaction 和展示组件单独统计。新增组件见[开发规范](../skills/create-component.md)。
+## Mio UI 首发范围
+
+以当前[发布清单](../scripts/mio-components.json)的 57 个组件为基础，拟新增下列 15 个公开组件，目标共 72 个。最终数量取决于子组件拆分和旧过渡组件的兼容评估。仅开发完成并通过验收的组件进入打包清单。
+
+| 顺序 | 拟新增组件 | 首发验收场景 |
+| --- | --- | --- |
+| 1 表单 | Form、FormItem、Textarea | 复用 Input、CheckboxGroup、RadioGroup、Switch 和日期控件。验证必填、自定义校验、错误定位、重置和多行输入 |
+| 2 导航 | Navbar、Tabbar、TabbarItem | 自定义标题、返回和操作区，底部切换与角标。验证安全区、内容占位和受控选中，路由由宿主决定 |
+| 3 弹层与反馈 | Popup、ActionSheet、Toast | 一个 Popup 支持上、下、左、右和居中。复用 Mask 和 Motion，验证返回键、遮罩关闭、取消和连续反馈。复杂拖拽沿用 Sheet |
+| 4 选择与附件 | Select、Image、FilePreview、Upload | 表单内选择、清空、回填，图片加载失败回退，[附件展示与上传](#附件展示与上传)支持独立使用和组合使用 |
+| 5 查询与表格 | Search、Table | 搜索、清空、列定义、单元格插槽、横向滚动、加载和空态。用已有 RefreshScroll 与 LoadMore 验证分页 |
+
+除上表和既有清单外，新增需求统一进入[愿望池](./wishlist.md)，后续版本按场景选取。下方专项中的扩展设想和可选增强不作为首发条件。优先解决影响已有行为、常用流程、跨端可用性和独立安装的问题。完成首发验收后直接打包发布。
+
+### 附件展示与上传
+
+- **FilePreview**（`mio-file-preview`）可在详情页单独回显已有附件，展示名称、大小、类型图标或缩略图。支持图片预览，提供普通文件预览和下载入口。
+- **Upload**（`mio-upload`）支持图片、视频和普通文件的单选、多选、类型与数量限制、大小限制和上传前校验。复用 Progress、ProgressCircle 显示进度，支持取消、失败重试、删除和重新上传。可组合 FilePreview 或由插槽展示文件。
+- 宿主处理上传请求、鉴权、下载、文件打开及业务数据转换。组件通过回调或事件协作。逐端记录文件选择和预览支持范围，平台不支持时允许宿主接入自定义选择器。
+
+### 首发工期
+
+按当前开发节奏估算，还需 **32～45 个开发日**。每周投入 5 天，约 7～9 周。首发按下表顺序推进，新增组件的估算包含独立示例、用法、测试与首轮适配。
+
+| 工作 | 开发日 |
+| --- | ---: |
+| [剩余 41 个存量组件打磨](./mio-component-polish.md#工期与周计划) | 14～18 |
+| Form、FormItem、Textarea | 3～4 |
+| Navbar、Tabbar、TabbarItem | 2～3 |
+| Popup、ActionSheet、Toast | 2～3 |
+| Select、Image | 2～3 |
+| FilePreview、Upload | 3～5 |
+| Search、Table | 2～3 |
+| 五端组合回归、缺陷复测、独立安装与打包发布 | 4～6 |
+
+假设真机和构建环境可用，附件使用宿主提供的接口，表格维持基础能力。设备等待、业务后端开发、重大原生兼容问题和发布平台审核时间另计。完成存量打磨和首组表单后分别复估。
 
 ## 当前专项 Mio Motion
 
@@ -37,11 +72,11 @@
 
 ### 并行验证与专项收尾
 
-- [ ] 迁移[验证码](../components/captcha/index.uvue)的弹窗和遮罩时长。确认所有正式调用方完成回归后再将 `mio-transition` 移出发布清单。
+- [ ] 迁移[验证码](../components/captcha/index.uvue)的弹窗和遮罩时长。确认所有正式调用方完成回归后再评估 `mio-transition` 的兼容与退役。
 - [ ] 重编 iOS 真机基座，对照[裁剪原生接管与通用时钟](./mio-motion.md#ios-原生联动验证)，检查连续镜像、切比例、末帧、换图和导出。另对照默认遮罩与同一时间线的同步性和成本。复核原版遮罩点击和抽屉层序，检查玻璃、键盘、返回手势和 tabBar。
 - [ ] 在移动浏览器和微信真机上验证滚动让位、松手重抓、后台恢复与低端设备帧间隔。区分 WXS 视图层跟手和强制兼容的逻辑层样式写入。
 - [ ] Android 补测高刷屏、旧版系统和发布构建，继续检查滑块按下与松手阶段的帧开销。鸿蒙节点接入和交接结果见[五端方案](./mio-motion-scene.md#五端执行与回退)。
-- [ ] 在 Menu、Tree 等使用方内部接管收展。验证自然高度、嵌套通知和后续节点随展开连续移动。迁移完成并通过回归后退役 `mio-resize-transition`，不新增公开布局动效组件。
+- [ ] 在 Menu、Tree 等使用方内部接管收展。验证自然高度、嵌套通知和后续节点随展开连续移动。迁移完成并通过回归后评估退役 `mio-resize-transition`，不新增公开布局动效组件。
 - [ ] 按[逐组件验收表](./mio-component-polish.md#逐组件验收表)迁移存量动画。参考[原动效清单](./mio-motion.md#存量动效与迁移顺序)核对迁移前后行为，分别验证原生和通用路径，再清理重复实现。
 - [ ] 按[完成条件](./mio-motion.md#专项完成条件)做跨端回归，记录性能对照、回退原因和未覆盖项。
 
@@ -101,7 +136,7 @@
 
 ### 开发顺序与工期
 
-60 个组件分成 **15 批，每批 3～5 个**。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。全部批次完成后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
+保留仓库 60 个组件的 15 批编号。首发打磨其中 57 个，跳过第 9 批。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
 | 批次与验收表 | 批内顺序 | 为什么这样排 |
 | --- | --- | --- |
@@ -113,7 +148,7 @@
 | [06 列表与菜单基础](./mio-component-polish.md#第六批-列表与菜单基础) | Ripple、List、ListItem、Menu、Popover | ListItem 使用 Ripple，Menu 复用 ListItem，Popover 的子面板使用 Menu |
 | [07 头像与图片](./mio-component-polish.md#第七批-头像与图片) | AvatarGroup、Swiper、Tabs、ImageCropper | AvatarGroup 依赖 Avatar 与 Popover。先联测 Swiper 和 Tabs，再复测裁剪器 |
 | [08 弹层与提示](./mio-component-polish.md#第八批-弹层与提示) | Sheet、SheetStack、Tooltip、Transition | 抽屉复用 Mask、Button 和 RefreshScroll。最后核对旧显隐路径 |
-| [09 菜单与预览](./mio-component-polish.md#第九批-菜单与预览) | PopoverTrigger、ButtonMenu、ContextMenu | 复用 Button、Menu 和 Popover，集中核对三种触发入口 |
+| [09 菜单与预览](./mio-component-polish.md#第九批-菜单与预览) | PopoverTrigger、ButtonMenu、ContextMenu | 愿望池，首发跳过，保留原编号 |
 | [10 布局与导航](./mio-component-polish.md#第十批-布局与导航) | Card、SwipeAction、Segmented、Steps | 复用前面批次的列表行、分隔线与加载提示，检查横向手势和翻页 |
 | [11 其他交互与收展](./mio-component-polish.md#第十一批-其他交互与收展) | Reaction、Tree、ResizeTransition | 复核点赞反馈。Tree 和第 6 批 Menu 的收展都验证后，再评估旧高度过渡 |
 | [12 滚轮与日期](./mio-component-polish.md#第十二批-滚轮与日期) | WheelPicker、WheelPickerView、TimePicker、Calendar、DatetimePicker | 单列滚轮支撑多列与时间选择。Calendar 复用 Swiper，日期和时间最后合并 |
@@ -133,6 +168,8 @@
 - [ ] **[Tree 树形控件](../pages/component/tree.uvue)**　现有[默认部门](../components/user-setup/UserSetupDefaultDept.uvue)场景以筛选、单选和行内加载为主。补节点禁用、受控展开、复选、父子联动与半选、异步加载子节点及失败重试、自定义节点。区分空树和无匹配。先测大量节点下的首屏、筛选和展开性能，再决定渲染策略。
 
 ### 针对性增强
+
+- [ ] 核对 iOS 裁剪导出尺寸。在 3 倍屏模拟器上将头像 `outputSize` 设为 512，原版与 Motion 版都返回 513 × 513。验证时同时核对请求尺寸、`confirm` 返回值和文件实际像素，参见[对照记录](./mio-motion.md#图片裁剪)。
 
 - [ ] Badge 真机验收　补测微信运行时、App 真机角标裁切、连续改值、动效偏好与功耗。
 - [ ] Tag 真机验收　补测滚动取消、相邻触区、原生玻璃回弹与功耗。
@@ -156,13 +193,13 @@ TagGroup 的改选通知已补齐。其余三项待处理，Checkbox 与 Tree �
 
 ### 全库组合回归
 
-**待开始。** 第 15 批完成后，用同一版本联测全部 60 个组件。先核对配置入口，再执行下方 11 组跨批场景，最后验证独立交付。批末联测的证据可以复用，组间联动仍需实测。操作示例见[全库组合回归方法](./mio-component-polish.md#全库组合回归)。
+**待开始。** 首发组件就绪后，用同一版本联测实际发布清单。先核对配置入口，再执行下方 11 组跨批场景，最后验证独立交付。批末联测的证据可以复用，组间联动仍需实测。操作示例见[全库组合回归方法](./mio-component-polish.md#全库组合回归)。
 
 - [ ] **配置入口**（`config-provider`）分别验证无插件、仅局部、应用与局部嵌套。跨页往返、缓存、卸载和重新挂载后，检查配置替换、撤销和兄弟隔离。将证据写入[五端记录](./mio-component-polish.md#配置入口)。
 
 #### 分组清单
 
-下列 11 组按使用场景组织，覆盖其余 59 个组件，名称省略 `mio-`。每组都检查能力、动画与配置在组合中的表现。保留首轮专项记录，补测缺失或受改动影响的场景。
+下列 11 组按使用场景组织，覆盖存量清单中除配置入口外的 56 个组件，名称省略 `mio-`。每组都检查能力、动画与配置在组合中的表现。保留首轮专项记录，补测缺失或受改动影响的场景。
 
 - [ ] **输入与操作**（`input`、`code-input`、`button`、`card`）核对按钮按压、长文案、图标切换加载时的对齐、清空后的焦点、验证码重发和提交失败后的恢复。
 - [ ] **列表与行内操作**（`list`、`list-item`、`switch`、`swipe-action`）核对长标题与右侧内容对齐、整行和内嵌操作的点击范围、原生与自绘开关的值和事件。
@@ -171,10 +208,16 @@ TagGroup 的改选通知已补齐。其余三项待处理，Checkbox 与 Tree �
 - [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`）核对分段器原生与自绘切换、长标签、动态换项、宽度变化和滑动中反向切换后的选中位置。
 - [ ] **日期与滚轮**（`calendar`、`time-picker`、`datetime-picker`、`wheel-picker`、`wheel-picker-view`）核对边界值、禁用项、联动更新和取消后的选值。
 - [ ] **弹层与提示**（`mask`、`modal`、`sheet`、`sheet-stack`、`tooltip`）核对多层开关、键盘避让、异步关闭、滚动接管和离页清理。
-- [ ] **菜单与预览**（`popover`、`popover-trigger`、`menu`、`button-menu`、`context-menu`）核对定位、滑选、异步返回和原生回退，单独记录独立接入和发布准备情况。
+- [ ] **菜单与预览**（`popover`、`menu`）核对锚点定位、子菜单、异步返回和独立安装。
 - [ ] **加载与图片**（`loading`、`load-more`、`refresh-scroll`、`empty`、`progress`、`progress-circle`、`image-cropper`）核对刷新与分页、空结果、失败重试、头像裁剪手势、导出异常和上传中途换图。
 - [ ] **数值与互动**（`count-to`、`count-down`、`slider`、`stepper`、`rate`、`reaction`）复用第一阶段的验证记录，补查连续操作、外部回写和动效中断。
 - [ ] **动效与反馈**（`ripple`、`transition`、`motion-transition`、`resize-transition`）在实际使用它们的组件中检查滚动取消、快速开合、内容变高和卸载。
+
+#### 首发新增组件联测
+
+- [ ] 按[首发范围](#mio-ui-首发范围)逐项核对示例、接口说明、配置与动效、五端记录和打包依赖。
+- [ ] 在独立工程中用 Navbar 与 Tabbar 切页，切换 TabbarItem 后用 Search 筛选 Table，Popup 打开 Form，FormItem 显示校验结果。操作 Select、Textarea、Image、FilePreview 和 Upload，使用 ActionSheet 确认操作，Toast 显示结果。覆盖失败重试、返回和重新打开。
+- [ ] 在只读详情页单独使用 FilePreview，在编辑页组合 Upload 与 FormItem。验证已有附件回显、禁用、超限拦截、上传中提交、失败重试、取消后迟到的回调、删除后重新校验和离页清理。
 
 #### 每组如何验收
 
@@ -183,63 +226,9 @@ TagGroup 的改选通知已补齐。其余三项待处理，Checkbox 与 Tree �
 
 #### 独立交付
 
-- [ ] 按[发布前验收](./mio-ui.md#发布前验收)构建 Mio UI 完整包和 Mio Motion 独立包。用空白工程验证安装、公共导出、按需引用和原生回退，核对独立 Motion 的依赖。清单外组件只在源码工程验证。
-- [ ] 核对[五端记录](./mio-component-polish.md#五端记录)和[缺陷复测](./mio-component-polish.md#缺陷记录与复测)，确认配置入口、11 组场景和独立交付均通过，再进入第三阶段。
-
-## 第三阶段：组合组件
-
-优先开发 [Form 和 FormItem](#容器与载体3)，再接入 Select、Cascader 等控件。Select 的交互形式待定。
-
-### 选择类（4）
-
-- [x] Radio
-- [x] Switch — `mio-switch` 已接入普通开关和 iOS 26+ 的 `UISwitch`。原生开关用 `use-native` 开启，两种模式都支持 `thumb-color`。已移除旧的 `glass` 属性。
-- [ ] Select — `mio-select`，参考 sard 的 `select`、`select-option`、`select-option-group`。
-- [ ] Cascader
-
-### 日期类（4）
-
-- [x] DatetimePicker — `mio-datetime-picker` 支持年到秒，独立时间选择使用 `mio-time-picker`。
-- [x] DatetimeRangePicker — `mio-datetime-picker` 的 `mode="range"`，直接选取两端。
-- [x] Calendar — `mio-calendar` 支持公历单选、多选、范围、备忘标记和内容插槽。
-- [ ] DateStrip
-
-### 容器与载体（3）
-
-- [ ] Form 表单 — 拟名 `mio-form`、`mio-form-item`，sard `form`、`form-item`（含校验）。`components/mio-sheet/form/` 单独维护 Sheet 的形态预设。
-- [ ] PopoutInput
-- [ ] Upload 上传 — 拟名 `mio-upload`，sard `upload`、`upload-preview`
-
-## 其他表单组件（3 项）
-
-- [ ] ColorPicker
-- [ ] Signature
-- [ ] Keyboard
-
-## 鸿蒙屏幕圆角适配
-
-- [ ] 为 `mio-native-corner` 实现鸿蒙端 `readScreenRadius()`。HarmonyOS 6.1.0（API 23）起调用 [Display.getRoundedCorner()](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/js-apis-display/)，参考 [Android 实现](../uni_modules/mio-native-corner/utssdk/app-android/ScreenCorner.kt) 取四角最大半径并转为逻辑 px。旧系统、空数组或调用失败时返回 0。
-- [ ] 让 `mio-sheet` 卡片复用 [fitRadiusOf()](../utils/mio/corner-curve.ts) 计算底角并沿用现有兜底。参考 [Android 连续曲率算法](../uni_modules/mio-native-corner/utssdk/app-android/CornerLayer.kt) 适配鸿蒙绘制。真机对照不同边距下的底角与屏幕轮廓，验证折叠屏切换内外屏时刷新半径缓存。
-
-## 组件：手搓（官方没有现成的）
-
-- [ ] 时间轴 — 拟名 `mio-timeline`，sard `timeline`、`timeline-item`
-- [ ] 步骤条 — 名字待定，sard `steps`、`step`。`mio-steps` 已被指引流程的横向步进容器占用
-- [ ] 表格 — 拟名 `mio-table`，sard `table`、`table-row`、`table-cell`、`table-fixation`
-- [ ] 分页 — 拟名 `mio-pagination`，sard `pagination`
-- [ ] 警告提示 — 拟名 `mio-alert`，sard `alert`
-- [ ] 结果页 — 拟名 `mio-result`，sard `result`
-- [ ] 骨架屏 — 拟名 `mio-skeleton`，sard `skeleton`、`skeleton-avatar`、`skeleton-block`、`skeleton-paragraph`、`skeleton-title`
-- [ ] 浮动气泡 — 拟名 `mio-floating-bubble`，sard `floating-bubble`
-- [ ] 水印 — 拟名 `mio-watermark`，sard `watermark`
-- [ ] 核对 iOS 裁剪导出尺寸。在 3 倍屏模拟器上将头像 `outputSize` 设为 512，原版与 Motion 版都返回 513 × 513。验证时同时核对请求尺寸、`confirm` 返回值和文件实际像素，参见[对照记录](./mio-motion.md#图片裁剪)。
-
-## 组件：自建，替换官方现成的
-
-官方有内置或 uni-ui x 版本，但样式不满意，按 sard 形态自己实现。
-
-- [ ] picker 弹出选择器 — 已有单列和多列滚轮，弹出组合待做。拟名 `mio-picker`，sard `picker`、`picker-item`，替换内置 `<picker>`
-- [ ] 农历标记与输入框、弹出选择等组合形式。
+- [ ] 按[发布前验收](./mio-ui.md#发布前验收)构建 Mio UI 完整包和 Mio Motion 独立包。用空白工程验证安装、公共导出、按需引用和原生回退，核对独立 Motion 的依赖。检查包内无清单外组件的依赖。
+- [ ] 核对[五端记录](./mio-component-polish.md#五端记录)和[缺陷复测](./mio-component-polish.md#缺陷记录与复测)，确认配置入口、11 组存量场景、新增组件联测和独立交付均通过。
+- [ ] 运行 `npm run mio:test`、`npm run mio:check` 和 `npm run mio:build`，核对版本、产物、安装说明与已知限制，发布 Mio UI。
 
 ## 公共组件的样式入口
 
@@ -265,21 +254,3 @@ TagGroup 的改选通知已补齐。其余三项待处理，Checkbox 与 Tree �
 1. 逐个组件定义 `root-class` 和 `root-style` 作用的层，在清单和属性注释中写明实际节点。有多种渲染模式或平台回退时，分别写明落点。如有兼容行为把样式转给内部节点，也要注明。
 2. 在对应组件的 Demo 中分别展示页面样式类（`root-class`）和内联样式（`root-style`）的可见效果。用默认样式对照或开关展示差异，覆盖有不同样式落点的模式。
 3. 核对调用页样式类能生效、动态切换或清除后能恢复默认外观，并检查平台回退。实现、Demo 和验证完成后更新[组件验收表](./mio-component-polish.md#逐组件验收表)。
-
-## 组件：未排期
-
-已进入[组合组件](#第三阶段组合组件)和[其他表单组件](#其他表单组件3-项)的项目在对应清单跟踪。
-
-- **官方有现成，暂用官方**：Sticky、Waterfall（内置 `waterflow`，微信小程序不支持）、Accordion、Collapse、Ellipsis、ReadMore、ScrollList、NoticeBar、Marquee、Indexes、Navbar、Sidebar、Dnd、Fab
-- **官方也没有，暂不做（12）**：Grid 宫格、Layout 栅格、Compact、Search、ScrollSpy、Barcode、Qrcode、CoolIcon、BackTop、Dropdown、Notify、ShareSheet
-- **行内与弹出变体（8）**：CheckboxInput、CheckboxPopout、RadioInput、RadioPopout、PickerInput、PickerPopout、SelectInput、SelectPopout，做对应控件时顺带
-
-## 组件：按公共库的尺子还缺的（候选）
-
-2026-12-02 对照 Vant 4.10、Ant Design Mobile 5.43、TDesign Mobile 1.17、NutUI 4.3、wot-design-uni 1.14、sard 1.30.6 六个库的组件清单，主流库普遍有、而上面没有的。多数已在「未排期」里，这里按公共库的重要性重排；要做的挪上去。
-
-- **六个库都有**：Textarea 多行输入、Collapse 折叠面板、Grid 宫格、Search 搜索、Navbar 导航栏、NoticeBar 公告栏、ActionSheet 动作面板（现用 `uni.showActionSheet`）、Toast 轻提示（现用 `uni.showToast`）、IndexBar 索引栏、Sidebar 侧边导航
-- **五个库有**：Image 增强图片（懒加载、加载与失败占位、点击预览）、Notify 消息通知、Row / Col 栅格、DropdownMenu 下拉筛选、BackTop 回到顶部、NumberKeyboard 数字键盘
-- **两到四个库有**：Ellipsis 多行省略、TreeSelect 复选框多选树、Fab 悬浮按钮、Guide 引导、ShareSheet 分享面板、底部操作栏
-- **现有组件的功能缺口**见第二阶段的[重点完善](#重点完善)和[针对性增强](#针对性增强)。
-- **库级** 主题手动切换（现在只跟随系统）、国际化、扩充五端回归覆盖、文档站、npm 包。`npm run mio:build` 生成 `dist/mio/uni_modules/`。

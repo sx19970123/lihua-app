@@ -1,6 +1,6 @@
 # lihua-app 文档导航
 
-接手开发先看[当前组件和下一步](./mio-component-polish.md)。查后续批次、真机待办和新增组件计划，打开[项目待办](./todo.md)。
+接手开发先看[当前组件和下一步](./mio-component-polish.md)。查看[首发范围](./todo.md#mio-ui-首发范围)、[发布验收](./todo.md#独立交付)或[后续版本愿望池](./wishlist.md)。
 
 ## 按任务查阅
 
