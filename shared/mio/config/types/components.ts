@@ -14,6 +14,7 @@ import type { TagConfig } from '@/components/mio-tag/types'
 import type { BadgeConfig } from '@/components/mio-badge/types'
 import type { DividerConfig } from '@/components/mio-divider/types'
 import type { SpaceConfig } from '@/components/mio-space/types'
+import type { MaskConfig } from '@/components/mio-mask/types'
 import type { ButtonConfig } from '@/components/mio-button/types'
 import type { SwitchConfig } from '@/components/mio-switch/types'
 import type { WithPlatform } from './platform'
@@ -34,6 +35,7 @@ export interface MioComponentConfig {
 	tag?: WithPlatform<TagConfig>
 	divider?: WithPlatform<DividerConfig>
 	space?: WithPlatform<SpaceConfig>
+	mask?: WithPlatform<MaskConfig>
 	button?: WithPlatform<ButtonConfig>
 	switch?: WithPlatform<SwitchConfig>
 	avatar?: WithPlatform<AvatarConfig>

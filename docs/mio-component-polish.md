@@ -268,7 +268,7 @@
 | --- | --- | --- | --- | --- |
 | 18 [`button`](../components/mio-button/mio-button.uvue) | 长文案、加载与弹层出口 | 按压取消和原生反馈 | [P5a 已接入](./mio-config-provider.md#p5a-验证记录)，不读 motion | [待核对](#输入与操作) |
 | 19 [`motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) | [入场落位通知、退场后重开、异步高度](#motiontransition-显隐过渡) | 折返保持插槽，离页收尾，Web 按当前帧交接 | `motionTransition.motion` 和 `frameRate` 继承与撤销 | [待验证](#动效与反馈) · Codex-MotionTransition · 2026-12-26 |
-| 20 [`mask`](../components/mio-mask/mio-mask.uvue) | 点击穿透与多层遮挡 | 与面板同进同退 | 必要动效下的遮挡时机 | [待核对](#弹层与提示) |
+| 20 [`mask`](../components/mio-mask/mio-mask.uvue) | [按打开顺序命中、零进度拦截、底栏分界](#mask-遮罩) | Motion 数值轨道共用帧时钟，外部进度可直接接管 | `mask.motion` 逐层继承与撤销，面板离场前保留拦截 | [待验证](#弹层与提示) · Codex-Mask · 2026-12-26 |
 | 21 [`modal`](../components/mio-modal/mio-modal.uvue) | 单按钮退出与确认加载 | 复测退场中重开 | 按钮布局、顺序与禁用例外 | [待核对](#弹层与提示) |
 | 22 [`avatar`](../components/mio-avatar/mio-avatar.uvue) | [文字宽度、渐变撤销、坏图回退和红点定位](#avatar-头像) | 圆角与装饰同步，插槽恢复时跳过临时内容 | [P5c](./mio-config-provider.md#p5b-与-p5c-验证记录) 尺寸、配色和动效撤销通过 | [待验证](#内容与布局) · Codex-Avatar · 2026-12-26 |
 
@@ -283,6 +283,14 @@
 - **偏好与回退**　[组件回归](../scripts/mio-tests/motion-transition.mjs)覆盖应用、局部、平台和实例逐层撤销，原生同步完成、迟到回调与兼容回退。减少动效和离页会结束在途动画，恢复不重播。刷新率在下次起播时读取。
 - **联测与构建**　Edge 159 的[裁剪页](../pages/component/image-cropper.uvue)用内置样图校验滑入后舞台坐标，取消后改为减少动态效果，头像导出 512 × 512。HBuilderV 5.38.2026112503-alpha 宿主和独立安装工程均通过五端编译。App 使用 Vapor 字节码，微信另过 WXML、WXS 和 WXSS 编译。
 - **运行**　Edge 159 复测 375px 浅色、320px 深色、触摸重开、配置撤销和[800px 滑动中断](../skills/cross-platform-pitfalls/references/web.md#底部滑入中断时位置跳动)。iPhone 17e / iOS 27.2 模拟器用独立包的通用时钟验证换预设、跳过入场、折返与[插槽释放](../skills/cross-platform-pitfalls/references/ios.md#插槽卸载后父级没有收到计数事件)。UIKit 原生测试另行通过。微信发行包用 Node 模拟[同步重开的视图提交](../skills/cross-platform-pitfalls/references/weixin.md#完整退场后同步重开隐藏状态没有提交)。Android、鸿蒙及微信实际运行、各端真机刷新率和功耗待测。
+
+### Mask 遮罩
+
+2026-12-26，Codex-Mask。[遮罩示例](../pages/component/mask.uvue)可切换局部配置、实例覆盖、透明背景与零进度拦截。同一宿主内按打开顺序派发点击，底栏只由覆盖它的实例参与。卸载后旧的 `setProgress` 引用失效。[Modal](../components/mio-modal/mio-modal.uvue) 使用 `keep-on`，单独跳过遮罩渐变时仍等待面板卸载再放行。
+
+- **动效与配置**　[Motion 数值轨道](../components/mio-mask/core/mask-motion.ts)保留 200ms 匀速和弹窗的三次缓出。反向从当前暗度继续。外部跟手直接写入，切换 `motion` 不抢回进度。只继承 [`mask.motion`](./mio-config-provider.md#逐组件进度)，脚本轨道不消费刷新率。
+- **负载与恢复**　[组件测试](../scripts/mio-tests/mask.mjs)中 6 层同时渐变只保留 1 个待执行帧，静止、转透明、隐藏与卸载后为 0。透明状态跟手 101 次没有额外绘制。新页入栈延迟、悬浮栏未就绪或原生挂载失败时最多重试 3 次，旧回执不能覆盖新登记。帧请求失败立即落位。[鸿蒙窗口替身](../scripts/mio-tests/mask-harmony.mjs)中 3 层旋转时底栏量测从 3 次降为 1 次，悬浮栏从 94px 变为 100px 后，页内底边和窗口条带同时更新。
+- **运行**　HBuilderV 5.38.2026112503-alpha，宿主与独立发布包工程五端编译通过。Edge 159 在 320px 和 375px 下均验证了亮暗主题、正反叠开、底栏分区、透明与零进度拦截、减少动态效果和离页恢复。另测弹窗中途重开及 Sheet 叠层。iOS 27.2 模拟器验证[触摸与绘制分层](../skills/cross-platform-pitfalls/references/ios.md#遮罩接近透明时点击穿透)。独立工程连续 17 次点按覆盖手动进度、`keep-on` 撤销、首次显示、反向和配置回退。真实设备功耗和带插件基座的跨页联动待测。
 
 ### Avatar 头像
 
@@ -499,7 +507,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
-| `mask` | 待 | 待 | 待 | 待 | 待 |
+| `mask` | [iOS 27.2 模拟器](#mask-遮罩)，Vapor 页内与 UIKit 条带分开验证，待真机 | Vapor 编译，待真机 | Vapor 编译、UTS 与 ArkTS 窗口替身，待真机 | Edge 159 亮暗主题与叠层通过 | 微信发行及 WXML、WXS、WXSS 编译，待真机 |
 | `modal` | 待 | 待 | 待 | 待 | 待 |
 | `sheet` | 待 | 待 | 待 | 待 | 待 |
 | `sheet-stack` | 待 | 待 | 待 | 待 | 待 |
@@ -589,6 +597,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 问题与复现证据 | 受影响组件、平台和路径 | 原因与修复 | 原场景及关联回归 | 状态 |
 | --- | --- | --- | --- | --- |
+| [低暗度点击穿透](../skills/cross-platform-pitfalls/references/ios.md#遮罩接近透明时点击穿透) | Mask，iOS 页内与原生合帧 | 命中层不参与渐变，仅更新绘制子层 | 零进度、0.005、透明、叠层、释放后点击下层 | 2026-12-26 模拟器通过，待真机 |
 | [倒序后多出标签](../skills/cross-platform-pitfalls/references/ios.md#数字和同名字符串混排时重排后出现重复项) | TagGroup，iOS Vapor | 渲染键区分类型，事件保留渲染时的原始标识 | 同组放入数字零、字符零和空串，倒序、换项后顺序与选中值一致，旧节点不能选择新项 | 2026-12-24 模拟器通过 |
 | [切换外部类名或折行后回到旧色](../skills/cross-platform-pitfalls/references/ios.md#切回圆角或禁用样式时出现旧底色) | Tag，iOS Vapor | 正文保持类名稳定，外壳类名变化时清除首次内联属性后回填 | 实底、淡底、描边、渐变和外部覆盖与新建实例对照 | 2026-12-24 模拟器通过 |
 | [换页后显隐回调累积](../skills/cross-platform-pitfalls/references/web.md#列表卸载后页面显隐回调继续增加) | Tag、TagGroup，Edge 159 | 每页共享一次登记，回调只更新显隐标记 | 250 项列表重挂、首项卸载、跨页隐藏与恢复 | 2026-12-24 Web 通过 |

@@ -1,172 +1,119 @@
 <template>
+	<!-- #ifdef APP-IOS -->
+	<view v-if="shown" :flatten="false" class="mio-mask" :class="rootCls"
+		:style="carrierStyle" @click.stop="onClick" @touchmove.stop.prevent="onTouchMove">
+		<view ref="rootEl" :flatten="false" class="mio-mask-paint" :class="{ 'mio-mask-transparent': props.transparent }" />
+	</view>
+	<!-- #endif -->
 	<!-- #ifdef WEB -->
-	<view v-if="shown" ref="rootEl" class="mio-mask" :class="rootCls"
+	<view v-if="shown" ref="rootEl" class="mio-mask mio-mask-paint" :class="rootCls"
 		:style="carrierStyle" @click.stop="onClick" @touchmove.stop.prevent="onTouchMove" @wheel.stop.prevent />
 	<!-- #endif -->
-	<!-- #ifndef WEB -->
-	<view v-if="shown" ref="rootEl" class="mio-mask" :class="rootCls"
+	<!-- #ifndef WEB || APP-IOS -->
+	<view v-if="shown" ref="rootEl" class="mio-mask mio-mask-paint" :class="rootCls"
 		:style="carrierStyle" @click.stop="onClick" @touchmove.stop.prevent="onTouchMove" />
 	<!-- #endif -->
 </template>
 
 <script setup lang="ts">
-	// 全窗口遮罩：页面内容区由本组件的页面内层压暗。内容区之外在 App 上由原生条带压暗（mio-native-mask 插件），两层同值同帧；
-	// Android 和 iOS 的页顶条带跟随宿主页。鸿蒙的页顶条带与各端的 tabBar 条带由窗口承载。
-	// Web 的导航栏与 tabBar 是页内元素，本层以层序直接盖过；小程序两者皆原生，覆盖不到。
-	// 同一宿主内需要浮在遮罩上的内容与其做同父兄弟，层序大于 999。
-	// 平台分叉（第 3 级，因小程序端元素引用无 .style）：iOS 合并原生帧，其余 App/Web 走 setProperty 直驱，小程序走 :style 载体。
-	// 文件分工：mask-context 共享状态；mask-platform 与 platform/ 写层与平台能力；mask-motion 进度与补间；mask-manager 登记同页实例并合成原生条带；mask-native 挂摘的转接。
-
+	// 第三级平台分叉。iOS 单独保留命中层并合帧绘制，小程序通过模板样式接收进度。
 	// #ifdef APP || WEB
 	import { createPlatform } from './core/platform/app'
 	// #endif
 	// #ifndef APP || WEB
 	import { createPlatform } from './core/platform/mp'
 	// #endif
-	import type { MioMaskExpose } from './types'
-	import { createMaskContext } from './mask-context'
-	import { refreshNativeMasks } from './core/mask-manager'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
 	import { useFormFactor } from '@/utils/mio/form-factor'
+	import type { MioMaskExpose, MioMaskProps } from './types'
+	import { createMaskContext } from './mask-context'
+	import { attachMask, refreshNativeMasks, resizeNativeMasks, tapMask } from './core/mask-manager'
+	import { createMaskMotion } from './core/mask-motion'
 
-	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
-	const props = withDefaults(defineProps<{
-		// 显示（切换时按 duration 淡入淡出）
-		visible?: boolean
-		// 保留触摸拦截，不压暗页面、导航栏和 tabBar。
-		transparent?: boolean
-		// 宿主已覆盖整个内容区时，遮罩跟随宿主定位。
-		contained?: boolean
-		// 淡入淡出时长（ms），缺省 200；0=瞬变，供外部逐帧驱动 setProgress 的场景
-		duration?: number
-		// 默认匀速，ease-out 让遮罩与弹窗一起减速。
-		easing?: 'linear' | 'ease-out'
-		// tab 页上是否压暗 tabBar
-		coverTabBar?: boolean
-	}>(), {
-		coverTabBar : true
-	})
-
+	const props = withDefaults(defineProps<MioMaskProps>(), { coverTabBar: true })
 	const emit = defineEmits<{
-		// 点击页面遮罩或它覆盖的原生条带。
-		(e : 'click') : void
+		/** 点击页内遮罩或该实例覆盖的原生条带。 */
+		(e: 'click'): void
 	}>()
-
-	// 宿主页：原生条带的几何与 tabBar 避让取自其内容区位置
-	let page : UniPage | null = null
-	// #ifdef APP
-	page = getCurrentInstance()?.proxy?.$page ?? null
-	// #endif
-
-	// 共享状态与各职责模块：模块之间只经 ctx 互调
-	const ctx = createMaskContext(props, emit, page, createPlatform)
-
-	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
+	const config = useMioComponentConfig('mask')
+	const reduced = useReducedMotion()
+	const instant = computed(() => reduced.value || (props.motion ?? config.get('motion')) === 'essential')
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const ctx = createMaskContext(props, emit, getCurrentInstance(), hidden, createPlatform)
+	const motion = createMaskMotion(ctx)
 	const { shown, rootEl } = ctx
 	const { carrierStyle } = ctx.platform
-	const setProgress : MioMaskExpose['setProgress'] = ctx.motion.setProgress
-
-	// 背景与覆盖范围独立切换，悬浮 tabBar 的底边由 syncBottom 单独处理。
 	const rootCls = computed(() => [
 		props.contained ? 'mio-mask-contained' : 'mio-mask-fixed',
 		props.coverTabBar ? '' : 'mio-mask-uncover-tabbar',
 		props.transparent ? 'mio-mask-transparent' : ''
 	])
 
-	// 宿主决定是否关闭弹层。
-	const onClick = () => {
-		emit('click')
+	/** 一次点击只上报给覆盖该位置的顶层实例，是否关闭由宿主决定。 */
+	function onClick(event: UniPointerEvent) {
+		tapMask(ctx, event)
 	}
 
-	// 遮罩上的触摸不带动宿主页滚动；模板上的 stop/prevent 修饰符不可删：小程序端 preventDefault 不生效，靠它编译成 catch
-	const onTouchMove = (e : TouchEvent) => {
-		e.preventDefault()
+	/** 手势不带动宿主页滚动，小程序还依靠模板修饰符生成 catchtouchmove。 */
+	function onTouchMove(event: TouchEvent) {
+		event.preventDefault?.()
 	}
 
-	watch(() => props.visible, (v : boolean) => {
-		ctx.motion.tweenTo(v ? 1 : 0)
+	watch([() => props.visible, () => props.transparent, instant], ([visible, transparent, skip], [before, wasTransparent]) => {
+		if (visible !== before) motion.tweenTo(visible ? 1 : 0, skip, transparent !== wasTransparent)
+		else if (skip || transparent !== wasTransparent) motion.settle(transparent !== wasTransparent)
 	})
+	watch(() => props.keepOn, motion.syncKeepOn)
 
-	// 切换背景只更新绘制，不改变遮罩层级与点击优先级。
-	watch(() => props.transparent, ctx.motion.syncOpacity)
+	/** 页内节点就绪或窗口变化时，用同一次量测更新页内底边与原生条带。 */
+	function syncGeometry(painting = false) {
+		if (!shown.value || hidden.value) return
+		if (ctx.nativeReady) refreshNativeMasks(painting ? ctx : undefined)
+		// #ifdef APP-IOS || APP-HARMONY
+		else ctx.platform.syncBottom(ctx.platform.buildStrips().inset)
+		// #endif
+	}
 
-	// 切换 tabBar 覆盖：显示中按新范围重挂条带（页面内层底边随之同步）
-	watch(() => props.coverTabBar, () => {
-		if (ctx.nativeOn) {
-			ctx.native.attachNative()
-		}
-	})
-
-	// 窗口尺寸变化（旋转、折叠屏开合、分屏）：页面内层底边与原生条带按新几何重设
+	// #ifdef APP
 	const formFactor = useFormFactor()
 	watch([formFactor.width, formFactor.height], () => {
-		ctx.platform.syncBottom()
-		if (ctx.nativeOn) {
-			ctx.native.attachNative()
-		}
-	})
-
-	// 页面内层随显示才创建：创建后补写当前进度与底边（挂原生层那一刻元素可能还不存在）
-	watch(rootEl, (el) => {
-		if (el != null) {
-			ctx.motion.syncOpacity()
-			ctx.platform.syncBottom()
-		}
+		if (ctx.nativeReady) resizeNativeMasks(ctx)
+		else syncGeometry()
+	}, { flush: 'post' })
+	watch(() => props.coverTabBar, () => syncGeometry(), { flush: 'post' })
+	// #endif
+	watch(rootEl, el => {
+		if (!el) return
+		syncGeometry(true)
+		motion.syncOpacity()
 	}, { flush: 'post' })
 
-	// 保留登记顺序，返回时按最新进度和几何恢复。
-	onPageHide(() => {
+	// 共享页面标记，卸载后页面钩子不再持有本实例。
+	watch(hidden, (off, _, cleanup) => {
+		if (!off) return syncGeometry()
+		motion.settle()
+		if (!shown.value || !ctx.nativeReady) return
 		// #ifdef APP-HARMONY
-		// 转场开始后页面栈仍可能指向旧页，窗口条带必须立即让出新页。
-		ctx.pageHidden = true
-		if (ctx.nativeOn) refreshNativeMasks()
+		refreshNativeMasks()
 		// #endif
-		// #ifndef APP-HARMONY
-		if (!ctx.nativeOn) {
-			return
-		}
-		if (ctx.hideTimer != null) {
-			clearTimeout(ctx.hideTimer)
-		}
-		ctx.hideTimer = setTimeout(() => {
-			ctx.hideTimer = null
-			refreshNativeMasks()
-		}, 0)
+		// #ifdef APP-ANDROID || APP-IOS
+		// 等页面栈更新再判定是否被盖住，仅切到后台时保留条带。
+		const timer = setTimeout(() => { if (shown.value) refreshNativeMasks() }, 0)
+		cleanup(() => clearTimeout(timer))
 		// #endif
-	})
-	onPageShow(() => {
-		// #ifdef APP-HARMONY
-		ctx.pageHidden = false
-		// #endif
-		if (ctx.nativeOn) {
-			ctx.native.attachNative()
-		}
-	})
+	}, { flush: 'sync' })
 
 	onMounted(() => {
-		if (ctx.progress > 0 && ctx.nativeReady) {
-			ctx.nativeOn = true
-			ctx.native.attachNative()
-		}
-		ctx.motion.syncOpacity()
+		if (shown.value) attachMask(ctx)
 	})
-
-	onBeforeUnmount(() => {
-		ctx.motion.cancelTween()
-		if (ctx.hideTimer != null) {
-			clearTimeout(ctx.hideTimer)
-			ctx.hideTimer = null
-		}
-		if (ctx.nativeOn) {
-			ctx.native.detachNative()
-		}
-	})
-
+	onBeforeUnmount(motion.dispose)
+	const setProgress: MioMaskExpose['setProgress'] = motion.setProgress
 	defineExpose({ setProgress })
 </script>
 
 <style lang="scss">
-	/* 页面内遮罩层：铺满可覆盖区域，色挂 --mio-mask，透明度与底边由 JS 下发；
-	   缺省透明度 0，元素刚创建、JS 还没写到之前不会全显；层序须盖过 Web 导航栏/tabBar 的 998 */
 	.mio-mask-fixed {
 		position: fixed;
 	}
@@ -179,20 +126,26 @@
 		right: 0;
 		bottom: 0;
 		z-index: 999;
+	}
+	.mio-mask-paint {
 		background-color: var(--mio-mask);
 		opacity: 0;
+		/* #ifdef APP-IOS */
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		pointer-events: none;
+		/* #endif */
 	}
-
 	.mio-mask-transparent {
 		background-color: transparent;
 	}
-
 	/* #ifdef WEB */
 	.mio-mask {
 		touch-action: none;
 	}
-
-	/* Web：不盖 tabBar 时底边抬到 tabBar 上方 */
 	.mio-mask-uncover-tabbar {
 		bottom: var(--uni-safe-area-inset-bottom, 0px);
 	}

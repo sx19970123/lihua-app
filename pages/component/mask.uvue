@@ -1,15 +1,22 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="遮罩 Mask" desc="全窗口同步压暗（含页顶原生导航条带与 tabBar），支持时长切换与逐帧进度" badge="弹层" />
+		<demo-header title="遮罩 Mask" desc="同步压暗页面、导航栏与 tabBar。点击遮罩时，由浮层决定是否关闭。" badge="弹层" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
 				<mio-space-item>
-					<mio-card title="声明式显隐（visible + duration）" :extra="durationStr + 'ms'">
-						<text class="demo-hint mask-hint-top">浮层应与 mio-mask 为同父兄弟（z-index &gt; 999），从而可点且不被压暗。</text>
+					<mio-card title="淡入淡出" :extra="durationStr + 'ms'">
+						<text class="demo-hint mask-hint-top">选 500ms 对比两种动效。仅必要时立即显隐，手动进度仍然生效。</text>
 						<view class="demo-prop-group">
-							<text class="demo-prop-label">淡入淡出时长（duration）</text>
+							<text class="demo-prop-label">过渡时长</text>
 							<mio-segmented v-model="durationStr" :options="durationOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">局部配置（mask.motion）</text>
+							<mio-segmented v-model="mode" :options="motionOptions" size="small" />
+						</view>
+						<view class="demo-mt-sm">
+							<mio-checkbox v-model:checked="fullMotion" label="当前实例使用完整动效" size="small" />
 						</view>
 						<view class="demo-mt-md">
 							<mio-button :text="shown ? '关闭遮罩' : '打开遮罩'" block @click="toggle" />
@@ -20,27 +27,27 @@
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
-					<mio-card title="手动逐帧进度（setProgress）" :extra="progressText">
-						<text class="demo-hint mask-hint-top">拖动滑块或点快捷档位，验证导航栏条带与内容区同步明暗。</text>
+					<mio-card title="手动进度" :extra="progressText">
+						<text class="demo-hint mask-hint-top">拖动滑块调整暗度。选「0% 拦截」后点空白，页面保持原色，底下的按钮不会触发。</text>
 						<view class="demo-mt-sm">
 							<slider :value="progress * 100" @changing="onSlider" @change="onSlider" />
 						</view>
 						<view class="demo-btn-row demo-mt-sm">
 							<view class="demo-btn-cell">
-								<mio-button text="0%" size="small" type="default" block @click="applyProgress(0)" />
+								<mio-button text="0% 拦截" size="small" type="default" :root-style="stepStyle" block @click="applyProgress(0, true)" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="50%" size="small" variant="filled" block @click="applyProgress(0.5)" />
+								<mio-button text="50%" size="small" variant="filled" :root-style="stepStyle" block @click="applyProgress(0.5)" />
 							</view>
 							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="100%" size="small" block @click="applyProgress(1)" />
+								<mio-button text="100%" size="small" :root-style="stepStyle" block @click="applyProgress(1)" />
 							</view>
 						</view>
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
-					<mio-card title="多实例叠加（A & B 独立遮罩）">
-						<text class="demo-hint mask-hint-top">开着 A 时从浮层叠开 B，关闭 A 后 B 保持原暗度，点空白只关顶层实例。</text>
+					<mio-card title="多实例叠加">
+						<text class="demo-hint mask-hint-top">从 A 或 B 叠开另一层。点空白只关最后打开的一层，单独关闭下层也不会改变上层的暗度。</text>
 						<view class="demo-btn-row demo-mt-md">
 							<view class="demo-btn-cell">
 								<mio-button text="打开 A" size="small" block @click="visibleA = true" />
@@ -83,10 +90,18 @@
 		</view>
 
 		<!-- 遮罩与浮层同父兄弟：浮层层序大于遮罩的 999 -->
-		<mio-mask ref="maskEl" :visible="visible" :duration="durationNum" @click="onMaskClick" />
+		<mio-config-provider :config="maskConfig">
+			<mio-mask ref="maskEl" :visible="visible" :duration="durationNum" :transparent="transparent"
+				:motion="fullMotion ? 'full' : undefined" @click="onMaskClick" />
+		</mio-config-provider>
 		<view v-if="shown" class="demo-float">
-			<text class="demo-float-text mio-t-lg mio-c-emphasis">浮层在遮罩之上</text>
-			<mio-button text="关闭" size="small" round @click="close" />
+			<text class="demo-float-text mio-t-lg mio-c-emphasis">{{ visible ? '遮罩已打开' : progressText + ' 拦截' }}</text>
+			<view class="demo-float-ops">
+				<mio-button v-if="!holdZero" :text="transparent ? '压暗' : '透明'" size="small" variant="filled" round @click="transparent = !transparent" />
+				<view class="demo-float-btn">
+					<mio-button text="关闭" size="small" round @click="close" />
+				</view>
+			</view>
 		</view>
 
 		<mio-mask :visible="visibleA" @click="onMaskClickA" />
@@ -121,6 +136,7 @@
 
 <script setup lang="ts">
 	import type { MioMaskExpose } from '@/components/mio-mask/types'
+	import type { MioConfig, MioMotion } from '@/shared/mio/config/index'
 	import { useDemoProbeStore } from '@/stores/demo-probe'
 	import { supportsMaskStrips } from '@/components/mio-mask/core/mask-native'
 
@@ -129,24 +145,39 @@
 	const clickCount = ref<number>(0)
 	const durationStr = ref<string>('200')
 	const durationOptions = [
-		{ label: '瞬变 0ms', value: '0' },
-		{ label: '默认 200ms', value: '200' },
-		{ label: '慢速 500ms', value: '500' }
+		{ label: '0ms', value: '0' },
+		{ label: '200ms', value: '200' },
+		{ label: '500ms', value: '500' }
 	]
 	const durationNum = computed(() => Number(durationStr.value))
+	const mode = ref<MioMotion | 'inherit'>('inherit')
+	const fullMotion = ref(false)
+	const motionOptions = [
+		{ label: '继承', value: 'inherit' },
+		{ label: '完整', value: 'full' },
+		{ label: '仅必要', value: 'essential' }
+	]
+	const maskConfig = computed<MioConfig | undefined>(() =>
+		mode.value === 'inherit' ? undefined : { mask: { motion: mode.value } })
 
 	const progress = ref<number>(0)
+	// 窄屏三等分，横向留白由单元格提供，按钮保留完整触区。
+	const stepStyle = { paddingLeft: '0px', paddingRight: '0px' }
+	const holdZero = ref(false)
+	const transparent = ref(false)
 	const maskEl = ref<MioMaskExpose | null>(null)
 
-	const shown = computed<boolean>(() => visible.value || progress.value > 0)
+	const shown = computed(() => visible.value || progress.value > 0 || holdZero.value)
 	const progressText = computed<string>(() => Math.round(progress.value * 100) + '%')
 
+	/** 声明式显隐走退场，手动进度则显式释放拦截。 */
 	const close = () => {
 		if (visible.value) {
 			visible.value = false
 		} else {
 			maskEl.value?.setProgress(0)
 		}
+		holdZero.value = false
 		progress.value = 0
 	}
 
@@ -159,13 +190,17 @@
 		if (shown.value) {
 			close()
 		} else {
+			transparent.value = false
 			visible.value = true
 		}
 	}
 
-	const applyProgress = (v: number) => {
+	/** 零进度也可以只拦截点击，滑块回到零则正常关闭。 */
+	const applyProgress = (v: number, keepOn = false) => {
+		transparent.value = false
+		holdZero.value = keepOn
 		progress.value = v
-		maskEl.value?.setProgress(v)
+		maskEl.value?.setProgress(v, keepOn)
 	}
 
 	const onSlider = (e: UniSliderChangeEvent) => {
@@ -229,6 +264,7 @@
 		padding: var(--mio-gap-md);
 		border-radius: var(--mio-radius);
 		background-color: var(--mio-emphasis-bg);
+		box-shadow: var(--mio-shadow-lg);
 	}
 
 	.demo-float-text {

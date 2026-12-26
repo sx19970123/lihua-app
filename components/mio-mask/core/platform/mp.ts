@@ -1,25 +1,15 @@
-// 遮罩平台适配器·小程序：没有 element.style，透明度走 :style 载体；原生条带与覆盖判定都没有。契约见 ../mask-platform.ts
 import { computed, ref } from 'vue'
-import type { MaskHandles, MaskPlatform, MaskStyle } from '../mask-platform'
-import type { MaskStrips } from '../mask-platform'
+import type { MaskHandles, MaskPlatform } from '../mask-platform'
 
-export const createPlatform = (h : MaskHandles) : MaskPlatform => {
-	// 写层：小程序走 :style 载体；App/Web 载体恒为空对象，运行期的值全部 setProperty 直驱
-	const carrierOpacity = ref<number>(h.progress)
+/** 小程序没有可直接写入的元素样式，初始值和后续进度都走模板。 */
+export const createPlatform = (h: MaskHandles): MaskPlatform => {
+	const carrierOpacity = ref(h.props.visible ? 1 : 0)
 	return {
-		carrierStyle : computed<MaskStyle>(() => {
-			return { opacity: carrierOpacity.value }
-		}),
-		write : (p : number) => {
-			carrierOpacity.value = p
-		},
-		syncBottom : () => {},
-		buildStrips : () : MaskStrips => {
-			return { contentTop: 0, window: [] }
-		},
-		isCovered : () : boolean => {
-			return false
-		},
-		pageId : () => null
+		carrierStyle: computed(() => ({ opacity: carrierOpacity.value })),
+		write: opacity => { carrierOpacity.value = opacity },
+		syncBottom: () => {},
+		buildStrips: () => ({ contentTop: 0, window: [], inset: 0 }),
+		isCovered: () => false,
+		pageId: () => null
 	}
 }

@@ -1,7 +1,8 @@
-// 遮罩平台适配器·app/Web：页面内层 setProperty 直驱；原生条带几何与覆盖判定取宿主页。契约见 ../mask-platform.ts
 import { computed } from 'vue'
-import type { MaskHandles, MaskPlatform, MaskStyle } from '../mask-platform'
-import type { MaskStrips, MaskStrip } from '../mask-platform'
+// #ifdef APP-IOS
+import { ref } from 'vue'
+// #endif
+import type { MaskHandles, MaskPlatform, MaskStrip, MaskStrips, MaskStyle } from '../mask-platform'
 // #ifdef APP-HARMONY
 import { getMaskBarInset } from '@/uni_modules/mio-native-mask'
 // #endif
@@ -9,18 +10,22 @@ import { getMaskBarInset } from '@/uni_modules/mio-native-mask'
 // 不同运行时可能返回页面代理对象；优先比较页面引用，原生 ID 仅作为兼容回退。
 type NativeMaskPage = UniPage & { $page ?: UniPage, __nativePageId ?: string | number }
 
+// 兼容运行时返回的数字和字符串页面 ID。
 const nativePageId = (page : UniPage | null) : string | null => {
 	const id = (page as NativeMaskPage | null)?.__nativePageId
 	return id == null || id === '' ? null : String(id)
 }
 
+/** 透明度写到绘制节点，底部避让作用于整个触摸区域。 */
 export const createPlatform = (h : MaskHandles) : MaskPlatform => {
-	// 挂载和重试都先 syncBottom，再 buildStrips。两层共用同一次量测，避免交界重复压暗。
-	let inset = 0
+	// #ifdef APP-IOS
+	const bottom = ref(0)
+	// #endif
+	// 悬浮栏不缩短 pageBody，需要按它的实际高度划分两层。
 	const floatingBarInset = () : number => {
 		// #ifdef APP-IOS
-		const bottom = h.page?.safeAreaInsets.bottom ?? 0
-		return bottom > uni.getWindowInfo().safeAreaInsets.bottom ? bottom : 0
+		const inset = h.page?.safeAreaInsets?.bottom ?? 0
+		return inset > (uni.getWindowInfo().safeAreaInsets?.bottom ?? 0) ? inset : 0
 		// #endif
 		// #ifdef APP-HARMONY
 		// 鸿蒙悬浮栏不计入页面安全区。旧基座缺少插件时保持页面原本的覆盖范围。
@@ -31,32 +36,37 @@ export const createPlatform = (h : MaskHandles) : MaskPlatform => {
 		// #endif
 	}
 	return {
-		// 写层：小程序走 :style 载体；App/Web 载体恒为空对象，运行期的值全部 setProperty 直驱
 		carrierStyle : computed<MaskStyle>(() => {
+			// #ifdef APP-IOS
+			return { bottom: bottom.value + 'px' }
+			// #endif
+			// #ifndef APP-IOS
 			return {}
+			// #endif
 		}),
 		write : (p : number) => {
 			h.rootEl.value?.style.setProperty('opacity', String(p))
 		},
-		// 悬浮 tabBar 盖在页面内容之上、压不到它下面的层：页面内层的底边抬到 tabBar 顶，该区域改由窗口条带压暗
-		syncBottom : () => {
-			inset = floatingBarInset()
-			// #ifdef APP-IOS || APP-HARMONY
-			h.rootEl.value?.style.setProperty('bottom', `${Math.max(0, inset)}px`)
+		syncBottom : (inset) => {
+			// #ifdef APP-IOS
+			bottom.value = inset
+			// #endif
+			// #ifdef APP-HARMONY
+			h.rootEl.value?.style.setProperty('bottom', inset + 'px')
 			// #endif
 		},
-		// 原生条带范围=页面内容区之外的区域：内容区顶边以上（状态栏+导航栏）归宿主页；
-		// tabBar 区域归窗口（悬浮 tabBar：条带顶=内容区底减页面底部避让距离；占位 tabBar：条带顶=内容区底边）
+		// 页顶条带截至内容区，底栏从内容区底边扣除重叠高度后开始。
 		buildStrips : () : MaskStrips => {
 			const window : MaskStrip[] = []
 			let contentTop = 0
+			const inset = floatingBarInset()
 			// #ifdef APP
 			const body = h.page?.pageBody
 			if (body == null || !(body.bottom > body.top)) {
-				return { contentTop, window, pending: true }
+				return { contentTop, window, inset: Math.max(0, inset), pending: true }
 			}
 			contentTop = Math.max(0, body.top)
-			if (inset < 0) return { contentTop, window, pending: true }
+			if (inset < 0) return { contentTop, window, inset: 0, pending: true }
 			if (h.props.coverTabBar) {
 				// 悬浮栏与页面同底；占位栏的实际窗口底边由宿主在 UI 线程裁定。
 				const bottom = inset > 0 ? body.bottom : uni.getWindowInfo().screenHeight
@@ -64,10 +74,14 @@ export const createPlatform = (h : MaskHandles) : MaskPlatform => {
 				if (top >= 0 && top < bottom) window.push({ top, bottom })
 			}
 			// #endif
-			return { contentTop, window }
+			return { contentTop, window, inset }
 		},
-		// 宿主页是否已被别的页面盖住：不再是页面栈顶，或其上开了弹窗页
+		// 普通页面和弹窗页都只允许最上层持有原生条带。
 		isCovered : () : boolean => {
+			// #ifdef APP-HARMONY
+			// 窗口条带必须立即让出新页，此时页面栈可能还指向旧页。
+			if (h.hidden.value) return true
+			// #endif
 			// #ifdef APP
 			const pages = getCurrentPages()
 			const last = pages[pages.length - 1] as NativeMaskPage | undefined

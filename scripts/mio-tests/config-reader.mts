@@ -18,6 +18,12 @@ const scope = createMioConfigScope(() => ({ size: 'medium', button: { round: fal
 const key: InjectionKey<MioConfigScope> = MIO_CONFIG_KEY
 provide(key, scope)
 const global = useMioConfig()
+const mask = useMioComponentConfig('mask')
+const maskMotion: 'full' | 'essential' | undefined = mask.get('motion')
+// @ts-expect-error 覆盖范围由遮罩实例决定
+mask.get('coverTabBar')
+// @ts-expect-error 数值轨道不申请平台刷新率
+mask.get('frameRate')
 const button = useMioComponentConfig('button')
 const toggle = useMioComponentConfig('switch')
 const avatar = useMioComponentConfig('avatar')

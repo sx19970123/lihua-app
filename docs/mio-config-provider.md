@@ -390,7 +390,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `progress-circle` | 4 | Codex-ProgressCircle · 2026-12-26 | `motion` | `variant` `color` `trackColor` `showValue` | 默认 ring、primary。独立显示读数，图片遮罩保留白色，环心插槽优先保留圆环 | [待验证](./mio-component-polish.md#progresscircle-环形进度条) | [`progressCircle` 继承与撤销](../scripts/mio-tests/progress-circle-config.mjs)已覆盖。[范围、进度、阶段、状态、遮罩、格式化和自适应尺寸](./mio-ui.md#环形进度条)由实例提供 |
 | `button` | 5 | Codex-P5a | `size` `round` `disabled` | `opticalAlignment` `color` | medium，标准圆角，光学对齐开启，颜色随 type（默认 primary） | 已完成 | [验证记录](#p5a-验证记录)。排除 motion、type、loading、countdown、表单与开放能力，保留冷却锁定 |
 | `motion-transition` | 5 | Codex-MotionTransition · 2026-12-26 | `motion` `frameRate` | — | 默认 modal，进退场均开启，起播时读取刷新率 | [待验证](./mio-component-polish.md#motiontransition-显隐过渡) | [应用、局部、平台与实例逐层撤销](../scripts/mio-tests/motion-transition.mjs)通过。显示状态、预设、全屏、进退场开关及驱动由实例控制 |
-| `mask` | 5 | — | `motion` | — | 默认覆盖 TabBar，淡入淡出 200ms | 待认领 | 排除可见性、透明模式、局部布局与外部驱动 |
+| `mask` | 5 | Codex-Mask · 2026-12-26 | `motion` | — | 默认覆盖 tabBar，200ms 匀速渐变 | [待验证](./mio-component-polish.md#mask-遮罩) | [MaskConfig](../components/mio-mask/types.ts) 只继承动效强度。显隐、透明、零进度拦截、局部布局、覆盖范围、时长、曲线和跟手进度由宿主控制。数值轨道不读帧率。已测逐层撤销、在播切换与外部接管，待真机 |
 | `modal` | 5 | — | `motion` | `buttonLayout` `confirmVariant` `reverseButtons` | 默认自动排布，确认按钮 primary，顺序正常 | 待认领 | 排除文案、可见性、确认回调、加载及关闭策略 |
 | `avatar` | 5 | Codex-P5bc | `size` `motion` | `shape` `radius` `color` `background` `borderColor` `borderWidth` | 公共三档 48/64/80px，默认 64px 圆形，半径自算，secondary 配色，描边 0px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。专属尺寸还支持 xl 和像素值。排除 src、text、icon、maxLength |
 | `ripple` | 6 | — | — | — | 默认裁剪半径 0px，非实心 | 待认领 | 绘制层由调用方控制，波纹数据和节点不入配置 |

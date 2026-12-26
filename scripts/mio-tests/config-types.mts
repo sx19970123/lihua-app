@@ -1,5 +1,6 @@
 // tsc -p scripts/mio-tests/tsconfig.config-types.json
 import type { MioConfig } from '@/shared/mio/config/types/index'
+import type { MioMaskProps } from '@/components/mio-mask/types'
 import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
 import type { MioTagProps } from '@/components/mio-tag/types'
@@ -44,6 +45,22 @@ check({ motionTransition: { platform: { web: { show: true } } } })
 const curve: MioMotionTransitionProps = { name: 'move' }
 
 check({})
+const mask: MioMaskProps = {
+	visible: true, transparent: false, keepOn: true, contained: true, duration: 0, easing: 'ease-out', coverTabBar: false, motion: 'full'
+}
+check({ mask: { motion: 'essential', platform: { 'app-ios': { motion: 'full' } } } })
+// @ts-expect-error 显隐状态属于实例
+check({ mask: { visible: true } })
+// @ts-expect-error 零进度拦截不能继承
+check({ mask: { keepOn: true } })
+// @ts-expect-error 透明模式由宿主决定
+check({ mask: { platform: { web: { transparent: true } } } })
+// @ts-expect-error 局部布局不能继承
+check({ mask: { contained: true } })
+// @ts-expect-error 时长来自实例或关联面板
+check({ mask: { duration: 0 } })
+// @ts-expect-error 动效强度只有 full 和 essential 两档
+check({ mask: { motion: 'none' } })
 const empty: EmptyProps = { text: '', icon: '', description: '没有匹配项', size: 'default' }
 check({ empty: { size: 'medium', platform: { app: { size: 'small' }, web: { size: 'large' } } } })
 // @ts-expect-error 旧值只用于兼容实例

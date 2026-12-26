@@ -874,6 +874,20 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 
 `createMio({ motionTransition: { motion: 'essential' } })` 让[显隐过渡](./mio-motion-api.md#显隐组件试用)直接到达目标状态。局部 Provider 和实例均可覆盖，删除字段或赋为 `undefined` 恢复继承。系统减少动态效果优先。每次起播读取 `frameRate`，支持 `system` 和 `maximum`。显示状态、预设、全屏和进退场开关由实例控制。
 
+**Mask 遮罩**
+
+`createMio({ mask: { motion: 'essential' } })` 让[遮罩](../components/mio-mask/types.ts)立即显隐。实例的 `motion` 优先，其次从最近的 Provider 逐层查到应用，每层先读 `mask.motion`，再读公共 `motion`。撤销配置后恢复继承。系统开启减少动态效果时跳过自动渐变。默认时长为 200ms，默认匀速，`easing="ease-out"` 使用三次缓出。
+
+```vue
+<mio-config-provider :config="{ mask: { motion: 'essential' } }">
+  <mio-mask :visible="open" @click="open = false" />
+</mio-config-provider>
+```
+
+遮罩只发出 `click`，由宿主决定是否关闭。面板和遮罩放在同一父容器下，面板的 `z-index` 应大于 999。同一宿主叠开多层时，点击只交给最后打开且覆盖该位置的一层。传入 `transparent` 可以只拦截点击。面板有独立退场动画时，像 [Modal](../components/mio-modal/mio-modal.uvue) 一样将 `keep-on` 设为真，等面板退出后再撤销或一起卸载，避免进度归零时提前放行。
+
+拖动时通过组件引用调用 `setProgress(progress)`，范围为 0 至 1，立即接管当前渐变。调用 `setProgress(0, true)` 可在完全透明时继续拦截，下一次传 `setProgress(0)` 释放手动拦截。实例的 `keep-on` 独立有效。切换动效偏好不会覆盖外部进度，下一次 `visible` 变化恢复自动显隐。可在[遮罩示例](../pages/component/mask.uvue)对比两种模式。
+
 **Text 动效偏好**
 
 `createMio({ text: { motion: 'essential' } })` 让收展和[文案切换](#文案切换)直接落位，[跑马灯和扫光](#跑马灯与整段扫光)显示静态文字。局部 Provider 可覆盖或撤销。省略 `text.motion` 时继承公共偏好，系统减少动态效果仍优先。`text.frameRate` 或公共 `frameRate` 在起播时传给 Motion，实际刷新率由执行平台决定。字号、播放状态、速度与效果由实例控制。

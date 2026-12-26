@@ -15,6 +15,7 @@ const load = Function('UTSHarmony', 'getCurrentPages', 'ComponentContent', 'wrap
 
 const layers = new Set()
 let barPixels = 282
+let measures = 0
 const bar = { isVisible: true, style: { glassEffect: true }, tabBar: { getUniqueId: () => 15 } }
 const page = {
     __nativePageId: 'page', pageBody: { top: 80, bottom: 802 }, safeAreaInsets: { bottom: 28 },
@@ -23,7 +24,7 @@ const page = {
 }
 const ui = {
     px2vp: px => px / 3,
-    getFrameNodeByUniqueId: id => id === 15 ? { getMeasuredSize: () => ({ height: barPixels }) } : null,
+    getFrameNodeByUniqueId: id => id === 15 ? { getMeasuredSize() { measures++; return { height: barPixels } } } : null,
     getOverlayManager: () => ({
         addComponentContent(node) { layers.add(node) },
         removeComponentContent(node) { layers.delete(node) }
@@ -38,7 +39,7 @@ class Content {
 export const { hasNativeMask, onMaskTap, getMaskBarInset, showMaskRegionsChecked, setMaskRegionAlphas, hideMask } =
     load({ getCurrentWindow: () => win }, () => [page], Content, fn => fn)
 
-test('鸿蒙玻璃栏未就绪时重试，按实测高度分界，遮罩离页立即摘除并按原层序恢复', async t => {
+function fixture(t) {
     const hooks = registerHooks({
         resolve(id, context, next) {
             if (id === '@/uni_modules/mio-native-mask' && context.parentURL?.includes('/components/mio-mask/')) {
@@ -48,28 +49,98 @@ test('鸿蒙玻璃栏未就绪时重试，按实测高度分界，遮罩离页�
         }
     })
     const pages = globalThis.getCurrentPages
+    const masks = []
     t.after(() => {
+        for (const mask of masks) mask.unmount()
         hooks.deregister()
         if (pages) globalThis.getCurrentPages = pages
         else delete globalThis.getCurrentPages
     })
     globalThis.getCurrentPages = () => [page]
     t.mock.timers.enable({ apis: ['setTimeout'] })
-    async function open(props) {
+    barPixels = 282
+    const viewport = { width: ref(360), height: ref(802) }
+    async function open(props, beforeElement) {
         const events = {}
         const mask = await mount(t, 'mask', { duration: 0, ...props }, {
             getCurrentInstance: () => ({ proxy: { $page: page } }),
-            useFormFactor: () => ({ width: ref(360), height: ref(802) }),
+            useFormFactor: () => viewport,
             onPageShow(fn) { events.show = fn }, onPageHide(fn) { events.hide = fn }
         }, {}, harmony)
+        masks.push(mask)
         const style = {}
-        mask.state.rootEl.value = { style: { setProperty(key, value) { style[key] = value } } }
         mask.state.setProgress(1)
+        beforeElement?.()
+        mask.state.rootEl.value = { style: { setProperty(key, value) { style[key] = value } } }
         await nextTick()
         return { ...mask, ...events, style }
     }
     const regions = () => [...layers].map(({ data }) => [data.y, data.height])
     const opacity = () => [...layers].map(({ data }) => data.alpha)
+    return { open, viewport, regions, opacity }
+}
+
+test('新页的遮罩先于页面入栈时，栈稳定后补挂条带，提前关闭不再重试', async t => {
+    const { open, regions } = fixture(t)
+    const current = globalThis.getCurrentPages
+    globalThis.getCurrentPages = () => [{ __nativePageId: 'previous' }]
+    const mask = await open({ visible: true })
+    assert.deepEqual(regions(), [])
+    globalThis.getCurrentPages = current
+    mask.show()
+    t.mock.timers.tick(64)
+    assert.deepEqual(regions(), [[0, 80], [708, 94]])
+    mask.state.setProgress(0)
+    globalThis.getCurrentPages = () => []
+    mask.state.setProgress(1)
+    mask.state.setProgress(0)
+    globalThis.getCurrentPages = current
+    t.mock.timers.tick(1000)
+    assert.deepEqual(regions(), [])
+})
+
+test('鸿蒙页内节点就绪时同步重新量测，窗口变化只量一次，关闭后停止量测', async t => {
+    const { open, viewport, regions } = fixture(t)
+    const mask = await open({}, () => { barPixels = 300 })
+    t.mock.timers.tick(1000)
+    assert.equal(mask.style.bottom, '100px')
+    assert.deepEqual(regions(), [[0, 80], [702, 100]])
+    measures = 0
+    barPixels = 282
+    viewport.width.value++
+    await nextTick()
+    assert.equal(measures, 1)
+    assert.equal(mask.style.bottom, '94px')
+    assert.deepEqual(regions(), [[0, 80], [708, 94]])
+    mask.state.setProgress(0)
+    measures = 0
+    viewport.width.value++
+    await nextTick()
+    assert.equal(measures, 0)
+    assert.deepEqual(regions(), [])
+})
+
+test('鸿蒙多层遮罩旋转时共享一次量测，最早打开的实例退出后仍能更新', async t => {
+    const { open, viewport, regions } = fixture(t)
+    const a = await open({ coverTabBar: false })
+    const b = await open({})
+    const c = await open({ transparent: true })
+    for (const pixels of [300, 330]) {
+        measures = 0
+        barPixels = pixels
+        viewport.width.value++
+        viewport.height.value--
+        await nextTick()
+        assert.equal(measures, 1)
+        assert.equal(b.style.bottom, pixels / 3 + 'px')
+        assert.equal(c.style.bottom, b.style.bottom)
+        assert.deepEqual(regions(), [[0, 80], [802 - pixels / 3, pixels / 3]])
+        a.unmount()
+    }
+})
+
+test('鸿蒙玻璃栏未就绪时重试，按实测高度分界，遮罩离页立即摘除并按原层序恢复', async t => {
+    const { open, regions, opacity } = fixture(t)
     barPixels = 0
     const a = await open({})
     assert.deepEqual(regions(), [[0, 80]])

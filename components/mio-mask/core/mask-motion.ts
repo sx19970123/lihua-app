@@ -1,90 +1,98 @@
-// 遮罩·进度：唯一写口（页面内层与原生层同帧下发）、显隐补间、外部逐帧驱动
-import { updateMaskProgress } from './mask-manager'
+import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
+import { attachMask, detachMask, updateMaskProgress } from './mask-manager'
 import type { MaskContext } from '../mask-context'
 
-export type MaskMotion = {
-	// 初次挂载与切换透明背景时同步页面和原生遮罩。
-	syncOpacity : () => void
-	// 从当前进度过渡到目标值
-	tweenTo : (to : number) => void
-	// 外部逐帧驱动：调用后组件不再自行补间
-	setProgress : (p : number, keepOn ?: boolean) => void
-	// 停掉在跑的补间
-	cancelTween : () => void
-}
+/** 声明显隐和外部驱动共用进度，只有自动过渡才订阅 Motion 时钟。 */
+export function createMaskMotion(ctx: MaskContext) {
+	let track: ReturnType<typeof createNumberTrack> | undefined
+	let target: number | null = null
+	let holdAtZero = false
+	let disposed = false
 
-export const createMaskMotion = (ctx : MaskContext) : MaskMotion => {
-	let tweenTimer : number | null = null
-
-	// 透明遮罩靠背景色隐去，宿主始终可响应触摸。
-	const syncOpacity = () => {
+	/** 页内和原生条带使用同一帧进度。透明模式保留命中节点。 */
+	function syncOpacity() {
+		if (!ctx.shown.value) return
 		const opacity = ctx.props.transparent ? 1 : ctx.progress
-		if (ctx.nativeOn && updateMaskProgress(ctx, opacity)) return
+		if (ctx.nativeReady && ctx.rootEl.value && updateMaskProgress(ctx, opacity)) return
 		ctx.platform.write(opacity)
 	}
 
-	// 唯一写口：进度离开 0 即显示并挂原生层，归零即收起并摘原生层（keepOn：进度为 0 时也保持挂上）
-	const apply = (p : number, keepOn : boolean = false) => {
-		const v = Math.max(0, Math.min(1, p))
-		ctx.progress = v
-		const on = keepOn || v > 0
-		if (on !== ctx.shown.value) {
-			ctx.shown.value = on
+	/** 仅在显隐边界挂摘，透明遮罩仍记录外部进度，恢复背景时一次补写。 */
+	function apply(progress: number, keepOn = false, force = false) {
+		if (disposed) return
+		holdAtZero = keepOn && progress === 0
+		const shown = ctx.props.keepOn === true || keepOn || progress > 0
+		const changed = shown !== ctx.shown.value
+		const repaint = changed || force || (!ctx.props.transparent && progress !== ctx.progress)
+		ctx.progress = progress
+		if (changed) {
+			ctx.shown.value = shown
+			if (shown) attachMask(ctx)
+			else detachMask(ctx)
 		}
-		if (on && ctx.nativeReady && !ctx.nativeOn) {
-			ctx.nativeOn = true
-			ctx.native.attachNative()
-		}
-		syncOpacity()
-		if (!on && ctx.nativeOn) {
-			ctx.nativeOn = false
-			ctx.native.detachNative()
-		}
+		if (shown && repaint) syncOpacity()
 	}
 
-	// 取消未完成的显隐过渡。
-	const cancelTween = () => {
-		if (tweenTimer != null) {
-			clearInterval(tweenTimer)
-			tweenTimer = null
-		}
+	/** 宿主放开拦截时，保留跟手或入场首帧单独请求的零进度拦截。 */
+	function syncKeepOn() {
+		if (ctx.progress === 0) apply(0, holdAtZero)
 	}
 
-	// 反向时保留当前进度，外部 setProgress 不经过缓动。
-	const tweenTo = (to : number) => {
-		cancelTween()
-		if (ctx.props.transparent) {
-			apply(to)
+	/** 作废上一轮自动显隐，保留已经绘制的位置。 */
+	function cancel() {
+		if (target == null) return
+		target = null
+		track?.cancel()
+	}
+
+	/** 减少动态效果、切换透明背景或离页时，只结束组件自己的过渡。 */
+	function settle(repaint = false) {
+		if (target == null) {
+			if (repaint) syncOpacity()
 			return
 		}
-		// 首帧同步起跑：淡入前两层先按起点进度挂上（尚不可见），与同一拍的浮层同时就位
-		if (to > 0 && ctx.progress === 0) {
-			apply(0, true)
-		}
+		const end = target
+		cancel()
+		apply(end, false, repaint)
+	}
+
+	/** Motion 同步提交起点。入场第零帧先拦截触摸，退场归零后释放。 */
+	function tweenTo(to: number, instant: boolean, repaint: boolean) {
+		cancel()
 		const from = ctx.progress
 		const duration = ctx.props.duration ?? 200
-		if (!Number.isFinite(duration) || duration <= 0 || Math.abs(to - from) < 0.01) {
-			apply(to)
+		if (instant || ctx.hidden.value || ctx.props.transparent || !Number.isFinite(duration) ||
+			duration <= 0 || Math.abs(to - from) < .01) {
+			apply(to, false, true)
 			return
 		}
-		const easeOut = ctx.props.easing === 'ease-out'
-		const t0 = Date.now()
-		tweenTimer = setInterval(() => {
-			const k = Math.min(1, (Date.now() - t0) / duration)
-			const progress = easeOut ? 1 - Math.pow(1 - k, 3) : k
-			apply(from + (to - from) * progress)
-			if (k >= 1) {
-				cancelTween()
-			}
-		}, 16)
+		// 同一拍撤销透明并反向时，绘制层还保留着透明模式下的样式。
+		if (repaint) syncOpacity()
+		target = to
+		track ??= createNumberTrack()
+		try {
+			track.tween(from, to, duration, value => apply(value, to > 0),
+				ctx.props.easing === 'ease-out' ? 'outCubic' : 'linear', () => { target = null })
+		} catch {
+			// 帧时钟启动失败时仍须完成显隐，不能停在拦截点击的第零帧。
+			settle()
+		}
 	}
 
-	// 外部逐帧驱动：调用后组件不再自行补间
-	const setProgress = (p : number, keepOn : boolean = false) => {
-		if (!Number.isFinite(p)) return
-		cancelTween()
-		apply(p, keepOn)
+	/** 跟手进度即时接管，无效数值不打断正在播放的过渡。 */
+	function setProgress(progress: number, keepOn = false) {
+		if (disposed || !Number.isFinite(progress)) return
+		cancel()
+		apply(Math.max(0, Math.min(1, progress)), keepOn)
 	}
 
-	return { syncOpacity, tweenTo, setProgress, cancelTween }
+	/** 宿主可能保留 setProgress 的引用，卸载后不再接受任何进度。 */
+	function dispose() {
+		disposed = true
+		cancel()
+		ctx.shown.value = false
+		detachMask(ctx)
+	}
+
+	return { syncOpacity, syncKeepOn, tweenTo, settle, setProgress, dispose }
 }

@@ -1,7 +1,8 @@
 <template>
 	<!-- 遮罩和面板共用固定层，避免 iOS 将下层抽屉排到遮罩上方。 -->
 	<view v-if="rendered" :flatten="false" class="mio-modal-layer mio-overflow-visible" :style="layerStyle">
-		<mio-mask contained ref="mask" :visible="!grouped && entered"
+		<!-- 遮罩先于面板结束渐变时，仍拦截页面和原生栏，直到面板卸载。 -->
+		<mio-mask contained keep-on ref="mask" :visible="!grouped && entered"
 			:duration="entered ? transitionDurations.modal.enter : transitionDurations.modal.leave" easing="ease-out" @click="onOverlay" />
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 面板和遮罩是兄弟节点，面板内的滑动需要在这里拦住。 -->
