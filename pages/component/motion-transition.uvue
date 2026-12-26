@@ -45,15 +45,25 @@
 							@enter="record('enter · 开始显示')" @after-leave="record('after-leave · 已移除')">
 							<mio-tag text="已保存" round color="success" />
 						</mio-transition>
-						<mio-motion-transition v-else :key="route + preset" :show="preview" :name="name" :enter="enter" :leave="leave"
-							@enter="record('enter · 开始显示')" @after-leave="record('after-leave · 已移除')">
-							<mio-tag text="已保存" round color="success" />
-						</mio-motion-transition>
+						<mio-config-provider v-else :config="previewConfig">
+							<mio-motion-transition :key="route + preset" :show="preview" :name="name" :enter="enter" :leave="leave"
+								@enter="record('enter · 开始显示')" @after-enter="record('after-enter · 已落位')"
+								@after-leave="record('after-leave · 已移除')">
+								<mio-tag text="已保存" round color="success" />
+							</mio-motion-transition>
+						</mio-config-provider>
 					</view>
 				</view>
 				<view class="demo-btn-row demo-controls">
 					<view class="demo-btn-cell"><mio-checkbox v-model:checked="enter" label="入场动画" /></view>
 					<view class="demo-btn-cell"><mio-checkbox v-model:checked="leave" label="退场动画" /></view>
+				</view>
+				<view v-if="!original" class="demo-controls">
+					<view class="demo-btn-row">
+						<view class="demo-btn-cell"><mio-checkbox v-model:checked="essential" label="仅必要动效" /></view>
+						<view class="demo-btn-cell"><mio-checkbox v-model:checked="maximum" label="最高刷新率" /></view>
+					</view>
+					<text class="demo-hint">仅影响上方插槽。取消勾选恢复上层配置，刷新率偏好下次播放时生效。</text>
 				</view>
 				<view class="demo-controls">
 					<mio-button block variant="filled" :text="preview ? '隐藏' : '显示'" @click="togglePreview" />
@@ -99,6 +109,7 @@
 	import LegacyModalHost from '@/laboratory/motion/legacy-modal-host.uvue'
 	import { MODAL_MOTION_SCOPE, type CreateModalMotionScope } from '@/components/mio-modal/motion'
 	import { motion } from '@/shared/mio/motion/index'
+	import type { MioConfig } from '@/shared/mio/config/types/index'
 	import { MOTION_TRANSITION_SCOPE, type MotionTransitionName, type MotionTransitionScope } from '@/components/mio-motion-transition/types'
 	import TransitionContent from './motion/transition-content.uvue'
 
@@ -115,6 +126,14 @@
 	const preview = ref(true)
 	const enter = ref(true)
 	const leave = ref(true)
+	const essential = ref(false)
+	const maximum = ref(false)
+	const previewConfig = computed<MioConfig | undefined>(() => essential.value || maximum.value ? {
+		motionTransition: {
+			motion: essential.value ? 'essential' : undefined,
+			frameRate: maximum.value ? 'maximum' : undefined
+		}
+	} : undefined)
 	const glassAvailable = supportsGlass()
 	const glassEnabled = ref(false)
 	const glass = computed(() => ({ enabled: glassEnabled.value }))
@@ -152,7 +171,7 @@
 				if (groupMask.value) line.to(progress, { value: show ? 1 : 0, duration, ease: 'outCubic' }, 0)
 			},
 			report(show, mode, detail) {
-				if (groupMask.value && mode === 'instant') setProgress(show ? 1 : 0, show)
+				if (groupMask.value && mode === 'instant') progress.write(show ? 1 : 0)
 				path.value = labelOf(mode)
 				reason.value = detail?.includes('undefined class') ? '基座未加载 Motion 插件' : detail ?? ''
 				record((show ? '面板入场 · ' : '面板退场 · ') + path.value)

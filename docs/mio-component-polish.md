@@ -267,12 +267,22 @@
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 18 [`button`](../components/mio-button/mio-button.uvue) | 长文案、加载与弹层出口 | 按压取消和原生反馈 | [P5a 已接入](./mio-config-provider.md#p5a-验证记录)，不读 motion | [待核对](#输入与操作) |
-| 19 [`motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) | 显隐状态与事件顺序 | 复测反向、重入和卸载 | 动效及单次刷新率 | [待核对](#动效与反馈) |
+| 19 [`motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) | [入场落位通知、退场后重开、异步高度](#motiontransition-显隐过渡) | 折返保持插槽，离页收尾，Web 按当前帧交接 | `motionTransition.motion` 和 `frameRate` 继承与撤销 | [待验证](#动效与反馈) · Codex-MotionTransition · 2026-12-26 |
 | 20 [`mask`](../components/mio-mask/mio-mask.uvue) | 点击穿透与多层遮挡 | 与面板同进同退 | 必要动效下的遮挡时机 | [待核对](#弹层与提示) |
 | 21 [`modal`](../components/mio-modal/mio-modal.uvue) | 单按钮退出与确认加载 | 复测退场中重开 | 按钮布局、顺序与禁用例外 | [待核对](#弹层与提示) |
 | 22 [`avatar`](../components/mio-avatar/mio-avatar.uvue) | 图片失败、插槽和角标 | 复测圆角和内容切换 | [P5c 已接入](./mio-config-provider.md#p5b-与-p5c-验证记录)，复测尺寸和配色 | [待核对](#内容与布局) |
 
 **批末联测**　验证遮罩与弹窗同步、退场中重开、确认加载和单按钮退出。另测 Avatar 的坏图回退与 Badge 定位。
+
+### MotionTransition 显隐过渡
+
+2026-12-26，Codex-MotionTransition。保留三种[插槽预设和默认时长](./mio-motion-api.md#显隐组件试用)，裁剪器四条数值曲线逐毫秒对照通过。
+
+- **显隐与事件**　退场中重开从当前画面折返，继续使用原插槽。退场完成后立即重开会换节点并读取新预设。`enter` 开放交互，`after-enter` 通知落位。[裁剪器](../components/mio-image-cropper/mio-image-cropper.uvue)按落位事件校准触点，[弹窗](../components/mio-modal/mio-modal.uvue)提前结束入场时同步补齐遮罩。
+- **量测与清理**　[滑入滑出](../components/mio-motion-transition/core/layout.ts)等待新布局，160ms 无有效高度只跳过当次动画。模拟时钟下三种预设各连续 100 轮开合与折返，底部滑入共读取 300 次高度，其余两种为零。每轮收尾后帧任务和超时均归零。另测 100 轮量测未返回就关闭，卸载后旧结果无效。
+- **偏好与回退**　[组件回归](../scripts/mio-tests/motion-transition.mjs)覆盖应用、局部、平台和实例逐层撤销，原生同步完成、迟到回调与兼容回退。减少动效和离页会结束在途动画，恢复不重播。刷新率在下次起播时读取。
+- **联测与构建**　Edge 159 的[裁剪页](../pages/component/image-cropper.uvue)用内置样图校验滑入后舞台坐标，取消后改为减少动态效果，头像导出 512 × 512。HBuilderV 5.38.2026112503-alpha 宿主和独立安装工程均通过五端编译。App 使用 Vapor 字节码，微信另过 WXML、WXS 和 WXSS 编译。
+- **运行**　Edge 159 复测 375px 浅色、320px 深色、触摸重开、配置撤销和[800px 滑动中断](../skills/cross-platform-pitfalls/references/web.md#底部滑入中断时位置跳动)。iPhone 17e / iOS 27.2 模拟器用独立包的通用时钟验证换预设、跳过入场、折返与[插槽释放](../skills/cross-platform-pitfalls/references/ios.md#插槽卸载后父级没有收到计数事件)。UIKit 原生测试另行通过。微信发行包用 Node 模拟[同步重开的视图提交](../skills/cross-platform-pitfalls/references/weixin.md#完整退场后同步重开隐藏状态没有提交)。Android、鸿蒙及微信实际运行、各端真机刷新率和功耗待测。
 
 ### 第六批 列表与菜单基础
 
@@ -541,7 +551,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | --- | --- | --- | --- | --- | --- |
 | `ripple` | 待 | 待 | 待 | 待 | 待 |
 | `transition` | 待 | 待 | 待 | 待 | 待 |
-| `motion-transition` | 待 | 待 | 待 | 待 | 待 |
+| [`motion-transition`](#motiontransition-显隐过渡) | 模拟器通用时钟、UIKit 回归通过 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 显隐、折返与偏好切换通过 | 编译和逻辑层提交对照通过，待运行 |
 | `resize-transition` | 待 | 待 | 待 | 待 | 待 |
 
 ## Motion 重点测试

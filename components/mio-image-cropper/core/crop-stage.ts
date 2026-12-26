@@ -1,5 +1,4 @@
 import { computed, nextTick, ref } from 'vue'
-import { transitionDurations } from '@/components/mio-motion-transition/presets'
 import type { createCropContext } from '../crop-context'
 import type { createCropMotion } from './crop-motion'
 import type { CropOption } from './crop-options'
@@ -34,7 +33,6 @@ export function createCropStage(
 	const bottomInsetStyle = computed(() => 'height:' + (insets.value.safeAreaInsets?.bottom ?? 0) + 'px;')
 	let measurement = 0
 	let disposed = false
-	let enterMeasureTimer: ReturnType<typeof setTimeout> | null = null
 	/** 读取舞台可见尺寸和触点坐标原点。 */
 	async function measure() {
 		const request = ++measurement
@@ -63,25 +61,13 @@ export function createCropStage(
 		measure()
 	}
 
-	/** 入场动画完成后重新校准舞台坐标原点。 */
-	function onTransitionEnter(enterAnimation: boolean) {
-		if (!enterAnimation || disposed) return
-		if (enterMeasureTimer != null) clearTimeout(enterMeasureTimer)
-		enterMeasureTimer = setTimeout(() => {
-			enterMeasureTimer = null
-			if (!disposed && !closing()) measure()
-		}, transitionDurations['slide-bottom'].enter + 20)
-	}
-
-	// 使在途量测失效并移除延迟校准。
+	/** 使在途量测失效，阻止旧舞台更新坐标。 */
 	function dispose() {
 		disposed = true
 		measurement++
-		if (enterMeasureTimer != null) clearTimeout(enterMeasureTimer)
-		enterMeasureTimer = null
 	}
 
-	return { stageNode, insets, topInsetStyle, bottomInsetStyle, measure, refreshWindow, onTransitionEnter, dispose }
+	return { stageNode, insets, topInsetStyle, bottomInsetStyle, measure, refreshWindow, dispose }
 }
 
 export { headerSizeStyle }

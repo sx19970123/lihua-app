@@ -274,12 +274,12 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 
 2026-12-17 · 在「组件 → 基础 → 显隐过渡」切换原版、Motion 和强制兼容。页面分开显示弹窗和插槽的实际执行路径，底部保留最近 8 条事件。首次运行或更新原生插件后需重编 iOS 基座。
 
-- [显隐组件](../components/mio-motion-transition/mio-motion-transition.uvue)统一处理挂载、播放、中断和卸载。一次挂载沿用同一策略，中途修改 `name` 在下次挂载时生效。五个属性和两个事件见[试用说明](./mio-motion-api.md#显隐组件试用)。
+- [显隐组件](../components/mio-motion-transition/mio-motion-transition.uvue)统一处理挂载、播放、中断和卸载。一次挂载沿用同一策略，中途修改 `name` 在下次挂载时生效。`enter` 用于开放交互，`after-enter` 用于落位后量测，`after-leave` 用于关闭收尾。见[属性、配置与事件](./mio-motion-api.md#显隐组件试用)。
 - 全部预设共用一个 [`effects/`](../components/mio-motion-transition/effects/) 目录和一张[策略表](../components/mio-motion-transition/presets.ts)。每个动效一个 TS 文件，新增时在 `transitionStrategies` 登记一次。TypeScript 根据策略提供的方法推导可用名称。
 - [弹窗](../components/mio-motion-transition/effects/modal.ts)、[淡入淡出](../components/mio-motion-transition/effects/fade.ts)和[底部滑入](../components/mio-motion-transition/effects/slide-bottom.ts)通过 [`append`](../components/mio-motion-transition/effects/strategy.ts) 添加轨道，供显隐组件和动效调试页使用。策略声明进退场时长、跳过入场时的显示状态和量测需求。遮罩时长取自同一份定义。
 - [旋转](../components/mio-motion-transition/effects/rotate.ts)、[镜像](../components/mio-motion-transition/effects/mirror.ts)、[移动](../components/mio-motion-transition/effects/move.ts)和[复位](../components/mio-motion-transition/effects/reset.ts)提供时长和 `ease` 曲线。`playMotion(fx, name, render)` 通过 Motion 的数值轨道推进进度，返回本次播放的取消函数。裁剪框、图像位置和复位时的构图切换仍由[裁剪器](../components/mio-image-cropper/core/crop-motion.ts)计算。
 - 受控弹窗与 `Modal.show()` 统一使用[正式 Modal](../components/mio-modal/mio-modal.uvue)。对照页选择「原版」时使用[旧版 Modal](../laboratory/motion/legacy-modal.uvue) 和[旧版宿主](../laboratory/motion/legacy-modal-host.uvue)，选择「Motion」或「强制兼容」时使用正式组件和[正式宿主](../components/mio-modal/modal-host.uvue)。两套宿主复用同一个 `Modal` 注册表，同页只挂载其中一套。
-- 默认让一个非扁平化节点承载透明度和缩放。面板起播后立即开放交互并触发原版 Mask，面板优先走 iOS 图层。关闭时立即拦截操作并保留加载状态，缩放用 120ms，透明度用 280ms。只有最后一次退场能触发 `closed`。
+- 默认让一个非扁平化节点承载透明度和缩放。面板起播后立即开放交互并触发 Mask，面板提前落位时同步完成遮罩。关闭时立即拦截操作并保留加载状态，缩放用 120ms，透明度用 280ms。只有最后一次退场能触发 `closed`。
 - 可勾选「遮罩加入同一时间线」。这时关闭 Mask 自身的显隐补间，用 `motion.effect` 调用 `setProgress` 驱动页面和原生条带，起点为零时也拦截触摸。数值轨道使整组使用通用时钟。默认先保留面板的原生执行能力，待真机比较帧间隔、同步性和开销后再决定是否合并。
 
 ### iOS 验证记录
@@ -303,7 +303,9 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 2. 原版在这台模拟器可复现抽屉遮挡弹窗底部和页面遮罩点击无效。正式 Modal 沿用对照中验证过的布局，Mask 使用 `contained`，与面板共用一个固定层，标准版保留原生条带。
 3. 直接写 `CALayer.opacity` 时，弹窗文字正常，玻璃面板与按钮材质可能仍透明。[iOS 插件](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotion.swift)在同一无隐式动画事务中通过所属 `UIView.alpha` 交接透明度，保留原有末帧修复。独立图层仍写自身属性。
 
-[过渡回归](../scripts/mio-tests/motion-transition.mjs)含 20 项，覆盖挂载期间保持策略、卸载后切换预设、四条曲线逐毫秒对照、并发与取消。[弹窗回归](../scripts/mio-tests/modal.mjs)含 11 项，覆盖原版事件和两套静态队列。正式版联测把宿主、弹窗和过渡组件挂载在同一棵 Vue 树上，验证确认加载、遮罩取消、退场末帧及下一条请求出队。另在临时副本里给裁剪器接入新策略，用模拟时钟对照 12 组操作，9,505 次预览和选区状态一致。
+[过渡回归](../scripts/mio-tests/motion-transition.mjs)覆盖同帧重开、滑入滑出量测、动效偏好切换、四条曲线逐毫秒对照、并发与取消。[弹窗回归](../scripts/mio-tests/modal.mjs)覆盖原版事件和两套静态队列。正式版联测把宿主、弹窗和过渡组件挂载在同一棵 Vue 树上，验证确认加载、遮罩取消、退场末帧及下一条请求出队。另在临时副本里给裁剪器接入新策略，用模拟时钟对照 12 组操作，9,505 次预览和选区状态一致。
+
+[裁剪舞台](../components/mio-image-cropper/core/crop-stage.ts)在 `after-enter` 后校准坐标。最新运行范围见[显隐过渡验收](./mio-component-polish.md#motiontransition-显隐过渡)。
 
 真机仍需核对玻璃的动态效果、键盘和返回手势、导航栏与 tabBar 叠层、两种遮罩路径的成本。
 

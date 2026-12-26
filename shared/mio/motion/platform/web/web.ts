@@ -58,6 +58,11 @@ export const web: Backend = {
 				item.cancel()
 			}
 		}
+		// 同组共享时间原点。只在读取进度或交接时查一次，无需逐帧同步样式。
+		stop.elapsed = () => {
+			const time = animations[0]?.currentTime
+			return typeof time === 'number' && Number.isFinite(time) ? time : undefined
+		}
 		try {
 			for (let i = 0; i < layers.length; i++) {
 				const { opacity, transform, paint } = layers[i]

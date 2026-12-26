@@ -2,6 +2,12 @@
 
 区分逻辑层 UniElement、视图层 WXS、开发者工具注入和手机真实触摸。开发者工具能验证事件路径、样式与回调，滚动拦截和跟手延迟仍需真机。
 
+## 完整退场后同步重开，隐藏状态没有提交
+
+2026-12-26，HBuilderV 5.38.2026112503-alpha，微信发行包。[显隐组件](../../../components/mio-motion-transition/mio-motion-transition.uvue) 单个 `view` 的动态 `key` 在 WXML 中为普通属性。Node 24 执行编译出的组件和运行时，模拟 `setData` 回调，并在 `after-leave` 内同步写回显示。直接通知时只提交了新键，`wx:if` 始终为真。
+
+[布局等待](../../../components/mio-motion-transition/core/layout.ts)先让渲染入队，再用当前实例的 `$nextTick` 等该次提交。复测收到隐藏提交回调后才通知，重开另一次提交显示。旧回调和卸载由[组件回归](../../../scripts/mio-tests/motion-transition.mjs)覆盖。上述对照只验证逻辑层提交次序，微信视图层的插槽释放与真机运行仍需复测。
+
 ## Flex 间距与 iOS Vapor 的差异
 
 2026-12-22，HBuilderV 5.38.2026112503-alpha，微信开发者工具基础库 3.18.1。与 [iOS 模拟器](ios.md#flex-容器的-gap-未生效)使用同一独立测试页。自动化读取 50×18px 子项坐标，横排和竖排间距均为 12px，宽 112px 容器每行两项，简写和分写均为列距 12px、行距 8px。嵌套内外 4px 和 16px、动态更新后 24px、零间距和 class 写法均符合预期。插槽内四个自定义组件截图呈两行两列，行列均有间隔。

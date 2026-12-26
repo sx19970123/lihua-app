@@ -1,4 +1,4 @@
-import type { MotionProps, Timeline } from '@/shared/mio/motion/index'
+import type { MotionProps, Timeline } from '@/shared/mio/motion/types'
 
 /** 策略只追加轨道，播放、中断和卸载由调用方统一处理。 */
 export interface TransitionStrategy {

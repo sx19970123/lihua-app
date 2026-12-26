@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { nextTick } from 'vue'
-import { frameClock } from './motion-view.mjs'
+import { h, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { frameClock, mountMotionView } from './motion-view.mjs'
+import { configNode, mountConfigTree, Provider } from './config-fixture.mjs'
 import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
 const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
@@ -13,10 +14,14 @@ const legacy = await import(mioSource('components/mio-transition/presets.ts'))
 // 控制显示时钟与原生通知的到达次序，执行真实的组件、轨迹和播放引擎。
 async function transition(t, props = {}, options = {}) {
     const { clock, frames, advance } = frameClock()
-    const plans = [], reports = [], styles = {}
+    const plans = [], reports = [], styles = {}, page = {}
     const backend = options.ios ? createBridge({
         prepareMotionNode: () => true,
-        playMotion(id, data, end) { plans.push({ ...JSON.parse(data), end }); return true },
+        playMotion(id, data, end) {
+            plans.push({ ...JSON.parse(data), end })
+            if (options.sync) end()
+            return true
+        },
         stopMotion() {}
     }) : undefined
     const scope = { report: (...args) => reports.push(args), ...options.scope }
@@ -26,7 +31,8 @@ async function transition(t, props = {}, options = {}) {
     }
     const vm = await mount(t, 'motion-transition', props, {
         inject: () => scope,
-        nextTick: options.nextTick ?? nextTick,
+        onPageHide(fn) { page.hide = fn }, onPageShow(fn) { page.show = fn },
+        ...(options.nextTick && { transitionLayout: () => ({ afterRender: options.nextTick, afterRemoval: cb => cb() }) }),
         createMotion: settings => createMotionEngine(settings, backend, clock)
     })
     vm.state.element.value = options.node === undefined ? node : options.node
@@ -36,8 +42,168 @@ async function transition(t, props = {}, options = {}) {
         await nextTick()
         await nextTick()
     }
-    return { ...vm, show, advance, node, frames, plans, styles, reports }
+    return { ...vm, show, advance, node, frames, plans, styles, reports, page }
 }
+
+test('退场完成后同步重开必须换节点，清除旧插槽、透明度与整屏位移', async t => {
+    for (const first of ['fade', 'slide-bottom']) {
+        const show = ref(true), name = ref(first), enter = ref(true)
+        const log = []
+        const content = {
+            setup() {
+                onMounted(() => log.push('mount'))
+                onUnmounted(() => log.push('unmount'))
+                return () => h('view')
+            }
+        }
+        const { find, advance, frames } = await mountMotionView(t, async transition => {
+            transition.mounted = function () {
+                this.$el.getBoundingClientRectAsync = async () => ({ height: 800 })
+            }
+            return {
+                render: () => h(transition, {
+                    show: show.value, name: name.value, enter: enter.value, fullscreen: true,
+                    onAfterLeave() {
+                        name.value = 'fade'
+                        enter.value = first !== 'fade'
+                        show.value = true
+                    }
+                }, () => h(content))
+            }
+        })
+        await flush()
+        await advance(360)
+        const before = find('mio-motion-transition')
+        show.value = false
+        await flush()
+        await advance(300)
+        await advance(200)
+        const after = find('mio-motion-transition')
+        assert.deepEqual(log, ['mount', 'unmount', 'mount'])
+        assert.notEqual(after, before)
+        assert.equal(after.style.opacity ?? '1', '1')
+        assert.equal(after.style.transform, undefined)
+        assert.equal(frames.size, 0)
+    }
+})
+
+test('微信等待本实例提交挂载和移除，旧视图迟到的回调不通知下一轮', async t => {
+    const pending = []
+    const proxy = { $nextTick() {
+        const view = Promise.withResolvers()
+        pending.push(view.resolve)
+        return view.promise
+    } }
+    const vm = await mount(t, 'motion-transition', { motion: 'essential', show: true }, {
+        getCurrentInstance: () => ({ proxy }), onPageShow() {}, onPageHide() {}, createMotion: assert.fail
+    }, {}, new Set(['MP', 'MP-WEIXIN']))
+    await flush()
+    assert.deepEqual(vm.events, [['enter']])
+    pending.shift()()
+    await flush()
+    vm.props.show = false
+    await flush()
+    assert.equal(vm.state.rendered.value, false)
+    assert.deepEqual(vm.events, [['enter'], ['after-enter']])
+    pending.shift()()
+    await flush()
+    assert.deepEqual(vm.events.at(-1), ['after-leave'])
+    vm.props.show = true
+    await flush()
+    vm.props.show = false
+    await flush()
+    vm.unmount()
+    pending.forEach(ready => ready())
+    await flush()
+    assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['after-leave'], ['enter']])
+})
+
+test('插槽变高和关闭在同一轮提交时，按更新后的节点高度滑出', async t => {
+    const height = ref(64), show = ref(true), reads = []
+    const { find, advance } = await mountMotionView(t, async transition => {
+        transition.mounted = function () {
+            this.$el.getBoundingClientRectAsync = () => {
+                const size = this.$el.children.find(child => child.tag === 'view').height
+                reads.push(size)
+                return Promise.resolve({ height: size })
+            }
+        }
+        return { render: () => h(transition, { name: 'slide-bottom', show: show.value },
+            () => h('view', { height: height.value })) }
+    })
+    await flush()
+    await advance(360)
+    height.value = 200
+    show.value = false
+    await flush()
+    const layer = find('mio-motion-transition')
+    await advance(300)
+    assert.deepEqual(reads, [64, 200])
+    assert.match(layer.style.transform, /translate\(0px, 200px\)/)
+    assert.equal(find('mio-motion-transition'), null)
+})
+
+test('滑入途中关闭立即冻结，等待新高度时不再前进，收到高度才折返', async t => {
+    const pending = Promise.withResolvers()
+    let reads = 0
+    const vm = await transition(t, { name: 'slide-bottom' },
+        { measure: () => ++reads === 1 ? { height: 800 } : pending.promise })
+    await vm.show(true)
+    await flush()
+    vm.advance(40)
+    const start = vm.styles.transform
+    await vm.show(false)
+    vm.advance(80)
+    assert.equal(vm.styles.transform, start)
+    assert.equal(vm.frames.size, 0)
+    pending.resolve({ height: 830 })
+    await flush()
+    assert.equal(vm.styles.transform, start)
+    vm.advance(300)
+    assert.match(vm.styles.transform, /translate\(0px, 830px\)/)
+    assert.deepEqual(vm.events, [['enter'], ['after-leave']])
+})
+
+test('首轮滑入高度为零只跳过入场，内容长高后仍能正常退场', async t => {
+    const heights = [0, 120]
+    const vm = await transition(t, { name: 'slide-bottom' }, { measure: () => ({ height: heights.shift() }) })
+    await vm.show(true)
+    await flush()
+    assert.equal(vm.reports[0][1], 'instant')
+    await vm.show(false)
+    await flush()
+    assert.equal(heights.length, 0)
+    vm.advance(299)
+    assert.equal(vm.state.rendered.value, true)
+    vm.advance(1)
+    assert.match(vm.styles.transform, /translate\(0px, 120px\)/)
+    assert.equal(vm.state.rendered.value, false)
+})
+
+test('入场与退场量测无响应会及时收尾，迟到的高度不能再发事件或启动播放', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const first = Promise.withResolvers(), last = Promise.withResolvers()
+    let reads = 0
+    const vm = await transition(t, { name: 'slide-bottom' },
+        { measure: () => ++reads === 1 ? first.promise : last.promise })
+    await vm.show(true)
+    await flush()
+    t.mock.timers.tick(300)
+    await flush()
+    assert.deepEqual(vm.events, [['enter'], ['after-enter']])
+    await vm.show(false)
+    await flush()
+    first.resolve({ height: 800 })
+    await flush()
+    assert.equal(vm.state.rendered.value, true)
+    t.mock.timers.tick(300)
+    await flush()
+    last.resolve({ height: 800 })
+    await flush()
+    assert.equal(vm.state.rendered.value, false)
+    assert.equal(vm.frames.size, 0)
+    assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['after-leave']])
+})
 
 test('同一张策略表覆盖原版全部预设，容器保留名称校验且不自行调度动画', async () => {
     for (const name of Object.keys(legacy.transitionEnterMs)) {
@@ -53,9 +219,226 @@ test('同一张策略表覆盖原版全部预设，容器保留名称校验且�
     const component = await loadComponent(file, { createMotion: createMotionEngine })
     assert.equal(component.props.name.type, String)
     assert.equal(component.props.name.default, 'modal')
+    assert.equal(component.props.motion.type, String)
+    assert.equal(component.props.frameRate.type, String)
     const source = preprocess(file)
     assert.doesNotMatch(source, /setTimeout|setInterval|requestAnimationFrame|\.animate\(|@keyframes|transition-property|mio-native-/)
     assert.match(source, /v-if="rendered".*:flatten="false"/)
+})
+
+test('实例、平台、局部和应用偏好逐层撤销，只在提交时间线时选择刷新率', async t => {
+    const plans = [], local = ref(undefined)
+    const app = ref({ motionTransition: { motion: 'essential', frameRate: 'maximum' } })
+    const backend = createBridge({
+        prepareMotionNode: () => true,
+        playMotion(id, data, end) { plans.push({ ...JSON.parse(data), end }); return true },
+        stopMotion() {}
+    })
+    let engines = 0
+    const component = await loadComponent(mioSource('components/mio-motion-transition/mio-motion-transition.uvue'), {
+        onPageHide() {}, onPageShow() {},
+        createMotion(options) { engines++; return createMotionEngine(options, backend) }
+    })
+    const a = configNode(component), b = configNode(component)
+    mountConfigTree(t, () => [h(Provider, { config: local.value }, a.render), b.render()], app)
+    a.state.element.value = { style: { setProperty() {} } }
+    b.state.element.value = { style: { setProperty() {} } }
+    a.props.show = b.props.show = true
+    await flush()
+    assert.equal(engines, 0)
+    assert.deepEqual(a.events, [['enter'], ['after-enter']])
+    local.value = { motion: 'full', motionTransition: { platform: { 'app-ios': { frameRate: 'system' } } } }
+    await flush()
+    assert.equal(plans.length, 0)
+    a.props.show = b.props.show = false
+    await flush()
+    assert.equal(engines, 1)
+    assert.equal(plans[0].preferHighFrameRate, false)
+    assert.equal(b.state.rendered.value, false)
+    a.props.frameRate = 'maximum'
+    await flush()
+    assert.equal(plans.length, 1)
+    a.props.show = true
+    await flush()
+    assert.equal(plans[1].preferHighFrameRate, true)
+    a.props.motion = 'essential'
+    await flush()
+    plans[0].end()
+    plans[1].end()
+    assert.deepEqual(a.events, [['enter'], ['after-enter'], ['enter'], ['after-enter']])
+    assert.equal(a.state.rendered.value, true)
+    delete a.props.motion
+    delete a.props.frameRate
+    a.props.show = false
+    await flush()
+    assert.equal(plans[2].preferHighFrameRate, false)
+    local.value = undefined
+    await flush()
+    assert.equal(a.state.rendered.value, false)
+    assert.equal(a.events.filter(([e]) => e === 'after-leave').length, 1)
+    a.props.motion = 'full'
+    a.props.show = true
+    await flush()
+    assert.equal(plans[3].preferHighFrameRate, true)
+    app.value = undefined
+    a.props.show = false
+    await flush()
+    assert.equal(plans[4].preferHighFrameRate, undefined)
+    plans[4].end()
+    assert.deepEqual(b.events, [['enter'], ['after-enter'], ['after-leave']])
+})
+
+test('系统减少动态效果优先于显式完整动效，切换或离页时只收尾一次，恢复不重播', async t => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia')
+    const listeners = new Set()
+    const media = {
+        matches: false,
+        addEventListener(_, fn) { listeners.add(fn) },
+        removeEventListener(_, fn) { listeners.delete(fn) }
+    }
+    globalThis.matchMedia = () => media
+    t.after(() => descriptor ? Object.defineProperty(globalThis, 'matchMedia', descriptor) : delete globalThis.matchMedia)
+    const vm = await transition(t, { motion: 'full' })
+    const second = await transition(t, { name: 'slide-bottom' }, { measure: assert.fail })
+    assert.equal(listeners.size, 1)
+    await vm.show(true)
+    vm.advance(50)
+    media.matches = true
+    listeners.forEach(update => update())
+    await second.show(true)
+    await flush()
+    assert.equal(vm.styles.opacity, '1')
+    assert.match(vm.styles.transform, /scale\(1, 1\)/)
+    assert.equal(vm.frames.size, 0)
+    assert.deepEqual(vm.events, [['enter'], ['after-enter']])
+    assert.deepEqual(second.events, vm.events)
+    media.matches = false
+    listeners.forEach(update => update())
+    await flush()
+    assert.equal(vm.frames.size, 0)
+    await vm.show(false)
+    vm.advance(90)
+    vm.page.hide()
+    await flush()
+    assert.equal(vm.frames.size, 0)
+    assert.equal(vm.state.rendered.value, false)
+    await vm.show(true)
+    vm.page.show()
+    await flush()
+    assert.equal(vm.frames.size, 0)
+    assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['after-leave'], ['enter'], ['after-enter']])
+    vm.unmount()
+    second.unmount()
+    assert.equal(listeners.size, 0)
+})
+
+test('关闭动效会取消在途高度读取，重新启用后从下次操作开始生效', async t => {
+    const pending = Promise.withResolvers()
+    let reads = 0
+    const vm = await transition(t, { name: 'slide-bottom' },
+        { measure: () => ++reads === 1 ? pending.promise : { height: 80 } })
+    await vm.show(true)
+    vm.props.motion = 'essential'
+    await flush()
+    assert.equal(vm.state.hiddenStart.value, false)
+    assert.deepEqual(vm.events, [['enter'], ['after-enter']])
+    pending.resolve({ height: 220 })
+    delete vm.props.motion
+    await flush()
+    assert.equal(vm.frames.size, 0)
+    await vm.show(false)
+    await flush()
+    assert.equal(vm.frames.size, 1)
+    vm.advance(300)
+    assert.match(vm.styles.transform, /translate\(0px, 80px\)/)
+    assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['after-leave']])
+})
+
+test('跳过动画的 after-enter 能访问新插槽，未挂载或已卸载的节点没有完成通知', async t => {
+    const events = []
+    const child = { setup() { onMounted(() => events.push('mounted')); return () => h('view') } }
+    await mountMotionView(t, async transition => ({
+        render: () => h(transition, {
+            show: true, enter: false, onEnter: () => events.push('enter'),
+            onAfterEnter: () => events.push('after-enter')
+        }, () => h(child))
+    }))
+    await flush()
+    assert.deepEqual(events, ['enter', 'mounted', 'after-enter'])
+    let ready
+    const vm = await transition(t, { show: true, enter: false }, { nextTick: cb => { ready = cb } })
+    vm.unmount()
+    ready()
+    assert.deepEqual(vm.events, [['enter']])
+})
+
+test('跳过入场时父级在 enter 里立即关闭，不补发 after-enter', async t => {
+    const events = [], show = ref(false)
+    const { find, frames } = await mountMotionView(t, async transition => ({
+        render: () => h(transition, {
+            show: show.value, enter: false, leave: false,
+            onEnter() { events.push('enter'); show.value = false },
+            onAfterEnter: () => events.push('after-enter'),
+            onAfterLeave: () => events.push('after-leave')
+        }, () => h('view'))
+    }))
+    show.value = true
+    await flush()
+    assert.equal(find('mio-motion-transition'), null)
+    assert.deepEqual(events, ['enter', 'after-leave'])
+    assert.equal(frames.size, 0)
+})
+
+test('平台在提交期间同步结束也先 enter 再 after-enter，重复完成无效', async t => {
+    const vm = await transition(t, {}, { ios: true, sync: true })
+    await vm.show(true)
+    assert.deepEqual(vm.events, [['enter'], ['after-enter']])
+    await vm.show(false)
+    vm.plans.forEach(plan => plan.end())
+    assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['after-leave']])
+    assert.equal(vm.state.rendered.value, false)
+    assert.equal(vm.frames.size, 0)
+})
+
+test('三种预设反复打断后没有帧任务，只有首次滑入和每次滑出需要量测', async t => {
+    for (const name of ['modal', 'fade', 'slide-bottom']) {
+        const measure = t.mock.fn(() => ({ height: 800 }))
+        const vm = await transition(t, { name }, { measure })
+        for (let i = 0; i < 10; i++) {
+            await vm.show(true)
+            await flush()
+            vm.advance(60)
+            await vm.show(false)
+            await flush()
+            vm.advance(60)
+            await vm.show(true)
+            vm.advance(360)
+            assert.equal(vm.frames.size, 0)
+            await vm.show(false)
+            await flush()
+            vm.advance(300)
+            assert.equal(vm.frames.size, 0)
+            assert.equal(vm.state.rendered.value, false)
+        }
+        assert.equal(measure.mock.callCount(), name === 'slide-bottom' ? 30 : 0)
+        assert.equal(vm.events.filter(([e]) => e === 'after-enter').length, 10)
+        assert.equal(vm.events.filter(([e]) => e === 'after-leave').length, 10)
+    }
+})
+
+test('等待滑出高度时卸载会清除超时，旧结果不再触发退场', async t => {
+    const clear = t.mock.method(globalThis, 'clearTimeout')
+    const last = Promise.withResolvers()
+    const vm = await transition(t, { name: 'slide-bottom', enter: false }, { measure: () => last.promise })
+    await vm.show(true)
+    await vm.show(false)
+    const cleared = clear.mock.callCount()
+    vm.unmount()
+    assert.equal(clear.mock.callCount(), cleared + 1)
+    last.resolve({ height: 420 })
+    await flush()
+    assert.equal(vm.frames.size, 0)
+    assert.deepEqual(vm.events, [['enter'], ['after-enter']])
 })
 
 test('逐毫秒对照裁剪动画的原版曲线，起播不重复写入零，结束后释放时钟', async () => {
@@ -118,7 +501,7 @@ test('一次挂载沿用同一策略，卸载后才切换到新预设的量测�
     assert.match(vm.styles.transform, /translate\(0px, 72px\)/)
     vm.advance(360)
     assert.match(vm.styles.transform, /translate\(0px, 0px\)/)
-    assert.deepEqual(vm.events, [['enter'], ['enter'], ['after-leave'], ['enter']])
+    assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['enter'], ['after-enter'], ['after-leave'], ['enter'], ['after-enter']])
 })
 
 test('初始可见的弹窗等模板引用就绪后播放，渲染前被关闭时不发 enter', async t => {
@@ -146,7 +529,7 @@ test('Motion 弹窗先挂载再通知 enter，退场第 120ms 结束缩放，第
     advance(320)
     assert.equal(styles.opacity, '1')
     assert.match(styles.transform, /scale\(1, 1\)/)
-    assert.deepEqual(events, [['enter']])
+    assert.deepEqual(events, [['enter'], ['after-enter']])
     await show(false)
     advance(120)
     assert.match(styles.transform, /scale\(1.01, 1.01\)/)
@@ -155,7 +538,7 @@ test('Motion 弹窗先挂载再通知 enter，退场第 120ms 结束缩放，第
     assert.equal(state.rendered.value, true)
     advance(1)
     assert.equal(state.rendered.value, false)
-    assert.deepEqual(events, [['enter'], ['after-leave']])
+    assert.deepEqual(events, [['enter'], ['after-enter'], ['after-leave']])
     assert.equal(frames.size, 0)
 })
 
@@ -177,7 +560,7 @@ test('通用时钟入场中关闭、退场最后 1ms 重开，插槽和画面不
     assert.equal(styles.opacity, '1')
     await show(false)
     advance(280)
-    assert.deepEqual(events, [['enter'], ['enter'], ['after-leave']])
+    assert.deepEqual(events, [['enter'], ['enter'], ['after-enter'], ['after-leave']])
 })
 
 test('iOS 通过一个节点提交透明度和缩放，旧完成与卸载后的失败通知均无效', async t => {
@@ -217,7 +600,7 @@ test('iOS 在途失效后整组交给脚本，不重复入场和退场通知', a
     vm.plans[1].end('退场回退')
     vm.advance(280)
     vm.plans[1].end()
-    assert.deepEqual(vm.events, [['enter'], ['after-leave']])
+    assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['after-leave']])
 })
 
 test('淡入不写变换，跳过动画时立即收尾，多个实例的时钟和清理互不影响', async t => {
@@ -230,12 +613,12 @@ test('淡入不写变换，跳过动画时立即收尾，多个实例的时钟�
     assert.equal(a.styles.transform, undefined)
     assert.equal(b.frames.size, 0)
     await b.show(false)
-    assert.deepEqual(b.events, [['enter'], ['after-leave']])
+    assert.deepEqual(b.events, [['enter'], ['after-enter'], ['after-leave']])
     a.advance(100)
     assert.equal(a.styles.opacity, '1')
     await a.show(false)
     a.advance(180)
-    assert.deepEqual(a.events, [['enter'], ['after-leave']])
+    assert.deepEqual(a.events, [['enter'], ['after-enter'], ['after-leave']])
 })
 
 test('底部滑入按真实高度移动，退场重量，折返不重复读取布局', async t => {
@@ -256,7 +639,7 @@ test('底部滑入按真实高度移动，退场重量，折返不重复读取�
     assert.equal(vm.styles.transform, leaving)
     vm.advance(360)
     assert.match(vm.styles.transform, /translate\(0px, 0px\)/)
-    assert.deepEqual(vm.events, [['enter'], ['enter']])
+    assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['enter'], ['after-enter']])
 })
 
 test('等待首帧量测时关闭或销毁，晚到的高度不会启动播放', async t => {
@@ -279,10 +662,12 @@ test('空引用、不可写节点或无效高度均恢复交互，关闭不会�
         const vm = await transition(t, { name: options.measure ? 'slide-bottom' : 'modal' }, options)
         await vm.show(true)
         await flush()
-        assert.match(vm.state.fallbackStyle.value, /opacity:1/)
+        if (options.measure) assert.equal(vm.state.hiddenStart.value, false)
+        else assert.match(vm.state.fallbackStyle.value, /opacity:1/)
         assert.equal(vm.reports[0][1], 'instant')
         await vm.show(false)
-        assert.deepEqual(vm.events, [['enter'], ['after-leave']])
+        await flush()
+        assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['after-leave']])
     }
 })
 
@@ -295,7 +680,7 @@ test('重开时改为跳过入场，取消旧播放并立即恢复到终点', as
     vm.props.enter = false
     await vm.show(true)
     vm.plans[1].end()
-    assert.deepEqual(vm.events, [['enter'], ['enter']])
+    assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['enter'], ['after-enter']])
     assert.equal(vm.styles.opacity, '1')
     assert.match(vm.styles.transform, /scale\(1, 1\)/)
     assert.equal(vm.frames.size, 0)
@@ -314,7 +699,7 @@ test('跳过入场时节点已断开，恢复静态样式，上一轮退场不�
     vm.advance(180)
     assert.equal(vm.frames.size, 0)
     assert.match(vm.state.fallbackStyle.value, /opacity:1/)
-    assert.deepEqual(vm.events, [['enter'], ['enter']])
+    assert.deepEqual(vm.events, [['enter'], ['after-enter'], ['enter'], ['after-enter']])
     await vm.show(false)
     assert.deepEqual(vm.events.at(-1), ['after-leave'])
 })
@@ -333,7 +718,7 @@ test('离场高度晚于重开返回时，旧量测不会改写位移或触发�
     await flush()
     vm.advance(360)
     assert.match(vm.styles.transform, /translate\(0px, 0px\)/)
-    assert.deepEqual(vm.events, [['enter'], ['enter']])
+    assert.deepEqual(vm.events, [['enter'], ['enter'], ['after-enter']])
     assert.equal(vm.state.rendered.value, true)
     assert.equal(vm.frames.size, 0)
 })
@@ -356,6 +741,7 @@ async function panel(t, grouped) {
     function notify() {
         for (const [event] of vm.events.slice(received)) {
             if (event === 'enter') modal.state.onEnter()
+            if (event === 'after-enter') modal.state.finishEnter()
             if (event === 'after-leave') modal.state.finishClose()
         }
         received = vm.events.length
@@ -368,6 +754,29 @@ async function panel(t, grouped) {
     await show(true)
     return { ...vm, show, writes, modal, notify }
 }
+
+test('入场中切至必要动效，遮罩和面板同步落位，恢复后从完整遮罩退场', async t => {
+    for (const grouped of [true, false]) {
+        const vm = await panel(t, grouped)
+        vm.advance(110)
+        vm.props.motion = 'essential'
+        await flush()
+        vm.notify()
+        assert.equal(vm.writes.at(-1)[0], 1)
+        assert.equal(vm.styles.opacity, '1')
+        assert.equal(vm.frames.size, 0)
+        assert.deepEqual(vm.events, [['enter'], ['after-enter']])
+        vm.props.motion = 'full'
+        await vm.show(false)
+        if (grouped) {
+            vm.advance(140)
+            assert.ok(Math.abs(vm.writes.at(-1)[0] - 0.125) < 1e-5)
+            vm.advance(140)
+        } else vm.plans.at(-1).end()
+        vm.notify()
+        assert.deepEqual(vm.modal.events, [['closed']])
+    }
+})
 
 test('正式 Modal 面板起播即可确认，退场锁交互并保留加载，末帧才 closed', async t => {
     const { modal, plans, show, writes, notify } = await panel(t, false)

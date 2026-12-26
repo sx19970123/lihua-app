@@ -41,7 +41,9 @@ export async function mountMotionView(t, build) {
     }
     // 让宿主自身的动画和插槽过渡共用同一个模拟时钟。
     const createMotion = options => createMotionEngine(options, undefined, clock)
-    const transition = await view('mio-motion-transition/mio-motion-transition', { createMotion })
+    const transition = await view('mio-motion-transition/mio-motion-transition', {
+        createMotion, onPageHide() {}, onPageShow() {}
+    })
     const root = {}
     const renderer = createRenderer({
         createElement(tag) {

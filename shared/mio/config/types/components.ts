@@ -1,6 +1,7 @@
 import type { AvatarConfig } from '@/components/mio-avatar/types'
 import type { AvatarGroupConfig } from '@/components/mio-avatar-group/types'
 import type { IconConfig } from '@/components/mio-icon/types'
+import type { MotionTransitionConfig } from '@/components/mio-motion-transition/types'
 import type { TextConfig } from '@/components/mio-text/types'
 import type { CountToConfig } from '@/components/mio-count-to/types'
 import type { ProgressConfig } from '@/components/mio-progress/types'
@@ -20,6 +21,7 @@ import type { WithPlatform } from './platform'
 /** 仅在汇总层引入组件类型，组件自身只依赖公共配置。 */
 export interface MioComponentConfig {
 	icon?: WithPlatform<IconConfig>
+	motionTransition?: WithPlatform<MotionTransitionConfig>
 	text?: WithPlatform<TextConfig>
 	countTo?: WithPlatform<CountToConfig>
 	countDown?: WithPlatform<CountDownConfig>

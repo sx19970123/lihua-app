@@ -4,6 +4,12 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 插槽卸载后父级没有收到计数事件
+
+2026-12-26，HBuilderV 5.38.2026112503-alpha，iPhone 17e / iOS 27.2 模拟器，Vapor 字节码。独立包的 [MotionTransition](../../../components/mio-motion-transition/mio-motion-transition.uvue) 关闭后重开，在插槽子组件的 `onUnmounted` 内发事件，父级收到 0 次。直接记录生命周期能看到卸载钩子已执行。相同页面在 Edge 159 Web VDOM 能收到该事件。
+
+向父级报告卸载时用 [示例中的 onBeforeUnmount](../../../pages/component/motion/transition-content.uvue)，或在钩子内直接记录。模拟器复测完整退场的三个实例均收到一次卸载前通知，直接记录也各有一次卸载。中途折返的对照实例始终只挂载一次。未测真机和其他基座。
+
 ## 步进器单字符后缀被裁掉右侧
 
 2026-12-25，HBuilderV 5.38，iPhone 17 Pro 模拟器 iOS 27.2，Vapor 字节码。[步进器](../../../components/mio-stepper/mio-stepper.uvue) 的胶囊示例中，三档尺寸的单独 `%` 都缺少右下角。仅禁止文字和读数行收缩仍会裁切。仅在 iOS 的单字符后缀末尾附加零宽空格，让文字按字符串自然排版，避免给窄字符预留固定字宽。复测 `9%`、`95%`、`100%`、`W`、`s`、`m²` 和中英文混排均完整。其他 iOS 版本和真机待复测。

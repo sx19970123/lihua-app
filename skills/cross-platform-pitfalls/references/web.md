@@ -2,6 +2,12 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 底部滑入中断时位置跳动
+
+2026-12-26，macOS 无头 Edge 159，真实 Web Animations。让 800px 高的 [MotionTransition](../../../components/mio-motion-transition/mio-motion-transition.uvue) 滑入，约 42ms 后关闭，第二次高度读取延后 100ms。连续 7 次在同一文档帧比较取消前后的位移，差值绝对值约 53～89px。浏览器动画从文档帧时间起播，取消时按脚本时钟推算会偏离当前帧。
+
+[Web 执行层](../../../shared/mio/motion/platform/web/web.ts)在取消前提供同组动画的 `currentTime`，[播放器](../../../shared/mio/motion/core/playback.ts)用于暂停、反向和接管，读不到有效时间时仍按原时钟换算。同样 7 次复测最大偏差约 0.001px，等待期间位置不变。另有[浏览器定帧回归](../../../scripts/mio-tests/motion-browser.mjs)和[初始延迟、反向偏移回归](../../../scripts/mio-tests/motion-platform.mjs)。移动浏览器及 Safari 未测。
+
 ## 下拉刷新提前提示，取消后下次点击误刷新
 
 2026-12-24，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版、样式隔离 2，macOS 无头 Edge 159，375px 宽触摸仿真。80px 阈值下手指移动 84px，实际只拉开约 65px。提示已变成「松开刷新」，松手却不刷新。超过阈值后触发 `touchcancel`，列表停在下拉位置，触底不分页，点页脚反而刷新。只移动一次就取消也可能把旧起点带到下一次下拉。

@@ -12,7 +12,7 @@
 		<view class="mio-modal-panel mio-overflow-visible"
 			:style="panelStyle" @click.stop>
 		<!-- #endif -->
-			<mio-motion-transition :show="visible" name="modal" @enter="onEnter" @after-leave="finishClose">
+			<mio-motion-transition :show="visible" name="modal" @enter="onEnter" @after-enter="finishEnter" @after-leave="finishClose">
 				<modal-surface :root-class="props.rootClass" :root-style="props.rootStyle" :active="glassEnabled" :tint-color="glassTint">
 					<!-- 退场只拦截交互，保留按钮原有颜色和加载状态。 -->
 					<view class="mio-modal-content mio-overflow-visible" :class="entered ? '' : 'mio-modal-inactive'">
@@ -196,6 +196,11 @@
 
 	function onEnter() {
 		entered.value = true
+	}
+
+	/** 面板提前落位时同步结束遮罩补间，跳过入场也要等遮罩挂载。 */
+	function finishEnter() {
+		if (props.visible && entered.value) mask.value?.setProgress?.(1)
 	}
 
 	function finishClose() {

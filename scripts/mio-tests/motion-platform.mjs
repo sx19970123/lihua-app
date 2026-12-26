@@ -39,6 +39,32 @@ function engine(backend) {
 }
 const timing = { duration: 100, ease: 'linear' }
 
+test('Web 中断按浏览器当前帧交接，初始等待和反向偏移只计算一次', () => {
+    const { api, tick, pending } = engine(web), a = element()
+    const job = api.keyframes(a, [{ x: 0 }, { x: 100 }], { ...timing, startDelay: 40 })
+    tick(23)
+    a.animations.at(-1).currentTime = 15
+    job.pause()
+    job.resume()
+    assert.equal(a.animations.at(-1).options.delay, 25)
+    tick(63)
+    a.animations.at(-1).currentTime = 75
+    assert.equal(job.time, 50)
+    job.reverse()
+    assert.equal(a.x, 50)
+    assert.equal(a.animations.at(-1).options.delay, -50)
+    tick(5)
+    a.animations.at(-1).currentTime = 16
+    const next = api.to(a, { x: 0, ...timing })
+    assert.equal(a.x, 34)
+    assert.equal(job.state, 'cancelled')
+    tick(50)
+    a.animations.at(-1).currentTime = null
+    next.cancel()
+    assert.equal(a.x, 17)
+    assert.equal(pending.size, 0)
+})
+
 test('Web 相对位移和透明度共用循环，首次等待不计入单轮时长，换向或跳转后不重复等待', () => {
     const { api, tick, pending } = engine(web), a = element()
     const frames = [{ x: -100, opacity: 0 }, { x: 0, opacity: 1 }, { x: 100, opacity: 0 }]

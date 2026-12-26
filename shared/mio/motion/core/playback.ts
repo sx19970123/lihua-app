@@ -6,7 +6,11 @@ import { isEffect, write } from './properties'
 import { channels, rebase, sample, type Plan } from './timeline'
 import type { ExecutionPath, Playback, PlaybackOptions, PlaybackState } from '../types'
 
-export type Stop = () => void
+export interface Stop {
+	(): void
+	/** 本次提交实际已过的毫秒数，包含首次等待，不含轨道偏移。 */
+	elapsed?(): number | undefined
+}
 
 /** 返回释放函数，或给出本次整组不能接管的原因。结束通知只接受当前轮次。 */
 export type Submit = (plan: Plan, position: number, backwards: boolean,
@@ -243,8 +247,14 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		}
 	}
 
+	/** 交接前优先使用平台已显示的帧。撤销后平台可能已清空时间。 */
+	function playbackNow() {
+		const elapsed = stop?.elapsed?.()
+		return elapsed == null ? clock.now() : started + elapsed
+	}
+
 	function freeze() {
-		const now = clock.now()
+		const now = playbackNow()
 		position = absolute(now)
 		initialWait = Math.max(0, initialWait - Math.max(0, now - started))
 		state = 'paused'
@@ -257,7 +267,7 @@ export function play(plan: Plan, options: PlaybackOptions, active: Set<Playback>
 		get reason() { return reason },
 		get path() { return path },
 		get duration() { return duration },
-		get time() { return state === 'finished' && repeat === -1 ? position : cycleTime(plan, absolute(clock.now())) },
+		get time() { return state === 'finished' && repeat === -1 ? position : cycleTime(plan, absolute(playbackNow())) },
 		pause() {
 			if (state === 'running') freeze()
 		},

@@ -101,15 +101,24 @@ Mio UI 的[公开动效预设](./mio-motion.md#动效组件的公开范围)只�
 
 ```vue
 <mio-motion-transition :show="visible" name="modal"
-    @enter="onEnter" @after-leave="finishClose">
+    @enter="onEnter" @after-enter="measure" @after-leave="finishClose">
     <view><text>已保存</text></view>
 </mio-motion-transition>
 ```
 
-- `show` 默认为 `false`，由外层控制。容器按需挂载默认插槽，退场中重开保留同一份内容，从当前画面折返。完成退场才移除内容。
+- `show` 默认为 `false`，由外层控制。退场中重开保留同一份插槽和输入，从当前画面折返。完整退场后，即使在 `after-leave` 内立即重开，也会挂载新内容。
 - `name` 在本次挂载时确定。默认 `modal` 入场 320ms、退场 280ms，退场缩放在前 120ms 完成。`fade` 为 200ms / 180ms，`slide-bottom` 为 360ms / 300ms，滑动距离取容器实际高度。需要切换预设时先结束这一轮或切换组件的 `key`。
 - `enter` 和 `leave` 默认均为 `true`，可分别设为 `false` 跳过动画。`fullscreen` 默认关闭，开启后容器固定铺满页面。定位、触摸拦截和业务关闭逻辑由外层处理。
-- **`enter` 事件在入场起播时发出**，跳过时立即发出。可用于开放交互和同步启动遮罩。`after-leave` 只在当前退场完成或直接移除时发出一次。卸载组件时取消播放，旧的量测、完成和失败通知失效。
+- `motion` 和 `frameRate` 支持[应用与局部配置](./mio-ui.md#应用与局部配置)，配置键为 `motionTransition`。默认完整播放。`motion="essential"`、检测到系统减少动态效果或页面隐藏时，直接到达本轮目标。恢复后从下次显隐生效。`frame-rate="system"` 或 `"maximum"` 在每次起播时传给 Motion，实际刷新率由平台决定。
+- `slide-bottom` 首次滑入和退场均等布局更新后读取高度。滑入中途关闭会先停在当前画面。高度无效或量测超过 160ms 时只跳过本次动画，下一次退场仍会重新量测。
+
+| 事件 | 触发时机与用途 |
+| --- | --- |
+| `enter` | 入场起播时通知一次，可以开放交互、同步遮罩。跳过动画时立即通知 |
+| `after-enter` | 本次入场落位后通知一次，可以校准插槽尺寸与触点坐标。跳过时也会等插槽挂载。中途改为退场时不补发 |
+| `after-leave` | 本次退场完成或直接移除时通知一次。微信小程序等当前实例提交移除后通知。退场中折返不触发 |
+
+卸载组件时取消播放和量测等待，旧的布局、完成和失败回调均失效。
 
 实际播放路径和遮罩同播开关仅供[对照页](../pages/component/motion-transition.uvue)使用。普通用法无需单独创建 Motion 实例。详见[弹窗验证记录](./mio-motion.md#弹窗与显隐过渡)。
 

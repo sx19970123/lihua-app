@@ -1,6 +1,6 @@
 <template>
 	<mio-motion-transition :show="visible" name="slide-bottom" :enter="enterAnimation" fullscreen
-		@enter="stageLayout.onTransitionEnter(enterAnimation)" @after-leave="onTransitionLeave">
+		@after-enter="measure" @after-leave="onTransitionLeave">
 		<view class="mio-cropper" :class="props.rootClass" :style="editorStyle">
 		<view class="mio-cropper-surface" :style="topInsetStyle + toolbarStyle" />
 		<view class="mio-cropper-header" :style="toolbarStyle + headerSizeStyle">

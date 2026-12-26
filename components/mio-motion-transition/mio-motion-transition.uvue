@@ -1,5 +1,5 @@
 <template>
-	<view v-if="rendered" ref="element" :flatten="false" class="mio-motion-transition"
+	<view v-if="rendered" :key="mountKey" ref="element" :flatten="false" class="mio-motion-transition"
 		:class="[fullscreen ? 'mio-motion-transition-fullscreen' : '', hiddenStart ? 'mio-motion-transition-start' : '']"
 		:style="fallbackStyle">
 		<slot />
@@ -7,157 +7,204 @@
 </template>
 
 <script setup lang="ts">
-	import { inject, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
-	import { createMotion, type Playback } from '@/shared/mio/motion/index'
-	import { readElementRect } from '@/utils/mio/components/measure'
+	import { computed, getCurrentInstance, inject, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { createMotion, type Motion, type Playback } from '@/shared/mio/motion/index'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+	import { measureSlideHeight, transitionLayout } from './core/layout'
 	import { appendTransition, transitionStrategies } from './presets'
 	import { MOTION_TRANSITION_SCOPE, type MioMotionTransitionProps, type MotionTransitionScope } from './types'
 
-	// 各端共用显隐流程，Motion 为整条时间线选择执行路径。
+	// 第三级平台分叉。各端共用显隐流程，微信单独等待当前实例提交视图后再通知。
 	const props = withDefaults(defineProps<MioMotionTransitionProps>(), {
 		show: false, name: 'modal', enter: true, leave: true, fullscreen: false
 	})
 	const emit = defineEmits<{
 		/** 入场起播即可交互，跳过动画时立即通知。 */
 		(e: 'enter'): void
+		/** 入场落位后通知一次，跳过动画时等插槽挂载。 */
+		(e: 'after-enter'): void
 		/** 当前退场完成并移除内容时通知一次。 */
 		(e: 'after-leave'): void
 	}>()
 	const scope = inject<MotionTransitionScope | null>(MOTION_TRANSITION_SCOPE, null)
 	if (scope) provide(MOTION_TRANSITION_SCOPE, null)
-	const fx = createMotion({ driver: scope?.driver?.() })
+	const config = useMioComponentConfig('motionTransition')
+	const reduced = useReducedMotion()
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const instant = computed(() => hidden.value || reduced.value || (props.motion ?? config.get('motion')) === 'essential')
+	const { afterRender, afterRemoval } = transitionLayout(getCurrentInstance()?.proxy)
 	const element = shallowRef<UniElement | null>(null)
-	const rendered = ref(false)
+	const phase = ref<'hidden' | 'pending' | 'entering' | 'shown' | 'leaving'>('hidden')
+	const rendered = computed(() => phase.value !== 'hidden')
+	const mountKey = ref(0)
 	const hiddenStart = ref(false)
 	// iOS Vapor 首次渲染会枚举动态样式，空样式也必须是有效值。
 	const fallbackStyle = ref('')
 	let name = props.name
 	let revision = 0
-	let entered = false
+	let fx: Motion | undefined
+	let playing: Playback | null = null
+	let cancelMeasure: (() => void) | null = null
 
-	/** 卸载前先作废在途量测和回调，取消播放不能再次触发关闭。 */
-	function dispose() {
+	/** 静态显示和初始隐藏无需创建播放器。 */
+	function engine() {
+		return fx ??= createMotion({ driver: scope?.driver?.() })
+	}
+
+	/** 先作废回调，再冻结当前画面。等待新布局期间旧动画也不能继续。 */
+	function interrupt() {
 		revision++
-		fx.dispose()
+		cancelMeasure?.()
+		cancelMeasure = null
+		playing?.cancel()
+		playing = null
+		return revision
 	}
 
-	/** 只在插槽仍属于这一轮退场时移除。 */
+	/** 只有本轮退场真正结束时才会释放插槽。 */
 	function finishLeave() {
-		dispose()
-		rendered.value = false
-		emit('after-leave')
+		const id = revision
+		phase.value = 'hidden'
+		afterRemoval(() => { if (id === revision) emit('after-leave') })
 	}
 
-	/** 保持入场通知与动画结束解耦，避免遮罩晚一整段。 */
+	/** 入场起播和最终落位分别通知，途中改为立即显示时不重复开放交互。 */
 	function enter() {
-		if (entered) return
-		entered = true
+		if (phase.value !== 'pending') return
+		phase.value = 'entering'
 		emit('enter')
 	}
 
-	/** 节点不可写时释放 Motion，把这一轮收在可交互或已卸载状态。 */
-	function settle(show: boolean, reason: string) {
-		scope?.report?.(show, 'instant', reason)
-		if (!show) return finishLeave()
-		dispose()
-		fallbackStyle.value = 'opacity:1;transform:translateY(0px)'
-		enter()
+	/** 反向或卸载后，旧的完成通知失效。 */
+	function finishEnter(id: number) {
+		if (id !== revision || phase.value !== 'entering') return
+		phase.value = 'shown'
+		emit('after-enter')
 	}
 
-	/** 跳过入场时也要接管尚未结束的退场，不能停在半透明状态。 */
-	function showImmediately(fresh: boolean) {
-		if (!fresh) {
-			dispose()
+	/** 直接显示时也要等新插槽挂载后再通知落位。 */
+	function settle(id: number, show: boolean, reason: string | null = null) {
+		scope?.report?.(show, 'instant', reason)
+		if (!show) return finishLeave()
+		enter()
+		afterRender(() => finishEnter(id))
+	}
+
+	/** 节点不可写时由模板恢复显示，本次挂载不再提交动画。 */
+	function failed(show: boolean, reason: string) {
+		if (show) fallbackStyle.value = 'opacity:1;transform:translateY(0px)'
+		settle(interrupt(), show, reason)
+	}
+
+	/** 新节点移除隐藏起点，半途接管则重置当前预设的变换。 */
+	function showImmediately(id: number, fresh: boolean, reason: string | null = null) {
+		if (fresh) {
+			hiddenStart.value = false
+		} else {
 			const node = element.value
-			if (!node) return settle(true, '过渡节点不可用')
+			if (!node) return failed(true, '过渡节点不可用')
 			try {
-				const result = fx.set(node, transitionStrategies[name].shown)
-				if (result.state !== 'finished') return settle(true, result.reason ?? '无法恢复显示')
+				const result = engine().set(node, transitionStrategies[name].shown)
+				if (result.state !== 'finished') return failed(true, result.reason ?? '无法恢复显示')
 			} catch (error) {
-				return settle(true, String(error))
+				return failed(true, String(error))
 			}
 		}
-		scope?.report?.(true, 'instant', null)
-		enter()
+		settle(id, true, reason)
 	}
 
 	/** 一次提交全部属性，异步回退和原生完成通知都只接受当前轮次。 */
 	function play(id: number, show: boolean, fresh: boolean, node: UniElement, height: number) {
-		let job: Playback | null = null
-		// 播放失败或节点断开后仍需收尾，正常的反向接管已经更新了轮次。
-		function failed(reason: string) {
-			if (id === revision) settle(show, reason)
+		let job: Playback
+		/** 区分本轮播放失败和新一轮显隐主动接管。 */
+		function onError(reason: string) {
+			if (id === revision) failed(show, reason)
 		}
 		try {
-			const line = fx.timeline({
+			const line = engine().timeline({
+				frameRate: props.frameRate ?? config.get('frameRate'),
 				onComplete() {
-					if (id === revision && !show) finishLeave()
+					if (id !== revision) return
+					playing = null
+					if (!show) finishLeave()
+					else finishEnter(id)
 				},
 				onFallback(reason) {
-					if (id === revision && job) scope?.report?.(show, 'script', reason)
+					if (id === revision && playing) scope?.report?.(show, 'script', reason)
 				},
-				onError: failed,
-				onCancel() { failed('播放已中断') }
+				onError,
+				onCancel() { onError('播放已中断') }
 			})
 			const duration = appendTransition(line, node, name, show, fresh, height)
 			scope?.append?.(line, show, duration)
 			job = line.play()
 		} catch (error) {
-			failed(String(error))
-			return
+			return onError(String(error))
 		}
 		if (id !== revision) return
+		if (job.state === 'running') playing = job
 		scope?.report?.(show, job.path, job.reason)
-		if (show) enter()
+		if (show) {
+			enter()
+			// 平台可能在 play 返回前同步完成。
+			if (job.state === 'finished') finishEnter(id)
+		}
 	}
 
-	/** 滑入距离取容器实际高度。重开从当前位移折返，无需重复量测。 */
-	async function start(id: number, show: boolean, fresh: boolean) {
+	/** 插槽布局提交后再量高度，量测失败只跳过当次动画。 */
+	function start(id: number, show: boolean, fresh: boolean) {
 		if (id !== revision) return
 		const node = element.value
-		if (!node) return settle(show, '过渡节点不可用')
-		let height = 0
-		if (transitionStrategies[name]?.measureHeight && (fresh || !show)) {
-			const box = await readElementRect(node)
+		if (!node) return failed(show, '过渡节点不可用')
+		if (!transitionStrategies[name]?.measureHeight || (show && !fresh)) return play(id, show, fresh, node, 0)
+		cancelMeasure = measureSlideHeight(node, height => {
 			if (id !== revision) return
-			height = box?.height ?? 0
-			if (element.value !== node || !Number.isFinite(height) || height <= 0) {
-				return settle(show, '无法取得滑入高度')
-			}
-		}
-		play(id, show, fresh, node, height)
+			cancelMeasure = null
+			if (element.value !== node) return failed(show, '过渡节点已变更')
+			if (height > 0) return play(id, show, fresh, node, height)
+			if (show) return showImmediately(id, fresh, '无法取得滑入高度')
+			settle(id, false, '无法取得滑出高度')
+		})
 	}
 
-	watch(() => props.show, show => {
-		const id = ++revision
+	watch([() => props.show, instant], ([show, skip], [previous]) => {
+		// 仅偏好变化时，关闭动效就收尾，恢复偏好不重播。
+		if (show === previous) {
+			if (!skip || !rendered.value || phase.value === 'shown') return
+			const id = interrupt()
+			if (show) return showImmediately(id, phase.value === 'pending')
+			return settle(id, false)
+		}
+		const id = interrupt()
 		if (!show) {
 			if (!rendered.value) return
-			const leaving = entered && props.leave && !fallbackStyle.value
-			entered = false
-			if (!leaving) {
-				scope?.report?.(false, 'instant', null)
-				return finishLeave()
-			}
-			start(id, false, false)
+			const leaving = phase.value !== 'pending' && props.leave && !skip && !fallbackStyle.value
+			phase.value = 'leaving'
+			if (!leaving) return settle(id, false)
+			if (transitionStrategies[name]?.measureHeight) afterRender(() => start(id, false, false))
+			else start(id, false, false)
 			return
 		}
 		const fresh = !rendered.value
 		if (fresh) {
+			// after-leave 内同步重开会合并渲染，只有完整退场后才更换插槽身份。
+			mountKey.value++
 			name = props.name
-			hiddenStart.value = props.enter
+			hiddenStart.value = props.enter && !skip
 			fallbackStyle.value = ''
-			rendered.value = true
 		}
-		if (!props.enter) {
-			showImmediately(fresh)
-		} else if (fresh) {
-			nextTick(() => start(id, true, true))
-		} else {
-			start(id, true, false)
-		}
+		phase.value = 'pending'
+		if (!props.enter || skip) showImmediately(id, fresh)
+		else if (fresh) afterRender(() => start(id, true, true))
+		else start(id, true, false)
 	}, { immediate: true })
 
-	onBeforeUnmount(dispose)
+	onBeforeUnmount(() => {
+		interrupt()
+		fx?.dispose()
+	})
 </script>
 
 <style lang="scss" scoped>

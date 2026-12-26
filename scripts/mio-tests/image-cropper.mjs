@@ -399,6 +399,7 @@ test('松手等待期间重抓保留裁剪框，再松手平滑归中，关闭�
 async function mountCropper(t, options = {}) {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const draws = [], writes = [], results = [], mirrored = []
+    const measureStage = t.mock.fn(async () => ({ left: 0, top: 70, width: 390, height: 640 }))
     const open = ref(true)
     const original = globalThis.uni
     t.after(() => { globalThis.uni = original })
@@ -436,7 +437,7 @@ async function mountCropper(t, options = {}) {
             createMotion, onResize() {}, useMioTheme: () => ({ isDark: false })
         }, { 'mio-motion-transition': transition })
         cropper.mounted = function () {
-            this.stageNode.getBoundingClientRectAsync = async () => ({ left: 0, top: 70, width: 390, height: 640 })
+            this.stageNode.getBoundingClientRectAsync = measureStage
             this.canvasNode.getBoundingClientRectAsync = async () => ({})
         }
         return { render: () => open.value ? h(cropper, props) : null }
@@ -454,12 +455,31 @@ async function mountCropper(t, options = {}) {
         return writes[0]
     }
     return {
-        ...host, props, draws, mirrored, waitForWrite, results, load, layer: find('mio-motion-transition-fullscreen'),
+        ...host, props, draws, mirrored, waitForWrite, results, load, measureStage, layer: find('mio-motion-transition-fullscreen'),
         tool: index => find('mio-cropper-tools').children.filter(child => child.onTap)[index].onTap(),
         unmount: async () => { open.value = false; await flush() },
         cancel: button('action-leading'), confirm: button('action-trailing'), reset: () => button('reset')
     }
 }
+
+test('裁剪舞台在滑入真正落位时校准一次，定时器不能提前或重复校准', async t => {
+    const { measureStage, advance, cancel, results } = await mountCropper(t)
+    const before = measureStage.mock.callCount()
+    assert.ok(before > 0)
+    await advance(slide.enter - 1)
+    t.mock.timers.tick(1000)
+    await flush()
+    assert.equal(measureStage.mock.callCount(), before)
+    await advance(1)
+    assert.equal(measureStage.mock.callCount(), before + 1)
+    cancel.onClick()
+    await flush()
+    await advance(slide.leave)
+    t.mock.timers.tick(1000)
+    await flush()
+    assert.equal(measureStage.mock.callCount(), before + 1)
+    assert.deepEqual(results, [null])
+})
 
 test('裁剪器翻转中接旋转再立即完成，按点击顺序导出镜像和方向，只通知一次', async t => {
     const { load, advance, frames, tool, confirm, cancel, waitForWrite, draws, mirrored, results } =

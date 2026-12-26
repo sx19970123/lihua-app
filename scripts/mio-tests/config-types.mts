@@ -1,6 +1,7 @@
 // tsc -p scripts/mio-tests/tsconfig.config-types.json
 import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioDividerProps } from '@/components/mio-divider/types'
+import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
 import type { MioTagProps } from '@/components/mio-tag/types'
 import type { MioTagGroupProps } from '@/components/mio-tag-group/types'
 import type { EmptyProps } from '@/components/mio-empty/types'
@@ -32,6 +33,15 @@ declare global {
 }
 
 declare function check(config: MioConfig): void
+
+const transition: MioMotionTransitionProps = { name: 'fade', enter: false, motion: 'full', frameRate: 'system' }
+check({ motionTransition: { motion: 'essential', platform: { app: { frameRate: 'maximum' } } } })
+// @ts-expect-error 预设由本次挂载决定
+check({ motionTransition: { name: 'modal' } })
+// @ts-expect-error 显示状态不参与继承
+check({ motionTransition: { platform: { web: { show: true } } } })
+// @ts-expect-error 脚本曲线不能用作插槽过渡
+const curve: MioMotionTransitionProps = { name: 'move' }
 
 check({})
 const empty: EmptyProps = { text: '', icon: '', description: '没有匹配项', size: 'default' }

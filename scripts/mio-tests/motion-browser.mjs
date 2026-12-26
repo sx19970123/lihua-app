@@ -109,6 +109,33 @@ async function page(t) {
     return { call, evaluate, until }
 }
 
+test('底部滑入在浏览器当前帧冻结，等待布局和反向起播均不跳位', async t => {
+    const { evaluate } = await page(t)
+    const [before, frozen, reversed, remaining] = await evaluate(`(async () => {
+        const { createMotion } = await import('motion/index')
+        const fx = createMotion()
+        const layer = document.body.appendChild(document.createElement('div'))
+        const y = () => new DOMMatrix(getComputedStyle(layer).transform).m42
+        const ease = [.19, 1, .22, 1]
+        const enter = fx.fromTo(layer, { y: 800 }, { y: 0, duration: 360, ease })
+        const animation = layer.getAnimations()[0]
+        animation.pause()
+        animation.currentTime = 50
+        const before = y()
+        enter.cancel()
+        await new Promise(requestAnimationFrame)
+        const frozen = y()
+        const leave = fx.to(layer, { y: 800, duration: 300, ease })
+        const reversed = y()
+        leave.cancel()
+        return [before, frozen, reversed, layer.getAnimations().length]
+    })()`)
+    assert.ok(before > 300 && before < 310)
+    assert.ok(Math.abs(frozen - before) < .1, `冻结前 ${before}px，冻结后 ${frozen}px`)
+    assert.ok(Math.abs(reversed - before) < .1, `冻结前 ${before}px，折返时 ${reversed}px`)
+    assert.equal(remaining, 0)
+})
+
 test('真实 Web Animations 同步多节点，中断后接续，触摸取消后还能斜拖选择', { timeout: 20000 }, async t => {
     const { call, evaluate, until } = await page(t)
     await evaluate(`(async () => {

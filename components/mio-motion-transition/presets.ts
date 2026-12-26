@@ -1,4 +1,4 @@
-import type { Motion, Timeline } from '@/shared/mio/motion/index'
+import type { Motion, Timeline } from '@/shared/mio/motion/types'
 import { modal } from './effects/modal'
 import { fade } from './effects/fade'
 import { slideBottom } from './effects/slide-bottom'

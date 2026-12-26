@@ -809,7 +809,7 @@ function save() {
 
 ### 应用与局部配置
 
-应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[CountDown](../pages/component/count-down.uvue)、[Progress](../pages/component/progress.uvue)、[ProgressCircle](../pages/component/progress-circle.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue)、[AvatarGroup](../pages/component/avatar-group.uvue)、[Loading](../pages/component/loading.uvue)、[Empty](../pages/component/empty.uvue) 和 [RefreshScroll](../pages/component/refresh-scroll-local.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[MotionTransition](../pages/component/motion-transition.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[CountDown](../pages/component/count-down.uvue)、[Progress](../pages/component/progress.uvue)、[ProgressCircle](../pages/component/progress-circle.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue)、[AvatarGroup](../pages/component/avatar-group.uvue)、[Loading](../pages/component/loading.uvue)、[Empty](../pages/component/empty.uvue) 和 [RefreshScroll](../pages/component/refresh-scroll-local.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -869,6 +869,10 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 名称补全来自 `mioGlyphs`，仍接受动态字符串。命中自定义库时，即使复用内置字体名，也不查内置偏移和留白。默认库缺字并回退到内置字形时恢复内置修正。开发环境中，非空名称渲染失败会按字库与图标名提示一次，生产环境静默。
 
 可通过 `createMio({ icon: { opticalAlignment: false } })` 或局部 Provider 关闭。实例 `<mio-icon name="search" :size="20" :optical-alignment="false" />` 优先级最高，撤销后恢复继承。Button 和 Tag 自己显式控制图标对齐。新增图标按[维护流程](../skills/create-icon/SKILL.md)自动生成偏移。
+
+**MotionTransition 显隐过渡**
+
+`createMio({ motionTransition: { motion: 'essential' } })` 让[显隐过渡](./mio-motion-api.md#显隐组件试用)直接到达目标状态。局部 Provider 和实例均可覆盖，删除字段或赋为 `undefined` 恢复继承。系统减少动态效果优先。每次起播读取 `frameRate`，支持 `system` 和 `maximum`。显示状态、预设、全屏和进退场开关由实例控制。
 
 **Text 动效偏好**
 
