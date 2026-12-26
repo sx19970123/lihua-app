@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compile, computed, h, nextTick, proxyRefs, ref } from 'vue'
+import { compile, computed, h, nextTick, proxyRefs, reactive } from 'vue'
 import { parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import { mioSource, mount, preprocess } from './runtime.mjs'
+import { mountMotionView, view } from './motion-view.mjs'
+import { Provider } from './config-fixture.mjs'
 
 const { registerIconFamily } = await import(mioSource('components/mio-icon/index.ts'))
 const { AVATAR_GROUP_KEY } = await import(mioSource('shared/mio/avatar-context.ts'))
@@ -152,6 +154,41 @@ test('Avatar 颜色经 color.ts 自动换算亮暗主题，饱和实底优选白
     assert.equal(resolveAvatarBorderColor('linear-gradient(to right,#123,#abc)', false), '')
     assert.equal(resolveAvatarBorderColor('var(--mio-emphasis-bg)', true), 'var(--mio-emphasis-bg)')
     assert.notEqual(resolveAvatarBorderColor('primary', false), resolveAvatarBorderColor('primary', true))
+})
+
+test('Avatar 渐变撤销时移除绘制层，保留已加载的图片、内容和装饰', async t => {
+    const gradient = 'linear-gradient(to right,#ff1818,#0011dd)'
+    const direct = await mountAvatar(t, { background: gradient })
+    assert.match(await direct.draw(), /class="mio-avatar-gradient"[^>]*background-image:linear-gradient\(/)
+    assert.equal(direct.state.frameStyle.value.backgroundImage, undefined)
+
+    const config = reactive({ avatar: {} })
+    const loaded = t.mock.fn()
+    const { find, frames } = await mountMotionView(t, async (_, createMotion) => {
+        const Avatar = await view('mio-avatar/mio-avatar', { createMotion })
+        return { render: () => h(Provider, { config }, () => h(Avatar,
+            { src: '/person.png', text: '林', onLoad: loaded }, { decoration: () => h('ring') })) }
+    })
+    const image = find('image'), content = find('mio-avatar-content'), ring = find('ring')
+    assert.ok(image && content && ring)
+    image.onLoad({})
+    await nextTick()
+    for (const background of ['purple', undefined]) {
+        config.avatar.background = gradient
+        await nextTick()
+        const layer = find('mio-avatar-gradient')
+        assert.ok(layer)
+        assert.equal(layer.parent, find('mio-avatar-clip'))
+        config.avatar.background = background
+        await nextTick()
+        assert.equal(find('mio-avatar-gradient'), null)
+        assert.equal(find('mio-avatar-content'), content)
+        assert.equal(find('ring'), ring)
+        assert.equal(find('image'), image)
+        assert.equal(find('mio-avatar-pending'), null)
+    }
+    assert.equal(loaded.mock.callCount(), 1)
+    assert.equal(frames.size, 0)
 })
 
 test('Avatar 同地址重试、重复事件与卸载后的回调隔离', async t => {
@@ -383,6 +420,24 @@ test('Avatar 按完整字素截取并计算组合表情宽度', () => {
         assert.equal(formatAvatarText(glyph + '林', 1), glyph)
     }
     assert.deepEqual(resolveAvatarTextMetrics(64, '👩‍💻林'), resolveAvatarTextMetrics(64, '雪林'))
+    for (const letter of ['W', 'm']) {
+        assert.deepEqual(resolveAvatarTextMetrics(64, (letter + '\u0301').repeat(3)), resolveAvatarTextMetrics(64, letter.repeat(3)))
+    }
+    assert.deepEqual(resolveAvatarTextMetrics(64, 'W%W'), resolveAvatarTextMetrics(64, 'W@W'))
+})
+
+test('Avatar 文字可用完整内容宽度，保留字号、行高和描边内缩', async t => {
+    const avatar = await mountAvatar(t, { text: 'WW' })
+    await avatar.draw()
+    const style = () => avatar.findNode('text').props.style
+    assert.deepEqual(style(), { width: '64px', fontSize: '30px', lineHeight: '36px' })
+    await avatar.draw({ text: 'WWW', maxLength: 3 })
+    assert.equal(style().fontSize, '24px')
+    assert.equal(style().lineHeight, '29px')
+    const scale = Number(style().transform?.match(/^scaleX\((.+)\)$/)?.[1])
+    assert.ok(parseFloat(style().width) >= 68 && scale > 0 && parseFloat(style().width) * scale <= 64)
+    await avatar.draw({ borderWidth: 2, text: '👩‍💻林' })
+    assert.deepEqual(style(), { width: '60px', fontSize: '24px', lineHeight: '29px' })
 })
 
 test('Avatar 纯尺寸更新保持圆形并且静态头像不初始化 Motion', async t => {
@@ -411,6 +466,42 @@ test('Avatar 默认插槽可动态插入和撤销，已卸载图片的迟到事�
     assert.match(await avatar.draw({ text: '雪' }), /mio-avatar-pending/)
     avatar.findNode('image').props.onLoad({})
     assert.equal(avatar.events.length, 1)
+})
+
+test('Avatar 恢复原插槽并撤销待加载图片时跳过临时文本，不重复淡入', async t => {
+    let plays = 0
+    const content = () => h('span', '自定义')
+    const slots = { default: content }
+    const avatar = await mountAvatar(t, { text: '备用' }, slots, null, {
+        createMotion: () => ({ fromTo() { plays++ }, dispose() {} })
+    })
+    avatar.state.contentEl.value = {}
+    delete slots.default
+    assert.match(await avatar.draw({ src: '/pending.png' }), /mio-avatar-pending/)
+    slots.default = content
+    assert.match(await avatar.draw({ src: '' }), /自定义/)
+    assert.equal(plays, 0)
+    delete slots.default
+    assert.match(await avatar.draw({ text: '文字' }), />文字</)
+    assert.equal(plays, 1)
+})
+
+test('Avatar 图片和插槽优先时不处理备用文本，回退时读取最新值', async t => {
+    const format = t.mock.fn(formatAvatarText)
+    const slots = {}
+    const avatar = await mountAvatar(t, { src: '/a.png', text: '林' }, slots, null, { formatAvatarText: format })
+    await avatar.draw()
+    avatar.findNode('image').props.onLoad({})
+    await avatar.draw()
+    format.mock.resetCalls()
+    await avatar.draw({ text: '顾' })
+    slots.default = () => h('span', '自定义')
+    await avatar.draw({ text: '周' })
+    await avatar.draw({ text: '欧阳雪' })
+    assert.equal(format.mock.callCount(), 0)
+    delete slots.default
+    assert.match(await avatar.draw({ src: '' }), />欧阳</)
+    assert.equal(format.mock.callCount(), 1)
 })
 
 test('Avatar 文本切换到坏图再回退同一文本不播放动效，正常图片就绪后仅播放一次', async t => {

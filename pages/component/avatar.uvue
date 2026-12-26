@@ -59,7 +59,7 @@
 								<mio-space wrap gap="md">
 									<mio-space-item><mio-checkbox v-model:checked="playBorder" label="默认描边（计入尺寸）" /></mio-space-item>
 									<mio-space-item><mio-checkbox v-model:checked="useRootClass" label="外壳偏移（root-class）" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="useRootStyle" label="外壳轮廓（root-style）" /></mio-space-item>
+									<mio-space-item><mio-checkbox v-model:checked="useRootStyle" label="外壳透明度（root-style）" /></mio-space-item>
 								</mio-space>
 							</view>
 						</view>
@@ -236,7 +236,7 @@
 								<text class="mio-t-2xs mio-c-tertiary avatar-decor-caption">方圆同心框</text>
 							</view>
 							<view class="avatar-decor-cell">
-								<mio-badge dot>
+								<mio-badge dot :offset="[-7, 7]" bordered>
 									<mio-avatar :size="48" :src="avatars[9]" @click="decorClicks++" />
 								</mio-badge>
 								<text class="mio-t-2xs mio-c-tertiary avatar-decor-caption">Badge 红点</text>

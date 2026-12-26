@@ -270,7 +270,7 @@
 | 19 [`motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) | [入场落位通知、退场后重开、异步高度](#motiontransition-显隐过渡) | 折返保持插槽，离页收尾，Web 按当前帧交接 | `motionTransition.motion` 和 `frameRate` 继承与撤销 | [待验证](#动效与反馈) · Codex-MotionTransition · 2026-12-26 |
 | 20 [`mask`](../components/mio-mask/mio-mask.uvue) | 点击穿透与多层遮挡 | 与面板同进同退 | 必要动效下的遮挡时机 | [待核对](#弹层与提示) |
 | 21 [`modal`](../components/mio-modal/mio-modal.uvue) | 单按钮退出与确认加载 | 复测退场中重开 | 按钮布局、顺序与禁用例外 | [待核对](#弹层与提示) |
-| 22 [`avatar`](../components/mio-avatar/mio-avatar.uvue) | 图片失败、插槽和角标 | 复测圆角和内容切换 | [P5c 已接入](./mio-config-provider.md#p5b-与-p5c-验证记录)，复测尺寸和配色 | [待核对](#内容与布局) |
+| 22 [`avatar`](../components/mio-avatar/mio-avatar.uvue) | [文字宽度、渐变撤销、坏图回退和红点定位](#avatar-头像) | 圆角与装饰同步，插槽恢复时跳过临时内容 | [P5c](./mio-config-provider.md#p5b-与-p5c-验证记录) 尺寸、配色和动效撤销通过 | [待验证](#内容与布局) · Codex-Avatar · 2026-12-26 |
 
 **批末联测**　验证遮罩与弹窗同步、退场中重开、确认加载和单按钮退出。另测 Avatar 的坏图回退与 Badge 定位。
 
@@ -283,6 +283,15 @@
 - **偏好与回退**　[组件回归](../scripts/mio-tests/motion-transition.mjs)覆盖应用、局部、平台和实例逐层撤销，原生同步完成、迟到回调与兼容回退。减少动效和离页会结束在途动画，恢复不重播。刷新率在下次起播时读取。
 - **联测与构建**　Edge 159 的[裁剪页](../pages/component/image-cropper.uvue)用内置样图校验滑入后舞台坐标，取消后改为减少动态效果，头像导出 512 × 512。HBuilderV 5.38.2026112503-alpha 宿主和独立安装工程均通过五端编译。App 使用 Vapor 字节码，微信另过 WXML、WXS 和 WXSS 编译。
 - **运行**　Edge 159 复测 375px 浅色、320px 深色、触摸重开、配置撤销和[800px 滑动中断](../skills/cross-platform-pitfalls/references/web.md#底部滑入中断时位置跳动)。iPhone 17e / iOS 27.2 模拟器用独立包的通用时钟验证换预设、跳过入场、折返与[插槽释放](../skills/cross-platform-pitfalls/references/ios.md#插槽卸载后父级没有收到计数事件)。UIKit 原生测试另行通过。微信发行包用 Node 模拟[同步重开的视图提交](../skills/cross-platform-pitfalls/references/weixin.md#完整退场后同步重开隐藏状态没有提交)。Android、鸿蒙及微信实际运行、各端真机刷新率和功耗待测。
+
+### Avatar 头像
+
+2026-12-26，Codex-Avatar。保留公开属性、默认尺寸、字号和行高。[文字布局](../components/mio-avatar/core/avatar-layout.ts)允许文字使用描边内的完整宽度，估算宽度超出内径时才横向收窄。[示例](../pages/component/avatar.uvue)在 48px 圆头像上将红点向内偏移 7px，圆点中心落在轮廓上。
+
+- **内容切换**　插槽与图片地址同时变化时，按更新后的内容判断是否淡入。Vue 挂载测试中，图片已加载或默认插槽占用时，各更新备用文字 200 次，均未调用文字截取函数。回退显示最新文字。
+- **渐变与动效**　[渐变单独绘制](../skills/cross-platform-pitfalls/references/ios.md#渐变切回单色后仍显示旧背景)，切换背景保留图片、内容与装饰节点。模拟帧时钟下，33 个实例中连续切换一个头像 100 次，其余实例未重算文字尺寸。动画结束、切换到必要动效或卸载后，帧订阅均归零。
+- **验证**　[头像](../scripts/mio-tests/avatar.mjs)、[头像组](../scripts/mio-tests/avatar-group.mjs)、[配置](../scripts/mio-tests/config-avatar.mjs)与 [Badge](../scripts/mio-tests/badge.mjs) 共 110 项通过。配置类型、全库测试、两种包的依赖检查及独立安装包五端编译通过。移除未使用的排版类后，微信头像样式从 2,106 字节降为 986 字节。
+- **运行**　HBuilderV 5.38 Alpha，iPhone 17e / iOS 27.2 模拟器核对渐变往返、配置撤销、插槽、图片回退与恢复。Edge 159 在 375px 浅色与 320px 深色下核对红点位置，另测背景切换、坏图恢复、装饰点击、外壳样式撤销和圆角同步。36、48、64、80、96px 五档各测 28 组文本，含组合音标与宽符号，未见超宽。待 App 和微信真机复测字形、动效与功耗。
 
 ### 第六批 列表与菜单基础
 
@@ -464,7 +473,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | `divider` | [iOS 27.2 模拟器](#divider-分割线)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#divider-分割线) | 编译与插槽登记通过，待实测 |
 | `space` | [iOS 27.2 模拟器](#space-与-spaceitem)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#space-与-spaceitem) | [开发者工具 3.18.1 通过](#space-与-spaceitem)，待真机 |
 | `space-item` | [iOS 27.2 模拟器](#space-与-spaceitem)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#space-与-spaceitem) | [开发者工具 3.18.1 通过](#space-与-spaceitem)，待真机 |
-| [`avatar`](../pages/component/avatar.uvue) | 26.5 模拟器尺寸通过，待真机 | 12 真机尺寸通过 | 已编译，待实测 | Chrome 159 尺寸与圆角通过 | 开发者工具 3.18.2 尺寸通过，待真机 |
+| [`avatar`](../pages/component/avatar.uvue) | 26.5 模拟器尺寸、[27.2 模拟器渐变与回退](#avatar-头像)通过，待真机 | 12 真机尺寸通过 | 已编译，待实测 | Chrome 159 尺寸与圆角通过，Edge 159 [文字、渐变、回退与红点通过](#avatar-头像) | 开发者工具 3.18.2 尺寸通过，待真机 |
 | [`avatar-group`](../pages/component/avatar-group.uvue) | 26.5 模拟器两种模式尺寸通过，待真机 | 12 真机两种模式尺寸通过 | 已编译，待实测 | [首轮验证](./mio-avatar-group.md#首轮验证)，Chrome 159 组内形状、间距和展开通过 | 开发者工具 3.18.2 两种模式尺寸通过，待真机 |
 
 ### 导航与翻页

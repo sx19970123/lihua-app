@@ -2,6 +2,9 @@
 	<view class="mio-avatar" :class="props.rootClass" :style="[rootBoxStyle, groupMargin, resolvedRootStyle]" @click="onClick">
 		<view class="mio-avatar-frame" :style="frameStyle">
 			<view class="mio-avatar-clip" :style="clipStyle">
+				<!-- 渐变随绘制层一起移除，换底色时保留内容层和图片请求。 -->
+				<view v-if="surfaceColors.backgroundImage" class="mio-avatar-gradient"
+					:style="{ backgroundImage: surfaceColors.backgroundImage }" />
 				<view ref="contentEl" :flatten="false" class="mio-avatar-content">
 					<slot v-if="hasDefaultSlot" :color="foregroundColor" />
 					<image v-for="request in imageNodes" :key="request.id" class="mio-avatar-image"
@@ -36,7 +39,6 @@
 		AVATAR_DEFAULT_ICON,
 		AVATAR_DEFAULT_MAX_LENGTH,
 		formatAvatarText,
-		resolveAvatarContentKind,
 		resolveAvatarIconSize,
 		resolveAvatarInnerRadius,
 		resolveAvatarRadius,
@@ -110,8 +112,10 @@
 	})
 	// 请求中显示显式占位，但不把临时内容当成一次类型切换。
 	const contentKind = computed<AvatarContentKind | null>(() => {
+		if (hasDefaultSlot.value) return 'slot'
 		if (image.value?.status === 'pending') return null
-		return resolveAvatarContentKind(hasDefaultSlot.value, image.value?.status === 'loaded', displayText.value)
+		if (image.value?.status === 'loaded') return 'image'
+		return displayText.value !== '' ? 'text' : 'icon'
 	})
 	const iconSize = computed(() => resolveAvatarIconSize(innerSize.value))
 	const textMetrics = computed(() => resolveAvatarTextMetrics(innerSize.value, displayText.value))
@@ -144,9 +148,7 @@
 			// 用主题表面色描边隔开头像与外层悬停或按压背景。
 			style.borderColor = borderColor.value !== '' ? borderColor.value : 'var(--mio-emphasis-bg)'
 		}
-		if (surfaceColors.value.backgroundImage !== '') {
-			style.backgroundImage = surfaceColors.value.backgroundImage
-		} else if (surfaceColors.value.background !== '') {
+		if (surfaceColors.value.background !== '') {
 			style.backgroundColor = surfaceColors.value.background
 		}
 		return style
@@ -157,11 +159,13 @@
 	}))
 
 	const textStyle = computed(() => {
+		const { width, fontSize, lineHeight, scaleX } = textMetrics.value
 		const style: Record<string, string> = {
-			width: Math.max(0, innerSize.value - textMetrics.value.padX * 2) + 'px',
-			fontSize: textMetrics.value.fontSize + 'px',
-			lineHeight: textMetrics.value.lineHeight + 'px'
+			width: width + 'px',
+			fontSize: fontSize + 'px',
+			lineHeight: lineHeight + 'px'
 		}
+		if (scaleX < 1) style.transform = 'scaleX(' + scaleX + ')'
 		if (surfaceColors.value.foreground !== '') {
 			style.color = surfaceColors.value.foreground
 		}
@@ -203,6 +207,7 @@
 		}, 'ease-out')
 	})
 
+	// 插槽和图片地址可能同时改变，等插槽状态同步后再判断最终内容。
 	watch(contentKind, next => {
 		if (next == null) return
 		const prev = lastKind
@@ -224,7 +229,7 @@
 		} catch {
 			// 节点不可写时保留静态内容呈现。
 		}
-	})
+	}, { flush: 'post' })
 
 	/** 转发外层点击事件。 */
 	function onClick(event: unknown) {
@@ -233,8 +238,6 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/mio/typography.scss';
-
 	.mio-avatar {
 		position: relative;
 		box-sizing: border-box;
@@ -254,6 +257,15 @@
 		width: 100%;
 		height: 100%;
 		overflow: hidden;
+	}
+
+	.mio-avatar-gradient {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		pointer-events: none;
 	}
 
 	.mio-avatar-content {
