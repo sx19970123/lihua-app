@@ -35,6 +35,14 @@ const point: string | undefined = countTo.get('decimalSeparator')
 countTo.get('precision')
 // @ts-expect-error 时长由组件内置
 countTo.get('duration')
+const circle = useMioComponentConfig('progressCircle')
+const circleMotion: 'full' | 'essential' | undefined = circle.get('motion')
+const circleVariant: 'ring' | 'sector' | undefined = circle.get('variant')
+const circleValue: boolean | undefined = circle.get('showValue')
+// @ts-expect-error 数值只来自实例
+circle.get('percent')
+// @ts-expect-error 格式化由实例提供
+circle.get('valueFormatter')
 const progress = useMioComponentConfig('progress')
 const progressSize: MioSize | undefined = progress.get('size')
 const progressMotion: 'full' | 'essential' | undefined = progress.get('motion')

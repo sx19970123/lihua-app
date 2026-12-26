@@ -387,7 +387,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `count-to` | 4 | Codex-CountTo · 2026-12-23 | `motion` `frameRate` | `direction` `tabularDigits` `separator` `decimalSeparator` `trimTrailingZeros` | 默认 count 模式、方向自动、非等宽、不分组、小数点为 `.`、保留小数末尾零 | 待验证 | [平台覆盖、撤销与组合联测](./mio-component-polish.md#数值与互动)，待真机。排除起止值、模式、精度、补零、前后缀、时长与根样式 |
 | `count-down` | 4 | Codex-CountDown · 2026-12-24 | `motion` | `tabularDigits` | 默认向下滚动，非等宽数字，显示 HH:mm:ss | [待验证](./mio-component-polish.md#countdown-倒计时) | [默认数字](./mio-count-down.md#默认数字的配置)已测应用、平台、局部、显式 false 和逐层撤销，待真机。时长、截止时间、格式、自动启动和 animated 由实例决定 |
 | `progress` | 4 | Codex-Progress · 2026-12-25 | `size` `motion` | `color` `trackColor` `thick` `pressable` `showValue` `pulse` | 中档细条，主色，允许按压，显示文字读数，默认关闭脉冲 | [待验证](./mio-component-polish.md#progress-进度条) | [范围、进度、阶段、格式化、读数插槽和自定义高度](./mio-ui.md#进度条)由实例提供 |
-| `progress-circle` | 4 | — | `motion` | `variant` `color` `trackColor` | 默认 ring、primary，轨道自动配色。独立时默认 48px，附着时取短边 | 待认领 | 排除进度、阶段、格式化和自适应尺寸 |
+| `progress-circle` | 4 | Codex-ProgressCircle · 2026-12-26 | `motion` | `variant` `color` `trackColor` `showValue` | 默认 ring、primary。独立显示读数，图片遮罩保留白色，环心插槽优先保留圆环 | [待验证](./mio-component-polish.md#progresscircle-环形进度条) | [`progressCircle` 继承与撤销](../scripts/mio-tests/progress-circle-config.mjs)已覆盖。[范围、进度、阶段、状态、遮罩、格式化和自适应尺寸](./mio-ui.md#环形进度条)由实例提供 |
 | `button` | 5 | Codex-P5a | `size` `round` `disabled` | `opticalAlignment` `color` | medium，标准圆角，光学对齐开启，颜色随 type（默认 primary） | 已完成 | [验证记录](#p5a-验证记录)。排除 motion、type、loading、countdown、表单与开放能力，保留冷却锁定 |
 | `motion-transition` | 5 | — | `motion` `frameRate` | — | 默认 modal，入场离场均开启，刷新率仅用于支持的播放调用 | 待认领 | 排除显示状态、驱动、时间轴及回调 |
 | `mask` | 5 | — | `motion` | — | 默认覆盖 TabBar，淡入淡出 200ms | 待认领 | 排除可见性、透明模式、局部布局与外部驱动 |

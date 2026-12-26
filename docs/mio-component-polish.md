@@ -1,8 +1,8 @@
 # Mio UI 存量组件逐项打磨
 
-**第四批 · 17 [ProgressCircle 环形进度条](#progresscircle-环形进度条)已完成 Motion 迁移，整体打磨仍在进行。** 下一步核对[配置继承](./mio-config-provider.md#逐组件进度)，再联测数字与进度组件。各端编译、运行及真机缺口见[五端记录](#五端记录)。
+**第四批数字与进度已完成首轮打磨，下一项是[第五批 · 18 Button 按钮](#第五批-基础与显隐)。** [ProgressCircle](#progresscircle-环形进度条) 已与 CountTo、CountDown、Progress 同页联测。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
-01～16 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
+01～17 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
 
 [执行方法](#每批怎么做) · [15 批总览](./todo.md#开发顺序与工期) · [逐组件验收表](#逐组件验收表) · [全库组合回归](#全库组合回归) · [五端记录](#五端记录) · [已知功能缺口](./todo.md#重点完善) · [配置字段](./mio-config-provider.md#逐组件进度) · [工期估算](#工期与周计划)
 
@@ -210,7 +210,7 @@
 | 14 [`count-to`](../components/mio-count-to/mio-count-to.uvue) | [精度与事件](../scripts/mio-tests/count-to.mjs) | [连续改值、跨位与前后缀](#通知计数动效) | [方向、格式与动效偏好](./mio-config-provider.md#逐组件进度) | [待验证 · Codex-CountTo · 2026-12-23](#数值与互动) |
 | 15 [`count-down`](../components/mio-count-down/mio-count-down.uvue) | [后台恢复、换目标与到期次数](../scripts/mio-tests/count-down.mjs) | 整数滚动复用 CountTo，计时单独调度 | [等宽数字与动效降级](./mio-count-down.md#默认数字的配置) | [待验证 · Codex-CountDown · 2026-12-24](#countdown-倒计时) |
 | 16 [`progress`](../components/mio-progress/mio-progress.uvue) | [范围、阶段与读数插槽](./mio-ui.md#进度条) | [连续上报](../scripts/mio-tests/progress-frequency.mjs)、按压折返与分层云雾 | [形态、读数、颜色与动效](./mio-config-provider.md#逐组件进度) | [待验证 · Codex-Progress · 2026-12-25](#progress-进度条) |
-| 17 [`progress-circle`](../components/mio-progress-circle/mio-progress-circle.uvue) | [环内内容、换图与重试](./mio-ui.md#环形进度条) | [角度联动、整圆收尾与退场](../scripts/mio-tests/progress-circle-draw.mjs) | 样式、颜色与动效待核对 | [已迁移动效 · Codex-ProgressCircle · 2026-12-25](#progresscircle-环形进度条) |
+| 17 [`progress-circle`](../components/mio-progress-circle/mio-progress-circle.uvue) | [范围、环心、换图与重试](./mio-ui.md#环形进度条) | [动效降级、离屏与退场中断](../scripts/mio-tests/progress-circle-lifecycle.mjs) | [形态、读数、单色与动效](../scripts/mio-tests/progress-circle-config.mjs) | [待验证 · Codex-ProgressCircle · 2026-12-26](#progresscircle-环形进度条) |
 
 **批末联测**　在数字和进度动画中连续改值、置零、切后台再恢复，核对读数、末帧和结束事件。
 
@@ -248,12 +248,19 @@
 
 ### ProgressCircle 环形进度条
 
-2026-12-25，Codex-ProgressCircle。[环形进度条](./mio-ui.md#环形进度条)移除了组件专用的 Android 绘制层和各端 Canvas。入场、旋转、呼吸和退场由 Mio Motion 播放，平台执行层由 Motion 选择。配置继承留待单独核对。
+2026-12-25，Codex-ProgressCircle。[环形进度条](./mio-ui.md#环形进度条)移除了组件专用的 Android 绘制层和各端 Canvas。入场、旋转、呼吸和退场由 Mio Motion 播放，平台执行层由 Motion 选择。
 
 - **进度与收尾**　[一条进度轨道](../components/mio-progress-circle/core/sweep.ts)联动裁切角度和圆头。切到收尾时立即用完整圆面或圆环替换裁片。扇形只缩放内圆，圆环只在原轨道上旋转短弧。退场中重试会先还原节点再入场。
 - **回归**　[首帧与换向](../scripts/mio-tests/progress-circle-draw.mjs)、[阶段与量测](../scripts/mio-tests/progress-circle-lifecycle.mjs)和[属性与读数](../scripts/mio-tests/progress-circle.mjs)覆盖快速折返、隐藏、重试、动态尺寸和卸载。24 个循环实例在兼容路径共用一次帧请求，隐藏和卸载后归零。
 - **中断与换图**　Web 动态插入 160 × 112px 图片时，默认 48px 圆环调整为 56px，退场中移除图片后恢复独立圆环、读数或中心插槽。iOS 模拟器一次单帧截图只显示了部分退场圆环，后续用 768 帧录屏复核两种模式的正常退场、150ms 和 260ms 中断重试，未复现局部残留。六种尺寸从进行中切到收尾的首帧均已闭合。
 - **运行**　Edge 159 在 24、33、40、48、63、80px 六种尺寸下连续检查收尾前 10 帧，并用独立工程的[图片上传示例](../pages/component/progress-circle.uvue)验证失败重试、改尺寸、明暗主题和退场。iPhone 18 Pro 模拟器检查收尾闭合、内圆呼吸、短弧旋转与重试。HBuilderV 5.38.2026112503-alpha 宿主和独立安装工程通过五端编译，App 使用 Vapor 字节码。微信另通过 WXML、WXS、WXSS 编译。Android、鸿蒙、微信实际运行及各端真机功耗待复测。
+
+2026-12-26，Codex-ProgressCircle，完成首轮打磨和第四批联测。
+
+- **读数与配置**　与 Progress 共用范围换算。`percent` 和格式化函数前两参保持兼容，`#center` 和格式化第三参可读实际值。[配置回归](../scripts/mio-tests/progress-circle-config.mjs)覆盖应用、平台、局部、实例逐层撤销。环心插槽默认保留圆环，图片遮罩保留白色，浅图上的文字补一层环心底色。独立外壳从 48px 缩到 32px 时外径同步收窄，小环按内径缩短或隐藏默认文案。
+- **中断与功耗**　修复停报后离屏完成仍散开、减少动效时内圆停在缩小状态、退场中暂停或失败误播入场。App 停报后释放轮询，完成时单次复测，100ms 未返回则直接撤罩。模拟时钟验证连续 12 轮退场后，帧请求和尺寸订阅每轮都归零。初始已完成的图片即使改外壳也不再量测。
+- **回归**　环形进度 37 项、全库 `mio:test` 1587 项、配置类型与 `mio:check` 通过。宿主和独立安装工程均通过五端编译，微信另过 WXML、WXS 和 WXSS。Edge 159 实测三图在窗口下方 12px 时直接撤罩，回到屏内正常退场，六种外径收尾前 10 帧闭合。另测暂停续传、换图重试、局部配置撤销、明暗主题与减少动效。
+- **第四批联测**　Edge 159 和 iPhone 18 Pro 模拟器同页运行 CountTo、CountDown、Progress 和 ProgressCircle。124/200 页与 62% 对齐，连续改值、收尾、换图、切页期间完成再返回，遮罩没有重播，置零后数字与进度一致，两项计数结束事件各一次。微信开发者工具未登录，Android、鸿蒙及微信运行、真机帧率和功耗仍待测。
 
 ### 第五批 基础与显隐
 
@@ -498,7 +505,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | `refresh-scroll` | [iOS 27.2 模拟器](#refreshscroll-刷新与滚动)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 触摸、定位与插槽通过](#refreshscroll-刷新与滚动) | 编译及 WXML、WXSS 通过，待实测 |
 | `empty` | [iOS 27.2 模拟器](#empty-空状态)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 图文、插槽和换图通过](#empty-空状态) | 编译通过，待实测 |
 | [`progress`](#progress-进度条) | 模拟器六阶段、插槽、窄轨通过，待真机 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 触摸、键盘、离屏与配置撤销通过 | 编译通过，待登录实测 |
-| [`progress-circle`](#progresscircle-环形进度条) | 模拟器收尾、切换与重试通过，待真机 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 三图上传、换向和首帧闭合通过 | 编译及模板、样式检查通过，待运行 |
+| [`progress-circle`](#progresscircle-环形进度条) | 模拟器读数、收尾、重试与同页联测通过，待真机 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 三图换源、离屏、配置撤销和同页联测通过 | 编译及模板、样式检查通过，待登录实测 |
 | `image-cropper` | 待 | 待 | 待 | 待 | 待 |
 
 ### 数值与互动
@@ -572,11 +579,11 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 ## 工期与周计划
 
-截至 2026-12-25，按 12 月 21 日 Icon 初评至 25 日 Progress 首轮完成的 5 天计算，16 个组件完成首轮，平均每天 3.2 个。首发存量剩余 41 个，含正在打磨的 ProgressCircle。按相同速度约需 13 天。提交集中在 22～25 日，部分工作跨日，按记录跨度估算。
+截至 2026-12-26，首发存量 57 个组件中已有 17 个完成首轮，剩余 40 个。12 月 21 日至 25 日完成 16 个，按这 5 天平均每天 3.2 个估算，剩余约需 13 天。后续包含复杂手势与表单，分批工期另留复核时间。
 
 | 剩余工作 | 预计开发日 | 复核重点 |
 | --- | --- | --- |
-| 第 4 批收尾及第 5～7 批 | 4～5 | 复用配置试点与 Motion 迁移结果，联测弹窗、菜单、头像组和裁剪器 |
+| 第 5～7 批 | 4～5 | 复用配置试点与 Motion 迁移结果，联测弹窗、菜单、头像组和裁剪器 |
 | 第 8、10、11 批 | 4～5 | 多层手势、菜单异步返回、树的高度通知与旧过渡兼容 |
 | 第 12～15 批 | 6～8 | 日期边界、连续改值、组约束、键盘与提交 |
 

@@ -463,7 +463,7 @@ function formatFree({ max, value, phase, percent }: MioProgressContext) {
 
 - `#value` 替换内置文字，可读取 `min`、`max`、`value`、`percent`、`phase`、格式化后的 `text`、是否展开的 `expanded` 和当前层的 `color`。组件会在底轨和填充层分别绘制插槽，保持两份内容的排版一致，交互和业务副作用放在外部。
 - `showValue` 默认开启。`:show-value="false"` 同时隐藏内置文字和插槽。
-- 从旧版升级时，把 `valueFormatter(value, phase)` 改为 `valueFormatter({ percent, phase })` 可保留原百分比含义。使用自定义范围时，按需要选取实际值 `value`。圆形进度的格式化签名保持原样。
+- 从旧版升级时，把 `valueFormatter(value, phase)` 改为 `valueFormatter({ percent, phase })` 可保留原百分比含义。使用自定义范围时，按需要选取实际值 `value`。[环形进度条](#环形进度条)保留原来的前两个参数。
 
 **外观和动效**
 
@@ -476,13 +476,15 @@ function formatFree({ max, value, phase, percent }: MioProgressContext) {
 
 ### 环形进度条
 
-[`mio-progress-circle`](../components/mio-progress-circle/types.ts) 默认显示传统圆环。把图片放进默认插槽即可把进度叠在图片上，`mask` 会给图片加一层局部遮罩。上传、校验、失败和重试由页面控制。[环形进度条示例](../pages/component/progress-circle.uvue)可切换两种模式，比较头像、缩略图和横向封面上的效果。
+[`mio-progress-circle`](../components/mio-progress-circle/types.ts) 默认显示传统圆环。把图片放进默认插槽即可把进度叠在图片上，`mask` 会给图片加一层局部遮罩。上传、校验、失败和重试由页面控制。[环形进度条示例](../pages/component/progress-circle.uvue)可点击图片换图重传、暂停和继续上传、模拟失败并重试，也可以拖动滑块比较页数与百分比。
 
 ```vue
 <mio-progress-circle :value="62" />
 <mio-progress-circle :percent="76" :size="64" :thickness="8" status="warning" />
-<mio-progress-circle :value="pagesRead" :size="76" :stroke-width="4">
-  <template #center><text>{{ pagesRead }} 页</text></template>
+<mio-progress-circle :value="pagesRead" :max="200" :size="88" :stroke-width="4">
+  <template #center="{ value, max, color }">
+    <text class="mio-t-sm" :style="{ color }">{{ value }}/{{ max }}</text>
+  </template>
 </mio-progress-circle>
 
 <mio-progress-circle variant="sector" mask :value="uploaded" :phase="phase"
@@ -490,6 +492,15 @@ function formatFree({ max, value, phase, percent }: MioProgressContext) {
   <image :src="previewUrl" mode="aspectFill" style="width: 100%; height: 100%" />
 </mio-progress-circle>
 ```
+
+**数值与环心**
+
+- `value` 使用 `min` 到 `max` 的实际范围，越界时取最近的端点。默认范围为 0–100，端点无效或 `max <= min` 时恢复默认范围。兼容 Sard 的 `percent` 始终按 0–100 换算，同时传入时以 `value` 为准。例如上限为 200 页时，`:value="124"` 和 `:percent="62"` 都显示 62%。
+- `valueFormatter(percent, phase, context)` 保留原来两个参数。第三个参数提供 `min`、`max`、`value`、`percent` 和 `phase`。可用 `(_, __, { value }) => value + ' 页'` 显示实际页数。图形平滑追随时，环心始终读取当前值。
+- 独立圆环默认显示读数，包裹图片时可用 `show-value` 开启。内径不足 32px 时隐藏内置文字，32px 到不足 36px 时默认阶段文案缩为两字。`status` 可选 `success`、`warning`、`error`，只改变状态色和圆环图标，`failed` 优先。
+- `#center` 可读取上述五个字段和建议文字色 `color`。它会替换内置文字和状态图标，不受 `show-value` 控制，内容大小由调用方决定。提供插槽后默认保留圆环，即使上层配置了扇形。实例明确指定 `variant="sector"` 时隐藏环心。
+
+**阶段与动效**
 
 | 阶段 | 传统圆环 `ring` | 圆内扇形 `sector` |
 | --- | --- | --- |
@@ -500,14 +511,16 @@ function formatFree({ max, value, phase, percent }: MioProgressContext) {
 | `completed` | 独立时保留满环 | 独立时保留满圆 |
 | `failed` | 保留进度，显示失败色和图标 | 保留扇形比例，外环和扇形显示失败色 |
 
-- 各端共用 Mio Motion。普通视图通过裁切和旋转呈现进度，满格只显示一个完整圆面或圆环。无需 Canvas 或单独的 Android 环形进度插件。页面隐藏、离屏或系统开启减少动效时，持续动效停播。
-- `value` 范围为 0–100，兼容 Sard 的 `percent` 写法，同时传入时以 `value` 为准。连续上报时图形从当前位置追随，读数始终显示真实值。切到 `finishing` 或 `completed` 立即满格，单独上报 100 仍等待调用方确认完成。
-- 包裹内容时，切到 `completed` 后用 380ms 散开并撤去遮罩，保留原图。扇形的内圆先向中心收起。初始已完成、离屏或后台完成的任务不会在返回后重播退场。退场期间重试会立即恢复上传层。
+- `preparing` 取下限，`finishing` 和 `completed` 立即满格。仅上报上限仍等待调用方确认完成。各端用普通视图和 Mio Motion 绘制，无需 Canvas 或额外的 Android 插件。
+- 上表是 `motion="full"` 的默认效果。包裹内容时，切到 `completed` 后用 380ms 散开并撤去遮罩，保留原图。扇形的内圆先向中心收起。退场中重试会立即恢复上传层。
+- `motion="essential"` 保留追值、准备旋转和圆环收尾旋转，省去缩放与呼吸，完成时只淡出 160ms。支持系统减少动态效果检测的环境会停止动效、直接对齐目标。
+- 页面隐藏或进度离开视口时暂停循环。初始已完成、离屏或后台完成的任务不会在返回后重播退场。App 按窗口范围判断可见性，内部滚动容器的局部遮挡可能无法识别。
+
+**尺寸与颜色**
+
 - `size` 是外径。数字和 `40px` 指定像素，`50%` 取被包裹元素短边的一半。独立时默认 48px，最大 1024px。包裹内容时默认 `auto`，圆环取短边的 50% 并限制在 24–64px，扇形取 40% 并限制在 24–48px。外径和散开范围始终受短边约束。
-- `root-class` 和 `root-style` 作用于外壳。可由插槽内容撑起外壳，或直接指定外壳宽高。需要圆角裁切时把圆角设在外壳上。微信小程序动态改尺寸时可同步更新外壳样式以触发重新量测。
-- 线宽随外径缩放，`stroke-width` 指定像素，优先于 `thickness` 指定的百分比。圆环线宽上限为外径的 40%，扇形外框为 16%。`color` 和 `track-color` 支持语义色、预设色与 HEX 单色。扇形的轨道色控制外框。遮罩上默认用白色。
-- `status` 支持 `success`、`warning`、`error`，用于状态色和圆环中央的图标。它不会改动进度或触发退场，任务失败时优先显示失败状态。
-- 独立圆环默认显示读数，包裹图片时可用 `show-value` 开启。内径不足 32px 时隐藏文字。可传 `value-formatter(value, phase)` 设置短文案，或用 `#center` 替换内置文字和图标。扇形内部留给进度绘制。
+- `root-class` 和 `root-style` 作用于外壳。独立时，`root-style` 用数字或 px 设置的宽高和最大宽高会限制外径。其他相对单位或类名布局请配合 `size`。图片可撑起外壳，也可直接指定外壳宽高和裁切圆角。微信小程序动态改尺寸时可同步更新外壳样式触发量测。
+- 线宽随外径缩放，`stroke-width` 指定像素，优先于 `thickness` 指定的百分比。圆环线宽上限为外径的 40%，扇形外框为 16%。`color` 和 `track-color` 支持语义色、预设色与 HEX 单色。扇形的轨道色控制外框。图片遮罩默认保留白色进度，实例可显式指定颜色。
 
 ### 数字动效
 
@@ -796,7 +809,7 @@ function save() {
 
 ### 应用与局部配置
 
-应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[CountDown](../pages/component/count-down.uvue)、[Progress](../pages/component/progress.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue)、[AvatarGroup](../pages/component/avatar-group.uvue)、[Loading](../pages/component/loading.uvue)、[Empty](../pages/component/empty.uvue) 和 [RefreshScroll](../pages/component/refresh-scroll-local.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
+应用插件和局部 Provider 都可独立使用。[ConfigProvider 组件文档](../components/mio-config-provider/README.md)列出继承顺序、动态更新和撤销方式。[Icon](../pages/component/icon.uvue)、[Text](../pages/component/text.uvue)、[Divider](../pages/component/divider.uvue)、[Space](../pages/component/space.uvue)、[Badge](../pages/component/badge.uvue)、[Tag](../pages/component/tag.uvue)、[CountTo](../pages/component/count-to.uvue)、[CountDown](../pages/component/count-down.uvue)、[Progress](../pages/component/progress.uvue)、[ProgressCircle](../pages/component/progress-circle.uvue)、[Button](../pages/component/button.uvue)、[Switch](../pages/component/switch.uvue)、[Avatar](../pages/component/avatar.uvue)、[AvatarGroup](../pages/component/avatar-group.uvue)、[Loading](../pages/component/loading.uvue)、[Empty](../pages/component/empty.uvue) 和 [RefreshScroll](../pages/component/refresh-scroll-local.uvue) 已支持配置继承。自己的子组件也可以[按字段读取](../pages/component/config-provider.uvue)。其他组件见[逐组件进度](./mio-config-provider.md#逐组件进度)。`theme` 只传递语义色，尚不生成色板或写入 CSS 变量。
 
 **应用级**。在 `main.ts` 的 `createApp` 内安装一次。固定配置可直接写 `app.use(createMio({ size: 'medium' }))`。需要动态更新时传入 `reactive` 对象，需要整体替换时传入 ref 或 computed。
 
@@ -882,6 +895,10 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 **Progress 横向进度**
 
 `createMio({ progress: { thick: true, pulse: true, platform: { mp: { motion: 'essential' } } } })` 让[进度条](#进度条)默认使用粗条和脉冲，小程序采用单层扫光。也可配置 `size`、`pressable`、`showValue`、`color` 和 `trackColor`。`size` 与 `motion` 还可继承公共偏好。显式 `false` 可以关闭上层设置，移除实例属性或局部配置后恢复继承。[示例](../pages/component/progress.uvue)可切换「局部配置」对照默认效果。
+
+**ProgressCircle 环形进度**
+
+`createMio({ progressCircle: { variant: 'ring', color: 'purple', motion: 'essential' } })` 为[环形进度条](#环形进度条)设置默认形态、进度色和动效。也可配置 `trackColor` 和 `showValue`。省略 `motion` 时继承公共动效偏好。图片遮罩不继承配色，环心插槽默认保留圆环。实例属性优先，撤销后恢复继承。[示例](../pages/component/progress-circle.uvue)可切换「局部配置」查看效果。
 
 **Divider 线条偏好**
 

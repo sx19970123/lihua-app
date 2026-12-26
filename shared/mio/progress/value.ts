@@ -5,6 +5,8 @@ import type { MioProgressContext, MioProgressPhase, MioProgressValueProps } from
 const phaseText = { preparing: '准备中', finishing: '收尾中', completed: '已完成', failed: '失败' }
 const MAX_FILL_MS = 220
 
+type ProgressInput = MioProgressValueProps & { percent?: number }
+
 /** 仅显式进入收尾或完成才强制满格。失败按调用方保留的数值展示。 */
 export function progressValue(value: number | undefined, phase: MioProgressPhase, min = 0, max = 100) {
 	if (phase === 'preparing') return min
@@ -12,8 +14,20 @@ export function progressValue(value: number | undefined, phase: MioProgressPhase
 	return value != null && Number.isFinite(value) ? Math.max(min, Math.min(value, max)) : min
 }
 
+/** 反算百分比对应的实际值。精确保留端点，跨度溢出时用端点加权。 */
+function valueAtPercent(percent: number, min: number, max: number) {
+	if (min === 0 && max === 100) return percent
+	if (percent === 0) return min
+	if (percent === 100) return max
+	const span = max - min
+	const product = span * percent
+	if (Number.isFinite(product)) return min + product / 100
+	const ratio = percent / 100
+	return Number.isFinite(span) ? min + span * ratio : min * (1 - ratio) + max * ratio
+}
+
 /** 越界值截到端点。准备、收尾和完成时数值与轨道保持一致。 */
-export function progressContext(input: MioProgressValueProps): MioProgressContext {
+export function progressContext(input: ProgressInput): MioProgressContext {
 	const phase = input.phase ?? 'running'
 	let min = input.min ?? 0
 	let max = input.max ?? 100
@@ -21,7 +35,12 @@ export function progressContext(input: MioProgressValueProps): MioProgressContex
 		min = 0
 		max = 100
 	}
-	const value = progressValue(input.value, phase, min, max)
+	const current = input.value
+	if (current == null && input.percent != null) {
+		const percent = progressValue(input.percent, phase)
+		return { min, max, value: valueAtPercent(percent, min, max), percent, phase }
+	}
+	const value = progressValue(current, phase, min, max)
 	// 两个有限端点相减也可能溢出。先等比缩小跨度，再求比例。
 	const span = max - min
 	const ratio = Number.isFinite(span) ? (value - min) / span : (value / 2 - min / 2) / (max / 2 - min / 2)
@@ -50,7 +69,7 @@ export function useProgressFill(value: Readonly<Ref<number>>, phase: Readonly<Re
 }
 
 /** 读数和持续动效由真实进度决定，不受填充动画或组件是否离屏影响。 */
-export function useProgressValue(props: MioProgressValueProps, visible: Readonly<Ref<boolean>>) {
+export function useProgressValue(props: ProgressInput, visible: Readonly<Ref<boolean>>) {
 	const context = computed(() => progressContext(props))
 	const phase = computed(() => props.phase ?? 'running')
 	const value = computed(() => context.value.percent)

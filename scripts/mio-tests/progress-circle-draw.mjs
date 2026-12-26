@@ -148,13 +148,13 @@ test('极小扇形仍保留间隙，准备弧不碰轨道，圆环收尾短弧�
 })
 
 test('动态添加图片插槽后按短边量测，退场中撤下图片立即恢复独立圆环和中心内容', async t => {
-    const options = reactive({ image: false, center: false, phase: 'running' })
+    const options = reactive({ image: false, center: false, phase: 'running', showValue: undefined })
     const { find, frames, advance } = await mountMotionView(t, async (_, createMotion) => {
         const sweep = await view('mio-progress-circle/parts/circle-sweep', { createMotion })
         const component = await view('mio-progress-circle/mio-progress-circle', {
             createMotion, useMioTheme: () => ({ isDark: false }), onPageHide() {}, onPageShow() {}
         }, { 'circle-sweep': sweep })
-        return { render: () => h(component, { mask: true, value: 64, phase: options.phase }, {
+        return { render: () => h(component, { mask: true, value: 64, phase: options.phase, showValue: options.showValue }, {
             ...(options.image ? { default: () => h('image') } : {}),
             ...(options.center ? { center: () => h('custom-center') } : {})
         }) }
@@ -167,13 +167,20 @@ test('动态添加图片插槽后按短边量测，退场中撤下图片立即�
     assert.ok(find('image'))
     assert.ok(find('mio-progress-circle-mask'))
     assert.equal(find('mio-progress-circle-label'), null)
-    options.phase = 'completed'
+    options.showValue = true
     await nextTick()
+    assert.ok(find('mio-progress-circle-shade'))
+    assert.ok(find('mio-progress-circle-label'))
+    options.showValue = undefined
+    options.phase = 'completed'
+    // 等待退场前的 App 视口读数，然后从首帧开始计时。
+    await advance(0)
     await advance(170)
     assert.ok(+find('mio-progress-circle-layer').style.opacity < 1)
     Object.assign(options, { image: false, center: true })
     await advance(0)
     assert.equal(find('mio-progress-circle-mask'), null)
+    assert.equal(find('mio-progress-circle-shade'), null)
     assert.ok(find('custom-center'))
     assert.equal(+find('mio-progress-circle-layer').style.opacity, 1)
     assert.match(find('mio-progress-circle-face').style.transform, /scale\(1, 1\)/)
@@ -181,4 +188,32 @@ test('动态添加图片插槽后按短边量测，退场中撤下图片立即�
     options.center = false
     await nextTick()
     assert.ok(find('mio-progress-circle-label'))
+})
+
+test('环心插槽立即得到校正后的实际值、百分比和阶段，切换到扇形时移除', async t => {
+    const props = reactive({ min: -50, max: 150, value: 0, showValue: false })
+    const { find, advance } = await mountMotionView(t, async (_, createMotion) => {
+        const sweep = await view('mio-progress-circle/parts/circle-sweep', { createMotion })
+        const component = await view('mio-progress-circle/mio-progress-circle', {
+            createMotion, useMioTheme: () => ({ isDark: false }), onPageHide() {}, onPageShow() {}
+        }, { 'circle-sweep': sweep })
+        return { render: () => h(component, { ...props }, { center: ctx => h('reading', { ctx }) }) }
+    })
+    const color = find('reading').ctx.color
+    assert.ok(color)
+    assert.deepEqual(find('reading').ctx, { min: -50, max: 150, value: 0, percent: 25, phase: 'running', color })
+    props.value = 100
+    await advance(0)
+    assert.equal(find('reading').ctx.percent, 75)
+    assert.equal(angle(find('mio-circle-rotor')), 90)
+    props.phase = 'finishing'
+    await advance(0)
+    assert.deepEqual(find('reading').ctx, { min: -50, max: 150, value: 150, percent: 100, phase: 'finishing', color })
+    props.variant = 'sector'
+    await advance(0)
+    assert.equal(find('reading'), null)
+    Object.assign(props, { variant: 'ring', phase: 'failed', value: -100 })
+    await advance(0)
+    assert.equal(find('reading').ctx.value, -50)
+    assert.equal(find('mio-icon'), null)
 })

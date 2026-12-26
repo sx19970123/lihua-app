@@ -6,6 +6,7 @@ interface Sweep {
 	readonly animated: boolean
 }
 
+/** 已从视图树移除的节点不再接收旋转写入。 */
 function ready(node: UniElement | null): node is UniElement {
 	return !!node?.style?.setProperty && node.isConnected !== false
 }
@@ -32,6 +33,7 @@ export function useCircleSweep(props: Sweep, ring: Readonly<Ref<boolean>>, creat
 	let input: MotionValue | undefined
 	let revision = 0
 
+	/** 先使完成回调失效，保留节点时再同步目标角度。 */
 	function release(snap: boolean) {
 		revision++
 		const previous = fx, current = input

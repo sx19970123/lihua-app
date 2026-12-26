@@ -72,7 +72,7 @@ test('已完成的上传首次挂载、返回页面和后台完成后均不重�
 
 test('满格不会结束，扇形完成从当前呼吸尺寸收起，外环散开和遮罩淡出后停帧', async t => {
     const { state, set, tick, frames } = await fixture(t, { variant: 'sector', value: 100, mask: true })
-    assert.equal(state.value.value, 100)
+    assert.equal(state.percent.value, 100)
     assert.ok(state.shown.value)
     assert.equal(frames.size, 0)
     await set({ phase: 'finishing' })
@@ -97,11 +97,11 @@ test('满格不会结束，扇形完成从当前呼吸尺寸收起，外环散�
     await set({ phase: 'preparing' })
     assert.ok(state.arc.value)
     await tick(500)
-    assert.equal(state.value.value, 0)
+    assert.equal(state.percent.value, 0)
     assert.equal(scale(state.face.value), 1)
     assert.equal(frames.size, 1)
     await set({ phase: 'failed', value: 42 })
-    assert.equal(state.value.value, 42)
+    assert.equal(state.percent.value, 42)
     assert.equal(state.colors.value.icon, 'close')
     assert.equal(frames.size, 0)
 })
@@ -131,7 +131,7 @@ test('Android 退场中换图重试先重置旧节点，过期退场不能取消
         assert.ok(state.shown.value)
         assert.equal(frames.size, 1)
         await set({ phase: 'failed', value: 23 })
-        assert.equal(state.value.value, 23)
+        assert.equal(state.percent.value, 23)
         assert.equal(state.colors.value.icon, 'close')
         assert.equal(frames.size, 0)
     }
@@ -167,7 +167,7 @@ test('独立圆环离页暂停，回页从原角度继续，切换模式只保�
     assert.ok(state.arc.value)
     assert.equal(frames.size, 1)
     await set({ phase: 'completed' })
-    assert.equal(state.value.value, 100)
+    assert.equal(state.percent.value, 100)
     assert.equal(state.shown.value, true)
     assert.equal(state.label.value, '已完成')
     assert.equal(frames.size, 0)
@@ -407,4 +407,196 @@ test('图片收起至零宽立即停播，重测后按新尺寸恢复，后台�
     await tick(500)
     assert.equal(reads, count)
     assert.equal(frames.size, 0)
+})
+
+test('App 停报后不轮询，直接完成时按图片当前位置决定是否退场', async t => {
+    let top = 1200, reads = 0
+    const { state, set, tick, frames } = await fixture(t, { mask: true, value: 30 }, {
+        measure: async () => { reads++; return { ...box, top } }
+    })
+    await set({ value: 40 })
+    await tick(80)
+    await set({ value: 60 })
+    assert.equal(state.inView.value, false)
+    await tick(250)
+    const before = reads
+    await tick(2000)
+    assert.equal(reads, before)
+    await set({ phase: 'completed' })
+    assert.equal(state.shown.value, false)
+    assert.equal(frames.size, 0)
+    // 离屏期间停更，滚回后即使没有再上报也要正常退场。
+    await set({ phase: 'running', value: 5 })
+    await tick(500)
+    top = 20
+    await set({ phase: 'completed' })
+    assert.equal(state.leaving.value, true)
+    await tick(380)
+    assert.equal(state.shown.value, false)
+    assert.equal(frames.size, 0)
+})
+
+test('App 完成时量测迟到或不返回，不可遮住新任务或永久保留遮罩', async t => {
+    const pending = []
+    let hold = false
+    const { state, set, tick, frames } = await fixture(t, { mask: true, value: 33 }, {
+        measure: () => hold ? new Promise(resolve => pending.push(resolve)) : Promise.resolve(box)
+    })
+    hold = true
+    await set({ phase: 'completed' })
+    assert.equal(pending.length, 1)
+    await set({ phase: 'running', value: 15 })
+    await tick(320)
+    await set({ phase: 'completed' })
+    pending.shift()(box)
+    await tick(40)
+    assert.equal(frames.size, 0)
+    assert.equal(state.shown.value, true)
+    await tick(500)
+    assert.equal(state.shown.value, false)
+    pending.shift()(box)
+    await tick(500)
+    assert.equal(frames.size, 0)
+})
+
+test('系统减少动效归位扇形，恢复后重新呼吸。基础档停掉呼吸且退场只淡出', async t => {
+    const { state, tick, set, frames, reduced } = await fixture(t, { variant: 'sector', phase: 'finishing' })
+    const disk = state.piece.value
+    await tick(430)
+    assert.ok(scale(disk) < 1)
+    reduced.value = true
+    await tick(0)
+    assert.equal(scale(disk), 1)
+    assert.equal(frames.size, 0)
+    reduced.value = false
+    await tick(0)
+    await tick(430)
+    assert.ok(scale(disk) < 1)
+    await set({ motion: 'essential' })
+    assert.equal(scale(disk), 1)
+    assert.equal(frames.size, 0)
+    await set({ phase: 'completed' })
+    await tick(80)
+    assert.ok(+state.layer.value.style.opacity > 0 && +state.layer.value.style.opacity < 1)
+    assert.equal(state.face.value.style.transform, undefined)
+    assert.equal(scale(disk), 1)
+    await tick(80)
+    assert.equal(state.shown.value, false)
+    assert.equal(frames.size, 0)
+    await set({ phase: 'preparing' })
+    assert.equal(state.face.value.style.transform, undefined)
+    await tick(400)
+    assert.match(state.arc.value.style.transform, /rotate\(180deg\)/)
+    await set({ variant: 'ring', phase: 'finishing' })
+    assert.equal(frames.size, 1)
+    await set({ phase: 'completed' })
+    await tick(40)
+    await set({ phase: 'running', value: 50 })
+    assert.equal(+state.layer.value.style.opacity, 1)
+    assert.equal(frames.size, 0)
+})
+
+test('微信附图任务停报后仍能收到滚出视口的通知，完成后撤销订阅', async t => {
+    let report, subscriptions = 0
+    replace(t, 'createIntersectionObserver', () => ({
+        relativeToViewport() { return this },
+        observe(name, callback) { subscriptions++; report = callback },
+        disconnect() { subscriptions-- }
+    }))
+    const { state, set, tick, frames } = await fixture(t, { mask: true, value: 10 }, {
+        targets: new Set(['MP-WEIXIN'])
+    })
+    await set({ value: 30 })
+    await tick(40)
+    await set({ value: 40 })
+    await tick(500)
+    assert.equal(subscriptions, 1)
+    report({ intersectionRatio: 0 })
+    await tick(0)
+    await set({ phase: 'completed' })
+    assert.equal(state.shown.value, false)
+    assert.equal(subscriptions, 0)
+    assert.equal(frames.size, 0)
+})
+
+test('常驻的已完成图片不再量测，重试仅恢复一个尺寸观察器，退场和卸载都释放', async t => {
+    const observers = new Set()
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'UniResizeObserver')
+    globalThis.UniResizeObserver = class {
+        observe() { observers.add(this) }
+        disconnect() { observers.delete(this) }
+    }
+    t.after(() => original ? Object.defineProperty(globalThis, 'UniResizeObserver', original) : delete globalThis.UniResizeObserver)
+    let reads = 0
+    const { state, set, tick, frames, page, unmount } = await fixture(t, { phase: 'completed', mask: true }, {
+        targets: new Set(['WEB']), measure: async () => { reads++; return box }
+    })
+    await set({ rootStyle: { width: '88px' } })
+    assert.equal(reads, 0)
+    assert.equal(observers.size, 0)
+    for (let i = 0; i < 12; i++) {
+        await set({ phase: 'preparing' })
+        await tick(350)
+        assert.equal(observers.size, 1)
+        assert.equal(frames.size, 1)
+        await set({ phase: 'completed' })
+        assert.ok(state.leaving.value)
+        await tick(380)
+        assert.equal(frames.size, 0)
+        assert.equal(observers.size, 0)
+    }
+    page.hide()
+    await tick(50)
+    page.show()
+    await tick(500)
+    assert.equal(reads, 12)
+    await set({ phase: 'running' })
+    assert.equal(observers.size, 1)
+    unmount()
+    assert.equal(observers.size, 0)
+    assert.equal(frames.size, 0)
+})
+
+test('App 收起至零宽后重新展开时恢复视口跟踪，窗口边缘外不再循环', async t => {
+    let width = 88, top = 20, reads = 0
+    const { state, set, tick, frames } = await fixture(t, { phase: 'finishing' }, {
+        measure: async () => { reads++; return { ...box, width, top } }
+    })
+    assert.equal(frames.size, 1)
+    width = 0
+    await set({ rootClass: 'folded' })
+    await tick(250)
+    await tick(250)
+    assert.equal(frames.size, 0)
+    await tick(250)
+    const idle = reads
+    await tick(1000)
+    assert.equal(reads, idle)
+    top = 620
+    width = 100
+    await set({ rootClass: 'normal' })
+    assert.equal(state.metrics.value.diameter, 50)
+    await tick(250)
+    assert.equal(frames.size, 0)
+    top = 430
+    await tick(500)
+    assert.equal(frames.size, 1)
+    top = 620
+    await tick(250)
+    assert.equal(frames.size, 0)
+})
+
+test('退场中切到暂停或失败直接落位，清掉旧动画且不播放重试入场', async t => {
+    const { set, state, frames, tick } = await fixture(t, { phase: 'running', mask: true, value: 38 })
+    for (const phase of ['paused', 'failed']) {
+        await set({ phase: 'completed' })
+        await tick(120)
+        assert.equal(state.leaving.value, true)
+        await set({ phase })
+        assert.equal(state.leaving.value, false)
+        assert.equal(frames.size, 0)
+        assert.equal(+state.layer.value.style.opacity, 1)
+        assert.equal(scale(state.face.value), 1)
+        assert.equal(state.percent.value, 38)
+    }
 })

@@ -7,6 +7,7 @@ import type { EmptyProps } from '@/components/mio-empty/types'
 import type { MioLoadingProps } from '@/components/mio-loading/types'
 import type { MioRefreshScrollProps } from '@/components/mio-refresh-scroll/types'
 import type { MioBadgeProps } from '@/components/mio-badge/types'
+import type { MioProgressCircleProps, MioProgressCircleSlotProps } from '@/components/mio-progress-circle/types'
 import type { MioProgressProps, MioProgressSlotProps } from '@/components/mio-progress/types'
 import type { MioCountToProps } from '@/components/mio-count-to/types'
 import type { MioSpaceProps } from '@/components/mio-space/types'
@@ -74,6 +75,23 @@ const timed: MioCountToProps = { value: 4, duration: 180 }
 const formatted: MioCountToProps = { value: 4, formatter: String }
 // @ts-expect-error 不开放单位换算
 const abbreviated: MioCountToProps = { value: 4, notation: 'compact' }
+const circle: MioProgressCircleProps = {
+	min: -1, max: 1, value: 0, motion: 'full', valueFormatter: (percent, phase, { value }) => phase + value + percent
+}
+const legacyCircle: MioProgressCircleProps = { percent: 20, valueFormatter: (n, phase) => phase + n }
+const readCircle = ({ value, min, max, percent, phase, color }: MioProgressCircleSlotProps) =>
+	[value, min, max, percent, phase, color]
+check({ progressCircle: { color: 'purple', showValue: false, platform: { mp: { variant: 'sector', motion: 'essential' } } } })
+// @ts-expect-error 圆形外径只对实例有效
+check({ progressCircle: { size: 48 } })
+// @ts-expect-error 范围不进入默认配置
+check({ progressCircle: { min: 0 } })
+// @ts-expect-error 上传遮罩和图片绑定
+check({ progressCircle: { mask: true } })
+// @ts-expect-error 阶段由调用方决定
+check({ progressCircle: { platform: { web: { phase: 'failed' } } } })
+// @ts-expect-error 只支持圆环和扇形
+check({ progressCircle: { variant: 'bar' } })
 const progress: MioProgressProps = {
 	min: -10, max: 190, value: 57, phase: 'paused', size: 'medium',
 	valueFormatter: ({ value, max, min, phase, percent }) => [value, max, min, phase, percent].join(' ')

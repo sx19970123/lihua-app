@@ -82,6 +82,7 @@ export function createApp() {
 | [CountTo](../mio-count-to/types.ts) | `motion`、`frameRate`、`direction`、`tabularDigits`、`separator`、`decimalSeparator`、`trimTrailingZeros`。仅必要动效时直接显示目标值 |
 | [CountDown](../mio-count-down/types.ts) | `countDown.motion`、`tabularDigits`。只影响默认数字。时长、截止时间、格式、自动启动和滚动开关由实例控制 |
 | [Progress](../mio-progress/types.ts) | `progress.size`、`motion`、`thick`、`pressable`、`showValue`、`pulse`、`color`、`trackColor`。范围、阶段、格式化与轨道像素高度由实例提供 |
+| [ProgressCircle](../mio-progress-circle/types.ts) | `progressCircle.variant`、`motion`、`color`、`trackColor`、`showValue`。遮罩默认保留白色，环心插槽默认保留圆环。尺寸、遮罩、数值范围、阶段和格式化由实例决定 |
 | [Divider](../mio-divider/types.ts) | `type`、`hairline`。默认细实线，文案、溢出策略、方向和间距由实例决定 |
 | [Space](../mio-space/README.md) | `gap`。省略时继承，成对间距按水平、垂直整体替换。实例显式传 0 或 `none` 可关闭间距 |
 | [Button](../mio-button/types.ts) | `size`、`round`、`disabled`、`opticalAlignment`、`color` |

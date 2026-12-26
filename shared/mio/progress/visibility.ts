@@ -12,6 +12,8 @@ const BUFFER = 64
 
 interface VisibilityOptions {
 	waitForWebEntry?: boolean
+	/** 在可见区域外提前启动的距离，严格按窗口判定时传 0。 */
+	buffer?: number
 	/** App 已经要读取布局的组件可以复用同一次异步量测。 */
 	measure?: () => Promise<ElementBox | null>
 }
@@ -57,12 +59,19 @@ function intersects(box: ElementBox, view: Viewport, margin: number) {
 	return box.left < view.width + margin && box.left + box.width > -margin
 		&& box.top < view.height + margin && box.top + box.height > -margin
 }
+
+/** 一次性退场前确认元素仍在窗口内，静止等待期间无需保持轮询。 */
+export function progressInWindow(box: ElementBox | null) {
+	const view = viewport()
+	return validBox(box) && (!view || intersects(box, view, 0))
+}
 // #endif
 
 /** 只在动效生效期间跟踪视口。Web 的循环动效可等首次相交通知再起播，避免给离屏节点提交动画。 */
 export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, active: Readonly<Ref<boolean>>,
 	owner?: ComponentPublicInstance | null, selector = '.mio-progress-rail', options?: VisibilityOptions) {
 	const waitForWebEntry = options?.waitForWebEntry === true
+	const buffer = options?.buffer ?? BUFFER
 	const inView = ref(!waitForWebEntry)
 	watch([rail, active], ([element, enabled], _, cleanup) => {
 		if (!element || !enabled) {
@@ -98,8 +107,8 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 			let skip = false
 			if (view && validBox(box)) {
 				failures = 0
-				inView.value = intersects(box, view, BUFFER)
-				const far = !intersects(box, view, Math.max(BUFFER, view.height / 2))
+				inView.value = intersects(box, view, buffer)
+				const far = !intersects(box, view, Math.max(buffer, view.height / 2))
 				skip = far && distant?.top === box.top && distant.left === box.left
 				distant = far ? box : null
 			} else {
@@ -128,7 +137,7 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 			if (waitForWebEntry) inView.value = false
 			const webObserver = new IntersectionObserver(entries => {
 				if (current() && entries.length) inView.value = entries[entries.length - 1].isIntersecting !== false
-			}, { rootMargin: BUFFER + 'px' })
+			}, { rootMargin: buffer + 'px' })
 			dispose = () => webObserver.disconnect()
 			webObserver.observe(element)
 			// #endif
@@ -138,7 +147,7 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 			const observer = uni.createIntersectionObserver(weixinScope(owner), { initialRatio: 1, thresholds: [0, 0.001] })
 			if (!observer) return
 			dispose = () => observer.disconnect()
-			observer.relativeToViewport({ left: BUFFER, right: BUFFER, top: BUFFER, bottom: BUFFER })
+			observer.relativeToViewport({ left: buffer, right: buffer, top: buffer, bottom: buffer })
 				.observe(selector, entry => {
 					if (current()) inView.value = !Number.isFinite(entry.intersectionRatio) || entry.intersectionRatio > 0
 				})

@@ -4,6 +4,7 @@ import type { IconConfig } from '@/components/mio-icon/types'
 import type { TextConfig } from '@/components/mio-text/types'
 import type { CountToConfig } from '@/components/mio-count-to/types'
 import type { ProgressConfig } from '@/components/mio-progress/types'
+import type { ProgressCircleConfig } from '@/components/mio-progress-circle/types'
 import type { CountDownConfig } from '@/components/mio-count-down/types'
 import type { EmptyConfig } from '@/components/mio-empty/types'
 import type { LoadingConfig } from '@/components/mio-loading/types'
@@ -23,6 +24,7 @@ export interface MioComponentConfig {
 	countTo?: WithPlatform<CountToConfig>
 	countDown?: WithPlatform<CountDownConfig>
 	progress?: WithPlatform<ProgressConfig>
+	progressCircle?: WithPlatform<ProgressCircleConfig>
 	badge?: WithPlatform<BadgeConfig>
 	loading?: WithPlatform<LoadingConfig>
 	empty?: WithPlatform<EmptyConfig>

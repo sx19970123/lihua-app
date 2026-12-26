@@ -2,26 +2,44 @@ import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { circleMetrics } from './presentation'
-import type { MioProgressCircleProps } from '../types'
+import type { MioProgressCircleProps, MioProgressCircleVariant } from '../types'
 
-export function useCircleLayout(props: MioProgressCircleProps, attached: Readonly<Ref<boolean>>, visible: Readonly<Ref<boolean>>) {
+/** 独立模式的像素外壳可直接限制外径，不为静态圆环增加量测。 */
+function pixelLimit(size: string | number | undefined) {
+	const value = typeof size === 'string' ? Number(size.trim().match(/^(\d+(?:\.\d+)?)(?:px)?$/)?.[1]) : size
+	return value != null && Number.isFinite(value) && value >= 0 ? value : Infinity
+}
+
+/** 独立占位与图片量测共用同一份绘制尺寸。 */
+export function useCircleLayout(props: MioProgressCircleProps, variant: Readonly<Ref<MioProgressCircleVariant>>,
+	attached: Readonly<Ref<boolean>>, visible: Readonly<Ref<boolean>>) {
 	const root = shallowRef<UniElement | null>(null)
-	const shortSide = ref(0)
-	const metrics = computed(() => circleMetrics(props, attached.value ? shortSide.value : null))
-	const rootStyle = computed<ReturnType<typeof normalizeStyleObject>>(previous => {
+	// 首次量测未返回时仍可共用视口读数。明确收起后等尺寸恢复再订阅。
+	const shortSide = ref<number | null>(null)
+	const style = computed<ReturnType<typeof normalizeStyleObject>>(previous => {
 		const custom = normalizeStyleObject(props.rootStyle)
-		if (attached.value) {
-			if (!previous) return custom
-			const keys = Object.keys(custom)
-			return keys.length === Object.keys(previous).length && keys.every(key => custom[key] === previous[key])
-				? previous : custom
-		}
+		if (!previous) return custom
+		const keys = Object.keys(custom)
+		return keys.length === Object.keys(previous).length && keys.every(key => custom[key] === previous[key])
+			? previous : custom
+	})
+	const available = computed(() => {
+		const box = style.value
+		return Math.min(pixelLimit(box.width), pixelLimit(box.height),
+			pixelLimit(box.maxWidth ?? box['max-width']), pixelLimit(box.maxHeight ?? box['max-height']))
+	})
+	const metrics = computed(() => circleMetrics({
+		variant: variant.value, size: props.size, strokeWidth: props.strokeWidth, thickness: props.thickness
+	}, attached.value ? shortSide.value ?? 0 : null, attached.value ? undefined : available.value))
+	const collapsed = computed(() => attached.value ? shortSide.value === 0 : metrics.value.diameter === 0)
+	const rootStyle = computed(() => {
+		if (attached.value) return style.value
 		const size = metrics.value.diameter + 'px'
-		return { width: size, height: size, ...custom }
+		return { width: size, height: size, ...style.value }
 	})
 
-	// 同一轮挂载的尺寸和视口检查共用一次量测。新的布局可重新读取，不复用上一轮的坐标。
 	let request: { node: UniElement, result: ReturnType<typeof readElementRect> } | undefined
+	/** 同一轮尺寸和视口检查共享读数，下一次微任务后允许重新量测。 */
 	function measure() {
 		const node = root.value
 		if (!node || !visible.value) return Promise.resolve(null)
@@ -35,7 +53,7 @@ export function useCircleLayout(props: MioProgressCircleProps, attached: Readonl
 	// 只观察宿主，内部绝对定位的图层不参与量测。
 	watch([root, visible, attached], ([element, shown, wrapped], _, cleanup) => {
 		if (!wrapped) {
-			shortSide.value = 0
+			shortSide.value = null
 			return
 		}
 		if (!element || !shown) return
@@ -43,6 +61,7 @@ export function useCircleLayout(props: MioProgressCircleProps, attached: Readonl
 		let pending = false
 		let again = false
 		let retry: ReturnType<typeof setTimeout> | null = null
+		/** 保留最近一次有效尺寸，合并未返回期间的更新请求。 */
 		async function resize(attempt: number) {
 			if (stale) return
 			if (pending) {
@@ -65,6 +84,7 @@ export function useCircleLayout(props: MioProgressCircleProps, attached: Readonl
 				retry = setTimeout(() => resize(attempt + 1), 40 * (attempt + 1))
 			}
 		}
+		/** 主动量测替换尚未执行的补测。 */
 		function refresh() {
 			if (retry != null) clearTimeout(retry)
 			resize(0)
@@ -86,5 +106,5 @@ export function useCircleLayout(props: MioProgressCircleProps, attached: Readonl
 		refresh()
 	}, { flush: 'post' })
 
-	return { root, rootStyle, metrics, measure }
+	return { root, rootStyle, metrics, measure, collapsed }
 }
