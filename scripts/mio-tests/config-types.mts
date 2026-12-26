@@ -61,6 +61,15 @@ check({ mask: { contained: true } })
 check({ mask: { duration: 0 } })
 // @ts-expect-error 动效强度只有 full 和 essential 两档
 check({ mask: { motion: 'none' } })
+check({ modal: { buttonLayout: 'auto', reverseButtons: true, platform: { 'mp-weixin': { confirmVariant: 'danger' } } } })
+// @ts-expect-error 加载状态只由实例控制
+check({ modal: { confirmLoading: true } })
+// @ts-expect-error 关闭策略不跟随平台配置
+check({ modal: { platform: { web: { closeOnOverlay: true } } } })
+// @ts-expect-error 确认回调不进入外观配置
+check({ modal: { onConfirm: () => false } })
+// @ts-expect-error 排布只接受 auto、horizontal 或 vertical
+check({ modal: { buttonLayout: 'grid' } })
 const empty: EmptyProps = { text: '', icon: '', description: '没有匹配项', size: 'default' }
 check({ empty: { size: 'medium', platform: { app: { size: 'small' }, web: { size: 'large' } } } })
 // @ts-expect-error 旧值只用于兼容实例

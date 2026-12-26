@@ -391,7 +391,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `button` | 5 | Codex-P5a | `size` `round` `disabled` | `opticalAlignment` `color` | medium，标准圆角，光学对齐开启，颜色随 type（默认 primary） | 已完成 | [验证记录](#p5a-验证记录)。排除 motion、type、loading、countdown、表单与开放能力，保留冷却锁定 |
 | `motion-transition` | 5 | Codex-MotionTransition · 2026-12-26 | `motion` `frameRate` | — | 默认 modal，进退场均开启，起播时读取刷新率 | [待验证](./mio-component-polish.md#motiontransition-显隐过渡) | [应用、局部、平台与实例逐层撤销](../scripts/mio-tests/motion-transition.mjs)通过。显示状态、预设、全屏、进退场开关及驱动由实例控制 |
 | `mask` | 5 | Codex-Mask · 2026-12-26 | `motion` | — | 默认覆盖 tabBar，200ms 匀速渐变 | [待验证](./mio-component-polish.md#mask-遮罩) | [MaskConfig](../components/mio-mask/types.ts) 只继承动效强度。显隐、透明、零进度拦截、局部布局、覆盖范围、时长、曲线和跟手进度由宿主控制。数值轨道不读帧率。已测逐层撤销、在播切换与外部接管，待真机 |
-| `modal` | 5 | — | `motion` | `buttonLayout` `confirmVariant` `reverseButtons` | 默认自动排布，确认按钮 primary，顺序正常 | 待认领 | 排除文案、可见性、确认回调、加载及关闭策略 |
+| `modal` | 5 | Codex-Modal · 2026-12-26 | `motion` | `buttonLayout` `confirmVariant` `reverseButtons` | 默认自动排布，确认按钮 primary，横排在右、竖排在上 | [待验证](./mio-component-polish.md#modal-对话框) | [ModalConfig](../components/mio-modal/types.ts) 由模板和静态调用共用。局部配置包裹 ModalHost，文案、显隐、加载、回调与关闭策略留给实例 |
 | `avatar` | 5 | Codex-P5bc | `size` `motion` | `shape` `radius` `color` `background` `borderColor` `borderWidth` | 公共三档 48/64/80px，默认 64px 圆形，半径自算，secondary 配色，描边 0px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。专属尺寸还支持 xl 和像素值。排除 src、text、icon、maxLength |
 | `ripple` | 6 | — | — | — | 默认裁剪半径 0px，非实心 | 待认领 | 绘制层由调用方控制，波纹数据和节点不入配置 |
 | `list` | 6 | — | — | — | 仅承载列表内容和标题 | 待认领 | 无独立配置，行样式归 ListItem |

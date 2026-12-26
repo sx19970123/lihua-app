@@ -269,7 +269,7 @@
 | 18 [`button`](../components/mio-button/mio-button.uvue) | 长文案、加载与弹层出口 | 按压取消和原生反馈 | [P5a 已接入](./mio-config-provider.md#p5a-验证记录)，不读 motion | [待核对](#输入与操作) |
 | 19 [`motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) | [入场落位通知、退场后重开、异步高度](#motiontransition-显隐过渡) | 折返保持插槽，离页收尾，Web 按当前帧交接 | `motionTransition.motion` 和 `frameRate` 继承与撤销 | [待验证](#动效与反馈) · Codex-MotionTransition · 2026-12-26 |
 | 20 [`mask`](../components/mio-mask/mio-mask.uvue) | [按打开顺序命中、零进度拦截、底栏分界](#mask-遮罩) | Motion 数值轨道共用帧时钟，外部进度可直接接管 | `mask.motion` 逐层继承与撤销，面板离场前保留拦截 | [待验证](#弹层与提示) · Codex-Mask · 2026-12-26 |
-| 21 [`modal`](../components/mio-modal/mio-modal.uvue) | 单按钮退出与确认加载 | 复测退场中重开 | 按钮布局、顺序与禁用例外 | [待核对](#弹层与提示) |
+| 21 [`modal`](../components/mio-modal/mio-modal.uvue) | 屏幕居中、长内容滚动和二次确认 | 退场重开、加载保护与嵌套清理 | 动效、按钮排布、顺序和确认色 | [待验证](#modal-对话框) · Codex-Modal · 2026-12-26 |
 | 22 [`avatar`](../components/mio-avatar/mio-avatar.uvue) | [文字宽度、渐变撤销、坏图回退和红点定位](#avatar-头像) | 圆角与装饰同步，插槽恢复时跳过临时内容 | [P5c](./mio-config-provider.md#p5b-与-p5c-验证记录) 尺寸、配色和动效撤销通过 | [待验证](#内容与布局) · Codex-Avatar · 2026-12-26 |
 
 **批末联测**　验证遮罩与弹窗同步、退场中重开、确认加载和单按钮退出。另测 Avatar 的坏图回退与 Badge 定位。
@@ -291,6 +291,15 @@
 - **动效与配置**　[Motion 数值轨道](../components/mio-mask/core/mask-motion.ts)保留 200ms 匀速和弹窗的三次缓出。反向从当前暗度继续。外部跟手直接写入，切换 `motion` 不抢回进度。只继承 [`mask.motion`](./mio-config-provider.md#逐组件进度)，脚本轨道不消费刷新率。
 - **负载与恢复**　[组件测试](../scripts/mio-tests/mask.mjs)中 6 层同时渐变只保留 1 个待执行帧，静止、转透明、隐藏与卸载后为 0。透明状态跟手 101 次没有额外绘制。新页入栈延迟、悬浮栏未就绪或原生挂载失败时最多重试 3 次，旧回执不能覆盖新登记。帧请求失败立即落位。[鸿蒙窗口替身](../scripts/mio-tests/mask-harmony.mjs)中 3 层旋转时底栏量测从 3 次降为 1 次，悬浮栏从 94px 变为 100px 后，页内底边和窗口条带同时更新。
 - **运行**　HBuilderV 5.38.2026112503-alpha，宿主与独立发布包工程五端编译通过。Edge 159 在 320px 和 375px 下均验证了亮暗主题、正反叠开、底栏分区、透明与零进度拦截、减少动态效果和离页恢复。另测弹窗中途重开及 Sheet 叠层。iOS 27.2 模拟器验证[触摸与绘制分层](../skills/cross-platform-pitfalls/references/ios.md#遮罩接近透明时点击穿透)。独立工程连续 17 次点按覆盖手动进度、`keep-on` 撤销、首次显示、反向和配置回退。真实设备功耗和带插件基座的跨页联动待测。
+
+### Modal 对话框
+
+2026-12-26，Codex-Modal。[示例](../pages/component/modal.uvue)覆盖模板表单、底部插槽、单按钮提示、异步提交和二次确认。[静态调用](./mio-ui.md#对话框与二次确认)沿用页面宿主，同层按序出队，确认等待中可叠加子层，取消子层后保留原表单。
+
+- **位置与布局**　微信使用窗口原点换算屏幕中心，Web 按浏览器视口居中，App 读取页面内容区。标题正文一起滚动。自动排布按可用宽度和按钮字号判断，外壳自带内距时才量操作区。[布局回归](../scripts/mio-tests/modal-layout.mjs)覆盖横屏单侧安全区、窄面板、配置撤销与迟到量测。
+- **开关与清理**　[宿主测试](../scripts/mio-tests/modal.mjs)覆盖回调失败、取消重试、提前关闭、退场通知和卸载。[页面监听](../scripts/mio-tests/overlay-page.mjs)模拟同页挂卸 30 次，窗口与返回各注册一次。微信只注册窗口事件。
+- **运行**　HBuilderV 5.38，iPhone 17e / iOS 27.2 模拟器验证居中、退场中重开、同页二次确认和排队。Edge 验证发布包示例页，含触摸、滚轮、表单插槽和配置切换。320×320 视口叠加 16px 外壳内距，正文滚动到底时页面保持原位。
+- **待验证**　独立包五端已编译。微信编译产物用模拟窗口数据核对四组导航栏与底栏组合，待开发者工具及真机确认。App 真机还需复测侧滑返回、键盘弹收与原生玻璃，功耗和温升未测。
 
 ### Avatar 头像
 
@@ -508,7 +517,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
 | `mask` | [iOS 27.2 模拟器](#mask-遮罩)，Vapor 页内与 UIKit 条带分开验证，待真机 | Vapor 编译，待真机 | Vapor 编译、UTS 与 ArkTS 窗口替身，待真机 | Edge 159 亮暗主题与叠层通过 | 微信发行及 WXML、WXS、WXSS 编译，待真机 |
-| `modal` | 待 | 待 | 待 | 待 | 待 |
+| [`modal`](../pages/component/modal.uvue) | 27.2 模拟器居中、重开和二次确认通过 | 已编译，待实测 | 已编译，待实测 | Edge 触摸、滚动与嵌套通过 | 编译产物模拟导航与底栏坐标通过，待实测 |
 | `sheet` | 待 | 待 | 待 | 待 | 待 |
 | `sheet-stack` | 待 | 待 | 待 | 待 | 待 |
 | `tooltip` | 待 | 待 | 待 | 待 | 待 |

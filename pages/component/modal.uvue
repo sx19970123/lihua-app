@@ -44,11 +44,17 @@
 				</mio-space-item>
 				<mio-space-item>
 					<mio-card title="静态函数（Modal.show）">
-						<text class="demo-hint modal-hint-top">全局异步调用，支持确认按钮异步加载与在 Sheet 之上叠层。</text>
+						<text class="demo-hint modal-hint-top">二次确认中点取消可返回上一步。局部配置让未指定排布的弹窗竖排，确认按钮在下。</text>
 						<view class="demo-mt-md">
 							<mio-space direction="vertical" align="stretch" gap="sm">
 								<mio-space-item>
+									<mio-checkbox v-model:checked="localConfig" label="静态弹窗使用局部配置，减少动效" />
+								</mio-space-item>
+								<mio-space-item>
 									<mio-button text="打开确认对话框（异步 700ms）" variant="filled" block @click="openConfirm" />
+								</mio-space-item>
+								<mio-space-item>
+									<mio-button text="打开二次确认" type="default" block @click="openNested" />
 								</mio-space-item>
 								<mio-space-item>
 									<mio-button text="打开单按钮提示（showCancel=false）" type="default" block @click="openAlert" />
@@ -103,7 +109,9 @@
 			</view>
 		</mio-sheet>
 
-		<modal-host />
+		<mio-config-provider :config="hostConfig">
+			<modal-host />
+		</mio-config-provider>
 	</view>
 </template>
 
@@ -111,6 +119,7 @@
 	import { Modal } from '@/components/mio-modal/modal'
 	import ModalHost from '@/components/mio-modal/modal-host.uvue'
 	import type { ModalButtonLayout, ModalConfirmVariant } from '@/components/mio-modal/types'
+	import type { MioConfig } from '@/shared/mio/config'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 
 	const padPanel = ref(false)
@@ -131,6 +140,10 @@
 	const reverse = ref(false)
 	const showCancel = ref(true)
 	const closeOnOverlay = ref(false)
+	const localConfig = ref(false)
+	const hostConfig = computed<MioConfig | undefined>(() => localConfig.value ? {
+		modal: { buttonLayout: 'vertical', reverseButtons: true, motion: 'essential' }
+	} : undefined)
 	const result = ref('')
 
 	const layoutOptions = [
@@ -149,6 +162,7 @@
 
 	const wait = () => new Promise<void>(resolve => { setTimeout(resolve, 700) })
 
+	/** 保存期间保留表单，防止重复提交。 */
 	async function save() {
 		if (saving.value) return
 		saving.value = true
@@ -158,12 +172,14 @@
 		result.value = `已保存${memo.value ? '（' + memo.value + '）' : ''}`
 	}
 
+	/** 插槽触发确认后，由调用方完成关闭。 */
 	function onCustomConfirm(confirm: () => void) {
 		confirm()
 		customVisible.value = false
 		result.value = '自定义页脚：已点击立即体验'
 	}
 
+	/** 这里显式传入排布和顺序，优先于宿主的局部配置。 */
 	async function openConfirm() {
 		const answer = await Modal.show({
 			title: confirmVariant.value === 'danger' ? '确认删除记录？' : '确认提交更改？',
@@ -184,8 +200,25 @@
 		result.value = answer.action === 'confirm' ? 'Modal.show：已确认' : 'Modal.show：已取消'
 	}
 
+	/** 第二次确认取消时，返回 false 让第一次确认留在原处。 */
+	async function openNested() {
+		const answer = await Modal.show({
+			title: '提交当前设置？', content: '下一步可以再次核对。', confirmText: '下一步', backBehavior: 'close',
+			onConfirm: async () => {
+				const child = await Modal.show({
+					title: '确认同步设置？', content: '同步后，其他设备也会使用这份设置。',
+					confirmText: '确认并提交', cancelText: '上一步', backBehavior: 'close',
+					rootClass: panelClass.value, rootStyle: panelStyle.value
+				})
+				return child.action === 'confirm'
+			}
+		})
+		result.value = answer.action === 'confirm' ? '二次确认已通过' : '已取消提交'
+	}
+
+	/** 单按钮也允许点击遮罩关闭，分别记录两种结果。 */
 	async function openAlert() {
-		await Modal.show({
+		const answer = await Modal.show({
 			title: '系统提示',
 			content: '当前版本已是最新配置，无需额外操作。',
 			confirmText: '知道了',
@@ -195,7 +228,7 @@
 			rootStyle: panelStyle.value,
 			closeOnOverlay: true
 		})
-		result.value = '单按钮提示：已阅'
+		result.value = answer.action === 'confirm' ? '单按钮提示：已阅' : '单按钮提示：已关闭'
 	}
 </script>
 

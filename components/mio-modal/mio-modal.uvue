@@ -2,7 +2,7 @@
 	<!-- 遮罩和面板共用固定层，避免 iOS 将下层抽屉排到遮罩上方。 -->
 	<view v-if="rendered" :flatten="false" class="mio-modal-layer mio-overflow-visible" :style="layerStyle">
 		<!-- 遮罩先于面板结束渐变时，仍拦截页面和原生栏，直到面板卸载。 -->
-		<mio-mask contained keep-on ref="mask" :visible="!grouped && entered"
+		<mio-mask contained keep-on ref="mask" :motion="resolvedMotion" :visible="!grouped && entered"
 			:duration="entered ? transitionDurations.modal.enter : transitionDurations.modal.leave" easing="ease-out" @click="onOverlay" />
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 面板和遮罩是兄弟节点，面板内的滑动需要在这里拦住。 -->
@@ -13,29 +13,35 @@
 		<view class="mio-modal-panel mio-overflow-visible"
 			:style="panelStyle" @click.stop>
 		<!-- #endif -->
-			<mio-motion-transition :show="visible" name="modal" @enter="onEnter" @after-enter="finishEnter" @after-leave="finishClose">
+			<mio-motion-transition :show="visible" name="modal" :motion="resolvedMotion"
+				@enter="onEnter" @after-enter="finishEnter" @after-leave="finishClose">
 				<modal-surface :root-class="props.rootClass" :root-style="props.rootStyle" :active="glassEnabled" :tint-color="glassTint">
 					<!-- 退场只拦截交互，保留按钮原有颜色和加载状态。 -->
 					<view class="mio-modal-content mio-overflow-visible" :class="entered ? '' : 'mio-modal-inactive'">
-						<view v-if="title !== '' || slots.title" class="mio-modal-heading">
-							<slot name="title">
-								<text class="mio-modal-title">{{ title }}</text>
-							</slot>
-						</view>
-						<scroll-view v-if="content !== '' || slots.default" class="mio-modal-body"
-							:class="title !== '' || slots.title ? 'mio-modal-body-after-title' : ''" direction="vertical">
-							<slot>
-								<text class="mio-modal-text">{{ content }}</text>
-							</slot>
+						<!-- 标题与正文共用滚动空间，长标题不会挤掉正文，操作栏始终可见。 -->
+						<scroll-view v-if="title !== '' || slots.title || content !== '' || slots.default"
+							class="mio-modal-scroll" direction="vertical">
+							<view v-if="title !== '' || slots.title" class="mio-modal-heading">
+								<slot name="title">
+									<text class="mio-modal-title">{{ title }}</text>
+								</slot>
+							</view>
+							<view v-if="content !== '' || slots.default" class="mio-modal-body"
+								:class="title !== '' || slots.title ? 'mio-modal-body-after-title' : ''">
+								<slot>
+									<text class="mio-modal-text">{{ content }}</text>
+								</slot>
+							</view>
 						</scroll-view>
 						<view class="mio-modal-footer mio-overflow-visible">
 							<slot name="footer" :confirm="confirm" :cancel="cancel" :confirmLoading="displayConfirmLoading"
-								:confirmVariant="confirmVariant">
-								<view class="mio-modal-actions mio-overflow-visible" :class="actionsClass">
+								:confirmVariant="resolvedVariant">
+								<view ref="actionsEl" class="mio-modal-actions mio-overflow-visible"
+									:class="verticalButtons ? 'mio-modal-actions-vertical' : 'mio-modal-actions-horizontal'">
 									<view v-for="(action, index) in actions" :key="action" class="mio-modal-action mio-overflow-visible"
 										:class="[actionWidthClass, index === 0 ? '' : actionGapClass]">
 										<!-- 单按钮弹窗可能只有确认能退出，内置操作只受弹窗自身的加载状态限制。 -->
-										<mio-button v-if="action === 'confirm'" :text="confirmText" :color="confirmVariant"
+										<mio-button v-if="action === 'confirm'" :text="confirmText" :color="resolvedVariant"
 											:glass="confirmGlass" :loading="displayConfirmLoading" :disabled="false"
 											round block @click="confirm" />
 										<mio-button v-else :text="cancelText" type="default" :glass="cancelGlass"
@@ -63,23 +69,27 @@
 	import { useBackManager } from '@/utils/mio/components/back-manager'
 	import { nextOverlayLayer, OVERLAY_PRIORITY } from '@/utils/mio/components/overlay-layer'
 	import { useFormFactor, WIDE_MIN } from '@/utils/mio/form-factor'
-	import { MIO_GAP_2XL } from '@/utils/mio/tokens'
+	import { MIO_GAP_2XL, MIO_GLASS_TINT } from '@/utils/mio/tokens'
 	import { resolveColors } from '@/utils/mio/components/color'
-	import { resolveGlassOptions } from '@/utils/mio/components/glass'
-	import type { GlassOptions } from '@/utils/mio/components/glass'
-	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
+	import { resolveGlassOptions, type GlassOptions } from '@/utils/mio/components/glass'
 	import { useMioTheme } from '@/utils/mio/theme'
-	import type { ModalProps, ModalAction, ModalConfirmVariant } from './types'
+	import { fitModalHeight } from './core/layout'
+	import { useModalActions } from './core/actions'
+	import type { ModalProps, ModalConfirmVariant } from './types'
 
 	const props = withDefaults(defineProps<ModalProps & { rootClass?: string, rootStyle?: StyleValue }>(), {
 		visible: false, title: '', content: '', confirmText: '确定', cancelText: '取消',
-		showCancel: true, buttonLayout: 'auto', reverseButtons: false,
-		confirmVariant: 'primary', backBehavior: 'block', closeOnOverlay: false,
-		confirmLoading: false
+		showCancel: true, reverseButtons: undefined, backBehavior: 'block', closeOnOverlay: false, confirmLoading: false
 	})
 	const emit = defineEmits<{
+		/** 取消时通知调用方关闭弹窗。 */
 		(e: 'update:visible', visible: boolean): void
-		(e: 'confirm' | 'cancel' | 'closed'): void
+		/** 请求确认，模板调用由外部决定是否关闭。 */
+		(e: 'confirm'): void
+		/** 取消按钮、遮罩或系统返回触发取消。 */
+		(e: 'cancel'): void
+		/** 面板退场结束。 */
+		(e: 'closed'): void
 	}>()
 	defineSlots<{
 		title(): unknown
@@ -88,7 +98,6 @@
 	}>()
 	const slots = useSlots()
 	const theme = useMioTheme()
-	const screenGutter = MIO_GAP_2XL
 	const rendered = ref(false)
 	const entered = ref(false)
 	const displayConfirmLoading = ref(false)
@@ -101,39 +110,10 @@
 	const grouped = computed(() => scope?.groupMask() ?? false)
 	provide(MOTION_TRANSITION_SCOPE, scope)
 
-	const glass = computed(() => resolveGlassOptions(props.glass))
-	const glassEnabled = computed(() => glass.value.enabled)
-	const glassTint = computed(() => glass.value.tintColor ?? MIO_GLASS_TINT)
-	const cancelGlass = computed<GlassOptions>(() => ({ ...props.glass, enabled: glassEnabled.value, interactive: true, tintColor: glass.value.tintColor }))
-	const confirmGlass = computed<GlassOptions>(() => ({
-		...cancelGlass.value,
-		tintColor: resolveColors(props.confirmVariant, theme.isDark)?.base ?? glassTint.value
-	}))
-	// 自动模式以 6 个全角字符为界，ASCII 字符按半宽估算。
-	function isLongButtonLabel(label: string): boolean {
-		let units = 0
-		for (const char of label) {
-			if (char === '\n' || char === '\r') return true
-			units += char.charCodeAt(0) <= 127 ? 1 : 2
-			if (units > 12) return true
-		}
-		return false
-	}
-	const verticalButtons = computed(() => {
-		if (props.buttonLayout !== 'auto') return props.buttonLayout === 'vertical'
-		return props.showCancel && (isLongButtonLabel(props.confirmText) || isLongButtonLabel(props.cancelText))
-	})
-	const actions = computed<ModalAction[]>(() => {
-		if (!props.showCancel) return ['confirm']
-		const confirmFirst = (verticalButtons.value) !== props.reverseButtons
-		return confirmFirst ? ['confirm', 'cancel'] : ['cancel', 'confirm']
-	})
-	const actionsClass = computed(() => verticalButtons.value ? 'mio-modal-actions-vertical' : 'mio-modal-actions-horizontal')
-	const actionWidthClass = computed(() => verticalButtons.value ? 'mio-modal-action-full' : 'mio-modal-action-equal')
-	const actionGapClass = computed(() => verticalButtons.value ? 'mio-modal-action-below' : 'mio-modal-action-beside')
-
 	const formFactor = useFormFactor()
+	// #ifdef APP
 	const page = getCurrentInstance()?.proxy?.$page as UniPage | null | undefined
+	// #endif
 	const windowInfo = computed(() => {
 		void formFactor.events.value
 		void rendered.value
@@ -141,9 +121,9 @@
 	})
 	const verticalLayout = computed(() => {
 		const win = windowInfo.value
-		const screenHeight = win.screenHeight
+		let screenHeight = win.screenHeight
 		let origin = win.windowTop ?? 0
-		let height = formFactor.height.value
+		let height = win.windowHeight > 0 ? win.windowHeight : formFactor.height.value
 		let topBar = 0
 		let bottomBar = 0
 		let safeBottom = win.safeAreaInsets?.bottom ?? 0
@@ -151,59 +131,78 @@
 		const body = page?.pageBody
 		origin = body?.top ?? origin
 		if (body != null && body.height > 0) height = body.height as number
-		safeBottom = page?.safeAreaInsets.bottom ?? safeBottom
+		safeBottom = page?.safeAreaInsets?.bottom ?? safeBottom
+		// #endif
+		// #ifdef MP-WEIXIN
+		// 微信 fixed 从窗口上沿开始，screenTop 包含原生导航栏，自定义导航时可以为零。
+		if (Number.isFinite(win.screenTop) && win.screenTop >= 0) origin = win.screenTop
+		else if (origin === 0) screenHeight = height
 		// #endif
 		// #ifdef WEB
+		// 浏览器视口包含页内的导航栏和底栏。
 		topBar = origin
 		bottomBar = win.windowBottom ?? 0
 		origin = 0
 		height += topBar + bottomBar
+		screenHeight = height
 		// #endif
-		const top = Math.max(topBar, (win.safeAreaInsets?.top ?? 0) - origin) + screenGutter
+		const topInset = Math.max(topBar, (win.safeAreaInsets?.top ?? 0) - origin)
 		const outsideBottom = Math.max(0, screenHeight - origin - height)
-		const bottom = Math.max(bottomBar, safeBottom - outsideBottom) + screenGutter
-		const available = height - top - bottom
-		if (available <= 0) return { top, bottom, maxHeight: 0 }
-		// fixed 的原点可能在原生导航栏下方。先换算屏幕中点，再在页面可用范围内居中。
-		const center = screenHeight > 0 ? screenHeight / 2 - origin : height / 2
-		const offset = center - (top + available / 2)
-		const shift = Math.max(-available / 4, Math.min(offset, available / 4))
-		return {
-			top: top + 2 * Math.max(0, shift),
-			bottom: bottom + 2 * Math.max(0, -shift),
-			maxHeight: available - 2 * Math.abs(shift)
-		}
+		const bottomInset = Math.max(bottomBar, safeBottom - outsideBottom)
+		return fitModalHeight(height, screenHeight, origin, topInset, bottomInset)
+	})
+	// 横屏安全区可能只有一侧有刘海，两侧取相同留白才能对齐屏幕中点。
+	const horizontalGutter = computed(() => {
+		const { left = 0, right = 0 } = windowInfo.value.safeAreaInsets ?? {}
+		return Math.max(left, right) + MIO_GAP_2XL
 	})
 	const layerStyle = computed(() => {
-		const { left = 0, right = 0 } = windowInfo.value.safeAreaInsets ?? {}
+		const gutter = horizontalGutter.value
 		const vertical = verticalLayout.value
-		return 'z-index:' + layer.value + ';padding-left:' + (left + screenGutter) + 'px;padding-right:' + (right + screenGutter)
+		return 'z-index:' + layer.value + ';padding-left:' + gutter + 'px;padding-right:' + gutter
 			+ 'px;padding-top:' + vertical.top + 'px;padding-bottom:' + vertical.bottom + 'px'
 	})
-	const panelStyle = computed(() => {
-		const insets = windowInfo.value.safeAreaInsets
-		const windowWidth = formFactor.width.value
+	const panelWidth = computed(() => {
+		const win = windowInfo.value
+		const windowWidth = win.windowWidth > 0 ? win.windowWidth : formFactor.width.value
 		const defaultWidth = windowWidth > 0 && windowWidth < WIDE_MIN ? 350 : 320
 		const requestedWidth = props.width
 		const target = requestedWidth != null && Number.isFinite(requestedWidth) && requestedWidth > 0
 			? requestedWidth
 			: defaultWidth
-		const available = windowWidth - (insets?.left ?? 0) - (insets?.right ?? 0) - 2 * screenGutter
-		const width = windowWidth > 0 ? Math.max(0, Math.min(target, available)) : target
+		const available = windowWidth - 2 * horizontalGutter.value
+		return windowWidth > 0 ? Math.max(0, Math.min(target, available)) : target
+	})
+	const panelStyle = computed(() => {
 		const availableHeight = verticalLayout.value.maxHeight
 		const maxHeightStyle = availableHeight > 0 ? ';max-height:' + availableHeight + 'px' : ''
-		return 'width:' + width + 'px' + maxHeightStyle
+		return 'width:' + panelWidth.value + 'px' + maxHeightStyle
 	})
 
+	const { resolvedVariant, resolvedMotion, verticalButtons, actions, actionsEl, settled, actionWidthClass, actionGapClass } =
+		useModalActions(props, panelWidth)
+	const glass = computed(() => resolveGlassOptions(props.glass))
+	const glassEnabled = computed(() => glass.value.enabled)
+	const glassTint = computed(() => glass.value.tintColor ?? MIO_GLASS_TINT)
+	const cancelGlass = computed<GlassOptions>(() => ({ ...props.glass, enabled: glassEnabled.value, interactive: true, tintColor: glass.value.tintColor }))
+	const confirmGlass = computed<GlassOptions>(() => ({
+		...cancelGlass.value,
+		tintColor: resolveColors(resolvedVariant.value, theme.isDark)?.base ?? glassTint.value
+	}))
+
+	/** 入场起播后开放操作，同时触发独立遮罩。 */
 	function onEnter() {
 		entered.value = true
 	}
 
 	/** 面板提前落位时同步结束遮罩补间，跳过入场也要等遮罩挂载。 */
 	function finishEnter() {
-		if (props.visible && entered.value) mask.value?.setProgress?.(1)
+		if (!props.visible || !entered.value) return
+		settled.value = true
+		mask.value?.setProgress?.(1)
 	}
 
+	/** 忽略重开前的退场通知，卸载后再让宿主出队。 */
 	function finishClose() {
 		if (props.visible) return
 		rendered.value = false
@@ -211,16 +210,19 @@
 		emit('closed')
 	}
 
+	/** 仅受理显示中且未加载的确认。 */
 	function confirm() {
 		if (props.visible && entered.value && !props.confirmLoading) emit('confirm')
 	}
 
+	/** 统一处理按钮、遮罩和返回键的取消请求。 */
 	function cancel() {
 		if (!props.visible || !entered.value || props.confirmLoading) return
 		emit('update:visible', false)
 		emit('cancel')
 	}
 
+	/** 遮罩关闭仅在实例显式允许时生效。 */
 	function onOverlay() {
 		if (props.closeOnOverlay) cancel()
 	}
@@ -241,6 +243,7 @@
 
 	watch(() => props.visible, (visible: boolean) => {
 		entered.value = false
+		settled.value = false
 		if (visible) {
 			displayConfirmLoading.value = props.confirmLoading
 			if (!rendered.value) layer.value = nextOverlayLayer()
@@ -276,18 +279,27 @@
 	}
 
 	.mio-modal-inactive { pointer-events: none; }
-	.mio-modal-heading { flex-shrink: 0; }
+	.mio-modal-scroll {
+		min-height: 0;
+		flex-shrink: 1;
+	}
+
+	/* #ifdef WEB */
+	/* 面板留白和操作栏在正文滚动区外，手势与滚轮也要止于整屏固定层。 */
+	.mio-modal-layer {
+		overflow: hidden;
+		overscroll-behavior: contain;
+	}
+	.mio-modal-scroll :deep(.uni-scroll-view) { overscroll-behavior-y: contain; }
+	/* #endif */
+
+	.mio-modal-heading, .mio-modal-body { flex-shrink: 0; }
 	.mio-modal-title {
 		text-align: left;
 		font-weight: 600;
 		font-size: var(--mio-text-lg);
 		line-height: var(--mio-leading-lg);
 		color: var(--mio-emphasis-color);
-	}
-
-	.mio-modal-body {
-		min-height: 0;
-		flex-shrink: 1;
 	}
 
 	.mio-modal-body-after-title { margin-top: var(--mio-gap-lg); }

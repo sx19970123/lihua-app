@@ -8,6 +8,16 @@
 
 [Web 执行层](../../../shared/mio/motion/platform/web/web.ts)在取消前提供同组动画的 `currentTime`，[播放器](../../../shared/mio/motion/core/playback.ts)用于暂停、反向和接管，读不到有效时间时仍按原时钟换算。同样 7 次复测最大偏差约 0.001px，等待期间位置不变。另有[浏览器定帧回归](../../../scripts/mio-tests/motion-browser.mjs)和[初始延迟、反向偏移回归](../../../scripts/mio-tests/motion-platform.mjs)。移动浏览器及 Safari 未测。
 
+## 浏览器窗口变矮后弹窗偏下、正文消失
+
+2026-12-26，macOS 无头 Edge，使用 [Modal](../../../components/mio-modal/mio-modal.uvue) 和 Button 的 Web 模板与样式模拟窗口。屏幕高 1080px、视口 844×375 时，按屏幕高度补偿使面板中心落在 Y=269.25，竖排双按钮下正文高度为 0。[固定层](../../../scripts/mio-tests/modal.mjs) 覆盖整个视口，居中高度取 `windowHeight + windowTop + windowBottom`，上下栏另作避让。复测中心 Y=187.5，单行正文恢复到 20px。未测移动浏览器及软键盘弹收。
+
+## 弹窗按钮区滑动带动背景页面
+
+2026-12-26，HBuilderV 5.38 Web VDOM 发行版，macOS 无头 Edge。面板和遮罩是兄弟节点。在操作栏和面板留白处发送滚轮事件，背景页面移动 190px，触摸滑动也能复现。只在遮罩上阻止事件无法覆盖这两个区域。
+
+[Modal](../../../components/mio-modal/mio-modal.uvue) 的整屏固定层在 Web 使用 `overflow: hidden` 和 `overscroll-behavior: contain`，正文滚动容器单独限制纵向滚动传递。复测遮罩、正文、操作栏与面板留白，背景页面位移均为 0。移动 Safari、软键盘与嵌套滚动仍需实机复测。
+
 ## 下拉刷新提前提示，取消后下次点击误刷新
 
 2026-12-24，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版、样式隔离 2，macOS 无头 Edge 159，375px 宽触摸仿真。80px 阈值下手指移动 84px，实际只拉开约 65px。提示已变成「松开刷新」，松手却不刷新。超过阈值后触发 `touchcancel`，列表停在下拉位置，触底不分页，点页脚反而刷新。只移动一次就取消也可能把旧起点带到下一次下拉。
@@ -21,6 +31,10 @@
 2026-12-24，HBuilderV 5.38 Web VDOM 发行版、macOS 无头 Edge 159。100 个 24px 内置加载指示器放在同一容器，移到视口下方或把容器透明度设为 0。稳定后用浏览器跟踪 1.1 秒，两组的 `DrawFrame` 均为 0，`AnimationHost::TickAnimations` 均为 67 次，CSS 动画时间继续增长。显式传 `paused` 后时间不变。这些是页面合成线程的事件数，不能当作每个实例的帧数或设备功耗。
 
 [Loading](../../../components/mio-loading/mio-loading.uvue) 的 Web 分支复用[视口观察](../../../shared/mio/progress/visibility.ts)，接近视口 64px 时恢复，手动暂停和卸载时断开观察。复测离屏后 100 个动画都暂停，合成线程动画推进为 0，滚回后均恢复。相交观察不能判断透明度或上层遮挡，常驻隐藏仍由调用方传 `paused`。其他浏览器和移动设备待测。
+
+## 浮层卸载后窗口和返回回调继续增加
+
+2026-12-26，HBuilderV 5.38 Web Vue 运行时，在同一模拟页面反复挂卸 Modal 30 次，`onResize` 和 `onBackPress` 各累积 30 个回调。页面钩子随页面存活。按页面复用[尺寸监听](../../../utils/mio/form-factor.ts)和[返回入口](../../../utils/mio/components/back-manager.ts)后，各保留 1 个。未显示浮层时放行返回。同优先级由最后打开的浮层处理，按页隔离和 iOS 侧滑恢复另有[脚本回归](../../../scripts/mio-tests/overlay-page.mjs)。移动浏览器和各端原生返回仍需单独验证。
 
 ## 列表卸载后页面显隐回调继续增加
 

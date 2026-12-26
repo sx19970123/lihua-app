@@ -9,6 +9,58 @@ const { Modal } = await import(mioSource('components/mio-modal/modal.ts'))
 const { transitionDurations } = await import(mioSource('components/mio-motion-transition/presets.ts'))
 const duration = transitionDurations.modal
 
+// 用固定层的内距还原屏幕坐标，模拟跨页时共享尺寸仍是首次读数。
+async function modalLayout(t, target, page) {
+    const events = ref(0)
+    let win = { screenHeight: 844, windowHeight: 753 }
+    const targets = new Set(target.startsWith('APP-') ? ['APP', target] : [target])
+    const { state } = await mount(t, 'modal', { visible: true }, {
+        uni: { getWindowInfo: () => win }, WIDE_MIN: 600,
+        useFormFactor: () => ({ width: ref(390), height: ref(win.windowHeight), events }),
+        getCurrentInstance: () => ({ proxy: { $page: page } }),
+        useBackManager() {}, useMioTheme: () => ({ isDark: false })
+    }, {}, targets)
+    return (info, origin, height, expectedCenter, maxHeight) => {
+        win = info
+        events.value++
+        const style = state.layerStyle.value
+        const top = Number(style.match(/padding-top:([\d.]+)px/)[1])
+        const bottom = Number(style.match(/padding-bottom:([\d.]+)px/)[1])
+        assert.equal(origin + (height + top - bottom) / 2, expectedCenter)
+        assert.equal(height - top - bottom, maxHeight)
+        assert.ok(state.panelStyle.value.includes('max-height:' + maxHeight + 'px'))
+    }
+}
+
+test('微信 Modal 在原生导航、自定义导航和底栏切换后都对齐屏幕中点', async t => {
+    const check = await modalLayout(t, 'MP-WEIXIN')
+    const win = { screenHeight: 844, windowTop: 0, safeAreaInsets: { top: 47, bottom: 34 } }
+    check({ ...win, screenTop: 91, windowHeight: 753 }, 91, 753, 422, 614)
+    check({ ...win, screenTop: 91, windowHeight: 670 }, 91, 670, 422, 614)
+    check({ ...win, screenTop: 0, windowHeight: 761 }, 0, 761, 422, 630)
+    check({ ...win, screenTop: 0, windowHeight: 844 }, 0, 844, 422, 702)
+})
+
+test('微信未提供窗口起点时按窗口居中，不把底栏高度算成顶部偏移', async t => {
+    const check = await modalLayout(t, 'MP-WEIXIN')
+    check({ screenHeight: 844, windowTop: 0, windowHeight: 670 }, 0, 670, 335, 622)
+})
+
+test('Web Modal 以浏览器视口为中心，保留上下栏和正文可用高度', async t => {
+    const check = await modalLayout(t, 'WEB')
+    check({ screenHeight: 1080, windowHeight: 331, windowTop: 44 }, 0, 375, 187.5, 239)
+    check({ screenHeight: 1080, windowHeight: 576, windowTop: 44, windowBottom: 48 }, 0, 668, 334, 524)
+    check({ screenHeight: 320, windowHeight: 276, windowTop: 44 }, 0, 320, 160, 224)
+})
+
+for (const target of ['APP-IOS', 'APP-ANDROID', 'APP-HARMONY']) {
+    test(target + ' Modal 沿用 pageBody 的坐标换算屏幕中点', async t => {
+        const page = { pageBody: { top: 91, height: 753 }, safeAreaInsets: { bottom: 34 } }
+        const check = await modalLayout(t, target, page)
+        check({ screenHeight: 844, windowTop: 0, windowHeight: 844 }, 91, 753, 422, 614)
+    })
+}
+
 test('原版过渡对照，入场起播时已通知 enter，提前关闭不再补发 enter', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const { props, state, events } = await mount(t, 'transition', { show: true })
@@ -174,6 +226,66 @@ test('静态弹窗无回调或同步确认时不闪现加载帧', async t => {
     assert.equal(onConfirm.mock.callCount(), 1)
 })
 
+test('二次确认真实模板保留原面板和加载状态，子层退场后才关闭父层并停止帧订阅', async t => {
+    const { find, frames, advance } = await mountStaticModal(t)
+    const result = Modal.show({
+        title: '外层', confirmText: '提交', showCancel: false,
+        async onConfirm() {
+            const answer = await Modal.show({ title: '二次确认', confirmText: '继续', showCancel: false })
+            return answer.action === 'confirm'
+        }
+    })
+    await flush()
+    await advance(duration.enter)
+    const outer = find('mio-modal-layer')
+    const submit = find('mio-button', outer)
+    const layers = () => outer.parent.children.filter(node => node.class?.split(' ').includes('mio-modal-layer'))
+    submit.onClick()
+    submit.onClick()
+    await flush()
+    await advance(duration.enter)
+    assert.equal(layers().length, 2)
+    assert.equal(layers()[0], outer)
+    assert.equal(submit.loading, true)
+    const child = find('mio-button', layers()[1])
+    assert.equal(child.text, '继续')
+    child.onClick()
+    await flush()
+    await advance(duration.leave - 1)
+    assert.equal(layers().length, 2)
+    await advance(1)
+    assert.equal(layers().length, 1)
+    assert.equal(find('mio-mask', outer).visible, false)
+    await advance(duration.leave)
+    assert.deepEqual(await result, { action: 'confirm' })
+    assert.equal(find('mio-modal-layer'), null)
+    assert.equal(frames.size, 0)
+})
+
+test('确认抛错或异步拒绝后可重试，只有成功操作结算一次', async t => {
+    const host = await mountHost(t)
+    const log = t.mock.method(console, 'error', () => {})
+    const failure = new Error('验证失败')
+    let attempts = 0
+    const result = Modal.show({ onConfirm() {
+        if (++attempts === 1) throw failure
+        if (attempts === 2) return Promise.reject(failure)
+        return true
+    } })
+    await nextTick()
+    for (let index = 0; index < 2; index++) {
+        await host.confirm()
+        assert.equal(host.loading.value, false)
+        assert.equal(host.visible.value, true)
+    }
+    assert.equal(log.mock.callCount(), 2)
+    await host.confirm()
+    await host.confirm()
+    host.finish()
+    assert.deepEqual(await result, { action: 'confirm' })
+    assert.equal(attempts, 3)
+})
+
 test('静态弹窗异步确认期间拦截重复操作，返回 false 后保留弹窗', async t => {
     const host = await mountHost(t)
     const pending = Promise.withResolvers()
@@ -193,4 +305,104 @@ test('静态弹窗异步确认期间拦截重复操作，返回 false 后保留�
     Modal.hide()
     host.finish()
     assert.deepEqual(await result, { action: 'cancel' })
+})
+
+test('确认中等待二次确认，子项取消后外层可重试，先前的请求仍按顺序出队', async t => {
+    const host = await mountHost(t)
+    const answers = []
+    const outer = Modal.show({
+        title: '外层',
+        async onConfirm() {
+            await nextTick()
+            const result = await Modal.show({ title: '二次确认' })
+            answers.push(result.action)
+            return result.action === 'confirm'
+        }
+    })
+    const next = Modal.show({ title: '下一条' })
+    await nextTick()
+    const retry = host.confirm()
+    await flush()
+    assert.equal(host.current.value.options.title, '二次确认')
+    assert.equal(host.loading.value, false)
+    Modal.hide()
+    assert.deepEqual(answers, [])
+    host.finish()
+    await retry
+    assert.deepEqual(answers, ['cancel'])
+    assert.equal(host.current.value.options.title, '外层')
+    assert.equal(host.visible.value, true)
+    assert.equal(host.loading.value, false)
+
+    const success = host.confirm()
+    await flush()
+    const child = host.current.value
+    await host.confirm()
+    host.finish()
+    await success
+    assert.equal(host.current.value.options.title, '外层')
+    assert.equal(host.visible.value, false)
+    host.finish(child)
+    assert.equal(host.current.value.options.title, '外层')
+    host.finish()
+    assert.deepEqual(await outer, { action: 'confirm' })
+    assert.deepEqual(answers, ['cancel', 'confirm'])
+    assert.equal(host.current.value.options.title, '下一条')
+    Modal.hide()
+    host.finish()
+    assert.deepEqual(await next, { action: 'cancel' })
+})
+
+test('同层的二次确认依次展示，父层提前成功也等待子层退场', async t => {
+    const host = await mountHost(t)
+    const children = []
+    const result = Modal.show({ title: '外', onConfirm() {
+        children.push(Modal.show({ title: '甲' }), Modal.show({ title: '乙' }))
+        return true
+    } })
+    await nextTick()
+    await host.confirm()
+    await nextTick()
+    assert.equal(host.current.value.options.title, '甲')
+    Modal.hide()
+    host.finish()
+    assert.equal(host.current.value.options.title, '乙')
+    await nextTick()
+    await host.confirm()
+    host.finish()
+    await nextTick()
+    assert.equal(host.current.value.options.title, '外')
+    assert.equal(host.visible.value, false)
+    host.finish()
+    assert.deepEqual(await Promise.all(children), [{ action: 'cancel' }, { action: 'confirm' }])
+    assert.deepEqual(await result, { action: 'confirm' })
+})
+
+test('多层确认时卸载一次取消所有层和等候请求，迟到的回调不影响新宿主', async t => {
+    const page = hostPage(t)
+    const { state: host, unmount } = await mount(t, 'components/mio-modal/modal-host.uvue', {}, page)
+    const wait = Promise.withResolvers()
+    const results = []
+    results.push(Modal.show({ title: '外', async onConfirm() {
+        const nested = Modal.show({ title: '内', onConfirm: () => wait.promise })
+        results.push(nested, Modal.show({ title: '内等候' }))
+        await nested
+    } }), Modal.show({ title: '外等候' }))
+    await nextTick()
+    const first = host.confirm()
+    await nextTick()
+    assert.equal(host.current.value.options.title, '内')
+    const second = host.confirm()
+    unmount()
+    assert.deepEqual(await Promise.all(results), Array(4).fill({ action: 'cancel' }))
+    const { state: replacement } = await mount(t, 'components/mio-modal/modal-host.uvue', {}, page)
+    const active = Modal.show({ title: '新' })
+    await nextTick()
+    wait.resolve(true)
+    await Promise.all([first, second])
+    assert.equal(replacement.current.value.options.title, '新')
+    assert.equal(replacement.visible.value, true)
+    Modal.hide()
+    replacement.finish()
+    assert.deepEqual(await active, { action: 'cancel' })
 })

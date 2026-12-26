@@ -654,6 +654,27 @@ Switch 的 `frameRate` 只影响 App 自绘开关的原生跟手。实际 `motio
 - Slider 的单值、区间和竖向模式都支持玻璃。静止时实色内层遮住轨道分界，按下时只有当前把手的内层随 `press` 淡出，松手后恢复。传入 `#thumb` 时由插槽绘制把手。可在[滑块 Demo](../pages/component/slider.uvue) 顶部切换「液态玻璃把手」，「标记 A / B」展示自定义插槽。
 - 分段器同时开启 `use-native` 时优先使用系统控件，由系统管理外观。纵向排列、图文同段、自定义图标插槽、图标解析或原生挂载失败时，组件回到自绘并按 `glass.enabled` 选择材质。可在[分段器 Demo](../pages/component/segmented.uvue) 的「交互预览」勾选「玻璃滑块」和「优先原生」，再切换「纵向排列」观察回退。
 
+### 对话框与二次确认
+
+[Modal 示例](../pages/component/modal.uvue)包含表单、底部插槽、异步提交和二次确认。模板写法用 `v-model:visible` 控制显隐，收到 `confirm` 后由调用方决定何时关闭。标题和正文共用滚动区，底部操作栏固定。默认双按钮横排，确认在右。自动排布会按面板宽度、按钮字号和文案估算空间，放不下时改为竖排，确认在上。可显式指定 `buttonLayout`，或用 `reverseButtons` 交换顺序。
+
+静态调用需要在每个使用页面挂载一次 [ModalHost](../components/mio-modal/modal-host.uvue)。需要局部配置时，把宿主放进对应的 `mio-config-provider`。模板和静态弹窗都支持 `modal.buttonLayout`、`modal.reverseButtons`、`modal.confirmVariant` 和 `modal.motion`。实例传值优先，`false` 可覆盖继承的 `true`。显示状态、文案、关闭策略和确认回调由实例管理。
+
+```ts
+import { Modal } from '@/components/mio-modal/modal'
+
+const result = await Modal.show({
+    title: '提交当前设置？',
+    confirmText: '下一步',
+    async onConfirm() {
+        const child = await Modal.show({ title: '同步到其他设备？', cancelText: '上一步' })
+        return child.action === 'confirm'
+    }
+})
+```
+
+普通请求按发起顺序显示，退场后返回 `{ action: 'confirm' | 'cancel' }`。当顶层正在执行 `onConfirm` 时，同页新发起的 `Modal.show()` 会显示在它上面，包括其他代码发起的请求。回调返回 `false` 或抛错会保留原弹窗，便于重试。`Modal.hide()` 只取消未加载的顶层。页面卸载时，当前各层和队列中的请求都按取消结算。
+
 ### 普通弹出层与动态锚点
 
 `mio-popover` 与 `mio-menu` 已列入发布清单。单个触发器可直接使用 [`#anchor` 示例](../pages/component/popover.uvue)。列表里的多个触发器可共用一个 `usePopover<T>()` 控制器，在列表外放置一个绑定 `:controller` 的 `mio-popover`。调用 `openAt({ value, readRect, onClose, onClosed })` 打开普通面板，默认插槽接收 `{ value, close }`。锚点仍在原位，无需提供预览副本。

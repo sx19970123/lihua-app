@@ -40,6 +40,7 @@ export const isWideWindow = (width : number, height : number) : boolean => {
 }
 
 let state : FormFactorState | null = null
+const resizePages = new WeakSet<object>()
 // 软键盘高度的监听只挂一次：状态是全应用一份
 let keyboardWatched = false
 
@@ -108,16 +109,21 @@ export const useFormFactor = () : FormFactorState => {
 		})
 		// #endif
 	}
-	// 页面尺寸变化的监听只能在 setup 内注册。事件自带的尺寸不直接采信，收到后重读；
-	// 但要记下来：读数滞后时调用方按它算。不管读到的数变没变，事件计数都加一
-	if (getCurrentInstance() != null) {
+	// onResize 随页面存活。Web 的根实例跨页共享，按页面区分注册。
+	const instance = getCurrentInstance()
+	let page : object | null | undefined = instance?.root
+	// #ifdef WEB
+	page = (instance?.proxy as { $page ?: UniPage } | null | undefined)?.$page
+	// #endif
+	if (instance != null && (page == null || !resizePages.has(page))) {
+		if (page != null) resizePages.add(page)
 		onResize((options : { deviceOrientation ?: string | null, size ?: { windowWidth : number, windowHeight : number } | null }) => {
 			state?.refresh(null, options.deviceOrientation ?? '')
 			if (state != null) {
+				// 方向变化可能没有尺寸，不能沿用上一次或另一页面的读数。
+				const size = options.size
+				state.eventSize = size == null ? null : { width: size.windowWidth, height: size.windowHeight }
 				state.events.value = state.events.value + 1
-				if (options.size != null) {
-					state.eventSize = { width: options.size.windowWidth, height: options.size.windowHeight }
-				}
 			}
 		})
 	}

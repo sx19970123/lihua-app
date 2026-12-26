@@ -24,6 +24,11 @@ const maskMotion: 'full' | 'essential' | undefined = mask.get('motion')
 mask.get('coverTabBar')
 // @ts-expect-error 数值轨道不申请平台刷新率
 mask.get('frameRate')
+const modal = useMioComponentConfig('modal')
+const modalVariant: 'primary' | 'danger' | undefined = modal.get('confirmVariant')
+const modalMotion: 'full' | 'essential' | undefined = modal.get('motion')
+// @ts-expect-error 取消入口由实例决定
+modal.get('showCancel')
 const button = useMioComponentConfig('button')
 const toggle = useMioComponentConfig('switch')
 const avatar = useMioComponentConfig('avatar')

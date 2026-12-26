@@ -1,6 +1,7 @@
 import { getCurrentInstance, onUnmounted, watch } from 'vue'
+import type { BackBehavior } from './overlay-layer'
 
-export type BackBehavior = 'block' | 'close' | 'navigate'
+export type { BackBehavior } from './overlay-layer'
 
 type BackEntry = {
 	behavior : () => BackBehavior | null
@@ -10,7 +11,6 @@ type BackEntry = {
 }
 
 type PageBackState = {
-	listeners : BackEntry[]
 	active : BackEntry[]
 	swipeOverride : {
 		original : SwipeBackStyle
@@ -23,8 +23,9 @@ type SwipeBackStyle = {
 	swipeBackAsBackPress : boolean
 }
 
-const pages = new Map<UniPage, PageBackState>()
+const pages = new WeakMap<UniPage, PageBackState>()
 
+/** 优先级相同时，最近打开的浮层先处理返回。 */
 function getTopEntry(entries : BackEntry[], read : (entry : BackEntry) => BackBehavior | null) {
 	let top : BackEntry | null = null
 	let behavior : BackBehavior | null = null
@@ -39,7 +40,24 @@ function getTopEntry(entries : BackEntry[], read : (entry : BackEntry) => BackBe
 	return { top, behavior }
 }
 
+// #ifdef APP || WEB
+/** 返回事件挂在页面上。回调只保留该页的活动列表，浮层重挂时复用。 */
+function pageBackState(page : UniPage) : PageBackState {
+	const existing = pages.get(page)
+	if (existing) return existing
+	const state : PageBackState = { active: [], swipeOverride: null }
+	pages.set(page, state)
+	onBackPress(() : boolean => {
+		const { top, behavior } = getTopEntry(state.active, item => item.behavior())
+		if (behavior === 'close') top?.close()
+		return behavior === 'close' || behavior === 'block'
+	})
+	return state
+}
+// #endif
+
 // #ifdef APP-IOS
+/** 顶层变化时同步侧滑策略，所有阻挡消失后恢复页面原值。 */
 function syncSwipeBack(page : UniPage, state : PageBackState) {
 	const { behavior } = getTopEntry(state.active, entry => entry.swipeBehavior())
 	if (behavior == null || behavior === 'navigate') {
@@ -83,13 +101,12 @@ export function useBackManager(
 	swipeBehavior : () => BackBehavior | null = behavior
 ) {
 	// #ifdef APP || WEB
-	const page = getCurrentInstance()?.proxy?.$page as UniPage | null | undefined
+	const proxy = getCurrentInstance()?.proxy as { $page ?: UniPage } | null | undefined
+	const page = proxy?.$page
 	if (page == null) return
 
-	const state : PageBackState = pages.get(page) ?? { listeners: [], active: [], swipeOverride: null }
-	pages.set(page, state)
+	const state = pageBackState(page)
 	const entry : BackEntry = { behavior, close, priority, swipeBehavior }
-	state.listeners.push(entry)
 
 	const stop = watch(isActive, (active : boolean) => {
 		if (active) {
@@ -106,23 +123,12 @@ export function useBackManager(
 	watch(swipeBehavior, () => syncSwipeBack(page, state), { flush: 'sync' })
 	// #endif
 
-	onBackPress(() : boolean => {
-		// 由首个仍挂载的接入方分发一次，组件卸载后由下一位接手。
-		if (state.listeners[0] !== entry) return false
-
-		const { top, behavior } = getTopEntry(state.active, item => item.behavior())
-		if (behavior === 'close') top?.close()
-		return behavior === 'close' || behavior === 'block'
-	})
-
 	onUnmounted(() => {
 		stop()
 		state.active = state.active.filter(item => item !== entry)
-		state.listeners = state.listeners.filter(item => item !== entry)
 		// #ifdef APP-IOS
 		syncSwipeBack(page, state)
 		// #endif
-		if (state.listeners.length === 0) pages.delete(page)
 	})
 	// #endif
 }

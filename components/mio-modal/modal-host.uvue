@@ -1,97 +1,104 @@
 <template>
-	<mio-modal v-if="current != null" :visible="visible" :confirm-loading="loading"
-		:root-class="current.options.rootClass" :root-style="current.options.rootStyle"
-		:title="current.options.title" :content="current.options.content"
-		:confirm-text="current.options.confirmText" :cancel-text="current.options.cancelText"
-		:show-cancel="current.options.showCancel" :button-layout="current.options.buttonLayout"
-		:reverse-buttons="current.options.reverseButtons" :confirm-variant="current.options.confirmVariant"
-		:glass="current.options.glass" :back-behavior="current.options.backBehavior"
-		:close-on-overlay="current.options.closeOnOverlay" :width="current.options.width"
-		@confirm="confirm" @cancel="cancel" @closed="finish" />
+	<mio-modal v-for="item in stack" :key="item.id" :visible="item.visible" :confirm-loading="item.loading"
+		:root-class="item.options.rootClass" :root-style="item.options.rootStyle"
+		:title="item.options.title" :content="item.options.content"
+		:confirm-text="item.options.confirmText" :cancel-text="item.options.cancelText"
+		:show-cancel="item.options.showCancel" :button-layout="item.options.buttonLayout"
+		:reverse-buttons="item.options.reverseButtons" :confirm-variant="item.options.confirmVariant"
+		:motion="item.options.motion" :glass="item.options.glass" :back-behavior="item.options.backBehavior"
+		:close-on-overlay="item.options.closeOnOverlay" :width="item.options.width"
+		@confirm="confirm(item)" @cancel="cancel(item)" @closed="finish(item)" />
 </template>
 
 <script setup lang="ts">
-	import { registerModalHost } from './modal'
-	import type { ModalRequest } from './modal'
+	import { computed, shallowReactive, watch } from 'vue'
+	import { registerModalHost, type ModalRequest } from './modal'
 	import type { ModalAction } from './types'
 
+	type Dialog = ModalRequest & {
+		id: number
+		visible: boolean
+		loading: boolean
+		presented: boolean
+		action: ModalAction
+		queue: ModalRequest[]
+	}
+
 	const page = getCurrentInstance()?.proxy?.$page as UniPage | null | undefined
-	const current = shallowRef<ModalRequest | null>(null)
-	const visible = ref(false)
-	const loading = ref(false)
-	const queue: ModalRequest[] = []
-	let action: ModalAction = 'cancel'
+	const stack = shallowReactive<Dialog[]>([])
+	const current = computed(() => stack[stack.length - 1] ?? null)
+	const visible = computed(() => current.value?.visible ?? false)
+	const loading = computed(() => current.value?.loading ?? false)
+	let serial = 0
 	let unregister: (() => void) | null = null
 
-	// 当前请求结算后再显示下一条。
-	function showNext() {
-		if (current.value != null) return
-		const next = queue.shift()
-		if (next == null) return
-		action = 'cancel'
-		current.value = next
-		visible.value = true
+	/** 只跟踪当前面板的状态，同层排队和选项对象不参与渲染。 */
+	function open(request: ModalRequest, queue: ModalRequest[] = []) {
+		stack.push(shallowReactive<Dialog>({
+			...request, id: ++serial, visible: true, loading: false, presented: false, action: 'cancel', queue
+		}))
 	}
 
-	// 所有静态调用按提交顺序排队。
+	/** 确认回调可能要等待同页的新请求。单独开一层，保留原有队列。 */
 	function enqueue(request: ModalRequest) {
-		queue.push(request)
-		showNext()
+		const top = current.value
+		if (top == null || (top.visible && top.loading)) open(request)
+		else top.queue.push(request)
 	}
 
-	// 异步确认期间不允许取消。
-	function cancel() {
-		if (visible.value && !loading.value) visible.value = false
+	/** API 和模板都只能取消可交互的顶层。 */
+	function cancel(item = current.value) {
+		if (item != null && item === current.value && visible.value && !loading.value) item.visible = false
 	}
 
-	// 异步确认的结果只交给发起它的请求。
-	async function confirm() {
-		const request = current.value
-		if (request == null || loading.value || !visible.value) return
-		loading.value = true
+	/** 异步结果只交给原请求。若还有子层，在子层全部退场后再关闭。 */
+	async function confirm(item = current.value) {
+		if (item == null || item !== current.value || loading.value || !visible.value) return
+		item.loading = true
 		try {
 			// 同步确认在同一轮更新内完成，避免退场时把按钮换成加载圈。
-			const pending = request.options.onConfirm?.()
+			const pending = item.options.onConfirm?.()
 			const result = pending == null || typeof pending === 'boolean' ? pending : await pending
-			if (current.value === request && result !== false) {
-				action = 'confirm'
-				visible.value = false
+			if (result !== false && stack.includes(item)) {
+				item.action = 'confirm'
+				if (item === current.value) item.visible = false
 			}
 		} catch (error) {
 			console.error('Modal 确认操作失败', error)
 		} finally {
-			if (current.value === request) loading.value = false
+			if (stack.includes(item)) item.loading = false
 		}
 	}
 
-	// 只结算当前已关闭的请求，忽略迟到的关闭通知。
-	function finish() {
-		const request = current.value
-		if (request == null || visible.value) return
-		current.value = null
-		request.resolve({ action })
-		showNext()
+	/** 只结算发出关闭通知的顶层，先显示它的同层队列，再恢复父层。 */
+	function finish(item = current.value) {
+		if (item == null || item !== current.value || item.visible) return
+		stack.pop()
+		item.resolve({ action: item.action })
+		const next = item.queue.shift()
+		if (next != null) return open(next, item.queue)
+		const parent = current.value
+		if (parent?.action === 'confirm') parent.visible = false
 	}
 
-	// 首次渲染前就被取消的请求没有退场动画，也不会收到 closed。
-	watch(current, (request) => {
-		if (request != null && !visible.value) finish()
+	// 首次渲染前就取消的请求没有 closed。已展示的父层恢复时仍要等退场。
+	watch(current, item => {
+		if (item == null || item.presented) return
+		item.presented = true
+		if (!item.visible) finish(item)
 	}, { flush: 'post' })
 
-	// 宿主卸载时同时结束当前请求和等待中的请求。
+	/** 卸载时结束所有等待，包括尚未返回的确认和各层排队的请求。 */
 	function cancelAll() {
-		const request = current.value
-		visible.value = false
-		loading.value = false
-		current.value = null
-		request?.resolve({ action: 'cancel' })
-		for (const pending of queue.splice(0)) pending.resolve({ action: 'cancel' })
+		for (const item of stack.splice(0)) {
+			item.resolve({ action: 'cancel' })
+			for (const pending of item.queue.splice(0)) pending.resolve({ action: 'cancel' })
+		}
 	}
 
 	onMounted(() => {
 		if (page != null) unregister = registerModalHost(page, { enqueue, cancel })
 	})
-	// 页面隐藏时保留当前请求和队列；页面真正卸载时再取消。
 	onUnmounted(() => {
 		unregister?.()
 		cancelAll()

@@ -98,6 +98,8 @@ import './mio-tests/submenus.mjs'
 import './mio-tests/mask.mjs'
 import './mio-tests/mask-harmony.mjs'
 import './mio-tests/modal.mjs'
+import './mio-tests/modal-layout.mjs'
+import './mio-tests/overlay-page.mjs'
 
 const { resolveColors, resolveSeed, lightPalette, darkPalette } = await import(mioSource('utils/mio/components/color.ts'))
 const { resolveGlassOptions } = await import(mioSource('utils/mio/components/glass.ts'))

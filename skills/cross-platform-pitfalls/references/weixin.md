@@ -8,6 +8,12 @@
 
 [布局等待](../../../components/mio-motion-transition/core/layout.ts)先让渲染入队，再用当前实例的 `$nextTick` 等该次提交。复测收到隐藏提交回调后才通知，重开另一次提交显示。旧回调和卸载由[组件回归](../../../scripts/mio-tests/motion-transition.mjs)覆盖。上述对照只验证逻辑层提交次序，微信视图层的插槽释放与真机运行仍需复测。
 
+## 原生导航栏下的居中弹窗偏下
+
+2026-12-26，HBuilderV 5.38.2026112503-alpha，uni-app x 微信发行包。微信适配层将 `windowTop` 设为 0，`fixed` 层的屏幕起点由 [`screenTop`](https://doc.dcloud.net.cn/uni-app-x/api/get-window-info.html) 给出。用同一次 `getWindowInfo()` 返回的 `windowHeight` 和 `screenTop`，将屏幕中点换算为层内的 `screenHeight / 2 - screenTop`。自定义导航允许起点为 0。屏幕与窗口的高度差可能还包含底栏，不能全部当成顶部偏移。缺少起点时按窗口居中。
+
+用 Node 24 执行[Modal](../../../components/mio-modal/mio-modal.uvue) 的微信发行产物并模拟窗口参数。390×844、原生导航区 91px 时，面板中心从屏幕 Y=513 回到 422。自定义导航和有无底栏的组合也对齐 422，见[布局回归](../../../scripts/mio-tests/modal.mjs)。未在开发者工具或真机复测。部分开发者工具版本的 tab 页可能把底栏计入 `screenTop`，应与真机读数对照。
+
 ## Flex 间距与 iOS Vapor 的差异
 
 2026-12-22，HBuilderV 5.38.2026112503-alpha，微信开发者工具基础库 3.18.1。与 [iOS 模拟器](ios.md#flex-容器的-gap-未生效)使用同一独立测试页。自动化读取 50×18px 子项坐标，横排和竖排间距均为 12px，宽 112px 容器每行两项，简写和分写均为列距 12px、行距 8px。嵌套内外 4px 和 16px、动态更新后 24px、零间距和 class 写法均符合预期。插槽内四个自定义组件截图呈两行两列，行列均有间隔。

@@ -4,7 +4,7 @@ import {
 	type MioConfig, type MioConfigProviderProps, type MioComponentConfig, type MioGlobalConfig, type MioThemeConfig,
 	type MioSize, type MioMotion, type MioFrameRate, type MioPlatform, type MioPlatformKey, type WithPlatform,
 	type IconConfig, type TextConfig, type CountToConfig, type CountDownConfig, type ProgressConfig, type ProgressCircleConfig, type BadgeConfig, type LoadingConfig,
-	type EmptyConfig, type TagConfig, type DividerConfig, type SpaceConfig, type MotionTransitionConfig, type MaskConfig,
+	type EmptyConfig, type TagConfig, type DividerConfig, type SpaceConfig, type MotionTransitionConfig, type MaskConfig, type ModalConfig,
 	type RefreshScrollConfig, type ButtonConfig, type SwitchConfig, type AvatarConfig, type AvatarGroupConfig
 } from '@/shared/mio/config/index'
 import { createMio as install } from '@/shared/mio/config/create-mio'
@@ -38,9 +38,10 @@ const badge: BadgeConfig = { max: 0, showZero: true, bordered: false, frameRate:
 const divider: DividerConfig = { type: 'dashed', hairline: false }
 const space: SpaceConfig = { gap: ['md', 8] }
 const mask: MaskConfig = { motion: 'essential' }
+const modal: ModalConfig = { motion: 'essential', confirmVariant: 'danger', reverseButtons: false, buttonLayout: 'auto' }
 const motionTransition: MotionTransitionConfig = { motion: 'essential', frameRate: 'system' }
 const components: MioComponentConfig = {
-	motionTransition, mask,
+	motionTransition, mask, modal,
 	icon, text, countTo, countDown, progress, progressCircle, badge, loading, empty, refreshScroll, tag, divider, space, button, switch: toggle, avatar, avatarGroup
 }
 const config: MioConfig = { size: 'medium', platform, ...components }
