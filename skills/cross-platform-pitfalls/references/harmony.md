@@ -4,6 +4,15 @@
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 升到 5.41 后 Motion 和 Mask 在 CompileArkTS 失败
+
+2026-12-27，HBuilder V 5.41.2026122701-alpha，Vapor 字节码。制作调试 HAP 时，触点和底栏变量连续报 `10605008`，同轮还有 `10505001`。排查时核对生成工程 `@dcloudio/uni-app-x-vapor-runtime` 的 `Index.d.ets` 和 `Index-declarations.d.ts`。
+
+- [MotionTouch](../../../uni_modules/mio-native-motion/utssdk/app-harmony/MotionTouch.ets) 导入的 `TouchEvent` 在这版声明中解析为 `any`，本地改名仍会影响触点和数组回调。直接导入 `UniTouchEvent` 后，`touches` 和 `changedTouches` 均为 `UniTouch[]`。
+- [MaskOverlay](../../../uni_modules/mio-native-mask/utssdk/app-harmony/MaskOverlay.ets) 从 `getNativePage()` 得到的 `IUniNativePage` 未声明 `parentPage`。用 `getUniApp()?.pageManager.findPageById` 按最上层页面的原生 ID 查找，查不到时返回 `-1` 让组件重试。找到后沿用[玻璃栏量测](#遮罩漏掉导航栏和-tabbar或切页后残留)。
+
+**复测。** ArkTS 编译、HAP 打包和签名通过。[手势脚本](../../../scripts/mio-tests/motion-harmony.mjs)覆盖主触点、取消和释放，[遮罩脚本](../../../scripts/mio-tests/mask-harmony.mjs)覆盖弹窗页登记、底栏量测和离页恢复。脚本模拟运行时，5.41 的真机拖动与玻璃栏覆盖范围仍待复测。
+
 ## ⑱ 父容器收展或拉伸时布局停滞
 
 **识别。** 普通按住就可能触发。滑块把手可动，轨道却等到拖动才展开、停在半高，或松手直接跳回细线。区间滑块左右拖到头时，把手还在移动，圆头却没跟上，`100` 还可能只显示 `10`。先分开记录目标尺寸、内联样式与节点实际宽高。

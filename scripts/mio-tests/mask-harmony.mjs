@@ -10,7 +10,7 @@ const harmony = new Set(['APP', 'APP-HARMONY'])
 const folder = new URL('../../uni_modules/mio-native-mask/utssdk/app-harmony/', import.meta.url)
 const code = file => readFileSync(new URL(file, folder), 'utf8').replace(/^import .*$/gm, '').replace(/^@Builder$/m, '')
 const source = stripTypeScriptTypes((code('MaskOverlay.ets') + '\n' + code('index.uts')).replace(/^export /gm, ''))
-const load = Function('UTSHarmony', 'getCurrentPages', 'ComponentContent', 'wrapBuilder', source +
+const load = Function('UTSHarmony', 'getCurrentPages', 'getUniApp', 'ComponentContent', 'wrapBuilder', source +
     '\nreturn { hasNativeMask, onMaskTap, getMaskBarInset, showMaskRegionsChecked, setMaskRegionAlphas, hideMask }')
 
 const layers = new Set()
@@ -19,8 +19,10 @@ let measures = 0
 const bar = { isVisible: true, style: { glassEffect: true }, tabBar: { getUniqueId: () => 15 } }
 const page = {
     __nativePageId: 'page', pageBody: { top: 80, bottom: 802 }, safeAreaInsets: { bottom: 28 },
-    getDialogPages: () => [],
-    getNativePage: () => ({ parentPage: { page: { tabBarController: bar } } })
+    getDialogPages: () => []
+}
+const pageManager = {
+    findPageById: id => id === page.__nativePageId ? { parentPage: { page: { tabBarController: bar } } } : null
 }
 const ui = {
     px2vp: px => px / 3,
@@ -37,7 +39,7 @@ class Content {
     dispose() { this.disposed = true }
 }
 export const { hasNativeMask, onMaskTap, getMaskBarInset, showMaskRegionsChecked, setMaskRegionAlphas, hideMask } =
-    load({ getCurrentWindow: () => win }, () => [page], Content, fn => fn)
+    load({ getCurrentWindow: () => win }, () => [page], () => ({ pageManager }), Content, fn => fn)
 
 function fixture(t) {
     const hooks = registerHooks({
@@ -174,6 +176,16 @@ test('鸿蒙玻璃栏未就绪时重试，按实测高度分界，遮罩离页�
     assert.deepEqual(regions(), [[0, 80]])
     b.unmount()
     assert.equal(layers.size, 0)
+})
+
+test('鸿蒙按最上层弹窗页查找原生页，未登记时等待，不能沿用底下页面的玻璃栏', t => {
+    const dialog = { __nativePageId: 'dialog' }
+    t.mock.method(page, 'getDialogPages', () => [dialog])
+    assert.equal(getMaskBarInset('page'), -1)
+    assert.equal(getMaskBarInset(null), -1)
+    t.mock.method(pageManager, 'findPageById', id => id === dialog.__nativePageId ? { parentPage: null } : null)
+    assert.equal(getMaskBarInset('dialog'), 0)
+    assert.equal(getMaskBarInset(null), 0)
 })
 
 test('鸿蒙占位栏、隐藏栏和分屏按实际窗口裁剪，过期页面不挂条带', () => {

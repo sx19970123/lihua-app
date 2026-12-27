@@ -1,4 +1,4 @@
-import { getCurrentPages, UniPageImpl, UTSHarmony } from '@dcloudio/uni-app-x-vapor-runtime'
+import { getCurrentPages, getUniApp, UniPageImpl, UTSHarmony } from '@dcloudio/uni-app-x-vapor-runtime'
 import { ComponentContent, UIContext } from '@kit.ArkUI'
 
 // OverlayManager 位于页面导航栏和 tabBar 之上。每段单独命中，中间不铺全屏容器。
@@ -73,7 +73,10 @@ export function floatingInset(id: string | null): number {
   try {
     const page = owner(id)
     if (!page) return -1
-    const bar = page.getNativePage().parentPage?.page?.tabBarController
+    // 按前台页 ID 查找鸿蒙原生页，弹窗打开时只量取弹窗所属的底栏。
+    const nativePage = getUniApp()?.pageManager.findPageById(page.__nativePageId)
+    if (!nativePage) return -1
+    const bar = nativePage.parentPage?.page?.tabBarController
     if (!bar?.isVisible || !bar.style.glassEffect) return 0
     if (!bar.tabBar) return -1
     const ui = UTSHarmony.getCurrentWindow().getUIContext()

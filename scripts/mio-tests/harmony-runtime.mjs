@@ -12,7 +12,7 @@ const mock = 'data:text/javascript;base64,' + Buffer.from(`
     export const UTSHarmony = { getWindowStage: () => stage }
     export const systemDateTime = { TimeType: { ACTIVE: 0 }, getUptime: () => runtime.now * 1e6 }
     export class RenderNode {}
-    export const UniElement = null, UniNativeViewElement = null, TouchEvent = null
+    export const UniElement = null, UniNativeViewElement = null, UniTouchEvent = null
     export const DrawContext = null, FrameNode = null, image = null
     export const drawing = { TileMode: { CLAMP: 0 }, ShaderEffect: { createLinearGradient: (...args) => args } }
     export default {

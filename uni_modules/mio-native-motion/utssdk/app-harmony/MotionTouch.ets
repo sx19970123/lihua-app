@@ -1,4 +1,4 @@
-import { UniElement, TouchEvent as UniTouchEvent } from '@dcloudio/uni-app-x-vapor-runtime'
+import { UniElement, UniTouchEvent } from '@dcloudio/uni-app-x-vapor-runtime'
 import display from '@ohos.display'
 import { Clock, now } from './MotionClock'
 import { Session } from './MotionSession'
