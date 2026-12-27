@@ -64,7 +64,7 @@
 
 2026-12-24，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版、样式隔离 2，macOS 无头 Edge 159，375px 宽触摸仿真。80px 阈值下手指移动 84px，实际只拉开约 65px。提示已变成「松开刷新」，松手却不刷新。超过阈值后触发 `touchcancel`，列表停在下拉位置，触底不分页，点页脚反而刷新。只移动一次就取消也可能把旧起点带到下一次下拉。
 
-该版 `scroll-view` 从按下开始报告 `detail.dy`，从首次移动开始计算可见高度，内部监听 `touchend`，取消时可能没有 `refresherabort`。[Web 手势处理](../../../components/mio-refresh-scroll/core/web-pull.ts)只在列表顶部记录首次移动的差值，松手、取消和卸载时移除监听。[RefreshScroll](../../../components/mio-refresh-scroll/mio-refresh-scroll.uvue) 在拖动时让容器自行控制位移，取消时将 `refresher-triggered` 从 `null` 设回 `false`，使容器复位。换源时等旧手势结束才恢复下拉。
+该版 `scroll-view` 从按下开始报告 `detail.dy`，从首次移动开始计算可见高度，内部监听 `touchend`，取消时可能没有 `refresherabort`。[Web 手势处理](../../../shared/mio/refresh-web.ts)只在列表顶部记录首次移动的差值，松手、取消和卸载时移除监听。[RefreshScroll](../../../components/mio-refresh-scroll/mio-refresh-scroll.uvue) 在拖动时让容器自行控制位移，取消时将 `refresher-triggered` 从 `null` 设回 `false`，使容器复位。换源时等旧手势结束才恢复下拉。
 
 内置提示容器默认按阈值定高，内容靠底。阈值 28px、提示区 56px 时只显示半行。Web 使用实际露出高度居中，刷新停留期间至少保留一行，手势阈值不变。复测短拉、过线、反向、取消、换源、停用再启用、分页与重试。升级运行时后需复核事件位移、复位行为和 `.uni-scroll-view-refresher-container` 结构。移动 Safari 和 Android 真机浏览器待测。
 

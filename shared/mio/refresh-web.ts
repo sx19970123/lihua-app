@@ -1,9 +1,15 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 
 // Web 事件的 dy 从按下算起，滚动容器从首次移动开始累计下拉距离。
-export function useWebPull() {
+export function useWebPull(canPull: Readonly<Ref<boolean>>, refreshing: Readonly<Ref<boolean>>, distance?: Readonly<Ref<number>>) {
 	const offset = ref<number | null>(null)
 	const interrupted = ref(false)
+	const enabled = computed(() => canPull.value && !interrupted.value)
+	// 下拉中保持非受控。取消时从 null 回到 false，通知框架收起位移并清空起点。
+	const triggered = computed(() => {
+		if (refreshing.value) return true
+		return !enabled.value || offset.value != null || (distance?.value ?? 0) > 0 ? null : false
+	})
 	let viewport: HTMLElement | null = null
 	let startY = 0
 
@@ -29,6 +35,7 @@ export function useWebPull() {
 	// 只在支持刷新的列表顶部起手时跟踪。
 	function start(event: UniTouchEvent) {
 		finish()
+		if (!canPull.value || refreshing.value || event.touches.length !== 1) return
 		const root = event.currentTarget as unknown as HTMLElement
 		if (!root?.addEventListener) return
 		viewport = root
@@ -37,6 +44,9 @@ export function useWebPull() {
 		root.addEventListener('touchend', finish, { passive: true, once: true })
 	}
 
+	watch(canPull, value => {
+		if (!value) interrupt()
+	})
 	onBeforeUnmount(finish)
-	return { start, offset, interrupt, interrupted, finish }
+	return { start, offset, interrupt, enabled, triggered, finish }
 }

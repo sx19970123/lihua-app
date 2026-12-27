@@ -1,0 +1,37 @@
+<template>
+	<view class="mio-refresh-header">
+		<text v-if="state.phase === 'result'" class="mio-refresh-header-text">{{ state.result === 'success' ? '刷新完成' : '刷新失败' }}</text>
+		<template v-else-if="state.phase === 'loading'">
+			<mio-loading />
+			<text class="mio-refresh-header-text mio-refresh-header-gap">正在刷新</text>
+		</template>
+		<template v-else>
+			<text class="mio-refresh-header-text" :style="state.arrowStyle">↓</text>
+			<text class="mio-refresh-header-text mio-refresh-header-gap">{{ state.phase === 'ready' ? '松开刷新' : '下拉刷新' }}</text>
+		</template>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import type { ReadRefreshHeader } from './refresh-feedback'
+
+	const props = defineProps<{ read: ReadRefreshHeader }>()
+	const state = computed(() => props.read())
+</script>
+
+<style lang="scss" scoped>
+	.mio-refresh-header {
+		width: 100%;
+		height: 100%;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+	.mio-refresh-header-text {
+		color: var(--mio-secondary-color);
+		font-size: var(--mio-text-sm);
+		line-height: var(--mio-leading-sm);
+	}
+	.mio-refresh-header-gap { margin-left: var(--mio-gap-xs); }
+</style>

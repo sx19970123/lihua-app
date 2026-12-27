@@ -6,7 +6,7 @@ import { effectScope, h, nextTick, reactive, ref } from 'vue'
 import { Provider, configNode, mountConfigTree } from './config-fixture.mjs'
 import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
-const { createRefreshRequest } = await import(mioSource('components/mio-refresh-scroll/core/refresh-scroll-request.ts'))
+const { createRefreshRequest } = await import(mioSource('shared/mio/refresh-request.ts'))
 const { createScrollEdges } = await import(mioSource('shared/mio/scroll-edges.ts'))
 const file = mioSource('components/mio-refresh-scroll/mio-refresh-scroll.uvue')
 const RefreshScroll = await loadComponent(file, {})

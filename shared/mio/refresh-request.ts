@@ -1,18 +1,18 @@
 import { computed, ref, watch } from 'vue'
 import type { LoadMoreStatus } from '@/components/mio-load-more/types'
-import type { MioRefreshResult, MioRefreshScrollProps } from '../types'
+import type { MioRefreshResult, MioRefreshScrollProps } from '@/components/mio-refresh-scroll/types'
 
 type RefreshPhase = 'pulling' | 'ready' | 'loading' | 'result'
 
 // 刷新、分页互斥。切换数据源时使上一轮请求和提示计时器失效。
-export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold: () => number,
-	scheduleBottom: () => void, onReady: () => void) {
+export function createRefreshRequest(props: Pick<MioRefreshScrollProps, 'refresh' | 'refresherEnabled' | 'loadMore' | 'hasMore'>,
+	getThreshold?: () => number, scheduleBottom?: () => void, onReady?: () => void) {
 	const requestPhase = ref<'loading' | 'result' | null>(null)
 	const result = ref<MioRefreshResult>('success')
 	const loadState = ref<LoadMoreStatus>('idle')
 	const distance = ref(0)
 	const refreshing = ref(false)
-	const progress = computed(() => Math.min(1, distance.value / getThreshold()))
+	const progress = computed(() => Math.min(1, distance.value / (getThreshold?.() ?? 80)))
 	// 阈值可以在手指停住时改变。提示与插槽始终读取同一份进度。
 	const phase = computed<RefreshPhase>(() => requestPhase.value ?? (progress.value >= 1 ? 'ready' : 'pulling'))
 	const canRefresh = computed(() => typeof props.refresh === 'function' && (props.refresherEnabled ?? true))
@@ -55,6 +55,9 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 	watch(canRefresh, (enabled: boolean) => {
 		if (!enabled) resetRefresh()
 	}, { flush: 'sync' })
+	watch(canLoad, (enabled: boolean) => {
+		if (!enabled) resetLoad()
+	}, { flush: 'sync' })
 
 	// 切换列表后立即允许新列表独立刷新和加载。
 	function resetSource() {
@@ -76,7 +79,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 		requestPhase.value = null
 		if (!reachedThreshold && progress.value >= 1) {
 			reachedThreshold = true
-			onReady()
+			onReady?.()
 		}
 	}
 
@@ -104,7 +107,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 			refreshing.value = false
 			clearDistance()
 		}, outcome === 'success' ? 300 : 800)
-		scheduleBottom()
+		scheduleBottom?.()
 	}
 
 	// 仅本轮分页请求可以更新页脚和触底状态。
@@ -122,7 +125,7 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 		}
 		if (id !== loadVersion) return
 		loadState.value = outcome
-		scheduleBottom()
+		scheduleBottom?.()
 	}
 
 	// 用户主动重试失败的分页。
@@ -137,6 +140,6 @@ export function createRefreshRequest(props: MioRefreshScrollProps, getThreshold:
 
 	return {
 		phase, result, loadState, distance, refreshing, progress, canRefresh, canLoad, footerStatus,
-		resetPull, resetLoad, resetSource, disposeRequest, onPulling, onRefresh, loadNext, retry, onReachBottom
+		resetPull, resetSource, disposeRequest, onPulling, onRefresh, loadNext, retry, onReachBottom
 	}
 }

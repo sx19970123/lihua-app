@@ -30,23 +30,11 @@
 			<!-- #endif -->
 		</view>
 		<view v-if="canRefresh" slot="refresher" class="mio-refresh-scroll-header" :style="{ height: headerHeight + 'px' }">
-			<slot v-if="phase === 'result'" name="result" :status="result">
-				<text class="mio-refresh-scroll-text">{{ result === 'success' ? '刷新完成' : '刷新失败' }}</text>
-			</slot>
-			<slot v-else-if="phase === 'loading'" name="loading">
-				<view class="mio-refresh-scroll-feedback">
-					<mio-loading />
-					<text class="mio-refresh-scroll-text mio-refresh-scroll-text-gap">正在刷新</text>
-				</view>
-			</slot>
-			<slot v-else-if="phase === 'ready'" name="ready" :distance="distance" :progress="progress">
-				<text class="mio-refresh-scroll-arrow" :style="arrowStyle">↓</text>
-				<text class="mio-refresh-scroll-text">松开刷新</text>
-			</slot>
-			<slot v-else name="pulling" :distance="distance" :progress="progress">
-				<text class="mio-refresh-scroll-arrow" :style="arrowStyle">↓</text>
-				<text class="mio-refresh-scroll-text">下拉刷新</text>
-			</slot>
+			<slot v-if="phase === 'result' && slots.result" name="result" :status="result" />
+			<slot v-else-if="phase === 'loading' && slots.loading" name="loading" />
+			<slot v-else-if="phase === 'ready' && slots.ready" name="ready" :distance="distance" :progress="progress" />
+			<slot v-else-if="phase === 'pulling' && slots.pulling" name="pulling" :distance="distance" :progress="progress" />
+			<RefreshHeader v-else :read="readHeader" />
 		</view>
 	</scroll-view>
 </template>
@@ -54,16 +42,15 @@
 <script setup lang="ts">
 	// 第三级，沿用原生滚动和回弹，Web 补齐打断回位，微信由 WXS 交接抽屉手势。
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	import { haptic } from '@/utils/mio/haptic'
 	import { MIO_LEADING_SM } from '@/utils/mio/tokens'
-	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import RefreshHeader from '@/shared/mio/refresh-header.uvue'
+	import { REFRESH_HEADER_HEIGHT, REFRESH_THRESHOLD, useRefreshFeedback } from '@/shared/mio/refresh-feedback'
 	import { createScrollEdges } from '@/shared/mio/scroll-edges'
-	import { createRefreshRequest } from './core/refresh-scroll-request'
-	import { REFRESH_HEADER_HEIGHT } from './tokens'
+	import { createRefreshRequest } from '@/shared/mio/refresh-request'
 	import type { MioRefreshScrollProps, MioRefreshFooterSlot, MioRefreshPullSlot, MioRefreshResult } from './types'
 	import { useSheetScrollHost } from '@/shared/mio/sheet/scroll'
 	// #ifdef WEB
-	import { useWebPull } from './core/web-pull'
+	import { useWebPull } from '@/shared/mio/refresh-web'
 	// #endif
 	// #ifdef MP-WEIXIN
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
@@ -79,7 +66,7 @@
 		scrollWithAnimation: false,
 		upperThreshold: 50,
 		hasMore: true,
-		refreshThreshold: 80,
+		refreshThreshold: REFRESH_THRESHOLD,
 		refreshHeaderHeight: REFRESH_HEADER_HEIGHT,
 		lowerThreshold: 50,
 		safeAreaBottom: false,
@@ -106,13 +93,9 @@
 		pulling(props: MioRefreshPullSlot): unknown
 	}>()
 
-	const config = useMioComponentConfig('refreshScroll')
+	const slots = useSlots()
+	const { config, arrowStyle, readHeader, onReady } = useRefreshFeedback(() => request, props)
 	const showScrollbar = computed(() => props.showScrollbar ?? config.get('showScrollbar') ?? true)
-	const essential = computed(() => (props.motion ?? config.get('motion')) === 'essential')
-	// 只在手势首次越过阈值时读取轻震偏好。
-	function onReady() {
-		if (props.haptic ?? config.get('haptic') ?? true) haptic('light')
-	}
 
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const internalScrollTop = ref(0)
@@ -123,7 +106,7 @@
 		const top = previousSourceTop.value ?? props.scrollTop ?? internalScrollTop.value
 		return Number.isFinite(top) ? top : 0
 	})
-	const threshold = computed(() => Number.isFinite(props.refreshThreshold) ? Math.max(1, props.refreshThreshold) : 80)
+	const threshold = computed(() => Number.isFinite(props.refreshThreshold) ? Math.max(1, props.refreshThreshold) : REFRESH_THRESHOLD)
 	const headerHeight = computed(() => Number.isFinite(props.refreshHeaderHeight)
 		? Math.max(MIO_LEADING_SM, props.refreshHeaderHeight) : REFRESH_HEADER_HEIGHT)
 	const topThreshold = computed(() => Number.isFinite(props.upperThreshold) ? Math.max(0, props.upperThreshold) : 50)
@@ -137,27 +120,20 @@
 		internalScrollTop.value = top
 		return true
 	})
+	const request = createRefreshRequest(props, () => threshold.value, scheduleBottom, onReady)
 	const {
 		phase, result, loadState, distance, refreshing, progress, canRefresh, canLoad, footerStatus,
-		resetPull, resetLoad, resetSource, disposeRequest, onPulling: recordPull, onRefresh, loadNext, retry, onReachBottom
-	} = createRefreshRequest(props, () => threshold.value, scheduleBottom, onReady)
+		resetPull, resetSource, disposeRequest, onPulling: recordPull, onRefresh, loadNext, retry, onReachBottom
+	} = request
 
 	const canPull = computed(() => canRefresh.value && loadState.value !== 'loading')
 	// #ifdef WEB
-	const webPull = useWebPull()
-	const refreshEnabled = computed(() => canPull.value && !webPull.interrupted.value)
-	// 手势中保持非受控。取消或重新启用时传回 false，让容器清掉自己的位移和起点。
-	const triggered = computed(() => {
-		if (refreshing.value) return true
-		return !refreshEnabled.value || webPull.offset.value != null || distance.value > 0 ? null : false
-	})
+	const webPull = useWebPull(canPull, refreshing, distance)
+	const { enabled: refreshEnabled, triggered } = webPull
 	// Web 以阈值作为刷新停留高度。仅在松手后为提示保留一行。
 	const nativeThreshold = computed(() => refreshing.value ? Math.max(MIO_LEADING_SM, threshold.value) : threshold.value)
 	// 按滚动容器实际展开的距离更新箭头和插槽。
 	const onPulling = (event: UniRefresherEvent) => recordPull(event, webPull.offset.value ?? 0)
-	watch(canPull, enabled => {
-		if (!enabled) webPull.interrupt()
-	})
 	// #endif
 	// #ifndef WEB
 	const refreshEnabled = canPull
@@ -165,11 +141,6 @@
 	const nativeThreshold = threshold
 	const onPulling = recordPull
 	// #endif
-	const arrowStyle = computed(() => {
-		const angle = phase.value === 'ready' ? 180 : essential.value ? 0 : progress.value * 180
-		return { transform: 'rotate(' + angle + 'deg)' }
-	})
-
 	// 只结束尚未提交的下拉，已发出的请求继续等待结果。
 	function cancelPull() {
 		// #ifdef WEB
@@ -187,7 +158,7 @@
 		if (event.touches.length !== 1) return
 		host?.activate(source)
 		// #ifdef WEB
-		if (canPull.value && !refreshing.value && atTop.value) webPull.start(event)
+		if (atTop.value) webPull.start(event)
 		// #endif
 	}
 	// #ifndef MP-WEIXIN
@@ -231,9 +202,6 @@
 	watch(() => props.sourceKey, () => {
 		previousSourceTop.value = null
 	}, { flush: 'post' })
-	watch(canLoad, (enabled: boolean) => {
-		if (!enabled) resetLoad()
-	}, { flush: 'sync' })
 	watch([() => props.sourceKey, canLoad, () => props.hasMore, () => props.safeAreaBottom,
 		() => props.rootClass, resolvedRootStyle], scheduleBottom, { flush: 'post' })
 
@@ -283,8 +251,7 @@
 	}
 	/* #endif */
 
-	.mio-refresh-scroll-header,
-	.mio-refresh-scroll-feedback {
+	.mio-refresh-scroll-header {
 		width: 100%;
 		flex-direction: row;
 		align-items: center;
@@ -293,21 +260,6 @@
 
 	.mio-refresh-scroll-safe-bottom {
 		height: var(--uni-safe-area-inset-bottom, 0px);
-	}
-
-	.mio-refresh-scroll-text,
-	.mio-refresh-scroll-arrow {
-		color: var(--mio-secondary-color);
-		font-size: var(--mio-text-sm);
-		line-height: var(--mio-leading-sm);
-	}
-
-	.mio-refresh-scroll-arrow {
-		margin-right: var(--mio-gap-xs);
-	}
-
-	.mio-refresh-scroll-text-gap {
-		margin-left: var(--mio-gap-xs);
 	}
 
 </style>
