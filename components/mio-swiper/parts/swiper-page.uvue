@@ -1,0 +1,73 @@
+<template>
+	<view class="mio-swiper-page-slot"
+		:class="[props.base ? '' : 'mio-swiper-front', props.active ? '' : 'mio-swiper-pass',
+			!props.ready && !props.active ? 'mio-swiper-parked' : '']">
+		<view ref="clip" :flatten="false" class="mio-swiper-page" :style="clipStyle">
+			<!-- #ifdef MP-WEIXIN -->
+			<view ref="body" class="mio-swiper-body" :style="bodyStyle" @mioswiperlayer.stop="acceptLayer">
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			<view ref="body" :flatten="false" class="mio-swiper-body" :style="bodyStyle">
+			<!-- #endif -->
+				<slot />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, provide, shallowRef, watch } from 'vue'
+	import { SWIPER_LAYER_KEY, type RegisterSwiperLayer } from '@/shared/mio/swiper'
+	// #ifdef MP-WEIXIN
+	import { acceptProjectedLayer } from '@/shared/mio/swiper'
+	// #endif
+	import { SWIPER_STAGE } from '../core/stage'
+
+	const props = defineProps<{
+		position: number
+		base: boolean
+		active: boolean
+		ready: boolean
+		extraX: number
+		extraY: number
+	}>()
+	const stage = inject(SWIPER_STAGE)!
+	const clip = shallowRef<UniElement | null>(null)
+	const body = shallowRef<UniElement | null>(null)
+	const register: RegisterSwiperLayer = layer => stage.layer(props.position, layer)
+	provide(SWIPER_LAYER_KEY, register)
+	// #ifdef MP-WEIXIN
+	/** 微信作用域插槽经过真实页位时补齐关联。 */
+	function acceptLayer(event: { detail: { token: number } }) {
+		acceptProjectedLayer(event.detail.token, register)
+	}
+	// #endif
+	watch([clip, body], ([outer, inner], _, cleanup) => {
+		if (outer && inner) cleanup(stage.page(props.position, { clip: outer, body: inner }))
+	}, { flush: 'post' })
+
+	/** 斜切时扩大裁切框，内层保持和真实页面一样大。 */
+	function insets(x: number, y: number) {
+		return { top: y + 'px', bottom: y + 'px', left: x + 'px', right: x + 'px' }
+	}
+	// 原生位移独占内层。切换可见性与命中区域时只更新外壳，避免布局覆盖运动值。
+	const clipStyle = computed(() => insets(-props.extraX, -props.extraY))
+	const bodyStyle = computed(() => insets(props.extraX, props.extraY))
+</script>
+
+<style scoped>
+	.mio-swiper-page-slot { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+	.mio-swiper-parked { opacity: 0; }
+	.mio-swiper-page { position: absolute; overflow: hidden; }
+	.mio-swiper-body { position: absolute; overflow: hidden; }
+	/* #ifdef WEB */
+	/* 聚焦或滚动到预载内容时，页位保持在轨道坐标，不单独滚动裁切窗口。 */
+	.mio-swiper-page-slot { overflow: clip; }
+	/* #endif */
+	/* #ifdef MP-WEIXIN */
+	/* 让编译器添加的作用域插槽容器撑满唯一的网格单元。 */
+	.mio-swiper-body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+	/* #endif */
+	.mio-swiper-front { z-index: 1; }
+	.mio-swiper-pass { pointer-events: none; }
+</style>

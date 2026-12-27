@@ -1,40 +1,117 @@
 <template>
+	<!-- #ifdef MP-WEIXIN -->
+	<view class="mio-swiper" :class="props.rootClass" :style="rootStyle" :data-axis="axis" :data-slop="DRAG_SLOP"
+		@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
+	<!-- #endif -->
+	<!-- #ifndef MP-WEIXIN -->
 	<view class="mio-swiper" :class="props.rootClass" :style="rootStyle">
-		<swiper v-for="id in instances" :key="id" class="mio-swiper-track"
-			:style="trackStyle" :current="current" :circular="circular" :duration="milliseconds"
-			@touchstart="begin" @touchcancel="cancel" @change="change($event, id)">
-			<swiper-item v-for="(page, position) in pages" :key="position">
-				<slot :index="page" :position="position" :active="page === frame.index" />
-			</swiper-item>
-		</swiper>
+	<!-- #endif -->
+		<!-- #ifdef APP -->
+		<view ref="track" :flatten="false" class="mio-swiper-track">
+		<!-- #endif -->
+		<!-- #ifndef APP -->
+		<view ref="track" class="mio-swiper-track" :class="axis ? 'mio-swiper-' + axis : ''"
+			@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
+			@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
+		<!-- #endif -->
+			<template v-if="range.count > 0">
+				<view class="mio-swiper-pages">
+					<swiper-page v-for="(page, position) in slides" :key="position"
+						:position="position" :base="position === frame.current" :active="page === displayed"
+						:ready="ready" :extra-x="box.extraX" :extra-y="box.extraY">
+						<slot :index="page" :position="position" :active="page === displayed" />
+					</swiper-page>
+				</view>
+				<slot name="overlay" :index="displayed" :count="range.count" />
+				<template v-if="range.count > 1">
+					<slot v-if="slots.indicator" name="indicator" :index="displayed" :count="range.count" :current="ordinal" :goTo="goTo" />
+				</template>
+			</template>
+			<slot v-else name="empty" />
+		</view>
+		<swiper-indicator v-if="!slots.indicator && range.count > 1 && props.indicator && props.indicator !== 'none' && size.width > 0"
+			:mode="props.indicator" :position="props.indicatorPosition" :current="ordinal" :count="range.count"
+			:width="size.width" :height="size.height" />
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	import { MIO_SWIPER_DURATION_MS, pageIndex, useSwiper } from '@/shared/mio/swiper'
-	import type { MioSwiperProps, MioSwiperSlot } from './types'
+	import { computed, getCurrentInstance } from 'vue'
+	import { onResize } from '@dcloudio/uni-app'
+	import { createMotion } from '@/shared/mio/motion/index'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
+	// #ifdef MP-WEIXIN
+	import { DRAG_SLOP } from '@/utils/mio/components/touch'
+	// #endif
+	import SwiperIndicator from './parts/swiper-indicator.uvue'
+	import SwiperPage from './parts/swiper-page.uvue'
+	import { useSwiper } from './core/controller'
+	import { useSwiperLayout } from './core/layout'
+	import { useAutoplay } from './core/playback'
+	import type { MioSwiperDragEnd, MioSwiperProps, MioSwiperSlot, MioSwiperOverlaySlot, MioSwiperIndicatorSlot } from './types'
 
+	// 第三级平台分叉。共用手势判定和 Motion 场景，微信在视图层同步拦截同轴滚动。
 	defineOptions({ externalClasses: ['root-class'] })
-	const props = withDefaults(defineProps<MioSwiperProps>(), { min: 0, duration: MIO_SWIPER_DURATION_MS, swipeable: true })
+	const props = withDefaults(defineProps<MioSwiperProps>(), { swipeable: true, bounce: undefined, indicatorDraggable: undefined })
 	const emit = defineEmits<{
-		/** 仅手势落到另一页时更新逻辑页。 */
+		/** 请求选中另一逻辑页，供受控父级确认。 */
 		(e: 'update:modelValue', index: number): void
-		/** 通知调用方一次翻页，外部定位不回发。 */
+		/** 通知一次翻页意图，外部定位不回发。 */
 		(e: 'change', index: number): void
+		/** 确认主轴方向后开始接管。 */
+		(e: 'drag-start', index: number): void
+		/** 松手或取消，最终页以 settled 为准。 */
+		(e: 'drag-end', event: MioSwiperDragEnd): void
+		/** 第一页为 0，连续位置可直接传给 Tabs。 */
+		(e: 'progress', value: number): void
+		/** 翻页、回位或外部定位最终落稳。 */
+		(e: 'settled', index: number): void
 	}>()
-	defineSlots<{ default(scope: MioSwiperSlot): any }>()
-
-	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-	const trackStyle = computed(() => ({ height: Math.max(0, pageIndex(props.height, 0)) + 'px' }))
-	const milliseconds = computed(() => Math.max(0, pageIndex(props.duration, MIO_SWIPER_DURATION_MS)))
-	const { instances, frame, pages, current, circular, begin, cancel, change } = useSwiper(() => props, index => {
-		emit('update:modelValue', index)
-		emit('change', index)
+	const slots = defineSlots<{
+		default(scope: MioSwiperSlot): unknown
+		overlay(scope: MioSwiperOverlaySlot): unknown
+		indicator(scope: MioSwiperIndicatorSlot): unknown
+		empty(): unknown
+	}>()
+	if (process.env.NODE_ENV !== 'production') {
+		if (props.count != null && (props.min != null || props.max != null)) console.warn('[mio-swiper] count 优先，忽略 min 和 max')
+		if (props.count == null && props.max == null) console.warn('[mio-swiper] 请提供 count 或 max')
+		if (!props.fullscreen && props.height == null) console.warn('[mio-swiper] 普通模式需要 height')
+	}
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const { track, size, rootStyle, refresh } = useSwiperLayout(props, hidden)
+	onResize(refresh)
+	const state = useSwiper(props, createMotion(), track, hidden, size, {
+		request(index) {
+			emit('update:modelValue', index)
+			emit('change', index)
+		},
+		dragStart: index => emit('drag-start', index),
+		dragEnd: event => emit('drag-end', event),
+		progress: position => emit('progress', position),
+		settled: index => emit('settled', index)
 	})
+	const { frame, slides, range, displayed, ready, box, enabled, input, prev, next, goTo } = state
+	const { touchStart, touchMove, touchEnd, mouseDown } = input
+	const axis = computed(() => enabled.value ? props.vertical ? 'y' : 'x' : '')
+	const ordinal = computed(() => displayed.value - range.value.min + 1)
+	useAutoplay(props, { ...state, track, hidden, owner: getCurrentInstance()?.proxy }, next)
+	defineExpose({ prev, next, goTo, refresh })
 </script>
 
-<style scoped>
-	.mio-swiper { align-self: stretch; flex-shrink: 0; overflow: hidden; }
-	.mio-swiper-track { width: 100%; }
+<!-- #ifdef MP-WEIXIN -->
+<script src="../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<!-- #endif -->
+
+<style scoped lang="scss">
+	.mio-swiper { position: relative; align-self: stretch; flex-shrink: 0; overflow: hidden; }
+	.mio-swiper-track { position: relative; flex: 1; overflow: hidden; }
+	/* #ifdef MP-WEIXIN */
+	.mio-swiper-track { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+	/* #endif */
+	.mio-swiper-pages { position: absolute; top: 0; bottom: 0; left: 0; right: 0; z-index: 0; }
+	/* #ifdef WEB */
+	.mio-swiper-x { touch-action: pan-y; user-select: none; }
+	.mio-swiper-y { touch-action: pan-x; user-select: none; }
+	/* #endif */
 </style>

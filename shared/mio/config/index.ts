@@ -12,6 +12,7 @@ export type { MioConfigProviderProps } from '@/components/mio-config-provider/ty
 export type { IconConfig } from '@/components/mio-icon/types'
 export type { MotionTransitionConfig } from '@/components/mio-motion-transition/types'
 export type { CollapseConfig } from '@/components/mio-collapse/types'
+export type { SwiperConfig } from '@/components/mio-swiper/types'
 export type { TabsConfig } from '@/components/mio-tabs/types'
 export type { ImageCropperConfig } from '@/components/mio-image-cropper/types'
 export type { TextConfig } from '@/components/mio-text/types'

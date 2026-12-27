@@ -4,15 +4,15 @@ import { setImmediate as flush } from 'node:timers/promises'
 import { h, nextTick, reactive } from 'vue'
 import { mountMotionView, view } from './motion-view.mjs'
 import { mioSource, mount } from './runtime.mjs'
+import { swiperView, swipe, measureTrack } from './swiper-view.mjs'
 
 const { transitionDurations: { fade } } = await import(mioSource('components/mio-motion-transition/presets.ts'))
 const { calendarBounds, dayNumber, isCalendarDate, monthIndex, monthLabel } = await import(mioSource('utils/mio/date.ts'))
 const { lightPalette, darkPalette, resolveColors } = await import(mioSource('utils/mio/components/color.ts'))
-const { MIO_SWIPER_DURATION_MS, pageWindow } = await import(mioSource('shared/mio/swiper.ts'))
+const { pageWindow, pageRange } = await import(mioSource('components/mio-swiper/core/window.ts'))
 const { calendarColors } = await import(mioSource('shared/mio/calendar/colors.ts'))
 const { calendarChipStyle, calendarSize, gridRows } = await import(mioSource('components/mio-calendar/core/grid.ts'))
 const theme = { useMioTheme: () => ({ isDark: false }) }
-const touch = current => ({ detail: { current, source: 'touch' } })
 
 // 单页逻辑用例只需要一个页位，连续翻页另用真实轮播模板验证。
 const currentRows = state => state.rowsAt(state.main.value.index, 0)
@@ -23,49 +23,16 @@ test('轮播长区间最多三页，双向跨越物理首尾，真实边界终�
         for (const delta of [1, -1]) {
             for (let i = 0; i < count; i++) {
                 const index = delta === 1 ? i : count - 1 - i
-                frame = pageWindow(index, 0, count - 1, frame)
+                const old = frame
+                frame = pageWindow(index, pageRange({ count }), frame)
                 assert.equal(frame.pages.length, Math.min(3, count))
                 assert.equal(frame.pages[frame.current], index)
-                if (index === 0 || index === count - 1) assert.equal(frame.circular, false)
-                if (index > 0) assert.equal(frame.pages[(frame.current + 2) % 3], index - 1)
-                if (index < count - 1) assert.equal(frame.pages[(frame.current + 1) % 3], index + 1)
+                if (old?.pages.includes(index)) assert.equal(frame.current, old.pages.indexOf(index))
+                if (index > 0) assert.equal(frame.pages[frame.offsets.indexOf(-1)], index - 1)
+                if (index < count - 1) assert.equal(frame.pages[frame.offsets.indexOf(1)], index + 1)
             }
         }
     }
-})
-
-test('轮播缺省和无效时长共用默认值，仍允许显式关闭动画', async t => {
-    const { state, props } = await mount(t, 'swiper', { max: 2, height: 80 })
-    assert.equal(MIO_SWIPER_DURATION_MS, 260)
-    assert.equal(state.milliseconds.value, MIO_SWIPER_DURATION_MS)
-    for (const duration of [0, 320, Infinity]) {
-        props.duration = duration
-        await nextTick()
-        assert.equal(state.milliseconds.value, Number.isFinite(duration) ? duration : MIO_SWIPER_DURATION_MS)
-    }
-})
-
-test('手势只提交一次，受控拒绝、外部跨页、禁用和旧事件都不会回写', async t => {
-    const { state, props, events } = await mount(t, 'swiper', { max: 50, modelValue: 7, height: 80 })
-    const first = state.instances.value[0]
-    state.change(touch(2), first)
-    state.change(touch(2), first)
-    assert.deepEqual(events, [['update:modelValue', 8], ['change', 8]])
-    await nextTick()
-    assert.equal(state.frame.value.index, 7)
-    props.modelValue = 45
-    await nextTick()
-    state.change(touch(0), first)
-    assert.equal(state.frame.value.index, 45)
-    props.swipeable = false
-    await nextTick()
-    state.change(touch(1), state.instances.value[0])
-    assert.deepEqual(state.pages.value, [45])
-    Object.assign(props, { max: 10, swipeable: true, height: NaN })
-    await nextTick()
-    assert.equal(state.frame.value.index, 10)
-    assert.equal(state.trackStyle.value.height, '0px')
-    assert.equal(events.length, 2)
 })
 
 test('公历严格校验、闰年、跨年、低年份和默认边界', () => {
@@ -338,10 +305,10 @@ test('多选整体换成更短的新列表时定位到新选择，原地取消�
     assert.deepEqual(events, [])
 })
 
-async function calendarView(transition) {
+async function calendarView(transition, createMotion) {
     return view('mio-calendar/mio-calendar', theme, {
         'mio-motion-transition': transition,
-        'mio-swiper': await view('mio-swiper/mio-swiper')
+        'mio-swiper': await swiperView(createMotion)
     })
 }
 
@@ -352,20 +319,23 @@ test('主网格通过轮播翻月只替换离屏页，日期插槽跟随页位�
         'onUpdate:visibleMonth': month => months.push(month),
         onChange: value => changes.push(value)
     })
-    const { find } = await mountMotionView(t, async transition => {
-        const calendar = await calendarView(transition)
+    const { find, advance } = await mountMotionView(t, async (transition, createMotion) => {
+        const calendar = await calendarView(transition, createMotion)
         const day = ({ cell }) => h('day-cell', { class: cell.value, cell })
         return { render: () => h(calendar, props, { day }) }
     })
     const track = find('mio-swiper-track')
-    const firstDays = () => track.children.filter(node => node.tag === 'swiper-item').map(page => find('day-cell', page).cell)
+    await measureTrack(track)
+    const pages = () => find('mio-swiper-pages').children.filter(node => node.class?.includes('mio-swiper-page'))
+    const firstDays = () => pages().map(page => find('day-cell', page).cell)
     const before = firstDays()
     assert.deepEqual(before.map(cell => cell.value), ['2025-09-01', '2025-10-01', '2025-11-01'])
     const previousClick = find('2025-10-08').parent.parent.onClick
-    track.onChange(touch(2))
-    await nextTick()
+    swipe(track, -150)
+    await flush()
+    await advance(260)
     const after = firstDays()
-    assert.equal(track.current, 2)
+    assert.equal(pages()[2].class.includes('mio-swiper-pass'), false)
     assert.equal(after[0].value, '2025-12-01')
     assert.equal(after[1], before[1])
     assert.equal(after[2], before[2])
@@ -380,8 +350,8 @@ test('主网格通过轮播翻月只替换离屏页，日期插槽跟随页位�
 
 async function mountCalendarMotion(t) {
     const props = reactive({ panelOpen: false, onPanelClosed: t.mock.fn() })
-    const { find, frames, advance } = await mountMotionView(t, async transition => {
-        const calendar = await calendarView(transition)
+    const { find, frames, advance } = await mountMotionView(t, async (transition, createMotion) => {
+        const calendar = await calendarView(transition, createMotion)
         return { render: () => h(calendar, props, { panel: () => h('panel-content') }) }
     })
     async function checkFadeIn() {
@@ -415,6 +385,35 @@ test('年月层按淡入淡出时长挂载和卸载，单独切换不通知 pane
     assert.equal(props.onPanelClosed.mock.callCount(), 0)
 })
 
+test('日历年月层翻过一个二十年区间，取消和反向翻回都不改主网格的月份或选值', async t => {
+    const updates = [], changes = []
+    const { find, advance } = await mountMotionView(t, async (transition, createMotion) => {
+        const calendar = await calendarView(transition, createMotion)
+        return { render: () => h(calendar, {
+            modelValue: '2025-10-08', min: '1900-01-01', max: '2099-12-31',
+            'onUpdate:visibleMonth': value => updates.push(value), onChange: value => changes.push(value)
+        }) }
+    })
+    find('mio-calendar-title').onClick()
+    await flush()
+    await advance(fade.enter)
+    const track = find('mio-swiper-track', find('mio-motion-transition'))
+    const block = () => {
+        const cell = find('mio-swiper-pages', track).children.find(n =>
+            n.class?.includes('mio-swiper-page-slot') && !n.class.includes('mio-swiper-pass'))
+        return find('calendar-grid', cell).page
+    }
+    const start = block()
+    for (const [delta, cancel, offset] of [[-180, false, 1], [160, true, 1], [160, false, 0]]) {
+        swipe(track, delta, 0, cancel)
+        await flush()
+        await advance(260)
+        assert.equal(block(), start + offset)
+        assert.deepEqual(updates, [])
+        assert.deepEqual(changes, [])
+    }
+})
+
 test('受控面板淡出中重开沿用插槽和当前透明度，最终退场末帧只通知一次 panelClosed', async t => {
     const { props, find, frames, advance, checkFadeIn } = await mountCalendarMotion(t)
     props.panelOpen = true
@@ -422,10 +421,12 @@ test('受控面板淡出中重开沿用插槽和当前透明度，最终退场�
     const content = find('panel-content')
     assert.ok(content)
     const track = find('mio-swiper-track')
-    const current = track.current
-    track.onChange(touch((current + 1) % 3))
+    await measureTrack(track)
+    const page = find('mio-swiper-page')
+    const before = page.style.transform
+    swipe(track, -150)
     await flush()
-    assert.equal(track.current, current)
+    assert.equal(page.style.transform, before)
     props.panelOpen = false
     await nextTick()
     await advance(fade.leave / 2)
@@ -457,9 +458,9 @@ test('日期时间滚轮在面板折返后继续编辑，保存只提交一次�
         'onUpdate:modelValue': value => { props.modelValue = value },
         onChange: value => changes.push(value)
     })
-    const { find, advance } = await mountMotionView(t, async transition => {
+    const { find, advance } = await mountMotionView(t, async (transition, createMotion) => {
         const picker = await view('mio-datetime-picker/mio-datetime-picker', theme, {
-            'mio-calendar': await calendarView(transition),
+            'mio-calendar': await calendarView(transition, createMotion),
             'mio-time-picker': await view('mio-time-picker/mio-time-picker')
         })
         return { render: () => h(picker, props) }
@@ -872,7 +873,7 @@ test('范围选齐后可撤销任一端，跨月保留浏览页，点其他日�
         assert.deepEqual(events.slice(-2), [['update:modelValue', [other]], ['change', [other]]])
         assert.equal(state.visible.value, at)
         const { min, max, index: page } = state.main.value
-        assert.ok(pageWindow(page, min, max).pages.every((id, i) => state.rowsAt(id, i).every(row => !row.band)))
+        assert.ok(pageWindow(page, pageRange({ min, max })).pages.every((id, i) => state.rowsAt(id, i).every(row => !row.band)))
         state.choose(pair[index])
         assert.deepEqual(state.values.value, pair)
         state.choose('2025-10-30')

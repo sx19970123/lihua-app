@@ -3,6 +3,7 @@ import type { AvatarGroupConfig } from '@/components/mio-avatar-group/types'
 import type { IconConfig } from '@/components/mio-icon/types'
 import type { MotionTransitionConfig } from '@/components/mio-motion-transition/types'
 import type { CollapseConfig } from '@/components/mio-collapse/types'
+import type { SwiperConfig } from '@/components/mio-swiper/types'
 import type { TabsConfig } from '@/components/mio-tabs/types'
 import type { ImageCropperConfig } from '@/components/mio-image-cropper/types'
 import type { TextConfig } from '@/components/mio-text/types'
@@ -33,6 +34,7 @@ export interface MioComponentConfig {
 	icon?: WithPlatform<IconConfig>
 	motionTransition?: WithPlatform<MotionTransitionConfig>
 	collapse?: WithPlatform<CollapseConfig>
+	swiper?: WithPlatform<SwiperConfig>
 	tabs?: WithPlatform<TabsConfig>
 	imageCropper?: WithPlatform<ImageCropperConfig>
 	text?: WithPlatform<TextConfig>

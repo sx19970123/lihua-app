@@ -7,7 +7,9 @@ import type { MioMenuProps } from '@/components/mio-menu/types'
 import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
 import type { MioCollapseProps, MioCollapseExpose, MioCollapseFrame } from '@/components/mio-collapse/types'
+import type { MioSwiperProps, MioSwiperExpose, MioSwiperIndicatorSlot } from '@/components/mio-swiper/types'
 import type { MioTabsProps, MioTabsExpose } from '@/components/mio-tabs/types'
+import type { MioSwiperLayerProps } from '@/components/mio-swiper-layer/types'
 import type { ImageCropperProps } from '@/components/mio-image-cropper/types'
 import type { MioTagProps } from '@/components/mio-tag/types'
 import type { MioTagGroupProps } from '@/components/mio-tag-group/types'
@@ -87,6 +89,26 @@ check({ menu: { reveal: { duration: 0 } } })
 check({ menu: { platform: { web: { options: [] } } } })
 
 const disclosure: MioCollapseProps = { expanded: true, collapsedHeight: 12, appear: true, contentHeight: 200, destroyOnCollapse: true }
+const slides: MioSwiperProps = { count: 4, resetKey: 0, fullscreen: true, circular: true, effect: 'wipe', motion: 'full' }
+const calendar: MioSwiperProps = { min: -12, max: 12, height: 144, modelValue: 0, duration: 0 }
+const monthSwiper: MioSwiperProps = {
+	min: 1, max: 12, indicator: 'line', indicatorPosition: 'left', pageGap: 12, indicatorDraggable: true, bounce: false
+}
+const layer: MioSwiperLayerProps = { fill: true, factor: .35, scale: [1, 1.08], opacity: [1, 0] }
+declare const pager: MioSwiperExpose
+const locate: MioSwiperIndicatorSlot['goTo'] = pager.goTo
+check({ swiper: { motion: 'full', bounce: false, indicatorDraggable: true, platform: { 'app-ios': { frameRate: 'maximum' } } } })
+// @ts-expect-error 单次时长由实例控制
+check({ swiper: { duration: 0 } })
+// @ts-expect-error 页间距是布局参数
+check({ swiper: { pageGap: 12 } })
+// @ts-expect-error 位置由实例决定
+check({ swiper: { indicatorPosition: 'top' } })
+// @ts-expect-error 当前实例的页序由调用方维护
+check({ swiper: { resetKey: 'channels' } })
+// @ts-expect-error 平台配置同样不允许改变循环和页码
+check({ swiper: { platform: { app: { circular: true } } } })
+
 const titles: MioTabsProps = { options: [{ value: 'a', label: '标题' }], modelValue: 'a', indicatorWidth: 0, centered: true }
 const measureTitles: MioTabsExpose = { refresh() {} }
 check({ tabs: { motion: 'full', disabled: false, variant: 'pill', activeColor: '#986244', edgeFade: 'blur',

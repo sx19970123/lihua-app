@@ -1,0 +1,162 @@
+<template>
+	<!-- #ifdef MP-WEIXIN -->
+	<view class="mio-swiper-dock" :class="axis ? '' : 'mio-swiper-ignore'" :style="layout.dock" :data-axis="axis" :data-slop="DRAG_SLOP"
+		@touchstart.stop="dragGuard.start" @touchmove="dragGuard.move" @touchend.stop="dragGuard.finish" @touchcancel.stop="dragGuard.finish">
+	<!-- #endif -->
+	<!-- #ifdef APP -->
+	<view ref="area" :flatten="false" class="mio-swiper-dock" :class="axis ? '' : 'mio-swiper-ignore'" :style="layout.dock">
+	<!-- #endif -->
+	<!-- #ifndef APP -->
+	<view ref="area" class="mio-swiper-touch" :class="axis ? 'mio-swiper-touch-' + axis : 'mio-swiper-ignore'" :style="touchStyle"
+		@touchstart="touchStart" @touchmove="touchMove" @touchend="touchEnd($event, false)"
+		@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
+	<!-- #endif -->
+		<view v-if="layout.cells" ref="chip" :flatten="false" class="mio-swiper-marks" :style="layout.extent">
+			<view class="mio-swiper-window" :style="layout.viewport">
+				<view ref="strip" :flatten="false" class="mio-swiper-strip" :class="layout.vertical ? 'mio-swiper-column' : ''" :style="layout.strip">
+					<view v-for="cell in cells" :key="cell.key" class="mio-swiper-dot"
+						:class="cell.small ? 'mio-swiper-small' : ''" :style="layout.marker" />
+				</view>
+				<view ref="guide" :flatten="false" class="mio-swiper-guide" :style="layout.guide">
+					<view ref="cursor" :flatten="false" class="mio-swiper-cursor">
+						<view ref="leading" :flatten="false" class="mio-swiper-cap" :style="layout.end" />
+						<view ref="stem" :flatten="false" class="mio-swiper-stem" :style="layout.cap" />
+						<view ref="trailing" :flatten="false" class="mio-swiper-cap" :style="layout.end" />
+					</view>
+				</view>
+			</view>
+		</view>
+		<view v-else ref="chip" :flatten="false" class="mio-swiper-number">
+			<mio-count-to :value="props.current" mode="roll" :precision="0" separator="" :root-style="numberStyle" />
+			<text v-if="layout.numberFits" class="mio-t-2xs mio-swiper-count"> / {{ props.count }}</text>
+		</view>
+	</view>
+	<!-- #ifdef MP-WEIXIN -->
+	</view>
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, provide, shallowRef, watch } from 'vue'
+	import { COUNT_TO_INSTANT_KEY } from '@/shared/mio/count-to-context'
+	// #ifdef MP-WEIXIN
+	import { DRAG_SLOP } from '@/utils/mio/components/touch'
+	// #endif
+	import { SWIPER_STAGE } from '../core/stage'
+	import { indicatorLayout, numberStyle } from '../core/indicator-layout'
+	import { indicatorBinding } from '../core/indicator-motion'
+	import { SWIPER_SCRUB, useIndicatorInput } from '../core/indicator-input'
+	import type { MioSwiperIndicator, MioSwiperIndicatorPosition } from '../types'
+
+	const props = defineProps<{
+		mode: MioSwiperIndicator
+		position?: MioSwiperIndicatorPosition
+		current: number
+		count: number
+		width: number
+		height: number
+	}>()
+	const stage = inject(SWIPER_STAGE)!
+	const host = inject(SWIPER_SCRUB)!
+	const layout = computed(() => indicatorLayout(props.width, props.height, props.count, props.mode, props.position))
+	const area = shallowRef<UniElement | null>(null)
+	const chip = shallowRef<UniElement | null>(null)
+	const guide = shallowRef<UniElement | null>(null)
+	const strip = shallowRef<UniElement | null>(null)
+	const cursor = shallowRef<UniElement | null>(null)
+	const leading = shallowRef<UniElement | null>(null)
+	const stem = shallowRef<UniElement | null>(null)
+	const trailing = shallowRef<UniElement | null>(null)
+	const { input, axis, instant } = useIndicatorInput(host, layout, area, chip, guide)
+	const { touchStart, touchMove, touchEnd, mouseDown } = input
+	// #ifdef MP-WEIXIN
+	const touchStyle = computed(() => ({}))
+	// #endif
+	// #ifndef MP-WEIXIN
+	const touchStyle = computed(() => layout.value.dock)
+	// #endif
+	provide(COUNT_TO_INSTANT_KEY, computed(() => instant.value || host.essential.value || host.hidden.value))
+
+	const cells = computed(() => {
+		const { cells, windowed } = layout.value
+		const half = Math.floor(cells / 2)
+		const items = []
+		for (let i = windowed ? -1 : 0; i < (windowed ? cells + 1 : cells); i++) {
+			const small = windowed && (i <= 0 && props.current > half + 1 || i >= cells - 1 && props.current < props.count - half)
+			items.push({ key: i, small })
+		}
+		return items
+	})
+	watch([layout, strip, cursor, leading, stem, trailing, host.range, host.essential],
+		([box, row, pointer, a, bar, b, range, essential], _, cleanup) => {
+			if (!box.cells || !row || !pointer || !a || !bar || !b) return
+			cleanup(stage.indicator(indicatorBinding(host.fx, box, range, {
+				strip: row, cursor: pointer, leading: a, stem: bar, trailing: b
+			}, essential)))
+		}, { flush: 'pre' })
+</script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<!-- #endif -->
+
+<style scoped lang="scss">
+	@import '@/styles/mio/typography.scss';
+
+	.mio-swiper-dock {
+		position: absolute;
+		z-index: 2;
+		align-items: center;
+		justify-content: center;
+		overflow: visible;
+	}
+	.mio-swiper-touch {
+		position: absolute;
+		z-index: 2;
+		align-items: center;
+		justify-content: center;
+		overflow: visible;
+		/* #ifdef MP-WEIXIN */
+		left: 0;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		/* #endif */
+	}
+	.mio-swiper-ignore { pointer-events: none; }
+	/* #ifdef WEB */
+	.mio-swiper-touch-x { touch-action: pan-y; user-select: none; }
+	.mio-swiper-touch-y { touch-action: pan-x; user-select: none; }
+	/* #endif */
+	.mio-swiper-marks {
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--mio-radius-full);
+		background-color: rgba(0, 0, 0, .42);
+	}
+	.mio-swiper-window { position: relative; align-items: center; justify-content: center; overflow: hidden; }
+	.mio-swiper-strip { flex-direction: row; flex-shrink: 0; align-items: center; justify-content: space-around; }
+	.mio-swiper-column { flex-direction: column; }
+	.mio-swiper-dot { background-color: var(--mio-on-color); opacity: .42; border-radius: var(--mio-radius-full); }
+	.mio-swiper-small { transform: scale(.62); opacity: .26; }
+	.mio-swiper-guide {
+		position: absolute;
+		overflow: visible;
+	}
+	.mio-swiper-cursor {
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		overflow: visible;
+	}
+	.mio-swiper-cap { position: absolute; background-color: var(--mio-on-color); border-radius: var(--mio-radius-full); }
+	.mio-swiper-stem { background-color: var(--mio-on-color); }
+	.mio-swiper-number {
+		flex-direction: row;
+		align-items: center;
+		border-radius: var(--mio-radius-full);
+		padding: 3px 8px;
+		background-color: rgba(0, 0, 0, .48);
+	}
+	.mio-swiper-count { color: var(--mio-on-color); white-space: nowrap; }
+</style>

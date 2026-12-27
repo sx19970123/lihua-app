@@ -1,0 +1,50 @@
+<template>
+	<view ref="node" :flatten="false" class="mio-swiper-layer"
+		:class="[props.fill ? 'mio-swiper-layer-fill' : '', props.rootClass]" :style="rootStyle">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, shallowRef, watch } from 'vue'
+	import { SWIPER_LAYER_KEY } from '@/shared/mio/swiper'
+	// #ifdef MP-WEIXIN
+	import { useProjectedLayer } from '@/shared/mio/swiper'
+	// #endif
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import type { MioSwiperLayerProps } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = defineProps<MioSwiperLayerProps>()
+	defineSlots<{ default(): unknown }>()
+	// #ifdef MP-WEIXIN
+	const register = inject(SWIPER_LAYER_KEY, null) ?? useProjectedLayer()
+	// #endif
+	// #ifndef MP-WEIXIN
+	const register = inject(SWIPER_LAYER_KEY, null)
+	// #endif
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const node = shallowRef<UniElement | null>(null)
+
+	/** 无效缩放使用原尺寸，透明度限制在可显示范围内。 */
+	function endpoint(value: number | undefined, scale = false) {
+		if (value == null || !Number.isFinite(value)) return 1
+		return scale ? (value > 0 ? value : 1) : Math.max(0, Math.min(1, value))
+	}
+
+	// 按端点订阅。父页即便在进度回调中重新创建数组，也无需重建场景。
+	if (register) watch([node, () => props.factor, () => props.scale?.[0], () => props.scale?.[1],
+		() => props.opacity?.[0], () => props.opacity?.[1]], ([element, factor, start, end, from, to], _, cleanup) => {
+		if (!element) return
+		cleanup(register({
+			node: element, factor: factor != null && Number.isFinite(factor) ? factor : 1,
+			scale: endpoint(start, true), edgeScale: endpoint(end, true),
+			opacity: endpoint(from), edgeOpacity: endpoint(to)
+		}))
+	}, { flush: 'post' })
+</script>
+
+<style scoped>
+	.mio-swiper-layer { position: relative; }
+	.mio-swiper-layer-fill { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+</style>
