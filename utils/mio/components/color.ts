@@ -350,7 +350,8 @@ export function readableColorOn(foreground : string, background : string, minimu
     return mix(foreground, target, high)
 }
 
-function parseTint(tint : string) : { color : string, alpha : number } | null {
+/** 拆开色值和透明度，供需要分层合成的背景使用。 */
+export function parseTint(tint : string) : { color : string, alpha : number } | null {
     const value = tint.trim().toLowerCase()
     if (hexToRgb(value) !== null) return { color: value, alpha: 1 }
     if (/^#(?:[a-f0-9]{4}|[a-f0-9]{8})$/.test(value)) {
@@ -649,11 +650,13 @@ export function resolveRippleColor(dark : boolean, background ?: string, color ?
     return { color: tint, opacity: strength * (custom?.alpha ?? 1) }
 }
 
-/** 独立使用 mio-ripple 时，颜色自带的透明度和波纹透明度相乘。 */
-export function rippleFill(color : string, opacity : number) : string {
+/** 保留颜色原有的透明度，再乘以当前帧的透明度。 */
+export function withOpacity(color : string, opacity : number) : string {
     const tint = feedbackTint(color)
     return tint ? alpha(tint.color, tint.alpha * opacity) : color
 }
+
+export { withOpacity as rippleFill }
 
 /** Android Color.parseColor 的透明度位在 RGB 之前。 */
 export function rippleArgb(tint : ReturnType<typeof resolveRippleColor>) : string {

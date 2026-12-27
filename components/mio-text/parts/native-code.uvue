@@ -1,0 +1,68 @@
+<template>
+	<view ref="box" :class="props.label.box">
+		<text :class="[props.label.font, props.label.align, drawLine ? '' : props.label.decoration,
+			props.single ? 'mio-text-single mio-text-ellipsis' : '']" :style="props.label.colorStyle"
+			:max-lines="props.single ? 1 : -1" :user-select="props.selectable">{{ props.text }}</text>
+		<view v-if="drawLine" class="mio-text-code-line" :style="lineStyle" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { observeElementSize } from '@/utils/mio/components/measure'
+	import {
+		MIO_TEXT_2XS, MIO_TEXT_SM, MIO_TEXT_BASE, MIO_TEXT_LG, MIO_TEXT_XL, MIO_TEXT_2XL, MIO_TEXT_3XL
+	} from '@/utils/mio/tokens'
+	import { textColor, textLeading, type textStyle } from '../core/typography'
+
+	const props = defineProps<{
+		/** 静态代码的可见文字。 */
+		text: string
+		/** 沿用正文的排版与颜色。 */
+		label: ReturnType<typeof textStyle>
+		/** 显式限制为一行时无需观察高度。 */
+		single: boolean
+		/** 选择仍由原生文字处理。 */
+		selectable?: boolean
+	}>()
+	const sizes = {
+		'2xs': MIO_TEXT_2XS, sm: MIO_TEXT_SM, base: MIO_TEXT_BASE, lg: MIO_TEXT_LG,
+		xl: MIO_TEXT_XL, '2xl': MIO_TEXT_2XL, '3xl': MIO_TEXT_3XL
+	}
+	const box = shallowRef<UniElement | null>(null)
+	const height = ref(0)
+	const leading = computed(() => textLeading[props.label.size])
+	// iOS 为 Menlo 和中文后备字体分别画线。只有单行才可用代码框的内宽统一线位。
+	const drawLine = computed(() => props.single || (height.value > 0 && height.value <= leading.value + 0.5))
+	const lineStyle = computed(() => {
+		const { size, color, decoration } = props.label
+		const em = sizes[size]
+		const thickness = Math.max(1, Math.round(em / 16))
+		const top = decoration === 'mio-text-line-through'
+			? Math.floor((leading.value - thickness) / 2) : Math.floor((leading.value + em) / 2)
+		return { top: top + 'px', height: thickness + 'px', backgroundColor: textColor(color || 'emphasis') }
+	})
+
+	watch(() => props.single ? null : box.value, (node, _, cleanup) => {
+		height.value = 0
+		if (!node) return
+		// 未取得可靠的布局高度时，保留原生装饰线。
+		const resize = () => {
+			try { height.value = node.offsetHeight } catch { height.value = 0 }
+		}
+		const stop = observeElementSize(node, resize)
+		if (!stop) return
+		cleanup(stop)
+		resize()
+	}, { flush: 'post' })
+</script>
+
+<style lang="scss" scoped>
+	@import '../label.scss';
+	@include mio-text-backgrounds($fit: true);
+	.mio-text-code-line {
+		position: absolute;
+		left: var(--mio-gap-xs);
+		right: var(--mio-gap-xs);
+		pointer-events: none;
+	}
+</style>

@@ -106,6 +106,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 <mio-text text="行程安排" variant="h2" />
 <mio-text :text="itinerary" variant="body" overflow="ellipsis" :lines="3" expandable />
 <mio-text text="请自备饮用水和午餐" variant="body" mark />
+<mio-text text="周六10:00出发" strong italic mark />
 <mio-text text="已报名" variant="caption" color="success" />
 <mio-text text="MIO-2607" code selectable copyable />
 <mio-text text="原定周六 09:00 出发" color="secondary" italic decoration="line-through" />
@@ -113,7 +114,9 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 - `size`、`strong` 和 `color` 分别覆盖预设。短标题可用 `size="3xl"` 选 34 / 39。省略 `strong` 沿用预设，传 `true` 用 600，传 `false` 恢复 400。撤销覆盖后恢复当前预设。`italic` 与 `decoration` 可叠加，斜体效果取决于平台字体。
 - `color` 支持 `emphasis`、`secondary`、`tertiary`、`fourth`、`disabled` 和 `primary`、`success`、`warning`、`danger`，也接受原来的 CSS 变量和自定义色。状态色使用 [color.ts](../utils/mio/components/color.ts) 根据明暗主题校正的文字色。浅灰的 `fourth` 与 `disabled` 只用于弱提示或不可用内容。
-- `mark` 为每行文字添加半透明暖色底，展开和收起入口单独着色。`code` 使用半透明中性底、圆角和左右内距，优先使用系统等宽字体。两者同时开启时使用 `code`。底色分别取 `--mio-mark-bg` 和 `--mio-code-bg`。玻璃背景会透出下层色彩，优先保留默认前景色。
+- `mark` 为每行文字添加半透明暖色底，展开和收起入口单独着色。中英文、数字混排时保留原文空格。iOS 上叠加 `italic` 时，[行内标记单独绘制底色](../skills/cross-platform-pitfalls/references/ios.md#斜体标记在混排交界处出现深色条)，让各段底色保持一致。
+- `code` 使用半透明中性底、圆角和左右内距，优先使用系统等宽字体。两者同时开启时使用 `code`。标记与代码分别使用主题色板的 `markBg` 和 `codeBg`，对应 `--mio-mark-bg` 和 `--mio-code-bg`。玻璃背景会透出下层色彩，优先保留默认前景色。
+- `decoration` 默认由平台绘制。仅 iOS App 的[静态单行代码](../skills/cross-platform-pitfalls/references/ios.md#等宽代码混排时装饰线高低不齐)统一下划线和删除线的位置，包括自动换行时实际只占一行的代码。多行、省略位置为首部或中间、收展、换文动画和跑马灯沿用系统装饰线，混排时线位可能略有差异。
 - 两种底色都支持省略、收展、滚动、选择和复制。为保留文字底色，跳过扫光，`reveal` 采用淡入淡出。鸿蒙的斜体也采用这项回退。排版和装饰由实例决定，公共 Config 沿用 `text.motion` 和 `text.frameRate`。
 
 #### 文案切换
@@ -127,7 +130,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 | `transition` | 文案变化时 |
 | --- | --- |
-| `none`（默认） | 直接替换。普通换行和单行尾省略只渲染一个文字节点，开启 `mark` 后增加一个行内文字节点 |
+| `none`（默认） | 直接替换。普通换行和单行尾省略只渲染一个文字节点，开启 `mark` 后按行绘制底色 |
 | `fade` | 旧文淡出、新文淡入。单独使用时无需量宽 |
 | `reveal` | 旧文淡出，新文从左到右渐显。新文需要换行、无法及时量测或平台不支持遮罩时整段淡入 |
 
@@ -159,7 +162,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 - `expandable` 默认关闭。上例正文超过三行时，第三行末尾显示「… 展开」。组件按实际排版为省略号、间距和操作文案留位，刚好三行时不显示入口。展开后「收起」跟在全文末尾。传 `hide-collapse` 可隐藏它，仍能从外部收起。
 - 省略 `expanded` 时组件自行切换，换文后恢复收起。传入时以调用方的值为准。点击行内操作依次发出 `update:expanded`、`change`，参数都是目标布尔值。外部赋值不重复发事件。
-- 展开与收起用 Mio Motion 过渡实际高度。应用配置 `motion: 'essential'` 或系统开启减少动态效果时直接切换。
+- 行内收展由 [Collapse](#折叠容器) 在省略文和全文的实测高度之间过渡，沿用 `collapse.duration` 和 `collapse.ease`。默认尾部省略时，收起后段保留前文，末尾多出的字先淡出，省略号和「展开」随高度收拢渐显。换文或宽度变化时按新排版直接落位。`text.motion` 设为 `essential` 或系统开启减少动态效果时直接切换。
 - `ellipsis-position` 默认 `end`，`start` 保留末尾，`middle` 保留两端。只有可展开文本及首部、中间省略会挂载隐藏文字来确定截断位置。极窄时优先保留可操作的入口，文案过长可能换行。持续无法取得有效尺寸时显示完整正文。
 - `selectable` 开启平台的文字选择。非空文本设置 `copyable` 后，右侧显示「复制」。写入成功通过 `copy` 返回点击时的完整原文，保留换行且不含额外的省略号和操作文案。写入失败触发 `copy-error`。
 
@@ -990,7 +993,7 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 
 **Text 动效偏好**
 
-`createMio({ text: { motion: 'essential' } })` 让收展和[文案切换](#文案切换)直接落位，[跑马灯和扫光](#跑马灯与整段扫光)显示静态文字。局部 Provider 可覆盖或撤销。省略 `text.motion` 时继承公共偏好，系统减少动态效果仍优先。`text.frameRate` 或公共 `frameRate` 在起播时传给 Motion，实际刷新率由执行平台决定。字号、播放状态、速度与效果由实例控制。
+`createMio({ text: { motion: 'essential' } })` 让收展和[文案切换](#文案切换)直接落位，[跑马灯和扫光](#跑马灯与整段扫光)显示静态文字。局部 Provider 可覆盖或撤销。省略 `text.motion` 时继承公共偏好，系统减少动态效果仍优先。跑马灯、扫光和文案切换在起播时把 `text.frameRate` 或公共 `frameRate` 传给 Motion，实际刷新率由执行平台决定。行内收展跟随 [Collapse](#折叠容器) 的帧时钟。字号、播放状态、速度与效果由实例控制。
 
 **Badge 提示与计数**
 

@@ -6,10 +6,10 @@ import { loadComponent, mioSource, preprocess } from './runtime.mjs'
 const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 
 // 运行真实模板和 setup，未登记的子组件只保留节点与属性。
-export async function view(path, mocks = {}, components = {}) {
-    const file = mioSource('components/' + path + '.uvue')
-    const source = await loadComponent(file, mocks)
-    const { descriptor } = parse(preprocess(file))
+export async function view(path, mocks = {}, components = {}, targets) {
+    const file = mioSource('components/' + path + '.uvue', targets)
+    const source = await loadComponent(file, mocks, targets)
+    const { descriptor } = parse(preprocess(file, targets))
     // Vue 的编译缓存只比较函数源码。让同一模板按实际注册的子组件区分缓存。
     const render = compile(descriptor.template.content, {
         filename: file.pathname + '?components=' + Object.keys(components).sort().join(','),

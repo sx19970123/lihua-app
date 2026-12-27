@@ -1,5 +1,15 @@
 import type { lightPalette } from '@/utils/mio/components/color'
+import {
+	MIO_LEADING_2XS, MIO_LEADING_SM, MIO_LEADING_BASE, MIO_LEADING_LG,
+	MIO_LEADING_XL, MIO_LEADING_2XL, MIO_LEADING_3XL
+} from '@/utils/mio/tokens'
 import type { MioTextProps, MioTextSize, MioTextVariant } from '../types'
+
+/** 换文和静态代码判断是否换行时沿用正文行高。 */
+export const textLeading = {
+	'2xs': MIO_LEADING_2XS, sm: MIO_LEADING_SM, base: MIO_LEADING_BASE, lg: MIO_LEADING_LG,
+	xl: MIO_LEADING_XL, '2xl': MIO_LEADING_2XL, '3xl': MIO_LEADING_3XL
+}
 
 interface TextPreset {
 	size: MioTextSize
@@ -35,11 +45,17 @@ export function textStyle(props: MioTextProps) {
 	const align = props.align === 'center' || props.align === 'end' ? props.align : 'start'
 	const decoration = props.decoration === 'underline' || props.decoration === 'line-through'
 		? 'mio-text-' + props.decoration : ''
+	const mark = props.mark === true && !props.code
+	// iOS 的斜体行内底色会在不同字体的交界处重叠。跑马灯已有独立的整行背景。
+	let layeredMark = false
+	// #ifdef APP-IOS
+	layeredMark = mark && props.italic === true
+	// #endif
 	return {
 		size, font, decoration, color, colorStyle: color ? 'color:' + textColor(color) + ';' : '',
 		align: align === 'start' ? '' : 'mio-text-' + align,
 		box: props.code ? 'mio-text-fit mio-text-fit-' + align : 'mio-text-static',
-		mark: props.mark === true && !props.code
+		mark, layeredMark
 	}
 }
 

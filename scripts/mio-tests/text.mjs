@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { Comment, compile, nextTick, proxyRefs, ref } from 'vue'
+import { Comment, compile, h, nextTick, proxyRefs, reactive, ref } from 'vue'
 import { parse } from 'vue/compiler-sfc'
-import { frameClock } from './motion-view.mjs'
+import { frameClock, mountMotionView, view } from './motion-view.mjs'
 import { mioSource, mount, preprocess } from './runtime.mjs'
 
 const { fitText, truncateText } = await import(mioSource('components/mio-text/core/truncate.ts'))
 const { fallbackGraphemes, splitGraphemes } = await import(mioSource('utils/mio/components/graphemes.ts'))
-const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 
 test('Text 五端保留量测节点和滚动副本，换文时两层轮流占位', () => {
     for (const platform of ['WEB', 'MP-WEIXIN', 'APP-ANDROID', 'APP-IOS', 'APP-HARMONY']) {
@@ -178,15 +177,212 @@ test('Text 五端标记随单行省略、选择和颜色走，代码优先，清
         assert.equal(span.children, '甲 乙')
         assert.match(span.props.class, /mio-text-mark mio-t-lg mio-w-bold mio-text-underline mio-text-single/)
         assert.equal(span.props.style, 'color:var(--mio-warning-text);')
-        const code = (await draw({ code: true })).label
-        assert.equal(code.children, '甲 乙')
-        assert.match(code.props.class, /mio-text-fit-end/)
-        assert.match(code.props.class, /mio-text-code/)
-        assert.doesNotMatch(code.props.class, /mio-text-mark/)
+        const coded = (await draw({ code: true })).label
+        if (platform === 'APP-IOS') {
+            assert.equal(coded.type, 'NativeCode')
+            assert.equal(coded.props.text, '甲 乙')
+            assert.match(coded.props.label.box, /mio-text-fit-end/)
+            assert.equal(coded.props.label.mark, false)
+        } else {
+            assert.equal(coded.children, '甲 乙')
+            assert.match(coded.props.class, /mio-text-fit-end/)
+            assert.match(coded.props.class, /mio-text-code/)
+            assert.doesNotMatch(coded.props.class, /mio-text-mark/)
+        }
         assert.doesNotMatch((await draw({ text: '' })).label.props.class, /code|mark|fit/)
         const plain = (await draw({ text: '正文', mark: false, code: false })).label
         assert.equal(plain.children, '正文')
         assert.doesNotMatch(plain.props.class, /code|mark|fit/)
+    }
+})
+
+test('Text 五端仅 iOS 静态单行代码修正线位，其他分支使用系统装饰', async t => {
+    const text = '周六10:00出发'
+    for (const platform of ['WEB', 'MP-WEIXIN', 'APP-IOS', 'APP-ANDROID', 'APP-HARMONY']) {
+        const draw = await textView(t, platform.startsWith('APP-') ? ['APP', platform] : [platform], {
+            text, code: true, italic: true, decoration: 'underline', color: 'primary', selectable: true, copyable: true
+        })
+        for (const overflow of ['wrap', 'ellipsis']) {
+            const { root, label } = await draw({ overflow })
+            assert.equal(root.children[1].children[0].props.text, text)
+            if (platform === 'APP-IOS') {
+                assert.equal(label.type, 'NativeCode')
+                assert.equal(label.props.text, text)
+                assert.equal(label.props.single, overflow === 'ellipsis')
+                assert.equal(label.props.selectable, true)
+            } else {
+                assert.equal(label.type, 'text')
+                assert.equal(label.children, text)
+                assert.match(label.props.class, /mio-text-italic mio-text-code mio-text-underline/)
+            }
+        }
+        for (const [changes, type] of [
+            [{ transition: 'fade' }, 'TextSwitch'],
+            [{ expandable: true }, 'ExpandableText'],
+            [{ overflow: 'marquee' }, 'TextMarquee']
+        ]) {
+            const part = (await draw({ ...changes, decoration: 'line-through' })).label
+            assert.equal(part.type, type)
+            assert.equal(part.props['decoration-class'], 'mio-text-line-through')
+            assert.ok(!('rule' in part.props))
+        }
+        const multi = (await draw({ overflow: 'ellipsis', lines: 2, transition: 'none', expandable: false })).label
+        assert.equal(multi.type, 'text')
+        assert.match(multi.props.class, /mio-text-line-through/)
+        const wrap = (await draw({ overflow: 'wrap', text: text + '\n' + text })).label
+        assert.equal(wrap.type, 'text')
+        assert.match(wrap.props.class, /mio-text-line-through/)
+        const plain = (await draw({ text, code: false })).label
+        assert.equal(plain.type, 'text')
+        assert.match(plain.props.class, /mio-text-line-through/)
+        assert.equal((await draw({ code: true, decoration: 'none' })).label.type, 'text')
+        assert.equal((await draw({ text: '', decoration: 'underline' })).label.type, 'text')
+    }
+})
+
+test('Text iOS 静态代码只有一份原文，单行不量高，自动换行和尺寸失效时还原原生装饰', async t => {
+    const { textStyle, textLeading } = await import(mioSource('components/mio-text/core/typography.ts'))
+    const part = 'components/mio-text/parts/native-code.uvue'
+    const text = '周六10:00出发'
+    const label = (size, decoration) => textStyle({ text, size, decoration, color: 'primary', code: true, italic: true, align: 'end' })
+    const { descriptor } = parse(preprocess(mioSource(part)))
+    const render = compile(descriptor.template.content, { comments: false, isCustomElement: () => true })
+    let observing = 0, resize, reads = 0, height = 20
+    const node = { get offsetHeight() { reads++; return height } }
+    const { state, props, unmount } = await mount(t, part, {
+        text, label: label('base', 'underline'), selectable: true, single: true
+    }, {
+        observeElementSize(element, callback) {
+            assert.equal(element, node)
+            observing++
+            resize = callback
+            return () => { observing-- }
+        }
+    })
+    const draw = () => render(proxyRefs(state), []).children.filter(n => n.type !== Comment)
+    state.box.value = node
+    await nextTick()
+    for (const size of Object.keys(textLeading)) {
+        for (const decoration of ['underline', 'line-through']) {
+            props.label = label(size, decoration)
+            await nextTick()
+            const [ink, line] = draw()
+            assert.equal(ink.type, 'text')
+            assert.equal(ink.children, text)
+            assert.equal(ink.props['user-select'], true)
+            assert.equal(ink.props['max-lines'], 1)
+            assert.match(ink.props.class, /mio-text-italic mio-text-code mio-text-end/)
+            assert.doesNotMatch(ink.props.class, /underline|line-through/)
+            assert.equal(line.type, 'view')
+            assert.equal(line.children, null)
+            const style = line.props.style
+            assert.equal(style.backgroundColor, 'var(--mio-primary-text)')
+            const top = parseFloat(style.top)
+            assert.ok(top > 0 && top + parseFloat(style.height) <= textLeading[size])
+            assert.equal(top > textLeading[size] / 2, decoration === 'underline')
+        }
+    }
+    assert.equal(observing, 0)
+    assert.equal(reads, 0)
+    Object.assign(props, { single: false, label: label('base', 'underline') })
+    await nextTick()
+    assert.equal(observing, 1)
+    assert.equal(draw()[1].props.style.top, '17px')
+    assert.equal(reads, 1)
+    for (let i = 0; i < 24; i++) {
+        props.text = text + i
+        await nextTick()
+        assert.equal(draw()[0].children, props.text)
+    }
+    assert.equal(reads, 1)
+    for (const h of [40, 40000, 0, NaN]) {
+        height = h
+        resize()
+        await nextTick()
+        assert.equal(draw().length, 1)
+        assert.match(draw()[0].props.class, /mio-text-underline/)
+    }
+    height = 20
+    resize()
+    await nextTick()
+    assert.equal(draw().length, 2)
+    props.single = true
+    await nextTick()
+    assert.equal(observing, 0)
+    props.single = false
+    await nextTick()
+    assert.equal(observing, 1)
+    unmount()
+    assert.equal(observing, 0)
+
+    const unsupported = await mount(t, part, { text, label: label('sm', 'line-through'), single: false }, {
+        observeElementSize: () => null
+    })
+    unsupported.state.box.value = { offsetHeight: 17 }
+    await nextTick()
+    const native = render(proxyRefs(unsupported.state), []).children.filter(n => n.type !== Comment)
+    assert.equal(native.length, 1)
+    assert.match(native[0].props.class, /mio-text-line-through/)
+})
+
+test('Text 只有 iOS 斜体行内标记分层，混排原文、对齐、省略和复制保持一致', async t => {
+    const text = '周六 10:00 出发 · 周六ABC出发 · A中文+!#🦉'
+    for (const platform of ['WEB', 'MP-WEIXIN', 'APP-IOS', 'APP-ANDROID', 'APP-HARMONY']) {
+        const targets = platform.startsWith('APP-') ? ['APP', platform] : [platform]
+        const draw = await textView(t, targets, {
+            text, mark: true, italic: true, strong: true, selectable: true, copyable: true,
+            align: 'center', overflow: 'ellipsis', lines: 1
+        })
+        const { root, label } = await draw()
+        assert.equal(root.children[1].children[0].props.text, text)
+        if (platform !== 'APP-IOS') {
+            assert.equal(label.children[0].children, text)
+            assert.match(label.children[0].props.class, /mio-text-mark/)
+            continue
+        }
+        const [fill, ink] = label.children
+        assert.equal(fill.type, 'MarkFill')
+        assert.equal(fill.props.text, text)
+        assert.equal(ink.children, text)
+        assert.equal(ink.props['user-select'], true)
+        assert.equal(fill.props.lines, ink.props['max-lines'])
+        assert.ok(ink.props.class.includes(fill.props['align-class']))
+        assert.ok(ink.props.class.includes(fill.props['font-class']))
+        assert.doesNotMatch(ink.props.class, /mio-text-mark/)
+        for (const changes of [{ transition: 'fade' }, { expandable: true }]) {
+            const part = (await draw(changes)).label
+            assert.equal(part.props['layered-mark'], true)
+            assert.equal(part.props.mark, false)
+        }
+        assert.match((await draw({ overflow: 'marquee' })).label.props['decoration-class'], /mio-text-mark/)
+        const code = (await draw({ overflow: 'wrap', transition: 'none', code: true })).label
+        assert.equal(code.children, text)
+        assert.match(code.props.class, /mio-text-code/)
+        const plain = (await draw({ code: false, italic: false })).label
+        assert.match(plain.children[0].props.class, /mio-text-mark/)
+        assert.equal((await draw({ italic: true, text: '' })).label.type, 'text')
+    }
+})
+
+test('Text iOS 斜体标记先画实色再统一透明，尾文单独渐隐，操作不染色', async t => {
+    const theme = reactive({ isDark: false })
+    const { darkPalette, lightPalette, withOpacity } = await import(mioSource('utils/mio/components/color.ts'))
+    const part = 'components/mio-text/parts/mark-fill.uvue'
+    const { state } = await mount(t, part, {
+        text: '周六10:00', fontClass: 'mio-t-lg mio-text-italic', alignClass: 'mio-text-center',
+        tail: '…', tailOpacity: 0.5, action: '展开', size: 'lg'
+    }, { useMioTheme: () => theme })
+    const { descriptor } = parse(preprocess(mioSource(part)))
+    const render = compile(descriptor.template.content, { comments: false, isCustomElement: () => true })
+    for (const palette of [lightPalette, darkPalette]) {
+        theme.isDark = palette === darkPalette
+        const layer = render(proxyRefs(state), [])
+        const [body, tail, action] = layer.children
+        assert.equal(layer.props.flatten, false)
+        assert.equal(withOpacity(body.props.style.backgroundColor, layer.props.style.opacity), palette.markBg)
+        assert.equal(tail.props.style.backgroundColor, withOpacity(body.props.style.backgroundColor, 0.5))
+        assert.equal(action.children, '展开')
+        assert.equal(action.props.style, undefined)
     }
 })
 
@@ -376,9 +572,9 @@ test('Text 首部、中间和尾部按完整字素省略，保留扩展名、换
     const parts = ['👨‍👩‍👧‍👦', '🇨🇳', 'e\u0301', '👩🏽‍💻', '\r\n', '尾']
     assert.deepEqual(splitGraphemes(parts.join('')), parts)
     assert.deepEqual(fallbackGraphemes(parts.join(''), Infinity), parts)
-    assert.equal(truncateText(parts, 2, 'end'), '👨‍👩‍👧‍👦🇨🇳…')
-    assert.equal(truncateText(parts, 3, 'start'), '…👩🏽‍💻\r\n尾')
-    assert.equal(truncateText(parts, 2, 'middle'), '👨‍👩‍👧‍👦…尾')
+    assert.deepEqual(truncateText(parts, 2, 'end'), { body: '👨‍👩‍👧‍👦🇨🇳…', prefix: '👨‍👩‍👧‍👦🇨🇳' })
+    assert.deepEqual(truncateText(parts, 3, 'start'), { body: '…👩🏽‍💻\r\n尾', prefix: '' })
+    assert.deepEqual(truncateText(parts, 2, 'middle'), { body: '👨‍👩‍👧‍👦…尾', prefix: '👨‍👩‍👧‍👦' })
     for (const [position, expected] of [['start', '…67890.pdf'], ['middle', '文件12…0.pdf'], ['end', '文件1234567…']]) {
         const text = '文件1234567890.pdf'
         const layout = await fitText({ ...defaults, text, lines: 1, expandable: false, position }, 20, async run => heightOf(run))
@@ -447,49 +643,62 @@ test('Text 选择与复制独立开关，普通尾省略不挂载量测，切换
     assert.equal((await draw({ text: '' })).label.type, 'text')
 })
 
-// 运行真实的量测、展开和 Motion，平台只提供排版读数与帧时钟。
-async function expandableView(t, input = {}) {
-    const { clock, frames, advance } = frameClock()
-    const preference = ref('full')
-    const { state, props, events, unmount } = await mount(t, 'components/mio-text/parts/expandable.uvue', {
+// 真实渲染 Text 的行内操作与 Collapse，平台只提供排版读数与帧时钟。
+async function expandableView(t, input = {}, targets = new Set(['WEB'])) {
+    const time = frameClock()
+    const { clock } = await import(mioSource('shared/mio/motion/core/clock.ts', targets))
+    t.mock.method(clock, 'now', time.clock.now)
+    t.mock.method(clock, 'subscribe', time.clock.subscribe)
+    const preference = ref('full'), active = ref(true)
+    const events = []
+    const props = reactive({
         options: { ...defaults }, size: 'base', fontClass: 'mio-t-base', decorationClass: '', alignClass: '',
         colorStyle: '', boxClass: 'mio-text-static', mark: false, windowStyle: {}, copyable: false, ...input
-    }, {
+    })
+    const collapse = await view('mio-collapse/mio-collapse', { onPageShow() {}, onPageHide() {} }, {}, targets)
+    const part = await view('mio-text/parts/expandable', {
         onResize() {},
-        createMotion: () => createMotionEngine({}, undefined, clock),
         useMioComponentConfig: name => {
             assert.equal(name, 'text')
             return { get: field => field === 'motion' ? preference.value : undefined }
         }
-    }, {}, new Set(['WEB']))
+    }, { 'mio-collapse': collapse }, targets)
+    let state
+    const component = { ...part, setup(input, ctx) {
+        state = part.setup(input, ctx)
+        return state
+    } }
+    const { find } = await mountMotionView(t, async () => ({
+        render: () => active.value ? h(component, { ...props, onToggle: open => events.push(['toggle', open]) }) : null
+    }))
     const rect = height => ({ left: 0, top: 0, width: 100, height })
-    const style = { setProperty(key, value) { this[key] = value } }
-    state.clip.value = { style }
     let reads = 0
-    state.ruler.value = { getBoundingClientRectAsync: async () => rect(20) }
-    state.sample.value = { getBoundingClientRectAsync: async () => {
+    state.ruler.value.getBoundingClientRectAsync = async () => rect(20)
+    state.sample.value.getBoundingClientRectAsync = async () => {
         reads++
         return rect(heightOf(state.candidate.value))
-    } }
+    }
+    state.checkSize()
     await flush()
     assert.equal(state.pending.value, false)
-    return { state, props, events, unmount, style, preference, advance, frames, reads: () => reads }
+    function unmount() { active.value = false; return nextTick() }
+    return { state, props, events, unmount, find, style: find('mio-collapse')?.style, preference,
+        advance: time.advance, frames: time.frames, reads: () => reads }
 }
 
 test('Text Web 祖先缩放后仍用布局高度收展，装饰与对齐不打断过渡', async t => {
-    const { state, props, style, advance, frames } = await expandableView(t)
+    const { state, props, find, advance, frames } = await expandableView(t)
     let reads = 0
     const scaled = height => ({ left: 0, top: 0, width: 60, height: height * 0.6 })
-    state.ruler.value = { offsetWidth: 100, offsetHeight: 20, getBoundingClientRectAsync: async () => scaled(20) }
-    state.sample.value = {
-        offsetWidth: 100,
-        get offsetHeight() { reads++; return heightOf(state.candidate.value) },
-        getBoundingClientRectAsync: async () => scaled(heightOf(state.candidate.value))
-    }
+    Object.assign(state.ruler.value, { offsetWidth: 100, offsetHeight: 20, getBoundingClientRectAsync: async () => scaled(20) })
+    state.sample.value.offsetWidth = 100
+    Object.defineProperty(state.sample.value, 'offsetHeight', { get() { reads++; return heightOf(state.candidate.value) } })
+    state.sample.value.getBoundingClientRectAsync = async () => scaled(heightOf(state.candidate.value))
     props.fontClass = 'mio-t-base mio-text-strong'
     await flush()
     assert.ok(reads > 0)
     const count = reads
+    const { style } = find('mio-collapse')
     state.toggle()
     await nextTick()
     assert.equal(style.height, '60px')
@@ -507,7 +716,7 @@ test('Text Web 祖先缩放后仍用布局高度收展，装饰与对齐不打�
 })
 
 test('Text Web 两次宽度取整结果相同，仍会在一个字刚好放下时撤销展开入口', async t => {
-    const { state, props } = await expandableView(t)
+    const { state, props, find } = await expandableView(t)
     let width = 152.9
     const previous = globalThis.getComputedStyle
     globalThis.getComputedStyle = () => ({ width: width + 'px' })
@@ -515,10 +724,11 @@ test('Text Web 两次宽度取整结果相同，仍会在一个字刚好放下�
         if (previous) globalThis.getComputedStyle = previous
         else delete globalThis.getComputedStyle
     })
-    state.ruler.value = { offsetWidth: 153, offsetHeight: 20 }
-    state.sample.value = { offsetWidth: 153, get offsetHeight() {
+    Object.assign(state.ruler.value, { offsetWidth: 153, offsetHeight: 20 })
+    state.sample.value.offsetWidth = 153
+    Object.defineProperty(state.sample.value, 'offsetHeight', { get() {
         return heightOf(state.candidate.value, width < 153 ? 9 : 10)
-    } }
+    } })
     props.options = { ...defaults, lines: 1, text: '一二三四五六七八九十' }
     await flush()
     assert.equal(state.visible.value.action, '\u00a0展开')
@@ -526,10 +736,275 @@ test('Text Web 两次宽度取整结果相同，仍会在一个字刚好放下�
     state.checkSize()
     await flush()
     assert.deepEqual(state.visible.value, { body: props.options.text, action: '' })
+    assert.equal(find('mio-collapse'), null)
 })
 
-test('Text 非受控收展复用量测，收起完成前保留全文，换文复位、短文不触发', async t => {
-    const { state, props, events, style, advance, frames, reads } = await expandableView(t)
+test('Text 首部和中间省略保留量测，只有需要行内操作时才挂载 Collapse', async t => {
+    const { state, props, find, frames } = await expandableView(t, {
+        options: { ...defaults, expandable: false, position: 'middle' }, mark: true, selectable: true
+    })
+    for (const position of ['middle', 'start']) {
+        props.options = { ...props.options, position }
+        await flush()
+        assert.match(state.visible.value.body, /…/)
+        assert.equal(state.visible.value.action, '')
+        assert.ok(find('mio-text-mark'))
+        assert.ok(find('mio-text-selectable'))
+        assert.equal(find('mio-collapse'), null)
+    }
+    props.options = { ...defaults }
+    props.expanded = true
+    await flush()
+    assert.equal(find('mio-collapse').style.height, '120px')
+    assert.equal(frames.size, 0)
+})
+
+test('Text 折返中重新排版按新尺寸直接落位，收起文案和完整文案使用各自的实测高度', async t => {
+    const { state, props, find, frames, advance } = await expandableView(t, { expanded: true })
+    props.expanded = false
+    await nextTick()
+    advance(40)
+    assert.equal(state.visible.value.body, fullText)
+    let columns = 8
+    state.ruler.value.getBoundingClientRectAsync = async () => ({ left: 0, top: 0, width: columns * 10, height: 20 })
+    state.sample.value.getBoundingClientRectAsync = async () => ({
+        left: 0, top: 0, width: columns * 10, height: heightOf(state.candidate.value, columns)
+    })
+    state.checkSize()
+    await flush()
+    assert.equal(frames.size, 0)
+    assert.equal(state.visible.value.action, '\u00a0展开')
+    assert.equal(find('mio-collapse').style.height, '60px')
+    props.expanded = true
+    await nextTick()
+    advance(40)
+    assert.equal(frames.size, 1)
+    columns = 12
+    state.checkSize()
+    await flush()
+    assert.equal(frames.size, 0)
+    assert.equal(find('mio-collapse').style.height, '100px')
+    assert.equal(state.visible.value.body, fullText)
+})
+
+test('Text 极窄时展开入口比全文更高，切换时不裁掉操作或留白', async t => {
+    const options = { ...defaults, text: fullText.slice(0, 11), lines: 1, expandText: '展开'.repeat(12), hideCollapse: true }
+    const { state, props, style, frames } = await expandableView(t, { options, expanded: false })
+    assert.equal(style.height, '60px')
+    assert.ok(state.visible.value.action.endsWith(options.expandText))
+    props.expanded = true
+    await nextTick()
+    assert.equal(frames.size, 0)
+    assert.equal(style.height, '40px')
+    assert.equal(state.visible.value.body, options.text)
+    props.expanded = false
+    await nextTick()
+    assert.equal(frames.size, 0)
+    assert.equal(style.height, '60px')
+    assert.ok(state.visible.value.action.endsWith(options.expandText))
+})
+
+test('Text 收起只淡出末尾，落位前省略号和展开入口已经渐显，保留共同字素且不重新量测', async t => {
+    const icon = '👩🏽‍💻'
+    const { state, props, style, frames, advance, reads, events } = await expandableView(t, {
+        expanded: true, mark: true, selectable: true,
+        options: { ...defaults, text: icon.repeat(50), expandText: '查看全文' }
+    })
+    const count = reads()
+    props.expanded = false
+    await nextTick()
+    advance(145)
+    await nextTick()
+    assert.equal(state.prefix.value, icon.repeat(24))
+    assert.equal(state.suffix.value, icon.repeat(26))
+    assert.ok(state.opacity.value > 0 && state.opacity.value < 1)
+    assert.equal(frames.size, 1)
+    advance(100)
+    await nextTick()
+    assert.equal(state.prefix.value, icon.repeat(24))
+    assert.equal(state.suffix.value, '…')
+    assert.equal(state.visible.value.action, '\u00a0查看全文')
+    assert.ok(state.opacity.value > 0 && state.opacity.value < 1)
+    assert.ok(parseFloat(style.height) > 60)
+    assert.equal(frames.size, 1)
+    advance(150)
+    await flush()
+    assert.equal(state.opacity.value, 1)
+    assert.equal(style.height, '60px')
+    assert.equal(state.visible.value.action, '\u00a0查看全文')
+    assert.equal(reads(), count)
+    assert.equal(frames.size, 0)
+    assert.deepEqual(events, [])
+})
+
+test('Text 中间省略收起时，原文已有的省略号和组合字素保留在共同前文中', async t => {
+    const head = '甲…周六👩🏽‍💻' + '乙'.repeat(8)
+    const text = head + '原'.repeat(24) + '尾'.repeat(13)
+    const { state, props, advance } = await expandableView(t, {
+        expanded: true, options: { ...defaults, text, position: 'middle' }
+    })
+    props.expanded = false
+    await nextTick()
+    advance(145)
+    await nextTick()
+    assert.equal(state.prefix.value, head)
+    assert.equal(state.prefix.value + state.suffix.value, text)
+    advance(100)
+    await nextTick()
+    assert.equal(state.prefix.value, head)
+    assert.equal(state.suffix.value, '…' + '尾'.repeat(13))
+})
+
+test('Text 省略号渐显时可立即折返，收起途中换文不留下半透明样式', async t => {
+    const { state, props, style, frames, advance, events } = await expandableView(t)
+    state.toggle()
+    await nextTick()
+    advance(80)
+    state.toggle()
+    await nextTick()
+    advance(255)
+    await nextTick()
+    assert.equal(state.visible.value.action, '\u00a0展开')
+    assert.ok(state.opacity.value < 1)
+    const current = style.height
+    state.toggle()
+    await nextTick()
+    assert.equal(style.height, current)
+    assert.equal(state.visible.value.body, fullText)
+    assert.equal(state.opacity.value, 1)
+    advance(500)
+    await flush()
+    state.toggle()
+    await nextTick()
+    advance(140)
+    await nextTick()
+    assert.ok(state.opacity.value < 1)
+    props.options = { ...defaults, text: '新内容' }
+    await flush()
+    assert.equal(state.visible.value.body, '新内容')
+    assert.equal(state.opacity.value, 1)
+    assert.equal(frames.size, 0)
+    assert.deepEqual(events, [['toggle', true], ['toggle', false], ['toggle', true], ['toggle', false]])
+})
+
+test('Text 长文接近末行才换字，渐隐中改为仅必要动效立即还原按钮', async t => {
+    const { state, props, style, frames, preference, advance } = await expandableView(t, {
+        expanded: true, options: { ...defaults, text: fullText.repeat(90) }
+    })
+    props.expanded = false
+    await nextTick()
+    advance(210)
+    await nextTick()
+    assert.ok(parseFloat(style.height) > 500)
+    assert.equal(state.visible.value.action, '\u00a0收起')
+    assert.equal(state.opacity.value, 1)
+    advance(128)
+    await nextTick()
+    assert.ok(state.opacity.value > 0 && state.opacity.value < 1)
+    preference.value = 'essential'
+    await flush()
+    assert.equal(style.height, '60px')
+    assert.equal(state.visible.value.action, '\u00a0展开')
+    assert.equal(state.opacity.value, 1)
+    assert.equal(state.actionStyle.value, '')
+    assert.equal(frames.size, 0)
+})
+
+test('Text iOS 切换明暗后首次收起，尾文只在当前主题的渐隐色就绪时拆出', async t => {
+    const platform = new Set(['APP', 'APP-IOS', 'TEXT_THEME_CHANGE'])
+    const { darkPalette, lightPalette, withOpacity } = await import(mioSource('utils/mio/components/color.ts', platform))
+    const theme = (await import(mioSource('utils/mio/theme.ts', platform))).useMioTheme()
+    const { state, props, advance, reads, frames } = await expandableView(t, { expanded: false }, platform)
+    const count = reads()
+    for (const palette of [lightPalette, darkPalette, lightPalette]) {
+        theme.isDark = palette === darkPalette
+        props.expanded = true
+        await nextTick()
+        assert.equal(state.actionStyle.value, 'color:var(--mio-primary-text)')
+        advance(450)
+        await flush()
+        props.expanded = false
+        await nextTick()
+        advance(50)
+        await nextTick()
+        assert.equal(state.opacity.value, 1)
+        assert.equal(state.prefix.value, fullText)
+        assert.equal(state.suffix.value, '')
+        advance(105)
+        await nextTick()
+        const fade = state.opacity.value
+        assert.ok(fade > 0 && fade < 1)
+        assert.ok(state.suffix.value.length > 0)
+        assert.equal(state.prefix.value + state.suffix.value, fullText)
+        assert.equal(state.tailStyle.value, 'color:' + withOpacity(palette.emphasisColor, fade) + ';')
+        assert.equal(state.actionStyle.value, 'color:' + withOpacity(palette.primaryText, fade))
+        advance(300)
+        await flush()
+        assert.equal(state.suffix.value, '')
+        assert.equal(state.visible.value.action, '\u00a0展开')
+        assert.equal(state.actionStyle.value, 'color:var(--mio-primary-text)')
+        assert.equal(frames.size, 0)
+        assert.equal(reads(), count)
+    }
+})
+
+test('Text iOS 代码收起沿用正文与尾文的原生装饰线，行内操作不带线', async t => {
+    const platform = new Set(['APP', 'APP-IOS', 'TEXT_CODE_FOLD'])
+    const { state, props, find, advance, reads, frames } = await expandableView(t, {
+        expanded: true, fontClass: 'mio-t-base mio-text-italic mio-text-code', boxClass: 'mio-text-fit mio-text-fit-start',
+        decorationClass: 'mio-text-underline', color: 'success'
+    }, platform)
+    const count = reads()
+    assert.ok(find('mio-text-code').class.includes('mio-text-underline'))
+    props.expanded = false
+    await nextTick()
+    advance(155)
+    await nextTick()
+    assert.ok(state.opacity.value > 0 && state.opacity.value < 1)
+    assert.ok(state.suffix.value.length > 0)
+    assert.equal(state.prefix.value + state.suffix.value, fullText)
+    assert.match(find('mio-text-tail').class, /mio-text-underline/)
+    assert.doesNotMatch(find('mio-text-action').class, /mio-text-underline/)
+    advance(320)
+    await flush()
+    assert.equal(state.visible.value.action, '\u00a0展开')
+    assert.equal(state.suffix.value, '')
+    assert.equal(reads(), count)
+    assert.equal(frames.size, 0)
+})
+
+test('Text 原生行内末尾和标记使用带透明度的字色，沿用主题和半透明自定义色', async t => {
+    const platform = new Set(['APP', 'APP-IOS', 'TEXT_TAIL'])
+    const { darkPalette, lightPalette, withOpacity } = await import(mioSource('utils/mio/components/color.ts', platform))
+    const theme = (await import(mioSource('utils/mio/theme.ts', platform))).useMioTheme()
+    const { state, props, advance } = await expandableView(t, {
+        expanded: true, mark: true, color: 'var(--mio-success-text)', colorStyle: 'color:var(--mio-success-text);'
+    }, platform)
+    props.expanded = false
+    await nextTick()
+    advance(155)
+    await nextTick()
+    const fade = state.opacity.value
+    assert.ok(fade > 0 && fade < 1)
+    for (const palette of [lightPalette, darkPalette]) {
+        theme.isDark = palette === darkPalette
+        assert.equal(state.tailStyle.value, 'color:' + withOpacity(palette.successText, fade)
+            + ';background-color:' + withOpacity(palette.markBg, fade) + ';')
+        assert.equal(state.actionStyle.value, 'color:' + withOpacity(palette.primaryText, fade))
+    }
+    props.mark = false
+    props.color = 'rgba(20,30,40,.5)'
+    props.colorStyle = 'color:' + props.color + ';'
+    await nextTick()
+    assert.equal(state.tailStyle.value, 'color:rgba(20, 30, 40, ' + fade / 2 + ');')
+    advance(240)
+    await flush()
+    assert.equal(state.tailStyle.value, props.colorStyle)
+    assert.equal(state.actionStyle.value, 'color:var(--mio-primary-text)')
+})
+
+test('Text 非受控收展复用量测，收起初段保留全文，换文复位、短文不触发', async t => {
+    const { state, props, events, style, find, advance, frames, reads } = await expandableView(t)
     const initialReads = reads()
     assert.equal(state.visible.value.action, '\u00a0展开')
     state.toggle()
@@ -537,14 +1012,15 @@ test('Text 非受控收展复用量测，收起完成前保留全文，换文复
     assert.equal(state.visible.value.body, fullText)
     assert.equal(style.height, '60px')
     advance(500)
-    assert.equal(style.height, '')
+    assert.equal(style.height, '120px')
     state.toggle()
     await nextTick()
     assert.equal(style.height, '120px')
     advance(50)
     assert.equal(state.visible.value.action, '\u00a0收起')
     advance(500)
-    assert.equal(style.height, '')
+    await flush()
+    assert.equal(style.height, '60px')
     assert.equal(state.visible.value.action, '\u00a0展开')
     assert.equal(reads(), initialReads)
     state.toggle()
@@ -553,7 +1029,7 @@ test('Text 非受控收展复用量测，收起完成前保留全文，换文复
     props.options = { ...defaults, text: '短文' }
     await flush()
     assert.equal(frames.size, 0)
-    assert.equal(style.height, '')
+    assert.equal(find('mio-collapse'), null)
     assert.equal(state.expanded.value, false)
     assert.deepEqual(state.visible.value, { body: '短文', action: '' })
     state.toggle()
@@ -599,7 +1075,7 @@ test('Text 动画中反向从当前高度接续，切换偏好或卸载时释放
     assert.ok(parseFloat(style.height) < middle)
     preference.value = 'essential'
     await nextTick()
-    assert.equal(style.height, '')
+    assert.equal(style.height, '60px')
     assert.equal(frames.size, 0)
     assert.equal(state.visible.value.action, '\u00a0展开')
     preference.value = 'full'
@@ -607,19 +1083,19 @@ test('Text 动画中反向从当前高度接续，切换偏好或卸载时释放
     state.toggle()
     await nextTick()
     assert.ok(frames.size > 0)
-    unmount()
+    await unmount()
     assert.equal(frames.size, 0)
 })
 
 test('Text 隐藏时限制重试次数，量测不可用时显示原文，恢复宽度后重新省略', async t => {
     const { state } = await expandableView(t)
     t.mock.timers.enable({ apis: ['setTimeout'] })
-    const ruler = state.ruler.value
+    const ruler = state.ruler.value.getBoundingClientRectAsync
     let attempts = 0
-    state.ruler.value = { getBoundingClientRectAsync: async () => {
+    state.ruler.value.getBoundingClientRectAsync = async () => {
         attempts++
         return { left: 0, top: 0, width: 0, height: 0 }
-    } }
+    }
     state.checkSize()
     await flush()
     for (let i = 0; i < 4; i++) {
@@ -630,7 +1106,7 @@ test('Text 隐藏时限制重试次数，量测不可用时显示原文，恢复
     assert.equal(state.pending.value, false)
     assert.deepEqual(state.visible.value, { body: fullText, action: '' })
     assert.doesNotMatch(state.visibleStyle.value, /max-height/)
-    state.ruler.value = ruler
+    state.ruler.value.getBoundingClientRectAsync = ruler
     state.checkSize()
     await flush()
     assert.equal(state.visible.value.action, '\u00a0展开')
@@ -638,23 +1114,23 @@ test('Text 隐藏时限制重试次数，量测不可用时显示原文，恢复
 
 test('Text 换文时忽略过期测量，卸载后不再写入', async t => {
     const { state, props, unmount } = await expandableView(t)
-    const original = state.sample.value
+    const original = state.sample.value.getBoundingClientRectAsync
     let resume
-    state.sample.value = { getBoundingClientRectAsync: () => new Promise(resolve => { resume = resolve }) }
+    state.sample.value.getBoundingClientRectAsync = () => new Promise(resolve => { resume = resolve })
     props.fontClass = 'mio-t-base mio-text-strong'
     await flush()
     assert.ok(state.pending.value)
-    state.sample.value = original
+    state.sample.value.getBoundingClientRectAsync = original
     props.options = { ...defaults, text: '新内容' }
     await flush()
     resume({ left: 0, top: 0, width: 100, height: 120 })
     await flush()
     assert.deepEqual(state.visible.value, { body: '新内容', action: '' })
     assert.deepEqual(state.candidate.value, { body: '', action: '' })
-    state.sample.value = { getBoundingClientRectAsync: () => new Promise(resolve => { resume = resolve }) }
+    state.sample.value.getBoundingClientRectAsync = () => new Promise(resolve => { resume = resolve })
     props.options = { ...defaults, text: '离开' }
     await flush()
-    unmount()
+    await unmount()
     resume({ left: 0, top: 0, width: 100, height: 20 })
     await flush()
     assert.equal(state.layout.value, null)

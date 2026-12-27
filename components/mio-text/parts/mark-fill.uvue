@@ -1,0 +1,50 @@
+<template>
+	<text class="mio-text-fill" :class="[props.fontClass, props.alignClass, props.lines === 1 ? 'mio-text-single' : '',
+		props.lines > 0 ? 'mio-text-ellipsis' : '']" :style="{ opacity: tint.alpha }" :flatten="false" :max-lines="props.lines"><text
+		class="mio-text-clear" :class="props.fontClass" :style="{ backgroundColor: tint.color }">{{ props.text }}</text><text
+		v-if="props.tail" class="mio-text-clear" :class="props.fontClass" :style="{ backgroundColor: tailColor }">{{ props.tail }}</text><text
+		v-if="props.action" class="mio-text-clear" :class="'mio-t-' + props.size">{{ props.action }}</text></text>
+</template>
+
+<script setup lang="ts">
+	// iOS 将斜体按字体分段绘制。先用实色填满各段，再对整层应用一次透明度。
+	import { darkPalette, lightPalette, parseTint, withOpacity } from '@/utils/mio/components/color'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import type { MioTextSize } from '../types'
+
+	const props = withDefaults(defineProps<{
+		/** 与前景同一段可见正文。 */
+		text: string
+		/** 字号、行高、字重与斜体。 */
+		fontClass: string
+		/** 每行跟随前景的对齐方式。 */
+		alignClass: string
+		/** 跟随原生省略的最大行数。 */
+		lines?: number
+		/** 收起时单独渐隐或渐显的尾文。 */
+		tail?: string
+		/** 仅缩放尾文底色的透明度。 */
+		tailOpacity?: number
+		/** 操作只参与换行，不绘制底色。 */
+		action?: string
+		/** 操作沿用正文的字号和行高。 */
+		size?: MioTextSize
+	}>(), { lines: -1, tailOpacity: 1 })
+	const theme = useMioTheme()
+	const tint = computed(() => parseTint((theme.isDark ? darkPalette : lightPalette).markBg)!)
+	const tailColor = computed(() => withOpacity(tint.value.color, props.tailOpacity))
+</script>
+
+<style lang="scss" scoped>
+	@import '../label.scss';
+
+	.mio-text-fill {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		pointer-events: none;
+		color: transparent;
+	}
+	.mio-text-clear { color: transparent; }
+</style>

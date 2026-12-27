@@ -2,6 +2,10 @@
 	<view ref="viewport" class="mio-text-switch">
 		<view v-for="(value, index) in texts" :key="index" ref="hosts" class="mio-text-plane"
 			:class="[placement, flow === index ? '' : 'mio-text-overlay']" :flatten="false">
+			<!-- #ifdef APP-IOS -->
+			<MarkFill v-if="props.layeredMark && value" :text="value" :font-class="props.fontClass" :align-class="props.alignClass"
+				:lines="props.single ? 1 : -1" />
+			<!-- #endif -->
 			<!-- #ifdef APP-HARMONY -->
 			<view class="mio-text-drawing">
 			<!-- #endif -->
@@ -26,6 +30,9 @@
 	import { useTextInk } from '../core/ink'
 	import { textColor } from '../core/typography'
 	import { useTextSwitch, type SwitchProps } from '../core/switch'
+	// #ifdef APP-IOS
+	import MarkFill from './mark-fill.uvue'
+	// #endif
 
 	const props = defineProps<SwitchProps>()
 	const theme = useMioTheme()

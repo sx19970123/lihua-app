@@ -65,7 +65,7 @@
 			<mio-space direction="vertical" align="stretch" gap="lg">
 				<mio-space-item>
 					<mio-card title="文字装饰">
-						<mio-text text="周六 10:00 出发" :strong="strong" :italic="italic" :decoration="decoration" :mark="mark" :code="code" />
+						<mio-text text="周六10:00出发" :strong="strong" :italic="italic" :decoration="decoration" :mark="mark" :code="code" />
 						<view class="demo-controls">
 							<mio-segmented v-model="decoration" :options="decorations" size="small" />
 						</view>

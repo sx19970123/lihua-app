@@ -8,7 +8,7 @@
 		<TextSwitch v-else-if="(props.transition === 'fade' || props.transition === 'reveal')
 			&& (props.overflow === 'wrap' || (lineLimit === 1 && !options))"
 			:text="content" :transition="canPaint ? props.transition : 'fade'" :shimmer="shimmer"
-			:single="lineLimit === 1" :mark="label.mark"
+			:single="lineLimit === 1" :mark="label.mark && !label.layeredMark" :layered-mark="label.layeredMark"
 			:font-class="label.font" :decoration-class="label.decoration" :align-class="label.align" :size="label.size"
 			:color="label.color" :active="props.active" :selectable="props.selectable" :copyable="canCopy"
 			:window-class="props.rootClass" :window-style="rootStyle" />
@@ -16,13 +16,22 @@
 			:align-class="label.align" :color="label.color" :active="props.active" :window-class="props.rootClass" :window-style="rootStyle"
 			:selectable="props.selectable" :copyable="canCopy" />
 		<ExpandableText v-else-if="options" :options="options" :expanded="props.expanded" :size="label.size"
-			:mark="label.mark" :box-class="label.box" :font-class="label.font" :decoration-class="label.decoration"
-			:align-class="label.align" :color-style="label.colorStyle" :selectable="props.selectable"
+			:mark="label.mark && !label.layeredMark" :layered-mark="label.layeredMark"
+			:box-class="label.box" :font-class="label.font" :decoration-class="label.decoration"
+			:align-class="label.align" :color="label.color" :color-style="label.colorStyle" :selectable="props.selectable"
 			:window-class="props.rootClass" :window-style="rootStyle" :copyable="canCopy" @toggle="toggle" />
 		<!-- #ifdef WEB -->
 		<TextClamp v-else-if="lineLimit > 1 && label.align" :class="staticClass"
 			:style="staticStyle" :text="content" :lines="lineLimit" :font="label.font" :mark="label.mark"
 			:center="props.align === 'center'" :selectable="props.selectable" />
+		<!-- #endif -->
+		<!-- #ifdef APP-IOS -->
+		<NativeCode v-else-if="props.code && label.decoration && content && (lineLimit === 1 || (lineLimit < 0 && singleText))"
+			:text="content" :label="label" :single="lineLimit === 1" :selectable="props.selectable" />
+		<view v-else-if="label.layeredMark && content" class="mio-text-marked">
+			<MarkFill :text="content" :font-class="label.font" :align-class="label.align" :lines="lineLimit" />
+			<text :class="staticClass" :style="label.colorStyle" :max-lines="lineLimit" :user-select="props.selectable">{{ content }}</text>
+		</view>
 		<!-- #endif -->
 		<!-- 仅标记需要行内文字，背景随每行文字截止。 -->
 		<text v-else-if="label.mark && content" :class="staticClass" :style="staticStyle" :max-lines="lineLimit" :user-select="props.selectable"><text
@@ -49,6 +58,10 @@
 	import TextMarquee from './parts/marquee.uvue'
 	import TextShimmer from './parts/shimmer.uvue'
 	import TextSwitch from './parts/switch.uvue'
+	// #ifdef APP-IOS
+	import MarkFill from './parts/mark-fill.uvue'
+	import NativeCode from './parts/native-code.uvue'
+	// #endif
 	// #ifdef WEB
 	import TextClamp from './parts/clamp.uvue'
 	// #endif

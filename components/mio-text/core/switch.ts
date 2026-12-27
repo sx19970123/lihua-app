@@ -4,21 +4,13 @@ import type { Motion } from '@/shared/mio/motion/index'
 import { useProgressVisibility } from '@/shared/mio/progress/visibility'
 import { readElementRect, validBox } from '@/utils/mio/components/measure'
 import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
-import {
-	MIO_LEADING_2XS, MIO_LEADING_SM, MIO_LEADING_BASE, MIO_LEADING_LG,
-	MIO_LEADING_XL, MIO_LEADING_2XL, MIO_LEADING_3XL
-} from '@/utils/mio/tokens'
 import type { MioTextSize, MioTextTransition } from '../types'
 import type { useTextInk } from './ink'
 import type { MotionLineProps } from './line'
 import { useTextPage } from './loop'
 import { watchTextSize } from './size'
 import { createTextTrack, type TextPlane } from './switch-motion'
-
-const leading = {
-	'2xs': MIO_LEADING_2XS, sm: MIO_LEADING_SM, base: MIO_LEADING_BASE, lg: MIO_LEADING_LG,
-	xl: MIO_LEADING_XL, '2xl': MIO_LEADING_2XL, '3xl': MIO_LEADING_3XL
-}
+import { textLeading } from './typography'
 
 // 异步量测最多占用一部分退场时间，给新文案留出淡入时间。
 const MEASURE_LIMIT = 80
@@ -36,6 +28,8 @@ export interface SwitchProps extends MotionLineProps {
 	single: boolean
 	/** 换文期间让标记跟随各自的文字。 */
 	mark?: boolean
+	/** iOS 斜体按整层合成标记。 */
+	layeredMark?: boolean
 	/** 文字与行高档位。 */
 	size: MioTextSize
 	/** 自定义字色。 */
@@ -44,7 +38,7 @@ export interface SwitchProps extends MotionLineProps {
 
 /** 只读取已经排版的目标文字。多行或无法取得尺寸时按整段淡入。 */
 function lineRatio(label: UniElement, size: MioTextSize) {
-	const limit = leading[size] * 1.5
+	const limit = textLeading[size] * 1.5
 	// #ifdef WEB
 	// 这里只需要估算渐显行程，使用布局像素即可，无需读取计算样式。
 	const width = label.offsetWidth, height = label.offsetHeight

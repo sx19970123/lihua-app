@@ -9,6 +9,9 @@
 .mio-text-line-through { text-decoration-line: line-through; }
 .mio-text-single { overflow: hidden; white-space: nowrap; }
 .mio-text-ellipsis { overflow: hidden; text-overflow: ellipsis; }
+/* #ifdef APP-IOS */
+.mio-text-marked { position: relative; width: 100%; }
+/* #endif */
 /* #ifndef APP */
 .mio-text-static { overflow-wrap: anywhere; }
 /* #endif */
@@ -16,13 +19,15 @@
 /* 仅正文与收展需要自行收窄。跑马灯和换文已有按内容布局的轨道。 */
 @mixin mio-text-backgrounds($fit: false) {
 	.mio-text-mark { color: var(--mio-emphasis-color); background-color: var(--mio-mark-bg); }
-	.mio-text-code {
+	.mio-text-code, .mio-text-code-font {
 		/* #ifdef APP-IOS */
 		font-family: Menlo;
 		/* #endif */
 		/* #ifndef APP-IOS */
 		font-family: monospace;
 		/* #endif */
+	}
+	.mio-text-code {
 		color: var(--mio-emphasis-color);
 		background-color: var(--mio-code-bg);
 		padding-left: var(--mio-gap-xs);
