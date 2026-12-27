@@ -18,6 +18,10 @@ const scope = createMioConfigScope(() => ({ size: 'medium', button: { round: fal
 const key: InjectionKey<MioConfigScope> = MIO_CONFIG_KEY
 provide(key, scope)
 const global = useMioConfig()
+const menu = useMioComponentConfig('menu')
+const menuMotion: 'full' | 'essential' | undefined = menu.get('motion')
+// @ts-expect-error 揭示参数只能由实例传入
+menu.get('reveal')
 const mask = useMioComponentConfig('mask')
 const maskMotion: 'full' | 'essential' | undefined = mask.get('motion')
 // @ts-expect-error 覆盖范围由遮罩实例决定
@@ -51,6 +55,11 @@ const cropRate: 'system' | 'maximum' | undefined = cropper.get('frameRate')
 // @ts-expect-error 导出质量由实例指定
 cropper.get('quality')
 const collapseTime: number | undefined = collapse.get('duration')
+const collapseStiffness: number | undefined = collapse.get('stiffness')
+const collapseDamping: number | undefined = collapse.get('damping')
+const collapseVelocity: number | undefined = collapse.get('velocity')
+// @ts-expect-error 折叠容器只读取独立的弹簧参数
+collapse.get('ease')
 const collapseMotion: 'full' | 'essential' | undefined = collapse.get('motion')
 // @ts-expect-error 完全收起后是否销毁插槽由实例决定
 collapse.get('destroyOnCollapse')

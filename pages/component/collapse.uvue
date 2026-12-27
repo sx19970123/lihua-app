@@ -27,7 +27,7 @@
 				<view class="demo-mt-md">
 					<mio-segmented v-model="speed" :options="speeds" size="small" />
 				</view>
-				<text class="demo-hint">切换局部动效设置，选「默认」恢复上层配置。</text>
+				<text class="demo-hint">「慢速」将默认弹簧放慢到 900ms，选「默认」恢复上层配置。</text>
 			</mio-card>
 		</view>
 
@@ -160,7 +160,8 @@
 	]
 	const speed = ref('default')
 	const preference = computed<MioConfig | undefined>(() => {
-		if (speed.value === 'slow') return { collapse: { duration: 900, ease: 'ease-in-out' } }
+		// 时长放大 2.5 倍，刚度和阻尼分别除以 2.5² 和 2.5，保持相同的运动节奏。
+		if (speed.value === 'slow') return { collapse: { duration: 900, stiffness: 57.6, damping: 15.2, velocity: 0 } }
 		if (speed.value === 'instant') return { collapse: { motion: 'essential' } }
 		return undefined
 	})

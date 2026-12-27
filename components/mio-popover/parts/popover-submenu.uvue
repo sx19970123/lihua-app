@@ -11,7 +11,8 @@
 				:bounces="scrollable" :show-scrollbar="scrollable" @touchmove.stop>
 				<!-- 极小窗口让返回行参与滚动，给选项保留完整触区。 -->
 				<menu-return v-if="!pinned" :icon="panel.option.icon" :label="panel.option.label" :interactive="interactive" @back="back" />
-				<mio-menu v-if="panel.option.children != null" :options="panel.option.children" />
+				<mio-menu v-if="panel.option.children != null" :options="panel.option.children"
+					:motion="presentation?.motion" :reveal="presentation?.reveal" />
 			</scroll-view>
 			<popover-dim v-if="props.childId != null" :panel-id="props.childId" @back="emit('back')" />
 		</popover-surface>
@@ -57,6 +58,7 @@
 	const surfaceStyle = {}
 	const lookup = inject<SubmenuLookup>(SUBMENU_PANELS)
 	const panel = computed(() => lookup?.(props.panelId))
+	const presentation = computed(() => panel.value?.presentation?.value)
 	const plan = computed(() => panel.value?.plan)
 	const pinned = computed(() => (plan.value?.height ?? 0) >= MIO_ROW_HEIGHT * 2)
 	const scrollStyle = computed(() => ({ height: ((plan.value?.height ?? 0) - (pinned.value ? MIO_ROW_HEIGHT : 0)) + 'px' }))
@@ -75,7 +77,7 @@
 	if (host != null) {
 		provide(POPOVER_MENU_KEY, {
 			rendered: host.rendered, width: computed(() => plan.value?.width ?? 0), geometry: menuGeometry(plan),
-			listHeight: panel.value?.listHeight,
+			listHeight: panel.value?.listHeight, visibleMenuHeight: panel.value?.visibleMenuHeight,
 			open: host.open, choose: host.choose
 		})
 	}

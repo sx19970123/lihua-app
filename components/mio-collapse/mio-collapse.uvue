@@ -14,7 +14,6 @@
 	// 第三级。共用高度轨道，无尺寸监听时按更新和显式刷新量测。
 	import { computed, getCurrentInstance, inject, provide } from 'vue'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
-	import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
@@ -52,8 +51,12 @@
 			? 0 : collapseDuration(props.duration ?? config.get('duration')))
 	const { box, clip, content, rendered, fromZero, boxStyle, clipStyle, contentStyle, scope, refresh } = useCollapseLayout(props, {
 		host: instance?.proxy, hidden, duration, parent,
-		ease: () => props.ease ?? config.get('ease'),
-		track: createNumberTrack(),
+		// 只在起播时读取，折返或重新揭示时再使用最新偏好。
+		spring: () => ({
+			stiffness: props.stiffness ?? config.get('stiffness') ?? 360,
+			damping: props.damping ?? config.get('damping') ?? 38,
+			velocity: props.velocity ?? config.get('velocity') ?? 0
+		}),
 		start: open => open ? emit('expand') : emit('collapse'),
 		end: open => open ? emit('expanded') : emit('collapsed'),
 		resize: (height, ms) => emit('resize', height, ms),

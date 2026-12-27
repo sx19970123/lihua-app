@@ -4,7 +4,7 @@ import type { Box, Placement } from './popover-layout'
 import type { PanelPlan } from './preview-presentation'
 
 /** 普通面板的缩放原点标识靠近按钮的一边。预览模式始终从卡片下方开始。 */
-function submenuRange(area: Box, root: PanelPlan) {
+export function submenuRange(area: Box, root: PanelPlan) {
 	let bottom = area.top + area.height
 	if ('preview' in root) return { top: root.top, bottom }
 	// 小窗里优先保留返回行和一项操作，再为顶部阴影让位。

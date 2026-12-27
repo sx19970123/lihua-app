@@ -32,6 +32,12 @@
 
 [Collapse](../../../components/mio-collapse/core/surface.ts) 通过稳定的初始类隐藏首帧，让行内高度只由动画写入。375px 浅色和 320px 深色复测，首次展开与连续折返均落在 136px。移动 Safari 待测。另见 [iOS 撤销初始类时的占位问题](ios.md#收起的子层看不见却仍然占位)。
 
+## 轻点独立菜单进入子级后立即返回
+
+2026-12-27，HBuilderV 5.38 Web VDOM 发行版，macOS 无头 Edge 159 模拟触摸。轻点独立菜单第一行，`touchend` 已提交展开，原位置随即换成了子级返回行。浏览器补发的 `click` 命中新返回行，原列表内部的点击去重拦不到它。
+
+[Menu 手势](../../../components/mio-menu/core/menu-gesture.ts) 在短菜单处理主触点松手时调用 `preventDefault()`。滚动菜单仍依赖普通点击。复测独立菜单进入、异步加载和返回，以及弹层内进入子菜单和返回。[手势测试](../../../scripts/mio-tests/menu.mjs)同时覆盖滚动菜单的轻点路径。移动 Safari 和 Android 浏览器真机待验证。
+
 ## 触摸滚动后鼠标点击日历不再响应
 
 2026-12-26，macOS 无头 Edge 159，HBuilderV 5.38 Web 发行构建。按住日历标题区操作按钮，触摸纵移 24px 后松开，随后鼠标单击一直没有提交。滚动取消保留了对合成点击的拦截，鼠标没有下一轮 `touchstart` 来解除它。

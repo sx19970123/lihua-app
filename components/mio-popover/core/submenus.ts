@@ -7,11 +7,15 @@ import { MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
 import type { createPopoverContext } from '../popover-context'
 import type { Placement } from './popover-layout'
 import { menuGeometry } from './preview-presentation'
-import { placeSubmenu } from './submenu-layout'
+import { placeSubmenu, submenuRange } from './submenu-layout'
 
 type Branch = MenuBranch<MioMenuOption>
 type Level = { id: number, branch: Branch, panel: ComputedRef<SubmenuPanel | null> }
-type SubmenuPanel = { id: number, option: MioMenuOption, plan: Placement, opacity: Ref<number>, listHeight: Ref<number | null> }
+type SubmenuPanel = {
+	id: number, option: MioMenuOption, plan: Placement, opacity: Ref<number>, listHeight: Ref<number | null>
+	visibleMenuHeight: () => number | undefined
+	presentation: Branch['presentation']
+}
 export const SUBMENU_PANELS = 'mio-submenu-panels'
 export type SubmenuLookup = (id: number) => SubmenuPanel | null
 
@@ -23,6 +27,15 @@ export function createSubmenus(ctx: ReturnType<typeof createPopoverContext>) {
 	let nextId = 0
 	let pending: Branch | null = null
 	let deadline: ReturnType<typeof setTimeout> | null = null
+
+	/** 各层沿用根面板的可用区间，返回行始终占据列表上方的一行。 */
+	function visibleMenuHeight() {
+		const root = ctx.placement.value
+		const bounds = ctx.bounds.value
+		if (!root || !bounds) return
+		const { top, bottom } = submenuRange(bounds.area, root)
+		return bottom - top - MIO_ROW_HEIGHT
+	}
 
 	/** 每层只依赖父层的定位，避免子列表的换行宽度反过来依赖整栈的布局。 */
 	function createLevel(branch: Branch, previous: Level | undefined, inset: number): Level {
@@ -41,7 +54,7 @@ export function createSubmenus(ctx: ReturnType<typeof createPopoverContext>) {
 			// 首帧按选项预排版，挂载后跟随列表逐帧更新，返回行不参与过渡。
 			const height = MIO_ROW_HEIGHT + (listHeight.value ?? branch.height(entry.option, root.width))
 			const plan = placeSubmenu(bounds.area, root, rowTop, height)
-			return { id, option: entry.option, plan, opacity, listHeight }
+			return { id, option: entry.option, plan, opacity, listHeight, visibleMenuHeight, presentation: branch.presentation }
 		})
 		return { id, branch, panel }
 	}
@@ -165,7 +178,7 @@ export function createSubmenus(ctx: ReturnType<typeof createPopoverContext>) {
 
 	const host: PopoverMenuHost<MioMenuOption> = {
 		rendered: ctx.rendered, widthLimit: ctx.widthLimit, geometry: menuGeometry(ctx.placement), open, choose,
-		resizeMenu: ctx.visibility.resizeMenu,
+		visibleMenuHeight: ctx.visibility.visibleMenuHeight, resizeMenu: ctx.visibility.resizeMenu,
 		reserve() {
 			ctx.branches.value++
 			return () => { ctx.branches.value-- }

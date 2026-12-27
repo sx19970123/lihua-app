@@ -30,7 +30,10 @@ export function readRectDimension(value : unknown, field : 'width' | 'height') :
 	return typeof size === 'number' && Number.isFinite(size) && size >= 0 ? size : null
 }
 
-export function observeElementSize(element : UniElement, onResize : () => void) : (() => void) | null {
+// 描述各端共用的读数，微信编译时不依赖 UniResizeObserverEntry。
+type SizeEntry = { contentRect: Pick<ElementBox, 'width' | 'height'> }
+
+export function observeElementSize(element : UniElement, onResize : (entries ?: SizeEntry[]) => void) : (() => void) | null {
 	// #ifdef APP || WEB
 	try {
 		const observer = new UniResizeObserver(onResize)

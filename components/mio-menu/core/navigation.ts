@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
-import type { PopoverMenuHost } from '@/shared/mio/popover/menu'
+import type { MenuBranch, PopoverMenuHost } from '@/shared/mio/popover/menu'
 import type { MioMenuOption, MioMenuProps } from '../types'
 import { layoutMenu, menuHeight } from './layout'
 
@@ -13,7 +13,8 @@ function branchAt(layout: ReturnType<typeof layoutMenu>, key: MioMenuOption['key
 /** 独立使用时就地进入下一页，弹层中将子面板的内容和定位信息交给宿主。 */
 export function createMenuNavigation(props: MioMenuProps, list: Ref<UniElement | null>,
 	width: ComputedRef<number>, host: PopoverMenuHost<MioMenuOption> | null,
-	select: (item: MioMenuOption) => void, expand: (item: MioMenuOption) => void) {
+	select: (item: MioMenuOption) => void, expand: (item: MioMenuOption) => void,
+	presentation: MenuBranch<MioMenuOption>['presentation']) {
 	const path = ref<MioMenuOption['key'][]>([])
 	const current = computed(() => {
 		let layout = layoutMenu(host != null && !host.rendered.value ? [] : props.options, width.value)
@@ -65,7 +66,7 @@ export function createMenuNavigation(props: MioMenuProps, list: Ref<UniElement |
 		// 缓存稳定键，打开期间始终读取最新选项。
 		const entry = () => list.value == null ? null : branchAt(model.value, key)
 		host.open({
-			element: () => list.value, entry, select, expand,
+			element: () => list.value, entry, select, expand, presentation,
 			height: (option, width) => menuHeight(option.children ?? [], width)
 		})
 	}

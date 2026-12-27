@@ -1,5 +1,5 @@
 import { nextTick, type ComponentPublicInstance } from 'vue'
-import { readElementRect } from '@/utils/mio/components/measure'
+import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
 
 type Size = { width: number, height: number }
 const MEASURE_TIMEOUT = 200
@@ -37,7 +37,6 @@ async function readSize(node: UniElement) {
 
 /** 每次挂载独立跟踪节点，尺寸通知优先于更早发出的异步量测。 */
 export function observeHeight(node: UniElement, accept: (height: number) => void, unavailable: () => void) {
-	let disconnect: (() => void) | undefined
 	let timer: ReturnType<typeof setTimeout> | undefined
 	let stopped = false
 	let pending = false
@@ -72,20 +71,13 @@ export function observeHeight(node: UniElement, accept: (height: number) => void
 		readSize(node).then(complete, () => complete())
 	}
 
-	// #ifdef APP || WEB
-	try {
-		const observer = new UniResizeObserver((entries: UniResizeObserverEntry[]) => {
-			const rect = entries[0]?.contentRect
-			if (stopped || !usable(rect)) return
-			invalidate()
-			accept(rect.height)
-		})
-		observer.observe(node)
-		disconnect = () => observer.disconnect()
-	} catch {
-		// 尺寸监听不可用时，保留插槽更新和显式刷新路径。
-	}
-	// #endif
+	// 不支持尺寸监听时仍可通过插槽更新和显式刷新量测。
+	const disconnect = observeElementSize(node, entries => {
+		const rect = entries?.[0]?.contentRect
+		if (stopped || !usable(rect)) return
+		invalidate()
+		accept(rect.height)
+	})
 
 	/** 关闭、离页或替换内容层后停止接收所有旧通知。 */
 	function stop() {

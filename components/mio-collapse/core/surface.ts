@@ -13,6 +13,7 @@ export function useCollapseSurface(folded: boolean) {
 
 	// #ifdef APP || WEB
 	let direct = true
+	let appliedHeight: string | undefined
 	let transformed = false
 	let capped = false
 	let clipping = false
@@ -28,7 +29,11 @@ export function useCollapseSurface(folded: boolean) {
 		const outer = box.value, inner = content.value
 		if (direct && outer?.style?.setProperty) {
 			try {
-				outer.style.setProperty('height', size)
+				// 外框始终挂载。等高换文和弹簧回落期间只更新内层，避免重复提交布局。
+				if (size !== appliedHeight) {
+					outer.style.setProperty('height', size)
+					appliedHeight = size
+				}
 				if (cap != null || capped) outer.style.setProperty('max-height', cap == null ? '' : cap + 'px')
 				capped = cap != null
 				if (revealed != null || clipping) clip.value?.style.setProperty('height', edge)

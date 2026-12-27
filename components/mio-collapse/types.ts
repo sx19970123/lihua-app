@@ -1,7 +1,6 @@
 import type { StyleValue } from 'vue'
 import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
 import type { MioMotion } from '../../shared/mio/config/types/base'
-import type { Ease } from '@/shared/mio/motion/types'
 
 /** resize-frame 事件的当前占位和最终目标，均为布局像素。 */
 export interface MioCollapseFrame {
@@ -21,10 +20,14 @@ export interface MioCollapseProps {
 	appear?: boolean
 	/** 完全收起后释放插槽。保留部分内容时始终挂载。 */
 	destroyOnCollapse?: boolean
-	/** 单次过渡时长（ms），0 表示直接落位。 */
+	/** 单次过渡时长（ms），默认 360，0 表示直接落位。 */
 	duration?: number
-	/** Motion 曲线名、贝塞尔控制点或弹簧参数。 */
-	ease?: Ease
+	/** 弹簧刚度，须为正数，默认 360。 */
+	stiffness?: number
+	/** 弹簧阻尼，须为非负数，默认 38。 */
+	damping?: number
+	/** 单位距离的初始速度（每秒），默认 0。 */
+	velocity?: number
 	/** 仅必要动效时立即落位，系统减少动态效果优先。 */
 	motion?: MioMotion
 	/** 内容更新后主动重测，供没有尺寸监听的平台使用。 */
@@ -45,4 +48,5 @@ export interface MioCollapseExpose {
 }
 
 /** 展开状态、内容尺寸及插槽生命周期由每个实例决定。 */
-export interface CollapseConfig extends Pick<MioGlobalConfig, 'motion'>, Pick<MioCollapseProps, 'duration' | 'ease'> {}
+export interface CollapseConfig extends Pick<MioGlobalConfig, 'motion'>,
+	Pick<MioCollapseProps, 'duration' | 'stiffness' | 'damping' | 'velocity'> {}

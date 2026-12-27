@@ -752,7 +752,7 @@ async function heldCard(t, { bottom = false, rows = 3, earlyMove = false, waitFo
         }
     }) : options
     const menu = await mount(t, 'menu', { options: items, rootStyle: menuStyle }, {
-        onPageHide() {}, inject: (key, fallback) => provided.get(key) ?? fallback,
+        onPageHide() {}, onPageShow() {}, inject: (key, fallback) => provided.get(key) ?? fallback,
         usePopoverScrollable: () => state.scrollable, usePopoverInteractive: () => state.interactive
     }, {}, targets)
     function listBox() {
@@ -833,7 +833,7 @@ test('微信菜单等到插槽就绪才接续长按，入场缩放期间按实�
     t.mock.timers.tick(96)
     assert.equal(state.phase.value, 'entering')
     const menu = await mount(t, 'menu', { options }, {
-        onPageHide() {}, inject: (key, fallback) => provided.get(key) ?? fallback,
+        onPageHide() {}, onPageShow() {}, inject: (key, fallback) => provided.get(key) ?? fallback,
         usePopoverScrollable: () => state.scrollable, usePopoverInteractive: () => state.interactive
     }, {}, weixin)
     const panel = state.ctx.placement.value

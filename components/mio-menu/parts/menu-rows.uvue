@@ -1,8 +1,8 @@
 <template>
-	<view class="mio-menu-rows" :class="{ 'mio-menu-pending': pending }">
+	<view class="mio-menu-rows">
 		<view v-for="row in props.rows" :key="row.key" class="mio-menu-row" :style="{ height: row.height + 'px' }">
 			<view v-for="cell in row.cells" :key="cell.option.key" class="mio-menu-cell"
-				:class="{ 'mio-menu-active': !row.horizontal && props.activeIndex === cell.index && !cell.option.disabled, 'mio-menu-disabled': cell.option.disabled && !pending }"
+				:class="{ 'mio-menu-active': !row.horizontal && props.activeIndex === cell.index && !cell.option.disabled, 'mio-menu-disabled': cell.option.disabled && !cell.option.loading }"
 				@touchstart="emit('press', $event, cell.index)" @mousedown="emit('mouse', $event, cell.index)">
 				<view v-if="row.horizontal" class="mio-menu-shortcut"
 					@touchstart="pressShortcut($event, cell)" @touchmove="move" @touchend="end" @touchcancel="cancelTouch"
@@ -16,7 +16,7 @@
 				</view>
 				<view v-else-if="cell.option.loading" class="mio-menu-loading-row">
 					<view class="mio-menu-loading-icon">
-						<mio-loading :size="MIO_ICON_SIZE.large" />
+						<mio-loading :size="MIO_ICON_SIZE.large" :paused="props.paused" />
 					</view>
 					<text class="mio-menu-loading-label mio-t-lg mio-c-secondary mio-menu-ellipsis">{{ cell.option.label || '正在加载…' }}</text>
 				</view>
@@ -63,6 +63,8 @@
 		scrollable: boolean
 		/** 仅顶层且已落定的菜单可以响应。 */
 		interactive: boolean
+		/** 页面隐藏时停止加载指示器。 */
+		paused?: boolean
 	}>()
 	const emit = defineEmits<{
 		/** 保留起始触点，按下禁用项也允许滑向可用项。 */
@@ -73,8 +75,6 @@
 		(e: 'tapItem', index: number): void
 	}>()
 
-	// 整层等待时内容随展开淡入，同高替换也有反馈；混排时不改变已有选项的亮度。
-	const pending = computed(() => props.rows.length === 1 && props.rows[0].cells[0].option.loading === true)
 	const pressedKey = ref<string | number | null>(null)
 	const { start, pressed, move, end, cancelTouch } = usePressFeedback({
 		singleTouch: true,
@@ -102,13 +102,6 @@
 
 	.mio-menu-rows {
 		flex-shrink: 0;
-		opacity: 1;
-		transition-property: opacity;
-		transition-duration: 140ms;
-		transition-timing-function: ease-out;
-	}
-	.mio-menu-pending {
-		opacity: var(--mio-active-opacity);
 	}
 	.mio-menu-row {
 		position: relative;

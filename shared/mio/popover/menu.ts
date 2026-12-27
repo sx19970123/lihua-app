@@ -1,5 +1,6 @@
 import { computed, inject } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
+import type { MioMenuProps } from '@/components/mio-menu/types'
 import type { ElementBox as Bounds } from '@/utils/mio/components/measure'
 
 // 菜单只依赖注入契约，单独使用时不加载预览动画和拖动实现。
@@ -40,6 +41,8 @@ export const POPOVER_REFRESH_KEY = 'mio-popover-refresh'
 export const POPOVER_MENU_KEY = 'mio-popover-menu'
 
 export type MenuBranch<T> = {
+	/** 子面板与根菜单平级挂载，沿用入口所在作用域的揭示设置。 */
+	presentation?: ComputedRef<Pick<MioMenuProps, 'motion' | 'reveal'>>
 	/** 原列表包含滚动偏移，定位时只需量一次。 */
 	element(): UniElement | null
 	/** 按稳定标识重新取得当前入口，入口失效时撤销后续层级。 */
@@ -52,6 +55,9 @@ export type MenuBranch<T> = {
 	expand(option: T): void
 }
 
+/** 面板向下伸展不改变已有行的坐标，触摸定位只依赖原点、列宽和滚动模式。 */
+export type MenuPanelGeometry = Pick<Bounds, 'left' | 'top' | 'width'> & { scrollable: boolean }
+
 export type PopoverMenuHost<T> = {
 	/** 弹层退场完成后，插槽可能还没有卸载，停止求值业务选项。 */
 	rendered: ComputedRef<boolean>
@@ -61,10 +67,12 @@ export type PopoverMenuHost<T> = {
 	width?: ComputedRef<number>
 	/** 子面板没有内容量测，列表把过渡中的实际高度交给定位层。 */
 	listHeight?: Ref<number | null>
+	/** 展开后列表的可见高度，不含返回行、描边和外层留白。 */
+	visibleMenuHeight?(from: number, to: number): number | undefined
 	/** 根面板根据列表高度同步移动锚点附近的外框，传 null 表示中断。 */
 	resizeMenu?(from: number, to: number): ((height: number | null) => void) | undefined
 	/** 仅面板触区或滚动权限变化时更新，勾选与文案更新仍可继续滑选。 */
-	geometry?: ComputedRef<(Bounds & { scrollable: boolean }) | null>
+	geometry?: ComputedRef<MenuPanelGeometry | null>
 	/** 根列表出现子菜单时，选择弹出方向和预览位置都要给子层留空间。 */
 	reserve?(): () => void
 	/** 注册当前展开的分支。 */

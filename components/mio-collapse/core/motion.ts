@@ -1,8 +1,7 @@
-import type { createNumberTrack } from '@/shared/mio/motion/core/number-track'
-import type { Ease } from '@/shared/mio/motion/types'
+import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
+import type { Spring } from '@/shared/mio/motion/types'
 import { MIO_GAP_MD } from '@/utils/mio/tokens'
 
-const DEFAULT_EASE = { stiffness: 360, damping: 38 }
 const MAX_REBOUND = 0.15
 
 /** 非法时长回到默认值，显式 0 关闭动画。 */
@@ -11,8 +10,9 @@ export function collapseDuration(value?: number) {
 }
 
 /** 占位和透明度只向目标推进，轻微的弹性回落留给内容的位移。 */
-export function createCollapseMotion(track: ReturnType<typeof createNumberTrack>,
+export function createCollapseMotion(spring: () => Spring,
 	draw: (height: number, opacity: number, offset: number, revealed?: number, update?: boolean) => void, finish: () => void) {
+	const track = createNumberTrack()
 	let height = 0
 	let reveal = 1
 	let shift = 1
@@ -53,7 +53,7 @@ export function createCollapseMotion(track: ReturnType<typeof createNumberTrack>
 	}
 
 	/** 收起到零时才淡出，部分收起保留已经显示的内容。 */
-	function move(to: number, revealTo: number, visible: boolean, duration: number, ease?: Ease) {
+	function move(to: number, revealTo: number, visible: boolean, duration: number) {
 		stop()
 		aim(to, revealTo)
 		showing = visible
@@ -81,9 +81,9 @@ export function createCollapseMotion(track: ReturnType<typeof createNumberTrack>
 				if (edge != null) edge += (revealTarget - edge) * ratio
 				paint(height + (boxTarget - height) * ratio, start + (end - start) * progress,
 					origin + (end - origin) * slide, value !== 0 && value !== 1)
-			}, ease ?? DEFAULT_EASE, settle)
+			}, spring(), settle)
 		} catch {
-			// 无效的外部曲线不能让插槽停在半开状态。
+			// 弹簧参数无效时直接落位，避免插槽停在半开状态。
 			stop()
 			settle()
 		}

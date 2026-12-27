@@ -1,7 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watch,
 	type ComponentPublicInstance, type ComputedRef, type Ref } from 'vue'
-import type { createNumberTrack } from '@/shared/mio/motion/core/number-track'
-import type { Ease } from '@/shared/mio/motion/types'
+import type { Spring } from '@/shared/mio/motion/types'
 import type { MioCollapseProps } from '../types'
 import type { createCollapseFrames } from './frames'
 import { createCollapseMotion } from './motion'
@@ -18,9 +17,8 @@ interface LayoutOptions {
 	host?: ComponentPublicInstance | null
 	hidden: Readonly<Ref<boolean>>
 	duration: ComputedRef<number>
-	ease: () => Ease | undefined
+	spring: () => Spring
 	parent: CollapseParent | null
-	track: ReturnType<typeof createNumberTrack>
 	start: (open: boolean) => void
 	end: (open: boolean) => void
 	resize: (height: number, duration: number) => void
@@ -48,7 +46,7 @@ export function useCollapseLayout(props: MioCollapseProps, options: LayoutOption
 	// 已知内容恰好能全部放下时，挂载首帧直接保留其占位，避免外层短暂量到零高度。
 	const clipped = folded && (initial === 0 || initial !== specified.value)
 	const { box, clip, content, fromZero, boxStyle, clipStyle, contentStyle, paint } = useCollapseSurface(clipped)
-	const motion = createCollapseMotion(options.track, draw, finish)
+	const motion = createCollapseMotion(options.spring, draw, finish)
 	motion.reset(initial ?? 0, !folded || limit.value > 0)
 
 	let alive = false
@@ -138,8 +136,7 @@ export function useCollapseLayout(props: MioCollapseProps, options: LayoutOption
 			options.resize(target, ms)
 		}
 		if (ms > 0 && motion.retarget(target, revealTo, !closed.value)) return
-		const durationMs = follow ? 0 : ms
-		motion.move(target, revealTo, !closed.value, durationMs, durationMs > 0 ? options.ease() : undefined)
+		motion.move(target, revealTo, !closed.value, follow ? 0 : ms)
 	}
 
 	/** iOS 的尺寸通知可能晚于子层末帧，等下一次布局再接收读数。 */
@@ -250,6 +247,8 @@ export function useCollapseLayout(props: MioCollapseProps, options: LayoutOption
 			return position()
 		}
 		if (!sensor || resume) {
+			// 展开中撤销指定高度时，旧终点已失效。保留当前帧和本轮通知，等自然高度接手。
+			if (motion.running) motion.stop()
 			natural = null
 			refresh()
 		} else position()

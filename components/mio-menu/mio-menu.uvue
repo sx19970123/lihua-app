@@ -1,17 +1,24 @@
 <template>
 	<view class="mio-menu" :class="props.rootClass" :style="rootStyle">
 		<menu-return v-if="parent != null" :icon="parent.icon" :label="parent.label" :interactive="interactive" @back="back" />
-		<mio-resize-transition :content-height="model.height" :immediate="!animateResize" sync-frames
-			@resize="onResizeTarget" @resize-frame="onResizeFrame">
-			<view ref="list" class="mio-menu-list" :class="{ 'mio-menu-slide': !scrollable }"
-				@touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
-				<!-- #ifdef MP-WEIXIN -->
-				<view v-if="host == null && horizontal" class="mio-menu-width-probe" :style="{ width: probeWidth + 'px' }" />
-				<!-- #endif -->
-				<menu-rows :rows="model.rows" :active-index="activeIndex" :scrollable="scrollable" :interactive="interactive"
+		<view ref="list" class="mio-menu-list" :class="{ 'mio-menu-slide': !tapOnly }"
+			@touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+			<!-- #ifdef MP-WEIXIN -->
+			<view v-if="host == null && horizontal" class="mio-menu-width-probe" :style="{ width: probeWidth + 'px' }" />
+			<!-- #endif -->
+			<template v-for="part in sections" :key="part.key">
+				<mio-collapse v-if="part.kind !== 'plain'" :content-height="part.height"
+					:reveal-key="part.kind" :max-reveal-height="part.maxRevealHeight"
+					:motion="presentation.motion" :duration="part.animate ? props.reveal?.duration : 0"
+					:stiffness="props.reveal?.stiffness" :damping="props.reveal?.damping" :velocity="props.reveal?.velocity"
+					@resize-frame="onResizeFrame(part.key, $event)">
+					<menu-rows :rows="part.rows" :active-index="activeIndex" :scrollable="scrollable" :interactive="interactive" :paused="hidden"
+						@press="onTouchStart" @mouse="onMouseDown" @tap-item="onClick" />
+				</mio-collapse>
+				<menu-rows v-else :rows="part.rows" :active-index="activeIndex" :scrollable="scrollable" :interactive="interactive"
 					@press="onTouchStart" @mouse="onMouseDown" @tap-item="onClick" />
-			</view>
-		</mio-resize-transition>
+			</template>
+		</view>
 	</view>
 </template>
 
@@ -21,9 +28,13 @@
 	import { POPOVER_MENU_KEY, POPOVER_SLIDE_KEY, usePopoverInteractive, usePopoverScrollable } from '@/shared/mio/popover/menu'
 	// #ifdef MP-WEIXIN
 	import { POPOVER_REFRESH_KEY } from '@/shared/mio/popover/menu'
+	import { RESIZE_TRANSITION_NOTIFY, type ResizeTransitionNotify } from '@/components/mio-resize-transition/types'
 	// #endif
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { createMenuGesture } from './core/menu-gesture'
+	import { useMenuSections } from './core/menu-sections'
 	import { useMenuWidth } from './core/menu-width'
 	import { createMenuNavigation } from './core/navigation'
 	import MenuReturn from '@/shared/mio/menu-return.uvue'
@@ -42,43 +53,12 @@
 	const host = inject<PopoverMenuHost<MioMenuOption> | null>(POPOVER_MENU_KEY, null)
 	const menuWidth = useMenuWidth(list, host?.width)
 	const { width } = menuWidth
+	const config = useMioComponentConfig('menu')
+	const presentation = computed(() => ({ motion: props.motion ?? config.get('motion'), reveal: props.reveal }))
 	const { model, parent, depth, back, activate } = createMenuNavigation(props, list, width, host,
-		option => emit('select', option), option => emit('expand', option))
-	// 只补间同层加载行被内容替换时的高度变化。切换层级、横排换行仍直接排版。
-	const animateResize = ref(false)
-	watch([model, depth], ([next, level], [previous, from]) => {
-		animateResize.value = level === from && next.height > 0 && next.loading < previous.loading
-	})
-
-	let displayed: number | null = null
-	let resizePanel: ((height: number | null) => void) | undefined
-	/** 首次写入没有增量，后续只跟随实际帧，避免面板提前跳到目标高度。 */
-	function onResizeTarget(height: number, duration: number) {
-		if (displayed == null) {
-			displayed = height
-			if (host?.listHeight != null) host.listHeight.value = height
-			return
-		}
-		resizePanel?.(null)
-		resizePanel = duration > 0 ? host?.resizeMenu?.(displayed, height) : undefined
-	}
-	onBeforeUnmount(() => resizePanel?.(null))
-
-	/** 返回行在过渡盒外，菜单触区始终按内层列表的自然高度量测。 */
-	function onResizeFrame(delta: number) {
-		if (displayed == null) return
-		displayed = Math.round((displayed + delta) * 100) / 100
-		if (host?.listHeight != null) host.listHeight.value = displayed
-		if (resizePanel != null) {
-			resizePanel(displayed)
-			if (displayed === model.value.height) resizePanel = undefined
-			return
-		}
-		// #ifdef MP-WEIXIN
-		// 微信没有尺寸监听，等高度提交到视图层再通知根面板。
-		if (refresh != null) nextTick(refresh)
-		// #endif
-	}
+		option => emit('select', option), option => emit('expand', option), presentation)
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const { sections, height, revealing, onResizeFrame } = useMenuSections(model, depth, host)
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	// 插槽重建等价数据和样式时保持原来的手势量测。
 	type MenuGeometry = { shape: string, rootClass?: string, style: Record<string, string | number> }
@@ -94,15 +74,17 @@
 		return { shape, rootClass, style }
 	})
 	const scrollable = usePopoverScrollable()
-	const interactive = usePopoverInteractive()
-	const horizontal = computed(() => model.value.rows.some(row => row.horizontal))
+	const ready = usePopoverInteractive()
+	const interactive = computed(() => !hidden.value && ready.value)
+	const horizontal = computed(() => !hidden.value && model.value.rows.some(row => row.horizontal))
 	menuWidth.observe(horizontal, menuLayout, interactive, host?.widthLimit)
 	// 不同层可以复用选项键，等列数的横排也可能改变列宽。
 	const hitArea = computed(() => ({
 		depth: depth.value, width: width.value, layout: menuLayout.value, panel: host?.geometry?.value
 	}))
-	const gesture = createMenuGesture(model, list, scrollable, interactive, activate, hitArea)
-	const { activeIndex, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
+	// 揭示中仅响应实际露出的行，稳定后再按完整列表坐标滑选。
+	const gesture = createMenuGesture(model, list, scrollable, interactive, activate, hitArea, revealing)
+	const { activeIndex, tapOnly, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
 
 	// 只有根菜单接续卡片的首指。
 	const bindSlide = inject<BindPopoverSlide | null>(POPOVER_SLIDE_KEY, null)
@@ -112,8 +94,8 @@
 		layout: menuLayout
 	})
 	if (detachSlide != null) onBeforeUnmount(detachSlide)
-	watch(interactive, ready => {
-		if (!ready) gesture.cancel()
+	watch([ready, hidden], ([enabled, inactive]) => {
+		if (!enabled || inactive) gesture.cancel()
 	}, { flush: 'sync' })
 	// #ifdef MP-WEIXIN
 	const { probeWidth } = menuWidth
@@ -121,8 +103,9 @@
 	if (host == null) onResize(() => menuWidth.refresh())
 	const refresh = inject<(() => void) | null>(POPOVER_REFRESH_KEY, null)
 	if (refresh != null) watch(menuLayout, refresh, { flush: 'post' })
+	const notify = inject<ResizeTransitionNotify | null>(RESIZE_TRANSITION_NOTIFY, null)
+	if (notify) watch(height, (value, previous) => notify(value - previous, 0), { flush: 'post' })
 	// #endif
-	onPageHide(gesture.cancel)
 	onBeforeUnmount(gesture.cancel)
 </script>
 
@@ -133,6 +116,7 @@
 	.mio-menu-list {
 		position: relative;
 		flex-shrink: 0;
+		overflow: hidden;
 	}
 	/* #ifdef MP-WEIXIN */
 	.mio-menu-width-probe {

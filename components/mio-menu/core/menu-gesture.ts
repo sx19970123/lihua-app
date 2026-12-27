@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { haptic } from '@/utils/mio/haptic'
 import { readElementRect, validBox } from '@/utils/mio/components/measure'
@@ -10,7 +10,7 @@ import type { MenuLayout } from './layout'
 type Point = { clientX: number, clientY: number }
 type Gesture = {
 	id: number | null
-	scrolling: boolean
+	tapOnly: boolean
 	dragged: boolean
 	startX: number
 	startY: number
@@ -24,8 +24,9 @@ type Gesture = {
 /** 短菜单跟手滑选，长菜单交给滚动容器并保留普通点击。 */
 export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<UniElement | null>,
 	scrollable: Readonly<Ref<boolean>>, interactive: Readonly<Ref<boolean>>, select: (index: number) => void,
-	hitArea?: Readonly<Ref<object>>) {
+	hitArea?: Readonly<Ref<object>>, revealing?: Readonly<Ref<boolean>>) {
 	const activeIndex = ref(-1)
+	const tapOnly = computed(() => scrollable.value || revealing?.value === true)
 	let current: Gesture | null = null
 	let stopTracking: (() => void) | null = null
 	let ignoreClickUntil = 0
@@ -63,7 +64,7 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 	function commit(fromPreview = false) {
 		const index = activeIndex.value
 		reset(true)
-		if ((fromPreview ? !scrollable.value : interactive.value) && enabled(index)) select(index)
+		if ((fromPreview ? !tapOnly.value : interactive.value) && enabled(index)) select(index)
 	}
 
 	/** 仅切换到另一有效项时轻震，经过空白或禁用项不重复触发。 */
@@ -101,31 +102,33 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 	function start(point: Point, id: number | null, index: number, bounds?: Bounds) {
 		reset(false)
 		const scrolling = scrollable.value
-		const first = !scrolling && enabled(index) ? index : -1
+		const first = !tapOnly.value && enabled(index) ? index : -1
 		const g: Gesture = {
-			id, scrolling, dragged: false, startX: point.clientX, startY: point.clientY,
+			id, tapOnly: tapOnly.value, dragged: false, startX: point.clientX, startY: point.clientY,
 			x: point.clientX, y: point.clientY, bounds, lastEnabled: first, ended: false
 		}
 		current = g
 		// 长按首指由预览层换算坐标，普通手势只在触区与滚动模式不变时沿用原量测。
 		const area = bounds == null ? hitArea?.value : undefined
-		// 插槽重绘可能重建整组选项。只比较键和可用性，滚动菜单只需跟踪起始行。
+		// 插槽重绘可能重建整组选项。只比较键和可用性，轻点只需跟踪起始行。
 		const { cells, shape } = layout.value
-		const initial = (scrolling ? [cells[index]] : cells).map(cell => ({
+		const initial = (g.tapOnly ? [cells[index]] : cells).map(cell => ({
 			key: cell?.option.key, disabled: cell?.option.disabled === true, branch: cell?.branch
 		}))
 		stopTracking = watch(() => {
 			if (bounds == null && (scrollable.value !== scrolling || hitArea?.value !== area)) return true
+			// 揭示开始后旧的滑选坐标不再可靠。已按下的轻点可以跨过末帧。
+			if (!g.tapOnly && tapOnly.value) return true
 			const next = layout.value
 			if (next.shape !== shape) return true
 			return initial.some((item, i) => {
-				const cell = next.cells[scrolling ? index : i]
+				const cell = next.cells[g.tapOnly ? index : i]
 				return cell?.option.key !== item.key || (cell?.option.disabled === true) !== item.disabled
 					|| cell?.branch !== item.branch
 			})
 		}, cancel, { flush: 'sync' })
 		activeIndex.value = first
-		if (!scrolling && bounds == null) void measure(g)
+		if (!g.tapOnly && bounds == null) void measure(g)
 		return g
 	}
 
@@ -134,7 +137,7 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 		const g = start({ clientX: bounds.left, clientY: bounds.top }, null, -1, bounds)
 		return {
 			move(x: number, y: number) {
-				if (current !== g || g.scrolling) return
+				if (current !== g || g.tapOnly) return
 				g.x = x
 				g.y = y
 				highlight(g)
@@ -158,7 +161,7 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 		g.x = point.clientX
 		g.y = point.clientY
 		if (Math.abs(g.x - g.startX) > 5 || Math.abs(g.y - g.startY) > 5) g.dragged = true
-		if (g.scrolling) return
+		if (g.tapOnly) return
 		if (g.bounds === null && g.dragged) cancel()
 		else highlight(g)
 	}
@@ -166,7 +169,7 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 	/** 快速松手先于量测返回时，只等待本轮的最后一次命中。 */
 	function finish(g: Gesture) {
 		if (current !== g) return
-		if (g.scrolling) {
+		if (g.tapOnly) {
 			reset(g.dragged)
 			return
 		}
@@ -196,7 +199,7 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 		if (event.touches.length > 1) return cancel()
 		const point = findTouch(event.changedTouches, g.id) ?? findTouch(event.touches, g.id)
 		if (point == null) return
-		if (!g.scrolling) event.preventDefault?.()
+		if (!g.tapOnly) event.preventDefault?.()
 		track(g, point)
 	}
 
@@ -213,6 +216,10 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 		}
 		if (g.id == null || g.ended || !touchHasEnded(event, g.id)) return
 		if (event.touches.length > 0) return cancel()
+		// #ifdef WEB
+		// 短菜单已在松手时提交，阻止浏览器把补发的点击落到原位换入的返回行。
+		if (!g.tapOnly) event.preventDefault?.()
+		// #endif
 		const point = findTouch(event.changedTouches, g.id)
 		if (point != null) track(g, point)
 		finish(g)
@@ -268,5 +275,5 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 		if (interactive.value && current == null && Date.now() >= ignoreClickUntil && enabled(index)) select(index)
 	}
 
-	return { activeIndex, beginSlide, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick, cancel }
+	return { activeIndex, tapOnly, beginSlide, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick, cancel }
 }

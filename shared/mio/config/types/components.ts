@@ -18,6 +18,7 @@ import type { BadgeConfig } from '@/components/mio-badge/types'
 import type { DividerConfig } from '@/components/mio-divider/types'
 import type { SpaceConfig } from '@/components/mio-space/types'
 import type { MaskConfig } from '@/components/mio-mask/types'
+import type { MenuConfig } from '@/components/mio-menu/types'
 import type { ModalConfig } from '@/components/mio-modal/types'
 import type { ButtonConfig } from '@/components/mio-button/types'
 import type { SwitchConfig } from '@/components/mio-switch/types'
@@ -43,6 +44,7 @@ export interface MioComponentConfig {
 	divider?: WithPlatform<DividerConfig>
 	space?: WithPlatform<SpaceConfig>
 	mask?: WithPlatform<MaskConfig>
+	menu?: WithPlatform<MenuConfig>
 	modal?: WithPlatform<ModalConfig>
 	button?: WithPlatform<ButtonConfig>
 	switch?: WithPlatform<SwitchConfig>

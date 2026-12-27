@@ -1,6 +1,7 @@
 // tsc -p scripts/mio-tests/tsconfig.config-types.json
 import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioMaskProps } from '@/components/mio-mask/types'
+import type { MioMenuProps } from '@/components/mio-menu/types'
 import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
 import type { MioCollapseProps, MioCollapseExpose, MioCollapseFrame } from '@/components/mio-collapse/types'
@@ -37,6 +38,20 @@ declare global {
 }
 
 declare function check(config: MioConfig): void
+
+check({ menu: { motion: 'essential', platform: { web: { motion: 'full' } } } })
+const menu: MioMenuProps = { options: [], motion: 'full', reveal: { duration: 360, stiffness: 360, damping: 38, velocity: 1 } }
+menu.reveal = { stiffness: 200 }
+menu.reveal = { damping: 32 }
+menu.reveal = { velocity: 0 }
+// @ts-expect-error 菜单揭示不再接受嵌套的 ease
+menu.reveal = { ease: { stiffness: 200, damping: 24 } }
+// @ts-expect-error 阻尼只接受数值
+menu.reveal = { damping: '32' }
+// @ts-expect-error 揭示时长和弹簧参数属于当前实例
+check({ menu: { reveal: { duration: 0 } } })
+// @ts-expect-error 加载状态和数据不能从平台配置继承
+check({ menu: { platform: { web: { options: [] } } } })
 
 const disclosure: MioCollapseProps = { expanded: true, collapsedHeight: 12, appear: true, contentHeight: 200, destroyOnCollapse: true }
 const titles: MioTabsProps = { options: [{ value: 'a', label: '标题' }], modelValue: 'a', indicatorWidth: 0, centered: true }
@@ -77,7 +92,14 @@ frame.phase = 'finish'
 check({ collapse: { revealKey: 2 } })
 // @ts-expect-error 揭示上限由实例所在滚动区决定
 check({ collapse: { maxRevealHeight: 238 } })
-check({ collapse: { duration: 0, motion: 'essential', platform: { web: { ease: [0, 0, 1, 1] } } } })
+disclosure.stiffness = 360
+disclosure.damping = 0
+disclosure.velocity = -1
+// @ts-expect-error 折叠容器不再接受嵌套的弹簧参数
+disclosure.ease = { stiffness: 360, damping: 38 }
+check({ collapse: { duration: 0, motion: 'essential', stiffness: 225, platform: { web: { damping: 30, velocity: 0 } } } })
+// @ts-expect-error 通用曲线不属于折叠容器配置
+check({ collapse: { ease: 'linear' } })
 // @ts-expect-error 折叠内容的实例状态不可继承
 check({ collapse: { expanded: false } })
 // @ts-expect-error 内容高度取决于具体布局

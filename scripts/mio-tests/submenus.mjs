@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { compile, createRenderer, h, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { compile, createRenderer, h, onBeforeUnmount, provide, reactive, ref, watch } from 'vue'
 import { parse } from 'vue/compiler-sfc'
 import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
+import { Provider } from './config-fixture.mjs'
+
+// 对照 Motion 的弹簧采样，校验每一段的实际占位和裁切边界。
+const { curveFor } = await import(mioSource('shared/mio/motion/core/easing.ts'))
+const defaultSpring = { stiffness: 360, damping: 38 }
+const spring = curveFor(defaultSpring, 320)
+const halfway = spring.at(0.5)
+
+// 裁切层给出 px 字符串，面板量测给出数值，保留亚像素精度。
+function assertPx(actual, expected) {
+    assert.ok(Math.abs(parseFloat(actual) - expected) < 1e-6, `实际 ${actual}，预期 ${expected}px`)
+}
 
 // 无界面宿主只提供平台节点和时钟。父子模板、事件转发、插槽和注入使用真实组件。
 const noop = () => {}
@@ -15,6 +27,11 @@ const renderer = createRenderer({
     }),
     createComment: () => ({}), createText: () => ({}),
     insert(node, parent, anchor) {
+        if (node.parent) {
+            const old = node.parent.nodes
+            const index = old.indexOf(node)
+            if (index >= 0) old.splice(index, 1)
+        }
         node.parent = parent
         const list = parent.nodes ??= []
         list.splice(anchor == null ? list.length : list.indexOf(anchor), 0, node)
@@ -24,10 +41,13 @@ const renderer = createRenderer({
         list.splice(list.indexOf(node), 1)
     },
     patchProp(node, key, _previous, value) {
-        if (node.tag === 'mio-button') (node.bindings ??= {})[key] = value
+        if (node.tag === 'mio-button' || node.tag === 'mio-loading') (node.bindings ??= {})[key] = value
         if (key === 'onClick') node.click = value
         if (key === 'class') node.className = value
-        if (key === 'style') node.opacity = value?.opacity
+        if (key === 'style') {
+            node.opacity = value?.opacity
+            node.boundStyle = value
+        }
         if (key === 'class' && value?.includes('mio-popover-layer')) {
             node.getBoundingClientRectAsync = async () => ({ left: 0, top: 0, width: 390, height: 760 })
         }
@@ -40,12 +60,12 @@ const renderer = createRenderer({
 })
 
 // 在同一 Vue 树中挂载各层的脚本和模板，记录当前存活的组件。
-async function component(path, components, instances, targets) {
+async function component(path, components, instances, targets, hooks = {}) {
     const file = mioSource(path + '.uvue', targets)
     const source = await loadComponent(file, {
         attachContextMenu: assert.fail, prepareContextMenu: assert.fail, updateContextMenu: assert.fail,
         endContextMenuPress: assert.fail, dismissContextMenu: assert.fail, detachContextMenu: assert.fail,
-        onPageHide: noop, useBackManager: noop, useFormFactor: () => ({ events: ref(0) }),
+        onPageHide: noop, onPageShow: noop, ...hooks, useBackManager: noop, useFormFactor: () => ({ events: ref(0) }),
         // 按压底色测试不加载 Android 的原生波纹插件。
         usePressFeedback: () => ({ pressed: ref(false), start: noop, move: noop, end: noop, cancelTouch: noop })
     }, targets)
@@ -61,6 +81,24 @@ async function component(path, components, instances, targets) {
 
 function elements(node, matches) {
     return matches(node) ? [node] : (node.nodes ?? []).flatMap(child => elements(child, matches))
+}
+
+// App 和 Web 直接写元素样式，微信由模板提交内联样式。
+function styleOf(node) {
+    const value = node.boundStyle
+    const bound = typeof value === 'string' ? Object.fromEntries(value.split(';').filter(Boolean).map(s => s.split(':'))) : value
+    return { ...bound, ...node.style }
+}
+
+function collapseBoxes(menu) {
+    return elements(menu.list.value, node => node.className?.split(' ').includes('mio-collapse'))
+}
+
+// 分别检查真实 Collapse 的外框、裁切边界和插槽内容。
+function revealOf(box) {
+    const [clip] = elements(box, node => node.className === 'mio-collapse-clip')
+    const [content] = elements(box, node => node.className === 'mio-collapse-content')
+    return { ...styleOf(content), height: styleOf(clip).height }
 }
 
 // 加载行和普通选项共用左右两列，转圈在左，文案在右。
@@ -126,8 +164,9 @@ test('横排多选独立显示底色，滑过、禁用和取消不会改变其�
 })
 
 // 按钮、长按和独立弹层共用同一棵菜单组件树及逐帧时钟。
-async function menuTree(t, targets) {
+async function menuTree(t, targets, hooks) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
     const before = [uni.getWindowInfo, globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame]
     uni.getWindowInfo = () => ({ screenHeight: 760, windowTop: 0 })
     globalThis.requestAnimationFrame = callback => setTimeout(callback, 16)
@@ -138,15 +177,15 @@ async function menuTree(t, targets) {
         app?.unmount()
         ;[uni.getWindowInfo, globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = before
     })
-    const roots = [], menus = [], panels = [], transitions = []
+    const roots = [], menus = [], panels = []
     const surface = { setup: (_, { slots }) => () => h('view', slots.default()) }
     const item = { emits: ['click'], setup: (_, { emit }) => () => h('item', { onClick: () => emit('click') }) }
     const rows = await component('components/mio-menu/parts/menu-rows', { 'mio-list-item': item }, [], targets)
     const header = await component('shared/mio/menu-return', { 'mio-list-item': item }, [], targets)
-    const resize = await component('components/mio-resize-transition/mio-resize-transition', {}, transitions, targets)
+    const collapse = await component('components/mio-collapse/mio-collapse', {}, [], targets, hooks)
     const menu = await component('components/mio-menu/mio-menu', {
-        'menu-rows': rows, 'menu-return': header, 'mio-resize-transition': resize
-    }, menus, targets)
+        'menu-rows': rows, 'menu-return': header, 'mio-collapse': collapse
+    }, menus, targets, hooks)
     const dim = await component('components/mio-popover/parts/popover-dim', {}, [], targets)
     const child = await component('components/mio-popover/parts/popover-submenu', {
         'mio-menu': menu, 'popover-surface': surface, 'menu-return': header, 'popover-dim': dim
@@ -154,9 +193,11 @@ async function menuTree(t, targets) {
     const popover = await component('components/mio-popover/mio-popover', {
         'popover-submenu': child, 'popover-surface': surface, 'popover-dim': dim
     }, roots, targets)
-    function renderTree(render) {
+    const { createMio } = await import(mioSource('shared/mio/config/index.ts', targets))
+    function renderTree(render, config) {
         const container = {}
         app = renderer.createApp({ render })
+        if (config) app.use(createMio(config))
         app.mount(container)
         return container
     }
@@ -168,16 +209,17 @@ async function menuTree(t, targets) {
         t.mock.timers.tick(elapsed)
         await flush()
     }
-    // 比较真实过渡盒的逐帧高度，微信通过模板下发，App 和 Web 直接写入元素。
+    // 按实际渲染累加常驻行与异步段，裁切中的行不重复计高。
     function listHeight(depth) {
-        const { carrierStyle, boxEl } = transitions[depth]
-        return parseFloat(targets?.has('MP-WEIXIN') ? carrierStyle.value.height : boxEl.value.style.height)
+        const parts = elements(menus[depth].list.value, node =>
+            node.className === 'mio-menu-row' || node.className?.split(' ').includes('mio-collapse'))
+        return parts.reduce((height, node) => height + parseFloat(styleOf(node).height), 0)
     }
     return { roots, menus, panels, menu, popover, renderTree, choose, listHeight }
 }
 
 // 每次插槽渲染都创建新选项。同一个 key 的勾选、文案和可用性可以在展开期间改变。
-async function fixture(t, targets, extraShortcuts = [], buttonProps = null) {
+async function fixture(t, targets, extraShortcuts = [], buttonProps = null, menuProps = {}) {
     const { roots, menus, panels, menu, popover, renderTree, choose, listHeight } = await menuTree(t, targets)
     const events = [], expanded = []
     const wrappers = []
@@ -196,6 +238,7 @@ async function fixture(t, targets, extraShortcuts = [], buttonProps = null) {
         default: () => {
             assert.ok(++calls < 40, '动态插槽出现重复渲染')
             return h(menu, {
+                ...menuProps,
                 options: [
                     { direction: 'horizontal', options: [{ key: 1, icon: 'star' }] },
                     ...prefix.value,
@@ -245,13 +288,400 @@ async function fixture(t, targets, extraShortcuts = [], buttonProps = null) {
 }
 
 test('独立菜单加载行左侧转圈，右侧默认文案可以替换', async t => {
-    const { menu, menus, renderTree } = await menuTree(t)
+    let hide, show
+    const { menu, menus, renderTree } = await menuTree(t, undefined, {
+        onPageHide(fn) { hide = fn }, onPageShow(fn) { show = fn }
+    })
     const options = reactive([{ key: 'pending', loading: true }])
     renderTree(() => h(menu, { options }))
     assertLoadingRow(menus[0])
     options[0].label = '同步片单'
     await flush()
     assertLoadingRow(menus[0], '同步片单')
+    const [spinner] = elements(menus[0].list.value, node => node.tag === 'mio-loading')
+    hide()
+    await flush()
+    assert.equal(spinner.bindings.paused, true)
+    show()
+    await flush()
+    assert.equal(spinner.bindings.paused, false)
+})
+
+test('普通列表不挂载 Collapse，独立菜单返回后不继承下一层的揭示', async t => {
+    const { menu, menus, renderTree, choose, listHeight } = await menuTree(t)
+    const options = ref([{ key: 'same', label: '云端', children: [{ key: 'same', loading: true }] }])
+    renderTree(() => h(menu, { options: options.value, reveal: { duration: 320 } }))
+    const current = menus[0]
+    assert.equal(collapseBoxes(current).length, 0)
+    await choose(0, 0)
+    assertLoadingRow(current)
+    options.value[0].children = [{ key: 'same', label: '本月' }, { key: 2, label: '上月' }]
+    await flush()
+    t.mock.timers.tick(160)
+    await flush()
+    assertPx(listHeight(0), 52 + 52 * halfway)
+    current.back()
+    await flush()
+    assert.equal(collapseBoxes(current).length, 0)
+    assert.equal(current.tapOnly.value, false)
+    t.mock.timers.tick(320)
+    await flush()
+    assert.equal(listHeight(0), 52)
+    await choose(0, 0, 0)
+    assert.equal(listHeight(0), 104)
+    assert.equal(collapseBoxes(current).length, 0)
+})
+
+test('同高替换也从顶部下滑揭示，首帧不闪出完整内容，勾选回写不重播', async t => {
+    const { menu, menus, renderTree, listHeight } = await menuTree(t)
+    const options = ref([{ key: 'only', loading: true }])
+    renderTree(() => h(menu, { options: options.value, reveal: { duration: 320 } }))
+    options.value = [{ key: 'only', label: '云端片单' }]
+    await flush()
+    const content = () => revealOf(collapseBoxes(menus[0])[0])
+    assert.equal(Number(content().opacity), 0)
+    assert.equal(content().height, '0px')
+    assert.equal(listHeight(0), 52)
+    assert.equal(menus[0].tapOnly.value, true)
+    t.mock.timers.tick(160)
+    await flush()
+    assertPx(content().height, 52 * halfway)
+    assert.ok(content().opacity > 0 && content().opacity < 1)
+    assert.match(content().transform, /translateY\(-[\d.]+px\)/)
+    options.value = [{ key: 'only', label: '云端片单', checked: true }]
+    await flush()
+    assertPx(content().height, 52 * halfway)
+    t.mock.timers.tick(160)
+    await flush()
+    assert.equal(listHeight(0), 52)
+    assert.equal(Number(content().opacity || 1), 1)
+    assert.equal(menus[0].tapOnly.value, false)
+})
+
+test('混排仅揭示中间新增的选项，前后已有行保留节点，滑选不能命中未露出的行', async t => {
+    const { menu, menus, renderTree, listHeight } = await menuTree(t)
+    const first = { key: 'first', label: '本地' }
+    const last = { key: 'last', label: '共享' }
+    const options = ref([first, { key: 'wait', loading: true }, last])
+    const chosen = []
+    renderTree(() => h(menu, {
+        options: options.value, reveal: { duration: 320 }, onSelect: item => chosen.push(item.key)
+    }))
+    const current = menus[0]
+    const items = () => elements(current.list.value, node => node.tag === 'item')
+    const [before, after] = items()
+    const [placeholder] = collapseBoxes(current)
+    assert.ok(placeholder)
+    options.value = [first, ...[1, 2, 3].map(key => ({ key, label: '第' + key + '项' })), last]
+    await flush()
+    t.mock.timers.tick(160)
+    await flush()
+    const parts = collapseBoxes(current)
+    assertPx(listHeight(0), 156 + 104 * halfway)
+    assert.equal(parts.length, 1)
+    assert.ok(parts[0] === placeholder)
+    assertPx(revealOf(placeholder).height, 156 * halfway)
+    assert.ok(items()[0] === before)
+    assert.ok(items().at(-1) === after)
+    const point = { identifier: 0, clientX: 32, clientY: 174 }
+    current.onTouchStart({ touches: [point], changedTouches: [point] }, 0)
+    current.onTouchEnd({ touches: [], changedTouches: [{ ...point, clientY: 300 }] })
+    current.onClick(0)
+    assert.deepEqual(chosen, [])
+    t.mock.timers.tick(160)
+    await flush()
+    assert.equal(listHeight(0), 260)
+    assert.equal(current.tapOnly.value, false)
+})
+
+test('加载完成时一并移除前面的临时选项，结果仍然接续原有占位', async t => {
+    const { menu, menus, renderTree, listHeight } = await menuTree(t)
+    const tail = { key: 'local', label: '本地' }
+    const options = ref([{ key: 'retry', label: '取消' }, { key: 'async', loading: true }, tail])
+    renderTree(() => h(menu, { options: options.value, reveal: { duration: 320 } }))
+    const [box] = collapseBoxes(menus[0])
+    options.value = [{ key: 'one', label: '本周' }, { key: 'two', label: '下周' }, tail]
+    await flush()
+    assert.ok(collapseBoxes(menus[0])[0] === box)
+    assert.equal(listHeight(0), 104)
+    t.mock.timers.tick(160)
+    await flush()
+    assertPx(listHeight(0), 104 + 52 * halfway)
+    t.mock.timers.tick(160)
+    await flush()
+    assert.equal(listHeight(0), 156)
+})
+
+test('同键结果在加载完成时与常驻行换序，仍复用原有占位，随后新增的结果一起揭示', async t => {
+    const { menu, menus, renderTree, listHeight } = await menuTree(t)
+    const fixed = { key: 1, label: '本地' }
+    const options = ref([{ key: '1', loading: true }, fixed])
+    renderTree(() => h(menu, { options: options.value, reveal: { duration: 320 } }))
+    const [box] = collapseBoxes(menus[0])
+    options.value = [fixed, { key: '1', label: '本周' }, { key: 'next', label: '下周' }]
+    await flush()
+    assert.ok(collapseBoxes(menus[0])[0] === box)
+    assert.equal(revealOf(box).height, '0px')
+    assert.equal(listHeight(0), 104)
+    t.mock.timers.tick(160)
+    await flush()
+    assertPx(revealOf(box).height, 104 * halfway)
+    assertPx(listHeight(0), 104 + 52 * halfway)
+    t.mock.timers.tick(160)
+    await flush()
+    assert.equal(listHeight(0), 156)
+})
+
+test('同键结果排在新增行中间时整段揭示，换序到另一侧的新增行不抢占容器', async t => {
+    const { menu, menus, renderTree, listHeight } = await menuTree(t)
+    const fixed = { key: 'local', label: '本地' }
+    const options = ref([{ key: 'cloud', loading: true }, fixed])
+    renderTree(() => h(menu, { options: options.value, reveal: { duration: 320 } }))
+    const [box] = collapseBoxes(menus[0])
+    options.value = [{ key: 'new', label: '新增操作' }, fixed, { key: 'first', label: '精选' },
+        { key: 'cloud', label: '本周' }, { key: 'last', label: '下周' }]
+    await flush()
+    assert.ok(collapseBoxes(menus[0])[0] === box)
+    assert.equal(elements(box, node => node.tag === 'item').length, 3)
+    assert.equal(listHeight(0), 156)
+    t.mock.timers.tick(160)
+    await flush()
+    assertPx(revealOf(box).height, 156 * halfway)
+    assertPx(listHeight(0), 156 + 104 * halfway)
+})
+
+test('相邻的加载行同时替换时保留两段占位，选项换键也不丢失首帧', async t => {
+    const { menu, menus, renderTree, listHeight } = await menuTree(t)
+    const options = ref([{ key: 1, loading: true }, { key: '1', loading: true }])
+    renderTree(() => h(menu, { options: options.value, reveal: { duration: 320 } }))
+    const current = menus[0]
+    const [a, b] = collapseBoxes(current)
+    options.value = [2, 3, 4, 5].map(key => ({ key, label: '片单' + key }))
+    await flush()
+    assert.equal(listHeight(0), 104)
+    assert.ok(collapseBoxes(current)[0] === a && collapseBoxes(current)[1] === b)
+    assert.equal(revealOf(a).height, '0px')
+    assert.equal(revealOf(b).height, '0px')
+    t.mock.timers.tick(160)
+    await flush()
+    assertPx(listHeight(0), 104 + 104 * halfway)
+    t.mock.timers.tick(160)
+    await flush()
+    assert.equal(listHeight(0), 208)
+    assert.equal(current.tapOnly.value, false)
+})
+
+test('两段交错返回，子面板合计实际占位，最后一段同高揭示结束才恢复滑选', async t => {
+    const settings = { reveal: { duration: 320 } }
+    const { menus, panels, prefix, choose, listHeight } = await fixture(t, undefined, [], null, settings)
+    const divider = { key: 'fixed', label: '本地' }
+    prefix.value = [{ key: 'cloud', label: '云端', children: [
+        { key: 1, loading: true }, divider, { key: '1', loading: true }
+    ] }]
+    await flush()
+    await choose(0, 1)
+    const child = menus[1]
+    const [first, second] = collapseBoxes(child)
+    const ready = [2, 3, 4].map(key => ({ key, label: '片单' + key }))
+    prefix.value[0].children = [...ready, divider, { key: '1', loading: true }]
+    await flush()
+    t.mock.timers.tick(160)
+    await flush()
+    assertPx(listHeight(1), 156 + 104 * halfway)
+    assertPx(panels[0].plan.value.height, 208 + 104 * halfway)
+    prefix.value[0].children = [...ready, divider, { key: '1', label: '共享' }]
+    await flush()
+    assert.ok(collapseBoxes(child)[0] === first && collapseBoxes(child)[1] === second)
+    assertPx(revealOf(first).height, 156 * halfway)
+    assert.equal(revealOf(second).height, '0px')
+    t.mock.timers.tick(160)
+    await flush()
+    assert.equal(listHeight(1), 260)
+    assert.equal(panels[0].plan.value.height, 312)
+    assertPx(revealOf(second).height, 52 * halfway)
+    assert.equal(child.tapOnly.value, true)
+    t.mock.timers.tick(160)
+    await flush()
+    assert.equal(child.tapOnly.value, false)
+})
+
+test('加载键在横排结果第二格，整行沿用占位，不要求页面把同键项排在首格', async t => {
+    const { menu, menus, renderTree } = await menuTree(t)
+    const options = ref([{ key: 'star', loading: true }])
+    renderTree(() => h(menu, { options: options.value }))
+    const [box] = collapseBoxes(menus[0])
+    options.value = [{ direction: 'horizontal', options: [
+        { key: 'add', icon: 'plus' }, { key: 'star', icon: 'star' }
+    ] }]
+    await flush()
+    assert.ok(collapseBoxes(menus[0])[0] === box)
+    assert.equal(revealOf(box).height, '0px')
+    t.mock.timers.tick(400)
+    await flush()
+    assert.equal(menus[0].tapOnly.value, false)
+})
+
+test('横排结果首次量宽后换行仍能揭示，回弹只改变位移，不收回已经露出的行', async t => {
+    const { menu, menus, renderTree, listHeight } = await menuTree(t, new Set(['WEB']))
+    const options = ref([{ key: 'pending', loading: true }])
+    renderTree(() => h(menu, { options: options.value, reveal: { duration: 400, stiffness: 625, damping: 8 } }))
+    menus[0].list.value.offsetWidth = 150
+    options.value = [{ direction: 'horizontal', options: Array.from({ length: 7 }, (_, key) => ({ key, icon: 'star' })) }]
+    await flush()
+    assert.equal(menus[0].model.value.rows.length, 3)
+    assert.equal(listHeight(0), 52)
+    const content = () => revealOf(collapseBoxes(menus[0])[0])
+    t.mock.timers.tick(48)
+    await flush()
+    assert.ok(listHeight(0) > 52 && listHeight(0) < 156)
+    t.mock.timers.tick(80)
+    await flush()
+    assert.equal(listHeight(0), 156)
+    assert.match(content().transform, /translateY\(1\./)
+    t.mock.timers.tick(128)
+    await flush()
+    assert.equal(listHeight(0), 156)
+    assert.equal(content().height, '156px')
+    t.mock.timers.tick(144)
+    await flush()
+    assert.equal(menus[0].revealing.value, false)
+    options.value[0].options[0].label = '收藏'
+    await flush()
+    assert.ok(listHeight(0) > 156)
+    assert.equal(listHeight(0), menus[0].model.value.height)
+    assert.equal(menus[0].tapOnly.value, false)
+})
+
+test('微信旧高度容器收到的是本帧实际增量，常驻行和同高替换不重复计高', async t => {
+    const targets = new Set(['MP-WEIXIN'])
+    const { RESIZE_TRANSITION_NOTIFY } = await import(mioSource('components/mio-resize-transition/types.ts', targets))
+    const { menu, renderTree, listHeight } = await menuTree(t, targets, { onResize: noop })
+    const delta = []
+    const options = ref([{ key: 'local', label: '本地' }, { key: 'a', loading: true }, { key: 'b', loading: true }])
+    const parent = { setup() {
+        provide(RESIZE_TRANSITION_NOTIFY, (height, ms) => delta.push([height, ms]))
+        return () => h(menu, { options: options.value, reveal: { duration: 320 } })
+    } }
+    renderTree(() => h(parent))
+    options.value.splice(1, 2, ...[1, 2, 3, 4].map(key => ({ key, label: '片单' + key })))
+    await flush()
+    assert.deepEqual(delta, [])
+    let previous = 156
+    for (const height of [156 + 104 * halfway, 260]) {
+        t.mock.timers.tick(160)
+        await flush()
+        assertPx(listHeight(0), height)
+        assert.equal(delta.length, 1)
+        const [change, duration] = delta.shift()
+        assertPx(change, height - previous)
+        assert.equal(duration, 0)
+        previous = height
+    }
+})
+
+test('子面板继承入口的弹簧参数和时长，切换必要动效后连同返回行一起稳定', async t => {
+    const params = { stiffness: 100, damping: 20, velocity: 1 }
+    const settings = reactive({ reveal: { duration: 320, ...params } })
+    const { menus, panels, prefix, choose, listHeight } = await fixture(t, undefined, [], null, settings)
+    prefix.value = [{ key: 'cloud', label: '云端', children: [{ key: 'wait', loading: true }] }]
+    await flush()
+    await choose(0, 1)
+    prefix.value[0].children = [1, 2, 3].map(key => ({ key, label: '片单' + key }))
+    await flush()
+    t.mock.timers.tick(160)
+    await flush()
+    const height = 52 + 104 * curveFor(params, 320).at(0.5)
+    assertPx(listHeight(1), height)
+    assertPx(panels[0].plan.value.height, height + 52)
+    settings.motion = 'essential'
+    await flush()
+    assert.equal(listHeight(1), 156)
+    assert.equal(panels[0].plan.value.height, 208)
+    assert.equal(menus[1].revealing.value, false)
+    delete settings.motion
+    await flush()
+    assert.equal(menus[1].revealing.value, false)
+})
+
+test('菜单按字段透传时长和弹簧参数，撤销后依次恢复 Collapse 配置和默认值', async t => {
+    const { menu, menus, renderTree, listHeight } = await menuTree(t)
+    const pending = [{ key: 'pending', loading: true }]
+    const options = ref(pending)
+    const reveal = ref()
+    const inherited = { stiffness: 100, damping: 20, velocity: 1 }
+    const custom = { stiffness: 225, damping: 30, velocity: 0 }
+    const local = ref({ collapse: { duration: 320, ...inherited } })
+    renderTree(() => h(Provider, { config: local.value }, () => h(menu, { options: options.value, reveal: reveal.value })))
+    async function verify(settings, expected) {
+        reveal.value = settings
+        options.value = pending
+        await flush()
+        options.value = [1, 2, 3].map(key => ({ key, label: '片单' + key }))
+        await flush()
+        t.mock.timers.tick(160)
+        await flush()
+        assertPx(listHeight(0), 52 + 104 * expected)
+        t.mock.timers.tick(160)
+        await flush()
+        assert.equal(menus[0].tapOnly.value, false)
+    }
+    const progress = curveFor(inherited, 320).at(0.5)
+    await verify(undefined, progress)
+    await verify({ duration: 160 }, 1)
+    await verify(custom, curveFor(custom, 320).at(0.5))
+    await verify({ damping: 32 }, curveFor({ ...inherited, damping: 32 }, 320).at(0.5))
+    await verify({ stiffness: 64 }, curveFor({ ...inherited, stiffness: 64 }, 320).at(0.5))
+    await verify({ velocity: 0 }, curveFor({ ...inherited, velocity: 0 }, 320).at(0.5))
+    await verify({ stiffness: 36, damping: 0 }, curveFor({ ...inherited, stiffness: 36, damping: 0 }, 320).at(0.5))
+    await verify(undefined, progress)
+    await verify({ ease: custom }, progress)
+    local.value = { collapse: { duration: 320 } }
+    await verify(undefined, halfway)
+    await verify({ damping: 32 }, curveFor({ ...defaultSpring, damping: 32 }, 320).at(0.5))
+    local.value = { collapse: { duration: 320, stiffness: 100 } }
+    await verify({ damping: 20, velocity: 1 }, progress)
+})
+
+test('菜单继承应用和局部动效，显式设置可撤销，隐藏页面或零时长直接显示结果', async t => {
+    let hide, show
+    const { menu, menus, renderTree, listHeight } = await menuTree(t, undefined, {
+        onPageHide(fn) { hide = fn }, onPageShow(fn) { show = fn }
+    })
+    const pending = [{ key: 1, loading: true }]
+    const ready = [{ key: 1, label: '本周' }, { key: 2, label: '下周' }]
+    const props = reactive({ options: pending })
+    const local = ref()
+    renderTree(() => h(Provider, { config: local.value }, () => h(menu, { ...props })), { motion: 'essential' })
+    const state = menus[0]
+    async function loaded(animate) {
+        props.options = pending
+        await flush()
+        props.options = ready
+        await flush()
+        assert.equal(state.revealing.value, animate)
+        assert.equal(listHeight(0), animate ? 52 : 104)
+    }
+    await loaded(false)
+    local.value = { menu: { motion: 'full' } }
+    await loaded(true)
+    hide()
+    await flush()
+    assert.equal(listHeight(0), 104)
+    assert.equal(state.revealing.value, false)
+    await loaded(false)
+    show()
+    await flush()
+    assert.equal(state.revealing.value, false)
+    local.value = undefined
+    props.motion = 'full'
+    await loaded(true)
+    props.motion = undefined
+    await loaded(false)
+    props.motion = 'full'
+    props.reveal = { duration: 0 }
+    await loaded(false)
+    props.reveal = { stiffness: -1, damping: 18 }
+    await loaded(false)
 })
 
 const maxTint = 0.2
@@ -589,6 +1019,194 @@ test('混排的加载行在按钮上方展开，外框保持贴边，旧量测�
     assert.equal(root.phase.value, 'open')
 })
 
+test('根面板上方空间有限，扣除常驻行和容器留白后再揭示长列表', async t => {
+    const local = { key: 'local', label: '本地' }
+    const props = ref({ text: '片单', menuOptions: [local, { key: 'pending', loading: true }] })
+    const { root, menus, listHeight } = await fixture(t, undefined, [], props)
+    root.anchor.value.getBoundingClientRectAsync = async () => rect(660, 52)
+    root.body.value.getBoundingClientRectAsync = async () => rect(148, listHeight(0) + 16)
+    // 按钮上方扣除锚点间距、窗口边距和顶部阴影。
+    const limit = 660 - 8 - 8 - 16
+    root.refresh()
+    await flush()
+    const before = root.ctx.placement.value
+    const [box] = collapseBoxes(menus[0])
+    props.value.menuOptions = [local, ...Array.from({ length: 60 }, (_, key) => ({ key, label: '片单' + key }))]
+    await flush()
+    t.mock.timers.tick(160)
+    await flush()
+    const during = root.ctx.placement.value
+    assert.ok(during.height > before.height && during.height < limit)
+    assert.equal(during.height, listHeight(0) + 16)
+    assert.equal(during.top + during.height, before.top + before.height)
+    assert.equal(during.scrollable, false)
+    assert.ok(parseFloat(revealOf(box).height) < limit - 16 - 52)
+    t.mock.timers.tick(240)
+    await flush()
+    assert.equal(root.ctx.placement.value.height, limit)
+    assert.equal(listHeight(0), 61 * 52)
+    assert.equal(menus[0].scrollable.value, true)
+    assert.equal(menus[0].revealing.value, false)
+})
+
+test('根面板在另一段异步返回时续接当前高度，重新加载不会残留旧帧', async t => {
+    const a = { key: 'a', loading: true }
+    const b = { key: 'b', loading: true }
+    const fixed = { key: 'local', label: '本地' }
+    const props = ref({ text: '片单', menuOptions: [a, fixed, b] })
+    const { root, menus, listHeight } = await fixture(t, undefined, [], props)
+    root.anchor.value.getBoundingClientRectAsync = async () => rect(660, 52)
+    root.body.value.getBoundingClientRectAsync = async () => rect(148, listHeight(0))
+    root.refresh()
+    await flush()
+    const before = root.ctx.placement.value
+    const first = [1, 2, 3].map(key => ({ key, label: '片单' + key }))
+    const second = [4, 5].map(key => ({ key, label: '共享' + key }))
+    props.value.menuOptions = [a, fixed, ...second]
+    await flush()
+    t.mock.timers.tick(64)
+    await flush()
+    const partial = listHeight(0)
+    assert.ok(partial > 156 && partial < 208)
+    props.value.menuOptions = [...first, fixed, ...second]
+    await flush()
+    assert.equal(listHeight(0), partial)
+    t.mock.timers.tick(64)
+    await flush()
+    const plan = root.ctx.placement.value
+    assert.ok(plan.height > partial && plan.height < 312)
+    assert.equal(plan.height, listHeight(0))
+    assert.equal(plan.top + plan.height, before.top + before.height)
+    props.value.menuOptions = [a, fixed, b]
+    await flush()
+    t.mock.timers.tick(416)
+    await flush()
+    assert.equal(menus[0].tapOnly.value, false)
+    assert.equal(listHeight(0), 156)
+    assert.equal(root.ctx.placement.value.height, 156)
+    props.value.menuOptions = [...first, fixed, ...second]
+    await flush()
+    assert.equal(listHeight(0), 156)
+    t.mock.timers.tick(416)
+    await flush()
+    assert.equal(listHeight(0), 312)
+    assert.equal(root.ctx.placement.value.height, 312)
+})
+
+test('共享片单按可见高度揭示，12 行和 60 行在相同窗口里同步到达底边', async t => {
+    const { root, menus, panels, prefix, choose, listHeight, events } = await fixture(t, undefined, [], null,
+        { reveal: { duration: 320 } })
+    const loading = [{ key: 'pending', loading: true }]
+    prefix.value = [{ key: 'shared', label: '共享片单', children: loading }]
+    // 复现 390 × 640 的示例，面板顶部在 341.5px，扣除底部留白和返回行后可显示 238.5px。
+    root.ctx.layer.value.getBoundingClientRectAsync = async () => ({ left: 0, top: 0, width: 390, height: 640 })
+    root.anchor.value.getBoundingClientRectAsync = async () => rect(281.5, 52)
+    root.refresh()
+    await flush()
+    await choose(0, 1)
+    const child = menus[1]
+    const limit = 640 - 8 - 341.5 - 52
+    for (const count of [3, 12, 60]) {
+        prefix.value[0].children = loading
+        await flush()
+        const [box] = collapseBoxes(child)
+        prefix.value[0].children = Array.from({ length: count }, (_, key) => ({ key, label: '片单' + key }))
+        await flush()
+        const visible = Math.min(count * 52, limit)
+        assert.equal(listHeight(1), 52)
+        for (const step of [1, 2, 3]) {
+            t.mock.timers.tick(80)
+            await flush()
+            const progress = spring.at(step / 4)
+            const current = 52 + (visible - 52) * progress
+            assertPx(listHeight(1), current)
+            assertPx(panels[0].plan.value.height, 52 + current)
+            assertPx(revealOf(box).height, visible * progress)
+            assert.equal(child.scrollable.value, false)
+            assert.equal(child.tapOnly.value, true)
+        }
+        t.mock.timers.tick(80)
+        await flush()
+        assert.equal(panels[0].plan.value.height, 52 + visible)
+        assert.equal(listHeight(1), count * 52)
+        assert.equal(child.scrollable.value, count * 52 > limit)
+        assert.equal(child.revealing.value, false)
+        assert.ok(collapseBoxes(child)[0] === box)
+    }
+    await choose(1, 59)
+    assert.deepEqual(events, [59])
+})
+
+test('长片单在直出、途中关闭动效和中途重载后都恢复完整滚动范围', async t => {
+    const settings = reactive({ reveal: { duration: 0 } })
+    const { menus, panels, prefix, choose, listHeight } = await fixture(t, undefined, [], null, settings)
+    const panelHeight = 760 - 8 - 148
+    const pending = [{ key: 'loading', loading: true }]
+    const ready = Array.from({ length: 24 }, (_, key) => ({ key, label: '片单' + key }))
+    prefix.value = [{ key: 'shared', label: '共享', children: pending }]
+    await flush()
+    await choose(0, 1)
+    for (const mode of ['instant', 'essential', 'reload']) {
+        settings.reveal.duration = mode === 'instant' ? 0 : 320
+        settings.motion = 'full'
+        prefix.value[0].children = pending
+        await flush()
+        prefix.value[0].children = ready
+        await flush()
+        if (mode !== 'instant') {
+            t.mock.timers.tick(80)
+            await flush()
+            assertPx(listHeight(1), 52 + (panelHeight - 52 - 52) * spring.at(0.25))
+            if (mode === 'essential') settings.motion = 'essential'
+            else {
+                prefix.value[0].children = pending
+                await flush()
+                assert.equal(listHeight(1), 52)
+                assert.equal(menus[1].revealing.value, false)
+                prefix.value[0].children = ready
+                await flush()
+                t.mock.timers.tick(320)
+            }
+            await flush()
+        }
+        assert.equal(listHeight(1), ready.length * 52)
+        assert.equal(panels[0].plan.value.height, panelHeight)
+        assert.equal(menus[1].scrollable.value, true)
+        assert.equal(menus[1].revealing.value, false)
+    }
+})
+
+test('子菜单仅向下展开时，可以跨过多个动画帧轻点已经露出的首行', async t => {
+    const { menus, panels, prefix, events, choose } = await fixture(t, undefined, [], null,
+        { reveal: { duration: 320 } })
+    prefix.value = [{ key: 'cloud', label: '共享', children: [{ key: 'pending', loading: true }] }]
+    await flush()
+    await choose(0, 1)
+    const child = menus[1]
+    prefix.value[0].children = [1, 2, 3].map(key => ({ key, label: '片单' + key, closeOnSelect: false }))
+    await flush()
+    t.mock.timers.tick(144)
+    await flush()
+    const { top, height } = panels[0].plan.value
+    const point = { identifier: 0, clientX: 80, clientY: top + 52 + 26 }
+    child.onTouchStart({ touches: [point], changedTouches: [point] }, 0)
+    t.mock.timers.tick(64)
+    await flush()
+    assert.equal(panels[0].plan.value.top, top)
+    assert.ok(panels[0].plan.value.height > height)
+    child.onTouchEnd({ touches: [], changedTouches: [point] })
+    child.onClick(0)
+    assert.deepEqual(events, [1])
+    // 按住首行跨过揭示末帧。下一次按下才恢复短菜单滑选。
+    child.onTouchStart({ touches: [point], changedTouches: [point] }, 0)
+    t.mock.timers.tick(128)
+    await flush()
+    assert.equal(child.tapOnly.value, false)
+    child.onTouchEnd({ touches: [], changedTouches: [point] })
+    child.onClick(0)
+    assert.deepEqual(events, [1, 1])
+})
+
 test('二级加载行替换默认文案，长列表到达后面板跟随展开并启用滚动', async t => {
     const { root, menus, panels, prefix, events, expanded, choose, listHeight } = await fixture(t)
     prefix.value = [{ key: 'cloud', label: '云端片单', children: [{ key: 'pending', loading: true }] }]
@@ -839,7 +1457,7 @@ test('父层剩余区域仅返回一级，触发按钮的短菜单选中后默�
 
 test('独立使用按键保留子菜单，禁用或删除父项时返回，进入和返回均不提交', async t => {
     const items = [{ key: 1, label: '分支', children: [{ key: 2, label: '子项' }] }]
-    const { state, props, events } = await mount(t, 'menu', { options: items }, { onPageHide: noop })
+    const { state, props, events } = await mount(t, 'menu', { options: items }, { onPageHide: noop, onPageShow: noop })
     state.onClick(0)
     assert.equal(state.parent.value.key, 1)
     state.back()

@@ -162,15 +162,30 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		void layout()
 	}
 
-	/** 复用上一次量测的锚点、描边与留白，展开每帧只更新定位，结束后再校准真实尺寸。 */
-	function resizeMenu(from: number, to: number) {
-		const start = ctx.placement.value
-		if (input == null || start == null || resizing != null || from === to ||
-			(ctx.phase.value !== 'open' && ctx.phase.value !== 'entering')) return
+	/** 揭示范围和最终定位共用锚点、描边与留白，不额外量测列表。 */
+	function menuDestination(from: number, to: number) {
+		const current = ctx.placement.value
+		if (!input || !current || (ctx.phase.value !== 'open' && ctx.phase.value !== 'entering')) return
 		const { area, target, size } = input
 		const extra = size.height - from
 		const destination = place(ctx, { area, target, size: { ...size, height: extra + to } })
-		if (destination == null) return
+		if (destination) return { current, destination, extra, input }
+	}
+
+	/** 预览与菜单整体联动，已按可见面板的起止位置排版。 */
+	function visibleMenuHeight(from: number, to: number) {
+		if (ctx.request.value != null) return
+		const next = menuDestination(from, to)
+		if (next?.destination.scrollable) return next.destination.height - next.extra
+	}
+
+	/** 展开每帧只更新定位，结束后再校准真实尺寸。 */
+	function resizeMenu(from: number, to: number) {
+		if (resizing != null || from === to) return
+		const next = menuDestination(from, to)
+		if (!next) return
+		const { current: start, destination, extra, input: measured } = next
+		const { size } = measured
 		// 分支预留空间与列表更新可能在同一轮触发，旧量测不应覆盖展开动画。
 		if (measuring) cancelMeasure()
 		const request = ctx.request.value
@@ -180,7 +195,8 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 			if (height != null) {
 				// 中途收到下一批结果时，从当前可见高度继续。
 				size.height = extra + height
-				ctx.placement.value = height === to ? destination : interpolatePanel(start, destination, (height - from) / (to - from))
+				ctx.placement.value = height === to ? destination
+					: interpolatePanel(start, destination, (height - from) / (to - from), size.height)
 				if (request != null) ctx.motion.sync()
 			}
 			if (height == null || height === to) {
@@ -366,5 +382,5 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		else close()
 	}
 
-	return { prepare: () => start('preparing'), open, close, toggle, refresh, resizeMenu, dismiss }
+	return { prepare: () => start('preparing'), open, close, toggle, refresh, visibleMenuHeight, resizeMenu, dismiss }
 }

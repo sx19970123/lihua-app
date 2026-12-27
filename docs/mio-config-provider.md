@@ -396,7 +396,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `ripple` | 6 | Codex-Ripple · 2026-12-26 | — | — | 跟随触区轮廓和底色，Android 波纹默认透明度 0.2 | [复用已有配置](./mio-component-polish.md#ripple-按压反馈) | 宿主负责形状、底色和交互状态。触点、节点及单次波纹参数不入配置 |
 | `list` | 6 | — | — | — | 仅承载列表内容和标题 | 待认领 | 无独立配置，行样式归 ListItem |
 | `list-item` | 6 | — | `motion` | `hover` `divider` `dividerInset` | 默认有按压反馈和分隔线，缩进随前缀自算 | 待认领 | 排除标题、值、箭头与图标 |
-| `menu` | 6 | — | `motion` `haptic` | — | 默认纵向，滑动切项时轻震，选中后关闭 | 待认领 | 排除选项及其禁用、加载状态 |
+| `menu` | 6 | Codex-Menu · 2026-12-27 | `motion` | — | 默认播放异步揭示，必要动效下直接显示 | [待验证](./mio-component-polish.md#menu-异步加载) | [MenuConfig](../components/mio-menu/types.ts) 已测应用、局部覆盖、实例撤销和子菜单继承。`reveal` 可覆盖时长和弹簧参数，轻震待核对 |
 | `popover` | 6 | — | `motion` | `contentWidth` | 默认内容宽度自适应，无块级锚点 | 待认领 | 排除控制器、测量节点、预览与活动插槽 |
 | `avatar-group` | 7 | Codex-P5bc | `size` `motion` | `gap` `stackOrder` `avatarProps` | 默认 64px，堆叠时重叠直径的 1/4，右侧在上，组内默认描边 2px | 已完成 | [P5c 验证](#p5b-与-p5c-验证记录)及[第七批复测](./mio-avatar-group.md#第七批打磨回归)。支持 xl、像素值和自适应。系统减少动态效果与 `essential` 任一生效即停动效。排除 items、max、展开、聚焦与弹层控制 |
 | `swiper` | 7 | — | `motion` | — | 默认切换 260ms，可拖动 | 待认领 | 排除索引、布局、滑动开关和单次时长 |
@@ -415,7 +415,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `steps` | 10 | — | `motion` | — | 默认过渡 300ms | 待认领 | 排除当前步骤和总数 |
 | `reaction` | 11 | — | `size` `disabled` `readonly` `motion` `haptic` | `color` `burst` | 中档，点赞默认 danger，收藏默认 gold，粒子、动画和轻震开启 | 待认领 | 排除类型、选中值及业务内容 |
 | `tree` | 11 | — | `readonly` `motion` | `searchSize` `searchHeight` | 搜索框中档，高度自适应，显式胶囊形 | 待认领 | 排除 data、筛选和加载状态。搜索框尺寸不作用于树行 |
-| `collapse` | 11 | Codex-Collapse · 2026-12-27 | `motion` | `duration` `ease` | 默认 360ms，弹簧刚度 360、阻尼 38，时长为 0 时直接落位 | [待验证](./mio-component-polish.md#collapse-折叠容器) | [CollapseConfig](../components/mio-collapse/types.ts) 排除展开状态、高度、刷新键和插槽生命周期 |
+| `collapse` | 11 | Codex-Collapse · 2026-12-27 | `motion` | `duration` `stiffness` `damping` `velocity` | 默认 360ms，刚度 360、阻尼 38、初始速度 0，时长为 0 时直接落位 | [弹簧配置验证](./mio-component-polish.md#collapse-折叠容器) | [CollapseConfig](../components/mio-collapse/types.ts) 排除展开状态、高度、刷新键和插槽生命周期 |
 | `resize-transition` | 11 | — | `motion` | — | 默认按内容高度过渡，不逐帧同步 | 待认领 | 排除测量高度、刷新键和联动控制 |
 | `wheel-picker` | 12 | — | `size` `round` `haptic` | `selectedColor` | 默认 5 行，省略尺寸时 44px，显式中档 42px。indicatorCapsule 与 haptics 均开启，选中色随主题 | 待认领 | 显式 itemSize 优先。排除选项和选中值，只有普通滚轮映射胶囊 |
 | `wheel-picker-view` | 12 | — | `haptic` | — | 默认 5 行，每行 44px，haptics 开启 | 待认领 | 排除数据、级联回调和行高。选中条交给子滚轮 |

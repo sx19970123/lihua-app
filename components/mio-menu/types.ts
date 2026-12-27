@@ -1,5 +1,13 @@
 import type { StyleValue } from 'vue'
+import type { MioCollapseProps } from '@/components/mio-collapse/types'
 import type { IconName } from '@/components/mio-icon/types'
+import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
+import type { MioMotion } from '../../shared/mio/config/types/base'
+
+export type MenuConfig = Pick<MioGlobalConfig, 'motion'>
+
+/** 同层加载行被实际选项替换时的下滑揭示，子菜单沿用根菜单设置。 */
+export type MioMenuReveal = Pick<MioCollapseProps, 'duration' | 'stiffness' | 'damping' | 'velocity'>
 
 export interface MioMenuOption {
 	/** 同一层（含各组）内唯一的稳定标识。 */
@@ -41,6 +49,10 @@ export type MioMenuOptions = (MioMenuEntry | MioMenuGroup)[]
 export interface MioMenuProps {
 	/** 普通选项与横向、纵向分组可混排。 */
 	options: MioMenuOptions
+	/** 异步加载结束后的揭示时长和弹簧参数。 */
+	reveal?: MioMenuReveal
+	/** 仅必要动效时直接显示加载结果。 */
+	motion?: MioMotion
 	/** 菜单外壳的类名。 */
 	rootClass?: string
 	/** 菜单外壳的内联样式。 */

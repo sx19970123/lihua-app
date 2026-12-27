@@ -7,6 +7,8 @@ import { frameClock, mountMotionView, view } from './motion-view.mjs'
 import { configNode, mountConfigTree, Provider } from './config-fixture.mjs'
 
 const file = 'components/mio-collapse/mio-collapse.uvue'
+const { curveFor } = await import(mioSource('shared/mio/motion/core/easing.ts'))
+const defaultSpring = { stiffness: 360, damping: 38, velocity: 0 }
 const rect = height => ({ width: 240, height })
 const heightOf = state => parseFloat(state.boxStyle.value.split(':')[1])
 const actions = events => events.filter(([name]) => name !== 'resize').map(([name]) => name)
@@ -37,7 +39,14 @@ async function setup(t, props = {}, read = async () => rect(100), targets) {
     return { ...time, ...vm, page, set, height: () => heightOf(vm.state) }
 }
 
-const listened = { onResizeFrame() {}, duration: 200, ease: 'linear' }
+const listened = { onResizeFrame() {}, duration: 200 }
+// 以 Motion 的实际采样核对半程位置，以及中途换目标后剩余行程的推进比例。
+const spring = curveFor(defaultSpring, 200)
+const half = spring.at(0.5)
+const atHalf = (from, to) => from + (to - from) * half
+const afterRetarget = (from, to) => from + (to - from) * ((spring.at(0.75) - half) / (1 - half))
+const clipHeight = vm => parseFloat(vm.state.clipStyle.value.split(':')[1])
+const halfStyle = `opacity:${1 - (1 - half) ** 2};transform:translateY(${(half - 1) * 12}px)`
 const notifications = vm => vm.events.filter(([name]) => name === 'resize-frame').map(([, value]) => value)
 const phases = vm => notifications(vm).map(frame => frame.phase)
 
@@ -50,16 +59,18 @@ test('Collapse 加载行换成三项，外壳从当前高度开始，内容从�
     assert.match(vm.state.contentStyle.value, /^opacity:0;/)
     assert.deepEqual(notifications(vm), [{ phase: 'start', height: 52, targetHeight: 156 }])
     await vm.advance(100)
-    assert.equal(vm.height(), 104)
-    assert.equal(vm.state.clipStyle.value, 'height:78px')
-    assert.match(vm.state.contentStyle.value, /opacity:0.75;transform:translateY\(-6px\)/)
+    const height = atHalf(52, 156)
+    const clip = atHalf(0, 156)
+    assert.equal(vm.height(), height)
+    assert.equal(clipHeight(vm), clip)
+    assert.equal(vm.state.contentStyle.value, halfStyle)
     await vm.set({ contentHeight: 208 })
-    assert.equal(vm.height(), 104)
-    assert.equal(vm.state.clipStyle.value, 'height:78px')
-    assert.deepEqual(notifications(vm).at(-1), { phase: 'update', height: 104, targetHeight: 208 })
+    assert.equal(vm.height(), height)
+    assert.equal(clipHeight(vm), clip)
+    assert.deepEqual(notifications(vm).at(-1), { phase: 'update', height, targetHeight: 208 })
     await vm.advance(50)
-    assert.equal(vm.height(), 156)
-    assert.equal(vm.state.clipStyle.value, 'height:143px')
+    assert.equal(vm.height(), afterRetarget(height, 208))
+    assert.equal(clipHeight(vm), afterRetarget(clip, 208))
     await vm.advance(50)
     assert.equal(vm.height(), 208)
     assert.equal(vm.state.clipStyle.value, '')
@@ -76,15 +87,16 @@ test('Collapse 按可见高度揭示，只发出一轮通知，末帧直接提�
     await vm.set({ contentHeight: 624, revealKey: 'results' })
     assert.equal(vm.state.clipStyle.value, 'height:0px')
     await vm.advance(100)
-    assert.equal(vm.height(), 145.25)
-    assert.equal(vm.state.clipStyle.value, 'height:119.25px')
+    const height = atHalf(52, 238.5)
+    assert.equal(vm.height(), height)
+    assert.equal(clipHeight(vm), atHalf(0, 238.5))
     await vm.advance(100)
     assert.equal(vm.height(), 624)
     assert.equal(vm.state.clipStyle.value, '')
     assert.equal(vm.state.contentStyle.value, '')
     assert.deepEqual(notifications(vm), [
         { phase: 'start', height: 52, targetHeight: 624 },
-        { phase: 'update', height: 145.25, targetHeight: 624 },
+        { phase: 'update', height, targetHeight: 624 },
         { phase: 'end', height: 624, targetHeight: 624 }
     ])
     assert.deepEqual(vm.events.filter(([event]) => event === 'resize'), [['resize', 52, 0], ['resize', 624, 200]])
@@ -94,7 +106,7 @@ test('Collapse 按可见高度揭示，只发出一轮通知，末帧直接提�
     await vm.set({ revealKey: 'next' })
     await vm.advance(100)
     assert.equal(vm.height(), 624)
-    assert.equal(vm.state.clipStyle.value, 'height:119.25px')
+    assert.equal(clipHeight(vm), atHalf(0, 238.5))
     await vm.advance(100)
     assert.ok(notifications(vm).slice(3).every(frame => frame.height === 624 && frame.targetHeight === 624))
 })
@@ -105,13 +117,15 @@ test('Collapse 自动量测和揭示上限可以在同一轮中改变，只更�
     size = 624
     await vm.set({ revealKey: 1 })
     await vm.advance(100)
-    assert.equal(vm.height(), 126)
-    assert.equal(vm.state.clipStyle.value, 'height:100px')
+    const height = atHalf(52, 200)
+    const clip = atHalf(0, 200)
+    assert.equal(vm.height(), height)
+    assert.equal(clipHeight(vm), clip)
     await vm.set({ maxRevealHeight: 300 })
-    assert.equal(vm.height(), 126)
+    assert.equal(vm.height(), height)
     await vm.advance(50)
-    assert.equal(vm.height(), 213)
-    assert.equal(vm.state.clipStyle.value, 'height:200px')
+    assert.equal(vm.height(), afterRetarget(height, 300))
+    assert.equal(clipHeight(vm), afterRetarget(clip, 300))
     size = 780
     await vm.set({ refreshKey: 1 })
     assert.equal(notifications(vm).at(-1).targetHeight, 780)
@@ -127,12 +141,13 @@ test('Collapse 限高揭示被换文打断时接续当前占位，关闭动效�
     await vm.set({ contentHeight: 624, revealKey: 1 })
     await vm.advance(100)
     await vm.set({ contentHeight: 780, revealKey: 2 })
+    const height = atHalf(52, 200)
     assert.deepEqual(notifications(vm).slice(-2), [
-        { phase: 'cancel', height: 126, targetHeight: 624 },
-        { phase: 'start', height: 126, targetHeight: 780 }
+        { phase: 'cancel', height, targetHeight: 624 },
+        { phase: 'start', height, targetHeight: 780 }
     ])
     await vm.advance(100)
-    assert.equal(vm.height(), 163)
+    assert.equal(vm.height(), atHalf(height, 200))
     await vm.set({ motion: 'essential' })
     assert.equal(vm.height(), 780)
     assert.equal(vm.state.clipStyle.value, '')
@@ -140,12 +155,12 @@ test('Collapse 限高揭示被换文打断时接续当前占位，关闭动效�
     await vm.set({ expanded: false })
     await vm.set({ motion: 'full', expanded: true })
     await vm.advance(100)
-    assert.equal(vm.height(), 390)
+    assert.equal(vm.height(), atHalf(0, 780))
     assert.equal(vm.state.clipStyle.value, '')
     await vm.advance(100)
     await vm.set({ contentHeight: 400 })
     await vm.advance(100)
-    assert.equal(vm.height(), 590)
+    assert.equal(vm.height(), atHalf(780, 400))
     await vm.advance(100)
     assert.equal(vm.height(), 400)
 })
@@ -160,16 +175,16 @@ test('Collapse 揭示上限为零时直接落位，撤销上限沿用剩余时�
     assert.ok(vm.events.some(([name, size, ms]) => name === 'resize' && size === 420 && ms === 0))
     await vm.set({ revealKey: 2, maxRevealHeight: 180 })
     await vm.advance(100)
-    assert.equal(vm.state.clipStyle.value, 'height:90px')
+    assert.equal(clipHeight(vm), atHalf(0, 180))
     await vm.set({ maxRevealHeight: undefined })
     await vm.advance(50)
-    assert.equal(vm.state.clipStyle.value, 'height:255px')
+    assert.equal(clipHeight(vm), afterRetarget(atHalf(0, 180), 420))
     await vm.advance(50)
     assert.equal(vm.frames.size, 0)
     for (const [index, maxRevealHeight] of [-1, NaN, Infinity, 500].entries()) {
         await vm.set({ maxRevealHeight, revealKey: index + 3 })
         await vm.advance(100)
-        assert.equal(vm.state.clipStyle.value, 'height:210px')
+        assert.equal(clipHeight(vm), atHalf(0, 420))
         await vm.advance(100)
         assert.equal(vm.height(), 420)
     }
@@ -183,7 +198,7 @@ test('Collapse 同高替换有完整的逐帧阶段，重复版本、撤销版�
     assert.equal(vm.frames.size, 1)
     await vm.advance(100)
     assert.equal(vm.height(), 52)
-    assert.equal(vm.state.clipStyle.value, 'height:26px')
+    assert.equal(clipHeight(vm), atHalf(0, 52))
     await vm.set({ revealKey: 0 })
     await vm.advance(100)
     assert.deepEqual(phases(vm), ['start', 'update', 'end'])
@@ -194,7 +209,7 @@ test('Collapse 同高替换有完整的逐帧阶段，重复版本、撤销版�
     size = 120
     await vm.set({ refreshKey: 3 })
     await vm.advance(100)
-    assert.equal(vm.height(), 86)
+    assert.equal(vm.height(), atHalf(52, 120))
     assert.equal(vm.state.contentStyle.value, '')
     assert.equal(vm.state.clipStyle.value, '')
     await vm.advance(100)
@@ -206,25 +221,28 @@ test('Collapse 换文打断旧动画，从可见高度重开，途中收起和�
     await vm.set({ revealKey: 'a', contentHeight: 156 })
     await vm.advance(100)
     await vm.set({ revealKey: 'b', contentHeight: 52 })
+    const first = atHalf(52, 156)
+    const second = atHalf(first, 52)
+    const closing = atHalf(second, 0)
     assert.deepEqual(notifications(vm).slice(-2), [
-        { phase: 'cancel', height: 104, targetHeight: 156 }, { phase: 'start', height: 104, targetHeight: 52 }
+        { phase: 'cancel', height: first, targetHeight: 156 }, { phase: 'start', height: first, targetHeight: 52 }
     ])
     assert.equal(vm.frames.size, 1)
     assert.equal(vm.state.clipStyle.value, 'height:0px')
     await vm.advance(100)
-    assert.equal(vm.height(), 78)
-    assert.equal(vm.state.clipStyle.value, 'height:26px')
+    assert.equal(vm.height(), second)
+    assert.equal(clipHeight(vm), atHalf(0, 52))
     await vm.set({ expanded: false })
     assert.deepEqual(notifications(vm).slice(-2), [
-        { phase: 'cancel', height: 78, targetHeight: 52 }, { phase: 'start', height: 78, targetHeight: 0 }
+        { phase: 'cancel', height: second, targetHeight: 52 }, { phase: 'start', height: second, targetHeight: 0 }
     ])
     await vm.advance(100)
-    assert.equal(vm.height(), 39)
-    assert.equal(vm.state.clipStyle.value, 'height:13px')
+    assert.equal(vm.height(), closing)
+    assert.equal(clipHeight(vm), atHalf(atHalf(0, 52), 0))
     vm.unmount()
     await vm.advance(200)
     assert.equal(vm.frames.size, 0)
-    assert.deepEqual(notifications(vm).at(-1), { phase: 'cancel', height: 39, targetHeight: 0 })
+    assert.deepEqual(notifications(vm).at(-1), { phase: 'cancel', height: closing, targetHeight: 0 })
     assert.deepEqual(phases(vm), ['start', 'update', 'cancel', 'start', 'update', 'cancel', 'start', 'update', 'cancel'])
 })
 
@@ -278,7 +296,7 @@ test('Collapse 自动高度等新插槽提交，量测乱序或失败都不能�
 
 test('Collapse 默认按自然高度展示，自动换高不重复播放入场', async t => {
     let size = 60, reads = 0
-    const vm = await setup(t, { duration: 200, ease: 'linear' }, async () => {
+    const vm = await setup(t, { duration: 200 }, async () => {
         reads++
         return rect(size)
     })
@@ -289,13 +307,14 @@ test('Collapse 默认按自然高度展示，自动换高不重复播放入场',
     await vm.set({ refreshKey: 1 })
     assert.equal(vm.frames.size, 1)
     await vm.advance(100)
-    assert.equal(vm.height(), 110)
+    const height = atHalf(60, 160)
+    assert.equal(vm.height(), height)
     assert.equal(vm.state.contentStyle.value, '')
     size = 210
     await vm.set({ refreshKey: 2 })
-    assert.equal(vm.height(), 110)
+    assert.equal(vm.height(), height)
     await vm.advance(50)
-    assert.equal(vm.height(), 160)
+    assert.equal(vm.height(), afterRetarget(height, 210))
     await vm.advance(50)
     assert.equal(vm.height(), 210)
     assert.equal(vm.frames.size, 0)
@@ -306,7 +325,7 @@ test('Collapse 默认按自然高度展示，自动换高不重复播放入场',
 })
 
 test('Collapse 弹簧提前抵达裁切终点后换行，外壳和内容仍从当前尺寸逐步过渡', async t => {
-    const vm = await setup(t, { ...listened, duration: 400, contentHeight: 52, ease: { stiffness: 625, damping: 8 } })
+    const vm = await setup(t, { ...listened, duration: 400, contentHeight: 52, stiffness: 625, damping: 8 })
     await vm.set({ revealKey: 1, contentHeight: 156 })
     for (let i = 0; i < 12 && vm.height() < 156; i++) await vm.advance(20)
     assert.equal(vm.height(), 156)
@@ -387,20 +406,22 @@ for (const platform of ['APP-ANDROID', 'APP-HARMONY', 'APP-IOS', 'WEB', 'MP-WEIX
 }
 
 test('Collapse 反向开关接续当前帧，收起落位才释放，旧结束事件失效', async t => {
-    const vm = await setup(t, { expanded: false, duration: 200, ease: 'linear', contentHeight: 100, destroyOnCollapse: true })
+    const vm = await setup(t, { expanded: false, duration: 200, contentHeight: 100, destroyOnCollapse: true })
     assert.equal(vm.state.rendered.value, false)
     await vm.set({ expanded: true })
     assert.equal(vm.state.rendered.value, true)
     await vm.advance(100)
-    assert.equal(vm.height(), 50)
-    assert.match(vm.state.contentStyle.value, /opacity:0.75;transform:translateY\(-6px\)/)
+    const opening = atHalf(0, 100)
+    const closing = atHalf(opening, 0)
+    assert.equal(vm.height(), opening)
+    assert.equal(vm.state.contentStyle.value, halfStyle)
     await vm.set({ expanded: false })
-    assert.equal(vm.height(), 50)
+    assert.equal(vm.height(), opening)
     await vm.advance(100)
-    assert.equal(vm.height(), 25)
+    assert.equal(vm.height(), closing)
     assert.equal(vm.state.rendered.value, true)
     await vm.set({ expanded: true })
-    assert.equal(vm.height(), 25)
+    assert.equal(vm.height(), closing)
     await vm.advance(200)
     assert.equal(vm.height(), 100)
     assert.equal(vm.state.contentStyle.value, '')
@@ -414,12 +435,12 @@ test('Collapse 反向开关接续当前帧，收起落位才释放，旧结束�
 })
 
 test('Collapse 部分折叠不淡出，保留高度受内容上限约束，零值和撤销均生效', async t => {
-    const vm = await setup(t, { expanded: false, collapsedHeight: 80, destroyOnCollapse: true, duration: 200, ease: 'linear' })
+    const vm = await setup(t, { expanded: false, collapsedHeight: 80, destroyOnCollapse: true, duration: 200 })
     assert.equal(vm.height(), 80)
     assert.equal(vm.state.rendered.value, true)
     await vm.set({ expanded: true })
     await vm.advance(100)
-    assert.equal(vm.height(), 90)
+    assert.equal(vm.height(), atHalf(80, 100))
     assert.equal(vm.state.contentStyle.value, '')
     await vm.advance(100)
     await vm.set({ expanded: false, contentHeight: 40 })
@@ -438,8 +459,8 @@ test('Collapse 部分折叠不淡出，保留高度受内容上限约束，零�
     assert.deepEqual(actions(vm.events), ['expand', 'expanded', 'collapse', 'collapsed'])
 })
 
-test('Collapse 首次入场使用 Menu 弹簧，裁切高度单调，回弹限于内容', async t => {
-    const vm = await setup(t, { appear: true, contentHeight: 160, ease: { stiffness: 625, damping: 8 } })
+test('Collapse 首次入场使用低阻尼弹簧，裁切高度单调，回弹限于内容', async t => {
+    const vm = await setup(t, { appear: true, contentHeight: 160, stiffness: 625, damping: 8 })
     assert.equal(vm.height(), 0)
     let previous = 0, bounced = false
     for (let i = 0; i < 18; i++) {
@@ -480,6 +501,29 @@ test('Collapse 关闭动效、离页或卸载即停表，恢复时不重播', as
     assert.equal(actions(vm.events).at(-1), 'expand')
 })
 
+test('Collapse 展开途中撤销指定高度，等待自然高度时保留当前帧，旧落点不触发完成', async t => {
+    const read = Promise.withResolvers()
+    const vm = await setup(t, { ...listened, expanded: false, contentHeight: 100 }, () => read.promise)
+    await vm.set({ expanded: true })
+    await vm.advance(100)
+    const height = atHalf(0, 100)
+    assert.equal(vm.height(), height)
+    await vm.set({ contentHeight: undefined })
+    await vm.advance(120)
+    assert.equal(vm.height(), height)
+    assert.equal(vm.frames.size, 0)
+    assert.equal(vm.events.some(([name]) => name === 'expanded'), false)
+    read.resolve(rect(210))
+    await flush()
+    await vm.advance(100)
+    assert.equal(vm.height(), atHalf(height, 210))
+    await vm.advance(100)
+    assert.equal(vm.height(), 210)
+    assert.deepEqual(phases(vm).filter(phase => phase !== 'update'), ['start', 'end'])
+    assert.deepEqual(actions(vm.events).filter(name => name !== 'resize-frame'), ['expand', 'expanded'])
+    assert.equal(vm.frames.size, 0)
+})
+
 test('Collapse 在途量测只保留最新刷新，晚回读数不能覆盖新一轮或已卸载插槽', async t => {
     const requests = []
     const vm = await setup(t, { expanded: false, duration: 0 }, () => new Promise(resolve => requests.push(resolve)))
@@ -508,16 +552,50 @@ test('Collapse 在途量测只保留最新刷新，晚回读数不能覆盖新�
     assert.equal(vm.height(), 210)
 })
 
+test('Collapse 逐项继承应用和局部弹簧参数，显式零值及撤销从下一次动作生效', async t => {
+    const { advance, frames } = await timer(t)
+    const component = await loadComponent(mioSource(file), hooks)
+    const app = { stiffness: 100, damping: 20, velocity: 1 }
+    const local = ref({ collapse: { damping: 32 } })
+    const panel = configNode(component, { expanded: false, contentHeight: 100 })
+    mountConfigTree(t, () => h(Provider, { config: local.value }, panel.render), { collapse: app })
+
+    async function expand(expected) {
+        panel.props.expanded = true
+        await nextTick()
+        await advance(100)
+        assert.equal(heightOf(panel.state), 100 * curveFor(expected, 360).at(100 / 360))
+        await advance(260)
+        assert.equal(heightOf(panel.state), 100)
+        panel.props.expanded = false
+        await nextTick()
+        await advance(360)
+        assert.equal(heightOf(panel.state), 0)
+        assert.equal(frames.size, 0)
+    }
+    await expand({ ...app, damping: 32 })
+    panel.props.stiffness = 64
+    await expand({ ...app, stiffness: 64, damping: 32 })
+    panel.props.velocity = panel.props.damping = 0
+    await expand({ stiffness: 64, damping: 0, velocity: 0 })
+    delete panel.props.damping
+    delete panel.props.velocity
+    delete panel.props.stiffness
+    await expand({ ...app, damping: 32 })
+    local.value = undefined
+    await expand(app)
+})
+
 test('Collapse 配置继承和撤销，组件显式 0 和 full 保持优先级', async t => {
     const { frames, advance } = await timer(t)
     const component = await loadComponent(mioSource(file), hooks)
-    const local = ref({ collapse: { duration: 200, ease: 'linear' } })
+    const local = ref({ collapse: { duration: 200 } })
     const panel = configNode(component, { expanded: false, contentHeight: 100 })
     mountConfigTree(t, () => h(Provider, { config: local.value }, panel.render), { motion: 'full' })
     panel.props.expanded = true
     await nextTick()
     await advance(100)
-    assert.equal(heightOf(panel.state), 50)
+    assert.equal(heightOf(panel.state), atHalf(0, 100))
     local.value = { motion: 'essential' }
     await nextTick()
     assert.equal(heightOf(panel.state), 100)
@@ -542,10 +620,10 @@ test('Collapse 配置继承和撤销，组件显式 0 和 full 保持优先级',
 })
 
 test('Collapse 完全收起途中改为部分折叠，不能把保留区一起淡出', async t => {
-    const vm = await setup(t, { duration: 200, ease: 'linear', contentHeight: 200, destroyOnCollapse: true })
+    const vm = await setup(t, { duration: 200, contentHeight: 200, destroyOnCollapse: true })
     await vm.set({ expanded: false })
     await vm.advance(100)
-    assert.equal(vm.height(), 100)
+    assert.equal(vm.height(), atHalf(200, 0))
     await vm.set({ collapsedHeight: 64 })
     await vm.advance(200)
     assert.equal(vm.height(), 64)
@@ -662,12 +740,14 @@ test('Collapse 子层中途换成等高内容，外层在下一帧前就能得�
     await flush()
     assert.deepEqual(notifications(outer), [{ phase: 'start', height: 76, targetHeight: 180 }])
     await advance(100)
-    assert.deepEqual(notifications(outer).at(-1), { phase: 'update', height: 128, targetHeight: 180 })
-    Object.assign(child.props, { revealKey: 2, contentHeight: 104 })
+    const contentHeight = atHalf(52, 156)
+    const height = 24 + contentHeight
+    assert.deepEqual(notifications(outer).at(-1), { phase: 'update', height, targetHeight: 180 })
+    Object.assign(child.props, { revealKey: 2, contentHeight })
     await flush()
-    assert.deepEqual(notifications(outer).at(-1), { phase: 'update', height: 128, targetHeight: 128 })
+    assert.deepEqual(notifications(outer).at(-1), { phase: 'update', height, targetHeight: height })
     await advance(200)
-    assert.deepEqual(notifications(outer).at(-1), { phase: 'end', height: 128, targetHeight: 128 })
+    assert.deepEqual(notifications(outer).at(-1), { phase: 'end', height, targetHeight: height })
     assert.equal(frames.size, 0)
 })
 
@@ -682,7 +762,7 @@ test('Collapse 嵌套限高揭示时外层同步可见占位，完整目标保�
     Object.assign(child.props, { revealKey: 1, contentHeight: 624 })
     await flush()
     await advance(100)
-    assert.equal(heightOf(outer.state), 150)
+    assert.equal(heightOf(outer.state), 24 + atHalf(52, 200))
     assert.equal(frames.size, 1)
     await advance(100)
     assert.equal(heightOf(outer.state), 648)
@@ -704,7 +784,7 @@ test('Collapse 外层先播完时，等仍在改变占位的内层落位后才�
     inner.props.expanded = true
     await flush()
     await advance(80)
-    assert.equal(heightOf(outer.state), 88)
+    assert.equal(heightOf(outer.state), 40 + 120 * spring.at(0.4))
     assert.equal(outer.events.some(([name]) => name === 'expanded'), false)
     await advance(120)
     assert.equal(heightOf(outer.state), 160)
@@ -717,8 +797,8 @@ test('Collapse 外层先播完时，等仍在改变占位的内层落位后才�
 test('Collapse 嵌套双子层共用高度变化，外层不再二次补间和逐帧量测', async t => {
     const { frames, advance } = await timer(t)
     const component = await loadComponent(mioSource(file), hooks)
-    const left = configNode(component, { expanded: false, duration: 200, ease: 'linear', contentHeight: 80 })
-    const right = configNode(component, { expanded: false, duration: 400, ease: 'linear', contentHeight: 120 })
+    const left = configNode(component, { expanded: false, duration: 200, contentHeight: 80 })
+    const right = configNode(component, { expanded: false, duration: 400, contentHeight: 120 })
     const outer = configNode(component, {}, () => [left.render(), right.render()])
     mountConfigTree(t, outer.render)
     let reads = 0
@@ -734,7 +814,7 @@ test('Collapse 嵌套双子层共用高度变化，外层不再二次补间和�
     await flush()
     for (let i = 0; i < 8; i++) {
         await advance(50)
-        assert.equal(heightOf(outer.state), 40 + heightOf(left.state) + heightOf(right.state))
+        assert.ok(Math.abs(heightOf(outer.state) - (40 + heightOf(left.state) + heightOf(right.state))) < 1e-7)
         assert.equal(frames.size, i < 3 ? 2 : i < 7 ? 1 : 0)
     }
     assert.equal(reads, 2)
@@ -747,7 +827,7 @@ test('Collapse 嵌套 Text 逐帧累积的小数误差不启动第二段动画�
     const { frames, advance } = await timer(t)
     const component = await loadComponent(mioSource(file), hooks)
     const inner = configNode(component, {
-        expanded: false, collapsedHeight: 60, contentHeight: 140, duration: 600, ease: 'linear'
+        expanded: false, collapsedHeight: 60, contentHeight: 140, duration: 600
     })
     const outer = configNode(component, { duration: 600 }, inner.render)
     mountConfigTree(t, outer.render)
@@ -761,7 +841,7 @@ test('Collapse 嵌套 Text 逐帧累积的小数误差不启动第二段动画�
     inner.props.expanded = false
     await flush()
     await advance(300)
-    assert.equal(heightOf(outer.state), 124)
+    assert.equal(heightOf(outer.state), 164 - 80 * curveFor(defaultSpring, 600).at(0.5))
     await advance(300)
     assert.equal(frames.size, 0)
     assert.deepEqual(outer.events.at(-1), ['resize', 84, 0])
@@ -823,7 +903,7 @@ test('Collapse 微信分支通过 refreshKey 重新量测，给定高度不读�
 
 test('Collapse 反复开合与换高只运行一个动画，静止时没有帧和多余量测', async t => {
     let reads = 0
-    const vm = await setup(t, { expanded: false, destroyOnCollapse: true, duration: 100, ease: 'linear' },
+    const vm = await setup(t, { expanded: false, destroyOnCollapse: true, duration: 100 },
         async () => rect(100 + ++reads))
     for (let i = 0; i < 40; i++) {
         await vm.set({ expanded: true })
@@ -867,17 +947,17 @@ test('Collapse 24 个实例中只驱动发生变化的面板，恢复布局不�
     }
 })
 
-test('Collapse 非法高度和时长、空内容与无效曲线都能结束当前动作', async t => {
+test('Collapse 非法高度和时长、空内容与无效弹簧参数都能结束当前动作', async t => {
     const vm = await setup(t, { expanded: false, collapsedHeight: -10, duration: NaN, contentHeight: Infinity },
         async () => rect(110))
     assert.equal(vm.height(), 0)
     await vm.set({ expanded: true })
     await vm.advance(360)
     assert.equal(vm.height(), 110)
-    await vm.set({ expanded: false, ease: [3, 4] })
-    await vm.advance(360)
+    await vm.set({ expanded: false, stiffness: -1 })
+    assert.equal(vm.frames.size, 0)
     assert.equal(vm.height(), 0)
-    await vm.set({ expanded: true, contentHeight: 0 })
+    await vm.set({ expanded: true, stiffness: undefined, contentHeight: 0 })
     assert.equal(vm.height(), 0)
     assert.equal(vm.frames.size, 0)
     assert.deepEqual(actions(vm.events), ['expand', 'expanded', 'collapse', 'collapsed', 'expand', 'expanded'])
@@ -899,7 +979,7 @@ test('Collapse 连续重新揭示不重挂插槽，自动高度每次只读一�
     let renders = 0, reads = 0
     const { find } = await mountMotionView(t, async () => ({
         render: () => show.value ? h(panel, {
-            duration: 160, ease: 'linear', revealKey: key.value, refreshKey: key.value,
+            duration: 160, revealKey: key.value, refreshKey: key.value,
             onResizeFrame: frame => history.push(frame.phase)
         }, () => {
             renders++
@@ -940,6 +1020,27 @@ test('Collapse 连续重新揭示不重挂插槽，自动高度每次只读一�
     assert.equal(history.at(-1), 'cancel')
     assert.equal(frames.size, 0)
     assert.equal(observers.filter(v => v.active).length, 0)
+})
+
+test('Collapse 等高揭示只改变裁切边界和内容，不重复向宿主写入相同外框高度', async t => {
+    const { advance, frames } = await timer(t)
+    const panel = await view('mio-collapse/mio-collapse', hooks)
+    const version = ref(0)
+    const { find } = await mountMotionView(t, async () => ({
+        render: () => h(panel, { contentHeight: 52, revealKey: version.value }, () => h('view', String(version.value)))
+    }))
+    await flush()
+    const box = find('mio-collapse')
+    const writes = t.mock.method(box.style, 'setProperty')
+    version.value++
+    await flush()
+    await advance(100)
+    const clip = parseFloat(find('mio-collapse-clip').style.height)
+    assert.ok(clip > 0 && clip < 52)
+    for (let i = 0; i < 16; i++) await advance(17)
+    assert.equal(box.style.height, '52px')
+    assert.equal(writes.mock.calls.filter(({ arguments: args }) => args[0] === 'height').length, 0)
+    assert.equal(frames.size, 0)
 })
 
 test('Collapse 直接写入容器高度，22 个动画帧无需重建插槽', async t => {

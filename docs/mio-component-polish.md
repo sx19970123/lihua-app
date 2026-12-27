@@ -155,7 +155,7 @@
 - **持续任务**　Edge 159 同屏运行跑马灯、整段扫光和换文扫光，另放一个屏外换文实例。模拟文档隐藏后运行中的动画归零，多次恢复后仍为三条。停用、卸载后均无残留动画、尺寸或视口观察器。35 次连续换文中，后 29 次没有读取宽度或新建动画。上述数据只反映任务和布局开销，未测设备温度或功耗。
 - **跨端问题与复测**　修复 [Web 嵌套文字恢复换行和默认字号](../skills/cross-platform-pitfalls/references/web.md#行内标记破坏单行省略或撑高行距)。iPhone 17 Pro / iOS 27.2 模拟器核对了[代码框和行内标记](../skills/cross-platform-pitfalls/references/ios.md#嵌套文字能标记字形代码底框需要独立排版)、亮暗主题、字重撤销、斜体、换行省略、受控收展、滚动和 Divider 旧用法。
 
-**行内收展迁移复测**（2026-12-27）。仅在正文溢出且需要操作入口时挂载 [Collapse](#collapse-折叠容器)。点击复用两种排版的实测高度，换文或重新排版时直接落位。收展沿用 Collapse 的时长和曲线，保留 Text 的动效偏好。短文、首部或中间省略、极窄时操作比全文更高、外部回写和中途折返见 [Text 测试](../scripts/mio-tests/text.mjs)。
+**行内收展迁移复测**（2026-12-27）。仅在正文溢出且需要操作入口时挂载 [Collapse](#collapse-折叠容器)。点击复用两种排版的实测高度，换文或重新排版时直接落位。收展沿用 Collapse 的时长和弹簧参数，保留 Text 的动效偏好。短文、首部或中间省略、极窄时操作比全文更高、外部回写和中途折返见 [Text 测试](../scripts/mio-tests/text.mjs)。
 
 - HBuilderV 5.38 下示例和独立包工程通过五端编译。Edge 159 的 320px 深色和 375px 浅色视口，三行收起均为 60px，展开分别为 140px 和 120px。
 - [末行过渡](../components/mio-text/core/fold.ts)通过 `@resize-frame` 跟随高度，保留截断处之前的文字和标记，距离目标最多半行时切换到省略文案。Edge 逐帧核对正文、标记、行内代码和自定义操作，落位前「…展开」已渐显。iOS 27.2 模拟器验证[行内字色透明度](../skills/cross-platform-pitfalls/references/ios.md#嵌套文字设置透明度后仍然可见)，微信开发者工具基础库 3.18.2 放慢收起后截帧确认末尾渐隐、操作渐显和最终落位。脚本覆盖长文、字素边界、折返、换文与中途关闭动效。
@@ -337,7 +337,7 @@
 | 23 [`ripple`](../components/mio-ripple/mio-ripple.uvue) | [宿主裁切、触点定位和明暗选色](#ripple-按压反馈) | Android 系统扩散、松手淡出、滚动取消 | 复用宿主外观，无独立偏好 | [待验证](#动效与反馈) · Codex-Ripple · 2026-12-26 |
 | 24 [`list`](../components/mio-list/mio-list.uvue) | 分组说明与内容布局 | 静态容器核对行反馈归属 | 核对偏好是否都归行 | [待核对](#列表与行内操作) |
 | 25 [`list-item`](../components/mio-list-item/mio-list-item.uvue) | 长标题、描述和内嵌操作 | 按压转滚动时取消 | 分隔线、缩进与按压开关 | [待核对](#列表与行内操作) |
-| 26 [`menu`](../components/mio-menu/mio-menu.uvue) | 子菜单和滑选 | 收展与选项切换 | 动效与轻震解耦 | [待核对](#菜单与预览) |
+| 26 [`menu`](../components/mio-menu/mio-menu.uvue) | 独立菜单原位切换、弹层逐级返回 | [Collapse 揭示异步内容并同步面板高度](#menu-异步加载) | `motion` 已接入，轻震待核对 | [待验证](#菜单与预览) · Codex-Menu · 2026-12-27 |
 | 27 [`popover`](../components/mio-popover/mio-popover.uvue) | 预览、锚点与异步关闭 | 开合和重定位 | 宽度与自适应恢复 | [待核对](#菜单与预览) |
 
 **批末联测**　在列表中按下后转为滚动，核对波纹取消。打开多级菜单，检查子面板定位、收展和异步换项。
@@ -424,7 +424,7 @@
 | 43 [`reaction`](../components/mio-reaction/mio-reaction.uvue) | 点赞撤回与快速切换 | 粒子重入和回位 | 颜色、粒子与轻震 | [待核对](#数值与互动) |
 | 44 [`tree`](../components/mio-tree/mio-tree.uvue) | 重复提交、异步子节点与半选 | 嵌套收展、重入与高度联动 | 只读、搜索框尺寸及动效 | [待核对](#选择与分组) |
 | 45 [`resize-transition`](../components/mio-resize-transition/mio-resize-transition.uvue) | 核对 Tree、Menu 等依赖 | 收展迁至使用方后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
-| 新增 [`collapse`](../components/mio-collapse/mio-collapse.uvue) | 完整收展、保留部分高度、动态内容与嵌套 | [等高替换与逐帧通知](./mio-ui.md#内容替换与逐帧通知)，折返从当前高度接续 | `motion`、`duration`、`ease` | [待验证](#collapse-折叠容器) |
+| 新增 [`collapse`](../components/mio-collapse/mio-collapse.uvue) | 完整收展、保留部分高度、动态内容与嵌套 | [等高替换与逐帧通知](./mio-ui.md#内容替换与逐帧通知)，折返从当前高度接续 | `motion`、`duration`、`stiffness`、`damping`、`velocity` | [弹簧配置验证](#collapse-折叠容器) |
 
 **批末联测**　检查连续点赞和保存失败回退。对照 Tree 的外层高度通知与 Menu 的直接引用，验证异步换项、嵌套收展和快速折返。调用方迁移及[高度过渡示例](../pages/component/resize-transition.uvue)回归完成前保留兼容路径。
 
@@ -432,6 +432,7 @@
 
 2026-12-27，新增独立的[折叠容器](./mio-ui.md#折叠容器)。[独立示例](../pages/component/collapse.uvue)覆盖容器本身，[Text](#text-分阶段打磨)已接入行内收展。请求、加载状态和触发按钮由使用方控制。
 
+- **弹簧配置**　[配置测试](../scripts/mio-tests/collapse.mjs)和[子菜单测试](../scripts/mio-tests/submenus.mjs)覆盖按字段继承、显式零值和撤销。五端示例编译通过。Web 在 Edge 模拟触摸下验证慢速、恢复默认、关闭动效和共享片单揭示，独立安装包验证 Menu 与 Collapse 的参数继承。新参数在小程序和 App 上的实际效果待验。
 - **收尾复查**　修复完全收起途中改为部分保留时内容仍淡出、迟到量测覆盖新目标、嵌套重复过渡、[iOS 初始占位](../skills/cross-platform-pitfalls/references/ios.md#收起的子层看不见却仍然占位)和 [Web 展开落点](../skills/cross-platform-pitfalls/references/web.md#展开结束后高度回到零)。[专项测试](../scripts/mio-tests/collapse.mjs)覆盖配置撤销、折返、减少动效、隐藏后恢复与卸载。模拟时钟下 40 轮开合最多同时运行一条高度轨道，静止后归零。直接写样式时 22 帧内插槽没有重新渲染。
 - **验证范围**　HBuilderV 5.38.2026112503-alpha，示例和独立安装工程均通过五端编译。iOS 27.2 模拟器和微信开发者工具验证内容从 80 增至 120px、保留 40px、完全收起、连续折返及嵌套 32 → 112 → 32px。Web VDOM 发行版在 Edge 159 模拟触摸，320px 深色与 375px 浅色下验证局部配置切换、异步加载中收起、嵌套逐帧同步、内距和描边重测。Android、鸿蒙运行及各端真机流畅度和功耗待验。
 
@@ -595,9 +596,17 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | --- | --- | --- | --- | --- | --- |
 | `popover` | 待 | 待 | 待 | 待 | 待 |
 | `popover-trigger` | 待 | 待 | 待 | 待 | 待 |
-| `menu` | 待 | 待 | 待 | 待 | 待 |
+| [`menu`](#menu-异步加载) | 27.2 模拟器核对混排、同高、零时长和中途重载 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | Edge 159 核对独立菜单、混排、子面板和减少动效 | 开发者工具 3.18.1 核对揭示高度、滑选恢复和上方弹层定位 |
 | `button-menu` | 27.2 模拟器核对原生按钮、长标题、加载和回退 | 15 模拟器核对[窄列锚点](../skills/cross-platform-pitfalls/references/android.md#窄列里的按钮菜单超出屏幕)、加载、展开与选择 | 已编译，待实测 | Edge 159 核对配置、长标题、选项和锚点 | 已编译，待实测 |
 | `context-menu` | 待 | 待 | 待 | 待 | 待 |
+
+#### Menu 异步加载
+
+2026-12-27，Codex-Menu。[独立菜单与片单示例](../pages/component/mio-menu.uvue)分别展示原位切换和弹层子菜单加载后的默认揭示效果。Menu 内部保持异步段的实例键稳定，通过 [Collapse 公开接口](./mio-ui.md#内容替换与逐帧通知)处理裁切、下滑、渐显和中断。默认时长 360ms，弹簧刚度 360、阻尼 38。页面仍只需替换 `options` 或 `children`，可用 `reveal` 调整弹簧参数和时长。
+
+「共享片单」共 12 行、624px。原先按全高揭示时，滚动区越短，面板越早撑满。现在普通弹层按最终落位扣除容器留白，子菜单扣除返回行，再按各段起始位置计算可见高度。Edge 159 下，390 × 640 和 390 × 812 两种窗口中，露出可见区 99% 的时间分别从约 82ms、133ms 变为约 333ms，与可容纳全部内容的 390 × 1112 窗口一致。微信开发者工具中可见区为 312.5px，展开后可滚动 311.5px，末项「动画电影」完整可见。iOS 27.2 模拟器和 Web 均已滚到底部并点选末项，页面回显正确。
+
+[组件树测试](../scripts/mio-tests/submenus.mjs)挂载真实 Collapse，覆盖同键和换键、常驻行复用、横排换行、多段同时或交错返回、子菜单继承与中途返回。Web 触摸复测覆盖[独立菜单进入后立即返回](../skills/cross-platform-pitfalls/references/web.md#轻点独立菜单进入子级后立即返回)。iOS 27.2 模拟器和微信开发者工具均验证混排从 156px 展到 260px、同高替换、零时长和中途重载。微信另测按钮上方的弹层从 156px 展到 364px，列表与面板同步，底边保持贴近按钮。Android、鸿蒙运行及各端真机触摸与流畅度待验。
 
 ### 加载与图片
 

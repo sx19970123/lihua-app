@@ -46,7 +46,13 @@ export function useMenuWidth(list: Ref<UniElement | null>, known?: ComputedRef<n
 		// 换行本身不重建观察器，避免初始通知反复触发量测。
 		watch([list, horizontal], ([element, needed], _, cleanup) => {
 			if (!needed || element == null) return
-			const stop = observeElementSize(element, refresh)
+			// 揭示动画只改变高度。按通知中的原始宽度去重，避免 Web 取整或缩放造成重复读数。
+			let observedWidth: number | undefined
+			const stop = observeElementSize(element, entries => {
+				const size = entries?.[0]?.contentRect.width
+				if (size == null || size !== (observedWidth ?? measured.value)) refresh()
+				observedWidth = size
+			})
 			if (stop != null) cleanup(stop)
 		}, { immediate: true, flush: 'post' })
 		// #endif

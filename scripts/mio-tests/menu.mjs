@@ -30,7 +30,7 @@ async function fixture(t, scrollable = false, targets) {
     const scrolling = ref(scrollable)
     t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
     const { state, props, events } = await mount(t, 'menu', { options }, {
-        onPageHide() {}, usePopoverScrollable: () => scrolling, usePopoverInteractive: () => interactive
+        onPageHide() {}, onPageShow() {}, usePopoverScrollable: () => scrolling, usePopoverInteractive: () => interactive
     }, {}, targets)
     state.list.value = { getBoundingClientRectAsync: async () => rect }
     return { state, props, events, options, pulses, interactive, scrolling }
@@ -292,7 +292,7 @@ test('独立菜单按住子项时入口消失，退回同键同形状的父层�
     const { state, props, events } = await mount(t, 'menu', { options: [
         { key: 1, label: '删除整册', danger: true },
         { key: 2, label: '展开', children: [{ key: 1, label: '收藏' }] }
-    ] }, { onPageHide() {} })
+    ] }, { onPageHide() {}, onPageShow() {} })
     state.list.value = { getBoundingClientRectAsync: async () => ({ ...rect, height: 52 }) }
     state.onClick(1)
     assert.deepEqual(events.shift(), ['expand', props.options[1]])
@@ -340,7 +340,7 @@ test('三列布局改变列宽或宿主位置，旧量测与补发点击均不�
     const host = { width, geometry, rendered: ref(true), choose: option => selected.push(option.key) }
     const { state } = await mount(t, 'menu', { options: [
         { direction: 'horizontal', options: [1, 2, 3].map(key => ({ key, icon: 'star' })) }
-    ] }, { onPageHide() {}, inject: key => key === 'mio-popover-menu' ? host : null })
+    ] }, { onPageHide() {}, onPageShow() {}, inject: key => key === 'mio-popover-menu' ? host : null })
     const delayed = Promise.withResolvers()
     state.list.value = { getBoundingClientRectAsync: () => delayed.promise }
     state.onTouchStart(touch(0), 0)
@@ -355,6 +355,23 @@ test('三列布局改变列宽或宿主位置，旧量测与补发点击均不�
     state.onTouchEnd(lift(0))
     state.onClick(0)
     assert.deepEqual(selected, [])
+})
+
+test('Web 短菜单进入下一层时阻止合成点击落到返回行，滚动菜单仍保留轻点', async t => {
+    const { state, props, events, scrolling } = await fixture(t, false, new Set(['WEB']))
+    props.options[0].children = [{ key: 'child', label: '子项' }]
+    const prevent = t.mock.fn()
+    state.onTouchStart(touch(0), 0)
+    state.onTouchEnd({ ...lift(0), preventDefault: prevent })
+    await flush()
+    assert.equal(prevent.mock.callCount(), 1)
+    assert.equal(state.depth.value, 1)
+    scrolling.value = true
+    state.onTouchStart(touch(0), 0)
+    state.onTouchEnd({ ...lift(0), preventDefault: prevent })
+    state.onClick(0)
+    assert.equal(prevent.mock.callCount(), 1)
+    assert.deepEqual(events.map(([name]) => name), ['expand', 'select'])
 })
 
 test('Web 左键拖选期间松开右键，继续跟踪到左键松开才提交', async t => {

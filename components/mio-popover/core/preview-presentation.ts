@@ -1,6 +1,8 @@
 import { computed } from 'vue'
 import type { Ref } from 'vue'
+import type { MenuPanelGeometry } from '@/shared/mio/popover/menu'
 import type { Box, Placement } from './popover-layout'
+import { clamp } from './popover-layout'
 import type { PreviewPlacement } from './preview-layout'
 import type { LiftFrame } from './popover-motion'
 
@@ -11,13 +13,20 @@ export type PreviewPlan = PreviewPlacement & {
 export type PanelPlan = Placement | PreviewPlan
 
 /** 只在起终点选择弹出方向和预留空间，避免展开途中突然换边或把屏底卡片顶上去。 */
-export function interpolatePanel(from: PanelPlan, to: PanelPlan, progress: number): PanelPlan {
+export function interpolatePanel(from: PanelPlan, to: PanelPlan, progress: number, contentHeight: number): PanelPlan {
+	// 普通面板先贴着内容增高，到达边界后复用同一个定位结果。收短时反向经过同一边界。
+	if (!('preview' in to) && (from.scrollable || to.scrollable)) {
+		const limit = to.height >= from.height ? to : from
+		if (limit.scrollable && contentHeight - limit.height > 0.5) return limit
+		if (to.height !== from.height) progress = clamp((contentHeight - from.height) / (to.height - from.height), 0, 1)
+	}
 	const mix = (a: number, b: number) => a + (b - a) * progress
+	const height = mix(from.height, to.height)
 	const frame: Placement = {
 		left: mix(from.left, to.left), top: mix(from.top, to.top),
-		width: mix(from.width, to.width), height: mix(from.height, to.height),
+		width: mix(from.width, to.width), height,
 		originX: mix(from.originX, to.originX), originY: mix(from.originY, to.originY),
-		scrollable: to.scrollable
+		scrollable: contentHeight - height > 0.5
 	}
 	if (!('preview' in from && 'preview' in to)) return frame
 	const a = from.preview
@@ -28,12 +37,13 @@ export function interpolatePanel(from: PanelPlan, to: PanelPlan, progress: numbe
 	} }
 }
 
-/** 面板重排时让旧手势失效。选项更新引起的等价重算不改变触区引用。 */
+/** 面板移位时让旧手势失效。仅底边伸展时仍能轻点已露出的行。 */
 export function menuGeometry(plan: Readonly<Ref<Placement | null | undefined>>) {
-	return computed<Placement | null>(previous => {
+	return computed<MenuPanelGeometry | null>(previous => {
 		const current = plan.value
 		if (current == null) return null
-		if (previous != null && previous.scrollable === current.scrollable && sameBox(previous, current)) return previous
+		if (previous != null && previous.scrollable === current.scrollable && previous.left === current.left
+			&& previous.top === current.top && previous.width === current.width) return previous
 		return current
 	})
 }

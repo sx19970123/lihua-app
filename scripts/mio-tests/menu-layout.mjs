@@ -105,7 +105,7 @@ test('微信独立横排隐藏时只补测一次，重现、外层伸缩和窗�
     })
     t.after(() => { uni.createIntersectionObserver = previous })
     const { state, unmount } = await mount(t, 'menu', { options: shortcuts }, {
-        onPageHide() {}, onResize(fn) { resize = fn }
+        onPageHide() {}, onPageShow() {}, onResize(fn) { resize = fn }
     }, {}, new Set(['MP-WEIXIN']))
     let width = 0, reads = 0
     const columns = () => state.model.value.rows.map(row => row.cells.length)
@@ -143,6 +143,48 @@ test('微信独立横排隐藏时只补测一次，重现、外层伸缩和窗�
     assert.equal(state.width.value, 260)
 })
 
+test('App 横排遇到连续高度动画不逐帧量宽，离页后释放监听，重现时按新宽度排版', async t => {
+    let hide, show, notify, active = 0, reads = 0, width = 192
+    const previous = globalThis.UniResizeObserver
+    globalThis.UniResizeObserver = class {
+        constructor(callback) { notify = height => callback([{ contentRect: { width, height } }]) }
+        observe() { active++ }
+        disconnect() { active-- }
+    }
+    t.after(() => { globalThis.UniResizeObserver = previous })
+    const { state, unmount } = await mount(t, 'menu', { options: shortcuts }, {
+        onPageHide(fn) { hide = fn }, onPageShow(fn) { show = fn }
+    }, {}, new Set(['APP']))
+    state.list.value = { async getBoundingClientRectAsync() { reads++; return { width } } }
+    await flush()
+    assert.equal(active, 1)
+    const initial = reads
+    for (let i = 0; i < 30; i++) {
+        notify(64 + i * 5)
+        await flush()
+    }
+    assert.equal(reads - initial, 0)
+    width = 180
+    notify(220)
+    await flush()
+    assert.deepEqual(state.model.value.rows.map(row => row.cells.length), [2, 1])
+    const beforeHide = reads
+    hide()
+    await flush()
+    assert.equal(active, 0)
+    width = 260
+    notify(64)
+    await flush()
+    assert.equal(reads, beforeHide)
+    assert.equal(state.width.value, 180)
+    show()
+    await flush()
+    assert.equal(active, 1)
+    assert.equal(state.width.value, 260)
+    unmount()
+    assert.equal(active, 0)
+})
+
 test('Web 横排按布局宽度换行，入场缩放不会把三列误排成三行', async t => {
     let notify
     const previous = globalThis.UniResizeObserver
@@ -154,7 +196,7 @@ test('Web 横排按布局宽度换行，入场缩放不会把三列误排成三�
     t.after(() => { globalThis.UniResizeObserver = previous })
     const interactive = ref(false)
     const { state } = await mount(t, 'menu', { options: shortcuts }, {
-        onPageHide() {}, usePopoverInteractive: () => interactive
+        onPageHide() {}, onPageShow() {}, usePopoverInteractive: () => interactive
     }, {}, new Set(['WEB']))
     const columns = () => state.model.value.rows.map(row => row.cells.length)
     state.list.value = { offsetWidth: 192, getBoundingClientRectAsync: async () => ({ width: 192 * 0.37 }) }

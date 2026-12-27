@@ -74,6 +74,7 @@ export function createApp() {
 | [Icon](../mio-icon/README.md) | `opticalAlignment`、`motion`、`frameRate`。旋转开关 `spin` 由实例决定 |
 | [Text](../mio-text/types.ts) | `motion`、`frameRate`。仅必要动效时直接收展、替换文案，跑马灯和整段扫光保持静态 |
 | [MotionTransition](../mio-motion-transition/types.ts) | `motionTransition.motion`、`frameRate`。仅必要动效时直接显隐，刷新率在起播时读取。预设、进退场开关、显隐和全屏由实例控制 |
+| [Collapse](../../docs/mio-ui.md#折叠容器) | `collapse.motion`、`collapse.duration`、`collapse.stiffness`、`collapse.damping`、`collapse.velocity`。展开状态、保留高度、首次播放和插槽销毁由实例控制 |
 | [Mask](../mio-mask/types.ts) | `mask.motion`。仅必要动效时跳过自动渐变，保留跟手进度和点击拦截。显隐、透明、零进度拦截、覆盖范围、时长和曲线由实例控制 |
 | [Tag](../mio-tag/types.ts) | `size`、`round`、`variant`、`color`、`opticalAlignment`、`motion`。显式空色和 false 优先，选中、关闭与显隐由实例控制 |
 | [TagGroup](../mio-tag-group/types.ts) | 子项继承 `tag`，间距继承 `space.gap`。没有独立的 `tagGroup` 配置键。选项和组的显式外观依次优先，数量限制和锁定状态由实例管理 |
