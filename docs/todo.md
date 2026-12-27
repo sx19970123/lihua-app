@@ -2,7 +2,7 @@
 
 **首发目标是让一个独立的 uni-app x 项目用 Mio UI 完成导航、列表查询、表格查看、表单编辑和提交反馈。** 当前继续[打磨存量组件](./mio-component-polish.md)，完成后补齐下表，再做[全库组合回归](#全库组合回归)和[独立交付](#独立交付)。
 
-[打磨顺序](#开发顺序与工期) · [真机验收](#第一阶段基础组件) · [配置字段](./mio-config-provider.md#逐组件进度) · [愿望池](./wishlist.md) · [文档导航](./README.md)
+[5.41 适配与复测](#uni-app-x-541-适配与复测) · [打磨顺序](#开发顺序与工期) · [真机验收](#第一阶段基础组件) · [配置字段](./mio-config-provider.md#逐组件进度) · [愿望池](./wishlist.md) · [文档导航](./README.md)
 
 ## Mio UI 首发范围
 
@@ -40,6 +40,47 @@
 | 五端组合回归、缺陷复测、独立安装与打包发布 | 4～6 |
 
 假设真机和构建环境可用，附件使用宿主提供的接口，表格维持基础能力。设备等待、业务后端开发、重大原生兼容问题和发布平台审核时间另计。完成存量打磨和首组表单后分别复估。
+
+## uni-app x 5.41 适配与复测
+
+对照 HBuilder V 5.38.2026112503-alpha 与 [5.41.2026122701-alpha 更新日志](https://doc.dcloud.net.cn/hbuilderv/changelog/ReleaseNote_alpha.html#_5-41-2026122701-alpha)。先验证升级后能否正常构建和使用，再复测旧问题、评估优化。沿用现有[打磨顺序](#开发顺序与工期)，同一场景可复用测试记录。
+
+每项在[五端记录](./mio-component-polish.md#五端记录)或 [Motion 验证记录](./mio-motion.md)写明编译器、基座、渲染模式、设备、结果和未覆盖范围。区分编译、模拟器与真机。复测旧问题时，先保留现有实现，再单独停用对应补偿做对照。确认支持范围内均可恢复后再精简代码，更新[跨端记录](../skills/cross-platform-pitfalls/SKILL.md)。仍待验证的项目保持未勾选。
+
+### P0 升级与 Web 兼容
+
+- [ ] **P0-01 基座与字节码**　保留 5.38 对照环境。5.41 的[字节码规则](https://doc.dcloud.net.cn/uni-app-x/app-vapor.html#compiler-rule-version)从 2 升到 3，更新调试基座，重建含 Mio 原生插件的自定义基座。核对运行版本、插件加载和冷启动。使用 WGT 时按规则版本匹配基座。
+- [ ] **P0-02 五端构建与独立安装**　运行 `npm run mio:test`、`npm run mio:check`、`npm run mio:build`、`npm run motion:build`。按[发布前验收](./mio-ui.md#发布前验收)分别编译源码示例、只装完整 UI 包和只装 Motion 包的空白工程。覆盖 Android、iOS、鸿蒙 ArkTS、微信和 Web，核对样式诊断、按需引用、原生路径和回退。Web 分开记录 VDOM 与 Vapor。
+- [ ] **P0-03 Web Vapor 下拉刷新**　[官方说明](https://doc.dcloud.net.cn/uni-app-x/component/scroll-view.html)明确 `scroll-view` 不支持下拉刷新。为 [RefreshScroll](../components/mio-refresh-scroll/mio-refresh-scroll.uvue) 验证替代实现，复用[请求管理](../shared/mio/refresh-request.ts)。在[局部、全屏](../pages/component/refresh-scroll-menu.uvue)和 Sheet 中检查短拉、过线、取消、换源、失败重试和分页。取消后回位，松手只刷新一次，VDOM 原有行为保持正常。
+- [ ] **P0-04 Web 列表与浮层滚动**　按 [Web Vapor 的 DOM 与滚动变化](https://doc.dcloud.net.cn/uni-app-x/web/#vapor)复核 [List 定位](../components/mio-list/core/web.ts)，单独实测 `list-view` 下拉能力。检查 Modal、Popover、子菜单和 Sheet 内对 `.uni-scroll-view` 的依赖。验证远距离跳转、嵌套滚动、触摸与鼠标滚轮，滚到边界时背景不动。
+- [ ] **P0-05 Web 动效与事件**　核对 [Swiper 进度订阅](../components/mio-swiper/core/config.ts)、[Collapse 高度通知](../components/mio-collapse/core/frames.ts)和 Slider 刻度的 `v-memo` 兼容性。两种渲染模式分别测绑定与撤销监听、Tabs 跟手、拖动中断、反向、卸载重挂和 Motion 回退，确认无漏发、重复提交或残留动画。
+
+### P1 复测已知问题与现有组件
+
+- [ ] **P1-01 App 虚拟列表**　在[一万条混合高度示例](../pages/component/list-data.uvue)展开一行，反复跳到中间、末尾和顶部。逐帧核对[短暂空白和旧行锚点](../skills/cross-platform-pitfalls/references/ios.md#list-view-跨段定位偶发短暂空白)，再测换序、切主题后复用、触底分页和快速离页。检查目标行、首行分隔线、展开状态和请求次数。
+- [ ] **P1-02 微信快速重进**　反复 `reLaunch` 进入[轮播](../pages/component/swiper.uvue)后立即横滑，对照[实例与全局 nextTick](../utils/mio/components/render-tick.ts)。检查首帧量测、松手吸附、Collapse 嵌套收展和 MotionTransition 退场后立即重开，确保旧页回调不阻塞新页。
+- [ ] **P1-03 Android 浮层**　冷启动首次打开[选择片单](../pages/component/mio-menu.uvue)，轮播收起再全屏后打开转场菜单。对照 [fixed 重挂补偿](../components/mio-popover/core/popover-window.ts)，检查面板坐标、遮罩、子菜单点击与滚动、关闭后重开和底层触摸恢复。
+- [ ] **P1-04 样式优先级与插槽**　按[样式入口](#公共组件的样式入口)核对 `root-class`、`root-style` 单独设置、叠加与依次撤销，覆盖普通、玻璃和回退分支。App 与微信用 Avatar、List、Menu 验证空插槽转发、条件切换和默认内容恢复，App 另测动态命名插槽与对象式 `v-bind`。
+- [ ] **P1-05 iOS 渐变与裁切**　在 Tag、Avatar、Button 中往返切换渐变、纯色、默认色和明暗主题，对照[渐变独立层](../skills/cross-platform-pitfalls/references/ios.md#渐变切回单色后仍显示旧背景)与 [Tag 样式回填](../shared/mio/tag-surface.uvue)。截图比对新建实例，检查 Card、Popover、AvatarGroup 的阴影、圆角和内容裁切。
+- [ ] **P1-06 iOS 手势与量测**　用 Slider、Swiper、Menu 和 PopoverTrigger 复测 `touchend` 坐标及变换后元素的 `offset*` 读数。覆盖快甩、反向、缩放入场、边缘松手和多指取消，核对命中项、最终位置与提交次数。
+- [ ] **P1-07 鸿蒙动态布局**　复跑 [Slider 轨道停滞场景](../skills/cross-platform-pitfalls/references/harmony.md)，覆盖按住、读数换边、跨位数、相邻提示消失和立即重按。检查 Collapse 收展中间帧，以及拍平父层有偏移时 Popover、Tooltip 的锚点和触摸位置。
+- [ ] **P1-08 Android 盒模型**　复跑[行高对照](../skills/cross-platform-pitfalls/references/shared.md#①-相同行高差出上下内边距之和)，量取横向 Flex 下 `min-height` 加上下内距的实际高度。对照 Tabs、单选与复选的常规和紧凑触区，确认字号、行高与点击范围保持一致。
+- [ ] **P1-09 内置控件与暗黑模式**　浅色、深色、跟随系统之间往返，检查 Input、CodeInput、Stepper 的禁用色、占位、异步回填和焦点。复测 Button、Loading、刷新头及 [WheelPicker 蒙层](../components/mio-wheel-picker/parts/builtin-wheel.uvue)，检查换主题后无旧色、双层遮罩或选中项偏移。
+
+### P2 性能与公共能力优化
+
+- [ ] **P2-01 App 离屏检测**　在[共享可见性逻辑](../shared/mio/progress/visibility.ts)对照现有 250ms 调度与三端新增的 [IntersectionObserver](https://doc.dcloud.net.cn/uni-app-x/api/create-intersection-observer.html)。用 Progress、ProgressCircle、Text、Icon、Badge、CountTo、Swiper 验证初始离屏、嵌套滚动、复用、重新入屏和卸载。比较量测次数与耗电，保留旧基座回退。
+- [ ] **P2-02 Android 按需 VSync**　按 [Motion 真机复测](./mio-motion.md#一次真机复测)在同一设备比较两版的静止页面、循环动画、长列表离屏、拖动松手和切后台。区分框架调度与 [Motion 帧回调](../uni_modules/mio-native-motion/utssdk/app-android/MotionDisplay.kt)，记录实际帧间隔、高刷释放、温升及耗电。
+- [ ] **P2-03 鸿蒙拍平动画**　对照 CSS transition、元素帧动画和现有 Motion 路径，检查暂停、打断、反向及销毁时的画面和回调。记录可简化的分支和仍需原生绘制的场景。
+- [ ] **P2-04 主题变量**　对照现有 [page 变量](../styles/mio/tokens.scss)与 [应用级 :root 和 uni.css](https://doc.dcloud.net.cn/uni-app-x/collocation/uni-css.html)。保留 `--mio-*`，试验按需映射 `--uni-*`。分别验证跨页、缓存页、局部覆盖与撤销、独立安装和小程序原生控件表现。修改主题源后运行 `npm run theme` 和 `npm run theme:check`。
+- [ ] **P2-05 布局能力**　用 Divider、Space、Tooltip 复测百分比最小和最大尺寸。分别量取 [Grid](https://doc.dcloud.net.cn/uni-app-x/css/display.html) 与 [Flex 的 gap](../skills/cross-platform-pitfalls/references/ios.md#flex-容器的-gap-未生效)，覆盖横竖排、换行、嵌套和动态改值，再决定是否简化 Space 的外边距补偿。
+- [ ] **P2-06 键盘避让**　在 [Sheet](../pages/component/sheet.uvue) 内切换输入框，评估键盘动画进度监听与[现有窗口同步](../components/mio-sheet/core/sheet-window-sync.ts)。检查弹收、换焦、旋转、关闭重开和监听释放，确保输入框可见、面板不重复上移。
+
+### P3 随后续组件和运行时按需验证
+
+- [ ] **P3-01 表单与附件**　结合[首发范围](#mio-ui-首发范围)验证 Form、Textarea 的双向绑定、选区、自动增高和提交，Search 的 Web 搜索键行为，以及 Upload、FilePreview 在 Android 和 iOS 上的文件扩展名筛选与不支持时的回退。
+- [ ] **P3-02 响应式布局**　用 [App 媒体查询](https://doc.dcloud.net.cn/uni-app-x/css/common/at-rules.html#media)和[折叠屏避让信息](https://doc.dcloud.net.cn/uni-app-x/tutorial/iphone-duo-adaptation-guide.html)验证 Navbar、Tabbar、Popup、ActionSheet、Sheet 与全屏 Swiper 的旋转、分屏和折叠切换。用 Calendar、Table 试排网格，检查窄屏长文和横向滚动。
+- [ ] **P3-03 鸿蒙 JSVM**　保留 ArkTS 对照，单独验证 [JSVM 运行时](https://doc.dcloud.net.cn/uni-app-x/app-harmony/)下 Motion、Mask 的 ETS 包引用与 UTS 跨环境调用。验证独立安装、手势回调、遮罩层序、切页清理和插件不可用时的回退，再确定支持范围。
 
 ## 当前专项 Mio Motion
 

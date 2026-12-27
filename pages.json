@@ -401,6 +401,7 @@
 		]
 	},
 	"globalStyle": {
+		"bounces": true,
 		"navigationBarTextStyle": "@navTxtStyle",
 		"navigationBarTitleText": "uni-app x",
 		"navigationBarBackgroundColor": "@navBgColor",

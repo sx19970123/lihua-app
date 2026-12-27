@@ -4,6 +4,18 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 升到 5.41 后普通列表页失去边缘回弹
+
+2026-12-27，iPhone 17e 模拟器，iOS 27.2，Vapor 字节码。用 Xcode 读取首页原生滚动容器的 `bouncesVertically`，HBuilder V 5.38.2026112503-alpha 为开，5.41.2026122701-alpha 为关。[普通列表](../../../pages/component/list.uvue)用页面滚动，5.41 的 [pages.json 页面配置](https://doc.dcloud.net.cn/uni-app-x/collocation/pagesjson.html)中 `bounces` 默认关闭。无 Mio 的测试页也能复现，页内独立的 [scroll-view](https://doc.dcloud.net.cn/uni-app-x/component/scroll-view.html) 和 [list-view](https://doc.dcloud.net.cn/uni-app-x/component/list-view.html) 默认仍开启回弹。
+
+要保留旧版 iOS 手感，在宿主 [pages.json](../../../pages.json) 的 `globalStyle` 内用 `APP-IOS` 条件编译设置 `"bounces": true`，单页可在 `style` 覆盖。用普通列表示例副本对照，视口高 753pt、内容高 1161pt 不变，重新编译后原生纵向回弹开关从关变开。[虚拟列表示例](../../../pages/component/list-data.uvue) 保持 `disableScroll: true`，内层列表仍开启回弹。这里只核对了模拟器原生属性，真机拖动手感、下拉刷新和其他平台未测。
+
+## 模拟器和真机同时编译时多个 UTS 插件交替失败
+
+2026-12-27，HBuilder V 5.41.2026122701-alpha，iOS UTS 扩展 1.6.0-2026122419，macOS 27.2 arm64，Xcode 27.3，Vapor 字节码。模拟器还在编译插件时启动真机调试，两边交替报动态库编译错误。日志提示无法启动 `clang-stat-cache` 或找不到预编译模块，单独运行该工具正常。该版扩展每次编译普通 UTS 插件前会清理两个目标共用的临时工程。在隔离目录编译真机 Motion，途中启动模拟器 Segmented，观察到 Motion 的工作目录消失，随后编译失败。
+
+停止重叠的构建，清理目标的构建缓存，一次只编译一个 iOS 目标。即使提示项目编译成功，也要检查插件失败警告和基座里的动态库。串行复编真机目标的 Motion、Mask、Switch 和模拟器目标的 Slider、Menu、Wheel、Segmented、EdgeFade 均通过。另按[字节码规则](https://doc.dcloud.net.cn/uni-app-x/app-vapor.html#compiler-rule-version)核对自定义基座，5.38 的规则 2 与 5.41 的规则 3 不兼容。新 5.41 真机包已核对全部 10 个 Mio 动态库，未验证安装和运行。
+
 ## 全屏轮播底部被原生标签栏遮住
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，iPhone 17e 模拟器 iOS 27.2，Vapor。带导航栏和底栏的 390×844 页面，`getWindowInfo().windowHeight` 初始为 844，就绪后为 753。`pageBody` 的起点为 91，高度为 669。用窗口高度铺满时底部的海报缩略图被裁掉。
