@@ -254,7 +254,7 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 
 - 组件在自己的实现中编排专属动效。Slider 负责滑块与色条联动，Switch 负责越界形变，Tree 负责展开和嵌套高度通知。它们共用 Motion 的时钟、中断与回退机制。页面按原有组件 API 使用，无需另套拖动或布局组件。
 - 微信小程序的模板事件由 Mio UI 私有组件适配，详见[插槽作用域验证](#2026-12-17--微信拖动容器与插槽作用域)。其他端沿用各自的节点与手势入口。
-- 旧版 `mio-transition` 和 `mio-resize-transition` 暂时保留。前者待显隐调用方迁移并回归，后者待 Menu、Tree 等在各自内部接管收展并通过联测后再退役。
+- 旧版 `mio-transition` 和 `mio-resize-transition` 暂时保留。后者继续服务原有调用方，Menu、Tree 等完成迁移与联测后再清理旧路径。
 
 ## 真实组件试接建议
 

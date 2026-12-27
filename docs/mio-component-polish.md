@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**[第五批 · 基础与显隐](#第五批-基础与显隐) 已完成首轮打磨。** [第六批](#第六批-列表与菜单基础)的 [Ripple](#ripple-按压反馈) 已完成首轮打磨，待补真机验证。下一项待核对的是 24 List。各端编译、运行及真机缺口见[五端记录](#五端记录)。
+**[第七批 头像与图片](#第七批-头像与图片)已完成首轮打磨。** [30 Tabs](#tabs-标签栏) 已补齐配置、长标题和动态换项。下一项为 [32 Sheet](#第八批-弹层与提示)。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
 01～17 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
 
@@ -26,9 +26,9 @@
 
 ## 逐组件验收表
 
-[15 批](./todo.md#开发顺序与工期)保留 60 个源码组件的编号。首发只打磨清单内的 57 个，第 8 批结束后直接进入第 10 批。批内按表中顺序逐个处理。先检查基础能力，再检查组合组件。等调用方迁移并通过回归后，再评估旧过渡组件能否退役。最后单独做[全库组合回归](#全库组合回归)。
+[15 批](./todo.md#开发顺序与工期)保留原有 60 个源码组件的编号。其中 58 个进入首发范围，第 9 批的 [PopoverTrigger](#popovertrigger-长按触发器) 提前与 Popover 联测。批内按表中顺序逐个处理。先检查基础能力，再检查组合组件。等调用方迁移并通过回归后，再评估旧过渡组件能否退役。最后单独做[全库组合回归](#全库组合回归)。
 
-名称省略 `mio-`，点击可读源码。标「源码」的 3 项暂未列入[发布清单](../scripts/mio-components.json)，列入[愿望池](./wishlist.md)，首发只检查公共出口没有依赖包外类型。
+名称省略 `mio-`，点击可读源码。标「源码」的 2 项暂未列入[发布清单](../scripts/mio-components.json)，列入[愿望池](./wishlist.md)，首发只检查公共出口没有依赖包外类型。
 
 中间三列是**待核对的场景**，候选能力和字段经核对后再决定是否开放。处理时将提示改成结论或证据链接。最右列链接到对应平台记录，状态可填「待核对」「进行中」「待验证」「受阻」「已验收」。缺设备时标明待补的平台，可继续下一项。三项都有结论且五端适用场景通过后才标已验收。P4、P5 已有成果按原范围复用。
 
@@ -174,7 +174,7 @@
 | 10 [`loading`](../components/mio-loading/mio-loading.uvue) | 暂停、恢复与多实例 | 内置控件驱动，Web 离屏暂停 | `color` | [待验证](#loading-加载指示器) · Codex-Loading · 2026-12-24 |
 | 11 [`empty`](../components/mio-empty/mio-empty.uvue) | 图文层级、四个插槽和图片回退 | 静态展示，按需观察插槽 | `size` | [待验证](#empty-空状态) · Codex-Empty · 2026-12-24 |
 | 12 [`load-more`](../components/mio-load-more/mio-load-more.uvue) | 中性提示、窄栏换行与加载中拦截 | 复用 Loading | 无独立配置 | [待验证](#loadmore-加载更多) · Codex-LoadMore · 2026-12-24 |
-| 13 [`refresh-scroll`](../components/mio-refresh-scroll/mio-refresh-scroll.uvue) | 取消恢复、换源定位和真实触底 | 箭头随进度转动，原生回弹 | `showScrollbar`、`haptic`、`motion` | [待验证](#refreshscroll-刷新与滚动) · Codex-RefreshScroll · 2026-12-24 |
+| 13 [`refresh-scroll`](../components/mio-refresh-scroll/mio-refresh-scroll.uvue) | 取消恢复、换源定位、真实触底与[抽屉示例分组](#各组件的分隔线待办) | 箭头随进度转动，原生回弹 | `showScrollbar`、`haptic`、`motion` | [待验证](#refreshscroll-刷新与滚动) · Codex-RefreshScroll · 2026-12-24 |
 
 **批末联测**　[Loading](#loading-加载指示器)、[Empty](#empty-空状态)、[LoadMore](#loadmore-加载更多) 和 [RefreshScroll](#refreshscroll-刷新与滚动) 已在独立安装包验证空列表下拉、恢复内容、追加、分页失败重试和动画释放。平台范围见[加载与图片](#加载与图片)。
 
@@ -200,7 +200,7 @@
 
 2026-12-24，Codex-LoadMore。[组件](../components/mio-load-more/mio-load-more.uvue)保留中性色和既有字号、行高。加载和重试入口只在按下时压淡。滑动、取消、文案清空或切换状态时清除按压反馈。[示例](../pages/component/load-more.uvue)提供四态与窄栏、长文案和空文案的组合，见[用法与插槽](./mio-ui.md#加载更多)。
 
-- **请求与开销**　加载中和已完成时忽略加载及重试回调，包括已传给插槽的回调。保留受控状态，未增加连点限制。沿用 [RefreshScroll 的分页逻辑](../components/mio-refresh-scroll/core/refresh-scroll-request.ts)。默认指示器仅在加载时挂载，旋转和颜色由 Loading 管理。页脚无定时器、逐帧任务和布局量测。
+- **请求与开销**　加载中和已完成时忽略加载及重试回调，包括已传给插槽的回调。保留受控状态，未增加连点限制。沿用 [RefreshScroll 的分页逻辑](../shared/mio/refresh-request.ts)。默认指示器仅在加载时挂载，旋转和颜色由 Loading 管理。页脚无定时器、逐帧任务和布局量测。
 - **运行**　Edge 159 在 375px 浅色和 320px 深色下检查按下、滑动取消、状态切换、插槽和样式恢复。默认单行高 49px，150px 窄栏中的长文案可居中换行，加载图标完整可见。空白操作行从 32px 收至 0，单独显示指示器时水平居中。iPhone 17e / iOS 27.2 模拟器检查四态切换、插槽、图标居中和中英文换行。
 - **验证边界**　[4 项专项测试](../scripts/mio-tests/load-more.mjs)随全量 `npm run mio:test` 通过 1,528 项，严格类型检查、`npm run mio:check` 和完整包构建通过。HBuilderV 5.38.2026112503-alpha 源码示例和独立安装包均通过五端发行编译，App 三端使用 Vapor 字节码。微信另通过 WXML、WXS 和 WXSS 编译。Android、鸿蒙、微信运行及真机功耗待测。
 
@@ -335,10 +335,10 @@
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 23 [`ripple`](../components/mio-ripple/mio-ripple.uvue) | [宿主裁切、触点定位和明暗选色](#ripple-按压反馈) | Android 系统扩散、松手淡出、滚动取消 | 复用宿主外观，无独立偏好 | [待验证](#动效与反馈) · Codex-Ripple · 2026-12-26 |
-| 24 [`list`](../components/mio-list/mio-list.uvue) | 分组说明与内容布局 | 静态容器核对行反馈归属 | 核对偏好是否都归行 | [待核对](#列表与行内操作) |
-| 25 [`list-item`](../components/mio-list-item/mio-list-item.uvue) | 长标题、描述和内嵌操作 | 按压转滚动时取消 | 分隔线、缩进与按压开关 | [待核对](#列表与行内操作) |
-| 26 [`menu`](../components/mio-menu/mio-menu.uvue) | 独立菜单原位切换、弹层逐级返回 | [Collapse 揭示异步内容并同步面板高度](#menu-异步加载) | `motion` 已接入，轻震待核对 | [待验证](#菜单与预览) · Codex-Menu · 2026-12-27 |
-| 27 [`popover`](../components/mio-popover/mio-popover.uvue) | 预览、锚点与异步关闭 | 开合和重定位 | 宽度与自适应恢复 | [待核对](#菜单与预览) |
+| 24 [`list`](../components/mio-list/mio-list.uvue) | [分组、数据与动态高度虚拟滚动](#list-与-listitem) | 框架负责滚动和回弹 | `variant` | [待验证](#列表与行内操作) · Codex-List · 2026-12-27 |
+| 25 [`list-item`](../components/mio-list-item/mio-list-item.uvue) | [双列、上下布局和独立操作](#list-与-listitem) | 按压转滚动、禁用与回收时取消 | `motion`、按压、分隔线和缩进 | [待验证](#列表与行内操作) · Codex-List · 2026-12-27 |
+| 26 [`menu`](../components/mio-menu/mio-menu.uvue) | 独立菜单原位切换、弹层逐级返回与[分组线反馈](#各组件的分隔线待办) | [Collapse 揭示异步内容并同步面板高度](#menu-异步加载) | `motion` 已接入，轻震待核对 | [待验证](#菜单与预览) · Codex-Menu · 2026-12-27 |
+| 27 [`popover`](../components/mio-popover/mio-popover.uvue) | [锚点刷新、原侧展开与异步关闭隔离](#popover-弹出层)、[子菜单返回行底线](#各组件的分隔线待办) | 面板和子层开合、预览归位、拖动回弹 | `motion`、`contentWidth`，0 恢复自适应 | [待验证](#菜单与预览) · Codex-Popover · 2026-12-27 |
 
 **批末联测**　在列表中按下后转为滚动，核对波纹取消。打开多级菜单，检查子面板定位、收展和异步换项。
 
@@ -353,13 +353,37 @@
 - **复测入口**　在[按钮](../pages/component/button.uvue)与 [Tag](../pages/component/tag.uvue) 的交互预览中选择 `solid`，让 Tag 保持选中。分别按住黑色和亮黄，切换胶囊圆角、明暗主题，核对高亮方向与边缘裁切。两个示例页已通过五端编译。Edge 159 在 375px 浅色和 320px 深色下核对了选项换行，两种底色按压后均能在取消时恢复。
 - **验证边界**　全库 1,684 项测试、主题与发布包检查、独立安装包五端编译通过。Android 原生对照 16 组和 Motion 6,103 个采样点通过。鸿蒙仅编译，微信视图层、各端真机流畅度与功耗待测。旧 Android 自定义基座需按[安装说明](./mio-ui.md#平台能力与回退)重建。
 
+### List 与 ListItem
+
+2026-12-27，Codex-List。从[分组示例](../pages/component/list.uvue)底部进入[数据与虚拟滚动](../pages/component/list-data.uvue)。[接入说明](./mio-ui.md#列表与列表项)包含普通插槽、数组、稳定键与跳转示例。
+
+- **分组与内容**　默认圆角卡片，可选贴边平铺和透明。组标题、右侧操作和组底说明在内容外。行内支持说明、辅助文字、数字 0、必填、禁用、上下布局和箭头方向。自定义头像后的分隔线跟随标题列。`#action` 中的开关单独响应。首页、组件目录、独立菜单和侧滑示例已联测。
+- **滚动与复用**　`virtual` 配合 `items` 和 `#item` 使用。App、Web 使用内置列表，微信按[实测高度维护可见窗口](../skills/cross-platform-pitfalls/references/weixin.md#list-view-编译成-scroll-view)。列表与 RefreshScroll 共用[刷新头](../shared/mio/refresh-header.uvue)、[刷新和翻页逻辑](../shared/mio/refresh-request.ts)及 LoadMore 页脚。换源与移除回调会使旧请求失效。数据示例独占纵向滚动，避免外层页面接走下拉。
+- **动态内容复测**　微信开发者工具验证[子项独立换高和连续定位](../skills/cross-platform-pitfalls/references/weixin.md#虚拟行独立换高与滚动位置补偿)。Chrome 以一万条数据复测下拉、松手、刷新结果、触底和自绘底色行的鼠标按压。行内展开状态仍由示例页按键维护。
+- **交互与配置**　[行按压](../components/mio-list-item/core/press.ts)复用公共反馈工具。Android 常规模式优先用系统波纹，必要动效只保留按压底色。回收、滚动和系统取消时停止反馈。`list.variant` 和 `listItem.motion`、`hover`、`divider`、`dividerInset` 已测配置逐层撤销、显式 false 和 0。数据与交互状态留给实例。
+- **按压分隔线**　[List](../components/mio-list/core/dividers.ts) 管理首行与相邻行，[ListItem](../components/mio-list-item/mio-list-item.uvue) 按标题列绘制顶线。连续按相邻行时，共用的线等两次反馈都结束后恢复。Web 明暗主题复测组件目录、行底色、三种外观和独立开关。iOS 27.2 模拟器复测按压取消与复用。微信开发者工具复测头插、换序、按住时远跳再返回，换项后取消旧触点。
+- **分隔线开销**　默认只读数据行按下标绘制，不登记联动。自定义行只在挂载期间登记，普通 Web 和微信默认插槽直接用相邻选择器。用一万条数据、32 个已挂载行模拟 App 视口，连续发送 1,000 次滚动事件，分隔线没有查询锚点、读取邻行或修改可见状态。按下中间行只更新两行，同批四次复用只核对一次首行锚点。
+- **开销**　iPhone 17e 模拟器单独测 1 万条混合高度数据。此测试视口挂载 8 个行实例，连续跳转记录到 40 次回收和 40 次复用，移除列表时 8 个实例全部卸载。Web 只在主动定位时短时修正，微信按窗口和内容更新批量测量。静止时未观察到持续查询。实际实例数随视口和平台变化，真机发热与功耗待测。
+- **验证边界**　[列表回归](../scripts/mio-tests/list.mjs)、[按压回归](../scripts/mio-tests/press-feedback.mjs)、配置类型和发布包检查通过。完整 App 与独立安装工程均已五端编译。iOS 仍需真机核对[远距离定位的短暂空白](../skills/cross-platform-pitfalls/references/ios.md#list-view-跨段定位偶发短暂空白)。Android、鸿蒙与微信需实测拖动、回收、异步增高和下拉交接。
+
+#### 各组件的分隔线待办
+
+以下事项留到各组件下一轮打磨时评估。普通列表优先组合 `mio-list`，特殊布局保留独立行，暂不抽取公共分隔线工具。
+
+| 组件 | 建议与复测场景 |
+| --- | --- |
+| Sheet、RefreshScroll | [Sheet 示例](../pages/component/sheet.uvue)有 8 组独立行，[刷新抽屉示例](../pages/component/demo-refresh-scroll-sheet.uvue)有 1 组。可在原滚动容器内仅用 `<mio-list variant="transparent">` 包住连续行，去掉按下标判断首线的逻辑。优先检查「选择制作公司」按压时上下线融合，其余行保留 `:hover="false"`。复测玻璃底色、自然高度增删行和刷新分页。 |
+| Menu、Popover | [菜单选项](../components/mio-menu/parts/menu-rows.uvue)保留按选项和分组绘制的行底线，分别核对滑选、滚动轻点与取消时的高亮和恢复。[共享返回行](../shared/mio/menu-return.uvue)保留通栏底线，检查[子菜单](../components/mio-popover/parts/popover-submenu.uvue)固定与随内容滚动两种布局。ButtonMenu、ContextMenu 的自绘分支随 Menu 联测。 |
+| SwipeAction | [侧滑示例](../pages/component/swipe-action.uvue)已有 List，内层 ListItem 保持 `:divider="false"`。由 [SwipeAction](../components/mio-swipe-action/mio-swipe-action.uvue) 管理行底线，复测按压、转为侧滑、取消和删除后的末行。 |
+| ResizeTransition | [增删行示例](../pages/component/resize-transition.uvue)的[离场行](../styles/demo.scss)依赖绝对定位与溢出显示。先保留现状，调整过渡时检查 List 内容区是否提前裁掉离场行。 |
+
 ### 第七批 头像与图片
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 28 [`avatar-group`](../components/mio-avatar-group/mio-avatar-group.uvue) | [计数命中、成员变化与名片](#avatargroup-头像组) | 长队收拢、变径折返与静态锚点 | [P5c](./mio-config-provider.md#p5b-与-p5c-验证记录) 组内继承、显式零值与动效偏好 | [待验证](#内容与布局) · Codex-AvatarGroup · 2026-12-27 |
-| 29 [`swiper`](../components/mio-swiper/mio-swiper.uvue) | 有界翻页、循环与 Tabs 联动 | 拖动折返和吸附接管 | 动效偏好不改变逻辑页 | [待核对](#导航与翻页) |
-| 30 [`tabs`](../components/mio-tabs/mio-tabs.uvue) | 长标题、禁用页与动态换项 | 指示器与轮播折返同步 | 样式、选中色与边缘渐隐 | [待核对](#导航与翻页) |
+| 28 [`avatar-group`](../components/mio-avatar-group/mio-avatar-group.uvue) | [计数命中、成员变化与名片](#avatargroup-头像组) | 长队收拢、变径折返与静态锚点。仅网格高度[评估 `mio-collapse`](#收展迁移建议) | [P5c](./mio-config-provider.md#p5b-与-p5c-验证记录) 组内继承、显式零值与动效偏好 | [待验证](#内容与布局) · Codex-AvatarGroup · 2026-12-27 |
+| 29 [`swiper`](../components/mio-swiper/mio-swiper.uvue) | [有界翻页、全屏、循环与 Tabs 联动](#swiper-轮播) | 原生跟手、边缘回弹、四边指示器与拖动快选 | `motion` `frameRate` `bounce` `indicatorDraggable` | [待验证](#导航与翻页) · Codex-Swiper · 2026-12-27 |
+| 30 [`tabs`](../components/mio-tabs/mio-tabs.uvue) | [长标题、换项、禁用页和空态](#tabs-标签栏) | 点选、居中与轮播接管 | `motion`、`disabled`、`variant`、`activeColor`、`edgeFade` | [待验证](#导航与翻页) · Codex-Tabs · 2026-12-27 |
 | 31 [`image-cropper`](../components/mio-image-cropper/mio-image-cropper.uvue) | [触摸接管、换图重试与 iOS 导出](#imagecropper-图片裁剪) | 原生选区联动，减动保留直接操作 | `motion` 与 `frameRate` | [待验证](#加载与图片) · Codex-ImageCropper · 2026-12-27 |
 
 **批末联测**　用 [Tabs 示例](../pages/component/tabs.uvue)验证滑动中反向、禁用页、窗口变宽和动态换项。核对最终页、指示器与事件次数。串联裁剪、换图、加载失败和头像回退。复测 Badge 定位、头像组计数配色、展开与成员名片，再核对焦点和触区。
@@ -372,6 +396,48 @@
 - **Motion 与配置**　改变 `max` 时按当前头像和箭头的可见帧接续。名片按实际生效的聚焦轮廓定位，系统减少动态效果和局部 `essential` 都能让动效立即落位。沿用组内尺寸、间距、层级和外观继承，未新增配置字段。
 - **性能与验证**　先做脚本驱动对照再压缩离屏行程，固定 264px 视口下百人队尾收拢从 100 人参与降至 13 人，完整展开仍保留全部成员。独立安装工程五端编译通过，Web、iOS 模拟器、微信开发者工具完成交互复测。真机手势、帧率和功耗待验。
 - **收尾复查**　无效坐标和正在退场的计数项不会触发误选，页面滚动会取消等待量测的手势，旧刷新不会移动新昵称。横滚组在头像回落时收拢，直接复用已绑定的成员。专项 89 项、全库 1799 项、配置类型和两种包依赖检查通过。收尾改动重新验证了五端编译和 Web 触摸交互。
+
+### Swiper 轮播
+
+2026-12-27，Codex-Swiper。[用法](./mio-swiper.md) · [示例](../pages/component/swiper.uvue) · [轮播回归](../scripts/mio-tests/swiper.mjs) · [日历回归](../scripts/mio-tests/calendar.mjs)。
+
+- **交互**　全屏示例沿用 [HTML](./prototypes/swiper.html) 的四张海报，支持平移、视差、叠化、斜切、叠卡。非循环首尾可回弹。平移与视差可设置页间距，静止时内容仍铺满。日历保留有界页号、受控回位和三页缓存。Tabs 可以按连续位置跟随手指，落稳后回到选中值。
+- **翻页指示**　内置刻度支持四边和拖动预览，松手只提交最后一页。超过完整展示长度后依次使用 7 格、5 格和数字。数字复用 CountTo，预览期间直接更新。自定义插槽优先。
+- **Motion 与配置**　Android、iOS 和鸿蒙由[单轴跟手](../shared/mio/motion/gesture/axis-follow.ts)驱动[页与图层](../components/mio-swiper/core/stage.ts)。松手时将累计位移与吸附起点一起提交，保留受控回位和中途折返。旧基座不支持时用脚本采样。应用、平台、局部和实例可覆盖 `motion`、`frameRate`、`bounce`、`indicatorDraggable`。减少动态效果时保留平移，停用回弹、增强转场、图层动画和指示器的装饰动效。
+- **性能与功耗**　平移与视差复用三个页位，快速预览时直接移入已预载的相邻页。模拟连续十次相邻翻页及双向折返，页面和指示器的原生场景没有重建。[原生联动测试](../scripts/mio-tests/swiper-native.mjs)未订阅 `progress` 时，按下及连续 150 个移动样本只回传按下和主轴锁定，未重建场景。单页无运动场景，按住或隐藏时停表，卸载后测试时钟无残留帧。在两个模拟器上，拖动中故意占用脚本 820ms，原生触摸采样也出现停顿。进度监听中应避免耗时工作。
+- **平台**　iOS 将初始可见性与运动目标分开，微信按真实视图路径补齐作用域插槽的图层登记。Web 验证窗口旋转、指针和触摸、减少动态效果、自动播放、日历和 Tabs。真机需复测首次大图解码、快速折返、滚动交接、刷新率与持续播放功耗。
+- **回归**　Swiper 23 组、日历 39 组、全库 1852 项、配置类型和两种包的依赖检查通过。iOS 27.2 和 Android 15 模拟器复测五种转场、全屏切换、横竖翻月、Tabs、日期格起拖与点选、年份分页、12 月上限和脚本回退。iOS 另测窄窗口与指示器，Android 另测含禁用项的 Tabs。仅安装发布包的 Web 宿主和微信开发者工具的覆盖范围见下表。
+
+#### Tabs 标签栏
+
+- **点选**　[指示器和自动居中](../components/mio-tabs/core/tabs-marker.ts)共用 Motion 数值轨道，180ms 内移动和拉伸，指示器保留 100ms 轻微回弹。中途改选从当前画面接续，手动浏览标题栏可单独接管滚动。切到必要动效、系统减少动态效果或离页时直接落位。
+- **联动**　[Swiper](./mio-swiper.md#tabs-联动) 的程序翻页动画从起点报告进度。即使接管时页号未变，Tabs 也会取消本地动画，轮播经过整数页时不再触发回弹。跨页中途返回原页会恢复正常邻页，修复下一次拖动跳页。
+- **配置**　[五个字段](./mio-ui.md#标签栏动效与轮播联动)均支持应用、局部、平台与实例覆盖和撤销。整组禁用时可以横滑浏览，标题和自定义插槽共用禁用状态。显式传 `false` 可撤销继承的禁用或渐隐。
+- **标题与触区**　[布局](../components/mio-tabs/core/tabs-layout.ts)按实际滚动窗口限宽，默认单行省略，两侧各留 20px 渐隐空间。自定义标题按实测宽度定位。轨道先变宽再居中，避免[滚动被旧上限截断](../skills/cross-platform-pitfalls/references/web.md#加长标题后滚动在旧轨道末端停住)。单字、数字和空标题的触区至少 44×44px，双字标题仍为 54×44px。示例按钮在 280～540px 视口下可完整阅读。
+- **换项**　按稳定的 `value` 匹配选中项和布局，丢弃过期读数。选中项被禁用或移除后由调用方决定去向。[示例](../pages/component/tabs.uvue)选取相邻可用项，没有可选项时显示空态。等量重排时通过 Swiper 的 `reset-key` 结束[旧触点](../skills/cross-platform-pitfalls/references/weixin.md#等量换项后旧触点继续翻页)和动画。
+- **开销**　Chrome 159 同一组 4 个标签栏、31 个标签、含超长标题的首屏，窗口和标题的布局读取从 469 次降到 97 次，尺寸观察器从 35 个降到 4 个。独立包示例连续静置 620ms 未新增布局读取。离页断开观察并停止动画，卸载撤销重试。真机温升和功耗待测。
+- **回归**　[19 组组件与示例用例](../scripts/mio-tests/tabs.mjs)、[5 组渐隐用例](../scripts/mio-tests/tabs-edge.mjs)和 [2 组轮播等量换项用例](../scripts/mio-tests/swiper.mjs)通过。前一轮 Motion 联测在 Chrome 159 的 390px 视口下对照轮播位移与标题中心，8 段点击和折返采样 307 帧，中心最大偏差小于 0.1px。另测反向触摸和[旧滚动目标回写](../skills/cross-platform-pitfalls/references/web.md#标签栏快速折返后跳回旧的滚动位置)。
+
+#### Swiper 与 Tabs 原生联动
+
+2026-12-27，真机反馈，待处理。打开[轮播翻页](../pages/component/swiper.uvue)，全屏 Hero 滑动流畅。点「收起」，在「月份与 Tabs」中来回拖动，标题跟随较慢，蓝线偶尔横跳。录屏 4.18～4.25 秒，月份文字持续左移，蓝线中心在画面中的横坐标约为 295 → 290 → 295 px。
+
+- **现有证据**　用[原生场景测试工具](../scripts/mio-tests/swiper-native.mjs)模拟同一段 150 次移动。松手前，未订阅 `progress` 时只有 2 次手势通知，订阅后另有 145 次进度回传。次数反映通信量，真机上各环节耗时待测。
+- **排查方向**　[Tabs](../components/mio-tabs/core/tabs-marker.ts) 同时更新标题栏的 `scroll-left` 和指示条的 `left`、`width`。先核对两者是否同帧生效。仅修正蓝线可先在 Tabs 内处理，居中段固定指示条中心，两端按滚动边界移动。
+
+**后续改造**　以下五项均待验证。目标是让支持原生场景的 App 用同一个进度更新页面、标题和指示条。默认联动无需逐帧经过 JS，JS 负责布局变化、选中状态和业务事件。显式订阅 `@progress` 时仍按现有约定回传。
+
+| 项目 | 当前实现 | 拟采用的方案 | 预计难度 |
+| --- | --- | --- | --- |
+| 独立点选 | [Motion 数值轨道](../shared/mio/motion/core/number-track.ts)逐帧回调，Vue 更新视图 | 用原生场景播放点选动画。中途改选从当前位置接续，轮播接管时停止本地动画 | 低 |
+| 指示条移动、伸缩与回弹 | Vue 写入 `left` 和 `width` | 复用 `x`、`scaleX` 和弹簧动画。只在独立点选时回弹，跟手时与标题同帧定位 | 低 |
+| 标题栏自动滚动 | [Tabs](../components/mio-tabs/mio-tabs.uvue) 通过 `scroll-left` 控制滚动 | 优先评估为 Motion 增加原生滚动位置绑定。备选为平移标题轨道，需验证手动横滑、惯性与自动居中的交接 | 高 |
+| 标题文字颜色渐变 | JS 按选中权重混色，更新[文字样式](../components/mio-tabs/parts/tab-label.uvue) | 优先评估在原生场景中按进度插值文字颜色。备选为两层文字交替改变透明度，需核对字形清晰度、节点开销和重复朗读 | 中 |
+| Swiper 联动 | [Swiper](../components/mio-swiper/core/stage.ts) 通过 `@progress` 回传，页面再将 `:progress` 传给 Tabs | Swiper 共享连续页位，Tabs 将标题和指示条绑定到同一场景。可选共享对象的接口待定，保留现有事件、属性和旧基座回退 | 中 |
+
+**Motion 能力边界**　当前[场景绑定](./mio-motion-scene.md#通用执行层用法)支持位移、缩放和透明度，尚不能直接绑定滚动位置或文字颜色。两项扩展按通用能力评估，供其他组件复用。
+
+**验收**　同一真机、同一月份示例对照关闭进度订阅、现有联动和原生联动，记录跨层回调次数和实际帧间隔。慢拖、快甩、反向重抓及首尾切换时指示条不横跳，标题与页面同步。复测连续点选、明暗主题、禁用项、频道重排、全屏 Hero 和日历翻月。
 
 ### ImageCropper 图片裁剪
 
@@ -387,7 +453,7 @@
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 32 [`sheet`](../components/mio-sheet/mio-sheet.uvue) | 键盘、滚动与关闭入口 | 拖动交接和回弹 | 边距、圆角与关闭按钮 | [待核对](#弹层与提示) |
+| 32 [`sheet`](../components/mio-sheet/mio-sheet.uvue) | 键盘、滚动、关闭入口与[示例列表分组](#各组件的分隔线待办) | 拖动交接和回弹 | 边距、圆角与关闭按钮 | [待核对](#弹层与提示) |
 | 33 [`sheet-stack`](../components/mio-sheet-stack/mio-sheet-stack.uvue) | 多层返回与操作范围 | 层间联动和中断 | 层间偏移及撤销 | [待核对](#弹层与提示) |
 | 34 [`tooltip`](../components/mio-tooltip/mio-tooltip.uvue) | 锚点定位和边界避让 | 快速显隐、离页清理 | 位置、偏移与禁用 | [待核对](#弹层与提示) |
 | 35 [`transition`](../components/mio-transition/mio-transition.uvue) | 盘点剩余调用方 | 迁出旧显隐路径后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
@@ -396,22 +462,22 @@
 
 ### 第九批 菜单与预览
 
-本批推迟到首发后。以下保留候选场景。
+PopoverTrigger 提前与 Popover 联测，保留原编号。ButtonMenu 和 ContextMenu 留到首发后。
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 36 [`popover-trigger`](../components/mio-popover-trigger/mio-popover-trigger.uvue)（源码） | 长按与普通点击区分 | 抬升取消和滚动让位 | 长按禁用与轻震 | [待核对](#菜单与预览) |
+| 36 [`popover-trigger`](../components/mio-popover-trigger/mio-popover-trigger.uvue) | 轻点身份、滚动让位和 Android 预排版 | 原卡浮起、回落反向和预览接手 | `disabled`、`motion`、`haptic` | [待验证](#popovertrigger-长按触发器) · Codex-Popover · 2026-12-27 |
 | 37 [`button-menu`](../components/mio-button-menu/mio-button-menu.uvue)（源码） | 空菜单、加载和原生回退 | [触发按钮已核对](#button-按钮) | 复用 Button 的默认配置，显式属性优先 | [菜单待核对](#菜单与预览) |
 | 38 [`context-menu`](../components/mio-context-menu/mio-context-menu.uvue)（源码） | 预览位置与操作取消 | 核对预览和菜单联动 | 内容宽度与撤销 | [待核对](#菜单与预览) |
 
-**批末联测**　检查锚点重定位、长按转滑选、进入子菜单和异步返回。三项清单外组件在源码工程验证，另查发布包内的 Popover 与 Menu 能独立运行。
+**批末联测**　用独立发布包组合 PopoverTrigger、Popover 和 Menu，检查锚点重定位、长按转滑选、进入子菜单和异步返回。ButtonMenu 与 ContextMenu 在源码工程验证。
 
 ### 第十批 布局与导航
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 39 [`card`](../components/mio-card/mio-card.uvue) | 封面、内距与右侧操作 | 按压与选中状态分离 | hover 显式关闭与撤销 | [待核对](#输入与操作) |
-| 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | 确认、加载、取消与移除 | 侧滑、回位和列表补位 | 禁用、分隔线与展开中撤销 | [待核对](#列表与行内操作) |
+| 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | 确认、加载、取消、移除与[行底线反馈](#各组件的分隔线待办) | 保留横向侧滑和回位，建议将[整行移除迁至 `mio-collapse`](#收展迁移建议) | 禁用、分隔线与展开中撤销 | [待核对](#列表与行内操作) |
 | 41 [`segmented`](../components/mio-segmented/mio-segmented.uvue) | 系统与自绘切换 | 指示器跟手与吸附 | 形状、弹性与轻震 | [待核对](#导航与翻页) |
 | 42 [`steps`](../components/mio-steps/mio-steps.uvue) | 步骤变化与状态表达 | 快速跨步和反向 | 必要动效仍显示当前步骤 | [待核对](#导航与翻页) |
 
@@ -422,8 +488,8 @@
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 43 [`reaction`](../components/mio-reaction/mio-reaction.uvue) | 点赞撤回与快速切换 | 粒子重入和回位 | 颜色、粒子与轻震 | [待核对](#数值与互动) |
-| 44 [`tree`](../components/mio-tree/mio-tree.uvue) | 重复提交、异步子节点与半选 | 嵌套收展、重入与高度联动 | 只读、搜索框尺寸及动效 | [待核对](#选择与分组) |
-| 45 [`resize-transition`](../components/mio-resize-transition/mio-resize-transition.uvue) | 核对 Tree、Menu 等依赖 | 收展迁至使用方后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
+| 44 [`tree`](../components/mio-tree/mio-tree.uvue) | 重复提交、异步子节点与半选 | 第十一批建议将[分支收展迁至 `mio-collapse`](#收展迁移建议)，验证嵌套与滚动区高度联动 | 只读、搜索框尺寸及动效 | [待核对](#选择与分组) |
+| 45 [`resize-transition`](../components/mio-resize-transition/mio-resize-transition.uvue) | 核对 Tree、Menu 等依赖与[示例离场行裁切](#各组件的分隔线待办) | [调用方迁至 `mio-collapse`](#收展迁移建议)并回归后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
 | 新增 [`collapse`](../components/mio-collapse/mio-collapse.uvue) | 完整收展、保留部分高度、动态内容与嵌套 | [等高替换与逐帧通知](./mio-ui.md#内容替换与逐帧通知)，折返从当前高度接续 | `motion`、`duration`、`stiffness`、`damping`、`velocity` | [弹簧配置验证](#collapse-折叠容器) |
 
 **批末联测**　检查连续点赞和保存失败回退。对照 Tree 的外层高度通知与 Menu 的直接引用，验证异步换项、嵌套收展和快速折返。调用方迁移及[高度过渡示例](../pages/component/resize-transition.uvue)回归完成前保留兼容路径。
@@ -444,6 +510,21 @@
 
 - [模拟时钟回归](../scripts/mio-tests/collapse.mjs)连续替换 20 次，除初次布局外每次只读一次尺寸，插槽节点保持不变，卸载后帧订阅和尺寸监听均归零。五个编译分支分别连续换文 30 次，全程最多一条轨道。未测真机温度和功耗。
 - Web、iOS 27.2 模拟器和微信开发者工具运行独立安装包，核对 52 → 52px、52 → 156px 途中改到 208px、连续替换、自动量测、关闭动效和卸载取消。微信的[订阅识别方式](../skills/cross-platform-pitfalls/references/weixin.md#自定义逐帧事件在子组件参数中不可见)需在更换框架版本后复测。Android 和鸿蒙运行待验。
+
+#### 收展迁移建议
+
+各组件在自己的打磨批次评估接入 `mio-collapse`，只给同一段高度安排一次动画。[Text 行内收展](#text-分阶段打磨)和 [Menu 异步揭示](#menu-异步加载)已迁移。
+
+| 组件 | 迁移范围 | 回归重点 |
+| --- | --- | --- |
+| [Menu](../components/mio-menu/core/menu-sections.ts) | 加载行和结果复用同一个 Collapse，常驻行和返回行放在外面 | 同高替换、横排换行、相邻和交错返回、微信旧高度通知、Popover 定位、子面板、ButtonMenu 与 ContextMenu |
+| [AvatarGroup](../components/mio-avatar-group/core/motion.ts) | 仅评估网格增减行时的外层占位。头像重排、错峰和单行横滚沿用组内动画 | 检查头像上移、昵称和名片锚点是否被裁切，收拢中折返时下方内容能否平稳跟随 |
+| [SwipeAction](../components/mio-swipe-action/core/swipe-gear.ts) | 建议用 `mio-collapse` 收起删除行，按实际行高起步。保留横向手势、确认态和 `remove()` 的 Promise 接口 | 用收起完成通知代替固定计时，核对多行内容、相邻行补位、关闭动效与中途卸载，确保每次调用仅完成一次 |
+| [Tree](../components/mio-tree/core/tree-bake.ts) | 留到第十一批。建议按分支处理收展，统一滚动区高度与外层通知，避免每个节点都启动一条轨道 | 检查筛选、级联与异步增补、快速折返、空态、达到 `maxHeight` 后的滚动和外层嵌套 |
+
+Menu 以 `revealKey` 区分加载行与结果。勾选和换行沿用原来的版本。`contentHeight` 始终传区段行高之和，普通弹层和子菜单通过 `maxRevealHeight` 传入区段的可见上限。Collapse 在同一轮揭示结束时恢复全高，中途换文从当前占位接续。Menu 汇总 `resize-frame` 给出的当前占位，供 [Popover 定位](../components/mio-popover/core/popover-visibility.ts)和子面板使用。长菜单可以滚动，短菜单恢复滑选。微信外层仍使用旧过渡容器时，只通知实际高度增量，时长为零。
+
+保留 `mio-resize-transition`，待 Tree、Menu 的旧高度通知依赖解除，再核对[高度过渡示例](../pages/component/resize-transition.uvue)、[Motion 对照页](../pages/component/motion/reference.uvue)及对应测试。
 
 ### 第十二批 滚轮与日期
 
@@ -494,7 +575,7 @@
 
 - 用同一组应用配置贯穿各组，再局部覆盖、逐层撤销。检查配置入口在跨页、缓存和重新挂载时的表现。
 - 选能串起多批组件的操作。例如在抽屉内刷新列表、侧滑后操作开关，再关闭并重开抽屉，核对手势交接、异步回写、动画清理和配置恢复。
-- 对照[发布前验收](./mio-ui.md#发布前验收)检查独立工程。首发跳过第 9 批的专项验收，检查完整包没有引入它们的类型或运行依赖。
+- 对照[发布前验收](./mio-ui.md#发布前验收)检查独立工程。核对长按预览可独立安装，完整包没有引入 ButtonMenu 和 ContextMenu 的类型或运行依赖。
 
 ## 五端记录
 
@@ -531,8 +612,8 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
-| `list` | 待 | 待 | 待 | 待 | 待 |
-| `list-item` | 待 | 待 | 待 | 待 | 待 |
+| [`list`](#list-与-listitem) | 27.2 模拟器下拉、分页重试、万条跳转和复用通过，跨段偶发空白一帧 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | Edge 159 明暗窄屏、换源、取消下拉和首尾跳转通过 | WXML 编译与发行包逻辑层模拟通过，待真机 |
+| [`list-item`](#list-与-listitem) | 27.2 模拟器开关、整行、转滚动、展开及复用通过 | 编译和波纹取消脚本通过，待实测 | 字节码编译通过，待实测 | Edge 159 图标缩进、长文、独立操作与禁用通过 | 发行包模拟展开、收起和索引更新通过，待真机 |
 | [`switch`](../pages/component/switch.uvue) | 26.5 模拟器尺寸通过，待真机 | 12 真机尺寸通过，待拖动 | 已编译，待实测 | Chrome 159 尺寸和异步确认通过 | 开发者工具 3.18.2 尺寸和异步确认通过，待真机 |
 | `swipe-action` | 待 | 待 | 待 | 待 | 待 |
 
@@ -566,9 +647,10 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
 | `segmented` | 待 | 待 | 待 | 待 | 待 |
-| `tabs` | 待 | 待 | 待 | 待 | 待 |
+| [`tabs` 边缘渐隐](./mio-ui.md#标签栏边缘渐隐) | iOS 27.2 模拟器核对 App 渐变底图与玻璃胶囊。另用 UIKit 宿主验证原生蒙版，3 倍屏下满宽渐隐最外 11 列与彩条完全一致，第 12 列色差最多 2/255。待真机 | Android 15 模拟器核对渐变底图与长标题两端，待真机 | 未签名 HAP 构建通过，待设备 | Chrome 159 验证[渐进模糊与普通渐隐](./prototypes/tabs.html)、明暗渐变背景、首尾、宽度切换、边缘起拖和点选。2 倍屏下满宽渐隐最外 8 列与底图完全一致，已用实色前景对照。待 Safari 实测 | 开发者工具 3.18.1 核对默认蒙版、局部关闭与撤销，[回退逻辑](../scripts/mio-tests/tabs-edge.mjs)通过，待真机 |
+| [`tabs` 动效与轮播](#tabs-标签栏) | iOS 27.2 模拟器用独立包验证玻璃胶囊、加长、头插、反转、移除、禁用、清空与恢复，待真机 | Android 15 模拟器 390×860 验证点选、拖动、长标题、增删重排、禁用和空态，待真机 | HBuilderV 5.38 未签名 HAP 构建通过，待设备 | Chrome 159 明暗模式，320～540px 验证点选、反向拖动、跨页打断、手动横滑后居中、长标题、动态换项、配置撤销和减少动态效果。待移动 Safari | 开发者工具 3.18.1，375px 验证长标题、增删重排、配置撤销与触摸事件注入。真机触摸和滚动交接待验 |
 | `steps` | 待 | 待 | 待 | 待 | 待 |
-| `swiper` | 待 | 待 | 待 | 待 | 待 |
+| [`swiper`](#swiper-轮播) | iOS 27.2 模拟器验证五种转场、全屏底栏、原生快选、Tabs 与日历，待真机 | Android 15 模拟器验证原生跟手、指示器换型与快选、Tabs 与日历，待真机 | HAP 构建和 ArkTS 逻辑通过，待设备实测 | Chrome 触摸、鼠标、四边快选、边界和 Tabs 联动通过 | 开发者工具 3.18.1 验证重进页面、插槽、图层、注入拖动和短边切换数字，待真机 |
 
 ### 日期与滚轮
 
@@ -594,11 +676,34 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
-| `popover` | 待 | 待 | 待 | 待 | 待 |
-| `popover-trigger` | 待 | 待 | 待 | 待 | 待 |
+| [`popover`](#popover-弹出层) | 27.2 模拟器核对改宽、移位、玻璃预览与原卡恢复 | 字节码编译通过，脚本覆盖原卡交接 | 字节码编译通过，待实测 | Chrome 159 核对明暗窄屏、滚动、逐级返回与延迟关闭 | 编译及 WXML、WXSS 检查通过，待实测 |
+| [`popover-trigger`](#popovertrigger-长按触发器) | 27.2 模拟器核对轻点、玻璃预览、选中归位、禁用与必要动效 | 字节码编译通过，脚本覆盖慢量测和预排版撤销 | 字节码编译通过，待实测 | Chrome 159 核对触摸、鼠标、滑选、滚动让位、系统减少动效与后台恢复 | 编译及 WXML、WXS、WXSS 检查通过，待实测 |
 | [`menu`](#menu-异步加载) | 27.2 模拟器核对混排、同高、零时长和中途重载 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | Edge 159 核对独立菜单、混排、子面板和减少动效 | 开发者工具 3.18.1 核对揭示高度、滑选恢复和上方弹层定位 |
 | `button-menu` | 27.2 模拟器核对原生按钮、长标题、加载和回退 | 15 模拟器核对[窄列锚点](../skills/cross-platform-pitfalls/references/android.md#窄列里的按钮菜单超出屏幕)、加载、展开与选择 | 已编译，待实测 | Edge 159 核对配置、长标题、选项和锚点 | 已编译，待实测 |
 | `context-menu` | 待 | 待 | 待 | 待 | 待 |
+
+#### PopoverTrigger 长按触发器
+
+2026-12-27，Codex-Popover。第 9 批提前纳入首发。[长按预览](../pages/component/popover-trigger.uvue)里的 12 张卡片共用一个控制器和预览。滑选和撤回操作集中在[长按菜单](../pages/component/context-menu.uvue)，见[独立安装用法](./mio-ui.md#长按预览)。
+
+- **手势与交接**　[触摸和鼠标回归](../scripts/mio-tests/popover-trigger.mjs)覆盖松手后换卡、禁用时滑动、离页、多指、迟到量测和重按。Android 预读跨过 700ms 时，原卡量测由两次降到一次。预排版已释放时，重新建立滑选，已卸载的菜单无法再操作原卡。
+- **动效与配置**　[Motion 数值轨道](../components/mio-popover-trigger/core/trigger-motion.ts)仅负责原卡缩放，复用 Popover 的定位、遮罩、预览、子菜单和滑选。[配置用例](../scripts/mio-tests/config-popover-trigger.mjs)覆盖应用、局部、平台、实例和撤销，系统减少动效也会中断回落。iOS 原生菜单由 UIKit 接管，绑定切换用脚本验证。
+- **独立运行**　Chrome 159 验证 320px 暗色、触摸滑入子菜单、桌面鼠标移出、页面切后台和恢复。回落中换卡，新条目首帧为原尺寸。连续按压 4 次再打开一次预览，另外 11 张卡片的内容样式写入均为 0，回落完成后没有继续写入。iPhone 17e / iOS 27.2 模拟器[干净安装](../skills/cross-platform-pitfalls/references/ios.md#模拟器覆盖安装后仍显示旧页面)后，轻点记一集，再分别用点选和按住滑选「撤回一集」，进度 8 → 9 → 8 → 7，每次原卡均恢复。
+- **检查范围**　触发器、Popover、配置、手势、原生菜单和子菜单联测 221 项，全库 1784 项，配置类型和两种包的依赖检查通过。HBuilderV 5.38 Alpha 下，安装 Mio UI 的独立示例与单装 Mio Motion 的数值轨道示例均通过五端编译。
+- **待补**　Android、鸿蒙与微信仍需运行实测，重点核对列表滚动让位、低帧率时原卡交接与连续滑选。未实测真机触感、温升或功耗。
+
+#### Popover 弹出层
+
+2026-12-27，Codex-Popover。[配置与重定位示例](../pages/component/popover.uvue)可切换必要动效、自适应宽度和按钮位置。[普通弹出层与动态锚点](./mio-ui.md#普通弹出层与动态锚点)说明插槽、实例引用与控制器的用法。
+
+- **操作与恢复**　[默认插槽](../components/mio-popover/core/popover-visibility.ts)和菜单自动收起只关闭本轮面板。复用同一请求、退场中重开及回调中切换内容均已验证。关闭通知异常仍释放遮罩，原卡恢复时同步取消也只通知一次。
+- **离页与重挂**　Chrome 切换标签页后，关闭回调尝试再打开会返回 `false`，返回原标签页仍可手动打开。自动化覆盖离页、卸载后延迟打开和 Android 切换控制器后旧预排版失效。
+- **动效**　[Motion 数值轨道](../components/mio-popover/core/popover-motion.ts)驱动根面板、子层、预览与遮罩。面板默认入场 250ms，前 160ms 减速展开，后 90ms 平滑回落。关闭回弹时用完整入场时间展开。普通面板落定后开放点击，退场仍为 110ms。长按菜单延迟 48ms 展开，首指可在入场中滑选。新点击等面板和 300ms 的预览都到位后开放。切换到必要动效会完成当前开合，Android 保留原卡交接的两帧。
+- **长短列表回弹**　短菜单保留 1.027 倍峰值。长菜单按缩放原点到上下边缘的较大距离计算峰值，远端最多回弹 8px，避免到达安全边界后停住。Chrome 在 390×844 窗口对照「按需滚动」的 3 集和 24 集。长列表侧向展开时峰顶连续 4 帧缩放相同的问题已消失，按钮上移后列表底边也未超出窗口。
+- **定位**　Chrome 159 在 375×640 的窗口里逐帧测量片单由三行增至五行。顶部保持 430px，外框随内容增高到 202px 后启用滚动。与预期可见高度的最大偏差从 25.28px 降至 0。另测 320px 深色窄屏、长列表滚动至最后一集、遮罩拦截、系统减少动态效果与三级菜单。
+- **换边与刷新**　同一窗口下，按钮顶边位于 540px 时，下方只够放一行。加载完成换到上方，面板底边保持在 532px，展开到 260px 的过程中采样 50 帧均未覆盖按钮。同一轮调用 10 次 `refresh()` 只读一次锚点。[定位回归](../scripts/mio-tests/popover.mjs)覆盖首次入场和展示期间旧坐标晚回。
+- **配置与资源**　[配置回归](../scripts/mio-tests/config-popover.mjs)覆盖应用、平台、局部和实例撤销，[按钮菜单联测](../scripts/mio-tests/submenus.mjs)验证根面板和子菜单继承同一份动效配置。Chrome 实测关闭回弹后峰值为 1，改为 180ms 后可单独恢复回弹。连续 20 轮开关、反向、隐藏与卸载后，动画订阅和尺寸监听均归零。
+- **独立安装**　HBuilderV 5.38 Alpha 下，UI 示例与独立 Motion 包均通过五端编译。微信 57 个组件标签都解析到对应入口。iPhone 17e / iOS 27.2 模拟器验证宽度 252 → 自适应 168 → 局部 192px，按钮右移后仍贴边。明暗主题下分别检查玻璃预览、原卡恢复和入场中切换必要动效。各端真机触感、帧稳定性和功耗待复测。
 
 #### Menu 异步加载
 
@@ -693,11 +798,11 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 ## 工期与周计划
 
-截至 2026-12-27，首发存量 57 个组件中已有 23 个完成首轮打磨，剩余 34 个。按 12 月 21 日至 25 日平均每天 3.2 个的速度估算，剩余约需 11 个开发日。下表为复杂手势、表单和批内联测另留了时间。
+截至 2026-12-27，[首发存量](./todo.md#开发顺序与工期) 58 个组件中，前 31 项及提前联测的 PopoverTrigger 共 32 个完成首轮打磨，剩余 26 个。下表为复杂手势、表单和批内联测另留了时间。
 
 | 剩余工作 | 预计开发日 | 复核重点 |
 | --- | --- | --- |
-| 第 6 批剩余项和第 7 批 | 2～3 | 从 List 开始，联测列表行与菜单的按压反馈、头像组和裁剪器 |
+| 第 7 批联测复核 | 2～3 | 轮播与 Tabs 的真机跟手、裁剪器和头像组联测 |
 | 第 8、10、11 批 | 4～5 | 多层手势、菜单异步返回、树的高度通知与旧过渡兼容 |
 | 第 12～15 批 | 6～8 | 日期边界、连续改值、组约束、键盘与提交 |
 

@@ -6,7 +6,7 @@
 
 ## Mio UI 首发范围
 
-以当前[发布清单](../scripts/mio-components.json)的 57 个组件为基础，拟新增下列 15 个公开组件，目标共 72 个。最终数量取决于子组件拆分和旧过渡组件的兼容评估。仅开发完成并通过验收的组件进入打包清单。
+[发布清单](../scripts/mio-components.json)包括原有组件中的 58 项，含提前接入的 [PopoverTrigger](./mio-component-polish.md#popovertrigger-长按触发器)。[Collapse](./mio-component-polish.md#collapse-折叠容器) 等新增组件单独统计。下表拟新增 15 个公开组件，若迁移后移除旧高度过渡，预计在现有清单上净增 14 个。最终数量取决于子组件拆分和旧过渡组件的兼容评估。仅开发完成并通过验收的组件进入打包清单。
 
 | 顺序 | 拟新增组件 | 首发验收场景 |
 | --- | --- | --- |
@@ -30,7 +30,7 @@
 
 | 工作 | 开发日 |
 | --- | ---: |
-| [剩余 34 个存量组件打磨](./mio-component-polish.md#工期与周计划) | 12～16 |
+| [剩余 29 个存量组件打磨](./mio-component-polish.md#工期与周计划) | 12～16 |
 | Form、FormItem、Textarea | 3～4 |
 | Navbar、Tabbar、TabbarItem | 2～3 |
 | Popup、ActionSheet、Toast | 2～3 |
@@ -53,6 +53,7 @@
 
 ### 专项复测与扩展
 
+- [ ] **Motion 原生场景扩展**　结合 [Tabs 五项改造](./mio-component-polish.md#swiper-与-tabs-原生联动)，评估通用的滚动位置绑定和文字颜色插值。对比标题轨道平移、双层文字淡入淡出两种备选做法，核对手势交接、文字清晰度及额外开销。
 - [ ] **鸿蒙刷新率复测**　补测 120 Hz 设备、不同系统版本、连续切换前后台与实际呈现间隔。
 - [ ] **Slider 管道真机复测**　在高刷 iPhone 上重编含 `mio-native-motion` 的基座，按住「音量」或「跟手 → G」，核对「Motion · iOS 手势 + 管道」。慢推、反向、吸附途中松手，再单独切换 G 的日志复测。微信真机检查补点与页面滚动。
 - [ ] **扫光真机复测**　重编含 `mio-native-motion` 的 iOS 基座，在「动效调试 → 扫光」与移动浏览器、微信真机对照。检查暗色下底字和亮带的可辨度、暂停换主题时的位置、循环接缝、慢放反向和离页重入。iOS 缺少插件或强制兼容时应保留静态原文。
@@ -136,9 +137,9 @@
 
 ### 开发顺序与工期
 
-截至 2026-12-27，前五批和第六批的 [Ripple](./mio-component-polish.md#ripple-按压反馈) 已完成首轮打磨（23/57）。下一项是[第六批的 24 List](./mio-component-polish.md#第六批-列表与菜单基础)。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
+截至 2026-12-27，前 31 项已完成首轮打磨。[30 Tabs](./mio-component-polish.md#tabs-标签栏) 已补齐配置、长标题和动态换项。下一项为 [32 Sheet](./mio-component-polish.md#第八批-弹层与提示)。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
 
-保留仓库 60 个组件的 15 批编号。首发打磨其中 57 个，跳过第 9 批。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
+保留原有 60 个组件的 15 批编号。首发打磨其中 58 个，第 9 批的 PopoverTrigger 提前与 Popover 联测。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
 | 批次与验收表 | 批内顺序 | 为什么这样排 |
 | --- | --- | --- |
@@ -150,7 +151,7 @@
 | [06 列表与菜单基础](./mio-component-polish.md#第六批-列表与菜单基础) | Ripple、List、ListItem、Menu、Popover | ListItem 使用 Ripple，Menu 复用 ListItem，Popover 的子面板使用 Menu |
 | [07 头像与图片](./mio-component-polish.md#第七批-头像与图片) | AvatarGroup、Swiper、Tabs、ImageCropper | AvatarGroup 依赖 Avatar 与 Popover。先联测 Swiper 和 Tabs，再复测裁剪器 |
 | [08 弹层与提示](./mio-component-polish.md#第八批-弹层与提示) | Sheet、SheetStack、Tooltip、Transition | 抽屉复用 Mask、Button 和 RefreshScroll。最后核对旧显隐路径 |
-| [09 菜单与预览](./mio-component-polish.md#第九批-菜单与预览) | PopoverTrigger、ButtonMenu、ContextMenu | 愿望池，首发跳过，保留原编号 |
+| [09 菜单与预览](./mio-component-polish.md#第九批-菜单与预览) | PopoverTrigger、ButtonMenu、ContextMenu | PopoverTrigger 提前纳入首发，另两项保留在愿望池 |
 | [10 布局与导航](./mio-component-polish.md#第十批-布局与导航) | Card、SwipeAction、Segmented、Steps | 复用前面批次的列表行、分隔线与加载提示，检查横向手势和翻页 |
 | [11 其他交互与收展](./mio-component-polish.md#第十一批-其他交互与收展) | Reaction、Tree、ResizeTransition | 复核点赞反馈。Tree 和第 6 批 Menu 的收展都验证后，再评估旧高度过渡 |
 | [12 滚轮与日期](./mio-component-polish.md#第十二批-滚轮与日期) | WheelPicker、WheelPickerView、TimePicker、Calendar、DatetimePicker | 单列滚轮支撑多列与时间选择。Calendar 复用 Swiper，日期和时间最后合并 |
@@ -166,32 +167,33 @@
 - [ ] **[CodeInput 验证码输入](../pages/component/code-input.uvue)**　现有数字格、掩码、粘贴和完成事件。补自动聚焦、主动收起键盘、禁用、光标动效和错误反馈。检查提交时能否锁定输入，失败后能否重新输入并再次提交。
 - [ ] **[Checkbox 与 CheckboxGroup 复选框](../pages/component/checkbox.uvue)**　选项值目前只支持字符串，示例自行维护全选和反选。补半选、全选与反选、选择数量上下限、数字值、自定义颜色和形状。检查批量选择时能否保留禁用项的状态，以及连续勾选时的动效。
 - [ ] **[Radio 与 RadioGroup 单选框](../pages/component/radio.uvue)**　只读目前由组控制。评估独立只读、按选项数组生成、颜色与形状定制。核对选中动效和触感，避免重复点选、滚动取消或外部改值时多次反馈。
-- [ ] **[List 与 ListItem 列表](../pages/component/list.uvue)**　现有标题、右侧值和图标适合单行设置项。补描述行、必填标记、禁用态、上下布局、辅助信息和组底说明。长标题与长值并存时保留操作位，区分整行点击和内嵌控件的触区。
+- [x] **[List 与 ListItem 列表](../pages/component/list.uvue)**　已补平铺分组、组底说明、描述、必填、禁用、上下布局、辅助信息和独立操作区。[动态高度虚拟滚动](./mio-ui.md#动态高度虚拟滚动)支持一万条混合高度示例、定位、刷新和分页重试。[平台记录与复测范围](./mio-component-polish.md#list-与-listitem)。
 - [ ] **[Tree 树形控件](../pages/component/tree.uvue)**　现有[默认部门](../components/user-setup/UserSetupDefaultDept.uvue)场景以筛选、单选和行内加载为主。补节点禁用、受控展开、复选、父子联动与半选、异步加载子节点及失败重试、自定义节点。区分空树和无匹配。先测大量节点下的首屏、筛选和展开性能，再决定渲染策略。
 
 ### 针对性增强
 
-- [ ] 核对 iOS 裁剪导出尺寸。在 3 倍屏模拟器上将头像 `outputSize` 设为 512，原版与 Motion 版都返回 513 × 513。验证时同时核对请求尺寸、`confirm` 返回值和文件实际像素，参见[对照记录](./mio-motion.md#图片裁剪)。
+- [ ] 在 iOS 真机上用相册大图复测裁剪的文件像素、方向与画质。三倍屏模拟器已修复 512 导出为 513 的偏差，头像 512 × 512 与 4∶3 的 2048 × 1536 均已核对请求、`confirm` 和成品文件，见[裁剪记录](./mio-component-polish.md#imagecropper-图片裁剪)。
 
 - [ ] Badge 真机验收　补测微信运行时、App 真机角标裁切、连续改值、动效偏好与功耗。
 - [ ] Tag 真机验收　补测滚动取消、相邻触区、原生玻璃回弹与功耗。
 - [ ] TagGroup 真机验收　补测 Android、鸿蒙、微信运行及 App 与微信真机的滚动取消、连续点按和配置切换。
 - [ ] **[Card 卡片](../pages/component/card.uvue)**　评估无内距模式、分隔线开关、封面区域和禁用态。检查选中反馈、长标题与右侧操作的排布，保留玻璃模式自定义描边的已知限制。
 - [ ] **[Text 文本](../pages/component/text.uvue)**　[五个阶段](./mio-component-polish.md#text-分阶段打磨)已支持[手机排版预设](./mio-ui.md#手机排版预设)、[行内收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)和[文案切换](./mio-ui.md#文案切换)。Motion 与动效偏好已接入。Web 与 iOS 模拟器已复测，App 和微信真机仍待验证。
-- [ ] **[Swiper 轮播](../pages/component/swiper.uvue)**　保留日历依赖的有界翻页。评估自动播放、循环、指示器、纵向轮播和连续滑动进度，验证与 Tabs 联动。
+- [x] **[Swiper 轮播](../pages/component/swiper.uvue)**　[Motion 轮播和视差图层](./mio-swiper.md)已接入。保留日历的有界翻页，支持全屏、循环、自动播放、指示器、纵向切换和 Tabs 连续联动。真机跟手与功耗见[五端记录](./mio-component-polish.md#导航与翻页)。
+- [ ] **[Swiper 与 Tabs 原生联动](./mio-component-polish.md#swiper-与-tabs-原生联动)**　真机全屏 Hero 流畅，「月份与 Tabs」拖动时蓝线偶尔横跳。后续逐项验证独立点选、指示条动效、标题滚动、文字变色和轮播联动，保留现有 `progress` 用法和日历行为。
 - [ ] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　全组件专项优化时评估由列表统一管理退场和补位，让业务直接更新数据即可移除行，同时保留单行用法。评估图标按钮、自定义操作区、单个操作禁用、全滑触发和不同展开样式。确认中途取消、二次确认、加载和移除互不冲突。
 - [ ] **[WheelPicker 与 WheelPickerView 滚轮](../pages/component/wheel-picker.uvue)**　评估整组禁用与只读、主动定位、自定义空状态和错误状态。区分用户选中、选项改变后的自动回填和外部定位。
 
 ### 已核对的行为与待办
 
-TagGroup 的改选通知已补齐。其余三项待处理，Checkbox 与 Tree 的组件行为已通过逻辑测试复现，默认部门页的保存调用和轮播联动已核对源码。
+TagGroup 的改选通知和 Tabs 的轮播联动已补齐，[联动时的指示条抖动](./mio-component-polish.md#swiper-与-tabs-原生联动)待处理。Checkbox 与 Tree 的组件行为已通过逻辑测试复现，默认部门页的保存调用已核对源码。
 
 | 场景 | 当前行为 | 改进与验收 |
 | --- | --- | --- |
 | [Checkbox](../components/mio-checkbox/mio-checkbox.uvue) 在组内漏传 `value` | 按压未被拦截，点击却不更新选值。同场景下 [Radio](../components/mio-radio/mio-radio.uvue) 已禁用 | 统一缺值时的状态和反馈，补回有效值后可正常选择 |
 | [Tree](../components/mio-tree/core/tree-model.ts) 再次点选当前节点 | 仍发出 `update:current` 和 `select`，[默认部门页](../components/user-setup/UserSetupDefaultDept.uvue)会再次调用保存 | 区分点击与值变化，兼容既有 `select` 用法。验证同值不重复保存，失败后仍能重试 |
 | [TagGroup](../components/mio-tag-group/mio-tag-group.uvue) 切换选项 | 有效改选依次发出 `update:modelValue` 和 `change` | [已验证](../scripts/mio-tests/tag-group.mjs)单选、多选、取消和外部回写，受限操作不发通知 |
-| [Tabs 与轮播联动](../pages/component/tabs.uvue) | 示例自行测量页宽、换算滑动进度和同步最终选中页 | 评估复用这段逻辑，覆盖禁用页、快速折返和容器宽度变化 |
+| [Tabs 与轮播联动](../pages/component/tabs.uvue) | 示例按稳定的频道值保留选中项，轮播提供连续页位，独立点选使用 Motion | [联测](../scripts/mio-tests/tabs.mjs)覆盖长标题、禁用页、换项、跨页折返与宽度变化。[等量重排](./mio-swiper.md#tabs-联动)会结束旧手势。各端范围见[五端记录](./mio-component-polish.md#导航与翻页) |
 
 ### 全库组合回归
 
@@ -207,7 +209,7 @@ TagGroup 的改选通知已补齐。其余三项待处理，Checkbox 与 Tree �
 - [ ] **列表与行内操作**（`list`、`list-item`、`switch`、`swipe-action`）核对长标题与右侧内容对齐、整行和内嵌操作的点击范围、原生与自绘开关的值和事件。
 - [ ] **选择与分组**（`checkbox`、`checkbox-group`、`radio`、`radio-group`、`tag`、`tag-group`、`tree`）核对独立与成组使用、选项增删、外部改值和只读状态。
 - [ ] **内容与布局**（`text`、`icon`、`badge`、`divider`、`space`、`space-item`、`avatar`、`avatar-group`）核对图文对齐、长内容换行、角标定位和图片失败回退。
-- [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`）核对分段器原生与自绘切换、长标签、动态换项、宽度变化和滑动中反向切换后的选中位置。
+- [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`）核对分段器原生与自绘切换、步骤条与联动页面。Tabs 和 Swiper 已联测长标题、换项、宽度变化和滑动折返，真机复测见[五端记录](./mio-component-polish.md#导航与翻页)。
 - [ ] **日期与滚轮**（`calendar`、`time-picker`、`datetime-picker`、`wheel-picker`、`wheel-picker-view`）核对边界值、禁用项、联动更新和取消后的选值。
 - [ ] **弹层与提示**（`mask`、`modal`、`sheet`、`sheet-stack`、`tooltip`）核对多层开关、键盘避让、异步关闭、滚动接管和离页清理。
 - [ ] **菜单与预览**（`popover`、`menu`）核对锚点定位、子菜单、异步返回和独立安装。

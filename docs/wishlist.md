@@ -22,7 +22,7 @@
 | 行内和弹出选择 | Checkbox、Radio、Picker、Select、Calendar、DatetimePicker、Cascader、ColorPicker 的输入或弹出组合。先验证共用容器 |
 | 页面与导航 | Sticky、BackTop、Sidebar、Indexes、ScrollSpy、Dropdown、Fab、FloatingBubble |
 | 弹层与反馈 | Popout、ShareSheet、Notify、Guide。优先核对系统能力和 Sheet 的可复用部分 |
-| 布局与长列表 | Grid、Layout、Row、Col、Compact、Waterfall、Accordion、Collapse、ScrollList、TreeSelect |
+| 布局与长列表 | Grid、Layout、Row、Col、Compact、Waterfall、Accordion、ScrollList、TreeSelect |
 | 展示 | NoticeBar、Timeline、纵向步骤条、Skeleton、Alert、Result、Watermark、SwiperDot。现有 Steps 用于横向流程，Text 已覆盖部分 Ellipsis、ReadMore 和 Marquee 场景 |
 | 工具与交互 | Dnd、Qrcode、Barcode、CoolIcon、ResizeSensor、SlideVerify、PuzzleVerify、RotateVerify、LuckyDraw |
 | 库级能力 | 手动切换主题、国际化、文档站、npm 分发、更多设备回归 |
