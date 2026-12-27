@@ -232,7 +232,7 @@
 		</view>
 
 		<view class="button-demo-glass">
-			<demo-rainbow-backdrop />
+			<demo-backdrop />
 			<view class="button-demo-glass-content">
 				<mio-space class="mio-overflow-visible" wrap gap="md" align="center">
 					<mio-space-item><mio-button text="普通" @click="glassClicks++" /></mio-space-item>
@@ -261,7 +261,7 @@
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import type { GlassOptions } from '@/utils/mio/components/glass'
 	import { MIO_PRIMARY, MIO_PRIMARY_DARK } from '@/utils/mio/tokens'
-	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
+	import DemoBackdrop from './demo-backdrop.uvue'
 
 	const useRootClass = ref(false)
 	const useRootStyle = ref(false)

@@ -214,7 +214,7 @@
 		</view>
 
 		<view class="demo-glass-stage">
-			<demo-rainbow-backdrop />
+			<demo-backdrop />
 			<view class="demo-groups demo-glass-content">
 				<text class="demo-prop-label">单个玻璃标签</text>
 				<view class="demo-mt-sm">
@@ -259,7 +259,7 @@
 	import type { TagGroupValue, TagOption, TagValue } from '@/components/mio-tag-group/types'
 	import { PRESET_COLORS } from '@/utils/mio/components/color'
 	import { supportsGlass } from '@/utils/mio/components/glass'
-	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
+	import DemoBackdrop from './demo-backdrop.uvue'
 
 	const dimTag = ref(false)
 	const squareTag = ref(false)

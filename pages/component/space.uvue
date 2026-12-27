@@ -7,7 +7,7 @@
 				<mio-space-item>
 					<mio-card title="交互预览" :extra="itemCount + ' 项'">
 						<view class="space-preview" :class="glassInteractive ? 'space-preview-glass' : ''">
-							<demo-rainbow-backdrop v-if="glassInteractive" />
+							<demo-backdrop v-if="glassInteractive" />
 							<scroll-view direction="horizontal" class="space-preview-content" :show-scrollbar="false">
 								<view class="space-preview-inset">
 									<text v-if="itemCount === 0" class="demo-hint">暂无标签，点击「增加一项」恢复。</text>
@@ -158,7 +158,7 @@
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
 	import type { MioConfig } from '@/shared/mio/config/index'
 	import { supportsGlass } from '@/utils/mio/components/glass'
-	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
+	import DemoBackdrop from './demo-backdrop.uvue'
 
 	const direction = ref<string>('horizontal')
 	const gap = ref('sm')

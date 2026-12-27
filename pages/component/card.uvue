@@ -28,7 +28,7 @@
 		</view>
 
 		<view class="card-preview-wrap" :class="enableGlass && glassSupported ? 'card-glass-stage' : ''">
-			<demo-rainbow-backdrop v-if="enableGlass && glassSupported" />
+			<demo-backdrop v-if="enableGlass && glassSupported" />
 			<mio-card :title="showTitle ? '配置联动卡片' : ''" :extra="showExtra ? '附加信息' : ''"
 				:footer="showFooter ? '底部说明区域' : ''" :hover="enableHover"
 				:glass="glassSupported ? { enabled: enableGlass, interactive: enableGlass } : undefined"
@@ -58,7 +58,7 @@
 			</mio-space-item>
 			<mio-space-item>
 				<view class="card-preview-wrap" :class="glassSupported ? 'card-glass-stage' : ''">
-					<demo-rainbow-backdrop v-if="glassSupported" />
+					<demo-backdrop v-if="glassSupported" />
 					<mio-card hover title="外壳样式预览" :root-class="useCustomRadius ? 'card-demo-custom-radius' : undefined"
 						:root-style="useCustomBorder ? customBorderStyle : undefined"
 						:glass="glassSupported ? { enabled: useCustomGlass } : undefined">
@@ -135,7 +135,7 @@
 		<mio-space class="mio-overflow-visible" direction="vertical" align="stretch" gap="md">
 			<mio-space-item v-for="sample in glassSamples" :key="sample.title">
 				<view class="card-glass-stage">
-					<demo-rainbow-backdrop />
+					<demo-backdrop />
 					<mio-card :title="sample.title" hover :glass="sample.glass">
 						<text class="demo-body-text">{{ glassSupported ? sample.description : '当前设备不支持原生液态玻璃，自动降级为普通卡片。' }}</text>
 					</mio-card>
@@ -149,7 +149,7 @@
 	import type { StyleValue } from 'vue'
 	import type { RadioValue } from '@/components/mio-radio/types'
 	import { supportsGlass } from '@/utils/mio/components/glass'
-	import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
+	import DemoBackdrop from './demo-backdrop.uvue'
 
 	const glassSupported = supportsGlass()
 	const showTitle = ref<boolean>(true)
@@ -182,7 +182,7 @@
 	]
 
 	const glassSamples = [
-		{ title: '静态液态玻璃', description: '透过卡片观察彩虹渐变背景的折射与通透感', glass: { enabled: true, interactive: false } },
+		{ title: '静态液态玻璃', description: '观察背景色透过卡片时的变化和边缘折射', glass: { enabled: true, interactive: false } },
 		{ title: '液态玻璃 + Q 弹', description: '按下并松开卡片，体验原生按压回弹形变', glass: { enabled: true, interactive: true } }
 	]
 </script>
