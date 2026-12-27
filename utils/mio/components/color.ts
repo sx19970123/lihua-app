@@ -394,8 +394,8 @@ export function pickTextOnTint(tint : string, backdrop : string, renderedBackgro
     return pickTextOn(mix(backdrop, parsed.color, parsed.alpha * 100), blackMinLuminance)
 }
 
-// 彩色实底的白字偏好，白字对比度 2.1∶1 对应相对亮度 0.45。普通文字仍按 4.5∶1 校正。
-const SOLID_WHITE_MIN_CONTRAST = 2.1
+// 彩色实底上偏好的黑白色至少保留 2.1∶1 的对比度，白色对应相对亮度 0.45。
+const SURFACE_MIN_CONTRAST = 2.1
 
 /** 单色和渐变共用分界。若跨明暗的渐变两种字都不达标，取最低对比度更高的一种。 */
 export function pickSolidText(from : string, to ?: string) : '#ffffff' | '#000000' | null {
@@ -409,7 +409,7 @@ export function pickSolidText(from : string, to ?: string) : '#ffffff' | '#00000
         end = luminance(last)
     }
     const white = contrast(1, Math.max(start, end))
-    if (white >= SOLID_WHITE_MIN_CONTRAST) return paper
+    if (white >= SURFACE_MIN_CONTRAST) return paper
     const black = contrast(0, Math.min(start, end))
     return black > white ? ink : paper
 }
@@ -595,10 +595,10 @@ function themePalette(dark : boolean) {
         // 选中底色透出下方材质，按下时只加深底色。
         selectionBg: alpha(foreground, dark ? 0.14 : 0.08),
         selectionActiveBg: alpha(foreground, dark ? 0.20 : 0.14),
-        rowRippleColor: rowRipple, activeBg: neutral(divider, 26),
+        rowRippleColor: foreground, activeBg: neutral(divider, 26),
         disabledColor: neutral('#b5b9bd', 26), disabledBorderColor: neutral('#d1d4d6', 38),
         disabledShallowBg: neutral(divider, 26),
-        rowPress: alpha(rowRipple, 0.5), blockPress: alpha(border, 0.5),
+        rowPress: alpha(rowRipple, 0.5), blockPress: alpha(foreground, dark ? 0.10 : 0.06),
         gradientPress: alpha(ink, 0.10),
         insetPress: alpha(dark ? rowRipple : border, 0.5),
         glassPress: alpha(foreground, dark ? 0.10 : 0.06),
@@ -608,6 +608,58 @@ function themePalette(dark : boolean) {
 
 export const lightPalette = themePalette(false)
 export const darkPalette = themePalette(true)
+
+// 外壳可能直接使用 CSS 的黑、白或透明色。组件色板传入的是已经渲染的色值。
+function feedbackTint(input : string) {
+    const value = input.trim().toLowerCase()
+    if (value === 'transparent') return { color: ink, alpha: 0 }
+    if (value === 'black' || value === 'white') return { color: value === 'black' ? ink : paper, alpha: 1 }
+    return parseTint(value)
+}
+
+/** 波纹和普通按压层共用同一选色方向。只在主题前景和当前可见底色对比不足时反转。 */
+export function prefersLightFeedback(dark : boolean, background ?: string) : boolean {
+    if (!background) return dark
+    const gradient = parseGradient(background)
+    const surface = feedbackTint(gradient ? mix(gradient.from, gradient.to, 50) : background)
+    if (surface == null || surface.alpha === 0) return dark
+    const palette = dark ? darkPalette : lightPalette
+    const visible = surface.alpha === 1 ? surface.color : mix(palette.emphasisBg, surface.color, surface.alpha * 100)
+    const rgb = hexToRgb(visible)
+    return rgb && contrast(luminance(rgb), dark ? 1 : 0) < SURFACE_MIN_CONTRAST ? !dark : dark
+}
+
+/** 近黑色板的下一档有时仍是黑色。普通按压态先与底色拉开差异，再保证文字可读。 */
+export function solidPressColor(background : string, pressed : string, foreground ?: string) : string {
+    const shade = readableColorOn(pressed, background, 1.1)
+    return foreground ? readableColorOn(shade, foreground) : shade
+}
+
+/** 普通渐变按压沿用暗色叠层，接近黑色的渐变改用等强度的亮色。 */
+export function gradientPressColor(image : string) : string {
+    return prefersLightFeedback(false, image) ? darkPalette.blockPress : lightPalette.gradientPress
+}
+
+/** Android 15 Material Button 的 colorControlHighlight 为 0x33000000 / 0x33ffffff。 */
+export function resolveRippleColor(dark : boolean, background ?: string, color ?: string, opacity ?: number) {
+    const custom = color ? feedbackTint(color) : null
+    const tint = custom != null ? resolveSeedHex(custom.color)! :
+        (prefersLightFeedback(dark, background) ? darkPalette : lightPalette).rowRippleColor
+    const strength = opacity != null && Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 0.20
+    return { color: tint, opacity: strength * (custom?.alpha ?? 1) }
+}
+
+/** 独立使用 mio-ripple 时，颜色自带的透明度和波纹透明度相乘。 */
+export function rippleFill(color : string, opacity : number) : string {
+    const tint = feedbackTint(color)
+    return tint ? alpha(tint.color, tint.alpha * opacity) : color
+}
+
+/** Android Color.parseColor 的透明度位在 RGB 之前。 */
+export function rippleArgb(tint : ReturnType<typeof resolveRippleColor>) : string {
+    const channel = Math.round(tint.opacity * 255).toString(16).padStart(2, '0')
+    return '#' + channel + tint.color.slice(1)
+}
 
 /** 保留原始色阶和按压色，只对淡底上的前景做对比度校正。 */
 export function tintTextOn(colors : ColorSet) : string {

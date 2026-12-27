@@ -1,0 +1,73 @@
+import ColorStateList from 'android.content.res.ColorStateList'
+import Color from 'android.graphics.Color'
+import ColorDrawable from 'android.graphics.drawable.ColorDrawable'
+import RippleDrawable from 'android.graphics.drawable.RippleDrawable'
+import View from 'android.view.View'
+import DecelerateInterpolator from 'android.view.animation.DecelerateInterpolator'
+import Handler from 'android.os.Handler'
+import Looper from 'android.os.Looper'
+import R from 'android.R'
+import { intArrayOf } from 'kotlin'
+
+const main = new Handler(Looper.getMainLooper())
+const pressedState = intArrayOf(R.attr.state_enabled, R.attr.state_pressed)
+const idleState = intArrayOf(R.attr.state_enabled)
+
+// 从逻辑线程进入时按触摸顺序提交，视图属性只在主线程修改。
+function onMain(action: () => void) {
+	if (Looper.myLooper() == Looper.getMainLooper()) action()
+	else main.post(() => { action() })
+}
+
+// 专用绘制层只限定矩形范围，圆角由外面的可见表面裁切。热点按原生视图尺寸换算。
+export function pressDrawable(view: View, x: number, y: number, argb: string): boolean {
+	if (!view.isAttachedToWindow()) return false
+	const tint = ColorStateList.valueOf(Color.parseColor(argb))
+	onMain(() => {
+		if (!view.isAttachedToWindow()) return
+		const old = view.getBackground()
+		const ripple = old instanceof RippleDrawable ? old as RippleDrawable
+			: new RippleDrawable(tint, null, new ColorDrawable(Color.WHITE))
+		if (old != ripple) view.setBackground(ripple)
+		else ripple.setColor(tint)
+		ripple.setHotspot(x.toFloat() * view.getWidth(), y.toFloat() * view.getHeight())
+		ripple.setState(pressedState)
+	})
+	return true
+}
+
+// 松手保留系统淡出，滚动、禁用和卸载直接结束动画。
+export function stopDrawable(view: View, cancelled: boolean) {
+	onMain(() => {
+		const ripple = view.getBackground()
+		if (ripple instanceof RippleDrawable) {
+			ripple.setState(idleState)
+			if (cancelled) ripple.jumpToCurrentState()
+		}
+	})
+}
+
+// 自绘回退的颜色已含透明度，扩散只改变视图合成属性。
+export function expandWave(view: View): boolean {
+	if (!view.isAttachedToWindow()) return false
+	onMain(() => {
+		if (!view.isAttachedToWindow()) return
+		view.setAlpha(0.0.toFloat())
+		view.setScaleX(0.02.toFloat())
+		view.setScaleY(0.02.toFloat())
+		view.animate().alpha(1.0.toFloat()).scaleX(1.0.toFloat()).scaleY(1.0.toFloat())
+			.setDuration(420.0.toLong()).setInterpolator(new DecelerateInterpolator(1.5.toFloat())).start()
+	})
+	return true
+}
+
+// 淡出作用于外层，轻点抬起时内层仍可继续扩散。
+export function fadeWave(view: View, duration: number): boolean {
+	if (!view.isAttachedToWindow()) return false
+	onMain(() => {
+		if (!view.isAttachedToWindow()) return
+		view.animate().alpha(0.0.toFloat()).setDuration(duration.toLong())
+			.setInterpolator(new DecelerateInterpolator()).start()
+	})
+	return true
+}

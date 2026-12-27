@@ -2,7 +2,7 @@
 	"id": "mio-native-ripple",
 	"displayName": "Mio UI Android 涟漪动画",
 	"version": "1.0.0",
-	"description": "在 Android 原生视图上播放涟漪的缩放和淡出。",
+	"description": "用 UTS 驱动 Android 系统涟漪，支持触点定位、取消和自绘波纹回退。",
 	"uni_modules": {
 		"dependencies": []
 	}

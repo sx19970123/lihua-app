@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**第四批数字与进度已完成首轮打磨，下一项是[第五批 · 18 Button 按钮](#第五批-基础与显隐)。** [ProgressCircle](#progresscircle-环形进度条) 已与 CountTo、CountDown、Progress 同页联测。各端编译、运行及真机缺口见[五端记录](#五端记录)。
+**[第五批 · 基础与显隐](#第五批-基础与显隐) 已完成首轮打磨。** [第六批](#第六批-列表与菜单基础)的 [Ripple](#ripple-按压反馈) 已完成首轮打磨，待补真机验证。下一项待核对的是 24 List。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
 01～17 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
 
@@ -266,13 +266,23 @@
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 18 [`button`](../components/mio-button/mio-button.uvue) | 长文案、加载与弹层出口 | 按压取消和原生反馈 | [P5a 已接入](./mio-config-provider.md#p5a-验证记录)，不读 motion | [待核对](#输入与操作) |
+| 18 [`button`](../components/mio-button/mio-button.uvue) | [长文案、加载、表单与弹层出口](#button-按钮) | 按压取消、原生反馈，冷却数字复用 CountTo | [P5a](./mio-config-provider.md#p5a-验证记录) 复测并核对菜单继承，不读 motion | [待验证](#输入与操作) · Codex-Button · 2026-12-26 |
 | 19 [`motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) | [入场落位通知、退场后重开、异步高度](#motiontransition-显隐过渡) | 折返保持插槽，离页收尾，Web 按当前帧交接 | `motionTransition.motion` 和 `frameRate` 继承与撤销 | [待验证](#动效与反馈) · Codex-MotionTransition · 2026-12-26 |
 | 20 [`mask`](../components/mio-mask/mio-mask.uvue) | [按打开顺序命中、零进度拦截、底栏分界](#mask-遮罩) | Motion 数值轨道共用帧时钟，外部进度可直接接管 | `mask.motion` 逐层继承与撤销，面板离场前保留拦截 | [待验证](#弹层与提示) · Codex-Mask · 2026-12-26 |
 | 21 [`modal`](../components/mio-modal/mio-modal.uvue) | 屏幕居中、长内容滚动和二次确认 | 退场重开、加载保护与嵌套清理 | 动效、按钮排布、顺序和确认色 | [待验证](#modal-对话框) · Codex-Modal · 2026-12-26 |
 | 22 [`avatar`](../components/mio-avatar/mio-avatar.uvue) | [文字宽度、渐变撤销、坏图回退和红点定位](#avatar-头像) | 圆角与装饰同步，插槽恢复时跳过临时内容 | [P5c](./mio-config-provider.md#p5b-与-p5c-验证记录) 尺寸、配色和动效撤销通过 | [待验证](#内容与布局) · Codex-Avatar · 2026-12-26 |
 
 **批末联测**　验证遮罩与弹窗同步、退场中重开、确认加载和单按钮退出。另测 Avatar 的坏图回退与 Badge 定位。
+
+### Button 按钮
+
+2026-12-26，Codex-Button。[示例](../pages/component/button.uvue)新增 112px 长标题、长提示倒计时、保存失败重试和表单加载。保留三档字号行高、六种外观和现有玻璃表面。普通按钮用 `glass`，系统按钮菜单仍由 [ButtonMenu](../pages/component/button-menu.uvue) 的 `use-native` 开启。
+
+- **排版与名称**　图文间距统一为 4px。窄列先让出[纯文字短标题的留白](../skills/cross-platform-pitfalls/references/android.md#横排按钮有文字宽度却看不到短标题)，长标题单行省略。加载时保留原宽度，图文按钮只替换图标。冷却数字默认等宽，优先省略两侧提示语。iOS 的小数点、时间分隔符、CountTo 前后缀和 Stepper 单位共用[自然测宽处理](../skills/cross-platform-pitfalls/references/ios.md#数值旁的单字符单位被裁切标点间距过宽)。完整操作名称和事件值保留原文。
+- **交互与表单**　拖动取消组件 `click`，保留平台的滚动和表单判定。仅在禁用、加载或冷却时清空 `form-type` 和微信 `open-type`。从普通、玻璃和表单按钮连续上拉，[iOS 模拟器](../skills/cross-platform-pitfalls/references/ios.md#按钮拖动取消后仍执行表单动作)回弹正常，[Edge 触摸模拟](../skills/cross-platform-pitfalls/references/web.md#取消点击后表单仍提交)惯性正常。两端在按钮内轻拖后仍可能提交或重置。另测键盘焦点、Enter 和空格、纯图标与动态插槽名称。[微信外层表单](../skills/cross-platform-pitfalls/references/weixin.md#自定义按钮有点击但外层表单没响应)保留关联，开放能力用[原事件回归](../scripts/mio-tests/button.mjs)，未发起真实授权。
+- **反馈与资源**　轻点和拖动都不启动恢复定时器。Android 复用系统波纹或组件回退，交互玻璃由系统绘制，加载和滚动数字由子组件驱动。Edge 159 上 60 个冷却按钮重复挂载和卸载 4 轮，没有迟到的完成通知。再跑完一轮收到 60 次通知，静止时计时、动画帧和临时失焦监听均归零。独立包切页再返回也只结算一次。
+- **配置与组合**　[按钮菜单](../scripts/mio-tests/native-button-menu.mjs)的两条路径共用 Button 的尺寸、圆角、颜色和禁用配置，覆盖显式 false、撤销、空菜单、加载及迟到操作。iOS 对照三档[系统指示器和标题](../skills/cross-platform-pitfalls/references/ios.md#系统按钮切换加载后截短原本放得下的标题)。在 320、375、414px 的 Web 窗口验证非铺满按钮与 Popover 锚点同宽。按钮默认禁用时，Modal 内置操作和 Sheet 关闭按钮仍可用，确认加载中重复点击只提交一次。
+- **验证范围**　HBuilderV 5.38.2026112503-alpha 的源码示例和独立安装工程均通过五端编译。ButtonMenu 仅在源码工程验证。各端运行情况见[输入与操作](#输入与操作)。真机读屏、连续滚动和温度功耗待测。
 
 ### MotionTransition 显隐过渡
 
@@ -314,13 +324,24 @@
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 23 [`ripple`](../components/mio-ripple/mio-ripple.uvue) | 边界裁切与触点定位 | 波纹扩散和滚动取消 | 核对绘制参数归属 | [待核对](#动效与反馈) |
+| 23 [`ripple`](../components/mio-ripple/mio-ripple.uvue) | [宿主裁切、触点定位和明暗选色](#ripple-按压反馈) | Android 系统扩散、松手淡出、滚动取消 | 复用宿主外观，无独立偏好 | [待验证](#动效与反馈) · Codex-Ripple · 2026-12-26 |
 | 24 [`list`](../components/mio-list/mio-list.uvue) | 分组说明与内容布局 | 静态容器核对行反馈归属 | 核对偏好是否都归行 | [待核对](#列表与行内操作) |
 | 25 [`list-item`](../components/mio-list-item/mio-list-item.uvue) | 长标题、描述和内嵌操作 | 按压转滚动时取消 | 分隔线、缩进与按压开关 | [待核对](#列表与行内操作) |
 | 26 [`menu`](../components/mio-menu/mio-menu.uvue) | 子菜单和滑选 | 收展与选项切换 | 动效与轻震解耦 | [待核对](#菜单与预览) |
 | 27 [`popover`](../components/mio-popover/mio-popover.uvue) | 预览、锚点与异步关闭 | 开合和重定位 | 宽度与自适应恢复 | [待核对](#菜单与预览) |
 
 **批末联测**　在列表中按下后转为滚动，核对波纹取消。打开多级菜单，检查子面板定位、收展和异步换项。
+
+### Ripple 按压反馈
+
+2026-12-26，Codex-Ripple。由 [usePressFeedback](../utils/mio/components/press-feedback.ts) 跟踪按压和取消。触区外壳裁切内部绘制层，组件只提供当前可见底色或渐变。标签的关闭区、日历标题和文字操作保留局部反馈。独立使用 `mio-ripple` 时仍支持 `clipRadius` 和 `solid`。
+
+- **动效归属**　Android [UTS](../uni_modules/mio-native-ripple/utssdk/app-android/drawable.uts) 驱动系统 RippleDrawable。普通松手保留系统淡出，滑动、禁用和卸载立即取消。原生路径没有脚本逐帧更新。列表和日历可回退到自绘波纹，其他触区可回退到自身按压态。
+- **颜色**　[原生对照](../scripts/mio-tests/ripple-android.kt) 在 Android 15 模拟器上测得浅色、深色 Material 按钮高亮分别为 `#33000000`、`#33ffffff`。14 组常规底色按住后中心像素与系统一致。浅色主题纯黑底、深色主题纯白底改用反向高亮，分别得到 `#2a2a2a`、`#d4d4d4`。
+- **组合回归**　Android 15 模拟器运行独立安装的 Mio UI 包。实底与描边按钮高度均为 32、44、52px，胶囊与不等圆角无溢色，渐变切回后原色恢复。核对了 Tag 关闭区、列表、卡片、树、分段器、侧滑操作、日历与日期时间选择器。[脚本回归](../scripts/mio-tests/press-feedback.mjs) 覆盖连续点按、透明覆盖、主题切换、禁用、行删除和卸载。
+- **其他平台**　用 XCUITest 在 iPhone 17、iOS 27.2 模拟器上核对明暗主题下按钮、Tag、列表与卡片的按压和恢复。关闭反馈的行保持原色，浅色主题纯黑按钮按下变为 `#121212`。Edge 159 另测触摸转鼠标、滑动取消、树节点移除和近黑渐变。微信发行包通过 WXML、WXSS 编译，并在模拟宿主中检查了明暗主题、按下、移动和取消时逻辑层提交的样式。
+- **复测入口**　在[按钮](../pages/component/button.uvue)与 [Tag](../pages/component/tag.uvue) 的交互预览中选择 `solid`，让 Tag 保持选中。分别按住黑色和亮黄，切换胶囊圆角、明暗主题，核对高亮方向与边缘裁切。两个示例页已通过五端编译。Edge 159 在 375px 浅色和 320px 深色下核对了选项换行，两种底色按压后均能在取消时恢复。
+- **验证边界**　全库 1,684 项测试、主题与发布包检查、独立安装包五端编译通过。Android 原生对照 16 组和 Motion 6,103 个采样点通过。鸿蒙仅编译，微信视图层、各端真机流畅度与功耗待测。旧 Android 自定义基座需按[安装说明](./mio-ui.md#平台能力与回退)重建。
 
 ### 第七批 头像与图片
 
@@ -351,7 +372,7 @@
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 36 [`popover-trigger`](../components/mio-popover-trigger/mio-popover-trigger.uvue)（源码） | 长按与普通点击区分 | 抬升取消和滚动让位 | 长按禁用与轻震 | [待核对](#菜单与预览) |
-| 37 [`button-menu`](../components/mio-button-menu/mio-button-menu.uvue)（源码） | 空菜单、加载和原生回退 | 核对内置按钮反馈 | 包装层与 Button 的优先级 | [待核对](#菜单与预览) |
+| 37 [`button-menu`](../components/mio-button-menu/mio-button-menu.uvue)（源码） | 空菜单、加载和原生回退 | [触发按钮已核对](#button-按钮) | 复用 Button 的默认配置，显式属性优先 | [菜单待核对](#菜单与预览) |
 | 38 [`context-menu`](../components/mio-context-menu/mio-context-menu.uvue)（源码） | 预览位置与操作取消 | 核对预览和菜单联动 | 内容宽度与撤销 | [待核对](#菜单与预览) |
 
 **批末联测**　检查锚点重定位、长按转滑选、进入子菜单和异步返回。三项清单外组件在源码工程验证，另查发布包内的 Popover 与 Menu 能独立运行。
@@ -456,7 +477,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | --- | --- | --- | --- | --- | --- |
 | `input` | 待 | 待 | 待 | 待 | 待 |
 | `code-input` | 待 | 待 | 待 | 待 | 待 |
-| `button` | 26.5 模拟器配置通过，待真机 | 12 真机配置通过，待触摸 | 已编译，待实测 | Chrome 159 配置和点击通过 | 开发者工具 3.18.2 配置和点击通过，待真机 |
+| `button` | 26.5 模拟器配置通过，27.2 模拟器核对表单、玻璃、拖动取消和窄屏 | 12 真机配置通过，15 模拟器核对点击、加载、禁用、手势取消与表单 | 已编译，待实测 | Chrome 159 配置和点击，Edge 159 键盘、触摸、弹层与切页通过 | 开发者工具 3.18.2 配置和点击，3.18.1 表单、加载、禁用及模拟回调通过，待真机授权 |
 | `card` | 待 | 待 | 待 | 待 | 待 |
 
 ### 列表与行内操作
@@ -529,7 +550,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | `popover` | 待 | 待 | 待 | 待 | 待 |
 | `popover-trigger` | 待 | 待 | 待 | 待 | 待 |
 | `menu` | 待 | 待 | 待 | 待 | 待 |
-| `button-menu` | 待 | 待 | 待 | 待 | 待 |
+| `button-menu` | 27.2 模拟器核对原生按钮、长标题、加载和回退 | 15 模拟器核对[窄列锚点](../skills/cross-platform-pitfalls/references/android.md#窄列里的按钮菜单超出屏幕)、加载、展开与选择 | 已编译，待实测 | Edge 159 核对配置、长标题、选项和锚点 | 已编译，待实测 |
 | `context-menu` | 待 | 待 | 待 | 待 | 待 |
 
 ### 加载与图片
@@ -575,7 +596,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
-| `ripple` | 待 | 待 | 待 | 待 | 待 |
+| [`ripple`](#ripple-按压反馈) | iOS 27.2 模拟器明暗主题按压和恢复通过，待真机 | Android 15 模拟器原生对照和组件按压通过，待真机 | 字节码编译通过，待运行 | Edge 159 触摸、鼠标、滑动取消与明暗切换通过 | 编译和模拟宿主逻辑层检查通过，待视图层实测 |
 | `transition` | 待 | 待 | 待 | 待 | 待 |
 | [`motion-transition`](#motiontransition-显隐过渡) | 模拟器通用时钟、UIKit 回归通过 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 显隐、折返与偏好切换通过 | 编译和逻辑层提交对照通过，待运行 |
 | `resize-transition` | 待 | 待 | 待 | 待 | 待 |
@@ -616,12 +637,12 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 ## 工期与周计划
 
-截至 2026-12-26，首发存量 57 个组件中已有 17 个完成首轮，剩余 40 个。12 月 21 日至 25 日完成 16 个，按这 5 天平均每天 3.2 个估算，剩余约需 13 天。后续包含复杂手势与表单，分批工期另留复核时间。
+截至 2026-12-27，首发存量 57 个组件中已有 23 个完成首轮打磨，剩余 34 个。按 12 月 21 日至 25 日平均每天 3.2 个的速度估算，剩余约需 11 个开发日。下表为复杂手势、表单和批内联测另留了时间。
 
 | 剩余工作 | 预计开发日 | 复核重点 |
 | --- | --- | --- |
-| 第 5～7 批 | 4～5 | 复用配置试点与 Motion 迁移结果，联测弹窗、菜单、头像组和裁剪器 |
+| 第 6 批剩余项和第 7 批 | 2～3 | 从 List 开始，联测列表行与菜单的按压反馈、头像组和裁剪器 |
 | 第 8、10、11 批 | 4～5 | 多层手势、菜单异步返回、树的高度通知与旧过渡兼容 |
 | 第 12～15 批 | 6～8 | 日期边界、连续改值、组约束、键盘与提交 |
 
-存量首轮打磨预计还需 **14～18 个开发日**。新增组件和全库回归统一计入[首发工期](./todo.md#首发工期)，含存量真机复测及独立交付检查。
+存量首轮打磨预计还需 **12～16 个开发日**。新增组件和全库回归统一计入[首发工期](./todo.md#首发工期)，含存量真机复测及独立交付检查。

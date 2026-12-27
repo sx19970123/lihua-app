@@ -71,6 +71,17 @@ test('CountTo 使用内置计数和滚动时长，格式切换不重播', async 
     assert.deepEqual(events, [['finish'], ['finish']])
 })
 
+test('自然测宽只适配 iOS 的独立非数字字符', async () => {
+    for (const platform of ['APP-IOS', 'APP-ANDROID', 'APP-HARMONY', 'WEB', 'MP-WEIXIN']) {
+        const targets = new Set(platform.startsWith('APP-') ? ['APP', platform] : [platform])
+        const { naturalWidthText } = await import(mioSource('shared/mio/number-style.ts', targets))
+        for (const text of ['%', 'W', '¥', '-', ':', '.', ',']) {
+            assert.equal(naturalWidthText(text), platform === 'APP-IOS' ? text + '\u200b' : text)
+        }
+        for (const text of ['', '0', '9', '/100', 'm²', '秒后重发', '%\u200b']) assert.equal(naturalWidthText(text), text)
+    }
+})
+
 test('等宽数字逐格显示，符号保留原文，格宽只随字号变化', async t => {
     const { props, state } = await mount(t, 'shared/mio/tabular-number.uvue', {
         text: '-1, 010.08', textStyle: { fontSize: '25px', color: 'red' }

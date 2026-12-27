@@ -7,8 +7,8 @@
 	<mio-popover v-if="!nativeActive" :anchor-block="props.block" :content-width="216" :glass="props.glass">
 		<template #anchor="{ open, close }">
 			<mio-button :text="props.text" :icon="props.icon" :aria-label="props.ariaLabel"
-				:type="props.type" :variant="props.variant" :size="props.size" :color="props.color"
-				:round="props.round" :block="props.block" :disabled="blocked" :loading="props.loading"
+				:type="props.type" :variant="props.variant" :size="size" :color="color"
+				:round="round" :block="props.block" :disabled="disabled" :loading="props.loading"
 				:root-class="props.rootClass" :root-style="props.rootStyle" :glass="props.glass"
 				@click="show(open, close)" />
 		</template>
@@ -19,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+	import { useButtonConfig } from '@/components/mio-button/index'
 	import { hasMenuEntries } from '../mio-menu/core/layout'
 	import type { MioMenuOption } from '../mio-menu/types'
 	import type { MioButtonMenuProps } from './types'
@@ -32,7 +33,7 @@
 	// #endif
 
 	defineOptions({ inheritAttrs: false, externalClasses: ['root-class'] })
-	const props = defineProps<MioButtonMenuProps>()
+	const props = withDefaults(defineProps<MioButtonMenuProps>(), { round: undefined, disabled: undefined })
 	const emit = defineEmits<{
 		/** 进入任意一级子菜单时通知页面，可按需加载子项。 */
 		(e: 'expand', option: MioMenuOption): void
@@ -40,7 +41,10 @@
 		(e: 'select', option: MioMenuOption): void
 	}>()
 
-	const blocked = computed(() => props.disabled || props.loading || !hasMenuEntries(props.menuOptions))
+	const config = useButtonConfig(props)
+	const { size, color, round } = config
+	const disabled = computed(() => config.disabled.value || !hasMenuEntries(props.menuOptions))
+	const blocked = computed(() => disabled.value || !!props.loading)
 	let closeMenu: (() => void) | null = null
 
 	// #ifdef APP-IOS
@@ -50,7 +54,7 @@
 	const theme = useMioTheme()
 	const failed = ref(false)
 	const nativeModel = computed(() => supported && props.useNative && !failed.value && activeMenu.value == null
-		? nativeMenu(props, theme.isDark, blocked.value) : null)
+		? nativeMenu(props, config, theme.isDark, blocked.value) : null)
 	const nativeActive = computed(() => nativeModel.value != null)
 	watch(() => props.useNative, () => { failed.value = false })
 	watch(nativeActive, active => { if (active) closeMenu = null })

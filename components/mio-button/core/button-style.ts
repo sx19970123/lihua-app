@@ -1,8 +1,10 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
-import { darkPalette, lightPalette, readableColorOn, resolveColors, solidLabelColors, tintTextOn } from '@/utils/mio/components/color'
-import { normalizeStyleObject } from '@/utils/mio/components/style'
-import { isTransparentTint, resolvePressedTint } from '@/utils/mio/components/color'
+import {
+	darkPalette, gradientPressColor, isTransparentTint, lightPalette, readableColorOn, resolveColors,
+	resolvePressedTint, solidLabelColors, solidPressColor, tintTextOn
+} from '@/utils/mio/components/color'
+import { normalizeStyleObject, surfaceBackground } from '@/utils/mio/components/style'
 import { resolveGlassForeground, resolveGlassOptions } from '@/utils/mio/components/glass'
 import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 import type { ButtonProps, ButtonType, ButtonVariant } from '../types'
@@ -123,14 +125,14 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 	})
 	const labelStyle = computed(() => 'color:' + foreground.value)
 	const linkLineStyle = computed(() => 'background-color:' + foreground.value)
+	const fillColor = computed(() => rule.value.fill === 'tint' ? palette.value?.tintBg : solid.value?.background)
 	const fillStyle = computed(() => {
 		const colors = palette.value
 		if (!plain.value || rule.value.fill === 'none') return ''
 		const prefix = 'background-color:'
 		if (disabled.value) return prefix + 'var(--mio-disabled-shallow-bg)'
 		if (colors == null) return prefix + 'var(--mio-secondary-bg)'
-		const background = rule.value.fill === 'tint' ? colors.tintBg : solid.value?.background
-		return prefix + (background ?? 'transparent')
+		return prefix + (fillColor.value ?? 'transparent')
 	})
 	const feedbackStyle = computed(() => {
 		if (glassOverlayPressable.value) {
@@ -138,15 +140,23 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 		}
 		if (blocked.value || !plain.value || rule.value.feedback === 'content') return ''
 		const prefix = 'background-color:'
-		if (gradientStyle.value !== '') return prefix + 'var(--mio-gradient-press)'
+		const colors = palette.value
+		if (colors?.backgroundImage) return prefix + gradientPressColor(colors.backgroundImage)
 		if (rule.value.feedback === 'overlay') {
 			return prefix + 'var(--mio-row-press)'
 		}
-		const colors = palette.value
 		const background = rule.value.fill === 'tint' ? colors?.tintBgHover : colors?.press
-		return prefix + (background ? readableColorOn(background, foreground.value) : 'var(--mio-secondary-active-bg)')
+		if (!background) return prefix + 'var(--mio-secondary-active-bg)'
+		return prefix + (solid.value ? solidPressColor(solid.value.background, background, foreground.value)
+			: readableColorOn(background, foreground.value))
 	})
 	const plainRootStyle = computed(() => plain.value ? normalizeStyleObject(props.rootStyle) : undefined)
+
+	// 波纹取实际显示的渐变或填充色。透明按钮允许外壳提供底色。
+	function pressBackground() {
+		if (rule.value.fill === 'none') return surfaceBackground(plainRootStyle.value)
+		return palette.value?.backgroundImage ?? fillColor.value
+	}
 	const buttonStyle = computed(() => {
 		let border = 'transparent'
 		if (plain.value && outlined.value) {
@@ -159,7 +169,7 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 
 	return {
 		appearance, rule, color, plain, foreground, labelStyle, linkLineStyle, contentPressable,
-		gradientStyle, fillStyle, feedbackStyle, plainRootStyle, buttonStyle,
+		gradientStyle, fillStyle, feedbackStyle, plainRootStyle, buttonStyle, pressBackground,
 		resolvedGlass, glassInteractive, glassTint, pressedGlassTint
 	}
 }

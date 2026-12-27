@@ -54,6 +54,7 @@
 	// 第三级，触摸共用同一套交互，Web 补充窗口级鼠标松开和失焦处理。
 	import { computed, provide } from 'vue'
 	import { COUNT_TO_INSTANT_KEY, COUNT_TO_REPEAT_KEY } from '@/shared/mio/count-to-context'
+	import { naturalWidthText } from '@/shared/mio/number-style'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { MIO_HIT_SIZE, MIO_ICON_SIZE } from '@/utils/mio/tokens'
@@ -100,14 +101,7 @@
 	const inputType = computed(() => model.scale.value.min < 0 ? 'text' : 'digit')
 	// #endif
 	const segmented = computed(() => pill.value && !round.value)
-	const unitText = computed(() => {
-		const unit = props.unit ?? ''
-		// #ifdef APP-IOS
-		// Vapor 单字符量宽会裁掉 % 的右侧。零宽空格让它按字符串排版，不增加可见间距。
-		if (unit.length === 1) return unit + '\u200b'
-		// #endif
-		return unit
-	})
+	const unitText = computed(() => naturalWidthText(props.unit ?? ''))
 	const minus = computed(() => button(false, atMin.value, active.value === -1))
 	const plus = computed(() => button(true, atMax.value, active.value === 1))
 

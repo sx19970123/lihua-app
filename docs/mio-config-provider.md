@@ -241,7 +241,7 @@ const primary = computed(() => global.get('theme')?.primary)
 2026-12-20。[Button](../components/mio-button/mio-button.uvue) 在 setup 中调用一次 [useButtonConfig](../components/mio-button/core/button-config.ts)。每个字段用一个 computed，先读对应的 Props，缺省才调用 `config.get(...)`，最后使用组件默认值。布局、视觉层和原生按钮复用同一组计算结果。无需复制配置、监听整棵对象或新增公共 API。
 
 - `ButtonSize` 复用 `MioSize`。中档改为 `medium`，高度仍为 44px，图标仍为 18px。省略尺寸可继承，显式旧值 `default` 和非法值在运行时直接回到中档。`type="default"` 保留。复用 ButtonProps 的 ButtonMenu 仅同步原生图标的中档映射，其配置适配仍在 P6。
-- `round`、`disabled`、`opticalAlignment` 在 Props 中显式设 `default: undefined`，最终默认值依次为 false、false、true。圆角同步外壳、背景、反馈层、原生按钮与 Android 水波纹半径。光学对齐仍受铺满、内容型变体及自定义插槽约束。
+- `round`、`disabled`、`opticalAlignment` 在 Props 中显式设 `default: undefined`，最终默认值依次为 false、false、true。背景、按压层和 Android 水波纹由按钮外壳按实际圆角统一裁切。光学对齐仍受铺满、内容型变体及自定义插槽约束。
 - `color` 只从显式属性和 `button.color` 取值，两者均省略时沿用 type 对应的颜色。空字符串可覆盖上层。组件不读取 `motion`，不修改按压动效或主题生成。
 - 禁用偏好与倒计时冷却共同决定禁用外观，再叠加 loading 阻止交互。显式 `:disabled="false"` 可覆盖继承的禁用偏好，冷却和加载仍会拦截按压、点击、表单与开放能力。
 - Modal 内置操作与 Sheet 内置关闭按钮由弹层管理，避免继承 `disabled` 或 `button.disabled` 后无法退出。确认加载期间仍拦截操作，`closable` 仍控制关闭按钮是否显示。自定义插槽里的普通按钮继续继承。
@@ -393,7 +393,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `mask` | 5 | Codex-Mask · 2026-12-26 | `motion` | — | 默认覆盖 tabBar，200ms 匀速渐变 | [待验证](./mio-component-polish.md#mask-遮罩) | [MaskConfig](../components/mio-mask/types.ts) 只继承动效强度。显隐、透明、零进度拦截、局部布局、覆盖范围、时长、曲线和跟手进度由宿主控制。数值轨道不读帧率。已测逐层撤销、在播切换与外部接管，待真机 |
 | `modal` | 5 | Codex-Modal · 2026-12-26 | `motion` | `buttonLayout` `confirmVariant` `reverseButtons` | 默认自动排布，确认按钮 primary，横排在右、竖排在上 | [待验证](./mio-component-polish.md#modal-对话框) | [ModalConfig](../components/mio-modal/types.ts) 由模板和静态调用共用。局部配置包裹 ModalHost，文案、显隐、加载、回调与关闭策略留给实例 |
 | `avatar` | 5 | Codex-P5bc | `size` `motion` | `shape` `radius` `color` `background` `borderColor` `borderWidth` | 公共三档 48/64/80px，默认 64px 圆形，半径自算，secondary 配色，描边 0px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。专属尺寸还支持 xl 和像素值。排除 src、text、icon、maxLength |
-| `ripple` | 6 | — | — | — | 默认裁剪半径 0px，非实心 | 待认领 | 绘制层由调用方控制，波纹数据和节点不入配置 |
+| `ripple` | 6 | Codex-Ripple · 2026-12-26 | — | — | 跟随触区轮廓和底色，Android 波纹默认透明度 0.2 | [复用已有配置](./mio-component-polish.md#ripple-按压反馈) | 宿主负责形状、底色和交互状态。触点、节点及单次波纹参数不入配置 |
 | `list` | 6 | — | — | — | 仅承载列表内容和标题 | 待认领 | 无独立配置，行样式归 ListItem |
 | `list-item` | 6 | — | `motion` | `hover` `divider` `dividerInset` | 默认有按压反馈和分隔线，缩进随前缀自算 | 待认领 | 排除标题、值、箭头与图标 |
 | `menu` | 6 | — | `motion` `haptic` | — | 默认纵向，滑动切项时轻震，选中后关闭 | 待认领 | 排除选项及其禁用、加载状态 |
@@ -407,7 +407,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `tooltip` | 8 | — | `disabled` `motion` | `placement` `offset` `arrow` `color` | 默认上方，偏移 8px，显示箭头，对比色背景，动画开启 | 待认领 | 排除锚点、内容、可见性、触发与计时 |
 | `transition` | 8 | — | `motion` | — | 默认 modal，入场离场均开启 | 待认领 | 排除显示状态、布局和具体过渡名 |
 | `popover-trigger` | 9 | — | `disabled` `motion` `haptic` | — | 长按抬升默认放大到 1.07 倍，确认触发时轻震 | 待认领 | 发布清单外。禁用只限制长按。排除弹层实例和触发节点 |
-| `button-menu` | 9 | — | `size` `round` `disabled` | `color` | 沿用 Button 默认值，空菜单或加载时不可用 | 待认领 | 发布清单外。排除 menuOptions，核对透传和内部 Button 的优先级 |
+| `button-menu` | 9 | Codex-Button · 2026-12-26 | `size` `round` `disabled` | `color` | 触发按钮复用 Button，空菜单或加载时不可用 | [复用已有配置](./mio-component-polish.md#button-按钮) | 发布清单外。原生与回退分支已测[继承、显式 false 和撤销](../scripts/mio-tests/native-button-menu.mjs)。光学对齐仅由回退的 Button 读取。菜单选项与加载状态由实例提供 |
 | `context-menu` | 9 | — | — | `contentWidth` | 普通菜单默认宽 250px | 待认领 | 发布清单外。排除控制器、选项和回调 |
 | `card` | 10 | — | — | `hover` | 按压反馈默认关闭，卡片使用固定圆角 | 待认领 | 排除标题、选中状态和交互模式 |
 | `swipe-action` | 10 | — | `disabled` `motion` | `divider` | 默认有分隔线，操作色随操作类型 | 待认领 | 排除左右操作、加载状态和确认逻辑 |

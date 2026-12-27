@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { getCurrentInstance, h, nextTick, reactive, ref } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import { loadComponent, mioSource, mount } from './runtime.mjs'
 import { configNode, mountConfigTree, Provider } from './config-fixture.mjs'
 import { frameClock, view } from './motion-view.mjs'
@@ -315,6 +316,25 @@ test('CountDown 后台由默认读数切换为插槽，返回时仍通知跨过�
     assert.deepEqual(changes, [52])
     t.mock.timers.tick(52000)
     assert.deepEqual(changes, [52, 0])
+})
+
+test('iOS 倒计时的独立标点和单位自然测宽，单个小数位和事件文本保持原样', async t => {
+    const { state, current, change, events, tick } = await setup(t, { time: 669130, format: 'mm:ss.SS 秒后重发' })
+    const Label = await view('../shared/mio/count-down/count-down-label', {}, {
+        'mio-count-to': props => h('text', String(props.value).padStart(props['min-digits'], '0'))
+    })
+    for (const [format, raw, shown] of [
+        ['mm:ss.SS 秒后重发', '11:09.13 秒后重发', '11:\u200b09.\u200b13 秒后重发'],
+        ['mm:ss.S%', '11:09.2%', '11:\u200b09.\u200b2%\u200b'],
+        ['mm:ss[W]', '11:10W', '11:\u200b10W\u200b']
+    ]) {
+        await change({ format })
+        const html = await renderToString(h(Label, { parts: state.display.value.parts, instant: true, textStyle: {} }))
+        assert.equal(html.replace(/<[^>]*>/g, ''), shown)
+        assert.equal(current().text, raw)
+    }
+    tick(130)
+    assert.equal(events.at(-1)[1].text, '11:09W')
 })
 
 test('CountDown 切换等宽和滚动后百分秒保留前导零，按原时刻归零', async t => {

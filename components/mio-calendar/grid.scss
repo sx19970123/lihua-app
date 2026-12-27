@@ -19,6 +19,7 @@
 }
 .mio-calendar-chip {
 	position: relative;
+	overflow: hidden;
 	flex-shrink: 0;
 	justify-content: center;
 	align-items: center;

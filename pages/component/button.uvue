@@ -161,13 +161,37 @@
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
+					<mio-card title="窄屏与长文案" extra="112px">
+						<mio-space wrap gap="md" align="center">
+							<mio-space-item>
+								<view class="button-demo-narrow">
+									<mio-button icon="star" :text="longTitle" :loading="saving" @click="save" />
+								</view>
+							</mio-space-item>
+							<mio-space-item>
+								<view class="button-demo-narrow">
+									<mio-button type="link" :text="longTitle" :loading="saving" @click="save" />
+								</view>
+							</mio-space-item>
+							<mio-space-item>
+								<view class="button-demo-narrow">
+									<mio-button text="发送" block :countdown="{ deadline: retryAt, format: 'ss.SS 秒后重新发送' }"
+										@click="send" />
+								</view>
+							</mio-space-item>
+						</mio-space>
+						<text class="demo-hint">完整标题为「{{ longTitle }}」。点「发送」查看 10 秒倒计时。</text>
+					</mio-card>
+				</mio-space-item>
+				<mio-space-item>
 					<mio-card title="加载状态、禁用与输入框对齐">
 						<mio-space wrap gap="md" align="center">
-							<mio-space-item><mio-button text="点击保存" :loading="saving" @click="save" /></mio-space-item>
+							<mio-space-item><mio-button :text="saveFailed ? '重新保存' : '点击保存'" :loading="saving" @click="save" /></mio-space-item>
 							<mio-space-item><mio-button text="禁用按钮" disabled @click="disabledClicks++" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="failNext" label="模拟下次保存失败" /></mio-space-item>
 						</mio-space>
 						<view class="demo-status-bar">
-							<text class="demo-status-text">提交 {{ saveCount }} 次 · 禁用态点击 {{ disabledClicks }} 次</text>
+							<text class="demo-status-text">{{ saving ? '保存中' : saveFailed ? '保存失败，可重试' : '已提交 ' + saveCount + ' 次' }} · 禁用态点击 {{ disabledClicks }} 次</text>
 						</view>
 
 						<text class="demo-prop-label demo-mt-lg">与同档 mio-input 等高对齐（32 / 44 / 52px）</text>
@@ -187,10 +211,11 @@
 					<mio-card title="原生表单联动（form-type）">
 						<form @submit="submitCount++" @reset="resetCount++">
 							<mio-space wrap gap="md" align="center">
-								<mio-space-item><mio-button text="提交" form-type="submit" /></mio-space-item>
-								<mio-space-item><mio-button text="重置" form-type="reset" type="secondary" /></mio-space-item>
+								<mio-space-item><mio-button text="提交" form-type="submit" :loading="formLoading" /></mio-space-item>
+								<mio-space-item><mio-button text="重置" form-type="reset" type="secondary" :loading="formLoading" /></mio-space-item>
 								<mio-space-item><mio-button text="禁用提交" form-type="submit" disabled /></mio-space-item>
-								<mio-space-item><mio-button text="玻璃提交" form-type="submit" :glass="staticGlass" /></mio-space-item>
+								<mio-space-item><mio-button text="玻璃提交" form-type="submit" :loading="formLoading" :glass="staticGlass" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="formLoading" label="加载中" /></mio-space-item>
 							</mio-space>
 							<view class="demo-status-bar">
 								<text class="demo-status-text">submit {{ submitCount }} 次 · reset {{ resetCount }} 次</text>
@@ -272,6 +297,8 @@
 		{ label: '警告', value: 'warning', color: 'warning' },
 		{ label: '危险', value: 'danger', color: 'danger' },
 		{ label: '紫', value: '#722ed1', color: 'purple' },
+		{ label: '黑色', value: '#000000', color: '#000000' },
+		{ label: '亮黄', value: '#fcd34d', color: '#fcd34d' },
 		{ label: '渐变（仅 solid）', value: 'linear-gradient(to right, #3b82f6, #8b5cf6)', color: 'geekblue' }
 	]
 	const sizeSegOptions: ButtonSize[] = ['small', 'medium', 'large']
@@ -298,6 +325,11 @@
 	const primaryStaticGlass = computed<GlassOptions>(() => ({ enabled: true, tintColor: primaryTint.value }))
 	const primaryInteractiveGlass = computed<GlassOptions>(() => ({ enabled: true, interactive: true, tintColor: primaryTint.value }))
 	const saving = ref(false)
+	const longTitle = '确认并保存更改到我的所有设备'
+	const retryAt = ref(0)
+	const failNext = ref(false)
+	const saveFailed = ref(false)
+	const formLoading = ref(false)
 	const saveCount = ref(0)
 	const disabledClicks = ref(0)
 	const iconClicks = ref(0)
@@ -305,10 +337,21 @@
 	const submitCount = ref(0)
 	const resetCount = ref(0)
 	let saveTimer: ReturnType<typeof setTimeout> | null = null
+
+	// 用户主动触发后才启动倒计时。
+	function send() {
+		retryAt.value = Date.now() + 10000
+	}
+
+	// 同一次保存只能发起一次，失败后立即允许重试。
 	function save() {
+		if (saving.value) return
+		const fail = failNext.value
+		failNext.value = false
 		saveCount.value++
 		saving.value = true
 		saveTimer = setTimeout(() => {
+			saveFailed.value = fail
 			saving.value = false
 			saveTimer = null
 		}, 1200)
@@ -329,6 +372,8 @@
 		background-color: var(--mio-emphasis-bg);
 		border: 1px solid var(--mio-border-color);
 	}
+
+	.button-demo-narrow { width: 112px; }
 
 	.button-demo-form-row {
 		flex-direction: row;

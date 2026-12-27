@@ -8,7 +8,6 @@ import { mioSource } from './runtime.mjs'
 const Button = await view('mio-button/mio-button', {
     onPageHide() {}, onPageShow() {}, useMioTheme: () => ({ isDark: false })
 })
-const { MIO_RADIUS_MD } = await import(mioSource('utils/mio/tokens.ts'))
 
 function button(input = {}) {
     return configNode(Button, { text: '确认', ...input })
@@ -88,27 +87,26 @@ test('Button 显式 false、空色及旧尺寸短路配置读取，撤销后恢�
     assert.equal(reads, count + 1)
 })
 
-test('Button 圆角同步按压半径，配置色可恢复预设，光学对齐保留布局限制', async t => {
+test('Button 按压跟随外壳形状和配置底色，恢复预设时保留光学布局限制', async t => {
     const config = reactive({ round: true, button: { color: 'success', opticalAlignment: true } })
     const item = button({ type: 'default', variant: 'solid' })
     mountConfigTree(t, item.render, config)
     const { state, props } = item
-    // 读取实际交给 Android 水波纹的参数，无需启动原生动画。
-    const radii = []
-    t.mock.method(state.press, 'start', (_, layer) => radii.push(layer().radius))
-    state.onTouchStart({})
+    const round = () => state.buttonClass.value.includes('mio-button-round')
+    assert.equal(round(), true)
     const success = state.fillStyle.value
+    assert.equal('background-color:' + state.appearanceStyle.pressBackground(), success)
     props.color = 'danger'
     props.round = false
     props.block = true
     await nextTick()
-    state.onTouchStart({})
+    assert.equal(round(), false)
+    assert.equal('background-color:' + state.appearanceStyle.pressBackground(), state.fillStyle.value)
     assert.notEqual(state.fillStyle.value, success)
     assert.equal(state.pillStyle.value, '')
     Object.assign(props, { color: undefined, round: undefined, block: false })
     await nextTick()
-    state.onTouchStart({})
-    assert.deepEqual(radii, [-1, MIO_RADIUS_MD, -1])
+    assert.equal(round(), true)
     assert.equal(state.fillStyle.value, success)
     assert.notEqual(state.pillStyle.value, '')
     config.button.color = undefined

@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { h, nextTick, reactive } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import { loadComponent, mioSource, mount } from './runtime.mjs'
 import { mountConfigTree } from './config-fixture.mjs'
+import { view } from './motion-view.mjs'
 import { tabularText } from './tabular-number.mjs'
 
 // 固定系统时间，通过真实的按钮入口切换截止时间和禁用状态。
@@ -50,12 +52,33 @@ test('Button 普通点击不开始冷却，截止时间生效后阻止点击，�
     assert.deepEqual(events, [['click', 'tap'], ['countdown-finish'], ['click', 'tap']])
 })
 
-test('Button 冷却配置只切换百分秒等宽显示，不重启计时或提前放行', async t => {
+test('窄按钮只允许倒计时首尾提示语省略，保留分隔符和小数，独立倒计时不受影响', async t => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 10000 })
+    const label = await view('../shared/mio/count-down/count-down-label')
+    const hooks = { onPageHide() {}, onPageShow() {} }
+    const components = { 'count-down-label': label }
+    const Button = await view('mio-button/mio-button', hooks, components)
+    const CountDown = await view('mio-count-down/mio-count-down', hooks, components)
+    const hints = html => [...html.matchAll(/<text [^>]*mio-count-down-hint[^>]*>([^<]*)<\/text>/g)].map(m => m[1])
+    const render = format => renderToString(h(Button, {
+        countdown: { deadline: 19130, format, tabularDigits: false }
+    }))
+    const format = '剩余mm:ss.SS秒后重新发送'
+    const html = await render(format)
+    assert.deepEqual(hints(html), ['剩余', '秒后重新发送'])
+    assert.match(html, /剩余00:09\.13秒后重新发送/)
+    assert.deepEqual(hints(await render('ss.SS')), [])
+    assert.deepEqual(hints(await renderToString(h(CountDown, { time: 9130, format }))), [])
+})
+
+test('Button 冷却默认使用等宽百分秒，关闭和恢复不重启计时或提前放行', async t => {
     const countdown = { deadline: 10110, format: 's.SS 秒后重发' }
     const { state, tick, click, change, events } = await button(t, { countdown })
+    assert.deepEqual(await tabularText('button', state), ['11'])
+    await change({ countdown: { ...countdown, tabularDigits: false } })
     assert.deepEqual(await tabularText('button', state), [])
     tick(32)
-    await change({ countdown: { ...countdown, tabularDigits: true } })
+    await change({ countdown })
     assert.equal(state.labelText.value, '0.08 秒后重发')
     assert.deepEqual(await tabularText('button', state), ['08'])
     click()

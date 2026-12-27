@@ -27,17 +27,16 @@
 					@touchstart="onBtnTouchStart($event, SIDE_L, index)"
 					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_L, index)">
 				<view class="mio-drawable-ripple-layer"
-					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_L || pressedIndex !== index)
-						&& (!pressSuppressed || pressTarget?.side !== SIDE_L || pressTarget?.index !== index) ? 'mio-swipe-btn-paint-interactive' : ''"
+					:class="paintClass(SIDE_L, index)"
 					:style="paintStyle(SIDE_L, index)">
-					<view v-if="paletteAt(SIDE_L, index).image !== '' && pressedSide === SIDE_L && pressedIndex === index"
-						class="mio-drawable-ripple-layer mio-swipe-btn-gradient-pressed" />
+					<view v-if="pressed && isPressTarget(SIDE_L, index) && paletteAt(SIDE_L, index).image"
+						class="mio-drawable-ripple-layer" :style="{ backgroundColor: paletteAt(SIDE_L, index).press }" />
 				</view>
 				<!-- #ifdef APP-ANDROID -->
-				<view :id="actionRippleId(SIDE_L, index, false)" class="mio-drawable-ripple-layer mio-swipe-action-ripple"
+				<view :id="pressLayerId(actionKey(SIDE_L, index, false))" :flatten="false" class="mio-drawable-ripple-layer mio-swipe-action-ripple"
 					:class="isConfirmBar(SIDE_L, index) ? 'mio-swipe-action-ripple-out' : ''"
 					:style="actionRippleStyle(SIDE_L, index)" />
-				<view v-if="isConfirmBar(SIDE_L, index)" :id="actionRippleId(SIDE_L, index, true)"
+				<view v-if="isConfirmBar(SIDE_L, index)" :id="pressLayerId(actionKey(SIDE_L, index, true))" :flatten="false"
 					class="mio-drawable-ripple-layer" />
 				<!-- #endif -->
 				<view class="mio-swipe-btn-spinner" :class="spinnerAtL === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
@@ -51,17 +50,16 @@
 					@touchstart="onBtnTouchStart($event, SIDE_R, index)"
 					@touchmove="moveActionRipple" @touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_R, index)">
 				<view class="mio-drawable-ripple-layer"
-					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_R || pressedIndex !== index)
-						&& (!pressSuppressed || pressTarget?.side !== SIDE_R || pressTarget?.index !== index) ? 'mio-swipe-btn-paint-interactive' : ''"
+					:class="paintClass(SIDE_R, index)"
 					:style="paintStyle(SIDE_R, index)">
-					<view v-if="paletteAt(SIDE_R, index).image !== '' && pressedSide === SIDE_R && pressedIndex === index"
-						class="mio-drawable-ripple-layer mio-swipe-btn-gradient-pressed" />
+					<view v-if="pressed && isPressTarget(SIDE_R, index) && paletteAt(SIDE_R, index).image"
+						class="mio-drawable-ripple-layer" :style="{ backgroundColor: paletteAt(SIDE_R, index).press }" />
 				</view>
 				<!-- #ifdef APP-ANDROID -->
-				<view :id="actionRippleId(SIDE_R, index, false)" class="mio-drawable-ripple-layer mio-swipe-action-ripple"
+				<view :id="pressLayerId(actionKey(SIDE_R, index, false))" :flatten="false" class="mio-drawable-ripple-layer mio-swipe-action-ripple"
 					:class="isConfirmBar(SIDE_R, index) ? 'mio-swipe-action-ripple-out' : ''"
 					:style="actionRippleStyle(SIDE_R, index)" />
-				<view v-if="isConfirmBar(SIDE_R, index)" :id="actionRippleId(SIDE_R, index, true)"
+				<view v-if="isConfirmBar(SIDE_R, index)" :id="pressLayerId(actionKey(SIDE_R, index, true))" :flatten="false"
 					class="mio-drawable-ripple-layer" />
 				<!-- #endif -->
 				<view class="mio-swipe-btn-spinner" :class="spinnerAtR === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
@@ -76,11 +74,10 @@
 					@touchstart="onBtnTouchStart($event, SIDE_L, index)" @touchmove="moveActionRipple"
 					@touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_L, index)">
 				<view class="mio-drawable-ripple-layer"
-					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_L || pressedIndex !== index)
-						&& (!pressSuppressed || pressTarget?.side !== SIDE_L || pressTarget?.index !== index) ? 'mio-swipe-btn-paint-interactive' : ''"
+					:class="paintClass(SIDE_L, index)"
 					:style="paintStyle(SIDE_L, index)">
-					<view v-if="paletteAt(SIDE_L, index).image !== '' && pressedSide === SIDE_L && pressedIndex === index"
-						class="mio-drawable-ripple-layer mio-swipe-btn-gradient-pressed" />
+					<view v-if="pressed && isPressTarget(SIDE_L, index) && paletteAt(SIDE_L, index).image"
+						class="mio-drawable-ripple-layer" :style="{ backgroundColor: paletteAt(SIDE_L, index).press }" />
 				</view>
 				<view class="mio-swipe-btn-spinner" :class="spinnerAtL === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleL">
 					<mio-loading :size="MIO_ICON_SIZE.large" :color="paletteAt(SIDE_L, index).text" :paused="spinnerAtL !== index" />
@@ -93,11 +90,10 @@
 					@touchstart="onBtnTouchStart($event, SIDE_R, index)" @touchmove="moveActionRipple"
 					@touchend="endActionRipple" @touchcancel="cancelActionPress" @click="onActionClick(action, SIDE_R, index)">
 				<view class="mio-drawable-ripple-layer"
-					:class="!disabled && !loading && !removing && (pressedSide !== SIDE_R || pressedIndex !== index)
-						&& (!pressSuppressed || pressTarget?.side !== SIDE_R || pressTarget?.index !== index) ? 'mio-swipe-btn-paint-interactive' : ''"
+					:class="paintClass(SIDE_R, index)"
 					:style="paintStyle(SIDE_R, index)">
-					<view v-if="paletteAt(SIDE_R, index).image !== '' && pressedSide === SIDE_R && pressedIndex === index"
-						class="mio-drawable-ripple-layer mio-swipe-btn-gradient-pressed" />
+					<view v-if="pressed && isPressTarget(SIDE_R, index) && paletteAt(SIDE_R, index).image"
+						class="mio-drawable-ripple-layer" :style="{ backgroundColor: paletteAt(SIDE_R, index).press }" />
 				</view>
 				<view class="mio-swipe-btn-spinner" :class="spinnerAtR === index ? 'mio-swipe-btn-spinner--on' : ''" :style="spinnerStyleR">
 					<mio-loading :size="MIO_ICON_SIZE.large" :color="paletteAt(SIDE_R, index).text" :paused="spinnerAtR !== index" />
@@ -136,7 +132,7 @@
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 	import { MIO_ICON_SIZE } from '@/utils/mio/tokens'
 	import { useMioTheme } from '@/utils/mio/theme'
-	import { resolveColors, lightPalette, darkPalette } from '@/utils/mio/components/color'
+	import { resolveColors, lightPalette, darkPalette, gradientPressColor, solidPressColor } from '@/utils/mio/components/color'
 	import { createSwipeActions } from './core/swipe-actions'
 	import { clearOpen } from './core/mutex'
 	import { SIDE_L, SIDE_R } from './core/swipe-platform'
@@ -203,24 +199,31 @@
 		return {
 			base, image, text,
 			hover: colors?.hover ?? base,
-			press: colors?.press ?? base
+			press: image ? gradientPressColor(image) : solidPressColor(base, colors?.press ?? base)
 		}
 	}
 	const palettes = computed(() => [leftList.value.map(actionPalette), rightList.value.map(actionPalette)])
 	// 按所在侧和当前渲染顺序读取色板。
 	const paletteAt = (side: number, index: number) => palettes.value[side][index]
-	const press = usePressFeedback({ singleTouch: true })
+	const press = usePressFeedback({ type: 'surface' })
 	const { pressed, suppressed: pressSuppressed, move: moveActionRipple, end: endActionRipple,
 		cancel: cancelActionRipple, cancelTouch: cancelActionPress, layerId: pressLayerId } = press
 	const pressTarget = ref<{ side: number, index: number } | null>(null)
-	const pressedSide = computed(() => pressed.value ? pressTarget.value?.side ?? -1 : -1)
-	const pressedIndex = computed(() => pressed.value ? pressTarget.value?.index ?? -1 : -1)
+
+	function isPressTarget(side: number, index: number): boolean {
+		return pressTarget.value?.side === side && pressTarget.value?.index === index
+	}
+
+	// 按住或滑动取消期间，鼠标 hover 不覆盖当前按钮的反馈。
+	function paintClass(side: number, index: number): string {
+		if (props.disabled || props.loading || removing.value) return ''
+		return (pressed.value || pressSuppressed.value) && isPressTarget(side, index) ? '' : 'mio-swipe-btn-paint-interactive'
+	}
 
 	// 最上层按钮接收按压时仅替换当前按钮底色。
 	function paintStyle(side: number, index: number): string {
 		const palette = paletteAt(side, index)
-		const pressed = pressedSide.value === side && pressedIndex.value === index
-		const background = pressed ? palette.press : palette.base
+		const background = !palette.image && pressed.value && isPressTarget(side, index) ? palette.press : palette.base
 		return 'background-color:' + background + ';--mio-swipe-hover:' + palette.hover
 			+ (palette.image === '' ? '' : ';background-image:' + palette.image)
 	}
@@ -228,8 +231,8 @@
 	watch([() => props.disabled, () => props.loading, ctx.removing, ctx.confirming], cancelActionRipple)
 
 	// 生成普通按钮或确认层的波纹目标。
-	const actionRippleId = (side: number, index: number, confirm: boolean): string =>
-		pressLayerId(side + '-' + index + (confirm ? '-confirm' : '-action'))
+	const actionKey = (side: number, index: number, confirm: boolean): string =>
+		side + '-' + index + (confirm ? '-confirm' : '-action')
 
 	// 确认当前按钮是否使用独立的确认层。
 	function isConfirmBar(side: number, index: number): boolean {
@@ -255,12 +258,10 @@
 			? isConfirmBar(side, index) && !ctx.confirm.isConfirmTweening()
 			: list[index] != null
 		if (canPress && ctx.actionsReady && !props.disabled && !ctx.directBusy.value && !ctx.gear.isLocked()) {
-			if (press.start(event, () => ({
-				id: actionRippleId(side, index, isConfirmBar(side, index)),
-				color: paletteAt(side, index).text,
-				radius: 0,
-				opacity: 0.56
-			}))) pressTarget.value = { side, index }
+			const palette = paletteAt(side, index)
+			if (press.start(event, actionKey(side, index, isConfirmBar(side, index)), palette.image || palette.base)) {
+				pressTarget.value = { side, index }
+			}
 		} else {
 			cancelActionRipple()
 		}
@@ -379,8 +380,6 @@
 		align-items: center;
 		transform: translateX(999px);
 	}
-
-	.mio-swipe-btn-gradient-pressed { background-color: var(--mio-gradient-press); }
 
 	/* #ifdef WEB */
 	@media (hover: hover) {

@@ -11,12 +11,15 @@ $summary-hit-height: 36px;
 .mio-datetime-gap-sm { margin-left: var(--mio-gap-sm); }
 .mio-datetime-hit {
 	position: relative;
+	border-radius: var(--mio-radius-md);
+	overflow: hidden;
 	justify-content: center;
 	align-items: center;
 	height: $summary-hit-height;
 }
 .mio-datetime-chip {
 	position: relative;
+	overflow: hidden;
 	align-items: center;
 	justify-content: center;
 	padding: var(--mio-gap-xs) var(--mio-gap-md);

@@ -4,7 +4,7 @@
 			<text :class="[props.boxClass, props.fontClass, props.decorationClass, props.alignClass, props.selectable ? 'mio-text-selectable' : '']"
 				:style="visibleStyle" :user-select="props.selectable">{{ props.mark ? '' : visible.body }}<text v-if="props.mark"
 				class="mio-text-mark" :class="[props.fontClass, props.decorationClass]" :style="props.colorStyle">{{ visible.body }}</text><text v-if="visible.action"
-				:class="[actionClass, pressed ? 'mio-pressed-text' : '']" @touchstart="start" @touchmove="move"
+				:class="[actionClass, pressedClass]" @touchstart="start" @touchmove="move"
 				@touchend="end" @touchcancel="cancelTouch" @click.stop="toggle">{{ visible.action }}</text></text>
 		</view>
 		<view class="mio-text-probe">
@@ -83,7 +83,7 @@
 		if (!pending.value || expanded.value || layout.value) return props.colorStyle
 		return props.colorStyle + 'max-height:calc(var(--mio-leading-' + props.size + ') * ' + props.options.lines + ');overflow:hidden;'
 	})
-	const { pressed, start, move, end, cancelTouch } = usePressFeedback({ blocked: () => !visible.value.action })
+	const { pressedClass, start, move, end, cancelTouch } = usePressFeedback({ type: 'text', disabled: () => !visible.value.action })
 
 	/** 操作状态由父级回写，收展过程只改变可见区域。 */
 	function toggle() {

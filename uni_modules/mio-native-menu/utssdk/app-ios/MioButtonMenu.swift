@@ -157,13 +157,23 @@ final class SystemMenuButton: UIButton, MioMenuActions {
             return attributes
         }
         configuration = style
-        let width = spec.title.isEmpty ? spec.height :
-            ceil(sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: spec.height)).width)
+        let limit = CGSize(width: CGFloat.greatestFiniteMagnitude, height: spec.height)
+        let width = spec.title.isEmpty ? spec.height : ceil(sizeThatFits(limit).width)
         if spec.loading {
-            style.title = nil
+            // 图文按钮仅替换图标。纯文本的加载指示器在原宽度内居中。
+            if spec.icon.isEmpty { style.title = nil }
             style.image = nil
             style.showsActivityIndicator = true
             configuration = style
+            // 系统指示器可能比图标宽。差额从两侧内距均分，保留标题和原来的宿主宽度。
+            if style.title != nil {
+                let extra = ceil(sizeThatFits(limit).width) - width
+                if extra > 0 {
+                    style.contentInsets.leading = max(0, style.contentInsets.leading - extra / 2)
+                    style.contentInsets.trailing = max(0, style.contentInsets.trailing - extra / 2)
+                    configuration = style
+                }
+            }
         }
         accessibilityLabel = spec.voice
         isEnabled = !spec.disabled

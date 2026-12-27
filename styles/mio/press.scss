@@ -1,9 +1,8 @@
 @import './theme-press.generated.scss';
 /*
  * 按压反馈四等级（全仓统一维护，组件/页面 style 内 @import）。
- * 用法：hover-class 驱动 + :hover-stay-time="100"，暗色按 themeStore.isDark 选 -dark 类；
- * 类内色值须写字面量（原生驱动不走 var/@media）；
- * @import 须放在导入方自身含 background-color 的规则之后。
+ * usePressFeedback 提供按压类和保留时间。原生 hover 只读字面量。
+ * 覆盖触区底色时，本文件需要放在触区原有背景规则之后。
  */
 
 /* 行级（树行/列表行） */
@@ -21,19 +20,13 @@
 	}
 }
 
-/* 卡片级（整卡可按） */
+/* 卡片与带底色的行使用独立叠层。按表面明暗选类，深色主题内也可能是浅底。 */
 .mio-pressed-block {
 	background-color: $press-block;
 }
 
 .mio-pressed-block-dark {
 	background-color: $press-block-dark;
-}
-
-@media (prefers-color-scheme: dark) {
-	.mio-pressed-block {
-		background-color: $press-block-dark;
-	}
 }
 
 /* 灰底内嵌级（secondary-bg 灰底上的控件：分段器段、胶囊按钮组） */

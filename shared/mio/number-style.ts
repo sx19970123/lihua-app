@@ -9,6 +9,15 @@ export const MIO_DIGIT_WIDTH_EM = 0.64
 export const MIO_SIGN_WIDTH_EM = 0.45
 export const MIO_POINT_WIDTH_EM = 0.32
 
+/** 仅用于单独渲染的符号和单位，避免把量宽字符写入数值、事件和无障碍文本。 */
+export function naturalWidthText(text: string) {
+	// #ifdef APP-IOS
+	// Vapor 对单字符的量宽会撑开小数点、裁切 %。零宽空格让它按字符串自然排版。
+	if (text.length === 1 && !/\d/.test(text)) return text + '\u200b'
+	// #endif
+	return text
+}
+
 // 脚本布局和文本样式统一使用正的像素值。
 function pixels(value: string | number, fallback: number) {
 	const px = typeof value === 'string' ? Number(value.trim().replace(/px$/, '')) : value

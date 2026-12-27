@@ -203,14 +203,14 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
 
 ## 按压反馈与分隔线（styles/mio/press.scss 统一维护）
 
-- 统一用 `utils/mio/components/press-feedback.ts` 的 `usePressFeedback` 接收触摸开始、移动、结束和取消。基础控件绑定 `pressed`，有原生 hover 的容器传入 `hoverClass` 并绑定返回值。Android 波纹目标可传节点 ref 或 `layerId`，节点层继续留在组件模板里，平台选择和波纹释放交由工具处理。
-- 按压四等级（组件 style 头 `@import '@/styles/mio/press.scss'`，编译期合并进作用域）：
-  行级 `.mio-pressed-row(-dark)`、卡片级 `.mio-pressed-block(-dark)`、
-  灰底内嵌级 `.mio-pressed-inset(-dark)`（secondary-bg 灰底载体：分段器段等——
-  row/block 在该底色上各有一半场景同色不可见）、
-  文本级 `.mio-pressed-text`（opacity .5，跨亮暗免双类）。
+- 统一用 [usePressFeedback](../utils/mio/components/press-feedback.ts)。普通触区按用途传入 `type`，例如 `usePressFeedback({ type: 'row', disabled: () => !props.hover })`。将返回的 `pressedClass` 绑定到触区的 `:class`，将 `start`、`move`、`end`、`cancelTouch` 依次绑定到四个触摸事件。关闭反馈不拦截点击。
+- [列表行](../components/mio-list-item/mio-list-item.uvue)用 `row`，同时绑定 `:hover-class="hoverClass"` 和 `:hover-stay-time="hoverStayTime"`。有自定义底色时传 `overlay: () => true`，与 [卡片](../components/mio-card/parts/card-surface.uvue)的 `block` 一样把 `pressedClass` 放在内容下方的独立层，保留原底色。灰底内嵌控件用 `inset`，文字压淡用 `text`。使用按压类时在组件样式内导入 `@/styles/mio/press.scss`。
+- [按钮](../components/mio-button/mio-button.uvue)和 [Tag](../components/mio-tag/mio-tag.uvue)用 `surface`，由组件根据 `pressed` 画自己的普通按压态。Android 成功启动波纹后 `pressed` 保持为 false，避免叠加。省略 `type` 可只跟踪触摸和滚动取消。选择、提交和专属手势仍由组件处理。
+- `row`、`block`、`surface` 默认单指。Android 在内容下方放置 `<view ref="rippleEl" :flatten="false" class="mio-drawable-ripple-layer" />`，导入 [drawable-ripple.scss](../styles/mio/drawable-ripple.scss)。有圆角的可见外壳负责 `overflow: hidden`，无需计算或传递半径。需要自绘回退时传 `waves: true`，在同一层内挂载 `<mio-ripple v-if="waves && waves.length" :waves="waves" />`。
+- 普通表面沿用主题。彩色表面用 `background: () => fill.value` 提供当前可见底色或渐变，由 [color.ts](../utils/mio/components/color.ts) 按对比度选择深浅。Android 默认波纹透明度 0.2。仅特殊场景用 `color`、`opacity` 覆盖，`opacity: 0` 表示全透明。
+- [多行共用实例](../components/mio-tree/mio-tree.uvue)在绘制层绑定 `:id="layerId(key)"`，用 `start(event, key)` 或 `start(event, key, background)`，仅命中行绑定反馈类。关闭图标等独立子操作用 `start(event, false)` 跳过波纹。
 - **hover 类不能走 var/@media**（原生驱动不重算，主题切换停旧色）——必须字面量双类。
-- **滑动/滚动自动抑制按压**：`usePressFeedback` 跟踪当前触点，任一轴位移超过 5 px 即清除按压或波纹。原生 hover 的保留时间取 `utils/mio/tokens.ts` 中的 `MIO_HOVER_STAY_MS`，根据 `suppressed` 叠加还原底色的类，直到下次触摸开始才复位，避免松手瞬间闪回。透明容器可用 `mio-pressed-none`。`mio-card` 用 `pressed` 直接控制高亮类，滑动时由反馈工具摘除高亮。手势状态机继续负责拖动方向和业务事件。
+- **滑动/滚动自动抑制按压**：默认任一轴位移超过 5 px 即清除按压或波纹。行级预设在滚动时保持原生 hover 类稳定，用 `pressedClass` 叠加 `mio-pressed-none` 直到下次触摸开始，避免松手瞬间闪回。原生 hover 的保留时间统一取 `MIO_HOVER_STAY_MS`。
 - 分隔线使用 mio-divider 与 `--mio-row-divider-color`，按压反馈走 press.scss。两种语义分别维护。
 - **例外：高亮须与另一个元素同形同位、且层序在它之下**——hover-class 只能给被触元素
   自身上底色，做不到；改 JS 态驱动「影子层」：触摸落在哪段哪段现，位移 >5px 或松手

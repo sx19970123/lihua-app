@@ -1,6 +1,6 @@
 <template>
 	<card-surface :active="resolvedGlass.enabled" :interactive="resolvedGlass.interactive"
-		:tint-color="resolvedGlass.tintColor ?? MIO_GLASS_TINT" :press-class-name="pressClassName"
+		:tint-color="resolvedGlass.tintColor ?? MIO_GLASS_TINT" :hover="props.hover === true"
 		:selectable="props.selectable === true" :selected="props.selected === true"
 		:root-class="props.rootClass" :root-style="props.rootStyle" @click="onClick">
 		<view v-if="title || extra || slots.title || slots.extra" class="mio-card-header">
@@ -30,15 +30,12 @@
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
-	import { useMioTheme } from '@/utils/mio/theme'
 	import { resolveGlassOptions } from '@/utils/mio/components/glass'
 	import type { GlassOptions } from '@/utils/mio/components/glass'
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 	import CardSurface from './parts/card-surface.uvue'
 
 	defineOptions({ externalClasses: ['root-class'] })
-
-	const themeStore = useMioTheme()
 
 	const props = defineProps<{
 		// 头部左侧标题（或用 #title 插槽）
@@ -74,10 +71,6 @@
 	}>()
 	const slots = useSlots()
 	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
-	const pressClassName = computed(() => {
-		if (props.hover !== true) return 'none'
-		return themeStore.isDark ? 'mio-pressed-block-dark' : 'mio-pressed-block'
-	})
 
 	// 转发表面的点击。
 	const onClick = () => {

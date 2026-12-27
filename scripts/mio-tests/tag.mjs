@@ -403,7 +403,7 @@ test('iOS Tag 外壳只在类名变化时清理首次样式，恢复当前覆盖
     assert.deepEqual(cleared[1], { padding: '' })
     Object.assign(props, { active: false, surfaceClass: 'mio-tag-plain', rootStyle: undefined })
     await nextTick()
-    props.surfaceClass = 'mio-tag-plain mio-tag-gradient-host'
+    props.surfaceClass = 'mio-tag-plain mio-tag-layered'
     await nextTick()
     await nextTick()
     assert.deepEqual(cleared[2], {})
@@ -510,12 +510,12 @@ test('Tag 反复切换渐变与单色时销毁渐变层，保留外壳、内容�
         const layer = find('mio-tag-gradient')
         assert.ok(layer)
         assert.notEqual(layer, previous)
-        assert.equal(find('mio-tag-gradient-host'), shell)
+        assert.equal(find('mio-tag-layered'), shell)
         previous = layer
         props.color = color
         await nextTick()
         assert.equal(find('mio-tag-gradient'), null)
-        assert.equal(find('mio-tag-gradient-host'), null)
+        assert.equal(find('mio-tag-layered'), null)
         assert.equal(find('mio-tag'), shell)
         assert.equal(find('content'), content)
         assert.equal(find('mio-tag-close'), close)

@@ -313,6 +313,8 @@
 		{ label: '警告', value: 'warning', color: 'warning' },
 		{ label: '极客蓝', value: 'geekblue', color: 'geekblue' },
 		{ label: '紫', value: 'purple', color: 'purple' },
+		{ label: '黑色', value: '#000000', color: '#000000' },
+		{ label: '亮黄', value: '#fcd34d', color: '#fcd34d' },
 		{ label: '渐变', value: gradientColor, color: 'cyan' }
 	]
 	const playVariantTyped = computed<TagVariant>(() => playVariant.value as TagVariant)

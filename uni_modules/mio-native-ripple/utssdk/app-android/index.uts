@@ -1,39 +1,35 @@
-import { RippleMotion } from 'uts.sdk.modules.mioNativeRipple'
+import { pressDrawable, stopDrawable, expandWave, fadeWave } from './drawable.uts'
 
-// 尝试在已挂载视图上扩散波纹。
-export function expandRipple(element: UniElement, solid: boolean): boolean {
+// 先在 UTS 侧读取实际绘制层，触点落在加大的点击区时收进最近的边缘。
+export function pressDrawableRipple(element: UniElement, clientX: number, clientY: number, argb: string): boolean {
 	const view = element.getAndroidView()
-	if (view == null) return false
-	return RippleMotion.expandKotlin(view, solid)
-}
-
-// 尝试让现有波纹淡出。
-export function fadeRipple(element: UniElement, duration: number): boolean {
-	const view = element.getAndroidView()
-	if (view == null) return false
-	return RippleMotion.fadeKotlin(view, duration)
-}
-
-// 把页面坐标换算成相对位置，节点量测失败时交给普通按压。
-export function pressDrawableRipple(element: UniElement, clientX: number, clientY: number, color: string, radius: number, centered: boolean, opacity: number): boolean {
-	const view = element.getAndroidView()
-	if (view == null || !Number.isFinite(radius) || !Number.isFinite(opacity)) return false
+	if (view == null || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return false
 	try {
 		const rect = element.getBoundingClientRect()
-		if (rect == null || !Number.isFinite(rect.width) || !Number.isFinite(rect.height)
+		if (rect == null || !Number.isFinite(rect.left) || !Number.isFinite(rect.top)
+			|| !Number.isFinite(rect.width) || !Number.isFinite(rect.height)
 			|| rect.width <= 0 || rect.height <= 0) return false
-		if (!centered && (!Number.isFinite(rect.left) || !Number.isFinite(rect.top)
-			|| !Number.isFinite(clientX) || !Number.isFinite(clientY))) return false
-		const x = centered ? 0.5 : Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
-		const y = centered ? 0.5 : Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
-		return RippleMotion.pressDrawableKotlin(view, x, y, color, radius, rect.width, opacity)
+		const x = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
+		const y = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+		return pressDrawable(view, x, y, argb)
 	} catch (e) {
 		return false
 	}
 }
 
 // 释放原生视图上的按下状态。
-export function releaseDrawableRipple(element: UniElement): void {
+export function releaseDrawableRipple(element: UniElement, cancelled: boolean): void {
 	const view = element.getAndroidView()
-	if (view != null) RippleMotion.releaseDrawableKotlin(view)
+	if (view != null) stopDrawable(view, cancelled)
+}
+
+// 原生合成属性动画不可用时，由自绘组件使用 CSS。
+export function expandRipple(element: UniElement): boolean {
+	const view = element.getAndroidView()
+	return view != null && expandWave(view)
+}
+
+export function fadeRipple(element: UniElement, duration: number): boolean {
+	const view = element.getAndroidView()
+	return view != null && fadeWave(view, duration)
 }

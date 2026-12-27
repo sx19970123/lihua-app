@@ -84,10 +84,13 @@
 		background-color: var(--mio-secondary-bg);
 	}
 
-	/* 渐变按外壳实际圆角裁切，用等宽内距保留透明边框的占位。 */
-	.mio-tag-gradient-host {
+	/* 渐变与波纹按外壳裁切，描边标签保留实线，其余用等宽内距代替透明边框。 */
+	.mio-tag-layered, .mio-tag-clip {
 		position: relative;
 		overflow: hidden;
+	}
+
+	.mio-tag-layered {
 		border-width: 0;
 		padding: 1px;
 	}

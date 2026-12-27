@@ -75,7 +75,7 @@ const isDisabled = computed(() => props.disabled === true || group?.isDisabled()
 const isReadonly = computed(() => group?.isReadonly() === true)
 const interactionBlocked = computed(() => isDisabled.value || isReadonly.value)
 const { pressed, start: startPress, move: movePress, end: endPress, cancelTouch } =
-	usePressFeedback({ blocked: () => interactionBlocked.value })
+	usePressFeedback({ disabled: () => interactionBlocked.value })
 const size = computed((): RadioSize => props.size ?? group?.size() ?? 'default')
 const horizontal = computed(() => group?.direction() === 'horizontal')
 const selected = computed(() => {

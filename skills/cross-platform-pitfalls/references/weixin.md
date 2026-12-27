@@ -45,6 +45,16 @@
 - 5.38 编译产物中 `UniAnimation.pause()`、`currentTime` 曾抛错，取消会写回末帧，生成的 WXS 无完成通知。首尾值同批写入还可能合并。[微信执行层](../../../shared/mio/motion/platform/weixin/weixin.ts)分批发端点并抵扣等待时间，时间线负责收尾与打断。升级编译器后重新对照暂停、反向、重播和取消。
 - 旧页的 `setData` 可能没有回调。优先等待当前实例 `await (owner?.$nextTick?.() ?? nextTick())`，返回后核对轮次和存活状态。5 次重进的对照使用编译产物模拟旧回调未返回，另在开发者工具切换扫光与融合。详见[场景切换记录](../../../docs/mio-motion.md#57-验证记录)。
 
+## 自定义按钮有点击但外层表单没响应
+
+2026-12-26，HBuilderV 5.38.2026112503-alpha 发行构建，微信开发者工具 2.02.2611301，基础库 3.18.1。在同一表单里点原生按钮可提交和重置。把按钮包进自定义组件后，内部 `button` 的 `form-type` 仍正确，点击计数增加，外层 `submit` 和 `reset` 都没触发。
+
+[Button](../../../components/mio-button/mio-button.uvue) 在微信分支通过 `defineOptions` 声明 `behaviors: ['wx://form-field-button']`，让内部按钮关联外层表单。复测两轮保存和重置，共 4 次点击、2 次提交、2 次重置。加载和禁用没有增加计数。
+
+2026-12-27，拖动只取消组件 `click`，原生表单和开放能力的触发交给微信判断。编译产物和组件测试确认，只有禁用、加载和冷却会清空 `form-type` 和 `open-type`。轻拖后的实际表单与授权行为待真机复测。
+
+本环境用 `miniprogram-automator` 的 `tap()` 只触发点击，连原生对照按钮也没有提交表单。表单结果要在模拟器界面实际点击核对。开放能力可检查 `open-type` 的移除和恢复，用模拟事件核对[回调透传](../../../scripts/mio-tests/button.mjs)。真机授权、拒绝和返回时序另测。
+
 ## 微信验证码与弹层
 
 2026-11 旧场景。相同分支改变 `key` 时容器仍可能复用。滑出到滑入直接改位移，可能横穿卡片。[验证码适配器](../../../components/captcha/platform/mp.ts)用关键帧类，`out/waiting` 用 `mp-out`，`in/idle` 保持 `mp-in`。曾把 idle 误映射到滑出导致整卡空白。删除静态起点也曾使滑入消失，原因未隔离。同例中高度过渡可用，见[多端对照](shared.md)。

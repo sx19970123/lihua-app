@@ -1,10 +1,12 @@
 <template>
-	<view class="mio-count-down-label">
-		<template v-for="part in parts" :key="part.key">
+	<view class="mio-count-down-label" :class="ellipsis ? 'mio-count-down-constrained' : ''">
+		<template v-for="(part, index) in parts" :key="part.key">
 			<mio-count-to v-if="part.value != null" :value="part.value" :min-digits="part.digits"
 				mode="roll" direction="down" separator="" :tabular-digits="tabularDigits" :root-style="textStyle" />
 			<tabular-number v-else-if="tabularDigits && part.key === 'S'" :text="part.text" :text-style="textStyle" />
-			<text v-else class="mio-t-base mio-c-emphasis mio-count-down-unit" :style="textStyle">{{ part.text }}</text>
+			<text v-else class="mio-t-base mio-c-emphasis mio-count-down-unit"
+				:class="ellipsis && part.key !== 'S' && (index === 0 || index === parts.length - 1) ? 'mio-count-down-hint' : ''"
+				:style="textStyle">{{ naturalWidthText(part.text) }}</text>
 		</template>
 	</view>
 </template>
@@ -12,6 +14,7 @@
 <script setup lang="ts">
 	import { computed, provide } from 'vue'
 	import { COUNT_TO_INSTANT_KEY } from '@/shared/mio/count-to-context'
+	import { naturalWidthText } from '../number-style'
 	import TabularNumber from '../tabular-number.uvue'
 	import type { CountDownPart } from './format'
 
@@ -22,6 +25,8 @@
 		instant: boolean
 		/** 小数秒使用与整数位相同的数字格宽。 */
 		tabularDigits?: boolean
+		/** 按钮空间受限时，先省略时间两侧的提示语。 */
+		ellipsis?: boolean
 		/** 数字与分隔符共用排版。 */
 		textStyle: Record<string, string | number>
 	}>()
@@ -37,5 +42,12 @@
 		flex-shrink: 0;
 	}
 
-	.mio-count-down-unit { white-space: pre; text-align: center; }
+	.mio-count-down-unit { white-space: pre; text-align: center; flex-shrink: 0; }
+	.mio-count-down-constrained,
+	.mio-count-down-hint {
+		flex-shrink: 1;
+		min-width: 0;
+		overflow: hidden;
+	}
+	.mio-count-down-hint { text-overflow: ellipsis; }
 </style>

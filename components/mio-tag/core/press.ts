@@ -8,13 +8,13 @@ import type { MioTagProps } from '../types'
 type Flag = Readonly<Ref<boolean>>
 
 /** 管理标签两个触区的按压和取消，选择与关闭由入口根据有效点击提交。 */
-export function useTagPress(props: Readonly<MioTagProps>, blocked: Flag, glassInteractive: Flag) {
+export function useTagPress(props: Readonly<MioTagProps>, blocked: Flag, glassInteractive: Flag, background: () => string | undefined) {
 	// 主体和关闭按钮共用一个触点，滑动、第二触点和中途锁定都撤销本次反馈。
 	const closing = ref(false)
 	const pressBlocked = computed(() => blocked.value || !(closing.value ? props.closable : props.checkable))
-	const { pressed: touching, suppressed, start, move: movePress, end: endPress, cancelTouch } = usePressFeedback({
-		singleTouch: true,
-		blocked: () => pressBlocked.value
+	const { pressed: touching, suppressed, start, move: movePress, end: endPress, cancelTouch, rippleEl } = usePressFeedback({
+		type: 'surface', background,
+		disabled: () => pressBlocked.value
 	})
 	const mouse = ref(false)
 	// #ifdef WEB
@@ -73,7 +73,7 @@ export function useTagPress(props: Readonly<MioTagProps>, blocked: Flag, glassIn
 	/** 锁定期间开始的触摸，即使松开前解锁也不能触发点击。 */
 	function startPress(event: UniTouchEvent, close = false) {
 		closing.value = close
-		if (!start(event)) suppressed.value = true
+		if (!start(event, close ? false : undefined)) suppressed.value = true
 	}
 
 	/** 独立关闭区只反馈图标。 */
@@ -81,5 +81,5 @@ export function useTagPress(props: Readonly<MioTagProps>, blocked: Flag, glassIn
 		startPress(event, true)
 	}
 
-	return { bodyDown, closeDown, suppressed, startPress, startClose, movePress, endPress, cancelTouch, mousePress }
+	return { bodyDown, closeDown, suppressed, startPress, startClose, movePress, endPress, cancelTouch, mousePress, rippleEl }
 }

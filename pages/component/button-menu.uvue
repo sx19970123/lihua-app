@@ -15,6 +15,19 @@
 		</view>
 
 		<view class="demo-section button-menu-panel">
+			<text class="mio-t-lg mio-c-emphasis mio-w-bold">超长按钮标题</text>
+			<view class="demo-mt-lg mio-overflow-visible" :class="narrowTitle ? 'button-menu-narrow' : ''">
+				<mio-button-menu :text="buttonTitle" block round :use-native="useNative" :glass="glass"
+					:menu-options="titleOptions" @select="selectTitle" />
+			</view>
+			<text class="demo-hint">点按钮切换标题长度。完整标题为「{{ buttonTitle }}」。</text>
+			<view class="demo-switch-row demo-mt-sm">
+				<text class="mio-t-base mio-c-secondary">收窄到 112px</text>
+				<mio-switch v-model="narrowTitle" />
+			</view>
+		</view>
+
+		<view class="demo-section button-menu-panel">
 			<view class="button-menu-row">
 				<view class="button-menu-summary">
 					<text class="mio-t-lg mio-c-emphasis mio-w-bold">观看进度</text>
@@ -41,14 +54,16 @@
 		<view class="demo-section button-menu-panel">
 			<text class="mio-t-lg mio-c-emphasis mio-w-bold">按钮状态与外观</text>
 			<view class="demo-mt-lg mio-overflow-visible">
-				<mio-button-menu :text="'所在片单 · ' + playlist" block :use-native="useNative" :glass="glass"
-					:disabled="disabled" :loading="loading" :menu-options="playlistOptions"
-					:root-class="dimmed ? 'button-menu-dimmed' : undefined"
-					:root-style="padded ? paddedStyle : undefined" @select="selectPlaylist" />
+				<mio-config-provider :config="{ button: { disabled, round: true } }">
+					<mio-button-menu :text="'所在片单 · ' + playlist" icon="list" block :use-native="useNative" :glass="glass"
+						:loading="loading" :menu-options="playlistOptions"
+						:root-class="dimmed ? 'button-menu-dimmed' : undefined"
+						:root-style="padded ? paddedStyle : undefined" @select="selectPlaylist" />
+				</mio-config-provider>
 			</view>
 			<view class="demo-controls">
 				<view class="demo-switch-row">
-					<text class="mio-t-base mio-c-secondary">禁用</text>
+					<text class="mio-t-base mio-c-secondary">通过局部配置禁用</text>
 					<mio-switch v-model="disabled" />
 				</view>
 				<view class="demo-switch-row">
@@ -91,6 +106,22 @@
 	const glassSupported = supportsGlass()
 	const glassEnabled = ref(glassSupported)
 	const glass = computed(() => ({ enabled: glassEnabled.value, interactive: true }))
+
+	const narrowTitle = ref(false)
+	const titles = [
+		{ label: '超长标题', text: '将这部番剧的全部剧集、特别篇和剧场版加入周末补番片单，并在有新剧集上线时通知我' },
+		{ label: '六字标题', text: '加入周末片单' },
+		{ label: '短标题', text: '加入片单' }
+	]
+	const buttonTitle = ref(titles[0].text)
+	const titleOptions = computed<MioMenuOption[]>(() => titles.map(item => ({
+		key: item.text, label: item.label, checked: item.text === buttonTitle.value
+	})))
+
+	// 菜单项保持简短，只改变菜单收起时的按钮标题。
+	function selectTitle(option: MioMenuOption) {
+		if (typeof option.key === 'string') buttonTitle.value = option.key
+	}
 
 	const released = 8
 	const total = 12
@@ -221,6 +252,9 @@
 		flex-direction: row;
 		align-items: center;
 		overflow: visible;
+	}
+	.button-menu-narrow {
+		width: 112px;
 	}
 	.button-menu-summary {
 		flex: 1;

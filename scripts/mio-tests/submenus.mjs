@@ -528,7 +528,9 @@ test('按钮菜单禁用、加载或只剩空组时收起，恢复可用后仍�
     ]) {
         props.value = { ...props.value, ...unavailable }
         await flush()
-        assert.equal(trigger.bindings.disabled, true)
+        // 加载由 Button 自身锁定，保留加载样式。禁用和空菜单才使用禁用样式。
+        assert.equal(trigger.bindings.loading, unavailable.loading === true)
+        assert.equal(trigger.bindings.disabled, unavailable.loading !== true)
         assert.equal(root.phase.value, 'leaving')
         menus[0].onClick(0)
         t.mock.timers.tick(128)
@@ -538,6 +540,7 @@ test('按钮菜单禁用、加载或只剩空组时收起，恢复可用后仍�
         props.value = { text: '片单', menuOptions: [{ key: 'watch', label: '本周追番' }] }
         await flush()
         assert.equal(trigger.bindings.disabled, false)
+        assert.equal(trigger.bindings.loading, false)
         trigger.click()
         await flush()
         t.mock.timers.tick(416)

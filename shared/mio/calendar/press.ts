@@ -1,20 +1,15 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 import type { RippleWave } from '@/utils/mio/components/ripple'
-import { MIO_HOVER_STAY_MS, MIO_RADIUS_MD } from '@/utils/mio/tokens'
+import { MIO_HOVER_STAY_MS } from '@/utils/mio/tokens'
 import type { CalendarColors } from './colors'
 
 // 安卓会对绑定的样式调用 Object.keys，空闲时也要传对象。所有格子共用这一份。
 const idleStyle = {}
 
 /** 单触点反馈。顶部文字和图标按压时淡化，网格和时间按钮在色块内绘制反馈。 */
-export function useCalendarPress(colors: () => CalendarColors, rounded: () => boolean = () => true) {
-	const press = usePressFeedback({
-		singleTouch: true,
-		// #ifdef APP-ANDROID
-		waveElement: target => target.id ? uni.getElementById(target.id) : null
-		// #endif
-	})
+export function useCalendarPress(colors: () => CalendarColors) {
+	const press = usePressFeedback({ type: 'surface', waves: true })
 	const { layerId, suppressed: pressSuppressed, move: movePress, cancelTouch: cancelPress } = press
 	const active = ref('')
 	const header = ref('')
@@ -34,9 +29,18 @@ export function useCalendarPress(colors: () => CalendarColors, rounded: () => bo
 	}
 	onBeforeUnmount(clearHover)
 
+	// 触摸滚动后的合成点击仍要拦截，下一次独立鼠标或笔按下则恢复点击。
+	function pointerDown(event: PointerEvent) {
+		// #ifdef WEB
+		if (!pressSuppressed.value || event.button !== 0 || (event.pointerType !== 'mouse' && event.pointerType !== 'pen')) return
+		clearHover()
+		pressSuppressed.value = false
+		// #endif
+	}
+
 	// 不传涟漪目标，各端共用移动取消和松手保留逻辑。
 	function startHeaderPress(event: UniTouchEvent, key: string) {
-		if (!press.start(event)) return
+		if (!press.start(event, false)) return
 		clearHover()
 		header.value = key
 	}
@@ -45,20 +49,16 @@ export function useCalendarPress(colors: () => CalendarColors, rounded: () => bo
 		return header.value === key && !pressSuppressed.value ? 'mio-calendar-header-pressed' : ''
 	}
 
-	function startPress(event: UniTouchEvent, key: string, selected = false, capsule = false) {
+	function startPress(event: UniTouchEvent, key: string, selected = false) {
 		const palette = colors()
-		// 实底上用同一色板的前景色，避免主色涟漪与选中底色融为一体。
-		const ink = selected ? palette.solid : palette.accent
-		if (!press.start(event, () => ({
-			id: layerId(key), color: ink, radius: capsule ? -1 : MIO_RADIUS_MD, opacity: 0.56
-		}))) return
+		if (!press.start(event, key, selected ? palette.accent : undefined)) return
 		clearHover()
 		active.value = key
-		color.value = ink
+		color.value = selected ? palette.solid : palette.accent
 	}
 
 	function pressCell(event: UniTouchEvent, entry: { value: string, cell: { selected: boolean, disabled: boolean } } | null) {
-		if (entry && !entry.cell.disabled) startPress(event, entry.value, entry.cell.selected, !rounded())
+		if (entry && !entry.cell.disabled) startPress(event, entry.value, entry.cell.selected)
 	}
 
 	// 以实际选值判断撤销，避免把再次点起点形成同日范围误判为取消。
@@ -106,16 +106,18 @@ export function useCalendarPress(colors: () => CalendarColors, rounded: () => bo
 	// 原生层不可用时按触区分组，连续点击不会将上一格的波纹搬到新格。
 	const waveGroups = computed(() => {
 		const groups: Record<string, RippleWave[]> = {}
-		for (const wave of press.waves.value) {
+		// #ifdef APP-ANDROID
+		for (const wave of press.waves?.value ?? []) {
 			const id = wave.layerId
 			if (!id) continue
 			if (!groups[id]) groups[id] = []
 			groups[id].push(wave)
 		}
+		// #endif
 		return groups
 	})
 	return {
 		startHeaderPress, headerPressClass, startPress, pressCell, clearDeselectedPress, movePress, endPress, cancelPress, pressSuppressed,
-		layerId, hasLayer, layerStyle, waveGroups
+		pointerDown, layerId, hasLayer, layerStyle, waveGroups
 	}
 }

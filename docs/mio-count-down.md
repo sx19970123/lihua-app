@@ -112,11 +112,13 @@ const recording = ref<MioCountDownExpose | null>(null)
 
 ```vue
 <mio-button text="获取验证码" :loading="sending"
-  :countdown="{ deadline: resendAt, format: 's 秒后重发' }"
+  :countdown="{ deadline: resendAt, format: 'ss 秒后重发' }"
   @click="sendCode" @countdown-finish="onResendReady" />
 ```
 
-`countdown` 接收 `{ deadline: number, format?: string, tabularDigits?: boolean }`，格式默认是 `s 秒`。显示小数秒时，可设置 `tabularDigits: true` 让数字等宽。将 `resendAt` 初始值设为 0。点击后由 `sendCode` 发起请求，发送成功后赋值为服务端返回的下次可发送时间，或用 `resendAt.value = Date.now() + 60_000` 开始 60 秒冷却。请求失败时保留原值，解除加载后即可重试。跨页恢复时传回同一个截止时间。
+`countdown` 接收 `{ deadline: number, format?: string, tabularDigits?: boolean }`，格式默认是 `s 秒`。按钮冷却的数字默认等宽，包括小数秒。设为 `tabularDigits: false` 后，小数秒使用自然字宽，滚动整数仍等宽。要在 10 秒以下保持两位数字，用 `ss` 显示 `10 → 09`。
+
+将 `resendAt` 初始值设为 0。点击后由 `sendCode` 发起请求，发送成功后赋值为服务端返回的下次可发送时间，或用 `resendAt.value = Date.now() + 60_000` 开始 60 秒冷却。请求失败时保留原值，解除加载后即可重试。跨页恢复时传回同一个截止时间。
 
 冷却期间按钮禁止点击并显示倒计时。`loading` 优先显示，冷却只等待到期，提前结束加载时立即按截止时间校准读数。自然到期时恢复原文案并触发一次无参数的 `@countdown-finish`，外部设置的 `disabled` 和 `loading` 仍有效。清除配置或卸载按钮会取消本轮冷却。
 

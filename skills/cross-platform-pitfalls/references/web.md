@@ -2,6 +2,12 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 触摸滚动后鼠标点击日历不再响应
+
+2026-12-26，macOS 无头 Edge 159，HBuilderV 5.38 Web 发行构建。按住日历标题区操作按钮，触摸纵移 24px 后松开，随后鼠标单击一直没有提交。滚动取消保留了对合成点击的拦截，鼠标没有下一轮 `touchstart` 来解除它。
+
+[共享按压处理](../../../shared/mio/calendar/press.ts) 在新的鼠标或笔主键 `pointerdown` 时清空旧标题和拦截状态。触摸松手仍保留拦截。复测滑动不提交、紧接的两次鼠标点击各提交一次，之后触摸和鼠标交替点击均正常。触控笔仅测过事件分支，Safari 与触控笔实机待验证。
+
 ## 底部滑入中断时位置跳动
 
 2026-12-26，macOS 无头 Edge 159，真实 Web Animations。让 800px 高的 [MotionTransition](../../../components/mio-motion-transition/mio-motion-transition.uvue) 滑入，约 42ms 后关闭，第二次高度读取延后 100ms。连续 7 次在同一文档帧比较取消前后的位移，差值绝对值约 53～89px。浏览器动画从文档帧时间起播，取消时按脚本时钟推算会偏离当前帧。
@@ -49,6 +55,14 @@
 ## 短距离滑动没有收到 touchmove
 
 2026-12-24，同版 Edge 触摸仿真。Tag 主体移动 6px、10px，关闭区移动 9px，能收到 `touchstart`、`touchend` 和 `click`，中间没有 `touchmove`。最后的坐标在 `changedTouches` 中。[共享按压工具](../../../utils/mio/components/press-feedback.ts)松手时按当前触点和原有容差复核，缺少结束坐标时保留此前判断。[Tag 鼠标处理](../../../components/mio-tag/core/press.ts)在移动和松手时使用同一阈值。复测 5px 可点、6px 以上取消、下次点击正常，手机浏览器与 App 真机待测。
+
+## 取消点击后表单仍提交
+
+2026-12-26，HBuilderV 5.38.2026112503-alpha Web 发行构建，macOS 无头 Edge 159。轻拖 6～12px 后浏览器仍可能合成 `click`。`uni-button` 自身先处理表单，等组件收到点击再阻止外发，提交已经发生。
+
+2026-12-27，[Button](../../../components/mio-button/mio-button.uvue) 取消拖动后的组件 `click`，不再用外层捕获干预表单。[鼠标和键盘](../../../components/mio-button/core/platform/web.ts)单独处理，触摸交给共享按压工具。框架包装的 `detail` 可能是对象，不能只靠 `detail === 0` 识别键盘激活。
+
+同页原生按钮对照，Edge 159 触摸模拟中移动 6、8、12px 都能触发表单，移动 18px 未触发。两种按钮的表单结果一致。这些距离只描述该次模拟。连续上拉、反向滚动、重新轻点和禁用恢复正常，Enter 和空格各提交一次。手机 Safari 待测。
 
 ## 开启文字选择后仍无法拖选
 

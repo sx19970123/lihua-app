@@ -8,14 +8,13 @@
 	import RippleWave from './parts/ripple-wave.uvue'
 	import type { RippleWave as Wave } from '@/utils/mio/components/ripple'
 
-	// 绘制层铺满定位容器，容器应与 useRipple.start 的测量节点一致。
-	// clipRadius 可传 CSS token，让裁切圆角与宿主一致；只有播放时才挂载绘制节点。
+	// 绘制层铺满测量节点，常规圆角由宿主裁切。独立使用时可额外限定裁切范围。
 	withDefaults(defineProps<{
 		// 当前正在播放的全部波纹。
 		waves: Wave[]
 		// 与触区一致的裁切圆角。
 		clipRadius?: string
-		// 是否使用不透明扩散色。
+		// 未指定波纹透明度时使用不透明扩散色。
 		solid?: boolean
 	}>(), { clipRadius: '0px', solid: false })
 </script>

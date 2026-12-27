@@ -713,7 +713,7 @@ const drag = motion.bindDrag(hitArea, {
 | Web | Web Animations 同步提交多节点变换和透明度，Pointer Events 接收鼠标、触摸和笔 | 需真实布局、条件跳变和动态除数等情况整组回退。二维手势在指针回调中计算，松手轨迹用浏览器帧时钟 |
 | 微信小程序 | 单段变换、多段平移与透明度联动和[连续多段纯旋转](./mio-motion-api.md#播放控制和诊断)用视图层过渡，单轴及二维手势分别由 WXS 执行 | 显式运动值轨迹、多段复合变换、往返循环、不能拆分的曲线接续等走通用时钟。需要同一组件作用域内的[模板接线](./mio-motion-api.md#二维手势与松手决策) |
 
-独立渲染可用时优先验证。某条路径若要逐帧跨语言回调才能同步关联元素，就把这部分成本一并计入对照。框架已有能力能稳定保留效果且实测成本更低时，Motion 直接复用。已有 [iOS 系统滑块](../uni_modules/mio-native-slider/utssdk/app-ios/MioSlider.swift)和[涟漪](../uni_modules/mio-native-ripple/utssdk/app-android/RippleMotion.kt)按职责接入，避免重复开发。
+独立渲染可用时优先验证。某条路径若要逐帧跨语言回调才能同步关联元素，就把这部分成本一并计入对照。框架已有能力能稳定保留效果且实测成本更低时，Motion 直接复用。已有 [iOS 系统滑块](../uni_modules/mio-native-slider/utssdk/app-ios/MioSlider.swift)和 [Android 系统涟漪](../uni_modules/mio-native-ripple/utssdk/app-android/drawable.uts)按职责接入，避免重复开发。
 
 ## 存量动效与迁移顺序
 

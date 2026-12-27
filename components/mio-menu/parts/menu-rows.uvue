@@ -78,7 +78,7 @@
 	const pressedKey = ref<string | number | null>(null)
 	const { start, pressed, move, end, cancelTouch } = usePressFeedback({
 		singleTouch: true,
-		blocked: () => !props.scrollable || !props.interactive
+		disabled: () => !props.scrollable || !props.interactive
 	})
 
 	type MenuCell = MenuRow['cells'][number]

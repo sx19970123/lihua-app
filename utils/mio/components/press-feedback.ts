@@ -1,51 +1,103 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useMioTheme } from '../theme'
+import { MIO_HOVER_STAY_MS } from '../tokens'
+import { prefersLightFeedback } from './color'
 // #ifdef APP-ANDROID
-import { useRipple } from './ripple'
-import { pressNativeRipple, releaseNativeRipple } from './ripple'
+import { shallowRef } from 'vue'
+import { resolveRippleColor } from './color'
+import { createRippleWaves, findRippleLayer, pressNativeRipple, releaseNativeRipple } from './ripple'
 // #endif
-import type { RippleTarget, RippleWave } from './ripple'
+import type { RippleWave } from './ripple'
 import { DRAG_SLOP, findTouch, touchHasEnded } from './touch'
 
+type PressType = 'row' | 'block' | 'surface' | 'inset' | 'text'
+
 type PressFeedbackOptions = {
-	blocked?: () => boolean
+	/** surface 用于自己绘制普通按压态的有底色控件。省略 type 时只跟踪手势。 */
+	type?: PressType
+	/** 只关闭按压反馈，点击事件由组件自行处理。 */
+	disabled?: () => boolean
+	/** 行带有自定义底色时把反馈绘制到独立层，避免改写宿主样式。 */
+	overlay?: () => boolean
+	/** 已经渲染的底色或渐变。省略时采用当前主题的默认波纹。 */
+	background?: () => string | undefined
+	/** 特殊场景覆盖波纹颜色或透明度。 */
+	color?: string
+	opacity?: number
+	/** 有 mio-ripple 绘制层时，原生不可用可继续播放自绘波纹。 */
+	waves?: boolean
+	/** 自定义原生按压类，优先于行级预设。 */
 	hoverClass?: () => string
+	/** 有波纹的触区默认只响应单指。 */
 	singleTouch?: boolean
 	/** 每个轴允许的触点偏移（px），默认沿用拖动阈值。 */
 	movementTolerance?: number
-	waveElement?: (target: RippleTarget) => UniElement | null
 }
 
 let nextLayerGroup = 0
 
+/** 与 press.scss 的四档按压类对应。 */
+function pressClassName(type: PressType, dark: boolean): string {
+	if (type === 'row') return dark ? 'mio-pressed-row-dark' : 'mio-pressed-row'
+	if (type === 'block') return dark ? 'mio-pressed-block-dark' : 'mio-pressed-block'
+	if (type === 'inset') return dark ? 'mio-pressed-inset-dark' : 'mio-pressed-inset'
+	return type === 'text' ? 'mio-pressed-text' : ''
+}
+
 // 管理单个触区的按压，或多行列表中当前按下的触区。
 export function usePressFeedback(options: PressFeedbackOptions = {}) {
+	const type = options.type
+	const surface = type === 'row' || type === 'block' || type === 'surface'
+	const singleTouch = options.singleTouch ?? surface
+	// #ifdef APP-ANDROID
+	const theme = type != null && type !== 'text' ? useMioTheme() : null
+	// #endif
+	// #ifndef APP-ANDROID
+	const theme = type === 'row' || type === 'block' || type === 'inset' ? useMioTheme() : null
+	// #endif
 	const pressed = ref(false)
 	const suppressed = ref(false)
 	const tolerance = options.movementTolerance ?? DRAG_SLOP
-	const blocked = computed(() => options.blocked?.() === true)
+	const disabled = computed(() => options.disabled?.() === true)
 	const hoverClass = computed(() => {
 		// #ifdef APP-ANDROID
 		return 'none'
 		// #endif
 		// #ifndef APP-ANDROID
-		return blocked.value ? 'none' : options.hoverClass?.() ?? 'none'
+		if (disabled.value || options.overlay?.()) return 'none'
+		return options.hoverClass?.() ?? (type === 'row' ? pressClassName(type, theme?.isDark === true) : 'none')
 		// #endif
 	})
-	const prefix = 'mio-drawable-ripple-' + (++nextLayerGroup) + '-'
+	// 仅透明行使用原生 hover。自带底色的行和卡片将按压类绑在内容下方。
+	const pressedClass = computed(() => {
+		if (type == null || disabled.value) return ''
+		const overlay = type === 'row' && options.overlay?.()
+		// #ifndef APP-ANDROID
+		if (type === 'row' && !overlay) return suppressed.value ? 'mio-pressed-none' : ''
+		// #endif
+		if (!pressed.value) return ''
+		const dark = theme?.isDark === true
+		if (type === 'block' || overlay) return pressClassName('block', prefersLightFeedback(dark, options.background?.()))
+		return pressClassName(type, dark)
+	})
+	let prefix = ''
 	let touchId: number | null = null
 	let startX = 0
 	let startY = 0
 	// #ifdef APP-ANDROID
-	const wave = options.waveElement != null ? useRipple() : null
-	const waves = wave?.waves ?? ref<RippleWave[]>([])
+	const waves = options.waves ? ref<RippleWave[]>([]) : null
+	const rippleEl = surface ? shallowRef<UniElement | null>(null) : null
+	let wave: ReturnType<typeof createRippleWaves> | null = null
 	let rippleLayer: UniElement | null = null
 	// #endif
 	// #ifndef APP-ANDROID
-	const waves = ref<RippleWave[]>([])
+	const waves = null
+	const rippleEl = null
 	// #endif
 
-	// 生成同一组件实例内各波纹节点的稳定 ID。
+	// 只有多触区实例需要生成稳定 ID。
 	function layerId(key: string): string {
+		if (!prefix) prefix = 'mio-drawable-ripple-' + (++nextLayerGroup) + '-'
 		return prefix + key
 	}
 
@@ -55,7 +107,7 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 		// #ifdef APP-ANDROID
 		const layer = rippleLayer
 		rippleLayer = null
-		if (layer != null) releaseNativeRipple(layer)
+		if (layer != null) releaseNativeRipple(layer, cancelled)
 		if (cancelled) wave?.cancel()
 		else wave?.end()
 		// #endif
@@ -68,28 +120,49 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 		stopFeedback(true)
 	}
 
-	// 开始反馈。Android 有波纹目标时优先绘制，其余路径交给 hover 或 pressed。
-	function start(event: UniTouchEvent, rippleTarget?: () => RippleTarget): boolean {
-		if (blocked.value) return false
-		if (options.singleTouch && event.touches.length !== 1) {
+	// #ifdef APP-ANDROID
+	// 单触区直接绑定 rippleEl，多触区只查一次命中节点。原生成功时不创建自绘队列。
+	function startRipple(touch: UniTouch, key?: string, background?: string): boolean {
+		const ink = resolveRippleColor(theme?.isDark === true, background ?? options.background?.(), options.color, options.opacity)
+		if (ink.opacity === 0) return true
+		const id = key == null ? undefined : layerId(key)
+		const layer = id == null ? rippleEl?.value : findRippleLayer(id)
+		if (layer == null) return false
+		if (pressNativeRipple(layer, touch, ink)) {
+			rippleLayer = layer
+			return true
+		}
+		if (waves == null) return false
+		if (wave == null) wave = createRippleWaves(waves)
+		return wave.start(touch, layer, ink, id)
+	}
+
+	function clearWaves(id?: string) {
+		wave?.clear(id)
+	}
+	// #endif
+
+	// 多触区传入 layerId 对应的键。文字子操作传 false，只追踪手势。
+	function start(event: UniTouchEvent, key?: string | false, background?: string): boolean {
+		if (disabled.value) return false
+		if (singleTouch && event.touches.length !== 1) {
 			cancel()
 			suppressed.value = true
 			return false
 		}
-		if (touchId != null) return false
 		const touch = event.changedTouches[0] ?? event.touches[0]
 		if (touch == null) return false
+		if (touchId != null) {
+			// 旧触区被移除时可能收不到 touchend。下一次单指按下可复用同一个触点编号。
+			if (!singleTouch) return false
+			cancel()
+		}
 		touchId = touch.identifier
 		startX = touch.screenX ?? touch.clientX
 		startY = touch.screenY ?? touch.clientY
 		suppressed.value = false
 		// #ifdef APP-ANDROID
-		const target = rippleTarget?.()
-		if (target != null) {
-			rippleLayer = pressNativeRipple(target, touch)
-			if (rippleLayer != null) return true
-			if (wave?.start(touch, options.waveElement?.(target) ?? null, target.color, false, target.id)) return true
-		}
+		if (surface && key !== false && startRipple(touch, key, background)) return true
 		// #endif
 		pressed.value = true
 		return true
@@ -105,7 +178,7 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 	function move(event: UniTouchEvent) {
 		if (touchId == null || suppressed.value) return
 		const touch = findTouch(event.changedTouches, touchId) ?? findTouch(event.touches, touchId)
-		if ((options.singleTouch && (event.touches.length !== 1 || touch == null))
+		if ((singleTouch && (event.touches.length !== 1 || touch == null))
 			|| (touch != null && moved(touch))) {
 			suppressed.value = true
 			stopFeedback(true)
@@ -127,15 +200,25 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 		if (touchId != null && touchHasEnded(event, touchId)) cancel()
 	}
 
-	watch(blocked, (value) => {
-		if (value) cancel()
+	// 更换整个表面时连同之前松手后尚在淡出的自绘波纹一起清理。
+	function reset() {
+		cancel()
+		// #ifdef APP-ANDROID
+		clearWaves()
+		// #endif
+	}
+
+	if (options.disabled) watch(disabled, value => {
+		if (value) reset()
 	})
-	onBeforeUnmount(cancel)
+	if (surface && theme) watch(() => theme.isDark, reset)
+	onBeforeUnmount(reset)
 
 	return {
-		start, move, end, cancel, cancelTouch, pressed, suppressed, hoverClass, layerId, waves,
+		start, move, end, cancel, cancelTouch, pressed, suppressed, pressedClass,
+		hoverClass, hoverStayTime: MIO_HOVER_STAY_MS, rippleEl, layerId, waves,
 		// #ifdef APP-ANDROID
-		clearWaves: wave?.clearLayer
+		clearWaves
 		// #endif
 	}
 }

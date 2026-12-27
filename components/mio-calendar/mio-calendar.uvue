@@ -1,5 +1,5 @@
 <template>
-	<view class="mio-calendar" :class="props.rootClass" :style="rootStyle">
+	<view class="mio-calendar" @pointerdown="pointerDown" :class="props.rootClass" :style="rootStyle">
 		<view class="mio-calendar-header" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelPress">
 			<view class="mio-calendar-title" :class="canExpand ? headerPressClass('title') : ''"
 				@touchstart="canExpand && startHeaderPress($event, 'title')" @click="!pressSuppressed && toggle()">
@@ -42,9 +42,9 @@
 									@touchstart="pressCell($event, entry)" @click="!pressSuppressed && chooseCell(index, entry)">
 									<view v-if="entry" class="mio-calendar-chip" :style="entry.cell.selected ? chips.picked : chips.normal">
 										<view v-if="hasLayer(entry.value)" :id="layerId(entry.value)" class="mio-drawable-ripple-layer"
-											:class="rounded ? 'mio-calendar-ink' : 'mio-calendar-ink-round'" :style="layerStyle(entry.value)">
+											:style="layerStyle(entry.value)">
 											<!-- #ifdef APP-ANDROID -->
-											<mio-ripple v-if="waveGroups[layerId(entry.value)]" :waves="waveGroups[layerId(entry.value)]" :clip-radius="chips.normal.borderRadius" />
+											<mio-ripple v-if="waveGroups[layerId(entry.value)]" :waves="waveGroups[layerId(entry.value)]" />
 											<!-- #endif -->
 										</view>
 										<slot v-if="precision === 'day' && slots.day" name="day" :cell="entry.cell" />
@@ -149,7 +149,7 @@
 	const metrics = computed(() => calendarSize(props.size))
 	const rounded = computed(() => props.shape === 'rounded')
 	const { startHeaderPress, headerPressClass, pressCell, clearDeselectedPress, movePress, endPress, cancelPress, pressSuppressed,
-		layerId, hasLayer, layerStyle, waveGroups } = useCalendarPress(() => colors.value, () => rounded.value)
+		pointerDown, layerId, hasLayer, layerStyle, waveGroups } = useCalendarPress(() => colors.value)
 	const weekStyle = computed(() => ({ height: metrics.value.week + 'px' }))
 	const gridHeight = computed(() => props.precision === 'day' ? metrics.value.row * 6 : metrics.value.body)
 	const monthHeight = computed(() => metrics.value.row * 2)
@@ -298,7 +298,7 @@
 
 <style scoped lang="scss">
 	@import '@/styles/mio/typography.scss';
-	@import '@/shared/mio/calendar/press.scss';
+	@import '@/styles/mio/drawable-ripple.scss';
 	@import '@/styles/mio/motion.scss';
 	@import './grid.scss';
 	@import './header.scss';

@@ -14,7 +14,7 @@ export interface ButtonCountdown {
 	deadline: number
 	/** 冷却期间的文案格式，默认显示剩余总秒数。 */
 	format?: string
-	/** 冷却倒计时使用等宽数字，包括小数秒。 */
+	/** 冷却数字默认等宽。设为 false 时小数秒使用自然字宽，滚动整数仍等宽。 */
 	tabularDigits?: boolean
 }
 
@@ -25,9 +25,9 @@ export interface ButtonProps {
 	rootClass?: string
 	/** 应用到当前可见的按钮外壳。 */
 	rootStyle?: StyleValue
-	/** 默认文字，内容插槽优先。 */
+	/** 默认文字，空间不足时单行省略。默认插槽可替换文字并自行排版。 */
 	text?: string
-	/** 截止时间在未来时禁止点击，并在文案位置显示倒计时。 */
+	/** 截止时间在未来时锁定操作，用倒计时替换文案或默认插槽。加载时仍计时。 */
 	countdown?: ButtonCountdown
 	/** 按钮外观预设。 */
 	type?: ButtonType
@@ -45,13 +45,13 @@ export interface ButtonProps {
 	block?: boolean
 	/** 文字前的图标名称，可用 icon 插槽替换。 */
 	icon?: IconName | ''
-	/** 纯图标或自定义内容插槽可用此属性提供原生按钮名称，默认使用 text。 */
+	/** 纯图标和自定义插槽建议提供操作名称。省略时优先用完整标题或倒计时，再用图标名。 */
 	ariaLabel?: string
-	/** 显示加载指示器，阻止点击及表单操作。 */
+	/** 加载时保留按钮宽度，阻止点击、表单操作和新的微信开放能力请求。 */
 	loading?: boolean
 	/** 使用禁用外观并阻止交互。 */
 	disabled?: boolean
-	/** 点击时提交或重置所属表单。 */
+	/** 由平台原生按钮提交或重置所属表单。轻拖后是否触发由平台判断，独立于组件 click。 */
 	formType?: ButtonFormType
 	/** 微信小程序原生按钮开放能力。 */
 	openType?: string

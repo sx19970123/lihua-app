@@ -1,7 +1,7 @@
 <template>
 	<view ref="viewport" class="mio-count-to" :class="props.rootClass" :style="style.root">
 		<slot name="prefix">
-			<text v-if="props.prefix" class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ props.prefix }}</text>
+			<text v-if="props.prefix" class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ naturalWidthText(props.prefix) }}</text>
 		</slot>
 		<view v-if="props.mode === 'roll'" class="mio-count-to-window" :style="layout.window">
 			<!-- #ifdef APP -->
@@ -22,7 +22,7 @@
 		<tabular-number v-else-if="tabular" :text="text" :text-style="style.text" />
 		<text v-else class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ text }}</text>
 		<slot name="suffix">
-			<text v-if="props.suffix" class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ props.suffix }}</text>
+			<text v-if="props.suffix" class="mio-t-base mio-c-emphasis mio-count-to-text" :style="style.text">{{ naturalWidthText(props.suffix) }}</text>
 		</slot>
 	</view>
 </template>
@@ -33,7 +33,7 @@
 	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { createMotion } from '@/shared/mio/motion/index'
 	import { useRollLayout } from './core/layout'
-	import { numberStyle } from '@/shared/mio/number-style'
+	import { naturalWidthText, numberStyle } from '@/shared/mio/number-style'
 	import TabularNumber from '@/shared/mio/tabular-number.uvue'
 	import { useNumberMotion } from './core/motion'
 	import type { MioCountToEmit, MioCountToProps } from './types'

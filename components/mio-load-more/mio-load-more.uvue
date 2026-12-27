@@ -12,13 +12,13 @@
 			</view>
 		</slot>
 		<slot v-else-if="status === 'error'" name="error" :retry="retry">
-			<view v-if="hasText" class="mio-load-more-content" :class="{ 'mio-pressed-text': pressed }"
+			<view v-if="hasText" class="mio-load-more-content" :class="pressedClass"
 				@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch" @click="retry">
 				<text class="mio-t-sm mio-c-secondary mio-load-more-text">{{ errorText }}</text>
 			</view>
 		</slot>
 		<slot v-else name="idle" :loadMore="loadMore">
-			<view v-if="hasText" class="mio-load-more-content" :class="{ 'mio-pressed-text': pressed }"
+			<view v-if="hasText" class="mio-load-more-content" :class="pressedClass"
 				@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch" @click="loadMore">
 				<text class="mio-t-sm mio-c-secondary mio-load-more-text">{{ idleText }}</text>
 			</view>
@@ -60,7 +60,7 @@
 		const key = `${props.status}Text` as const
 		return !!props[key]?.trim()
 	})
-	const { pressed, start, move, end, cancelTouch, cancel } = usePressFeedback({ singleTouch: true })
+	const { pressedClass, start, move, end, cancelTouch, cancel } = usePressFeedback({ type: 'text', singleTouch: true })
 	// 按住时父级可能切换状态或清空文案，原触区移除后收不到松手事件。
 	watch([() => props.status, hasText], cancel)
 

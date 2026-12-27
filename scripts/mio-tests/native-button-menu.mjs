@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextTick, unref } from 'vue'
-import { mioSource, mount } from './runtime.mjs'
+import { h, nextTick, reactive, unref } from 'vue'
+import { Provider, configNode, mountConfigTree } from './config-fixture.mjs'
+import { loadComponent, mioSource, mount } from './runtime.mjs'
 
 const { registerIconFamily, resolveNativeIcon } = await import(mioSource('components/mio-icon/index.ts'))
 // 使用完整键路径区分不同层级以及同名的数字和字符串。
@@ -59,6 +60,66 @@ test('按钮菜单只在显式开启的 iOS 26+ 上优先使用系统控件，�
     props.useNative = true
     await nextTick()
     assert.equal(state.nativeActive.value, true)
+})
+
+test('原生按钮菜单的三档图文间距与普通按钮一致', async t => {
+    const { state, props } = await menu(t, { text: '收藏', icon: 'star' })
+    for (const size of ['small', 'medium', 'large']) {
+        props.size = size
+        await nextTick()
+        assert.equal(snapshot(state).button.gap, 4)
+    }
+})
+
+test('原生和回退菜单共用 Button 配置，显式 false、打开中禁用与加载恢复各自生效', async t => {
+    const source = await loadComponent(mioSource('components/mio-button-menu/mio-button-menu.uvue'), {
+        useMioTheme: () => ({ isDark: false })
+    })
+    const options = [{ key: 1, label: '选择' }]
+    const defaults = reactive({ button: { color: 'success', round: true, disabled: true, size: 'large' } })
+    const native = configNode(source, { text: '确认', menuOptions: options, useNative: true, icon: 'star' })
+    const fallback = configNode(source, { text: '确认', menuOptions: options })
+    mountConfigTree(t, () => h(Provider, { config: defaults }, () => [native.render(), fallback.render()]))
+    const original = snapshot(native.state).button
+    assert.deepEqual([original.height, original.round, original.disabled], [52, true, true])
+    assert.deepEqual([fallback.state.size.value, fallback.state.color.value, fallback.state.round.value,
+        fallback.state.blocked.value], ['large', 'success', true, true])
+    const open = t.mock.fn(), close = t.mock.fn()
+    const show = () => fallback.state.show(open, close)
+    show()
+    native.state.onNativeAction('select', path(1))
+    assert.equal(open.mock.callCount(), 0)
+    assert.deepEqual(native.events, [])
+    for (const item of [native, fallback]) {
+        Object.assign(item.props, { size: 'small', disabled: false, round: false, color: 'danger' })
+    }
+    await nextTick()
+    const changed = snapshot(native.state).button
+    assert.deepEqual([changed.height, changed.round, changed.disabled], [32, false, false])
+    assert.notEqual(changed.tint, original.tint)
+    assert.deepEqual([fallback.state.size.value, fallback.state.color.value, fallback.state.round.value,
+        fallback.state.disabled.value], ['small', 'danger', false, false])
+    show()
+    assert.equal(open.mock.callCount(), 1)
+    for (const item of [native, fallback]) item.props.loading = true
+    await nextTick()
+    assert.equal(close.mock.callCount(), 1)
+    assert.equal(fallback.state.disabled.value, false)
+    assert.equal(fallback.state.blocked.value, true)
+    assert.deepEqual(snapshot(native.state).button, { ...changed, loading: true, disabled: true })
+    fallback.state.onSelect(options[0])
+    assert.deepEqual(fallback.events, [])
+    for (const item of [native, fallback]) {
+        for (const key of ['size', 'round', 'loading', 'color', 'disabled']) delete item.props[key]
+    }
+    defaults.button.disabled = false
+    await nextTick()
+    assert.deepEqual(snapshot(native.state).button, { ...original, disabled: false })
+    show()
+    defaults.button.disabled = true
+    await nextTick()
+    assert.equal(close.mock.callCount(), 2)
+    assert.deepEqual(snapshot(native.state).button, original)
 })
 
 test('原生按钮和菜单使用同一套字形，无法表达的样式或缺失的图标自动回退', async t => {

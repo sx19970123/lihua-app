@@ -4,7 +4,7 @@ import { compile, h, nextTick, proxyRefs, reactive, ref, shallowRef, watchEffect
 import { parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import { Provider, configNode, mountConfigTree } from './config-fixture.mjs'
-import { frameClock } from './motion-view.mjs'
+import { frameClock, view } from './motion-view.mjs'
 import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
 const file = mioSource('components/mio-count-to/mio-count-to.uvue')
@@ -19,7 +19,7 @@ test('CountTo 前后缀与数字同排，两个插槽各自覆盖对应文字，
     const { descriptor } = parse(preprocess(file))
     const render = compile(descriptor.template.content, { isCustomElement: t => ['view', 'text', 'tabular-number'].includes(t) })
     const input = { mode: 'roll', value: 42, prefix: '¥', suffix: '/100', rootStyle: 'color:red;font-size:23px;' }
-    const { state } = await mount(t, 'count-to', input, { ...lifecycle, createMotion: assert.fail })
+    const { state, props } = await mount(t, 'count-to', input, { ...lifecycle, createMotion: assert.fail })
     const show = async (slots = {}) => {
         const html = await renderToString(h({
             setup: (_, context) => () => render(proxyRefs({ ...state, $slots: context.slots }), [])
@@ -28,10 +28,27 @@ test('CountTo 前后缀与数字同排，两个插槽各自覆盖对应文字，
         assert.match(html, /font-size:23px/)
         return html.replace(/<[^>]*>/g, '')
     }
-    assert.equal(await show(), '¥42/100')
+    assert.equal(await show(), '¥\u200b42/100')
     assert.equal(await show({ prefix: () => h('text', '+') }), '+42/100')
-    assert.equal(await show({ suffix: () => h('text', '元') }), '¥42元')
+    assert.equal(await show({ suffix: () => h('text', '元') }), '¥\u200b42元')
     assert.equal(await show({ prefix: () => h('text', '('), suffix: () => h('text', ')') }), '(42)')
+    props.prefix = ''
+    props.suffix = '%'
+    await nextTick()
+    assert.equal(await show(), '42%\u200b')
+    assert.equal(props.suffix, '%')
+})
+
+test('iOS 等宽金额只调整独立符号的量宽，数字、连续分隔符和原文保持不变', async () => {
+    const Tabular = await view('../shared/mio/tabular-number')
+    for (const [text, expected] of [
+        ['-1,234.56', '-\u200b1,\u200b234.\u200b56'],
+        ['1, 234', '1, 234'],
+        ['09', '09']
+    ]) {
+        const html = await renderToString(h(Tabular, { text, textStyle: {} }))
+        assert.equal(html.replace(/<[^>]*>/g, ''), expected)
+    }
 })
 
 test('CountTo 平台、嵌套覆盖与撤销保留空串和 false，应用默认值和兄弟独立', async t => {

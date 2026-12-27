@@ -22,7 +22,7 @@
 					:min="actionMin" :max="actionMax" :select="applyPreset" :clear="clear" :close="closeAction" />
 			</template>
 		</mio-calendar>
-		<view class="mio-datetime-footer" :class="compact ? 'mio-datetime-footer-compact' : ''"
+		<view class="mio-datetime-footer" @pointerdown="pointerDown" :class="compact ? 'mio-datetime-footer-compact' : ''"
 			@touchmove="movePress" @touchend="endPress" @touchcancel="cancelPress" @click="dismissPanel">
 			<mio-divider type="solid" no-margin hairline />
 			<view class="mio-datetime-summary">
@@ -30,10 +30,10 @@
 					<text v-if="point.index === 1" class="mio-datetime-arrow mio-t-base mio-c-tertiary">→</text>
 					<view class="mio-datetime-hit" @click.stop="!pressSuppressed && locate(point.date)"
 						@touchstart="point.date && !editing && startPress($event, point.dateKey)">
-						<view v-if="hasLayer(point.dateKey)" :id="layerId(point.dateKey)" class="mio-drawable-ripple-layer mio-calendar-ink"
+						<view v-if="hasLayer(point.dateKey)" :id="layerId(point.dateKey)" class="mio-drawable-ripple-layer"
 							:style="layerStyle(point.dateKey)">
 							<!-- #ifdef APP-ANDROID -->
-							<mio-ripple v-if="waveGroups[layerId(point.dateKey)]" :waves="waveGroups[layerId(point.dateKey)]" clip-radius="var(--mio-radius-md)" />
+							<mio-ripple v-if="waveGroups[layerId(point.dateKey)]" :waves="waveGroups[layerId(point.dateKey)]" />
 							<!-- #endif -->
 						</view>
 						<text class="mio-t-sm" :class="!point.date || editing ? 'mio-c-tertiary' : 'mio-c-emphasis'">{{ point.label }}</text>
@@ -43,10 +43,10 @@
 						@click.stop="!pressSuppressed && toggleClock(point.index)">
 						<view class="mio-datetime-chip" :class="compact ? 'mio-datetime-chip-compact' : ''"
 							:style="{ backgroundColor: point.active ? colors.accent : colors.secondaryBg }">
-							<view v-if="hasLayer(point.timeKey)" :id="layerId(point.timeKey)" class="mio-drawable-ripple-layer mio-calendar-ink"
+							<view v-if="hasLayer(point.timeKey)" :id="layerId(point.timeKey)" class="mio-drawable-ripple-layer"
 								:style="layerStyle(point.timeKey)">
 								<!-- #ifdef APP-ANDROID -->
-								<mio-ripple v-if="waveGroups[layerId(point.timeKey)]" :waves="waveGroups[layerId(point.timeKey)]" clip-radius="var(--mio-radius-md)" />
+								<mio-ripple v-if="waveGroups[layerId(point.timeKey)]" :waves="waveGroups[layerId(point.timeKey)]" />
 								<!-- #endif -->
 							</view>
 							<text class="mio-t-sm" :style="{ color: point.color }">{{ point.time }}</text>
@@ -94,7 +94,7 @@
 	const theme = useMioTheme()
 	const colors = computed(() => calendarColors(theme.isDark, props.color))
 	const { startPress, movePress, endPress, cancelPress, pressSuppressed,
-		layerId, hasLayer, layerStyle, waveGroups } = useCalendarPress(() => colors.value)
+		pointerDown, layerId, hasLayer, layerStyle, waveGroups } = useCalendarPress(() => colors.value)
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const range = computed(() => props.mode === 'range')
 	// 只在组件边界转换绑定格式。日历、滚轮、排序和草稿始终使用标准日期时间。
@@ -224,7 +224,7 @@
 
 <style scoped lang="scss">
 	@import '@/styles/mio/typography.scss';
-	@import '@/shared/mio/calendar/press.scss';
+	@import '@/styles/mio/drawable-ripple.scss';
 	@import './summary.scss';
 
 	.mio-datetime-picker { align-self: stretch; }

@@ -1,5 +1,23 @@
 # Android App
 
+## 透明占位边框导致按压层或底色向内缩
+
+2026-12-26，Android 15 AOSP 模拟器，密度 2，HBuilderV 5.38，Vapor 字节码。给 [Button](../../../components/mio-button/mio-button.uvue) 设置 `overflow: hidden` 后，1px 透明边框会把负偏移的子层裁到边框内缘。布局仍是 44px，实底只剩 42px。直接看布局尺寸容易漏掉。
+
+实底和渐变移除透明边框，把等宽留白交给内容层。描边按钮保留边框。让底色和 [UTS 波纹](../../../uni_modules/mio-native-ripple/utssdk/app-android/drawable.uts) 铺满同一外壳，外壳负责圆角。对照静止与按住截图，三档实底和描边的可见高度均为 32、44、52px。复测胶囊、不等圆角、渐变与纯色互换、可选标签和动态改圆角的列表与卡片。其他 Android 版本、密度和厂商真机仍需复测。
+
+## 横排按钮有文字宽度却看不到短标题
+
+2026-12-26，Android 15 AOSP 模拟器，密度 2，HBuilderV 5.38，Vapor 字节码。把两条长倒计时和一个两字按钮放在同一行，第三个按钮只剩底色。即使布局显示标题宽 30px，保留 `text-overflow: ellipsis` 仍可能把两个字一起省掉。另测 46px 宽的列，短链接的下划线容器可能缩至零宽。
+
+[Button](../../../components/mio-button/mio-button.uvue) 让不带图标的短标题和链接整体按原宽居中，留白不足时先压缩留白。较长的纯文字标题给首字和省略号留位。[布局](../../../components/mio-button/core/button-layout.ts) 使用原有字号，不在点击和倒计时刷新时读布局。复测小、中、大三档的普通、描边、胶囊与链接，短标题可见，长标题单行省略。对照 iOS 27.2 模拟器和 Edge 159。大号按钮开启光学对齐时仍保留 52px 最小宽度，横排需要给每个操作留足位置。其他密度和厂商真机待测。
+
+## 窄列里的按钮菜单超出屏幕
+
+2026-12-26，Android 15 AOSP 模拟器，密度 2，HBuilderV 5.38，Vapor 字节码。把带图标的长标题 [ButtonMenu](../../../components/mio-button-menu/mio-button-menu.uvue) 放进宽度为 31% 的列，不开 `block`。普通按钮能收窄，菜单按钮却伸出屏幕。Edge 159 的同一示例中，375px 窗口里的列宽为 109px，锚点和按钮仍占 263px。
+
+[Popover](../../../components/mio-popover/mio-popover.uvue) 的外层横排，外层和锚点都允许收缩并设置 `min-width: 0`。只改按钮文字的省略规则无法限制父级。Android 复测长标题单行省略，菜单贴齐右侧展开并能选中。在 320、375、414px 的 Web 窗口，长标题按钮的宽度分别为 92、109、121px，每一档都与触区和锚点同宽。纯图标和短标题仍按内容定位。其他密度和厂商真机待测。
+
 ## 头像组收起按钮的阴影在右侧或底部被截断
 
 2026-12-20，Android 12 真机，HBuilderV 5.38，Vapor 字节码，Lite 独立示例。把同一个展开组直接放进卡片，投影完整。包一层与头像组等宽等高的普通 `view` 后，投影右侧和底部消失。外层只增加上下留白时，右侧仍被裁掉。

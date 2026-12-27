@@ -8,7 +8,12 @@
 					:root-class="props.rootClass" :root-style="props.rootStyle"
 					:surface-style="surfaceStyle" :tint-color="glassTint">
 					<!-- iOS 复用外壳时清空 background-image 仍会残留渐变，离开渐变态时移除绘制层。 -->
-					<view v-if="gradientStyle" class="mio-tag-gradient" :style="gradientStyle" />
+					<view v-if="gradientStyle" class="mio-tag-gradient mio-drawable-ripple-layer" :style="gradientStyle" />
+					<view v-if="gradientStyle && bodyPress > 0" class="mio-drawable-ripple-layer"
+						:style="{ backgroundColor: appearance.gradientPress, opacity: bodyPress }" />
+					<!-- #ifdef APP-ANDROID -->
+					<view v-if="checkable && !blocked && !instant" ref="rippleEl" :flatten="false" class="mio-drawable-ripple-layer" />
+					<!-- #endif -->
 					<view class="mio-tag-body" :class="{ 'mio-tag-body-closable': closable, 'mio-tag-pressed': instant && bodyDown }"
 						:style="slots.icon || slots.default ? layout.customBody : layout.body"
 						@touchstart="startPress" @touchmove="movePress" @touchend="endPress" @touchcancel="cancelTouch"
@@ -59,6 +64,7 @@ import { MIO_DEFAULT_SIZE, normalizeMioSize } from '@/shared/mio/config/resolve'
 import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 import { useMioTheme } from '@/utils/mio/theme'
 import { alpha, darkPalette, lightPalette } from '@/utils/mio/components/color'
+import { normalizeStyleObject, surfaceBackground } from '@/utils/mio/components/style'
 import { resolveGlassOptions } from '@/utils/mio/components/glass'
 import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 
@@ -96,8 +102,8 @@ const blocked = computed(() => props.disabled || props.readonly || !props.show |
 const glassInteractive = computed(() => resolvedGlass.value.interactive && !blocked.value)
 const hasCheck = computed(() => props.checkable && props.showCheck)
 
-const { bodyDown, closeDown, suppressed, startPress, startClose, movePress, endPress, cancelTouch, mousePress } =
-	useTagPress(props, blocked, glassInteractive)
+const { bodyDown, closeDown, suppressed, startPress, startClose, movePress, endPress, cancelTouch, mousePress, rippleEl } =
+	useTagPress(props, blocked, glassInteractive, pressBackground)
 const { rendered, hostStyle, selection, bodyPress, closePress, instant } =
 	useTagMotion(props, essential, hidden, bodyDown, closeDown, suppressed)
 
@@ -120,6 +126,12 @@ const appearance = computed(() => tagAppearance(color.value, variant.value, reso
 const frame = computed(() => appearance.value.frame(props.checkable ? selection.value : 1, bodyPress.value))
 const gradientStyle = computed(() => frame.value.gradient)
 const textStyle = computed(() => frame.value.text)
+
+/** 在按下时读取当前选中进度对应的底色，外部行内样式按实际绘制顺序生效。 */
+function pressBackground(): string | undefined {
+	if (gradientStyle.value || props.rootStyle == null) return frame.value.background
+	return surfaceBackground(normalizeStyleObject(props.rootStyle)) ?? frame.value.background
+}
 
 const glassTint = computed(() => {
 	const glass = resolvedGlass.value
@@ -151,7 +163,11 @@ const surfaceStyle = computed(() => decoration.value.style + frame.value.surface
 const surfaceClass = computed(() => {
 	const classes = decoration.value.classes
 	if (resolvedGlass.value.enabled) return classes
-	return classes + ' mio-tag-plain' + (gradientStyle.value ? ' mio-tag-gradient-host' : '')
+	let host = gradientStyle.value ? ' mio-tag-layered' : ''
+	// #ifdef APP-ANDROID
+	if (props.checkable) host = appearance.value.outlined ? ' mio-tag-clip' : ' mio-tag-layered'
+	// #endif
+	return classes + ' mio-tag-plain' + host
 })
 const iconBoxClass = computed(() =>
 	size.value === 'large' ? 'mio-tag-icon-box-large' : size.value === 'small' ? 'mio-tag-icon-box-small' : ''
@@ -193,6 +209,7 @@ const closeStyle = computed(() => {
 
 <style lang="scss" scoped>
 @import '@/styles/mio/typography.scss';
+@import '@/styles/mio/drawable-ripple.scss';
 
 /* #ifdef APP */
 /* App 不支持百分比 max-width。外层承接列宽，内层按标签实际宽度缩放。 */
@@ -214,15 +231,6 @@ const closeStyle = computed(() => {
 	/* #ifndef APP */
 	max-width: 100%;
 	/* #endif */
-}
-
-.mio-tag-gradient {
-	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	left: 0;
-	pointer-events: none;
 }
 
 .mio-tag-body {

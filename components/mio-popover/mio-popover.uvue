@@ -225,10 +225,16 @@
 	@import './parts/panel.scss';
 
 	.mio-popover-host {
+		/* 让长标题按可用列宽收缩，短锚点仍按内容宽度定位。 */
+		flex-direction: row;
+		flex-shrink: 1;
+		min-width: 0;
 		overflow: visible;
 	}
 	.mio-popover-anchor {
 		align-self: flex-start;
+		flex-shrink: 1;
+		min-width: 0;
 		overflow: visible;
 	}
 	.mio-popover-block {

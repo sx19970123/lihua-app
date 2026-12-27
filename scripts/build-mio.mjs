@@ -135,6 +135,9 @@ function verify(files, standalone) {
     for (const file of ['index.uts', 'MaskOverlay.ets']) {
         assert.equal(files.has('mio-native-mask/utssdk/app-harmony/' + file), !standalone, file + ' 鸿蒙遮罩插件依赖错误')
     }
+    for (const file of ['index.uts', 'drawable.uts']) {
+        assert.equal(files.has('mio-native-ripple/utssdk/app-android/' + file), !standalone, file + ' Android 涟漪插件依赖错误')
+    }
     for (const file of ['index.uts', 'AndroidMotion.kt', 'MotionContact.kt', 'MotionDisplay.kt', 'MotionDrag.kt',
         'MotionFollow.kt', 'MotionGlyph.kt', 'MotionGradient.kt', 'MotionMorph.kt', 'MotionPan.kt', 'MotionPlan.kt',
         'MotionPlayback.kt', 'MotionScene.kt', 'MotionTrack.kt']) {

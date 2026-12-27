@@ -1,14 +1,14 @@
 <template>
-	<view class="mio-calendar-grid" :style="gridStyle"
+	<view class="mio-calendar-grid" @pointerdown="pointerDown" :style="gridStyle"
 		@touchmove="movePress" @touchend="endPress" @touchcancel="cancelPress" @click="emit('blank')">
 		<view v-for="(row, r) in rows" :key="r" class="mio-calendar-row">
 			<view v-for="(entry, c) in row.cells" :key="c" class="mio-calendar-cell">
 				<view v-if="entry" class="mio-calendar-chip" :style="entry.cell.selected ? chips.picked : chips.normal"
 					@touchstart="pressCell($event, entry)" @click.stop="!pressSuppressed && pick(entry)">
 					<view v-if="hasLayer(entry.value)" :id="layerId(entry.value)" class="mio-drawable-ripple-layer"
-						:class="rounded ? 'mio-calendar-ink' : 'mio-calendar-ink-round'" :style="layerStyle(entry.value)">
+						:style="layerStyle(entry.value)">
 						<!-- #ifdef APP-ANDROID -->
-						<mio-ripple v-if="waveGroups[layerId(entry.value)]" :waves="waveGroups[layerId(entry.value)]" :clip-radius="chips.normal.borderRadius" />
+						<mio-ripple v-if="waveGroups[layerId(entry.value)]" :waves="waveGroups[layerId(entry.value)]" />
 						<!-- #endif -->
 					</view>
 					<text class="mio-calendar-label" :class="[metrics.text, entry.cell.selected ? 'mio-w-bold' : '']"
@@ -38,7 +38,7 @@
 		(e: 'blank'): void
 	}>()
 	const { pressCell, movePress, endPress, cancelPress, pressSuppressed,
-		layerId, hasLayer, layerStyle, waveGroups } = useCalendarPress(() => props.colors, () => props.rounded)
+		pointerDown, layerId, hasLayer, layerStyle, waveGroups } = useCalendarPress(() => props.colors)
 	const metrics = computed(() => calendarSize(props.size))
 	const gridStyle = computed(() => ({ height: props.height + 'px' }))
 	const chips = computed(() => calendarChips(props.options.unit, props.rounded, metrics.value.item, props.colors.accent))
@@ -52,7 +52,7 @@
 
 <style lang="scss" scoped>
 	@import '@/styles/mio/typography.scss';
-	@import '@/shared/mio/calendar/press.scss';
+	@import '@/styles/mio/drawable-ripple.scss';
 
 	@import '../grid.scss';
 </style>

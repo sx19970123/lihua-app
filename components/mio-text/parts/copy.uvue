@@ -1,5 +1,5 @@
 <template>
-	<view class="mio-text-copy" :class="pressed ? 'mio-pressed-text' : ''"
+	<view class="mio-text-copy" :class="pressedClass"
 		@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch" @click.stop="copy">
 		<text class="mio-t-sm mio-c-primary">复制</text>
 	</view>
@@ -18,7 +18,7 @@
 		/** 平台拒绝或剪贴板不可用。 */
 		(e: 'copyError'): void
 	}>()
-	const { pressed, start, move, end, cancelTouch } = usePressFeedback()
+	const { pressedClass, start, move, end, cancelTouch } = usePressFeedback({ type: 'text' })
 	let alive = true
 	let copying = false
 

@@ -522,6 +522,22 @@ function formatFree({ max, value, phase, percent }: MioProgressContext) {
 - `root-class` 和 `root-style` 作用于外壳。独立时，`root-style` 用数字或 px 设置的宽高和最大宽高会限制外径。其他相对单位或类名布局请配合 `size`。图片可撑起外壳，也可直接指定外壳宽高和裁切圆角。微信小程序动态改尺寸时可同步更新外壳样式触发量测。
 - 线宽随外径缩放，`stroke-width` 指定像素，优先于 `thickness` 指定的百分比。圆环线宽上限为外径的 40%，扇形外框为 16%。`color` 和 `track-color` 支持语义色、预设色与 HEX 单色。扇形的轨道色控制外框。图片遮罩默认保留白色进度，实例可显式指定颜色。
 
+### 按钮
+
+[Button 示例](../pages/component/button.uvue)可切换三档尺寸、六种外观、图标和加载状态。内置标题单行显示，宽度不足时在末尾省略，操作名称保留全文。图标和标题间距为 4px。默认插槽自行排版，纯图标或自定义内容建议用 `aria-label` 说明动作。
+
+```vue
+<form @submit="save">
+  <mio-button text="保存" icon="check" form-type="submit" :loading="saving" />
+  <mio-button text="重置" type="secondary" form-type="reset" :disabled="saving" />
+</form>
+<mio-button icon="star" aria-label="收藏" round @click="favorite" />
+```
+
+- 提交逻辑放在表单的 `@submit` 中，同一操作只绑定一次。请求期间设 `loading`，成功和失败后都要解除。加载时图文按钮保留标题，纯文字按钮在原位置居中显示指示器。
+- 禁用、加载和[冷却](#倒计时)期间拦截点击、表单动作和新的微信 `open-type` 请求。已发起的微信请求仍转发原始回调。Web 支持 Enter 和空格激活。
+- 普通按钮用 `glass` 配置玻璃表面。尺寸、圆角、禁用、光学对齐和颜色遵循 [Button 配置](#应用与局部配置)。详见[属性](../components/mio-button/types.ts)。
+
 ### 数字动效
 
 [CountTo 示例](../pages/component/count-to.uvue)提供金额、未读消息、输入字数和分秒四种场景。只传 `value` 时首次直接显示，后续从当前画面接续。要从指定数值开始，可在首次挂载时传入 `from`。
@@ -691,6 +707,7 @@ const result = await Modal.show({
 ```
 
 - `text` 和 `icon` 指定触发按钮的内容，纯图标按钮用 `aria-label` 补充名称。选项各自的 `icon` 只显示在菜单内。
+- 触发按钮沿用 [Button](#按钮) 的 `size`、`round`、`disabled` 和 `color` 配置。显式属性优先，撤销后恢复继承。加载时有图标就用指示器替换图标，保留标题和按钮宽度。
 - 自绘模式下，`root-class`、`root-style` 传给按钮的可见外壳。`block` 同时铺满按钮和定位区域。弹层内容默认宽 216px，窄窗口下会收窄。直接组合 `mio-popover` 时可用 `anchor-block` 和 `content-width` 分别控制这两个尺寸。
 - `@expand` 和 `@select` 与 `mio-menu` 一致，收到完整选项。需要连续选择时给对应项设置 `closeOnSelect: false`，并由页面更新 `checked`。
 - 按钮 `disabled`、`loading` 或没有可展示的选项时，菜单无法打开，已打开的菜单会收起。异步加载菜单内容时可用 `{ key: 'pending', loading: true }` 占一行。
@@ -1030,6 +1047,10 @@ const stretch = computed(() => toggle.get('maxStretch'))
 | 微信单轴跟手 | 普通单把手 Slider 和无内容 Switch 内部使用 [WXS 拖动容器](./mio-motion.md#微信拖动接入安排)，无需页面接线 |
 | [Motion 数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化) | Web、微信使用 Canvas 2D。Android 使用 Canvas，鸿蒙使用独立 native-view 与 ArkGraphics2D，iOS 使用 Core Text 和 Metal。绘制不可用时由调用方显示完整目标文字 |
 | 自研插件 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
+
+Android 按钮、可选标签、可按列表行和卡片等使用系统涟漪，其他平台沿用各组件的按压态。圆角跟随可见外壳，颜色根据主题和组件底色选择。自定义深浅底色时，优先通过组件的 `color` 或 `root-style` 提供可解析的颜色。仅用外部类或 CSS 变量时按当前主题选色。标签关闭区只反馈关闭图标。列表行的 `:hover="false"` 仅关闭按压反馈，仍会触发点击。
+
+本次 [mio-native-ripple](../uni_modules/mio-native-ripple/) 更新了原生接口。使用旧版 Android 自定义基座时，请同步更新完整插件并重建基座或安装包。可在仓库运行 `npm run ripple:test:android -- <设备序列号>`，用 [Kotlin 系统按钮](../scripts/mio-tests/ripple-android.kt) 与 UTS 涟漪对比。测试需要解锁的 Android 8.0+ 设备或模拟器、Android SDK 35+ 和 Build Tools、JDK、Kotlin 以及 HBuilderV 的 UTS 编译器。可用 `HX_APP_ROOT` 指定 HBuilderX 目录，`MIO_RIPPLE_SCREENSHOT` 指定按住时的 PNG 输出路径。测试结束后会移除临时应用。
 
 鸿蒙 App 使用分段器、滑块等组件的触感反馈时，需要宿主在 [`harmony-configs/entry/src/main/module.json5`](../harmony-configs/entry/src/main/module.json5) 的 `module.requestPermissions` 中加入 `{ "name": "ohos.permission.VIBRATE" }`，保留宿主原有入口和权限，重新构建并安装运行包。触感反馈还受手机「声音和振动 → 系统触感反馈」控制。
 

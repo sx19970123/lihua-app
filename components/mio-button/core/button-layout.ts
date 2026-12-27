@@ -33,6 +33,12 @@ export function useButtonLayout(props: Readonly<ButtonProps>, config: ReturnType
 		lineHeight: metrics.value.line + 'px',
 		color: foreground.value
 	}))
+	// 极窄横排先让出文字两边的留白。短标题保留原宽，长标题至少给首字和省略号留位。
+	const shortTitle = computed(() => !props.icon && !!props.text && props.text.length <= 2)
+	const titleLayout = computed(() => {
+		if (props.icon || !props.text) return ''
+		return shortTitle.value ? 'flex-shrink:0' : 'min-width:' + 2 * metrics.value.fontSize + 'px'
+	})
 	const pillStyle = computed(() => {
 		const text = labelText.value
 		const icon = props.icon ?? ''
@@ -49,5 +55,6 @@ export function useButtonLayout(props: Readonly<ButtonProps>, config: ReturnType
 		const rightInset = text ? trailingTextInset : iconInset
 		return 'padding-left:' + (leftInset - 1) + 'px;padding-right:' + (rightInset - 1) + 'px;min-width:' + height + 'px'
 	})
-	return { iconSize, labelClass, opticalLayout, iconLineClass, iconWidth, iconOnlyClass, pillStyle, countStyle }
+	return { iconSize, labelClass, opticalLayout, iconLineClass, iconWidth, iconOnlyClass, pillStyle, countStyle,
+		shortTitle, titleLayout }
 }

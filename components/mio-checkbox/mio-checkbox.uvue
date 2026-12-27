@@ -74,7 +74,7 @@ const isReadonly = computed(() => groupCtx?.isReadonly() === true)
 const interactionBlocked = computed(() => isDisabled.value || isReadonly.value)
 const horizontal = computed(() => groupCtx?.direction() === 'horizontal')
 const { pressed, start: startPress, move: movePress, end: endPress, cancelTouch } =
-	usePressFeedback({ blocked: () => interactionBlocked.value })
+	usePressFeedback({ disabled: () => interactionBlocked.value })
 
 // 生效档位：自身 size 优先，组内未传时沿用组
 const curSize = computed(() : CheckboxSize => props.size ?? groupCtx?.size() ?? 'default')

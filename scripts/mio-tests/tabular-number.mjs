@@ -12,7 +12,9 @@ function template(file) {
 }
 
 const file = mioSource('shared/mio/count-down/count-down-label.uvue')
-const label = { ...await loadComponent(file, {}), render: template(file) }
+const source = await loadComponent(file, {})
+// 模板单独编译，向渲染上下文暴露 setup 中的格式化函数。
+const label = { ...source, render: template(file), setup: (props, ctx) => ({ ...source.setup(props, ctx) }) }
 
 // 只替换最终的数字视图，读取本帧需要逐位等宽显示的文本段。
 export async function tabularText(name, state) {

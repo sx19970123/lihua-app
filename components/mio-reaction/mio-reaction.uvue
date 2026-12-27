@@ -54,7 +54,7 @@
 	})
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	// 小图标允许指腹轻微偏移，鼠标仍沿用通用拖动阈值。
-	const feedback = usePressFeedback({ blocked: () => locked.value, movementTolerance: 8 })
+	const feedback = usePressFeedback({ disabled: () => locked.value, movementTolerance: 8 })
 	const motion = shallowRef<IconMotion | null>(null)
 	const rebounded = ref<number | null>(null)
 	// 取消后只让实心字形跟着收缩，模型和插槽文案在松手时立即切换。
