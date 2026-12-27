@@ -4,6 +4,12 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 全屏轮播底部被原生标签栏遮住
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，iPhone 17e 模拟器 iOS 27.2，Vapor。带导航栏和底栏的 390×844 页面，`getWindowInfo().windowHeight` 初始为 844，就绪后为 753。`pageBody` 的起点为 91，高度为 669。用窗口高度铺满时底部的海报缩略图被裁掉。
+
+[页面尺寸](../../../utils/mio/components/page-viewport.ts)优先取有效的 `pageBody.height`，只为页面仍覆盖的安全区留白。轮播和示例使用同一读数。已对照普通页和带底栏的页面，收起再展开后缩略图完整。真机横屏与自定义底栏待验证。
+
 ## 裁剪头像指定 512 像素，实际文件为 513
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，Vapor 字节码，iPhone 17 / iOS 27.2 模拟器，像素倍率 3。离屏画布按 171pt 布局时，画布和文件都是 513 × 513。改用 512 / 3 的小数布局，画布读数为 510 × 510，重新读图为 511 × 511。该基座调用 `toDataURL('image/jpeg', quality)` 得到 PNG。
@@ -41,6 +47,12 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 2026-12-27，HBuilderV 5.38.2026112503-alpha，Vapor 字节码，iPhone 17 / iOS 27.2 模拟器。外层 `text` 中嵌入另一段 `text`，给子段静态设 `opacity: 0.1` 或挂载后改为 `opacity: 0`，截图中仍显示原字色。同页对照把子段的 `color` 换成相应透明度的 RGBA，两种场景均生效。
 
 [Text 的行内收展](../../../components/mio-text/parts/expandable.uvue)在 App 上调整末尾字色、标记底色和操作色的透明度，保留颜色自身的透明度。放慢过渡截帧，验证正文前段保持原色，多出的字先淡出，省略号与操作随后显现。自定义 CSS 变量若无法解析为色值会保留原色。真机与其他 App 端仍需复测。
+
+## 轮播首屏出现邻页
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Vapor，iPhone 17e 模拟器 iOS 27.2。[全屏轮播](../../../pages/component/swiper.uvue)首次就绪时切换裁切节点的左右定位，选中页号仍是 0，屏幕却露出下一张海报。Motion 场景已走 iOS 路径，只检查页号与场景状态无法发现错位。
+
+[页位外壳](../../../components/mio-swiper/parts/swiper-page.uvue)管理初始显隐、层级和触摸穿透。裁切层与内容层的四边只随转场几何变化，就绪状态不再改动 Motion 目标的布局。390px 宽时复测三页横坐标为 −390、0、390，首图与选中项一致。模拟器复测切换、折返和收起，真机首帧与高刷新率待验。
 
 ## 收起的子层看不见却仍然占位
 

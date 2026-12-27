@@ -8,14 +8,42 @@
 						<view class="tabs-preview">
 							<demo-backdrop v-if="colorBackdrop" square />
 							<mio-tabs :root-class="outlineBar ? 'tabs-demo-outline' : undefined" :root-style="insetBar ? barInset : undefined"
-								:model-value="active" :options="items" :progress="progress" :edge-fade="edgeMode" :variant="variant" :glass="{enabled:glass}" @update:modelValue="jump" />
+								v-model="active" :options="channels" :progress="progress" :edge-fade="edgeMode" :variant="variant" :glass="{enabled:glass}" />
 						</view>
-						<swiper class="pager" :duration="350" :current="requested" @touchstart="begin" @transition="move" @change="change" @animationfinish="finish">
-							<swiper-item v-for="item in pages" :key="item.value">
-								<view class="panel"><text class="mio-t-lg mio-c-emphasis">{{ item.label }}</text></view>
-							</swiper-item>
-						</swiper>
+						<mio-swiper v-model="current" :reset-key="pageRevision" root-class="pager"
+							:count="pages.length" :page-gap="12" :height="120" :duration="350"
+							@progress="progress = $event" @settled="progress = null">
+							<template #default="{ index }">
+								<view class="panel"><text class="mio-t-lg mio-c-emphasis panel-title">{{ pages[index]?.label }}</text></view>
+							</template>
+							<template #empty>
+								<view class="panel"><text class="mio-t-base mio-c-secondary">暂无可选频道</text></view>
+							</template>
+						</mio-swiper>
 						<mio-segmented v-model="mode" :options="modes" />
+						<view class="demo-mt-md">
+							<mio-space gap="sm" wrap>
+								<mio-space-item :flex="1" :root-style="actionSize">
+									<mio-button :text="longValue === active && active.length > 0 ? '还原标题' : '加长标题'"
+										type="secondary" size="small" block :disabled="!pages.length" @click="toggleTitle" />
+								</mio-space-item>
+								<mio-space-item :flex="1" :root-style="actionSize">
+									<mio-button text="头部插入" type="secondary" size="small" block @click="prepend" />
+								</mio-space-item>
+								<mio-space-item :flex="1" :root-style="actionSize">
+									<mio-button text="反转顺序" type="secondary" size="small" block :disabled="channels.length < 2" @click="reverse" />
+								</mio-space-item>
+								<mio-space-item :flex="1" :root-style="actionSize">
+									<mio-button text="禁用当前" type="secondary" size="small" block :disabled="!pages.length" @click="disableActive" />
+								</mio-space-item>
+								<mio-space-item :flex="1" :root-style="actionSize">
+									<mio-button text="移除当前" type="secondary" size="small" block :disabled="!pages.length" @click="removeActive" />
+								</mio-space-item>
+								<mio-space-item :flex="1" :root-style="actionSize">
+									<mio-button text="恢复初始" type="text" size="small" block @click="reset" />
+								</mio-space-item>
+							</mio-space>
+						</view>
 						<view class="demo-mt-md">
 							<mio-space direction="vertical" align="stretch" gap="sm">
 								<mio-space-item><mio-checkbox v-model:checked="outlineBar" label="标签栏描边（root-class）" /></mio-space-item>
@@ -48,10 +76,10 @@
 							<template #left><text class="mio-t-sm mio-c-secondary">频道</text></template>
 							<template #item="{item,color}">
 								<mio-badge :dot="item.value === 'news'">
-									<text class="mio-t-base" :class="item.disabled ? 'mio-c-disabled' : ''" :style="item.disabled ? '' : 'color:' + color">{{ item.label }}</text>
+									<text class="mio-t-base" :style="{ color }">{{ item.label }}</text>
 								</mio-badge>
 							</template>
-							<template #right><text class="mio-t-sm mio-c-primary" @click="custom = pages[0].value">回首页</text></template>
+							<template #right><text class="mio-t-sm mio-c-primary" @click="custom = items[0].value">回首页</text></template>
 							<template #indicator><view class="custom-marker" /></template>
 						</mio-tabs>
 					</mio-card>
@@ -79,12 +107,10 @@
 	</view>
 </template>
 <script setup lang="ts">
-import {computed,getCurrentInstance,nextTick,onMounted,ref} from 'vue'
-import {onResize} from '@dcloudio/uni-app'
+import { computed, ref, watch } from 'vue'
 import type { MioConfig } from '@/shared/mio/config/index'
 import { enabledTabs, supportsTabsEdgeBlur, type TabOption, type TabsEdgeFade, type TabsVariant } from '@/components/mio-tabs/types'
 import DemoBackdrop from './demo-backdrop.uvue'
-import {readRectDimension} from '@/utils/mio/components/measure'
 const items:TabOption[] = [
 	{label:'推荐',value:'home'}, {label:'关注',value:'follow'}, {label:'活动',value:'event',disabled:true},
 	{label:'本周排行榜',value:'rank'}, {label:'消息',value:'news'}, {label:'放送日历',value:'calendar'}, {label:'收藏',value:'saved'}
@@ -97,13 +123,14 @@ const sections:TabOption[] = [
 	{label:'观后笔记',value:'edit'}, {label:'个人主页',value:'person'}
 ]
 const section = ref('list')
-const pages = enabledTabs(items)
 const modes = [{label:'横条',value:'line'},{label:'胶囊',value:'pill'},{label:'简洁',value:'text'}]
 const mode = ref('pill')
 const variant = computed(() => mode.value as TabsVariant)
 const outlineBar = ref(false)
 const insetBar = ref(false)
 const barInset = { paddingLeft: '16px', paddingRight: '16px' }
+// 小号按钮的四字标题和左右内距共需 100px，窄屏放不下三列时自动换行。
+const actionSize = { flexBasis: '100px' }
 const colorBackdrop = ref(true)
 const edgeFade = ref(true)
 const canBlur = supportsTabsEdgeBlur()
@@ -123,31 +150,52 @@ const tabsConfig = computed<MioConfig>(() => ({
 	}
 }))
 
-const active = ref('home')
+const list = ref<TabOption[]>(items.slice())
+const longValue = ref('')
+const channels = computed(() => list.value.map(item => item.value === longValue.value
+	? { ...item, label: item.label + ' · 值得收藏的本周新番与人气动画放送指南' } : item))
+const pages = computed(() => enabledTabs(channels.value))
+const pageRevision = ref(0)
+const active = ref(items[0].value)
+const progress = ref<number | null>(null)
+// 只保存选中值，轮播页号随可用频道的位置变化。
+const current = computed({
+	get: () => Math.max(0, pages.value.findIndex(item => item.value === active.value)),
+	set: (index: number) => {
+		const item = pages.value[index]
+		if (item) active.value = item.value
+	}
+})
+// 保留原频道。失效时优先选同一位置的下一项，移除末项则回到上一项。
+watch(() => pages.value.map(item => item.value), (next, old) => {
+	if (next.length === old.length && next.every((value, index) => value === old[index])) return
+	progress.value = null
+	if (!next.includes(active.value)) {
+		const index = Math.max(0, old.indexOf(active.value))
+		active.value = next[Math.min(index, next.length - 1)] ?? ''
+	}
+	// 数量变化会让 Swiper 重设窗口，等量重排时也要结束旧页序下的手势。
+	if (next.length === old.length) pageRevision.value++
+})
+let added = 0
+function toggleTitle() { longValue.value = longValue.value === active.value ? '' : active.value }
+function prepend() {
+	added++
+	list.value.unshift({ value: 'topic-' + added, label: '专题 ' + added })
+}
+function reverse() { list.value.reverse() }
+function disableActive() {
+	list.value = list.value.map(item => item.value === active.value ? { ...item, disabled: true } : item)
+}
+function removeActive() { list.value = list.value.filter(item => item.value !== active.value) }
+function reset() {
+	added = 0
+	longValue.value = ''
+	list.value = items.slice()
+	active.value = items[0].value
+}
 const choice = ref('home')
 const custom = ref('news')
-const requested = ref(0)
-const progress = ref(0)
-const owner = getCurrentInstance()?.proxy
-let width = 0
-let origin = 0
-let settled = 0
-// 使用实际页宽将原生水平位移换算为页数。
-function measure() {
-	nextTick(() => { if(owner) uni.createSelectorQuery().in(owner).select('.pager').boundingClientRect().exec((rows:unknown[]) => { width = readRectDimension(rows[0],'width') ?? 0 }) })
-}
-onMounted(measure)
-onResize(measure)
-// 每次滑动从上一个已落定的页开始。
-function begin() { origin = settled }
-// 点击标题请求轮播前往对应有效页。
-function jump(value:string) { begin(); requested.value = pages.findIndex(item => item.value === value) }
-// 过渡位置独立于最终选中值。
-function move(e:UniSwiperTransitionEvent) { if(width>0) progress.value = origin + e.detail.dx/width }
-// 确认当前页并同步轮播受控值。
-function change(e:UniSwiperChangeEvent) { requested.value=e.detail.current; active.value=pages[e.detail.current].value }
-// 动画结束后对齐整数页。
-function finish(e:UniSwiperAnimationFinishEvent) { settled=e.detail.current; origin=settled; progress.value=settled; active.value=pages[settled].value }
 </script>
 <style lang="scss">
 @import '@/styles/demo.scss';
@@ -155,8 +203,9 @@ function finish(e:UniSwiperAnimationFinishEvent) { settled=e.detail.current; ori
 @import '@/styles/mio/typography.scss';
 .tabs-demo-outline { border:2px solid var(--mio-primary); }
 .tabs-preview { position:relative; }
-.pager { height:120px; margin-bottom:var(--mio-gap-md); }
-.panel { flex:1; align-items:center; justify-content:center; background-color:var(--mio-secondary-bg); border-radius:var(--mio-radius-sm); }
+.pager { margin-bottom:var(--mio-gap-md); border-radius:var(--mio-radius-sm); }
+.panel { flex:1; align-items:center; justify-content:center; padding:var(--mio-gap-md); background-color:var(--mio-secondary-bg); border-radius:var(--mio-radius-sm); }
+.panel-title { text-align:center; }
 .custom-marker { width:100%; height:100%; border-radius:var(--mio-radius-full); background-color:var(--mio-primary); }
 .section-tab { align-items:center; gap:var(--mio-gap-xs); }
 .section-marker { width:100%; height:100%; flex-direction:row; align-items:center; }

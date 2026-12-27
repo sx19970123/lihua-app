@@ -313,10 +313,10 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 
 [Calendar](../components/mio-calendar/mio-calendar.uvue) 的年月层、自定义面板都使用 `fade`，淡入 200ms、淡出 180ms。日期网格保持挂载，继续用原样式控制透明度和点击区域，避免切换时改变组件高度。只有自定义面板最终退场才触发 `panelClosed`。[日期时间选择器](../components/mio-datetime-picker/mio-datetime-picker.uvue) 据此释放时间滚轮草稿。
 
-日期主网格和年月层的年份列表都用 [mio-swiper](../components/mio-swiper/mio-swiper.uvue) 翻页。内置 `swiper` 负责手势与滑动，默认时长 260ms。主网格按插槽的 `position` 缓存行数据，按 `index` 校验点击，避免翻页后选中旧页日期。
+日期主网格和年月层的年份列表都用 [mio-swiper](../components/mio-swiper/mio-swiper.uvue) 翻页。支持[原生跟手](./mio-swiper.md#原生跟手与回退)的基座在主轴确认后直接驱动联动场景，日历无需订阅逐帧进度。松手按剩余距离吸附，默认整页时长 260ms。主网格按插槽的 `position` 缓存行数据，按 `index` 校验点击，避免翻页后选中旧页日期。
 
 - [模板联测](../scripts/mio-tests/calendar.mjs)验证两处过渡的起止状态和退场中断。时间滚轮在退场第 179ms 仍挂载，此时重开可继续编辑，最终只提交一次。
-- iOS 模拟器分别安装 Lite 和标准版。自定义面板在请求关闭 85ms 后重开，选中日期保留，最终关闭只收到一次 `panelClosed`。标准版另用 XCUITest 点开并收起年月层、时间滚轮，核对截图确认日期网格恢复，日期和时间保持不变。临时宿主需链接 `DCloudUniExtComponent` 以支持内置轮播。
+- iOS 模拟器分别安装 Lite 和标准版。自定义面板在请求关闭 85ms 后重开，选中日期保留，最终关闭只收到一次 `panelClosed`。标准版另用 XCUITest 点开并收起年月层、时间滚轮，核对截图确认日期网格恢复，日期和时间保持不变。早期内置轮播测试的临时宿主链接了 `DCloudUniExtComponent`。
 - 在 iOS 模拟器用标准版测试连续翻月、反向翻回、点选日期和年份列表翻页，确认 `#day`、`#month`、`#year` 内容跟随页号更新。关闭手势后，左右滑动不翻页，标题栏箭头仍可翻页。
 
 ## 图片裁剪
@@ -416,7 +416,7 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 
 这些场景允许交叉。底层先抽出**时间、手势、物理运动和外部目标**四种驱动，再组合**样式、布局、数值文本和绘制**四类输出。编排、循环、打断和清理是通用规则。组件继续决定值域、业务状态和事件。
 
-统计组件总数时按直接实现动效的目录去重。Modal 复用 Mask 和 MotionTransition，CountDown 复用数字动效，Button 等控件复用按压反馈和涟漪。这些组合另做回归。框架 Loading、Swiper 和系统滑块自身的运动交给控件，Mio 只处理关联效果，例如 [Tabs 指示器](../components/mio-tabs/core/tabs-marker.ts)跟随翻页进度。倒计时的剩余秒数、请求计时、长按识别无需改造成动画。
+统计组件总数时按直接实现动效的目录去重。Modal 复用 Mask 和 MotionTransition，CountDown 复用数字动效，Button 等控件复用按压反馈和涟漪。这些组合另做回归。框架 Loading 和系统滑块自身的运动交给控件。[Swiper](./mio-swiper.md) 通过[同一场景](../components/mio-swiper/core/stage.ts)联动页和图层。[Tabs](../components/mio-tabs/core/tabs-marker.ts) 独立点选时用一条数值轨道驱动指示器和标题栏居中，联动时直接使用轮播的连续页位。倒计时的剩余秒数、请求计时、长按识别无需改造成动画。
 
 ## 独立调试页
 

@@ -1,5 +1,33 @@
 # Android App
 
+## 轮播更换指示器后回退到脚本手势
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Android 15 AOSP 模拟器，Vapor。圆点切为数字时，旧指示器的原生节点先卸载，画面和指示器的场景均报告“联动目标节点已卸载”。仍然可以翻页，但之后的拖动走了兼容输入。
+
+[指示器](../../../components/mio-swiper/parts/swiper-indicator.uvue)在视图更新前注销旧刻度，[主场景](../../../components/mio-swiper/core/stage.ts)同步释放旧引用，布局更新后重绑。圆点、数字、短条连续切换后，模拟器分别收到了两路原生手势的按下、锁定和释放。厂商真机与移动中连续切换仍需复测。
+
+## 首次进入页面时海报焦点偏移
+
+2026-12-27，Android 15 AOSP 模拟器，HBuilderV 5.38，Vapor 字节码。[Swiper 示例](../../../pages/component/swiper.uvue) 在 setup 读取 `uni.getWindowInfo()`，窗口宽度为 0、高度为 799。页面就绪时宽度为 412，期间未收到可用于校正的 resize。若按初值定位宽幅海报，右侧露出底色，切回小预览时更明显。
+
+首帧宽度无效时借用 `screenWidth`，在 `onReady` 和 `onResize` 按实际视口校正。复测全屏、翻页和收起后重新展开，海报铺满且焦点正确。分屏和厂商真机待验证。
+
+## 切换全屏后第一次打开转场菜单不可见
+
+2026-12-27，Android 15 AOSP 模拟器，HBuilderV 5.38，Vapor 字节码。[Swiper 示例](../../../pages/component/swiper.uvue) 先收起再全屏，首次点击转场按钮时，嵌在覆盖层的 Popover 已打开且有尺寸，实测顶部坐标约为 -68px，画面中看不到菜单。
+
+覆盖层只保留按钮，将 Popover 放在 Swiper 同级，用 `usePopover().openAt` 在打开时读取按钮位置。复测先切换全屏再打开菜单、先选转场再收起和展开、重开菜单与勾选回显。其他系统版本和厂商真机待验证。
+
+同日同环境，[Menu 示例](../../../pages/component/mio-menu.uvue) 冷启动后首次点「选择片单」也偶发不可见。入场已结束，固定层宽高为 390 × 716，固定层和面板的左上角却都在页面坐标 `(0, -68)`，页面正文距屏幕顶部 68px。无 Mio 依赖的长页动态添加普通 fixed 节点也复现过，提前挂载或关闭扁平化都不能稳定避免。运行时内部原因仍待确认。
+
+[Popover](../../../components/mio-popover/core/popover-window.ts) 在 Android 首次量测时检查固定层是否停在屏幕原点。仅在页面顶部有偏移且坐标吻合时，将定位切到 absolute 再恢复 fixed，沿用[原有量测重试](../../../components/mio-popover/core/popover-visibility.ts)，恢复前不入场。模拟器注入点击后，异常层回到 `(0, 0)`，面板落在按钮下方。[脚本测试](../../../scripts/mio-tests/popover.mjs) 覆盖持续异常时释放遮罩、重试中关闭和其他负偏移。正文顶部为零时无法用该特征识别，沉浸式页面及厂商真机待复测。
+
+## Swiper 的原生场景挂载成功，拖动却不翻页
+
+2026-12-27，Android 15 AOSP 模拟器，HBuilderV 5.38，Vapor 字节码。原生 UTS 通过 `UniElement.addEventListener` 监听轮播触摸区时，挂载成功，按钮能切页，横滑却没有触点通知。同一节点在脚本回退路径动态注册事件可以收到触摸。
+
+[MotionFollow](../../../uni_modules/mio-native-motion/utssdk/app-android/MotionFollow.kt) 在未扁平化的触摸区复用 [MotionContact](../../../uni_modules/mio-native-motion/utssdk/app-android/MotionContact.kt) 的 `View.OnTouchListener`。原生接管时不再同时注册脚本监听。复测从日期格起拖、轻点选日、年份分页、纵向翻月、Tabs 跳过禁用项和脚本回退。其他系统版本、厂商真机以及插槽内自行消费原生触摸的控件仍需分别复测。
+
 ## 透明占位边框导致按压层或底色向内缩
 
 2026-12-26，Android 15 AOSP 模拟器，密度 2，HBuilderV 5.38，Vapor 字节码。给 [Button](../../../components/mio-button/mio-button.uvue) 设置 `overflow: hidden` 后，1px 透明边框会把负偏移的子层裁到边框内缘。布局仍是 44px，实底只剩 42px。直接看布局尺寸容易漏掉。

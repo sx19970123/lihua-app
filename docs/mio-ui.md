@@ -1251,9 +1251,17 @@ Android 按钮、可选标签、可按列表行和卡片等使用系统涟漪，
 
 抽屉关闭按钮和裁剪工具栏等局部增强保持原有行为。各组件支持的玻璃与系统控件选项以对应的属性定义为准。
 
+## 轮播与视差图层
+
+[Swiper](./mio-swiper.md) 支持普通轮播、全屏内容、有限区间和循环切换。用 `count` 指定列表长度，或沿用日历的 `min` 和 `max`。需要视差时，用 `mio-swiper-layer` 分别包住海报和文案，固定操作放在 `#overlay` 中。通过 `@progress` 联动 [Tabs](../pages/component/tabs.uvue)，落稳后清空联动进度。
+
+[轮播示例](../pages/component/swiper.uvue) 顶部可切换平移、视差、叠化、斜切、叠卡。按住右侧短条上下拖动选片。点「收起」可试首尾回弹、卡片页间距、指示器位置和月份与 Tabs 联动。详见[属性与配置](./mio-swiper.md#属性与配置)。
+
 ### 标签栏动效与轮播联动
 
 [`mio-tabs`](../pages/component/tabs.uvue) 独立点选时，在父级确认新值后用同一条 Mio Motion 数值轨道移动指示器和标题栏。连续改选会从当前位置折返。重复点选当前标签只会重新居中，不重复发送 `change`。
+
+配合 [Swiper](./mio-swiper.md#tabs-联动) 时，将 `@progress` 的连续页位传给 Tabs 的 `progress`，在 `@settled` 后清空为 `null`。禁用标签保留显示宽度，不占轮播页号。联动期间指示器和标题颜色直接跟随页位，跨过中间标签也不会触发独立回弹。
 
 实例的 `motion` 可以覆盖应用或局部配置中的 `tabs.motion` 和公共 `motion`。默认 `full` 保留点选时的拉伸与轻微回弹。设为 `essential` 或系统开启减少动态效果时，独立点选直接落位，轮播仍然跟手。
 
@@ -1267,6 +1275,8 @@ app.use(createMio({
 
 默认标题按左右插槽之间的可用宽度单行省略，选中时为两侧渐隐留出空间。每项的点击区域至少为 44×44px。`#item` 自行控制内容宽度和换行。微信小程序中，如果仅插槽内容尺寸改变或外层从隐藏恢复，可调用实例的 `refresh()` 重新量测。
 
+每项的 `value` 应唯一且稳定。头部插入、排序或改名时保留选中值。当前项被移除或单独禁用时，Tabs 不会自行修改模型或发出 `change`，没有外部进度时隐藏指示器。[动态示例](../pages/component/tabs.uvue)用 `enabledTabs(options)` 计算轮播页，优先保留原频道。频道失效时选同一序号的下一项，移除末项则选上一项，全部失效时显示空态。页序变化后清空进度，等量重排时同时更新 Swiper 的 `reset-key`。
+
 ### 标签栏边缘渐隐
 
 [`mio-tabs`](../pages/component/tabs.uvue) 默认只在还有内容可滚动的一侧渐隐。范围最宽 20px，最外 4px 只显示背景，往内 16px 逐渐显出文字和指示器。接近首尾时两段等比收窄，到头后该侧完全显示。左右固定插槽始终清晰。设置 `:edge-fade="false"` 可关闭。
@@ -1277,7 +1287,7 @@ Web 可试用 `edge-fade="blur"`。两层滤镜在渐隐范围内由轻到重地
 
 ## 公历与时间
 
-[日历示例](../pages/component/calendar.uvue) 展示日期范围、单个日期、备忘日历和独立时间滚轮。切换到「单个日期」后，点底部时间即可调整时、分、秒。单选和范围各自保留精度与选值。[轮播示例](../pages/component/swiper.uvue) 展示手势翻页与外部定位。四个组件都能直接放在页面、卡片或弹层内容区，宽度跟随父容器。
+[日历示例](../pages/component/calendar.uvue) 展示日期范围、单个日期、备忘日历和独立时间滚轮。切换到「单个日期」后，点底部时间即可调整时、分、秒。单选和范围各自保留精度与选值。四个组件都能直接放在页面、卡片或弹层内容区，宽度跟随父容器。
 
 ```vue
 <template>
@@ -1311,7 +1321,7 @@ function clearSelection(action: { clear: () => void }) {
 | `mio-calendar` | `mode` 为 `single`、`multiple`、`range`，`precision` 为 `year`、`month`、`day` | 默认绑定公历字符串 `YYYY`、`YYYY-MM` 或 `YYYY-MM-DD`。通过 `visible-month` 或实例的 `locate(value)` 定位，浏览不会改选值。 |
 | `mio-time-picker` | `hour`、`minute`、`second` | 默认使用 24 小时制 `HH`、`HH:mm` 或 `HH:mm:ss`。默认开启 `use-native`，不支持时由滚轮回退。 |
 | `mio-datetime-picker` | 单选和范围共用同一组件，支持从年到秒的六档精度 | 默认按精度截取 `YYYY-MM-DD HH:mm:ss`。点时间打开滚轮，切换起止时间时保留草稿。再点高亮时间或组件内的留白，一次提交两端的修改。纯日期精度隐藏时间。 |
-| `mio-swiper` | `v-model` 为逻辑页号，`min`、`max` 为闭区间，`height` 单位 px | 默认插槽提供逻辑页号 `index`、是否为当前页 `active` 和从 0 开始的可复用页位 `position`。最多同时保留三页，翻页后同一 `position` 可对应新的 `index`。横滑或外部更新页码都可翻页，真实边界不循环。 |
+| [`mio-swiper`](./mio-swiper.md#普通轮播与日历) | 日历使用闭区间 `min`、`max`，`v-model` 为逻辑页号，`height` 单位 px | 默认插槽提供 `index`、`active` 和从 0 开始的复用页位 `position`。最多保留三页，翻页后同一 `position` 可对应新的 `index`。默认不循环。 |
 
 - `mio-datetime-picker` 底部整行显示起止日期和时间。空间不足时，结束日期和时间一起换行。
 - `mio-calendar` 和 `mio-datetime-picker` 都用 `show-action` 开启右上角入口，默认隐藏且不占位。编辑时间时入口暂时隐藏。可用 `#action="{ active, size, color, clear }"` 替换图标，组件负责点击区域。未提供 `#action-panel` 时，点击触发 `@action`，回调参数中的 `clear()` 可清空选中项。

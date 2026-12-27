@@ -4,6 +4,7 @@ import { setImmediate as flush } from 'node:timers/promises'
 import { h, nextTick, ref } from 'vue'
 import { configNode, mountConfigTree, Provider } from './config-fixture.mjs'
 import { frameClock, mountMotionView } from './motion-view.mjs'
+import { finger, swiperView } from './swiper-view.mjs'
 import { loadComponent, mioSource, mount } from './runtime.mjs'
 
 const { clock } = await import(mioSource('shared/mio/motion/core/clock.ts'))
@@ -112,6 +113,71 @@ test('Tabs 进度跨禁用项、过整数页和折返都直接跟手，落稳清
     assert.equal(state.target.value, 100)
     assert.equal(frames.size, 0)
     assert.deepEqual(events, [])
+})
+
+test('Tabs 与真实 Swiper 共用起点、折返和取消进度，松手后没有第二条轨道', async t => {
+    const local = timeline(t)
+    const Tabs = await loadComponent(mioSource('components/mio-tabs/mio-tabs.uvue'), hooks)
+    const enabled = options.filter(item => !item.disabled)
+    const current = ref(0), progress = ref(null)
+    const changes = [], settled = []
+    let state
+    const host = { ...Tabs, setup(props, context) {
+        state = Tabs.setup(props, context)
+        layout(state)
+        return () => h('view')
+    } }
+    const ui = await mountMotionView(t, async (_, engine) => {
+        const Swiper = await swiperView(engine)
+        return { render: () => h('view', [
+            h(host, {
+                options, modelValue: enabled[current.value].value, progress: progress.value,
+                'onUpdate:modelValue': value => { current.value = enabled.findIndex(item => item.value === value) },
+                onChange: value => changes.push(value)
+            }),
+            h(Swiper, {
+                modelValue: current.value, count: enabled.length, height: 160,
+                'onUpdate:modelValue': index => { current.value = index },
+                onProgress: p => { progress.value = p },
+                onSettled: index => { settled.push(index); progress.value = null }
+            }, { default: ({ index }) => h('page-' + index) })
+        ]) }
+    })
+    await flush()
+    function synced() {
+        const p = progress.value ?? current.value
+        const expected = p <= 1 ? 30 + p * 160 : 190 + (p - 1) * 80
+        assert.ok(Math.abs(marker(state).center - expected) < .001)
+        assert.equal(local.frames.size, 0)
+    }
+    state.select(options[3])
+    await flush()
+    assert.equal(progress.value, 0)
+    synced()
+    await ui.advance(70)
+    assert.ok(progress.value > 0 && progress.value < 2)
+    synced()
+    state.select(options[0])
+    await flush()
+    await ui.advance(25)
+    synced()
+    await ui.advance(300)
+    synced()
+    assert.deepEqual(settled, [0])
+    assert.deepEqual(changes, ['news', 'home'])
+    const track = ui.find('mio-swiper-track')
+    track.onTouchstart(finger(180))
+    for (const x of [30, 120, 10]) {
+        track.onTouchmove(finger(x))
+        await nextTick()
+        assert.ok(Math.abs(progress.value - (180 - x) / 300) < .0001, JSON.stringify({ x, progress: progress.value }))
+        synced()
+    }
+    track.onTouchcancel(finger(10, 20, 0, true))
+    await ui.advance(300)
+    synced()
+    assert.deepEqual(settled, [0, 0])
+    assert.equal(ui.frames.size, 0)
 })
 
 test('Tabs 仅必要动效时直接落位，联动保留位置和胶囊宽度，省去拉伸和回弹', async t => {
@@ -501,6 +567,49 @@ test('Tabs 同长度重排、改名、头插与清空丢弃旧读数和迟到点
     assert.equal(state.total.value, 0)
     assert.equal(state.target.value, 0)
     assert.deepEqual(events, [])
+})
+
+test('Tabs 示例按频道身份恢复页号，等量重排取消旧进度，禁用或移除后取邻项', async t => {
+    const { state: demo } = await mount(t, 'pages/component/tabs.uvue')
+    demo.active.value = 'rank'
+    const revision = demo.pageRevision.value
+    demo.progress.value = .6
+    demo.toggleTitle()
+    await nextTick()
+    assert.ok(demo.pages.value[2].label.length > 20)
+    assert.equal(demo.progress.value, .6)
+    demo.prepend()
+    await nextTick()
+    assert.equal(demo.active.value, 'rank')
+    assert.equal(demo.current.value, 3)
+    assert.equal(demo.progress.value, null)
+    demo.progress.value = 2.75
+    demo.reverse()
+    await nextTick()
+    assert.equal(demo.pageRevision.value, revision + 1)
+    assert.equal(demo.active.value, 'rank')
+    assert.equal(demo.progress.value, null)
+    demo.disableActive()
+    await nextTick()
+    assert.equal(demo.active.value, 'follow')
+    demo.removeActive()
+    await nextTick()
+    assert.equal(demo.active.value, 'home')
+    demo.current.value = demo.pages.value.length - 1
+    demo.removeActive()
+    await nextTick()
+    assert.equal(demo.active.value, 'home')
+    for (let i = demo.pages.value.length; i > 0; i--) {
+        demo.removeActive()
+        await nextTick()
+    }
+    assert.equal(demo.current.value, 0)
+    assert.equal(demo.active.value, '')
+    assert.equal(demo.pages.value.length, 0)
+    demo.reset()
+    await nextTick()
+    assert.equal(demo.active.value, 'home')
+    assert.equal(demo.pages.value.length, 6)
 })
 
 test('Tabs 加长选中标题时先扩展轨道，再按新滚动上限居中', async t => {

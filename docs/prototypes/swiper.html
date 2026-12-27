@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#061322">
+<title>发现 · 今日放送 — Mio Swiper 转场预览</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --gutter: clamp(32px, 5vw, 112px);
+  --gap: clamp(10px, 1.15vw, 24px);
+  --thumb: clamp(84px, 14dvh, 180px);
+  --bottom: max(4dvh, env(safe-area-inset-bottom));
+  --shelf: calc(var(--bottom) + var(--thumb) + 62px);
+  --glass: rgba(8, 18, 33, .37);
+  --frost: saturate(135%) blur(22px);
+  --veil: linear-gradient(transparent, #02050e66);
+}
+body {
+  margin: 0; background: #061322; color: #fff;
+  font: 500 15px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft Yahei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+body, button { -webkit-tap-highlight-color: transparent }
+html, body { overscroll-behavior-x: none }
+button {
+  color: inherit; font: inherit; cursor: pointer; border: 0; padding: 0;
+  background: none; display: inline-flex; align-items: center;
+  justify-content: center; white-space: nowrap; touch-action: manipulation;
+}
+button:focus-visible { outline: 3px solid #96eeff; outline-offset: 4px }
+svg { width: 21px; height: 21px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; flex: none }
+button:active { scale: .96 }
+button, .glass { transition: background-color .18s, color .18s, scale .18s }
+.glass {
+  background: var(--glass); border-radius: 40px;
+  box-shadow: inset 0 0 0 1px #ffffff36, 0 3px 14px #0001;
+  -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
+}
+main {
+  position: relative; width: 100%; height: 100vh; height: 100dvh;
+  isolation: isolate; overflow: hidden; user-select: none;
+  -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#stage, .scene, .poster, .art, .shade, .wash, .wash div { position: absolute; inset: 0 }
+#stage { touch-action: pan-y pinch-zoom; cursor: grab; overflow: hidden; isolation: isolate }
+#stage.drag { cursor: grabbing }
+.scene { overflow: hidden; pointer-events: none; transform-origin: 50% 50% }
+.scene[hidden] { display: none }
+.art { width: 100%; height: 100%; object-fit: cover; object-position: var(--x) 14% }
+.shade {
+  background:
+    linear-gradient(0deg, var(--ink) 0%, transparent 56%),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 85%, transparent), transparent 65%);
+}
+.wash { pointer-events: none; z-index: -1 }
+.surface { position: absolute; inset: 0; background: var(--ink);
+  mask-image: linear-gradient(black 47%, transparent 96%);
+  -webkit-mask-image: linear-gradient(black 47%, transparent 96%) }
+.wash::after { content: ""; position: absolute; inset: 0; background: var(--veil) }
+/* 叠放的页面在渐隐区也要遮住旧字幕，底色与静止帧相同。 */
+#stage[data-effect="stack"] .poster,
+#stage[data-effect="wipe"] .poster,
+#stage[data-effect="fade"] .poster { background: var(--veil), var(--ink) }
+.vignette { pointer-events: none; position: absolute; inset: 0;
+  background: linear-gradient(#02102375, #06172b17 15%, transparent 27%) }
+.copy {
+  position: absolute; left: var(--gutter);
+  bottom: calc(var(--shelf) + clamp(48px, 10dvh, 140px));
+  width: min(44vw, 610px); text-shadow: 0 2px 16px #0004;
+}
+h1, h2, p { margin: 0 }
+h1 {
+  width: max-content; position: relative;
+  font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", SimSun, serif;
+  font-weight: 900; font-size: clamp(60px, min(6.85vw, 11.6dvh), 140px);
+  line-height: 1.24; letter-spacing: .055em; margin-left: -.04em;
+}
+.wordmark { width: max-content }
+.subtitle {
+  display: flex; align-items: center; gap: 14px;
+  font: 600 clamp(11px, 1vw, 20px)/1.5 Baskerville, "Times New Roman", serif;
+  letter-spacing: .36em; color: var(--light); margin-top: .25em;
+}
+.subtitle::before, .subtitle::after {
+  content: ""; flex: 1; height: 1px; background: currentColor; opacity: .8;
+}
+.subtitle::before { mask-image: linear-gradient(90deg,transparent,black) }
+.subtitle::after { mask-image: linear-gradient(90deg,black,transparent) }
+.meta {
+  display: flex; align-items: center; gap: 14px;
+  margin: clamp(18px, 3.7dvh, 42px) 0 12px;
+  font-size: clamp(14px, 1.14vw, 19px); color: #ffffffed;
+}
+.meta b { color: #ffdc8a; font-size: 1.08em; display: inline-flex; align-items: center; gap: .3em }
+.meta svg { width: 1em; height: 1em; fill: currentColor; stroke: none }
+.meta i { height: .82em; width: 1px; background: #ffffff61 }
+.summary {
+  font-size: clamp(15px, 1.2vw, 21px); font-weight: 400; color: #ffffffdf;
+  line-height: 1.8; max-width: 27em; text-wrap: balance;
+}
+header, .heading, .tools, .steps, .brand { display: flex; align-items: center }
+header {
+  position: absolute; top: max(3.8dvh, calc(env(safe-area-inset-top) + 12px));
+  left: var(--gutter); right: var(--gutter);
+  justify-content: space-between; z-index: 2; pointer-events: none;
+}
+header button, #chooser { pointer-events: auto }
+.brand {
+  letter-spacing: -.075em; transform: skew(-11deg); font-size: 35px;
+  font-weight: 950; -webkit-text-stroke: 1px currentColor; line-height: 1;
+  text-shadow: 0 2px 12px #09193233;
+}
+.brand svg { color: #92fff1; stroke: none; fill: currentColor; width: 26px; height: 26px;
+  align-self: end; margin-left: 4px; transform: skew(11deg) }
+.tools { gap: 10px }
+.round { width: 44px; height: 44px; border-radius: 50% }
+#rate { min-width: 58px; height: 44px; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums }
+#chooser { position: absolute; left: 50%; transform: translateX(-50%) }
+#toggle { display: none }
+#presets { display: flex; padding: 5px; gap: 3px }
+#presets button {
+  height: 36px; padding: 0 clamp(12px, 1.25vw, 24px); gap: 8px;
+  border-radius: 30px; font-weight: 600; font-size: 14px;
+}
+#presets svg { width: 17px; height: 17px; stroke-width: 1.7 }
+.glass[aria-pressed=true], #presets button[aria-pressed=true] { background: #fff; color: #132232; box-shadow: 0 1px 7px #0002 }
+.pause, .restore, [aria-pressed=true] .play, .immersive .expand { display: none }
+[aria-pressed=true] .pause, .immersive .restore { display: block }
+.solid { stroke: none; fill: currentColor }
+footer {
+  position: absolute; left: var(--gutter); right: var(--gutter); bottom: var(--bottom);
+  pointer-events: none;
+}
+footer button { pointer-events: auto }
+.heading { justify-content: space-between; height: 44px; margin-bottom: 18px }
+h2 { font-size: clamp(21px, 1.7vw, 30px); font-weight: 680; letter-spacing: .04em }
+.steps { gap: 12px }
+.steps button { box-shadow: inset 0 0 0 1px #ffffff4a; background: #ffffff0d }
+.count { margin-right: 12px; font: 550 14px/1 "Helvetica Neue", sans-serif; font-variant-numeric: tabular-nums;
+  letter-spacing: .09em; color: #ffffff9c; display: flex; gap: 12px; align-items: center }
+.count b { font-size: 18px; color: white }
+.count i { transform: rotate(19deg); width: 1px; height: 15px; background: #ffffff70 }
+#tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); position: relative }
+#tabs button {
+  overflow: hidden; height: var(--thumb); position: relative; min-width: 0;
+  border-radius: 14px; box-shadow: inset 0 0 0 1px #fff2; isolation: isolate;
+}
+#tabs img { width: 100%; height: 100%; object-fit: cover; object-position: center 24%;
+  position: absolute; z-index: -2; transition: scale .38s }
+#tabs button::after { content: ""; position: absolute; inset: 0; z-index: -1;
+ background: linear-gradient(transparent 34%, #01040ec2); box-shadow: inset 0 0 0 1px #fff2; border-radius: inherit }
+#tabs span { position: absolute; bottom: 12%; left: 6%; font-weight: 650; font-size: clamp(14px, 1.24vw, 20px);
+  text-shadow: 0 1px 4px #0008; letter-spacing: .035em }
+#tabs button:active { scale: 1 }
+#marker {
+  position: absolute; inset: 0 auto 0 0; border-radius: 14px; border: 2px solid #fff;
+  width: calc((100% - 3 * var(--gap)) / 4); pointer-events: none; box-shadow: 0 0 0 3px #ffffff18;
+}
+#dots { display: none; position: absolute; left: 50%; transform: translateX(-50%); gap: 8px; pointer-events: none }
+#dots i { display: block; width: 8px; height: 3px; border-radius: 4px; background: white }
+.immersive { --shelf: var(--bottom) }
+.immersive .brand, .immersive footer, .immersive #chooser, .immersive .tools button:not(#expand) { display: none }
+.immersive header { justify-content: flex-end }
+.immersive #dots { display: flex; bottom: calc(var(--bottom) + 12px) }
+.immersive .copy { bottom: 14dvh }
+@media (hover:hover) {
+  button.glass:hover, .steps button:hover, #presets button[aria-pressed=false]:hover { background-color: #ffffff36 }
+  button.glass[aria-pressed=true]:hover { background-color: #eff7ff }
+  #tabs button:hover img { scale: 1.08 }
+}
+@media (max-width: 950px) {
+  :root { --gutter: 3.8vw }
+  #presets button { padding: 0 11px; gap: 6px }
+  #presets svg { display: none }
+  .brand { font-size: 29px }
+  .tools { gap: 6px }
+  #rate { min-width: 48px }
+  .copy { width: 53vw }
+}
+@media (max-aspect-ratio: 1/1) {
+  :root { --gutter: 5vw; --thumb: clamp(64px, 18vw, 128px); --bottom: max(3.6dvh, calc(env(safe-area-inset-bottom) + 12px)); --shelf: calc(var(--bottom) + var(--thumb) + 54px) }
+  .shade { background: linear-gradient(transparent 28%, var(--ink) 86%) }
+  .surface { mask-image: linear-gradient(black 42%,transparent 86%); -webkit-mask-image: linear-gradient(black 42%,transparent 86%) }
+  .art { height: 94%; object-position: var(--x) top }
+  .copy { left: 5%; width: 90%; bottom: calc(var(--shelf) + 6dvh); text-align: center }
+  .wordmark, .summary { margin: 0 auto }
+  h1 { font-size: clamp(42px, min(11.9vw, 7.2dvh), 82px); letter-spacing: .08em; margin-right: -.08em }
+  .subtitle { font-size: clamp(10px, 1.75vw, 14px); gap: 8px; letter-spacing: .22em }
+  .meta { margin: clamp(14px, 2.8dvh, 40px) 0 9px; font-size: clamp(13px, 2vw, 18px); gap: 10px; justify-content: center }
+  .summary { font-size: clamp(13px, 2vw, 18px); line-height: 1.64; max-width: 28em; text-wrap: balance }
+  .heading { margin-bottom: 10px }
+  #dots { display: flex; bottom: calc(var(--shelf) + 2.9dvh) }
+  #tabs img { object-position: 68% 23% }
+  .immersive .copy { bottom: max(9dvh, calc(var(--bottom) + 42px)) }
+}
+@media (max-width: 760px) {
+  :root { --gap: 9px }
+  header { top: max(14px, calc(env(safe-area-inset-top) + 10px)) }
+  .round, #rate { height: 38px; font-size: 13px }
+  .round { width: 38px }
+  .round svg { width: 18px; height: 18px }
+  .brand { font-size: 26px }
+  .brand svg { width: 21px; height: 21px }
+  #chooser { position: relative; left: auto; transform: none; margin: 0 6px 0 auto }
+  #toggle { display: flex; height: 38px; min-width: 92px; padding: 0 12px; gap: 7px; font-size: 13px }
+  #toggle svg { width: 16px; height: 16px }
+  #toggle svg:last-child { width: 12px; height: 12px }
+  #presets {
+    display: none; position: absolute; top: 46px; right: 0; padding: 6px;
+    background-color: #0a1327cb; border-radius: 19px;
+  }
+  #toggle[aria-expanded=true] + #presets { display: grid }
+  #presets button { justify-content: flex-start; padding: 0 23px; height: 40px; gap: 14px }
+  #presets svg { display: block }
+  h2 { font-size: 18px }
+  .steps { gap: 8px }
+  .count { margin-right: 6px; font-size: 12px; gap: 9px }
+  .count b { font-size: 15px }
+  #tabs button, #marker { border-radius: 10px }
+  #tabs span { font-size: 12px; left: 0; width: 100%; bottom: 7px; letter-spacing: 0 }
+  #tabs button::after { background: linear-gradient(transparent 32%, #01040ee6) }
+}
+@media (max-width: 360px) {
+  .brand { font-size: 23px }
+  .brand svg { width: 16px; height: 16px }
+  #toggle { padding: 0 9px; min-width: 76px; gap: 5px }
+  #rate { min-width: 42px }
+  .tools { gap: 4px }
+  .meta { gap: 8px }
+  .summary { font-size: 12px }
+  #tabs span { font-size: 11px }
+}
+@media (max-height: 710px) and (orientation: landscape) {
+  :root { --thumb: 12dvh; --bottom: 4dvh; --shelf: calc(var(--thumb) + var(--bottom) + 51px) }
+  h1 { font-size: 9dvh }
+  .meta { margin: 2.8dvh 0 1dvh; font-size: 13px }
+  .summary { font-size: 14px; line-height: 1.6 }
+  .copy { bottom: calc(var(--shelf) + 6dvh) }
+  .heading { margin-bottom: 7px }
+  .steps button { width: 35px; height: 35px }
+  h2 { font-size: 18px }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  :root {
+    --thumb: 15dvh; --shelf: calc(var(--thumb) + var(--bottom));
+    --gutter: max(4vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  .heading { display: none }
+  .copy { width: 53vw }
+  .summary { font-size: 12px; line-height: 1.55 }
+  .subtitle { font-size: 9px; gap: 6px; letter-spacing: .18em }
+  .meta { gap: 9px; font-size: 12px }
+  .shade { background: linear-gradient(90deg,#041427d9, transparent 80%) }
+  .tools .round, #rate { height: 36px }
+  .tools .round { width: 36px }
+  #tabs span { font-size: 12px }
+  #tabs button, #marker { border-radius: 9px }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="今日番剧，左右滑动切换" aria-roledescription="轮播" data-index="0" data-effect="slide"></section>
+  <div class="wash" aria-hidden="true"><div></div><div></div></div>
+  <div class="vignette"></div>
+  <header>
+    <div class="brand">发现<svg viewBox="0 0 24 24"><path d="M9 4Q10 12 18 13Q10 14 9 22Q8 14 0 13Q8 12 9 4M19 0Q19.6 4.5 24 5Q19.6 5.6 19 10Q18.4 5.6 14 5Q18.4 4.5 19 0"/></svg></div>
+    <div id="chooser">
+      <button class="glass" id="toggle" aria-controls="presets" aria-expanded="false" aria-label="选择转场">
+        <svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+        <span>平移</span><svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg>
+      </button>
+      <nav id="presets" class="glass" aria-label="切换并预览转场">
+        <button data-effect="slide" aria-pressed="true" title="1 · 整页同步平移"><svg viewBox="0 0 20 20"><rect x="2" y="3" width="10" height="14" rx="2"/><path d="m15 6 3 4-3 4"/></svg>平移</button>
+        <button data-effect="parallax" aria-pressed="false" title="2 · 海报与标题分层移动"><svg viewBox="0 0 20 20"><path d="m10 2 8 4-8 4-8-4zM2 10l8 4 8-4M2 14l8 4 8-4"/></svg>视差</button>
+        <button data-effect="fade" aria-pressed="false" title="3 · 海报交叠淡入"><svg viewBox="0 0 20 20"><circle cx="7" cy="10" r="6"/><circle cx="13" cy="10" r="6"/></svg>叠化</button>
+        <button data-effect="wipe" aria-pressed="false" title="4 · 斜向揭开下一张"><svg viewBox="0 0 20 20"><path d="M12 2 6 18M7 4H2v12M12 16h6V4"/></svg>斜切</button>
+        <button data-effect="stack" aria-pressed="false" title="5 · 前页后退，下一页覆盖"><svg viewBox="0 0 20 20"><rect x="7" y="4" width="10" height="14" rx="2" transform="rotate(9 12 11)"/><path d="M4 15 2 4q-.2-1.6 1.5-1.8L10 1"/></svg>叠卡</button>
+      </nav>
+    </div>
+    <div class="tools">
+      <button class="glass round" id="auto" aria-label="自动轮播" aria-pressed="false" title="自动轮播">
+        <svg class="play solid" viewBox="0 0 24 24"><path d="M6 5q0-3 2.6-1.5l12 7q2.5 1.5 0 3l-12 7Q6 22 6 19Z"/></svg>
+        <svg class="pause solid" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
+      </button>
+      <button class="glass" id="rate" aria-pressed="false" aria-label="半速预览" title="切换正常速度与半速">1×</button>
+      <button class="glass round" id="expand" aria-label="沉浸全屏" title="沉浸全屏">
+        <svg viewBox="0 0 24 24" class="expand"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+        <svg viewBox="0 0 24 24" class="restore"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></svg>
+      </button>
+    </div>
+  </header>
+  <div id="dots" aria-hidden="true"></div>
+  <footer>
+    <div class="heading">
+      <h2>今日放送</h2>
+      <div class="steps">
+        <span class="count"><b>01</b><i></i>04</span>
+        <button class="round" id="prev" aria-label="上一部" title="上一部（←）"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button class="round" id="next" aria-label="下一部" title="下一部（→）"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+    </div>
+    <nav id="tabs" aria-label="今日放送列表"><div id="marker"></div></nav>
+  </footer>
+</main>
+<script>
+const shows = [
+  { art: 'tide', title: '夏日回声', en: 'ECHOES OF SUMMER', score: '9.3', genre: '青春 · 奇幻', episode: 8,
+    x: '67%', ink: '#04172b', light: '#ddf9ff',
+    summary: '末班电车驶过海岸，澪又听见了明天的声音。这个夏天，她要去找一个从未遇见的人。' },
+  { art: 'ember', title: '狐火夜行', en: 'NIGHT OF THE FOX', score: '9.1', genre: '奇幻 · 悬疑', episode: 6,
+    x: '66%', ink: '#220810', light: '#ffdbb5',
+    summary: '祭典散场后，千盏灯笼逆着山风亮起。铃音戴上白狐面具，踏进只在月食之夜出现的参道。' },
+  { art: 'orbit', title: '星轨邮差', en: 'ORBITAL LETTERS', score: '9.5', genre: '科幻 · 冒险', episode: 11,
+    x: '72%', ink: '#110c27', light: '#f1d6ff',
+    summary: '环绕土星的列车收到一封寄往过去的信。邮差打开无线电，向二十年前的故乡发出呼叫。' },
+  { art: 'meadow', title: '追风之谷', en: 'VALLEY OF WINDS', score: '8.9', genre: '冒险 · 治愈', episode: 3,
+    x: '66%', ink: '#0b1b15', light: '#fff1ba',
+    summary: '风停了七年，山谷上空却再次响起鲸歌。莉塔修好爷爷的滑翔机，追着云鲸飞向群山之外。' }
+]
+const $ = selector => document.querySelector(selector)
+const stage = $('#stage')
+const effects = [...document.querySelectorAll('button[data-effect]')]
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+let gentle = reduced.matches
+const wrap = index => (index + shows.length) % shows.length
+const clamp = n => Math.max(0, Math.min(1, n))
+const shift = (px, scale = 1) => `translate3d(${px}px,0,0) scale(${scale})`
+const inks = [...document.querySelectorAll('.wash div')]
+const marker = $('#marker')
+
+// 海报和缩略图共用本地文件，首张与相邻两张优先发起解码。
+const pages = shows.map((item, index) => {
+  const scene = document.createElement('article')
+  scene.className = 'scene'
+  scene.hidden = index !== 0
+  scene.style.cssText = `--x:${item.x}; --ink:${item.ink}; --light:${item.light}`
+  scene.innerHTML = `
+    <div class="poster">
+      <div class="surface">
+        <img class="art" draggable="false" alt="" fetchpriority="${index ? 'auto' : 'high'}">
+        <div class="shade"></div>
+      </div>
+    </div>
+    <div class="copy">
+      <div class="wordmark"><h1>${item.title}</h1><div class="subtitle">${item.en}</div></div>
+      <p class="meta">
+        <b><svg viewBox="0 0 24 24"><path d="m12 1.4 3.3 6.75 7.5 1.1-5.42 5.28 1.28 7.45L12 18.45l-6.66 3.53 1.28-7.45L1.2 9.25l7.5-1.1z"/></svg>${item.score}</b>
+        <i></i>2026<i></i>${item.genre}<i></i>更新至第 ${item.episode} 话
+      </p>
+      <p class="summary">${item.summary}</p>
+    </div>`
+  stage.append(scene)
+  const tab = document.createElement('button')
+  tab.dataset.page = index
+  tab.innerHTML = `<img alt="" draggable="false"><span>${item.title}</span>`
+  $('#tabs').insertBefore(tab, marker)
+  const dot = document.createElement('i')
+  $('#dots').append(dot)
+  return { scene, tab, dot, poster: scene.querySelector('.poster'), art: scene.querySelector('.art'), copy: scene.querySelector('.copy') }
+})
+for (const i of new Set([0, 1, shows.length - 1, ...pages.keys()])) {
+  const { art, tab } = pages[i]
+  art.src = tab.querySelector('img').src = `../../pages/component/static/swiper/${shows[i].art}.webp`
+  art.decode().catch(() => {})
+}
+
+let active = 0, target = 1, direction = 1, progress = 0
+let width = 0, step = 0, animation = 0, pending = null, gesture = null
+let wheelEnd = 0
+let slow = false, playing = false, timer = 0
+const idle = { transform: '', opacity: '', borderRadius: '' }
+
+// 切换配对时清除上一种特效的样式，拖动期间只更新画面里的两页。
+function pair(next, sign) {
+  target = next
+  direction = sign
+  pages.forEach(({ scene, poster, art, copy }, i) => {
+    scene.hidden = i !== active && i !== next
+    if (scene.hidden) return
+    Object.assign(scene.style, idle)
+    poster.style.clipPath = art.style.transform = copy.style.transform = copy.style.opacity = ''
+    scene.style.zIndex = i === active ? 0 : 1
+  })
+  inks[0].style.background = shows[active].ink
+  inks[1].style.background = shows[next].ink
+}
+
+// 同一个 0 到 1 的进度驱动海报、文字、底色及选中框，折返时沿原路径返回。
+function paint(value) {
+  progress = clamp(value)
+  const p = progress, q = 1 - p
+  const a = pages[active], b = pages[target]
+  const x = -Math.round(direction * p * width), y = x + direction * width
+  const mix = p * p * (3 - 2 * p)
+  const mode = stage.dataset.effect
+  switch (mode) {
+    case 'slide':
+    case 'parallax':
+      a.scene.style.transform = shift(x)
+      b.scene.style.transform = shift(y)
+      if (mode === 'parallax') {
+        a.art.style.transform = shift(-x * .64, 1 + p * .09)
+        b.art.style.transform = shift(-y * .64, 1 + q * .09)
+        a.copy.style.transform = shift(x * .17)
+        b.copy.style.transform = shift(y * .17)
+      }
+      break
+    case 'fade':
+      b.scene.style.opacity = mix
+      if (!gentle) {
+        a.art.style.transform = shift(0, 1 + .13 * p)
+        b.art.style.transform = shift(0, 1 + .13 * q)
+        a.copy.style.transform = `translateY(${-p * 38}px)`
+        b.copy.style.transform = `translateY(${q * 38}px)`
+      }
+      a.copy.style.opacity = clamp(1 - 2.2 * p)
+      b.copy.style.opacity = clamp(2.2 * p - 1.2)
+      break
+    case 'wipe': {
+      const cut = 128 * (direction > 0 ? q : p)
+      const side = direction > 0 ? 100 : 0
+      b.poster.style.clipPath = `polygon(${cut}% 0,${side}% 0,${side}% 100%,${cut-28}% 100%)`
+      a.art.style.transform = shift(x * .05, 1 + .11 * p)
+      b.art.style.transform = shift(y * .05, 1 + .11 * q)
+      // 斜线只裁海报，标题单独淡出，避免半句文字拼接。
+      a.copy.style.opacity = clamp(1 - 2.5 * p)
+      b.copy.style.opacity = clamp(1 - 2.5 * q)
+      a.copy.style.transform = shift(x * .12)
+      b.copy.style.transform = shift(y * .12)
+      break
+    }
+    case 'stack':
+      a.scene.style.transform = shift(x * .21, 1 - .16 * p)
+      a.scene.style.opacity = 1 - .6 * p
+      a.scene.style.borderRadius = `${p * 48}px`
+      b.scene.style.transform = shift(y * 1.09) + ` rotate(${direction * 3.5 * q}deg)`
+      b.scene.style.borderRadius = `${q * 48}px`
+      break
+  }
+  inks[1].style.opacity = mix
+  marker.style.transform = shift((active * q + target * p) * step)
+  for (const [page, weight] of [[a, q], [b, p]]) {
+    page.tab.style.opacity = .63 + weight * .37
+    page.dot.style.opacity = .35 + weight * .65
+    page.dot.style.transform = `scaleX(${.6 + weight * 1.7})`
+  }
+}
+
+function finish(commit) {
+  animation = 0
+  if (commit) active = target
+  stage.dataset.index = active
+  $('.count b').textContent = String(active + 1).padStart(2, '0')
+  pair(wrap(active + 1), 1)
+  paint(0)
+  pages.forEach(({ scene, tab, dot }, i) => {
+    scene.hidden = i !== active
+    tab.setAttribute('aria-current', i === active ? 'true' : 'false')
+    if (i !== active) {
+      tab.style.opacity = .63
+      dot.style.opacity = .35
+      dot.style.transform = 'scaleX(.6)'
+    }
+  })
+  const queued = pending
+  pending = null
+  if (queued != null && queued !== active) go(queued)
+  else schedule()
+}
+
+// 轻点沿用正在播放的过渡，只有横向拖动成立时才接管当前位置。
+function settle(end, velocity = 0) {
+  cancelAnimationFrame(animation)
+  const from = progress
+  const distance = Math.abs(from - end)
+  if (distance < .001) return finish(end === 1)
+  const duration = gentle ? 120 :
+    Math.min(470 * Math.sqrt(distance), distance * 1800 / Math.max(.1, velocity) + 95) * (slow ? 2 : 1)
+  const start = performance.now()
+  function tick(now) {
+    const t = clamp((now - start) / duration)
+    if (t === 1) return finish(end === 1)
+    const eased = velocity > 0 ? 1 - (1 - t) ** 3 : t * t * (3 - 2 * t)
+    paint(from + (end - from) * eased)
+    animation = requestAnimationFrame(tick)
+  }
+  animation = requestAnimationFrame(tick)
+}
+
+function go(next, sign) {
+  if (gesture?.locked) return
+  clearTimeout(timer)
+  pending = null
+  if (animation) {
+    if (next === active || next === target) settle(Number(next === target))
+    else pending = next
+    return
+  }
+  if (next === active) return schedule()
+  pair(next, sign ?? (next === wrap(active - 1) ? -1 : next === wrap(active + 1) ? 1 : Math.sign(next - active)))
+  paint(0)
+  settle(1)
+}
+
+function advance(sign) {
+  const base = pending ?? (animation ? target : active)
+  go(wrap(base + sign), sign)
+}
+function schedule() {
+  clearTimeout(timer)
+  if (playing && !document.hidden && !gesture && !animation && !menuOpen()) {
+    timer = setTimeout(() => advance(1), 3300)
+  }
+}
+
+function measure() {
+  width = stage.clientWidth
+  step = pages[1].tab.getBoundingClientRect().left - pages[0].tab.getBoundingClientRect().left
+  paint(progress)
+}
+
+stage.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || !event.isPrimary || gesture) return
+  if (menuOpen()) { closeMenu(); return }
+  clearTimeout(timer)
+  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, locked: false,
+    lastX: event.clientX, lastTime: event.timeStamp, velocity: 0 }
+  stage.setPointerCapture(event.pointerId)
+})
+stage.addEventListener('pointermove', event => {
+  const g = gesture
+  if (!g || g.id !== event.pointerId) return
+  const dx = g.x - event.clientX
+  if (!g.locked) {
+    const dy = Math.abs(event.clientY - g.y)
+    if (Math.max(Math.abs(dx), dy) < 5) return
+    if (dy > Math.abs(dx)) return release(event, true)
+    g.locked = true
+    g.offset = progress * direction
+    cancelAnimationFrame(animation)
+    animation = 0
+    pending = null
+    stage.classList.add('drag')
+  }
+  const delta = event.timeStamp - g.lastTime
+  if (delta > 0) {
+    const instantaneous = (g.lastX - event.clientX) * 1000 / delta / width
+    g.velocity = delta > 90 ? 0 : .4 * g.velocity + .6 * instantaneous
+    g.lastX = event.clientX
+    g.lastTime = event.timeStamp
+  }
+  scrub(g.offset + dx / width)
+})
+
+function scrub(distance) {
+  const sign = Math.sign(distance) || direction
+  if (sign !== direction || pages[target].scene.hidden) {
+    paint(0)
+    pair(wrap(active + sign), sign)
+  }
+  paint(Math.abs(distance))
+}
+
+function release(event, cancelled) {
+  const g = gesture
+  if (!g || (event && event.pointerId !== g.id)) return
+  clearTimeout(wheelEnd)
+  gesture = null
+  if (!g.locked) return schedule()
+  stage.classList.remove('drag')
+  const v = !cancelled && event && event.timeStamp - g.lastTime < 85 ? g.velocity * direction : 0
+  const commit = !cancelled && progress + v * .15 > .39
+  settle(Number(commit), Math.max(.25, commit ? v : -v))
+}
+stage.addEventListener('pointerup', e => release(e, false))
+stage.addEventListener('pointercancel', e => release(e, true))
+stage.addEventListener('lostpointercapture', e => release(e, true))
+window.addEventListener('blur', () => release(null, true))
+
+// 触控板惯性滚动归入同一次翻页，避免长尾连续越过几部番剧。
+stage.addEventListener('wheel', e => {
+  if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || menuOpen()) return
+  if (gesture && gesture.id !== 'wheel') return
+  e.preventDefault()
+  if (!gesture) {
+    clearTimeout(timer)
+    cancelAnimationFrame(animation)
+    animation = 0
+    pending = null
+    gesture = { id: 'wheel', locked: true, offset: progress * direction }
+  }
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? width : 1
+  const span = Math.min(660, width)
+  gesture.offset = Math.max(-1, Math.min(1, gesture.offset + e.deltaX * unit / span))
+  scrub(gesture.offset)
+  clearTimeout(wheelEnd)
+  wheelEnd = setTimeout(() => release(null, false), 110)
+}, { passive: false })
+
+const menuOpen = () => $('#toggle').getAttribute('aria-expanded') === 'true'
+function closeMenu() {
+  $('#toggle').setAttribute('aria-expanded', 'false')
+  schedule()
+}
+$('#toggle').onclick = () => {
+  $('#toggle').setAttribute('aria-expanded', String(!menuOpen()))
+  schedule()
+}
+document.addEventListener('pointerdown', e => {
+  if (menuOpen() && !$('#chooser').contains(e.target)) closeMenu()
+})
+
+function selectEffect(button, preview = true) {
+  if (gesture?.locked) return
+  if (preview) gentle = false
+  closeMenu()
+  pending = null
+  if (animation) {
+    cancelAnimationFrame(animation)
+    finish(progress >= .5)
+  }
+  stage.dataset.effect = button.dataset.effect
+  $('#toggle span').textContent = button.textContent
+  effects.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+  if (preview) advance(1)
+}
+effects.forEach(button => button.onclick = () => selectEffect(button))
+pages.forEach(({ tab }, i) => tab.onclick = () => go(i))
+$('#prev').onclick = () => advance(-1)
+$('#next').onclick = () => advance(1)
+$('#rate').onclick = () => {
+  slow = !slow
+  $('#rate').textContent = slow ? '0.5×' : '1×'
+  $('#rate').setAttribute('aria-pressed', String(slow))
+}
+$('#auto').onclick = () => {
+  playing = !playing
+  $('#auto').setAttribute('aria-pressed', String(playing))
+  $('#auto').title = playing ? '暂停轮播' : '自动轮播'
+  if (playing) advance(1)
+  else schedule()
+}
+
+function immersive(on) {
+  $('main').classList.toggle('immersive', on)
+  $('#expand').title = on ? '退出全屏' : '沉浸全屏'
+  $('#expand').setAttribute('aria-label', $('#expand').title)
+  measure()
+}
+function toggleScreen() {
+  const on = !$('main').classList.contains('immersive')
+  immersive(on)
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {})
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+}
+$('#expand').onclick = toggleScreen
+document.addEventListener('fullscreenchange', () => immersive(!!document.fullscreenElement))
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'Escape') {
+    if (menuOpen()) closeMenu()
+    else if ($('main').classList.contains('immersive')) toggleScreen()
+  } else if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+    event.preventDefault()
+    closeMenu()
+    advance(event.key === 'ArrowLeft' ? -1 : 1)
+  } else if (/^[1-5]$/.test(event.key)) {
+    selectEffect(effects[Number(event.key) - 1])
+  }
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    release(null, true)
+    pending = null
+    cancelAnimationFrame(animation)
+    finish(progress >= .5)
+  }
+  schedule()
+})
+reduced.addEventListener('change', () => {
+  release(null, true)
+  gentle = reduced.matches
+  selectEffect(gentle ? effects[2] : effects[0], false)
+})
+window.addEventListener('resize', measure)
+measure()
+finish(false)
+selectEffect(gentle ? effects[2] : (effects.find(b => b.dataset.effect === location.hash.slice(1)) ?? effects[0]), false)
+</script>
+</body>
+</html>

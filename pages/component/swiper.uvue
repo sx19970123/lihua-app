@@ -1,55 +1,286 @@
 <template>
-	<view class="page-padding demo-page">
-		<demo-header title="轮播翻页 Swiper" desc="左右滑动翻月，也可以用按钮跳到年初或年末。" />
-
-		<view class="demo-section">
-			<mio-card>
-				<mio-swiper v-model="month" :min="1" :max="12" :height="144" :swipeable="swipeable"
-					:root-class="outline ? 'swiper-demo-outline' : undefined"
-					:root-style="narrow ? narrowStyle : undefined">
-					<template #default="{ index }">
-						<view class="swiper-demo-page">
-							<text class="mio-t-sm mio-c-secondary">{{ seasons[index - 1] }}</text>
-							<text class="mio-t-3xl mio-c-emphasis mio-w-bold demo-mt-sm">{{ index }} 月</text>
+	<view class="swiper-demo">
+		<mio-config-provider :config="preferences">
+			<mio-swiper ref="hero" v-model="current" :count="shows.length" :fullscreen="fullscreen" :height="preview"
+				:duration="slow ? 760 : 380" :effect="effect" :autoplay="playing" :interval="4600" :circular="loop"
+				indicator="line" indicator-position="right"
+				:root-style="background">
+				<template #default="{ index }">
+					<view class="swiper-demo-scene" :style="{ backgroundColor: shows[index].ink }">
+						<mio-swiper-layer fill :factor="parallax ? .36 : 1" :scale="artScale">
+							<image class="swiper-demo-art" :style="artStyles[index]" :src="shows[index].poster"
+								mode="scaleToFill" :fade-show="false" />
+						</mio-swiper-layer>
+						<view class="swiper-demo-shade" :style="shades[index]" />
+						<view class="swiper-demo-copy" :style="copyStyle">
+							<mio-swiper-layer :factor="parallax ? 1.15 : 1" :opacity="textOpacity">
+								<text class="swiper-demo-title mio-t-3xl mio-w-bold">{{ shows[index].title }}</text>
+								<view class="swiper-demo-caption">
+									<view class="swiper-demo-rule" />
+									<text class="swiper-demo-en mio-t-2xs mio-w-bold">{{ shows[index].en }}</text>
+									<view class="swiper-demo-rule" />
+								</view>
+							</mio-swiper-layer>
+							<mio-swiper-layer v-if="!short" :factor="parallax ? 1.22 : 1" :opacity="textOpacity">
+								<view class="swiper-demo-meta">
+									<mio-icon name="mio:star-filled" color="#ffdc91" :size="14" />
+									<text class="swiper-demo-score mio-t-base mio-w-bold">{{ shows[index].score }}</text>
+									<view class="swiper-demo-divider" />
+									<text class="swiper-demo-white mio-t-sm">2026</text>
+									<view class="swiper-demo-divider" />
+									<text class="swiper-demo-white mio-t-sm">{{ shows[index].genre }}</text>
+									<view class="swiper-demo-divider" />
+									<text class="swiper-demo-white mio-t-sm">更新至第 {{ shows[index].episode }} 话</text>
+								</view>
+								<text v-if="!compact" class="swiper-demo-summary mio-t-sm">{{ shows[index].summary }}</text>
+							</mio-swiper-layer>
 						</view>
-					</template>
-				</mio-swiper>
+					</view>
+				</template>
+				<template #overlay="{ index, count }">
+					<view class="swiper-demo-header">
+						<view class="swiper-demo-brand">
+							<text class="swiper-demo-white mio-t-xl mio-w-bold">发现</text>
+							<view class="swiper-demo-spark" />
+						</view>
+						<view ref="picker" :flatten="false" class="swiper-demo-action swiper-demo-picker" @click="openEffects">
+							<text class="swiper-demo-white mio-t-sm mio-w-bold">{{ mode.label }}</text>
+							<mio-icon name="mio:chevron-down" :size="14" color="#ffffff" />
+						</view>
+						<view class="swiper-demo-action" @click="playing = !playing">
+							<text class="swiper-demo-white mio-t-sm">{{ playing ? '暂停' : '自动' }}</text>
+						</view>
+						<view class="swiper-demo-action" @click="slow = !slow">
+							<text class="swiper-demo-white mio-t-sm">{{ slow ? '0.5×' : '1×' }}</text>
+						</view>
+						<view class="swiper-demo-action" @click="toggleScreen">
+							<text class="swiper-demo-white mio-t-sm">{{ fullscreen ? '收起' : '全屏' }}</text>
+						</view>
+					</view>
+					<view class="swiper-demo-footer" :style="footerStyle">
+						<view class="swiper-demo-now">
+							<text class="swiper-demo-heading mio-t-lg mio-w-bold">今日放送</text>
+							<mio-count-to :value="index + 1" :min-digits="2" mode="roll" :root-style="heroDigits" />
+							<text class="swiper-demo-total mio-t-sm">/　0{{ count }}</text>
+							<mio-button root-class="swiper-demo-arrow" :root-style="arrow" variant="text" round
+								aria-label="上一部" @click="hero?.prev()">
+								<template #icon><mio-icon name="mio:chevron-left" :size="18" color="#ffffff" /></template>
+							</mio-button>
+							<mio-button root-class="swiper-demo-arrow" :root-style="arrow" variant="text" round
+								aria-label="下一部" @click="hero?.next()">
+								<template #icon><mio-icon name="mio:chevron-right" :size="18" color="#ffffff" /></template>
+							</mio-button>
+						</view>
+						<view v-if="!short" class="swiper-demo-thumbs">
+							<view v-for="(show, i) in shows" :key="show.id" class="swiper-demo-thumb"
+								:class="[i > 0 ? 'swiper-demo-gutter' : '', i === index ? 'swiper-demo-highlight' : '']"
+								:style="{ height: thumbHeight + 'px' }" @click="hero?.goTo(i)">
+								<image class="swiper-demo-mini" :src="show.poster" mode="aspectFill" :fade-show="false" />
+								<view class="swiper-demo-mini-shade">
+									<text class="swiper-demo-white mio-t-2xs mio-w-bold">{{ show.title }}</text>
+								</view>
+							</view>
+						</view>
+					</view>
+				</template>
+			</mio-swiper>
+			<mio-popover :controller="effectsMenu" :content-width="164">
+				<mio-menu :options="choices" @select="choose" />
+			</mio-popover>
+		</mio-config-provider>
 
-				<view class="demo-btn-row demo-mt-md">
-					<view class="demo-btn-cell">
-						<mio-button text="上个月" type="secondary" size="small" block :disabled="month === 1" @click="month--" />
+		<view v-if="!fullscreen" class="page-padding demo-page">
+			<demo-header title="轮播翻页 Swiper" desc="切换转场会预览下一部。按住画面慢拖，松手后可以再抓住它反向滑动。" badge="导航" />
+			<view class="demo-section">
+				<mio-card title="首页转场">
+					<mio-segmented :model-value="mode.key" :options="effects" @update:modelValue="selectEffect" />
+					<text class="mio-t-sm mio-c-secondary demo-mt-md">{{ essential ? '仅保留平移和落位，图层与页面同速。' : mode.hint }}</text>
+					<text class="mio-t-sm mio-c-secondary demo-mt-sm">按住海报右侧短条，上下拖动快速选片。</text>
+					<view class="demo-mt-md">
+						<mio-space direction="vertical" align="stretch" gap="sm">
+							<mio-space-item><mio-checkbox v-model:checked="loop" label="海报首尾相接" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="essential" label="只保留必要动效" /></mio-space-item>
+						</mio-space>
 					</view>
-					<view class="swiper-demo-count">
-						<text class="mio-t-sm mio-c-secondary">{{ month }} / 12</text>
-					</view>
-					<view class="demo-btn-cell">
-						<mio-button text="下个月" type="secondary" size="small" block :disabled="month === 12" @click="month++" />
-					</view>
-				</view>
-				<view class="demo-btn-row demo-mt-sm">
-					<view class="demo-btn-cell">
-						<mio-button text="跳到 1 月" type="text" size="small" block :disabled="month === 1" @click="month = 1" />
-					</view>
-					<view class="demo-btn-cell demo-btn-cell-gap">
-						<mio-button text="跳到 12 月" type="text" size="small" block :disabled="month === 12" @click="month = 12" />
-					</view>
-				</view>
-			</mio-card>
-		</view>
+				</mio-card>
+			</view>
+			<view class="demo-section">
+				<mio-card title="月份与 Tabs">
+					<mio-tabs v-model="selectedMonth" :options="months" :progress="progress" />
+					<mio-swiper v-model="month" :min="1" :max="12" :height="small ? 104 : 144"
+						:page-gap="spaced ? 12 : 0" :swipeable="swipeable" :vertical="vertical"
+						:indicator="indicator" :indicator-position="position" :indicator-draggable="draggable"
+						:bounce="bounce" :motion="essential ? 'essential' : undefined"
+						@progress="progress = $event" @settled="progress = null"
+						:root-class="outline ? 'swiper-demo-outline' : 'swiper-demo-rounded'"
+						:root-style="narrow ? narrowStyle : undefined">
+						<template #default="{ index }">
+							<view class="swiper-demo-page">
+								<text v-if="!small" class="mio-t-sm mio-c-secondary">{{ seasons[index - 1] }}</text>
+								<text class="mio-t-3xl mio-c-emphasis mio-w-bold" :class="small ? '' : 'demo-mt-sm'">{{ index }} 月</text>
+							</view>
+						</template>
+					</mio-swiper>
 
-		<view class="demo-section">
-			<mio-card title="翻页设置">
-				<mio-space direction="vertical" align="stretch" gap="md">
-					<mio-space-item><mio-checkbox v-model:checked="swipeable" label="允许左右滑动" /></mio-space-item>
-					<mio-space-item><mio-checkbox v-model:checked="outline" label="窗口描边（root-class）" /></mio-space-item>
-					<mio-space-item><mio-checkbox v-model:checked="narrow" label="窗口宽度 80%（root-style）" /></mio-space-item>
-				</mio-space>
-			</mio-card>
+					<text class="mio-t-sm mio-c-secondary demo-mt-md">{{ hint }}</text>
+					<view class="demo-btn-row demo-mt-md">
+						<view class="demo-btn-cell">
+							<mio-button text="上个月" type="secondary" size="small" block :disabled="month === 1" @click="month--" />
+						</view>
+						<view class="swiper-demo-count">
+							<text class="mio-t-sm mio-c-secondary">{{ monthReadout }} / 12</text>
+						</view>
+						<view class="demo-btn-cell">
+							<mio-button text="下个月" type="secondary" size="small" block :disabled="month === 12" @click="month++" />
+						</view>
+					</view>
+					<view class="demo-btn-row demo-mt-sm">
+						<view class="demo-btn-cell">
+							<mio-button text="跳到 1 月" type="text" size="small" block :disabled="month === 1" @click="month = 1" />
+						</view>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="跳到 12 月" type="text" size="small" block :disabled="month === 12" @click="month = 12" />
+						</view>
+					</view>
+				</mio-card>
+			</view>
+
+			<view class="demo-section">
+				<mio-card title="翻页设置">
+					<mio-space direction="vertical" align="stretch" gap="md">
+						<mio-space-item><mio-segmented :options="indicators" :model-value="indicator" @update:modelValue="selectIndicator" /></mio-space-item>
+						<mio-space-item><mio-segmented v-model="position" :options="positions" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="draggable" label="拖动指示器选页" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="bounce" label="首尾回弹" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="spaced" label="页间距 12px" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="vertical" label="纵向翻月" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="swipeable" label="允许手势翻页" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="small" label="缩短高度，观察侧边指示器" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="outline" label="窗口描边（root-class）" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="narrow" label="窗口宽度 80%（root-style）" /></mio-space-item>
+					</mio-space>
+				</mio-card>
+			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import { computed, getCurrentInstance, ref, shallowRef } from 'vue'
+	import { useRenderTick } from '@/utils/mio/components/render-tick'
+	import { onReady, onResize } from '@dcloudio/uni-app'
+	import { usePopover } from '@/components/mio-popover/popover'
+	import { readElementRect } from '@/utils/mio/components/measure'
+	import { readPageViewport } from '@/utils/mio/components/page-viewport'
+	import type { MioSwiperEffect, MioSwiperExpose, MioSwiperIndicator, MioSwiperIndicatorPosition } from '@/components/mio-swiper/types'
+	import type { MioMenuOption } from '@/components/mio-menu/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
+
+	const shows = [
+		{ id: 'tide', title: '夏日回声', en: 'ECHOES OF SUMMER', score: '9.3', genre: '青春 · 奇幻', episode: 8,
+			focus: .67, ink: '#04172b',
+			summary: '末班电车驶过海岸，澪又听见了明天的声音。这个夏天，她要去找一个从未遇见的人。' },
+		{ id: 'ember', title: '狐火夜行', en: 'NIGHT OF THE FOX', score: '9.1', genre: '奇幻 · 悬疑', episode: 6,
+			focus: .66, ink: '#220810',
+			summary: '祭典散场后，千盏灯笼逆着山风亮起。铃音戴上白狐面具，踏进只在月食之夜出现的参道。' },
+		{ id: 'orbit', title: '星轨邮差', en: 'ORBITAL LETTERS', score: '9.5', genre: '科幻 · 冒险', episode: 11,
+			focus: .72, ink: '#110c27',
+			summary: '环绕土星的列车收到一封寄往过去的信。邮差打开无线电，向二十年前的故乡发出呼叫。' },
+		{ id: 'meadow', title: '追风之谷', en: 'VALLEY OF WINDS', score: '8.9', genre: '冒险 · 治愈', episode: 3,
+			focus: .66, ink: '#0b1b15',
+			summary: '风停了七年，山谷上空却再次响起鲸歌。莉塔修好爷爷的滑翔机，追着云鲸飞向群山之外。' }
+	].map(show => ({ ...show, poster: '/pages/component/static/swiper/' + show.id + '.webp' }))
+
+	const modes = [
+		{ key: 'slide', label: '平移', hint: '海报和文字随整页一起移动。' },
+		{ key: 'parallax', label: '视差', hint: '海报移动 36%，片名移动 115%，简介移动 122%。' },
+		{ key: 'fade', label: '叠化', hint: '两幅海报交叠，下一幅从轻微放大回到原始尺寸。' },
+		{ key: 'wipe', label: '斜切', hint: '倾斜的边界划过画面，海报保持正立。' },
+		{ key: 'stack', label: '叠卡', hint: '当前页缩小后退，下一页轻微旋转后覆盖它。' }
+	] as const
+	const effects = modes.map(item => ({ value: item.key, label: item.label }))
+	const hero = ref<MioSwiperExpose | null>(null)
+	const picker = shallowRef<UniElement | null>(null)
+	const effectsMenu = usePopover()
+	const arrow = {
+		width: '38px', height: '38px', marginLeft: '6px', padding: '0px',
+		border: '1px solid rgba(255,255,255,.26)', backgroundColor: 'rgba(255,255,255,.09)'
+	}
+	const current = ref(0)
+	const mode = ref<(typeof modes)[number]>(modes[1])
+	const nextTick = useRenderTick()
+	const heroDigits = { color: '#ffffff', fontSize: '15px', lineHeight: '20px', fontWeight: '700' }
+	const loop = ref(true)
+	const playing = ref(false)
+	const slow = ref(false)
+	const fullscreen = ref(true)
+	const essential = ref(false)
+	const preferences = computed<MioConfig>(() => essential.value ? { swiper: { motion: 'essential' } } : {})
+	const choices = computed<MioMenuOption[]>(() => modes.map(item => ({
+		key: item.key, label: item.label, checked: mode.value.key === item.key
+	})))
+	const effect = computed<MioSwiperEffect>(() => mode.value.key === 'parallax' ? 'slide' : mode.value.key)
+	const parallax = computed(() => mode.value.key === 'parallax')
+	const background = computed(() => ({ backgroundColor: shows[current.value].ink }))
+	const artScale = computed<readonly [number, number]>(() => [1, parallax.value ? 1.09
+		: effect.value === 'fade' ? 1.13 : effect.value === 'wipe' ? 1.11 : 1])
+	const textOpacity = computed<readonly [number, number]>(() => [1, effect.value === 'fade' || effect.value === 'wipe' ? 0 : 1])
+	const shades = shows.map(show => ({
+		backgroundImage: 'linear-gradient(to bottom, rgba(2, 11, 25, .32) 0%, rgba(2, 11, 25, 0) 22%, rgba(2, 11, 25, .1) 33%, rgba(2, 11, 25, .56) 60%, ' +
+			show.ink + ' 83%, ' + show.ink + ' 100%)'
+	}))
+
+	/** 菜单挂在轮播外，收起和重新展开时不随裁切层移动。 */
+	function openEffects() {
+		effectsMenu.openAt({ value: mode.value.key, readRect: () => readElementRect(picker.value) })
+	}
+
+	/** 与顶部菜单和下方分段器共用一个预览入口。 */
+	function selectEffect(key: string) {
+		mode.value = modes.find(item => item.key === key) ?? modes[0]
+		nextTick(() => hero.value?.next())
+	}
+
+	/** 仅处理本页已声明的转场选项。 */
+	function choose(option: MioMenuOption) { selectEffect(String(option.key)) }
+
+	/** 进入全屏时恢复页面顶部，保留当前剧集与播放设置。 */
+	function toggleScreen() {
+		fullscreen.value = !fullscreen.value
+		if (fullscreen.value) uni.pageScrollTo({ scrollTop: 0, duration: 0 })
+	}
+
+	// 全屏时沿用轮播的可用窗口。Android 首帧宽度为 0 时先借用屏幕宽度。
+	const owner = getCurrentInstance()?.proxy
+	function viewport() {
+		return readPageViewport(owner?.$page as UniPage | null)
+	}
+	const screen = ref(viewport())
+	/** 只在可用区域变化时重新裁切，拖动期间不用读图片布局。 */
+	function refreshViewport() {
+		const next = viewport(), old = screen.value
+		if (next.width !== old.width || next.height !== old.height || next.safe !== old.safe) screen.value = next
+	}
+	onReady(refreshViewport)
+	onResize(refreshViewport)
+	const preview = computed(() => Math.min(560, Math.max(420, screen.value.height * .7)))
+	const height = computed(() => fullscreen.value ? screen.value.height : preview.value)
+	const short = computed(() => height.value < 390)
+	const compact = computed(() => height.value < 590)
+	const thumbHeight = computed(() => compact.value ? 52 : 72)
+	const bottom = computed(() => (fullscreen.value ? screen.value.safe : 0) + (compact.value ? 12 : 24))
+	const footerStyle = computed(() => ({ bottom: bottom.value + 'px' }))
+	const copyStyle = computed(() => ({
+		bottom: (bottom.value + (short.value ? 64 : thumbHeight.value + (compact.value ? 76 : 132))) + 'px'
+	}))
+	const artStyles = computed(() => shows.map(show => {
+		const width = Math.max(screen.value.width, height.value * 1.5)
+		const h = width / 1.5
+		return {
+			width: width + 'px', height: h + 'px',
+			left: (screen.value.width - width) * show.focus + 'px', top: (height.value - h) * .42 + 'px'
+		}
+	}))
 
 	const month = ref(6)
 	const seasons = ['冬季', '冬季', '春季', '春季', '春季', '夏季', '夏季', '夏季', '秋季', '秋季', '秋季', '冬季']
@@ -57,12 +288,130 @@
 	const outline = ref(false)
 	const narrow = ref(false)
 	const narrowStyle = { width: '80%', alignSelf: 'center' }
+	const progress = ref<number | null>(null)
+	// 指示器跨档时预览整数页。按钮和双向绑定等到松手后再确认。
+	const monthReadout = computed(() => {
+		const index = progress.value
+		return index != null && Number.isInteger(index) ? index + 1 : month.value
+	})
+	const vertical = ref(false)
+	const months = seasons.map((_, i) => ({ label: i + 1 + ' 月', value: String(i + 1) }))
+	const selectedMonth = computed({
+		get: () => String(month.value),
+		set: (value: string) => { month.value = Number(value) }
+	})
+	const bounce = ref(true)
+	const spaced = ref(true)
+	const small = ref(false)
+	const draggable = ref(true)
+	const indicator = ref<MioSwiperIndicator>('dots')
+	const position = ref<MioSwiperIndicatorPosition>('bottom')
+	const positions = [
+		{ label: '上', value: 'top' }, { label: '下', value: 'bottom' },
+		{ label: '左', value: 'left' }, { label: '右', value: 'right' }
+	]
+	const hint = computed(() => {
+		if (!swipeable.value) return '手势已关闭，点月份标签或按钮仍可切换。'
+		const direction = position.value === 'left' || position.value === 'right' ? '上下' : '左右'
+		const scrub = indicator.value !== 'none' && draggable.value ? '按住指示器' + direction + '拖动选月。' : ''
+		return scrub + (bounce.value && !essential.value ? '跳到 1 月或 12 月，向外拖动试试回弹。' : '在首尾向外拖动，月份停在边界。')
+	})
+	const indicators = [
+		{ label: '无', value: 'none' }, { label: '圆点', value: 'dots' },
+		{ label: '短条', value: 'line' }, { label: '数字', value: 'number' }
+	]
+
+	/** 指示器只改变展示，不改动选中的月份。 */
+	function selectIndicator(key: string) {
+		indicator.value = key === 'dots' || key === 'line' || key === 'number' ? key : 'none'
+	}
 </script>
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
+
+	.swiper-demo { align-self: stretch; }
+	.swiper-demo-scene { flex: 1; position: relative; overflow: hidden; }
+	.swiper-demo-art { position: absolute; pointer-events: none; }
+	.swiper-demo-shade { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
+	.swiper-demo-copy { position: absolute; left: var(--mio-gap-xl); right: var(--mio-gap-xl); align-items: center; }
+	.swiper-demo-white { color: var(--mio-on-color); }
+	.swiper-demo-title { color: var(--mio-on-color); text-align: center; }
+	.swiper-demo-caption {
+		margin-top: var(--mio-gap-sm);
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+	}
+	.swiper-demo-rule { height: 1px; width: 22px; background-color: rgba(255, 255, 255, .45); }
+	.swiper-demo-en { color: #e3f4ff; margin: 0 var(--mio-gap-sm); }
+	.swiper-demo-meta { margin-top: var(--mio-gap-xl); flex-direction: row; align-items: center; justify-content: center; }
+	.swiper-demo-score { margin-left: var(--mio-gap-xs); color: #ffdc91; }
+	.swiper-demo-divider { width: 1px; height: 10px; margin: 0 var(--mio-gap-sm); background-color: rgba(255, 255, 255, .44); }
+	.swiper-demo-summary {
+		max-width: 340px;
+		margin-top: var(--mio-gap-md);
+		color: rgba(255, 255, 255, .84);
+		text-align: center;
+	}
+	.swiper-demo-header {
+		position: absolute;
+		top: var(--mio-gap-lg);
+		left: var(--mio-gap-lg);
+		right: var(--mio-gap-lg);
+		flex-direction: row;
+		align-items: center;
+	}
+	.swiper-demo-brand { flex: 1; flex-direction: row; align-items: center; }
+	.swiper-demo-spark { width: 7px; height: 7px; margin-left: 6px; transform: rotate(45deg); background-color: #a3eeff; }
+	.swiper-demo-action {
+		flex-shrink: 0;
+		flex-direction: row;
+		height: 38px;
+		min-width: 46px;
+		margin-left: 6px;
+		padding: 0 var(--mio-gap-sm);
+		border: 1px solid rgba(255, 255, 255, .24);
+		background-color: rgba(10, 24, 46, .56);
+		border-radius: var(--mio-radius-full);
+		justify-content: center;
+		align-items: center;
+	}
+	.swiper-demo-picker { min-width: 68px; margin-left: 0; justify-content: space-around; }
+	.swiper-demo-footer {
+		position: absolute;
+		align-self: center;
+		left: var(--mio-gap-xl);
+		right: var(--mio-gap-xl);
+	}
+	.swiper-demo-now { flex-direction: row; align-items: center; }
+	.swiper-demo-heading { flex: 1; color: var(--mio-on-color); }
+	.swiper-demo-total { margin: 0 var(--mio-gap-sm); color: rgba(255, 255, 255, .64); }
+	.swiper-demo-thumbs { flex-direction: row; margin-top: var(--mio-gap-md); }
+	.swiper-demo-thumb {
+		position: relative;
+		flex: 1;
+		border: 2px solid rgba(255, 255, 255, .12);
+		border-radius: 12px;
+		overflow: hidden;
+		opacity: .68;
+	}
+	.swiper-demo-gutter { margin-left: var(--mio-gap-sm); }
+	.swiper-demo-highlight { opacity: 1; border-color: var(--mio-on-color); }
+	.swiper-demo-mini { width: 100%; height: 100%; pointer-events: none; }
+	.swiper-demo-mini-shade {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		align-items: center;
+		justify-content: flex-end;
+		padding-bottom: 6px;
+		background-image: linear-gradient(to bottom, rgba(2, 8, 16, 0), rgba(2, 8, 16, .82));
+	}
 
 	.swiper-demo-page {
 		height: 100%;
@@ -76,6 +425,8 @@
 		width: 80px;
 		align-items: center;
 	}
+
+	.swiper-demo-rounded { border-radius: var(--mio-radius-md); }
 
 	.swiper-demo-outline {
 		border: 1px solid var(--mio-primary);

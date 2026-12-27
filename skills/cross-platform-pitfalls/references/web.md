@@ -2,6 +2,12 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 滚到轮播预载内容时可见页与选中页不一致
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha Web VDOM 发行版，macOS 无头 Chrome 159，390×844 模拟触摸。对月份轮播的预载邻页调用 `scrollIntoView` 后，选中值与 Tabs 仍是 6 月，显示的内容已是 7 月。手势轨道的变换值未变。
+
+在[页位外壳](../../../components/mio-swiper/parts/swiper-page.uvue)使用 `overflow: clip`，把预载内容限制在该页的坐标范围内。复测滚到同一预载节点、拖动、边缘回弹和旋转，选中值与可见内容一致。Safari、Firefox 的键盘聚焦与滚动待验证。
+
 ## 裁剪时拖动或双指缩放没有反应
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版，macOS 无头 Chrome 159 模拟触摸。[裁剪器](../../../components/mio-image-cropper/core/gesture.ts)读取 `event.touches` 时遇到 `touches.some is not a function`。运行时传入浏览器的 `TouchList`，按数组构造的测试数据会漏掉这种情况。
