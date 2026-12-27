@@ -1,33 +1,81 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="我的追番" badge="菜单" desc="轻点记一集，长按预览。滑到「调整进度」松手选集，滑出菜单继续拖动。" />
-		<view class="series-grid">
-			<view v-for="item in series" :key="item.title" class="series-cell">
-				<mio-popover-trigger :popover="popover" :value="item" @click="watchNext">
-					<demo-series-card :item="item" />
-				</mio-popover-trigger>
-			</view>
+		<view class="demo-mt-sm">
+			<mio-segmented v-model="view" :options="views" />
 		</view>
 
-		<mio-popover :controller="popover" :glass="{ enabled: true }">
-			<template #preview="{ value }">
-				<demo-series-card v-if="isSeries(value)" :item="value" />
-			</template>
-			<template #default="{ value }">
-				<view v-if="isSeries(value)" class="series-actions">
-					<mio-menu :options="menuOptions(value)" @select="selectAction(value, $event)" />
+		<context-menu-demo v-if="view === 'context-menu'" />
+		<view v-else class="demo-mt-lg">
+			<demo-header title="长按预览" badge="mio-popover-trigger"
+				:desc="disabled ? '长按预览已关闭。' : '长按卡片查看进度，拖动后松手，卡片会回弹。轻点预览或空白处收起。'" />
+			<view class="demo-section-head">
+				<text class="demo-section-title">交互设置</text>
+				<text class="demo-section-extra" @click="settings = {}">恢复默认</text>
+			</view>
+			<view class="series-settings">
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-emphasis">长按预览</text>
+					<mio-switch :model-value="!disabled" @update:model-value="settings.disabled = !$event" />
 				</view>
-			</template>
-		</mio-popover>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-emphasis">仅保留必要动效</text>
+					<mio-switch :model-value="essential" @update:model-value="settings.motion = $event ? 'essential' : 'full'" />
+				</view>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-emphasis">长按确认时轻震</text>
+					<mio-switch :model-value="feedback" @update:model-value="settings.haptic = $event === true" />
+				</view>
+			</view>
+
+			<mio-config-provider :config="config">
+				<view class="series-grid">
+					<view v-for="item in series" :key="item.title" class="series-cell">
+						<mio-popover-trigger :popover="popover" :value="item">
+							<demo-series-card :item="item" />
+						</mio-popover-trigger>
+					</view>
+				</view>
+
+				<mio-popover :controller="popover" :content-width="0" :glass="{ enabled: true }">
+					<template #preview="{ value }">
+						<demo-series-card v-if="isSeries(value)" :item="value" />
+					</template>
+					<template #default="{ value }">
+						<view v-if="isSeries(value)" class="series-caption">
+							<text class="mio-t-sm mio-c-emphasis">{{ value.watched === value.total ? '已全部看完' : '还剩 ' + (value.total - value.watched) + ' 集' }}</text>
+						</view>
+					</template>
+				</mio-popover>
+			</mio-config-provider>
+		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import { onLoad } from '@dcloudio/uni-app'
 	import { usePopover } from '@/components/mio-popover/popover'
-	import type { MioMenuOption } from '@/components/mio-menu/types'
+	import { useMioComponentConfig, type MioConfig, type PopoverTriggerConfig } from '@/shared/mio/config/index'
 	import DemoSeriesCard from './demo-series-card.uvue'
+	import ContextMenuDemo from './context-menu.uvue'
 
-	const series = ref([
+	const views = [
+		{ label: '长按预览', value: 'popover-trigger' },
+		{ label: '长按菜单', value: 'context-menu' }
+	]
+	const view = ref('popover-trigger')
+	onLoad(query => {
+		if (query?.view === 'context-menu') view.value = query.view
+	})
+
+	// 只覆盖改过的设置。卡片和预览共用动效设置，轻震和禁用仅作用于触发器。
+	const inherited = useMioComponentConfig('popoverTrigger')
+	const settings = ref<PopoverTriggerConfig>({})
+	const config = computed<MioConfig>(() => ({ motion: settings.value.motion, popoverTrigger: settings.value }))
+	const disabled = computed(() => settings.value.disabled ?? inherited.get('disabled') ?? false)
+	const essential = computed(() => (settings.value.motion ?? inherited.get('motion')) === 'essential')
+	const feedback = computed(() => settings.value.haptic ?? inherited.get('haptic') ?? true)
+
+	const series = [
 		{ title: '群青列车', color: '#4063b8', city: true, watched: 8, total: 12, favorite: true },
 		{ title: '落日邮局', color: '#db7245', city: false, watched: 3, total: 10, favorite: false },
 		{ title: '青岚小径', color: '#348779', city: false, watched: 0, total: 13, favorite: false },
@@ -40,8 +88,8 @@
 		{ title: '野莓与星辰', color: '#a45688', city: false, watched: 12, total: 12, favorite: false },
 		{ title: '风吹麦浪', color: '#798942', city: false, watched: 8, total: 10, favorite: false },
 		{ title: '晚霞电台', color: '#c05c51', city: true, watched: 6, total: 12, favorite: true }
-	])
-	type Series = (typeof series.value)[number]
+	]
+	type Series = (typeof series)[number]
 	const popover = usePopover<Series>()
 
 	// 将通用触发器和插槽传回的数据收窄为本页的番剧条目。
@@ -49,58 +97,22 @@
 		return value != null && typeof value === 'object' && 'title' in value
 			&& 'watched' in value && 'total' in value && 'favorite' in value && 'color' in value && 'city' in value
 	}
-
-	// 已看完的番剧保留进度，重新追番需从菜单中选择。
-	function watchNext(item: unknown) {
-		if (!isSeries(item)) return
-		if (item.watched === item.total) {
-			uni.showToast({ title: '已看完，长按可重新追番', icon: 'none' })
-			return
-		}
-		updateSeries(item, { watched: item.watched + 1 })
-	}
-
-	// 只缓存一份选项。预览动画刷新插槽时，进度和收藏未变就复用选集列表。
-	let cachedMenu: Pick<Series, 'watched' | 'total' | 'favorite'> & { options: MioMenuOption[] } | null = null
-	function menuOptions(item: Series): MioMenuOption[] {
-		const { watched, total, favorite } = item
-		if (cachedMenu != null && cachedMenu.watched === watched && cachedMenu.total === total &&
-			cachedMenu.favorite === favorite) return cachedMenu.options
-		const complete = watched === total
-		const options: MioMenuOption[] = [
-			{ key: 'undo', label: '撤回一集', icon: 'minus', disabled: watched === 0 },
-			{ key: 'finish', label: complete ? '重新追番' : '标记看完', icon: complete ? 'refresh' : 'check-circle', divider: true },
-			{ key: 'favorite', label: favorite ? '取消收藏' : '加入收藏', icon: 'star' },
-			{
-				key: 'progress', label: '调整进度', icon: 'list',
-				children: Array.from({ length: total }, (_, index) => ({
-					key: index + 1, label: '看到第 ' + (index + 1) + ' 集', checked: watched === index + 1
-				}))
-			}
-		]
-		cachedMenu = { watched, total, favorite, options }
-		return options
-	}
-
-	// 按标题找到列表里的原对象，保持预览退场期间触发器绑定的对象不变。
-	function updateSeries(item: Series, changes: Partial<Series>) {
-		const current = series.value.find(entry => entry.title === item.title)
-		if (current != null) Object.assign(current, changes)
-	}
-
-	// 只更新唤起菜单的卡片。
-	function selectAction(item: Series, option: MioMenuOption) {
-		if (typeof option.key === 'number') updateSeries(item, { watched: option.key })
-		if (option.key === 'undo') updateSeries(item, { watched: Math.max(0, item.watched - 1) })
-		if (option.key === 'finish') updateSeries(item, { watched: item.watched === item.total ? 0 : item.total })
-		if (option.key === 'favorite') updateSeries(item, { favorite: !item.favorite })
-	}
 </script>
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
+	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
 
+	.series-caption {
+		padding: var(--mio-gap-sm) var(--mio-gap-md);
+		align-items: center;
+	}
+	.series-settings {
+		padding: var(--mio-gap-sm) var(--mio-gap-lg);
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius);
+	}
 	.series-grid {
 		flex-direction: row;
 		flex-wrap: wrap;
@@ -111,8 +123,5 @@
 		width: 48%;
 		margin-top: var(--mio-gap-lg);
 		overflow: visible;
-	}
-	.series-actions {
-		width: 192px;
 	}
 </style>

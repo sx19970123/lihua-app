@@ -1,7 +1,14 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="菜单 Menu" badge="菜单"
-			desc="按住菜单项滑动，切换到其他可选项时轻震一下，松手确认。" />
+		<demo-header title="菜单" badge="mio-menu"
+			desc="菜单可以直接放在页面里，也可以放进弹出层。按住菜单项滑动，松手确认。" />
+
+		<view class="demo-section">
+			<mio-card title="独立菜单" :extra="inlineChoice">
+				<mio-menu :options="inlineOptions" @expand="loadInline" @select="selectInline" />
+			</mio-card>
+			<text class="demo-hint">点「云端片单」在原位进入下一级，点菜单顶部返回。选中的片单会显示在卡片右上角。</text>
+		</view>
 
 		<view class="demo-section menu-demo-panel">
 			<view class="menu-demo-row">
@@ -41,13 +48,6 @@
 				</mio-popover>
 			</view>
 			<text class="demo-hint">打开后加载云端片单，点进「共享片单」才加载第二级。两次请求各模拟 1.5 秒，等待时可以返回或选择本地片单。</text>
-		</view>
-
-		<view class="demo-section">
-			<mio-card title="独立菜单" :extra="inlineChoice">
-				<mio-menu :options="inlineOptions" @expand="loadInline" @select="selectInline" />
-			</mio-card>
-			<text class="demo-hint">点「云端片单」在原位进入下一级，点菜单顶部返回。选中的片单会显示在卡片右上角。</text>
 		</view>
 
 		<view class="demo-section">

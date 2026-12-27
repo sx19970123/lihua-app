@@ -404,3 +404,53 @@ test('Web 左键拖选期间松开右键，继续跟踪到左键松开才提交'
     state.onClick(1)
     assert.deepEqual(events, [['select', options[3]], ['select', options[0]]])
 })
+
+test('菜单与弹层按页面展示，搜索组件名或原中文名可直达对应分段', async t => {
+    const { state } = await mount(t, 'pages/component/menu.uvue')
+    state.category.value = '菜单与弹层'
+    const entries = () => state.filteredGroups.value.flatMap(group => group.items)
+    assert.deepEqual(entries().map(item => item.name), [
+        'mio-menu', 'mio-popover', 'mio-popover-trigger', 'mio-tooltip', 'mio-sheet', 'mio-modal', 'mio-mask'
+    ])
+
+    state.category.value = '表单'
+    state.keyword.value = '菜单'
+    assert.deepEqual(entries().map(item => item.name), ['mio-menu', 'mio-button-menu', 'mio-context-menu'])
+    for (const [name, page, view, alias] of [
+        ['mio-menu', 'mio-menu', '', '多级菜单'],
+        ['mio-popover', 'popover', '', '气泡弹出层'],
+        ['mio-popover-trigger', 'popover-trigger', '', 'PopoverTrigger'],
+        ['mio-button-menu', 'popover', 'button-menu', '按钮菜单'],
+        ['mio-context-menu', 'popover-trigger', 'context-menu', '长按菜单']
+    ]) {
+        const url = '/pages/component/' + page + (view ? '?view=' + view : '')
+        for (const query of [name, name.slice(4).replaceAll('-', '').toUpperCase(), alias]) {
+            state.keyword.value = query
+            assert.equal(entries().find(item => item.name === name)?.url, url, query)
+        }
+        if (view) {
+            const demo = await mount(t, 'pages/component/' + page + '.uvue', {}, {
+                onLoad: load => load({ view }), supportsGlass: () => false
+            })
+            assert.equal(demo.state.view.value, view)
+        }
+    }
+    state.keyword.value = ''
+    assert.deepEqual(state.filteredGroups.value.map(group => group.title), ['表单'])
+})
+
+test('长按菜单示例只撤回当前卡片的一集，尚未观看时禁用撤回', async t => {
+    const { state } = await mount(t, 'pages/component/context-menu.uvue', {}, {
+        supportsGlass: () => false, isIOSAtLeast: () => false
+    })
+    const item = state.series.value.find(entry => entry.watched === 0)
+    const undo = () => state.menuOptions(item).find(option => option.key === 'undo')
+    const before = state.series.value.map(entry => entry.watched)
+    assert.equal(undo().disabled, true)
+    state.watchNext(item)
+    assert.equal(item.watched, 1)
+    assert.equal(undo().disabled, false)
+    state.onSelect(item, undo())
+    assert.equal(undo().disabled, true)
+    assert.deepEqual(state.series.value.map(entry => entry.watched), before)
+})

@@ -1,114 +1,159 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="弹出层 Popover" desc="点右侧按钮，按住菜单项上下滑动，松手确认。" badge="弹层" />
-
-		<view v-if="glassSupported" class="demo-section popover-card">
-			<view class="demo-switch-row">
-				<text class="mio-t-base mio-c-emphasis">液态玻璃 · Q 弹</text>
-				<mio-switch v-model="glassEnabled" />
-			</view>
+		<view class="demo-mt-sm">
+			<mio-segmented v-model="view" :options="views" />
 		</view>
 
-		<view class="demo-section popover-card">
-			<view class="popover-row">
-				<view class="popover-summary">
-					<text class="mio-t-lg mio-c-emphasis mio-w-bold">追番提醒</text>
-					<text class="demo-mt-sm mio-t-base mio-c-primary">{{ reminder }}</text>
+		<button-menu-demo v-if="view === 'button-menu'" />
+		<view v-else class="demo-mt-lg">
+			<demo-header title="弹出层" badge="mio-popover" desc="点按钮展开自定义面板。试试调整按钮位置，或在面板里放入菜单。" />
+
+			<view v-if="glassSupported" class="demo-section popover-card">
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-emphasis">液态玻璃 · Q 弹</text>
+					<mio-switch v-model="glassEnabled" />
 				</view>
-				<mio-popover :glass="glass">
-					<template #anchor="{ toggle }">
-						<mio-button icon="grid" aria-label="设置追番提醒" round type="secondary" @click="toggle()" />
-					</template>
-					<template #default>
-						<view class="popover-options">
+			</view>
+
+			<view class="demo-section popover-card">
+				<text class="mio-t-lg mio-c-emphasis mio-w-bold">自动定位</text>
+				<text class="demo-hint">上下滚动页面，试试同一个按钮在屏幕边缘时的展开方向。</text>
+				<view class="popover-row demo-mt-lg">
+					<mio-popover v-for="place in places" :key="place" :glass="glass" :content-width="216">
+						<template #anchor="{ toggle }">
+							<mio-button :text="place" variant="filled" round @click="toggle()" />
+						</template>
+						<template #default="{ close }">
+							<view class="popover-panel">
+								<text class="mio-t-lg mio-c-emphasis">{{ place }}按钮</text>
+								<text class="demo-hint">面板会根据按钮周围的剩余空间调整位置。</text>
+								<view class="demo-mt-md">
+									<mio-button size="small" block text="收起" @click="close()" />
+								</view>
+							</view>
+						</template>
+					</mio-popover>
+				</view>
+				<view class="demo-mt-lg">
+					<mio-button :text="'底层按钮 · 已点击 ' + taps + ' 次'" type="secondary" block @click="taps++" />
+				</view>
+				<text class="demo-hint">面板展开时点底层按钮，只会收起面板，次数保持不变。</text>
+			</view>
+
+			<view class="demo-section popover-card">
+				<view class="popover-row">
+					<view class="popover-summary">
+						<text class="mio-t-lg mio-c-emphasis mio-w-bold">追番提醒</text>
+						<text class="demo-mt-sm mio-t-base mio-c-primary">{{ reminder }}</text>
+					</view>
+					<mio-popover :glass="glass" :content-width="208">
+						<template #anchor="{ toggle }">
+							<mio-button icon="grid" aria-label="设置追番提醒" round type="secondary" @click="toggle()" />
+						</template>
+						<template #default>
 							<mio-menu :options="reminderOptions" @select="selectReminder" />
-						</view>
-					</template>
-				</mio-popover>
+						</template>
+					</mio-popover>
+				</view>
 			</view>
-		</view>
 
-		<view class="demo-section popover-card">
-			<text class="mio-t-lg mio-c-emphasis mio-w-bold">自动定位</text>
-			<text class="demo-hint">上下滚动页面，试试同一个按钮在屏幕边缘时的展开方向。</text>
-			<view class="popover-row demo-mt-lg">
-				<mio-popover v-for="place in places" :key="place" :glass="glass">
-					<template #anchor="{ toggle }">
-						<mio-button :text="place" variant="filled" round @click="toggle()" />
-					</template>
-					<template #default="{ close }">
-						<view class="popover-panel">
-							<text class="mio-t-lg mio-c-emphasis">{{ place }}按钮</text>
-							<text class="demo-hint">面板会根据按钮周围的剩余空间调整位置。</text>
-							<view class="demo-mt-md">
-								<mio-button size="small" block text="收起" @click="close()" />
-							</view>
-						</view>
-					</template>
-				</mio-popover>
-			</view>
-			<view class="demo-mt-lg">
-				<mio-button :text="'底层按钮 · 已点击 ' + taps + ' 次'" type="secondary" block @click="taps++" />
-			</view>
-			<text class="demo-hint">面板展开时点底层按钮，只会收起面板，次数保持不变。</text>
-		</view>
-
-		<view class="demo-section popover-card">
-			<text class="mio-t-lg mio-c-emphasis mio-w-bold">按需滚动</text>
-			<text class="demo-hint">列表较短时滑动选集，松手确认。列表超高时上下滚动，点按选集。</text>
-			<view class="demo-switch-row demo-mt-md">
-				<text class="mio-t-base mio-c-secondary">仅显示前 3 集</text>
-				<mio-switch v-model="shortList" />
-			</view>
-			<view class="demo-mt-md popover-start">
-				<mio-popover :glass="glass">
-					<template #anchor="{ toggle }">
-						<mio-button :text="'第 ' + episode + ' 集'" icon="list" round @click="toggle()" />
-					</template>
-					<template #default>
-						<view class="popover-options">
+			<view class="demo-section popover-card">
+				<text class="mio-t-lg mio-c-emphasis mio-w-bold">按需滚动</text>
+				<text class="demo-hint">列表较短时滑动选集，松手确认。列表超高时上下滚动，点按选集。</text>
+				<view class="demo-switch-row demo-mt-md">
+					<text class="mio-t-base mio-c-secondary">仅显示前 3 集</text>
+					<mio-switch v-model="shortList" />
+				</view>
+				<view class="demo-mt-md popover-start">
+					<mio-popover :glass="glass" :content-width="208">
+						<template #anchor="{ toggle }">
+							<mio-button :text="'第 ' + episode + ' 集'" icon="list" round @click="toggle()" />
+						</template>
+						<template #default>
 							<mio-menu :options="episodeOptions" @select="selectEpisode" />
-						</view>
-					</template>
-				</mio-popover>
+						</template>
+					</mio-popover>
+				</view>
 			</view>
-		</view>
 
-		<view class="demo-section popover-card">
-			<text class="mio-t-lg mio-c-emphasis mio-w-bold">面板外观</text>
-			<view class="demo-switch-row demo-mt-md">
-				<text class="mio-t-base mio-c-secondary">描边（root-class）</text>
-				<mio-switch v-model="outline" />
+			<view class="demo-section popover-card">
+				<text class="mio-t-lg mio-c-emphasis mio-w-bold">局部配置与重新定位</text>
+				<text class="demo-hint">这里默认宽 252px。打开后可切换自适应宽度，也可以移动按钮，观察面板跟随。</text>
+				<view class="demo-switch-row demo-mt-md">
+					<text class="mio-t-base mio-c-secondary">仅保留必要动效</text>
+					<mio-switch v-model="essential" />
+				</view>
+				<view class="demo-switch-row demo-mt-md">
+					<text class="mio-t-base mio-c-secondary">关闭展开回弹</text>
+					<mio-switch v-model="noBounce" :disabled="essential" />
+				</view>
+				<view class="demo-switch-row demo-mt-md">
+					<text class="mio-t-base mio-c-secondary">快速展开（180ms）</text>
+					<mio-switch v-model="quick" :disabled="essential" />
+				</view>
+				<view class="demo-mt-md" :class="onRight ? 'popover-end' : 'popover-start'">
+					<mio-config-provider :config="popoverConfig">
+						<mio-popover ref="sample" :glass="glass" :content-width="autoWidth ? 0 : undefined">
+							<template #anchor="{ toggle }">
+								<mio-button text="面板设置" icon="grid" round @click="toggle()" />
+							</template>
+							<template #default>
+								<mio-menu class="popover-settings" :options="settings" @select="changeSetting" />
+							</template>
+						</mio-popover>
+					</mio-config-provider>
+				</view>
 			</view>
-			<view class="demo-switch-row">
-				<text class="mio-t-base mio-c-secondary">小圆角（root-style）</text>
-				<mio-switch v-model="smallRadius" />
-			</view>
-			<view class="demo-mt-md popover-end">
-				<mio-popover :glass="glass" :root-class="outline ? 'popover-outline' : undefined"
-					:root-style="smallRadius ? compactStyle : undefined">
-					<template #anchor="{ toggle }">
-						<mio-button text="预览面板" icon="eye" round @click="toggle()" />
-					</template>
-					<template #default="{ close }">
-						<view class="popover-panel">
-							<text class="mio-t-lg mio-c-emphasis">{{ outline ? '主题色描边' : '无描边' }}</text>
-							<text class="demo-hint">{{ smallRadius ? '小圆角' : '默认圆角' }}</text>
-							<view class="demo-mt-md">
-								<mio-button text="收起" size="small" type="secondary" block @click="close()" />
+
+			<view class="demo-section popover-card">
+				<text class="mio-t-lg mio-c-emphasis mio-w-bold">面板外观</text>
+				<view class="demo-switch-row demo-mt-md">
+					<text class="mio-t-base mio-c-secondary">描边（root-class）</text>
+					<mio-switch v-model="outline" />
+				</view>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">小圆角（root-style）</text>
+					<mio-switch v-model="smallRadius" />
+				</view>
+				<view class="demo-mt-md popover-end">
+					<mio-popover :glass="glass" :content-width="216" :root-class="outline ? 'popover-outline' : undefined"
+						:root-style="smallRadius ? compactStyle : undefined">
+						<template #anchor="{ toggle }">
+							<mio-button text="预览面板" icon="eye" round @click="toggle()" />
+						</template>
+						<template #default="{ close }">
+							<view class="popover-panel">
+								<text class="mio-t-lg mio-c-emphasis">{{ outline ? '主题色描边' : '无描边' }}</text>
+								<text class="demo-hint">{{ smallRadius ? '小圆角' : '默认圆角' }}</text>
+								<view class="demo-mt-md">
+									<mio-button text="收起" size="small" type="secondary" block @click="close()" />
+								</view>
 							</view>
-						</view>
-					</template>
-				</mio-popover>
+						</template>
+					</mio-popover>
+				</view>
 			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import { onLoad } from '@dcloudio/uni-app'
 	import type { MioMenuOption } from '@/components/mio-menu/types'
+	import type { MioPopoverExpose } from '@/components/mio-popover/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { MIO_RADIUS_MD } from '@/utils/mio/tokens'
+	import ButtonMenuDemo from './button-menu.uvue'
+
+	const views = [
+		{ label: '自定义弹层', value: 'popover' },
+		{ label: '按钮菜单', value: 'button-menu' }
+	]
+	const view = ref('popover')
+	onLoad(query => {
+		if (query?.view === 'button-menu') view.value = query.view
+	})
 
 	const glassSupported = supportsGlass()
 	const glassEnabled = ref(glassSupported)
@@ -128,6 +173,24 @@
 		}))
 	})
 	const taps = ref(0)
+	const sample = ref<MioPopoverExpose | null>(null)
+	const essential = ref(false)
+	const noBounce = ref(false)
+	const quick = ref(false)
+	const onRight = ref(false)
+	const autoWidth = ref(false)
+	const popoverConfig = computed<MioConfig>(() => ({
+		popover: {
+			contentWidth: 252, motion: essential.value ? 'essential' : 'full',
+			elastic: noBounce.value ? false : undefined,
+			duration: quick.value ? 180 : undefined
+		}
+	}))
+	const settings = computed<MioMenuOption[]>(() => [
+		{ key: 'width', label: '自适应宽度', checked: autoWidth.value, closeOnSelect: false },
+		{ key: 'move', label: onRight.value ? '按钮移到左侧' : '按钮移到右侧', divider: true, closeOnSelect: false },
+		{ key: 'close', label: '收起' }
+	])
 	const outline = ref(false)
 	const smallRadius = ref(false)
 	const compactStyle = { borderRadius: MIO_RADIUS_MD + 'px' }
@@ -141,6 +204,14 @@
 	function selectEpisode(option: MioMenuOption) {
 		if (typeof option.key !== 'number') return
 		episode.value = option.key
+	}
+
+	/** 宽度更新会自动排版。只移动锚点时，等新位置生效再主动刷新。 */
+	function changeSetting(option: MioMenuOption) {
+		if (option.key === 'width') autoWidth.value = !autoWidth.value
+		if (option.key !== 'move') return
+		onRight.value = !onRight.value
+		nextTick(() => sample.value?.refresh())
 	}
 </script>
 
@@ -177,12 +248,11 @@
 		overflow: visible;
 	}
 
-	.popover-options {
-		width: 208px;
+	.popover-settings {
+		min-width: 168px;
 	}
 
 	.popover-panel {
-		width: 216px;
 		padding: var(--mio-gap-lg);
 	}
 

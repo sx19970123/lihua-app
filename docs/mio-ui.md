@@ -875,7 +875,7 @@ function moveAnchor() {
 
 ### 按钮菜单（仓库开发版）
 
-[按钮菜单示例](../pages/component/button-menu.uvue) 直接传入 `MioMenuOptions`，无需插槽或控制器。
+在「菜单与弹层 → 弹出层」切换到[按钮菜单](../pages/component/button-menu.uvue)，或搜索 `mio-button-menu` 直达。示例直接传入 `MioMenuOptions`，无需插槽或控制器。
 
 ```vue
 <mio-button-menu text="更多操作" icon="settings" type="secondary" round
@@ -912,7 +912,7 @@ function moveAnchor() {
 
 ### 长按菜单（仓库开发版）
 
-[长按菜单示例](../pages/component/context-menu.uvue) 演示多张卡片共用一个菜单。页面创建一次控制器，把 `mio-context-menu` 放在循环外。一个控制器只绑定一个宿主。需要完全自定义菜单内容时，使用下一节的 `mio-popover` 组合。
+在「菜单与弹层 → 长按预览」切换到[长按菜单](../pages/component/context-menu.uvue)，或搜索 `mio-context-menu` 直达。多张卡片共用一个菜单，页面创建一次控制器，把 `mio-context-menu` 放在循环外。一个控制器只绑定一个宿主。需要完全自定义菜单内容时，使用下一节的 `mio-popover` 组合。
 
 ```ts
 import { usePopover } from '@/components/mio-popover/popover'

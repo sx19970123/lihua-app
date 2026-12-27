@@ -36,7 +36,8 @@
 	import type { TagGroupValue, TagOption } from '@/components/mio-tag-group/types'
 
 	type ComponentEntry = { name: string, label: string, icon: string, url: string, aliases?: string }
-	type ComponentGroup = { title: string, items: ComponentEntry[] }
+	type ComponentPage = ComponentEntry & { section?: ComponentEntry }
+	type ComponentGroup = { title: string, items: ComponentPage[] }
 
 	const keyword = ref<string>('')
 
@@ -83,19 +84,24 @@
 			]
 		},
 		{
-			title: '菜单',
+			title: '菜单与弹层',
 			items: [
-				{ name: 'mio-menu', label: '多级菜单', icon: 'list', url: '/pages/component/mio-menu' },
-				{ name: 'mio-button-menu', label: '按钮菜单', icon: 'chevron-down', url: '/pages/component/button-menu', aliases: '下拉菜单' },
-				{ name: 'mio-context-menu', label: '长按菜单', icon: 'eye', url: '/pages/component/context-menu', aliases: '上下文菜单 右键菜单' },
-				{ name: 'mio-popover-trigger', label: '长按预览', icon: 'eye', url: '/pages/component/popover-trigger', aliases: '弹层 按压预览' }
-			]
-		},
-		{
-			title: '弹层',
-			items: [
+				{ name: 'mio-menu', label: '菜单', icon: 'list', url: '/pages/component/mio-menu', aliases: '多级菜单 独立菜单 滑选 异步加载' },
+				{
+					name: 'mio-popover', label: '弹出层', icon: 'grid', url: '/pages/component/popover', aliases: '气泡弹出层 浮层 弹窗 下拉 气泡菜单',
+					section: {
+						name: 'mio-button-menu', label: '弹出层 · 按钮菜单', icon: 'chevron-down',
+						url: '/pages/component/popover?view=button-menu', aliases: '下拉菜单'
+					}
+				},
+				{
+					name: 'mio-popover-trigger', label: '长按预览', icon: 'eye', url: '/pages/component/popover-trigger', aliases: '弹层 按压预览',
+					section: {
+						name: 'mio-context-menu', label: '长按预览 · 长按菜单', icon: 'eye',
+						url: '/pages/component/popover-trigger?view=context-menu', aliases: '上下文菜单 右键菜单'
+					}
+				},
 				{ name: 'mio-tooltip', label: '文字提示', icon: 'help', url: '/pages/component/tooltip', aliases: '气泡 帮助 悬停 提示框' },
-				{ name: 'mio-popover', label: '气泡弹出层', icon: 'grid', url: '/pages/component/popover', aliases: '浮层 弹窗 下拉 气泡菜单' },
 				{ name: 'mio-sheet', label: '底部抽屉', icon: 'circle', url: '/pages/component/sheet', aliases: '弹窗 半屏 面板 底部弹出层 堆叠 mio-sheet-stack' },
 				{ name: 'mio-modal', label: '对话框', icon: 'circle', url: '/pages/component/modal', aliases: '弹窗 弹框 确认框 dialog' },
 				{ name: 'mio-mask', label: '遮罩', icon: 'eye', url: '/pages/component/mask', aliases: '蒙层 overlay' }
@@ -161,15 +167,28 @@
 		return count
 	})
 
+	// 组件名同时支持 mio-button-menu 和 ButtonMenu 两种输入。
+	function matchesName(item: ComponentEntry, q: string) {
+		const name = item.name.toLowerCase()
+		return name.includes(q) || name.replace(/-/g, '').includes(q) || item.label.toLowerCase().includes(q)
+	}
+
 	const filteredGroups = computed<ComponentGroup[]>(() => {
 		const q = keyword.value.trim().toLowerCase()
 		if (q === '') return groups.filter(group => category.value === '全部' || category.value === group.title)
 		// 搜索覆盖全部分类，清空后恢复之前选中的分类。
 		const result: ComponentGroup[] = []
 		for (const group of groups) {
-			const matched = group.items.filter(item =>
-				(group.title + ' ' + item.name + ' ' + item.label + ' ' + (item.aliases ?? '')).toLowerCase().includes(q)
-			)
+			// 搜「菜单」时优先找示例，避免「菜单与弹层」整组命中。
+			const matchGroup = group.title.includes(q) && !group.items.some(item => item.label === q)
+			const matched: ComponentEntry[] = []
+			for (const item of group.items) {
+				// 每页只显示一个入口，页内示例的名称优先于页面别名。
+				const section = item.section
+				if (matchesName(item, q)) matched.push(item)
+				else if (section && (matchesName(section, q) || section.aliases?.toLowerCase().includes(q))) matched.push(section)
+				else if (matchGroup || item.aliases?.toLowerCase().includes(q)) matched.push(item)
+			}
 			if (matched.length > 0) {
 				result.push({ title: group.title, items: matched })
 			}

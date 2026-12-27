@@ -1,6 +1,6 @@
 <template>
-	<view class="page-padding demo-page">
-		<demo-header title="长按菜单 ContextMenu" badge="菜单" desc="轻点卡片记一集，长按后可连续切换收藏和提醒。点浮起的卡片查看进度。" />
+	<view class="demo-mt-lg">
+		<demo-header title="长按菜单" badge="mio-context-menu" desc="轻点卡片记一集，长按打开菜单。可以滑选「撤回一集」，也可以连续切换收藏和提醒。" />
 
 		<view class="demo-section context-settings">
 			<view v-if="nativeSupported" class="demo-switch-row">
@@ -106,6 +106,7 @@
 		return [
 			{ key: 'favorite', label: '收藏', icon: 'star', checked: item.favorite, closeOnSelect: false },
 			{ key: 'remind', label: '更新提醒', icon: 'bell', checked: item.remind, closeOnSelect: false, divider: true },
+			{ key: 'undo', label: '撤回一集', icon: 'minus', disabled: item.watched === 0 },
 			{
 				key: 'progress', label: '调整进度', icon: 'list',
 				children: loadedEpisodes.value !== item.title ? pending : Array.from({ length: item.total }, (_, index) => ({
@@ -159,6 +160,7 @@
 		if (typeof option.key === 'number') item.watched = option.key
 		else if (option.key === 'favorite') item.favorite = !item.favorite
 		else if (option.key === 'remind') item.remind = !item.remind
+		else if (option.key === 'undo') item.watched = Math.max(0, item.watched - 1)
 		else if (option.key === 'finish') item.watched = item.watched === item.total ? 0 : item.total
 	}
 

@@ -122,18 +122,6 @@
 					}
 				},
 				{
-					"path": "button-menu",
-					"style": {
-						"navigationBarTitleText": "mio-button-menu"
-					}
-				},
-				{
-					"path": "context-menu",
-					"style": {
-						"navigationBarTitleText": "mio-context-menu"
-					}
-				},
-				{
 					"path": "text",
 					"style": { "navigationBarTitleText": "文本" }
 				},
@@ -327,13 +315,13 @@
 				{
 					"path": "popover",
 					"style": {
-						"navigationBarTitleText": "mio-popover"
+						"navigationBarTitleText": "弹出层"
 					}
 				},
 				{
 					"path": "popover-trigger",
 					"style": {
-						"navigationBarTitleText": "mio-popover-trigger"
+						"navigationBarTitleText": "长按预览"
 					}
 				},
 				{

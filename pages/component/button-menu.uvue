@@ -1,6 +1,6 @@
 <template>
-	<view class="page-padding demo-page">
-		<demo-header title="按钮菜单 ButtonMenu" badge="菜单" desc="点按钮选集，或用右侧的设置图标调整追番偏好。" />
+	<view class="demo-mt-lg">
+		<demo-header title="按钮菜单" badge="mio-button-menu" desc="给按钮传入菜单选项。点集数切换进度，点设置调整追番偏好。" />
 
 		<view v-if="nativeSupported || glassSupported" class="demo-section button-menu-panel">
 			<view v-if="nativeSupported" class="demo-switch-row">
@@ -12,19 +12,6 @@
 				<mio-switch v-model="glassEnabled" />
 			</view>
 			<text class="demo-hint">{{ useNative ? '原生按钮和菜单由系统绘制。仅在回退到自绘时应用玻璃开关。' : '切换玻璃开关，对比自绘按钮和菜单的两种外观。' }}</text>
-		</view>
-
-		<view class="demo-section button-menu-panel">
-			<text class="mio-t-lg mio-c-emphasis mio-w-bold">超长按钮标题</text>
-			<view class="demo-mt-lg mio-overflow-visible" :class="narrowTitle ? 'button-menu-narrow' : ''">
-				<mio-button-menu :text="buttonTitle" block round :use-native="useNative" :glass="glass"
-					:menu-options="titleOptions" @select="selectTitle" />
-			</view>
-			<text class="demo-hint">点按钮切换标题长度。完整标题为「{{ buttonTitle }}」。</text>
-			<view class="demo-switch-row demo-mt-sm">
-				<text class="mio-t-base mio-c-secondary">收窄到 112px</text>
-				<mio-switch v-model="narrowTitle" />
-			</view>
 		</view>
 
 		<view class="demo-section button-menu-panel">
@@ -49,6 +36,19 @@
 					:use-native="useNative" :glass="glass" :menu-options="preferenceOptions" @select="selectPreference" />
 			</view>
 			<text class="demo-hint">收藏和提醒可以连续勾选。开启提醒后，点「提醒时间」进入子菜单。</text>
+		</view>
+
+		<view class="demo-section button-menu-panel">
+			<text class="mio-t-lg mio-c-emphasis mio-w-bold">超长按钮标题</text>
+			<view class="demo-mt-lg mio-overflow-visible" :class="narrowTitle ? 'button-menu-narrow' : ''">
+				<mio-button-menu :text="buttonTitle" block round :use-native="useNative" :glass="glass"
+					:menu-options="titleOptions" @select="selectTitle" />
+			</view>
+			<text class="demo-hint">点按钮切换标题长度。完整标题为「{{ buttonTitle }}」。</text>
+			<view class="demo-switch-row demo-mt-sm">
+				<text class="mio-t-base mio-c-secondary">收窄到 112px</text>
+				<mio-switch v-model="narrowTitle" />
+			</view>
 		</view>
 
 		<view class="demo-section button-menu-panel">
