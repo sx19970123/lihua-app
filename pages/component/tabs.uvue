@@ -6,9 +6,9 @@
 				<mio-space-item>
 					<mio-card title="轮播联动">
 						<view class="tabs-preview">
-							<demo-rainbow-backdrop v-if="colorBackdrop" square />
+							<demo-backdrop v-if="colorBackdrop" square />
 							<mio-tabs :root-class="outlineBar ? 'tabs-demo-outline' : undefined" :root-style="insetBar ? barInset : undefined"
-								:model-value="active" :options="items" :progress="progress" :edge-fade="edgeFade" :variant="variant" :glass="{enabled:glass}" @update:modelValue="jump" />
+								:model-value="active" :options="items" :progress="progress" :edge-fade="edgeMode" :variant="variant" :glass="{enabled:glass}" @update:modelValue="jump" />
 						</view>
 						<swiper class="pager" :duration="350" :current="requested" @touchstart="begin" @transition="move" @change="change" @animationfinish="finish">
 							<swiper-item v-for="item in pages" :key="item.value">
@@ -16,17 +16,30 @@
 							</swiper-item>
 						</swiper>
 						<mio-segmented v-model="mode" :options="modes" />
-						<mio-checkbox v-model:checked="outlineBar" label="标签栏描边（root-class）" />
-						<mio-checkbox v-model:checked="insetBar" label="标签栏左右内距（root-style）" />
-						<mio-checkbox v-model:checked="colorBackdrop" label="彩色背景" />
-						<mio-checkbox v-model:checked="edgeFade" label="边缘渐隐" />
-						<mio-checkbox v-model:checked="glass" label="胶囊液态玻璃（iOS 26+）" />
+						<view class="demo-mt-md">
+							<mio-space direction="vertical" align="stretch" gap="sm">
+								<mio-space-item><mio-checkbox v-model:checked="outlineBar" label="标签栏描边（root-class）" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="insetBar" label="标签栏左右内距（root-style）" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="colorBackdrop" label="彩色背景" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="edgeFade" label="边缘渐隐" /></mio-space-item>
+								<mio-space-item v-if="canBlur"><mio-checkbox v-model:checked="edgeBlur" :disabled="!edgeFade" label="边缘渐进模糊" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="glass" label="胶囊液态玻璃（iOS 26+）" /></mio-space-item>
+							</mio-space>
+						</view>
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
-					<mio-card title="独立点选与禁用">
-						<mio-tabs v-model="choice" :options="items" :disabled="locked" active-color="#986244" />
-						<mio-checkbox v-model:checked="locked" label="整组禁用" />
+					<mio-card title="独立点选与局部配置">
+						<mio-config-provider :config="tabsConfig">
+							<mio-tabs v-model="choice" :options="items" />
+						</mio-config-provider>
+						<view class="demo-mt-md">
+							<mio-space direction="vertical" align="stretch" gap="sm">
+								<mio-space-item><mio-checkbox v-model:checked="preset" label="青色胶囊并关闭渐隐" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="essential" label="仅保留必要动效" /></mio-space-item>
+								<mio-space-item><mio-checkbox v-model:checked="locked" label="整组禁用" /></mio-space-item>
+							</mio-space>
+						</view>
 					</mio-card>
 				</mio-space-item>
 				<mio-space-item>
@@ -68,8 +81,9 @@
 <script setup lang="ts">
 import {computed,getCurrentInstance,nextTick,onMounted,ref} from 'vue'
 import {onResize} from '@dcloudio/uni-app'
-import {enabledTabs,type TabOption,type TabsVariant} from '@/components/mio-tabs/types'
-import DemoRainbowBackdrop from './demo-rainbow-backdrop.uvue'
+import type { MioConfig } from '@/shared/mio/config/index'
+import { enabledTabs, supportsTabsEdgeBlur, type TabOption, type TabsEdgeFade, type TabsVariant } from '@/components/mio-tabs/types'
+import DemoBackdrop from './demo-backdrop.uvue'
 import {readRectDimension} from '@/utils/mio/components/measure'
 const items:TabOption[] = [
 	{label:'推荐',value:'home'}, {label:'关注',value:'follow'}, {label:'活动',value:'event',disabled:true},
@@ -91,9 +105,24 @@ const outlineBar = ref(false)
 const insetBar = ref(false)
 const barInset = { paddingLeft: '16px', paddingRight: '16px' }
 const colorBackdrop = ref(true)
-const edgeFade = ref(false)
+const edgeFade = ref(true)
+const canBlur = supportsTabsEdgeBlur()
+const edgeBlur = ref(canBlur)
+const edgeMode = computed<TabsEdgeFade>(() => edgeFade.value && edgeBlur.value ? 'blur' : edgeFade.value)
 const glass = ref(true)
+const essential = ref(false)
+const preset = ref(false)
 const locked = ref(false)
+const tabsConfig = computed<MioConfig>(() => ({
+	tabs: {
+		motion: essential.value ? 'essential' : undefined,
+		disabled: locked.value ? true : undefined,
+		variant: preset.value ? 'pill' : undefined,
+		activeColor: preset.value ? '#087F79' : '#986244',
+		edgeFade: preset.value ? false : undefined
+	}
+}))
+
 const active = ref('home')
 const choice = ref('home')
 const custom = ref('news')

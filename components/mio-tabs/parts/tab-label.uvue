@@ -1,12 +1,15 @@
 <template>
-	<text class="mio-t-base" :class="disabled ? 'mio-c-disabled' : ''"
-		:style="disabled ? '' : 'color:' + color">{{ label }}</text>
+	<text class="mio-t-base mio-tabs-label" :max-lines="1" :style="style">{{ label }}</text>
 </template>
 
 <script setup lang="ts">
-defineProps<{ label: string, color: string, disabled?: boolean }>()
+import { computed } from 'vue'
+
+const props = defineProps<{ label: string, color: string, maxWidth?: number }>()
+const style = computed(() => 'color:' + props.color + ';' + (props.maxWidth == null ? '' : 'max-width:' + props.maxWidth + 'px;'))
 </script>
 
 <style lang="scss">
 @import '@/styles/mio/typography.scss';
+.mio-tabs-label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 </style>

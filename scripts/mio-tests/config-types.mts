@@ -4,6 +4,7 @@ import type { MioMaskProps } from '@/components/mio-mask/types'
 import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
 import type { MioCollapseProps, MioCollapseExpose, MioCollapseFrame } from '@/components/mio-collapse/types'
+import type { MioTabsProps, MioTabsExpose } from '@/components/mio-tabs/types'
 import type { MioTagProps } from '@/components/mio-tag/types'
 import type { MioTagGroupProps } from '@/components/mio-tag-group/types'
 import type { EmptyProps } from '@/components/mio-empty/types'
@@ -37,6 +38,24 @@ declare global {
 declare function check(config: MioConfig): void
 
 const disclosure: MioCollapseProps = { expanded: true, collapsedHeight: 12, appear: true, contentHeight: 200, destroyOnCollapse: true }
+const titles: MioTabsProps = { options: [{ value: 'a', label: '标题' }], modelValue: 'a', indicatorWidth: 0, centered: true }
+const measureTitles: MioTabsExpose = { refresh() {} }
+check({ tabs: { motion: 'full', disabled: false, variant: 'pill', activeColor: '#986244', edgeFade: 'blur',
+	platform: { mp: { motion: 'essential', edgeFade: false }, web: { variant: 'text' } } } })
+// @ts-expect-error 渐隐仅支持开关和渐进模糊
+check({ tabs: { edgeFade: 'fade' } })
+// @ts-expect-error 布局与指示器尺寸由实例决定
+check({ tabs: { platform: { app: { indicatorWidth: 0 } } } })
+// @ts-expect-error 整行居中取决于页面布局
+check({ tabs: { centered: true } })
+// @ts-expect-error 选项不能由配置代填
+check({ tabs: { options: [] } })
+// @ts-expect-error 玻璃效果由实例决定
+check({ tabs: { glass: { enabled: true } } })
+// @ts-expect-error 联动进度只属于当前实例
+check({ tabs: { progress: 0 } })
+// @ts-expect-error 指示器的数值轨道不申请刷新率
+check({ tabs: { frameRate: 'maximum' } })
 const measureDisclosure: MioCollapseExpose = { refresh() {} }
 disclosure.revealKey = 0
 disclosure.revealKey = 'results'

@@ -1123,6 +1123,30 @@ Android 按钮、可选标签、可按列表行和卡片等使用系统涟漪，
 
 抽屉关闭按钮和裁剪工具栏等局部增强保持原有行为。各组件支持的玻璃与系统控件选项以对应的属性定义为准。
 
+### 标签栏动效与轮播联动
+
+[`mio-tabs`](../pages/component/tabs.uvue) 独立点选时，在父级确认新值后用同一条 Mio Motion 数值轨道移动指示器和标题栏。连续改选会从当前位置折返。重复点选当前标签只会重新居中，不重复发送 `change`。
+
+实例的 `motion` 可以覆盖应用或局部配置中的 `tabs.motion` 和公共 `motion`。默认 `full` 保留点选时的拉伸与轻微回弹。设为 `essential` 或系统开启减少动态效果时，独立点选直接落位，轮播仍然跟手。
+
+[TabsConfig](../components/mio-tabs/types.ts) 还支持 `disabled`、`variant`、`activeColor` 和 `edgeFade`。缺省使用横条、主题主色和普通渐隐，允许点选。通过 `createMio` 或局部 Provider 设置默认值，实例属性优先。显式传 `:disabled="false"` 可覆盖整组禁用，单项的 `disabled` 仍然生效。整组禁用时仍能横滑浏览，`#item` 拿到的 `disabled` 和 `color` 包含整组和单项的结果。
+
+```ts
+app.use(createMio({
+  tabs: { variant: 'pill', activeColor: '#087F79', edgeFade: true, platform: { web: { edgeFade: 'blur' } } }
+}))
+```
+
+默认标题按左右插槽之间的可用宽度单行省略，选中时为两侧渐隐留出空间。每项的点击区域至少为 44×44px。`#item` 自行控制内容宽度和换行。微信小程序中，如果仅插槽内容尺寸改变或外层从隐藏恢复，可调用实例的 `refresh()` 重新量测。
+
+### 标签栏边缘渐隐
+
+[`mio-tabs`](../pages/component/tabs.uvue) 默认只在还有内容可滚动的一侧渐隐。范围最宽 20px，最外 4px 只显示背景，往内 16px 逐渐显出文字和指示器。接近首尾时两段等比收窄，到头后该侧完全显示。左右固定插槽始终清晰。设置 `:edge-fade="false"` 可关闭。
+
+彩色背景或图片放在滚动窗口外，渐隐只作用于标签内容。示例中的[渐变背景](../pages/component/demo-backdrop.uvue)与标签栏等宽，左右与下方轮播对齐。iOS 和 Android 的渐隐曲线由 `mio-native-edge-fade` 绘制，更新原生插件后需重建基座。
+
+Web 可试用 `edge-fade="blur"`。两层滤镜在渐隐范围内由轻到重地模糊标签和指示器。App、小程序和缺少所需 CSS 能力的浏览器沿用普通渐隐。打开[交互对照页](./prototypes/tabs.html)，拖动任一行或点「慢放」可比较相同位置的效果。对照页的模糊强度仅用于预览。
+
 ## 公历与时间
 
 [日历示例](../pages/component/calendar.uvue) 展示日期范围、单个日期、备忘日历和独立时间滚轮。切换到「单个日期」后，点底部时间即可调整时、分、秒。单选和范围各自保留精度与选值。[轮播示例](../pages/component/swiper.uvue) 展示手势翻页与外部定位。四个组件都能直接放在页面、卡片或弹层内容区，宽度跟随父容器。

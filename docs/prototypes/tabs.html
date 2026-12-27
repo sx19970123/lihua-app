@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mio UI · 标签栏边缘渐隐</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  color-scheme:light;
+  --paper:#f5f6f8;--surface:white;--ink:#202326;--dim:#697079;--rule:#e9eaed;--accent:#2564cf;
+  --soft:#f0f1f3;--secondary:#505457;--disabled:#b5b9bd;--pill:#f0f8ff;--title:#326fd1;
+  /* 保持与 pages/component/demo-backdrop.uvue 的明暗渐变一致。 */
+  --backdrop:linear-gradient(to top right,rgba(235,227,255,0),rgba(235,227,255,.93)),
+    linear-gradient(to right,#acd2f5,#ffdebf);
+  --small:1.5px;--large:3px;
+}
+:root.dark{
+  color-scheme:dark;
+  --paper:#101113;--surface:#232424;--ink:#f7f7f8;--dim:#b4b8bf;--rule:#3a3b3e;--accent:#8fbaff;
+  --soft:#151617;--secondary:#e0e1e2;--disabled:#737679;--pill:#212938;--title:#5f90df;
+  --backdrop:linear-gradient(to top right,rgba(36,31,75,0),rgba(36,31,75,.93)),
+    linear-gradient(to right,#112f46,#532e30);
+}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:var(--paper);color:var(--ink);
+  font:15px/20px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
+main{width:min(390px,100vw);padding:22px 12px}
+header,.row,.brand,.toggle,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin:0 8px 20px}
+.brand{justify-content:flex-start;color:var(--dim);font:600 12px/17px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.05em}
+.brand svg{color:var(--accent)}.brand b{color:var(--ink)}
+h1{font-size:25px;line-height:32px;letter-spacing:-.025em;margin:6px 0 0}
+button,input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;accent-color:var(--accent)}
+button{background:none;border:0;padding:0;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:active:not(:disabled){opacity:.7}
+svg{display:block}#theme{width:40px;height:40px;border:1px solid var(--rule);border-radius:50%;display:grid;place-items:center;background:var(--surface)}
+.dark .moon,html:not(.dark) .sun{display:none}
+article{--inset:16px;background:var(--surface);border-radius:22px;padding:21px var(--inset) 18px;box-shadow:0 5px 18px #171b2406,0 1px 3px #171b2406}
+figure{margin:0}figure+figure{margin-top:24px}
+figcaption{font-weight:600;display:flex;gap:8px;align-items:center;margin:0 0 10px 2px}
+figcaption b{font:650 12px/20px ui-monospace,monospace;text-align:center;color:var(--dim);background:var(--soft);width:20px;border-radius:6px}
+figure+figure b{color:var(--accent);background:var(--pill)}
+.board{background:var(--backdrop);user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:grab}
+.board:active{cursor:grabbing}
+[data-bg=plain] .board{background:var(--surface)}
+.viewport{position:relative;overflow:hidden}
+.rail{position:relative;display:flex;width:max-content;white-space:nowrap}
+.rail button{position:relative;color:var(--secondary);height:44px;padding:12px;line-height:20px;font-size:15px;cursor:inherit}
+.rail button:disabled{color:var(--disabled)}
+.rail button[aria-pressed=true]{color:var(--title)}
+.marker{position:absolute;top:6px;bottom:6px;background:var(--pill);border-radius:100px;pointer-events:none}
+[data-style=line] .marker{top:auto;bottom:4px;height:3px;background:var(--accent)}
+/* 在带蒙版的窗口内由两层渐变分别调节模糊半径的可见范围。 */
+.blur{position:absolute;top:0;bottom:0;pointer-events:none;
+  -webkit-backdrop-filter:blur(var(--small));backdrop-filter:blur(var(--small));
+  -webkit-mask-image:linear-gradient(var(--inward),black 40%,transparent);
+  mask-image:linear-gradient(var(--inward),black 40%,transparent)}
+.left{left:0;width:var(--left);--inward:to right}
+.right{right:0;width:var(--right);--inward:to left}
+.outer{-webkit-backdrop-filter:blur(var(--large));backdrop-filter:blur(var(--large));
+  -webkit-mask-image:linear-gradient(var(--inward),black,transparent 70%);
+  mask-image:linear-gradient(var(--inward),black,transparent 70%)}
+.hint{color:var(--dim);font-size:13px;line-height:18px;margin:14px 1px 0}
+#play,#reset{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--accent);font-weight:550;height:32px}
+section{border-top:1px solid var(--rule);margin-top:15px;padding-top:20px}
+section .row+.row{margin-top:16px}
+.toggle{background:var(--soft);border-radius:11px;padding:3px;gap:2px}
+.toggle button{font-size:13px;line-height:18px;min-width:58px;padding:7px 10px;border-radius:8px;color:var(--dim)}
+.toggle [aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 4px #0002}
+output{color:var(--accent);font-variant-numeric:tabular-nums}
+input{display:block;width:100%;margin:8px 0 0;height:26px}
+footer{margin:11px 6px 0;color:var(--dim);font-size:13px}
+#unsupported{font-size:13px;line-height:18px;color:var(--dim)}
+@media(max-width:350px){.toggle button{padding-inline:6px;min-width:49px}article{--inset:12px}main{padding-inline:8px}}
+</style>
+<main data-bg="color" data-style="pill">
+  <header>
+    <div>
+      <div class="brand">
+        <svg width="22" height="16" viewBox="0 0 22 16" stroke="currentColor" stroke-linecap="round" stroke-width="3.2">
+          <path d="M2 5v6" opacity=".22"/><path d="M8 2v12" opacity=".46"/><path d="M14 4v8" opacity=".72"/><path d="M20 2v12"/>
+        </svg>
+        <b>Mio UI</b> / Tabs
+      </div>
+      <h1>标签栏边缘渐隐</h1>
+    </div>
+    <button id="theme" aria-label="切换明暗模式">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path class="moon" d="M20.5 14a9 9 0 0 1-10.7-11 9.1 9.1 0 1 0 10.7 11Z"/>
+        <g class="sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2M4 4l1.5 1.5M18.5 18.5L20 20M20 4l-1.5 1.5M5.5 18.5L4 20"/></g>
+      </svg>
+    </button>
+  </header>
+  <article>
+    <figure>
+      <figcaption><b>A</b>透明度渐隐</figcaption>
+      <div class="board"><div class="viewport"><div class="rail"></div></div></div>
+    </figure>
+    <figure>
+      <figcaption><b>B</b>渐进模糊 + 透明度渐隐</figcaption>
+      <div class="board"><div class="viewport">
+        <div class="rail"></div>
+        <i class="blur left"></i><i class="blur right"></i>
+        <i class="blur left outer"></i><i class="blur right outer"></i>
+      </div></div>
+    </figure>
+    <div class="row hint">
+      <span>左右拖动任一行，同步比较</span>
+      <button id="play"><svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor"><path d="M2 1L11 6L2 11Z"/></svg><span>慢放</span></button>
+    </div>
+    <section>
+      <div class="row">
+        <span>背景</span>
+        <div class="toggle" data-key="bg" role="group" aria-label="背景">
+          <button data-value="color">渐变</button><button data-value="plain">纯色</button>
+        </div>
+      </div>
+      <div class="row">
+        <span>指示器</span>
+        <div class="toggle" data-key="style" role="group" aria-label="指示器">
+          <button data-value="pill">胶囊</button><button data-value="line">横条</button>
+        </div>
+      </div>
+      <div class="row"><label for="amount">B 组模糊强度</label><output for="amount"></output></div>
+      <input type="range" id="amount" min="0" max="6" step="0.25" value="3">
+      <p id="unsupported" hidden>此浏览器不支持所需滤镜，B 组保留普通渐隐。可用新版 Chrome 查看对照。</p>
+    </section>
+  </article>
+  <footer><span>外缘 4px 全透明 · 向内 16px 渐显</span><button id="reset">恢复初始状态</button></footer>
+</main>
+<script>
+const root = document.documentElement
+const main = document.querySelector('main')
+const boards = [...document.querySelectorAll('.board')]
+const play = document.querySelector('#play')
+const amount = document.querySelector('#amount')
+const names = ['推荐','关注','活动','本周排行榜','消息','放送日历','收藏']
+const supports = (name,value) => CSS.supports(name,value) || CSS.supports('-webkit-'+name,value)
+const canBlur = supports('backdrop-filter','blur(1px)') && supports('mask-image','linear-gradient(black,transparent)')
+const dark = matchMedia('(prefers-color-scheme: dark)').matches
+let offset = 24, active = 0, limit = 0, drag = null, frame = 0
+for (const board of boards) {
+  const rail = board.querySelector('.rail')
+  rail.innerHTML = '<div class="marker"></div>' + names.map((name,i) =>
+    '<button data-index="'+i+'"'+(i===2?' disabled':'')+'>'+name+'</button>').join('')
+}
+
+// 与组件同样按可滚动距离收窄两侧渐隐。
+function stops(width, right) {
+  if (!width) return right ? 'black 100%' : 'black 0%'
+  const values = [0,0,.15625,.5,.84375,1].map((a,i)=>{
+    const x = i*width/5
+    return 'rgba(0,0,0,'+a+') '+(right?'calc(100% - '+x+'px)':x+'px')
+  })
+  return (right ? values.reverse() : values).join(',')
+}
+
+// 两行共用同一个偏移量，底图独立于窗口蒙版。
+function position(value) {
+  offset = Math.max(0,Math.min(limit,value))
+  const left = Math.min(offset,20), right = Math.min(limit-offset,20)
+  const mask = 'linear-gradient(to right,'+stops(left,false)+','+stops(right,true)+')'
+  for (const board of boards) {
+    const view = board.firstElementChild
+    view.style.webkitMaskImage = view.style.maskImage = mask
+    view.style.setProperty('--left',left+'px')
+    view.style.setProperty('--right',right+'px')
+    view.firstElementChild.style.transform = 'translateX(' + -offset + 'px)'
+  }
+}
+
+// 对照两行完全相同的指示器尺寸与落点。
+function layout() {
+  const line = main.dataset.style === 'line'
+  for (const board of boards) {
+    const rail = board.querySelector('.rail')
+    const tabs = [...rail.querySelectorAll('button')]
+    const selected = tabs[active]
+    tabs.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===active)))
+    limit = Math.max(0,rail.offsetWidth-rail.parentElement.clientWidth)
+    const width = line ? 20 : selected.offsetWidth-4
+    const marker = rail.firstElementChild
+    marker.style.width = width+'px'
+    marker.style.left = selected.offsetLeft+(selected.offsetWidth-width)/2+'px'
+  }
+  for (const group of document.querySelectorAll('.toggle')) {
+    for (const button of group.children) button.setAttribute('aria-pressed',String(button.dataset.value===main.dataset[group.dataset.key]))
+  }
+  position(offset)
+}
+
+function stop() {
+  cancelAnimationFrame(frame)
+  frame = 0
+  play.querySelector('span').textContent='慢放'
+  play.querySelector('path').setAttribute('d','M2 1L11 6L2 11Z')
+}
+
+// 从当前画面往返移动，手指可以随时接管。
+play.onclick = () => {
+  if (frame) return stop()
+  if (!limit) return
+  const start = performance.now(), phase = Math.acos(1-2*offset/limit)
+  play.querySelector('span').textContent='暂停'
+  play.querySelector('path').setAttribute('d','M2 1h3v10H2zM7 1h3v10H7z')
+  function step(now) {
+    position(limit*(1-Math.cos(phase+(now-start)*Math.PI/3900))/2)
+    frame = requestAnimationFrame(step)
+  }
+  frame = requestAnimationFrame(step)
+}
+
+for (const board of boards) {
+  board.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0 || drag) return
+    stop()
+    board.setPointerCapture(e.pointerId)
+    drag = { id:e.pointerId, x:e.clientX, origin:offset, moved:false, tab:e.target.closest('button') }
+  }
+  board.onpointermove = e => {
+    if (drag?.id!==e.pointerId) return
+    const dx=e.clientX-drag.x
+    if (Math.abs(dx)>3) drag.moved=true
+    if (drag.moved) position(drag.origin-dx)
+  }
+  board.onpointerup = e => {
+    if (drag?.id!==e.pointerId) return
+    const { tab, moved }=drag
+    drag=null
+    if (!moved && tab && !tab.disabled) selectTab(tab)
+  }
+  board.onlostpointercapture = board.onpointercancel = e => { if (drag?.id===e.pointerId) drag=null }
+  board.onclick = e => { if (e.detail===0 && e.target.matches('button')) selectTab(e.target) }
+  board.onwheel = e => {
+    const dx=e.shiftKey ? e.deltaY : e.deltaX
+    if (!dx) return
+    e.preventDefault()
+    stop()
+    position(offset+dx)
+  }
+}
+
+function selectTab(tab) {
+  stop()
+  active=Number(tab.dataset.index)
+  layout()
+  position(tab.offsetLeft+(tab.offsetWidth-tab.closest('.viewport').clientWidth)/2)
+}
+
+function setBlur() {
+  const radius=Number(amount.value)
+  root.style.setProperty('--small',radius/2+'px')
+  root.style.setProperty('--large',radius+'px')
+  document.querySelector('output').value=radius.toFixed(2).replace(/0$/,'')+'px'
+  document.querySelectorAll('.blur').forEach(el=>el.hidden=!canBlur||!radius)
+}
+
+function reset() {
+  stop()
+  root.classList.toggle('dark',dark)
+  main.dataset.bg='color'
+  main.dataset.style='pill'
+  amount.value='3'
+  active=0
+  offset=24
+  setBlur()
+  layout()
+}
+
+document.querySelectorAll('.toggle').forEach(group => group.onclick=e=>{
+  if (!e.target.matches('button')) return
+  main.dataset[group.dataset.key]=e.target.dataset.value
+  layout()
+})
+document.querySelector('#theme').onclick=()=>root.classList.toggle('dark')
+document.querySelector('#reset').onclick=reset
+document.querySelector('#unsupported').hidden=canBlur
+amount.disabled=!canBlur
+amount.oninput=setBlur
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+window.addEventListener('resize',layout)
+reset()
+</script>
+</html>

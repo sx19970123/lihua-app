@@ -1,0 +1,39 @@
+<template>
+	<view class="demo-backdrop" :class="{ 'demo-backdrop-square': square, 'demo-backdrop-dark': theme.isDark }">
+		<view class="demo-backdrop-glow" :class="{ 'demo-backdrop-glow-dark': theme.isDark }" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useMioTheme } from '@/utils/mio/theme'
+
+	withDefaults(defineProps<{ square?: boolean }>(), { square: false })
+
+	const theme = useMioTheme()
+</script>
+
+<style lang="scss">
+	/* App 端每层只用一个双色渐变，斜向叠色让窄标签栏和大卡片都有明暗变化。 */
+	.demo-backdrop {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		background-image: linear-gradient(to right, #acd2f5, #ffdebf);
+		border-radius: var(--mio-radius);
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.demo-backdrop-dark {
+		background-image: linear-gradient(to right, #112f46, #532e30);
+	}
+	.demo-backdrop-square { border-radius: 0; }
+	.demo-backdrop-glow {
+		flex: 1;
+		background-image: linear-gradient(to top right, rgba(235, 227, 255, 0), rgba(235, 227, 255, 0.93));
+	}
+	.demo-backdrop-glow-dark {
+		background-image: linear-gradient(to top right, rgba(36, 31, 75, 0), rgba(36, 31, 75, 0.93));
+	}
+</style>

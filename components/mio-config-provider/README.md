@@ -91,6 +91,7 @@ export function createApp() {
 | [Switch](../mio-switch/types.ts) | 公共尺寸、圆角、禁用、只读、动效、帧率与触感，以及 `elastic`、`maxStretch`、`checkedColor`、`uncheckedColor`、`thumbColor` |
 | [Avatar](../mio-avatar/types.ts) | `size`、`motion`、`shape`、`radius`、`background`、`color`、`borderWidth`、`borderColor` |
 | [AvatarGroup](../mio-avatar-group/types.ts) | `size`、`motion`、`gap`、`stackOrder`、`avatarProps` |
+| [Tabs](../../docs/mio-ui.md#标签栏动效与轮播联动) | `tabs.motion`、`disabled`、`variant`、`activeColor`、`edgeFade`。整组禁用保留横向浏览，必要动效仍跟随轮播进度 |
 
 组件平台覆盖放在 `button.platform.app` 等位置。公共 `platform.app` 只接收公共字段。App 的具体平台键是 `app-ios`、`app-android` 和 `app-harmony`。
 

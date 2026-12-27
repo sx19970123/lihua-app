@@ -2,6 +2,18 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 标签栏快速折返后跳回旧的滚动位置
+
+2026-12-27，HBuilderV 5.38 Web VDOM 发行版，macOS 无头 Chrome 159，390px 视口。在 [Tabs 示例](../../../pages/component/tabs.uvue)中点远处的标签，约 105ms 后点回首页。点选时启用 `scroll-with-animation`，再用轮播进度直接写 `scroll-left`，曾在回到 0 后又跳到旧目标 119px 一帧。
+
+[Tabs](../../../components/mio-tabs/core/tabs-marker.ts) 独立点选时用同一条可取消的 Motion 数值轨道驱动居中和指示器，轮播开始就接管两者。复测快速折返、反向拖动、横滑标题到末端再跨页点选，以及关闭增强动效后的重复点选。移动 Safari 待测。
+
+## 加长标题后滚动在旧轨道末端停住
+
+2026-12-27，HBuilderV 5.38 Web VDOM 发行版，macOS 无头 Chrome 159，390px 视口。在 [Tabs 示例](../../../pages/component/tabs.uvue)中选「本周排行榜」再加长标题。可视宽度 334px，轨道应从 453px 变为 648px。若同一轮更新轨道宽度和 `scroll-left`，滚动容器收到 142px 的目标时，旧轨道最多只能滚 119px。标题右侧落进了渐隐区。
+
+[定位逻辑](../../../components/mio-tabs/core/tabs-marker.ts)在宽度变化时先停止旧轨道，待布局样式提交后再居中。复测加长、还原、头插、反转和 320～540px 间切换窗口。保留[滚动上限的时序用例](../../../scripts/mio-tests/tabs.mjs)。移动 Safari 待验。
+
 ## 展开结束后高度回到零
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版，macOS 无头 Edge 159。容器模板持续绑定 `height:0px`，动画通过 `style.setProperty` 写入高度。[示例](../../../pages/component/collapse.uvue)在展开完成时更新标题，内部内容为 136px，外层又变回 0px。

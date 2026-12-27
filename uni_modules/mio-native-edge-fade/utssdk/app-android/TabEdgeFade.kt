@@ -62,7 +62,10 @@ private class EdgeMask(
 ) : Drawable(), ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
     private var observer: ViewTreeObserver? = null
     private val xy = IntArray(2)
-    private val ramp = LinearGradient(0f, 0f, 1f, 0f, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+    // DST_OUT 在最外侧五分之一完全擦除内容，往内逐渐减弱。
+    private val ramp = LinearGradient(0f, 0f, 1f, 0f,
+        intArrayOf(Color.BLACK, Color.BLACK, Color.argb(215, 0, 0, 0), Color.argb(128, 0, 0, 0),
+            Color.argb(40, 0, 0, 0), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
     private val transform = Matrix()
     private val paint = Paint().apply {
         shader = ramp

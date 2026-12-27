@@ -12,6 +12,7 @@ export type { MioConfigProviderProps } from '@/components/mio-config-provider/ty
 export type { IconConfig } from '@/components/mio-icon/types'
 export type { MotionTransitionConfig } from '@/components/mio-motion-transition/types'
 export type { CollapseConfig } from '@/components/mio-collapse/types'
+export type { TabsConfig } from '@/components/mio-tabs/types'
 export type { TextConfig } from '@/components/mio-text/types'
 export type { CountToConfig } from '@/components/mio-count-to/types'
 export type { ProgressConfig } from '@/components/mio-progress/types'

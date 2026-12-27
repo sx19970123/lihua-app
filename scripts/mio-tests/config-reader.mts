@@ -35,6 +35,16 @@ const avatar = useMioComponentConfig('avatar')
 const group = useMioComponentConfig('avatarGroup')
 const transition = useMioComponentConfig('motionTransition')
 const collapse = useMioComponentConfig('collapse')
+const tabs = useMioComponentConfig('tabs')
+const tabsMotion: 'full' | 'essential' | undefined = tabs.get('motion')
+const tabsDisabled: boolean | undefined = tabs.get('disabled')
+const tabsVariant: 'line' | 'pill' | 'text' | undefined = tabs.get('variant')
+const tabsColor: string | undefined = tabs.get('activeColor')
+const tabsFade: boolean | 'blur' | undefined = tabs.get('edgeFade')
+// @ts-expect-error 选中项由调用方确认
+tabs.get('modelValue')
+// @ts-expect-error 连续页位由实例输入
+tabs.get('progress')
 const collapseTime: number | undefined = collapse.get('duration')
 const collapseMotion: 'full' | 'essential' | undefined = collapse.get('motion')
 // @ts-expect-error 完全收起后是否销毁插槽由实例决定
