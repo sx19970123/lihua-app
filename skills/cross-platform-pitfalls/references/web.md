@@ -32,6 +32,14 @@
 
 [Collapse](../../../components/mio-collapse/core/surface.ts) 通过稳定的初始类隐藏首帧，让行内高度只由动画写入。375px 浅色和 320px 深色复测，首次展开与连续折返均落在 136px。移动 Safari 待测。另见 [iOS 撤销初始类时的占位问题](ios.md#收起的子层看不见却仍然占位)。
 
+## list-view 远距离跳转和下拉取消
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版，macOS 无头 Edge 159 模拟触摸。内置 `list-view` 的屏外项没有可定位的节点。混合高度的一万行首次直接跳末尾时，估算的总高度随实测结果增加，单次设置 `scrollTop` 曾落在第 9694 行附近。
+
+[List 的主动定位](../../../components/mio-list/core/web.ts) 先按当前占位接近目标，再读已经出现的行修正偏移。跳末尾时重新读容器总高。最多修正八帧，用户接管、换源和卸载立即停止。320px 深色与 375px 浅色下，展开中间行后到末尾均能看到第 10000 行，回到中间仍对齐目标。
+
+下拉后发送 `touchcancel` 曾留下 98px 位移，下一次轻点触发刷新。与 RefreshScroll 共用[下拉处理](../../../shared/mio/refresh-web.ts)，第一次移动后暂交给容器控制位移，取消时恢复 `refresher-triggered=false`。两种容器均已复测取消、轻点和正常刷新。移动 Safari、低刷新率设备和图片延迟加载后再次跳转待测。
+
 ## 轻点独立菜单进入子级后立即返回
 
 2026-12-27，HBuilderV 5.38 Web VDOM 发行版，macOS 无头 Edge 159 模拟触摸。轻点独立菜单第一行，`touchend` 已提交展开，原位置随即换成了子级返回行。浏览器补发的 `click` 命中新返回行，原列表内部的点击去重拦不到它。
@@ -59,6 +67,12 @@
 2026-12-26，HBuilderV 5.38 Web VDOM 发行版，macOS 无头 Edge。面板和遮罩是兄弟节点。在操作栏和面板留白处发送滚轮事件，背景页面移动 190px，触摸滑动也能复现。只在遮罩上阻止事件无法覆盖这两个区域。
 
 [Modal](../../../components/mio-modal/mio-modal.uvue) 的整屏固定层在 Web 使用 `overflow: hidden` 和 `overscroll-behavior: contain`，正文滚动容器单独限制纵向滚动传递。复测遮罩、正文、操作栏与面板留白，背景页面位移均为 0。移动 Safari、软键盘与嵌套滚动仍需实机复测。
+
+## ListItem 自绘按压层没有响应鼠标
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版，样式隔离 2。指定 `root-class`、`root-style` 或 `#action` 时，行内容使用自绘按压层并关闭原生 `hover-class`。仅处理触摸事件会漏掉鼠标和笔的按压。
+
+[按压处理](../../../components/mio-list-item/core/press.ts)在非触摸指针按下时同步驱动自绘层和相邻分隔线，松手、离开或取消后立即还原。无头 Chrome 复测鼠标按住带底色的行，按压层生效，上下线的不透明度均为 0。笔事件和取消路径由[组件测试](../../../scripts/mio-tests/list.mjs)覆盖，真实手写笔待验。
 
 ## 下拉刷新提前提示，取消后下次点击误刷新
 
@@ -171,6 +185,8 @@
 2026-11-26，H5 从两个按钮变成三个，头部插入后宽度写到了别的按钮。`v-for` 引用数组按收集顺序追加新节点，与当前渲染顺序可能不同。只测试尾部追加会漏掉。
 
 [当前侧滑适配器](../../../components/mio-swipe-action/core/platform/app.ts)在挂载和动作变更时按稳定的操作 ID 整理引用。业务项用稳定身份，只有位置本身就是身份的固定渲染槽才适合序号键。模板可直接绑定样式时无需引用数组。验证头插、中插、删除、换序后的文字、宽度、确认和点击目标。
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM，macOS 无头 Edge 159。普通 List 的默认插槽内只调整 `v-for` 顺序，外层属性没变时，依赖 List 的 `onUpdated` 校正首线会漏掉换序。Web 普通行用 `:first-child` 与相邻选择器跟随实际位置，虚拟单元仍按[原始下标的锚点](../../../components/mio-list/core/dividers.ts)识别首行。375px 浅色、320px 深色复测反转、头插和按压取消。移动 Safari 待复测。
 
 ## ⑫ iPhone Safari 按下有效却拖不动
 

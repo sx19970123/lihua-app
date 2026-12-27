@@ -1,127 +1,118 @@
 <template>
-	<view class="page-padding demo-page">
-		<demo-header title="列表 List & ListItem" desc="分组展示列表，通过图标、标题和右侧内容三个插槽自定义行。" badge="列表" />
-
-		<view class="demo-section">
-			<mio-card title="列表预览配置">
-				<mio-space wrap gap="md">
-					<mio-space-item><mio-checkbox v-model:checked="cfgIcon" label="左侧图标(icon)" /></mio-space-item>
-					<mio-space-item><mio-checkbox v-model:checked="cfgValue" label="右侧文案(value)" /></mio-space-item>
-					<mio-space-item><mio-checkbox v-model:checked="cfgArrow" label="右侧箭头(arrow)" /></mio-space-item>
-					<mio-space-item><mio-checkbox v-model:checked="cfgHover" label="按压反馈(hover)" /></mio-space-item>
-					<mio-space-item><mio-checkbox v-model:checked="cfgDivider" label="行间分隔线(divider)" /></mio-space-item>
-				</mio-space>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">列表内容卡片</text>
-					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="listOutline" label="描边（root-class）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="listNarrow" label="收窄（root-style）" /></mio-space-item>
-					</mio-space>
-				</view>
-				<view class="demo-prop-group">
-					<text class="demo-prop-label">个人资料行</text>
-					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="rowTint" label="底色（root-class）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="rowCompact" label="紧凑内距（root-style）" /></mio-space-item>
-					</mio-space>
-				</view>
-			</mio-card>
+	<view class="demo-page">
+		<view class="page-padding">
+			<demo-header title="列表 List & ListItem" desc="切换分组外观，试试独立开关和不同高度的列表项。" badge="列表" />
+			<view class="demo-section">
+				<mio-segmented v-model="appearance" :options="appearances" />
+			</view>
 		</view>
 
-		<mio-list title="实时属性预览" :root-class="listOutline ? 'list-demo-outline' : undefined"
-			:root-style="listNarrow ? narrowStyle : undefined">
-			<mio-list-item :divider="false" :icon="cfgIcon ? 'person' : ''" title="个人资料"
-				:root-class="rowTint ? 'list-demo-row-tint' : undefined" :root-style="rowCompact ? compactStyle : undefined"
-				:value="cfgValue ? '已完善' : ''" :arrow="cfgArrow" :hover="cfgHover"
-				@click="onPreviewClick('个人资料')" />
-			<mio-list-item :divider="cfgDivider" :icon="cfgIcon ? 'lock' : ''" title="账号安全"
-				:value="cfgValue ? '高强度' : ''" :arrow="cfgArrow" :hover="cfgHover"
-				@click="onPreviewClick('账号安全')" />
-			<mio-list-item :divider="cfgDivider" :icon="cfgIcon ? 'bell' : ''" title="消息通知"
-				:value="cfgValue ? '已开启' : ''" :arrow="cfgArrow" :hover="cfgHover"
-				@click="onPreviewClick('消息通知')" />
-		</mio-list>
-		<view class="demo-status-bar">
-			<text class="demo-status-text">最近点击：{{ previewLast || '（未点击）' }} · 共 {{ listClickCount }} 次</text>
+		<view :class="{ 'page-padding': appearance !== 'plain' }">
+			<mio-config-provider :config="groupConfig">
+				<mio-list title="账号" :root-class="outline ? 'list-demo-outline' : undefined"
+					:root-style="narrow ? narrowStyle : undefined">
+					<mio-list-item title="个人资料" :icon="icons ? 'person' : ''" :value="values ? '已完善' : ''" :arrow="arrows"
+						:root-class="tint ? 'list-demo-tint' : undefined" :root-style="compact ? compactStyle : undefined"
+						@click="select('个人资料')" />
+					<mio-list-item title="账号安全" :icon="icons ? 'lock' : ''" :value="values ? '安全' : ''" :arrow="arrows"
+						@click="select('账号安全')" />
+					<mio-list-item title="个人信息与权限" :icon="icons ? 'info' : ''" :arrow="arrows" @click="select('个人信息与权限')" />
+				</mio-list>
+				<mio-list title="通用" :footer="'点击行 ' + clicks + ' 次' + (last ? '，上次选择“' + last + '”' : '')">
+					<mio-list-item title="通知" :icon="icons ? 'bell' : ''" :arrow="arrows" @click="select('通知')" />
+					<mio-list-item title="界面与显示" :icon="icons ? 'settings' : ''" :value="values ? '跟随系统' : ''" :arrow="arrows"
+						@click="select('界面与显示')" />
+					<mio-list-item title="自动检查更新" :icon="icons ? 'refresh' : ''" @click="select('自动检查更新')">
+						<template #action><mio-switch v-model="autoUpdate" /></template>
+					</mio-list-item>
+				</mio-list>
+			</mio-config-provider>
 		</view>
 
-		<mio-list title="插槽扩展（#icon / #title / #value）">
-			<mio-list-item :divider="false" icon="star" title="会员等级" arrow hover @click="onListRowClick('会员等级')">
-				<template #value>
-					<mio-tag text="Pro" color="purple" size="small" round />
-				</template>
-			</mio-list-item>
-			<mio-list-item icon="refresh" title="同步状态" :hover="false">
-				<template #value>
-					<view class="list-slot-row">
-						<mio-loading :size="16" primary />
-						<text class="mio-t-base mio-c-tertiary list-slot-gap">同步中</text>
+		<view class="page-padding">
+			<view class="demo-section">
+				<mio-card title="分组设置">
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="icons" label="图标" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="values" label="右侧值" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="arrows" label="箭头" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="feedback" label="按压" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="lines" label="分隔线" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="flush" label="分隔线顶格" /></mio-space-item>
+					</mio-space>
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">仅修改账号分组和个人资料行</text>
+						<mio-space wrap gap="md">
+							<mio-space-item><mio-checkbox v-model:checked="outline" label="描边" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="narrow" label="收窄" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="tint" label="行底色" /></mio-space-item>
+							<mio-space-item><mio-checkbox v-model:checked="compact" label="紧凑行" /></mio-space-item>
+						</mio-space>
 					</view>
-				</template>
-			</mio-list-item>
-			<mio-list-item icon="bell" title="版本更新" arrow hover @click="onListRowClick('版本更新')">
-				<template #value>
-					<view class="list-slot-row">
-						<mio-badge dot />
-						<text class="mio-t-base mio-c-tertiary list-slot-gap">v3.1.0</text>
-					</view>
-				</template>
-			</mio-list-item>
-			<mio-list-item icon="settings" title="自动检查更新" :hover="false">
-				<template #value>
-					<mio-checkbox v-model:checked="autoUpdate" />
-				</template>
-			</mio-list-item>
-		</mio-list>
+				</mio-card>
+			</view>
 
-		<mio-list title="动态列表（v-for）">
-			<mio-list-item v-for="(row, index) in demoListRows" :key="row.label" :divider="index > 0"
-				:icon="row.icon" :title="row.label" arrow hover @click="onListRowClick(row.label)" />
-		</mio-list>
+			<mio-list title="资料卡">
+				<template #extra><text class="mio-t-sm mio-c-tertiary">仅自己可见</text></template>
+				<mio-list-item title="林小满" description="城市漫游爱好者" :hover="false">
+					<template #icon><mio-avatar text="满" :size="44" /></template>
+					<template #value><mio-tag text="创作者" color="purple" size="small" round /></template>
+				</mio-list-item>
+				<mio-list-item title="公开相册" description="本月新增" :value="0" extra="共 12 本" :hover="false" />
+				<mio-list-item title="个人简介" required layout="vertical" align="top" arrow :arrow-direction="expanded ? 'up' : 'down'"
+					:value="expanded ? intro : '用照片记录下班路上的风景。'" @click="expanded = !expanded" />
+				<mio-list-item title="更改账号" disabled value="暂不可用" arrow @click="select('更改账号')" />
+				<template #footer><text class="mio-t-sm mio-c-tertiary">点一下个人简介，展开或收起全文。</text></template>
+			</mio-list>
 
-		<mio-list title="无图标纯文字行（52px 等高对照）">
-			<mio-list-item :divider="false" title="纯文字加箭头" arrow hover @click="onListRowClick('纯文字加箭头')" />
-			<mio-list-item title="纯文字加右侧值" value="v1.0.2" hover @click="onListRowClick('纯文字加右侧值')" />
-			<mio-list-item title="纯文字三要素" value="已设置" arrow hover @click="onListRowClick('纯文字三要素')" />
-		</mio-list>
-		<view class="demo-status-bar">
-			<text class="demo-status-text">下方列表点击：{{ listRowClick || '（未点击）' }}</text>
+			<view class="demo-section">
+				<mio-list>
+					<mio-list-item title="数据与虚拟滚动" description="体验一万条不同高度的手记、下拉刷新和分页重试" arrow @click="openDataList" />
+				</mio-list>
+			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import type { MioConfig } from '@/shared/mio/config'
+	import type { MioListVariant } from '@/components/mio-list/types'
 
-	const cfgIcon = ref<boolean>(true)
-	const cfgValue = ref<boolean>(true)
-	const cfgArrow = ref<boolean>(true)
-	const cfgHover = ref<boolean>(true)
-	const cfgDivider = ref<boolean>(true)
-
-	const listOutline = ref(false)
-	const listNarrow = ref(false)
-	const rowTint = ref(false)
-	const rowCompact = ref(false)
+	const appearances = [
+		{ label: '卡片', value: 'card' }, { label: '平铺', value: 'plain' }, { label: '透明', value: 'transparent' }
+	]
+	const appearance = ref('card')
+	const icons = ref(false)
+	const values = ref(false)
+	const arrows = ref(true)
+	const feedback = ref(true)
+	const lines = ref(true)
+	const flush = ref(false)
+	const outline = ref(false)
+	const narrow = ref(false)
+	const tint = ref(false)
+	const compact = ref(false)
 	const narrowStyle = { width: '85%' }
 	const compactStyle = { paddingTop: '6px', paddingBottom: '6px' }
+	const groupConfig = computed<MioConfig>(() => ({
+		list: { variant: appearance.value as MioListVariant },
+		listItem: { hover: feedback.value, divider: lines.value, dividerInset: flush.value ? 0 : undefined }
+	}))
+	const clicks = ref(0)
+	const last = ref('')
+	const autoUpdate = ref(true)
+	const expanded = ref(false)
+	const intro = '用照片记录下班路上的风景。从沿河的旧街出发，经过几家亮着灯的小店，赶在日落前走到桥上。'
 
-	const listClickCount = ref<number>(0)
-	const previewLast = ref<string>('')
-	const onPreviewClick = (label: string) => {
-		listClickCount.value++
-		previewLast.value = label
+	/** 行操作与右侧开关各自响应。 */
+	function select(label: string) {
+		clicks.value++
+		last.value = label
 	}
 
-	const autoUpdate = ref<boolean>(true)
-
-	const demoListRows = [
-		{ icon: 'star', label: '我的收藏' },
-		{ icon: 'help', label: '帮助与反馈' },
-		{ icon: 'info', label: '关于狸花猫' }
-	]
-	const listRowClick = ref<string>('')
-	const onListRowClick = (label: string) => {
-		listRowClick.value = label
+	/** 独立视口让下拉手势始终交给列表。 */
+	function openDataList() {
+		uni.navigateTo({ url: '/pages/component/list-data' })
 	}
 </script>
 
@@ -130,20 +121,6 @@
 	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
 
-	.list-demo-outline {
-		border: 1px solid var(--mio-primary);
-	}
-
-	.list-demo-row-tint {
-		background-color: var(--mio-secondary-bg);
-	}
-
-	.list-slot-row {
-		flex-direction: row;
-		align-items: center;
-	}
-
-	.list-slot-gap {
-		margin-left: var(--mio-gap-sm);
-	}
+	.list-demo-outline { border: 1px solid var(--mio-primary); }
+	.list-demo-tint { background-color: var(--mio-secondary-bg); }
 </style>

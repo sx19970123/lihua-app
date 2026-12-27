@@ -17,6 +17,8 @@ import type { TagConfig } from '@/components/mio-tag/types'
 import type { BadgeConfig } from '@/components/mio-badge/types'
 import type { DividerConfig } from '@/components/mio-divider/types'
 import type { SpaceConfig } from '@/components/mio-space/types'
+import type { ListConfig } from '@/components/mio-list/types'
+import type { ListItemConfig } from '@/components/mio-list-item/types'
 import type { MaskConfig } from '@/components/mio-mask/types'
 import type { MenuConfig } from '@/components/mio-menu/types'
 import type { ModalConfig } from '@/components/mio-modal/types'
@@ -43,6 +45,8 @@ export interface MioComponentConfig {
 	tag?: WithPlatform<TagConfig>
 	divider?: WithPlatform<DividerConfig>
 	space?: WithPlatform<SpaceConfig>
+	list?: WithPlatform<ListConfig>
+	listItem?: WithPlatform<ListItemConfig>
 	mask?: WithPlatform<MaskConfig>
 	menu?: WithPlatform<MenuConfig>
 	modal?: WithPlatform<ModalConfig>

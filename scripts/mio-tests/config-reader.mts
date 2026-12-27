@@ -125,6 +125,15 @@ const pullMotion: 'full' | 'essential' | undefined = refreshScroll.get('motion')
 refreshScroll.get('refresherEnabled')
 // @ts-expect-error 跟手旋转不指定刷新率
 refreshScroll.get('frameRate')
+const list = useMioComponentConfig('list')
+const groupVariant: 'plain' | 'card' | 'transparent' | undefined = list.get('variant')
+// @ts-expect-error 滚动方式由当前列表决定
+list.get('virtual')
+const listItem = useMioComponentConfig('listItem')
+const listFeedback: boolean | undefined = listItem.get('hover')
+const listInset: number | undefined = listItem.get('dividerInset')
+// @ts-expect-error 操作状态由页面决定
+listItem.get('disabled')
 const badge = useMioComponentConfig('badge')
 const badgeMax: number | undefined = badge.get('max')
 const badgeBorder: boolean | undefined = badge.get('bordered')

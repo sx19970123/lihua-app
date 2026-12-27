@@ -272,7 +272,7 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
   `computed(() => props.disabled ?? config.get('disabled') ?? false)` 让显式 false 覆盖上层，撤销后恢复继承。
   仅实例控制且默认开启的项继续在 `withDefaults` 中设 `true`，不能靠 `props.xxx !== false` 推断省略。
   保留 mio-segmented 的 `block`、mio-list-item 的 `divider`/`hover`、mio-swipe-action 的 `divider`
-  默认开启。首行或组内单行显式传 `:divider="false"`，不可点的行传 `:hover="false"`。
+  默认开启。`mio-list` 自动隐藏首行顶线。组外的独立行按需传 `:divider="false"`，不可点的行传 `:hover="false"`。
   核对编译后的 Props。测试优先使用真实 Vue 挂载，脚本桩需复现省略、默认值和显式 false 的区别。
 
 ## 平台分叉组件（多端策略五级阶梯——自上而下尝试，降级须拍板）

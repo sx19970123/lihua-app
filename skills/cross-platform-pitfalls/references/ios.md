@@ -54,6 +54,26 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 [Collapse 的嵌套联动](../../../components/mio-collapse/core/layout.ts)在 iOS 收到最后一个子层的完成通知后，等下一帧再校对自然高度，期间忽略过期尺寸。已知正文能全部放进保留高度时，挂载首帧也保留该高度。独立包连续 12 轮展开、立即收起和切换收起文案，外层均为 164 → 84px，没有额外过渡。未覆盖真机。
 
+## list-view 跨段定位偶发短暂空白
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Vapor 字节码，iPhone 17e、iOS 27.2 模拟器。用 1 万条混合高度数据，在开头、中间和末尾之间切换 `scroll-into-view`。逐帧看录屏，部分跳转时视口约有一帧只显示底色（本次约 13～17ms），随后目标行出现。相同行模板直接放进内置 `list-view` 也能复现。
+
+[List](../../../components/mio-list/core/viewport.ts) 保留系统定位和复用，未增加定时补跳或遮罩。复测时用[数据示例](../../../pages/component/list-data.uvue)切到「一万条」，展开一行后交替点「到末尾」「到中间」，分别检查空白帧、定位结果和展开状态。模拟器录屏的帧间隔不能代表真机耗时，仍需真机对照快速拖动与程序定位。
+
+## list-view 复用回调读到旧行的锚点
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Vapor 字节码，iPhone 17、iOS 27.2 模拟器。一万条数据从顶部跳到中间，在 `onReuse` 中读取行的父节点 ID，仍为旧下标 6，`nextTick` 后才变为 5000。按旧 ID 决定首线会把隐藏状态带到中间行。
+
+[List](../../../components/mio-list/core/dividers.ts) 在回收时解除旧关联，同批复用合并到下一次提交后检查首行锚点。原地换序可能没有复用回调，数据首键变化时也需核对。模拟器复测换序、中段和返回顶部，真机仍需检查快速拖动时的衔接。
+
+同环境按住「乙」，把「甲乙丙」反转。行和虚拟单元的 `nextElementSibling`、`nextSibling` 都返回了 `undefined`，按挂载顺序查找会漏掉新的下邻行。普通行在缺少兄弟节点接口时查当前父节点的 `children`。虚拟行只看当前单元内部，再用 `getAttribute('id')` 读取单元锚点，定位下一个下标。复测三种列表，反转时「乙」的上下两条线都隐藏，取消后恢复。
+
+## list-view 到顶下拉时外层页面先滚动
+
+2026-12-27，同上环境。列表高 320px，放在可以纵向滚动的页面底部。XCUITest 从列表首项向下拖动，外层内容下移，刷新计数保持 0。列表内部上滑、点击和定位正常。
+
+[数据示例](../../../pages/component/list-data.uvue) 改为独立页面，在 [pages.json](../../../pages.json) 上设置 `disableScroll: true`，列表填满剩余空间。相同方向下拉后刷新计数变为 1，触底失败后点页脚能从 12 条增加到 24 条。保持框架的原生滚动行为。需要同向嵌套时另测父子交接、回弹和连续刷新，暂未覆盖真机。
+
 ## 插槽卸载后父级没有收到计数事件
 
 2026-12-26，HBuilderV 5.38.2026112503-alpha，iPhone 17e / iOS 27.2 模拟器，Vapor 字节码。独立包的 [MotionTransition](../../../components/mio-motion-transition/mio-motion-transition.uvue) 关闭后重开，在插槽子组件的 `onUnmounted` 内发事件，父级收到 0 次。直接记录生命周期能看到卸载钩子已执行。相同页面在 Edge 159 Web VDOM 能收到该事件。

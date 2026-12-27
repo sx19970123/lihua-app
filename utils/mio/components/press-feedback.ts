@@ -28,6 +28,8 @@ type PressFeedbackOptions = {
 	waves?: boolean
 	/** 自定义原生按压类，优先于行级预设。 */
 	hoverClass?: () => string
+	/** 原生波纹和底色共用同一轮按压的开始与结束。 */
+	onFeedback?: (phase: 'start' | 'end' | 'cancel') => void
 	/** 有波纹的触区默认只响应单指。 */
 	singleTouch?: boolean
 	/** 每个轴允许的触点偏移（px），默认沿用拖动阈值。 */
@@ -104,6 +106,7 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 	// 停止底色反馈或波纹。正常松手时让已有波纹淡出。
 	function stopFeedback(cancelled: boolean) {
 		pressed.value = false
+		options.onFeedback?.(cancelled ? 'cancel' : 'end')
 		// #ifdef APP-ANDROID
 		const layer = rippleLayer
 		rippleLayer = null
@@ -161,6 +164,7 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 		startX = touch.screenX ?? touch.clientX
 		startY = touch.screenY ?? touch.clientY
 		suppressed.value = false
+		options.onFeedback?.('start')
 		// #ifdef APP-ANDROID
 		if (surface && key !== false && startRipple(touch, key, background)) return true
 		// #endif

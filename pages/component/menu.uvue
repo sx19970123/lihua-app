@@ -16,15 +16,8 @@
 		<template v-if="filteredGroups.length > 0">
 			<template v-for="group in filteredGroups" :key="group.title">
 				<mio-list :title="group.title + '（' + group.items.length + '）'">
-					<mio-list-item v-for="(item, index) in group.items" :key="item.url"
-						:divider="index > 0" :icon="item.icon" arrow hover @click="goDemo(item.url)">
-						<template #title>
-							<view>
-								<text class="mio-t-lg mio-c-emphasis">{{ item.label }}</text>
-								<text class="mio-t-sm mio-c-tertiary">{{ item.name }}</text>
-							</view>
-						</template>
-					</mio-list-item>
+					<mio-list-item v-for="item in group.items" :key="item.url" :icon="item.icon"
+						:title="item.label" :description="item.name" arrow @click="goDemo(item.url)" />
 				</mio-list>
 			</template>
 		</template>
@@ -120,7 +113,7 @@
 		{
 			title: '列表',
 			items: [
-				{ name: 'mio-list', label: '列表与列表项', icon: 'list', url: '/pages/component/list', aliases: 'mio-list-item 单元格 cell' },
+				{ name: 'mio-list', label: '列表与列表项', icon: 'list', url: '/pages/component/list', aliases: 'mio-list-item 单元格 平铺 虚拟滚动 cell virtual' },
 				{ name: 'mio-swipe-action', label: '侧滑操作', icon: 'chevron-right', url: '/pages/component/swipe-action', aliases: '左滑 右滑 滑动删除' },
 				{ name: 'mio-refresh-scroll', label: '局部下拉刷新', icon: 'refresh', url: '/pages/component/refresh-scroll-local', aliases: '加载更多 上拉 触底 刷新 局部刷新' },
 				{ name: 'mio-refresh-scroll', label: '整页下拉刷新', icon: 'refresh', url: '/pages/component/refresh-scroll-full', aliases: '加载更多 上拉 触底 全屏刷新 整页刷新' },

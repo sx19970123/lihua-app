@@ -12,6 +12,8 @@ import type { MioTagGroupProps } from '@/components/mio-tag-group/types'
 import type { EmptyProps } from '@/components/mio-empty/types'
 import type { MioLoadingProps } from '@/components/mio-loading/types'
 import type { MioRefreshScrollProps } from '@/components/mio-refresh-scroll/types'
+import type { MioListProps, MioListExpose, MioListItemSlot } from '@/components/mio-list/types'
+import type { MioListItemProps } from '@/components/mio-list-item/types'
 import type { MioBadgeProps } from '@/components/mio-badge/types'
 import type { MioProgressCircleProps, MioProgressCircleSlotProps } from '@/components/mio-progress-circle/types'
 import type { MioProgressProps, MioProgressSlotProps } from '@/components/mio-progress/types'
@@ -165,6 +167,27 @@ check({ refreshScroll: { refreshThreshold: 40 } })
 check({ refreshScroll: { scrollTop: 0 } })
 // @ts-expect-error 请求由具体列表提供
 check({ refreshScroll: { loadMore: async () => {} } })
+
+type Album = { id: number, name: string }
+const albums: MioListProps<Album> = {
+	items: [{ id: 0, name: '周末' }] as const, virtual: true, itemKey: item => item.id,
+	itemType: (_, index) => index % 2, sourceKey: 0, refresh: async () => {}, loadMore: async () => {}
+}
+declare const albumsView: MioListExpose
+const accepted: boolean = albumsView.scrollToKey(0) && albumsView.scrollToIndex(2)
+declare const album: MioListItemSlot<Album>
+const albumRow: MioListItemProps = {
+	title: album.item.name, value: album.index, align: 'top', layout: 'vertical', arrowDirection: 'up', required: true
+}
+check({ list: { variant: 'transparent' }, listItem: { dividerInset: 0, platform: { web: { hover: false } } } })
+// @ts-expect-error 动态高度由内容决定
+const fixedList: MioListProps<Album> = { itemHeight: 52 }
+// @ts-expect-error 虚拟滚动不能配置为所有列表的默认行为
+check({ list: { virtual: true } })
+// @ts-expect-error 箭头与必填标记由每行决定
+check({ listItem: { arrow: true, required: true } })
+// @ts-expect-error 方向取值受限
+const invalidArrow: MioListItemProps = { arrowDirection: 'center' }
 const amount: MioCountToProps = { value: 1234, mode: 'roll', prefix: '¥', suffix: '元', decimalSeparator: '.', trimTrailingZeros: true }
 check({ countTo: {
 	direction: 'auto', tabularDigits: true, separator: ',', decimalSeparator: '.', trimTrailingZeros: false,

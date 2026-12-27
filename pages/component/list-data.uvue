@@ -1,0 +1,170 @@
+<template>
+	<view class="page-padding demo-page list-data-page" :class="{ 'list-data-wide': sideBySide }">
+		<view class="demo-section" :class="{ 'list-data-tools': sideBySide }">
+			<mio-card title="数据列表" :extra="records.length + ' 条'">
+				<mio-segmented v-model="mode" :options="modes" size="small" />
+				<view v-if="mode === 'pages'" class="demo-prop-group">
+					<mio-checkbox v-model:checked="failNext" label="下次分页模拟失败" />
+				</view>
+				<text class="demo-hint">{{ hint }}</text>
+			</mio-card>
+		</view>
+		<view class="list-data-content">
+			<mio-list ref="listRef" title="旅行手记" :items="records" item-key="id" :virtual="virtual" :source-key="mode"
+				:refresh="mode === 'pages' ? refresh : undefined"
+				:load-more="mode === 'pages' ? loadMore : undefined" :has-more="records.length < 48">
+				<template #extra>
+					<text class="mio-t-sm mio-c-tertiary">{{ virtual ? '虚拟滚动' : '普通列表' }}</text>
+				</template>
+				<template #item="{ item, index }">
+					<mio-list-item :title="(index + 1) + ' · ' + item.title" :description="openId === item.id ? item.detail : item.description"
+						arrow :arrow-direction="openId === item.id ? 'up' : 'down'" @click="toggleRecord(item.id)" />
+				</template>
+				<template #empty>
+					<view class="list-data-empty">
+						<mio-empty size="small" text="还没有手记" description="切换到普通或分页查看内容" />
+					</view>
+				</template>
+			</mio-list>
+			<view v-if="virtual && records.length" class="demo-prop-group">
+				<mio-space wrap gap="sm">
+					<mio-space-item><mio-button type="secondary" size="small" text="回到开头" @click="jump(0)" /></mio-space-item>
+					<mio-space-item><mio-button type="secondary" size="small" text="到中间" @click="jumpMiddle" /></mio-space-item>
+					<mio-space-item><mio-button type="secondary" size="small" text="到末尾" @click="jump(records.length - 1)" /></mio-space-item>
+				</mio-space>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { MioListExpose } from '@/components/mio-list/types'
+	import { useFormFactor } from '@/utils/mio/form-factor'
+
+	const screen = useFormFactor()
+	const short = computed(() => screen.height.value < 500)
+	const sideBySide = computed(() => short.value && screen.width.value >= 540)
+	const modes = [
+		{ label: '普通', value: 'normal' }, { label: '分页', value: 'pages' },
+		{ label: '一万条', value: 'large' }, { label: '空列表', value: 'empty' }
+	]
+	const mode = ref('pages')
+	const virtual = computed(() => mode.value !== 'normal')
+	const listRef = ref<MioListExpose | null>(null)
+	const openId = ref<number | null>(null)
+	const failNext = ref(false)
+	const refreshCount = ref(0)
+	const hint = computed(() => {
+		if (mode.value === 'pages') return '在列表内下拉刷新，滑到底部加载下一页。已刷新 ' + refreshCount.value + ' 次。'
+		if (mode.value === 'large') return '点一行展开长文，再跳到末尾或中间，观察不同长度的内容。'
+		if (mode.value === 'normal') return '使用相同的行插槽，列表随内容撑开。'
+		return '空数组显示独立的空状态。'
+	})
+	type Entry = { id: number, title: string, description: string, detail: string }
+	const entries = [
+		{
+			title: '第一班渡轮', description: '',
+			detail: '拿着相机沿老街向河边走，路过几个卖早点的摊位。远处的汽笛响了，刚好赶上今天的第一班渡轮。'
+		},
+		{
+			title: '雨后的老街', description: '橱窗上的水珠映着路灯。',
+			detail: '橱窗上的水珠映着路灯。一只猫从屋檐下探头，等最后一滴雨落下才慢悠悠地走过石板路。'
+		},
+		{
+			title: '沿着河堤骑行', description: '顺着河岸往东骑了十公里，在一棵老树下停下来，正好看见一列火车经过。',
+			detail: '顺着河岸往东骑了十公里，在一棵老树下停下来，正好看见一列火车经过。\n桥下的水面落满了碎光。等到最后一节车厢驶出画面，我才想起来按快门。'
+		},
+		{
+			title: '山顶日出', description: '',
+			detail: '天亮之前到达山顶。风吹开云层，第一束阳光落在远处的湖面上。'
+		}
+	]
+	const loaded = ref(12)
+	let source = 0
+
+	// 普通模式按内容撑高，矮屏只展示两条。仅在切到长列表时生成一万条。
+	const records = computed<Entry[]>(() => {
+		let count = loaded.value
+		if (mode.value === 'normal') count = short.value ? 2 : 4
+		if (mode.value === 'large') count = 10000
+		if (mode.value === 'empty') count = 0
+		return Array.from({ length: count }, (_, index) => ({ id: index + 1, ...entries[index % entries.length] }))
+	})
+
+	/** 展开状态跟随数据标识，回收后其他项不会继承。 */
+	function toggleRecord(id: number) {
+		openId.value = openId.value === id ? null : id
+	}
+
+	/** 按下标跳转。 */
+	function jump(index: number) {
+		listRef.value?.scrollToIndex(index)
+	}
+
+	/** 按数据键跳转。 */
+	function jumpMiddle() {
+		const item = records.value[Math.floor(records.value.length / 2)]
+		if (item) listRef.value?.scrollToKey(item.id)
+	}
+
+	/** 模拟请求，切换模式后忽略旧结果并释放计时器。 */
+	let finish: (() => void) | null = null
+	function waitForPage() {
+		return new Promise<void>(resolve => {
+			const timer = setTimeout(() => finish?.(), 480)
+			finish = () => {
+				clearTimeout(timer)
+				finish = null
+				resolve()
+			}
+		})
+	}
+
+	/** 复位分页和展开项。 */
+	async function refresh() {
+		const ticket = source
+		await waitForPage()
+		if (ticket !== source) return
+		refreshCount.value++
+		openId.value = null
+		loaded.value = 12
+	}
+
+	/** 失败时保持当前页，点击页脚即可重试。 */
+	async function loadMore() {
+		const ticket = source
+		await waitForPage()
+		if (ticket !== source) return
+		if (failNext.value) {
+			failNext.value = false
+			throw new Error('模拟分页失败')
+		}
+		loaded.value = Math.min(48, loaded.value + 12)
+	}
+
+	/** 离开当前数据源，终止示例中的等待。 */
+	function leaveSource() {
+		source++
+		finish?.()
+	}
+	watch(mode, () => {
+		leaveSource()
+		openId.value = null
+		failNext.value = false
+		refreshCount.value = 0
+		loaded.value = 12
+	})
+	onBeforeUnmount(leaveSource)
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import '@/styles/mio/typography.scss';
+	@import './demo-common.scss';
+
+	.list-data-page { flex: 1; min-height: 0; }
+	.list-data-wide { flex-direction: row; }
+	.list-data-tools { width: 46%; margin-right: var(--mio-gap-lg); }
+	.list-data-content { flex: 1; min-height: 0; min-width: 0; }
+	.list-data-empty { padding: var(--mio-gap-3xl) 0; }
+</style>

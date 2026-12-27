@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import test from 'node:test'
-import { nextTick, ref } from 'vue'
+import { h, nextTick, ref } from 'vue'
 import { configNode, mountConfigTree } from './config-fixture.mjs'
-import { mioSource, mount } from './runtime.mjs'
+import { loadComponent, mioSource, mount } from './runtime.mjs'
 
 const card = 'components/mio-card/parts/card-surface.uvue'
 const cardProps = { active: false, interactive: false, tintColor: '', selectable: false, selected: false, hover: true }
@@ -117,6 +117,53 @@ test('Android 行和卡片只发送热点与系统 ARGB，取消、正常松手�
     assert.deepEqual(calls, [
         [20, 30, '#33000000'], true, [20, 30, '#33ffffff'], false, [20, 30, '#33ffffff'], true
     ])
+})
+
+test('Android 必要动效不申请波纹，开启后回收立即释放系统触点', async t => {
+    let recycle
+    const target = android(t)
+    const { state, props } = await mount(t, 'list-item', { motion: 'essential' }, {
+        onRecycle: fn => { recycle = fn }
+    }, {}, target)
+    const calls = []
+    state.rippleEl.value = { press() { calls.push('press'); return true }, release(cancelled) { calls.push(cancelled) } }
+    state.start(touch(0))
+    assert.match(state.pressedClass.value, /^mio-pressed-row/)
+    state.end(touch(0, true))
+    assert.deepEqual(calls, [])
+    props.motion = 'full'
+    await nextTick()
+    state.start(touch(0))
+    recycle()
+    assert.deepEqual(calls, ['press', true])
+})
+
+test('Android 原生波纹与分隔线同步，复用的相邻行不继承旧按压', async t => {
+    const targets = android(t)
+    const hooks = []
+    const List = await loadComponent(mioSource('components/mio-list/mio-list.uvue', targets), {}, targets)
+    const Item = await loadComponent(mioSource('components/mio-list-item/mio-list-item.uvue', targets), {
+        onRecycle: reset => hooks.push(reset)
+    }, targets)
+    const first = configNode(Item)
+    const second = configNode(Item)
+    const group = configNode(List, {}, () => [first.render(), second.render()])
+    mountConfigTree(t, () => h('view', [group.render()]))
+    const calls = []
+    first.state.rippleEl.value = { press: () => true, release: cancel => calls.push(cancel) }
+    const hidden = () => [first, second].map(row => row.state.line.hidden)
+    first.state.start(touch())
+    assert.equal(first.state.pressedClass.value, '')
+    assert.deepEqual(hidden(), [true, true])
+    hooks[1]()
+    assert.deepEqual(hidden(), [true, false])
+    hooks[0]()
+    assert.deepEqual(hidden(), [false, false])
+    first.state.start(touch())
+    assert.deepEqual(hidden(), [true, true])
+    first.state.end(touch(0, true))
+    assert.deepEqual(hidden(), [false, false])
+    assert.deepEqual(calls, [true, false])
 })
 
 test('Android 列表原生失败时用自绘波纹，移开取消，无法量测时回退到底色', async t => {

@@ -394,8 +394,8 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `modal` | 5 | Codex-Modal · 2026-12-26 | `motion` | `buttonLayout` `confirmVariant` `reverseButtons` | 默认自动排布，确认按钮 primary，横排在右、竖排在上 | [待验证](./mio-component-polish.md#modal-对话框) | [ModalConfig](../components/mio-modal/types.ts) 由模板和静态调用共用。局部配置包裹 ModalHost，文案、显隐、加载、回调与关闭策略留给实例 |
 | `avatar` | 5 | Codex-P5bc | `size` `motion` | `shape` `radius` `color` `background` `borderColor` `borderWidth` | 公共三档 48/64/80px，默认 64px 圆形，半径自算，secondary 配色，描边 0px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。专属尺寸还支持 xl 和像素值。排除 src、text、icon、maxLength |
 | `ripple` | 6 | Codex-Ripple · 2026-12-26 | — | — | 跟随触区轮廓和底色，Android 波纹默认透明度 0.2 | [复用已有配置](./mio-component-polish.md#ripple-按压反馈) | 宿主负责形状、底色和交互状态。触点、节点及单次波纹参数不入配置 |
-| `list` | 6 | — | — | — | 仅承载列表内容和标题 | 待认领 | 无独立配置，行样式归 ListItem |
-| `list-item` | 6 | — | `motion` | `hover` `divider` `dividerInset` | 默认有按压反馈和分隔线，缩进随前缀自算 | 待认领 | 排除标题、值、箭头与图标 |
+| `list` | 6 | Codex-List · 2026-12-27 | — | `variant` | 默认圆角卡片 | [待验证](./mio-component-polish.md#list-与-listitem) | ListConfig 继承卡片、平铺或透明外观。数据、虚拟滚动、标识和回调归实例 |
+| `list-item` | 6 | Codex-List · 2026-12-27 | `motion` | `hover` `divider` `dividerInset` | 默认有按压反馈和分隔线，缩进随前缀自算 | [待验证](./mio-component-polish.md#list-与-listitem) | ListItemConfig [逐层撤销测试](../scripts/mio-tests/list.mjs)保留 false 和 0。菜单显式指定反馈和分隔线。标题、布局、禁用和操作归实例 |
 | `menu` | 6 | Codex-Menu · 2026-12-27 | `motion` | — | 默认播放异步揭示，必要动效下直接显示 | [待验证](./mio-component-polish.md#menu-异步加载) | [MenuConfig](../components/mio-menu/types.ts) 已测应用、局部覆盖、实例撤销和子菜单继承。`reveal` 可覆盖时长和弹簧参数，轻震待核对 |
 | `popover` | 6 | — | `motion` | `contentWidth` | 默认内容宽度自适应，无块级锚点 | 待认领 | 排除控制器、测量节点、预览与活动插槽 |
 | `avatar-group` | 7 | Codex-P5bc | `size` `motion` | `gap` `stackOrder` `avatarProps` | 默认 64px，堆叠时重叠直径的 1/4，右侧在上，组内默认描边 2px | 已完成 | [P5c 验证](#p5b-与-p5c-验证记录)及[第七批复测](./mio-avatar-group.md#第七批打磨回归)。支持 xl、像素值和自适应。系统减少动态效果与 `essential` 任一生效即停动效。排除 items、max、展开、聚焦与弹层控制 |

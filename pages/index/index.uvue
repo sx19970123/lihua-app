@@ -19,7 +19,7 @@
 
 		<mio-list title="推送偏好">
 			<mio-list-item title="允许通知" :divider="false" :hover="false">
-				<template #value><mio-switch v-model="enabled" /></template>
+				<template #action><mio-switch v-model="enabled" /></template>
 			</mio-list-item>
 			<mio-list-item title="接收时段" :value="period" arrow @click="showPeriods = true" />
 			<mio-list-item title="订阅状态" :hover="false">

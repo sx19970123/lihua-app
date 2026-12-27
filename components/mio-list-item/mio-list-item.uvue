@@ -1,115 +1,155 @@
 <template>
-	<view class="mio-list-item" :class="[props.rootClass, overlay ? '' : pressedClass,
-		{ 'mio-list-item-with-line': divider, 'mio-list-item-clipped': clip }]"
-		:style="resolvedRootStyle" :hover-class="hoverClass" :hover-stay-time="hoverStayTime"
+	<view ref="row" class="mio-list-item" :class="[props.rootClass, overlay ? '' : pressedClass, adjacentClass, {
+		'mio-list-item-clipped': clip, 'mio-list-item-top': top, 'mio-list-item-disabled': disabled
+	}]" :style="resolvedRootStyle" :hover-class="hoverClass" :hover-stay-time="hoverStayTime"
+		<!-- #ifdef WEB -->
+		@pointerdown="press.pointerDown" @pointermove="press.pointerChange" @pointerup="press.pointerChange"
+		@pointerleave="press.pointerChange" @pointercancel="press.pointerChange"
+		<!-- #endif -->
 		@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch" @click="onClick">
 		<!-- #ifdef APP-ANDROID -->
-		<view v-if="hover" ref="rippleEl" :flatten="false" class="mio-drawable-ripple-layer" :class="overlay ? pressedClass : ''">
+		<view v-if="hover && !disabled && !essential" ref="rippleEl" :flatten="false" class="mio-drawable-ripple-layer"
+			:class="overlay ? pressedClass : ''">
 			<mio-ripple v-if="waves && waves.length" :waves="waves" />
 		</view>
+		<view v-else-if="overlay && pressedClass" class="mio-drawable-ripple-layer" :class="pressedClass" />
 		<!-- #endif -->
 		<!-- #ifndef APP-ANDROID -->
 		<view v-if="overlay && pressedClass" class="mio-drawable-ripple-layer" :class="pressedClass" />
 		<!-- #endif -->
-		<mio-divider v-if="divider" class="mio-list-item-line" type="solid" no-margin :hairline="false"
-			:root-style="icon || slots.icon ? iconLineStyle : lineStyle" />
-		<view v-if="icon || slots.icon" class="mio-list-item-icon">
-			<slot name="icon">
-				<mio-icon v-if="(icon ?? '') !== ''" class="mio-list-item-icon-glyph" :name="icon" />
-			</slot>
+		<view v-if="divider && (!slots.icon || validDividerInset != null)" class="mio-list-item-line"
+			:class="{ 'mio-list-item-line-full': plain, 'mio-list-item-line-hidden': line?.hidden }"
+			:style="icon || slots.icon ? iconLineStyle : lineStyle" />
+		<view v-if="icon || slots.icon" class="mio-list-item-icon" :class="{ 'mio-list-item-glyph-box': !slots.icon }">
+			<slot name="icon"><mio-icon v-if="icon" class="mio-list-item-icon-glyph" :name="icon" /></slot>
 		</view>
-		<view class="mio-list-item-title">
-			<slot name="title">
-				<text v-if="(title ?? '') !== ''" class="mio-list-item-label mio-t-lg mio-c-emphasis">{{ title }}</text>
-			</slot>
-		</view>
-		<view v-if="value || slots.value" class="mio-list-item-value">
-			<slot name="value">
-				<text v-if="(value ?? '') !== ''" class="mio-t-lg mio-c-tertiary">{{ value }}</text>
-			</slot>
-		</view>
-		<view v-if="arrow" class="mio-list-item-arrow">
-			<mio-icon class="mio-list-item-arrow-glyph" name="chevron-right" />
+		<view class="mio-list-item-content" :class="{ 'mio-list-item-top': top }">
+			<view v-if="divider && slots.icon && validDividerInset == null" class="mio-list-item-slot-line"
+				:class="{ 'mio-list-item-slot-full': plain, 'mio-list-item-line-hidden': line?.hidden }" />
+			<view class="mio-list-item-main" :class="vertical ? 'mio-list-item-vertical' : top ? 'mio-list-item-top' : ''">
+				<view class="mio-list-item-copy" :class="vertical ? '' : slots.value ? 'mio-list-item-fill' : 'mio-list-item-grow'">
+					<view v-if="slots.title || hasTitle || required" class="mio-list-item-title">
+						<text v-if="required" class="mio-list-item-required mio-t-lg mio-c-danger">*</text>
+						<slot name="title">
+							<text v-if="hasTitle" class="mio-list-item-label mio-t-lg mio-c-emphasis">{{ title }}</text>
+						</slot>
+					</view>
+					<view v-if="description || slots.description" :class="{ 'mio-list-item-gap': slots.title || hasTitle || required }">
+						<slot name="description">
+							<text class="mio-list-item-label mio-t-sm mio-c-tertiary">{{ description }}</text>
+						</slot>
+					</view>
+				</view>
+				<view v-if="hasValue || slots.value || extra || slots.extra" class="mio-list-item-value"
+					:class="vertical ? 'mio-list-item-value-below' : slots.value ? 'mio-list-item-control' : 'mio-list-item-text-value'">
+					<view v-if="slots.value" class="mio-list-item-value-slot"><slot name="value" /></view>
+					<text v-else-if="hasValue" class="mio-list-item-label mio-t-lg mio-c-tertiary"
+						:class="{ 'mio-list-item-end': !vertical }">{{ value }}</text>
+					<view v-if="extra || slots.extra" :class="{ 'mio-list-item-gap': hasValue || slots.value }">
+						<slot name="extra">
+							<text class="mio-list-item-label mio-t-sm mio-c-tertiary"
+								:class="{ 'mio-list-item-end': !vertical }">{{ extra }}</text>
+						</slot>
+					</view>
+				</view>
+			</view>
+			<view v-if="slots.action" class="mio-list-item-action" hover-stop-propagation
+				<!-- #ifdef WEB -->
+				@pointerdown.stop
+				<!-- #endif -->
+				@touchstart.stop @click.stop>
+				<slot name="action" />
+			</view>
+			<view v-if="arrow || slots.arrow" class="mio-list-item-arrow" :class="{ 'mio-list-item-glyph-box': !slots.arrow }">
+				<slot name="arrow">
+					<mio-icon class="mio-list-item-arrow-glyph" :name="arrowName" :rotate="arrowDirection === 'up' ? 180 : 0" />
+				</slot>
+			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import type { StyleValue } from 'vue'
 	import { normalizeStyleObject, surfaceBackground } from '@/utils/mio/components/style'
-	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 	import { MIO_GAP_MD, MIO_GAP_LG, MIO_ICON_XL } from '@/utils/mio/tokens'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { MIO_LIST } from '@/shared/mio/list-context'
+	import { useRowPress } from './core/press'
+	import type { MioListItemProps } from './types'
 
 	// 第 3 级，Android 使用波纹层，其余平台使用按压类。
 	defineOptions({ externalClasses: ['root-class'] })
-
-	const props = withDefaults(defineProps<{
-		// 两个根样式属性作用于整行可点击的容器。
-		rootClass?: string
-		rootStyle?: StyleValue
-		// 左侧标题（或用 #title 插槽）
-		title?: string
-		// 右侧值（或用 #value 插槽，如 badge/头像/对勾）
-		value?: string
-		// 左侧图标名，也可用 #icon 插槽自定义。
-		icon?: string
-		// 右侧箭头
-		arrow?: boolean
-		// 按压反馈（按压底色）；不可点的行显式 :hover="false"
-		hover?: boolean
-		// 行顶分隔线；首行或组内单行显式 :divider="false"
-		divider?: boolean
-		// 自定义图标占位较宽时可指定分隔线起点（px）。
-		dividerInset?: number
-	}>(), {
-		hover: true,
-		divider: true
-	})
-	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-
+	const props = withDefaults(defineProps<MioListItemProps>(), { hover: undefined, divider: undefined })
 	const emit = defineEmits<{
-		// 点击整行时触发，关闭按压反馈不影响点击。
+		/** 点击整行时触发。独立操作区不转发行点击。 */
 		(e: 'click'): void
 	}>()
-
 	defineSlots<{
-		icon(): unknown
-		title(): unknown
-		value(): unknown
+		icon?(): unknown
+		title?(): unknown
+		description?(): unknown
+		value?(): unknown
+		extra?(): unknown
+		action?(): unknown
+		arrow?(): unknown
 	}>()
 	const slots = useSlots()
-	const overlay = computed(() => props.hover && (!!props.rootClass || props.rootStyle != null))
-	// 仅外部类或圆角样式可能改变轮廓。只改底色和内距的行继续允许插槽溢出。
+	const group = inject(MIO_LIST, null)
+	const row = shallowRef<UniElement | null>(null)
+	const line = group?.useLine(row)
+	const adjacentClass = line?.direct ? computed(() => ({
+		'mio-list-item-auto': props.divider == null, 'mio-list-item-held': line.hidden
+	})) : ''
+	const config = useMioComponentConfig('listItem')
+	const hover = computed(() => props.hover ?? config.get('hover') ?? true)
+	const divider = computed(() => props.divider ?? (!line?.first && (config.get('divider') ?? true)))
+	const essential = computed(() => (props.motion ?? config.get('motion')) === 'essential')
+	const vertical = computed(() => props.layout === 'vertical')
+	const top = computed(() => props.align === 'top')
+	const hasTitle = computed(() => (props.title ?? '') !== '')
+	const hasValue = computed(() => (props.value ?? '') !== '')
+	const arrowName = computed(() => props.arrowDirection === 'left' ? 'chevron-left'
+		: props.arrowDirection === 'up' || props.arrowDirection === 'down' ? 'chevron-down' : 'chevron-right')
+
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const overlay = computed(() => hover.value && (!!props.rootClass || props.rootStyle != null || !!slots.action))
+	// 自定义轮廓裁切按压层，仅改内距或底色时仍允许控件扩展热区。
 	const clip = computed(() => overlay.value && (!!props.rootClass ||
 		Object.keys(resolvedRootStyle.value).some(key => key.startsWith('border') && key.toLowerCase().endsWith('radius'))))
-	const { hoverClass, hoverStayTime, pressedClass, rippleEl, waves, start, move, end, cancelTouch } = usePressFeedback({
-		type: 'row',
-		disabled: () => !props.hover,
-		overlay: () => overlay.value,
-		background: () => surfaceBackground(resolvedRootStyle.value),
-		waves: true
+	const press = useRowPress(props, hover, essential, overlay, () => surfaceBackground(resolvedRootStyle.value),
+		line && group ? (phase, stay, cancel) => group.feedback(line, phase, stay, cancel) : undefined)
+	const { hoverClass, hoverStayTime, pressedClass, rippleEl, waves, start, move, end, cancelTouch } = press
+	// #ifdef APP
+	if (typeof onRecycle === 'function') onRecycle(() => {
+		press.reset()
+		if (line) group?.recycle(line)
 	})
+	if (typeof onReuse === 'function') onReuse(() => {
+		press.reuse()
+		if (line) group?.reuse()
+	})
+	// #endif
 
 	const validDividerInset = computed(() => {
-		const inset = props.dividerInset
+		const inset = props.dividerInset ?? config.get('dividerInset')
 		return inset != null && Number.isFinite(inset) && inset >= 0 ? inset : null
 	})
 	const lineStyle = computed(() => ({ left: (validDividerInset.value ?? MIO_GAP_LG) + 'px' }))
 	const iconLineStyle = computed(() => ({ left: (validDividerInset.value ?? (MIO_GAP_LG + MIO_ICON_XL + MIO_GAP_MD)) + 'px' }))
+	// 自定义前缀由内容列定位分隔线，不在每一行量取图标或头像宽度。
+	const plain = computed(() => group?.variant.value === 'plain')
 
-	// 转发行点击事件。
-	const onClick = () => {
-		emit('click')
+	/** 只提交未被取消的行操作。 */
+	function onClick() {
+		if (press.canClick()) emit('click')
 	}
 </script>
 
 <style lang="scss">
 	@import '@/styles/mio/typography.scss';
 	@import '@/styles/mio/press.scss';
-
 	@import '@/styles/mio/drawable-ripple.scss';
 
-	/* 给开关、标签留出 28px 内容区，超过后由内容撑高。 */
 	.mio-list-item {
 		position: relative;
 		flex-direction: row;
@@ -117,76 +157,88 @@
 		padding: var(--mio-gap-md) var(--mio-gap-lg);
 		overflow: visible;
 	}
-
-	/* 自定义外壳的四角同时裁切按压层，普通行由 List 外框裁切。 */
 	.mio-list-item-clipped { overflow: hidden; }
-
-	/* 带线行上探 1px：本行顶线画进上一行底缘；首行不带线不上探 */
-	.mio-list-item-with-line {
-		margin-top: -1px;
-	}
-
-	/* 行顶分隔线的右端贴行内缘，左端由图标占位决定。 */
-	.mio-list-item-line {
+	.mio-list-item-disabled { opacity: var(--mio-active-opacity); }
+	.mio-list-item-line, .mio-list-item-slot-line {
 		position: absolute;
-		top: 0;
-		left: var(--mio-gap-lg);
-		right: var(--mio-gap-lg);
 		height: 1px;
+		background-color: var(--mio-row-divider-color);
+		pointer-events: none;
 	}
+	.mio-list-item-line {
+		top: 0;
+		right: var(--mio-gap-lg);
+	}
+	.mio-list-item-line-full { right: 0; }
+	/* #ifdef WEB || MP-WEIXIN */
+	/* 同级插槽可以独立换序，顶线跟随实际的相邻节点。 */
+	.mio-list-item { --mio-list-line-opacity: 1; }
+	.mio-list-item-auto:first-child, .mio-list-item-held + .mio-list-item { --mio-list-line-opacity: 0; }
+	.mio-list-item-line, .mio-list-item-slot-line { opacity: var(--mio-list-line-opacity); }
+	/* #endif */
+	.mio-list-item-line-hidden { opacity: 0; }
+	.mio-list-item-slot-line {
+		left: 0;
+		top: calc(0px - var(--mio-gap-md));
+		right: 0;
+	}
+	.mio-list-item-slot-full { right: calc(0px - var(--mio-gap-lg)); }
 
-	/* 左侧图标槽 */
-	.mio-list-item-icon {
+	.mio-list-item-icon, .mio-list-item-arrow, .mio-list-item-action {
 		flex-direction: row;
 		align-items: center;
-		margin-right: var(--mio-gap-md);
-		/* 图标占位与单行文字等高。 */
-		height: var(--mio-leading-lg);
+		flex-shrink: 0;
 		overflow: visible;
 	}
+	.mio-list-item-icon { margin-right: var(--mio-gap-md); }
+	.mio-list-item-glyph-box { height: var(--mio-leading-lg); }
+	.mio-list-item-icon-glyph { font-size: var(--mio-icon-xl); color: var(--mio-emphasis-color); }
+	.mio-list-item-arrow, .mio-list-item-action { margin-left: var(--mio-gap-sm); }
+	.mio-list-item-arrow-glyph { font-size: var(--mio-icon-sm); color: var(--mio-tertiary-color); }
 
-	.mio-list-item-icon-glyph {
-		font-size: var(--mio-icon-xl);
-		color: var(--mio-emphasis-color);
+	/* 无内距的内容列保留普通行高度，描述和大插槽可以继续撑高。 */
+	.mio-list-item-content {
+		position: relative;
+		flex: 1;
+		min-width: 0;
+		min-height: calc(var(--mio-row-height) - var(--mio-gap-md) - var(--mio-gap-md));
+		align-self: stretch;
+		flex-direction: row;
+		align-items: center;
+		overflow: visible;
 	}
-
-	/* 标题列：占满主轴，超长换行（value 是关键信息不压缩） */
-	.mio-list-item-title {
+	.mio-list-item-main {
 		flex: 1;
 		min-width: 0;
 		flex-direction: row;
 		align-items: center;
-		/* 仅在无内距的标题列设下限，避免 App 和小程序对 min-height 的不同计算。 */
-		min-height: calc(var(--mio-row-height) - var(--mio-gap-md) - var(--mio-gap-md));
-		/* line-height 双写（view 份）：MP 端靠容器继承，App 端吃 text 份 */
-		line-height: var(--mio-leading-lg);
-	}
-
-	.mio-list-item-label {
-		flex-shrink: 1;
-		min-width: 0;
-	}
-
-	/* 右侧值槽：自然宽贴右 */
-	.mio-list-item-value {
-		flex-direction: row;
-		align-items: center;
-		margin-left: var(--mio-gap-sm);
-		line-height: var(--mio-leading-lg);
-	}
-
-	/* 右侧箭头 */
-	.mio-list-item-arrow {
-		margin-left: var(--mio-gap-sm);
-		flex-direction: row;
-		align-items: center;
-		/* 图标占位与单行文字等高。 */
-		height: var(--mio-leading-lg);
 		overflow: visible;
 	}
-
-	.mio-list-item-arrow-glyph {
-		font-size: var(--mio-icon-sm);
-		color: var(--mio-tertiary-color);
+	.mio-list-item-vertical { flex-direction: column; align-items: stretch; }
+	.mio-list-item-top { align-items: flex-start; }
+	.mio-list-item-copy { min-width: 0; overflow: visible; }
+	/* 优先保留短值的原宽。长值仍给标题留出约三成宽度，App 的 max-width 不接收百分比。 */
+	.mio-list-item-grow { width: 30%; flex-grow: 1; flex-shrink: 0; }
+	.mio-list-item-fill { flex: 1; }
+	.mio-list-item-title {
+		flex-direction: row;
+		align-items: center;
+		line-height: var(--mio-leading-lg);
+		min-width: 0;
+		overflow: visible;
 	}
+	.mio-list-item-required { margin-right: var(--mio-gap-xs); flex-shrink: 0; }
+	.mio-list-item-label {
+		min-width: 0;
+		flex-shrink: 1;
+		/* #ifdef WEB || MP-WEIXIN */
+		word-break: break-all;
+		/* #endif */
+	}
+	.mio-list-item-value { min-width: 0; line-height: var(--mio-leading-lg); overflow: visible; }
+	.mio-list-item-text-value { margin-left: var(--mio-gap-sm); flex-shrink: 1; }
+	.mio-list-item-control { margin-left: var(--mio-gap-sm); flex-shrink: 0; align-items: flex-end; }
+	.mio-list-item-value-slot { flex-direction: row; align-items: center; overflow: visible; }
+	.mio-list-item-value-below, .mio-list-item-gap { margin-top: var(--mio-gap-xs); }
+	.mio-list-item-end { text-align: right; }
 </style>

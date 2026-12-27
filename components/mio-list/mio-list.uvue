@@ -1,49 +1,186 @@
 <template>
-	<view class="mio-list">
-		<view v-if="(title ?? '') !== ''" class="mio-list-title">
-			<text class="mio-t-sm mio-c-tertiary">{{ title }}</text>
+	<view class="mio-list" :class="{ 'mio-list-fill': virtual && !fixedHeight }">
+		<view v-if="title || slots.title || slots.extra" class="mio-list-heading">
+			<view class="mio-list-heading-content">
+				<slot name="title"><text v-if="title" class="mio-t-sm mio-c-tertiary">{{ title }}</text></slot>
+			</view>
+			<view v-if="slots.extra" class="mio-list-extra"><slot name="extra" /></view>
 		</view>
-		<view class="mio-list-content" :class="props.rootClass" :style="resolvedRootStyle">
-			<slot />
+		<view ref="content" class="mio-list-content" :class="[appearance, virtual && !fixedHeight ? 'mio-list-fill' : '', props.rootClass]"
+			:style="resolvedRootStyle">
+			<slot v-if="!dataMode" />
+			<list-view v-else-if="virtual" ref="viewport" class="mio-list-viewport" direction="vertical"
+				:scroll-top="scrollTop" :scroll-into-view="anchor" :show-scrollbar="showScrollbar"
+				:refresher-enabled="refreshEnabled" :refresher-triggered="triggered" :lower-threshold="threshold"
+				refresher-default-style="none" :refresher-threshold="REFRESH_THRESHOLD"
+				@refresherpulling="onPulling" @refresherrestore="resetPull" @refresherabort="resetPull"
+				@touchstart="begin" @touchcancel="cancelPull" @wheel="interrupt" @refresherrefresh="refresh"
+				@scroll="handleScroll" @scrolltolower="handleLower">
+				<!-- #ifdef MP-WEIXIN -->
+				<view v-if="range.before > 0" :style="{ height: range.before + 'px' }" />
+				<view v-if="cells.length" class="mio-list-window">
+					<view class="mio-list-sensor">
+						<view class="mio-list-probe" :style="{ top: (probe - 1) + 'px' }" />
+					</view>
+					<!-- 微信按窗口内的位置分配作用域插槽，数据键继续用于行高和定位。 -->
+					<view v-for="(cell, position) in cells" :key="position" :id="prefix + cell.index" class="mio-list-cell">
+				<!-- #endif -->
+				<!-- #ifndef MP-WEIXIN -->
+				<list-item v-for="cell in cells" :key="cell.key" :id="prefix + cell.index" :type="cell.type" class="mio-list-cell">
+				<!-- #endif -->
+					<slot name="item" :item="cell.item" :index="cell.index">
+						<mio-list-item :title="listLabel(cell.item)" :hover="false" :divider="cell.index === 0 ? false : undefined" />
+					</slot>
+				<!-- #ifndef MP-WEIXIN -->
+				</list-item>
+				<!-- #endif -->
+				<!-- #ifdef MP-WEIXIN -->
+					</view>
+				</view>
+				<view v-if="range.after > 0" :style="{ height: range.after + 'px' }" />
+				<slot v-if="!rows.length" name="empty" />
+				<mio-load-more v-if="canLoad" :status="status" @load-more="load" @retry="retry" />
+				<view v-if="canRefresh" slot="refresher" class="mio-list-refresher" :style="{ height: REFRESH_HEADER_HEIGHT + 'px' }">
+					<RefreshHeader :read="readHeader" />
+				</view>
+				<!-- #endif -->
+				<!-- #ifndef MP-WEIXIN -->
+				<!-- 刷新头需要位于普通单元之后，空数据也保留空状态单元。 -->
+				<list-item v-if="!rows.length && (slots.empty || canRefresh)"><slot name="empty" /></list-item>
+				<list-item v-if="canLoad">
+					<mio-load-more :status="status" @load-more="load" @retry="retry" />
+				</list-item>
+				<list-item v-if="canRefresh" slot="refresher" class="mio-list-refresher" :style="{ height: REFRESH_HEADER_HEIGHT + 'px' }">
+					<RefreshHeader :read="readHeader" />
+				</list-item>
+				<!-- #endif -->
+			</list-view>
+			<slot v-else-if="!rows.length" name="empty" />
+			<template v-else v-for="cell in rows"
+				<!-- #ifdef MP-WEIXIN -->
+				:key="cell.index"
+				<!-- #endif -->
+				<!-- #ifndef MP-WEIXIN -->
+				:key="cell.key"
+				<!-- #endif -->
+			>
+				<slot name="item" :item="cell.item" :index="cell.index">
+					<mio-list-item :title="listLabel(cell.item)" :hover="false" :divider="cell.index === 0 ? false : undefined" />
+				</slot>
+			</template>
+		</view>
+		<view v-if="footer || slots.footer" class="mio-list-footer">
+			<slot name="footer"><text class="mio-t-sm mio-c-tertiary">{{ footer }}</text></slot>
 		</view>
 	</view>
 </template>
 
-<script setup lang="ts">
-	import type { StyleValue } from 'vue'
+<script setup lang="ts" generic="T">
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { MIO_LIST } from '@/shared/mio/list-context'
+	import RefreshHeader from '@/shared/mio/refresh-header.uvue'
+	import { REFRESH_HEADER_HEIGHT, REFRESH_THRESHOLD } from '@/shared/mio/refresh-feedback'
+	import { useListDividers } from './core/dividers'
+	import { listRows, listLabel } from './core/rows'
+	import { useListViewport } from './core/viewport'
+	import type { MioListItemSlot, MioListProps } from './types'
 
+	// 第 3 级，App 和 Web 使用内置列表，微信只提交视口附近的行。
 	defineOptions({ externalClasses: ['root-class'] })
-
-	const props = defineProps<{
-		// 两个根样式属性作用于列表内容卡片（组标题在卡片外）。
-		rootClass?: string
-		rootStyle?: StyleValue
-		// 卡外组标题
-		title?: string
+	const props = withDefaults(defineProps<MioListProps<T>>(), {
+		hasMore: true, refresherEnabled: true, showScrollbar: true
+	})
+	const emit = defineEmits<{
+		/** 虚拟列表的原始滚动事件。 */
+		(e: 'scroll', event: UniScrollEvent): void
+		/** 虚拟列表进入底部预加载范围。 */
+		(e: 'scrolltolower', event: UniScrollToLowerEvent): void
 	}>()
-	defineSlots<{ default(): unknown }>()
+	defineSlots<{
+		default?(): unknown
+		title?(): unknown
+		extra?(): unknown
+		footer?(): unknown
+		item?(props: MioListItemSlot<T>): unknown
+		empty?(): unknown
+	}>()
+	const slots = useSlots()
+	const config = useMioComponentConfig('list')
+	const variant = computed(() => props.variant ?? config.get('variant') ?? 'card')
+	const appearance = computed(() => 'mio-list-' + variant.value)
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const fixedHeight = computed(() => resolvedRootStyle.value.height != null)
+	const dataMode = computed(() => Array.isArray(props.items))
+	const virtual = computed(() => dataMode.value && props.virtual === true)
+	const rows = computed(() => listRows(props))
+	const {
+		viewport, prefix, cells, scrollTop, anchor, threshold, begin, cancelPull, interrupt, onScroll, lower, load, retry,
+		refresh, canRefresh, readHeader, onPulling, resetPull, refreshEnabled, triggered, canLoad, status, scrollToIndex, scrollToKey,
+		// #ifdef MP-WEIXIN
+		range, probe
+		// #endif
+	} = useListViewport(props, virtual, rows)
+	const { content, group } = useListDividers({
+		variant, dataMode, virtual, prefix, slots, sourceKey: () => props.sourceKey,
+		getRows: () => virtual.value ? cells.value : rows.value
+	})
+	provide(MIO_LIST, group)
+
+	/** 先更新渲染窗口，再通知页面。 */
+	function handleScroll(event: UniScrollEvent) {
+		onScroll(event)
+		emit('scroll', event)
+	}
+
+	/** 同一轮触底只发起一次有效分页请求。 */
+	function handleLower(event: UniScrollToLowerEvent) {
+		lower()
+		emit('scrolltolower', event)
+	}
+	defineExpose({ scrollToIndex, scrollToKey })
 </script>
 
 <style lang="scss">
 	@import '@/styles/mio/typography.scss';
 
-	.mio-list {
-		flex-direction: column;
-	}
-
-	/* 组标题：左右与行内距对齐 */
-	.mio-list-title {
+	.mio-list { flex-direction: column; min-width: 0; }
+	.mio-list-fill { flex: 1; min-height: 0; }
+	.mio-list-heading {
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
 		margin: var(--mio-gap-lg) var(--mio-gap-lg) var(--mio-gap-sm);
-		line-height: var(--mio-leading-sm);
 	}
-
-	/* 内容区：卡片底色+圆角，overflow hidden 裁子项圆角 */
-	.mio-list-content {
-		flex-direction: column;
-		background-color: var(--mio-emphasis-bg);
-		border-radius: var(--mio-radius);
+	.mio-list-heading-content { flex: 1; min-width: 0; }
+	.mio-list-extra { margin-left: var(--mio-gap-sm); flex-shrink: 0; }
+	.mio-list-content { flex-direction: column; overflow: hidden; }
+	.mio-list-card { background-color: var(--mio-emphasis-bg); border-radius: var(--mio-radius); }
+	.mio-list-plain { background-color: var(--mio-emphasis-bg); }
+	.mio-list-transparent { background-color: transparent; }
+	.mio-list-viewport { flex: 1; min-height: 0; }
+	.mio-list-refresher { width: 100%; }
+	/* #ifdef WEB */
+	.mio-list-viewport :deep(.uni-scroll-view-refresher-container) {
+		min-height: 100%;
+		max-height: 100%;
+		justify-content: center;
+	}
+	/* #endif */
+	.mio-list-cell { overflow: visible; }
+	/* #ifdef MP-WEIXIN */
+	/* 上方占位变动时仅由行高索引校正位置，避免视图层再补偿一次。 */
+	.mio-list-window { position: relative; overflow-anchor: none; }
+	.mio-list-sensor {
+		position: absolute;
+		top: 0;
+		left: 0;
+		bottom: 0;
+		width: 2px;
 		overflow: hidden;
+		pointer-events: none;
 	}
+	.mio-list-probe { position: absolute; width: 2px; height: 2px; }
+	/* #endif */
+	.mio-list-footer { margin: var(--mio-gap-sm) var(--mio-gap-lg) 0; flex-shrink: 0; }
 </style>

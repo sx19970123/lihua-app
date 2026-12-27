@@ -266,6 +266,61 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 每轮开始后以 `end` 或 `cancel` 收尾。折返和再次替换先取消旧轮，再从当前高度开始新一轮。只关心最终尺寸时用 `@resize` 即可。
 
+### 列表与列表项
+
+[分组示例](../pages/component/list.uvue)可切换外观、行内操作和分隔线。点底部的[数据与虚拟滚动](../pages/component/list-data.uvue)可以试用一万条混合高度数据。普通分组直接写默认插槽，可以混放 [ListItem](../components/mio-list-item/types.ts)、复选组和其他内容。
+
+```vue
+<mio-list variant="plain" title="通用" footer="关闭推送后仍可在应用内查看消息。">
+  <mio-list-item title="界面与显示" value="跟随系统" arrow @click="openAppearance" />
+  <mio-list-item title="新消息通知" description="选择接收时段" @click="openPeriods">
+    <template #action><mio-switch v-model="enabled" /></template>
+  </mio-list-item>
+</mio-list>
+```
+
+- **外观**　默认 `card` 有底色和圆角。`plain` 平铺到父容器两侧，分隔线延伸到右边缘，适合放在无水平内距的页面。`transparent` 透出页面底色。`title`、`#title`、标题右侧的 `#extra` 和 `footer`、`#footer` 都在内容区外。`root-class` 与 `root-style` 沿用原来的内容区落点。
+- **行内容**　`title` 与 `value` 默认左右排列，数字 0 正常显示。`description` 跟在标题下，`extra` 跟在值下。`layout="vertical"` 把值移到标题和说明下方。`align="top"` 让图标、内容、操作与箭头顶部对齐。`required` 只显示星号。图标、标题、说明、值、辅助文字和箭头均可用同名插槽替换。`arrow` 开启内置箭头，`arrow-direction` 可选 `right`、`left`、`up`、`down`。
+- **行操作**　`#value` 用于展示，`#action` 放开关、按钮等独立操作，点击该区不会再触发行点击。`:hover="false"` 只关反馈，`disabled` 同时关闭整行点击。插槽控件自己的禁用状态由调用方传入。滚动、折返、多指和取消手势不提交行操作。
+- **分隔线**　普通单行默认 52px，内容可以撑高。List 自动隐藏组内首行顶线，其他行由 ListItem 从标题起点绘制顶线。按住一行时，上下两条分隔线随按压暂时隐藏，松开或取消后恢复。操作 `#action` 中的控件不影响分隔线。行上显式传 `:divider="true"` 可显示首线，传 `:divider="false"` 可隐藏该行顶线。`:divider-inset="0"` 让线从左缘开始。组外的 ListItem 默认显示自己的顶线。
+- **配置**　[应用或局部配置](#应用与局部配置)可指定 `list.variant` 和 `listItem.hover`、`divider`、`dividerInset`、`motion`。Android 在 `motion="essential"` 下只显示按压底色。显式 `false` 和 `0` 优先，撤掉后恢复继承。
+
+#### 动态高度虚拟滚动
+
+把数组传给 [List](../components/mio-list/types.ts) 的 `items`，用 `#item` 接收原数据和从 0 开始的下标。普通数据列表和虚拟列表可以共用这个插槽。空数组显示 `#empty`。省略 `#item` 时，默认展示字符串、数字或对象的 `title`。
+
+```vue
+<template>
+  <mio-list ref="feed" virtual :items="notes" item-key="id" :root-style="{ height: '320px' }">
+    <template #item="{ item, index }">
+      <mio-list-item :title="(index + 1) + ' · ' + item.title" :description="item.summary" />
+    </template>
+    <template #empty><mio-empty size="small" text="还没有手记" /></template>
+  </mio-list>
+  <mio-button text="回到开头" @click="feed?.scrollToIndex(0)" />
+</template>
+
+<script setup lang="ts">
+import type { MioListExpose } from '@/uni_modules/mio-ui/components/mio-list/types'
+
+const feed = ref<MioListExpose | null>(null)
+const notes = ref([
+  { id: 1, title: '第一班渡轮', summary: '' },
+  { id: 2, title: '雨后的老街', summary: '橱窗上的水珠映着路灯。' }
+])
+</script>
+```
+
+`virtual` 默认关闭，配合 `items` 使用。开启后只需限定**视口高度**，可通过内容区样式指定，或让它填满有界的纵向弹性容器。每项按内容排版，不需要 `item-height` 或页面测量。默认插槽中的 `v-for` 仍由调用方完整渲染。要虚拟化已有列表，请把循环数组移到 `items`，把行模板移到 `#item`。
+
+整页长列表建议像[数据示例](../pages/component/list-data.uvue)一样，在 `pages.json` 中为当前页设置 `disableScroll: true`，让列表接管纵向滚动。特别是需要下拉刷新时，避免外层页面在列表到顶时接走下拉手势。
+
+- `item-key` 接受字段名或 `(item, index) => string | number`。默认读取 `id`、`key` 或原始值。缺失或重复时按下标兜底。排序、头插和换页请提供稳定且唯一的键。选中、展开及输入状态按键放在数据或页面中。不同结构需要分开复用时，可用 `item-type` 函数返回非负整数。
+- `scrollToIndex(index)` 与 `scrollToKey(key)` 返回是否接受定位。普通模式、越界下标或找不到键时返回 `false`。可用 `scroll-top` 指定像素位置，`show-scrollbar` 控制滚动条，`@scroll` 和 `@scrolltolower` 接收滚动事件。
+- 虚拟列表自带滚动容器，与 [RefreshScroll](#下拉刷新与分页) 共用下拉刷新提示和轻震偏好，分页使用 `mio-load-more`。传入返回 Promise 的 `refresh` 或 `load-more` 即可独立启用下拉或分页，同一时间只执行一种请求。分页失败后点页脚重试，末页传 `:has-more="false"`。用 `lower-threshold` 调整预加载距离（默认 50px），`:refresher-enabled="false"` 暂停下拉。
+- 切换 `source-key` 会回到 `scroll-top` 指定的位置（默认顶部），取消旧行按压，重置请求状态并清除微信端的行高缓存。页面仍需丢弃旧请求返回的数据。普通列表需要滚动和刷新时，可放进 RefreshScroll。
+- App 和 Web 使用 [内置 list-view](https://doc.dcloud.net.cn/uni-app-x/component/list-view.html)。App 自定义基座需要包含 `uni-list-view`。在 HBuilderV 5.38 Alpha 的[微信编译产物](../skills/cross-platform-pitfalls/references/weixin.md#list-view-编译成-scroll-view)中，组件只提交视口附近的行，内部批量测高并修正占位。远处未渲染的高度会在行出现后校正。
+
 ### 徽标
 
 把目标元素放进 [Badge](../components/mio-badge/mio-badge.uvue) 的默认插槽。只更新 `value` 就能让角标出现、滚动和消失。省略默认插槽时，徽标按自身尺寸参与排版。

@@ -228,6 +228,13 @@
 					}
 				},
 				{
+					"path": "list-data",
+					"style": {
+						"navigationBarTitleText": "数据与虚拟滚动",
+						"disableScroll": true
+					}
+				},
+				{
 					"path": "swipe-action",
 					"style": {
 						"navigationBarTitleText": "mio-swipe-action"
