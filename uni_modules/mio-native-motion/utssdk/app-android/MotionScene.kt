@@ -127,6 +127,12 @@ internal class MotionScene(id: String, views: List<View>, data: JSONObject) : Mo
         if (alive) fail("联动目标节点已卸载")
     }
 
+    // 同轴接管时冻结最后绘制的位置，未锁方向的按压不会打断吸附。
+    fun captureAxis() {
+        clock.stop()
+        holdUntil = 0.0
+    }
+
     fun move(position: Double) {
         if (plan.inputs[plan.followIndex] == position) return
         plan.inputs[plan.followIndex] = position

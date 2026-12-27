@@ -111,6 +111,9 @@ public final class MioMotionScene: NSObject {
         holdUntil = 0
     }
 
+    /// 确认主轴后先停在最后显示帧，脚本即使尚未响应也不会让旧吸附继续移动。
+    func captureAxis() { idle() }
+
     private func schedule(_ elapsed: Double) {
         var delay = Double.infinity
         for i in tracks.indices where tracks[i].direction != 0 {

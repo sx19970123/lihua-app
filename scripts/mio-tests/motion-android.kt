@@ -174,6 +174,41 @@ class MotionTests : Activity() {
         area.layout(0, 0, w, h)
     }
 
+    private fun axisFollow(pipe: String) {
+        val plan = """{"axis":"x-delta","revision":0,"length":1,"position":0,"step":1,"slop":5,"inset":0}"""
+        prepare("axis", area)
+        check(AndroidMotion.follow("axis", area, plan))
+        prepare("axisScene", label)
+        check(AndroidMotion.scene("axisScene", pipe.replace("slider", "axis")))
+        messages.clear()
+        touch(MotionEvent.ACTION_DOWN, 90)
+        touch(MotionEvent.ACTION_MOVE, 85)
+        check(!interceptBlocked && messages.size == 1)
+        touch(MotionEvent.ACTION_MOVE, 81, 30)
+        touch(MotionEvent.ACTION_UP, 81, 30)
+        check(!interceptBlocked && messages.map { it.getString("phase") } == listOf("hold", "yield"))
+
+        messages.clear()
+        touch(MotionEvent.ACTION_DOWN, 90)
+        for (i in 6..150) {
+            touch(MotionEvent.ACTION_MOVE, 90 - i)
+            close(label.translationX / density.toDouble(), -i.toDouble(), 1e-5)
+        }
+        check(interceptBlocked && messages.map { it.getString("phase") } == listOf("hold", "start"))
+        touch(MotionEvent.ACTION_UP, -60)
+        check(!interceptBlocked && messages.last().getString("phase") == "release")
+        close(messages.last().getDouble("raw"), -150.0, 1e-5)
+        check(messages.last().getDouble("speed") < 0)
+        touch(MotionEvent.ACTION_DOWN, 40)
+        touch(MotionEvent.ACTION_MOVE, 60)
+        touch(MotionEvent.ACTION_CANCEL, 60)
+        check(!interceptBlocked && messages.last().getString("phase") == "cancel")
+        close(messages.last().getDouble("raw"), 20.0, 1e-5)
+        close(messages.last().getDouble("position"), -130.0, 1e-5)
+        AndroidMotion.stop("axis")
+        check(AndroidMotion.find("axisScene") == null)
+    }
+
     private fun contacts() {
         val base = "[0,0,0,1,1]"
         val follow = """{"axis":"x","revision":1,"inset":20,"length":100,"position":20,"step":10,"slop":4}"""
@@ -237,6 +272,7 @@ class MotionTests : Activity() {
         check(release(84, 81, 81).getDouble("speed") < 0)
         AndroidMotion.stop("slider")
         check(AndroidMotion.find("pipe") == null)
+        axisFollow(pipe)
         verticalSlider(follow)
         prepare("switch", thumb, fill)
         val toggle = JSONObject(follow).put("axis", "x-opacity").put("preferHighFrameRate", true)

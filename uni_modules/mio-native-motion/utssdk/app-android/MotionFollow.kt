@@ -7,6 +7,7 @@ import kotlin.math.*
 internal class FollowPlan(data: JSONObject) {
     val revision = data.getLong("revision")
     val axis = data.getString("axis")
+    val delta = axis == "x-delta" || axis == "y-delta"
     val length = data.number("length")
     val position = data.number("position")
     val step = data.number("step")
@@ -17,18 +18,16 @@ internal class FollowPlan(data: JSONObject) {
     val travel = data.optional("travel") ?: length
     val flipped = data.optBoolean("flipped")
     init {
-        require(axis == "x" || axis == "y" || axis == "x-opacity")
-        require(length > 0 && step > 0 && inset > 0 && slop >= 0 && (length / step).isFinite())
+        require(if (delta) inset == 0.0 else inset > 0 && (axis == "x" || axis == "y" || axis == "x-opacity"))
+        require(length > 0 && step > 0 && slop >= 0 && (length / step).isFinite())
     }
 }
 
-// 把手、填充和读数在一次触摸中提交。只有跨档、越界、让位和交接需要通知组件。
-internal class MotionFollow(id: String, area: View, views: List<View>, private var plan: FollowPlan) :
-    MotionContact(id, area, views, null, plan.axis != "x-opacity") {
+// 把手、填充和读数在一次触摸中提交。单轴模式仅向关联场景传位移，不写触摸区。
+internal class MotionFollow(id: String, area: View, private val views: List<View>, private var plan: FollowPlan) :
+    MotionContact(id, area, views, null, !plan.delta && plan.axis != "x-opacity") {
     val fade = plan.axis == "x-opacity"
-    private val horizontal = plan.axis != "y"
-    private val thumb = views[0]
-    private val fill = views[1]
+    private val horizontal = plan.axis != "y" && plan.axis != "y-delta"
     private var size = plan.length
     private var held = false
     private var tracking = false
@@ -46,7 +45,10 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
         private set
     var output: MotionScene? = null
 
-    init { require(views.size == 2 && thumb !== fill && area !in views) }
+    init {
+        require(if (plan.delta) views.size == 1 && area === views[0]
+                else views.size == 2 && views[0] !== views[1] && area !in views)
+    }
 
     override fun start() {
         paint(plan.position)
@@ -54,7 +56,7 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
     }
 
     fun sync(next: FollowPlan): Boolean {
-        if (next.axis != plan.axis) return false
+        if (next.delta || next.axis != plan.axis) return false
         if (next.revision < plan.revision) return true
         if (tracking && next.revision == plan.revision) {
             if (abs(next.length - size) > .5) {
@@ -82,6 +84,13 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
     }
 
     private fun paint(px: Double) {
+        if (plan.delta) {
+            position = px
+            output?.move(px)
+            return
+        }
+        val thumb = views[0]
+        val fill = views[1]
         position = px.coerceIn(0.0, size)
         val ratio = position / size
         val steps = plan.length / plan.step
@@ -103,7 +112,7 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
         val frame = JSONObject().put("revision", plan.revision).put("phase", phase)
             .put("position", position).put("raw", raw).put("length", size)
             .put("speed", speed).put("age", max(0.0, time - stamp))
-        if (phase == "release" && dragging) frame.put("cadence", cadence())
+        if (phase == "release" && dragging && !plan.delta) frame.put("cadence", cadence())
         AndroidMotion.emit?.invoke(id, frame.toString())
     }
 
@@ -114,7 +123,7 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
             send("unavailable", time)
             return Claim.Yield
         }
-        if (abs(length - size) > .5) {
+        if (!plan.delta && abs(length - size) > .5) {
             val ratio = position / size
             size = length
             paint(size * ratio)
@@ -128,8 +137,8 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
         stamp = time
         layoutShift = 0.0
         base = position + plan.stretch
-        held = fade || abs(distance - base) <= plan.inset / 2 && abs(cross) <= plan.inset / 2
-        raw = if (held) base else distance
+        held = plan.delta || fade || abs(distance - base) <= plan.inset / 2 && abs(cross) <= plan.inset / 2
+        raw = if (plan.delta) 0.0 else if (held) base else distance
         dragging = false
         tracking = true
         // 竖向把手与页面同轴，首个 MOVE 可能先被父级截走。只在命中把手时提前保留触摸，
@@ -150,8 +159,9 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
         // 速度越快，回偏也可能越远。按下方 16ms 平滑窗口的一半估算，上限为两倍起拖距离。
         val correction = up && !fade && dragging && delta * speed < 0 &&
             abs(delta) <= (abs(speed) * 8).coerceIn(plan.slop, 2 * plan.slop)
-        if (abs(delta) >= 1 && !correction) {
-            if (dt >= 5) {
+        val moved = if (plan.delta) delta != 0.0 else abs(delta) >= 1
+        if (moved && !correction) {
+            if (dt >= (if (plan.delta) 4 else 5)) {
                 val velocity = delta / dt
                 val keep = if (dt > 90 || speed * velocity <= 0) 0.0 else .7.pow(dt / 16)
                 speed = speed * keep + velocity * (1 - keep)
@@ -168,6 +178,15 @@ internal class MotionFollow(id: String, area: View, views: List<View>, private v
                 return Claim.Yield
             }
             dragging = true
+        }
+        if (plan.delta) {
+            raw = main
+            if (first) {
+                output?.captureAxis()
+                send("start", time)
+            }
+            if (tracking) paint(base + main)
+            return Claim.Accept
         }
         val old = tick
         val outside = raw != position

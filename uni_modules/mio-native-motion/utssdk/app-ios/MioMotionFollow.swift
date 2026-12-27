@@ -1,6 +1,6 @@
 import UIKit
 
-/// 单把手受控跟手。连续位置不经过桥接，换档、越界、方向让位及松手时交回控件。
+/// 把手与单轴跟手。在原生场景内传递连续位置，单轴模式只回传手势阶段。
 public final class MioMotionFollow: NSObject, MotionContactHandler {
     private struct Plan: Decodable {
         let revision: Int
@@ -11,9 +11,10 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
         let travel: Double?
         let preferHighFrameRate: Bool?
         var fade: Bool { axis == "x-opacity" }
+        var delta: Bool { axis == "x-delta" || axis == "y-delta" }
 
         var valid: Bool {
-            (axis == "x" || axis == "y" || fade) && length > 0 && step > 0 && inset > 0 && slop >= 0 &&
+            (delta ? inset == 0 : (axis == "x" || axis == "y" || fade) && inset > 0) && length > 0 && step > 0 && slop >= 0 &&
                 [length, position, step, slop, inset, stretch ?? 0, travel ?? length, length / step].allSatisfy(\.isFinite)
         }
     }
@@ -40,17 +41,22 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
     }
     private let id: String
     private var plan: Plan
-    private let thumb, fill: UIView
+    private let targets: [UIView]
     private let recognizer = MotionContact()
     private var tracking = false, held = false, dragging = false
     private var size = 0.0, base = 0.0, position = 0.0, raw = 0.0
     private var start = 0.0, side = 0.0, previous = 0.0, speed = 0.0, stamp = 0.0, tick = 0.0
-    private var horizontal: Bool { plan.axis != "y" }
+    private let horizontal: Bool
+    private let isAxis: Bool
 
     public static func attach(id: String, host: UIView, views: [UIView], data: String) -> Bool {
-        guard Thread.isMainThread, instances[id] == nil, views.count == 2, views[0] !== views[1],
-              host !== views[0], host !== views[1], data.utf8.count <= 4096,
+        guard Thread.isMainThread, instances[id] == nil, data.utf8.count <= 4096,
               let plan = try? JSONDecoder().decode(Plan.self, from: Data(data.utf8)), plan.valid else { return false }
+        if plan.delta {
+            guard views.count == 1, views[0] === host else { return false }
+        } else {
+            guard views.count == 2, views[0] !== views[1], host !== views[0], host !== views[1] else { return false }
+        }
         let driver = MioMotionFollow(id, plan, views)
         instances[id] = driver
         host.addGestureRecognizer(driver.recognizer)
@@ -61,7 +67,7 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
     public static func sync(id: String, data: String) -> Bool {
         guard Thread.isMainThread, let item = instances[id], data.utf8.count <= 4096,
               let next = try? JSONDecoder().decode(Plan.self, from: Data(data.utf8)), next.valid,
-              next.axis == item.plan.axis else { return false }
+              !next.delta, next.axis == item.plan.axis else { return false }
         if next.revision < item.plan.revision { return true }
         if item.tracking && next.revision == item.plan.revision {
             if next.fade && abs(next.length - item.size) <= 0.5 {
@@ -101,12 +107,13 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
     private init(_ id: String, _ plan: Plan, _ views: [UIView]) {
         self.id = id
         self.plan = plan
-        thumb = views[0]
-        fill = views[1]
+        horizontal = plan.axis != "y" && plan.axis != "y-delta"
+        isAxis = plan.delta
+        targets = plan.delta ? [] : views
         size = plan.length
         super.init()
         recognizer.handler = self
-        recognizer.measureRate = !plan.fade
+        recognizer.measureRate = !plan.fade && !plan.delta
     }
 
     private func send(_ phase: String, _ time: Double) {
@@ -118,6 +125,12 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
     }
 
     private func paint(_ px: Double) {
+        if isAxis {
+            position = px
+            output?.follow(px)
+            return
+        }
+        let thumb = targets[0], fill = targets[1]
         position = min(size, max(0, px))
         let reversed = plan.flipped == true
         let offset = reversed ? position : position - size
@@ -145,10 +158,11 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
     func contact(_ point: CGPoint, at time: Double) -> MotionClaim {
         guard let host = recognizer.view else { return .yield }
         recognizer.preferHighRate = plan.preferHighFrameRate
-        let local = host.convert(point, from: nil)
+        // 翻页以屏幕坐标起算，容器的滚动和布局不计入手指位移。
+        let local = isAxis ? point : host.convert(point, from: nil)
         let length = (horizontal ? host.bounds.width : host.bounds.height) - plan.inset
         if length <= 0 { send("unavailable", time); return .yield }
-        if abs(length - size) > 0.5 {
+        if !isAxis && abs(length - size) > 0.5 {
             let ratio = position / size
             size = length
             paint(ratio * size)
@@ -161,8 +175,8 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
         speed = 0
         stamp = time
         base = position + (plan.stretch ?? 0)
-        held = plan.fade || abs(distance - base) <= plan.inset / 2 && abs(cross) <= plan.inset / 2
-        raw = held ? base : distance
+        held = isAxis || plan.fade || abs(distance - base) <= plan.inset / 2 && abs(cross) <= plan.inset / 2
+        raw = isAxis ? 0 : held ? base : distance
         dragging = false
         tracking = true
         if held { send("hold", time) }
@@ -171,17 +185,20 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
 
     func move(_ point: CGPoint, at time: Double) -> MotionClaim {
         guard tracking, let host = recognizer.view else { return .yield }
-        let local = host.convert(point, from: nil)
+        let local = isAxis ? point : host.convert(point, from: nil)
         let main = (horizontal ? local.x : local.y) - start
         let cross = (horizontal ? local.y : local.x) - side
         let dt = (time - stamp) * 1000, delta = main - previous
-        if abs(delta) >= 1 && dt >= 5 {
+        let correction = isAxis && recognizer.ending && dragging && delta * speed < 0 &&
+            abs(delta) <= min(2 * plan.slop, max(plan.slop, abs(speed) * 8))
+        let moved = (isAxis ? delta != 0 : abs(delta) >= 1) && !correction
+        if moved && dt >= (isAxis ? 4 : 5) {
             let velocity = delta / dt
             let keep = dt > 90 || speed * velocity <= 0 ? 0 : pow(0.7, dt / 16)
             speed = speed * keep + velocity * (1 - keep)
             previous = main
             stamp = time
-        } else if abs(delta) >= 1 && delta * speed < 0 { speed = 0 }
+        } else if moved && delta * speed < 0 { speed = 0 }
         let first = !dragging
         if first {
             if max(abs(main), abs(cross)) <= plan.slop { return .pending }
@@ -191,6 +208,16 @@ public final class MioMotionFollow: NSObject, MotionContactHandler {
                 return .yield
             }
             dragging = true
+        }
+        // 单轴输入只报告一次接管。后续的每个采样都直接进入联动，不写宿主视图。
+        if isAxis {
+            raw = main
+            if first {
+                output?.captureAxis()
+                send("start", time)
+            }
+            if tracking { paint(base + main) }
+            return .accept
         }
         let old = tick, outside = raw != position, edge = position == 0 || position == size
         raw = base + main

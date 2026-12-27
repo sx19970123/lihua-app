@@ -38,7 +38,7 @@ export abstract class Contact extends Session {
   }
 
   protected abstract down(x: number, y: number, time: number): Claim
-  protected abstract move(x: number, y: number, time: number): Claim
+  protected abstract move(x: number, y: number, time: number, up: boolean): Claim
   protected abstract end(time: number, cancelled: boolean): void
 
   private listen(name: string, fn: (event: UniTouchEvent) => void): void {
@@ -64,7 +64,7 @@ export abstract class Contact extends Session {
     const list = up ? event.changedTouches : event.touches
     const p = list.find(t => t.identifier === this.finger)
     if (!p && (!up || list.length > 0 || event.touches.some(t => t.identifier === this.finger))) return
-    if (p && !cancelled) this.claim(this.move(p.clientX, p.clientY, event.timeStamp), event)
+    if (p && !cancelled) this.claim(this.move(p.clientX, p.clientY, event.timeStamp, up), event)
     if (up && this.finger !== null && this.alive()) {
       this.reset()
       this.end(event.timeStamp, cancelled)

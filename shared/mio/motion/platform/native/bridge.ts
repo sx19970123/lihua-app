@@ -115,6 +115,28 @@ export function createBridge(plugin: Bridge, path: NativePath = 'ios'): Backend 
 				dispose() { plugin.detachMotionGradient(id) }
 			}
 		},
+		attachAxis(area, axis, slop, high, receive) {
+			if (typeof plugin.attachMotionFollow !== 'function') return null
+			listenScenes()
+			// 独立的轴名与单一触摸区让旧版只认把手的基座明确拒绝，不占用任何绘制节点。
+			// 沿用跟手计划，单位为一个逻辑像素。位移无上下限，裁切由场景表达式决定。
+			const data = JSON.stringify({ axis: axis + '-delta', slop, preferHighFrameRate: high,
+				revision: 0, position: 0, step: 1, length: 1, inset: 0 })
+			const id = prepare([area], key => {
+				scenes.set(key, raw => {
+					let event
+					try { event = JSON.parse(raw) } catch { event = null }
+					if (!event || !['hold', 'start', 'release', 'yield', 'cancel'].includes(event.phase) ||
+						![event.position, event.raw, event.speed, event.age].every(Number.isFinite) || event.age < 0) {
+						receive({ phase: 'unavailable' })
+						return
+					}
+					receive({ phase: event.phase, position: event.position, delta: event.raw, speed: event.speed, age: event.age })
+				})
+				return plugin.attachMotionFollow(key, area, data)
+			})
+			return id ? { id, path, dispose: () => stop(id) } : null
+		},
 		attachFollow(area, thumb, fill, plan, receive) {
 			if (plan.fade && plan.axis !== 'x') return null
 			if (typeof plugin.attachMotionFollow !== 'function' || typeof plugin.syncMotionFollow !== 'function') return null

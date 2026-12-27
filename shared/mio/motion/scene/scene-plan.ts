@@ -9,7 +9,7 @@ import type { FollowDriver } from '../gesture/follow'
 const followIds = new WeakMap<MotionValue, string>()
 
 /** 控件内部把一个只读坐标交给联动。原生路径只登记来源，普通移动不跨桥。 */
-export function linkFollow(driver: FollowDriver, input: MotionValue) {
+export function linkFollow(driver: Pick<FollowDriver, 'id' | 'observe'>, input: MotionValue) {
 	if (driver.id) {
 		followIds.set(input, driver.id)
 		return () => { followIds.delete(input) }

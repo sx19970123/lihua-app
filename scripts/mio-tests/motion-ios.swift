@@ -531,7 +531,55 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         a.layer.sublayerTransform = CATransform3DIdentity
         b.layer.opacity = 1
         host.frame.size.width = 344
+        axisFollow()
         livePipe()
+    }
+
+    private func axisFollow() {
+        let plan = #"{"axis":"x-delta","revision":0,"length":1,"position":0,"step":1,"slop":5,"inset":0}"#
+        let scene = """
+        {"version":2,"inputs":[0],"code":[{"op":"input","args":[0]}],"events":[],
+         "layers":[{"base":[0,0,0,1,1],"bindings":[{"key":"x","id":0}]}],"follow":{"id":"axis","index":0}}
+        """
+        var events = [String]()
+        var last = [String: Any]()
+        MioMotionScene.listen { key, json in
+            guard let row = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return }
+            last = row
+            events.append(key == "axis" ? row["phase"] as? String ?? "" : "scene")
+        }
+        guard MioMotionFollow.attach(id: "axis", host: host, views: [host], data: plan),
+              let input = (host.gestureRecognizers?.first as? MotionContact)?.handler,
+              MioMotionScene.attach(id: "axisScene", views: [a], data: scene) else {
+            MioMotionFollow.detach(id: "axis")
+            check(false, "挂载单轴跟手与场景")
+            return
+        }
+        func point(_ x: Double, _ y: Double = 0) -> CGPoint {
+            host.convert(CGPoint(x: x, y: host.bounds.midY + y), to: nil)
+        }
+        _ = input.contact(point(200), at: 1)
+        check(input.move(point(195), at: 1.01) == .pending && input.move(point(191, 10), at: 1.02) == .yield &&
+              events == ["hold", "yield"], "未越阈值等待，纵向移动让给外层滚动")
+        events.removeAll()
+        _ = input.contact(point(200), at: 2)
+        var exact = true
+        for i in 6...150 {
+            _ = input.move(point(200 - Double(i)), at: 2 + Double(i) * 0.008)
+            exact = exact && abs(a.layer.transform.m41 + Double(i)) < 0.0001
+        }
+        check(exact && events == ["hold", "start"], "所有位移样本均在原生场景绘制，无逐帧通知")
+        input.end(at: 3.25, cancelled: false)
+        check(events.last == "release" && last["raw"] as? Double == -150 &&
+              (last["speed"] as? Double ?? 0) < 0, "交回有符号位移及速度")
+        _ = input.contact(point(100), at: 4)
+        _ = input.move(point(120), at: 4.02)
+        input.end(at: 4.04, cancelled: true)
+        check(events.last == "cancel" && last["raw"] as? Double == 20 &&
+              last["position"] as? Double == -130, "第二次手势分别交回本次和累计位移")
+        MioMotionScene.detach(id: "axisScene")
+        MioMotionFollow.detach(id: "axis")
+        check(host.gestureRecognizers?.isEmpty != false, "解除单轴触点")
     }
 
     private func livePipe() {

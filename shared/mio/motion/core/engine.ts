@@ -5,6 +5,7 @@ import type { Bind } from '../gesture/drag-plan'
 import { mountGradient, type AttachGradient } from '../effects/gradient'
 import { mountMorph, type AttachMorph } from '../effects/morph'
 import type { AttachFollow } from '../gesture/follow'
+import { axisDrivers, type AttachAxis } from '../gesture/axis-follow'
 import type { AttachPan } from '../gesture/pan'
 import { trackScopes } from '../scene/linked-tracks'
 import { cleanup } from './ownership'
@@ -24,6 +25,7 @@ export interface Backend {
 	attachScene?: AttachScene
 	attachPan?: AttachPan
 	attachFollow?: AttachFollow
+	attachAxis?: AttachAxis
 }
 
 export function createMotionEngine(options: MotionOptions = {}, backend?: Backend, time: Clock = clock): Motion {
@@ -82,5 +84,6 @@ export function createMotionEngine(options: MotionOptions = {}, backend?: Backen
 		}
 	}
 	if (!forced && native && backend?.attachScene) trackScopes.set(fx, { attach: backend.attachScene, clock: time, stops: new Set() })
+	if (!forced && native && backend?.attachAxis) axisDrivers.set(fx, backend.attachAxis)
 	return fx
 }

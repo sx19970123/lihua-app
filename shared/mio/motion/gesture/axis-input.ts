@@ -140,3 +140,22 @@ export function createAxisInput(options: AxisOptions) {
 	}
 	return { touchStart, touchMove, touchEnd, mouseDown, reset }
 }
+
+/** 仅在原生手势未接管时安装兼容输入，解绑沿用各端返回的监听句柄。 */
+export function listenAxisTouches(area: UniElement, input: ReturnType<typeof createAxisInput>) {
+	const off: (() => void)[] = []
+	/** 事件和句柄成对保存，部分安装失败也能安全撤销。 */
+	function listen(name: string, callback: (event: UniTouchEvent) => void) {
+		const token = area.addEventListener(name, callback)
+		off.push(() => area.removeEventListener(name, token ?? callback))
+	}
+	/** 手势的取消和结算由持有拖动状态的组件负责。 */
+	function remove() { off.splice(0).forEach(stop => stop()) }
+	try {
+		listen('touchstart', input.touchStart)
+		listen('touchmove', input.touchMove)
+		listen('touchend', event => input.touchEnd(event, false))
+		listen('touchcancel', event => input.touchEnd(event, true))
+	} catch (error) { remove(); throw error }
+	return remove
+}

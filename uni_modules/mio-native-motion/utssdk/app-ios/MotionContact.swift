@@ -15,6 +15,7 @@ final class MotionContact: UIGestureRecognizer {
     let rate = MotionGestureRate()
     var preferHighRate: Bool?
     var measureRate = false
+    private(set) var ending = false
     private weak var finger: UITouch?
     private var tracking = false
 
@@ -54,6 +55,8 @@ final class MotionContact: UIGestureRecognizer {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         guard tracking, let touch = finger, touches.contains(touch), let handler = handler else { return }
+        ending = true
+        defer { ending = false }
         apply(handler.move(touch.location(in: nil), at: touch.timestamp))
         guard tracking else { return }
         tracking = false

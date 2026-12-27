@@ -130,6 +130,12 @@ export class Scene extends Session implements FollowOutput {
     notify?.(this.id, reason)
   }
 
+  // 只有主轴确认后才冻结时间线，让本次接管从最后显示的位置继续。
+  captureAxis(): void {
+    this.clock.stop()
+    this.holdUntil = 0
+  }
+
   move(value: number): void {
     const i = this.plan.followIndex
     if (this.plan.data.inputs[i] === value) return
