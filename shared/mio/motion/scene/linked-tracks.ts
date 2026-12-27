@@ -1,15 +1,18 @@
 import type { Clock } from '../core/clock'
+import { frameRateHint } from '../core/frame-rate'
 import { expressions } from './expression'
 import { claim, release } from '../core/ownership'
 import { describeTrack, stationary, type AttachScene, type SceneFrame, type SceneSession } from './scene-plan'
 import { sample, type Track } from '../core/timeline'
-import type { Motion, MotionExpression, MotionOperand } from '../types'
+import type { Motion, MotionExpression, MotionFrameRate, MotionOperand } from '../types'
 
 type Axis = 'x' | 'y' | 'rotate' | 'scaleX' | 'scaleY'
 type Layer = { target: UniElement, bindings: Partial<Record<Axis, MotionOperand>> }
 
 /** 组件私有的临时变换层。宿主在提交最终布局时一并移除变换。 */
 export interface TrackLayers<T> {
+	/** 建立原生联动时读取一次，重定向复用原会话。 */
+	readonly frameRate?: MotionFrameRate
 	accept(target: T): boolean
 	bind(values: { [K in keyof T]: MotionExpression }): Layer[] | null
 }
@@ -72,7 +75,8 @@ export function linkedTracks<T extends Record<string, number>>(fx: Motion, initi
 	}
 
 	const next = attach(nodes.map(node => node.target), {
-		version: 1, inputs: keys.map(key => initial[key]), code: program.code, layers, events: []
+		version: 1, inputs: keys.map(key => initial[key]), code: program.code, layers, events: [],
+		preferHighFrameRate: frameRateHint(layout.frameRate)
 	}, receive, clock)
 	if (typeof next === 'string') return null
 	session = next

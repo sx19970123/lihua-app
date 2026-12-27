@@ -45,6 +45,11 @@ const tabsFade: boolean | 'blur' | undefined = tabs.get('edgeFade')
 tabs.get('modelValue')
 // @ts-expect-error 连续页位由实例输入
 tabs.get('progress')
+const cropper = useMioComponentConfig('imageCropper')
+const cropMotion: 'full' | 'essential' | undefined = cropper.get('motion')
+const cropRate: 'system' | 'maximum' | undefined = cropper.get('frameRate')
+// @ts-expect-error 导出质量由实例指定
+cropper.get('quality')
 const collapseTime: number | undefined = collapse.get('duration')
 const collapseMotion: 'full' | 'essential' | undefined = collapse.get('motion')
 // @ts-expect-error 完全收起后是否销毁插槽由实例决定

@@ -1,5 +1,6 @@
 <template>
 	<mio-motion-transition :show="visible" name="slide-bottom" :enter="enterAnimation" fullscreen
+		:motion="resolvedMotion" :frame-rate="frameRate"
 		@after-enter="measure" @after-leave="onTransitionLeave">
 		<view class="mio-cropper" :class="props.rootClass" :style="editorStyle">
 		<view class="mio-cropper-surface" :style="topInsetStyle + toolbarStyle" />
@@ -8,7 +9,7 @@
 				<mio-button text="取消" type="secondary" size="small" round :glass="actionGlass" :disabled="locked" @click="cancel" />
 			</view>
 			<view class="mio-cropper-action mio-cropper-reset">
-				<mio-motion-transition :show="changed && !locked" name="fade">
+				<mio-motion-transition :show="changed && !locked" name="fade" :motion="resolvedMotion" :frame-rate="frameRate">
 					<mio-button text="复原" type="primary" color="warning" size="small" round :glass="resetGlass" :disabled="locked" @click="reset" />
 				</mio-motion-transition>
 			</view>
@@ -18,21 +19,21 @@
 		</view>
 
 		<view ref="stageNode" class="mio-cropper-stage" :style="stageStyle" @touchstart="onTouch" @touchmove.stop.prevent="onMove"
-			@touchend="onTouchEnd" @touchcancel="finishGesture">
+			@touchend="onTouchEnd($event.touches)" @touchcancel="onTouchEnd()">
 			<!-- #ifdef MP-WEIXIN -->
-			<view v-if="src.length > 0" :key="src" class="mio-cropper-photo mio-cropper-photo-blur" :style="photoStyle">
-				<image :src="src" mode="scaleToFill" class="mio-cropper-backdrop" @load="onImageLoad" @error="onImageError" />
+			<view v-for="request in imageNodes" :key="request.id" class="mio-cropper-photo mio-cropper-photo-blur" :style="photoStyle">
+				<image :src="request.src" mode="scaleToFill" class="mio-cropper-backdrop" @load="request.onLoad" @error="request.onError" />
 			</view>
 			<!-- #endif -->
 			<!-- #ifdef APP-ANDROID -->
-			<view v-if="src.length > 0" :key="src" class="mio-cropper-photo mio-cropper-photo-surface" :style="photoStyle">
-				<image :src="src" mode="scaleToFill" class="mio-cropper-android-image" :style="androidRotation(preview?.angle)"
-					@load="onImageLoad" @error="onImageError" />
+			<view v-for="request in imageNodes" :key="request.id" class="mio-cropper-photo mio-cropper-photo-surface" :style="photoStyle">
+				<image :src="request.src" mode="scaleToFill" class="mio-cropper-android-image" :style="androidRotation(preview?.angle)"
+					@load="request.onLoad" @error="request.onError" />
 			</view>
 			<!-- #endif -->
 			<!-- #ifndef MP-WEIXIN || APP-ANDROID -->
-			<image v-if="src.length > 0" :key="src" :src="src" mode="scaleToFill" class="mio-cropper-photo"
-				:style="photoStyle" @load="onImageLoad" @error="onImageError" />
+			<image v-for="request in imageNodes" :key="request.id" :src="request.src" mode="scaleToFill" class="mio-cropper-photo"
+				:style="photoStyle" @load="request.onLoad" @error="request.onError" />
 			<!-- #endif -->
 			<view v-if="ready" class="mio-cropper-shade" :style="shadeStyle" />
 			<!-- 清晰图只在裁剪框内露出，盖在遮罩上。 -->
@@ -56,16 +57,21 @@
 				<view class="mio-cropper-grid-horizontal" style="top:33.333%" />
 				<view class="mio-cropper-grid-horizontal" style="top:66.667%" />
 				<view v-for="corner in corners" :key="corner.name" class="mio-cropper-handle" :class="'mio-cropper-handle-' + corner.name"
-					@touchstart.stop="onGrip($event, corner)">
+					@touchstart.stop="onTouch($event, corner)">
 					<view class="mio-cropper-handle-horizontal" :class="'mio-cropper-corner-mark-' + corner.name" />
 					<view class="mio-cropper-handle-vertical" :class="'mio-cropper-corner-mark-' + corner.name" />
 				</view>
 				<view v-for="edge in edges" :key="edge.name" class="mio-cropper-edge" :class="'mio-cropper-edge-' + edge.name"
-					@touchstart.stop="onGrip($event, edge)">
+					@touchstart.stop="onTouch($event, edge)">
 					<view class="mio-cropper-edge-mark" :class="'mio-cropper-edge-mark-' + edge.name" />
 				</view>
 			</view>
-			<text v-if="!ready" class="mio-t-base mio-cropper-text">{{ imageError ? '图片加载失败' : '正在读取图片…' }}</text>
+			<template v-if="!ready">
+				<text class="mio-t-base mio-cropper-text">{{ imageError ? '图片加载失败' : measureError ? '裁剪区域不可用' : '正在读取图片…' }}</text>
+				<view v-if="imageError || measureError" class="mio-cropper-retry">
+					<mio-button text="重试" size="small" round :disabled="locked" @click="retry" />
+				</view>
+			</template>
 		</view>
 
 		<view class="mio-cropper-surface" :style="toolbarStyle">
@@ -84,7 +90,8 @@
 				</view>
 			</view>
 			<view v-if="options.length > 1" class="mio-cropper-ratios">
-				<mio-tabs :options="ratioTabs" :model-value="active.id" variant="pill" centered :glass="actionGlass" :disabled="!ready || locked" @update:model-value="selectRatio" />
+				<mio-tabs :options="ratioTabs" :model-value="active.id" variant="pill" centered :glass="actionGlass"
+					:motion="resolvedMotion" :disabled="!ready || locked" @update:model-value="selectRatio" />
 			</view>
 			<view :style="bottomInsetStyle" />
 		</view>
@@ -104,6 +111,10 @@
 	import type { GlassOptions } from '@/utils/mio/components/glass'
 	import type { TabOption } from '@/components/mio-tabs/types'
 	import { createMotion } from '@/shared/mio/motion/index'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { useImageRequest } from '@/shared/mio/image-request'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
 	import { createCropMotion } from './core/crop-motion'
 	import { createCropSession } from './core/crop-session'
 	import { createCropPreview } from './core/crop-preview'
@@ -136,11 +147,17 @@
 	const { edit, changed, stage, image } = ctx
 	const selectionNode = shallowRef<UniElement | null>(null)
 	const rotationNode = shallowRef<UniElement | null>(null)
+	const config = useMioComponentConfig('imageCropper')
+	const resolvedMotion = computed(() => props.motion ?? config.get('motion'))
+	const frameRate = computed(() => props.frameRate ?? config.get('frameRate'))
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const reduced = useReducedMotion()
+	const instant = computed(() => hidden.value || reduced.value || resolvedMotion.value === 'essential')
 	const fx = createMotion()
 	const motion = createCropMotion(edit, fx, () => {
 		const selection = selectionNode.value, rotation = rotationNode.value
 		return selection && rotation ? { selection, rotation } : null
-	})
+	}, { instant, frameRate })
 	const options = computed(() => cropOptions(props))
 	const fallback: CropOption = { id: 'square', label: '正方形', aspect: 1 }
 	const initial = computed(() => options.value.find(item => item.id === props.initialRatio) ?? options.value[0] ?? fallback)
@@ -157,7 +174,7 @@
 	const session = createCropSession(props, owner, ctx, motion, onResult, onError)
 	const { canvasNode, exportCanvasStyle, visible, closing, busy, locked, cancel, confirm, onTransitionLeave } = session
 	const stageLayout = createCropStage(ctx, motion, () => initial.value, () => closing.value, onError)
-	const { stageNode, insets, topInsetStyle, bottomInsetStyle, measure, refreshWindow } = stageLayout
+	const { stageNode, insets, topInsetStyle, bottomInsetStyle, measure, measureError, refreshWindow } = stageLayout
 	const editorStyle = computed(() => ({
 		...normalizeStyleObject(props.rootStyle),
 		height: insets.value.windowHeight + 'px'
@@ -185,45 +202,43 @@
 		{ name: 'left', x: -1, y: 0 }, { name: 'right', x: 1, y: 0 }
 	]
 	/** 使用图片视图实际解码出的宽高，初始化构图。 */
-	function onImageLoad(event: UniImageLoadEvent) {
-		if (!Number.isFinite(event.detail.width) || !Number.isFinite(event.detail.height) ||
-			!(event.detail.width > 0 && event.detail.height > 0)) return onImageError()
-		if (image.value?.width === event.detail.width && image.value?.height === event.detail.height) return
-		imageError.value = false
-		image.value = { width: event.detail.width, height: event.detail.height }
+	function onImageLoad(event: unknown) {
+		if (closing.value) return
+		const size = (event as UniImageLoadEvent)?.detail
+		if (!size || !Number.isFinite(size.width) || !Number.isFinite(size.height) ||
+			size.width <= 0 || size.height <= 0) return onImageError()
+		image.value = { width: size.width, height: size.height }
 		if (stage.value.width > 0) ctx.initialize(initial.value)
 		else measure()
 	}
 
 	/** 通知调用方源图读取失败。 */
 	function onImageError() {
+		if (closing.value) return
 		ctx.clear()
 		imageError.value = true
 		emit('error', '图片加载失败')
 	}
+	const { imageNodes } = useImageRequest(() => imageError.value ? '' : props.src, onImageLoad, onImageError)
 
-	/** 按当前触点数量开始或衔接图片手势。 */
-	function onTouch(event: UniTouchEvent) {
+	/** 只重试失败的步骤，保留已经解码的图片。 */
+	function retry() {
 		if (locked.value) return
-		motion.finish()
-		ctx.begin(event.touches)
+		if (imageError.value) imageError.value = false
+		if (measureError.value) measure()
 	}
-	/** 手指离开时结束手势，或用剩余触点衔接。 */
-	function onTouchEnd(event: UniTouchEvent) {
-		if (event.touches.length === 0) finishGesture()
-		else if (!locked.value) ctx.begin(event.touches)
-	}
-	/** 松手或触摸取消后，平滑归中。 */
-	function finishGesture() {
-		if (locked.value) return
-		ctx.cancelGesture()
-		motion.scheduleMove(ctx.finishGesture)
-	}
-	/** 从指定的角或边开始调整裁剪框。 */
-	function onGrip(event: UniTouchEvent, grip: Grip) {
-		if (locked.value) return
+
+	/** 在图片、角或边上开始手势，重抓时保留松手前的构图。 */
+	function onTouch(event: UniTouchEvent, grip: Grip | null = null) {
+		if (locked.value || hidden.value) return
 		motion.finish()
 		ctx.begin(event.touches, grip)
+	}
+	/** 接续剩余触点，取消时结束所有触点。 */
+	function onTouchEnd(touches: UniTouch[] = []) {
+		if (locked.value) return
+		const fit = ctx.release(touches)
+		if (fit) motion.scheduleMove(fit)
 	}
 	/** 推进当前的拖动、捏合或拖动裁剪框手势。 */
 	function onMove(event: UniTouchEvent) {
@@ -250,11 +265,16 @@
 		if (!locked.value) motion.run('mirror', ctx.flip)
 	}
 
+	watch(instant, skip => { if (skip) motion.settle() }, { flush: 'sync' })
+	watch(hidden, away => { if (away) ctx.finishGesture() }, { flush: 'sync' })
 	watch(() => props.src, () => {
 		session.restart()
 		imageError.value = false
 	}, { flush: 'sync' })
-	watch(() => initial.value.id + '/' + initial.value.aspect, () => ctx.initialize(initial.value))
+	watch([() => initial.value.id, () => initial.value.aspect], () => {
+		motion.finish()
+		ctx.initialize(initial.value)
+	})
 	watch(() => options.value.map(item => item.id + item.label).join('/'), () => measure())
 	watch(options, () => motion.run('move', () => ctx.select(active.value)))
 	watch([() => props.rootClass, () => props.rootStyle], measure, { deep: true, flush: 'post' })

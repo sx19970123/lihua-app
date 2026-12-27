@@ -360,15 +360,15 @@ test('iOS 联动接管普通时间线时从末次平台位置起跑，失效后�
 })
 
 const square = { id: 'square', aspect: 1 }
-function cropper(t) {
+function cropper(t, preferences, platform) {
     t.mock.timers.enable({ apis: ['setTimeout'] })
-    const test = rig(), { fx, log, signal } = test
+    const test = rig(undefined, platform), { fx, log, signal } = test
     const ctx = createCropContext()
     ctx.stage.value = { x: 0, y: 0, width: 400, height: 600 }
     ctx.image.value = { width: 1200, height: 800 }
     ctx.initialize(square)
     const layers = { selection: node(), rotation: node() }
-    const motion = createCropMotion(ctx.edit, fx, () => layers)
+    const motion = createCropMotion(ctx.edit, fx, () => layers, preferences)
     const turn = () => motion.run('rotate', () => ctx.rotate(square))
     const flip = () => motion.run('mirror', ctx.flip)
     const tracks = () => log.commands.at(-1).tracks
@@ -381,6 +381,29 @@ function cropper(t) {
     }
     t.after(() => fx.dispose())
     return { ...test, ctx, motion, turn, flip, tracks, layers, frame, complete }
+}
+
+for (const platform of ['ios', 'android', 'harmony']) {
+    test(platform + ' 裁剪原生联动只在建立选区轨道时读取刷新率，连续改目标不重启', t => {
+        const frameRate = { value: 'system' }
+        const { turn, flip, complete, log } = cropper(t, { frameRate, instant: { value: false } }, platform)
+        turn()
+        frameRate.value = 'maximum'
+        t.mock.timers.tick(BACKDROP_FADE_MS)
+        assert.equal(log.opened[0].plan.preferHighFrameRate, true)
+        frameRate.value = 'system'
+        flip()
+        assert.equal(log.opened.length, 1)
+        complete()
+        flip()
+        t.mock.timers.tick(BACKDROP_FADE_MS)
+        assert.equal(log.opened[1].plan.preferHighFrameRate, false)
+        complete()
+        frameRate.value = undefined
+        turn()
+        t.mock.timers.tick(BACKDROP_FADE_MS)
+        assert.equal('preferHighFrameRate' in log.opened[2].plan, false)
+    })
 }
 
 test('iOS 裁剪固定选区只在改目标时读一次位置，旋转续速、镜像制动，归还临时变换层', t => {

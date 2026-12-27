@@ -4,6 +4,7 @@ import type { IconConfig } from '@/components/mio-icon/types'
 import type { MotionTransitionConfig } from '@/components/mio-motion-transition/types'
 import type { CollapseConfig } from '@/components/mio-collapse/types'
 import type { TabsConfig } from '@/components/mio-tabs/types'
+import type { ImageCropperConfig } from '@/components/mio-image-cropper/types'
 import type { TextConfig } from '@/components/mio-text/types'
 import type { CountToConfig } from '@/components/mio-count-to/types'
 import type { ProgressConfig } from '@/components/mio-progress/types'
@@ -28,6 +29,7 @@ export interface MioComponentConfig {
 	motionTransition?: WithPlatform<MotionTransitionConfig>
 	collapse?: WithPlatform<CollapseConfig>
 	tabs?: WithPlatform<TabsConfig>
+	imageCropper?: WithPlatform<ImageCropperConfig>
 	text?: WithPlatform<TextConfig>
 	countTo?: WithPlatform<CountToConfig>
 	countDown?: WithPlatform<CountDownConfig>

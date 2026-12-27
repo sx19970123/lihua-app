@@ -2,6 +2,10 @@ import type { ComponentPublicInstance } from 'vue'
 import type { CropEdit, Size } from './geometry'
 import type { ImageCropResult } from '../types'
 import { clamp } from './geometry'
+import { discardExport } from './export-file'
+// #ifdef APP-IOS
+import { exactIOSImage } from './export-file'
+// #endif
 
 // 画布图像对象由各端创建，统一描述此处所用的字段。
 type CropCanvasImage = {
@@ -16,6 +20,12 @@ type CropCanvasDrawing = Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect'
 }
 
 type ExifTransform = { turns: number; mirrored: boolean }
+
+// 旧任务仍需归还画布，但不再启动下一步解码、绘制或编码。
+type ExportTask = {
+	resizeCanvas: (size: Size | null) => Promise<void>
+	assertActive: () => void
+}
 
 const EXIF_TRANSFORMS: Record<number, ExifTransform> = {
 	1: { turns: 0, mirrored: false },
@@ -161,15 +171,20 @@ function writeDataUrl(data: string): Promise<string> {
 		const path = dir + '/crop-' + Date.now() + '-' + fileSequence++ + '.' + ext
 		uni.getFileSystemManager().writeFile({
 			filePath: path, data: data.slice(comma + 1), encoding: 'base64',
-			success: () => resolve(path), fail: reject
+			success: () => resolve(path),
+			fail: error => {
+				discardExport(path)
+				reject(error)
+			}
 		})
 	})
 }
 
-/** 将 JPEG 保存为当前平台可预览和上传的临时地址。 */
-async function saveJpeg(context: CanvasContext, canvas: UniCanvasElement, owner: ComponentPublicInstance, size: Size, quality: number): Promise<string> {
+/** 优先编码 JPEG，App 按实际返回的图片格式保存。 */
+async function saveJpeg(context: CanvasContext, canvas: UniCanvasElement, owner: ComponentPublicInstance, size: Size, quality: number, task?: ExportTask): Promise<string> {
 	// #ifdef MP-WEIXIN
 	const node = await getCanvasNode(owner)
+	task?.assertActive()
 	// #endif
 	return new Promise<string>((resolve, reject) => {
 		// #ifdef MP-WEIXIN
@@ -195,7 +210,7 @@ async function saveJpeg(context: CanvasContext, canvas: UniCanvasElement, owner:
 	})
 }
 
-/** 按预览坐标重绘原图，导出指定长边的 JPEG。 */
+/** 按预览坐标重绘原图，导出指定长边的图片。 */
 export async function exportImage(
 	owner: ComponentPublicInstance,
 	src: string,
@@ -203,7 +218,7 @@ export async function exportImage(
 	edit: CropEdit,
 	outputSize: number,
 	quality: number,
-	resizeCanvas?: (size: Size | null) => Promise<void>
+	task?: ExportTask
 ): Promise<ImageCropResult> {
 	const frame = edit.frame
 	const longEdge = Math.max(frame.width, frame.height)
@@ -214,12 +229,15 @@ export async function exportImage(
 	try {
 		// App 通过布局尺寸调整画布，量测失败同样要恢复占位尺寸。
 		// #ifdef APP
-		if (resizeCanvas != null) await resizeCanvas({ width, height })
+		if (task) await task.resizeCanvas({ width, height })
+		task?.assertActive()
 		// #endif
 		const context = await getCanvas(owner)
+		task?.assertActive()
 		const drawing = context.getContext('2d') as unknown as CropCanvasDrawing | null
 		if (drawing == null) throw new Error('裁剪画布不可用')
 		const [image, exif] = await Promise.all([decode(context, src), readExifTransform(src)])
+		task?.assertActive()
 		const canvas = drawing.canvas
 		// #ifndef APP
 		canvas.width = width
@@ -274,8 +292,14 @@ export async function exportImage(
 			if (totalFlipped) flipCanvasHorizontally(drawing, drawW, drawH)
 			// #endif
 			// #endif
-			const tempFilePath = await saveJpeg(context, canvas, owner, { width: drawW, height: drawH }, Number.isFinite(quality) ? clamp(quality, 0, 1) : 0.9)
+			const level = Number.isFinite(quality) ? clamp(quality, 0, 1) : 0.9
+			const tempFilePath = await saveJpeg(context, canvas, owner, { width: drawW, height: drawH }, level, task)
+			// #ifdef APP-IOS
+			return await exactIOSImage(tempFilePath, { width, height }, level, task?.assertActive)
+			// #endif
+			// #ifndef APP-IOS
 			return { tempFilePath, width: drawW, height: drawH }
+			// #endif
 		} finally {
 			// #ifndef APP
 			canvas.width = 1
@@ -284,7 +308,7 @@ export async function exportImage(
 		}
 	} finally {
 		// #ifdef APP
-		if (resizeCanvas != null) await resizeCanvas(null)
+		if (task) await task.resizeCanvas(null)
 		// #endif
 	}
 }

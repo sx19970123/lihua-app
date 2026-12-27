@@ -4,6 +4,12 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 裁剪头像指定 512 像素，实际文件为 513
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Vapor 字节码，iPhone 17 / iOS 27.2 模拟器，像素倍率 3。离屏画布按 171pt 布局时，画布和文件都是 513 × 513。改用 512 / 3 的小数布局，画布读数为 510 × 510，重新读图为 511 × 511。该基座调用 `toDataURL('image/jpeg', quality)` 得到 PNG。
+
+[画布布局](../../../components/mio-image-cropper/core/crop-session.ts)先向上取整，按实际编码格式保存。[导出流程](../../../components/mio-image-cropper/core/export-file.ts)用 `uni.getImageInfo` 核对两边，偏离目标时用 `uni.compressImage` 指定宽高，再回读成品。不符则报错并清理，尺寸正确时直接交付。[示例页](../../../pages/component/image-cropper.uvue)实测头像 512 × 512、旋转和翻转后 16∶9 为 2048 × 1152，返回尺寸与文件一致。另在两倍屏 iPad A16 / iOS 27.2 模拟器验证头像直接交付原文件、3∶2 校正为 2048 × 1365。相册大图、真机格式与画质待验。
+
 ## 切换主题后首次收起时尾文闪回旧色
 
 2026-12-27，用户提供的录屏中，切到深色后第一次收起长文，只有第三行截断点以后的字短暂变黑。HBuilderV 5.38.2026112503-alpha，Vapor 字节码，iPhone 17 / iOS 27.2 模拟器复现。浅色下先展开、收起，切到深色后再展开、收起。按默认速度录屏，收起初段把尾文写入原先为空的行内 `text` 时，连续 5 帧显示旧字色。下一次收起正常。

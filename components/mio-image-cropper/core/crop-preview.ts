@@ -81,9 +81,10 @@ export function createCropPreview(
 	const photoStyle = computed(() => {
 		const style = photoBox(0, 0)
 		if (ctx.edit.value == null) return style
-		const hidden = selectionMotion.value != null
-		return style + 'opacity:' + (hidden ? 0 : 1) + ';transition-property:opacity;transition-duration:' +
-			BACKDROP_FADE_MS + 'ms;transition-timing-function:ease-in-out;'
+		const opacity = selectionMotion.value == null ? 1 : 0
+		const duration = motion.instant.value ? 0 : BACKDROP_FADE_MS
+		return style + 'opacity:' + opacity + ';transition-property:opacity;transition-duration:' +
+			duration + 'ms;transition-timing-function:ease-in-out;'
 	})
 	const selectionStyle = computed(() => {
 		const action = selectionMotion.value

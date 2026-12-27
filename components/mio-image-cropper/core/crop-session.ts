@@ -5,7 +5,7 @@ import type { createCropMotion } from './crop-motion'
 import type { Size } from './geometry'
 import type { ImageCropperProps, ImageCropResult } from '../types'
 import { exportImage } from './export-image'
-import { releaseCropResult } from '../types'
+import { discardExport } from './export-file'
 
 type Outcome = { generation: number; result: ImageCropResult | null }
 
@@ -33,7 +33,7 @@ export function createCropSession(
 	// 尚未交给调用方的旧预览由组件释放。
 	function discard() {
 		generation++
-		if (pending?.result != null) releaseCropResult(pending.result.tempFilePath)
+		if (pending?.result != null) discardExport(pending.result.tempFilePath)
 		pending = null
 		motion.finish()
 		ctx.clear()
@@ -78,9 +78,14 @@ export function createCropSession(
 			return
 		}
 		const dpr = Math.max(1, uni.getWindowInfo().pixelRatio ?? 1)
+		let round = Math.round
+		// #ifdef APP-IOS
+		// 先保证足够的采样像素，避免校正文件时再放大。
+		round = Math.ceil
+		// #endif
 		exportCanvasSize.value = {
-			width: Math.max(1, Math.round(size.width / dpr)),
-			height: Math.max(1, Math.round(size.height / dpr))
+			width: Math.max(1, round(size.width / dpr)),
+			height: Math.max(1, round(size.height / dpr))
 		}
 		await nextTick()
 		if (disposed) return
@@ -92,18 +97,28 @@ export function createCropSession(
 	async function confirm() {
 		if (disposed || locked.value || owner == null || image.value == null || edit.value == null) return
 		const request = generation
+		const active = () => !disposed && request === generation
+		const assertActive = () => {
+			if (!active()) throw new Error('本次裁剪已结束')
+		}
 		busy.value = true
 		motion.finish()
 		ctx.cancelGesture()
 		try {
-			const result = await exportImage(owner, props.src, image.value, edit.value, props.outputSize ?? 2048, props.quality ?? 0.9, resizeExportCanvas)
-			if (!disposed && request === generation) {
+			const result = await exportImage(owner, props.src, image.value, edit.value, props.outputSize ?? 2048, props.quality ?? 0.9, {
+				resizeCanvas: resizeExportCanvas, assertActive
+			})
+			if (active()) {
 				pending = { generation: request, result }
 				closing.value = true
 				visible.value = false
-			} else releaseCropResult(result.tempFilePath)
+			} else discardExport(result.tempFilePath)
 		} catch {
-			if (!disposed && request === generation) onError('裁剪导出失败，请重试')
+			if (active()) {
+				// 确认会打断松手等待，重试前按同一取景恢复完整裁剪框。
+				ctx.finishGesture()
+				onError('裁剪导出失败，请重试')
+			}
 		} finally {
 			if (!disposed) busy.value = false
 		}

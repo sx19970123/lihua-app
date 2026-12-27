@@ -1,4 +1,9 @@
 import type { StyleValue } from 'vue'
+import type { MioFrameRate, MioMotion } from '../../shared/mio/config/types/base'
+import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
+
+/** 图片、构图、入场开关和文件规格由本次编辑决定。 */
+export type ImageCropperConfig = Pick<MioGlobalConfig, 'motion' | 'frameRate'>
 
 export type ImageCropRatio = {
 	/** 比例的唯一标识。 */
@@ -34,6 +39,10 @@ export type ImageCropperProps = {
 	quality?: number
 	/** 是否播放从下往上的入场动画，默认 true；从相册返回时可设为 false。 */
 	enterAnimation?: boolean
+	/** 必要动效模式直接显示目标构图，保留拖动和捏合。 */
+	motion?: MioMotion
+	/** 显隐过渡和固定选区原生联动的刷新率偏好。 */
+	frameRate?: MioFrameRate
 }
 
 export type ImageCropResult = {

@@ -2,6 +2,18 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 裁剪时拖动或双指缩放没有反应
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版，macOS 无头 Chrome 159 模拟触摸。[裁剪器](../../../components/mio-image-cropper/core/gesture.ts)读取 `event.touches` 时遇到 `touches.some is not a function`。运行时传入浏览器的 `TouchList`，按数组构造的测试数据会漏掉这种情况。
+
+复用 [findTouch](../../../utils/mio/components/touch.ts) 按下标遍历并匹配触点编号，移动时无需复制数组。320px 深色、375px 浅色复测双指放大，松开第一指再将第二指向左移 20px、下移 12px，照片等量平移且缩放不变。[回归测试](../../../scripts/mio-tests/image-cropper.mjs)另覆盖两指换序、重合和缩放上下限。移动 Safari 与 Android 浏览器真机待验。
+
+## 全屏编辑器有外部类名，页面描边却没有生效
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，样式隔离 2.0，Web VDOM 发行版，Chrome 159。[裁剪示例](../../../pages/component/image-cropper.uvue)传入的 `root-class` 已到达全屏过渡内部的编辑器，但节点没有示例页的作用域标记。将这条规则单独移到不带 `scoped` 的样式块，编译结果仍要求页面标记，实测上边框宽度为 0。
+
+示例只对专用类使用 `:global(.crop-demo-outline)`。源码和独立包实测，描边与底部留白可分别设为 3px 和 24px，同时打开或关闭后读数正确。其他渲染器要分别检查产物里的选择器与实际落点。
+
 ## 标签栏快速折返后跳回旧的滚动位置
 
 2026-12-27，HBuilderV 5.38 Web VDOM 发行版，macOS 无头 Chrome 159，390px 视口。在 [Tabs 示例](../../../pages/component/tabs.uvue)中点远处的标签，约 105ms 后点回首页。点选时启用 `scroll-with-animation`，再用轮播进度直接写 `scroll-left`，曾在回到 0 后又跳到旧目标 119px 一帧。

@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { MIO_GAP_XL } from '@/utils/mio/tokens'
 import type { CropOption } from './core/crop-options'
 import { cover, fitFrame, midpoint, orientedSize, sameEdit } from './core/geometry'
@@ -8,10 +8,11 @@ import type { CropGesture } from './core/gesture'
 
 /** 管理裁剪状态，供预览、手势和导出共用。 */
 export function createCropContext() {
-	const image = ref<Size | null>(null)
-	const stage = ref<CropRect>({ x: 0, y: 0, width: 0, height: 0 })
-	const edit = ref<CropEdit | null>(null)
-	const baseline = ref<CropEdit | null>(null)
+	// 坐标和构图整份替换，手势起点与复原目标保留各自的快照。
+	const image = shallowRef<Size | null>(null)
+	const stage = shallowRef<CropRect>({ x: 0, y: 0, width: 0, height: 0 })
+	const edit = shallowRef<CropEdit | null>(null)
+	const baseline = shallowRef<CropEdit | null>(null)
 	let gesture: CropGesture | null = null
 
 	/** 裁剪框左右各留的空白：连同拖动点的触摸区，一起让开屏幕边缘的系统返回手势。 */
@@ -115,14 +116,18 @@ export function createCropContext() {
 		gesture = startGesture(touches, stage.value, edit.value, grip)
 	}
 
-	/** 应用当前拖动或缩放。 */
+	/** 只在本轮手势内切换触点，换图或取消后的迟到事件不能重新起手。 */
 	function move(touches: UniTouch[], option: CropOption) {
-		if (edit.value == null || image.value == null) return
-		if (gesture == null || !matchesGesture(gesture, touches)) {
-			begin(touches)
-			return
-		}
-		edit.value = moveGesture(gesture, touches, stage.value, area.value, image.value, ratioOf(option, image.value, edit.value.turns))
+		const current = edit.value
+		const source = image.value
+		if (gesture == null || current == null || source == null || touches.length === 0) return
+		if (!matchesGesture(gesture, touches)) return begin(touches)
+		const next = moveGesture(gesture, touches, area.value, source, ratioOf(option, source, current.turns))
+		// 贴边继续外拖时不重复刷新图层，保留边界内的亚像素移动。
+		const a = current.frame, b = next.frame
+		if (current.scale === next.scale && current.center.x === next.center.x && current.center.y === next.center.y &&
+			(a === b || (a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height))) return
+		edit.value = next
 	}
 
 	/** 让裁剪框适配当前舞台，等比移动和缩放照片以保留取景。 */
@@ -141,7 +146,19 @@ export function createCropContext() {
 		}
 	}
 
-	/** 松手后归中，也用于窗口尺寸变化后的重新布局。 */
+	/** 松开一指时衔接剩余触点。全部松开且裁剪框确实需要归中时才安排动画。 */
+	function release(touches: UniTouch[]) {
+		if (gesture == null || edit.value == null) return null
+		if (touches.length > 0) {
+			begin(touches)
+			return null
+		}
+		gesture = null
+		const target = fitEdit(edit.value)
+		return target === edit.value ? null : () => { edit.value = target }
+	}
+
+	/** 离页或窗口尺寸变化时直接归中。 */
 	function finishGesture() {
 		gesture = null
 		if (edit.value != null) edit.value = fitEdit(edit.value)
@@ -158,5 +175,5 @@ export function createCropContext() {
 		gesture = null
 	}
 
-	return { image, stage, edit, changed, initialize, resize, clear, reset, select, rotate, flip, begin, move, finishGesture, cancelGesture }
+	return { image, stage, edit, changed, initialize, resize, clear, reset, select, rotate, flip, begin, move, release, finishGesture, cancelGesture }
 }

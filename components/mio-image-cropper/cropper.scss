@@ -45,6 +45,7 @@ $action-width: 76px;
 .mio-cropper-action-trailing { justify-content: flex-end; }
 
 .mio-cropper-text { color: var(--mio-emphasis-color); }
+.mio-cropper-retry { margin-top: var(--mio-gap-md); }
 
 /* #ifdef MP-WEIXIN */
 // 小程序端操作按钮与胶囊同排：取消、完成靠左排成一组，复原独占屏幕中间。

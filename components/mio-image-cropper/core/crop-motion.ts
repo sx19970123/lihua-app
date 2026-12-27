@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { playMotion, transitionStrategies, type MotionPreset } from '@/components/mio-motion-transition/presets'
 import { continuousMotion } from '@/shared/mio/motion/scene/continuity'
 import type { TrackLayers } from '@/shared/mio/motion/scene/linked-tracks'
-import type { Motion } from '@/shared/mio/motion/index'
+import type { Motion, MotionFrameRate } from '@/shared/mio/motion/index'
 import { cropFrame, cropPose, still, type CropPose } from './crop-pose'
 import type { CropEdit } from './geometry'
 
@@ -20,12 +20,17 @@ type Sequence = {
 }
 
 type PreviewNodes = () => { selection: UniElement, rotation: UniElement } | null
+type Preferences = {
+	instant: Readonly<Ref<boolean>>
+	frameRate: Readonly<Ref<MotionFrameRate | undefined>>
+}
 
 /** 同一选区只需变换两层。窗口或裁剪边界发生变化时，整组交还布局与预览共用的脚本帧。 */
-function previewLayers(anchor: CropEdit, initial: CropPose, nodes: PreviewNodes): TrackLayers<CropPose> {
+function previewLayers(anchor: CropEdit, initial: CropPose, nodes: PreviewNodes, preferences?: Preferences): TrackLayers<CropPose> {
 	const direction = anchor.flipped ? -1 : 1
 	const fixed = ['x', 'y', 'width', 'height', 'clipWidth', 'clipHeight', 'opacity'] as const
 	return {
+		get frameRate() { return preferences?.frameRate.value },
 		accept(target) {
 			return initial.opacity === 1 && initial.angle === anchor.turns * 90 && initial.mirror === direction &&
 				initial.scale === anchor.scale && fixed.every(key => Math.abs(initial[key] - target[key]) < 1e-6)
@@ -46,11 +51,12 @@ function previewLayers(anchor: CropEdit, initial: CropPose, nodes: PreviewNodes)
 }
 
 /** 裁剪动作立即提交目标构图，预览独立接续最近显示的画面。 */
-export function createCropMotion(edit: Ref<CropEdit | null>, fx: Motion, nodes?: PreviewNodes) {
+export function createCropMotion(edit: Ref<CropEdit | null>, fx: Motion, nodes?: PreviewNodes, preferences?: Preferences) {
 	const frame = shallowRef<Frame | null>(null)
 	let sequence: Sequence | null = null
 	let stopReset: (() => void) | null = null
-	let pending: ReturnType<typeof setTimeout> | null = null
+	let pending: { timer: ReturnType<typeof setTimeout>; move?: () => void } | null = null
+	const instant = computed(() => preferences?.instant.value === true)
 
 	const current = computed(() => frame.value?.to === edit.value ? frame.value : null)
 	const preview = computed(() => current.value?.image ?? (edit.value && still(edit.value)))
@@ -58,7 +64,7 @@ export function createCropMotion(edit: Ref<CropEdit | null>, fx: Motion, nodes?:
 
 	/** 停止预览动画并显示当前已提交的状态。 */
 	function finish() {
-		if (pending != null) clearTimeout(pending)
+		if (pending != null) clearTimeout(pending.timer)
 		pending = null
 		sequence?.tracks.stop()
 		sequence = null
@@ -67,6 +73,14 @@ export function createCropMotion(edit: Ref<CropEdit | null>, fx: Motion, nodes?:
 		frame.value = null
 	}
 
+	/** 切换到减动时兑现尚未执行的松手归中，其余动作已有目标构图。 */
+	function settle() {
+		const move = pending?.move
+		finish()
+		move?.()
+	}
+
+	/** 由最近的预览帧向新目标续播。 */
 	function play(active: Sequence, captured?: number) {
 		if (active !== sequence) return
 		pending = null
@@ -93,7 +107,12 @@ export function createCropMotion(edit: Ref<CropEdit | null>, fx: Motion, nodes?:
 		})
 	}
 
+	/** 先提交编辑操作，再按偏好决定是否补间预览。 */
 	function run(preset: MotionPreset, action: () => void) {
+		if (instant.value) {
+			settle()
+			return action()
+		}
 		const before = edit.value
 		let prior = current.value
 		const captured = sequence?.tracks.native ? sequence.tracks.read() : null
@@ -102,6 +121,8 @@ export function createCropMotion(edit: Ref<CropEdit | null>, fx: Motion, nodes?:
 			prior = cropFrame(sequence.to, sequence.anchor, sequence.pose)
 		}
 		const visible = prior?.image ?? preview.value
+		// 松手后立刻点工具时，从现有画面一起过渡到归中后的编辑结果。
+		if (pending?.move) settle()
 		action()
 		const to = edit.value
 		if (before === to) return
@@ -119,7 +140,7 @@ export function createCropMotion(edit: Ref<CropEdit | null>, fx: Motion, nodes?:
 				if (edit.value !== sequence.to) return finish()
 				sequence.pose = next
 				frame.value = cropFrame(sequence.to, anchor, next)
-			}, anchor && nodes ? previewLayers(anchor, pose, nodes) : undefined)
+			}, anchor && nodes ? previewLayers(anchor, pose, nodes, preferences) : undefined)
 			const angle = before.turns * 90
 			const goal = angle + Math.round((pose.angle - angle) / 360) * 360
 			sequence = { anchor, pose, goal, to, preset, tracks }
@@ -133,7 +154,7 @@ export function createCropMotion(edit: Ref<CropEdit | null>, fx: Motion, nodes?:
 			const delta = active.goal - active.pose.angle
 			if (Math.abs(delta) > 540) active.goal -= Math.sign(delta) * 360
 		}
-		if (fresh) pending = setTimeout(() => play(active), BACKDROP_FADE_MS)
+		if (fresh) pending = { timer: setTimeout(() => play(active), BACKDROP_FADE_MS) }
 		else if (pending == null) play(active, captured?.time)
 		if (pending != null) frame.value = cropFrame(to, active.anchor, active.pose)
 	}
@@ -141,14 +162,15 @@ export function createCropMotion(edit: Ref<CropEdit | null>, fx: Motion, nodes?:
 	/** 让松手后的画面停留片刻，编辑状态变化时跳过旧动画。 */
 	function scheduleMove(action: () => void) {
 		if (pending != null || frame.value != null) return
+		if (instant.value) return action()
 		const from = edit.value
 		const timer = setTimeout(() => {
-			if (pending !== timer) return
+			if (pending?.timer !== timer) return
 			pending = null
 			if (edit.value === from) run('move', action)
 		}, 200)
-		pending = timer
+		pending = { timer, move: () => { if (edit.value === from) action() } }
 	}
 
-	return { preview, selectionMotion, run, finish, scheduleMove }
+	return { preview, selectionMotion, instant, run, finish, settle, scheduleMove }
 }

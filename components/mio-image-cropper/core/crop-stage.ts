@@ -18,6 +18,7 @@ export function createCropStage(
 	const capsule = (uni as unknown as { getMenuButtonBoundingClientRect: () => { top: number; height: number } }).getMenuButtonBoundingClientRect()
 	// #endif
 	const stageNode = ref<UniElement | null>(null)
+	const measureError = ref(false)
 	const insets = ref(uni.getWindowInfo())
 	/** 顶部留白：状态栏高度；小程序端让操作按钮的中线落在胶囊按钮的中线上。 */
 	const topInsetStyle = computed(() => {
@@ -36,6 +37,7 @@ export function createCropStage(
 	/** 读取舞台可见尺寸和触点坐标原点。 */
 	async function measure() {
 		const request = ++measurement
+		measureError.value = false
 		await nextTick()
 		if (disposed || closing() || request !== measurement) return
 		try {
@@ -51,7 +53,9 @@ export function createCropStage(
 				ctx.resize()
 			}
 		} catch {
-			if (!disposed && !closing() && request === measurement) onError('裁剪区域不可用')
+			if (disposed || closing() || request !== measurement) return
+			measureError.value = true
+			onError('裁剪区域不可用')
 		}
 	}
 
@@ -67,7 +71,7 @@ export function createCropStage(
 		measurement++
 	}
 
-	return { stageNode, insets, topInsetStyle, bottomInsetStyle, measure, refreshWindow, dispose }
+	return { stageNode, insets, topInsetStyle, bottomInsetStyle, measure, measureError, refreshWindow, dispose }
 }
 
 export { headerSizeStyle }

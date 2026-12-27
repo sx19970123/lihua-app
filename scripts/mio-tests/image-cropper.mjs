@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { h, reactive, ref } from 'vue'
+import { h, nextTick, reactive, ref, watch } from 'vue'
+import { configNode, mountConfigTree, Provider } from './config-fixture.mjs'
 import { frameClock, mountMotionView, view } from './motion-view.mjs'
-import { mioSource } from './runtime.mjs'
+import { loadComponent, mioSource } from './runtime.mjs'
 
 const { transitionDurations, transitionStrategies } = await import(mioSource('components/mio-motion-transition/presets.ts'))
 const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
@@ -395,23 +396,87 @@ test('松手等待期间重抓保留裁剪框，再松手平滑归中，关闭�
     assert.equal(motion.preview.value.angle, 90)
 })
 
+test('Web 类数组触点可从单指平移接到双指缩放，交换顺序再松开一指后继续拖动', t => {
+    const { ctx } = editor(t)
+    const point = (identifier, clientX, clientY = 300) => ({ identifier, clientX, clientY })
+    const touches = (...points) => ({ ...points, length: points.length })
+    const initial = ctx.edit.value
+    ctx.begin(touches(point(0, 138)))
+    ctx.move(touches(point(0, 150)), square)
+    assert.deepEqual(ctx.edit.value.center, { x: 212, y: 300 })
+    ctx.begin(touches(point(0, 150), point(4, 250)))
+    ctx.move(touches(point(4, 300), point(0, 100)), square)
+    near(ctx.edit.value.scale, initial.scale * 2)
+    assert.deepEqual(ctx.edit.value.center, { x: 224, y: 300 })
+    ctx.begin(touches(point(4, 300)))
+    ctx.move(touches(point(4, 318, 286)), square)
+    assert.deepEqual(ctx.edit.value.center, { x: 242, y: 286 })
+    ctx.begin(touches(point(4, 318), point(5, 319)))
+    ctx.move(touches(point(4, 10), point(5, 390)), square)
+    near(ctx.edit.value.scale, initial.scale * 12)
+    ctx.move(touches(point(4, 200), point(5, 200)), square)
+    near(ctx.edit.value.scale, initial.scale)
+    assert.deepEqual(cover(ctx.edit.value, ctx.image.value), ctx.edit.value)
+})
+
+test('入场量测校准舞台原点时，已经按住的手指不会带着图片或裁剪框跳动', t => {
+    const { ctx } = editor(t)
+    const point = (identifier, clientX, clientY) => ({ identifier, clientX, clientY })
+    const initial = ctx.edit.value
+    ctx.stage.value = { ...ctx.stage.value, y: 600 }
+    ctx.begin([point(1, 40, 740)], { x: -1, y: -1 })
+    ctx.stage.value = { ...ctx.stage.value, y: 0 }
+    ctx.move([point(1, 45, 745)], square)
+    assert.deepEqual(ctx.edit.value.frame, { x: 45, y: 145, width: 315, height: 315 })
+    ctx.reset()
+    ctx.begin([point(1, 150, 300), point(2, 250, 300)])
+    ctx.stage.value = { ...ctx.stage.value, x: 25, y: 120 }
+    ctx.move([point(1, 100, 300), point(2, 300, 300)], square)
+    near(ctx.edit.value.scale, initial.scale * 2)
+    assert.deepEqual(ctx.edit.value.center, initial.center)
+})
+
+test('贴边继续外拖只提交一次构图，回到边界以内仍逐点响应', t => {
+    const { ctx } = editor(t)
+    const touch = clientX => [{ identifier: 1, clientX, clientY: 300 }]
+    const changed = t.mock.fn()
+    t.after(watch(ctx.edit, changed, { flush: 'sync' }))
+    ctx.begin(touch(100))
+    for (let x = 200; x < 400; x++) ctx.move(touch(x), square)
+    assert.equal(changed.mock.callCount(), 1)
+    ctx.move(touch(179.999), square)
+    near(ctx.edit.value.center.x, 279.999)
+    assert.equal(changed.mock.callCount(), 2)
+})
+
 // 保留真实取景、导出和退场流程，只模拟原生节点、画布与异步文件写入。
-async function mountCropper(t, options = {}) {
+async function mountCropper(t, options = {}, canvas = {}, measure) {
     t.mock.timers.enable({ apis: ['setTimeout'] })
-    const draws = [], writes = [], results = [], mirrored = []
-    const measureStage = t.mock.fn(async () => ({ left: 0, top: 70, width: 390, height: 640 }))
+    const draws = [], writes = [], results = [], mirrored = [], page = {}
+    const removed = [], corrections = []
+    let encoded, instance
+    const measureStage = t.mock.fn(measure ?? (async () => ({ left: 0, top: 70, width: 390, height: 640 })))
     const open = ref(true)
     const original = globalThis.uni
     t.after(() => { globalThis.uni = original })
     globalThis.uni = {
         ...original, env: { CACHE_PATH: '/cache' },
-        getWindowInfo: () => ({ windowHeight: 844, pixelRatio: 2 }),
-        getFileSystemManager: () => ({ readFile: request => request.fail(), writeFile: request => writes.push(request) }),
+        getWindowInfo: () => ({ windowHeight: 844, pixelRatio: canvas.dpr ?? 2 }),
+        getFileSystemManager: () => ({
+            readFile: request => request.fail(), writeFile: request => writes.push(request),
+            unlink: request => removed.push(request.filePath)
+        }),
+        getImageInfo: request => request.success(canvas.files?.[request.src] ?? encoded),
+        compressImage: request => corrections.push(request),
         createCanvasContextAsync({ success }) {
             success({
-                createImage: () => ({ set src(value) { this.path = value; this.onload() } }),
+                createImage: () => ({ set src(value) {
+                    this.path = value
+                    if (canvas.decode) canvas.decode(this.onload)
+                    else this.onload()
+                } }),
                 getContext: () => ({
-                    canvas: {}, fillRect() {}, scale() {}, translate() {},
+                    canvas, fillRect(x, y, width, height) { encoded = { width, height } }, scale() {}, translate() {},
                     rotate(angle) { this.angle = angle },
                     drawImage(image) { draws.push([image.path, this.angle]) },
                     getImageData(x, y, width, height) {
@@ -426,17 +491,19 @@ async function mountCropper(t, options = {}) {
         }
     }
     const props = reactive({
-        src: 'A.jpg', ...options,
-        onCancel: () => results.push(null), onConfirm: value => results.push(value), onError: assert.fail
+        src: 'A.jpg', onError: assert.fail, ...options,
+        onCancel: () => results.push(null), onConfirm: value => results.push(value)
     })
     const host = await mountMotionView(t, async (transition, createMotion) => {
         transition.mounted = function () {
             this.$el.getBoundingClientRectAsync = async () => ({ height: 844 })
         }
         const cropper = await view('mio-image-cropper/mio-image-cropper', {
-            createMotion, onResize() {}, useMioTheme: () => ({ isDark: false })
+            createMotion, onResize() {}, useMioTheme: () => ({ isDark: false }),
+            onPageHide(fn) { page.hide = fn }, onPageShow(fn) { page.show = fn }
         }, { 'mio-motion-transition': transition })
         cropper.mounted = function () {
+            instance = this
             this.stageNode.getBoundingClientRectAsync = measureStage
             this.canvasNode.getBoundingClientRectAsync = async () => ({})
         }
@@ -452,15 +519,97 @@ async function mountCropper(t, options = {}) {
         t.mock.timers.tick(16)
         await flush()
         assert.equal(writes.length, 1)
-        return writes[0]
+        return writes.shift()
     }
     return {
-        ...host, props, draws, mirrored, waitForWrite, results, load, measureStage, layer: find('mio-motion-transition-fullscreen'),
+        ...host, instance, props, page, draws, mirrored, waitForWrite, results, load, measureStage, removed, corrections,
+        layer: find('mio-motion-transition-fullscreen'),
         tool: index => find('mio-cropper-tools').children.filter(child => child.onTap)[index].onTap(),
+        reopen: async () => { open.value = true; await flush() },
         unmount: async () => { open.value = false; await flush() },
         cancel: button('action-leading'), confirm: button('action-trailing'), reset: () => button('reset')
     }
 }
+
+function touch(clientX, clientY = 390, identifier = 1) {
+    return { touches: [{ identifier, clientX, clientY }], stopPropagation() {}, preventDefault() {} }
+}
+
+function shrinkFrame(find, identifier = 1) {
+    const stage = find('mio-cropper-stage')
+    find('mio-cropper-handle').onTouchstart(touch(40, 235, identifier))
+    stage.onTouchmove(touch(100, 295, identifier))
+    stage.onTouchend({ touches: [] })
+}
+
+test('换图、触摸取消或离页后，迟到的移动和松指事件不能重新接管构图', async t => {
+    const { load, find, page, props, instance } = await mountCropper(t, { motion: 'essential' })
+    load()
+    await flush()
+    const stage = find('mio-cropper-stage')
+    for (const interrupt of [
+        async () => { props.src = 'B.jpg'; await flush(); load() },
+        () => stage.onTouchcancel({ touches: [] }),
+        () => { page.hide(); page.show() }
+    ]) {
+        stage.onTouchstart(touch(120))
+        await interrupt()
+        const before = instance.edit
+        stage.onTouchmove(touch(128))
+        stage.onTouchmove(touch(140))
+        stage.onTouchend(touch(180, 390, 2))
+        stage.onTouchmove(touch(196, 390, 2))
+        stage.onTouchend({ touches: [] })
+        assert.deepEqual(instance.edit, before)
+        stage.onTouchstart(touch(140))
+        stage.onTouchmove(touch(150))
+        stage.onTouchend({ touches: [] })
+        near(instance.edit.center.x, before.center.x + 10)
+    }
+})
+
+test('点按和平移松手无需安排归中，缩框后重抓再松手仍会归中', async t => {
+    const { load, find, instance, advance } = await mountCropper(t)
+    load()
+    await advance(slide.enter)
+    const schedule = t.mock.method(instance.motion, 'scheduleMove')
+    const frame = instance.edit.frame
+    const stage = find('mio-cropper-stage')
+    stage.onTouchstart(touch(180))
+    stage.onTouchend({ touches: [] })
+    stage.onTouchstart(touch(180))
+    stage.onTouchmove(touch(195))
+    stage.onTouchend({ touches: [] })
+    assert.equal(schedule.mock.callCount(), 0)
+    shrinkFrame(find)
+    t.mock.timers.tick(100)
+    stage.onTouchstart(touch(180))
+    t.mock.timers.tick(250)
+    assert.ok(instance.edit.frame.width < frame.width)
+    stage.onTouchend({ touches: [] })
+    t.mock.timers.tick(200)
+    await advance(transitionStrategies.move.duration)
+    assert.deepEqual(instance.edit.frame, frame)
+})
+
+test('缩框松手后立即翻转和旋转，保留所选像素并归中，不丢失待执行的缩放', async t => {
+    const { load, find, instance, advance, tool, frames } = await mountCropper(t)
+    load()
+    await advance(slide.enter)
+    const initial = instance.edit.frame
+    shrinkFrame(find)
+    const selected = instance.edit.frame.width / instance.edit.scale
+    tool(1)
+    tool(0)
+    await flush()
+    t.mock.timers.tick(500)
+    await advance(1000)
+    assert.deepEqual(instance.edit.frame, initial)
+    near(instance.edit.frame.width / instance.edit.scale, selected)
+    assert.equal(instance.edit.flipped, true)
+    assert.equal(instance.edit.turns, 3)
+    assert.equal(frames.size, 0)
+})
 
 test('裁剪舞台在滑入真正落位时校准一次，定时器不能提前或重复校准', async t => {
     const { measureStage, advance, cancel, results } = await mountCropper(t)
@@ -479,6 +628,64 @@ test('裁剪舞台在滑入真正落位时校准一次，定时器不能提前�
     await flush()
     assert.equal(measureStage.mock.callCount(), before + 1)
     assert.deepEqual(results, [null])
+})
+
+test('裁剪舞台量测失败可复用已读图片重试，迟到的旧量测不再覆盖尺寸', async t => {
+    const errors = []
+    let rect = null
+    const { load, props, confirm, find, measureStage, instance } = await mountCropper(t, {
+        motion: 'essential', onError: message => errors.push(message)
+    }, {}, async () => rect)
+    const photo = find('mio-cropper-photo')
+    load()
+    await flush()
+    assert.equal(confirm.disabled, true)
+    const retry = () => find('mio-button', find('mio-cropper-retry')).onClick()
+    measureStage.mock.mockImplementationOnce(async () => { throw Error('测量失败') })
+    retry()
+    await flush()
+    assert.equal(errors.at(-1), '裁剪区域不可用')
+    let late
+    rect = new Promise(resolve => { late = resolve })
+    retry()
+    await flush()
+    rect = { left: 5, top: 80, width: 350, height: 500 }
+    props.rootStyle = { paddingBottom: '12px' }
+    await flush()
+    assert.equal(find('mio-cropper-photo'), photo)
+    assert.equal(find('mio-cropper-retry'), null)
+    assert.equal(confirm.disabled, false)
+    assert.equal(instance.edit.frame.width, 270)
+    late({ ...rect, width: 420 })
+    await flush()
+    assert.equal(instance.edit.frame.width, 270)
+})
+
+test('旋转中更换初始比例，旧选区动作立即停止且新构图可以复原', async t => {
+    const { instance, props, load, advance, tool, frames } = await mountCropper(t)
+    load()
+    await advance(slide.enter)
+    tool(0)
+    await flush()
+    t.mock.timers.tick(BACKDROP_FADE_MS)
+    await advance(fade.enter)
+    assert.equal(frames.size, 1)
+    const [rotation] = frames
+    assert.ok(instance.motion.selectionMotion.value)
+    props.initialRatio = 'original'
+    await flush()
+    assert.equal(frames.has(rotation), false)
+    assert.equal(instance.edit.ratio, 'original')
+    assert.equal(instance.edit.turns, 0)
+    assert.equal(instance.changed, false)
+    tool(1)
+    t.mock.timers.tick(BACKDROP_FADE_MS)
+    await advance(400)
+    assert.equal(instance.edit.flipped, true)
+    instance.reset()
+    await advance(500)
+    assert.equal(instance.edit.ratio, 'original')
+    assert.equal(instance.changed, false)
 })
 
 test('裁剪器翻转中接旋转再立即完成，按点击顺序导出镜像和方向，只通知一次', async t => {
@@ -531,6 +738,36 @@ test('裁剪器混合操作中换图，旧帧无效，重新连点后卸载同�
     await advance(500)
     assert.equal(frames.size, 0)
     assert.equal(find('mio-cropper'), null)
+    assert.deepEqual(results, [])
+})
+
+test('反复挂载裁剪器，在松手等待、背景淡出和旋转中卸载均无残留任务', async t => {
+    const { load, find, frames, advance, tool, unmount, reopen, results } = await mountCropper(t, { enterAnimation: false })
+    const scheduled = t.mock.method(globalThis, 'setTimeout')
+    const cleared = t.mock.method(globalThis, 'clearTimeout')
+    for (let i = 0; i < 9; i++) {
+        if (i > 0) await reopen()
+        load()
+        await flush()
+        assert.equal(frames.size, 0)
+        const phase = i % 3
+        if (phase === 0) shrinkFrame(find)
+        else tool(0)
+        const timer = scheduled.mock.calls.at(-1)
+        assert.equal(timer.arguments[1], phase === 0 ? 200 : BACKDROP_FADE_MS)
+        await flush()
+        if (phase === 2) {
+            t.mock.timers.tick(BACKDROP_FADE_MS)
+            await advance(60)
+            assert.ok(frames.size > 0)
+        }
+        await unmount()
+        if (phase !== 2) assert.ok(cleared.mock.calls.some(call => call.arguments[0] === timer.result))
+        assert.equal(frames.size, 0)
+        t.mock.timers.tick(500)
+        await advance(500)
+        assert.equal(frames.size, 0)
+    }
     assert.deepEqual(results, [])
 })
 
@@ -591,8 +828,8 @@ test('相册跳过入场，旋转时点击「完成」按目标方向导出一�
     assert.equal(frames.size, 0)
 })
 
-test('裁剪导出期间换源，旧图写入完成只释放画布，新图仍可编辑', async t => {
-    const { load, find, advance, confirm, waitForWrite, props, results } = await mountCropper(t)
+test('裁剪导出期间换源，旧图写入完成释放文件与画布，新图仍可编辑', async t => {
+    const { load, find, advance, confirm, waitForWrite, props, results, removed } = await mountCropper(t)
     load()
     await advance(slide.enter)
     confirm.onClick()
@@ -606,9 +843,84 @@ test('裁剪导出期间换源，旧图写入完成只释放画布，新图仍�
     await flush()
     await advance(slide.leave)
     assert.deepEqual(results, [])
+    assert.deepEqual(removed, [write.filePath])
     assert.equal(find('mio-cropper-photo').src, 'B.jpg')
     assert.equal(confirm.loading, false)
     assert.equal(confirm.disabled, false)
+})
+
+test('画布排版时换源不解码旧图，解码时换源不再绘制，画布可继续导出新图', async t => {
+    const pending = []
+    const canvas = { decode: resolve => pending.push(resolve) }
+    const { load, confirm, props, draws, results, waitForWrite } = await mountCropper(t, { motion: 'essential' }, canvas)
+    load()
+    await flush()
+    confirm.onClick()
+    await flush()
+    props.src = 'B.jpg'
+    await flush()
+    load()
+    t.mock.timers.tick(16)
+    await flush()
+    assert.equal(pending.length, 0)
+    assert.equal(confirm.loading, false)
+    confirm.onClick()
+    await flush()
+    t.mock.timers.tick(16)
+    await flush()
+    assert.equal(pending.length, 1)
+    props.src = 'C.jpg'
+    await flush()
+    load()
+    pending.shift()()
+    await flush()
+    assert.deepEqual(draws, [])
+    assert.equal(confirm.loading, false)
+    canvas.decode = null
+    confirm.onClick()
+    const write = await waitForWrite()
+    write.success()
+    await flush()
+    assert.deepEqual(draws, [['C.jpg', 0]])
+    assert.deepEqual(results, [{ tempFilePath: write.filePath, width: 2048, height: 2048 }])
+})
+
+test('iOS 回读文件尺寸期间卸载，清理文件且不再发起二次压缩', async t => {
+    const { load, confirm, waitForWrite, removed, corrections, results, unmount } = await mountCropper(t)
+    let info
+    globalThis.uni.getImageInfo = request => { info = request }
+    load()
+    await flush()
+    confirm.onClick()
+    const write = await waitForWrite()
+    write.success()
+    await flush()
+    await unmount()
+    info.success({ width: 2049, height: 2049 })
+    await flush()
+    assert.equal(corrections.length, 0)
+    assert.deepEqual(removed, [write.filePath])
+    assert.deepEqual(results, [])
+})
+
+test('缩框后立即确认，导出失败回到已归中的同一取景', async t => {
+    const errors = []
+    const { load, find, confirm, waitForWrite, instance, advance } = await mountCropper(t, {
+        onError: message => errors.push(message)
+    })
+    load()
+    await advance(slide.enter)
+    const initial = instance.edit.frame
+    shrinkFrame(find)
+    const selected = instance.edit.frame.width / instance.edit.scale
+    confirm.onClick()
+    const write = await waitForWrite()
+    write.fail()
+    await flush()
+    assert.deepEqual(errors, ['裁剪导出失败，请重试'])
+    assert.deepEqual(instance.edit.frame, initial)
+    near(instance.edit.frame.width / instance.edit.scale, selected)
+    assert.equal(confirm.loading, false)
 })
 
 test('裁剪器退场中换源从当前位移折返，旧图不回调，新图取消只通知一次', async t => {
@@ -637,4 +949,251 @@ test('裁剪器退场中换源从当前位移折返，旧图不回调，新图�
     await advance(1)
     assert.deepEqual(results, [null])
     assert.equal(frames.size, 0)
+})
+
+test('裁剪偏好按应用、局部、实例逐级撤销，减动时保留取景和复原', async t => {
+    const original = globalThis.uni
+    globalThis.uni = { ...original, getWindowInfo: () => ({ windowHeight: 844 }) }
+    t.after(() => { globalThis.uni = original })
+    const { clock, frames, advance } = frameClock()
+    const reduced = ref(false), page = {}
+    const cropper = await loadComponent(mioSource('components/mio-image-cropper/mio-image-cropper.uvue'), {
+        onResize() {}, onMounted() {}, useMioTheme: () => ({ isDark: false }),
+        onPageHide(fn) { page.hide = fn }, onPageShow(fn) { page.show = fn },
+        createMotion: () => createMotionEngine({}, undefined, clock), useReducedMotion: () => reduced
+    })
+    const item = configNode(cropper, { src: 'avatar.jpg', enterAnimation: false })
+    const local = ref(), app = ref({ imageCropper: { motion: 'essential', platform: { 'app-ios': { frameRate: 'maximum' } } } })
+    mountConfigTree(t, () => h(Provider, { config: local.value }, item.render), app)
+    const state = item.state
+    state.stage.value = { x: 0, y: 0, width: 400, height: 600 }
+    state.imageNodes.value[0].onLoad({ detail: { width: 1200, height: 800 } })
+    const prefs = () => [state.resolvedMotion.value, state.frameRate.value]
+    assert.deepEqual(prefs(), ['essential', 'maximum'])
+    state.rotate()
+    assert.equal(state.edit.value.turns, 1)
+    assert.match(state.photoStyle.value, /rotate\(90deg\)/)
+    assert.doesNotMatch(state.photoStyle.value, /transition-duration:[1-9]/)
+    state.flip()
+    assert.equal(state.edit.value.flipped, true)
+    state.reset()
+    assert.equal(state.changed.value, false)
+    assert.equal(frames.size, 0)
+    local.value = { motion: 'full', imageCropper: { frameRate: 'system' } }
+    await nextTick()
+    assert.deepEqual(prefs(), ['full', 'system'])
+    state.selectRatio('original')
+    advance(40)
+    assert.equal(frames.size, 1)
+    item.props.motion = 'essential'
+    item.props.frameRate = 'maximum'
+    await nextTick()
+    assert.deepEqual(prefs(), ['essential', 'maximum'])
+    assert.equal(frames.size, 0)
+    assert.equal(state.edit.value.ratio, 'original')
+    delete item.props.motion
+    delete item.props.frameRate
+    await nextTick()
+    assert.deepEqual(prefs(), ['full', 'system'])
+    assert.equal(frames.size, 0)
+    state.rotate()
+    reduced.value = true
+    await nextTick()
+    assert.match(state.photoStyle.value, /rotate\(90deg\)/)
+    reduced.value = false
+    await nextTick()
+    assert.equal(frames.size, 0)
+    local.value = undefined
+    await nextTick()
+    assert.deepEqual(prefs(), ['essential', 'maximum'])
+    app.value = undefined
+    await nextTick()
+    assert.deepEqual(prefs(), [undefined, undefined])
+    assert.equal(item.props.enterAnimation, false)
+    assert.deepEqual(item.events, [])
+})
+
+test('裁剪中途切减动或离页，归中不中断取景，恢复时没有旧的等待和帧', async t => {
+    const { props, page, load, find, tool, frames, advance, reset, results, cancel } = await mountCropper(t, { motion: 'essential' })
+    assert.equal(frames.size, 0)
+    load()
+    await flush()
+    assert.equal(find('mio-tabs').motion, 'essential')
+    tool(0)
+    await flush()
+    assert.ok(reset())
+    assert.equal(frames.size, 0)
+    props.motion = 'full'
+    await flush()
+    assert.equal(find('mio-tabs').motion, 'full')
+    shrinkFrame(find, -1)
+    props.motion = 'essential'
+    await flush()
+    props.motion = 'full'
+    await flush()
+    t.mock.timers.tick(300)
+    assert.equal(frames.size, 0)
+    tool(1)
+    t.mock.timers.tick(BACKDROP_FADE_MS)
+    await advance(45)
+    assert.ok(frames.size)
+    page.hide()
+    await flush()
+    page.show()
+    await flush()
+    assert.equal(frames.size, 0)
+    props.motion = 'essential'
+    await flush()
+    cancel.onClick()
+    await flush()
+    assert.deepEqual(results, [null])
+    assert.equal(frames.size, 0)
+})
+
+test('裁剪读图失败可原地重试，同路径重开后旧节点的成功与失败均无效', async t => {
+    const errors = []
+    const { props, find, load, confirm, frames, unmount } = await mountCropper(t, {
+        motion: 'essential', onError: value => errors.push(value)
+    })
+    const old = find('mio-cropper-photo')
+    props.src = 'B.jpg'
+    await flush()
+    const second = find('mio-cropper-photo')
+    props.src = 'A.jpg'
+    await flush()
+    old.onLoad({ detail: { width: 1200, height: 100 } })
+    second.onError()
+    await flush()
+    assert.equal(confirm.disabled, true)
+    assert.deepEqual(errors, [])
+    const failed = find('mio-cropper-photo')
+    failed.onError()
+    failed.onError()
+    await flush()
+    assert.equal(confirm.disabled, true)
+    assert.deepEqual(errors, ['图片加载失败'])
+    find('mio-button', find('mio-cropper-retry')).onClick()
+    await flush()
+    assert.notEqual(failed, find('mio-cropper-photo'))
+    load()
+    failed.onError()
+    await flush()
+    assert.equal(find('mio-cropper-retry'), null)
+    assert.equal(confirm.disabled, false)
+    props.src = 'C.jpg'
+    await flush()
+    const late = find('mio-cropper-photo')
+    await unmount()
+    late.onError()
+    assert.deepEqual(errors, ['图片加载失败'])
+    assert.equal(frames.size, 0)
+})
+
+test('裁剪导出失败清理未写完的文件并保留编辑结果，重试只通知一次', async t => {
+    const errors = []
+    const { load, tool, confirm, draws, results, waitForWrite, advance, removed } = await mountCropper(t, {
+        initialRatio: 'original', outputSize: 600, onError: value => errors.push(value)
+    })
+    load()
+    await advance(slide.enter)
+    tool(0)
+    confirm.onClick()
+    const first = await waitForWrite()
+    first.fail()
+    await flush()
+    assert.deepEqual(errors, ['裁剪导出失败，请重试'])
+    assert.deepEqual(removed, [first.filePath])
+    assert.deepEqual(results, [])
+    assert.equal(confirm.loading, false)
+    confirm.onClick()
+    const second = await waitForWrite()
+    assert.deepEqual(draws, [['A.jpg', Math.PI / 2], ['A.jpg', Math.PI / 2]])
+    second.success()
+    await flush()
+    await advance(slide.leave)
+    assert.deepEqual(results, [{ tempFilePath: second.filePath, width: 400, height: 600 }])
+})
+
+test('iOS 三倍屏仅在文件尺寸偏离时校正，确认和文件一致后才交付', async t => {
+    const canvas = { dpr: 3, width: 513, height: 342, files: { '/fixed.jpg': { width: 512, height: 341 } } }
+    const { load, confirm, results, waitForWrite, removed, corrections } = await mountCropper(t, {
+        motion: 'essential', initialRatio: 'original', outputSize: 512, quality: 0
+    }, canvas)
+    load()
+    await flush()
+    confirm.onClick()
+    const write = await waitForWrite()
+    write.success()
+    await flush()
+    assert.equal(confirm.loading, true)
+    assert.equal(corrections.length, 1)
+    const { src, compressedWidth, compressedHeight, quality, success } = corrections[0]
+    assert.deepEqual([src, compressedWidth, compressedHeight, quality], [write.filePath, 512, 341, 0])
+    success({ tempFilePath: '/fixed.jpg' })
+    await flush()
+    assert.deepEqual(results, [{ tempFilePath: '/fixed.jpg', width: 512, height: 341 }])
+    assert.deepEqual(removed, [write.filePath])
+})
+
+test('iOS 以文件为准，校正失败不伪报目标尺寸，重试后若换图则释放旧文件', async t => {
+    const errors = [], canvas = { dpr: 3, width: 513, height: 513, files: {} }
+    const { props, load, confirm, results, waitForWrite, removed, corrections } = await mountCropper(t, {
+        motion: 'essential', outputSize: 513, onError: message => errors.push(message)
+    }, canvas)
+    load()
+    await flush()
+    for (const run of [0, 1]) {
+        confirm.onClick()
+        const write = await waitForWrite()
+        canvas.files[write.filePath] = { width: 511, height: 511 }
+        write.success()
+        await flush()
+        assert.equal(corrections.length, 1)
+        const fixed = '/corrected-' + run + '.jpg'
+        if (run === 0) canvas.files[fixed] = { width: 512, height: 512 }
+        else {
+            props.src = 'B.jpg'
+            await flush()
+            load()
+        }
+        corrections.shift().success({ tempFilePath: fixed })
+        await flush()
+        assert.deepEqual(removed.splice(0).sort(), [write.filePath, fixed].sort())
+        assert.deepEqual(errors, ['裁剪导出失败，请重试'])
+        assert.deepEqual(results, [])
+        assert.equal(confirm.loading, false)
+        assert.equal(confirm.disabled, false)
+    }
+})
+
+test('iOS 校正中卸载清理中间文件和成品，不再交付结果', async t => {
+    const canvas = { dpr: 3, width: 513, height: 513, files: { '/done.png': { width: 512, height: 512 } } }
+    const { load, confirm, unmount, results, waitForWrite, removed, corrections } = await mountCropper(t, {
+        motion: 'essential', outputSize: 512
+    }, canvas)
+    load()
+    await flush()
+    confirm.onClick()
+    const write = await waitForWrite()
+    write.success()
+    await flush()
+    await unmount()
+    corrections[0].success({ tempFilePath: '/done.png' })
+    await flush()
+    assert.deepEqual(removed, [write.filePath, '/done.png'])
+    assert.deepEqual(results, [])
+})
+
+test('原始像素导出以裁剪区域为准，尺寸已符合时不二次处理', async t => {
+    const { load, confirm, results, waitForWrite, removed, corrections } =
+        await mountCropper(t, { motion: 'essential', outputSize: 0 })
+    load()
+    await flush()
+    confirm.onClick()
+    const write = await waitForWrite()
+    write.success()
+    await flush()
+    assert.deepEqual(results, [{ tempFilePath: write.filePath, width: 800, height: 800 }])
+    assert.deepEqual(removed, [])
+    assert.deepEqual(corrections, [])
 })

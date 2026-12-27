@@ -5,6 +5,7 @@ import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
 import type { MioCollapseProps, MioCollapseExpose, MioCollapseFrame } from '@/components/mio-collapse/types'
 import type { MioTabsProps, MioTabsExpose } from '@/components/mio-tabs/types'
+import type { ImageCropperProps } from '@/components/mio-image-cropper/types'
 import type { MioTagProps } from '@/components/mio-tag/types'
 import type { MioTagGroupProps } from '@/components/mio-tag-group/types'
 import type { EmptyProps } from '@/components/mio-empty/types'
@@ -56,6 +57,13 @@ check({ tabs: { glass: { enabled: true } } })
 check({ tabs: { progress: 0 } })
 // @ts-expect-error 指示器的数值轨道不申请刷新率
 check({ tabs: { frameRate: 'maximum' } })
+
+const crop: ImageCropperProps = { src: 'avatar.jpg', enterAnimation: false, outputSize: 0, motion: 'full', frameRate: 'system' }
+check({ imageCropper: { motion: 'essential', platform: { 'app-ios': { frameRate: 'maximum' } } } })
+// @ts-expect-error 图片、取景和导出由本次裁剪决定
+check({ imageCropper: { outputSize: 512 } })
+// @ts-expect-error 相册返回时才跳过入场
+check({ imageCropper: { platform: { app: { enterAnimation: false } } } })
 const measureDisclosure: MioCollapseExpose = { refresh() {} }
 disclosure.revealKey = 0
 disclosure.revealKey = 'results'

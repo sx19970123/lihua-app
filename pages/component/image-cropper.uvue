@@ -1,36 +1,52 @@
 <template>
-	<view class="page-padding demo-page crop-demo" :style="insetStyle">
-		<demo-header title="图片裁剪" desc="用内置样图试试旋转、翻转、双指缩放和裁剪比例。" />
-		<mio-checkbox v-model:checked="outlineEditor" label="编辑器描边（root-class）" />
-		<mio-checkbox v-model:checked="insetEditor" label="工具栏下方留白（root-style）" />
-		<mio-button text="裁剪内置样图" block @click="chooseSample" />
-		<view class="crop-demo-action">
-			<mio-button text="裁剪头像样图" type="secondary" block @click="chooseAvatar" />
+	<scroll-view direction="vertical" class="crop-demo" :style="insetStyle">
+		<view class="page-padding demo-page">
+			<demo-header title="图片裁剪" desc="用内置样图试试旋转、翻转、双指缩放和裁剪比例。" />
+			<mio-checkbox-group v-model="options">
+				<mio-checkbox value="outline" label="编辑器描边（root-class）" />
+				<mio-checkbox value="inset" label="工具栏下方留白（root-style）" />
+				<mio-checkbox value="local" label="局部减少动效，跟随系统刷新率" />
+				<mio-checkbox value="override" label="实例使用完整动效，优先高刷" />
+			</mio-checkbox-group>
+			<view class="crop-demo-action">
+				<mio-button text="裁剪内置样图" block @click="chooseSample" />
+			</view>
+			<view class="crop-demo-action">
+				<mio-button text="裁剪头像样图" type="secondary" block @click="chooseAvatar" />
+			</view>
+			<view class="crop-demo-action">
+				<text class="mio-t-sm mio-c-secondary">相册图片质量</text>
+				<mio-segmented v-model="albumQuality" :options="qualityOptions" size="small" />
+			</view>
+			<view class="crop-demo-action">
+				<mio-button text="从相册选择" type="default" block @click="chooseAlbum" />
+			</view>
+			<image v-if="resultPath.length > 0" :src="resultPath" class="crop-demo-result" mode="aspectFit" />
+			<text v-if="resultPath.length > 0" class="mio-t-sm mio-c-secondary crop-demo-info">{{ resultSize }} · {{ fileSize }}</text>
+			<view class="crop-demo-action">
+				<mio-button text="返回组件目录" type="text" block @click="leave" />
+			</view>
 		</view>
-		<view class="crop-demo-action">
-			<text class="mio-t-sm mio-c-secondary">相册图片质量</text>
-			<mio-segmented v-model="albumQuality" :options="qualityOptions" size="small" />
-		</view>
-		<view class="crop-demo-action">
-			<mio-button text="从相册选择" type="default" block @click="chooseAlbum" />
-		</view>
-		<image v-if="resultPath.length > 0" :src="resultPath" class="crop-demo-result" mode="aspectFit" />
-		<text v-if="resultPath.length > 0" class="mio-t-sm mio-c-secondary">{{ resultSize }}</text>
-		<view class="crop-demo-action">
-			<mio-button text="返回组件目录" type="text" block @click="leave" />
-		</view>
-	</view>
-	<mio-image-cropper v-if="source.length > 0" :root-class="outlineEditor ? 'crop-demo-outline' : undefined"
-		:root-style="insetEditor ? editorInset : undefined" :src="source" :ratios="ratios" :show-original="!avatar"
-		:show-free="!avatar" :output-size="avatar ? 512 : 2048" :enter-animation="enterAnimation"
-		@confirm="onConfirm" @cancel="onCancel" @error="onError" />
+	</scroll-view>
+	<mio-config-provider :config="local ? preferences : undefined">
+		<mio-image-cropper v-if="source.length > 0" :root-class="outlineEditor ? 'crop-demo-outline' : undefined"
+			:root-style="insetEditor ? editorInset : undefined" :src="source" :ratios="ratios" :show-original="!avatar"
+			:show-free="!avatar" :output-size="outputSize" :enter-animation="enterAnimation"
+			:motion="override ? 'full' : undefined" :frame-rate="override ? 'maximum' : undefined"
+			@confirm="onConfirm" @cancel="onCancel" @error="onError" />
+	</mio-config-provider>
 </template>
 
 <script setup lang="ts">
 	import { releaseCropResult, type ImageCropRatio, type ImageCropResult } from '@/components/mio-image-cropper/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
 
-	const outlineEditor = ref(false)
-	const insetEditor = ref(false)
+	const options = ref<string[]>([])
+	const local = computed(() => options.value.includes('local'))
+	const override = computed(() => options.value.includes('override'))
+	const preferences: MioConfig = { imageCropper: { motion: 'essential', frameRate: 'system' } }
+	const outlineEditor = computed(() => options.value.includes('outline'))
+	const insetEditor = computed(() => options.value.includes('inset'))
 	const editorInset = { paddingBottom: '24px' }
 	const albumQuality = ref('auto')
 	const qualityOptions = [
@@ -41,7 +57,9 @@
 	const source = ref('')
 	const resultPath = ref('')
 	const resultSize = ref('')
+	const fileSize = ref('')
 	const avatar = ref(false)
+	const outputSize = computed(() => avatar.value ? 512 : 2048)
 	const enterAnimation = ref(true)
 	const customRatios: ImageCropRatio[] = [
 		{ id: '4:3', label: '4:3', width: 4, height: 3 },
@@ -88,6 +106,7 @@
 	// 旧结果退出预览后归还临时资源。
 	function releasePreview() {
 		releaseCropResult(resultPath.value)
+		resultPath.value = ''
 	}
 	onBeforeUnmount(releasePreview)
 
@@ -95,13 +114,23 @@
 	function onConfirm(result: ImageCropResult) {
 		releasePreview()
 		resultPath.value = result.tempFilePath
-		resultSize.value = result.width + ' × ' + result.height
+		resultSize.value = '请求长边 ' + outputSize.value + ' · 返回 ' + result.width + ' × ' + result.height
+		fileSize.value = '正在核对文件'
 		source.value = ''
+		uni.getImageInfo({
+			src: result.tempFilePath,
+			success: info => {
+				if (resultPath.value === result.tempFilePath) fileSize.value = '文件 ' + info.width + ' × ' + info.height
+			},
+			fail: () => {
+				if (resultPath.value === result.tempFilePath) fileSize.value = '文件尺寸读取失败'
+			}
+		})
 	}
 	/** 结束本轮裁剪。 */
 	function onCancel() { source.value = '' }
-	/** 展示裁剪错误。 */
-	function onError(message: string) { uni.showToast({ title: message, icon: 'none' }) }
+	/** 底部提示避开舞台中央的重试入口。 */
+	function onError(message: string) { uni.showToast({ title: message, icon: 'none', position: 'bottom' }) }
 	/** 返回组件目录。 */
 	function leave() { uni.navigateBack() }
 </script>
@@ -110,8 +139,10 @@
 	@import './demo-common.scss';
 	@import '@/styles/demo.scss';
 
-	.crop-demo-outline { border: 3px solid var(--mio-primary); }
+	/* root-class 落在全屏过渡内部，Web 端不带示例页的作用域标记。 */
+	:global(.crop-demo-outline) { border: 3px solid var(--mio-primary); }
 	.crop-demo { flex: 1; }
 	.crop-demo-action { margin-top: var(--mio-gap-md); }
 	.crop-demo-result { width: 100%; height: 140px; margin-top: var(--mio-gap-lg); }
+	.crop-demo-info { margin-top: var(--mio-gap-sm); text-align: center; }
 </style>

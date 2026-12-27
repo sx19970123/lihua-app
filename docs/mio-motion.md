@@ -323,16 +323,18 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 
 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 用 `slide-bottom` 控制全屏编辑器，用 `fade` 控制复原按钮。关闭入场动画时仍可直接操作，退场完成后再通知取消或交付导出结果。换图时取消旧动作并丢弃迟到的结果。
 
-[四个裁剪动作](../components/mio-image-cropper/core/crop-motion.ts)沿用同一张[预设表](../components/mio-motion-transition/presets.ts)。旋转、翻转和移动使用[连续轨道](../shared/mio/motion/scene/continuity.ts)，复原使用 `playMotion`。照片、裁剪框和选区共用一个 `driver: 'script'` 实例，按同一时刻计算[构图](../components/mio-image-cropper/core/crop-pose.ts)。拖动和双指缩放沿用原有手势逻辑。
+[四个裁剪动作](../components/mio-image-cropper/core/crop-motion.ts)沿用同一张[预设表](../components/mio-motion-transition/presets.ts)。旋转、翻转和移动使用[连续轨道](../shared/mio/motion/scene/continuity.ts)，复原使用 `playMotion`。固定选区的旋转和翻转优先使用 App 原生联动。需要重新布局或原生能力不可用时，照片、裁剪框和选区由同一脚本时钟计算[构图](../components/mio-image-cropper/core/crop-pose.ts)。
+
+[裁剪器配置](./mio-ui.md#图片裁剪)的 `frameRate` 传给显隐过渡，在建立选区原生联动时读取一次。连续改目标复用当前会话。`essential`、系统减少动态效果或离页时，立即结束预览与等待中的归中，恢复时不重播。拖动、捏合和拖边始终跟随触点。
 
 - 连续旋转和翻转共用开头的 150ms 背景淡出。单次旋转 300ms、翻转 260ms。已翻转的照片仍沿屏幕顺时针旋转。
 - 切换比例和松手归中共用 380ms 的 `move`。连续切比例从当前预览接续。松手后等待 200ms，重新触摸会取消等待。
 - 复原用 220ms 的 `reset`，在透明度最低时切回初始构图。所有动作先提交目标构图，动画期间点击「完成」直接按目标导出。
 
-[裁剪联测](../scripts/mio-tests/image-cropper.mjs)覆盖连续操作、松手归中、按钮显隐、动画中导出、导出或退场时换图。下面两项是连续接管前的模拟器记录。
+[裁剪联测](../scripts/mio-tests/image-cropper.mjs)覆盖连续操作、松手归中、按钮显隐、动画中导出、导出或退场时换图，以及减动切换、失败重试和文件校验。最新分端结果见[组件打磨记录](./mio-component-polish.md#imagecropper-图片裁剪)。
 
 - iOS 模拟器分别安装标准版和 Lite。标准版用内置样图验证旋转、镜像、复原和 4∶3 裁剪，导出 300 × 225 图片并核对方向。头像模式跳过入场，取消后可再次打开。Lite 另验证拖角归中、切换比例和镜像导出。
-- 导出尺寸另有既存偏差。iPhone 17 模拟器的像素倍率为 3，头像设置 `outputSize=512`，原版和迁移版均返回 513 × 513。原版重新读取文件也为 513 × 513。临时改用小数布局尺寸后，画布报告 510 × 510，重新读图为 511 × 511。本次保留原有[画布换算](../components/mio-image-cropper/core/crop-session.ts)，未采用试验改动。
+- iPhone 17 三倍屏模拟器上，旧版头像指定 512 时文件为 513 × 513，小数布局的文件为 511 × 511。2026-12-27 复测后改为[校验成品像素](../components/mio-image-cropper/core/export-file.ts)，仅在尺寸有偏差时校正，头像返回值与文件均为 512 × 512。
 
 连点验证和测试入口见[连续动画接管](#连续动画接管)。正式调用方中仅[验证码](../components/captcha/index.uvue)仍使用 `mio-transition`。原组件保留用于对照。
 

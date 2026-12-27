@@ -1,8 +1,9 @@
+import { findTouch } from '@/utils/mio/components/touch'
 import { limitScale, cover, isEdge, orientedSize, resizeEdge, resizeFrame } from './geometry'
 import type { CropEdit, CropRect, Grip, Point, Size } from './geometry'
 
 type Contact = Point & { id: number }
-export type CropGesture = { first: Contact; second: Contact | null; edit: CropEdit; grip: Grip | null }
+export type CropGesture = { first: Contact; second: Contact | null; origin: Point; edit: CropEdit; grip: Grip | null }
 
 /** 提取相对裁剪区域左上角的触点坐标。 */
 function contact(touch: UniTouch, origin: Point): Contact {
@@ -12,22 +13,24 @@ function contact(touch: UniTouch, origin: Point): Contact {
 /** 以当前画面为基准重新开始拖动、捏合或拖动裁剪框。 */
 export function startGesture(touches: UniTouch[], origin: Point, edit: CropEdit, grip: Grip | null): CropGesture | null {
 	if (touches.length === 0) return null
-	return { first: contact(touches[0], origin), second: touches.length > 1 ? contact(touches[1], origin) : null, edit, grip: touches.length === 1 ? grip : null }
+	// 滑入结束会重新量测舞台，按下和移动必须使用同一坐标原点。
+	return {
+		first: contact(touches[0], origin), second: touches.length > 1 ? contact(touches[1], origin) : null,
+		origin, edit, grip: touches.length === 1 ? grip : null
+	}
 }
 
-/** 判断当前手势的触点组合是否仍有效。 */
+/** Web 的 TouchList 只保证按下标取点，按编号匹配以允许两指换序。 */
 export function matchesGesture(gesture: CropGesture, touches: UniTouch[]): boolean {
-	return touches.length >= (gesture.second == null ? 1 : 2) &&
-		(gesture.second != null || touches.length === 1) &&
-		touches.some(touch => touch.identifier === gesture.first.id) &&
-		(gesture.second == null || touches.some(touch => touch.identifier === gesture.second?.id))
+	if (gesture.second == null) return touches.length === 1 && touches[0].identifier === gesture.first.id
+	return touches.length >= 2 && findTouch(touches, gesture.first.id) != null && findTouch(touches, gesture.second.id) != null
 }
 
 /** 根据拖动、捏合、拖角或拖边更新裁剪状态。 */
-export function moveGesture(gesture: CropGesture, touches: UniTouch[], origin: Point, area: CropRect, image: Size, ratio: number): CropEdit {
-	const first = touches.find(touch => touch.identifier === gesture.first.id)
-	const second = touches.find(touch => touch.identifier === gesture.second?.id)
-	const edit = gesture.edit
+export function moveGesture(gesture: CropGesture, touches: UniTouch[], area: CropRect, image: Size, ratio: number): CropEdit {
+	const first = findTouch(touches, gesture.first.id)
+	const second = gesture.second == null ? null : findTouch(touches, gesture.second.id)
+	const { edit, origin } = gesture
 	if (first == null) return edit
 	const a = contact(first, origin)
 	if (gesture.second == null || second == null) {

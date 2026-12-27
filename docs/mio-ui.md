@@ -384,6 +384,39 @@ const genres = [
 
 成员身份使用稳定的 `key`。启用 `focus-on-press` 后，折叠时按住滑动，展开后按下预览，横滑时提示淡出。可通过 `#item`、`#tip`、`#overflow` 定制头像与提示。提供 `#detail` 时默认点击打开内置 Popover，调用方只需编写[名片和操作内容](./mio-avatar-group.md#点击查看详情并移除成员)，直接更新成员数组即可移除。通过 `preview-trigger="press"` 或 `"click"` 切换两种模式。详见[交互与事件](./mio-avatar-group.md#输入与事件)、[头像类型](../components/mio-avatar/types.ts)和[头像组类型](../components/mio-avatar-group/types.ts)。
 
+### 图片裁剪
+
+[ImageCropper 示例](../pages/component/image-cropper.uvue)提供头像和多比例两种用法。调用方选好本地图片后挂载编辑器，在 `confirm` 或 `cancel` 后卸载。只允许正方形时可这样写。
+
+```vue
+<template>
+  <mio-image-cropper v-if="source" :src="source" :output-size="512"
+    :show-original="false" :show-free="false"
+    @confirm="accept" @cancel="source = ''" @error="showError" />
+</template>
+
+<script setup lang="ts">
+  import { releaseCropResult, type ImageCropResult } from '@/uni_modules/mio-ui/components/mio-image-cropper/types'
+
+  const source = ref('') // 选图后填入本地路径
+  const preview = ref('')
+  function accept(result: ImageCropResult) {
+    releaseCropResult(preview.value)
+    preview.value = result.tempFilePath
+    source.value = ''
+  }
+  function showError(message: string) {
+    uni.showToast({ title: message, icon: 'none', position: 'bottom' })
+  }
+  onBeforeUnmount(() => releaseCropResult(preview.value))
+</script>
+```
+
+- **构图**　默认打开正方形，同时提供原始比例和自由格式。`ratios` 可追加 `{ id, label, width, height }`，`initialRatio` 选择初始项。拖角或拖边调整裁剪框，单指平移，双指缩放。点击「完成」按已提交的目标构图导出。
+- **文件**　`outputSize` 指长边像素数，默认 2048，传 0 按选区对应的原图像素导出。`confirm` 返回 `{ tempFilePath, width, height }`。默认 JPEG 质量为 0.9，可设为 0～1。部分 iOS 基座实际编码为 PNG，此时 JPEG 质量参数不生效。iOS 会回读文件尺寸，在像素不符时校正并复核。
+- **换图和重试**　替换 `src` 开始新一轮编辑，旧图片不会再交付结果。读取图片或初次量测失败可在原处重试，导出失败保留构图，可再次点击「完成」。`error` 提供提示文案。确认或取消在退场结束后通知。Web 预览和上传都结束后用 `releaseCropResult(path)` 释放临时地址。
+- **动效**　[配置项](../components/mio-image-cropper/types.ts)为 `imageCropper.motion` 和 `imageCropper.frameRate`。实例可覆盖局部和应用配置。`essential` 或系统减少动态效果会跳过过渡和归中等待，仍可拖动和捏合。刷新率偏好用于显隐过渡和固定选区的原生联动。从相册返回时可单独设置 `:enter-animation="false"` 跳过入场。
+
 ### 加载指示器
 
 [Loading 示例](../pages/component/loading.uvue)使用框架内置的 `loading`。iOS 显示系统雪花，其余端显示弧线。`size` 为边长，默认 16px，非正数或非有限值回退到默认值。iOS 建议不超过 37px。
