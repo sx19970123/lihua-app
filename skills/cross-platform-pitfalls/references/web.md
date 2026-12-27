@@ -2,6 +2,12 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 展开结束后高度回到零
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版，macOS 无头 Edge 159。容器模板持续绑定 `height:0px`，动画通过 `style.setProperty` 写入高度。[示例](../../../pages/component/collapse.uvue)在展开完成时更新标题，内部内容为 136px，外层又变回 0px。
+
+[Collapse](../../../components/mio-collapse/core/surface.ts) 通过稳定的初始类隐藏首帧，让行内高度只由动画写入。375px 浅色和 320px 深色复测，首次展开与连续折返均落在 136px。移动 Safari 待测。另见 [iOS 撤销初始类时的占位问题](ios.md#收起的子层看不见却仍然占位)。
+
 ## 触摸滚动后鼠标点击日历不再响应
 
 2026-12-26，macOS 无头 Edge 159，HBuilderV 5.38 Web 发行构建。按住日历标题区操作按钮，触摸纵移 24px 后松开，随后鼠标单击一直没有提交。滚动取消保留了对合成点击的拦截，鼠标没有下一轮 `touchstart` 来解除它。

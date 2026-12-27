@@ -202,6 +202,66 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 用 `direction="vertical"` 竖排，用 `inline` 让整组按内容定宽。普通横排时给两个 SpaceItem 都设置 `:flex="1"` 即可平分余宽。[交互示例](../pages/component/space.uvue)可切换间距、换行、对齐、外壳样式和局部配置。
 
+### 折叠容器
+
+[Collapse 示例](../pages/component/collapse.uvue)展示完整收展、保留部分高度、等高替换、异步内容和嵌套。用 `expanded` 控制展开，触发按钮和数据请求由调用方管理。把默认插槽留在组件内，收起过程中它仍需参与绘制。
+
+```vue
+<mio-button :text="open ? '收起' : '展开'" @click="open = !open" />
+<mio-collapse :expanded="open" :refresh-key="loading" :reveal-key="resultVersion">
+  <mio-loading v-if="loading" :paused="!open" />
+  <text v-else>{{ detail }}</text>
+</mio-collapse>
+```
+
+- 省略 `expanded` 时默认展开，首次布局直接显示，后续内容增减会带动下方布局平滑移动。设置 `appear` 可播放首次展开。
+- `collapsed-height` 按 px 指定收起后保留的高度，上限为内容高度。默认保留 0px，插槽保持挂载。开启 `destroy-on-collapse` 只在完全收起后释放插槽。部分收起期间始终保留内容。
+- 内容按自然高度排版。用 `root-class` 和 `root-style` 装饰内容层，内距与边框计入量测。已知总高度时可传 `content-height` 跳过量测，传 0 也生效，撤销后恢复自动量测。
+- 微信等缺少尺寸监听的环境，给 `refresh-key` 绑定影响排版的状态。图片加载、异步子组件更新等场景可通过 [MioCollapseExpose](../components/mio-collapse/types.ts) 的 `refresh()` 主动重测。嵌套的 Collapse 自动同步高度。
+- 默认时长 360ms，使用刚度 360、阻尼 38 的弹簧。可通过 `collapse.duration`、`collapse.ease`、`collapse.motion` 配置，实例属性优先。时长为 0、仅必要动效或系统减少动态效果时直接落位。
+- 开始切换时发送 `expand` 或 `collapse`，最终落位后发送 `expanded` 或 `collapsed`。中途折返只完成最后的方向。`resize(height, duration)` 报告初始或变化后的目标高度（px）和过渡时长（ms）。等高替换不会重复发送 `resize`。
+
+#### 内容替换与逐帧通知
+
+请求完成后更新插槽数据，同时递增 `resultVersion`。保持 Collapse 的 Vue `key` 稳定，让加载行和结果复用同一个容器。常驻内容放在外面。
+
+| 操作 | 效果 |
+| --- | --- |
+| 更改 `reveal-key`（字符串或数字） | 展开时从当前占位过渡到新高度，新内容从顶部向下揭示、下滑并渐显。52px 换成 52px 也会播放。自动高度会读取新插槽，无需再改 `refresh-key` |
+| 只改 `content-height` 或自然高度变化 | 平滑调整占位。揭示途中换行会从已显示的位置接续 |
+| 更改 `refresh-key` 或调用 `refresh()` | 重新量测自动高度，同高内容保持原状 |
+
+首次挂载由 `appear` 控制。收起或页面隐藏时改变版本不会补播。替换内容本身不触发开合事件。
+
+**在滚动区内揭示长内容**时，可用 `max-reveal-height` 传入当前区段能显示的高度（px）。`content-height` 仍传完整内容高度，也可省略并自动量测。下面的[示例](../pages/component/collapse.uvue)每行 52px，窗口可显示三行。
+
+```vue
+<scroll-view direction="vertical" style="height: 156px">
+  <mio-collapse :reveal-key="version" :max-reveal-height="156"
+    :content-height="items.length * 52">
+    <view v-for="item in items" :key="item.id" style="height: 52px">
+      <text>{{ item.label }}</text>
+    </view>
+  </mio-collapse>
+</scroll-view>
+```
+
+- 从一行换到七行时，占位从 52px 展到 156px。从三行换到七行时，占位保持 156px。两种情况下，新内容都从顶部揭示到 156px，结束时直接恢复 364px 全高，可以滚动到末项。请在外层已限制可见高度的滚动区使用该属性，避免恢复全高时推移下方内容。
+- 上限只用于 `reveal-key` 触发的换文。播放中修改或撤销上限会从当前进度接续，单独修改上限不会重新播放。0 表示换文直接显示，负数和非有限值按未设置处理。普通开合、首次入场和单纯的高度变化不受影响。
+
+需要同步浮层位置时监听 `@resize-frame`。回调接收一个 [MioCollapseFrame](../components/mio-collapse/types.ts)，其中 `height` 是当前帧的外层占位，`targetHeight` 是预计落点，单位均为 px。等高揭示时两个值相等。普通使用可省略监听，每轮过渡开始时检查订阅。
+
+限高揭示时，`resize` 和 `resize-frame.targetHeight` 使用最终全高。恢复全高只产生一次 `end`，没有第二轮过渡。
+
+| `phase` | 时机 |
+| --- | --- |
+| `start` | 首帧前提供起始高度和目标，便于提前选择浮层方向 |
+| `update` | 播放过程中同步当前高度，途中改目标时也会更新 `targetHeight` |
+| `end` | 本轮完成，两个高度相等。零时长和减少动效时，开始后直接完成 |
+| `cancel` | 折返、再次替换、隐藏或卸载中断本轮，报告中断位置和原目标 |
+
+每轮开始后以 `end` 或 `cancel` 收尾。折返和再次替换先取消旧轮，再从当前高度开始新一轮。只关心最终尺寸时用 `@resize` 即可。
+
 ### 徽标
 
 把目标元素放进 [Badge](../components/mio-badge/mio-badge.uvue) 的默认插槽。只更新 `value` 就能让角标出现、滚动和消失。省略默认插槽时，徽标按自身尺寸参与排版。

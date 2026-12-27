@@ -1,0 +1,88 @@
+<template>
+	<view ref="box" class="mio-collapse" :class="{ 'mio-collapse-from-zero': fromZero }" :flatten="false" :style="boxStyle">
+		<view v-if="rendered" ref="clip" class="mio-collapse-clip" :flatten="false" :style="clipStyle">
+			<view ref="content" class="mio-collapse-content" :flatten="false" :style="contentStyle">
+				<view class="mio-collapse-body" :class="props.rootClass" :style="rootStyle">
+					<slot />
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第三级。共用高度轨道，无尺寸监听时按更新和显式刷新量测。
+	import { computed, getCurrentInstance, inject, provide } from 'vue'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { createCollapseFrames } from './core/frames'
+	import { COLLAPSE_PARENT, useCollapseLayout, type CollapseParent } from './core/layout'
+	import { collapseDuration } from './core/motion'
+	import type { MioCollapseProps, MioCollapseExpose, MioCollapseFrame } from './types'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioCollapseProps>(), {
+		expanded: true, collapsedHeight: 0, appear: false, destroyOnCollapse: false
+	})
+	const emit = defineEmits<{
+		/** 请求展开，包含启用了 appear 的首次入场。 */
+		(e: 'expand'): void
+		/** 展开落位且视图已提交。 */
+		(e: 'expanded'): void
+		/** 请求收起。 */
+		(e: 'collapse'): void
+		/** 收起落位并完成可选的内容卸载。 */
+		(e: 'collapsed'): void
+		/** 目标占位高度（px）和过渡时长（ms）。 */
+		(e: 'resize', height: number, duration: number): void
+		/** 实际占位、目标高度和当前过渡阶段。 */
+		(e: 'resize-frame', frame: MioCollapseFrame): void
+	}>()
+	const config = useMioComponentConfig('collapse')
+	const instance = getCurrentInstance()
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const parent = inject<CollapseParent | null>(COLLAPSE_PARENT, null)
+	const hidden = parent?.hidden ?? usePageHidden(onPageHide, onPageShow)
+	const reduced = useReducedMotion()
+	const duration = computed(() =>
+		hidden.value || reduced.value || (props.motion ?? config.get('motion')) === 'essential'
+			? 0 : collapseDuration(props.duration ?? config.get('duration')))
+	const { box, clip, content, rendered, fromZero, boxStyle, clipStyle, contentStyle, scope, refresh } = useCollapseLayout(props, {
+		host: instance?.proxy, hidden, duration, parent,
+		ease: () => props.ease ?? config.get('ease'),
+		track: createNumberTrack(),
+		start: open => open ? emit('expand') : emit('collapse'),
+		end: open => open ? emit('expanded') : emit('collapsed'),
+		resize: (height, ms) => emit('resize', height, ms),
+		frames: createCollapseFrames(instance, value => emit('resize-frame', value))
+	})
+	provide(COLLAPSE_PARENT, scope)
+	defineExpose<MioCollapseExpose>({ refresh })
+</script>
+
+<style lang="scss" scoped>
+	.mio-collapse {
+		flex-shrink: 0;
+		overflow: hidden;
+	}
+
+	.mio-collapse-from-zero {
+		height: 0;
+	}
+
+	.mio-collapse-clip {
+		flex-shrink: 0;
+		overflow: hidden;
+	}
+
+	.mio-collapse-content {
+		flex-shrink: 0;
+	}
+
+	.mio-collapse-body {
+		flex-shrink: 0;
+	}
+</style>

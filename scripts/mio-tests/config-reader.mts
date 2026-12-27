@@ -34,6 +34,11 @@ const toggle = useMioComponentConfig('switch')
 const avatar = useMioComponentConfig('avatar')
 const group = useMioComponentConfig('avatarGroup')
 const transition = useMioComponentConfig('motionTransition')
+const collapse = useMioComponentConfig('collapse')
+const collapseTime: number | undefined = collapse.get('duration')
+const collapseMotion: 'full' | 'essential' | undefined = collapse.get('motion')
+// @ts-expect-error 完全收起后是否销毁插槽由实例决定
+collapse.get('destroyOnCollapse')
 const transitionMotion: 'full' | 'essential' | undefined = transition.get('motion')
 const transitionRate: 'system' | 'maximum' | undefined = transition.get('frameRate')
 // @ts-expect-error 进退场开关只由当前实例决定

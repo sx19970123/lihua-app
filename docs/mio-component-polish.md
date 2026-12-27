@@ -404,8 +404,25 @@
 | 43 [`reaction`](../components/mio-reaction/mio-reaction.uvue) | 点赞撤回与快速切换 | 粒子重入和回位 | 颜色、粒子与轻震 | [待核对](#数值与互动) |
 | 44 [`tree`](../components/mio-tree/mio-tree.uvue) | 重复提交、异步子节点与半选 | 嵌套收展、重入与高度联动 | 只读、搜索框尺寸及动效 | [待核对](#选择与分组) |
 | 45 [`resize-transition`](../components/mio-resize-transition/mio-resize-transition.uvue) | 核对 Tree、Menu 等依赖 | 收展迁至使用方后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
+| 新增 [`collapse`](../components/mio-collapse/mio-collapse.uvue) | 完整收展、保留部分高度、动态内容与嵌套 | [等高替换与逐帧通知](./mio-ui.md#内容替换与逐帧通知)，折返从当前高度接续 | `motion`、`duration`、`ease` | [待验证](#collapse-折叠容器) |
 
 **批末联测**　检查连续点赞和保存失败回退。对照 Tree 的外层高度通知与 Menu 的直接引用，验证异步换项、嵌套收展和快速折返。调用方迁移及[高度过渡示例](../pages/component/resize-transition.uvue)回归完成前保留兼容路径。
+
+### Collapse 折叠容器
+
+2026-12-27，新增独立的[折叠容器](./mio-ui.md#折叠容器)。[独立示例](../pages/component/collapse.uvue)覆盖容器本身。请求、加载状态和触发按钮由使用方控制。
+
+- **收尾复查**　修复完全收起途中改为部分保留时内容仍淡出、迟到量测覆盖新目标、嵌套重复过渡、[iOS 初始占位](../skills/cross-platform-pitfalls/references/ios.md#收起的子层看不见却仍然占位)和 [Web 展开落点](../skills/cross-platform-pitfalls/references/web.md#展开结束后高度回到零)。[专项测试](../scripts/mio-tests/collapse.mjs)覆盖配置撤销、折返、减少动效、隐藏后恢复与卸载。模拟时钟下 40 轮开合最多同时运行一条高度轨道，静止后归零。直接写样式时 22 帧内插槽没有重新渲染。
+- **验证范围**　HBuilderV 5.38.2026112503-alpha，示例和独立安装工程均通过五端编译。iOS 27.2 模拟器和微信开发者工具验证内容从 80 增至 120px、保留 40px、完全收起、连续折返及嵌套 32 → 112 → 32px。Web VDOM 发行版在 Edge 159 模拟触摸，320px 深色与 375px 浅色下验证局部配置切换、异步加载中收起、嵌套逐帧同步、内距和描边重测。Android、鸿蒙运行及各端真机流畅度和功耗待验。
+
+#### 内容替换复查
+
+2026-12-27，新增实例属性 [`maxRevealHeight`](./mio-ui.md#内容替换与逐帧通知)。[限高揭示示例](../pages/component/collapse.uvue)在 156px 的滚动区将三行换成七行，揭示后恢复 364px 全高。[模拟时钟测试](../scripts/mio-tests/collapse.mjs)覆盖等高换文、自动量测、途中改上限、嵌套同步和中断。源码与独立安装包均通过五端编译。Web 和 iOS 27.2 模拟器使用独立安装包，微信开发者工具使用源码，均已验证滚动到第七行并切回前三行。Android、鸿蒙运行和各端真机待验。
+
+2026-12-27，已开放 [`revealKey` 和 `resize-frame`](./mio-ui.md#内容替换与逐帧通知)。[内容裁切](../components/mio-collapse/core/surface.ts)与外层占位共用一条[动画轨道](../components/mio-collapse/core/motion.ts)，内容仍按自然高度排版。[通知](../components/mio-collapse/core/frames.ts)只在起播时检查订阅。修复了子层中途替换为当前高度时外层仍收到旧目标、强回弹提前到顶后换行直接跳到新高度两个问题。
+
+- [模拟时钟回归](../scripts/mio-tests/collapse.mjs)连续替换 20 次，除初次布局外每次只读一次尺寸，插槽节点保持不变，卸载后帧订阅和尺寸监听均归零。五个编译分支分别连续换文 30 次，全程最多一条轨道。未测真机温度和功耗。
+- Web、iOS 27.2 模拟器和微信开发者工具运行独立安装包，核对 52 → 52px、52 → 156px 途中改到 208px、连续替换、自动量测、关闭动效和卸载取消。微信的[订阅识别方式](../skills/cross-platform-pitfalls/references/weixin.md#自定义逐帧事件在子组件参数中不可见)需在更换框架版本后复测。Android 和鸿蒙运行待验。
 
 ### 第十二批 滚轮与日期
 
@@ -608,6 +625,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | [`ripple`](#ripple-按压反馈) | iOS 27.2 模拟器明暗主题按压和恢复通过，待真机 | Android 15 模拟器原生对照和组件按压通过，待真机 | 字节码编译通过，待运行 | Edge 159 触摸、鼠标、滑动取消与明暗切换通过 | 编译和模拟宿主逻辑层检查通过，待视图层实测 |
 | `transition` | 待 | 待 | 待 | 待 | 待 |
 | [`motion-transition`](#motiontransition-显隐过渡) | 模拟器通用时钟、UIKit 回归通过 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 显隐、折返与偏好切换通过 | 编译和逻辑层提交对照通过，待运行 |
+| [`collapse`](#collapse-折叠容器) | 模拟器收展、折返与嵌套通过 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 159 明暗主题、嵌套与减少动效通过 | 开发者工具动态高度、折返与嵌套通过，待真机 |
 | `resize-transition` | 待 | 待 | 待 | 待 | 待 |
 
 ## Motion 重点测试

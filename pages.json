@@ -92,6 +92,12 @@
 					}
 				},
 				{
+					"path": "collapse",
+					"style": {
+						"navigationBarTitleText": "mio-collapse"
+					}
+				},
+				{
 					"path": "card",
 					"style": {
 						"navigationBarTitleText": "mio-card"

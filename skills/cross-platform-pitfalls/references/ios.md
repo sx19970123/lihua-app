@@ -4,6 +4,18 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 收起的子层看不见却仍然占位
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Vapor 字节码，iPhone 17 / iOS 27.2 模拟器。32px 标题下嵌套初始收起的 80px 内容。挂载时直接写入 `height: 0px` 并撤销初始高度类，外层实测仍为 112px，后续展开时又加了一次子层的高度。
+
+[Collapse](../../../components/mio-collapse/core/surface.ts) 保留初始零高度类，实际高度由行内样式覆盖。仅在量测失败需要恢复自然排版时撤销该类。独立包重装复测，初始、展开中、展开后和再次收起分别为 32、68、112、32px。真机待复测。Web 上[持续绑定初始值](web.md#展开结束后高度回到零)也会影响落点。
+
+## 嵌套展开后外层再次起播
+
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Vapor 字节码，iPhone 17 / iOS 27.2 模拟器。24px 标题下的 Text 从 60px 展开到 140px。子层提交末帧后，外层已跟随到 164px，`UniResizeObserver` 仍送达前一帧的 163.47px。外层再次起播，紧接着关闭动效并收起时，正文已经缩回 60px，外层仍有约 140px。
+
+[Collapse 的嵌套联动](../../../components/mio-collapse/core/layout.ts)在 iOS 收到最后一个子层的完成通知后，等下一帧再校对自然高度，期间忽略过期尺寸。已知正文能全部放进保留高度时，挂载首帧也保留该高度。独立包连续 12 轮展开、立即收起和切换收起文案，外层均为 164 → 84px，没有额外过渡。未覆盖真机。
+
 ## 插槽卸载后父级没有收到计数事件
 
 2026-12-26，HBuilderV 5.38.2026112503-alpha，iPhone 17e / iOS 27.2 模拟器，Vapor 字节码。独立包的 [MotionTransition](../../../components/mio-motion-transition/mio-motion-transition.uvue) 关闭后重开，在插槽子组件的 `onUnmounted` 内发事件，父级收到 0 次。直接记录生命周期能看到卸载钩子已执行。相同页面在 Edge 159 Web VDOM 能收到该事件。

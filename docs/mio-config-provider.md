@@ -415,6 +415,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `steps` | 10 | — | `motion` | — | 默认过渡 300ms | 待认领 | 排除当前步骤和总数 |
 | `reaction` | 11 | — | `size` `disabled` `readonly` `motion` `haptic` | `color` `burst` | 中档，点赞默认 danger，收藏默认 gold，粒子、动画和轻震开启 | 待认领 | 排除类型、选中值及业务内容 |
 | `tree` | 11 | — | `readonly` `motion` | `searchSize` `searchHeight` | 搜索框中档，高度自适应，显式胶囊形 | 待认领 | 排除 data、筛选和加载状态。搜索框尺寸不作用于树行 |
+| `collapse` | 11 | Codex-Collapse · 2026-12-27 | `motion` | `duration` `ease` | 默认 360ms，弹簧刚度 360、阻尼 38，时长为 0 时直接落位 | [待验证](./mio-component-polish.md#collapse-折叠容器) | [CollapseConfig](../components/mio-collapse/types.ts) 排除展开状态、高度、刷新键和插槽生命周期 |
 | `resize-transition` | 11 | — | `motion` | — | 默认按内容高度过渡，不逐帧同步 | 待认领 | 排除测量高度、刷新键和联动控制 |
 | `wheel-picker` | 12 | — | `size` `round` `haptic` | `selectedColor` | 默认 5 行，省略尺寸时 44px，显式中档 42px。indicatorCapsule 与 haptics 均开启，选中色随主题 | 待认领 | 显式 itemSize 优先。排除选项和选中值，只有普通滚轮映射胶囊 |
 | `wheel-picker-view` | 12 | — | `haptic` | — | 默认 5 行，每行 44px，haptics 开启 | 待认领 | 排除数据、级联回调和行高。选中条交给子滚轮 |

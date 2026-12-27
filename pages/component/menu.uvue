@@ -55,6 +55,7 @@
 				{ name: 'mio-config-provider', label: '全局与局部配置', icon: 'grid', url: '/pages/component/config-provider', aliases: 'createMio ConfigProvider 应用 配置继承 平台覆盖' },
 				{ name: 'Mio Motion', label: '动效调试', icon: 'grid', url: '/pages/component/motion', aliases: '动画 插件 过渡 编排 循环 跟手 弹性 追值 收展 绘制' },
 				{ name: 'mio-motion-transition', label: '显隐过渡', icon: 'chevron-down', url: '/pages/component/motion-transition', aliases: '动画 弹窗 对话框 modal 遮罩 淡入 滑入' },
+				{ name: 'mio-collapse', label: '折叠容器', icon: 'chevron-down', url: '/pages/component/collapse', aliases: '展开 收起 动画 动态高度 部分折叠 嵌套' },
 				{ name: 'mio-button', label: '按钮', icon: 'check', url: '/pages/component/button' },
 				{ name: 'mio-icon', label: '图标', icon: 'search', url: '/pages/component/icon' },
 				{ name: 'mio-text', label: '文本', icon: 'list', url: '/pages/component/text', aliases: '文字 跑马灯' },

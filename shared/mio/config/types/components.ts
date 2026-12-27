@@ -2,6 +2,7 @@ import type { AvatarConfig } from '@/components/mio-avatar/types'
 import type { AvatarGroupConfig } from '@/components/mio-avatar-group/types'
 import type { IconConfig } from '@/components/mio-icon/types'
 import type { MotionTransitionConfig } from '@/components/mio-motion-transition/types'
+import type { CollapseConfig } from '@/components/mio-collapse/types'
 import type { TextConfig } from '@/components/mio-text/types'
 import type { CountToConfig } from '@/components/mio-count-to/types'
 import type { ProgressConfig } from '@/components/mio-progress/types'
@@ -24,6 +25,7 @@ import type { WithPlatform } from './platform'
 export interface MioComponentConfig {
 	icon?: WithPlatform<IconConfig>
 	motionTransition?: WithPlatform<MotionTransitionConfig>
+	collapse?: WithPlatform<CollapseConfig>
 	text?: WithPlatform<TextConfig>
 	countTo?: WithPlatform<CountToConfig>
 	countDown?: WithPlatform<CountDownConfig>

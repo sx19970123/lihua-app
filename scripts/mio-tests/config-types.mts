@@ -3,6 +3,7 @@ import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioMaskProps } from '@/components/mio-mask/types'
 import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
+import type { MioCollapseProps, MioCollapseExpose, MioCollapseFrame } from '@/components/mio-collapse/types'
 import type { MioTagProps } from '@/components/mio-tag/types'
 import type { MioTagGroupProps } from '@/components/mio-tag-group/types'
 import type { EmptyProps } from '@/components/mio-empty/types'
@@ -35,6 +36,25 @@ declare global {
 
 declare function check(config: MioConfig): void
 
+const disclosure: MioCollapseProps = { expanded: true, collapsedHeight: 12, appear: true, contentHeight: 200, destroyOnCollapse: true }
+const measureDisclosure: MioCollapseExpose = { refresh() {} }
+disclosure.revealKey = 0
+disclosure.revealKey = 'results'
+disclosure.maxRevealHeight = 238.5
+// @ts-expect-error 可见高度只接受数字像素
+disclosure.maxRevealHeight = '238px'
+const frame: MioCollapseFrame = { height: 52, targetHeight: 156, phase: 'start' }
+// @ts-expect-error 完成与中断是两个不同的阶段
+frame.phase = 'finish'
+// @ts-expect-error 版本号仅属于当前实例
+check({ collapse: { revealKey: 2 } })
+// @ts-expect-error 揭示上限由实例所在滚动区决定
+check({ collapse: { maxRevealHeight: 238 } })
+check({ collapse: { duration: 0, motion: 'essential', platform: { web: { ease: [0, 0, 1, 1] } } } })
+// @ts-expect-error 折叠内容的实例状态不可继承
+check({ collapse: { expanded: false } })
+// @ts-expect-error 内容高度取决于具体布局
+check({ collapse: { platform: { mp: { contentHeight: 72 } } } })
 const transition: MioMotionTransitionProps = { name: 'fade', enter: false, motion: 'full', frameRate: 'system' }
 check({ motionTransition: { motion: 'essential', platform: { app: { frameRate: 'maximum' } } } })
 // @ts-expect-error 预设由本次挂载决定

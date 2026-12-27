@@ -1,0 +1,305 @@
+<template>
+	<view class="page-padding demo-page">
+		<demo-header title="折叠容器 Collapse" badge="动效" desc="试试连续展开和收起，观察下方内容如何跟随移动。" />
+
+		<view class="demo-section">
+			<mio-card title="周末漫步" :extra="phase">
+				<view class="demo-switch-row">
+					<view class="collapse-summary">
+						<text class="mio-t-base mio-c-emphasis mio-w-bold">沿河看日落</text>
+						<text class="mio-t-sm mio-c-tertiary">3 个停留点 · 约 2 小时</text>
+					</view>
+					<mio-button size="small" variant="filled" :text="routeOpen ? '收起路线' : '展开路线'"
+						@click="routeOpen = !routeOpen" />
+				</view>
+				<mio-config-provider :config="preference">
+					<mio-collapse :expanded="routeOpen" appear @expand="phase = '展开中'" @expanded="phase = '已展开'"
+						@collapse="phase = '收起中'" @collapsed="phase = '已收起'">
+						<view class="demo-mt-md collapse-stops">
+							<view v-for="stop in stops" :key="stop.time" class="collapse-stop">
+								<text class="collapse-time mio-t-sm mio-c-primary mio-w-bold">{{ stop.time }}</text>
+								<view class="collapse-dot" />
+								<text class="mio-t-base mio-c-emphasis">{{ stop.name }}</text>
+							</view>
+						</view>
+					</mio-collapse>
+				</mio-config-provider>
+				<view class="demo-mt-md">
+					<mio-segmented v-model="speed" :options="speeds" size="small" />
+				</view>
+				<text class="demo-hint">切换局部动效设置，选「默认」恢复上层配置。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="部分折叠" extra="保留前两项">
+				<mio-collapse :expanded="allItems" :collapsed-height="itemHeight * 2">
+					<view v-for="item in packing" :key="item.name" class="demo-switch-row" :style="{ height: itemHeight + 'px' }">
+						<text class="mio-t-base mio-c-emphasis">{{ item.name }}</text>
+						<text class="mio-t-sm mio-c-secondary">{{ item.detail }}</text>
+					</view>
+				</mio-collapse>
+				<view class="demo-mt-sm">
+					<mio-button block type="secondary" :text="allItems ? '收起清单' : '查看全部 5 项'" @click="allItems = !allItems" />
+				</view>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="替换内容" :extra="occupancy">
+				<mio-collapse :reveal-key="version" :content-height="suggestions.length * stopHeight"
+					@resize-frame="showFrame">
+					<view v-for="stop in suggestions" :key="stop.time" class="demo-switch-row" :style="{ height: stopHeight + 'px' }">
+						<text class="mio-t-base mio-c-emphasis">{{ stop.name }}</text>
+						<text class="mio-t-sm mio-c-secondary">{{ stop.time }}</text>
+					</view>
+				</mio-collapse>
+				<view class="demo-btn-row demo-mt-md">
+					<view class="demo-btn-cell">
+						<mio-button block type="secondary" text="换一处" @click="replaceStops(false)" />
+					</view>
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<mio-button block type="secondary" text="看三处" @click="replaceStops(true)" />
+					</view>
+				</view>
+				<text class="demo-hint">连续点「换一处」试试等高替换。切到三处时，右上角显示当前高度和目标高度。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="限高揭示" :extra="route.length + ' 处停留点'">
+				<scroll-view direction="vertical" :style="{ height: routeWindow + 'px' }"
+					:scroll-into-view="fullRoute ? '' : 'route-stop-0'" :bounces="false">
+					<mio-collapse :reveal-key="fullRoute ? 'all' : 'main'" :content-height="route.length * stopHeight"
+						:max-reveal-height="routeWindow">
+						<view v-for="(stop, index) in route" :id="'route-stop-' + index" :key="stop.time"
+							class="demo-switch-row" :style="{ height: stopHeight + 'px' }">
+							<text class="mio-t-base mio-c-emphasis">{{ stop.name }}</text>
+							<text class="mio-t-sm mio-c-secondary">{{ stop.time }}</text>
+						</view>
+					</mio-collapse>
+				</scroll-view>
+				<view class="demo-mt-sm">
+					<mio-button block type="secondary" :text="fullRoute ? '只看主要站点' : '查看完整路线'" @click="fullRoute = !fullRoute" />
+				</view>
+				<text class="demo-hint">窗口只显示三行。展开完整路线后，向上滑动列表可以看到最后一站。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="异步内容与嵌套">
+				<view class="demo-switch-row">
+					<text class="demo-body-text">集合信息</text>
+					<mio-button size="small" variant="filled" :text="meeting ? '收起信息' : '加载信息'" @click="toggleMeeting" />
+				</view>
+				<mio-collapse :expanded="meeting" :refresh-key="loading" :reveal-key="meetingVersion"
+					destroy-on-collapse @collapsed="resetMeeting">
+					<view v-if="loading" class="collapse-wait">
+						<mio-loading primary :paused="!meeting" />
+						<text class="collapse-wait-text mio-t-sm mio-c-secondary">正在查询集合地点</text>
+					</view>
+					<view v-else class="demo-mt-md collapse-note">
+						<text class="mio-t-base mio-c-emphasis mio-w-bold">河畔书店 · 东门</text>
+						<text class="demo-hint">请提前 10 分钟到达，遇雨改在店内集合。</text>
+						<view class="demo-mt-sm">
+							<mio-button size="small" type="secondary" :text="transit ? '收起交通提示' : '查看交通提示'"
+								@click="transit = !transit" />
+						</view>
+						<mio-collapse :expanded="transit">
+							<text class="demo-mt-sm mio-t-base mio-c-secondary">从地铁站 2 号口出站，沿河向南步行 300 米，过桥后左转。</text>
+						</mio-collapse>
+					</view>
+				</mio-collapse>
+				<text class="demo-hint">页面模拟 800ms 加载。等待时可以收起，完全收起后释放内容。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="自动高度" :extra="measured + ' px'">
+				<mio-collapse :refresh-key="sizeKey" :root-class="outline ? 'collapse-outline' : undefined"
+					:root-style="padded ? paddingStyle : undefined" @resize="recordHeight">
+					<view v-for="name in people.slice(0, count)" :key="name" class="collapse-member">
+						<text class="mio-t-base mio-c-emphasis">{{ name }}</text>
+					</view>
+				</mio-collapse>
+				<view class="demo-btn-row demo-mt-md">
+					<view class="demo-btn-cell">
+						<mio-button block type="secondary" text="减少一人" :disabled="count === 0" @click="count--" />
+					</view>
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<mio-button block variant="filled" text="增加一人" :disabled="count === people.length" @click="count++" />
+					</view>
+				</view>
+				<view class="demo-switch-row demo-mt-md">
+					<text class="mio-t-base mio-c-secondary">描边（root-class）</text>
+					<mio-switch v-model="outline" />
+				</view>
+				<view class="demo-switch-row demo-mt-sm">
+					<text class="mio-t-base mio-c-secondary">内距（root-style）</text>
+					<mio-switch v-model="padded" />
+				</view>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onBeforeUnmount, ref } from 'vue'
+	import type { MioConfig } from '@/shared/mio/config/index'
+	import type { MioCollapseFrame } from '@/components/mio-collapse/types'
+
+	const routeOpen = ref(true)
+	const phase = ref('已展开')
+	const stops = [
+		{ time: '16:00', name: '河畔书店' },
+		{ time: '16:40', name: '老桥花市' },
+		{ time: '17:30', name: '西岸观景台' }
+	]
+	const speeds = [
+		{ label: '默认', value: 'default' }, { label: '慢速', value: 'slow' }, { label: '无动画', value: 'instant' }
+	]
+	const speed = ref('default')
+	const preference = computed<MioConfig | undefined>(() => {
+		if (speed.value === 'slow') return { collapse: { duration: 900, ease: 'ease-in-out' } }
+		if (speed.value === 'instant') return { collapse: { motion: 'essential' } }
+		return undefined
+	})
+
+	const itemHeight = 40
+	const allItems = ref(false)
+	const packing = [
+		{ name: '饮用水', detail: '每人一瓶' }, { name: '轻便雨衣', detail: '傍晚有小雨' },
+		{ name: '折叠坐垫', detail: '河边休息' }, { name: '薄外套', detail: '日落后降温' },
+		{ name: '相机', detail: '按需携带' }
+	]
+
+	const stopHeight = 52
+	const version = ref(0)
+	const allStops = ref(false)
+	const suggestions = computed(() => allStops.value ? stops : [stops[version.value % stops.length]])
+	const occupancy = ref(stopHeight + ' px')
+
+	const fullRoute = ref(false)
+	const routeWindow = stops.length * stopHeight
+	const route = computed(() => fullRoute.value ? [
+		stops[0], { time: '16:15', name: '桥下画廊' }, { time: '16:30', name: '旧码头' },
+		stops[1], { time: '17:00', name: '水杉步道' }, { time: '17:15', name: '滨河草坪' }, stops[2]
+	] : stops)
+
+	/** 只改变内容版本，保留容器和上一次的占位。 */
+	function replaceStops(all: boolean) {
+		allStops.value = all
+		version.value++
+	}
+
+	/** 等高替换期间也能收到开始和结束通知。 */
+	function showFrame(frame: MioCollapseFrame) {
+		const height = Math.round(frame.height)
+		occupancy.value = frame.phase === 'end' || frame.phase === 'cancel'
+			? height + ' px' : height + ' → ' + Math.round(frame.targetHeight) + ' px'
+	}
+
+	const meeting = ref(false)
+	const meetingVersion = ref(0)
+	const loading = ref(false)
+	const transit = ref(false)
+	let request: ReturnType<typeof setTimeout> | null = null
+
+	/** 已经关闭的请求不能替换下一次展开的内容。 */
+	function cancelLoad() {
+		if (request != null) clearTimeout(request)
+		request = null
+	}
+
+	/** 收起途中保留正在显示的内容，折返时按需恢复加载。 */
+	function toggleMeeting() {
+		meeting.value = !meeting.value
+		cancelLoad()
+		if (!meeting.value) return
+		loading.value = true
+		request = setTimeout(() => {
+			request = null
+			loading.value = false
+			meetingVersion.value++
+		}, 800)
+	}
+
+	/** 等父级收起落位后再重置嵌套面板。 */
+	function resetMeeting() {
+		transit.value = false
+	}
+	onBeforeUnmount(cancelLoad)
+
+	const people = ['小满', '林青', '阿岚', '陈一', '小禾']
+	const count = ref(2)
+	const outline = ref(false)
+	const padded = ref(false)
+	const paddingStyle = { padding: '12px' }
+	const measured = ref(0)
+	const sizeKey = computed(() => count.value + '-' + outline.value + '-' + padded.value)
+
+	/** 将当前目标高度显示在卡片右上角。 */
+	function recordHeight(height: number) {
+		measured.value = Math.round(height)
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import '@/styles/mio/typography.scss';
+	@import './demo-common.scss';
+
+	.collapse-summary {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.collapse-stops {
+		padding: var(--mio-gap-sm) var(--mio-gap-md);
+		border-radius: var(--mio-radius-md);
+		background-color: var(--mio-secondary-bg);
+	}
+
+	.collapse-stop {
+		flex-direction: row;
+		align-items: center;
+		padding: var(--mio-gap-sm) 0;
+	}
+
+	.collapse-time {
+		width: 48px;
+	}
+
+	.collapse-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-primary);
+		margin-right: var(--mio-gap-md);
+	}
+
+	.collapse-wait {
+		flex-direction: row;
+		align-items: center;
+		padding-top: var(--mio-gap-md);
+	}
+
+	.collapse-wait-text {
+		margin-left: var(--mio-gap-sm);
+	}
+
+	.collapse-note {
+		padding: var(--mio-gap-md);
+		border-radius: var(--mio-radius-md);
+		background-color: var(--mio-secondary-bg);
+	}
+
+	.collapse-member {
+		padding: var(--mio-gap-sm) var(--mio-gap-md);
+	}
+
+	.collapse-outline {
+		border: 1px solid var(--mio-primary);
+		border-radius: var(--mio-radius-md);
+	}
+</style>
