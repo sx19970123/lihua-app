@@ -1,4 +1,6 @@
 import type { StyleValue } from 'vue'
+import type { MioMotion } from '@/shared/mio/config/types/base'
+import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
 import type { PreviewSlide } from '@/shared/mio/popover/slide'
 import type { Box } from './core/popover-layout'
 import type { GlassOptions } from '@/utils/mio/components/glass'
@@ -15,7 +17,7 @@ export interface MioPopoverAnchor<T = unknown> {
 export interface MioPopoverRequest<T = unknown> {
 	value: T
 	rect: Box
-	/** 按下时原卡的缩放，用于进出场衔接。 */
+	/** 交接前读取原卡当前缩放，副本接管后保留入场起点。 */
 	scale: number
 	/** 浮起后的目标比例，量测时仍受可用宽高和菜单空间限制。 */
 	previewScale?: number
@@ -41,6 +43,11 @@ export interface MioPopoverHost<T = unknown> {
 	cancel(request: MioPopoverRequest<T>): void
 }
 
+export interface MioPopoverExpose {
+	/** 外部排版移动锚点时，按当前可用区域重新定位。 */
+	refresh(): void
+}
+
 export interface MioPopoverController<T = unknown> extends MioPopoverHost<T> {
 	openAt(anchor: MioPopoverAnchor<T>): boolean
 	refresh(): void
@@ -53,8 +60,14 @@ export interface MioPopoverProps {
 	controller?: MioPopoverController
 	/** 普通触发器及其定位区域铺满容器，适用于整行按钮。 */
 	anchorBlock?: boolean
-	/** 内容期望宽度（px），最多占用安全区内的可用宽度，省略时由内容决定。 */
+	/** 内容期望宽度（px），最大为安全区内的可用宽度。默认自适应，传 0 恢复自适应。 */
 	contentWidth?: number
+	/** 必要动效下直接显示和收起面板，保留预览与滑选。 */
+	motion?: MioMotion
+	/** 面板展开后轻微回弹，默认开启。关闭后减速展开至原尺寸。 */
+	elastic?: boolean
+	/** 面板入场时长（ms），默认 250。0 跳过入场，保留退场和长按预览动效。 */
+	duration?: number
 	/** 每次打开时读取。iOS 26+ 启用后使用带按压回弹的 regular 玻璃。 */
 	glass?: Pick<GlassOptions, 'enabled' | 'tintColor'>
 	/** 作用于当前面板外壳，不影响触发元素。 */
@@ -62,3 +75,6 @@ export interface MioPopoverProps {
 	/** 作用于当前面板外壳，定位和动画由外层单独管理。 */
 	rootStyle?: StyleValue
 }
+
+export interface PopoverConfig extends Pick<MioGlobalConfig, 'motion'>,
+	Pick<MioPopoverProps, 'contentWidth' | 'elastic' | 'duration'> {}

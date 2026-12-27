@@ -12,11 +12,12 @@ const lift = { touches: [], changedTouches: [finger] }
 // 真实 Trigger、控制器和菜单宿主之间只替换 UTS 边界。原生事件允许迟到和重复。
 async function fixture(t, menuOptions, overrides = {}) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
     const controller = usePopover()
     const bindings = new Map(), presses = [], updates = [], ends = [], dismissed = [], fallback = []
     let hide
     async function trigger(value) {
-        const card = await mount(t, 'popover-trigger', { popover: controller, value }, { onPageHide() {} })
+        const card = await mount(t, 'popover-trigger', { popover: controller, value }, { onPageHide() {}, onPageShow() {} })
         card.state.anchor.value = { getBoundingClientRectAsync: async () => ({ left: 10, top: 120, width: 180, height: 140 }) }
         await nextTick()
         return card
@@ -278,8 +279,9 @@ test('自绘长按从原尺寸放大，提前松手可轻点，滑动取消，�
         t.mock.timers.tick(99)
         assert.equal(state.contentStyle.value.transform, 'scale(1)')
         t.mock.timers.tick(1)
-        assert.equal(state.contentStyle.value.transform, 'scale(1.07)')
+        assert.equal(state.lifting.value, true)
         t.mock.timers.tick(599)
+        assert.equal(state.contentStyle.value.transform, 'scale(1.07)')
         await flush()
         if (scroll) state.onTouchMove({ touches: [moved], changedTouches: [moved] })
         state.onTouchEnd(lift)
@@ -292,7 +294,8 @@ test('自绘长按从原尺寸放大，提前松手可轻点，滑动取消，�
     assert.deepEqual(events, [])
     assert.deepEqual(pulses, [])
     state.onTouchStart(touch)
-    t.mock.timers.tick(700)
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(600)
     await flush()
     assert.equal(presses.length, 0)
     assert.equal(fallback.length, 1)
@@ -312,7 +315,8 @@ for (const [name, overrides] of [
         const label = name === '自定义加载文字' ? { loading: true } : {}
         const { first, events, presses, fallback, controller } = await fixture(t, [{ key: 1, label: '加载中', ...label }], overrides)
         first.state.onTouchStart(touch)
-        t.mock.timers.tick(699)
+        t.mock.timers.tick(100)
+        t.mock.timers.tick(599)
         await flush()
         assert.equal(first.state.contentStyle.value.transform, 'scale(1.07)')
         assert.equal(fallback.length, 0)

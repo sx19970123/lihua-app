@@ -2,7 +2,7 @@ import { nextTick, shallowReactive, toRaw, watch } from 'vue'
 import type { Ref, StyleValue } from 'vue'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
-import { PREVIEW_SLOP } from './popover/preview-pan'
+import { PREVIEW_SLOP } from './popover/hold'
 
 type Binding = {
 	start(value: unknown, previewRadius?: number): boolean
@@ -31,11 +31,16 @@ export function registerContext(controller: object, bind: BindContext) {
 }
 
 /** 每个触发器只绑定交互。列表项换人、禁用或离开页面时撤销旧视图的绑定。 */
-export function useContextPress(props: { popover: object, value: unknown, disabled?: boolean, rootStyle?: StyleValue, rootClass?: string },
-	anchor: Ref<UniElement | null>, suppress: () => void) {
+export function useContextPress(props: { popover: object, value: unknown, rootStyle?: StyleValue, rootClass?: string },
+	anchor: Ref<UniElement | null>, disabled: Readonly<Ref<boolean>>, suppress: () => void) {
 	let binding: Binding | null = null
 	let pressed: { id: number, x: number, y: number } | null = null
-	watch([() => props.disabled ? undefined : sources.get(toRaw(props.popover)), anchor, () => props.value],
+	/** 普通预览没有注册原生菜单，无需为列表中的每张卡订阅禁用状态。 */
+	function nativeBinding() {
+		const bind = sources.get(toRaw(props.popover))
+		return bind != null && !disabled.value ? bind : undefined
+	}
+	watch([nativeBinding, anchor, () => props.value],
 		([bind, element], _old, cleanup) => {
 			if (bind == null || element == null) return
 			let attached = true

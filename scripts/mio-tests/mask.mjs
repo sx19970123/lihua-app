@@ -778,12 +778,13 @@ for (const delay of [0, 48]) {
             uni.getWindowInfo = getWindowInfo
         })
         t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+        t.mock.method(performance, 'now', () => Date.now())
         globalThis.requestAnimationFrame = callback => setTimeout(callback, 16)
         globalThis.cancelAnimationFrame = clearTimeout
         uni.getWindowInfo = () => ({ screenHeight: 844, windowTop: 88 })
         const controller = usePopover()
         const { state } = await mount(t, 'popover', { controller }, {
-            onPageHide() {}, useBackManager() {}, useFormFactor: () => ({ ...mocks.useFormFactor(), events: ref(0) })
+            onPageHide() {}, onPageShow() {}, useBackManager() {}, useFormFactor: () => ({ ...mocks.useFormFactor(), events: ref(0) })
         }, { preview: () => h('view') })
         const layer = Promise.withResolvers()
         const rect = { left: 24, top: 160, width: 184, height: 156 }
@@ -864,6 +865,7 @@ test('对话框和弹出层交替打开时，视觉顶层先处理返回，退�
     const host = {
         WIDE_MIN: 600,
         onPageHide() {},
+        onPageShow() {},
         useFormFactor() {
             getCurrentInstance().appContext.config.globalProperties.$page = page
             return { width: ref(390), height: ref(844), events: ref(0) }

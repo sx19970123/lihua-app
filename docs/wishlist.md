@@ -4,7 +4,7 @@
 
 ## 已有源码的候选项
 
-第 9 批的 PopoverTrigger、ButtonMenu、ContextMenu 已有仓库示例。保留[检查场景](./mio-component-polish.md#第九批-菜单与预览)，后续按需评估独立发布。
+第 9 批的 ButtonMenu、ContextMenu 已有仓库示例。保留[检查场景](./mio-component-polish.md#第九批-菜单与预览)，后续按需评估独立发布。[PopoverTrigger](./mio-ui.md#长按预览) 已提前纳入首发。
 
 ## 首发组件的扩展
 

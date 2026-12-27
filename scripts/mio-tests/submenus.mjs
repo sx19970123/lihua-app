@@ -684,6 +684,35 @@ test('菜单继承应用和局部动效，显式设置可撤销，隐藏页面�
     await loaded(false)
 })
 
+test('ButtonMenu 无需转传入场属性，内置 Popover 和子菜单同步继承局部配置', async t => {
+    const targets = new Set(['WEB'])
+    const provider = await component('components/mio-config-provider/mio-config-provider', {}, [], targets)
+    const { roots, panels, menu, popover, renderTree, choose } = await menuTree(t, targets)
+    const button = await component('components/mio-button-menu/mio-button-menu', {
+        'mio-popover': popover, 'mio-menu': menu
+    }, [], targets)
+    const config = { popover: { elastic: false, duration: 400 } }
+    const menuOptions = [{ key: 'more', label: '更多', children: [{ key: 'save', label: '收藏' }] }]
+    const container = renderTree(() => h(provider, { config }, () => h(button, { text: '操作', menuOptions })))
+    const root = roots[0]
+    root.anchor.value.getBoundingClientRectAsync = async () => rect(88, 52)
+    elements(container, node => node.tag === 'mio-button')[0].click()
+    await flush()
+    // 400ms 动画的回弹峰值本应在 256ms。无回弹时，两个面板都还在减速展开。
+    t.mock.timers.tick(256)
+    const transform = root.frame.value.style.transform
+    const scale = Number(transform.slice(6, -1))
+    assert.ok(scale > 0.37 && scale < 1)
+    assert.equal(root.interactive.value, false)
+    t.mock.timers.tick(144)
+    assert.equal(root.interactive.value, true)
+    await choose(0, 0, 256)
+    assert.equal(panels[0].motionStyle.value.transform, transform)
+    assert.equal(panels[0].interactive.value, false)
+    t.mock.timers.tick(144)
+    assert.equal(panels[0].interactive.value, true)
+})
+
 const maxTint = 0.2
 for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
     const targets = new Set(platform.startsWith('APP-') ? ['APP', platform] : [platform])

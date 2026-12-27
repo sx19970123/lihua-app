@@ -112,6 +112,6 @@ export function samePlan(prev: PanelPlan | null, next: PanelPlan) {
 }
 
 /** 比较已验证的布局矩形。 */
-function sameBox(a: Box, b: Box) {
+export function sameBox(a: Box, b: Box) {
 	return a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height
 }

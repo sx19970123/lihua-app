@@ -26,6 +26,7 @@
   "mio-menu",
   "mio-modal",
   "mio-popover",
+  "mio-popover-trigger",
   "mio-motion-transition",
   "mio-progress",
   "mio-progress-circle",

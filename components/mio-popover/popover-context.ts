@@ -7,6 +7,7 @@ import type { Box } from './core/popover-layout'
 import type { PanelPlan } from './core/preview-presentation'
 import { panelStyles, previewTransform } from './core/preview-presentation'
 import { createPopoverMotion } from './core/popover-motion'
+import type { PopoverMotionOptions } from './core/popover-motion'
 import { createPopoverScroll } from './core/popover-scroll'
 import { createPopoverVisibility } from './core/popover-visibility'
 
@@ -14,7 +15,7 @@ export type Phase = 'hidden' | 'preparing' | 'measuring' | 'entering' | 'open' |
 
 /** 每个实例仅持有正在显示的请求，无需监听整份业务列表。 */
 export function createPopoverContext(page: UniPage | null, createPlatform: (target: MotionTarget) => PopoverPlatform,
-	deferPreviewRelease: boolean) {
+	deferPreviewRelease: boolean, motionOptions: () => PopoverMotionOptions) {
 	const anchor = ref<UniElement | null>(null)
 	const layer = ref<UniElement | null>(null)
 	const frame = ref<UniElement | null>(null)
@@ -42,8 +43,7 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 		const current = request.value
 		if (value.preview == null || current == null || plan == null || !('preview' in plan)) {
 			lastDim = 0
-			const limit = plan?.maxScale
-			platform.write(limit != null && value.scale > limit ? { ...value, scale: limit } : value)
+			platform.write(value)
 			return
 		}
 		const transform = previewTransform(plan, value.preview, current.scale)
@@ -54,14 +54,14 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 			lastDim = value.preview.mask
 			syncMask()
 		}
-	})
+	}, motionOptions, placement)
 	const scroll = createPopoverScroll(placement)
 	const ctx = { page, anchor, dynamicAnchor, layer, frame, viewport, body, preview, mask, request, widthLimit, placement, phase, motion, scroll, bounds, branches }
 	const visibility = createPopoverVisibility(ctx, deferPreviewRelease)
 
-	/** 只有空闲的宿主可以接收新卡片。 */
+	/** 接受预览前检查原卡尺寸和缩放比例。 */
 	function accept(next: MioPopoverRequest) {
-		if (rendered.value || !validBox(next.rect) || !Number.isFinite(next.scale) || next.scale <= 0) return false
+		if (!visibility.available() || !validBox(next.rect) || !Number.isFinite(next.scale) || next.scale <= 0) return false
 		if (next.previewScale != null && (!Number.isFinite(next.previewScale) || next.previewScale <= 0)) return false
 		request.value = next
 		return true
@@ -76,16 +76,14 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 
 	const host: MioPopoverHost = {
 		openAt(next) {
-			if (rendered.value) return false
+			if (!visibility.available()) return false
 			dynamicAnchor.value = next
-			visibility.open()
-			return true
+			return visibility.open()
 		},
 		refresh: visibility.refresh,
 		open(next) {
 			if (phase.value === 'preparing' ? request.value !== next : !accept(next)) return false
-			visibility.open()
-			return true
+			return visibility.open()
 		},
 		close: visibility.close,
 		cancel(target) {

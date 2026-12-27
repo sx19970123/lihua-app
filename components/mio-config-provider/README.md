@@ -76,6 +76,8 @@ export function createApp() {
 | [MotionTransition](../mio-motion-transition/types.ts) | `motionTransition.motion`、`frameRate`。仅必要动效时直接显隐，刷新率在起播时读取。预设、进退场开关、显隐和全屏由实例控制 |
 | [Collapse](../../docs/mio-ui.md#折叠容器) | `collapse.motion`、`collapse.duration`、`collapse.stiffness`、`collapse.damping`、`collapse.velocity`。展开状态、保留高度、首次播放和插槽销毁由实例控制 |
 | [Mask](../mio-mask/types.ts) | `mask.motion`。仅必要动效时跳过自动渐变，保留跟手进度和点击拦截。显隐、透明、零进度拦截、覆盖范围、时长和曲线由实例控制 |
+| [Popover](../../docs/mio-ui.md#普通弹出层与动态锚点) | `popover.contentWidth` 以 px 设置，0 恢复自适应。`popover.elastic` 默认开启，`popover.duration` 默认 250ms，0 仅跳过面板入场。子菜单共享这两项设置。`popover.motion` 为 `essential` 时跳过开合和预览动效，保留滑选和原卡交接 |
+| [PopoverTrigger](../../docs/mio-ui.md#长按预览) | `popoverTrigger.disabled` 只关闭长按，`popoverTrigger.haptic` 控制自绘长按确认时的轻震，`popoverTrigger.motion` 控制原卡浮起和回落。卡片和弹层可通过公共 `motion` 一起减少动效 |
 | [Tag](../mio-tag/types.ts) | `size`、`round`、`variant`、`color`、`opticalAlignment`、`motion`。显式空色和 false 优先，选中、关闭与显隐由实例控制 |
 | [TagGroup](../mio-tag-group/types.ts) | 子项继承 `tag`，间距继承 `space.gap`。没有独立的 `tagGroup` 配置键。选项和组的显式外观依次优先，数量限制和锁定状态由实例管理 |
 | [Badge](../mio-badge/types.ts) | `motion`、`frameRate`、`max`、`showZero`、`bordered`。默认上限 99、隐藏数字零、关闭描边，显式 0 和 false 优先 |

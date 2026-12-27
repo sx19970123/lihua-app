@@ -23,6 +23,8 @@ export function createContextPanel(session: ContextSession, hasPreview: () => bo
 		if (item == null) return false
 		const request: MioPopoverRequest = {
 			...source,
+			// 预排版时原卡仍在放大，保留触发器的实时交接比例。
+			get scale() { return source.scale },
 			previewScale: source.previewScale ?? HOLD_PREVIEW_SCALE,
 			onPreview(event) {
 				if (current?.request !== request) return

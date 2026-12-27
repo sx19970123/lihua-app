@@ -239,7 +239,7 @@ async function trigger(t) {
         close() {}
     })
     const { state, props } = await mount(t, 'popover-trigger', { popover, value: 1 }, {
-        onPageHide(fn) { hide = fn }
+        onPageHide(fn) { hide = fn }, onPageShow() {}
     }, {}, weixin)
     state.anchor.value = { getBoundingClientRectAsync: async () => ({ left: 0, top: 80, width: 320, height: 80 }) }
     function blocked() {

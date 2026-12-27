@@ -1,12 +1,20 @@
+import { computed } from 'vue'
+import type { Ref } from 'vue'
+import { clock } from '@/shared/mio/motion/core/clock'
+import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
+import { MIO_GAP_SM } from '@/utils/mio/tokens'
+import type { Placement } from './popover-layout'
+
 // 时间单位 ms。缩放先快速展开，过冲后平缓落定，内容比底色稍晚出现。
 const MOTION = {
 	start: 0.37, near: 0.94, peak: 1.027, end: 0.8,
-	fastMs: 100, peakMs: 200, enterMs: 350, leaveMs: 110,
+	peakMs: 160, enterMs: 250, leaveMs: 110, resumeMs: 80,
 	fadeMs: 90, contentDelay: 30
 }
 
 const PREVIEW = { menuDelay: 48, liftMs: 300, dimMs: 180, returnMs: 220 }
 
+export type PopoverMotionOptions = { instant: boolean, elastic: boolean, duration?: number }
 export type LiftFrame = { lift: number, press: number, mask: number }
 export type MotionFrame = { scale: number, opacity: number, content: number, preview?: LiftFrame }
 
@@ -20,32 +28,40 @@ function ratio(elapsed: number, duration: number): number {
 	return Math.min(1, Math.max(0, elapsed / duration))
 }
 
-/** 三次曲线衔接快速展开、减速和轻微回落，起点可承接尚未完成的退场。 */
-export function enterScale(ms: number, from: number): number {
+/** 上下两端中离原点更远的一端最多回弹一个边距。提前确定峰值，逐帧截断会在峰顶停顿。 */
+function panelPeak(panel: Placement | null | undefined): number {
+	if (panel == null) return MOTION.peak
+	const reach = Math.max(panel.originY, panel.height - panel.originY)
+	return Math.min(MOTION.peak, 1 + MIO_GAP_SM / reach, panel.maxScale ?? MOTION.peak)
+}
+
+/** 无回弹时用完整入场时间减速至原尺寸，不在峰值处停等。 */
+export function enterScale(ms: number, from: number, peak = MOTION.peak): number {
 	const m = MOTION
-	if (ms < m.fastMs) {
-		const t = 1 - ratio(ms, m.fastMs)
-		return m.near - (m.near - from) * t * (0.3 + 0.7 * t)
-	}
-	if (ms < m.peakMs) {
-		const t = 1 - ratio(ms - m.fastMs, m.peakMs - m.fastMs)
-		return m.peak - (m.peak - m.near) * t * t
+	const riseMs = peak > 1 ? m.peakMs : m.enterMs
+	if (ms < riseMs) {
+		// 混合二次和三次缓出，短菜单约 96ms 展开到 94%。
+		const t = 1 - ratio(ms, riseMs)
+		return from + (peak - from) * (1 - t * t * (0.7 + 0.3 * t))
 	}
 	const t = ratio(ms - m.peakMs, m.enterMs - m.peakMs)
-	return m.peak + (1 - m.peak) * t * t * (3 - 2 * t)
+	return peak + (1 - peak) * t * t * (3 - 2 * t)
 }
 
 /** 让缩放、面板透明度与内容透明度共享时钟。 */
-export function motionFrame(open: boolean, from: MotionFrame, ms: number): MotionFrame {
+export function motionFrame(open: boolean, from: MotionFrame, ms: number, peak = MOTION.peak, enterMs = MOTION.enterMs): MotionFrame {
 	const m = MOTION
 	if (open) {
+		// 面板各阶段等比调整。负值表示预览仍在抬起，零时长也要等到菜单开始时再落位。
+		const elapsed = ms < 0 ? 0 : ms >= enterMs ? m.enterMs : ms / enterMs * m.enterMs
+		// 刚开始收起就重开时，已接近原尺寸的面板直接归位。
 		const scale = from.scale >= m.near
-			? from.scale + (1 - from.scale) * ratio(ms, m.fastMs)
-			: enterScale(ms, from.scale)
+			? from.scale + (1 - from.scale) * ratio(elapsed, m.resumeMs)
+			: enterScale(elapsed, from.scale, peak)
 		return {
 			scale,
-			opacity: from.opacity + (1 - from.opacity) * ratio(ms, m.fadeMs),
-			content: from.content + (1 - from.content) * ratio(ms - m.contentDelay, m.fadeMs)
+			opacity: from.opacity + (1 - from.opacity) * ratio(elapsed, m.fadeMs),
+			content: from.content + (1 - from.content) * ratio(elapsed - m.contentDelay, m.fadeMs)
 		}
 	}
 	const t = ratio(ms, m.leaveMs)
@@ -57,9 +73,9 @@ export function motionFrame(open: boolean, from: MotionFrame, ms: number): Motio
 }
 
 /** 预览先抬起，菜单稍后展开。反向时从当前帧回到原卡，不重播按压。 */
-export function previewFrame(open: boolean, from: MotionFrame, ms: number): MotionFrame {
+export function previewFrame(open: boolean, from: MotionFrame, ms: number, peak = MOTION.peak, enterMs = MOTION.enterMs): MotionFrame {
 	const start = from.preview ?? { lift: 0, press: 1, mask: 0 }
-	const panel = motionFrame(open, from, open ? Math.max(0, ms - PREVIEW.menuDelay) : ms)
+	const panel = motionFrame(open, from, open ? ms - PREVIEW.menuDelay : ms, peak, enterMs)
 	const t = ratio(ms, open ? PREVIEW.liftMs : PREVIEW.returnMs)
 	const progress = open ? 1 - Math.pow(1 - t, 3) : t * t * (3 - 2 * t)
 	const dim = ratio(ms, open ? PREVIEW.dimMs : PREVIEW.returnMs)
@@ -72,32 +88,33 @@ export function previewFrame(open: boolean, from: MotionFrame, ms: number): Moti
 }
 
 /** 切换方向保留当前画面，只有最后一轮动画可以通知完成。 */
-export function createPopoverMotion(write: (frame: MotionFrame) => void) {
+export function createPopoverMotion(write: (frame: MotionFrame) => void, options: () => PopoverMotionOptions,
+	placement: Readonly<Ref<Placement | null | undefined>>) {
+	const peak = computed(() => panelPeak(placement.value))
 	let current = initialFrame()
-	let frameId: number | null = null
-	let generation = 0
+	let track: ReturnType<typeof createNumberTrack> | undefined
+	let finish: (() => void) | undefined
+	let detach: (() => void) | undefined
 
-	/** 释放未执行的下一帧。 */
+	/** 释放开合轨道和 Android 尚未完成的原卡交接。 */
 	function cancel() {
-		generation++
-		if (frameId == null) return
-		// #ifdef APP || WEB
-		cancelAnimationFrame(frameId)
-		// #endif
-		// #ifndef APP || WEB
-		clearTimeout(frameId)
-		// #endif
-		frameId = null
+		finish = undefined
+		track?.cancel()
+		detach?.()
+		detach = undefined
 	}
 
-	/** 退场交接和动画共用一条可取消的帧队列。 */
+	/** 原卡交接只订阅一帧，时钟不可用时同步完成。 */
 	function nextFrame(callback: () => void) {
-		// #ifdef APP || WEB
-		frameId = requestAnimationFrame(callback)
-		// #endif
-		// #ifndef APP || WEB
-		frameId = setTimeout(callback, 16)
-		// #endif
+		try {
+			detach = clock.subscribe(() => {
+				detach?.()
+				detach = undefined
+				callback()
+			})
+		} catch {
+			callback()
+		}
 	}
 
 	/** 新一轮挂载前清除上次的终态。 */
@@ -108,31 +125,43 @@ export function createPopoverMotion(write: (frame: MotionFrame) => void) {
 		write({ scale: 1, opacity: 0, content: 0 })
 	}
 
-	/** 每帧只写视觉属性，定位结果在动画期间保持不变。 */
+	/** 面板、预览、遮罩和滑选命中共用一条 Motion 时间线。 */
 	function play(open: boolean, done: () => void, preview = false) {
 		cancel()
-		const run = generation
 		const from = current
-		const duration = preview ? (open ? MOTION.enterMs + PREVIEW.menuDelay : PREVIEW.returnMs)
-			: (open ? MOTION.enterMs : MOTION.leaveMs)
+		// 本轮沿用起播时的面板偏好。预览抬起和退场仍按各自的时长播放。
+		const { instant, elastic, duration: custom } = options()
+		const enterMs = custom != null && Number.isFinite(custom) && custom >= 0 ? custom : MOTION.enterMs
+		const duration = preview ? (open ? Math.max(PREVIEW.liftMs, enterMs + PREVIEW.menuDelay) : PREVIEW.returnMs)
+			: (open ? enterMs : MOTION.leaveMs)
 		const sample = preview ? previewFrame : motionFrame
-		const start = Date.now()
-		/** 用真实经过的时长补偿掉帧。 */
-		function tick() {
-			if (run !== generation) return
-			frameId = null
-			const elapsed = Math.max(0, Date.now() - start)
-			current = sample(open, from, elapsed)
+
+		/** 从最后一次实际绘制的帧接续。 */
+		function render(elapsed: number) {
+			current = sample(open, from, elapsed, elastic ? peak.value : 1, enterMs)
 			write(current)
-			if (run !== generation) return
-			if (elapsed >= duration) {
-				done()
-				return
-			}
-			nextFrame(tick)
 		}
-		tick()
+		/** 写入末帧时可能已经被另一轮开合接管。 */
+		function complete() {
+			if (finish !== settle) return
+			finish = undefined
+			done()
+		}
+		/** 必要动效直接落位，仍执行当前方向的完成通知。 */
+		function settle() {
+			track?.cancel()
+			render(duration)
+			complete()
+		}
+		finish = settle
+		if (instant || duration === 0) return settle()
+		track ??= createNumberTrack()
+		try {
+			track.play(duration, render, complete)
+		} catch {
+			if (finish === settle) settle()
+		}
 	}
 
-	return { play, reset, cancel, nextFrame, sync: () => write(current), lift: () => current.preview?.lift ?? 0 }
+	return { play, reset, cancel, nextFrame, settle: () => finish?.(), sync: () => write(current), lift: () => current.preview?.lift ?? 0 }
 }

@@ -22,6 +22,8 @@ import type { ListItemConfig } from '@/components/mio-list-item/types'
 import type { MaskConfig } from '@/components/mio-mask/types'
 import type { MenuConfig } from '@/components/mio-menu/types'
 import type { ModalConfig } from '@/components/mio-modal/types'
+import type { PopoverConfig } from '@/components/mio-popover/types'
+import type { PopoverTriggerConfig } from '@/components/mio-popover-trigger/types'
 import type { ButtonConfig } from '@/components/mio-button/types'
 import type { SwitchConfig } from '@/components/mio-switch/types'
 import type { WithPlatform } from './platform'
@@ -50,6 +52,8 @@ export interface MioComponentConfig {
 	mask?: WithPlatform<MaskConfig>
 	menu?: WithPlatform<MenuConfig>
 	modal?: WithPlatform<ModalConfig>
+	popover?: WithPlatform<PopoverConfig>
+	popoverTrigger?: WithPlatform<PopoverTriggerConfig>
 	button?: WithPlatform<ButtonConfig>
 	switch?: WithPlatform<SwitchConfig>
 	avatar?: WithPlatform<AvatarConfig>

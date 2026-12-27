@@ -18,6 +18,23 @@ const scope = createMioConfigScope(() => ({ size: 'medium', button: { round: fal
 const key: InjectionKey<MioConfigScope> = MIO_CONFIG_KEY
 provide(key, scope)
 const global = useMioConfig()
+const popover = useMioComponentConfig('popover')
+const panelWidth: number | undefined = popover.get('contentWidth')
+const panelMotion: 'full' | 'essential' | undefined = popover.get('motion')
+const panelElastic: boolean | undefined = popover.get('elastic')
+const panelDuration: number | undefined = popover.get('duration')
+// @ts-expect-error 面板根样式只作用于实例
+popover.get('rootStyle')
+// @ts-expect-error 脚本数值轨道不申请平台刷新率
+popover.get('frameRate')
+const trigger = useMioComponentConfig('popoverTrigger')
+const holdDisabled: boolean | undefined = trigger.get('disabled')
+const holdHaptic: boolean | undefined = trigger.get('haptic')
+const holdMotion: 'full' | 'essential' | undefined = trigger.get('motion')
+// @ts-expect-error 触发器不控制弹层宽度
+trigger.get('contentWidth')
+// @ts-expect-error 按压轨道使用共享时钟
+trigger.get('frameRate')
 const menu = useMioComponentConfig('menu')
 const menuMotion: 'full' | 'essential' | undefined = menu.get('motion')
 // @ts-expect-error 揭示参数只能由实例传入

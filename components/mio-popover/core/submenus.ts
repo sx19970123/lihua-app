@@ -150,9 +150,10 @@ export function createSubmenus(ctx: ReturnType<typeof createPopoverContext>) {
 		if (returningId.value != null || (ctx.phase.value !== 'open' && ctx.phase.value !== 'entering')) return
 		cancelPending()
 		const deliver = stack.value[0]?.branch.select ?? notify
-		const close = option.closeOnSelect !== false
+		// 选中回调可以同步关掉当前面板，并在同一个宿主上打开下一项。
+		const close = option.closeOnSelect === false ? undefined : ctx.visibility.slotClose.value
 		deliver(option)
-		if (close) ctx.visibility.close()
+		close?.()
 	}
 
 	/** 关闭后丢弃所有业务引用和未完成的分支请求。 */

@@ -1,11 +1,16 @@
 import { watch } from 'vue'
 import { readElementRect, validBox } from '@/utils/mio/components/measure'
 import type { ElementBox as Bounds } from '@/utils/mio/components/measure'
-import { PREVIEW_SLOP } from './preview-pan'
-import type { PreviewPan } from './preview-pan'
+import { PREVIEW_SLOP } from './hold'
 import type { Selection, SlideTarget } from './menu'
 
 type Point = { clientX: number, clientY: number, screenX: number, screenY: number }
+
+/** 触发器只传递位移，回弹轨道由展示预览的面板持有。 */
+type PreviewPan = {
+	move(dx: number, dy: number, slop?: number): void
+	release(): void
+}
 
 /** 插槽补测可能落在开场动画中。用同一帧的外壳和列表还原原尺寸，保留菜单周围的留白。 */
 async function readRelativeBounds(element: UniElement | null, frame: UniElement, panel: Bounds) {

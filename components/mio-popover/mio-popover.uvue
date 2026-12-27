@@ -7,7 +7,7 @@
 	<!-- 安卓复用定位层，按本次层号重建遮罩和内容，避免沿用旧触点。 -->
 	<view v-if="keepLayer || rendered" :key="keepLayer ? 0 : overlayLayer" ref="layer" class="mio-popover-layer"
 		:class="{ 'mio-popover-inactive': !blocking }" :style="{ zIndex: overlayLayer }"
-		@touchstart="cancelSlide" @click.stop="drag.click">
+		@touchstart="cancelSlide" @click.stop="onLayerClick">
 		<mio-mask v-if="blocking" :key="'mask-' + overlayLayer" ref="mask"
 			:contained="isAndroid" :visible="transparentMask" :transparent="transparentMask"
 			:duration="0" @click="close" />
@@ -35,7 +35,7 @@
 							@touchstart="onTouchStart" @touchmove.stop @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 							<view class="mio-popover-flow">
 								<view ref="body" class="mio-popover-body" :style="[contentBounds, bodyStyle]">
-									<slot :value="slotValue" :close="close" />
+									<slot :value="slotValue" :close="slotClose" />
 								</view>
 							</view>
 						</scroll-view>
@@ -49,7 +49,7 @@
 		<!-- 子面板与定位组同级，宽度和触区不受父菜单滚动视口裁剪。 -->
 		<popover-submenu v-for="(id, index) in ids" :key="id" :panel-id="id"
 			:order="1001 + index" :child-id="ids[index + 1] ?? null" :glass="props.glass"
-			:leaving="submenus.isLeaving(id)"
+			:leaving="submenus.isLeaving(id)" :motion-options="motionOptions"
 			@back="submenus.back" @returned="submenus.returned" />
 	</view>
 </template>
@@ -70,6 +70,8 @@
 	import type { BindPopoverSlide } from '@/shared/mio/popover/menu'
 	import { POPOVER_MENU_KEY, POPOVER_INTERACTIVE_KEY, POPOVER_SCROLLABLE_KEY, POPOVER_SLIDE_KEY } from '@/shared/mio/popover/menu'
 	import { useBackManager } from '@/utils/mio/components/back-manager'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { useFormFactor } from '@/utils/mio/form-factor'
 	import PopoverSurface from './parts/popover-surface.uvue'
@@ -78,10 +80,10 @@
 	import { createSubmenus, SUBMENU_PANELS } from './core/submenus'
 	import { createPreviewDrag } from './core/preview-drag'
 	import { createPopoverContext } from './popover-context'
-	import type { MioPopoverHost, MioPopoverProps } from './types'
+	import type { MioPopoverExpose, MioPopoverHost, MioPopoverProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
-	const props = defineProps<MioPopoverProps>()
+	const props = withDefaults(defineProps<MioPopoverProps>(), { elastic: undefined })
 	const slots = defineSlots<{
 		anchor(props: { open: () => void, close: () => void, toggle: () => void }): unknown
 		preview(props: { value: unknown }): unknown
@@ -97,7 +99,16 @@
 	// #ifndef APP-ANDROID
 	const isAndroid = false
 	// #endif
-	const ctx = createPopoverContext(page, createPlatform, isAndroid)
+	const config = useMioComponentConfig('popover')
+	const contentWidth = computed(() => props.contentWidth ?? config.get('contentWidth'))
+	const reduced = useReducedMotion()
+	const instant = computed(() => reduced.value || (props.motion ?? config.get('motion')) === 'essential')
+	const motionOptions = computed(() => ({
+		instant: instant.value,
+		elastic: props.elastic ?? config.get('elastic') ?? true,
+		duration: props.duration ?? config.get('duration')
+	}))
+	const ctx = createPopoverContext(page, createPlatform, isAndroid, () => motionOptions.value)
 	const { anchor, layer, frame, viewport, body, preview, dragEl, mask, request, phase, rendered, layout } = ctx
 	const { frameStyle, bodyStyle, previewStyle, dragStyle } = ctx.platform
 	const { scrollable, onTouchStart, onTouchEnd, onTouchCancel } = ctx.scroll
@@ -154,12 +165,21 @@
 		transparentMask.value = request.value == null
 		overlayLayer.value = nextOverlayLayer()
 	}, { flush: 'sync' })
-	const { open, close, toggle, refresh, dismiss } = ctx.visibility
-	const drag = createPreviewDrag(ctx.platform.shift, close, () => request.value?.slide, () => interactive.value)
-	/** 遮罩点击只收起。卡片拖动产生的合成点击和退场期间的重复点击不提交。 */
+	const { open, close, slotClose, toggle, refresh, dismiss } = ctx.visibility
+	defineExpose<MioPopoverExpose>({ refresh })
+	const drag = createPreviewDrag(ctx.platform.shift, () => request.value?.slide, () => interactive.value, () => instant.value)
+	watch(instant, skip => {
+		if (!skip) return
+		drag.pan.reset()
+		ctx.motion.settle()
+	}, { flush: 'sync' })
+	/** 松手落在定位组的留白时也要跳过拖动产生的合成点击。 */
+	function onLayerClick() {
+		if (drag.click()) close()
+	}
+	/** 卡片拖动产生的合成点击和退场期间的重复点击不提交。 */
 	function onPreviewClick() {
-		const current = phase.value === 'open' ? request.value : null
-		if (drag.click()) current?.onPreview?.('click')
+		if (drag.click()) ctx.visibility.clickPreview()
 	}
 	watch(ctx.phase, phase => {
 		if (phase === 'entering') request.value?.slide?.bindDrag(drag.pan)
@@ -195,12 +215,12 @@
 	const formFactor = useFormFactor()
 	// 直接约束量测节点，窄窗口下菜单及各级子层沿用同一可用宽度。
 	const contentBounds = computed(() => {
-		const width = props.contentWidth
+		const width = contentWidth.value
 		const limit = ctx.widthLimit.value
 		if (width != null && Number.isFinite(width) && width > 0) return { width: Math.min(width, limit ?? width) + 'px' }
 		return limit == null ? {} : { maxWidth: limit + 'px' }
 	})
-	watch([formFactor.events, surfaceStyle, () => props.rootClass, () => props.contentWidth, () => props.anchorBlock],
+	watch([formFactor.events, surfaceStyle, () => props.rootClass, contentWidth, () => props.anchorBlock],
 		refresh, { flush: 'post' })
 	// #ifdef MP-WEIXIN
 	provide(POPOVER_REFRESH_KEY, refresh)
@@ -217,8 +237,9 @@
 	})
 	// #endif
 	useBackManager(() => blocking.value, () => 'close', submenus.back, OVERLAY_PRIORITY)
-	onPageHide(dismiss)
-	onBeforeUnmount(dismiss)
+	onPageHide(ctx.visibility.suspend)
+	onPageShow(ctx.visibility.resume)
+	onBeforeUnmount(ctx.visibility.suspend)
 </script>
 
 <style lang="scss" scoped>

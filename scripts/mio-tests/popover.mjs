@@ -14,6 +14,10 @@ const { motionFrame, previewFrame } = await import(mioSource('components/mio-pop
 const { createPreviewSlide } = await import(mioSource('shared/mio/popover/slide.ts'))
 const { POPOVER_SCROLLABLE_KEY, usePopoverScrollable } = await import(mioSource('shared/mio/popover/menu.ts'))
 
+// 锁定体验目标，布局和点击用例都按同一入场时刻检查。
+const peakMs = 160
+const enterMs = 250
+
 // 创建页面逻辑像素坐标下的矩形。
 function box(left, top, width, height) {
     return { left, top, width, height }
@@ -65,32 +69,55 @@ test('弹出层的底部避让只扣除覆盖在页面上的安全区和悬浮�
     assert.deepEqual(readPopoverArea(box(0, 0, 390, 756), page), box(8, 8, 374, 656))
 })
 
-test('弹出层先显底色再显内容，轻微放大后落定，收起时同步淡出', () => {
+test('弹出层先显底色再显内容，展开持续减速，轻微放大后平滑回落', () => {
     const start = { scale: 0.37, opacity: 0, content: 0 }
     const at30 = motionFrame(true, start, 30)
     assert.ok(at30.opacity > 0)
     assert.equal(at30.content, 0)
-    assert.equal(motionFrame(true, start, 100).scale, 0.94)
-    assert.equal(motionFrame(true, start, 200).scale, 1.027)
-    const end = motionFrame(true, start, 350)
+    assert.equal(motionFrame(true, start, 120).content, 1)
+    // 等间隔观察缩放增量，避免快展开与过冲衔接时再次加速。
+    let previous = start.scale, step = Infinity
+    for (let ms = 8; ms <= peakMs; ms += 8) {
+        const { scale } = motionFrame(true, start, ms)
+        assert.ok(scale > previous && scale - previous < step, ms + 'ms')
+        if (ms === 96) assert.ok(scale > 0.93 && scale < 0.95)
+        step = scale - previous
+        previous = scale
+    }
+    assert.equal(previous, 1.027)
+    const midway = motionFrame(true, start, (peakMs + enterMs) / 2)
+    assert.ok(Math.abs(midway.scale - 1.0135) < 1e-6)
+    const end = motionFrame(true, start, enterMs)
     assert.deepEqual(end, { scale: 1, opacity: 1, content: 1 })
     assert.deepEqual(motionFrame(false, end, 110), { scale: 0.8, opacity: 0, content: 0 })
 })
 
+test('退场刚开始就重开，接续当前画面，80ms 内归位且不再过冲', () => {
+    const closing = motionFrame(false, { scale: 1, opacity: 1, content: 1 }, 48)
+    assert.deepEqual(motionFrame(true, closing, 0), closing)
+    const halfway = motionFrame(true, closing, 40)
+    assert.ok(halfway.scale > closing.scale && halfway.scale < 1)
+    assert.equal(motionFrame(true, closing, 80).scale, 1)
+    assert.equal(motionFrame(true, closing, peakMs).scale, 1)
+})
+
 // 用可控的异步量测和帧时钟挂载组件，页面与浮层有一段坐标偏移。
-async function fixture(t, controller, targets) {
+async function fixture(t, controller, targets, page) {
     const original = uni.getWindowInfo
     const raf = globalThis.requestAnimationFrame
     const cancel = globalThis.cancelAnimationFrame
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
     uni.getWindowInfo = () => ({ screenHeight: 844, windowTop: 88 })
     globalThis.requestAnimationFrame = callback => setTimeout(callback, 16)
     globalThis.cancelAnimationFrame = id => clearTimeout(id)
     const events = ref(0)
-    let hide
+    let hide, show
     const provided = new Map()
     const { state, props, unmount } = await mount(t, 'popover', { controller }, {
+        getCurrentInstance: () => ({ proxy: { $page: page } }),
         onPageHide(callback) { hide = callback },
+        onPageShow(callback) { show = callback },
         provide(key, value) { provided.set(key, value) },
         useFormFactor: () => ({ width: ref(390), events }),
         useBackManager() {}
@@ -118,7 +145,7 @@ async function fixture(t, controller, targets) {
             style: { setProperty(name, value) { style[key + '.' + name] = value } }
         }
     }
-    return { state, props, events, rects, style, hide, unmount, provided, dim }
+    return { state, props, events, rects, style, hide, show, unmount, provided, dim }
 }
 
 // 新平台默认绑定样式，只有直接写元素的适配器才需要重挂补帧。
@@ -268,7 +295,7 @@ test('弹出层定位包含描边，退场中重开沿用当前缩放，窗口�
 })
 
 test('晚回的量测不影响下一次打开，页面隐藏、量测超时及卸载均释放浮层', async t => {
-    const { state, rects, hide, unmount } = await fixture(t)
+    const { state, rects, hide, show, unmount } = await fixture(t)
     const late = Promise.withResolvers()
     rects.body = late.promise
     state.open()
@@ -282,6 +309,7 @@ test('晚回的量测不影响下一次打开，页面隐藏、量测超时及�
     assert.equal(state.ctx.placement.value.width, 154)
     hide()
     assert.equal(state.rendered.value, false)
+    show()
     rects.body = new Promise(() => {})
     state.open()
     await flush()
@@ -426,6 +454,7 @@ test('弹出层在触摸中收起后重新量测，旧手势和上次滚动状�
     const long = await expectScroll(host, true)
     long.onTouchstart({ touches: [{ identifier: 0 }], changedTouches: [] })
     hide()
+    host.show()
     rects.body.height = 90
     state.open()
     await flush()
@@ -506,6 +535,65 @@ function card(value, rect = box(208, 160, 156, 188)) {
         setHidden: state => hidden.push(state)
     }
 }
+
+test('入场中调整回弹和时长从下次生效，非法时长回退到默认值', async t => {
+    const { state, style, props } = await fixture(t)
+    for (const duration of [-1, NaN, Infinity]) {
+        props.duration = duration
+        props.elastic = true
+        state.open()
+        await flush()
+        t.mock.timers.tick(64)
+        props.duration = 0
+        props.elastic = false
+        t.mock.timers.tick(peakMs - 64)
+        assert.equal(style['frame.transform'], 'scale(1.027)')
+        t.mock.timers.tick(enterMs - peakMs - 16)
+        assert.equal(state.interactive.value, false)
+        t.mock.timers.tick(16)
+        assert.equal(state.interactive.value, true)
+        state.close()
+        t.mock.timers.tick(110)
+    }
+    state.open()
+    await flush()
+    assert.equal(state.interactive.value, true)
+    assert.equal(style['frame.transform'], 'scale(1)')
+})
+
+test('长按菜单的时长只改变面板入场，零时长仍等原卡抬起，长时长等面板落定', async t => {
+    const controller = usePopover()
+    const { state, props, style, dim } = await fixture(t, controller)
+    for (const duration of [0, 400]) {
+        props.duration = duration
+        props.elastic = false
+        const item = card(duration)
+        assert.ok(controller.open(item))
+        await flush()
+        t.mock.timers.tick(32)
+        assert.equal(style['frame.opacity'], '0')
+        assert.deepEqual(item.hidden, [true])
+        t.mock.timers.tick(16)
+        assert.equal(style['frame.opacity'], duration === 0 ? '1' : '0')
+        assert.ok(dim.at(-1) > 0 && dim.at(-1) < 1)
+        t.mock.timers.tick(300 - 48 - 16)
+        assert.equal(state.interactive.value, false)
+        t.mock.timers.tick(16)
+        assert.match(style['preview.transform'], /scale\(1\.03\)/)
+        if (duration > 0) {
+            assert.equal(state.interactive.value, false)
+            const scale = Number(style['frame.transform'].match(/scale\((.+)\)/)[1])
+            assert.ok(scale > 0.37 && scale < 1)
+            t.mock.timers.tick(48 + duration - 300)
+        }
+        assert.equal(state.interactive.value, true)
+        assert.equal(style['frame.transform'], 'scale(1)')
+        controller.close()
+        await flush()
+        t.mock.timers.tick(220)
+        assert.deepEqual(item.hidden, [true, false])
+    }
+})
 
 test('列表共用一个控制器，预览与菜单同层，交接后原卡保留占位，退回后可换另一张', async t => {
     const controller = usePopover()
@@ -589,7 +677,7 @@ test('底部卡片抬起、退回或中途取消时，菜单顶边始终跟随�
 
 test('无效位置和迟到的副本量测均不能留下隐藏的原卡', async t => {
     const controller = usePopover()
-    const { state, rects, hide, props } = await fixture(t, controller)
+    const { state, rects, hide, show, props } = await fixture(t, controller)
     assert.equal(controller.open(card(1, box(0, 0, 0, 10))), false)
     assert.equal(controller.open({ ...card(2), scale: NaN }), false)
     const copy = rects.preview
@@ -617,6 +705,7 @@ test('无效位置和迟到的副本量测均不能留下隐藏的原卡', async
     await flush()
     hide()
     assert.deepEqual(c.hidden, [true, false])
+    show()
     props.controller = usePopover()
     await flush()
     assert.equal(controller.open(a), false)
@@ -716,7 +805,7 @@ async function heldCard(t, { bottom = false, rows = 3, earlyMove = false, waitFo
     const pulses = []
     t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
     const anchor = box(24, bottom ? 620 : 160, 156, 188)
-    const trigger = await mount(t, 'popover-trigger', { popover, value: { watched: 8, total: 12 } }, { onPageHide() {} }, {}, targets)
+    const trigger = await mount(t, 'popover-trigger', { popover, value: { watched: 8, total: 12 } }, { onPageHide() {}, onPageShow() {} }, {}, targets)
     trigger.state.anchor.value = { getBoundingClientRectAsync: async () => anchor }
     const layer = rects.layer
     const delay = Promise.withResolvers()
@@ -1130,7 +1219,7 @@ function shiftOf(style) {
     return offsetOf(style)[0]
 }
 
-// 弹簧按每一帧的间隔积分，逐帧推进模拟时钟。
+// 逐帧推进预览卡片的回弹。
 function settleSpring(t) {
     for (let i = 0; i < 32; i++) t.mock.timers.tick(16)
 }
@@ -1669,6 +1758,52 @@ test('退场量测失败沿用原位置，按时恢复原卡和释放遮罩', as
     assert.equal(state.rendered.value, false)
 })
 
+// 同一个菜单贴近不同边缘，观察实际绘制的缩放，避免只测曲线而漏掉渲染时的截断。
+for (const [side, anchorY, width] of [['向上', 820, 340], ['向下', 120, 340], ['侧向', 320, 208]]) {
+    test(side + '展开长菜单时，远端回弹不超过 8px，峰值前后连续移动', async t => {
+        const { state, rects, style } = await fixture(t)
+        rects.anchor = box(32, anchorY, 88, 24)
+        rects.body = box(0, 0, width, 1200)
+        state.open()
+        await flush()
+        const { originY, height } = state.ctx.placement.value
+        const reach = Math.max(originY, height - originY)
+        const sample = elapsed => {
+            t.mock.timers.tick(elapsed)
+            return Number(style['frame.transform'].slice(6, -1))
+        }
+        const before = sample(peakMs - 16)
+        const peak = sample(16)
+        const after = sample(16)
+        assert.ok(before < peak && peak > after && after > 1)
+        assert.ok((peak - 1) * reach <= 8 + 1e-6)
+        const halfway = sample((enterMs - peakMs) / 2 - 16)
+        assert.ok(Math.abs(halfway - (peak + 1) / 2) < 1e-6)
+        assert.equal(sample((enterMs - peakMs) / 2), 1)
+        assert.equal(state.ctx.phase.value, 'open')
+    })
+}
+
+test('长菜单回弹到峰值时收起，下一帧就从画面上的比例开始缩小', async t => {
+    const { state, rects } = await fixture(t, undefined, new Set(['APP', 'APP-ANDROID']))
+    rects.anchor = box(32, 820, 88, 24)
+    rects.body = box(0, 0, 340, 1200)
+    state.open()
+    await flush()
+    t.mock.timers.tick(peakMs)
+    const scale = () => Number(state.frameStyle.value.transform.slice(6, -1))
+    const peak = scale()
+    state.close()
+    assert.equal(scale(), peak)
+    t.mock.timers.tick(16)
+    const closing = scale()
+    assert.ok(closing < peak)
+    state.open()
+    assert.equal(scale(), closing)
+    t.mock.timers.tick(80)
+    assert.equal(scale(), 1)
+})
+
 test('长菜单避开导航栏，保留顶部阴影和回弹空间，不改变按钮的可见范围', async t => {
     const host = await fixture(t)
     const { state, rects, style } = host
@@ -1680,7 +1815,7 @@ test('长菜单避开导航栏，保留顶部阴影和回弹空间，不改变�
     assert.equal(panel.top, 24)
     assert.equal(panel.top + panel.height + 8, rects.anchor.top - rects.layer.top)
     await expectScroll(host, true)
-    t.mock.timers.tick(200)
+    t.mock.timers.tick(peakMs)
     const scale = Number(style['frame.transform'].slice(6, -1))
     assert.ok(scale > 1 && panel.top - (scale - 1) * panel.originY >= 16 - 1e-6)
     const area = box(8, 8, 374, 740)
@@ -1791,15 +1926,15 @@ async function checkAndroidLift(t, withMenu) {
     const { state } = await fixture(t, context?.state.panel ?? controller, android)
     const trigger = await mount(t, 'popover-trigger', {
         popover: controller, value: 1, rootStyle: { borderRadius: '16px', overflow: 'hidden' }
-    }, { onPageHide() {} }, {}, android)
+    }, { onPageHide() {}, onPageShow() {} }, {}, android)
     const card = trigger.state
     card.anchor.value = { getBoundingClientRectAsync: async () => box(24, 160, 156, 188) }
     const finger = { identifier: 1, screenX: 100, screenY: 200 }
     for (const cancel of [true, false]) {
         card.onTouchStart({ touches: [finger], changedTouches: [finger] })
         t.mock.timers.tick(100)
-        assert.equal(card.contentStyle.value.transform, 'scale(1.07)')
-        assert.equal(card.contentStyle.value.transitionDuration, '520ms')
+        assert.equal(card.contentStyle.value.transform, 'scale(1)')
+        assert.equal(card.lifting.value, true)
         t.mock.timers.tick(459)
         await flush()
         assert.equal(state.phase.value, 'hidden')
@@ -1809,6 +1944,7 @@ async function checkAndroidLift(t, withMenu) {
         t.mock.timers.tick(1)
         await flush()
         assert.equal(state.phase.value, 'preparing')
+        assert.ok(state.request.value.scale > 1 && state.request.value.scale < 1.07)
         assert.equal(card.hidden.value, false)
         if (context) assert.deepEqual(context.events, [])
         if (cancel) {
@@ -1839,6 +1975,48 @@ async function checkAndroidLift(t, withMenu) {
 
 test('安卓长按预览只在最后 140 毫秒预排版，副本从原卡接续放大', t => checkAndroidLift(t, false))
 test('安卓自绘长按菜单只在最后 140 毫秒预排版，副本从原卡接续放大', t => checkAndroidLift(t, true))
+
+test('安卓定位层有尺寸但仍在屏幕原点时，重新挂接并用新坐标入场', async t => {
+    const { state, rects } = await fixture(t, undefined, android, { pageBody: { top: 68 } })
+    const writes = []
+    state.layer.value.style.setProperty = (name, value) => writes.push([name, value])
+    rects.layer.top = -68
+    state.open()
+    await flush()
+    assert.equal(state.ctx.phase.value, 'measuring')
+    assert.equal(state.ctx.placement.value, null)
+    assert.deepEqual(writes, [['position', 'absolute'], ['position', 'fixed']])
+    rects.layer.top = 0
+    t.mock.timers.tick(24)
+    await flush()
+    assert.equal(state.ctx.phase.value, 'entering')
+    assert.equal(state.ctx.placement.value.top, 168)
+    assert.equal(writes.length, 2)
+})
+
+test('安卓定位层持续失效时释放遮罩，重试中关闭后不影响下次打开', async t => {
+    const { state, rects, style } = await fixture(t, undefined, android, { pageBody: { top: 68 } })
+    rects.layer.top = -68
+    state.open()
+    for (let i = 0; i < 4; i++) {
+        await flush()
+        t.mock.timers.tick(24)
+    }
+    assert.equal(state.rendered.value, false)
+    assert.equal(state.blocking.value, false)
+    state.open()
+    await flush()
+    state.close()
+    delete style['layer.position']
+    rects.layer.top = -12
+    state.open()
+    await flush()
+    t.mock.timers.tick(368)
+    await flush()
+    assert.equal(state.ctx.phase.value, 'open')
+    assert.equal(state.ctx.placement.value.top, 180)
+    assert.equal(style['layer.position'], undefined)
+})
 
 test('安卓普通弹层首次打开才挂载定位层，反复开合只替换遮罩和内容', async t => {
     const { state } = await fixture(t, undefined, android)
@@ -1906,7 +2084,7 @@ test('安卓长按只保留共享定位层，提前松手和滑动不挡页面�
     const pulses = []
     t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
     const item = { id: 1 }
-    const trigger = await mount(t, 'popover-trigger', { popover, value: item }, { onPageHide() {} }, {}, android)
+    const trigger = await mount(t, 'popover-trigger', { popover, value: item }, { onPageHide() {}, onPageShow() {} }, {}, android)
     let reads = 0
     trigger.state.anchor.value = { getBoundingClientRectAsync: async () => {
         reads++
@@ -2023,7 +2201,7 @@ test('安卓普通弹层首帧已有独立阴影，跟随面板的缩放和圆�
 
 test('安卓长距离回程到位后才恢复原卡，交接中隐藏页面或换卡不会误收新预览', async t => {
     const controller = usePopover()
-    const { state, hide, dim } = await fixture(t, controller, android)
+    const { state, hide, show, dim } = await fixture(t, controller, android)
     for (const action of ['正常', '归位时隐藏', '交接时取消']) {
         const item = card(action, box(24, 745, 156, 188))
         assert.ok(controller.open(item))
@@ -2051,6 +2229,7 @@ test('安卓长距离回程到位后才恢复原卡，交接中隐藏页面或�
         }
         assert.equal(state.rendered.value, false)
         assert.equal(state.transparentMask.value, false, '卸载旧预览时不触发透明遮罩的 visible 开关')
+        if (action === '归位时隐藏') show()
         const next = card('下一张')
         assert.ok(controller.open(next))
         await flush()
@@ -2059,6 +2238,34 @@ test('安卓长距离回程到位后才恢复原卡，交接中隐藏页面或�
         assert.deepEqual(item.hidden, [true, false])
         assert.deepEqual(next.hidden, [true])
         controller.cancel(next)
+    }
+})
+
+test('安卓必要动效跳过预览开合，归位仍隔帧交接原卡，隐藏后不再通知', async t => {
+    const controller = usePopover()
+    const { state, props, hide, dim } = await fixture(t, controller, android)
+    props.motion = 'essential'
+    await flush()
+    for (const interrupt of [false, true]) {
+        const events = []
+        const item = { ...card('预览'), onPreview: event => events.push(event) }
+        assert.ok(controller.open(item))
+        await flush()
+        assert.equal(state.phase.value, 'open')
+        assert.equal(state.frameStyle.value.opacity, 1)
+        assert.equal(dim.at(-1), 1)
+        state.onPreviewClick()
+        assert.equal(state.phase.value, 'leaving')
+        assert.equal(dim.at(-1), 0)
+        assert.deepEqual(item.hidden, [true])
+        t.mock.timers.tick(16)
+        assert.deepEqual(item.hidden, [true, false])
+        assert.deepEqual(events, ['open', 'click'])
+        if (interrupt) hide()
+        t.mock.timers.tick(16)
+        assert.deepEqual(events, ['open', 'click', 'release'])
+        assert.deepEqual(item.hidden, [true, false])
+        assert.equal(state.blocking.value, false)
     }
 })
 
@@ -2130,6 +2337,123 @@ test('动态锚点共用普通面板，透明遮罩、无预览副本，重排�
     assert.equal(state.ctx.dynamicAnchor.value, null)
 })
 
+test('页面隐藏和卸载时关闭回调不能重开弹层，回到前台仍可接受新请求', async t => {
+    const controller = usePopover()
+    const { state, hide, show, unmount } = await fixture(t, controller, android)
+    const prepare = controller.prepare
+    const events = []
+    const next = card('下一张')
+    const anchor = {
+        value: '当前',
+        readRect: async () => box(24, 180, 48, 48),
+        onClosed() { events.push(controller.open(next)) }
+    }
+    for (const leave of [hide, unmount]) {
+        assert.equal(controller.openAt(anchor), true)
+        await flush()
+        leave()
+        await flush()
+        assert.equal(events.pop(), false)
+        assert.equal(controller.openAt(anchor), false)
+        assert.equal(prepare(next), false)
+        assert.equal(state.blocking.value, false)
+        assert.equal(state.request.value, null)
+        assert.deepEqual(next.hidden, [])
+        if (leave === hide) show()
+    }
+})
+
+test('普通锚点的延迟调用不会让离页或已销毁的面板重新量测', async t => {
+    const { state, hide, show, unmount } = await fixture(t)
+    const read = t.mock.method(state.body.value, 'getBoundingClientRectAsync')
+    hide()
+    state.open()
+    await flush()
+    assert.equal(read.mock.callCount(), 0)
+    show()
+    state.toggle()
+    await flush()
+    assert.equal(read.mock.callCount(), 1)
+    unmount()
+    state.toggle()
+    await flush()
+    assert.equal(read.mock.callCount(), 1)
+    assert.equal(state.rendered.value, false)
+})
+
+test('安卓切换控制器后，之前保存的预排版函数不能再占用宿主', async t => {
+    const first = usePopover()
+    const second = usePopover()
+    const { props } = await fixture(t, first, android)
+    const prepare = first.prepare
+    props.controller = second
+    await flush()
+    assert.equal(prepare(card('已失效')), false)
+    assert.equal(second.open(card('当前')), true)
+})
+
+test('同一轮连续刷新只量测一次，排队后立即关闭不再读取节点', async t => {
+    const { state, rects } = await fixture(t)
+    state.open()
+    await flush()
+    t.mock.timers.tick(enterMs)
+    assert.equal(state.phase.value, 'open')
+    const read = t.mock.method(state.body.value, 'getBoundingClientRectAsync')
+    for (let i = 0; i < 10; i++) {
+        rects.anchor.left += 5
+        state.refresh()
+    }
+    await flush()
+    assert.equal(state.ctx.placement.value.left, 90)
+    assert.equal(read.mock.callCount(), 1)
+    state.refresh()
+    state.close()
+    await flush()
+    assert.equal(read.mock.callCount(), 1)
+})
+
+test('首轮量测未返回时锚点已经移位，入场直接使用刷新后的位置', async t => {
+    const controller = usePopover()
+    const { state } = await fixture(t, controller)
+    const pending = Promise.withResolvers()
+    let rect = pending.promise
+    controller.openAt({ value: '成员', readRect: async () => rect })
+    await flush()
+    rect = box(100, 220, 40, 40)
+    controller.refresh()
+    pending.resolve(box(20, 120, 40, 40))
+    await flush()
+    assert.equal(state.phase.value, 'entering')
+    assert.equal(state.ctx.placement.value.left, 100)
+    assert.equal(state.ctx.placement.value.top, 180)
+})
+
+test('面板打开后连续移动锚点，旧坐标晚回时保留原位置，等最新结果再定位', async t => {
+    const controller = usePopover()
+    const { state } = await fixture(t, controller)
+    let rect = box(20, 120, 40, 40)
+    controller.openAt({ value: '成员', readRect: async () => rect })
+    await flush()
+    t.mock.timers.tick(enterMs)
+    assert.equal(state.phase.value, 'open')
+    const placement = state.ctx.placement
+    const start = placement.value
+    const first = Promise.withResolvers()
+    const second = Promise.withResolvers()
+    rect = first.promise
+    controller.refresh()
+    await flush()
+    rect = second.promise
+    controller.refresh()
+    first.resolve(box(60, 200, 40, 40))
+    await flush()
+    assert.equal(placement.value, start)
+    second.resolve(box(100, 280, 40, 40))
+    await flush()
+    assert.equal(placement.value.left, 100)
+    assert.equal(placement.value.top, 240)
+})
+
 test('动态锚点量测中取消、离页与重新打开不会串到下一个成员', async t => {
     const controller = usePopover()
     const { state, hide } = await fixture(t, controller)
@@ -2150,4 +2474,215 @@ test('动态锚点量测中取消、离页与重新打开不会串到下一个�
     hide()
     assert.deepEqual(events, ['close', 'done', 'left'])
     assert.equal(state.blocking.value, false)
+})
+
+// 从模板读取真正传给业务内容的关闭函数，保留旧函数模拟异步操作晚返回。
+async function contentClose(state) {
+    let close
+    await renderTemplate('components/mio-popover/mio-popover.uvue', state, {
+        default(slot) { close = slot.close; return [h('view')] }
+    })
+    assert.equal(typeof close, 'function')
+    return close
+}
+
+test('动态锚点复用同一请求时，上一轮插槽异步关闭不会收起新内容', async t => {
+    const controller = usePopover()
+    const { state } = await fixture(t, controller)
+    const events = []
+    const request = { value: 'A', readRect: async () => box(20, 160, 44, 44),
+        onClose: () => events.push('close'), onClosed: () => events.push('done') }
+    controller.openAt(request)
+    await flush()
+    t.mock.timers.tick(360)
+    const previous = await contentClose(state)
+    controller.close()
+    t.mock.timers.tick(160)
+    assert.equal(controller.openAt(request), true)
+    await flush()
+    t.mock.timers.tick(360)
+    previous()
+    assert.equal(state.phase.value, 'open')
+    assert.deepEqual(events, ['close', 'done'])
+    const current = await contentClose(state)
+    current()
+    current()
+    t.mock.timers.tick(160)
+    assert.deepEqual(events, ['close', 'done', 'close', 'done'])
+})
+
+test('普通锚点退场中反向重开，旧关闭失效，本轮关闭跨重测仍有效', async t => {
+    const { state, rects } = await fixture(t)
+    state.open()
+    await flush()
+    t.mock.timers.tick(360)
+    const previous = await contentClose(state)
+    state.close()
+    t.mock.timers.tick(48)
+    state.toggle()
+    const current = await contentClose(state)
+    previous()
+    t.mock.timers.tick(360)
+    await flush()
+    assert.equal(state.phase.value, 'open')
+    rects.body.height += 40
+    state.refresh()
+    await flush()
+    current()
+    t.mock.timers.tick(160)
+    assert.equal(state.phase.value, 'hidden')
+})
+
+test('关闭通知异常时仍释放遮罩，量测取消和正常退场都只通知一次', async t => {
+    const controller = usePopover()
+    const { state } = await fixture(t, controller)
+    const log = t.mock.method(console, 'warn', () => {})
+    const events = []
+    for (const settled of [true, false]) {
+        function fail(name) {
+            events.push(name)
+            if (!settled) return Promise.reject(new Error(name))
+            throw new Error(name)
+        }
+        const request = { value: 1, readRect: async () => box(20, 160, 44, 44),
+            onClose: () => fail('close'), onClosed: () => fail('done') }
+        assert.equal(controller.openAt(request), true)
+        if (settled) {
+            await flush()
+            t.mock.timers.tick(360)
+        }
+        controller.close()
+        controller.close()
+        t.mock.timers.tick(160)
+        await flush()
+        assert.equal(state.blocking.value, false)
+        assert.equal(state.phase.value, 'hidden')
+    }
+    assert.deepEqual(events, ['close', 'done', 'close', 'done'])
+    assert.equal(log.mock.callCount(), 4)
+})
+
+test('普通短菜单保留完整回弹，长按长菜单限制回弹距离，两者都在落定后开放点击', async t => {
+    const controller = usePopover()
+    const { state, style, rects } = await fixture(t, controller)
+    controller.openAt({ value: 1, readRect: async () => box(20, 180, 44, 44) })
+    await flush()
+    t.mock.timers.tick(128)
+    assert.equal(state.interactive.value, false)
+    assert.equal(style['body.opacity'], '1')
+    t.mock.timers.tick(peakMs - 128)
+    assert.equal(style['frame.transform'], 'scale(1.027)')
+    t.mock.timers.tick(enterMs - peakMs - 16)
+    assert.equal(state.interactive.value, false)
+    t.mock.timers.tick(16)
+    assert.equal(state.interactive.value, true)
+    assert.equal(style['frame.transform'], 'scale(1)')
+    assert.ok(!(await renderOverlay(state)).frame.children.some(v => v.props?.class === 'mio-popover-guard'))
+    controller.close()
+    t.mock.timers.tick(128)
+    rects.body = box(0, 0, 208, 1200)
+    controller.open(card(2))
+    await flush()
+    // 长按预览先抬起卡片，菜单延后 48ms 展开，绕自身顶边缩放。
+    t.mock.timers.tick(48 + peakMs)
+    const peak = Number(style['frame.transform'].match(/scale\((.+)\)/)[1])
+    const { height, scrollable } = state.ctx.placement.value
+    assert.ok(scrollable && peak > 1 && (peak - 1) * height <= 8 + 1e-6)
+    t.mock.timers.tick(300 - 48 - peakMs - 16)
+    assert.equal(state.interactive.value, false)
+    t.mock.timers.tick(16)
+    assert.equal(state.interactive.value, true)
+    assert.match(style['preview.transform'], /scale\(1\.03\)/)
+})
+
+test('异步片单三行变五行时保留下侧展开，重测和收短不换边，移动锚点后重新选边', async t => {
+    const { state, rects } = await fixture(t)
+    rects.layer = box(0, 0, 375, 640)
+    rects.anchor = box(262, 390, 82, 32)
+    rects.frame = rects.viewport = rects.layer
+    rects.body = box(0, 0, 216, 156)
+    state.ctx.branches.value = 1
+    state.open()
+    await flush()
+    t.mock.timers.tick(360)
+    await flush()
+    const placement = state.ctx.placement
+    assert.equal(placement.value.top, 430)
+    const update = state.ctx.visibility.resizeMenu(156, 260)
+    let capped
+    for (const height of [156, 182, 202, 208, 234, 260]) {
+        rects.body.height = height
+        update(height)
+        assert.equal(placement.value.top, 430)
+        assert.equal(placement.value.height, Math.min(height, 202))
+        assert.equal(placement.value.scrollable, height > 202)
+        if (height === 208) capped = placement.value
+        if (height > 208) assert.equal(placement.value, capped)
+    }
+    await flush()
+    assert.equal(placement.value.top, 430)
+    assert.equal(placement.value.height, 202)
+    assert.equal(state.scrollable.value, true)
+    const shrink = state.ctx.visibility.resizeMenu(260, 156)
+    for (const height of [234, 202, 180, 156]) {
+        rects.body.height = height
+        shrink(height)
+        assert.equal(placement.value.top, 430)
+        assert.equal(placement.value.height, Math.min(height, 202))
+        assert.equal(placement.value.scrollable, height > 202)
+    }
+    await flush()
+    assert.equal(placement.value.top, 430)
+    assert.equal(state.scrollable.value, false)
+    rects.anchor.top = 580
+    state.refresh()
+    await flush()
+    assert.equal(placement.value.top, 416)
+    rects.body.height = 52
+    state.refresh()
+    await flush()
+    assert.equal(placement.value.top, 520)
+})
+
+test('屏底只容一行时，加载完成先换到上方再增高，展开途中不穿过触发按钮', async t => {
+    const { state, rects } = await fixture(t)
+    rects.layer = box(0, 0, 375, 640)
+    rects.anchor = box(140, 540, 82, 32)
+    rects.frame = rects.viewport = rects.layer
+    rects.body = box(0, 0, 216, 52)
+    state.open()
+    await flush()
+    t.mock.timers.tick(enterMs)
+    assert.equal(state.phase.value, 'open')
+    const placement = state.ctx.placement
+    assert.equal(placement.value.top, 580)
+    const update = state.ctx.visibility.resizeMenu(52, 260)
+    for (const height of [78, 104, 156, 208, 260]) {
+        rects.body.height = height
+        update(height)
+        assert.equal(placement.value.top + placement.value.height, 532)
+        assert.equal(placement.value.originY, height)
+    }
+    await flush()
+    assert.equal(placement.value.top, 272)
+})
+
+test('同一锚点上方和侧边内容更新保持方向，失去操作空间才换边', () => {
+    const area = box(8, 8, 359, 624)
+    const anchor = box(140, 390, 82, 32)
+    const small = box(0, 0, 216, 52)
+    const top = placePopover(area, anchor, box(0, 0, 216, 260))
+    assert.equal(placePopover(area, anchor, small, false, top).top, 330)
+    const side = placePopover(area, anchor, box(0, 0, 110, 480))
+    assert.equal(placePopover(area, anchor, box(0, 0, 110, 52), false, side).left, side.left)
+    // 贴顶锚点的中心落在阴影预留区，右侧面板此时绕左上角缩放。
+    const corner = box(18, 0, 44, 24)
+    const right = placePopover(area, corner, box(0, 0, 110, 620))
+    assert.equal(right.originY, 0)
+    assert.equal(right.left, 70)
+    assert.equal(placePopover(area, corner, small, false, right).left, right.left)
+    const edge = box(140, 540, 82, 32)
+    const bottom = placePopover(area, edge, small)
+    assert.equal(bottom.top, 580)
+    assert.equal(placePopover(area, edge, small, true, bottom).top, 480)
 })

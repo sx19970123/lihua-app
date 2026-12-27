@@ -2,6 +2,8 @@ import { toRaw } from 'vue'
 
 // 长按触发器和直接打开的上下文菜单共用目标比例，实际尺寸由浮层按可用空间收紧。
 export const HOLD_PREVIEW_SCALE = 1.14
+// 触发器、滑选和副本拖动共用按压容差，单位 px。
+export const PREVIEW_SLOP = 5
 
 // 同一控制器只登记正在按住或等待量测的触发器，常驻卡片不需要订阅。
 const holds = new WeakMap<object, () => void>()

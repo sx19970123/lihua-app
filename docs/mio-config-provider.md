@@ -362,7 +362,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 
 ## 逐组件进度
 
-按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)列出 59 个配置消费方，56 项在包内，第 9 批 3 项留在愿望池，首发跳过。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。合计 60 个组件，其中 [57 个随包发布](../scripts/mio-components.json)。
+按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)保留原有 60 个组件的编号。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。原有组件中 58 个随包发布，含提前接入的 PopoverTrigger。ButtonMenu 和 ContextMenu 仍在愿望池。新增组件以[发布清单](../scripts/mio-components.json)为准。
 
 - 批次列对应本轮打磨，适配状态只反映配置进度。四个试点保留原验证记录，Button 与 Avatar 在第 5 批复测，AvatarGroup 在第 7 批，Switch 在第 13 批。
 - SpaceItem 使用父级 Space 的间距，TagGroup 复用 Tag 和 Space 的偏好，两者均无独立配置。其余组件的候选字段见下表。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
@@ -397,7 +397,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `list` | 6 | Codex-List · 2026-12-27 | — | `variant` | 默认圆角卡片 | [待验证](./mio-component-polish.md#list-与-listitem) | ListConfig 继承卡片、平铺或透明外观。数据、虚拟滚动、标识和回调归实例 |
 | `list-item` | 6 | Codex-List · 2026-12-27 | `motion` | `hover` `divider` `dividerInset` | 默认有按压反馈和分隔线，缩进随前缀自算 | [待验证](./mio-component-polish.md#list-与-listitem) | ListItemConfig [逐层撤销测试](../scripts/mio-tests/list.mjs)保留 false 和 0。菜单显式指定反馈和分隔线。标题、布局、禁用和操作归实例 |
 | `menu` | 6 | Codex-Menu · 2026-12-27 | `motion` | — | 默认播放异步揭示，必要动效下直接显示 | [待验证](./mio-component-polish.md#menu-异步加载) | [MenuConfig](../components/mio-menu/types.ts) 已测应用、局部覆盖、实例撤销和子菜单继承。`reveal` 可覆盖时长和弹簧参数，轻震待核对 |
-| `popover` | 6 | — | `motion` | `contentWidth` | 默认内容宽度自适应，无块级锚点 | 待认领 | 排除控制器、测量节点、预览与活动插槽 |
+| `popover` | 6 | Codex-Popover · 2026-12-27 | `motion` | `contentWidth` `elastic` `duration` | 宽度自适应，入场 250ms，默认开启回弹。时长 0 仅跳过面板入场 | [待验证](./mio-component-polish.md#popover-弹出层) | [PopoverConfig](../components/mio-popover/types.ts) 已测逐层覆盖与撤销、兄弟隔离、子菜单继承、打开时改宽和切换动效。锚点布局、控制器、预览、玻璃和根样式由实例控制 |
 | `avatar-group` | 7 | Codex-P5bc | `size` `motion` | `gap` `stackOrder` `avatarProps` | 默认 64px，堆叠时重叠直径的 1/4，右侧在上，组内默认描边 2px | 已完成 | [P5c 验证](#p5b-与-p5c-验证记录)及[第七批复测](./mio-avatar-group.md#第七批打磨回归)。支持 xl、像素值和自适应。系统减少动态效果与 `essential` 任一生效即停动效。排除 items、max、展开、聚焦与弹层控制 |
 | `swiper` | 7 | — | `motion` | — | 默认切换 260ms，可拖动 | 待认领 | 排除索引、布局、滑动开关和单次时长 |
 | `tabs` | 7 | Codex-Tabs · 2026-12-27 | `motion` `disabled` | `variant` `activeColor` `edgeFade` | 默认 full、可点选、line、primary，边缘渐隐开启 | [待验证](./mio-component-polish.md#导航与翻页) · 2026-12-27 | [TabsConfig](../components/mio-tabs/types.ts) 和[覆盖与撤销测试](../scripts/mio-tests/tabs.mjs)已补齐。整组禁用保留横滑，实例可显式关闭禁用或渐隐。选项、选中值、联动进度、玻璃、居中和指示条尺寸留给实例 |
@@ -406,7 +406,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `sheet-stack` | 8 | — | — | `edgeOffset` | 默认层间偏移 10px | 待认领 | 排除实例栈与返回处理 |
 | `tooltip` | 8 | — | `disabled` `motion` | `placement` `offset` `arrow` `color` | 默认上方，偏移 8px，显示箭头，对比色背景，动画开启 | 待认领 | 排除锚点、内容、可见性、触发与计时 |
 | `transition` | 8 | — | `motion` | — | 默认 modal，入场离场均开启 | 待认领 | 排除显示状态、布局和具体过渡名 |
-| `popover-trigger` | 9 | — | `disabled` `motion` `haptic` | — | 长按抬升默认放大到 1.07 倍，确认触发时轻震 | 待认领 | 发布清单外。禁用只限制长按。排除弹层实例和触发节点 |
+| `popover-trigger` | 9 | Codex-Popover · 2026-12-27 | `disabled` `motion` `haptic` | — | 默认允许长按，原卡放大到 1.07 倍，自绘宿主接受时轻震 | [待验证](./mio-component-polish.md#popovertrigger-长按触发器) | [PopoverTriggerConfig](../components/mio-popover-trigger/types.ts) 已登记。[回归](../scripts/mio-tests/config-popover-trigger.mjs)覆盖继承与撤销、显式 false、系统减少动效和 iOS 绑定。禁用只限制长按。控制器、条目和根样式由实例提供 |
 | `button-menu` | 9 | Codex-Button · 2026-12-26 | `size` `round` `disabled` | `color` | 触发按钮复用 Button，空菜单或加载时不可用 | [复用已有配置](./mio-component-polish.md#button-按钮) | 发布清单外。原生与回退分支已测[继承、显式 false 和撤销](../scripts/mio-tests/native-button-menu.mjs)。光学对齐仅由回退的 Button 读取。菜单选项与加载状态由实例提供 |
 | `context-menu` | 9 | — | — | `contentWidth` | 普通菜单默认宽 250px | 待认领 | 发布清单外。排除控制器、选项和回调 |
 | `card` | 10 | — | — | `hover` | 按压反馈默认关闭，卡片使用固定圆角 | 待认领 | 排除标题、选中状态和交互模式 |

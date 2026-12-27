@@ -1,15 +1,16 @@
 import { rubber, rubberDistance } from '@/utils/mio/damping'
-import { createSpringControl } from '@/utils/mio/spring'
+import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 import { MIO_GAP_SM } from '@/utils/mio/tokens'
+import { PREVIEW_SLOP } from './hold'
 
-// 跟手位移不超过浮层预留的屏幕边距。容差与列表按压反馈一致，单位 px。
-export const PREVIEW_SLOP = 5
+// 跟手位移不超过浮层预留的屏幕边距。
 const LIMIT = MIO_GAP_SM
 const STIFFNESS = 0.24
+const RETURN_SPRING = { stiffness: 420, damping: 30 }
 
 /** 预览卡片按拖动距离计算阻尼，沿触点方向分配，斜向也不会超过上限。 */
-export function createPreviewPan(write: (x: number, y: number) => void) {
-	let spring: ReturnType<typeof createSpringControl> | null = null
+export function createPreviewPan(write: (x: number, y: number) => void, instant: () => boolean) {
+	let spring: ReturnType<typeof createNumberTrack> | undefined
 	let x = 0
 	let y = 0
 	let baseX = 0
@@ -26,6 +27,7 @@ export function createPreviewPan(write: (x: number, y: number) => void) {
 
 	/** 回弹途中再次抓住时，反推当前位置对应的拖动距离，避免起步跳动。 */
 	function move(dx: number, dy: number, slop = PREVIEW_SLOP) {
+		if (instant()) return
 		if (!dragging) {
 			// 刚离开菜单时位移为零，让尚未结束的回弹继续，等手指再动才接手。
 			if (dx === 0 && dy === 0) return
@@ -53,10 +55,14 @@ export function createPreviewPan(write: (x: number, y: number) => void) {
 		if (length === 0) return
 		const ux = x / length
 		const uy = y / length
-		if (spring == null) spring = createSpringControl(420, 30, 0.05, 2, true)
-		spring.run(length, 0, 0, next => {
-			if (next !== length) paint(ux * next, uy * next)
-		})
+		spring ??= createNumberTrack()
+		try {
+			spring.tween(length, 0, 360, next => {
+				if (next !== length) paint(ux * next, uy * next)
+			}, RETURN_SPRING)
+		} catch {
+			reset()
+		}
 	}
 
 	/** 立即释放旧弹层的动画，避免带到下一张卡片。 */
@@ -68,5 +74,3 @@ export function createPreviewPan(write: (x: number, y: number) => void) {
 
 	return { move, release, reset, moving: () => dragging || x !== 0 || y !== 0 }
 }
-
-export type PreviewPan = ReturnType<typeof createPreviewPan>

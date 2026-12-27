@@ -1,6 +1,8 @@
 // tsc -p scripts/mio-tests/tsconfig.config-types.json
 import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioMaskProps } from '@/components/mio-mask/types'
+import type { MioPopoverProps, MioPopoverExpose } from '@/components/mio-popover/types'
+import type { MioPopoverTriggerProps } from '@/components/mio-popover-trigger/types'
 import type { MioMenuProps } from '@/components/mio-menu/types'
 import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
@@ -40,6 +42,35 @@ declare global {
 }
 
 declare function check(config: MioConfig): void
+
+const popover: MioPopoverProps = { contentWidth: 0, motion: 'full', anchorBlock: true, elastic: false, duration: 0 }
+declare const panel: MioPopoverExpose
+panel.refresh()
+check({ popover: { motion: 'essential', contentWidth: 232, elastic: true, duration: 250,
+	platform: { 'mp-weixin': { contentWidth: 0, elastic: false, duration: 0 } } } })
+// @ts-expect-error 入场时长使用毫秒数
+check({ popover: { duration: '250ms' } })
+// @ts-expect-error 回弹只提供开关
+check({ popover: { elastic: 1 } })
+// @ts-expect-error 锚点宽度由实例布局决定
+check({ popover: { anchorBlock: true } })
+// @ts-expect-error 控制器只绑定一个宿主
+check({ popover: { controller: popover.controller } })
+// @ts-expect-error 玻璃表面由实例选择
+check({ popover: { platform: { 'app-ios': { glass: { enabled: true } } } } })
+// @ts-expect-error 宽度使用逻辑像素
+check({ popover: { contentWidth: '80%' } })
+
+declare const card: MioPopoverTriggerProps
+check({ popoverTrigger: { disabled: false, haptic: true, motion: 'full', platform: { web: { haptic: false } } } })
+// @ts-expect-error 每个触发器独立传入当前项
+check({ popoverTrigger: { value: card.value } })
+// @ts-expect-error 控制器只在页面内共享
+check({ popoverTrigger: { platform: { 'app-ios': { popover: card.popover } } } })
+// @ts-expect-error 裁剪和圆角由实例决定
+check({ popoverTrigger: { rootStyle: {} } })
+// @ts-expect-error 轻震只提供开关
+check({ popoverTrigger: { haptic: 'light' } })
 
 check({ menu: { motion: 'essential', platform: { web: { motion: 'full' } } } })
 const menu: MioMenuProps = { options: [], motion: 'full', reveal: { duration: 360, stiffness: 360, damping: 38, velocity: 1 } }
@@ -411,7 +442,7 @@ check({ avatarGroup: { avatarProps: { size: 'small' } } })
 // @ts-expect-error 组内成员数据不进入配置
 check({ avatarGroup: { items: [] } })
 // @ts-expect-error 未登记组件不进入配置
-check({ popoverTrigger: {} })
+check({ contextMenu: {} })
 
 // Button 的尺寸中档与配置一致，type 仍允许 default。
 const button = { size: 'medium', type: 'default', round: false } satisfies ButtonProps

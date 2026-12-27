@@ -1,67 +1,54 @@
 // #ifdef APP-IOS
 import { useContextPress } from '@/shared/mio/context-press'
 // #endif
-import { ref, shallowRef, watch } from 'vue'
+import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import type { MioPopoverController, MioPopoverRequest } from '@/components/mio-popover/types'
-import { cancelPopoverHold, HOLD_PREVIEW_SCALE, trackPopoverHold } from '@/shared/mio/popover/hold'
-import { PREVIEW_SLOP } from '@/shared/mio/popover/preview-pan'
-import { createPreviewSlide } from '@/shared/mio/popover/slide'
-import type { PreviewSlide } from '@/shared/mio/popover/slide'
-import { readElementRect } from '@/utils/mio/components/measure'
+import type { MioPopoverController } from '@/components/mio-popover/types'
+import { cancelPopoverHold, PREVIEW_SLOP, trackPopoverHold } from '@/shared/mio/popover/hold'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 import { haptic } from '@/utils/mio/haptic'
 import type { MioPopoverTriggerProps } from '../types'
+import type { createTriggerMotion } from './trigger-motion'
+import { createTriggerRequest } from './trigger-request'
 
-// 短暂静止后浮起，确认前停在交接尺寸。
-const LIFT = { delay: 100, hold: 700, scale: 1.07, transition: '520ms' }
-const RELEASE_MS = 150
+// 手势确认时间与动效时长、系统偏好无关。
+const HOLD_MS = 700
+const LIFT_DELAY_MS = 100
 // 支持预排版的宿主可利用按压末段挂载和量测，轻点与快速滑动不创建菜单。
 const PREPARE_LEAD_MS = 140
-const styles = {
-	rest: { transitionDuration: '0ms', transform: 'scale(1)' },
-	lift: { transitionDuration: LIFT.transition, transform: 'scale(' + LIFT.scale + ')' },
-	release: { transitionDuration: RELEASE_MS + 'ms', transform: 'scale(1)' }
-}
 
 type Point = { screenX: number, screenY: number, clientX: number, clientY: number }
+type TriggerOptions = {
+	motion: ReturnType<typeof createTriggerMotion>
+	disabled: Readonly<Ref<boolean>>
+	feedback: Readonly<Ref<boolean>>
+}
 type Hold = {
 	id: number | null
 	x: number
 	y: number
 	popover: MioPopoverController
-	slide: PreviewSlide | null
-	prepared: MioPopoverRequest | null
-	request: MioPopoverRequest | null
+	preview: ReturnType<typeof createTriggerRequest> | null
 	stop: () => void
 	untrack: () => void
 	lifted: boolean
 }
 
 /** 管理一次按压到预览退回的全过程。每个触发器只在按住时启动计时和身份监听。 */
-export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<UniElement | null>, click: () => void,
-	guardActive?: Ref<boolean>) {
+export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<UniElement | null>,
+	{ motion, disabled, feedback }: TriggerOptions, click: () => void, guardActive?: Ref<boolean>) {
 	const hidden = ref(false)
-	const lifting = ref(false)
-	const contentStyle = shallowRef(styles.rest)
 	let current: Hold | null = null
 	let timer: ReturnType<typeof setTimeout> | null = null
-	let lowering: ReturnType<typeof setTimeout> | null = null
+	let active = true
+	let tap: { value: unknown, popover: MioPopoverController } | null = null
 	let suppressClick = false
 	// #ifdef APP-IOS
-	const nativePress = useContextPress(props, anchor, () => { suppressClick = true })
+	const nativePress = useContextPress(props, anchor, disabled, () => { suppressClick = true })
 	// #endif
 	// #ifdef WEB
 	let lastTouch = -Infinity
 	// #endif
-
-	/** 回落完成再恢复外壳裁剪，避免提前松手时卡片边缘突然被截断。 */
-	function finishLift() {
-		if (lowering != null) clearTimeout(lowering)
-		lowering = null
-		lifting.value = false
-		contentStyle.value = styles.rest
-	}
 
 	/** 正常松手从当前缩放平滑复位，副本退回时直接显示原尺寸。 */
 	function release(mode: 'tap' | 'cancel' | 'restore') {
@@ -69,8 +56,6 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		if (hold == null) return
 		current = null
 		hold.untrack()
-		hold.slide?.cancel()
-		if (hold.prepared != null) hold.popover.cancel(hold.prepared)
 		hold.stop()
 		if (timer != null) clearTimeout(timer)
 		timer = null
@@ -79,116 +64,83 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		if (hold.id == null) removeMouseListeners()
 		// #endif
 		hidden.value = false
-		if (mode === 'restore') finishLift()
-		else if (lifting.value) {
-			contentStyle.value = styles.release
-			lowering = setTimeout(finishLift, RELEASE_MS)
-		}
+		if (mode === 'restore') motion.reset()
+		else motion.release()
 		suppressClick = mode !== 'tap'
+		if (suppressClick) tap = null
+		hold.preview?.cancel()
 	}
 
 	/** 只撤回本卡片发出的请求，避免列表项复用或卸载时关闭别的预览。 */
 	function dispose() {
-		if (lowering != null) finishLift()
-		const hold = current
-		release('restore')
-		if (hold?.request != null) hold.popover.cancel(hold.request)
+		suppressClick = true
+		tap = null
+		if (current == null) motion.reset()
+		else release('restore')
 	}
 
-	/** 始终量测未缩放的外壳，旧请求不得读取复用后的卡片。 */
-	async function readRect(hold: Hold) {
-		if (current !== hold) return null
-		const element = anchor.value
-		const rect = await readElementRect(element)
-		if (current !== hold || element !== anchor.value || rect == null) return null
-		return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+	/** 离页后忽略队列里迟到的触点和点击。 */
+	function suspend() {
+		active = false
+		dispose()
 	}
 
-	/** 预排版和直接打开共用一份请求，原卡始终保留到确认长按。 */
-	async function makeRequest(hold: Hold, slide: PreviewSlide): Promise<MioPopoverRequest | null> {
-		const rect = await readRect(hold)
-		if (rect == null) return null
-		const request: MioPopoverRequest = {
-			value: props.value, rect, scale: LIFT.scale, previewScale: HOLD_PREVIEW_SCALE, slide,
-			readRect: () => readRect(hold),
-			setHidden(value) {
-				if (current !== hold) return
-				if (hold.prepared === request) {
-					if (!value) hold.prepared = null
-					return
-				}
-				if (hold.request !== request) return
-				if (value) hidden.value = true
-				else release('restore')
-			}
-		}
-		return request
-	}
-
-	/** 计时仍由原触点控制，提前松手或滚动照常取消。 */
-	async function prepare(hold: Hold) {
-		const next = await makeRequest(hold, createPreviewSlide(hold.x, hold.y))
-		if (next == null || current !== hold || hold.slide != null) return
-		hold.prepared = next
-		try {
-			if (!hold.popover.prepare?.(next)) hold.prepared = null
-		} catch {
-			hold.prepared = null
-			hold.popover.cancel(next)
-		}
+	/** 只有进入长按末段才创建滑选和预览请求。 */
+	function preview(hold: Hold) {
+		return hold.preview ??= createTriggerRequest(anchor, hold, props.value, motion.scale, value => {
+			if (current !== hold) return
+			if (value) {
+				hidden.value = true
+				motion.reset()
+			} else release('restore')
+		})
 	}
 
 	/** 长按成立才接管滑选、拦截点击并震动。 */
 	async function activate(hold: Hold) {
 		if (current !== hold) return
-		hold.slide = hold.prepared?.slide ?? createPreviewSlide(hold.x, hold.y)
 		// 量测期间首指就可能移动，不能等预览显示后才拦截。
 		if (guardActive != null) guardActive.value = true
 		timer = setTimeout(() => {
 			if (current === hold) release('cancel')
 		}, 600)
-		const request = hold.prepared ?? await makeRequest(hold, hold.slide)
-		if (current !== hold) return
-		clearTimeout(timer)
-		timer = null
-		if (request == null) {
-			release('cancel')
-			return
-		}
-		hold.prepared = null
-		hold.request = request
-		if (hold.lifted) hold.untrack()
 		let accepted = false
 		try {
-			accepted = hold.popover.open(request)
+			accepted = await preview(hold).open()
 		} catch {
 			if (current === hold) dispose()
 			return
 		}
 		if (current !== hold) return
-		if (accepted) haptic('light')
-		else {
-			release('cancel')
-			hold.popover.cancel(request)
-		}
+		clearTimeout(timer)
+		timer = null
+		if (hold.lifted) hold.untrack()
+		if (!accepted) release('cancel')
+		else if (feedback.value) haptic('light')
+	}
+
+	/** 框架可能在松手后才派发点击，保留按下时的条目与控制器。 */
+	function beginTap() {
+		suppressClick = false
+		tap = { value: props.value, popover: props.popover }
 	}
 
 	/** 给快速点击和滚动留出缓冲，随后只对内容层做一次缩放过渡。 */
 	function start(point: Point, id: number | null) {
-		suppressClick = false
-		if (props.disabled) return
 		const hold: Hold = {
 			id, x: point.screenX ?? point.clientX, y: point.screenY ?? point.clientY,
-			popover: props.popover, slide: null, prepared: null, request: null, lifted: false,
+			popover: props.popover, preview: null, lifted: false,
 			untrack: trackPopoverHold(props.popover, () => interrupt(hold)),
-			stop: watch([() => props.value, () => props.popover, () => props.disabled], dispose, { flush: 'sync' })
+			stop: watch([() => props.value, () => props.popover, disabled], dispose, { flush: 'sync' })
 		}
 		current = hold
-		const deadline = Date.now() + LIFT.hold
+		// 禁用只关闭长按。移动、末点和取消仍参与轻点判定。
+		if (disabled.value) return
+		const deadline = Date.now() + HOLD_MS
 		timer = setTimeout(() => {
 			if (current !== hold) return
-			lifting.value = true
-			contentStyle.value = styles.lift
+			motion.lift()
+			// 有无预排版都在同一个截止时间确认。
 			const confirm = () => { void activate(hold) }
 			const left = deadline - Date.now()
 			if (hold.popover.prepare == null || left <= PREPARE_LEAD_MS) {
@@ -198,9 +150,9 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 			timer = setTimeout(() => {
 				if (current !== hold) return
 				timer = setTimeout(confirm, Math.max(0, deadline - Date.now()))
-				void prepare(hold)
+				void preview(hold).prepare()
 			}, left - PREPARE_LEAD_MS)
-		}, LIFT.delay)
+		}, LIFT_DELAY_MS)
 	}
 
 	/** 鼠标和末次触点沿用行按压的移动容差。 */
@@ -211,11 +163,11 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 
 	/** 交接前取消长按，预览已经打开后只取消滑选。 */
 	function interrupt(hold: Hold) {
-		if (hold.request == null) release('cancel')
+		if (!hold.preview?.opened) release('cancel')
 		else {
 			if (guardActive != null) guardActive.value = false
 			hold.untrack()
-			hold.slide?.cancel()
+			hold.preview.slide?.cancel()
 		}
 	}
 
@@ -223,34 +175,28 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 	function finishSlide(hold: Hold) {
 		if (guardActive != null) guardActive.value = false
 		hold.lifted = true
-		if (hold.request != null) hold.untrack()
-		hold.slide?.finish()
+		if (hold.preview?.opened) hold.untrack()
+		hold.preview?.slide?.finish()
 	}
 
 	/** 只跟踪首指，额外触点会中断尚未交接的长按。 */
 	function onTouchStart(event: UniTouchEvent) {
-		if (current?.request != null) {
+		if (!active) return
+		if (current?.preview?.opened) {
 			interrupt(current)
 			return
 		}
 		// 第二指落在另一张卡片时，首指所在的触发器收不到 touchstart。
 		cancelPopoverHold(props.popover)
-		if (lowering != null) finishLift()
-		if (props.disabled) {
-			suppressClick = event.touches.length !== 1
-			return
-		}
 		const point = event.changedTouches[0] ?? event.touches[0]
 		if (event.touches.length !== 1 || point == null) {
 			suppressClick = true
 			return
 		}
+		beginTap()
 		// #ifdef APP-IOS
-		// 原生已备好本次选项时，不运行自绘的缩放、长按计时和震动。
-		if (nativePress.start(point)) {
-			suppressClick = false
-			return
-		}
+		// UIKit 接管时只保留轻点身份，不运行自绘计时和反馈。
+		if (!disabled.value && nativePress.start(point)) return
 		// #endif
 		start(point, point.identifier)
 	}
@@ -267,13 +213,14 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 			interrupt(hold)
 			return
 		}
-		if (hold.slide == null) {
+		const slide = hold.preview?.slide
+		if (slide == null) {
 			if (moved(hold, point)) release('cancel')
 			return
 		}
 		event.stopPropagation?.()
 		event.preventDefault?.()
-		hold.slide.move(point)
+		slide.move(point)
 	}
 
 	/** 只结束起始触点，长按后的普通点击交给入口拦截。 */
@@ -291,12 +238,13 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 			return
 		}
 		const point = findTouch(event.changedTouches, hold.id)
-		if (hold.slide != null) {
+		const slide = hold.preview?.slide
+		if (slide != null) {
 			// #ifdef WEB
 			// 阻止松手后的合成点击落在刚浮起的预览或菜单上。
 			event.preventDefault?.()
 			// #endif
-			if (point != null) hold.slide.move(point)
+			if (point != null) slide.move(point)
 			finishSlide(hold)
 			return
 		}
@@ -318,19 +266,21 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 
 	/** 由框架派发普通点击，忽略长按和滑动后的合成点击。 */
 	function onClick() {
-		if (current != null) return
-		if (!suppressClick) click()
+		if (!active || current != null) return
+		const same = tap == null || (Object.is(tap.value, props.value) && tap.popover === props.popover)
+		tap = null
+		const allowed = same && !suppressClick
 		suppressClick = false
+		if (allowed) click()
 	}
 
 	/** Web 只接收左键，忽略触摸后生成的模拟鼠标事件。 */
 	function onMouseDown(event: MouseEvent) {
 		// #ifdef WEB
-		if (event.button !== 0 || current != null || Date.now() - lastTouch < 700) return
+		if (!active || event.button !== 0 || current != null || Date.now() - lastTouch < 700) return
 		cancelPopoverHold(props.popover)
-		if (lowering != null) finishLift()
+		beginTap()
 		start(event, null)
-		if (props.disabled) return
 		window.addEventListener('mousemove', mouseMove)
 		window.addEventListener('mouseup', mouseUp)
 		window.addEventListener('blur', mouseCancel)
@@ -342,7 +292,8 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 	function mouseMove(event: MouseEvent) {
 		const hold = current
 		if (hold == null) return
-		if (hold.slide != null) hold.slide.move(event)
+		const slide = hold.preview?.slide
+		if (slide != null) slide.move(event)
 		else if (moved(hold, event)) release('cancel')
 	}
 
@@ -352,8 +303,9 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		removeMouseListeners()
 		const hold = current
 		if (hold == null) return
-		if (hold.slide != null) {
-			hold.slide.move(event)
+		const slide = hold.preview?.slide
+		if (slide != null) {
+			slide.move(event)
 			finishSlide(hold)
 		} else release(moved(hold, event) ? 'cancel' : 'tap')
 	}
@@ -372,5 +324,6 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 	}
 	// #endif
 
-	return { hidden, lifting, contentStyle, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick, dispose }
+	return { hidden, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick,
+		suspend, resume: () => { active = true } }
 }

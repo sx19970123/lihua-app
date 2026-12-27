@@ -31,6 +31,7 @@
 	import { MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
 	import type { MioPopoverProps } from '../types'
 	import { createPopoverMotion } from '../core/popover-motion'
+	import type { PopoverMotionOptions } from '../core/popover-motion'
 	import { menuGeometry } from '../core/preview-presentation'
 	import type { SubmenuLookup } from '../core/submenus'
 	import { SUBMENU_PANELS } from '../core/submenus'
@@ -46,6 +47,8 @@
 		childId: number | null
 		/** 返回上一级或整个弹出层退场。 */
 		leaving: boolean
+		/** 开合与根面板使用同一动效偏好。 */
+		motionOptions: PopoverMotionOptions
 		/** 沿用根面板的玻璃配置。 */
 		glass?: MioPopoverProps['glass']
 	}>()
@@ -100,14 +103,18 @@
 		motionStyle.value = { opacity: frame.opacity, transform: 'scale(' + frame.scale + ')' }
 		const current = panel.value
 		if (current != null) current.opacity.value = frame.opacity
-	})
+	}, () => props.motionOptions, plan)
+	watch(() => props.motionOptions.instant, skip => {
+		if (skip) motion.settle()
+	}, { flush: 'sync' })
 	onMounted(() => {
 		if (props.leaving) emit('returned', props.panelId)
 		else motion.play(true, () => { ready.value = true })
 	})
+	// 同一轮可能同时修改动效偏好和退场标记，等两个属性都更新再决定是否播放。
 	watch(() => props.leaving, leaving => {
 		if (leaving) motion.play(false, () => emit('returned', props.panelId))
-	}, { flush: 'sync' })
+	})
 	onBeforeUnmount(motion.cancel)
 </script>
 

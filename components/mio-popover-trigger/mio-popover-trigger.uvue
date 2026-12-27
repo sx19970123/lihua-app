@@ -19,12 +19,15 @@
 
 <script setup lang="ts">
 	// 第三级：触摸与鼠标共用按压和预览交接，Web 额外跟踪移出卡片的鼠标。
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
 	import { useTriggerGesture } from './core/trigger-gesture'
+	import { createTriggerMotion } from './core/trigger-motion'
 	import type { MioPopoverTriggerProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
-	const props = defineProps<MioPopoverTriggerProps>()
+	const props = withDefaults(defineProps<MioPopoverTriggerProps>(), { disabled: undefined, haptic: undefined })
 	defineSlots<{ default(): unknown }>()
 	const emit = defineEmits<{
 		/** 普通轻点传出当前项，进入预览后不再触发。 */
@@ -35,12 +38,19 @@
 	// #ifdef MP-WEIXIN
 	const guardActive = ref(false)
 	// #endif
-	const gesture = useTriggerGesture(props, anchor, () => emit('click', props.value),
+	const config = useMioComponentConfig('popoverTrigger')
+	const disabled = computed(() => props.disabled ?? config.get('disabled') ?? false)
+	const feedback = computed(() => props.haptic ?? config.get('haptic') ?? true)
+	const reduced = useReducedMotion()
+	const instant = computed(() => reduced.value || (props.motion ?? config.get('motion')) === 'essential')
+	const motion = createTriggerMotion(instant, () => [props.value, props.popover])
+	const { lifting } = motion
+	const gesture = useTriggerGesture(props, anchor, { motion, disabled, feedback }, () => emit('click', props.value),
 		// #ifdef MP-WEIXIN
 		guardActive
 		// #endif
 	)
-	const { hidden, lifting, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
+	const { hidden, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
 	const sourceStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	const rootStyle = computed(() => {
 		if (hidden.value) return { ...sourceStyle.value, opacity: 0 }
@@ -63,11 +73,11 @@
 		return { ...(radius ? { borderRadius: radius } : {}), overflow: overflow || 'visible' }
 	})
 	const contentStyle = computed(() => {
-		const motion = gesture.contentStyle.value
-		return liftClip.value == null ? motion : { ...motion, ...liftClip.value }
+		return { transform: 'scale(' + motion.scale() + ')', ...liftClip.value }
 	})
-	onPageHide(gesture.dispose)
-	onBeforeUnmount(gesture.dispose)
+	onPageHide(gesture.suspend)
+	onPageShow(gesture.resume)
+	onBeforeUnmount(gesture.suspend)
 </script>
 
 <!-- #ifdef MP-WEIXIN -->
@@ -84,7 +94,5 @@
 	}
 	.mio-popover-trigger-content {
 		overflow: visible;
-		transition-property: transform;
-		transition-timing-function: ease-out;
 	}
 </style>

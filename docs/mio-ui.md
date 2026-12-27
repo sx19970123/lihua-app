@@ -849,7 +849,29 @@ const result = await Modal.show({
 
 `mio-popover` 与 `mio-menu` 已列入发布清单。单个触发器可直接使用 [`#anchor` 示例](../pages/component/popover.uvue)。列表里的多个触发器可共用一个 `usePopover<T>()` 控制器，在列表外放置一个绑定 `:controller` 的 `mio-popover`。调用 `openAt({ value, readRect, onClose, onClosed })` 打开普通面板，默认插槽接收 `{ value, close }`。锚点仍在原位，无需提供预览副本。
 
-`readRect()` 异步返回页面逻辑像素坐标 `{ left, top, width, height }`，锚点失效时返回 `null`。列表换序后可调用 `refresh()` 重新定位。可选的 `onClose` 在开始关闭时调用，`onClosed` 在面板释放后调用。宿主未挂载或面板正忙时 `openAt` 返回 `false`。
+`readRect()` 异步返回页面逻辑像素坐标 `{ left, top, width, height }`，锚点失效时返回 `null`。宿主未挂载、页面已隐藏或面板正忙时，`openAt` 返回 `false`。可选的 `onClose` 在开始关闭时调用，`onClosed` 在面板释放后调用。两者只负责通知，回调抛错或异步失败仍会释放遮罩。页面隐藏时会收起面板，回到前台后可重新打开。
+
+- **异步操作**　默认插槽的 `close` 只关闭本次打开的面板。可以把它传给保存操作，保存成功后再调用。用户中途关闭并打开其他内容时，旧操作完成不会误关新面板。控制器的 `close()` 始终针对当前面板。
+- **内容增高**　锚点与窗口不动时，优先留在原侧，超过可用高度后在面板内滚动。原侧只够放一行、另一侧能放下更多选项时，菜单会先换边再展开，避开触发按钮。
+- **重新定位**　列表换序、两端对齐切换等只改变锚点位置的操作，在页面更新后调用 `refresh()`。动态锚点用控制器，普通 `#anchor` 用组件引用。同一轮更新里的多次刷新合并量测，关闭后调用不会重开。
+- **面板宽度**　[应用或局部配置](#应用与局部配置)支持 `popover: { contentWidth: 252 }`。宽度单位为 px，受安全区限制。实例的 `:content-width="0"` 恢复内容自适应，撤掉属性后重新继承。给内容本身写死宽度会限制自适应效果。
+- **展开回弹与时长**　默认开启回弹，入场 250ms。可用 `createMio({ popover: { elastic: false, duration: 220 } })` 统一设置，也可用局部 Provider 或 `<mio-popover :elastic="false" :duration="220">` 单独调整。每次展开时读取，关闭回弹后在指定时间内减速展开至原尺寸。`duration` 为非负毫秒数，传 0 只跳过面板入场，保留退场与长按预览。内置子菜单和复用 Popover 的自绘面板继承配置，系统原生菜单沿用系统动效。
+- **减少动效**　`motion="essential"` 或系统开启减少动态效果时直接落位，保留点选、首指滑选和原卡交接。菜单加载行的揭示由 `menu.motion` 控制，需要整组减少动效时可设置公共 `motion`。
+
+普通锚点的[局部配置与重新定位示例](../pages/component/popover.uvue)把组件实例绑定到 `ref="sample"`。独立安装时使用包内的公开类型。
+
+```ts
+import { nextTick, ref } from 'vue'
+import type { MioPopoverExpose } from '@/uni_modules/mio-ui/components/mio-popover/types'
+
+const sample = ref<MioPopoverExpose | null>(null)
+const onRight = ref(false)
+
+function moveAnchor() {
+  onRight.value = !onRight.value
+  nextTick(() => sample.value?.refresh())
+}
+```
 
 ### 按钮菜单（仓库开发版）
 
@@ -922,47 +944,61 @@ function actions(item: Series): MioMenuOptions {
 - 原卡轻点走 Trigger 的 `click(item)`，禁用长按仍可轻点。预览轻点走 `preview-click(item)`，原生由系统的预览提交回调决定。拖动后松手或点击遮罩不会触发预览点击。
 - `use-native` 默认关闭。iOS 26+ 开启后，UIKit 直接预览触发视图，接管手势与动画，忽略 `glass`。初始配置无法完整展示、平台不支持或绑定失败时，复用自绘预览。已展示的原生菜单如果更新为不支持的内容会先收起，下次按压重新判定。两种菜单使用同一套 `mio-native-menu` 和 `mio-native-icon` 插件，切换新版时需重新编译 iOS 基座。
 - 请为回退提供 `#preview`，与原卡使用同一个组件和尺寸。只在自绘路径渲染副本，`content-width`、`root-class`、`root-style` 作用于自绘菜单面板。自绘菜单内容默认宽 250px，窄屏会自动收窄。
-- 自绘长按菜单与[长按预览](#长按预览仓库开发版)共用触发器和浮层动画。提前松手时卡片平滑复位，滑动或多指触摸会取消长按。
+- 自绘长按菜单与[长按预览](#长按预览)共用触发器和浮层动画。提前松手时卡片平滑复位，滑动或多指触摸会取消长按。
 - 圆角卡片给触发器设置同样的圆角，例如 `:root-style="{ borderRadius: MIO_RADIUS + 'px', overflow: 'hidden' }"`。系统预览和阴影共用触发器的圆角，内联样式可直接传给原生，使用 `root-class` 时读取生效的像素值。
 - 自绘长按菜单与按钮菜单、独立菜单共用加载行样式。需要系统原生加载效果时保留整层单条占位并省略 `label`。
 
-### 长按预览（仓库开发版）
+### 长按预览
 
-[长按预览示例](../pages/component/popover-trigger.uvue) 在页面里创建一次控制器。循环里只放触发器，循环外放一个弹出层。预览和列表复用[同一个卡片组件](../pages/component/demo-series-card.uvue)，保持尺寸和内容一致。
+`mio-popover-trigger` 随 Mio UI 发布。它负责识别轻点和长按，把原卡位置、当前缩放和首指移动交给 `mio-popover`。只需要点击打开面板时，直接使用 [Popover 的 `#anchor`](#普通弹出层与动态锚点)。
+
+[长按预览示例](../pages/component/popover-trigger.uvue)只演示卡片浮起、拖动和回弹。卡片下方显示只读的剩余集数。切换到[长按菜单](../pages/component/context-menu.uvue)后，长按卡片会同时显示预览和操作菜单。
+
+页面创建一次控制器，循环里只放触发器，循环外放一个弹出层。预览和列表复用[同一个卡片组件](../pages/component/demo-series-card.uvue)，保持尺寸和内容一致。独立安装后从包内导入控制器。
 
 ```ts
-import { usePopover } from '@/components/mio-popover/popover'
+import { usePopover } from '@/uni_modules/mio-ui/components/mio-popover/popover'
 
 const popover = usePopover<Series>()
 ```
 
 ```vue
-<mio-popover-trigger v-for="item in series" :key="item.id"
-    :popover="popover" :value="item" @click="watchNext">
+<mio-popover-trigger v-for="item in series" :key="item.title"
+    :popover="popover" :value="item">
     <series-card :item="item" />
 </mio-popover-trigger>
 
-<mio-popover :controller="popover">
+<mio-popover :controller="popover" :content-width="0">
     <template #preview="{ value }">
-        <series-card :item="value" />
+        <series-card v-if="isSeries(value)" :item="value" />
     </template>
     <template #default="{ value }">
-        <view style="width: 192px">
-            <mio-menu :options="menuOptions(value)" @select="selectAction(value, $event)" />
-        </view>
+        <text v-if="isSeries(value)">{{ value.watched === value.total ? '已全部看完' : '还剩 ' + (value.total - value.watched) + ' 集' }}</text>
     </template>
 </mio-popover>
 ```
 
-- 轻点事件绑定在触发器上，回调收到当前条目。设置 `disabled` 只停用长按。开始滚动、多指触摸或系统取消会中断尚未完成的长按。
-- 按下 100 毫秒后，卡片开始缓慢放大到原尺寸的 1.07 倍。按满 700 毫秒后显示遮罩，支持触感反馈的设备会轻震一次。预览从当前比例继续放大，空间充足时达到 1.14 倍。提前松手时卡片平滑复位。
-- 安卓会在确认长按前的最后 140 毫秒预先排版。提前松手时插槽可能已经挂载过，业务操作请放在点击或选中回调里。
-- 长按菜单始终位于预览卡片下方，横屏也一样。下方空间不足时卡片会向上让位，必要时等比缩小预览，过长的菜单可以滚动。
+**触发器的配置**　通过 [`createMio` 或局部 Provider](#应用与局部配置) 设置 `popoverTrigger: { disabled: false, motion: 'full', haptic: true }`。实例属性优先，撤销后恢复继承。`popover`、`value`、`root-class` 和 `root-style` 由每张卡片提供。根样式作用于保留占位的外壳，内部内容单独缩放。
+
+| 属性 | 默认值 | 作用 |
+| --- | --- | --- |
+| `disabled` | `false` | 仅停用长按预览。原地按住再松手时，平台若派发普通点击，仍发送 `click(value)`。滚动、系统取消和多指触摸会取消轻点 |
+| `motion` | `'full'` | `'essential'` 跳过原卡浮起和回落，仍需按满 700 毫秒。支持系统减少动态效果的环境会优先遵循系统设置 |
+| `haptic` | `true` | 自绘宿主接受长按时，在支持触感的设备上轻震一次。菜单滑选和原生菜单的反馈分别由菜单与系统处理 |
+
+如需让卡片、预览和菜单一起减少动效，将触发器和循环外的弹层放进同一个 `mio-config-provider`，设置公共 `motion: 'essential'`。单独设置 `popoverTrigger.motion` 只改变原卡动效。控制面板和菜单可分别使用 `popover.motion` 与 `menu.motion`。
+
+- 按下 100 毫秒后，原卡在 520 毫秒内放大到 1.07 倍。提前松手时从当前比例回落。按满 700 毫秒后，预览从原卡当时的比例接手，空间充足时达到 1.14 倍。进入预览后松手不会重复触发卡片点击。
+- Android 会在确认长按前的最后 140 毫秒预先排版。此时原卡仍可滚动，提前松手时插槽可能已经挂载过，业务操作请放在点击或选中回调里。
+- 松手后卡片回弹，轻点预览或遮罩收起。使用稳定的列表键。修改当前对象的字段可以同步刷新预览。更换条目对象、移除触发器或隐藏页面会结束当前预览。
+
+### 菜单与子菜单
+
+- 自绘长按菜单始终位于预览卡片下方，横屏也一样。下方空间不足时卡片会向上让位，必要时等比缩小预览，过长的菜单可以滚动。
 - 自绘预览展开后，菜单位置固定。直接朝菜单滑动时，卡片保持原位。朝其他方向拖动时，只有卡片小幅跟随，越往外拖阻力越大。松手后卡片回弹，也可以再次按住预览拖动。
 - 滑入短菜单时，卡片回到原位，手指可以滑动选项。滑出菜单后，卡片从出界处开始向任意方向跟手，直到再次滑入。松手只确认指下的可用项，在菜单外或禁用项上松手会保留预览。需要滚动的菜单先松手，再滚动或点选。
 - 选择没有子菜单的选项时，`mio-menu` 发出 `select` 后默认收起弹层。需要连续选择时给对应选项设置 `closeOnSelect: false`，由页面更新 `checked`。自定义内容可调用插槽的 `close()` 或页面里的 `popover.close()`。
 - 进入 `children` 时触发 `expand`，只在选择叶子项时触发 `select`。独立使用的 `mio-menu` 在原位置切换到子列表，点顶部返回行可回到父列表。在 Popover 中，子面板叠在父菜单上，点顶部返回行、露出的父菜单或系统返回键会逐级返回。点预览或外围遮罩会关闭整个弹层。
-- 长按预览的插槽可能多次渲染。示例中的 `menuOptions(value)` 按进度和收藏状态缓存最近一份选项，避免反复创建选集列表。
 - [菜单示例](../pages/component/mio-menu.uvue) 展示了异步加载片单。所有自绘菜单及其子菜单的 `{ key: 'loading', loading: true }` 行默认左侧转圈，右侧显示「正在加载…」，可用 `label` 替换文案。加载行不能选中，也不会触发轻震。
 - 在同一层把加载行替换为实际选项即可。Menu 会复用同一个 [Collapse](#内容替换与逐帧通知) 揭示新内容，加载行和结果可以用不同的 `key`。页面无需维护 `revealKey` 或额外包裹组件。等高替换也会从顶部逐渐显现，常驻选项和返回行保持可见。
 - 普通弹层和子菜单按可见高度展开。长列表会用完整的揭示时长展开到可用边界，结束后可以滚动查看其余选项。外框、预览卡片和子菜单位置随内容同步调整。揭示中可以轻点已露出的选项，所有区段结束后短菜单恢复滑选。iOS 原生菜单仍由系统处理。
@@ -971,7 +1007,6 @@ const popover = usePopover<Series>()
 - 设置 `duration: 0`、`motion="essential"` 或在支持的环境中开启系统减少动效，结果会直接显示。可通过 `menu.motion` 统一设置偏好。
 - 按需加载子菜单时，预先设置 `children: [{ key: 'loading', loading: true }]`。空数组会被当作没有子菜单。每次进入任意一级分支，根菜单的 `@expand` 收到当前父选项。页面按需发起请求、去重并替换 `children`，保留父项的稳定 `key`。空结果可放一条禁用提示，移除分支则自动退回。更新数据不会重复触发展开，也不会重新打开已返回的子菜单。
 - 各层的选项 `key` 在同一层内保持唯一。菜单移位或分支失效时，当前滑选会取消，用户可以重新按下。
-- 使用稳定的列表键。修改当前对象的字段可以同步刷新预览。更换条目对象、移除触发器或隐藏页面会结束当前预览。
 - [普通点击弹出](../pages/component/popover.uvue) 继续用 `#anchor`，无需控制器或预览插槽。可在面板上加 `:glass="{ enabled: true }"`，菜单本身保持透明。
 
 ## 在新项目里使用

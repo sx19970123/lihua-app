@@ -33,8 +33,15 @@ export function alignPopoverLeft(area: Box, startX: number, endX: number, width:
 	return clamp(left, area.left, right - width)
 }
 
-/** 优先完整放在下方或上方，再试侧边。内容过长时保留宽度并在最大可用高度内滚动。 */
-export function placePopover(area: Box, anchor: Box, content: Box, reserveSubmenu = false): Placement | null {
+/** 贴顶锚点的侧边面板也可能绕顶角缩放，先看面板与锚点的水平间隔。 */
+export function openedSide(panel: Placement, anchor: Box): Side {
+	if (panel.left >= anchor.left + anchor.width) return 'right'
+	if (panel.left + panel.width <= anchor.left) return 'left'
+	return panel.originY === 0 ? 'bottom' : 'top'
+}
+
+/** 首次优先完整放在下方或上方，再试侧边。仅内容变化时尽量留在原侧滚动。 */
+export function placePopover(area: Box, anchor: Box, content: Box, reserveSubmenu = false, previous?: Placement | null): Placement | null {
 	if (!validBox(area) || !validBox(anchor) || !validBox(content)) return null
 	const right = area.left + area.width
 	const bottom = area.top + area.height
@@ -57,7 +64,17 @@ export function placePopover(area: Box, anchor: Box, content: Box, reserveSubmen
 	let height = Math.min(bottom - topLimit, content.height)
 	// 只有一个入口时也要给下一级的返回行和首个选项留位置，不撑高当前面板。
 	const required = reserveSubmenu ? Math.max(height, MIO_ROW_HEIGHT * 2) : height
-	if (below < required) {
+	const current = previous == null ? null : openedSide(previous, anchor)
+	// 过长的菜单至少露出两行，分支的返回行也要有位置。
+	const minimum = Math.min(required, MIO_ROW_HEIGHT * 2)
+	if (current === 'bottom' && below >= minimum) {
+		height = Math.min(height, below)
+	} else if (current === 'top' && above >= minimum) {
+		side = 'top'
+		height = Math.min(height, above)
+	} else if ((current === 'left' && before >= width) || (current === 'right' && after >= width)) {
+		side = current
+	} else if (below < required) {
 		if (above >= required) {
 			side = 'top'
 		} else if (Math.max(before, after) >= width) {

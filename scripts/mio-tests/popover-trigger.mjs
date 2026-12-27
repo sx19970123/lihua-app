@@ -3,7 +3,9 @@ import test from 'node:test'
 import { readonly } from 'vue'
 import { setImmediate as flush } from 'node:timers/promises'
 import { mioSource, mount } from './runtime.mjs'
+import { frameClock } from './motion-view.mjs'
 
+const { clock } = await import(mioSource('shared/mio/motion/core/clock.ts'))
 const holdMs = 700
 const rect = { left: 16, top: 144, width: 332, height: 96 }
 
@@ -26,23 +28,160 @@ function lift(dx = 0) {
 // 使用真实控制器和组件，宿主只记录交接请求。
 async function fixture(t, accept = true, targets) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
     const requests = [], cancelled = [], pulses = []
     t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
     const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', targets))
     const popover = usePopover()
-    let hide, reads = 0
+    let hide, show, reads = 0
     const detach = popover.attach({
         open(request) { requests.push(request); return accept },
         cancel(request) { cancelled.push(request); request.setHidden(false) },
         close() {}
     })
     const app = await mount(t, 'popover-trigger', { value: { id: 1 }, popover }, {
-        onPageHide(fn) { hide = fn }
+        onPageHide(fn) { hide = fn }, onPageShow(fn) { show = fn }
     }, {}, targets)
     app.state.anchor.value = {
         async getBoundingClientRectAsync() { reads++; return rect }
     }
-    return { ...app, popover, usePopover, requests, cancelled, pulses, hide, detach, reads: () => reads }
+    return { ...app, popover, usePopover, requests, cancelled, pulses, hide, show, detach, reads: () => reads }
+}
+
+test('松手到框架补发点击之间换卡、换控制器或离页，不把点击交给新条目', async t => {
+    const { state, props, events, hide, show, usePopover } = await fixture(t)
+    for (const change of [() => { props.value = { id: 2 } }, () => { props.popover = usePopover() }, hide]) {
+        state.onTouchStart(touch())
+        state.onTouchEnd(lift())
+        change()
+        await flush()
+        if (change === hide) show()
+        state.onClick()
+        assert.deepEqual(events, [])
+    }
+    state.onTouchStart(touch())
+    state.onTouchEnd(lift())
+    props.value.id = 3
+    state.onClick()
+    assert.deepEqual(events, [['click', props.value]])
+})
+
+test('禁用长按仍区分轻点、滚动、末点偏移和系统取消，全程不量测', async t => {
+    const { state, props, events, reads, pulses } = await fixture(t)
+    props.disabled = true
+    await flush()
+    for (const action of ['滚动', '末点偏移', '系统取消', '轻点']) {
+        state.onTouchStart(touch())
+        if (action === '滚动') state.onTouchMove(touch(6))
+        if (action === '系统取消') state.onTouchCancel(lift())
+        t.mock.timers.tick(holdMs)
+        state.onTouchEnd(lift(action === '末点偏移' ? 6 : 5))
+        state.onClick()
+    }
+    assert.deepEqual(events, [['click', props.value]])
+    assert.equal(reads(), 0)
+    assert.deepEqual(pulses, [])
+})
+
+test('Web 禁用长按仍取消鼠标拖动，普通左键可点击且失焦即清理全局监听', async t => {
+    const old = globalThis.window
+    const listeners = new Map()
+    globalThis.window = {
+        addEventListener(name, fn) { listeners.set(name, fn) },
+        removeEventListener(name, fn) { if (listeners.get(name) === fn) listeners.delete(name) }
+    }
+    t.after(() => {
+        if (old === undefined) delete globalThis.window
+        else globalThis.window = old
+    })
+    const { state, props, events, reads } = await fixture(t, true, new Set(['WEB']))
+    props.disabled = true
+    await flush()
+    for (const action of ['mousemove', 'blur', 'mouseup']) {
+        state.onMouseDown({ ...point(), button: 0 })
+        listeners.get(action)?.({ ...point(action === 'mousemove' ? 10 : 0), button: 0 })
+        state.onClick()
+        assert.equal(listeners.size, 0)
+    }
+    assert.deepEqual(events, [['click', props.value]])
+    assert.equal(reads(), 0)
+})
+
+test('Android 原卡预读跨过确认时刻，沿用在途读数和首指滑选，只打开及轻震一次', async t => {
+    const { state, popover, detach, requests, pulses } = await fixture(t, true, new Set(['APP', 'APP-ANDROID']))
+    const pending = Promise.withResolvers()
+    const read = t.mock.fn(() => pending.promise)
+    const prepare = t.mock.fn(() => true)
+    state.anchor.value.getBoundingClientRectAsync = read
+    detach()
+    popover.attach({ prepare, open(request) { requests.push(request); return true }, close() {}, cancel() {} })
+    state.onTouchStart(touch())
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(460)
+    assert.equal(read.mock.callCount(), 1)
+    t.mock.timers.tick(140)
+    const finger = { ...point(30), clientX: 80, clientY: 180 }
+    state.onTouchMove({ touches: [finger], changedTouches: [finger] })
+    pending.resolve(rect)
+    await flush()
+    assert.equal(read.mock.callCount(), 1)
+    assert.equal(prepare.mock.callCount(), 0)
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].slide.moved(), true)
+    assert.deepEqual(pulses, ['light'])
+})
+
+test('Android 预排版提前释放，正式打开重新绑定首指，旧副本不能干扰新手势', async t => {
+    const { state, popover, detach, requests, pulses } = await fixture(t, true, new Set(['APP', 'APP-ANDROID']))
+    let previous
+    detach()
+    popover.attach({
+        prepare(request) { previous = request; return true },
+        open(request) { requests.push(request); request.setHidden(true); return true },
+        close() {}, cancel() {}
+    })
+    state.onTouchStart(touch())
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(460)
+    await flush()
+    // 模拟预排版期间面板量测失败，菜单随插槽卸载。
+    previous.slide.cancelActive()
+    previous.setHidden(false)
+    t.mock.timers.tick(140)
+    await flush()
+    assert.equal(requests.length, 1)
+    previous.setHidden(false)
+    assert.equal(state.hidden.value, true)
+    const finger = { ...point(22), clientX: 72, clientY: 180 }
+    state.onTouchMove({ touches: [finger], changedTouches: [finger] })
+    assert.equal(requests[0].slide.moved(), true)
+    assert.equal(previous.slide.moved(), false)
+    assert.deepEqual(pulses, ['light'])
+})
+
+test('触发器离页和卸载后不再接受迟到的触点，前台新按压正常', async t => {
+    const { state, reads, events, hide, show, unmount } = await fixture(t)
+    for (const leave of [hide, unmount]) {
+        leave()
+        state.onTouchStart(touch())
+        t.mock.timers.tick(holdMs)
+        await flush()
+        state.onTouchEnd(lift())
+        state.onClick()
+        assert.equal(reads(), 0)
+        if (leave === hide) {
+            show()
+            state.onTouchStart(touch())
+            state.onTouchEnd(lift())
+            state.onClick()
+        }
+    }
+    assert.equal(events.length, 1)
+})
+
+// 从触发器绑定样式读取 Motion 实际写入的比例。
+function scaleOf(state) {
+    return Number(state.contentStyle.value.transform.match(/^scale\((.*)\)$/)[1])
 }
 
 test('原卡延迟浮起，提前松手平滑复位，轻点和禁用长按均不量测', async t => {
@@ -52,15 +191,19 @@ test('原卡延迟浮起，提前松手平滑复位，轻点和禁用长按均�
     t.mock.timers.tick(99)
     assert.equal(state.contentStyle.value.transform, 'scale(1)')
     t.mock.timers.tick(1)
-    assert.equal(state.contentStyle.value.transform, 'scale(1.07)')
-    assert.equal(state.contentStyle.value.transitionDuration, '520ms')
+    assert.equal(scaleOf(state), 1)
+    assert.equal(state.lifting.value, true)
     t.mock.timers.tick(200)
+    const partial = scaleOf(state)
+    assert.ok(partial > 1 && partial < 1.07)
     state.onTouchEnd(lift())
     state.onClick()
-    assert.equal(state.contentStyle.value.transform, 'scale(1)')
-    assert.equal(state.contentStyle.value.transitionDuration, '150ms')
-    t.mock.timers.tick(150)
-    assert.equal(state.contentStyle.value.transitionDuration, '0ms')
+    assert.equal(scaleOf(state), partial)
+    t.mock.timers.tick(75)
+    assert.ok(scaleOf(state) > 1 && scaleOf(state) < partial)
+    t.mock.timers.tick(75)
+    assert.equal(scaleOf(state), 1)
+    assert.equal(state.lifting.value, false)
     props.disabled = true
     await flush()
     state.onTouchStart(touch())
@@ -70,6 +213,71 @@ test('原卡延迟浮起，提前松手平滑复位，轻点和禁用长按均�
     assert.equal(reads(), 0)
     assert.deepEqual(requests, [])
     assert.deepEqual(events, [['click', props.value], ['click', props.value]])
+})
+
+test('回落过程中换卡或换控制器，新内容不继承旧缩放和旧点击', async t => {
+    const { state, props, events, usePopover } = await fixture(t)
+    const time = frameClock()
+    t.mock.method(clock, 'now', time.clock.now)
+    t.mock.method(clock, 'subscribe', time.clock.subscribe)
+    for (const change of [() => { props.value = { id: 2 } }, () => { props.popover = usePopover() }]) {
+        state.onTouchStart(touch())
+        t.mock.timers.tick(100)
+        time.advance(238)
+        state.onTouchEnd(lift())
+        assert.ok(scaleOf(state) > 1)
+        change()
+        await flush()
+        state.onClick()
+        assert.equal(scaleOf(state), 1)
+        assert.equal(time.frames.size, 0)
+        assert.deepEqual(events, [])
+    }
+})
+
+test('回落途中重按沿用当前缩放，交接时按最后绘制的比例接手，隐藏和卸载释放轨道', async t => {
+    const { state, requests, hide, show, unmount } = await fixture(t)
+    const time = frameClock()
+    t.mock.method(clock, 'now', time.clock.now)
+    t.mock.method(clock, 'subscribe', time.clock.subscribe)
+    state.onTouchStart(touch())
+    assert.equal(time.frames.size, 0)
+    t.mock.timers.tick(100)
+    time.advance(260)
+    const up = scaleOf(state)
+    state.onTouchEnd(lift())
+    time.advance(32)
+    const down = scaleOf(state)
+    assert.ok(1 < down && down < up)
+    state.onTouchStart(touch())
+    assert.equal(scaleOf(state), down)
+    time.advance(100)
+    const reversed = scaleOf(state)
+    assert.ok(1 < reversed && reversed < down)
+    t.mock.timers.tick(100)
+    assert.equal(scaleOf(state), reversed)
+    assert.equal(time.frames.size, 1)
+    time.advance(80)
+    const handoff = scaleOf(state)
+    assert.ok(reversed < handoff && handoff < 1.07)
+    t.mock.timers.tick(600)
+    await flush()
+    assert.equal(requests[0].scale, handoff)
+    requests[0].setHidden(true)
+    assert.equal(time.frames.size, 0)
+    assert.equal(requests[0].scale, handoff)
+    requests[0].setHidden(false)
+    assert.equal(scaleOf(state), 1)
+    for (const stop of [hide, unmount]) {
+        state.onTouchStart(touch())
+        t.mock.timers.tick(100)
+        time.advance(45)
+        assert.equal(time.frames.size, 1)
+        stop()
+        assert.equal(time.frames.size, 0)
+        assert.equal(scaleOf(state), 1)
+        if (stop === hide) show()
+    }
 })
 
 test('Web 只阻止长按松手后落在预览上的合成点击，提前松手仍可轻点', async t => {
@@ -98,7 +306,10 @@ test('长按量测原始外壳，松手保留放大比例，隐藏时保留占�
     await flush()
     state.onTouchStart(touch())
     state.onTouchMove(touch(5))
-    t.mock.timers.tick(holdMs - 1)
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(520)
+    assert.equal(scaleOf(state), 1.07)
+    t.mock.timers.tick(79)
     assert.equal(reads(), 0)
     t.mock.timers.tick(1)
     state.onTouchEnd(lift(5))
@@ -124,7 +335,7 @@ test('长按量测原始外壳，松手保留放大比例，隐藏时保留占�
     state.onClick()
     assert.equal(state.rootStyle.value.opacity, 0.8)
     assert.equal(state.contentStyle.value.transform, 'scale(1)')
-    assert.equal(state.contentStyle.value.transitionDuration, '0ms')
+    assert.equal(state.lifting.value, false)
     assert.deepEqual(pulses, ['light'])
     assert.deepEqual(events, [])
     assert.deepEqual(cancelled, [])
@@ -167,9 +378,11 @@ test('量测超时、拒绝、迟到及未绑定宿主均恢复卡片，不触�
     for (const read of [async () => null, async () => { throw Error('unmounted') }, () => late.promise, measure]) {
         state.anchor.value.getBoundingClientRectAsync = read
         state.onTouchStart(touch())
-        t.mock.timers.tick(holdMs)
+        t.mock.timers.tick(100)
+        t.mock.timers.tick(holdMs - 100)
         await flush()
-        t.mock.timers.tick(650)
+        t.mock.timers.tick(600)
+        t.mock.timers.tick(150)
         state.onTouchEnd(lift())
         state.onClick()
         assert.equal(state.contentStyle.value.transform, 'scale(1)')
@@ -178,8 +391,10 @@ test('量测超时、拒绝、迟到及未绑定宿主均恢复卡片，不触�
     await flush()
     detach()
     state.onTouchStart(touch())
-    t.mock.timers.tick(holdMs)
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(holdMs - 100)
     await flush()
+    t.mock.timers.tick(150)
     assert.equal(state.contentStyle.value.transform, 'scale(1)')
     assert.equal(requests.length, 1)
     assert.deepEqual(pulses, [])
@@ -187,7 +402,7 @@ test('量测超时、拒绝、迟到及未绑定宿主均恢复卡片，不触�
 })
 
 test('卡片复用、禁用、换控制器或页面退出只撤回当前请求，旧回调不再影响新卡片', async t => {
-    const { state, props, hide, unmount, requests, cancelled, usePopover } = await fixture(t)
+    const { state, props, hide, show, unmount, requests, cancelled, usePopover } = await fixture(t)
     const original = props.popover
     for (const change of [
         () => { props.value = { id: 2 } },
@@ -213,6 +428,7 @@ test('卡片复用、禁用、换控制器或页面退出只撤回当前请求�
         request.setHidden(true)
         assert.equal(state.hidden.value, false)
         assert.equal(await request.readRect(), null)
+        if (change === hide) show()
     }
     assert.equal(requests.length, 5)
     assert.equal(cancelled.length, 5)
@@ -278,7 +494,7 @@ for (const measuring of [false, true]) {
         const first = await fixture(t)
         const second = await mount(t, 'popover-trigger', {
             popover: readonly(first.popover), value: { id: 2 }, disabled: measuring
-        }, { onPageHide() {} })
+        }, { onPageHide() {}, onPageShow() {} })
         assert.notEqual(first.props.popover, second.props.popover)
         const late = Promise.withResolvers()
         if (measuring) first.state.anchor.value.getBoundingClientRectAsync = () => late.promise
@@ -360,7 +576,7 @@ test('按压按控制器隔离，新卡片替代旧量测时旧回调不会影�
     const late = Promise.withResolvers()
     state.anchor.value.getBoundingClientRectAsync = () => late.promise
     const other = usePopover()
-    const second = await mount(t, 'popover-trigger', { popover, value: { id: 2 } }, { onPageHide() {} })
+    const second = await mount(t, 'popover-trigger', { popover, value: { id: 2 } }, { onPageHide() {}, onPageShow() {} })
     second.state.anchor.value = { getBoundingClientRectAsync: async () => rect }
     state.onTouchStart(touch())
     t.mock.timers.tick(holdMs)
@@ -378,7 +594,7 @@ test('按压按控制器隔离，新卡片替代旧量测时旧回调不会影�
 
 test('交接后第二指落在另一张卡片只取消滑选，原卡仍由当前预览恢复', async t => {
     const { state, popover, requests, cancelled, pulses } = await fixture(t)
-    const next = await mount(t, 'popover-trigger', { popover, value: { id: 2 } }, { onPageHide() {} })
+    const next = await mount(t, 'popover-trigger', { popover, value: { id: 2 } }, { onPageHide() {}, onPageShow() {} })
     state.onTouchStart(touch())
     t.mock.timers.tick(holdMs)
     await flush()

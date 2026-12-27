@@ -2,6 +2,7 @@ import { computed, reactive, ref, shallowRef, type App } from 'vue'
 import {
 	createMio, useMioConfig, useMioComponentConfig,
 	type ListConfig, type ListItemConfig,
+	type PopoverConfig, type PopoverTriggerConfig,
 	type MioConfig, type MioConfigProviderProps, type MioComponentConfig, type MioGlobalConfig, type MioThemeConfig,
 	type MioSize, type MioMotion, type MioFrameRate, type MioPlatform, type MioPlatformKey, type WithPlatform,
 	type IconConfig, type TextConfig, type CountToConfig, type CountDownConfig, type ProgressConfig, type ProgressCircleConfig, type BadgeConfig, type LoadingConfig,
@@ -42,6 +43,8 @@ const badge: BadgeConfig = { max: 0, showZero: true, bordered: false, frameRate:
 const divider: DividerConfig = { type: 'dashed', hairline: false }
 const space: SpaceConfig = { gap: ['md', 8] }
 const mask: MaskConfig = { motion: 'essential' }
+const popover: PopoverConfig = { contentWidth: 208, motion: 'full', elastic: false, duration: 220 }
+const popoverTrigger: PopoverTriggerConfig = { motion: 'essential', haptic: true, disabled: false }
 const menu: MenuConfig = { motion: 'essential' }
 const collapse: CollapseConfig = { motion: 'full', duration: 200, stiffness: 360, damping: 38, velocity: 0 }
 const tabs: TabsConfig = { motion: 'essential', variant: 'line', disabled: false, activeColor: 'primary', edgeFade: 'blur' }
@@ -50,6 +53,7 @@ const modal: ModalConfig = { motion: 'essential', confirmVariant: 'danger', reve
 const motionTransition: MotionTransitionConfig = { motion: 'essential', frameRate: 'system' }
 const components: MioComponentConfig = {
 	list, listItem,
+	popover, popoverTrigger,
 	motionTransition, mask, modal, menu, collapse, tabs, imageCropper,
 	icon, text, countTo, countDown, progress, progressCircle, badge, loading, empty, refreshScroll, tag, divider, space, button, switch: toggle, avatar, avatarGroup
 }
