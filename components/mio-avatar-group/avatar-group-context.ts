@@ -9,7 +9,8 @@ import type { AvatarGroupProps } from './types'
 let sequence = 0
 
 /** 每个头像组独立持有节点和当前交互状态。只有 defaults 提供给子头像。 */
-export function createAvatarGroupContext(props: AvatarGroupProps, customTip = false, detail = false, scope?: MioConfigScope) {
+export function createAvatarGroupContext(props: AvatarGroupProps,
+	slots: { item?: unknown, tip?: unknown, detail?: unknown } = {}, scope?: MioConfigScope) {
 	const width = ref(0)
 	const open = ref(false)
 	const viewport = shallowRef<UniElement | null>(null)
@@ -25,12 +26,21 @@ export function createAvatarGroupContext(props: AvatarGroupProps, customTip = fa
 	const origins = shallowRef<Map<string, Pose> | null>(null)
 	const arrowOpacity = ref(1)
 	const focused = shallowRef<Member | null>(null)
-	const hasDetail = ref(detail)
+	const hasItem = ref(Boolean(slots.item))
+	const hasTip = ref(Boolean(slots.tip))
+	const hasDetail = ref(Boolean(slots.detail))
+	function syncSlots() {
+		hasItem.value = Boolean(slots.item)
+		hasTip.value = Boolean(slots.tip)
+		hasDetail.value = Boolean(slots.detail)
+	}
 	const detailId = ref<string | null>(null)
 	const config = useAvatarGroupConfig(props, width, open, hasDetail, scope)
+	const activeId = computed(() => detailId.value ?? focused.value?.id)
+	const counterHidden = computed(() => !config.layout.value.grid && config.layout.value.count > 0 && activeId.value != null)
 	// 一次聚焦过程中保持提示容器宽度稳定。短昵称贴近首尾头像的中心。
 	const tipWidth = computed(() => {
-		if (customTip) return Math.min(width.value, TIP_WIDTH)
+		if (hasTip.value) return Math.min(width.value, TIP_WIDTH)
 		let length = 1
 		for (const cell of config.layout.value.cells) length = Math.max(length, cell.member?.label.length ?? 0)
 		return Math.min(width.value, TIP_WIDTH, length * MIO_TEXT_SM + 2 * MIO_GAP_SM + 2)
@@ -44,7 +54,8 @@ export function createAvatarGroupContext(props: AvatarGroupProps, customTip = fa
 	}
 	return {
 		...config, width, open, viewport, nodes, tip, tipWidth, focusAnimated, tipMember, rows, focused, height, scrollable,
-		control, arrow, folding, origins, arrowOpacity, hasDetail, detailId, nodeId, scrollLeft: 0, hidden: false
+		control, arrow, folding, origins, arrowOpacity, hasItem, hasTip, hasDetail, syncSlots, activeId, counterHidden,
+		detailId, nodeId, scrollLeft: 0, hidden: false
 	}
 }
 

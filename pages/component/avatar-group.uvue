@@ -46,35 +46,65 @@
 
 		<view class="demo-section">
 			<mio-card title="展开与收拢">
-				<template #extra>
-					<mio-segmented v-model="groupSize" size="small" :block="false" :options="groupSizes" />
-				</template>
-				<view class="group-stage group-expand">
-					<mio-avatar-group v-model:expanded="open" :items="expandMembers" :max="5" :avatar-props="appearance"
+				<mio-segmented v-model="groupSize" size="small" :options="groupSizes" />
+				<view class="group-stage group-expand demo-mt-md">
+					<mio-avatar-group v-model:expanded="open" :items="expandMembers" :max="compact ? 2 : 5" :avatar-props="appearance"
 						expandable focus-on-press @click-item="tapExpanded" />
 				</view>
 				<view class="group-bar">
 					<text class="demo-label group-extra">{{ expandHint }}</text>
 					<mio-button size="small" variant="filled" :text="open ? '收拢' : '展开全部'" @click="open = !open" />
 				</view>
+				<view class="demo-mt-md">
+					<mio-checkbox v-model:checked="compact" label="收起时只显示首位成员和计数" />
+				</view>
+				<text v-if="expandMembers.length > 12" class="demo-hint">横滑到队尾，点箭头收拢。收拢途中可再次展开。</text>
 			</mio-card>
 		</view>
 
 		<view class="demo-section">
 			<mio-card title="成员变化" :extra="team.length + ' 位成员'">
 				<view class="group-stage group-edit">
-					<mio-avatar-group :items="team" size="small" :avatar-props="appearance" :mode="mode" :columns="4" />
+					<mio-avatar-group :items="team" size="small" :avatar-props="appearance" :mode="mode" :columns="4"
+						:max="mode === 'stack' ? 5 : undefined" expandable />
+					<text v-if="!team.length" class="demo-label group-empty">还没有成员，点「加入」添加</text>
 				</view>
 				<view class="demo-mt-md">
 					<mio-segmented v-model="mode" :options="modes" size="small" />
 				</view>
-				<view class="group-bar">
-					<mio-button size="small" variant="filled" text="加入" :disabled="team.length === people.length" @click="insert" />
-					<mio-button size="small" variant="filled" text="移除" :disabled="team.length <= 1" @click="remove" />
-					<mio-button size="small" variant="filled" text="换序" :disabled="team.length <= 1" @click="rotate" />
-					<mio-button size="small" variant="filled" text="重置" @click="reset" />
+				<view class="demo-mt-md">
+					<mio-space gap="sm">
+						<mio-space-item :flex="1"><mio-button block size="small" variant="filled" text="加入" :disabled="teamFull" @click="insert(false)" /></mio-space-item>
+						<mio-space-item :flex="1.5"><mio-button block size="small" variant="filled" text="中间插入" :disabled="teamFull" @click="insert(true)" /></mio-space-item>
+						<mio-space-item :flex="1"><mio-button block size="small" variant="filled" text="移除" :disabled="!team.length" @click="remove" /></mio-space-item>
+					</mio-space>
 				</view>
-				<text class="demo-hint">从队尾加入或移除成员，连续点击可观察动画折返。</text>
+				<view class="demo-mt-sm">
+					<mio-space gap="sm">
+						<mio-space-item :flex="1"><mio-button block size="small" variant="text" text="换序" :disabled="team.length <= 1" @click="rotate" /></mio-space-item>
+						<mio-space-item :flex="1.5"><mio-button block size="small" variant="text" color="danger" text="清空" :disabled="!team.length" @click="clearTeam" /></mio-space-item>
+						<mio-space-item :flex="1"><mio-button block size="small" variant="text" text="重置" @click="reset" /></mio-space-item>
+					</mio-space>
+				</view>
+				<text class="demo-hint">{{ mode === 'stack' ? '加入第六人后点计数展开。移除到五人时自动收起。' : '中间插入一位成员，观察跨行补位与末行居中。' }}</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="昵称与图片回退">
+				<view class="group-stage group-focus">
+					<mio-avatar-group :items="mixedMembers" size="small" :max="4" :gap="8" :avatar-props="appearance"
+						preview-trigger="click" :expandable="!largeCount" :root-style="narrow ? narrowStyle : undefined"
+						@click-overflow="reportCount" />
+				</view>
+				<view class="demo-controls">
+					<mio-space wrap gap="md">
+						<mio-space-item><mio-checkbox v-model:checked="badImage" label="模拟坏图" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="narrow" label="窄容器" /></mio-space-item>
+						<mio-space-item><mio-checkbox v-model:checked="largeCount" label="千人名单" /></mio-space-item>
+					</mio-space>
+				</view>
+				<text class="demo-hint">{{ countHint || (largeCount ? '点 999+ 查看实际隐藏人数。' : '点头像查看昵称，再点一次收起。首张图片加载失败时显示文字。') }}</text>
 			</mio-card>
 		</view>
 
@@ -126,7 +156,7 @@
 			<mio-card title="成员管理" :extra="roster.length + ' 位成员'">
 				<mio-segmented v-model="trigger" :options="triggers" size="small" />
 				<view class="group-management demo-mt-md">
-					<mio-avatar-group v-model:expanded="manageOpen" :items="roster" size="small" :max="5" expandable
+					<mio-avatar-group ref="manageGroup" v-model:expanded="manageOpen" :items="roster" size="small" :max="5" expandable
 						:gap="-6" :avatar-props="appearance" :preview-trigger="trigger" :popover-props="{ contentWidth: 216 }">
 						<template #detail="{ item, index, close }">
 							<view class="group-detail">
@@ -137,10 +167,13 @@
 										<text class="mio-t-sm mio-c-secondary">{{ '第 ' + (index + 1) + ' 位成员' }}</text>
 									</view>
 								</view>
+								<text v-if="failedKey === item.key" class="mio-t-sm mio-c-danger demo-mt-md">移除失败，成员仍在名单中。</text>
 								<view class="group-bar">
-									<mio-button size="small" variant="text" color="neutral" text="关闭" @click="close()" />
-									<mio-button size="small" variant="filled" color="danger" text="移除成员"
-										:disabled="roster.length <= 1" @click="removeMember(item.key)" />
+									<mio-button v-if="removing != null" size="small" variant="text" text="刷新名单" @click="resetRoster" />
+									<mio-button v-else size="small" variant="text" color="neutral" text="关闭" @click="close()" />
+									<mio-button size="small" variant="filled" color="danger" :text="failedKey === item.key ? '重试' : '移除成员'"
+										:loading="removing === item.key" :disabled="roster.length <= 1 || (removing != null && removing !== item.key)"
+										@click="removeMember(item.key)" />
 								</view>
 							</view>
 						</template>
@@ -150,8 +183,11 @@
 					<text class="demo-label group-extra">{{ membership }}</text>
 					<mio-button size="small" variant="filled" text="重置" @click="resetRoster" />
 				</view>
+				<view v-if="trigger === 'click'" class="demo-mt-md">
+					<mio-checkbox v-model:checked="failNext" label="模拟下次移除失败" />
+				</view>
 				<text class="demo-hint">{{ trigger === 'press' ? '按下查看昵称，松开或开始横滑时收起。' :
-					'点中间任意头像，在名片中移除成员，观察两侧头像补位。' }}</text>
+					'点头像打开名片。移除时可刷新名单，取消本次移除。' }}</text>
 			</mio-card>
 		</view>
 	</view>
@@ -159,7 +195,7 @@
 
 <script setup lang="ts">
 	import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
-	import type { AvatarGroupItem, AvatarGroupMember } from '@/components/mio-avatar-group/types'
+	import type { AvatarGroupExpose, AvatarGroupItem, AvatarGroupMember, AvatarGroupOverflow } from '@/components/mio-avatar-group/types'
 	import type { MioConfig } from '@/shared/mio/config/index'
 	const touching = ref(false)
 	const inheritShape = ref(false)
@@ -211,13 +247,20 @@
 		lastTap.value = '点击了' + member.item.label
 	}
 	const open = ref(false)
-	const groupSizes = ['6 人', '12 人']
-	const groupSize = ref('12 人')
-	const expandMembers = computed(() => groupSize.value === '6 人' ? people.slice(0, 6) : people)
+	const groupSizes = [6, 12, 50, 100].map(n => ({ value: String(n), label: n + ' 人' }))
+	const groupSize = ref('12')
+	const compact = ref(false)
+	const expandMembers = computed<AvatarGroupItem[]>(() => Array.from({ length: Number(groupSize.value) }, (_, i) => {
+		const person = people[i % people.length]
+		return i < people.length ? person : { ...person, key: i + 1, label: person.label + ' ' + (i + 1) }
+	}))
 	const selected = ref('')
 	const expandHint = computed(() => selected.value || (!open.value ? '点击计数头像展开' :
 		expandMembers.value.length === 6 ? '按下头像查看昵称' : '横滑浏览，按下看昵称'))
-	watch(groupSize, () => { open.value = false; selected.value = '' })
+	watch(groupSize, () => {
+		open.value = false
+		selected.value = ''
+	})
 	/** 展示选中的成员，便于检查横滑后的点击位置。 */
 	function tapExpanded(member: AvatarGroupMember) {
 		selected.value = '点击了' + member.item.label
@@ -226,15 +269,19 @@
 	const mode = ref<'stack' | 'grid'>('stack')
 	const initial = [people[0], people[2], people[4], people[1], people[5]]
 	const team = ref(initial.slice())
+	const teamFull = computed(() => team.value.length === people.length)
 	const removed: AvatarGroupItem[] = []
-	function insert() {
+	function insert(middle: boolean) {
 		const next = removed.pop() ?? people.find(item => !team.value.some(member => member.key === item.key))
-		if (next) team.value.push(next)
+		if (next) team.value.splice(middle ? Math.floor(team.value.length / 2) : team.value.length, 0, next)
 	}
 	function remove() {
-		if (team.value.length <= 1) return
 		const last = team.value.pop()
 		if (last) removed.push(last)
+	}
+	function clearTeam() {
+		removed.length = 0
+		team.value = []
 	}
 	function rotate() {
 		const last = team.value.pop()
@@ -245,22 +292,76 @@
 		team.value = initial.slice()
 		mode.value = 'stack'
 	}
+	const badImage = ref(false)
+	const narrow = ref(false)
+	const narrowStyle = { width: '60%', alignSelf: 'center' } as const
+	const largeCount = ref(false)
+	const countHint = ref('')
+	const mixedMembers = computed<AvatarGroupItem[]>(() => {
+		const first: AvatarGroupItem[] = [
+			{ key: 1, label: '阿栗', text: '栗', background: 'primary', src: badImage.value ? '/pages/component/static/avatar/not-found.png' : people[0].src },
+			{ key: 2, label: '橘子汽水和夏天的晚风', text: '橘', background: 'orange' },
+			{ key: 3, label: '新成员', icon: 'person', background: 'cyan' }
+		]
+		if (!largeCount.value) return first.concat(people.slice(3, 7))
+		return first.concat(Array.from({ length: 1000 }, (_, i) => ({ key: i + 4 })))
+	})
+	function reportCount(value: AvatarGroupOverflow) {
+		if (largeCount.value) countHint.value = '共 ' + value.total + ' 人，隐藏 ' + value.count + ' 人'
+	}
+	watch([narrow, largeCount], () => { countHint.value = '' })
 	const triggers = [{ label: '按压预览', value: 'press' }, { label: '点击操作', value: 'click' }]
 	const trigger = ref<'press' | 'click'>('click')
+	const manageGroup = shallowRef<AvatarGroupExpose | null>(null)
 	const manageOpen = ref(true)
 	const roster = ref(people.slice())
 	const membership = ref('全部成员')
+	const failNext = ref(false)
+	const failedKey = ref<AvatarGroupItem['key'] | null>(null)
+	const removing = ref<AvatarGroupItem['key'] | null>(null)
+	let timer: ReturnType<typeof setTimeout> | null = null
+	// 失败提示会改变插槽高度，缺少尺寸监听的端需要在内容更新后重新定位名片。
+	watch(failedKey, () => { manageGroup.value?.refresh() }, { flush: 'post' })
+	function cancelRemoval() {
+		if (timer != null) clearTimeout(timer)
+		timer = null
+		removing.value = null
+	}
 	function removeMember(key: AvatarGroupItem['key']) {
 		const target = roster.value.find(item => item.key === key)
-		if (!target || roster.value.length <= 1) return
-		roster.value = roster.value.filter(item => item.key !== key)
-		membership.value = '已移除' + target.label
+		if (!target || roster.value.length <= 1 || removing.value != null) return
+		const fail = failNext.value
+		failNext.value = false
+		failedKey.value = null
+		removing.value = key
+		membership.value = '正在移除' + target.label
+		timer = setTimeout(() => {
+			timer = null
+			removing.value = null
+			if (fail) {
+				failedKey.value = key
+				membership.value = '移除失败，可在名片中重试'
+				return
+			}
+			roster.value = roster.value.filter(item => item.key !== key)
+			if (roster.value.length <= 5) manageOpen.value = false
+			membership.value = '已移除' + target.label
+		}, 1000)
 	}
 	function resetRoster() {
+		cancelRemoval()
+		failedKey.value = null
+		failNext.value = false
 		roster.value = people.slice()
 		manageOpen.value = true
 		membership.value = '全部成员'
 	}
+	onPageHide(() => {
+		if (removing.value == null) return
+		cancelRemoval()
+		membership.value = '已取消移除'
+	})
+	onBeforeUnmount(cancelRemoval)
 </script>
 
 <style lang="scss">
@@ -280,6 +381,7 @@
 		background-color: rgba(59, 130, 246, .09);
 	}
 	.group-edit { min-height: 148px; }
+	.group-empty { text-align: center; }
 	.group-expand { min-height: 108px; }
 	.group-demo-fill { background-color: var(--mio-selection-active-bg); }
 	.group-bar {

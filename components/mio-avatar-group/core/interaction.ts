@@ -1,3 +1,4 @@
+import { computed, shallowRef } from 'vue'
 import { createAxisInput } from '@/shared/mio/motion/gesture/axis-input'
 import { clock } from '@/shared/mio/motion/core/clock'
 import type { ElementBox } from '@/utils/mio/components/measure'
@@ -18,20 +19,24 @@ interface Actions {
 interface Press {
 	x: number
 	index: number
-	time: number
+	counterHidden: boolean
 	delta: number
 	along: boolean
 	released: boolean
 	box: ElementBox | null
 }
 
+const LONG_PRESS_MS = 450
+
 /** 命中基于静止坐标，焦点变化不依赖 Motion 的可用性。 */
 export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 	const scroll = createGroupScroll(ctx)
-	let press: Press | null = null
+	// 只订阅手势的起止，位移和量测结果留在本次按压内。
+	const gesture = shallowRef<Press | 'browse' | null>(null)
+	const tracking = computed(() => gesture.value != null || ctx.focused.value != null)
+	let startedAt = 0
 	let ignoreUntil = 0
 	let down: Cell | null = null
-	let browsing = false
 	// #ifdef WEB
 	let mouseOrigin: number | null = null
 	// #endif
@@ -58,25 +63,26 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 	}
 
 	function cancel() {
-		if (press || browsing) ignoreUntil = clock.now() + 500
-		browsing = false
+		if (gesture.value) ignoreUntil = clock.now() + 500
 		down = null
-		press = null
+		gesture.value = null
 		release()
 	}
 
 	function update(p: Press) {
-		if (press !== p || !p.box) return
+		if (gesture.value !== p) return
 		const layout = ctx.layout.value
-		const x = p.x - p.box.left
 		const start = layout.cells[p.index]
 		if (p.released) {
-			press = null
-			if (!start || p.along || clock.now() - p.time >= 450) { release(); return }
+			// 已命中子节点的轻点直接提交。只有外层坐标需要等待量测。
+			if (!start && !p.box) return
+			gesture.value = null
+			if (!start || (!start.member && p.counterHidden)) { release(); return }
 			if (!start.member || ctx.trigger.value !== 'click' || ctx.canDetail.value) release()
-			tap(start, false, p.box)
-		} else if (start?.member && (p.along || ctx.trigger.value === 'press')) {
+			tap(start, false, p.box ?? undefined)
+		} else if (p.box && start?.member && (p.along || ctx.trigger.value === 'press')) {
 			// 按下时锁定实际节点。从重叠区起拖，在到达相邻中心前逐渐消除起点偏差。
+			const x = p.x - p.box.left
 			const bias = start.x + layout.diameter / 2 - x
 			const travel = layout.pitch + Math.sign(p.delta) * bias
 			const remaining = travel > 0 ? Math.max(0, 1 - Math.abs(p.delta) / travel) : 0
@@ -101,7 +107,7 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 		// 部分端只收到外层事件，换算为静止轨道坐标。滑动、松手或换代后丢弃迟到的结果。
 		const turn = ++pressTurn
 		actions.measure().then(box => {
-			if (!box || turn !== pressTurn || !browsing) return
+			if (!box || turn !== pressTurn || gesture.value !== 'browse') return
 			const local = x - box.left
 			const right = layout.cells[layout.memberCount]?.x ?? layout.port
 			if (local < 0 || local >= right) return
@@ -124,37 +130,45 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 				return false
 			}
 			const layout = ctx.layout.value
+			startedAt = clock.now()
 			if (scroll.native.value || layout.expandedFocus || (ctx.canDetail.value && !layout.focus)) {
-				browsing = true
+				gesture.value = 'browse'
 				ignoreUntil = 0
 				if (layout.expandedFocus && ctx.trigger.value === 'press') previewPressed(cell, x, y)
 				return true
 			}
 			if (!layout.focus) return false
-			const p: Press = { x, index: -1, time: clock.now(), delta: 0, along: false, released: false, box: null }
-			press = p
+			const index = cell ? layout.cells.findIndex(entry => entry.id === cell.id) : -1
+			// 退场中的计数项仍在渲染，但已没有可提交的目标，也无需等待坐标。
+			if (cell && index < 0) return false
+			const p: Press = { x, index, counterHidden: ctx.counterHidden.value, delta: 0, along: false, released: false, box: null }
+			gesture.value = p
+			if (cell && !cell.member) return true
 			actions.measure().then(box => {
-				if (press !== p) return
+				if (gesture.value !== p) return
 				if (!box) {
-					press = null
-					ignoreUntil = 0
+					if (p.index < 0) { gesture.value = null; ignoreUntil = 0 }
 					return
 				}
 				p.box = box
-				const target = cell ?? hitCell(layout, x - box.left, y - box.top)
-				if (target) p.index = layout.cells.findIndex(entry => entry.id === target.id)
+				if (!cell) {
+					const target = hitCell(layout, x - box.left, y - box.top)
+					if (target) p.index = layout.cells.indexOf(target)
+				}
 				update(p)
 			})
 			return true
 		},
 		sample(frame) {
-			if (browsing) {
+			const held = frame.released && clock.now() - startedAt >= LONG_PRESS_MS
+			const press = gesture.value
+			if (press === 'browse') {
 				if (frame.along || (frame.released && ctx.trigger.value === 'press')) release()
-				if (frame.along) ignoreUntil = clock.now() + 400
+				if (frame.along || (held && ctx.layout.value.expandedFocus)) ignoreUntil = clock.now() + 400
 				// #ifdef WEB
 				if (frame.along && mouseOrigin != null) scroll.dragMouse(mouseOrigin - frame.delta)
 				// #endif
-				if (frame.released) browsing = false
+				if (frame.released) gesture.value = null
 				// 只仲裁点击和预览，保留横滚与外层页面纵滚的默认行为。
 				return false
 			}
@@ -162,7 +176,10 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 			press.delta = frame.delta
 			press.along = frame.along
 			press.released = frame.released
-			if (frame.released) ignoreUntil = clock.now() + 500
+			if (frame.released) {
+				ignoreUntil = clock.now() + 500
+				if (frame.along || held) { cancel(); return frame.along }
+			}
 			update(press)
 			return frame.along
 		},
@@ -181,19 +198,19 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 	}
 
 	function touchEnd(event: UniTouchEvent, cancelled: boolean) {
-		const current = press
+		const current = gesture.value
 		input.touchEnd(event, cancelled)
 		// #ifdef WEB
 		// 折叠组在松手时直接打开名片，浏览器补发的 click 会落到刚挂载的遮罩上。
 		// 展开组和普通点击仍由节点 click 打开，保留它们的默认事件。
-		if (current?.released && !current.along && ctx.canDetail.value) event.preventDefault()
+		if (current !== 'browse' && current?.released && !current.along && ctx.canDetail.value) event.preventDefault()
 		// #endif
 	}
 
 	function mouseDown(event: MouseEvent) {
 		input.mouseDown(event)
 		// #ifdef WEB
-		if (browsing && scroll.native.value) mouseOrigin = ctx.scrollLeft
+		if (gesture.value === 'browse' && scroll.native.value) mouseOrigin = ctx.scrollLeft
 		// #endif
 		down = null
 	}
@@ -213,14 +230,14 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 	}
 
 	function click(cell: Cell) {
-		if (!press && !browsing && clock.now() >= ignoreUntil) tap(cell)
+		if (!gesture.value && clock.now() >= ignoreUntil) tap(cell)
 	}
 
 	function onScroll(event: UniScrollEvent) {
 		const before = ctx.scrollLeft + scroll.overshoot
 		scroll.onScroll(event)
 		if (ctx.scrollLeft + scroll.overshoot !== before) {
-			if (browsing) ignoreUntil = clock.now() + 400
+			if (gesture.value === 'browse') ignoreUntil = clock.now() + 400
 			release()
 			actions.closeDetail()
 		}
@@ -251,5 +268,5 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 		event.preventDefault()
 	}
 
-	return { ...input, touchStart, touchEnd, mouseDown, reset, markCell, click, tap, keydown, scroll, onScroll }
+	return { ...input, touchStart, touchEnd, mouseDown, reset, tracking, markCell, click, tap, keydown, scroll, onScroll }
 }

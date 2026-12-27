@@ -47,6 +47,8 @@ export interface LayoutOptions {
 	leftTop: boolean
 	expanded: boolean
 	showCollapse: boolean
+	/** 组内管理展开时，所有成员能叠放就恢复紧凑布局。 */
+	collapseIfFits?: boolean
 	autoSize?: boolean
 	detail?: boolean
 	focus: boolean
@@ -75,6 +77,10 @@ function positiveInt(value: number | undefined, fallback: number) {
 }
 
 const MIN_PITCH = 28
+function minPitch(diameter: number) {
+	return Math.max(diameter / 2, Math.min(MIN_PITCH, diameter))
+}
+
 const FOCUS_GROWTH = .34
 const FOCUS_INSET = .45
 const FOCUS_LIFT = FOCUS_INSET - FOCUS_GROWTH / 2
@@ -118,20 +124,23 @@ function fitStack(options: LayoutOptions, total: number, prefix: number) {
 
 /** 静止位置是所有命中和动画的基准。计数项占一个完整位置。 */
 export function layoutGroup(members: Member[], options: LayoutOptions): Layout {
-	const { width, size, gap, expanded, grid } = options
+	const { width, size, gap, grid } = options
 	const total = members.length
 	const result: Layout = {
 		cells: [], total, memberCount: 0, count: 0, overflow: 0, diameter: size, width, port: width,
 		window: 0, track: width, height: 0,
-		pitch: 0, stretchLimit: 0, focus: false, expandedFocus: false, expanded, grid
+		pitch: 0, stretchLimit: 0, focus: false, expandedFocus: false,
+		expanded: options.expanded && (!options.collapseIfFits || total > 0), grid
 	}
 	if (!total || width <= 0) return result
 	const box = Math.min(size, width)
 	const preview = options.focus && !grid
-	const minimum = gap < 0 ? Math.max(box / 2, Math.min(MIN_PITCH, box)) : box + gap
+	const minimum = gap < 0 ? minPitch(box) : box + gap
 	const capacity = grid ? total : 1 + Math.floor((width - box) / minimum)
 	const slots = Math.min(total, positiveInt(options.limit, total), capacity)
 	const prefix = total > slots ? slots - 1 : slots
+	if (options.collapseIfFits && prefix === total) result.expanded = false
+	const expanded = result.expanded
 	const visible = expanded ? total : prefix
 	const toggle = options.showCollapse && prefix < total
 	const pinned = toggle && !grid
@@ -149,7 +158,7 @@ export function layoutGroup(members: Member[], options: LayoutOptions): Layout {
 	result.expandedFocus = preview && expanded && visible > 0 && !options.detail
 	const length = visible + (result.count > 0 || (expanded && toggle) ? 1 : 0)
 	const columns = grid ? Math.min(positiveInt(options.columns, 4), 1 + Math.floor((width - d) / spaced)) : length
-	const compact = pinned && options.autoSize ? .75 * d : gap >= 0 ? spaced : Math.max(minimum, d + gap)
+	const compact = pinned && options.autoSize ? Math.max(minPitch(d), .75 * d) : gap >= 0 ? spaced : Math.max(minimum, d + gap)
 	const pitch = spread ? spaced : length < 2 ? 0 : Math.min(compact, (width - d) / (length - 1))
 	// 行内只为头像上移和放大留位，昵称和操作面板都在视口浮层显示。
 	const top = (preview || options.detail) && (prefix > 0 || pinned || expanded) ? Math.ceil(d * FOCUS_INSET) : 0
@@ -208,6 +217,7 @@ export function focusStretch(layout: Layout, start: number, delta: number) {
 
 /** 外层事件按静止轮廓和堆叠层级兜底。展开后的按钮独立于滚动坐标。 */
 export function hitCell(layout: Layout, x: number, y: number) {
+	if (!Number.isFinite(x) || !Number.isFinite(y)) return null
 	const d = layout.diameter
 	let hit: Cell | null = null
 	for (const cell of layout.cells) {

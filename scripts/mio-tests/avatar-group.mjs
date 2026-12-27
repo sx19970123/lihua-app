@@ -79,6 +79,8 @@ test('AvatarGroup 按静止层级命中，反转层级保持顺序，空隙不�
     const y = normal.cells[0].y + 24
     assert.equal(hitCell(normal, 38, y).member.key, 1)
     assert.equal(hitCell(left, 46, y).member.key, 0)
+    assert.equal(hitCell(normal, NaN, y), null)
+    assert.equal(hitCell(left, 46, NaN), null)
     for (const leftTop of [false, true]) {
         const row = layout(12, { size: 48, gap: -12, focus: true, leftTop })
         assert.equal(hitCell(row, row.cells.at(-1).x + 2, y).id, 'more')
@@ -141,6 +143,17 @@ test('AvatarGroup 自适应只作用于默认可展开组，指定尺寸和间�
     assert.equal(onlyButton.count, 12)
     close(foldPose(plan, foldFrame(plan, 0), 0).x, onlyButton.cells[0].x)
     close(foldPose(plan, foldFrame(plan, 1), 0).x, expanded.cells[0].x)
+})
+
+test('AvatarGroup 自适应缩小后按实际直径保留折叠触区和两端对称留白', () => {
+    for (const width of [195, 264, 319]) {
+        const row = layout(6, { ...foldOptions, width })
+        assert.equal(row.count, 2)
+        close(row.pitch, Math.max(28, row.diameter * .75))
+        close(row.cells[0].x, width - row.cells.at(-1).x - row.diameter)
+        const opened = layout(6, { ...foldOptions, width, expanded: true })
+        close(row.diameter, opened.diameter)
+    }
 })
 
 test('AvatarGroup 长队铺满卡片内容区，按压和点击模式都按按钮中心裁切', () => {
@@ -284,6 +297,40 @@ test('AvatarGroup 横滚时只移动成员，收拢和快速反向继承已显�
     }
 })
 
+test('AvatarGroup 长队收拢只保留首尾和过渡区，非整格滚动及中途折返不换人', () => {
+    const members = membersOf(Array.from({ length: 1000 }, (_, i) => ({ key: 'user-' + i })))
+    for (const width of [195, 264, 345.5, 375]) for (const gap of [-6, 0, 8]) for (const limit of [1, 5, 10]) {
+        const opts = { ...options, width, gap, limit, size: 48, showCollapse: true }
+        const closed = layoutGroup(members, opts)
+        const opened = layoutGroup(members, { ...opts, expanded: true })
+        for (const part of [.5, .873, 1]) {
+            const scroll = (opened.track - opened.port) * part
+            const plan = planFold(opened, closed, scroll)
+            const page = Math.ceil(plan.span)
+            assert.ok(plan.rows.length <= Math.max(page, closed.memberCount) + 3 * page + 2)
+            const poses = (fold, frame) => new Map(fold.rows.map((cell, i) => [cell.id, foldPose(fold, frame, i)]))
+            const start = poses(plan, foldFrame(plan, 0))
+            for (const cell of opened.cells) {
+                const x = cell.x - (cell.member ? scroll : 0)
+                if (x + opened.diameter <= 0 || (cell.member && x >= opened.cells.at(-1).x - .0001)) continue
+                close(start.get(cell.id).x, x)
+                close(start.get(cell.id).opacity, 1)
+            }
+            for (const t of [.08, .35, .7]) {
+                const frame = foldFrame(plan, t)
+                const previous = poses(plan, frame)
+                const back = planFold(closed, opened, 0, frame)
+                const resumed = poses(back, foldFrame(back, 0))
+                for (const [id, pose] of previous) {
+                    if (pose.opacity > 0 && pose.x + opened.diameter > 0) assert.deepEqual(resumed.get(id), pose)
+                }
+            }
+            const end = poses(plan, foldFrame(plan, 1))
+            for (const cell of closed.cells) close(end.get(cell.id).x, cell.x)
+        }
+    }
+})
+
 // iOS Vapor 的模板引用能通过 getAttribute 读到 id，直接读节点属性会得到 undefined。
 function node(id = '') {
     const styles = {}
@@ -379,6 +426,78 @@ test('AvatarGroup 非受控展开带收拢入口，默认只发溢出事件', as
     await flush()
     assert.equal(ctx.rows.value[0].id, 'more')
     assert.deepEqual(events.slice(-2), [['update:expanded', true], ['update:expanded', false]])
+})
+
+test('AvatarGroup 非受控组删至无需计数时回到紧凑态，清空再加人不沿用旧展开', async t => {
+    for (const mode of ['stack', 'grid']) {
+        const { state, ctx, props, events, advance } = await setup(t, {
+            items: people.slice(0, 6), max: 5, size: 64, expandable: true, mode
+        })
+        const expand = async () => {
+            state.click(ctx.layout.value.cells.at(-1))
+            await flush()
+            advance(500)
+            assert.equal(ctx.layout.value.expanded, true)
+        }
+        await expand()
+        props.items.pop()
+        await flush()
+        advance(500)
+        assert.equal(ctx.layout.value.expanded, false)
+        assert.equal(ctx.layout.value.memberCount, 5)
+        assert.equal(state.nativeScroll.value, false)
+        assert.equal(state.buttonCell.value, undefined)
+        assert.deepEqual(events.map(([name]) => name), ['click-overflow', 'update:expanded'])
+        props.items.push(people[5])
+        await flush()
+        advance(500)
+        assert.equal(state.counterText.value, '+2')
+        await expand()
+        props.items = []
+        await flush()
+        props.items = people.slice(0, 8)
+        await flush()
+        assert.equal(ctx.layout.value.expanded, false)
+        assert.equal(ctx.layout.value.count, 4)
+    }
+    const fixed = await setup(t, { items: people.slice(0, 6), max: 5, size: 64, expandable: true, expanded: true })
+    fixed.props.items.pop()
+    await flush()
+    assert.equal(fixed.ctx.layout.value.expanded, true)
+    assert.equal(fixed.ctx.layout.value.track, 352)
+    assert.deepEqual(fixed.events, [])
+})
+
+test('AvatarGroup 非受控组暂时不可见时保留展开，变宽或放开上限时才清除展开记忆', async t => {
+    const { state, props, ctx, box, events } = await setup(t, {
+        items: people.slice(0, 8), size: 48, gap: 0, expandable: true
+    })
+    const resizeTo = async width => {
+        box.width = width
+        await state.refresh()
+        await flush()
+    }
+    state.click(ctx.layout.value.cells.at(-1))
+    await flush()
+    assert.equal(ctx.layout.value.expanded, true)
+    await resizeTo(0)
+    await resizeTo(264)
+    assert.equal(ctx.layout.value.expanded, true)
+    await resizeTo(384)
+    assert.equal(ctx.layout.value.expanded, false)
+    props.max = 4
+    await flush()
+    assert.equal(state.counterText.value, '+5')
+    state.click(ctx.layout.value.cells.at(-1))
+    await flush()
+    assert.equal(ctx.layout.value.expanded, true)
+    props.max = undefined
+    await flush()
+    assert.equal(ctx.layout.value.expanded, false)
+    await resizeTo(264)
+    assert.equal(ctx.layout.value.count, 4)
+    assert.deepEqual(events.filter(([name]) => name === 'update:expanded'),
+        [['update:expanded', true], ['update:expanded', true]])
 })
 
 const previewProps = { items: people.slice(0, 7), size: 'small', focusOnPress: true }
@@ -482,6 +601,129 @@ function touch(x, y, identifier = -5) {
     return { touches: [point], changedTouches: [point], preventDefault() { this.prevented = true } }
 }
 
+test('AvatarGroup 点按昵称显示期间隐藏的计数区只结束预览，下一次点可见计数才展开', async t => {
+    for (const marked of [false, true]) {
+        const { state, ctx, box, events, advance } = await setup(t, {
+            items: people.slice(0, 12), max: 4, size: 48, gap: 8, expandable: true, previewTrigger: 'click'
+        })
+        const first = ctx.rows.value[0], more = ctx.rows.value.at(-1)
+        const tap = async cell => {
+            const point = touch(box.left + cell.x + 24, box.top + cell.y + 24)
+            if (marked) state.markCell(cell)
+            state.touchStart(point)
+            await flush()
+            state.touchEnd(point, false)
+            state.click(cell)
+            advance(1000)
+        }
+        await tap(first)
+        assert.ok(state.counterHidden.value)
+        close(Number(ctx.control.value.styles.opacity), 0)
+        await tap(more)
+        assert.equal(ctx.focused.value, null)
+        assert.equal(ctx.layout.value.expanded, false)
+        assert.deepEqual(events.map(([e]) => e), ['focus-change', 'click-item', 'focus-change'])
+        await tap(more)
+        assert.deepEqual(events.slice(3), [['click-overflow', { count: 9, total: 12 }], ['update:expanded', true]])
+    }
+})
+
+test('AvatarGroup 缩短名单后点到正在退场的计数项，不提交点击也不留下等待中的手势', async t => {
+    const { state, ctx, props, events, box, advance, frames } = await setup(t, {
+        ...previewProps, expandable: true, max: 5
+    }, {}, web)
+    props.items = people.slice(0, 4)
+    await flush()
+    const leaving = state.buttonCell.value
+    assert.equal(leaving.id, 'more')
+    assert.equal(ctx.layout.value.overflow, 0)
+    const point = touch(box.left + leaving.x + 24, box.top + leaving.y + 24)
+    state.markCell(leaving)
+    state.touchStart(point)
+    state.touchEnd(point, false)
+    state.click(leaving)
+    advance(600)
+    await flush()
+    assert.equal(state.tracking.value, false)
+    assert.equal(frames.size, 0)
+    assert.deepEqual(events, [])
+    state.click(ctx.rows.value[0])
+    assert.deepEqual(events.map(([name, member]) => [name, member.key]), [['click-item', 0]])
+})
+
+test('AvatarGroup 以松手时长判断轻点，量测慢、失败或取消不吞已命中的点击也不重复提交', async t => {
+    const { clock } = await import(mioSource('shared/mio/motion/core/clock.ts', web))
+    let now = 0
+    t.mock.method(clock, 'now', () => now)
+    for (const kind of ['slow', 'failed', 'fallback', 'cancel', 'hold', 'move']) {
+        const { state, ctx, events, panel, box } = await setup(t, { ...previewProps }, { detail() {} }, web)
+        const cell = ctx.rows.value[1]
+        const point = touch(box.left + cell.x + 24, box.top + cell.y + 24)
+        let resolve
+        ctx.viewport.value.getBoundingClientRectAsync = () => new Promise(done => { resolve = done })
+        if (kind !== 'fallback') state.markCell(cell)
+        state.touchStart(point)
+        if (kind === 'move') state.touchMove(touch(200, point.touches[0].clientY))
+        now += kind === 'hold' ? 800 : 75
+        state.touchEnd(point, kind === 'cancel')
+        if (!point.prevented) state.click(cell)
+        const clicked = ['slow', 'failed', 'fallback'].includes(kind)
+        if (kind !== 'fallback') assert.equal(events.length, Number(clicked), kind)
+        now += 480
+        resolve(kind === 'failed' ? null : box)
+        await flush()
+        assert.deepEqual(events.map(([name]) => name), clicked ? ['click-item'] : [], kind)
+        assert.equal(panel.active?.value.key, clicked ? 1 : undefined)
+    }
+})
+
+test('AvatarGroup 初次排版可只读宽度，无效视口不按坐标选人、展开或提供名片锚点', async t => {
+    const { state, ctx, box, panel, events } = await setup(t, {
+        ...previewProps, max: 4, expandable: true
+    }, { detail() {} })
+    let bounds = { ...box, height: 0, width: 300 }
+    ctx.viewport.value.getBoundingClientRectAsync = async () => bounds
+    await state.refresh()
+    await flush()
+    assert.equal(ctx.width.value, 300)
+    const first = ctx.rows.value[0]
+    const point = touch(box.left + first.x + 12, box.top + first.y + 12)
+    const invalid = [{ left: NaN }, { top: NaN }, { width: Infinity }, { height: 0 }]
+    for (const bad of invalid) {
+        bounds = { ...box, width: 300, ...bad }
+        state.touchStart(point)
+        await flush()
+        state.touchEnd(point, false)
+    }
+    assert.deepEqual(events, [])
+    state.markCell(first)
+    state.touchStart(point)
+    state.touchEnd(point, false)
+    assert.deepEqual(events.map(([name, value]) => [name, value.key]), [['click-item', 0]])
+    for (const bad of invalid) {
+        bounds = { ...box, width: 300, ...bad }
+        assert.equal(await panel.active.readRect(), null)
+    }
+    bounds = { ...box, width: 300 }
+    assert.ok(Number.isFinite((await panel.active.readRect()).left))
+})
+
+test('AvatarGroup 展开按住看昵称，长按松手后补发的点击不触发成员操作', async t => {
+    const { clock } = await import(mioSource('shared/mio/motion/core/clock.ts', web))
+    let now = 0
+    t.mock.method(clock, 'now', () => now)
+    const { state, ctx, events } = await setup(t, { ...previewProps, expanded: true }, {}, web)
+    for (const time of [800, 80]) {
+        const cell = ctx.rows.value[1]
+        state.markCell(cell)
+        state.touchStart(touch(90, 146))
+        now += time
+        state.touchEnd(touch(90, 146), false)
+        state.click(cell)
+    }
+    assert.deepEqual(events.map(([e]) => e), ['focus-change', 'focus-change', 'focus-change', 'focus-change', 'click-item'])
+})
+
 test('AvatarGroup 原生横滚只更新位置和投影，抵达队尾后才由轨道内按钮接管', async t => {
     const { ctx, state, events, hide } = await setup(t, {
         items: people.slice(0, 12), max: 5, expanded: true, expandable: true, avatarProps: { shape: 'rounded' }
@@ -565,6 +807,60 @@ test('AvatarGroup 队尾按钮接续收拢，忽略迟到滚动，重开时复�
     close(ctx.scrollLeft, 0)
 })
 
+test('AvatarGroup 从长队队尾收回，绑定和样式写入受视口约束，反向及卸载清除离场节点', async t => {
+    for (const length of [50, 100, 1000]) {
+        const items = Array.from({ length }, (_, key) => ({ key, label: String(key) }))
+        const { state, ctx, props, frames, advance, unmount } = await setup(t, {
+            items, max: 5, size: 48, expandable: true, expanded: true, stackOrder: length === 50 ? 'left' : 'right'
+        })
+        const open = ctx.layout.value
+        ctx.arrow.value = node()
+        ctx.nodes.value.reverse()
+        const last = ctx.nodes.value[0]
+        let writes = 0
+        for (const el of ctx.nodes.value) {
+            const write = el.style.setProperty
+            el.style.setProperty = (name, value) => { writes++; write(name, value) }
+        }
+        state.onScroll({ detail: { scrollLeft: open.track - open.port } })
+        props.expanded = false
+        await flush()
+        assert.ok(ctx.folding.value)
+        assert.equal(state.memberRows.value.at(-1).member.key, length - 1)
+        assert.ok(state.memberRows.value.length <= 14)
+        const checkLayers = () => {
+            const layers = state.cellStyles.value.map(s => s.zIndex)
+            assert.ok(layers.every(z => z < state.buttonStyle.value.zIndex))
+            const direction = props.stackOrder === 'left' ? -1 : 1
+            assert.ok(layers.slice(1).every((z, i) => (z - layers[i]) * direction > 0))
+        }
+        checkLayers()
+        const tailX = () => state.memberRows.value.at(-1).x + shiftX(last)
+        close(tailX(), open.cells.at(-1).x - open.pitch)
+        writes = 0
+        advance(40)
+        assert.ok(writes > 0 && writes < 42)
+        const x = tailX()
+        props.expanded = true
+        await flush()
+        close(tailX(), x)
+        props.items = props.items.map(m => ({ ...m, label: '更新' + m.key }))
+        await flush()
+        assert.equal(state.memberRows.value.at(-1).member.label, '更新' + (length - 1))
+        checkLayers()
+        advance(500)
+        assert.equal(state.memberRows.value.length, length)
+        close(shiftX(last), 0)
+        close(Number(last.styles.opacity), 1)
+        assert.equal(ctx.scrollLeft, 0)
+        assert.equal(frames.size, 0)
+        props.expanded = false
+        await flush()
+        unmount()
+        assert.equal(frames.size, 0)
+    }
+})
+
 test('AvatarGroup 同屏短队和网格只有一个入口，不模拟橡皮筋，也不拦截外层手势', async t => {
     for (const mode of ['stack', 'grid']) {
         const { state, ctx } = await setup(t, {
@@ -643,6 +939,50 @@ test('AvatarGroup 展开态竖滑让位，减少动态效果仍由原生横滚�
 const shiftX = el => Number(el.styles.transform?.match(/translate\(([^,]+)px,/)?.[1] ?? 0)
 const scaleX = el => Number(el.styles.transform?.match(/scale\(([^,]+)/)?.[1] ?? 1)
 
+test('AvatarGroup 系统减少动态效果中途生效，昵称、静态轮廓与名片锚点同步且只共享一次监听', async t => {
+    const previous = globalThis.matchMedia
+    t.after(() => { globalThis.matchMedia = previous })
+    const listeners = new Set()
+    const media = {
+        matches: false,
+        addEventListener(name, action) { listeners.add(action) },
+        removeEventListener(name, action) { listeners.delete(action) }
+    }
+    globalThis.matchMedia = () => media
+    const setReduced = async value => {
+        media.matches = value
+        for (const update of listeners) update()
+        await flush()
+    }
+    const a = await setup(t, { ...previewProps }, {}, web)
+    const b = await setup(t, { ...previewProps }, { detail() {} }, web)
+    a.ctx.tip.value = node()
+    a.state.touchStart(touch(144, 146))
+    b.state.click(b.ctx.rows.value[1])
+    await flush()
+    a.advance(180)
+    b.advance(180)
+    close(scaleX(a.ctx.nodes.value[3]), 1.34)
+    close((await b.panel.active.readRect()).width, 48 * 1.34)
+    await setReduced(true)
+    a.state.touchMove(touch(216, 146))
+    assert.equal(a.ctx.tipMember.value.key, 5)
+    assert.equal(a.ctx.focusAnimated.value, false)
+    close(scaleX(a.ctx.nodes.value[3]), 1)
+    close(parseFloat(a.state.tipStyle.value.left) + a.ctx.tipWidth.value / 2, 216)
+    close((await b.panel.active.readRect()).width, 48)
+    assert.equal(a.frames.size + b.frames.size, 0)
+    await setReduced(false)
+    b.advance(200)
+    close((await b.panel.active.readRect()).width, 48 * 1.34)
+    assert.equal(b.panel.active.value.key, 1)
+    assert.equal(listeners.size, 1)
+    a.unmount()
+    b.unmount()
+    assert.equal(listeners.size, 0)
+    assert.equal(a.frames.size + b.frames.size, 0)
+})
+
 test('AvatarGroup 昵称在卡片外按视口定位，滑动只量一次，页面滚动结束预览', async t => {
     const { state, ctx, advance, box, pageScroll } = await setup(t, { ...previewProps })
     ctx.tip.value = node()
@@ -666,6 +1006,60 @@ test('AvatarGroup 昵称在卡片外按视口定位，滑动只量一次，页�
     assert.equal(ctx.focused.value, null)
     assert.equal(state.viewportStyle.value.height, '70px')
     assert.equal(state.clipStyle.value.width, '264px')
+})
+
+test('AvatarGroup 页面滚动或调整窗口时取消尚在量测的按压和轻点，后续点击正常', async t => {
+    for (const expanded of [false, true]) for (const released of [false, true]) {
+        const { state, ctx, events, frames, pageScroll, resize, box } = await setup(t, {
+            ...previewProps, max: 4, expandable: true, expanded
+        })
+        const cell = ctx.rows.value[0]
+        const point = touch(box.left + cell.x + 20, box.top + cell.y + 20)
+        let finish
+        ctx.viewport.value.getBoundingClientRectAsync = () => new Promise(resolve => { finish = resolve })
+        state.touchStart(point)
+        if (released) state.touchEnd(point, false)
+        ctx.viewport.value.getBoundingClientRectAsync = async () => box
+        if (released) resize()
+        else pageScroll()
+        finish(box)
+        await flush()
+        if (!released) state.touchEnd(point, false)
+        if (!released || !expanded) state.click(cell)
+        assert.deepEqual(events, [])
+        assert.equal(frames.size, 0)
+        state.markCell(cell)
+        state.touchStart(point)
+        state.touchEnd(point, false)
+        state.click(cell)
+        assert.equal(events.filter(([name]) => name === 'click-item').length, 1)
+    }
+})
+
+test('AvatarGroup Web 等待命中时监听页面滚动，滚动取消后释放监听并忽略迟到坐标', async t => {
+    const previous = globalThis.window
+    const previousElement = globalThis.Element
+    globalThis.Element ??= class {}
+    const listeners = new Set()
+    globalThis.window = {
+        addEventListener(name, fn) { if (name === 'scroll') listeners.add(fn) },
+        removeEventListener(name, fn) { if (name === 'scroll') listeners.delete(fn) }
+    }
+    t.after(() => { globalThis.window = previous; globalThis.Element = previousElement })
+    const { state, ctx, events, box, frames } = await setup(t, { ...previewProps }, {}, web)
+    let finish
+    ctx.viewport.value.getBoundingClientRectAsync = () => new Promise(resolve => { finish = resolve })
+    assert.equal(listeners.size, 0)
+    state.touchStart(touch(144, 146))
+    state.touchEnd(touch(144, 146), false)
+    await nextTick()
+    assert.equal(listeners.size, 1)
+    for (const onScroll of listeners) onScroll({ target: globalThis.window })
+    finish(box)
+    await flush()
+    assert.equal(listeners.size, 0)
+    assert.deepEqual(events, [])
+    assert.equal(frames.size, 0)
 })
 
 test('AvatarGroup 宿主平移后 refresh 复用本次量测和昵称层级，宽度变化才重置聚焦', async t => {
@@ -692,6 +1086,43 @@ test('AvatarGroup 宿主平移后 refresh 复用本次量测和昵称层级，�
     await state.refresh()
     await flush()
     assert.equal(ctx.focused.value, null)
+})
+
+test('AvatarGroup 迟到的刷新不能覆盖重新点开的同一昵称，较新的刷新仍能接管定位', async t => {
+    const { state, ctx, box } = await setup(t, { ...previewProps, previewTrigger: 'click' })
+    const cell = ctx.rows.value[1]
+    const moved = { ...box, left: box.left + 20, top: box.top + 75 }
+    state.click(cell)
+    await flush()
+    const first = state.tipStyle.value
+    let finish
+    ctx.viewport.value.getBoundingClientRectAsync = () => new Promise(resolve => { finish = resolve })
+    const stale = state.refresh()
+    await nextTick()
+    state.click(cell)
+    ctx.viewport.value.getBoundingClientRectAsync = async () => moved
+    state.click(cell)
+    await flush()
+    const latest = state.tipStyle.value
+    close(parseFloat(latest.top) - parseFloat(first.top), 75)
+    finish(box)
+    await stale
+    assert.deepEqual(state.tipStyle.value, latest)
+
+    state.click(cell)
+    let open, refresh
+    ctx.viewport.value.getBoundingClientRectAsync = () => new Promise(resolve => { open = resolve })
+    state.click(cell)
+    ctx.viewport.value.getBoundingClientRectAsync = () => new Promise(resolve => { refresh = resolve })
+    const fresh = state.refresh()
+    await nextTick()
+    open(box)
+    await flush()
+    assert.equal(state.tipStyle.value.top, first.top)
+    refresh(moved)
+    await fresh
+    assert.equal(state.tipStyle.value.top, latest.top)
+    assert.equal(state.tipStyle.value.left, latest.left)
 })
 
 test('AvatarGroup 靠近顶部时昵称置于下方，再次按下时忽略旧的量测结果', async t => {
@@ -1137,6 +1568,32 @@ test('AvatarGroup 装饰圈位于滚动内容的绘制区内，收展均不增�
     }
 })
 
+test('AvatarGroup 同实例增删 item 和 tip 插槽，更新绘制留白和活动气泡的宽度及横坐标', async t => {
+    const slots = {}
+    const { state, ctx, props, advance } = await setup(t, {
+        items: people.slice(0, 5).map(item => ({ ...item, label: '林' })), size: 48, previewTrigger: 'click'
+    }, slots, web)
+    ctx.tip.value = node()
+    state.click(ctx.rows.value[2])
+    await flush()
+    advance(200)
+    for (const custom of [false, true, false]) {
+        if (custom) { slots.item = () => null; slots.tip = () => null }
+        else { delete slots.item; delete slots.tip }
+        props.rootClass = custom ? 'custom' : ''
+        await flush()
+        assert.equal(Boolean(state.slots.item), custom)
+        assert.equal(Boolean(state.slots.tip), custom)
+        assert.equal(state.viewportStyle.value.height, '70px')
+        assert.equal(state.trackStyle.value.height, custom ? '86px' : '70px')
+        assert.equal(state.clipStyle.value.top, custom ? '-8px' : '0px')
+        close(parseFloat(state.cellStyles.value[2].top) + parseFloat(state.clipStyle.value.top), 22)
+        assert.equal(state.tipStyle.value.width, custom ? '112px' : '31px')
+        close(shiftX(ctx.tip.value) + ctx.tipWidth.value / 2, 132)
+        assert.equal(ctx.focused.value.key, 2)
+    }
+})
+
 test('AvatarGroup 的 item、tip、overflow 插槽读取原始成员、焦点、尺寸和真实计数', async t => {
     const { descriptor } = parse(preprocess(groupFile, web))
     const slots = {
@@ -1418,6 +1875,45 @@ test('AvatarGroup Vapor 卸载期间旧插槽可读取自己的成员，旧关�
     assert.equal(tip.item().key, 1)
 })
 
+test('AvatarGroup 长队回落中收拢不再扫描整组，反序节点也按队尾的当前姿态交接', async t => {
+    for (const reverse of [false, true]) {
+        const { state, ctx, advance, props, frames } = await setup(t, {
+            items: Array.from({ length: 100 }, (_, key) => ({ key, text: String(key) })),
+            expanded: true, expandable: true, max: 5, size: 48, previewTrigger: 'press'
+        })
+        ctx.arrow.value = node()
+        const last = ctx.nodes.value.at(-1)
+        const selected = ctx.rows.value.at(-2)
+        const { track, port } = ctx.layout.value
+        state.onScroll({ detail: { scrollLeft: track - port } })
+        if (reverse) ctx.nodes.value.reverse()
+        const point = touch(196, 145)
+        state.markCell(selected)
+        state.touchStart(point)
+        advance(180)
+        state.touchEnd(point, false)
+        advance(32)
+        const scale = scaleX(last)
+        assert.ok(scale > 1 && scale < 1.34)
+        let reads = 0
+        for (const element of ctx.nodes.value) {
+            const get = element.getAttribute
+            element.getAttribute = name => { reads++; return get(name) }
+        }
+        props.expanded = false
+        // 下一轮 DOM 挂载前只读取刚才绑定的 Motion 值，不能按旧名单查找节点。
+        await nextTick()
+        assert.equal(reads, 0)
+        close(ctx.origins.value.get(selected.id).scale, scale)
+        close(ctx.origins.value.get('n:0').scale, 1)
+        await flush()
+        close(scaleX(last), scale)
+        advance(500)
+        assert.equal(ctx.rows.value.length, 5)
+        assert.equal(frames.size, 0)
+    }
+})
+
 test('AvatarGroup 点按后直接收拢再反向，成员从抬起位置连续回落', async t => {
     const { state, ctx, advance, props } = await setup(t, {
         ...previewProps, items: people.slice(0, 12), expanded: true, expandable: true, max: 4, previewTrigger: 'click'
@@ -1441,6 +1937,56 @@ test('AvatarGroup 点按后直接收拢再反向，成员从抬起位置连续�
     advance(500)
     close(scale(), 1)
     close(shiftX(target), 0)
+})
+
+for (const size of [48, undefined]) test('AvatarGroup ' + (size ? '固定' : '自动') + '尺寸展开中改 max 并收回，按可见帧接续按钮和成员，仍能立即反向', async t => {
+    const { ctx, props, advance, frames } = await setup(t, {
+        items: people.slice(0, 12), size, expandable: true, expanded: true, max: 5
+    })
+    ctx.arrow.value = node()
+    props.expanded = false
+    await flush()
+    advance(500)
+    props.expanded = true
+    await flush()
+    advance(235)
+    assert.ok(ctx.folding.value)
+    const positions = () => ctx.rows.value.map(cell => {
+        const el = cell.member ? ctx.nodes.value.find(n => n.getAttribute('id') === ctx.nodeId(cell)) : ctx.control.value
+        const d = ctx.layout.value.diameter
+        return [cell.id, cell.x + shiftX(el) + d / 2, d * scaleX(el), Number(el.styles.opacity ?? 1)]
+    })
+    const arrow = () => Number(ctx.arrow.value.styles.opacity ?? ctx.arrowOpacity.value)
+    const check = (before, opacityBefore) => {
+        const after = positions()
+        for (const [id, center, diameter, opacity] of before) {
+            const target = after.find(row => row[0] === id)
+            assert.ok(target)
+            close(target[1], center)
+            close(target[2], diameter)
+            close(target[3], opacity)
+        }
+        assert.ok(ctx.folding.value)
+        close(arrow(), opacityBefore)
+    }
+    const current = positions()
+    const partial = arrow()
+    assert.ok(partial > 0 && partial < 1)
+    props.max = 2
+    props.expanded = false
+    await flush()
+    check(current, partial)
+    advance(50)
+    const returning = positions()
+    const fading = arrow()
+    assert.ok(fading < partial)
+    props.expanded = true
+    await flush()
+    check(returning, fading)
+    advance(500)
+    close(arrow(), 1)
+    assert.deepEqual(ctx.rows.value, ctx.layout.value.cells)
+    assert.equal(frames.size, 0)
 })
 
 test('AvatarGroup 展开按住立即预览，横滑时淡出并继续滚动，抬手不误开操作面板', async t => {
@@ -1703,6 +2249,28 @@ test('AvatarGroup 堆叠点击时计数项原地淡出，关闭名片后回位',
     close(shiftX(ctx.nodes.value[1]), 0)
 })
 
+test('AvatarGroup 聚焦节点不完整时名片使用静态轮廓，节点恢复后下一次按放大轮廓定位', async t => {
+    const { state, ctx, panel, box, sync, advance } = await setup(t,
+        { items: people.slice(0, 5), size: 48 }, { detail() {} })
+    ctx.nodes.value = ctx.nodes.value.slice(0, -1)
+    const member = ctx.rows.value[1]
+    state.click(member)
+    advance(180)
+    assert.equal(ctx.focusAnimated.value, false)
+    assert.deepEqual(await panel.active.readRect(), {
+        left: box.left + member.x, top: box.top + member.y, width: 48, height: 48
+    })
+    state.closeDetail()
+    await nextTick()
+    sync()
+    state.click(member)
+    advance(180)
+    assert.ok(ctx.focusAnimated.value)
+    const rect = await panel.active.readRect()
+    close(rect.width, 48 * 1.34)
+    close(rect.top, box.top + member.y - 48 * .45)
+})
+
 test('AvatarGroup 网格点击只联动同排成员，窄容器内名片锚点保持可见', async t => {
     const { ctx, state, advance, panel } = await setup(t, {
         items: people.slice(0, 6), mode: 'grid', columns: 3, size: 'small'
@@ -1916,4 +2484,72 @@ test('AvatarGroup 预览切到操作后立即点击，使用最终视口高度�
     close(rect.top + rect.height / 2, 300 - height / 2 + l.cells[3].y + 24 - 48 * .28)
     advance(180)
     close(rect.left + rect.width / 2, box.left + l.cells[3].x - 112 + 24 + shiftX(ctx.nodes.value[3]))
+})
+
+test('AvatarGroup 示例切换长短队、插入与清空成员，千人计数回传真实值', async t => {
+    const { state: page } = await mount(t, 'pages/component/avatar-group.uvue', {}, { onPageHide() {} })
+    const keys = list => list.map(item => item.key)
+    for (const n of [6, 12, 50, 100]) {
+        page.open.value = true
+        page.groupSize.value = String(n)
+        await nextTick()
+        assert.equal(page.open.value, false)
+        assert.equal(new Set(keys(page.expandMembers.value)).size, n)
+    }
+    const initial = keys(page.team.value)
+    page.insert(true)
+    assert.deepEqual(keys(page.team.value), [1, 3, 4, 5, 2, 6])
+    page.remove()
+    page.insert(false)
+    page.rotate()
+    assert.equal(new Set(keys(page.team.value)).size, 6)
+    page.clearTeam()
+    assert.equal(page.team.value.length, 0)
+    page.reset()
+    assert.deepEqual(keys(page.team.value), initial)
+    page.largeCount.value = true
+    await nextTick()
+    const { state, ctx, events } = await setup(t, { items: page.mixedMembers.value, max: 4, gap: 8, size: 'small' })
+    assert.equal(state.counterText.value, '999+')
+    state.click(ctx.layout.value.cells.at(-1))
+    assert.deepEqual(events, [['click-overflow', { count: 1000, total: 1003 }]])
+    page.reportCount(events[0][1])
+    assert.match(page.countHint.value, /1003.*1000/)
+    page.narrow.value = true
+    await nextTick()
+    assert.equal(page.countHint.value, '')
+})
+
+test('AvatarGroup 示例移除失败保留成员，重试按身份删除，刷新、离页和卸载取消进行中的操作', async t => {
+    let hide
+    const { state: page, unmount } = await mount(t, 'pages/component/avatar-group.uvue', {}, { onPageHide(fn) { hide = fn } })
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const refreshed = []
+    page.manageGroup.value = { refresh() { refreshed.push(page.failedKey.value) } }
+    const keys = () => page.roster.value.map(member => member.key)
+    const initial = keys()
+    page.failNext.value = true
+    page.removeMember(3)
+    page.removeMember(4)
+    assert.equal(page.removing.value, 3)
+    t.mock.timers.tick(1000)
+    await nextTick()
+    assert.equal(page.failedKey.value, 3)
+    assert.deepEqual(keys(), initial)
+    assert.deepEqual(refreshed, [3])
+    page.removeMember(3)
+    await nextTick()
+    assert.deepEqual(refreshed, [3, null])
+    page.roster.value.reverse()
+    t.mock.timers.tick(1000)
+    assert.equal(page.failedKey.value, null)
+    assert.deepEqual(keys(), initial.filter(id => id !== 3).reverse())
+    for (const cancel of [page.resetRoster, hide, unmount]) {
+        page.removeMember(2)
+        t.mock.timers.tick(600)
+        cancel()
+        t.mock.timers.tick(500)
+        assert.equal(page.removing.value, null)
+        assert.deepEqual(keys(), initial)
+    }
 })

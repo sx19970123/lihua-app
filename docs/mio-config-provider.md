@@ -398,7 +398,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `list-item` | 6 | — | `motion` | `hover` `divider` `dividerInset` | 默认有按压反馈和分隔线，缩进随前缀自算 | 待认领 | 排除标题、值、箭头与图标 |
 | `menu` | 6 | — | `motion` `haptic` | — | 默认纵向，滑动切项时轻震，选中后关闭 | 待认领 | 排除选项及其禁用、加载状态 |
 | `popover` | 6 | — | `motion` | `contentWidth` | 默认内容宽度自适应，无块级锚点 | 待认领 | 排除控制器、测量节点、预览与活动插槽 |
-| `avatar-group` | 7 | Codex-P5bc | `size` `motion` | `gap` `stackOrder` `avatarProps` | 默认 64px，堆叠时重叠直径的 1/4，右侧在上，组内默认描边 2px | 已完成 | [验证记录](#p5b-与-p5c-验证记录)。支持 xl、像素值和原有自适应。排除 items、max、展开、聚焦与弹层控制 |
+| `avatar-group` | 7 | Codex-P5bc | `size` `motion` | `gap` `stackOrder` `avatarProps` | 默认 64px，堆叠时重叠直径的 1/4，右侧在上，组内默认描边 2px | 已完成 | [P5c 验证](#p5b-与-p5c-验证记录)及[第七批复测](./mio-avatar-group.md#第七批打磨回归)。支持 xl、像素值和自适应。系统减少动态效果与 `essential` 任一生效即停动效。排除 items、max、展开、聚焦与弹层控制 |
 | `swiper` | 7 | — | `motion` | — | 默认切换 260ms，可拖动 | 待认领 | 排除索引、布局、滑动开关和单次时长 |
 | `tabs` | 7 | — | `disabled` `motion` | `variant` `activeColor` `edgeFade` | 默认 line、primary，边缘渐隐开启 | 待认领 | 排除选项、索引、联动进度与指示条几何尺寸 |
 | `image-cropper` | 7 | — | `motion` `frameRate` | — | 默认开启入场动画，刷新率仅用于支持的播放调用 | 待认领 | 排除图片、裁剪比例、输出尺寸和质量 |

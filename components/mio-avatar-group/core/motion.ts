@@ -3,9 +3,8 @@ import type { Motion, MotionScene, MotionSceneBuilder, MotionValue } from '@/sha
 import { currentValues } from '@/shared/mio/motion/core/properties'
 import { batchValues } from '@/shared/mio/motion/scene/value-batch'
 import { EDGE_RELEASE_SPRING } from '@/shared/mio/motion/gesture/elastic'
-import { prefersReducedMotion } from '@/utils/mio/components/reduced-motion'
 import type { GroupContext } from '../avatar-group-context'
-import type { Layout } from './layout'
+import { sameLayout, type Layout } from './layout'
 import { bindFocus, visibleRange, type FocusRow } from './focus'
 import { planMoves, sampleMoves, type Move, type Pose } from './reflow'
 import { foldFrame, foldPose, planFold, type Fold } from './fold'
@@ -19,12 +18,18 @@ function sampleFold(fold: Fold, t: number) {
 	const pos = Math.max(0, Math.min(1, t)) * (times.length - 1)
 	const left = Math.floor(pos)
 	const a = foldFrame(fold, times[left])
-	if (pos === left) return a
-	const b = foldFrame(fold, times[left + 1])
+	const b = pos === left ? a : foldFrame(fold, times[left + 1])
 	/** 读取本帧指定的共享量。 */
 	const read = (key: keyof typeof a) => a[key] + (b[key] - a[key]) * (pos - left)
-	return { spread: read('spread'), offset: read('offset'), pull: read('pull'),
+	const frame = { spread: read('spread'), offset: read('offset'), skipped: a.skipped, pull: read('pull'),
 		arrow: read('arrow'), bump: read('bump'), pulse: read('pulse'), focus: read('focus') }
+	// 交给重排时按节点插值，保留错峰、露出和回弹经过映射后的实际值。
+	function positions() {
+		return sampleMoves(fold.rows.map((cell, i) => ({
+			cell, from: foldPose(fold, a, i), to: foldPose(fold, b, i)
+		})), pos - left)
+	}
+	return { frame, positions }
 }
 
 /** 按稳定身份查找节点。缺失、重复或尚未挂载时直接落位。 */
@@ -118,12 +123,23 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 		const cells = layout.cells
 		if (pending || fold) {
 			destination = layout
-			ctx.rows.value = ctx.rows.value.map((cell, i) => cells[i]?.id === cell.id ? cells[i] : cell)
+			const skipped = fold?.start.skipped ?? 0
+			ctx.rows.value = ctx.rows.value.map((cell, i) => {
+				if (cells[i]?.id === cell.id) return cells[i]
+				// 长队折返时沿用过渡位置，只更新相同身份的资料。
+				const original = skipped ? cells[i + skipped] : null
+				return original?.id === cell.id ? { ...cell, member: original.member } : cell
+			})
 		} else ctx.rows.value = cells
 		if (ctx.focused.value) ctx.focused.value = cells.find(c => c.id === ctx.focused.value?.id)?.member ?? null
 		if (ctx.tipMember.value) ctx.tipMember.value = cells.find(c => c.id === ctx.tipMember.value?.id)?.member ?? null
-		const width = Math.min(layout.port, ctx.tipWidth.value)
-		if (tipWidth && tipWidth.value !== width) tipWidth.set(width)
+		refreshTipWidth()
+	}
+
+	function refreshTipWidth() {
+		if (!tipWidth) return
+		const width = Math.min(ctx.layout.value.port, ctx.tipWidth.value)
+		if (tipWidth.value !== width) tipWidth.set(width)
 	}
 
 	/** 终态只保留实际成员。 */
@@ -147,13 +163,15 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 	/** 点按尚未回落就删人或收拢时，读取 Motion 冻结的最后一帧，不触发节点量测。 */
 	function captureFocus() {
 		if (!ctx.focusAnimated.value || !strength || !scene) return
-		const targets = elements(ctx)
+		// 横滚组只冻结本轮已绑定的成员，按绑定时的起点还原身份，避免在收拢前重新查整条队列。
+		const start = row?.start ?? 0
+		const targets = row?.targets ?? elements(ctx)
 		if (!targets) return
 		scene.dispose()
 		cursor?.stop()
 		strength.stop()
 		cursor = strength = scene = null
-		bound = targets.map((target, i) => ({ target, id: ctx.rows.value[i].id }))
+		bound = targets.map((target, i) => ({ target, id: ctx.rows.value[start + i].id }))
 		const offsets = new Map<string, Pose>()
 		for (const { id, target } of bound) {
 			const values = currentValues(target)
@@ -167,36 +185,41 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 		const scroll = Math.min(ctx.scrollLeft, Math.max(0, layout.track - layout.port))
 		const offset = ctx.scrollLeft - scroll
 		ctx.scrollLeft = scroll
-		// 人数增减也会触发自适应直径变化，仍需保留离场成员和补位轨迹。
-		if (!previous || previous.width !== layout.width || ctx.hidden || ctx.essential.value || prefersReducedMotion() ||
-			(previous.total === layout.total && previous.diameter !== layout.diameter)) {
+		// 仅静止时直接响应尺寸配置。增删或收展途中变径，需要从屏幕上的原中心和尺寸接续。
+		if (!previous || previous.width !== layout.width || ctx.hidden || ctx.essential.value ||
+			(!pending && !fold && previous.total === layout.total && previous.diameter !== layout.diameter)) {
 			settle(layout)
 			return
 		}
 		const t = progress?.value ?? 0
 		const active = fold
-		const frame = active ? sampleFold(active, t) : undefined
-		const nextFold = pending ? null : planFold(previous, layout, offset, frame, pull)
+		const sample = active ? sampleFold(active, t) : undefined
+		// 折返只在两端布局相同时复用进度。间距或成员改变时从每个节点的当前姿态重排。
+		const changed = active && !sameLayout(layout.expanded ? active.opened : active.closed, layout)
+		const nextFold = pending || changed ? null : planFold(previous, layout, offset, sample?.frame, pull)
 		const offsets = captureFocus()
 		if (nextFold) nextFold.offsets = active?.offsets ?? offsets
-		const current = active && frame && !nextFold
-			? new Map(active.rows.map((cell, i) => [cell.id, foldPose(active, frame, i)] as const))
-			: pending ? sampleMoves(pending, t) : undefined
+		const current = pending ? sampleMoves(pending, t) : nextFold ? undefined : sample?.positions()
 		const moves = nextFold ? [] : planMoves(ctx.rows.value, layout, offset, current, offsets, previous.diameter)
 		if (!nextFold && !moves.some(({ from, to }) => from.x !== to.x || from.y !== to.y ||
 			from.opacity !== to.opacity || from.scale !== to.scale)) {
 			settle(layout)
 			return
 		}
+		// 改 max 可能同时改变直径。转入重排后继续交叉淡化计数和箭头，反向时再从当前透明度出发。
+		const carryArrow = ctx.folding.value && !layout.grid && layout.cells.length > layout.memberCount
+		const folding = nextFold != null || carryArrow
+		const opacity = ctx.arrowOpacity.value
+		const startArrow = sample?.frame.arrow ?? (opacity + (Number(previous.expanded) - opacity) * t)
 		stop()
 		const turn = generation
 		fold = nextFold
-		ctx.folding.value = nextFold != null
+		ctx.folding.value = folding
 		pending = nextFold ? null : moves
 		ctx.rows.value = nextFold?.rows ?? moves.map(move => move.cell)
 		ctx.origins.value = new Map(ctx.rows.value.map((cell, i) =>
 			[cell.id, nextFold ? foldPose(nextFold, nextFold.start, i) : moves[i].from] as const))
-		ctx.arrowOpacity.value = nextFold?.start.arrow ?? 1
+		ctx.arrowOpacity.value = nextFold?.start.arrow ?? (carryArrow ? startArrow : 1)
 		ctx.height.value = Math.max(layout.height, ctx.height.value)
 		/** 过期回调不能操作新一轮复用的节点。 */
 		const complete = () => {
@@ -206,18 +229,19 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 			if (generation !== turn) return
 			const targets = elements(ctx)
 			const arrow = ctx.arrow.value
-			if (!targets || (nextFold && !arrow?.style?.setProperty)) { complete(); return }
+			if (!targets || (folding && !arrow?.style?.setProperty)) { complete(); return }
 			try {
 				fx ??= factory()
 				const t = fx.value(0)
 				progress = t
 				bound = targets.map((target, i) => ({ target, id: ctx.rows.value[i].id }))
-				if (nextFold && arrow && nextFold.opening) bound.push({ target: arrow, id: 'more' })
+				if (folding && arrow && layout.expanded) bound.push({ target: arrow, id: 'more' })
 				scene = fx.scene(s => {
 					if (nextFold && arrow) {
 						bindFold(s, t, nextFold, targets, arrow)
 						return
 					}
+					if (carryArrow && arrow) s.bind(arrow, { opacity: t.mul(Number(layout.expanded) - startArrow).add(startArrow) })
 					moves.forEach(({ cell, from, to }, i) => {
 						s.bind(targets[i], {
 							x: t.mul(to.x - from.x).add(from.x - cell.x),
@@ -247,7 +271,7 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 	function focus(index: number, stretch = 0) {
 		const layout = ctx.layout.value
 		ctx.tipMember.value = ctx.focused.value
-		if ((!layout.focus && !layout.expandedFocus && ctx.detailId.value == null) || ctx.hidden || ctx.essential.value || prefersReducedMotion()) return
+		if ((!layout.focus && !layout.expandedFocus && ctx.detailId.value == null) || ctx.hidden || ctx.essential.value) return
 		if (pending || fold) settle(layout)
 		const scrollableRow = layout.expanded && !layout.grid && ctx.scrollable.value
 		const focusScroll = ctx.scrollLeft
@@ -294,7 +318,7 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 			const input = fx.value(initial > 0 ? origin : position)
 			const focusStrength = fx.value(initial)
 			const scroll = scrollableRow ? fx.value(offset) : null
-			if (scroll) row = { start, end: limit, scroll }
+			if (scroll) row = { start, end: limit, targets, scroll }
 			cursor = input
 			strength = focusStrength
 			tipWidth = ctx.tip.value?.style?.setProperty ? fx.value(Math.min(layout.port, ctx.tipWidth.value)) : null
@@ -336,5 +360,5 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 		fx?.dispose()
 		fx = null
 	}
-	return { focus, select, releaseFocus, refreshMembers, transitionTo, settle, dispose }
+	return { focus, select, releaseFocus, refreshMembers, refreshTipWidth, transitionTo, settle, dispose }
 }

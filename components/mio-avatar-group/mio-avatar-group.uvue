@@ -136,7 +136,7 @@
 	import { createMotion } from '@/shared/mio/motion/index'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { readOverlayArea } from '@/utils/mio/components/overlay-area'
-	import { observeElementSize, readElementRect, type ElementBox } from '@/utils/mio/components/measure'
+	import { observeElementSize, readElementRect, validBox, type ElementBox } from '@/utils/mio/components/measure'
 	import { createAvatarGroupContext } from './avatar-group-context'
 	import { createGroupDetail } from './core/detail'
 	import { createGroupInteraction } from './core/interaction'
@@ -164,8 +164,8 @@
 		detail?(props: AvatarGroupDetailSlot): unknown
 	}>()
 
-	const ctx = createAvatarGroupContext(props, Boolean(slots.tip), Boolean(slots.detail), useMioConfigScope())
-	onBeforeUpdate(() => { ctx.hasDetail.value = Boolean(slots.detail) })
+	const ctx = createAvatarGroupContext(props, slots, useMioConfigScope())
+	onBeforeUpdate(ctx.syncSlots)
 	const { viewport, nodes, tip, control, arrow, folding, nodeId, layout, focused, tipMember, dataMode } = ctx
 	provide(AVATAR_GROUP_KEY, ctx.defaults)
 	const owner = getCurrentInstance()?.proxy
@@ -183,7 +183,7 @@
 	// Vapor 卸载时仍可能读取插槽参数。用当前行的局部变量，避免延迟读取已经清空的 ref。
 	const detailRows = computed(() => detailContent.value ? [detailContent.value] : [])
 	const tipRows = computed(() => tipMember.value ? [tipMember.value] : [])
-	const { placeTip, refreshTip, tipStyle } = createGroupTip(ctx, measure, () =>
+	const { placeTip, prepareTipRefresh, tipStyle } = createGroupTip(ctx, measure, () =>
 		readOverlayArea((owner as { $page?: UniPage } | null | undefined)?.$page ?? null))
 
 	/** 事件保留输入项的原始索引与 key。 */
@@ -226,37 +226,41 @@
 		tap(cell, true)
 	}
 	// #endif
-	/** 优先量取实例自己的视口。 */
-	async function measure(): Promise<ElementBox | null> {
-		const box = await readElementRect(viewport.value)
-		if (box && box.width > 0) return box
-		if (!owner || !dataMode.value || ctx.hidden) return null
-		return new Promise(resolve => {
+	/** 首次排版时视口可能还没有高度。命中、昵称和名片则必须取得完整的有效区域。 */
+	async function measure(widthOnly = false): Promise<ElementBox | null> {
+		const node = viewport.value
+		const box = await readElementRect(node)
+		if (node !== viewport.value || !dataMode.value || ctx.hidden) return null
+		if (widthOnly ? box && Number.isFinite(box.width) && box.width > 0 : validBox(box)) return box
+		if (!owner) return null
+		const fallback = await new Promise<ElementBox | null>(resolve => {
 			try {
 				const query = uni.createSelectorQuery().in(owner)
 				query.select('.mio-avatar-group-viewport').boundingClientRect()
 				query.exec((boxes: ElementBox[]) => resolve(boxes?.[0] ?? null))
 			} catch { resolve(null) }
 		})
+		if (node !== viewport.value || !dataMode.value || ctx.hidden) return null
+		return widthOnly || validBox(fallback) ? fallback : null
 	}
 
-	const { touchStart, touchMove, touchEnd, mouseDown, markCell, click, tap, keydown, reset, scroll, onScroll } = createGroupInteraction(ctx, {
+	const { touchStart, touchMove, touchEnd, mouseDown, markCell, click, tap, keydown, reset, tracking, scroll, onScroll } = createGroupInteraction(ctx, {
 		measure, placeTip, activate, closeDetail, preview: motion.focus, release: motion.releaseFocus,
 		change: member => emit('focus-change', member ? memberEvent(member) : null)
 	})
 	const { native: nativeScroll, target: scrollTarget, hasTail, showTail } = scroll
 	const { activeIndex, memberRows, buttonCell, counterHidden, viewportStyle, clipStyle, trackStyle,
-		scrollStyle, tailStyle, cellStyles, buttonStyle, arrowStyle, shadowStyle } = createGroupStyles(ctx, scroll, Boolean(slots.item))
+		scrollStyle, tailStyle, cellStyles, buttonStyle, arrowStyle, shadowStyle } = createGroupStyles(ctx, scroll)
 
-	/** 页面滚动后结束本次预览，提示不逐帧跟随。 */
+	/** 页面滚动后连同等待命中的手势一起结束，避免旧坐标重新触发预览或点击。 */
 	function dismissTip() {
-		if (focused.value) reset()
+		if (tracking.value) reset()
 	}
 	// #ifndef WEB
 	onPageScroll(dismissTip)
 	// #endif
 	// #ifdef WEB
-	watch(() => focused.value != null, (active, _, cleanup) => {
+	watch(tracking, (active, _, cleanup) => {
 		if (!active || typeof window === 'undefined') return
 		const onScroll = (event: Event) => {
 			if (event.target instanceof Element && viewport.value instanceof Element && !event.target.contains(viewport.value)) return
@@ -274,10 +278,11 @@
 		const id = ++turn
 		await nextTick()
 		if (id !== turn) return
-		const box = await measure()
+		const refreshTip = prepareTipRefresh()
+		const box = await measure(true)
 		if (id !== turn || !box || !Number.isFinite(box.width) || box.width < 0) return
-		if (ctx.width.value === box.width) refreshTip(box)
-		else ctx.width.value = box.width
+		if (ctx.width.value !== box.width) ctx.width.value = box.width
+		else if (refreshTip && validBox(box)) refreshTip(box)
 		if (detailId.value != null) popover.refresh()
 	}
 	watch(viewport, (node, _, cleanup) => {
@@ -287,13 +292,14 @@
 		refresh()
 	}, { flush: 'post' })
 	watch([dataMode, rootStyle, () => props.rootClass], refresh, { flush: 'post' })
+	watch(ctx.hasTip, motion.refreshTipWidth)
 	// 保留选中、昵称、横滚和展开状态。名片锚点与头像必须同时恢复到聚焦轮廓。
 	watch(ctx.essential, essential => {
 		if (essential) motion.settle(layout.value)
 		else if (detailId.value != null) motion.select(detailId.value)
-		if (detailId.value != null) popover.refresh()
 	})
 	watch([layout, ctx.trigger, canDetail], ([next, trigger, detail], [previous, lastTrigger, lastDetail]) => {
+		if (!next.expanded) ctx.open.value = false
 		const sameMode = trigger === lastTrigger && detail === lastDetail
 		syncDetail()
 		if (next.overflow) counter.value = { count: next.overflow, total: next.total }

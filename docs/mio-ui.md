@@ -286,7 +286,7 @@ const genres = [
 
 ### 头像与头像组
 
-[Avatar 示例](../pages/component/avatar.uvue)展示图片、文字、图标、加载失败回退以及 `#decoration` 装饰层。[AvatarGroup 示例](../pages/component/avatar-group.uvue)可以滑动查看昵称、展开成员、切换网格和连续增删。
+[Avatar 示例](../pages/component/avatar.uvue)展示图片、文字、图标、加载失败回退以及 `#decoration` 装饰层。[AvatarGroup 示例](../pages/component/avatar-group.uvue)可以滑动或点击查看昵称、展开百人名单、切换网格、中间插入成员，也能模拟图片和移除操作失败。
 
 ```vue
 <template>
@@ -315,7 +315,9 @@ const genres = [
 
 头像组内置的 `+N` 会采用头像根据背景和主题算出的前景色。自定义 Avatar 内容也可通过 `#default="{ color }"` 取得这个颜色，传给文字或图标。原来的无参插槽和头像组的 `#overflow` 用法不变。
 
-开启 `expandable` 后，点击计数头像展开，按钮变为左箭头。长队使用横向 `scroll-view`，隐藏滚动条。成员从箭头下方经过时，箭头固定在右侧并显示阴影。到达队尾后阴影消失，支持系统回弹时箭头随整排头像移动。点击箭头即可收拢。可选的 `v-model:expanded` 方便联动外部按钮。单行组出现计数时，省略 `size` 和 `gap` 可让组件按可用宽度适配头像尺寸。
+开启 `expandable` 后，点击计数头像展开，按钮变为左箭头。长队使用横向 `scroll-view`，隐藏滚动条。成员从箭头下方经过时，箭头固定在右侧并显示阴影。到达队尾后阴影消失，支持系统回弹时箭头随整排头像移动。点击箭头即可收拢。单行组出现计数时，省略 `size` 和 `gap` 可让组件按可用宽度适配头像尺寸。
+
+未绑定 `expanded` 时，删减成员或容器变宽后能放下所有人，组会自动收起，再增加成员时重新显示计数。绑定 `v-model:expanded` 时由调用方决定是否收起。隐藏人数超过 999 时默认显示 `999+`，`click-overflow` 和 `#overflow` 仍提供实际隐藏人数 `count` 及总人数 `total`。
 
 成员身份使用稳定的 `key`。启用 `focus-on-press` 后，折叠时按住滑动，展开后按下预览，横滑时提示淡出。可通过 `#item`、`#tip`、`#overflow` 定制头像与提示。提供 `#detail` 时默认点击打开内置 Popover，调用方只需编写[名片和操作内容](./mio-avatar-group.md#点击查看详情并移除成员)，直接更新成员数组即可移除。通过 `preview-trigger="press"` 或 `"click"` 切换两种模式。详见[交互与事件](./mio-avatar-group.md#输入与事件)、[头像类型](../components/mio-avatar/types.ts)和[头像组类型](../components/mio-avatar-group/types.ts)。
 

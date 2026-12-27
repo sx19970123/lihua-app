@@ -15,13 +15,23 @@ export function createGroupTip(ctx: GroupContext, measure: () => Promise<Element
 		const current = ++turn
 		origin.value = null
 		const box = known ?? await measure()
-		if (box && current === turn) refreshTip(box)
+		if (box && current === turn) positionTip(box)
 	}
 
-	/** 复用宿主量测和当前层级，不让旧的异步定位覆盖新坐标。 */
-	function refreshTip(box: ElementBox) {
+	/** 刷新只更新量测开始时的那次预览。即使重新点开同一成员，旧坐标也不再适用。 */
+	function prepareTipRefresh() {
+		if (!ctx.focused.value) return null
+		const current = turn
+		return (box: ElementBox) => {
+			if (current !== turn) return
+			turn++
+			positionTip(box)
+		}
+	}
+
+	/** 同一次预览复用已有浮层层级。 */
+	function positionTip(box: ElementBox) {
 		if (ctx.hidden || !ctx.focused.value) return
-		turn++
 		const bounds = area()
 		const above = box.top - TIP_HEIGHT - MIO_GAP_XS
 		const below = box.top + box.height + MIO_GAP_XS
@@ -47,5 +57,5 @@ export function createGroupTip(ctx: GroupContext, measure: () => Promise<Element
 		}
 	})
 
-	return { placeTip, refreshTip, tipStyle }
+	return { placeTip, prepareTipRefresh, tipStyle }
 }

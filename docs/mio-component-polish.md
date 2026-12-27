@@ -347,12 +347,21 @@
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 28 [`avatar-group`](../components/mio-avatar-group/mio-avatar-group.uvue) | 溢出计数、成员变更与名片 | 复测聚焦、重排与展开中断 | [P5c 已接入](./mio-config-provider.md#p5b-与-p5c-验证记录)，复测组内继承 | [待核对](#内容与布局) |
+| 28 [`avatar-group`](../components/mio-avatar-group/mio-avatar-group.uvue) | [计数命中、成员变化与名片](#avatargroup-头像组) | 长队收拢、变径折返与静态锚点 | [P5c](./mio-config-provider.md#p5b-与-p5c-验证记录) 组内继承、显式零值与动效偏好 | [待验证](#内容与布局) · Codex-AvatarGroup · 2026-12-27 |
 | 29 [`swiper`](../components/mio-swiper/mio-swiper.uvue) | 有界翻页、循环与 Tabs 联动 | 拖动折返和吸附接管 | 动效偏好不改变逻辑页 | [待核对](#导航与翻页) |
 | 30 [`tabs`](../components/mio-tabs/mio-tabs.uvue) | 长标题、禁用页与动态换项 | 指示器与轮播折返同步 | 样式、选中色与边缘渐隐 | [待核对](#导航与翻页) |
 | 31 [`image-cropper`](../components/mio-image-cropper/mio-image-cropper.uvue) | 裁剪边界、换图与导出 | 复测镜像、旋转和缩放接管 | 核对刷新率的实际执行层 | [待核对](#加载与图片) |
 
 **批末联测**　用 [Tabs 示例](../pages/component/tabs.uvue)验证滑动中反向、禁用页、窗口变宽和动态换项。核对最终页、指示器与事件次数。串联裁剪、换图、加载失败和头像回退。复测 Badge 定位、头像组计数配色、展开与成员名片，再核对焦点和触区。
+
+### AvatarGroup 头像组
+
+2026-12-27，Codex-AvatarGroup。[用法与分端记录](./mio-avatar-group.md#第七批打磨回归) · [示例](../pages/component/avatar-group.uvue) · [回归用例](../scripts/mio-tests/avatar-group.mjs)。
+
+- **交互与布局**　点淡出的计数区域只收起昵称。长按与轻点按松手时长判定，已命中成员不等待异步量测。非受控组在所有成员能放下时恢复紧凑布局，受控组仍按父级值显示。自动尺寸按实际直径保证最小中心距。动态增删成员和昵称插槽时同步留白与气泡位置。
+- **Motion 与配置**　改变 `max` 时按当前头像和箭头的可见帧接续。名片按实际生效的聚焦轮廓定位，系统减少动态效果和局部 `essential` 都能让动效立即落位。沿用组内尺寸、间距、层级和外观继承，未新增配置字段。
+- **性能与验证**　先做脚本驱动对照再压缩离屏行程，固定 264px 视口下百人队尾收拢从 100 人参与降至 13 人，完整展开仍保留全部成员。独立安装工程五端编译通过，Web、iOS 模拟器、微信开发者工具完成交互复测。真机手势、帧率和功耗待验。
+- **收尾复查**　无效坐标和正在退场的计数项不会触发误选，页面滚动会取消等待量测的手势，旧刷新不会移动新昵称。横滚组在头像回落时收拢，直接复用已绑定的成员。专项 89 项、全库 1799 项、配置类型和两种包依赖检查通过。收尾改动重新验证了五端编译和 Web 触摸交互。
 
 ### 第八批 弹层与提示
 
@@ -512,7 +521,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | `space` | [iOS 27.2 模拟器](#space-与-spaceitem)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#space-与-spaceitem) | [开发者工具 3.18.1 通过](#space-与-spaceitem)，待真机 |
 | `space-item` | [iOS 27.2 模拟器](#space-与-spaceitem)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#space-与-spaceitem) | [开发者工具 3.18.1 通过](#space-与-spaceitem)，待真机 |
 | [`avatar`](../pages/component/avatar.uvue) | 26.5 模拟器尺寸、[27.2 模拟器渐变与回退](#avatar-头像)通过，待真机 | 12 真机尺寸通过 | 已编译，待实测 | Chrome 159 尺寸与圆角通过，Edge 159 [文字、渐变、回退与红点通过](#avatar-头像) | 开发者工具 3.18.2 尺寸通过，待真机 |
-| [`avatar-group`](../pages/component/avatar-group.uvue) | 26.5 模拟器两种模式尺寸通过，待真机 | 12 真机两种模式尺寸通过 | 已编译，待实测 | [首轮验证](./mio-avatar-group.md#首轮验证)，Chrome 159 组内形状、间距和展开通过 | 开发者工具 3.18.2 两种模式尺寸通过，待真机 |
+| [`avatar-group`](../pages/component/avatar-group.uvue) | 26.5 模拟器两种模式尺寸、按压、百人横滑收展及失败重试通过，待真机 | 旧版 12 真机两种模式尺寸通过，本轮仅编译 | 已编译，待实测 | [第七批回归](./mio-avatar-group.md#第七批打磨回归)，Edge 159 队尾折返、窄屏、减弱动效和重试通过 | 开发者工具 3.18.2 两种模式尺寸通过，3.18.1 百人收展、千人计数、名片重测与重试通过，待真机 |
 
 ### 导航与翻页
 

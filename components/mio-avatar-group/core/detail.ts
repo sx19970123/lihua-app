@@ -1,7 +1,6 @@
-import { computed, nextTick, shallowRef } from 'vue'
+import { computed, nextTick, shallowRef, watch } from 'vue'
 import { usePopover } from '@/components/mio-popover/popover'
 import type { ElementBox } from '@/utils/mio/components/measure'
-import { prefersReducedMotion } from '@/utils/mio/components/reduced-motion'
 import type { GroupContext } from '../avatar-group-context'
 import { selectedPose, type Member } from './layout'
 import type { createAvatarGroupMotion } from './motion'
@@ -16,6 +15,11 @@ export function createGroupDetail(ctx: GroupContext, motion: ReturnType<typeof c
 	const content = shallowRef<(Member & { close(): void }) | null>(null)
 	let turn = 0
 
+	// 重排落定后重新绑定聚焦，名片使用实际生效的轮廓。
+	watch([detailId, ctx.focusAnimated], ([id, active], [previous, prior]) => {
+		if (id != null && id === previous && active !== prior) popover.refresh()
+	}, { flush: 'post' })
+
 	async function anchorRect(id: string): Promise<ElementBox | null> {
 		const viewport = await measure()
 		if (id !== detailId.value || !viewport || ctx.hidden) return null
@@ -24,7 +28,7 @@ export function createGroupDetail(ctx: GroupContext, motion: ReturnType<typeof c
 		if (!cell) return null
 		const x = cell.x - ctx.scrollLeft
 		if (x >= l.port || x + l.diameter <= 0) return null
-		const pose = ctx.essential.value || prefersReducedMotion() ? { x: 0, y: 0, scale: 1 } : selectedPose(l, cell, ctx.scrollLeft)
+		const pose = ctx.focusAnimated.value ? selectedPose(l, cell, ctx.scrollLeft) : { x: 0, y: 0, scale: 1 }
 		const size = l.diameter * pose.scale
 		const inset = (l.diameter - size) / 2
 		return { left: viewport.left + x + pose.x + inset, top: viewport.top + cell.y + pose.y + inset,

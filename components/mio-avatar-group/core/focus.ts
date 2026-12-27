@@ -23,6 +23,7 @@ const rowShifts = steps.map(i => Math.abs(i) === 11 ? 0 : focusShift(i))
 export interface FocusRow {
 	start: number
 	end: number
+	targets: UniElement[]
 	scroll: MotionValue
 }
 

@@ -5,6 +5,8 @@ import type { Pose } from './reflow'
 interface Frame {
 	spread: number
 	offset: number
+	/** 长队中略过的离屏成员数，折返时沿用同一批成员。 */
+	skipped: number
 	/** 超出首尾的视觉位移，独立于真实滚动量。 */
 	pull: number
 	arrow: number
@@ -53,14 +55,23 @@ export function planFold(previous: Layout, next: Layout, scroll: number, current
 	const button = next.cells[next.memberCount]
 	if (!button || !closed.count || !opened.cells[opened.memberCount] ||
 		closed.cells.some((cell, i) => cell.member && cell.id !== opened.cells[i].id)) return null
+	const span = (opened.cells[opened.memberCount].x - opened.cells[0].x) / opened.pitch
+	const page = Math.ceil(span - 1e-6)
+	const front = Math.max(closed.memberCount, page)
+	// 保留队首、当前可见成员和中间两屏。按整格扣除行程，使首帧和原生横滚位置一致。
+	const skipped = current?.skipped ?? Math.max(0, Math.floor(scroll / opened.pitch) - front - 2 * page)
 	const initial = opening ? 0 : 1
-	const start = current ?? { spread: initial, offset: scroll, pull, arrow: initial, bump: 0, pulse: 0, focus: 1 }
+	const start = current ?? { spread: initial, offset: scroll - skipped * opened.pitch, skipped, pull,
+		arrow: initial, bump: 0, pulse: 0, focus: 1 }
 	const distance = Math.sqrt(Math.abs(1 - initial - start.spread))
 	const duration = Math.max(90, opening ? 380 * distance : 270 * distance + Math.min(90, 16 * start.offset / opened.pitch))
-	// 收展只绑定途经视口的成员。其余成员在交还原生滚动时再挂载。
-	const span = (opened.cells[opened.memberCount].x - opened.cells[0].x) / opened.pitch
-	const end = Math.min(opened.total, Math.max(closed.memberCount, Math.ceil(span + start.offset / opened.pitch - 1e-6)))
-	const rows = opened.cells.slice(0, end).map((cell, i) => i < next.memberCount ? next.cells[i] : cell)
+	// 折返时取当前帧和目标帧的并集，保留按钮旁已经露出的半格。
+	const edge = closed.memberCount + (span - closed.memberCount) * start.spread + start.offset / opened.pitch
+	const end = Math.min(opened.total - skipped, Math.max(front, Math.ceil(edge - 1e-6)))
+	const rows = opened.cells.slice(0, end).map((cell, i) => {
+		if (skipped && i >= front) return { ...opened.cells[i + skipped], x: cell.x }
+		return i < next.memberCount ? next.cells[i] : cell
+	})
 	rows.push(button)
 	return { closed, opened, rows, span, opening, start, duration }
 }
@@ -77,7 +88,7 @@ export function foldFrame(plan: Fold, t: number): Frame {
 	const bounce = opening ? travel * Math.sqrt(1 - start.spread) * (t / .8) ** 8 * ((1 - t) / .2) ** 2 : 0
 	const remaining = (plan.span - closed.memberCount) * spread + offset / opened.pitch
 	const pulse = opening ? 0 : Math.sin(Math.PI * remaining) ** 2 * Math.min(1, 2 / Math.max(1, remaining))
-	return { spread, offset, pull: start.pull * (1 - ease), arrow, bump: start.bump * (1 - ease) + bounce,
+	return { spread, offset, skipped: start.skipped, pull: start.pull * (1 - ease), arrow, bump: start.bump * (1 - ease) + bounce,
 		pulse: start.pulse + (pulse - start.pulse) * smooth(t / .16), focus: start.focus * (1 - smooth(t / .55)) }
 }
 

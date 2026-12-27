@@ -1,4 +1,5 @@
-import { computed, type Ref } from 'vue'
+import { computed, getCurrentScope, type Ref } from 'vue'
+import { useReducedMotion, prefersReducedMotion } from '@/utils/mio/components/reduced-motion'
 import { createAvatarAppearance } from '@/shared/mio/avatar-appearance'
 import type { MioConfigScope } from '@/shared/mio/config/context'
 import { createMioConfigReader } from '@/shared/mio/config/use-config'
@@ -10,7 +11,8 @@ import { layoutGroup, membersOf } from './layout'
 /** 组内尺寸、描边和间距统一在这里解析，保留单项的显式覆盖。 */
 export function useAvatarGroupConfig(props: AvatarGroupProps, width: Ref<number>, open: Ref<boolean>, hasDetail: Ref<boolean>, scope?: MioConfigScope) {
 	const config = createMioConfigReader(scope, 'avatarGroup')
-	const essential = computed(() => config.get('motion') === 'essential')
+	const reduced = getCurrentScope() ? useReducedMotion() : null
+	const essential = computed(() => config.get('motion') === 'essential' || (reduced?.value ?? prefersReducedMotion()))
 	const requestedSize = computed(() => props.size ?? config.get('size'))
 	const requestedGap = computed(() => props.gap ?? config.get('gap'))
 	const stackOrder = computed(() => props.stackOrder ?? config.get('stackOrder') ?? 'right')
@@ -27,6 +29,7 @@ export function useAvatarGroupConfig(props: AvatarGroupProps, width: Ref<number>
 	const layout = computed(() => layoutGroup(members.value, {
 		width: width.value, size: size.value, gap: gap.value, limit: props.max, grid: props.mode === 'grid',
 		columns: props.columns, leftTop: stackOrder.value === 'left', expanded: expanded.value,
+		collapseIfFits: props.expanded === undefined,
 		showCollapse: props.expandable === true, detail: canDetail.value,
 		focus: props.focusOnPress === true || (props.previewTrigger != null && !canDetail.value),
 		autoSize: requestedSize.value === undefined && requestedGap.value === undefined
@@ -38,5 +41,5 @@ export function useAvatarGroupConfig(props: AvatarGroupProps, width: Ref<number>
 		size: computed(() => dataMode.value ? layout.value.diameter : size.value),
 		halfGap
 	}
-	return { dataMode, defaults, layout, halfGap, trigger, canDetail, essential }
+	return { dataMode, defaults, layout, halfGap, stackOrder, trigger, canDetail, essential }
 }
