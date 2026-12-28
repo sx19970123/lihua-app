@@ -232,6 +232,52 @@ for (const platform of ['APP', 'WEB', 'MP-WEIXIN']) {
     })
 }
 
+test('CountTo Android 连发在同一次采样写入变化位，进位保留错峰，打断后复位', async t => {
+    const time = frameClock()
+    const item = await mount(t, 'count-to', { mode: 'roll', value: 27, rootStyle: 'line-height:32px' }, {
+        ...lifecycle, createMotion: () => createMotionEngine({}, undefined, time.clock)
+    }, {}, new Set(['APP', 'APP-ANDROID']))
+    const { state, props, events } = item
+    function slot(name) {
+        const writes = []
+        return {
+            writes, isConnected: true, getAttribute: () => state.nodePrefix + name,
+            style: { setProperty(name, value) { assert.equal(name, 'transform'); writes.push(value) } }
+        }
+    }
+    props.value = 28
+    await nextTick()
+    time.advance(150)
+    const units = slot('i0-slot'), tens = slot('i1-slot'), outgoing = slot('i0-7')
+    state.nodes.value = [units, outgoing, tens]
+    props.value = 29
+    await nextTick()
+    for (const dt of [16, 16, 18]) {
+        time.advance(dt)
+        const glyph = state.layout.value.glyphs[1]
+        assert.equal(units.writes.at(-1), glyph.style.transform)
+        assert.ok(glyph.style.textShadow)
+    }
+    assert.equal(units.writes.length, 3)
+    assert.ok(units.writes[0].startsWith('translateY(-'))
+    assert.equal(tens.writes.length, 0)
+    time.advance(100)
+    assert.equal(units.writes.at(-1), 'translateY(0px)')
+    props.value = 30
+    await nextTick()
+    time.advance(10)
+    assert.equal(tens.writes.length, 0)
+    time.advance(19)
+    assert.equal(tens.writes.length, 1)
+    assert.notEqual(tens.writes[0], 'translateY(0px)')
+    state.setHidden(true)
+    assert.deepEqual([units.writes.at(-1), tens.writes.at(-1)], ['translateY(0px)', 'translateY(0px)'])
+    assert.equal(outgoing.writes.length, 0)
+    assert.equal(digits(item), '30')
+    assert.equal(time.frames.size, 0)
+    assert.deepEqual(events, [])
+})
+
 test('CountTo 连发进位在 50ms 内到齐，间隔短于错峰时高位不会被后续个位饿死', async t => {
     const time = frameClock()
     const item = await mount(t, 'count-to', { mode: 'roll', value: 28 }, {

@@ -1,5 +1,13 @@
 # Android App
 
+## CountTo 单击会滚动，长按时数字直接跳变
+
+2026-12-28，Android 15 AOSP 模拟器（API 35、arm64、60Hz），HBuilderV 5.41.2026122701-alpha，标准基座 5.41.101744，Vapor 字节码。在[数字动效示例](../../../pages/component/count-to.uvue)的未读消息中长按加减键。步进器每 150ms 改值，Motion 在移动段约每 16ms 采样，但多次模板更新可能合到一起，部分档位看不到移出和滚入。仅注入按下和抬起也能复现，去掉文字阴影仍有长间隔。
+
+[数字播放器](../../../components/mio-count-to/core/player.ts)沿用同一条进度轨道。Android 连发时按数位找到复用的文字节点，[同步写入纵向位移](../../../components/mio-count-to/core/platform/android.ts)。换字、柔化和宽度仍由模板负责。未挂载的数位保留模板路径，停播时清理剩余位移。
+
+同一组 ADB 操作先单击，再长按加、减。在两段录屏的 2.30～4.00 秒和 5.50～6.90 秒分别比较相邻帧时间戳，最长间隔从 153ms、150ms 降到 33ms、37ms。录屏帧间隔仅用于同机对照。另测 99 跨百进退位、徽标上限、反向连按、减少动效及恢复。其他基座、厂商真机和高刷新率屏幕仍待复测。
+
 ## 5.41 显示 Android 手势，划卡和 Swiper 却拖不动
 
 2026-12-28，Android 15 AOSP 模拟器（API 35、arm64、密度 2），HBuilderV 5.41.2026122701-alpha，标准基座 5.41.101744，Vapor 字节码规则 3。划卡和轮播的触摸区均已挂载、尺寸正常，但 [MotionContact](../../../uni_modules/mio-native-motion/utssdk/app-android/MotionContact.kt) 的 `View.OnTouchListener` 没收到 `ACTION_DOWN`。关闭页面回弹无效。原生侧用 `UniElement.addEventListener` 能收到直接落在触摸区的事件，从海报子节点起拖仍会漏掉。脚本侧在同一触摸区监听能收到冒泡事件。

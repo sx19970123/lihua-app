@@ -7,6 +7,9 @@ import type { Column, RollPlan } from './roll'
 // #ifdef APP
 import { project, type Plane } from './layout'
 // #endif
+// #ifdef APP-ANDROID
+import { followDigits } from './platform/android'
+// #endif
 
 /** 数字动效和调试页对照使用相同的内置时长（毫秒）。 */
 export function countToDuration(mode: MioCountToProps['mode']) {
@@ -70,6 +73,19 @@ export function createNumberPlayer(create: () => Motion, rate: () => MotionFrame
 	let restore: ((progress: number) => void) | undefined
 	let sampled = false
 	let revision = 0
+	// #ifdef APP-ANDROID
+	let following: ReturnType<typeof followDigits>
+	// #endif
+
+	/** 已经写进节点的位移要在中断或落位时收回，避免静止模板跳过同值更新。 */
+	function release() {
+		// #ifdef APP-ANDROID
+		following?.reset()
+		following = undefined
+		// #endif
+		restore = undefined
+		job = undefined
+	}
 
 	/** 节点动画和间歇计数在交接时按时间还原出发姿态。 */
 	function cancel(capture = false) {
@@ -79,9 +95,9 @@ export function createNumberPlayer(create: () => Motion, rate: () => MotionFrame
 			// 两次输入可能短于一帧。此时先补采旧轨道，否则连续取消首帧会让画面停在起点。
 			else if (!sampled) job.pause()
 		}
-		restore = undefined
-		job?.cancel()
-		job = undefined
+		const previous = job
+		release()
+		previous?.cancel()
 	}
 
 	/** 成功、失败或回退都只允许当前任务完成一次。 */
@@ -91,8 +107,7 @@ export function createNumberPlayer(create: () => Motion, rate: () => MotionFrame
 		function complete() {
 			if (token !== revision) return
 			revision++
-			job = undefined
-			restore = undefined
+			release()
 			done()
 		}
 		try {
@@ -152,7 +167,16 @@ export function createNumberPlayer(create: () => Motion, rate: () => MotionFrame
 				}
 			}
 			// #endif
-			const cursor = progress(motion, p => { columns.value = plan.sample(p) })
+			// #ifdef APP-ANDROID
+			if (plan.rapid && !plan.atRest) following = followDigits(nodes.value, prefix)
+			// #endif
+			const cursor = progress(motion, p => {
+				const frame = plan.sample(p)
+				columns.value = frame
+				// #ifdef APP-ANDROID
+				following?.write(frame, style.value.height)
+				// #endif
+			})
 			const duration = countToDuration('roll')
 			if (plan.atRest) return motion.timeline(options).set(cursor, { value: 1 }, duration).play()
 			if (!plan.rapid) return motion.to(cursor, { ...options, value: 1, duration, ease: 'linear' })
