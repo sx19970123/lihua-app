@@ -11,6 +11,160 @@ const { createScrollEdges } = await import(mioSource('shared/mio/scroll-edges.ts
 const file = mioSource('components/mio-refresh-scroll/mio-refresh-scroll.uvue')
 const RefreshScroll = await loadComponent(file, {})
 
+// 使用真实 EventTarget 检查手势接管和监听释放，不替换刷新请求和反馈。
+async function vaporPull(t, list, values = {}) {
+    const root = new EventTarget()
+    const win = new EventTarget()
+    const doc = Object.assign(new EventTarget(), { defaultView: win, hidden: false })
+    root.ownerDocument = doc
+    root.scrollTop = 0
+    let calls = 0
+    const app = await mount(t, list ? 'list' : 'refresh-scroll', {
+        ...(list ? { virtual: true, items: [1] } : {}),
+        refresh: async () => { calls++ }, sourceKey: 1, ...values
+    }, {}, {}, new Set(['WEB', 'VUE3-VAPOR']))
+    const { state } = app
+    const point = (y, x = 0) => ({ pageX: x, pageY: y, identifier: 3 })
+    const start = (target = root) => (list ? state.begin : state.activateList)({
+        currentTarget: root, target, touches: [point(10)]
+    })
+    const dispatch = (type, touches = [], id = 3) => root.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), {
+        touches, changedTouches: [{ identifier: id }]
+    }))
+    const move = (dy, dx) => dispatch('touchmove', [point(10 + dy, dx)])
+    const listeners = () => ['touchstart', 'touchmove', 'touchend', 'touchcancel']
+        .reduce((n, key) => n + getEventListeners(root, key).length, 0)
+    const pageListeners = () => getEventListeners(win, 'blur').length + getEventListeners(doc, 'visibilitychange').length
+    return { ...app, root, win, doc, start, move, dispatch, listeners, pageListeners, calls: () => calls }
+}
+
+for (const list of [false, true]) {
+    const name = 'Web Vapor ' + (list ? 'List' : 'RefreshScroll')
+    test(name + ' 仅顶部纵向下拉过阈值后松手才刷新，刷新完成恢复原布局', async t => {
+        t.mock.timers.enable({ apis: ['setTimeout'] })
+        const { state, root, start, move, dispatch, calls, listeners } = await vaporPull(t, list)
+        assert.equal(state.refreshEnabled.value, false)
+        assert.equal(state.headerStyle.value.position, 'absolute')
+        assert.equal(state.headerStyle.value.height, '0px')
+        assert.equal(state.contentStyle.value.transform, 'none')
+        root.scrollTop = 10
+        start()
+        assert.equal(listeners(), 0)
+        root.scrollTop = 0
+        start({ closest: () => ({}) })
+        assert.equal(listeners(), 0)
+        for (const [dy, dx] of [[2, 1], [100, 130], [-10, 0]]) {
+            start()
+            assert.equal(move(dy, dx), true)
+            dispatch('touchend')
+            assert.equal(listeners(), 0)
+        }
+        start()
+        assert.equal(move(160), false)
+        assert.equal(state.headerStyle.value.height, '80px')
+        assert.equal(state.readHeader().phase, 'ready')
+        move(45)
+        dispatch('touchend')
+        assert.equal(calls(), 0)
+        assert.equal(listeners(), 0)
+        start()
+        move(220)
+        dispatch('touchend')
+        assert.equal(calls(), 1)
+        assert.equal(state.readHeader().phase, 'loading')
+        assert.equal(state.headerStyle.value.height, '56px')
+        assert.equal(state.contentStyle.value.transform, 'translateY(56px)')
+        start()
+        assert.equal(listeners(), 0)
+        await flush()
+        assert.equal(state.readHeader().phase, 'result')
+        t.mock.timers.tick(300)
+        assert.equal(state.headerStyle.value.height, '0px')
+        assert.equal(state.contentStyle.value.transform, 'none')
+        await nextTick()
+        t.mock.timers.tick(180)
+        assert.equal(state.readHeader().phase, 'pulling')
+    })
+    test(name + ' 取消、多指、失去滚动权、禁用、换源与销毁均释放手势', async t => {
+        const { props, state, root, win, doc, start, move, dispatch, calls, listeners, pageListeners, unmount } = await vaporPull(t, list)
+        for (const interrupt of [
+            () => win.dispatchEvent(new Event('blur')),
+            () => { doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange')); doc.hidden = false },
+            () => dispatch('touchcancel'), () => dispatch('touchstart'), () => dispatch('touchend', [], 5),
+            () => dispatch('touchend', [{ identifier: 5 }]),
+            () => { root.scrollTop = 15; dispatch('touchend'); root.scrollTop = 0 },
+            () => { root.scrollTop = 15; move(220); root.scrollTop = 0 },
+            () => { props.refresherEnabled = false }, () => { props.sourceKey++ },
+            () => { if (list) props.virtual = false; else state.cancelPull() }, unmount
+        ]) {
+            start()
+            move(200)
+            assert.equal(listeners(), 4)
+            assert.equal(pageListeners(), 2)
+            interrupt()
+            await nextTick()
+            assert.equal(listeners(), 0)
+            assert.equal(pageListeners(), 0)
+            props.refresherEnabled = true
+            if (list) props.virtual = true
+            await nextTick()
+            move(200)
+            dispatch('touchend')
+            assert.equal(calls(), 0)
+            assert.equal(state.headerStyle.value.height, '0px')
+        }
+    })
+}
+
+test('Web Vapor 未启用刷新时不接管列表样式，撤销能力时同步清理位移', async t => {
+    for (const list of [false, true]) {
+        const { props, state, start, move, listeners } = await vaporPull(t, list, { refresh: undefined })
+        assert.equal(state.contentStyle.value, null)
+        start()
+        assert.equal(listeners(), 0)
+        props.refresh = async () => {}
+        await nextTick()
+        start()
+        move(220)
+        assert.equal(state.contentStyle.value.transform, 'translateY(110px)')
+        delete props.refresh
+        await nextTick()
+        assert.equal(state.contentStyle.value, null)
+        assert.equal(listeners(), 0)
+    }
+})
+
+test('Web Vapor 刷新失败后重新下拉，旧结果收起不清空新手势，精简模式直接归位', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    let count = 0
+    const { state, props, start, move, dispatch } = await vaporPull(t, false, {
+        refresh: async () => { if (++count === 1) throw Error('offline') },
+        refreshThreshold: 20, refreshHeaderHeight: 64
+    })
+    start()
+    move(45)
+    dispatch('touchend')
+    await flush()
+    assert.equal(state.result.value, 'error')
+    assert.equal(state.headerStyle.value.height, '64px')
+    t.mock.timers.tick(800)
+    await nextTick()
+    start()
+    move(60)
+    t.mock.timers.tick(180)
+    assert.equal(state.phase.value, 'ready')
+    props.motion = 'essential'
+    await nextTick()
+    dispatch('touchend')
+    await flush()
+    assert.equal(count, 2)
+    assert.equal(state.result.value, 'success')
+    assert.equal(state.contentStyle.value.transition, 'none')
+    t.mock.timers.tick(300)
+    await nextTick()
+    assert.equal(state.phase.value, 'pulling')
+})
+
 test('下拉期间改变阈值时，松手提示和箭头立即跟随新进度，同一手势只轻震一次', async t => {
     const vibrate = t.mock.method(uni, 'vibrateShort', () => {})
     const { props, state } = await mount(t, 'refresh-scroll', { refresh: async () => {} })

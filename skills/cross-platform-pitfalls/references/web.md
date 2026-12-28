@@ -2,6 +2,30 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 5.41 Web Vapor 能滚动和分页，下拉不触发刷新
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，同一份源码分别构建 Web VDOM 和 Vapor 发行版。macOS 无头 Edge 159.0.4402.72，390 × 844，DPR 2，模拟单指触摸。列表停在顶部，从视口内下拉 280px，分 15 次移动，松手后等 1.35s，读取示例数据。
+
+| 场景 | VDOM | Vapor |
+| --- | --- | --- |
+| [整页](../../../pages/component/refresh-scroll-full.uvue)、[局部](../../../pages/component/refresh-scroll-local.uvue)、[Sheet 消息列表](../../../pages/component/demo-refresh-scroll-sheet.uvue) | 各从第 1 批变为第 2 批 | 各停在第 1 批 |
+| [虚拟列表的分页模式](../../../pages/component/list-data.uvue) | 已刷新 1 次 | 已刷新 0 次 |
+| 整页随后上滑到底 | 24 → 48 条 | 24 → 48 条 |
+
+[官方 Web 说明](https://doc.dcloud.net.cn/uni-app-x/web/#vapor)列出了 `scroll-view` 的下拉限制。表中为改前对照，`list-view` 一行只代表本仓实现的实测结果。两个容器在 Vapor 下的 `tagName` 都是 `DIV`，[uniTagName](https://doc.dcloud.net.cn/uni-app-x/api/dom/unielement.html#unitagname) 分别为 `SCROLL-VIEW` 和 `LIST-VIEW`。
+
+[Vapor 手势](../../../shared/mio/refresh-vapor.ts)只在顶部单指纵向下拉时接管，松手仍过线才交给[共享请求](../../../shared/mio/refresh-request.ts)。提示绝对定位，收起后高度为 0。VDOM 继续使用[框架事件](../../../shared/mio/refresh-web.ts)。同一操作复测两种模式，四个场景都只刷新一次。局部换源后旧结果未写回，分页失败重试从 14 条增至 28 条。Vapor 整页和虚拟列表短拉、横滑、过线回撤、系统取消均未提交。整页静止滚动高度从 1506px 回到正文的 1450px。
+
+Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动边界。前者是 Vapor 的实际滚动层，后者适用于 VDOM。Sheet 内刷新后背景停在第 1 批。长内容的 Modal、Popover 和子菜单在底部继续滚轮和触摸滑动，背景滚动量保持 0。移动 Safari 和 Android 浏览器真机待测。
+
+## 5.41 Web Vapor 重新绑定轮播进度后漏报
+
+同一 Edge 环境，通过 `v-on` 对象只增删 `progress` 监听器。翻页、解绑后反向、重绑再翻页。重绑时 `rawValues.onProgress` 已有值，`onBeforeUpdate` 没有执行，直接对原始值使用 `computed` 也不会跟踪变化。[Swiper](../../../components/mio-swiper/mio-swiper.uvue) 在 Web 将 `onProgress` 声明为响应式输入，[订阅](../../../components/mio-swiper/core/config.ts)只读其有无，仍由 `emit` 分发。两种发行包的累计通知在解绑期间保持 21，重绑后增至 43。次数会随帧率变化，回归以解绑期间停发、重绑后恢复和最终页号正确为准。
+
+## 5.41 Web VDOM 的根变量未生效
+
+同一 Edge 环境，App 全局样式直接写 `:root` 时，两种构建都产出带作用域的根选择器。VDOM 未命中，局部刷新区读不到 `--mio-row-height`，宽高由 356 × 503 变为 388 × 611，触底位置也变化。[变量入口](../../../styles/mio/tokens.scss) 默认使用 `page`，仅宿主显式开启并编译到 Vapor 时使用 `:root`。复测两种模式行高均为 52px，明暗主色随系统切换，局部覆盖可撤销。
+
 ## 滚到轮播预载内容时可见页与选中页不一致
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha Web VDOM 发行版，macOS 无头 Chrome 159，390×844 模拟触摸。对月份轮播的预载邻页调用 `scrollIntoView` 后，选中值与 Tabs 仍是 6 月，显示的内容已是 7 月。手势轨道的变换值未变。

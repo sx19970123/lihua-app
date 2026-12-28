@@ -1,6 +1,6 @@
 <template>
 	<view class="mio-tag-group" :class="[props.rootClass, { 'mio-tag-group-interactive': glassInteractive }]" :style="resolvedRootStyle">
-		<mio-space :justify="props.justify" :gap="props.gap" wrap align="center">
+		<mio-space :justify="props.justify" :gap="props.gap" wrap native-gap align="center">
 			<mio-space-item v-for="item in uniqueOptions" :key="item.key"
 				:root-style="glassInteractive ? glassItemStyle : undefined">
 				<mio-tag :text="item.option.label" :icon="item.option.icon" :wrap="item.option.wrap"

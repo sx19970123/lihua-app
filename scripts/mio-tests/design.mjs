@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { nextTick, reactive, ref } from 'vue'
-import { mioSource, mount } from './runtime.mjs'
+import { mioSource, mount, preprocess } from './runtime.mjs'
 
 const { tagAppearance } = await import(mioSource('components/mio-tag/core/appearance.ts'))
 
@@ -28,6 +28,35 @@ test('公共尺度在样式、原生属性和布局计算中保持一致', () =>
         const key = 'MIO_' + name.toUpperCase().replaceAll('-', '_')
         const size = icons[name] ? tokens.MIO_ICON_SIZE[icons[name]] : tokens[key]
         assert.equal(value, size + 'px', '--mio-' + name)
+    }
+})
+
+test('主题默认保留 page，只有 Vapor 宿主可以启用根作用域，明暗色和公共尺度同域', () => {
+    const file = mioSource('styles/mio/tokens.scss')
+    for (const vapor of [false, true]) {
+        const source = preprocess(file, new Set(vapor ? ['WEB', 'VUE3-VAPOR'] : ['WEB']))
+        assert.match(source, /\$mio-global-tokens: false !default;/)
+        assert.match(source, /\$mio-token-scope: page;/)
+        assert.equal(source.includes("':root'"), vapor)
+        if (vapor) assert.match(source, /@if \$mio-global-tokens\s*{\s*\$mio-token-scope: ':root';/)
+        assert.match(source, /#\{\$mio-token-scope\} \{\s*--mio-on-color:/)
+    }
+    const colors = readStyles('styles/mio/theme-colors.generated.scss')
+    assert.equal(colors.split('#{$mio-token-scope} {').length, 3)
+})
+
+test('内置控件配色须显式启用，两套主题都输出色板原值，避免嵌套 var()', () => {
+    assert.match(readStyles('styles/mio/tokens.scss'), /\$mio-uni-colors: false !default;/)
+    const colors = readStyles('styles/mio/theme-colors.generated.scss')
+    const blocks = [...colors.matchAll(/@if \$mio-uni-colors\s*\{([^}]+)\}/g)]
+    assert.equal(blocks.length, 2)
+    assert.doesNotMatch(colors.replace(/@if \$mio-uni-colors\s*\{[^}]+\}/g, ''), /--uni-/)
+    for (const [i, palette] of [lightPalette, darkPalette].entries()) {
+        const values = Object.fromEntries([...blocks[i][1].matchAll(/--uni-([\w-]+): ([^;]+);/g)].map(m => m.slice(1)))
+        assert.deepEqual(values, {
+            'primary-color': palette.primary, text: palette.emphasisColor,
+            'secondary-text': palette.secondaryColor, 'tertiary-text': palette.tertiaryColor
+        })
     }
 })
 

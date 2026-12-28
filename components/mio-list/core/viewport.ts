@@ -1,6 +1,6 @@
 import { computed, effectScope, getCurrentInstance, nextTick, onBeforeUnmount, ref, shallowRef, watch, type ComputedRef } from 'vue'
 import { createRefreshRequest } from '@/shared/mio/refresh-request'
-import { REFRESH_THRESHOLD, useRefreshFeedback } from '@/shared/mio/refresh-feedback'
+import { REFRESH_HEADER_HEIGHT, REFRESH_THRESHOLD, useRefreshFeedback } from '@/shared/mio/refresh-feedback'
 import type { MioListKey, MioListProps } from '../types'
 import type { ListRow } from './rows'
 // #ifdef WEB
@@ -26,7 +26,7 @@ export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<b
 	const anchor = ref('')
 	const threshold = computed(() => pixels(props.lowerThreshold, 50))
 	const request = shallowRef<ReturnType<typeof createRefreshRequest> | null>(null)
-	const { onReady, readHeader } = useRefreshFeedback(() => request.value)
+	const { onReady, readHeader, essential } = useRefreshFeedback(() => request.value)
 	const refreshing = computed(() => request.value?.refreshing.value ?? false)
 	const canRefresh = computed(() => request.value?.canRefresh.value ?? false)
 	const canPull = computed(() => canRefresh.value && request.value?.loadState.value !== 'loading')
@@ -36,11 +36,13 @@ export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<b
 	let revision = 0
 	// #ifdef WEB
 	const web = createWebJump()
-	const pull = useWebPull(canPull, refreshing, computed(() => request.value?.distance.value ?? 0))
+	const pull = useWebPull(canPull, { request: () => request.value, height: () => REFRESH_HEADER_HEIGHT, essential })
 	const { enabled: refreshEnabled, triggered } = pull
+	const nativeHeader = computed(() => canRefresh.value && !pull.custom)
 	// #endif
 	// #ifndef WEB
 	const refreshEnabled = canPull
+	const nativeHeader = canRefresh
 	const triggered = refreshing
 	// #endif
 	// #ifdef MP-WEIXIN
@@ -81,7 +83,7 @@ export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<b
 	function onPulling(event: UniRefresherEvent) {
 		if (!refreshEnabled.value) return
 		// #ifdef WEB
-		request.value?.onPulling(event, pull.offset.value ?? 0)
+		pull.onPulling(event)
 		// #endif
 		// #ifndef WEB
 		request.value?.onPulling(event)
@@ -196,8 +198,11 @@ export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<b
 	})
 	return {
 		prefix, viewport, cells, scrollTop, anchor, threshold, refreshEnabled, triggered, canLoad, status,
-		canRefresh, readHeader, onPulling, resetPull,
+		canRefresh, nativeHeader, readHeader, onPulling, resetPull,
 		onScroll, begin, cancelPull, interrupt, scrollToIndex, scrollToKey, lower, load, retry, refresh,
+		// #ifdef WEB
+		contentStyle: pull.contentStyle, headerStyle: pull.headerStyle,
+		// #endif
 		// #ifdef MP-WEIXIN
 		range, probe
 		// #endif

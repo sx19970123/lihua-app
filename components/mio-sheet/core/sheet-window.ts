@@ -60,7 +60,7 @@ export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
 		// #endif
 		const ev = ctx.formFactor.eventSize
 		const event = ctx.formFactor.events.value
-		const pending = event !== seenEvent || (width === staleW && height === staleH)
+		const pending = event !== ctx.keyboardResizeEvent && (event !== seenEvent || (width === staleW && height === staleH))
 		seenEvent = event
 		if (pending && ev != null && (ev.width !== width || (ev.height !== height && ctx.formFactor.keyboardH.value <= 0))) {
 			staleW = width

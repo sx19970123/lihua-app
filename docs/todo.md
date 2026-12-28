@@ -43,6 +43,10 @@
 
 ## uni-app x 5.41 适配与复测
 
+2026-12-28 [实现与复测结果](./uniappx-5.41.md)。源码、独立 UI 包和独立 Motion 包共 18 组编译通过。P0-03～05 在 Edge 的 VDOM 与 Vapor 发行版通过，宿主默认渲染模式不变。下一步优先完成 P0-01、P0-02 的自定义基座和原生验证。P1-01 跨段跳转在两个 App 模拟器的内置列表上也有空白帧。
+
+P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口、可选间距和键盘同步已接入。仍需真机验证功耗、高刷、鸿蒙绘制和各端差异，下面保留完整验收条件。
+
 对照 HBuilder V 5.38.2026112503-alpha 与 [5.41.2026122701-alpha 更新日志](https://doc.dcloud.net.cn/hbuilderv/changelog/ReleaseNote_alpha.html#_5-41-2026122701-alpha)。先验证升级后能否正常构建和使用，再复测旧问题、评估优化。沿用现有[打磨顺序](#开发顺序与工期)，同一场景可复用测试记录。
 
 每项在[五端记录](./mio-component-polish.md#五端记录)或 [Motion 验证记录](./mio-motion.md)写明编译器、基座、渲染模式、设备、结果和未覆盖范围。区分编译、模拟器与真机。复测旧问题时，先保留现有实现，再单独停用对应补偿做对照。确认支持范围内均可恢复后再精简代码，更新[跨端记录](../skills/cross-platform-pitfalls/SKILL.md)。仍待验证的项目保持未勾选。
@@ -51,21 +55,21 @@
 
 - [ ] **P0-01 基座与字节码**　保留 5.38 对照环境。5.41 的[字节码规则](https://doc.dcloud.net.cn/uni-app-x/app-vapor.html#compiler-rule-version)从 2 升到 3，更新调试基座，重建含 Mio 原生插件的自定义基座。核对运行版本、插件加载和冷启动。使用 WGT 时按规则版本匹配基座。
 - [ ] **P0-02 五端构建与独立安装**　运行 `npm run mio:test`、`npm run mio:check`、`npm run mio:build`、`npm run motion:build`。按[发布前验收](./mio-ui.md#发布前验收)分别编译源码示例、只装完整 UI 包和只装 Motion 包的空白工程。覆盖 Android、iOS、鸿蒙 ArkTS、微信和 Web，核对样式诊断、按需引用、原生路径和回退。Web 分开记录 VDOM 与 Vapor。
-- [ ] **P0-03 Web Vapor 下拉刷新**　[官方说明](https://doc.dcloud.net.cn/uni-app-x/component/scroll-view.html)明确 `scroll-view` 不支持下拉刷新。为 [RefreshScroll](../components/mio-refresh-scroll/mio-refresh-scroll.uvue) 验证替代实现，复用[请求管理](../shared/mio/refresh-request.ts)。在[局部、全屏](../pages/component/refresh-scroll-menu.uvue)和 Sheet 中检查短拉、过线、取消、换源、失败重试和分页。取消后回位，松手只刷新一次，VDOM 原有行为保持正常。
-- [ ] **P0-04 Web 列表与浮层滚动**　按 [Web Vapor 的 DOM 与滚动变化](https://doc.dcloud.net.cn/uni-app-x/web/#vapor)复核 [List 定位](../components/mio-list/core/web.ts)，单独实测 `list-view` 下拉能力。检查 Modal、Popover、子菜单和 Sheet 内对 `.uni-scroll-view` 的依赖。验证远距离跳转、嵌套滚动、触摸与鼠标滚轮，滚到边界时背景不动。
-- [ ] **P0-05 Web 动效与事件**　核对 [Swiper 进度订阅](../components/mio-swiper/core/config.ts)、[Collapse 高度通知](../components/mio-collapse/core/frames.ts)和 Slider 刻度的 `v-memo` 兼容性。两种渲染模式分别测绑定与撤销监听、Tabs 跟手、拖动中断、反向、卸载重挂和 Motion 回退，确认无漏发、重复提交或残留动画。
+- [x] **P0-03 Web Vapor 下拉刷新**　[官方说明](https://doc.dcloud.net.cn/uni-app-x/component/scroll-view.html)明确 `scroll-view` 不支持下拉刷新。[替代手势](../shared/mio/refresh-vapor.ts)复用[请求管理](../shared/mio/refresh-request.ts)。在[局部、全屏](../pages/component/refresh-scroll-menu.uvue)和 Sheet 中检查短拉、过线、取消、换源、失败重试和分页。取消后回位，松手只刷新一次，VDOM 原有行为保持正常。
+- [x] **P0-04 Web 列表与浮层滚动**　按 [Web Vapor 的 DOM 与滚动变化](https://doc.dcloud.net.cn/uni-app-x/web/#vapor)复核 [List 定位](../components/mio-list/core/web.ts)，单独实测 `list-view` 下拉能力。检查 Modal、Popover、子菜单和 Sheet 内对 `.uni-scroll-view` 的依赖。验证远距离跳转、嵌套滚动、触摸与鼠标滚轮，滚到边界时背景不动。
+- [x] **P0-05 Web 动效与事件**　核对 [Swiper 进度订阅](../components/mio-swiper/core/config.ts)、[Collapse 高度通知](../components/mio-collapse/core/frames.ts)和 Slider 刻度的 `v-memo` 兼容性。两种渲染模式分别测绑定与撤销监听、Tabs 跟手、拖动中断、反向、卸载重挂和 Motion 回退，确认无漏发、重复提交或残留动画。
 
 ### P1 复测已知问题与现有组件
 
 - [ ] **P1-01 App 虚拟列表**　在[一万条混合高度示例](../pages/component/list-data.uvue)展开一行，反复跳到中间、末尾和顶部。逐帧核对[短暂空白和旧行锚点](../skills/cross-platform-pitfalls/references/ios.md#list-view-跨段定位偶发短暂空白)，再测换序、切主题后复用、触底分页和快速离页。检查目标行、首行分隔线、展开状态和请求次数。
-- [ ] **P1-02 微信快速重进**　反复 `reLaunch` 进入[轮播](../pages/component/swiper.uvue)后立即横滑，对照[实例与全局 nextTick](../utils/mio/components/render-tick.ts)。检查首帧量测、松手吸附、Collapse 嵌套收展和 MotionTransition 退场后立即重开，确保旧页回调不阻塞新页。
+- [x] **P1-02 微信快速重进**　开发者工具基础库 3.18.1 对照[实例与全局 nextTick](../utils/mio/components/render-tick.ts)。[轮播](../pages/component/swiper.uvue)重进后横滑吸附 16 次通过，另测嵌套收展和过渡退场中重开 6 次通过。保留实例等待，真机另测。
 - [ ] **P1-03 Android 浮层**　冷启动首次打开[选择片单](../pages/component/mio-menu.uvue)，轮播收起再全屏后打开转场菜单。对照 [fixed 重挂补偿](../components/mio-popover/core/popover-window.ts)，检查面板坐标、遮罩、子菜单点击与滚动、关闭后重开和底层触摸恢复。
 - [ ] **P1-04 样式优先级与插槽**　按[样式入口](#公共组件的样式入口)核对 `root-class`、`root-style` 单独设置、叠加与依次撤销，覆盖普通、玻璃和回退分支。App 与微信用 Avatar、List、Menu 验证空插槽转发、条件切换和默认内容恢复，App 另测动态命名插槽与对象式 `v-bind`。
 - [ ] **P1-05 iOS 渐变与裁切**　在 Tag、Avatar、Button 中往返切换渐变、纯色、默认色和明暗主题，对照[渐变独立层](../skills/cross-platform-pitfalls/references/ios.md#渐变切回单色后仍显示旧背景)与 [Tag 样式回填](../shared/mio/tag-surface.uvue)。截图比对新建实例，检查 Card、Popover、AvatarGroup 的阴影、圆角和内容裁切。
-- [ ] **P1-06 iOS 手势与量测**　用 Slider、Swiper、Menu 和 PopoverTrigger 复测 `touchend` 坐标及变换后元素的 `offset*` 读数。覆盖快甩、反向、缩放入场、边缘松手和多指取消，核对命中项、最终位置与提交次数。
+- [x] **P1-06 iOS 手势与量测**　iPhone 17e / iOS 27.2 模拟器用 Slider、Swiper、Menu 和 PopoverTrigger 复测 [`touchend` 和变换后尺寸](../skills/cross-platform-pitfalls/references/shared.md#541-变换后的布局尺寸与触点)。快甩、反向、缩放预览、边缘松手和双指后恢复单指的落点与提交次数正常。
 - [ ] **P1-07 鸿蒙动态布局**　复跑 [Slider 轨道停滞场景](../skills/cross-platform-pitfalls/references/harmony.md)，覆盖按住、读数换边、跨位数、相邻提示消失和立即重按。检查 Collapse 收展中间帧，以及拍平父层有偏移时 Popover、Tooltip 的锚点和触摸位置。
-- [ ] **P1-08 Android 盒模型**　复跑[行高对照](../skills/cross-platform-pitfalls/references/shared.md#①-相同行高差出上下内边距之和)，量取横向 Flex 下 `min-height` 加上下内距的实际高度。对照 Tabs、单选与复选的常规和紧凑触区，确认字号、行高与点击范围保持一致。
-- [ ] **P1-09 内置控件与暗黑模式**　浅色、深色、跟随系统之间往返，检查 Input、CodeInput、Stepper 的禁用色、占位、异步回填和焦点。复测 Button、Loading、刷新头及 [WheelPicker 蒙层](../components/mio-wheel-picker/parts/builtin-wheel.uvue)，检查换主题后无旧色、双层遮罩或选中项偏移。
+- [x] **P1-08 Android 盒模型**　Android 15 和 iOS 27.2 模拟器复跑[行高对照](../skills/cross-platform-pitfalls/references/shared.md#①-相同行高差出上下内边距之和)，横向 Flex 下 `min-height: 38px` 加上下各 8px 总高 38px。Tabs 和常规单选与复选 44px，紧凑项 32px，点击命中。保留字号、行高和旧版处理。
+- [x] **P1-09 内置控件与暗黑模式**　Android 15 和 iOS 27.2 模拟器复测浅色、深色、跟随系统往返，检查 Input、CodeInput、Stepper 的禁用色、占位、异步回填和焦点。Button、Loading、刷新头及 [WheelPicker 蒙层](../components/mio-wheel-picker/parts/builtin-wheel.uvue)未见旧色、双层遮罩或选中项偏移。鸿蒙真机待复测。
 
 ### P2 性能与公共能力优化
 

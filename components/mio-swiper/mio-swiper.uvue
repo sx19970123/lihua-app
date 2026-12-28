@@ -52,7 +52,13 @@
 
 	// 第三级平台分叉。共用手势判定和 Motion 场景，微信在视图层同步拦截同轴滚动。
 	defineOptions({ externalClasses: ['root-class'] })
-	const props = withDefaults(defineProps<MioSwiperProps>(), { swipeable: true, bounce: undefined, indicatorDraggable: undefined })
+	interface SwiperProps extends MioSwiperProps {
+		// #ifdef WEB
+		/** Web Vapor 单独增删模板监听器时不会触发组件更新，显式声明以跟踪订阅。 */
+		onProgress?: (value: number) => void
+		// #endif
+	}
+	const props = withDefaults(defineProps<SwiperProps>(), { swipeable: true, bounce: undefined, indicatorDraggable: undefined })
 	const emit = defineEmits<{
 		/** 请求选中另一逻辑页，供受控父级确认。 */
 		(e: 'update:modelValue', index: number): void

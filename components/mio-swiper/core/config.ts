@@ -7,9 +7,14 @@ import { weixinScope } from '@/utils/mio/components/measure'
 import type { MioSwiperEffect, MioSwiperProps } from '../types'
 import { MIO_SWIPER_DURATION_MS, pageIndex } from './window'
 
-/** 只有页面订阅了进度才登记 Motion 事件。Vapor 使用原始参数，Vue 渲染器使用节点参数。 */
+/** 只有页面订阅了进度才登记 Motion 事件。 */
 export function useProgressListener(emit: (position: number) => void) {
 	const instance = getCurrentInstance()
+	// #ifdef WEB
+	// 两种 Web 渲染器都跟踪已声明的事件属性。仍由 emit 派发，不直接调用监听器。
+	const listening = computed(() => !!instance?.props.onProgress)
+	return { listening, progress: emit }
+	// #endif
 	// #ifdef MP-WEIXIN
 	// 微信把监听器编译进 WXML。用第一条真实进度检查模板有没有取参数，不能额外派发探测值。
 	const listening = ref(true)
@@ -27,8 +32,8 @@ export function useProgressListener(emit: (position: number) => void) {
 	}
 	return { listening, progress }
 	// #endif
-	// #ifndef MP-WEIXIN
-	/** 模板事件可以在组件存活期间增删。 */
+	// #ifndef MP-WEIXIN || WEB
+	/** App 的模板事件可在组件存活期间增删。 */
 	function subscribed() {
 		const vapor = instance as { rawValues?: { onProgress?: unknown }, rawProps?: { onProgress?: unknown } } | null
 		return !!(vapor?.rawValues?.onProgress ?? vapor?.rawProps?.onProgress ?? instance?.vnode?.props?.onProgress)

@@ -17,7 +17,7 @@
 	const visible = ref(true)
 	const reduced = useReducedMotion()
 	const active = computed(() => visible.value && !reduced.value)
-	const inView = useProgressVisibility(element, active, getCurrentInstance()?.proxy, '.mio-icon-spin', { waitForWebEntry: true })
+	const inView = useProgressVisibility(element, active, getCurrentInstance()?.proxy, '.mio-icon-spin', { waitForEntry: true })
 	let fx: ReturnType<typeof createMotion> | undefined
 	let playback: Playback | undefined
 

@@ -10,6 +10,9 @@
 			:style="resolvedRootStyle">
 			<slot v-if="!dataMode" />
 			<list-view v-else-if="virtual" ref="viewport" class="mio-list-viewport" direction="vertical"
+				<!-- #ifdef WEB -->
+				:style="contentStyle"
+				<!-- #endif -->
 				:scroll-top="scrollTop" :scroll-into-view="anchor" :show-scrollbar="showScrollbar"
 				:refresher-enabled="refreshEnabled" :refresher-triggered="triggered" :lower-threshold="threshold"
 				refresher-default-style="none" :refresher-threshold="REFRESH_THRESHOLD"
@@ -50,7 +53,7 @@
 				<list-item v-if="canLoad">
 					<mio-load-more :status="status" @load-more="load" @retry="retry" />
 				</list-item>
-				<list-item v-if="canRefresh" slot="refresher" class="mio-list-refresher" :style="{ height: REFRESH_HEADER_HEIGHT + 'px' }">
+				<list-item v-if="nativeHeader" slot="refresher" class="mio-list-refresher" :style="{ height: REFRESH_HEADER_HEIGHT + 'px' }">
 					<RefreshHeader :read="readHeader" />
 				</list-item>
 				<!-- #endif -->
@@ -68,6 +71,11 @@
 					<mio-list-item :title="listLabel(cell.item)" :hover="false" :divider="cell.index === 0 ? false : undefined" />
 				</slot>
 			</template>
+			<!-- #ifdef WEB -->
+			<view v-if="canRefresh && !nativeHeader" class="mio-list-refresher" :style="headerStyle">
+				<RefreshHeader :read="readHeader" />
+			</view>
+			<!-- #endif -->
 		</view>
 		<view v-if="footer || slots.footer" class="mio-list-footer">
 			<slot name="footer"><text class="mio-t-sm mio-c-tertiary">{{ footer }}</text></slot>
@@ -116,7 +124,10 @@
 	const rows = computed(() => listRows(props))
 	const {
 		viewport, prefix, cells, scrollTop, anchor, threshold, begin, cancelPull, interrupt, onScroll, lower, load, retry,
-		refresh, canRefresh, readHeader, onPulling, resetPull, refreshEnabled, triggered, canLoad, status, scrollToIndex, scrollToKey,
+		refresh, canRefresh, nativeHeader, readHeader, onPulling, resetPull, refreshEnabled, triggered, canLoad, status, scrollToIndex, scrollToKey,
+		// #ifdef WEB
+		contentStyle, headerStyle,
+		// #endif
 		// #ifdef MP-WEIXIN
 		range, probe
 		// #endif

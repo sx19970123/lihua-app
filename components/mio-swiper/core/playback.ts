@@ -19,7 +19,7 @@ export function useAutoplay(props: MioSwiperProps, state: PlaybackState, next: (
 	const { range, selected, track, busy, pressed, hidden, ready } = state
 	const enabled = computed(() => !!props.autoplay && !props.paused && !hidden.value && ready.value
 		&& range.value.count > 1 && (range.value.circular || selected.value < range.value.max))
-	const visible = useProgressVisibility(track, enabled, state.owner, '.mio-swiper-track', { buffer: 0, waitForWebEntry: true })
+	const visible = useProgressVisibility(track, enabled, state.owner, '.mio-swiper-track', { buffer: 0, waitForEntry: true })
 	const interval = computed(() => {
 		const ms = props.interval
 		return ms != null && Number.isFinite(ms) && ms > 0 ? Math.min(ms, 2147483647) : 3000

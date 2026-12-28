@@ -1,14 +1,29 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import type { createRefreshRequest } from './refresh-request'
+// #ifdef VUE3-VAPOR
+import { useVaporPull } from './refresh-vapor'
+// #endif
+
+export interface WebPullOptions {
+	request: () => ReturnType<typeof createRefreshRequest> | null
+	height: () => number
+	essential: Readonly<Ref<boolean>>
+}
 
 // Web 事件的 dy 从按下算起，滚动容器从首次移动开始累计下拉距离。
-export function useWebPull(canPull: Readonly<Ref<boolean>>, refreshing: Readonly<Ref<boolean>>, distance?: Readonly<Ref<number>>) {
+export function useWebPull(canPull: Readonly<Ref<boolean>>, options: WebPullOptions) {
+	// #ifdef VUE3-VAPOR
+	return useVaporPull(canPull, options)
+	// #endif
+	// #ifndef VUE3-VAPOR
 	const offset = ref<number | null>(null)
 	const interrupted = ref(false)
 	const enabled = computed(() => canPull.value && !interrupted.value)
 	// 下拉中保持非受控。取消时从 null 回到 false，通知框架收起位移并清空起点。
 	const triggered = computed(() => {
-		if (refreshing.value) return true
-		return !enabled.value || offset.value != null || (distance?.value ?? 0) > 0 ? null : false
+		const request = options.request()
+		if (request?.refreshing.value) return true
+		return !enabled.value || offset.value != null || (request?.distance.value ?? 0) > 0 ? null : false
 	})
 	let viewport: HTMLElement | null = null
 	let startY = 0
@@ -35,7 +50,7 @@ export function useWebPull(canPull: Readonly<Ref<boolean>>, refreshing: Readonly
 	// 只在支持刷新的列表顶部起手时跟踪。
 	function start(event: UniTouchEvent) {
 		finish()
-		if (!canPull.value || refreshing.value || event.touches.length !== 1) return
+		if (!canPull.value || options.request()?.refreshing.value || event.touches.length !== 1) return
 		const root = event.currentTarget as unknown as HTMLElement
 		if (!root?.addEventListener) return
 		viewport = root
@@ -48,5 +63,10 @@ export function useWebPull(canPull: Readonly<Ref<boolean>>, refreshing: Readonly
 		if (!value) interrupt()
 	})
 	onBeforeUnmount(finish)
-	return { start, offset, interrupt, enabled, triggered, finish }
+	function onPulling(event: UniRefresherEvent) {
+		if (enabled.value) options.request()?.onPulling(event, offset.value ?? 0)
+	}
+	const headerStyle = computed(() => ({ height: options.height() + 'px' }))
+	return { start, onPulling, interrupt, enabled, triggered, finish, headerStyle, contentStyle: null, custom: false }
+	// #endif
 }

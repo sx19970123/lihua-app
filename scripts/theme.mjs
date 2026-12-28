@@ -15,14 +15,24 @@ function output(path, value) {
 const header = '// 由 npm run theme 生成，取色规则见 color.ts。\n'
 function css(palette, indent) {
     const skip = ['subtleBg', 'insetPress', 'blockPress', 'rowRippleColor']
-    return Object.entries(palette).filter(([key]) => !skip.includes(key)).map(([key, value]) => {
+    const tokens = Object.entries(palette).filter(([key]) => !skip.includes(key)).map(([key, value]) => {
         const name = key.replace(/[A-Z]/g, char => '-' + char.toLowerCase())
         return indent + '--mio-' + name + ': ' + value + ';'
-    }).join('\n')
+    })
+    // App 变量值不能再引用 var()。由同一份色板生成可选的内置控件配色。
+    const uni = {
+        'primary-color': palette.primary, text: palette.emphasisColor,
+        'secondary-text': palette.secondaryColor, 'tertiary-text': palette.tertiaryColor
+    }
+    tokens.push(indent + '@if $mio-uni-colors {')
+    for (const [name, value] of Object.entries(uni)) tokens.push(indent + '\t--uni-' + name + ': ' + value + ';')
+    tokens.push(indent + '}')
+    return tokens.join('\n')
 }
-output('styles/mio/theme-colors.generated.scss', header + 'page {\n' + css(lightPalette, '\t') +
+const scope = '#{$mio-token-scope} {\n'
+output('styles/mio/theme-colors.generated.scss', header + scope + css(lightPalette, '\t') +
     '\n\t--mio-active-opacity: 0.5;\n\t--mio-mask: rgba(0, 0, 0, 0.35);\n}\n' +
-    '@media (prefers-color-scheme: dark) {\n\tpage {\n' + css(darkPalette, '\t\t') + '\n\t}\n}\n')
+    '@media (prefers-color-scheme: dark) {\n\t' + scope + css(darkPalette, '\t\t') + '\n\t}\n}\n')
 let press = header
 for (const level of ['row', 'block', 'inset']) {
     press += '$press-' + level + ': ' + lightPalette[level + 'Press'] + ';\n'

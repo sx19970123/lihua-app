@@ -36,7 +36,7 @@ export function useTextLoop(options: TextLoop) {
 	const failed = ref(false)
 	const tracking = computed(() => options.ready.value && !failed.value && visible.value)
 	const inView = useProgressVisibility(options.viewport, tracking, getCurrentInstance()?.proxy, options.selector,
-		{ waitForWebEntry: true })
+		{ waitForEntry: true })
 	let fx: Motion | undefined
 	let playback: Playback | undefined
 	let timer: ReturnType<typeof setTimeout> | undefined
@@ -71,7 +71,7 @@ export function useTextLoop(options: TextLoop) {
 		timer = undefined
 		if (!alive || !tracking.value || !inView.value) return
 		const request = ++revision
-		/** 平台缺少绘制能力时一并停止视口轮询，待目标变化时再试。 */
+		/** 平台缺少绘制能力时一并停止视口跟踪，待目标变化时再试。 */
 		function fail() {
 			if (request !== revision) return
 			failed.value = true

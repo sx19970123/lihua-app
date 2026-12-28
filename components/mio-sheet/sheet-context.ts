@@ -117,6 +117,8 @@ export type SheetContext = {
 	layout : SheetLayout
 	// 最近一次量到的窗口，还没量过为 null。形态按它选
 	win : Ref<SheetWindow | null>
+	// 键盘动画中略过的临时高度，收起后不能当作待应用的窗口尺寸。
+	keyboardResizeEvent : number
 	content : SheetContent
 	platform : SheetPlatform
 	motion : SheetMotion
@@ -337,6 +339,7 @@ export const createSheetContext = (
 		get anchors() : ReturnType<typeof createSheetAnchors> { return anchors },
 		get layout() : SheetLayout { return layout },
 		win : shallowRef<SheetWindow | null>(null),
+		keyboardResizeEvent : -1,
 
 		get content() : SheetContent { return content },
 

@@ -16,7 +16,11 @@
 			@touchend="scrollGuard.finish" @touchcancel="scrollGuard.finish">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
-		<view ref="contentElement">
+		<view ref="contentElement"
+			<!-- #ifdef WEB -->
+			:style="contentStyle"
+			<!-- #endif -->
+		>
 		<!-- #endif -->
 			<slot />
 			<view v-if="canLoad">
@@ -29,7 +33,7 @@
 			<view v-if="inSheet" :style="{ height: lift + 'px' }" />
 			<!-- #endif -->
 		</view>
-		<view v-if="canRefresh" slot="refresher" class="mio-refresh-scroll-header" :style="{ height: headerHeight + 'px' }">
+		<view v-if="canRefresh" slot="refresher" class="mio-refresh-scroll-header" :style="headerStyle">
 			<slot v-if="phase === 'result' && slots.result" name="result" :status="result" />
 			<slot v-else-if="phase === 'loading' && slots.loading" name="loading" />
 			<slot v-else-if="phase === 'ready' && slots.ready" name="ready" :distance="distance" :progress="progress" />
@@ -94,7 +98,7 @@
 	}>()
 
 	const slots = useSlots()
-	const { config, arrowStyle, readHeader, onReady } = useRefreshFeedback(() => request, props)
+	const { config, essential, arrowStyle, readHeader, onReady } = useRefreshFeedback(() => request, props)
 	const showScrollbar = computed(() => props.showScrollbar ?? config.get('showScrollbar') ?? true)
 
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
@@ -128,14 +132,13 @@
 
 	const canPull = computed(() => canRefresh.value && loadState.value !== 'loading')
 	// #ifdef WEB
-	const webPull = useWebPull(canPull, refreshing, distance)
-	const { enabled: refreshEnabled, triggered } = webPull
+	const webPull = useWebPull(canPull, { request: () => request, height: () => headerHeight.value, essential })
+	const { enabled: refreshEnabled, triggered, onPulling, contentStyle, headerStyle } = webPull
 	// Web 以阈值作为刷新停留高度。仅在松手后为提示保留一行。
 	const nativeThreshold = computed(() => refreshing.value ? Math.max(MIO_LEADING_SM, threshold.value) : threshold.value)
-	// 按滚动容器实际展开的距离更新箭头和插槽。
-	const onPulling = (event: UniRefresherEvent) => recordPull(event, webPull.offset.value ?? 0)
 	// #endif
 	// #ifndef WEB
+	const headerStyle = computed(() => ({ height: headerHeight.value + 'px' }))
 	const refreshEnabled = canPull
 	const triggered = refreshing
 	const nativeThreshold = threshold
@@ -239,6 +242,7 @@
 	}
 
 	/* #ifdef WEB */
+	.mio-refresh-scroll-hosted,
 	.mio-refresh-scroll-hosted :deep(.uni-scroll-view) {
 		overscroll-behavior: contain;
 	}

@@ -11,10 +11,10 @@ export const REFRESH_THRESHOLD = 80
 export function useRefreshFeedback(request: () => ReturnType<typeof createRefreshRequest> | null,
 	props?: Pick<MioRefreshScrollProps, 'motion' | 'haptic'>) {
 	const config = useMioComponentConfig('refreshScroll')
+	const essential = computed(() => (props?.motion ?? config.get('motion')) === 'essential')
 	const arrowStyle = computed(() => {
 		const state = request()
-		const essential = (props?.motion ?? config.get('motion')) === 'essential'
-		const angle = state?.phase.value === 'ready' ? 180 : essential ? 0 : (state?.progress.value ?? 0) * 180
+		const angle = state?.phase.value === 'ready' ? 180 : essential.value ? 0 : (state?.progress.value ?? 0) * 180
 		return { transform: 'rotate(' + angle + 'deg)' }
 	})
 
@@ -29,7 +29,7 @@ export function useRefreshFeedback(request: () => ReturnType<typeof createRefres
 		return { phase: state?.phase.value, result: state?.result.value, arrowStyle: arrowStyle.value }
 	}
 
-	return { config, arrowStyle, onReady, readHeader }
+	return { config, essential, arrowStyle, onReady, readHeader }
 }
 
 export type ReadRefreshHeader = ReturnType<typeof useRefreshFeedback>['readHeader']

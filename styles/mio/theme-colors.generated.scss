@@ -1,5 +1,5 @@
 // 由 npm run theme 生成，取色规则见 color.ts。
-page {
+#{$mio-token-scope} {
 	--mio-primary: #3b82f6;
 	--mio-success: #67c23a;
 	--mio-warning: #e6a23c;
@@ -38,11 +38,17 @@ page {
 	--mio-gradient-press: rgba(0, 0, 0, 0.1);
 	--mio-glass-press: rgba(0, 0, 0, 0.06);
 	--mio-page-bg: #f7f7f8;
+	@if $mio-uni-colors {
+		--uni-primary-color: #3b82f6;
+		--uni-text: #000000;
+		--uni-secondary-text: #505457;
+		--uni-tertiary-text: #6e7276;
+	}
 	--mio-active-opacity: 0.5;
 	--mio-mask: rgba(0, 0, 0, 0.35);
 }
 @media (prefers-color-scheme: dark) {
-	page {
+	#{$mio-token-scope} {
 		--mio-primary: #3774d7;
 		--mio-success: #5daa37;
 		--mio-warning: #c98f38;
@@ -81,5 +87,11 @@ page {
 		--mio-gradient-press: rgba(0, 0, 0, 0.1);
 		--mio-glass-press: rgba(255, 255, 255, 0.1);
 		--mio-page-bg: #000000;
+		@if $mio-uni-colors {
+			--uni-primary-color: #3774d7;
+			--uni-text: #ffffff;
+			--uni-secondary-text: #e0e1e2;
+			--uni-tertiary-text: #b3b6b8;
+		}
 	}
 }

@@ -549,6 +549,7 @@ const genres = [
 
 - 切换分类或搜索条件时，更换 `source-key`。组件会清除本轮提示和分页状态，默认回到顶部。已指定 `scroll-top` 或 `scroll-into-view` 时遵循外部定位。普通追加保留阅读位置。调用方仍需避免旧请求写入新列表，见[局部示例](../pages/component/refresh-scroll-local.uvue)。
 - 下拉达到 `refresh-threshold`（默认 80px）后松手刷新。提示区 `refresh-header-height` 默认 56px，至少保留一行。取消下拉会释放分页。设置 `:refresher-enabled="false"` 暂停刷新，正在执行的分页继续完成。
+- [Web Vapor 5.41](./uniappx-5.41.md) 的 RefreshScroll 和虚拟 List 在顶部使用单指下拉。提示区移动距离为手指位移的一半，松手时仍达到阈值才刷新。切换标签页、回撤或取消后不会提交。Web VDOM 继续使用框架事件。
 - 进入 `lower-threshold`（默认 50px）时预加载，刷新和分页互斥。失败后等用户重试，`has-more` 为 `false` 时停止加载。用 `bottom-change` 接收是否真正到底的变化，短列表也可能已经到底。
 - [应用与局部配置](#应用与局部配置)支持 `refreshScroll.showScrollbar`、`refreshScroll.haptic` 和 `refreshScroll.motion`。默认显示滚动条，在支持的平台每次下拉首次达到阈值时轻震。默认箭头跟手旋转，`essential` 仅切换方向。三个实例属性优先，撤销后恢复继承。
 
@@ -627,7 +628,7 @@ function formatFree({ max, value, phase, percent }: MioProgressContext) {
 - `color` 默认 `primary`，支持语义色、预设色、HEX 和双色线性渐变。`trackColor` 指定单色底轨，省略时跟随进度色。`rootClass` 和 `rootStyle` 作用于整个外壳。
 - 进度追随、按压展开、读数移动、云雾和基础扫光均由 [Mio Motion](./mio-motion-api.md#时间与曲线) 播放。连续改值沿用当前速度，读数直接显示真实进度。按住或松开时保留云雾的播放位置。
 - `pulse` 默认关闭。`motion="full"` 使用完整云雾，按下和松开沿同一条弧线运动，单程 270ms。`motion="essential"` 保留填充跟随，改用单层线性扫光和 120ms 直入。支持系统减少动态效果检测的环境会停止循环并直接切换到目标位置。
-- 页面隐藏时停止播放。循环动画和连续上报期间，Web 与微信监听可见性，App 低频检查窗口位置。离屏时暂停循环并同步数值，回到视口后继续。App 内部滚动容器遮住但仍在窗口范围内的轨道可能继续播放。
+- 页面隐藏时停止播放。循环动画和连续上报期间，Web、微信和支持相交监听的 App [观察可见性](../shared/mio/progress/visibility.ts)。离屏时暂停循环并同步数值，回到视口后继续。App 缺少接口、监听异常或 500ms 内没有首报时改为低频检查窗口位置，此时内部滚动容器的局部遮挡可能无法识别。
 
 ### 环形进度条
 
@@ -669,7 +670,7 @@ function formatFree({ max, value, phase, percent }: MioProgressContext) {
 - `preparing` 取下限，`finishing` 和 `completed` 立即满格。仅上报上限仍等待调用方确认完成。各端用普通视图和 Mio Motion 绘制，无需 Canvas 或额外的 Android 插件。
 - 上表是 `motion="full"` 的默认效果。包裹内容时，切到 `completed` 后用 380ms 散开并撤去遮罩，保留原图。扇形的内圆先向中心收起。退场中重试会立即恢复上传层。
 - `motion="essential"` 保留追值、准备旋转和圆环收尾旋转，省去缩放与呼吸，完成时只淡出 160ms。支持系统减少动态效果检测的环境会停止动效、直接对齐目标。
-- 页面隐藏或进度离开视口时暂停循环。初始已完成、离屏或后台完成的任务不会在返回后重播退场。App 按窗口范围判断可见性，内部滚动容器的局部遮挡可能无法识别。
+- 页面隐藏或进度离开视口时暂停循环。初始已完成、离屏或后台完成的任务不会在返回后重播退场。App 循环优先使用相交监听。回退量测和一次性退场检查按窗口范围判断，内部滚动容器的局部遮挡可能无法识别。
 
 **尺寸与颜色**
 
@@ -1020,6 +1021,15 @@ const popover = usePopover<Series>()
 @import '@/uni_modules/mio-ui/styles/tokens.scss';
 @import '@/uni_modules/mio-ui/styles/typography.scss';
 ```
+
+默认将变量声明在 `page`，不改宿主的内置配色。使用 5.41 或更高版本时，可以在上面两条导入之前按需设置以下 Sass 变量。
+
+| 设置 | 效果 |
+| --- | --- |
+| `$mio-global-tokens: true;` | Vapor 在 `App.uvue` 使用应用级 `:root`，页面和组件仍可局部覆盖。Web VDOM 继续用 `page`，避免作用域选择器匹配不到根节点。 |
+| `$mio-uni-colors: true;` | 从同一套明暗色板生成 `--uni-primary-color`、`--uni-text`、`--uni-secondary-text` 和 `--uni-tertiary-text`。只影响读取这些变量的控件。已有全局配色的宿主可以保持关闭。 |
+
+本仓库只启用第一项。两套变量在构建时生成，运行时只改局部 `--mio-primary` 不会同时改写 `--uni-primary-color`。升级前请对照[各平台验证范围](./uniappx-5.41.md)。
 
 公共标签按默认 easycom 使用。无需额外配置 pages.json 的匹配规则，也无需安装 Pinia。
 

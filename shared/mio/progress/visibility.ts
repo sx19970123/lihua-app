@@ -11,7 +11,7 @@ import { readElementRect, validBox } from '@/utils/mio/components/measure'
 const BUFFER = 64
 
 interface VisibilityOptions {
-	waitForWebEntry?: boolean
+	waitForEntry?: boolean
 	/** 在可见区域外提前启动的距离，严格按窗口判定时传 0。 */
 	buffer?: number
 	/** App 已经要读取布局的组件可以复用同一次异步量测。 */
@@ -60,6 +60,45 @@ function intersects(box: ElementBox, view: Viewport, margin: number) {
 		&& box.top < view.height + margin && box.top + box.height > -margin
 }
 
+/** App 5.41 起由组件内的观察器通知出入屏。旧基座、挂载失败或没有首报时恢复量测。 */
+function observeApp(owner: ComponentPublicInstance, selector: string, buffer: number,
+	report: (visible: boolean) => void, fallback: () => void) {
+	let observer: ReturnType<typeof uni.createIntersectionObserver> | null = null
+	let closed = false
+	// 最多等旧调度的两个周期。收到首报后不再唤醒脚本。
+	let timeout: ReturnType<typeof setTimeout> | null = setTimeout(fail, 500)
+	function stopWaiting() {
+		if (timeout == null) return
+		clearTimeout(timeout)
+		timeout = null
+	}
+	function close() {
+		if (closed) return
+		closed = true
+		stopWaiting()
+		try { observer?.disconnect() } catch { /* 页面已释放 */ }
+		observer = null
+	}
+	function fail() {
+		if (closed) return
+		close()
+		fallback()
+	}
+	try {
+		// 从中间比例起算，完全可见和完全离屏都能触发首次通知。
+		observer = uni.createIntersectionObserver(owner, { initialRatio: 0.5, thresholds: [0, 0.001, 0.5, 1] })
+		observer.relativeToViewport({ left: buffer, right: buffer, top: buffer, bottom: buffer })
+			.observe(selector, entry => {
+				if (closed) return
+				const ratio = entry?.intersectionRatio
+				if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) return fail()
+				stopWaiting()
+				report(ratio > 0)
+			})
+	} catch { fail() }
+	return closed ? null : close
+}
+
 /** 一次性退场前确认元素仍在窗口内，静止等待期间无需保持轮询。 */
 export function progressInWindow(box: ElementBox | null) {
 	const view = viewport()
@@ -67,18 +106,18 @@ export function progressInWindow(box: ElementBox | null) {
 }
 // #endif
 
-/** 只在动效生效期间跟踪视口。Web 的循环动效可等首次相交通知再起播，避免给离屏节点提交动画。 */
+/** 只在动效生效期间跟踪视口。有观察器的循环动效可等首次相交通知再起播，避免给离屏节点提交动画。 */
 export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, active: Readonly<Ref<boolean>>,
 	owner?: ComponentPublicInstance | null, selector = '.mio-progress-rail', options?: VisibilityOptions) {
-	const waitForWebEntry = options?.waitForWebEntry === true
+	const waitForEntry = options?.waitForEntry === true
 	const buffer = options?.buffer ?? BUFFER
-	const inView = ref(!waitForWebEntry)
+	const inView = ref(!waitForEntry)
 	watch([rail, active], ([element, enabled], _, cleanup) => {
 		if (!element || !enabled) {
-			inView.value = !waitForWebEntry
+			inView.value = !waitForEntry
 			return
 		}
-		inView.value = true
+		inView.value = !waitForEntry
 		let stale = false
 		let dispose: (() => void) | null = null
 
@@ -120,21 +159,33 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 			pending.set(check, skip)
 			schedule()
 		}
-		dispose = () => {
-			pending.delete(check)
-			if (!pending.size && timer !== null) {
-				clearTimeout(timer)
-				timer = null
+		function poll() {
+			if (!current()) return
+			inView.value = true
+			dispose = () => {
+				pending.delete(check)
+				if (!pending.size && timer !== null) {
+					clearTimeout(timer)
+					timer = null
+				}
 			}
+			check()
 		}
-		check()
+		if (owner && typeof uni.createIntersectionObserver === 'function') {
+			const close = observeApp(owner, selector, buffer, visible => {
+				if (current()) inView.value = visible
+			}, poll)
+			if (close) dispose = close
+		} else poll()
 		// #endif
 
 		// #ifdef WEB || MP-WEIXIN
 		try {
 			// #ifdef WEB
-			if (typeof IntersectionObserver === 'undefined' || typeof Element === 'undefined' || !(element instanceof Element)) return
-			if (waitForWebEntry) inView.value = false
+			if (typeof IntersectionObserver === 'undefined' || typeof Element === 'undefined' || !(element instanceof Element)) {
+				inView.value = true
+				return
+			}
 			const webObserver = new IntersectionObserver(entries => {
 				if (current() && entries.length) inView.value = entries[entries.length - 1].isIntersecting !== false
 			}, { rootMargin: buffer + 'px' })
@@ -142,6 +193,7 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 			webObserver.observe(element)
 			// #endif
 			// #ifdef MP-WEIXIN
+			inView.value = true
 			if (!owner) return
 			// 初始比例按可见处理，使挂载时已在屏外的节点也能收到通知。
 			const observer = uni.createIntersectionObserver(weixinScope(owner), { initialRatio: 1, thresholds: [0, 0.001] })

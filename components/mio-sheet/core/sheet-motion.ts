@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { createSpringControl } from '@/utils/mio/spring'
 import type { SheetContext } from '../sheet-context'
 
-// 帧间隔（ms）
+// 不支持帧回调时的定时器间隔，也作为首次采样的默认步长（ms）。
 const FRAME_MS = 16
 // 点击关闭直接缓出，入场和中途重新展开保留渐进起步。
 const ENTER_MS = 360
@@ -37,6 +37,10 @@ export type SheetMotion = {
 
 export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 	let frameId : number | null = null
+	// 补间只在开合期间逐帧申请。微信与未验证的基座仍走原调度。
+	// #ifdef APP-IOS || APP-ANDROID || WEB
+	const useFrames = typeof requestAnimationFrame === 'function' && typeof cancelAnimationFrame === 'function'
+	// #endif
 	// 取消前排队的旧帧不能再写回上一个档位。
 	let frameGeneration = 0
 	// 面板位移和上提回弹互斥，共用同一个弹簧。
@@ -82,13 +86,16 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		spring.cancel()
 		springing = false
 		frameGeneration++
-		// #ifdef APP-IOS
-		if (frameId != null) cancelAnimationFrame(frameId)
-		// #endif
-		// #ifndef APP-IOS
-		if (frameId != null) clearInterval(frameId)
-		// #endif
+		if (frameId == null) return
+		const id = frameId
 		frameId = null
+		// #ifdef APP-IOS || APP-ANDROID || WEB
+		if (useFrames) {
+			cancelAnimationFrame(id)
+			return
+		}
+		// #endif
+		clearInterval(id)
 	}
 
 	// 共用帧循环，曲线给出剩余行程比例。
@@ -96,7 +103,7 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 		const from = ctx.sheetY
 		let start = -1
 		const generation = frameGeneration
-		const tick = () => {
+		const tick = (_timestamp ?: number) => {
 			if (generation !== frameGeneration) return
 			const now = Date.now()
 			if (start < 0) start = now - FRAME_MS
@@ -108,16 +115,17 @@ export const createSheetMotion = (ctx : SheetContext) : SheetMotion => {
 				return
 			}
 			writeY(to + (from - to) * rest(t))
-			// #ifdef APP-IOS
-			if (generation === frameGeneration) frameId = requestAnimationFrame(tick)
+			// #ifdef APP-IOS || APP-ANDROID || WEB
+			if (useFrames && generation === frameGeneration) frameId = requestAnimationFrame(tick)
 			// #endif
 		}
-		// #ifdef APP-IOS
-		frameId = requestAnimationFrame(tick)
+		// #ifdef APP-IOS || APP-ANDROID || WEB
+		if (useFrames) {
+			frameId = requestAnimationFrame(tick)
+			return
+		}
 		// #endif
-		// #ifndef APP-IOS
 		frameId = setInterval(tick, FRAME_MS)
-		// #endif
 	}
 
 	// 只保留最近一次开合目标的完成事件，反向时覆盖。

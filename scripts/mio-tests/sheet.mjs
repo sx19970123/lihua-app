@@ -141,7 +141,7 @@ function sheetClock(t, targets) {
         for (let i = 0; i < 80 && (targets === weixin || frames.size); i++) frame()
         assert.equal(frames.size, 0)
     }
-    return { frame, finish }
+    return { frame, finish, frames }
 }
 
 // 使用真实的窗口同步、形态、开关和动画逻辑，只替换设备读数与页面事件来源。
@@ -220,6 +220,116 @@ test('宽屏仅改变高度时延迟复核，键盘弹起时跳过，收起后�
     unmount()
     t.mock.timers.tick(1000)
     assert.equal(read.mock.callCount(), count)
+})
+
+function keyboardEvents(t) {
+    const handlers = new Set()
+    for (const [name, fn] of [
+        ['onKeyboardAnimationChange', callback => handlers.add(callback)],
+        ['offKeyboardAnimationChange', callback => assert.equal(handlers.delete(callback), true)]
+    ]) {
+        const previous = Object.getOwnPropertyDescriptor(uni, name)
+        uni[name] = fn
+        t.after(() => previous ? Object.defineProperty(uni, name, previous) : delete uni[name])
+    }
+    const send = (state, height) => handlers.forEach(callback => callback({ state, height }))
+    return { handlers, send }
+}
+
+for (const target of ['APP-ANDROID', 'APP-IOS', 'APP-HARMONY']) {
+    test(target + ' 宽窗 Sheet 键盘动画不逐帧读窗，收起只复核一次，换焦和重开不复用临时高度', async t => {
+        const { handlers, send } = keyboardEvents(t)
+        const { create, info, read, finish, ff } = sheetWindow(t, 820, new Set(['APP', target]))
+        const { props, state: { ctx }, unmount } = await create({ visible: false })
+        assert.equal(handlers.size, 0)
+        props.visible = true
+        await nextTick()
+        finish()
+        await nextTick()
+        t.mock.timers.tick(200)
+        assert.equal(handlers.size, 1)
+        const before = read.mock.callCount()
+        if (target === 'APP-ANDROID') ff.keyboardH.value = 300
+        send('start', 0)
+        for (let i = 1; i <= 20; i++) {
+            send('running', 15 * i)
+            ff.eventSize = { width: 820, height: 844 - 15 * i }
+            ff.events.value++
+            await nextTick()
+            t.mock.timers.tick(16)
+        }
+        send('end', 300)
+        ff.keyboardH.value = 300
+        await nextTick()
+        assert.equal(read.mock.callCount(), before)
+        send('start', 300)
+        ff.keyboardH.value = 0
+        await nextTick()
+        t.mock.timers.tick(180)
+        send('start', 190)
+        send('end', 290)
+        ff.keyboardH.value = 290
+        await nextTick()
+        t.mock.timers.tick(900)
+        assert.equal(read.mock.callCount(), before)
+        send('start', 290)
+        info.windowHeight = 790
+        if (target === 'APP-ANDROID') ff.keyboardH.value = 0
+        send('end', 0)
+        ff.keyboardH.value = 0
+        await nextTick()
+        t.mock.timers.tick(900)
+        assert.equal(ctx.win.value.height, 790)
+        assert.equal(read.mock.callCount(), before + 1)
+        const old = [...handlers][0]
+        props.visible = false
+        await nextTick()
+        finish()
+        await nextTick()
+        assert.equal(handlers.size, 0)
+        props.visible = true
+        await nextTick()
+        finish()
+        await nextTick()
+        t.mock.timers.tick(200)
+        assert.equal(handlers.size, 1)
+        const count = read.mock.callCount()
+        old({ state: 'end', height: 0 })
+        t.mock.timers.tick(900)
+        assert.equal(read.mock.callCount(), count)
+        send('start', 300)
+        unmount()
+        assert.equal(handlers.size, 0)
+        t.mock.timers.tick(1000)
+        assert.equal(read.mock.callCount(), count)
+    })
+}
+
+test('键盘动画期间转屏立即重新排版，缺少结束事件恢复高度检查，窄屏不订阅', async t => {
+    const { handlers, send } = keyboardEvents(t)
+    const { create, info, finish, ff } = sheetWindow(t, 820)
+    ff.screenWidth.value = 390
+    const { state: { ctx } } = await create({ visible: true })
+    finish()
+    await nextTick()
+    assert.equal(handlers.size, 0)
+    ff.screenWidth.value = 820
+    await nextTick()
+    assert.equal(handlers.size, 1)
+    send('start', 200)
+    ff.orientation.value = 'landscape'
+    info.windowWidth = 1040
+    ff.eventSize = { width: 1040, height: 740 }
+    ff.events.value++
+    await nextTick()
+    t.mock.timers.tick(20)
+    assert.equal(ctx.win.value.width, 1040)
+    info.windowHeight = 700
+    ff.eventSize = { width: 1040, height: 530 }
+    ff.events.value++
+    await nextTick()
+    t.mock.timers.tick(850)
+    assert.equal(ctx.win.value.height, 700)
 })
 
 test('隐藏抽屉首次打开才量窗和补写位置，初始可见只量一次，再次打开复用面板', async t => {
@@ -633,7 +743,7 @@ async function sheet(t, peek = false, targets) {
     const { createSheetAnchors } = await import(mioSource('components/mio-sheet/core/sheet-anchors.ts', targets))
     const { createSheetMotion } = await import(mioSource('components/mio-sheet/core/sheet-motion.ts', targets))
     const { createSheetGesture } = await import(mioSource('components/mio-sheet/core/sheet-gesture.ts', targets))
-    const { frame, finish } = sheetClock(t, targets)
+    const { frame, finish, frames } = sheetClock(t, targets)
     const result = await mount(t, 'sheet', { visible: !peek, mode: peek ? 'peek' : 'drawer', overlay: false }, {
         useFormFactor: noop, useBackManager: noop, watchSheetWindow: () => noop,
         createSheetControls: () => ({}), createSheetSurface: () => ({}),
@@ -661,7 +771,38 @@ async function sheet(t, peek = false, targets) {
             return ctx
         }
     }, {}, targets)
-    return { ...result, frame, finish }
+    return { ...result, frame, finish, frames }
+}
+
+for (const platform of ['APP-ANDROID', 'APP-IOS', 'WEB']) {
+    test(platform + ' Sheet 开合只保留一个帧请求，反向后旧帧不回写面板或遮罩', async t => {
+        const targets = new Set(platform === 'WEB' ? ['WEB'] : ['APP', platform])
+        const { state: { ctx }, events, frames, frame, finish } = await sheet(t, false, targets)
+        const masks = []
+        ctx.maskEl.value = { setProgress: p => masks.push(p) }
+        const intervals = t.mock.method(globalThis, 'setInterval')
+        ctx.motion.close()
+        assert.equal(frames.size, 1)
+        frame(8)
+        frame(9)
+        assert.equal(frames.size, 1)
+        assert.ok(ctx.sheetY > 0 && ctx.sheetY < 400)
+        assert.equal(masks.at(-1), (400 - ctx.sheetY) / 400)
+        const queued = [...frames][0]
+        ctx.motion.open()
+        assert.equal(frames.size, 1)
+        const previous = [ctx.sheetY, masks.length]
+        queued()
+        assert.deepEqual([ctx.sheetY, masks.length], previous)
+        assert.equal(frames.size, 1)
+        finish()
+        assert.deepEqual([ctx.phase, ctx.sheetY, masks.at(-1)], ['open', 0, 1])
+        assert.deepEqual(events.filter(([e]) => e === 'open' || e === 'close'), [['open']])
+        ctx.motion.close()
+        ctx.motion.stopAnims()
+        assert.equal(frames.size, 0)
+        assert.equal(intervals.mock.callCount(), 0)
+    })
 }
 
 test('不同面板行程均在 360ms 入场，点击关闭立即缓出并在 220ms 落位', async t => {

@@ -1,7 +1,17 @@
 /* 公共 token 只表达通用尺度、状态和视觉属性。脚本侧镜像见 utils/mio/tokens.ts。 */
 @import './metrics.scss';
 
-page {
+// 5.41 的 Web VDOM 会把 :root 编译为带作用域的选择器，匹配不到根节点。
+$mio-global-tokens: false !default;
+$mio-uni-colors: false !default;
+$mio-token-scope: page;
+/* #ifdef VUE3-VAPOR */
+@if $mio-global-tokens {
+	$mio-token-scope: ':root';
+}
+/* #endif */
+
+#{$mio-token-scope} {
 	--mio-on-color: #ffffff;
 	/* 字号 */
 	--mio-text-2xs: 11px;

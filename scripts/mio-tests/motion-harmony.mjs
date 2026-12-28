@@ -230,6 +230,39 @@ const playback = { position: 0, duration: 100, repeat: 1, yoyo: true, backwards:
 
 const delayed = { ...linear, duration: 1100, spans: [{ ...linear.spans[0], start: 1000, end: 1100 }] }
 
+test('鸿蒙单层淡入淡出只写变化的透明度，打断后从当前值反向，销毁后停止提交', t => {
+    const id = 'fade', target = view(), writes = [], events = []
+    t.after(() => native.stop(id))
+    target.getBoundingClientRect = () => assert.fail('淡入淡出不量布局')
+    target.style.setProperty = (key, value) => {
+        assert.equal(key, 'opacity')
+        writes.push(Number(value))
+    }
+    const start = (position, backwards) => {
+        assert.ok(native.prepare(id, target))
+        const data = { ...playback, position, repeat: 0, backwards }
+        assert.ok(native.play(id, JSON.stringify(data), reason => events.push(reason)))
+    }
+    start(0, false)
+    frame(25)
+    frame(0)
+    frame(25)
+    assert.deepEqual(writes, [0, .25, .5])
+    native.stop(id)
+    assert.equal(events.length, 1)
+    assert.ok(events[0])
+    released()
+    start(50, true)
+    frame(20)
+    assert.deepEqual(writes.slice(-2), [.5, .3])
+    target.isConnected = false
+    frame(30)
+    assert.equal(writes.at(-1), .3)
+    assert.equal(events.length, 2)
+    assert.ok(events[1])
+    released()
+})
+
 test('鸿蒙延迟期间释放高刷，后台到期不唤醒，恢复后按原时钟完成', t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const id = 'waiting', target = view(), events = []

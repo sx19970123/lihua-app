@@ -4,6 +4,12 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 5.41 嵌套滚动的相交首报和提前量
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17e / iOS 27.2 模拟器。两个相同类名的旋转图标分别位于 160px 高滚动区的首尾。组件内观察时，完全可见的节点也要核对首次通知。[可见性跟踪](../../../shared/mio/progress/visibility.ts) 使用当前组件实例、初始比例 0.5 和包含 0、1 的阈值，500ms 未收到有效首报时断开并改用原量测。滚动 0 → 720 → 0，两个实例分别收到出入屏通知，初始离屏的图标没有先起播。
+
+另将一排节点从窗口下方 148px 移至下方 32px，再移至窗口内 80px，沿原路返回。用实际节点坐标复核位置。在此嵌套滚动区，设置 64px 提前量的 Icon 和 Text 到 32px 处仍未进入，和零缓冲的 Swiper、ProgressCircle 一样，在移入窗口后恢复。[Android 同一用例](android.md#541-滚动区的相交边界)中提前量生效。不要把预热距离当作精确触发位置。真机、多层裁切和其他系统版本待测。
+
 ## 升到 5.41 后普通列表页失去边缘回弹
 
 2026-12-27，iPhone 17e 模拟器，iOS 27.2，Vapor 字节码。用 Xcode 读取首页原生滚动容器的 `bouncesVertically`，HBuilder V 5.38.2026112503-alpha 为开，5.41.2026122701-alpha 为关。[普通列表](../../../pages/component/list.uvue)用页面滚动，5.41 的 [pages.json 页面配置](https://doc.dcloud.net.cn/uni-app-x/collocation/pagesjson.html)中 `bounces` 默认关闭。无 Mio 的测试页也能复现，页内独立的 [scroll-view](https://doc.dcloud.net.cn/uni-app-x/component/scroll-view.html) 和 [list-view](https://doc.dcloud.net.cn/uni-app-x/component/list-view.html) 默认仍开启回弹。
@@ -79,6 +85,8 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 [Collapse 的嵌套联动](../../../components/mio-collapse/core/layout.ts)在 iOS 收到最后一个子层的完成通知后，等下一帧再校对自然高度，期间忽略过期尺寸。已知正文能全部放进保留高度时，挂载首帧也保留该高度。独立包连续 12 轮展开、立即收起和切换收起文案，外层均为 164 → 84px，没有额外过渡。未覆盖真机。
 
 ## list-view 跨段定位偶发短暂空白
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，同一 iPhone 17e / iOS 27.2 模拟器。展开第一行后在第 5001 行、末尾、开头间重复定位并切深色。Mio List 和直接使用内置 `list-view` 的相同行模板都录到只有底色的帧。Mio 跳转间的空白画面到下一帧约 5～17ms，排除了冷启动，返回顶部仍保留展开内容。继续保留系统复用和定位，未加延迟补跳。
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，Vapor 字节码，iPhone 17e、iOS 27.2 模拟器。用 1 万条混合高度数据，在开头、中间和末尾之间切换 `scroll-into-view`。逐帧看录屏，部分跳转时视口约有一帧只显示底色（本次约 13～17ms），随后目标行出现。相同行模板直接放进内置 `list-view` 也能复现。
 
@@ -172,6 +180,8 @@ App 的 [`max-width` 不支持百分比](shared.md#space-的换行与内容尺�
 
 ## 渐变切回单色后仍显示旧背景
 
+2026-12-28，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17e / iOS 27.2 模拟器。Button 在渐变、单色、默认主色间往返并切换深色。分别使用现有独立层和仅复用同一背景层的临时版本，最终绿色与同页新建实例一致。保留独立层兼容下述 5.38 场景。此对照未覆盖 Avatar、Tag 的全部分支和真机。
+
 2026-12-24，HBuilderV 5.38.2026112503-alpha，基座 5.38.101138，iPhone 17e / iOS 27.2 模拟器，Vapor 字节码。用户截图中选中「成功」，实底标签仍显示蓝紫渐变。用[标签示例](../../../pages/component/tag.uvue)定时切换复现，选色值和前景色均已更新。同屏普通 view 对照中，省略 `background-image`、赋空串、设为 `none` 或用 class 恢复 `none` 都留下旧渐变。单独移除绘制渐变的子节点可恢复单色。Web 对照未复现。
 
 [Tag](../../../components/mio-tag/mio-tag.uvue) 只在显示渐变时挂载不接收触摸的背景层，外壳按实际圆角裁切，内容与关闭区保持挂载。先选「成功」「警告」，再选「渐变」并取消选中时，仅用 class 恢复中性色还可能露出先前的绿色，图标也会沿用旧色。[配色逻辑](../../../components/mio-tag/core/appearance.ts)在实底未选中时显式写入主题中性底色与前景色。
@@ -192,7 +202,7 @@ App 的 [`max-width` 不支持百分比](shared.md#space-的换行与内容尺�
 
 同日通过 HBuilderV 官方运行界面选择 iPhone 17e 标准基座，在主工程临时页复现。固定父宽 240px、数字样式、运行时 setProperty 写入行列间距均未拉开子项。同一回调写入的左外边距 8px 生效，第二项单独设置 12px 左外边距也生效。IDE 对 gap 简写展开的行列属性同样报警。独立编译脚本无法单独解释此现象，具体原因待查。
 
-Space 继续由 SpaceItem 分担外边距。升级编译器或基座后复测上述对照，不能仅凭编译通过判断 Flex 可用。此结果不涵盖 iOS 真机、其他 App 平台或微信小程序。
+2026-12-28，5.41.2026122701-alpha 同设备和 Android 15 模拟器复测。横排换行时 `column-gap` / `row-gap` 从 12 / 9 改为 24 / 16，竖排 18、归零和恢复均生效。内层间距保持 7px，244px 等宽布局的单项由 116px 变为 110px。[Space](../../../components/mio-space/README.md) 仅显式设置 `native-gap` 且版本支持时走容器间距。旧基座及未验证的 App 平台继续由子项分担外边距。真机仍需复核。
 
 ## 模拟器覆盖安装后仍显示旧页面
 

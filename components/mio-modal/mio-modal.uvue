@@ -290,6 +290,7 @@
 		overflow: hidden;
 		overscroll-behavior: contain;
 	}
+	.mio-modal-scroll,
 	.mio-modal-scroll :deep(.uni-scroll-view) { overscroll-behavior-y: contain; }
 	/* #endif */
 

@@ -72,15 +72,18 @@ export function createRefreshRequest(props: Pick<MioRefreshScrollProps, 'refresh
 	}
 
 	// 每次下拉首次达到刷新阈值时触发反馈。
-	function onPulling(event: UniRefresherEvent, offset: number = 0) {
+	function pullTo(dy: number) {
 		if (disposed || !canRefresh.value || refreshing.value || loadState.value === 'loading') return
-		const dy = event.detail.dy - offset
 		distance.value = Number.isFinite(dy) ? Math.max(0, dy) : 0
 		requestPhase.value = null
 		if (!reachedThreshold && progress.value >= 1) {
 			reachedThreshold = true
 			onReady?.()
 		}
+	}
+
+	function onPulling(event: UniRefresherEvent, offset: number = 0) {
+		pullTo(event.detail.dy - offset)
 	}
 
 	// 刷新成功时允许重新加载，失败时保留原页脚状态。
@@ -140,6 +143,6 @@ export function createRefreshRequest(props: Pick<MioRefreshScrollProps, 'refresh
 
 	return {
 		phase, result, loadState, distance, refreshing, progress, canRefresh, canLoad, footerStatus,
-		resetPull, resetSource, disposeRequest, onPulling, onRefresh, loadNext, retry, onReachBottom
+		resetPull, resetSource, disposeRequest, pullTo, onPulling, onRefresh, loadNext, retry, onReachBottom
 	}
 }

@@ -240,6 +240,102 @@ test('App 多个旋转图标共享窗口读数，稳定远离视口后减半量�
     assert.deepEqual([windows, reads], [3, 24])
 })
 
+for (const platform of ['APP-ANDROID', 'APP-IOS', 'APP-HARMONY']) {
+    test(platform + ' 5.41 Icon 从观察器同步显隐，静止十秒不轮询，换轨后丢弃旧通知', async t => {
+        t.mock.timers.enable({ apis: ['setTimeout'] })
+        const observers = []
+        stubProperty(t, uni, 'createIntersectionObserver', (owner, options) => {
+            const observer = {
+                owner, options, closed: 0,
+                relativeToViewport(margin) { this.margin = margin; return this },
+                observe(selector, report) { this.selector = selector; this.report = report },
+                disconnect() { this.closed++ }
+            }
+            observers.push(observer)
+            return observer
+        })
+        const { state, frames, page, unmount } = await mountSpin(t, ['APP', platform])
+        let reads = 0
+        const node = () => Object.assign(new SpinNode(), { async getBoundingClientRectAsync() { reads++ } })
+        state.element.value = node()
+        await flush()
+        const first = observers[0]
+        assert.equal(frames.size, 0)
+        assert.ok(first.owner)
+        assert.equal(first.options.initialRatio, 0.5)
+        assert.equal(first.selector, '.mio-icon-spin')
+        assert.deepEqual(first.margin, { top: 64, bottom: 64, left: 64, right: 64 })
+        first.report({ intersectionRatio: 0 })
+        await nextTick()
+        assert.equal(frames.size, 0)
+        t.mock.timers.tick(10000)
+        first.report({ intersectionRatio: 0.1 })
+        await nextTick()
+        assert.equal(frames.size, 1)
+        t.mock.timers.tick(10000)
+        state.element.value = node()
+        await flush()
+        assert.equal(first.closed, 1)
+        observers[1].report({ intersectionRatio: 1 })
+        first.report({ intersectionRatio: 0 })
+        await nextTick()
+        assert.equal(state.inView.value, true)
+        page.hide()
+        await flush()
+        assert.equal(observers[1].closed, 1)
+        page.show()
+        await flush()
+        unmount()
+        assert.equal(observers[2].closed, 1)
+        t.mock.timers.tick(10000)
+        assert.equal(reads, 0)
+    })
+}
+
+for (const failure of ['throw', 'timeout', 'invalid', 'out-of-range']) {
+    test('App Icon 观察异常 ' + failure + ' 先断开再恢复量测，旧回调无效', async t => {
+        t.mock.timers.enable({ apis: ['setTimeout'] })
+        stubProperty(t, uni, 'getWindowInfo', () => ({ windowWidth: 375, windowHeight: 640 }))
+        let closed = 0, reads = 0, notify
+        stubProperty(t, uni, 'createIntersectionObserver', () => ({
+            relativeToViewport() { return this },
+            observe(_, report) {
+                notify = report
+                if (failure === 'throw') throw Error('unsupported')
+            },
+            disconnect() { closed++ }
+        }))
+        const { state, frames, unmount } = await mountSpin(t, ['APP', 'APP-ANDROID'])
+        const node = new SpinNode()
+        node.getBoundingClientRectAsync = async () => {
+            reads++
+            return { top: 1200, left: 10, width: 24, height: 24 }
+        }
+        state.element.value = node
+        await flush()
+        if (failure === 'timeout') t.mock.timers.tick(500)
+        if (failure === 'invalid') notify({ intersectionRatio: NaN })
+        if (failure === 'out-of-range') {
+            notify({ intersectionRatio: 1 })
+            await nextTick()
+            assert.equal(frames.size, 1)
+            notify({ intersectionRatio: -1 })
+            notify({ intersectionRatio: 2 })
+        }
+        await flush()
+        assert.deepEqual([closed, reads, frames.size], [1, 1, 0])
+        notify({ intersectionRatio: 1 })
+        await nextTick()
+        assert.equal(frames.size, 0)
+        t.mock.timers.tick(250)
+        await flush()
+        assert.equal(reads, 2)
+        unmount()
+        t.mock.timers.tick(1000)
+        assert.deepEqual([closed, reads], [1, 2])
+    })
+}
+
 test('微信 Icon 在组件内观察旋转层，滚出视口停帧，卸载后忽略延迟回调', async t => {
     const observer = {
         relativeToViewport() { return this },

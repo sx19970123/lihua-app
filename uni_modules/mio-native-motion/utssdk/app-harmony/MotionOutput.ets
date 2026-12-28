@@ -27,11 +27,13 @@ export class Output {
   private background: number = NaN
   private left: number = NaN
   private top: number = NaN
-  private last: number[] = [NaN, NaN, NaN, NaN, NaN]
+  private last?: number[]
 
   constructor(node: UniElement, pose: Pose, morph?: string, gradient?: string) {
     this.node = node
     this.pose = pose
+    // 各通道在构造输出前已注册。纯淡入淡出、颜色和滚动层不需要变换缓存。
+    if (pose.transforms()) this.last = [NaN, NaN, NaN, NaN, NaN]
     ensure(node.isConnected !== false && !!node.style)
     ensure(!morph || !gradient)
     const id = morph ?? gradient
@@ -53,9 +55,12 @@ export class Output {
   paint(): void {
     const p = this.pose.values
     if (this.drawing) this.drawing.write(this.pose.has(Key.Value) ? p[Key.Value] : -1, this.pose.has(Key.Blur) ? p[Key.Blur] : -1)
-    if (this.pose.has(Key.Opacity) && this.opacity !== p[Key.Opacity]) {
-      this.node.style.setProperty('opacity', String(p[Key.Opacity]))
-      this.opacity = p[Key.Opacity]
+    if (this.pose.has(Key.Opacity)) {
+      if (this.opacity !== p[Key.Opacity]) {
+        this.node.style.setProperty('opacity', String(p[Key.Opacity]))
+        this.opacity = p[Key.Opacity]
+      }
+      if (this.pose.opacityOnly()) return
     }
     if (this.pose.has(Key.Color) && this.color !== p[Key.Color]) {
       this.node.style.setProperty('color', rgba(p[Key.Color]))
@@ -74,11 +79,12 @@ export class Output {
       this.node.scrollTop = p[Key.ScrollTop]
       this.top = p[Key.ScrollTop]
     }
-    if (!this.pose.transforms()) return
+    const last = this.last
+    if (!last) return
     for (let i = 0; i < 5; i++) {
-      if (this.last[i] === p[i]) continue
+      if (last[i] === p[i]) continue
       this.node.style.setProperty('transform', transform(p))
-      for (let j = 0; j < 5; j++) this.last[j] = p[j]
+      for (let j = 0; j < 5; j++) last[j] = p[j]
       break
     }
   }

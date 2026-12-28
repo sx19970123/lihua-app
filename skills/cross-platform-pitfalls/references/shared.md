@@ -25,11 +25,25 @@
 
 给两侧线段设置 `width: 10%` 和 `flex-shrink: 0`，用 `flex-grow: 1` 平分剩余空间。标题偏左时，左线设为 `flex-grow: 0`，右线占用余量。偏右时对调。中间容器允许收缩，设置 `min-width: 0`。调整后五端编译均无此诊断。Web 在 120 至 768px 的七种宽度下保留了两侧线段，短标题位置不变。iPhone 17 Pro 模拟器 iOS 27.2 的独立对照页中，370pt 容器内三行文字两端各为 37pt，明暗截图中线段均对齐文字块中点。App 和微信小程序仍需真机复测。
 
+2026-12-28，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，Android 15 API 35 和 iPhone 17e / iOS 27.2 模拟器。260px 容器内分别给 2px 宽的子项设 `min-width: 30%`、给超宽子项设 `max-width: 50%`，实测 78px、130px。Grid 和 Flex 的 16px 间距均生效。[Space](../../../components/mio-space/README.md)通过 `native-gap` 选择容器间距。旧基座与未验证的运行时继续使用外边距。未据此更改分割线的长文本处理，鸿蒙和真机待复测。
+
 ## Space 的换行与内容尺寸
 
 2026-12-22，HBuilderV 5.38.2026112503-alpha，uni-app x Vapor 字节码。试排 [Space](../../../components/mio-space/mio-space.uvue) 时，iOS、Android 和鸿蒙 App 编译器都对 `max-width: 100%` 和 `align-items: baseline` 报错，进程仍返回 0。前者仅支持数值或像素，后者仅列出 `flex-start`、`center`、`flex-end` 和 `stretch`。检查构建日志中的样式诊断。横排换行时让子项用 `min-width: 0` 和 `flex-shrink: 1`，保留上述四档交叉轴对齐。五端复编无相应诊断。
 
 Edge 159、iPhone 17e 模拟器 iOS 27.2 和微信开发者工具 3.18.1 对照。两个竖排子项内容高 18px 和 26px，间距 5px，权重 1 和 2。自动高度下用 `flex-basis: 0px` 会使内容重叠，改成 `0%` 仍会挤压间距。用 `auto` 先保留内容尺寸后，三端总高均为 49px。换行或按内容定宽同样先让内容占位，仅普通横排用零基准分宽。App 真机、Android 与鸿蒙运行及微信真机待复测。[原生 gap 对照](ios.md#flex-容器的-gap-未生效)另记。
+
+## 5.41 变换后的布局尺寸与触点
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，Android 15 API 35 与 iPhone 17e / iOS 27.2 模拟器，Vapor 字节码。对 252 × 46px 的元素设 `scale(0.8)`。两端 `offsetLeft/Top/Width/Height` 取整为 16/298/252/46，`getBoundingClientRectAsync` 取整为 41/303/202/37。布局宽度用前者，触摸命中用实际可见矩形。保留[菜单宽度计算](../../../components/mio-menu/core/menu-width.ts)中的区分。
+
+滑块快速反向至左端时，Android 最后一次移动的横坐标为 33，松手为 17，iOS 本次分别为 16 和 16。不可假设最后一次移动与松手相同。两端边缘松手各提交一次。iOS 长按预览中滑选、双指操作轮播后恢复单指也通过。标准基座只覆盖脚本交互，原生插件接管手势和真机高刷新率另测。
+
+## 5.41 键盘动画与高度通知顺序
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，Vapor 标准基座。在 Sheet 底部两个输入框间换焦并收起键盘，Android 15 API 35 模拟器的高度通知可先于动画开始，iOS 27.2 模拟器可晚于动画结束。不能用一个事件直接推算另一个事件发生的时间。两个系统已有避让，额外按键盘高度平移会重复移动面板。
+
+[宽屏窗口同步](../../../components/mio-sheet/core/sheet-window-sync.ts)在面板显示期间监听，动画中只过滤纯高度变化，收起后补量。开始后 800ms 未收到结束则恢复原判断，关闭、卸载时解除监听。iPad Pro 11 英寸（M5）模拟器关闭重开后面板居中。旋转和丢事件另有[逻辑测试](../../../scripts/mio-tests/sheet.mjs)，真机、浮动键盘和鸿蒙需单独验证。
 
 ## 动态主题变量的页面边界
 
@@ -70,6 +84,8 @@ Edge 159、iPhone 17e 模拟器 iOS 27.2 和微信开发者工具 3.18.1 对照�
 ## ① 相同行高差出上下内边距之和
 
 2026-11-22 诊断卡。`min-height: 38px` 加上下各 8px，iOS 和 Android Vapor 实测总高 54px，显式 `box-sizing: border-box` 也未改变结果。微信和 Web 对照为 38px。同组 `max-height: 38px` 的树行两端都为 38px。鸿蒙未参加该轮对照。
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，Vapor 字节码标准基座，Android 15 API 35 和 iPhone 17e / iOS 27.2 模拟器。同一横向 Flex，文字行高 20px，上下各 8px，`min-height: 38px` 实测总高 38px。显式 `border-box`、用 `max-height: 38px` 限制 54px 高度，以及去除内距只设最小高度三组也都是 38px。Tabs 实测 44px，组内单选和复选常规 44px，紧凑 32px。依次点击五项靠近下边缘的位置，选中状态分别正确更新。上述结果只适用于本轮版本与模拟器，多行、旧版和鸿蒙需另测。
 
 优先用文字行高加上下内边距构造行高，例如 `22 + 16 × 2 = 54px`。最小高度可放到无内边距的一层。复测单行和多行，保留原有字号与行高。详见[组件规范](../../create-component.md)。
 

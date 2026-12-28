@@ -3,7 +3,7 @@ import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { getCurrentInstance, h, reactive, ref, shallowRef, watch } from 'vue'
 import { frameClock, mountMotionView, view } from './motion-view.mjs'
-import { mioSource, preprocess } from './runtime.mjs'
+import { loadComponent, mioSource, preprocess } from './runtime.mjs'
 import { nativeSwiper } from './swiper-native.mjs'
 import { finger, swiperView } from './swiper-view.mjs'
 
@@ -445,6 +445,44 @@ test('重复点选已居中的标题不会启动空转，离页、恢复和卸�
     assert.equal(pagerSource(ui.pager), undefined)
     assert.equal(driver.displays.size, 0)
 })
+
+for (const vapor of [false, true]) {
+    test('Web ' + (vapor ? 'Vapor' : 'VDOM') + ' 只改进度监听器时立即停止和恢复订阅，每次只派发一次', async t => {
+        const targets = new Set(vapor ? ['WEB', 'VUE3-VAPOR'] : ['WEB'])
+        const { useProgressListener } = await import(mioSource('components/mio-swiper/core/config.ts', targets))
+        const file = mioSource('components/mio-swiper/mio-swiper.uvue', targets)
+        const { props, emits } = await loadComponent(file, { onResize() {}, createMotion() {} }, targets)
+        const values = [], enabled = ref(true)
+        let channel, instance
+        const child = {
+            props, emits,
+            setup(_, { emit }) {
+                instance = getCurrentInstance()
+                channel = useProgressListener(n => emit('progress', n))
+                return () => h('view')
+            }
+        }
+        const listen = n => values.push(n)
+        await mountMotionView(t, () => ({ render: () => h(child, enabled.value ? { onProgress: listen } : {}) }))
+        assert.ok(channel.listening.value)
+        channel.progress(.25)
+        // 模拟 Vapor 只更新输入信号，不触发整个组件的 beforeUpdate。
+        if (vapor) {
+            instance.props.onProgress = undefined
+            assert.equal(channel.listening.value, false)
+            instance.props.onProgress = listen
+            assert.equal(channel.listening.value, true)
+        }
+        enabled.value = false
+        await flush()
+        assert.equal(channel.listening.value, false)
+        enabled.value = true
+        await flush()
+        assert.equal(channel.listening.value, true)
+        channel.progress(.75)
+        assert.deepEqual(values, [.25, .75])
+    })
+}
 
 test('微信只通过第一条真实进度探测 WXML 绑定，未绑定时不再派发，绑定时保留后续进度', async t => {
     const mp = new Set(['MP-WEIXIN'])

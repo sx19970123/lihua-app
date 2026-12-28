@@ -67,7 +67,7 @@ export function useTextSwitch(props: SwitchProps, ink: ReturnType<typeof useText
 	const { page, visible } = useTextPage(enabled)
 	const awake = computed(() => enabled.value && visible.value && !burst.value)
 	const busy = computed(() => entering.value || leaving.value)
-	// Web 和微信靠视口通知，屏外连续更新也不需要先创建动画。App 通过量测检查，只在播放期间启用。
+	// App 只在播放期间跟踪，避免静态文案常驻观察器或旧基座上的量测任务。
 	const tracking = computed(() => enabled.value && visible.value
 		// #ifdef APP
 		&& (busy.value || looping.value)
@@ -75,7 +75,7 @@ export function useTextSwitch(props: SwitchProps, ink: ReturnType<typeof useText
 	)
 	const inView = useProgressVisibility(viewport, tracking, getCurrentInstance()?.proxy, '.mio-text-switch',
 		// #ifdef WEB
-		{ waitForWebEntry: true }
+		{ waitForEntry: true }
 		// #endif
 	)
 	const shine = computed(() => awake.value && ink.canShine.value && !!props.text.trim() && !/[\r\n]/.test(props.text))

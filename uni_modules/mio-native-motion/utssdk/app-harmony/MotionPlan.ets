@@ -23,6 +23,7 @@ export class Pose {
 
   has(key: number): boolean { return (this.mask & (1 << key)) !== 0 }
   transforms(): boolean { return (this.mask & 31) !== 0 }
+  opacityOnly(): boolean { return this.mask === (1 << Key.Opacity) }
 
   set(key: number, x: number): void {
     this.values[key] = key === Key.ScrollLeft || key === Key.ScrollTop ? Math.max(0, x) :

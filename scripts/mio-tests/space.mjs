@@ -7,6 +7,72 @@ import { loadComponent, mioSource } from './runtime.mjs'
 const Space = await loadComponent(mioSource('components/mio-space/mio-space.uvue'), {})
 const Item = await loadComponent(mioSource('components/mio-space-item/mio-space-item.uvue'), {})
 
+test('Web Vapor 只测一次真实 Flex 间距，只有 Grid 支持 gap 时沿用补偿', async t => {
+    const { CSS, document } = globalThis
+    t.after(() => {
+        if (CSS === undefined) delete globalThis.CSS
+        else globalThis.CSS = CSS
+        if (document === undefined) delete globalThis.document
+        else globalThis.document = document
+    })
+    globalThis.CSS = { supports: () => true }
+    for (const flex of [true, false]) {
+        let reads = 0, nodes = 0
+        globalThis.document = {
+            createElement: () => ({
+                style: {}, append() {}, remove() { nodes-- },
+                get clientHeight() {
+                    assert.match(this.style.cssText, /display:flex/)
+                    assert.equal(nodes, 1)
+                    reads++
+                    return flex ? 1 : 0
+                }
+            }),
+            body: { appendChild() { nodes++ } }
+        }
+        const targets = new Set(['WEB', 'VUE3-VAPOR', 'gap-' + flex])
+        const { resolveSpaceLayout } = await import(mioSource('shared/mio/space-context.ts', targets))
+        resolveSpaceLayout(5, {})
+        assert.equal(reads, 0)
+        for (const gap of [8, 16, 0]) {
+            const { layout } = resolveSpaceLayout(gap, { nativeGap: true })
+            assert.equal(flex ? layout.columnGap : layout.marginLeft, (flex ? gap : -gap) + 'px')
+        }
+        assert.deepEqual([nodes, reads], [0, 1])
+    }
+})
+
+for (const [platform, version, native] of [
+    ['APP-IOS', 5.38, false], ['APP-IOS', 5.41, true],
+    ['APP-ANDROID', 5.41, true], ['APP-HARMONY', 5.41, false], ['MP-WEIXIN', 5.41, false]
+]) {
+    test(platform + ' ' + version + ' Space 原生间距按基座选择，开关撤销恢复外边距', async t => {
+        const targets = new Set(['VUE3-VAPOR', platform, 'version-' + version])
+        if (platform.startsWith('APP-')) targets.add('APP')
+        const info = t.mock.method(uni, 'getAppBaseInfo', () => ({ uniRuntimeVersionCode: version }))
+        const { resolveSpaceLayout } = await import(mioSource('shared/mio/space-context.ts', targets))
+        const props = { wrap: true }
+        const plain = resolveSpaceLayout([10, 6], props)
+        assert.deepEqual(plain.item, { marginLeft: '10px', marginTop: '6px', flexShrink: 1 })
+        assert.equal(info.mock.callCount(), 0)
+        props.nativeGap = true
+        const first = resolveSpaceLayout([10, 6], props)
+        if (native) {
+            assert.deepEqual(first.layout, { columnGap: '10px', rowGap: '6px' })
+            const other = resolveSpaceLayout([0, 1.5], props)
+            assert.deepEqual(other.layout, { columnGap: '0px', rowGap: '1.5px' })
+            assert.equal(first.item, other.item)
+            assert.deepEqual(other.item, { flexShrink: 1 })
+            const vertical = resolveSpaceLayout([9, 8], { ...props, direction: 'vertical' })
+            assert.deepEqual(vertical.layout, { columnGap: '0px', rowGap: '8px' })
+            assert.deepEqual(vertical.item, { flexShrink: 0 })
+            assert.equal(info.mock.callCount(), 1)
+        } else assert.deepEqual(first, plain)
+        props.nativeGap = false
+        assert.deepEqual(resolveSpaceLayout([10, 6], props), plain)
+    })
+}
+
 /** 同时检查布局层的起始补偿和插槽子项实际收到的间距。 */
 function checkGap(group, item, x, y, shrink = 0) {
     assert.deepEqual(group.state.spacing.value.layout, { marginLeft: -x + 'px', marginTop: -y + 'px' })

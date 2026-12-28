@@ -40,6 +40,8 @@
 </script>
 
 <style lang="scss">
+	/* 5.41 Vapor 共享应用级默认值，页面和局部组件仍可覆盖。 */
+	$mio-global-tokens: true;
 	@import '@/styles/mio/tokens.scss';
 	@import '@/styles/mio/typography.scss';
 	@import '@/styles/common.scss';

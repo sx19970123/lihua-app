@@ -14,6 +14,8 @@ export interface MioSpaceProps {
 	direction?: 'horizontal' | 'vertical'
 	/** SpaceItem 之间的间距，省略时继承配置，默认 sm。 */
 	gap?: MioSpaceGap
+	/** 仅含 SpaceItem 且不覆盖左、上外边距时，可优先用容器 gap。未验证的平台仍使用外边距。 */
+	nativeGap?: boolean
 	/** 子项在交叉轴上的对齐方式。 */
 	align?: 'start' | 'center' | 'end' | 'stretch'
 	/** 分配扣除间距后的主轴剩余空间。 */
