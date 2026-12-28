@@ -24,9 +24,9 @@
 				<mio-divider no-margin />
 				<view class="demo-controls">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="editable" size="small" label="直接输入" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="purple" size="small" label="紫色" /></mio-space-item>
-						<mio-space-item v-if="variant === 'pill'"><mio-checkbox v-model:checked="round" size="small" label="胶囊" /></mio-space-item>
+						<mio-checkbox v-model:checked="editable" size="small" label="直接输入" />
+						<mio-checkbox v-model:checked="purple" size="small" label="紫色" />
+						<mio-checkbox v-if="variant === 'pill'" v-model:checked="round" size="small" label="胶囊" />
 					</mio-space>
 				</view>
 				<text class="demo-hint">成人至少 1 位，每类最多 10 位。</text>
@@ -63,14 +63,14 @@
 					<mio-segmented v-model="size" :options="sizes" size="small" />
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="readOnly" size="small" label="只读" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="disabled" size="small" label="禁用" /></mio-space-item>
+							<mio-checkbox v-model:checked="readOnly" size="small" label="只读" />
+							<mio-checkbox v-model:checked="disabled" size="small" label="禁用" />
 						</mio-space>
 					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="outline" size="small" label="描边（root-class）" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="dim" size="small" label="变淡（root-style）" /></mio-space-item>
+							<mio-checkbox v-model:checked="outline" size="small" label="描边（root-class）" />
+							<mio-checkbox v-model:checked="dim" size="small" label="变淡（root-style）" />
 						</mio-space>
 					</view>
 				</view>

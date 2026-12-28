@@ -4,68 +4,54 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="交互预览">
-						<view class="demo-stage">
-							<dict-tag :dict-data-option="categoryDict" :dict-data-value="playValue" :plain="playPlain"
-								:full-tree-node="playFullTree" :full-tree-separator="playSeparator"
-								:root-class="dimTag ? 'dict-tag-demo-dim' : undefined" :root-style="padTag ? paddedStyle : undefined"
-								:root-tree-node-prefix="playPrefix ? '分类' : ''" />
-						</view>
+				<mio-card title="交互预览">
+					<view class="demo-stage">
+						<dict-tag :dict-data-option="categoryDict" :dict-data-value="playValue" :plain="playPlain"
+							:full-tree-node="playFullTree" :full-tree-separator="playSeparator"
+							:root-class="dimTag ? 'dict-tag-demo-dim' : undefined" :root-style="padTag ? paddedStyle : undefined"
+							:root-tree-node-prefix="playPrefix ? '分类' : ''" />
+					</view>
 
-						<view class="demo-controls">
-							<view class="demo-prop-group demo-prop-group-first">
-								<text class="demo-prop-label">字典值（dictDataValue）</text>
-								<mio-segmented v-model="playValue" :options="valueOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">路径分隔符（fullTreeSeparator）</text>
-								<mio-segmented v-model="playSeparator" :options="sepOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<mio-space wrap gap="md">
-									<mio-space-item><mio-checkbox v-model:checked="playPlain" label="描边模式(plain)" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playFullTree" label="完整树路径" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playPrefix" label="根节点前缀「分类」" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="dimTag" label="降低标签不透明度（root-class）" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="padTag" label="标签内距（root-style）" /></mio-space-item>
-								</mio-space>
-							</view>
+					<view class="demo-controls">
+						<view class="demo-prop-group demo-prop-group-first">
+							<text class="demo-prop-label">字典值（dictDataValue）</text>
+							<mio-segmented v-model="playValue" :options="valueOptions" size="small" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="常见字典预设">
-						<text class="demo-prop-label">平面状态字典（实底 / 描边）</text>
-						<view class="demo-mt-sm">
-							<mio-space wrap gap="md" align="center">
-								<mio-space-item>
-									<dict-tag :dict-data-option="statusDict" dict-data-value="0" />
-								</mio-space-item>
-								<mio-space-item>
-									<dict-tag :dict-data-option="statusDict" dict-data-value="1" plain />
-								</mio-space-item>
-								<mio-space-item>
-									<dict-tag :dict-data-option="statusDict" dict-data-value="2" />
-								</mio-space-item>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">路径分隔符（fullTreeSeparator）</text>
+							<mio-segmented v-model="playSeparator" :options="sepOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
+							<mio-space wrap gap="md">
+								<mio-checkbox v-model:checked="playPlain" label="描边模式(plain)" />
+								<mio-checkbox v-model:checked="playFullTree" label="完整树路径" />
+								<mio-checkbox v-model:checked="playPrefix" label="根节点前缀「分类」" />
+								<mio-checkbox v-model:checked="dimTag" label="降低标签不透明度（root-class）" />
+								<mio-checkbox v-model:checked="padTag" label="标签内距（root-style）" />
 							</mio-space>
 						</view>
+					</view>
+				</mio-card>
+				<mio-card title="常见字典预设">
+					<text class="demo-prop-label">平面状态字典（实底 / 描边）</text>
+					<view class="demo-mt-sm">
+						<mio-space wrap gap="md" align="center">
+							<dict-tag :dict-data-option="statusDict" dict-data-value="0" />
+							<dict-tag :dict-data-option="statusDict" dict-data-value="1" plain />
+							<dict-tag :dict-data-option="statusDict" dict-data-value="2" />
+						</mio-space>
+					</view>
 
-						<text class="demo-prop-label demo-mt-lg">树形字典路径拼装</text>
-						<view class="demo-mt-sm">
-							<mio-space wrap gap="md" align="center">
-								<mio-space-item>
-									<dict-tag :dict-data-option="categoryDict" dict-data-value="sci-fi" full-tree-node
-										full-tree-separator=" / " root-tree-node-prefix="分类" />
-								</mio-space-item>
-								<mio-space-item>
-									<dict-tag :dict-data-option="categoryDict" dict-data-value="mecha" full-tree-node
-										full-tree-separator=" > " plain />
-								</mio-space-item>
-							</mio-space>
-						</view>
-					</mio-card>
-				</mio-space-item>
+					<text class="demo-prop-label demo-mt-lg">树形字典路径拼装</text>
+					<view class="demo-mt-sm">
+						<mio-space wrap gap="md" align="center">
+							<dict-tag :dict-data-option="categoryDict" dict-data-value="sci-fi" full-tree-node
+								full-tree-separator=" / " root-tree-node-prefix="分类" />
+							<dict-tag :dict-data-option="categoryDict" dict-data-value="mecha" full-tree-node
+								full-tree-separator=" > " plain />
+						</mio-space>
+					</view>
+				</mio-card>
 			</mio-space>
 		</view>
 	</view>

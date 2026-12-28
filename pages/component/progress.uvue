@@ -37,8 +37,8 @@
 				</view>
 				<view class="demo-prop-group">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="local" size="small" label="局部配置" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="showValue" size="small" label="显示读数" :disabled="!local" /></mio-space-item>
+						<mio-checkbox v-model:checked="local" size="small" label="局部配置" />
+						<mio-checkbox v-model:checked="showValue" size="small" label="显示读数" :disabled="!local" />
 					</mio-space>
 				</view>
 			</mio-card>
@@ -69,21 +69,21 @@
 					<mio-segmented v-model="size" :options="sizes" size="small" />
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="thick" size="small" label="粗条" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="gradient" size="small" label="渐变" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="customTrack" size="small" label="细条 8px" :disabled="thick" /></mio-space-item>
+							<mio-checkbox v-model:checked="thick" size="small" label="粗条" />
+							<mio-checkbox v-model:checked="gradient" size="small" label="渐变" />
+							<mio-checkbox v-model:checked="customTrack" size="small" label="细条 8px" :disabled="thick" />
 						</mio-space>
 					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="pressable" size="small" label="允许按压" :disabled="thick" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="showFree" size="small" label="剩余容量" /></mio-space-item>
+							<mio-checkbox v-model:checked="pressable" size="small" label="允许按压" :disabled="thick" />
+							<mio-checkbox v-model:checked="showFree" size="small" label="剩余容量" />
 						</mio-space>
 					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="tinted" size="small" label="底色" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="narrow" size="small" label="收窄" /></mio-space-item>
+							<mio-checkbox v-model:checked="tinted" size="small" label="底色" />
+							<mio-checkbox v-model:checked="narrow" size="small" label="收窄" />
 						</mio-space>
 					</view>
 				</view>

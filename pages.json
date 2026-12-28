@@ -29,6 +29,10 @@
 			"style": { "navigationBarTitleText": "跨页对照" }
 		},
 		{
+			"path": "pages/laboratory/space-gap",
+			"style": { "navigationBarTitleText": "Space 间距实验" }
+		},
+		{
 			"path": "pages/login/Login",
 			"style": {
 				"navigationStyle": "custom",

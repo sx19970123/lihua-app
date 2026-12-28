@@ -4,252 +4,240 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="交互预览" :extra="lastEvent">
-						<view class="avatar-stage" :class="{ 'avatar-stage-highlight': playBorder }">
-							<!-- 微信编译时条件默认插槽仍登记为存在，按是否有插槽分开声明。 -->
-							<mio-avatar
-								v-if="playMode === 'slot'"
-								:size="resolvedPlaySize"
-								:shape="playShape"
-								:border-width="playBorder ? 3 : 0"
-								:root-class="useRootClass ? 'avatar-demo-root-class' : undefined"
-								:root-style="useRootStyle ? demoRootStyle : undefined"
-								@click="recordEvent('click')"
-							>
-								<view class="avatar-custom-slot">
-									<text class="mio-t-sm mio-w-bold avatar-custom-slot-text">VIP</text>
-								</view>
-							</mio-avatar>
-							<mio-avatar
-								v-else
-								:size="resolvedPlaySize"
-								:shape="playShape"
-								:src="playSrc"
-								:text="playText"
-								:icon="playIcon"
-								:background="playBg === 'default' ? undefined : playBg"
-								:border-width="playBorder ? 3 : 0"
-								:root-class="useRootClass ? 'avatar-demo-root-class' : undefined"
-								:root-style="useRootStyle ? demoRootStyle : undefined"
-								@load="recordEvent('load')"
-								@error="recordEvent('error')"
-								@click="recordEvent('click')"
-							/>
-						</view>
+				<mio-card title="交互预览" :extra="lastEvent">
+					<view class="avatar-stage" :class="{ 'avatar-stage-highlight': playBorder }">
+						<!-- 微信编译时条件默认插槽仍登记为存在，按是否有插槽分开声明。 -->
+						<mio-avatar
+							v-if="playMode === 'slot'"
+							:size="resolvedPlaySize"
+							:shape="playShape"
+							:border-width="playBorder ? 3 : 0"
+							:root-class="useRootClass ? 'avatar-demo-root-class' : undefined"
+							:root-style="useRootStyle ? demoRootStyle : undefined"
+							@click="recordEvent('click')"
+						>
+							<view class="avatar-custom-slot">
+								<text class="mio-t-sm mio-w-bold avatar-custom-slot-text">VIP</text>
+							</view>
+						</mio-avatar>
+						<mio-avatar
+							v-else
+							:size="resolvedPlaySize"
+							:shape="playShape"
+							:src="playSrc"
+							:text="playText"
+							:icon="playIcon"
+							:background="playBg === 'default' ? undefined : playBg"
+							:border-width="playBorder ? 3 : 0"
+							:root-class="useRootClass ? 'avatar-demo-root-class' : undefined"
+							:root-style="useRootStyle ? demoRootStyle : undefined"
+							@load="recordEvent('load')"
+							@error="recordEvent('error')"
+							@click="recordEvent('click')"
+						/>
+					</view>
 
-						<view class="demo-controls">
-							<view class="demo-prop-group demo-prop-group-first">
-								<text class="demo-prop-label">内容模式（切换观察轻动效，坏图回退为人物图标）</text>
-								<mio-segmented v-model="playMode" :options="modeOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">形状（shape）</text>
-								<mio-segmented v-model="playShape" :options="shapeOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">尺寸（size）</text>
-								<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">背景色（经 color.ts 随亮暗换算）</text>
-								<mio-segmented v-model="playBg" :options="bgOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<mio-space wrap gap="md">
-									<mio-space-item><mio-checkbox v-model:checked="playBorder" label="默认描边（计入尺寸）" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="useRootClass" label="外壳偏移（root-class）" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="useRootStyle" label="外壳透明度（root-style）" /></mio-space-item>
-								</mio-space>
-							</view>
+					<view class="demo-controls">
+						<view class="demo-prop-group demo-prop-group-first">
+							<text class="demo-prop-label">内容模式（切换观察轻动效，坏图回退为人物图标）</text>
+							<mio-segmented v-model="playMode" :options="modeOptions" size="small" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-
-				<mio-space-item>
-					<mio-card title="头像配置与显式覆盖">
-						<mio-config-provider :config="avatarDefaults">
-							<view class="avatar-row">
-								<view class="avatar-cell">
-									<mio-avatar text="林" />
-									<text class="mio-t-2xs mio-c-tertiary avatar-caption">跟随配置</text>
-								</view>
-								<view class="avatar-cell">
-									<mio-avatar text="周" shape="circle" :size="52" :border-width="0" />
-									<text class="mio-t-2xs mio-c-tertiary avatar-caption">固定 52px</text>
-								</view>
-							</view>
-						</mio-config-provider>
-						<view class="demo-controls">
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">形状（shape）</text>
+							<mio-segmented v-model="playShape" :options="shapeOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">尺寸（size）</text>
+							<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">背景色（经 color.ts 随亮暗换算）</text>
+							<mio-segmented v-model="playBg" :options="bgOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
 							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="extraLarge" label="使用 xl" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="square" label="直角" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="essential" label="仅必要动效" /></mio-space-item>
+								<mio-checkbox v-model:checked="playBorder" label="默认描边（计入尺寸）" />
+								<mio-checkbox v-model:checked="useRootClass" label="外壳偏移（root-class）" />
+								<mio-checkbox v-model:checked="useRootStyle" label="外壳透明度（root-style）" />
 							</mio-space>
 						</view>
-						<text class="demo-hint">两个头像共用背景色，第二个头像始终为无描边的圆形。</text>
-					</mio-card>
-				</mio-space-item>
+					</view>
+				</mio-card>
 
-				<mio-space-item>
-					<mio-card title="内容类型与回退优先级">
+				<mio-card title="头像配置与显式覆盖">
+					<mio-config-provider :config="avatarDefaults">
 						<view class="avatar-row">
 							<view class="avatar-cell">
-								<mio-avatar :src="avatars[0]" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">图片</text>
+								<mio-avatar text="林" />
+								<text class="mio-t-2xs mio-c-tertiary avatar-caption">跟随配置</text>
 							</view>
 							<view class="avatar-cell">
-								<mio-avatar :src="recoverableSrc" text="阿栗" @error="onRecoverError" @load="onRecoverLoad" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">文字回退</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar text="林" background="primary" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">单字</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar text="阿栗" background="purple" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">双字</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar text="AB" background="cyan" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">双字母</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar text="👩‍💻林雪" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">组合表情</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar text="欧阳上官婉儿" background="volcano" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">默认 max=2</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar text="林小葵" :max-length="3" background="green" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">max=3</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar text="欧阳婉儿" :max-length="4" background="orange" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">max=4</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar icon="star" background="warning" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">图标</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">默认兜底</text>
+								<mio-avatar text="周" shape="circle" :size="52" :border-width="0" />
+								<text class="mio-t-2xs mio-c-tertiary avatar-caption">固定 52px</text>
 							</view>
 						</view>
-						<view class="avatar-action-row">
-							<mio-button :text="recovered ? '切回坏图测试' : '切回有效图片恢复'" size="small" variant="filled" @click="toggleRecover" />
-							<text class="mio-t-sm mio-c-tertiary avatar-recover-status">{{ recoverStatus }}</text>
-						</view>
-					</mio-card>
-				</mio-space-item>
+					</mio-config-provider>
+					<view class="demo-controls">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="extraLarge" label="使用 xl" />
+							<mio-checkbox v-model:checked="square" label="直角" />
+							<mio-checkbox v-model:checked="essential" label="仅必要动效" />
+						</mio-space>
+					</view>
+					<text class="demo-hint">两个头像共用背景色，第二个头像始终为无描边的圆形。</text>
+				</mio-card>
 
-				<mio-space-item>
-					<mio-card title="尺寸与自动比例">
-						<view class="avatar-row avatar-row-bottom">
-							<view v-for="item in sizeItems" :key="item.label" class="avatar-cell">
-								<mio-avatar :size="item.value" :src="avatars[1]" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">{{ item.label }}</text>
-							</view>
+				<mio-card title="内容类型与回退优先级">
+					<view class="avatar-row">
+						<view class="avatar-cell">
+							<mio-avatar :src="avatars[0]" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">图片</text>
 						</view>
-						<view class="avatar-row avatar-row-bottom avatar-row-gap">
-							<view v-for="item in sizeItems" :key="item.label + '-char'" class="avatar-cell">
-								<mio-avatar :size="item.value" text="林" background="primary" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">{{ item.label }}</text>
-							</view>
+						<view class="avatar-cell">
+							<mio-avatar :src="recoverableSrc" text="阿栗" @error="onRecoverError" @load="onRecoverLoad" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">文字回退</text>
 						</view>
-						<view class="avatar-row avatar-row-bottom avatar-row-gap">
-							<view v-for="item in sizeItems" :key="item.label + '-text'" class="avatar-cell">
-								<mio-avatar :size="item.value" text="阿栗" background="blue" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">{{ item.label }}</text>
-							</view>
+						<view class="avatar-cell">
+							<mio-avatar text="林" background="primary" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">单字</text>
 						</view>
-						<view class="avatar-row avatar-row-bottom avatar-row-gap">
-							<view v-for="item in sizeItems" :key="item.label + '-icon'" class="avatar-cell">
-								<mio-avatar :size="item.value" icon="person" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">{{ item.label }}</text>
-							</view>
+						<view class="avatar-cell">
+							<mio-avatar text="阿栗" background="purple" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">双字</text>
 						</view>
-					</mio-card>
-				</mio-space-item>
+						<view class="avatar-cell">
+							<mio-avatar text="AB" background="cyan" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">双字母</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar text="👩‍💻林雪" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">组合表情</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar text="欧阳上官婉儿" background="volcano" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">默认 max=2</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar text="林小葵" :max-length="3" background="green" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">max=3</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar text="欧阳婉儿" :max-length="4" background="orange" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">max=4</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar icon="star" background="warning" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">图标</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">默认兜底</text>
+						</view>
+					</view>
+					<view class="avatar-action-row">
+						<mio-button :text="recovered ? '切回坏图测试' : '切回有效图片恢复'" size="small" variant="filled" @click="toggleRecover" />
+						<text class="mio-t-sm mio-c-tertiary avatar-recover-status">{{ recoverStatus }}</text>
+					</view>
+				</mio-card>
 
-				<mio-space-item>
-					<mio-card title="形状、自定义圆角与纯色描边">
-						<view class="avatar-row">
-							<view class="avatar-cell">
-								<mio-avatar :size="48" shape="circle" :src="avatars[2]" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">圆形</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar :size="48" shape="rounded" :src="avatars[3]" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">圆角矩形</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar :size="48" shape="square" :src="avatars[4]" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">直角</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar :size="48" :radius="8" :src="avatars[5]" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">radius=8</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar :size="48" shape="circle" icon="person" :border-width="2" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">默认描边</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar :size="48" shape="rounded" :src="avatars[6]" :border-width="3" border-color="primary" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">描边 3px</text>
-							</view>
-							<view class="avatar-cell">
-								<mio-avatar :size="48" shape="circle" :src="avatars[7]" :border-width="4" border-color="warning" />
-								<text class="mio-t-2xs mio-c-tertiary avatar-caption">描边 4px</text>
-							</view>
+				<mio-card title="尺寸与自动比例">
+					<view class="avatar-row avatar-row-bottom">
+						<view v-for="item in sizeItems" :key="item.label" class="avatar-cell">
+							<mio-avatar :size="item.value" :src="avatars[1]" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">{{ item.label }}</text>
 						</view>
-					</mio-card>
-				</mio-space-item>
+					</view>
+					<view class="avatar-row avatar-row-bottom avatar-row-gap">
+						<view v-for="item in sizeItems" :key="item.label + '-char'" class="avatar-cell">
+							<mio-avatar :size="item.value" text="林" background="primary" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">{{ item.label }}</text>
+						</view>
+					</view>
+					<view class="avatar-row avatar-row-bottom avatar-row-gap">
+						<view v-for="item in sizeItems" :key="item.label + '-text'" class="avatar-cell">
+							<mio-avatar :size="item.value" text="阿栗" background="blue" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">{{ item.label }}</text>
+						</view>
+					</view>
+					<view class="avatar-row avatar-row-bottom avatar-row-gap">
+						<view v-for="item in sizeItems" :key="item.label + '-icon'" class="avatar-cell">
+							<mio-avatar :size="item.value" icon="person" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">{{ item.label }}</text>
+						</view>
+					</view>
+				</mio-card>
 
-				<mio-space-item>
-					<mio-card title="装饰溢出与徽标组合" :extra="'点击计数 ' + decorClicks">
-						<view class="avatar-row avatar-decor-row">
-							<view class="avatar-decor-cell">
-								<mio-avatar :size="56" :src="avatars[4]" @click="decorClicks++">
-									<template #decoration="{ size, radius }">
-										<view class="avatar-crown">
-											<mio-icon name="star-filled" :size="18" color="#faad14" />
-										</view>
-										<view class="avatar-ring" :style="{ width: (size + 8) + 'px', height: (size + 8) + 'px', borderRadius: (radius + 4) + 'px' }" />
-									</template>
-								</mio-avatar>
-								<text class="mio-t-2xs mio-c-tertiary avatar-decor-caption">溢出挂件框</text>
-							</view>
-							<view class="avatar-decor-cell">
-								<mio-avatar :size="56" shape="rounded" :src="avatars[8]" @click="decorClicks++">
-									<template #decoration="{ size, radius }">
-										<view class="avatar-ring avatar-ring-accent" :style="{ width: (size + 6) + 'px', height: (size + 6) + 'px', borderRadius: (radius + 3) + 'px' }" />
-										<view class="avatar-corner-tag">
-											<text class="mio-t-2xs avatar-corner-tag-text">NEW</text>
-										</view>
-									</template>
-								</mio-avatar>
-								<text class="mio-t-2xs mio-c-tertiary avatar-decor-caption">方圆同心框</text>
-							</view>
-							<view class="avatar-decor-cell">
-								<mio-badge dot :offset="[-7, 7]" bordered>
-									<mio-avatar :size="48" :src="avatars[9]" @click="decorClicks++" />
-								</mio-badge>
-								<text class="mio-t-2xs mio-c-tertiary avatar-decor-caption">Badge 红点</text>
-							</view>
-							<view class="avatar-decor-cell">
-								<mio-badge :value="3">
-									<mio-avatar :size="48" shape="rounded" text="小葵" background="green" @click="decorClicks++" />
-								</mio-badge>
-								<text class="mio-t-2xs mio-c-tertiary avatar-decor-caption">Badge 数字</text>
-							</view>
+				<mio-card title="形状、自定义圆角与纯色描边">
+					<view class="avatar-row">
+						<view class="avatar-cell">
+							<mio-avatar :size="48" shape="circle" :src="avatars[2]" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">圆形</text>
 						</view>
-					</mio-card>
-				</mio-space-item>
+						<view class="avatar-cell">
+							<mio-avatar :size="48" shape="rounded" :src="avatars[3]" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">圆角矩形</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar :size="48" shape="square" :src="avatars[4]" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">直角</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar :size="48" :radius="8" :src="avatars[5]" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">radius=8</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar :size="48" shape="circle" icon="person" :border-width="2" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">默认描边</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar :size="48" shape="rounded" :src="avatars[6]" :border-width="3" border-color="primary" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">描边 3px</text>
+						</view>
+						<view class="avatar-cell">
+							<mio-avatar :size="48" shape="circle" :src="avatars[7]" :border-width="4" border-color="warning" />
+							<text class="mio-t-2xs mio-c-tertiary avatar-caption">描边 4px</text>
+						</view>
+					</view>
+				</mio-card>
+
+				<mio-card title="装饰溢出与徽标组合" :extra="'点击计数 ' + decorClicks">
+					<view class="avatar-row avatar-decor-row">
+						<view class="avatar-decor-cell">
+							<mio-avatar :size="56" :src="avatars[4]" @click="decorClicks++">
+								<template #decoration="{ size, radius }">
+									<view class="avatar-crown">
+										<mio-icon name="star-filled" :size="18" color="#faad14" />
+									</view>
+									<view class="avatar-ring" :style="{ width: (size + 8) + 'px', height: (size + 8) + 'px', borderRadius: (radius + 4) + 'px' }" />
+								</template>
+							</mio-avatar>
+							<text class="mio-t-2xs mio-c-tertiary avatar-decor-caption">溢出挂件框</text>
+						</view>
+						<view class="avatar-decor-cell">
+							<mio-avatar :size="56" shape="rounded" :src="avatars[8]" @click="decorClicks++">
+								<template #decoration="{ size, radius }">
+									<view class="avatar-ring avatar-ring-accent" :style="{ width: (size + 6) + 'px', height: (size + 6) + 'px', borderRadius: (radius + 3) + 'px' }" />
+									<view class="avatar-corner-tag">
+										<text class="mio-t-2xs avatar-corner-tag-text">NEW</text>
+									</view>
+								</template>
+							</mio-avatar>
+							<text class="mio-t-2xs mio-c-tertiary avatar-decor-caption">方圆同心框</text>
+						</view>
+						<view class="avatar-decor-cell">
+							<mio-badge dot :offset="[-7, 7]" bordered>
+								<mio-avatar :size="48" :src="avatars[9]" @click="decorClicks++" />
+							</mio-badge>
+							<text class="mio-t-2xs mio-c-tertiary avatar-decor-caption">Badge 红点</text>
+						</view>
+						<view class="avatar-decor-cell">
+							<mio-badge :value="3">
+								<mio-avatar :size="48" shape="rounded" text="小葵" background="green" @click="decorClicks++" />
+							</mio-badge>
+							<text class="mio-t-2xs mio-c-tertiary avatar-decor-caption">Badge 数字</text>
+						</view>
+					</view>
+				</mio-card>
 			</mio-space>
 		</view>
 	</view>

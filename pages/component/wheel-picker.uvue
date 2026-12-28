@@ -4,100 +4,84 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="滚轮设置">
-						<mio-checkbox v-model:checked="useNative" label="使用 iOS 系统滚轮（use-native）" />
-						<text class="demo-hint">默认使用 picker-view。开启后，iOS 的单列和多列示例一起切换到 UIPickerView，系统滚轮沿用系统选中条外观，其他平台保持普通滚轮。</text>
-						<view class="demo-prop-group">
-							<text class="demo-prop-label">普通滚轮的选中条圆角</text>
-							<mio-segmented v-model="shape" :options="shapeOptions" />
+				<mio-card title="滚轮设置">
+					<mio-checkbox v-model:checked="useNative" label="使用 iOS 系统滚轮（use-native）" />
+					<text class="demo-hint">默认使用 picker-view。开启后，iOS 的单列和多列示例一起切换到 UIPickerView，系统滚轮沿用系统选中条外观，其他平台保持普通滚轮。</text>
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">普通滚轮的选中条圆角</text>
+						<mio-segmented v-model="shape" :options="shapeOptions" />
+					</view>
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">单列尺寸</text>
+						<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
+						<text class="demo-hint">三档字号分别为 13、15、17px，对应行高 30、42、50px。</text>
+					</view>
+				</mio-card>
+				<mio-card title="竖向 · 城市">
+					<mio-wheel-picker :use-native="useNative" v-model="city" :options="cities" :size="sizeTyped" :indicator-capsule="capsule"
+						:root-class="dimSingleWheel ? 'wheel-demo-dim' : undefined"
+						:root-style="narrowSingleWheel ? narrowWheelStyle : undefined" />
+					<text class="mio-t-sm mio-c-secondary">已选 {{ city }}</text>
+					<view class="demo-prop-group">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="dimSingleWheel" label="降低单列不透明度（root-class）" />
+							<mio-checkbox v-model:checked="narrowSingleWheel" label="收窄单列（root-style）" />
+						</mio-space>
+					</view>
+				</mio-card>
+				<mio-card title="竖向 · 禁用项与外部改值">
+					<mio-wheel-picker :use-native="useNative" v-model="ratio" :options="ratioOptions" :size="sizeTyped" :indicator-capsule="capsule" />
+					<text class="mio-t-sm mio-c-secondary">已选 {{ ratio }}</text>
+					<view class="demo-btn-row wheel-gap">
+						<view class="demo-btn-cell">
+							<mio-button text="选禁用项 4:3" size="small" variant="filled" @click="ratio = '4:3'" />
 						</view>
-						<view class="demo-prop-group">
-							<text class="demo-prop-label">单列尺寸</text>
-							<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
-							<text class="demo-hint">三档字号分别为 13、15、17px，对应行高 30、42、50px。</text>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="选末项" size="small" variant="filled" @click="ratio = '21:9'" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="竖向 · 城市">
-						<mio-wheel-picker :use-native="useNative" v-model="city" :options="cities" :size="sizeTyped" :indicator-capsule="capsule"
-							:root-class="dimSingleWheel ? 'wheel-demo-dim' : undefined"
-							:root-style="narrowSingleWheel ? narrowWheelStyle : undefined" />
-						<text class="mio-t-sm mio-c-secondary">已选 {{ city }}</text>
-						<view class="demo-prop-group">
-							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="dimSingleWheel" label="降低单列不透明度（root-class）" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="narrowSingleWheel" label="收窄单列（root-style）" /></mio-space-item>
-							</mio-space>
+					</view>
+					<view class="demo-btn-row wheel-gap-sm">
+						<view class="demo-btn-cell">
+							<mio-button :text="shortList ? '还原列表' : '换短列表'" size="small" variant="filled" @click="toggleList" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="竖向 · 禁用项与外部改值">
-						<mio-wheel-picker :use-native="useNative" v-model="ratio" :options="ratioOptions" :size="sizeTyped" :indicator-capsule="capsule" />
-						<text class="mio-t-sm mio-c-secondary">已选 {{ ratio }}</text>
-						<view class="demo-btn-row wheel-gap">
-							<view class="demo-btn-cell">
-								<mio-button text="选禁用项 4:3" size="small" variant="filled" @click="ratio = '4:3'" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="选末项" size="small" variant="filled" @click="ratio = '21:9'" />
-							</view>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button :text="cleared ? '恢复选项' : '清空选项'" size="small" variant="filled" @click="toggleCleared" />
 						</view>
-						<view class="demo-btn-row wheel-gap-sm">
-							<view class="demo-btn-cell">
-								<mio-button :text="shortList ? '还原列表' : '换短列表'" size="small" variant="filled" @click="toggleList" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button :text="cleared ? '恢复选项' : '清空选项'" size="small" variant="filled" @click="toggleCleared" />
-							</view>
-						</view>
-						<text class="demo-hint wheel-gap-sm">禁用行不可选，停下时选最近的可用项，等距取右。缩短列表移除当前项后改选首个可用项。清空或全部禁用时保留绑定值。</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="竖向 · 长文案">
-						<mio-wheel-picker :use-native="useNative" v-model="story" :options="stories" :size="sizeTyped" :indicator-capsule="capsule" />
-						<text class="mio-t-sm mio-c-secondary">已选 {{ story }}</text>
-						<text class="demo-hint">文字放不下时单行居中、超出部分截断，不滚动。</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="竖向 · 行首图标">
-						<mio-wheel-picker :use-native="useNative" v-model="reminder" :options="reminders" :size="sizeTyped" :indicator-capsule="capsule" />
-						<text class="mio-t-sm mio-c-secondary">已选 {{ reminder }}</text>
-						<text class="demo-hint">内置图标和自定义图标都可使用。iOS 找不到自定义字体时整列改用普通滚轮。</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="竖向 · 可见 7 行">
-						<mio-wheel-picker :use-native="useNative" v-model="compact" :options="numbers" :visible-count="7" :size="sizeTyped"
-							:indicator-capsule="capsule" />
-						<text class="mio-t-sm mio-c-secondary">已选 {{ compact }}</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="三级联动 · 本地省市区">
-						<mio-wheel-picker-view :use-native="useNative" v-model="regionPath" :options="regions" :column-count="3"
-							:root-class="dimWheelGroup ? 'wheel-demo-dim' : undefined"
-							:root-style="narrowWheelGroup ? narrowWheelStyle : undefined" />
-						<text class="mio-t-sm mio-c-secondary">已选 {{ regionPath.join(' / ') }}</text>
-						<view class="demo-prop-group">
-							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="dimWheelGroup" label="降低整组不透明度（root-class）" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="narrowWheelGroup" label="收窄整组（root-style）" /></mio-space-item>
-							</mio-space>
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="两级联动 · 模拟异步加载">
-						<mio-wheel-picker-view :use-native="useNative" v-model="asyncPath" :options="asyncRegions" :column-count="2" :load-children="loadCities" />
-						<text class="mio-t-sm mio-c-secondary">已选 {{ asyncPath.join(' / ') }}</text>
-						<mio-checkbox v-model:checked="failNext" label="下一次加载失败，可点击错误列重试" />
-					</mio-card>
-				</mio-space-item>
+					</view>
+					<text class="demo-hint wheel-gap-sm">禁用行不可选，停下时选最近的可用项，等距取右。缩短列表移除当前项后改选首个可用项。清空或全部禁用时保留绑定值。</text>
+				</mio-card>
+				<mio-card title="竖向 · 长文案">
+					<mio-wheel-picker :use-native="useNative" v-model="story" :options="stories" :size="sizeTyped" :indicator-capsule="capsule" />
+					<text class="mio-t-sm mio-c-secondary">已选 {{ story }}</text>
+					<text class="demo-hint">文字放不下时单行居中、超出部分截断，不滚动。</text>
+				</mio-card>
+				<mio-card title="竖向 · 行首图标">
+					<mio-wheel-picker :use-native="useNative" v-model="reminder" :options="reminders" :size="sizeTyped" :indicator-capsule="capsule" />
+					<text class="mio-t-sm mio-c-secondary">已选 {{ reminder }}</text>
+					<text class="demo-hint">内置图标和自定义图标都可使用。iOS 找不到自定义字体时整列改用普通滚轮。</text>
+				</mio-card>
+				<mio-card title="竖向 · 可见 7 行">
+					<mio-wheel-picker :use-native="useNative" v-model="compact" :options="numbers" :visible-count="7" :size="sizeTyped"
+						:indicator-capsule="capsule" />
+					<text class="mio-t-sm mio-c-secondary">已选 {{ compact }}</text>
+				</mio-card>
+				<mio-card title="三级联动 · 本地省市区">
+					<mio-wheel-picker-view :use-native="useNative" v-model="regionPath" :options="regions" :column-count="3"
+						:root-class="dimWheelGroup ? 'wheel-demo-dim' : undefined"
+						:root-style="narrowWheelGroup ? narrowWheelStyle : undefined" />
+					<text class="mio-t-sm mio-c-secondary">已选 {{ regionPath.join(' / ') }}</text>
+					<view class="demo-prop-group">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="dimWheelGroup" label="降低整组不透明度（root-class）" />
+							<mio-checkbox v-model:checked="narrowWheelGroup" label="收窄整组（root-style）" />
+						</mio-space>
+					</view>
+				</mio-card>
+				<mio-card title="两级联动 · 模拟异步加载">
+					<mio-wheel-picker-view :use-native="useNative" v-model="asyncPath" :options="asyncRegions" :column-count="2" :load-children="loadCities" />
+					<text class="mio-t-sm mio-c-secondary">已选 {{ asyncPath.join(' / ') }}</text>
+					<mio-checkbox v-model:checked="failNext" label="下一次加载失败，可点击错误列重试" />
+				</mio-card>
 			</mio-space>
 		</view>
 	</view>

@@ -23,7 +23,6 @@ import type { MioProgressCircleProps, MioProgressCircleSlotProps } from '@/compo
 import type { MioProgressProps, MioProgressSlotProps } from '@/components/mio-progress/types'
 import type { MioCountToProps } from '@/components/mio-count-to/types'
 import type { MioSpaceProps } from '@/components/mio-space/types'
-import type { MioSpaceItemProps } from '@/components/mio-space-item/types'
 import type { ButtonProps } from '@/components/mio-button/types'
 import type { SwitchProps } from '@/components/mio-switch/types'
 import type { AvatarProps } from '@/components/mio-avatar/types'
@@ -340,7 +339,6 @@ const halfOffset: MioBadgeProps = { offset: [0] }
 const timedBadge: MioBadgeProps = { duration: 200 }
 const pair = ['sm', 0] as const
 const space: MioSpaceProps = { wrap: true, gap: pair, justify: 'evenly', inline: true }
-const item: MioSpaceItemProps = { flex: 2 }
 check({ space: { gap: pair, platform: { mp: { gap: 'none' }, app: { gap: 0 } } } })
 // @ts-expect-error 仅允许预设或像素数
 check({ space: { gap: '12px' } })
@@ -350,8 +348,6 @@ check({ space: { gap: [10] } })
 check({ space: { wrap: true } })
 // @ts-expect-error 间距是 Space 的专属字段
 check({ gap: 8 })
-// @ts-expect-error SpaceItem 没有独立间距
-const invalidItem: MioSpaceItemProps = { gap: 8 }
 const divider: MioDividerProps = { text: '未读消息', overflow: 'marquee', position: 'left' }
 check({ divider: { type: 'dotted', hairline: false, platform: { mp: { type: 'solid' } } } })
 // @ts-expect-error 线型限定为实线、虚线和点线

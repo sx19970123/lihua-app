@@ -4,179 +4,159 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="交互预览" :extra="playChecked ? '已选中' : '未选中'">
-						<view class="demo-stage demo-stage-left">
-							<mio-checkbox v-model:checked="playChecked" :size="playSizeTyped" :disabled="playDisabled"
-								:label="playShowLabel ? '已阅读并同意用户协议与隐私政策' : ''"
-								:root-class="useItemRootClass ? 'checkbox-demo-item-bg' : undefined"
-								:root-style="useItemRootStyle ? itemRootStyle : undefined" />
-						</view>
+				<mio-card title="交互预览" :extra="playChecked ? '已选中' : '未选中'">
+					<view class="demo-stage demo-stage-left">
+						<mio-checkbox v-model:checked="playChecked" :size="playSizeTyped" :disabled="playDisabled"
+							:label="playShowLabel ? '已阅读并同意用户协议与隐私政策' : ''"
+							:root-class="useItemRootClass ? 'checkbox-demo-item-bg' : undefined"
+							:root-style="useItemRootStyle ? itemRootStyle : undefined" />
+					</view>
 
-						<view class="demo-status-bar">
-							<text class="demo-status-text">checked = {{ playChecked }} · size = {{ playSize }}</text>
-							<mio-button text="切换选中" size="small" variant="filled" round :disabled="playDisabled"
-								@click="playChecked = !playChecked" />
-						</view>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">checked = {{ playChecked }} · size = {{ playSize }}</text>
+						<mio-button text="切换选中" size="small" variant="filled" round :disabled="playDisabled"
+							@click="playChecked = !playChecked" />
+					</view>
 
-						<view class="demo-controls">
-							<view class="demo-prop-group demo-prop-group-first">
-								<text class="demo-prop-label">尺寸（size）</text>
-								<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<mio-space wrap gap="md">
-									<mio-space-item><mio-checkbox v-model:checked="playShowLabel" label="显示文案（label）" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playDisabled" label="禁用（disabled）" /></mio-space-item>
-								</mio-space>
-							</view>
-							<view class="demo-prop-group">
-								<mio-space wrap gap="md">
-									<mio-space-item><mio-checkbox v-model:checked="useItemRootClass" label="底色（root-class）" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="useItemRootStyle" label="描边（root-style）" /></mio-space-item>
-								</mio-space>
-							</view>
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="尺寸三档对照">
-						<text class="demo-prop-label">带文字标签</text>
-						<view class="demo-mt-sm">
-							<mio-space gap="xl" align="center" wrap>
-								<mio-space-item><mio-checkbox v-model:checked="sizeSmall" size="small" label="小号 small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="sizeDefault" label="默认 default" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="sizeLarge" size="large" label="大号 large" /></mio-space-item>
-							</mio-space>
-						</view>
-
-						<text class="demo-prop-label demo-mt-lg">纯方块（无文字）</text>
-						<view class="demo-mt-sm">
-							<mio-space gap="xl" align="center">
-								<mio-space-item><mio-checkbox v-model:checked="bareSmall" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="bareDefault" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="bareLarge" size="large" /></mio-space-item>
-							</mio-space>
-						</view>
-
-						<view class="demo-status-bar">
-							<text class="demo-status-text">带文案：{{ sizeText }} · 无文案：{{ bareText }}</text>
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="状态对照">
-						<mio-space direction="vertical" gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="single" label="独立受控（点击切换）" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="disabledOn" label="禁用 · 选中态" disabled /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="disabledOff" label="禁用 · 未选中态" disabled /></mio-space-item>
-						</mio-space>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="复选组交互预览" :extra="groupValues.length + ' 项已选'">
+					<view class="demo-controls">
 						<view class="demo-prop-group demo-prop-group-first">
-							<text class="demo-prop-label">组级尺寸（size）</text>
-							<mio-segmented v-model="groupSize" :options="sizeOptions" size="small" />
+							<text class="demo-prop-label">尺寸（size）</text>
+							<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
 						</view>
 						<view class="demo-prop-group">
-							<mio-checkbox v-model:checked="horizontal" label="横向排列（默认纵排）" />
-						</view>
-						<view class="demo-prop-group">
-							<mio-checkbox v-model:checked="groupDisabled" label="禁用整组" />
-						</view>
-						<view class="demo-prop-group">
-							<mio-checkbox v-model:checked="groupReadonly" label="整组只读" />
-						</view>
-
-						<view class="demo-mt-md">
-							<mio-checkbox-group v-model="groupValues" :size="groupSizeTyped"
-								:direction="horizontal ? 'horizontal' : 'vertical'" :disabled="groupDisabled" :readonly="groupReadonly"
-								:root-class="useRootClass ? 'checkbox-demo-group-bg' : undefined"
-								:root-style="useRootStyle ? groupRootStyle : undefined">
-								<mio-checkbox value="react" label="Vue / uni-app x" />
-								<mio-checkbox value="ios" label="iOS 原生玻璃" />
-								<mio-checkbox value="android" label="Android 蒸汽引擎" />
-								<mio-checkbox value="locked" label="不可变更项（disabled）" disabled />
-							</mio-checkbox-group>
-						</view>
-
-						<view class="demo-prop-group">
-							<text class="demo-prop-label">组容器样式</text>
 							<mio-space wrap gap="md">
-								<mio-space-item>
-									<mio-checkbox v-model:checked="useRootClass" label="底色（root-class）" />
-								</mio-space-item>
-								<mio-space-item>
-									<mio-checkbox v-model:checked="useRootStyle" label="描边（root-style）" />
-								</mio-space-item>
+								<mio-checkbox v-model:checked="playShowLabel" label="显示文案（label）" />
+								<mio-checkbox v-model:checked="playDisabled" label="禁用（disabled）" />
 							</mio-space>
 						</view>
-						<view class="demo-btn-row demo-mt-md">
-							<view class="demo-btn-cell">
-								<mio-button text="全选可用项" size="small" variant="filled" block @click="selectAll" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="反选" size="small" type="default" block @click="invertSelect" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="清空" size="small" type="default" block @click="groupValues = []" />
-							</view>
+						<view class="demo-prop-group">
+							<mio-space wrap gap="md">
+								<mio-checkbox v-model:checked="useItemRootClass" label="底色（root-class）" />
+								<mio-checkbox v-model:checked="useItemRootStyle" label="描边（root-style）" />
+							</mio-space>
 						</view>
+					</view>
+				</mio-card>
+				<mio-card title="尺寸三档对照">
+					<text class="demo-prop-label">带文字标签</text>
+					<view class="demo-mt-sm">
+						<mio-space gap="xl" align="center" wrap>
+							<mio-checkbox v-model:checked="sizeSmall" size="small" label="小号 small" />
+							<mio-checkbox v-model:checked="sizeDefault" label="默认 default" />
+							<mio-checkbox v-model:checked="sizeLarge" size="large" label="大号 large" />
+						</mio-space>
+					</view>
 
-						<view class="demo-status-bar">
-							<text class="demo-status-text">selected = {{ groupValuesText }}</text>
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="只读复选组">
-						<mio-checkbox-group :model-value="readonlyValues" readonly>
-							<mio-checkbox value="app" label="应用通知" />
-							<mio-checkbox value="sms" label="短信通知" />
-						</mio-checkbox-group>
-						<view class="demo-status-bar">
-							<text class="demo-status-text">点击选项时，选中状态保持不变。</text>
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="组级尺寸继承与子项覆写">
-						<text class="demo-prop-label">组级 size="small"（子项全部继承小号）</text>
-						<mio-checkbox-group v-model="smallValues" size="small">
-							<mio-checkbox value="a" label="小号选项 A" />
-							<mio-checkbox value="b" label="小号选项 B" />
-						</mio-checkbox-group>
+					<text class="demo-prop-label demo-mt-lg">纯方块（无文字）</text>
+					<view class="demo-mt-sm">
+						<mio-space gap="xl" align="center">
+							<mio-checkbox v-model:checked="bareSmall" size="small" />
+							<mio-checkbox v-model:checked="bareDefault" />
+							<mio-checkbox v-model:checked="bareLarge" size="large" />
+						</mio-space>
+					</view>
 
-						<text class="demo-prop-label demo-mt-lg">组级 size="large"（子项自传 small 优先）</text>
-						<mio-checkbox-group v-model="largeValues" size="large">
-							<mio-checkbox value="a" label="继承大号 A" />
-							<mio-checkbox value="b" label="子项覆写为 small" size="small" />
-						</mio-checkbox-group>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">带文案：{{ sizeText }} · 无文案：{{ bareText }}</text>
+					</view>
+				</mio-card>
+				<mio-card title="状态对照">
+					<mio-space direction="vertical" gap="md">
+						<mio-checkbox v-model:checked="single" label="独立受控（点击切换）" />
+						<mio-checkbox v-model:checked="disabledOn" label="禁用 · 选中态" disabled />
+						<mio-checkbox v-model:checked="disabledOff" label="禁用 · 未选中态" disabled />
+					</mio-space>
+				</mio-card>
+				<mio-card title="复选组交互预览" :extra="groupValues.length + ' 项已选'">
+					<view class="demo-prop-group demo-prop-group-first">
+						<text class="demo-prop-label">组级尺寸（size）</text>
+						<mio-segmented v-model="groupSize" :options="sizeOptions" size="small" />
+					</view>
+					<view class="demo-prop-group">
+						<mio-checkbox v-model:checked="horizontal" label="横向排列（默认纵排）" />
+					</view>
+					<view class="demo-prop-group">
+						<mio-checkbox v-model:checked="groupDisabled" label="禁用整组" />
+					</view>
+					<view class="demo-prop-group">
+						<mio-checkbox v-model:checked="groupReadonly" label="整组只读" />
+					</view>
 
-						<view class="demo-status-bar">
-							<text class="demo-status-text">small = {{ smallText }} · large = {{ largeText }}</text>
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="自定义样式 · 卡片多选" :extra="notifications.length + ' 项已选'">
-						<mio-checkbox-group v-model="notifications">
-							<template #custom="{ isSelected, toggle }">
-								<mio-space direction="vertical" align="stretch" gap="sm">
-									<mio-space-item v-for="option in notificationOptions" :key="option.value">
-										<mio-card
-											selectable :selected="isSelected(option.value)"
-											hover @click="toggle(option.value)">
-											<text class="mio-t-base mio-c-emphasis">{{ option.label }}</text>
-											<text class="mio-t-sm mio-c-secondary">{{ option.description }}</text>
-										</mio-card>
-									</mio-space-item>
-								</mio-space>
-							</template>
+					<view class="demo-mt-md">
+						<mio-checkbox-group v-model="groupValues" :size="groupSizeTyped"
+							:direction="horizontal ? 'horizontal' : 'vertical'" :disabled="groupDisabled" :readonly="groupReadonly"
+							:root-class="useRootClass ? 'checkbox-demo-group-bg' : undefined"
+							:root-style="useRootStyle ? groupRootStyle : undefined">
+							<mio-checkbox value="react" label="Vue / uni-app x" />
+							<mio-checkbox value="ios" label="iOS 原生玻璃" />
+							<mio-checkbox value="android" label="Android 蒸汽引擎" />
+							<mio-checkbox value="locked" label="不可变更项（disabled）" disabled />
 						</mio-checkbox-group>
-					</mio-card>
-				</mio-space-item>
+					</view>
+
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">组容器样式</text>
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="useRootClass" label="底色（root-class）" />
+							<mio-checkbox v-model:checked="useRootStyle" label="描边（root-style）" />
+						</mio-space>
+					</view>
+					<view class="demo-btn-row demo-mt-md">
+						<view class="demo-btn-cell">
+							<mio-button text="全选可用项" size="small" variant="filled" block @click="selectAll" />
+						</view>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="反选" size="small" type="default" block @click="invertSelect" />
+						</view>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="清空" size="small" type="default" block @click="groupValues = []" />
+						</view>
+					</view>
+
+					<view class="demo-status-bar">
+						<text class="demo-status-text">selected = {{ groupValuesText }}</text>
+					</view>
+				</mio-card>
+				<mio-card title="只读复选组">
+					<mio-checkbox-group :model-value="readonlyValues" readonly>
+						<mio-checkbox value="app" label="应用通知" />
+						<mio-checkbox value="sms" label="短信通知" />
+					</mio-checkbox-group>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">点击选项时，选中状态保持不变。</text>
+					</view>
+				</mio-card>
+				<mio-card title="组级尺寸继承与子项覆写">
+					<text class="demo-prop-label">组级 size="small"（子项全部继承小号）</text>
+					<mio-checkbox-group v-model="smallValues" size="small">
+						<mio-checkbox value="a" label="小号选项 A" />
+						<mio-checkbox value="b" label="小号选项 B" />
+					</mio-checkbox-group>
+
+					<text class="demo-prop-label demo-mt-lg">组级 size="large"（子项自传 small 优先）</text>
+					<mio-checkbox-group v-model="largeValues" size="large">
+						<mio-checkbox value="a" label="继承大号 A" />
+						<mio-checkbox value="b" label="子项覆写为 small" size="small" />
+					</mio-checkbox-group>
+
+					<view class="demo-status-bar">
+						<text class="demo-status-text">small = {{ smallText }} · large = {{ largeText }}</text>
+					</view>
+				</mio-card>
+				<mio-card title="自定义样式 · 卡片多选" :extra="notifications.length + ' 项已选'">
+					<mio-checkbox-group v-model="notifications">
+						<template #custom="{ isSelected, toggle }">
+							<mio-space direction="vertical" align="stretch" gap="sm">
+								<mio-card v-for="option in notificationOptions" :key="option.value"
+									selectable :selected="isSelected(option.value)"
+									hover @click="toggle(option.value)">
+									<text class="mio-t-base mio-c-emphasis">{{ option.label }}</text>
+									<text class="mio-t-sm mio-c-secondary">{{ option.description }}</text>
+								</mio-card>
+							</mio-space>
+						</template>
+					</mio-checkbox-group>
+				</mio-card>
 			</mio-space>
 		</view>
 	</view>

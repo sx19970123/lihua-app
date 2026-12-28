@@ -92,14 +92,14 @@
 				<mio-segmented v-model="size" :options="sizes" />
 				<view class="demo-prop-group">
 					<mio-space wrap gap="md">
-						<mio-space-item v-if="view !== 'time'"><mio-checkbox v-model:checked="showAction" label="右上角操作" /></mio-space-item>
-						<mio-space-item v-if="showPicker"><mio-checkbox v-model:checked="customFormat" label="自定义格式" /></mio-space-item>
-						<mio-space-item v-if="showPicker"><mio-checkbox v-model:checked="blockDates" :label="disabledLabel" /></mio-space-item>
-						<mio-space-item v-if="view !== 'time'"><mio-checkbox v-model:checked="rounded" label="圆角矩形" /></mio-space-item>
-						<mio-space-item v-if="view !== 'time'"><mio-checkbox v-model:checked="swipeable" label="左右滑动" /></mio-space-item>
-						<mio-space-item v-if="showWeek"><mio-checkbox v-model:checked="monday" label="周一开头" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="outline" label="外壳描边（root-class）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="dim" label="降低不透明度（root-style）" /></mio-space-item>
+						<mio-checkbox v-if="view !== 'time'" v-model:checked="showAction" label="右上角操作" />
+						<mio-checkbox v-if="showPicker" v-model:checked="customFormat" label="自定义格式" />
+						<mio-checkbox v-if="showPicker" v-model:checked="blockDates" :label="disabledLabel" />
+						<mio-checkbox v-if="view !== 'time'" v-model:checked="rounded" label="圆角矩形" />
+						<mio-checkbox v-if="view !== 'time'" v-model:checked="swipeable" label="左右滑动" />
+						<mio-checkbox v-if="showWeek" v-model:checked="monday" label="周一开头" />
+						<mio-checkbox v-model:checked="outline" label="外壳描边（root-class）" />
+						<mio-checkbox v-model:checked="dim" label="降低不透明度（root-style）" />
 					</mio-space>
 				</view>
 			</mio-card>

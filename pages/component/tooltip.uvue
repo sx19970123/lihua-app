@@ -82,15 +82,15 @@
 				</view>
 				<view class="demo-prop-group">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="fixed" label="跨层跟随" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="arrow" label="箭头" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="animated" label="淡入淡出" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="circle" label="单字圆形" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="longText" :disabled="circle" label="长文字" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="disabled" label="禁用" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="outline" label="描边（root-class）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="round" :disabled="circle" label="大圆角（root-style）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="glass" label="液态玻璃" /></mio-space-item>
+						<mio-checkbox v-model:checked="fixed" label="跨层跟随" />
+						<mio-checkbox v-model:checked="arrow" label="箭头" />
+						<mio-checkbox v-model:checked="animated" label="淡入淡出" />
+						<mio-checkbox v-model:checked="circle" label="单字圆形" />
+						<mio-checkbox v-model:checked="longText" :disabled="circle" label="长文字" />
+						<mio-checkbox v-model:checked="disabled" label="禁用" />
+						<mio-checkbox v-model:checked="outline" label="描边（root-class）" />
+						<mio-checkbox v-model:checked="round" :disabled="circle" label="大圆角（root-style）" />
+						<mio-checkbox v-model:checked="glass" label="液态玻璃" />
 					</mio-space>
 				</view>
 				<text v-if="glass" class="demo-hint">{{ glassSupported ? '玻璃气泡隐藏箭头。' : '液态玻璃需要 iOS 26 及以上，当前使用普通气泡。' }}</text>

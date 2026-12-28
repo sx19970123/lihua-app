@@ -184,11 +184,11 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 截至 2026-12-27，前 31 项已完成首轮打磨。[30 Tabs](./mio-component-polish.md#tabs-标签栏) 已补齐配置、长标题和动态换项。下一项为 [32 Sheet](./mio-component-polish.md#第八批-弹层与提示)。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
 
-保留原有 60 个组件的 15 批编号。首发打磨其中 58 个，第 9 批的 PopoverTrigger 提前与 Popover 联测。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
+保留原有 60 个组件的 15 批编号。首发打磨其中 57 个，第 9 批的 PopoverTrigger 提前与 Popover 联测。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
 | 批次与验收表 | 批内顺序 | 为什么这样排 |
 | --- | --- | --- |
-| [01 配置与基础布局](./mio-component-polish.md#第一批-配置与基础布局) | ConfigProvider、Icon、Divider、Space、SpaceItem | 复用 P4 结果核对配置作用域，再核对图标、分隔线和间距。Space 向 SpaceItem 提供间距 |
+| [01 配置与基础布局](./mio-component-polish.md#第一批-配置与基础布局) | ConfigProvider、Icon、Divider、Space | 复用 P4 结果核对配置作用域，再核对图标、分隔线和间距。Space 用原生行列间距排列直接子项 |
 | [02 标记与文本](./mio-component-polish.md#第二批-标记与文本) | Badge、Tag、TagGroup、Text | Tag 用 Icon，TagGroup 用 Space 排列 Tag。单项先于组合 |
 | [03 加载与滚动](./mio-component-polish.md#第三批-加载与滚动) | Loading、Empty、LoadMore、RefreshScroll | 先核对加载、空态与分页提示，再验证 RefreshScroll 的刷新和分页 |
 | [04 数字与进度](./mio-component-polish.md#第四批-数字与进度) | CountTo、CountDown、Progress、ProgressCircle | CountDown 和按钮倒计时通过共享标签使用 CountTo，Stepper 也复用滚字 |
@@ -253,7 +253,7 @@ TagGroup 的改选通知和 Tabs 的轮播联动已补齐，[联动时的指示�
 - [ ] **输入与操作**（`input`、`code-input`、`button`、`card`）核对按钮按压、长文案、图标切换加载时的对齐、清空后的焦点、验证码重发和提交失败后的恢复。
 - [ ] **列表与行内操作**（`list`、`list-item`、`switch`、`swipe-action`）核对长标题与右侧内容对齐、整行和内嵌操作的点击范围、原生与自绘开关的值和事件。
 - [ ] **选择与分组**（`checkbox`、`checkbox-group`、`radio`、`radio-group`、`tag`、`tag-group`、`tree`）核对独立与成组使用、选项增删、外部改值和只读状态。
-- [ ] **内容与布局**（`text`、`icon`、`badge`、`divider`、`space`、`space-item`、`avatar`、`avatar-group`）核对图文对齐、长内容换行、角标定位和图片失败回退。
+- [ ] **内容与布局**（`text`、`icon`、`badge`、`divider`、`space`、`avatar`、`avatar-group`）核对图文对齐、长内容换行、角标定位和图片失败回退。
 - [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`）核对分段器原生与自绘切换、步骤条与联动页面。Tabs 和 Swiper 已联测长标题、换项、宽度变化和滑动折返，真机复测见[五端记录](./mio-component-polish.md#导航与翻页)。
 - [ ] **日期与滚轮**（`calendar`、`time-picker`、`datetime-picker`、`wheel-picker`、`wheel-picker-view`）核对边界值、禁用项、联动更新和取消后的选值。
 - [ ] **弹层与提示**（`mask`、`modal`、`sheet`、`sheet-stack`、`tooltip`）核对多层开关、键盘避让、异步关闭、滚动接管和离页清理。

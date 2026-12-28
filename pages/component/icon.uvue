@@ -4,117 +4,109 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="交互预览" :extra="selectedIcon">
-						<view class="demo-stage icon-preview-stage">
-							<mio-icon :name="selectedIcon" :size="previewSizeNum" :color="previewColorValue"
-								:rotate="previewAngle" :flip="previewFlip" :spin="spin"
-								:root-class="highlightIcon ? 'icon-demo-background' : undefined" :root-style="dimIcon ? dimmedStyle : undefined" />
-							<text class="icon-preview-code mio-t-sm mio-c-secondary">{{ previewCode }}</text>
-						</view>
+				<mio-card title="交互预览" :extra="selectedIcon">
+					<view class="demo-stage icon-preview-stage">
+						<mio-icon :name="selectedIcon" :size="previewSizeNum" :color="previewColorValue"
+							:rotate="previewAngle" :flip="previewFlip" :spin="spin"
+							:root-class="highlightIcon ? 'icon-demo-background' : undefined" :root-style="dimIcon ? dimmedStyle : undefined" />
+						<text class="icon-preview-code mio-t-sm mio-c-secondary">{{ previewCode }}</text>
+					</view>
 
-						<view class="demo-controls">
-							<view class="demo-prop-group demo-prop-group-first">
-								<text class="demo-prop-label">尺寸（size）</text>
-								<mio-segmented v-model="previewSize" :options="sizeOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">旋转角度（rotate）</text>
-								<mio-segmented v-model="angle" :options="angleOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">镜像（flip）</text>
-								<mio-segmented v-model="flip" :options="flipOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<mio-checkbox v-model:checked="spin" label="连续旋转（spin）" />
-								<text class="demo-hint">Mio Motion 每秒顺时针转一圈。关闭后回到所选角度，减少动效时保持静止。</text>
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">颜色（color）</text>
-								<mio-tag-group v-model="previewColorKey" :options="colorTagOptions" size="small" round />
-							</view>
-							<view class="demo-prop-group">
-								<mio-space wrap gap="md">
-									<mio-space-item><mio-checkbox v-model:checked="highlightIcon" label="字形底色（root-class）" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="dimIcon" label="降低不透明度（root-style）" /></mio-space-item>
-								</mio-space>
-							</view>
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="内置图标库" :extra="filteredIcons.length + ' / ' + iconNames.length">
-						<mio-input v-model="search" size="small" shape="round" clearable placeholder="输入名称筛选（如 check、eye）">
-							<template #prepend>
-								<mio-icon name="search" class="icon-search-glyph" />
-							</template>
-						</mio-input>
-
-						<view class="demo-prop-group">
-							<text class="demo-prop-label">光学偏移</text>
-							<mio-segmented v-model="offsetMode" :options="offsetOptions" size="small" />
-							<text class="demo-hint">自动修正按字形重心调整位置，偏移量随字号等比例变化。</text>
+					<view class="demo-controls">
+						<view class="demo-prop-group demo-prop-group-first">
+							<text class="demo-prop-label">尺寸（size）</text>
+							<mio-segmented v-model="previewSize" :options="sizeOptions" size="small" />
 						</view>
 						<view class="demo-prop-group">
-							<text class="demo-prop-label">图标库字号（px）</text>
-							<mio-segmented v-model="gridSize" :options="gridSizes" size="small" />
-							<view class="demo-mt-md">
-								<mio-checkbox v-model:checked="showGuides" label="显示中心线" />
-							</view>
+							<text class="demo-prop-label">旋转角度（rotate）</text>
+							<mio-segmented v-model="angle" :options="angleOptions" size="small" />
 						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">镜像（flip）</text>
+							<mio-segmented v-model="flip" :options="flipOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
+							<mio-checkbox v-model:checked="spin" label="连续旋转（spin）" />
+							<text class="demo-hint">Mio Motion 每秒顺时针转一圈。关闭后回到所选角度，减少动效时保持静止。</text>
+						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">颜色（color）</text>
+							<mio-tag-group v-model="previewColorKey" :options="colorTagOptions" size="small" round />
+						</view>
+						<view class="demo-prop-group">
+							<mio-space wrap gap="md">
+								<mio-checkbox v-model:checked="highlightIcon" label="字形底色（root-class）" />
+								<mio-checkbox v-model:checked="dimIcon" label="降低不透明度（root-style）" />
+							</mio-space>
+						</view>
+					</view>
+				</mio-card>
+				<mio-card title="内置图标库" :extra="filteredIcons.length + ' / ' + iconNames.length">
+					<mio-input v-model="search" size="small" shape="round" clearable placeholder="输入名称筛选（如 check、eye）">
+						<template #prepend>
+							<mio-icon name="search" class="icon-search-glyph" />
+						</template>
+					</mio-input>
 
-						<scroll-view v-if="filteredIcons.length > 0" direction="vertical" class="icon-grid-scroll">
-							<view class="icon-grid">
-								<view v-for="name in filteredIcons" :key="name" class="icon-cell-wrap">
-									<view class="icon-cell" :class="selectedIcon === name ? 'icon-cell-active' : ''"
-										:hover-class="themeStore.isDark ? 'mio-pressed-block-dark' : 'mio-pressed-block'"
-										:hover-stay-time="100" @click="selectedIcon = name">
-										<view class="icon-glyph-box">
-											<view v-if="showGuides" class="icon-guide-x" />
-											<view v-if="showGuides" class="icon-guide-y" />
-											<mio-icon family="mio" :name="name" :size="gridSizeNum"
-												:optical-alignment="offsetMode === 'active'"
-												:class="selectedIcon === name ? 'icon-glyph-active' : 'icon-glyph-normal'" />
-										</view>
-										<text class="icon-cell-name mio-t-2xs"
-											:class="selectedIcon === name ? 'mio-c-primary' : 'mio-c-tertiary'">{{ name }}</text>
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">光学偏移</text>
+						<mio-segmented v-model="offsetMode" :options="offsetOptions" size="small" />
+						<text class="demo-hint">自动修正按字形重心调整位置，偏移量随字号等比例变化。</text>
+					</view>
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">图标库字号（px）</text>
+						<mio-segmented v-model="gridSize" :options="gridSizes" size="small" />
+						<view class="demo-mt-md">
+							<mio-checkbox v-model:checked="showGuides" label="显示中心线" />
+						</view>
+					</view>
+
+					<scroll-view v-if="filteredIcons.length > 0" direction="vertical" class="icon-grid-scroll">
+						<view class="icon-grid">
+							<view v-for="name in filteredIcons" :key="name" class="icon-cell-wrap">
+								<view class="icon-cell" :class="selectedIcon === name ? 'icon-cell-active' : ''"
+									:hover-class="themeStore.isDark ? 'mio-pressed-block-dark' : 'mio-pressed-block'"
+									:hover-stay-time="100" @click="selectedIcon = name">
+									<view class="icon-glyph-box">
+										<view v-if="showGuides" class="icon-guide-x" />
+										<view v-if="showGuides" class="icon-guide-y" />
+										<mio-icon family="mio" :name="name" :size="gridSizeNum"
+											:optical-alignment="offsetMode === 'active'"
+											:class="selectedIcon === name ? 'icon-glyph-active' : 'icon-glyph-normal'" />
 									</view>
+									<text class="icon-cell-name mio-t-2xs"
+										:class="selectedIcon === name ? 'mio-c-primary' : 'mio-c-tertiary'">{{ name }}</text>
 								</view>
 							</view>
-						</scroll-view>
-						<text v-else class="demo-hint">没有匹配的内置图标</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="尺寸阶梯对照">
-						<view class="icon-scale-row">
-							<view v-for="size in iconSizes" :key="size" class="icon-scale-item">
-								<view class="icon-scale-box">
-									<mio-icon :name="selectedIcon" :size="size" class="icon-glyph-normal" />
-								</view>
-								<text class="mio-t-2xs mio-c-tertiary">{{ size }}px</text>
-							</view>
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="自定义图标库" extra="registerIconFamily">
-						<text class="demo-hint">支持通过 family 属性或「library:name」前缀引用外部注册的图标字体。</text>
-						<view class="icon-custom-row demo-mt-md">
-							<view class="icon-custom-card">
-								<mio-icon family="icon-demo" name="lookup" :size="24" class="icon-glyph-normal" />
-								<text class="mio-t-sm mio-c-emphasis demo-mt-sm">family="icon-demo"</text>
-								<text class="mio-t-2xs mio-c-tertiary">name="lookup"</text>
+					</scroll-view>
+					<text v-else class="demo-hint">没有匹配的内置图标</text>
+				</mio-card>
+				<mio-card title="尺寸阶梯对照">
+					<view class="icon-scale-row">
+						<view v-for="size in iconSizes" :key="size" class="icon-scale-item">
+							<view class="icon-scale-box">
+								<mio-icon :name="selectedIcon" :size="size" class="icon-glyph-normal" />
 							</view>
-							<view class="icon-custom-card icon-custom-card-gap">
-								<mio-icon name="icon-demo:marker" :size="24" class="icon-glyph-normal" />
-								<text class="mio-t-sm mio-c-emphasis demo-mt-sm">命名空间语法</text>
-								<text class="mio-t-2xs mio-c-tertiary">icon-demo:marker</text>
-							</view>
+							<text class="mio-t-2xs mio-c-tertiary">{{ size }}px</text>
 						</view>
-					</mio-card>
-				</mio-space-item>
+					</view>
+				</mio-card>
+				<mio-card title="自定义图标库" extra="registerIconFamily">
+					<text class="demo-hint">支持通过 family 属性或「library:name」前缀引用外部注册的图标字体。</text>
+					<view class="icon-custom-row demo-mt-md">
+						<view class="icon-custom-card">
+							<mio-icon family="icon-demo" name="lookup" :size="24" class="icon-glyph-normal" />
+							<text class="mio-t-sm mio-c-emphasis demo-mt-sm">family="icon-demo"</text>
+							<text class="mio-t-2xs mio-c-tertiary">name="lookup"</text>
+						</view>
+						<view class="icon-custom-card icon-custom-card-gap">
+							<mio-icon name="icon-demo:marker" :size="24" class="icon-glyph-normal" />
+							<text class="mio-t-sm mio-c-emphasis demo-mt-sm">命名空间语法</text>
+							<text class="mio-t-2xs mio-c-tertiary">icon-demo:marker</text>
+						</view>
+					</view>
+				</mio-card>
 			</mio-space>
 		</view>
 	</view>

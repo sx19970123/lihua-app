@@ -174,8 +174,6 @@ const gap: MioSpaceGap | undefined = space.get('gap')
 const gapDepth: number | undefined = resolveMioConfigField(scope, 'space', 'gap')?.source.depth
 // @ts-expect-error Space 的方向由实例控制
 space.get('direction')
-// @ts-expect-error SpaceItem 只读父级分配的间距
-useMioComponentConfig('spaceItem')
 
 const size: MioSize | undefined = button.get('size')
 const round: boolean | undefined = button.get('round')

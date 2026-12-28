@@ -43,29 +43,19 @@
 		</view>
 
 		<mio-space direction="vertical" align="stretch" gap="md">
-			<mio-space-item>
-				<mio-space wrap gap="lg" align="center">
-					<mio-space-item>
-						<mio-checkbox v-model:checked="useCustomRadius" label="圆角（root-class）" />
-					</mio-space-item>
-					<mio-space-item>
-						<mio-checkbox v-model:checked="useCustomBorder" label="描边（root-style）" />
-					</mio-space-item>
-					<mio-space-item v-if="glassSupported">
-						<mio-checkbox v-model:checked="useCustomGlass" label="液态玻璃（glass）" />
-					</mio-space-item>
-				</mio-space>
-			</mio-space-item>
-			<mio-space-item>
-				<view class="card-preview-wrap" :class="glassSupported ? 'card-glass-stage' : ''">
-					<demo-backdrop v-if="glassSupported" />
-					<mio-card hover title="外壳样式预览" :root-class="useCustomRadius ? 'card-demo-custom-radius' : undefined"
-						:root-style="useCustomBorder ? customBorderStyle : undefined"
-						:glass="glassSupported ? { enabled: useCustomGlass } : undefined">
-						<text class="demo-body-text">圆角来自页面样式类，描边通过内联样式对象设置。</text>
-					</mio-card>
-				</view>
-			</mio-space-item>
+			<mio-space wrap gap="lg" align="center">
+				<mio-checkbox v-model:checked="useCustomRadius" label="圆角（root-class）" />
+				<mio-checkbox v-model:checked="useCustomBorder" label="描边（root-style）" />
+				<mio-checkbox v-if="glassSupported" v-model:checked="useCustomGlass" label="液态玻璃（glass）" />
+			</mio-space>
+			<view class="card-preview-wrap" :class="glassSupported ? 'card-glass-stage' : ''">
+				<demo-backdrop v-if="glassSupported" />
+				<mio-card hover title="外壳样式预览" :root-class="useCustomRadius ? 'card-demo-custom-radius' : undefined"
+					:root-style="useCustomBorder ? customBorderStyle : undefined"
+					:glass="glassSupported ? { enabled: useCustomGlass } : undefined">
+					<text class="demo-body-text">圆角来自页面样式类，描边通过内联样式对象设置。</text>
+				</mio-card>
+			</view>
 		</mio-space>
 
 		<view class="demo-section-head">
@@ -73,38 +63,32 @@
 		</view>
 
 		<mio-space direction="vertical" align="stretch" gap="lg">
-			<mio-space-item>
-				<mio-card title="三区完整卡片" extra="v3.1.0" footer="底部说明 · 自动带分隔线">
-					<text class="demo-body-text">header（title + extra）/ body / footer 三区齐备，区间分隔线随主题亮暗自动切换。</text>
-				</mio-card>
-			</mio-space-item>
-			<mio-space-item>
-				<mio-card hover @click="onSlotCardClick">
-					<template #title>
-						<view class="card-slot-title">
-							<view class="card-slot-icon">
-								<mio-icon name="star" :size="18" />
-							</view>
-							<text class="mio-t-lg mio-c-emphasis mio-w-bold">插槽自定义卡片</text>
+			<mio-card title="三区完整卡片" extra="v3.1.0" footer="底部说明 · 自动带分隔线">
+				<text class="demo-body-text">header（title + extra）/ body / footer 三区齐备，区间分隔线随主题亮暗自动切换。</text>
+			</mio-card>
+			<mio-card hover @click="onSlotCardClick">
+				<template #title>
+					<view class="card-slot-title">
+						<view class="card-slot-icon">
+							<mio-icon name="star" :size="18" />
 						</view>
-					</template>
-					<template #extra>
-						<mio-tag text="可点击" color="primary" size="small" round />
-					</template>
-					<text class="demo-body-text">通过 #title、#extra、#footer 插槽可嵌入图标、标签或操作按钮。</text>
-					<template #footer>
-						<view class="card-slot-footer">
-							<text class="mio-t-sm mio-c-tertiary">点击整张卡片 {{ slotClickCount }} 次</text>
-							<mio-button text="操作" size="small" variant="filled" round @click.stop="onSlotCardClick" />
-						</view>
-					</template>
-				</mio-card>
-			</mio-space-item>
-			<mio-space-item>
-				<mio-card>
-					<text class="demo-body-text">纯内容卡片：当 title、extra、footer 全为空时自动隐藏头尾与分隔线，保持极简观感。</text>
-				</mio-card>
-			</mio-space-item>
+						<text class="mio-t-lg mio-c-emphasis mio-w-bold">插槽自定义卡片</text>
+					</view>
+				</template>
+				<template #extra>
+					<mio-tag text="可点击" color="primary" size="small" round />
+				</template>
+				<text class="demo-body-text">通过 #title、#extra、#footer 插槽可嵌入图标、标签或操作按钮。</text>
+				<template #footer>
+					<view class="card-slot-footer">
+						<text class="mio-t-sm mio-c-tertiary">点击整张卡片 {{ slotClickCount }} 次</text>
+						<mio-button text="操作" size="small" variant="filled" round @click.stop="onSlotCardClick" />
+					</view>
+				</template>
+			</mio-card>
+			<mio-card>
+				<text class="demo-body-text">纯内容卡片：当 title、extra、footer 全为空时自动隐藏头尾与分隔线，保持极简观感。</text>
+			</mio-card>
 		</mio-space>
 
 		<view class="demo-section-head">
@@ -116,11 +100,9 @@
 				<mio-radio-group v-model="delivery">
 					<template #custom="{ isSelected, toggle }">
 						<mio-space direction="vertical" align="stretch" gap="sm">
-							<mio-space-item v-for="option in deliveryOptions" :key="option.value">
-								<mio-card selectable :selected="isSelected(option.value)" hover @click="toggle(option.value)">
-									<text class="mio-t-base mio-c-emphasis">{{ option.label }}</text>
-								</mio-card>
-							</mio-space-item>
+							<mio-card v-for="option in deliveryOptions" :key="option.value" selectable :selected="isSelected(option.value)" hover @click="toggle(option.value)">
+								<text class="mio-t-base mio-c-emphasis">{{ option.label }}</text>
+							</mio-card>
 						</mio-space>
 					</template>
 				</mio-radio-group>
@@ -133,14 +115,12 @@
 		</view>
 
 		<mio-space class="mio-overflow-visible" direction="vertical" align="stretch" gap="md">
-			<mio-space-item v-for="sample in glassSamples" :key="sample.title">
-				<view class="card-glass-stage">
-					<demo-backdrop />
-					<mio-card :title="sample.title" hover :glass="sample.glass">
-						<text class="demo-body-text">{{ glassSupported ? sample.description : '当前设备不支持原生液态玻璃，自动降级为普通卡片。' }}</text>
-					</mio-card>
-				</view>
-			</mio-space-item>
+			<view v-for="sample in glassSamples" :key="sample.title" class="card-glass-stage">
+				<demo-backdrop />
+				<mio-card :title="sample.title" hover :glass="sample.glass">
+					<text class="demo-body-text">{{ glassSupported ? sample.description : '当前设备不支持原生液态玻璃，自动降级为普通卡片。' }}</text>
+				</mio-card>
+			</view>
 		</mio-space>
 	</view>
 </template>

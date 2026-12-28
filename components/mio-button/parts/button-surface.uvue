@@ -45,18 +45,17 @@
 	.mio-button-bounds {
 		display: flex;
 		min-width: 0;
+		max-width: 100%;
 		flex-shrink: 1;
 		overflow: visible;
 		/* #ifdef APP */
-		/* App 不支持百分比 max-width。外层接住列宽，内层按内容收缩。 */
+		/* 内层按内容收缩，外层的交叉轴对齐交给父容器。 */
 		flex-direction: row;
-		align-self: stretch;
 		align-items: flex-start;
 		/* #endif */
 		/* #ifndef APP */
 		flex-direction: column;
-		align-self: flex-start;
-		max-width: 100%;
+		width: fit-content;
 		/* #endif */
 	}
 

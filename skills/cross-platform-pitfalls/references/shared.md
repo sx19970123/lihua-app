@@ -25,13 +25,21 @@
 
 给两侧线段设置 `width: 10%` 和 `flex-shrink: 0`，用 `flex-grow: 1` 平分剩余空间。标题偏左时，左线设为 `flex-grow: 0`，右线占用余量。偏右时对调。中间容器允许收缩，设置 `min-width: 0`。调整后五端编译均无此诊断。Web 在 120 至 768px 的七种宽度下保留了两侧线段，短标题位置不变。iPhone 17 Pro 模拟器 iOS 27.2 的独立对照页中，370pt 容器内三行文字两端各为 37pt，明暗截图中线段均对齐文字块中点。App 和微信小程序仍需真机复测。
 
-2026-12-28，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，Android 15 API 35 和 iPhone 17e / iOS 27.2 模拟器。260px 容器内分别给 2px 宽的子项设 `min-width: 30%`、给超宽子项设 `max-width: 50%`，实测 78px、130px。Grid 和 Flex 的 16px 间距均生效。[Space](../../../components/mio-space/README.md)通过 `native-gap` 选择容器间距。旧基座与未验证的运行时继续使用外边距。未据此更改分割线的长文本处理，鸿蒙和真机待复测。
+2026-12-28，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，Android 15 API 35 和 iPhone 17e / iOS 27.2 模拟器。260px 容器内分别给 2px 宽的子项设 `min-width: 30%`、给超宽子项设 `max-width: 50%`，实测 78px、130px。Grid 和 Flex 的 16px 间距均生效。[Space](../../../components/mio-space/README.md)使用原生行列间距，移除子项后的数据见下节。未据此更改分割线的长文本处理，鸿蒙和真机待复测。
 
 ## Space 的换行与内容尺寸
 
 2026-12-22，HBuilderV 5.38.2026112503-alpha，uni-app x Vapor 字节码。试排 [Space](../../../components/mio-space/mio-space.uvue) 时，iOS、Android 和鸿蒙 App 编译器都对 `max-width: 100%` 和 `align-items: baseline` 报错，进程仍返回 0。前者仅支持数值或像素，后者仅列出 `flex-start`、`center`、`flex-end` 和 `stretch`。检查构建日志中的样式诊断。横排换行时让子项用 `min-width: 0` 和 `flex-shrink: 1`，保留上述四档交叉轴对齐。五端复编无相应诊断。
 
 Edge 159、iPhone 17e 模拟器 iOS 27.2 和微信开发者工具 3.18.1 对照。两个竖排子项内容高 18px 和 26px，间距 5px，权重 1 和 2。自动高度下用 `flex-basis: 0px` 会使内容重叠，改成 `0%` 仍会挤压间距。用 `auto` 先保留内容尺寸后，三端总高均为 49px。换行或按内容定宽同样先让内容占位，仅普通横排用零基准分宽。App 真机、Android 与鸿蒙运行及微信真机待复测。[原生 gap 对照](ios.md#flex-容器的-gap-未生效)另记。
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，[Space 间距实验](../../../pages/laboratory/space-gap.uvue)。移除子组件后，Web VDOM 和微信开发者工具一度出现原生间距为 12px、Space 为 0px 且首项左移的情况。原因是组件还在这些分支使用外边距补偿。现在直接在 Flex 容器使用 `column-gap` 和 `row-gap`。Android 15 和 iPhone 17e / iOS 27.2 模拟器、Edge 159 两种渲染模式、微信开发者工具 3.18.1 上两组均为 12px。换行、竖排、清零和恢复通过。Android 的 6px 行距两组均读到 6.2px，按 1px 容差核对。
+
+普通横排在直接子项上设置 `flex-grow` 和 `flex-basis: 0px`。216px 宽、20px 间距、权重 1 ∶ 2 ∶ 1 时三项为 44 / 88 / 44px。对整行按钮分宽时把 `block` 按钮放入对应列。
+
+直接混排不同尺寸的 Button 和 Tag 时，固定的 `align-self` 会覆盖 Space 的交叉轴对齐。Edge 上小号按钮偏上 10px。外层改为跟随父容器，App 用 `max-width: 100%` 限制宽度，Web 和微信按内容定宽。Android、iOS 模拟器与微信开发者工具复测居中、靠右、156px 窄列长文，关闭区可见。鸿蒙仅完成编译，App 与微信真机待测。
+
+[Space 示例](../../../pages/component/space.uvue)收窄至 60% 并关闭换行后，靠右排列会把首项挤到滚动起点之前。单行时使用 `inline` 和最小宽度，让内容撑开整组。横向 `scroll-view` 还要明确宽度并设置 `flex-direction: row`，让直接子节点按实际内容延展。两台 App 模拟器和两种 Web 渲染模式均能从第一项滑至第六项。
 
 ## 5.41 变换后的布局尺寸与触点
 

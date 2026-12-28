@@ -15,9 +15,9 @@
 				</view>
 				<view class="demo-prop-group">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="narrow" label="窄栏" size="small" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="outlineFooter" label="描边（root-class）" size="small" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="tintFooter" label="底色（root-style）" size="small" /></mio-space-item>
+						<mio-checkbox v-model:checked="narrow" label="窄栏" size="small" />
+						<mio-checkbox v-model:checked="outlineFooter" label="描边（root-class）" size="small" />
+						<mio-checkbox v-model:checked="tintFooter" label="底色（root-style）" size="small" />
 					</mio-space>
 				</view>
 			</mio-card>

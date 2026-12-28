@@ -4,130 +4,102 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="交互预览" :extra="playSize + ' · ' + playShape">
-						<mio-input v-model="playText" :size="playSizeTyped" :shape="playShapeTyped" :clearable="playClearable"
-							:password="playPassword" :show-strength="playStrength" :show-count="playCount"
-							:maxlength="playCount ? 16 : undefined" :disabled="playDisabled" :readonly="playReadonly"
-							:placeholder="playPassword ? '请输入密码' : '请输入任意内容'"
-							:root-class="useRootClass ? 'input-demo-custom-root' : undefined"
-							:root-style="useRootStyle ? customRootStyle : undefined"
-							:glass="glassSupported ? { enabled: usePreviewGlass } : undefined">
-							<template v-if="playPrepend" #prepend>
+				<mio-card title="交互预览" :extra="playSize + ' · ' + playShape">
+					<mio-input v-model="playText" :size="playSizeTyped" :shape="playShapeTyped" :clearable="playClearable"
+						:password="playPassword" :show-strength="playStrength" :show-count="playCount"
+						:maxlength="playCount ? 16 : undefined" :disabled="playDisabled" :readonly="playReadonly"
+						:placeholder="playPassword ? '请输入密码' : '请输入任意内容'"
+						:root-class="useRootClass ? 'input-demo-custom-root' : undefined"
+						:root-style="useRootStyle ? customRootStyle : undefined"
+						:glass="glassSupported ? { enabled: usePreviewGlass } : undefined">
+						<template v-if="playPrepend" #prepend>
+							<mio-icon name="search" class="input-demo-icon" />
+						</template>
+						<template v-if="playAppend" #append>
+							<mio-tag text="校验" color="primary" size="small" round />
+						</template>
+					</mio-input>
+
+					<view class="demo-status-bar">
+						<text v-if="playPassword" class="demo-status-text">密码长度 {{ playText.length }} 字</text>
+						<text v-else class="demo-status-text">当前值：{{ playText || '（空）' }}（{{ playText.length }} 字）</text>
+					</view>
+
+					<view class="demo-controls">
+						<view class="demo-prop-group demo-prop-group-first">
+							<text class="demo-prop-label">尺寸（size）</text>
+							<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">形状（shape）</text>
+							<mio-segmented v-model="playShape" :options="shapeOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
+							<mio-space wrap gap="md">
+								<mio-checkbox v-model:checked="playClearable" label="清除按钮" />
+								<mio-checkbox v-model:checked="playPassword" label="密码模式" />
+								<mio-checkbox v-model:checked="playStrength" label="强度条" />
+								<mio-checkbox v-model:checked="playCount" label="字数统计(16)" />
+								<mio-checkbox v-model:checked="playPrepend" label="前缀图标" />
+								<mio-checkbox v-model:checked="playAppend" label="后缀标签" />
+								<mio-checkbox v-model:checked="playDisabled" label="禁用" />
+								<mio-checkbox v-model:checked="playReadonly" label="只读" />
+							</mio-space>
+						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">外壳样式</text>
+							<mio-space wrap gap="md">
+								<mio-checkbox v-model:checked="useRootClass" label="调低不透明度（root-class）" />
+								<mio-checkbox v-model:checked="useRootStyle" label="收窄输入框（root-style）" />
+								<mio-checkbox v-if="glassSupported" v-model:checked="usePreviewGlass" label="液态玻璃" />
+							</mio-space>
+						</view>
+					</view>
+				</mio-card>
+				<mio-card title="尺寸与形态对照">
+					<mio-space direction="vertical" align="stretch" gap="md">
+						<mio-input v-model="sizeText" size="small" placeholder="small（32px）" clearable />
+						<mio-input v-model="sizeText" placeholder="default（44px）" clearable />
+						<mio-input v-model="sizeText" size="large" placeholder="large（52px）" clearable />
+						<mio-input v-model="sizeText" shape="round" placeholder="round 胶囊输入框" clearable>
+							<template #prepend>
 								<mio-icon name="search" class="input-demo-icon" />
 							</template>
-							<template v-if="playAppend" #append>
-								<mio-tag text="校验" color="primary" size="small" round />
-							</template>
 						</mio-input>
-
-						<view class="demo-status-bar">
-							<text v-if="playPassword" class="demo-status-text">密码长度 {{ playText.length }} 字</text>
-							<text v-else class="demo-status-text">当前值：{{ playText || '（空）' }}（{{ playText.length }} 字）</text>
-						</view>
-
-						<view class="demo-controls">
-							<view class="demo-prop-group demo-prop-group-first">
-								<text class="demo-prop-label">尺寸（size）</text>
-								<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">形状（shape）</text>
-								<mio-segmented v-model="playShape" :options="shapeOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<mio-space wrap gap="md">
-									<mio-space-item><mio-checkbox v-model:checked="playClearable" label="清除按钮" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playPassword" label="密码模式" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playStrength" label="强度条" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playCount" label="字数统计(16)" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playPrepend" label="前缀图标" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playAppend" label="后缀标签" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playDisabled" label="禁用" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playReadonly" label="只读" /></mio-space-item>
-								</mio-space>
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">外壳样式</text>
-								<mio-space wrap gap="md">
-									<mio-space-item>
-										<mio-checkbox v-model:checked="useRootClass" label="调低不透明度（root-class）" />
-									</mio-space-item>
-									<mio-space-item>
-										<mio-checkbox v-model:checked="useRootStyle" label="收窄输入框（root-style）" />
-									</mio-space-item>
-									<mio-space-item v-if="glassSupported">
-										<mio-checkbox v-model:checked="usePreviewGlass" label="液态玻璃" />
-									</mio-space-item>
-								</mio-space>
-							</view>
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="尺寸与形态对照">
-						<mio-space direction="vertical" align="stretch" gap="md">
-							<mio-space-item>
-								<mio-input v-model="sizeText" size="small" placeholder="small（32px）" clearable />
-							</mio-space-item>
-							<mio-space-item>
-								<mio-input v-model="sizeText" placeholder="default（44px）" clearable />
-							</mio-space-item>
-							<mio-space-item>
-								<mio-input v-model="sizeText" size="large" placeholder="large（52px）" clearable />
-							</mio-space-item>
-							<mio-space-item>
-								<mio-input v-model="sizeText" shape="round" placeholder="round 胶囊输入框" clearable>
-									<template #prepend>
-										<mio-icon name="search" class="input-demo-icon" />
-									</template>
-								</mio-input>
-							</mio-space-item>
-						</mio-space>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="密码、字数限制与焦点事件" :extra="'blur ' + inputBlurCount + ' 次'">
-						<mio-space direction="vertical" align="stretch" gap="md">
-							<mio-space-item>
-								<mio-input v-model="inputPwd" password :maxlength="12" show-count show-strength
-									placeholder="密码（≤12 位，带实时强度条）" />
-							</mio-space-item>
-							<mio-space-item>
-								<mio-input v-model="inputBlur" password placeholder="输入后失焦触发 @blur"
-									@focus="focusState = '已聚焦'" @blur="onInputBlur" />
-							</mio-space-item>
-						</mio-space>
-						<view class="demo-status-bar">
-							<text class="demo-status-text">密码长度 {{ inputPwd.length }} · 焦点状态：{{ focusState }} · 失焦 {{ inputBlurCount }} 次</text>
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="浮动搜索框（滚动切换液态玻璃）" :extra="resolvedGlass.enabled ? '请求玻璃样式' : '普通样式'">
-						<text class="demo-hint input-hint-top">向下滚动列表超过 {{ GLASS_SCROLL_THRESHOLD }}px 后，顶部悬浮搜索框自动切换为液态玻璃样式。聚焦时延迟到失焦再切换。</text>
-						<text v-if="!glassSupported" class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端保持普通样式。</text>
-						<view class="demo-row input-demo-search-preview">
-							<scroll-view class="input-demo-search-scroll" direction="vertical" @scroll="onSearchScroll">
-								<view class="input-demo-search-results">
-									<view v-for="category in categories" :key="category" class="input-demo-search-result">
-										<text class="input-demo-search-result-text">{{ category }}</text>
-									</view>
+					</mio-space>
+				</mio-card>
+				<mio-card title="密码、字数限制与焦点事件" :extra="'blur ' + inputBlurCount + ' 次'">
+					<mio-space direction="vertical" align="stretch" gap="md">
+						<mio-input v-model="inputPwd" password :maxlength="12" show-count show-strength
+							placeholder="密码（≤12 位，带实时强度条）" />
+						<mio-input v-model="inputBlur" password placeholder="输入后失焦触发 @blur"
+							@focus="focusState = '已聚焦'" @blur="onInputBlur" />
+					</mio-space>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">密码长度 {{ inputPwd.length }} · 焦点状态：{{ focusState }} · 失焦 {{ inputBlurCount }} 次</text>
+					</view>
+				</mio-card>
+				<mio-card title="浮动搜索框（滚动切换液态玻璃）" :extra="resolvedGlass.enabled ? '请求玻璃样式' : '普通样式'">
+					<text class="demo-hint input-hint-top">向下滚动列表超过 {{ GLASS_SCROLL_THRESHOLD }}px 后，顶部悬浮搜索框自动切换为液态玻璃样式。聚焦时延迟到失焦再切换。</text>
+					<text v-if="!glassSupported" class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端保持普通样式。</text>
+					<view class="demo-row input-demo-search-preview">
+						<scroll-view class="input-demo-search-scroll" direction="vertical" @scroll="onSearchScroll">
+							<view class="input-demo-search-results">
+								<view v-for="category in categories" :key="category" class="input-demo-search-result">
+									<text class="input-demo-search-result-text">{{ category }}</text>
 								</view>
-							</scroll-view>
-							<view class="input-demo-search-floating"
-								:class="{ 'input-demo-search-floating-interactive': glassInteractive }">
-								<mio-space class="mio-overflow-visible" direction="vertical" align="stretch" gap="none">
-									<mio-space-item>
-										<mio-input v-model="query" :glass="glass" shape="round" placeholder="搜索组件" clearable>
-											<template #prepend><mio-icon name="search" class="input-demo-icon" /></template>
-										</mio-input>
-									</mio-space-item>
-								</mio-space>
 							</view>
+						</scroll-view>
+						<view class="input-demo-search-floating"
+							:class="{ 'input-demo-search-floating-interactive': glassInteractive }">
+							<mio-space class="mio-overflow-visible" direction="vertical" align="stretch" gap="none">
+								<mio-input v-model="query" :glass="glass" shape="round" placeholder="搜索组件" clearable>
+									<template #prepend><mio-icon name="search" class="input-demo-icon" /></template>
+								</mio-input>
+							</mio-space>
 						</view>
-					</mio-card>
-				</mio-space-item>
+					</view>
+				</mio-card>
 			</mio-space>
 		</view>
 	</view>

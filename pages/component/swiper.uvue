@@ -98,8 +98,8 @@
 					<text class="mio-t-sm mio-c-secondary demo-mt-sm">按住海报右侧短条，上下拖动快速选片。</text>
 					<view class="demo-mt-md">
 						<mio-space direction="vertical" align="stretch" gap="sm">
-							<mio-space-item><mio-checkbox v-model:checked="loop" label="海报首尾相接" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="essential" label="只保留必要动效" /></mio-space-item>
+							<mio-checkbox v-model:checked="loop" label="海报首尾相接" />
+							<mio-checkbox v-model:checked="essential" label="只保留必要动效" />
 						</mio-space>
 					</view>
 				</mio-card>
@@ -147,16 +147,16 @@
 			<view class="demo-section">
 				<mio-card title="翻页设置">
 					<mio-space direction="vertical" align="stretch" gap="md">
-						<mio-space-item><mio-segmented :options="indicators" :model-value="indicator" @update:modelValue="selectIndicator" /></mio-space-item>
-						<mio-space-item><mio-segmented v-model="position" :options="positions" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="draggable" label="拖动指示器选页" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="bounce" label="首尾回弹" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="spaced" label="页间距 12px" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="vertical" label="纵向翻月" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="swipeable" label="允许手势翻页" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="small" label="缩短高度，观察侧边指示器" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="outline" label="窗口描边（root-class）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="narrow" label="窗口宽度 80%（root-style）" /></mio-space-item>
+						<mio-segmented :options="indicators" :model-value="indicator" @update:modelValue="selectIndicator" />
+						<mio-segmented v-model="position" :options="positions" />
+						<mio-checkbox v-model:checked="draggable" label="拖动指示器选页" />
+						<mio-checkbox v-model:checked="bounce" label="首尾回弹" />
+						<mio-checkbox v-model:checked="spaced" label="页间距 12px" />
+						<mio-checkbox v-model:checked="vertical" label="纵向翻月" />
+						<mio-checkbox v-model:checked="swipeable" label="允许手势翻页" />
+						<mio-checkbox v-model:checked="small" label="缩短高度，观察侧边指示器" />
+						<mio-checkbox v-model:checked="outline" label="窗口描边（root-class）" />
+						<mio-checkbox v-model:checked="narrow" label="窗口宽度 80%（root-style）" />
 					</mio-space>
 				</mio-card>
 			</view>

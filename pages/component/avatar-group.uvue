@@ -35,9 +35,9 @@
 				</mio-config-provider>
 				<view class="demo-controls">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="touching" label="间距为 0" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="inheritShape" label="继承头像形状" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="essential" label="仅必要动效" /></mio-space-item>
+						<mio-checkbox v-model:checked="touching" label="间距为 0" />
+						<mio-checkbox v-model:checked="inheritShape" label="继承头像形状" />
+						<mio-checkbox v-model:checked="essential" label="仅必要动效" />
 					</mio-space>
 				</view>
 				<text class="demo-hint">两组共用 52px 尺寸。撤销组内圆形后，成员继承圆角矩形，最后一个文字头像保持直角。</text>
@@ -74,16 +74,16 @@
 				</view>
 				<view class="demo-mt-md">
 					<mio-space gap="sm">
-						<mio-space-item :flex="1"><mio-button block size="small" variant="filled" text="加入" :disabled="teamFull" @click="insert(false)" /></mio-space-item>
-						<mio-space-item :flex="1.5"><mio-button block size="small" variant="filled" text="中间插入" :disabled="teamFull" @click="insert(true)" /></mio-space-item>
-						<mio-space-item :flex="1"><mio-button block size="small" variant="filled" text="移除" :disabled="!team.length" @click="remove" /></mio-space-item>
+						<view class="demo-btn-cell"><mio-button block size="small" variant="filled" text="加入" :disabled="teamFull" @click="insert(false)" /></view>
+						<view class="demo-btn-cell" style="flex-grow: 1.5"><mio-button block size="small" variant="filled" text="中间插入" :disabled="teamFull" @click="insert(true)" /></view>
+						<view class="demo-btn-cell"><mio-button block size="small" variant="filled" text="移除" :disabled="!team.length" @click="remove" /></view>
 					</mio-space>
 				</view>
 				<view class="demo-mt-sm">
 					<mio-space gap="sm">
-						<mio-space-item :flex="1"><mio-button block size="small" variant="text" text="换序" :disabled="team.length <= 1" @click="rotate" /></mio-space-item>
-						<mio-space-item :flex="1.5"><mio-button block size="small" variant="text" color="danger" text="清空" :disabled="!team.length" @click="clearTeam" /></mio-space-item>
-						<mio-space-item :flex="1"><mio-button block size="small" variant="text" text="重置" @click="reset" /></mio-space-item>
+						<view class="demo-btn-cell"><mio-button block size="small" variant="text" text="换序" :disabled="team.length <= 1" @click="rotate" /></view>
+						<view class="demo-btn-cell" style="flex-grow: 1.5"><mio-button block size="small" variant="text" color="danger" text="清空" :disabled="!team.length" @click="clearTeam" /></view>
+						<view class="demo-btn-cell"><mio-button block size="small" variant="text" text="重置" @click="reset" /></view>
 					</mio-space>
 				</view>
 				<text class="demo-hint">{{ mode === 'stack' ? '加入第六人后点计数展开。移除到五人时自动收起。' : '中间插入一位成员，观察跨行补位与末行居中。' }}</text>
@@ -99,9 +99,9 @@
 				</view>
 				<view class="demo-controls">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="badImage" label="模拟坏图" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="narrow" label="窄容器" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="largeCount" label="千人名单" /></mio-space-item>
+						<mio-checkbox v-model:checked="badImage" label="模拟坏图" />
+						<mio-checkbox v-model:checked="narrow" label="窄容器" />
+						<mio-checkbox v-model:checked="largeCount" label="千人名单" />
 					</mio-space>
 				</view>
 				<text class="demo-hint">{{ countHint || (largeCount ? '点 999+ 查看实际隐藏人数。' : '点头像查看昵称，再点一次收起。首张图片加载失败时显示文字。') }}</text>
@@ -145,8 +145,8 @@
 				<text class="demo-hint">按住滑动时计数头像淡出。展开后按下查看昵称，横滑继续浏览。</text>
 				<view class="demo-mt-md">
 					<mio-space direction="vertical" gap="sm">
-						<mio-space-item><mio-checkbox v-model:checked="useClass" label="整组背景（root-class）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="useStyle" label="整组描边（root-style）" /></mio-space-item>
+						<mio-checkbox v-model:checked="useClass" label="整组背景（root-class）" />
+						<mio-checkbox v-model:checked="useStyle" label="整组描边（root-style）" />
 					</mio-space>
 				</view>
 			</mio-card>

@@ -134,9 +134,9 @@ test('TagGroup 组与单项锁定叠加，动态替换后按最新选项拦截',
     assert.deepEqual(events, changes(2, 2))
 })
 
-/** 运行组模板和三个子组件的真实 setup，记录各层最终使用的配置。 */
+/** 运行组模板和两个子组件的真实 setup，记录各层最终使用的配置。 */
 async function mountGroup(t, props, local, app) {
-    const tags = [], spaces = [], items = [], events = []
+    const tags = [], spaces = [], events = []
     async function child(name, instances) {
         const component = await loadComponent(mioSource('components/mio-' + name + '/mio-' + name + '.uvue'),
             { onPageHide() {}, onPageShow() {} })
@@ -154,7 +154,6 @@ async function mountGroup(t, props, local, app) {
     }
     const Group = await view('mio-tag-group/mio-tag-group', {}, {
         'mio-space': await child('space', spaces),
-        'mio-space-item': await child('space-item', items),
         'mio-tag': await child('tag', tags)
     })
     mountConfigTree(t, () => h(Provider, { config: local.value }, () => h(Group, {
@@ -162,7 +161,7 @@ async function mountGroup(t, props, local, app) {
         'onUpdate:modelValue': value => events.push(['update:modelValue', value]),
         onChange: value => events.push(['change', value])
     })), app)
-    return { tags, items, space: spaces[0].state, events }
+    return { tags, space: spaces[0].state, events }
 }
 
 test('TagGroup 原地更换标识时，旧节点的迟到点击不能选中新选项', async t => {
@@ -178,9 +177,10 @@ test('TagGroup 原地更换标识时，旧节点的迟到点击不能选中新�
 
 test('TagGroup 改选只更新相关项，单项锁定不刷新邻项，跨过上限才联动其余项', async t => {
     const props = reactive({ options: options(...Array.from({ length: 50 }, (_, i) => i)), modelValue: 0 })
-    const { tags, items, events } = await mountGroup(t, props, ref({ motion: 'essential' }))
-    const counts = () => items.map(item => item.renders)
+    const { tags, events } = await mountGroup(t, props, ref({ motion: 'essential' }))
+    const counts = () => tags.map(tag => tag.renders)
     const expected = counts()
+    assert.equal(expected.length, 50)
     for (let i = 1; i <= 10; i++) {
         props.modelValue = i
         await nextTick()
@@ -211,16 +211,16 @@ test('TagGroup 外观和间距按选项、实例、局部、应用逐级撤销�
     const app = ref({ tag: { color: 'primary', size: 'small' }, space: { gap: 'xs' } })
     const local = ref({ tag: { color: 'purple', variant: 'outlined', size: 'large', round: true, opticalAlignment: false },
         space: { gap: ['md', 6] }, motion: 'essential' })
-    const { tags, items, space, events } = await mountGroup(t, props, local, app)
+    const { tags, space, events } = await mountGroup(t, props, local, app)
     const read = ({ state: s }) => [s.size.value, s.color.value, s.round.value, s.variant.value, s.hasCheck.value]
-    const gap = () => items[0].state.resolvedRootStyle.value
+    const gap = () => space.spacing.value
     assert.deepEqual(read(tags[0]), ['small', '', false, 'solid', false])
     assert.deepEqual(read(tags[1]), ['small', 'success', true, 'solid', true])
     assert.equal(tags[0].input.icon, 'star')
     assert.match(tags[0].state.labelLayout.value.style, /white-space:normal/)
     assert.equal(tags[0].state.essential.value, true)
     assert.equal(tags[1].state.opticalAlignment.value, false)
-    assert.deepEqual(gap(), { marginLeft: '0px', marginTop: '0px', flexShrink: 1 })
+    assert.deepEqual(gap(), { columnGap: '0px', rowGap: '0px' })
     assert.ok(space.layoutClasses.value.includes('mio-space-justify-center'))
     assert.ok(space.layoutClasses.value.includes('mio-space-wrap'))
     props.options[0] = { label: '新标题', value: 0 }
@@ -232,24 +232,24 @@ test('TagGroup 外观和间距按选项、实例、局部、应用逐级撤销�
     for (const key of ['size', 'round', 'variant', 'color', 'gap', 'showCheck']) delete props[key]
     await nextTick()
     assert.deepEqual(read(tags[0]), ['large', 'purple', true, 'outlined', false])
-    assert.deepEqual(gap(), { marginLeft: '12px', marginTop: '6px', flexShrink: 1 })
+    assert.deepEqual(gap(), { columnGap: '12px', rowGap: '6px' })
     local.value = undefined
     await nextTick()
     assert.deepEqual(read(tags[1]), ['small', 'primary', false, 'filled', false])
-    assert.equal(gap().marginLeft, '4px')
+    assert.equal(gap().columnGap, '4px')
     app.value = {}
     await nextTick()
     assert.deepEqual(read(tags[1]), ['medium', '', false, 'filled', false])
-    assert.deepEqual(gap(), { marginLeft: '8px', marginTop: '8px', flexShrink: 1 })
+    assert.deepEqual(gap(), { columnGap: '8px', rowGap: '8px' })
     assert.deepEqual(events, [])
 })
 
 test('TagGroup 子项点击只上报一次，数量和锁定状态即时传给 Tag，玻璃回退后恢复间距', async t => {
     const props = reactive({ options: options('A', 'B'), multiple: true, max: 1, glass: { enabled: true, interactive: true } })
-    const { tags, events, items } = await mountGroup(t, props, ref({ motion: 'essential' }))
+    const { tags, events } = await mountGroup(t, props, ref({ motion: 'essential' }))
     const click = i => tags[i].state.onBodyClick({ stopPropagation() {} })
     assert.equal(tags[0].state.glassInteractive.value, true)
-    assert.equal(items[0].state.resolvedRootStyle.value.marginBottom, '4px')
+    assert.equal(tags[0].input.rootStyle?.marginBottom, '4px')
     click(0)
     click(1)
     assert.deepEqual(events, changes(['A']))
@@ -263,7 +263,7 @@ test('TagGroup 子项点击只上报一次，数量和锁定状态即时传给 T
     props.readonly = true
     props.glass = undefined
     await nextTick()
-    assert.equal(items[0].state.resolvedRootStyle.value.marginBottom, undefined)
+    assert.equal(tags[0].input.rootStyle?.marginBottom, undefined)
     assert.equal(tags[0].input.readonly, true)
     click(0)
     assert.deepEqual(events, changes(['A']))

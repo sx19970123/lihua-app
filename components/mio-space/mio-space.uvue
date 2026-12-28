@@ -1,15 +1,14 @@
 <template>
-	<view class="mio-space" :class="[props.inline ? 'mio-space-inline' : 'mio-space-fill', props.rootClass]" :style="resolvedRootStyle">
-		<view class="mio-space-layout" :class="layoutClasses" :style="spacing.layout">
-			<slot />
-		</view>
+	<view class="mio-space" :class="[layoutClasses, props.inline ? 'mio-space-inline' : 'mio-space-fill', props.rootClass]"
+		:style="[resolvedRootStyle, spacing]">
+		<slot />
 	</view>
 </template>
 
 <script setup lang="ts">
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
-	import { resolveSpaceLayout, SPACE_LAYOUT_KEY } from '@/shared/mio/space-context'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { spaceGapStyle } from './core/gap'
 	import type { MioSpaceProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -29,23 +28,13 @@
 		props.wrap && props.direction === 'horizontal' ? 'mio-space-wrap' : ''
 	])
 
-	const spacing = computed(() => resolveSpaceLayout(props.gap ?? config.get('gap') ?? 'sm', props))
-	provide(SPACE_LAYOUT_KEY, spacing)
+	const spacing = computed(() => spaceGapStyle(props.gap ?? config.get('gap') ?? 'sm', props.direction, props.wrap))
 </script>
 
 <style lang="scss">
-	.mio-space {
-		overflow: visible;
-		flex-direction: column;
-	}
-
+	.mio-space { overflow: visible; }
 	.mio-space-fill { width: 100%; }
 	.mio-space-inline { align-self: flex-start; }
-
-	.mio-space-layout {
-		overflow: visible;
-		flex-grow: 1;
-	}
 
 	.mio-space-horizontal { flex-direction: row; }
 	.mio-space-vertical { flex-direction: column; }

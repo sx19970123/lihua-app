@@ -17,15 +17,15 @@
 				<mio-segmented v-model="display" :options="displays" size="small" />
 				<view class="demo-prop-group">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="small" label="局部小号" size="small" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="details" label="辅助说明" size="small" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="longText" label="长文案" size="small" /></mio-space-item>
+						<mio-checkbox v-model:checked="small" label="局部小号" size="small" />
+						<mio-checkbox v-model:checked="details" label="辅助说明" size="small" />
+						<mio-checkbox v-model:checked="longText" label="长文案" size="small" />
 					</mio-space>
 				</view>
 				<view class="demo-prop-group">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="tinted" label="底色（root-class）" size="small" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="narrow" label="收窄（root-style）" size="small" /></mio-space-item>
+						<mio-checkbox v-model:checked="tinted" label="底色（root-class）" size="small" />
+						<mio-checkbox v-model:checked="narrow" label="收窄（root-style）" size="small" />
 					</mio-space>
 				</view>
 			</mio-card>

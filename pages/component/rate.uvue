@@ -40,8 +40,8 @@
 				</view>
 				<view class="demo-mt-sm">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="clearable" size="small" label="再次点选清空" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="swipeable" size="small" label="允许滑动" /></mio-space-item>
+						<mio-checkbox v-model:checked="clearable" size="small" label="再次点选清空" />
+						<mio-checkbox v-model:checked="swipeable" size="small" label="允许滑动" />
 					</mio-space>
 				</view>
 				<text class="demo-hint">点星星左半侧选半星，右半侧选整星。</text>
@@ -100,16 +100,16 @@
 					<mio-segmented v-model="sampleSize" :options="sizes" size="small" />
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="animated" size="small" label="动效" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="haptic" size="small" label="轻震" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="burst" size="small" label="小星星" :disabled="!animated" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="fullOnly" size="small" label="仅满分散出" :disabled="!animated || !burst" /></mio-space-item>
+							<mio-checkbox v-model:checked="animated" size="small" label="动效" />
+							<mio-checkbox v-model:checked="haptic" size="small" label="轻震" />
+							<mio-checkbox v-model:checked="burst" size="small" label="小星星" :disabled="!animated" />
+							<mio-checkbox v-model:checked="fullOnly" size="small" label="仅满分散出" :disabled="!animated || !burst" />
 						</mio-space>
 					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="outline" size="small" label="描边（root-class）" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="dim" size="small" label="变淡（root-style）" /></mio-space-item>
+							<mio-checkbox v-model:checked="outline" size="small" label="描边（root-class）" />
+							<mio-checkbox v-model:checked="dim" size="small" label="变淡（root-style）" />
 						</mio-space>
 					</view>
 				</view>

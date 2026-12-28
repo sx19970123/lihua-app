@@ -362,10 +362,10 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 
 ## 逐组件进度
 
-按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)保留原有 60 个组件的编号。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。原有组件中 58 个随包发布，含提前接入的 PopoverTrigger。ButtonMenu 和 ContextMenu 仍在愿望池。新增组件以[发布清单](../scripts/mio-components.json)为准。
+按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)保留原有 60 个组件的编号。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。原有组件中 57 个随包发布，含提前接入的 PopoverTrigger。ButtonMenu 和 ContextMenu 仍在愿望池。新增组件以[发布清单](../scripts/mio-components.json)为准。
 
 - 批次列对应本轮打磨，适配状态只反映配置进度。四个试点保留原验证记录，Button 与 Avatar 在第 5 批复测，AvatarGroup 在第 7 批，Switch 在第 13 批。
-- SpaceItem 使用父级 Space 的间距，TagGroup 复用 Tag 和 Space 的偏好，两者均无独立配置。其余组件的候选字段见下表。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
+- TagGroup 复用 Tag 和 Space 的偏好，无独立配置。其余组件的候选字段见下表。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
 - 中档在现有三档 Props 中通常叫 `default`，配置中叫 `medium`。不传时保留组件默认行为，尤其是数值尺寸和自适应布局。禁用、只读默认关闭，组内约束单列。未指定 `motion`、`frameRate` 时保留当前动效与刷新策略。
 - 颜色默认值指现有表现。四个语义色由公共 `theme` 提供，背景、灰阶等沿用现有 Token。组件自己的颜色字段按其原有规则解释。
 - 从表内候选中选择实际生效的字段。能力增强或动效迁移改变候选范围时，先更新本行并记录依据。实例数据、事件、回调、插槽、根节点样式、播放实例、驱动节点以及原生或玻璃选项统一排除，末列另列易混项。
@@ -374,8 +374,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `icon` | 1 | Codex-Icon · 2026-12-21 | `motion` `frameRate` | `opticalAlignment` | 默认光学对齐。essential 停止连续旋转，起播读取刷新率 | 待验证 | [已验证逐层撤销和 Chrome 播放偏好](./mio-component-polish.md#icon-初评)，待真机与组合回归。排除 name、字库、颜色、具体字号及 rotate、flip、spin |
 | `divider` | 1 | Codex-Divider · 2026-12-22 | — | `type` `hairline` | 默认 solid、细线，文字居中 | 待验证 | [覆盖与撤销](./mio-component-polish.md#divider-分割线)已验证，待真机回归。排除方向、位置、边距、文案、插槽与溢出策略。滚动偏好由 Text 读取 |
-| `space` | 1 | Codex-Space · 2026-12-22 | — | `gap` | 默认 sm，横向起始对齐 | 待验证 | [单值与双轴间距整体继承](./mio-component-polish.md#space-与-spaceitem)，已测显式 0、嵌套覆盖和撤销，待真机。排除方向、换行、对齐与 inline |
-| `space-item` | 1 | Codex-Space · 2026-12-22 | — | — | 间距来自最近的 Space | 已完成 | 无需独立配置。[子项复用父组样式](./mio-component-polish.md#space-与-spaceitem)，权重和根样式由实例决定 |
+| `space` | 1 | Codex-Space · 2026-12-22 | — | `gap` | 默认 sm，横向起始对齐 | 待验证 | [单值与双轴间距整体继承](./mio-component-polish.md#space-间距布局)，已测显式 0、嵌套覆盖和撤销，待真机。排除方向、换行、对齐与 inline |
 | `badge` | 2 | Codex-Badge · 2026-12-24 | `motion` `frameRate` | `max` `showZero` `bordered` | 上限 99，隐藏零值，默认无描边 | 待验证 | [覆盖与撤销](./mio-component-polish.md#badge-徽标)保留显式 0 和 false，待真机。位置、偏移、颜色、内容和圆点由实例控制 |
 | `tag` | 2 | Codex-Tag · 2026-12-24 | `size` `round` `motion` | `variant` `color` `opticalAlignment` | 中档，标准圆角，filled，默认空色，光学对齐开启 | [待验证](./mio-component-polish.md#tag-标签) | 排除内容、选择、关闭、显隐与锁定状态。空色、false、局部与应用平台配置逐层撤销通过。数值轨道不请求刷新率 |
 | `tag-group` | 2 | Codex-TagGroup · 2026-12-24 | — | — | Tag 的默认外观和动效，Space 的默认间距，自动换行、起始对齐 | [复用已有配置](./mio-component-polish.md#taggroup-标签组) | 按选项、组、局部、应用逐级覆盖与撤销。无独立配置键，选择、数量限制、锁定和对齐由实例决定 |

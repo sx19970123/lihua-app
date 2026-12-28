@@ -4,97 +4,87 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="交互预览" :extra="paused ? '已暂停' : '旋转中'">
-						<view class="demo-stage loading-preview-stage" :class="colorKey === 'white' ? 'loading-preview-dark' : ''">
-							<mio-loading :size="sizeNum" :primary="colorKey === 'primary'" :color="customColor" :paused="paused"
-								:root-class="outlineSpinner ? 'loading-demo-outline' : undefined" :root-style="dimSpinner ? dimStyle : undefined" />
-							<text class="mio-t-sm demo-mt-sm"
-								:class="colorKey === 'white' ? 'loading-text-inverse' : 'mio-c-secondary'">size = {{ sizeNum }}px · {{ colorLabel }}</text>
-						</view>
+				<mio-card title="交互预览" :extra="paused ? '已暂停' : '旋转中'">
+					<view class="demo-stage loading-preview-stage" :class="colorKey === 'white' ? 'loading-preview-dark' : ''">
+						<mio-loading :size="sizeNum" :primary="colorKey === 'primary'" :color="customColor" :paused="paused"
+							:root-class="outlineSpinner ? 'loading-demo-outline' : undefined" :root-style="dimSpinner ? dimStyle : undefined" />
+						<text class="mio-t-sm demo-mt-sm"
+							:class="colorKey === 'white' ? 'loading-text-inverse' : 'mio-c-secondary'">size = {{ sizeNum }}px · {{ colorLabel }}</text>
+					</view>
 
-						<view class="demo-controls">
-							<view class="demo-prop-group demo-prop-group-first">
-								<text class="demo-prop-label">尺寸（size / px）</text>
-								<mio-segmented v-model="sizeStr" :options="sizeOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">指示色（primary / color）</text>
-								<mio-tag-group v-model="colorKey" :options="colorOptions" size="small" round />
-							</view>
-							<view class="demo-prop-group">
-								<mio-space wrap gap="md">
-									<mio-space-item><mio-checkbox v-model:checked="outlineSpinner" label="外壳描边（root-class）" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="dimSpinner" label="降低不透明度（root-style）" /></mio-space-item>
-								</mio-space>
-							</view>
-							<view class="demo-prop-group">
-								<mio-checkbox v-model:checked="paused" label="暂停预览（paused）" />
-							</view>
+					<view class="demo-controls">
+						<view class="demo-prop-group demo-prop-group-first">
+							<text class="demo-prop-label">尺寸（size / px）</text>
+							<mio-segmented v-model="sizeStr" :options="sizeOptions" size="small" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="尺寸与色彩对照">
-						<text class="demo-prop-label">{{ localColor ? '局部指示色' : '默认文本色' }}（16 / 20 / 24 / 32px）</text>
-						<mio-config-provider :config="localColor ? loadingConfig : undefined">
-							<view class="loading-row">
-								<view v-for="s in [16, 20, 24, 32]" :key="s" class="loading-cell">
-									<view class="loading-box">
-										<mio-loading :size="s" />
-									</view>
-									<text class="mio-t-2xs mio-c-tertiary">{{ s }}px</text>
-								</view>
-							</view>
-						</mio-config-provider>
-						<mio-checkbox v-model:checked="localColor" label="使用局部颜色（仅上方四个）" />
-
-						<text class="demo-prop-label demo-mt-md">主色与自定义色</text>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">指示色（primary / color）</text>
+							<mio-tag-group v-model="colorKey" :options="colorOptions" size="small" round />
+						</view>
+						<view class="demo-prop-group">
+							<mio-space wrap gap="md">
+								<mio-checkbox v-model:checked="outlineSpinner" label="外壳描边（root-class）" />
+								<mio-checkbox v-model:checked="dimSpinner" label="降低不透明度（root-style）" />
+							</mio-space>
+						</view>
+						<view class="demo-prop-group">
+							<mio-checkbox v-model:checked="paused" label="暂停预览（paused）" />
+						</view>
+					</view>
+				</mio-card>
+				<mio-card title="尺寸与色彩对照">
+					<text class="demo-prop-label">{{ localColor ? '局部指示色' : '默认文本色' }}（16 / 20 / 24 / 32px）</text>
+					<mio-config-provider :config="localColor ? loadingConfig : undefined">
 						<view class="loading-row">
-							<view class="loading-cell">
+							<view v-for="s in [16, 20, 24, 32]" :key="s" class="loading-cell">
 								<view class="loading-box">
-									<mio-loading :size="22" primary />
+									<mio-loading :size="s" />
 								</view>
-								<text class="mio-t-2xs mio-c-tertiary">primary</text>
-							</view>
-							<view class="loading-cell">
-								<view class="loading-box">
-									<mio-loading :size="22" color="#ef4444" />
-								</view>
-								<text class="mio-t-2xs mio-c-tertiary">危险红</text>
-							</view>
-							<view class="loading-cell">
-								<view class="loading-box">
-									<mio-loading :size="22" color="#22c55e" />
-								</view>
-								<text class="mio-t-2xs mio-c-tertiary">成功绿</text>
-							</view>
-							<view class="loading-cell">
-								<view class="loading-box loading-box-solid">
-									<mio-loading :size="20" color="#ffffff" />
-								</view>
-								<text class="mio-t-2xs mio-c-tertiary">深底反白</text>
+								<text class="mio-t-2xs mio-c-tertiary">{{ s }}px</text>
 							</view>
 						</view>
-						<text class="demo-hint">iOS 系统雪花为非矢量图形，建议尺寸不超过 37px。</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="常见搭配场景">
-						<mio-space wrap gap="md" align="center">
-							<mio-space-item>
-								<mio-button text="加载中" loading />
-							</mio-space-item>
-							<mio-space-item>
-								<mio-button text="提交中" variant="filled" loading />
-							</mio-space-item>
-						</mio-space>
-						<view class="loading-inline-row demo-mt-md">
-							<mio-loading :size="16" primary />
-							<text class="mio-t-base mio-c-secondary loading-inline-text">正在同步数据…</text>
+					</mio-config-provider>
+					<mio-checkbox v-model:checked="localColor" label="使用局部颜色（仅上方四个）" />
+
+					<text class="demo-prop-label demo-mt-md">主色与自定义色</text>
+					<view class="loading-row">
+						<view class="loading-cell">
+							<view class="loading-box">
+								<mio-loading :size="22" primary />
+							</view>
+							<text class="mio-t-2xs mio-c-tertiary">primary</text>
 						</view>
-					</mio-card>
-				</mio-space-item>
+						<view class="loading-cell">
+							<view class="loading-box">
+								<mio-loading :size="22" color="#ef4444" />
+							</view>
+							<text class="mio-t-2xs mio-c-tertiary">危险红</text>
+						</view>
+						<view class="loading-cell">
+							<view class="loading-box">
+								<mio-loading :size="22" color="#22c55e" />
+							</view>
+							<text class="mio-t-2xs mio-c-tertiary">成功绿</text>
+						</view>
+						<view class="loading-cell">
+							<view class="loading-box loading-box-solid">
+								<mio-loading :size="20" color="#ffffff" />
+							</view>
+							<text class="mio-t-2xs mio-c-tertiary">深底反白</text>
+						</view>
+					</view>
+					<text class="demo-hint">iOS 系统雪花为非矢量图形，建议尺寸不超过 37px。</text>
+				</mio-card>
+				<mio-card title="常见搭配场景">
+					<mio-space wrap gap="md" align="center">
+						<mio-button text="加载中" loading />
+						<mio-button text="提交中" variant="filled" loading />
+					</mio-space>
+					<view class="loading-inline-row demo-mt-md">
+						<mio-loading :size="16" primary />
+						<text class="mio-t-base mio-c-secondary loading-inline-text">正在同步数据…</text>
+					</view>
+				</mio-card>
 			</mio-space>
 		</view>
 	</view>

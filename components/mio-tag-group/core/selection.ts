@@ -43,7 +43,7 @@ export function useTagGroupSelection(props: Readonly<MioTagGroupProps>, submit: 
 
 	const atMax = computed(() => atLimit(false, selected.value.size))
 	const atMin = computed(() => atLimit(true, selected.value.size))
-	// 只在选项列表变化时重建行。插槽按项读取选中态，改选不重建整组 SpaceItem。
+	// 只在选项列表变化时重建行，改选时保留其他标签的输入。
 	const uniqueOptions = computed(() => Array.from(options.value, ([value, option]) => {
 		const checked = computed(() => selected.value.has(value))
 		return {

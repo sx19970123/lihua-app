@@ -15,6 +15,8 @@
 - 鸿蒙为编译器生成工程和 UTS 插件产物，另有 19 项 ETS 逻辑测试。未运行 DevEco 的 CompileArkTS、HAP 打包、签名或设备绘制。尚需用[规则版本 3](https://doc.dcloud.net.cn/uni-app-x/app-vapor.html#compiler-rule-version)的自定义基座验证插件加载和冷启动。
 - Web 使用 macOS 无头 Edge 159.0.4402.72、390 × 844、DPR 2，模拟触摸和鼠标滚轮。微信使用开发者工具、基础库 3.18.1。均待真机验证，尤其是移动 Safari、原生手势和能耗。
 
+2026-12-29，Space 移除单项组件后，完整包为 59 个组件、664 个文件，Motion 独立包仍为 106 个文件。上表记录首次升级时的安装验证。
+
 ## 1　App 离屏检测
 
 [共享可见性逻辑](../shared/mio/progress/visibility.ts)在播放期间优先使用 [uni.createIntersectionObserver](https://doc.dcloud.net.cn/uni-app-x/api/create-intersection-observer.html)。按组件实例观察，首次等待最多 500ms。API 缺失、创建异常、首报超时或比例无效时先断开，再恢复原来的共享量测。换节点、停播和卸载会作废旧回调。[旋转图标用例](../scripts/mio-tests/icon-spin.mjs)覆盖首报、离屏、重入、异常和释放。
@@ -59,7 +61,7 @@
 - [应用级默认值](./mio-ui.md#在新项目里使用)由宿主选择开启。本仓库在 Vapor 用 `:root`，VDOM 继续用 `page`。独立安装默认 `page`，内置 `--uni-*` 配色映射须单独开启。避免在 App 变量里再引用 `var()`。[主题脚本](../scripts/theme.mjs)从同一份明暗色板输出色值。
 - 临时工程同时开启两项，Android、iOS 模拟器上局部宽度 120 → 52 → 120px，第二页切暗色后返回，缓存页保持暗色。两种 Web 模式验证明暗主色和覆盖撤销。微信已核对生成的 `page` 规则，尚未验证每种原生控件是否消费映射变量。
 - 独立 UI 包在两个 App 模拟器按浅色 → 深色 → 跟随系统 → 深色 → 浅色复测。输入框、验证码和步进器延迟回填后可清空，分别能聚焦，禁用输入框点击不弹键盘。Button、Loading 和内置 WheelPicker 随主题更新，滚轮保持选中「上海」。深色下拉刷新只发 1 次，完成后提示收起。Avatar 在对象式绑定和动态插槽之间切换后恢复原文字。
-- [Space](../components/mio-space/README.md)新增可选 `native-gap`，TagGroup 已启用。实测 5.41 的 Android 和 iOS 模拟器中，换行、竖排、嵌套和动态改值生效，244px 宽两项等分时，间距 12 → 24px，单项 116 → 110px。Web Vapor 首次启用时只探测一次真实 Flex 间距，[Safari 14 仅支持 Grid 间距](https://webkit.org/blog/11648/new-webkit-features-in-safari-14-1/)。旧基座及未验证平台保留外边距。
+- [Space](../components/mio-space/README.md) 在 5.41 直接使用 Flex 行列间距。TagGroup 和示例页直接放置子项。2026-12-29 复测 Android 15 与 iOS 27.2 模拟器、微信开发者工具及 Web 两种渲染模式，横排、换行、竖排和分宽通过。鸿蒙已编译，运行待验。详见[实验页](../pages/laboratory/space-gap.uvue)和[跨端记录](../skills/cross-platform-pitfalls/references/shared.md#space-的换行与内容尺寸)。
 - 两个 App 模拟器的基础布局对照里，260px 容器的 30% 最小宽度与 50% 最大宽度分别为 78px、130px。Grid 和 Flex 的 16px 间距可量得。暂不批量替换含动态文本、插槽和锚点测量的布局。
 - [盒模型对照](../skills/cross-platform-pitfalls/references/shared.md#①-相同行高差出上下内边距之和)中，横排最小高度 38px 加上下各 8px 的总高度从旧记录的 54px 变成 38px。两端 Tabs、组内单选与复选常规触区实测 44px，紧凑单选与复选 32px，近下边缘点击生效。单选组依次添加类、叠加内联样式、撤销类、撤销样式，实测高度 44 → 54 → 65 → 65 → 44px。
 

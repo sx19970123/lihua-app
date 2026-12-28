@@ -194,17 +194,17 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 ### 间距布局
 
-[Space 与 SpaceItem](../components/mio-space/README.md) 默认横排，占满父级宽度，间距 8px。每个独立排列的内容用一个 SpaceItem 包住。下面的标签在空间不足时换行，水平间距 12px、行距 6px。
+[Space](../components/mio-space/README.md) 用 Flex 的行列间距排列直接子项。默认横排，占满父级宽度，间距 8px。下面的标签在空间不足时换行，水平间距 12px、行距 6px。
 
 ```vue
 <mio-space wrap :gap="['md', 6]">
-  <mio-space-item v-for="name in names" :key="name">
-    <mio-tag :text="name" />
-  </mio-space-item>
+  <mio-tag v-for="name in names" :key="name" :text="name" />
 </mio-space>
 ```
 
-用 `direction="vertical"` 竖排，用 `inline` 让整组按内容定宽。普通横排时给两个 SpaceItem 都设置 `:flex="1"` 即可平分余宽。[交互示例](../pages/component/space.uvue)可切换间距、换行、对齐、外壳样式和局部配置。
+用 `direction="vertical"` 竖排，用 `inline` 让整组按内容定宽。普通横排时，给两个直接子项设置 `flex: 1; min-width: 0` 即可平分余宽。[交互示例](../pages/component/space.uvue)可切换间距、换行、对齐、外壳样式和局部配置。
+
+迁移到使用 uni-app x 5.41 原生间距的新版 Space 时，删除 `mio-space-item` 和 `native-gap`。把循环、条件、键和单项样式移到实际子项。需要同一列容纳多个节点或给铺满宽度的按钮分配列宽时，使用普通 `view`，详见[分配宽度](../components/mio-space/README.md#分配宽度)。
 
 ### 折叠容器
 
@@ -366,7 +366,7 @@ const visible = ref(true)
 ```
 
 - **选择与关闭**　点可选主体依次发出 `update:checked(next)`、`change(next)`，每次请求各一次。选中外观跟随 `checked` 回写，外部赋值不触发事件。普通标签保留父容器的点击。点 × 不切换选中状态。需要确认时，在 `close` 回调中确认后再修改 `show`。
-- **显隐与锁定**　`show` 默认开启，首次挂载直接呈现。改为 `false` 后立即停止交互，退场结束时移除内部视图。重新显示可打断退场。父级 `v-if` 直接卸载，不保留过渡。外层的 SpaceItem 仍由调用方管理。`disabled` 降低不透明度，`readonly` 保留正常外观。两者都禁止选择与关闭。
+- **显隐与锁定**　`show` 默认开启，首次挂载直接呈现。改为 `false` 后立即停止交互，退场结束时移除内部视图。重新显示可打断退场。父级 `v-if` 直接卸载，不保留过渡。如需额外的布局容器，应同步控制其显隐，避免空项占位。`disabled` 降低不透明度，`readonly` 保留正常外观。两者都禁止选择与关闭。
 - **外观**　`size` 取 `small | medium | large`，默认中档。`variant` 取 `filled | outlined | solid`，默认淡底。可用 `round`、`color` 和 `optical-alignment` 设置胶囊、颜色和光学对齐。渐变仅用于普通实底。`root-class`、`root-style` 作用于普通或玻璃外壳。
 - **内容**　默认省略超长的 `text`，开启 `wrap` 允许换行。默认插槽收到 `{ checked, disabled, readonly }`，替换文字并自行处理排版。前置 `icon` 可用 `#icon="{ iconSize }"` 替换。`show-check` 为可选标签预留对勾，切换时宽度不变。可在[标签示例](../pages/component/tag.uvue)查看自定义收藏数、长文与配置撤销。
 
@@ -511,7 +511,7 @@ const genres = [
 | 辅助说明 | `description` 默认留空，可以配合 `text=""` 单独使用 | `#description` 替换说明 |
 | 操作 | 默认没有按钮，点击行为由页面处理 | 默认插槽 `#default`，可以直接放按钮 |
 
-- 图形与文字间隔 8px，主句与说明间隔 4px，操作与上方内容间隔 16px。内置文字居中换行，空白文案不占位。自定义插槽的字体、颜色和内容由页面决定。多个按钮可用 [`mio-space` 和 `mio-space-item`](../pages/component/space.uvue) 配合 `justify="center" wrap gap="sm"` 居中换行。
+- 图形与文字间隔 8px，主句与说明间隔 4px，操作与上方内容间隔 16px。内置文字居中换行，空白文案不占位。自定义插槽的字体、颜色和内容由页面决定。多个按钮可用 [`mio-space`](../pages/component/space.uvue) 配合 `justify="center" wrap gap="sm"` 居中换行。
 - `icon` 接受 [Mio 图标名](../components/mio-icon/glyphs.ts) 或 `family:name`，传空字符串隐藏图标。图片按原比例显示，失败时在原位置显示当前图标。没有可用图标时收起图形区。[三张示例插画](../pages/component/static/empty/)和 [SVG 源稿](./empty-design/)仅供页面选用，组件包不带插画。
 - 默认图标 48px，图片区域最大 128×96px。选择面板或短列表可用 `size="small"`，图标 32px，图片区域最大 96×72px。支持[应用和局部配置](#应用与局部配置)的 `empty.size` 与公共 `size`，实例优先。`large` 和旧实例值 `default` 使用 `medium` 布局。
 - 已声明的插槽优先，即使内容被隐藏也不会自动改用同名属性。微信小程序需要在自定义内容和内置图文间切换时，分别使用带插槽与不带插槽的组件分支，见[条件插槽说明](../skills/cross-platform-pitfalls/references/weixin.md#条件默认插槽与图片换源)。
@@ -1166,7 +1166,7 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 
 **Space 默认间距**
 
-`createMio({ space: { gap: 'md' } })` 给省略 `gap` 的 [Space](#间距布局) 和[标签组](#标签组)设置 12px 默认间距。局部 Provider 可用 `{ space: { gap: [16, 6] } }` 整体覆盖水平与垂直间距。显式 `:gap="0"` 和 `gap="none"` 均保留零间距，改回 `undefined` 恢复继承。SpaceItem 的间距来自最近的 Space。
+`createMio({ space: { gap: 'md' } })` 给省略 `gap` 的 [Space](#间距布局) 和[标签组](#标签组)设置 12px 默认间距。局部 Provider 可用 `{ space: { gap: [16, 6] } }` 整体覆盖水平与垂直间距。显式 `:gap="0"` 和 `gap="none"` 均保留零间距，改回 `undefined` 恢复继承。嵌套的 Space 各自读取配置。
 
 **Button 可配置项**
 

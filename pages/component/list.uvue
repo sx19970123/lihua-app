@@ -33,20 +33,20 @@
 			<view class="demo-section">
 				<mio-card title="分组设置">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="icons" label="图标" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="values" label="右侧值" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="arrows" label="箭头" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="feedback" label="按压" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="lines" label="分隔线" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="flush" label="分隔线顶格" /></mio-space-item>
+						<mio-checkbox v-model:checked="icons" label="图标" />
+						<mio-checkbox v-model:checked="values" label="右侧值" />
+						<mio-checkbox v-model:checked="arrows" label="箭头" />
+						<mio-checkbox v-model:checked="feedback" label="按压" />
+						<mio-checkbox v-model:checked="lines" label="分隔线" />
+						<mio-checkbox v-model:checked="flush" label="分隔线顶格" />
 					</mio-space>
 					<view class="demo-prop-group">
 						<text class="demo-prop-label">仅修改账号分组和个人资料行</text>
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="outline" label="描边" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="narrow" label="收窄" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="tint" label="行底色" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="compact" label="紧凑行" /></mio-space-item>
+							<mio-checkbox v-model:checked="outline" label="描边" />
+							<mio-checkbox v-model:checked="narrow" label="收窄" />
+							<mio-checkbox v-model:checked="tint" label="行底色" />
+							<mio-checkbox v-model:checked="compact" label="紧凑行" />
 						</mio-space>
 					</view>
 				</mio-card>

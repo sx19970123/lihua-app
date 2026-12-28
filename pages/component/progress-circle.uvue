@@ -81,9 +81,9 @@
 					<mio-slider v-model="pagesRead" :max="totalPages" />
 				</view>
 				<mio-space wrap gap="md">
-					<mio-space-item><mio-checkbox v-model:checked="showValue" label="显示百分比" size="small" /></mio-space-item>
-					<mio-space-item><mio-checkbox v-model:checked="tinted" label="底色（root-class）" size="small" /></mio-space-item>
-					<mio-space-item><mio-checkbox v-model:checked="dimmed" label="淡化（root-style）" size="small" /></mio-space-item>
+					<mio-checkbox v-model:checked="showValue" label="显示百分比" size="small" />
+					<mio-checkbox v-model:checked="tinted" label="底色（root-class）" size="small" />
+					<mio-checkbox v-model:checked="dimmed" label="淡化（root-style）" size="small" />
 				</mio-space>
 			</mio-card>
 		</view>

@@ -1,60 +1,62 @@
-# Space 与 SpaceItem
+# Space 间距布局
 
-用 [mio-space](./types.ts) 排列一组内容，每个独立排列的单元放进一个 [mio-space-item](../mio-space-item/types.ts)。默认横排、靠起点、不换行，整组占满父级宽度，项间距为 8px。
+[mio-space](./types.ts) 是一个 Flex 容器。直接放入按钮、标签、文本或其他节点，默认横排、靠起点、不换行，占满父级宽度，相邻项间距为 8px。
 
-## 标签换行
+## 直接排列子项
 
 ```vue
 <mio-space wrap :gap="['md', 6]">
-  <mio-space-item v-for="name in names" :key="name">
-    <mio-tag :text="name" />
-  </mio-space-item>
+  <mio-tag v-for="name in names" :key="name" :text="name" round />
 </mio-space>
 ```
 
-上例在同一行的标签之间留 12px，两行之间留 6px。第一项与最后一项没有额外的外侧留白。动态增删时把 `v-for` 或 `v-if` 放在 SpaceItem 上，避免保留空项。
+同一行的标签之间留 12px，两行之间留 6px。容器边缘没有额外留白。把 `v-for`、`v-if` 和 `key` 放在实际参与排列的节点上，增删时由 Flex 重新排布。
 
 | 写法 | 效果 |
 | --- | --- |
 | `gap="none"`、`gap="xs"`、`gap="sm"`、`gap="md"`、`gap="lg"`、`gap="xl"` | 依次为 0、4、8、12、16、20px |
-| `:gap="10"` | 用像素数指定间距，允许小数，负值按 0 处理 |
-| `:gap="[12, 'xs']"` | 始终按水平、垂直排列。单行横排取第一项，竖排取第二项，横排换行时两项都用 |
+| `:gap="10"` | 按像素指定间距，保留小数，负值按 0 处理 |
+| `:gap="[12, 'xs']"` | 依次为水平、垂直间距。单行横排取第一项，竖排取第二项，横排换行时两项都用 |
 
-如果所有直接子项都是 SpaceItem，且没有单独设置左、上外边距，可以加 `native-gap`。在 5.41 及以上的 Android 和 iOS Vapor 基座、实测支持 Flex 间距的 Web Vapor 上，动态改间距只需更新容器的 `row-gap` 和 `column-gap`。Web 首次使用时量一次，后续共用结果。其他环境和未指定此属性时沿用外边距补偿。
+## 分配宽度
 
-这个开关只影响当前 Space。嵌套的 Space 各自决定是否启用。TagGroup 内部已启用，调用方无需额外设置。
-
-## 两个按钮等宽
+普通横排中，给直接子项设置 `flex-grow` 和 `flex-basis: 0px`，按权重分配扣除间距和固定项后的余宽。按钮自身需要占满分配的列宽时，把 `block` 按钮放进列容器。
 
 ```vue
 <mio-space gap="sm">
-  <mio-space-item :flex="1"><mio-button block type="default" text="取消" /></mio-space-item>
-  <mio-space-item :flex="1"><mio-button block text="保存" /></mio-space-item>
+  <view style="flex: 1; min-width: 0">
+    <mio-button block type="default" text="取消" />
+  </view>
+  <view style="flex: 1; min-width: 0">
+    <mio-button block text="保存" />
+  </view>
 </mio-space>
 ```
 
-普通横排先扣除间距和固定项宽度，再按正数 `flex` 分配余宽。父级宽 220px、间距 10px 时，两个权重分别为 1 和 2 的子项占 70px 和 140px。省略或传 0 沿用内容尺寸。竖排、换行或 `inline` 时先按内容占位，再按权重分配剩余空间。
+两列权重为 1 和 2 时，父级宽 220px、间距 10px，列宽分别为 70px 和 140px。竖排、自动换行或按内容定宽时，保留 `flex-basis: auto`，让内容先占位。需要固定换行阈值也可以指定像素基准宽度。
 
-## 方向、对齐和外壳
+## 排列与对齐
 
-- `direction` 默认 `horizontal`。设为 `vertical` 后纵向排列，`wrap` 只用于横排。要让竖排中的各项占满组宽，设置 `align="stretch"`。
-- `justify` 分配主轴上扣除间距后的余量。可选 `start`、`center`、`end`、`between`、`around` 和 `evenly`。后三种会让实际距离随可用空间增加。
-- `align` 控制交叉轴，支持 `start`、`center`、`end` 和 `stretch`。换行且有多余高度时，前三种也控制多行整体的位置。
-- `inline` 让整组按内容宽度排列。两种组件都可用 `root-class` 和 `root-style` 修饰外壳。单项样式显式指定的外边距可能覆盖组间距。整组留白宜加在 Space 外壳上。
+- `direction` 默认 `horizontal`。设为 `vertical` 后纵向排列，`wrap` 只用于横排。竖排时用 `align="stretch"` 拉伸未指定宽度的子项。
+- `justify` 分配主轴余量。可选 `start`、`center`、`end`、`between`、`around`、`evenly`。后三种会让实际距离随可用空间增加。
+- `align` 控制交叉轴，支持 `start`、`center`、`end`、`stretch`。换行且有多余高度时，前三种也控制多行整体的位置。子项自己的 `align-self` 优先。
+- `inline` 让整组按内容宽度排列。`root-class` 和 `root-style` 作用于 Flex 容器。单项样式放在子项上，多段内容需要作为一个单元排列时用 `view` 分组。
 
 ## 全局与局部默认值
 
-`app.use(createMio({ space: { gap: 'md' } }))` 只影响省略 `gap` 的 Space。局部 [ConfigProvider](../mio-config-provider/README.md) 可以覆盖这个字段。
+`app.use(createMio({ space: { gap: 'md' } }))` 将应用默认间距设为 12px。局部 [ConfigProvider](../mio-config-provider/README.md) 可以覆盖这个字段。
 
 ```vue
 <mio-config-provider :config="{ space: { gap: [16, 6] } }">
   <mio-space wrap>
-    <mio-space-item><mio-tag text="想看" /></mio-space-item>
-    <mio-space-item><mio-tag text="在看" /></mio-space-item>
+    <mio-tag text="想看" />
+    <mio-tag text="在看" />
   </mio-space>
 </mio-config-provider>
 ```
 
-实例的 `gap` 优先，其次是最近有值的 Provider、应用配置、内置 `sm`。显式 `:gap="0"` 或 `gap="none"` 关闭间距，传 `undefined` 恢复继承。一对间距整体替换。嵌套的 Space 独立读取配置，SpaceItem 只取最近 Space 分配的间距。
+实例的 `gap` 优先，其次是最近有值的 Provider、应用配置、内置 `sm`。显式 `:gap="0"` 或 `gap="none"` 关闭间距，传 `undefined` 恢复继承。一对间距整体替换。嵌套的 Space 独立读取配置。
 
-为保持跨端表现一致，Space 通过 SpaceItem 的左、上外边距和布局层补偿实现间距，直接插入普通节点不会自动获得间距。
+## 迁移到 5.41
+
+移除原先的 `mio-space-item` 标签、对应的 Props 类型引用和 `native-gap` 开关。将原来的 `flex` 权重及单项样式迁到直接子项。运行环境需支持 Flex 的 `column-gap` 和 `row-gap`。

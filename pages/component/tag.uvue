@@ -4,207 +4,173 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="交互预览" :extra="playVariant + ' · ' + playSize">
-						<view class="demo-stage tag-demo-stage">
-							<view>
-								<mio-tag :show="playVisible" v-model:checked="playChecked" text="周末片单" :color="playColorStr"
-									:variant="playVariantTyped" :size="playSizeTyped" :round="playRound" :icon="playIcon ? 'star' : ''"
-									:root-class="dimTag ? 'tag-demo-dim' : undefined" :root-style="squareTag ? squareStyle : undefined"
-									:glass="glassAvailable ? { enabled: previewGlass } : undefined"
-									:checkable="playCheckable" :closable="playClosable" :show-check="playCheck"
-									:disabled="playDisabled" :readonly="playReadonly" @change="changeCount++" @close="playVisible = false" />
-							</view>
+				<mio-card title="交互预览" :extra="playVariant + ' · ' + playSize">
+					<view class="demo-stage tag-demo-stage">
+						<view>
+							<mio-tag :show="playVisible" v-model:checked="playChecked" text="周末片单" :color="playColorStr"
+								:variant="playVariantTyped" :size="playSizeTyped" :round="playRound" :icon="playIcon ? 'star' : ''"
+								:root-class="dimTag ? 'tag-demo-dim' : undefined" :root-style="squareTag ? squareStyle : undefined"
+								:glass="glassAvailable ? { enabled: previewGlass } : undefined"
+								:checkable="playCheckable" :closable="playClosable" :show-check="playCheck"
+								:disabled="playDisabled" :readonly="playReadonly" @change="changeCount++" @close="playVisible = false" />
 						</view>
-						<view class="demo-status-bar">
-							<text class="demo-status-text">{{ playCheckable ? (playChecked ? '已选中' : '未选中') : '仅展示' }} · 改选 {{ changeCount }} 次</text>
-							<mio-button :text="playVisible ? '隐藏' : '重新显示'" size="small" variant="filled" round
-								@click="playVisible = !playVisible" />
-						</view>
+					</view>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">{{ playCheckable ? (playChecked ? '已选中' : '未选中') : '仅展示' }} · 改选 {{ changeCount }} 次</text>
+						<mio-button :text="playVisible ? '隐藏' : '重新显示'" size="small" variant="filled" round
+							@click="playVisible = !playVisible" />
+					</view>
 
-						<view class="demo-controls">
-							<view class="demo-prop-group demo-prop-group-first">
-								<text class="demo-prop-label">变体（variant）</text>
-								<mio-segmented v-model="playVariant" :options="variantOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">尺寸（size）</text>
-								<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">颜色（color）</text>
-								<mio-tag-group v-model="playColor" :options="playColorOptions" size="small" round />
-							</view>
-							<view class="demo-prop-group">
-								<mio-space wrap gap="md">
-									<mio-space-item><mio-checkbox v-model:checked="playRound" label="胶囊(round)" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playIcon" label="图标(icon)" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playCheckable" label="可选中" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playClosable" label="可关闭" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playCheck" label="选中对勾" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playDisabled" label="禁用" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playReadonly" label="只读" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="dimTag" label="降低不透明度（root-class）" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="squareTag" label="直角外壳（root-style）" /></mio-space-item>
-									<mio-space-item v-if="glassAvailable"><mio-checkbox v-model:checked="previewGlass" label="液态玻璃" /></mio-space-item>
-								</mio-space>
-							</view>
+					<view class="demo-controls">
+						<view class="demo-prop-group demo-prop-group-first">
+							<text class="demo-prop-label">变体（variant）</text>
+							<mio-segmented v-model="playVariant" :options="variantOptions" size="small" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="长文本与自定义内容">
-						<text class="demo-prop-label">同一段文字，分别省略和换行</text>
-						<mio-space direction="vertical" gap="md" align="stretch">
-							<mio-space-item>
-								<mio-tag :text="longText" color="purple" icon="star" closable :show="shortVisible" @close="shortVisible = false" />
-							</mio-space-item>
-							<mio-space-item>
-								<mio-tag :text="longText" color="purple" icon="star" wrap closable :show="longVisible" @close="longVisible = false" />
-							</mio-space-item>
-							<mio-space-item>
-								<mio-tag v-model:checked="slotChecked" checkable show-check round>
-									<template #default="{ checked }">
-										<text class="mio-t-base" :class="checked ? 'mio-c-primary' : 'mio-c-secondary'">收藏夹</text>
-										<view class="tag-demo-count"><mio-badge :value="checked ? 13 : 12" /></view>
-									</template>
-								</mio-tag>
-							</mio-space-item>
-						</mio-space>
-						<view class="demo-mt-md">
-							<mio-button text="恢复长标签" size="small" variant="filled" round @click="restoreLong" />
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">尺寸（size）</text>
+							<mio-segmented v-model="playSize" :options="sizeOptions" size="small" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="局部配置与实例覆盖">
-						<mio-config-provider :config="localConfig">
-							<mio-space wrap align="center" gap="sm">
-								<mio-space-item><mio-tag text="跟随配置" /></mio-space-item>
-								<mio-space-item><mio-tag text="实例覆盖" :round="false" color="" variant="filled" size="small" /></mio-space-item>
-								<mio-space-item><mio-tag text="点按选择" checkable show-check v-model:checked="localChecked" /></mio-space-item>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">颜色（color）</text>
+							<mio-tag-group v-model="playColor" :options="playColorOptions" size="small" round />
+						</view>
+						<view class="demo-prop-group">
+							<mio-space wrap gap="md">
+								<mio-checkbox v-model:checked="playRound" label="胶囊(round)" />
+								<mio-checkbox v-model:checked="playIcon" label="图标(icon)" />
+								<mio-checkbox v-model:checked="playCheckable" label="可选中" />
+								<mio-checkbox v-model:checked="playClosable" label="可关闭" />
+								<mio-checkbox v-model:checked="playCheck" label="选中对勾" />
+								<mio-checkbox v-model:checked="playDisabled" label="禁用" />
+								<mio-checkbox v-model:checked="playReadonly" label="只读" />
+								<mio-checkbox v-model:checked="dimTag" label="降低不透明度（root-class）" />
+								<mio-checkbox v-model:checked="squareTag" label="直角外壳（root-style）" />
+								<mio-checkbox v-if="glassAvailable" v-model:checked="previewGlass" label="液态玻璃" />
 							</mio-space>
-						</mio-config-provider>
-						<view class="demo-mt-md">
-							<mio-checkbox v-model:checked="useLocal" label="大号、紫色描边与胶囊圆角" />
 						</view>
-						<view class="demo-mt-sm">
-							<mio-checkbox v-model:checked="essential" label="仅保留必要反馈" />
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="预设颜色（PRESET_COLORS）">
+					</view>
+				</mio-card>
+				<mio-card title="长文本与自定义内容">
+					<text class="demo-prop-label">同一段文字，分别省略和换行</text>
+					<mio-space direction="vertical" gap="md" align="stretch">
+						<mio-tag :text="longText" color="purple" icon="star" closable :show="shortVisible" @close="shortVisible = false" />
+						<mio-tag :text="longText" color="purple" icon="star" wrap closable :show="longVisible" @close="longVisible = false" />
+						<mio-tag v-model:checked="slotChecked" checkable show-check round>
+							<template #default="{ checked }">
+								<text class="mio-t-base" :class="checked ? 'mio-c-primary' : 'mio-c-secondary'">收藏夹</text>
+								<view class="tag-demo-count"><mio-badge :value="checked ? 13 : 12" /></view>
+							</template>
+						</mio-tag>
+					</mio-space>
+					<view class="demo-mt-md">
+						<mio-button text="恢复长标签" size="small" variant="filled" round @click="restoreLong" />
+					</view>
+				</mio-card>
+				<mio-card title="局部配置与实例覆盖">
+					<mio-config-provider :config="localConfig">
+						<mio-space wrap align="center" gap="sm">
+							<mio-tag text="跟随配置" />
+							<mio-tag text="实例覆盖" :round="false" color="" variant="filled" size="small" />
+							<mio-tag text="点按选择" checkable show-check v-model:checked="localChecked" />
+						</mio-space>
+					</mio-config-provider>
+					<view class="demo-mt-md">
+						<mio-checkbox v-model:checked="useLocal" label="大号、紫色描边与胶囊圆角" />
+					</view>
+					<view class="demo-mt-sm">
+						<mio-checkbox v-model:checked="essential" label="仅保留必要反馈" />
+					</view>
+				</mio-card>
+				<mio-card title="预设颜色（PRESET_COLORS）">
+					<mio-space wrap gap="sm">
+						<mio-tag v-for="color in presetColors" :key="color" :text="color" :color="color" />
+					</mio-space>
+				</mio-card>
+				<mio-card title="语义状态、变体与自定义">
+					<text class="demo-prop-label">语义状态</text>
+					<view class="demo-mt-sm">
 						<mio-space wrap gap="sm">
-							<mio-space-item v-for="color in presetColors" :key="color">
-								<mio-tag :text="color" :color="color" />
-							</mio-space-item>
+							<mio-tag text="默认" />
+							<mio-tag text="主色" color="primary" />
+							<mio-tag text="处理中" color="processing" />
+							<mio-tag text="成功" color="success" icon="check" />
+							<mio-tag text="警告" color="warning" />
+							<mio-tag text="错误" color="error" />
 						</mio-space>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="语义状态、变体与自定义">
-						<text class="demo-prop-label">语义状态</text>
-						<view class="demo-mt-sm">
-							<mio-space wrap gap="sm">
-								<mio-space-item><mio-tag text="默认" /></mio-space-item>
-								<mio-space-item><mio-tag text="主色" color="primary" /></mio-space-item>
-								<mio-space-item><mio-tag text="处理中" color="processing" /></mio-space-item>
-								<mio-space-item><mio-tag text="成功" color="success" icon="check" /></mio-space-item>
-								<mio-space-item><mio-tag text="警告" color="warning" /></mio-space-item>
-								<mio-space-item><mio-tag text="错误" color="error" /></mio-space-item>
-							</mio-space>
-						</view>
+					</view>
 
-						<text class="demo-prop-label demo-mt-lg">变体、尺寸、渐变与 #icon 插槽</text>
-						<view class="demo-mt-sm">
-							<mio-space wrap gap="sm" align="center">
-								<mio-space-item><mio-tag text="淡底" color="purple" /></mio-space-item>
-								<mio-space-item><mio-tag text="描边" color="purple" variant="outlined" /></mio-space-item>
-								<mio-space-item><mio-tag text="实底" color="purple" variant="solid" /></mio-space-item>
-								<mio-space-item><mio-tag text="小号" color="cyan" size="small" /></mio-space-item>
-								<mio-space-item><mio-tag text="大号" color="cyan" size="large" /></mio-space-item>
-								<mio-space-item>
-									<mio-tag text="自定义图标" color="#625be5" round>
-										<template #icon="{ iconSize }">
-											<mio-icon class="demo-tag-star" name="star" :size="iconSize" />
-										</template>
-									</mio-tag>
-								</mio-space-item>
-								<mio-space-item>
-									<mio-tag text="渐变" color="linear-gradient(to right,blue,purple)" variant="solid" round />
-								</mio-space-item>
-							</mio-space>
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="选中与关闭交互">
-						<mio-space wrap gap="md" align="center">
-							<mio-space-item>
-								<mio-tag v-model:checked="primaryChecked" text="主色选中" checkable round />
-							</mio-space-item>
-							<mio-space-item v-if="customVisible">
-								<mio-tag v-model:checked="customChecked" text="科幻" color="geekblue" variant="outlined" checkable
-									closable round @close="customVisible = false" />
-							</mio-space-item>
-							<mio-space-item v-if="removableVisible">
-								<mio-tag text="已看过" color="success" closable @close="removableVisible = false" />
-							</mio-space-item>
+					<text class="demo-prop-label demo-mt-lg">变体、尺寸、渐变与 #icon 插槽</text>
+					<view class="demo-mt-sm">
+						<mio-space wrap gap="sm" align="center">
+							<mio-tag text="淡底" color="purple" />
+							<mio-tag text="描边" color="purple" variant="outlined" />
+							<mio-tag text="实底" color="purple" variant="solid" />
+							<mio-tag text="小号" color="cyan" size="small" />
+							<mio-tag text="大号" color="cyan" size="large" />
+							<mio-tag text="自定义图标" color="#625be5" round>
+								<template #icon="{ iconSize }">
+									<mio-icon class="demo-tag-star" name="star" :size="iconSize" />
+								</template>
+							</mio-tag>
+							<mio-tag text="渐变" color="linear-gradient(to right,blue,purple)" variant="solid" round />
 						</mio-space>
-						<view class="demo-mt-md">
-							<mio-button text="重置选中与关闭状态" size="small" variant="filled" round @click="reset" />
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="标签组（mio-tag-group）">
-						<text class="demo-prop-label">单选 · 保留已选项（当前：{{ singleSelection ?? '无' }}）</text>
-						<view class="demo-mt-sm">
-							<mio-tag-group v-model="singleSelection" :options="groupOptions" round
-								:root-class="outlineGroup ? 'tag-demo-group-outline' : undefined"
-								:root-style="padGroup ? groupPadding : undefined" />
-							<mio-space wrap gap="md" root-class="demo-mt-sm">
-								<mio-space-item><mio-checkbox v-model:checked="outlineGroup" label="整组描边（root-class）" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="padGroup" label="整组内距（root-style）" /></mio-space-item>
-							</mio-space>
-						</view>
-
-						<text class="demo-prop-label demo-mt-lg">单选 · 允许再点取消（当前：{{ optionalSelection ?? '无' }}）</text>
-						<view class="demo-mt-sm">
-							<mio-tag-group v-model="optionalSelection" :options="groupOptions" allow-deselect round />
-						</view>
-
-						<text class="demo-prop-label demo-mt-lg">多选模式（当前：{{ multipleSelection.join(', ') || '无' }}）</text>
-						<view class="demo-mt-sm">
-							<mio-tag-group v-model="multipleSelection" :options="groupOptions" multiple round />
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="跨页多选" :extra="'改选 ' + groupChanges + ' 次'">
-						<text class="demo-prop-label">两个分类共选 1 至 {{ pickLimit }} 项，切换分类保留选择</text>
-						<mio-segmented v-model="groupPage" :options="groupPages" size="small" />
-						<view class="demo-mt-md">
-							<mio-config-provider :config="groupConfig">
-								<mio-tag-group v-model="picks" :options="groupPage === '影片类型' ? genres : screenings"
-									multiple :min="1" :max="pickLimit" show-check :disabled="groupDisabled" :readonly="groupReadonly"
-									:gap="overrideGroup ? 'xs' : undefined" :round="overrideGroup ? false : undefined"
-									:color="overrideGroup ? 'success' : undefined" @change="groupChanges++" />
-							</mio-config-provider>
-						</view>
-						<view class="demo-status-bar">
-							<text class="demo-status-text">{{ picks.length }}/{{ pickLimit }} · {{ picks.join('、') }}</text>
-							<mio-button text="重置选择" size="small" variant="filled" round @click="picks = ['科幻']" />
-						</view>
-						<mio-space wrap gap="md" root-class="demo-mt-md">
-							<mio-space-item><mio-checkbox v-model:checked="groupDisabled" label="整组禁用" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="groupReadonly" label="整组只读" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="inheritGroup" label="继承紫色描边和双轴间距" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="overrideGroup" label="整组改为绿色、小圆角和紧凑间距" /></mio-space-item>
+					</view>
+				</mio-card>
+				<mio-card title="选中与关闭交互">
+					<mio-space wrap gap="md" align="center">
+						<mio-tag v-model:checked="primaryChecked" text="主色选中" checkable round />
+						<mio-tag v-if="customVisible" v-model:checked="customChecked" text="科幻" color="geekblue" variant="outlined" checkable
+							closable round @close="customVisible = false" />
+						<mio-tag v-if="removableVisible" text="已看过" color="success" closable @close="removableVisible = false" />
+					</mio-space>
+					<view class="demo-mt-md">
+						<mio-button text="重置选中与关闭状态" size="small" variant="filled" round @click="reset" />
+					</view>
+				</mio-card>
+				<mio-card title="标签组（mio-tag-group）">
+					<text class="demo-prop-label">单选 · 保留已选项（当前：{{ singleSelection ?? '无' }}）</text>
+					<view class="demo-mt-sm">
+						<mio-tag-group v-model="singleSelection" :options="groupOptions" round
+							:root-class="outlineGroup ? 'tag-demo-group-outline' : undefined"
+							:root-style="padGroup ? groupPadding : undefined" />
+						<mio-space wrap gap="md" root-class="demo-mt-sm">
+							<mio-checkbox v-model:checked="outlineGroup" label="整组描边（root-class）" />
+							<mio-checkbox v-model:checked="padGroup" label="整组内距（root-style）" />
 						</mio-space>
-					</mio-card>
-				</mio-space-item>
+					</view>
+
+					<text class="demo-prop-label demo-mt-lg">单选 · 允许再点取消（当前：{{ optionalSelection ?? '无' }}）</text>
+					<view class="demo-mt-sm">
+						<mio-tag-group v-model="optionalSelection" :options="groupOptions" allow-deselect round />
+					</view>
+
+					<text class="demo-prop-label demo-mt-lg">多选模式（当前：{{ multipleSelection.join(', ') || '无' }}）</text>
+					<view class="demo-mt-sm">
+						<mio-tag-group v-model="multipleSelection" :options="groupOptions" multiple round />
+					</view>
+				</mio-card>
+				<mio-card title="跨页多选" :extra="'改选 ' + groupChanges + ' 次'">
+					<text class="demo-prop-label">两个分类共选 1 至 {{ pickLimit }} 项，切换分类保留选择</text>
+					<mio-segmented v-model="groupPage" :options="groupPages" size="small" />
+					<view class="demo-mt-md">
+						<mio-config-provider :config="groupConfig">
+							<mio-tag-group v-model="picks" :options="groupPage === '影片类型' ? genres : screenings"
+								multiple :min="1" :max="pickLimit" show-check :disabled="groupDisabled" :readonly="groupReadonly"
+								:gap="overrideGroup ? 'xs' : undefined" :round="overrideGroup ? false : undefined"
+								:color="overrideGroup ? 'success' : undefined" @change="groupChanges++" />
+						</mio-config-provider>
+					</view>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">{{ picks.length }}/{{ pickLimit }} · {{ picks.join('、') }}</text>
+						<mio-button text="重置选择" size="small" variant="filled" round @click="picks = ['科幻']" />
+					</view>
+					<mio-space wrap gap="md" root-class="demo-mt-md">
+						<mio-checkbox v-model:checked="groupDisabled" label="整组禁用" />
+						<mio-checkbox v-model:checked="groupReadonly" label="整组只读" />
+						<mio-checkbox v-model:checked="inheritGroup" label="继承紫色描边和双轴间距" />
+						<mio-checkbox v-model:checked="overrideGroup" label="整组改为绿色、小圆角和紧凑间距" />
+					</mio-space>
+				</mio-card>
 			</mio-space>
 		</view>
 
@@ -219,14 +185,10 @@
 				<text class="demo-prop-label">单个玻璃标签</text>
 				<view class="demo-mt-sm">
 					<mio-space class="mio-overflow-visible" wrap gap="md" align="center">
-						<mio-space-item><mio-tag text="玻璃" round :glass="{ enabled: true }" /></mio-space-item>
-						<mio-space-item>
-							<mio-tag text="着色玻璃" round :glass="{ enabled: true, tintColor: 'rgba(64, 128, 255, 0.35)' }" />
-						</mio-space-item>
-						<mio-space-item>
-							<mio-tag v-model:checked="glassChecked" text="Q 弹选中" color="primary" checkable round
-								:glass="{ enabled: true, interactive: true }" />
-						</mio-space-item>
+						<mio-tag text="玻璃" round :glass="{ enabled: true }" />
+						<mio-tag text="着色玻璃" round :glass="{ enabled: true, tintColor: 'rgba(64, 128, 255, 0.35)' }" />
+						<mio-tag v-model:checked="glassChecked" text="Q 弹选中" color="primary" checkable round
+							:glass="{ enabled: true, interactive: true }" />
 					</mio-space>
 				</view>
 

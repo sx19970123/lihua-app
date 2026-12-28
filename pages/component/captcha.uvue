@@ -4,39 +4,35 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="主题色配置与校验" :extra="selectedColorStr">
-						<text class="demo-hint captcha-hint-top">通过 color 属性切换滑块、进度条与点选圆点的主题配色，亮暗色板自动派生。</text>
+				<mio-card title="主题色配置与校验" :extra="selectedColorStr">
+					<text class="demo-hint captcha-hint-top">通过 color 属性切换滑块、进度条与点选圆点的主题配色，亮暗色板自动派生。</text>
 
-						<view class="demo-prop-group">
-							<text class="demo-prop-label">选择主题色（color）</text>
-							<mio-tag-group v-model="selectedColor" :options="colorOptions" size="small" round />
-						</view>
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">选择主题色（color）</text>
+						<mio-tag-group v-model="selectedColor" :options="colorOptions" size="small" round />
+					</view>
 
-						<view class="demo-mt-lg">
-							<mio-button text="打开验证码弹窗" :color="selectedColorStr" round block @click="openCaptcha" />
-						</view>
+					<view class="demo-mt-lg">
+						<mio-button text="打开验证码弹窗" :color="selectedColorStr" round block @click="openCaptcha" />
+					</view>
 
-						<view class="demo-status-bar">
-							<text class="demo-status-text">校验状态：{{ captchaResult }}</text>
-							<mio-tag :text="verified ? '已通过' : '待验证'" :color="verified ? 'success' : 'default'" size="small" round />
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="背景滚动测试">
-						<text class="demo-hint captcha-hint-top">滑到下方按钮并打开验证码，上下拖动卡片和卡片外的遮罩，查看背景行号是否移动。</text>
-						<view v-for="row in 10" :key="row" class="captcha-scroll-row">
-							<text class="demo-status-text">背景行 {{ row }}</text>
-						</view>
-						<view class="demo-mt-lg">
-							<mio-button text="打开验证码测试滚动" :color="selectedColorStr" round block @click="openCaptcha" />
-						</view>
-						<view v-for="row in 12" :key="row + 10" class="captcha-scroll-row">
-							<text class="demo-status-text">背景行 {{ row + 10 }}</text>
-						</view>
-					</mio-card>
-				</mio-space-item>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">校验状态：{{ captchaResult }}</text>
+						<mio-tag :text="verified ? '已通过' : '待验证'" :color="verified ? 'success' : 'default'" size="small" round />
+					</view>
+				</mio-card>
+				<mio-card title="背景滚动测试">
+					<text class="demo-hint captcha-hint-top">滑到下方按钮并打开验证码，上下拖动卡片和卡片外的遮罩，查看背景行号是否移动。</text>
+					<view v-for="row in 10" :key="row" class="captcha-scroll-row">
+						<text class="demo-status-text">背景行 {{ row }}</text>
+					</view>
+					<view class="demo-mt-lg">
+						<mio-button text="打开验证码测试滚动" :color="selectedColorStr" round block @click="openCaptcha" />
+					</view>
+					<view v-for="row in 12" :key="row + 10" class="captcha-scroll-row">
+						<text class="demo-status-text">背景行 {{ row + 10 }}</text>
+					</view>
+				</mio-card>
 			</mio-space>
 		</view>
 

@@ -4,8 +4,8 @@
 
 		<view v-if="nativeSupported || glassSupported" class="demo-mt-md">
 			<mio-space wrap gap="lg">
-				<mio-space-item v-if="nativeSupported"><mio-checkbox v-model:checked="useNative" label="优先原生" /></mio-space-item>
-				<mio-space-item v-if="glassSupported"><mio-checkbox v-model:checked="useGlass" label="液态玻璃把手" /></mio-space-item>
+				<mio-checkbox v-if="nativeSupported" v-model:checked="useNative" label="优先原生" />
+				<mio-checkbox v-if="glassSupported" v-model:checked="useGlass" label="液态玻璃把手" />
 			</mio-space>
 			<text v-if="useNative" class="demo-hint">在「音量」中试用系统滑块。区间、纵向和带文字标记的滑块仍使用自绘。</text>
 		</view>
@@ -57,24 +57,24 @@
 					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="showValue" label="轨内数值" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="longValue" label="长文案" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="circle" label="圆形把手" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="haptic" label="轻震" /></mio-space-item>
+							<mio-checkbox v-model:checked="showValue" label="轨内数值" />
+							<mio-checkbox v-model:checked="longValue" label="长文案" />
+							<mio-checkbox v-model:checked="circle" label="圆形把手" />
+							<mio-checkbox v-model:checked="haptic" label="轻震" />
 						</mio-space>
 					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="colored" label="渐变与加粗" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="disabled" label="禁用" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="readOnly" label="只读" /></mio-space-item>
+							<mio-checkbox v-model:checked="colored" label="渐变与加粗" />
+							<mio-checkbox v-model:checked="disabled" label="禁用" />
+							<mio-checkbox v-model:checked="readOnly" label="只读" />
 						</mio-space>
 					</view>
 					<view class="demo-prop-group">
 						<text class="demo-prop-label">外层样式</text>
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="outline" label="描边（root-class）" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="narrow" label="收窄（root-style）" /></mio-space-item>
+							<mio-checkbox v-model:checked="outline" label="描边（root-class）" />
+							<mio-checkbox v-model:checked="narrow" label="收窄（root-style）" />
 						</mio-space>
 					</view>
 				</view>

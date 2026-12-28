@@ -15,9 +15,9 @@
 				<mio-segmented v-model="period" :options="periods" />
 				<view class="demo-controls">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="tabularDigits" size="small" label="等宽数字" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="local" size="small" label="逗号小数点" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="trim" size="small" label="去掉尾零" /></mio-space-item>
+						<mio-checkbox v-model:checked="tabularDigits" size="small" label="等宽数字" />
+						<mio-checkbox v-model:checked="local" size="small" label="逗号小数点" />
+						<mio-checkbox v-model:checked="trim" size="small" label="去掉尾零" />
 					</mio-space>
 				</view>
 				<view class="demo-switch-row demo-mt-sm">
@@ -47,9 +47,7 @@
 				</mio-config-provider>
 				<view class="demo-controls">
 					<mio-space wrap gap="sm">
-						<mio-space-item v-for="n in [9, 29, 99, 999]" :key="n">
-							<mio-button variant="filled" size="small" :text="'设为 ' + n" @click="quantity = n" />
-						</mio-space-item>
+						<mio-button v-for="n in [9, 29, 99, 999]" :key="n" variant="filled" size="small" :text="'设为 ' + n" @click="quantity = n" />
 					</mio-space>
 				</view>
 				<text class="demo-hint">29 加到 30 时个位先动，减回 29 时十位先动。长按可连续加减，超过 99 条时徽标显示 99+。</text>
@@ -82,8 +80,8 @@
 				<mio-segmented v-model="time" :options="times" size="small" />
 				<view class="demo-controls">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="tile" label="底色（root-class）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="large" label="大字（root-style）" /></mio-space-item>
+						<mio-checkbox v-model:checked="tile" label="底色（root-class）" />
+						<mio-checkbox v-model:checked="large" label="大字（root-style）" />
 					</mio-space>
 				</view>
 			</mio-card>

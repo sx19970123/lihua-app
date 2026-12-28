@@ -26,7 +26,7 @@
 
 ## 逐组件验收表
 
-[15 批](./todo.md#开发顺序与工期)保留原有 60 个源码组件的编号。其中 58 个进入首发范围，第 9 批的 [PopoverTrigger](#popovertrigger-长按触发器) 提前与 Popover 联测。批内按表中顺序逐个处理。先检查基础能力，再检查组合组件。等调用方迁移并通过回归后，再评估旧过渡组件能否退役。最后单独做[全库组合回归](#全库组合回归)。
+[15 批](./todo.md#开发顺序与工期)保留原有 60 个源码组件的编号。原第 05 项并入 Space，其中 57 个进入首发范围，第 9 批的 [PopoverTrigger](#popovertrigger-长按触发器) 提前与 Popover 联测。批内按表中顺序逐个处理。先检查基础能力，再检查组合组件。等调用方迁移并通过回归后，再评估旧过渡组件能否退役。最后单独做[全库组合回归](#全库组合回归)。
 
 名称省略 `mio-`，点击可读源码。标「源码」的 2 项暂未列入[发布清单](../scripts/mio-components.json)，列入[愿望池](./wishlist.md)，首发只检查公共出口没有依赖包外类型。
 
@@ -34,17 +34,16 @@
 
 ### 第一批 配置与基础布局
 
-01 ConfigProvider 已完成[配置读取优化](./mio-config-provider.md#配置读取优化)，用法见[组件 README](../components/mio-config-provider/README.md)。02 Icon 与 [Motion 专项](./mio-motion.md#性能与功耗专项) 同步收尾。03 Divider 已复用 Text，04 Space 与 05 SpaceItem 已完成[嵌套配置联测](#space-与-spaceitem)。
+01 ConfigProvider 已完成[配置读取优化](./mio-config-provider.md#配置读取优化)，用法见[组件 README](../components/mio-config-provider/README.md)。02 Icon 与 [Motion 专项](./mio-motion.md#性能与功耗专项) 同步收尾。03 Divider 已复用 Text，04 Space 已完成[嵌套配置联测](#space-间距布局)。
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 01 [`config-provider`](../components/mio-config-provider/mio-config-provider.uvue) | 跳过异常节点，纯插槽保留原布局 | 无可见外壳，无需动画 | [共享字段计算、组合字段继承](./mio-config-provider.md#配置读取优化)，已复测卸载、撤销与跨页隔离 | [待验证](#配置入口)（真机回归） · 2026-12-22 |
 | 02 [`icon`](../components/mio-icon/mio-icon.uvue) | 光学对齐、角度与镜像 | Mio Motion 连续旋转，离屏暂停，Tree 独立控制展开 | 对齐开关、动效偏好和刷新率 | [待验证](#icon-初评)（真机与组合场景） · Codex-Icon · 2026-12-21 |
 | 03 [`divider`](../components/mio-divider/mio-divider.uvue) | [两侧留线、居中换行、省略和滚动](#divider-分割线) | 线段静态绘制，滚动由 Text 驱动 | `type`、`hairline` | [待验证](#内容与布局) · Codex-Divider · 2026-12-22 |
-| 04 [`space`](../components/mio-space/mio-space.uvue) | [双轴间距、按内容定宽、分布对齐](#space-与-spaceitem) | 静态 Flex 布局 | `space.gap` 整体继承 | [待验证](#内容与布局) · Codex-Space · 2026-12-22 |
-| 05 [`space-item`](../components/mio-space-item/mio-space-item.uvue) | [首尾补偿、长文收缩、权重分配](#space-与-spaceitem) | 静态布局，内容动效由插槽负责 | 只取最近 Space 的布局 | [待验证](#内容与布局) · Codex-Space · 2026-12-22 |
+| 04 [`space`](../components/mio-space/mio-space.uvue) | [双轴间距、按内容定宽、分布对齐](#space-间距布局) | 静态 Flex 布局 | `space.gap` 整体继承 | [待验证](#内容与布局) · Codex-Space · 2026-12-22 |
 
-**批末联测**　嵌套 Provider、配置探针、Space 和兄弟组件在 [Web、iOS 与微信模拟器](#space-与-spaceitem)通过切换和撤销。Android 与鸿蒙待运行，App 与微信仍需真机回归。
+**批末联测**　嵌套 Provider、配置探针、Space 和兄弟组件在 [Web、iOS 与微信模拟器](#space-间距布局)通过切换和撤销。Android 与鸿蒙待运行，App 与微信仍需真机回归。
 
 ### Icon 初评
 
@@ -64,7 +63,11 @@
 - Edge 159 实测 120 至 768px 七种容器宽度，换行、省略、滚动时两侧线段中点相对文字块中点偏移均为 0。明暗切换、样式撤销、局部配置和应用平台覆盖通过。200 条纯线空闲时未观察到动画、量测或 DOM 更新。滚动离屏和切后台暂停，返回时仅一条轨道播放，关闭动效时静态省略。
 - iPhone 17 Pro 模拟器，iOS 27.2，Vapor 字节码。明暗两种主题下核对多行、单行省略、左右定位、竖线、插槽、连续字符、局部点线和实例覆盖。间隔两秒的截图中，滚动文案位移，局部 `text.motion: 'essential'` 保持省略。微信开发者工具要求重新登录，未完成运行验证。待 App 与微信真机检查动态布局、滚动恢复、玻璃背景与功耗。
 
-### Space 与 SpaceItem
+### Space 间距布局
+
+2026-12-29，HBuilderV 5.41。Space 在一个 Flex 容器上设置行列间距，直接排列插槽子项。原第 05 项已移除。[用法和迁移](../components/mio-space/README.md)涵盖条件渲染、换行、按比例分宽和配置继承。TagGroup 直接渲染 Tag。按钮、标签在混合尺寸下跟随父级对齐。模拟器、开发者工具及浏览器的实际读数见[跨端记录](../skills/cross-platform-pitfalls/references/shared.md#space-的换行与内容尺寸)。
+
+#### 早期间距实现验证
 
 2026-12-22，Codex-Space。[间距布局](./mio-ui.md#间距布局)保留默认横排、起始对齐和 8px 间距。新增数值、水平与垂直间距对、`inline`、`around`、`evenly` 及子项 `flex`。因 [iOS 模拟器的 Flex gap 未生效](../skills/cross-platform-pitfalls/references/ios.md#flex-容器的-gap-未生效)，继续用 SpaceItem。改由左、上两侧补偿，避免布局层向右、向下多占滚动空间。[TagGroup](#taggroup-标签组) 默认间距为 8px，可由 Space 配置覆盖。
 
@@ -109,7 +112,7 @@
 
 ### TagGroup 标签组
 
-2026-12-24，Codex-TagGroup。[标签组](../components/mio-tag-group/mio-tag-group.uvue) 使用 Space 和 SpaceItem 自动换行，间距沿用 `space.gap`，单项继续由 Tag 处理外观、按压、勾选和玻璃。外观按单项、组、局部和应用逐级回退，无独立配置键。参见[接入说明](./mio-ui.md#标签组)和[跨页多选示例](../pages/component/tag.uvue)。
+2026-12-24，Codex-TagGroup。[标签组](../components/mio-tag-group/mio-tag-group.uvue) 使用 Space 自动换行，间距沿用 `space.gap`，单项继续由 Tag 处理外观、按压、勾选和玻璃。外观按单项、组、局部和应用逐级回退，无独立配置键。参见[接入说明](./mio-ui.md#标签组)和[跨页多选示例](../pages/component/tag.uvue)。
 
 - **选择**　[选择逻辑](../components/mio-tag-group/core/selection.ts)保留首个同值选项，按全量去重后的已选值判断多选上下限。组与单项锁定叠加。连续操作接续同轮请求，显示等待父级回写。每次有效操作依次通知 `update:modelValue`、`change` 各一次。
 - **验证**　[专项测试](../scripts/mio-tests/tag-group.mjs)覆盖同值、取消、跨页、动态选项、连续点按、边界、配置撤销、玻璃及 iOS 恢复外观。HBuilderV 5.38 Alpha 编译 Tag、Radio、Button、Segmented、Space 和 Loading 示例及独立安装完整包的测试页，两套工程均通过五端编译。
@@ -665,8 +668,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | `icon` | 待 | 待 | 待 | 待 | 待 |
 | `badge` | [iOS 27.2 模拟器](#badge-徽标)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Chrome 明暗与连续更新通过](#badge-徽标) | 编译与插槽登记通过，待实测 |
 | `divider` | [iOS 27.2 模拟器](#divider-分割线)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#divider-分割线) | 编译与插槽登记通过，待实测 |
-| `space` | [iOS 27.2 模拟器](#space-与-spaceitem)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#space-与-spaceitem) | [开发者工具 3.18.1 通过](#space-与-spaceitem)，待真机 |
-| `space-item` | [iOS 27.2 模拟器](#space-与-spaceitem)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 通过](#space-与-spaceitem) | [开发者工具 3.18.1 通过](#space-与-spaceitem)，待真机 |
+| `space` | [iOS 27.2 模拟器](#space-间距布局)，待真机 | [Android 15 模拟器](#space-间距布局)，待真机 | 字节码编译通过，待实测 | [Edge 159 通过](#space-间距布局) | [开发者工具 3.18.1 通过](#space-间距布局)，待真机 |
 | [`avatar`](../pages/component/avatar.uvue) | 26.5 模拟器尺寸、[27.2 模拟器渐变与回退](#avatar-头像)通过，待真机 | 12 真机尺寸通过 | 已编译，待实测 | Chrome 159 尺寸与圆角通过，Edge 159 [文字、渐变、回退与红点通过](#avatar-头像) | 开发者工具 3.18.2 尺寸通过，待真机 |
 | [`avatar-group`](../pages/component/avatar-group.uvue) | 26.5 模拟器两种模式尺寸、按压、百人横滑收展及失败重试通过，待真机 | 旧版 12 真机两种模式尺寸通过，本轮仅编译 | 已编译，待实测 | [第七批回归](./mio-avatar-group.md#第七批打磨回归)，Edge 159 队尾折返、窄屏、减弱动效和重试通过 | 开发者工具 3.18.2 两种模式尺寸通过，3.18.1 百人收展、千人计数、名片重测与重试通过，待真机 |
 
@@ -821,7 +823,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | [切换外部类名或折行后回到旧色](../skills/cross-platform-pitfalls/references/ios.md#切回圆角或禁用样式时出现旧底色) | Tag，iOS Vapor | 正文保持类名稳定，外壳类名变化时清除首次内联属性后回填 | 实底、淡底、描边、渐变和外部覆盖与新建实例对照 | 2026-12-24 模拟器通过 |
 | [换页后显隐回调累积](../skills/cross-platform-pitfalls/references/web.md#列表卸载后页面显隐回调继续增加) | Tag、TagGroup，Edge 159 | 每页共享一次登记，回调只更新显隐标记 | 250 项列表重挂、首项卸载、跨页隐藏与恢复 | 2026-12-24 Web 通过 |
 | [短滑误关或误改选](../skills/cross-platform-pitfalls/references/web.md#短距离滑动没有收到-touchmove) | Tag、TagGroup，Edge 159 | 移动事件可能缺失，松手时复核位置 | 触摸与鼠标移动 5px 保留点击，6px、10px 和 22px 均取消，关闭区 9px 不误关 | 2026-12-24 Web 通过 |
-| [375px 视口出现 379px 滚动宽度，长文也超出容器](#space-与-spaceitem) | Space 与 SpaceItem，Edge 159，横排换行 | 双侧负外边距超出右边界，长项不能收缩。改用左、上补偿并在换行时允许收缩 | 375px 视口无额外横向滚动，220px 长文换行，112px 两项临界换行，TagGroup 仍留 8px | 2026-12-22 已修复，待真机 |
+| [375px 视口出现 379px 滚动宽度，长文也超出容器](#space-间距布局) | Space 与 SpaceItem，Edge 159，横排换行 | 双侧负外边距超出右边界，长项不能收缩。改用左、上补偿并在换行时允许收缩 | 375px 视口无额外横向滚动，220px 长文换行，112px 两项临界换行，TagGroup 仍留 8px | 2026-12-22 已修复，待真机 |
 | [首个读取者卸载后其他实例停在旧值](../skills/cross-platform-pitfalls/references/shared.md#多个组件共享-computed-时首个读取者卸载后值停在旧状态) | 本轮共享计算初版，Web Vue 3.4.21 的应用与局部配置 | 计算绑定到首个读取者，改由配置提供方管理 | [卸载重挂与跨页](#配置入口)，Vue 3.4.21、3.5.45 回归通过 | 2026-12-22 已修复，真机回归随组件进行 |
 
 ## 工期与周计划

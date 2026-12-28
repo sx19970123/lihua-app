@@ -4,225 +4,179 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="交互预览" :extra="playVariant + ' · ' + playSize">
-						<view class="demo-stage button-demo-preview" :class="playBlock ? 'demo-stage-stretch' : ''">
-							<mio-button :text="playIconOnly ? '' : '交互预览按钮'" :variant="playVariantTyped" :color="playColorStr"
-								:size="playSize" :round="playRound" :block="playBlock" :loading="playLoading"
-								:disabled="playDisabled" :icon="playWithIcon || playIconOnly ? 'star' : ''"
-								:aria-label="playIconOnly ? '收藏' : undefined"
-								:root-class="useRootClass ? 'button-demo-custom-root' : undefined"
-								:root-style="useRootStyle ? customRootStyle : undefined"
-								:glass="glassAvailable ? { enabled: usePreviewGlass } : undefined" @click="playClicks++" />
-						</view>
+				<mio-card title="交互预览" :extra="playVariant + ' · ' + playSize">
+					<view class="demo-stage button-demo-preview" :class="playBlock ? 'demo-stage-stretch' : ''">
+						<mio-button :text="playIconOnly ? '' : '交互预览按钮'" :variant="playVariantTyped" :color="playColorStr"
+							:size="playSize" :round="playRound" :block="playBlock" :loading="playLoading"
+							:disabled="playDisabled" :icon="playWithIcon || playIconOnly ? 'star' : ''"
+							:aria-label="playIconOnly ? '收藏' : undefined"
+							:root-class="useRootClass ? 'button-demo-custom-root' : undefined"
+							:root-style="useRootStyle ? customRootStyle : undefined"
+							:glass="glassAvailable ? { enabled: usePreviewGlass } : undefined" @click="playClicks++" />
+					</view>
 
-						<view class="demo-status-bar">
-							<text class="demo-status-text">点击触发：{{ playClicks }} 次</text>
-						</view>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">点击触发：{{ playClicks }} 次</text>
+					</view>
 
-						<view class="demo-controls">
-							<view class="demo-prop-group demo-prop-group-first">
-								<text class="demo-prop-label">变体（variant）</text>
-								<mio-tag-group v-model="playVariant" :options="variantTagOptions" size="small" round />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">颜色（color）</text>
-								<mio-tag-group v-model="playColor" :options="colorTagOptions" size="small" round />
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">尺寸（size）</text>
-								<mio-segmented v-model="playSize" :options="sizeSegOptions" size="small" />
-							</view>
-							<view class="demo-prop-group">
-								<mio-space wrap gap="md">
-									<mio-space-item><mio-checkbox v-model:checked="playRound" label="胶囊圆角" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playBlock" label="铺满宽(block)" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playWithIcon" label="带图标" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playIconOnly" label="纯图标" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playLoading" label="加载中" /></mio-space-item>
-									<mio-space-item><mio-checkbox v-model:checked="playDisabled" label="禁用" /></mio-space-item>
-								</mio-space>
-							</view>
-							<view class="demo-prop-group">
-								<text class="demo-prop-label">外壳样式</text>
-								<mio-space wrap gap="md">
-									<mio-space-item>
-										<mio-checkbox v-model:checked="useRootClass" label="调低不透明度（root-class）" />
-									</mio-space-item>
-									<mio-space-item>
-										<mio-checkbox v-model:checked="useRootStyle" label="增加上下内距（root-style）" />
-									</mio-space-item>
-									<mio-space-item v-if="glassAvailable">
-										<mio-checkbox v-model:checked="usePreviewGlass" label="液态玻璃" />
-									</mio-space-item>
-								</mio-space>
-							</view>
+					<view class="demo-controls">
+						<view class="demo-prop-group demo-prop-group-first">
+							<text class="demo-prop-label">变体（variant）</text>
+							<mio-tag-group v-model="playVariant" :options="variantTagOptions" size="small" round />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="配置继承与显式覆盖">
-						<mio-config-provider :config="buttonDefaults">
-							<mio-space wrap gap="md" align="center">
-								<mio-space-item>
-									<mio-button text="跟随配置" @click="inheritedClicks++" />
-								</mio-space-item>
-								<mio-space-item>
-									<mio-button text="显式覆盖" :round="false" :disabled="false" @click="explicitClicks++" />
-								</mio-space-item>
-							</mio-space>
-						</mio-config-provider>
-						<view class="demo-controls">
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">颜色（color）</text>
+							<mio-tag-group v-model="playColor" :options="colorTagOptions" size="small" round />
+						</view>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">尺寸（size）</text>
+							<mio-segmented v-model="playSize" :options="sizeSegOptions" size="small" />
+						</view>
+						<view class="demo-prop-group">
 							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="buttonDefaults.disabled" label="默认禁用" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="buttonDefaults.round" label="默认胶囊圆角" /></mio-space-item>
+								<mio-checkbox v-model:checked="playRound" label="胶囊圆角" />
+								<mio-checkbox v-model:checked="playBlock" label="铺满宽(block)" />
+								<mio-checkbox v-model:checked="playWithIcon" label="带图标" />
+								<mio-checkbox v-model:checked="playIconOnly" label="纯图标" />
+								<mio-checkbox v-model:checked="playLoading" label="加载中" />
+								<mio-checkbox v-model:checked="playDisabled" label="禁用" />
 							</mio-space>
 						</view>
-						<text class="demo-hint">两个按钮都继承成功色。第二个按钮始终可点，保持标准圆角。</text>
-						<view class="demo-status-bar">
-							<text class="demo-status-text">跟随配置 {{ inheritedClicks }} 次 · 显式覆盖 {{ explicitClicks }} 次</text>
+						<view class="demo-prop-group">
+							<text class="demo-prop-label">外壳样式</text>
+							<mio-space wrap gap="md">
+								<mio-checkbox v-model:checked="useRootClass" label="调低不透明度（root-class）" />
+								<mio-checkbox v-model:checked="useRootStyle" label="增加上下内距（root-style）" />
+								<mio-checkbox v-if="glassAvailable" v-model:checked="usePreviewGlass" label="液态玻璃" />
+							</mio-space>
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="按钮预设类型（type）">
+					</view>
+				</mio-card>
+				<mio-card title="配置继承与显式覆盖">
+					<mio-config-provider :config="buttonDefaults">
 						<mio-space wrap gap="md" align="center">
-							<mio-space-item><mio-button text="主按钮" type="primary" /></mio-space-item>
-							<mio-space-item><mio-button text="次级按钮" type="default" /></mio-space-item>
-							<mio-space-item><mio-button text="虚线按钮" type="dashed" /></mio-space-item>
-							<mio-space-item><mio-button text="文本按钮" type="text" /></mio-space-item>
-							<mio-space-item><mio-button text="链接按钮" type="link" /></mio-space-item>
+							<mio-button text="跟随配置" @click="inheritedClicks++" />
+							<mio-button text="显式覆盖" :round="false" :disabled="false" @click="explicitClicks++" />
 						</mio-space>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="颜色与变体矩阵">
-						<mio-space direction="vertical" gap="md" align="stretch">
-							<mio-space-item v-for="color in variantColors" :key="color">
-								<mio-space wrap gap="sm" align="center">
-									<mio-space-item v-for="example in variantExamples" :key="example.value">
-										<mio-button size="small" :text="example.text" :variant="example.value" :color="color" />
-									</mio-space-item>
-								</mio-space>
-							</mio-space-item>
+					</mio-config-provider>
+					<view class="demo-controls">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="buttonDefaults.disabled" label="默认禁用" />
+							<mio-checkbox v-model:checked="buttonDefaults.round" label="默认胶囊圆角" />
 						</mio-space>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="语义色、自定义色与渐变">
+					</view>
+					<text class="demo-hint">两个按钮都继承成功色。第二个按钮始终可点，保持标准圆角。</text>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">跟随配置 {{ inheritedClicks }} 次 · 显式覆盖 {{ explicitClicks }} 次</text>
+					</view>
+				</mio-card>
+				<mio-card title="按钮预设类型（type）">
+					<mio-space wrap gap="md" align="center">
+						<mio-button text="主按钮" type="primary" />
+						<mio-button text="次级按钮" type="default" />
+						<mio-button text="虚线按钮" type="dashed" />
+						<mio-button text="文本按钮" type="text" />
+						<mio-button text="链接按钮" type="link" />
+					</mio-space>
+				</mio-card>
+				<mio-card title="颜色与变体矩阵">
+					<mio-space direction="vertical" gap="md" align="stretch">
+						<mio-space v-for="color in variantColors" :key="color" wrap gap="sm" align="center">
+							<mio-button v-for="example in variantExamples" :key="example.value" size="small" :text="example.text" :variant="example.value" :color="color" />
+						</mio-space>
+					</mio-space>
+				</mio-card>
+				<mio-card title="语义色、自定义色与渐变">
+					<mio-space wrap gap="md" align="center">
+						<mio-button text="主色" color="primary" />
+						<mio-button text="次级色" color="secondary" />
+						<mio-button text="成功" color="success" />
+						<mio-button text="警告" color="warning" />
+						<mio-button text="危险" color="danger" />
+						<mio-button text="新增" type="dashed" color="success" icon="plus" />
+						<mio-button text="自定义描边" variant="outlined" color="#722ed1" />
+						<mio-button text="渐变" color="linear-gradient(to right, blue, purple)" round />
+					</mio-space>
+				</mio-card>
+				<mio-card title="渐变文字颜色边界">
+					<mio-space wrap gap="md" align="center">
+						<mio-button text="深蓝紫" color="linear-gradient(to right, #1677ff, #722ed1)" round />
+						<mio-button text="预览蓝紫" color="linear-gradient(to right, #3b82f6, #8b5cf6)" round />
+						<mio-button text="浅蓝紫" color="linear-gradient(to right, #6097f7, #a07cf7)" round />
+						<mio-button text="边界 A" color="linear-gradient(to right, #6198f7, #a17df7)" round />
+						<mio-button text="边界 B" color="linear-gradient(to right, #6299f7, #a27ef7)" round />
+						<mio-button text="边界 C" color="linear-gradient(to right, #639af7, #a37ff7)" round />
+						<mio-button text="淡蓝紫" color="linear-gradient(to right, #bfdbfe, #ddd6fe)" round />
+					</mio-space>
+				</mio-card>
+				<mio-card title="尺寸、圆角与自定义图标槽">
+					<mio-space direction="vertical" gap="md" align="stretch">
 						<mio-space wrap gap="md" align="center">
-							<mio-space-item><mio-button text="主色" color="primary" /></mio-space-item>
-							<mio-space-item><mio-button text="次级色" color="secondary" /></mio-space-item>
-							<mio-space-item><mio-button text="成功" color="success" /></mio-space-item>
-							<mio-space-item><mio-button text="警告" color="warning" /></mio-space-item>
-							<mio-space-item><mio-button text="危险" color="danger" /></mio-space-item>
-							<mio-space-item><mio-button text="新增" type="dashed" color="success" icon="plus" /></mio-space-item>
-							<mio-space-item><mio-button text="自定义描边" variant="outlined" color="#722ed1" /></mio-space-item>
-							<mio-space-item><mio-button text="渐变" color="linear-gradient(to right, blue, purple)" round /></mio-space-item>
+							<mio-button text="小号" size="small" />
+							<mio-button text="中号" size="medium" />
+							<mio-button text="大号" size="large" />
+							<mio-button text="胶囊" round />
+							<mio-button icon="search" aria-label="搜索" round @click="iconClicks++" />
 						</mio-space>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="渐变文字颜色边界">
-						<mio-space wrap gap="md" align="center">
-							<mio-space-item><mio-button text="深蓝紫" color="linear-gradient(to right, #1677ff, #722ed1)" round /></mio-space-item>
-							<mio-space-item><mio-button text="预览蓝紫" color="linear-gradient(to right, #3b82f6, #8b5cf6)" round /></mio-space-item>
-							<mio-space-item><mio-button text="浅蓝紫" color="linear-gradient(to right, #6097f7, #a07cf7)" round /></mio-space-item>
-							<mio-space-item><mio-button text="边界 A" color="linear-gradient(to right, #6198f7, #a17df7)" round /></mio-space-item>
-							<mio-space-item><mio-button text="边界 B" color="linear-gradient(to right, #6299f7, #a27ef7)" round /></mio-space-item>
-							<mio-space-item><mio-button text="边界 C" color="linear-gradient(to right, #639af7, #a37ff7)" round /></mio-space-item>
-							<mio-space-item><mio-button text="淡蓝紫" color="linear-gradient(to right, #bfdbfe, #ddd6fe)" round /></mio-space-item>
-						</mio-space>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="尺寸、圆角与自定义图标槽">
-						<mio-space direction="vertical" gap="md" align="stretch">
-							<mio-space-item>
-								<mio-space wrap gap="md" align="center">
-									<mio-space-item><mio-button text="小号" size="small" /></mio-space-item>
-									<mio-space-item><mio-button text="中号" size="medium" /></mio-space-item>
-									<mio-space-item><mio-button text="大号" size="large" /></mio-space-item>
-									<mio-space-item><mio-button text="胶囊" round /></mio-space-item>
-									<mio-space-item><mio-button icon="search" aria-label="搜索" round @click="iconClicks++" /></mio-space-item>
-								</mio-space>
-							</mio-space-item>
-							<mio-space-item>
-								<mio-button text="铺满与 #icon 作用域插槽" block round>
-									<template #icon="{ iconSize, color }">
-										<mio-icon name="star" :size="iconSize" :color="color" />
-									</template>
-								</mio-button>
-							</mio-space-item>
-						</mio-space>
-						<view class="demo-status-bar">
-							<text class="demo-status-text">搜索纯图标按钮点击 {{ iconClicks }} 次</text>
+						<mio-button text="铺满与 #icon 作用域插槽" block round>
+							<template #icon="{ iconSize, color }">
+								<mio-icon name="star" :size="iconSize" :color="color" />
+							</template>
+						</mio-button>
+					</mio-space>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">搜索纯图标按钮点击 {{ iconClicks }} 次</text>
+					</view>
+				</mio-card>
+				<mio-card title="窄屏与长文案" extra="112px">
+					<mio-space wrap gap="md" align="center">
+						<view class="button-demo-narrow">
+							<mio-button icon="star" :text="longTitle" :loading="saving" @click="save" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="窄屏与长文案" extra="112px">
-						<mio-space wrap gap="md" align="center">
-							<mio-space-item>
-								<view class="button-demo-narrow">
-									<mio-button icon="star" :text="longTitle" :loading="saving" @click="save" />
-								</view>
-							</mio-space-item>
-							<mio-space-item>
-								<view class="button-demo-narrow">
-									<mio-button type="link" :text="longTitle" :loading="saving" @click="save" />
-								</view>
-							</mio-space-item>
-							<mio-space-item>
-								<view class="button-demo-narrow">
-									<mio-button text="发送" block :countdown="{ deadline: retryAt, format: 'ss.SS 秒后重新发送' }"
-										@click="send" />
-								</view>
-							</mio-space-item>
-						</mio-space>
-						<text class="demo-hint">完整标题为「{{ longTitle }}」。点「发送」查看 10 秒倒计时。</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="加载状态、禁用与输入框对齐">
-						<mio-space wrap gap="md" align="center">
-							<mio-space-item><mio-button :text="saveFailed ? '重新保存' : '点击保存'" :loading="saving" @click="save" /></mio-space-item>
-							<mio-space-item><mio-button text="禁用按钮" disabled @click="disabledClicks++" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="failNext" label="模拟下次保存失败" /></mio-space-item>
-						</mio-space>
-						<view class="demo-status-bar">
-							<text class="demo-status-text">{{ saving ? '保存中' : saveFailed ? '保存失败，可重试' : '已提交 ' + saveCount + ' 次' }} · 禁用态点击 {{ disabledClicks }} 次</text>
+						<view class="button-demo-narrow">
+							<mio-button type="link" :text="longTitle" :loading="saving" @click="save" />
 						</view>
+						<view class="button-demo-narrow">
+							<mio-button text="发送" block :countdown="{ deadline: retryAt, format: 'ss.SS 秒后重新发送' }"
+								@click="send" />
+						</view>
+					</mio-space>
+					<text class="demo-hint">完整标题为「{{ longTitle }}」。点「发送」查看 10 秒倒计时。</text>
+				</mio-card>
+				<mio-card title="加载状态、禁用与输入框对齐">
+					<mio-space wrap gap="md" align="center">
+						<mio-button :text="saveFailed ? '重新保存' : '点击保存'" :loading="saving" @click="save" />
+						<mio-button text="禁用按钮" disabled @click="disabledClicks++" />
+						<mio-checkbox v-model:checked="failNext" label="模拟下次保存失败" />
+					</mio-space>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">{{ saving ? '保存中' : saveFailed ? '保存失败，可重试' : '已提交 ' + saveCount + ' 次' }} · 禁用态点击 {{ disabledClicks }} 次</text>
+					</view>
 
-						<text class="demo-prop-label demo-mt-lg">与同档 mio-input 等高对齐（32 / 44 / 52px）</text>
-						<mio-space direction="vertical" gap="md" align="stretch">
-							<mio-space-item v-for="example in formSizes" :key="example.size">
-								<view class="button-demo-form-row">
-									<view class="button-demo-input">
-										<mio-input model-value="" :size="example.size === 'medium' ? 'default' : example.size" :placeholder="example.text + '输入框'" />
-									</view>
-									<mio-button :size="example.size" :text="example.text" />
-								</view>
-							</mio-space-item>
-						</mio-space>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="原生表单联动（form-type）">
-						<form @submit="submitCount++" @reset="resetCount++">
-							<mio-space wrap gap="md" align="center">
-								<mio-space-item><mio-button text="提交" form-type="submit" :loading="formLoading" /></mio-space-item>
-								<mio-space-item><mio-button text="重置" form-type="reset" type="secondary" :loading="formLoading" /></mio-space-item>
-								<mio-space-item><mio-button text="禁用提交" form-type="submit" disabled /></mio-space-item>
-								<mio-space-item><mio-button text="玻璃提交" form-type="submit" :loading="formLoading" :glass="staticGlass" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="formLoading" label="加载中" /></mio-space-item>
-							</mio-space>
-							<view class="demo-status-bar">
-								<text class="demo-status-text">submit {{ submitCount }} 次 · reset {{ resetCount }} 次</text>
+					<text class="demo-prop-label demo-mt-lg">与同档 mio-input 等高对齐（32 / 44 / 52px）</text>
+					<mio-space direction="vertical" gap="md" align="stretch">
+						<view v-for="example in formSizes" :key="example.size" class="button-demo-form-row">
+							<view class="button-demo-input">
+								<mio-input model-value="" :size="example.size === 'medium' ? 'default' : example.size" :placeholder="example.text + '输入框'" />
 							</view>
-						</form>
-					</mio-card>
-				</mio-space-item>
+							<mio-button :size="example.size" :text="example.text" />
+						</view>
+					</mio-space>
+				</mio-card>
+				<mio-card title="原生表单联动（form-type）">
+					<form @submit="submitCount++" @reset="resetCount++">
+						<mio-space wrap gap="md" align="center">
+							<mio-button text="提交" form-type="submit" :loading="formLoading" />
+							<mio-button text="重置" form-type="reset" type="secondary" :loading="formLoading" />
+							<mio-button text="禁用提交" form-type="submit" disabled />
+							<mio-button text="玻璃提交" form-type="submit" :loading="formLoading" :glass="staticGlass" />
+							<mio-checkbox v-model:checked="formLoading" label="加载中" />
+						</mio-space>
+						<view class="demo-status-bar">
+							<text class="demo-status-text">submit {{ submitCount }} 次 · reset {{ resetCount }} 次</text>
+						</view>
+					</form>
+				</mio-card>
 			</mio-space>
 		</view>
 
@@ -235,14 +189,14 @@
 			<demo-backdrop />
 			<view class="button-demo-glass-content">
 				<mio-space class="mio-overflow-visible" wrap gap="md" align="center">
-					<mio-space-item><mio-button text="普通" @click="glassClicks++" /></mio-space-item>
-					<mio-space-item><mio-button text="静态玻璃" :glass="staticGlass" @click="glassClicks++" /></mio-space-item>
-					<mio-space-item><mio-button text="镂空玻璃" variant="outlined" :glass="staticGlass" @click="glassClicks++" /></mio-space-item>
-					<mio-space-item><mio-button text="玻璃 Q 弹" round :glass="interactiveGlass" @click="glassClicks++" /></mio-space-item>
-					<mio-space-item><mio-button text="着色" round :glass="tintedGlass" @click="glassClicks++" /></mio-space-item>
-					<mio-space-item><mio-button text="主题色静态" round :glass="primaryStaticGlass" @click="glassClicks++" /></mio-space-item>
-					<mio-space-item><mio-button text="主题色 Q 弹" round :glass="primaryInteractiveGlass" @click="glassClicks++" /></mio-space-item>
-					<mio-space-item><mio-button text="禁用" round :glass="interactiveGlass" disabled @click="glassClicks++" /></mio-space-item>
+					<mio-button text="普通" @click="glassClicks++" />
+					<mio-button text="静态玻璃" :glass="staticGlass" @click="glassClicks++" />
+					<mio-button text="镂空玻璃" variant="outlined" :glass="staticGlass" @click="glassClicks++" />
+					<mio-button text="玻璃 Q 弹" round :glass="interactiveGlass" @click="glassClicks++" />
+					<mio-button text="着色" round :glass="tintedGlass" @click="glassClicks++" />
+					<mio-button text="主题色静态" round :glass="primaryStaticGlass" @click="glassClicks++" />
+					<mio-button text="主题色 Q 弹" round :glass="primaryInteractiveGlass" @click="glassClicks++" />
+					<mio-button text="禁用" round :glass="interactiveGlass" disabled @click="glassClicks++" />
 				</mio-space>
 				<view class="demo-mt-md">
 					<mio-button text="玻璃加载" block round :glass="interactiveGlass" :loading="saving" @click="save" />

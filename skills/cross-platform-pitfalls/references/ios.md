@@ -176,7 +176,7 @@ HBuilderV 5.38.2026112503-alpha，基座 5.38.101138，Vapor 字节码。独立�
 
 2026-12-24，HBuilderV 5.38.2026112503-alpha，基座 5.38.101138，iPhone 17 Pro / iOS 27.2 模拟器，Vapor 字节码。[标签示例](../../../pages/component/tag.uvue)中，带星标和关闭按钮的标签在 346px 的卡片内实测宽 394px。单行省略和多行换行都发生在错误的宽度上。换成 250px 的普通竖排仍占 298px，同宽横排则能收缩至 250px。
 
-App 的 [`max-width` 不支持百分比](shared.md#space-的换行与内容尺寸)。竖排下仅给靠左的标签及正文设置 `flex-shrink: 1` 和 `min-width: 0` 仍会超宽。[Tag](../../../components/mio-tag/mio-tag.uvue) 在 App 上用 `align-self: stretch` 的横向容器承接可用宽度，里面的标签按内容收缩，缩放动效仍以标签自身为中心。复测时卡片内正文宽 290px，关闭区宽 28px，标签总宽 346px。另核对了 156px 窄列、250px 横竖排、连续字母数字、混排和隐藏再恢复。运行结果仅覆盖上述模拟器，其他 App 端和真机仍需复测。
+5.38 App 的 [`max-width` 不支持百分比](shared.md#space-的换行与内容尺寸)。竖排下仅给靠左的标签及正文设置 `flex-shrink: 1` 和 `min-width: 0` 仍会超宽。[Tag](../../../components/mio-tag/mio-tag.uvue) 在 App 上用 `align-self: stretch` 的横向容器承接可用宽度，里面的标签按内容收缩，缩放动效仍以标签自身为中心。复测时卡片内正文宽 290px，关闭区宽 28px，标签总宽 346px。另核对了 156px 窄列、250px 横竖排、连续字母数字、混排和隐藏再恢复。运行结果仅覆盖上述模拟器，其他 App 端和真机仍需复测。
 
 ## 渐变切回单色后仍显示旧背景
 
@@ -202,7 +202,7 @@ App 的 [`max-width` 不支持百分比](shared.md#space-的换行与内容尺�
 
 同日通过 HBuilderV 官方运行界面选择 iPhone 17e 标准基座，在主工程临时页复现。固定父宽 240px、数字样式、运行时 setProperty 写入行列间距均未拉开子项。同一回调写入的左外边距 8px 生效，第二项单独设置 12px 左外边距也生效。IDE 对 gap 简写展开的行列属性同样报警。独立编译脚本无法单独解释此现象，具体原因待查。
 
-2026-12-28，5.41.2026122701-alpha 同设备和 Android 15 模拟器复测。横排换行时 `column-gap` / `row-gap` 从 12 / 9 改为 24 / 16，竖排 18、归零和恢复均生效。内层间距保持 7px，244px 等宽布局的单项由 116px 变为 110px。[Space](../../../components/mio-space/README.md) 仅显式设置 `native-gap` 且版本支持时走容器间距。旧基座及未验证的 App 平台继续由子项分担外边距。真机仍需复核。
+2026-12-28，5.41.2026122701-alpha 同设备和 Android 15 模拟器复测。横排换行时 `column-gap` / `row-gap` 从 12 / 9 改为 24 / 16，竖排 18、归零和恢复均生效。内层间距保持 7px，244px 等宽布局的单项由 116px 变为 110px。[Space](../../../components/mio-space/README.md) 现已统一使用容器间距。移除单项组件后的混合尺寸与长文复测见[多端对照](shared.md#space-的换行与内容尺寸)。
 
 ## 模拟器覆盖安装后仍显示旧页面
 

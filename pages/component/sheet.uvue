@@ -33,51 +33,43 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="自定义样式（root-style）">
-						<text class="demo-hint sheet-hint-top">用半透明底色和背景模糊做出磨砂玻璃，标题和正文保持清晰。</text>
-						<view class="demo-btn-row demo-mt-md">
-							<view class="demo-btn-cell">
-								<mio-button text="磨砂抽屉" size="small" block @click="openFrosted('drawer')" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="磨砂卡片" size="small" variant="filled" block @click="openFrosted('card')" />
-							</view>
+				<mio-card title="自定义样式（root-style）">
+					<text class="demo-hint sheet-hint-top">用半透明底色和背景模糊做出磨砂玻璃，标题和正文保持清晰。</text>
+					<view class="demo-btn-row demo-mt-md">
+						<view class="demo-btn-cell">
+							<mio-button text="磨砂抽屉" size="small" block @click="openFrosted('drawer')" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="卡片模式（mode=card）">
-						<text class="demo-hint sheet-hint-top">面板四周留出边距，宽屏自动切换为居中卡片；支持与液态玻璃组合。</text>
-						<view class="demo-btn-row demo-mt-md">
-							<view class="demo-btn-cell">
-								<mio-button text="普通卡片 (80%)" size="small" variant="filled" block @click="openCard(false)" />
-							</view>
-							<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="液态玻璃卡片" size="small" block @click="openCard(true)" />
-							</view>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="磨砂卡片" size="small" variant="filled" block @click="openFrosted('card')" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="自然高度（不传 height）">
-						<text class="demo-hint sheet-hint-top">在手机上，抽屉随内容增减而伸缩。切换到 30 行可滚动正文，标题栏保持固定。</text>
-						<view class="demo-mt-md">
-							<mio-button text="打开自然高度抽屉" variant="filled" block @click="naturalVisible = true" />
+					</view>
+				</mio-card>
+				<mio-card title="卡片模式（mode=card）">
+					<text class="demo-hint sheet-hint-top">面板四周留出边距，宽屏自动切换为居中卡片；支持与液态玻璃组合。</text>
+					<view class="demo-btn-row demo-mt-md">
+						<view class="demo-btn-cell">
+							<mio-button text="普通卡片 (80%)" size="small" variant="filled" block @click="openCard(false)" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="三层堆叠（mio-sheet-stack）" :extra="selectedStudio">
-						<text class="demo-hint sheet-hint-top">手机上后层顶部边缘逐层露头退让；点击制作公司可打开第三层确认抽屉。</text>
-						<view v-if="sheetGlassSupported" class="demo-prop-group">
-							<mio-checkbox v-model:checked="stackGlassEnabled" label="三层全部启用液态玻璃" />
+						<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="液态玻璃卡片" size="small" block @click="openCard(true)" />
 						</view>
-						<view class="demo-mt-md">
-							<mio-button text="打开番剧筛选（三层）" block @click="stackFilterVisible = true" />
-						</view>
-					</mio-card>
-				</mio-space-item>
+					</view>
+				</mio-card>
+				<mio-card title="自然高度（不传 height）">
+					<text class="demo-hint sheet-hint-top">在手机上，抽屉随内容增减而伸缩。切换到 30 行可滚动正文，标题栏保持固定。</text>
+					<view class="demo-mt-md">
+						<mio-button text="打开自然高度抽屉" variant="filled" block @click="naturalVisible = true" />
+					</view>
+				</mio-card>
+				<mio-card title="三层堆叠（mio-sheet-stack）" :extra="selectedStudio">
+					<text class="demo-hint sheet-hint-top">手机上后层顶部边缘逐层露头退让；点击制作公司可打开第三层确认抽屉。</text>
+					<view v-if="sheetGlassSupported" class="demo-prop-group">
+						<mio-checkbox v-model:checked="stackGlassEnabled" label="三层全部启用液态玻璃" />
+					</view>
+					<view class="demo-mt-md">
+						<mio-button text="打开番剧筛选（三层）" block @click="stackFilterVisible = true" />
+					</view>
+				</mio-card>
 			</mio-space>
 		</view>
 
@@ -127,88 +119,80 @@
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="露头形态（mode=peek）" :extra="basicVisible ? '已展开' : (peekAlive ? '露头待命' : '未呼出')">
-						<text class="demo-hint sheet-hint-top">首次呼出才挂载抽屉；收起后底部保留头部露头，展开直达 80%。</text>
-						<view class="demo-prop-group">
-							<text class="demo-prop-label">头部形态（head）</text>
-							<mio-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
-						</view>
+				<mio-card title="露头形态（mode=peek）" :extra="basicVisible ? '已展开' : (peekAlive ? '露头待命' : '未呼出')">
+					<text class="demo-hint sheet-hint-top">首次呼出才挂载抽屉；收起后底部保留头部露头，展开直达 80%。</text>
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">头部形态（head）</text>
+						<mio-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
+					</view>
 
-						<view class="demo-btn-row demo-mt-md">
-							<view class="demo-btn-cell">
-								<mio-button text="呼出" size="small" block @click="summonPeek(false)" />
-							</view>
-							<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="玻璃呼出" size="small" variant="filled" block @click="summonPeek(true)" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="展开" size="small" variant="filled" block @click="expandPeek" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="收起" size="small" type="default" block @click="basicVisible = false" />
-							</view>
+					<view class="demo-btn-row demo-mt-md">
+						<view class="demo-btn-cell">
+							<mio-button text="呼出" size="small" block @click="summonPeek(false)" />
 						</view>
+						<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="玻璃呼出" size="small" variant="filled" block @click="summonPeek(true)" />
+						</view>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="展开" size="small" variant="filled" block @click="expandPeek" />
+						</view>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="收起" size="small" type="default" block @click="basicVisible = false" />
+						</view>
+					</view>
 
-						<view class="demo-controls">
-							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="closable" label="可关闭(closable)" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="draggable" label="可拖动(draggable)" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="closeOnContentDrag" label="内容顶下拉收起" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="peekLiftEnabled" label="头部上提阻尼" /></mio-space-item>
-							</mio-space>
-						</view>
+					<view class="demo-controls">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="closable" label="可关闭(closable)" />
+							<mio-checkbox v-model:checked="draggable" label="可拖动(draggable)" />
+							<mio-checkbox v-model:checked="closeOnContentDrag" label="内容顶下拉收起" />
+							<mio-checkbox v-model:checked="peekLiftEnabled" label="头部上提阻尼" />
+						</mio-space>
+					</view>
 
-						<view class="demo-status-bar">
-							<text class="demo-status-text">visible={{ basicVisible }} · open × {{ openCount }} · close × {{ closeCount }}</text>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">visible={{ basicVisible }} · open × {{ openCount }} · close × {{ closeCount }}</text>
+					</view>
+				</mio-card>
+				<mio-card title="多段评论区（anchors）">
+					<text class="demo-hint sheet-hint-top">拖动标题栏或点底栏切换高度。滑到最后一条再换档，长列表保持贴底。切到 1 条时，评论靠上显示。</text>
+					<view class="demo-mt-md">
+						<mio-button text="打开评论区" block @click="openComments" />
+					</view>
+				</mio-card>
+				<mio-card title="滚动列表、下拉刷新与输入框">
+					<text class="demo-hint sheet-hint-top">通过 #body 插槽自定义滚动列表，无需指定抽屉高度。</text>
+					<view class="demo-prop-group">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="bareRefreshEnabled" label="开启下拉刷新" />
+							<mio-checkbox v-model:checked="bareBounces" label="列表原生回弹" />
+						</mio-space>
+					</view>
+					<view class="demo-btn-row demo-mt-md">
+						<view class="demo-btn-cell">
+							<mio-button text="滚动列表抽屉" size="small" variant="filled" block @click="bareVisible = true" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="多段评论区（anchors）">
-						<text class="demo-hint sheet-hint-top">拖动标题栏或点底栏切换高度。滑到最后一条再换档，长列表保持贴底。切到 1 条时，评论靠上显示。</text>
-						<view class="demo-mt-md">
-							<mio-button text="打开评论区" block @click="openComments" />
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="带输入框抽屉" size="small" variant="filled" block @click="inputVisible = true" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="滚动列表、下拉刷新与输入框">
-						<text class="demo-hint sheet-hint-top">通过 #body 插槽自定义滚动列表，无需指定抽屉高度。</text>
-						<view class="demo-prop-group">
-							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="bareRefreshEnabled" label="开启下拉刷新" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="bareBounces" label="列表原生回弹" /></mio-space-item>
-							</mio-space>
+					</view>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">顶部={{ topText || '空' }} · 末尾={{ bottomText || '空' }}</text>
+					</view>
+				</mio-card>
+				<mio-card title="返回键与侧滑返回（backBehavior）">
+					<view class="demo-btn-row">
+						<view class="demo-btn-cell">
+							<mio-button text="拦截返回" size="small" type="default" block @click="openBackDemo('block')" />
 						</view>
-						<view class="demo-btn-row demo-mt-md">
-							<view class="demo-btn-cell">
-								<mio-button text="滚动列表抽屉" size="small" variant="filled" block @click="bareVisible = true" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="带输入框抽屉" size="small" variant="filled" block @click="inputVisible = true" />
-							</view>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="返回关闭" size="small" variant="filled" block @click="openBackDemo('close')" />
 						</view>
-						<view class="demo-status-bar">
-							<text class="demo-status-text">顶部={{ topText || '空' }} · 末尾={{ bottomText || '空' }}</text>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="放行返回" size="small" type="default" block @click="openBackDemo('navigate')" />
 						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="返回键与侧滑返回（backBehavior）">
-						<view class="demo-btn-row">
-							<view class="demo-btn-cell">
-								<mio-button text="拦截返回" size="small" type="default" block @click="openBackDemo('block')" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="返回关闭" size="small" variant="filled" block @click="openBackDemo('close')" />
-							</view>
-							<view class="demo-btn-cell demo-btn-cell-gap">
-								<mio-button text="放行返回" size="small" type="default" block @click="openBackDemo('navigate')" />
-							</view>
-						</view>
-					</mio-card>
-				</mio-space-item>
+					</view>
+				</mio-card>
 			</mio-space>
 		</view>
 

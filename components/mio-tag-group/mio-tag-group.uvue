@@ -1,15 +1,14 @@
 <template>
 	<view class="mio-tag-group" :class="[props.rootClass, { 'mio-tag-group-interactive': glassInteractive }]" :style="resolvedRootStyle">
-		<mio-space :justify="props.justify" :gap="props.gap" wrap native-gap align="center">
-			<mio-space-item v-for="item in uniqueOptions" :key="item.key"
-				:root-style="glassInteractive ? glassItemStyle : undefined">
-				<mio-tag :text="item.option.label" :icon="item.option.icon" :wrap="item.option.wrap"
-					:size="item.option.size ?? props.size" :variant="item.option.variant ?? props.variant"
-					:color="item.option.color ?? props.color" :round="item.option.round ?? props.round"
-					:show-check="item.option.showCheck ?? props.showCheck" :glass="tagGlass"
-					:disabled="item.disabled" :readonly="item.readonly" checkable :checked="item.checked"
-					@update:checked="onCheckedChange(item.value, $event)" />
-			</mio-space-item>
+		<mio-space :justify="props.justify" :gap="props.gap" wrap align="center">
+			<mio-tag v-for="item in uniqueOptions" :key="item.key"
+				:text="item.option.label" :icon="item.option.icon" :wrap="item.option.wrap"
+				:size="item.option.size ?? props.size" :variant="item.option.variant ?? props.variant"
+				:color="item.option.color ?? props.color" :round="item.option.round ?? props.round"
+				:show-check="item.option.showCheck ?? props.showCheck" :glass="tagGlass"
+				:root-style="glassInteractive ? glassItemStyle : undefined"
+				:disabled="item.disabled" :readonly="item.readonly" checkable :checked="item.checked"
+				@update:checked="onCheckedChange(item.value, $event)" />
 		</mio-space>
 	</view>
 </template>

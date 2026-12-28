@@ -1,0 +1,170 @@
+<template>
+	<view class="page-padding lab-page">
+		<mio-card title="Space 与原生间距" :extra="platform">
+			<mio-segmented v-model="mode" :options="modes" size="small" />
+			<text class="lab-label mio-t-sm mio-c-secondary">{{ gapLabel }}</text>
+			<mio-segmented v-model="gapChoice" :options="['0', '8', '12', '20']" size="small" />
+			<text class="lab-note mio-t-sm mio-c-secondary">用同一组子项比较 Space 和直接设置行列间距的 view。</text>
+		</mio-card>
+
+		<view class="lab-section">
+			<mio-card>
+				<view class="lab-line">
+					<text class="lab-result mio-t-lg mio-w-bold mio-c-emphasis">{{ result }}</text>
+					<mio-button type="link" size="small" text="重新测量" @click="schedule" />
+				</view>
+				<text class="mio-t-sm mio-c-secondary">{{ hint }}</text>
+				<view v-for="(lane, index) in lanes" :key="lane.value" class="lab-section">
+					<view class="lab-line">
+						<text class="mio-t-base mio-c-emphasis">{{ lane.label }}</text>
+						<text class="mio-t-sm" :class="readingClass(index)">{{ readings[index]?.detail ?? '—' }}</text>
+					</view>
+					<view :id="lane.value" class="lab-track">
+						<mio-space v-if="lane.value === 'direct'" :direction="direction" :gap="spacing" :wrap="wrap">
+							<view v-for="cell in cells" :key="cell" :id="'direct-' + cell" class="lab-cell" :style="cellStyle(cell)">
+								<text class="lab-letter mio-t-sm">{{ cell }}</text>
+							</view>
+						</mio-space>
+						<view v-else class="lab-flex" :style="flexStyle">
+							<view v-for="cell in cells" :key="cell" :id="'plain-' + cell" class="lab-cell" :style="cellStyle(cell)">
+								<text class="lab-letter mio-t-sm">{{ cell }}</text>
+							</view>
+						</view>
+					</view>
+				</view>
+				<text class="lab-label mio-t-sm mio-c-tertiary">{{ weighted ? '读数为 A、B、C 的宽度。两组权重均为 1 ∶ 2 ∶ 1。' : '读数为相邻两项的间距。' }} 同时检查起点、对齐和越界，允许 1px 误差。</text>
+			</mio-card>
+		</view>
+
+		<view class="lab-section">
+			<mio-card title="实际组件" :extra="tags.length + ' 个标签'">
+				<mio-segmented v-model="sample" :options="lanes" size="small" />
+				<view class="lab-sample">
+					<mio-space v-if="sample === 'direct'" :gap="gap">
+						<mio-button size="small" variant="filled" text="减少" :disabled="count === 1" @click="count--" />
+						<mio-button size="small" text="增加" :disabled="count === labels.length" @click="count++" />
+					</mio-space>
+					<view v-else class="lab-row" :style="{ columnGap: gap + 'px' }">
+						<mio-button size="small" variant="filled" text="减少" :disabled="count === 1" @click="count--" />
+						<mio-button size="small" text="增加" :disabled="count === labels.length" @click="count++" />
+					</view>
+					<view class="lab-tags">
+						<mio-space v-if="sample === 'direct'" wrap :gap="[gap, gap / 2]">
+							<mio-tag v-for="tag in tags" :key="tag" :text="tag" round />
+						</mio-space>
+						<view v-else class="lab-row lab-wrap" :style="{ columnGap: gap + 'px', rowGap: gap / 2 + 'px' }">
+							<mio-tag v-for="tag in tags" :key="tag" :text="tag" round />
+						</view>
+					</view>
+				</view>
+				<text class="mio-t-sm mio-c-secondary">切换布局方式，再增减标签，观察首项位置、换行和按钮点击。</text>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onReady, onResize } from '@dcloudio/uni-app'
+	import type { MioSpaceGap } from '@/components/mio-space/types'
+	import { cells, cellWidth, environment, lanes, measureLanes, modes, readLane, type Reading } from '@/laboratory/space-gap'
+
+	const platform = environment()
+	const mode = ref('row')
+	const gapChoice = ref('12')
+	const sample = ref('direct')
+	const labels = ['科幻', '动作冒险', '喜剧', '纪录片', '悬疑推理', '动画', '音乐', '奇幻']
+	const count = ref(5)
+	const tags = computed(() => labels.slice(0, count.value))
+	const wrap = computed(() => mode.value === 'wrap')
+	const weighted = computed(() => mode.value === 'weight')
+	const direction = computed(() => mode.value === 'column' ? 'vertical' : 'horizontal')
+	const gap = computed(() => Number(gapChoice.value))
+	const spacing = computed<MioSpaceGap>(() => wrap.value ? [gap.value, gap.value / 2] : gap.value)
+	const gapLabel = computed(() => wrap.value ? '横向间距（px） · 行距 ' + gap.value / 2 + 'px' : '间距（px）')
+	const flexStyle = computed(() => ({
+		flexDirection: mode.value === 'column' ? 'column' : 'row',
+		flexWrap: wrap.value ? 'wrap' : 'nowrap',
+		columnGap: gap.value + 'px', rowGap: (wrap.value ? gap.value / 2 : gap.value) + 'px'
+	}))
+
+	function cellStyle(cell: string) {
+		if (weighted.value) return { flexGrow: cell === 'B' ? 2 : 1, flexBasis: '0px' }
+		return { width: cellWidth(mode.value) + 'px' }
+	}
+
+	const readings = ref<(Reading | null)[]>([])
+	const result = computed(() => {
+		if (!readings.value.length) return '测量中…'
+		const [space, plain] = readings.value
+		if (!space || !plain) return '未读到完整尺寸'
+		if (!space.ok && !plain.ok) return '两组都有偏差'
+		if (!space.ok) return 'Space 有偏差'
+		if (!plain.ok) return '原生布局有偏差'
+		return '两组均符合预期'
+	})
+	const hint = computed(() => {
+		if (weighted.value) return '直接在子项上设置 flex-grow 和 flex-basis，按比例分配剩余宽度。'
+		if (!gap.value) return '切换到非零间距，再判断 gap 是否生效。'
+		return wrap.value ? '前两项同行，第三项换到下一行。行距为横向间距的一半。' : '比较 A、B 和 B、C 之间的实际间距。'
+	})
+	function readingClass(index: number) {
+		const r = readings.value[index]
+		return !r ? 'mio-c-tertiary' : r.ok ? 'lab-match' : 'lab-diff'
+	}
+
+	// 合并连续操作。旧布局的异步读数不能覆盖新结果。
+	let revision = 0
+	let timer: ReturnType<typeof setTimeout> | null = null
+	function schedule() {
+		const id = ++revision
+		if (timer != null) clearTimeout(timer)
+		readings.value = []
+		timer = setTimeout(async () => {
+			timer = null
+			const boxes = await measureLanes().catch(() => [])
+			if (id !== revision) return
+			const length = cells.length + 1
+			readings.value = lanes.map((_, i) => readLane(boxes.slice(i * length, (i + 1) * length), mode.value, gap.value))
+		}, 100)
+	}
+	onReady(schedule)
+	onResize(schedule)
+	watch([mode, gapChoice], schedule, { flush: 'post' })
+	onBeforeUnmount(() => {
+		revision++
+		if (timer != null) clearTimeout(timer)
+	})
+</script>
+
+<style scoped>
+	.lab-page { padding-top: var(--mio-gap-lg); padding-bottom: var(--mio-section-gap); }
+	.lab-section { margin-top: var(--mio-gap-lg); }
+	.lab-note { margin-top: var(--mio-gap-md); }
+	.lab-label { margin-top: var(--mio-gap-md); margin-bottom: var(--mio-gap-sm); }
+	.lab-line { flex-direction: row; justify-content: space-between; align-items: center; }
+	.lab-result { flex: 1; min-width: 0; }
+	.lab-match { color: var(--mio-success-text); }
+	.lab-diff { color: var(--mio-warning-text); }
+	.lab-track {
+		align-self: center;
+		width: 216px;
+		margin-top: var(--mio-gap-sm);
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius-sm);
+		overflow: visible;
+	}
+	.lab-flex { align-items: flex-start; }
+	.lab-row { flex-direction: row; align-items: flex-start; }
+	.lab-wrap { flex-wrap: wrap; }
+	.lab-cell {
+		min-width: 28px;
+		height: 28px;
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--mio-radius-sm);
+		background-color: var(--mio-primary-solid);
+	}
+	.lab-letter { color: var(--mio-on-color); }
+	.lab-sample { padding-top: var(--mio-gap-lg); padding-bottom: var(--mio-gap-lg); overflow: visible; }
+	.lab-tags { margin-top: var(--mio-gap-xl); overflow: visible; }
+</style>

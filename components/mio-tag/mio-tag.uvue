@@ -212,10 +212,10 @@ const closeStyle = computed(() => {
 @import '@/styles/mio/drawable-ripple.scss';
 
 /* #ifdef APP */
-/* App 不支持百分比 max-width。外层承接列宽，内层按标签实际宽度缩放。 */
+/* 外层限制长文宽度并跟随父容器对齐，内层按标签实际宽度缩放。 */
 .mio-tag-bounds {
 	flex-direction: row;
-	align-self: stretch;
+	max-width: 100%;
 	flex-shrink: 1;
 	min-width: 0;
 	overflow: visible;
@@ -224,11 +224,14 @@ const closeStyle = computed(() => {
 
 .mio-tag-host {
 	flex-direction: row;
-	align-self: flex-start;
 	flex-shrink: 1;
 	min-width: 0;
 	overflow: visible;
+	/* #ifdef APP */
+	align-self: flex-start;
+	/* #endif */
 	/* #ifndef APP */
+	width: fit-content;
 	max-width: 100%;
 	/* #endif */
 }

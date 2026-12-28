@@ -28,9 +28,9 @@
 			</mio-list>
 			<view v-if="virtual && records.length" class="demo-prop-group">
 				<mio-space wrap gap="sm">
-					<mio-space-item><mio-button type="secondary" size="small" text="回到开头" @click="jump(0)" /></mio-space-item>
-					<mio-space-item><mio-button type="secondary" size="small" text="到中间" @click="jumpMiddle" /></mio-space-item>
-					<mio-space-item><mio-button type="secondary" size="small" text="到末尾" @click="jump(records.length - 1)" /></mio-space-item>
+					<mio-button type="secondary" size="small" text="回到开头" @click="jump(0)" />
+					<mio-button type="secondary" size="small" text="到中间" @click="jumpMiddle" />
+					<mio-button type="secondary" size="small" text="到末尾" @click="jump(records.length - 1)" />
 				</mio-space>
 			</view>
 		</view>

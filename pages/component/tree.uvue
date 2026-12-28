@@ -6,10 +6,10 @@
 			<mio-card title="属性配置">
 				<view class="demo-prop-group demo-prop-group-first">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="filterable" label="显示检索框(filterable)" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="readonly" label="只读不可选(readonly)" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="outlinePanel" label="面板描边（root-class）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="squarePanel" label="面板直角（root-style）" /></mio-space-item>
+						<mio-checkbox v-model:checked="filterable" label="显示检索框(filterable)" />
+						<mio-checkbox v-model:checked="readonly" label="只读不可选(readonly)" />
+						<mio-checkbox v-model:checked="outlinePanel" label="面板描边（root-class）" />
+						<mio-checkbox v-model:checked="squarePanel" label="面板直角（root-style）" />
 					</mio-space>
 				</view>
 				<view v-if="filterable" class="demo-prop-group">

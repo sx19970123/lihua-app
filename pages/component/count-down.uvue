@@ -21,11 +21,11 @@
 				</view>
 				<view class="demo-controls">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="animated" size="small" label="滚动" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="fraction" size="small" label="百分秒" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="tabularDigits" size="small" label="等宽数字" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="tile" size="small" label="底色" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="large" size="small" label="大字" /></mio-space-item>
+						<mio-checkbox v-model:checked="animated" size="small" label="滚动" />
+						<mio-checkbox v-model:checked="fraction" size="small" label="百分秒" />
+						<mio-checkbox v-model:checked="tabularDigits" size="small" label="等宽数字" />
+						<mio-checkbox v-model:checked="tile" size="small" label="底色" />
+						<mio-checkbox v-model:checked="large" size="small" label="大字" />
 					</mio-space>
 				</view>
 			</mio-card>

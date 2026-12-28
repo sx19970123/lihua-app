@@ -39,9 +39,7 @@
 						</view>
 						<view class="demo-prop-group">
 							<mio-space wrap gap="sm">
-								<mio-space-item v-for="n in starts" :key="n">
-									<mio-button :text="n === 0 ? '清零' : String(n)" variant="filled" size="small" @click="playValue = n" />
-								</mio-space-item>
+								<mio-button v-for="n in starts" :key="n" :text="n === 0 ? '清零' : String(n)" variant="filled" size="small" @click="playValue = n" />
 							</mio-space>
 						</view>
 						<view class="demo-prop-group">
@@ -55,14 +53,14 @@
 					</view>
 					<view class="demo-prop-group">
 						<mio-space wrap gap="md">
-							<mio-space-item><mio-checkbox v-model:checked="bordered" :disabled="kind === 'custom'" label="描边" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="anchored" label="附着在图标上" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="showZero" :disabled="kind !== 'number'" label="显示零" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="shift" :disabled="!anchored" label="右移 4、上移 2" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="yellow" :disabled="kind === 'custom'" label="浅色底" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="essential" label="减少动效" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="outlineBadge" label="外框（root-class）" /></mio-space-item>
-							<mio-space-item><mio-checkbox v-model:checked="padBadge" label="内距（root-style）" /></mio-space-item>
+							<mio-checkbox v-model:checked="bordered" :disabled="kind === 'custom'" label="描边" />
+							<mio-checkbox v-model:checked="anchored" label="附着在图标上" />
+							<mio-checkbox v-model:checked="showZero" :disabled="kind !== 'number'" label="显示零" />
+							<mio-checkbox v-model:checked="shift" :disabled="!anchored" label="右移 4、上移 2" />
+							<mio-checkbox v-model:checked="yellow" :disabled="kind === 'custom'" label="浅色底" />
+							<mio-checkbox v-model:checked="essential" label="减少动效" />
+							<mio-checkbox v-model:checked="outlineBadge" label="外框（root-class）" />
+							<mio-checkbox v-model:checked="padBadge" label="内距（root-style）" />
 						</mio-space>
 					</view>
 				</view>

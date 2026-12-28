@@ -35,148 +35,128 @@
 		</view>
 		<view v-else-if="preview === 'scale'" class="text-demo-section">
 			<mio-space direction="vertical" align="stretch" gap="md">
-				<mio-space-item>
-					<mio-text text="H1 主标题" variant="h1" :size="largeTitle ? '3xl' : undefined" :strong="regularTitle ? false : undefined" />
-				</mio-space-item>
-				<mio-space-item v-for="item in roles" :key="item.variant">
-					<mio-text :variant="item.variant" :text="item.text" />
-				</mio-space-item>
+				<mio-text text="H1 主标题" variant="h1" :size="largeTitle ? '3xl' : undefined" :strong="regularTitle ? false : undefined" />
+				<mio-text v-for="item in roles" :key="item.variant" :variant="item.variant" :text="item.text" />
 			</mio-space>
 			<view class="demo-section">
 				<mio-space wrap gap="md">
-					<mio-space-item><mio-checkbox v-model:checked="largeTitle" label="放大 H1" size="small" /></mio-space-item>
-					<mio-space-item><mio-checkbox v-model:checked="regularTitle" label="H1 取消加粗" size="small" /></mio-space-item>
+					<mio-checkbox v-model:checked="largeTitle" label="放大 H1" size="small" />
+					<mio-checkbox v-model:checked="regularTitle" label="H1 取消加粗" size="small" />
 				</mio-space>
 			</view>
 		</view>
 		<view v-else class="demo-section">
 			<mio-card>
 				<mio-space direction="vertical" align="stretch" gap="md">
-					<mio-space-item v-for="item in colors" :key="item.color">
-						<view class="demo-btn-row">
-							<view class="demo-btn-cell"><mio-text :text="item.text" :color="item.color" /></view>
-							<view class="demo-btn-cell"><mio-text :text="item.color" align="end" variant="caption" /></view>
-						</view>
-					</mio-space-item>
+					<view v-for="item in colors" :key="item.color" class="demo-btn-row">
+						<view class="demo-btn-cell"><mio-text :text="item.text" :color="item.color" /></view>
+						<view class="demo-btn-cell"><mio-text :text="item.color" align="end" variant="caption" /></view>
+					</view>
 				</mio-space>
 			</mio-card>
 		</view>
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-space-item>
-					<mio-card title="文字装饰">
-						<mio-text text="周六10:00出发" :strong="strong" :italic="italic" :decoration="decoration" :mark="mark" :code="code" />
-						<view class="demo-controls">
-							<mio-segmented v-model="decoration" :options="decorations" size="small" />
-						</view>
-						<view class="demo-controls">
-							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="strong" label="粗体" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="italic" label="斜体" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="mark" label="标记" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="code" label="代码" size="small" /></mio-space-item>
-							</mio-space>
-						</view>
-						<text v-if="mark && code" class="demo-hint">同时开启时，优先显示代码样式。</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="超长文本">
-						<mio-segmented v-model="mode" :options="modes" size="small" />
-						<view class="demo-mt-lg">
-							<mio-text :text="unbroken ? serial : paragraph" :overflow="overflow" :lines="mode === 'two' ? 2 : 1"
-								:align="center ? 'center' : 'start'" :active="active"
-								:root-class="tintWindow ? 'text-demo-tint' : undefined" :root-style="narrowWindow ? narrowStyle : undefined" />
-						</view>
-						<view class="demo-controls">
-							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="center" label="居中" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="unbroken" label="连续英文和数字" size="small" /></mio-space-item>
-							</mio-space>
-						</view>
-						<view class="demo-mt-sm">
-							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="tintWindow" label="底色（root-class）" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="narrowWindow" label="收窄（root-style）" size="small" /></mio-space-item>
-							</mio-space>
-						</view>
-						<view v-if="mode === 'marquee'" class="demo-mt-md">
-							<mio-button :text="active ? '停止滚动' : '开始滚动'" size="small" @click="toggle" />
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="展开与收起" :extra="short || expanded ? '全文' : '最多三行'">
-						<mio-text v-model:expanded="expanded" :text="short ? '集合地点改到图书馆东门。' : notice"
-							overflow="ellipsis" :lines="3" expandable :expand-text="custom ? '查看全文' : '展开'"
-							:collapse-text="custom ? '收起全文' : '收起'" :hide-collapse="hideCollapse" :mark="markNotice" selectable />
-						<view class="demo-controls">
-							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="short" label="短文" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="markNotice" label="标记正文" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="custom" label="自定义文案" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="hideCollapse" label="隐藏收起" size="small" /></mio-space-item>
-							</mio-space>
-						</view>
-						<view v-if="!short" class="demo-mt-md">
-							<mio-button :text="expanded ? '外部收起' : '外部展开'" size="small" @click="expanded = !expanded" />
-						</view>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="省略位置与复制">
-						<mio-segmented v-model="position" :options="positions" size="small" />
-						<view class="demo-mt-md">
-							<mio-text :text="filename" overflow="ellipsis" :ellipsis-position="position" selectable copyable
-								@copy="copyStatus = '已复制完整文件名'" @copy-error="copyStatus = '复制失败，请重试'" />
-						</view>
-						<text class="demo-hint">{{ copyStatus }}</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="整段扫光">
-						<mio-config-provider :config="textConfig">
-							<mio-text :text="longShimmer ? paragraph : '正在整理活动记录…'" effect="shimmer"
-								:active="!stopShimmer" size="lg" strong />
-						</mio-config-provider>
-						<view class="demo-controls">
-							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="longShimmer" label="换成长文" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="stopShimmer" label="停止扫光" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="essential" label="仅必要动效" size="small" /></mio-space-item>
-							</mio-space>
-						</view>
-						<text class="demo-hint">文字放不下一行时会自动换行，停止扫光。</text>
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="文本未超宽">
-						<mio-text text="这行文字保持静止" overflow="marquee" />
-					</mio-card>
-				</mio-space-item>
-				<mio-space-item>
-					<mio-card title="文案切换">
-						<mio-segmented v-model="transition" :options="transitions" size="small" />
-						<view class="demo-mt-md text-demo-status">
-							<mio-text :text="status" :transition="transition" :effect="glow ? 'shimmer' : 'none'"
-								:active="!stopTransition" />
-						</view>
-						<view class="demo-controls">
-							<mio-space wrap gap="sm">
-								<mio-space-item><mio-button text="下一条" size="small" type="primary" @click="nextStatus" /></mio-space-item>
-								<mio-space-item><mio-button text="中途打断" size="small" variant="filled" @click="interrupt" /></mio-space-item>
-								<mio-space-item><mio-button text="连续更新" size="small" variant="filled" @click="stream" /></mio-space-item>
-							</mio-space>
-						</view>
-						<view class="demo-controls">
-							<mio-space wrap gap="md">
-								<mio-space-item><mio-checkbox v-model:checked="glow" label="叠加扫光" size="small" /></mio-space-item>
-								<mio-space-item><mio-checkbox v-model:checked="stopTransition" label="关闭动效" size="small" /></mio-space-item>
-							</mio-space>
-						</view>
-						<text class="demo-hint">点「下一条」切换长短句。点「中途打断」看文字显现到一半时如何换成下一句。</text>
-					</mio-card>
-				</mio-space-item>
+				<mio-card title="文字装饰">
+					<mio-text text="周六10:00出发" :strong="strong" :italic="italic" :decoration="decoration" :mark="mark" :code="code" />
+					<view class="demo-controls">
+						<mio-segmented v-model="decoration" :options="decorations" size="small" />
+					</view>
+					<view class="demo-controls">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="strong" label="粗体" size="small" />
+							<mio-checkbox v-model:checked="italic" label="斜体" size="small" />
+							<mio-checkbox v-model:checked="mark" label="标记" size="small" />
+							<mio-checkbox v-model:checked="code" label="代码" size="small" />
+						</mio-space>
+					</view>
+					<text v-if="mark && code" class="demo-hint">同时开启时，优先显示代码样式。</text>
+				</mio-card>
+				<mio-card title="超长文本">
+					<mio-segmented v-model="mode" :options="modes" size="small" />
+					<view class="demo-mt-lg">
+						<mio-text :text="unbroken ? serial : paragraph" :overflow="overflow" :lines="mode === 'two' ? 2 : 1"
+							:align="center ? 'center' : 'start'" :active="active"
+							:root-class="tintWindow ? 'text-demo-tint' : undefined" :root-style="narrowWindow ? narrowStyle : undefined" />
+					</view>
+					<view class="demo-controls">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="center" label="居中" size="small" />
+							<mio-checkbox v-model:checked="unbroken" label="连续英文和数字" size="small" />
+						</mio-space>
+					</view>
+					<view class="demo-mt-sm">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="tintWindow" label="底色（root-class）" size="small" />
+							<mio-checkbox v-model:checked="narrowWindow" label="收窄（root-style）" size="small" />
+						</mio-space>
+					</view>
+					<view v-if="mode === 'marquee'" class="demo-mt-md">
+						<mio-button :text="active ? '停止滚动' : '开始滚动'" size="small" @click="toggle" />
+					</view>
+				</mio-card>
+				<mio-card title="展开与收起" :extra="short || expanded ? '全文' : '最多三行'">
+					<mio-text v-model:expanded="expanded" :text="short ? '集合地点改到图书馆东门。' : notice"
+						overflow="ellipsis" :lines="3" expandable :expand-text="custom ? '查看全文' : '展开'"
+						:collapse-text="custom ? '收起全文' : '收起'" :hide-collapse="hideCollapse" :mark="markNotice" selectable />
+					<view class="demo-controls">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="short" label="短文" size="small" />
+							<mio-checkbox v-model:checked="markNotice" label="标记正文" size="small" />
+							<mio-checkbox v-model:checked="custom" label="自定义文案" size="small" />
+							<mio-checkbox v-model:checked="hideCollapse" label="隐藏收起" size="small" />
+						</mio-space>
+					</view>
+					<view v-if="!short" class="demo-mt-md">
+						<mio-button :text="expanded ? '外部收起' : '外部展开'" size="small" @click="expanded = !expanded" />
+					</view>
+				</mio-card>
+				<mio-card title="省略位置与复制">
+					<mio-segmented v-model="position" :options="positions" size="small" />
+					<view class="demo-mt-md">
+						<mio-text :text="filename" overflow="ellipsis" :ellipsis-position="position" selectable copyable
+							@copy="copyStatus = '已复制完整文件名'" @copy-error="copyStatus = '复制失败，请重试'" />
+					</view>
+					<text class="demo-hint">{{ copyStatus }}</text>
+				</mio-card>
+				<mio-card title="整段扫光">
+					<mio-config-provider :config="textConfig">
+						<mio-text :text="longShimmer ? paragraph : '正在整理活动记录…'" effect="shimmer"
+							:active="!stopShimmer" size="lg" strong />
+					</mio-config-provider>
+					<view class="demo-controls">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="longShimmer" label="换成长文" size="small" />
+							<mio-checkbox v-model:checked="stopShimmer" label="停止扫光" size="small" />
+							<mio-checkbox v-model:checked="essential" label="仅必要动效" size="small" />
+						</mio-space>
+					</view>
+					<text class="demo-hint">文字放不下一行时会自动换行，停止扫光。</text>
+				</mio-card>
+				<mio-card title="文本未超宽">
+					<mio-text text="这行文字保持静止" overflow="marquee" />
+				</mio-card>
+				<mio-card title="文案切换">
+					<mio-segmented v-model="transition" :options="transitions" size="small" />
+					<view class="demo-mt-md text-demo-status">
+						<mio-text :text="status" :transition="transition" :effect="glow ? 'shimmer' : 'none'"
+							:active="!stopTransition" />
+					</view>
+					<view class="demo-controls">
+						<mio-space wrap gap="sm">
+							<mio-button text="下一条" size="small" type="primary" @click="nextStatus" />
+							<mio-button text="中途打断" size="small" variant="filled" @click="interrupt" />
+							<mio-button text="连续更新" size="small" variant="filled" @click="stream" />
+						</mio-space>
+					</view>
+					<view class="demo-controls">
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="glow" label="叠加扫光" size="small" />
+							<mio-checkbox v-model:checked="stopTransition" label="关闭动效" size="small" />
+						</mio-space>
+					</view>
+					<text class="demo-hint">点「下一条」切换长短句。点「中途打断」看文字显现到一半时如何换成下一句。</text>
+				</mio-card>
 			</mio-space>
 		</view>
 	</view>

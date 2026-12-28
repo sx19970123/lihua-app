@@ -15,8 +15,8 @@
 				</view>
 				<view class="demo-prop-group">
 					<mio-space wrap gap="md">
-						<mio-space-item><mio-checkbox v-model:checked="dimViewport" label="降低窗口不透明度（root-class）" /></mio-space-item>
-						<mio-space-item><mio-checkbox v-model:checked="narrowViewport" label="窗口宽度 70%（root-style）" /></mio-space-item>
+						<mio-checkbox v-model:checked="dimViewport" label="降低窗口不透明度（root-class）" />
+						<mio-checkbox v-model:checked="narrowViewport" label="窗口宽度 70%（root-style）" />
 					</mio-space>
 				</view>
 			</mio-card>
