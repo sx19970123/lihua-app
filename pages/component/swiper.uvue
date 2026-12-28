@@ -106,12 +106,11 @@
 			</view>
 			<view class="demo-section">
 				<mio-card title="月份与 Tabs">
-					<mio-tabs v-model="selectedMonth" :options="months" :progress="progress" />
-					<mio-swiper v-model="month" :min="1" :max="12" :height="small ? 104 : 144"
+					<mio-tabs v-model="selectedMonth" :options="months" :pager="pager" />
+					<mio-swiper v-model="month" :pager="pager" :min="1" :max="12" :height="small ? 104 : 144"
 						:page-gap="spaced ? 12 : 0" :swipeable="swipeable" :vertical="vertical"
 						:indicator="indicator" :indicator-position="position" :indicator-draggable="draggable"
 						:bounce="bounce" :motion="essential ? 'essential' : undefined"
-						@progress="progress = $event" @settled="progress = null"
 						:root-class="outline ? 'swiper-demo-outline' : 'swiper-demo-rounded'"
 						:root-style="narrow ? narrowStyle : undefined">
 						<template #default="{ index }">
@@ -175,6 +174,7 @@
 	import type { MioSwiperEffect, MioSwiperExpose, MioSwiperIndicator, MioSwiperIndicatorPosition } from '@/components/mio-swiper/types'
 	import type { MioMenuOption } from '@/components/mio-menu/types'
 	import type { MioConfig } from '@/shared/mio/config/index'
+	import { usePagerLink } from '@/shared/mio/pager-link'
 
 	const shows = [
 		{ id: 'tide', title: '夏日回声', en: 'ECHOES OF SUMMER', score: '9.3', genre: '青春 · 奇幻', episode: 8,
@@ -288,11 +288,11 @@
 	const outline = ref(false)
 	const narrow = ref(false)
 	const narrowStyle = { width: '80%', alignSelf: 'center' }
-	const progress = ref<number | null>(null)
+	const pager = usePagerLink()
 	// 指示器跨档时预览整数页。按钮和双向绑定等到松手后再确认。
 	const monthReadout = computed(() => {
-		const index = progress.value
-		return index != null && Number.isInteger(index) ? index + 1 : month.value
+		const index = pager.preview
+		return index == null ? month.value : index + 1
 	})
 	const vertical = ref(false)
 	const months = seasons.map((_, i) => ({ label: i + 1 + ' 月', value: String(i + 1) }))

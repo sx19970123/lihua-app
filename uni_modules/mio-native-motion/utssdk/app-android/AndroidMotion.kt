@@ -12,9 +12,16 @@ internal fun payload(data: String): JSONObject {
 
 internal fun mainThread() = Looper.myLooper() === Looper.getMainLooper()
 
+// 原生视图可能只是外层宿主，保留由 UniElement 写逻辑 px 的滚动入口。
+internal class MotionTargets {
+    val views = mutableListOf<View>()
+    val scroll = mutableMapOf<Int, (Boolean, Number) -> Unit>()
+    val style = mutableMapOf<Int, (String, String) -> Unit>()
+}
+
 // 解析和挂载在同一次同步调用中完成。任何节点或轨道不可用都拒绝整组。
 object AndroidMotion {
-    private val pending = mutableMapOf<String, MutableList<View>>()
+    private val pending = mutableMapOf<String, MotionTargets>()
     private val sessions = mutableMapOf<String, MotionSession>()
     internal var emit: ((String, String) -> Unit)? = null
         private set
@@ -28,20 +35,26 @@ object AndroidMotion {
     fun listenScenes(input: (String, String) -> Unit) { emit = input }
     fun listenDrags(input: (String, String, Number, Number) -> Unit) { dragInput = input }
 
-    fun prepare(id: String, view: View?): Boolean {
+    fun prepare(id: String, view: View?, style: ((String, String) -> Unit)? = null,
+                scroll: ((Boolean, Number) -> Unit)? = null): Boolean {
         if (!mainThread() || view == null || sessions.containsKey(id)) return false
-        val nodes = pending.getOrPut(id) { mutableListOf() }
-        if (nodes.size >= 256) return false
-        nodes.add(view)
+        val targets = pending.getOrPut(id) { MotionTargets() }
+        if (targets.views.size >= 256) return false
+        if (style != null) targets.style[targets.views.size] = style
+        if (scroll != null) targets.scroll[targets.views.size] = scroll
+        targets.views.add(view)
         return true
     }
 
     internal fun find(id: String) = sessions[id]
 
-    private inline fun attach(id: String, create: (List<View>) -> MotionSession): Boolean {
+    fun touch(id: String, phase: String, x: Number, y: Number): Boolean = mainThread() &&
+        (sessions[id] as? MotionContact)?.touch(phase, x.toDouble(), y.toDouble()) == true
+
+    private inline fun attach(id: String, create: (MotionTargets) -> MotionSession): Boolean {
         if (!mainThread() || sessions.containsKey(id)) return false
-        val views = pending.remove(id) ?: emptyList()
-        val item = try { create(views) } catch (_: Exception) { return false }
+        val targets = pending.remove(id) ?: MotionTargets()
+        val item = try { create(targets) } catch (_: Exception) { return false }
         sessions[id] = item
         return try {
             item.mount()
@@ -64,7 +77,7 @@ object AndroidMotion {
     }
 
     fun play(id: String, data: String, done: (String) -> Unit) = attach(id) {
-        MotionPlayback(id, it, payload(data), done)
+        MotionPlayback(id, it.views, payload(data), done)
     }
 
     fun scene(id: String, data: String) = attach(id) { MotionScene(id, it, payload(data)) }
@@ -86,7 +99,7 @@ object AndroidMotion {
     }
 
     fun drag(id: String, area: View?, data: String) = attach(id) {
-        MotionDrag(id, requireNotNull(area), it, payload(data))
+        MotionDrag(id, requireNotNull(area), it.views, payload(data))
     }
 
     fun setDrag(id: String, value: Number) {
@@ -94,7 +107,7 @@ object AndroidMotion {
     }
 
     fun follow(id: String, area: View?, data: String) = attach(id) {
-        MotionFollow(id, requireNotNull(area), it, FollowPlan(payload(data)))
+        MotionFollow(id, requireNotNull(area), it.views, FollowPlan(payload(data)))
     }
 
     fun sync(id: String, data: String): Boolean = mainThread() && runCatching {

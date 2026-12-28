@@ -1,12 +1,19 @@
 <template>
-	<text class="mio-t-base mio-tabs-label" :max-lines="1" :style="style">{{ label }}</text>
+	<text ref="element" :flatten="false" class="mio-t-base mio-tabs-label" :max-lines="1"
+		:style="maxWidth == null ? {} : {maxWidth: maxWidth + 'px'}">{{ label }}</text>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { inject, shallowRef, watch } from 'vue'
+import { TABS_TITLE } from '../core/tabs-motion'
 
-const props = defineProps<{ label: string, color: string, maxWidth?: number }>()
-const style = computed(() => 'color:' + props.color + ';' + (props.maxWidth == null ? '' : 'max-width:' + props.maxWidth + 'px;'))
+const props = defineProps<{ value: string, label: string, maxWidth?: number }>()
+const element = shallowRef<UniElement | null>(null)
+const register = inject(TABS_TITLE, null)
+// 颜色始终归场景所有，窗口调整标题宽度时不会把选中色覆盖回首帧。
+watch([element, () => props.value], ([node, key], _, cleanup) => {
+	if (node && register) cleanup(register(key, node))
+}, { flush: 'post' })
 </script>
 
 <style lang="scss">

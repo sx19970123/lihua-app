@@ -5,7 +5,15 @@ export function setMotionHighFrameRate(enabled: boolean): void {
 }
 
 export function prepareMotionNode(id: string, element: UniElement): boolean {
-	return AndroidMotion.prepare(id, element.getAndroidView())
+	const style = (key: string, value: string) => { element.style.setProperty(key, value) }
+	const tag = element.tagName.toUpperCase()
+	if (tag == 'SCROLL-VIEW' || tag == 'LIST-VIEW' || tag == 'WATERFLOW') {
+		return AndroidMotion.prepare(id, element.getAndroidView(), style, (horizontal: boolean, value: number) => {
+			if (horizontal) element.scrollLeft = value
+			else element.scrollTop = value
+		})
+	}
+	return AndroidMotion.prepare(id, element.getAndroidView(), style)
 }
 
 export function playMotion(id: string, data: string, done: (error: string) => void): boolean {
@@ -84,4 +92,9 @@ export function retargetMotionMorph(id: string, text: string): boolean {
 
 export function detachMotionMorph(id: string): void {
 	AndroidMotion.stop(id)
+}
+
+/** 向已挂载的手势传入框架触点，移动时同步返回是否已接管。 */
+export function dispatchMotionTouch(id: string, phase: string, x: number, y: number): boolean {
+	return AndroidMotion.touch(id, phase, x, y)
 }

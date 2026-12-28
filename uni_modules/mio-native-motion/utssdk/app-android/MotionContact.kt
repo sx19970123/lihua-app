@@ -105,24 +105,56 @@ internal abstract class MotionContact(id: String, protected val area: View, view
 
     private fun finish(time: Double, cancelled: Boolean) {
         if (finger < 0) return
-        val clicked = !accepted && !cancelled && !multi
+        // 框架分发的轻点已有 click，只有 View 消费的事件才需要补发。
+        val clicked = installed && !accepted && !cancelled && !multi
         reset()
         end(time, cancelled)
         if (clicked && alive) tap()
     }
 
-    override fun onTouch(v: View, e: MotionEvent): Boolean {
+    /** 在按下时固定参照点。两种输入都用屏幕物理像素进入，识别器只处理逻辑像素。 */
+    private fun begin(pointer: Int, x: Double, y: Double, time: Double) {
+        finish(time, true)
+        multi = false
+        updates = 0
+        touches = 0
+        finger = pointer
+        area.getLocationOnScreen(location)
+        claim(down((x - location[0]) / density, (y - location[1]) / density, time), time)
+    }
+
+    private fun sample(x: Double, y: Double, time: Double, up: Boolean) {
+        if (finger < 0) return
+        claim(move((x - location[0]) / density, (y - location[1]) / density, time, up), time)
+        if (up) finish(time, false)
+    }
+
+    /** 框架已筛选首指。绑定后只保留这一条输入，避免同一次移动被重复采样。 */
+    fun touch(phase: String, x: Double, y: Double): Boolean {
         if (!alive) return false
+        if (phase == "bind") {
+            if (installed) area.setOnTouchListener(null)
+            installed = false
+            return true
+        }
+        if (installed) return false
+        val time = nowMs()
+        when (phase) {
+            "down" -> begin(0, x * density, y * density, time)
+            "move", "up" -> sample(x * density, y * density, time, phase == "up")
+            "end" -> finish(time, false)
+            "cancel" -> finish(time, true)
+            else -> return false
+        }
+        return accepted
+    }
+
+    override fun onTouch(v: View, e: MotionEvent): Boolean {
+        if (!alive || !installed) return false
         val time = e.eventTime.toDouble()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                finish(time, true)
-                multi = false
-                updates = 0
-                touches = 0
-                finger = e.getPointerId(0)
-                area.getLocationOnScreen(location)
-                claim(down((e.rawX - location[0]) / density, (e.rawY - location[1]) / density, time), time)
+                begin(e.getPointerId(0), e.rawX.toDouble(), e.rawY.toDouble(), time)
                 return finger >= 0
             }
             MotionEvent.ACTION_POINTER_DOWN -> multi = true
@@ -134,8 +166,7 @@ internal abstract class MotionContact(id: String, protected val area: View, view
                 if (up && e.actionIndex != index) return true
                 val x = e.rawX + (e.getX(index) - e.x)
                 val y = e.rawY + (e.getY(index) - e.y)
-                claim(move((x - location[0]) / density, (y - location[1]) / density, time, up), time)
-                if (up) finish(time, false)
+                sample(x.toDouble(), y.toDouble(), time, up)
             }
         }
         return true

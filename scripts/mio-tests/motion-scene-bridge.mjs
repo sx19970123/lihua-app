@@ -49,6 +49,89 @@ function rig(options, path = 'ios') {
 }
 
 for (const path of ['ios', 'android', 'harmony']) {
+    test(path + ' 首次写色由原生接管时，普通时间线能直接从当前帧续播', () => {
+        const { fx, log, advance } = rig(undefined, path)
+        const label = node(), p = fx.value(0)
+        label.style.getPropertyValue = () => 'rgb(128, 128, 128)'
+        const scene = fx.scene(s => s.bind(label, {
+            color: s.mixColor('#000', '#fff', p),
+            backgroundColor: s.mixColor('#fff', '#000', p)
+        }))
+        p.to(1, linear)
+        advance(230)
+        log.frame.positions = [200]
+        fx.to(label, { color: '#000', backgroundColor: '#fff', ...linear })
+        assert.equal(scene.active, false)
+        assert.deepEqual(label.writes.slice(0, 2), [['color', 'rgba(128,128,128,1)'], ['background-color', 'rgba(128,128,128,1)']])
+        advance(200)
+        assert.deepEqual(label.writes.slice(-2), [['color', 'rgba(64,64,64,1)'], ['background-color', 'rgba(192,192,192,1)']])
+        fx.dispose()
+    })
+
+    test(path + ' 旧插件拒绝颜色计划时整组退到脚本，静态颜色和位移都可继续更新', () => {
+        const { fx, plugin, log } = rig(undefined, path)
+        plugin.reject = true
+        const label = node(), p = fx.value(0)
+        const scene = fx.scene(s => s.bind(label, {
+            color: s.mixColor('#f00', '#00f', p), backgroundColor: '#fff', x: p.mul(20)
+        }))
+        assert.equal(scene.path, 'script')
+        assert.ok(scene.reason)
+        assert.deepEqual(label.writes.slice(0, 2), [['color', 'rgba(255,0,0,1)'], ['background-color', 'rgba(255,255,255,1)']])
+        p.set(.5)
+        assert.deepEqual(label.writes.at(-2), ['color', 'rgba(128,0,128,1)'])
+        assert.match(label.writes.at(-1)[1], /translate\(10px,/)
+        assert.equal(log.opened.length, 1)
+        fx.dispose()
+    })
+
+    test(path + ' 文字、背景、滚动和位移共用一个输入，端点只传一次，交接时按最后原生帧冻结', () => {
+        const { fx, log, frames, advance } = rig(undefined, path)
+        const label = node(), row = Object.assign(node(), { scrollLeft: 7 }), p = fx.value(0)
+        const scene = fx.scene(s => {
+            const ink = s.mixColor('#FFF', '#0000', p)
+            s.bind(label, { color: ink, x: p.mul(128) })
+            s.bind(row, { backgroundColor: ink, scrollLeft: p.mul(100) })
+        })
+        assert.equal(scene.path, path)
+        const { plan } = log.opened[0]
+        assert.deepEqual(plan.inputs, [0])
+        const [text, bg] = plan.layers.map(layer => layer.bindings[0])
+        assert.deepEqual(text, { key: 'color', id: 0, colors: [0xffffffff, 0] })
+        assert.deepEqual(bg, { ...text, key: 'backgroundColor' })
+        p.to(1, linear)
+        advance(230)
+        assert.deepEqual([frames.size, log.commands.length, log.opened.length, label.writes.length], [0, 1, 1, 0])
+        assert.ok(!JSON.stringify(log.commands).includes('colors'))
+        log.frame.positions = [200]
+        scene.dispose()
+        const midpoint = 'rgba(128,128,128,' + 128 / 255 + ')'
+        assert.deepEqual(label.writes[0], ['color', midpoint])
+        assert.deepEqual(row.writes, [['background-color', midpoint]])
+        assert.equal(row.scrollLeft, 7)
+        fx.dispose()
+    })
+
+    test(path + ' 滚动和位移只提交一次计划，原生运行及卸载均不从脚本写回滚动位置', () => {
+        const { fx, log, frames, advance } = rig(undefined, path)
+        const box = node(), p = fx.value(10)
+        const writes = []
+        Object.defineProperty(box, 'scrollLeft', { get: () => 98, set: v => writes.push(v) })
+        const scene = fx.scene(s => s.bind(box, { scrollLeft: p, x: p.mul(-1) }))
+        assert.equal(scene.path, path)
+        assert.deepEqual(log.staged, [box])
+        assert.deepEqual(log.opened[0].plan.layers[0].bindings.map(b => b.key), ['scrollLeft', 'x'])
+        p.to(110, linear)
+        advance(220)
+        assert.deepEqual([frames.size, log.commands.length, log.opened.length, box.writes.length], [0, 1, 1, 0])
+        log.frame.positions = [200]
+        scene.dispose()
+        assert.deepEqual(writes, [])
+        assert.match(box.writes[0][1], /translate\(-60px,/)
+        assert.deepEqual(log.stopped, [log.opened[0].id])
+        fx.dispose()
+    })
+
     test(path + ' 静止输入直接提交，同步改两轴只读一次平台并在同一时刻接续', () => {
         const { fx, log, advance, signal, frames } = rig(undefined, path)
         const x = fx.value(0), y = fx.value(0), done = []
@@ -301,6 +384,32 @@ test('iOS 联动拒绝宿主、拒绝计划、缺少插件、布局属性与强�
         assert.equal(log.commands.length, 0)
         fx.dispose()
         assert.equal(frames.size, 0)
+    }
+})
+
+test('原生场景中途退回脚本，透明度和输入共享保留手动滚动，新滚动指令仍能接管', () => {
+    for (const mode of ['shared', 'opacity', 'settled', 'scroll']) {
+        const { fx, plugin, signal } = rig()
+        const row = Object.assign(node(), { tagName: 'SCROLL-VIEW', scrollLeft: 10 })
+        const left = fx.value(10), alpha = fx.value(1)
+        const group = fx.scene(s => s.bind(row, { scrollLeft: left, opacity: alpha }))
+        if (mode === 'settled') {
+            left.to(20, linear)
+            signal({ positions: [400, 0] })
+        } else left.set(20)
+        row.scrollLeft = 93
+        if (mode === 'shared') fx.scene(s => s.bind(node(), { opacity: alpha }))
+        else {
+            plugin.reject = true
+            if (mode === 'scroll') left.set(35)
+            else alpha.set(.6)
+        }
+        assert.equal(group.path, 'script')
+        alpha.set(.4)
+        assert.equal(row.scrollLeft, mode === 'scroll' ? 35 : 93, mode)
+        left.set(71)
+        assert.equal(row.scrollLeft, 71)
+        fx.dispose()
     }
 })
 

@@ -10,6 +10,86 @@ function node() {
     return { values, style: { setProperty(name, value) { values[name] = value } } }
 }
 
+// 走 Android 的条件编译分支，模拟 Vapor 从海报等子节点冒泡到触摸区的事件。
+async function androidContacts() {
+    const { createBridge } = await import(mioSource('shared/mio/motion/platform/native/bridge.ts', new Set(['APP', 'APP-ANDROID'])))
+    const events = {}, samples = [], stopped = []
+    const area = {
+        addEventListener(name, fn) { events[name] = fn; return name },
+        removeEventListener(name, token) { assert.equal(token, name); delete events[name] }
+    }
+    const plugin = {
+        prepareMotionNode: () => true, stopMotion(id) { stopped.push(id) },
+        listenMotionScenes() {}, listenMotionDrags() {}, readMotionScene: () => '',
+        attachMotionFollow: () => true, syncMotionFollow: () => true, attachMotionPan: () => true, bindMotionDrag: () => true,
+        dispatchMotionTouch(id, phase, x, y) {
+            samples.push([id, phase, x, y])
+            return phase === 'bind' || phase === 'move' && x > 20
+        }
+    }
+    const bridge = createBridge(plugin, 'android')
+    const axis = () => bridge.attachAxis(area, 'x', 5, false, () => {})
+    return { bridge, axis, area, plugin, events, samples, stopped }
+}
+
+test('Android 5.41 四类手势只转发首指屏幕坐标，认领移动后才阻止默认滚动，卸载后解除监听', async t => {
+    t.mock.method(uni, 'getAppBaseInfo', () => ({ uniRuntimeVersionCode: 5.41 }))
+    const { bridge, axis, area, events, samples, stopped } = await androidContacts()
+    const first = { identifier: -1, screenX: 10, screenY: 80, clientX: 9, clientY: 12 }
+    const second = { identifier: 2, screenX: 90, screenY: 120 }
+    for (const attach of [
+        axis, () => bridge.attachPan(area, [node()], {}, () => {}),
+        () => bridge.attachFollow(area, node(), node(), { axis: 'x' }, () => {}),
+        () => bridge.bind(area, { layers: [{ target: node(), mappings: [] }] }, () => {})
+    ]) {
+        const driver = attach()
+        assert.equal(driver.path, 'android')
+        const [id] = samples[0]
+        let prevented = 0
+        const preventDefault = () => prevented++
+        events.touchstart({ touches: [first] })
+        events.touchstart({ touches: [first, second] })
+        events.touchmove({ touches: [second, first], preventDefault })
+        assert.equal(prevented, 0)
+        events.touchend({ touches: [first], changedTouches: [second] })
+        events.touchmove({ touches: [{ ...first, screenX: 32 }], preventDefault })
+        assert.equal(prevented, 1)
+        events.touchend({ touches: [], changedTouches: [{ ...first, screenX: 35 }] })
+        events.touchstart({ touches: [first] })
+        events.touchcancel({ touches: [], changedTouches: [first] })
+        events.touchend({ touches: [], changedTouches: [first] })
+        assert.deepEqual(samples.splice(0), [
+            [id, 'bind', 0, 0], [id, 'down', 10, 80], [id, 'move', 10, 80], [id, 'move', 32, 80],
+            [id, 'up', 35, 80], [id, 'down', 10, 80], [id, 'cancel', 0, 0]
+        ])
+        driver.dispose()
+        assert.deepEqual(stopped.splice(0), [id])
+        assert.deepEqual(events, {})
+    }
+})
+
+test('Android 5.38 保留 View 输入，5.41 旧插件或元素注册失败时回收原生会话与已装监听', async t => {
+    let version = '5.38'
+    t.mock.method(uni, 'getAppBaseInfo', () => ({ uniRuntimeVersion: version }))
+    const old = await androidContacts()
+    old.axis().dispose()
+    assert.deepEqual([old.samples, old.events], [[], {}])
+    version = '5.41'
+    const { plugin, axis, area, stopped, events } = await androidContacts()
+    const send = plugin.dispatchMotionTouch
+    plugin.dispatchMotionTouch = () => { throw new Error('methodId not found') }
+    assert.throws(axis, /重编 Android 基座/)
+    plugin.dispatchMotionTouch = send
+    const add = area.addEventListener
+    area.addEventListener = (name, fn) => {
+        if (name === 'touchend') throw new Error('注册失败')
+        return add(name, fn)
+    }
+    assert.throws(axis, /注册失败/)
+    assert.equal(new Set(stopped).size, 2)
+    assert.deepEqual(events, {})
+})
+
 for (const [path, target, platform] of [
     ['android', 'APP-ANDROID', 'Android'],
     ['harmony', 'APP-HARMONY', '鸿蒙']

@@ -6,7 +6,8 @@ import { followAxis, type AxisContact } from '@/shared/mio/motion/gesture/axis-f
 import { DRAG_SLOP } from '@/utils/mio/components/touch'
 import type { SwiperLayer } from '@/shared/mio/swiper'
 import { bindLayer, bindPage, edgePull, movesIndependently, type Geometry, type PageNodes } from './effects'
-import type { PageWindow } from './window'
+import { pageProgress, type PageWindow } from './window'
+import { useSwiperPager, type PagerOptions } from './pager'
 
 interface StageRegistry {
 	indicator(binding: IndicatorBinding): () => void
@@ -16,7 +17,7 @@ interface StageRegistry {
 
 export const SWIPER_STAGE: InjectionKey<StageRegistry> = Symbol('mio-swiper-stage')
 
-interface StageOptions {
+interface StageOptions extends PagerOptions {
 	track: Readonly<Ref<UniElement | null>>
 	enabled: Readonly<Ref<boolean>>
 	pressed: Readonly<Ref<boolean>>
@@ -47,8 +48,8 @@ export function useStage(fx: Motion, options: StageOptions) {
 	let scene: MotionScene | undefined
 	let axis: ReturnType<typeof followAxis> = null
 	let token = 0
-	// 同一触摸区只探测一次不支持的原生能力，旧基座翻页时不反复跨桥申请。
-	const declined = new WeakSet<UniElement>()
+	// 旧基座可能支持单独翻页，但不支持联动中的滚动或颜色。按失败的能力记忆探测结果。
+	const declined = new WeakMap<UniElement, 'axis' | 'pager'>()
 	let disposed = false
 
 	/** 原生节点被移除前释放引用。等下一轮布局再编译，避免把正常换型误判为手势失效。 */
@@ -57,6 +58,12 @@ export function useStage(fx: Motion, options: StageOptions) {
 		scene = undefined
 		revision.value++
 	}
+
+	const pager = useSwiperPager(fx, options, ready, disconnect, () => {
+		// 先释放旧场景，触点和吸附轨道都已校准到最近的呈现帧。
+		const delta = axis ? axis.displacement() / options.box.value.stride : 0
+		return pageProgress(options.frame.value, options.range.value, value.value - delta)
+	})
 
 	const registry: StageRegistry = {
 		indicator(binding) {
@@ -91,6 +98,7 @@ export function useStage(fx: Motion, options: StageOptions) {
 		if (options.box.value.effect === 'slide') offsets.forEach((side, i) => slots[i].set(side))
 		edge.set(options.twoWay.value ? 0 : !offsets.includes(-1) ? -1 : !offsets.includes(1) ? 1 : 0)
 		if (!heldMarks) marks?.sync(frame)
+		pager.sync(frame)
 		if (offset != null) value.set(offset)
 	}
 
@@ -132,7 +140,7 @@ export function useStage(fx: Motion, options: StageOptions) {
 	/** 运行中丢失跟手来源时改回脚本采样，静态页和受控值继续可用。 */
 	function unavailable() {
 		if (disposed || !axis) return
-		declined.add(axis.area)
+		declined.set(axis.area, 'axis')
 		abortAxis()
 		options.contact({ phase: 'unavailable' })
 	}
@@ -143,7 +151,9 @@ export function useStage(fx: Motion, options: StageOptions) {
 		const rate = options.frameRate.value
 		if (axis && (!options.enabled.value || axis.area !== area || axis.vertical !== box.vertical ||
 			(axis.rate !== rate && !options.pressed.value))) detachAxis()
-		if (axis || !options.enabled.value || !area || declined.has(area)) return
+		if (axis || !options.enabled.value || !area) return
+		const reason = declined.get(area)
+		if (reason === 'axis' || (reason === 'pager' && pager.attached)) return
 		const id = ++token
 		try {
 			axis = followAxis(fx, area, box.vertical, DRAG_SLOP, rate, event => {
@@ -152,7 +162,7 @@ export function useStage(fx: Motion, options: StageOptions) {
 				else options.contact(event)
 			})
 		} catch { /* 原生基座不可用，保留兼容输入。 */ }
-		if (!axis) declined.add(area)
+		if (!axis) declined.set(area, 'axis')
 	}
 
 	/** 以最终原生样本为锚点，在同一帧交给吸附轨道。 */
@@ -194,6 +204,7 @@ export function useStage(fx: Motion, options: StageOptions) {
 				if (signed[position] && track(layer.node, movesIndependently(layer, box))) bindLayer(s, layer, signed[position], box)
 			}
 			marks?.bind(s, progress)
+			pager.bind(s, progress)
 			if (options.listening.value) s.onStep(progress.mul(10000), step => {
 				if (!shifting) options.report(step / 10000)
 			})
@@ -221,7 +232,7 @@ export function useStage(fx: Motion, options: StageOptions) {
 				if (!axis || !scene?.active || scene.path !== axis.path) {
 					scene?.dispose()
 					scene = undefined
-					if (axis) declined.add(axis.area)
+					if (axis) declined.set(axis.area, pager.attached ? 'pager' : 'axis')
 					detachAxis()
 					if (options.pressed.value) options.contact({ phase: 'unavailable' })
 				}
@@ -245,5 +256,5 @@ export function useStage(fx: Motion, options: StageOptions) {
 		pages.clear()
 		layers.clear()
 	})
-	return { ready, native, registry, value, shift, holdMarks, handoff, abortAxis }
+	return { ready, native, registry, value, shift, holdMarks, handoff, abortAxis, pager }
 }

@@ -97,6 +97,8 @@ progress.to(1, { duration: 240 })
 ```
 
 - `s.bind` 绑定表达式。直接传 `progress.value` 只会得到声明时的数字。
+- `s.bind(label, { color: s.mixColor('#667085', '#2457db', progress) })` 让文字随进度变色。背景用 `backgroundColor`。两个属性都接受固定的十六进制 RGB 或 RGBA 颜色。混色进度限制在 0 到 1，透明度也参与插值。App 更新原生插件并重编基座后可在原生场景执行，Web 和微信使用通用时钟。
+- 滚动容器可用 `s.bind(viewport, { scrollLeft: progress.mul(240) })` 水平移动 240 逻辑 px，垂直方向用 `scrollTop`。每个方向独立写入。需要手动拖动时先停下驱动滚动的运动值，恢复时用实际偏移换算起点。微信从 `@scroll` 取偏移。App 更新原生插件并重编基座后可在原生场景执行，Web 和微信使用通用时钟。
 - 中途收起可调用 `progress.to(0)`。需要停止并立即赋值时用 `progress.set(0)`。连续两次改值会同步生效，阈值回调可能观察到中间状态。
 - 尽量把共享同一输入的节点放入同一场景。跨场景共享可能使整组切回脚本时钟。只需要响应越界或跨档时，优先使用 `s.on` 或 `s.onStep`，避免逐帧读取快照。
 - 单独拆除绑定时调用 `scene.dispose()`。运动值可以继续供其他场景使用，确定不再播放时调用 `progress.stop()`。整个组件卸载时统一调用 `fx.dispose()`。

@@ -23,17 +23,33 @@ final class MotionScenePlan: Decodable {
         var x, y, rotate, scaleX, scaleY: Double
         var hasTransform = false
         var opacity: Double?
+        var scrollLeft, scrollTop: Double?
+        var color, backgroundColor: UInt32?
         var morph: String?
         var value, blur: Double?
     }
 
     private enum Property: String, Decodable {
-        case x, y, rotate, scaleX, scaleY, opacity, value, blur
+        case x, y, rotate, scaleX, scaleY, opacity, value, blur, scrollLeft, scrollTop, color, backgroundColor
     }
 
     private struct Binding: Decodable {
         let key: Property
         let id: Int
+        let colors: [UInt32]?
+
+        func mixColor(_ t: Double) -> UInt32 {
+            let pair = colors! // 解码后已按属性检查两个端点
+            if t <= 0 { return pair[0] }
+            if t >= 1 { return pair[1] }
+            var value: UInt32 = 0
+            for shift in stride(from: 24, through: 0, by: -8) {
+                let a = Double((pair[0] >> shift) & 255)
+                let b = Double((pair[1] >> shift) & 255)
+                value = (value << 8) | UInt32((a + (b - a) * t).rounded())
+            }
+            return value
+        }
     }
 
     private struct Layer: Decodable {
@@ -194,13 +210,15 @@ final class MotionScenePlan: Decodable {
             var frame = Frame(x: base[0], y: base[1], rotate: base[2], scaleX: base[3], scaleY: base[4])
             var keys = Set<Property>()
             for binding in layer.bindings {
-                guard keys.insert(binding.key).inserted, code.indices.contains(binding.id),
+                let isColor = binding.key == .color || binding.key == .backgroundColor
+                guard isColor ? binding.colors?.count == 2 : binding.colors == nil,
+                      keys.insert(binding.key).inserted, code.indices.contains(binding.id),
                       !code[binding.id].op.isCondition else { throw SceneError.invalidPlan }
                 switch binding.key {
                 case .value, .blur:
                     guard let id = layer.morph, !id.isEmpty else { throw SceneError.invalidPlan }
                     frame.morph = id
-                case .opacity: break
+                case .opacity, .scrollLeft, .scrollTop, .color, .backgroundColor: break
                 default: frame.hasTransform = true
                 }
             }
@@ -276,6 +294,10 @@ final class MotionScenePlan: Decodable {
                 case .scaleX: frame.scaleX = v
                 case .scaleY: frame.scaleY = v
                 case .opacity: frame.opacity = max(0, min(1, v))
+                case .scrollLeft: frame.scrollLeft = max(0, v)
+                case .scrollTop: frame.scrollTop = max(0, v)
+                case .color: frame.color = binding.mixColor(v)
+                case .backgroundColor: frame.backgroundColor = binding.mixColor(v)
                 case .value: frame.value = max(0, min(1, v))
                 case .blur: frame.blur = max(0, min(32, v))
                 }

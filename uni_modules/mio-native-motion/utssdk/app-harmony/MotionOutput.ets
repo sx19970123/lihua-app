@@ -8,6 +8,10 @@ export interface Presentation {
   opacity: number
 }
 
+function rgba(value: number): string {
+  return 'rgba(' + (value >>> 24) + ',' + ((value >>> 16) & 255) + ',' + ((value >>> 8) & 255) + ',' + ((value & 255) / 255) + ')'
+}
+
 function transform(p: number[]): string {
   return 'translate(' + p[0] + 'px, ' + p[1] + 'px) rotate(' + p[2] + 'deg) scale(' + p[3] + ', ' + p[4] + ')'
 }
@@ -19,6 +23,10 @@ export class Output {
   private pose: Pose
   private drawing?: Drawing
   private opacity: number = NaN
+  private color: number = NaN
+  private background: number = NaN
+  private left: number = NaN
+  private top: number = NaN
   private last: number[] = [NaN, NaN, NaN, NaN, NaN]
 
   constructor(node: UniElement, pose: Pose, morph?: string, gradient?: string) {
@@ -34,6 +42,8 @@ export class Output {
     }
     ensure(!pose.has(Key.Blur) || !!morph)
     ensure(!pose.has(Key.Value) || !!this.drawing)
+    ensure(!pose.has(Key.ScrollLeft) || Number.isFinite(node.scrollLeft))
+    ensure(!pose.has(Key.ScrollTop) || Number.isFinite(node.scrollTop))
   }
 
   check(): void {
@@ -46,6 +56,23 @@ export class Output {
     if (this.pose.has(Key.Opacity) && this.opacity !== p[Key.Opacity]) {
       this.node.style.setProperty('opacity', String(p[Key.Opacity]))
       this.opacity = p[Key.Opacity]
+    }
+    if (this.pose.has(Key.Color) && this.color !== p[Key.Color]) {
+      this.node.style.setProperty('color', rgba(p[Key.Color]))
+      this.color = p[Key.Color]
+    }
+    if (this.pose.has(Key.BackgroundColor) && this.background !== p[Key.BackgroundColor]) {
+      this.node.style.setProperty('background-color', rgba(p[Key.BackgroundColor]))
+      this.background = p[Key.BackgroundColor]
+    }
+    // 比较两次指令，其他轨道在动时也要保留手动滚动和惯性。
+    if (this.pose.has(Key.ScrollLeft) && this.left !== p[Key.ScrollLeft]) {
+      this.node.scrollLeft = p[Key.ScrollLeft]
+      this.left = p[Key.ScrollLeft]
+    }
+    if (this.pose.has(Key.ScrollTop) && this.top !== p[Key.ScrollTop]) {
+      this.node.scrollTop = p[Key.ScrollTop]
+      this.top = p[Key.ScrollTop]
     }
     if (!this.pose.transforms()) return
     for (let i = 0; i < 5; i++) {

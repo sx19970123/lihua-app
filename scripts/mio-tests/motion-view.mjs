@@ -47,7 +47,9 @@ export async function mountMotionView(t, build) {
     const root = {}
     const renderer = createRenderer({
         createElement(tag) {
-            return { tag, style: { setProperty(key, value) { this[key] = value } } }
+            const node = { tag, style: { setProperty(key, value) { this[key] = value } } }
+            if (tag === 'scroll-view') Object.assign(node, { tagName: 'SCROLL-VIEW', scrollLeft: 0, scrollTop: 0 })
+            return node
         },
         createComment: () => ({}), createText: () => ({}),
         insert(node, parent, anchor) {

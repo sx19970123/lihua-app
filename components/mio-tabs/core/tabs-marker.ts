@@ -1,17 +1,15 @@
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
-import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
+import { computed, nextTick, onBeforeUnmount, watch, type Ref } from 'vue'
+import { pagerSource } from '@/shared/mio/pager-link'
 import { MIO_GAP_XS } from '@/utils/mio/tokens'
 import type { MioTabsProps, TabsVariant, TabOption } from '../types'
 import type { TabCell } from './tabs-layout'
+import type { createTabsMotion } from './tabs-motion'
+import { markerWidth, PILL_INSET_X, type TabsPagerLayout } from './tabs-pager'
 
 export const DEFAULT_INDICATOR_WIDTH = 20
 export const DEFAULT_INDICATOR_HEIGHT = 3
-const PILL_INSET_X = 2
 const PILL_INSET_Y = 6
-const REBOUND_MS = 100
-const MOVE_MS = 180
 
-type Marker = TabCell & { stretch: number }
 type Read<T> = Readonly<Ref<T>>
 interface TabsLayout {
 	variant: Read<TabsVariant>
@@ -31,21 +29,43 @@ function dimension(value: number | undefined, fallback: number) {
 	return value != null && Number.isFinite(value) ? Math.max(0, value) : fallback
 }
 
-// 拉伸只改变宽度，中心始终对准连续页位。
-function stretchWidth(distance: number, progress: number, width: number) {
-	return Math.min(Math.abs(distance) * .42, width * .54, 27) * Math.sin(Math.PI * progress) ** 2
-}
-
-/** 独立点选用同一条 Motion 轨道驱动指示器和标题栏。轮播接管后直接使用它的每个样本。 */
-export function createTabsMarker(props: MioTabsProps, layout: TabsLayout) {
+/** 布局只提供实测坐标和确认页。外部页位直接定位，独立点选才启动本地动画。 */
+export function createTabsMarker(props: MioTabsProps, layout: TabsLayout, motion: ReturnType<typeof createTabsMotion>) {
 	const { pages, position, followsProgress, instant, width, total, actual, cells, variant, disabled } = layout
-	const target = ref(0)
-	const moving = shallowRef<Marker | null>(null)
-	let track: ReturnType<typeof createNumberTrack> | undefined
-	let scrollRequest = 0
+	const lineWidth = computed(() => dimension(props.indicatorWidth, DEFAULT_INDICATOR_WIDTH))
+	// 以确认页的宽度排版。连续翻页时只缩放，落稳时胶囊恢复原始圆角比例。
+	const basis = computed(() => {
+		if (variant.value !== 'pill') return Math.max(1, lineWidth.value)
+		const cell = cells.value.get(props.modelValue)
+		return Math.max(1, (cell?.width ?? DEFAULT_INDICATOR_WIDTH) - PILL_INSET_X * 2)
+	})
+
+	// 只在两端页数吻合、每个有效标题都有坐标后接管。确认页变化只更新胶囊基准宽。
+	const valid = computed(() => layout.selectedIndex.value >= 0)
+	const pager = computed<TabsPagerLayout | null>(previous => {
+		if (followsProgress.value || !valid.value) return null
+		const source = pagerSource(props.pager)
+		if (!source || pages.value.length !== source.count.value || source.count.value < 2 || !width.value) return null
+		const rows: TabCell[] = []
+		for (const item of pages.value) {
+			const cell = cells.value.get(item.value)
+			if (!cell) return null
+			rows.push(cell)
+		}
+		const viewport = width.value
+		const limit = Math.max(0, total.value - viewport)
+		const line = variant.value === 'pill' ? null : lineWidth.value
+		const text = variant.value === 'text'
+		if (previous?.source === source && previous.viewport === viewport && previous.limit === limit &&
+			previous.line === line && previous.text === text && previous.instant === instant.value &&
+			previous.cells.length === rows.length && rows.every((c, i) =>
+				c.center === previous.cells[i].center && c.width === previous.cells[i].width)) return previous
+		return { source, cells: rows, viewport, limit, line, instant: instant.value, text, basis, actual, selected: layout.selectedIndex }
+	})
+	motion.observe(pager)
 
 	// 只插值相邻的有效页。禁用项仍占实际宽度，但不占轮播页号。
-	const frame = computed<Marker | null>(() => {
+	const frame = computed<TabCell | null>(() => {
 		const p = position.value
 		if (p < 0 || p >= pages.value.length || !cells.value.size) return null
 		const a = cells.value.get(pages.value[Math.floor(p)].value)
@@ -53,20 +73,22 @@ export function createTabsMarker(props: MioTabsProps, layout: TabsLayout) {
 		if (!a || !b) return null
 		const t = p - Math.floor(p)
 		const distance = b.center - a.center
-		const base = variant.value === 'pill'
-			? Math.max(0, a.width + (b.width - a.width) * t - PILL_INSET_X * 2)
-			: dimension(props.indicatorWidth, DEFAULT_INDICATOR_WIDTH)
-		const stretch = t && !instant.value && variant.value !== 'text' ? stretchWidth(distance, t, base) : 0
-		return { center: a.center + distance * t, width: base, stretch }
+		const line = variant.value === 'pill' ? null : lineWidth.value
+		return { center: a.center + distance * t, width: markerWidth(a, b, t, line, instant.value || variant.value === 'text') }
 	})
+	const visible = computed(() => frame.value != null && variant.value !== 'text')
+	// 微信的 v-if 移除节点后，模板引用可能仍指向已经失效的样式对象。
+	watch(visible, show => { if (!show) motion.hideMarker() })
 	const markerStyle = computed(() => {
-		const marker = moving.value ?? frame.value
-		if (!marker) return ''
-		const w = marker.width + marker.stretch
-		const vertical = variant.value === 'pill'
-			? 'top:' + PILL_INSET_Y + 'px;bottom:' + PILL_INSET_Y + 'px;'
-			: 'bottom:' + MIO_GAP_XS + 'px;height:' + dimension(props.indicatorHeight, DEFAULT_INDICATOR_HEIGHT) + 'px;'
-		return 'left:' + (marker.center - w / 2) + 'px;width:' + w + 'px;' + vertical + (disabled.value ? 'opacity:0.35;' : '')
+		if (!visible.value) return ''
+		const pill = variant.value === 'pill'
+		// 单独更新布局属性，避免调整厚度时整段覆盖场景写入的 transform。
+		return {
+			width: basis.value + 'px',
+			bottom: (pill ? PILL_INSET_Y : MIO_GAP_XS) + 'px',
+			...(pill ? { top: PILL_INSET_Y + 'px' } : { height: dimension(props.indicatorHeight, DEFAULT_INDICATOR_HEIGHT) + 'px' }),
+			...(disabled.value ? { opacity: .35 } : {})
+		}
 	})
 
 	function clampScroll(x: number) {
@@ -77,114 +99,84 @@ export function createTabsMarker(props: MioTabsProps, layout: TabsLayout) {
 	}
 
 	// 手动横滑只接管滚动。保留用户正在浏览的位置，下一次翻页从这里接续。
-	let manual = false
+	let request = 0
 	let anchor: { page: number, left: number, bias: number } | null = null
 	function rememberScroll() {
-		manual = true
+		request++
 		anchor = null
-		if (!moving.value) stop()
+		motion.hold(actual)
 	}
-	function follow(to: Marker, from: Marker | null, previous: number) {
-		if (manual && from) {
+	function follow(to: TabCell, from: TabCell | null, previous: number) {
+		if (motion.browsing && from) {
 			const bias = actual.value - centered(from)
 			if (Math.abs(bias) > 1) anchor = { page: previous, left: actual.value, bias }
 		}
-		manual = false
-		if (!anchor) { target.value = centered(to); return }
+		if (!anchor) return centered(to)
 		const delta = position.value - anchor.page
 		const index = layout.selectedIndex.value
 		const span = index - anchor.page
 		// 跨多页时按整段行程居中，避免第一屏就退回原选中项。
 		if (index >= 0 && Math.abs(span) > 1 && delta / span >= 0 && delta / span <= 1) {
 			const end = cells.value.get(pages.value[index].value)
-			if (end) {
-				target.value = anchor.left + (centered(end) - anchor.left) * (delta / span)
-				return
-			}
+			if (end) return anchor.left + (centered(end) - anchor.left) * (delta / span)
 		}
-		target.value = clampScroll(centered(to) + Math.max(0, 1 - Math.abs(delta)) * anchor.bias)
+		const x = clampScroll(centered(to) + Math.max(0, 1 - Math.abs(delta)) * anchor.bias)
 		if (Math.abs(delta) >= 1) anchor = null
+		return x
 	}
 
-	function stop() {
-		scrollRequest++
-		if (!track) return
-		track.cancel()
-		track = undefined
-		moving.value = null
-	}
-
-	// 手动滚动后，上次传给 scroll-view 的目标可能与新目标相同。先同步读数再重新下发。
+	// 浏览后原指令有时恰好等于新目标。先以实测位置校准，后来的触摸可撤销回中。
 	function align() {
-		stop()
-		const x = frame.value ? centered(frame.value) : 0
-		const refresh = manual && target.value === x && Math.abs(actual.value - x) > 1
-		manual = false
+		const id = ++request
+		const to = frame.value
+		const x = to ? centered(to) : 0
+		const refresh = motion.browsing && motion.left.value === x && Math.abs(actual.value - x) > 1
 		anchor = null
-		if (!refresh) { target.value = x; return }
-		const id = scrollRequest
-		target.value = actual.value
-		nextTick(() => { if (scrollRequest === id) target.value = x })
-	}
-
-	// 快速改选从已提交的画面接续。滚动与位移同时结束，只有独立指示器保留轻微回弹。
-	function move(previous: Marker, to: Marker) {
-		const from = moving.value ?? previous
-		const scrollFrom = track && !manual ? target.value : actual.value
-		const scrollTo = centered(to)
-		manual = false
-		anchor = null
-		const distance = to.center - from.center
-		const show = variant.value !== 'text' && (distance !== 0 || from.width !== to.width || from.stretch !== 0)
-		if (!show && scrollFrom === scrollTo) return align()
-		scrollRequest++
-		const amplitude = show ? Math.sign(distance) * Math.min(1.5, Math.abs(distance) * .018) : 0
-		const duration = MOVE_MS + (Math.abs(amplitude) >= .25 ? REBOUND_MS : 0)
-		track ??= createNumberTrack()
-		track.play(duration, elapsed => {
-			const t = 1 - (1 - Math.min(1, elapsed / MOVE_MS)) ** 2
-			if (!manual) target.value = scrollFrom + (scrollTo - scrollFrom) * t
-			if (!show) return
-			if (elapsed >= MOVE_MS) {
-				const u = (elapsed - MOVE_MS) / REBOUND_MS
-				moving.value = { ...to, center: to.center + amplitude * 4 * u * (1 - u) ** 2 }
-				return
-			}
-			const w = from.width + (to.width - from.width) * t
-			moving.value = { center: from.center + distance * t, width: w,
-				stretch: from.stretch * (1 - t) + stretchWidth(distance, t, w) }
-		}, () => { moving.value = null; track = undefined })
+		motion.place(position.value, to, basis.value, refresh ? actual.value : x)
+		if (refresh) nextTick(() => { if (request === id) motion.left.set(x) })
 	}
 
 	// 重复点选可将浏览过的标题栏移回当前项，不发出变更事件。
 	function recenter() {
 		const to = frame.value
 		if (!to) return
+		if (motion.linked) return motion.linked.recenter(actual.value)
 		if (instant.value || followsProgress.value) align()
-		else move(to, to)
+		else {
+			request++
+			anchor = null
+			motion.scroll(centered(to), actual.value)
+		}
 	}
 
-	// 页号相同也可能从点选切到轮播。进入和退出跟手时都不能再播放本地补间。
-	watch([frame, position, followsProgress, pages, width, total], (
-		[to, p, following, items, viewport, extent], [from, previous, wasFollowing, old, oldViewport, oldExtent]
+	// 宽度变化后要等模板提交新轨道，再按新上限居中。重复量测同一组坐标不打断点选。
+	motion.place(position.value, null, basis.value)
+	// 离页会在视图更新后释放场景。提前结束点选，确保返回时不会看到中间帧。
+	watch(instant, direct => { if (direct) align() })
+	watch([frame, position, followsProgress, pages, basis, width, total, variant, instant, pager], (
+		[to, p, following, items, base, viewport, extent, style, direct],
+		[from, previous, wasFollowing, old, oldBase, oldViewport, oldExtent, oldStyle, wasDirect]
 	) => {
-		// 宽度改变时先提交新轨道，否则 scroll-view 会用旧上限截断新目标。
-		if (viewport !== oldViewport || extent !== oldExtent) return stop()
-		// 新标题尚未量好时保留当前滚动位置，停止用旧坐标插值。
-		if (!to) return p < 0 ? align() : stop()
-		// 页序改变时旧页号与新页号不再对应，不能从旧页号推导行程。
-		if (items !== old && (items.length !== old.length || items.some((item, i) => item.value !== old[i].value))) return align()
-		if (p === previous && following === wasFollowing && to.center === from?.center && to.width === from.width) return
-		if (following) {
-			stop()
-			return follow(to, from, previous)
+		request++
+		// 本地保留落稳位置，以便解除连接时立即恢复。联动期间不启动第二条时间轴。
+		if (motion.linked && to) {
+			anchor = null
+			return motion.place(p, to, base, motion.browsing ? undefined : centered(to))
 		}
-		if (!from || wasFollowing || instant.value || p === previous) return align()
-		move(from, to)
-	})
-	// 旧坐标不再可用，或播放策略切换时，立即提交当前页。恢复后不重播。
-	watch([width, total, variant], align, { flush: 'post' })
-	watch(instant, () => { if (track) align() })
-	onBeforeUnmount(stop)
-	return { frame, markerStyle, target, rememberScroll, recenter }
+		if (!to && p >= 0) {
+			motion.left.stop()
+			motion.place(p, null, base)
+			return
+		}
+		if (!to || viewport !== oldViewport || extent !== oldExtent || style !== oldStyle ||
+			items.length !== old.length || (items !== old && items.some((item, i) => item.value !== old[i].value))) return align()
+		if (p === previous && following === wasFollowing && to.center === from?.center && to.width === from.width &&
+			base === oldBase && direct === wasDirect) return
+		if (following) return motion.place(p, to, base, follow(to, from, previous))
+		if (!from || wasFollowing || direct || p === previous) return align()
+		anchor = null
+		motion.select(p, to, base, centered(to), actual.value)
+	}, { flush: 'post' })
+	onBeforeUnmount(() => { request++ })
+	return { visible, markerStyle, rememberScroll, recenter }
 }

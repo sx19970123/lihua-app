@@ -46,7 +46,7 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
     private static var instances: [String: MioMotionPan] = [:]
     private let id: String
     private let plan: Plan
-    private let views: [UIView]
+    private let targets: MioMotionTargets
     private let recognizer = MotionContact()
     private var mounted: [Bool]
     private var values: [Double]
@@ -60,12 +60,12 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
     private var travel: Travel?
     private var link: CADisplayLink?
 
-    public static func attach(id: String, host: UIView, views: [UIView], data: String) -> Bool {
+    public static func attach(id: String, host: UIView, targets: MioMotionTargets, data: String) -> Bool {
         guard Thread.isMainThread, instances[id] == nil, data.utf8.count <= 1024 * 1024,
               let plan = try? JSONDecoder().decode(Plan.self, from: Data(data.utf8)), plan.valid,
-              views.count == plan.scene.frames.count, Set(views.map(ObjectIdentifier.init)).count == views.count,
-              (try? plan.scene.evaluate(plan.scene.inputs)) != nil, MioMotionScene.paint(plan.scene, views) else { return false }
-        let pan = MioMotionPan(id, views, plan)
+              (try? plan.scene.evaluate(plan.scene.inputs)) != nil, targets.accepts(plan.scene),
+              MioMotionScene.paint(plan.scene, targets) else { return false }
+        let pan = MioMotionPan(id, targets, plan)
         instances[id] = pan
         host.addGestureRecognizer(pan.recognizer)
         return true
@@ -84,11 +84,11 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
         }
     }
 
-    private init(_ id: String, _ views: [UIView], _ plan: Plan) {
+    private init(_ id: String, _ targets: MioMotionTargets, _ plan: Plan) {
         self.id = id
         self.plan = plan
-        self.views = views
-        mounted = views.map { $0.window != nil }
+        self.targets = targets
+        mounted = targets.views.map { $0.window != nil }
         values = plan.scene.inputs
         events = plan.scene.events
         super.init()
@@ -118,6 +118,7 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
 
     @discardableResult
     private func paint(_ x: Double, _ y: Double, _ vx: Double, _ vy: Double, _ held: Bool, silent: Bool = false) -> Bool {
+        let views = targets.views
         for i in views.indices {
             if views[i].window != nil { mounted[i] = true }
             else if mounted[i] { fail("手势联动节点已卸载"); return false }
@@ -125,7 +126,7 @@ public final class MioMotionPan: NSObject, MotionContactHandler {
         let next = [x, y, vx, vy, held ? 1.0 : 0.0]
         do { try plan.scene.evaluate(next) }
         catch { fail("手势表达式产生非有限结果"); return false }
-        guard MioMotionScene.paint(plan.scene, views) else { fail("手势文字图层已卸载"); return false }
+        guard MioMotionScene.paint(plan.scene, targets) else { fail("手势文字图层已卸载"); return false }
         values = next
         let changed = events != plan.scene.events
         events = plan.scene.events

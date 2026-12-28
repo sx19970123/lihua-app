@@ -7,7 +7,7 @@ const { createBridge } = await import(mioSource('shared/mio/motion/platform/nati
 const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 
 // 用真实 ArkTS 识别器和场景执行触摸。只替换系统帧时钟、原生节点，统计跨桥调用。
-export async function nativeSwiper({ legacy, rejectScene } = {}) {
+export async function nativeSwiper({ legacy, rejectScene, rejectPlan, fallbackClock } = {}) {
     const native = await harmonyRuntime()
     const { runtime } = native
     const calls = [], plans = [], drivers = []
@@ -28,7 +28,7 @@ export async function nativeSwiper({ legacy, rejectScene } = {}) {
         attachMotionScene(id, data) {
             const plan = JSON.parse(data)
             plans.push(plan)
-            return !(rejectScene && plan.follow) && native.scene(id, data)
+            return !(rejectScene && plan.follow) && !rejectPlan?.(plan) && native.scene(id, data)
         },
         readMotionScene(...args) { calls.push('read'); return native.read(...args) },
         updateMotionScene(...args) { calls.push('update'); return native.update(...args) }
@@ -50,5 +50,5 @@ export async function nativeSwiper({ legacy, rejectScene } = {}) {
     }
     const unavailable = () => receive(drivers.at(-1), JSON.stringify({ phase: 'unavailable' }))
     return { calls, plans, drivers, touch, advance, unavailable, displays: runtime.displays,
-        engine: settings => createMotionEngine(settings, backend, clock) }
+        engine: settings => createMotionEngine(settings, backend, fallbackClock ?? clock) }
 }

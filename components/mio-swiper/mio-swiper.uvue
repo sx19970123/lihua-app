@@ -1,7 +1,7 @@
 <template>
 	<!-- #ifdef MP-WEIXIN -->
 	<view class="mio-swiper" :class="props.rootClass" :style="rootStyle" :data-axis="axis" :data-slop="DRAG_SLOP"
-		@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish">
+		@touchstart="swiperGuard.start" @touchmove="swiperGuard.move" @touchend="swiperGuard.finish" @touchcancel="swiperGuard.finish">
 	<!-- #endif -->
 	<!-- #ifndef MP-WEIXIN -->
 	<view class="mio-swiper" :class="props.rootClass" :style="rootStyle">
@@ -100,7 +100,7 @@
 </script>
 
 <!-- #ifdef MP-WEIXIN -->
-<script src="../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<script src="../../shared/mio/drag-guard.wxs" module="swiperGuard" lang="wxs"></script>
 <!-- #endif -->
 
 <style scoped lang="scss">

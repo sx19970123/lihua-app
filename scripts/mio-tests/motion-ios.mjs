@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { bindDeck } from '../../laboratory/motion/swipe-deck.ts'
 import { bindPipe } from '../../laboratory/motion/pipe-motion.ts'
 import { mioSource } from './runtime.mjs'
+import { scrollFixture } from './motion-fixtures.mjs'
 
 const device = process.argv[2]
 assert(device && /^(?:booted|[A-Fa-f0-9-]{36})$/.test(device), '请指定已启动的模拟器 UDID 或 booted')
@@ -27,6 +28,9 @@ async function fixtures() {
     const { appendTransition } = await import(mioSource('components/mio-motion-transition/presets.ts'))
     const host = () => ({ style: { setProperty() {} } })
     const write = (name, data) => writeFileSync(join(app, name + '.json'), data)
+    write('scroll', JSON.stringify(scrollFixture.plan))
+    write('scrollFollow', JSON.stringify(scrollFixture.follow))
+    scrollFixture.commands.forEach((command, i) => write('scroll' + i, JSON.stringify(command)))
     let name = 'group'
     let panName = 'deck', sceneName = 'scene'
     let submitted

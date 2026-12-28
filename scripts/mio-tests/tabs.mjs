@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { h, nextTick, ref } from 'vue'
+import { h, nextTick, ref, watch } from 'vue'
 import { configNode, mountConfigTree, Provider } from './config-fixture.mjs'
-import { frameClock, mountMotionView } from './motion-view.mjs'
+import { frameClock, mountMotionView, view } from './motion-view.mjs'
 import { finger, swiperView } from './swiper-view.mjs'
-import { loadComponent, mioSource, mount } from './runtime.mjs'
+import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
 const { clock } = await import(mioSource('shared/mio/motion/core/clock.ts'))
+const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
+const { createBridge } = await import(mioSource('shared/mio/motion/platform/native/bridge.ts'))
 const options = [
     { label: '推荐', value: 'home' }, { label: '禁用', value: 'off', disabled: true },
     { label: '本周排行榜', value: 'rank' }, { label: '消息', value: 'news' }
@@ -15,7 +18,7 @@ const options = [
 const hooks = {
     onResize() {}, onPageHide() {}, onPageShow() {}, useMioTheme: () => ({ isDark: false }),
     // 蒙版有单独的跨端用例，这里不加载原生插件。
-    createTabsEdge: () => ref('')
+    createTabsEdge: () => ref(''), createMotion: () => createMotionEngine()
 }
 const defaults = { options, modelValue: 'home' }
 
@@ -26,8 +29,24 @@ function timeline(t) {
     return time
 }
 
+function element() {
+    const styles = {}, writes = []
+    return { styles, writes, isConnected: true, style: {
+        setProperty(key, value) { styles[key] = value; writes.push([key, value]) }
+    } }
+}
+
+// 无模板的 setup 也给出真实可写的目标，断言最终渲染属性。
+function targets(state) {
+    if (state.scroller.value) return
+    state.scroller.value = { ...element(), tagName: 'SCROLL-VIEW', scrollLeft: 0 }
+    // 模拟模板在 v-if 成立时创建节点，移除时刻意留下旧引用，验证微信也能正确解绑。
+    watch(state.visible, show => { if (show) state.markerElement.value = element() }, { immediate: true })
+}
+
 // 真实 setup 和 Motion。用固定布局覆盖不同标题宽度、禁用项和首尾限位。
 function layout(state) {
+    targets(state)
     state.width.value = 180
     state.total.value = 300
     state.cells.value = new Map([
@@ -38,16 +57,18 @@ function layout(state) {
 
 function marker(state) {
     const style = state.markerStyle.value
-    const left = Number(/left:([\d.-]+)px/.exec(style)?.[1])
-    const width = Number(/width:([\d.-]+)px/.exec(style)?.[1])
-    return { center: left + width / 2, width }
+    const transform = state.markerElement.value.styles.transform
+    const left = parseFloat(transform.split('(')[1])
+    const scale = parseFloat(transform.split('scale(')[1])
+    const width = parseFloat(style.width)
+    return { center: left + width / 2, width: width * scale }
 }
 
-async function example(t, overrides = {}) {
+async function example(t, overrides = {}, createMotion = hooks.createMotion) {
     const time = timeline(t)
     const page = {}
     const ui = await mount(t, 'tabs', { ...defaults, ...overrides }, {
-        ...hooks, onPageHide(fn) { page.hide = fn }, onPageShow(fn) { page.show = fn }
+        ...hooks, createMotion, onPageHide(fn) { page.hide = fn }, onPageShow(fn) { page.show = fn }
     })
     layout(ui.state)
     await nextTick()
@@ -68,19 +89,120 @@ test('Tabs 点选只通知有效改选，父级回写后才开始移动，快速
     const before = marker(state)
     assert.ok(before.center > 30 && before.center < 190)
     assert.ok(before.width > 56)
-    const scroll = state.target.value
+    const scroll = state.scroller.value.scrollLeft
     assert.ok(scroll > 0 && scroll < 100)
     await set({ modelValue: 'home' })
     assert.deepEqual(marker(state), before)
-    assert.equal(state.target.value, scroll)
+    assert.equal(state.scroller.value.scrollLeft, scroll)
     advance(60)
     assert.ok(marker(state).center < before.center)
-    assert.ok(state.target.value < scroll)
+    assert.ok(state.scroller.value.scrollLeft < scroll)
     advance(240)
     assert.deepEqual(marker(state), { center: 30, width: 56 })
-    assert.equal(state.target.value, 0)
+    assert.equal(state.scroller.value.scrollLeft, 0)
     assert.equal(frames.size, 0)
     assert.equal(events.length, 2)
+})
+
+test('Tabs 真实默认标题只在点选两端渐变，折返从当前色接续，外部进度按有效页直接混色', async t => {
+    const queue = queries(t)
+    const modelValue = ref('home'), progress = ref(null), disabled = ref(false)
+    const ui = await mountMotionView(t, async (_, createMotion) => {
+        const Label = await view('mio-tabs/parts/tab-label')
+        const Tabs = await view('mio-tabs/mio-tabs', { ...hooks, createMotion }, { 'tab-label': Label })
+        return { render: () => h(Tabs, { options, modelValue: modelValue.value, progress: progress.value,
+            disabled: disabled.value, activeColor: '#2859e1' }) }
+    })
+    await flush()
+    queue.shift()(180, [60, 80, 100, 60])
+    await nextTick()
+    const items = ui.find('mio-tabs-track').children.filter(x => x.class === 'mio-tabs-item')
+    const colors = () => items.map(item => ui.find('mio-tabs-label', item).style.color)
+    const [active, blocked, inactive] = colors()
+    assert.equal(active, 'rgba(40,89,225,1)')
+    assert.equal(new Set(colors()).size, 3)
+    modelValue.value = 'news'
+    await nextTick()
+    await ui.advance(55)
+    const mid = colors()
+    assert.equal(mid[1], blocked)
+    assert.equal(mid[2], inactive)
+    for (const color of [mid[0], mid[3]]) assert.ok(![active, inactive, blocked].includes(color))
+    modelValue.value = 'home'
+    await nextTick()
+    assert.deepEqual(colors(), mid)
+    await ui.advance(40)
+    progress.value = .5
+    await nextTick()
+    const half = 'rgba(60,87,156,1)'
+    assert.deepEqual(colors(), [half, blocked, half, inactive])
+    assert.equal(ui.frames.size, 0)
+    assert.equal(ui.find('mio-tabs-scroll').scrollLeft, 20)
+    disabled.value = true
+    await nextTick()
+    assert.deepEqual(colors(), Array(4).fill(blocked))
+    disabled.value = false
+    progress.value = null
+    await nextTick()
+    assert.deepEqual(colors(), [active, blocked, inactive, inactive])
+})
+
+test('Tabs 原生点选一组指令驱动滚动、指示条和文字，快速折返只读一次，基座拒绝后整组回退', async t => {
+    const plans = [], commands = [], open = new Set()
+    let frame, reads = 0, reject = false
+    const backend = createBridge({
+        prepareMotionNode() { return true }, listenMotionScenes() {},
+        attachMotionScene(id, json) {
+            const plan = JSON.parse(json)
+            plans.push(plan)
+            open.add(id)
+            frame = { revision: 0, positions: plan.inputs.map(() => 0), events: [] }
+            return true
+        },
+        updateMotionScene(id, json) {
+            const command = JSON.parse(json)
+            commands.push(command)
+            frame = { revision: command.revision, positions: command.tracks.map(t => t.position), events: [] }
+            return !reject
+        },
+        readMotionScene() { reads++; return JSON.stringify(frame) },
+        stopMotion(id) { open.delete(id) }
+    })
+    const { state, frames, set, advance, unmount } = await example(t, { variant: 'pill' }, () => createMotionEngine({}, backend))
+    const words = options.map(() => element())
+    options.forEach(({ value }, i) => state.motion.registerTitle(value, words[i]))
+    await nextTick()
+    const count = plans.length
+    assert.equal(open.size, 1)
+    assert.deepEqual(plans.at(-1).layers.map(layer => layer.bindings.map(b => b.key)),
+        [['scrollLeft'], ['x', 'scaleX'], ['color'], ['color'], ['color'], ['color']])
+    commands.length = reads = 0
+    await set({ modelValue: 'news', options: structuredClone(options) })
+    advance(75)
+    assert.deepEqual([commands.length, reads, frames.size, plans.length], [1, 0, 0, count])
+    assert.ok(words.every(node => !node.writes.length))
+    // 逻辑时钟走了 75ms，平台真正提交到 48ms。下一次改选只能从已提交的位置折返。
+    const moving = commands[0].tracks
+    frame.positions = moving.map(track => Math.min(track.duration, 48))
+    await set({ modelValue: 'home' })
+    assert.deepEqual([commands.length, reads, frames.size, plans.length], [2, 1, 0, count])
+    const scroll = commands[1].tracks[0].spans[0]
+    assert.ok(Math.abs(scroll.from - 120 * (1 - (1 - 48 / 180) ** 2)) < .01)
+    assert.equal(scroll.to, 0)
+    await set({ progress: .5 })
+    assert.equal(commands.length, 3)
+    assert.ok(commands.at(-1).tracks.every(track => track.direction === 0))
+    await set({ progress: null })
+    reject = true
+    await set({ modelValue: 'rank' })
+    assert.equal(open.size, 0)
+    assert.equal(frames.size, 1)
+    advance(310)
+    assert.deepEqual(marker(state), { center: 190, width: 96 })
+    assert.equal(state.scroller.value.scrollLeft, 100)
+    assert.notEqual(words[0].styles.color, words[2].styles.color)
+    unmount()
+    assert.equal(frames.size, 0)
 })
 
 test('Tabs 轮播回传相同目标序号也必须接管点选，旧动画不再改写指示器或滚动位置', async t => {
@@ -90,7 +212,7 @@ test('Tabs 轮播回传相同目标序号也必须接管点选，旧动画不再
     assert.ok(marker(state).center < 190)
     await set({ progress: 1 })
     assert.deepEqual(marker(state), { center: 190, width: 20 })
-    assert.equal(state.target.value, 100)
+    assert.equal(state.scroller.value.scrollLeft, 100)
     assert.equal(frames.size, 0)
     advance(400)
     assert.equal(marker(state).center, 190)
@@ -105,12 +227,12 @@ test('Tabs 进度跨禁用项、过整数页和折返都直接跟手，落稳清
         assert.equal(frames.size, 0)
         advance(35)
         assert.equal(marker(state).center, center)
-        assert.equal(state.target.value, scroll)
+        assert.equal(state.scroller.value.scrollLeft, scroll)
         assert.equal(state.labels.value[1].weight, 0)
     }
     await set({ modelValue: 'rank', progress: null })
     assert.equal(marker(state).center, 190)
-    assert.equal(state.target.value, 100)
+    assert.equal(state.scroller.value.scrollLeft, 100)
     assert.equal(frames.size, 0)
     assert.deepEqual(events, [])
 })
@@ -188,7 +310,7 @@ test('Tabs 仅必要动效时直接落位，联动保留位置和胶囊宽度，
     await set({ motion: 'essential' })
     assert.equal(frames.size, 0)
     assert.deepEqual(marker(state), { center: 190, width: 96 })
-    assert.equal(state.target.value, 100)
+    assert.equal(state.scroller.value.scrollLeft, 100)
     await set({ progress: .5 })
     assert.deepEqual(marker(state), { center: 110, width: 76 })
     await set({ motion: 'full' })
@@ -255,7 +377,7 @@ test('Tabs 离页、布局重测、切换外观和卸载均释放在播轨道，
     state.width.value = 230
     await nextTick()
     assert.equal(frames.size, 0)
-    assert.equal(state.target.value, 70)
+    assert.equal(state.scroller.value.scrollLeft, 70)
     await set({ modelValue: 'home' })
     advance(50)
     await set({ variant: 'text' })
@@ -273,22 +395,126 @@ test('Tabs 手动横滑不中断指示器，重复点选只让标题回中，继
     await set({ modelValue: 'rank' })
     advance(50)
     state.rememberScroll()
-    const held = state.target.value
+    const held = state.scroller.value.scrollLeft
     state.onScroll({ detail: { scrollLeft: 60 } })
     advance(300)
     assert.equal(marker(state).center, 190)
-    assert.equal(state.target.value, held)
+    assert.equal(state.scroller.value.scrollLeft, held)
     state.select(options[2])
-    assert.equal(state.target.value, 60)
+    assert.equal(state.scroller.value.scrollLeft, 60)
     advance(200)
-    assert.equal(state.target.value, 100)
+    assert.equal(state.scroller.value.scrollLeft, 100)
     assert.deepEqual(events, [])
     state.rememberScroll()
     state.onScroll({ detail: { scrollLeft: 60 } })
     await set({ progress: 1.5 })
-    assert.equal(state.target.value, 100)
+    assert.equal(state.scroller.value.scrollLeft, 100)
     await set({ progress: 2 })
-    assert.equal(state.target.value, 120)
+    assert.equal(state.scroller.value.scrollLeft, 120)
+})
+
+test('Tabs 手动浏览后重绑色板不抢滚动，重复点选不重启尚未结束的指示器动画', async t => {
+    const { state, set, advance, frames, events } = await example(t)
+    const bar = state.scroller.value
+    await set({ modelValue: 'rank' })
+    advance(80)
+    state.rememberScroll()
+    bar.scrollLeft = 37
+    state.onScroll({ detail: { scrollLeft: 37 } })
+    await set({ activeColor: '#cb1559', options: structuredClone(options) })
+    assert.equal(bar.scrollLeft, 37)
+    const before = marker(state)
+    state.select(options[2])
+    assert.deepEqual(marker(state), before)
+    advance(100)
+    assert.deepEqual(marker(state), { center: 190, width: 20 })
+    assert.ok(bar.scrollLeft > 37 && bar.scrollLeft < 100)
+    advance(100)
+    assert.equal(bar.scrollLeft, 100)
+    assert.equal(frames.size, 0)
+    assert.deepEqual(events, [])
+})
+
+test('Tabs 切纯文字时主动解除旧标记，重排和替换同值节点后仍只写新标题', async t => {
+    const { state, set, advance, frames } = await example(t)
+    const nodes = options.map(() => element())
+    const release = options.map(({ value }, i) => state.motion.registerTitle(value, nodes[i]))
+    await nextTick()
+    const active = nodes[0].styles.color, inactive = nodes[3].styles.color
+    const orphan = state.markerElement.value
+    await set({ variant: 'text' })
+    assert.equal(state.markerElement.value, null)
+    orphan.style = null
+    await set({ modelValue: 'news' })
+    advance(220)
+    assert.equal(state.scroller.value.scrollLeft, 120)
+    assert.equal(nodes[3].styles.color, active)
+    assert.equal(nodes[0].styles.color, inactive)
+    // 微信重排时可能先释放旧样式，后送达新的标题与指示条引用。
+    nodes[3].style = null
+    state.markerElement.value = orphan
+    await set({ options: structuredClone(options) })
+    state.markerElement.value = null
+    const next = element()
+    state.motion.registerTitle('news', next)
+    release[3]()
+    await nextTick()
+    const written = nodes[3].writes.length
+    await set({ options: options.slice().reverse(), variant: 'line' })
+    state.cells.value = new Map([
+        ['news', { center: 30, width: 60 }], ['rank', { center: 110, width: 100 }],
+        ['off', { center: 200, width: 80 }], ['home', { center: 270, width: 60 }]
+    ])
+    await nextTick()
+    assert.equal(marker(state).center, 30)
+    assert.equal(next.styles.color, active)
+    await set({ progress: 1 })
+    assert.equal(marker(state).center, 110)
+    assert.equal(nodes[2].styles.color, active)
+    assert.equal(next.styles.color, inactive)
+    assert.equal(nodes[3].writes.length, written)
+    assert.equal(frames.size, 0)
+})
+
+test('Tabs 微信只传滚动偏移，清空在播标题时不在节点移除期间回写旧样式', async t => {
+    const mp = new Set(['MP-WEIXIN'])
+    const entry = mioSource('components/mio-tabs/mio-tabs.uvue')
+    const source = preprocess(entry, mp)
+    assert.match(source, /@scroll="tabsScroll\.read"/)
+    assert.doesNotMatch(source, /@scroll="onScroll"/)
+    assert.doesNotMatch(preprocess(entry, new Set(['WEB'])), /tabsScroll|weixin\.wxs/)
+    const wxs = {}
+    Function('module', readFileSync(mioSource('components/mio-tabs/core/platform/weixin.wxs'), 'utf8'))(wxs)
+    const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts', mp))
+    const time = frameClock()
+    const { state, props } = await mount(t, 'tabs', { ...defaults }, {
+        ...hooks, createMotion: () => createMotionEngine({}, undefined, time.clock)
+    }, {}, mp)
+    const offsets = []
+    state.scroller.value = { ...element(), tagName: 'SCROLL-VIEW', getAttribute: () => 'tabs',
+        scrollTo({ left }) { offsets.push(left) } }
+    state.markerElement.value = element()
+    layout(state)
+    const labels = options.map(() => element())
+    const release = options.map(({ value }, i) => state.motion.registerTitle(value, labels[i]))
+    await nextTick()
+    wxs.exports.read({ detail: { scrollLeft: 63 }, get target() { throw Error('不能访问滚动节点') } }, {
+        callMethod(name, value) { state.methods[name](value) }
+    })
+    assert.equal(state.actual.value, 63)
+    props.modelValue = 'rank'
+    await nextTick()
+    assert.equal(offsets.at(-1), 63)
+    // 只推进时钟，模拟两帧之间卸下整行。取消操作也不能在旧节点上发起 setData。
+    time.clock.now = () => 45
+    const out = state.markerElement.value
+    const count = out.writes.length
+    release.forEach(remove => remove())
+    assert.equal(out.writes.length, count)
+    props.options = []
+    await nextTick()
+    assert.equal(time.frames.size, 0)
+    assert.equal(offsets.at(-1), 0)
 })
 
 test('Tabs 重新量测相同坐标不打断移动，选中项消失后不再写入过期位置', async t => {
@@ -302,7 +528,7 @@ test('Tabs 重新量测相同坐标不打断移动，选中项消失后不再写
     assert.equal(state.markerStyle.value, '')
     assert.equal(frames.size, 0)
     await set({ options: [] })
-    assert.equal(state.target.value, 0)
+    assert.equal(state.scroller.value.scrollLeft, 0)
     assert.equal(state.cells.value.size, 0)
     assert.equal(state.total.value, 0)
     await set({ options, modelValue: 'news' })
@@ -320,7 +546,7 @@ test('Tabs 先浏览到末端再跨页点选，标题栏不会先退回开头再
     await set({ modelValue: 'news', progress: 0 })
     for (const progress of [0, .3, .75, 1, 1.5, 2, null]) {
         await set({ progress })
-        assert.equal(state.target.value, 120)
+        assert.equal(state.scroller.value.scrollLeft, 120)
     }
     assert.equal(frames.size, 0)
 })
@@ -333,14 +559,14 @@ test('Tabs 必要动效下重复点选仍回中，随后开始的新手势能撤
     }
     browse(60)
     state.select(options[2])
-    assert.equal(state.target.value, 60)
+    assert.equal(state.scroller.value.scrollLeft, 60)
     await nextTick()
-    assert.equal(state.target.value, 100)
+    assert.equal(state.scroller.value.scrollLeft, 100)
     browse(40)
     state.select(options[2])
     browse(38)
     await nextTick()
-    assert.notEqual(state.target.value, 100)
+    assert.notEqual(state.scroller.value.scrollLeft, 100)
     assert.equal(frames.size, 0)
     assert.deepEqual(events, [])
 })
@@ -364,7 +590,7 @@ test('Tabs 纯文字在不需滚动时不启帧，整组禁用和无效进度不
     state.onScroll({ detail: { scrollLeft: 100 } })
     await set({ modelValue: 'home' })
     advance(50)
-    assert.ok(state.target.value > 0 && state.target.value < 100)
+    assert.ok(state.scroller.value.scrollLeft > 0 && state.scroller.value.scrollLeft < 100)
     state.rememberScroll()
     assert.equal(frames.size, 0)
     assert.deepEqual(events, [])
@@ -391,7 +617,7 @@ test('Tabs 默认样式、平台、局部和实例逐项覆盖与撤销，禁用
         platform: { app: { variant: 'line' }, 'app-ios': { variant: 'pill' } } } }
     await nextTick()
     assert.equal(marker(state).width, 56)
-    assert.match(state.markerStyle.value, /opacity:0.35/)
+    assert.equal(state.markerStyle.value.opacity, .35)
     assert.equal(state.accent.value.toLowerCase(), '#986244')
     assert.equal(state.viewportMaskStyle.value, '')
     assert.ok(state.labels.value.every(label => label.disabled && !label.weight && label.color === state.palette.value.disabledColor))
@@ -400,7 +626,7 @@ test('Tabs 默认样式、平台、局部和实例逐项覆盖与撤销，禁用
     local.value = { disabled: false, tabs: { variant: 'line', activeColor: '#087F79', edgeFade: 'blur' } }
     await nextTick()
     assert.equal(marker(state).width, 20)
-    assert.doesNotMatch(state.markerStyle.value, /opacity/)
+    assert.equal(state.markerStyle.value.opacity, undefined)
     assert.equal(state.accent.value.toLowerCase(), '#087f79')
     assert.match(state.viewportMaskStyle.value, /--mio-tabs-right:20px/)
     assert.equal(b.state.viewportMaskStyle.value, '')
@@ -452,6 +678,7 @@ function queries(t) {
 test('Tabs 长标题按可视区和两侧渐隐限宽，缩窄和放宽后均用最终宽度定位', async t => {
     const queue = queries(t)
     const { state } = await mount(t, 'tabs', { ...defaults, modelValue: 'rank', variant: 'pill' }, hooks)
+    targets(state)
     await nextTick()
     queue.shift()(334, [54, 54, 761, 54])
     await nextTick()
@@ -460,7 +687,7 @@ test('Tabs 长标题按可视区和两侧渐隐限宽，缩窄和放宽后均用
     queue.shift()(334, [54, 54, 294, 54])
     await nextTick()
     assert.deepEqual(marker(state), { center: 255, width: 290 })
-    assert.equal(state.target.value, 88)
+    assert.equal(state.scroller.value.scrollLeft, 88)
     for (const [viewport, before, after] of [[218, 294, 178], [550, 178, 510]]) {
         state.refresh()
         state.refresh()
@@ -472,7 +699,7 @@ test('Tabs 长标题按可视区和两侧渐隐限宽，缩窄和放宽后均用
         queue.shift()(viewport, [54, 54, after, 54])
         await nextTick()
         assert.deepEqual(marker(state), { center: 108 + after / 2, width: after - 4 })
-        assert.equal(state.target.value, 88)
+        assert.equal(state.scroller.value.scrollLeft, 88)
         assert.equal(queue.length, 0)
     }
 })
@@ -483,6 +710,7 @@ test('Tabs 无效量测只重试一次，自定义标题按实测宽度定位，
     const { state, unmount } = await mount(t, 'tabs', { ...defaults, variant: 'pill' }, hooks, {
         item: () => h('view')
     })
+    targets(state)
     await flush()
     queue.shift()(0)
     t.mock.timers.tick(48)
@@ -515,6 +743,7 @@ test('Tabs 同长度重排、改名、头插与清空丢弃旧读数和迟到点
     const time = timeline(t)
     const queue = queries(t)
     const { state, props, events } = await mount(t, 'tabs', { modelValue: 'home', options: structuredClone(options) }, hooks)
+    targets(state)
     await flush()
     queue.shift()(180, [60, 80, 100, 60])
     await nextTick()
@@ -532,7 +761,7 @@ test('Tabs 同长度重排、改名、头插与清空丢弃旧读数和迟到点
     queue.shift()(180, [60, 100, 80, 60])
     await nextTick()
     assert.equal(marker(state).center, 110)
-    assert.equal(state.target.value, 20)
+    assert.equal(state.scroller.value.scrollLeft, 20)
     stale(300, [60, 80, 100, 60])
     assert.equal(state.width.value, 180)
     assert.equal(marker(state).center, 110)
@@ -565,7 +794,7 @@ test('Tabs 同长度重排、改名、头插与清空丢弃旧读数和迟到点
     assert.equal(state.cells.value.size, 0)
     assert.equal(state.trackStyle.value, '')
     assert.equal(state.total.value, 0)
-    assert.equal(state.target.value, 0)
+    assert.equal(state.scroller.value.scrollLeft, 0)
     assert.deepEqual(events, [])
 })
 
@@ -573,22 +802,23 @@ test('Tabs 示例按频道身份恢复页号，等量重排取消旧进度，禁
     const { state: demo } = await mount(t, 'pages/component/tabs.uvue')
     demo.active.value = 'rank'
     const revision = demo.pageRevision.value
-    demo.progress.value = .6
+    const pager = demo.pager
+    assert.equal(pager.preview, null)
     demo.toggleTitle()
     await nextTick()
     assert.ok(demo.pages.value[2].label.length > 20)
-    assert.equal(demo.progress.value, .6)
+    assert.equal(demo.pager, pager)
+    assert.equal(demo.pageRevision.value, revision)
     demo.prepend()
     await nextTick()
     assert.equal(demo.active.value, 'rank')
     assert.equal(demo.current.value, 3)
-    assert.equal(demo.progress.value, null)
-    demo.progress.value = 2.75
+    assert.equal(demo.pageRevision.value, revision)
     demo.reverse()
     await nextTick()
     assert.equal(demo.pageRevision.value, revision + 1)
     assert.equal(demo.active.value, 'rank')
-    assert.equal(demo.progress.value, null)
+    assert.equal(demo.pager, pager)
     demo.disableActive()
     await nextTick()
     assert.equal(demo.active.value, 'follow')
@@ -618,15 +848,18 @@ test('Tabs 加长选中标题时先扩展轨道，再按新滚动上限居中', 
     const rows = ref(['推荐', '关注', '活动', '本周排行榜', '消息', '放送日历', '收藏']
         .map((label, i) => ({ label, value: String(i) })))
     const requests = []
-    // 与 scroll-view 一样，先接收父级滚动属性，再更新内部轨道宽度。
+    // 记录命令下发时容器可用的上限，验证是在轨道布局更新后定位。
     let limit = 0, target = 0
     const Host = { ...Tabs, setup(props, context) {
         const state = Tabs.setup(props, context)
-        return () => {
-            if (target !== state.target.value) {
-                target = state.target.value
-                requests.push([target, Math.min(limit, target)])
+        state.scroller.value = { ...element(), tagName: 'SCROLL-VIEW',
+            get scrollLeft() { return target },
+            set scrollLeft(value) {
+                if (target !== value) requests.push([value, Math.min(limit, value)])
+                target = Math.min(limit, value)
             }
+        }
+        return () => {
             limit = Math.max(0, state.total.value - state.width.value)
             return h('view')
         }
@@ -691,4 +924,27 @@ test('Tabs 同一实例共用尺寸观察，进度和换色不量测，隐藏与
     assert.equal(observers.size, 0)
     queue.shift()(280, [60, 80, 100, 60])
     assert.equal(state.width.value, 230)
+})
+
+test('Android 原生渐隐下只在手动浏览交接时读滚动位置，不回传逐帧滚动事件', async t => {
+    const android = new Set(['APP', 'APP-ANDROID'])
+    const { state, props } = await mount(t, 'tabs', defaults, hooks, {}, android)
+    layout(state)
+    await nextTick()
+    const scroll = state.scroller.value
+    assert.equal(state.actual.value, 0)
+    state.rememberScroll()
+    scroll.scrollLeft = 42
+    assert.equal(state.actual.value, 42)
+    scroll.scrollLeft = 85
+    assert.equal(state.actual.value, 85)
+    props.progress = .25
+    await nextTick()
+    assert.equal(scroll.scrollLeft, 63.75)
+    props.progress = 1
+    await nextTick()
+    assert.equal(scroll.scrollLeft, 100)
+    const file = mioSource('components/mio-tabs/mio-tabs.uvue')
+    assert.doesNotMatch(preprocess(file, android), /@scroll=/)
+    assert.match(preprocess(file, new Set(['APP', 'APP-IOS'])), /@scroll="onScroll"/)
 })

@@ -94,7 +94,7 @@
 
 ### 专项复测与扩展
 
-- [ ] **Motion 原生场景扩展**　结合 [Tabs 五项改造](./mio-component-polish.md#swiper-与-tabs-原生联动)，评估通用的滚动位置绑定和文字颜色插值。对比标题轨道平移、双层文字淡入淡出两种备选做法，核对手势交接、文字清晰度及额外开销。
+- [ ] **Tabs 原生场景真机复测**　独立点选已接入指示条变换、[滚动绑定](./mio-motion-scene.md#滚动位置与手动接管)和[单层文字混色](./mio-motion-scene.md#文字色与背景色)。[浏览器对照](./mio-component-polish.md#swiper-与-tabs-原生联动)已完成，真机复测手势交接、惯性、文字清晰度、读屏和持续滚动开销。
 - [ ] **鸿蒙刷新率复测**　补测 120 Hz 设备、不同系统版本、连续切换前后台与实际呈现间隔。
 - [ ] **Slider 管道真机复测**　在高刷 iPhone 上重编含 `mio-native-motion` 的基座，按住「音量」或「跟手 → G」，核对「Motion · iOS 手势 + 管道」。慢推、反向、吸附途中松手，再单独切换 G 的日志复测。微信真机检查补点与页面滚动。
 - [ ] **扫光真机复测**　重编含 `mio-native-motion` 的 iOS 基座，在「动效调试 → 扫光」与移动浏览器、微信真机对照。检查暗色下底字和亮带的可辨度、暂停换主题时的位置、循环接缝、慢放反向和离页重入。iOS 缺少插件或强制兼容时应保留静态原文。
@@ -221,20 +221,20 @@
 - [ ] **[Card 卡片](../pages/component/card.uvue)**　评估无内距模式、分隔线开关、封面区域和禁用态。检查选中反馈、长标题与右侧操作的排布，保留玻璃模式自定义描边的已知限制。
 - [ ] **[Text 文本](../pages/component/text.uvue)**　[五个阶段](./mio-component-polish.md#text-分阶段打磨)已支持[手机排版预设](./mio-ui.md#手机排版预设)、[行内收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)和[文案切换](./mio-ui.md#文案切换)。Motion 与动效偏好已接入。Web 与 iOS 模拟器已复测，App 和微信真机仍待验证。
 - [x] **[Swiper 轮播](../pages/component/swiper.uvue)**　[Motion 轮播和视差图层](./mio-swiper.md)已接入。保留日历的有界翻页，支持全屏、循环、自动播放、指示器、纵向切换和 Tabs 连续联动。真机跟手与功耗见[五端记录](./mio-component-polish.md#导航与翻页)。
-- [ ] **[Swiper 与 Tabs 原生联动](./mio-component-polish.md#swiper-与-tabs-原生联动)**　真机全屏 Hero 流畅，「月份与 Tabs」拖动时蓝线偶尔横跳。后续逐项验证独立点选、指示条动效、标题滚动、文字变色和轮播联动，保留现有 `progress` 用法和日历行为。
+- [ ] **[Swiper 与 Tabs 原生联动](./mio-component-polish.md#swiper-与-tabs-原生联动)**　真机全屏 Hero 流畅，「月份与 Tabs」拖动时蓝线偶尔横跳。[共享场景](./mio-swiper.md#tabs-联动)已接入，显式进度接口保留。已在 [OS105 真机](./mio-component-polish.md#android-低端机对照)修复滚动延迟和快甩误回，复测折返、首尾与连续点选，记录帧间隔和温度。待原反馈机复验及不充电时的功耗对照。
 - [ ] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　全组件专项优化时评估由列表统一管理退场和补位，让业务直接更新数据即可移除行，同时保留单行用法。评估图标按钮、自定义操作区、单个操作禁用、全滑触发和不同展开样式。确认中途取消、二次确认、加载和移除互不冲突。
 - [ ] **[WheelPicker 与 WheelPickerView 滚轮](../pages/component/wheel-picker.uvue)**　评估整组禁用与只读、主动定位、自定义空状态和错误状态。区分用户选中、选项改变后的自动回填和外部定位。
 
 ### 已核对的行为与待办
 
-TagGroup 的改选通知和 Tabs 的轮播联动已补齐，[联动时的指示条抖动](./mio-component-polish.md#swiper-与-tabs-原生联动)待处理。Checkbox 与 Tree 的组件行为已通过逻辑测试复现，默认部门页的保存调用已核对源码。
+TagGroup 的改选通知和 Tabs 的轮播联动已补齐，[联动时的指示条抖动](./mio-component-polish.md#android-低端机对照)在 Android 低端机上已复测，原反馈机待验。Checkbox 与 Tree 的组件行为已通过逻辑测试复现，默认部门页的保存调用已核对源码。
 
 | 场景 | 当前行为 | 改进与验收 |
 | --- | --- | --- |
 | [Checkbox](../components/mio-checkbox/mio-checkbox.uvue) 在组内漏传 `value` | 按压未被拦截，点击却不更新选值。同场景下 [Radio](../components/mio-radio/mio-radio.uvue) 已禁用 | 统一缺值时的状态和反馈，补回有效值后可正常选择 |
 | [Tree](../components/mio-tree/core/tree-model.ts) 再次点选当前节点 | 仍发出 `update:current` 和 `select`，[默认部门页](../components/user-setup/UserSetupDefaultDept.uvue)会再次调用保存 | 区分点击与值变化，兼容既有 `select` 用法。验证同值不重复保存，失败后仍能重试 |
 | [TagGroup](../components/mio-tag-group/mio-tag-group.uvue) 切换选项 | 有效改选依次发出 `update:modelValue` 和 `change` | [已验证](../scripts/mio-tests/tag-group.mjs)单选、多选、取消和外部回写，受限操作不发通知 |
-| [Tabs 与轮播联动](../pages/component/tabs.uvue) | 示例按稳定的频道值保留选中项，轮播提供连续页位，独立点选使用 Motion | [联测](../scripts/mio-tests/tabs.mjs)覆盖长标题、禁用页、换项、跨页折返与宽度变化。[等量重排](./mio-swiper.md#tabs-联动)会结束旧手势。各端范围见[五端记录](./mio-component-polish.md#导航与翻页) |
+| [Tabs 与轮播联动](../pages/component/tabs.uvue) | 示例按稳定的频道值保留选中项，[联动](../scripts/mio-tests/pager-link.mjs)共享轮播场景，独立点选使用 Tabs 自身场景 | [联测](../scripts/mio-tests/tabs.mjs)覆盖长标题、禁用页、换项、跨页折返与宽度变化。[等量重排](./mio-swiper.md#tabs-联动)会结束旧手势。各端范围见[五端记录](./mio-component-polish.md#导航与翻页) |
 
 ### 全库组合回归
 

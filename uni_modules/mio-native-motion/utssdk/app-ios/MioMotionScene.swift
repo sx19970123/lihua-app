@@ -1,5 +1,72 @@
 import UIKit
 
+/// 宿主视图负责变换。颜色与滚动由编译到本地的 UniElement 写入，避免依赖容器内部视图层级。
+public final class MioMotionTargets {
+    public private(set) var views: [UIView]
+    private struct Scroll {
+        let index: Int
+        let write: (Bool, NSNumber) -> Void
+        var left, top: Double?
+    }
+    private var scroll: [Scroll] = []
+    private struct Color {
+        let index: Int
+        let write: (String, String) -> Void
+        var text, background: UInt32?
+    }
+    private var colors: [Color] = []
+
+    public init(_ views: [UIView] = []) { self.views = views }
+
+    public func append(view: UIView, style: ((String, String) -> Void)? = nil, scroll write: ((Bool, NSNumber) -> Void)? = nil) {
+        if let style { colors.append(Color(index: views.count, write: style)) }
+        if let write { scroll.append(Scroll(index: views.count, write: write)) }
+        views.append(view)
+    }
+
+    func accepts(_ plan: MotionScenePlan) -> Bool {
+        guard views.count == plan.frames.count, Set(views.map(ObjectIdentifier.init)).count == views.count else { return false }
+        for (i, frame) in plan.frames.enumerated() where frame.scrollLeft != nil || frame.scrollTop != nil {
+            guard scroll.contains(where: { $0.index == i }) else { return false }
+        }
+        colors.removeAll { plan.frames[$0.index].color == nil && plan.frames[$0.index].backgroundColor == nil }
+        // 每个宿主最多登记一个写入器。过滤后数量一致即可，避免逐标签重复查找。
+        var required = 0
+        for frame in plan.frames where frame.color != nil || frame.backgroundColor != nil { required += 1 }
+        return colors.count == required
+    }
+
+    private func rgba(_ value: UInt32) -> String {
+        "rgba(\(value >> 24),\((value >> 16) & 255),\((value >> 8) & 255),\(Double(value & 255) / 255))"
+    }
+
+    // 只在指令变化时写入，保留手动滚动和惯性。调用框架前先结束 Swift 数组的独占访问。
+    func paintStyles(_ plan: MotionScenePlan) {
+        for i in colors.indices {
+            let frame = plan.frames[colors[i].index]
+            if let text = frame.color, text != colors[i].text {
+                colors[i].text = text
+                colors[i].write("color", rgba(text))
+            }
+            if let background = frame.backgroundColor, background != colors[i].background {
+                colors[i].background = background
+                colors[i].write("background-color", rgba(background))
+            }
+        }
+        for i in scroll.indices {
+            let frame = plan.frames[scroll[i].index]
+            if let left = frame.scrollLeft, left != scroll[i].left {
+                scroll[i].left = left
+                scroll[i].write(true, NSNumber(value: left))
+            }
+            if let top = frame.scrollTop, top != scroll[i].top {
+                scroll[i].top = top
+                scroll[i].write(false, NSNumber(value: top))
+            }
+        }
+    }
+}
+
 /// 一个联动组只有一个显示时钟。声明、轨道和事件之间只传计划与编号，不跨桥发送逐帧数值。
 public final class MioMotionScene: NSObject {
     private struct Command: Decodable {
@@ -39,7 +106,8 @@ public final class MioMotionScene: NSObject {
     private static var input: ((String, String) -> Void)?
     private let id: String
     private let plan: MotionScenePlan
-    private let views: [UIView]
+    private let targets: MioMotionTargets
+    private var views: [UIView] { targets.views }
     private var mounted: [Bool]
     private let clock = MotionFrameClock()
     private var holdUntil = 0.0
@@ -55,13 +123,12 @@ public final class MioMotionScene: NSObject {
         MioMotion.onMain { self.input = input }
     }
 
-    public static func attach(id: String, views: [UIView], data: String) -> Bool {
+    public static func attach(id: String, targets: MioMotionTargets, data: String) -> Bool {
         guard Thread.isMainThread, instances[id] == nil, data.utf8.count <= 1024 * 1024,
               let plan = try? JSONDecoder().decode(MotionScenePlan.self, from: Data(data.utf8)),
-              views.count == plan.frames.count, Set(views.map(ObjectIdentifier.init)).count == views.count,
-              (try? plan.evaluate(plan.inputs)) != nil
+              (try? plan.evaluate(plan.inputs)) != nil, targets.accepts(plan)
         else { return false }
-        let scene = MioMotionScene(id, views, plan)
+        let scene = MioMotionScene(id, targets, plan)
         if let source = plan.follow {
             guard let px = MioMotionFollow.link(source.id, scene) else { return false }
             scene.values[source.index] = px
@@ -94,11 +161,11 @@ public final class MioMotionScene: NSObject {
         }
     }
 
-    private init(_ id: String, _ views: [UIView], _ plan: MotionScenePlan) {
+    private init(_ id: String, _ targets: MioMotionTargets, _ plan: MotionScenePlan) {
         self.id = id
         self.plan = plan
-        self.views = views
-        mounted = views.map { $0.window != nil }
+        self.targets = targets
+        mounted = targets.views.map { $0.window != nil }
         events = plan.events
         values = plan.inputs
         positions = Array(repeating: 0, count: values.count)
@@ -242,9 +309,10 @@ public final class MioMotionScene: NSObject {
         input?(id, data)
     }
 
-    private func paint() -> Bool { Self.paint(plan, views) }
+    private func paint() -> Bool { Self.paint(plan, targets) }
 
-    static func paint(_ plan: MotionScenePlan, _ views: [UIView]) -> Bool {
+    static func paint(_ plan: MotionScenePlan, _ targets: MioMotionTargets) -> Bool {
+        let views = targets.views
         for i in views.indices {
             let frame = plan.frames[i]
             guard let id = frame.morph else { continue }
@@ -269,6 +337,7 @@ public final class MioMotionScene: NSObject {
                     }
                 }
             }
+            targets.paintStyles(plan)
         }
         return true
     }

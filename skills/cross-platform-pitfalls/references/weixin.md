@@ -2,6 +2,28 @@
 
 区分逻辑层 UniElement、视图层 WXS、开发者工具注入和手机真实触摸。开发者工具能验证事件路径、样式与回调，滚动拦截和跟手延迟仍需真机。
 
+## 滚动属性变了内容仍在起点
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，微信开发者工具基础库 3.18.1，独立安装 Motion 的空白工程。分别给水平和垂直 `scroll-view` 的 `UniElement` 写入 `scrollLeft`、`scrollTop`。脚本读到 400 和 600，按节点 id 用 `wx.createSelectorQuery()` 查询 `scrollOffset()`，实际偏移都是 0。
+
+[滚动写入](../../../shared/mio/motion/platform/shared/scroll.ts)改为调用带 id 的 `scroll-view` 的 [`scrollTo` 方法](https://doc.dcloud.net.cn/uni-app-x/api/dom/unielement.html)，设置 `animated: false`，只传变化的 `left` 或 `top`。有 `ref` 的测试节点在编译后带有自动生成的 id。视图层中途量到 239.5 和 359.5，结束时为 400 和 600。此时逻辑层的两个属性仍为初始快照 0。
+
+连续重进测试页 3 轮，视图层均从 400、600 切到外部设置的 137、254，更新透明度时保持原位，随后重新定位到 40、60。`@scroll` 在这次复测中偶尔只收到最后一帧之前的偏移。手动浏览时用事件记录位置，需要精确落点时再查询 `scrollOffset()`。微信真机的惯性、滚动竞争和帧间隔仍需复测。
+
+## 标签栏移除节点后动画中断
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，微信开发者工具基础库 3.18.1，独立安装 Mio UI。反转频道顺序后从胶囊切到纯文字，再选最左项，滚动从 172px 停在 141.5px，选中色仍在旧项。条件渲染移除指示条后，模板引用仍可能指向已释放样式的节点。动画中清空选项又会在移除标题时触发同步写入，五轮共报十次递归更新。
+
+[指示条](../../../components/mio-tabs/core/tabs-marker.ts)隐藏时主动清空引用。[场景](../../../components/mio-tabs/core/tabs-motion.ts)只绑定仍可写的节点，标题移除时先解绑再停止对应运动值。复测纯文字正确滚到 0，切回横条后中心与目标同为 43px。连续十轮在点选中重排，指示条都对准选中项。
+
+另一种报错是滚动中卸载整个标签栏。框架包装 `scroll` 事件时会为目标异步查询滚动节点，回调收到空值后读取 `node` 报错。改由 [WXS](../../../components/mio-tabs/core/platform/weixin.wxs)只传 `detail.scrollLeft`。修复前十六轮出现六次异常，修复后连续三十轮卸载重挂未再出现，首尾渐隐正常。另见[组件回归](../../../scripts/mio-tests/tabs.mjs)。真机惯性、快速切页和回调时序仍待验证。
+
+## 轮播独立安装后找不到组件入口
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，微信开发者工具基础库 3.18.1。只安装发布包并在同一页使用 Tabs、Swiper。轮播与内置指示器以相同的模块名引入同一份 `drag-guard.wxs`，生产构建显示成功，但 `mio-swiper.js` 被合并到根目录的编码文件，运行时提示组件模块未定义。
+
+[轮播](../../../components/mio-swiper/mio-swiper.uvue)与[指示器](../../../components/mio-swiper/parts/swiper-indicator.uvue)分别命名为 `swiperGuard`、`indicatorGuard`，共用原 WXS。重编后核对入口同目录的 JS、WXSS、JSON、WXML，再在开发者工具实测首尾定位、跨页居中和胶囊切换。滚动拦截仍需真机复测。
+
 ## 重新进入轮播页面后停在两页中间
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，微信开发者工具 375px 视口。反复 `reLaunch` 进入[轮播示例](../../../pages/component/swiper.uvue)，出现首次布局未提交、拖动有位移但松手未吸附。仅换布局等待后，连续 6 次注入横滑均未到达下一页。编译产物中的全局 `nextTick` 等待所有未完成的组件提交，已退出页面的回调可能不会返回。
@@ -15,6 +37,8 @@
 示例按有效页的 `value` 顺序更新 `reset-key` 并清空进度。[Swiper 控制器](../../../components/mio-swiper/core/controller.ts)撤销旧手势和过渡，按新顺序定位。开发者工具注入同一组触摸事件后，重排、继续移动和松手三个时点，标题、指示器和内容均留在原频道。手机触摸、滚动交接和跟手延迟待验。
 
 ## 自定义逐帧事件在子组件参数中不可见
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，微信开发者工具基础库 3.18.1。[Swiper](../../../components/mio-swiper/core/config.ts) 用第一条实际进度检测 WXML 绑定。并排测试两组轮播，未绑定的一组未读取参数，随后移除场景进度监听。显式绑定的一组继续收到完整进度，拖动、折返、跨页定位和末帧通过。升级后需复测 `detail.__args__` 是否仍同步读取。
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，微信开发者工具基础库 3.18.2。并排挂载有、无 `@resize-frame` 的组件，编译后的 WXML 只有前者带 `bindresizeFrame`，两者的 Vue 节点参数和 attrs 都没有 `onResizeFrame`。只检查 Vue 参数会漏发事件。
 

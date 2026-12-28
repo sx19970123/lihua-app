@@ -24,7 +24,11 @@
 
 2026-12-27，HBuilderV 5.38 Web VDOM 发行版，macOS 无头 Chrome 159，390px 视口。在 [Tabs 示例](../../../pages/component/tabs.uvue)中点远处的标签，约 105ms 后点回首页。点选时启用 `scroll-with-animation`，再用轮播进度直接写 `scroll-left`，曾在回到 0 后又跳到旧目标 119px 一帧。
 
-[Tabs](../../../components/mio-tabs/core/tabs-marker.ts) 独立点选时用同一条可取消的 Motion 数值轨道驱动居中和指示器，轮播开始就接管两者。复测快速折返、反向拖动、横滑标题到末端再跨页点选，以及关闭增强动效后的重复点选。移动 Safari 待测。
+[Tabs](../../../components/mio-tabs/core/tabs-motion.ts) 独立点选时用同一个 Motion 场景驱动居中和指示器，轮播开始就接管两者。复测快速折返、反向拖动、横滑标题到末端再跨页点选，以及关闭增强动效后的重复点选。移动 Safari 待测。
+
+2026-12-28，HBuilderV 5.41.2026122701-alpha，Web VDOM 独立包，macOS 无头 Edge 159。手动横滑到 54px 后换色，重新绑定场景会把滚动位置改回旧目标 147px。重绑前用滚动事件的最新读数校准，复测换色仍停在 54px，重复点选才回到 147px。滚轮横移到 91px 后换色也保持原位。
+
+同轮从 312px 缩窄至 232px，重新拼接标题的行内样式会写回初始文字色。让[默认标题](../../../components/mio-tabs/parts/tab-label.uvue)只更新限宽，指示条按属性更新几何样式，将颜色和变换交给场景。复测缩窄窗口、改指示条厚度、加长标题和切换明暗主题，选中色与指示条均对应当前项。
 
 ## 加长标题后滚动在旧轨道末端停住
 

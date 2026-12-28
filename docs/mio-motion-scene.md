@@ -94,12 +94,65 @@ const horizontal = inputs.get(x)
 | `add`、`sub`、`mul`、`div`、`hypot`、`abs`、`clamp`、`map` | 返回只读表达式。二元运算支持常量或数值表达式。`clamp(min, max)` 使用有限常量。`map` 至少两点，两侧等长且输入严格递增。区间内线性插值，越界取端点，输出可反向 |
 | `lt`、`lte`、`gt`、`gte`、`eq`、`and`、`or` | 生成条件。`s.when(condition, yes, no)` 只求值选中的一侧，可用来避开除零。`s.on(condition, event, callback)` 首次只记录基线。条件变为真时触发 `enter`，变为假时触发 `leave`，均在整组写入后通知 |
 | `s.onStep(expression, callback)` | 运动值或手势表达式都可按整数变化通知。首次挂载不触发，跨多档只回调一次。与条件共用一次消息，事件中保留整数或布尔类型 |
-| `s.bind(node, props)` | 支持 `x`、`y`、`rotate`、`scale`、`scaleX`、`scaleY`、`opacity`、`width`、`height` 和 `borderRadius`。同节点可分次声明，禁止重复写同一属性。`scale` 同时占用两轴。跨任务争用任一变换会撤销旧组，单独的透明度可共存 |
+| `s.bind(node, props)` | 数值属性支持 `x`、`y`、`rotate`、`scale`、`scaleX`、`scaleY`、`opacity`、`width`、`height` 和 `borderRadius`。同节点可分次声明，禁止重复写同一属性。`scale` 同时占用两轴。跨任务争用任一变换会撤销旧组，单独的透明度可共存 |
+| `s.mixColor(from, to, progress)` | 返回只读的 `MotionColor`，可绑定到 `color` 或 `backgroundColor`。这两个属性也接受固定的十六进制颜色。见[文字色与背景色](#文字色与背景色) |
+| `s.bind(viewport, { scrollLeft, scrollTop })` | 按逻辑 px 写入[滚动位置](#滚动位置与手动接管)。两轴可独立绑定，也能和变换、透明度共用一个场景 |
 | `s.bind(paint, { value })` | 用共享运动值或派生结果控制[渐变与遮罩](./mio-motion-api.md#渐变与遮罩)。整组使用通用时钟，图层释放时解除该组绑定 |
 | `s.bind(digits, { value, blur })` | 控制[数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化)。可只绑定其中一个属性。Android、鸿蒙、iOS 可与同宿主的变换、透明度合并到一份原生计划，Web 和微信用通用时钟绘制 |
 | `scene.dispose()`、`fx.dispose()` | 场景只解除自己的绑定和监听，独立启动的运动值可继续供其他场景使用。实例销毁会同时取消所有在途任务，之后可复用 |
 
 **交接速度。** `to` 从调用时刻的值开始，新速度由新曲线和时长决定。快照用运动值单位/秒，线性段和弹簧初速直接计算，其他曲线在采样点附近估算。弹簧参数沿用[归一化初速](./mio-motion-api.md#时间与曲线)。要显式接续时，目标与起点不同才可传入 `velocity: 当前速度 / (目标 - 当前值)`。已验证同向及反向弹簧都能从 +2.5 单位/秒起步。[裁剪器接管](./mio-motion.md#连续动画接管)已在内部连续轨道验证自动续速、制动和限速。它与运动值共用轨迹采样，按最近显示帧交接，普通 `to` 仍沿用指定曲线。
+
+## 文字色与背景色
+
+同一进度可以控制文字色、指示条和滚动容器。下面的 `label` 是已挂载的 `text` 节点，`marker` 是独立的 `view`。在 App 上给这两个节点设置 `:flatten="false"`，确保能单独操作。颜色与距离由调用方提供。
+
+```ts
+const progress = fx.value(0)
+const scene = fx.scene(s => {
+    const ink = s.mixColor(inactiveColor, activeColor, progress)
+    s.bind(label, { color: ink })
+    s.bind(marker, { backgroundColor: ink, x: progress.mul(distance) })
+    s.bind(viewport, { scrollLeft: progress.mul(maxLeft) })
+})
+progress.to(1, { duration: 240 })
+```
+
+端点接受 `#RGB`、`#RGBA`、`#RRGGBB` 和 `#RRGGBBAA`，最后一位或两位表示透明度。声明时解析一次，主题变化时用新色值重新声明。运动值、派生表达式和常量都能作为进度。混色将进度限制在 0 到 1，分别对红、绿、蓝、透明度做线性插值并四舍五入。例如从 `#f00` 到 `#00f` 的中点是 `#800080`。同一进度驱动的位移仍可越过端点。
+
+两个颜色属性各自占用一个通道。场景运行中，相邻帧的颜色相同就跳过该属性的样式写入。用 `fx.to(label, { color: nextColor })` 接管时，原场景整组退出，新动画从交接帧的颜色开始。不要同时让模板更新同一属性。
+
+Android、iOS 和鸿蒙更新 `mio-native-motion` 并重编基座后可用原生颜色绑定。普通运动值遇到旧插件拒绝时整组使用通用时钟。Web 和微信含颜色绑定的场景也使用通用时钟。
+
+## 滚动位置与手动接管
+
+在滚动容器及内容完成布局后创建场景。下面让外部指示条跟随水平滚动。调用方提供起始位置 `initialLeft` 和可滚动距离 `maxLeft`，滚动范围变化时按新尺寸重新声明。
+
+```ts
+const left = fx.value(initialLeft)
+const scene = fx.scene(s => {
+    const offset = left.clamp(0, maxLeft)
+    s.bind(viewport, { scrollLeft: offset })
+    s.bind(marker, { x: offset.mul(0.5) })
+})
+
+// 用户开始拖动滚动容器时调用，留给系统处理随后的拖动和惯性。
+function onTouchStart() {
+    left.stop()
+}
+
+// 下次自动定位时从容器的实际位置接续。
+function moveTo(actualLeft: number, target: number) {
+    left.set(actualLeft)
+    left.to(target, { duration: 240 })
+}
+```
+
+滚动绑定是单向的。手动滚动不会反向改写运动值，绑定本身也不拦截容器的触摸。App 和 Web 可在接管时读取 `viewport.scrollLeft`。微信用 `@scroll` 记录手动滚动的 `event.detail.scrollLeft`，需要精确落点时再查询视图层的 `scrollOffset()`。避免同时绑定模板的 `scroll-left` 或开启容器自己的滚动动画。
+
+首次挂载会写入起点。之后每个轴仅在对应指令变化时写入，其他轨道刷新或释放场景都不会把滚动位置拉回去。负值按 0 处理，上限由滚动容器决定。要让外部指示条也停在边界，像示例一样在共享表达式上限幅。滚动只用于场景绑定，普通时间线和 `fx.set()` 沿用原有属性集。
+
+App 在更新 `mio-native-motion` 并重编基座后可用原生场景。普通运动值遇到旧插件时整组用通用时钟。Web 和微信的滚动场景也用通用时钟，微信通过带 id 的 `scroll-view` 调用 [`scrollTo`](../skills/cross-platform-pitfalls/references/weixin.md#滚动属性变了内容仍在起点)。
 
 ## 原生联动如何执行
 
@@ -114,8 +167,8 @@ Web 按表达式依赖决定何时监听阈值。例如 `s.onStep(x.div(10), not
 Android、鸿蒙和 iOS 使用含新插件的基座，目标节点挂载后再声明，建议显式设置 `:flatten="false"`。检查 `scene.path` 和 `job.path`，原生联动分别为 `android`、`harmony` 和 `ios`。自动选择脚本路径时查看 `reason`。指定 `driver: 'script'` 可在同一设备对照。
 
 1. [编译器](../shared/mio/motion/scene/expression.ts)把输入、派生表达式、条件和绑定编成编号。[桥接层](../shared/mio/motion/platform/native/bridge.ts)先取得全部宿主，声明只提交一次。修改目标、暂停、反向和跳转时只更新轨道，旧批次的迟到通知会被忽略。
-2. [Kotlin](../uni_modules/mio-native-motion/utssdk/app-android/MotionScene.kt)、[ArkTS](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionScene.ets) 和 [Swift](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionScene.swift) 分别在本端的显示时钟上采样全部输入，按需计算表达式，计算成功后在同一帧内更新变换和透明度。暂停或全部到站时关闭显示时钟。常规帧不回传，越界、跨档、到站和错误才通知脚本。回调中可以重新定向或销毁场景。
-3. 支持平移、旋转、两轴缩放和透明度，允许负缩放与镜像过零。遇到宽高、圆角、同一输入供多个场景共享、宿主不可用或插件拒绝时，受影响的整组使用通用时钟。纯二维手势另由 [Android 手势层](../uni_modules/mio-native-motion/utssdk/app-android/MotionPan.kt)、[鸿蒙手势层](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionPan.ets) 和 [Swift 手势层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionPan.swift)复用同一套表达式计算与图层写入。
+2. [Kotlin](../uni_modules/mio-native-motion/utssdk/app-android/MotionScene.kt)、[ArkTS](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionScene.ets) 和 [Swift](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionScene.swift) 分别在本端的显示时钟上采样全部输入，按需计算表达式，计算成功后在同一帧内更新变换、透明度、文字色、背景色和滚动位置。暂停或全部到站时关闭显示时钟。常规帧不回传，越界、跨档、到站和错误才通知脚本。回调中可以重新定向或销毁场景。
+3. 支持平移、旋转、两轴缩放、透明度、文字色、背景色和滚动位置，允许负缩放与镜像过零。遇到宽高、圆角、同一输入供多个场景共享、宿主不可用或插件拒绝时，受影响的整组使用通用时钟。纯二维手势另由 [Android 手势层](../uni_modules/mio-native-motion/utssdk/app-android/MotionPan.kt)、[鸿蒙手势层](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionPan.ets) 和 [Swift 手势层](../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionPan.swift)复用同一套表达式计算与图层写入。
 
 用[管道回放](./mio-motion.md#跟手与管道对照)对比整数通知和连续绑定。旧版插件遇到无法解码的 `step` 指令时会拒绝这组计划，保留脚本路径。Android、鸿蒙和 iOS 默认跟随系统，可用[全局或单次配置](./mio-motion-api.md#刷新率策略)请求高刷。显示时钟统计按场景启用。
 
@@ -198,15 +251,17 @@ const deck = fx.scene(s => {
 
 ## 五端执行与回退
 
+2026-12-28 用 HBuilderV 5.41 编译独立 Motion 包测试页。Android 15 和 iOS 模拟器使用原生场景，H5 与微信开发者工具使用通用时钟。四端均验证了半透明中点、位移和滚动同步，以及[普通时间线接管](../skills/cross-platform-pitfalls/references/shared.md#原生场景交给时间线时颜色起点解析失败)。鸿蒙通过应用转译与 ArkTS 逻辑回归。新增颜色绑定仍需真机复测。
+
 | 平台 | 数值联动 | 二维手势及收尾 | 仍需验证 |
 | --- | --- | --- | --- |
-| iOS | Swift 按显示时钟采样，整组写入变换与透明度 | UIKit 主触点与 Swift 规则共用一个计划，松手后按需启动显示时钟 | 新基座下的滚动竞争、低电量与高刷真机 |
+| iOS | Swift 按显示时钟采样，整组写入变换、透明度、文字色、背景色和滚动位置 | UIKit 主触点与 Swift 规则共用一个计划，松手后按需启动显示时钟 | 新基座下的滚动竞争、低电量与高刷真机 |
 | Web | [Web Animations](../shared/mio/motion/platform/web/web-scene.ts) 预采样已知轨迹，所有节点共享起点 | 主指针捕获，事件中计算并写入，松手使用帧时钟 | 移动 Safari 与真实滚动竞争 |
 | 微信 | 显式 `fx.value` 轨迹使用通用时钟 | [WXS](../shared/mio/motion/platform/weixin/motion-pan.wxs) 本地计算触摸、条件、松手分支与回位。触摸区和目标在同一组件作用域 | 真机后台恢复、滚动让位和低端设备 |
-| Android | Kotlin 通过 Choreographer 采样，整组写入 View | MotionEvent 主触点、表达式和松手决策共用同一计划 | [60 Hz 真机已验证](./mio-motion.md#android-真机验证)，高刷和旧系统待测 |
-| 鸿蒙 | ArkTS 在 DisplaySync 采样，向 UniElement 写入变换和透明度 | 首个触点、表达式、松手条件与收尾共用计划 | [真机验证](./mio-motion.md#鸿蒙真机验证)，样式读取不代表已经上屏 |
+| Android | Kotlin 通过 Choreographer 采样，更新 View 变换与透明度，通过 UniElement 写颜色和滚动位置 | MotionEvent 主触点、表达式和松手决策共用同一计划 | [60 Hz 真机已验证](./mio-motion.md#android-真机验证)，高刷和旧系统待测 |
+| 鸿蒙 | ArkTS 在 DisplaySync 采样，向 UniElement 写入变换、透明度、文字色、背景色和滚动位置 | 首个触点、表达式、松手条件与收尾共用计划 | [真机验证](./mio-motion.md#鸿蒙真机验证)，样式读取不代表已经上屏 |
 
-- **整组退回。** 同一个输入跨场景共享、宽高或圆角、外部运动值和手势混合时，整组走通用路径。其他独立场景继续按自己的能力选路。微信强制兼容仍需模板转发触摸。App 三端使用通用路径时对照原生执行结果。
+- **整组退回。** 同一个输入跨场景共享、宽高或圆角、外部运动值和手势混合时，整组走通用路径。Web 和微信绑定颜色或滚动位置时，同组变换也由通用时钟更新。其他独立场景继续按自己的能力选路。微信强制兼容仍需模板转发触摸。App 三端使用通用路径时对照原生执行结果。
 - **数字融合。** [手势融合示例](../laboratory/motion/morph.ts)把横向位移映射到 `value`，还可以把派生值绑定到 `blur`。Android、鸿蒙、iOS 可在原生端同步驱动文字和宿主变换。Web、微信含数字绘制层的场景用通用时钟，微信的 WXS 转交触点，像素始终留在本地画布。绑定前检查 `digits.active`，未挂载时直接显示目标文字。
 - **浏览器轨迹。** 仅提交同一文档内可动画的节点。静态时间段、拐点和端点共用一份时间表。按依赖顺序补齐分段映射、限幅和绝对值的拐点，非线性轨迹按误差细分。仅为样式计算关键帧，事件里的条件保持短路求值。超过 512 个关键点、时间过长或振荡过快、`when` 跳变、动态除数等情况转回通用时钟。需要阈值通知或分时到站时才订阅浏览器帧时钟检查时间，不逐帧重写样式。
 - **中断。** 只要目标可用，部分提交失败就撤销已启动的整组动画。浏览器中断后从剩余动画、文档时间线或最后有效读数接回。节点卸载或表达式错误会停组并报告。控制器只接收当前轮次的消息，销毁后不补报完成。

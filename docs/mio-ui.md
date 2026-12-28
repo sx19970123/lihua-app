@@ -12,6 +12,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 | --- | --- | --- |
 | 公共组件 | `components/mio-button/mio-button.uvue` | `uni_modules/mio-ui/components/mio-button/mio-button.uvue` |
 | 配置公共入口 | `shared/mio/config/index.ts` | `uni_modules/mio-ui/index.ts` 转发到 `shared/config/index.ts` |
+| 轮播动画联动 | `shared/mio/pager-link.ts` | `uni_modules/mio-ui/index.ts` 导出 `usePagerLink` 和 `MioPagerLink` |
 | 共享视图与上下文 | `shared/mio/` 下除 `motion/` 外的内容 | `uni_modules/mio-ui/shared/` |
 | 动画引擎 | `shared/mio/motion/` | `uni_modules/mio-motion/` |
 | 工具与主题 | `utils/mio/` | `uni_modules/mio-ui/utils/` |
@@ -1253,15 +1254,17 @@ Android 按钮、可选标签、可按列表行和卡片等使用系统涟漪，
 
 ## 轮播与视差图层
 
-[Swiper](./mio-swiper.md) 支持普通轮播、全屏内容、有限区间和循环切换。用 `count` 指定列表长度，或沿用日历的 `min` 和 `max`。需要视差时，用 `mio-swiper-layer` 分别包住海报和文案，固定操作放在 `#overlay` 中。通过 `@progress` 联动 [Tabs](../pages/component/tabs.uvue)，落稳后清空联动进度。
+[Swiper](./mio-swiper.md) 支持普通轮播、全屏内容、有限区间和循环切换。用 `count` 指定列表长度，或沿用日历的 `min` 和 `max`。需要视差时，用 `mio-swiper-layer` 分别包住海报和文案，固定操作放在 `#overlay` 中。通过 [`usePagerLink()`](./mio-swiper.md#tabs-联动) 与 [Tabs](../pages/component/tabs.uvue) 共享动画场景。
 
 [轮播示例](../pages/component/swiper.uvue) 顶部可切换平移、视差、叠化、斜切、叠卡。按住右侧短条上下拖动选片。点「收起」可试首尾回弹、卡片页间距、指示器位置和月份与 Tabs 联动。详见[属性与配置](./mio-swiper.md#属性与配置)。
 
 ### 标签栏动效与轮播联动
 
-[`mio-tabs`](../pages/component/tabs.uvue) 独立点选时，在父级确认新值后用同一条 Mio Motion 数值轨道移动指示器和标题栏。连续改选会从当前位置折返。重复点选当前标签只会重新居中，不重复发送 `change`。
+[`mio-tabs`](../pages/component/tabs.uvue) 在父级确认新值后，用[同一个 Motion 场景](../components/mio-tabs/core/tabs-motion.ts)移动指示器、滚动标题栏并渐变默认文字颜色。支持原生场景的 App 基座在本地播放，Web、微信和不支持这些属性的旧基座共用脚本时钟。自定义 `#item` 仍由调用方按插槽参数 `weight` 和 `color` 渲染。
 
-配合 [Swiper](./mio-swiper.md#tabs-联动) 时，将 `@progress` 的连续页位传给 Tabs 的 `progress`，在 `@settled` 后清空为 `null`。禁用标签保留显示宽度，不占轮播页号。联动期间指示器和标题颜色直接跟随页位，跨过中间标签也不会触发独立回弹。
+连续改选从当前画面接续，跨项点选只在起点和目标之间换色。手动横滑会接管标题栏的滚动，指示器和文字继续落位。重复点选当前标签只会重新居中，不重复发送 `change`。
+
+配合 [Swiper](./mio-swiper.md#tabs-联动) 时，在页面创建 `const pager = usePagerLink()`，两边都传 `:pager="pager"`。选中项仍由各自的 `v-model` 确认。可选标签与轮播页按顺序一一对应，禁用标签保留显示宽度并跳过编号。联动时指示器、滚动和默认标题颜色共用轮播场景，跨过中间项不会触发独立回弹。原有的 `progress` 属性仍可单独使用，传入有限数值时优先，清空后恢复联动。
 
 实例的 `motion` 可以覆盖应用或局部配置中的 `tabs.motion` 和公共 `motion`。默认 `full` 保留点选时的拉伸与轻微回弹。设为 `essential` 或系统开启减少动态效果时，独立点选直接落位，轮播仍然跟手。
 

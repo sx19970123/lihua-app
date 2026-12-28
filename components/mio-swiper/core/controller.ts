@@ -27,7 +27,7 @@ export function useSwiper(props: MioSwiperProps, fx: Motion, track: Readonly<Ref
 	size: Readonly<Ref<PageSize>>, events: Callbacks) {
 	const { effect, frameRate, essential, milliseconds, bounce, indicatorDraggable } = useSwiperConfig(props)
 	const nextTick = useRenderTick()
-	const listening = useProgressListener()
+	const { listening, progress: emitProgress } = useProgressListener(events.progress)
 	const range = computed(() => pageRange(props))
 	const selected = ref(bounded(range.value, props.modelValue ?? range.value.min))
 	const frame = shallowRef(pageWindow(selected.value, range.value))
@@ -50,7 +50,8 @@ export function useSwiper(props: MioSwiperProps, fx: Motion, track: Readonly<Ref
 	})
 	let cancelScrub: (() => void) | undefined
 	const enabled = computed(() => props.swipeable !== false && range.value.count > 1 && !hidden.value)
-	const stage = useStage(fx, { track, enabled, pressed, contact, frame, box, twoWay, frameRate, listening, report })
+	const stage = useStage(fx, { track, enabled, pressed, contact, frame, box, twoWay, frameRate, listening, report,
+		pager: computed(() => props.pager), range, preview, hidden })
 	provide(SWIPER_STAGE, stage.registry)
 	const { ready, value } = stage
 	let serial = 0, startOffset = 0
@@ -65,7 +66,7 @@ export function useSwiper(props: MioSwiperProps, fx: Motion, track: Readonly<Ref
 		const progress = pageProgress(frame.value, range.value, offset)
 		if (progress === lastProgress) return
 		lastProgress = progress
-		events.progress(progress)
+		emitProgress(progress)
 	}
 
 	/** 旧的动画和等待父页确认的微任务一起失效。stop 会按 Motion 当前呈现位置停下。 */
@@ -89,11 +90,12 @@ export function useSwiper(props: MioSwiperProps, fx: Motion, track: Readonly<Ref
 		if (index !== frame.value.index || frame.value.redirected) center(index)
 		else value.set(0)
 		if (range.value.count && listening.value && lastProgress !== index - range.value.min) {
-			events.progress(index - range.value.min)
+			emitProgress(index - range.value.min)
 		}
 		if (id !== serial) return
 		lastProgress = undefined
 		busy.value = false
+		stage.pager.settle()
 		if (range.value.count) events.settled(index)
 	}
 
@@ -111,6 +113,7 @@ export function useSwiper(props: MioSwiperProps, fx: Motion, track: Readonly<Ref
 	function locate(index: number, animated = true, direction = 0, velocity?: number) {
 		if (disposed || !range.value.count) return
 		interrupt()
+		if (velocity == null) stage.pager.begin(index)
 		const id = serial
 		busy.value = true
 		selected.value = index
@@ -127,7 +130,7 @@ export function useSwiper(props: MioSwiperProps, fx: Motion, track: Readonly<Ref
 			const known = old.offsets[old.pages.indexOf(index)]
 			step = direction || (Math.abs(known) === 1 ? known : Math.sign(index - old.index))
 			if (!twoWay.value) {
-				frame.value = approach(old, index, step)
+				frame.value = approach(old, index, step, range.value, value.value)
 				if (frame.value !== old) stage.shift(frame.value)
 			}
 		}
@@ -197,10 +200,11 @@ export function useSwiper(props: MioSwiperProps, fx: Motion, track: Readonly<Ref
 	/** 在新手势确认方向之前，原吸附继续播放，避免单纯点按或纵向滚动打断翻页。 */
 	function grab() {
 		interrupt()
+		stage.pager.begin()
 		busy.value = true
 		const current = selected.value
 		const p = value.value
-		if (effect.value === 'slide' && current !== frame.value.index && p !== 0 &&
+		if (effect.value === 'slide' && !frame.value.pivot && current !== frame.value.index && p !== 0 &&
 			neighbor(range.value, frame.value.index, Math.sign(p)) === current) {
 			center(current, p - Math.sign(p))
 		}
@@ -216,6 +220,7 @@ export function useSwiper(props: MioSwiperProps, fx: Motion, track: Readonly<Ref
 			cancelScrub = undefined
 			if (preview.value != null) stage.holdMarks(null)
 			preview.value = null
+			if (effect.value !== 'slide') stage.pager.sync(frame.value)
 			if (!delivered) cancel()
 		} else if (!delivered && pressed.value && stage.native.value) {
 			const delta = stage.abortAxis()
@@ -321,6 +326,7 @@ export function useSwiper(props: MioSwiperProps, fx: Motion, track: Readonly<Ref
 		start() {
 			if (disposed || !cancelScrub) return null
 			interrupt()
+			stage.pager.begin()
 			const index = selected.value
 			busy.value = true
 			dragging = index
@@ -337,9 +343,10 @@ export function useSwiper(props: MioSwiperProps, fx: Motion, track: Readonly<Ref
 			preview.value = index
 			// 平移和视差直接移入已预载的邻页，只换掉屏幕外的一页，避免可见海报重复加载。
 			if (effect.value === 'slide') center(index)
+			else stage.pager.sync(frame.value)
 			if (listening.value) {
 				lastProgress = index - range.value.min
-				events.progress(lastProgress)
+				emitProgress(lastProgress)
 			}
 		},
 		end(cancelled) {

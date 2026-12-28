@@ -281,6 +281,38 @@ function timers(t) {
     return ms => t.mock.timers.tick(ms)
 }
 
+test('微信普通场景用共享进度同步文字颜色、背景和位移', () => {
+    const api = wxMotion(), title = element(), marker = element(), p = api.value(0)
+    const scene = api.scene(s => {
+        const ink = s.mixColor('#f00', '#00f', p)
+        s.bind(title, { color: ink })
+        s.bind(marker, { backgroundColor: ink, x: p.mul(160) })
+    })
+    assert.equal(scene.path, 'script')
+    p.set(.5)
+    assert.equal(title.values.color, 'rgba(128,0,128,1)')
+    assert.equal(marker.values['background-color'], title.values.color)
+    assert.equal(marker.x, 80)
+    api.dispose()
+})
+
+test('微信滚动只向 scroll-view 下发变化的坐标，首次量测未返回也能定位', () => {
+    const api = wxMotion(), box = element(), commands = []
+    Object.assign(box, { tagName: 'SCROLL-VIEW', getAttribute: k => k === 'id' ? 'strip' : null, scrollLeft: NaN, scrollTop: NaN,
+        scrollTo(options) { commands.push(options) } })
+    const x = api.value(20), y = api.value(40), alpha = api.value(1)
+    api.scene(s => s.bind(box, { scrollLeft: x, scrollTop: y, opacity: alpha }))
+    assert.deepEqual(commands, [{ left: 20, top: 40, animated: false }])
+    box.scrollLeft = 84
+    alpha.set(.5)
+    y.set(-5)
+    x.set(72)
+    assert.deepEqual(commands.slice(1), [{ top: 0, animated: false }, { left: 72, animated: false }])
+    assert.equal(box.scrollLeft, 84)
+    assert.throws(() => api.scene(s => s.bind(element(), { scrollTop: y })), /scrollTop/)
+    api.dispose()
+})
+
 test('微信多段平移和渐隐只提交端点，接入半程后按剩余曲线播放，下一轮恢复完整曲线', async t => {
     const { curveFor } = await source('MP-WEIXIN', 'core/easing')
     const tick = timers(t), api = wxMotion(), node = element()

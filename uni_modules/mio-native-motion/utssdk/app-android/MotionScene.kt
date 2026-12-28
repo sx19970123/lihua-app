@@ -1,22 +1,79 @@
 package uts.sdk.modules.mioNativeMotion
 
 import android.view.View
+import android.widget.FrameLayout
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 internal fun DoubleArray.json() = JSONArray().also { array -> for (value in this) array.put(value) }
 
-internal class SceneOutputs(val plan: MotionPlan, views: List<View>) {
+// 只比较前后两次指令。别的轨道刷新时，不把手动滚动或惯性拉回旧位置。
+private class ScrollOutput(view: View, private val pose: Pose, private val write: (Boolean, Number) -> Unit) {
+    private val viewport = view as? FrameLayout
+    private val density = view.resources.displayMetrics.density
+    private var left = Double.NaN
+    private var top = Double.NaN
+
+    // 5.41 的 scrollLeft 属性可能延后一帧。仅在宿主本身就是横向滚动视口时同步写入，
+    // 未布局、外层包装或虚拟列表仍交给元素。布局和滚动范围可在场景存活期间改变。
+    private fun scrollLeft(value: Double) {
+        val box = viewport
+        if (box != null && box.width > 0 && box.childCount == 1 && box.getChildAt(0).width > box.width &&
+            (box.canScrollHorizontally(-1) || box.canScrollHorizontally(1))) {
+            box.scrollTo((value * density).roundToInt(), box.scrollY)
+        } else write(true, value)
+    }
+
+    fun paint() {
+        if (pose.has(Channel.scrollLeft) && left != pose[Channel.scrollLeft]) {
+            left = pose[Channel.scrollLeft]
+            scrollLeft(left)
+        }
+        if (pose.has(Channel.scrollTop) && top != pose[Channel.scrollTop]) {
+            top = pose[Channel.scrollTop]
+            write(false, top)
+        }
+    }
+}
+
+// 仅在量化后的 RGBA 改变时生成样式，交给本地 UniElement 处理文本和背景。
+private class ColorOutput(private val pose: Pose, private val key: Channel, private val write: (String, String) -> Unit) {
+    private val name = if (key == Channel.color) "color" else "background-color"
+    private var last = -1L
+
+    fun paint() {
+        val rgba = pose[key].toLong()
+        if (rgba == last) return
+        last = rgba
+        write(name, "rgba(${rgba shr 24},${(rgba shr 16) and 255},${(rgba shr 8) and 255},${(rgba and 255) / 255.0})")
+    }
+}
+
+internal class SceneOutputs(val plan: MotionPlan, targets: MotionTargets) {
     private val outputs: Array<MotionOutput>
+    private val scroll = mutableListOf<ScrollOutput>()
+    private val colors = mutableListOf<ColorOutput>()
     init {
+        val views = targets.views
         require(views.size == plan.poses.size && views.distinct().size == views.size)
-        outputs = Array(views.size) { MotionOutput(views[it], plan.poses[it], plan.morphs[it]) }
+        outputs = Array(views.size) {
+            val pose = plan.poses[it]
+            if (pose.has(Channel.color)) colors.add(ColorOutput(pose, Channel.color, requireNotNull(targets.style[it])))
+            if (pose.has(Channel.backgroundColor)) colors.add(ColorOutput(pose, Channel.backgroundColor, requireNotNull(targets.style[it])))
+            if (pose.has(Channel.scrollLeft) || pose.has(Channel.scrollTop)) {
+                scroll.add(ScrollOutput(views[it], pose, requireNotNull(targets.scroll[it])))
+            }
+            MotionOutput(views[it], pose, plan.morphs[it])
+        }
     }
 
     fun paint(): Boolean {
         val changed = plan.evaluate()
         for (item in outputs) item.paint()
+        for (i in colors.indices) colors[i].paint()
+        for (i in scroll.indices) scroll[i].paint()
         return changed
     }
 
@@ -24,11 +81,11 @@ internal class SceneOutputs(val plan: MotionPlan, views: List<View>) {
 }
 
 /** 输入和轨道共用一组输出。只在阈值、到站、显式读取或失效时回传快照。 */
-internal class MotionScene(id: String, views: List<View>, data: JSONObject) : MotionSession(id, views) {
+internal class MotionScene(id: String, targets: MotionTargets, data: JSONObject) : MotionSession(id, targets.views) {
     private val plan = MotionPlan(data)
-    private val outputs = SceneOutputs(plan, views)
+    private val outputs = SceneOutputs(plan, targets)
     private val measure = data.optBoolean("measureFrameIntervals")
-    private val clock = MotionClock(views.firstOrNull(), plan.preference, ::advance)
+    private val clock = MotionClock(targets.views.firstOrNull(), plan.preference, ::advance)
     private val follow = plan.follow?.let { AndroidMotion.find(it.getString("id")) as MotionFollow }
     private var tracks = emptyArray<MotionTrack>()
     private var revision = 0L

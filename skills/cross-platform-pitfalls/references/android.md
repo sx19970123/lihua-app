@@ -1,5 +1,13 @@
 # Android App
 
+## 5.41 显示 Android 手势，划卡和 Swiper 却拖不动
+
+2026-12-28，Android 15 AOSP 模拟器（API 35、arm64、密度 2），HBuilderV 5.41.2026122701-alpha，标准基座 5.41.101744，Vapor 字节码规则 3。划卡和轮播的触摸区均已挂载、尺寸正常，但 [MotionContact](../../../uni_modules/mio-native-motion/utssdk/app-android/MotionContact.kt) 的 `View.OnTouchListener` 没收到 `ACTION_DOWN`。关闭页面回弹无效。原生侧用 `UniElement.addEventListener` 能收到直接落在触摸区的事件，从海报子节点起拖仍会漏掉。脚本侧在同一触摸区监听能收到冒泡事件。
+
+[原生桥接](../../../shared/mio/motion/platform/native/bridge.ts) 在 Android 运行时 5.41 起改用[元素监听](../../../shared/mio/motion/gesture/contact.ts)，只转发首指的逻辑屏幕坐标。绑定成功就撤下 View 监听，Kotlin 继续判向、测速和写入联动视图。认领移动后才阻止默认滚动，轻点由框架分发。旧插件未提供 `dispatchMotionTouch` 时撤销会话，交给通用手势。5.38 保留[原有 View 输入](#swiper-的原生场景挂载成功拖动却不翻页)。
+
+复测要在基座中从子节点起拖。仅向测试 View 直接派发 MotionEvent 无法覆盖框架分发差异。模拟器验证了划卡三个方向和短拖、轮播双向翻页和侧边指示条、从日期格翻月和轻点选日、Tabs 跳过禁用项、开关轻点与拖动、横向滑块让位和竖向把手拦截。其他基座、厂商真机、高刷下的触摸延迟仍待复测。
+
 ## 轮播更换指示器后回退到脚本手势
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，Android 15 AOSP 模拟器，Vapor。圆点切为数字时，旧指示器的原生节点先卸载，画面和指示器的场景均报告“联动目标节点已卸载”。仍然可以翻页，但之后的拖动走了兼容输入。
@@ -106,6 +114,14 @@
 
 用包含新原生代码的构建复测，正反两个把手立即下拉分别到 0% 和 98%，页面位置不变。再验长按后拖动、两条轨道间滚动、从横向把手上下滚动。[原生测试](../../../scripts/mio-tests/motion-android.kt)覆盖拦截和释放。通用手势及原生能力不可用时的回退需分开验证。
 
+## 轮播跟手时整排标题滞后一帧
+
+2026-12-28，OS105，Android 12，60 Hz，HBuilderV 5.41。拖动「月份与 Tabs」时，蓝线相对相邻标题插值中心的误差在 0.5 个物理像素内，但整排标题跟随页面时偏离屏幕中心最多 21.62 个物理像素。分别记录页面位移、两个标题的屏幕坐标和蓝线中心，才能把滚动延迟和指示条计算误差区分开。
+
+该环境下写入 `UniElement.scrollLeft` 可能在下一帧才生效。[Motion 场景](../../../uni_modules/mio-native-motion/utssdk/app-android/MotionScene.kt)仅在视图自身可横滚、已布局且单个内容子节点比视口宽时，将逻辑 px 转成物理 px，保留纵向位置并同步滚动。外层宿主仍要通过元素写入，避免把整个容器移走。Android 的渐隐由原生跟随，Tabs 只在交接时读取实测滚动位置。
+
+切换到纯文字时须在 `v-if` 移除指示条前[解除绑定](../../../components/mio-tabs/core/tabs-motion.ts)，否则旧视图的卸载通知会让同一触摸区持续使用脚本手势。复测手动浏览与惯性、首尾限位、换型后再次拖动和外层宿主回退。见[实测记录](../../../docs/mio-component-polish.md#android-低端机对照)。
+
 ## 快甩后惯性方向倒转
 
 同机观察到最后一次 MOVE 可能越过 UP。抬手小幅回偏若直接参与测速，会冲掉原方向。与上面的同步停顿分开排查，记录末次 MOVE、UP、速度及采样时间。
@@ -113,6 +129,8 @@
 [原生跟手](../../../uni_modules/mio-native-motion/utssdk/app-android/MotionFollow.kt)和[通用输入](../../../shared/mio/motion/gesture/axis-input.ts)都按 UP 坐标落位。仅已拖动且抬手小幅反向时沿用上次速度和采样时间。容差按当前速度的 8ms 位移，限制在一至两倍起拖距离。主动折返、明显反向和停留仍须分别处理。
 
 普通与渐变两种路径共 72 次交替快甩，最终落点都沿甩出方向越过抬手点。回归还要测停住再松不会重新启动惯性。见[滑块动效测试](../../../scripts/mio-tests/slider-motion.mjs)。
+
+2026-12-28，OS105 的单轴快甩中，末次 MOVE 比 UP 多走约 12～20 个逻辑 px，间隔约 5 ms。仅 Android 单轴位移在 8 ms 内抬手时放宽原有上限，额外回偏不得超过净行程的 10%，仍受 8 ms 预估位移限制。UP 坐标继续参与定位，主动折返的 MOVE 继续参与测速。双向快甩 32 次，错误回页从 3 次降至 0 次。滑块与开关沿用原判定。见[原生手势回归](../../../scripts/mio-tests/motion-android.kt)。
 
 ## ④ 同步量测阻塞与 ⑤ 等待更新过久
 

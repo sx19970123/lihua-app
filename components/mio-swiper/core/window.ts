@@ -17,6 +17,8 @@ export interface PageWindow {
 	offsets: number[]
 	/** 跨页定位临时占用了邻页，折返原点时也要恢复相邻页。 */
 	redirected?: boolean
+	/** 同侧目标被替换时，保留打断帧的页位。原点和目标处的修正量都为零。 */
+	pivot?: { offset: number, bias: number }
 }
 
 /** 将非法页码回退到有效整数。 */
@@ -67,7 +69,7 @@ export function pageWindow(index: number, range: PageRange, previous?: PageWindo
 }
 
 /** 给跨页定位腾出将要入场的一侧，目标已预载时沿用它的页位。 */
-export function approach(frame: PageWindow, target: number, direction: number): PageWindow {
+export function approach(frame: PageWindow, target: number, direction: number, range: PageRange, offset: number): PageWindow {
 	const known = frame.pages.indexOf(target)
 	if (known >= 0 && frame.offsets[known] === direction) return frame
 	const pages = frame.pages.slice(), offsets = frame.offsets.slice()
@@ -77,7 +79,12 @@ export function approach(frame: PageWindow, target: number, direction: number): 
 		if (side >= 0) offsets[side] = offsets[known]
 		offsets[known] = direction
 	}
-	return { ...frame, pages, offsets, redirected: true }
+	const next: PageWindow = { index: frame.index, current: frame.current, pages, offsets, redirected: true }
+	if (offset !== 0 && Math.abs(offset) < 1) {
+		const bias = pageProgress(frame, range, offset) - pageProgress(next, range, offset)
+		if (bias !== 0) next.pivot = { offset, bias }
+	}
+	return next
 }
 
 /** 线性标签坐标和轨道位移独立，允许循环首尾和任意距离的跳转。 */
@@ -86,7 +93,12 @@ export function pageProgress(frame: PageWindow, range: PageRange, displacement: 
 	const step = Math.sign(displacement)
 	const slot = range.circular && range.count === 2 ? 1 - frame.current : frame.offsets.indexOf(step)
 	if (slot < 0) return origin
-	return origin + (frame.pages[slot] - frame.index) * Math.min(1, Math.abs(displacement))
+	const distance = Math.min(1, Math.abs(displacement))
+	const linear = origin + (frame.pages[slot] - frame.index) * distance
+	const pivot = frame.pivot
+	if (!pivot || displacement * pivot.offset <= 0) return linear
+	const weight = Math.min(displacement / pivot.offset, (1 - distance) / (1 - Math.abs(pivot.offset)))
+	return linear + pivot.bias * weight
 }
 
 /** 速度单位为 px/ms。短甩要求足够的移动距离，停留或折返则按当前位置判断。 */

@@ -109,6 +109,56 @@ async function page(t) {
     return { call, evaluate, until }
 }
 
+test('浏览器同一进度驱动文字、背景和位移，颜色场景使用一个时钟，接管从当前色开始', async t => {
+    const { evaluate, until } = await page(t)
+    const state = await evaluate(`(async () => {
+        const { createMotion } = await import('motion/index')
+        const fx = createMotion(), p = fx.value(0)
+        const label = document.body.appendChild(document.createElement('div'))
+        label.textContent = '测试'
+        const group = fx.scene(s => s.bind(label, {
+            color: s.mixColor('#f00', '#00f', p), backgroundColor: s.mixColor('#0000', '#fff', p), x: p.mul(100)
+        }))
+        p.set(.5)
+        const style = getComputedStyle(label)
+        Object.assign(window, { fx, p, label, group, style })
+        return [group.path, document.getAnimations().length, style.color, style.backgroundColor, new DOMMatrix(style.transform).m41]
+    })()`)
+    assert.deepEqual(state, ['script', 0, 'rgb(128, 0, 128)', 'rgba(128, 128, 128, 0.5)', 50])
+    await evaluate("fx.to(label, { color: '#00ff00', duration: 80, ease: 'linear' }); true")
+    await until("style.color === 'rgb(0, 255, 0)'")
+    assert.deepEqual(await evaluate('[group.active, style.backgroundColor]'), [false, 'rgba(128, 128, 128, 0.5)'])
+    await evaluate('fx.dispose()')
+})
+
+test('浏览器滚动位置和指示条共用场景，滚轮接管后其他轨道和卸载不回写', async t => {
+    const { call, evaluate, until } = await page(t)
+    await evaluate(`(async () => {
+        const { createMotion } = await import('motion/index')
+        const fx = createMotion(), x = fx.value(10), y = fx.value(20), alpha = fx.value(1)
+        const box = document.body.appendChild(document.createElement('div'))
+        box.style.cssText = 'width:300px;height:140px;overflow:auto'
+        box.appendChild(document.createElement('div')).style.cssText = 'width:1200px;height:980px'
+        const marker = document.body.appendChild(document.createElement('div'))
+        const group = fx.scene(s => {
+            s.bind(box, { scrollLeft: x, scrollTop: y, opacity: alpha })
+            s.bind(marker, { x: x.mul(.5) })
+        })
+        const state = () => [box.scrollLeft, box.scrollTop, new DOMMatrix(getComputedStyle(marker).transform).m41]
+        Object.assign(window, { fx, x, y, alpha, box, group, state })
+        x.to(400, { duration: 160, ease: 'linear' })
+        y.to(600, { duration: 160, ease: 'linear' })
+    })()`)
+    assert.deepEqual(await evaluate('[group.path, document.getAnimations().length]'), ['script', 0])
+    await until('box.scrollLeft === 400 && box.scrollTop === 600')
+    assert.deepEqual(await evaluate('state()'), [400, 600, 200])
+    await call('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 60, y: 60, deltaX: 0, deltaY: 90 })
+    await until('box.scrollTop > 600')
+    const offset = await evaluate('box.scrollTop')
+    assert.deepEqual(await evaluate('alpha.set(.5); x.set(-5); state()'), [0, offset, -2.5])
+    assert.deepEqual(await evaluate('group.dispose(); y.set(0); fx.dispose(); state()'), [0, offset, -2.5])
+})
+
 test('底部滑入在浏览器当前帧冻结，等待布局和反向起播均不跳位', async t => {
     const { evaluate } = await page(t)
     const [before, frozen, reversed, remaining] = await evaluate(`(async () => {

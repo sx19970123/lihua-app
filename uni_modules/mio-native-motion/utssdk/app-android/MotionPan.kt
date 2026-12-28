@@ -4,8 +4,8 @@ import android.view.View
 import org.json.JSONObject
 import kotlin.math.*
 
-internal class MotionPan(id: String, area: View, views: List<View>, data: JSONObject) :
-    MotionContact(id, area, views, data.getJSONObject("scene").preference()) {
+internal class MotionPan(id: String, area: View, targets: MotionTargets, data: JSONObject) :
+    MotionContact(id, area, targets.views, data.getJSONObject("scene").preference()) {
     private class Rule(val test: Int?, val x: Double?, val y: Double?, val duration: Double,
                        val curve: MotionCurve, val lock: Boolean) {
         constructor(data: JSONObject) : this(data.optional("test")?.index(), data.optional("x"), data.optional("y"),
@@ -13,7 +13,7 @@ internal class MotionPan(id: String, area: View, views: List<View>, data: JSONOb
     }
 
     private val plan = MotionPlan(data.getJSONObject("scene"))
-    private val outputs = SceneOutputs(plan, views)
+    private val outputs = SceneOutputs(plan, targets)
     private val values = plan.inputs
     private val rules = data.getJSONArray("rules").items(256, ::Rule)
     private val restore = Rule(null, 0.0, 0.0, 220.0, MotionCurve(doubleArrayOf(1.0, 0.0, 0.0, .58, 1.0)), false)

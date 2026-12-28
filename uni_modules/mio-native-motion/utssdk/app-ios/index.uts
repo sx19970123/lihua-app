@@ -1,4 +1,3 @@
-import { UIView } from 'UIKit'
 import { SetMotionHighFrameRate, AttachMotionGradient, SetMotionGradient, DetachMotionGradient,
 	AttachMotionMorph, SetMotionMorph, RetargetMotionMorph, DetachMotionMorph,
 	PrepareMotionNode, PlayMotion, StopMotion, BindMotionDrag, SetMotionDrag,
@@ -45,26 +44,34 @@ export const detachMotionGradient: DetachMotionGradient = function(id: string): 
 }
 
 // 只在提交期间保留目标。逐一解析 UniElement，避免把原生对象放进 JSON 或嵌套参数。
-const pending = new Map<string, UIView[]>()
+const pending = new Map<string, MioMotionTargets>()
 
 export const prepareMotionNode: PrepareMotionNode = function(id: string, element: UniElement): boolean {
 	const view = element.getIOSView()
 	if (view == null) return false
-	// 编译成 Swift 后 Array 是值类型，追加完成后再写回。
-	let views: UIView[] = pending.get(id) ?? []
-	views.push(view!)
-	pending.set(id, views)
+	const targets = pending.get(id) ?? new MioMotionTargets()
+	const style = (key: string, value: string) => { element.style.setProperty(key, value) }
+	const tag = element.tagName.toUpperCase()
+	if (tag == 'SCROLL-VIEW' || tag == 'LIST-VIEW' || tag == 'WATERFLOW') {
+		targets.append(view = view!, style = style, scroll = (horizontal: boolean, value: number) => {
+			if (horizontal) element.scrollLeft = value
+			else element.scrollTop = value
+		})
+	} else {
+		targets.append(view = view!, style = style)
+	}
+	pending.set(id, targets)
 	return true
 }
 
-function takeViews(id: string): UIView[] | null {
-	let views = pending.get(id)
-	if (!pending.delete(id)) views = null
-	return views
+function takeTargets(id: string): MioMotionTargets | null {
+	let targets = pending.get(id)
+	if (!pending.delete(id)) targets = null
+	return targets
 }
 
 export const playMotion: PlayMotion = function(id: string, data: string, done: (error: string) => void): boolean {
-	const views = takeViews(id)
+	const views = takeTargets(id)?.views
 	if (views == null) return false
 	MioMotion.play(id = id, views = views!, data = data, done = done)
 	return true
@@ -87,7 +94,7 @@ export function listenMotionDrags(input: (id: string, phase: string, value: numb
 
 export const bindMotionDrag: BindMotionDrag = function(id: string, area: UniElement, data: string): boolean {
 	const host = area.getIOSView()
-	const views = takeViews(id)
+	const views = takeTargets(id)?.views
 	if (host == null || views == null) return false
 	return MioMotionDrag.attach(id = id, host = host!, views = views!, data = data)
 }
@@ -102,8 +109,8 @@ export function listenMotionScenes(input: (id: string, data: string) => void): v
 }
 
 export const attachMotionScene: AttachMotionScene = function(id: string, data: string): boolean {
-	const views = takeViews(id) ?? []
-	return MioMotionScene.attach(id = id, views = views, data = data)
+	const targets = takeTargets(id) ?? new MioMotionTargets()
+	return MioMotionScene.attach(id = id, targets = targets, data = data)
 }
 
 export const updateMotionScene: UpdateMotionScene = function(id: string, data: string): boolean {
@@ -118,14 +125,14 @@ export const readMotionScene: ReadMotionScene = function(id: string, presentatio
 
 export const attachMotionPan: AttachMotionPan = function(id: string, area: UniElement, data: string): boolean {
 	const host = area.getIOSView()
-	const views = takeViews(id) ?? []
+	const targets = takeTargets(id) ?? new MioMotionTargets()
 	if (host == null) return false
-	return MioMotionPan.attach(id = id, host = host!, views = views, data = data)
+	return MioMotionPan.attach(id = id, host = host!, targets = targets, data = data)
 }
 
 export const attachMotionFollow: AttachMotionFollow = function(id: string, area: UniElement, data: string): boolean {
 	const host = area.getIOSView()
-	const views = takeViews(id)
+	const views = takeTargets(id)?.views
 	if (host == null || views == null) return false
 	return MioMotionFollow.attach(id = id, host = host!, views = views!, data = data)
 }

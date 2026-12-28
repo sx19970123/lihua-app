@@ -1,4 +1,5 @@
 import type { StyleValue } from 'vue'
+import type { MioPagerLink } from '@/shared/mio/pager-link'
 import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
 import type { MioMotion, MioFrameRate } from '../../shared/mio/config/types/base'
 
@@ -40,6 +41,8 @@ export interface MioSwiperDragEnd {
 export interface MioSwiperProps {
 	/** 当前逻辑页，绑定后由调用方确认翻页。 */
 	modelValue?: number
+	/** 与标题栏共用的动画连接，不改变选中值和事件。 */
+	pager?: MioPagerLink
 	/** 数量模式从 0 编号，优先于 min 和 max。0 时只显示 empty。 */
 	count?: number
 	/** 页序或内容身份整体更换时改变此值，结束旧手势和过渡，直接定位当前页。 */

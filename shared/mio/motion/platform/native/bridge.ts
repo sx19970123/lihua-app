@@ -6,8 +6,12 @@ import type { Backend } from '../../core/engine'
 import type { Input, Phase } from '../../gesture/drag-plan'
 import type { FollowPlan } from '../../gesture/follow'
 import type { SceneFrame } from '../../scene/scene-plan'
+// #ifdef APP-ANDROID
+import { listenTouches } from '../../gesture/contact'
+// #endif
 
 interface Bridge {
+	dispatchMotionTouch?(id: string, phase: string, x: number, y: number): boolean
 	attachMotionMorph(id: string, target: UniElement, data: string): boolean
 	setMotionMorph(id: string, value: number, blur: number): boolean
 	retargetMotionMorph(id: string, text: string): boolean
@@ -58,7 +62,7 @@ export function createBridge(plugin: Bridge, path: NativePath = 'ios'): Backend 
 			accepted = launch(id)
 			return accepted ? id : null
 		} finally {
-			if (!accepted && (staged || scenes.has(id))) stop(id)
+			if (!accepted && (staged || scenes.has(id) || listeners.has(id))) stop(id)
 		}
 	}
 
@@ -66,6 +70,50 @@ export function createBridge(plugin: Bridge, path: NativePath = 'ios'): Backend 
 		listeners.delete(id)
 		scenes.delete(id)
 		return plugin.stopMotion(id)
+	}
+
+	// #ifdef APP-ANDROID
+	let elementInput: boolean | undefined
+
+	/** 5.41 的 Vapor 会绕过 View 监听器。由元素接收冒泡触点，手势识别与联动仍在原生执行。 */
+	function connect(id: string, area: UniElement) {
+		if (elementInput === undefined) {
+			const info = uni.getAppBaseInfo()
+			elementInput = Number(info.uniRuntimeVersionCode ?? info.uniRuntimeVersion) >= 5.41
+		}
+		if (!elementInput) return
+		// 新脚本配旧基座时，UTS 代理存在但首次调用才会报缺少方法。
+		const send = plugin.dispatchMotionTouch
+		let bound = false
+		try { bound = !!send && send(id, 'bind', 0, 0) } catch { /* 由调用方整组回退 */ }
+		if (!send || !bound) throw new Error('请更新 mio-native-motion 并重编 Android 基座')
+		return listenTouches(area, {
+			down(_, x, y) { send(id, 'down', x, y) },
+			move(x, y) { return send(id, 'move', x, y) },
+			up(x, y) {
+				if (x == null || y == null) send(id, 'end', 0, 0)
+				else send(id, 'up', x, y)
+			},
+			cancel() { send(id, 'cancel', 0, 0) }
+		}, 'screen').dispose
+	}
+	// #endif
+
+	/** 触点监听随手势释放。输入不可用时，先撤销已挂载的会话再交给通用手势。 */
+	function prepareContact(area: UniElement, elements: UniElement[], launch: (id: string) => boolean) {
+		const id = prepare(elements, launch)
+		if (!id) return null
+		let disconnect: (() => void) | undefined
+		// #ifdef APP-ANDROID
+		try { if (path === 'android') disconnect = connect(id, area) }
+		catch (error) { stop(id); throw error }
+		// #endif
+		return {
+			id, path,
+			dispose() {
+				try { return stop(id) } finally { disconnect?.() }
+			}
+		}
 	}
 
 	function listenScenes() {
@@ -122,7 +170,7 @@ export function createBridge(plugin: Bridge, path: NativePath = 'ios'): Backend 
 			// 沿用跟手计划，单位为一个逻辑像素。位移无上下限，裁切由场景表达式决定。
 			const data = JSON.stringify({ axis: axis + '-delta', slop, preferHighFrameRate: high,
 				revision: 0, position: 0, step: 1, length: 1, inset: 0 })
-			const id = prepare([area], key => {
+			return prepareContact(area, [area], key => {
 				scenes.set(key, raw => {
 					let event
 					try { event = JSON.parse(raw) } catch { event = null }
@@ -135,14 +183,13 @@ export function createBridge(plugin: Bridge, path: NativePath = 'ios'): Backend 
 				})
 				return plugin.attachMotionFollow(key, area, data)
 			})
-			return id ? { id, path, dispose: () => stop(id) } : null
 		},
 		attachFollow(area, thumb, fill, plan, receive) {
 			if (plan.fade && plan.axis !== 'x') return null
 			if (typeof plugin.attachMotionFollow !== 'function' || typeof plugin.syncMotionFollow !== 'function') return null
 			listenScenes()
 			let revision = plan.revision
-			const id = prepare([thumb, fill], key => {
+			const contact = prepareContact(area, [thumb, fill], key => {
 				scenes.set(key, data => {
 					let message
 					try { message = JSON.parse(data) } catch { message = null }
@@ -155,21 +202,21 @@ export function createBridge(plugin: Bridge, path: NativePath = 'ios'): Backend 
 				})
 				return plugin.attachMotionFollow(key, area, followPayload(plan))
 			})
-			if (!id) return null
+			if (!contact) return null
 			return {
-				path, id,
+				path, id: contact.id,
 				sync(next) {
 					revision = next.revision
-					return plugin.syncMotionFollow(id, followPayload(next))
+					return plugin.syncMotionFollow(contact.id, followPayload(next))
 				},
-				dispose() { stop(id) }
+				dispose: contact.dispose
 			}
 		},
 		attachPan(area, targets, plan, notify) {
 			if (typeof plugin.attachMotionPan !== 'function') return platform + ' 插件未提供二维手势'
 			listenScenes()
 			const data = JSON.stringify(plan)
-			const id = prepare(targets, key => {
+			const contact = prepareContact(area, targets, key => {
 				scenes.set(key, message => {
 					let frame
 					try { frame = JSON.parse(message) }
@@ -178,14 +225,14 @@ export function createBridge(plugin: Bridge, path: NativePath = 'ios'): Backend 
 				})
 				return plugin.attachMotionPan(key, area, data)
 			})
-			if (!id) return platform + ' 无法取得全部手势视图或接受计划'
+			if (!contact) return platform + ' 无法取得全部手势视图或接受计划'
 			return {
 				path,
 				dispose() {
 					try {
-						const last = plugin.readMotionScene(id, false)
+						const last = plugin.readMotionScene(contact.id, false)
 						if (last) return JSON.parse(last).values
-					} finally { stop(id) }
+					} finally { contact.dispose() }
 				}
 			}
 		},
@@ -240,15 +287,15 @@ export function createBridge(plugin: Bridge, path: NativePath = 'ios'): Backend 
 				return { base: transforms.map(key => values[key]), mappings }
 			})
 			const data = JSON.stringify({ ...plan, layers })
-			const id = prepare(plan.layers.map(layer => layer.target), key => {
+			const contact = prepareContact(area, plan.layers.map(layer => layer.target), key => {
 				listeners.set(key, input)
 				return plugin.bindMotionDrag(key, area, data)
 			})
-			if (!id) return platform + ' 手势区域或联动视图不可用'
+			if (!contact) return platform + ' 手势区域或联动视图不可用'
 			return {
 				path,
-				set: value => plugin.setMotionDrag(id, value),
-				dispose: () => stop(id)
+				set: value => plugin.setMotionDrag(contact.id, value),
+				dispose: contact.dispose
 			}
 		}
 	}

@@ -5,7 +5,8 @@ import type { MotionFrameStats } from '../types'
 
 /** 原生时钟只在命令、越界、到站与显式读取时校准。常规显示帧完全留在平台。 */
 export function sceneSession(clock: Clock, sources: Source[], validEvents: (events: SceneEvent[]) => boolean, render: (now: number) => void,
-	crossed: (events: SceneEvent[]) => void, rejected: (reason: string) => void, fail: (reason: string) => void, follow?: number) {
+	crossed: (events: SceneEvent[]) => void, rejected: (reason: string) => void, fail: (reason: string) => void,
+	follow?: number, aligned?: () => void) {
 	let session: SceneSession | null = null
 	let generation = 0
 	let tracks: SceneTrack[] = []
@@ -28,6 +29,7 @@ export function sceneSession(clock: Clock, sources: Source[], validEvents: (even
 			const job = sources[i].job
 			if (tracks[i]?.direction && job && job.id === owners[i]) job.align(frame.positions[i], now)
 		}
+		if (!frame.error) aligned?.()
 	}
 
 	function read(now: number, presentation = false) {

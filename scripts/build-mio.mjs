@@ -110,7 +110,8 @@ function collect(standalone) {
     }
     for (const [source] of standalone ? motionSources : sources) visit(source)
     // 公共 API 只转发一次，按需导入与包入口共享同一个注入键。
-    if (!standalone) files.set('mio-ui/index.ts', "export * from './shared/config/index'\n")
+    if (!standalone) files.set('mio-ui/index.ts', "export * from './shared/config/index'\n" +
+        "export { usePagerLink, type MioPagerLink } from './shared/pager-link'\n")
     const pkg = structuredClone(standalone ? motion : metadata)
     pkg.uni_modules.dependencies = standalone ? [...motionPlugins] : [motion.id, ...plugins]
     files.set(pkg.id + '/package.json', JSON.stringify(pkg, null, 2) + '\n')

@@ -58,6 +58,139 @@ function setup(options = {}, backend) {
     return { ...time, fx: createMotionEngine(options, backend, time.clock) }
 }
 
+test('颜色表达式复用同一进度，按 RGBA 四通道四舍五入，过冲与重色不触发重复写入', () => {
+    const { fx } = setup()
+    const p = fx.value(-.25), label = node(), marker = node()
+    const group = fx.scene(s => {
+        const tint = s.mixColor('#f008', '#00ff00FF', p)
+        s.bind(label, { color: tint, backgroundColor: '#123' })
+        s.bind(marker, { backgroundColor: tint, x: p.mul(80) })
+    })
+    assert.deepEqual(label.styles, { color: 'rgba(255,0,0,' + 136 / 255 + ')', 'background-color': 'rgba(17,34,51,1)' })
+    p.set(0)
+    assert.equal(label.writes.length, 2)
+    p.set(.5)
+    assert.equal(label.styles.color, 'rgba(128,128,0,' + 196 / 255 + ')')
+    assert.equal(marker.styles['background-color'], label.styles.color)
+    assert.equal(marker.x, 40)
+    p.set(1)
+    p.set(1.4)
+    assert.equal(marker.x, 112)
+    assert.equal(label.styles.color, 'rgba(0,255,0,1)')
+    assert.equal(label.writes.length, 4)
+    group.dispose()
+    fx.dispose()
+})
+
+test('文字色和背景色可单独接管，动作覆盖同一颜色须在写入前失败', () => {
+    const { fx, advance } = setup()
+    const p = fx.value(0), label = node()
+    const text = fx.scene(s => s.bind(label, { color: s.mixColor('#000000', '#fff', p.sub(1).abs()) }))
+    const bg = fx.scene(s => s.bind(label, { backgroundColor: '#f00' }))
+    p.set(.5)
+    assert.equal(label.styles.color, 'rgba(128,128,128,1)')
+    assert.throws(() => fx.scene(s => {
+        s.bind(label, { color: s.mixColor('#fff', '#f00', p) })
+        s.onEnter(p.gt(.5), { target: label, keyframes: [{ color: '#000' }, { color: '#fff' }] })
+    }), /覆盖/)
+    assert.ok(text.active && bg.active)
+    fx.to(label, { color: '#000', ...linear })
+    assert.ok(!text.active && bg.active)
+    advance(200)
+    assert.equal(label.styles.color, 'rgba(64,64,64,1)')
+    assert.equal(label.styles['background-color'], 'rgba(255,0,0,1)')
+    fx.dispose()
+})
+
+// 浏览和惯性直接改变滚动位置，不能计为 Motion 的写入。
+function scroller() {
+    const offset = [12, 34], changes = []
+    return Object.defineProperties(Object.assign(node(), { offset, changes }), {
+        scrollLeft: { get: () => offset[0], set(v) { offset[0] = v; changes.push(['left', v]) } },
+        scrollTop: { get: () => offset[1], set(v) { offset[1] = v; changes.push(['top', v]) } }
+    })
+}
+
+test('滚动绑定与指示条共用逻辑像素，位置改变才写属性，手动浏览后可从实际位置接续', () => {
+    const { fx, advance, frames } = setup({ driver: 'script' })
+    const box = scroller(), marker = node(), left = fx.value(12), fade = fx.value(1)
+    const group = fx.scene(s => {
+        s.bind(box, { scrollLeft: left, opacity: fade })
+        s.bind(marker, { x: left.add(15) })
+    })
+    left.to(213, linear)
+    advance(200)
+    assert.deepEqual(box.offset, [112.5, 34])
+    assert.equal(marker.x, 127.5)
+    left.stop()
+    const writes = box.changes.length
+    for (const x of [160, 199, 222]) {
+        box.offset[0] = x
+        fade.set(x / 300)
+        assert.equal(box.scrollLeft, x)
+    }
+    assert.equal(box.changes.length, writes)
+    left.set(box.scrollLeft)
+    left.to(10, linear)
+    advance(200)
+    assert.equal(box.scrollLeft, 116)
+    advance(200)
+    assert.equal(box.scrollLeft, 10)
+    assert.ok(box.writes.every(([key]) => key === 'opacity'))
+    assert.equal(frames.size, 0)
+    group.dispose()
+    left.set(22)
+    assert.equal(box.scrollLeft, 10)
+})
+
+test('两条滚动轴独立交接，重复、无效绑定不抢占，负值钳制到起点', () => {
+    const { fx } = setup()
+    const box = scroller(), x = fx.value(5), y = fx.value(50)
+    const horizontal = fx.scene(s => s.bind(box, { scrollLeft: x }))
+    const vertical = fx.scene(s => s.bind(box, { scrollTop: y.mul(2) }))
+    assert.throws(() => fx.scene(s => {
+        s.bind(box, { scrollTop: 0 })
+        s.bind(box, { scrollTop: 10 })
+    }), /重复/)
+    assert.throws(() => fx.scene(s => s.bind(node(), { scrollTop: y })), /scrollTop/)
+    assert.throws(() => fx.scene(s => s.bind(Object.assign(scroller(), { tagName: 'VIEW' }), { scrollLeft: x })), /scrollLeft/)
+    assert.throws(() => fx.scene(s => s.bind(box, { scrollLeft: Infinity })), /有限数/)
+    assert.throws(() => fx.set(box, { scrollLeft: 9 }), /不支持/)
+    x.set(-1)
+    y.set(44.25)
+    assert.deepEqual(box.offset, [0, 88.5])
+    const other = fx.scene(s => s.bind(box, { scrollTop: 16 }))
+    assert.equal(horizontal.active, true)
+    assert.equal(vertical.active, false)
+    y.set(2)
+    assert.deepEqual(box.offset, [0, 16])
+    const whole = fx.scene(s => s.bind(box, { scrollLeft: 72, scrollTop: -4 }))
+    assert.equal(horizontal.active || other.active, false)
+    assert.deepEqual(box.offset, [72, 0])
+    assert.deepEqual(box.writes, [])
+    whole.dispose()
+})
+
+test('滚动绑定遇旧插件整组退回脚本，Web 禁止将滚动当成变换发送给浏览器', () => {
+    for (const path of ['ios', 'android', 'harmony', 'web']) {
+        let attempts = 0
+        const { fx, advance } = setup({}, { path, attachScene(nodes, plan) {
+            attempts++
+            assert.equal(plan.layers[0].bindings[0].key, 'scrollTop')
+            return '旧插件'
+        } })
+        const box = scroller(), p = fx.value(0)
+        const scene = fx.scene(s => s.bind(box, { scrollTop: p.mul(100), x: p.mul(20) }))
+        assert.equal(attempts, path === 'web' ? 0 : 1)
+        assert.equal(scene.path, 'script')
+        assert.match(scene.reason, path === 'web' ? /滚动/ : /旧插件/)
+        p.to(1, linear)
+        advance(200)
+        assert.deepEqual([box.scrollTop, box.x], [50, 10])
+        fx.dispose()
+    }
+})
+
 test('onStep 同档继续移动，跨多档只回传最终值，回调读到本帧且允许销毁', () => {
     const { fx } = setup({ driver: 'script' })
     const p = fx.value(1.25), target = node(), log = []
@@ -333,6 +466,14 @@ test('联动 声明预检拒绝缺失节点、重复轴、非法表达式及跨�
         [s => s.bind(a, { x }), /重复/],
         [s => s.bind(b, { scale: x, scaleX: 1 }), /重复/],
         [s => s.bind(b, { color: x }), /不支持/],
+        [s => s.bind(b, { color: { kind: 'motion-color' } }), /不支持/],
+        [s => s.bind(b, { backgroundColor: 'red' }), /十六进制/],
+        [s => s.bind(b, { color: s.mixColor('#00', '#fff', x) }), /十六进制/],
+        [s => s.bind(b, { color: s.mixColor('#000', 'var(--text)', x) }), /十六进制/],
+        [s => s.bind(b, { color: s.mixColor('#000', '#fff', Infinity) }), /有限/],
+        [s => s.bind(b, { color: s.mixColor('#000', '#fff', other) }), /同一/],
+        [s => s.bind(b, { opacity: s.mixColor('#000', '#fff', x) }), /表达式/],
+        [s => { s.bind(b, { color: '#000' }); s.bind(b, { color: '#fff' }) }, /重复/],
         [s => s.bind(b, { y: NaN }), /有限/],
         [s => s.bind(b, { x: x.map([0], [1]) }), /两点/],
         [s => s.bind(b, { x: x.map([0, 2, 1], [2, 1, 0]) }), /递增/],

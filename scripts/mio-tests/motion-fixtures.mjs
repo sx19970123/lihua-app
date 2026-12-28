@@ -5,9 +5,9 @@ const source = name => import(mioSource('shared/mio/motion/' + name + '.ts'))
 const { retarget } = await source('scene/continuity')
 const { curveFor } = await source('core/easing')
 const { createMotionEngine } = await source('core/engine')
-const { expressions, when } = await source('scene/expression')
-const { clamp } = await source('core/properties')
-const { describeTrack } = await source('scene/scene-plan')
+const { expressions, mixColor, when } = await source('scene/expression')
+const { sceneLayers, planLayers, evaluateLayers } = await source('scene/scene-layers')
+const { describeTrack, stationary } = await source('scene/scene-plan')
 const { sample, velocity } = await source('core/timeline')
 const { transitionStrategies: { rotate, mirror, move } } =
     await import(mioSource('components/mio-motion-transition/presets.ts'))
@@ -48,23 +48,22 @@ function scene(declare, inputs) {
     const values = inputs[0].map(value => fx.value(value))
     for (const input of values) p.number(input)
     const { bindings, conditions } = declare(...values)
-    const layers = bindings.map(layer => ({
-        base: [0, 0, 0, 1, 1],
-        bindings: Object.entries(layer).map(([key, value]) => ({ key, id: p.number(value) }))
-    }))
+    // 使用正式的声明和求值路径，避免测试另写一份各端共用的协议或颜色算法。
+    const layers = sceneLayers(p, () => {})
+    for (const layer of bindings) layers.bind({ scrollLeft: 0, scrollTop: 0, style: { setProperty() {} } }, layer)
+    const { nodes } = layers.seal([])
     const events = conditions.map(p.condition)
-    const plan = { version: 1, inputs: inputs[0], code: p.code, layers, events }
+    p.values.push(...inputs[0])
+    const { plan } = planLayers(p, nodes, [], events)
     const samples = inputs.map(inputs => {
         p.begin()
         inputs.forEach((value, i) => { p.values[i] = value })
-        const frames = layers.map(layer => {
-            const frame = { x: 0, y: 0, rotate: 0, scaleX: 1, scaleY: 1 }
-            for (const { key, id } of layer.bindings) frame[key] = clamp(key, p.read(id))
-            return frame
-        })
+        evaluateLayers(p, nodes, [])
+        const frames = nodes.map(({ frame }) => ({ x: 0, y: 0, rotate: 0, scaleX: 1, scaleY: 1, ...frame }))
         return { inputs, frames, events: events.map(id => !!p.read(id)) }
     })
     scenes.push({ plan, samples })
+    return plan
 }
 scene(p => {
     const scale = p.map([0, 1], [.9, 1])
@@ -82,3 +81,31 @@ scene((angle, flip, scale) => ({
     bindings: [{ scaleX: scale.mul(flip).mul(-1), scaleY: scale, opacity: 1 },
         { rotate: angle.sub(90).mul(-1), opacity: 1 }], conditions: [flip.lt(0)]
 }), Array.from({ length: 361 }, (_, i) => [i * 2, 1 - 2 * mirror.ease(i / 360), .5 + i / 180]))
+// 位置可以超过 1，反向和回弹越过起点时只钳制滚动轴。
+const scrollPlan = scene((p, y, opacity) => ({
+    bindings: [{ scrollLeft: p, opacity }, { scrollTop: y.mul(1.5) }, { x: p.mul(-1) }],
+    conditions: [p.gt(0)]
+}), [[12, 24, 1], [12.5, 3, .5], [300.75, 400, .3], [0, 0, .5], [-25, -70, 1], [20, 40, 1]])
+
+scene(p => ({
+    bindings: [{ color: mixColor('#f008', '#00ff00ff', p), backgroundColor: mixColor('#fff', '#0000', p) },
+        { color: mixColor('#11223344', '#fff', p.sub(1).abs()), backgroundColor: '#abcd' }],
+    conditions: [p.gte(.5)]
+}), Array.from({ length: 513 }, (_, i) => [(i - 128) / 256]))
+
+const follower = scene(delta => {
+    const weight = delta.div(-128)
+    return { bindings: [
+        { x: delta, color: mixColor('#000', '#800000', weight), backgroundColor: mixColor('#fff', '#7fffff', weight) },
+        { scrollLeft: delta.mul(-1) }
+    ], conditions: [] }
+}, [[0], [-6], [-150], [15]])
+
+// 各端共用同一份计划，覆盖跟手输入、只改透明度、单轴接管和负值回弹。
+export const scrollFixture = {
+    plan: scrollPlan,
+    follow: { ...follower, version: 2, follow: { id: 'axis', index: 0 } },
+    commands: [[12, 24, .5], [80, 24, .5], [80, -10, 1]].map((values, i) => ({
+        revision: i + 1, tracks: values.map(stationary)
+    }))
+}

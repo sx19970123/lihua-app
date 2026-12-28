@@ -156,9 +156,13 @@ internal class MotionFollow(id: String, area: View, private val views: List<View
         val delta = main - previous
         // 快甩时最后一个 MOVE 可能越过真实抬手点。仍用 UP 的坐标落位，
         // 仅忽略这一次容差内的反向测速，保留原采样时间让停留自然消耗惯性。
-        // 速度越快，回偏也可能越远。按下方 16ms 平滑窗口的一半估算，上限为两倍起拖距离。
-        val correction = up && !fade && dragging && delta * speed < 0 &&
-            abs(delta) <= (abs(speed) * 8).coerceIn(plan.slop, 2 * plan.slop)
+        // 单轴长甩在半个平滑窗口内抬手时，预测偏差可超过两倍起拖距离。
+        // 只为这一帧放宽上限，额外容差同时受 8ms 速度和本次净行程约束。
+        val correction = if (up && !fade && dragging && delta * speed < 0) {
+            val cap = 2 * plan.slop
+            val limit = if (plan.delta && dt <= 8) max(cap, abs(main) * .1) else cap
+            abs(delta) <= (abs(speed) * 8).coerceIn(plan.slop, limit)
+        } else false
         val moved = if (plan.delta) delta != 0.0 else abs(delta) >= 1
         if (moved && !correction) {
             if (dt >= (if (plan.delta) 4 else 5)) {

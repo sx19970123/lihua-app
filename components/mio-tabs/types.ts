@@ -1,4 +1,5 @@
 import type { StyleValue } from 'vue'
+import type { MioPagerLink } from '@/shared/mio/pager-link'
 import type { GlassOptions } from '@/utils/mio/components/glass'
 import type { MioMotion } from '../../shared/mio/config/types/base'
 import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
@@ -22,7 +23,9 @@ export interface MioTabsProps {
 	options: TabOption[]
 	/** 已确认的标签值。缺失或单项禁用时由调用方决定是否改选。 */
 	modelValue: string
-	/** 有效页的连续位置，从零开始。 */
+	/** 与轮播共用的动画连接。按可用标签的顺序对应各页。 */
+	pager?: MioPagerLink
+	/** 有效页的连续位置，从零开始。传入有限数值时优先于 pager。 */
 	progress?: number | null
 	/** 选项未占满一行时居中。 */
 	centered?: boolean

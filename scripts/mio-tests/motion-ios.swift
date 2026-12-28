@@ -60,7 +60,45 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         print((pass ? "ok  " : "FAIL  ") + text)
     }
 
+    private func scrolling() {
+        let id = "scroll"
+        let row = UIScrollView(frame: CGRect(x: 0, y: 0, width: 120, height: 120))
+        let column = UIScrollView(frame: row.frame)
+        let marker = UIView()
+        row.contentSize = CGSize(width: 800, height: 120)
+        column.contentSize = CGSize(width: 120, height: 800)
+        let plan = data(id)
+        check(!MioMotionScene.attach(id: id, targets: MioMotionTargets([row, column, marker]), data: plan)
+              && marker.transform.isIdentity, "缺少滚动写入能力时整组拒绝")
+        let targets = MioMotionTargets()
+        var writes = 0
+        targets.append(view: row, scroll: { horizontal, value in
+            if horizontal { row.contentOffset.x = CGFloat(value.doubleValue) }
+            writes += 1
+        })
+        targets.append(view: column, scroll: { horizontal, value in
+            if !horizontal { column.contentOffset.y = CGFloat(value.doubleValue) }
+            writes += 1
+        })
+        targets.append(view: marker)
+        check(MioMotionScene.attach(id: id, targets: targets, data: plan) &&
+              row.contentOffset.x == 12 && column.contentOffset.y == 36 && marker.transform.tx == -12,
+              "滚动偏移与指示条同时生效")
+        row.contentOffset.x = 60
+        column.contentOffset.y = 90
+        check(MioMotionScene.update(id: id, data: data("scroll0")) && row.alpha == 0.5 &&
+              row.contentOffset.x == 60 && column.contentOffset.y == 90 && writes == 2, "透明度更新保留手动滚动")
+        check(MioMotionScene.update(id: id, data: data("scroll1")) && row.contentOffset.x == 80 &&
+              marker.transform.tx == -80 && column.contentOffset.y == 90, "水平接管不影响垂直偏移")
+        check(MioMotionScene.update(id: id, data: data("scroll2")) && column.contentOffset.y == 0 &&
+              writes == 4, "只提交发生变化的轴，负值回到起点")
+        row.contentOffset.x = 101
+        MioMotionScene.detach(id: id)
+        check(row.contentOffset.x == 101 && writes == 4, "卸载后保留实际滚动位置")
+    }
+
     private func frameRate(_ screen: UIWindowScene) {
+        scrolling()
         let rate = MotionGestureRate()
         check(!MioMotionDisplay.highRate && MioMotionDisplay.range(120) == .default,
               "冷启动跟随系统，不锁定最低或最高帧率")
@@ -156,7 +194,7 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         {"revision":1,"tracks":[{"value":0,"position":0,"direction":1,"duration":450,
          "spans":[{"start":300,"end":450,"from":0,"to":1,"curve":[0]}]}]}
         """
-        check(MioMotionScene.attach(id: "delay", views: [badge], data: plan) &&
+        check(MioMotionScene.attach(id: "delay", targets: MioMotionTargets([badge]), data: plan) &&
               MioMotionScene.update(id: "delay", data: command), "启动延迟联动")
         after(0.12) {
             let json = MioMotionScene.read(id: "delay", presentation: false)
@@ -291,7 +329,7 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
     private func pipe() {
         let views = (0..<22).map { _ in UIView() }
         let id = "pipe"
-        guard MioMotionScene.attach(id: id, views: views, data: data(id)) else {
+        guard MioMotionScene.attach(id: id, targets: MioMotionTargets(views), data: data(id)) else {
             check(false, "挂载管道联动计划")
             return
         }
@@ -328,10 +366,10 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
             if key == id { notices.append(report) }
         }
         let payload = data("scene")
-        check(!MioMotionScene.attach(id: id, views: [a], data: payload) &&
-              !MioMotionScene.attach(id: id, views: [a, a], data: payload) &&
-              !MioMotionScene.attach(id: id, views: [a, b], data: "{}"), "拒绝缺失、重复目标和无效指令")
-        check(MioMotionScene.attach(id: id, views: [a, b], data: payload) &&
+        check(!MioMotionScene.attach(id: id, targets: MioMotionTargets([a]), data: payload) &&
+              !MioMotionScene.attach(id: id, targets: MioMotionTargets([a, a]), data: payload) &&
+              !MioMotionScene.attach(id: id, targets: MioMotionTargets([a, b]), data: "{}"), "拒绝缺失、重复目标和无效指令")
+        check(MioMotionScene.attach(id: id, targets: MioMotionTargets([a, b]), data: payload) &&
               a.layer.transform.m42 == 24 && a.layer.transform.m11 == 0.9 && b.alpha == 0, "联动初值同步提交")
         check(MioMotionScene.update(id: id, data: data("command3")) &&
               a.layer.transform.m42 == 12 && abs(a.layer.transform.m11 - 0.95) < 0.0001 && b.alpha == 0.25,
@@ -354,7 +392,7 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
                        "恢复后精确落位，仅通知一次结束")
             MioMotionScene.detach(id: id)
             notices.removeAll()
-            _ = MioMotionScene.attach(id: id, views: [self.a, self.b], data: payload)
+            _ = MioMotionScene.attach(id: id, targets: MioMotionTargets([self.a, self.b]), data: payload)
             _ = MioMotionScene.update(id: id, data: self.data("command1"))
         }
         after(0.68) {
@@ -371,7 +409,7 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
                        (stats?["elapsedMs"] as? Double ?? 0) >= (stats?["longestMs"] as? Double ?? 1),
                        "显示回调间隔只随整组自然到站回传")
             MioMotionScene.detach(id: id)
-            _ = MioMotionScene.attach(id: id, views: [self.a, self.b], data: payload)
+            _ = MioMotionScene.attach(id: id, targets: MioMotionTargets([self.a, self.b]), data: payload)
             _ = MioMotionScene.update(id: id, data: self.data("command1"))
             MioMotionScene.detach(id: id)
             MioMotionScene.detach(id: id)
@@ -397,9 +435,9 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
             phases.append(phase)
             if phase == "release" { chosen = row["index"] as? Int ?? -1 }
         }
-        check(!MioMotionPan.attach(id: id, host: host, views: views, data: "{}") &&
-              !MioMotionPan.attach(id: id, host: host, views: [a], data: data), "手势整组拒绝")
-        check(MioMotionPan.attach(id: id, host: host, views: views, data: data) &&
+        check(!MioMotionPan.attach(id: id, host: host, targets: MioMotionTargets(views), data: "{}") &&
+              !MioMotionPan.attach(id: id, host: host, targets: MioMotionTargets([a]), data: data), "手势整组拒绝")
+        check(MioMotionPan.attach(id: id, host: host, targets: MioMotionTargets(views), data: data) &&
               b.layer.transform.m42 == 11 && b.layer.transform.m11 == 0.955 && right.alpha == 0, "手势初值")
         guard let input = (host.gestureRecognizers?.first as? MotionContact)?.handler else {
             check(false, "手势安装")
@@ -537,10 +575,18 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
 
     private func axisFollow() {
         let plan = #"{"axis":"x-delta","revision":0,"length":1,"position":0,"step":1,"slop":5,"inset":0}"#
-        let scene = """
-        {"version":2,"inputs":[0],"code":[{"op":"input","args":[0]}],"events":[],
-         "layers":[{"base":[0,0,0,1,1],"bindings":[{"key":"x","id":0}]}],"follow":{"id":"axis","index":0}}
-        """
+        let row = UIScrollView(frame: host.bounds)
+        row.contentSize = CGSize(width: 1000, height: host.bounds.height)
+        var styles = [String: String]()
+        var writes = 0
+        let targets = MioMotionTargets()
+        targets.append(view: a, style: { key, css in
+            styles[key] = css
+            writes += 1
+        })
+        targets.append(view: row, scroll: { horizontal, value in
+            if horizontal { row.contentOffset.x = CGFloat(value.doubleValue) }
+        })
         var events = [String]()
         var last = [String: Any]()
         MioMotionScene.listen { key, json in
@@ -550,7 +596,7 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         }
         guard MioMotionFollow.attach(id: "axis", host: host, views: [host], data: plan),
               let input = (host.gestureRecognizers?.first as? MotionContact)?.handler,
-              MioMotionScene.attach(id: "axisScene", views: [a], data: scene) else {
+              MioMotionScene.attach(id: "axisScene", targets: targets, data: data("scrollFollow")) else {
             MioMotionFollow.detach(id: "axis")
             check(false, "挂载单轴跟手与场景")
             return
@@ -567,8 +613,13 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         for i in 6...150 {
             _ = input.move(point(200 - Double(i)), at: 2 + Double(i) * 0.008)
             exact = exact && abs(a.layer.transform.m41 + Double(i)) < 0.0001
+            exact = exact && abs(row.contentOffset.x - Double(i)) < 0.0001
+            let red = min(i, 128)
+            exact = exact && styles["color"] == "rgba(\(red),0,0,1.0)"
+            exact = exact && styles["background-color"] == "rgba(\(255 - red),255,255,1.0)"
+            exact = exact && writes == 2 * (1 + red - 5)
         }
-        check(exact && events == ["hold", "start"], "所有位移样本均在原生场景绘制，无逐帧通知")
+        check(exact && events == ["hold", "start"], "145 次跟手位移、颜色和反向滚动同步，无逐帧通知或重色写入")
         input.end(at: 3.25, cancelled: false)
         check(events.last == "release" && last["raw"] as? Double == -150 &&
               (last["speed"] as? Double ?? 0) < 0, "交回有符号位移及速度")
@@ -591,10 +642,10 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
             if key == source && row["phase"] as? String == "move" { steps += 1 }
             if key == id { reports.append(row) }
         }
-        check(!MioMotionScene.attach(id: id, views: views, data: payload), "找不到手势时拒绝只读输入")
+        check(!MioMotionScene.attach(id: id, targets: MioMotionTargets(views), data: payload), "找不到手势时拒绝只读输入")
         guard MioMotionFollow.attach(id: source, host: host, views: [a, b], data: data("follow")),
               let input = (host.gestureRecognizers?.first as? MotionContact)?.handler,
-              MioMotionScene.attach(id: id, views: views, data: payload) else {
+              MioMotionScene.attach(id: id, targets: MioMotionTargets(views), data: payload) else {
             check(false, "挂载正式滑块联动")
             finish()
             return
@@ -809,12 +860,12 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
     private func morphInteraction(_ view: UIView, _ paint: MioMotionMorph, _ id: String) {
         MioMotion.play(id: "morphYoyo", views: [view], data: data("morphYoyo")) { error in
             self.check(error.isEmpty && paint.value == 0, "往返末帧回到起点")
-            self.check(!MioMotionScene.attach(id: "wrong", views: [self.b], data: self.data("morphScene")) &&
-                       MioMotionScene.attach(id: "letters", views: [view], data: self.data("morphScene")) &&
+            self.check(!MioMotionScene.attach(id: "wrong", targets: MioMotionTargets([self.b]), data: self.data("morphScene")) &&
+                       MioMotionScene.attach(id: "letters", targets: MioMotionTargets([view]), data: self.data("morphScene")) &&
                        paint.value == 0.25 && paint.blur == 2 && view.layer.transform.m41 == 20,
                        "联动合并同一宿主并拒绝错配的文字层")
             MioMotionScene.detach(id: "letters")
-            self.check(MioMotionPan.attach(id: "letters", host: view, views: [view], data: self.data("morphPan")),
+            self.check(MioMotionPan.attach(id: "letters", host: view, targets: MioMotionTargets([view]), data: self.data("morphPan")),
                        "安装文字手势联动")
             let input = (view.gestureRecognizers?.first as? MotionContact)?.handler
             _ = input?.contact(.zero, at: 0)

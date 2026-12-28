@@ -416,7 +416,7 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 
 这些场景允许交叉。底层先抽出**时间、手势、物理运动和外部目标**四种驱动，再组合**样式、布局、数值文本和绘制**四类输出。编排、循环、打断和清理是通用规则。组件继续决定值域、业务状态和事件。
 
-统计组件总数时按直接实现动效的目录去重。Modal 复用 Mask 和 MotionTransition，CountDown 复用数字动效，Button 等控件复用按压反馈和涟漪。这些组合另做回归。框架 Loading 和系统滑块自身的运动交给控件。[Swiper](./mio-swiper.md) 通过[同一场景](../components/mio-swiper/core/stage.ts)联动页和图层。[Tabs](../components/mio-tabs/core/tabs-marker.ts) 独立点选时用一条数值轨道驱动指示器和标题栏居中，联动时直接使用轮播的连续页位。倒计时的剩余秒数、请求计时、长按识别无需改造成动画。
+统计组件总数时按直接实现动效的目录去重。Modal 复用 Mask 和 MotionTransition，CountDown 复用数字动效，Button 等控件复用按压反馈和涟漪。这些组合另做回归。框架 Loading 和系统滑块自身的运动交给控件。[Swiper](./mio-swiper.md) 通过[同一场景](../components/mio-swiper/core/stage.ts)联动页和图层。[Tabs](../components/mio-tabs/core/tabs-motion.ts) 独立点选时用一个场景驱动指示器、标题栏滚动和默认文字颜色。联动时由 [Mio UI 的 `usePagerLink()`](./mio-swiper.md#tabs-联动) 把标题、滚动和指示条登记到轮播场景，Motion 独立包无须引入这两个组件。倒计时的剩余秒数、请求计时、长按识别无需改造成动画。
 
 ## 独立调试页
 
@@ -656,6 +656,12 @@ const drag = motion.bindDrag(hitArea, {
 4. 混合操作中分别试复原、完成和取消。复原在最淡时换图，完成只交付一张方向正确的图片，取消后重开不应残留上次的旋转或翻转。
 
 记录机型、系统版本、点按顺序和出现问题的阶段。若能复现，附一段短录屏方便区分等待、制动和末帧交接。
+
+## Android 5.41 手势适配
+
+2026-12-28，在 Android 15 AOSP 模拟器、HBuilderV 5.41.2026122701-alpha、标准基座 5.41.101744 上加载示例与原生插件。原版显示「Android 手势」，右拖 320 个物理像素时划卡停在 01，轮播从海报左拖 620 个物理像素后仍是第 1 页。修复后相同输入下卡片跟手并触发「选择 · 右」，轮播翻到第 2 页，反向可回到第 1 页。详见[触摸分发排查与复测范围](../skills/cross-platform-pitfalls/references/android.md#541-显示-android-手势划卡和-swiper-却拖不动)。
+
+Android 运行时 5.41 起，元素事件逐次将首指坐标传给 Kotlin。手势识别、图层写入和松手动画仍在原生执行。使用自定义基座时需更新 `mio-native-motion` 并重新构建基座。新脚本配旧插件会自动回退到通用手势。下文 5.38 的真机性能数据不适用于这条输入路径。
 
 ## Android 真机验证
 

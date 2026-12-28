@@ -231,6 +231,11 @@ export interface MotionCondition {
 	or(other: MotionCondition): MotionCondition
 }
 
+/** 颜色表达式只能用于场景的文字色和背景色。 */
+export interface MotionColor {
+	readonly kind: 'motion-color'
+}
+
 export interface MotionValueSnapshot {
 	readonly value: number
 	/** 运动值单位/秒。 */
@@ -257,7 +262,14 @@ export interface MotionValue extends MotionExpression {
 	snapshot(): Promise<MotionValueSnapshot>
 }
 
-export type MotionBindings = Partial<Record<Exclude<keyof MotionProps, 'color' | 'backgroundColor' | 'value' | 'blur'>, MotionOperand>>
+export type MotionBindings = Partial<Record<Exclude<keyof MotionProps, 'color' | 'backgroundColor' | 'value' | 'blur'>, MotionOperand>> & {
+	color?: string | MotionColor
+	backgroundColor?: string | MotionColor
+	/** 滚动容器的水平偏移，单位为逻辑 px。未绑定的轴保留当前位置。 */
+	scrollLeft?: MotionOperand
+	/** 滚动容器的垂直偏移，单位为逻辑 px。 */
+	scrollTop?: MotionOperand
+}
 export interface MotionPanTarget {
 	key: string
 	/** 每个未指定的方向停在松手位置。 */
@@ -303,6 +315,8 @@ export interface MotionSceneBuilder {
 	bind(target: UniElement, bindings: MotionBindings): void
 	bind(target: MotionGradient, bindings: { value: MotionOperand }): void
 	bind(target: MotionMorph, bindings: { value?: MotionOperand, blur?: MotionOperand }): void
+	/** 逐通道混合十六进制 RGB 或 RGBA，进度限制在 0 到 1。 */
+	mixColor(from: string, to: string, progress: MotionOperand): MotionColor
 	when(condition: MotionCondition, yes: MotionOperand, no: MotionOperand): MotionExpression
 	on(condition: MotionCondition, event: 'enter' | 'leave', listener: () => void): void
 	/** 按 Math.round 取整。挂载时不通知，同帧跨过多档只回传最终一档。 */

@@ -1,7 +1,7 @@
 <template>
 	<!-- #ifdef MP-WEIXIN -->
 	<view class="mio-swiper-dock" :class="axis ? '' : 'mio-swiper-ignore'" :style="layout.dock" :data-axis="axis" :data-slop="DRAG_SLOP"
-		@touchstart.stop="dragGuard.start" @touchmove="dragGuard.move" @touchend.stop="dragGuard.finish" @touchcancel.stop="dragGuard.finish">
+		@touchstart.stop="indicatorGuard.start" @touchmove="indicatorGuard.move" @touchend.stop="indicatorGuard.finish" @touchcancel.stop="indicatorGuard.finish">
 	<!-- #endif -->
 	<!-- #ifdef APP -->
 	<view ref="area" :flatten="false" class="mio-swiper-dock" :class="axis ? '' : 'mio-swiper-ignore'" :style="layout.dock">
@@ -97,7 +97,7 @@
 </script>
 
 <!-- #ifdef MP-WEIXIN -->
-<script src="../../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
+<script src="../../../shared/mio/drag-guard.wxs" module="indicatorGuard" lang="wxs"></script>
 <!-- #endif -->
 
 <style scoped lang="scss">

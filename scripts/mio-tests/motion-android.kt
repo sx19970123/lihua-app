@@ -7,6 +7,8 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -41,7 +43,7 @@ class MotionTests : Activity() {
         setContentView(page)
         AndroidMotion.listenScenes { _, data -> messages.add(JSONObject(data)) }
         AndroidMotion.listenDrags { _, phase, _, _ -> drags.add(phase) }
-        page.postDelayed({ guarded { fixtures(); contacts(); drawings(); liveScene() } }, 200)
+        page.postDelayed({ guarded { fixtures(); scrolling(); contacts(); drawings(); liveScene() } }, 200)
     }
 
     private fun report(message: String) {
@@ -92,13 +94,24 @@ class MotionTests : Activity() {
                 val frames = sample.getJSONArray("frames")
                 for (k in plan.poses.indices) {
                     val frame = frames.getJSONObject(k)
-                    for (name in frame.keys()) close(plan.poses[k][Channel.valueOf(name)], frame.number(name))
+                    for (name in frame.keys()) {
+                        val value = plan.poses[k][Channel.valueOf(name)]
+                        if (name == "color" || name == "backgroundColor") check(value == frame.number(name))
+                        else close(value, frame.number(name))
+                    }
                 }
                 check(plan.events().toString() == sample.getJSONArray("events").toString())
                 count++
             }
         }
         check(count > 6000)
+        fun decode(binding: String) = MotionPlan(JSONObject("""{"version":1,"inputs":[0.5],"events":[],
+            "code":[{"op":"input","args":[0]}],"layers":[{"base":[0,0,0,1,1],"bindings":[$binding]}]}"""))
+        for (pair in listOf("[]", "[0]", "[0,1,2]", "[-1,0]", "[0,4294967296]", "[0,1.5]", "null", """["0",1]""")) {
+            check(runCatching { decode("""{"key":"color","id":0,"colors":$pair}""") }.isFailure)
+        }
+        check(runCatching { decode("""{"key":"backgroundColor","id":0}""") }.isFailure)
+        check(runCatching { decode("""{"key":"opacity","id":0,"colors":[0,1]}""") }.isFailure)
         // 同一帧的后一个绑定出错，不能留下前一个节点的新位移。
         val group = MotionPlan(JSONObject("""{"version":1,"inputs":[3,2],"events":[],"code":[
             {"op":"input","args":[0]},{"op":"input","args":[1]},{"op":"div","args":[0,1]}],
@@ -113,10 +126,62 @@ class MotionTests : Activity() {
         close(group.poses[0][Channel.y], 2.0)
     }
 
+    private val scrollFixture by lazy { assets.open("scrollFixture.json").bufferedReader().use { JSONObject(it.readText()) } }
+    private fun px(value: Number) = (value.toDouble() * density).roundToInt()
+    private fun <T : FrameLayout> content(box: T): T {
+        val side = View.MeasureSpec.makeMeasureSpec(px(120), View.MeasureSpec.EXACTLY)
+        // ScrollView 沿滚动轴使用 UNSPECIFIED，空 View 需要提供自己的内容尺寸。
+        box.addView(View(this).apply { minimumWidth = px(800); minimumHeight = px(800) })
+        box.measure(side, side)
+        box.layout(0, 0, px(120), px(120))
+        return box
+    }
+
+    private fun scrolling() {
+        val plan = scrollFixture.getJSONObject("plan").toString()
+        val commands = scrollFixture.getJSONArray("commands")
+        val id = "scroll"
+        val row = content(HorizontalScrollView(this))
+        val column = content(ScrollView(this))
+        val marker = View(this)
+        prepare(id, row, column, marker)
+        check(!AndroidMotion.scene(id, plan) && marker.translationX == 0f)
+        var writes = 0
+        // getAndroidView() 返回外层宿主时，必须通过元素回调滚动真正的内容。
+        val host = FrameLayout(this).apply { addView(row) }
+        check(AndroidMotion.prepare(id, host) { horizontal, value ->
+            check(horizontal)
+            row.scrollX = px(value)
+            writes++
+        })
+        check(AndroidMotion.prepare(id, column) { horizontal, value ->
+            check(!horizontal)
+            column.scrollY = px(value)
+            writes++
+        })
+        prepare(id, marker)
+        check(AndroidMotion.scene(id, plan))
+        check(row.scrollX == px(12) && column.scrollY == px(36) && marker.translationX == -12 * density) {
+            "scroll=${row.scrollX},${column.scrollY} marker=${marker.translationX} density=$density"
+        }
+        row.scrollX = px(60)
+        column.scrollY = px(90)
+        fun update(i: Int) = check(AndroidMotion.update(id, commands.getJSONObject(i).toString()))
+        update(0)
+        check(host.alpha == .5f && row.scrollX == px(60) && column.scrollY == px(90) && writes == 2)
+        update(1)
+        check(row.scrollX == px(80) && marker.translationX == -80 * density && column.scrollY == px(90))
+        update(2)
+        check(column.scrollY == 0 && writes == 4)
+        row.scrollX = px(101)
+        AndroidMotion.stop(id)
+        check(row.scrollX == px(101) && host.scrollX == 0 && writes == 4)
+    }
+
     private var now = SystemClock.uptimeMillis()
     private var downTime = now
-    private fun touch(action: Int, x: Int, y: Int = 20) {
-        now += 16
+    private fun touch(action: Int, x: Int, y: Int = 20, after: Long = 16) {
+        now += after
         if (action == MotionEvent.ACTION_DOWN) downTime = now
         val offset = IntArray(2)
         area.getLocationOnScreen(offset)
@@ -174,12 +239,21 @@ class MotionTests : Activity() {
         area.layout(0, 0, w, h)
     }
 
-    private fun axisFollow(pipe: String) {
+    private fun axisFollow() {
         val plan = """{"axis":"x-delta","revision":0,"length":1,"position":0,"step":1,"slop":5,"inset":0}"""
         prepare("axis", area)
         check(AndroidMotion.follow("axis", area, plan))
-        prepare("axisScene", label)
-        check(AndroidMotion.scene("axisScene", pipe.replace("slider", "axis")))
+        val styles = mutableMapOf<String, String>()
+        var writes = 0
+        check(AndroidMotion.prepare("axisScene", label, style = { key, css ->
+            styles[key] = css
+            writes++
+        }))
+        val row = content(HorizontalScrollView(this))
+        check(AndroidMotion.prepare("axisScene", row) { _, _ ->
+            error("可直接滚动的横向视口不应排队等待 UniElement 再写一帧")
+        })
+        check(AndroidMotion.scene("axisScene", scrollFixture.getJSONObject("follow").toString()))
         messages.clear()
         touch(MotionEvent.ACTION_DOWN, 90)
         touch(MotionEvent.ACTION_MOVE, 85)
@@ -193,6 +267,11 @@ class MotionTests : Activity() {
         for (i in 6..150) {
             touch(MotionEvent.ACTION_MOVE, 90 - i)
             close(label.translationX / density.toDouble(), -i.toDouble(), 1e-5)
+            check(row.scrollX == px(i))
+            val red = minOf(128, i)
+            check(styles["color"] == "rgba($red,0,0,1.0)")
+            check(styles["background-color"] == "rgba(${255 - red},255,255,1.0)")
+            check(writes == 2 * (1 + red - 5))
         }
         check(interceptBlocked && messages.map { it.getString("phase") } == listOf("hold", "start"))
         touch(MotionEvent.ACTION_UP, -60)
@@ -205,8 +284,55 @@ class MotionTests : Activity() {
         check(!interceptBlocked && messages.last().getString("phase") == "cancel")
         close(messages.last().getDouble("raw"), 20.0, 1e-5)
         close(messages.last().getDouble("position"), -130.0, 1e-5)
+
+        // 5.41 由元素传入逻辑屏幕坐标。切换输入后，View 不应再启动第二次手势。
+        messages.clear()
+        check(!AndroidMotion.touch("axisScene", "bind", 0, 0))
+        check(AndroidMotion.touch("axis", "bind", 0, 0))
+        touch(MotionEvent.ACTION_DOWN, 40)
+        touch(MotionEvent.ACTION_UP, 40)
+        check(messages.isEmpty())
+        AndroidMotion.touch("axis", "down", 90, 20)
+        check(!AndroidMotion.touch("axis", "move", 85, 20))
+        check(AndroidMotion.touch("axis", "move", 40, 21) && interceptBlocked)
+        close(label.translationX / density.toDouble(), -180.0, 1e-5)
+        check(row.scrollX == px(180))
+        AndroidMotion.touch("axis", "up", 35, 22)
+        check(!interceptBlocked && messages.map { it.getString("phase") } == listOf("hold", "start", "release"))
+        close(messages.last().getDouble("raw"), -55.0)
+        AndroidMotion.touch("axis", "down", 20, 20)
+        check(AndroidMotion.touch("axis", "move", 30, 20))
+        AndroidMotion.touch("axis", "cancel", 0, 0)
+        check(!interceptBlocked && messages.last().getString("phase") == "cancel")
+        check(!AndroidMotion.touch("axis", "move", 60, 20))
         AndroidMotion.stop("axis")
+        check(!AndroidMotion.touch("axis", "bind", 0, 0))
         check(AndroidMotion.find("axisScene") == null)
+        axisRelease(plan)
+    }
+
+    private fun axisRelease(plan: String) {
+        prepare("fling", area)
+        check(AndroidMotion.follow("fling", area, plan))
+        fun release(move: Int, duration: Long, up: Int, after: Long = 5, turn: Int? = null): Double {
+            touch(MotionEvent.ACTION_DOWN, 40)
+            touch(MotionEvent.ACTION_MOVE, 40 + move, after = duration)
+            if (turn != null) touch(MotionEvent.ACTION_MOVE, 40 + turn, after = 6)
+            touch(MotionEvent.ACTION_UP, 40 + up, after = after)
+            val frame = messages.last()
+            check(frame.getString("phase") == "release")
+            close(frame.getDouble("raw"), up.toDouble(), 1e-5)
+            return frame.getDouble("speed")
+        }
+        // OS105 直线快甩，预测的 MOVE 比真实 UP 多走了 12 至 20 个逻辑 px。
+        check(release(297, 150, 285) > 0)
+        check(release(-305, 96, -285) < 0)
+        // 低速、大幅、间隔较久或已在 MOVE 中折返时，仍接受反向速度。
+        check(release(297, 300, 285) < 0)
+        check(release(297, 150, 255) < 0)
+        check(release(297, 150, 285, after = 16) < 0)
+        check(release(297, 150, 285, turn = 285) < 0)
+        AndroidMotion.stop("fling")
     }
 
     private fun contacts() {
@@ -272,7 +398,7 @@ class MotionTests : Activity() {
         check(release(84, 81, 81).getDouble("speed") < 0)
         AndroidMotion.stop("slider")
         check(AndroidMotion.find("pipe") == null)
-        axisFollow(pipe)
+        axisFollow()
         verticalSlider(follow)
         prepare("switch", thumb, fill)
         val toggle = JSONObject(follow).put("axis", "x-opacity").put("preferHighFrameRate", true)
@@ -298,6 +424,10 @@ class MotionTests : Activity() {
         check(thumb.translationX / density in 100f..110f)
         touch(MotionEvent.ACTION_CANCEL, 119)
         check(taps == 1 && drags == listOf("start", "change", "cancel"))
+        check(AndroidMotion.touch("drag", "bind", 0, 0))
+        AndroidMotion.touch("drag", "down", 25, 20)
+        AndroidMotion.touch("drag", "end", 0, 0)
+        check(taps == 1) // 框架自行派发轻点，原生不补发 click。
         AndroidMotion.setDrag("drag", 72)
         check(AndroidMotion.stop("drag") == 70.0)
         area.setOnClickListener(null)
@@ -409,7 +539,7 @@ class MotionTests : Activity() {
         check(AndroidMotion.play("reverse", group) { error ->
             guarded {
                 check(error.isEmpty() && thumb.rotation == 0f)
-                report("PASS $count 个 TypeScript 采样点、跟手与管道、重排、拖动、二维手势、渐变、融合、跨阈值通知、呈现属性、卸载和反向播放")
+                report("PASS $count 个 TypeScript 采样点、颜色、滚动与位移、跟手与管道、重排、拖动、二维手势、渐变、融合、跨阈值通知、呈现属性、卸载和反向播放")
             }
         })
         close(thumb.rotation.toDouble(), 180.0)

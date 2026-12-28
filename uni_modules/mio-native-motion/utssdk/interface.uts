@@ -19,3 +19,6 @@ export type ReadMotionScene = (id: string, presentation: boolean) => string
 export type AttachMotionPan = (id: string, area: UniElement, data: string) => boolean
 export type AttachMotionFollow = (id: string, area: UniElement, data: string) => boolean
 export type SyncMotionFollow = (id: string, data: string) => boolean
+// #ifdef APP-ANDROID
+export type DispatchMotionTouch = (id: string, phase: string, x: number, y: number) => boolean
+// #endif

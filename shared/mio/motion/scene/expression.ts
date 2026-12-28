@@ -1,4 +1,5 @@
-import type { MotionCondition, MotionExpression, MotionOperand, MotionValue } from '../types'
+import { parseColor } from '../core/properties'
+import type { MotionColor, MotionCondition, MotionExpression, MotionOperand, MotionValue } from '../types'
 
 type Operand = MotionOperand | MotionCondition
 type MathOp = 'add' | 'sub' | 'mul' | 'div' | 'hypot'
@@ -13,6 +14,23 @@ interface Formula {
 
 // 表达式只能引用已创建的输入和表达式。依赖保存在内部，调用方不能改写边或构造环。
 const formulas = new WeakMap<MotionExpression | MotionCondition, Formula>()
+const mixes = new WeakMap<MotionColor, { colors: [number, number], progress: MotionOperand }>()
+
+export function mixColor(from: string, to: string, progress: MotionOperand): MotionColor {
+	const result: MotionColor = Object.freeze({ kind: 'motion-color' })
+	mixes.set(result, { colors: [parseColor(from), parseColor(to)], progress: number(progress) })
+	return result
+}
+
+export function colorFormula(value: string | MotionColor) {
+	if (typeof value === 'string') {
+		const color = parseColor(value)
+		return { colors: [color, color] as [number, number], progress: 0 }
+	}
+	const formula = mixes.get(value)
+	if (!formula) throw new TypeError('不支持的颜色绑定，请使用十六进制颜色或 mixColor')
+	return formula
+}
 
 export function finite(value: number) {
 	if (!Number.isFinite(value)) throw new RangeError('运动值与计算结果须为有限数')

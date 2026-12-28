@@ -424,7 +424,9 @@ job.resume()
 | `value`、`velocity`、`target` | 同步读取轨迹估算值、每秒速度和目标。空闲时目标为 `null` |
 | `await progress.snapshot()` | 同一时刻的值、速度、目标、`phase`、剩余毫秒数 `remaining`、`timestamp`、`source`。`trajectory` 为轨迹估算，`native-frame` 为 Android、鸿蒙或 iOS 最近提交的轨道时间，`web-animation` 依据浏览器动画时间 |
 | `await group.snapshot()`、`await group.presentation()` | 前者以显式创建的 `MotionValue` 为键，统一时间戳。后者返回原生数值联动的仿射矩阵与透明度。Android 读取 View 当前属性，鸿蒙读取最近提交的元素样式，iOS 读取呈现层。无法读取时返回空 Map。快照不触发动画或通知 |
-| `s.bind(target, props)` | 可绑定平移、旋转、缩放、透明度、宽高和圆角。`scale` 占两轴，同一属性不可重复绑定。布局与圆角使整组使用通用时钟 |
+| `s.bind(target, props)` | 可绑定平移、旋转、缩放、透明度、文字色、背景色、宽高和圆角。`scale` 占两轴，同一属性不可重复绑定。布局与圆角使整组使用通用时钟 |
+| `s.mixColor(from, to, progress)` | 用运动值、表达式或常量混合两个十六进制 RGB 或 RGBA 颜色，进度限制在 0 到 1。结果可用于 `color` 和 `backgroundColor`，这两个属性也可直接传十六进制颜色。App 支持原生执行，Web 和微信用通用时钟。见[文字色与背景色](./mio-motion-scene.md#文字色与背景色) |
+| `s.bind(viewport, { scrollLeft, scrollTop })` | 两个方向均可选，接受逻辑 px 数值或表达式。负值归零，容器决定最大偏移。App 支持原生执行，Web 和微信用通用时钟。见[滚动位置与手动接管](./mio-motion-scene.md#滚动位置与手动接管) |
 | `s.onStep(expression, listener)` | 执行端按 `Math.round` 对表达式取整。挂载时记录初值，之后只在整数变化时通知。同一帧跨越多档只传最终整数。连续绑定仍使用原始值 |
 | `s.bind(paint, { value })` | 绑定[渐变或遮罩](#渐变与遮罩)进度，接收数字、运动值或派生表达式。同组用通用时钟更新 |
 | `group.path`、`group.reason`、`group.active` | 查看当前执行路径、原因和场景是否仍有效。启动被拒绝时整组交回脚本。运行中遇到无效运算或节点卸载会停止该组，并通过 `onError` 通知 |

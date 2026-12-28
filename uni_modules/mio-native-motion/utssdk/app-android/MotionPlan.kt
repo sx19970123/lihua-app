@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.*
 
-internal enum class Channel { x, y, rotate, scaleX, scaleY, opacity, value, blur }
+internal enum class Channel { x, y, rotate, scaleX, scaleY, opacity, value, blur, scrollLeft, scrollTop, color, backgroundColor }
 
 // 只有计划声明的通道可以写入。五个变换量始终以同一份基准合成。
 internal class Pose(base: DoubleArray) {
@@ -13,8 +13,9 @@ internal class Pose(base: DoubleArray) {
     val transforms get() = mask and 31 != 0
     init { require(base.size == 5) }
 
-    fun register(key: String): Channel {
+    fun register(key: String, scene: Boolean = false): Channel {
         val channel = Channel.valueOf(key)
+        require(scene || channel < Channel.scrollLeft)
         require(!has(channel))
         mask = mask or (1 shl channel.ordinal)
         return channel
@@ -26,6 +27,7 @@ internal class Pose(base: DoubleArray) {
         values[key.ordinal] = when (key) {
             Channel.opacity, Channel.value -> value.coerceIn(0.0, 1.0)
             Channel.blur -> value.coerceIn(0.0, 32.0)
+            Channel.scrollLeft, Channel.scrollTop -> value.coerceAtLeast(0.0)
             else -> value
         }
     }
@@ -98,7 +100,37 @@ internal class MotionPlan(data: JSONObject) {
     private val bindings: Array<Array<Binding>>
     val poses: Array<Pose>
     val morphs: Array<String?>
-    private class Binding(val key: Channel, val id: Int)
+    private class Binding(val key: Channel, val id: Int, data: JSONObject) {
+        private val colors: LongArray?
+
+        init {
+            val color = key == Channel.color || key == Channel.backgroundColor
+            require(data.has("colors") == color)
+            colors = if (color) {
+                val pair = data.getJSONArray("colors")
+                require(pair.length() == 2)
+                LongArray(2) {
+                    val value = (pair.get(it) as Number).toDouble()
+                    require(value in 0.0..4294967295.0 && value == floor(value))
+                    value.toLong()
+                }
+            } else null
+        }
+
+        // RGBA 按无符号整数传输。超出两端时直接使用端点，避免弹簧过冲改变颜色。
+        fun sample(value: Double): Double {
+            val pair = colors ?: return value
+            if (value <= 0.0) return pair[0].toDouble()
+            if (value >= 1.0) return pair[1].toDouble()
+            var result = 0L
+            for (shift in 24 downTo 0 step 8) {
+                val a = (pair[0] shr shift) and 255
+                val b = (pair[1] shr shift) and 255
+                result = result * 256 + (a + (b - a) * value).roundToInt()
+            }
+            return result.toDouble()
+        }
+    }
 
     init {
         require(data.number("version") == if (follow == null) 1.0 else 2.0)
@@ -115,10 +147,10 @@ internal class MotionPlan(data: JSONObject) {
         morphs = Array(layers.length()) { layers.getJSONObject(it).optString("morph").ifEmpty { null } }
         bindings = Array(poses.size) { i ->
             val pose = poses[i]
-            val entries = layers.getJSONObject(i).getJSONArray("bindings").items(8) {
+            val entries = layers.getJSONObject(i).getJSONArray("bindings").items(Channel.entries.size) {
                 val id = it.number("id").index()
                 require(!code[id].op.logical)
-                Binding(pose.register(it.getString("key")), id)
+                Binding(pose.register(it.getString("key"), scene = true), id, it)
             }
             require(entries.isNotEmpty() && (pose.has(Channel.value) || pose.has(Channel.blur)) == (morphs[i] != null))
             entries
@@ -170,7 +202,7 @@ internal class MotionPlan(data: JSONObject) {
         // 先求完整帧。任何一个有效分支出错时，外界仍只能读到上一次成功的结果。
         for (layer in bindings) for (b in layer) read(b.id)
         for (id in eventIds) read(id)
-        for (i in bindings.indices) for (b in bindings[i]) poses[i][b.key] = results[b.id]
+        for (i in bindings.indices) for (b in bindings[i]) poses[i][b.key] = b.sample(results[b.id])
         var changed = false
         for (i in eventIds.indices) {
             val v = results[eventIds[i]]

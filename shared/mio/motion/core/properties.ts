@@ -1,6 +1,7 @@
 import type { MotionProps, MotionTarget, MotionEffect, MotionMorph } from '../types'
 
-export type Property = Exclude<keyof MotionProps, 'scale'>
+type AnimationProperty = Exclude<keyof MotionProps, 'scale'>
+export type Property = AnimationProperty | 'scrollLeft' | 'scrollTop'
 export type Values = Partial<Record<Property, number>>
 export const transforms: Property[] = ['x', 'y', 'rotate', 'scaleX', 'scaleY']
 const lengths = ['height', 'width', 'borderRadius']
@@ -30,6 +31,11 @@ export function channel(key: Property) {
 	return transforms.includes(key) ? 'transform' : key
 }
 
+/** 滚动位置属于元素本身，不能当作行内样式或变换写入。 */
+export function isScroll(key: Property): key is 'scrollLeft' | 'scrollTop' {
+	return key === 'scrollLeft' || key === 'scrollTop'
+}
+
 export function parseColor(text: string): number {
 	if (typeof text !== 'string' || !/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(text)) {
 		throw new RangeError('颜色请使用十六进制 RGB 或 RGBA')
@@ -48,7 +54,7 @@ export function properties(input: MotionProps): Values {
 	for (const name of Object.keys(input)) {
 		if (options.includes(name) || name === 'scale') continue
 		if (!supported.includes(name)) throw new RangeError('不支持的动画属性 ' + name)
-		const key = name as Property
+		const key = name as AnimationProperty
 		const value = input[key]
 		if (value === undefined) continue
 		if (key === 'backgroundColor' || key === 'color') values[key] = parseColor(input[key]!)
@@ -69,7 +75,7 @@ function styleName(key: Property) {
 export function clamp(key: Property, value: number) {
 	if (key === 'opacity') return Math.max(0, Math.min(1, value))
 	if (key === 'blur') return Math.max(0, Math.min(32, value))
-	return lengths.includes(key) ? Math.max(0, value) : value
+	return lengths.includes(key) || isScroll(key) ? Math.max(0, value) : value
 }
 
 export function interpolate(key: Property, from: number, to: number, progress: number) {

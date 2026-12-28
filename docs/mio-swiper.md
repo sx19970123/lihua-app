@@ -64,18 +64,15 @@
 
 ## Tabs 联动
 
-`progress` 使用从 0 开始的连续序号。月份 6 滑到月份 7 的中点为 5.5。滑动、回位和程序定位共用这个坐标，落稳后将传给 Tabs 的进度设回 `null`。跨多页或循环越过首尾时，标签坐标在实际序号之间插值，内容只移动一屏。
+为每个轮播调用一次 [`usePagerLink()`](../shared/mio/pager-link.ts)，把同一个对象传给两个组件的 `pager`。保持两边的 `v-model` 指向同一份选中状态，标签值和数字页号的转换由页面决定。无须包裹组件，也无须在页面中转动画进度。
 
-订阅进度后，从静止状态启动的程序翻页动画会先报告起始页位。[Tabs 指示器](./mio-ui.md#标签栏动效与轮播联动)随即交给轮播驱动，落稳时直接对齐选中项。跨页后中途返回原点，再拖动会回到正常的相邻页顺序。
-
-动态频道请先按稳定的 `value` 找出新页号。`count` 改变会重置轮播窗口。如果页数相同却替换了页面或调整了顺序，请像 [Tabs 示例](../pages/component/tabs.uvue) 那样同时更新 `reset-key` 并清空 `progress`。即使当前页号没有变化，旧触点和在途动画也会结束。仅修改标题时保持该值不变，拖动可继续。
+下面使用发布包的入口。本仓库的[月份示例](../pages/component/swiper.uvue)从 `@/shared/mio/pager-link` 导入。
 
 ```vue
 <template>
-  <mio-tabs v-model="tab" :options="months" :progress="progress" />
-  <mio-swiper v-model="month" :min="1" :max="12" :height="144"
-    :page-gap="12" indicator="dots" indicator-position="bottom"
-    @progress="progress = $event" @settled="progress = null">
+  <mio-tabs v-model="tab" :options="months" :pager="pager" />
+  <mio-swiper v-model="month" :pager="pager" :min="1" :max="12" :height="144"
+    :page-gap="12" indicator="dots" indicator-position="bottom">
     <template #default="{ index }">
       <text class="mio-t-xl">{{ index }} 月</text>
     </template>
@@ -84,8 +81,10 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { usePagerLink } from '@/uni_modules/mio-ui/index'
+
+const pager = usePagerLink()
 const month = ref(6)
-const progress = ref<number | null>(null)
 const months = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: (i + 1) + ' 月' }))
 const tab = computed({
   get: () => String(month.value),
@@ -93,6 +92,12 @@ const tab = computed({
 })
 </script>
 ```
+
+[Tabs](./mio-ui.md#标签栏动效与轮播联动) 的可选项按顺序对应各页。禁用项保留宽度并跳过编号，可用数量要与轮播页数一致。页数不符、尚未量测或移除轮播时，Tabs 使用自身的选中值和独立场景。动态频道按稳定的 `value` 保留选中项。页数变化会自动重设窗口，等量重排或替换时请像 [Tabs 示例](../pages/component/tabs.uvue) 那样更新 `reset-key`。仅改标题可继续当前手势。
+
+共享场景以第一页为 0，6 月到 7 月的中点是 5.5。跨多页和循环首尾在实际序号间插值，内容只移动一屏。拖动内置指示器时，`pager.preview` 给出从 0 开始的整数预览序号，松手后恢复为 `null`。只需显示临时读数时可直接用它。
+
+默认标题跟随页面在同一场景着色。自定义 `#item` 的 `weight` 和 `color` 需要向模板回传位置。需要自行处理连续进度时，仍可显式监听 `@progress`。旧接法继续支持 `@progress="progress = $event"`、`@settled="progress = null"` 和 Tabs 的 `:progress="progress"`。传入有限数值期间优先使用该位置，清空后恢复共享场景。
 
 ## 页间距与边界
 
@@ -113,7 +118,9 @@ const tab = computed({
 
 在支持的 Android、iOS 和鸿蒙基座上，Motion 跟踪首指、判定方向、采样速度，并将位移直接交给页和图层共用的场景。轻点和垂直于翻页方向的滚动不会打断吸附。松手后仍由 Swiper 处理边界、受控确认和回位。Web、微信小程序及缺少相应能力的旧基座沿用原来的脚本输入。
 
-在原生跟手路径上，未订阅 `progress` 的画面拖动只回传手势阶段。内置指示器用独立触摸区跟踪按压和位移，跨页时通知脚本替换预览内容。需要联动 Tabs 时，保留上面的进度绑定。长时间占用 JS 仍可能推迟触摸处理，建议在 `progress` 里只更新连续位置，把加载内容等工作放到 `change` 或 `settled`。
+在原生跟手路径上，默认标题配合 `pager` 且未订阅 `progress` 时，拖动画面的轮播手势只回传操作阶段。内置指示器用独立触摸区跟踪按压和位移，跨页时通知脚本替换预览内容。若旧基座拒绝组合场景，页面和标题一起回到脚本时钟。加载内容等工作放到 `change` 或 `settled`。
+
+HBuilderV 5.41 的 Android 运行时仍需由元素监听转交首指坐标。默认联动省去的是逐帧 `progress` 和标题栏 `scroll` 回传。横向视口支持同步滚动时，标题栏和指示条在同一帧更新。详见 [Android 真机对照](./mio-component-polish.md#android-低端机对照)。
 
 ## 属性与配置
 
@@ -122,6 +129,7 @@ const tab = computed({
 | 属性 | 默认与约定 |
 | --- | --- |
 | `v-model` | 数字逻辑页号。省略时由组件维护，初始为起始页。外部越界值按最近合法页显示 |
+| `pager` | 可选的 `MioPagerLink`，用于与 Tabs 共享场景。一个连接对应一个 Swiper |
 | `count` 或 `min`、`max` | `count` 优先，从 0 起，0 仅挂载空态。区间含两端，`min` 默认 0，允许负数。`max < min` 时保留起始页 |
 | `reset-key` | 可选的字符串或数字。值变化时取消旧手势和过渡，直接定位当前页并重新计算自动播放等待时间。不会发出改选请求 |
 | `height`、`fullscreen` | 常规模式传 px 数字或 `'100%'`，百分比需父级有明确高度。全屏优先，采用当前页面可用窗口高度，保留系统栏，安全区留白由页面处理 |

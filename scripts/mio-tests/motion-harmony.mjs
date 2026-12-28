@@ -2,17 +2,17 @@ import { strict as assert } from 'node:assert'
 import { mioSource } from './runtime.mjs'
 import { harmonyRuntime } from './harmony-runtime.mjs'
 import test from 'node:test'
-import { tracks, scenes } from './motion-fixtures.mjs'
+import { tracks, scenes, scrollFixture } from './motion-fixtures.mjs'
 
 const native = await harmonyRuntime()
 const { Track, Plan, runtime } = native
-const keys = ['x', 'y', 'rotate', 'scaleX', 'scaleY', 'opacity', 'value', 'blur']
+const keys = ['x', 'y', 'rotate', 'scaleX', 'scaleY', 'opacity', 'value', 'blur', 'scrollLeft', 'scrollTop', 'color', 'backgroundColor']
 
 function close(got, expected) {
     assert.ok(Math.abs(got - expected) <= 1e-7 * Math.max(1, Math.abs(expected)), got + ' != ' + expected)
 }
 
-test('鸿蒙 ArkTS 轨道位置、原生节点的变换、透明度和事件与 TypeScript 的全部采样一致', () => {
+test('鸿蒙 ArkTS 轨道、变换、颜色、透明度、滚动和事件与 TypeScript 的全部采样一致', () => {
     let count = 0
     for (const { track, samples } of tracks) {
         const source = new Track(track)
@@ -27,7 +27,11 @@ test('鸿蒙 ArkTS 轨道位置、原生节点的变换、透明度和事件与 
             group.data.inputs = inputs
             group.evaluate()
             for (const [i, frame] of frames.entries()) {
-                for (const [key, expected] of Object.entries(frame)) close(group.poses[i].values[keys.indexOf(key)], expected)
+                for (const [key, expected] of Object.entries(frame)) {
+                    const actual = group.poses[i].values[keys.indexOf(key)]
+                    if (key === 'color' || key === 'backgroundColor') assert.equal(actual, expected)
+                    else close(actual, expected)
+                }
             }
             assert.deepEqual(group.events, events)
             count++
@@ -35,6 +39,19 @@ test('鸿蒙 ArkTS 轨道位置、原生节点的变换、透明度和事件与 
     }
     assert.ok(count > 6000)
     console.log(tracks.length, '条轨道、', scenes.length, '个场景、', count, '个采样点')
+})
+
+test('鸿蒙颜色计划只接受两个无符号 RGBA 端点，普通通道不能携带颜色', () => {
+    function decode(binding) {
+        return new Plan({
+            version: 1, inputs: [.5], code: [{ op: 'input', args: [0] }], events: [],
+            layers: [{ base: [0, 0, 0, 1, 1], bindings: [binding] }]
+        })
+    }
+    for (const colors of [undefined, null, [], [1], [1, 2, 3], [-1, 0], [0, 0x100000000], [0, .5], ['0', 1]]) {
+        assert.throws(() => decode({ key: 'color', id: 0, colors }))
+    }
+    assert.throws(() => decode({ key: 'opacity', id: 0, colors: [0, 1] }))
 })
 
 test('鸿蒙先计算整组再写入，拒绝前向引用与重复通道，事件区分条件和档位', () => {
@@ -86,6 +103,76 @@ function released() {
     assert.equal(runtime.displays.size, 0)
     assert.equal(runtime.visibility, null)
 }
+
+test('鸿蒙滚动与指示条同组输出，其他轨道刷新或释放场景不会覆盖手动位置', t => {
+    const id = 'scroll', row = view(), column = view(), marker = view()
+    const { plan, commands } = scrollFixture
+    t.after(() => native.stop(id))
+    for (const node of [row, column, marker]) native.prepare(id, node)
+    assert.equal(native.scene(id, JSON.stringify(plan)), false)
+    assert.deepEqual(marker.values, {})
+    let left = 0, top = 0, writes = 0
+    row.tagName = column.tagName = 'SCROLL-VIEW'
+    Object.defineProperty(row, 'scrollLeft', { get: () => left, set(v) { left = v; writes++ } })
+    Object.defineProperty(column, 'scrollTop', { get: () => top, set(v) { top = v; writes++ } })
+    for (const node of [row, column, marker]) native.prepare(id, node)
+    assert.ok(native.scene(id, JSON.stringify(plan)))
+    assert.deepEqual([left, top, writes], [12, 36, 2])
+    assert.match(marker.values.transform, /translate\(-12px,/)
+    left = 60
+    top = 90
+    const update = i => assert.ok(native.update(id, JSON.stringify(commands[i])))
+    update(0)
+    assert.deepEqual([left, top, writes, row.values.opacity], [60, 90, 2, '0.5'])
+    update(1)
+    assert.deepEqual([left, top, writes], [80, 90, 3])
+    assert.match(marker.values.transform, /translate\(-80px,/)
+    update(2)
+    assert.deepEqual([left, top, writes], [80, 0, 4])
+    left = 101
+    native.stop(id)
+    assert.deepEqual([left, writes], [101, 4])
+    released()
+})
+
+test('鸿蒙同一跟手输入控制位移、颜色和反向滚动，连续移动无需逐帧回传或重写同色', t => {
+    const area = view(), layer = view(), row = view(), events = []
+    const write = layer.style.setProperty
+    let colors = 0
+    layer.style.setProperty = (name, value) => {
+        if (name === 'color' || name === 'background-color') colors++
+        write(name, value)
+    }
+    row.tagName = 'SCROLL-VIEW'
+    row.scrollLeft = 0
+    t.after(() => { native.stop('axisScene'); native.stop('axis') })
+    native.listenScenes((id, data) => events.push(id === 'axis' ? JSON.parse(data).phase : 'scene'))
+    native.prepare('axis', area)
+    assert.ok(native.follow('axis', area, JSON.stringify({ revision: 0, axis: 'x-delta',
+        length: 1, position: 0, step: 1, slop: 5, inset: 0 })))
+    native.prepare('axisScene', layer)
+    native.prepare('axisScene', row)
+    assert.ok(native.scene('axisScene', JSON.stringify(scrollFixture.follow)))
+    function touch(type, x) {
+        const p = { identifier: 1, clientX: x, clientY: 30 }
+        runtime.now += 8
+        area.listeners.get(type)({ type, touches: type === 'touchend' ? [] : [p], changedTouches: [p],
+            timeStamp: runtime.now, preventDefault() {} })
+    }
+    touch('touchstart', 200)
+    for (let i = 6; i <= 150; i++) {
+        touch('touchmove', 200 - i)
+        assert.equal(row.scrollLeft, i)
+        assert.equal(layer.values.color, 'rgba(' + Math.min(i, 128) + ',0,0,1)')
+        assert.equal(layer.values['background-color'], 'rgba(' + (255 - Math.min(i, 128)) + ',255,255,1)')
+        assert.equal(colors, 2 * (1 + Math.min(i, 128) - 5))
+        assert.equal(layer.values.transform, 'translate(-' + i + 'px, 0px) rotate(0deg) scale(1, 1)')
+    }
+    assert.deepEqual(events, ['hold', 'start'])
+    touch('touchend', 50)
+    assert.deepEqual(events, ['hold', 'start', 'release'])
+    released()
+})
 
 test('鸿蒙两条轨道共享 DisplaySync，换挡丢弃旧回调，后台及全部停止时释放订阅', t => {
     const a = [], b = []

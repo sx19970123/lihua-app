@@ -1,14 +1,15 @@
 import { isNativePath } from '../types'
 import type { Clock } from '../core/clock'
 import { frameRateHint } from '../core/frame-rate'
-import { evaluateLayers, layerFallback, planLayers, sceneLayers } from './scene-layers'
+import { evaluateLayers, layerFallback, planLayers, rememberNativeColors, sceneLayers } from './scene-layers'
 import { followInput, type SceneEvent } from './scene-plan'
-import { expressions, when } from './expression'
+import { expressions, mixColor, when } from './expression'
 import { declarePan, mountPan, type PanDriver } from '../gesture/pan'
 import { claim, cleanup, release } from '../core/ownership'
-import { channel, properties, write, type Property } from '../core/properties'
+import { channel, clamp, isScroll, properties, write, type Property } from '../core/properties'
 import type { Backend } from '../core/engine'
 import { sceneSession } from './scene-session'
+import { writeScroll } from '../platform/shared/scroll'
 import type { Motion, MotionPresentation, MotionScene, MotionSceneBuilder, MotionValueSnapshot, Playback } from '../types'
 import { valueScope } from './value'
 
@@ -16,12 +17,12 @@ type Listener = {
 	id: number
 	last: SceneEvent
 	pending: boolean
-} & ({ enter: boolean, notify: () => void } | { enter: null, notify: (step: number) => void })
+} & ({ event: 'enter' | 'leave', notify: () => void } | { event: 'step', notify: (step: number) => void })
 
 const sharedReason = '跨场景共享运动值使用通用时钟'
 
 function updateEvent(listener: Listener, next: SceneEvent) {
-	listener.pending = next !== listener.last && (listener.enter === null || next === listener.enter)
+	listener.pending = next !== listener.last && (listener.event === 'step' || next === (listener.event === 'enter'))
 	listener.last = next
 }
 
@@ -51,15 +52,15 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			if ((event !== 'enter' && event !== 'leave') || typeof notify !== 'function') {
 				throw new TypeError('需要 enter 或 leave 事件及回调')
 			}
-			listeners.push({ id: program.condition(condition), enter: event === 'enter', last: false, pending: false, notify })
+			listeners.push({ id: program.condition(condition), event, last: false, pending: false, notify })
 		}
 
 		declare({
-			bind: layers.bind, when, on,
+			bind: layers.bind, mixColor, when, on,
 			onStep(value, notify) {
 				check()
 				if (typeof notify !== 'function') throw new TypeError('需要跨档回调')
-				listeners.push({ id: program.step(value), enter: null, last: 0, pending: false, notify })
+				listeners.push({ id: program.step(value), event: 'step', last: 0, pending: false, notify })
 			},
 			pan(area, config) {
 				check()
@@ -101,10 +102,10 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			if (driver) {
 				try {
 					const last = driver.dispose()
-					if (last?.length === 5 && last.every(Number.isFinite)) {
+					if (Array.isArray(last) && last.length === 5 && last.every(Number.isFinite)) {
 						for (let i = 0; i < last.length; i++) program.values[sources.length + i] = last[i]
 						evaluate(clock.now())
-						commit(true)
+						commit('handoff')
 					}
 				} catch { /* 节点可能已卸载 */ }
 				driver = undefined
@@ -116,7 +117,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 				native.detach()
 				try {
 					evaluate(stamp)
-					commit(true)
+					commit('handoff')
 				} catch { /* 节点可能已卸载 */ }
 			}
 			for (const source of sources) source.unobserve(render)
@@ -131,7 +132,7 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			evaluateLayers(program, nodes, paints)
 			for (const listener of listeners) {
 				const value = program.read(listener.id)
-				updateEvent(listener, listener.enter === null ? value : !!value)
+				updateEvent(listener, listener.event === 'step' ? value : !!value)
 			}
 		}
 
@@ -141,18 +142,28 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			options.onError?.(message)
 		}
 
+		// 到站或读回时只校准滚动指令，不触发事件、不写节点。否则脚本接管时会把终点当成新目标。
+		function rememberScroll() {
+			program.begin()
+			for (let i = 0; i < sources.length; i++) program.values[i] = sources[i].current
+			for (const { scroll, frame, bindings } of nodes) {
+				if (!scroll) continue
+				for (const { key, id } of bindings) if (isScroll(key)) frame[key] = clamp(key, program.read(id))
+			}
+		}
+
 		function notify(turn: number) {
 			for (const listener of listeners) {
 				if (turn !== revision) return
 				if (!listener.pending) continue
-				if (listener.enter === null) listener.notify(listener.last as number)
+				if (listener.event === 'step') listener.notify(listener.last as number)
 				else listener.notify()
 			}
 		}
 
 		function validEvents(events: SceneEvent[]) {
 			return Array.isArray(events) && events.length === listeners.length && listeners.every((listener, i) =>
-				listener.enter === null ? Number.isInteger(events[i]) : typeof events[i] === 'boolean')
+				listener.event === 'step' ? Number.isInteger(events[i]) : typeof events[i] === 'boolean')
 		}
 
 		function crossed(events: SceneEvent[]) {
@@ -172,16 +183,22 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			// 原生坐标只有手势执行层能连续提供，失去来源后由控件接回读数。
 			if (follow) return fail(message)
 			reason = message
-			render(clock.now(), false, true)
+			render(clock.now(), 'handoff')
 			fallback(message)
 		}
 
 		// 场景交接与普通采样共用写入顺序，同一文字层的进度与虚化一起提交。
-		function commit(force: boolean) {
+		function commit(mode: 'initial' | 'frame' | 'handoff' | 'retry') {
+			const force = mode !== 'frame'
 			const turn = revision
-			for (const { target, frame, bindings } of nodes) {
+			for (const { target, frame, bindings, scroll } of nodes) {
 				if (turn !== revision) return
-				write(target, frame, force, bindings)
+				const styles = scroll?.styles ?? bindings
+				if (styles.length) write(target, frame, force, styles)
+				// 交接时只冻结样式。若平台拒绝新指令，仍应补交本次改变的滚动轴。
+				if (scroll && mode !== 'handoff' && turn === revision) {
+					writeScroll(target, frame, mode === 'initial' ? undefined : scroll)
+				}
 			}
 			for (const { effect, frame } of paints) {
 				if (turn !== revision) return
@@ -189,15 +206,16 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			}
 		}
 
-		function render(now: number, initial = false, force = false) {
+		function render(now: number, mode: 'initial' | 'frame' | 'handoff' = 'frame') {
 			if (!handle.active) return
+			const initial = mode === 'initial'
 			const turn = ++revision
 			try {
 				if (!initial) evaluate(now)
 				const rejected = native?.update(now)
 				if (rejected && follow) return fail(rejected)
 				if (rejected) reason = rejected
-				if (!native?.active) commit(initial || force || !!rejected)
+				if (!native?.active) commit(rejected ? 'retry' : mode)
 				if (!initial && listeners.length) notify(turn)
 				// 另一输入的命令可能比终点通知先到。新批次中静止的轨道不会再收到显示帧。
 				if (native?.active) native.settle(now)
@@ -235,7 +253,8 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			}
 			if (!attach) return
 			// 纯脚本和独立手势不需要额外的平台时钟、轨道记录或通知回调。
-			native = sceneSession(clock, sources, validEvents, render, crossed, rejected, fail, follow?.index)
+			const aligned = !follow && nodes.some(n => n.scroll) ? rememberScroll : undefined
+			native = sceneSession(clock, sources, validEvents, render, crossed, rejected, fail, follow?.index, aligned)
 			try {
 				const next = attach(targets, plan, native.receive, clock)
 				if (typeof next === 'string') reason = next
@@ -288,10 +307,11 @@ export function sceneScope(clock: Clock, forced: boolean, fx: Motion, disposing:
 			if (interrupted || shared) evaluate(stamp)
 			sources.forEach(source => source.observe(render))
 			mount(stamp)
+			if (isNativePath(handle.path)) rememberNativeColors(nodes)
 			if (native?.active) {
 				native.start(stamp)
 			} else if (!isNativePath(driver?.path)) {
-				render(stamp, true)
+				render(stamp, 'initial')
 				if (reason) fallback(reason)
 			}
 		} catch (error) {

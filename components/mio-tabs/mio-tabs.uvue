@@ -2,20 +2,28 @@
 	<view class="mio-tabs" :class="props.rootClass" :style="resolvedRootStyle">
 		<slot name="left" />
 		<view ref="viewport" class="mio-tabs-window" :style="viewportMaskStyle">
-			<scroll-view direction="horizontal" class="mio-tabs-scroll" :show-scrollbar="false" :scroll-left="target"
-				@scroll="onScroll" @touchstart="rememberScroll">
+			<scroll-view ref="scroller" direction="horizontal" class="mio-tabs-scroll" :show-scrollbar="false"
+				<!-- #ifdef WEB -->
+				@wheel="onWheel"
+				<!-- #endif -->
+				<!-- #ifdef MP-WEIXIN -->
+				@scroll="tabsScroll.read"
+				<!-- #endif -->
+				<!-- #ifndef MP-WEIXIN || APP-ANDROID -->
+				@scroll="onScroll"
+				<!-- #endif -->
+				@touchstart="rememberScroll">
 				<view ref="trackElement" class="mio-tabs-track" :style="trackStyle">
-					<view v-if="frame && variant !== 'text'" class="mio-tabs-marker" :style="markerStyle">
+					<view v-if="visible" ref="markerElement" :flatten="false" class="mio-tabs-marker" :style="markerStyle">
 						<tag-surface v-if="variant === 'pill'" :active="glassStyle.enabled" surface-class="mio-tag-round"
 							:interactive="false" :tint-color="glassStyle.tintColor ?? MIO_GLASS_TINT"
 							:surface-style="'width:100%;height:100%;' + (glassStyle.enabled ? 'border-width:0px;overflow:visible;' : 'background-color:' + tint)" />
 						<slot v-else name="indicator"><view class="mio-tabs-line" :style="{backgroundColor: accent}" /></slot>
 					</view>
 					<view v-for="(item,index) in options" :key="item.value" ref="itemElements" class="mio-tabs-item" @click="select(item)">
-						<slot name="item" :item="item" :index="index" :selected="!item.disabled && modelValue === item.value"
-							:disabled="labels[index].disabled" :weight="labels[index].weight" :color="labels[index].color">
-							<tab-label :label="item.label" :max-width="labelWidth" :color="labels[index].color" />
-						</slot>
+						<slot v-if="$slots.item" name="item" :item="item" :index="index" :selected="!item.disabled && modelValue === item.value"
+							:disabled="labels[index].disabled" :weight="labels[index].weight" :color="labels[index].color" />
+						<tab-label v-else :value="item.value" :label="item.label" :max-width="labelWidth" />
 					</view>
 				</view>
 			</scroll-view>
@@ -32,9 +40,13 @@
 	</view>
 </template>
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, provide, ref } from 'vue'
+// #ifdef APP-ANDROID
+import { toRef } from 'vue'
+// #endif
 import { onResize } from '@dcloudio/uni-app'
 import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+import { createMotion } from '@/shared/mio/motion/index'
 import { usePageHidden } from '@/shared/mio/page-hidden'
 import TagSurface from '@/shared/mio/tag-surface.uvue'
 import { darkPalette, lightPalette, mix, readableColorOn, resolveColors } from '@/utils/mio/components/color'
@@ -46,6 +58,7 @@ import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 import { createTabsEdge } from './core/tabs-edge'
 import { useTabsLayout } from './core/tabs-layout'
 import { createTabsMarker, DEFAULT_INDICATOR_WIDTH, DEFAULT_INDICATOR_HEIGHT } from './core/tabs-marker'
+import { createTabsMotion, TABS_TITLE } from './core/tabs-motion'
 import TabLabel from './parts/tab-label.uvue'
 import { enabledTabs, supportsTabsEdgeBlur, type MioTabsExpose, type MioTabsProps, type TabOption } from './types'
 
@@ -74,10 +87,12 @@ const activeText = computed(() => readableColorOn(accent.value, variant.value ==
 	? tint.value : theme.isDark ? palette.value.emphasisBg : palette.value.pageBg))
 const glassStyle = computed(() => resolveGlassOptions(props.glass))
 const pages = computed(() => enabledTabs(props.options))
-// 连续进度变化时复用有效页的索引。
-const pageIndices = computed(() => {
+// 只有有效页顺序改变才重建索引，避免父级换同内容数组时重建场景。
+const pageIndices = computed<Map<string, number>>(previous => {
+	const items = pages.value
+	if (previous?.size === items.length && items.every((item, i) => previous.get(item.value) === i)) return previous
 	const indices = new Map<string, number>()
-	pages.value.forEach((item, index) => indices.set(item.value, index))
+	items.forEach((item, index) => indices.set(item.value, index))
 	return indices
 })
 const followsProgress = computed(() => props.progress != null && Number.isFinite(props.progress))
@@ -87,12 +102,12 @@ const position = computed(() => {
 	if (followsProgress.value) return Math.max(0, Math.min(pages.value.length-1, props.progress ?? 0))
 	return selectedIndex.value
 })
-// 只对当前页和相邻有效页进行混色，静止标题共用文字样式。
+// 仅自定义插槽需要把权重和颜色回传给模板。默认文字由场景直接着色。
 const inactive = computed(() => ({ weight: 0, color: palette.value.secondaryColor, disabled: false }))
 const blocked = computed(() => ({ weight: 0, color: palette.value.disabledColor, disabled: true }))
 const labels = computed(() => {
 	const indices = pageIndices.value
-	const p = position.value
+	const p = motion.slotPage.value ?? position.value
 	const locked = disabled.value
 	return props.options.map(item => {
 		const index = indices.get(item.value)
@@ -106,19 +121,36 @@ const labels = computed(() => {
 
 const { viewport, itemElements, width, total, cells, labelWidth, trackStyle, refresh } = useTabsLayout(props, hidden)
 const trackElement = ref<UniElement | null>(null)
-const actual = ref(0)
-const { frame, markerStyle, target, rememberScroll, recenter } = createTabsMarker(props, {
-	pages, selectedIndex, position, followsProgress, instant, width, total, actual, cells, variant, disabled
+const motion = createTabsMotion(createMotion(), {
+	indices: pageIndices, active: activeText, disabled, hidden,
+	inactive: computed(() => palette.value.secondaryColor), blocked: computed(() => palette.value.disabledColor)
 })
-const viewportMaskStyle = createTabsEdge(edgeFade, viewport, trackElement, width, total, actual)
-// #ifdef WEB
-const edgeBlur = computed(() => edgeFade.value === 'blur' && supportsTabsEdgeBlur())
+const { scroller, markerElement } = motion
+// #ifdef APP-ANDROID
+// 渐隐由原生跟随。交接时读取最新位置，含手动浏览后的惯性滚动。
+const actual = toRef(() => {
+	const x = scroller.value?.scrollLeft
+	return x != null && Number.isFinite(x) ? x : 0
+})
 // #endif
+// #ifndef APP-ANDROID
+const actual = ref(0)
 function onScroll(event: UniScrollEvent) {
 	const left = event.detail.scrollLeft
 	if (Number.isFinite(left)) actual.value = left
 }
-
+// #endif
+provide(TABS_TITLE, motion.registerTitle)
+const { visible, markerStyle, rememberScroll, recenter } = createTabsMarker(props, {
+	pages, selectedIndex, position, followsProgress, instant, width, total, actual, cells, variant, disabled
+}, motion)
+const viewportMaskStyle = createTabsEdge(edgeFade, viewport, trackElement, width, total, actual)
+// #ifdef WEB
+const edgeBlur = computed(() => edgeFade.value === 'blur' && supportsTabsEdgeBlur())
+function onWheel(event: WheelEvent) {
+	if (event.deltaX || event.shiftKey) rememberScroll()
+}
+// #endif
 // 换项前排队的点击也必须通过当前有效项校验。
 function select(item: TabOption) {
 	if (disabled.value || item.disabled || !pageIndices.value.has(item.value)) return
@@ -127,8 +159,17 @@ function select(item: TabOption) {
 	emit('change', item.value)
 }
 onResize(refresh)
-defineExpose<MioTabsExpose>({ refresh })
+const methods = {
+	refresh,
+	// #ifdef MP-WEIXIN
+	onScroll
+	// #endif
+}
+defineExpose<MioTabsExpose>(methods)
 </script>
+<!-- #ifdef MP-WEIXIN -->
+<script src="./core/platform/weixin.wxs" module="tabsScroll" lang="wxs"></script>
+<!-- #endif -->
 <style lang="scss">
 @import '@/styles/mio/typography.scss';
 .mio-tabs { flex-direction:row; align-items:center; }
@@ -166,6 +207,6 @@ defineExpose<MioTabsExpose>({ refresh })
 	padding:var(--mio-gap-md);
 	overflow:visible;
 }
-.mio-tabs-marker { position:absolute; align-items:center; justify-content:center; overflow:visible; pointer-events:none; }
+.mio-tabs-marker { position:absolute; left:0; align-items:center; justify-content:center; overflow:visible; pointer-events:none; }
 .mio-tabs-line { width:100%; height:100%; border-radius:var(--mio-radius-full); }
 </style>

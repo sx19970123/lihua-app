@@ -8,11 +8,10 @@
 						<view class="tabs-preview">
 							<demo-backdrop v-if="colorBackdrop" square />
 							<mio-tabs :root-class="outlineBar ? 'tabs-demo-outline' : undefined" :root-style="insetBar ? barInset : undefined"
-								v-model="active" :options="channels" :progress="progress" :edge-fade="edgeMode" :variant="variant" :glass="{enabled:glass}" />
+								v-model="active" :options="channels" :pager="pager" :edge-fade="edgeMode" :variant="variant" :glass="{enabled:glass}" />
 						</view>
-						<mio-swiper v-model="current" :reset-key="pageRevision" root-class="pager"
-							:count="pages.length" :page-gap="12" :height="120" :duration="350"
-							@progress="progress = $event" @settled="progress = null">
+						<mio-swiper v-model="current" :pager="pager" :reset-key="pageRevision" root-class="pager"
+							:count="pages.length" :page-gap="12" :height="120" :duration="350">
 							<template #default="{ index }">
 								<view class="panel"><text class="mio-t-lg mio-c-emphasis panel-title">{{ pages[index]?.label }}</text></view>
 							</template>
@@ -109,6 +108,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { MioConfig } from '@/shared/mio/config/index'
+import { usePagerLink } from '@/shared/mio/pager-link'
 import { enabledTabs, supportsTabsEdgeBlur, type TabOption, type TabsEdgeFade, type TabsVariant } from '@/components/mio-tabs/types'
 import DemoBackdrop from './demo-backdrop.uvue'
 const items:TabOption[] = [
@@ -157,7 +157,7 @@ const channels = computed(() => list.value.map(item => item.value === longValue.
 const pages = computed(() => enabledTabs(channels.value))
 const pageRevision = ref(0)
 const active = ref(items[0].value)
-const progress = ref<number | null>(null)
+const pager = usePagerLink()
 // 只保存选中值，轮播页号随可用频道的位置变化。
 const current = computed({
 	get: () => Math.max(0, pages.value.findIndex(item => item.value === active.value)),
@@ -169,7 +169,6 @@ const current = computed({
 // 保留原频道。失效时优先选同一位置的下一项，移除末项则回到上一项。
 watch(() => pages.value.map(item => item.value), (next, old) => {
 	if (next.length === old.length && next.every((value, index) => value === old[index])) return
-	progress.value = null
 	if (!next.includes(active.value)) {
 		const index = Math.max(0, old.indexOf(active.value))
 		active.value = next[Math.min(index, next.length - 1)] ?? ''

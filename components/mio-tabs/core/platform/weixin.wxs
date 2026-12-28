@@ -1,0 +1,6 @@
+// HBuilderV 5.41 包装微信滚动事件时会异步查询目标节点。只传偏移，避免卸载后再查节点。
+function read(event, owner) {
+    owner.callMethod('onScroll', { detail: { scrollLeft: event.detail.scrollLeft } })
+}
+
+module.exports = { read: read }

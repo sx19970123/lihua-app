@@ -1,4 +1,7 @@
 import {
+	// #ifdef APP-ANDROID
+	dispatchMotionTouch,
+	// #endif
 	attachMotionMorph, setMotionMorph, retargetMotionMorph, detachMotionMorph,
 	prepareMotionNode, playMotion, stopMotion,
 	attachMotionGradient, setMotionGradient, detachMotionGradient,
@@ -19,6 +22,9 @@ path = 'harmony'
 // #endif
 
 export const nativeMotion = createBridge({
+	// #ifdef APP-ANDROID
+	dispatchMotionTouch,
+	// #endif
 	attachMotionMorph, setMotionMorph, retargetMotionMorph, detachMotionMorph,
 	prepareMotionNode, playMotion, stopMotion,
 	attachMotionGradient, setMotionGradient, detachMotionGradient,

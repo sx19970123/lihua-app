@@ -1,8 +1,8 @@
 import { bounded, ensure, indexOf, numbers, numberValue } from './MotionTrack'
 
 // 注册时把字符串映射到固定通道，触摸和显示回调仅改写已分配的数值数组。
-export enum Key { X, Y, Rotate, ScaleX, ScaleY, Opacity, Value, Blur }
-const keys: string[] = ['x', 'y', 'rotate', 'scaleX', 'scaleY', 'opacity', 'value', 'blur']
+export enum Key { X, Y, Rotate, ScaleX, ScaleY, Opacity, Value, Blur, ScrollLeft, ScrollTop, Color, BackgroundColor }
+const keys: string[] = ['x', 'y', 'rotate', 'scaleX', 'scaleY', 'opacity', 'value', 'blur', 'scrollLeft', 'scrollTop', 'color', 'backgroundColor']
 
 export class Pose {
   readonly values: number[]
@@ -11,12 +11,12 @@ export class Pose {
   constructor(base: number[]) {
     numbers(base, 5)
     ensure(base.length === 5)
-    this.values = base.concat([1, 0, 0])
+    this.values = base.concat([1, 0, 0, 0, 0, 0, 0])
   }
 
-  register(name: string): number {
+  register(name: string, scene: boolean = false): number {
     const key = keys.indexOf(name)
-    ensure(key >= 0 && !this.has(key))
+    ensure(key >= 0 && (scene || key < Key.ScrollLeft) && !this.has(key))
     this.mask |= 1 << key
     return key
   }
@@ -25,7 +25,8 @@ export class Pose {
   transforms(): boolean { return (this.mask & 31) !== 0 }
 
   set(key: number, x: number): void {
-    this.values[key] = key < Key.Opacity ? x : bounded(x, 0, key === Key.Blur ? 32 : 1)
+    this.values[key] = key === Key.ScrollLeft || key === Key.ScrollTop ? Math.max(0, x) :
+      key < Key.Opacity || key >= Key.Color ? x : bounded(x, 0, key === Key.Blur ? 32 : 1)
   }
 }
 
@@ -39,6 +40,19 @@ interface Instruction {
 interface Binding {
   key: string
   id: number
+  colors?: number[]
+}
+
+function mixColor(pair: number[], t: number): number {
+  if (t <= 0) return pair[0]
+  if (t >= 1) return pair[1]
+  let value = 0
+  for (let shift = 24; shift >= 0; shift -= 8) {
+    const a = (pair[0] >>> shift) & 255
+    const b = (pair[1] >>> shift) & 255
+    value = value * 256 + Math.round(a + (b - a) * t)
+  }
+  return value
 }
 
 interface Layer {
@@ -136,10 +150,16 @@ export class Plan {
     for (const layer of data.layers) {
       const pose = new Pose(layer.base)
       const slots: number[] = []
-      ensure(layer.bindings.length > 0 && layer.bindings.length <= 8)
+      ensure(layer.bindings.length > 0 && layer.bindings.length <= keys.length)
       for (const binding of layer.bindings) {
         ensure(!this.condition(binding.id))
-        slots.push(pose.register(binding.key))
+        const key = pose.register(binding.key, true)
+        if (key === Key.Color || key === Key.BackgroundColor) {
+          const pair = binding.colors
+          if (!pair || !Array.isArray(pair) || pair.length !== 2) throw new Error('颜色联动需要两个端点')
+          for (const color of pair) indexOf(color, 0x100000000)
+        } else ensure(binding.colors === undefined)
+        slots.push(key)
       }
       ensure((pose.has(Key.Value) || pose.has(Key.Blur)) === (layer.morph !== undefined))
       this.channels.push(slots)
@@ -194,7 +214,9 @@ export class Plan {
     for (let i = 0; i < this.poses.length; i++) {
       const bindings = this.data.layers[i].bindings
       for (let j = 0; j < bindings.length; j++) {
-        this.poses[i].set(this.channels[i][j], this.results[bindings[j].id])
+        const binding = bindings[j]
+        const value = this.results[binding.id]
+        this.poses[i].set(this.channels[i][j], binding.colors ? mixColor(binding.colors, value) : value)
       }
     }
     let changed = false

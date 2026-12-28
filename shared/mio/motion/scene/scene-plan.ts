@@ -25,6 +25,14 @@ export function followInput(inputs: MotionValue[]) {
 	return { index, id: followIds.get(inputs[index])! }
 }
 
+export interface SceneBinding {
+	key: Property
+	/** 数值属性读取结果本身，颜色属性读取混合进度。 */
+	id: number
+	/** 两端按无符号 RRGGBBAA 编码，仅颜色属性携带。 */
+	colors?: [number, number]
+}
+
 /** 声明时只下发一次。节点按 layers 的次序单独解析，不序列化宿主或业务回调。 */
 export interface ScenePlan {
 	version: 1 | 2
@@ -33,7 +41,7 @@ export interface ScenePlan {
 	measureFrameIntervals?: boolean
 	inputs: number[]
 	code: Instruction[]
-	layers: { base: number[], bindings: { key: Property, id: number }[], morph?: string }[]
+	layers: { base: number[], bindings: SceneBinding[], morph?: string }[]
 	events: number[]
 }
 

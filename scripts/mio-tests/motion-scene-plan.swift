@@ -73,6 +73,21 @@ struct MotionScenePlanTests {
             return try JSONDecoder().decode(MotionScenePlan.self, from: Data(json.utf8))
         }
         let input = #"{"op":"input","args":[0]}"#
+        let axes = #"{"key":"scrollLeft","id":0},{"key":"scrollTop","id":0}"#
+        let scroll = try decode(input, binding: axes)
+        try scroll.evaluate([80.5])
+        precondition(!scroll.frames[0].hasTransform && scroll.frames[0].scrollLeft == 80.5 && scroll.frames[0].scrollTop == 80.5)
+        let mixed = try decode(input, binding: axes + #",{"key":"x","id":0}"#)
+        try mixed.evaluate([-10])
+        precondition(mixed.frames[0].hasTransform && mixed.frames[0].x == -10 && mixed.frames[0].scrollLeft == 0)
+        let color = try decode(input, binding: #"{"key":"color","id":0,"colors":[4294967295,0]}"#)
+        try color.evaluate([0.5])
+        precondition(!color.frames[0].hasTransform && color.frames[0].color == 0x80808080)
+        for pair in ["[]", "[0]", "[0,1,2]", "[-1,0]", "[0,4294967296]", "[0,1.5]", "null"] {
+            reject { _ = try decode(input, binding: #"{"key":"color","id":0,"colors":\#(pair)}"#) }
+        }
+        reject { _ = try decode(input, binding: #"{"key":"backgroundColor","id":0}"#) }
+        reject { _ = try decode(input, binding: #"{"key":"opacity","id":0,"colors":[0,1]}"#) }
         let comparison = input + #",{"op":"eq","args":[0,0]}"#
         let listeners = try decode(comparison, binding: "", events: "1,1")
         try listeners.evaluate([1])
@@ -193,7 +208,11 @@ struct MotionScenePlanTests {
 
     private static func compareScenes(_ path: String) throws {
         struct Fixture: Decodable {
-            struct Frame: Decodable { let x, y, rotate, scaleX, scaleY, opacity: Double }
+            struct Frame: Decodable {
+                let x, y, rotate, scaleX, scaleY: Double
+                let opacity, scrollLeft, scrollTop: Double?
+                let color, backgroundColor: UInt32?
+            }
             struct Sample: Decodable {
                 let inputs: [Double]
                 let frames: [Frame]
@@ -216,7 +235,10 @@ struct MotionScenePlanTests {
                     close(frame.rotate, expected.rotate)
                     close(frame.scaleX, expected.scaleX)
                     close(frame.scaleY, expected.scaleY)
-                    close(frame.opacity!, expected.opacity)
+                    if let opacity = expected.opacity { close(frame.opacity!, opacity) }
+                    else { precondition(frame.opacity == nil) }
+                    precondition(frame.scrollLeft == expected.scrollLeft && frame.scrollTop == expected.scrollTop)
+                    precondition(frame.color == expected.color && frame.backgroundColor == expected.backgroundColor)
                 }
             }
         }

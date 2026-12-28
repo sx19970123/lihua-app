@@ -1,26 +1,42 @@
 import { computed, getCurrentInstance, onBeforeUpdate, ref } from 'vue'
 import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+// #ifdef MP-WEIXIN
+import { weixinScope } from '@/utils/mio/components/measure'
+// #endif
 import type { MioSwiperEffect, MioSwiperProps } from '../types'
 import { MIO_SWIPER_DURATION_MS, pageIndex } from './window'
 
 /** 只有页面订阅了进度才登记 Motion 事件。Vapor 使用原始参数，Vue 渲染器使用节点参数。 */
-export function useProgressListener() {
+export function useProgressListener(emit: (position: number) => void) {
 	const instance = getCurrentInstance()
+	// #ifdef MP-WEIXIN
+	// 微信把监听器编译进 WXML。用第一条真实进度检查模板有没有取参数，不能额外派发探测值。
+	const listening = ref(true)
+	let checked = false
+	function progress(position: number) {
+		if (!listening.value) return
+		if (checked) return emit(position)
+		type Scope = { triggerEvent(name: string, detail: { __args__: number[] }): void }
+		const scope = instance?.proxy ? weixinScope(instance.proxy) as Partial<Scope> : null
+		if (!scope?.triggerEvent) return emit(position)
+		checked = true
+		let args: number[] | undefined
+		scope.triggerEvent('progress', { get __args__() { return args ??= [position] } })
+		listening.value = args != null
+	}
+	return { listening, progress }
+	// #endif
+	// #ifndef MP-WEIXIN
 	/** 模板事件可以在组件存活期间增删。 */
 	function subscribed() {
-		// #ifdef MP-WEIXIN
-		// 微信的视图事件在模板端分派，不一定出现在逻辑层的参数表中。
-		return true
-		// #endif
-		// #ifndef MP-WEIXIN
 		const vapor = instance as { rawValues?: { onProgress?: unknown }, rawProps?: { onProgress?: unknown } } | null
 		return !!(vapor?.rawValues?.onProgress ?? vapor?.rawProps?.onProgress ?? instance?.vnode?.props?.onProgress)
-		// #endif
 	}
 	const listening = ref(subscribed())
 	onBeforeUpdate(() => { listening.value = subscribed() })
-	return listening
+	return { listening, progress: emit }
+	// #endif
 }
 
 /** 应用、平台和局部偏好按字段继承，系统减少动态效果优先。 */
