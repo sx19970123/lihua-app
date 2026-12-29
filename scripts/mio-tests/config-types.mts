@@ -3,6 +3,7 @@ import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioMaskProps } from '@/components/mio-mask/types'
 import type { MioPopoverProps, MioPopoverExpose } from '@/components/mio-popover/types'
 import type { MioPopoverTriggerProps } from '@/components/mio-popover-trigger/types'
+import type { TooltipProps } from '@/components/mio-tooltip/types'
 import type { MioMenuProps } from '@/components/mio-menu/types'
 import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
@@ -43,6 +44,22 @@ declare global {
 }
 
 declare function check(config: MioConfig): void
+
+const tip: TooltipProps = { animated: false, motion: 'full', frameRate: 'system', trigger: 'manual', visible: true }
+check({ tooltip: { offset: 0, arrow: false, color: '', maxWidth: 200, placement: 'bottom', disabled: false,
+	motion: 'essential', platform: { 'app-ios': { frameRate: 'maximum' }, mp: { arrow: true } } } })
+// @ts-expect-error 只接受四个方向
+check({ tooltip: { placement: 'auto' } })
+// @ts-expect-error 宽度只接收像素数值
+check({ tooltip: { maxWidth: '80%' } })
+// @ts-expect-error 显隐状态属于实例
+check({ tooltip: { visible: tip.visible } })
+// @ts-expect-error 触发方式由锚点决定
+check({ tooltip: { trigger: tip.trigger } })
+// @ts-expect-error 停留时间由调用方控制
+check({ tooltip: { duration: 300 } })
+// @ts-expect-error 平台设置也不能注入文案
+check({ tooltip: { platform: { web: { content: '内容' } } } })
 
 const popover: MioPopoverProps = { contentWidth: 0, motion: 'full', anchorBlock: true, elastic: false, duration: 0 }
 declare const panel: MioPopoverExpose

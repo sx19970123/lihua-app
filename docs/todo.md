@@ -182,7 +182,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 ### 开发顺序与工期
 
-截至 2026-12-27，前 31 项已完成首轮打磨。[30 Tabs](./mio-component-polish.md#tabs-标签栏) 已补齐配置、长标题和动态换项。下一项为 [32 Sheet](./mio-component-polish.md#第八批-弹层与提示)。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
+截至 2026-12-29，前 31 项已完成首轮打磨。[第八批](./mio-component-polish.md#第八批-弹层与提示)的 Sheet、FloatingPanel 与 SheetStack 一起推进。[34 Tooltip](./mio-component-polish.md#tooltip-文字提示) 已完成首轮打磨。批末联测后核对[菜单与预览](./mio-component-polish.md#第九批-菜单与预览)。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
 
 保留原有 60 个组件的 15 批编号。首发打磨其中 57 个，第 9 批的 PopoverTrigger 提前与 Popover 联测。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
@@ -195,7 +195,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 | [05 基础与显隐](./mio-component-polish.md#第五批-基础与显隐) | Button、MotionTransition、Mask、Modal、Avatar | 复用 Button 和 Avatar 的配置试点。先查按钮、显隐和遮罩，再联测 Modal |
 | [06 列表与菜单基础](./mio-component-polish.md#第六批-列表与菜单基础) | Ripple、List、ListItem、Menu、Popover | ListItem 使用 Ripple，Menu 复用 ListItem，Popover 的子面板使用 Menu |
 | [07 头像与图片](./mio-component-polish.md#第七批-头像与图片) | AvatarGroup、Swiper、Tabs、ImageCropper | AvatarGroup 依赖 Avatar 与 Popover。先联测 Swiper 和 Tabs，再复测裁剪器 |
-| [08 弹层与提示](./mio-component-polish.md#第八批-弹层与提示) | Sheet、SheetStack、Tooltip、Transition | 抽屉复用 Mask、Button 和 RefreshScroll。最后核对旧显隐路径 |
+| [08 弹层与提示](./mio-component-polish.md#第八批-弹层与提示) | Sheet / FloatingPanel 与 SheetStack 同步，随后 Tooltip、Transition | 抽屉复用 Mask、Button 和 RefreshScroll。最后核对旧显隐路径 |
 | [09 菜单与预览](./mio-component-polish.md#第九批-菜单与预览) | PopoverTrigger、ButtonMenu、ContextMenu | PopoverTrigger 提前纳入首发，另两项保留在愿望池 |
 | [10 布局与导航](./mio-component-polish.md#第十批-布局与导航) | Card、SwipeAction、Segmented、Steps | 复用前面批次的列表行、分隔线与加载提示，检查横向手势和翻页 |
 | [11 其他交互与收展](./mio-component-polish.md#第十一批-其他交互与收展) | Reaction、Tree、ResizeTransition | 复核点赞反馈。Tree 和第 6 批 Menu 的收展都验证后，再评估旧高度过渡 |

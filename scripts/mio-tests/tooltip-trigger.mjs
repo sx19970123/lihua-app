@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import test from 'node:test'
-import { effectScope, reactive, ref } from 'vue'
+import { computed, effectScope, reactive, ref } from 'vue'
 import { mioSource } from './runtime.mjs'
 
 const source = 'components/mio-tooltip/core/trigger.ts'
@@ -21,7 +22,8 @@ function fixture(t, input = {}, platform = app) {
             else globalThis.window = previous
         })
     }
-    const trigger = scope.run(() => platform.useTooltipTrigger(props, value => events.push(value), shown))
+    const trigger = scope.run(() => platform.useTooltipTrigger(props, value => events.push(value), shown,
+        computed(() => props.disabled ?? false)))
     return { ...trigger, props, events, shown, dispose: () => scope.stop(), tick: ms => t.mock.timers.tick(ms) }
 }
 
@@ -125,9 +127,149 @@ test('Tooltip 长按提前松手、滚动、第二指和取消均不显示，确
     assert.deepEqual(f.events, [true, false, true, false])
 })
 
+test('Tooltip 快速扫过不触发，停留满 150ms 才打开，重复进入不延后也不重复请求', t => {
+    const f = fixture(t, { trigger: 'hover', duration: 50 }, web)
+    for (let i = 0; i < 3; i++) {
+        f.mouseEnter()
+        f.tick(149)
+        f.mouseLeave()
+    }
+    f.mouseEnter()
+    f.tick(80)
+    f.mouseEnter()
+    f.tick(69)
+    assert.deepEqual(f.events, [])
+    assert.equal(f.wanted.value, false)
+    f.tick(1)
+    f.shown.value = true
+    f.tick(2000)
+    assert.deepEqual(f.events, [true])
+    f.mouseLeave()
+    assert.deepEqual(f.events, [true, false])
+})
+
+test('Tooltip 悬停等待中键盘聚焦立即显示，后续由鼠标与焦点共同保持', t => {
+    const f = fixture(t, { trigger: 'hover' }, web)
+    f.mouseEnter()
+    f.tick(40)
+    assert.deepEqual(f.events, [])
+    f.focusIn()
+    assert.deepEqual(f.events, [true])
+    f.focusOut()
+    f.tick(250)
+    assert.deepEqual(f.events, [true])
+    f.mouseLeave()
+    f.focusIn()
+    assert.deepEqual(f.events, [true, false, true])
+    f.mouseEnter()
+    f.focusOut()
+    f.mouseLeave()
+    f.tick(300)
+    assert.deepEqual(f.events, [true, false, true, false])
+})
+
+test('Tooltip 悬停等待时的 Esc、窗口失焦、禁用、切换触发、离页和卸载都取消等待', t => {
+    const f = fixture(t, { trigger: 'hover' }, web)
+    for (const interrupt of [
+        () => window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' })),
+        () => window.dispatchEvent(new Event('blur')),
+        () => { f.props.disabled = true; f.props.disabled = false },
+        () => { f.props.trigger = 'manual'; f.props.trigger = 'hover' },
+        () => f.reset(), () => f.dispose()
+    ]) {
+        f.mouseEnter()
+        assert.equal(getEventListeners(window, 'keydown').length, 1)
+        assert.equal(getEventListeners(window, 'blur').length, 1)
+        f.tick(100)
+        interrupt()
+        f.tick(500)
+        assert.deepEqual(f.events, [])
+        assert.equal(getEventListeners(window, 'keydown').length, 0)
+        assert.equal(getEventListeners(window, 'blur').length, 0)
+        f.mouseLeave()
+    }
+})
+
+test('Tooltip 悬停等待被触摸接管时沿用点击计时，旧等待和合成事件不会重开', t => {
+    const f = fixture(t, { trigger: 'hover', duration: 60 }, web)
+    f.mouseEnter()
+    f.tick(20)
+    f.touchStart(touch())
+    f.touchEnd({ touches: [], changedTouches: touch().touches })
+    f.focusIn()
+    f.mouseEnter()
+    f.click()
+    assert.deepEqual(f.events, [true])
+    f.shown.value = true
+    f.tick(60)
+    assert.deepEqual(f.events, [true, false])
+    f.tick(1000)
+    assert.deepEqual(f.events, [true, false])
+})
+
+test('Tooltip 悬停已显示时触摸被取消，指针和焦点离开后仍能关闭', t => {
+    const f = fixture(t, { trigger: 'hover' }, web)
+    f.mouseEnter()
+    f.tick(150)
+    f.shown.value = true
+    f.focusIn()
+    f.touchStart(touch())
+    f.touchCancel({ changedTouches: touch().touches, touches: [] })
+    f.mouseLeave()
+    assert.equal(f.wanted.value, true)
+    f.focusOut()
+    assert.deepEqual(f.events, [true, false])
+    f.tick(1000)
+    f.mouseEnter()
+    f.tick(150)
+    f.touchStart(touch())
+    f.touchEnd({ changedTouches: touch().touches, touches: [] })
+    f.tick(800)
+    f.mouseLeave()
+    assert.deepEqual(f.events, [true, false, true, false])
+})
+
+test('Tooltip 触屏合成的失焦晚于新一轮鼠标移入时，仍按首次移入的时间打开', t => {
+    const f = fixture(t, { trigger: 'hover', duration: 80 }, web)
+    f.touchStart(touch())
+    f.touchEnd({ touches: [], changedTouches: touch().touches })
+    f.focusIn()
+    f.click()
+    f.shown.value = true
+    f.tick(810)
+    f.shown.value = false
+    f.mouseEnter()
+    f.tick(55)
+    f.focusOut()
+    f.tick(94)
+    assert.deepEqual(f.events, [true, false])
+    f.tick(1)
+    assert.deepEqual(f.events, [true, false, true])
+    f.mouseLeave()
+    assert.equal(f.wanted.value, false)
+})
+
+test('Tooltip 受控悬停只在停留后请求，外部先行开关时不再发出过期请求', t => {
+    const f = fixture(t, { trigger: 'hover', visible: false }, web)
+    f.mouseEnter()
+    f.tick(30)
+    f.props.visible = true
+    f.props.visible = false
+    f.tick(200)
+    f.mouseLeave()
+    assert.deepEqual(f.events, [])
+    f.mouseEnter()
+    f.tick(150)
+    assert.deepEqual(f.events, [true])
+    assert.equal(f.wanted.value, false)
+    f.mouseLeave()
+    assert.deepEqual(f.events, [true])
+})
+
 test('Tooltip Web 以悬停和焦点的并集控制显隐，Esc 关闭后保留正常的下一轮悬停', t => {
     const f = fixture(t, { trigger: 'hover' }, web)
     f.mouseEnter()
+    f.tick(150)
     f.shown.value = true
     f.focusIn()
     f.click()
@@ -139,6 +281,7 @@ test('Tooltip Web 以悬停和焦点的并集控制显隐，Esc 关闭后保留�
     window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }))
     f.focusOut()
     f.mouseEnter()
+    f.tick(150)
     assert.deepEqual(f.events, [true, false, true, false, true])
 })
 
@@ -161,6 +304,7 @@ test('Tooltip Web 触摸的合成悬停与聚焦不会重复打开，触屏回�
 test('Tooltip 触摸后延迟到达的失焦事件不取消自动关闭，切回鼠标可再次悬停', t => {
     const f = fixture(t, { trigger: 'hover' }, web)
     f.mouseEnter()
+    f.tick(150)
     f.touchStart(touch())
     f.click()
     f.touchStart(touch())

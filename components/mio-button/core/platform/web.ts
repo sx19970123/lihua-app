@@ -52,6 +52,11 @@ export function useWebButton(blocked: Readonly<Ref<boolean>>, suppressed: Ref<bo
 	/** Enter 按下、空格松开时各激活一次，统一交给原按钮处理表单和点击。 */
 	function key(event: KeyboardEvent) {
 		if (event.isComposing || (event.key !== 'Enter' && event.key !== ' ')) return
+		// Web Vapor 的 button 会先消费按键并派发点击。仅在宿主未处理时补发。
+		if (event.defaultPrevented) {
+			if (event.key === ' ' && event.type === 'keyup' && spaceDown.value) release()
+			return
+		}
 		event.preventDefault()
 		if (event.repeat || blocked.value) return
 		const down = event.type === 'keydown'

@@ -18,6 +18,17 @@ const scope = createMioConfigScope(() => ({ size: 'medium', button: { round: fal
 const key: InjectionKey<MioConfigScope> = MIO_CONFIG_KEY
 provide(key, scope)
 const global = useMioConfig()
+const tooltip = useMioComponentConfig('tooltip')
+const tooltipSide: 'top' | 'bottom' | 'left' | 'right' | undefined = tooltip.get('placement')
+const tooltipOffset: number | undefined = tooltip.get('offset')
+const tooltipWidth: number | undefined = tooltip.get('maxWidth')
+const tooltipArrow: boolean | undefined = tooltip.get('arrow')
+const tooltipColor: string | undefined = tooltip.get('color')
+const tooltipDisabled: boolean | undefined = tooltip.get('disabled')
+const tooltipMotion: 'full' | 'essential' | undefined = tooltip.get('motion')
+const tooltipRate: 'system' | 'maximum' | undefined = tooltip.get('frameRate')
+// @ts-expect-error 显隐状态由实例控制
+tooltip.get('visible')
 const popover = useMioComponentConfig('popover')
 const panelWidth: number | undefined = popover.get('contentWidth')
 const panelMotion: 'full' | 'essential' | undefined = popover.get('motion')

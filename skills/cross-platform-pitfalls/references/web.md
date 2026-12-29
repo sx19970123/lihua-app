@@ -140,6 +140,12 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 
 2026-12-24，同版 Edge 触摸仿真。Tag 主体移动 6px、10px，关闭区移动 9px，能收到 `touchstart`、`touchend` 和 `click`，中间没有 `touchmove`。最后的坐标在 `changedTouches` 中。[共享按压工具](../../../utils/mio/components/press-feedback.ts)松手时按当前触点和原有容差复核，缺少结束坐标时保留此前判断。[Tag 鼠标处理](../../../components/mio-tag/core/press.ts)在移动和松手时使用同一阈值。复测 5px 可点、6px 以上取消、下次点击正常，手机浏览器与 App 真机待测。
 
+## 5.41 Web Vapor 按一次键切换两次提示
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，macOS 无头 Edge 159.0.4402.72。用同一个[铃铛示例](../../../pages/component/tooltip.uvue)分别构建 Web Vapor 和 VDOM。聚焦按钮后按 Esc 收起，再按 Enter 或空格。Vapor 的框架按钮先消费按键并发送 `MouseEvent`，组件随后调用 `click()` 再发送 `PointerEvent`。两次点击冒泡到锚点，提示开关两次回到原状。VDOM 只收到一次。
+
+[Button 的键盘处理](../../../components/mio-button/core/platform/web.ts)检测 `defaultPrevented`，宿主已处理的按键跳过补发。空格松开时仍需释放已登记的按压。两版发行包复测 Enter 按下、空格松开都只切换一次，Esc 后焦点仍在锚点。保留[未消费按键、重复按键和失焦用例](../../../scripts/mio-tests/button.mjs)。Safari 和读屏设备待测。
+
 ## 取消点击后表单仍提交
 
 2026-12-26，HBuilderV 5.38.2026112503-alpha Web 发行构建，macOS 无头 Edge 159。轻拖 6～12px 后浏览器仍可能合成 `click`。`uni-button` 自身先处理表单，等组件收到点击再阻止外发，提交已经发生。

@@ -400,9 +400,11 @@ const genres = [
 
 ### 文字提示
 
-使用 [Tooltip](./mio-tooltip.md) 时，将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡不挂遮罩，显示期间可以继续操作其他控件。
+使用 [Tooltip](./mio-tooltip.md) 时，将触发元素放进 `#anchor`，用 `content` 或默认插槽提供提示。气泡从实际箭头尖端展开，略微放大再回到原尺寸。隐藏箭头时，气泡从靠近锚点的边缘展开。气泡不挂遮罩，显示期间可以继续操作其他控件。
 
-气泡默认随锚点原位移动，拖动时可像[文字提示 Demo](../pages/component/tooltip.uvue) 一样传入 `movement` 实时避让。祖先裁切时可用 `mio-overflow-visible`，跨层遮挡时可用 `position="fixed"`。固定定位默认在页面滚动时收起，详见[跟随与裁切](./mio-tooltip.md#跟随与裁切)。
+使用 `trigger="hover"` 时，鼠标停留 150ms 后显示，键盘聚焦立即显示，触屏可轻点。气泡默认随锚点原位移动，贴边临时隐藏箭头时外壳位置不变。拖动时可像[文字提示 Demo](../pages/component/tooltip.uvue) 一样传入 `movement` 实时避让。
+
+祖先裁切时可用 `mio-overflow-visible`，跨层遮挡时可用 `position="fixed"`。固定定位默认在页面滚动时收起，详见[跟随与裁切](./mio-tooltip.md#跟随与裁切)。
 
 ### 头像与头像组
 
@@ -1151,6 +1153,12 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 - [同心卡片](#纵向滚动与抽屉)贴底时默认内缩 8px。`radius` 只设置顶角，底角仍按设备适配。宽屏居中时四角共用 `radius`。满宽抽屉保留原有轮廓。`edgeOffset` 默认 10px，`inset` 和 `edgeOffset` 都接受 0。
 - `full` 保留上提阻尼与松手回弹。`essential` 或运行环境报告减少动态效果时，拖动仍跟手，越界时停在边界，开合与换档用 140ms 短缓出。静止高度、选档规则和事件保持不变。
 - 模式、档位、[露出量和遮罩](#浮动面板)、玻璃、拖动与关闭策略由实例控制。堆叠内每一层独立读取动效偏好。
+
+**Tooltip 文字提示**
+
+用 `createMio({ tooltip: { placement: 'bottom', offset: 12, maxWidth: 200, arrow: true, color: 'primary' } })` 设置默认外观。还可单独设置 `tooltip.disabled`、`tooltip.motion` 和 `tooltip.frameRate`，省略时继承同层公共偏好。支持[平台覆盖、局部配置和逐项撤销](./mio-tooltip.md#应用与局部配置)。
+
+实例传入 `:arrow="false"`、`:offset="0"` 或 `color=""` 可隐藏箭头、取消间隔或恢复主题反差色。`:animated="false"`、必要动效和系统减少动态效果都会让提示立即显隐。点击提示的停留时间仍由实例的 `duration` 控制。
 
 **Text 动效偏好**
 

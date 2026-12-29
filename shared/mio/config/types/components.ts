@@ -28,6 +28,7 @@ import type { SheetStackConfig } from '@/components/mio-sheet-stack/types'
 import type { ModalConfig } from '@/components/mio-modal/types'
 import type { PopoverConfig } from '@/components/mio-popover/types'
 import type { PopoverTriggerConfig } from '@/components/mio-popover-trigger/types'
+import type { TooltipConfig } from '@/components/mio-tooltip/types'
 import type { ButtonConfig } from '@/components/mio-button/types'
 import type { SwitchConfig } from '@/components/mio-switch/types'
 import type { WithPlatform } from './platform'
@@ -62,6 +63,7 @@ export interface MioComponentConfig {
 	modal?: WithPlatform<ModalConfig>
 	popover?: WithPlatform<PopoverConfig>
 	popoverTrigger?: WithPlatform<PopoverTriggerConfig>
+	tooltip?: WithPlatform<TooltipConfig>
 	button?: WithPlatform<ButtonConfig>
 	switch?: WithPlatform<SwitchConfig>
 	avatar?: WithPlatform<AvatarConfig>

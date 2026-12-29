@@ -289,6 +289,15 @@ test('Web Button 只取消拖动后的组件点击，Enter 和空格仅激活一
     assert.equal(vm.state.surfacePressed.value, true)
     key(' ', 'keyup')
     assert.equal(vm.events.length, 2)
+    // Web Vapor 的 button 先消费 Enter 和空格并自行触发 click，Tooltip 锚点不能再切换一次。
+    for (const [key, type] of [['Enter', 'keydown'], [' ', 'keydown'], [' ', 'keyup']]) {
+        web.key({ key, type, defaultPrevented: true, currentTarget: { click }, preventDefault() {} })
+    }
+    key(' ')
+    web.key({ key: ' ', type: 'keyup', defaultPrevented: true, currentTarget: { click } })
+    assert.equal(vm.state.surfacePressed.value, false)
+    assert.equal(vm.events.length, 2)
+    assert.equal(listeners.size, 0)
     web.pointerDown(pointer)
     for (const listener of listeners) listener()
     click('mouse')

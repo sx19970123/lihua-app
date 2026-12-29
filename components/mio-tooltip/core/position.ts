@@ -3,10 +3,16 @@ import type { Ref } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
 import type { ElementBox } from '@/utils/mio/components/measure'
 import { readOverlayArea } from '@/utils/mio/components/overlay-area'
-import { MIO_GAP_SM } from '@/utils/mio/tokens'
 import { placeTooltip, TOOLTIP_ARROW_BOX, TOOLTIP_FLAT_HALF_WIDTH } from './layout'
 import type { TooltipLayout } from './layout'
-import type { TooltipProps } from '../types'
+import type { TooltipPlacement, TooltipProps } from '../types'
+
+type PositionOptions = {
+	placement: Readonly<Ref<TooltipPlacement>>
+	arrow: Readonly<Ref<boolean>>
+	offset: Readonly<Ref<number>>
+	maxWidth: Readonly<Ref<number>>
+}
 
 // 字形按尖端指向排列，气泡在上时使用向下的箭头。
 const flatTips = { top: '\ue900', right: '\ue901', bottom: '\ue902', left: '\ue903' }
@@ -38,8 +44,9 @@ export function arrowStyle(plan: TooltipLayout | null, color: string) {
 
 /** 将锚点量测与内容量测分开，拖动中仅根据容器已有的位移更新边缘避让。 */
 export function useTooltipPosition(
-	props: TooltipProps, open: Ref<boolean>, arrow: Ref<boolean>, getPage: () => UniPage | null, dismiss: () => void
+	props: TooltipProps, open: Ref<boolean>, options: PositionOptions, getPage: () => UniPage | null, dismiss: () => void
 ) {
+	const { placement, arrow, offset, maxWidth } = options
 	const anchor = ref<UniElement | null>(null)
 	const frame = ref<UniElement | null>(null)
 	// 换向时先让气泡按新宽度换行。定位仍沿用上次完整量测的视口和坐标。
@@ -49,10 +56,7 @@ export function useTooltipPosition(
 	const size = shallowRef<{ width: number, height: number } | null>(null)
 	const plan = shallowRef<TooltipLayout | null>(null)
 	const intersects = ref(true)
-	const limit = computed(() => {
-		const width = props.maxWidth
-		return Math.min(width != null && Number.isFinite(width) && width > 0 ? width : 240, viewport.value?.width ?? Infinity)
-	})
+	const limit = computed(() => Math.min(maxWidth.value, viewport.value?.width ?? Infinity))
 	const dx = computed(() => Number.isFinite(props.movement?.x) ? props.movement!.x : 0)
 	const dy = computed(() => Number.isFinite(props.movement?.y) ? props.movement!.y : 0)
 	const target = computed(() => {
@@ -72,16 +76,18 @@ export function useTooltipPosition(
 	const position = computed(() => ({ maxWidth: limit.value + 'px', transform: transform.value }))
 
 	const customSurface = computed(() => !!props.rootClass || !!props.rootStyle)
-	/** 拖动中保留仍可用的方向，普通滚动回到有空间的位置时恢复首选方向。 */
-	watch([() => props.placement, area, target, size, arrow, () => props.offset, intersects, customSurface], ([side], [previous]) => {
-		if (!open.value) return
-		const box = target.value
-		const last = props.movement != null && side === previous ? plan.value?.placement : undefined
-		plan.value = !intersects.value || !box || !size.value || !area.value ? null :
-			placeTooltip(area.value, box, size.value, side ?? 'top', props.offset ?? MIO_GAP_SM, arrow.value, last, customSurface.value)
-	})
+	const moving = computed(() => props.movement != null)
+	// 只在方向、间距或箭头开关实际变化后重新选边。等效样式和重复量测要保留回切缓冲。
+	watch([placement, offset, arrow, area, target, size, intersects, customSurface, moving],
+		([side, gap, tip, bounds, box, dimensions, visible, custom, dragging], [lastSide, lastGap, lastTip]) => {
+			if (!open.value) return
+			const previous = side === lastSide && gap === lastGap && tip === lastTip ? plan.value?.placement : undefined
+			plan.value = !visible || !bounds || !box || !dimensions ? null :
+				placeTooltip(bounds, box, dimensions, side, gap, tip, { previous, moving: dragging, customSurface: custom })
+		})
 
 	let generation = 0
+	let tracking = false
 	let queued = false
 	let reading = false
 	let needAnchor = false
@@ -89,9 +95,12 @@ export function useTooltipPosition(
 	let retries = 0
 	let retry: ReturnType<typeof setTimeout> | null = null
 
+	/** 页面滚动或尺寸观察的通知可能晚于卸载，此时受控 visible 仍可能为 true。 */
+	function isTracking() { return tracking && open.value }
+
 	/** 合并同一轮的多次更新，任何时刻只保留一组量测。 */
 	function queue(readAnchor: boolean, readSize: boolean) {
-		if (!open.value) return
+		if (!isTracking()) return
 		needAnchor ||= readAnchor
 		needSize ||= readSize
 		if (queued || reading) return
@@ -150,7 +159,7 @@ export function useTooltipPosition(
 
 	/** 更新窗口和外部布局，重新计算可用宽度后再读取换行结果。 */
 	function refresh() {
-		if (!open.value) return
+		if (!isTracking()) return
 		viewport.value = readOverlayArea(getPage())
 		queue(true, true)
 	}
@@ -158,20 +167,48 @@ export function useTooltipPosition(
 	/** 动态文案只影响气泡尺寸。 */
 	function resize() { queue(false, true) }
 
+	// #ifndef WEB
+	// 内部滚动容器不一定通知页面。原位气泡随布局移动，静止后只需低频校正边界。
+	const activeInterval = 120
+	const idleInterval = 600
+	let interval = activeInterval
+	let timer: ReturnType<typeof setTimeout> | null = null
+	let lastX = 0, lastY = 0
+
+	/** 拖动时复用外部位移，固定定位时保留短间隔，避免滚动后气泡停在原地。 */
+	function checkPosition() {
+		const moving = lastX !== dx.value || lastY !== dy.value
+		lastX = dx.value
+		lastY = dy.value
+		if (!moving) queue(true, false)
+		interval = moving || props.position === 'fixed' ? activeInterval : Math.min(idleInterval, interval * 2)
+		timer = setTimeout(checkPosition, interval)
+	}
+
+	/** 连续滚动不推迟已安排的校正，锚点重新移动后恢复短间隔。 */
+	function wake() {
+		if (timer == null || interval === activeInterval) return
+		clearTimeout(timer)
+		interval = activeInterval
+		timer = setTimeout(checkPosition, interval)
+	}
+	watch([origin, () => props.position], wake)
+	// #endif
+
 	/** 受控提示可能仍需显示，继续按最新锚点定位。 */
 	function scroll() {
-		if (!open.value) return
+		if (!isTracking()) return
 		const fixed = props.position === 'fixed'
 		if (props.closeOnScroll ?? fixed) dismiss()
 		// #ifndef WEB
-		// 原位气泡由布局带动，沿用定时边界检查，避免每帧跨端量测。
-		if (!fixed) return
+		if (!fixed) return wake()
 		// #endif
 		queue(true, false)
 	}
 
 	/** 终止旧请求，退场动画仍可沿用最后一次位置。 */
 	function cancel() {
+		tracking = false
 		generation++
 		queued = reading = needSize = needAnchor = false
 		retries = 0
@@ -179,8 +216,10 @@ export function useTooltipPosition(
 		retry = null
 	}
 
-	watch(open, (active, _, cleanup) => {
-		if (!active) return
+	// 和显隐监听同在渲染前结算，同一轮关闭又打开时保留有效布局。
+	watch(open, (visible, _, cleanup) => {
+		if (!visible) return
+		tracking = true
 		origin.value = size.value = plan.value = null
 		intersects.value = true
 		refresh()
@@ -197,20 +236,17 @@ export function useTooltipPosition(
 		})
 		// #endif
 		// #ifndef WEB
-		// 同层滚动由布局直接带动。定时核对视口边界与显隐，连续拖动期间跳过。
-		let lastX = dx.value
-		let lastY = dy.value
-		const timer = setInterval(() => {
-			if (lastX === dx.value && lastY === dy.value) queue(true, false)
-			lastX = dx.value
-			lastY = dy.value
-		}, 120)
+		lastX = dx.value
+		lastY = dy.value
+		interval = activeInterval
+		timer = setTimeout(checkPosition, interval)
 		cleanup(() => {
-			clearInterval(timer)
+			if (timer != null) clearTimeout(timer)
+			timer = null
 			cancel()
 		})
 		// #endif
-	}, { immediate: true, flush: 'sync' })
+	}, { immediate: true, flush: 'pre' })
 	let stopFrame: (() => void) | null = null
 	watch([anchor, frame, open], ([a, f, active], _, cleanup) => {
 		if (!active || !a || !f) return
@@ -236,6 +272,7 @@ export function useTooltipPosition(
 	watch(() => props.content, () => {
 		if (props.movement == null || stopFrame == null || size.value == null) resize()
 	}, { flush: 'post' })
-	watch([() => props.anchorBlock, () => props.maxWidth], refresh, { flush: 'post' })
+	watch(() => props.anchorBlock, refresh, { flush: 'post' })
+	watch(maxWidth, resize, { flush: 'post' })
 	return { anchor, frame, plan, position, refresh, resize, scroll }
 }
