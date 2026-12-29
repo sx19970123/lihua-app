@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="卡片 Card" desc="三段式内容承载容器，缺省头部或底部时自动省略对应区域与分隔线" badge="基础" />
+		<demo-header title="卡片 Card" desc="可组合封面、标题、正文和页脚。相邻内容之间自动留一条细线。" badge="基础" />
 
 		<view class="demo-section">
 			<mio-card title="属性配置">
@@ -11,10 +11,22 @@
 					<mio-checkbox v-model:checked="showExtra" label="显示右侧附加信息（extra）" />
 				</view>
 				<view class="demo-prop-group">
+					<mio-checkbox v-model:checked="showBody" label="显示正文" />
+				</view>
+				<view class="demo-prop-group">
 					<mio-checkbox v-model:checked="showFooter" label="显示底部区（footer）" />
 				</view>
 				<view class="demo-prop-group">
+					<mio-checkbox v-model:checked="showDivider" label="显示分隔线（divider）" />
+				</view>
+				<view class="demo-prop-group">
 					<mio-checkbox v-model:checked="enableHover" label="开启按压反馈（hover）" />
+				</view>
+				<view class="demo-prop-group">
+					<mio-checkbox v-model:checked="disabled" label="禁用整卡点击（disabled）" />
+				</view>
+				<view class="demo-prop-group">
+					<mio-checkbox v-model:checked="essential" label="仅保留即时反馈（motion）" />
 				</view>
 				<view v-if="glassSupported" class="demo-prop-group">
 					<mio-checkbox v-model:checked="enableGlass" label="启用液态玻璃（glass）" />
@@ -24,19 +36,35 @@
 
 		<view class="demo-section-head">
 			<text class="demo-section-title">实时效果预览</text>
-			<text v-if="enableHover" class="demo-section-extra">点击 {{ previewClickCount }} 次</text>
+			<text class="demo-section-extra">点击 {{ previewClickCount }} 次</text>
 		</view>
 
 		<view class="card-preview-wrap" :class="enableGlass && glassSupported ? 'card-glass-stage' : ''">
 			<demo-backdrop v-if="enableGlass && glassSupported" />
-			<mio-card :title="showTitle ? '配置联动卡片' : ''" :extra="showExtra ? '附加信息' : ''"
-				:footer="showFooter ? '底部说明区域' : ''" :hover="enableHover"
-				:glass="glassSupported ? { enabled: enableGlass, interactive: enableGlass } : undefined"
-				@click="onPreviewClick">
-				<text class="demo-body-text">通过上方开关动态组合 header、body、footer 与按压反馈。</text>
-				<text v-if="enableHover" class="demo-hint">已开启 hover，点击卡片触发反馈（click = {{ previewClickCount }}）。</text>
+			<mio-card v-if="showBody" v-bind="preview" @click="onPreviewClick">
+				<text class="demo-body-text">{{ disabled ? '已禁用，点击不会计数。' : '关闭按压反馈后，轻点仍会计数。试试横拖后松手。' }}</text>
 			</mio-card>
+			<mio-card v-else-if="showTitle || showExtra || showFooter" v-bind="preview" @click="onPreviewClick" />
+			<text v-else class="demo-hint">打开任意内容区即可预览。</text>
 		</view>
+
+		<view class="demo-section-head">
+			<text class="demo-section-title">局部配置与覆盖</text>
+		</view>
+		<mio-space direction="vertical" align="stretch" gap="md">
+			<mio-space wrap gap="lg">
+				<mio-checkbox v-model:checked="inherit" label="局部配置" />
+				<mio-checkbox v-model:checked="overrideCard" label="实例覆盖" />
+			</mio-space>
+			<mio-config-provider :config="inherit ? cardConfig : undefined">
+				<mio-card title="配送进度" :radius="overrideCard ? 0 : undefined"
+					:divider="overrideCard ? true : undefined" :hover="overrideCard ? false : undefined"
+					@click="configClicks++">
+					<text class="demo-body-text">已揽收 · 点击 {{ configClicks }} 次</text>
+				</mio-card>
+			</mio-config-provider>
+			<text class="demo-hint">局部配置使用小圆角、较大内距、无分隔线并开启按压。实例覆盖为直角、有线并关闭反馈。依次撤销可恢复上一级设置。</text>
+		</mio-space>
 
 		<view class="demo-section-head">
 			<text class="demo-section-title">自定义外壳样式</text>
@@ -46,14 +74,21 @@
 			<mio-space wrap gap="lg" align="center">
 				<mio-checkbox v-model:checked="useCustomRadius" label="圆角（root-class）" />
 				<mio-checkbox v-model:checked="useCustomBorder" label="描边（root-style）" />
+				<mio-checkbox v-model:checked="overflowVisible" label="允许溢出（overflowVisible）" />
 				<mio-checkbox v-if="glassSupported" v-model:checked="useCustomGlass" label="液态玻璃（glass）" />
 			</mio-space>
 			<view class="card-preview-wrap" :class="glassSupported ? 'card-glass-stage' : ''">
 				<demo-backdrop v-if="glassSupported" />
-				<mio-card hover title="外壳样式预览" :root-class="useCustomRadius ? 'card-demo-custom-radius' : undefined"
+				<mio-card hover title="外壳样式预览" :overflow-visible="overflowVisible"
+					:root-class="useCustomRadius ? 'card-demo-custom-radius' : undefined"
 					:root-style="useCustomBorder ? customBorderStyle : undefined"
 					:glass="glassSupported ? { enabled: useCustomGlass } : undefined">
-					<text class="demo-body-text">圆角来自页面样式类，描边通过内联样式对象设置。</text>
+					<template #extra>
+						<mio-badge :value="8" :offset="[12, -6]">
+							<mio-icon name="bell" :size="MIO_ICON_XL" color="var(--mio-primary)" />
+						</mio-badge>
+					</template>
+					<text class="demo-body-text">切换「允许溢出」，观察右上角的徽标是否沿圆角裁剪。</text>
 				</mio-card>
 			</view>
 		</mio-space>
@@ -63,6 +98,35 @@
 		</view>
 
 		<mio-space direction="vertical" align="stretch" gap="lg">
+			<mio-card title="提醒音量" :extra="'点击 ' + soundClicks + ' 次'" :disabled="disabled"
+				hover @click="soundClicks++">
+				<template #action>
+					<mio-switch v-model="soundEnabled" />
+				</template>
+				<view class="mio-overflow-visible" @touchstart.stop @pointerdown.stop @click.stop>
+					<mio-slider v-model="volume" :disabled="!soundEnabled" show-value />
+				</view>
+				<text class="demo-hint">开关和滑块独立响应。试试禁用整张卡片后拖动它们。</text>
+			</mio-card>
+			<mio-card title="华东区域客户服务中心一部与个人业务组" extra="更新于今天 15:45" header-layout="vertical">
+				<template #cover>
+					<view class="card-demo-cover">
+						<mio-icon name="star" :size="MIO_ICON_XL" color="#ffffff" />
+						<text class="mio-t-xl mio-w-bold card-cover-label">工作简报</text>
+					</view>
+				</template>
+				<text class="demo-body-text">长标题可换行，附加说明独占下一行。</text>
+			</mio-card>
+			<mio-card title="提醒方式" :body-padding="0">
+				<mio-list variant="transparent">
+					<mio-list-item title="应用内消息" :hover="false">
+						<template #action><mio-switch v-model="inApp" /></template>
+					</mio-list-item>
+					<mio-list-item title="电子邮件" :hover="false">
+						<template #action><mio-switch v-model="email" /></template>
+					</mio-list-item>
+				</mio-list>
+			</mio-card>
 			<mio-card title="三区完整卡片" extra="v3.1.0" footer="底部说明 · 自动带分隔线">
 				<text class="demo-body-text">header（title + extra）/ body / footer 三区齐备，区间分隔线随主题亮暗自动切换。</text>
 			</mio-card>
@@ -82,7 +146,9 @@
 				<template #footer>
 					<view class="card-slot-footer">
 						<text class="mio-t-sm mio-c-tertiary">点击整张卡片 {{ slotClickCount }} 次</text>
-						<mio-button text="操作" size="small" variant="filled" round @click.stop="onSlotCardClick" />
+						<view @touchstart.stop @pointerdown.stop @click.stop>
+							<mio-button :text="'操作 ' + actionClicks" size="small" variant="filled" round @click="actionClicks++" />
+						</view>
 					</view>
 				</template>
 			</mio-card>
@@ -100,7 +166,8 @@
 				<mio-radio-group v-model="delivery">
 					<template #custom="{ isSelected, toggle }">
 						<mio-space direction="vertical" align="stretch" gap="sm">
-							<mio-card v-for="option in deliveryOptions" :key="option.value" selectable :selected="isSelected(option.value)" hover @click="toggle(option.value)">
+							<mio-card v-for="option in deliveryOptions" :key="option.value" :radius="MIO_RADIUS_MD"
+								selectable :selected="isSelected(option.value)" hover @click="toggle(option.value)">
 								<text class="mio-t-base mio-c-emphasis">{{ option.label }}</text>
 							</mio-card>
 						</mio-space>
@@ -114,7 +181,7 @@
 			<text class="mio-t-2xs mio-c-tertiary">{{ glassSupported ? 'iOS 26+ 原生支持' : '当前端显示普通卡片' }}</text>
 		</view>
 
-		<mio-space class="mio-overflow-visible" direction="vertical" align="stretch" gap="md">
+		<mio-space direction="vertical" align="stretch" gap="md">
 			<view v-for="sample in glassSamples" :key="sample.title" class="card-glass-stage">
 				<demo-backdrop />
 				<mio-card :title="sample.title" hover :glass="sample.glass">
@@ -127,30 +194,59 @@
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
+	import type { MioConfig } from '@/shared/mio/config/index'
+	import type { MioCardProps } from '@/components/mio-card/types'
 	import type { RadioValue } from '@/components/mio-radio/types'
 	import { supportsGlass } from '@/utils/mio/components/glass'
+	import { MIO_GAP_LG, MIO_ICON_XL, MIO_RADIUS_MD } from '@/utils/mio/tokens'
 	import DemoBackdrop from './demo-backdrop.uvue'
 
 	const glassSupported = supportsGlass()
 	const showTitle = ref<boolean>(true)
 	const showExtra = ref<boolean>(true)
+	const showBody = ref(true)
 	const showFooter = ref<boolean>(true)
+	const showDivider = ref(true)
+	const disabled = ref(false)
+	const essential = ref(false)
+	const inherit = ref(true)
+	const overrideCard = ref(false)
+	const cardConfig: MioConfig = { card: { hover: true, radius: MIO_RADIUS_MD, bodyPadding: MIO_GAP_LG, divider: false } }
+	const configClicks = ref(0)
 	const enableHover = ref<boolean>(true)
 	const enableGlass = ref<boolean>(false)
+	// 无正文时不传默认插槽，让各端都能区分有无正文。
+	const preview = computed<MioCardProps>(() => ({
+		title: showTitle.value ? '配置联动卡片' : '',
+		extra: showExtra.value ? '附加信息' : '',
+		footer: showFooter.value ? '底部说明区域' : '',
+		hover: enableHover.value, disabled: disabled.value, divider: showDivider.value,
+		motion: essential.value ? 'essential' : 'full',
+		glass: glassSupported ? { enabled: enableGlass.value, interactive: enableGlass.value } : undefined
+	}))
 	const previewClickCount = ref<number>(0)
 	const slotClickCount = ref<number>(0)
+	const actionClicks = ref(0)
+	const soundClicks = ref(0)
+	const inApp = ref(true)
+	const email = ref(false)
 	const useCustomRadius = ref(true)
 	const useCustomBorder = ref(true)
+	const overflowVisible = ref(true)
 	const useCustomGlass = ref(false)
+	const soundEnabled = ref(true)
+	const volume = ref(60)
 	const customBorderStyle: StyleValue = {
 		borderWidth: '1px',
 		borderStyle: 'solid',
 		borderColor: 'var(--mio-primary)'
 	}
 
+	// 点击与按压反馈分别验证。
 	const onPreviewClick = () => {
-		if (enableHover.value) previewClickCount.value++
+		previewClickCount.value++
 	}
+	// 只统计卡片自身的点击。
 	const onSlotCardClick = () => {
 		slotClickCount.value++
 	}
@@ -168,14 +264,23 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
 	@import './demo-common.scss';
 
 	.card-demo-custom-radius {
 		border-radius: var(--mio-radius-md) !important;
 	}
+
+	.card-demo-cover {
+		flex-direction: row;
+		align-items: center;
+		column-gap: var(--mio-gap-sm);
+		padding: var(--mio-gap-3xl) var(--mio-gap-lg);
+		background-image: linear-gradient(to right, #154f9f, #376bb5);
+	}
+	.card-cover-label { color: var(--mio-on-color); }
 
 	.card-preview-wrap {
 		position: relative;

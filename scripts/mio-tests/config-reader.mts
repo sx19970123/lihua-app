@@ -196,6 +196,17 @@ const badgeMotion: 'full' | 'essential' | undefined = badge.get('motion')
 const badgeRate: 'system' | 'maximum' | undefined = badge.get('frameRate')
 // @ts-expect-error 类型和文案由实例控制
 badge.get('dot')
+const card = useMioComponentConfig('card')
+const cardHover: boolean | undefined = card.get('hover')
+const cardDivider: boolean | undefined = card.get('divider')
+const cardVisible: boolean | undefined = card.get('overflowVisible')
+const cardPadding: number | undefined = card.get('bodyPadding')
+const cardRadius: number | undefined = card.get('radius')
+const cardMotion: 'full' | 'essential' | undefined = card.get('motion')
+// @ts-expect-error 卡片禁用由实例控制，不继承全局禁用
+card.get('disabled')
+// @ts-expect-error 描边状态由实例控制
+card.get('selected')
 const divider = useMioComponentConfig('divider')
 const dividerType: 'solid' | 'dashed' | 'dotted' | undefined = divider.get('type')
 const dividerHairline: boolean | undefined = divider.get('hairline')

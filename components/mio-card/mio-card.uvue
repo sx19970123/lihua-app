@@ -1,108 +1,166 @@
 <template>
-	<card-surface :active="resolvedGlass.enabled" :interactive="resolvedGlass.interactive"
-		:tint-color="resolvedGlass.tintColor ?? MIO_GLASS_TINT" :hover="props.hover === true"
+	<card-surface :active="glass.enabled" :interactive="glass.interactive" :tint-color="glass.tintColor ?? MIO_GLASS_TINT"
+		:hover="hover" :disabled="props.disabled === true" :essential="essential"
 		:selectable="props.selectable === true" :selected="props.selected === true"
-		:root-class="props.rootClass" :root-style="props.rootStyle" @click="onClick">
-		<view v-if="title || extra || slots.title || slots.extra" class="mio-card-header">
-			<view class="mio-card-title">
-				<slot name="title">
-					<text v-if="(title ?? '') !== ''" class="mio-t-lg mio-c-emphasis">{{ title }}</text>
-				</slot>
+		:overflow-visible="overflowVisible" :radius="radius" :root-class="props.rootClass" :root-style="props.rootStyle"
+		:cover-mode="coverMode()" @click="onClick">
+		<template v-if="slots.cover" #cover><slot name="cover" /></template>
+		<template v-if="hasHeader()">
+			<view class="mio-card-header mio-overflow-visible" :class="{ 'mio-card-edge': bodyPadding === 0 && !!slots.default }">
+				<view v-if="props.title || props.extra || slots.title || slots.extra" class="mio-card-heading mio-overflow-visible"
+					:class="vertical ? 'mio-card-column' : 'mio-card-row'">
+					<view v-if="props.title || slots.title" class="mio-card-title mio-overflow-visible"
+						:class="vertical ? '' : props.extra && !slots.extra ? 'mio-card-title-share' : 'mio-card-title-fill'">
+						<slot name="title">
+							<text v-if="props.title" class="mio-card-text mio-t-lg mio-c-emphasis">{{ props.title }}</text>
+						</slot>
+					</view>
+					<view v-if="props.extra || slots.extra" class="mio-card-extra mio-overflow-visible">
+						<slot name="extra">
+							<text v-if="props.extra" class="mio-card-text mio-t-sm mio-c-tertiary"
+								:class="{ 'mio-card-extra-text': !vertical }">{{ props.extra }}</text>
+						</slot>
+					</view>
+				</view>
+				<view v-if="slots.action" class="mio-card-action mio-overflow-visible" hover-stop-propagation
+					<!-- #ifdef WEB -->
+					@pointerdown.stop
+					<!-- #endif -->
+					@touchstart.stop @click.stop>
+					<slot name="action" />
+				</view>
 			</view>
-			<view class="mio-card-extra">
-				<slot name="extra">
-					<text v-if="(extra ?? '') !== ''" class="mio-t-sm mio-c-tertiary">{{ extra }}</text>
-				</slot>
-			</view>
-		</view>
-		<mio-divider v-if="title || extra || slots.title || slots.extra" type="solid" no-margin :hairline="false" />
-		<view class="mio-card-body">
+			<view v-if="divider && (slots.default || props.footer || slots.footer)" class="mio-card-divider" :style="lineStyle" />
+		</template>
+		<view v-if="slots.default" class="mio-card-body mio-overflow-visible" :style="bodyStyle">
 			<slot />
 		</view>
-		<mio-divider v-if="footer || slots.footer" type="solid" no-margin :hairline="false" />
-		<view v-if="footer || slots.footer" class="mio-card-footer">
-			<slot name="footer">
-				<text v-if="(footer ?? '') !== ''" class="mio-t-base mio-c-tertiary">{{ footer }}</text>
-			</slot>
-		</view>
+		<template v-if="props.footer || slots.footer">
+			<view v-if="divider && slots.default" class="mio-card-divider" :style="lineStyle" />
+			<view class="mio-card-footer mio-overflow-visible" :class="{ 'mio-card-edge': bodyPadding === 0 && !!slots.default }">
+				<slot name="footer">
+					<text v-if="props.footer" class="mio-card-text mio-t-base mio-c-tertiary">{{ props.footer }}</text>
+				</slot>
+			</view>
+		</template>
 	</card-surface>
 </template>
 
 <script setup lang="ts">
-	import type { StyleValue } from 'vue'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { resolveGlassOptions } from '@/utils/mio/components/glass'
-	import type { GlassOptions } from '@/utils/mio/components/glass'
+	// #ifdef APP
+	import { hairlineSize } from '@/utils/mio/components/style'
+	// #endif
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 	import CardSurface from './parts/card-surface.uvue'
+	import type { MioCardProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
-
-	const props = defineProps<{
-		// 头部左侧标题（或用 #title 插槽）
-		title?: string
-		// 头部右侧附加内容（或用 #extra 插槽）
-		extra?: string
-		// 底部内容（或用 #footer 插槽）
-		footer?: string
-		// 开启点击反馈（按压底色）
-		hover?: boolean
-		// 显示可选卡片的描边，用于普通表面。
-		selectable?: boolean
-		// 可选卡片的选中状态，由调用方控制。
-		selected?: boolean
-		// 当前卡片外壳的自定义类名。
-		rootClass?: string
-		// 当前卡片外壳的行内样式。
-		rootStyle?: StyleValue
-		// 玻璃表面忽略 selectable 与 selected。
-		glass?: GlassOptions
-	}>()
-
+	const props = withDefaults(defineProps<MioCardProps>(), {
+		hover: undefined, divider: undefined, overflowVisible: undefined
+	})
 	const emit = defineEmits<{
-		// 点击卡片内容时触发。
+		/** 点击卡片内容时触发。 */
 		(e: 'click'): void
 	}>()
-
 	defineSlots<{
-		title(): unknown
-		extra(): unknown
-		default(): unknown
-		footer(): unknown
+		cover?(): unknown
+		title?(): unknown
+		extra?(): unknown
+		action?(): unknown
+		default?(): unknown
+		footer?(): unknown
 	}>()
 	const slots = useSlots()
-	const resolvedGlass = computed(() => resolveGlassOptions(props.glass))
+	const config = useMioComponentConfig('card')
+	const hover = computed(() => props.hover ?? config.get('hover') ?? false)
+	const overflowVisible = computed(() => props.overflowVisible ?? config.get('overflowVisible') ?? true)
+	const divider = computed(() => props.divider ?? config.get('divider') ?? true)
+	const essential = computed(() => (props.motion ?? config.get('motion')) === 'essential')
+	const radius = computed(() => dimension(props.radius ?? config.get('radius')))
+	const bodyPadding = computed(() => dimension(props.bodyPadding ?? config.get('bodyPadding')))
+	const bodyStyle = computed(() => bodyPadding.value == null ? {} : { padding: bodyPadding.value + 'px' })
+	const vertical = computed(() => props.headerLayout === 'vertical')
+	const glass = computed(() => resolveGlassOptions(props.glass))
 
-	// 转发表面的点击。
-	const onClick = () => {
+	// 仅渲染分隔线时读取屏幕倍率，头尾共用。
+	// #ifdef APP
+	const lineStyle = computed(() => {
+		const height = hairlineSize()
+		return height ? { height } : {}
+	})
+	// #endif
+	// #ifndef APP
+	const lineStyle = undefined
+	// #endif
+
+	/** 非法尺寸交回默认样式，显式 0 保留。 */
+	function dimension(value?: number) {
+		return value != null && Number.isFinite(value) && value >= 0 ? value : undefined
+	}
+
+	/** 随每次渲染读取当前插槽，支持运行时增删卡头。 */
+	function hasHeader() {
+		return !!(props.title || props.extra || slots.title || slots.extra || slots.action)
+	}
+
+	/** 微信会提前登记转发的具名插槽，是否绘制封面以入口收到的内容为准。 */
+	function coverMode() {
+		if (!slots.cover) return undefined
+		return hasHeader() || slots.default || props.footer || slots.footer ? 'top' : 'full'
+	}
+
+	/** 转发外壳已确认的点击。 */
+	function onClick() {
 		emit('click')
 	}
 </script>
 
 <style lang="scss">
 	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
+	@import '@/styles/mio/hairline.scss';
 
-	.mio-card-header {
+	.mio-card-header, .mio-card-row {
 		flex-direction: row;
 		align-items: center;
-		justify-content: space-between;
-		padding: var(--mio-control-pad-y) var(--mio-gap-md);
+		justify-content: flex-end;
+		column-gap: var(--mio-gap-sm);
 	}
 
-	.mio-card-title {
-		flex: 1;
-	}
-
+	.mio-card-header { padding: var(--mio-control-pad-y) var(--mio-gap-md); }
+	.mio-card-heading { flex: 1; min-width: 0; }
+	.mio-card-column { row-gap: var(--mio-gap-xs); }
+	.mio-card-title { min-width: 0; }
+	.mio-card-title-fill { flex: 1; }
+	/* 长说明为标题留出换行空间，操作插槽优先使用自身宽度。 */
+	.mio-card-title-share { width: 30%; flex-grow: 1; flex-shrink: 0; }
 	.mio-card-extra {
 		flex-direction: row;
 		align-items: center;
+		min-width: 0;
+		flex-shrink: 1;
 	}
-
-	.mio-card-body {
-		padding: var(--mio-gap-md);
+	.mio-card-action { flex-shrink: 0; }
+	.mio-card-text {
+		min-width: 0;
+		flex-shrink: 1;
+		/* #ifdef WEB || MP-WEIXIN */
+		word-break: break-all;
+		/* #endif */
 	}
-
-	.mio-card-footer {
-		padding: var(--mio-gap-md);
+	.mio-card-extra-text { text-align: right; }
+	.mio-card-body, .mio-card-footer { padding: var(--mio-gap-md); }
+	/* 正文贴边时，头尾文字与平铺列表的内容列对齐。 */
+	.mio-card-edge {
+		padding-left: var(--mio-gap-lg);
+		padding-right: var(--mio-gap-lg);
 	}
-
+	.mio-card-divider {
+		@include mio-horizontal-hairline;
+		flex-shrink: 0;
+		background-color: var(--mio-row-divider-color);
+		pointer-events: none;
+	}
 </style>

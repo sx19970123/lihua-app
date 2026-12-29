@@ -7,6 +7,7 @@ import type { MioButtonMenuProps } from '@/components/mio-button-menu/types'
 import type { TooltipProps } from '@/components/mio-tooltip/types'
 import type { MioMenuProps } from '@/components/mio-menu/types'
 import type { MioDividerProps } from '@/components/mio-divider/types'
+import type { MioCardProps } from '@/components/mio-card/types'
 import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
 import type { MioCollapseProps, MioCollapseExpose, MioCollapseFrame } from '@/components/mio-collapse/types'
 import type { MioSwiperProps, MioSwiperExpose, MioSwiperIndicatorSlot } from '@/components/mio-swiper/types'
@@ -281,6 +282,28 @@ check({ refreshScroll: { scrollTop: 0 } })
 // @ts-expect-error 请求由具体列表提供
 check({ refreshScroll: { loadMore: async () => {} } })
 
+const previewCard: MioCardProps = {
+	headerLayout: 'vertical', title: '标题', extra: '说明', footer: '页脚', hover: true, disabled: false,
+	selectable: true, selected: false, overflowVisible: false, glass: { enabled: true }
+}
+check({ card: { hover: false, bodyPadding: 0, radius: 0, divider: false, overflowVisible: true,
+	platform: { 'app-android': { motion: 'essential' } } } })
+// @ts-expect-error 不从全局配置注入卡片文案
+check({ card: { title: '标题' } })
+// @ts-expect-error 选中状态归调用方
+check({ card: { selected: true } })
+// @ts-expect-error 可选模式归调用方
+check({ card: { selectable: false } })
+// @ts-expect-error 玻璃属于实例
+check({ card: { platform: { 'app-ios': { glass: { enabled: true } } } } })
+// @ts-expect-error 标题方向受实例内容影响
+check({ card: { headerLayout: 'vertical' } })
+// @ts-expect-error 独立禁用只影响整卡点击
+check({ card: { disabled: true } })
+// @ts-expect-error 不开放任意根样式
+check({ card: { rootStyle: 'padding:0px' } })
+// @ts-expect-error 统一使用数字像素内距
+check({ card: { bodyPadding: '0px' } })
 type Album = { id: number, name: string }
 const albums: MioListProps<Album> = {
 	items: [{ id: 0, name: '周末' }] as const, virtual: true, itemKey: item => item.id,

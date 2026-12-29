@@ -50,6 +50,9 @@ test('完整包和独立 Motion 直接输出 uni_modules，共用同一份引擎
     }
     assert.match(readFileSync(join(contextMenu, 'types.ts'), 'utf8'), /export interface MioContextMenuProps\b/)
     assert.match(readFileSync(join(ui, 'mio-ui/shared/config/index.ts'), 'utf8'), /\bContextMenuConfig\b/)
+    assert.match(readFileSync(join(ui, 'mio-ui/shared/config/index.ts'), 'utf8'), /\bCardConfig\b/)
+    assert.match(readFileSync(join(ui, 'mio-ui/components/mio-card/types.ts'), 'utf8'), /export interface MioCardProps\b/)
+    assert.ok(existsSync(join(ui, 'mio-ui/styles/hairline.scss')))
     assert.deepEqual(pkg('mio-motion').uni_modules.dependencies, ['mio-native-motion'])
     assert.deepEqual(readdirSync(engine).sort(), ['mio-motion', 'mio-native-motion'])
     for (const id of readdirSync(ui)) {
@@ -94,5 +97,15 @@ test('完整包和独立 Motion 直接输出 uni_modules，共用同一份引擎
         assert.equal(contextMenu.get('contentWidth'), 0)
         delete options.value.contextMenu
         assert.equal(contextMenu.get('contentWidth'), undefined)
+        const card = app.runWithContext(() => api.useMioComponentConfig('card'))
+        options.value = { motion: 'essential', card: { divider: false, bodyPadding: 0, radius: 0 } }
+        assert.equal(card.get('motion'), 'essential')
+        assert.equal(card.get('divider'), false)
+        assert.equal(card.get('bodyPadding'), 0)
+        assert.equal(card.get('radius'), 0)
+        delete options.value.card
+        assert.equal(card.get('divider'), undefined)
+        assert.equal(card.get('bodyPadding'), undefined)
+        assert.equal(card.get('motion'), 'essential')
     })
 })

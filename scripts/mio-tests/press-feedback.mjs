@@ -7,7 +7,7 @@ import { mountMotionView, view } from './motion-view.mjs'
 import { loadComponent, mioSource, mount } from './runtime.mjs'
 
 const card = 'components/mio-card/parts/card-surface.uvue'
-const cardProps = { active: false, interactive: false, tintColor: '', selectable: false, selected: false, hover: true }
+const cardProps = { active: false, essential: false, disabled: false, interactive: false, tintColor: '', selectable: false, selected: false, hover: true, overflowVisible: true }
 const { MIO_HOVER_STAY_MS } = await import(mioSource('utils/mio/tokens.ts'))
 const { resolveRippleColor, rippleFill, lightPalette, darkPalette } = await import(mioSource('utils/mio/components/color.ts'))
 const lifecycle = { onPageHide() {}, onPageShow() {} }
@@ -73,9 +73,88 @@ test('列表按压随主题切换，滑动后覆盖原生 hover 直到下次按�
     assert.deepEqual(events, [['click']])
 })
 
+test('普通、玻璃与回退卡片默认允许四个插槽溢出，关闭时只裁剪外壳', async t => {
+    for (const targets of [new Set(['APP', 'APP-IOS']), android(t)]) {
+        const Surface = await view('mio-card/parts/card-surface', lifecycle, {}, targets)
+        const Card = await view('mio-card/mio-card', {}, { 'card-surface': Surface }, targets)
+        const glass = ref(false)
+        const overflowVisible = ref()
+        const slots = { cover: () => h('cover-image'), default: () => h('body-control'), title: () => h('title-control'),
+            extra: () => h('extra-control'), footer: () => h('footer-control') }
+        const { find } = await mountMotionView(t, () => ({
+            render: () => h(Card, { hover: true, glass: { enabled: glass.value }, overflowVisible: overflowVisible.value }, slots)
+        }))
+        for (const enabled of [false, true, false]) {
+            glass.value = enabled
+            await nextTick()
+            const native = enabled && targets.has('APP-IOS')
+            assert.equal(!!find('glass-effect-view'), native)
+            const outer = find('mio-card-shell')
+            const shell = find('mio-card-body').parent
+            assert.equal(shell, native ? find('glass-effect-view') : outer)
+            const layer = find('mio-card-feedback')
+            assert.equal(layer.parent, shell)
+            const cover = find('cover-image').parent
+            assert.equal(cover.parent, shell)
+            assert.ok(shell.children.indexOf(cover) < shell.children.indexOf(layer))
+            assert.ok(shell.children.indexOf(layer) < shell.children.indexOf(find('mio-card-header')))
+            outer.onTouchstart(touch())
+            await nextTick()
+            assert.equal(find('mio-card-feedback'), layer)
+            assert.match(layer.class, /mio-pressed-block/)
+            for (const name of ['title', 'extra', 'body', 'footer']) {
+                let node = find(name + '-control').parent
+                while (node.tag) {
+                    assert.ok(node.class.split(' ').includes('mio-overflow-visible'), node.class)
+                    node = node.parent
+                }
+            }
+            outer.onTouchend(touch(0, true))
+            overflowVisible.value = false
+            await nextTick()
+            assert.equal(find('mio-card-shell'), outer)
+            assert.match(outer.class, /mio-card-clipped/)
+            assert.doesNotMatch(outer.class, /mio-overflow-visible/)
+            assert.match(find('mio-card-extra').class, /mio-overflow-visible/)
+            if (native) assert.match(shell.class, /mio-overflow-visible/)
+            overflowVisible.value = undefined
+            await nextTick()
+            assert.match(outer.class, /mio-overflow-visible/)
+            assert.doesNotMatch(outer.class, /mio-card-clipped/)
+        }
+    }
+})
+
+test('卡片单独裁剪按压层，切换和撤销外壳样式时只跟随圆角', async t => {
+    const { state, props } = await mount(t, card, { ...cardProps }, lifecycle, {}, android(t))
+    props.rootStyle = ['border-radius:13px;overflow:visible', { backgroundColor: '#fff', borderTopRightRadius: '5px' }]
+    await nextTick()
+    assert.deepEqual(state.feedbackStyle.value, { 'border-radius': '13px', borderTopRightRadius: '5px' })
+    props.rootStyle = { overflow: 'hidden' }
+    props.rootClass = 'rounded'
+    let reads = 0
+    state.shell.value = { style: { getPropertyValue(key) {
+        reads++
+        return key === 'border-radius' ? '8px' : ''
+    } } }
+    await nextTick()
+    assert.equal(reads, 0)
+    state.start(touch())
+    state.move(touch(4))
+    state.end(touch(4, true))
+    assert.equal(reads, 1)
+    assert.equal(state.feedbackStyle.value.borderRadius, '8px')
+    assert.equal(state.resolvedRootStyle.value.overflow, 'hidden')
+    props.rootStyle = undefined
+    props.rootClass = ''
+    await nextTick()
+    assert.deepEqual(state.feedbackStyle.value, {})
+    assert.deepEqual(state.resolvedRootStyle.value, {})
+})
+
 test('卡片移开后恢复自身底色，切换玻璃、主题或禁用都会结束按压', async t => {
     const targets = new Set(['APP', 'APP-IOS', 'CARD_TEST'])
-    const { state, props } = await mount(t, card, { ...cardProps }, {}, {}, targets)
+    const { state, props } = await mount(t, card, { ...cardProps }, lifecycle, {}, targets)
     const theme = (await import(mioSource('utils/mio/theme.ts', targets))).useMioTheme()
     assert.ok(state.start(touch()))
     assert.equal(state.pressedClass.value, 'mio-pressed-block')
@@ -108,7 +187,7 @@ test('Android 行和卡片只发送热点与系统 ARGB，取消、正常松手�
     row.state.end(touch(0, true))
     row.unmount()
     theme.isDark = true
-    const block = await mount(t, card, { ...cardProps }, {}, {}, targets)
+    const block = await mount(t, card, { ...cardProps }, lifecycle, {}, targets)
     block.state.rippleEl.value = layer
     assert.ok(block.state.start(touch()))
     block.state.end(touch(0, true))
@@ -118,6 +197,31 @@ test('Android 行和卡片只发送热点与系统 ARGB，取消、正常松手�
     assert.deepEqual(calls, [
         [20, 30, '#33000000'], true, [20, 30, '#33ffffff'], false, [20, 30, '#33ffffff'], true
     ])
+})
+
+test('Android 卡片动态切到必要动效会中断系统波纹，后续只使用即时底色', async t => {
+    const { state, props, events } = await mount(t, card, { ...cardProps }, lifecycle, {}, android(t))
+    const calls = []
+    state.rippleEl.value = {
+        press() { calls.push('press'); return true },
+        release(cancel) { calls.push(cancel ? 'cancel' : 'release') }
+    }
+    state.start(touch())
+    assert.equal(state.pressedClass.value, '')
+    props.essential = true
+    await nextTick()
+    state.onClick()
+    assert.deepEqual(events, [])
+    state.start(touch())
+    assert.equal(state.pressedClass.value, 'mio-pressed-block')
+    state.end(touch(0, true))
+    state.onClick()
+    assert.deepEqual(events, [['click']])
+    props.essential = false
+    await nextTick()
+    state.start(touch())
+    state.end(touch(0, true))
+    assert.deepEqual(calls, ['press', 'cancel', 'press', 'release'])
 })
 
 test('Android 必要动效不申请波纹，开启后回收立即释放系统触点', async t => {
@@ -674,12 +778,12 @@ test('自定义行和卡片保留行内底色，交互玻璃不叠加普通反�
     row.props.rootClass = ''
     await nextTick()
     assert.equal(row.state.hoverClass.value, 'mio-pressed-row')
-    const glass = await mount(t, card, { ...cardProps, active: true, interactive: true })
+    const glass = await mount(t, card, { ...cardProps, active: true, interactive: true }, lifecycle)
     assert.equal(glass.state.start(touch()), false)
     assert.equal(glass.state.pressedClass.value, '')
     glass.state.onClick()
     assert.deepEqual(glass.events, [['click']])
-    const surface = await mount(t, card, { ...cardProps, rootStyle: ['border-radius:13px;', { backgroundColor: '#000' }] }, {}, {}, android(t))
+    const surface = await mount(t, card, { ...cardProps, rootStyle: ['border-radius:13px;', { backgroundColor: '#000' }] }, lifecycle, {}, android(t))
     const args = []
     surface.state.rippleEl.value = { press(...params) { args.push(params); return true }, release() {} }
     surface.state.start(touch())

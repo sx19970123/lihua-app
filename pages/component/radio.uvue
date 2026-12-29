@@ -84,7 +84,7 @@
 							<mio-space direction="vertical" align="stretch" gap="sm">
 								<mio-card v-for="option in deliveryOptions" :key="option.value"
 									selectable :selected="isSelected(option.value)"
-									:hover="!groupDisabled" @click="toggle(option.value)">
+									:radius="MIO_RADIUS_MD" :disabled="groupDisabled" hover @click="toggle(option.value)">
 									<text class="mio-t-base" :class="groupDisabled ? 'mio-c-disabled' : 'mio-c-emphasis'">
 										{{ option.label }}
 									</text>
@@ -113,6 +113,7 @@
 
 <script setup lang="ts">
 import type { RadioValue } from '@/components/mio-radio/types'
+import { MIO_RADIUS_MD } from '@/utils/mio/tokens'
 
 const checked = ref(false)
 const selected = ref<RadioValue | null>('system')

@@ -1,107 +1,128 @@
 <template>
-	<!-- #ifdef APP-IOS -->
-	<glass-effect-view v-if="active" class="mio-card-shell mio-card-shell-glass" glass-style="regular"
-		:class="rootClass" :style="resolvedRootStyle" :interactive="interactive" :tint-color="tintColor">
-		<view class="mio-card-shell" @click="onClick"
-			@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
-			<view v-if="pressedClass" class="mio-drawable-ripple-layer" :class="pressedClass" />
+	<view class="mio-card-shell"
+		<!-- #ifdef APP -->
+		ref="shell"
+		<!-- #endif -->
+		<!-- #ifdef WEB -->
+		@pointerdown="press.pointerDown" @pointermove="press.pointerChange" @pointerup="press.pointerChange"
+		@pointerleave="press.pointerChange" @pointercancel="press.pointerChange"
+		<!-- #endif -->
+		:class="[surfaceClass, rootClass]" :style="resolvedRootStyle" @click="onClick"
+		@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
+		<!-- #ifdef APP-IOS -->
+		<!-- 玻璃原生宿主无法沿圆角画描边。外壳负责统一轮廓，玻璃只接管形变。 -->
+		<glass-effect-view v-if="active" class="mio-card-glass mio-overflow-visible" glass-style="regular"
+			:style="feedbackStyle" :interactive="glassInteractive" :tint-color="tintColor">
+			<view v-if="coverMode" class="mio-card-cover" :style="coverStyle"><slot name="cover" /></view>
+			<view v-show="feedback" class="mio-drawable-ripple-layer mio-card-feedback"
+				:class="pressedClass" :style="feedbackStyle" />
 			<slot />
-		</view>
-	</glass-effect-view>
-	<view v-else class="mio-card-shell mio-card-shell-plain"
-		:class="[selectionClass, rootClass]" :style="resolvedRootStyle" @click="onClick"
-		@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
-		<view v-if="pressedClass" class="mio-drawable-ripple-layer" :class="pressedClass" />
-		<slot />
-	</view>
-	<!-- #endif -->
-	<!-- #ifndef APP-IOS -->
-	<view class="mio-card-shell mio-card-shell-plain"
-		:class="[selectionClass, rootClass]" :style="resolvedRootStyle" @click="onClick"
-		@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch">
+		</glass-effect-view>
+		<template v-else>
+		<!-- #endif -->
+		<!-- 反馈层绘制在封面上、正文下，纯图片卡片也能看到按压。 -->
+		<view v-if="coverMode" class="mio-card-cover" :style="coverStyle"><slot name="cover" /></view>
 		<!-- #ifdef APP-ANDROID -->
-		<view v-if="hover" ref="rippleEl" :flatten="false" class="mio-drawable-ripple-layer" :class="pressedClass" />
+		<!-- 原生波纹使用矩形宿主，只裁剪反馈层，插槽与裁剪层平级。 -->
+		<view v-if="feedback" class="mio-drawable-ripple-layer mio-card-feedback" :class="pressedClass" :style="feedbackStyle">
+			<view v-if="!essential" ref="rippleEl" :flatten="false" class="mio-drawable-ripple-layer" />
+		</view>
 		<!-- #endif -->
-		<!-- #ifndef APP-ANDROID -->
-		<view v-if="pressedClass" class="mio-drawable-ripple-layer" :class="pressedClass" />
+		<!-- #ifdef APP-IOS -->
+		<!-- 保持反馈节点稳定，避免外壳底色盖住动态插入的反馈和卡头。 -->
+		<view v-show="feedback" class="mio-drawable-ripple-layer mio-card-feedback"
+			:class="pressedClass" :style="feedbackStyle" />
+		<!-- #endif -->
+		<!-- #ifndef APP-ANDROID || APP-IOS -->
+		<view v-if="pressedClass" class="mio-drawable-ripple-layer mio-card-feedback"
+			:class="pressedClass" :style="feedbackStyle" />
 		<!-- #endif -->
 		<slot />
+		<!-- #ifdef APP-IOS -->
+		</template>
+		<!-- #endif -->
 	</view>
-	<!-- #endif -->
 </template>
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
-	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
-	import { normalizeStyleObject, surfaceBackground } from '@/utils/mio/components/style'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
+	import { surfaceBackground } from '@/utils/mio/components/style'
+	import { useCardOutline } from '../core/outline'
+	import { useCardPress } from '../core/press'
 
 	defineOptions({ externalClasses: ['root-class'] })
 
 	const props = defineProps<{
+		/** 使用原生玻璃外壳。 */
 		active: boolean
+		/** 请求原生玻璃按压形变。 */
 		interactive: boolean
+		/** 玻璃着色。 */
 		tintColor: string
-		// 是否开启卡片按压反馈。
+		/** 开启卡片按压反馈。 */
 		hover: boolean
-		// 为可选卡片保留描边宽度。
+		/** 禁用整卡操作。 */
+		disabled: boolean
+		/** 仅使用即时按压底色。 */
+		essential: boolean
+		/** 为可选卡片保留描边宽度。 */
 		selectable: boolean
-		// 高亮可选卡片的描边。
+		/** 高亮可选卡片的描边。 */
 		selected: boolean
-		// 应用到当前显示外壳的类名。
+		/** 仅切换最外层的裁剪。 */
+		overflowVisible: boolean
+		/** 卡片圆角半径（px）。 */
+		radius?: number
+		/** 只有封面时，封面四角都贴合外壳。 */
+		coverMode?: 'top' | 'full'
+		/** 当前外壳的外部类。 */
 		rootClass?: string
-		// 应用到当前显示的外壳。
+		/** 当前外壳的行内样式。 */
 		rootStyle?: StyleValue
 	}>()
-
-	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-	const selectionClass = computed(() => ({
-		'mio-card-shell-selectable': props.selectable,
-		'mio-card-shell-selected': props.selectable && props.selected
-	}))
-
-	const { pressedClass, rippleEl, start, move, end, cancelTouch, cancel } = usePressFeedback({
-		type: 'block',
-		disabled: () => !props.hover || (props.active && props.interactive),
-		background: () => surfaceBackground(resolvedRootStyle.value)
-	})
-	watch(() => props.active, cancel)
-
 	const emit = defineEmits<{
-		// 转发当前表面的点击。
+		/** 转发整卡轻点。 */
 		(e: 'click'): void
 	}>()
+	const surfaceClass = computed(() => ({
+		'mio-overflow-visible': props.overflowVisible,
+		'mio-card-clipped': !props.overflowVisible,
+		'mio-card-shell-plain': !props.active,
+		'mio-card-shell-selectable': !props.active && props.selectable,
+		'mio-card-shell-selected': !props.active && props.selectable && props.selected
+	}))
+	const { resolvedRootStyle, feedbackStyle, coverStyle, readRadius,
+		// #ifdef APP
+		shell
+		// #endif
+	} = useCardOutline(props)
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const press = useCardPress(props, hidden, () => surfaceBackground(resolvedRootStyle.value), readRadius)
+	const { interactive: glassInteractive, feedback, pressedClass, rippleEl, start, move, end, cancelTouch } = press
 
-	// 点击回调保持各端相同。
-	const onClick = () => {
-		emit('click')
+	/** 独立操作、拖动和禁用期间不提交整卡点击。 */
+	function onClick(event?: UniPointerEvent) {
+		if (press.canClick(event)) emit('click')
 	}
 </script>
 
 <style lang="scss">
-	.mio-card-shell {
+	@import '@/styles/mio/overflow-visible.scss';
+
+	.mio-card-shell, .mio-card-glass {
 		position: relative;
 		flex-direction: column;
 		border-radius: var(--mio-radius);
-		overflow: hidden;
 	}
 
-	.mio-card-shell-glass {
-		overflow: visible;
-	}
-
-	.mio-card-shell-plain {
-		background-color: var(--mio-emphasis-bg);
-	}
-
-	.mio-card-shell-selectable {
-		border: 1px solid var(--mio-fourth-color);
-	}
-
-	.mio-card-shell-selected {
-		border-color: var(--mio-primary);
-	}
+	.mio-card-glass { flex-grow: 1; }
+	.mio-card-clipped, .mio-card-feedback, .mio-card-cover { overflow: hidden; }
+	.mio-card-feedback, .mio-card-cover { border-radius: var(--mio-radius); }
+	.mio-card-shell-plain { background-color: var(--mio-emphasis-bg); }
+	.mio-card-shell-selectable { border: 1px solid var(--mio-fourth-color); }
+	.mio-card-shell-selected { border-color: var(--mio-primary); }
 
 	@import '@/styles/mio/press.scss';
 	@import '@/styles/mio/drawable-ripple.scss';
-
 </style>

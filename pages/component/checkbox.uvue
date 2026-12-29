@@ -149,7 +149,7 @@
 							<mio-space direction="vertical" align="stretch" gap="sm">
 								<mio-card v-for="option in notificationOptions" :key="option.value"
 									selectable :selected="isSelected(option.value)"
-									hover @click="toggle(option.value)">
+									:radius="MIO_RADIUS_MD" hover @click="toggle(option.value)">
 									<text class="mio-t-base mio-c-emphasis">{{ option.label }}</text>
 									<text class="mio-t-sm mio-c-secondary">{{ option.description }}</text>
 								</mio-card>
@@ -164,6 +164,7 @@
 
 <script setup lang="ts">
 	import type { CheckboxSize } from '@/components/mio-checkbox/types'
+	import { MIO_RADIUS_MD } from '@/utils/mio/tokens'
 
 	const playChecked = ref<boolean>(true)
 	const playSize = ref<string>('default')

@@ -20,6 +20,7 @@ import type { DividerConfig } from '@/components/mio-divider/types'
 import type { SpaceConfig } from '@/components/mio-space/types'
 import type { ListConfig } from '@/components/mio-list/types'
 import type { ListItemConfig } from '@/components/mio-list-item/types'
+import type { CardConfig } from '@/components/mio-card/types'
 import type { MaskConfig } from '@/components/mio-mask/types'
 import type { MenuConfig } from '@/components/mio-menu/types'
 import type { SheetConfig } from '@/components/mio-sheet/types'
@@ -56,6 +57,7 @@ export interface MioComponentConfig {
 	space?: WithPlatform<SpaceConfig>
 	list?: WithPlatform<ListConfig>
 	listItem?: WithPlatform<ListItemConfig>
+	card?: WithPlatform<CardConfig>
 	mask?: WithPlatform<MaskConfig>
 	menu?: WithPlatform<MenuConfig>
 	sheet?: WithPlatform<SheetConfig>
