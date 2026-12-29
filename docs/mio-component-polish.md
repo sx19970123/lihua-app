@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。[第九批菜单与预览](#第九批-菜单与预览)已补测 36 PopoverTrigger 的长按时长与空菜单反馈，接下来核对 37 ButtonMenu、38 ContextMenu 和组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
+**[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。[第九批菜单与预览](#第九批-菜单与预览)已完成 [36 PopoverTrigger](#popovertrigger-长按触发器) 的代码复查和独立示例回归，接下来核对 37 ButtonMenu、38 ContextMenu 和组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
 01～17 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
 
@@ -513,7 +513,7 @@
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 36 [`popover-trigger`](../components/mio-popover-trigger/mio-popover-trigger.uvue) | 轻点身份、滚动让位、空菜单反馈和 Android 预排版 | 原卡按剩余时间浮起、回落反向和预览接手 | `disabled`、`motion`、`haptic`、`holdDuration` | [待验证](#popovertrigger-长按触发器) · Codex-Popover · 2026-12-29 |
+| 36 [`popover-trigger`](../components/mio-popover-trigger/mio-popover-trigger.uvue) | 轻点身份、滚动让位、空菜单反馈和 Android 预排版 | 原卡按剩余时间浮起、回落反向和预览接手 | `disabled`、`motion`、`haptic`、`holdDuration` | [待验证](#popovertrigger-长按触发器)（真机与 ContextMenu 联测） · Codex-Popover · 2026-12-29 |
 | 37 [`button-menu`](../components/mio-button-menu/mio-button-menu.uvue) | 空菜单、加载和原生回退 | [触发按钮已核对](#button-按钮) | 复用 Button 的默认配置，显式属性优先 | [菜单待核对](#菜单与预览) |
 | 38 [`context-menu`](../components/mio-context-menu/mio-context-menu.uvue) | 预览位置与操作取消 | 核对预览和菜单联动 | 内容宽度与撤销 | [待核对](#菜单与预览) |
 
@@ -732,7 +732,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
 | [`popover`](#popover-弹出层) | 27.2 模拟器核对改宽、移位、玻璃预览与原卡恢复 | 字节码编译通过，脚本覆盖原卡交接 | 字节码编译通过，待实测 | Chrome 159 核对明暗窄屏、滚动、逐级返回与延迟关闭 | 编译及 WXML、WXSS 检查通过，待实测 |
-| [`popover-trigger`](#popovertrigger-长按触发器) | 27.2 模拟器核对轻点、玻璃预览、选中归位、禁用与必要动效 | 字节码编译通过，脚本覆盖慢量测和预排版撤销 | 字节码编译通过，待实测 | Chrome 159 核对触摸、鼠标、滑选、滚动让位、系统减少动效与后台恢复 | 编译及 WXML、WXS、WXSS 检查通过，待实测 |
+| [`popover-trigger`](#popovertrigger-长按触发器) | 27.2 模拟器核对轻点、玻璃预览、选中归位、禁用、必要动效与原卡裁剪 | 字节码编译通过，脚本覆盖慢量测和预排版撤销 | 字节码编译通过，待实测 | Edge 159 核对两种渲染模式的时长、圆角与恢复，Chrome 159 核对滑选、滚动让位、系统减少动效与后台恢复 | 模板与样式编译通过，脚本核对 WXS 拦截与释放，待实测 |
 | [`menu`](#menu-异步加载) | 27.2 模拟器核对混排、同高、零时长和中途重载 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | Edge 159 核对独立菜单、混排、子面板和减少动效 | 开发者工具 3.18.1 核对揭示高度、滑选恢复和上方弹层定位 |
 | `button-menu` | 27.2 模拟器核对原生按钮、长标题、加载和回退 | 15 模拟器核对[窄列锚点](../skills/cross-platform-pitfalls/references/android.md#窄列里的按钮菜单超出屏幕)、加载、展开与选择 | 已编译，待实测 | Edge 159 核对配置、长标题、选项和锚点 | 已编译，待实测 |
 | `context-menu` | 待 | 待 | 待 | 待 | 待 |
@@ -743,7 +743,11 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 **2026-12-29 第九批复测**　自绘长按默认 700ms，支持 [`holdDuration`](./mio-ui.md#长按预览)。[配置回归](../scripts/mio-tests/config-popover-trigger.mjs)核对改档、逐层撤销和预排版交接。浮起前仅询问宿主当前条目能否预览，[空菜单](../scripts/mio-tests/native-context-menu.mjs)保留轻点，长按不启动浮起、量测或轻震。加载占位仍允许打开。选项渲染和长菜单滚动由 Menu 与 Popover 处理。
 
-全库 2134 项、配置类型和两种包依赖检查通过。HBuilderV 5.41 Alpha 源码工程通过 iOS、Android、鸿蒙 Vapor 字节码、微信和 Web VDOM 编译。Edge 模拟触屏在 320px、375px 各切换 500、600、700ms，六次均在设定时间后出现预览，原卡隐藏，关闭后恢复。App 与微信本轮只编译，真机手感待复测。
+- **手势与异常**　按下时确定截止时间，浮起、预排版和确认共用该时间。[普通弹层缺少预览插槽](../scripts/mio-tests/popover.mjs)时原卡不浮起，量测从 1 次降至 0 次。宿主检查抛错时放弃本次长按，下次可重试。[iOS 桥接用例](../scripts/mio-tests/native-context-menu.mjs)模拟离页和系统收起菜单后缺少松手事件。清除旧触点后，复用同一触点编号的自绘轻点只触发一次点击，不再误开菜单。
+- **Web**　Edge 159 模拟触摸，VDOM 和 Vapor 各在 320px、375px 切换 500、600、700ms，12 次均在设定时间后打开，关闭后原卡恢复。独立示例的[外部类圆角](../skills/cross-platform-pitfalls/references/web.md#外部类设置的圆角在长按浮起时消失)与行内圆角在浮起时均保持 24px。依次开关 3 张卡，其他卡片没有样式写入，回落后再观察 230ms 也没有新增写入。
+- **示例外观**　两种 Web 渲染模式均在 320px 暗色与 375px 浅色核对「大圆角」和「淡化原卡」的单开、同时开启与撤销。两项都开时，原卡和预览同为 32px 圆角。预览接手后原卡透明度从 0.85 降至 0，关闭后恢复到 0.85。
+- **iOS 与微信**　iPhone 17e / iOS 27.2 模拟器标准基座核对独立包自绘路径。外部类和行内样式均保留圆角，两次长按均打开对应预览并恢复。无预览的卡片长按不增加点击次数，随后轻点正常。微信通过 WXML、WXS 和 WXSS 编译，离线模拟触摸核对长按前放行、确认后拦截，以及松手、取消、量测超时、离页和卸载后的释放。游客 AppID 未通过开发者工具校验，未做工具内运行验证。
+- **检查范围**　相关回归 268 项，全库 2139 项、配置类型和两种包的依赖检查通过。HBuilderV 5.41 Alpha 源码工程与独立安装示例均通过 iOS、Android、鸿蒙 Vapor 字节码、微信和 Web VDOM、Vapor 编译。真机滚动让位、原卡交接、触感和 iOS 原生菜单中断恢复留到 ContextMenu 联测。未实测温升与功耗。
 
 **2026-12-27 首轮记录**
 

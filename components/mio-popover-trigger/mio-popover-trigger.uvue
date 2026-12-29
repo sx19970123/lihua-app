@@ -53,10 +53,15 @@
 	)
 	const { hidden, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
 	const sourceStyle = computed(() => normalizeStyleObject(props.rootStyle))
-	const rootStyle = computed(() => {
-		if (hidden.value) return { ...sourceStyle.value, opacity: 0 }
-		return lifting.value ? { ...sourceStyle.value, overflow: 'visible' } : sourceStyle.value
-	})
+
+	/** Web 的行内样式不包含外部类，按下后再读取生效的裁剪。 */
+	function readClipStyle(node: UniElement | null) {
+		// #ifdef WEB
+		if (node != null && typeof getComputedStyle === 'function') return getComputedStyle(node as unknown as Element)
+		// #endif
+		return node?.style
+	}
+
 	// 外壳始终按原尺寸量测，浮起时让圆角裁剪跟着内容一起放大。
 	const liftClip = computed(() => {
 		if (!lifting.value) return null
@@ -64,14 +69,18 @@
 		let radius = style.borderRadius ?? style['border-radius']
 		let overflow = style.overflow
 		// 在外壳解除裁剪前读取一次，回落时沿用同一轮廓。
-		if (props.rootClass) {
+		if (props.rootClass && (radius == null || overflow == null)) {
 			try {
-				const css = anchor.value?.style
+				const css = readClipStyle(anchor.value)
 				radius ??= css?.getPropertyValue('border-radius')
 				overflow ??= css?.getPropertyValue('overflow')
 			} catch { /* 部分平台只能读取内联样式。 */ }
 		}
 		return { ...(radius ? { borderRadius: radius } : {}), overflow: overflow || 'visible' }
+	})
+	const rootStyle = computed(() => {
+		if (hidden.value) return { ...sourceStyle.value, opacity: 0 }
+		return liftClip.value != null ? { ...sourceStyle.value, overflow: 'visible' } : sourceStyle.value
 	})
 	const contentStyle = computed(() => {
 		return { transform: 'scale(' + motion.scale() + ')', ...liftClip.value }
@@ -86,13 +95,19 @@
 <!-- #endif -->
 
 <style lang="scss" scoped>
+	/* #ifndef WEB */
 	.mio-popover-trigger {
 		overflow: visible;
-		/* #ifdef WEB */
+	}
+	/* #endif */
+	/* #ifdef WEB */
+	/* 默认外壳的选择器权重低于调用方的局部裁剪类。 */
+	:global(.mio-popover-trigger) {
+		overflow: visible;
 		user-select: none;
 		-webkit-touch-callout: none;
-		/* #endif */
 	}
+	/* #endif */
 	.mio-popover-trigger-content {
 		overflow: visible;
 	}

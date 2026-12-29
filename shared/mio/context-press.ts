@@ -84,10 +84,14 @@ export function useContextPress(props: { popover: object, value: unknown, rootSt
 
 	return {
 		start(point: UniTouch) {
+			// 原生菜单收起时可能缺少松手事件，本次回退自绘前先清掉旧触点。
+			pressed = null
 			if (!binding?.start(props.value, previewRadius())) return false
 			pressed = { id: point.identifier, x: point.screenX ?? point.clientX, y: point.screenY ?? point.clientY }
 			return true
 		},
+		// 宿主负责收起原生菜单，触发器只丢弃未结束的触点。
+		suspend() { pressed = null },
 		move,
 		end(event: UniTouchEvent) {
 			if (pressed == null || !touchHasEnded(event, pressed.id)) return false

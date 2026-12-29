@@ -2,6 +2,12 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 外部类设置的圆角在长按浮起时消失
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，Mio UI 独立安装，Web VDOM 和 Vapor 发行版，macOS 无头 Edge 159，375 × 790 模拟触摸。给 [PopoverTrigger](../../../components/mio-popover-trigger/mio-popover-trigger.uvue) 的 `root-class` 设置 `border-radius: 24px` 和 `overflow: hidden`。外壳的默认作用域规则可能覆盖调用方的裁剪。即便静止时已正确裁剪，浮起后内层仍读到 `0px` 和 `visible`。同样的规则改用 `root-style` 则正常。
+
+Web 的 `element.style` 只反映行内声明。降低外壳默认样式的选择器权重，浮起前用 `getComputedStyle` 补齐外部类提供的圆角和裁剪，再放开外壳。两种渲染模式复测，浮起时内层均为 `24px` 和 `hidden`，回落后由外壳恢复裁剪。[回归用例](../../../scripts/mio-tests/popover-trigger.mjs)验证整轮只读取一次，行内样式已给全时跳过读取。移动 Safari 和 Android 浏览器真机待测。
+
 ## 5.41 Web Vapor 能滚动和分页，下拉不触发刷新
 
 2026-12-28，HBuilderV 5.41.2026122701-alpha，同一份源码分别构建 Web VDOM 和 Vapor 发行版。macOS 无头 Edge 159.0.4402.72，390 × 844，DPR 2，模拟单指触摸。列表停在顶部，从视口内下拉 280px，分 15 次移动，松手后等 1.35s，读取示例数据。

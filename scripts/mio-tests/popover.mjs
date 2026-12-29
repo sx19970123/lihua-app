@@ -722,6 +722,20 @@ test('无 preview 插槽时拒绝长按请求，普通锚点不受影响', async
     props.controller = controller
     await flush()
     assert.equal(controller.open(card('a')), false)
+    const trigger = await mount(t, 'popover-trigger', { popover: controller, value: 1 }, {
+        onPageShow() {}, onPageHide() {}
+    })
+    const read = t.mock.fn(async () => box(10, 60, 90, 80))
+    trigger.state.anchor.value = { getBoundingClientRectAsync: read }
+    const finger = { identifier: 1, screenX: 20, screenY: 80 }
+    trigger.state.onTouchStart({ touches: [finger], changedTouches: [finger] })
+    t.mock.timers.tick(100)
+    const lifting = trigger.state.lifting.value
+    t.mock.timers.tick(600)
+    await flush()
+    trigger.state.onTouchEnd({ touches: [], changedTouches: [finger] })
+    trigger.state.onClick()
+    assert.deepEqual([lifting, read.mock.callCount(), trigger.events], [false, 0, []])
     props.controller = undefined
     await flush()
     state.open()

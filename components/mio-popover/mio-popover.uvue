@@ -189,6 +189,7 @@
 	// 控制器切换或宿主销毁时回收旧请求，原卡片不会继续隐藏。
 	const host: MioPopoverHost = {
 		...ctx.host,
+		canPreview: () => slots.preview != null,
 		// #ifdef APP-ANDROID
 		prepare: next => slots.preview != null && ctx.prepare(next),
 		// #endif

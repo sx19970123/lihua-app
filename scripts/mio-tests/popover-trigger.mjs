@@ -107,6 +107,39 @@ test('Web 禁用长按仍取消鼠标拖动，普通左键可点击且失焦即�
     assert.equal(reads(), 0)
 })
 
+test('宿主检查预览时抛错后放弃长按，不影响下一次轻点和重试', async t => {
+    const { state, popover, detach, reads, pulses, events, requests } = await fixture(t)
+    detach()
+    let fail = true
+    const warning = t.mock.method(console, 'warn', () => {})
+    popover.attach({
+        canPreview() {
+            if (fail) throw new Error('unavailable')
+            return true
+        },
+        open(request) { requests.push(request); return true },
+        close() {}, cancel() {}
+    })
+    state.onTouchStart(touch())
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(600)
+    state.onTouchEnd(lift())
+    state.onClick()
+    await flush()
+    assert.equal(warning.mock.callCount(), 1)
+    assert.equal(reads(), 0)
+    assert.deepEqual(events, [])
+    fail = false
+    state.onTouchStart(touch())
+    state.onTouchEnd(lift())
+    state.onClick()
+    state.onTouchStart(touch())
+    t.mock.timers.tick(holdMs)
+    await flush()
+    assert.deepEqual(events, [['click', requests[0].value]])
+    assert.deepEqual(pulses, ['light'])
+})
+
 test('Android 原卡预读跨过确认时刻，沿用在途读数和首指滑选，只打开及轻震一次', async t => {
     const { state, popover, detach, requests, pulses } = await fixture(t, true, new Set(['APP', 'APP-ANDROID']))
     const pending = Promise.withResolvers()
@@ -298,6 +331,45 @@ test('Web 只阻止长按松手后落在预览上的合成点击，提前松手�
     state.onTouchEnd(up)
     assert.equal(prevented, 1)
     assert.equal(state.hidden.value, true)
+})
+
+test('Web 从外部类读取原卡裁剪，浮起和回落共用一次读数，内联样式优先', async t => {
+    const { state, props, reads } = await fixture(t, true, new Set(['WEB']))
+    const original = globalThis.getComputedStyle
+    const css = { 'border-radius': '24px', overflow: 'hidden' }
+    const lookup = t.mock.fn(() => ({ getPropertyValue: key => css[key] }))
+    globalThis.getComputedStyle = lookup
+    t.after(() => {
+        if (original === undefined) delete globalThis.getComputedStyle
+        else globalThis.getComputedStyle = original
+    })
+    props.rootClass = 'clip'
+    await flush()
+    state.onTouchStart(touch())
+    t.mock.timers.tick(99)
+    assert.equal(lookup.mock.callCount(), 0)
+    t.mock.timers.tick(1)
+    assert.equal(state.rootStyle.value.overflow, 'visible')
+    // 外壳解除裁剪后，内层仍沿用浮起前的圆角和裁剪。
+    css.overflow = 'visible'
+    for (const ms of [48, 120, 180]) {
+        t.mock.timers.tick(ms)
+        assert.equal(state.contentStyle.value.borderRadius, '24px')
+        assert.equal(state.contentStyle.value.overflow, 'hidden')
+    }
+    state.onTouchEnd(lift())
+    t.mock.timers.tick(64)
+    assert.equal(state.contentStyle.value.overflow, 'hidden')
+    t.mock.timers.tick(100)
+    assert.equal(state.rootStyle.value.overflow, undefined)
+    assert.equal(state.contentStyle.value.borderRadius, undefined)
+    props.rootStyle = { borderRadius: '12px', overflow: 'hidden' }
+    await flush()
+    state.onTouchStart(touch())
+    t.mock.timers.tick(160)
+    assert.equal(state.contentStyle.value.borderRadius, '12px')
+    assert.equal(lookup.mock.callCount(), 1)
+    assert.equal(reads(), 0)
 })
 
 test('长按量测原始外壳，松手保留放大比例，隐藏时保留占位，副本退回后恢复原尺寸', async t => {

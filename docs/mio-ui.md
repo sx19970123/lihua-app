@@ -960,9 +960,9 @@ function actions(item: Series): MioMenuOptions {
 
 `mio-popover-trigger` 随 Mio UI 发布。它负责识别轻点和长按，把原卡位置、当前缩放和首指移动交给 `mio-popover`。只需要点击打开面板时，直接使用 [Popover 的 `#anchor`](#普通弹出层与动态锚点)。
 
-[长按预览示例](../pages/component/popover-trigger.uvue)只演示卡片浮起、拖动和回弹。卡片下方显示只读的剩余集数。切换到[长按菜单](../pages/component/context-menu.uvue)后，长按卡片会同时显示预览和操作菜单。
+[长按预览示例](../pages/component/popover-trigger.uvue)演示卡片浮起、拖动和回弹。卡片下方显示只读的剩余集数。切换到[长按菜单](../pages/component/context-menu.uvue)后，长按卡片会同时显示预览和操作菜单。
 
-页面创建一次控制器，循环里只放触发器，循环外放一个弹出层。预览和列表复用[同一个卡片组件](../pages/component/demo-series-card.uvue)，保持尺寸和内容一致。独立安装后从包内导入控制器。
+页面创建一次控制器，循环里只放触发器，循环外放一个弹出层。预览和列表复用[同一个卡片组件](../pages/component/demo-series-card.uvue)，保持尺寸和内容一致。若弹出层未提供 `#preview`，触发器仍响应轻点，长按不会放大原卡、打开面板或触发轻震。独立安装后从包内导入控制器。
 
 ```ts
 import { usePopover } from '@/uni_modules/mio-ui/components/mio-popover/popover'
@@ -986,7 +986,9 @@ const popover = usePopover<Series>()
 </mio-popover>
 ```
 
-**触发器的配置**　通过 [`createMio` 或局部 Provider](#应用与局部配置) 设置 `popoverTrigger: { holdDuration: 600, disabled: false, motion: 'full', haptic: true }`。实例属性优先，撤销后恢复继承。`popover`、`value`、`root-class` 和 `root-style` 由每张卡片提供。根样式作用于保留占位的外壳，内部内容单独缩放。
+**卡片外观**　`root-class` 和 `root-style` 作用于保留占位的外壳，内部内容单独缩放。在示例底部打开「大圆角」，外部类同时用于触发器和 `#preview` 中的卡片，使两者交接时轮廓一致。「淡化原卡」只设置触发器的行内透明度，预览仍清晰显示。
+
+**触发器的配置**　通过 [`createMio` 或局部 Provider](#应用与局部配置) 设置 `popoverTrigger: { holdDuration: 600, disabled: false, motion: 'full', haptic: true }`。实例属性优先，撤销后恢复继承。`popover`、`value`、`root-class` 和 `root-style` 由每张卡片提供。
 
 | 属性 | 默认值 | 作用 |
 | --- | --- | --- |

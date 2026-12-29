@@ -37,7 +37,8 @@
 			<mio-config-provider :config="config">
 				<view class="series-grid">
 					<view v-for="item in series" :key="item.title" class="series-cell">
-						<mio-popover-trigger :popover="popover" :value="item">
+						<mio-popover-trigger :popover="popover" :value="item"
+							:root-class="cardClass" :root-style="dimmed ? dimStyle : undefined">
 							<demo-series-card :item="item" />
 						</mio-popover-trigger>
 					</view>
@@ -45,7 +46,9 @@
 
 				<mio-popover :controller="popover" :content-width="0" :glass="{ enabled: true }">
 					<template #preview="{ value }">
-						<demo-series-card v-if="isSeries(value)" :item="value" />
+						<view v-if="isSeries(value)" :class="cardClass">
+							<demo-series-card :item="value" />
+						</view>
 					</template>
 					<template #default="{ value }">
 						<view v-if="isSeries(value)" class="series-caption">
@@ -54,6 +57,18 @@
 					</template>
 				</mio-popover>
 			</mio-config-provider>
+
+			<view class="demo-section series-settings">
+				<text class="mio-t-lg mio-c-emphasis mio-w-bold">卡片外观</text>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">大圆角（root-class）</text>
+					<mio-switch v-model="rounded" />
+				</view>
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">淡化原卡（root-style）</text>
+					<mio-switch v-model="dimmed" />
+				</view>
+			</view>
 		</view>
 	</view>
 </template>
@@ -83,6 +98,12 @@
 	const feedback = computed(() => settings.value.haptic ?? inherited.get('haptic') ?? true)
 	const duration = computed(() => String(settings.value.holdDuration ?? inherited.get('holdDuration') ?? 700))
 	const durations = ['500', '600', '700']
+
+	// 预览插槽沿用原卡的圆角，透明度只作用于列表中的原卡。
+	const rounded = ref(false)
+	const dimmed = ref(false)
+	const cardClass = computed(() => rounded.value ? 'series-rounded' : undefined)
+	const dimStyle = { opacity: 0.85 }
 
 	const series = [
 		{ title: '群青列车', color: '#4063b8', city: true, watched: 8, total: 12, favorite: true },
@@ -135,5 +156,9 @@
 		width: 48%;
 		margin-top: var(--mio-gap-lg);
 		overflow: visible;
+	}
+	.series-rounded {
+		border-radius: 32px;
+		overflow: hidden;
 	}
 </style>

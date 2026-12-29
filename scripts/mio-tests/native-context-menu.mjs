@@ -17,10 +17,13 @@ async function fixture(t, menuOptions, overrides = {}) {
     const bindings = new Map(), presses = [], updates = [], ends = [], dismissed = [], fallback = []
     let hide
     async function trigger(value) {
-        const card = await mount(t, 'popover-trigger', { popover: controller, value }, { onPageHide() {}, onPageShow() {} })
+        let suspend, resume
+        const card = await mount(t, 'popover-trigger', { popover: controller, value }, {
+            onPageHide(fn) { suspend = fn }, onPageShow(fn) { resume = fn }
+        })
         card.state.anchor.value = { getBoundingClientRectAsync: async () => ({ left: 10, top: 120, width: 180, height: 140 }) }
         await nextTick()
-        return card
+        return { ...card, suspend, resume }
     }
     const first = await trigger({ id: 1 })
     const context = await mount(t, 'context-menu', { controller, useNative: true, menuOptions }, {
@@ -326,6 +329,32 @@ for (const [name, overrides] of [
         assert.equal(fallback.length, 1)
         controller.close()
         assert.deepEqual(events.map(e => e[0]), ['open', 'close'])
+    })
+}
+
+for (const reason of ['离页', '系统收起菜单']) {
+    test('iOS 原生按压中' + reason + '未收到松手，复用触点编号的自绘轻点不会误开菜单', async t => {
+        const { first, props, presses, fallback, events, hide } = await fixture(t, [{ key: 1, label: '操作' }])
+        first.state.onTouchStart(touch)
+        assert.equal(presses.length, 1)
+        if (reason === '离页') {
+            first.suspend()
+            hide()
+        } else presses[0].send('close')
+        // 带自定义文案的加载行要走自绘，但原生绑定仍保留在这张卡上。
+        props.menuOptions = [{ key: 'pending', loading: true, label: '读取中' }]
+        await nextTick()
+        if (reason === '离页') first.resume()
+        first.state.onTouchStart(touch)
+        first.state.onTouchEnd(lift)
+        first.state.onClick()
+        presses[0].send('open')
+        presses[0].send('close')
+        t.mock.timers.tick(800)
+        await flush()
+        assert.equal(fallback.length, 0)
+        assert.deepEqual(first.events, [['click', first.props.value]])
+        assert.deepEqual(events, [])
     })
 }
 

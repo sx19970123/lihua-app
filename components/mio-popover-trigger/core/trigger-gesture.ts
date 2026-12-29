@@ -32,7 +32,7 @@ type Hold = {
 	preview: ReturnType<typeof createTriggerRequest> | null
 	stop: () => void
 	untrack: () => void
-	lifted: boolean
+	released: boolean
 }
 
 /** 管理一次按压到预览退回的全过程。每个触发器只在按住时启动计时和身份监听。 */
@@ -83,6 +83,9 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 	/** 离页后忽略队列里迟到的触点和点击。 */
 	function suspend() {
 		active = false
+		// #ifdef APP-IOS
+		nativePress.suspend()
+		// #endif
 		dispose()
 	}
 
@@ -115,7 +118,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		if (current !== hold) return
 		clearTimeout(timer)
 		timer = null
-		if (hold.lifted) hold.untrack()
+		if (hold.released) hold.untrack()
 		if (!accepted) release('cancel')
 		else if (feedback.value) haptic('light')
 	}
@@ -130,7 +133,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 	function start(point: Point, id: number | null) {
 		const hold: Hold = {
 			id, x: point.screenX ?? point.clientX, y: point.screenY ?? point.clientY,
-			popover: props.popover, preview: null, lifted: false,
+			popover: props.popover, preview: null, released: false,
 			untrack: trackPopoverHold(props.popover, () => interrupt(hold)),
 			stop: watch([() => props.value, () => props.popover, disabled], dispose, { flush: 'sync' })
 		}
@@ -141,29 +144,37 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		const ms = holdDuration.value
 		const duration = ms != null && ms >= 1 && ms <= 2147483647 ? Math.round(ms) : DEFAULT_HOLD_MS
 		const deadline = Date.now() + duration
+		timer = setTimeout(() => beginLift(hold, deadline), Math.min(LIFT_DELAY_MS, duration))
+	}
+
+	/** 浮起前询问宿主。无预览时不量测，按满时长后仍需拦截补发的点击。 */
+	function beginLift(hold: Hold, deadline: number) {
+		if (current !== hold) return
+		let available = false
+		try {
+			available = hold.popover.canPreview?.(props.value) !== false
+		} catch (error) {
+			console.warn('[mio-popover-trigger] 检查预览失败', error)
+		}
+		if (current !== hold) return
+		// 预排版和正式打开共用按下时确定的截止时间。
+		const confirm = () => {
+			if (current !== hold) return
+			if (available) void activate(hold)
+			else release('cancel')
+		}
+		const left = deadline - Date.now()
+		if (left <= 0) return confirm()
+		if (available) motion.lift(left)
+		if (!available || hold.popover.prepare == null || left <= PREPARE_LEAD_MS) {
+			timer = setTimeout(confirm, left)
+			return
+		}
 		timer = setTimeout(() => {
 			if (current !== hold) return
-			const available = hold.popover.canPreview?.(props.value) !== false
-			if (current !== hold) return
-			// 有无预排版都在同一个截止时间确认。
-			const confirm = () => {
-				if (current !== hold) return
-				if (available) void activate(hold)
-				else release('cancel')
-			}
-			const left = deadline - Date.now()
-			if (left <= 0) return confirm()
-			if (available) motion.lift(left)
-			if (!available || hold.popover.prepare == null || left <= PREPARE_LEAD_MS) {
-				timer = setTimeout(confirm, left)
-				return
-			}
-			timer = setTimeout(() => {
-				if (current !== hold) return
-				timer = setTimeout(confirm, Math.max(0, deadline - Date.now()))
-				void preview(hold).prepare()
-			}, left - PREPARE_LEAD_MS)
-		}, Math.min(LIFT_DELAY_MS, duration))
+			timer = setTimeout(confirm, Math.max(0, deadline - Date.now()))
+			void preview(hold).prepare()
+		}, left - PREPARE_LEAD_MS)
 	}
 
 	/** 鼠标和末次触点沿用行按压的移动容差。 */
@@ -185,7 +196,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 	/** 先松手后才量测完成时，仍要允许关闭或换卡撤销这次等待。 */
 	function finishSlide(hold: Hold) {
 		if (guardActive != null) guardActive.value = false
-		hold.lifted = true
+		hold.released = true
 		if (hold.preview?.opened) hold.untrack()
 		hold.preview?.slide?.finish()
 	}
