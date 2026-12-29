@@ -2,7 +2,7 @@
 	<!-- #ifdef APP-IOS -->
 	<view v-if="shown" :flatten="false" class="mio-mask" :class="rootCls"
 		:style="carrierStyle" @click.stop="onClick" @touchmove.stop.prevent="onTouchMove">
-		<view ref="rootEl" :flatten="false" class="mio-mask-paint" :class="{ 'mio-mask-transparent': props.transparent }" />
+		<view ref="rootEl" :flatten="false" class="mio-mask-paint" :style="paintStyle" :class="{ 'mio-mask-transparent': props.transparent }" />
 	</view>
 	<!-- #endif -->
 	<!-- #ifdef WEB -->
@@ -31,6 +31,7 @@
 	import { createMaskContext } from './mask-context'
 	import { attachMask, refreshNativeMasks, resizeNativeMasks, tapMask } from './core/mask-manager'
 	import { createMaskMotion } from './core/mask-motion'
+	import { maskAlpha } from './core/mask-platform'
 
 	const props = withDefaults(defineProps<MioMaskProps>(), { coverTabBar: true })
 	const emit = defineEmits<{
@@ -44,7 +45,16 @@
 	const ctx = createMaskContext(props, emit, getCurrentInstance(), hidden, createPlatform)
 	const motion = createMaskMotion(ctx)
 	const { shown, rootEl } = ctx
-	const { carrierStyle } = ctx.platform
+	// 自定义暗度只改变底色，命中层的存在仍由进度控制。
+	const paintStyle = computed(() => props.opacity == null || props.transparent ? {}
+		: { backgroundColor: 'rgba(0, 0, 0, ' + maskAlpha(props.opacity) + ')' })
+	const carrierStyle = computed(() => ({
+		...ctx.platform.carrierStyle.value,
+		// #ifndef APP-IOS
+		...paintStyle.value,
+		// #endif
+		...(props.zIndex != null ? { zIndex: props.zIndex } : {})
+	}))
 	const rootCls = computed(() => [
 		props.contained ? 'mio-mask-contained' : 'mio-mask-fixed',
 		props.coverTabBar ? '' : 'mio-mask-uncover-tabbar',
@@ -66,6 +76,7 @@
 		else if (skip || transparent !== wasTransparent) motion.settle(transparent !== wasTransparent)
 	})
 	watch(() => props.keepOn, motion.syncKeepOn)
+	watch(() => props.opacity, motion.syncOpacity)
 
 	/** 页内节点就绪或窗口变化时，用同一次量测更新页内底边与原生条带。 */
 	function syncGeometry(painting = false) {

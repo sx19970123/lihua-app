@@ -52,8 +52,8 @@
 
 ## 3　按帧调度、键盘和鸿蒙动画
 
-- **按需申请帧**　[Sheet 开合补间](../components/mio-sheet/core/sheet-motion.ts)在 Android、iOS 和 Web 有完整帧接口时使用 `requestAnimationFrame`，只保留下一帧，反向或销毁时取消。原有 Motion 原生时钟、弹簧、微信和鸿蒙定时器路径保留。Android 模拟器的 240px 面板连续开合三轮，打开 350～368ms，关闭 215～218ms，写入间隔中位数 17ms。该轮最大采样间隔 20ms，旧定时器对照中出现过 34ms。反向后只落到最后目标，遮罩与面板无不同步记录，静止期无写入。此为样例脚本时间，与屏幕实际呈现和系统 VSync 收益分开看。
-- **键盘避让**　Android 和 iOS 系统已有避让，未叠加面板平移。[宽屏 Sheet](../components/mio-sheet/core/sheet-window-sync.ts)仅在显示期间监听[键盘动画](https://doc.dcloud.net.cn/uni-app-x/api/keyboard.html)。动画中忽略纯高度抖动，保留宽度与转向变化。键盘收起时校准，800ms 没有结束事件则恢复原判断。模拟器上交替聚焦底部输入框，Android 高度通知可早于开始，iOS 可晚于结束。iPad Pro 11 英寸（M5）关闭重开后恢复居中。[自动测试](../scripts/mio-tests/sheet.mjs)覆盖动画中 20 次尺寸通知、结束、丢事件、旋转和关闭重开。
+- **按需申请帧**　[Sheet 开合补间](../shared/mio/sheet/core/sheet-motion.ts)在 Android、iOS 和 Web 有完整帧接口时使用 `requestAnimationFrame`，只保留下一帧，反向或销毁时取消。原有 Motion 原生时钟、弹簧、微信和鸿蒙定时器路径保留。Android 模拟器的 240px 面板连续开合三轮，打开 350～368ms，关闭 215～218ms，写入间隔中位数 17ms。该轮最大采样间隔 20ms，旧定时器对照中出现过 34ms。反向后只落到最后目标，遮罩与面板无不同步记录，静止期无写入。此为样例脚本时间，与屏幕实际呈现和系统 VSync 收益分开看。
+- **键盘避让**　Android 和 iOS 系统已有避让，未叠加面板平移。[宽屏 Sheet](../shared/mio/sheet/core/sheet-window-sync.ts)仅在显示期间监听[键盘动画](https://doc.dcloud.net.cn/uni-app-x/api/keyboard.html)。动画中忽略纯高度抖动，保留宽度与转向变化。键盘收起时校准，800ms 没有结束事件则恢复原判断。模拟器上交替聚焦底部输入框，Android 高度通知可早于开始，iOS 可晚于结束。iPad Pro 11 英寸（M5）关闭重开后恢复居中。[自动测试](../scripts/mio-tests/sheet.mjs)覆盖动画中 20 次尺寸通知、结束、丢事件、旋转和关闭重开。
 - **鸿蒙 Motion**　[输出层](../uni_modules/mio-native-motion/utssdk/app-harmony/MotionOutput.ets)只为使用变换的层创建缓存，纯透明度层跳过其他通道检查。两相邻拍平节点的 CSS 过渡、`UniElement.animate` 和 Motion 对照工程已过 5.41 前端编译。[逻辑测试](../scripts/mio-tests/motion-harmony.mjs)覆盖写入、反向、取消和释放。未确认中间帧、裁切和独立原生绘制层，继续保留模板的显式分层。
 
 ## 4　主题和排版

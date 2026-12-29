@@ -7,25 +7,16 @@
 // 拖窗口时比读数慢一拍再居中。
 // 不用百分比与负外边距居中、高度不写进类里：iOS 拍平引擎对面板这种父节点高度为 0 的 fixed 元素，纵向百分比会解析成 0，
 // 类里的高度不落（模拟器实测）
-import { CENTER_GAP, MAX_LIFT, positiveRadius } from './sheet-form'
-import type { SheetForm, SheetGeometry, SheetLayoutInput } from './sheet-form'
-import type { SheetWindow } from '../core/sheet-window'
-import type { SheetProps } from '../sheet-context'
+import { CENTER_GAP, TOP_GAP, positiveRadius } from '@/shared/mio/sheet/form/sheet-form'
+import type { SheetForm, SheetFormProps, SheetGeometry, SheetLayoutInput } from '@/shared/mio/sheet/form/sheet-form'
+import type { SheetWindow } from '@/shared/mio/sheet/core/sheet-window'
 import { MIO_RADIUS } from '@/utils/mio/tokens'
+import { PANEL_WIDTH } from '@/shared/mio/sheet/form/size'
 
-// 一档卡片的宽高（px）
-export type CenterSize = { width : number, height : number }
+type CenterSize = { width : number, height : number }
 
-// 三档尺寸：宽高比同为约 1.135
-export const CENTER_LG : CenterSize = { width: 578, height: 656 }
-export const CENTER_MD : CenterSize = { width: 500, height: 568 }
-export const CENTER_SM : CenterSize = { width: 420, height: 476 }
 // 小号：手机上的卡片形态切到居中时用，约为大号的三分之二
-export const CENTER_SMALL : CenterSize = { width: 360, height: 420 }
-
-// 尺寸档按屏幕短边分（px）：不小于 LG_MIN 用大号，不小于 MD_MIN 用中号，否则小号
-export const CENTER_LG_MIN = 1000
-export const CENTER_MD_MIN = 780
+const CENTER_SMALL : CenterSize = { width: 360, height: 420 }
 
 const px = (n : number) : string => n + 'px'
 
@@ -44,7 +35,7 @@ const createCenterForm = (tier : string, size : CenterSize) : SheetForm => {
 			const fullH = win.fullH
 			let height = Math.max(1, Math.min(size.height, rootH - CENTER_GAP * 2))
 			// 矮窗口也给上提留出空间，必要时从卡片高度里让出。
-			const liftRoom = Math.max(0, Math.min(MAX_LIFT, win.areaH - CENTER_GAP - 1))
+			const liftRoom = Math.max(0, Math.min(TOP_GAP, win.areaH - CENTER_GAP - 1))
 			const topMin = win.areaTop + (input.props.liftEnabled === true ? liftRoom : 0)
 			const top = Math.max(topMin, Math.round((fullH - height) / 2) - win.origin)
 			if (rootH - top - height < CENTER_GAP) {
@@ -59,25 +50,27 @@ const createCenterForm = (tier : string, size : CenterSize) : SheetForm => {
 			}
 		},
 		// 左右：卡片宽度之外的宽度两侧平分；右边显式写 0，盖掉卡片形态留下的边界距
-		style : (win : SheetWindow, _props : SheetProps) => {
+		style : (win : SheetWindow, _props : SheetFormProps) => {
 			return { left: px(Math.max(0, Math.round((win.width - size.width) / 2))), right: '0px' }
 		},
 		cls : (_customCorners : boolean) : string => {
 			return 'mio-sheet-panel-card mio-sheet-panel-center mio-sheet-panel-center--' + tier
 		},
 		// 四角同半径：传了 radius 用传的，默认取主圆角
-		radii : (_win : SheetWindow, props : SheetProps) : { top : number, bottom : number } => {
+		radii : (_win : SheetWindow, props : SheetFormProps) : { top : number, bottom : number } => {
 			const r = positiveRadius(props.radius, MIO_RADIUS)
 			return { top: r, bottom: r }
 		},
 		// 圆角小，样式表圆角足够，不用原生曲率
-		corner : (_win : SheetWindow, _props : SheetProps) => {
+		corner : (_win : SheetWindow, _props : SheetFormProps) => {
 			return null
 		}
 	}
 }
 
-export const centerLg = createCenterForm('lg', CENTER_LG)
-export const centerMd = createCenterForm('md', CENTER_MD)
-export const centerSm = createCenterForm('sm', CENTER_SM)
+export const centerForms = {
+	lg: createCenterForm('lg', { width: PANEL_WIDTH.lg, height: 656 }),
+	md: createCenterForm('md', { width: PANEL_WIDTH.md, height: 568 }),
+	sm: createCenterForm('sm', { width: PANEL_WIDTH.sm, height: 476 })
+}
 export const centerSmall = createCenterForm('small', CENTER_SMALL)

@@ -1126,9 +1126,31 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 </mio-config-provider>
 ```
 
-遮罩只发出 `click`，由宿主决定是否关闭。面板和遮罩放在同一父容器下，面板的 `z-index` 应大于 999。同一宿主叠开多层时，点击只交给最后打开且覆盖该位置的一层。传入 `transparent` 可以只拦截点击。面板有独立退场动画时，像 [Modal](../components/mio-modal/mio-modal.uvue) 一样将 `keep-on` 设为真，等面板退出后再撤销或一起卸载，避免进度归零时提前放行。
+遮罩只发出 `click`，由宿主决定是否关闭。面板和遮罩放在同一父容器下，面板的层级要高于遮罩。`z-index` 指定遮罩层级，默认 999。`opacity` 指定满进度时的不透明度，范围 0～1，省略时沿用主题遮罩色。同一宿主叠开多层时，点击只交给最后打开且覆盖该位置的一层。传入 `transparent` 可以只拦截点击。面板有独立退场动画时，像 [Modal](../components/mio-modal/mio-modal.uvue) 一样将 `keep-on` 设为真，等面板退出后再撤销或一起卸载，避免进度归零时提前放行。
 
 拖动时通过组件引用调用 `setProgress(progress)`，范围为 0 至 1，立即接管当前渐变。调用 `setProgress(0, true)` 可在完全透明时继续拦截，下一次传 `setProgress(0)` 释放手动拦截。实例的 `keep-on` 独立有效。切换动效偏好不会覆盖外部进度，下一次 `visible` 变化恢复自动显隐。可在[遮罩示例](../pages/component/mask.uvue)对比两种模式。
+
+**Sheet、FloatingPanel 和 SheetStack**
+
+用 `sheet` 设置同心卡片的边距与顶角，用 `sheetStack` 设置相邻层的顶边间距。两种面板分别读取 `sheet.motion` 和 `floatingPanel.motion`，省略时继承公共 `motion`。实例属性优先，撤销后逐层恢复。也可以把同一组设置传给 `createMio`。
+
+```vue
+<mio-config-provider :config="{
+  sheet: { inset: 16, radius: 28 },
+  sheetStack: { edgeOffset: 20 },
+  floatingPanel: { motion: 'essential' }
+}">
+  <mio-sheet-stack>
+    <mio-sheet v-model:visible="showFilter" mode="card" title="筛选" />
+    <mio-sheet v-model:visible="showDetail" mode="card" title="详情" :inset="0" />
+  </mio-sheet-stack>
+  <mio-floating-panel v-model:anchor="anchor" :anchors="[0, 0.35, 0.8]" />
+</mio-config-provider>
+```
+
+- [同心卡片](#纵向滚动与抽屉)贴底时默认内缩 8px。`radius` 只设置顶角，底角仍按设备适配。宽屏居中时四角共用 `radius`。满宽抽屉保留原有轮廓。`edgeOffset` 默认 10px，`inset` 和 `edgeOffset` 都接受 0。
+- `full` 保留上提阻尼与松手回弹。`essential` 或运行环境报告减少动态效果时，拖动仍跟手，越界时停在边界，开合与换档用 140ms 短缓出。静止高度、选档规则和事件保持不变。
+- 模式、档位、[露出量和遮罩](#浮动面板)、玻璃、拖动与关闭策略由实例控制。堆叠内每一层独立读取动效偏好。
 
 **Text 动效偏好**
 
@@ -1245,7 +1267,7 @@ const stretch = computed(() => toggle.get('maxStretch'))
 | 框架内置 input、picker-view、scroll-view、触感等 | 按平台支持 |
 | Switch、Slider、Segmented、单列与多列滚轮的系统控件 | 支持时可用 `use-native` 开启，不可用时回退 |
 | Slider 和 Segmented 的玻璃滑块 | iOS 26+ 支持 `glass.enabled`，优先使用已开启且可用的系统控件 |
-| Button、Card、Input、Modal、Sheet、Tabs、Tag、TagGroup 的玻璃表面 | iOS 26+ 按能力使用，Sheet 另有 `allow-glass-overflow` |
+| Button、Card、Input、Modal、Sheet、FloatingPanel、Tabs、Tag、TagGroup 的玻璃表面 | iOS 26+ 按能力使用，两种面板另有 `allow-glass-overflow` |
 | Modal、Calendar 面板、ImageCropper 全屏过渡与复原按钮 | Web 使用浏览器动画，微信使用视图层过渡，Android、鸿蒙和 iOS 优先使用原生图层动画。无法整组执行时回退通用时钟 |
 | ImageCropper 旋转、镜像、移动与复原 | 固定选区的旋转和镜像优先使用 [Android](./mio-motion.md#android-真机验证)、[鸿蒙](./mio-motion.md#鸿蒙真机验证) 或 [iOS](./mio-motion.md#ios-原生联动验证) 原生联动。需要重新布局、复原或插件不可用时，整组沿用[通用时钟](./mio-motion.md#连续动画接管) |
 | 微信单轴跟手 | 普通单把手 Slider 和无内容 Switch 内部使用 [WXS 拖动容器](./mio-motion.md#微信拖动接入安排)，无需页面接线 |
@@ -1399,7 +1421,9 @@ const time = ref('0930')
 
 ### 纵向滚动与抽屉
 
-`mio-sheet` 默认插槽自带滚动容器和底部安全区。省略 `height` 时，独立贴底的抽屉、卡片和 Peek 展开后随内容增减而伸缩，达到可用高度上限后只滚动正文。宽屏居中面板仍按尺寸档定高，`mio-sheet-stack` 内的面板仍由栈协调高度。
+[底部面板](../pages/component/sheet.uvue)保留 `drawer` 和 `card` 两种模式。默认抽屉满宽贴底。同心卡片默认内缩 8px，底角随设备适配，顶角独立计算。两种模式在宽屏上都可居中，居中时四角一致。常驻页面、收起后需要保留入口的内容使用[浮动面板](#浮动面板)。
+
+`mio-sheet` 默认插槽自带滚动容器和底部安全区。省略 `height` 时，独立贴底的抽屉和同心卡片展开后随内容增减而伸缩，达到可用高度上限后只滚动正文。宽屏居中面板仍按尺寸档定高，`mio-sheet-stack` 内的面板仍由栈协调高度。
 
 ```vue
 <mio-sheet v-model:visible="visible" title="操作">
@@ -1423,29 +1447,54 @@ const time = ref('0930')
 
 - 抽屉内自动识别滚动位置。列表在顶部起手下拉可收起，开启刷新时优先刷新，仍可拖动标题栏收起。iOS 列表还在顶部回弹时，本次手势交给列表，等列表自然归位后重新下拉即可收起。微信小程序中途滚到顶部后，松手再下拉才能收起。
 - 列表到底后继续上滑，由列表自己处理回弹，抽屉保持原位。可用 `:bounces="false"` 关闭列表回弹。微信小程序保留边界拦截，避免背景页面跟着滚动。
-- 标题栏、把手和固定高度面板的静态正文（`:body-scrollable="false"`）可上提回弹。可用 `:lift-enabled="false"` 关闭抽屉的上提回弹。
+- [完整动效](#应用与局部配置)下，标题栏、把手和固定高度面板的静态正文（`:body-scrollable="false"`）可上提回弹。可用 `:lift-enabled="false"` 关闭抽屉的上提回弹。
 - 普通页面按原有方式给滚动容器留出高度。支持 `scroll-top`、`scroll-into-view`、`scroll-with-animation`、`show-scrollbar`、`upper-threshold` 和 `lower-threshold`。可监听 `scroll`、`scrolltoupper` 和 `scrolltolower`。判断是否真正到底请用 `bottom-change`。
-- 使用原生 `scroll-view` 时，将 `useSheetScroll()` 返回的 `atTop` 传给抽屉的 `body-at-top`，将 `onScroll` 绑定到列表的 `@scroll`。拖动头部时，可通过 `#body` 的 `lift` 补齐底部留白。微信端的内部手势拦截由 `mio-refresh-scroll` 提供。
+- 使用原生 `scroll-view` 时，将 `useSheetScroll()` 返回的 `atTop` 传给抽屉的 `body-at-top`，将 `onScroll` 绑定到列表的 `@scroll`。上提时原生列表的视口保持原高，底部留白由面板提供。`#body` 的 `lift` 仍返回贴底面板的上提距离（px），无需额外补高。微信端的内部手势拦截由 `mio-refresh-scroll` 提供。
 
 ### 多段停靠
 
-独立的 `drawer` 和 `peek` 可以用 `anchors` 指定多个停靠高度。用 `v-model:anchor` 绑定数组里的数值，例如 `0.3` 表示展开到可用高度的 30%，包含标题栏。只需要开关时，也可以只绑定 `v-model:visible`，打开时进入最低展开档。
+独立贴底的 `drawer` 支持多个停靠高度。可以只绑定 `v-model:anchor`，也可只用 `v-model:visible` 打开到最低展开档。同时改变两个值时，显式开合优先。切换展开档只更新 `anchor`，跨过收起位才触发开合事件。同心卡片、宽屏居中和堆叠保持单段布局。
 
 ```vue
-<mio-sheet v-model:anchor="commentAnchor" mode="peek" head="header" title="评论"
-  :anchors="[0, 0.1, 0.3, 0.8]">
+<mio-sheet v-model:anchor="anchor" :anchors="[0, 0.3, 0.58, 0.86]" title="筛选">
+  <mio-list-item v-for="item in options" :key="item.id" :title="item.title" />
+</mio-sheet>
+```
+
+- `0` 表示收起。正数不超过 1 时按可用高度比例计算，更大时按像素计算，均包含头部。有效档位优先于 `height`，按实际高度排序、去重。双向绑定使用传入的档位值。
+- 慢拖标题栏后松手停在最近一档，快甩按方向选档。列表上滑仍滚动列表，顶部下拉沿用刷新优先的规则。
+- 正文在停稳后按当前档位布局。在 `#body` 中把底栏放在列表之后，作为列表的同级元素，并为底栏预留安全区。内置列表和 `mio-refresh-scroll` 在切档前已滚到底时保持最后一项贴底，内容不满一屏时靠上，浏览中间内容时尽量保留原位置。使用原生 `scroll-view` 或页面已经控制滚动位置时，由页面管理滚动位置。
+
+### 浮动面板
+
+[浮动面板示例](../pages/component/floating-panel.uvue)提供收起高度、遮罩、评论列表和上方叠开 Sheet 的交互。[公开类型](../components/mio-floating-panel/types.ts)定义属性、事件和操作方法。
+
+```vue
+<mio-floating-panel v-model:anchor="commentAnchor" head="header" title="评论"
+  peek-height="header" :anchors="[0, 0.3, 0.58, 0.86]" overlay :overlay-opacity="0.45">
   <template #body>
     <mio-refresh-scroll :refresh="refresh" :load-more="loadMore" :has-more="hasMore">
       <mio-list-item v-for="item in comments" :key="item.id" :title="item.text" />
     </mio-refresh-scroll>
     <view class="comment-bar"><text>写评论</text></view>
   </template>
-</mio-sheet>
+</mio-floating-panel>
 ```
 
-- `0` 表示收起，Peek 保留头部。正数不超过 1 时按比例计算，更大时按像素计算。有效档位优先于 `height`，按实际高度排序、去重，低于或等于露头高度的档位会跳过。卡片、宽屏居中和堆叠保持单段布局。
-- 慢拖标题栏后松手停在最近一档，快甩按方向选档。列表上滑仍滚动列表，顶部下拉沿用刷新优先的规则。切换展开档只更新 `anchor`，跨过收起位才触发开合事件。
-- 正文在停稳后按当前档位布局。在 `#body` 中把底栏放在列表之后，作为列表的同级元素，并为底栏预留安全区。内置列表和 `mio-refresh-scroll` 在切档前已滚到底时保持最后一项贴底，内容不满一屏时靠上，浏览中间内容时尽量保留原位置。使用原生 `scroll-view` 或页面已经控制滚动位置时，由页面管理滚动位置。
+`anchor` 初始默认 0，展开档位的单位和手势规则与多段抽屉一致。省略 `anchors` 时可在收起和 80% 之间切换。组件始终保留收起档，低于或等于收起高度的展开档会跳过。手机上满宽贴底，宽屏按设备短边限宽并水平居中。切换窗口尺寸时重新计算实际高度，保留有效的目标档位。
+
+| 收起高度 | 表现 |
+| --- | --- |
+| `peek-height="header"`（默认） | 露出把手或标题栏，自动计入底部安全区。点击头部进入最低展开档 |
+| `:peek-height="0"` | 完全隐藏并保留正文实例。由页面改变 `anchor` 或调用 `expand()` 再次展开 |
+| `:peek-height="120"` | 合计露出 120px，可显示部分正文。数值已包含安全区，不再额外累加 |
+
+- 头部默认 `handle`，设为 `header` 可显示标题和收起按钮。标题栏的 `#left`、`#title`、`#right` 提供 `anchor`、`expand`、`collapse`。默认正文和 `#body` 的滚动规则沿用 Sheet。
+- `update:anchor` 同步新的目标档位。`change` 在停到新档位时返回该档的原始值。拖动中不逐帧触发，中途反向只通知最终到达的档位。实例可调用 `expand()`、`collapse()` 和 `snapTo(value)`。
+- `overlay` 默认关闭，背景可操作。开启后，面板离开收起位即拦截背景点击，遮罩按实际拉出距离逐渐加深，在最高档达到 `overlay-opacity`（默认沿用 Mask）。设为 0 仍会拦截。点击遮罩收起，回到收起位后释放背景。
+- 浮动面板不注册到 `mio-sheet-stack`，也不接管页面返回。可将 Sheet 或 SheetStack 放在同一页面的兄弟位置，逐层返回后保留浮动面板的档位与滚动状态。
+
+**从旧 Peek 迁移**　把 `mio-sheet mode="peek"` 改为 `mio-floating-panel`。去掉 `visible` 和 `closable`，改用 `anchor` 控制档位，单段 `:height="0.8"` 可改成 `:anchors="[0, 0.8]"`。原先依赖内容自然高度的面板需指定展开档，或使用普通 Sheet。将 `close-on-content-drag` 改为 `drag-from-content`，用 `collapse()` 收起，监听 `change` 获取落位结果。需要遮罩时显式传入 `overlay`。
 
 ### 数据与布局更新
 
@@ -1464,7 +1513,7 @@ const time = ref('0930')
 ## 发布前验收
 
 1. 在干净工程安装 UI 完整包。页面直接写清单内的所有标签，不写组件 import，验证微信 `usingComponents` 每个标签都指向同名入口。按平台实际构建，检查原生执行路径和通用回退。涉及 Motion 时另验引擎独立安装。
-2. App 真机检查弹窗连续打开与取消、遮罩跨页和多层关闭、Sheet 露头与滚动接管、键盘聚焦时切换外观。重建基座后，对照启用和停用系统控件、玻璃、Android 波纹的效果。
+2. App 真机检查弹窗连续打开与取消、遮罩跨页和多层关闭、Sheet 堆叠、浮动面板露头与滚动接管、键盘聚焦时切换外观。重建基座后，对照启用和停用系统控件、玻璃、Android 波纹的效果。
 3. 微信重点看嵌套高度过渡、短列表刷新和上拉到底。Web 检查亮暗切换、指针拖动、键盘输入、横向滚动。裁剪器在导出过程中更换图片，确认旧结果不会覆盖新图。
 
 ### 统一发布验证

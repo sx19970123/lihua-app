@@ -1,5 +1,4 @@
 import { nextTick, watch } from 'vue'
-import { onPageShow } from '@dcloudio/uni-app'
 import { isWideWindow } from '@/utils/mio/form-factor'
 import type { SheetContext } from '../sheet-context'
 
@@ -8,24 +7,20 @@ export function watchSheetWindow(ctx : SheetContext) {
 	let disposed = false
 	let keyboardMoving = false
 	const wideScreen = () => isWideWindow(ctx.formFactor.screenWidth.value, ctx.formFactor.screenHeight.value)
-	// 已关闭的 Peek 也要感知从居中窗口切回贴底的变化。
-	const needsWindow = () => ctx.shown.value || ctx.props.mode === 'peek'
+	// 收起的浮动面板仍在页面上，需要同步窗口尺寸。
+	const needsWindow = () => ctx.shown.value && !ctx.pageHidden.value
 	// 几何改变后对齐当前开合目标。
-	const onWindowResize = (includeHeight : boolean = false) => {
-		if (disposed || !needsWindow() || !ctx.layout.syncToWindow(includeHeight)) {
-			return
-		}
-		if (!ctx.shown.value) return
-		if (ctx.phase === 'drag') {
-			ctx.dragTouchId = null
-			ctx.mode = 'none'
-			ctx.motion.slideTo(ctx.opened.value)
-		} else {
-			// 窗口几何更新后，停在关闭位的露头也要按新高度对齐。
-			ctx.motion.realign()
-		}
+	const onWindowResize = (includeHeight : boolean, resumed : boolean = false) => {
+		if (disposed || !needsWindow()) return
+		const previousTop = ctx.panelTop.value
+		const changed = ctx.layout.syncToWindow(includeHeight)
+		if (changed) ctx.motion.realign(previousTop)
+		// 离页期间头部或正文可能变化，首次打开的量测也可能尚未完成。
+		if (!changed && !resumed) return
 		nextTick(() => {
-			if (!disposed) ctx.content.fitLayout(true)
+			if (disposed || !needsWindow()) return
+			ctx.content.fitLayout(true)
+			if (resumed && ctx.phase === 'open') ctx.gesture.scroll.measure()
 		})
 	}
 	// 宽屏且未显示键盘时，单独的高度变化也会影响卡片居中。
@@ -33,11 +28,11 @@ export function watchSheetWindow(ctx : SheetContext) {
 	let resizeTimer : number | null = null
 	let resizeCheck : number | null = null
 	// 同一轮只量一次。有待复核的尺寸变化时，先处理宽度和方向。
-	const scheduleResize = () => {
+	const scheduleResize = (resumed : boolean = false) => {
 		if (resizeTimer != null) return
 		resizeTimer = setTimeout(() => {
 			resizeTimer = null
-			onWindowResize(resizeCheck == null && heightCounts())
+			onWindowResize(resizeCheck == null && heightCounts(), resumed)
 		}, 0)
 	}
 	const cancelHeightCheck = () => {
@@ -67,12 +62,18 @@ export function watchSheetWindow(ctx : SheetContext) {
 		scheduleResize()
 	}
 	// #ifdef APP
-	// 5.41 Android 高度通知可能早于 start，iOS 可能晚于 end。仅宽屏可见面板需要跟踪这段时间。
-	const stopKeyboard = watch(() => ctx.shown.value && wideScreen(), (enabled, _, cleanup) => {
-		if (!enabled || typeof uni.onKeyboardAnimationChange !== 'function' ||
-			typeof uni.offKeyboardAnimationChange !== 'function') return
+	// 新基座可订阅键盘动画，缺少接口时仅使用窗口高度通知。
+	type KeyboardListener = (event : { state : string, height : number }) => void
+	const keyboard = uni as typeof uni & {
+		onKeyboardAnimationChange ?: (listener : KeyboardListener) => void
+		offKeyboardAnimationChange ?: (listener : KeyboardListener) => void
+	}
+	// 只在宽屏面板可见期间跟踪键盘动画。
+	const stopKeyboard = watch(() => needsWindow() && wideScreen(), (enabled, _, cleanup) => {
+		if (!enabled || typeof keyboard.onKeyboardAnimationChange !== 'function' ||
+			typeof keyboard.offKeyboardAnimationChange !== 'function') return
 		let current = true
-		const animation = (event : { state : string, height : number }) => {
+		const animation : KeyboardListener = event => {
 			if (!current || disposed || event.state === 'running') return
 			if (event.state === 'start') {
 				keyboardMoving = true
@@ -87,23 +88,27 @@ export function watchSheetWindow(ctx : SheetContext) {
 			current = false
 			keyboardMoving = false
 			cancelHeightCheck()
-			try { uni.offKeyboardAnimationChange(animation) } catch { /* 窗口已释放 */ }
+			try { keyboard.offKeyboardAnimationChange?.(animation) } catch { /* 窗口已释放 */ }
 		})
-		try { uni.onKeyboardAnimationChange(animation) } catch { /* 旧基座仅提供高度通知 */ }
+		try { keyboard.onKeyboardAnimationChange(animation) } catch { /* 旧基座仅提供高度通知 */ }
 	}, { immediate: true })
 	// #endif
 	watch(ctx.formFactor.events, onResizeSignal)
-	watch(ctx.shown, (shown) => {
-		if (shown) onResizeSignal()
-	})
 	// 键盘弹出期间可能调整过浮窗，收起后补量一次。
 	watch(ctx.formFactor.keyboardH, (height) => {
-		if (height === 0 && ctx.shown.value && resizeTimer == null && heightCounts()) deferHeightCheck()
+		if (height === 0 && needsWindow() && resizeTimer == null && heightCounts()) deferHeightCheck()
 	})
+	const cancelResize = () => {
+		if (resizeTimer != null) clearTimeout(resizeTimer)
+		resizeTimer = null
+		cancelHeightCheck()
+		keyboardMoving = false
+	}
 	// 首次打开由面板自己量窗。返回页面时补查后台期间错过的变化。
-	onPageShow(() => {
-		if (ctx.win.value != null && needsWindow()) scheduleResize()
-	})
+	watch([ctx.shown, ctx.pageHidden], ([shown, hidden], [, wasHidden]) => {
+		if (!shown || hidden) cancelResize()
+		else if (wasHidden && ctx.win.value != null) scheduleResize(true)
+	}, { flush: 'sync' })
 
 	// 卸载时取消所有已排期的量测。
 	return () => {
@@ -111,7 +116,6 @@ export function watchSheetWindow(ctx : SheetContext) {
 		// #ifdef APP
 		stopKeyboard()
 		// #endif
-		if (resizeTimer != null) clearTimeout(resizeTimer)
-		cancelHeightCheck()
+		cancelResize()
 	}
 }

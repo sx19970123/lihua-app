@@ -12,14 +12,20 @@ export const MIN_SLEEP = 16
 const ticks = new Set<Tick>()
 let batch: Tick[] | null = null
 let pending: (() => void) | null = null
+let dispatch: (() => void) | null = null
 
 function request() {
 	if (pending || ticks.size === 0) return
+	// 连续播放复用同一个回调。最后一个订阅撤销后，已入队的旧帧不能接管新一轮。
+	if (!dispatch) {
+		const run = () => { if (dispatch === run) flush() }
+		dispatch = run
+	}
 	if (typeof requestAnimationFrame === 'function' && typeof cancelAnimationFrame === 'function') {
-		const id = requestAnimationFrame(flush)
+		const id = requestAnimationFrame(dispatch)
 		pending = () => cancelAnimationFrame(id)
 	} else {
-		const id = setTimeout(flush, 16)
+		const id = setTimeout(dispatch, 16)
 		pending = () => clearTimeout(id)
 	}
 }
@@ -64,6 +70,7 @@ export const clock: Clock = {
 			if (!ticks.delete(tick)) return
 			batch = null
 			if (!ticks.size) {
+				dispatch = null
 				pending?.()
 				pending = null
 			}

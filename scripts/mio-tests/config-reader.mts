@@ -39,6 +39,20 @@ const menu = useMioComponentConfig('menu')
 const menuMotion: 'full' | 'essential' | undefined = menu.get('motion')
 // @ts-expect-error 揭示参数只能由实例传入
 menu.get('reveal')
+const sheet = useMioComponentConfig('sheet')
+const sheetMotion: 'full' | 'essential' | undefined = sheet.get('motion')
+const sheetInset: number | undefined = sheet.get('inset')
+const sheetRadius: number | undefined = sheet.get('radius')
+// @ts-expect-error 设备底角的兜底半径由实例决定
+sheet.get('radiusBottom')
+const floatingPanel = useMioComponentConfig('floatingPanel')
+const floatingMotion: 'full' | 'essential' | undefined = floatingPanel.get('motion')
+// @ts-expect-error 浮动面板不继承卡片边距
+floatingPanel.get('inset')
+const sheetStack = useMioComponentConfig('sheetStack')
+const edgeOffset: number | undefined = sheetStack.get('edgeOffset')
+// @ts-expect-error 各层各自读取动效偏好
+sheetStack.get('motion')
 const mask = useMioComponentConfig('mask')
 const maskMotion: 'full' | 'essential' | undefined = mask.get('motion')
 // @ts-expect-error 覆盖范围由遮罩实例决定

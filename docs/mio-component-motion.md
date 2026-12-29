@@ -20,12 +20,23 @@
 | --- | --- | --- |
 | 只绑定现成反馈或过渡，组件没有自己的播放状态 | 留在 `.uvue` 入口，直接使用公共能力 | [Button 的按压反馈](../components/mio-button/mio-button.uvue) |
 | 需要保存速度、播放句柄、接管进度，或单独处理取消、回位与释放 | 组件私有的 `core/motion.ts`，每个组件实例创建一份 | [Stepper](../components/mio-stepper/core/motion.ts)、[ProgressCircle](../components/mio-progress-circle/core/motion.ts) |
-| 触摸判定、量测、布局和多节点联动能分别测试 | 按需增加 `interaction.ts`、`layout.ts`，让动效模块只接收目标和输入 | [Slider](../components/mio-slider/core/interaction.ts)、[Sheet](../components/mio-sheet/core/sheet-motion.ts) |
+| 触摸判定、量测、布局和多节点联动能分别测试 | 按需增加 `interaction.ts`、`layout.ts`，让动效模块只接收目标和输入 | [Slider](../components/mio-slider/core/interaction.ts)、[Sheet](../shared/mio/sheet/core/sheet-motion.ts) |
 | 两段动效各有独立的节点、输入和释放时机 | 先在同一文件内分函数。确有独立生命周期时再拆为具名模块 | 头像组的聚焦与重排共用成员外壳，先保留一个写入位置 |
 
 判断拆分是否有用时，试着为“播放到一半反向”写一个假时钟测试。如果必须挂载整个页面才能观察进度、定时器和取消回调，优先把这组行为抽出来。
 
 组件特有的缩放比例、弹簧参数和曲线跟随组件。跨组件复用的 UI 反馈留在 Mio UI 共享层。独立发布的 [Mio Motion](./mio-motion-api.md#安装与入口) 只处理通用播放、手势、绑定和平台执行，不引入 Vue、ConfigProvider 或具体组件。
+
+## Sheet 与 FloatingPanel 如何交接
+
+两个入口共用[面板运动逻辑](../shared/mio/sheet/core/sheet-motion.ts)。每个实例有一条独立的 [Motion 数值轨道](../shared/mio/motion/core/number-track.ts)，同时播放的实例共享帧请求。手指拖动时直接写位移，松手后把当前位置和末速度交给轨道。反向、重新抓取或卸载只取消当前实例的播放，打断的目标不发送完成事件。
+
+- 完整动效下，露头与首次展开用 360ms，换档和中途重开用 300ms，收起用 220ms。首帧按实际经过的时间采样。
+- 完整动效下，松手吸附和上提回弹沿用面板的弹簧步进。单步最多推进 40ms，距离与速度都收敛时精确落位。播放累计达到 1 秒时直接落位，避免长时间停帧后继续追赶。
+- 越过最高档时，贴底面板以底边为原点纵向延展，标题和正文从顶边反向缩放，保持字号与行高不变。定高面板里的 `mio-refresh-scroll` 进出上提区时一次性调整视口与等量留白，跟手和回弹期间只更新变换。居中面板只做平移。
+- 位移、遮罩和堆叠进度使用同一个位置样本。只有 Sheet 参与 SheetStack。浮动面板的 `overlay` 默认关闭。启用后，离开收起位就拦截背景点击，即使 `overlay-opacity` 为 0。
+
+[面板配置](./mio-ui.md#应用与局部配置)分开读取 `sheet.motion` 和 `floatingPanel.motion`。解析为 `essential` 或检测到系统减少动态效果时，开合、露头和松手吸附沿同一条轨道短缓出 140ms，按原有速度和位置选档。拖到边界后继续移动不再拉伸，反向时从当前触点跟手。运行中切换到必要动效时，撤掉上提量，在途位移从当前帧继续到原目标。保留满高布局的预留空间，避免偏好切换引起高度变化。
 
 ## 头像组如何分工
 

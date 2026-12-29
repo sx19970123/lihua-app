@@ -192,18 +192,21 @@ test('Sheet 内置关闭按钮不继承禁用，仍遵守 closable', async t => 
     const config = ref({ disabled: true })
     // 固定为已挂载的标题栏，保留 Sheet 的插槽、关闭按钮显示条件和真实点击路径。
     const Sheet = await view('mio-sheet/mio-sheet', {
-        useFormFactor() {}, useBackManager() {}, watchSheetWindow: () => () => {},
+        useFormFactor() {}, useBackManager() {}, resolveForm() {}, watchSheetWindow: () => () => {},
         createSheetControls: () => ({}), createSheetSurface: () => ({ glassSurface: { enabled: false } }),
         createSheetVisibility: () => ({ mount() {}, dispose() {} }),
-        createSheetContext: () => ({
-            mounted: ref(true), showHeader: ref(true), peek: ref(false), preparingPeek: ref(false), maskEl: ref(null),
+        supportsSheetCorner: () => false, createSheetCorner: () => ({ mainEl: ref(null), mainStyle: ref({}), clear() {} }),
+        createSheetContext: props => ({
+            props, formProps: props, stackEntry: { backBehavior() {} },
+            mounted: ref(true), showHeader: ref(true), preparingPeek: ref(false), maskEl: ref(null),
             stackCovered: ref(false), stackTouchBlocked: ref(false), stackTop: ref(null),
-            stackScale: ref(1), stackScaleY: ref(1), stackOffset: ref(0), canDrag: ref(false),
+            stackScale: ref(1), panelScaleY: ref(1), panelOffset: ref(0), canDrag: ref(false),
             autoFit: ref(false), shown: ref(true), panelTop: ref(0), panelH: ref(400),
-            win: ref(null), form: ref(null), customCorners: ref(false), anchors: {}, gesture: { onTouchMove() {} },
-            platform: { panelEl: ref(null) }, corner: { mainEl: ref(null), clear() {} },
+            win: ref(null), form: ref(null), customCorners: ref(false), anchors: { values: ref([]) },
+            gesture: { scroll: { contentStyle: ref({}) }, onTouchMove() {} },
+            platform: { panelEl: ref(null) },
             layout: { refresh() {} }, content: { afterUpdate() {}, dispose() {} },
-            motion: { close, stopAnims() {} }
+            motion: { close, dispose() {} }
         })
     }, { 'mio-button': Button })
     const { find } = await mountMotionView(t, () => ({

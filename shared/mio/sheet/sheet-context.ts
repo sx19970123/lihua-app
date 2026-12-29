@@ -1,8 +1,11 @@
-import { computed, inject, onBeforeUpdate, ref, shallowRef } from 'vue'
+import { computed, onBeforeUpdate, ref, shallowRef } from 'vue'
 import type { ComponentPublicInstance, ComputedRef, Ref, Slots } from 'vue'
-import type { SheetForm } from './form/sheet-form'
+import { onPageHide, onPageShow } from '@dcloudio/uni-app'
+import { usePageHidden } from '@/shared/mio/page-hidden'
+import type { SheetForm, SheetFormProps } from './form/sheet-form'
+import type { MioMotion } from '@/shared/mio/config/types/base'
+import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
 import { MAX_LIFT } from './form/sheet-form'
-import { phoneFormOf, resolveForm } from './form/resolve-sheet-form'
 import type { FormFactorState } from '@/utils/mio/form-factor'
 import type { MioMaskExpose } from '@/components/mio-mask/types'
 import type { SheetWindow } from './core/sheet-window'
@@ -11,8 +14,6 @@ import { createSheetLayout } from './core/sheet-layout'
 import { createSheetContent } from './core/sheet-content'
 import { createSheetMotion } from './core/sheet-motion'
 import { createSheetGesture } from './core/sheet-gesture'
-import type { SheetCorner } from './core/sheet-corner'
-import { createSheetCorner, supportsSheetCorner } from './core/sheet-corner'
 // #ifdef APP-ANDROID
 import { hasSheetBackdrop } from './core/sheet-surface'
 // #endif
@@ -21,7 +22,6 @@ import type { SheetContent } from './core/sheet-content'
 import type { SheetMotion } from './core/sheet-motion'
 import type { SheetGesture } from './core/sheet-gesture'
 import type { SheetPlatform } from './core/sheet-platform'
-import { SHEET_STACK_KEY } from '@/shared/mio/sheet/stack'
 import type { SheetStack, SheetStackEntry } from '@/shared/mio/sheet/stack'
 // #ifdef MP-WEIXIN
 import { createPlatform } from './core/platform/mp'
@@ -29,22 +29,38 @@ import { createPlatform } from './core/platform/mp'
 // #ifndef MP-WEIXIN
 import { createPlatform } from './core/platform/app'
 // #endif
-import type { MioSheetProps, MioSheetEmit } from './types'
+import type { MioSheetProps } from '@/components/mio-sheet/types'
+import type { MioFloatingPanelProps } from '@/components/mio-floating-panel/types'
 
 // 面板和背景元素只需在当前应用实例内区分。
 let nextSheetId = 0
 
-export type SheetProps = MioSheetProps
-export type SheetEmit = MioSheetEmit
+// 引擎只读取两个入口已有的属性。形态选择、弹层注册和对外事件由入口决定。
+export type SheetProps = MioSheetProps & Pick<MioFloatingPanelProps, 'peekHeight' | 'dragFromContent'>
+export type SheetHost = {
+	motion ?: MioMotion
+	formProps ?: SheetFormProps
+	form : (win : SheetWindow | null, wasCenter : boolean | null) => SheetForm
+	stack ?: SheetStack | null
+	nativeCorners ?: boolean
+	anchor : (value : number) => void
+	visible ?: (value : boolean) => void
+	open ?: () => void
+	close ?: () => void
+	settled ?: (value : number) => void
+}
 
 // closed 停在关闭位 / enter 展开中（外部触发） / open 停在展开位 / drag 拖动中 / settle 回位中 / leave 收起中
 export type SheetPhase = 'closed' | 'enter' | 'open' | 'drag' | 'settle' | 'leave'
 
 export type SheetContext = {
 	props : SheetProps
-	emit : SheetEmit
+	formProps : SheetFormProps
+	essential : ComputedRef<boolean>
+	host : SheetHost
 	// 宿主页（App 端用于取内容区几何与安全区）与组件实例（量测用）
 	page : UniPage | null
+	pageHidden : Readonly<Ref<boolean>>
 	owner : ComponentPublicInstance | null | undefined
 	// 形态感知：宽窗口与平板判定、窗口宽高
 	formFactor : FormFactorState
@@ -57,7 +73,7 @@ export type SheetContext = {
 	autoFit : ComputedRef<boolean>
 	// 可拖动：closable 为 false 时恒不可拖
 	canDrag : ComputedRef<boolean>
-	// 露头：关闭位露出头部
+	// 浮动面板收起时保留挂载
 	peek : ComputedRef<boolean>
 	preparingPeek : Ref<boolean>
 	peekShadowVisible : Ref<boolean>
@@ -89,8 +105,8 @@ export type SheetContext = {
 	stackCovered : ComputedRef<boolean>
 	stackTouchBlocked : ComputedRef<boolean>
 	stackScale : ComputedRef<number>
-	stackScaleY : ComputedRef<number>
-	stackOffset : ComputedRef<number>
+	panelScaleY : ComputedRef<number>
+	panelOffset : ComputedRef<number>
 	stackTop : ComputedRef<number | null>
 	// 面板元素 id（同页多个抽屉互不相同）
 	panelId : string
@@ -106,11 +122,11 @@ export type SheetContext = {
 	dragTouchId : number | null
 	// 露头时关闭位的高度（px）=头部行高+底部安全区：以实测头部高度为准
 	headH : number
-	// 关闭位的露出高度（px）：露头时为头部高度，否则为 0
+	// 收起后实际露出高度（px）
 	closedH : number
 	// 动画/拖动中收到的内容变化：收尾后再补量
 	fitPending : boolean
-	// 开合目标变化或卸载后，上一轮量测失效。
+	// 普通面板开合或组件卸载后，使上一轮量测失效。
 	visibilityRevision : number
 	// ---- 组装时挂上的模块 ----
 	anchors : ReturnType<typeof createSheetAnchors>
@@ -123,27 +139,24 @@ export type SheetContext = {
 	platform : SheetPlatform
 	motion : SheetMotion
 	gesture : SheetGesture
-	corner : SheetCorner
 }
 
 export const createSheetContext = (
-	props : SheetProps, emit : SheetEmit, page : UniPage | null, owner : ComponentPublicInstance | null | undefined,
-	formFactor : FormFactorState, canOverflow : (hasTitleBar : boolean) => boolean, slots : Slots
+	props : SheetProps, host : SheetHost, page : UniPage | null, owner : ComponentPublicInstance | null | undefined,
+	formFactor : FormFactorState, slots : Slots
 ) : SheetContext => {
+	const formProps = host.formProps ?? props
+	const reduced = useReducedMotion()
+	const essential = computed(() => reduced.value || host.motion === 'essential')
 	// 上一次的判定是不是居中：放不放得下的迟滞用；null=还没判过（首次判定不带迟滞量）
 	let wasCenter : boolean | null = null
-	// 当前形态：按量到的窗口选，窗口变化时随之切换。不直接跟形态感知的实时宽高走——事件当下读到的是变化前的尺寸；
-	// 量定之前先按手机形态
+	// 浮动面板在宽屏仍保留贴底形态。
 	const form = computed<SheetForm>(() => {
-		const w = ctx.win.value
-		if (w == null) {
-			return phoneFormOf(props)
-		}
-		const next = resolveForm(props, w, wasCenter)
+		const next = host.form(ctx.win.value, wasCenter)
 		wasCenter = next.centered
 		return next
 	})
-	const stack = inject(SHEET_STACK_KEY, null) as SheetStack | null
+	const stack = host.stack ?? null
 	// 插槽本身不具备响应性，条件插槽变化时在渲染前同步。
 	const hasBody = ref(!!slots.body)
 	onBeforeUpdate(() => { hasBody.value = !!slots.body })
@@ -151,8 +164,8 @@ export const createSheetContext = (
 	// 默认正文始终由同一个容器滚动。定高且明确声明为静态的正文保留直接拖动。
 	const builtinScroll = computed(() => !hasBody.value && (props.bodyScrollable !== false || autoFit.value))
 	// 可拖动：closable 为 false 时恒不可拖
-	const canDrag = computed<boolean>(() => props.closable === true && props.draggable === true)
-	// 露头：关闭位露出头部
+	const canDrag = computed<boolean>(() => props.closable !== false && props.draggable === true)
+	// 浮动面板收起时保留挂载
 	const peek = computed<boolean>(() => form.value.peek)
 	// 头部形态互斥。未指定时露头用把手，其余用标题栏。
 	const headMode = computed<string>(() => {
@@ -163,7 +176,7 @@ export const createSheetContext = (
 	const showHandle = computed<boolean>(() => headMode.value === 'handle')
 	const showHeader = computed<boolean>(() => headMode.value === 'header')
 	// 卡片四角有原生连续曲率：只有 App 端有
-	const supportsCorners = supportsSheetCorner()
+	const supportsCorners = host.nativeCorners === true
 	const cornerFailed = ref(false)
 	// 当前形态在这个平台上用原生曲率
 	const customCorners = computed<boolean>(() => {
@@ -171,7 +184,7 @@ export const createSheetContext = (
 			return false
 		}
 		const w = ctx.win.value
-		if (w == null || form.value.corner(w, props) == null) return false
+		if (w == null || form.value.corner(w, formProps) == null) return false
 		// #ifdef APP-ANDROID
 		// 原生底色层只绘制实色。自定义背景交给面板，沿用按屏幕圆角算出的四角半径。
 		return !hasSheetBackdrop(props)
@@ -189,14 +202,21 @@ export const createSheetContext = (
 	const liftOffset = ref<number>(0)
 	const liftLimit = computed<number>(() => {
 		// 露头可在同一次拖动中跨过展开位，松手时才提交 opened。
-		if (props.liftEnabled !== true || (!opened.value && !form.value.peek)) {
+		if (essential.value || props.liftEnabled !== true || (!opened.value && !form.value.peek)) {
 			return 0
 		}
-		const available = Math.max(0, panelTop.value - (ctx.win.value?.areaTop ?? 0))
-		return Math.min(available, MAX_LIFT)
+		// 后层跟着上提，按整组最靠上的顶边限制行程，保留层间露边。
+		let top = panelTop.value
+		if (stack != null) {
+			const gap = stack.edgeOffset()
+			for (let i = ctx.stackIndex.value - 1; i >= 0; i--) {
+				top = Math.min(stack.entries.value[i].panelTop.value, top - gap)
+			}
+		}
+		return Math.max(0, Math.min(MAX_LIFT, top - (ctx.win.value?.areaTop ?? 0)))
 	})
 	const lift = computed<number>(() => Math.min(liftOffset.value, liftLimit.value))
-	// 居中卡片整体上移，内容视口与列表末尾留白保持原尺寸。
+	// 插槽可读取贴底面板的上提距离。居中卡片只做整体平移。
 	const contentLift = computed<number>(() => form.value.centered ? 0 : lift.value)
 	// 面板修饰类：未显示时隐藏；显示中为当前形态的类
 	const panelCls = computed<string>(() => {
@@ -220,16 +240,15 @@ export const createSheetContext = (
 			}
 		}
 	}
-	const stackIndex = computed<number>(() => stack?.entries.value.indexOf(stackEntry) ?? -1)
-	const stackCovered = computed<boolean>(() => {
-		return stack != null && stack.entries.value.length > stackIndex.value + 1
+	// 未入栈的面板不跟踪层序，也无需创建触摸拦截层。退场中的面板保留到动画结束。
+	const stackIndex = computed<number>(() => {
+		if (stack == null || (!shown.value && !opened.value)) return -1
+		return stack.entries.value.indexOf(stackEntry)
 	})
-	const stackTouchBlocked = computed<boolean>(() => {
-		if (stack == null) return false
-		if (stackIndex.value < 0) return stackCovered.value
-		return stack.touchTop.value !== stackEntry
-	})
+	const stackCovered = computed(() => stack != null && stackIndex.value >= 0 && stackIndex.value < stack.entries.value.length - 1)
+	const stackTouchBlocked = computed(() => stack != null && stackIndex.value >= 0 && stack.touchTop.value !== stackEntry)
 	const stackedLift = computed<number>(() => {
+		if (essential.value) return 0
 		const index = stackIndex.value
 		if (stack == null || index < 0) return 0
 		let lift = 0
@@ -248,16 +267,19 @@ export const createSheetContext = (
 		}
 		return scale
 	})
-	const stackScaleY = computed<number>(() => {
-		if (form.value.centered || stackedLift.value <= 0) return 1
-		// 从固定的底边向上延展，不改变滚动内容的布局高度。
-		const room = Math.max(0, panelTop.value - lift.value - (ctx.win.value?.areaTop ?? 0))
-		return 1 + Math.min(room, stackedLift.value) / panelH.value
+	const panelScaleY = computed<number>(() => {
+		// 贴底面板只从底边向上延展。后层跟随前层，整组都不越过内容区顶部。
+		if (form.value.centered) return 1
+		const own = lift.value
+		const follow = stackedLift.value
+		if (own === 0 && follow === 0) return 1
+		const room = Math.max(0, panelTop.value - (ctx.win.value?.areaTop ?? 0))
+		return 1 + Math.min(room, own + follow) / panelH.value
 	})
-	const stackOffset = computed<number>(() => {
+	const panelOffset = computed<number>(() => {
 		// 贴底面板以底边为缩放原点，位移无需额外补偿。
 		if (!form.value.centered) return 0
-		const scaleOffset = -panelH.value * (1 - stackScale.value)
+		const scaleOffset = -panelH.value * (1 - stackScale.value) - lift.value
 		const index = stackIndex.value
 		if (stack == null || index < 0) return scaleOffset
 		const panels = stack.entries.value
@@ -288,8 +310,11 @@ export const createSheetContext = (
 	const nodeKey = ++nextSheetId
 	const ctx : SheetContext = {
 		props,
-		emit,
+		formProps,
+		essential,
+		host,
 		page,
+		pageHidden : usePageHidden(onPageHide, onPageShow),
 		owner,
 		formFactor,
 		form,
@@ -299,7 +324,7 @@ export const createSheetContext = (
 		canDrag,
 		peek,
 		preparingPeek : ref<boolean>(false),
-		peekShadowVisible : ref<boolean>(true),
+		peekShadowVisible : ref<boolean>(false),
 		showHandle,
 		showHeader,
 		panelCls,
@@ -322,8 +347,8 @@ export const createSheetContext = (
 		stackCovered,
 		stackTouchBlocked,
 		stackScale,
-		stackScaleY,
-		stackOffset,
+		panelScaleY,
+		panelOffset,
 		stackTop,
 		panelId : `mio-sheet-panel-${nodeKey}`,
 		layerId : `mio-sheet-layer-${nodeKey}`,
@@ -347,9 +372,7 @@ export const createSheetContext = (
 
 		get motion() : SheetMotion { return motion },
 
-		get gesture() : SheetGesture { return gesture },
-
-		get corner() : SheetCorner { return corner }
+		get gesture() : SheetGesture { return gesture }
 	}
 	// 装配：模块只在调用时经 ctx 互调，创建顺序不影响
 	const anchors = createSheetAnchors(ctx)
@@ -358,6 +381,5 @@ export const createSheetContext = (
 	const gesture = createSheetGesture(ctx)
 	const layout = createSheetLayout(ctx)
 	const content = createSheetContent(ctx, slots)
-	const corner = createSheetCorner(ctx, () => canOverflow(ctx.showHeader.value))
 	return ctx
 }

@@ -1,0 +1,174 @@
+@import '@/styles/mio/overflow-visible.scss';
+
+/* 面板：按布局策略下发 bottom/max-height 或 top/height，位移由 JS 逐帧写入；浮动面板单独指定层级 */
+.mio-sheet-panel {
+	position: fixed;
+	left: 0;
+	right: 0;
+	z-index: 1000;
+	transform-origin: center bottom;
+	border-top-left-radius: var(--mio-radius);
+	border-top-right-radius: var(--mio-radius);
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+	background-color: var(--mio-emphasis-bg);
+	/* #ifndef APP */
+	will-change: transform;
+	/* #endif */
+}
+
+.mio-sheet-panel-clip {
+	overflow: hidden;
+}
+
+.mio-sheet-panel-preparing {
+	opacity: 0;
+}
+
+/* #ifdef APP-IOS */
+.mio-sheet-panel-transparent {
+	background-color: transparent;
+}
+
+.mio-sheet-glass-background {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	pointer-events: none;
+	overflow: hidden;
+}
+/* #endif */
+
+.mio-sheet-panel-hide {
+	display: none;
+}
+
+/* 外层以底边为原点，内层以顶边为原点，抵消缩放后只保留上提位移。 */
+.mio-sheet-body {
+	transform-origin: center top;
+}
+
+/* 主体：铺满面板，头部在上、内容区在下 */
+.mio-sheet-body-fill {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+}
+
+/* 内容区：铺满头部下方 */
+.mio-sheet-main {
+	position: relative;
+	overflow: hidden;
+}
+
+.mio-sheet-main-fill,
+.mio-sheet-content-fill {
+	flex: 1;
+}
+
+/* #ifdef MP-WEIXIN */
+.mio-sheet-main,
+.mio-sheet-content-fill {
+	min-height: 0;
+}
+
+/* 微信会在作用域插槽外加一层 view，让单一正文容器也能承接剩余高度。 */
+.mio-sheet-content-fill > view:only-child {
+	flex: 1;
+	min-height: 0;
+}
+/* #endif */
+
+/* 自然高度下正文参与父级布局。只允许收缩，不能把短内容拉满。 */
+.mio-sheet-natural {
+	flex-shrink: 1;
+	min-height: 0;
+}
+
+/* 头部由内容和上下内边距撑开。 */
+.mio-sheet-header {
+	flex-direction: column;
+	flex-shrink: 0;
+}
+
+.mio-sheet-header-spacer {
+	padding-top: var(--mio-gap-lg);
+}
+
+/* 把手行 */
+.mio-sheet-handle {
+	padding: var(--mio-gap-xl) 0;
+	align-items: center;
+	justify-content: center;
+}
+
+.mio-sheet-handle-bar {
+	width: 36px;
+	height: 4px;
+	border-radius: var(--mio-radius-full);
+	background-color: var(--mio-fourth-color);
+}
+
+/* 标题行 */
+.mio-sheet-row {
+	padding: var(--mio-gap-sm) 0;
+	flex-direction: row;
+	align-items: center;
+}
+
+/* 两侧默认等宽，自定义操作区按较宽的一侧对齐，保持标题居中。 */
+.mio-sheet-side {
+	flex-shrink: 0;
+	padding: 0 var(--mio-page-margin-x);
+	flex-direction: row;
+	align-items: center;
+}
+
+.mio-sheet-side--end {
+	justify-content: flex-end;
+}
+
+/* 占位层：最小宽度=两槽统一宽度；内层包插槽内容，保持自然宽供量测 */
+.mio-sheet-side-fill {
+	flex-direction: row;
+	align-items: center;
+}
+
+.mio-sheet-side-fill--end {
+	justify-content: flex-end;
+}
+
+.mio-sheet-side-inner {
+	flex-direction: row;
+	align-items: center;
+}
+
+/* 标题：占满两槽之间，内容居中。 */
+.mio-sheet-title {
+	flex: 1;
+	min-width: 0;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+}
+
+.mio-sheet-title-clip {
+	overflow: hidden;
+}
+
+/* 标题文字：超长时收缩到可用宽度，尾部省略 */
+.mio-sheet-title-text {
+	flex-shrink: 1;
+	min-width: 0;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	overflow: hidden;
+	font-weight: 600;
+	font-size: var(--mio-text-lg);
+	line-height: var(--mio-leading-lg);
+	color: var(--mio-emphasis-color);
+}

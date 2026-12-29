@@ -899,3 +899,24 @@ test('对话框和弹出层交替打开时，视觉顶层先处理返回，退�
     await nextTick()
     assert.equal(modal.state.layer.value, top)
 })
+
+test('浮动面板单独指定遮罩上限，页内和原生条带同步变暗，透明时仍能拦截', async t => {
+    attachBridge(t)
+    const { state, props, events } = await mount(t, 'mask', { opacity: .6, zIndex: 997 }, mocks)
+    state.setProgress(.5)
+    state.rootEl.value = { style: { setProperty() {} } }
+    await nextTick()
+    assert.equal(state.carrierStyle.value.zIndex, 997)
+    assert.equal(state.paintStyle.value.backgroundColor, 'rgba(0, 0, 0, 0.6)')
+    assert.ok(Math.abs(alpha[0] - .3) < 1e-6)
+    for (const [value, expected] of [[0, 0], [-1, 0], [1.2, 1], [undefined, MIO_MASK_ALPHA]]) {
+        props.opacity = value
+        await nextTick()
+        assert.ok(Math.abs(alpha[0] - expected * .5) < 1e-6)
+        assert.equal(state.shown.value, true)
+        state.onClick({})
+    }
+    assert.deepEqual(events, Array.from({ length: 4 }, () => ['click']))
+    state.setProgress(0)
+    assert.equal(state.shown.value, false)
+})

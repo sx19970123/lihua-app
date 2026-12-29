@@ -9,18 +9,14 @@
 		@refresherrefresh="onRefresh" @refresherrestore="resetPull" @refresherabort="resetPull"
 		@touchstart="activateList" @touchcancel="cancelPull" @scroll="handleScroll" @scrolltolower="handleLower">
 		<!-- #ifdef MP-WEIXIN -->
-		<view ref="contentElement" :class="inSheet && !autoFit ? 'mio-refresh-scroll-sheet-body' : ''"
+		<view ref="contentElement" :style="sheetContentStyle" :class="inSheet && !autoFit ? 'mio-refresh-scroll-sheet-body' : ''"
 			data-viewport=".mio-refresh-scroll" :data-active="inSheet" :data-top="atTop" :data-bottom="atBottom"
 			:data-refresh="refreshEnabled" :data-axis="axis" :data-slop="DRAG_SLOP" :data-lock="lock"
 			@touchstart="scrollGuard.start" @touchmove="scrollGuard.move"
 			@touchend="scrollGuard.finish" @touchcancel="scrollGuard.finish">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
-		<view ref="contentElement"
-			<!-- #ifdef WEB -->
-			:style="contentStyle"
-			<!-- #endif -->
-		>
+		<view ref="contentElement" :style="sheetContentStyle">
 		<!-- #endif -->
 			<slot />
 			<view v-if="canLoad">
@@ -29,9 +25,6 @@
 				</slot>
 			</view>
 			<view v-if="safeAreaBottom" class="mio-refresh-scroll-safe-bottom" />
-			<!-- #ifndef MP-WEIXIN -->
-			<view v-if="inSheet" :style="{ height: lift + 'px' }" />
-			<!-- #endif -->
 		</view>
 		<view v-if="canRefresh" slot="refresher" class="mio-refresh-scroll-header" :style="headerStyle">
 			<slot v-if="phase === 'result' && slots.result" name="result" :status="result" />
@@ -156,6 +149,18 @@
 	const host = useSheetScrollHost(source)
 	const inSheet = host != null
 	const autoFit = computed(() => host?.autoFit?.value === true)
+	// 面板上提和 Web 刷新共用内容层。两者同时发生时保留刷新位移。
+	const sheetContentStyle = computed(() => {
+		const list = host?.listStyle.value
+		// #ifdef WEB
+		const pull = contentStyle?.value
+		if (list == null) return pull
+		if (pull?.transform && pull.transform !== 'none') {
+			return { ...list, transform: (list.transform ?? '') + ' ' + pull.transform }
+		}
+		// #endif
+		return list
+	})
 	// 多列表共用一个抽屉时，由本次起手的列表提供滚动边界。
 	const activateList = (event: UniTouchEvent) => {
 		if (event.touches.length !== 1) return
@@ -164,9 +169,6 @@
 		if (atTop.value) webPull.start(event)
 		// #endif
 	}
-	// #ifndef MP-WEIXIN
-	const lift = computed(() => host?.lift.value ?? 0)
-	// #endif
 	// #ifdef MP-WEIXIN
 	// 分页临时暂停刷新时也不把下拉交给面板。
 	const axis = computed(() => canRefresh.value ? '' : host?.axis.value ?? '')

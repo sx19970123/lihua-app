@@ -22,6 +22,9 @@ import type { ListConfig } from '@/components/mio-list/types'
 import type { ListItemConfig } from '@/components/mio-list-item/types'
 import type { MaskConfig } from '@/components/mio-mask/types'
 import type { MenuConfig } from '@/components/mio-menu/types'
+import type { SheetConfig } from '@/components/mio-sheet/types'
+import type { FloatingPanelConfig } from '@/components/mio-floating-panel/types'
+import type { SheetStackConfig } from '@/components/mio-sheet-stack/types'
 import type { ModalConfig } from '@/components/mio-modal/types'
 import type { PopoverConfig } from '@/components/mio-popover/types'
 import type { PopoverTriggerConfig } from '@/components/mio-popover-trigger/types'
@@ -53,6 +56,9 @@ export interface MioComponentConfig {
 	listItem?: WithPlatform<ListItemConfig>
 	mask?: WithPlatform<MaskConfig>
 	menu?: WithPlatform<MenuConfig>
+	sheet?: WithPlatform<SheetConfig>
+	floatingPanel?: WithPlatform<FloatingPanelConfig>
+	sheetStack?: WithPlatform<SheetStackConfig>
 	modal?: WithPlatform<ModalConfig>
 	popover?: WithPlatform<PopoverConfig>
 	popoverTrigger?: WithPlatform<PopoverTriggerConfig>

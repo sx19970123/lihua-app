@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**[第七批 头像与图片](#第七批-头像与图片)已完成首轮打磨。** [30 Tabs](#tabs-标签栏) 已补齐配置、长标题和动态换项。下一项为 [32 Sheet](#第八批-弹层与提示)。各端编译、运行及真机缺口见[五端记录](#五端记录)。
+**[第七批 头像与图片](#第七批-头像与图片)已完成首轮打磨。** [30 Tabs](#tabs-标签栏) 已补齐配置、长标题和动态换项。[32 Sheet 与 FloatingPanel](#第八批-弹层与提示) 正在打磨。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
 01～17 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
 
@@ -480,10 +480,14 @@
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 32 [`sheet`](../components/mio-sheet/mio-sheet.uvue) | 键盘、滚动、关闭入口与[示例列表分组](#各组件的分隔线待办) | 拖动交接和回弹 | 边距、圆角与关闭按钮 | [待核对](#弹层与提示) |
-| 33 [`sheet-stack`](../components/mio-sheet-stack/mio-sheet-stack.uvue) | 多层返回与操作范围 | 层间联动和中断 | 层间偏移及撤销 | [待核对](#弹层与提示) |
+| 32 [`sheet`](../components/mio-sheet/mio-sheet.uvue) · [`floating-panel`](../components/mio-floating-panel/mio-floating-panel.uvue) | 手势仲裁、拖动中改档、头部量测、键盘避让与[示例列表分组](#各组件的分隔线待办) | Motion 轨道、跟手、回弹与必要动效 | 两种面板各自动效，卡片边距与圆角 | [待验证](#弹层与提示) · Codex-Sheet · 2026-12-29 |
+| 33 [`sheet-stack`](../components/mio-sheet-stack/mio-sheet-stack.uvue) | 多层返回、触摸拦截和非顺序移除 | 层间联动和中断 | 叠开时改间距、显式 0 与撤销 | [待验证](#弹层与提示) · Codex-Sheet · 2026-12-29 |
 | 34 [`tooltip`](../components/mio-tooltip/mio-tooltip.uvue) | 锚点定位和边界避让 | 快速显隐、离页清理 | 位置、偏移与禁用 | [待核对](#弹层与提示) |
 | 35 [`transition`](../components/mio-transition/mio-transition.uvue) | 盘点剩余调用方 | 迁出旧显隐路径后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
+
+**[面板配置](./mio-ui.md#应用与局部配置)**　[回归用例](../scripts/mio-tests/sheet.mjs)覆盖应用、平台、局部与实例配置的覆盖和撤销、兄弟隔离、手势中切换动效与单次事件。切换同心卡片边距时，左右与底边在同一次渲染更新，随后再量正文。完整动效保留原有阻尼，必要动效下拖动跟手，开合与松手用 140ms 缓出。各端进度见[五端记录](#弹层与提示)。
+
+**面板收尾**　横划或拖回按下位置不会展开露头。拖动、入场或退场时改档保留当前可见高度，同轮传入新目标只通知最终落位。离页时取消拖动和待执行量测，已提交的开合直接落位。返回后按新窗口复核尺寸。未入栈的 Sheet 不创建拦截层。
 
 **批末联测**　复测抽屉滚动与拖动交接、键盘避让、逐层返回和关闭入口。另测提示锚点移动、边界避让和离页清理。核对[验证码弹窗](../components/captcha/index.uvue)和[原版动效对照](../pages/component/motion/reference.uvue)的旧引用，迁移并回归前保留 Transition。
 
@@ -698,9 +702,14 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | --- | --- | --- | --- | --- | --- |
 | `mask` | [iOS 27.2 模拟器](#mask-遮罩)，Vapor 页内与 UIKit 条带分开验证，待真机 | Vapor 编译，待真机 | Vapor 编译、UTS 与 ArkTS 窗口替身，待真机 | Edge 159 亮暗主题与叠层通过 | 微信发行及 WXML、WXS、WXSS 编译，待真机 |
 | [`modal`](../pages/component/modal.uvue) | 27.2 模拟器居中、重开和二次确认通过 | 已编译，待实测 | 已编译，待实测 | Edge 触摸、滚动与嵌套通过 | 编译产物模拟导航与底栏坐标通过，待实测 |
-| `sheet` | 待 | 待 | 待 | 待 | 待 |
-| `sheet-stack` | 待 | 待 | 待 | 待 | 待 |
+| [`sheet`](../pages/component/sheet.uvue) | 27.2 模拟器[首次入场](../skills/cross-platform-pitfalls/references/ios.md#541-同心卡片先闪出完整面板再入场)、反向重开、自然高度、边距和顶角切换通过 | 编译通过，待实测 | 编译通过，待实测 | Edge 抽屉、停靠、卡片与堆叠，窄屏及宽屏配置撤销、系统减少动效通过 | 编译通过，待实测 |
+| [`floating-panel`](../pages/component/floating-panel.uvue) | 27.2 模拟器快速开合、退场中改档及必要动效通过，脚本模拟松手、回弹和重新抓取 | 编译通过，待实测 | 编译通过，待实测 | Edge 亮暗主题、露出量、横划、标题插槽撤销、遮罩、拖动中改档、切窗与动效切换通过 | 编译通过，待实测 |
+| `sheet-stack` | 27.2 模拟器[三层开合与改高重开](../skills/cross-platform-pitfalls/references/ios.md#541-同页多个抽屉首次展开时尺寸为零)、层间距 20、0、10px 切换、先关底层再移除中层通过 | 编译通过，待实测 | 编译通过，待实测 | Edge 三层间距与撤销、逐层关闭、保留浮动面板档位通过 | 编译通过，待实测 |
 | `tooltip` | 待 | 待 | 待 | 待 | 待 |
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha。三种面板组件的源码工程与独立安装工程均通过五端编译，微信另验 WXML、WXS 和 WXSS。独立安装工程在 Edge 与 iOS 27.2 模拟器核对了应用、局部和实例三组卡片设置的切换与撤销，边距分别为 12、16、0px，顶角分别为 22、28、32px。Android、鸿蒙和微信另有平台配置脚本，真机手势与绘制待测。
+
+[面板脚本](../scripts/mio-tests/sheet.mjs)复测中，宽屏每次完整打开读窗从 3 次降至 1 次，默认把手的 30 次透明度更新不再引起头部量测。另用 4 个常驻浮动面板和 20 个抽屉做压力测试，开关 100 轮后模拟静止 60 秒，没有新增定时任务或帧请求。离页后连续 20 次窗口通知未触发读窗。以上为脚本计数，真机功耗与温度待测。
 
 ### 菜单与预览
 

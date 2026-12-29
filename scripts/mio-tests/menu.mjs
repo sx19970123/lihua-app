@@ -410,7 +410,7 @@ test('菜单与弹层按页面展示，搜索组件名或原中文名可直达�
     state.category.value = '菜单与弹层'
     const entries = () => state.filteredGroups.value.flatMap(group => group.items)
     assert.deepEqual(entries().map(item => item.name), [
-        'mio-menu', 'mio-popover', 'mio-popover-trigger', 'mio-tooltip', 'mio-sheet', 'mio-modal', 'mio-mask'
+        'mio-menu', 'mio-popover', 'mio-popover-trigger', 'mio-tooltip', 'mio-floating-panel', 'mio-sheet', 'mio-modal', 'mio-mask'
     ])
 
     state.category.value = '表单'
@@ -418,6 +418,8 @@ test('菜单与弹层按页面展示，搜索组件名或原中文名可直达�
     assert.deepEqual(entries().map(item => item.name), ['mio-menu', 'mio-button-menu', 'mio-context-menu'])
     for (const [name, page, view, alias] of [
         ['mio-menu', 'mio-menu', '', '多级菜单'],
+        ['mio-floating-panel', 'floating-panel', '', '露头'],
+        ['mio-sheet', 'sheet', '', '底部抽屉'],
         ['mio-popover', 'popover', '', '气泡弹出层'],
         ['mio-popover-trigger', 'popover-trigger', '', 'PopoverTrigger'],
         ['mio-button-menu', 'popover', 'button-menu', '按钮菜单'],

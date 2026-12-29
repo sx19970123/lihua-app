@@ -1,5 +1,11 @@
 import type { ComputedRef, Ref } from 'vue'
 import type { MioMaskProps } from '../types'
+import { MIO_MASK_ALPHA } from '@/utils/mio/tokens'
+
+/** 页内绘制和原生条带共用同一上限。透明度为零时仍由遮罩进度决定触摸拦截。 */
+export function maskAlpha(value?: number): number {
+	return value == null || !Number.isFinite(value) ? MIO_MASK_ALPHA : Math.max(0, Math.min(1, value))
+}
 
 // 窗口坐标系下的纵向区间，单位为逻辑 px。
 export type MaskStrip = { top: number, bottom: number }

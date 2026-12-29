@@ -3,7 +3,7 @@ import { onMaskTap, showMaskRegionsChecked, setMaskRegionAlphas, hideMask } from
 // #ifdef APP-IOS
 import { setMaskFrame } from '@/uni_modules/mio-native-mask'
 // #endif
-import { MIO_MASK_ALPHA } from '@/utils/mio/tokens'
+import { maskAlpha } from './mask-platform'
 import type { MaskContext } from '../mask-context'
 
 const entries: MaskContext[] = []
@@ -57,7 +57,7 @@ function alphas(contentTop: number, barBottom: number, painting?: MaskContext) {
 	let barTransmission = 1
 	for (const ctx of visible) {
 		if (ctx === painting || ctx.props.transparent || ctx.rootEl.value == null) continue
-		const transmission = 1 - ctx.progress * MIO_MASK_ALPHA
+		const transmission = 1 - ctx.progress * maskAlpha(ctx.props.opacity)
 		if (contentTop > 0) topTransmission *= transmission
 		if (barBottom > 0 && ctx.props.coverTabBar) barTransmission *= transmission
 	}

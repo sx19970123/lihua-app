@@ -12,6 +12,10 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 	const landedY = ref<number>(0)
 	let currentY = 0
 	// #endif
+	// #ifdef APP-IOS
+	// 首次创建原生视图时 ref 尚未就绪，首帧就要带上关闭位。只在样式重算时读取快照。
+	let currentTransform : string | undefined
+	// #endif
 	type PanelNode = { style : { setProperty : (key : string, value : string) => void } }
 	let panelNode : PanelNode | null = null
 	// 面板元素：App 每次取模板 ref 的当前值，Web 按 id 取 DOM、首次取到后缓存
@@ -27,12 +31,17 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 		return panelNode
 	}
 	const panelStyle = computed<SheetPanelStyle>(() => composePanelStyle(h, {
-		// #ifdef APP-ANDROID
-		// 后层缩放和前层上提通过同一轮模板更新提交，避免回弹时后层停在上提位置。
-		// 普通位移仍由 move 直写，合并样式时取当前值，避免把动画刷回起点。
+		// #ifdef APP-ANDROID || APP-IOS
+		// 普通位移由 move 直写，合并样式时取当前值，避免把动画刷回起点。
 		get transform() {
+			// #ifdef APP-IOS
+			return currentTransform
+			// #endif
+			// #ifdef APP-ANDROID
+			// 后层缩放和前层上提通过同一轮模板更新提交，避免回弹时后层停在上提位置。
 			const restingY = landedY.value
 			return panelTransformOf(h, panelEl.value == null ? restingY : currentY, true)
+			// #endif
 		}
 		// #endif
 	}))
@@ -48,7 +57,11 @@ export const createPlatform = (h : SheetHandles) : SheetPlatform => {
 			node?.style.setProperty('transform', panelTransformOf(h, y, true))
 			// #endif
 			// #ifndef APP-ANDROID || APP-HARMONY
-			node?.style.setProperty('transform', panelTransformOf(h, y))
+			const transform = panelTransformOf(h, y)
+			// #ifdef APP-IOS
+			currentTransform = transform
+			// #endif
+			node?.style.setProperty('transform', transform)
 			// #endif
 		},
 		place : () => {

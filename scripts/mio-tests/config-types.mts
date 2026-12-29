@@ -168,6 +168,26 @@ check({ motionTransition: { platform: { web: { show: true } } } })
 const curve: MioMotionTransitionProps = { name: 'move' }
 
 check({})
+check({
+	sheet: { motion: 'essential', inset: 0, radius: 20, platform: { 'app-ios': { radius: 28 } } },
+	floatingPanel: { motion: 'full', platform: { mp: { motion: 'essential' } } },
+	sheetStack: { edgeOffset: 0, platform: { web: { edgeOffset: 16 } } }
+})
+// @ts-expect-error 模式会影响多档抽屉，保留为实例属性
+check({ sheet: { mode: 'card' } })
+// @ts-expect-error 全局偏好不改变关闭策略
+check({ sheet: { closable: false } })
+// @ts-expect-error 平台设置也不开放玻璃选项
+check({ sheet: { platform: { 'app-ios': { glass: { enabled: true } } } } })
+// @ts-expect-error 档位由实例管理
+check({ floatingPanel: { anchors: [0, 0.5] } })
+// @ts-expect-error 露出量由实例管理
+check({ floatingPanel: { peekHeight: 0 } })
+// @ts-expect-error 全局设置不改变背景交互
+check({ floatingPanel: { overlay: true } })
+// @ts-expect-error 层间距只接受像素数值
+check({ sheetStack: { edgeOffset: '12px' } })
+
 const mask: MioMaskProps = {
 	visible: true, transparent: false, keepOn: true, contained: true, duration: 0, easing: 'ease-out', coverTabBar: false, motion: 'full'
 }

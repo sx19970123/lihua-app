@@ -10,6 +10,26 @@ const { createBridge } = await import(source('platform/native/bridge'))
 const { curveFor } = await import(source('core/easing'))
 const { clock: sharedClock } = await import(source('core/clock'))
 
+test('Motion 时钟取消后迟到的定时器不能采样新订阅或额外申请下一帧', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const schedule = t.mock.method(globalThis, 'setTimeout')
+    const tick = t.mock.fn()
+    const cancel = sharedClock.subscribe(tick)
+    const stale = schedule.mock.calls[0].arguments[0]
+    cancel()
+    const stop = sharedClock.subscribe(tick)
+    t.after(stop)
+    stale()
+    assert.equal(tick.mock.callCount(), 0)
+    assert.equal(schedule.mock.callCount(), 2)
+    t.mock.timers.tick(16)
+    assert.equal(tick.mock.callCount(), 1)
+    assert.equal(schedule.mock.callCount(), 3)
+    stop()
+    t.mock.timers.tick(100)
+    assert.equal(tick.mock.callCount(), 1)
+})
+
 test('Motion 时钟清除故障订阅，同一函数重新订阅时旧取消函数失效', t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     let faulty = 0, ticks = 0, stop

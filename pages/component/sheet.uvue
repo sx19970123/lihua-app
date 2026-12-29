@@ -1,6 +1,6 @@
 <template>
-	<view class="page-padding demo-page" :class="activePeek !== '' ? 'sheet-demo-page' : ''">
-		<demo-header title="抽屉 Sheet" desc="支持贴底抽屉、露头、悬空卡片、自然高度、多层堆叠与原生液态玻璃" badge="弹层" />
+	<view class="page-padding demo-page">
+		<demo-header title="底部面板 Sheet" desc="贴底抽屉与同心卡片，支持自然高度、多段停靠、多层堆叠与原生液态玻璃" badge="弹层" />
 
 		<view class="demo-section">
 			<mio-card title="基础抽屉与高度比例" :extra="sheetHeightStr">
@@ -9,27 +9,30 @@
 					<mio-segmented v-model="sheetHeightStr" :options="heightOptions" size="small" />
 				</view>
 				<view class="demo-prop-group">
-					<mio-checkbox v-model:checked="shadowPanel" label="面板顶部投影（root-class）" />
-					<mio-checkbox v-model:checked="dimPanel" label="面板半透明（root-style）" />
+					<mio-space direction="vertical" gap="md">
+						<mio-checkbox v-model:checked="shadowPanel" label="面板顶部投影（root-class）" />
+						<mio-checkbox v-model:checked="dimPanel" label="面板半透明（root-style）" />
+						<mio-checkbox v-model:checked="essential" label="仅保留必要动效（局部配置）" />
+						<mio-checkbox v-if="sheetGlassSupported" v-model:checked="sheetDemoGlassEnabled" label="启用液态玻璃（glass）" />
+					</mio-space>
 				</view>
-				<view v-if="sheetGlassSupported" class="demo-prop-group">
-					<mio-checkbox v-model:checked="sheetDemoGlassEnabled" label="启用液态玻璃（glass）" />
-				</view>
-				<text v-else class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端显示普通抽屉。</text>
+				<text v-if="!sheetGlassSupported" class="demo-hint">原生液态玻璃需要 iOS 26 及以上版本，当前端显示普通抽屉。</text>
 				<view class="demo-mt-md">
 					<mio-button text="打开基础抽屉" block @click="sheetDemoGlassVisible = true" />
 				</view>
 			</mio-card>
 		</view>
 
-		<mio-sheet v-model:visible="sheetDemoGlassVisible" title="基础抽屉"
-			:root-class="shadowPanel ? 'sheet-demo-panel-shadow' : undefined"
-			:root-style="dimPanel ? { opacity: 0.72 } : undefined"
-			:glass="{ enabled: sheetDemoGlassEnabled }" :height="sheetHeightNum" body-at-top :body-scrollable="false">
-			<view class="sheet-demo-auto">
-				<text class="demo-body-text">当前高度比例为 {{ sheetHeightStr }}。从标题栏或正文上提，松手观察阻尼回弹。</text>
-			</view>
-		</mio-sheet>
+		<mio-config-provider :config="drawerConfig">
+			<mio-sheet v-model:visible="sheetDemoGlassVisible" title="基础抽屉"
+				:root-class="shadowPanel ? 'sheet-demo-panel-shadow' : undefined"
+				:root-style="dimPanel ? { opacity: 0.72 } : undefined"
+				:glass="{ enabled: sheetDemoGlassEnabled }" :height="sheetHeightNum" body-at-top :body-scrollable="false">
+				<view class="sheet-demo-auto">
+					<text class="demo-body-text">当前高度比例为 {{ sheetHeightStr }}。{{ drawerHint }}</text>
+				</view>
+			</mio-sheet>
+		</mio-config-provider>
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
@@ -44,11 +47,14 @@
 						</view>
 					</view>
 				</mio-card>
-				<mio-card title="卡片模式（mode=card）">
-					<text class="demo-hint sheet-hint-top">面板四周留出边距，宽屏自动切换为居中卡片；支持与液态玻璃组合。</text>
+				<mio-card title="同心卡片（mode=card）">
+					<text class="demo-hint sheet-hint-top">贴底时底角跟随设备圆角，顶角独立计算。宽屏居中时四角一致。</text>
+					<view class="demo-prop-group">
+						<mio-checkbox v-model:checked="cardPreset" label="局部边距 16px、顶角 28px" />
+					</view>
 					<view class="demo-btn-row demo-mt-md">
 						<view class="demo-btn-cell">
-							<mio-button text="普通卡片 (80%)" size="small" variant="filled" block @click="openCard(false)" />
+							<mio-button text="同心卡片 (80%)" size="small" variant="filled" block @click="openCard(false)" />
 						</view>
 						<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
 							<mio-button text="液态玻璃卡片" size="small" block @click="openCard(true)" />
@@ -62,7 +68,11 @@
 					</view>
 				</mio-card>
 				<mio-card title="三层堆叠（mio-sheet-stack）" :extra="selectedStudio">
-					<text class="demo-hint sheet-hint-top">手机上后层顶部边缘逐层露头退让；点击制作公司可打开第三层确认抽屉。</text>
+					<text class="demo-hint sheet-hint-top">点击“制作公司”再选择一项，观察三层抽屉的顶部间距。</text>
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">层间距（edgeOffset）</text>
+						<mio-segmented v-model="stackGap" :options="stackGaps" size="small" />
+					</view>
 					<view v-if="sheetGlassSupported" class="demo-prop-group">
 						<mio-checkbox v-model:checked="stackGlassEnabled" label="三层全部启用液态玻璃" />
 					</view>
@@ -82,82 +92,49 @@
 			</view>
 		</mio-sheet>
 
-		<mio-sheet-stack :edge-offset="10">
-			<mio-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :glass="stackGlass">
-				<template #right>
-					<mio-button text="制作公司" size="small" variant="filled" round @click="stackStudioVisible = true" />
-				</template>
-				<template #body>
-					<mio-refresh-scroll safe-area-bottom>
-						<view class="sheet-demo-stack-head">
-							<text class="demo-prop-label">当前制作公司：{{ selectedStudio }}</text>
+		<mio-config-provider :config="stackConfig">
+			<mio-sheet-stack>
+				<mio-sheet v-model:visible="stackFilterVisible" title="番剧筛选" :height="1" :glass="stackGlass">
+					<template #right>
+						<mio-button text="制作公司" size="small" variant="filled" round @click="stackStudioVisible = true" />
+					</template>
+					<template #body>
+						<mio-refresh-scroll safe-area-bottom>
+							<view class="sheet-demo-stack-head">
+								<text class="demo-prop-label">当前制作公司：{{ selectedStudio }}</text>
+							</view>
+							<mio-list-item v-for="i in 24" :key="i" :divider="i > 1" :hover="false" :title="'筛选条件 ' + i" />
+						</mio-refresh-scroll>
+					</template>
+				</mio-sheet>
+
+				<mio-sheet v-model:visible="stackStudioVisible" title="选择制作公司" :glass="stackGlass">
+					<template #body>
+						<mio-refresh-scroll safe-area-bottom>
+							<mio-list-item v-for="(studio, idx) in studios" :key="studio" :divider="idx > 0"
+								:title="studio" arrow hover @click="selectStudio(studio)" />
+						</mio-refresh-scroll>
+					</template>
+				</mio-sheet>
+
+				<mio-sheet v-model:visible="stackConfirmVisible" title="确认制作公司" :glass="stackGlass" body-at-top
+					:body-scrollable="false">
+					<view class="sheet-demo-auto">
+						<text class="demo-body-text">将筛选制作公司设为「{{ pendingStudio }}」？</text>
+						<view class="demo-mt-md">
+							<mio-button text="应用筛选" block @click="confirmStudio" />
 						</view>
-						<mio-list-item v-for="i in 24" :key="i" :divider="i > 1" :hover="false" :title="'筛选条件 ' + i" />
-					</mio-refresh-scroll>
-				</template>
-			</mio-sheet>
-
-			<mio-sheet v-model:visible="stackStudioVisible" title="选择制作公司" :glass="stackGlass">
-				<template #body>
-					<mio-refresh-scroll safe-area-bottom>
-						<mio-list-item v-for="(studio, idx) in studios" :key="studio" :divider="idx > 0"
-							:title="studio" arrow hover @click="selectStudio(studio)" />
-					</mio-refresh-scroll>
-				</template>
-			</mio-sheet>
-
-			<mio-sheet v-model:visible="stackConfirmVisible" title="确认制作公司" :glass="stackGlass" body-at-top
-				:body-scrollable="false">
-				<view class="sheet-demo-auto">
-					<text class="demo-body-text">将筛选制作公司设为「{{ pendingStudio }}」？</text>
-					<view class="demo-mt-md">
-						<mio-button text="应用筛选" block @click="confirmStudio" />
 					</view>
-				</view>
-			</mio-sheet>
-		</mio-sheet-stack>
+				</mio-sheet>
+			</mio-sheet-stack>
+		</mio-config-provider>
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-card title="露头形态（mode=peek）" :extra="basicVisible ? '已展开' : (peekAlive ? '露头待命' : '未呼出')">
-					<text class="demo-hint sheet-hint-top">首次呼出才挂载抽屉；收起后底部保留头部露头，展开直达 80%。</text>
-					<view class="demo-prop-group">
-						<text class="demo-prop-label">头部形态（head）</text>
-						<mio-segmented v-model="headMode" :options="HEAD_MODES" size="small" />
-					</view>
-
-					<view class="demo-btn-row demo-mt-md">
-						<view class="demo-btn-cell">
-							<mio-button text="呼出" size="small" block @click="summonPeek(false)" />
-						</view>
-						<view v-if="sheetGlassSupported" class="demo-btn-cell demo-btn-cell-gap">
-							<mio-button text="玻璃呼出" size="small" variant="filled" block @click="summonPeek(true)" />
-						</view>
-						<view class="demo-btn-cell demo-btn-cell-gap">
-							<mio-button text="展开" size="small" variant="filled" block @click="expandPeek" />
-						</view>
-						<view class="demo-btn-cell demo-btn-cell-gap">
-							<mio-button text="收起" size="small" type="default" block @click="basicVisible = false" />
-						</view>
-					</view>
-
-					<view class="demo-controls">
-						<mio-space wrap gap="md">
-							<mio-checkbox v-model:checked="closable" label="可关闭(closable)" />
-							<mio-checkbox v-model:checked="draggable" label="可拖动(draggable)" />
-							<mio-checkbox v-model:checked="closeOnContentDrag" label="内容顶下拉收起" />
-							<mio-checkbox v-model:checked="peekLiftEnabled" label="头部上提阻尼" />
-						</mio-space>
-					</view>
-
-					<view class="demo-status-bar">
-						<text class="demo-status-text">visible={{ basicVisible }} · open × {{ openCount }} · close × {{ closeCount }}</text>
-					</view>
-				</mio-card>
-				<mio-card title="多段评论区（anchors）">
-					<text class="demo-hint sheet-hint-top">拖动标题栏或点底栏切换高度。滑到最后一条再换档，长列表保持贴底。切到 1 条时，评论靠上显示。</text>
+				<mio-card title="多段停靠（anchors）">
+					<text class="demo-hint sheet-hint-top">拖动把手，在 30%、58% 和 86% 之间切换。下拉到收起位后完全隐藏。</text>
 					<view class="demo-mt-md">
-						<mio-button text="打开评论区" block @click="openComments" />
+						<mio-button text="打开多段抽屉" block @click="drawerAnchor = 0.58" />
 					</view>
 				</mio-card>
 				<mio-card title="滚动列表、下拉刷新与输入框">
@@ -206,32 +183,8 @@
 			</view>
 		</mio-sheet>
 
-		<mio-sheet v-if="peekAlive" v-model:visible="basicVisible" mode="peek" :head="headMode" title="筛选"
-			:glass="{ enabled: peekGlassEnabled }" :height="0.8" :closable="closable" :draggable="draggable"
-			:close-on-content-drag="closeOnContentDrag" :lift-enabled="peekLiftEnabled" @open="openCount++"
-			@close="closeCount++">
-			<template #body>
-				<mio-refresh-scroll safe-area-bottom>
-					<mio-list-item v-for="i in 60" :key="i" :divider="i > 1" :hover="false" :title="'列表项 ' + i" value="详情" />
-				</mio-refresh-scroll>
-			</template>
-		</mio-sheet>
-
-		<mio-sheet v-if="activePeek === 'comments'" v-model:visible="commentVisible" v-model:anchor="commentAnchor"
-			mode="peek" head="header" :anchors="commentAnchors" :title="'评论（' + commentRows + '）'">
-			<template #body>
-				<mio-refresh-scroll>
-					<mio-list-item v-for="i in commentRows" :key="i" :divider="i > 1" :hover="false"
-						:title="i + ' 楼 · ' + comments[(i - 1) % comments.length]" :value="i === commentRows ? '最后一条' : ''" />
-				</mio-refresh-scroll>
-				<view class="demo-btn-row sheet-demo-comment-bar">
-					<mio-button :text="commentRows === 1 ? '显示 30 条' : '只看 1 条'" size="small" variant="filled" round
-						@click="commentRows = commentRows === 1 ? 30 : 1" />
-					<view class="demo-btn-cell demo-btn-cell-gap">
-						<mio-segmented v-model="commentHeight" :options="commentHeightOptions" size="small" />
-					</view>
-				</view>
-			</template>
+		<mio-sheet v-model:anchor="drawerAnchor" :anchors="drawerAnchors" head="handle">
+			<mio-list-item v-for="i in 30" :key="i" :divider="i > 1" :hover="false" :title="'列表项 ' + i" />
 		</mio-sheet>
 
 		<mio-sheet v-model:visible="bareVisible" title="消息列表">
@@ -276,21 +229,39 @@
 				:value="i === naturalRows ? '最后一项' : ''" />
 		</mio-sheet>
 
-		<mio-sheet v-model:visible="cardVisible" mode="card"
-			:height="0.8" :glass="{ enabled: cardGlassEnabled }" title="卡片模式">
-			<template #body>
-				<mio-refresh-scroll safe-area-bottom>
-					<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :hover="false" :title="'列表项 ' + i" value="详情" />
-				</mio-refresh-scroll>
-			</template>
-		</mio-sheet>
+		<mio-config-provider :config="cardConfig">
+			<mio-sheet v-model:visible="cardVisible" mode="card"
+				:height="0.8" :glass="{ enabled: cardGlassEnabled }" title="同心卡片">
+				<template #body>
+					<mio-refresh-scroll safe-area-bottom>
+						<mio-list-item v-for="i in 20" :key="i" :divider="i > 1" :hover="false" :title="'列表项 ' + i" value="详情" />
+					</mio-refresh-scroll>
+				</template>
+			</mio-sheet>
+		</mio-config-provider>
 	</view>
 </template>
 
 <script setup lang="ts">
 	import type { BackBehavior } from '@/utils/mio/components/back-manager'
+	import type { MioConfig } from '@/shared/mio/config/index'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { useMioTheme } from '@/utils/mio/theme'
+
+	// 三组局部偏好互不影响，撤销时恢复上层配置。
+	const essential = ref(false)
+	const drawerHint = computed(() => essential.value ? '松手后平滑落位，上提时保持原高。' : '从标题栏或正文上提，完整动效下松手会回弹。')
+	const drawerConfig = computed<MioConfig | undefined>(() => essential.value ? { sheet: { motion: 'essential' } } : undefined)
+	const cardPreset = ref(false)
+	const cardConfig = computed<MioConfig | undefined>(() => cardPreset.value ? { sheet: { inset: 16, radius: 28 } } : undefined)
+	const stackGap = ref('inherit')
+	const stackGaps = [
+		{ label: '继承', value: 'inherit' },
+		{ label: '0px', value: '0' },
+		{ label: '20px', value: '20' }
+	]
+	const stackConfig = computed<MioConfig | undefined>(() =>
+		stackGap.value === 'inherit' ? undefined : { sheetStack: { edgeOffset: Number(stackGap.value) } })
 
 	const sheetGlassSupported = supportsGlass()
 	const sheetDemoGlassEnabled = ref(sheetGlassSupported)
@@ -308,7 +279,7 @@
 	// 只改变背景，保留插槽内容原有的不透明度。
 	const theme = useMioTheme()
 	const frostedVisible = ref(false)
-	const frostedMode = ref('drawer')
+	const frostedMode = ref<'drawer' | 'card'>('drawer')
 	const blurRadius = ref('12')
 	const blurOptions = [
 		{ label: '仅半透明', value: '0' },
@@ -319,7 +290,7 @@
 		backgroundColor: theme.isDark ? 'rgba(35, 36, 36, 0.72)' : 'rgba(255, 255, 255, 0.62)',
 		backdropFilter: blurRadius.value === '0' ? 'none' : 'blur(' + blurRadius.value + 'px)'
 	}))
-	const openFrosted = (mode: string) => {
+	const openFrosted = (mode: 'drawer' | 'card') => {
 		frostedMode.value = mode
 		frostedVisible.value = true
 	}
@@ -354,28 +325,8 @@
 		stackConfirmVisible.value = false
 	}
 
-	const basicVisible = ref<boolean>(false)
-	const activePeek = ref('')
-	const peekAlive = computed(() => activePeek.value === 'basic')
-	const commentVisible = ref(false)
-	const commentAnchor = ref(0)
-	const commentAnchors = [0, 0.3, 0.58, 0.86]
-	const commentHeightOptions = commentAnchors.slice(1).map(value => ({
-		label: Math.round(value * 100) + '%', value: value.toString()
-	}))
-	const commentHeight = computed({
-		get: () => commentAnchor.value.toString(),
-		set: (value: string) => { commentAnchor.value = Number(value) }
-	})
-	const commentRows = ref(30)
-	const comments = ['片头好听！', '这段运镜太流畅了', '原来第一集就有伏笔', '配乐刚刚好', '片尾有彩蛋！', '等下一集']
-	const peekGlassEnabled = ref(false)
-	const headMode = ref<string>('handle')
-	const HEAD_MODES: { label: string, value: string }[] = [
-		{ label: '把手', value: 'handle' },
-		{ label: '标题行', value: 'header' },
-		{ label: '留白', value: 'none' }
-	]
+	const drawerAnchor = ref(0)
+	const drawerAnchors = [0, 0.3, 0.58, 0.86]
 	const bareVisible = ref<boolean>(false)
 	const bareBounces = ref<boolean>(true)
 	const bareRefreshEnabled = ref<boolean>(false)
@@ -384,12 +335,6 @@
 	const naturalRows = ref(2)
 	const cardVisible = ref<boolean>(false)
 	const cardGlassEnabled = ref(false)
-	const closable = ref<boolean>(true)
-	const draggable = ref<boolean>(true)
-	const closeOnContentDrag = ref<boolean>(true)
-	const peekLiftEnabled = ref<boolean>(true)
-	const openCount = ref<number>(0)
-	const closeCount = ref<number>(0)
 	const topText = ref<string>('')
 	const bottomText = ref<string>('')
 
@@ -397,28 +342,9 @@
 		setTimeout(() => resolve(), 800)
 	})
 
-	const summonPeek = (glassEnabled: boolean) => {
-		commentVisible.value = false
-		commentAnchor.value = 0
-		peekGlassEnabled.value = glassEnabled
-		activePeek.value = 'basic'
-	}
-
-	const openComments = () => {
-		basicVisible.value = false
-		activePeek.value = 'comments'
-		commentAnchor.value = 0.58
-		commentVisible.value = true
-	}
-
 	const openCard = (glassEnabled: boolean) => {
 		cardGlassEnabled.value = glassEnabled
 		cardVisible.value = true
-	}
-
-	const expandPeek = () => {
-		summonPeek(peekGlassEnabled.value)
-		basicVisible.value = true
 	}
 </script>
 
@@ -430,18 +356,8 @@
 		margin-top: 0;
 	}
 
-	.sheet-demo-page {
-		padding-bottom: 160px;
-	}
-
 	.sheet-demo-field {
 		padding: var(--mio-gap-md) var(--mio-page-margin-x);
-	}
-
-	.sheet-demo-comment-bar {
-		flex-shrink: 0;
-		padding: var(--mio-gap-sm) var(--mio-page-margin-x);
-		margin-bottom: var(--uni-safe-area-inset-bottom, 0px);
 	}
 
 	.sheet-demo-panel-shadow {

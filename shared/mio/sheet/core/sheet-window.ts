@@ -31,6 +31,8 @@ export type SheetWindowReader = {
 	same : (a : SheetWindow, b : SheetWindow) => boolean
 }
 
+const validSize = (value : number) => Number.isFinite(value) && value > 0
+
 export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
 	// 即使键盘弹出时没有更新布局，也不能在收起时把同一个尺寸事件再用一次。
 	let seenEvent = 0
@@ -39,10 +41,12 @@ export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
 	let staleH = -1
 	const read = () : SheetWindow => {
 		const win = uni.getWindowInfo()
-		const screenW = win.screenWidth ?? win.windowWidth
-		const screenH = win.screenHeight ?? win.windowHeight
-		let width = win.windowWidth
-		let height = win.windowHeight
+		// 切换窗口时可能短暂上报 0 或缺失尺寸。保留上次有效读数，避免写入无效的布局值。
+		const last = ctx.win.value
+		let width = validSize(win.windowWidth) ? win.windowWidth : last?.width ?? 1
+		let height = validSize(win.windowHeight) ? win.windowHeight : last?.height ?? 1
+		const screenW = validSize(win.screenWidth) ? win.screenWidth : last?.screenW ?? width
+		const screenH = validSize(win.screenHeight) ? win.screenHeight : last?.screenH ?? height
 		let origin = 0
 		// #ifndef WEB || MP-WEIXIN
 		// App：页面内容区（pageBody）比 getWindowInfo 的读数新——窗口拖动后读数会滞留（台前调度下实证），宽、高都以它为准；
@@ -50,10 +54,10 @@ export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
 		const body = ctx.page?.pageBody
 		origin = body == null ? 0 : body.top
 		if (body != null) {
-			if (body.width > 0) {
+			if (validSize(body.width)) {
 				width = body.width as number
 			}
-			if (body.height > 0) {
+			if (validSize(body.height)) {
 				height = body.height as number
 			}
 		}
@@ -62,7 +66,8 @@ export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
 		const event = ctx.formFactor.events.value
 		const pending = event !== ctx.keyboardResizeEvent && (event !== seenEvent || (width === staleW && height === staleH))
 		seenEvent = event
-		if (pending && ev != null && (ev.width !== width || (ev.height !== height && ctx.formFactor.keyboardH.value <= 0))) {
+		if (pending && ev != null && validSize(ev.width) && validSize(ev.height) &&
+			(ev.width !== width || (ev.height !== height && ctx.formFactor.keyboardH.value <= 0))) {
 			staleW = width
 			staleH = height
 			width = ev.width
@@ -106,7 +111,7 @@ export const createSheetWindow = (ctx : SheetContext) : SheetWindowReader => {
 	}
 
 	const same = (a : SheetWindow, b : SheetWindow) : boolean => {
-		return a.width == b.width && a.screenH == b.screenH && a.orientation == b.orientation
+		return a.width === b.width && a.screenW === b.screenW && a.screenH === b.screenH && a.orientation === b.orientation
 	}
 
 	return { read, same }

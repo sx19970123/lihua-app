@@ -102,7 +102,8 @@
 					}
 				},
 				{ name: 'mio-tooltip', label: '文字提示', icon: 'help', url: '/pages/component/tooltip', aliases: '气泡 帮助 悬停 提示框' },
-				{ name: 'mio-sheet', label: '底部抽屉', icon: 'circle', url: '/pages/component/sheet', aliases: '弹窗 半屏 面板 底部弹出层 堆叠 mio-sheet-stack' },
+				{ name: 'mio-floating-panel', label: '浮动面板', icon: 'chevron-down', url: '/pages/component/floating-panel', aliases: '露头 peek 多段 停靠 评论 把手' },
+				{ name: 'mio-sheet', label: '底部面板', icon: 'circle', url: '/pages/component/sheet', aliases: '弹窗 底部抽屉 同心卡片 半屏 面板 底部弹出层 堆叠 mio-sheet-stack' },
 				{ name: 'mio-modal', label: '对话框', icon: 'circle', url: '/pages/component/modal', aliases: '弹窗 弹框 确认框 dialog' },
 				{ name: 'mio-mask', label: '遮罩', icon: 'eye', url: '/pages/component/mask', aliases: '蒙层 overlay' }
 			]

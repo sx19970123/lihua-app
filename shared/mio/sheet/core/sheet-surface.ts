@@ -5,7 +5,7 @@ import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { ref, watch } from 'vue'
 import { resolveGlassOptions } from '@/utils/mio/components/glass'
 import type { GlassOptions } from '@/utils/mio/components/glass'
-import type { MioSheetProps } from '../types'
+import type { MioSheetProps } from '@/components/mio-sheet/types'
 // #ifdef APP-IOS
 import { useMioTheme } from '@/utils/mio/theme'
 import { alpha } from '@/utils/mio/components/color'
@@ -32,7 +32,7 @@ export function createSheetControls(props : MioSheetProps, slots : Slots) {
 	const closeButtonGlassInteractive = resolveGlassOptions(closeButtonGlass).interactive
 	// 右侧插槽可按内容显式选择是否放开裁剪。
 	const canOverflow = (hasTitleBar : boolean) => props.allowGlassOverflow
-		?? (hasTitleBar && closeButtonGlassInteractive && props.closable === true && !slots.right)
+		?? (hasTitleBar && closeButtonGlassInteractive && props.closable !== false && !slots.right)
 	return { closeButtonGlass, canOverflow }
 }
 
@@ -54,7 +54,7 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 	// #endif
 	const panelAppearance = computed(() => {
 		const style = { ...normalizeStyleObject(props.rootStyle) }
-		// App/Web 的逐帧位移直接写入元素，不经过 panelStyle。
+		// 面板自行管理位移与缩放，根样式不能覆盖当前变换。
 		delete style.transform
 		// #ifdef APP-IOS
 		// 同心圆角卡片把背景放进裁剪层。原生玻璃生效时由系统绘制，不叠加第二层模糊。
@@ -81,8 +81,8 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 	const glassPeek = computed(() => ctx.peek.value && glassSurface.value.enabled)
 	const glassBackgroundRadii = computed(() => {
 		const win = ctx.win.value
-		const radii = win == null ? null : ctx.form.value.radii(win, props)
-		const top = ctx.customCorners.value ? positiveRadius(props.radius, MIO_RADIUS) : radii?.top ?? MIO_RADIUS
+		const radii = win == null ? null : ctx.form.value.radii(win, ctx.formProps)
+		const top = ctx.customCorners.value ? positiveRadius(ctx.formProps.radius, MIO_RADIUS) : radii?.top ?? MIO_RADIUS
 		return { top, bottom: radii?.bottom ?? 0 }
 	})
 	const nativeBackdropId = panelId + '-native-backdrop'

@@ -26,6 +26,8 @@ export type SheetDragPoint = { id: number, y: number, time: number }
 type SheetScrollOptions = {
 	autoFit?: ComputedRef<boolean>
 	lift: ComputedRef<number>
+	liftLimit: ComputedRef<number>
+	pinBottom: ComputedRef<boolean>
 	cancel: () => void
 	// #ifdef MP-WEIXIN
 	canPull: () => boolean
@@ -67,11 +69,23 @@ export function provideSheetScroll(props: BodyProps, options: SheetScrollOptions
 	}
 	// 抽屉展开完成后重测常驻列表，覆盖关闭期间发生的尺寸变化。
 	const measure = () => lists.forEach(source => source.measure())
+	// 只在越过最高档时给定高列表一次性留足行程。视口与列表内容等量增高，滚动范围不变。
+	const reserve = computed(() => active.value != null && !options.autoFit?.value && options.lift.value > 0
+		? options.liftLimit.value : 0)
+	// 底角裁剪和自定义操作栏要贴住底边。把未用的行程移到标题栏后面，列表再从顶部补足。
+	const contentStyle = computed(() => {
+		if (reserve.value === 0 || !options.pinBottom.value) return {}
+		return { transform: 'translateY(' + (options.lift.value - reserve.value) + 'px)' }
+	})
+	const listStyle = computed(() => {
+		if (reserve.value === 0) return null
+		// 直底的内置列表直接跟随面板顶边，在末尾补足视口增加的高度。
+		if (!options.pinBottom.value) return { paddingBottom: reserve.value + 'px' }
+		return { paddingTop: reserve.value + 'px', transform: 'translateY(-' + options.lift.value + 'px)' }
+	})
 	const host = {
-		attach, activate,
-		// 自然高度由面板在正文外补白，不把阻尼行程重复算进滚动内容。
+		attach, activate, listStyle,
 		autoFit: options.autoFit,
-		lift: computed(() => props.bodyAtTop == null && !options.autoFit?.value ? options.lift.value : 0),
 		// #ifdef MP-WEIXIN
 		axis: computed(() => options.canPull() && props.bodyAtTop !== false ? 'down' : ''),
 		lock: options.lock,
@@ -85,7 +99,7 @@ export function provideSheetScroll(props: BodyProps, options: SheetScrollOptions
 	const bodyGuardAxis = computed(() => outerGuard.value && options.canPull() ? 'down' : '')
 	// #endif
 	return {
-		atTop, canClose, canStartClose, measure,
+		atTop, canClose, canStartClose, measure, reserve, contentStyle,
 		// 同一面板内的列表一起变高，各自保留原来的阅读位置。
 		beginResize: () => lists.forEach(source => source.beginResize()),
 		endResize: () => lists.forEach(source => source.endResize()),

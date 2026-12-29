@@ -1,0 +1,262 @@
+<template>
+	<view class="mio-floating-panel" :class="overflowClass">
+		<!-- 浮动面板及自身遮罩均在 Sheet 遮罩下方。 -->
+		<mio-mask v-if="overlay" ref="maskEl" :z-index="997" :opacity="overlayOpacity" @click="collapse" />
+		<!-- 面板元素引用：小程序模板不带 ref，位移走 :style 载体；App 用模板 ref，Web 按 id 取 -->
+		<!-- #ifdef MP-WEIXIN -->
+		<!-- 静态正文的移动在冒泡末端拦截，滚动正文按方向处理。 -->
+		<view :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
+			@touchstart="onTouchStart" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
+			:data-active="!scrollable" @touchmove="panelDragGuard.blockActive">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		<!-- #ifdef APP-ANDROID -->
+		<!-- 安卓：面板首次显示时才创建，带着当时的样式直接实例化 -->
+		<view v-if="mounted" ref="panelEl" :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
+			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+		<!-- #endif -->
+		<!-- #ifndef APP-ANDROID -->
+		<view ref="panelEl" :id="panelId" class="mio-sheet-panel" :class="[surfacePanelCls, props.rootClass]" :style="resolvedPanelStyle"
+			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+		<!-- #endif -->
+		<!-- #endif -->
+			<!-- #ifdef APP-IOS -->
+			<view v-if="glassPeek && peekShadowVisible" class="mio-sheet-glass-peek-shadow"
+				:style="glassPeekShadowStyle" />
+			<glass-effect-view v-if="glassSurface.enabled"
+				class="mio-sheet-glass-background" :style="glassBackgroundStyle"
+				glass-style="regular" :interactive="false" :tint-color="glassTint" />
+			<!-- #endif -->
+			<!-- 收起时保留滚动容器和正文状态。 -->
+			<!-- #ifdef MP-WEIXIN -->
+			<view v-if="mounted" class="mio-sheet-body mio-sheet-body-fill" :style="bodyStyle" :class="overflowClass" @touchmove="!scrollable && onTouchMove($event)">
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			<view v-if="mounted" class="mio-sheet-body mio-sheet-body-fill" :style="bodyStyle" :class="overflowClass">
+			<!-- #endif -->
+				<!-- 头部（整条是拖动热区）：按 head 显示把手或标题栏；标题栏左右槽等宽。
+					触摸移动就地处理，不冒泡、不带动页面滚动（小程序端靠修饰符编译成 catch） -->
+				<view class="mio-sheet-header" :class="overflowClass" @touchstart="onHeaderTouchStart" @touchmove.stop.prevent="onTouchMove">
+					<!-- 把手：停在关闭位时点击展开 -->
+					<view v-if="showHandle" class="mio-sheet-handle">
+						<view class="mio-sheet-handle-bar" />
+					</view>
+					<view v-else class="mio-sheet-row" :class="overflowClass">
+						<view class="mio-sheet-side" :class="overflowClass">
+							<view class="mio-sheet-side-fill" :class="overflowClass" :style="sideStyle">
+								<view class="mio-sheet-side-inner" :class="overflowClass">
+									<slot name="left" :anchor="current" :expand="expand" :collapse="collapse" />
+								</view>
+							</view>
+						</view>
+						<view class="mio-sheet-title mio-floating-panel-title" :class="titleClass">
+							<slot name="title" :anchor="current" :expand="expand" :collapse="collapse">
+								<text v-if="(title ?? '') !== ''" class="mio-sheet-title-text">{{ title }}</text>
+							</slot>
+						</view>
+						<view class="mio-sheet-side mio-sheet-side--end" :class="overflowClass">
+							<view class="mio-sheet-side-fill mio-sheet-side-fill--end" :class="overflowClass" :style="sideStyle">
+								<view class="mio-sheet-side-inner" :class="overflowClass">
+									<slot name="right" :anchor="current" :expand="expand" :collapse="collapse">
+										<mio-button v-if="opened" type="secondary" variant="filled" icon="chevron-down"
+											aria-label="收起" round :disabled="false" :glass="closeButtonGlass" @click="collapse" />
+									</slot>
+								</view>
+							</view>
+						</view>
+					</view>
+				</view>
+				<!-- 内容区：铺满头部下方 -->
+				<!-- #ifdef APP-IOS -->
+				<view class="mio-sheet-main mio-sheet-main-fill" :class="bodyClass" @touchmove.capture="onBodyTouchMoveCapture">
+				<!-- #endif -->
+				<!-- #ifdef MP-WEIXIN -->
+				<!-- 已接入内部守卫的列表自行转交拖动，其他插槽保留外层捕获。 -->
+				<view class="mio-sheet-main mio-sheet-main-fill" :class="bodyClass" @touchmove.capture="outerGuard && onTouchMove($event)">
+				<!-- #endif -->
+				<!-- #ifndef APP-IOS || MP-WEIXIN -->
+				<view class="mio-sheet-main mio-sheet-main-fill" :class="bodyClass">
+				<!-- #endif -->
+					<!-- 默认正文自带滚动，#body 直接放置自定义列表，避免嵌套滚动。 -->
+					<mio-refresh-scroll v-if="builtinScroll" safe-area-bottom>
+						<slot :lift="0" />
+					</mio-refresh-scroll>
+					<!-- #ifdef MP-WEIXIN -->
+					<view v-else class="mio-sheet-content mio-sheet-content-fill" :style="contentStyle"
+						:data-axis="bodyGuardAxis" :data-top="bodyAtTop" :data-slop="DRAG_SLOP" :data-lock="LOCK"
+						@touchstart="panelDragGuard.start" @touchmove.capture="panelDragGuard.move"
+						@touchend="panelDragGuard.finish" @touchcancel="panelDragGuard.finish">
+				<!-- #endif -->
+					<!-- #ifndef MP-WEIXIN -->
+					<view v-else class="mio-sheet-content mio-sheet-content-fill" :style="contentStyle">
+					<!-- #endif -->
+						<slot v-if="hasBody" name="body" :lift="contentLift" />
+						<slot v-else :lift="contentLift" />
+					</view>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useFormFactor } from '@/utils/mio/form-factor'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { createSheetContext } from '@/shared/mio/sheet/sheet-context'
+	import { createSheetSurface, createSheetControls } from '@/shared/mio/sheet/core/sheet-surface'
+	import { watchSheetWindow } from '@/shared/mio/sheet/core/sheet-window-sync'
+	import { createSheetVisibility } from '@/shared/mio/sheet/core/sheet-visibility'
+	import { bindSheetLifecycle } from '@/shared/mio/sheet/core/sheet-lifecycle'
+	// #ifdef MP-WEIXIN
+	import { DRAG_SLOP } from '@/utils/mio/components/touch'
+	import { LOCK } from '@/shared/mio/sheet/core/sheet-gesture'
+	// #endif
+
+	import type { MioFloatingPanelProps, MioFloatingPanelEmit, MioFloatingPanelExpose, MioFloatingPanelHeaderSlot } from './types'
+	import { floatingForm } from './form'
+	import { fixedPeekHeight } from '@/shared/mio/sheet/form/sheet-form'
+
+	// 第 3 级适配。App 与 Web 直接移动面板，小程序使用响应式样式和 WXS 拖动守卫。
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioFloatingPanelProps>(), {
+		head: 'handle',
+		peekHeight: 'header',
+		overlay: false,
+		draggable: true,
+		dragFromContent: true,
+		bodyScrollable: true,
+		bodyAtTop: null,
+		liftEnabled: true,
+		allowGlassOverflow: null
+	})
+	const emit = defineEmits<MioFloatingPanelEmit>()
+	defineSlots<{
+		default(props: { lift: number }): unknown
+		body(props: { lift: number }): unknown
+		left(props: MioFloatingPanelHeaderSlot): unknown
+		title(props: MioFloatingPanelHeaderSlot): unknown
+		right(props: MioFloatingPanelHeaderSlot): unknown
+	}>()
+
+	// 宿主页：面板顶部对齐其内容区（取内容区几何与安全区）
+	let page : UniPage | null = null
+	// #ifdef APP
+	page = getCurrentInstance()?.proxy?.$page ?? null
+	// #endif
+	// 组件实例（头部量测用）
+	const owner = getCurrentInstance()?.proxy
+
+	const config = useMioComponentConfig('floatingPanel')
+	const slots = useSlots()
+	const { closeButtonGlass, canOverflow } = createSheetControls(props, slots)
+	// 只上报真正到达的新档位，反向中断和取消时保留上次落位值。
+	let landed = 0
+	const settled = (value: number) => {
+		if (value === landed) return
+		landed = value
+		emit('change', value)
+	}
+	const ctx = createSheetContext(props, {
+		get motion() { return props.motion ?? config.get('motion') },
+		form: () => floatingForm,
+		anchor: value => emit('update:anchor', value),
+		settled
+	}, page, owner, useFormFactor(), slots)
+	const surface = createSheetSurface(ctx, slots, canOverflow)
+	const { overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls } = surface
+	// #ifdef APP-IOS
+	const { glassSurface, glassPeek, glassPeekShadowStyle, glassBackgroundStyle, glassTint } = surface
+	// #endif
+	const { maskEl, panelId, mounted, opened, hasBody, builtinScroll, showHandle, contentLift, peekShadowVisible } = ctx
+	const { current, bodyStyle } = ctx.anchors
+	// 只露头部时，底部安全区保持空白，正文保留原有滚动位置。
+	const bodyClass = computed(() => props.peekHeight === 'header' && peekShadowVisible.value
+		? 'mio-floating-panel-body-hidden' : '')
+	const { contentStyle } = ctx.gesture.scroll
+	const { panelEl } = ctx.platform
+	const { sideStyle } = ctx.content
+	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onHeaderTouchStart } = ctx.gesture
+	// #ifdef MP-WEIXIN
+	const { scrollable } = ctx.gesture
+	const { outerGuard, bodyGuardAxis } = ctx.gesture.scroll
+	// #endif
+	// #ifdef APP-IOS
+	// 仅在面板已接管时捕获后续移动，让列表自行处理到底后的回弹。
+	const onBodyTouchMoveCapture = (event : UniTouchEvent) => {
+		if (ctx.mode !== 'sheet') return
+		onTouchMove(event)
+		if (ctx.mode === 'sheet') {
+			event.stopPropagation()
+		}
+	}
+	// #endif
+
+	// 用原始档值定位，交由公共档位逻辑处理比例与像素的换算。
+	const snapTo = (value: number) => {
+		if (!Number.isFinite(value) || value < 0) return
+		if (value === 0) ctx.motion.close()
+		else ctx.motion.open(value)
+	}
+	// 直接展开总是选择最低的有效正档。
+	const expand = () => ctx.motion.open(ctx.anchors.firstValue)
+	// 收起后仍保留正文实例。
+	const collapse = ctx.motion.close
+	// 档位、露出量与目标可在同一轮更新。先按新几何换算，再定位外部目标。
+	watch([ctx.anchors.values, () => props.peekHeight, () => props.anchor], (next, before) => {
+		const [values, peek, anchor] = next
+		const [oldValues, oldPeek, previous] = before
+		const resized = peek !== oldPeek && fixedPeekHeight(peek) != null
+		const relayout = resized || values !== oldValues
+		if (anchor != null && Number.isFinite(anchor) && anchor >= 0 && anchor !== previous) {
+			ctx.motion.syncModel(anchor > 0, anchor, relayout)
+		} else if (relayout) {
+			ctx.layout.refresh(resized)
+		}
+	})
+	// 静止时替换档位可能只改变原值（如 50% 换成等高的像素值）。等外部目标处理完再确认落位。
+	watch(current, value => {
+		if (ctx.phase === 'open') settled(value)
+	}, { flush: 'post' })
+	watch([() => props.peekHeight, () => props.head], () => ctx.content.fitLayout(true), { flush: 'post' })
+	bindSheetLifecycle(ctx, createSheetVisibility(ctx), watchSheetWindow(ctx))
+	defineExpose<MioFloatingPanelExpose>({ expand, collapse, snapTo })
+</script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../../shared/mio/drag-guard.wxs" module="panelDragGuard" lang="wxs"></script>
+<!-- #endif -->
+
+<style lang="scss">
+	@import '@/styles/mio/sheet.scss';
+
+	/* 收起时隐藏操作钮，标题栏仍保留相同的触摸高度。 */
+	.mio-floating-panel-title {
+		min-height: var(--mio-hit-size);
+	}
+
+	.mio-floating-panel-body-hidden {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.mio-sheet-panel-float {
+		border-top: 1px solid var(--mio-border-color);
+	}
+
+	.mio-sheet-panel-float-shadow {
+		box-shadow: var(--mio-shadow-up-sm);
+	}
+
+	/* #ifdef APP-IOS */
+	.mio-sheet-glass-peek-shadow {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: 24px;
+		pointer-events: none;
+		box-shadow: var(--mio-shadow-up-sm);
+	}
+
+	/* #endif */
+</style>

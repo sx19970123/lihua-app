@@ -42,7 +42,11 @@ export const createSheetStack = (edgeOffset : () => number) => {
 		}
 	}
 	const remove = (entry : SheetStackEntry) => {
-		entries.value = entries.value.filter(item => item !== entry)
+		const index = entries.value.indexOf(entry)
+		if (index < 0) return
+		const next = entries.value.slice()
+		next.splice(index, 1)
+		entries.value = next
 	}
 	const dismissTop = () : boolean => {
 		const top = touchTop.value

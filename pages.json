@@ -329,6 +329,12 @@
 					}
 				},
 				{
+					"path": "floating-panel",
+					"style": {
+						"navigationBarTitleText": "mio-floating-panel"
+					}
+				},
+				{
 					"path": "sheet",
 					"style": {
 						"navigationBarTitleText": "mio-sheet"

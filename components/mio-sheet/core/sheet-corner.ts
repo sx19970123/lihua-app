@@ -4,11 +4,11 @@ import type { ComputedRef } from 'vue'
 // #ifdef APP-IOS
 import { ref } from 'vue'
 import type { Ref } from 'vue'
-import { positiveRadius } from '../form/sheet-form'
+import { positiveRadius } from '@/shared/mio/sheet/form/sheet-form'
 import { MIO_RADIUS } from '@/utils/mio/tokens'
 // #endif
-import type { SheetContext } from '../sheet-context'
-import type { SheetCornerShape } from '../form/sheet-form'
+import type { SheetContext } from '@/shared/mio/sheet/sheet-context'
+import type { SheetCornerShape } from '@/shared/mio/sheet/form/sheet-form'
 // #ifdef APP-IOS || APP-ANDROID
 import { hasNativeCorner, applyCorner, clearCorner } from '@/uni_modules/mio-native-corner'
 import type { ApplyCornerOptions } from '@/uni_modules/mio-native-corner'
@@ -16,9 +16,6 @@ import type { ApplyCornerOptions } from '@/uni_modules/mio-native-corner'
 // #ifdef APP-ANDROID
 import { useMioTheme } from '@/utils/mio/theme'
 import { MIO_EMPHASIS_BG, MIO_EMPHASIS_BG_DARK } from '@/utils/mio/tokens'
-// #endif
-// #ifdef APP-ANDROID
-import { onPageShow } from '@dcloudio/uni-app'
 // #endif
 
 type SheetClipStyle = {
@@ -62,13 +59,22 @@ export function supportsSheetCorner() : boolean {
 
 // 维护面板的原生底色和内容裁剪。
 export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () => boolean) : SheetCorner => {
+	// 标题栏允许溢出时，面板本身不裁剪。没有原生底角时让正文沿用卡片的样式表半径。
+	const bottomClip = computed<SheetClipStyle>(() => {
+		const win = ctx.win.value
+		if (win == null || !allowGlassOverflow() || ctx.form.value.centered) return {}
+		const radii = ctx.form.value.radii(win, ctx.formProps)
+		if (radii == null || radii.bottom <= 0) return {}
+		const bottom = radii.bottom + 'px'
+		return { overflow : 'hidden', borderBottomLeftRadius : bottom, borderBottomRightRadius : bottom }
+	})
 	// #ifdef APP-ANDROID
 	const themeStore = useMioTheme()
 	// 当前形态的原生曲率形状；不用原生的形态为 null
 	const shape = computed<SheetCornerShape | null>(() => {
 		if (!ctx.customCorners.value) return null
 		const win = ctx.win.value
-		return win == null ? null : ctx.form.value.corner(win, ctx.props)
+		return win == null ? null : ctx.form.value.corner(win, ctx.formProps)
 	})
 	const need = computed<boolean>(() => shape.value != null)
 	const hostId = ctx.layerId
@@ -100,7 +106,7 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 	const fit = (tries : number = 0) => {
 		cancelRetry()
 		const current = shape.value
-		if (disposed || current == null || !ctx.shown.value) return
+		if (disposed || current == null || !ctx.shown.value || ctx.pageHidden.value) return
 		if (apply(current)) {
 			applied = true
 		} else if (tries < 3) {
@@ -130,12 +136,9 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 			ctx.cornerFailed.value = false
 		}
 	})
-	watch([shape, ctx.panelTop, ctx.panelH, ctx.shown, () => themeStore.isDark], () => {
-		nextTick(() => fit())
-	})
-	onPageShow(() => {
-		fit()
-		nextTick(() => fit())
+	watch([shape, ctx.panelTop, ctx.panelH, ctx.shown, ctx.pageHidden, () => themeStore.isDark], () => {
+		if (ctx.pageHidden.value || !ctx.shown.value || !need.value) cancelRetry()
+		else nextTick(() => fit())
 	})
 	// 内容沿原生底色的上下圆角裁剪。
 	const clipStyle = (radius : string) : SheetClipStyle => {
@@ -149,9 +152,7 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 		return allowGlassOverflow() ? {} : clipStyle(t + 'px ' + t + 'px 0 0')
 	})
 	const mainStyle = computed<SheetClipStyle>(() => {
-		if (!need.value) {
-			return {}
-		}
+		if (!need.value) return bottomClip.value
 		const b = shape.value!.bottom
 		return clipStyle('0 0 ' + b + 'px ' + b + 'px')
 	})
@@ -175,7 +176,7 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 	const clear = () => {}
 	// #ifdef APP-IOS
 	// 顶角半径：传了 radius 用传的，否则主圆角
-	const topRadius = computed<number>(() => positiveRadius(ctx.props.radius, MIO_RADIUS))
+	const topRadius = computed<number>(() => positiveRadius(ctx.formProps.radius, MIO_RADIUS))
 	// 给面板写过原生圆角：之后离开原生形态时要把样式表圆角写回
 	let applied = false
 	watch([ctx.shown, ctx.customCorners, topRadius, ctx.platform.panelEl!, allowGlassOverflow], () => {
@@ -196,7 +197,7 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 			// 满宽贴底形态没有自己的圆角，样式表给的是主圆角 + 直底角
 			applied = false
 			const win = ctx.win.value
-			const radii = win == null ? null : ctx.form.value.radii(win, ctx.props)
+			const radii = win == null ? null : ctx.form.value.radii(win, ctx.formProps)
 			applyCorner({
 				elementId : ctx.panelId,
 				radii : radii ?? { top : MIO_RADIUS, bottom : 0 },
@@ -240,13 +241,9 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 	}, { flush : 'post' })
 
 	const mainStyle = computed<SheetClipStyle>(() => {
-		if (!clipMain.value) return {}
 		// 样式表圆角和 UIKit 共用 cornerConfiguration，原生生效时不能再写固定半径。
-		const win = ctx.win.value
-		if (!mainFallback.value || win == null) return { overflow : 'hidden' }
-		const radii = ctx.form.value.radii(win, ctx.props)
-		const bottom = (radii?.bottom ?? 0) + 'px'
-		return { overflow : 'hidden', borderBottomLeftRadius : bottom, borderBottomRightRadius : bottom }
+		if (clipMain.value && !mainFallback.value) return { overflow : 'hidden' }
+		return bottomClip.value
 	})
 	// #endif
 	return {
@@ -260,7 +257,7 @@ export const createSheetCorner = (ctx : SheetContext, allowGlassOverflow : () =>
 		mainStyle,
 		// #endif
 		// #ifndef APP-IOS
-		mainStyle : computed<SheetClipStyle>(() => ({})),
+		mainStyle : bottomClip,
 		// #endif
 		clear
 	}

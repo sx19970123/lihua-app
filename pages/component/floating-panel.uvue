@@ -1,0 +1,192 @@
+<template>
+	<view class="page-padding demo-page panel-demo-page">
+		<demo-header title="浮动面板 FloatingPanel" desc="点按头部展开，拖动切换高度。宽屏下限宽贴底，保留当前档位。" badge="弹层" />
+
+		<view class="demo-section">
+			<mio-segmented v-model="example" :options="examples" />
+		</view>
+		<view v-if="example === 'basic'" class="demo-section">
+			<mio-space direction="vertical" align="stretch" gap="lg">
+				<mio-card title="收起与展开" :extra="status">
+					<view class="demo-prop-group demo-prop-group-first">
+						<text class="demo-prop-label">收起时露出（peekHeight）</text>
+						<mio-segmented v-model="peek" :options="peeks" size="small" />
+					</view>
+					<view class="demo-prop-group">
+						<text class="demo-prop-label">头部（head）</text>
+						<mio-segmented v-model="head" :options="heads" size="small" />
+					</view>
+					<view class="demo-btn-row demo-mt-md">
+						<view class="demo-btn-cell">
+							<mio-button text="收起" variant="filled" size="small" block @click="panel?.collapse()" />
+						</view>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="展开" size="small" block @click="panel?.expand()" />
+						</view>
+						<view class="demo-btn-cell demo-btn-cell-gap">
+							<mio-button text="80%" size="small" block @click="panel?.snapTo(0.8)" />
+						</view>
+					</view>
+					<view class="demo-status-bar">
+						<text class="demo-status-text">目标 {{ anchor }} · 落位 {{ landed }} · 换档 {{ changes }} 次</text>
+					</view>
+				</mio-card>
+				<mio-card title="背景交互">
+					<mio-segmented v-model="mask" :options="masks" size="small" />
+					<text class="demo-hint">关闭遮罩后可操作背景。透明遮罩也能拦截点击，点按遮罩回到收起位。</text>
+					<view class="demo-mt-md">
+						<mio-button :text="'点击背景 · ' + clicks" type="default" size="small" block @click="clicks++" />
+					</view>
+				</mio-card>
+				<mio-card title="手势与外观">
+					<mio-space direction="vertical" gap="md">
+						<mio-checkbox v-model:checked="draggable" label="允许拖动" />
+						<mio-checkbox v-model:checked="dragFromContent" label="正文到顶后下拉换档" />
+						<mio-checkbox v-model:checked="essential" label="仅保留必要动效（局部配置）" />
+						<mio-checkbox :checked="liftEnabled && !essential" :disabled="essential" label="最高档上提回弹"
+							@update:checked="liftEnabled = $event" />
+						<mio-checkbox v-model:checked="highlight" label="顶部描边（root-class）" />
+						<mio-checkbox v-model:checked="dim" label="半透明（root-style）" />
+						<mio-checkbox v-if="glassSupported" v-model:checked="glass" label="液态玻璃" />
+					</mio-space>
+				</mio-card>
+			</mio-space>
+		</view>
+		<view v-else class="demo-section">
+			<mio-card title="多段评论区">
+				<text class="demo-body-text">拖动标题栏或点底栏换档。长列表滚到底再换档，最后一条保持贴底。</text>
+				<view class="demo-mt-md">
+					<mio-button text="打开评论区" block @click="commentAnchor = 0.58" />
+				</view>
+			</mio-card>
+		</view>
+
+		<mio-config-provider v-if="example === 'basic'" :config="panelConfig">
+			<mio-floating-panel ref="panel" v-model:anchor="anchor" :anchors="anchors"
+				:peek-height="peekHeight" :head="head === 'header' ? 'header' : 'handle'" title="附近的地点"
+				:overlay="mask !== 'off'" :overlay-opacity="maskOpacity"
+				:draggable="draggable" :drag-from-content="dragFromContent" :lift-enabled="liftEnabled"
+				:root-class="highlight ? 'panel-demo-highlight' : undefined" :root-style="dim ? { opacity: 0.75 } : undefined"
+				:glass="{ enabled: glass }" @change="onChange">
+				<template #body>
+					<mio-refresh-scroll safe-area-bottom>
+						<mio-list-item title="查看详情" value="打开 Sheet" @click="detailVisible = true" />
+						<mio-list-item v-for="i in 30" :key="i" :hover="false" :title="'地点 ' + i" />
+					</mio-refresh-scroll>
+				</template>
+			</mio-floating-panel>
+		</mio-config-provider>
+
+		<mio-floating-panel v-else v-model:anchor="commentAnchor" :anchors="commentAnchors"
+			head="header" :title="'评论（' + commentRows + '）'" overlay :overlay-opacity="0.45">
+			<template #body>
+				<mio-refresh-scroll>
+					<mio-list-item v-for="i in commentRows" :key="i" :divider="i > 1" :hover="false"
+						:title="i + ' 楼 · ' + comments[(i - 1) % comments.length]" :value="i === commentRows ? '最后一条' : ''" />
+				</mio-refresh-scroll>
+				<view class="demo-btn-row panel-comment-bar">
+					<mio-button :text="commentRows === 1 ? '显示 30 条' : '只看 1 条'" size="small" variant="filled" round
+						@click="commentRows = commentRows === 1 ? 30 : 1" />
+					<view class="demo-btn-cell demo-btn-cell-gap">
+						<mio-segmented v-model="commentHeight" :options="commentHeightOptions" size="small" />
+					</view>
+				</view>
+			</template>
+		</mio-floating-panel>
+
+		<mio-sheet-stack>
+			<mio-sheet v-model:visible="detailVisible" title="地点详情" :height="0.48">
+				<view class="panel-detail">
+					<text class="demo-body-text">逐层关闭后，浮动面板仍停在原来的位置。</text>
+					<view class="demo-mt-md">
+						<mio-button text="选择路线" block @click="routeVisible = true" />
+					</view>
+				</view>
+			</mio-sheet>
+			<mio-sheet v-model:visible="routeVisible" title="选择路线">
+				<mio-list-item title="步行" @click="routeVisible = false" />
+				<mio-list-item title="骑行" @click="routeVisible = false" />
+			</mio-sheet>
+		</mio-sheet-stack>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { MioFloatingPanelExpose } from '@/components/mio-floating-panel/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
+	import { supportsGlass } from '@/utils/mio/components/glass'
+
+	const examples = [{ label: '基础面板', value: 'basic' }, { label: '评论区', value: 'comments' }]
+	const peeks = [{ label: '隐藏', value: '0' }, { label: '仅头部', value: 'header' }, { label: '120px', value: '120' }]
+	const heads = [{ label: '把手', value: 'handle' }, { label: '标题栏', value: 'header' }]
+	const masks = [
+		{ label: '关闭', value: 'off' }, { label: '透明', value: '0' },
+		{ label: '默认', value: 'default' }, { label: '60%', value: '0.6' }
+	]
+	const example = ref('basic')
+	const panel = ref<MioFloatingPanelExpose | null>(null)
+	const anchors = [0, 0.35, 0.8]
+	const anchor = ref(0)
+	const landed = ref(0)
+	const changes = ref(0)
+	const peek = ref('header')
+	const peekHeight = computed(() => peek.value === 'header' ? 'header' : Number(peek.value))
+	const head = ref('handle')
+	const status = computed(() => anchor.value > 0 ? Math.round(anchor.value * 100) + '%' : peek.value === '0' ? '已隐藏' : '已收起')
+	const mask = ref('off')
+	const maskOpacity = computed(() => mask.value === 'off' || mask.value === 'default' ? undefined : Number(mask.value))
+	const clicks = ref(0)
+	const draggable = ref(true)
+	const dragFromContent = ref(true)
+	const essential = ref(false)
+	const panelConfig = computed<MioConfig | undefined>(() =>
+		essential.value ? { floatingPanel: { motion: 'essential' } } : undefined)
+	const liftEnabled = ref(true)
+	const highlight = ref(false)
+	const dim = ref(false)
+	const glassSupported = supportsGlass()
+	const glass = ref(false)
+	const detailVisible = ref(false)
+	const routeVisible = ref(false)
+
+	// 对照目标档位与动画落位后的事件次数。
+	const onChange = (value: number) => {
+		landed.value = value
+		changes.value++
+	}
+
+	const commentAnchor = ref(0)
+	const commentAnchors = [0, 0.3, 0.58, 0.86]
+	const commentHeightOptions = commentAnchors.slice(1).map(value => ({
+		label: Math.round(value * 100) + '%', value: value.toString()
+	}))
+	const commentHeight = computed({
+		get: () => commentAnchor.value.toString(),
+		set: (value: string) => { commentAnchor.value = Number(value) }
+	})
+	const commentRows = ref(30)
+	const comments = ['片头好听！', '这段运镜太流畅了', '原来第一集就有伏笔', '配乐刚刚好', '片尾有彩蛋！', '等下一集']
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+
+	.panel-demo-page {
+		padding-bottom: 160px;
+	}
+
+	.panel-comment-bar {
+		flex-shrink: 0;
+		padding: var(--mio-gap-sm) var(--mio-page-margin-x);
+		margin-bottom: var(--uni-safe-area-inset-bottom, 0px);
+	}
+
+	.panel-demo-highlight {
+		border-top: 2px solid var(--mio-primary);
+	}
+
+	.panel-detail {
+		padding: var(--mio-gap-md) var(--mio-page-margin-x);
+	}
+</style>

@@ -1,5 +1,7 @@
 import type { StyleValue } from 'vue'
-import type { BackBehavior } from '@/utils/mio/components/back-manager'
+import type { MioMotion } from '@/shared/mio/config/types/base'
+import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
+import type { BackBehavior } from '@/utils/mio/components/overlay-layer'
 import type { GlassOptions } from '@/utils/mio/components/glass'
 
 export interface MioSheetProps {
@@ -27,6 +29,8 @@ export interface MioSheetProps {
 	bodyAtTop?: boolean | null
 	// 默认 true，列表自行处理上滑和底部回弹。固定高度的静态正文传 false 可上提面板。
 	bodyScrollable?: boolean
+	// 必要动效保留跟手，开合和松手使用短缓动，不做越界拉伸。
+	motion?: MioMotion
 	// 默认 true。允许头部和静态正文越过展开位，产生上提阻尼和回弹。
 	liftEnabled?: boolean
 	// 默认 true。显示遮罩，并启用 Sheet 的返回键处理。
@@ -36,15 +40,15 @@ export interface MioSheetProps {
 	// 0 < height ≤ 1 按可用高度的比例计算，大于 1 按像素计算。height=1 开启上提时预留阻尼行程。
 	// 居中形态按尺寸档定高。堆叠面板沿用栈的间距与高度规则。
 	height?: number
-	// 独立 drawer / peek 的停靠高度，单位同 height，优先于 height。0 为收起位，Peek 保留头部。
+	// 独立贴底抽屉的停靠高度，单位同 height，优先于 height。0 为完全收起。
 	anchors?: number[]
 	// 当前档位的原始值（如 0.3），支持 v-model:anchor。未指定时从最低展开档开始。
 	anchor?: number
-	// 头部形态：handle=把手，header=标题栏，none=顶部留白。不传时露头形态为 handle，否则为 header
+	// 头部形态：handle=把手，header=标题栏，none=顶部留白。默认 header。
 	head?: string
-	// drawer：贴底抽屉（默认）；peek：收起时露出头部；card：与屏幕边缘留出间距的贴底卡片。
+	// drawer 为贴底抽屉（默认），card 为底角适配设备的同心卡片。
 	// 大屏窗口足够宽时自动切换为居中卡片。此时按尺寸档布局，收起后隐藏整张卡片。
-	mode?: string
+	mode?: 'drawer' | 'card'
 	// 边界距（px）：卡片是面板与页面边缘的距离，默认 8
 	inset?: number
 	// 卡片的顶部圆角（px）：居中形态四角同值，默认取主圆角；iOS 26+ 贴底底角随窗口变化；手机上不传时与底角对齐，底角超过 32 时取 32
@@ -57,6 +61,10 @@ export interface MioSheetProps {
 	allowGlassOverflow?: boolean | null
 }
 
+export interface SheetConfig extends
+	Pick<MioGlobalConfig, 'motion'>,
+	Pick<MioSheetProps, 'inset' | 'radius'> {}
+
 export type MioSheetEmit = {
 	// 开合目标变化时通知调用方同步 v-model，可早于动画完成。
 	(e : 'update:visible', value : boolean) : void
@@ -64,11 +72,11 @@ export type MioSheetEmit = {
 	(e : 'update:anchor', value : number) : void
 	// 面板到达展开位时触发。中途反向会取消待发事件。
 	(e : 'open') : void
-	// 面板到达关闭位时触发，Peek 回到露头位也算。中途反向会取消待发事件。
+	// 面板到达关闭位时触发。中途反向会取消待发事件。
 	(e : 'close') : void
 }
 
 export type MioSheetExpose = {
-	// 主动收起面板，Peek 回到露头位。
+	// 主动收起面板。
 	close : () => void
 }

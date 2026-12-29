@@ -9,7 +9,9 @@ async function sheetList(t, props = {}, targets) {
     let panel
     const list = await mount(t, 'refresh-scroll', props, {
         useSheetScrollHost(source) {
-            panel = provideSheetScroll({}, { lift: ref(0), cancel() {}, canPull: () => true, lock: 8, drag() {} })
+            panel = provideSheetScroll({}, {
+                lift: ref(0), liftLimit: ref(40), pinBottom: ref(true), cancel() {}, canPull: () => true, lock: 8, drag() {}
+            })
             onUnmounted(panel.host.attach(source))
             return panel.host
         }

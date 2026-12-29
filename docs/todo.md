@@ -78,7 +78,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 - [ ] **P2-03 鸿蒙拍平动画**　对照 CSS transition、元素帧动画和现有 Motion 路径，检查暂停、打断、反向及销毁时的画面和回调。记录可简化的分支和仍需原生绘制的场景。
 - [ ] **P2-04 主题变量**　对照现有 [page 变量](../styles/mio/tokens.scss)与 [应用级 :root 和 uni.css](https://doc.dcloud.net.cn/uni-app-x/collocation/uni-css.html)。保留 `--mio-*`，试验按需映射 `--uni-*`。分别验证跨页、缓存页、局部覆盖与撤销、独立安装和小程序原生控件表现。修改主题源后运行 `npm run theme` 和 `npm run theme:check`。
 - [ ] **P2-05 布局能力**　用 Divider、Space、Tooltip 复测百分比最小和最大尺寸。分别量取 [Grid](https://doc.dcloud.net.cn/uni-app-x/css/display.html) 与 [Flex 的 gap](../skills/cross-platform-pitfalls/references/ios.md#flex-容器的-gap-未生效)，覆盖横竖排、换行、嵌套和动态改值，再决定是否简化 Space 的外边距补偿。
-- [ ] **P2-06 键盘避让**　在 [Sheet](../pages/component/sheet.uvue) 内切换输入框，评估键盘动画进度监听与[现有窗口同步](../components/mio-sheet/core/sheet-window-sync.ts)。检查弹收、换焦、旋转、关闭重开和监听释放，确保输入框可见、面板不重复上移。
+- [ ] **P2-06 键盘避让**　在 [Sheet](../pages/component/sheet.uvue) 内切换输入框，评估键盘动画进度监听与[现有窗口同步](../shared/mio/sheet/core/sheet-window-sync.ts)。检查弹收、换焦、旋转、关闭重开和监听释放，确保输入框可见、面板不重复上移。
 
 ### P3 随后续组件和运行时按需验证
 

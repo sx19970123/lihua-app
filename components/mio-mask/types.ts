@@ -6,6 +6,10 @@ export interface MioMaskProps {
 	visible?: boolean
 	/** 保留触摸拦截，不压暗页面、导航栏和 tabBar。 */
 	transparent?: boolean
+	/** 遮罩满进度时的不透明度（0～1）。省略时使用主题遮罩色，0 仍拦截点击。 */
+	opacity?: number
+	/** 页内遮罩层级，省略时为 999。 */
+	zIndex?: number
 	/** 进度归零后仍保留拦截，直到宿主撤销或卸载。适合与面板共用挂载周期。 */
 	keepOn?: boolean
 	/** 宿主已铺满页面时，跟随宿主定位。 */

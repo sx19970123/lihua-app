@@ -236,7 +236,7 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 
 2026-11-27，HBuilderX 5.38 Alpha，`cli publish web` 和浏览器实测。面板只有 top 和 height，缺少 transform。分别检查取元素与实际执行的写样式函数。
 
-- 旧版 `hostOf()?.getElementById(id) ?? null` 在产物里成了常量 `null`。Web 通过 [domElementById](../../../utils/mio/dom.ts) 查实际 DOM。当前 [Sheet 适配器](../../../components/mio-sheet/core/platform/app.ts) 的 App 分支用模板引用。
+- 旧版 `hostOf()?.getElementById(id) ?? null` 在产物里成了常量 `null`。Web 通过 [domElementById](../../../utils/mio/dom.ts) 查实际 DOM。当前 [Sheet 适配器](../../../shared/mio/sheet/core/platform/app.ts) 的 App 分支用模板引用。
 - 当时的 `panelNodeOf()?.style.setProperty(...)` 在发行包中变成 `move:e=>{}`。改变字符串拼接、属性、参数和外围分支仍会出现。先把 `panelNodeOf()` 存入局部变量再判空写样式，产物保留。相似的 `fadeNodeOf()?.style…` 和页面方法调用也有保留，具体编译原因未隔离，勿推广为所有可选链都会被删除。
 
 对照压缩前后代码，确认取节点、写样式与回退分支仍可执行。打开和关闭露头抽屉，核对可见高度和位移。当时未验证 Web 开发版。
