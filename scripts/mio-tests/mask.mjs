@@ -856,11 +856,15 @@ test('对话框和弹出层交替打开时，视觉顶层先处理返回，退�
     // 让两个组件使用同一个宿主页和真实的返回管理器。
     const page = { getPageStyle: () => ({ getBoolean: () => false }), setPageStyle() {} }
     const original = globalThis.onBackPress
+    const pages = globalThis.getCurrentPages
     const listeners = []
+    globalThis.getCurrentPages = () => [page]
     globalThis.onBackPress = listener => listeners.push(listener)
     t.after(() => {
         if (original == null) delete globalThis.onBackPress
         else globalThis.onBackPress = original
+        if (pages == null) delete globalThis.getCurrentPages
+        else globalThis.getCurrentPages = pages
     })
     const host = {
         WIDE_MIN: 600,

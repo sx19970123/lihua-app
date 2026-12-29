@@ -8,7 +8,7 @@ export interface MioContextMenuProps<T = unknown> {
 	controller: MioPopoverController<T>
 	/** 按当前卡片同步取值。请求由 open / expand 发起，等待期间返回 loading 占位项。 */
 	menuOptions: MioMenuOptions | ((value: T) => MioMenuOptions)
-	/** 自绘菜单内容宽度，默认 250px，最多占用窗口安全区内的可用宽度。 */
+	/** 自绘菜单内容宽度（px），默认 250，传 0 自适应。最大宽度受窗口安全区限制。 */
 	contentWidth?: number
 	/** 作用于自绘菜单外壳，不改变卡片本身。 */
 	rootClass?: string
@@ -19,3 +19,5 @@ export interface MioContextMenuProps<T = unknown> {
 	/** 仅自绘菜单使用玻璃表面。 */
 	glass?: Pick<GlassOptions, 'enabled' | 'tintColor'>
 }
+
+export type ContextMenuConfig = Pick<MioContextMenuProps, 'contentWidth'>

@@ -71,6 +71,7 @@
 	import { POPOVER_MENU_KEY, POPOVER_INTERACTIVE_KEY, POPOVER_SCROLLABLE_KEY, POPOVER_SLIDE_KEY } from '@/shared/mio/popover/menu'
 	import { useBackManager } from '@/utils/mio/components/back-manager'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { usePageActivity } from '@/shared/mio/page-hidden'
 	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { useFormFactor } from '@/utils/mio/form-factor'
@@ -238,9 +239,7 @@
 	})
 	// #endif
 	useBackManager(() => blocking.value, () => 'close', submenus.back, OVERLAY_PRIORITY)
-	onPageHide(ctx.visibility.suspend)
-	onPageShow(ctx.visibility.resume)
-	onBeforeUnmount(ctx.visibility.suspend)
+	usePageActivity(onPageHide, onPageShow, ctx.visibility)
 </script>
 
 <style lang="scss" scoped>

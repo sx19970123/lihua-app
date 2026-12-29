@@ -134,7 +134,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		const hold: Hold = {
 			id, x: point.screenX ?? point.clientX, y: point.screenY ?? point.clientY,
 			popover: props.popover, preview: null, released: false,
-			untrack: trackPopoverHold(props.popover, () => interrupt(hold)),
+			untrack: trackPopoverHold(props.popover, () => interrupt(hold), id),
 			stop: watch([() => props.value, () => props.popover, disabled], dispose, { flush: 'sync' })
 		}
 		current = hold

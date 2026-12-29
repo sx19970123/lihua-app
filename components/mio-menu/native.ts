@@ -22,7 +22,7 @@ function shortcuts(groups: NativeGroup[], items: NativeItem[]) {
 }
 
 /** 每一级使用同一份分组规则，分支路径区分不同父级和不同类型的键。 */
-export function buildNativeMenu(options: MioMenuOptions, source?: NativeSource): NativeMenu | null {
+export function mapNativeMenu(options: MioMenuOptions) {
 	const actions = new Map<string, Action>()
 	const levels: Record<string, NativeGroup[]> = {}
 	const ancestors = new Set<MioMenuOptions>()
@@ -66,7 +66,13 @@ export function buildNativeMenu(options: MioMenuOptions, source?: NativeSource):
 	}
 
 	if (!collect(options, [])) return null
-	return { payload: JSON.stringify({ ...source, levels }), actions }
+	return { levels, actions }
+}
+
+/** 长按预览等一次性请求直接生成完整快照。 */
+export function buildNativeMenu(options: MioMenuOptions, source?: NativeSource): NativeMenu | null {
+	const menu = mapNativeMenu(options)
+	return menu == null ? null : { payload: JSON.stringify({ ...source, levels: menu.levels }), actions: menu.actions }
 }
 
 /** 只在当前数据仍有这个入口或操作时转发。不同层级和数字、字符串键各自独立。 */

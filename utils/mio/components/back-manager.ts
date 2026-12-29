@@ -1,5 +1,6 @@
-import { getCurrentInstance, onUnmounted, watch } from 'vue'
+import { getCurrentInstance, onScopeDispose, watch } from 'vue'
 import type { BackBehavior } from './overlay-layer'
+import { pageHookTarget } from './page-hooks'
 
 export type { BackBehavior } from './overlay-layer'
 
@@ -51,7 +52,7 @@ function pageBackState(page : UniPage) : PageBackState {
 		const { top, behavior } = getTopEntry(state.active, item => item.behavior())
 		if (behavior === 'close') top?.close()
 		return behavior === 'close' || behavior === 'block'
-	})
+	}, pageHookTarget())
 	return state
 }
 // #endif
@@ -106,29 +107,31 @@ export function useBackManager(
 	if (page == null) return
 
 	const state = pageBackState(page)
-	const entry : BackEntry = { behavior, close, priority, swipeBehavior }
+	let entry : BackEntry | null = { behavior, close, priority, swipeBehavior }
 
-	const stop = watch(isActive, (active : boolean) => {
+	function setActive(active : boolean) {
+		if (entry == null) return
 		if (active) {
 			state.active.push(entry)
 		} else {
-			state.active = state.active.filter(item => item !== entry)
+			const index = state.active.indexOf(entry)
+			if (index < 0) return
+			state.active.splice(index, 1)
 		}
 		// #ifdef APP-IOS
 		syncSwipeBack(page, state)
 		// #endif
-	}, { immediate: true, flush: 'sync' })
+	}
+	watch(isActive, setActive, { immediate: true, flush: 'sync' })
 
 	// #ifdef APP-IOS
 	watch(swipeBehavior, () => syncSwipeBack(page, state), { flush: 'sync' })
 	// #endif
 
-	onUnmounted(() => {
-		stop()
-		state.active = state.active.filter(item => item !== entry)
-		// #ifdef APP-IOS
-		syncSwipeBack(page, state)
-		// #endif
+	onScopeDispose(() => {
+		setActive(false)
+		// 页面回调可与首次注册共用闭包，释放浮层的行为和关闭函数。
+		entry = null
 	})
 	// #endif
 }

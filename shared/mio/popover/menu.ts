@@ -61,6 +61,8 @@ export type MenuPanelGeometry = Pick<Bounds, 'left' | 'top' | 'width'> & { scrol
 export type PopoverMenuHost<T> = {
 	/** 弹层退场完成后，插槽可能还没有卸载，停止求值业务选项。 */
 	rendered: ComputedRef<boolean>
+	/** 面板退场时保留当前行，重新打开后再接收新的选项。 */
+	leaving?: ComputedRef<boolean>
 	/** 窗口变化后，根列表需要按实际宽度重新换行。 */
 	widthLimit?: Readonly<Ref<number | null>>
 	/** 子层使用面板已知的宽度，根层按实际列表宽度排版。 */

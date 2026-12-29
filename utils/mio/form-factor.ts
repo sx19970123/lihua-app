@@ -2,6 +2,7 @@
 import { computed, getCurrentInstance, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { onResize } from '@dcloudio/uni-app'
+import { pageHookTarget } from './components/page-hooks'
 
 // 宽窗口的最小短边（px）：两边都不小于它才是宽窗口
 export const WIDE_MIN = 600
@@ -125,7 +126,7 @@ export const useFormFactor = () : FormFactorState => {
 				state.eventSize = size == null ? null : { width: size.windowWidth, height: size.windowHeight }
 				state.events.value = state.events.value + 1
 			}
-		})
+		}, pageHookTarget())
 	}
 	return state
 }

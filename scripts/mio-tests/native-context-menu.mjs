@@ -27,7 +27,7 @@ async function fixture(t, menuOptions, overrides = {}) {
     }
     const first = await trigger({ id: 1 })
     const context = await mount(t, 'context-menu', { controller, useNative: true, menuOptions }, {
-        onPageHide(fn) { hide = fn },
+        onPageHide(fn) { hide = fn }, onPageShow() {},
         attachContextMenu(id, element, action) { bindings.set(id, { element, action }); return true },
         prepareContextMenu(id, token, json) {
             const { action } = bindings.get(id)
@@ -94,6 +94,53 @@ test('iOS 两张卡片按需共用菜单，普通轻点不发 open；系统接�
     await nextTick()
     assert.equal(bindings.size, 0)
 })
+
+test('iOS 确认长按前主动取消，松手不补发原卡点击，下一次轻点仍有效', async t => {
+    const { first, controller, presses, dismissed, events } = await fixture(t, [{ key: 1, label: '收藏' }])
+    first.state.onTouchStart(touch)
+    controller.close()
+    controller.close()
+    const press = presses[0]
+    assert.deepEqual(dismissed, [[press.id, press.token]])
+    press.send('open')
+    press.send('close')
+    first.state.onTouchEnd(lift)
+    first.state.onClick()
+    assert.deepEqual(first.events, [])
+    assert.deepEqual(events, [])
+    first.state.onTouchStart(touch)
+    first.state.onTouchEnd(lift)
+    presses[1].send('close')
+    first.state.onClick()
+    assert.deepEqual(first.events, [['click', first.props.value]])
+})
+
+for (const [reason, replacement] of [
+    ['选项清空', []],
+    ['改成自绘加载行', [{ key: 'wait', loading: true, label: '同步中' }]]
+]) {
+    test('iOS ' + reason + '与系统回调同一轮到达，放弃失效的展示和预览点击', async t => {
+        const options = reactive([{ key: 1, label: '收藏' }])
+        const { first, presses, events, dismissed } = await fixture(t, options)
+        for (const visible of [false, true]) {
+            first.state.onTouchStart(touch)
+            const press = presses.at(-1)
+            if (visible) press.send('open')
+            const [option] = options.splice(0, 1, ...replacement)
+            press.send(visible ? 'preview-click' : 'open')
+            press.send('select', [1])
+            await nextTick()
+            assert.deepEqual(dismissed.at(-1), [press.id, press.token])
+            press.send('close')
+            first.state.onTouchEnd(lift)
+            first.state.onClick()
+            options.splice(0, options.length, option)
+            await nextTick()
+        }
+        assert.deepEqual(first.events, [])
+        assert.deepEqual(events, [['open', first.props.value], ['close', first.props.value]])
+    })
+}
 
 test('iOS 预览按触发器本次圆角裁剪，菜单更新和换卡不串用轮廓', async t => {
     const items = reactive([{ key: 'pick', label: '收藏' }])
@@ -188,6 +235,68 @@ test('iOS 同一卡片连续长按隔离迟到事件，点击预览只提交一�
     presses[1].send('close')
     assert.equal(dismissed.length, 1)
     assert.deepEqual(events.map(e => e[0]), ['open', 'preview-click', 'close', 'open', 'close'])
+})
+
+test('iOS 退场只接收已展示菜单的最后一次提交，迟到的展示和展开不会启动加载', async t => {
+    const options = reactive([{ key: 'progress', label: '进度', children: [{ key: 1, label: '第一集' }] }])
+    const { first, presses, events } = await fixture(t, options)
+    for (const action of ['unopened', 'select', 'preview-click']) {
+        first.state.onTouchStart(touch)
+        const press = presses.at(-1)
+        if (action !== 'unopened') press.send('open')
+        first.state.onTouchEnd(lift)
+        press.send('ending')
+        press.send('open')
+        press.send('expand', ['progress'])
+        // 系统退场后仍可能确认选择，已移除的旧项必须失效。
+        options[0].children = [{ key: 2, label: '第二集' }]
+        await nextTick()
+        press.send('select', ['progress', 1])
+        if (action === 'select') press.send('select', ['progress', 2])
+        press.send('preview-click')
+        press.send('close')
+        options[0].children = [{ key: 1, label: '第一集' }]
+        await nextTick()
+    }
+    assert.deepEqual(events.map(e => e[0]), ['open', 'select', 'close', 'open', 'preview-click', 'close'])
+    assert.equal(events[1][2].key, 2)
+})
+
+test('iOS 主动关闭、系统退场或已提交后停止构建快照，连续勾选和下次打开仍用最新数据', async t => {
+    const source = reactive({ label: '收藏', revision: 0 })
+    let reads = 0, builds = 0
+    const options = [
+        { key: 'keep', get label() { reads++; return source.label }, closeOnSelect: false },
+        { key: 'done', label: '完成' }
+    ]
+    const { first, controller, presses, updates } = await fixture(t, () => {
+        builds++
+        return [...options, { key: 'version', label: '版本 ' + source.revision }]
+    })
+    for (const exit of ['close', 'ending', 'select', 'preview-click']) {
+        first.state.onTouchStart(touch)
+        const press = presses.at(-1)
+        assert.equal(press.data.levels['[]'][0].items[0].label, source.label)
+        press.send('open')
+        first.state.onTouchEnd(lift)
+        press.send('select', ['keep'])
+        source.label = '取消收藏'
+        await nextTick()
+        assert.equal(updates.at(-1).data.levels['[]'][0].items[0].label, source.label)
+        const before = reads, count = updates.length, generated = builds
+        if (exit === 'close') controller.close()
+        else press.send(exit, ['done'])
+        for (let i = 1; i <= 3; i++) {
+            source.label = '收藏 ' + i
+            source.revision++
+            await nextTick()
+        }
+        assert.equal(builds, generated, exit)
+        assert.equal(reads, before, exit)
+        assert.equal(updates.length, count, exit)
+        press.send('close')
+        await nextTick()
+    }
 })
 
 for (const same of [true, false]) {
@@ -440,4 +549,42 @@ test('自绘空菜单保留轻点，长按不浮起、不量测、不震动，�
     await flush()
     assert.equal(fallback.length, 1)
     assert.deepEqual(pulses, ['light'])
+})
+
+test('自绘选项清空时忽略同一轮到达的展示和预览点击，只为已展示的卡片发送关闭', async t => {
+    const options = reactive([{ key: 1, label: '收藏' }])
+    const { controller, state, props, first, fallback, events } = await fixture(t, options)
+    props.useNative = false
+    await nextTick()
+    // 延迟浮层的展示回调，让选项变化先到，关闭监听仍在等待下一轮更新。
+    t.mock.method(state.panel, 'open', request => { fallback.push(request); return true })
+    const value = first.props.value
+    for (const visible of [false, true]) {
+        assert.equal(controller.open({ value }), true)
+        const request = fallback.at(-1)
+        if (visible) request.onPreview('open')
+        const option = options.pop()
+        request.onPreview(visible ? 'click' : 'open')
+        await nextTick()
+        options.push(option)
+        await nextTick()
+    }
+    assert.deepEqual(events, [['open', value], ['close', value]])
+})
+
+test('自绘关闭回调里立即换卡并再次清空，新预览也要释放', async t => {
+    const lists = reactive([[{ key: 1, label: '收藏' }], [{ key: 2, label: '提醒' }]])
+    const { controller, state, events } = await fixture(t, index => lists[index])
+    const close = state.panel.close
+    t.mock.method(state.panel, 'close', () => {
+        close()
+        if (events.length !== 2) return
+        assert.equal(controller.open({ value: 1 }), true)
+        lists[1].splice(0)
+    })
+    assert.equal(controller.open({ value: 0 }), true)
+    await nextTick()
+    lists[0].splice(0)
+    await nextTick()
+    assert.deepEqual(events, [['open', 0], ['close', 0], ['open', 1], ['close', 1]])
 })

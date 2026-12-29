@@ -14,10 +14,24 @@ export function cancelPopoverHold(controller: object) {
 }
 
 /** 旧触点的松手和卸载不能清掉新触点。 */
-export function trackPopoverHold(controller: object, cancel: () => void) {
+export function trackPopoverHold(controller: object, cancel: () => void, touchId: number | null) {
 	const key = toRaw(controller)
 	holds.set(key, cancel)
+	// #ifdef WEB
+	// 第二指可能落在其他控制器的卡片或按钮上，原卡收不到那次 touchstart。
+	const view = touchId != null && typeof window !== 'undefined' ? window : null
+	function onExtraTouch(event: TouchEvent) {
+		if (event.touches.length < 2) return
+		for (let i = 0; i < event.touches.length; i++) {
+			if (event.touches[i].identifier === touchId) return cancel()
+		}
+	}
+	view?.addEventListener('touchstart', onExtraTouch, { capture: true, passive: true })
+	// #endif
 	return () => {
 		if (holds.get(key) === cancel) holds.delete(key)
+		// #ifdef WEB
+		view?.removeEventListener('touchstart', onExtraTouch, { capture: true })
+		// #endif
 	}
 }

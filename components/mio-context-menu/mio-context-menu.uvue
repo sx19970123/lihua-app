@@ -1,5 +1,6 @@
 <template>
-	<mio-popover :controller="panel" :content-width="props.contentWidth" :glass="props.glass"
+	<!-- 插槽撤下时一并卸载自绘层，由 Popover 释放预排版并恢复原卡。 -->
+	<mio-popover v-if="slots.preview != null" :controller="panel" :content-width="contentWidth" :glass="props.glass"
 		:root-class="props.rootClass" :root-style="props.rootStyle">
 		<template #preview="{ value }">
 			<slot name="preview" :value="value" />
@@ -11,6 +12,8 @@
 </template>
 
 <script setup lang="ts">
+	// iOS 可由系统接管长按，其余平台复用 Popover 的自绘预览与菜单。
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import type { MioMenuOption } from '../mio-menu/types'
 	import type { MioContextMenuProps } from './types'
 	import { createContextSession } from './core/session'
@@ -18,6 +21,7 @@
 
 	// #ifdef APP-IOS
 	import { useSystemContext } from './core/native'
+	import { usePageActivity } from '@/shared/mio/page-hidden'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
 	import {
 		attachContextMenu, prepareContextMenu, updateContextMenu, endContextMenuPress, dismissContextMenu, detachContextMenu
@@ -25,16 +29,23 @@
 	// #endif
 
 	defineOptions({ inheritAttrs: false, externalClasses: ['root-class'] })
-	const props = withDefaults(defineProps<MioContextMenuProps>(), { contentWidth: 250 })
+	const props = defineProps<MioContextMenuProps>()
+	const config = useMioComponentConfig('contextMenu')
+	const contentWidth = computed(() => props.contentWidth ?? config.get('contentWidth') ?? 250)
 	const slots = defineSlots<{
 		/** 自绘时复用列表卡片的内容与尺寸，系统预览直接使用触发视图。 */
 		preview(props: { value: unknown }): unknown
 	}>()
 	const emit = defineEmits<{
+		/** 预览开始展示时通知一次，取消预排版不触发。 */
 		(e: 'open', value: unknown): void
+		/** 已展示的预览退场或被中断时通知一次。 */
 		(e: 'close', value: unknown): void
+		/** 用户确认打开预览内容，拖动和点遮罩不触发。 */
 		(e: 'preview-click', value: unknown): void
+		/** 点击或滑选叶子项，连续勾选时保留当前菜单。 */
 		(e: 'select', value: unknown, option: MioMenuOption): void
+		/** 进入子菜单时通知调用方加载该层选项。 */
 		(e: 'expand', value: unknown, option: MioMenuOption): void
 	}>()
 	const session = createContextSession(props, {
@@ -44,8 +55,7 @@
 		select: (value, option) => emit('select', value, option),
 		expand: (value, option) => emit('expand', value, option)
 	})
-	const { options, available } = session
-	const { panel, host, reset, select, expand } = createContextPanel(session, () => slots.preview != null)
+	const { panel, host, reset, options, select, expand } = createContextPanel(session, () => slots.preview != null)
 
 	// #ifdef APP-IOS
 	if (isIOSAtLeast(26)) {
@@ -54,7 +64,7 @@
 			end: endContextMenuPress, dismiss: dismissContextMenu, detach: detachContextMenu
 		})
 		host.close = () => { if (!dismiss()) panel.close() }
-		onPageHide(() => dismiss(true))
+		usePageActivity(onPageHide, onPageShow, { suspend: () => dismiss(true) })
 	}
 	// #endif
 
@@ -66,7 +76,4 @@
 			reset()
 		})
 	}, { immediate: true, flush: 'sync' })
-	watch([session.active, available], ([item, ready]) => {
-		if (item != null && !ready) host.close()
-	})
 </script>

@@ -37,6 +37,19 @@ test('完整包和独立 Motion 直接输出 uni_modules，共用同一份引擎
     assert.equal(pkg('mio-ui').displayName, 'Mio UI')
     assert.equal(pkg('mio-motion').displayName, 'Mio Motion')
     assert.ok(pkg('mio-ui').uni_modules.dependencies.includes('mio-motion'))
+    assert.ok(pkg('mio-ui').uni_modules.dependencies.includes('mio-native-menu'))
+    assert.ok(pkg('mio-native-menu').uni_modules.dependencies.includes('mio-native-icon'))
+    const buttonMenu = join(ui, 'mio-ui/components/mio-button-menu')
+    for (const file of ['mio-button-menu.uvue', 'types.ts', 'core/native-menu.ts', 'parts/native-button-menu.uvue']) {
+        assert.ok(existsSync(join(buttonMenu, file)), file)
+    }
+    assert.match(readFileSync(join(buttonMenu, 'types.ts'), 'utf8'), /export type MioButtonMenuProps\b/)
+    const contextMenu = join(ui, 'mio-ui/components/mio-context-menu')
+    for (const file of ['mio-context-menu.uvue', 'types.ts', 'core/panel.ts', 'core/session.ts', 'core/native.ts']) {
+        assert.ok(existsSync(join(contextMenu, file)), file)
+    }
+    assert.match(readFileSync(join(contextMenu, 'types.ts'), 'utf8'), /export interface MioContextMenuProps\b/)
+    assert.match(readFileSync(join(ui, 'mio-ui/shared/config/index.ts'), 'utf8'), /\bContextMenuConfig\b/)
     assert.deepEqual(pkg('mio-motion').uni_modules.dependencies, ['mio-native-motion'])
     assert.deepEqual(readdirSync(engine).sort(), ['mio-motion', 'mio-native-motion'])
     for (const id of readdirSync(ui)) {
@@ -74,5 +87,12 @@ test('完整包和独立 Motion 直接输出 uni_modules，共用同一份引擎
         assert.equal(config.get('size'), 'small')
         options.value = { size: 'large' }
         assert.equal(config.get('size'), 'large')
+        const contextMenu = app.runWithContext(() => api.useMioComponentConfig('contextMenu'))
+        options.value.contextMenu = { contentWidth: 216 }
+        assert.equal(contextMenu.get('contentWidth'), 216)
+        options.value.contextMenu.contentWidth = 0
+        assert.equal(contextMenu.get('contentWidth'), 0)
+        delete options.value.contextMenu
+        assert.equal(contextMenu.get('contentWidth'), undefined)
     })
 })

@@ -20,14 +20,15 @@
 
 <script setup lang="ts">
 	import { useButtonConfig } from '@/components/mio-button/index'
-	import { hasMenuEntries } from '../mio-menu/core/layout'
-	import type { MioMenuOption } from '../mio-menu/types'
+	import { hasMenuEntries } from '@/components/mio-menu/index'
+	import type { MioMenuOption } from '@/components/mio-menu/types'
 	import type { MioButtonMenuProps } from './types'
 
 	// #ifdef APP-IOS
 	import NativeButtonMenu from './parts/native-button-menu.uvue'
-	import { nativeMenu } from './core/native-menu'
+	import { nativeButton, useNativeMenu } from './core/native-menu'
 	import { nativeSelection } from '@/components/mio-menu/native'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
 	import { useMioTheme } from '@/utils/mio/theme'
 	// #endif
@@ -52,9 +53,11 @@
 	const activeMenu = shallowRef<unknown>(null)
 	const supported = isIOSAtLeast(26)
 	const theme = useMioTheme()
+	const hidden = usePageHidden(onPageHide, onPageShow)
 	const failed = ref(false)
-	const nativeModel = computed(() => supported && props.useNative && !failed.value && activeMenu.value == null
-		? nativeMenu(props, config, theme.isDark, blocked.value) : null)
+	const button = computed(() => supported && props.useNative && !failed.value && activeMenu.value == null
+		? nativeButton(props, config, theme.isDark, blocked.value) : null)
+	const nativeModel = useNativeMenu(props, button, hidden)
 	const nativeActive = computed(() => nativeModel.value != null)
 	watch(() => props.useNative, () => { failed.value = false })
 	watch(nativeActive, active => { if (active) closeMenu = null })

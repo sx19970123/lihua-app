@@ -79,7 +79,8 @@
 	const host = inject<PopoverMenuHost<MioMenuOption>>(POPOVER_MENU_KEY)
 	if (host != null) {
 		provide(POPOVER_MENU_KEY, {
-			rendered: host.rendered, width: computed(() => plan.value?.width ?? 0), geometry: menuGeometry(plan),
+			rendered: host.rendered, leaving: computed(() => props.leaving),
+			width: computed(() => plan.value?.width ?? 0), geometry: menuGeometry(plan),
 			listHeight: panel.value?.listHeight, visibleMenuHeight: panel.value?.visibleMenuHeight,
 			open: host.open, choose: host.choose
 		})

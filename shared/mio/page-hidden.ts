@@ -1,6 +1,7 @@
-import { getCurrentInstance, ref, type Ref } from 'vue'
+import { getCurrentInstance, onBeforeUnmount, ref, watch, type ComponentInternalInstance, type Ref } from 'vue'
+import { pageHookTarget } from '@/utils/mio/components/page-hooks'
 
-type PageHook = (callback: () => void) => void
+type PageHook = (callback: () => void, target?: ComponentInternalInstance) => void
 const visibility = new WeakMap<object, Readonly<Ref<boolean>>>()
 
 // 异步数据可能在离页后才挂载第一个组件，此时已错过 onPageHide。
@@ -28,9 +29,19 @@ export function usePageHidden(onHide: PageHook, onShow: PageHook): Readonly<Ref<
 	if (existing) return existing
 	const hidden = ref(false)
 	if (key) visibility.set(key, hidden)
-	onHide(() => { hidden.value = true })
-	onShow(() => { hidden.value = false })
+	const target = pageHookTarget()
+	onHide(() => { hidden.value = true }, target)
+	onShow(() => { hidden.value = false }, target)
 	// 子组件注册 onPageShow 时运行时会立即回调一次，注册完成后再核对页面栈。
 	hidden.value = initiallyHidden(instance?.proxy?.$page)
 	return hidden
+}
+
+/** 后台挂载时立即暂停，离页和卸载时同步撤销本组件的交互。 */
+export function usePageActivity(onHide: PageHook, onShow: PageHook, activity: { suspend(): void, resume?(): void }) {
+	watch(usePageHidden(onHide, onShow), hidden => {
+		if (hidden) activity.suspend()
+		else activity.resume?.()
+	}, { immediate: true, flush: 'sync' })
+	onBeforeUnmount(activity.suspend)
 }

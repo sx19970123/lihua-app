@@ -178,7 +178,8 @@ export function createSubmenus(ctx: ReturnType<typeof createPopoverContext>) {
 	onBeforeUnmount(reset)
 
 	const host: PopoverMenuHost<MioMenuOption> = {
-		rendered: ctx.rendered, widthLimit: ctx.widthLimit, geometry: menuGeometry(ctx.placement), open, choose,
+		rendered: ctx.rendered, leaving: computed(() => ctx.phase.value === 'leaving'),
+		widthLimit: ctx.widthLimit, geometry: menuGeometry(ctx.placement), open, choose,
 		visibleMenuHeight: ctx.visibility.visibleMenuHeight, resizeMenu: ctx.visibility.resizeMenu,
 		reserve() {
 			ctx.branches.value++

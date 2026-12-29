@@ -3,6 +3,7 @@ import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioMaskProps } from '@/components/mio-mask/types'
 import type { MioPopoverProps, MioPopoverExpose } from '@/components/mio-popover/types'
 import type { MioPopoverTriggerProps } from '@/components/mio-popover-trigger/types'
+import type { MioButtonMenuProps } from '@/components/mio-button-menu/types'
 import type { TooltipProps } from '@/components/mio-tooltip/types'
 import type { MioMenuProps } from '@/components/mio-menu/types'
 import type { MioDividerProps } from '@/components/mio-divider/types'
@@ -91,6 +92,27 @@ check({ popoverTrigger: { platform: { 'app-ios': { popover: card.popover } } } }
 check({ popoverTrigger: { rootStyle: {} } })
 // @ts-expect-error 轻震只提供开关
 check({ popoverTrigger: { haptic: 'light' } })
+
+check({ contextMenu: { contentWidth: 250, platform: { web: { contentWidth: 0 } } } })
+// @ts-expect-error 宽度使用逻辑像素
+check({ contextMenu: { contentWidth: '250px' } })
+// @ts-expect-error 控制器只在页面内共享
+check({ contextMenu: { controller: card.popover } })
+// @ts-expect-error 卡片选项由调用方提供
+check({ contextMenu: { menuOptions: [] } })
+// @ts-expect-error 玻璃表面由实例选择
+check({ contextMenu: { platform: { 'app-ios': { glass: { enabled: true } } } } })
+
+const buttonMenu: MioButtonMenuProps = {
+	text: '片单', size: 'medium', disabled: false, round: false, loading: true, useNative: true,
+	menuOptions: [{ key: 'shared', label: '共享片单', children: [{ key: 'wait', loading: true }] }]
+}
+// @ts-expect-error 按钮菜单沿用 button 配置，不单独登记偏好
+check({ buttonMenu: { size: 'large' } })
+// @ts-expect-error 选项由实例提供
+check({ button: { menuOptions: buttonMenu.menuOptions } })
+// @ts-expect-error 菜单触发按钮不提交表单
+buttonMenu.formType = 'submit'
 
 check({ menu: { motion: 'essential', platform: { web: { motion: 'full' } } } })
 const menu: MioMenuProps = { options: [], motion: 'full', reveal: { duration: 360, stiffness: 360, damping: 38, velocity: 1 } }
@@ -498,8 +520,8 @@ check({ avatar: { size: 'default' } })
 check({ avatarGroup: { avatarProps: { size: 'small' } } })
 // @ts-expect-error 组内成员数据不进入配置
 check({ avatarGroup: { items: [] } })
-// @ts-expect-error 未登记组件不进入配置
-check({ contextMenu: {} })
+// @ts-expect-error 配置键使用已登记的 contextMenu
+check({ 'context-menu': {} })
 
 // Button 的尺寸中档与配置一致，type 仍允许 default。
 const button = { size: 'medium', type: 'default', round: false } satisfies ButtonProps

@@ -713,6 +713,100 @@ test('ButtonMenu 无需转传入场属性，内置 Popover 和子菜单同步继
     assert.equal(panels[0].interactive.value, true)
 })
 
+test('Android ContextMenu 在预排版或展示中撤下预览插槽，释放原卡且可再次打开', async t => {
+    const targets = new Set(['APP', 'APP-ANDROID'])
+    const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', targets))
+    const { roots, menu, popover, renderTree } = await menuTree(t, targets)
+    const context = await component('components/mio-context-menu/mio-context-menu', {
+        'mio-popover': popover, 'mio-menu': menu
+    }, [], targets)
+    const controller = usePopover()
+    const preview = ref(true)
+    const events = [], hidden = []
+    const request = () => ({
+        value: 1, scale: 1, rect: rect(120), readRect: async () => rect(120), setHidden: value => hidden.push(value)
+    })
+    renderTree(() => h(context, {
+        controller, menuOptions: [{ key: 1, label: '收藏' }],
+        onOpen: () => events.push('open'), onClose: () => events.push('close')
+    }, preview.value ? { preview: () => h('card') } : {}))
+    const first = request()
+    assert.equal(controller.prepare(first), true)
+    await flush()
+    preview.value = false
+    await flush()
+    assert.equal(controller.open(first), false)
+    assert.equal(roots.length, 0)
+    assert.deepEqual(events, [])
+    assert.deepEqual(hidden, [false])
+
+    preview.value = true
+    await flush()
+    assert.equal(controller.open(request()), true)
+    await flush()
+    assert.deepEqual(events, ['open'])
+    preview.value = false
+    await flush()
+    assert.equal(roots.length, 0)
+    assert.deepEqual(hidden, [false, true, false])
+    assert.deepEqual(events, ['open', 'close'])
+})
+
+test('ContextMenu 展示期间可逐层改宽和撤销，显式零恢复自适应，其他卡片组沿用应用值', async t => {
+    const { usePopover } = await import(mioSource('components/mio-popover/popover.ts'))
+    const { roots, menu, popover, renderTree } = await menuTree(t)
+    const context = await component('components/mio-context-menu/mio-context-menu', {
+        'mio-popover': popover, 'mio-menu': menu
+    }, [])
+    const app = ref({ motion: 'essential', popover: { contentWidth: 120 } })
+    const local = ref()
+    const width = ref()
+    const choices = [{ key: 1, label: '收藏' }]
+    const controller = usePopover()
+    const sibling = usePopover()
+    const events = []
+    const card = (host, contentWidth) => h(context, {
+        controller: host, menuOptions: choices, contentWidth,
+        onOpen: () => events.push('open'), onClose: () => events.push('close')
+    }, { preview: () => h('card') })
+    renderTree(() => [h(Provider, { config: local.value }, () => card(controller, width.value)), card(sibling)], app)
+    assert.equal(controller.open({ value: 1, scale: 1, rect: rect(120), readRect: async () => rect(120), setHidden: noop }), true)
+    await flush()
+    const [panel, other] = roots
+    assert.equal(panel.contentBounds.value.width, '250px')
+    panel.body.value.getBoundingClientRectAsync = async () => ({
+        ...rect(148, 52), width: parseFloat(panel.contentBounds.value.width ?? '168')
+    })
+    // 按实际面板的定位宽度核对，避免只读到外层 Props。
+    async function check(expected) {
+        await flush()
+        assert.equal(panel.ctx.placement.value.width, expected)
+        assert.equal(panel.phase.value, 'open')
+    }
+    app.value.contextMenu = { contentWidth: 232 }
+    await check(232)
+    local.value = { contextMenu: { contentWidth: 208, platform: { 'app-ios': { contentWidth: 216 } } } }
+    await check(216)
+    assert.equal(other.contentBounds.value.width, '232px')
+    width.value = 480
+    await check(374)
+    width.value = 0
+    await check(168)
+    width.value = undefined
+    await check(216)
+    delete local.value.contextMenu.platform
+    await check(208)
+    local.value = undefined
+    await check(232)
+    delete app.value.contextMenu
+    await check(250)
+    controller.close()
+    controller.refresh()
+    await flush()
+    assert.equal(panel.phase.value, 'hidden')
+    assert.deepEqual(events, ['open', 'close'])
+})
+
 const maxTint = 0.2
 for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
     const targets = new Set(platform.startsWith('APP-') ? ['APP', platform] : [platform])
@@ -773,9 +867,11 @@ for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
         const root = roots[0]
         const original = root.body.value.getBoundingClientRectAsync
         root.body.value.getBoundingClientRectAsync = async () => rect(148, listHeight(0))
-        root.refresh()
+        current.rect = rect(576, 120)
+        controller.refresh()
         await flush()
         const before = root.ctx.placement.value
+        assert.deepEqual(before.source, current.rect)
         assert.equal(before.height, 52)
         assert.equal(a.actions[0].label, undefined)
         a.actions = [
@@ -1006,6 +1102,70 @@ test('按钮菜单禁用、加载或只剩空组时收起，恢复可用后仍�
         await flush()
         assert.equal(root.interactive.value, true)
     }
+    assert.deepEqual(events, [])
+})
+
+test('按钮菜单清空后保留退场中的行，迟到的选项不闪现，反向打开使用最新数据', async t => {
+    const props = ref({ text: '片单', menuOptions: [{ key: 'old', label: '原片单' }, { key: 'b', label: '收藏' }] })
+    const { root, trigger, menus, listHeight, events } = await fixture(t, undefined, [], props)
+    const point = { identifier: 1, clientX: 24, clientY: 169 }
+    for (const change of ['空组', '原地清空', '换源并禁用']) {
+        const old = menus[0].model.value
+        menus[0].onTouchStart({ touches: [point], changedTouches: [point] }, 0)
+        assert.equal(menus[0].activeIndex.value, 0)
+        if (change === '空组') props.value.menuOptions = [{ options: [] }]
+        else if (change === '原地清空') props.value.menuOptions.splice(0)
+        else {
+            // 手势会先同步读到新的布局，但这一帧尚未上屏。
+            props.value.menuOptions.splice(0, 1, { key: 'temp', label: '过期片单' })
+            props.value.disabled = true
+        }
+        await flush()
+        assert.equal(root.phase.value, 'leaving')
+        assert.equal(trigger.bindings.disabled, true)
+        assert.equal(menus[0].interactive.value, false)
+        assert.equal(menus[0].activeIndex.value, -1)
+        menus[0].onTouchEnd({ touches: [], changedTouches: [point] })
+        assert.equal(listHeight(0), old.height)
+        t.mock.timers.tick(32)
+        const item = { key: 'new', label: '重新载入 · ' + change }
+        props.value.disabled = false
+        props.value.menuOptions = [item]
+        await flush()
+        assert.equal(menus[0].model.value, old)
+        menus[0].onClick(0)
+        assert.deepEqual(events, [])
+        trigger.click()
+        await flush()
+        t.mock.timers.tick(416)
+        await flush()
+        assert.equal(menus[0].interactive.value, true)
+        assert.equal(menus[0].model.value.cells[0].option.label, item.label)
+    }
+    // 新一轮按下可以正常选择，随后平台补发的点击不能再提交一次。
+    menus[0].onTouchStart({ touches: [point], changedTouches: [point] }, 0)
+    menus[0].onTouchEnd({ touches: [], changedTouches: [point] })
+    menus[0].onClick(0)
+    assert.deepEqual(events, [props.value.menuOptions[0]])
+})
+
+test('按钮菜单停用时保留已打开的子层，退场中到达的异步结果不替换占位', async t => {
+    const branch = { key: 1, label: '片单', children: [{ key: 'pending', loading: true }] }
+    const props = ref({ text: '更多', menuOptions: [branch] })
+    const { root, menus, panels, choose, events } = await fixture(t, undefined, [], props)
+    await choose(0, 0)
+    assertLoadingRow(menus[1])
+    props.value.loading = true
+    await flush()
+    assert.equal(root.phase.value, 'leaving')
+    props.value.menuOptions[0].children = [{ key: 'late', label: '迟到' }]
+    await flush()
+    assertLoadingRow(menus[1])
+    assert.equal(menus[1].interactive.value, false)
+    t.mock.timers.tick(320)
+    await flush()
+    assert.equal(root.phase.value, 'hidden')
+    assert.deepEqual([menus.length, panels.length], [0, 0])
     assert.deepEqual(events, [])
 })
 

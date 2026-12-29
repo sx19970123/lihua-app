@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { h, nextTick, reactive, unref } from 'vue'
+import { h, nextTick, reactive, ref, unref, watch } from 'vue'
 import { Provider, configNode, mountConfigTree } from './config-fixture.mjs'
 import { loadComponent, mioSource, mount } from './runtime.mjs'
 
 const { registerIconFamily, resolveNativeIcon } = await import(mioSource('components/mio-icon/index.ts'))
 // 使用完整键路径区分不同层级以及同名的数字和字符串。
 const path = (...keys) => JSON.stringify(keys)
+const environment = { useMioTheme: () => ({ isDark: false }), onPageHide() {}, onPageShow() {} }
+const menuFile = mioSource('components/mio-button-menu/mio-button-menu.uvue')
 
 // 只替换平台环境，实际运行按钮菜单的分支判定、序列化与事件处理。
 function menu(t, props = {}, targets) {
     return mount(t, 'button-menu', {
         text: '更多', useNative: true, menuOptions: [{ key: 1, label: '收藏' }], ...props
-    }, { useMioTheme: () => ({ isDark: false }) }, {}, targets)
+    }, environment, {}, targets)
 }
 
 // 只检查实际提交给 UTS 的字段，避免读取业务对象掩盖映射问题。
@@ -72,9 +74,7 @@ test('原生按钮菜单的三档图文间距与普通按钮一致', async t => 
 })
 
 test('原生和回退菜单共用 Button 配置，显式 false、打开中禁用与加载恢复各自生效', async t => {
-    const source = await loadComponent(mioSource('components/mio-button-menu/mio-button-menu.uvue'), {
-        useMioTheme: () => ({ isDark: false })
-    })
+    const source = await loadComponent(menuFile, environment)
     const options = [{ key: 1, label: '选择' }]
     const defaults = reactive({ button: { color: 'success', round: true, disabled: true, size: 'large' } })
     const native = configNode(source, { text: '确认', menuOptions: options, useNative: true, icon: 'star' })
@@ -122,6 +122,37 @@ test('原生和回退菜单共用 Button 配置，显式 false、打开中禁用
     assert.deepEqual(snapshot(native.state).button, original)
 })
 
+test('按钮菜单在应用、嵌套 Provider 和实例间逐层撤销，原生与自绘共用最终值', async t => {
+    const menu = await loadComponent(menuFile, environment)
+    const app = ref({ button: { size: 'medium', platform: { 'app-ios': { size: 'large', round: true } } } })
+    const outer = ref({ disabled: true, size: 'small' })
+    const inner = ref({ button: { size: 'medium', round: false, disabled: false } })
+    const options = [{ key: 1, label: '选项' }]
+    const native = configNode(menu, { useNative: true, menuOptions: options })
+    const fallback = configNode(menu, { menuOptions: options })
+    mountConfigTree(t, () => h(Provider, { config: outer.value }, () =>
+        h(Provider, { config: inner.value }, () => [native.render(), fallback.render()])), app)
+    async function check(size, height, round, disabled) {
+        await nextTick()
+        const button = snapshot(native.state).button
+        assert.deepEqual([button.height, button.round, button.disabled], [height, round, disabled])
+        const { state } = fallback
+        assert.deepEqual([state.size.value, state.round.value, state.blocked.value], [size, round, disabled])
+    }
+    for (const node of [native, fallback]) Object.assign(node.props, { size: 'large', round: true, disabled: true })
+    await check('large', 52, true, true)
+    for (const node of [native, fallback]) {
+        for (const key of ['size', 'round', 'disabled']) delete node.props[key]
+    }
+    await check('medium', 44, false, false)
+    inner.value = undefined
+    await check('small', 32, true, true)
+    outer.value = undefined
+    await check('large', 52, true, false)
+    app.value = undefined
+    await check('medium', 44, false, false)
+})
+
 test('原生按钮和菜单使用同一套字形，无法表达的样式或缺失的图标自动回退', async t => {
     registerIconFamily('test-menu', { fontFamily: 'Demo', iosFontName: 'Demo-Regular', glyphs: { play: '▶' } })
     const { state, props } = await menu(t, {
@@ -142,6 +173,62 @@ test('原生按钮和菜单使用同一套字形，无法表达的样式或缺�
     props.menuOptions[0].icon = 'test-menu:missing'
     await nextTick()
     assert.equal(state.nativeActive.value, false)
+})
+
+test('单改按钮内容与加载状态不重读菜单树，换项和原地改值仍同步到原生', async t => {
+    let reads = 0
+    const children = Array.from({ length: 50 }, (_, key) => ({
+        key, get label() { reads++; return '第 ' + key + ' 集' }
+    }))
+    const { props, state, events } = await menu(t, { menuOptions: [{ key: 'list', label: '片单', children }] })
+    const initial = snapshot(state)
+    assert.ok(reads >= children.length)
+    reads = 0
+    for (const loading of [true, false]) {
+        props.text = loading ? '读取中' : '我的"片单"\n已更新'
+        props.loading = loading
+        props.size = loading ? 'small' : 'large'
+        await nextTick()
+        const { button, levels } = snapshot(state)
+        assert.equal(button.title, props.text)
+        assert.equal(button.disabled, loading)
+        assert.deepEqual(levels, initial.levels)
+    }
+    assert.equal(reads, 0)
+    const list = props.menuOptions[0].children
+    list[1].checked = true
+    await nextTick()
+    assert.equal(snapshot(state).levels[path('list')][0].items[1].checked, true)
+    list[1] = { key: 1, label: '现在播放', data: 10 }
+    await nextTick()
+    assert.equal(snapshot(state).levels[path('list')][0].items[1].label, '现在播放')
+    list[1] = { ...list[1], data: 20 }
+    await nextTick()
+    state.onNativeAction('select', path('list', 1))
+    assert.deepEqual(events, [['select', list[1]]])
+})
+
+test('退回自绘时释放原生操作表，自绘菜单收起前不为更新的选项重建映射', async t => {
+    let reads = 0
+    const option = { key: 1, get label() { reads++; return '选项' } }
+    const { state, props } = await menu(t, { menuOptions: [option] })
+    const actions = state.nativeModel.value.actions
+    props.useNative = false
+    await nextTick()
+    assert.equal(state.nativeModel.value, null)
+    props.useNative = true
+    await nextTick()
+    assert.notEqual(state.nativeModel.value.actions, actions)
+    state.activeMenu.value = {}
+    await nextTick()
+    reads = 0
+    props.menuOptions = [option, { key: 2, label: '下一项' }]
+    await nextTick()
+    assert.equal(state.nativeModel.value, null)
+    assert.equal(reads, 0)
+    state.activeMenu.value = null
+    await nextTick()
+    assert.equal(state.nativeModel.value.actions.size, 2)
 })
 
 test('禁用、加载、删除和空组选项不能提交迟到的原生操作', async t => {
@@ -287,6 +374,157 @@ test('勾选的父级入口保留自绘勾选，空菜单更新为加载占位�
 
 const hostPath = 'components/mio-button-menu/parts/native-button-menu.uvue'
 
+test('隐藏页替换原生宿主不挂载、不重复登记钩子，返回时读取新实例最新的配置', async t => {
+    const hides = [], shows = [], calls = []
+    const host = await loadComponent(mioSource(hostPath), {
+        onPageHide(fn) { hides.push(fn) }, onPageShow(fn) { shows.push(fn) },
+        attachButtonMenu() { calls.push('attach'); return true },
+        updateButtonMenu(id, value) { calls.push(value) },
+        dismissButtonMenu() { calls.push('dismiss') }, detachButtonMenu() { calls.push('detach') }
+    })
+    const first = configNode(host, { payload: 'first', height: 44 })
+    const later = configNode(host, { payload: 'later', height: 44 })
+    const replace = ref(false)
+    mountConfigTree(t, () => replace.value ? later.render() : first.render())
+    hides[0]()
+    replace.value = true
+    await nextTick()
+    later.props.payload = 'latest'
+    // 同一轮更新内又被其他页面覆盖，不应短暂挂载。
+    shows[0]()
+    hides[0]()
+    await nextTick()
+    assert.deepEqual(calls, ['attach', 'first', 'dismiss', 'detach'])
+    assert.deepEqual([hides.length, shows.length], [1, 1])
+    shows[0]()
+    await nextTick()
+    assert.deepEqual(calls.slice(4), ['attach', 'latest'])
+})
+
+test('原生菜单无变化时跨页复用完整快照，离页后主动关闭原生仍释放操作表', async t => {
+    let hide, show
+    const { state, props } = await mount(t, 'button-menu', {
+        useNative: true, menuOptions: [{ key: 1, label: '收藏' }]
+    }, { ...environment, onPageHide(fn) { hide = fn }, onPageShow(fn) { show = fn } })
+    const initial = state.nativeModel.value
+    assert.ok(initial)
+    // Vapor 在最后一个订阅者离开时会清掉依赖，未换源时显隐不能让快照失效。
+    const invalidated = t.mock.fn()
+    const stop = watch(state.nativeModel, () => {}, { onTrigger: invalidated })
+    hide()
+    await nextTick()
+    show()
+    await nextTick()
+    stop()
+    assert.equal(invalidated.mock.callCount(), 0)
+    assert.equal(state.nativeModel.value, initial)
+    hide()
+    props.useNative = false
+    await nextTick()
+    assert.equal(state.nativeModel.value, null)
+})
+
+test('原生按钮离页期间不遍历选项，首次挂载重试恢复时只提交最后一份快照', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const hides = [], shows = [], calls = []
+    const hooks = { onPageHide(fn) { hides.push(fn) }, onPageShow(fn) { shows.push(fn) } }
+    const host = await loadComponent(mioSource(hostPath), {
+        ...hooks, attachButtonMenu() { calls.push('attach'); return calls.length > 1 },
+        updateButtonMenu(id, data) { calls.push(JSON.parse(data).levels[path()][0].items[0].label) },
+        dismissButtonMenu() { calls.push('dismiss') }, detachButtonMenu() { calls.push('detach') }
+    })
+    host.render = () => h('view')
+    const source = await loadComponent(menuFile, { ...environment, ...hooks })
+    const button = { ...source, setup(props, ctx) {
+        const { nativeModel } = source.setup(props, ctx)
+        return () => nativeModel.value && h(host, { payload: nativeModel.value.payload, height: nativeModel.value.height })
+    } }
+    let reads = 0
+    const list = index => [{ key: 1, get label() { reads++; return '结果' + index } }]
+    const options = ref(list(0))
+    mountConfigTree(t, () => h(button, { useNative: true, menuOptions: options.value }))
+    assert.deepEqual(calls, ['attach'])
+    hides.forEach(fn => fn())
+    reads = 0
+    for (let i = 1; i <= 3; i++) {
+        options.value = list(i)
+        await nextTick()
+    }
+    t.mock.timers.tick(500)
+    assert.equal(reads, 0)
+    assert.deepEqual(calls, ['attach'])
+    shows.forEach(fn => fn())
+    await nextTick()
+    assert.deepEqual(calls, ['attach', 'attach', '结果3'])
+    hides.forEach(fn => fn())
+    reads = 0
+    options.value[0].checked = true
+    options.value[0] = list(4)[0]
+    await nextTick()
+    assert.equal(reads, 0)
+    shows.forEach(fn => fn())
+    await nextTick()
+    assert.deepEqual(calls.slice(3), ['dismiss', '结果4'])
+    // 隐藏时换成系统无法显示的混排列表，恢复只卸载旧宿主，不提交过期配置。
+    hides.forEach(fn => fn())
+    options.value.push({ key: 'pending', loading: true })
+    await nextTick()
+    assert.deepEqual(calls.slice(5), ['dismiss'])
+    shows.forEach(fn => fn())
+    await nextTick()
+    assert.deepEqual(calls.slice(5), ['dismiss', 'detach'])
+})
+
+test('隐藏时暂停挂载重试和配置提交，返回后只提交最后一次变化', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const calls = []
+    let hide, show
+    const { props, events, unmount } = await mount(t, hostPath, { payload: 'first', height: 44 }, {
+        attachButtonMenu() { calls.push('attach'); return calls.length > 1 },
+        updateButtonMenu(id, payload) { calls.push(payload) },
+        dismissButtonMenu() { calls.push('dismiss') }, detachButtonMenu() { calls.push('detach') },
+        onPageHide(fn) { hide = fn }, onPageShow(fn) { show = fn }
+    })
+    hide()
+    props.payload = 'second'
+    await nextTick()
+    t.mock.timers.tick(500)
+    assert.deepEqual(calls, ['attach'])
+    show()
+    await nextTick()
+    assert.deepEqual(calls, ['attach', 'attach', 'second'])
+    hide()
+    for (const value of ['third', 'fourth']) {
+        props.payload = value
+        await nextTick()
+    }
+    assert.deepEqual(calls, ['attach', 'attach', 'second', 'dismiss'])
+    show()
+    await nextTick()
+    hide()
+    show()
+    unmount()
+    assert.deepEqual(calls, ['attach', 'attach', 'second', 'dismiss', 'fourth', 'dismiss', 'detach'])
+    assert.deepEqual(events, [])
+})
+
+test('原生更新失败后只回退一次，排队的操作和后续配置不再穿过失效宿主', async t => {
+    const updates = []
+    let send
+    const { props, events, unmount } = await mount(t, hostPath, { payload: 'first', height: 44 }, {
+        attachButtonMenu(id, action) { send = action; return true },
+        updateButtonMenu(id, payload) { updates.push(payload); throw new Error('不可用') },
+        onPageHide() {}, onPageShow() {}, dismissButtonMenu() {}, detachButtonMenu() {}
+    })
+    send('select', path(1))
+    send('unavailable', '')
+    props.payload = 'new'
+    await nextTick()
+    unmount()
+    assert.deepEqual(updates, ['first'])
+    assert.deepEqual(events, [['unavailable']])
+})
+
 // 在 UTS 边界记录原生宿主的挂载、刷新和释放顺序。
 test('原生宿主在重试后应用最新配置，原生测宽不重复刷新，卸载后丢弃旧回调', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
@@ -369,4 +607,44 @@ test('长按与按钮使用同一份原生分组和选项映射，长按不需�
     assert.equal(nativeSelection(model, 'select', path('a1')), null)
     assert.equal(nativeSelection(model, 'expand', path('a1')), options[1])
     assert.equal(nativeSelection(model, 'select', path('a1', 1)), options[1].children[0])
+})
+
+test('按钮菜单示例清空再恢复保留勾选，共享片单可原地重试，离页时停止加载', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    let hide
+    const { state, unmount } = await mount(t, 'pages/component/button-menu.uvue', {}, {
+        supportsGlass: () => false, isIOSAtLeast: () => false, onPageHide(fn) { hide = fn }
+    })
+    const group = () => state.browseOptions.value[1].children.at(-1)
+    const rows = () => group().children
+    state.selectPlaylist(state.playlistOptions.value[1])
+    state.empty.value = true
+    assert.deepEqual(state.playlistOptions.value, [])
+    state.empty.value = false
+    assert.equal(state.playlistOptions.value[1].checked, true)
+    state.failFirst.value = true
+    await nextTick()
+    state.expandSource(group())
+    t.mock.timers.tick(400)
+    state.expandSource(group())
+    t.mock.timers.tick(600)
+    const retry = rows()[0]
+    assert.equal(retry.closeOnSelect, false)
+    assert.match(retry.label, /重试/)
+    state.selectBrowse(retry)
+    assert.equal(rows()[0].loading, true)
+    assert.equal(state.source.value, '全部番剧')
+    t.mock.timers.tick(1000)
+    assert.ok(rows().length > 1)
+    state.selectBrowse(rows()[1])
+    assert.equal(rows()[1].checked, true)
+    state.selectBrowse(state.browseOptions.value[1].children[0])
+    state.failFirst.value = false
+    await nextTick()
+    for (const stop of [hide, unmount]) {
+        state.expandSource(group())
+        stop()
+        t.mock.timers.tick(1200)
+        assert.equal(state.shared.value, null)
+    }
 })

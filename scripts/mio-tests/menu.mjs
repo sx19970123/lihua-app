@@ -475,3 +475,60 @@ test('长按菜单示例只撤回当前卡片的一集，尚未观看时禁用�
     assert.equal(undo().disabled, true)
     assert.deepEqual(state.series.value.map(entry => entry.watched), before)
 })
+
+test('长按菜单示例只在打开后加载，取消、换卡和子菜单中途关闭均释放请求', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { state, unmount } = await mount(t, 'pages/component/context-menu.uvue', {}, {
+        supportsGlass: () => false, isIOSAtLeast: () => false
+    })
+    const [a, b] = state.series.value
+    state.mode.value = 'empty'
+    assert.deepEqual(state.menuOptions(a), [])
+    state.mode.value = 'async'
+    assert.equal(state.menuOptions(a)[0].loading, true)
+    t.mock.timers.tick(1200)
+    assert.equal(state.menuOptions(a)[0].loading, true)
+    state.onOpen(a)
+    t.mock.timers.tick(600)
+    state.onClose(a)
+    state.onOpen(b)
+    t.mock.timers.tick(400)
+    state.onClose(a)
+    assert.equal(state.menuOptions(a)[0].loading, true)
+    assert.equal(state.menuOptions(b)[0].loading, true)
+    t.mock.timers.tick(600)
+    const progress = () => state.menuOptions(b).find(option => option.key === 'progress')
+    state.onExpand(b, progress())
+    assert.equal(progress().children[0].loading, true)
+    state.onClose(b)
+    t.mock.timers.tick(1200)
+    assert.equal(state.loadedEpisodes.value, '')
+    state.onOpen(b)
+    unmount()
+    t.mock.timers.tick(1200)
+    assert.equal(state.loadedMenu.value, '')
+})
+
+test('长按菜单示例加载失败后可原位重试，重复点击只启动一次，进度不变', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { state } = await mount(t, 'pages/component/context-menu.uvue', {}, {
+        supportsGlass: () => false, isIOSAtLeast: () => false
+    })
+    const [item] = state.series.value
+    const before = item.watched
+    state.mode.value = 'retry'
+    state.onOpen(item)
+    t.mock.timers.tick(1000)
+    const retry = state.menuOptions(item)[0]
+    assert.equal(retry.key, 'retry')
+    assert.equal(retry.closeOnSelect, false)
+    state.onSelect(item, retry)
+    assert.equal(state.menuOptions(item)[0].loading, true)
+    t.mock.timers.tick(500)
+    state.onSelect(item, retry)
+    t.mock.timers.tick(500)
+    assert.equal(state.menuOptions(item)[0].key, 'favorite')
+    assert.equal(item.watched, before)
+    state.onClose(item)
+    assert.equal(state.menuOptions(item)[0].loading, true)
+})

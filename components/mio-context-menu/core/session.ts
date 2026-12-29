@@ -1,8 +1,9 @@
 import { computed, shallowRef } from 'vue'
 import type { MioContextMenuProps } from '../types'
 import type { MioMenuOption, MioMenuOptions } from '@/components/mio-menu/types'
-import { hasMenuEntries } from '@/components/mio-menu/core/layout'
+import { hasMenuEntries } from '@/components/mio-menu/index'
 
+type Target = 'panel' | 'native'
 type Events = {
 	open(value: unknown): void
 	close(value: unknown): void
@@ -13,7 +14,8 @@ type Events = {
 
 /** 当前卡片独占一次会话。用会话身份区分同一张卡的两次长按。 */
 export function createContextSession(props: MioContextMenuProps, events: Events) {
-	const active = shallowRef<{ card: unknown } | null>(null)
+	const active = shallowRef<{ card: unknown, target: Target } | null>(null)
+
 	/** 浮起前只检查内容，真正展示时按当前数据重新取值。 */
 	function readOptions(card: unknown): MioMenuOptions {
 		const source = props.menuOptions
@@ -25,6 +27,8 @@ export function createContextSession(props: MioContextMenuProps, events: Events)
 			return []
 		}
 	}
+
+	// 每个宿主只建一组选项计算。Vue 3.4 在按下回调里创建的 computed 不会随组件卸载。
 	const options = computed(() => active.value == null ? [] : readOptions(active.value.card))
 	const available = computed(() => hasMenuEntries(options.value))
 
@@ -34,9 +38,9 @@ export function createContextSession(props: MioContextMenuProps, events: Events)
 	}
 
 	/** 只有长按真正进入展示阶段才发送 open。取消预排版时没有配对事件。 */
-	function begin(value: unknown) {
+	function begin(value: unknown, target: Target) {
 		if (active.value != null) return null
-		const owner = { card: value }
+		const owner = { card: value, target }
 		active.value = owner
 		if (!available.value) {
 			active.value = null
@@ -45,8 +49,9 @@ export function createContextSession(props: MioContextMenuProps, events: Events)
 		let opened = false
 		let committed = false
 		return {
+			get committed() { return committed },
 			open() {
-				if (active.value !== owner || opened) return
+				if (active.value !== owner || opened || !available.value) return
 				opened = true
 				events.open(value)
 			},
@@ -56,7 +61,7 @@ export function createContextSession(props: MioContextMenuProps, events: Events)
 				if (opened) events.close(value)
 			},
 			preview() {
-				if (active.value !== owner || !opened || committed) return
+				if (active.value !== owner || !opened || committed || !available.value) return
 				committed = true
 				events.preview(value)
 			},

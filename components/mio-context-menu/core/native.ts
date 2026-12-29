@@ -1,4 +1,4 @@
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowReactive, shallowRef, watch } from 'vue'
 import { buildNativeMenu, nativeSelection } from '@/components/mio-menu/native'
 import { registerContext } from '@/shared/mio/context-press'
 import type { BindContext } from '@/shared/mio/context-press'
@@ -20,11 +20,12 @@ type Press = {
 	id: string
 	token: string
 	item: ContextPresentation
+	suppress: () => void
 	payload: string
 	previewRadius?: number
 	released: boolean
-	ending: boolean
-	closing: boolean
+	// ending 保留系统最后一次提交，closing 表示主动取消，只接收关闭通知。
+	phase: 'active' | 'ending' | 'closing'
 }
 let nextId = 0
 
@@ -33,6 +34,13 @@ export function useSystemContext(props: MioContextMenuProps, session: ContextSes
 	const active = shallowRef<Press | null>(null)
 	const model = computed(() => active.value == null || !session.available.value
 		? null : buildNativeMenu(session.options.value, { previewRadius: active.value.previewRadius }))
+
+	/** 退场即停止跟踪选项。UIKit 最后确认选择时再按需读取本次按压的快照。 */
+	function payloadToSync() {
+		const press = active.value
+		if (press != null && press.phase !== 'active') return
+		return model.value?.payload
+	}
 
 	/** 清理先于 close 通知，页面可以在回调中移除卡片或切换模式。 */
 	function finish(press: Press) {
@@ -45,8 +53,10 @@ export function useSystemContext(props: MioContextMenuProps, session: ContextSes
 	function dismiss(immediate = false) {
 		const press = active.value
 		if (press == null) return false
-		if (!press.closing) {
-			press.closing = true
+		if (press.phase !== 'closing') {
+			press.phase = 'closing'
+			// 确认长按前主动取消也要拦住本次松手的补发点击，普通轻点由 end 处理。
+			if (!press.released) press.suppress()
 			try { bridge.dismiss(press.id, press.token) } catch { finish(press) }
 		}
 		if (immediate) finish(press)
@@ -55,8 +65,8 @@ export function useSystemContext(props: MioContextMenuProps, session: ContextSes
 
 	/** 选项变化只提交新快照。系统已接管的手势不能中途切换到第二套面板。 */
 	// 同一轮里刚打开就换为不支持的配置时，前后 payload 都为空，还需比较会话。
-	watch([active, () => model.value?.payload], ([press, payload]) => {
-		if (press == null || press.closing || press.ending || press.payload === payload) return
+	watch([active, payloadToSync], ([press, payload]) => {
+		if (press == null || press.phase !== 'active' || press.payload === payload) return
 		if (payload != null) {
 			try {
 				if (bridge.update(press.id, press.token, payload)) {
@@ -76,19 +86,28 @@ export function useSystemContext(props: MioContextMenuProps, session: ContextSes
 		function action(token: string, event: string, path: string) {
 			const press = active.value
 			if (press == null || press.id !== id || press.token !== token) return
-			if (event === 'close') finish(press)
-			// 系统退场时仍可能提交最后一项操作，等动画完成或下一次按压才释放。
-			else if (event === 'ending') press.ending = true
-			else if (!press.closing) {
-				if (event === 'open') {
-					suppress()
-					press.item.open()
-				} else if (event === 'preview-click') press.item.preview()
-				else if (event === 'expand' || event === 'select') {
-					const option = nativeSelection(model.value, event, path)
-					if (option != null) press.item.action(event, option)
-				}
+			if (event === 'close') return finish(press)
+			if (press.phase === 'closing' || press.item.committed) return
+			if (event === 'ending') {
+				press.phase = 'ending'
+				return
 			}
+			// 系统退场后只接收最后的提交，不再触发展示和子菜单加载。
+			if (press.phase === 'ending' && event !== 'select' && event !== 'preview-click') return
+			if (event === 'open') suppress()
+			// 系统回调可能先于更新快照的 watch 到达，此时选项已清空或只能自绘。
+			const menu = model.value
+			if (menu == null) {
+				dismiss()
+				return
+			}
+			if (event === 'open') press.item.open()
+			else if (event === 'preview-click') press.item.preview()
+			else if (event === 'expand' || event === 'select') {
+				const option = nativeSelection(menu, event, path)
+				if (option != null) press.item.action(event, option)
+			}
+			if (press.item.committed && press.phase === 'active') press.phase = 'ending'
 		}
 		try {
 			if (!bridge.attach(id, element, action)) return null
@@ -100,14 +119,16 @@ export function useSystemContext(props: MioContextMenuProps, session: ContextSes
 				// 在读取新卡片的选项前配对旧 close，不能让旧会话启动新触点的自绘计时。
 				const previous = active.value
 				if (previous != null) {
-					if (!previous.ending && !previous.released && !previous.closing) return true
+					if (previous.phase === 'active' && !previous.released) return true
 					finish(previous)
 				}
 				if (!props.useNative) return false
-				const item = session.begin(value)
+				const item = session.begin(value, 'native')
 				if (item == null) return false
 				const token = String(++sequence)
-				const press = { id, token, item, previewRadius, payload: '', released: false, ending: false, closing: false }
+				const press = shallowReactive<Press>({
+					id, token, item, suppress, previewRadius, payload: '', released: false, phase: 'active'
+				})
 				active.value = press
 				const payload = model.value?.payload
 				if (payload != null) {
@@ -121,7 +142,7 @@ export function useSystemContext(props: MioContextMenuProps, session: ContextSes
 			},
 			end() {
 				const press = active.value
-				if (press?.id !== id || press.closing || press.released || press.ending) return
+				if (press?.id !== id || press.phase !== 'active' || press.released) return
 				press.released = true
 				try { bridge.end(id, press.token) } catch { dismiss(true) }
 			},

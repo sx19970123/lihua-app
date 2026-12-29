@@ -11,7 +11,7 @@
 				<text class="mio-t-base mio-c-emphasis">自绘时使用液态玻璃</text>
 				<mio-switch v-model="glassEnabled" />
 			</view>
-			<text class="demo-hint">{{ useNative ? '原生按钮和菜单由系统绘制。仅在回退到自绘时应用玻璃开关。' : '切换玻璃开关，对比自绘按钮和菜单的两种外观。' }}</text>
+			<text class="demo-hint">{{ useNative ? '系统菜单不可用时会自动回退到自绘，此时玻璃开关生效。' : '切换玻璃开关，对比自绘按钮和菜单的两种外观。' }}</text>
 		</view>
 
 		<view class="demo-section button-menu-panel">
@@ -55,13 +55,17 @@
 			<text class="mio-t-lg mio-c-emphasis mio-w-bold">按钮状态与外观</text>
 			<view class="demo-mt-lg mio-overflow-visible">
 				<mio-config-provider :config="{ button: { disabled, round: true } }">
-					<mio-button-menu :text="'所在片单 · ' + playlist" icon="list" block :use-native="useNative" :glass="glass"
+					<mio-button-menu :text="empty ? '暂无可选片单' : '所在片单 · ' + playlist" icon="list" block :use-native="useNative" :glass="glass"
 						:loading="loading" :menu-options="playlistOptions"
 						:root-class="dimmed ? 'button-menu-dimmed' : undefined"
 						:root-style="padded ? paddedStyle : undefined" @select="selectPlaylist" />
 				</mio-config-provider>
 			</view>
 			<view class="demo-controls">
+				<view class="demo-switch-row">
+					<text class="mio-t-base mio-c-secondary">清空菜单</text>
+					<mio-switch v-model="empty" />
+				</view>
 				<view class="demo-switch-row">
 					<text class="mio-t-base mio-c-secondary">通过局部配置禁用</text>
 					<mio-switch v-model="disabled" />
@@ -82,15 +86,17 @@
 		</view>
 
 		<view class="demo-section button-menu-panel">
-			<view class="button-menu-row">
-				<view class="button-menu-summary">
-					<text class="mio-t-lg mio-c-emphasis mio-w-bold">片单浏览</text>
-					<text class="demo-mt-sm mio-t-sm mio-c-primary">{{ currentView }} · {{ source }}</text>
-				</view>
+			<text class="mio-t-lg mio-c-emphasis mio-w-bold">片单浏览</text>
+			<text class="demo-hint">进入「选择来源」里的「共享片单」，等 1 秒查看结果。选回「全部番剧」可重新加载。</text>
+			<view class="demo-switch-row demo-mt-sm">
+				<text class="mio-t-base mio-c-secondary">模拟首次加载失败</text>
+				<mio-switch v-model="failFirst" />
+			</view>
+			<view class="button-menu-row demo-mt-sm">
+				<text class="button-menu-summary mio-t-sm mio-c-primary">{{ currentView }} · {{ source }}</text>
 				<mio-button-menu text="切换视图" variant="text" :use-native="useNative" :glass="glass"
 					:menu-options="browseOptions" @expand="expandSource" @select="selectBrowse" />
 			</view>
-			<text class="demo-hint">横排可切换视图。进入「选择来源」下的「共享片单」，模拟加载 1 秒。选回「全部番剧」后可再次体验。</text>
 		</view>
 	</view>
 </template>
@@ -158,7 +164,8 @@
 
 	const playlists = ['本季追番', '周末补番', '经典重温']
 	const playlist = ref(playlists[0])
-	const playlistOptions = computed<MioMenuOption[]>(() => playlists.map(label => ({
+	const empty = ref(false)
+	const playlistOptions = computed<MioMenuOption[]>(() => empty.value ? [] : playlists.map(label => ({
 		key: label, label, checked: label === playlist.value
 	})))
 	const disabled = ref(false)
@@ -179,6 +186,8 @@
 	] as const
 	const currentView = ref<string>('网格')
 	const source = ref('全部番剧')
+	const failFirst = ref(false)
+	const failed = ref(false)
 	const shared = ref<string[] | null>(null)
 	let sharedTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -186,6 +195,12 @@
 	function sourceOption(label: string): MioMenuOption {
 		return { key: label, label, checked: source.value === label }
 	}
+
+	// 重试和结果都在当前子菜单展示，只有选中片单才改变来源。
+	const sharedOptions = computed<MioMenuOptions>(() => {
+		if (failed.value) return [{ key: 'retry', label: '加载失败，重试', icon: 'refresh', closeOnSelect: false }]
+		return shared.value?.map(sourceOption) ?? [{ key: 'pending', loading: true }]
+	})
 
 	const browseOptions = computed<MioMenuOptions>(() => [
 		{
@@ -199,21 +214,26 @@
 			children: [
 				sourceOption('全部番剧'),
 				sourceOption('我的收藏'),
-				{
-					key: 'shared', label: '共享片单', icon: 'person',
-					children: shared.value?.map(sourceOption) ?? [{ key: 'pending', loading: true }]
-				}
+				{ key: 'shared', label: '共享片单', icon: 'person', children: sharedOptions.value }
 			]
 		}
 	])
 
-	// 只在进入第三级时发起模拟请求，连续展开复用同一次加载。
-	function expandSource(option: MioMenuOption) {
-		if (option.key !== 'shared' || sharedTimer != null || shared.value != null) return
+	// 同一时间只等待一次请求，失败后重试仍走相同的加载过程。
+	function loadShared() {
+		if (sharedTimer != null || shared.value != null) return
+		const reject = failFirst.value && !failed.value
+		failed.value = false
 		sharedTimer = setTimeout(() => {
 			sharedTimer = null
-			shared.value = ['社团放映', '好友推荐', '周五电影夜', '经典回顾']
+			if (reject) failed.value = true
+			else shared.value = ['社团放映', '好友推荐', '周五电影夜', '经典回顾']
 		}, 1000)
+	}
+
+	// 再次进入失败的子菜单时保留重试入口。
+	function expandSource(option: MioMenuOption) {
+		if (option.key === 'shared' && !failed.value) loadShared()
 	}
 
 	// 切换模式、改选本地来源或离开时取消尚未完成的请求。
@@ -222,18 +242,31 @@
 		sharedTimer = null
 	}
 
+	// 切换演示条件时丢弃上一次结果。
+	function resetShared() {
+		cancelSharedLoad()
+		failed.value = false
+		shared.value = null
+	}
+
 	// 横向选项不收起菜单，选回全部后允许再次体验异步加载。
 	function selectBrowse(option: MioMenuOption) {
+		if (option.key === 'retry') {
+			if (failed.value) loadShared()
+			return
+		}
 		if (views.some(view => view.label === option.key)) {
 			currentView.value = option.label
 			return
 		}
-		cancelSharedLoad()
 		source.value = option.label
-		if (option.key === '全部番剧') shared.value = null
+		if (option.key === '全部番剧') resetShared()
+		else cancelSharedLoad()
 	}
 
+	watch(failFirst, resetShared)
 	watch(useNative, cancelSharedLoad)
+	onPageHide(cancelSharedLoad)
 	onBeforeUnmount(cancelSharedLoad)
 </script>
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import test from 'node:test'
 import { readonly } from 'vue'
 import { setImmediate as flush } from 'node:timers/promises'
@@ -105,6 +106,48 @@ test('Web 禁用长按仍取消鼠标拖动，普通左键可点击且失焦即�
     }
     assert.deepEqual(events, [['click', props.value]])
     assert.equal(reads(), 0)
+})
+
+test('Web 第二指落到另一种菜单或空白处，按住的卡片取消预览，松手和卸载清掉监听', async t => {
+    const old = globalThis.window
+    const view = new EventTarget()
+    globalThis.window = view
+    t.after(() => {
+        if (old === undefined) delete globalThis.window
+        else globalThis.window = old
+    })
+    const { state, requests, events, pulses, reads, hide, show, unmount } = await fixture(t, true, new Set(['WEB']))
+    const listeners = () => getEventListeners(view, 'touchstart').length
+    const second = point(180, 2)
+    const outside = () => view.dispatchEvent(Object.assign(new Event('touchstart'), {
+        touches: [point(), second], changedTouches: [second]
+    }))
+    assert.equal(listeners(), 0)
+    state.onTouchStart(touch())
+    t.mock.timers.tick(holdMs - 1)
+    outside()
+    t.mock.timers.tick(2)
+    await flush()
+    state.onTouchEnd(lift())
+    state.onClick()
+    assert.deepEqual([reads(), requests.length, pulses.length, events.length], [0, 0, 0, 0])
+    assert.equal(listeners(), 0)
+
+    state.onTouchStart(touch())
+    t.mock.timers.tick(holdMs)
+    await flush()
+    assert.equal(requests.length, 1)
+    assert.equal(listeners(), 1)
+    outside()
+    assert.equal(listeners(), 0)
+    requests[0].setHidden(false)
+    for (const finish of [() => state.onTouchEnd(lift()), () => state.onTouchCancel(lift()), hide, unmount]) {
+        state.onTouchStart(touch())
+        assert.equal(listeners(), 1)
+        finish()
+        assert.equal(listeners(), 0)
+        if (finish === hide) show()
+    }
 })
 
 test('宿主检查预览时抛错后放弃长按，不影响下一次轻点和重试', async t => {

@@ -47,6 +47,12 @@ const holdMotion: 'full' | 'essential' | undefined = trigger.get('motion')
 trigger.get('contentWidth')
 // @ts-expect-error 按压轨道使用共享时钟
 trigger.get('frameRate')
+const contextMenu = useMioComponentConfig('contextMenu')
+const contextWidth: number | undefined = contextMenu.get('contentWidth')
+// @ts-expect-error 展示模式只由长按菜单实例选择
+contextMenu.get('useNative')
+// @ts-expect-error 动效由触发器、弹层和菜单各自继承
+contextMenu.get('motion')
 const menu = useMioComponentConfig('menu')
 const menuMotion: 'full' | 'essential' | undefined = menu.get('motion')
 // @ts-expect-error 揭示参数只能由实例传入

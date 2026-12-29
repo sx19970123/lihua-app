@@ -2,7 +2,9 @@ import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type { MenuBranch, PopoverMenuHost } from '@/shared/mio/popover/menu'
 import type { MioMenuOption, MioMenuProps } from '../types'
-import { layoutMenu, menuHeight } from './layout'
+import { layoutMenu, menuHeight, type MenuLayout } from './layout'
+
+type MenuPage = { layout: MenuLayout, parent: MioMenuOption | null, depth: number }
 
 /** 在当前一级按稳定键找回入口，列表替换时保留能继续使用的路径。 */
 function branchAt(layout: ReturnType<typeof layoutMenu>, key: MioMenuOption['key']) {
@@ -16,7 +18,9 @@ export function createMenuNavigation(props: MioMenuProps, list: Ref<UniElement |
 	select: (item: MioMenuOption) => void, expand: (item: MioMenuOption) => void,
 	presentation: MenuBranch<MioMenuOption>['presentation']) {
 	const path = ref<MioMenuOption['key'][]>([])
-	const current = computed(() => {
+	let displayed: MenuPage | undefined
+	const current = computed<MenuPage>(() => {
+		if (host?.leaving?.value && displayed != null) return displayed
 		let layout = layoutMenu(host != null && !host.rendered.value ? [] : props.options, width.value)
 		let parent: MioMenuOption | null = null
 		let depth = 0
@@ -29,6 +33,8 @@ export function createMenuNavigation(props: MioMenuProps, list: Ref<UniElement |
 		}
 		return { layout, parent, depth }
 	})
+	// 手势会在渲染前同步读到新选项。退场只复用已提交的布局，避免清空或换源时闪烁。
+	if (host?.leaving) watch(current, page => { displayed = page }, { immediate: true, flush: 'post' })
 	const model = computed(() => current.value.layout)
 	const parent = computed(() => current.value.parent)
 	const depth = computed(() => current.value.depth)

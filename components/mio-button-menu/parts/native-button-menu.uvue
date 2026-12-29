@@ -5,6 +5,7 @@
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
 	import { attachButtonMenu, detachButtonMenu, dismissButtonMenu, updateButtonMenu } from '@/uni_modules/mio-native-menu'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 
 	defineOptions({ externalClasses: ['root-class'] })
@@ -33,17 +34,25 @@
 		return props.block ? size : { ...size, maxWidth: (width.value || props.height) + 'px' }
 	})
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const hidden = usePageHidden(onPageHide, onPageShow)
 	let alive = false
 	let attached = false
-	let hidden = false
 	let attempts = 0
+	let applied: string | null = null
 	let timer: ReturnType<typeof setTimeout> | null = null
 
-	/** 忽略上一次挂载中排队的点击与宽度回调。 */
+	/** 回退到自绘前立即停止接收原生回调，卸载时仍需解除绑定。 */
+	function unavailable() {
+		if (!alive) return
+		alive = false
+		emit('unavailable')
+	}
+
+	/** 页面隐藏时忽略操作，仍处理原生失效通知。 */
 	function action(event: string, path: string) {
 		if (!alive || !attached) return
-		if (event === 'unavailable') emit('unavailable')
-		else if (!hidden) emit('action', event, path)
+		if (event === 'unavailable') unavailable()
+		else if (!hidden.value) emit('action', event, path)
 	}
 
 	/** 系统依据按钮实际的标题和图标报告固有宽度。 */
@@ -51,40 +60,53 @@
 		if (alive && Number.isFinite(value) && value > 0) width.value = value
 	}
 
-	/** 仅配置变化时跨桥更新，布局回调不会触发重建菜单。 */
+	/** 恢复页面时只提交最新快照，布局回调不重建菜单。 */
 	function update() {
-		if (!attached || !alive) return
-		try { updateButtonMenu(hostId, props.payload) } catch { emit('unavailable') }
+		if (!attached || !alive || hidden.value || applied === props.payload) return
+		applied = props.payload
+		try { updateButtonMenu(hostId, applied) } catch { unavailable() }
+	}
+
+	/** 离页或卸载时取消等待宿主就绪的任务。 */
+	function stopRetry() {
+		if (timer != null) clearTimeout(timer)
+		timer = null
+		attempts = 0
 	}
 
 	/** 宿主尚未对应到原生视图时短暂重试。 */
 	function attach() {
 		timer = null
-		if (!alive) return
+		if (!alive || hidden.value) return
 		try { attached = attachButtonMenu(hostId, action, measured) } catch {
-			emit('unavailable')
+			unavailable()
 			return
 		}
 		if (attached) update()
 		else if (++attempts < 6) timer = setTimeout(attach, 32)
-		else emit('unavailable')
+		else unavailable()
 	}
 
-	watch(() => props.payload, update)
 	onMounted(() => {
 		alive = true
 		attach()
 	})
-	onPageShow(() => { hidden = false })
-	onPageHide(() => {
-		hidden = true
-		if (attached) dismissButtonMenu(hostId)
-	})
+	// 离页立即收起系统菜单，回到页面后等父级提交最新快照再挂载或刷新。
+	watch(hidden, inactive => {
+		if (!inactive || !alive || !attached) return
+		try { dismissButtonMenu(hostId) } catch { unavailable() }
+	}, { flush: 'sync' })
+	watch([hidden, () => props.payload], ([inactive]) => {
+		if (inactive) stopRetry()
+		else if (attached) update()
+		else if (timer == null) attach()
+	}, { flush: 'post' })
 	onBeforeUnmount(() => {
 		alive = false
-		if (timer != null) clearTimeout(timer)
-		if (attached) detachButtonMenu(hostId)
+		stopRetry()
+		if (!attached) return
 		attached = false
+		try { detachButtonMenu(hostId) } catch { /* 原生宿主已失效。 */ }
 	})
 </script>
 

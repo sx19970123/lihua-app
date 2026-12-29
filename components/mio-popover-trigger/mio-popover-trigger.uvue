@@ -20,6 +20,7 @@
 <script setup lang="ts">
 	// 第三级：触摸与鼠标共用按压和预览交接，Web 额外跟踪移出卡片的鼠标。
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { usePageActivity } from '@/shared/mio/page-hidden'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
 	import { useTriggerGesture } from './core/trigger-gesture'
@@ -85,9 +86,7 @@
 	const contentStyle = computed(() => {
 		return { transform: 'scale(' + motion.scale() + ')', ...liftClip.value }
 	})
-	onPageHide(gesture.suspend)
-	onPageShow(gesture.resume)
-	onBeforeUnmount(gesture.suspend)
+	usePageActivity(onPageHide, onPageShow, gesture)
 </script>
 
 <!-- #ifdef MP-WEIXIN -->

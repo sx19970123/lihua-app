@@ -1,5 +1,6 @@
 import { MIO_GAP_MD, MIO_HIT_SIZE, MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
 import type { ElementBox } from '@/utils/mio/components/measure'
+import { hasMenuEntries } from '../index'
 import type { MioMenuEntry, MioMenuOption, MioMenuOptions, MioMenuShortcut } from '../types'
 
 type MenuCell = { index: number, option: MioMenuOption, branch: boolean, top: number }
@@ -8,11 +9,6 @@ export type MenuLayout = { rows: MenuRow[], cells: MenuCell[], height: number, s
 
 // 图文快捷项为两行内容留出空间，纯图标保持普通列表行高度。
 const CAPTION_SIZE = MIO_ROW_HEIGHT + MIO_GAP_MD
-
-/** 按钮和分支共用是否可展开的判断。忽略空组，加载行和禁用项仍然需要展示。 */
-export function hasMenuEntries(options?: MioMenuOptions) {
-	return options?.some(item => !('options' in item) || item.options.length > 0) === true
-}
 
 /** 纯图标项补齐选中事件的文案字段，不改调用方对象。 */
 function shortcut(item: MioMenuShortcut): MioMenuOption {

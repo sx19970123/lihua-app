@@ -139,6 +139,12 @@ function verify(files, standalone) {
     for (const file of ['index.uts', 'drawable.uts']) {
         assert.equal(files.has('mio-native-ripple/utssdk/app-android/' + file), !standalone, file + ' Android 涟漪插件依赖错误')
     }
+    // Swift 模块导入不会经过 TS/UTS 路径校验，单独核对系统菜单与图标插件。
+    const menus = !standalone && plugins.includes('mio-native-menu')
+    for (const file of ['index.uts', 'MioButtonMenu.swift', 'MioContextMenu.swift', 'MioMenuSnapshot.swift', 'MioMenuActions.swift']) {
+        assert.equal(files.has('mio-native-menu/utssdk/app-ios/' + file), menus, file + ' iOS 菜单插件依赖错误')
+    }
+    if (menus) assert(files.has('mio-native-icon/utssdk/app-ios/MioNativeIcon.swift'), 'iOS 菜单缺少图标插件')
     for (const file of ['index.uts', 'AndroidMotion.kt', 'MotionContact.kt', 'MotionDisplay.kt', 'MotionDrag.kt',
         'MotionFollow.kt', 'MotionGlyph.kt', 'MotionGradient.kt', 'MotionMorph.kt', 'MotionPan.kt', 'MotionPlan.kt',
         'MotionPlayback.kt', 'MotionScene.kt', 'MotionTrack.kt']) {
