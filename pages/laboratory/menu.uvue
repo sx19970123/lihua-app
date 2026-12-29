@@ -1,0 +1,18 @@
+<template>
+	<view class="page-padding">
+		<mio-list>
+			<mio-list-item icon="edit" title="字号与行高" arrow @click="openPage('/pages/laboratory/typography')" />
+			<mio-list-item icon="grid" title="颜色测试" arrow @click="openPage('/pages/laboratory/color')" />
+			<mio-list-item icon="grid" title="动态主题实验" arrow @click="openPage('/pages/laboratory/theme-vars')" />
+			<mio-list-item icon="grid" title="Space 间距实验" arrow @click="openPage('/pages/laboratory/space-gap')" />
+			<mio-list-item icon="refresh" title="动效调试" value="Mio Motion" arrow @click="openPage('/pages/component/motion')" />
+		</mio-list>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 打开实验，返回时保留实验室目录。
+	function openPage(url: string) {
+		uni.navigateTo({ url })
+	}
+</script>

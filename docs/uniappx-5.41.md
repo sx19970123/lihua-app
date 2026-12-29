@@ -76,4 +76,6 @@
 | [iOS 渐变层](../components/mio-button/mio-button.uvue) | 同一按钮从渐变切纯色，保留和停用独立层的两组最终均与新建实例一致。再用独立 UI 包，Avatar、Tag 和 Button 在浅色和深色下依次切渐变、纯色、默认色，均与右侧新建实例一致。卡片、头像组与弹出菜单未见内容越界。5.38 有旧背景残留记录，继续保留兼容。 |
 | [手势坐标与量测](../skills/cross-platform-pitfalls/references/shared.md#541-变换后的布局尺寸与触点) | Android、iOS 模拟器反向轮播记录 1 → 0，滑块到两端仅提交 100 → 0，菜单滑选第三项。iOS 长按预览点选第二项、滑选第三项。轮播检测到两个触点时未换页，恢复单指后只提交 1 次。 |
 
+2026-12-29 手动复测时未观察到万行列表跳转空白或切回单色后渐变残留。另在模拟器上复现并修复了 [iOS Tag 切入渐变时短暂变成小圆角](../skills/cross-platform-pitfalls/references/ios.md#tag-切到渐变时胶囊短暂变成小圆角) 和 [Android 头像组按住横滑时计数延迟隐藏](../skills/cross-platform-pitfalls/references/android.md#头像组按住横滑时计数仍然可见)。
+
 [Tooltip](../components/mio-tooltip/core/position.ts) 的锚点在视口内也会移动，相交事件不足以代替定位。表单和附件能力随首发流程验证。鸿蒙 JSVM、差量更新及 Android R8 仍由宿主发行阶段评估。优先安排自定义基座和真机回归，详见[后续验收](./todo.md#uni-app-x-541-适配与复测)。

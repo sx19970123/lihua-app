@@ -41,6 +41,7 @@ popover.get('frameRate')
 const trigger = useMioComponentConfig('popoverTrigger')
 const holdDisabled: boolean | undefined = trigger.get('disabled')
 const holdHaptic: boolean | undefined = trigger.get('haptic')
+const holdDuration: number | undefined = trigger.get('holdDuration')
 const holdMotion: 'full' | 'essential' | undefined = trigger.get('motion')
 // @ts-expect-error 触发器不控制弹层宽度
 trigger.get('contentWidth')

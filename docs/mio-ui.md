@@ -877,7 +877,9 @@ function moveAnchor() {
 }
 ```
 
-### 按钮菜单（仓库开发版）
+### 按钮菜单
+
+`mio-button-menu` 已纳入[首发范围](./todo.md#mio-ui-首发范围)，当前尚未加入[发布清单](../scripts/mio-components.json)。
 
 在「菜单与弹层 → 弹出层」切换到[按钮菜单](../pages/component/button-menu.uvue)，或搜索 `mio-button-menu` 直达。示例直接传入 `MioMenuOptions`，无需插槽或控制器。
 
@@ -914,7 +916,9 @@ function moveAnchor() {
 
 系统分段器支持各段独立使用文字或图标。自定义图标无法解析时会[回退到自绘分段器](#玻璃滑块)，调用方无需再维护一份图标映射。
 
-### 长按菜单（仓库开发版）
+### 长按菜单
+
+`mio-context-menu` 已纳入[首发范围](./todo.md#mio-ui-首发范围)，当前尚未加入[发布清单](../scripts/mio-components.json)。
 
 在「菜单与弹层 → 长按预览」切换到[长按菜单](../pages/component/context-menu.uvue)，或搜索 `mio-context-menu` 直达。多张卡片共用一个菜单，页面创建一次控制器，把 `mio-context-menu` 放在循环外。一个控制器只绑定一个宿主。需要完全自定义菜单内容时，使用下一节的 `mio-popover` 组合。
 
@@ -943,7 +947,7 @@ function actions(item: Series): MioMenuOptions {
 </mio-context-menu>
 ```
 
-- `menuOptions` 可传数组或同步函数。函数在按压准备阶段就可能运行，只读取数据。空数组不会打开预览。整层异步加载时先返回 `[{ key: 'pending', loading: true }]`，在 `open` 中请求并更新当前卡片的数据。子菜单把同样的占位项放入 `children`，在 `expand` 中加载。按卡片标识隔离请求，在关闭时取消或丢弃过期结果。
+- `menuOptions` 可传数组或同步函数。函数在原卡浮起前和准备面板时都可能调用，请只读取数据。自绘菜单在浮起前检查当前条目，空数组、全空分组或缺少预览插槽时保留轻点，长按不浮起、不轻震。整层异步加载时先返回 `[{ key: 'pending', loading: true }]`，在 `open` 中请求并更新当前卡片的数据。子菜单把同样的占位项放入 `children`，在 `expand` 中加载。按卡片标识隔离请求，在关闭时取消或丢弃过期结果。
 - `open(item)` 在预览开始展示时触发，`close(item)` 在退场或离开页面时触发。提前松手和预排版取消都不发送这对事件。进入子菜单只发 `expand(item, option)`，选择操作发 `select(item, option)`。连续勾选由页面更新 `checked`。程序可调用 `context.close()` 收起。
 - 原卡轻点走 Trigger 的 `click(item)`，禁用长按仍可轻点。预览轻点走 `preview-click(item)`，原生由系统的预览提交回调决定。拖动后松手或点击遮罩不会触发预览点击。
 - `use-native` 默认关闭。iOS 26+ 开启后，UIKit 直接预览触发视图，接管手势与动画，忽略 `glass`。初始配置无法完整展示、平台不支持或绑定失败时，复用自绘预览。已展示的原生菜单如果更新为不支持的内容会先收起，下次按压重新判定。两种菜单使用同一套 `mio-native-menu` 和 `mio-native-icon` 插件，切换新版时需重新编译 iOS 基座。
@@ -982,18 +986,19 @@ const popover = usePopover<Series>()
 </mio-popover>
 ```
 
-**触发器的配置**　通过 [`createMio` 或局部 Provider](#应用与局部配置) 设置 `popoverTrigger: { disabled: false, motion: 'full', haptic: true }`。实例属性优先，撤销后恢复继承。`popover`、`value`、`root-class` 和 `root-style` 由每张卡片提供。根样式作用于保留占位的外壳，内部内容单独缩放。
+**触发器的配置**　通过 [`createMio` 或局部 Provider](#应用与局部配置) 设置 `popoverTrigger: { holdDuration: 600, disabled: false, motion: 'full', haptic: true }`。实例属性优先，撤销后恢复继承。`popover`、`value`、`root-class` 和 `root-style` 由每张卡片提供。根样式作用于保留占位的外壳，内部内容单独缩放。
 
 | 属性 | 默认值 | 作用 |
 | --- | --- | --- |
 | `disabled` | `false` | 仅停用长按预览。原地按住再松手时，平台若派发普通点击，仍发送 `click(value)`。滚动、系统取消和多指触摸会取消轻点 |
-| `motion` | `'full'` | `'essential'` 跳过原卡浮起和回落，仍需按满 700 毫秒。支持系统减少动态效果的环境会优先遵循系统设置 |
+| `hold-duration` | `700` | 自绘长按时长，单位毫秒。按下时确定，本次按压中途改值会在下次生效。按毫秒取整，超出 1～2147483647 或非有限值时使用默认值。iOS 系统菜单由 UIKit 判定长按 |
+| `motion` | `'full'` | `'essential'` 跳过原卡浮起和回落，确认时间不变。支持系统减少动态效果的环境会优先遵循系统设置 |
 | `haptic` | `true` | 自绘宿主接受长按时，在支持触感的设备上轻震一次。菜单滑选和原生菜单的反馈分别由菜单与系统处理 |
 
 如需让卡片、预览和菜单一起减少动效，将触发器和循环外的弹层放进同一个 `mio-config-provider`，设置公共 `motion: 'essential'`。单独设置 `popoverTrigger.motion` 只改变原卡动效。控制面板和菜单可分别使用 `popover.motion` 与 `menu.motion`。
 
-- 按下 100 毫秒后，原卡在 520 毫秒内放大到 1.07 倍。提前松手时从当前比例回落。按满 700 毫秒后，预览从原卡当时的比例接手，空间充足时达到 1.14 倍。进入预览后松手不会重复触发卡片点击。
-- Android 会在确认长按前的最后 140 毫秒预先排版。此时原卡仍可滚动，提前松手时插槽可能已经挂载过，业务操作请放在点击或选中回调里。
+- [示例](../pages/component/popover-trigger.uvue)可切换 500、600、700 毫秒。按下 100 毫秒后，原卡用最多 520 毫秒放大到 1.07 倍，剩余时间较短时缩短浮起动画。提前松手从当前比例回落，按满指定时间后预览从原卡当前比例接手，空间充足时达到 1.14 倍。进入预览后松手不会重复触发卡片点击。
+- Android 在浮起后剩余时间超过 140 毫秒时，利用最后 140 毫秒预排版。此时原卡仍可滚动，提前松手时插槽可能已经挂载过，业务操作请放在点击或选中回调里。
 - 松手后卡片回弹，轻点预览或遮罩收起。使用稳定的列表键。修改当前对象的字段可以同步刷新预览。更换条目对象、移除触发器或隐藏页面会结束当前预览。
 
 ### 菜单与子菜单

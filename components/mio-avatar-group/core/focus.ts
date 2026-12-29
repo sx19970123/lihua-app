@@ -40,6 +40,7 @@ interface FocusBindings {
 	targets: UniElement[]
 	input: MotionValue
 	strength: MotionValue
+	counterVisible: MotionValue | null
 	tipWidth: MotionValue | null
 	row: FocusRow | null
 }
@@ -83,7 +84,8 @@ export function bindFocus(s: MotionSceneBuilder, ctx: GroupContext, bindings: Fo
 	const left = shift.add(spread.clamp(-layout.stretchLimit, 0))
 	const gap = spread.abs().div(Math.max(1, last))
 	if (!layout.grid && layout.count && ctx.control.value) {
-		s.bind(ctx.control.value, { opacity: level.mul(-1).add(1) })
+		const opacity = level.mul(-1).add(1)
+		s.bind(ctx.control.value, { opacity: bindings.counterVisible ? opacity.mul(bindings.counterVisible) : opacity })
 	}
 	layout.cells.forEach((cell, i) => {
 		if (!cell.member || (layout.grid && cell.y !== layout.cells[index].y)) return

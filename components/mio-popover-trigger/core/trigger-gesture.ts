@@ -12,7 +12,7 @@ import type { createTriggerMotion } from './trigger-motion'
 import { createTriggerRequest } from './trigger-request'
 
 // 手势确认时间与动效时长、系统偏好无关。
-const HOLD_MS = 700
+const DEFAULT_HOLD_MS = 700
 const LIFT_DELAY_MS = 100
 // 支持预排版的宿主可利用按压末段挂载和量测，轻点与快速滑动不创建菜单。
 const PREPARE_LEAD_MS = 140
@@ -22,6 +22,7 @@ type TriggerOptions = {
 	motion: ReturnType<typeof createTriggerMotion>
 	disabled: Readonly<Ref<boolean>>
 	feedback: Readonly<Ref<boolean>>
+	holdDuration: Readonly<Ref<number | undefined>>
 }
 type Hold = {
 	id: number | null
@@ -36,7 +37,7 @@ type Hold = {
 
 /** 管理一次按压到预览退回的全过程。每个触发器只在按住时启动计时和身份监听。 */
 export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<UniElement | null>,
-	{ motion, disabled, feedback }: TriggerOptions, click: () => void, guardActive?: Ref<boolean>) {
+	{ motion, disabled, feedback, holdDuration }: TriggerOptions, click: () => void, guardActive?: Ref<boolean>) {
 	const hidden = ref(false)
 	let current: Hold | null = null
 	let timer: ReturnType<typeof setTimeout> | null = null
@@ -136,15 +137,25 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		current = hold
 		// 禁用只关闭长按。移动、末点和取消仍参与轻点判定。
 		if (disabled.value) return
-		const deadline = Date.now() + HOLD_MS
+		// 一次按压只读取一次时长，避免改档后提前确认或重复预排版。
+		const ms = holdDuration.value
+		const duration = ms != null && ms >= 1 && ms <= 2147483647 ? Math.round(ms) : DEFAULT_HOLD_MS
+		const deadline = Date.now() + duration
 		timer = setTimeout(() => {
 			if (current !== hold) return
-			motion.lift()
+			const available = hold.popover.canPreview?.(props.value) !== false
+			if (current !== hold) return
 			// 有无预排版都在同一个截止时间确认。
-			const confirm = () => { void activate(hold) }
+			const confirm = () => {
+				if (current !== hold) return
+				if (available) void activate(hold)
+				else release('cancel')
+			}
 			const left = deadline - Date.now()
-			if (hold.popover.prepare == null || left <= PREPARE_LEAD_MS) {
-				timer = setTimeout(confirm, Math.max(0, left))
+			if (left <= 0) return confirm()
+			if (available) motion.lift(left)
+			if (!available || hold.popover.prepare == null || left <= PREPARE_LEAD_MS) {
+				timer = setTimeout(confirm, left)
 				return
 			}
 			timer = setTimeout(() => {
@@ -152,7 +163,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 				timer = setTimeout(confirm, Math.max(0, deadline - Date.now()))
 				void preview(hold).prepare()
 			}, left - PREPARE_LEAD_MS)
-		}, LIFT_DELAY_MS)
+		}, Math.min(LIFT_DELAY_MS, duration))
 	}
 
 	/** 鼠标和末次触点沿用行按压的移动容差。 */

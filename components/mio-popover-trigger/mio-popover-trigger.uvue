@@ -41,11 +41,12 @@
 	const config = useMioComponentConfig('popoverTrigger')
 	const disabled = computed(() => props.disabled ?? config.get('disabled') ?? false)
 	const feedback = computed(() => props.haptic ?? config.get('haptic') ?? true)
+	const holdDuration = computed(() => props.holdDuration ?? config.get('holdDuration'))
 	const reduced = useReducedMotion()
 	const instant = computed(() => reduced.value || (props.motion ?? config.get('motion')) === 'essential')
 	const motion = createTriggerMotion(instant, () => [props.value, props.popover])
 	const { lifting } = motion
-	const gesture = useTriggerGesture(props, anchor, { motion, disabled, feedback }, () => emit('click', props.value),
+	const gesture = useTriggerGesture(props, anchor, { motion, disabled, feedback, holdDuration }, () => emit('click', props.value),
 		// #ifdef MP-WEIXIN
 		guardActive
 		// #endif

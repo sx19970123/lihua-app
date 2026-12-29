@@ -568,7 +568,7 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 - Android 设备解锁并授权 ADB 后，运行 `npm run motion:test:android -- <设备序列号>`。需要 Android SDK（API 35+、Build Tools、platform-tools）、JDK、Kotlin 编译器和 zip。可设 `ANDROID_HOME`、`JAVA_HOME`、`KOTLIN_HOME`，macOS 也会查找本机 HBuilderV 的 JDK 与 Kotlin。脚本临时签名、安装独立随机包，检查轨道位置、表达式、触摸和绘制，结束后卸载。完整 UTS 链路另见 [Android 真机验证](./mio-motion.md#android-真机验证)。
 - 有 Swift 工具链时运行 `npm run motion:test:plan`，对照 TypeScript 生成的轨道位置、速度、节点结果和条件，无需模拟器。
 - Mac 上安装 Xcode 并启动一个 iOS 模拟器后，运行 `npm run motion:test:ios -- booted`。也可以将 `booted` 换成目标模拟器 UDID。命令通过真实 API 生成参数，用 UIKit 宿主检查图层和手势逻辑，结束后卸载临时测试应用。该命令不覆盖 DCloud 桥接，完整链路另见[iOS 原生联动验证](./mio-motion.md#ios-原生联动验证)。
-- 在组件菜单搜索 `motion`，同一组场景分别勾选参数、重复触发、切换路径和复位。脚本调用次数与真机触摸延迟分开记录。
+- 从「我的 → 实验室 → 动效调试」进入，在同一组场景中分别勾选参数、重复触发、切换路径和复位。脚本调用次数与真机触摸延迟分开记录。
 
 ## 首版接口边界
 

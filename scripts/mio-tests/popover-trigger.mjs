@@ -612,3 +612,31 @@ test('交接后第二指落在另一张卡片只取消滑选，原卡仍由当�
     request.setHidden(false)
     assert.equal(state.hidden.value, false)
 })
+
+test('短时长不会被浮起延迟拖慢，提前转滚动取消，异常时长恢复默认值', async t => {
+    const { state, props, requests, pulses, reads, events } = await fixture(t)
+    props.holdDuration = 80
+    await flush()
+    state.onTouchStart(touch())
+    t.mock.timers.tick(79)
+    state.onTouchMove(touch(8))
+    state.onTouchEnd(lift(8))
+    state.onClick()
+    t.mock.timers.tick(1)
+    assert.equal(reads(), 0)
+    assert.deepEqual(events, [])
+    for (const duration of [80, 0, -1, Infinity, NaN, 2 ** 31]) {
+        props.holdDuration = duration
+        await flush()
+        const before = requests.length
+        state.onTouchStart(touch())
+        t.mock.timers.tick((duration === 80 ? 80 : holdMs) - 1)
+        await flush()
+        assert.equal(reads(), before)
+        t.mock.timers.tick(1)
+        await flush()
+        assert.equal(requests.length, before + 1)
+        assert.equal(pulses.length, requests.length)
+        requests[before].setHidden(false)
+    }
+})

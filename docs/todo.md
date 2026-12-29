@@ -6,7 +6,9 @@
 
 ## Mio UI 首发范围
 
-[发布清单](../scripts/mio-components.json)包括原有组件中的 58 项，含提前接入的 [PopoverTrigger](./mio-component-polish.md#popovertrigger-长按触发器)。[Collapse](./mio-component-polish.md#collapse-折叠容器) 等新增组件单独统计。下表拟新增 15 个公开组件，若迁移后移除旧高度过渡，预计在现有清单上净增 14 个。最终数量取决于子组件拆分和旧过渡组件的兼容评估。仅开发完成并通过验收的组件进入打包清单。
+**已有的 62 个 Mio 组件全部首发。** 当前[发布清单](../scripts/mio-components.json)已收录 60 个。[按钮菜单 ButtonMenu](./mio-ui.md#按钮菜单) 和[长按菜单 ContextMenu](./mio-ui.md#长按菜单) 在[第九批](./mio-component-polish.md#第九批-菜单与预览)补入清单，首发前完成独立安装和五端验收。
+
+在已有组件之外，首发还计划新增以下 15 个公开组件。
 
 | 顺序 | 拟新增组件 | 首发验收场景 |
 | --- | --- | --- |
@@ -16,7 +18,11 @@
 | 4 选择与附件 | Select、Image、FilePreview、Upload | 表单内选择、清空、回填，图片加载失败回退，[附件展示与上传](#附件展示与上传)支持独立使用和组合使用 |
 | 5 查询与表格 | Search、Table | 搜索、清空、列定义、单元格插槽、横向滚动、加载和空态。用已有 RefreshScroll 与 LoadMore 验证分页 |
 
-除上表和既有清单外，新增需求统一进入[愿望池](./wishlist.md)，后续版本按场景选取。下方专项中的扩展设想和可选增强不作为首发条件。优先解决影响已有行为、常用流程、跨端可用性和独立安装的问题。完成首发验收后直接打包发布。
+首发范围以外的新需求统一进入[愿望池](./wishlist.md)，后续版本按场景选取。下方专项中的扩展设想和可选增强不作为首发条件。优先解决影响已有行为、常用流程、跨端可用性和独立安装的问题。完成首发验收后直接打包发布。
+
+### 自定义 Tabbar
+
+- [ ] 通过 `useNative`（模板写 `use-native`）启用系统菜单和原生交互。iOS 用 UTS 与 Swift 混编，先验证 `UITabBarController` 与 uni-app x 页面栈、返回手势及生命周期的兼容性。验证普通 iPhone 的底栏、iPhone Duo 的底栏与侧栏切换，以及两种布局下的滑动选中和安全区。原生不可用时按[原生控件接入约定](../skills/create-component.md#原生控件接入)回退，保留选中项，路由仍由宿主处理。
 
 ### 附件展示与上传
 
@@ -30,7 +36,7 @@
 
 | 工作 | 开发日 |
 | --- | ---: |
-| [剩余 29 个存量组件打磨](./mio-component-polish.md#工期与周计划) | 12～16 |
+| [存量组件打磨与批内联测](./mio-component-polish.md#工期与周计划) | 12～16 |
 | Form、FormItem、Textarea | 3～4 |
 | Navbar、Tabbar、TabbarItem | 2～3 |
 | Popup、ActionSheet、Toast | 2～3 |
@@ -185,7 +191,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 截至 2026-12-29，前 31 项已完成首轮打磨。[第八批](./mio-component-polish.md#第八批-弹层与提示)的 Sheet、FloatingPanel 与 SheetStack 一起推进。[34 Tooltip](./mio-component-polish.md#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。批末联测后核对[菜单与预览](./mio-component-polish.md#第九批-菜单与预览)。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
 
-保留原有 60 个组件的 15 批编号。首发打磨其中 57 个，第 9 批的 PopoverTrigger 提前与 Popover 联测。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
+沿用原有 15 批编号。第 05 项 SpaceItem 已并入 Space，其余 59 项与 SwiperLayer、FloatingPanel、Collapse 一起验收。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
 | 批次与验收表 | 批内顺序 | 为什么这样排 |
 | --- | --- | --- |
@@ -197,9 +203,9 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 | [06 列表与菜单基础](./mio-component-polish.md#第六批-列表与菜单基础) | Ripple、List、ListItem、Menu、Popover | ListItem 使用 Ripple，Menu 复用 ListItem，Popover 的子面板使用 Menu |
 | [07 头像与图片](./mio-component-polish.md#第七批-头像与图片) | AvatarGroup、Swiper、Tabs、ImageCropper | AvatarGroup 依赖 Avatar 与 Popover。先联测 Swiper 和 Tabs，再复测裁剪器 |
 | [08 弹层与提示](./mio-component-polish.md#第八批-弹层与提示) | Sheet / FloatingPanel 与 SheetStack 同步，随后 Tooltip、Transition | 抽屉复用 Mask、Button 和 RefreshScroll。最后核对旧显隐路径 |
-| [09 菜单与预览](./mio-component-polish.md#第九批-菜单与预览) | PopoverTrigger、ButtonMenu、ContextMenu | PopoverTrigger 提前纳入首发，另两项保留在愿望池 |
+| [09 菜单与预览](./mio-component-polish.md#第九批-菜单与预览) | PopoverTrigger、ButtonMenu、ContextMenu | 先联测 PopoverTrigger、Popover 和 Menu，再验证两种菜单的原生实现与自绘回退 |
 | [10 布局与导航](./mio-component-polish.md#第十批-布局与导航) | Card、SwipeAction、Segmented、Steps | 复用前面批次的列表行、分隔线与加载提示，检查横向手势和翻页 |
-| [11 其他交互与收展](./mio-component-polish.md#第十一批-其他交互与收展) | Reaction、Tree、ResizeTransition | 复核点赞反馈。Tree 和第 6 批 Menu 的收展都验证后，再评估旧高度过渡 |
+| [11 其他交互与收展](./mio-component-polish.md#第十一批-其他交互与收展) | Reaction、Tree、ResizeTransition | 复核点赞反馈。Tree 和第 6 批 Menu 的收展都验证后，再检查旧高度过渡的兼容性 |
 | [12 滚轮与日期](./mio-component-polish.md#第十二批-滚轮与日期) | WheelPicker、WheelPickerView、TimePicker、Calendar、DatetimePicker | 单列滚轮支撑多列与时间选择。Calendar 复用 Swiper，日期和时间最后合并 |
 | [13 开关与数值](./mio-component-polish.md#第十三批-开关与数值) | Switch、Slider、Rate | 复用 Switch 与 Slider 的 Motion 成果，集中核对异步回写、拖动和触感 |
 | [14 单选与复选](./mio-component-polish.md#第十四批-单选与复选) | Checkbox、CheckboxGroup、Radio、RadioGroup | 先核对独立选项，再检查组约束和表单值回写 |
@@ -249,19 +255,19 @@ TagGroup 的改选通知和 Tabs 的轮播联动已补齐，[联动时的指示�
 
 #### 分组清单
 
-下列 11 组按使用场景组织，覆盖存量清单中除配置入口外的 56 个组件，名称省略 `mio-`。每组都检查能力、动画与配置在组合中的表现。保留首轮专项记录，补测缺失或受改动影响的场景。
+下列 11 组按使用场景组织，覆盖除配置入口外的 61 个已有组件，名称省略 `mio-`。每组都检查能力、动画与配置在组合中的表现。保留首轮专项记录，补测缺失或受改动影响的场景。
 
 - [ ] **输入与操作**（`input`、`code-input`、`button`、`card`）核对按钮按压、长文案、图标切换加载时的对齐、清空后的焦点、验证码重发和提交失败后的恢复。
 - [ ] **列表与行内操作**（`list`、`list-item`、`switch`、`swipe-action`）核对长标题与右侧内容对齐、整行和内嵌操作的点击范围、原生与自绘开关的值和事件。
 - [ ] **选择与分组**（`checkbox`、`checkbox-group`、`radio`、`radio-group`、`tag`、`tag-group`、`tree`）核对独立与成组使用、选项增删、外部改值和只读状态。
 - [ ] **内容与布局**（`text`、`icon`、`badge`、`divider`、`space`、`avatar`、`avatar-group`）核对图文对齐、长内容换行、角标定位和图片失败回退。
-- [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`）核对分段器原生与自绘切换、步骤条与联动页面。Tabs 和 Swiper 已联测长标题、换项、宽度变化和滑动折返，真机复测见[五端记录](./mio-component-polish.md#导航与翻页)。
+- [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`、`swiper-layer`）核对分段器原生与自绘切换、步骤条、联动页面和轮播视差。Tabs 和 Swiper 已联测长标题、换项、宽度变化和滑动折返，真机复测见[五端记录](./mio-component-polish.md#导航与翻页)。
 - [ ] **日期与滚轮**（`calendar`、`time-picker`、`datetime-picker`、`wheel-picker`、`wheel-picker-view`）核对边界值、禁用项、联动更新和取消后的选值。
-- [ ] **弹层与提示**（`mask`、`modal`、`sheet`、`sheet-stack`、`tooltip`）核对多层开关、键盘避让、异步关闭、滚动接管和离页清理。
-- [ ] **菜单与预览**（`popover`、`menu`）核对锚点定位、子菜单、异步返回和独立安装。
+- [ ] **弹层与提示**（`mask`、`modal`、`sheet`、`floating-panel`、`sheet-stack`、`tooltip`）核对多层开关、键盘避让、异步关闭、滚动接管和离页清理。
+- [ ] **菜单与预览**（`popover`、`popover-trigger`、`menu`、`button-menu`、`context-menu`）在独立工程核对按钮触发、长按预览、锚点定位、滑选取消、子菜单、异步返回和原生回退。
 - [ ] **加载与图片**（`loading`、`load-more`、`refresh-scroll`、`empty`、`progress`、`progress-circle`、`image-cropper`）核对刷新与分页、空结果、失败重试、头像裁剪手势、导出异常和上传中途换图。
 - [ ] **数值与互动**（`count-to`、`count-down`、`slider`、`stepper`、`rate`、`reaction`）复用第一阶段的验证记录，补查连续操作、外部回写和动效中断。
-- [ ] **动效与反馈**（`ripple`、`transition`、`motion-transition`、`resize-transition`）在实际使用它们的组件中检查滚动取消、快速开合、内容变高和卸载。
+- [ ] **动效与反馈**（`ripple`、`transition`、`motion-transition`、`resize-transition`、`collapse`）在实际使用它们的组件中检查滚动取消、快速开合、内容变高和卸载。
 
 #### 首发新增组件联测
 
@@ -276,6 +282,7 @@ TagGroup 的改选通知和 Tabs 的轮播联动已补齐，[联动时的指示�
 
 #### 独立交付
 
+- [ ] 对照 `components/mio-*/` 核对[发布清单](../scripts/mio-components.json)，确认已有组件全部收录，新增组件与首发范围一致。
 - [ ] 按[发布前验收](./mio-ui.md#发布前验收)构建 Mio UI 完整包和 Mio Motion 独立包。用空白工程验证安装、公共导出、按需引用和原生回退，核对独立 Motion 的依赖。检查包内无清单外组件的依赖。
 - [ ] 核对[五端记录](./mio-component-polish.md#五端记录)和[缺陷复测](./mio-component-polish.md#缺陷记录与复测)，确认配置入口、11 组存量场景、新增组件联测和独立交付均通过。
 - [ ] 运行 `npm run mio:test`、`npm run mio:check` 和 `npm run mio:build`，核对版本、产物、安装说明与已知限制，发布 Mio UI。

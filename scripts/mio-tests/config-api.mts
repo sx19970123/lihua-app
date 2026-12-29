@@ -48,7 +48,7 @@ const floatingPanel: FloatingPanelConfig = { motion: 'essential' }
 const sheetStack: SheetStackConfig = { edgeOffset: 0 }
 const mask: MaskConfig = { motion: 'essential' }
 const popover: PopoverConfig = { contentWidth: 208, motion: 'full', elastic: false, duration: 220 }
-const popoverTrigger: PopoverTriggerConfig = { motion: 'essential', haptic: true, disabled: false }
+const popoverTrigger: PopoverTriggerConfig = { motion: 'essential', haptic: true, disabled: false, holdDuration: 600 }
 const tooltip: WithPlatform<TooltipConfig> = { placement: 'left', offset: 0, maxWidth: 200, color: '', arrow: false,
 	disabled: false, motion: 'full', frameRate: 'maximum', platform: { 'mp-weixin': { maxWidth: 168 } } }
 const menu: MenuConfig = { motion: 'essential' }

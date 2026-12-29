@@ -80,7 +80,9 @@ check({ popover: { platform: { 'app-ios': { glass: { enabled: true } } } } })
 check({ popover: { contentWidth: '80%' } })
 
 declare const card: MioPopoverTriggerProps
-check({ popoverTrigger: { disabled: false, haptic: true, motion: 'full', platform: { web: { haptic: false } } } })
+check({ popoverTrigger: { disabled: false, haptic: true, motion: 'full', platform: { web: { haptic: false, holdDuration: 500 } } } })
+// @ts-expect-error 长按时长使用毫秒数
+check({ popoverTrigger: { holdDuration: '500ms' } })
 // @ts-expect-error 每个触发器独立传入当前项
 check({ popoverTrigger: { value: card.value } })
 // @ts-expect-error 控制器只在页面内共享

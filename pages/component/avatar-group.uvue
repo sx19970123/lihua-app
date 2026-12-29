@@ -142,7 +142,7 @@
 						</template>
 					</mio-avatar-group>
 				</view>
-				<text class="demo-hint">按住滑动时计数头像淡出。展开后按下查看昵称，横滑继续浏览。</text>
+				<text class="demo-hint">按住滑动时隐藏计数头像。展开后按下查看昵称，横滑继续浏览。</text>
 				<view class="demo-mt-md">
 					<mio-space direction="vertical" gap="sm">
 						<mio-checkbox v-model:checked="useClass" label="整组背景（root-class）" />

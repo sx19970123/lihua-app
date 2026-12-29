@@ -33,6 +33,8 @@ export interface MioPopoverRequest<T = unknown> {
 
 /** 由页面上的唯一一个面板接收请求。 */
 export interface MioPopoverHost<T = unknown> {
+	/** 浮起前按当前条目判断是否有预览内容，不创建面板或启动请求。 */
+	canPreview?(value: T): boolean
 	/** 普通面板可以共用一个宿主，长按预览专用宿主不需要实现。 */
 	openAt?(anchor: MioPopoverAnchor<T>): boolean
 	refresh?(): void

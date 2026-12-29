@@ -215,3 +215,36 @@ test('iOS 原生手势只按最终 disabled 解绑和恢复，普通点击与自
     assert.deepEqual(pulses, [])
     assert.deepEqual(opened, [])
 })
+
+test('长按时长逐层覆盖和撤销，按下后改值只影响下一次，预排版与确认共用截止时刻', async t => {
+    const { card, app, local, tick, prepared, opened, pulses } = fixture(t, { popoverTrigger: { holdDuration: 600 } })
+    const { state, props } = card
+    local.value = { popoverTrigger: { platform: { 'app-ios': { holdDuration: 500 } } } }
+    props.holdDuration = 550
+    for (const ms of [550, 500, 600, 700]) {
+        await nextTick()
+        const count = opened.length
+        state.onTouchStart(touch)
+        tick(100)
+        if (ms === 550) delete props.holdDuration
+        if (ms === 500) local.value = undefined
+        if (ms === 600) app.value = {}
+        await nextTick()
+        tick(ms - 100 - 141)
+        await flush()
+        assert.equal(prepared.length, count)
+        tick(1)
+        await flush()
+        assert.equal(prepared.length, count + 1)
+        tick(139)
+        await flush()
+        assert.equal(opened.length, count)
+        tick(1)
+        await flush()
+        assert.equal(opened.length, count + 1)
+        assert.equal(opened[count], prepared[count])
+        assert.equal(opened[count].scale, 1.07)
+        assert.equal(pulses.length, opened.length)
+        opened[count].setHidden(false)
+    }
+})

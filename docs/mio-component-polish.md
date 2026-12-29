@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。接下来核对[第九批菜单与预览](#第九批-菜单与预览)的组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
+**[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。[第九批菜单与预览](#第九批-菜单与预览)已补测 36 PopoverTrigger 的长按时长与空菜单反馈，接下来核对 37 ButtonMenu、38 ContextMenu 和组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
 01～17 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
 
@@ -26,9 +26,9 @@
 
 ## 逐组件验收表
 
-[15 批](./todo.md#开发顺序与工期)保留原有 60 个源码组件的编号。原第 05 项并入 Space，其中 57 个进入首发范围，第 9 批的 [PopoverTrigger](#popovertrigger-长按触发器) 提前与 Popover 联测。批内按表中顺序逐个处理。先检查基础能力，再检查组合组件。等调用方迁移并通过回归后，再评估旧过渡组件能否退役。最后单独做[全库组合回归](#全库组合回归)。
+[15 批](./todo.md#开发顺序与工期)保留原有 60 个源码组件的编号。原第 05 项 SpaceItem 已并入 Space。其余 59 项和 SwiperLayer、FloatingPanel、Collapse 全部纳入[首发](./todo.md#mio-ui-首发范围)。第 9 批的 [PopoverTrigger](#popovertrigger-长按触发器) 提前与 Popover 联测。批内按表中顺序逐个处理。先检查基础能力，再检查组合组件。旧过渡组件随首发保留，调用方迁移后复测兼容性。最后单独做[全库组合回归](#全库组合回归)。
 
-名称省略 `mio-`，点击可读源码。标「源码」的 2 项暂未列入[发布清单](../scripts/mio-components.json)，列入[愿望池](./wishlist.md)，首发只检查公共出口没有依赖包外类型。
+名称省略 `mio-`，点击可读源码。
 
 中间三列是**待核对的场景**，候选能力和字段经核对后再决定是否开放。处理时将提示改成结论或证据链接。最右列链接到对应平台记录，状态可填「待核对」「进行中」「待验证」「受阻」「已验收」。缺设备时标明待补的平台，可继续下一项。三项都有结论且五端适用场景通过后才标已验收。P4、P5 已有成果按原范围复用。
 
@@ -509,15 +509,15 @@
 
 ### 第九批 菜单与预览
 
-PopoverTrigger 提前与 Popover 联测，保留原编号。ButtonMenu 和 ContextMenu 留到首发后。
+三项均为首发组件。PopoverTrigger 已提前与 Popover 联测。本批将 ButtonMenu 和 ContextMenu 加入[发布清单](../scripts/mio-components.json)，补齐独立安装验证。
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 36 [`popover-trigger`](../components/mio-popover-trigger/mio-popover-trigger.uvue) | 轻点身份、滚动让位和 Android 预排版 | 原卡浮起、回落反向和预览接手 | `disabled`、`motion`、`haptic` | [待验证](#popovertrigger-长按触发器) · Codex-Popover · 2026-12-27 |
-| 37 [`button-menu`](../components/mio-button-menu/mio-button-menu.uvue)（源码） | 空菜单、加载和原生回退 | [触发按钮已核对](#button-按钮) | 复用 Button 的默认配置，显式属性优先 | [菜单待核对](#菜单与预览) |
-| 38 [`context-menu`](../components/mio-context-menu/mio-context-menu.uvue)（源码） | 预览位置与操作取消 | 核对预览和菜单联动 | 内容宽度与撤销 | [待核对](#菜单与预览) |
+| 36 [`popover-trigger`](../components/mio-popover-trigger/mio-popover-trigger.uvue) | 轻点身份、滚动让位、空菜单反馈和 Android 预排版 | 原卡按剩余时间浮起、回落反向和预览接手 | `disabled`、`motion`、`haptic`、`holdDuration` | [待验证](#popovertrigger-长按触发器) · Codex-Popover · 2026-12-29 |
+| 37 [`button-menu`](../components/mio-button-menu/mio-button-menu.uvue) | 空菜单、加载和原生回退 | [触发按钮已核对](#button-按钮) | 复用 Button 的默认配置，显式属性优先 | [菜单待核对](#菜单与预览) |
+| 38 [`context-menu`](../components/mio-context-menu/mio-context-menu.uvue) | 预览位置与操作取消 | 核对预览和菜单联动 | 内容宽度与撤销 | [待核对](#菜单与预览) |
 
-**批末联测**　用独立发布包组合 PopoverTrigger、Popover 和 Menu，检查锚点重定位、长按转滑选、进入子菜单和异步返回。ButtonMenu 与 ContextMenu 在源码工程验证。
+**批末联测**　用独立发布包组合 PopoverTrigger、Popover 和 Menu，检查锚点重定位、长按转滑选、进入子菜单和异步返回。在同一独立工程验证 ButtonMenu 的空菜单与加载状态、ContextMenu 的预览定位与取消操作，并对照两者的原生实现和自绘回退。
 
 ### 第十批 布局与导航
 
@@ -536,7 +536,7 @@ PopoverTrigger 提前与 Popover 联测，保留原编号。ButtonMenu 和 Conte
 | --- | --- | --- | --- | --- |
 | 43 [`reaction`](../components/mio-reaction/mio-reaction.uvue) | 点赞撤回与快速切换 | 粒子重入和回位 | 颜色、粒子与轻震 | [待核对](#数值与互动) |
 | 44 [`tree`](../components/mio-tree/mio-tree.uvue) | 重复提交、异步子节点与半选 | 第十一批建议将[分支收展迁至 `mio-collapse`](#收展迁移建议)，验证嵌套与滚动区高度联动 | 只读、搜索框尺寸及动效 | [待核对](#选择与分组) |
-| 45 [`resize-transition`](../components/mio-resize-transition/mio-resize-transition.uvue) | 核对 Tree、Menu 等依赖与[示例离场行裁切](#各组件的分隔线待办) | [调用方迁至 `mio-collapse`](#收展迁移建议)并回归后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
+| 45 [`resize-transition`](../components/mio-resize-transition/mio-resize-transition.uvue) | 核对 Tree、Menu 等依赖与[示例离场行裁切](#各组件的分隔线待办) | [调用方迁至 `mio-collapse`](#收展迁移建议)后复测旧接口兼容性 | 先核对保留范围 | [待核对](#动效与反馈) |
 | 新增 [`collapse`](../components/mio-collapse/mio-collapse.uvue) | 完整收展、保留部分高度、动态内容与嵌套 | [等高替换与逐帧通知](./mio-ui.md#内容替换与逐帧通知)，折返从当前高度接续 | `motion`、`duration`、`stiffness`、`damping`、`velocity` | [弹簧配置验证](#collapse-折叠容器) |
 
 **批末联测**　检查连续点赞和保存失败回退。对照 Tree 的外层高度通知与 Menu 的直接引用，验证异步换项、嵌套收展和快速折返。调用方迁移及[高度过渡示例](../pages/component/resize-transition.uvue)回归完成前保留兼容路径。
@@ -622,7 +622,7 @@ Menu 以 `revealKey` 区分加载行与结果。勾选和换行沿用原来的�
 
 - 用同一组应用配置贯穿各组，再局部覆盖、逐层撤销。检查配置入口在跨页、缓存和重新挂载时的表现。
 - 选能串起多批组件的操作。例如在抽屉内刷新列表、侧滑后操作开关，再关闭并重开抽屉，核对手势交接、异步回写、动画清理和配置恢复。
-- 对照[发布前验收](./mio-ui.md#发布前验收)检查独立工程。核对长按预览可独立安装，完整包没有引入 ButtonMenu 和 ContextMenu 的类型或运行依赖。
+- 对照[发布前验收](./mio-ui.md#发布前验收)检查独立工程。确认完整包提供 PopoverTrigger、ButtonMenu 和 ContextMenu，分别验证标签解析、公共类型和运行依赖。
 
 ## 五端记录
 
@@ -741,6 +741,12 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 2026-12-27，Codex-Popover。第 9 批提前纳入首发。[长按预览](../pages/component/popover-trigger.uvue)里的 12 张卡片共用一个控制器和预览。滑选和撤回操作集中在[长按菜单](../pages/component/context-menu.uvue)，见[独立安装用法](./mio-ui.md#长按预览)。
 
+**2026-12-29 第九批复测**　自绘长按默认 700ms，支持 [`holdDuration`](./mio-ui.md#长按预览)。[配置回归](../scripts/mio-tests/config-popover-trigger.mjs)核对改档、逐层撤销和预排版交接。浮起前仅询问宿主当前条目能否预览，[空菜单](../scripts/mio-tests/native-context-menu.mjs)保留轻点，长按不启动浮起、量测或轻震。加载占位仍允许打开。选项渲染和长菜单滚动由 Menu 与 Popover 处理。
+
+全库 2134 项、配置类型和两种包依赖检查通过。HBuilderV 5.41 Alpha 源码工程通过 iOS、Android、鸿蒙 Vapor 字节码、微信和 Web VDOM 编译。Edge 模拟触屏在 320px、375px 各切换 500、600、700ms，六次均在设定时间后出现预览，原卡隐藏，关闭后恢复。App 与微信本轮只编译，真机手感待复测。
+
+**2026-12-27 首轮记录**
+
 - **手势与交接**　[触摸和鼠标回归](../scripts/mio-tests/popover-trigger.mjs)覆盖松手后换卡、禁用时滑动、离页、多指、迟到量测和重按。Android 预读跨过 700ms 时，原卡量测由两次降到一次。预排版已释放时，重新建立滑选，已卸载的菜单无法再操作原卡。
 - **动效与配置**　[Motion 数值轨道](../components/mio-popover-trigger/core/trigger-motion.ts)仅负责原卡缩放，复用 Popover 的定位、遮罩、预览、子菜单和滑选。[配置用例](../scripts/mio-tests/config-popover-trigger.mjs)覆盖应用、局部、平台、实例和撤销，系统减少动效也会中断回落。iOS 原生菜单由 UIKit 接管，绑定切换用脚本验证。
 - **独立运行**　Chrome 159 验证 320px 暗色、触摸滑入子菜单、桌面鼠标移出、页面切后台和恢复。回落中换卡，新条目首帧为原尺寸。连续按压 4 次再打开一次预览，另外 11 张卡片的内容样式写入均为 0，回落完成后没有继续写入。iPhone 17e / iOS 27.2 模拟器[干净安装](../skills/cross-platform-pitfalls/references/ios.md#模拟器覆盖安装后仍显示旧页面)后，轻点记一集，再分别用点选和按住滑选「撤回一集」，进度 8 → 9 → 8 → 7，每次原卡均恢复。
@@ -853,12 +859,12 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 ## 工期与周计划
 
-截至 2026-12-27，[首发存量](./todo.md#开发顺序与工期) 58 个组件中，前 31 项及提前联测的 PopoverTrigger 共 32 个完成首轮打磨，剩余 26 个。下表为复杂手势、表单和批内联测另留了时间。
+[首发存量](./todo.md#开发顺序与工期)覆盖全部 62 个已有组件。下表沿用原工期估算，第 9 批完成两种菜单的独立安装验证后复估。
 
 | 剩余工作 | 预计开发日 | 复核重点 |
 | --- | --- | --- |
 | 第 7 批联测复核 | 2～3 | 轮播与 Tabs 的真机跟手、裁剪器和头像组联测 |
-| 第 8、10、11 批 | 4～5 | 多层手势、菜单异步返回、树的高度通知与旧过渡兼容 |
+| 第 8～11 批 | 4～5 | 多层手势、两种菜单的独立安装与异步返回、树的高度通知与旧过渡兼容 |
 | 第 12～15 批 | 6～8 | 日期边界、连续改值、组约束、键盘与提交 |
 
 存量首轮打磨预计还需 **12～16 个开发日**。新增组件和全库回归统一计入[首发工期](./todo.md#首发工期)，含存量真机复测及独立交付检查。

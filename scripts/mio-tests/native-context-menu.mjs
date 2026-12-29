@@ -379,3 +379,36 @@ test('iOS 首次展示同一轮更新成不支持的配置也能结束等待，�
     assert.equal(fallback.length, 1)
     assert.deepEqual(events.map(e => e[0]), ['open', 'close', 'open'])
 })
+
+test('自绘空菜单保留轻点，长按不浮起、不量测、不震动，数据恢复后可以打开', async t => {
+    const { first, props, fallback, events } = await fixture(t, [])
+    props.useNative = false
+    const { state } = first
+    const pulses = []
+    t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
+    const read = t.mock.method(state.anchor.value, 'getBoundingClientRectAsync')
+    for (const source of [[], () => [{ options: [] }]]) {
+        props.menuOptions = source
+        await nextTick()
+        state.onTouchStart(touch)
+        t.mock.timers.tick(100)
+        assert.equal(state.lifting.value, false)
+        if (typeof source === 'function') t.mock.timers.tick(600)
+        await flush()
+        state.onTouchEnd(lift)
+        state.onClick()
+    }
+    assert.deepEqual(first.events, [['click', first.props.value]])
+    assert.equal(read.mock.callCount(), 0)
+    assert.deepEqual(events, [])
+    assert.deepEqual(pulses, [])
+    props.menuOptions = () => [{ key: 'pending', loading: true }]
+    await nextTick()
+    state.onTouchStart(touch)
+    t.mock.timers.tick(100)
+    assert.equal(state.lifting.value, true)
+    t.mock.timers.tick(600)
+    await flush()
+    assert.equal(fallback.length, 1)
+    assert.deepEqual(pulses, ['light'])
+})

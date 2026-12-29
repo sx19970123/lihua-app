@@ -1653,6 +1653,42 @@ test('AvatarGroup 队尾从右向左淡入、反向淡出，在新节点挂载�
     motion.dispose()
 })
 
+test('Android AvatarGroup 按住成员即隐藏计数，折返、取消和回位中重按不闪回，计数仍能展开', async t => {
+    const android = new Set(['APP', 'APP-ANDROID'])
+    for (const slots of [{}, { overflow: () => h('text', '+1') }]) {
+        const { ctx, state, advance, box, events } = await setup(t, {
+            ...previewProps, max: 5, expandable: true
+        }, slots, android)
+        const first = ctx.rows.value[0], more = ctx.rows.value.at(-1)
+        const opacity = () => Number(ctx.control.value.styles.opacity)
+        const point = cell => touch(box.left + cell.x + 24, box.top + cell.y + 24)
+        const start = async cell => {
+            state.markCell(cell)
+            state.touchStart(point(cell))
+            await flush()
+        }
+        await start(first)
+        close(opacity(), 0)
+        advance(32)
+        state.touchMove(point(more))
+        state.touchMove(point(first))
+        close(opacity(), 0)
+        advance(160)
+        state.touchEnd(point(first), false)
+        advance(32)
+        assert.ok(opacity() > 0 && opacity() < 1)
+        await start(first)
+        close(opacity(), 0)
+        state.touchEnd(point(first), true)
+        advance(1000)
+        close(opacity(), 1)
+        await start(more)
+        close(opacity(), 1)
+        state.touchEnd(point(more), false)
+        assert.deepEqual(events.filter(([name]) => name === 'update:expanded'), [['update:expanded', true]])
+    }
+})
+
 test('AvatarGroup 滑过最后一名时计数头像原地淡出，释放后恢复，点计数项仍能展开', async t => {
     const { ctx, state, advance, events } = await setup(t, { ...previewProps, max: 4, expandable: true })
     ctx.tip.value = node()

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { ref } from 'vue'
@@ -403,6 +404,24 @@ test('Web 左键拖选期间松开右键，继续跟踪到左键松开才提交'
     window.dispatchEvent(mouse('mouseup', 1, 0, 0))
     state.onClick(1)
     assert.deepEqual(events, [['select', options[3]], ['select', options[0]]])
+})
+
+test('组件目录与搜索只收录 Mio 组件示例，页内分段不重复计数', async t => {
+    const { state } = await mount(t, 'pages/component/menu.uvue')
+    const pages = state.filteredGroups.value.flatMap(group => group.items)
+    assert.equal(state.totalCount.value, new Set(pages.map(page => page.url)).size)
+    for (const page of pages) {
+        for (const { name } of page.section ? [page, page.section] : [page]) {
+            assert.match(name, /^mio-/)
+            assert.ok(existsSync(new URL(`../../components/${name}/${name}.uvue`, import.meta.url)), name)
+        }
+    }
+    for (const keyword of ['颜色测试', '动效调试', '通知设置', '图形验证码', '字典标签', '拼图']) {
+        state.keyword.value = keyword
+        assert.deepEqual(state.filteredGroups.value, [], keyword)
+    }
+    state.keyword.value = '图片裁剪'
+    assert.equal(state.filteredGroups.value[0].items[0].name, 'mio-image-cropper')
 })
 
 test('菜单与弹层按页面展示，搜索组件名或原中文名可直达对应分段', async t => {

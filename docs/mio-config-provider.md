@@ -362,7 +362,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 
 ## 逐组件进度
 
-按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)保留原有 60 个组件的编号。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。原有组件中 57 个随包发布，含提前接入的 PopoverTrigger。ButtonMenu 和 ContextMenu 仍在愿望池。新增组件以[发布清单](../scripts/mio-components.json)为准。
+按[15 批打磨顺序](./mio-component-polish.md#逐组件验收表)保留原有 60 个组件的编号。第 1 批的 ConfigProvider 是配置入口，在[入口记录](./mio-component-polish.md#配置入口)单独复核。已有组件全部纳入[首发](./todo.md#mio-ui-首发范围)。ButtonMenu 和 ContextMenu 在[第九批](./mio-component-polish.md#第九批-菜单与预览)补测独立安装后的配置行为。
 
 - 批次列对应本轮打磨，适配状态只反映配置进度。四个试点保留原验证记录，Button 与 Avatar 在第 5 批复测，AvatarGroup 在第 7 批，Switch 在第 13 批。
 - TagGroup 复用 Tag 和 Space 的偏好，无独立配置。其余组件的候选字段见下表。确认后在末列追加验收依据或无需接入的原因。公共字段列记录可承接的偏好，专属字段列记录可复用的 Props。空栏表示本轮没有候选项。
@@ -406,9 +406,9 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `sheet-stack` | 8 | Codex-Sheet · 2026-12-29 | — | `edgeOffset` | 默认层间偏移 10px | [待验证](./mio-component-polish.md#弹层与提示) | [SheetStackConfig](../components/mio-sheet-stack/types.ts) 支持间距为 0。[三层展开时切换和撤销](../scripts/mio-tests/sheet.mjs)保持层序、遮罩和返回处理。各层自行解析动效 |
 | `tooltip` | 8 | Codex-Tooltip · 2026-12-29 | `disabled` `motion` `frameRate` | `placement` `offset` `arrow` `color` `maxWidth` | 默认上方，间距 8px，显示箭头，主题反差色，最大宽度 240px | [待验证](./mio-component-polish.md#tooltip-文字提示) | [TooltipConfig](./mio-tooltip.md#应用与局部配置) 已测[覆盖与撤销](../scripts/mio-tests/config-tooltip.mjs)、兄弟隔离、显式 false、0 和空颜色。触发与计时、显隐、锚点、内容、定位方式、滚动、移动量、动画开关、玻璃和根样式归实例 |
 | `transition` | 8 | — | — | — | 保留原版默认行为 | [仅兼容](./mio-component-polish.md#第八批-弹层与提示) | 正式调用方已迁完，动效和刷新率由 `motionTransition` 读取 |
-| `popover-trigger` | 9 | Codex-Popover · 2026-12-27 | `disabled` `motion` `haptic` | — | 默认允许长按，原卡放大到 1.07 倍，自绘宿主接受时轻震 | [待验证](./mio-component-polish.md#popovertrigger-长按触发器) | [PopoverTriggerConfig](../components/mio-popover-trigger/types.ts) 已登记。[回归](../scripts/mio-tests/config-popover-trigger.mjs)覆盖继承与撤销、显式 false、系统减少动效和 iOS 绑定。禁用只限制长按。控制器、条目和根样式由实例提供 |
-| `button-menu` | 9 | Codex-Button · 2026-12-26 | `size` `round` `disabled` | `color` | 触发按钮复用 Button，空菜单或加载时不可用 | [复用已有配置](./mio-component-polish.md#button-按钮) | 发布清单外。原生与回退分支已测[继承、显式 false 和撤销](../scripts/mio-tests/native-button-menu.mjs)。光学对齐仅由回退的 Button 读取。菜单选项与加载状态由实例提供 |
-| `context-menu` | 9 | — | — | `contentWidth` | 普通菜单默认宽 250px | 待认领 | 发布清单外。排除控制器、选项和回调 |
+| `popover-trigger` | 9 | Codex-Popover · 2026-12-29 | `disabled` `motion` `haptic` `holdDuration` | — | 自绘默认长按 700ms，按下时确定时长，原卡放大到 1.07 倍，宿主接受时轻震 | [待验证](./mio-component-polish.md#popovertrigger-长按触发器) | [PopoverTriggerConfig](../components/mio-popover-trigger/types.ts) 已登记。[回归](../scripts/mio-tests/config-popover-trigger.mjs)覆盖继承与撤销、显式 false、系统减少动效和 iOS 绑定。禁用只限制长按。控制器、条目和根样式由实例提供 |
+| `button-menu` | 9 | Codex-Button · 2026-12-26 | `size` `round` `disabled` | `color` | 触发按钮复用 Button，空菜单或加载时不可用 | [复用已有配置](./mio-component-polish.md#button-按钮) | 原生与回退分支已测[继承、显式 false 和撤销](../scripts/mio-tests/native-button-menu.mjs)。光学对齐仅由回退的 Button 读取。菜单选项与加载状态由实例提供 |
+| `context-menu` | 9 | — | — | `contentWidth` | 普通菜单默认宽 250px | 待认领 | 排除控制器、选项和回调 |
 | `card` | 10 | — | — | `hover` | 按压反馈默认关闭，卡片使用固定圆角 | 待认领 | 排除标题、选中状态和交互模式 |
 | `swipe-action` | 10 | — | `disabled` `motion` | `divider` | 默认有分隔线，操作色随操作类型 | 待认领 | 排除左右操作、加载状态和确认逻辑 |
 | `segmented` | 10 | — | `size` `round` `disabled` `motion` `haptic` | `hover` `elastic` | 中档，标准圆角，悬停和弹性开启。自绘轮廓映射 shape | 待认领 | 排除选项、绑定值、方向和布局。核对原生分支 |

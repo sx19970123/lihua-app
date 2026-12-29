@@ -80,6 +80,7 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 	let focusIndex = 0
 	let row: FocusRow | null = null
 	let strength: MotionValue | null = null
+	let counterVisible: MotionValue | null = null
 	let tipWidth: MotionValue | null = null
 	let progress: MotionValue | null = null
 	let pending: Move[] | null = null
@@ -92,6 +93,7 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 	function stop(restore?: Layout) {
 		generation++
 		if (strength || cursor || row) batchValues(fx, () => {
+			counterVisible?.set(1)
 			strength?.set(0)
 			cursor?.set(focusIndex)
 			row?.scroll.stop()
@@ -111,7 +113,7 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 		ctx.focusAnimated.value = false
 		ctx.tipMember.value = ctx.focused.value
 		scene = null
-		strength = cursor = progress = tipWidth = null
+		strength = cursor = progress = tipWidth = counterVisible = null
 		pending = null
 		fold = null
 		destination = null
@@ -303,6 +305,7 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 				}
 				ctx.focusAnimated.value = true
 				if (focusStrength.target === 0 || (focusStrength.target == null && focusStrength.value < 1)) {
+					counterVisible?.set(0)
 					focusStrength.to(1, { duration: 150, ease: 'ease-out' })
 				}
 			})
@@ -322,7 +325,11 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 			cursor = input
 			strength = focusStrength
 			tipWidth = ctx.tip.value?.style?.setProperty ? fx.value(Math.min(layout.port, ctx.tipWidth.value)) : null
-			scene = fx.scene(s => bindFocus(s, ctx, { index, targets, input, strength: focusStrength, tipWidth, row }))
+			// #ifdef APP-ANDROID
+			// 按住成员时在聚焦首帧隐藏计数，松手后沿用聚焦回弹的透明度。
+			if (layout.focus && layout.count && ctx.trigger.value === 'press') counterVisible = fx.value(0)
+			// #endif
+			scene = fx.scene(s => bindFocus(s, ctx, { index, targets, input, strength: focusStrength, counterVisible, tipWidth, row }))
 			ctx.focusAnimated.value = true
 			batchValues(fx, () => {
 				if (initial > 0 && origin !== position) input.to(position, handoff)
@@ -341,6 +348,7 @@ export function createAvatarGroupMotion(ctx: GroupContext, factory: () => Motion
 		const turn = generation
 		const focusStrength = strength
 		batchValues(fx, () => {
+			counterVisible?.set(1)
 			if (!row && cursor && cursor.value !== focusIndex && cursor.target !== focusIndex) {
 				cursor.spring(focusIndex, EDGE_RELEASE_SPRING)
 			}

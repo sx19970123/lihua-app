@@ -25,6 +25,13 @@
 					<text class="mio-t-base mio-c-emphasis">长按确认时轻震</text>
 					<mio-switch :model-value="feedback" @update:model-value="settings.haptic = $event === true" />
 				</view>
+				<view class="series-duration">
+					<text class="mio-t-base mio-c-emphasis">长按时长（毫秒）</text>
+					<view class="demo-mt-sm">
+						<mio-segmented :model-value="duration" :options="durations" size="small"
+							@update:model-value="settings.holdDuration = Number($event)" />
+					</view>
+				</view>
 			</view>
 
 			<mio-config-provider :config="config">
@@ -74,6 +81,8 @@
 	const disabled = computed(() => settings.value.disabled ?? inherited.get('disabled') ?? false)
 	const essential = computed(() => (settings.value.motion ?? inherited.get('motion')) === 'essential')
 	const feedback = computed(() => settings.value.haptic ?? inherited.get('haptic') ?? true)
+	const duration = computed(() => String(settings.value.holdDuration ?? inherited.get('holdDuration') ?? 700))
+	const durations = ['500', '600', '700']
 
 	const series = [
 		{ title: '群青列车', color: '#4063b8', city: true, watched: 8, total: 12, favorite: true },
@@ -112,6 +121,9 @@
 		padding: var(--mio-gap-sm) var(--mio-gap-lg);
 		background-color: var(--mio-emphasis-bg);
 		border-radius: var(--mio-radius);
+	}
+	.series-duration {
+		padding: var(--mio-gap-sm) 0;
 	}
 	.series-grid {
 		flex-direction: row;

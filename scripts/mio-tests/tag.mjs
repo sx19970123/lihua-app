@@ -482,7 +482,7 @@ test('Tag 交互玻璃稳定着色，原生反馈不叠加自绘缩放，普通�
     assert.match(s.textStyle.value, /color:#/)
     Object.assign(props, { glass: undefined, variant: 'solid', color: 'linear-gradient(to right,blue,purple)' })
     await nextTick()
-    assert.equal(s.surfaceStyle.value, '')
+    assert.doesNotMatch(s.surfaceStyle.value, /background/)
     assert.match(s.gradientStyle.value, /^background-image:linear-gradient/)
     props.checked = false
     await nextTick()
@@ -491,6 +491,29 @@ test('Tag 交互玻璃稳定着色，原生反馈不叠加自绘缩放，普通�
     assert.equal(s.surfaceStyle.value, 'background-color:' + lightPalette.secondaryColor)
     assert.equal(s.textStyle.value, 'color:' + lightPalette.emphasisBg)
     assert.ok(s.iconStyle.value.endsWith(s.textStyle.value))
+})
+
+test('iOS Tag 切换渐变与单色时保持外壳类名和胶囊圆角，切回描边恢复边框', async t => {
+    const { props, state: s } = await mount(t, 'tag', {
+        variant: 'filled', color: 'success', round: true, checkable: true, checked: true
+    }, lifecycle)
+    const initial = s.surfaceClass.value
+    const radius = 'border-radius:var(--mio-radius-full);'
+    for (const variant of ['solid', 'outlined', 'filled']) {
+        Object.assign(props, { variant: 'solid', color: 'linear-gradient(to right,blue,purple)' })
+        await nextTick()
+        assert.equal(s.surfaceClass.value, initial)
+        assert.ok(s.surfaceStyle.value.includes(radius))
+        assert.match(s.surfaceStyle.value, /overflow:hidden/)
+        assert.match(s.surfaceStyle.value, /border-width:0px;/)
+        assert.match(s.surfaceStyle.value, /padding:1px;/)
+        Object.assign(props, { variant, color: 'success' })
+        await nextTick()
+        assert.equal(s.surfaceClass.value, initial)
+        assert.ok(s.surfaceStyle.value.includes(radius))
+        assert.doesNotMatch(s.surfaceStyle.value, /overflow:hidden|border-width:0|padding:1px/)
+        assert.equal(s.surfaceStyle.value.includes('border-color:'), variant === 'outlined')
+    }
 })
 
 test('Tag 反复切换渐变与单色时销毁渐变层，保留外壳、内容和关闭区', async t => {
@@ -510,12 +533,12 @@ test('Tag 反复切换渐变与单色时销毁渐变层，保留外壳、内容�
         const layer = find('mio-tag-gradient')
         assert.ok(layer)
         assert.notEqual(layer, previous)
-        assert.equal(find('mio-tag-layered'), shell)
+        assert.equal(find('mio-tag-plain'), shell)
         previous = layer
         props.color = color
         await nextTick()
         assert.equal(find('mio-tag-gradient'), null)
-        assert.equal(find('mio-tag-layered'), null)
+        assert.equal(find('mio-tag-plain'), shell)
         assert.equal(find('mio-tag'), shell)
         assert.equal(find('content'), content)
         assert.equal(find('mio-tag-close'), close)
@@ -532,7 +555,7 @@ test('Tag 示例选渐变时显示普通实底，切回描边、淡底或玻璃�
         checkable: demo.playCheckable.value, checked: demo.playChecked.value, glass: { enabled: demo.previewGlass.value }
     }, lifecycle)
     assert.match(tag.gradientStyle.value, /^background-image:linear-gradient/)
-    assert.equal(tag.surfaceStyle.value, '')
+    assert.doesNotMatch(tag.surfaceStyle.value, /background/)
     demo.playColor.value = 'success'
     await nextTick()
     props.color = demo.playColorStr.value

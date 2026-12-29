@@ -1,16 +1,15 @@
 <template>
 	<view class="page-padding">
 		<mio-list>
-			<mio-list-item icon="grid" :divider="false" title="Mio UI 组件示例" arrow hover @click="goComponents" />
+			<mio-list-item icon="grid" title="Mio UI 组件示例" arrow @click="openPage('/pages/component/menu')" />
+			<mio-list-item icon="list" title="实验室" arrow @click="openPage('/pages/laboratory/menu')" />
 		</mio-list>
-		<mio-list title="实验室">
-			<mio-list-item icon="edit" :divider="false" title="字号与行高" arrow hover @click="goTypography" />
-			<mio-list-item icon="grid" title="颜色测试" arrow @click="goColor" />
-			<mio-list-item icon="grid" title="动态主题实验" arrow hover @click="goThemeVars" />
-			<mio-list-item icon="grid" title="Space 间距实验" arrow hover @click="goSpaceGap" />
+		<mio-list title="业务组件">
+			<mio-list-item icon="check-circle" title="图形验证码" arrow @click="openPage('/pages/component/captcha')" />
+			<mio-list-item icon="info" title="字典标签" arrow @click="openPage('/pages/component/dict-tag')" />
 		</mio-list>
 		<mio-list title="账号流程">
-			<mio-list-item icon="person" :divider="false" title="前往登录页" arrow @click="goLogin" />
+			<mio-list-item icon="person" title="前往登录页" arrow @click="openPage('/pages/login/Login')" />
 			<mio-list-item icon="settings" title="初始设置向导" arrow @click="goUserSetupTest" />
 		</mio-list>
 		<!-- mio-mask 的 tab 页自检面板：仅从组件 demo 页进入时出现（tabBar 条带只能在 tab 页上验），离开本页即退出 -->
@@ -64,24 +63,12 @@
 		demoProbe.leaveTabProbe()
 	})
 
-	const goComponents = () => {
-		uni.navigateTo({ url: '/pages/component/menu' })
+	// 打开列表项对应的页面。
+	function openPage(url: string) {
+		uni.navigateTo({ url })
 	}
-	const goTypography = () => {
-		uni.navigateTo({ url: '/pages/laboratory/typography' })
-	}
-	const goColor = () => {
-		uni.navigateTo({ url: '/pages/laboratory/color' })
-	}
-	const goThemeVars = () => {
-		uni.navigateTo({ url: '/pages/laboratory/theme-vars' })
-	}
-	const goSpaceGap = () => {
-		uni.navigateTo({ url: '/pages/laboratory/space-gap' })
-	}
-	const goLogin = () => {
-		uni.navigateTo({ url: '/pages/login/Login' })
-	}
+
+	// 预设初始设置向导的演示步骤。
 	const goUserSetupTest = () => {
 		setUserSetupData(['UserSetupResetPassword', 'UserSetupUserBasics', 'UserSetupDefaultDept'])
 		goUserSetup()

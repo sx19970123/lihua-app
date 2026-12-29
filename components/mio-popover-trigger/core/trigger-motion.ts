@@ -2,7 +2,7 @@ import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 
-// 按住 100ms 后浮起，正常帧率下在 700ms 确认之前留出一小段静止时间。
+// 短按压阈值下压缩浮起时间，回落保持独立的节奏。
 const LIFT_SCALE = 1.07
 const LIFT_MS = 520
 const RELEASE_MS = 150
@@ -26,7 +26,7 @@ export function createTriggerMotion(instant: Readonly<Ref<boolean>>, identity: (
 	}
 
 	/** 松手和重按都从当前时间补采，预览则读取最后绘制的比例。 */
-	function animate(target: 'lift' | 'release') {
+	function animate(target: 'lift' | 'release', duration: number) {
 		try {
 			track ??= createNumberTrack()
 			track.capture()
@@ -34,7 +34,7 @@ export function createTriggerMotion(instant: Readonly<Ref<boolean>>, identity: (
 			lifting.value = true
 			// 松手后手势已结束，回落仍需在复用视图或切换必要动效时立刻停止。
 			unwatch ??= watch([instant, identity], reset, { flush: 'sync' })
-			track.tween(scale.value, returning ? 1 : LIFT_SCALE, returning ? RELEASE_MS : LIFT_MS,
+			track.tween(scale.value, returning ? 1 : LIFT_SCALE, duration,
 				value => { scale.value = value }, 'ease-out', returning ? reset : undefined)
 		} catch {
 			reset()
@@ -44,7 +44,9 @@ export function createTriggerMotion(instant: Readonly<Ref<boolean>>, identity: (
 	return {
 		lifting, reset,
 		scale: () => scale.value,
-		lift() { if (!instant.value) animate('lift') },
-		release() { if (lifting.value && !returning) animate('release') }
+		lift(remaining: number) {
+			if (!instant.value && remaining > 0) animate('lift', Math.min(remaining, LIFT_MS))
+		},
+		release() { if (lifting.value && !returning) animate('release', RELEASE_MS) }
 	}
 }

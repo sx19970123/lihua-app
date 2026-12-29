@@ -147,7 +147,9 @@ const glassTint = computed(() => {
 const decoration = computed(() => {
 	const outlined = appearance.value.outlined
 	// #ifdef APP-IOS
+	// 渐变裁切和圆角在同一帧生效，切色时保持外壳类名不变。
 	const style = (round.value ? 'border-radius:var(--mio-radius-full);' : '')
+		+ (gradientStyle.value ? 'position:relative;overflow:hidden;border-width:0px;padding:1px;' : '')
 		+ (props.disabled ? 'opacity:var(--mio-active-opacity);' : '')
 		+ (outlined && (!appearance.value.palette || (props.checkable && selection.value === 0))
 			? 'border-color:var(--mio-border-color);' : '')
@@ -163,7 +165,10 @@ const surfaceStyle = computed(() => decoration.value.style + frame.value.surface
 const surfaceClass = computed(() => {
 	const classes = decoration.value.classes
 	if (resolvedGlass.value.enabled) return classes
-	let host = gradientStyle.value ? ' mio-tag-layered' : ''
+	let host = ''
+	// #ifndef APP-IOS
+	if (gradientStyle.value) host = ' mio-tag-layered'
+	// #endif
 	// #ifdef APP-ANDROID
 	if (props.checkable) host = appearance.value.outlined ? ' mio-tag-clip' : ' mio-tag-layered'
 	// #endif
