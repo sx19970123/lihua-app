@@ -1,172 +1,153 @@
 <template>
 	<view class="lh-cap">
-		<!-- 遮罩与浮层同父兄弟、同为 fixed，层序靠显式 z-index（浮层高于 mio-mask 的 999） -->
-		<mio-mask :visible="visible" :duration="visible ? MODAL_ENTER_MS : MODAL_LEAVE_MS" easing="ease-out" />
+		<!-- 遮罩随面板起播，完整退场前保留触摸拦截。 -->
+		<mio-mask v-if="visible || rendered" ref="mask" keep-on :visible="visible && rendered"
+			:duration="visible ? transitionDurations.modal.enter : transitionDurations.modal.leave" easing="ease-out" />
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 用 catchtouchmove 阻止背景页滚动，卡片内滑块仍先处理自身手势。 -->
 		<view v-if="visible || rendered" class="lh-cap-mask" @touchmove.stop.prevent="onMaskTouchMove">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
-		<view v-if="visible || rendered" class="lh-cap-mask" @touchmove="onMaskTouchMove">
+		<view v-if="visible || rendered" class="lh-cap-mask" @touchmove="onMaskTouchMove"
+			<!-- #ifdef WEB -->
+			@wheel.stop.prevent
+			<!-- #endif -->
+		>
 		<!-- #endif -->
 			<view class="lh-cap-center" :style="centerStyle">
-				<mio-transition :show="visible" name="modal" @enter="rendered = true" @after-leave="finishClose">
-					<view class="lh-cap-card" :class="sizeClass">
-						<!-- 右上操作区：App/Web 常驻节点 opacity 过渡淡入淡出；微信端 v-if 挂卸 -->
-						<!-- 点击挂外层 view（uni-icons 的 click 转发在微信端不可靠） -->
-						<!-- #ifndef MP-WEIXIN -->
-						<view class="lh-cap-opts" :class="{ 'lh-cap-opts--show': optsVisible }">
-							<view class="lh-cap-opts-btn" hover-class="mio-pressed-text" :hover-stay-time="100"
-								@click="refresh(false)">
+				<mio-motion-transition :show="visible" name="modal" @enter="rendered = true"
+					@after-enter="finishEnter" @after-leave="finishClose">
+					<view ref="cardEl" class="lh-cap-card" :flatten="false" :style="{ height: cardHeight + 'px' }">
+						<!-- 等待网络时仍可关闭。换题完成或加载失败后再开放刷新。 -->
+						<view ref="actionsEl" class="lh-cap-opts" :flatten="false" :class="showActions ? '' : 'lh-cap-opts-off'">
+							<view v-if="!captchaLoading" class="lh-cap-opts-btn" hover-class="mio-pressed-text" :hover-stay-time="100"
+								@click="refresh()">
 								<mio-icon class="lh-cap-opts-icon" name="refresh" />
 							</view>
-							<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="mio-pressed-text" :hover-stay-time="100"
+							<view class="lh-cap-opts-btn" hover-class="mio-pressed-text" :hover-stay-time="100"
 								@click="close()">
 								<mio-icon class="lh-cap-opts-icon" name="close" />
 							</view>
 						</view>
-						<!-- #endif -->
-						<!-- #ifdef MP-WEIXIN -->
-						<view v-if="optsVisible" class="lh-cap-opts lh-cap-opts--show">
-							<view class="lh-cap-opts-btn" hover-class="mio-pressed-text" :hover-stay-time="100"
-								@click="refresh(false)">
-								<mio-icon class="lh-cap-opts-icon" name="refresh" />
-							</view>
-							<view class="lh-cap-opts-btn lh-cap-opts-btn--end" hover-class="mio-pressed-text" :hover-stay-time="100"
-								@click="close()">
-								<mio-icon class="lh-cap-opts-icon" name="close" />
+
+						<view v-if="captchaLoading" class="lh-cap-switch-loading">
+							<mio-loading :size="24" :paused="!visible" />
+							<view class="lh-cap-zone-text">
+								<mio-text text="正在加载…" size="sm" color="secondary" align="center" effect="shimmer"
+									:active="visible && !instant" />
 							</view>
 						</view>
-						<!-- #endif -->
 
-						<!-- 切换期间中央 loading：滑出完成且响应未到才显示，数据到进 in 相位即藏 -->
-						<view v-if="slidePhase === 'waiting'" class="lh-cap-switch-loading">
-							<mio-loading :size="24" />
-							<text class="lh-cap-zone-text">正在加载...</text>
-						</view>
-
-						<!-- 内容裁切层：overflow 收在 padding 内缘，滑出/滑入的内容碰边即消失 -->
-						<view class="lh-cap-clip">
-							<!-- 加载 / 错误 -->
-							<view v-if="captchaLoading" class="lh-cap-zone">
-								<mio-loading :size="24" />
-								<text class="lh-cap-zone-text">加载中...</text>
-							</view>
-							<!-- view 承担居中，点击挂外层 -->
-							<view v-else-if="loadingError" class="lh-cap-error" @click="refresh(false)">
-								<text class="lh-cap-error-text">{{ loadingError }}，点击重试</text>
+						<view v-if="!captchaLoading && slidePhase !== 'waiting'" class="lh-cap-clip" :class="slidePhase === 'idle' ? 'mio-overflow-visible' : 'lh-cap-clipping'">
+							<view v-if="loadingError" class="lh-cap-error" @click="refresh()">
+								<mio-text :text="loadingError + '，点击重试'" size="sm" color="danger" align="center" />
 							</view>
 
-							<!-- 工作量证明（POW）：滑动→挖矿（钮变 spinner）→彩带结果；:key 换码重建 -->
-							<!-- 静态 style 起点 -288：App/Web 由 setProperty 直驱；微信端由 :style 三态覆盖（见 slideStyleMp） -->
-							<view v-else-if="type === 'POW'" :key="'pow-' + captchaId" class="lh-cap-pow"
-								style="transform: translateX(-288px)" :class="slideStyleMp" ref="contentEl">
-								<text class="lh-cap-tip">安全校验</text>
-								<view class="lh-cap-track">
-									<!-- 层序（低→高）：色带 < 轨道文案 < 圆钮，按 DOM 序定层级；色带与圆钮同值直驱 -->
-									<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-track-fill" ref="powFillEl" :style="themeBg"></view>
-									<text class="lh-cap-track-text">{{ powTrackText }}</text>
-									<!-- 结果彩带：从左向右铺满轨道，文案铺满后淡入 -->
-									<view v-if="powPhase === 'success' || powPhase === 'fail'"
-										class="lh-cap-ribbon" :class="powPhase === 'success' ? 'lh-cap-ribbon-ok' : 'lh-cap-ribbon-no'">
-										<text class="lh-cap-ribbon-text">{{ powPhase === 'success' ? powSuccessMsg : powFailMsg }}</text>
-									</view>
-									<view class="lh-cap-unit" ref="powUnitEl" @touchstart="onPowTouchStart"
-										@touchmove="onPowTouchMove" @touchend="onPowTouchEnd" @touchcancel="onPowTouchCancel">
-										<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
-										<view v-if="powPhase !== 'success' && powPhase !== 'fail'" class="lh-cap-unit-thumb">
-											<button class="lh-cap-thumb-button" hover-class="none"
-												:style="themeBg"></button>
-											<mio-loading v-if="powPhase === 'mining'" :size="20" :color="thumbIconColor" />
-											<mio-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
-										</view>
-									</view>
+							<!-- 高度与题面平移分层。滑入前先遮住新题，避免首帧闪现。 -->
+							<view v-else-if="type" :key="captchaId" class="lh-cap-content mio-overflow-visible" ref="contentEl" :flatten="false"
+								:class="slidePhase === 'in' && !still ? 'lh-cap-prep' : ''">
+								<view class="lh-cap-tip">
+									<mio-text :text="instruction" variant="h4" color="secondary" />
 								</view>
-							</view>
-
-								<!-- 图形四类型；:key 换码重建防 transform 残留 -->
-								<view v-else :key="'graphic-' + captchaId" class="lh-cap-graphic"
-									style="transform: translateX(-288px)" :class="slideStyleMp" ref="contentEl">
-								<text class="lh-cap-tip">{{ type === 'WORD_IMAGE_CLICK' ? '请依次点击文字' : '拖动滑块完成拼图' }}</text>
 								<view v-if="type === 'WORD_IMAGE_CLICK'" class="lh-cap-click-tips">
 									<image class="lh-cap-click-hint" :src="sliderImage" mode="scaleToFill" />
 								</view>
-								<view class="lh-cap-image-wrap">
+								<view v-if="type !== 'POW'" class="lh-cap-image-wrap">
 									<image class="lh-cap-image" :src="backgroundImage" mode="scaleToFill" />
 									<!-- 拼接：overflow hidden 窗口 + 整图平移 -->
 									<view v-if="type === 'CONCAT'" key="concat" class="lh-cap-concat" :style="{ height: concatHeight + 'px' }">
-										<view class="lh-cap-concat-strip" ref="sliderEl">
+										<view class="lh-cap-concat-strip" ref="sliderEl" :flatten="false">
 											<image class="lh-cap-concat-img" :src="backgroundImage" mode="scaleToFill" />
 											<image class="lh-cap-concat-img" :src="backgroundImage" mode="scaleToFill" />
 										</view>
 									</view>
 									<view v-else-if="type === 'ROTATE'" key="rotate" class="lh-cap-rotate-box">
-										<image class="lh-cap-rotate-img" ref="sliderEl" :style="{ width: (pieceWidth || 180) + 'px' }"
-											:src="sliderImage" mode="scaleToFill" @load="onPieceLoad" />
+										<view ref="sliderEl" :flatten="false">
+											<image class="lh-cap-rotate-img" :style="{ width: (pieceWidth || 180) + 'px' }"
+												:src="sliderImage" mode="scaleToFill" @load="onPieceLoad" />
+										</view>
 									</view>
-									<view v-else-if="type === 'SLIDER'" key="slider" class="lh-cap-slider" ref="sliderEl">
+									<view v-else-if="type === 'SLIDER'" key="slider" class="lh-cap-slider" ref="sliderEl" :flatten="false">
 										<image class="lh-cap-slider-img" :style="{ width: (pieceWidth || 180) + 'px' }"
 											:src="sliderImage" mode="scaleToFill" @load="onPieceLoad" />
 									</view>
-									<!-- 结果横条：仅点选（无轨道）沿用图片底部滑入形态 -->
-									<view v-if="showResult && type === 'WORD_IMAGE_CLICK'" class="lh-cap-status"
-										:class="resultOk ? 'lh-cap-status-ok' : 'lh-cap-status-no'">
-										<text class="lh-cap-status-text">{{ resultMsg }}</text>
-									</view>
-									<!-- 点选蒙层：touchend 取坐标（click 事件无可靠坐标） -->
-									<view v-if="type === 'WORD_IMAGE_CLICK'" id="lh-cap-click-mask" class="lh-cap-click-mask" @touchend="onMaskTap">
+									<CaptchaFeedback v-if="type === 'WORD_IMAGE_CLICK'" image :result="resultMsg"
+										:ok="resultOk" :active="textActive" :still="still" />
+									<!-- 点选取抬起坐标。Web 鼠标使用指针事件，避免触摸合成的 click 重复记点。 -->
+									<view v-if="type === 'WORD_IMAGE_CLICK'" id="lh-cap-click-mask" class="lh-cap-click-mask" @touchend="onMaskTap"
+										<!-- #ifdef WEB -->
+										@pointerup="onMaskTap"
+										<!-- #endif -->
+									>
 										<view v-for="(item, index) in trackArr" :key="index" class="lh-cap-click-dot"
 											:style="{ left: item.x - 13 + 'px', top: item.y - 13 + 'px', backgroundColor: baseColor, borderColor: dotBorder }">
 											<text class="lh-cap-click-dot-text" :style="{ color: thumbIconColor }">{{ index + 1 }}</text>
 										</view>
 									</view>
 								</view>
-								<view v-if="type !== 'WORD_IMAGE_CLICK'" class="lh-cap-track">
-									<view v-if="!showResult" class="lh-cap-track-fill" ref="dragFillEl" :style="themeBg"></view>
-									<text class="lh-cap-track-text">{{ verifying ? '正在验证...' : TRACK_PLACEHOLDER }}</text>
-									<!-- 结果彩带：从左向右铺满轨道，文案铺满后淡入 -->
-									<view v-if="showResult" class="lh-cap-ribbon" :class="resultOk ? 'lh-cap-ribbon-ok' : 'lh-cap-ribbon-no'">
-										<text class="lh-cap-ribbon-text">{{ resultMsg }}</text>
+								<view v-if="type !== 'WORD_IMAGE_CLICK'" class="lh-cap-track mio-overflow-visible">
+									<!-- 底色在轨道内滑过固定的提示。圆钮独立于裁切层，放大时可越过两端。 -->
+									<view class="lh-cap-track-clip">
+										<view v-if="!showResult" class="lh-cap-track-fill" ref="fillEl" :flatten="false" :style="themeBg" />
+										<CaptchaFeedback :hint="trackText" :hint-style="hintStyle" :pause-hint="pauseHint"
+											:result="resultMsg" :ok="resultOk" :active="textActive" :still="still" />
 									</view>
-									<view class="lh-cap-unit" ref="dragUnitEl" @touchstart="onDragStart"
-										@touchmove="onDragMove" @touchend="onDragEnd" @touchcancel="onDragCancel">
-										<!-- 结果期彩带铺满轨道，滑块随之隐藏 -->
-										<view v-if="!showResult" class="lh-cap-unit-thumb">
-											<button class="lh-cap-thumb-button" hover-class="none"
-												:style="themeBg"></button>
-											<mio-loading v-if="verifying" :size="20" :color="thumbIconColor" />
+									<view v-if="!showResult" class="lh-cap-unit mio-overflow-visible" ref="unitEl" :flatten="false">
+										<view class="lh-cap-unit-thumb" ref="thumbEl" :flatten="false" :style="themeBg">
+											<mio-loading v-if="verifying || powPhase === 'mining'" :size="20" :color="thumbIconColor" :paused="!visible" />
 											<mio-icon v-else class="lh-cap-unit-thumb-icon" name="chevron-right" :color="thumbIconColor" />
 										</view>
+										<!-- POW 由 Motion 独占热区。图形验证保留原始触点和时间。 -->
+										<!-- #ifdef MP-WEIXIN -->
+										<view v-if="type === 'POW' && instant" class="lh-cap-hit" ref="powHit"
+											:motion="dragCommand" :change:motion="motionDrag.sync"
+											@touchstart="motionDrag.start" @touchmove="motionDrag.move"
+											@touchend="motionDrag.end" @touchcancel="motionDrag.cancel" />
+										<view v-else-if="type === 'POW'" class="lh-cap-hit" ref="powHit"
+											:motion="panCommand" :change:motion="motionPan.sync"
+											@touchstart="motionPan.start" @touchmove="motionPan.move"
+											@touchend="motionPan.end" @touchcancel="motionPan.cancel" />
+										<!-- #endif -->
+										<!-- #ifndef MP-WEIXIN -->
+										<view v-if="type === 'POW'" class="lh-cap-hit" ref="powHit" :flatten="false" />
+										<!-- #endif -->
+										<view v-else class="lh-cap-hit" :flatten="false" @touchstart="onDragStart"
+											@touchmove="onDragMove" @touchend="onDragEnd" @touchcancel="onDragCancel"
+											<!-- #ifdef WEB -->
+											@pointerdown="onDragStart" @pointermove="onDragMove" @pointerup="onDragEnd"
+											@pointercancel="onDragCancel" @lostpointercapture="onDragCancel"
+											<!-- #endif -->
+										/>
 									</view>
 								</view>
 							</view>
 						</view>
 
 						<!-- 校验期间透明阻断层 -->
-						<view v-if="verifying || !visible" class="lh-cap-freeze" @click.stop @touchmove="onFreezeTouchMove"></view>
+						<view v-if="blocked" class="lh-cap-freeze" @click.stop @touchmove="onFreezeTouchMove"></view>
 					</view>
-				</mio-transition>
+				</mio-motion-transition>
 			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	// 验证码组件：业务页直接挂载，<Captcha ref @success> + captchaRef.open()，四端同一条路径。
-	// 压暗交给 mio-mask（页面内层 + 导航栏/tabBar 原生条带）；本组件只出全屏浮层与卡片。
-	// 文件分工：captcha-context 共享状态；captcha-platform 与 platform/ 滑切写层；captcha-card 开关与任务清理；captcha-flow 取码滑切、提交与刷新；captcha-measure 量测；captcha-drag 触摸与直驱。
-	import { MODAL_ENTER_MS, MODAL_LEAVE_MS } from '@/components/mio-transition/presets'
+	import type { MioMaskExpose } from '@/components/mio-mask/types'
+	import { transitionDurations } from '@/components/mio-motion-transition/presets'
+	import { useMioConfig } from '@/shared/mio/config/use-config'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+	import CaptchaFeedback from './captcha-feedback.uvue'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { alpha, darkPalette, lightPalette, resolveColors } from '@/utils/mio/components/color'
 	import { useFormFactor } from '@/utils/mio/form-factor'
+	import { createMotion } from '@/shared/mio/motion/index'
 	// #ifdef MP-WEIXIN
-	import { createPlatform } from './platform/mp'
-	// #endif
-	// #ifndef MP-WEIXIN
-	import { createPlatform } from './platform/app'
+	import { onMotionDrag, onMotionPan } from '@/shared/mio/motion/index'
 	// #endif
 	import { createCaptchaCard } from './captcha-card'
-	import { createCaptchaContext } from './captcha-context'
+	import { CAPTCHA_PREVIEW, createCaptchaContext } from './captcha-context'
 	import { createCaptchaDrag } from './captcha-drag'
 	import { createCaptchaFlow } from './captcha-flow'
 	import { createCaptchaMeasure } from './captcha-measure'
@@ -181,25 +162,81 @@
 	const dotBorder = computed(() => alpha(themeStore.isDark ? darkPalette.borderColor : lightPalette.emphasisBg, 0.6))
 	const themeSet = computed(() => resolveColors(props.color ?? 'primary', themeStore.isDark))
 	// 对象语法 style 绑定：bg 空串时 class 内 var(--mio-primary) 接管
-	const themeBg = computed(() : any => themeSet.value?.base ? { backgroundColor: themeSet.value.base } : {})
+	const themeBg = computed(() => themeSet.value?.base ? { backgroundColor: themeSet.value.base } : {})
 	const baseColor = computed(() : string => themeSet.value?.base ?? '')
 	const thumbIconColor = computed(() : string => themeSet.value?.solidText ?? '#ffffff')
 
 	const emit = defineEmits<{
+		/** 校验通过后通知业务页，退场结束不重复通知。 */
 		(e : 'success', id : string) : void
 	}>()
 
 	// 共享状态与各职责模块：模块之间只经 ctx 互调
-	const ctx = createCaptchaContext(props, emit)
-	ctx.platform = createPlatform(ctx)
-	ctx.card = createCaptchaCard(ctx)
+	const config = useMioConfig()
+	const reduced = useReducedMotion()
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const instant = computed(() => hidden.value || reduced.value || config.get('motion') === 'essential')
+	const ctx = createCaptchaContext(instant, emit, createMotion(), () => config.get('frameRate'))
+	ctx.card = createCaptchaCard(ctx, inject(CAPTCHA_PREVIEW, null))
 	ctx.measure = createCaptchaMeasure(ctx)
-	ctx.drag = createCaptchaDrag(ctx)
+	ctx.drag = createCaptchaDrag(ctx, hidden)
 	ctx.flow = createCaptchaFlow(ctx)
 
-	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { visible, rendered, slidePhase, captchaLoading, loadingError, type, captchaId, backgroundImage, sliderImage, concatHeight, pieceWidth, powPhase, powSuccessMsg, powFailMsg, showResult, resultOk, resultMsg, trackArr, verifying, sizeClass, optsVisible, powTrackText, TRACK_PLACEHOLDER, contentEl, powUnitEl, powFillEl, dragUnitEl, dragFillEl, sliderEl } = ctx
+	const { visible, rendered, still, slidePhase, optsHold, captchaLoading, loadingError, type, captchaId,
+		backgroundImage, sliderImage, concatHeight, pieceWidth, powPhase, dragging, showResult, resultOk,
+		resultMsg, trackArr, verifying, cardHeight, canRefresh, trackText, cardEl, contentEl, unitEl,
+		fillEl, thumbEl, powHit, panCommand, dragCommand, sliderEl } = ctx
+	const mask = shallowRef<MioMaskExpose | null>(null)
+	const settled = ref(false)
+	const maskReady = ref(false)
+	const actionsEl = shallowRef<UniElement | null>(null)
+	const showActions = computed(() => canRefresh.value || captchaLoading.value)
 
+	// 按钮常驻，退场开始时立即停用热区，折返从当前透明度继续。
+	watch([actionsEl, showActions, instant], ([node, show, skip], [previous], cleanup) => {
+		if (!node) return
+		const opacity = show ? 1 : 0
+		if (skip || node !== previous) {
+			ctx.fx.set(node, { opacity })
+			return
+		}
+		const fade = ctx.fx.to(node, { opacity, duration: 200, ease: 'ease', frameRate: ctx.frameRate() })
+		cleanup(() => fade.cancel())
+	}, { flush: 'post' })
+
+	// 新题落位后启用扫光。旧题移出或弹窗淡出时保持原字宽，避免 iOS 拉伸字形。
+	const textActive = computed(() => (visible.value || rendered.value) && !instant.value &&
+		(!optsHold.value || slidePhase.value === 'out'))
+	const pauseHint = computed(() => dragging.value || verifying.value || powPhase.value === 'mining')
+	const blocked = computed(() => !visible.value || verifying.value ||
+		(!loadingError.value && (!settled.value || optsHold.value || (type.value === 'WORD_IMAGE_CLICK' && !maskReady.value))))
+	// 图形题松手后，提示排在圆钮较宽的一侧。拖动中不读取逐帧坐标。
+	const hintStyle = computed(() => {
+		if (!verifying.value || type.value === 'POW') return ''
+		const x = trackArr.value[trackArr.value.length - 1]?.x ?? 0
+		return x <= ctx.DRAG_END / 2 ? 'left:' + (x + ctx.THUMB_SIZE) + 'px' : 'right:' + (ctx.CONTENT_WIDTH - x) + 'px'
+	})
+	const instruction = computed(() => {
+		if (type.value === 'POW') return '安全校验'
+		if (type.value === 'WORD_IMAGE_CLICK') {
+			if (showResult.value) return '安全校验'
+			return verifying.value ? '正在验证…' : '请依次点击文字'
+		}
+		if (type.value === 'ROTATE') return '拖动滑块转正图片'
+		if (type.value === 'CONCAT') return '拖动滑块对齐图片'
+		return '拖动滑块完成拼图'
+	})
+
+	// 面板中途落位时同步结束遮罩渐变，点选题也要等缩放结束再量测。
+	function finishEnter() {
+		if (!visible.value) return
+		mask.value?.setProgress(1)
+		settled.value = true
+	}
+
+	watch(visible, show => {
+		if (!show) settled.value = false
+	})
 
 	const formFactor = useFormFactor()
 	const centerStyle = computed((): string => {
@@ -232,17 +269,26 @@
 			+ 'px;right:' + (insets?.right ?? 0) + 'px'
 	})
 
-	watch(formFactor.events, () => {
-		if (!visible.value || ctx.optsHold.value || type.value !== 'WORD_IMAGE_CLICK') return
-		// 居中位置变化后，点选题要用新位置换算触点。
-		nextTick(() => {
-			if (visible.value && !ctx.optsHold.value && type.value === 'WORD_IMAGE_CLICK') {
-				ctx.measure.measureMask()
-			}
-		})
-	})
+	// 缩放和题面滑入都完成后再读坐标，窗口变化时沿用同一入口。
+	const measureReady = computed(() => visible.value && settled.value && !optsHold.value &&
+		!loadingError.value && type.value === 'WORD_IMAGE_CLICK')
+	watch([measureReady, formFactor.events, captchaId], async (_, __, cleanup) => {
+		maskReady.value = false
+		if (!measureReady.value) return
+		let stale = false
+		cleanup(() => { stale = true })
+		const session = ctx.session
+		const rect = await ctx.measure.measureMask()
+		if (stale || session !== ctx.session || !measureReady.value) return
+		if (!rect || !Number.isFinite(rect.left) || !Number.isFinite(rect.top)) {
+			loadingError.value = '验证码定位失败'
+			return
+		}
+		ctx.maskRect.left = rect.left
+		ctx.maskRect.top = rect.top
+		maskReady.value = true
+	}, { flush: 'post' })
 
-	const { slideStyleMp } = ctx.platform
 	const { open, close, finishClose } = ctx.card
 
 	// #ifdef APP || WEB
@@ -256,9 +302,10 @@
 	// #endif
 	const { refresh } = ctx.flow
 	const { onPieceLoad } = ctx.measure
-	const { onPowTouchStart, onPowTouchMove, onPowTouchEnd, onPowTouchCancel, onDragStart, onDragMove, onDragEnd, onDragCancel, onMaskTap } = ctx.drag
+	const { onDragStart, onDragMove, onDragEnd, onDragCancel, onMaskTap } = ctx.drag
 
 	// #ifdef MP-WEIXIN
+	// 由模板的 catchtouchmove 拦住背景滚动。
 	const onMaskTouchMove = () => {}
 	// #endif
 	// #ifndef MP-WEIXIN
@@ -270,6 +317,7 @@
 
 	// #endif
 
+	// 题面尚未就绪时拦截触摸。
 	const onFreezeTouchMove = (e : TouchEvent) => {
 		e.stopPropagation()
 		e.preventDefault()
@@ -285,17 +333,28 @@
 		// #endif
 	})
 
-	onUnmounted(() => {
+	onBeforeUnmount(() => {
 		ctx.session++
 		ctx.card.stopJobs()
 	})
 
+	// #ifdef MP-WEIXIN
+	defineExpose({ open, close, onMotionPan, onMotionDrag })
+	// #endif
+	// #ifndef MP-WEIXIN
 	defineExpose({ open, close })
+	// #endif
 </script>
+
+<!-- #ifdef MP-WEIXIN -->
+<script src="../../shared/mio/motion/platform/weixin/motion-drag.wxs" module="motionDrag" lang="wxs"></script>
+<script src="../../shared/mio/motion/platform/weixin/motion-pan.wxs" module="motionPan" lang="wxs"></script>
+<!-- #endif -->
 
 <style lang="scss">
 	/* 按压类（styles/press.scss） */
 	@import '@/styles/mio/press.scss';
+	@import '@/styles/mio/overflow-visible.scss';
 
 	/* 全屏浮层：拦截触摸、居中卡片；压暗交给 mio-mask，本层不画背景 */
 	.lh-cap-mask {
@@ -326,257 +385,72 @@
 		box-shadow: var(--mio-shadow-lg);
 		padding: var(--mio-gap-lg);
 		overflow: hidden;
-		transition: height 300ms ease;
-	}
-
-	.lh-cap-card--loading {
-		height: 298px;
-	}
-
-	.lh-cap-card--graphic {
-		height: 298px;
-	}
-
-	.lh-cap-card--pow {
-		height: 136px;
-	}
-
-	/* POW↔图形高度过渡：keyframes 显式起止，a/b 双 class 交替保证每次必变；播完摘除 */
-	.lh-cap-h-shrink-a {
-		animation: lh-cap-h-shrink-a 100ms ease forwards;
-	}
-
-	.lh-cap-h-shrink-b {
-		animation: lh-cap-h-shrink-b 100ms ease forwards;
-	}
-
-	.lh-cap-h-grow-a {
-		animation: lh-cap-h-grow-a 100ms ease forwards;
-	}
-
-	.lh-cap-h-grow-b {
-		animation: lh-cap-h-grow-b 100ms ease forwards;
-	}
-
-	@keyframes lh-cap-h-shrink-a {
-		from {
-			height: 298px;
-		}
-
-		to {
-			height: 136px;
-		}
-	}
-
-	@keyframes lh-cap-h-shrink-b {
-		from {
-			height: 298px;
-		}
-
-		to {
-			height: 136px;
-		}
-	}
-
-	@keyframes lh-cap-h-grow-a {
-		from {
-			height: 136px;
-		}
-
-		to {
-			height: 298px;
-		}
-	}
-
-	@keyframes lh-cap-h-grow-b {
-		from {
-			height: 136px;
-		}
-
-		to {
-			height: 298px;
-		}
 	}
 
 	/* 右上操作区：显式置顶（高于阻断层 z10），校验期间刷新/关闭仍可点 */
 	.lh-cap-opts {
 		position: absolute;
-		/* 44px 热区盒中心与 title 行中心对齐；icon 距卡片右缘 16px */
+		/* 关闭图标与标题行居中，图标右沿距卡片 16px。 */
 		top: 4px;
-		right: 4px;
+		right: 10px;
 		z-index: 20;
 		flex-direction: row;
 		align-items: center;
 		opacity: 0;
+	}
+
+	.lh-cap-opts-off {
 		pointer-events: none;
-		transition: opacity 200ms ease;
 	}
 
-	.lh-cap-opts--show {
-		opacity: 1;
-		pointer-events: auto;
-	}
-
-	/* App/Web 滑入：keyframes 插入即播（from 与静态 style 起点一致） */
-	.lh-cap-slide-in {
-		animation: lh-cap-slide-in 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-	}
-
-	@keyframes lh-cap-slide-in {
-		from {
-			transform: translateX(-288px);
-		}
-
-		to {
-			transform: translateX(0);
-		}
-	}
-
-	/* #ifdef MP-WEIXIN */
-	/* 微信端滑切位移：keyframes 声明即播（见 slideStyleMp）；from=静态起点，forwards 保终态 */
-	.lh-cap-mp-out {
-		animation: lh-cap-mp-out 300ms ease-out forwards;
-	}
-
-	.lh-cap-mp-in {
-		animation: lh-cap-mp-in 300ms ease-out forwards;
-	}
-
-	@keyframes lh-cap-mp-out {
-		from {
-			transform: translateX(0);
-		}
-
-		to {
-			transform: translateX(288px);
-		}
-	}
-
-	@keyframes lh-cap-mp-in {
-		from {
-			transform: translateX(-288px);
-		}
-
-		to {
-			transform: translateX(0);
-		}
-	}
-	/* #endif */
-
-	/* 点击热区容器（icon 本体不带事件） */
+	/* 相邻图标中心相距 32px，保留 44px 点击高度，热区在中线分开。 */
 	.lh-cap-opts-btn {
-		width: 44px;
-		height: 44px;
-		/* uvue view 默认 flex-direction: column，水平偏移须显式 row */
+		width: var(--mio-hit-size-compact);
+		height: var(--mio-hit-size);
 		flex-direction: row;
 		align-items: center;
-		/* 44px 热区盒重叠 12px，重叠带按刷新处理（z 序刷新在上）；icon 盒内居中 */
 		justify-content: center;
-		margin-right: -12px;
-		z-index: 1;
-	}
-
-	.lh-cap-opts-btn--end {
-		margin-right: 0;
-		z-index: 0;
 	}
 
 	.lh-cap-opts-icon {
-		font-size: 20px;
-		color: var(--mio-fourth-color);
-	}
-
-	/* 中央区（loading / POW 结果） */
-	.lh-cap-zone {
-		flex: 1;
-		justify-content: center;
-		align-items: center;
+		font-size: var(--mio-icon-lg);
+		color: var(--mio-tertiary-color);
 	}
 
 	.lh-cap-zone-text {
+		width: 100%;
 		margin-top: var(--mio-gap-sm);
-		font-size: 14px;
-		color: var(--mio-secondary-color);
+		--mio-text-sm: 14px;
+		--mio-leading-sm: 19px;
 	}
 
 	.lh-cap-error {
 		flex: 1;
 		justify-content: center;
 		align-items: center;
+		--mio-text-sm: 14px;
+		--mio-leading-sm: 19px;
 	}
 
-	.lh-cap-error-text {
-		font-size: 14px;
-		color: var(--mio-danger);
-	}
-
-	/* POW */
 	/* 内容裁切层：padding 内缘裁切，层级高于切换 loading(z1) */
 	.lh-cap-clip {
 		flex: 1;
 		position: relative;
 		z-index: 2;
+	}
+
+	.lh-cap-clipping {
 		overflow: hidden;
 	}
 
-	.lh-cap-pow {
+	.lh-cap-content {
 		flex: 1;
-		transition: transform 300ms ease-out;
 	}
 
-	/* 轨道结果彩带：从左向右铺满，文案铺满后淡入；右端 20px 圆头与轨道右端圆弧贴合 */
-	.lh-cap-ribbon {
-		position: absolute;
-		top: 0;
-		left: 0;
-		height: 40px;
-		width: 0;
-		border-radius: 0 20px 20px 0;
-		justify-content: center;
-		align-items: center;
-		animation: lh-cap-ribbon 250ms ease-out forwards;
-	}
-
-	.lh-cap-ribbon-ok {
-		background-color: var(--mio-success);
-	}
-
-	.lh-cap-ribbon-no {
-		background-color: var(--mio-danger);
-	}
-
-	.lh-cap-ribbon-text {
-		font-size: var(--mio-text-sm);
-		color: #ffffff;
+	.lh-cap-prep {
 		opacity: 0;
-		animation: lh-cap-ribbon-text 300ms ease 250ms forwards;
 	}
 
-	@keyframes lh-cap-ribbon {
-		from {
-			width: 0;
-		}
-
-		to {
-			width: 288px;
-		}
-	}
-
-	@keyframes lh-cap-ribbon-text {
-		to {
-			opacity: 1;
-		}
-	}
-
-	/* 图形类 */
-	.lh-cap-graphic {
-		flex: 1;
-		transition: transform 300ms ease-out;
-	}
-
-	/* 刷新滑切：位移全程 setProperty 直驱+transition；起点=容器静态 style 属性 -288 */
-
-	/* 层级（低→高）：卡片背景 < 切换 loading(z1) < 验证码内容模块(z2)——滑出/滑入的内容从 loading 上层划过 */
 	.lh-cap-switch-loading {
 		position: absolute;
 		top: 0;
@@ -587,14 +461,9 @@
 		z-index: 1;
 		justify-content: center;
 		align-items: center;
-		z-index: 15;
 	}
 
 	.lh-cap-tip {
-		font-size: 15px;
-		font-weight: bold;
-		color: var(--mio-secondary-color);
-		/* 上与左右=padding 16，下 12（内容总高不变） */
 		margin: 0 0 var(--mio-gap-md) var(--mio-gap-xs);
 	}
 
@@ -612,7 +481,7 @@
 	.lh-cap-image-wrap {
 		width: 288px;
 		height: 180px;
-		border-radius: 6px;
+		border-radius: var(--mio-radius-sm);
 		overflow: hidden;
 		position: relative;
 	}
@@ -630,12 +499,14 @@
 		overflow: hidden;
 	}
 
-	/* 平铺条：双图并排首尾相接，translateX(x-288) 滚动 */
+	/* 平铺条的起点交给布局，和圆钮共用同一段位移。 */
 	.lh-cap-concat-strip {
+		position: absolute;
+		left: -288px;
+		top: 0;
 		flex-direction: row;
 		width: 576px;
 		height: 180px;
-		transform: translateX(-288px);
 	}
 
 	.lh-cap-concat-img {
@@ -670,43 +541,11 @@
 		height: 180px;
 	}
 
-
-
-	/* 结果横条（图形类，图片区底部）：层级高于点选序号/蒙层与阻断层；自然态=上滑动画起点 */
-	.lh-cap-status {
-		position: absolute;
-		left: 0;
-		bottom: 0;
-		width: 288px;
-		height: 24px;
-		justify-content: center;
-		align-items: center;
-		z-index: 11;
-		transform: translateY(24px);
-		animation: lh-cap-status-up 200ms ease-out forwards;
-	}
-
-	@keyframes lh-cap-status-up {
-		to {
-			transform: translateY(0);
-		}
-	}
-
-	.lh-cap-status-ok {
-		background-color: var(--mio-success);
-	}
-
-	.lh-cap-status-no {
-		background-color: var(--mio-danger);
-	}
-
-	.lh-cap-status-text {
-		font-size: 12px;
-		color: #ffffff;
-	}
-
 	/* 点选蒙层与序号气泡 */
 	.lh-cap-click-mask {
+		/* #ifdef WEB */
+		cursor: pointer;
+		/* #endif */
 		position: absolute;
 		top: 0;
 		left: 0;
@@ -736,81 +575,63 @@
 		width: 288px;
 		height: 40px;
 		margin-top: var(--mio-gap-md);
+		position: relative;
+	}
+
+	.lh-cap-track-clip {
+		width: 100%;
+		height: 100%;
 		border-radius: var(--mio-radius-full);
 		background-color: var(--mio-active-bg);
 		position: relative;
 		overflow: hidden;
 	}
 
-	/* 一体拖动元素：圆钮容器兼触摸热区（色带已分层到文案下），translateX 与色带同值直驱 */
 	.lh-cap-unit {
 		position: absolute;
 		top: 0;
 		left: 0;
-		width: 328px;
+		width: 40px;
 		height: 40px;
-		transform: translateX(-288px);
 	}
 
-	/* 色带层：轨道直接子节点、文案下层，延伸至圆钮右缘下；初始藏轨道左外，与圆钮同值直驱 */
-	.lh-cap-track-fill {
+	.lh-cap-hit {
 		position: absolute;
 		top: 0;
 		left: 0;
+		width: 40px;
+		height: 40px;
+		/* #ifdef WEB */
+		touch-action: none;
+		user-select: none;
+		cursor: grab;
+		/* #endif */
+	}
+
+	/* 用 left 定位底色，避免 iOS 把静态 translateX 和 Motion 位移叠加。 */
+	.lh-cap-track-fill {
+		position: absolute;
+		top: 0;
+		left: -288px;
 		width: 328px;
 		height: 40px;
 		background-color: var(--mio-primary);
 		opacity: 0.5;
 		border-radius: 0 20px 20px 0;
-		transform: translateX(-288px);
 	}
 
 	.lh-cap-unit-thumb {
-		position: absolute;
-		top: 0;
-		left: 288px;
 		width: 40px;
 		height: 40px;
 		border-radius: var(--mio-radius-full);
+		background-color: var(--mio-primary);
 		justify-content: center;
 		align-items: center;
 	}
 
-	.lh-cap-thumb-button {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 40px;
-		height: 40px;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		border-radius: var(--mio-radius-full);
-		background-color: var(--mio-primary);
-	}
-
-	/* #ifdef MP-WEIXIN || WEB */
-	.lh-cap-thumb-button::after {
-		border: none;
-	}
-	/* #endif */
-
 	.lh-cap-unit-thumb-icon {
-		font-size: 18px;
+		font-size: var(--mio-icon-base);
 		color: rgba(255, 255, 255, 0.9);
-	}
-
-	.lh-cap-track-text {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 288px;
-		height: 40px;
-		line-height: 40px;
-		text-align: center;
-		font-size: var(--mio-text-sm);
-		/* 色带划过时文字压在半透明主题色上，用次级灰保对比（fourth 灰叠色带上对比度 1.03 近隐形） */
-		color: var(--mio-secondary-color);
 	}
 
 	/* 校验阻断层 */

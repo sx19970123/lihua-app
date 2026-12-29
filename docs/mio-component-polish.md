@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨。接下来核对[第九批菜单与预览](#第九批-菜单与预览)的组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
+**[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。接下来核对[第九批菜单与预览](#第九批-菜单与预览)的组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
 01～17 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
 
@@ -483,13 +483,17 @@
 | 32 [`sheet`](../components/mio-sheet/mio-sheet.uvue) · [`floating-panel`](../components/mio-floating-panel/mio-floating-panel.uvue) | 手势仲裁、拖动中改档、头部量测、键盘避让与[示例列表分组](#各组件的分隔线待办) | Motion 轨道、跟手、回弹与必要动效 | 两种面板各自动效，卡片边距与圆角 | [待验证](#弹层与提示) · Codex-Sheet · 2026-12-29 |
 | 33 [`sheet-stack`](../components/mio-sheet-stack/mio-sheet-stack.uvue) | 多层返回、触摸拦截和非顺序移除 | 层间联动和中断 | 叠开时改间距、显式 0 与撤销 | [待验证](#弹层与提示) · Codex-Sheet · 2026-12-29 |
 | 34 [`tooltip`](../components/mio-tooltip/mio-tooltip.uvue) | 贴边保持外壳位置、滚动回切缓冲、悬停等待、静止量测降频 | [尖端回弹](#tooltip-文字提示)、中途重开和离页清理 | [8 项配置](./mio-tooltip.md#应用与局部配置)，支持动态撤销 | [待验证](#弹层与提示) · Codex-Tooltip · 2026-12-29 |
-| 35 [`transition`](../components/mio-transition/mio-transition.uvue) | 盘点剩余调用方 | 迁出旧显隐路径后再评估退役 | 先核对保留范围 | [待核对](#动效与反馈) |
+| 35 [`transition`](../components/mio-transition/mio-transition.uvue) | 正式调用方已迁完，保留原版对照和安装兼容 | [验证码](../components/captcha/index.uvue)改用 MotionTransition、Motion 与 Text | 继承公共动效和刷新率偏好 | [待验证](#动效与反馈) · Codex-Transition · 2026-12-29 |
 
 **[面板配置](./mio-ui.md#应用与局部配置)**　[回归用例](../scripts/mio-tests/sheet.mjs)覆盖应用、平台、局部与实例配置的覆盖和撤销、兄弟隔离、手势中切换动效与单次事件。切换同心卡片边距时，左右与底边在同一次渲染更新，随后再量正文。完整动效保留原有阻尼，必要动效下拖动跟手，开合与松手用 140ms 缓出。各端进度见[五端记录](#弹层与提示)。
 
 **面板收尾**　横划或拖回按下位置不会展开露头。拖动、入场或退场时改档保留当前可见高度，同轮传入新目标只通知最终落位。离页时取消拖动和待执行量测，已提交的开合直接落位。返回后按新窗口复核尺寸。未入栈的 Sheet 不创建拦截层。
 
-**批末联测**　复测抽屉滚动与拖动交接、键盘避让、逐层返回和关闭入口。另测提示锚点移动、边界避让和离页清理。核对[验证码弹窗](../components/captcha/index.uvue)和[原版动效对照](../pages/component/motion/reference.uvue)的旧引用，迁移并回归前保留 Transition。
+**批末联测**　复测抽屉滚动与拖动交接、键盘避让、逐层返回和关闭入口。另测提示锚点移动、边界避让和离页清理。在登录和注册页复测验证码弹窗退场中重开、刷新后旧响应晚到、验证通过与点选位置。
+
+**验证码显隐与反馈**　[弹窗](../components/captcha/index.uvue)使用 `modal` 预设。遮罩在入场时开始渐变，面板落位后补齐进度，完整退场前保留拦截。点选题等待面板和题面都落位再读坐标。[轨道提示](../components/captcha/captcha-feedback.uvue)用 Text 整句显示，题面落位后每 1.8 秒扫光一次，按住时文字固定，进度直接更新。滑动题在色带铺满后淡入结果，点字题在图片底部整条上移。[离线示例](../pages/component/captcha.uvue)覆盖五种题型和异常重试。滑块、色带和图片共用位移，[换题与回弹](./mio-motion.md#验证码)由 Motion 驱动。换题与关闭作废旧请求和计时。[专项回归](../scripts/test-captcha.mjs)用 `node --test scripts/test-captcha.mjs` 运行。
+
+2026-12-29，HBuilderV 5.41 通过五端工程编译。Web 用独立示例和本地模拟响应检查五种题型、窄屏深色、刷新、失败重试、减动、窗口变化与快速折返。iOS 27.2 模拟器加载原生 Motion 复测五种离线题型，逐帧核对换题、提示揭示、拖动色带和结果淡入，并用标准基座对照脚本回退。真实接口和真机联测待补。
 
 #### Tooltip 文字提示
 
@@ -808,7 +812,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
 | [`ripple`](#ripple-按压反馈) | iOS 27.2 模拟器明暗主题按压和恢复通过，待真机 | Android 15 模拟器原生对照和组件按压通过，待真机 | 字节码编译通过，待运行 | Edge 159 触摸、鼠标、滑动取消与明暗切换通过 | 编译和模拟宿主逻辑层检查通过，待视图层实测 |
-| `transition` | 待 | 待 | 待 | 待 | 待 |
+| [`transition` 迁移](#第八批-弹层与提示) | 编译通过 | 编译通过 | 编译通过 | Edge 模拟响应通过 | 编译通过 |
 | [`motion-transition`](#motiontransition-显隐过渡) | 模拟器通用时钟、UIKit 回归通过 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 显隐、折返与偏好切换通过 | 编译和逻辑层提交对照通过，待运行 |
 | [`collapse`](#collapse-折叠容器) | 模拟器收展、折返与嵌套通过 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 159 明暗主题、嵌套与减少动效通过 | 开发者工具动态高度、折返与嵌套通过，待真机 |
 | `resize-transition` | 待 | 待 | 待 | 待 | 待 |

@@ -1,21 +1,28 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="验证码 Captcha" desc="集成拼图、拼接、旋转、点选文字与 POW 工作量证明，支持动态主色" badge="业务与工具" />
+		<demo-header title="验证码 Captcha" desc="五种题型都能离线体验，也可以连接后台验证。" badge="业务组件" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
-				<mio-card title="主题色配置与校验" :extra="selectedColorStr">
-					<text class="demo-hint captcha-hint-top">通过 color 属性切换滑块、进度条与点选圆点的主题配色，亮暗色板自动派生。</text>
-
+				<mio-card title="离线调试" :extra="demoResult">
+					<mio-segmented v-model="topic" :options="topics" />
 					<view class="demo-prop-group">
-						<text class="demo-prop-label">选择主题色（color）</text>
-						<mio-tag-group v-model="selectedColor" :options="colorOptions" size="small" round />
+						<text class="demo-prop-label">模拟响应</text>
+						<mio-tag-group v-model="response" :options="responses" size="small" round :show-check="false" />
 					</view>
-
+					<text class="demo-hint">{{ demoTip }}</text>
 					<view class="demo-mt-lg">
-						<mio-button text="打开验证码弹窗" :color="selectedColorStr" round block @click="openCaptcha" />
+						<mio-button :text="'打开' + current.label + '示例'" :color="selectedColorStr" round block @click="openDemo" />
 					</view>
+				</mio-card>
 
+				<mio-card title="主题色" :extra="selectedColorStr">
+					<mio-tag-group v-model="selectedColor" :options="colorOptions" size="small" round />
+					<text class="demo-hint">离线和在线共用滑块、色带与点选标记的配色。</text>
+				</mio-card>
+
+				<mio-card title="在线验证" extra="需要后台">
+					<mio-button text="请求在线验证码" :color="selectedColorStr" variant="outlined" round block @click="openOnline" />
 					<view class="demo-status-bar">
 						<text class="demo-status-text">校验状态：{{ captchaResult }}</text>
 						<mio-tag :text="verified ? '已通过' : '待验证'" :color="verified ? 'success' : 'default'" size="small" round />
@@ -27,7 +34,7 @@
 						<text class="demo-status-text">背景行 {{ row }}</text>
 					</view>
 					<view class="demo-mt-lg">
-						<mio-button text="打开验证码测试滚动" :color="selectedColorStr" round block @click="openCaptcha" />
+						<mio-button text="用离线示例测试滚动" :color="selectedColorStr" round block @click="openDemo" />
 					</view>
 					<view v-for="row in 12" :key="row + 10" class="captcha-scroll-row">
 						<text class="demo-status-text">背景行 {{ row + 10 }}</text>
@@ -43,6 +50,8 @@
 
 <script setup lang="ts">
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
+	import { CAPTCHA_PREVIEW, type CaptchaPreview } from '@/components/captcha/captcha-context'
+	import { createPreview, responses, topics, type DemoType } from './captcha/demo'
 	import Captcha from '@/components/captcha/index.uvue'
 
 	const colorOptions = [
@@ -55,10 +64,37 @@
 	const selectedColor = ref<TagGroupValue>('#b48d4d')
 	const selectedColorStr = computed<string>(() => String(selectedColor.value ?? 'primary'))
 
-	const captchaRef = ref<any>(null)
-	const verified = ref<boolean>(false)
-	const captchaResult = ref<string>('尚未验证')
-	const openCaptcha = () => {
+	const captchaRef = ref<{ open: () => void } | null>(null)
+	const topic = ref<DemoType>('SLIDER')
+	const response = ref<TagGroupValue>('normal')
+	const current = computed(() => topics.find(item => item.value === topic.value) ?? topics[0])
+	const demoResult = ref('无需联网')
+	watch([topic, response], () => { demoResult.value = '无需联网' })
+	const demoTip = computed(() => {
+		if (response.value === 'retry') return '首次加载会失败，点击提示即可重新加载。'
+		if (response.value === 'fail') return '第一次提交会失败，自动换题后再试一次。'
+		if (response.value === 'slow') return '提交后等待 1.6 秒，可在等待时刷新或关闭。'
+		return current.value.tip
+	})
+
+	// 只在此页面提供，弹窗打开时取一次，刷新时保留原题型和响应方式。
+	let preview : CaptchaPreview | null = null
+	provide(CAPTCHA_PREVIEW, () => preview)
+	const openDemo = () => {
+		const label = current.value.label
+		preview = createPreview(topic.value, String(response.value), () => {
+			demoResult.value = label + '已通过'
+		})
+		demoResult.value = '无需联网'
+		captchaRef.value?.open()
+	}
+
+	const verified = ref(false)
+	const captchaResult = ref('尚未验证')
+	const openOnline = () => {
+		preview = null
+		verified.value = false
+		captchaResult.value = '尚未验证'
 		captchaRef.value?.open()
 	}
 	const onCaptchaSuccess = (id: string) => {

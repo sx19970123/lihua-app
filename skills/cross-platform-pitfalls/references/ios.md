@@ -22,6 +22,8 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 另将一排节点从窗口下方 148px 移至下方 32px，再移至窗口内 80px，沿原路返回。用实际节点坐标复核位置。在此嵌套滚动区，设置 64px 提前量的 Icon 和 Text 到 32px 处仍未进入，和零缓冲的 Swiper、ProgressCircle 一样，在移入窗口后恢复。[Android 同一用例](android.md#541-滚动区的相交边界)中提前量生效。不要把预热距离当作精确触发位置。真机、多层裁切和其他系统版本待测。
 
+2026-12-29，同版本、同模拟器。[验证码浮层](../../../components/captcha/captcha-feedback.uvue)里的 Text 开始揭示后很快显示整行，扫光同时消失。观察器首报相交比例为 0，目标矩形宽高都为 0，实际节点量到 288 × 17px，位于窗口内。仅保留原生节点或延迟订阅都复现。[可见性跟踪](../../../shared/mio/progress/visibility.ts)在 iOS 收到这类首报时断开观察器，复用现有的节点量测。尺寸正常的离屏首报仍有效。[换文回归](../../../scripts/mio-tests/text-switch.mjs)覆盖揭示、扫光与停播清理。加载原生 Motion 的模拟器逐帧确认首开和刷新都有揭示，真机待测。
+
 ## 升到 5.41 后普通列表页失去边缘回弹
 
 2026-12-27，iPhone 17e 模拟器，iOS 27.2，Vapor 字节码。用 Xcode 读取首页原生滚动容器的 `bouncesVertically`，HBuilder V 5.38.2026112503-alpha 为开，5.41.2026122701-alpha 为关。[普通列表](../../../pages/component/list.uvue)用页面滚动，5.41 的 [pages.json 页面配置](https://doc.dcloud.net.cn/uni-app-x/collocation/pagesjson.html)中 `bounces` 默认关闭。无 Mio 的测试页也能复现，页内独立的 [scroll-view](https://doc.dcloud.net.cn/uni-app-x/component/scroll-view.html) 和 [list-view](https://doc.dcloud.net.cn/uni-app-x/component/list-view.html) 默认仍开启回弹。
@@ -274,8 +276,12 @@ HBuilderV 5.38.2026112503-alpha，基座 5.38.101138，Vapor 字节码。独立�
 
 ## 位移和外观不同步
 
-两种现象均来自 iOS 模拟器，需区分目标层。
+以下现象来自 iOS 模拟器，需区分目标层。
 
+- **同一层同时有关键帧和过渡。** 2026-12-29，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17e / iOS 27.2。迁移前验证码的 `transform` 同时有 300ms 的过渡和关键帧。只移植关键帧曲线 `[.16, 1, .3, 1]` 时，100ms 已移过约 260px。用同一张 288px 的离线拼图录制原版，手动刷新和失败换题在滑入 100、150、250、300ms 时分别露出约 89、149、245、265px。[Motion 版](../../../components/captcha/captcha-flow.ts)只用这些读数校准滑入曲线。换题时旧题向右移出，新题从左侧进入。[回归测试](../../../scripts/test-captcha.mjs)对照这些位置并核对首开和刷新。实机仍需复测。
+- **平移时切换扫光文字的布局。** 同一环境下，旧题滑出时关闭 `shimmer` 会从字宽切到整行宽，录屏中原生字形被横向拉宽。[提示文字](../../../components/captcha/index.uvue)保留原排版至旧题卸载，新题落位再扫光。检查刷新和关闭的中间帧。
+
+- **静态平移与原生位移重复。** 2026-12-29，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17e / iOS 27.2。验证码拖动时只有圆钮移动，松手才显示色带。样式预置 `translateX(-288px)`，原生 Motion 再从 −288px 起步时，图层实际左缘为 −576px。脚本回退没有重复偏移。[色带与拼接图](../../../components/captcha/index.uvue)改用 `left` 定位，[Motion](../../../components/captcha/captcha-drag.ts)只写和圆钮一致的 0 至 248px。用原生插件录屏复测拼图、拼接、旋转和纯滑动，色带在拖动期间连续跟随。标准基座复测拼图与纯滑动，真机待测。
 - **阴影留在原地。** 直接改带 `box-shadow` 的图层变换，内容移动而阴影未跟随。移动外层容器，阴影放在内部。检查大幅移动时的阴影、圆角、裁切和命中区域。见[首轮接入](../../../docs/mio-motion.md#2026-12-17--第一条播放链路)。
 - **开关滑钮变宽时回跳。** Vapor 布局可能重置容器位移。此处移动内层绘制节点，外层负责尺寸。普通开关测拖开、拖关和竖滑让位，带文字的开关走通用手势作对照。见[首版联动回归](../../../docs/mio-motion.md#首版联动回归)。
 

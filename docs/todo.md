@@ -118,7 +118,8 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 ### 并行验证与专项收尾
 
-- [ ] 迁移[验证码](../components/captcha/index.uvue)的弹窗和遮罩时长。确认所有正式调用方完成回归后再评估 `mio-transition` 的兼容与退役。
+- [x] [验证码弹窗](../components/captcha/index.uvue)与遮罩时长已迁至 MotionTransition，[换题、拖动和结果色带](./mio-motion.md#验证码)接入 Motion，文字反馈接入 Text。[专项回归](../scripts/test-captcha.mjs)和五端编译通过。
+- [ ] 在登录和注册页联测真实验证码的快速重开、失败刷新、点选位置、回弹重抓与系统取消。旧版 `mio-transition` 保留给原版对照和已安装应用，移除前确认兼容范围。
 - [ ] 重编 iOS 真机基座，对照[裁剪原生接管与通用时钟](./mio-motion.md#ios-原生联动验证)，检查连续镜像、切比例、末帧、换图和导出。另对照默认遮罩与同一时间线的同步性和成本。复核原版遮罩点击和抽屉层序，检查玻璃、键盘、返回手势和 tabBar。
 - [ ] 在移动浏览器和微信真机上验证滚动让位、松手重抓、后台恢复与低端设备帧间隔。区分 WXS 视图层跟手和强制兼容的逻辑层样式写入。
 - [ ] Android 补测高刷屏、旧版系统和发布构建，继续检查滑块按下与松手阶段的帧开销。鸿蒙节点接入和交接结果见[五端方案](./mio-motion-scene.md#五端执行与回退)。
@@ -182,7 +183,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 ### 开发顺序与工期
 
-截至 2026-12-29，前 31 项已完成首轮打磨。[第八批](./mio-component-polish.md#第八批-弹层与提示)的 Sheet、FloatingPanel 与 SheetStack 一起推进。[34 Tooltip](./mio-component-polish.md#tooltip-文字提示) 已完成首轮打磨。批末联测后核对[菜单与预览](./mio-component-polish.md#第九批-菜单与预览)。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
+截至 2026-12-29，前 31 项已完成首轮打磨。[第八批](./mio-component-polish.md#第八批-弹层与提示)的 Sheet、FloatingPanel 与 SheetStack 一起推进。[34 Tooltip](./mio-component-polish.md#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。批末联测后核对[菜单与预览](./mio-component-polish.md#第九批-菜单与预览)。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
 
 保留原有 60 个组件的 15 批编号。首发打磨其中 57 个，第 9 批的 PopoverTrigger 提前与 Popover 联测。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
@@ -204,7 +205,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 | [14 单选与复选](./mio-component-polish.md#第十四批-单选与复选) | Checkbox、CheckboxGroup、Radio、RadioGroup | 先核对独立选项，再检查组约束和表单值回写 |
 | [15 输入与编辑](./mio-component-polish.md#第十五批-输入与编辑) | Input、CodeInput、Stepper | 集中检查输入、焦点和提交，衔接 Form 与 FormItem |
 
-旧过渡组件的检查排在调用方之后。第 8 批核对验证码弹窗和显隐对照，第 11 批核对 Tree 的高度通知与 Menu 的收展。迁移和回归完成前保留原路径，详见[动效分工](./mio-component-motion.md#存量动画怎么迁)。
+旧过渡组件的检查排在调用方之后。第 8 批已迁移验证码弹窗，保留显隐对照，第 11 批核对 Tree 的高度通知与 Menu 的收展。迁移和回归完成前保留原路径，详见[动效分工](./mio-component-motion.md#存量动画怎么迁)。
 
 ### 重点完善
 

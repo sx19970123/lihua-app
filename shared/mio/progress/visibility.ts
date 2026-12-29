@@ -92,6 +92,11 @@ function observeApp(owner: ComponentPublicInstance, selector: string, buffer: nu
 				if (closed) return
 				const ratio = entry?.intersectionRatio
 				if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) return fail()
+				// #ifdef APP-IOS
+				// Vapor 浮层内的可见节点首报可能是全零矩形，改用实际节点量测，避免误停正在播放的动效。
+				const box = entry.boundingClientRect
+				if (timeout != null && ratio === 0 && box?.width === 0 && box.height === 0) return fail()
+				// #endif
 				stopWaiting()
 				report(ratio > 0)
 			})

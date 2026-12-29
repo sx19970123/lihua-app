@@ -266,7 +266,7 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 | 2 · [Slider](#slider-基线与真机对照) 与 Switch | 怎样让把手、色条和读数保持同步，又避免按像素通知业务？ | 两者共用 [Motion 跟手与数值轨道](#首版联动回归)，包括双把手、渐变、插槽和异步开关。待真机复测触摸、滚动和重抓 |
 | 3 · [狸花番研部划卡示例](./mio-motion-swipe-deck.md) | 一次斜拖能否同步驱动多个节点，并在松手时选出唯一方向？ | 两张占位卡和方向提示同步变化。命中只飞出一次，未命中或取消则回位。验证到此结束 |
 
-**可并行。** iOS、移动 Web 和微信可以集中做一次真机对照。验证码的弹窗和遮罩时长迁移可单独推进。重编 iOS 真机基座，在[显隐对照页](../pages/component/motion-transition.uvue)复核遮罩、玻璃、抽屉和快速折返，保留 Modal、Calendar 中途重开的事件回归。
+**可并行。** iOS、移动 Web 和微信可以集中做一次真机对照。验证码已迁移，待在登录和注册页复核点选、刷新与退场重开。重编 iOS 真机基座，在[显隐对照页](../pages/component/motion-transition.uvue)复核遮罩、玻璃、抽屉和快速折返，保留 Modal、Calendar 中途重开的事件回归。
 
 **平台验证。** Android 已完成[首轮验证](#android-真机验证)。鸿蒙已完成[插件入口、节点写入、取消与恢复验证](#鸿蒙真机验证)。通用规则跑通后，优先用 iOS 和微信检查执行端联动，Web 对照指针输入。用 Slider 的相同输入评估低端 Android 原生增强，并复测鸿蒙的不同系统版本。批量迁移前单列发布依赖、各平台已测能力与未覆盖项。
 
@@ -336,7 +336,24 @@ Metal 计时到命令缓冲执行完成，Canvas 计时到 `putImageData` 返回
 - iOS 模拟器分别安装标准版和 Lite。标准版用内置样图验证旋转、镜像、复原和 4∶3 裁剪，导出 300 × 225 图片并核对方向。头像模式跳过入场，取消后可再次打开。Lite 另验证拖角归中、切换比例和镜像导出。
 - iPhone 17 三倍屏模拟器上，旧版头像指定 512 时文件为 513 × 513，小数布局的文件为 511 × 511。2026-12-27 复测后改为[校验成品像素](../components/mio-image-cropper/core/export-file.ts)，仅在尺寸有偏差时校正，头像返回值与文件均为 512 × 512。
 
-连点验证和测试入口见[连续动画接管](#连续动画接管)。正式调用方中仅[验证码](../components/captcha/index.uvue)仍使用 `mio-transition`。原组件保留用于对照。
+连点验证和测试入口见[连续动画接管](#连续动画接管)。
+
+## 验证码
+
+应用侧[验证码](../components/captcha/index.uvue)沿用 `mio-motion-transition` 的 `modal` 预设。右上角操作区用 Motion 在 200 毫秒内淡入或淡出，刷新与关闭图标中心相距 32px。
+
+[首次打开和换题](../components/captcha/captcha-flow.ts)共用一段滑入，按[迁移前的 iOS 录屏](../skills/cross-platform-pitfalls/references/ios.md#位移和外观不同步)校准。题面在左侧准备 32 毫秒，由 Motion 用 380 毫秒从 −288px 滑到原位。首次打开纯滑动题时，卡片同时用 300 毫秒收高。换题时旧题向右滑出 300 毫秒，同时请求新题。旧题完全移出后，新题再从左侧滑入。跨题型时先用 100 毫秒调高，保留 20 毫秒间隔。滑出后请求仍未返回才显示加载提示，滑入落位后开放操作。关闭、换题和卸载都会停止原来的手势和动画。
+
+- [POW](../components/captcha/captcha-drag.ts) 用 `scene.pan` 绑定滑块与色带。未到末端松手时用 200 毫秒缓动归位，中途可以从当前帧继续拖动。减少动效时改用 `bindDrag`，松手或取消直接归位。只有拖满后正常松手才开始验证。
+- 图形题根据实际触摸或 Web 鼠标事件记录位移和时间，同一运动值驱动滑块、色带和图块。旋转从 0 到 360 度，对应 248px 行程。取消时清空未完成的轨迹，回弹帧不进入校验数据。点选题在面板与题面均落位后量测。
+- [轨道提示](../components/captcha/captcha-feedback.uvue)整句随题面滑入，落位后每 1.8 秒扫光一次。点字题的标题直接切换。拖动时暂停扫光，提示固定居中，半透明色带从下方滑过。圆钮和题面各层允许溢出，轨道底色单独裁切。松手后，校验提示留在圆钮较宽的一侧。公共 `motion` 和 `frameRate` 偏好沿用最近的配置。
+- 滑动题先用 250 毫秒横向铺满色带，随后文字用 300 毫秒整句淡入。点字题的底色和文字一起从图片底部上移 24px，用时 200 毫秒。成功显示「验证成功」，从收到结果起 1000 毫秒后关闭。失败显示重试提示或接口返回的原因，1200 毫秒后换题。
+
+[验证码示例页](../pages/component/captcha.uvue)默认离线。选拼图、拼接、旋转、点字或滑动后，打开示例即可操作。支持首次失败、慢响应和加载失败，重新打开时恢复初始条件。[本地题面](../pages/component/captcha/demo.ts)按插画位置或点选顺序判断，POW 只演示滑动。离线示例不请求接口、不启动计算、不发业务 `success` 事件。在线联调请点「请求在线验证码」。
+
+2026-12-29，运行 `node --test scripts/test-captcha.mjs` 验证[交互与中断](../scripts/test-captcha.mjs)。HBuilderV 5.41 五端编译通过。用本地数据在 Web 验证鼠标、触控、POW 回弹重抓和减少动效。iPhone 17e / iOS 27.2 模拟器加载工程原生 Motion 插件复测五种题型、不同主题色、明暗模式和异常重试。录屏复核[彩带跟手](../skills/cross-platform-pitfalls/references/ios.md#位移和外观不同步)、[轨道提示和扫光](../skills/cross-platform-pitfalls/references/ios.md#541-嵌套滚动的相交首报和提前量)。缺少渐变能力时保留静态提示。微信完成模板编译、WXS 与脚本回退测试。真机和真实接口上的登录、注册仍需联测。
+
+旧组件只用于[显隐对照](../pages/component/motion-transition.uvue)、[调试页原版](../pages/component/motion/reference.uvue)、[实验弹窗](../laboratory/motion/legacy-modal.uvue)和现有安装兼容。
 
 ## 开发记录
 

@@ -1,0 +1,142 @@
+<template>
+	<view class="lh-cap-feedback" :class="image ? 'lh-cap-feedback-image' : ''">
+		<view v-if="!image && !result" class="lh-cap-track-text" :style="hintStyle">
+			<mio-text :text="hint" size="sm" color="secondary" align="center"
+				effect="shimmer" :active="active && !pauseHint" />
+		</view>
+		<!-- 滑动题先铺满底色，再淡入文字。点字题将整条结果一起上移。 -->
+		<template v-if="result">
+			<view ref="band" class="lh-cap-band" :flatten="false" :style="bandStyle"
+				:class="[image ? '' : 'lh-cap-ribbon', !still && !landed ? 'lh-cap-pending' : '']" />
+			<view ref="caption" class="lh-cap-result" :flatten="false" :class="!still && !landed ? 'lh-cap-pending' : ''">
+				<mio-text :text="result" size="sm" color="#ffffff" align="center" overflow="ellipsis" />
+			</view>
+		</template>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { createMotion, type Playback } from '@/shared/mio/motion/index'
+	import { useMioConfig } from '@/shared/mio/config/use-config'
+	import { darkPalette, lightPalette, readableColorOn } from '@/utils/mio/components/color'
+	import { useMioTheme } from '@/utils/mio/theme'
+
+	const props = withDefaults(defineProps<{
+		/** 滑动提示与校验进度。 */
+		hint?: string
+		/** 图形题校验时为滑块留出空间。 */
+		hintStyle?: string
+		/** 结果为空时隐藏色带。 */
+		result: string
+		/** 成功或失败的背景色。 */
+		ok: boolean
+		/** 点选题在图片底部显示结果。 */
+		image?: boolean
+		/** 按住时固定文字，校验和进度直接更新。 */
+		pauseHint?: boolean
+		/** 当前题目是否可播放文字动效。 */
+		active: boolean
+		/** 本题是否跳过自动位移。 */
+		still: boolean
+	}>(), { hint: '', hintStyle: '' })
+
+	const theme = useMioTheme()
+	const bandStyle = computed(() => {
+		const palette = theme.isDark ? darkPalette : lightPalette
+		return { backgroundColor: props.ok ? readableColorOn(palette.success, '#ffffff') : palette.dangerSolid }
+	})
+
+	const config = useMioConfig()
+	const fx = createMotion()
+	const band = shallowRef<UniElement | null>(null)
+	const caption = shallowRef<UniElement | null>(null)
+	const landed = ref(false)
+	let playing : Playback | undefined
+
+	// 两个节点共用一条时间线，减动或离页时一起落位。
+	watch(band, node => {
+		playing?.cancel()
+		landed.value = false
+		if (!node) return
+		const done = () => {
+			playing = undefined
+			landed.value = true
+		}
+		const text = caption.value
+		if (!text || props.still || !props.active) return done()
+		try {
+			const line = fx.timeline({
+				frameRate: config.get('frameRate'), onComplete: done, onCancel: done, onError: done
+			})
+			if (props.image) {
+				line.fromTo([node, text], { y: 24, opacity: 1 }, { y: 0, opacity: 1, duration: 200, ease: 'ease-out' })
+			} else {
+				line.fromTo(node, { x: -288, opacity: 1 }, { x: 0, opacity: 1, duration: 250, ease: 'ease-out' })
+					.fromTo(text, { opacity: 0 }, { opacity: 1, duration: 300, ease: 'ease' })
+			}
+			const job = line.play()
+			if (job.state === 'running') playing = job
+			else done()
+		} catch {
+			done()
+		}
+	}, { flush: 'post' })
+
+	watch(() => props.still || !props.active, skip => {
+		if (skip) playing?.finish()
+	})
+	onBeforeUnmount(() => fx.dispose())
+</script>
+
+<style lang="scss" scoped>
+	.lh-cap-feedback {
+		position: absolute;
+		left: 0;
+		bottom: 0;
+		width: 100%;
+		height: 40px;
+		overflow: hidden;
+		justify-content: center;
+		pointer-events: none;
+	}
+
+	.lh-cap-feedback-image {
+		height: 24px;
+		z-index: 11;
+		--mio-text-sm: 12px;
+	}
+
+	.lh-cap-track-text {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		justify-content: center;
+	}
+
+	.lh-cap-band {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	.lh-cap-result {
+		position: absolute;
+		left: var(--mio-gap-md);
+		right: var(--mio-gap-md);
+		top: 0;
+		bottom: 0;
+		justify-content: center;
+	}
+
+	.lh-cap-ribbon {
+		border-radius: 0 20px 20px 0;
+	}
+
+	.lh-cap-pending {
+		opacity: 0;
+	}
+</style>

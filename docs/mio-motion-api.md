@@ -97,7 +97,7 @@ onBeforeUnmount(() => fx.dispose())
 
 Mio UI 的[公开动效预设](./mio-motion.md#动效组件的公开范围)只保留 `mio-motion-transition`。滑块联动、开关形变、树节点收展等由各组件内部编排。使用这些组件的页面无需额外包裹动效标签。
 
-[`mio-motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) 已加入 Mio UI 发布清单，供 [Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 共用。可在「组件 → 基础 → 显隐过渡」与原版对照。单独构建的 Motion 包只提供引擎及对应平台实现。
+[`mio-motion-transition`](../components/mio-motion-transition/mio-motion-transition.uvue) 已加入 Mio UI 发布清单，供 [Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue)、[ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 和应用侧的[验证码](../components/captcha/index.uvue)共用。可在「组件 → 基础 → 显隐过渡」与原版对照。单独构建的 Motion 包只提供引擎及对应平台实现。
 
 ```vue
 <mio-motion-transition :show="visible" name="modal"
@@ -575,4 +575,4 @@ fx.to(amount, { value: 90, duration: 380, ease: 'outCubic' })
 1. 场景统一用 `s.bind`。保留单轴 `bindDrag` 和自绘 `effect`。Slider 和 Switch 共用的受控跟手、数值轨道与裁剪器的连续轨道属于组件内部实现。
 2. 同一节点的变换由一个任务独占，冲突取消旧任务整组。终态重播再次调用 `play()`。单位为毫秒、逻辑 px 和度。
 3. 显隐组件默认让面板和遮罩分别播放。把遮罩数值轨道加入同一时间线时整组走通用时钟。需要共享进度的独立节点可以用 `fx.scene`。
-4. `mio-transition` 保留到验证码迁移及回归完成。多指缩放、滚动源和鸿蒙不同系统版本的表现留待后续验证。
+4. 正式调用方已迁完。旧版 `mio-transition` 仍随包提供，供历史应用兼容和原版对照使用。多指缩放、滚动源和鸿蒙不同系统版本的表现留待后续验证。

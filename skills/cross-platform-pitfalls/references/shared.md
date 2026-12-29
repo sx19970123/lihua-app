@@ -112,6 +112,6 @@ Edge 159、iPhone 17e 模拟器 iOS 27.2 和微信开发者工具 3.18.1 对照�
 2026-11 [验证码](../../../components/captcha/index.uvue)旧场景。保留当时的边界，其他组件按现用引擎重新验证。这里的时序和尺寸不作为全局动画参数。
 
 - **iOS / Android Vapor。** 当时插入节点的 `backwards` 和 `both` 没能遮住自然终态，使用静态起点配合 `@keyframes` 和 `forwards`。同一动画类复挂可能不重播，重复的高度动画使用两组等价类交替。宽高过渡通过类、样式绑定和 `setProperty` 均曾未触发，显式起止关键帧可用。父层动画期间子层过渡也曾失效，高度变化与滑入串行。
-- **Android 新节点。** 首绘后短时间改值可能无过渡，动态类或样式首帧还可能晚到。静态起点避免先闪终态。[滑入](../../../components/captcha/captcha-flow.ts)在换数据和解码图片后延迟挂动画类，历史对照用了 `nextTick` 加 32ms。[滑出](../../../components/captcha/platform/app.ts)直接写位移。旧 `dialogPage` 中调用 `uni.requestAnimationFrame` 曾白屏，原因未确认，不外推到普通页面。微信分支见[微信验证码](weixin.md)。
+- **Android 新节点。** 首绘后短时间改值可能无过渡，动态类或样式首帧还可能晚到。静态起点避免先闪终态。旧版滑入在换数据和解码图片后延迟挂动画类，历史对照用了 `nextTick` 加 32ms。滑出直接写位移。现用[换题流程](../../../components/captcha/captcha-flow.ts)等待 Motion 完成通知。旧 `dialogPage` 中调用 `uni.requestAnimationFrame` 曾白屏，原因未确认，不外推到普通页面。微信分支见[微信验证码](weixin.md)。
 - **只适用于此卡片。** 位移用 288px 内容宽度，裁切层限制可见范围。图形实高 297px，旧 296px 盒曾裁掉轨道，图形和加载态用 298px，POW 用 136px。原叠放顺序为背景、切换加载、内容裁切、交互阻挡、结果、操作。复测快速刷新、切换类型和中途取消，检查旧任务与旧回调。
 - **验证边界。** 早期关于鸿蒙关键帧可用性的预测未在此场景得到验证。鸿蒙收展另有[普通视图的真机对照](harmony.md)。

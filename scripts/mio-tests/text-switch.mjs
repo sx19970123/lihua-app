@@ -343,6 +343,46 @@ test('Text 高频输入后只恢复一条扫光，切换主题或关闭活动状
     assert.equal(frames.size, 0)
 })
 
+test('iOS 浮层内首报全零时复测可见文字，揭示与扫光不中断，停播后释放量测', async t => {
+    const original = globalThis.uni
+    let report, closed = 0, reads = 0
+    globalThis.uni = {
+        ...original,
+        getWindowInfo: () => ({ windowWidth: 390, windowHeight: 753 }),
+        createIntersectionObserver: () => ({
+            relativeToViewport() { return this },
+            observe(selector, notify) { assert.equal(selector, '.mio-text-switch'); report = notify },
+            disconnect() { closed++ }
+        })
+    }
+    t.after(() => { globalThis.uni = original })
+    const { state, change, labels, tick, frames, props } = await switching(t, { text: '', shimmer: true }, 'APP-IOS')
+    state.viewport.value.getBoundingClientRectAsync = async () => {
+        reads++
+        return { top: 462, left: 51, width: 288, height: 17 }
+    }
+    await change('向右拖动完成验证')
+    report({ intersectionRatio: 0, boundingClientRect: { width: 0, height: 0 } })
+    await tick(190)
+    assert.equal(closed, 1)
+    assert.equal(reads, 1)
+    const label = labels[0].values
+    const mask = label['mask-position'], light = label['background-position']
+    assert.ok(mask && light)
+    await tick(170)
+    assert.notEqual(label['mask-position'], mask)
+    assert.notEqual(label['background-position'], light)
+    await tick(500)
+    assert.equal(label['mask-position'], undefined)
+    assert.ok(label['background-position'])
+    props.active = false
+    await flush()
+    const stopped = reads
+    await tick(1000)
+    assert.equal(frames.size, 0)
+    assert.equal(reads, stopped)
+})
+
 for (const platform of ['APP-IOS', 'APP-ANDROID', 'APP-HARMONY']) {
     test('Text ' + platform + ' 挂载无任务，渐显只在当前绘制层上运行，结束后还原', async t => {
         const { change, tick, state, labels, frames, texts } = await switching(t, {}, platform)
