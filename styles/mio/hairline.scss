@@ -1,0 +1,15 @@
+/* 分组结构线和贴着分隔线绘制的反馈层共用同一条边。 */
+$mio-hairline: 0.5px;
+$mio-hairline-size: var(--mio-hairline-size, #{$mio-hairline});
+$mio-hairline-cut: 1px - $mio-hairline;
+
+@mixin mio-horizontal-hairline {
+	/* #ifdef APP */
+	height: $mio-hairline-size;
+	/* #endif */
+	/* #ifdef WEB || MP-WEIXIN */
+	/* 浏览器可能把小数高度取整。先定位到整像素，再从上边裁出细线。 */
+	height: 1px;
+	clip-path: inset(0 0 $mio-hairline-cut);
+	/* #endif */
+}

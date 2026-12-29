@@ -1,9 +1,10 @@
-import { nextTick, onBeforeUnmount, onMounted, onUpdated, shallowReactive, shallowRef, watch, type ComputedRef, type Slots } from 'vue'
-import type { ListContext, ListFeedback, ListLine } from '@/shared/mio/list-context'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, shallowReactive, shallowRef, watch, type ComputedRef, type ShallowRef, type Slots } from 'vue'
+import type { ListContext, ListLine } from '@/shared/mio/list-context'
 import type { ListRow } from './rows'
 
 interface DividerOptions {
 	variant: ListContext['variant']
+	background: ListContext['background']
 	dataMode: ComputedRef<boolean>
 	virtual: ComputedRef<boolean>
 	prefix: string
@@ -12,13 +13,15 @@ interface DividerOptions {
 	slots: Slots
 }
 
-type Press = { silent: boolean, below?: ListLine, position?: number, timer?: ReturnType<typeof setTimeout>, cancel: () => void }
+type Press = { position?: number, cancel: () => void }
 
-/** 分隔线归属下方的行。只登记已挂载的行，按下时才关联相邻两条线。 */
-export function useListDividers({ variant, dataMode, virtual, prefix, getRows, sourceKey, slots }: DividerOptions) {
+/** 只登记已挂载的行，换序时仅更新首行的默认顶线。 */
+export function useListDividers({ variant, background, dataMode, virtual, prefix, getRows, sourceKey, slots }: DividerOptions) {
 	const content = shallowRef<UniElement | null>(null)
 	const lines = new Map<UniElement | ListLine, ListLine>()
 	const presses = new Map<ListLine, Press>()
+	const explicitCount = shallowRef(0)
+	const hasExplicitDivider = computed(() => explicitCount.value > 0)
 	const firstId = prefix + '0'
 	let mounted = false
 	let scheduled = false
@@ -32,10 +35,9 @@ export function useListDividers({ variant, dataMode, virtual, prefix, getRows, s
 		if (line) line.first = true
 	}
 
-	/** 换序时只核对正在按压的行和实际首行。虚拟行以原数组的第一个锚点为准。 */
+	/** 虚拟行以原数组的第一个锚点为准。 */
 	function syncLines() {
 		if (!mounted || !lines.size) return
-		if (presses.size) for (const [line, press] of presses) link(line, press)
 		// #ifndef MP-WEIXIN
 		if (content.value) {
 			let container: UniElement | null = content.value
@@ -66,123 +68,47 @@ export function useListDividers({ variant, dataMode, virtual, prefix, getRows, s
 		})
 	}
 
-	// #ifndef MP-WEIXIN
-	/** 不越过插槽里的其他内容块。虚拟行只看本单元和下一单元。 */
-	function nextElement(element: UniElement) {
-		let sibling = element.nextElementSibling
-		// #ifdef APP
-		// iOS Vapor 可能没有兄弟节点接口。挂载顺序在换序和回收后不可靠。
-		if (sibling === undefined) {
-			const children = element.parentElement?.children
-			if (!children) return
-			const index = children.indexOf(element)
-			if (index < 0) return
-			sibling = children[index + 1]
+	/** 只跟踪数据行尚未结束的触点，换源或复用时撤销旧操作。 */
+	function track(line: ListLine, cancel?: () => void) {
+		if (!cancel) {
+			presses.delete(line)
+			return
 		}
-		// #endif
-		if (sibling || !virtual.value) return sibling
-		const cell = element.parentElement
-		let below = cell?.nextElementSibling
-		// #ifdef APP
-		if (cell && below === undefined) {
-			const id = cell.getAttribute('id')
-			if (!id?.startsWith(prefix)) return
-			below = uni.getElementById(prefix + (Number(id.slice(prefix.length)) + 1))
-		}
-		// #endif
-		return below?.children[0]
-	}
-	// #endif
-
-	/** 只在按下或已有按压需要重新关联时查找邻行。 */
-	function next(line: ListLine, press: Press) {
-		if (line.direct) return
-		// #ifndef MP-WEIXIN
-		if (line.row.value) {
-			const below = nextElement(line.row.value)
-			return below ? lines.get(below) : undefined
-		}
-		// #endif
-		// 微信没有同步兄弟节点。仅按下时在已挂载行中找一次，记住插槽位置。
-		const entries = lines.values()
-		let position = 0
-		for (const entry of entries) {
-			if (entry === line) {
-				// 插槽可以混排标题或其他内容，此时行的登记序号不能当作数据下标。
-				press.position = lines.size === getRows().length ? position : undefined
-				return entries.next().value
+		if (!dataMode.value || line.direct) return
+		const press: Press = { cancel }
+		// #ifdef MP-WEIXIN
+		// 微信以窗口位置复用插槽。混排时行序号不能当作数据下标。
+		if (lines.size === getRows().length) {
+			let position = 0
+			for (const entry of lines.values()) {
+				if (entry === line) {
+					press.position = position
+					break
+				}
+				position++
 			}
-			position++
 		}
-	}
-
-	/** 连续按相邻行时，共用的顶线由最后结束的反馈恢复。 */
-	function restore(line?: ListLine) {
-		if (!line || presses.get(line)?.silent === false) return
-		for (const other of presses.values()) if (other.below === line) return
-		line.hidden = false
-	}
-
-	/** 只在相邻行真正改变时移交它的顶线。 */
-	function link(line: ListLine, press: Press) {
-		if (press.silent) return
-		const below = next(line, press)
-		const previous = press.below
-		if (previous === below) return
-		press.below = below
-		restore(previous)
-		if (below) below.hidden = true
-	}
-
-	/** 释放本次按压占用的两条线和保留计时。 */
-	function release(line: ListLine) {
-		const press = presses.get(line)
-		if (!press) return
-		if (press.timer != null) clearTimeout(press.timer)
-		presses.delete(line)
-		if (press.silent) return
-		restore(press.below)
-		restore(line)
-	}
-
-	/** 松手跟随原生按压保留时间，取消和自绘按压立即恢复。 */
-	function feedback(line: ListLine, phase: ListFeedback, stay: number, cancel: () => void) {
-		if (phase === 'track' && (!dataMode.value || line.direct)) return
-		if (phase === 'cancel' && !presses.size) return
-		if (phase === 'end' && stay > 0) {
-			const press = presses.get(line)
-			if (press) press.timer ??= setTimeout(() => release(line), stay)
-			return
-		}
-		release(line)
-		if (phase !== 'start' && phase !== 'track') return
-		const press: Press = { cancel, silent: phase === 'track' }
+		// #endif
 		presses.set(line, press)
-		if (press.silent) {
-			// #ifdef MP-WEIXIN
-			next(line, press)
-			// #endif
-			return
-		}
-		line.hidden = true
-		link(line, press)
 	}
 
-	/** 复用前解除上下两边的关联，旧触点不能改变新内容。 */
+	/** 释放被回收的首行及其触点。 */
 	function recycle(line: ListLine) {
 		if (first === line) setFirst()
-		if (!presses.size && !line.hidden) return
-		release(line)
-		if (!line.hidden) return
-		for (const press of presses.values()) if (press.below === line) press.below = undefined
-		line.hidden = false
+		presses.delete(line)
 	}
 
 	/** 在行的生命周期中登记和清理，无须为全量数据创建分隔线状态。 */
-	function useLine(row: ListLine['row']) {
+	function useLine(row: ShallowRef<UniElement | null>, explicit: () => boolean) {
 		// 内置只读文本行直接按下标绘制，沿用同一份行偏好。
 		if (dataMode.value && !slots.item) return
-		const line = shallowReactive<ListLine>({ row, first: false, hidden: false })
+		// 默认关线时仍可单行开启。只计已挂载的显式顶线，换序不依赖登记顺序。
+		watch(explicit, (enabled, _, cleanup) => {
+			if (!enabled) return
+			explicitCount.value++
+			cleanup(() => { explicitCount.value-- })
+		}, { immediate: true })
+		const line = shallowReactive<ListLine>({ first: false })
 		// #ifdef WEB
 		if (!virtual.value) line.direct = true
 		// #endif
@@ -196,7 +122,7 @@ export function useListDividers({ variant, dataMode, virtual, prefix, getRows, s
 			lines.set(key, line)
 			// #ifdef MP-WEIXIN
 			// 投影进来的行可以比列表晚挂载。
-			if (lines.size === 1 || presses.size) syncLines()
+			if (lines.size === 1) syncLines()
 			// #endif
 			// #ifndef MP-WEIXIN
 			if (mounted && virtual.value && !first) reuse()
@@ -206,7 +132,7 @@ export function useListDividers({ variant, dataMode, virtual, prefix, getRows, s
 			recycle(line)
 			lines.delete(key)
 			// #ifdef MP-WEIXIN
-			if (!first || presses.size) syncLines()
+			if (!first) syncLines()
 			// #endif
 		})
 		return line
@@ -236,7 +162,7 @@ export function useListDividers({ variant, dataMode, virtual, prefix, getRows, s
 		// #endif
 		// #ifndef MP-WEIXIN
 		// 原生单元换序时可能只移动节点，不触发复用。
-		if (!virtual.value || (!presses.size && current[0]?.key === previous[0]?.key)) return
+		if (!virtual.value || current[0]?.key === previous[0]?.key) return
 		reuse()
 		// #endif
 	}, { flush: 'post' })
@@ -248,6 +174,6 @@ export function useListDividers({ variant, dataMode, virtual, prefix, getRows, s
 	// #ifdef APP
 	onUpdated(() => { if (!virtual.value) syncLines() })
 	// #endif
-	const group: ListContext = { variant, useLine, feedback, recycle, reuse }
+	const group: ListContext = { variant, background, hasExplicitDivider, useLine, track, recycle, reuse }
 	return { content, group }
 }

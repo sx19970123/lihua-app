@@ -21,6 +21,9 @@ const DEFAULT_MAX_HEIGHT = 210
 export type TreeBake = {
 	// 可见行数（空态显隐与容器高度的来源）
 	visibleCount : ComputedRef<number>
+	// 收展、筛选后实际可见的首尾，供按压层和底线判断边界。
+	firstVisibleKey : Ref<string | null>
+	lastVisibleKey : Ref<string | null>
 	// 容器高度：收起方向与行同曲线补间，展开方向立即到位
 	targetHeight : ComputedRef<number>
 	containerHeight : Ref<number>
@@ -38,6 +41,8 @@ export type TreeBake = {
 
 // 根据展开与筛选状态生成行样式，维护滚动区高度。
 export const createTreeBake = (ctx : TreeContext) : TreeBake => {
+	const firstVisibleKey = ref<string | null>(null)
+	const lastVisibleKey = ref<string | null>(null)
 	// 状态烘焙：写入 state 字段，模板纯属性读。
 	// prevShownMap 为上次的可见快照：与快照相反的行挂动画变体类，稳态不挂 animation
 	let prevShownMap = new Map<string, boolean>()
@@ -74,10 +79,15 @@ export const createTreeBake = (ctx : TreeContext) : TreeBake => {
 		const now = Date.now()
 		// 本遍是否给行挂了动画变体类
 		let animated = false
-		// 第一遍（正序）：可见性/箭头/标题分段 + 首可见行 + class 烘焙
-		let seenBefore = false
+		// 同一遍记录可见首尾，按压时无需再遍历节点。
+		let first: string | null = null
+		let last: string | null = null
 		ctx.allStates.value.forEach(state => {
 			state.shown = set.has(state.key)
+			if (state.shown) {
+				if (first == null) first = state.key
+				last = state.key
+			}
 			state.arrowCls = state.hasChildren && (isFiltering || expanded.has(state.key))
 				? 'mio-tree-arrow-open' : ''
 			// 标题分段：首命中三段式（多命中只点亮第一处；未命中=整段）
@@ -91,11 +101,6 @@ export const createTreeBake = (ctx : TreeContext) : TreeBake => {
 				state.segHit = ''
 				state.segAfter = ''
 			}
-			// 首可见行不上探（上探会伸出滚动区顶被裁）
-			state.firstVisible = !seenBefore && state.shown
-			if (state.shown) {
-				seenBefore = true
-			}
 			// class：可见性刚变的行挂动画变体类并记下保持截止时刻；保持期内沿用现有 class，过了保持期才挂稳态类
 			const wasShown = prevShownMap.get(state.key) ?? state.shown
 			if (state.shown !== wasShown) {
@@ -105,19 +110,11 @@ export const createTreeBake = (ctx : TreeContext) : TreeBake => {
 			} else if (now >= state.animUntil) {
 				state.nodeCls = state.shown ? 'mio-tree-node' : 'mio-tree-node mio-tree-node-collapsed'
 			}
-			state.hitCls = 'mio-tree-hit' + (state.firstVisible ? ' mio-tree-hit-first' : '')
 			nextShown.set(state.key, state.shown)
 		})
 		prevShownMap = nextShown
-		// 第二遍（倒序）：底线——本行可见且之后仍存在可见行才显示（末个可见行下方无线；过滤态同样成立）
-		let seenAfter = false
-		for (let i = ctx.allStates.value.length - 1; i >= 0; i--) {
-			const state = ctx.allStates.value[i]
-			state.showLine = seenAfter
-			if (state.shown) {
-				seenAfter = true
-			}
-		}
+		firstVisibleKey.value = first
+		lastVisibleKey.value = last
 		if (animated) {
 			scheduleRebake()
 		}
@@ -193,5 +190,6 @@ export const createTreeBake = (ctx : TreeContext) : TreeBake => {
 		tick()
 	}
 
-	return { visibleCount, targetHeight, containerHeight, scrollHeight, cancelRebake, tweenRows, setRowsNow, stopTween }
+	return { visibleCount, firstVisibleKey, lastVisibleKey, targetHeight, containerHeight, scrollHeight,
+		cancelRebake, tweenRows, setRowsNow, stopTween }
 }

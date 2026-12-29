@@ -18,16 +18,11 @@ export interface TreeState {
 	level: number
 	parentIndex: number
 	hasChildren: boolean
-	// 行可见性（烘焙中间量：cls/showLine/firstVisible 都由它派生）与箭头朝向类
+	// 行可见性与箭头朝向类
 	shown: boolean
 	arrowCls: string
-	// 行底分隔线显隐（末个可见行下方无线，含过滤态；同样烘焙）
-	showLine: boolean
-	// 首个可见行（上方无线，hit 不上探；过滤态重算）
-	firstVisible: boolean
-	// 行/按压块的完整 class（模板纯读；x 端仅单类选择器）
+	// 行可见性和收展动画的完整 class
 	nodeCls: string
-	hitCls: string
 	// 行动画变体类的保持截止时刻（Date.now 毫秒时间戳）：早于它不切回稳态类；0=没有在保持
 	animUntil: number
 	// 标题三段（命中段高亮；非过滤态 segBefore=整段、其余空串）

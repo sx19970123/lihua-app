@@ -18,8 +18,8 @@ export const createTreeModel = (ctx : TreeContext) : TreeModel => {
 			const index = out.length
 			const children = item.children
 			out.push({item, key: item.key, level, parentIndex, hasChildren: children != null && children.length > 0,
-				shown: true, arrowCls: '', showLine: false, firstVisible: false,
-				nodeCls: 'mio-tree-node', hitCls: 'mio-tree-hit', animUntil: 0, segBefore: '', segHit: '', segAfter: ''})
+				shown: true, arrowCls: '', nodeCls: 'mio-tree-node',
+				animUntil: 0, segBefore: '', segHit: '', segAfter: ''})
 			if (children != null && children.length > 0) buildStates(children, level + 1, out, index)
 		})
 	}

@@ -5,7 +5,7 @@
  * 覆盖触区底色时，本文件需要放在触区原有背景规则之后。
  */
 
-/* 行级（树行/列表行） */
+/* 普通行级。与分隔线重合的行由 row-press.scss 补充。 */
 .mio-pressed-row {
 	background-color: $press-row;
 }

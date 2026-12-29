@@ -14,7 +14,7 @@ function output(path, value) {
 
 const header = '// 由 npm run theme 生成，取色规则见 color.ts。\n'
 function css(palette, indent) {
-    const skip = ['subtleBg', 'insetPress', 'blockPress', 'rowRippleColor']
+    const skip = ['subtleBg', 'insetPress', 'blockPress', 'dividerPress', 'rowRippleColor']
     const tokens = Object.entries(palette).filter(([key]) => !skip.includes(key)).map(([key, value]) => {
         const name = key.replace(/[A-Z]/g, char => '-' + char.toLowerCase())
         return indent + '--mio-' + name + ': ' + value + ';'
@@ -34,10 +34,12 @@ output('styles/mio/theme-colors.generated.scss', header + scope + css(lightPalet
     '\n\t--mio-active-opacity: 0.5;\n\t--mio-mask: rgba(0, 0, 0, 0.35);\n}\n' +
     '@media (prefers-color-scheme: dark) {\n\t' + scope + css(darkPalette, '\t\t') + '\n\t}\n}\n')
 let press = header
-for (const level of ['row', 'block', 'inset']) {
+for (const level of ['row', 'block', 'inset', 'divider']) {
     press += '$press-' + level + ': ' + lightPalette[level + 'Press'] + ';\n'
     press += '$press-' + level + '-dark: ' + darkPalette[level + 'Press'] + ';\n'
 }
+press += '$press-divider-tint: ' + lightPalette.rowDividerColor + ';\n'
+press += '$press-divider-tint-dark: ' + darkPalette.rowDividerColor + ';\n'
 output('styles/mio/theme-press.generated.scss', press)
 
 function nativeTheme(palette, dark) {

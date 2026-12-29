@@ -53,7 +53,12 @@
 			</view>
 
 			<mio-list title="资料卡">
-				<template #extra><text class="mio-t-sm mio-c-tertiary">仅自己可见</text></template>
+				<template #extra>
+					<mio-space align="center" gap="sm">
+						<text class="mio-t-sm mio-c-tertiary">仅自己可见</text>
+						<mio-switch v-model="privateProfile" size="small" />
+					</mio-space>
+				</template>
 				<mio-list-item title="林小满" description="城市漫游爱好者" :hover="false">
 					<template #icon><mio-avatar text="满" :size="44" /></template>
 					<template #value><mio-tag text="创作者" color="purple" size="small" round /></template>
@@ -101,6 +106,7 @@
 	const clicks = ref(0)
 	const last = ref('')
 	const autoUpdate = ref(true)
+	const privateProfile = ref(true)
 	const expanded = ref(false)
 	const intro = '用照片记录下班路上的风景。从沿河的旧街出发，经过几家亮着灯的小店，赶在日落前走到桥上。'
 

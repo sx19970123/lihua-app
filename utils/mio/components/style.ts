@@ -1,6 +1,14 @@
 import { normalizeStyle } from 'vue'
 import type { StyleValue } from 'vue'
 
+// #ifdef APP
+/** 原生布局分别取整两端坐标。把半像素对齐到最近的物理像素，避免顶线和底线粗细不同。 */
+export function hairlineSize(): string | undefined {
+	const ratio = uni.getWindowInfo?.()?.pixelRatio ?? 0
+	return ratio > 0 && Number.isFinite(ratio) ? Math.max(1, Math.round(0.5 * ratio)) / ratio + 'px' : undefined
+}
+// #endif
+
 // 将字符串、对象或数组形式的样式归一化为可绑定的对象。
 export function normalizeStyleObject(style: StyleValue): Record<string, string | number> {
 	const normalized = normalizeStyle([style])

@@ -571,6 +571,7 @@ function themePalette(dark : boolean) {
     const textSurface = dark ? surface : pageBg
     const border = neutral('#e2e3e4', 22)
     const rowRipple = neutral(divider, 16)
+    const dividerOpacity = dark ? 0.09 : 0.07
     const secondaryActiveBg = neutral('#d8dadd', 29)
     // 阴影档位只描述扩散范围、方向和浓度。两套主题共用几何尺寸。
     const shadow = (geometry : string, lightAlpha : number, darkAlpha : number) =>
@@ -590,7 +591,9 @@ function themePalette(dark : boolean) {
         shadowMd: shadow('0 0 12px', 0.15, 0.45),
         shadowLg: shadow('0 0 16px', 0.16, 0.5),
         shadowUpSm: shadow('0 -4px 16px', 0.12, 0.36),
-        borderColor: border, rowDividerColor: alpha(foreground, dark ? 0.09 : 0.07),
+        borderColor: border, rowDividerColor: alpha(foreground, dividerOpacity),
+        // 默认行底色上预合成一次，分隔线与按压底色重叠时保持同色。
+        dividerPress: mix(surface, foreground, dividerOpacity * 100),
         // 荧光标记和行内代码都透出页面、卡片或玻璃的底色。
         markBg: alpha(warning, dark ? 0.24 : 0.22), codeBg: alpha(foreground, dark ? 0.12 : 0.06),
         // 选中底色透出下方材质，按下时只加深底色。
