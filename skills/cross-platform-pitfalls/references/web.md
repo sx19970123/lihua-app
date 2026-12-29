@@ -2,6 +2,18 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 按住菜单行时清空选项，退场只剩空面板
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，独立安装包，macOS 无头 Edge 159，375 × 790。打开有 3 行选项的 [ButtonMenu](../../../components/mio-button-menu/mio-button-menu.uvue)，用鼠标按住首行，再用 `splice(0)` 原地清空选项。只保留 `computed` 上一次计算结果时，Vapor 退场仍有 3 行，VDOM 从面板还高 156px、透明度仍为 1 的那一帧开始就只剩 0 行。直接赋值空数组或松开后再测容易漏掉。
+
+[手势监听](../../../components/mio-menu/core/menu-gesture.ts)可能在渲染前同步求值，最近一次计算的布局还未显示。[菜单导航](../../../components/mio-menu/core/navigation.ts)在渲染完成后记录布局引用，退场期间沿用这份布局，重新打开读取当前选项。两种渲染模式逐帧复测，3 行都保留到面板移除，松手没有提交选择。另有[按住时换源并禁用、反向打开和迟到结果回归](../../../scripts/mio-tests/submenus.mjs)。移动浏览器真机待测。
+
+## ContextMenu 撤下预览插槽后仍有空白浮层
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，独立安装包，macOS 无头 Edge 159，390 × 844 模拟触摸。长按打开 [ContextMenu](../../../components/mio-context-menu/mio-context-menu.uvue)，只切换 `<template v-if="showPreview" #preview>`。通过 `onBeforeUpdate` 判断插槽是否存在时，VDOM 能恢复原卡，Vapor 发行版的预览内容消失后原卡仍隐藏，菜单和遮罩继续显示。
+
+让自绘 Popover 的 `v-if` 直接读取 `slots.preview != null`，由卸载流程释放请求。两种渲染模式均复测撤下插槽、再次长按、恢复插槽后换卡重开。原卡恢复，已展示的菜单只发一次 `close`，无插槽时没有打开。此处判断整个具名插槽是否存在，插槽内的数据为空时由调用方同步清空菜单选项。移动浏览器真机待测。
+
 ## 外部类设置的圆角在长按浮起时消失
 
 2026-12-29，HBuilderV 5.41.2026122701-alpha，Mio UI 独立安装，Web VDOM 和 Vapor 发行版，macOS 无头 Edge 159，375 × 790 模拟触摸。给 [PopoverTrigger](../../../components/mio-popover-trigger/mio-popover-trigger.uvue) 的 `root-class` 设置 `border-radius: 24px` 和 `overflow: hidden`。外壳的默认作用域规则可能覆盖调用方的裁剪。即便静止时已正确裁剪，浮起后内层仍读到 `0px` 和 `visible`。同样的规则改用 `root-style` 则正常。
@@ -112,7 +124,25 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM 发行版，样式隔离 2。指定 `root-class`、`root-style` 或 `#action` 时，行内容使用自绘按压层并关闭原生 `hover-class`。仅处理触摸事件会漏掉鼠标和笔的按压。
 
-[按压处理](../../../components/mio-list-item/core/press.ts)在非触摸指针按下时同步驱动自绘层和相邻分隔线，松手、离开或取消后立即还原。无头 Chrome 复测鼠标按住带底色的行，按压层生效，上下线的不透明度均为 0。笔事件和取消路径由[组件测试](../../../scripts/mio-tests/list.mjs)覆盖，真实手写笔待验。
+[行按压处理](../../../utils/mio/components/row-press.ts)在非触摸指针按下时驱动自绘层，松手、离开或取消后立即还原。无头 Chrome 复测鼠标按住带底色的行，按压层生效。2026-12-29，HBuilderV 5.41.2026122701-alpha，Edge VDOM 和 Vapor 复测 Tree 子行的鼠标按压和选中。笔事件和取消路径由 [List](../../../scripts/mio-tests/list.mjs) 和 [Tree](../../../scripts/mio-tests/press-feedback.mjs) 测试覆盖，真实手写笔待验。
+
+## 按住树行时窗口失焦仍然高亮
+
+2026-12-30，HBuilderV 5.41.2026122701-alpha，无头 Chrome 的 VDOM 和 Vapor 发行版。按住 Tree 子行，向窗口派发 `blur`，两端的反馈层仍为 `rgb(237, 237, 237)`。仅处理指针移出和抬起无法覆盖窗口失焦。
+
+[usePointerPress](../../../utils/mio/components/pointer-press.ts) 在有效按下时绑定窗口失焦监听，松开、取消和卸载时解除。Card、List 与 Tree 共用。复测失焦后树行恢复透明，折返和失焦不会补发点击。触控笔通过脚本验证，实体笔待测。
+
+## ListItem 滑动取消后仍显示按压色
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，样式隔离 2，macOS 无头 Edge 159，375px 宽触摸仿真。按住普通行，水平移出 16px，在松手前取色。Web VDOM 的原生按压类仍在生效，同优先级的行底色规则若排在 `.mio-pressed-none` 之后，取消时就会继续显示按压色。Web Vapor 同场景未复现。
+
+[行按压样式](../../../styles/mio/row-press.scss)把分组行底色放在取消规则之前。[ListItem](../../../components/mio-list-item/mio-list-item.uvue) 复测 VDOM、Vapor 明暗主题，移出后行底色立即恢复，分隔线全程保留。移动浏览器待测。
+
+## 半像素分隔线显示为整像素或按压时加深
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，macOS 无头 Chrome，Web VDOM 和 Vapor。List 和 Tree 直接用 `height: 0.5px`，布局量测为 0.5px，2 倍屏截图却占 2 个物理像素。改用 1px 高的元素，从顶边或底边用 `clip-path: inset(...)` 裁出 0.5px 后只占 1 个物理像素。
+
+在 1 倍和 3 倍屏，若实底延伸部分也用相同裁切，线和高亮的半透明边缘会叠加。浅色主题下重合处为 `#f1f1f1`，两端为 `#f6f6f6`。[行按压样式](../../../styles/mio/row-press.scss)仅在按下的实底延伸处用同一位置的两个渐变色标生成硬边遮罩。复测 1 至 4 倍屏、明暗主题，分隔线与按压两端衔接一致，滑动取消后恢复原色。移动 Safari 与微信真机待测。
 
 ## 图形验证码能触摸，鼠标拖动或点字没有反应
 
@@ -147,6 +177,20 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 同一环境下，默认 CountDown 和冷却按钮各一个，连同四个 CountTo 反复卸载再挂载 10 轮，原先两种页面回调各从 6 个增至 66 个。三种组件复用上面的标记后始终各一个。复测切换浏览器标签页、跳转、后台挂载和返回时同步更换截止时间，隐藏时不结算，已替换的旧目标不再触发完成。未测移动 Safari 和设备功耗。
 
 2026-12-25，补测页面被覆盖后才挂载第一个实例。Web 和 [iOS 模拟器](ios.md#运行中切换作用域插槽和按钮加载状态)注册 `onPageShow` 都会立即回调一次。先读页面栈再注册会把隐藏标记重置成可见，导致后台提前通知。改为注册后再查一次页面栈，只有所属页在栈内且上方有其他页面时才判定被覆盖。Web 另读 `document.hidden`。页面返回前 `change`、`finish` 和按钮冷却完成次数都为 0，返回后各为 1。
+
+## Web Vapor 重挂浮层后页面回调失效
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，样式隔离 2.0，macOS 无头 Edge 159。ButtonMenu、ContextMenu 和 PopoverTrigger 同页，20 个触发器和 3 个浮层反复挂卸 10 轮。VDOM 的隐藏和显示回调各累积到 254 个。Vapor 在首次注册的子组件卸载时移除了回调，页面缓存仍在，重挂后尺寸和返回回调都为 0，按返回无法收起按钮菜单。
+
+Web 端把[页面实例](../../../utils/mio/components/page-hooks.ts)作为钩子注册目标。[显隐](../../../shared/mio/page-hidden.ts)、[尺寸](../../../utils/mio/form-factor.ts)和[返回](../../../utils/mio/components/back-manager.ts)按页面共享，组件作用域销毁时释放各自的交互和返回处理函数。只检查回调数量会漏掉首批节点仍被引用的情况。用弱引用跟踪每轮 20 个触发器和 1 个按钮，卸载后通过浏览器主动回收，修复前 VDOM 仍有 210 个节点存活，只调整钩子归属时两版均有 21 个。
+
+源码和独立包在 VDOM、Vapor 复测，210 个节点均已释放，每页隐藏、显示、尺寸和返回回调各 1 个。重挂后返回能逐层收起菜单，跳页时暂停按压，返回后可再次打开。[脚本回归](../../../scripts/mio-tests/overlay-page.mjs)覆盖独立页面和作用域销毁。节点数只反映本次采样，其他浏览器待测。
+
+## 第二指落在其他元素上时长按仍触发
+
+2026-12-29，同版 Edge 触摸仿真。首指按住长按菜单或普通预览，第二指按到另一张卡、按钮或空白处。第二次 `touchstart` 分发给新目标，首个触发器仍会打开。仅在[跟踪长按](../../../shared/mio/popover/hold.ts)期间用被动捕获监听核对原触点，多指时取消，跟踪结束立即解除监听。
+
+源码和独立包的 Web VDOM、Vapor 各测 9 种落点组合，均未误开、误点或遗留捕获监听。保留[跨目标触摸用例](../../../scripts/mio-tests/popover-trigger.mjs)。移动 Safari 和真机多指待测。
 
 ## 短距离滑动没有收到 touchmove
 
@@ -238,7 +282,7 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 
 [当前侧滑适配器](../../../components/mio-swipe-action/core/platform/app.ts)在挂载和动作变更时按稳定的操作 ID 整理引用。业务项用稳定身份，只有位置本身就是身份的固定渲染槽才适合序号键。模板可直接绑定样式时无需引用数组。验证头插、中插、删除、换序后的文字、宽度、确认和点击目标。
 
-2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM，macOS 无头 Edge 159。普通 List 的默认插槽内只调整 `v-for` 顺序，外层属性没变时，依赖 List 的 `onUpdated` 校正首线会漏掉换序。Web 普通行用 `:first-child` 与相邻选择器跟随实际位置，虚拟单元仍按[原始下标的锚点](../../../components/mio-list/core/dividers.ts)识别首行。375px 浅色、320px 深色复测反转、头插和按压取消。移动 Safari 待复测。
+2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM，macOS 无头 Edge 159。普通 List 的默认插槽内只调整 `v-for` 顺序，外层属性没变时，依赖 List 的 `onUpdated` 校正首线会漏掉换序。Web 普通行用 `:first-child` 跟随实际位置，虚拟单元仍按[原始下标的锚点](../../../components/mio-list/core/dividers.ts)识别首行。375px 浅色、320px 深色复测反转、头插和按压取消。移动 Safari 待复测。
 
 ## ⑫ iPhone Safari 按下有效却拖不动
 

@@ -4,6 +4,12 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 5.41 切回前台时未改动的原生菜单重新映射
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17e / iOS 27.2 模拟器。在独立包中用调用记录器替代原生菜单接口，保留实际页面栈和 Vue 组件。同页两个 ButtonMenu，切到系统设置再返回，选项未改动也会执行两次 `mapNativeMenu`。原生提交已经去重，只数提交次数会漏掉脚本侧的遍历。
+
+外层计算在离页时直接返回旧快照，导致内层计算失去最后一个订阅者。该版本的 Vapor 此时移除依赖并标记为待重算。[按钮菜单](../../../components/mio-button-menu/core/native-menu.ts)同步记录页面显隐，只在隐藏期间确有数据更新时订阅下一次显示。复测切回前台映射和提交均为 0 次。另在覆盖页替换选项与按钮，返回时两个按钮各提交一次最新数据。[脚本回归](../../../scripts/mio-tests/native-button-menu.mjs)同时检查快照失效与实际提交。自定义基座、真机和其他运行时版本待测。
+
 ## 5.41 同页多个抽屉首次展开时尺寸为零
 
 2026-12-29，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17e / iOS 27.2 模拟器，独立安装 Mio UI。同页先展开浮动面板，开合独立抽屉后再依次打开两层 Sheet。预先创建并用 `display: none` 隐藏的固定层有时收到 `open` 后宽高仍为 0，截图也看不到面板。迁移 Motion 前后均可复现。同轮更新页面文字可能掩盖现象，核对时同时看实际边界和画面。
@@ -23,6 +29,12 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 另将一排节点从窗口下方 148px 移至下方 32px，再移至窗口内 80px，沿原路返回。用实际节点坐标复核位置。在此嵌套滚动区，设置 64px 提前量的 Icon 和 Text 到 32px 处仍未进入，和零缓冲的 Swiper、ProgressCircle 一样，在移入窗口后恢复。[Android 同一用例](android.md#541-滚动区的相交边界)中提前量生效。不要把预热距离当作精确触发位置。真机、多层裁切和其他系统版本待测。
 
 2026-12-29，同版本、同模拟器。[验证码浮层](../../../components/captcha/captcha-feedback.uvue)里的 Text 开始揭示后很快显示整行，扫光同时消失。观察器首报相交比例为 0，目标矩形宽高都为 0，实际节点量到 288 × 17px，位于窗口内。仅保留原生节点或延迟订阅都复现。[可见性跟踪](../../../shared/mio/progress/visibility.ts)在 iOS 收到这类首报时断开观察器，复用现有的节点量测。尺寸正常的离屏首报仍有效。[换文回归](../../../scripts/mio-tests/text-switch.mjs)覆盖揭示、扫光与停播清理。加载原生 Motion 的模拟器逐帧确认首开和刷新都有揭示，真机待测。
+
+## iPhone Duo 系统栏竖排后内置导航仍在上下两端
+
+2026-12-27，iPhone Duo 模拟器外屏，iOS 27.2，HBuilder V 5.41.2026122701-alpha，Vapor 字节码。最小工程沿用[首页和我的液态玻璃底栏](../../../pages.json)，再用 `uni.navigateTo` 打开详情。省略 `iosVerticalBarBehavior` 时顶部安全区为 82pt。在页面 `style` 设置 `"iosVerticalBarBehavior": "automatic"` 后系统栏移到右侧，右侧安全区为 84pt。首页 TabBar 仍在底部，详情返回按钮仍在左上。
+
+Xcode 显示顶部为 `UniNavBarView`，底部为 `UniJSTabBarHostView` 承载的 `UITabBar`。同一模拟器用 Xcode 27.3 编译 UIKit 对照工程，由 `UINavigationController` 和 `UITabBarController` 管理时，返回按钮和标签自动移到右侧。参见 [Apple 对导航容器的说明](https://developer.apple.com/videos/play/tech-talks/111462/?time=159)。保留内置栏时沿用默认配置。需要侧边布局时按 [DCloud Duo 指南](https://doc.dcloud.net.cn/uni-app-x/tutorial/iphone-duo-adaptation-guide.html)使用自适应组件或自行布局。未验证内屏、分屏和真机。
 
 ## 升到 5.41 后普通列表页失去边缘回弹
 
@@ -112,7 +124,25 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 [List](../../../components/mio-list/core/dividers.ts) 在回收时解除旧关联，同批复用合并到下一次提交后检查首行锚点。原地换序可能没有复用回调，数据首键变化时也需核对。模拟器复测换序、中段和返回顶部，真机仍需检查快速拖动时的衔接。
 
-同环境按住「乙」，把「甲乙丙」反转。行和虚拟单元的 `nextElementSibling`、`nextSibling` 都返回了 `undefined`，按挂载顺序查找会漏掉新的下邻行。普通行在缺少兄弟节点接口时查当前父节点的 `children`。虚拟行只看当前单元内部，再用 `getAttribute('id')` 读取单元锚点，定位下一个下标。复测三种列表，反转时「乙」的上下两条线都隐藏，取消后恢复。
+同环境按住「乙」，把「甲乙丙」反转。行和虚拟单元的 `nextElementSibling`、`nextSibling` 都返回了 `undefined`，按挂载顺序查找会漏掉新的下邻行。旧版通过父节点的 `children` 或下一单元锚点定位相邻行。现在 [ListItem](../../../components/mio-list-item/mio-list-item.uvue) 保留分隔线，让按压底色与线色相接，按下时无需查询相邻节点。
+
+## 列表按压下沿用零模糊阴影仍有浅边
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17 / iOS 26.5 模拟器，3 倍屏。XCUITest 按住普通行，用与底色同色的 `box-shadow: 0 1px 0` 补齐下一行的顶线缩进。浅色主题下两端没有完全填实，目标范围外还多出 1 个物理像素的浅边。相同方式在 Edge 上边界清晰。
+
+当时 [ListItem](../../../components/mio-list-item/mio-list-item.uvue) 使用 1px 顶线。把不接收点击的按压层下沿设为 `bottom: -1px` 后，复测明暗主题的普通行、带开关行和平铺行，从下行边界起的 3 行物理像素与按压色完全相同，第 4 行恢复组底色。透明底保留原来的范围。
+
+## 卡片的原生玻璃描边呈直角
+
+2026-12-30，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17 / iOS 26.5 模拟器，3 倍屏。给普通卡片和原生玻璃卡片设置相同的 20px 圆角和 2px 描边。玻璃直接承载描边时，顶边从外壳左端开始，四角呈直角。改用外部类也能复现。原生玻璃引用无法像普通 `view` 一样通过 `style.getPropertyValue` 读出类上的圆角。
+
+[Card 外壳](../../../components/mio-card/parts/card-surface.uvue)统一使用普通 `view` 接收根样式，玻璃放在内部。玻璃、封面和按压层只跟随[轮廓](../../../components/mio-card/core/outline.ts)。切换外部类时，在 `watchPostEffect` 中立即回读曾取得上一次的 20px，封面与 6px 外壳错开。等一次 `nextTick` 再读，复测 6px、12px、默认圆角和恢复，普通与玻璃卡片的封面边缘重合。按住交互玻璃可见系统形变，必要动效只显示即时底色。真机的玻璃回弹和边缘裁切待复验。
+
+## 半像素顶线和底线的粗细不一致
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17 / iOS 26.5 模拟器，3 倍屏。在 List 与 Tree 直接指定 `height: 0.5px`，XCUITest 截图中普通顶线占 2 个物理像素，图标插槽后的顶线和树节点底线只占 1 个。
+
+[useRowSurfaceStyle](../../../utils/mio/components/row-press.ts) 在分组容器读取一次屏幕倍率。将 0.5px 四舍五入到物理像素，至少取 1 个，再换算成布局尺寸。分隔线、实底延伸和透底内缩共用 `--mio-hairline-size`。Card 的两条结构线共用同一份 [hairlineSize](../../../utils/mio/components/style.ts) 结果。复测明暗主题，卡片与分组行的线均占 2 个物理像素。普通行、带开关行和平铺行的按压下沿与线同高，父子节点交界处两侧分别命中对应节点。真机与其他倍率待测。
 
 ## list-view 到顶下拉时外层页面先滚动
 
@@ -239,6 +269,8 @@ HBuilderV 5.38.2026112503-alpha，基座 5.38.101138，Vapor 字节码。独立�
 2026-12-24，HBuilderV 5.38.2026112503-alpha，iPhone 17 Pro、iOS 27.2 模拟器，Vapor 字节码独立页。横向容器使用 `justify-content: space-between`，在两个常驻子项之前用 `v-if` 插入普通色块和带徽标的图标。切换后常驻项的位置已变化，前两项留白。移除再插入仍能复现。单独给父容器或条件节点设置 `:flatten="false"` 未解决，直接将条件节点追加到行末时可见。
 
 同页改用常驻外层容器、在容器内切换唯一子项，或改用 `v-show`，反复开关后均可见。消息数量的场景保留 [Badge](../../../components/mio-badge/mio-badge.uvue) 实例，直接更新 `value`，从 0 改为正数时锚定和独立徽标均能入场。未定位到具体渲染环节，不能外推到所有条件分支。升级基座后需复测首项插入、尾部追加和移除重开，真机与其他平台未验证。
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，iPhone 17、iOS 26.5 模拟器，Vapor 字节码。[Card 外壳](../../../components/mio-card/parts/card-surface.uvue) 允许溢出后，用脚本触发按压，在插槽前用 `v-if` 插入反馈层。按压类已生效，白底取色仍为 `#ffffff`。改用 `v-show` 保留首个节点，运行中开启 `hover` 后按下取色为 `#f0f0f0`，关闭反馈时动态添加的卡头也可见。外部类切换圆角时，当帧可能仍读到旧值，改在按下时读取。真机仍需复测实际触摸、换类和玻璃切换。
 
 ## 徽标紧贴行边缘时顶部和右侧被切平
 

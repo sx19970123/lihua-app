@@ -6,7 +6,7 @@
 
 ## Mio UI 首发范围
 
-**已有的 62 个 Mio 组件全部首发。** 当前[发布清单](../scripts/mio-components.json)已收录 60 个。[按钮菜单 ButtonMenu](./mio-ui.md#按钮菜单) 和[长按菜单 ContextMenu](./mio-ui.md#长按菜单) 在[第九批](./mio-component-polish.md#第九批-菜单与预览)补入清单，首发前完成独立安装和五端验收。
+**已有的 62 个 Mio 组件全部首发。** [发布清单](../scripts/mio-components.json)已收录全部 62 个。[按钮菜单 ButtonMenu](./mio-ui.md#按钮菜单) 和[长按菜单 ContextMenu](./mio-ui.md#长按菜单) 随[第九批](./mio-component-polish.md#第九批-菜单与预览)加入完整包，独立安装与五端验收进度见[菜单与预览](./mio-component-polish.md#菜单与预览)。
 
 在已有组件之外，首发还计划新增以下 15 个公开组件。
 
@@ -189,7 +189,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 ### 开发顺序与工期
 
-截至 2026-12-29，前 31 项已完成首轮打磨。[第八批](./mio-component-polish.md#第八批-弹层与提示)的 Sheet、FloatingPanel 与 SheetStack 一起推进。[34 Tooltip](./mio-component-polish.md#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。批末联测后核对[菜单与预览](./mio-component-polish.md#第九批-菜单与预览)。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
+截至 2026-12-29，前 31 项已完成首轮打磨。[第八批](./mio-component-polish.md#第八批-弹层与提示)的 Sheet、FloatingPanel 与 SheetStack 一起推进。[34 Tooltip](./mio-component-polish.md#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。[第九批](./mio-component-polish.md#第九批-菜单与预览)的 36 PopoverTrigger 与 [37 ButtonMenu](./mio-component-polish.md#buttonmenu-按钮菜单) 已完成独立示例回归，继续核对 38 ContextMenu 和菜单组合。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
 
 沿用原有 15 批编号。第 05 项 SpaceItem 已并入 Space，其余 59 项与 SwiperLayer、FloatingPanel、Collapse 一起验收。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
@@ -229,11 +229,11 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 - [ ] Badge 真机验收　补测微信运行时、App 真机角标裁切、连续改值、动效偏好与功耗。
 - [ ] Tag 真机验收　补测滚动取消、相邻触区、原生玻璃回弹与功耗。
 - [ ] TagGroup 真机验收　补测 Android、鸿蒙、微信运行及 App 与微信真机的滚动取消、连续点按和配置切换。
-- [ ] **[Card 卡片](../pages/component/card.uvue)**　评估无内距模式、分隔线开关、封面区域和禁用态。检查选中反馈、长标题与右侧操作的排布，保留玻璃模式自定义描边的已知限制。
+- [x] **[Card 卡片](../pages/component/card.uvue)**　已接入配置继承、贴边正文、封面、独立操作、禁用态和半像素分隔线。长标题可与说明分行，玻璃描边由普通外壳绘制。[模拟器和开发者工具记录](./mio-component-polish.md#card-卡片)列出真机待验范围。
 - [ ] **[Text 文本](../pages/component/text.uvue)**　[五个阶段](./mio-component-polish.md#text-分阶段打磨)已支持[手机排版预设](./mio-ui.md#手机排版预设)、[行内收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)和[文案切换](./mio-ui.md#文案切换)。Motion 与动效偏好已接入。Web 与 iOS 模拟器已复测，App 和微信真机仍待验证。
 - [x] **[Swiper 轮播](../pages/component/swiper.uvue)**　[Motion 轮播和视差图层](./mio-swiper.md)已接入。保留日历的有界翻页，支持全屏、循环、自动播放、指示器、纵向切换和 Tabs 连续联动。真机跟手与功耗见[五端记录](./mio-component-polish.md#导航与翻页)。
 - [ ] **[Swiper 与 Tabs 原生联动](./mio-component-polish.md#swiper-与-tabs-原生联动)**　真机全屏 Hero 流畅，「月份与 Tabs」拖动时蓝线偶尔横跳。[共享场景](./mio-swiper.md#tabs-联动)已接入，显式进度接口保留。已在 [OS105 真机](./mio-component-polish.md#android-低端机对照)修复滚动延迟和快甩误回，复测折返、首尾与连续点选，记录帧间隔和温度。待原反馈机复验及不充电时的功耗对照。
-- [ ] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　全组件专项优化时评估由列表统一管理退场和补位，让业务直接更新数据即可移除行，同时保留单行用法。评估图标按钮、自定义操作区、单个操作禁用、全滑触发和不同展开样式。确认中途取消、二次确认、加载和移除互不冲突。
+- [ ] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　按[已确认的交互方案](./mio-component-polish.md#swipeaction-侧滑操作)实现整行跟手、圆钮与文字胶囊依次揭示、外侧按钮延展与松手触发、删除原地确认。确认中途取消、二次确认、加载和移除互不冲突。另评估自定义操作区、单个操作禁用和不同展开样式。全组件专项优化时评估由列表统一管理退场和补位，让业务直接更新数据即可移除行，同时保留单行用法。
 - [ ] **[WheelPicker 与 WheelPickerView 滚轮](../pages/component/wheel-picker.uvue)**　评估整组禁用与只读、主动定位、自定义空状态和错误状态。区分用户选中、选项改变后的自动回填和外部定位。
 
 ### 已核对的行为与待办
@@ -291,7 +291,7 @@ TagGroup 的改选通知和 Tabs 的轮播联动已补齐，[联动时的指示�
 
 有可见外壳的公共组件默认提供 `root-class` 和 `root-style`，并说明各模式下作用的节点。纯逻辑、纯文本和私有组件按需提供。局部内容通过插槽和专用属性定制，外部间距由布局容器管理。
 
-[各组件的样式落点和验收记录](./history/root-style.md)覆盖普通、玻璃和原生模式。Card 玻璃模式下自定义描边仍可能呈直角。Mask 的内容层与原生条带分开绘制，不开放这两个属性。
+[各组件的样式落点和验收记录](./history/root-style.md)覆盖普通、玻璃和原生模式。Card 的玻璃圆角和描边已在 iOS 26.5 模拟器复测，待 iPhone 真机核对形变。Mask 的内容层与原生条带分开绘制，不开放这两个属性。
 
 - [x] [`mio-progress`](../pages/component/progress.uvue) 作用于包住触区和轨道的外壳。存储空间示例可单独切换底色和宽度。
 - [x] [`mio-progress-circle`](../pages/component/progress-circle.uvue) 作用于独立圆环或包住图片的外壳。阅读进度示例可单独切换底色和透明度。

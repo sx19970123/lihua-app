@@ -31,6 +31,33 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - 图形用色保留 `--mio-primary`、`--mio-success`、`--mio-warning`、`--mio-danger`。普通文字使用对应的 `-text`，白字实底使用 `--mio-primary-solid` 或 `--mio-danger-solid`。输入提示用 `--mio-placeholder-color`。升级时请一起更新主题样式。
 - 按钮和标签等彩色实底使用[同一套黑白选字规则](../utils/mio/components/color.ts)。按当前主题的实际底色计算，白字对比度达到 2.1∶1 时用白字，低于该值时用黑字。渐变分别取黑字和白字在两端的最低对比度。若两种字都不足 2.1∶1，选最低对比度较高的一种。这个分界允许部分实底低于普通小字的 4.5∶1 目标。需要更高对比度时，可选淡底或加深实底。
 
+### 卡片里的拖动与裁剪
+
+[`mio-card`](../pages/component/card.uvue) 默认允许内容溢出。开关和滑块可以越过卡片边缘回弹，封面、按压底色和 Android 波纹各自沿圆角裁剪。
+
+```vue
+<mio-card title="工作通知" extra="仅工作日" hover @click="openSettings">
+  <template #action><mio-switch v-model="enabled" /></template>
+  <view class="mio-overflow-visible" @touchstart.stop @pointerdown.stop @click.stop>
+    <mio-slider v-model="volume" :disabled="!enabled" />
+  </view>
+</mio-card>
+
+<mio-card title="提醒方式" :body-padding="0">
+  <mio-list variant="transparent">
+    <mio-list-item title="应用内消息" :hover="false">
+      <template #action><mio-switch v-model="inApp" /></template>
+    </mio-list-item>
+  </mio-list>
+</mio-card>
+```
+
+- **标题与操作**　`title`、`extra`、`footer` 分别可用同名插槽替换。说明较长时用 `header-layout="vertical"` 放到标题下方。`#extra` 跟随整卡点击，`#action` 固定在右侧，独立处理点击和按压。正文、页脚里的独立控件可像上面的滑块一样在外层拦截事件。
+- **内容与细线**　`#cover` 贴合顶部两角，单独使用时裁剪四角。默认插槽为正文。标题栏、正文和页脚之间各画一条 0.5px 细线。省略正文时不留内距，标题栏与页脚之间只有一条线。`:divider="false"` 可关闭这些线。微信小程序切换有无正文时，按[示例](../pages/component/card.uvue)在组件上分支，避免空插槽仍占位。
+- **尺寸与裁剪**　默认圆角 20px，正文内距 12px。内嵌可选卡片用 `:radius="8"` 保持同心。正文内距为 0 时，头尾文字与贴边列表的 16px 起点对齐。`:overflow-visible="false"` 让整卡沿外壳裁剪。`root-style` 中的 `overflow` 和圆角优先。
+- **额外容器**　上例给滑块包了一层 `view`。要让这层也允许溢出，在使用它的页面或组件的 SCSS 中引入 `@import '@/uni_modules/mio-ui/styles/overflow-visible.scss';`。直接使用卡片和 `#action` 无需单独引入。外部滚动容器仍会裁剪。
+- **点击与选中**　`hover` 默认关闭，只控制按压反馈。滑动或中断后不会补发整卡点击。`disabled` 关闭整卡点击和反馈，内部控件仍可独立使用。普通卡片通过 `selectable` 预留描边，`selected` 由调用方更新。原生玻璃忽略这两项。
+
 ### 公共 token 与阴影
 
 判断一个值放在哪里，先看它应该跟谁一起变。
@@ -283,7 +310,9 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - **外观**　默认 `card` 有底色和圆角。`plain` 平铺到父容器两侧，分隔线延伸到右边缘，适合放在无水平内距的页面。`transparent` 透出页面底色。`title`、`#title`、标题右侧的 `#extra` 和 `footer`、`#footer` 都在内容区外。`root-class` 与 `root-style` 沿用原来的内容区落点。
 - **行内容**　`title` 与 `value` 默认左右排列，数字 0 正常显示。`description` 跟在标题下，`extra` 跟在值下。`layout="vertical"` 把值移到标题和说明下方。`align="top"` 让图标、内容、操作与箭头顶部对齐。`required` 只显示星号。图标、标题、说明、值、辅助文字和箭头均可用同名插槽替换。`arrow` 开启内置箭头，`arrow-direction` 可选 `right`、`left`、`up`、`down`。
 - **行操作**　`#value` 用于展示，`#action` 放开关、按钮等独立操作，点击该区不会再触发行点击。`:hover="false"` 只关反馈，`disabled` 同时关闭整行点击。插槽控件自己的禁用状态由调用方传入。滚动、折返、多指和取消手势不提交行操作。
-- **分隔线**　普通单行默认 52px，内容可以撑高。List 自动隐藏组内首行顶线，其他行由 ListItem 从标题起点绘制顶线。按住一行时，上下两条分隔线随按压暂时隐藏，松开或取消后恢复。操作 `#action` 中的控件不影响分隔线。行上显式传 `:divider="true"` 可显示首线，传 `:divider="false"` 可隐藏该行顶线。`:divider-inset="0"` 让线从左缘开始。组外的 ListItem 默认显示自己的顶线。
+- **开关回弹**　组标题右侧的 `#extra` 和行内的 `#action` 都允许控件伸出插槽。列表内容区仍沿圆角裁剪首尾行，虚拟列表也保留滚动边界。行右侧默认留出 16px，自绘开关的轨道最多外拉 6px。自定义紧凑行时，保留相应的右内距。
+- **分隔线**　普通单行默认 52px，内容可以撑高。List 自动隐藏组内首行顶线，其他行由 ListItem 从标题起点绘制 0.5px 顶线。行上显式传 `:divider="true"` 可显示首线，传 `:divider="false"` 可隐藏该行顶线。`:divider-inset="0"` 让线从左缘开始。组外的 ListItem 默认显示自己的顶线。
+- **按压反馈**　按下时保留分隔线。默认卡片和平铺列表的高亮向下补齐下一行顶线两端，整组关线时高亮停在行内。行高和点击范围保持不变。透明或自定义底色沿用行内着色，避免叠色。Android 原生和自绘波纹保持原范围，波纹不可用时回退到普通按压底色。操作 `#action` 中的控件不会触发行按压。
 - **配置**　[应用或局部配置](#应用与局部配置)可指定 `list.variant` 和 `listItem.hover`、`divider`、`dividerInset`、`motion`。Android 在 `motion="essential"` 下只显示按压底色。显式 `false` 和 `0` 优先，撤掉后恢复继承。
 
 #### 动态高度虚拟滚动
@@ -879,20 +908,26 @@ function moveAnchor() {
 
 ### 按钮菜单
 
-`mio-button-menu` 已纳入[首发范围](./todo.md#mio-ui-首发范围)，当前尚未加入[发布清单](../scripts/mio-components.json)。
-
-在「菜单与弹层 → 弹出层」切换到[按钮菜单](../pages/component/button-menu.uvue)，或搜索 `mio-button-menu` 直达。示例直接传入 `MioMenuOptions`，无需插槽或控制器。
+`mio-button-menu` 已加入[完整包](../scripts/mio-components.json)。安装后直接传入 `menu-options`，无需插槽或控制器。在「菜单与弹层 → 弹出层」切换到[按钮菜单](../pages/component/button-menu.uvue)，或搜索 `mio-button-menu` 直达。
 
 ```vue
 <mio-button-menu text="更多操作" icon="settings" type="secondary" round
     :menu-options="options" @expand="loadChildren" @select="selectAction" />
 ```
 
+需要标注类型时，从完整包的组件目录导入。
+
+```ts
+import type { MioButtonMenuProps } from '@/uni_modules/mio-ui/components/mio-button-menu/types'
+import type { MioMenuOption, MioMenuOptions } from '@/uni_modules/mio-ui/components/mio-menu/types'
+```
+
 - `text` 和 `icon` 指定触发按钮的内容，纯图标按钮用 `aria-label` 补充名称。选项各自的 `icon` 只显示在菜单内。
 - 触发按钮沿用 [Button](#按钮) 的 `size`、`round`、`disabled` 和 `color` 配置。显式属性优先，撤销后恢复继承。加载时有图标就用指示器替换图标，保留标题和按钮宽度。
 - 自绘模式下，`root-class`、`root-style` 传给按钮的可见外壳。`block` 同时铺满按钮和定位区域。弹层内容默认宽 216px，窄窗口下会收窄。直接组合 `mio-popover` 时可用 `anchor-block` 和 `content-width` 分别控制这两个尺寸。
 - `@expand` 和 `@select` 与 `mio-menu` 一致，收到完整选项。需要连续选择时给对应项设置 `closeOnSelect: false`，并由页面更新 `checked`。
-- 按钮 `disabled`、`loading` 或没有可展示的选项时，菜单无法打开，已打开的菜单会收起。异步加载菜单内容时可用 `{ key: 'pending', loading: true }` 占一行。
+- 按钮 `disabled`、`loading`、选项为空数组或全是空组时，按钮不可用，已打开的菜单会收起。全部选项都被禁用时仍可打开查看。
+- 只想让菜单内容显示加载状态时，用 `{ key: 'pending', loading: true }` 占一行。子菜单加载失败时保留父项的 `key`，将 `children` 换成 `[{ key: 'retry', label: '加载失败，重试', closeOnSelect: false }]`。在 `@select` 中处理重试并原位更新子项。示例里的「模拟首次加载失败」可验证整段流程。
 - 可传 `:glass="{ enabled: true, interactive: true }"` 同时开启按钮和菜单的液态玻璃，按钮的按压回弹由 `interactive` 控制。
 
 #### 系统按钮菜单
@@ -907,6 +942,7 @@ function moveAnchor() {
 - 默认按钮使用强调玻璃，`type="secondary"` 使用普通玻璃，`variant="text"` 使用透明按钮。标题和图标可分别省略。纯图标按钮请设置 `aria-label`。
 - 每级菜单内的 `key` 需要唯一。子菜单单独使用 `[{ key: 'waiting', loading: true }]` 时，进入后触发 `@expand`，系统显示加载指示器。用相同父项的 `children` 替换占位，加载失败也要提供可见的结果或重试项。
 - 横向操作按系统布局分行，纯图标每行最多 4 项，带文案最多 3 项。连续勾选仍由页面修改 `checked`。
+- 页面隐藏时收起系统菜单并暂停挂载。期间可以替换选项，返回时只同步最新内容，菜单保持收起。
 - 指定加载文案、混排加载行、需要同时展示勾选和可用子菜单入口，或使用显式描边、虚线、链接、渐变等系统样式无法表达的配置时，保留跨端实现。系统不支持或挂载失败时也会回退，回退后按 `glass` 设置选择材质。
 - iOS 基座需包含 `mio-native-menu` 和它依赖的 `mio-native-icon`。修改原生插件后重新编译基座，单独热更新页面无法替换 Swift 实现。
 
@@ -918,17 +954,26 @@ function moveAnchor() {
 
 ### 长按菜单
 
-`mio-context-menu` 已纳入[首发范围](./todo.md#mio-ui-首发范围)，当前尚未加入[发布清单](../scripts/mio-components.json)。
+`mio-context-menu` 随 [Mio UI 完整包](../scripts/mio-components.json)发布。在「菜单与弹层 → 长按预览」切换到[长按菜单](../pages/component/context-menu.uvue)，或搜索 `mio-context-menu` 直达。示例可切换默认操作、异步加载、失败重试和空菜单。
 
-在「菜单与弹层 → 长按预览」切换到[长按菜单](../pages/component/context-menu.uvue)，或搜索 `mio-context-menu` 直达。多张卡片共用一个菜单，页面创建一次控制器，把 `mio-context-menu` 放在循环外。一个控制器只绑定一个宿主。需要完全自定义菜单内容时，使用下一节的 `mio-popover` 组合。
+多张卡片共用一个菜单。页面创建一次控制器，把 `mio-context-menu` 放在循环外。一个控制器只绑定一个宿主。需要完全自定义菜单内容时，可用[长按预览](#长按预览)组合。
 
 ```ts
-import { usePopover } from '@/components/mio-popover/popover'
-import type { MioMenuOptions } from '@/components/mio-menu/types'
+import { usePopover } from '@/uni_modules/mio-ui/components/mio-popover/popover'
+import type { MioMenuOption, MioMenuOptions } from '@/uni_modules/mio-ui/components/mio-menu/types'
 
+type Series = { id: string, favorite: boolean, disabled?: boolean }
 const context = usePopover<Series>()
-function actions(item: Series): MioMenuOptions {
+function isSeries(item: unknown): item is Series {
+    return item != null && typeof item === 'object' && 'id' in item && typeof item.id === 'string'
+        && 'favorite' in item && typeof item.favorite === 'boolean'
+}
+function actions(item: unknown): MioMenuOptions {
+    if (!isSeries(item)) return []
     return [{ key: 'favorite', label: '收藏', icon: 'star', checked: item.favorite, closeOnSelect: false }]
+}
+function selectAction(item: unknown, option: MioMenuOption) {
+    if (isSeries(item) && option.key === 'favorite') item.favorite = !item.favorite
 }
 ```
 
@@ -939,19 +984,21 @@ function actions(item: Series): MioMenuOptions {
 </mio-popover-trigger>
 
 <mio-context-menu :controller="context" :menu-options="actions" use-native :glass="{ enabled: true }"
-    @open="loadMenu" @close="cancelLoad" @expand="loadChildren"
     @select="selectAction" @preview-click="showProgress">
     <template #preview="{ value }">
-        <series-card :item="value" />
+        <series-card v-if="isSeries(value)" :item="value" />
     </template>
 </mio-context-menu>
 ```
 
-- `menuOptions` 可传数组或同步函数。函数在原卡浮起前和准备面板时都可能调用，请只读取数据。自绘菜单在浮起前检查当前条目，空数组、全空分组或缺少预览插槽时保留轻点，长按不浮起、不轻震。整层异步加载时先返回 `[{ key: 'pending', loading: true }]`，在 `open` 中请求并更新当前卡片的数据。子菜单把同样的占位项放入 `children`，在 `expand` 中加载。按卡片标识隔离请求，在关闭时取消或丢弃过期结果。
-- `open(item)` 在预览开始展示时触发，`close(item)` 在退场或离开页面时触发。提前松手和预排版取消都不发送这对事件。进入子菜单只发 `expand(item, option)`，选择操作发 `select(item, option)`。连续勾选由页面更新 `checked`。程序可调用 `context.close()` 收起。
+- `menuOptions` 可传数组或同步函数。函数在原卡浮起前和准备面板时都可能调用，请只读取数据。空数组、全空分组或自绘时缺少预览插槽，轻点仍有效，长按不浮起、不轻震。
+- `open(item)` 在预览开始展示时触发，`close(item)` 在退场或离开页面时触发。提前松手和预排版取消都不发送这对事件。进入子菜单发 `expand(item, option)`，选择操作发 `select(item, option)`。连续勾选由页面更新 `checked`。
+- 整层异步加载时先返回 `[{ key: 'pending', loading: true }]`，在 `open` 中请求。子菜单把同样的占位项放入 `children`，在 `expand` 中加载。加载失败时换成带 `closeOnSelect: false` 的重试项，在 `select` 中原位重试。按卡片标识隔离请求，关闭时取消或丢弃过期结果。
+- 列表重排后调用 `context.refresh()`，让自绘预览和菜单重新定位。调用 `context.close()` 可取消正在等待的长按或收起菜单。提前取消不会补发原卡点击。
 - 原卡轻点走 Trigger 的 `click(item)`，禁用长按仍可轻点。预览轻点走 `preview-click(item)`，原生由系统的预览提交回调决定。拖动后松手或点击遮罩不会触发预览点击。
 - `use-native` 默认关闭。iOS 26+ 开启后，UIKit 直接预览触发视图，接管手势与动画，忽略 `glass`。初始配置无法完整展示、平台不支持或绑定失败时，复用自绘预览。已展示的原生菜单如果更新为不支持的内容会先收起，下次按压重新判定。两种菜单使用同一套 `mio-native-menu` 和 `mio-native-icon` 插件，切换新版时需重新编译 iOS 基座。
-- 请为回退提供 `#preview`，与原卡使用同一个组件和尺寸。只在自绘路径渲染副本，`content-width`、`root-class`、`root-style` 作用于自绘菜单面板。自绘菜单内容默认宽 250px，窄屏会自动收窄。
+- 请为回退提供 `#preview`，与原卡使用同一个组件和尺寸。撤下整个插槽时自绘预览释放原卡。`content-width`、`root-class`、`root-style` 只作用于自绘菜单面板。
+- 自绘内容默认宽 250px，窄屏会自动收窄。通过 `createMio` 或 `mio-config-provider` 设置 `{ contextMenu: { contentWidth: 216 } }`，类型 `ContextMenuConfig` 从包根导出。实例 `:content-width="288"` 优先，传 `0` 自适应，撤销实例值后恢复继承。与 `popover.contentWidth` 分开配置。
 - 自绘长按菜单与[长按预览](#长按预览)共用触发器和浮层动画。提前松手时卡片平滑复位，滑动或多指触摸会取消长按。
 - 圆角卡片给触发器设置同样的圆角，例如 `:root-style="{ borderRadius: MIO_RADIUS + 'px', overflow: 'hidden' }"`。系统预览和阴影共用触发器的圆角，内联样式可直接传给原生，使用 `root-class` 时读取生效的像素值。
 - 自绘长按菜单与按钮菜单、独立菜单共用加载行样式。需要系统原生加载效果时保留整层单条占位并省略 `label`。
@@ -1197,9 +1244,15 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 
 `createMio({ progressCircle: { variant: 'ring', color: 'purple', motion: 'essential' } })` 为[环形进度条](#环形进度条)设置默认形态、进度色和动效。也可配置 `trackColor` 和 `showValue`。省略 `motion` 时继承公共动效偏好。图片遮罩不继承配色，环心插槽默认保留圆环。实例属性优先，撤销后恢复继承。[示例](../pages/component/progress-circle.uvue)可切换「局部配置」查看效果。
 
+**Card 卡片**
+
+`createMio({ card: { hover: true, radius: 16, bodyPadding: 12, divider: true, overflowVisible: true } })` 设置[卡片](#卡片里的拖动与裁剪)的默认行为。还可指定 `card.motion`，省略时继承公共动效偏好。`essential` 保留已开启的即时按压底色，跳过 Android 波纹和 iOS 玻璃形变。
+
+平台与局部 Provider 都能逐项覆盖。[实例属性](../components/mio-card/types.ts)优先，显式 `false` 和 `0` 有效，撤销后恢复继承。内容、标题布局、禁用、选中、玻璃和外壳样式由单张卡片决定。
+
 **Divider 线条偏好**
 
-`createMio({ divider: { type: 'dashed', hairline: false } })` 可统一设置线型和细线开关。局部 Provider 可按字段覆盖。实例显式指定的 `type` 和 `hairline` 优先，撤销后恢复继承。卡片、列表等组件内部的结构线显式指定了原有线型和粗细。方向、位置、边距、文案及溢出策略由实例决定，见[分割线用法](#分割线)。
+`createMio({ divider: { type: 'dashed', hairline: false } })` 可统一设置线型和细线开关。局部 Provider 可按字段覆盖。实例显式指定的 `type` 和 `hairline` 优先，撤销后恢复继承。Card、List 和 Tree 的内部结构线共用独立的 0.5px 实线，App 会对齐到最近的物理像素，至少保留 1 个。方向、位置、边距、文案及溢出策略由实例决定，见[分割线用法](#分割线)。
 
 **Space 默认间距**
 
@@ -1289,7 +1342,9 @@ const stretch = computed(() => toggle.get('maxStretch'))
 | [Motion 数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化) | Web、微信使用 Canvas 2D。Android 使用 Canvas，鸿蒙使用独立 native-view 与 ArkGraphics2D，iOS 使用 Core Text 和 Metal。绘制不可用时由调用方显示完整目标文字 |
 | 自研插件 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 
-Android 按钮、可选标签、可按列表行和卡片等使用系统涟漪，其他平台沿用各组件的按压态。圆角跟随可见外壳，颜色根据主题和组件底色选择。自定义深浅底色时，优先通过组件的 `color` 或 `root-style` 提供可解析的颜色。仅用外部类或 CSS 变量时按当前主题选色。标签关闭区只反馈关闭图标。列表行的 `:hover="false"` 仅关闭按压反馈，仍会触发点击。
+Android 按钮、可选标签、可按列表行、树节点和卡片等使用系统涟漪，其他平台沿用各组件的按压态。圆角跟随可见外壳，颜色根据主题和组件底色选择。自定义深浅底色时，优先通过组件的 `color` 或 `root-style` 提供可解析的颜色。仅用外部类或 CSS 变量时按当前主题选色。标签关闭区只反馈关闭图标。列表行的 `:hover="false"` 仅关闭按压反馈，仍会触发点击。
+
+[List](../pages/component/list.uvue) 和 [Tree](../pages/component/tree.uvue) 的分隔线默认 0.5px。App 按屏幕倍率取最近的整数物理像素，至少 1 个，2 倍屏取 1 个，3 倍屏取 2 个。按下时保留分隔线。默认实底下，列表行的高亮向下延伸一条线的高度，树节点向上延伸，分别与相邻行的顶线、底线重合。树的首个可见节点保持原高，筛选或收展后重新判断。点击范围、层级缩进和 Android 波纹都不随高亮扩大。透明或自定义底色仅着色一次。
 
 本次 [mio-native-ripple](../uni_modules/mio-native-ripple/) 更新了原生接口。使用旧版 Android 自定义基座时，请同步更新完整插件并重建基座或安装包。可在仓库运行 `npm run ripple:test:android -- <设备序列号>`，用 [Kotlin 系统按钮](../scripts/mio-tests/ripple-android.kt) 与 UTS 涟漪对比。测试需要解锁的 Android 8.0+ 设备或模拟器、Android SDK 35+ 和 Build Tools、JDK、Kotlin 以及 HBuilderV 的 UTS 编译器。可用 `HX_APP_ROOT` 指定 HBuilderX 目录，`MIO_RIPPLE_SCREENSHOT` 指定按住时的 PNG 输出路径。测试结束后会移除临时应用。
 

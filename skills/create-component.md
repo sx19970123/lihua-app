@@ -80,7 +80,7 @@ description: 指导 lihua-app（uni-app x 蒸汽版）新建、修改或审查 c
 ## 样式铁律（x 端限制，全部实证）
 
 - **选择器仅单类**：后代/嵌套/`.a.b` 连写全不生效；BEM 扁平单类命名。
-- 无伪类（:first-child/:not）、无伪元素（::before）——分隔线用独立 1px view，首末行
+- 无伪类（:first-child/:not）、无伪元素（::before）——分隔线用独立 view，首末行
   特殊化用烘焙字段。
 - **rpx 归零**，全 px（官方推荐；rpx 仅随屏宽的 width 合法，本项目无此场景）。
 - 样式取值按下文「样式取值顺序」执行。字号与行高成对使用，颜色遵循「暗色模式」和「动态取色」，不再引用 `--lh-*`。
@@ -175,7 +175,7 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
      tree-bake.ts 的空态高度按 `MIO_LEADING_SM + MIO_GAP_SM * 2` 推导。
   2. 关键帧不支持 var()，树的收起起点、展开终点和侧滑删除首帧共用
      `styles/mio/metrics.scss` 的 `$mio-row-height`，核对编译值与脚本行高一致。
-     树的 node、hit-first、arrow 使用 `--mio-row-height`，其余 hit 的高度含上探的 1px。
+     树的 node、hit、arrow 都使用 `--mio-row-height`。按压底色由独立层延伸一条分隔线的高度。
   3. 检查块注释提前结束、剥注释后样式括号配平、旧变量 `--lh-text-*`、`--lh-leading-*`
      和 `--lh-button-height` 无残留。
 - 存量已统一（2026-11-24 统一轮）：全局正文 17px、list/tree 行 52、input 44（small 32/
@@ -201,17 +201,23 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
 - 未识别输入（含 'default'）返回 null。组件按自身的默认配色回退，使用主色的组件回退到当前主题主色，中性样式回退到静态灰阶。
 - 按钮和标签的实底与文字由 `solidLabelColors` 配对，淡底文字用 `tintTextOn`。其他实底图形可用 `solidText`。黑白字和透明底文字使用 `color.ts` 的 `pickTextOn` 或 `pickTextOnTint`。需要保留色相并提高对比度时用 `readableColorOn`，传入实际底色。
 
-## 按压反馈与分隔线（styles/mio/press.scss 统一维护）
+## 按压反馈与分隔线
 
 - 统一用 [usePressFeedback](../utils/mio/components/press-feedback.ts)。普通触区按用途传入 `type`，例如 `usePressFeedback({ type: 'row', disabled: () => !props.hover })`。将返回的 `pressedClass` 绑定到触区的 `:class`，将 `start`、`move`、`end`、`cancelTouch` 依次绑定到四个触摸事件。关闭反馈不拦截点击。
-- [列表行](../components/mio-list-item/mio-list-item.uvue)用 `row`，同时绑定 `:hover-class="hoverClass"` 和 `:hover-stay-time="hoverStayTime"`。有自定义底色时传 `overlay: () => true`，与 [卡片](../components/mio-card/parts/card-surface.uvue)的 `block` 一样把 `pressedClass` 放在内容下方的独立层，保留原底色。灰底内嵌控件用 `inset`，文字压淡用 `text`。使用按压类时在组件样式内导入 `@/styles/mio/press.scss`。
+- [卡片](../components/mio-card/parts/card-surface.uvue)用 `block`，把 `pressedClass` 放在封面上、正文下的独立层。右侧独立操作用 `#action` 拦截按下和点击。灰底内嵌控件用 `inset`，文字压淡用 `text`。使用按压类时在组件样式内导入 `@/styles/mio/press.scss`。
+- 普通结构线复用 [mio-horizontal-hairline](../styles/mio/hairline.scss)。Card、List 与 Tree 的默认线宽为 0.5px，App 端用 [hairlineSize](../utils/mio/components/style.ts) 对齐物理像素。卡片只在首次需要分隔线时读取倍率，同一张的头尾共用。
+- 连续行用 [useRowPress](../utils/mio/components/row-press.ts) 和 [row-press.scss](../styles/mio/row-press.scss)。分隔线默认 0.5px。分组容器用 `useRowSurfaceStyle` 合并根样式，在 App 端统一将线宽和按压边界对齐到物理像素。每组只读取一次屏幕倍率。
+- 行组件控制分隔线位置与显隐。优先像 [ListItem](../components/mio-list-item/mio-list-item.uvue) 一样画顶线，传 `dividerSide: 'top'`，用 `class="mio-row-line" :class="lineColor"`。[Tree](../components/mio-tree/mio-tree.uvue) 画底线，传 `dividerSide: 'bottom'` 并加 `mio-row-line-bottom`。独立行省略 `dividerSide`。
+- Web 的整卡和行按压共用 [usePointerPress](../utils/mio/components/pointer-press.ts)。只在鼠标或笔按住期间跟踪失焦。离开、取消、超出轻点容差、失焦或卸载时释放，触屏继续走原有触摸事件。
+- 用 `hasTopDivider`、`hasBottomDivider` 描述已知的两侧边界，省略时按连续行处理。实底向邻行延伸一条线的高度。透底或自定义底色传 `background`，按压层在行内避开本行的线，防止叠色。按下时保留分隔线，无需查询相邻节点或改变触区。
+- `overlay` 为真时把 `overlayClass` 绑定在内容下方的 `mio-drawable-ripple-layer`。Web 同时接入 `pointerDown` 与 `pointerChange`，支持鼠标和笔。顶线行兼用原生 hover 时，按 `nativeExtension` 切换触区的 `mio-row-hover`，绑定 `hoverClass`、`hoverStayTime`，仅在没有独立层时将 `pressedClass` 绑定在触区。
 - [按钮](../components/mio-button/mio-button.uvue)和 [Tag](../components/mio-tag/mio-tag.uvue)用 `surface`，由组件根据 `pressed` 画自己的普通按压态。Android 成功启动波纹后 `pressed` 保持为 false，避免叠加。省略 `type` 可只跟踪触摸和滚动取消。选择、提交和专属手势仍由组件处理。
 - `row`、`block`、`surface` 默认单指。Android 在内容下方放置 `<view ref="rippleEl" :flatten="false" class="mio-drawable-ripple-layer" />`，导入 [drawable-ripple.scss](../styles/mio/drawable-ripple.scss)。有圆角的可见外壳负责 `overflow: hidden`，无需计算或传递半径。需要自绘回退时传 `waves: true`，在同一层内挂载 `<mio-ripple v-if="waves && waves.length" :waves="waves" />`。
 - 普通表面沿用主题。彩色表面用 `background: () => fill.value` 提供当前可见底色或渐变，由 [color.ts](../utils/mio/components/color.ts) 按对比度选择深浅。Android 默认波纹透明度 0.2。仅特殊场景用 `color`、`opacity` 覆盖，`opacity: 0` 表示全透明。
-- [多行共用实例](../components/mio-tree/mio-tree.uvue)在绘制层绑定 `:id="layerId(key)"`，用 `start(event, key)` 或 `start(event, key, background)`，仅命中行绑定反馈类。关闭图标等独立子操作用 `start(event, false)` 跳过波纹。
+- [多行共用实例](../components/mio-tree/mio-tree.uvue)在 Android 绘制层绑定 `:id="layerId(key)"`，用 `start(event, key)`，仅命中行绑定反馈类。直接用 `usePressFeedback` 时可用第三个参数指定底色，关闭图标等独立子操作用 `start(event, false)` 跳过波纹。
 - **hover 类不能走 var/@media**（原生驱动不重算，主题切换停旧色）——必须字面量双类。
 - **滑动/滚动自动抑制按压**：默认任一轴位移超过 5 px 即清除按压或波纹。行级预设在滚动时保持原生 hover 类稳定，用 `pressedClass` 叠加 `mio-pressed-none` 直到下次触摸开始，避免松手瞬间闪回。原生 hover 的保留时间统一取 `MIO_HOVER_STAY_MS`。
-- 分隔线使用 mio-divider 与 `--mio-row-divider-color`，按压反馈走 press.scss。两种语义分别维护。
+- 独立分隔线使用 mio-divider 与 `--mio-row-divider-color`。
 - **例外：高亮须与另一个元素同形同位、且层序在它之下**——hover-class 只能给被触元素
   自身上底色，做不到；改 JS 态驱动「影子层」：触摸落在哪段哪段现，位移 >5px 或松手
   即收，底色仍挂同一套按压类。开关用 `hover` prop（默认开，经 withDefaults）。
@@ -232,8 +238,7 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
   ② forwards 只动**每个状态类都显式声明**的属性（如 max-height）——只被动画写过的属性
   （opacity）类切换后无值还原，展开后内容全白；
   ③ 高度收展加 `justify-content: flex-end`（内容贴底随底边滑动）——顶对齐时首行内容
-  原地被裁=「第一个子节点不动、其他节点收到它上面」；配「上探 1px 并入自身高度（行高+1）」
-  使行距恒=行高、稳态与动画态几何连续；
+  原地被裁=「第一个子节点不动、其他节点收到它上面」。收展与稳态的触区都保持同一行高。
   ④ 展开与收起同构成对（ease-out / ease-in 互为时间镜像、时长一致），两个方向都播完
   重烘焙。
 - **动画瞬态化**：稳态不挂 animation（后台切换系统重置渲染层动画，常驻动画被打回起始帧

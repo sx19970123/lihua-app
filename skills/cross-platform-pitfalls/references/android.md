@@ -58,6 +58,12 @@
 
 实底和渐变移除透明边框，把等宽留白交给内容层。描边按钮保留边框。让底色和 [UTS 波纹](../../../uni_modules/mio-native-ripple/utssdk/app-android/drawable.uts) 铺满同一外壳，外壳负责圆角。对照静止与按住截图，三档实底和描边的可见高度均为 32、44、52px。复测胶囊、不等圆角、渐变与纯色互换、可选标签和动态改圆角的列表与卡片。其他 Android 版本、密度和厂商真机仍需复测。
 
+## 按压层无法用 inherit 继承圆角
+
+2026-12-29，HBuilderV 5.41.2026122701-alpha，Android Vapor 字节码构建。独立页设置 `border-radius: inherit`，样式编译器对四个角分别报错，构建日志结尾仍显示 `DONE`。Web 可正常继承。
+
+[Card](../../../components/mio-card/parts/card-surface.uvue) 在 App 端让反馈层与外壳共用默认圆角，单独同步调用方设置的圆角，只裁剪波纹所在的层。已复查编译日志。Android 设备上仍需复测按住时的边缘、运行中修改圆角和外层允许溢出时的波纹。
+
 ## 横排按钮有文字宽度却看不到短标题
 
 2026-12-26，Android 15 AOSP 模拟器，密度 2，HBuilderV 5.38，Vapor 字节码。把两条长倒计时和一个两字按钮放在同一行，第三个按钮只剩底色。即使布局显示标题宽 30px，保留 `text-overflow: ellipsis` 仍可能把两个字一起省掉。另测 46px 宽的列，短链接的下划线容器可能缩至零宽。

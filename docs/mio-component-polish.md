@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。[第九批菜单与预览](#第九批-菜单与预览)已完成 [36 PopoverTrigger](#popovertrigger-长按触发器) 的代码复查和独立示例回归，接下来核对 37 ButtonMenu、38 ContextMenu 和组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
+**[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。[第九批菜单与预览](#第九批-菜单与预览)已完成 [36 PopoverTrigger](#popovertrigger-长按触发器)、[37 ButtonMenu](#buttonmenu-按钮菜单) 和 [38 ContextMenu](#contextmenu-长按菜单) 的代码复查和独立示例回归，继续核对组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
 01～17 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
 
@@ -361,11 +361,13 @@
 2026-12-27，Codex-List。从[分组示例](../pages/component/list.uvue)底部进入[数据与虚拟滚动](../pages/component/list-data.uvue)。[接入说明](./mio-ui.md#列表与列表项)包含普通插槽、数组、稳定键与跳转示例。
 
 - **分组与内容**　默认圆角卡片，可选贴边平铺和透明。组标题、右侧操作和组底说明在内容外。行内支持说明、辅助文字、数字 0、必填、禁用、上下布局和箭头方向。自定义头像后的分隔线跟随标题列。`#action` 中的开关单独响应。首页、组件目录、独立菜单和侧滑示例已联测。
+- **开关回弹**　2026-12-29，Edge 普通渲染与 Vapor 触摸测试、iOS 26.5 模拟器脚本拖动。组标题 `#extra` 和行内 `#action` 向右拉约 5px 均完整显示。保留内容区裁剪，避免首行按压底色超出圆角。自定义行去掉右内距时，开关仍会被组边缘裁剪。
 - **滚动与复用**　`virtual` 配合 `items` 和 `#item` 使用。App、Web 使用内置列表，微信按[实测高度维护可见窗口](../skills/cross-platform-pitfalls/references/weixin.md#list-view-编译成-scroll-view)。列表与 RefreshScroll 共用[刷新头](../shared/mio/refresh-header.uvue)、[刷新和翻页逻辑](../shared/mio/refresh-request.ts)及 LoadMore 页脚。换源与移除回调会使旧请求失效。数据示例独占纵向滚动，避免外层页面接走下拉。
 - **动态内容复测**　微信开发者工具验证[子项独立换高和连续定位](../skills/cross-platform-pitfalls/references/weixin.md#虚拟行独立换高与滚动位置补偿)。Chrome 以一万条数据复测下拉、松手、刷新结果、触底和自绘底色行的鼠标按压。行内展开状态仍由示例页按键维护。
-- **交互与配置**　[行按压](../components/mio-list-item/core/press.ts)复用公共反馈工具。Android 常规模式优先用系统波纹，必要动效只保留按压底色。回收、滚动和系统取消时停止反馈。`list.variant` 和 `listItem.motion`、`hover`、`divider`、`dividerInset` 已测配置逐层撤销、显式 false 和 0。数据与交互状态留给实例。
-- **按压分隔线**　[List](../components/mio-list/core/dividers.ts) 管理首行与相邻行，[ListItem](../components/mio-list-item/mio-list-item.uvue) 按标题列绘制顶线。连续按相邻行时，共用的线等两次反馈都结束后恢复。Web 明暗主题复测组件目录、行底色、三种外观和独立开关。iOS 27.2 模拟器复测按压取消与复用。微信开发者工具复测头插、换序、按住时远跳再返回，换项后取消旧触点。
-- **分隔线开销**　默认只读数据行按下标绘制，不登记联动。自定义行只在挂载期间登记，普通 Web 和微信默认插槽直接用相邻选择器。用一万条数据、32 个已挂载行模拟 App 视口，连续发送 1,000 次滚动事件，分隔线没有查询锚点、读取邻行或修改可见状态。按下中间行只更新两行，同批四次复用只核对一次首行锚点。
+- **交互与配置**　ListItem 和 Tree 共用[行按压逻辑](../utils/mio/components/row-press.ts)和[按压样式](../styles/mio/row-press.scss)。Android 常规模式优先用系统波纹，ListItem 必要动效只保留按压底色。回收、滚动和系统取消时停止反馈。`list.variant` 和 `listItem.motion`、`hover`、`divider`、`dividerInset` 已测配置逐层撤销、显式 false 和 0。数据与交互状态留给实例。
+- **按压分隔线**　[ListItem](../components/mio-list-item/mio-list-item.uvue) 和 Tree 的分隔线默认 0.5px。按下实底列表行时，高亮向下补齐下一行顶线两端。整组关线时不延伸，单行关线时由该行组底色挡住延伸部分。透明和自定义底色只在行内着色。App 分组行复用独立反馈层，Web 和微信普通行的下沿跟随原生 hover。Android 原生和自绘波纹保持原范围。
+- **按压边界复测**　2026-12-29，[Chrome VDOM 与 Vapor](../skills/cross-platform-pitfalls/references/web.md#半像素分隔线显示为整像素或按压时加深) 验证 1 至 4 倍屏，[iOS 26.5 模拟器](../skills/cross-platform-pitfalls/references/ios.md#半像素顶线和底线的粗细不一致) 验证 3 倍屏。明暗主题下普通行、图标插槽和树节点的线宽一致，复测带开关行、透明底与单行开关分隔线。Android [脚本回归](../scripts/mio-tests/press-feedback.mjs)覆盖波纹、底色回退、必要动效和虚拟行换源，设备绘制待测。
+- **分隔线开销**　[List](../components/mio-list/core/dividers.ts) 识别首行，统计已挂载行中显式开启顶线的数量。默认只读数据行按下标绘制，普通 Web 和微信插槽用 `:first-child` 识别首行。数据行仍在换源或复用时撤销旧触点。用一万条数据、32 个已挂载行模拟 App 视口，连续发送 1,000 次滚动事件，再按压、滑动取消和松手，全程没有查询锚点、读取邻行或改变分隔线可见状态。同批四次复用只核对一次首行锚点。
 - **开销**　iPhone 17e 模拟器单独测 1 万条混合高度数据。此测试视口挂载 8 个行实例，连续跳转记录到 40 次回收和 40 次复用，移除列表时 8 个实例全部卸载。Web 只在主动定位时短时修正，微信按窗口和内容更新批量测量。静止时未观察到持续查询。实际实例数随视口和平台变化，真机发热与功耗待测。
 - **验证边界**　[列表回归](../scripts/mio-tests/list.mjs)、[按压回归](../scripts/mio-tests/press-feedback.mjs)、配置类型和发布包检查通过。完整 App 与独立安装工程均已五端编译。iOS 仍需真机核对[远距离定位的短暂空白](../skills/cross-platform-pitfalls/references/ios.md#list-view-跨段定位偶发短暂空白)。Android、鸿蒙与微信需实测拖动、回收、异步增高和下拉交接。
 
@@ -509,13 +511,13 @@
 
 ### 第九批 菜单与预览
 
-三项均为首发组件。PopoverTrigger 已提前与 Popover 联测。本批将 ButtonMenu 和 ContextMenu 加入[发布清单](../scripts/mio-components.json)，补齐独立安装验证。
+三项均为首发组件。PopoverTrigger 已提前与 Popover 联测。ButtonMenu 和 ContextMenu 已加入[发布清单](../scripts/mio-components.json)，独立安装结果见[菜单与预览](#菜单与预览)。
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 36 [`popover-trigger`](../components/mio-popover-trigger/mio-popover-trigger.uvue) | 轻点身份、滚动让位、空菜单反馈和 Android 预排版 | 原卡按剩余时间浮起、回落反向和预览接手 | `disabled`、`motion`、`haptic`、`holdDuration` | [待验证](#popovertrigger-长按触发器)（真机与 ContextMenu 联测） · Codex-Popover · 2026-12-29 |
-| 37 [`button-menu`](../components/mio-button-menu/mio-button-menu.uvue) | 空菜单、加载和原生回退 | [触发按钮已核对](#button-按钮) | 复用 Button 的默认配置，显式属性优先 | [菜单待核对](#菜单与预览) |
-| 38 [`context-menu`](../components/mio-context-menu/mio-context-menu.uvue) | 预览位置与操作取消 | 核对预览和菜单联动 | 内容宽度与撤销 | [待核对](#菜单与预览) |
+| 37 [`button-menu`](../components/mio-button-menu/mio-button-menu.uvue) | 空菜单、按住清空、连续勾选、子层重试和原生回退 | 自绘复用 Button、Popover 和 Menu，原生由 UIKit 接管 | 复用 Button 配置，显式属性优先 | [待验证](#buttonmenu-按钮菜单)（鸿蒙、微信运行与真机） · Codex-ButtonMenu · 2026-12-29 |
+| 38 [`context-menu`](../components/mio-context-menu/mio-context-menu.uvue) | 刷新预览位置、提前取消、撤下插槽与异步重试 | 自绘复用 PopoverTrigger、Popover 和 Menu，原生由 UIKit 接管 | `contentWidth`、自适应和逐层撤销 | [待验证](#contextmenu-长按菜单)（鸿蒙、微信运行与真机） · Codex-ContextMenu · 2026-12-29 |
 
 **批末联测**　用独立发布包组合 PopoverTrigger、Popover 和 Menu，检查锚点重定位、长按转滑选、进入子菜单和异步返回。在同一独立工程验证 ButtonMenu 的空菜单与加载状态、ContextMenu 的预览定位与取消操作，并对照两者的原生实现和自绘回退。
 
@@ -523,12 +525,40 @@
 
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
-| 39 [`card`](../components/mio-card/mio-card.uvue) | 封面、内距与右侧操作 | 按压与选中状态分离 | hover 显式关闭与撤销 | [待核对](#输入与操作) |
-| 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | 确认、加载、取消、移除与[行底线反馈](#各组件的分隔线待办) | 保留横向侧滑和回位，建议将[整行移除迁至 `mio-collapse`](#收展迁移建议) | 禁用、分隔线与展开中撤销 | [待核对](#列表与行内操作) |
+| 39 [`card`](../components/mio-card/mio-card.uvue) | [封面、贴边正文、独立操作与半像素分隔线](#card-卡片) | 按压与选中分离，必要动效保留即时底色 | 六项偏好逐层覆盖与撤销 | [待验证](#输入与操作) · Codex-Card · 2026-12-30 |
+| 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | [侧滑揭示与全滑触发](#swipeaction-侧滑操作)、确认、加载、取消、移除与[行底线反馈](#各组件的分隔线待办) | 保留横向侧滑和回位，建议将[整行移除迁至 `mio-collapse`](#收展迁移建议) | 禁用、分隔线与展开中撤销 | [待核对](#列表与行内操作) |
 | 41 [`segmented`](../components/mio-segmented/mio-segmented.uvue) | 系统与自绘切换 | 指示器跟手与吸附 | 形状、弹性与轻震 | [待核对](#导航与翻页) |
 | 42 [`steps`](../components/mio-steps/mio-steps.uvue) | 步骤变化与状态表达 | 快速跨步和反向 | 必要动效仍显示当前步骤 | [待核对](#导航与翻页) |
 
 **批末联测**　在[通知设置](../pages/index/index.uvue)和侧滑示例中交替点整行、操作开关、横滑和竖滚，核对事件归属、按压取消与删除补位。复测分段切换和步骤快速折返。
+
+### Card 卡片
+
+2026-12-30，HBuilderV 5.41.2026122701-alpha。[用法](./mio-ui.md#卡片里的拖动与裁剪) · [示例](../pages/component/card.uvue) · [配置](./mio-config-provider.md) · [五端记录](#输入与操作)
+
+- **组合**　标题与说明可上下排布，右侧 `#action` 独立响应。封面按内容裁剪两角或四角。正文缺省时移除占位，头尾之间只留一条线。零内距正文可放透明 List。默认卡片圆角 20px，内距 12px，嵌套选项采用 8px 圆角。
+- **按压**　按压、点击和选中分别控制。关闭反馈仍识别滑动。禁用整卡时，开关和按钮仍可独立触发。切换表面、失焦或离页会取消未完成的操作。普通和玻璃表面由同一外壳承担[裁剪和描边](../skills/cross-platform-pitfalls/references/ios.md#卡片的原生玻璃描边呈直角)。
+- **配置与回归**　[组件用例](../scripts/mio-tests/card.mjs)覆盖六个配置字段、显式 0 与 false、逐层撤销、兄弟隔离和动态插槽。[按压用例](../scripts/mio-tests/press-feedback.mjs)覆盖原生波纹、必要动效、失焦与拖动。微信开发者工具中，切换实例与局部配置后正文内距依次为 16、0、16、12、16px。
+- **绘制与空闲**　Web 两种渲染模式在 1 至 4 倍屏、明暗主题下逐像素对照，卡片上下分隔线与 List 和 Tree 的可见厚度一致。100 张带标题、正文和页脚的卡片在 Web 普通渲染下，外壳内的元素总数从 1,400 降至 1,300。只改首张标题时只有该卡写入，随后 700ms 内卡片没有 DOM 变化和运行中的动画。连续挂载与卸载后窗口失焦监听恢复到原数。真机发热、功耗和触控延迟未测。
+
+### SwipeAction 侧滑操作
+
+2026-12-29，交互方案已确认，待实现。[现有组件](../components/mio-swipe-action/mio-swipe-action.uvue) · [侧滑示例](../pages/component/swipe-action.uvue) · [五端记录](#列表与行内操作)
+
+**整行跟手移动。** 上层任意插槽作为一个整体平移，时间、头像、标题、说明和尾部控件保持相对位置。下层操作独立排列，垂直居中。有图标时用圆钮，仅有文字时用胶囊，同侧可以混排。常态用淡色底，删除用浅红底和红色图标。
+
+| 手势 | 画面与响应 |
+| --- | --- |
+| 开始侧滑 | 上层移开，靠屏幕边缘的按钮先从遮挡下露出，其余按钮依次跟上。每个按钮由小到大、由淡到实，略向上归位。进度由滑动距离驱动，停手即停，回拉沿原路径收回。 |
+| 按钮全部露出 | 普通展开时松手停在操作区。继续拖动，最外侧按钮的外缘固定，内缘随手指延展。圆钮自然拉成胶囊，文字胶囊继续加宽。图标或文字保持原尺寸并始终居中，其余按钮等距平移。 |
+| 继续拉过触发距离 | 最外侧按钮切换为实色，提示松手将执行该操作。松手只触发一次。回拉至恢复淡色即可取消，手势中断也不执行。仅拉长、尚未变色时松手，回到普通展开态。 |
+| 轻点删除圆钮 | 其余按钮退场，删除按钮保持外缘位置，原地展开为实色「确认删除」胶囊。上层内容保持当前偏移，再点确认才提交。 |
+
+**复现预览。** 左滑露出右侧的「延后」和删除圆钮，拉到最右侧的圆钮变为实色后松手，删除该项。右滑露出左侧的「完成」和标星圆钮，拉到最左侧的胶囊变为实色后松手，将该项标为完成。预览中的删除支持撤销，实际数据恢复由调用方负责。对于不可恢复的删除，建议全滑松手后进入原地确认，具体策略待实现时核对。
+
+**预览参数，待真机校准。** 圆钮直径 40px，双字胶囊 60 × 36px，触区至少 44 × 44px，按钮间距和两端留白各 8px。这组操作展开宽度为 124px，实际随按钮数量和内容变化。预览中第二个按钮从滑动约 42px 开始浮现。全部展开后再拉 64px 进入松手执行态，回拉至额外距离不足 55px 时退出，避免临界点反复切换。真机上评估越过门槛时轻震一次。
+
+**实现后复测。** 用单行和多行插槽检查整层移动、明暗主题、左右换向、竖滚让位、回位中再抓取及临界点折返。核对点按确认、全滑、加载、撤销与移除不会重复触发，删除后相邻行补位和末行分隔线正确。
 
 ### 第十一批 其他交互与收展
 
@@ -538,6 +568,8 @@
 | 44 [`tree`](../components/mio-tree/mio-tree.uvue) | 重复提交、异步子节点与半选 | 第十一批建议将[分支收展迁至 `mio-collapse`](#收展迁移建议)，验证嵌套与滚动区高度联动 | 只读、搜索框尺寸及动效 | [待核对](#选择与分组) |
 | 45 [`resize-transition`](../components/mio-resize-transition/mio-resize-transition.uvue) | 核对 Tree、Menu 等依赖与[示例离场行裁切](#各组件的分隔线待办) | [调用方迁至 `mio-collapse`](#收展迁移建议)后复测旧接口兼容性 | 先核对保留范围 | [待核对](#动效与反馈) |
 | 新增 [`collapse`](../components/mio-collapse/mio-collapse.uvue) | 完整收展、保留部分高度、动态内容与嵌套 | [等高替换与逐帧通知](./mio-ui.md#内容替换与逐帧通知)，折返从当前高度接续 | `motion`、`duration`、`stiffness`、`damping`、`velocity` | [弹簧配置验证](#collapse-折叠容器) |
+
+**Tree 行按压**　2026-12-29，Chrome VDOM、Vapor 与 iOS 26.5 模拟器复测明暗主题。实底子行的高亮向上延伸一条分隔线的高度，透明和自定义底色与底线交界处没有加深。Web 与 iOS 分别点击父行最后 1px 和子行首个 1px，选中对应节点。筛选到只剩一个节点时，高亮保持 52px。Web 另测层级缩进和收展。[按压测试](../scripts/mio-tests/press-feedback.mjs)覆盖节点移除、只读、加载和 Android 波纹回退。Android、鸿蒙、微信的实际绘制待测。
 
 **批末联测**　检查连续点赞和保存失败回退。对照 Tree 的外层高度通知与 Menu 的直接引用，验证异步换项、嵌套收展和快速折返。调用方迁移及[高度过渡示例](../pages/component/resize-transition.uvue)回归完成前保留兼容路径。
 
@@ -657,7 +689,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | `input` | 待 | 待 | 待 | 待 | 待 |
 | `code-input` | 待 | 待 | 待 | 待 | 待 |
 | `button` | 26.5 模拟器配置通过，27.2 模拟器核对表单、玻璃、拖动取消和窄屏 | 12 真机配置通过，15 模拟器核对点击、加载、禁用、手势取消与表单 | 已编译，待实测 | Chrome 159 配置和点击，Edge 159 键盘、触摸、弹层与切页通过 | 开发者工具 3.18.2 配置和点击，3.18.1 表单、加载、禁用及模拟回调通过，待真机授权 |
-| `card` | 待 | 待 | 待 | 待 | 待 |
+| [`card`](#card-卡片) | 26.5 模拟器核对玻璃描边、封面、开关、拖动取消与配置，3 倍屏细线占 2 个物理像素 | 15 模拟器本地插件基座核对原生波纹、必要动效、禁用与独立点击，2 倍屏细线占 1 个物理像素 | 编译通过，待实测 | Chrome 普通渲染与 Vapor 核对 320、375px 明暗主题、鼠标和触屏、动态插槽与配置撤销 | 开发者工具 3.18.3 核对开关、页脚按钮、滑动、正文和分隔线开关、配置撤销，待真机 |
 
 ### 列表与行内操作
 
@@ -734,8 +766,8 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | [`popover`](#popover-弹出层) | 27.2 模拟器核对改宽、移位、玻璃预览与原卡恢复 | 字节码编译通过，脚本覆盖原卡交接 | 字节码编译通过，待实测 | Chrome 159 核对明暗窄屏、滚动、逐级返回与延迟关闭 | 编译及 WXML、WXSS 检查通过，待实测 |
 | [`popover-trigger`](#popovertrigger-长按触发器) | 27.2 模拟器核对轻点、玻璃预览、选中归位、禁用、必要动效与原卡裁剪 | 字节码编译通过，脚本覆盖慢量测和预排版撤销 | 字节码编译通过，待实测 | Edge 159 核对两种渲染模式的时长、圆角与恢复，Chrome 159 核对滑选、滚动让位、系统减少动效与后台恢复 | 模板与样式编译通过，脚本核对 WXS 拦截与释放，待实测 |
 | [`menu`](#menu-异步加载) | 27.2 模拟器核对混排、同高、零时长和中途重载 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | Edge 159 核对独立菜单、混排、子面板和减少动效 | 开发者工具 3.18.1 核对揭示高度、滑选恢复和上方弹层定位 |
-| `button-menu` | 27.2 模拟器核对原生按钮、长标题、加载和回退 | 15 模拟器核对[窄列锚点](../skills/cross-platform-pitfalls/references/android.md#窄列里的按钮菜单超出屏幕)、加载、展开与选择 | 已编译，待实测 | Edge 159 核对配置、长标题、选项和锚点 | 已编译，待实测 |
-| `context-menu` | 待 | 待 | 待 | 待 | 待 |
+| [`button-menu`](#buttonmenu-按钮菜单) | 27.2 模拟器分别核对 UIKit 插件和标准基座自绘回退，含连续勾选、加载与重试 | 15 模拟器核对[窄列锚点](../skills/cross-platform-pitfalls/references/android.md#窄列里的按钮菜单超出屏幕)、清空、禁用、加载、三级重试与回显 | 字节码编译通过，待实测 | Edge 159 VDOM、Vapor 核对明暗窄屏、配置、按住换源、滑选和退场 | WXML、WXSS 离线编译通过，待运行 |
+| [`context-menu`](#contextmenu-长按菜单) | 27.2 模拟器核对 UIKit 与自绘、连续勾选、重试、预览点击和后台恢复 | 15 模拟器核对两列浮起、滑选、改宽与撤销、深色重试及空菜单 | 字节码编译通过，待实测 | Edge 159 VDOM、Vapor 核对重定位、滑选、[撤下插槽](../skills/cross-platform-pitfalls/references/web.md#contextmenu-撤下预览插槽后仍有空白浮层)和卸载 | WXML、WXSS 离线编译通过，待运行 |
 
 #### PopoverTrigger 长按触发器
 
@@ -756,6 +788,25 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 - **独立运行**　Chrome 159 验证 320px 暗色、触摸滑入子菜单、桌面鼠标移出、页面切后台和恢复。回落中换卡，新条目首帧为原尺寸。连续按压 4 次再打开一次预览，另外 11 张卡片的内容样式写入均为 0，回落完成后没有继续写入。iPhone 17e / iOS 27.2 模拟器[干净安装](../skills/cross-platform-pitfalls/references/ios.md#模拟器覆盖安装后仍显示旧页面)后，轻点记一集，再分别用点选和按住滑选「撤回一集」，进度 8 → 9 → 8 → 7，每次原卡均恢复。
 - **检查范围**　触发器、Popover、配置、手势、原生菜单和子菜单联测 221 项，全库 1784 项，配置类型和两种包的依赖检查通过。HBuilderV 5.38 Alpha 下，安装 Mio UI 的独立示例与单装 Mio Motion 的数值轨道示例均通过五端编译。
 - **待补**　Android、鸿蒙与微信仍需运行实测，重点核对列表滚动让位、低帧率时原卡交接与连续滑选。未实测真机触感、温升或功耗。
+
+#### ButtonMenu 按钮菜单
+
+2026-12-29，Codex-ButtonMenu。[独立包用法](./mio-ui.md#按钮菜单)和[示例](../pages/component/button-menu.uvue)增加清空后恢复选择、共享片单首次加载失败和原地重试。加载与重试由页面管理，切换演示条件、隐藏或卸载时取消未完成的请求。
+
+- **操作与动效**　[按住时清空](../skills/cross-platform-pitfalls/references/web.md#按住菜单行时清空选项退场只剩空面板)曾让 156px 高的弹层空白退场。根菜单和子层现在沿用已经显示的布局，反向打开时读取最新选项。[回归](../scripts/mio-tests/submenus.mjs)覆盖换源、禁用、补发点击和退场期间抵达的子项。自绘按压、开合和异步揭示分别由 Button、Popover、Menu 内的 Collapse 驱动，系统路径由 UIKit 接管。
+- **配置与开销**　[两条路径](../scripts/mio-tests/native-button-menu.mjs)共用 Button 的尺寸、圆角、颜色与禁用状态。500 项菜单只改标题和加载状态 20 次，脚本侧额外读取选项标题的次数从 10,000 降至 0。回退自绘后释放原生操作表。模拟 60 个宿主隐藏和恢复 10 轮，离页期间的 1,800 次更新合并为 600 次提交，各宿主每轮 1 次。卸载后没有转发迟到的选择。未测真机温升和功耗。
+- **离页与恢复**　同页共用显隐状态，隐藏后暂停挂载、重试和菜单映射。离页时替换 20 次各含 500 项的选项，脚本读取标题的次数由 10,000 降到 0，返回时只读最后 500 项。[iOS 模拟器](../skills/cross-platform-pitfalls/references/ios.md#541-切回前台时未改动的原生菜单重新映射)用记录器核对插件调用，隐藏时新建或替换的按钮只在返回后挂载，数据未变时切回前台没有重新映射或提交。
+- **独立运行**　Edge 159 的 320px 深色和 375px 浅色窗口验证 112px 长标题、根样式、连续勾选和三级重试。VDOM 与 Vapor 均验证键盘触发、鼠标滑选、移出取消和按住换序。iOS 27.2 标准基座与 Android 15 模拟器都从「加载失败，重试」选到「好友推荐」。另用 Xcode 临时工程加载完整包生成的 Swift 和组件快照，验证 UIKit 的勾选、异步回调路径、加载等宽、动态清空和恢复。
+- **验证边界**　相关回归 332 项、全库 2,165 项、源码和发布路径的配置类型、两包依赖检查通过。HBuilderV 5.41 Alpha 下，源码工程和独立包均通过 iOS、Android、鸿蒙、微信及 Web VDOM、Vapor 编译。鸿蒙无运行目标，微信只完成编译及依赖检查。仍需在含插件的 iOS 自定义基座和各端真机核对连续操作、后台切换与系统中断。
+
+#### ContextMenu 长按菜单
+
+2026-12-29，Codex-ContextMenu。[独立包用法](./mio-ui.md#长按菜单)和[示例](../pages/component/context-menu.uvue)覆盖六张卡共用一个菜单。切换默认、异步、重试、空菜单，分别检查滑选、加载时取消、原位重试和轻点。请求与进度由页面管理。
+
+- **取消与定位**　[回归](../scripts/mio-tests/native-context-menu.mjs)覆盖 iOS 长按确认前主动关闭、选项刚清空就收到展示或点击、迟到的原生回调。自绘时原卡上移 62px，调用 `refresh()` 后预览和菜单同步上移 62px。撤下预览插槽时释放原卡，取消预排版不发开关事件。
+- **配置与动效**　[自绘宽度](../scripts/mio-tests/submenus.mjs)默认 250px，实测局部 216px、实例 288px 和撤销恢复。Web 在 320px 深色和 375px 浅色窗口核对滑出取消、禁用行和系统减少动效。异步加载行从 52px 展开到 260px，菜单和预览保持 8px 间距。鼠标和触摸各开关 7 次再卸载，检查时没有浮层、待执行的动画帧和计时器。
+- **独立运行**　iOS 27.2 模拟器用临时基座加载独立包生成的原生插件，验证系统菜单与自绘回退、切后台后重开和子菜单选集。Android 15 模拟器核对原卡放大时两列外缘不裁切、滑选只撤回一集、深色下重试后选集，以及空菜单只响应轻点。
+- **验证边界**　相关回归 276 项、全库 2,158 项、配置类型和两包依赖检查通过。HBuilderV 5.41 Alpha 下，源码示例和独立安装示例都通过 iOS、Android、鸿蒙、微信及 Web VDOM、Vapor 编译。微信离线工程解析完整包 62 个组件标签，WXML、WXSS 和依赖检查通过。鸿蒙与微信未运行，移动 Safari、真机触感、温升与功耗待实测。
 
 #### Popover 弹出层
 
