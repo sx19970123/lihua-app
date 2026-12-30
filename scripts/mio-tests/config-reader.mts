@@ -276,3 +276,9 @@ group.get('avatarProps')?.size
 global.get('button')
 // @ts-expect-error 纯解析入口同样受索引约束
 resolveMioConfigField(scope, 'avatar', 'round')
+
+const swipeAction = useMioComponentConfig('swipeAction')
+const swipeDivider: boolean | undefined = swipeAction.get('divider')
+const swipeMotion: 'full' | 'essential' | undefined = swipeAction.get('motion')
+// @ts-expect-error 操作集合由行实例提供
+swipeAction.get('actions')

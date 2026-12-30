@@ -173,8 +173,9 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
   核对样式与脚本镜像。其余检查用临时脚本完成，不在项目里留临时文件。
   1. `MIO_ROW_HEIGHT` 按 `MIO_LEADING_LG + MIO_ROW_PAD_Y * 2` 推导。
      tree-bake.ts 的空态高度按 `MIO_LEADING_SM + MIO_GAP_SM * 2` 推导。
-  2. 关键帧不支持 var()，树的收起起点、展开终点和侧滑删除首帧共用
+  2. 关键帧不支持 var()，树的收起起点和展开终点共用
      `styles/mio/metrics.scss` 的 `$mio-row-height`，核对编译值与脚本行高一致。
+     侧滑移除由 `mio-collapse` 按实测行高收起。
      树的 node、hit、arrow 都使用 `--mio-row-height`。按压底色由独立层延伸一条分隔线的高度。
   3. 检查块注释提前结束、剥注释后样式括号配平、旧变量 `--lh-text-*`、`--lh-leading-*`
      和 `--lh-button-height` 无残留。
@@ -305,10 +306,10 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
    根本分歧（如 MP setData 撑不起逐帧跟手、须换 CSS transition 开合模型）；须用户
    明确拍板 + 双核文件头标「改动须双侧同步」纪律，双平台绿后尽快抽 engine 降回第 4 级。
 
-先例：mio-swipe-action 已降至第 3 级（单核+platform/{app,mp}.ts 适配器；模板按钮组与
-内容层按平台 #ifdef 各一份、只差元素 ref——MP 真机上模板 ref 致拖动失效，开发工具掩盖）；
-其动画全面 JS 补间/弹簧驱动（CSS 过渡退役，见 cross-platform-pitfalls）。mio-sheet 同为
-第 3 级，且已按职责拆成多文件（见「组件按职责拆分」）。
+mio-swipe-action 采用第 3 级。共用一份按钮和内容模板，[写入适配](../components/mio-swipe-action/core/swipe-platform.ts)
+在 App 与 Web 按稳定 ID 直写节点，微信只绑定响应式样式。旧版微信真机曾因触摸节点的模板引用无法拖动，
+开发者工具未复现，因此在属性上隔离 ref。横向运动复用 Motion 数值轨道，整行退场复用 mio-collapse。
+mio-sheet 同为第 3 级，且已按职责拆成多文件（见「组件按职责拆分」）。
 
 **薄入口形态**（第 4/5 级共用）：
 - 入口 `mio-<name>.uvue`：**script 条件 import** 选核心（`#ifdef MP-WEIXIN` 等），模板单份

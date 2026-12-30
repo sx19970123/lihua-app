@@ -8,6 +8,7 @@ import type { TooltipProps } from '@/components/mio-tooltip/types'
 import type { MioMenuProps } from '@/components/mio-menu/types'
 import type { MioDividerProps } from '@/components/mio-divider/types'
 import type { MioCardProps } from '@/components/mio-card/types'
+import type { MioSwipeActionProps, SwipeAction, SwipeActionHandle } from '@/components/mio-swipe-action/types'
 import type { MioMotionTransitionProps } from '@/components/mio-motion-transition/types'
 import type { MioCollapseProps, MioCollapseExpose, MioCollapseFrame } from '@/components/mio-collapse/types'
 import type { MioSwiperProps, MioSwiperExpose, MioSwiperIndicatorSlot } from '@/components/mio-swiper/types'
@@ -559,3 +560,24 @@ const group = { size: 48, avatarProps: { borderWidth: 0 } } satisfies AvatarGrou
 const direct = { motion: 'full' } satisfies ButtonProps
 // @ts-expect-error 平台覆盖仅用于配置
 const directSwitch = { platform: { web: { size: 'small' } } } satisfies SwitchProps
+
+const swipe: MioSwipeActionProps = {
+	actions: [{ event: 'later', text: '延后' },
+		{ event: 'delete', text: '删除', icon: 'trash', disabled: false, confirm: true, fullSwipe: 'execute' }],
+	motion: 'full', haptic: false, loading: true
+}
+declare const swipeHandle: SwipeActionHandle
+swipeHandle.open('left')
+swipeHandle.close()
+const removed: Promise<void> = swipeHandle.remove()
+check({ swipeAction: { disabled: false, divider: false, haptic: true, platform: { mp: { motion: 'essential' } } } })
+// @ts-expect-error 加载状态不能全局继承
+check({ swipeAction: { loading: true } })
+// @ts-expect-error 业务操作只能配置在实例上
+check({ swipeAction: { actions: swipe.actions } })
+// @ts-expect-error 全滑只由具体操作显式启用
+check({ swipeAction: { fullSwipe: 'execute' } })
+// @ts-expect-error 全滑需要指定执行或确认
+const automatic: SwipeAction = { event: 'remove', text: '删除', fullSwipe: true }
+// @ts-expect-error 图标模式仍需保留操作名称
+const unnamed: SwipeAction = { event: 'remove', icon: 'trash', fullSwipe: 'confirm' }

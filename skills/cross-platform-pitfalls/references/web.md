@@ -62,6 +62,8 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 
 示例只对专用类使用 `:global(.crop-demo-outline)`。源码和独立包实测，描边与底部留白可分别设为 3px 和 24px，同时打开或关闭后读数正确。其他渲染器要分别检查产物里的选择器与实际落点。
 
+2026-12-30，HBuilderV 5.41.2026122701-alpha，独立包的 [SwipeAction 示例](../../../pages/component/swipe-action.uvue)在 Collapse 内部接收 `root-class`。Edge 159 的 VDOM 读到侧边线 0px，Vapor 为 4px。只将示例专用类改为 `:global(.swipe-demo-mark)` 后，两种模式均可在 0px 和 4px 之间切换。叠加 `root-style`、分别撤销和全部关闭均通过。App 与微信端样式效果待实测。
+
 ## 标签栏快速折返后跳回旧的滚动位置
 
 2026-12-27，HBuilderV 5.38 Web VDOM 发行版，macOS 无头 Chrome 159，390px 视口。在 [Tabs 示例](../../../pages/component/tabs.uvue)中点远处的标签，约 105ms 后点回首页。点选时启用 `scroll-with-animation`，再用轮播进度直接写 `scroll-left`，曾在回到 0 后又跳到旧目标 119px 一帧。
@@ -276,11 +278,13 @@ Web 端把[页面实例](../../../utils/mio/components/page-hooks.ts)作为钩�
 
 同一属性只保留一个长期写入来源。可将首帧起点放到样式表，运行中单独直写，或同步更新样式绑定中的静止值。拖开后改变父数据，核对最终内联样式、绘制位置和可点击区域。此现象在 App 上未单独复现。
 
+2026-12-30，HBuilderV 5.41.2026122701-alpha，macOS Edge 159 的 VDOM 和 Vapor。侧滑越线变色再回拉时，`:style` 内预置的空字符串也会抹掉直写的宽度、透明度和位移。[侧滑适配器](../../../components/mio-swipe-action/core/swipe-platform.ts)将初始隐藏放到样式表，直写节点不再绑定这些键。复测 375px 浅色和 320px 深色减动，回拉后两个按钮恢复 40px 和 60px，确认、加载和删除补位均正常。移动 Safari 待复测。
+
 ## ⑪ 列表插入后引用与元素对不上
 
 2026-11-26，H5 从两个按钮变成三个，头部插入后宽度写到了别的按钮。`v-for` 引用数组按收集顺序追加新节点，与当前渲染顺序可能不同。只测试尾部追加会漏掉。
 
-[当前侧滑适配器](../../../components/mio-swipe-action/core/platform/app.ts)在挂载和动作变更时按稳定的操作 ID 整理引用。业务项用稳定身份，只有位置本身就是身份的固定渲染槽才适合序号键。模板可直接绑定样式时无需引用数组。验证头插、中插、删除、换序后的文字、宽度、确认和点击目标。
+[当前侧滑适配器](../../../components/mio-swipe-action/core/swipe-platform.ts)在挂载和动作变更时按稳定的操作 ID 整理引用。业务项用稳定身份，只有位置本身就是身份的固定渲染槽才适合序号键。模板可直接绑定样式时无需引用数组。验证头插、中插、删除、换序后的文字、宽度、确认和点击目标。
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，Web VDOM，macOS 无头 Edge 159。普通 List 的默认插槽内只调整 `v-for` 顺序，外层属性没变时，依赖 List 的 `onUpdated` 校正首线会漏掉换序。Web 普通行用 `:first-child` 跟随实际位置，虚拟单元仍按[原始下标的锚点](../../../components/mio-list/core/dividers.ts)识别首行。375px 浅色、320px 深色复测反转、头插和按压取消。移动 Safari 待复测。
 

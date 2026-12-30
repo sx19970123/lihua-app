@@ -1,218 +1,166 @@
-// 侧滑·手势：触点跟踪、方向判定、跨域阻尼与松手选档
-import { DRAG_SLOP, findTouch, touchHasEnded } from '@/utils/mio/components/touch'
-import { SIDE_L, SIDE_R } from './swipe-platform'
-import { closeOthers, markOpen } from './mutex'
-import type { SwipeContext } from '../swipe-context'
+import { DRAG_SLOP, findTouch, smoothDragVelocity, touchHasEnded } from '@/utils/mio/components/touch'
+import { rubber, rubberDistance } from '@/utils/mio/damping'
+import { haptic } from '@/utils/mio/haptic'
+import { closeOthers } from './mutex'
+import { FULL_DISTANCE, FULL_RELEASE, SIDE_L, SIDE_R, fullButton, type Side } from './swipe-side'
+import type { SwipeState } from '../swipe-context'
+import type { SwipeMotion } from './swipe-motion'
+import type { SwipeGear } from './swipe-gear'
+import type { SwipeConfirm } from './swipe-confirm'
 
-export type SwipeGesture = {
-	// 彩带 touchstart（模板绑定）：确认态下点中确认条时拦冒泡并置命中标记
-	onBtnTouchStart : (e : UniTouchEvent, sideId : number, index : number) => void
-	// 根节点按下 / 移动（模板绑定）
-	onTouchStart : (e : UniTouchEvent) => void
-	onTouchMove : (e : UniTouchEvent) => void
-	onTouchEnd : (e : UniTouchEvent) => void
-	onTouchCancel : (e ?: UniTouchEvent) => void
-}
+const STRETCH_LIMIT = 60
+const STRETCH_FACTOR = 0.75
 
-// 跟踪单个触点并在横滑接管后更新位移。
-export const createSwipeGesture = (ctx : SwipeContext) : SwipeGesture => {
-	// 节流：上次驱动时间戳（16ms≈一帧，同帧多次 move 只驱动末次）
-	let lastDriveT = 0
-	let startX = 0
-	let startY = 0
-	let baseX = 0
-	let horizontal : boolean | null = null
-	// 末速度追踪（EMA 平滑；松手前停顿>80ms 视为停住，速度作废）
-	let velMs = 0
-	let trackX = 0
-	let trackT = 0
+/** 每次手势只跟踪一个触点。方向判明后才接管动画，竖滑继续交给列表。 */
+export function createSwipeGesture(state: SwipeState, motion: SwipeMotion, gear: SwipeGear, confirm: SwipeConfirm) {
+	let startX = 0, startY = 0, base = 0
+	let horizontal: boolean | null = null
+	let from: Side | null = null
+	const initialTotals = [0, 0]
+	let previousDx = 0, previousX = 0, previousTime = 0, speed = 0
+	let vibrated = false
 
-	// 彩带 touchstart：确认态下延长彩带（被点者）拦冒泡——点它=确认执行，不能被根级「触摸即退出确认」吞掉；
-	// MP 上另置命中标记让根级让行（适配器兜底）
-	const onBtnTouchStart = (e : UniTouchEvent, sideId : number, index : number) => {
-		if (ctx.confirming.value && ctx.confirmSide.value === sideId && ctx.confirmIndex.value === index) {
-			e.stopPropagation()
-			ctx.platform.markConfirmBarHit()
-		}
-	}
-
-	const onTouchStart = (e : UniTouchEvent) => {
-		// 点中确认条的那次触摸不归根级（MP 兜底标记，见 onBtnTouchStart）
-		if (ctx.platform.takeConfirmBarHit()) {
+	/** 列表纵滚和短按不打断正在回位的动画。 */
+	function onTouchStart(event: UniTouchEvent) {
+		if (event.touches.length > 1 || state.dragTouchId != null || !state.actionsReady ||
+			state.disabled.value || state.hidden.value || gear.isLocked() || state.submitted.value ||
+			!state.buttons.value.length || !closeOthers(state.page, gear.closeSelf)) return
+		if (state.confirmation.value) {
+			state.tapBlocked = true
+			gear.closeSelf()
 			return
 		}
-		// 其他行上的第二指不能收起首指正在操作的行。
-		if (e.touches.length > 1 || ctx.dragTouchId != null || !ctx.actionsReady || ctx.props.actions.length === 0 ||
-			ctx.props.disabled === true || ctx.gear.isLocked() || !closeOthers(ctx.page, ctx.gear.closeSelf)) return
-		ctx.dragCancelled = false
-		ctx.crossDamp = -1
-		lastDriveT = 0
-		if (ctx.confirming.value) {
-			// 确认态触摸=直接关闭（微信式）：与互斥收起同款全收——彩带静态复位+行收起一段完成
-			ctx.gear.closeSelf()
-			return
-		}
-		const t = e.changedTouches.length > 0 ? e.changedTouches[0] : e.touches[0]
-		if (t == null) {
-			return
-		}
-		ctx.dragTouchId = t.identifier
-		startX = t.screenX ?? t.clientX
-		startY = t.screenY ?? t.clientY
-		baseX = ctx.currentX
-		velMs = 0
-		trackX = baseX
-		trackT = Date.now()
+		const point = event.changedTouches[0] ?? event.touches[0]
+		if (!point) return
+		startX = point.screenX ?? point.clientX
+		startY = point.screenY ?? point.clientY
+		if (!Number.isFinite(startX) || !Number.isFinite(startY)) return
+		state.dragTouchId = point.identifier
+		state.tapBlocked = false
 		horizontal = null
+		vibrated = false
+		speed = 0
+		previousDx = 0
+		previousTime = Date.now()
 	}
 
-	const onTouchMove = (e : UniTouchEvent) => {
-		const id = ctx.dragTouchId
-		if (id == null || ctx.dragCancelled || ctx.props.disabled === true || ctx.gear.isLocked()) {
-			return
+	/** 横向拉伸只改变最外侧按钮，反向跨过中线时不能误触对侧全滑。 */
+	function drag(dx: number) {
+		// 同一位置的松手事件不能刷新末速度时间，也不用重复写入整行。
+		if (dx === previousDx) return
+		previousDx = dx
+		const raw = base + dx
+		const side = raw > 0 ? SIDE_L : SIDE_R
+		const group = state.layout.value.sides[side]
+		const distance = Math.abs(raw)
+		const crossing = from != null && from !== side
+		const action = crossing ? null : fullButton(group)
+		const over = distance - group.total
+		const outward = side === SIDE_L ? dx > 0 : dx < 0
+		// 行宽缩小可以重排按钮，但不能让原本未越线的手指因松手抖动而提交。
+		const travel = distance - Math.max(initialTotals[side], group.total)
+		const armed = action && outward && travel >= (state.armed.value === action ? FULL_RELEASE : FULL_DISTANCE)
+		state.armed.value = armed ? action : null
+		let amount = distance
+		if (group.total === 0) amount = 0
+		else if (crossing) amount = state.essential.value ? 0 : rubber(distance, 32)
+		else if (over > 0) {
+			const free = action ? FULL_DISTANCE : 0
+			const excess = Math.max(0, over - free)
+			amount = group.total + Math.min(over, free) +
+				(state.essential.value ? 0 : rubber(excess, STRETCH_LIMIT, STRETCH_FACTOR))
 		}
-		const p = findTouch(e.changedTouches, id) ?? findTouch(e.touches, id)
-		if (p == null) {
-			return
-		}
-		const dx = (p.screenX ?? p.clientX) - startX
-		const dy = (p.screenY ?? p.clientY) - startY
-		if (horizontal == null) {
-			// 方向只判一次，纵向起手始终留给列表。
-			if (Math.abs(dx) > DRAG_SLOP || Math.abs(dy) > DRAG_SLOP) {
-				horizontal = Math.abs(dx) > Math.abs(dy) && markOpen(ctx.page, ctx.gear.closeSelf, ctx.gear.isLocked)
-				if (horizontal) {
-					// 确认横滑后从当前画面接管，纯点按和纵滚不打断补间。
-					ctx.motion.cancelSpringTween()
-					ctx.gear.cancelInertia()
-					ctx.confirm.cancelConfirmTween()
-					baseX = ctx.currentX
-					trackX = baseX
-					// 清确认文案驻留（滑出收起后文字保持确认态，按钮复见前还原）
-					ctx.confirmIndex.value = -1
-					// 起拖域门禁：开态域起拖不接盘对侧——对侧域整段阻尼
-					const from = startDomain()
-					ctx.crossDamp = from < 0 ? -1 : (from === SIDE_R ? SIDE_L : SIDE_R)
-				}
-			}
-		}
-		if (horizontal !== true) {
-			return
-		}
-		e.preventDefault()
-		// 节流：一帧内只驱动一次
-		const throttleNow = Date.now()
-		if (lastDriveT !== 0 && throttleNow - lastDriveT < 16) {
-			return
-		}
-		lastDriveT = throttleNow
-		driveDrag(dx)
-	}
-
-	// 首次判定横滑和松手都需要消费当次坐标。
-	const driveDrag = (dx: number) => {
-		// 双向界：两域各放宽 6 倍（橡皮筋自收敛，手指无硬墙）
-		ctx.currentX = ctx.motion.clamp(baseX + dx, -ctx.sides[SIDE_R].g.total * 6, ctx.sides[SIDE_L].g.total * 6)
-		ctx.motion.drive(ctx.currentX)
+		motion.draw((side === SIDE_L ? 1 : -1) * Math.min(amount, state.width.value), 0)
 		const now = Date.now()
-		const mdt = now - trackT
-		if (mdt > 0) {
-			velMs = velMs * 0.7 + ((ctx.currentX - trackX) / mdt) * 0.3
+		if (now > previousTime) speed = smoothDragVelocity(speed, (state.currentX - previousX) / (now - previousTime), now - previousTime)
+		previousTime = now
+		previousX = state.currentX
+		if (armed && !vibrated) {
+			vibrated = true
+			if (state.haptic.value) haptic('light')
 		}
-		trackX = ctx.currentX
-		trackT = now
 	}
 
-	// 起拖域：baseX 落在哪一侧的开态域（过该侧组宽之半）；-1=收起域（total>0 守卫单侧行）
-	const startDomain = () : number => {
-		if (ctx.sides[SIDE_R].g.total > 0 && baseX <= -ctx.sides[SIDE_R].g.total / 2) {
-			return SIDE_R
+	/** 回弹中接手时先还原手指行程，同一段越界位移只应用一次阻尼。 */
+	function capture() {
+		motion.stop()
+		base = previousX = state.currentX
+		const side = base > 0 ? SIDE_L : SIDE_R
+		const sides = state.layout.value.sides
+		initialTotals[SIDE_L] = sides[SIDE_L].total
+		initialTotals[SIDE_R] = sides[SIDE_R].total
+		const group = sides[side]
+		// 展开初段仍属于目标侧，快速反向收起不能越过中线触发另一侧操作。
+		from = group.total > 0 && Math.abs(base) >= group.total / 2 ? side : state.target
+		const edge = group.total + (fullButton(group) ? FULL_DISTANCE : 0)
+		const offset = Math.abs(base) - edge
+		if (offset > 0 && offset < STRETCH_LIMIT) {
+			base = Math.sign(base) * (edge + rubberDistance(offset, STRETCH_LIMIT, STRETCH_FACTOR))
 		}
-		if (ctx.sides[SIDE_L].g.total > 0 && baseX >= ctx.sides[SIDE_L].g.total / 2) {
-			return SIDE_L
-		}
-		return -1
 	}
 
-	const onTouchEnd = (e : UniTouchEvent) => {
-		const id = ctx.dragTouchId
-		if (id != null && !touchHasEnded(e, id)) return
-		ctx.platform.clearConfirmBarHit()
-		if (id == null) return
-		const end = findTouch(e.changedTouches, id)
-		const endX = end?.screenX ?? end?.clientX
-		if (horizontal === true && !ctx.dragCancelled && !ctx.props.disabled && !ctx.gear.isLocked() &&
-			endX != null && Number.isFinite(endX) && baseX + endX - startX !== ctx.currentX) {
-			driveDrag(endX - startX)
+	/** 先遵守本页互斥，再从屏幕上的当前位置接手。 */
+	function onTouchMove(event: UniTouchEvent) {
+		const id = state.dragTouchId
+		if (id == null || state.disabled.value || gear.isLocked()) return
+		if (!state.actionsReady) return gear.reset()
+		const touch = findTouch(event.changedTouches, id) ?? findTouch(event.touches, id)
+		if (!touch) return
+		const dx = (touch.screenX ?? touch.clientX) - startX
+		const dy = (touch.screenY ?? touch.clientY) - startY
+		if (!Number.isFinite(dx) || !Number.isFinite(dy)) return
+		if (horizontal == null) {
+			if (Math.max(Math.abs(dx), Math.abs(dy)) <= DRAG_SLOP) return
+			state.tapBlocked = true
+			horizontal = Math.abs(dx) > Math.abs(dy) && gear.claim()
+			if (!horizontal) return
+			capture()
 		}
-		ctx.dragTouchId = null
-		// 跨域受阻位：压进对侧的有效位移（须在清标记前折算），0=不在受阻位
-		let crossX = 0
-		if ((ctx.crossDamp === SIDE_L && ctx.currentX > 0) || (ctx.crossDamp === SIDE_R && ctx.currentX < 0)) {
-			crossX = ctx.motion.effOf(ctx.currentX)
-		}
-		ctx.crossDamp = -1
-		// 被互斥打断的轮次：静默终结（不复位 horizontal 之外的任何手势态）
-		if (ctx.dragCancelled || ctx.props.disabled === true || ctx.gear.isLocked()) {
-			ctx.dragCancelled = false
-			horizontal = null
-			return
-		}
-		const dragged = horizontal === true
+		if (!horizontal) return
+		event.preventDefault()
+		drag(dx)
+	}
+
+	/** 松手补采末坐标。回拉、取消和跨侧均不能沿用前一帧的触发状态。 */
+	function onTouchEnd(event: UniTouchEvent) {
+		const id = state.dragTouchId
+		if (id == null || !touchHasEnded(event, id)) return
+		if (!state.actionsReady) return gear.reset()
+		if (state.disabled.value || gear.isLocked()) return onTouchCancel()
+		const point = findTouch(event.changedTouches, id)
+		const end = point?.screenX ?? point?.clientX
+		if (horizontal && end != null && Number.isFinite(end)) drag(end - startX)
+		else state.armed.value = null
+		state.dragTouchId = null
+		if (!horizontal) return
 		horizontal = null
-		if (!dragged) return
-		// 起拖域：开态域起拖只可回开本侧或收起（压向对侧的位移整段受阻尼）
-		const from = startDomain()
-		const fromL = from === SIDE_L
-		const fromR = from === SIDE_R
-		// 跨域受阻松手：自受阻位复原到收起
-		if (crossX !== 0) {
-			ctx.currentX = crossX
-			ctx.gear.closeSelf()
+		const x = state.currentX
+		const side = x > 0 ? SIDE_L : SIDE_R
+		const group = state.layout.value.sides[side]
+		const item = state.armed.value
+		const threshold = from == null ? DRAG_SLOP : group.total / 2
+		if ((from == null || from === side) && Math.abs(x) > threshold && group.total > 0) {
+			if (gear.openAt(side) && item && item === fullButton(group)) confirm.release(item)
 			return
 		}
-		if (ctx.sides[SIDE_L].isSpringDirty() || ctx.sides[SIDE_R].isSpringDirty()) {
-			// 弹簧回位：四元素同帧补间。
-			ctx.motion.springReturn()
-			return
-		}
-		// 分侧分向阈值：收起域起拖 5px 轻扫即开（灵敏）；开态域起拖回拖过半保持本侧开
-		if (-ctx.currentX > (fromR ? ctx.sides[SIDE_R].g.total / 2 : DRAG_SLOP)) {
-			ctx.gear.openAt(ctx.sides[SIDE_R])
-		} else if (ctx.currentX > (fromL ? ctx.sides[SIDE_L].g.total / 2 : DRAG_SLOP)) {
-			ctx.gear.openAt(ctx.sides[SIDE_L])
-		} else {
-			// 收起档：EMA 末速承接（松手前停顿则作废）
-			const velocity = (Date.now() - trackT < 80) ? velMs : 0
-			if (Math.abs(velocity) > 0.3) {
-				ctx.gear.closeWithInertia(velocity)
-			} else {
-				ctx.gear.closeSelf()
-			}
-		}
-	}
-	const onTouchCancel = (e ?: UniTouchEvent) => {
-		const id = ctx.dragTouchId
-		if (e != null && id != null && e.changedTouches.length > 0 && findTouch(e.changedTouches, id) == null) return
-		ctx.platform.clearConfirmBarHit()
-		if (id == null) return
-		ctx.dragTouchId = null
-		const dragged = horizontal === true
-		horizontal = null
-		if (ctx.dragCancelled || (!dragged && !ctx.props.disabled)) {
-			ctx.dragCancelled = false
-			return
-		}
-		const from = startDomain()
-		if (from >= 0 && ctx.props.disabled !== true && !ctx.gear.isLocked()) {
-			ctx.gear.openAt(ctx.sides[from], false)
-		} else if (ctx.gear.isLocked()) {
-			ctx.crossDamp = -1
-			ctx.gear.restorePosition(true)
-		} else {
-			ctx.gear.closeSelf(false)
-		}
+		const inertial = Date.now() - previousTime < 80 && Math.abs(speed) > 0.3 && x * speed < 0
+		gear.closeSelf(inertial ? speed * 1000 : 0)
 	}
 
-	return { onBtnTouchStart, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel }
+	/** 系统取消只恢复本次手势前的档位，不执行操作。 */
+	function onTouchCancel(event?: UniTouchEvent) {
+		const id = state.dragTouchId
+		if (id == null || (event && !touchHasEnded(event, id))) return
+		state.dragTouchId = null
+		state.tapBlocked = true
+		state.armed.value = null
+		if (!horizontal) return
+		horizontal = null
+		if (gear.isLocked() || state.disabled.value) gear.reset()
+		else if (state.target != null) gear.openAt(state.target)
+		else gear.closeSelf()
+	}
+
+	return { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel,
+		get dragging() { return state.dragTouchId != null && horizontal === true } }
 }

@@ -631,7 +631,7 @@ test('Material 默认涟漪保留主题方向，极端底色、半透明底和�
 test('普通按压态在近黑表面仍可见，Button、Tag 与侧滑操作沿用同一选色结果', async t => {
     const { useButtonStyle } = await import(mioSource('components/mio-button/core/button-style.ts'))
     const { tagAppearance } = await import(mioSource('components/mio-tag/core/appearance.ts'))
-    const { state } = await mount(t, 'swipe-action', { actions: [] }, { getCurrentPages: () => [{}] }, {}, new Set(['MP-WEIXIN']))
+    const { swipePalette } = await import(mioSource('components/mio-swipe-action/core/swipe-appearance.ts'))
     for (const color of ['#000', '#050505', '#232424', 'primary']) {
         for (const isDark of [false, true]) {
             const button = useButtonStyle({ color, variant: 'solid' }, { isDark }, ref(false))
@@ -639,14 +639,14 @@ test('普通按压态在近黑表面仍可见，Button、Tag 与侧滑操作沿�
             const down = tag.frame(1, 1)
             assert.equal(button.feedbackStyle.value, down.surface)
             assert.notEqual(button.fillStyle.value, down.surface)
-            if (!isDark && color === '#000') assert.equal(state.actionPalette({ color }).press, down.background)
+            assert.equal(swipePalette({ color }, isDark).press, down.background)
             if (!isDark && color === 'primary') assert.equal(down.background, '#2762cf')
         }
     }
     const color = 'linear-gradient(to right,#000,#151515)'
     const gradient = tagAppearance(color, 'solid', false, true, false)
     assert.equal(gradient.gradientPress, darkPalette.blockPress)
-    assert.equal(state.actionPalette({ color }).press, gradient.gradientPress)
+    assert.equal(swipePalette({ color }, false).press, gradient.gradientPress)
 })
 
 test('Android 原生层连续点按不会在脚本侧重复量测，透明反馈也无需查询节点', async t => {

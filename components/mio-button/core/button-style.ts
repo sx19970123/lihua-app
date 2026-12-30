@@ -1,8 +1,8 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import {
-	darkPalette, gradientPressColor, isTransparentTint, lightPalette, readableColorOn, resolveColors,
-	resolvePressedTint, solidLabelColors, solidPressColor, tintTextOn
+	buttonPressColor, darkPalette, isTransparentTint, lightPalette, readableColorOn, resolveColors,
+	resolvePressedTint, solidLabelColors, tintTextOn
 } from '@/utils/mio/components/color'
 import { normalizeStyleObject, surfaceBackground } from '@/utils/mio/components/style'
 import { resolveGlassForeground, resolveGlassOptions } from '@/utils/mio/components/glass'
@@ -140,15 +140,12 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 		}
 		if (blocked.value || !plain.value || rule.value.feedback === 'content') return ''
 		const prefix = 'background-color:'
-		const colors = palette.value
-		if (colors?.backgroundImage) return prefix + gradientPressColor(colors.backgroundImage)
 		if (rule.value.feedback === 'overlay') {
 			return prefix + 'var(--mio-row-press)'
 		}
-		const background = rule.value.fill === 'tint' ? colors?.tintBgHover : colors?.press
-		if (!background) return prefix + 'var(--mio-secondary-active-bg)'
-		return prefix + (solid.value ? solidPressColor(solid.value.background, background, foreground.value)
-			: readableColorOn(background, foreground.value))
+		const colors = palette.value
+		const pressed = colors && buttonPressColor(colors, foreground.value, solid.value?.background)
+		return prefix + (pressed ?? 'var(--mio-secondary-active-bg)')
 	})
 	const plainRootStyle = computed(() => plain.value ? normalizeStyleObject(props.rootStyle) : undefined)
 

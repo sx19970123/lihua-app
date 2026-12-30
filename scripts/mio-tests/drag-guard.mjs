@@ -18,7 +18,7 @@ function point(x, y, id = 0) {
 // 内层执行实际手势逻辑，外层执行同一次事件的 WXS。模拟微信空的 preventDefault。
 async function fixture(t, name, values, page = {}) {
     const { state, props, events } = await mount(t, name, values, {
-        getCurrentPages: () => [page], useFormFactor: () => ({ events: ref(0) })
+        getCurrentPages: () => [page], onPageHide() {}, onPageShow() {}, useFormFactor: () => ({ events: ref(0) })
     }, {}, weixin)
     const segmented = name === 'segmented'
     const storage = {}
@@ -101,7 +101,7 @@ test('另一行或分段器上的第二根手指不会抢走当前侧滑', async
         assert.equal(other.state.ctx.dragTouchId, null)
         assert.equal(other.send('move', point(10, 150, 2), [first]), false)
         other.send('end', point(10, 150, 2), [first])
-        assert.equal(a.state.ctx.dragCancelled, false)
+        assert.equal(a.state.ctx.dragTouchId, first.identifier)
     }
     a.send('cancel', null)
 })
@@ -145,7 +145,12 @@ test('无动作、禁用、加载、移除及二次确认均不拦截，拖动�
         props[prop] = false
         await flush()
     }
-    state.ctx.confirming.value = true
+    state.ctx.gear.openBy()
+    const touch = point(41, 40)
+    state.onBtnTouchStart({ touches: [touch], changedTouches: [touch] }, state.buttons.value[0])
+    state.endActionRipple({ touches: [], changedTouches: [touch] })
+    state.onActionClick(state.buttons.value[0])
+    assert.ok(state.confirmation.value)
     send('start', point(80, 40))
     assert.equal(send('move', point(50, 40)), false)
     send('end', point(50, 40))

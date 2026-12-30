@@ -1,5 +1,7 @@
 # Mio UI 存量组件逐项打磨
 
+**[第十批 布局与导航](#第十批-布局与导航)下一项是 41 Segmented。** [39 Card](#card-卡片) 和 [40 SwipeAction](#swipeaction-侧滑操作) 已完成首轮打磨，后续复测真机手势和组合场景。
+
 **[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。[第九批菜单与预览](#第九批-菜单与预览)已完成 [36 PopoverTrigger](#popovertrigger-长按触发器)、[37 ButtonMenu](#buttonmenu-按钮菜单) 和 [38 ContextMenu](#contextmenu-长按菜单) 的代码复查和独立示例回归，继续核对组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
 01～17 的动效归属已核对。框架负责 [Loading](#loading-加载指示器) 旋转和 [RefreshScroll](#refreshscroll-刷新与滚动) 滚动回弹，下拉箭头直接跟随手势进度。LoadMore 复用 Loading，Divider 复用 Text，TagGroup 复用 Tag，CountDown 的滚动数字复用 CountTo。
@@ -379,7 +381,7 @@
 | --- | --- |
 | Sheet、RefreshScroll | [Sheet 示例](../pages/component/sheet.uvue)有 8 组独立行，[刷新抽屉示例](../pages/component/demo-refresh-scroll-sheet.uvue)有 1 组。可在原滚动容器内仅用 `<mio-list variant="transparent">` 包住连续行，去掉按下标判断首线的逻辑。优先检查「选择制作公司」按压时上下线融合，其余行保留 `:hover="false"`。复测玻璃底色、自然高度增删行和刷新分页。 |
 | Menu、Popover | [菜单选项](../components/mio-menu/parts/menu-rows.uvue)保留按选项和分组绘制的行底线，分别核对滑选、滚动轻点与取消时的高亮和恢复。[共享返回行](../shared/mio/menu-return.uvue)保留通栏底线，检查[子菜单](../components/mio-popover/parts/popover-submenu.uvue)固定与随内容滚动两种布局。ButtonMenu、ContextMenu 的自绘分支随 Menu 联测。 |
-| SwipeAction | [侧滑示例](../pages/component/swipe-action.uvue)已有 List，内层 ListItem 保持 `:divider="false"`。由 [SwipeAction](../components/mio-swipe-action/mio-swipe-action.uvue) 管理行底线，复测按压、转为侧滑、取消和删除后的末行。 |
+| SwipeAction | [侧滑示例](../pages/component/swipe-action.uvue)的 ListItem 关闭顶线，[侧滑行](#swipeaction-侧滑操作)独立绘制 0.5px 底线。按压和跟手时底线保持原位，删除后新末行不画线。真机复测按压转滚动和半像素对齐。 |
 | ResizeTransition | [增删行示例](../pages/component/resize-transition.uvue)的[离场行](../styles/demo.scss)依赖绝对定位与溢出显示。先保留现状，调整过渡时检查 List 内容区是否提前裁掉离场行。 |
 
 ### 第七批 头像与图片
@@ -526,7 +528,7 @@
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 39 [`card`](../components/mio-card/mio-card.uvue) | [封面、贴边正文、独立操作与半像素分隔线](#card-卡片) | 按压与选中分离，必要动效保留即时底色 | 六项偏好逐层覆盖与撤销 | [待验证](#输入与操作) · Codex-Card · 2026-12-30 |
-| 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | [侧滑揭示与全滑触发](#swipeaction-侧滑操作)、确认、加载、取消、移除与[行底线反馈](#各组件的分隔线待办) | 保留横向侧滑和回位，建议将[整行移除迁至 `mio-collapse`](#收展迁移建议) | 禁用、分隔线与展开中撤销 | [待核对](#列表与行内操作) |
+| 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | [图文混排、全滑、原地确认和移除](#swipeaction-侧滑操作)，[行底线](#各组件的分隔线待办)独立绘制 | [Motion 数值轨道](./mio-component-motion.md#swipeaction-如何从跟手切到回位)驱动回位与确认，Collapse 按实高退场 | `disabled`、`divider`、`motion`、`haptic` 逐项覆盖与撤销 | [待验证](#列表与行内操作)（微信运行和真机） · Codex-SwipeAction · 2026-12-30 |
 | 41 [`segmented`](../components/mio-segmented/mio-segmented.uvue) | 系统与自绘切换 | 指示器跟手与吸附 | 形状、弹性与轻震 | [待核对](#导航与翻页) |
 | 42 [`steps`](../components/mio-steps/mio-steps.uvue) | 步骤变化与状态表达 | 快速跨步和反向 | 必要动效仍显示当前步骤 | [待核对](#导航与翻页) |
 
@@ -543,9 +545,11 @@
 
 ### SwipeAction 侧滑操作
 
-2026-12-29，交互方案已确认，待实现。[现有组件](../components/mio-swipe-action/mio-swipe-action.uvue) · [侧滑示例](../pages/component/swipe-action.uvue) · [五端记录](#列表与行内操作)
+2026-12-30，HBuilderV 5.41.2026122701-alpha。[用法](./mio-ui.md#侧滑操作) · [示例](../pages/component/swipe-action.uvue) · [专项用例](../scripts/mio-tests/swipe-action.mjs) · [五端记录](#列表与行内操作)
 
 **整行跟手移动。** 上层任意插槽作为一个整体平移，时间、头像、标题、说明和尾部控件保持相对位置。下层操作独立排列，垂直居中。有图标时用圆钮，仅有文字时用胶囊，同侧可以混排。常态用淡色底，删除用浅红底和红色图标。
+
+**列表外观与行高**　在 Web 普通渲染 375px 亮色和 Vapor 320px 暗色下，展开操作区后切换卡片、平铺、透明，左右两侧按钮都保持居中。勾选「展开纪要」后首行由 52px 增至 152px，按钮高度不变，触区覆盖各自所在列的全部行高。实测点按「延后」上方留白可延后，点按删除图标下方留白进入确认。撤销删除后首行恢复展开高度。
 
 | 手势 | 画面与响应 |
 | --- | --- |
@@ -554,11 +558,17 @@
 | 继续拉过触发距离 | 最外侧按钮切换为实色，提示松手将执行该操作。松手只触发一次。回拉至恢复淡色即可取消，手势中断也不执行。仅拉长、尚未变色时松手，回到普通展开态。 |
 | 轻点删除圆钮 | 其余按钮退场，删除按钮保持外缘位置，原地展开为实色「确认删除」胶囊。上层内容保持当前偏移，再点确认才提交。 |
 
-**复现预览。** 左滑露出右侧的「延后」和删除圆钮，拉到最右侧的圆钮变为实色后松手，删除该项。右滑露出左侧的「完成」和标星圆钮，拉到最左侧的胶囊变为实色后松手，将该项标为完成。预览中的删除支持撤销，实际数据恢复由调用方负责。对于不可恢复的删除，建议全滑松手后进入原地确认，具体策略待实现时核对。
+**点按与全滑**　[示例](../pages/component/swipe-action.uvue)第一行右滑露出「完成」和标星，左滑露出「延后」和删除。最外项可用 `fullSwipe: 'execute'` 松手执行，或用 `'confirm'` 进入二次确认。省略时只展开，禁用的外项不会把全滑让给内项。点按由 `confirm` 独立控制。不可恢复的删除建议两条路径都确认。点正文撤回确认，不触发行点击。删除等待 `remove()` 完成后更新数据，撤销由示例页恢复原位置。
 
-**预览参数，待真机校准。** 圆钮直径 40px，双字胶囊 60 × 36px，触区至少 44 × 44px，按钮间距和两端留白各 8px。这组操作展开宽度为 124px，实际随按钮数量和内容变化。预览中第二个按钮从滑动约 42px 开始浮现。全部展开后再拉 64px 进入松手执行态，回拉至额外距离不足 55px 时退出，避免临界点反复切换。真机上评估越过门槛时轻震一次。
+**当前参数**　圆钮直径 40px，双字胶囊 60 × 36px，常规触区至少 44 × 44px，按钮间距和两端留白各 8px。右侧这组展开宽 124px，第二个按钮约从 42px 开始浮现。完整动效下，按钮从 60% 放大到原尺寸并上浮 10px。左滑 34px 和 83px 时，删除与延后分别到达浮起行程的中点。全滑在完全展开后再拉 64px 时生效，额外距离不足 55px 时撤回。同一手势首次越线可轻震一次，真机手感待校准。
 
-**实现后复测。** 用单行和多行插槽检查整层移动、明暗主题、左右换向、竖滚让位、回位中再抓取及临界点折返。核对点按确认、全滑、加载、撤销与移除不会重复触发，删除后相邻行补位和末行分隔线正确。
+**动效与中断**　手指停下时按钮同时停下。回位、越界回弹和确认共用一条 [Motion 轨道](../components/mio-swipe-action/core/swipe-motion.ts)。回弹中重新接管时还原手指行程，避免重复阻尼导致跳动。必要动效保留跟手和越线提示，松手直接落位。换源和松手发生在同一轮更新时，旧触点不能提交新操作。禁用、取消和离页也会废弃未提交的全滑。加载期间同页其他行不能接管。行高退场复用 `mio-collapse`，重复移除共用一个 Promise。
+
+**收尾复查**　展开动画初段反向接手只会收起原侧，手势途中行宽缩小不会降低这次全滑的门槛。切换行或程序化重开会清除未松手的按压。操作数据和宽度分开维护，重排保留当前确认、加载目标和自动收起时间。Web 与 iOS 27.2 模拟器在独立行上验证了自定义正文、渐变确认和异步回写。缩至 166px 时长确认占 122px，剩余 44px 仍可点按取消。
+
+**扩展评估**　现有调用的操作区用图标、文字、颜色和禁用态即可表达。保留内置触区，便于统一处理外侧拉伸、二次确认和加载。三种 List 外观共用跟手展开，完整与必要动效均可用，暂不增加操作插槽或展开样式选项。Web 分别删除卡片首行、平铺中间行和透明末行，补位连续，撤销后位置、行高和底线恢复。继续由调用方使用稳定行键，等待单行 `remove()` 完成后更新数据，无需 List 接管退场。
+
+**回归与空闲**　完整应用与独立安装工程均已五端编译。Edge 159 的 VDOM、Vapor 复测[越线回拉后的样式恢复](../skills/cross-platform-pitfalls/references/web.md#⑩-父级重渲染后位移复原)、行内开关、配置覆盖与撤销、失败重试和同步期间反复禁用。改动前后对首行各发送 15 次移动，均未读取行内布局，其他三行没有 DOM 写入。按住静止、展开和确认落稳后各观察 650ms 以上，行内没有 DOM 变化或运行中的浏览器动画。加载指示离屏暂停，回屏恢复，结束后卸载。真机功耗与发热未测。
 
 ### 第十一批 其他交互与收展
 
@@ -598,7 +608,7 @@
 | --- | --- | --- |
 | [Menu](../components/mio-menu/core/menu-sections.ts) | 加载行和结果复用同一个 Collapse，常驻行和返回行放在外面 | 同高替换、横排换行、相邻和交错返回、微信旧高度通知、Popover 定位、子面板、ButtonMenu 与 ContextMenu |
 | [AvatarGroup](../components/mio-avatar-group/core/motion.ts) | 仅评估网格增减行时的外层占位。头像重排、错峰和单行横滚沿用组内动画 | 检查头像上移、昵称和名片锚点是否被裁切，收拢中折返时下方内容能否平稳跟随 |
-| [SwipeAction](../components/mio-swipe-action/core/swipe-gear.ts) | 建议用 `mio-collapse` 收起删除行，按实际行高起步。保留横向手势、确认态和 `remove()` 的 Promise 接口 | 用收起完成通知代替固定计时，核对多行内容、相邻行补位、关闭动效与中途卸载，确保每次调用仅完成一次 |
+| [SwipeAction](../components/mio-swipe-action/core/swipe-gear.ts) | 已用 `mio-collapse` 按实高收起删除行，保留横向手势、确认和 `remove()` 的 Promise 接口 | [专项回归](../scripts/mio-tests/swipe-action.mjs)验证 74px 行高、必要动效、重复移除、离页和卸载。Web 与 iOS 模拟器核对相邻行补位 |
 | [Tree](../components/mio-tree/core/tree-bake.ts) | 留到第十一批。建议按分支处理收展，统一滚动区高度与外层通知，避免每个节点都启动一条轨道 | 检查筛选、级联与异步增补、快速折返、空态、达到 `maxHeight` 后的滚动和外层嵌套 |
 
 Menu 以 `revealKey` 区分加载行与结果。勾选和换行沿用原来的版本。`contentHeight` 始终传区段行高之和，普通弹层和子菜单通过 `maxRevealHeight` 传入区段的可见上限。Collapse 在同一轮揭示结束时恢复全高，中途换文从当前占位接续。Menu 汇总 `resize-frame` 给出的当前占位，供 [Popover 定位](../components/mio-popover/core/popover-visibility.ts)和子面板使用。长菜单可以滚动，短菜单恢复滑选。微信外层仍使用旧过渡容器时，只通知实际高度增量，时长为零。
@@ -698,7 +708,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | [`list`](#list-与-listitem) | 27.2 模拟器下拉、分页重试、万条跳转和复用通过，跨段偶发空白一帧 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | Edge 159 明暗窄屏、换源、取消下拉和首尾跳转通过 | WXML 编译与发行包逻辑层模拟通过，待真机 |
 | [`list-item`](#list-与-listitem) | 27.2 模拟器开关、整行、转滚动、展开及复用通过 | 编译和波纹取消脚本通过，待实测 | 字节码编译通过，待实测 | Edge 159 图标缩进、长文、独立操作与禁用通过 | 发行包模拟展开、收起和索引更新通过，待真机 |
 | [`switch`](../pages/component/switch.uvue) | 26.5 模拟器尺寸通过，待真机 | 12 真机尺寸通过，待拖动 | 已编译，待实测 | Chrome 159 尺寸和异步确认通过 | 开发者工具 3.18.2 尺寸和异步确认通过，待真机 |
-| `swipe-action` | 待 | 待 | 待 | 待 | 待 |
+| [`swipe-action`](#swipeaction-侧滑操作) | 27.2 模拟器点按和全滑确认、取消、同步、窄行文案截断、禁用、全滑完成和删除撤销通过 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | Edge 159 两种渲染模式，375px 亮色、320px 暗色，三种 List 外观、独立行、减动与失败重试通过 | WXML、WXS、WXSS 编译通过，逻辑层模拟覆盖窗口变化、旧量测和手势拦截，待开发者工具与真机 |
 
 ### 选择与分组
 

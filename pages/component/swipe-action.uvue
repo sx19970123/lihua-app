@@ -1,156 +1,241 @@
 <template>
-	<view class="page-padding demo-page">
-		<demo-header title="侧滑操作 SwipeAction" desc="双侧恒宽叠塔动作条，支持二次确认、异步冻结与平滑行移除" badge="列表" />
-
-		<view class="demo-section">
-			<mio-card title="控制与程序化调用" :extra="demoSwipeRows.length + ' 条'">
-				<mio-checkbox v-model:checked="markRows" label="整行侧边线（root-class）" />
-				<mio-checkbox v-model:checked="tintRows" label="整行底色（root-style）" />
-				<mio-checkbox v-model:checked="swipeDisabled" label="禁用侧滑手势（disabled）" />
-
-				<view class="demo-btn-row demo-mt-md">
-					<view class="demo-btn-cell">
-						<mio-button text="展开左侧" size="small" variant="filled" block
-							:disabled="swipeDisabled || demoSwipeRows.length === 0" @click="openSample('left')" />
-					</view>
-					<view class="demo-btn-cell demo-btn-cell-gap">
-						<mio-button text="展开右侧" size="small" variant="filled" block
-							:disabled="swipeDisabled || demoSwipeRows.length === 0" @click="openSample('right')" />
-					</view>
-					<view class="demo-btn-cell demo-btn-cell-gap">
-						<mio-button text="收起全部" size="small" type="default" block @click="closeAll" />
-					</view>
-				</view>
-
-				<view class="demo-mt-sm">
-					<mio-button text="重置示例列表" size="small" type="dashed" block @click="resetRows" />
-				</view>
-
-				<view class="demo-status-bar">
-					<text class="demo-status-text">剩余 {{ demoSwipeRows.length }} 条 · 最近事件：{{ swipeActionResult || '（无）' }}</text>
-				</view>
-			</mio-card>
+	<view class="demo-page">
+		<view class="page-padding">
+			<demo-header title="侧滑操作 SwipeAction" desc="左滑查看操作，右滑完成或标星。继续拉到按钮变为实色，松手执行，回拉取消。" badge="列表" />
+			<view class="demo-section">
+				<mio-segmented v-model="variant" :options="variants" />
+			</view>
 		</view>
 
-		<view class="demo-section-head">
-			<text class="demo-section-title">左右滑动列表行体验</text>
-			<text class="mio-t-2xs mio-c-tertiary">{{ swipeLoading ? '处理中…' : '支持互斥展开' }}</text>
+		<view v-if="rows.length" :class="{ 'page-padding': variant !== 'plain' }">
+			<mio-config-provider :config="inherit ? defaults : undefined">
+				<mio-list :variant="variant" :title="'今日待办 · ' + remaining + ' 项未完成'">
+					<template #extra>
+						<mio-checkbox v-model:checked="expanded" label="展开纪要" size="small"
+							:disabled="pending !== null || !hasMinutes" @change="message = ''" />
+					</template>
+					<mio-swipe-action v-for="(row, index) in rows" :key="row.id" :ref="node => setRowRef(row.id, node)"
+						:root-class="markRows ? 'swipe-demo-mark' : undefined" :root-style="tintRows ? rowTint : undefined"
+						:actions="row.actions" :loading="pending === row.id"
+						:disabled="swipeDisabled || (pending !== null && pending !== row.id)"
+						:divider="index === rows.length - 1 ? false : override ? true : undefined"
+						:motion="override ? 'full' : undefined" @action="action => onAction(row, action)">
+						<mio-list-item :divider="false" :title="row.title"
+							:description="expanded && row.detail ? row.detail : row.description"
+							:align="expanded && row.detail ? 'top' : 'center'"
+							:icon="row.done ? 'check-circle' : row.starred ? 'star-filled' : row.icon"
+							:value="row.done ? '已完成' : row.time" hover @click="showRow(row)">
+							<template v-if="row.reminder" #action>
+								<mio-switch v-model="notify" :disabled="pending === row.id" />
+							</template>
+						</mio-list-item>
+					</mio-swipe-action>
+				</mio-list>
+			</mio-config-provider>
 		</view>
 
-		<mio-list v-if="demoSwipeRows.length > 0">
-			<mio-swipe-action v-for="(row, index) in demoSwipeRows" :key="row.text" :ref="node => setRowRef(row.text, node)"
-				:root-class="markRows ? 'swipe-demo-mark' : undefined" :root-style="tintRows ? rowTint : undefined"
-				:actions="row.actions" :disabled="swipeDisabled" :divider="index < demoSwipeRows.length - 1"
-				:loading="swipeLoading" @action="act => onSwipeAction(act, row.text)">
-				<mio-list-item :divider="false" :title="row.text" :value="row.desc" arrow hover />
-			</mio-swipe-action>
-		</mio-list>
-		<mio-card v-else>
-			<text class="demo-hint">所有行已删除，点击上方「重置示例列表」恢复。</text>
-		</mio-card>
+		<view class="page-padding">
+			<view v-if="!rows.length" class="demo-section">
+				<mio-card>
+					<text class="demo-body-text">待办已清空。可以撤销最近一次删除，或重置列表。</text>
+				</mio-card>
+			</view>
+			<view class="swipe-demo-result">
+				<text class="swipe-demo-message mio-t-sm mio-c-secondary">{{ message || hint }}</text>
+				<mio-button v-if="deleted" text="撤销删除" type="link" size="small" :disabled="pending !== null" @click="undo" />
+			</view>
+
+			<view class="demo-section">
+				<mio-card title="试试侧滑与点按">
+					<mio-space direction="vertical" gap="sm" align="stretch">
+						<text class="demo-body-text">「整理会议纪要」点按删除需确认，全滑直接删除。「核对设计稿」全滑也需确认。</text>
+						<text class="demo-body-text">左滑「项目评审」并点按「同步」，加载结束后自动收起。该行已禁用删除。</text>
+						<text class="demo-body-text">「下班提醒」仅支持普通展开，也可以点按行内开关。</text>
+						<view class="demo-btn-row">
+							<view class="demo-btn-cell">
+								<mio-button text="左侧" size="small" variant="filled" block :disabled="cannotOpen" @click="openSample('left')" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<mio-button text="右侧" size="small" variant="filled" block :disabled="cannotOpen" @click="openSample('right')" />
+							</view>
+							<view class="demo-btn-cell demo-btn-cell-gap">
+								<mio-button text="收起" size="small" type="default" block @click="closeAll" />
+							</view>
+						</view>
+						<mio-button text="重置示例列表" size="small" type="dashed" block :disabled="pending !== null" @click="reset" />
+					</mio-space>
+				</mio-card>
+			</view>
+
+			<view class="demo-section">
+				<mio-card title="操作与局部配置">
+					<mio-space direction="vertical" align="stretch" gap="md">
+						<mio-checkbox v-model:checked="swipeDisabled" label="禁用侧滑" />
+						<mio-checkbox v-model:checked="fail" label="模拟删除失败" />
+						<mio-checkbox v-model:checked="inherit" label="局部配置 · 必要动效、隐藏分隔线" />
+						<mio-checkbox v-model:checked="override" label="实例覆盖 · 完整动效、显示分隔线" />
+						<mio-checkbox v-model:checked="markRows" label="行侧边线（root-class）" />
+						<mio-checkbox v-model:checked="tintRows" label="行底色（root-style）" />
+					</mio-space>
+				</mio-card>
+			</view>
+		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import type { IconName } from '@/components/mio-icon/types'
+	import type { MioListVariant } from '@/components/mio-list/types'
 	import type { SwipeAction, SwipeActionHandle } from '@/components/mio-swipe-action/types'
+	import type { MioConfig } from '@/shared/mio/config/index'
 
-	const swipeActionsDelete: SwipeAction[] = [
-		{ text: '删除', event: 'delete', type: 'danger', confirm: true, confirmText: '确认要删除此条目吗？' }
+	const variants = [
+		{ label: '卡片', value: 'card' }, { label: '平铺', value: 'plain' }, { label: '透明', value: 'transparent' }
 	]
-	const swipeActionsRow: SwipeAction[] = [
-		{ text: '标星', event: 'star', color: '#b48d4d', confirm: true, confirmText: '确认将此条目设为星标吗？' },
-		{ text: '置顶', event: 'top', confirm: true, confirmText: '确认将此条目置顶显示吗？' },
-		{ text: '删除', event: 'delete', type: 'danger', confirm: true, confirmText: '确认要删除此条目吗？' }
-	]
-	const swipeActionsBoth: SwipeAction[] = [
-		{ text: '标星', event: 'star', color: '#b48d4d', side: 'left' },
-		{ text: '置顶', event: 'top', color: '#67c23a', confirm: true, confirmText: '确认将此条目置顶显示吗？', side: 'left' },
-		{ text: '已读', event: 'read', color: '#909399', confirm: true, confirmText: '确认将此条目标记为已读吗？', side: 'left' },
-		{ text: '删除', event: 'delete', type: 'danger', confirm: true, confirmText: '确认要删除此条目吗？' }
-	]
-
-	type DemoRow = { text: string, desc: string, actions: SwipeAction[], asyncAll?: boolean }
-	const createInitialRows = (): DemoRow[] => [
-		{ text: '侧滑条目一', desc: '右组单删除（二次确认）', actions: swipeActionsDelete },
-		{ text: '侧滑条目二', desc: '右组三项（标星异步）', actions: swipeActionsRow },
-		{ text: '侧滑条目三', desc: '右组三项（置顶同步）', actions: swipeActionsRow },
-		{ text: '侧滑条目四', desc: '左三右一（全员异步）', actions: swipeActionsBoth, asyncAll: true }
-	]
-
-	const demoSwipeRows = ref<DemoRow[]>(createInitialRows())
+	const variant = ref<MioListVariant>('card')
+	const expanded = ref(false)
+	const defaults: MioConfig = { swipeAction: { motion: 'essential', divider: false } }
+	const rowTint = { backgroundColor: 'var(--mio-secondary-bg)' }
 	const markRows = ref(false)
 	const tintRows = ref(false)
-	const rowTint = { backgroundColor: 'var(--mio-secondary-bg)' }
-	const swipeDisabled = ref<boolean>(false)
-	const swipeActionResult = ref<string>('')
-	const swipeRefs = new Map<string, SwipeActionHandle>()
-	// 按行标识持有控制句柄，删除或重排不改变其他行的归属。
-	function setRowRef(key: string, node: unknown) {
-		if (node == null) swipeRefs.delete(key)
-		else if (typeof node === 'object' && 'open' in node && 'remove' in node && 'close' in node) {
-			swipeRefs.set(key, node as SwipeActionHandle)
+	const swipeDisabled = ref(false)
+	const inherit = ref(false)
+	const override = ref(false)
+	const fail = ref(false)
+	const notify = ref(true)
+
+	const actions: SwipeAction[] = [
+		{ text: '完成', event: 'complete', color: 'success', side: 'left', fullSwipe: 'execute' },
+		{ text: '标星', event: 'star', icon: 'star', color: 'warning', side: 'left' },
+		{ text: '延后', event: 'later' },
+		{ text: '删除', event: 'delete', type: 'danger', icon: 'trash', confirm: true, confirmText: '确认删除', fullSwipe: 'execute' }
+	]
+	type Row = {
+		id: number, title: string, icon: IconName, time?: string, description?: string, detail?: string, actions: SwipeAction[],
+		done?: boolean, starred?: boolean, reminder?: boolean
+	}
+	/** 用单行、多行和行内开关对照同一套手势。 */
+	function initialRows(): Row[] {
+		return [
+			{ id: 1, title: '整理会议纪要', icon: 'edit', time: '09:30', actions,
+				detail: '首页改版 · 本周安排\n周一确认布局和文案。\n周二补齐深色主题设计稿。\n周三联调搜索和消息提醒。\n周四在小屏设备上走查。\n周五确认上线时间。' },
+			{ id: 2, title: '核对设计稿', icon: 'image', time: '11:00', description: '检查明暗主题下的按钮',
+				actions: [...actions.slice(0, 3), { ...actions[3], fullSwipe: 'confirm' }] },
+			{ id: 3, title: '项目评审', icon: 'calendar', time: '14:00',
+				actions: [...actions.slice(0, 3), { text: '同步', event: 'sync', color: 'purple' }, { ...actions[3], disabled: true }] },
+			{ id: 4, title: '下班提醒', icon: 'bell', reminder: true, actions: [
+				{ text: '标星', event: 'star', side: 'left', color: 'warning' },
+				{ text: '删除', event: 'delete', type: 'danger', confirm: true, confirmText: '确认删除' }
+			] }
+		]
+	}
+
+	const rows = ref(initialRows())
+	const remaining = computed(() => rows.value.filter(row => !row.done).length)
+	const hasMinutes = computed(() => rows.value.some(row => !!row.detail))
+	const hint = computed(() => expanded.value ? '侧滑后，按钮上下的留白也能点按' : '滑动一行查看操作')
+	const message = ref('')
+	const pending = ref<number | null>(null)
+	const deleted = ref<{ row: Row, index: number } | null>(null)
+	const handles = new Map<number, SwipeActionHandle>()
+	const cannotOpen = computed(() => swipeDisabled.value || pending.value !== null || !rows.value.length)
+	let timer: ReturnType<typeof setTimeout> | undefined
+	let disposed = false
+
+	/** 列表增删时按稳定行标识维护句柄。 */
+	function setRowRef(id: number, node: unknown) {
+		if (node == null) handles.delete(id)
+		else if (typeof node === 'object' && 'open' in node && 'close' in node && 'remove' in node) {
+			handles.set(id, node as SwipeActionHandle)
 		}
 	}
-	const swipeLoading = ref<boolean>(false)
-
-	const openSample = (side: 'left' | 'right') => {
-		const targetIndex = side === 'left'
-			? demoSwipeRows.value.findIndex(r => r.actions.some(a => a.side === 'left'))
-			: 0
-		if (targetIndex < 0) {
-			uni.showToast({ title: '当前列表中没有含左侧按钮的行', icon: 'none' })
+	/** 展开首个剩余条目。 */
+	function openSample(side: 'left' | 'right') {
+		if (rows.value.length) handles.get(rows.value[0].id)?.open(side)
+	}
+	/** 统一收起列表里的操作区。 */
+	function closeAll() {
+		for (const handle of handles.values()) handle.close()
+	}
+	/** 重置数据时保留列表外观和交互配置。 */
+	function reset() {
+		if (pending.value !== null) return
+		closeAll()
+		rows.value = initialRows()
+		deleted.value = null
+		notify.value = true
+		message.value = '示例已重置'
+	}
+	/** 行内控件和横滑都不触发行点击。 */
+	function showRow(row: Row) {
+		message.value = '查看「' + row.title + '」'
+	}
+	/** 将最近删除的记录放回原位置，由页面维护恢复逻辑。 */
+	function undo() {
+		const last = deleted.value
+		if (!last || pending.value !== null) return
+		rows.value.splice(last.index, 0, last.row)
+		deleted.value = null
+		message.value = '已恢复「' + last.row.title + '」'
+	}
+	/** 同步结束后解除加载即可自动收起，只有删除成功时才等待整行退场。 */
+	async function finishRequest(row: Row, event: 'sync' | 'delete') {
+		timer = undefined
+		if (event === 'sync') {
+			message.value = '已同步「' + row.title + '」'
+		} else if (fail.value) {
+			message.value = '删除失败，关闭模拟失败后重试'
+		} else {
+			await handles.get(row.id)?.remove()
+			if (disposed) return
+			const index = rows.value.findIndex(item => item.id === row.id)
+			if (index >= 0) {
+				deleted.value = { row, index }
+				rows.value.splice(index, 1)
+				message.value = '已删除「' + row.title + '」'
+			}
+		}
+		pending.value = null
+	}
+	/** 点按和全滑共用相同的业务处理。 */
+	function onAction(row: Row, action: SwipeAction) {
+		if (pending.value !== null) return
+		const event = action.event
+		if (event === 'sync' || event === 'delete') {
+			pending.value = row.id
+			message.value = '正在' + action.text + '「' + row.title + '」'
+			timer = setTimeout(() => finishRequest(row, event), event === 'sync' ? 1200 : 600)
 			return
 		}
-		swipeRefs.get(demoSwipeRows.value[targetIndex].text)?.open(side)
-	}
-
-	const closeAll = () => {
-		for (const inst of swipeRefs.values()) {
-			inst?.close()
+		if (event === 'complete') row.done = true
+		if (event === 'later') {
+			row.done = false
+			row.time = '明天'
 		}
+		if (event === 'star') row.starred = !row.starred
+		const label = event === 'star' && !row.starred ? '取消标星' : action.text
+		message.value = label + '「' + row.title + '」'
 	}
 
-	const resetRows = () => {
-		if (swipeLoading.value) return
-		demoSwipeRows.value = createInitialRows()
-		swipeActionResult.value = ''
-	}
-
-	const fakeServerOp = (_id: string): Promise<boolean> => {
-		return new Promise<boolean>((resolve) => {
-			setTimeout(() => {
-				resolve(true)
-			}, 600)
-		})
-	}
-
-	// 删除操作等待对应行的退场动画，再同步列表和加载状态。
-	async function onSwipeAction(action: SwipeAction, key: string) {
-		const row = demoSwipeRows.value.find(item => item.text === key)
-		if (row == null || swipeLoading.value) return
-		swipeActionResult.value = `${action.text}（${action.event}）`
-		if (action.event !== 'delete' && action.event !== 'star' && !row.asyncAll) return
-		swipeLoading.value = true
-		try {
-			if (!await fakeServerOp(key)) {
-				uni.showToast({ title: action.text + '失败', icon: 'none' })
-				return
-			}
-			if (action.event === 'delete') {
-				await swipeRefs.get(key)?.remove()
-				demoSwipeRows.value = demoSwipeRows.value.filter(item => item.text !== key)
-			}
-		} finally {
-			swipeLoading.value = false
-		}
-	}
-
+	onBeforeUnmount(() => {
+		disposed = true
+		if (timer != null) clearTimeout(timer)
+	})
 </script>
 
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
-	.swipe-demo-mark {
+	.swipe-demo-result {
+		flex-direction: row;
+		align-items: center;
+		margin-top: var(--mio-gap-sm);
+		padding-left: var(--mio-gap-xs);
+		height: var(--mio-hit-size-compact);
+	}
+	.swipe-demo-message { flex: 1; }
+	/* 操作行位于 Collapse 内部，Web 普通渲染下没有示例页的作用域标记。 */
+	:global(.swipe-demo-mark) {
 		border-left: 4px solid var(--mio-primary);
 	}
 </style>

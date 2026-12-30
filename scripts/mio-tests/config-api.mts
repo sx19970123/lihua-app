@@ -1,7 +1,7 @@
 import { computed, reactive, ref, shallowRef, type App } from 'vue'
 import {
 	createMio, useMioConfig, useMioComponentConfig,
-	type CardConfig, type ListConfig, type ListItemConfig,
+	type SwipeActionConfig, type CardConfig, type ListConfig, type ListItemConfig,
 	type SheetConfig, type FloatingPanelConfig, type SheetStackConfig,
 	type PopoverConfig, type PopoverTriggerConfig, type ContextMenuConfig, type TooltipConfig,
 	type MioConfig, type MioConfigProviderProps, type MioComponentConfig, type MioGlobalConfig, type MioThemeConfig,
@@ -40,6 +40,7 @@ const loading: LoadingConfig = { color: '#9061dc' }
 const refreshScroll: RefreshScrollConfig = { motion: 'essential', haptic: false, showScrollbar: false }
 const list: ListConfig = { variant: 'plain' }
 const listItem: ListItemConfig = { motion: 'essential', divider: false, dividerInset: 0, hover: false }
+const swipeAction: SwipeActionConfig = { disabled: false, divider: false, motion: 'essential', haptic: false }
 const card: WithPlatform<CardConfig> = {
 	motion: 'essential', hover: false, divider: true, bodyPadding: 0, radius: 8, overflowVisible: false,
 	platform: { 'app-ios': { radius: 0 }, mp: { overflowVisible: true } }
@@ -64,7 +65,7 @@ const imageCropper: ImageCropperConfig = { motion: 'essential', frameRate: 'syst
 const modal: ModalConfig = { motion: 'essential', confirmVariant: 'danger', reverseButtons: false, buttonLayout: 'auto' }
 const motionTransition: MotionTransitionConfig = { motion: 'essential', frameRate: 'system' }
 const components: MioComponentConfig = {
-	card, list, listItem, sheet, floatingPanel, sheetStack,
+	swipeAction, card, list, listItem, sheet, floatingPanel, sheetStack,
 	popover, popoverTrigger, contextMenu, tooltip,
 	motionTransition, mask, modal, menu, collapse, swiper, tabs, imageCropper,
 	icon, text, countTo, countDown, progress, progressCircle, badge, loading, empty, refreshScroll, tag, divider, space, button, switch: toggle, avatar, avatarGroup

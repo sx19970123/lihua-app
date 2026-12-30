@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { effectScope, nextTick, reactive, ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { mioSource, mount } from './mio-tests/runtime.mjs'
 import './mio-tests/design.mjs'
 import './mio-tests/package.mjs'
@@ -14,6 +14,7 @@ import './mio-tests/divider.mjs'
 import './mio-tests/space.mjs'
 import './mio-tests/list.mjs'
 import './mio-tests/card.mjs'
+import './mio-tests/swipe-action.mjs'
 import './mio-tests/press-feedback.mjs'
 import './mio-tests/motion-lab.mjs'
 import './mio-tests/motion.mjs'
@@ -382,46 +383,6 @@ test('弹窗首次渲染前取消也能结算并打开下一条，卸载释放�
     assert.deepEqual(await first, { action: 'cancel' })
     unmount()
     assert.deepEqual(await Promise.all([second, third]), [{ action: 'cancel' }, { action: 'cancel' }])
-})
-
-test('侧滑仅一帧移动即可展开，轻点不重复通知，追加动作后仍完全展开', async t => {
-    const dir = mioSource('components/mio-swipe-action/')
-    const { createSwipeContext } = await import(new URL('swipe-context.ts', dir))
-    const { createSwipeActions } = await import(new URL('core/swipe-actions.ts', dir))
-    const { createPlatform } = await import(new URL('core/platform/mp.ts', dir))
-    const { SIDE_R } = await import(new URL('core/swipe-platform.ts', dir))
-    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
-    const props = reactive({ actions: [{ text: '删除', event: 'delete', confirm: true }] })
-    const events = [], scope = effectScope()
-    const row = createSwipeContext(props, (...args) => events.push(args), createPlatform, {})
-    const actions = scope.run(() => createSwipeActions(row, () => {}, () => {}))
-    t.after(() => {
-        actions.dispose()
-        scope.stop()
-    })
-    actions.measure()
-    const touch = (x, end = false) => {
-        const finger = { identifier: -1, screenX: x, screenY: 0 }
-        return { touches: end ? [] : [finger], changedTouches: [finger], preventDefault() {} }
-    }
-    row.gesture.onTouchStart(touch(100))
-    t.mock.timers.tick(22)
-    row.gesture.onTouchMove(touch(54))
-    t.mock.timers.tick(21)
-    row.gesture.onTouchEnd(touch(54, true))
-    t.mock.timers.tick(400)
-    const initial = row.sides[SIDE_R].g.total
-    assert.ok(initial > 0)
-    assert.equal(row.currentX, -initial)
-    row.gesture.onTouchStart(touch(100))
-    row.gesture.onTouchEnd(touch(100, true))
-    props.actions.push({ text: '置顶', event: 'pin' })
-    await nextTick()
-    await nextTick()
-    const final = row.sides[SIDE_R].g.total
-    assert.ok(final > initial)
-    assert.equal(row.currentX, -final)
-    assert.deepEqual(events, [['open', 'right']])
 })
 
 test('取消裁剪后立刻换源，旧退场事件不得关闭新图', async () => {

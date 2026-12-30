@@ -68,7 +68,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 | 组件内部需要联动 | 组件目录下的 `tokens.scss`、`tokens.ts` 或现有布局模块 | 单选内点按外圈直径推导。验证码单格的 44px 独立于公共触区。 |
 | 单处绘制或光学校正 | 保留在使用处，必要时注明依据 | 分隔线的 1px、图标的视觉偏移。 |
 
-修改公共尺度后运行 `npm run mio:test` 核对样式和脚本。树和侧滑动画的关键帧需要编译期数值，列表行高统一从 [metrics.scss](../styles/mio/metrics.scss) 取值。脚本按文字行高与上下内距计算。
+修改公共尺度后运行 `npm run mio:test` 核对样式和脚本。列表基准行高从 [metrics.scss](../styles/mio/metrics.scss) 取值，脚本按文字行高与上下内距计算。侧滑删除按当前行的实际高度收起。
 
 在样式里直接使用 `box-shadow: var(--mio-shadow-sm)`。四档阴影由 [color.ts](../utils/mio/components/color.ts) 统一生成，跟随深浅主题切换。脚本需要具体值时，从 `lightPalette` 或 `darkPalette` 读取对应字段。
 
@@ -350,6 +350,59 @@ const notes = ref([
 - 虚拟列表自带滚动容器，与 [RefreshScroll](#下拉刷新与分页) 共用下拉刷新提示和轻震偏好，分页使用 `mio-load-more`。传入返回 Promise 的 `refresh` 或 `load-more` 即可独立启用下拉或分页，同一时间只执行一种请求。分页失败后点页脚重试，末页传 `:has-more="false"`。用 `lower-threshold` 调整预加载距离（默认 50px），`:refresher-enabled="false"` 暂停下拉。
 - 切换 `source-key` 会回到 `scroll-top` 指定的位置（默认顶部），取消旧行按压，重置请求状态并清除微信端的行高缓存。页面仍需丢弃旧请求返回的数据。普通列表需要滚动和刷新时，可放进 RefreshScroll。
 - App 和 Web 使用 [内置 list-view](https://doc.dcloud.net.cn/uni-app-x/component/list-view.html)。App 自定义基座需要包含 `uni-list-view`。在 HBuilderV 5.38 Alpha 的[微信编译产物](../skills/cross-platform-pitfalls/references/weixin.md#list-view-编译成-scroll-view)中，组件只提交视口附近的行，内部批量测高并修正占位。远处未渲染的高度会在行出现后校正。
+
+### 侧滑操作
+
+[SwipeAction](../components/mio-swipe-action/types.ts) 把默认插槽整行移开，露出左侧或右侧的操作。已有的 `{ text, event }` 仍可使用，继续拖动默认只会展开。操作按数组顺序从左到右显示，右侧最外项是最后一项，左侧最外项是第一项。
+
+```vue
+<template>
+  <mio-swipe-action v-if="visible" ref="row" :actions="actions" :loading="busy" @action="run">
+    <mio-list-item title="整理会议纪要" :value="time" :divider="false" />
+  </mio-swipe-action>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { SwipeAction, SwipeActionHandle } from '@/uni_modules/mio-ui/components/mio-swipe-action/types'
+
+const row = ref<SwipeActionHandle | null>(null)
+const visible = ref(true)
+const busy = ref(false)
+const time = ref('09:30')
+const actions: SwipeAction[] = [
+  { text: '延后', event: 'later' },
+  { text: '删除', event: 'delete', icon: 'trash', type: 'danger',
+    confirm: true, confirmText: '确认删除', fullSwipe: 'confirm' }
+]
+
+async function run(action: SwipeAction) {
+  if (action.event === 'later') {
+    time.value = '明天'
+    return
+  }
+  if (action.event !== 'delete' || busy.value) return
+  busy.value = true
+  try {
+    // 有异步请求时，等待成功后再调用 remove。
+    await row.value?.remove()
+    visible.value = false
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+```
+
+- **按钮**　`text` 和同侧唯一的 `event` 必填。传 `icon` 显示圆钮，省略则显示文字胶囊。`side: 'left'` 在右滑时露出，省略时左滑露出。`disabled: true` 保留该按钮的位置，禁止点按和全滑。`color` 优先于 `type`。
+- **窄行**　空间不足时优先截断长文案。建议使用短动词或图标，给每个操作留足点按空间。确认时可点正文取消。行宽变化会重新排列按钮，保留当前确认或加载状态。
+- **松手策略**　仅最外项的 `fullSwipe` 生效。`'execute'` 在越过门槛后松手提交，`'confirm'` 先显示确认按钮。回拉至恢复淡色即取消本次全滑。`confirm` 单独控制点按是否需要确认。不可恢复的删除建议两条路径都要求确认。
+- **事件与句柄**　`@action` 回传原操作对象和其中的 `data`。`open('left' | 'right')` 只展开，默认右侧。`close()` 收起本行。`@open` 携带方向，`@close` 报告收起。同页一次只展开一行。
+- **自动收起**　点按提交时立即触发 `@action`，按钮保持实色 80ms 后开始收起。全滑直接执行和手动调用 `close()` 不加这段停留。
+- **异步操作**　在 `@action` 回调中立即将 `loading` 设为 `true`，当前按钮显示加载指示，整行锁定。请求结束后设为 `false`，点按触发的操作从此时起再停留 80ms，然后自动收起并保留列表项。可左滑示例中的「项目评审」，点按「同步」体验。
+- **异步删除**　删除成功时先 `await row.remove()`，再更新列表数据。失败时清除加载即可收起重试。`remove()` 只负责收起行高，重复调用返回同一个 Promise。撤销由调用方放回数据。
+- **列表组合**　循环时用稳定的行键。内层 ListItem 关闭分隔线，由外层 SwipeAction 绘制行底线，最后一行传 `:divider="false"`。[示例](../pages/component/swipe-action.uvue)可切换 List 的卡片、平铺和透明外观，体验行内开关、全滑完成、确认删除、失败重试和撤销。
+- **多行内容**　勾选「展开纪要」可单独增高首行。操作区展开后，图标圆钮和文字胶囊保持原高，在行内垂直居中。每个按钮的触区沿各自所在列覆盖整行高度，点按按钮正上方或正下方的留白也会触发该操作。
 
 ### 徽标
 
@@ -1249,6 +1302,12 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 `createMio({ card: { hover: true, radius: 16, bodyPadding: 12, divider: true, overflowVisible: true } })` 设置[卡片](#卡片里的拖动与裁剪)的默认行为。还可指定 `card.motion`，省略时继承公共动效偏好。`essential` 保留已开启的即时按压底色，跳过 Android 波纹和 iOS 玻璃形变。
 
 平台与局部 Provider 都能逐项覆盖。[实例属性](../components/mio-card/types.ts)优先，显式 `false` 和 `0` 有效，撤销后恢复继承。内容、标题布局、禁用、选中、玻璃和外壳样式由单张卡片决定。
+
+**SwipeAction 侧滑操作**
+
+`createMio({ swipeAction: { divider: true, motion: 'essential', haptic: false } })` 设置[侧滑行](#侧滑操作)的默认偏好。`disabled`、`motion` 和 `haptic` 可以继承公共设置。`divider` 默认开启。局部 Provider 和实例可逐项覆盖，显式 `false` 有效。操作、全滑策略与加载状态由实例决定。
+
+`motion="essential"` 或系统减少动态效果保留直接跟手和越线变色，松手、确认和移除直接落位。支持轻震的平台默认在每次手势首次越线时提示一次。
 
 **Divider 线条偏好**
 

@@ -102,6 +102,12 @@
 
 旧记录中逻辑层调用 `getBoundingClientRect()` 抛出 `is not a function`。组件常规量测走 `getBoundingClientRectAsync()` 或合适的选择器查询，检查节点仍属于当前实例。不要将这个限制外推到 WXS 的视图层对象，见 ⑮。图标与文字行高见[多端对照 ①②](shared.md)。
 
+## 侧滑行变窄后仍沿用旧宽度
+
+2026-12-30，HBuilderV 5.41.2026122701-alpha 编译，Node 24 挂载微信分支并模拟选择器查询。[SwipeAction 用例](../../../scripts/mio-tests/swipe-action.mjs)中，首次挂载后发送窗口变化通知，原实现仍只有一次行宽查询。App 与 Web 使用节点尺寸观察器，微信分支的查询只返回一次结果。
+
+[组件入口](../../../components/mio-swipe-action/mio-swipe-action.uvue)复用页面尺寸通知，在行样式变化或恢复显示后重新量测。[查询回调](../../../components/mio-swipe-action/core/swipe-platform.ts)检查本次订阅是否仍有效。模拟先收到 180px 新宽度，再收到 360px 旧结果，仍保留 180px。后台、卸载和拖动期间的查询次数已核对。微信开发者工具与真机仍需验证窗口变化和视图提交时序。
+
 ## ⑭ scroll-view 内部移动事件丢失
 
 2026-11-27，开发者工具基础库 3.18.0。内部起手，外层能收到 start 和 end，中间只见滚动事件，逻辑层和 WXS 都可能收不到 move。绑在滚动区自身也未恢复。把处理函数放到滚动区内的内容节点后，每次移动都有记录。

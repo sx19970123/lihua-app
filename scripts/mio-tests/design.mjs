@@ -9,6 +9,7 @@ const { tagAppearance } = await import(mioSource('components/mio-tag/core/appear
 const tagLifecycle = { onPageShow() {}, onPageHide() {} }
 const { lightPalette, darkPalette, resolveColors } = await import(mioSource('utils/mio/components/color.ts'))
 const { useButtonStyle } = await import(mioSource('components/mio-button/core/button-style.ts'))
+const { swipePalette } = await import(mioSource('components/mio-swipe-action/core/swipe-appearance.ts'))
 const tokens = await import(mioSource('utils/mio/tokens.ts'))
 
 function readStyles(path) {
@@ -149,12 +150,13 @@ for (const isDark of [false, true]) {
         }
     })
 
-    test(mode + '按钮和标签使用相同的实底、淡底色对，按下时仍能读清', async t => {
+    test(mode + '按钮、侧滑操作和标签使用相同的实底、淡底色对，按下时仍能读清', async t => {
         const props = reactive({ color: 'primary', variant: 'solid' })
         const button = useButtonStyle(props, { isDark }, ref(false))
         const tag = await mount(t, 'tag', { ...props, text: '待处理' }, { ...tagLifecycle, useMioTheme: () => ({ isDark }) })
-        for (const color of ['primary', 'processing', 'success', 'warning', 'danger', 'error', 'orange', 'cyan',
+        for (const color of ['primary', 'processing', 'success', 'warning', 'danger', 'error', 'purple', 'orange', 'cyan',
             '#67c23a', '#e6a23c', '#3b82f6', '#b2b2b2', '#b3b3b3', '#ffff00', '#000000']) {
+            const swipe = swipePalette({ color }, isDark)
             for (const variant of ['solid', 'filled']) {
                 Object.assign(props, { color, variant })
                 Object.assign(tag.props, props)
@@ -165,6 +167,10 @@ for (const isDark of [false, true]) {
                 const down = tagAppearance(color, variant, false, true, isDark).frame(1, 1)
                 readable(down.text.split(':')[1], down.surface.split(':')[1])
                 const fill = button.fillStyle.value.split(':')[1]
+                const solid = variant === 'solid'
+                assert.equal(solid ? swipe.base : swipe.tint, fill, color)
+                assert.equal(solid ? swipe.text : swipe.tintText, button.foreground.value, color)
+                assert.equal('background-color:' + (solid ? swipe.press : swipe.tintPress), button.feedbackStyle.value, color)
                 if (variant === 'solid') {
                     assert.equal(button.foreground.value, solidText(fill), color)
                     if (color === 'success' || color === 'warning') assert.equal(fill, theme[color])
@@ -174,6 +180,19 @@ for (const isDark of [false, true]) {
                 if (variant === 'solid' && color === 'primary') assert.equal(fill, theme.primarySolid)
             }
         }
+    })
+
+    test(mode + '侧滑操作沿用按钮的禁用色与渐变按压叠层', () => {
+        const disabled = useButtonStyle({ variant: 'filled', disabled: true }, { isDark }, ref(true))
+        const swipe = swipePalette({ type: 'danger' }, isDark)
+        assert.equal(swipe.disabledText, disabled.foreground.value)
+        assert.equal(swipe.disabled, theme.disabledShallowBg)
+        assert.equal(disabled.fillStyle.value, 'background-color:var(--mio-disabled-shallow-bg)')
+        const color = 'linear-gradient(to right,#625be5,#eb2f96)'
+        const gradient = swipePalette({ color }, isDark)
+        const button = useButtonStyle({ color, variant: 'solid' }, { isDark }, ref(false))
+        assert.equal(gradient.text, button.foreground.value)
+        assert.equal('background-color:' + gradient.press, button.feedbackStyle.value)
     })
 
     test(mode + '实底标签选择动画按当前底色取字，临近终点不闪回旧字色', () => {

@@ -1,22 +1,54 @@
+import type { StyleValue } from 'vue'
+import type { IconName } from '@/components/mio-icon/types'
+import type { MioGlobalConfig } from '@/shared/mio/config/types/global'
+import type { MioMotion } from '../../shared/mio/config/types/base'
+
 export type SwipeAction = {
-	// 按钮文案
-	text : string
-	// 事件标识，同一侧内唯一，@action 原样回传。
-	event : string
-	// danger=红底（危险操作），默认蓝底
-	type ?: string
-	// 配色种子（语义色、预设色、十六进制或渐变），优先于 type
-	color ?: string
-	// 首次点击进入确认态，点击确认条后触发 @action
-	confirm ?: boolean
-	// 确认条文案
-	confirmText ?: string
-	// 所属侧：left=左组（右滑展开）；缺省 right=右组（左滑展开）——单集合按业务自由拼装
-	side ?: string
-	// 业务透传负载（组件不读，@action 原样回传——放 id/record 等，
-	// 循环消费免维护 event→业务 的映射）
-	data ?: unknown
+	/** 操作名称。指定图标时保留该名称作为回传文案。 */
+	text: string
+	/** 同一侧内唯一，@action 原样回传操作对象。 */
+	event: string
+	/** 有图标显示圆钮，省略时显示文字胶囊。 */
+	icon?: IconName
+	/** 仅对最靠行边缘的操作生效。松手直接执行或进入确认，省略时只展开。 */
+	fullSwipe?: 'execute' | 'confirm'
+	/** 保留按钮位置，同时禁止点按与全滑。 */
+	disabled?: boolean
+	/** danger 使用危险色，默认使用主色。 */
+	type?: string
+	/** 语义色、预设色、十六进制或渐变，优先于 type。 */
+	color?: string
+	/** 点按时先显示确认按钮。全滑行为由 fullSwipe 单独决定。 */
+	confirm?: boolean
+	/** 点按和全滑进入确认时共用的文案。 */
+	confirmText?: string
+	/** left 在右滑时露出，缺省为 right。每侧按数组顺序从左向右显示。 */
+	side?: string
+	/** 业务数据，仅原样回传。 */
+	data?: unknown
 }
+
+export interface MioSwipeActionProps {
+	/** 左右操作，分别按 event 标识。 */
+	actions: SwipeAction[]
+	/** 禁止手势、打开和操作按钮。 */
+	disabled?: boolean
+	/** 行底分隔线，默认开启。末行可显式关闭。 */
+	divider?: boolean
+	/** 冻结当前操作并显示加载提示，解除后收起。 */
+	loading?: boolean
+	/** 必要动效保留跟手和全滑提示，省去回弹与退场动画。 */
+	motion?: MioMotion
+	/** 首次越过全滑触发距离时轻震一次。 */
+	haptic?: boolean
+	/** 包住内容、两侧操作区与分隔线的整行外壳。 */
+	rootClass?: string
+	/** 与 rootClass 作用于同一层。 */
+	rootStyle?: StyleValue
+}
+
+export interface SwipeActionConfig extends Pick<MioGlobalConfig, 'disabled' | 'motion' | 'haptic'>,
+	Pick<MioSwipeActionProps, 'divider'> {}
 
 export type SwipeActionHandle = {
 	/** 展开指定一侧，默认右侧。 */

@@ -34,7 +34,7 @@ const darkSurface = mix(ink, divider, 15)
 export interface ColorSet {
     /** 第 1 档 · 淡底。推荐落位：outlined 标签底、checkbox/radio 选中底、分段器选中滑块底、通知/提示块浅底、选中列表行底 */
     tintBg? : string
-    /** 第 2 档 · 淡底 hover。推荐落位：仅 web 端淡底元素悬停加深（淡底标签/选中行 hover）；App 端不消费 */
+    /** 第 2 档 · 淡底悬停色。淡底按钮和标签据此校正按压底色。 */
     tintBgHover? : string
     /** 第 3 档 · 淡描边。推荐落位：outlined 标签描边、选中态描边、输入框聚焦描边、上传/拖放区激活描边 */
     tintBorder? : string
@@ -642,6 +642,15 @@ export function solidPressColor(background : string, pressed : string, foregroun
 /** 普通渐变按压沿用暗色叠层，接近黑色的渐变改用等强度的亮色。 */
 export function gradientPressColor(image : string) : string {
     return prefersLightFeedback(false, image) ? darkPalette.blockPress : lightPalette.gradientPress
+}
+
+/** 按钮传入当前前景色，实底另传实际底色。渐变只返回叠层颜色。 */
+export function buttonPressColor(colors : ColorSet, foreground : string, solidBackground ?: string) {
+    if (colors.backgroundImage) return gradientPressColor(colors.backgroundImage)
+    const pressed = solidBackground == null ? colors.tintBgHover : colors.press
+    if (!pressed) return undefined
+    return solidBackground == null ? readableColorOn(pressed, foreground)
+        : solidPressColor(solidBackground, pressed, foreground)
 }
 
 /** Android 15 Material Button 的 colorControlHighlight 为 0x33000000 / 0x33ffffff。 */

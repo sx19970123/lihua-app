@@ -189,7 +189,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 ### 开发顺序与工期
 
-截至 2026-12-29，前 31 项已完成首轮打磨。[第八批](./mio-component-polish.md#第八批-弹层与提示)的 Sheet、FloatingPanel 与 SheetStack 一起推进。[34 Tooltip](./mio-component-polish.md#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。[第九批](./mio-component-polish.md#第九批-菜单与预览)的 36 PopoverTrigger 与 [37 ButtonMenu](./mio-component-polish.md#buttonmenu-按钮菜单) 已完成独立示例回归，继续核对 38 ContextMenu 和菜单组合。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
+截至 2026-12-30，[第十批](./mio-component-polish.md#第十批-布局与导航)的 39 Card 与 [40 SwipeAction](./mio-component-polish.md#swipeaction-侧滑操作)已完成首轮打磨，下一项为 41 Segmented。[第八批](./mio-component-polish.md#第八批-弹层与提示)的面板与[第九批](./mio-component-polish.md#第九批-菜单与预览)的菜单继续组合联测。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
 
 沿用原有 15 批编号。第 05 项 SpaceItem 已并入 Space，其余 59 项与 SwiperLayer、FloatingPanel、Collapse 一起验收。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
@@ -233,7 +233,8 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 - [ ] **[Text 文本](../pages/component/text.uvue)**　[五个阶段](./mio-component-polish.md#text-分阶段打磨)已支持[手机排版预设](./mio-ui.md#手机排版预设)、[行内收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)和[文案切换](./mio-ui.md#文案切换)。Motion 与动效偏好已接入。Web 与 iOS 模拟器已复测，App 和微信真机仍待验证。
 - [x] **[Swiper 轮播](../pages/component/swiper.uvue)**　[Motion 轮播和视差图层](./mio-swiper.md)已接入。保留日历的有界翻页，支持全屏、循环、自动播放、指示器、纵向切换和 Tabs 连续联动。真机跟手与功耗见[五端记录](./mio-component-polish.md#导航与翻页)。
 - [ ] **[Swiper 与 Tabs 原生联动](./mio-component-polish.md#swiper-与-tabs-原生联动)**　真机全屏 Hero 流畅，「月份与 Tabs」拖动时蓝线偶尔横跳。[共享场景](./mio-swiper.md#tabs-联动)已接入，显式进度接口保留。已在 [OS105 真机](./mio-component-polish.md#android-低端机对照)修复滚动延迟和快甩误回，复测折返、首尾与连续点选，记录帧间隔和温度。待原反馈机复验及不充电时的功耗对照。
-- [ ] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　按[已确认的交互方案](./mio-component-polish.md#swipeaction-侧滑操作)实现整行跟手、圆钮与文字胶囊依次揭示、外侧按钮延展与松手触发、删除原地确认。确认中途取消、二次确认、加载和移除互不冲突。另评估自定义操作区、单个操作禁用和不同展开样式。全组件专项优化时评估由列表统一管理退场和补位，让业务直接更新数据即可移除行，同时保留单行用法。
+- [x] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　已支持图标和文字混排、单项禁用、整行跟手、外侧延展、松手执行或确认、失败重试和实高移除。点按确认独立控制。[动效与验证记录](./mio-component-polish.md#swipeaction-侧滑操作)列出微信运行与真机待验项。
+- [x] **[侧滑扩展评估](./mio-component-polish.md#swipeaction-侧滑操作)**　已验证独立行与三种 List 外观。保留图文操作区和跟手展开，调用方等待单行 `remove()` 后更新列表。首行、中间行、末行删除补位和撤销通过。
 - [ ] **[WheelPicker 与 WheelPickerView 滚轮](../pages/component/wheel-picker.uvue)**　评估整组禁用与只读、主动定位、自定义空状态和错误状态。区分用户选中、选项改变后的自动回填和外部定位。
 
 ### 已核对的行为与待办
