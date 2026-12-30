@@ -6,7 +6,8 @@
 			</view>
 			<view v-if="slots.extra" class="mio-list-extra mio-overflow-visible"><slot name="extra" /></view>
 		</view>
-		<view ref="content" class="mio-list-content" :class="[appearance, virtual && !fixedHeight ? 'mio-list-fill' : '', props.rootClass]"
+		<view ref="content" class="mio-list-content"
+			:class="[appearance, overflowVisible ? 'mio-overflow-visible' : 'mio-list-clipped', virtual && !fixedHeight ? 'mio-list-fill' : '', props.rootClass]"
 			:style="resolvedRootStyle">
 			<slot v-if="!dataMode" />
 			<list-view v-else-if="virtual" ref="viewport" class="mio-list-viewport" direction="vertical"
@@ -26,10 +27,10 @@
 						<view class="mio-list-probe" :style="{ top: (probe - 1) + 'px' }" />
 					</view>
 					<!-- 微信按窗口内的位置分配作用域插槽，数据键继续用于行高和定位。 -->
-					<view v-for="(cell, position) in cells" :key="position" :id="prefix + cell.index" class="mio-list-cell">
+					<view v-for="(cell, position) in cells" :key="position" :id="prefix + cell.index" class="mio-list-cell mio-overflow-visible">
 				<!-- #endif -->
 				<!-- #ifndef MP-WEIXIN -->
-				<list-item v-for="cell in cells" :key="cell.key" :id="prefix + cell.index" :type="cell.type" class="mio-list-cell">
+				<list-item v-for="cell in cells" :key="cell.key" :id="prefix + cell.index" :type="cell.type" class="mio-list-cell mio-overflow-visible">
 				<!-- #endif -->
 					<slot name="item" :item="cell.item" :index="cell.index">
 						<mio-list-item :title="listLabel(cell.item)" :hover="false" :divider="cell.index === 0 ? false : undefined" />
@@ -98,7 +99,7 @@
 	// 第 3 级，App 和 Web 使用内置列表，微信只提交视口附近的行。
 	defineOptions({ externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<MioListProps<T>>(), {
-		hasMore: true, refresherEnabled: true, showScrollbar: true
+		overflowVisible: undefined, hasMore: true, refresherEnabled: true, showScrollbar: true
 	})
 	const emit = defineEmits<{
 		/** 虚拟列表的原始滚动事件。 */
@@ -117,6 +118,7 @@
 	const slots = useSlots()
 	const config = useMioComponentConfig('list')
 	const variant = computed(() => props.variant ?? config.get('variant') ?? 'card')
+	const overflowVisible = computed(() => props.overflowVisible ?? config.get('overflowVisible') ?? true)
 	const appearance = computed(() => 'mio-list-' + variant.value)
 	const resolvedRootStyle = useRowSurfaceStyle(() => props.rootStyle)
 	const background = computed(() => surfaceBackground(resolvedRootStyle.value) ??
@@ -169,8 +171,9 @@
 	}
 	.mio-list-heading-content { flex: 1; min-width: 0; }
 	.mio-list-extra { margin-left: var(--mio-gap-sm); flex-shrink: 0; }
-	/* 首尾行按压底色和波纹需要沿组圆角裁剪，虚拟视口也保留边界。 */
-	.mio-list-content { flex-direction: column; overflow: hidden; }
+	.mio-list-content { flex-direction: column; }
+	/* 关闭溢出时沿分组圆角裁剪首尾行的按压底色和波纹。 */
+	.mio-list-clipped { overflow: hidden; }
 	.mio-list-card { background-color: var(--mio-emphasis-bg); border-radius: var(--mio-radius); }
 	.mio-list-plain { background-color: var(--mio-emphasis-bg); }
 	.mio-list-transparent { background-color: transparent; }
@@ -183,7 +186,6 @@
 		justify-content: center;
 	}
 	/* #endif */
-	.mio-list-cell { overflow: visible; }
 	/* #ifdef MP-WEIXIN */
 	/* 上方占位变动时仅由行高索引校正位置，避免视图层再补偿一次。 */
 	.mio-list-window { position: relative; overflow-anchor: none; }

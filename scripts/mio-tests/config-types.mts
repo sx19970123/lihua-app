@@ -316,7 +316,7 @@ declare const album: MioListItemSlot<Album>
 const albumRow: MioListItemProps = {
 	title: album.item.name, value: album.index, align: 'top', layout: 'vertical', arrowDirection: 'up', required: true
 }
-check({ list: { variant: 'transparent' }, listItem: { dividerInset: 0, platform: { web: { hover: false } } } })
+check({ list: { variant: 'transparent', overflowVisible: false, platform: { web: { overflowVisible: true } } }, listItem: { dividerInset: 0, platform: { web: { hover: false } } } })
 // @ts-expect-error 动态高度由内容决定
 const fixedList: MioListProps<Album> = { itemHeight: 52 }
 // @ts-expect-error 虚拟滚动不能配置为所有列表的默认行为

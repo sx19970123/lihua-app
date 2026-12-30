@@ -9,6 +9,9 @@ export function usePopover<T = unknown>(): MioPopoverController<T> {
 		canPreview(value) {
 			return host != null && (host.canPreview?.(value) ?? true)
 		},
+		isEmpty(value) {
+			return host?.isEmpty?.(value) === true
+		},
 		get prepare() { return host?.prepare == null ? undefined : prepare },
 		attach(target) {
 			if (host != null) throw new Error('一个 usePopover 控制器只能绑定一个 mio-popover')

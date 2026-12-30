@@ -14,6 +14,8 @@ export interface MioListProps<T = unknown> {
 	footer?: string
 	/** 圆角卡片、直角平铺或透明容器。 */
 	variant?: MioListVariant
+	/** 默认允许内容越出分组边界，传 false 时裁切。虚拟列表仍受滚动视口限制。 */
+	overflowVisible?: boolean
 	/** 不传时使用默认插槽，传入数组后按数据逐行调用 #item。 */
 	items?: readonly T[]
 	/** 唯一标识字段或取值函数。默认读取 id，其次 key。 */
@@ -40,7 +42,7 @@ export interface MioListProps<T = unknown> {
 	scrollTop?: number
 }
 
-export type ListConfig = Pick<MioListProps, 'variant'>
+export type ListConfig = Pick<MioListProps, 'variant' | 'overflowVisible'>
 
 export interface MioListItemSlot<T = unknown> {
 	/** 当前数据项。 */

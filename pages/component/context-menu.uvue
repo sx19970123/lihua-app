@@ -1,23 +1,39 @@
 <template>
-	<view class="demo-section">
-		<demo-header title="长按菜单" badge="mio-context-menu" desc="轻点卡片记一集，长按后点预览查看进度。收藏和提醒可连续勾选。" />
+	<view class="demo-mt-lg mio-overflow-visible">
+		<demo-header title="长按菜单" badge="mio-context-menu"
+			:desc="listMode ? '轻点整行记一集，长按打开菜单。右侧开关单独控制更新提醒。' : '轻点卡片记一集，长按后点预览查看进度。收藏和提醒可连续勾选。'" />
 
 		<view class="demo-section context-settings">
+			<view class="demo-switch-row">
+				<text class="mio-t-base mio-c-emphasis">列表模式</text>
+				<mio-switch v-model="listMode" />
+			</view>
 			<view v-if="nativeSupported" class="demo-switch-row">
 				<text class="mio-t-base mio-c-emphasis">优先使用 iOS 原生菜单</text>
 				<mio-switch v-model="useNative" />
 			</view>
-			<view :class="nativeSupported ? 'demo-mt-sm' : ''">
+			<view class="demo-mt-sm mio-overflow-visible">
 				<mio-segmented v-model="mode" :options="modes" size="small" />
 			</view>
-			<text v-if="mode === 'empty'" class="demo-hint">长按不弹出菜单，轻点仍能记一集。</text>
+			<text v-if="mode === 'empty'" class="demo-hint">长按后自动回落。支持触感时会连续轻震三次。</text>
 			<text v-else-if="mode === 'retry'" class="demo-hint">首次加载会失败，点「重试」继续。</text>
 			<text v-else-if="mode === 'async'" class="demo-hint">加载时点空白处取消，再试另一张卡。</text>
 			<text v-else class="demo-hint">滑到「撤回一集」松手，滑出可取消。</text>
 		</view>
 
-		<view class="context-grid">
-			<view v-for="item in series" :key="item.title" class="context-cell">
+		<view v-if="listMode" class="demo-mt-lg mio-overflow-visible">
+			<mio-list>
+				<view v-for="(item, index) in series" :key="item.title" class="context-row mio-overflow-visible">
+					<mio-popover-trigger :popover="contextMenu" :value="item" @click="watchNext">
+						<demo-series-row :item="item" @remind="item.remind = $event" />
+					</mio-popover-trigger>
+					<!-- 分隔线留在列表原位，长按只缩放行内容。 -->
+					<mio-divider v-if="index > 0" no-margin root-class="context-divider" />
+				</view>
+			</mio-list>
+		</view>
+		<view v-else class="context-grid mio-overflow-visible">
+			<view v-for="item in series" :key="item.title" class="context-cell mio-overflow-visible">
 				<mio-popover-trigger :popover="contextMenu" :value="item" :root-style="sourceStyle" @click="watchNext">
 					<demo-series-card :item="item" />
 				</mio-popover-trigger>
@@ -27,7 +43,7 @@
 		<view class="demo-section context-settings">
 			<text class="mio-t-lg mio-c-emphasis mio-w-bold">自绘菜单外观</text>
 			<text v-if="useNative" class="demo-hint">关闭原生菜单后，长按卡片对比自绘效果。</text>
-			<view class="demo-row">
+			<view class="demo-row mio-overflow-visible">
 				<text class="demo-prop-label">内容宽度（px）</text>
 				<mio-segmented v-model="widthMode" :options="widthModes" size="small" />
 				<text class="demo-hint">实例优先，选「继承」撤销两项设置。</text>
@@ -53,7 +69,10 @@
 				:root-style="smallRadius ? compactStyle : undefined" @open="onOpen" @close="onClose"
 				@expand="onExpand" @select="onSelect" @preview-click="showProgress">
 				<template #preview="{ value }">
-					<demo-series-card v-if="isSeries(value)" :item="value" />
+					<template v-if="isSeries(value)">
+						<demo-series-row v-if="listMode" :item="value" />
+						<demo-series-card v-else :item="value" />
+					</template>
 				</template>
 			</mio-context-menu>
 		</mio-config-provider>
@@ -68,7 +87,9 @@
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
 	import { MIO_RADIUS, MIO_RADIUS_MD } from '@/utils/mio/tokens'
 	import DemoSeriesCard from './demo-series-card.uvue'
+	import DemoSeriesRow from './demo-series-row.uvue'
 
+	const listMode = ref(false)
 	const nativeSupported = isIOSAtLeast(26)
 	const useNative = ref(nativeSupported)
 	const glassSupported = supportsGlass()
@@ -217,6 +238,7 @@
 </script>
 
 <style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
@@ -226,16 +248,24 @@
 		background-color: var(--mio-emphasis-bg);
 		border-radius: var(--mio-radius);
 	}
+	.context-row {
+		position: relative;
+	}
+	.context-divider {
+		position: absolute;
+		top: 0;
+		left: var(--mio-gap-lg);
+		right: var(--mio-gap-lg);
+		pointer-events: none;
+	}
 	.context-grid {
 		flex-direction: row;
 		flex-wrap: wrap;
 		justify-content: space-between;
-		overflow: visible;
 	}
 	.context-cell {
 		width: 48%;
 		margin-top: var(--mio-gap-lg);
-		overflow: visible;
 	}
 	.context-outline {
 		border: 2px solid var(--mio-primary);

@@ -587,11 +587,41 @@ test('行可同时展示数值零、必填、上下布局、说明和辅助文�
     assert.doesNotMatch(await custom.draw(), /mio-list-item-slot-line/)
 })
 
+test('列表内容裁切与允许溢出互斥，实例和局部配置撤销后逐层恢复', async t => {
+    const Group = await view('mio-list/mio-list')
+    const app = ref()
+    const local = ref()
+    const props = reactive({})
+    const { find } = await mountMotionView(t, () => ({
+        render: () => h(Provider, { config: app.value }, () =>
+            h(Provider, { config: local.value }, () => h(Group, props)))
+    }))
+    async function check(visible) {
+        await nextTick()
+        const classes = find('mio-list-content').class.split(' ')
+        assert.equal(classes.includes('mio-list-clipped'), !visible)
+        assert.equal(classes.includes('mio-overflow-visible'), visible)
+    }
+    await check(true)
+    app.value = { list: { overflowVisible: false } }
+    await check(false)
+    local.value = { list: { overflowVisible: true } }
+    await check(true)
+    props.overflowVisible = false
+    await check(false)
+    delete props.overflowVisible
+    await check(true)
+    local.value = undefined
+    await check(false)
+    app.value = undefined
+    await check(true)
+})
+
 test('列表标题右侧的开关可伸出插槽，行操作保留在组的裁剪边界内', async t => {
     const Group = await view('mio-list/mio-list')
     const Row = await view('mio-list-item/mio-list-item')
     const { find } = await mountMotionView(t, () => ({
-        render: () => h(Group, {}, {
+        render: () => h(Group, { overflowVisible: false }, {
             title: () => h('title-control'), extra: () => h('group-switch'), footer: () => h('footer-control'),
             default: () => h(Row, { title: '消息' }, {
                 action: () => h('row-switch'), extra: () => h('extra-control'), description: () => h('description-control')
@@ -1325,4 +1355,60 @@ test('撤掉分页回调后释放请求占用，重新启用时忽略旧失败',
     old.reject(new Error('旧数据源已取消'))
     await nextTick()
     assert.equal(state.status.value, 'idle')
+})
+
+test('列表整行由 Trigger 处理轻点与长按，滚动取消，操作区独立拦截按下和点击', async t => {
+    const original = globalThis.window
+    globalThis.window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false, addEventListener() {} }) })
+    t.after(() => { if (original === undefined) delete globalThis.window; else globalThis.window = original })
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+    const targets = new Set(['WEB'])
+    const Group = await view('mio-list/mio-list', {}, {}, targets)
+    const Row = await view('mio-list-item/mio-list-item', {}, {}, targets)
+    const Divider = await view('mio-divider/mio-divider', {}, {}, targets)
+    const Trigger = await view('mio-popover-trigger/mio-popover-trigger', { onPageHide() {}, onPageShow() {} }, {}, targets)
+    const events = []
+    const popover = { open(request) { events.push(['open', request.value]); return true }, cancel() {} }
+    const { find, advance } = await mountMotionView(t, () => ({
+        render: () => h(Group, {}, {
+            default: () => ['群青列车', '落日邮局'].map((title, index) =>
+                h('view', { key: title, class: 'context-row mio-overflow-visible' }, [
+                    h(Trigger, { popover, value: index + 1, onClick: value => events.push(['click', value]) }, {
+                        default: () => h(Row, { title, divider: false, hover: false, rootClass: 'series-row-surface' }, { action: () => h('switch') })
+                    }),
+                    index > 0 && h(Divider, { noMargin: true, rootClass: 'context-divider' })
+                ]))
+        })
+    }))
+    const content = find('mio-list-content')
+    assert.match(content.class, /mio-list-card/)
+    assert.doesNotMatch(content.class, /mio-list-clipped/)
+    const rows = content.children.filter(node => node.class?.split(' ').includes('context-row'))
+    assert.equal(rows.length, 2)
+    assert.equal(find('mio-list-item-line'), null)
+    assert.equal(find('mio-divider', rows[0]), null)
+    const divider = find('mio-divider', rows[1])
+    assert.equal(divider.parent, rows[1])
+    const trigger = find('mio-popover-trigger', rows[1])
+    trigger.getBoundingClientRectAsync = async () => ({ left: 16, top: 140, width: 288, height: 64 })
+    const surface = find('series-row-surface', trigger)
+    assert.equal(surface.parent, find('mio-popover-trigger-content', trigger))
+    for (let node = surface.parent; node.tag; node = node.parent) assert.match(node.class, /mio-overflow-visible/)
+    assert.ok(rows[1].children.indexOf(divider) > rows[1].children.indexOf(trigger))
+    const action = find('mio-list-item-action')
+    for (const handler of ['onTouchstart', 'onMousedown', 'onClick']) {
+        let stopped = false
+        action[handler]({ stopPropagation() { stopped = true } })
+        assert.ok(stopped)
+    }
+    for (const mode of ['tap', 'scroll', 'hold']) {
+        trigger.onTouchstart(touch(100))
+        if (mode === 'scroll') trigger.onTouchmove(touch(120))
+        if (mode !== 'tap') t.mock.timers.tick(500)
+        await advance(0)
+        trigger.onTouchend(touch(100, true))
+        trigger.onClick({ stopPropagation() {} })
+    }
+    assert.equal(find('mio-divider'), divider)
+    assert.deepEqual(events, [['click', 2], ['open', 2]])
 })

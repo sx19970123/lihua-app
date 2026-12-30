@@ -7,7 +7,7 @@ import { mioSource, mount } from './runtime.mjs'
 import { frameClock } from './motion-view.mjs'
 
 const { clock } = await import(mioSource('shared/mio/motion/core/clock.ts'))
-const holdMs = 700
+const holdMs = 500
 const rect = { left: 16, top: 144, width: 332, height: 96 }
 
 // 用同一坐标系构造触点，保留 WebKit 可出现的负标识符。
@@ -193,7 +193,7 @@ test('Android 原卡预读跨过确认时刻，沿用在途读数和首指滑选
     popover.attach({ prepare, open(request) { requests.push(request); return true }, close() {}, cancel() {} })
     state.onTouchStart(touch())
     t.mock.timers.tick(100)
-    t.mock.timers.tick(460)
+    t.mock.timers.tick(holdMs - 100 - 140)
     assert.equal(read.mock.callCount(), 1)
     t.mock.timers.tick(140)
     const finger = { ...point(30), clientX: 80, clientY: 180 }
@@ -218,7 +218,7 @@ test('Android 预排版提前释放，正式打开重新绑定首指，旧副本
     })
     state.onTouchStart(touch())
     t.mock.timers.tick(100)
-    t.mock.timers.tick(460)
+    t.mock.timers.tick(holdMs - 100 - 140)
     await flush()
     // 模拟预排版期间面板量测失败，菜单随插槽卸载。
     previous.slide.cancelActive()
@@ -422,9 +422,9 @@ test('长按量测原始外壳，松手保留放大比例，隐藏时保留占�
     state.onTouchStart(touch())
     state.onTouchMove(touch(5))
     t.mock.timers.tick(100)
-    t.mock.timers.tick(520)
-    assert.equal(scaleOf(state), 1.07)
-    t.mock.timers.tick(79)
+    t.mock.timers.tick(holdMs - 101)
+    const lastScale = scaleOf(state)
+    assert.ok(Math.abs(lastScale - 1.07) < 0.00001)
     assert.equal(reads(), 0)
     t.mock.timers.tick(1)
     state.onTouchEnd(lift(5))
@@ -435,8 +435,8 @@ test('长按量测原始外壳，松手保留放大比例，隐藏时保留占�
     const request = requests[0]
     assert.equal(request.value, props.value)
     assert.deepEqual(request.rect, rect)
-    assert.equal(request.scale, 1.07)
-    assert.equal(state.contentStyle.value.transform, 'scale(1.07)')
+    assert.equal(request.scale, lastScale)
+    assert.equal(scaleOf(state), lastScale)
     assert.equal(state.hidden.value, false)
     request.setHidden(true)
     state.onTouchCancel(lift())

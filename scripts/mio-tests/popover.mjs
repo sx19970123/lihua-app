@@ -611,7 +611,7 @@ test('列表共用一个控制器，预览与菜单同层，交接后原卡保�
     assert.equal(state.ctx.placement.value.source.top, 72)
     assert.match(style['preview.transform'], /scale\(0\.965\)/)
     const { group, frame, mask } = await renderOverlay(state)
-    const preview = group.children.find(node => node.props?.class === 'mio-popover-preview')
+    const preview = group.children.find(node => node.props?.class?.split(' ').includes('mio-popover-preview'))
     assert.ok(preview && frame)
     assert.equal(mask.props.transparent, false)
     assert.match(state.layout.value.group, /flex-direction:column;/)
@@ -840,7 +840,7 @@ async function heldCard(t, { bottom = false, rows = 3, earlyMove = false, waitFo
     const start = anchor.top + 100
     trigger.state.onTouchStart(touch(start))
     t.mock.timers.tick(100)
-    t.mock.timers.tick(prepare ? 500 : 600)
+    t.mock.timers.tick(prepare ? 300 : 400)
     if (earlyMove) move(388)
     await flush()
     assert.equal(state.ctx.phase.value, prepare ? 'preparing' : 'measuring')
@@ -1173,7 +1173,7 @@ for (const action of ['原地松手后关闭', '滑选后关闭', '按住时退�
         if (action === '重新按住滑选时退出') {
             lift(start)
             const { group } = await renderOverlay(state)
-            const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
+            const preview = group.children.find(node => node.props?.class?.split(' ').includes('mio-popover-preview')).props
             preview.onTouchstart(previewEvent(90, start))
             preview.onTouchmove(previewEvent(90, row(0)))
             state.dismiss()
@@ -1308,7 +1308,7 @@ test('松手后再拖预览也能跟手，回弹中可再次拖动，拖后合�
     t.mock.timers.tick(416)
     const { group } = await renderOverlay(state)
     assert.equal(group.props.ref, undefined)
-    const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
+    const preview = group.children.find(node => node.props?.class?.split(' ').includes('mio-popover-preview')).props
     const event = (x, up = false) => {
         const point = finger(240, x)
         return { stopPropagation() {}, preventDefault() {}, changedTouches: [point], touches: up ? [] : [point] }
@@ -1341,7 +1341,7 @@ test('滑出菜单后上下左右和斜向等距跟手，斜拉共用一个上�
     assert.equal(group.props.ref, undefined)
     assert.equal(group.props.onTouchmove, undefined)
     assert.ok(group.children.includes(frame))
-    assert.equal(group.children.find(node => node.props?.class === 'mio-popover-preview').props.ref, 'dragEl')
+    assert.equal(group.children.find(node => node.props?.class?.split(' ').includes('mio-popover-preview')).props.ref, 'dragEl')
     move(start + 4, 105)
     assert.deepEqual(offsetOf(style), [0, 0])
     move(row(1))
@@ -1459,7 +1459,7 @@ test('再次按住预览可以斜拖进入菜单，松手只提交一次，无�
     lift(start)
     t.mock.timers.tick(416)
     const { group } = await renderOverlay(state)
-    const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
+    const preview = group.children.find(node => node.props?.class?.split(' ').includes('mio-popover-preview')).props
     preview.onTouchstart(previewEvent(60, 214))
     preview.onTouchmove(previewEvent(120, 300))
     assert.deepEqual(offsetOf(style), [0, 0])
@@ -1483,7 +1483,7 @@ test('展开和收起期间不让新按下的手指滑选，首指已松开也�
     const { state, start, style, lift, row, menu, reads, pulses } = await heldCard(t)
     lift(start)
     const { group } = await renderOverlay(state)
-    const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
+    const preview = group.children.find(node => node.props?.class?.split(' ').includes('mio-popover-preview')).props
     for (const phase of ['entering', 'leaving']) {
         if (phase === 'leaving') state.close()
         t.mock.timers.tick(112)
@@ -1664,7 +1664,7 @@ test('松手后菜单行数变化但外壳大小未变，再次按住副本按�
     }
     await flush()
     const { group } = await renderOverlay(state)
-    const preview = group.children.find(node => node.props?.class === 'mio-popover-preview').props
+    const preview = group.children.find(node => node.props?.class?.split(' ').includes('mio-popover-preview')).props
     preview.onTouchstart(previewEvent(102, start))
     await flush()
     preview.onTouchmove(previewEvent(102, top + 63))
@@ -1949,7 +1949,7 @@ async function checkAndroidLift(t, withMenu) {
         t.mock.timers.tick(100)
         assert.equal(card.contentStyle.value.transform, 'scale(1)')
         assert.equal(card.lifting.value, true)
-        t.mock.timers.tick(459)
+        t.mock.timers.tick(259)
         await flush()
         assert.equal(state.phase.value, 'hidden')
         assert.equal(card.rootStyle.value.overflow, 'visible')
@@ -2068,7 +2068,8 @@ test('安卓模板把拖动样式挂在预览外层，固定菜单与卡片缩�
     move(start - 40, 180)
     const moved = await renderOverlay(state, android)
     const preview = moved.group.children.find(node => node.props?.ref === 'dragEl')
-    assert.equal(preview.props.class, 'mio-popover-preview')
+    assert.ok(preview.props.class.split(' ').includes('mio-popover-preview'))
+    assert.ok(preview.props.class.split(' ').includes('mio-overflow-visible'))
     assert.match(preview.props.style.transform, /^translate\(/)
     assert.match(preview.children[0].props.style.transform, /scale\(/)
     assert.deepEqual(moved.group.props.style, group.props.style)
@@ -2113,7 +2114,7 @@ test('安卓长按只保留共享定位层，提前松手和滑动不挡页面�
     for (const action of ['tap', 'scroll', 'hold']) {
         trigger.state.onTouchStart(down)
         t.mock.timers.tick(100)
-        t.mock.timers.tick(599)
+        t.mock.timers.tick(399)
         await flush()
         const before = await renderOverlay(state, android)
         assert.equal(state.phase.value, 'preparing')
@@ -2299,7 +2300,7 @@ test('安卓同一张卡片反复开合，重建节点时模板仍带有预览�
         const { group, frame, scroll, mask } = await renderOverlay(state, android)
         assert.equal(mask.props.contained, true)
         assert.equal(mask.props.transparent, false)
-        const copy = group.children.find(node => node.props?.class === 'mio-popover-preview').children[0]
+        const copy = group.children.find(node => node.props?.class?.split(' ').includes('mio-popover-preview')).children[0]
         const body = scroll.children.find(node => node.props?.class === 'mio-popover-flow').children[0]
         for (const node of [copy, frame, body]) assert.equal(node.props.style.opacity, 1)
         assert.match(copy.props.style.transform, /scale\(/)

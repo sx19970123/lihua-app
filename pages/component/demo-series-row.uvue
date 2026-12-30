@@ -1,0 +1,21 @@
+<template>
+	<mio-list-item root-class="series-row-surface" :title="item.title" :value="item.watched + ' / ' + item.total + ' 集'"
+		:divider="false" :hover="false">
+		<template #action>
+			<mio-switch :model-value="item.remind" @update:model-value="emit('remind', $event === true)" />
+		</template>
+	</mio-list-item>
+</template>
+
+<script setup lang="ts">
+	defineProps<{ item: { title: string, watched: number, total: number, remind: boolean } }>()
+	const emit = defineEmits<{ (e: 'remind', value: boolean): void }>()
+</script>
+
+<style lang="scss" scoped>
+	/* 静止时与分组同色，长按时整行底色随内容一起放大。 */
+	.series-row-surface {
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius);
+	}
+</style>

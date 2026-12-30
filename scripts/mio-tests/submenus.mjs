@@ -126,7 +126,7 @@ test('微信危险操作的图标和文案由同一个横排标题承载', async
     app.mount(container)
     t.after(() => app.unmount())
     const [title] = elements(container, node => node.className === 'mio-menu-title')
-    assert.equal(elements(title, node => node.className === 'mio-menu-danger-icon').length, 1)
+    assert.equal(elements(title, node => node.className?.split(' ').includes('mio-menu-danger-icon')).length, 1)
     assert.deepEqual(elements(title, node => node.tag === 'text').map(node => node.text), ['清空筛选'])
     const source = preprocess(mioSource('components/mio-menu/parts/menu-rows.uvue', targets), targets)
     assert.match(source, /\.mio-menu-title\s*\{[^}]*flex-direction:\s*row\b/)
@@ -838,8 +838,9 @@ for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
             await flush()
         }
         assert.equal(calls.length, 0)
-        assert.equal(controller.open(request(b)), false)
+        assert.equal(controller.isEmpty(b), true)
         assert.deepEqual(calls, [b])
+        assert.equal(controller.open(request(b)), false)
         if (platform === 'APP-ANDROID') {
             const previous = request(a)
             assert.equal(controller.prepare(previous), true)
@@ -923,7 +924,7 @@ for (const platform of ['APP-IOS', 'APP-ANDROID', 'MP-WEIXIN', 'WEB']) {
         controller.cancel(current)
         await settle()
         assert.equal(roots[0].contentBounds.value.width, '196px')
-        const [preview] = elements(container, node => node.className === 'mio-popover-preview')
+        const [preview] = elements(container, node => node.className?.split(' ').includes('mio-popover-preview'))
         assert.equal(elements(preview, node => node.tag === 'card')[0].text, '乙')
         // 拖动副本后的合成点击不能触发详情，下一次真实轻点只提交一次。
         const origin = { identifier: 1, clientX: 70, clientY: 96 }

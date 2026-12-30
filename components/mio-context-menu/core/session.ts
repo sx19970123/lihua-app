@@ -16,25 +16,28 @@ type Events = {
 export function createContextSession(props: MioContextMenuProps, events: Events) {
 	const active = shallowRef<{ card: unknown, target: Target } | null>(null)
 
-	/** 浮起前只检查内容，真正展示时按当前数据重新取值。 */
-	function readOptions(card: unknown): MioMenuOptions {
+	/** 取值异常时取消展示，避免误发空菜单反馈。 */
+	function readOptions(card: unknown): MioMenuOptions | null {
 		const source = props.menuOptions
 		if (typeof source !== 'function') return source
 		try {
 			return source(card)
 		} catch (error) {
 			console.warn('[mio-context-menu] 获取菜单选项失败', error)
-			return []
+			return null
 		}
 	}
 
 	// 每个宿主只建一组选项计算。Vue 3.4 在按下回调里创建的 computed 不会随组件卸载。
-	const options = computed(() => active.value == null ? [] : readOptions(active.value.card))
+	const options = computed(() => active.value == null ? [] : readOptions(active.value.card) ?? [])
 	const available = computed(() => hasMenuEntries(options.value))
 
-	/** 只检查当前按住的卡片，加载占位也可以打开。 */
-	function canPreview(card: unknown) {
-		return active.value == null && hasMenuEntries(readOptions(card))
+	/** 已预排版时复用当前选项，避免重复调用数据源。 */
+	function isEmpty(card: unknown) {
+		const owner = active.value
+		if (owner != null) return owner.target === 'panel' && Object.is(owner.card, card) && !available.value
+		const items = readOptions(card)
+		return items != null && !hasMenuEntries(items)
 	}
 
 	/** 只有长按真正进入展示阶段才发送 open。取消预排版时没有配对事件。 */
@@ -72,7 +75,7 @@ export function createContextSession(props: MioContextMenuProps, events: Events)
 			}
 		}
 	}
-	return { active, options, available, canPreview, begin }
+	return { active, options, available, isEmpty, begin }
 }
 
 export type ContextSession = ReturnType<typeof createContextSession>

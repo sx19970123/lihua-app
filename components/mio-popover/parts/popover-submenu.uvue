@@ -1,5 +1,5 @@
 <template>
-	<view v-if="panel != null" class="mio-popover-submenu" :style="[position, motionStyle]" @click.stop>
+	<view v-if="panel != null" class="mio-popover-submenu mio-overflow-visible" :style="[position, motionStyle]" @click.stop>
 		<!-- #ifdef APP-ANDROID -->
 		<view v-if="!leaving" class="mio-popover-shadow" />
 		<!-- #endif -->
@@ -120,11 +120,11 @@
 </script>
 
 <style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
 	@import './panel.scss';
 
 	.mio-popover-submenu {
 		position: absolute;
-		overflow: visible;
 	}
 	.mio-submenu-return {
 		flex-shrink: 0;

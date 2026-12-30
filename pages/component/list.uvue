@@ -38,6 +38,7 @@
 						<mio-checkbox v-model:checked="arrows" label="箭头" />
 						<mio-checkbox v-model:checked="feedback" label="按压" />
 						<mio-checkbox v-model:checked="lines" label="分隔线" />
+						<mio-checkbox v-model:checked="clipContent" label="裁切溢出内容" />
 						<mio-checkbox v-model:checked="flush" label="分隔线顶格" />
 					</mio-space>
 					<view class="demo-prop-group">
@@ -92,6 +93,7 @@
 	const arrows = ref(true)
 	const feedback = ref(true)
 	const lines = ref(true)
+	const clipContent = ref(false)
 	const flush = ref(false)
 	const outline = ref(false)
 	const narrow = ref(false)
@@ -100,7 +102,7 @@
 	const narrowStyle = { width: '85%' }
 	const compactStyle = { paddingTop: '6px', paddingBottom: '6px' }
 	const groupConfig = computed<MioConfig>(() => ({
-		list: { variant: appearance.value as MioListVariant },
+		list: { variant: appearance.value as MioListVariant, overflowVisible: clipContent.value ? false : undefined },
 		listItem: { hover: feedback.value, divider: lines.value, dividerInset: flush.value ? 0 : undefined }
 	}))
 	const clicks = ref(0)

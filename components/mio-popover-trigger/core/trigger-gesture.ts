@@ -4,7 +4,7 @@ import { useContextPress } from '@/shared/mio/context-press'
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { MioPopoverController } from '@/components/mio-popover/types'
-import { cancelPopoverHold, PREVIEW_SLOP, trackPopoverHold } from '@/shared/mio/popover/hold'
+import { cancelPopoverHold, DEFAULT_HOLD_MS, PREVIEW_SLOP, trackPopoverHold } from '@/shared/mio/popover/hold'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 import { haptic } from '@/utils/mio/haptic'
 import type { MioPopoverTriggerProps } from '../types'
@@ -12,7 +12,6 @@ import type { createTriggerMotion } from './trigger-motion'
 import { createTriggerRequest } from './trigger-request'
 
 // 手势确认时间与动效时长、系统偏好无关。
-const DEFAULT_HOLD_MS = 700
 const LIFT_DELAY_MS = 100
 // 支持预排版的宿主可利用按压末段挂载和量测，轻点与快速滑动不创建菜单。
 const PREPARE_LEAD_MS = 140
@@ -32,6 +31,7 @@ type Hold = {
 	preview: ReturnType<typeof createTriggerRequest> | null
 	stop: () => void
 	untrack: () => void
+	empty?: boolean
 	released: boolean
 }
 
@@ -147,6 +147,16 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		timer = setTimeout(() => beginLift(hold, deadline), Math.min(LIFT_DELAY_MS, duration))
 	}
 
+	/** 空菜单不挂载浮层。松手后完成三次轻震，离页、换行或新按压会取消余下反馈。 */
+	function emptyFeedback(hold: Hold, remaining = 3) {
+		if (current !== hold) return
+		hold.empty = true
+		if (!feedback.value) return release('cancel')
+		haptic('light')
+		if (remaining === 1) release('cancel')
+		else timer = setTimeout(() => emptyFeedback(hold, remaining - 1), 60)
+	}
+
 	/** 浮起前询问宿主。无预览时不量测，按满时长后仍需拦截补发的点击。 */
 	function beginLift(hold: Hold, deadline: number) {
 		if (current !== hold) return
@@ -160,8 +170,9 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		// 预排版和正式打开共用按下时确定的截止时间。
 		const confirm = () => {
 			if (current !== hold) return
-			if (available) void activate(hold)
-			else release('cancel')
+			if (!available) return release('cancel')
+			if (hold.popover.isEmpty?.(props.value)) return emptyFeedback(hold)
+			void activate(hold)
 		}
 		const left = deadline - Date.now()
 		if (left <= 0) return confirm()
@@ -173,7 +184,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		timer = setTimeout(() => {
 			if (current !== hold) return
 			timer = setTimeout(confirm, Math.max(0, deadline - Date.now()))
-			void preview(hold).prepare()
+			if (!hold.popover.isEmpty?.(props.value)) void preview(hold).prepare()
 		}, left - PREPARE_LEAD_MS)
 	}
 
@@ -254,7 +265,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		lastTouch = Date.now()
 		// #endif
 		const hold = current
-		if (hold?.id == null || !touchHasEnded(event, hold.id)) return
+		if (hold?.id == null || hold.empty || !touchHasEnded(event, hold.id)) return
 		if (event.touches.length > 0) {
 			interrupt(hold)
 			return
@@ -324,7 +335,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		if (event.button !== 0) return
 		removeMouseListeners()
 		const hold = current
-		if (hold == null) return
+		if (hold == null || hold.empty) return
 		const slide = hold.preview?.slide
 		if (slide != null) {
 			slide.move(event)

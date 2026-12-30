@@ -180,6 +180,7 @@ refreshScroll.get('refresherEnabled')
 // @ts-expect-error 跟手旋转不指定刷新率
 refreshScroll.get('frameRate')
 const list = useMioComponentConfig('list')
+const groupOverflow: boolean | undefined = list.get('overflowVisible')
 const groupVariant: 'plain' | 'card' | 'transparent' | undefined = list.get('variant')
 // @ts-expect-error 滚动方式由当前列表决定
 list.get('virtual')

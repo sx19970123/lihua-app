@@ -16,7 +16,7 @@ const finger = { identifier: 1, screenX: 30, screenY: 100 }
 const touch = { touches: [finger], changedTouches: [finger] }
 const end = { touches: [], changedTouches: [finger] }
 
-/** 两张卡共享同一宿主。模拟时钟独立于长按计时，降级时仍需按满 700ms。 */
+/** 两张卡共享同一宿主。模拟时钟独立于长按计时，降级时仍需按满 500ms。 */
 function fixture(t, options = {}) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     const { clock: fake, advance, frames } = frameClock()
@@ -56,7 +56,7 @@ test('PopoverTrigger 逐层继承平台、局部、应用配置，显式布尔�
     sibling.state.onTouchStart(touch)
     tick(100)
     assert.equal(frames.size, 0)
-    tick(600)
+    tick(400)
     await flush()
     sibling.state.onTouchEnd(end)
     sibling.state.onClick()
@@ -66,7 +66,7 @@ test('PopoverTrigger 逐层继承平台、局部、应用配置，显式布尔�
     state.onTouchStart(touch)
     tick(100)
     assert.equal(frames.size, 1)
-    tick(600)
+    tick(400)
     await flush()
     assert.equal(opened[0].scale, 1.07)
     assert.deepEqual(pulses, [])
@@ -77,7 +77,7 @@ test('PopoverTrigger 逐层继承平台、局部、应用配置，显式布尔�
     state.onTouchStart(touch)
     tick(100)
     assert.equal(frames.size, 0)
-    tick(599)
+    tick(399)
     await flush()
     assert.equal(opened.length, 1)
     tick(1)
@@ -89,7 +89,7 @@ test('PopoverTrigger 逐层继承平台、局部、应用配置，显式布尔�
     delete props.haptic
     await nextTick()
     state.onTouchStart(touch)
-    tick(700)
+    tick(500)
     await flush()
     state.onTouchEnd(end)
     state.onClick()
@@ -99,7 +99,7 @@ test('PopoverTrigger 逐层继承平台、局部、应用配置，显式布尔�
     props.haptic = false
     await nextTick()
     state.onTouchStart(touch)
-    tick(700)
+    tick(500)
     await flush()
     assert.equal(opened[2].scale, 1)
     assert.deepEqual(pulses, ['light'])
@@ -110,7 +110,7 @@ test('预排版中关闭动效和触感保持本次长按，禁用后只撤回�
     const { state } = card
     state.onTouchStart(touch)
     tick(100)
-    tick(460)
+    tick(260)
     await flush()
     assert.ok(prepared[0].scale > 1)
     local.value = { popoverTrigger: { motion: 'essential', haptic: false } }
@@ -130,7 +130,7 @@ test('预排版中关闭动效和触感保持本次长按，禁用后只撤回�
     await nextTick()
     state.onTouchStart(touch)
     tick(100)
-    tick(460)
+    tick(260)
     await flush()
     local.value = { popoverTrigger: { disabled: true } }
     await nextTick()
@@ -205,7 +205,7 @@ test('iOS 原生手势只按最终 disabled 解绑和恢复，普通点击与自
         card.state.onTouchStart(touch)
         tick(100)
         assert.equal(frames.size, 0)
-        tick(600)
+        tick(400)
         await flush()
         card.state.onTouchEnd(end)
         card.state.onClick()
@@ -219,15 +219,15 @@ test('iOS 原生手势只按最终 disabled 解绑和恢复，普通点击与自
 test('长按时长逐层覆盖和撤销，按下后改值只影响下一次，预排版与确认共用截止时刻', async t => {
     const { card, app, local, tick, prepared, opened, pulses } = fixture(t, { popoverTrigger: { holdDuration: 600 } })
     const { state, props } = card
-    local.value = { popoverTrigger: { platform: { 'app-ios': { holdDuration: 500 } } } }
+    local.value = { popoverTrigger: { platform: { 'app-ios': { holdDuration: 700 } } } }
     props.holdDuration = 550
-    for (const ms of [550, 500, 600, 700]) {
+    for (const ms of [550, 700, 600, 500]) {
         await nextTick()
         const count = opened.length
         state.onTouchStart(touch)
         tick(100)
         if (ms === 550) delete props.holdDuration
-        if (ms === 500) local.value = undefined
+        if (ms === 700) local.value = undefined
         if (ms === 600) app.value = {}
         await nextTick()
         tick(ms - 100 - 141)

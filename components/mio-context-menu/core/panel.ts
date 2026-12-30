@@ -60,7 +60,8 @@ export function createContextPanel(session: ContextSession, hasPreview: () => bo
 	}
 
 	const host: MioPopoverHost = {
-		canPreview: value => hasPreview() && session.canPreview(value),
+		canPreview: () => hasPreview() && session.active.value == null,
+		isEmpty: session.isEmpty,
 		get prepare() { return panel.prepare == null ? undefined : (source: MioPopoverRequest) => present(source, true) },
 		open: source => present(source, false),
 		refresh: panel.refresh,

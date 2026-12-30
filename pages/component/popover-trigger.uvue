@@ -1,11 +1,11 @@
 <template>
-	<view class="page-padding demo-page">
-		<view class="demo-mt-sm">
+	<view class="page-padding demo-page mio-overflow-visible">
+		<view class="demo-mt-sm mio-overflow-visible">
 			<mio-segmented v-model="view" :options="views" />
 		</view>
 
 		<context-menu-demo v-if="view === 'context-menu'" />
-		<view v-else class="demo-mt-lg">
+		<view v-else class="demo-mt-lg mio-overflow-visible">
 			<demo-header title="长按预览" badge="mio-popover-trigger"
 				:desc="disabled ? '长按预览已关闭。' : '长按卡片查看进度，拖动后松手，卡片会回弹。轻点预览或空白处收起。'" />
 			<view class="demo-section-head">
@@ -25,9 +25,9 @@
 					<text class="mio-t-base mio-c-emphasis">长按确认时轻震</text>
 					<mio-switch :model-value="feedback" @update:model-value="settings.haptic = $event === true" />
 				</view>
-				<view class="series-duration">
+				<view class="series-duration mio-overflow-visible">
 					<text class="mio-t-base mio-c-emphasis">长按时长（毫秒）</text>
-					<view class="demo-mt-sm">
+					<view class="demo-mt-sm mio-overflow-visible">
 						<mio-segmented :model-value="duration" :options="durations" size="small"
 							@update:model-value="settings.holdDuration = Number($event)" />
 					</view>
@@ -35,8 +35,8 @@
 			</view>
 
 			<mio-config-provider :config="config">
-				<view class="series-grid">
-					<view v-for="item in series" :key="item.title" class="series-cell">
+				<view class="series-grid mio-overflow-visible">
+					<view v-for="item in series" :key="item.title" class="series-cell mio-overflow-visible">
 						<mio-popover-trigger :popover="popover" :value="item"
 							:root-class="cardClass" :root-style="dimmed ? dimStyle : undefined">
 							<demo-series-card :item="item" />
@@ -75,6 +75,7 @@
 
 <script setup lang="ts">
 	import { onLoad } from '@dcloudio/uni-app'
+	import { DEFAULT_HOLD_MS } from '@/shared/mio/popover/hold'
 	import { usePopover } from '@/components/mio-popover/popover'
 	import { useMioComponentConfig, type MioConfig, type PopoverTriggerConfig } from '@/shared/mio/config/index'
 	import DemoSeriesCard from './demo-series-card.uvue'
@@ -96,7 +97,7 @@
 	const disabled = computed(() => settings.value.disabled ?? inherited.get('disabled') ?? false)
 	const essential = computed(() => (settings.value.motion ?? inherited.get('motion')) === 'essential')
 	const feedback = computed(() => settings.value.haptic ?? inherited.get('haptic') ?? true)
-	const duration = computed(() => String(settings.value.holdDuration ?? inherited.get('holdDuration') ?? 700))
+	const duration = computed(() => String(settings.value.holdDuration ?? inherited.get('holdDuration') ?? DEFAULT_HOLD_MS))
 	const durations = ['500', '600', '700']
 
 	// 预览插槽沿用原卡的圆角，透明度只作用于列表中的原卡。
@@ -130,6 +131,7 @@
 </script>
 
 <style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
@@ -150,12 +152,10 @@
 		flex-direction: row;
 		flex-wrap: wrap;
 		justify-content: space-between;
-		overflow: visible;
 	}
 	.series-cell {
 		width: 48%;
 		margin-top: var(--mio-gap-lg);
-		overflow: visible;
 	}
 	.series-rounded {
 		border-radius: 32px;

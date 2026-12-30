@@ -1,16 +1,16 @@
 <template>
 	<!-- #ifdef MP-WEIXIN -->
 	<!-- 原触点仍在卡片上。内容层先处理滑选，外层仅在长按成立后拦截滚动。 -->
-	<view ref="anchor" class="mio-popover-trigger" :class="props.rootClass" :style="rootStyle"
+	<view ref="anchor" class="mio-popover-trigger mio-overflow-visible" :class="props.rootClass" :style="rootStyle"
 		:data-active="guardActive" @touchmove="dragGuard.blockActive" @click.stop="onClick">
-		<view class="mio-popover-trigger-content" :style="contentStyle"
+		<view class="mio-popover-trigger-content mio-overflow-visible" :style="contentStyle"
 			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 	<!-- #endif -->
 	<!-- #ifndef MP-WEIXIN -->
-	<view ref="anchor" class="mio-popover-trigger" :class="props.rootClass" :style="rootStyle"
+	<view ref="anchor" class="mio-popover-trigger mio-overflow-visible" :class="props.rootClass" :style="rootStyle"
 		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
 		@mousedown="onMouseDown" @click.stop="onClick">
-		<view class="mio-popover-trigger-content" :style="contentStyle">
+		<view class="mio-popover-trigger-content mio-overflow-visible" :style="contentStyle">
 	<!-- #endif -->
 			<slot />
 		</view>
@@ -77,7 +77,7 @@
 				overflow ??= css?.getPropertyValue('overflow')
 			} catch { /* 部分平台只能读取内联样式。 */ }
 		}
-		return { ...(radius ? { borderRadius: radius } : {}), overflow: overflow || 'visible' }
+		return { ...(radius ? { borderRadius: radius } : {}), ...(overflow ? { overflow } : {}) }
 	})
 	const rootStyle = computed(() => {
 		if (hidden.value) return { ...sourceStyle.value, opacity: 0 }
@@ -93,21 +93,14 @@
 <script src="../../shared/mio/drag-guard.wxs" module="dragGuard" lang="wxs"></script>
 <!-- #endif -->
 
-<style lang="scss" scoped>
-	/* #ifndef WEB */
-	.mio-popover-trigger {
-		overflow: visible;
-	}
-	/* #endif */
+<style lang="scss">
+	/* Web 保持单类权重，让调用方的局部圆角裁剪优先。 */
+	@import '@/styles/mio/overflow-visible.scss';
+
 	/* #ifdef WEB */
-	/* 默认外壳的选择器权重低于调用方的局部裁剪类。 */
-	:global(.mio-popover-trigger) {
-		overflow: visible;
+	.mio-popover-trigger {
 		user-select: none;
 		-webkit-touch-callout: none;
 	}
 	/* #endif */
-	.mio-popover-trigger-content {
-		overflow: visible;
-	}
 </style>

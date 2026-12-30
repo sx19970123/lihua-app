@@ -1,6 +1,6 @@
 <template>
-	<view v-if="props.controller == null" class="mio-popover-host" :class="{ 'mio-popover-block': props.anchorBlock }">
-		<view ref="anchor" class="mio-popover-anchor" :class="{ 'mio-popover-block': props.anchorBlock }">
+	<view v-if="props.controller == null" class="mio-popover-host mio-overflow-visible" :class="{ 'mio-popover-block': props.anchorBlock }">
+		<view ref="anchor" class="mio-popover-anchor mio-overflow-visible" :class="{ 'mio-popover-block': props.anchorBlock }">
 			<slot name="anchor" :open="open" :close="close" :toggle="toggle" />
 		</view>
 	</view>
@@ -11,19 +11,19 @@
 		<mio-mask v-if="blocking" :key="'mask-' + overlayLayer" ref="mask"
 			:contained="isAndroid" :visible="transparentMask" :transparent="transparentMask"
 			:duration="0" @click="close" />
-		<view v-if="rendered" :key="overlayLayer" class="mio-popover-group"
+		<view v-if="rendered" :key="overlayLayer" class="mio-popover-group mio-overflow-visible"
 			:class="{ 'mio-popover-inactive': phase === 'measuring' || phase === 'preparing' }"
 			:style="layout.group">
 			<!-- 外层负责卡片跟手，副本负责抬起和归位，菜单保持在定位组的原位置。 -->
-			<view v-if="request != null && layout.preview != null" ref="dragEl" class="mio-popover-preview"
+			<view v-if="request != null && layout.preview != null" ref="dragEl" class="mio-popover-preview mio-overflow-visible"
 				:style="[layout.preview, dragStyle]" @click.stop="onPreviewClick" @mousedown="drag.onMouseDown"
 				@touchstart.stop="drag.onTouchStart" @touchmove.stop.prevent="drag.onTouchMove"
 				@touchend="drag.onTouchEnd" @touchcancel="drag.cancel">
-				<view ref="preview" class="mio-popover-copy" :style="[layout.copy, previewStyle]">
+				<view ref="preview" class="mio-popover-copy mio-overflow-visible" :style="[layout.copy, previewStyle]">
 					<slot name="preview" :value="slotValue" />
 				</view>
 			</view>
-			<view ref="frame" class="mio-popover-frame" :style="[layout.frame, frameStyle]" @click.stop>
+			<view ref="frame" class="mio-popover-frame mio-overflow-visible" :style="[layout.frame, frameStyle]" @click.stop>
 				<!-- #ifdef APP-ANDROID -->
 				<!-- 阴影独立于圆角裁切，跟随面板入场，退场前移除投影节点。 -->
 				<view v-if="phase !== 'leaving' && shadowStyle != null" class="mio-popover-shadow" :style="shadowStyle" />
@@ -243,6 +243,7 @@
 </script>
 
 <style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
 	@import './parts/panel.scss';
 
 	.mio-popover-host {
@@ -250,13 +251,11 @@
 		flex-direction: row;
 		flex-shrink: 1;
 		min-width: 0;
-		overflow: visible;
 	}
 	.mio-popover-anchor {
 		align-self: flex-start;
 		flex-shrink: 1;
 		min-width: 0;
-		overflow: visible;
 	}
 	.mio-popover-block {
 		width: 100%;
@@ -272,7 +271,6 @@
 		position: absolute;
 		z-index: 1000;
 		align-items: flex-start;
-		overflow: visible;
 	}
 	/* 空壳和预排版都不接管触摸，按压期间仍可正常滚动页面。 */
 	.mio-popover-inactive {
@@ -281,20 +279,17 @@
 	.mio-popover-preview {
 		position: relative;
 		flex-shrink: 0;
-		overflow: visible;
 	}
 	.mio-popover-copy {
 		position: absolute;
 		top: 0;
 		left: 0;
 		opacity: 0;
-		overflow: visible;
 		pointer-events: none;
 	}
 	.mio-popover-frame {
 		position: relative;
 		flex-shrink: 0;
-		overflow: visible;
 		opacity: 0;
 	}
 	.mio-popover-viewport {

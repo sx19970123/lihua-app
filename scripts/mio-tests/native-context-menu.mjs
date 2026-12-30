@@ -319,7 +319,7 @@ for (const same of [true, false]) {
         assert.equal(presses[1].data.levels['[]'][0].items[0].label, '选择' + b.id)
         t.mock.timers.tick(90)
         old.send('close')
-        t.mock.timers.tick(700)
+        t.mock.timers.tick(500)
         await flush()
         assert.equal(fallback.length, 0)
         assert.equal(bindings.size, same ? 1 : 2)
@@ -346,7 +346,7 @@ test('iOS 轻点或系统接管后 close 尚在排队，下一次单指按压继
     first.state.onTouchCancel(lift)
     first.state.onTouchStart(touch)
     presses[1].send('close')
-    t.mock.timers.tick(700)
+    t.mock.timers.tick(500)
     await flush()
     assert.equal(presses.length, 3)
     assert.equal(fallback.length, 0)
@@ -378,7 +378,7 @@ test('iOS 卡片换数据、禁用和卸载都释放旧关联，不把操作投�
     assert.equal(bindings.size, 0)
 })
 
-test('自绘长按从原尺寸放大，提前松手可轻点，滑动取消，按满 700 毫秒才交接预览', async t => {
+test('自绘长按从原尺寸放大，提前松手可轻点，滑动取消，按满 500 毫秒才交接预览', async t => {
     const { first, props, events, presses, fallback } = await fixture(t, [{ key: 1, label: '更多' }])
     const { state } = first
     const pulses = []
@@ -392,8 +392,8 @@ test('自绘长按从原尺寸放大，提前松手可轻点，滑动取消，�
         assert.equal(state.contentStyle.value.transform, 'scale(1)')
         t.mock.timers.tick(1)
         assert.equal(state.lifting.value, true)
-        t.mock.timers.tick(599)
-        assert.equal(state.contentStyle.value.transform, 'scale(1.07)')
+        t.mock.timers.tick(399)
+        assert.ok(Math.abs(state.motion.scale() - 1.07) < 0.00001)
         await flush()
         if (scroll) state.onTouchMove({ touches: [moved], changedTouches: [moved] })
         state.onTouchEnd(lift)
@@ -407,7 +407,7 @@ test('自绘长按从原尺寸放大，提前松手可轻点，滑动取消，�
     assert.deepEqual(pulses, [])
     state.onTouchStart(touch)
     t.mock.timers.tick(100)
-    t.mock.timers.tick(600)
+    t.mock.timers.tick(400)
     await flush()
     assert.equal(presses.length, 0)
     assert.equal(fallback.length, 1)
@@ -428,9 +428,9 @@ for (const [name, overrides] of [
         const { first, events, presses, fallback, controller } = await fixture(t, [{ key: 1, label: '加载中', ...label }], overrides)
         first.state.onTouchStart(touch)
         t.mock.timers.tick(100)
-        t.mock.timers.tick(599)
+        t.mock.timers.tick(399)
         await flush()
-        assert.equal(first.state.contentStyle.value.transform, 'scale(1.07)')
+        assert.ok(Math.abs(first.state.motion.scale() - 1.07) < 0.00001)
         assert.equal(fallback.length, 0)
         t.mock.timers.tick(1)
         await flush()
@@ -493,7 +493,7 @@ test('iOS 首次取不到触发视图时补试一次，迟到的绑定不创建�
     })
     await nextTick()
     first.state.onTouchStart(touch)
-    t.mock.timers.tick(700)
+    t.mock.timers.tick(500)
     await flush()
     assert.equal(attempts, 2)
     assert.equal(presses.length, 1)
@@ -511,44 +511,70 @@ test('iOS 首次展示同一轮更新成不支持的配置也能结束等待，�
     assert.equal(dismissed.length, 1)
     presses[0].send('close')
     first.state.onTouchStart(touch)
-    t.mock.timers.tick(700)
+    t.mock.timers.tick(500)
     await flush()
     assert.equal(presses.length, 1)
     assert.equal(fallback.length, 1)
     assert.deepEqual(events.map(e => e[0]), ['open', 'close', 'open'])
 })
 
-test('自绘空菜单保留轻点，长按不浮起、不量测、不震动，数据恢复后可以打开', async t => {
-    const { first, props, fallback, events } = await fixture(t, [])
-    props.useNative = false
+test('空数组和空组只轻震三次并回落，轻点和后续有操作的长按仍可用', async t => {
+    const { first, props, fallback, events, presses } = await fixture(t, [])
     const { state } = first
     const pulses = []
-    t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
+    t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push([type, Date.now()]))
     const read = t.mock.method(state.anchor.value, 'getBoundingClientRectAsync')
+    state.onTouchStart(touch)
+    state.onTouchEnd(lift)
+    state.onClick()
     for (const source of [[], () => [{ options: [] }]]) {
         props.menuOptions = source
         await nextTick()
+        const start = Date.now()
         state.onTouchStart(touch)
         t.mock.timers.tick(100)
-        assert.equal(state.lifting.value, false)
-        if (typeof source === 'function') t.mock.timers.tick(600)
-        await flush()
+        assert.equal(state.lifting.value, true)
+        t.mock.timers.tick(399)
+        assert.equal(pulses.length, 0)
+        t.mock.timers.tick(1)
         state.onTouchEnd(lift)
         state.onClick()
+        t.mock.timers.tick(60)
+        t.mock.timers.tick(60)
+        assert.deepEqual(pulses.splice(0), [500, 560, 620].map(ms => ['light', start + ms]))
+        t.mock.timers.tick(160)
+        assert.equal(state.lifting.value, false)
+        props.useNative = false
     }
     assert.deepEqual(first.events, [['click', first.props.value]])
+    assert.equal(presses.length, 0)
     assert.equal(read.mock.callCount(), 0)
     assert.deepEqual(events, [])
-    assert.deepEqual(pulses, [])
-    props.menuOptions = () => [{ key: 'pending', loading: true }]
+    props.menuOptions = [{ key: 'pending', loading: true }]
     await nextTick()
     state.onTouchStart(touch)
-    t.mock.timers.tick(100)
-    assert.equal(state.lifting.value, true)
-    t.mock.timers.tick(600)
+    t.mock.timers.tick(500)
     await flush()
     assert.equal(fallback.length, 1)
-    assert.deepEqual(pulses, ['light'])
+    assert.equal(pulses.length, 1)
+})
+
+test('空菜单反馈遵循触感开关，离页取消后续轻震', async t => {
+    const { first, events } = await fixture(t, [])
+    const vibrate = t.mock.method(uni, 'vibrateShort', () => {})
+    for (const haptic of [false, true]) {
+        first.props.haptic = haptic
+        await nextTick()
+        first.state.onTouchStart(touch)
+        t.mock.timers.tick(500)
+        if (haptic) first.suspend()
+        t.mock.timers.tick(500)
+        first.state.onTouchEnd(lift)
+        first.state.onClick()
+        assert.equal(vibrate.mock.callCount(), haptic ? 1 : 0)
+    }
+    assert.deepEqual(first.events, [])
+    assert.deepEqual(events, [])
 })
 
 test('自绘选项清空时忽略同一轮到达的展示和预览点击，只为已展示的卡片发送关闭', async t => {

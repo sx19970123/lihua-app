@@ -58,7 +58,7 @@
 			</view>
 			<view v-if="slots.action" class="mio-list-item-action" hover-stop-propagation
 				<!-- #ifdef WEB -->
-				@pointerdown.stop
+				@pointerdown.stop @mousedown.stop
 				<!-- #endif -->
 				@touchstart.stop @click.stop>
 				<slot name="action" />

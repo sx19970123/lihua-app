@@ -1,5 +1,8 @@
 import { toRaw } from 'vue'
 
+// 自绘触发器和示例共用默认确认时长。
+export const DEFAULT_HOLD_MS = 500
+
 // 长按触发器和直接打开的上下文菜单共用目标比例，实际尺寸由浮层按可用空间收紧。
 export const HOLD_PREVIEW_SCALE = 1.14
 // 触发器、滑选和副本拖动共用按压容差，单位 px。

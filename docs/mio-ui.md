@@ -313,7 +313,8 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - **开关回弹**　组标题右侧的 `#extra` 和行内的 `#action` 都允许控件伸出插槽。列表内容区仍沿圆角裁剪首尾行，虚拟列表也保留滚动边界。行右侧默认留出 16px，自绘开关的轨道最多外拉 6px。自定义紧凑行时，保留相应的右内距。
 - **分隔线**　普通单行默认 52px，内容可以撑高。List 自动隐藏组内首行顶线，其他行由 ListItem 从标题起点绘制 0.5px 顶线。行上显式传 `:divider="true"` 可显示首线，传 `:divider="false"` 可隐藏该行顶线。`:divider-inset="0"` 让线从左缘开始。组外的 ListItem 默认显示自己的顶线。
 - **按压反馈**　按下时保留分隔线。默认卡片和平铺列表的高亮向下补齐下一行顶线两端，整组关线时高亮停在行内。行高和点击范围保持不变。透明或自定义底色沿用行内着色，避免叠色。Android 原生和自绘波纹保持原范围，波纹不可用时回退到普通按压底色。操作 `#action` 中的控件不会触发行按压。
-- **配置**　[应用或局部配置](#应用与局部配置)可指定 `list.variant` 和 `listItem.hover`、`divider`、`dividerInset`、`motion`。Android 在 `motion="essential"` 下只显示按压底色。显式 `false` 和 `0` 优先，撤掉后恢复继承。
+- **内容裁切**　默认允许内容越出分组边界。需要沿圆角裁切首尾行的按压底色和波纹时用 `<mio-list :overflow-visible="false">`。虚拟列表的滚动视口仍保留裁切。
+- **配置**　[应用或局部配置](#应用与局部配置)可指定 `list.variant`、`list.overflowVisible` 和 `listItem.hover`、`divider`、`dividerInset`、`motion`。Android 在 `motion="essential"` 下只显示按压底色。显式 `false` 和 `0` 优先，撤掉后恢复继承。
 
 #### 动态高度虚拟滚动
 
@@ -1035,7 +1036,9 @@ import type { MioMenuOption, MioMenuOptions } from '@/uni_modules/mio-ui/compone
 
 ### 长按菜单
 
-`mio-context-menu` 随 [Mio UI 完整包](../scripts/mio-components.json)发布。在「菜单与弹层 → 长按预览」切换到[长按菜单](../pages/component/context-menu.uvue)，或搜索 `mio-context-menu` 直达。示例可切换默认操作、异步加载、失败重试和空菜单。
+`mio-context-menu` 随 [Mio UI 完整包](../scripts/mio-components.json)发布。在「菜单与弹层 → 长按预览」切换到[长按菜单](../pages/component/context-menu.uvue)，或搜索 `mio-context-menu` 直达。示例可切换默认操作、异步加载、失败重试和空菜单。打开列表模式可试整行长按。
+
+在普通列表中，用一个 `mio-popover-trigger` 包住每个 `mio-list-item`，所有行共享列表外的一份菜单。轻点只绑定触发器的 `@click`，开关放在行的 `#action` 插槽。默认分组列表允许整行放大时越出边界。让分隔线留在原位时，关闭行内分隔线，从第二行起在触发器外并排放置绝对定位的 `mio-divider`。
 
 多张卡片共用一个菜单。页面创建一次控制器，把 `mio-context-menu` 放在循环外。一个控制器只绑定一个宿主。需要完全自定义菜单内容时，可用[长按预览](#长按预览)组合。
 
@@ -1072,7 +1075,7 @@ function selectAction(item: unknown, option: MioMenuOption) {
 </mio-context-menu>
 ```
 
-- `menuOptions` 可传数组或同步函数。函数在原卡浮起前和准备面板时都可能调用，请只读取数据。空数组、全空分组或自绘时缺少预览插槽，轻点仍有效，长按不浮起、不轻震。
+- `menuOptions` 可传数组或同步函数。函数可能多次调用，请只读取数据。空数组或全空分组时，长按确认后连续轻震三次并自动回落，不打开浮层、不触发点击。关闭触感时直接回落。自绘时缺少预览插槽则不浮起。已打开的菜单被清空时仍会收起。
 - `open(item)` 在预览开始展示时触发，`close(item)` 在退场或离开页面时触发。提前松手和预排版取消都不发送这对事件。进入子菜单发 `expand(item, option)`，选择操作发 `select(item, option)`。连续勾选由页面更新 `checked`。
 - 整层异步加载时先返回 `[{ key: 'pending', loading: true }]`，在 `open` 中请求。子菜单把同样的占位项放入 `children`，在 `expand` 中加载。加载失败时换成带 `closeOnSelect: false` 的重试项，在 `select` 中原位重试。按卡片标识隔离请求，关闭时取消或丢弃过期结果。
 - 列表重排后调用 `context.refresh()`，让自绘预览和菜单重新定位。调用 `context.close()` 可取消正在等待的长按或收起菜单。提前取消不会补发原卡点击。
@@ -1121,9 +1124,9 @@ const popover = usePopover<Series>()
 | 属性 | 默认值 | 作用 |
 | --- | --- | --- |
 | `disabled` | `false` | 仅停用长按预览。原地按住再松手时，平台若派发普通点击，仍发送 `click(value)`。滚动、系统取消和多指触摸会取消轻点 |
-| `hold-duration` | `700` | 自绘长按时长，单位毫秒。按下时确定，本次按压中途改值会在下次生效。按毫秒取整，超出 1～2147483647 或非有限值时使用默认值。iOS 系统菜单由 UIKit 判定长按 |
+| `hold-duration` | `500` | 自绘长按时长，单位毫秒。按下时确定，本次按压中途改值会在下次生效。按毫秒取整，超出 1～2147483647 或非有限值时使用默认值。iOS 系统菜单由 UIKit 判定长按 |
 | `motion` | `'full'` | `'essential'` 跳过原卡浮起和回落，确认时间不变。支持系统减少动态效果的环境会优先遵循系统设置 |
-| `haptic` | `true` | 自绘宿主接受长按时，在支持触感的设备上轻震一次。菜单滑选和原生菜单的反馈分别由菜单与系统处理 |
+| `haptic` | `true` | 在支持触感的设备上，自绘预览打开时轻震一次，空菜单连续轻震三次。菜单滑选和原生菜单的反馈分别由菜单与系统处理 |
 
 如需让卡片、预览和菜单一起减少动效，将触发器和循环外的弹层放进同一个 `mio-config-provider`，设置公共 `motion: 'essential'`。单独设置 `popoverTrigger.motion` 只改变原卡动效。控制面板和菜单可分别使用 `popover.motion` 与 `menu.motion`。
 

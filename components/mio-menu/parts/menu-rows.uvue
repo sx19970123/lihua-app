@@ -28,7 +28,7 @@
 						<!-- 微信多根插槽的自动包装层不能可靠继承横排方向。 -->
 						<view class="mio-menu-title">
 						<!-- #endif -->
-							<view v-if="cell.option.danger && cell.option.icon" class="mio-menu-danger-icon">
+							<view v-if="cell.option.danger && cell.option.icon" class="mio-menu-danger-icon mio-overflow-visible">
 								<mio-icon :name="cell.option.icon" :size="MIO_ICON_XL" class="mio-c-danger" />
 							</view>
 							<text class="mio-menu-label mio-t-lg mio-menu-ellipsis"
@@ -98,6 +98,7 @@
 </script>
 
 <style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/mio/typography.scss';
 
 	.mio-menu-rows {
@@ -167,7 +168,6 @@
 		height: var(--mio-leading-lg);
 		justify-content: center;
 		margin-right: var(--mio-gap-md);
-		overflow: visible;
 	}
 	.mio-menu-label {
 		flex: 1;

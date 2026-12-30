@@ -10,11 +10,11 @@ export interface MioPopoverTriggerProps {
 	value: unknown
 	/** 只关闭长按预览，仍可轻点。 */
 	disabled?: boolean
-	/** 自绘预览按住多久后确认，单位 ms，默认 700。系统菜单沿用原生手势。 */
+	/** 自绘预览按住多久后确认，单位 ms，默认 500。系统菜单沿用原生手势。 */
 	holdDuration?: number
 	/** 必要动效下跳过原卡浮起和回落，长按判定时间保持不变。 */
 	motion?: MioMotion
-	/** 自绘预览接受长按时轻震一次，默认开启。 */
+	/** 自绘预览打开时轻震一次，空菜单连续轻震三次，默认开启。 */
 	haptic?: boolean
 	/** 作用于保留原始尺寸的外层。 */
 	rootClass?: string

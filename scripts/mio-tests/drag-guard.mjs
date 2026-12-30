@@ -230,7 +230,7 @@ test('只有视口坐标时，逻辑层与微信视图层也能同步接管', as
     seg.send('cancel', null)
 })
 
-const holdMs = 700
+const holdMs = 500
 
 // 微信触点可以只有视口坐标，事件本身不提供可用的 preventDefault。
 async function trigger(t) {

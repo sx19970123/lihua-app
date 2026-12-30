@@ -1,11 +1,11 @@
 <template>
 	<!-- #ifdef APP-IOS -->
 	<!-- 默认使用系统原色。仅显式着色时给原生视图传入颜色。 -->
-	<glass-effect-view v-if="glassEnabled && tintColor == null" class="mio-popover-surface mio-popover-glass"
+	<glass-effect-view v-if="glassEnabled && tintColor == null" class="mio-popover-surface mio-overflow-visible"
 		:class="props.rootClass" :style="props.surfaceStyle" glass-style="regular" :interactive="true">
 		<view class="mio-popover-surface mio-popover-clip" :style="clipStyle"><slot /></view>
 	</glass-effect-view>
-	<glass-effect-view v-else-if="glassEnabled" class="mio-popover-surface mio-popover-glass"
+	<glass-effect-view v-else-if="glassEnabled" class="mio-popover-surface mio-overflow-visible"
 		:class="props.rootClass" :style="props.surfaceStyle" glass-style="regular" :interactive="true" :tint-color="tintColor">
 		<view class="mio-popover-surface mio-popover-clip" :style="clipStyle"><slot /></view>
 	</glass-effect-view>
@@ -41,6 +41,7 @@
 </script>
 
 <style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
 	.mio-popover-surface {
 		flex: 1;
 		min-height: 0;
@@ -54,9 +55,6 @@
 		/* #endif */
 	}
 	/* #ifdef APP-IOS */
-	.mio-popover-glass {
-		overflow: visible;
-	}
 	.mio-popover-clip {
 		overflow: hidden;
 	}
