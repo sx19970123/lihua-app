@@ -7,3 +7,10 @@
 	left: 0;
 	pointer-events: none;
 }
+
+/* 自绘长按的原卡和浮层副本使用相同投影。 */
+@mixin mio-preview-shadow {
+	@include mio-shadow-layer;
+	border-radius: var(--mio-radius);
+	box-shadow: var(--mio-shadow-lg);
+}

@@ -10,6 +10,7 @@ export function createPlatform(target: MotionTarget): PopoverPlatform {
 		frameStyle: empty,
 		bodyStyle: empty,
 		previewStyle: empty,
+		previewShadowStyle: empty,
 		dragStyle: empty,
 		shift(x, y) {
 			target.dragEl.value?.style.setProperty('transform', previewDragTransform(x, y))
@@ -27,6 +28,7 @@ export function createPlatform(target: MotionTarget): PopoverPlatform {
 			if (transform != null && preview != null) {
 				preview.style.setProperty('transform', transform.copy)
 				preview.style.setProperty('opacity', '1')
+				target.previewShadow.value?.style.setProperty('opacity', String(transform.shadowOpacity))
 			}
 		}
 	}

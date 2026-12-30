@@ -310,7 +310,8 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - **外观**　默认 `card` 有底色和圆角。`plain` 平铺到父容器两侧，分隔线延伸到右边缘，适合放在无水平内距的页面。`transparent` 透出页面底色。`title`、`#title`、标题右侧的 `#extra` 和 `footer`、`#footer` 都在内容区外。`root-class` 与 `root-style` 沿用原来的内容区落点。
 - **行内容**　`title` 与 `value` 默认左右排列，数字 0 正常显示。`description` 跟在标题下，`extra` 跟在值下。`layout="vertical"` 把值移到标题和说明下方。`align="top"` 让图标、内容、操作与箭头顶部对齐。`required` 只显示星号。图标、标题、说明、值、辅助文字和箭头均可用同名插槽替换。`arrow` 开启内置箭头，`arrow-direction` 可选 `right`、`left`、`up`、`down`。
 - **行操作**　`#value` 用于展示，`#action` 放开关、按钮等独立操作，点击该区不会再触发行点击。`:hover="false"` 只关反馈，`disabled` 同时关闭整行点击。插槽控件自己的禁用状态由调用方传入。滚动、折返、多指和取消手势不提交行操作。
-- **开关回弹**　组标题右侧的 `#extra` 和行内的 `#action` 都允许控件伸出插槽。列表内容区仍沿圆角裁剪首尾行，虚拟列表也保留滚动边界。行右侧默认留出 16px，自绘开关的轨道最多外拉 6px。自定义紧凑行时，保留相应的右内距。
+- **开关回弹**　组标题右侧的 `#extra` 和行内的 `#action` 都允许控件伸出插槽。行右侧默认留出 16px，自绘开关的轨道最多外拉 6px。自定义紧凑行时，保留相应的右内距。
+- **整行长按**　在 `mio-list` 中用一个 `mio-popover-trigger` 包住一个 `mio-list-item`。默认由触发器提供按压反馈，行的 `hover` 仍可显式开启。完整写法见[长按菜单](#长按菜单)。
 - **分隔线**　普通单行默认 52px，内容可以撑高。List 自动隐藏组内首行顶线，其他行由 ListItem 从标题起点绘制 0.5px 顶线。行上显式传 `:divider="true"` 可显示首线，传 `:divider="false"` 可隐藏该行顶线。`:divider-inset="0"` 让线从左缘开始。组外的 ListItem 默认显示自己的顶线。
 - **按压反馈**　按下时保留分隔线。默认卡片和平铺列表的高亮向下补齐下一行顶线两端，整组关线时高亮停在行内。行高和点击范围保持不变。透明或自定义底色沿用行内着色，避免叠色。Android 原生和自绘波纹保持原范围，波纹不可用时回退到普通按压底色。操作 `#action` 中的控件不会触发行按压。
 - **内容裁切**　默认允许内容越出分组边界。需要沿圆角裁切首尾行的按压底色和波纹时用 `<mio-list :overflow-visible="false">`。虚拟列表的滚动视口仍保留裁切。
@@ -1038,7 +1039,9 @@ import type { MioMenuOption, MioMenuOptions } from '@/uni_modules/mio-ui/compone
 
 `mio-context-menu` 随 [Mio UI 完整包](../scripts/mio-components.json)发布。在「菜单与弹层 → 长按预览」切换到[长按菜单](../pages/component/context-menu.uvue)，或搜索 `mio-context-menu` 直达。示例可切换默认操作、异步加载、失败重试和空菜单。打开列表模式可试整行长按。
 
-在普通列表中，用一个 `mio-popover-trigger` 包住每个 `mio-list-item`，所有行共享列表外的一份菜单。轻点只绑定触发器的 `@click`，开关放在行的 `#action` 插槽。默认分组列表允许整行放大时越出边界。让分隔线留在原位时，关闭行内分隔线，从第二行起在触发器外并排放置绝对定位的 `mio-divider`。
+普通列表中每个触发器包一行，所有行共享列表外的一份菜单。轻点绑定触发器的 `@click`，开关放在行的 `#action` 插槽。行也可以封装为[业务子组件](../pages/component/demo-series-row.uvue)，供原行和 `#preview` 复用。
+
+列表提供静止底色，只有浮起的行绘制独立底色。默认分隔线留在原位，继续使用行的 `divider` 和 `divider-inset`。自定义图标未指定缩进时，分隔线由内容列定位，浮起时隐藏。保持默认的列表溢出设置即可，无需记录触摸行、设置层级或为相邻行绘制背景。
 
 多张卡片共用一个菜单。页面创建一次控制器，把 `mio-context-menu` 放在循环外。一个控制器只绑定一个宿主。需要完全自定义菜单内容时，可用[长按预览](#长按预览)组合。
 
@@ -1046,11 +1049,11 @@ import type { MioMenuOption, MioMenuOptions } from '@/uni_modules/mio-ui/compone
 import { usePopover } from '@/uni_modules/mio-ui/components/mio-popover/popover'
 import type { MioMenuOption, MioMenuOptions } from '@/uni_modules/mio-ui/components/mio-menu/types'
 
-type Series = { id: string, favorite: boolean, disabled?: boolean }
+type Series = { id: string, title: string, favorite: boolean, disabled?: boolean }
 const context = usePopover<Series>()
 function isSeries(item: unknown): item is Series {
     return item != null && typeof item === 'object' && 'id' in item && typeof item.id === 'string'
-        && 'favorite' in item && typeof item.favorite === 'boolean'
+        && 'title' in item && typeof item.title === 'string' && 'favorite' in item && typeof item.favorite === 'boolean'
 }
 function actions(item: unknown): MioMenuOptions {
     if (!isSeries(item)) return []
@@ -1062,15 +1065,17 @@ function selectAction(item: unknown, option: MioMenuOption) {
 ```
 
 ```vue
-<mio-popover-trigger v-for="item in series" :key="item.id"
-    :popover="context" :value="item" :disabled="item.disabled" @click="watchNext">
-    <series-card :item="item" />
-</mio-popover-trigger>
+<mio-list>
+    <mio-popover-trigger v-for="item in series" :key="item.id"
+        :popover="context" :value="item" @click="watchNext">
+        <mio-list-item :title="item.title" :disabled="item.disabled" />
+    </mio-popover-trigger>
+</mio-list>
 
 <mio-context-menu :controller="context" :menu-options="actions" use-native :glass="{ enabled: true }"
     @select="selectAction" @preview-click="showProgress">
     <template #preview="{ value }">
-        <series-card v-if="isSeries(value)" :item="value" />
+        <mio-list-item v-if="isSeries(value)" :title="value.title" />
     </template>
 </mio-context-menu>
 ```
@@ -1084,7 +1089,8 @@ function selectAction(item: unknown, option: MioMenuOption) {
 - 请为回退提供 `#preview`，与原卡使用同一个组件和尺寸。撤下整个插槽时自绘预览释放原卡。`content-width`、`root-class`、`root-style` 只作用于自绘菜单面板。
 - 自绘内容默认宽 250px，窄屏会自动收窄。通过 `createMio` 或 `mio-config-provider` 设置 `{ contextMenu: { contentWidth: 216 } }`，类型 `ContextMenuConfig` 从包根导出。实例 `:content-width="288"` 优先，传 `0` 自适应，撤销实例值后恢复继承。与 `popover.contentWidth` 分开配置。
 - 自绘长按菜单与[长按预览](#长按预览)共用触发器和浮层动画。提前松手时卡片平滑复位，滑动或多指触摸会取消长按。
-- 圆角卡片给触发器设置同样的圆角，例如 `:root-style="{ borderRadius: MIO_RADIUS + 'px', overflow: 'hidden' }"`。系统预览和阴影共用触发器的圆角，内联样式可直接传给原生，使用 `root-class` 时读取生效的像素值。
+- iOS 原生整行预览按实测短边的一半取圆角，底色、可见区域和阴影使用同一轮廓。普通卡片默认使用 `MIO_RADIUS`。要自定义圆角，在触发器上传 `:root-style="{ borderRadius: '12px', overflow: 'hidden' }"`，传 `0` 保留直角。使用 `root-class` 时读取生效的像素值。
+- 自绘长按时，原卡和浮层副本共用 `--mio-shadow-lg`，投影随抬起淡入、归位淡出。未设置触发器圆角时，投影使用 `--mio-radius`。原卡外层需允许溢出，避免裁掉阴影。
 - 自绘长按菜单与按钮菜单、独立菜单共用加载行样式。需要系统原生加载效果时保留整层单条占位并省略 `label`。
 
 ### 长按预览

@@ -7,7 +7,7 @@ type NativeItem = {
 	danger: boolean, keep: boolean, branch: boolean
 }
 type NativeGroup = { size: 'large' | 'medium' | 'small', items: NativeItem[] }
-type NativeSource = { button: object } | { previewRadius?: number }
+type NativeSource = { button: object } | { previewRadius?: number, previewRow?: boolean }
 type Action = { option: MioMenuOption, branch: boolean }
 export type NativeMenu = { payload: string, actions: Map<string, Action> }
 

@@ -16,9 +16,10 @@ struct MioMenuSnapshot: Decodable {
         let items: [Item]
     }
     static let root = "[]"
-    // 按钮携带控件外观，长按只携带触发视图的圆角。
+    // 按钮携带控件外观，整行预览按视图当前尺寸计算默认圆角。
     let button: Button?
     let previewRadius: CGFloat?
+    let previewRow: Bool?
     let levels: [String: [Group]]
 
     /// 两个入口都要能定位到根层，空根层表示等待异步数据。

@@ -17,6 +17,7 @@ export function createPlatform(_target: MotionTarget): PopoverPlatform {
 		})),
 		bodyStyle: computed(() => ({ opacity: frame.value?.content ?? 0 })),
 		previewStyle: computed(() => preview.value == null ? {} : { opacity: 1, transform: preview.value.copy }),
+		previewShadowStyle: computed(() => ({ opacity: preview.value?.shadowOpacity ?? 0 })),
 		dragStyle: computed(() => offset.value),
 		shift(x, y) {
 			offset.value = { transform: previewDragTransform(x, y) }

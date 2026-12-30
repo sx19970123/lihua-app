@@ -21,6 +21,10 @@ export interface MioPopoverRequest<T = unknown> {
 	scale: number
 	/** 浮起后的目标比例，量测时仍受可用宽高和菜单空间限制。 */
 	previewScale?: number
+	/** 原卡交接给自绘副本的投影圆角。 */
+	previewRadius?: string | number
+	/** 整行长按由副本提供独立底色，分隔线保留在列表内。 */
+	previewRow?: boolean
 	/** 长按预览期间共享拖动与滑选状态，普通点击和手动请求不需要。 */
 	slide?: PreviewSlide
 	/** 尺寸变化后重新读取原卡片占位。 */

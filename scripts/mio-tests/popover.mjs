@@ -5,6 +5,7 @@ import { setImmediate as flush } from 'node:timers/promises'
 import { compile, h, provide, proxyRefs, ref } from 'vue'
 import { parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
+import { mountMotionView, view } from './motion-view.mjs'
 import { mioSource, mount, preprocess } from './runtime.mjs'
 
 const { placePopover } = await import(mioSource('components/mio-popover/core/popover-layout.ts'))
@@ -535,6 +536,53 @@ function card(value, rect = box(208, 160, 156, 188)) {
         setHidden: state => hidden.push(state)
     }
 }
+
+test('自绘整行副本沿用投影圆角，只有预览插槽内的行省略顶线与按压反馈', async t => {
+    const controller = usePopover()
+    const { state } = await fixture(t, controller)
+    const item = { ...card('整行'), previewRow: true, previewRadius: '14px' }
+    assert.ok(controller.open(item))
+    await flush()
+    const { group } = await renderOverlay(state)
+    const copy = group.children.find(node => node.props?.ref === 'dragEl').children[0]
+    const wrapper = copy.children.find(node => node.type === 'preview-row')
+    assert.equal(wrapper.props.shape.borderRadius, '14px')
+    assert.equal(copy.children[0].props.style.borderRadius, '14px')
+    const Preview = await view('mio-popover/parts/preview-row')
+    const Row = await view('mio-list-item/mio-list-item')
+    const { find } = await mountMotionView(t, () => ({
+        render: () => h('view', [
+            h(Preview, wrapper.props, { default: () => h(Row, { title: '整行' }) }),
+            h(Row, { title: '正文', rootClass: 'menu-row' })
+        ])
+    }))
+    const row = find('mio-list-item', find('mio-popover-row'))
+    assert.equal(find('mio-row-line', row), null)
+    assert.equal(row['hover-class'], 'none')
+    assert.ok(find('mio-row-line', find('menu-row')))
+})
+
+test('iOS 自绘预览接续原卡阴影，回落时只淡出投影', async t => {
+    const controller = usePopover()
+    const targets = new Set(['APP', 'APP-IOS'])
+    const { state, style } = await fixture(t, controller, targets)
+    const item = card('行')
+    item.scale = 1.07
+    item.previewRadius = '12px'
+    state.previewShadow.value = { style: { setProperty(key, value) { style[key] = value } } }
+    assert.ok(controller.open(item))
+    await flush()
+    t.mock.timers.tick(400)
+    const { group } = await renderOverlay(state, targets)
+    const copy = group.children.find(node => node.props?.ref === 'dragEl').children[0]
+    assert.equal(copy.children[0].props.style.borderRadius, '12px')
+    assert.equal(style.opacity, '1')
+    controller.close()
+    await flush()
+    t.mock.timers.tick(112)
+    assert.ok(Number(style.opacity) > 0 && Number(style.opacity) < 1)
+    assert.equal(style['preview.opacity'], '1')
+})
 
 test('入场中调整回弹和时长从下次生效，非法时长回退到默认值', async t => {
     const { state, style, props } = await fixture(t)
@@ -1949,7 +1997,10 @@ async function checkAndroidLift(t, withMenu) {
         t.mock.timers.tick(100)
         assert.equal(card.contentStyle.value.transform, 'scale(1)')
         assert.equal(card.lifting.value, true)
+        assert.equal(card.shadowMotion.value.opacity, 0)
         t.mock.timers.tick(259)
+        assert.ok(card.shadowMotion.value.opacity > 0 && card.shadowMotion.value.opacity < 1)
+        assert.equal(card.shadowMotion.value.transform, card.contentStyle.value.transform)
         await flush()
         assert.equal(state.phase.value, 'hidden')
         assert.equal(card.rootStyle.value.overflow, 'visible')
@@ -1958,6 +2009,7 @@ async function checkAndroidLift(t, withMenu) {
         t.mock.timers.tick(1)
         await flush()
         assert.equal(state.phase.value, 'preparing')
+        assert.equal(state.request.value.previewRadius, '16px')
         assert.ok(state.request.value.scale > 1 && state.request.value.scale < 1.07)
         assert.equal(card.hidden.value, false)
         if (context) assert.deepEqual(context.events, [])
@@ -1966,6 +2018,8 @@ async function checkAndroidLift(t, withMenu) {
             t.mock.timers.tick(150)
             await flush()
             assert.equal(card.rootStyle.value.overflow, 'hidden')
+            assert.equal(card.lifting.value, false)
+            assert.equal(card.shadowMotion.value.opacity, 0)
             assert.equal(state.phase.value, 'hidden')
         }
     }
@@ -1974,13 +2028,18 @@ async function checkAndroidLift(t, withMenu) {
     await flush()
     assert.equal(state.request.value, prepared)
     assert.equal(card.hidden.value, true)
+    assert.equal(card.lifting.value, false)
+    assert.equal(state.previewShadowStyle.value.opacity, 1)
     assert.match(state.previewStyle.value.transform, /scale\(1\.07\)$/)
     if (context) assert.deepEqual(context.events, [['open', 1]])
     t.mock.timers.tick(416)
     assert.match(state.previewStyle.value.transform, /scale\(1\.14\)$/)
     controller.close()
     await flush()
-    t.mock.timers.tick(224)
+    t.mock.timers.tick(112)
+    assert.ok(state.previewShadowStyle.value.opacity > 0 && state.previewShadowStyle.value.opacity < 1)
+    t.mock.timers.tick(112)
+    assert.equal(state.previewShadowStyle.value.opacity, 0)
     assert.match(state.previewStyle.value.transform, /scale\(1\)$/)
     t.mock.timers.tick(32)
     assert.equal(card.hidden.value, false)

@@ -7,6 +7,7 @@ export type MotionTarget = {
 	frame: Ref<UniElement | null>
 	body: Ref<UniElement | null>
 	preview: Ref<UniElement | null>
+	previewShadow: Ref<UniElement | null>
 	dragEl: Ref<UniElement | null>
 }
 
@@ -16,6 +17,7 @@ export type PopoverPlatform = {
 	frameStyle: ComputedRef<FrameStyle>
 	bodyStyle: ComputedRef<FrameStyle>
 	previewStyle: ComputedRef<FrameStyle>
+	previewShadowStyle: ComputedRef<FrameStyle>
 	dragStyle: ComputedRef<FrameStyle>
 	shift: (x: number, y: number) => void
 	write: (value: MotionFrame, transform?: PreviewTransform) => void

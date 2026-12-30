@@ -20,4 +20,4 @@ export interface ListContext {
 	reuse(): void
 }
 
-export const MIO_LIST: InjectionKey<ListContext> = Symbol('mio-list')
+export const MIO_LIST: InjectionKey<ListContext | null> = Symbol('mio-list')

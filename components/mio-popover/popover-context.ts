@@ -22,6 +22,7 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 	const viewport = ref<UniElement | null>(null)
 	const body = ref<UniElement | null>(null)
 	const preview = ref<UniElement | null>(null)
+	const previewShadow = ref<UniElement | null>(null)
 	const dragEl = ref<UniElement | null>(null)
 	const mask = ref<MioMaskExpose | null>(null)
 	const request = shallowRef<MioPopoverRequest | null>(null)
@@ -32,7 +33,7 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 	const branches = ref(0)
 	const phase = ref<Phase>('hidden')
 	const rendered = computed(() => phase.value !== 'hidden')
-	const platform = createPlatform({ frame, body, preview, dragEl })
+	const platform = createPlatform({ frame, body, preview, previewShadow, dragEl })
 	let lastDim = 0
 	/** 遮罩引用可能晚于定位返回，补写这一帧，零进度也保持挂载。 */
 	function syncMask() {
@@ -91,5 +92,5 @@ export function createPopoverContext(page: UniPage | null, createPlatform: (targ
 		}
 	}
 	const layout = computed(() => panelStyles(placement.value))
-	return { ...ctx, dragEl, rendered, platform, layout, host, prepare, syncMask, visibility }
+	return { ...ctx, previewShadow, dragEl, rendered, platform, layout, host, prepare, syncMask, visibility }
 }

@@ -96,31 +96,7 @@ final class SystemMenuButton: UIButton, MioMenuActions {
         restoreLayers?()
         transitionID += 1
         let id = transitionID
-        var undo: [() -> Void] = []
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        var child: UIView = self
-        while let parent = child.superview, !(parent is UIWindow), !(child is UIScrollView),
-              !(child.next is UIViewController) {
-            let layer = child.layer
-            let original = layer.zPosition
-            if let top = parent.subviews.lazy.filter({ $0 !== child }).map({ $0.layer.zPosition }).max(),
-               top >= original {
-                let raised = top + 1
-                layer.zPosition = raised
-                undo.append { [weak layer] in
-                    if layer?.zPosition == raised { layer?.zPosition = original }
-                }
-            }
-            child = parent
-        }
-        CATransaction.commit()
-        restoreLayers = {
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            undo.forEach { $0() }
-            CATransaction.commit()
-        }
+        restoreLayers = raiseMenuLayers(from: self)
         animator.addCompletion { [weak self] in
             guard let self, self.transitionID == id else { return }
             self.restoreLayers?()

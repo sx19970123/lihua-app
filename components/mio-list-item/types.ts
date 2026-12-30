@@ -29,7 +29,7 @@ export interface MioListItemProps {
 	arrowDirection?: 'right' | 'left' | 'up' | 'down'
 	/** 禁止整行点击和按压，插槽控件的业务状态由调用方管理。 */
 	disabled?: boolean
-	/** 按压反馈默认开启，关闭后仍可点击。 */
+	/** 按压反馈默认开启。整行由 mio-popover-trigger 包裹时默认交给触发器。关闭后仍可点击。 */
 	hover?: boolean
 	/** 必要动效下保留即时按压底色。 */
 	motion?: MioGlobalConfig['motion']

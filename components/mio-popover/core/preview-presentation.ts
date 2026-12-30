@@ -1,3 +1,4 @@
+import { liftShadowOpacity } from '@/shared/mio/popover/hold'
 import { computed } from 'vue'
 import type { Ref } from 'vue'
 import type { MenuPanelGeometry } from '@/shared/mio/popover/menu'
@@ -80,7 +81,7 @@ function size(rect: Pick<Box, 'width' | 'height'>) {
 	return 'width:' + rect.width + 'px;height:' + rect.height + 'px;'
 }
 
-export type PreviewTransform = { copy: string, offsetY: number }
+export type PreviewTransform = { copy: string, offsetY: number, shadowOpacity: number }
 
 /** 原卡和副本都绕自身中心缩放。平移只负责把中心从原卡送到预览位置。 */
 export function previewTransform(plan: PreviewPlan, frame: LiftFrame, pressedScale: number): PreviewTransform {
@@ -98,6 +99,7 @@ export function previewTransform(plan: PreviewPlan, frame: LiftFrame, pressedSca
 	}
 	// 屏底卡片尚未抬到目标位置时，让菜单随副本底边移动，退场也共用同一条轨迹。
 	return {
+		shadowOpacity: Math.min(1, frame.lift + frame.press * liftShadowOpacity(pressedScale)),
 		copy: 'translate(' + x + 'px, ' + y + 'px) scale(' + scale + ')',
 		offsetY: frame.lift === 1 ? 0 : Math.max(0, y + source.height * (1 + scale) / 2 - preview.height)
 	}

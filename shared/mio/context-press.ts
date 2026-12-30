@@ -1,11 +1,12 @@
 import { nextTick, shallowReactive, toRaw, watch } from 'vue'
-import type { Ref, StyleValue } from 'vue'
-import { normalizeStyleObject } from '@/utils/mio/components/style'
+import type { Ref } from 'vue'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
+import { MIO_RADIUS } from '@/utils/mio/tokens'
 import { PREVIEW_SLOP } from './popover/hold'
+import type { useRowHost } from './popover/row'
 
 type Binding = {
-	start(value: unknown, previewRadius?: number): boolean
+	start(value: unknown, previewRadius?: number, row?: Ref<boolean>): boolean
 	end(): void
 	detach(): void
 }
@@ -31,8 +32,9 @@ export function registerContext(controller: object, bind: BindContext) {
 }
 
 /** 每个触发器只绑定交互。列表项换人、禁用或离开页面时撤销旧视图的绑定。 */
-export function useContextPress(props: { popover: object, value: unknown, rootStyle?: StyleValue, rootClass?: string },
-	anchor: Ref<UniElement | null>, disabled: Readonly<Ref<boolean>>, suppress: () => void) {
+export function useContextPress(props: { popover: object, value: unknown },
+	anchor: Ref<UniElement | null>, disabled: Readonly<Ref<boolean>>, suppress: () => void,
+	host: ReturnType<typeof useRowHost>, content: Ref<UniElement | null>) {
 	let binding: Binding | null = null
 	let pressed: { id: number, x: number, y: number } | null = null
 	/** 普通预览没有注册原生菜单，无需为列表中的每张卡订阅禁用状态。 */
@@ -40,7 +42,11 @@ export function useContextPress(props: { popover: object, value: unknown, rootSt
 		const bind = sources.get(toRaw(props.popover))
 		return bind != null && !disabled.value ? bind : undefined
 	}
-	watch([nativeBinding, anchor, () => props.value],
+	// 整行只预览内容，外壳上的顶线不进入 UIKit 快照。
+	function source() {
+		return host?.row.value ? content.value : anchor.value
+	}
+	watch([nativeBinding, source, () => props.value],
 		([bind, element], _old, cleanup) => {
 			if (bind == null || element == null) return
 			let attached = true
@@ -59,21 +65,6 @@ export function useContextPress(props: { popover: object, value: unknown, rootSt
 			})
 		}, { flush: 'post' })
 
-	/** 只读取本次按下的触发器。内联圆角可直接使用，类名里的圆角由 App 解析。 */
-	function previewRadius() {
-		if (props.rootStyle == null && !props.rootClass) return
-		if (props.rootStyle != null) {
-			const style = normalizeStyleObject(props.rootStyle)
-			const radius = pixels(style.borderRadius ?? style['border-radius'])
-			if (radius != null) return radius
-		}
-		try {
-			const style = anchor.value?.style
-			if (style != null) return pixels(style.getPropertyValue('border-radius')) ??
-				pixels(style.getPropertyValue('border-top-left-radius'))
-		} catch { /* 视图尚未就绪时由原生图层提供轮廓。 */ }
-	}
-
 	/** 只判断框架之后补发的点击是否有效，滑动本身始终由 UIKit 处理。 */
 	function move(event: UniTouchEvent) {
 		if (pressed == null) return
@@ -83,10 +74,15 @@ export function useContextPress(props: { popover: object, value: unknown, rootSt
 	}
 
 	return {
-		start(point: UniTouch) {
+		start(point: UniTouch, readRadius: () => string | number | undefined) {
 			// 原生菜单收起时可能缺少松手事件，本次回退自绘前先清掉旧触点。
 			pressed = null
-			if (!binding?.start(props.value, previewRadius())) return false
+			if (!binding) return false
+			const row = host?.row.value ? host.native : undefined
+			// 与自绘共用触发器的裁剪。未设置时整行交给 UIKit 按尺寸取值，显式 0 保持直角。
+			const radius = readRadius()
+			const previewRadius = radius == null && !row ? MIO_RADIUS : pixels(radius)
+			if (!binding.start(props.value, previewRadius, row)) return false
 			pressed = { id: point.identifier, x: point.screenX ?? point.clientX, y: point.screenY ?? point.clientY }
 			return true
 		},

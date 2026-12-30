@@ -1,17 +1,26 @@
 <template>
 	<!-- #ifdef MP-WEIXIN -->
 	<!-- 原触点仍在卡片上。内容层先处理滑选，外层仅在长按成立后拦截滚动。 -->
-	<view ref="anchor" class="mio-popover-trigger mio-overflow-visible" :class="props.rootClass" :style="rootStyle"
+	<view ref="anchor" class="mio-popover-trigger mio-overflow-visible" :class="rootClass" :style="rootStyle"
 		:data-active="guardActive" @touchmove="dragGuard.blockActive" @click.stop="onClick">
-		<view class="mio-popover-trigger-content mio-overflow-visible" :style="contentStyle"
-			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 	<!-- #endif -->
 	<!-- #ifndef MP-WEIXIN -->
-	<view ref="anchor" class="mio-popover-trigger mio-overflow-visible" :class="props.rootClass" :style="rootStyle"
+	<view ref="anchor" class="mio-popover-trigger mio-overflow-visible" :class="rootClass" :style="rootStyle"
 		@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
 		@mousedown="onMouseDown" @click.stop="onClick">
-		<view class="mio-popover-trigger-content mio-overflow-visible" :style="contentStyle">
 	<!-- #endif -->
+		<view v-if="divider?.left != null" class="mio-trigger-line mio-row-line" :class="[divider.color, { 'mio-trigger-line-full': divider.plain }]"
+			:style="{ left: divider.left }" />
+		<view v-if="lifting" class="mio-trigger-shadow-motion mio-overflow-visible" :style="shadowMotion">
+			<view class="mio-trigger-shadow" :style="shadowShape" />
+		</view>
+		<!-- #ifdef MP-WEIXIN -->
+		<view class="mio-popover-trigger-content mio-overflow-visible" :class="contentClass" :style="contentStyle"
+			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
+		<view ref="content" class="mio-popover-trigger-content mio-overflow-visible" :class="contentClass" :style="contentStyle">
+		<!-- #endif -->
 			<slot />
 		</view>
 	</view>
@@ -23,6 +32,8 @@
 	import { usePageActivity } from '@/shared/mio/page-hidden'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+	import { liftShadowOpacity } from '@/shared/mio/popover/hold'
+	import { useRowHost } from '@/shared/mio/popover/row'
 	import { useTriggerGesture } from './core/trigger-gesture'
 	import { createTriggerMotion } from './core/trigger-motion'
 	import type { MioPopoverTriggerProps } from './types'
@@ -35,24 +46,25 @@
 		(e: 'click', value: unknown): void
 	}>()
 
-	const anchor = ref<UniElement | null>(null)
+	const anchor = shallowRef<UniElement | null>(null)
+	const content = shallowRef<UniElement | null>(null)
 	// #ifdef MP-WEIXIN
 	const guardActive = ref(false)
 	// #endif
 	const config = useMioComponentConfig('popoverTrigger')
-	const disabled = computed(() => props.disabled ?? config.get('disabled') ?? false)
 	const feedback = computed(() => props.haptic ?? config.get('haptic') ?? true)
 	const holdDuration = computed(() => props.holdDuration ?? config.get('holdDuration'))
 	const reduced = useReducedMotion()
 	const instant = computed(() => reduced.value || (props.motion ?? config.get('motion')) === 'essential')
 	const motion = createTriggerMotion(instant, () => [props.value, props.popover])
 	const { lifting } = motion
-	const gesture = useTriggerGesture(props, anchor, { motion, disabled, feedback, holdDuration }, () => emit('click', props.value),
-		// #ifdef MP-WEIXIN
-		guardActive
-		// #endif
-	)
-	const { hidden, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
+	const host = useRowHost(anchor, lifting, (): boolean => gesture.canClick())
+	const rowDisabled = computed(() => host?.row.value?.disabled === true)
+	const disabled = computed(() => rowDisabled.value || (props.disabled ?? config.get('disabled') ?? false))
+	const divider = computed(() => host?.row.value?.divider())
+	const rootClass = computed(() => [props.rootClass, { 'mio-trigger-auto': divider.value?.auto }])
+	const contentClass = computed(() => host?.active.value
+		? (host.native.value ? 'mio-trigger-native-row' : 'mio-trigger-row') : '')
 	const sourceStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	/** Web 的行内样式不包含外部类，按下后再读取生效的裁剪。 */
@@ -64,28 +76,49 @@
 	}
 
 	// 外壳始终按原尺寸量测，浮起时让圆角裁剪跟着内容一起放大。
-	const liftClip = computed(() => {
-		if (!lifting.value) return null
+	function readClip() {
 		const style = sourceStyle.value
 		let radius = style.borderRadius ?? style['border-radius']
 		let overflow = style.overflow
-		// 在外壳解除裁剪前读取一次，回落时沿用同一轮廓。
+		// 仅外部类需要查询外壳。iOS 未设置圆角也会读到 0px，不能用它覆盖默认轮廓。
 		if (props.rootClass && (radius == null || overflow == null)) {
 			try {
 				const css = readClipStyle(anchor.value)
-				radius ??= css?.getPropertyValue('border-radius')
+				radius ??= css?.getPropertyValue('border-radius') || css?.getPropertyValue('border-top-left-radius')
 				overflow ??= css?.getPropertyValue('overflow')
 			} catch { /* 部分平台只能读取内联样式。 */ }
 		}
-		return { ...(radius ? { borderRadius: radius } : {}), ...(overflow ? { overflow } : {}) }
+		return { ...(radius != null && radius !== '' ? { borderRadius: radius } : {}), ...(overflow ? { overflow } : {}) }
+	}
+	const liftClip = computed(() => lifting.value ? readClip() : null)
+	// 关闭动效时不会放大原卡，副本接手时才读取轮廓。
+	const radius = () => (liftClip.value ?? readClip()).borderRadius
+	const shadowShape = computed(() => {
+		const value = liftClip.value?.borderRadius
+		return value == null ? {} : { borderRadius: value }
 	})
+	const gesture = useTriggerGesture(props, anchor, { motion, disabled, feedback, holdDuration, radius, host, content }, () => {
+		if (!rowDisabled.value) emit('click', props.value)
+	},
+		// #ifdef MP-WEIXIN
+		guardActive
+		// #endif
+	)
+	const { hidden, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
 	const rootStyle = computed(() => {
-		if (hidden.value) return { ...sourceStyle.value, opacity: 0 }
+		if (hidden.value && !host?.row.value) return { ...sourceStyle.value, opacity: 0 }
 		return liftClip.value != null ? { ...sourceStyle.value, overflow: 'visible' } : sourceStyle.value
 	})
 	const contentStyle = computed(() => {
-		return { transform: 'scale(' + motion.scale() + ')', ...liftClip.value }
+		const transform = 'scale(' + motion.scale() + ')'
+		if (host?.row.value && hidden.value) return { transform, opacity: 0 }
+		if (host?.native.value) return { transform, ...readClip() }
+		return { transform, ...liftClip.value }
 	})
+	// 投影放在裁剪层外，缩放父层以保持 iOS 上的投影跟随。
+	const shadowMotion = computed(() => ({
+		transform: contentStyle.value.transform, opacity: liftShadowOpacity(motion.scale())
+	}))
 	usePageActivity(onPageHide, onPageShow, gesture)
 </script>
 
@@ -96,6 +129,36 @@
 <style lang="scss">
 	/* Web 保持单类权重，让调用方的局部圆角裁剪优先。 */
 	@import '@/styles/mio/overflow-visible.scss';
+
+	@import '@/styles/mio/shadow.scss';
+	@import '@/styles/mio/row-press.scss';
+	.mio-popover-trigger { position: relative; }
+	.mio-trigger-line {
+		top: 0;
+		right: var(--mio-gap-lg);
+	}
+	.mio-trigger-line-full { right: 0; }
+	/* #ifdef WEB || MP-WEIXIN */
+	.mio-popover-trigger { --mio-trigger-line-height: 1px; }
+	.mio-trigger-auto:first-child { --mio-trigger-line-height: 0px; }
+	.mio-trigger-line { height: var(--mio-trigger-line-height); }
+	/* #endif */
+	.mio-trigger-row {
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius);
+		overflow: hidden;
+	}
+	.mio-trigger-native-row {
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius-full);
+		overflow: hidden;
+	}
+	.mio-trigger-shadow-motion {
+		@include mio-shadow-layer;
+	}
+	.mio-trigger-shadow {
+		@include mio-preview-shadow;
+	}
 
 	/* #ifdef WEB */
 	.mio-popover-trigger {

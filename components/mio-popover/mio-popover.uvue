@@ -20,7 +20,12 @@
 				@touchstart.stop="drag.onTouchStart" @touchmove.stop.prevent="drag.onTouchMove"
 				@touchend="drag.onTouchEnd" @touchcancel="drag.cancel">
 				<view ref="preview" class="mio-popover-copy mio-overflow-visible" :style="[layout.copy, previewStyle]">
-					<slot name="preview" :value="slotValue" />
+					<view ref="previewShadow" class="mio-popover-copy-shadow"
+						:style="[previewShape, previewShadowStyle]" />
+					<preview-row v-if="request?.previewRow" :shape="previewShape">
+						<slot name="preview" :value="slotValue" />
+					</preview-row>
+					<slot v-else name="preview" :value="slotValue" />
 				</view>
 			</view>
 			<view ref="frame" class="mio-popover-frame mio-overflow-visible" :style="[layout.frame, frameStyle]" @click.stop>
@@ -76,6 +81,7 @@
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { useFormFactor } from '@/utils/mio/form-factor'
 	import PopoverSurface from './parts/popover-surface.uvue'
+	import PreviewRow from './parts/preview-row.uvue'
 	import PopoverDim from './parts/popover-dim.uvue'
 	import PopoverSubmenu from './parts/popover-submenu.uvue'
 	import { createSubmenus, SUBMENU_PANELS } from './core/submenus'
@@ -110,8 +116,12 @@
 		duration: props.duration ?? config.get('duration')
 	}))
 	const ctx = createPopoverContext(page, createPlatform, isAndroid, () => motionOptions.value)
-	const { anchor, layer, frame, viewport, body, preview, dragEl, mask, request, phase, rendered, layout } = ctx
-	const { frameStyle, bodyStyle, previewStyle, dragStyle } = ctx.platform
+	const { anchor, layer, frame, viewport, body, preview, previewShadow, dragEl, mask, request, phase, rendered, layout } = ctx
+	const { frameStyle, bodyStyle, previewStyle, previewShadowStyle, dragStyle } = ctx.platform
+	const previewShape = computed(() => {
+		const radius = request.value?.previewRadius
+		return radius == null ? {} : { borderRadius: radius }
+	})
 	const { scrollable, onTouchStart, onTouchEnd, onTouchCancel } = ctx.scroll
 	// App 端插槽内的属性可能在子组件卸载前再次求值。保留同一条数据到卸载完成，
 	// 不复制对象，旧预览的清理也不能覆盖紧接着打开的新卡片。
@@ -132,7 +142,7 @@
 	const blocking = computed(() => rendered.value && phase.value !== 'preparing')
 	watch(mask, ctx.syncMask, { flush: 'post' })
 	if (ctx.platform.needsFrameSync) {
-		watch([frame, body, preview, phase], () => {
+		watch([frame, body, preview, previewShadow, phase], () => {
 			if (phase.value !== 'hidden' && phase.value !== 'measuring') ctx.motion.sync()
 		}, { flush: 'post' })
 	}
@@ -245,6 +255,10 @@
 <style lang="scss" scoped>
 	@import '@/styles/mio/overflow-visible.scss';
 	@import './parts/panel.scss';
+	@import '@/styles/mio/shadow.scss';
+	.mio-popover-copy-shadow {
+		@include mio-preview-shadow;
+	}
 
 	.mio-popover-host {
 		/* 让长标题按可用列宽收缩，短锚点仍按内容宽度定位。 */

@@ -4,6 +4,20 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 原生长按时列表下沿阴影中断、预览变直角或圆角外出现灰边
+
+2026-12-30，用户的 iOS 录屏中，[长按菜单示例](../../../pages/component/context-menu.uvue)打开列表和原生菜单后，中间行下方的投影在下一行处中断。后续截图中，52pt 高的行两端还留有一道灰弧。尝试在 touchstart 动态改行容器的 z-index，第二段录屏 3.30 秒按首行时第 2 至 5 行变白，占位仍在。未确认框架内部原因。不要为每次按下重排列表或切换行容器层级。
+
+- [ListItem](../../../components/mio-list-item/mio-list-item.uvue) 将同组的单行登记到最近的 [Trigger](../../../components/mio-popover-trigger/mio-popover-trigger.uvue)。分组提供静止底色，只有当前行浮起时才加独立底色，常规顶线留在原位。六行 UIView 对照中，第五行上下边缘外 5pt 的灰度在末行白底时为 237、255，改透明后均为 237。
+- [原生插件](../../../uni_modules/mio-native-menu/utssdk/app-ios/MioContextMenu.swift) 在 UIKit 请求配置时临时调整 [CALayer 绘制顺序](../../../uni_modules/mio-native-menu/utssdk/app-ios/MioMenuActions.swift)，结束或卸载时恢复。整行用内容层作预览源，默认圆角取当前短边的一半。进退场的可见区域和阴影使用同一路径，显式直角也要保留。
+- 仅看源视图的图层属性会漏掉底色问题。模拟器上取预览时，源视图已经是白底、26pt 圆角、开启裁剪，`UIPreviewParameters.backgroundColor = .clear` 仍让整行预览透底。单独更改该参数能改变预览底色。整行读源视图的实际底色，普通卡片保留透明边缘。
+- 还要核对传给插件的 `previewRadius`。用户在 iOS 27 遇到末行变直角、卡片背后露出矩形。完整 App 能解析 Vue 的 `StyleValue`，编译出的 `rootStyle` 类型包含 Boolean，未传时实测值为 `false`。旧逻辑据此读取透明外壳的默认 `0px`，同时覆盖了两种轮廓。对照工程去掉本地 Vue 依赖后，该属性编译为 `type: null`，只测独立包会漏掉这条路径。
+- [原生按压](../../../shared/mio/context-press.ts)和自绘共用触发器归一化后的圆角。只在传入外部类时查询视图样式。未指定圆角的行省略半径，卡片使用 `MIO_RADIUS`。行内明确写的 `0`、`0px` 仍是直角。
+
+HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17 / iOS 26.5 临时模拟器，独立工程安装 Mio UI 并编译实际菜单插件。XCUITest 长按第 1、3、5、6 行，核对抬起、展开、关闭、切换自绘和点击操作区。独立六行页面第五行展开后，上下左右边缘外 5pt 灰度为 181、180、189、190，背景约 206。示例明暗主题下未再看到灰弧或整组空白。[组件回归](../../../scripts/mio-tests/native-context-menu.mjs)覆盖原生接管、旧回调、禁用和回退。真机、其他系统版本和自定义裁剪祖先需另测。改动 Swift 后要重新编译基座。
+
+同版 HBuilderV，完整 App，iPhone 17 / iOS 27.2 和 26.5 模拟器均复现直角。修复后核对右侧卡片、第 3 行和末行，进出场时卡片路径半径为 20pt，52pt 高的行均为 26pt。调试版用 XCUITest 从首页进入组件示例复测。保留完整工程与独立包两种验证环境，真机效果待复测。
+
 ## 5.41 切回前台时未改动的原生菜单重新映射
 
 2026-12-29，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17e / iOS 27.2 模拟器。在独立包中用调用记录器替代原生菜单接口，保留实际页面栈和 Vue 组件。同页两个 ButtonMenu，切到系统设置再返回，选项未改动也会执行两次 `mapNativeMenu`。原生提交已经去重，只数提交次数会漏掉脚本侧的遍历。

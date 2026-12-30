@@ -1,4 +1,4 @@
-import { computed, shallowReactive, shallowRef, watch } from 'vue'
+import { computed, shallowReactive, shallowRef, watch, type Ref } from 'vue'
 import { buildNativeMenu, nativeSelection } from '@/components/mio-menu/native'
 import { registerContext } from '@/shared/mio/context-press'
 import type { BindContext } from '@/shared/mio/context-press'
@@ -23,6 +23,7 @@ type Press = {
 	suppress: () => void
 	payload: string
 	previewRadius?: number
+	row?: Ref<boolean>
 	released: boolean
 	// ending 保留系统最后一次提交，closing 表示主动取消，只接收关闭通知。
 	phase: 'active' | 'ending' | 'closing'
@@ -32,8 +33,13 @@ let nextId = 0
 /** 每张卡片只持有系统交互。按下后单独为当前卡片构建菜单，抬手不代表菜单关闭。 */
 export function useSystemContext(props: MioContextMenuProps, session: ContextSession, bridge: Bridge) {
 	const active = shallowRef<Press | null>(null)
-	const model = computed(() => active.value == null || !session.available.value
-		? null : buildNativeMenu(session.options.value, { previewRadius: active.value.previewRadius }))
+	const model = computed(() => {
+		const press = active.value
+		if (press == null || !session.available.value) return null
+		return buildNativeMenu(session.options.value, {
+			previewRadius: press.previewRadius, previewRow: press.row ? true : undefined
+		})
+	})
 
 	/** 退场即停止跟踪选项。UIKit 最后确认选择时再按需读取本次按压的快照。 */
 	function payloadToSync() {
@@ -46,6 +52,7 @@ export function useSystemContext(props: MioContextMenuProps, session: ContextSes
 	function finish(press: Press) {
 		if (active.value !== press) return
 		active.value = null
+		if (press.row) press.row.value = false
 		press.item.finish()
 	}
 
@@ -114,7 +121,7 @@ export function useSystemContext(props: MioContextMenuProps, session: ContextSes
 		} catch { return null }
 
 		return {
-			start(value, previewRadius) {
+			start(value, previewRadius, row) {
 				// 原卡能再次收到单指按下时，上一轮退场或轻点的 close 可能还在桥上排队。
 				// 在读取新卡片的选项前配对旧 close，不能让旧会话启动新触点的自绘计时。
 				const previous = active.value
@@ -127,14 +134,18 @@ export function useSystemContext(props: MioContextMenuProps, session: ContextSes
 				if (item == null) return false
 				const token = String(++sequence)
 				const press = shallowReactive<Press>({
-					id, token, item, suppress, previewRadius, payload: '', released: false, phase: 'active'
+					id, token, item, suppress, previewRadius, row, payload: '', released: false, phase: 'active'
 				})
 				active.value = press
 				const payload = model.value?.payload
 				if (payload != null) {
 					press.payload = payload
 					try {
-						if (bridge.prepare(id, token, payload)) return true
+						if (bridge.prepare(id, token, payload)) {
+							// UIKit 接管时会取消原触点。只在本轮真正结束时撤下行底色。
+							if (row && active.value === press) row.value = true
+							return true
+						}
 					} catch { /* 不支持本次配置，原触点继续走自绘。 */ }
 				}
 				finish(press)

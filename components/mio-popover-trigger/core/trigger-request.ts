@@ -8,7 +8,7 @@ type Source = { popover: MioPopoverController, x: number, y: number }
 
 /** 一次长按共用原卡量测、首指滑选和弹层请求。预排版期间仍允许滚动和轻点。 */
 export function createTriggerRequest(anchor: Ref<UniElement | null>, source: Source, value: unknown,
-	scale: () => number, onHidden: (hidden: boolean) => void) {
+	scale: () => number, shape: () => Pick<MioPopoverRequest, 'previewRadius' | 'previewRow'>, onHidden: (hidden: boolean) => void) {
 	let active = true
 	let slide: PreviewSlide | null = null
 	let request: MioPopoverRequest | null = null
@@ -27,7 +27,7 @@ export function createTriggerRequest(anchor: Ref<UniElement | null>, source: Sou
 	function makeRequest(rect: ElementBox, contact: PreviewSlide): MioPopoverRequest {
 		let initial: number | undefined
 		const next: MioPopoverRequest = {
-			value, rect, slide: contact, readRect, previewScale: HOLD_PREVIEW_SCALE,
+			value, rect, slide: contact, readRect, previewScale: HOLD_PREVIEW_SCALE, ...shape(),
 			get scale() { return initial ?? scale() },
 			setHidden(hidden) {
 				if (!active || request !== next) return

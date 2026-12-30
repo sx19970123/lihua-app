@@ -4,6 +4,7 @@ import { useContextPress } from '@/shared/mio/context-press'
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { MioPopoverController } from '@/components/mio-popover/types'
+import type { useRowHost } from '@/shared/mio/popover/row'
 import { cancelPopoverHold, DEFAULT_HOLD_MS, PREVIEW_SLOP, trackPopoverHold } from '@/shared/mio/popover/hold'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 import { haptic } from '@/utils/mio/haptic'
@@ -18,6 +19,9 @@ const PREPARE_LEAD_MS = 140
 
 type Point = { screenX: number, screenY: number, clientX: number, clientY: number }
 type TriggerOptions = {
+	radius: () => string | number | undefined
+	host: ReturnType<typeof useRowHost>
+	content: Ref<UniElement | null>
 	motion: ReturnType<typeof createTriggerMotion>
 	disabled: Readonly<Ref<boolean>>
 	feedback: Readonly<Ref<boolean>>
@@ -37,7 +41,7 @@ type Hold = {
 
 /** 管理一次按压到预览退回的全过程。每个触发器只在按住时启动计时和身份监听。 */
 export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<UniElement | null>,
-	{ motion, disabled, feedback, holdDuration }: TriggerOptions, click: () => void, guardActive?: Ref<boolean>) {
+	{ motion, disabled, feedback, holdDuration, radius, host, content }: TriggerOptions, click: () => void, guardActive?: Ref<boolean>) {
 	const hidden = ref(false)
 	let current: Hold | null = null
 	let timer: ReturnType<typeof setTimeout> | null = null
@@ -45,7 +49,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 	let tap: { value: unknown, popover: MioPopoverController } | null = null
 	let suppressClick = false
 	// #ifdef APP-IOS
-	const nativePress = useContextPress(props, anchor, disabled, () => { suppressClick = true })
+	const nativePress = useContextPress(props, anchor, disabled, () => { suppressClick = true }, host, content)
 	// #endif
 	// #ifdef WEB
 	let lastTouch = -Infinity
@@ -91,7 +95,9 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 
 	/** 只有进入长按末段才创建滑选和预览请求。 */
 	function preview(hold: Hold) {
-		return hold.preview ??= createTriggerRequest(anchor, hold, props.value, motion.scale, value => {
+		return hold.preview ??= createTriggerRequest(anchor, hold, props.value, motion.scale, () => ({
+			previewRadius: radius(), previewRow: host?.row.value != null
+		}), value => {
 			if (current !== hold) return
 			if (value) {
 				hidden.value = true
@@ -229,7 +235,7 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		beginTap()
 		// #ifdef APP-IOS
 		// UIKit 接管时只保留轻点身份，不运行自绘计时和反馈。
-		if (!disabled.value && nativePress.start(point)) return
+		if (!disabled.value && nativePress.start(point, radius)) return
 		// #endif
 		start(point, point.identifier)
 	}
@@ -297,12 +303,17 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 		interrupt(hold)
 	}
 
+	/** 行内点击先于外壳冒泡，二者读取同一次轻点判定，由外壳消费。 */
+	function canClick() {
+		return active && current == null && !suppressClick &&
+			(tap == null || (Object.is(tap.value, props.value) && tap.popover === props.popover))
+	}
+
 	/** 由框架派发普通点击，忽略长按和滑动后的合成点击。 */
 	function onClick() {
 		if (!active || current != null) return
-		const same = tap == null || (Object.is(tap.value, props.value) && tap.popover === props.popover)
+		const allowed = canClick()
 		tap = null
-		const allowed = same && !suppressClick
 		suppressClick = false
 		if (allowed) click()
 	}
@@ -357,6 +368,6 @@ export function useTriggerGesture(props: MioPopoverTriggerProps, anchor: Ref<Uni
 	}
 	// #endif
 
-	return { hidden, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick,
+	return { hidden, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick, canClick,
 		suspend, resume: () => { active = true } }
 }

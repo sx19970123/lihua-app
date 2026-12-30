@@ -1,7 +1,7 @@
 <template>
 	<view ref="row" class="mio-list-item" :class="[props.rootClass, overlay ? '' : pressedClass, {
 		'mio-row-hover': nativeExtension, 'mio-row-flush': flushTop,
-		'mio-list-item-auto': line?.direct && props.divider == null,
+		'mio-list-item-auto': !host && line?.direct && props.divider == null, 'mio-list-item-trigger': !!host,
 		'mio-list-item-clipped': clip, 'mio-list-item-top': top, 'mio-list-item-disabled': disabled
 	}]" :style="resolvedRootStyle" :hover-class="hoverClass" :hover-stay-time="hoverStayTime"
 		<!-- #ifdef WEB -->
@@ -19,14 +19,14 @@
 		<!-- #ifndef APP-ANDROID -->
 		<view v-if="overlay" class="mio-drawable-ripple-layer" :class="overlayClass" />
 		<!-- #endif -->
-		<view v-if="divider && (!slots.icon || validDividerInset != null)" class="mio-list-item-line mio-row-line"
+		<view v-if="!host && divider && (!slots.icon || validDividerInset != null)" class="mio-list-item-line mio-row-line"
 			:class="[lineColor, { 'mio-list-item-line-full': plain }]"
 			:style="icon || slots.icon ? iconLineStyle : lineStyle" />
 		<view v-if="icon || slots.icon" class="mio-list-item-icon" :class="{ 'mio-list-item-glyph-box': !slots.icon }">
 			<slot name="icon"><mio-icon v-if="icon" class="mio-list-item-icon-glyph" :name="icon" /></slot>
 		</view>
 		<view class="mio-list-item-content" :class="{ 'mio-list-item-top': top }">
-			<view v-if="divider && slots.icon && validDividerInset == null" class="mio-list-item-slot-line mio-row-line"
+			<view v-if="divider && slots.icon && validDividerInset == null && !host?.active.value" class="mio-list-item-slot-line mio-row-line"
 				:class="[lineColor, { 'mio-list-item-slot-full': plain }]" />
 			<view class="mio-list-item-main" :class="vertical ? 'mio-list-item-vertical' : top ? 'mio-list-item-top' : ''">
 				<view class="mio-list-item-copy" :class="vertical ? '' : slots.value ? 'mio-list-item-fill' : 'mio-list-item-grow'">
@@ -77,6 +77,7 @@
 	import { MIO_GAP_MD, MIO_GAP_LG, MIO_ICON_XL } from '@/utils/mio/tokens'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { MIO_LIST } from '@/shared/mio/list-context'
+	import { MIO_ROW_COPY, registerPreviewRow } from '@/shared/mio/popover/row'
 	import { useRowPress } from '@/utils/mio/components/row-press'
 	import type { MioListItemProps } from './types'
 
@@ -98,12 +99,14 @@
 	}>()
 	const slots = useSlots()
 	const group = inject(MIO_LIST, null)
+	const copy = !group && inject(MIO_ROW_COPY, false)
 	const row = shallowRef<UniElement | null>(null)
-	const line = group?.useLine(row, () => props.divider === true)
+	const host = registerPreviewRow(group, props, previewDivider)
+	const line = group?.useLine(host?.anchor ?? row, () => props.divider === true)
 	const config = useMioComponentConfig('listItem')
-	const hover = computed(() => props.hover ?? config.get('hover') ?? true)
+	const hover = computed(() => !copy && !host?.active.value && (props.hover ?? config.get('hover') ?? !host))
 	const defaultDivider = computed(() => config.get('divider') ?? true)
-	const divider = computed(() => props.divider ?? (!line?.first && defaultDivider.value))
+	const divider = computed(() => !copy && (props.divider ?? (!line?.first && defaultDivider.value)))
 	const groupedLines = computed(() => defaultDivider.value || group?.hasExplicitDivider.value === true)
 	const essential = computed(() => (props.motion ?? config.get('motion')) === 'essential')
 	const vertical = computed(() => props.layout === 'vertical')
@@ -127,7 +130,7 @@
 	const { lineColor, nativeExtension, overlay, overlayClass, hoverClass, hoverStayTime, pressedClass,
 		rippleEl, waves, start, move, end, cancelTouch } = press
 	// 单行显式关线时用组底色接住上行的延伸，不查询相邻节点。
-	const flushTop = computed(() => group != null && !divider.value && groupedLines.value &&
+	const flushTop = computed(() => !host && group != null && !divider.value && groupedLines.value &&
 		!group.background.value && !props.rootClass && !surfaceBackground(resolvedRootStyle.value))
 	// 自定义轮廓裁切按压层，仅改内距或底色时仍允许控件扩展热区。
 	const clip = computed(() => overlay.value && (!!props.rootClass ||
@@ -152,9 +155,17 @@
 	// 自定义前缀由内容列定位分隔线，不在每一行量取图标或头像宽度。
 	const plain = computed(() => group?.variant.value === 'plain')
 
+	/** 自定义图标的宽度由插槽撑开，无法从外壳确定起点，仍由内容列画线。 */
+	function previewDivider() {
+		if (!divider.value) return null
+		const style = props.icon || slots.icon ? iconLineStyle.value : lineStyle.value
+		const left = slots.icon && validDividerInset.value == null ? null : style.left
+		return { auto: line?.direct === true && props.divider == null, color: lineColor.value, left, plain: plain.value }
+	}
+
 	/** 只提交未被取消的行操作。 */
 	function onClick() {
-		if (press.canClick()) emit('click')
+		if (press.canClick() && (!host || host.canClick())) emit('click')
 	}
 </script>
 
@@ -180,6 +191,7 @@
 	/* #ifdef WEB || MP-WEIXIN */
 	/* 同级插槽允许换序，首行只由当前顺序决定。 */
 	.mio-list-item { --mio-row-line-height: 1px; --mio-row-inset: #{$mio-hairline}; }
+	.mio-list-item-trigger { --mio-row-line-height: var(--mio-trigger-line-height, 1px); }
 	.mio-list-item-auto:first-child { --mio-row-line-height: 0px; --mio-row-inset: 0px; }
 	.mio-list-item-line, .mio-list-item-slot-line { height: var(--mio-row-line-height); }
 	/* #endif */

@@ -1,0 +1,23 @@
+<template>
+	<view class="mio-popover-row" :style="shape">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { MIO_LIST } from '@/shared/mio/list-context'
+	import { MIO_ROW_COPY } from '@/shared/mio/popover/row'
+
+	defineProps<{ shape: { borderRadius?: string | number } }>()
+	// 即使菜单宿主在列表内，副本也不登记为列表中的另一行。
+	provide(MIO_LIST, null)
+	provide(MIO_ROW_COPY, true)
+</script>
+
+<style lang="scss">
+	.mio-popover-row {
+		background-color: var(--mio-emphasis-bg);
+		border-radius: var(--mio-radius);
+		overflow: hidden;
+	}
+</style>

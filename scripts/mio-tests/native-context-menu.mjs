@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { nextTick, reactive } from 'vue'
+import { h, nextTick, reactive } from 'vue'
+import { mountMotionView, view } from './motion-view.mjs'
 import { mioSource, mount } from './runtime.mjs'
 
 const { usePopover } = await import(mioSource('components/mio-popover/popover.ts'))
@@ -142,6 +143,132 @@ for (const [reason, replacement] of [
     })
 }
 
+// 同一个控制器同时挂载普通卡片和整行，列表页只传数据和业务事件。
+async function listRows(t, controller) {
+    const List = await view('mio-list/mio-list')
+    const Trigger = await view('mio-popover-trigger/mio-popover-trigger', { onPageHide() {}, onPageShow() {} })
+    const Row = await view('mio-list-item/mio-list-item')
+    const items = reactive([{ title: '第一行' }, { title: '第二行' }])
+    const clicks = []
+    const { find } = await mountMotionView(t, () => ({
+        render: () => h(List, {}, {
+            default: () => items.map(item => h(Trigger, {
+                key: item.title, popover: controller, value: item, rootStyle: item.style, onClick: value => clicks.push(value)
+            }, { default: () => h(Row, { title: item.title, disabled: item.disabled }) }))
+        })
+    }))
+    await nextTick()
+    const rows = find('mio-list-content').children.filter(node => node.class?.includes('mio-popover-trigger'))
+    const surfaces = rows.map(node => find('mio-popover-trigger-content', node))
+    const active = () => surfaces.map(node => node.class.includes('mio-trigger-native-row'))
+    return { rows, surfaces, items, clicks, active, find }
+}
+
+test('iOS 整行仅将内容交给系统，退场后恢复透明，换行时忽略旧 close', async t => {
+    const options = reactive([{ key: 'pick', label: '收藏' }])
+    const { controller, presses, updates, bindings, hide } = await fixture(t, options)
+    const { rows, surfaces, active, find } = await listRows(t, controller)
+    assert.deepEqual(active(), [false, false])
+    assert.equal(find('mio-trigger-line', rows[1]).parent, rows[1])
+    assert.equal(find('mio-row-line', surfaces[1]), null)
+    rows[1].onTouchstart(touch)
+    const press = presses[0]
+    assert.equal(bindings.get(press.id).element, surfaces[1])
+    assert.equal(press.data.previewRow, true)
+    assert.equal(press.data.previewRadius, undefined)
+    press.send('open')
+    rows[1].onTouchcancel(lift)
+    options[0].checked = true
+    await nextTick()
+    assert.equal(updates[0].data.previewRow, true)
+    assert.deepEqual(active(), [false, true])
+    press.send('ending')
+    await nextTick()
+    assert.deepEqual(active(), [false, true])
+    rows[0].onTouchstart(touch)
+    press.send('close')
+    await nextTick()
+    assert.deepEqual(active(), [true, false])
+    hide()
+    await nextTick()
+    assert.deepEqual(active(), [false, false])
+})
+
+test('iOS 未指定圆角时，Vapor 的空样式和外壳默认 0px 不覆盖整行和卡片的轮廓', async t => {
+    const { controller, first, presses } = await fixture(t, [{ key: 'pick', label: '收藏' }])
+    const { rows, items } = await listRows(t, controller)
+    let reads = 0
+    const getPropertyValue = () => { reads++; return '0px' }
+    first.state.anchor.value.style = { getPropertyValue }
+    rows[1].style.getPropertyValue = getPropertyValue
+    // 完整 App 编译出的 StyleValue 包含 Boolean，未传 root-style 时实测为 false。
+    for (const [style, expected] of [
+        [false, undefined], [{}, undefined], [[false, { opacity: 0.8 }], undefined],
+        ['border-radius: 0px', 0], [{ borderRadius: '12px' }, 12], [undefined, undefined]
+    ]) {
+        first.props.rootStyle = style
+        items[1].style = style
+        await nextTick()
+        rows[1].onTouchstart(touch)
+        const row = presses.at(-1)
+        assert.equal(row.data.previewRow, true)
+        assert.equal(row.data.previewRadius, expected)
+        rows[1].onTouchend(lift)
+        row.send('close')
+        first.state.onTouchStart(touch)
+        const card = presses.at(-1)
+        assert.equal(card.data.previewRow, undefined)
+        assert.equal(card.data.previewRadius, expected ?? 20)
+        first.state.onTouchEnd(lift)
+        card.send('close')
+    }
+    assert.equal(reads, 0)
+})
+
+test('iOS 整行尊重显式直角、轻点、禁用和移除，普通卡片不继承行轮廓', async t => {
+    const { controller, presses, bindings, first } = await fixture(t, [{ key: 'pick', label: '收藏' }])
+    const { rows, items, active, clicks } = await listRows(t, controller)
+    items[0].style = { borderRadius: 0 }
+    items[1].disabled = true
+    await nextTick()
+    assert.equal(bindings.size, 2)
+    rows[1].onTouchstart(touch)
+    rows[1].onTouchend(lift)
+    rows[1].onClick({ stopPropagation() {} })
+    assert.deepEqual(clicks, [])
+    assert.equal(presses.length, 0)
+    rows[0].onTouchstart(touch)
+    assert.equal(presses[0].data.previewRadius, 0)
+    rows[0].onTouchend(lift)
+    presses[0].send('close')
+    rows[0].onClick({ stopPropagation() {} })
+    assert.deepEqual(clicks, [items[0]])
+    await nextTick()
+    assert.deepEqual(active(), [false, false])
+    rows[0].onTouchstart(touch)
+    presses[1].send('open')
+    items.shift()
+    await nextTick()
+    assert.equal(bindings.size, 1)
+    first.state.onTouchStart(touch)
+    assert.equal(presses[2].data.previewRow, undefined)
+    presses[2].send('close')
+})
+
+test('iOS 原生准备失败时原行仍由自绘接管，不残留原生胶囊底色', async t => {
+    const { controller, fallback } = await fixture(t, [{ key: 'pick', label: '收藏' }], { prepareContextMenu: () => false })
+    const { rows, active } = await listRows(t, controller)
+    rows[0].getBoundingClientRectAsync = async () => ({ left: 16, top: 120, width: 300, height: 52 })
+    rows[0].onTouchstart(touch)
+    await nextTick()
+    assert.deepEqual(active(), [false, false])
+    t.mock.timers.tick(600)
+    await flush()
+    assert.equal(fallback.length, 1)
+    assert.equal(fallback[0].previewRow, true)
+    assert.deepEqual(active(), [false, false])
+})
+
 test('iOS 预览按触发器本次圆角裁剪，菜单更新和换卡不串用轮廓', async t => {
     const items = reactive([{ key: 'pick', label: '收藏' }])
     const { first, trigger, presses, updates, bindings, fallback } = await fixture(t, items)
@@ -164,7 +291,7 @@ test('iOS 预览按触发器本次圆角裁剪，菜单更新和换卡不串用�
     presses[0].send('close')
     for (const [card, style, radius] of [
         [second, undefined, 12.5], [first, { 'border-radius': 8 }, 8],
-        [first, { borderRadius: '50%' }, undefined], [first, undefined, undefined]
+        [first, { borderRadius: '50%' }, undefined], [first, undefined, 20]
     ]) {
         card.props.rootStyle = style
         await nextTick()

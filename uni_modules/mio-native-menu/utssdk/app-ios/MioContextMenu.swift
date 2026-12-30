@@ -98,6 +98,8 @@ private final class PreviewHost: NSObject, UIContextMenuInteractionDelegate {
     func finish(_ press: PreviewPress) {
         guard current === press else { return }
         current = nil
+        press.restoreLayers?()
+        press.restoreLayers = nil
         press.cancelWaiting()
         send?(press.token, "close", "")
     }
@@ -113,8 +115,10 @@ private final class PreviewHost: NSObject, UIContextMenuInteractionDelegate {
     /// 使用触发视图的默认预览。配置回调只读取已经提交的数据。
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
                                 configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
-        guard let press = current, press.state == .ready else { return nil }
+        guard let press = current, press.state == .ready, let source = interaction.view else { return nil }
         press.state = .requested
+        // 系统开始抬起原行时，下一行的底色可能遮住阴影。轻点和滚动不改层级。
+        press.restoreLayers = press.raiseMenuLayers(from: source)
         let config = UIContextMenuConfiguration(identifier: press.token as NSString, previewProvider: nil) {
             [weak press] _ in press?.makeRoot()
         }
@@ -133,10 +137,14 @@ private final class PreviewHost: NSObject, UIContextMenuInteractionDelegate {
         guard let press = current, press.matches(configuration), let source = interaction.view,
               source.window != nil, !source.bounds.isEmpty else { return nil }
         let bounds = source.bounds
-        let radius = press.snapshot?.previewRadius ?? source.layer.cornerRadius
-        let outline = UIBezierPath(roundedRect: bounds, cornerRadius: min(radius, min(bounds.width, bounds.height) / 2))
+        let limit = min(bounds.width, bounds.height) / 2
+        let row = press.snapshot?.previewRow == true
+        let fallback = row ? limit : source.layer.cornerRadius
+        let radius = press.snapshot?.previewRadius ?? fallback
+        let outline = UIBezierPath(roundedRect: bounds, cornerRadius: min(limit, max(0, radius)))
         let parameters = UIPreviewParameters()
-        parameters.backgroundColor = .clear
+        // UIKit 会用预览底色替换源视图自身的底色。行使用主题实底，普通卡片保留透明边缘。
+        parameters.backgroundColor = row ? source.backgroundColor ?? .secondarySystemGroupedBackground : .clear
         parameters.visiblePath = outline
         parameters.shadowPath = outline
         return UITargetedPreview(view: source, parameters: parameters)
@@ -192,6 +200,7 @@ private final class PreviewPress: MioMenuActions {
     let token: String
     var state = State.ready
     weak var host: PreviewHost?
+    var restoreLayers: (() -> Void)?
     var snapshot: MioMenuSnapshot?
     var waiting: [String: ([UIMenuElement]) -> Void] = [:]
     var action: ((String, String) -> Void)?

@@ -23,18 +23,14 @@
 
 		<view v-if="listMode" class="demo-mt-lg mio-overflow-visible">
 			<mio-list>
-				<view v-for="(item, index) in series" :key="item.title" class="context-row mio-overflow-visible">
-					<mio-popover-trigger :popover="contextMenu" :value="item" @click="watchNext">
-						<demo-series-row :item="item" @remind="item.remind = $event" />
-					</mio-popover-trigger>
-					<!-- 分隔线留在列表原位，长按只缩放行内容。 -->
-					<mio-divider v-if="index > 0" no-margin root-class="context-divider" />
-				</view>
+				<mio-popover-trigger v-for="item in series" :key="item.title" :popover="contextMenu" :value="item" @click="watchNext">
+					<demo-series-row :item="item" @remind="item.remind = $event" />
+				</mio-popover-trigger>
 			</mio-list>
 		</view>
 		<view v-else class="context-grid mio-overflow-visible">
 			<view v-for="item in series" :key="item.title" class="context-cell mio-overflow-visible">
-				<mio-popover-trigger :popover="contextMenu" :value="item" :root-style="sourceStyle" @click="watchNext">
+				<mio-popover-trigger :popover="contextMenu" :value="item" @click="watchNext">
 					<demo-series-card :item="item" />
 				</mio-popover-trigger>
 			</view>
@@ -85,7 +81,7 @@
 	import type { MioConfig } from '@/shared/mio/config/index'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
-	import { MIO_RADIUS, MIO_RADIUS_MD } from '@/utils/mio/tokens'
+	import { MIO_RADIUS_MD } from '@/utils/mio/tokens'
 	import DemoSeriesCard from './demo-series-card.uvue'
 	import DemoSeriesRow from './demo-series-row.uvue'
 
@@ -111,8 +107,6 @@
 		widthMode.value === 'inherit' ? undefined : { contextMenu: { contentWidth: localWidth } })
 	const outline = ref(false)
 	const smallRadius = ref(false)
-	// 触发器和原卡使用同一圆角，预览动画期间也裁掉透明外框的四角。
-	const sourceStyle = { borderRadius: MIO_RADIUS + 'px', overflow: 'hidden' }
 	const compactStyle = { borderRadius: MIO_RADIUS_MD + 'px' }
 
 	const series = ref([
@@ -247,16 +241,6 @@
 		padding: var(--mio-gap-lg);
 		background-color: var(--mio-emphasis-bg);
 		border-radius: var(--mio-radius);
-	}
-	.context-row {
-		position: relative;
-	}
-	.context-divider {
-		position: absolute;
-		top: 0;
-		left: var(--mio-gap-lg);
-		right: var(--mio-gap-lg);
-		pointer-events: none;
 	}
 	.context-grid {
 		flex-direction: row;

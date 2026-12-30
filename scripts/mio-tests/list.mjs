@@ -133,6 +133,53 @@ test('列表分组外观和行偏好分别继承、覆盖、撤销，保留 fals
     check('card', true, true, 52, false)
 })
 
+test('整行长按沿用分组和行偏好，保留图标缩进、显式首线和嵌套分组边界', async t => {
+    const Trigger = await loadComponent(mioSource('components/mio-popover-trigger/mio-popover-trigger.uvue'), {
+        onPageHide() {}, onPageShow() {}
+    })
+    const popover = { open() { return true }, cancel() {} }
+    const local = ref()
+    const leading = configNode(Item)
+    const row = configNode(Item, { icon: 'bell' })
+    const nestedRow = configNode(Item)
+    const nestedList = configNode(List, {}, nestedRow.render)
+    const nested = configNode(Trigger, { popover, value: 3 }, nestedList.render)
+    const first = configNode(Trigger, { popover, value: 1 }, leading.render)
+    const second = configNode(Trigger, { popover, value: 2 }, () => h(Provider, { config: local.value }, row.render))
+    const group = configNode(List, {}, () => [first.render(), second.render(), nested.render()])
+    mountConfigTree(t, group.render)
+    assert.equal(first.state.divider.value, null)
+    assert.equal(second.state.divider.value.left, '52px')
+    assert.equal(row.state.hover.value, false)
+    assert.equal(leading.state.flushTop.value, false)
+    assert.equal(nestedRow.state.hover.value, true)
+    assert.equal(nested.state.divider.value, undefined)
+    group.props.variant = 'plain'
+    local.value = { listItem: { hover: true, divider: false, dividerInset: 27 } }
+    leading.props.divider = true
+    await nextTick()
+    assert.equal(first.state.divider.value.left, '16px')
+    assert.equal(first.state.divider.value.plain, true)
+    assert.equal(second.state.divider.value, null)
+    assert.equal(row.state.hover.value, true)
+    assert.equal(row.state.flushTop.value, false)
+    Object.assign(row.props, { divider: true, dividerInset: 0, hover: false })
+    await nextTick()
+    assert.equal(second.state.divider.value.left, '0px')
+    assert.equal(row.state.hover.value, false)
+    delete row.props.dividerInset
+    delete row.props.hover
+    await nextTick()
+    assert.equal(second.state.divider.value.left, '27px')
+    assert.equal(row.state.hover.value, true)
+    local.value = undefined
+    delete leading.props.divider
+    await nextTick()
+    assert.equal(second.state.divider.value.left, '52px')
+    assert.equal(first.state.divider.value, null)
+    assert.equal(row.state.hover.value, false)
+})
+
 test('首行由列表决定，切换行底色、圆角、组样式和局部配置都不会露出顶线', async t => {
     const head = configNode(Item, { title: '个人资料' })
     const second = configNode(Item, { title: '账号安全' })
@@ -1365,36 +1412,35 @@ test('列表整行由 Trigger 处理轻点与长按，滚动取消，操作区�
     const targets = new Set(['WEB'])
     const Group = await view('mio-list/mio-list', {}, {}, targets)
     const Row = await view('mio-list-item/mio-list-item', {}, {}, targets)
-    const Divider = await view('mio-divider/mio-divider', {}, {}, targets)
     const Trigger = await view('mio-popover-trigger/mio-popover-trigger', { onPageHide() {}, onPageShow() {} }, {}, targets)
-    const events = []
-    const popover = { open(request) { events.push(['open', request.value]); return true }, cancel() {} }
+    const events = [], rowClicks = []
+    let preview
+    const popover = { open(request) { preview = request; events.push(['open', request.value]); return true }, cancel() {} }
     const { find, advance } = await mountMotionView(t, () => ({
         render: () => h(Group, {}, {
             default: () => ['群青列车', '落日邮局'].map((title, index) =>
-                h('view', { key: title, class: 'context-row mio-overflow-visible' }, [
-                    h(Trigger, { popover, value: index + 1, onClick: value => events.push(['click', value]) }, {
-                        default: () => h(Row, { title, divider: false, hover: false, rootClass: 'series-row-surface' }, { action: () => h('switch') })
-                    }),
-                    index > 0 && h(Divider, { noMargin: true, rootClass: 'context-divider' })
-                ]))
+                h(Trigger, { key: title, popover, value: index + 1, onClick: value => events.push(['click', value]) }, {
+                    default: () => h(Row, { title, onClick: () => rowClicks.push(title) }, { action: () => h('switch') })
+                }))
         })
     }))
+    await nextTick()
     const content = find('mio-list-content')
     assert.match(content.class, /mio-list-card/)
     assert.doesNotMatch(content.class, /mio-list-clipped/)
-    const rows = content.children.filter(node => node.class?.split(' ').includes('context-row'))
+    const rows = content.children.filter(node => node.class?.split(' ').includes('mio-popover-trigger'))
     assert.equal(rows.length, 2)
     assert.equal(find('mio-list-item-line'), null)
-    assert.equal(find('mio-divider', rows[0]), null)
-    const divider = find('mio-divider', rows[1])
-    assert.equal(divider.parent, rows[1])
-    const trigger = find('mio-popover-trigger', rows[1])
+    assert.match(rows[0].class, /mio-trigger-auto/)
+    const trigger = rows[1]
+    const divider = find('mio-trigger-line', trigger)
+    assert.equal(divider.parent, trigger)
     trigger.getBoundingClientRectAsync = async () => ({ left: 16, top: 140, width: 288, height: 64 })
-    const surface = find('series-row-surface', trigger)
+    const surface = find('mio-list-item', trigger)
     assert.equal(surface.parent, find('mio-popover-trigger-content', trigger))
+    assert.equal(surface['hover-class'], 'none')
+    assert.equal(find('mio-row-flush'), null)
     for (let node = surface.parent; node.tag; node = node.parent) assert.match(node.class, /mio-overflow-visible/)
-    assert.ok(rows[1].children.indexOf(divider) > rows[1].children.indexOf(trigger))
     const action = find('mio-list-item-action')
     for (const handler of ['onTouchstart', 'onMousedown', 'onClick']) {
         let stopped = false
@@ -1402,13 +1448,30 @@ test('列表整行由 Trigger 处理轻点与长按，滚动取消，操作区�
         assert.ok(stopped)
     }
     for (const mode of ['tap', 'scroll', 'hold']) {
+        surface.onTouchstart(touch(100))
         trigger.onTouchstart(touch(100))
         if (mode === 'scroll') trigger.onTouchmove(touch(120))
-        if (mode !== 'tap') t.mock.timers.tick(500)
+        if (mode !== 'tap') {
+            t.mock.timers.tick(210)
+            await advance(0)
+            assert.equal(find('mio-trigger-row') != null, mode === 'hold')
+            assert.equal(find('mio-trigger-row', rows[0]), null)
+            t.mock.timers.tick(290)
+        }
         await advance(0)
+        surface.onTouchend(touch(100, true))
         trigger.onTouchend(touch(100, true))
+        surface.onClick()
         trigger.onClick({ stopPropagation() {} })
     }
-    assert.equal(find('mio-divider'), divider)
+    assert.equal(preview.previewRow, true)
+    preview.setHidden(true)
+    await nextTick()
+    assert.equal(find('mio-trigger-row'), null)
+    assert.equal(find('mio-trigger-line', trigger), divider)
+    preview.setHidden(false)
+    await nextTick()
+    assert.equal(find('mio-trigger-line', trigger), divider)
+    assert.deepEqual(rowClicks, ['落日邮局'])
     assert.deepEqual(events, [['click', 2], ['open', 2]])
 })

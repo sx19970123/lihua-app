@@ -5,6 +5,13 @@ export const DEFAULT_HOLD_MS = 500
 
 // 长按触发器和直接打开的上下文菜单共用目标比例，实际尺寸由浮层按可用空间收紧。
 export const HOLD_PREVIEW_SCALE = 1.14
+export const HOLD_LIFT_SCALE = 1.07
+
+/** 按压阶段按放大比例淡入，副本接手时沿用已绘制的阴影浓度。 */
+export function liftShadowOpacity(scale: number) {
+	return Math.max(0, Math.min(1, (scale - 1) / (HOLD_LIFT_SCALE - 1)))
+}
+
 // 触发器、滑选和副本拖动共用按压容差，单位 px。
 export const PREVIEW_SLOP = 5
 

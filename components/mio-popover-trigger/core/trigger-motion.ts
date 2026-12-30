@@ -1,9 +1,9 @@
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
+import { HOLD_LIFT_SCALE } from '@/shared/mio/popover/hold'
 import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 
 // 短按压阈值下压缩浮起时间，回落保持独立的节奏。
-const LIFT_SCALE = 1.07
 const LIFT_MS = 520
 const RELEASE_MS = 150
 
@@ -34,7 +34,7 @@ export function createTriggerMotion(instant: Readonly<Ref<boolean>>, identity: (
 			lifting.value = true
 			// 松手后手势已结束，回落仍需在复用视图或切换必要动效时立刻停止。
 			unwatch ??= watch([instant, identity], reset, { flush: 'sync' })
-			track.tween(scale.value, returning ? 1 : LIFT_SCALE, duration,
+			track.tween(scale.value, returning ? 1 : HOLD_LIFT_SCALE, duration,
 				value => { scale.value = value }, 'ease-out', returning ? reset : undefined)
 		} catch {
 			reset()

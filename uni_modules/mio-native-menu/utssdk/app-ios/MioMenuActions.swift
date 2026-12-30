@@ -29,6 +29,35 @@ protocol MioMenuActions: AnyObject {
 
 @available(iOS 26.0, *)
 extension MioMenuActions {
+    /// 只临时调整绘制顺序，不移动宿主节点。滚动容器和页面保持原层级。
+    func raiseMenuLayers(from source: UIView) -> () -> Void {
+        var undo: [() -> Void] = []
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        var child = source
+        while let parent = child.superview, !(parent is UIWindow), !(child is UIScrollView),
+              !(child.next is UIViewController) {
+            let layer = child.layer
+            let original = layer.zPosition
+            if let top = parent.subviews.lazy.filter({ $0 !== child }).map({ $0.layer.zPosition }).max(),
+               top >= original {
+                let raised = top + 1
+                layer.zPosition = raised
+                undo.append { [weak layer] in
+                    if layer?.zPosition == raised { layer?.zPosition = original }
+                }
+            }
+            child = parent
+        }
+        CATransaction.commit()
+        return {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            undo.forEach { $0() }
+            CATransaction.commit()
+        }
+    }
+
     /// 按钮和长按预览均从根菜单开始，未加载的根列表也可显示系统进度。
     func makeRoot() -> UIMenu? {
         let root = MioMenuSnapshot.root
