@@ -581,3 +581,18 @@ check({ swipeAction: { fullSwipe: 'execute' } })
 const automatic: SwipeAction = { event: 'remove', text: '删除', fullSwipe: true }
 // @ts-expect-error 图标模式仍需保留操作名称
 const unnamed: SwipeAction = { event: 'remove', icon: 'trash', fullSwipe: 'confirm' }
+
+check({ segmented: { size: 'medium', round: false, hover: false, disabled: true, motion: 'full',
+	haptic: true, platform: { 'app-ios': { elastic: false }, mp: { motion: 'essential' } } } })
+// @ts-expect-error 分段器的选项由实例提供
+check({ segmented: { options: ['A', 'B'] } })
+// @ts-expect-error 绑定值不能继承
+check({ segmented: { modelValue: 'A' } })
+// @ts-expect-error 布局不从上层继承
+check({ segmented: { block: false } })
+// @ts-expect-error 原生分支由实例选择
+check({ segmented: { useNative: true } })
+// @ts-expect-error 配置使用 round，shape 仅供 Props
+check({ segmented: { shape: 'round' } })
+// @ts-expect-error 配置使用统一的中档名
+check({ segmented: { size: 'default' } })

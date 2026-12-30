@@ -11,11 +11,11 @@ export type SegmentedTap = {
 export const createSegmentedTap = (ctx : SegmentedContext) : SegmentedTap => {
 	const onItemTouchStart = (i : number) => {
 		const arr = ctx.items.value
-		ctx.pressIdx.value = (ctx.props.hover && !ctx.isDisabledAll.value && i >= 0 && i < arr.length && !arr[i].disabled) ? i : -1
+		ctx.pressIdx.value = (ctx.config.hover.value && !ctx.config.disabled.value && i >= 0 && i < arr.length && !arr[i].disabled) ? i : -1
 	}
 
 	const onItemTap = (i : number) => {
-		if (ctx.isDisabledAll.value || i === ctx.index.value) {
+		if (ctx.blockTap || ctx.dragTouchId != null || ctx.hidden.value || ctx.config.disabled.value || i === ctx.index.value) {
 			return
 		}
 		const arr = ctx.items.value

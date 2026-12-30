@@ -56,8 +56,8 @@ export function createSliderPlayback() {
 	return { play, cancel }
 }
 
-export function createSliderMotion(material: SliderMaterial) {
-	const playback = createSliderPlayback()
+/** 弹簧和边界投影共用同一套参数，调用方可指定逐帧采样的播放器。 */
+export function createSliderMotion(material: SliderMaterial, playback = createSliderPlayback()) {
 	function project(raw: number, travel: number, thumbLength: number, velocity = 0): SliderFrame {
 		const position = Math.max(0, Math.min(travel, raw))
 		const over = raw - position

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { ref } from 'vue'
-import { mioSource, mount, preprocess } from './runtime.mjs'
+import { h, ref } from 'vue'
+import { mountConfigTree } from './config-fixture.mjs'
+import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
 const { resolveNativeIcon, registerIconFamily } = await import(mioSource('components/mio-icon/index.ts'))
 const nativePath = 'components/mio-segmented/parts/native-segmented.uvue'
@@ -15,7 +16,7 @@ const options = [
 // 使用实际分段器的受控选中、分支切换和禁用判断。
 async function segmented(t, slots = {}) {
     return mount(t, 'segmented', { options: options.map(row => ({ ...row })), useNative: true }, {
-        useFormFactor: () => ({ events: ref(0) })
+        onPageHide() {}, onPageShow() {}, useFormFactor: () => ({ events: ref(0) })
     }, slots)
 }
 
@@ -129,7 +130,7 @@ test('分段器玻璃仅限 iOS 26+，原生表面不接管按压交互', async 
         // 隔离 Android 原生波纹和 Web 的主题监听，保留真实平台判断。
         const { state } = await mount(t, 'segmented', { options, useNative: true, glass: { enabled: true } }, {
             usePressFeedback: () => ({ cancel() {} }), useMioTheme: () => ({ isDark: false }),
-            useFormFactor: () => ({ events: ref(0) })
+            onPageHide() {}, onPageShow() {}, useFormFactor: () => ({ events: ref(0) })
         }, {}, targets)
         assert.equal(state.nativeActive.value, false, name)
         assert.equal(state.glassActive.value, false, name)
@@ -140,6 +141,48 @@ test('分段器玻璃仅限 iOS 26+，原生表面不接管按压交互', async 
     await flush()
     assert.equal(state.nativeActive.value, false)
     assert.equal(state.glassActive.value, false)
+})
+
+test('原生分段器首次挂载、接收、拒绝和改写时各同步一次最终快照', async t => {
+    const model = ref('A')
+    const selected = [], changes = []
+    let select, respond
+    const part = await loadComponent(mioSource(nativePath), {
+        attachSegmented(_id, callback) { select = callback; return true },
+        updateSegmented(_id, _labels, _icons, _values, _disabled, index) { selected.push(index) },
+        detachSegmented() {}
+    })
+    part.render = () => h('view')
+    // 让 Vue 调度真实的父子更新，捕捉父级拒绝时可能短暂发给系统的中间值。
+    const source = await loadComponent(mioSource('components/mio-segmented/mio-segmented.uvue'), {
+        useFormFactor: () => ({ events: ref(0) }), onPageHide() {}, onPageShow() {}
+    })
+    const control = { ...source, setup(props, context) {
+        const state = source.setup(props, context)
+        return () => h(part, {
+            items: state.items.value, icons: state.nativeIcons.value, selected: state.index.value,
+            disabled: state.effectiveDisabled.value, block: true, onSelect: state.onNativeSelect
+        })
+    } }
+    mountConfigTree(t, () => h(control, {
+        options: ['A', 'B', 'C'], useNative: true, modelValue: model.value,
+        'onUpdate:modelValue': value => { model.value = respond(value) }, onChange: value => changes.push(value)
+    }))
+    await flush()
+    assert.deepEqual(selected, [0])
+    respond = value => value
+    select('B')
+    await flush()
+    assert.deepEqual(selected, [0, 1])
+    respond = () => model.value
+    select('A')
+    await flush()
+    assert.deepEqual(selected, [0, 1, 1])
+    respond = () => 'C'
+    select('A')
+    await flush()
+    assert.deepEqual(selected, [0, 1, 1, 2])
+    assert.deepEqual(changes, ['B', 'A', 'A'])
 })
 
 test('原生分段器桥接快照、字形失败与卸载后的迟到回调', async t => {

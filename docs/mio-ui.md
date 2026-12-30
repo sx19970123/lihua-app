@@ -2,7 +2,7 @@
 
 Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和完整类型。随包组件以[发布清单](../scripts/mio-components.json)为准。原有模块 ID、标签、导入路径和属性默认值沿用原标准版。
 
-[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。Mio UI 随包提供 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块)、[Switch](#开关)、[Progress](#进度条) 和 [ProgressCircle](#环形进度条) 的自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
+[Modal](../components/mio-modal/mio-modal.uvue)、`Modal.show()`、[Calendar](../components/mio-calendar/mio-calendar.uvue) 和 [ImageCropper](../components/mio-image-cropper/mio-image-cropper.uvue) 已使用 [`mio-motion-transition`](./mio-motion-api.md#显隐组件试用)。Mio UI 随包提供 [Mio Motion](./mio-motion-api.md)，应用与组件共享一个引擎入口。[Slider](#滑块)、[Segmented](#分段器)、[Switch](#开关)、[Progress](#进度条) 和 [ProgressCircle](#环形进度条) 的自绘动效都已接入 Motion。升级时请移除 Slider 的 `motion-driver="legacy"`，默认自动选择执行路径。仍直接使用旧版 `mio-transition` 的应用请保留旧组件目录。
 
 ## 在本仓库开发
 
@@ -898,6 +898,34 @@ Switch 的 `frameRate` 只影响 App 自绘开关的原生跟手。实际 `motio
 
 在 Demo 顶部勾选「优先原生」后，先拖动「音量」，再切换「渐变与加粗」观察回退。取消「播放速度」的「文字标记」可试用系统等分刻度，重新勾选后恢复自绘标记。
 
+### 分段器
+
+[`mio-segmented`](../components/mio-segmented/types.ts) 在一组互斥选项中选择一个值。字符串同时用作标签和值。使用对象时，给每段一个稳定且唯一的字符串 `value`。
+
+```vue
+<template>
+  <mio-segmented v-model="period" :options="periods" shape="round" />
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { SegmentedOption } from '@/uni_modules/mio-ui/components/mio-segmented/types'
+
+const period = ref('week')
+const periods: SegmentedOption[] = [
+  { label: '按日', value: 'day' },
+  { label: '按周', value: 'week' },
+  { label: '按月', value: 'month', disabled: true }
+]
+</script>
+```
+
+- **选中与回写**　绑定值在选项中找不到时，控件暂时不选中任何项。此时可直接点击首项，或等选项恢复后按原值显示。空字符串也能作为选项值。省略 `modelValue` 时，组件自行保存选择，重排按值恢复，删除或禁用当前项后选择首个可用项。
+- **禁用与事件**　父级可以指定一个禁用项作为当前值。此时自绘滑块不能起拖，用户仍可点击其他可用项。整组禁用时停止交互。用户选中不同项时依次发出 `update:modelValue` 和 `change`，每次各一次。以父级最终回写为准。外部改值、切换材质和重排均不额外触发事件。
+- **图文与尺寸**　自绘支持 `small`、`medium`、`large`，对应段高 28、32、36px。旧的 `size="default"` 仍表示中档。默认横向铺满，`:block="false"` 按最宽项等分。图标可用 `icon` 或 `#icon="{ item, index, selected }"`，纯图标项将 `label` 设为空字符串。纵向使用 `vertical`，此时仅内容定宽的纯图标组可用胶囊形状。
+- **操作与反馈**　自绘可点击任一可用项，拖动从可见滑块开始，松手跳过禁用项。Web 同时支持鼠标主键。关闭 `hover` 只影响按压高亮，关闭 `elastic` 停止轨道拉伸，保留滑块触边压缩。`motion="essential"` 或系统减少动态效果保留跟手，去掉形变并直接落位。拖动跨档轻震由 `haptic` 独立控制，点选不震。
+- **系统控件**　iOS 26+ 可用 `use-native`。系统接管外观、手势和反馈，自绘偏好在[回退时](#玻璃滑块)生效。用[示例页](../pages/component/segmented.uvue)检查配置撤销、长标题和动态选项。
+
 ### 玻璃滑块
 
 `mio-slider` 和 [`mio-segmented`](../components/mio-segmented/types.ts) 都可以在 iOS 26+ 上开启玻璃滑块。两者默认关闭，仅接受 `glass.enabled`。玻璃只用在移动的把手或选中块上，固定使用 `regular`，关闭系统交互动效。位置、按压和落位仍由组件控制。自绘时，整组禁用或设备不支持玻璃都会显示普通滑块。
@@ -1308,6 +1336,12 @@ const local = ref<MioConfig>({ size: 'large', round: false, button: { disabled: 
 `createMio({ swipeAction: { divider: true, motion: 'essential', haptic: false } })` 设置[侧滑行](#侧滑操作)的默认偏好。`disabled`、`motion` 和 `haptic` 可以继承公共设置。`divider` 默认开启。局部 Provider 和实例可逐项覆盖，显式 `false` 有效。操作、全滑策略与加载状态由实例决定。
 
 `motion="essential"` 或系统减少动态效果保留直接跟手和越线变色，松手、确认和移除直接落位。支持轻震的平台默认在每次手势首次越线时提示一次。
+
+**Segmented 分段器**
+
+`createMio({ segmented: { size: 'medium', round: true, motion: 'essential', haptic: false } })` 设置[分段器](#分段器)的默认偏好。`size`、`round`、`disabled`、`motion`、`haptic` 可继承公共设置，`hover` 和 `elastic` 只在 `segmented` 下配置，默认开启。
+
+实例用 `shape="default"` 覆盖继承的胶囊形状。其他字段使用同名属性，显式 `false` 生效。撤销实例属性后恢复最近的局部配置，撤销局部配置后恢复应用偏好。方向、宽度布局、选项、绑定值、原生与玻璃开关由实例决定。
 
 **Divider 线条偏好**
 

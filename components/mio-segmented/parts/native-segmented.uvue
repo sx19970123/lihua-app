@@ -15,6 +15,7 @@ const emit = defineEmits<{
 const hostId = 'mio-segmented-native-' + getCurrentInstance()!.uid
 const naturalWidth = ref(0)
 const naturalHeight = ref(32)
+const selectionRevision = ref(0)
 const hostStyle = computed(() => ({
 	width: props.block ? '100%' : naturalWidth.value + 'px',
 	height: naturalHeight.value + 'px'
@@ -31,11 +32,11 @@ function measured(width: number, height: number) {
 	naturalHeight.value = height
 }
 
-/** 用户点选后同步当前模型，兼顾父级在回调中重设选项的情况。 */
+/** 和父级的回写合并为一次同步。若父级拒绝变更，仍需恢复系统控件的选中项。 */
 function selected(value: string) {
 	if (!mounted || !attached) return
 	emit('select', value)
-	nextTick(refresh)
+	selectionRevision.value++
 }
 
 /** 只处理当前宿主仍需要的字形，忽略卸载或换图后的迟到回调。 */
@@ -70,7 +71,8 @@ function mountControl() {
 	else emit('unavailable')
 }
 
-watch([() => props.items, () => props.icons, () => props.selected, () => props.disabled], refresh)
+watch([() => props.items, () => props.icons, () => props.selected, () => props.disabled, selectionRevision],
+	refresh, { flush: 'post' })
 onMounted(() => {
 	mounted = true
 	mountControl()

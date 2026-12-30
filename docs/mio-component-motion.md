@@ -54,6 +54,14 @@
 
 [移除](../components/mio-swipe-action/core/swipe-gear.ts)交给 `mio-collapse`。横向定格后从当前行高收至零，收到 `collapsed` 后完成 `remove()`，离页和卸载也会结算。行数据只由调用方更新。加载指示器仅在提交目标上挂载，旋转归 `mio-loading`，Android 原生按压由共享反馈处理。
 
+## Segmented 如何接管滑块
+
+[手势](../components/mio-segmented/core/segmented-gesture.ts)在触下时记录滑块边界，沿主轴越过 5px 且命中可见滑块后才接管。静止按住、垂直于主轴滚动都不会冻结原动画。手指移动直接写位移，松手按末速度预判最多 0.65 段，在可用项中找最近的目标。容器尺寸变化按段长比例换算位移和速度，继续拖动从当前触点算起。
+
+[落位](../components/mio-segmented/core/segmented-motion.ts)用独立的 Motion 数值轨道驱动[共享弹簧模型](../utils/mio/slider-motion.ts)。各实例共享帧请求，选中值在操作确定时就回传。弹簧收敛或经过 1 秒后结束。点选改向承接上一帧速度，取消手势回原位，离页或卸载释放输入、量测与播放。
+
+系统分段器保留 UIKit 动效。自绘普通与玻璃滑块共用一条轨道。必要动效或系统减少动态效果会停止在途播放，保留手指跟随与独立的轻震偏好，松手直接对齐目标。详见[分段器](./mio-ui.md#分段器)。
+
 ## 头像组如何分工
 
 | 位置 | 负责的内容 |

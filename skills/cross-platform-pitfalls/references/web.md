@@ -2,6 +2,12 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 纵向分段器禁用后仍挡住页面滚动
+
+2026-12-30，HBuilderV 5.41.2026122701-alpha，独立安装包，macOS 无头 Edge 159，375 × 844 模拟触摸。Web VDOM 下启用纵向排列再禁用整组，从当前项上滑 70px，页面滚动 0px。触摸回调虽已停止处理，选中项仍带有 `touch-action: pan-x`。
+
+[分段器](../../../components/mio-segmented/mio-segmented.uvue)仅在滑块可见、允许拖动且为纵向时给当前项添加该类。Web VDOM 和 Vapor 复测同样的手势，禁用时页面均滚动 55px，启用后仍能纵向选段。另有[内容宽度未就绪和单项禁用用例](../../../scripts/mio-tests/segmented.mjs)。移动 Safari 和 Android 浏览器真机待测。
+
 ## 按住菜单行时清空选项，退场只剩空面板
 
 2026-12-29，HBuilderV 5.41.2026122701-alpha，独立安装包，macOS 无头 Edge 159，375 × 790。打开有 3 行选项的 [ButtonMenu](../../../components/mio-button-menu/mio-button-menu.uvue)，用鼠标按住首行，再用 `splice(0)` 原地清空选项。只保留 `computed` 上一次计算结果时，Vapor 退场仍有 3 行，VDOM 从面板还高 156px、透明度仍为 1 的那一帧开始就只剩 0 行。直接赋值空数组或松开后再测容易漏掉。

@@ -39,37 +39,56 @@ export const createSegmentedLayout = (ctx : SegmentedContext) : SegmentedLayout 
 		const start = ctx.props.vertical ? rect.top : rect.left
 		if (!Number.isFinite(length) || length <= 0 || !Number.isFinite(start)) return
 		earliestValidId = id
-		ctx.segmentLength.value = length / count
+		const previous = ctx.segmentLength.value
+		const next = length / count
+		ctx.segmentLength.value = next
+		if (previous > 0 && next !== previous) {
+			ctx.gesture.rebase(next / previous)
+			ctx.motion.resize(next / previous)
+		}
 		ctx.groupStart = start
 		if (!ctx.ready.value && fitTimer == null) fitCells()
 	}
 
 	/** 清除旧的等宽约束，按自然宽度最大的段统一排版。 */
-	function fitCells() {
+	function fitCells(retry = true) {
 		if (fitTimer != null || ctx.owner == null || !ctx.items.value.length) return
 		ctx.cellW.value = 0
 		const id = ++fitId
-		// 查询未回调时释放占用，允许下次尺寸变化或触摸补测。
-		fitTimer = setTimeout(finishFit, 400)
+		const count = ctx.items.value.length
+		// 等待布局后只补测一次，仍不可用时等待尺寸变化或下次触摸。
+		function failed() {
+			if (id !== fitId) return
+			finishFit()
+			if (!retry || ctx.hidden.value) return
+			fitTimer = setTimeout(() => {
+				fitTimer = null
+				fitCells(false)
+			}, 32)
+		}
+		fitTimer = setTimeout(failed, 400)
 		nextTick(() => {
 			if (id !== fitId || ctx.owner == null) return
 			try {
 				const query = uni.createSelectorQuery().in(ctx.owner)?.selectAll('.mio-segmented-item')?.boundingClientRect()
-				if (query == null) { finishFit(); return }
+				if (query == null) return failed()
 				query.exec((ret : unknown[]) => {
 					if (id !== fitId) return
-					finishFit()
 					const rects = ret?.[0]
-					if (!Array.isArray(rects)) return
+					if (!Array.isArray(rects) || rects.length !== count) return failed()
 					let width = 0
-					for (const rect of rects) width = Math.max(width, readRectDimension(rect, 'width') ?? 0)
-					if (width <= 0) return
+					for (const rect of rects) {
+						const size = readRectDimension(rect, 'width')
+						if (size == null || size <= 0) return failed()
+						width = Math.max(width, size)
+					}
+					finishFit()
 					ctx.cellW.value = Math.ceil(width)
 					const revision = fitId
 					nextTick(() => { if (revision === fitId) measure() })
 				})
 			} catch {
-				if (id === fitId) finishFit()
+				failed()
 			}
 		})
 	}

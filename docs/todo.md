@@ -189,7 +189,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 ### 开发顺序与工期
 
-截至 2026-12-30，[第十批](./mio-component-polish.md#第十批-布局与导航)的 39 Card 与 [40 SwipeAction](./mio-component-polish.md#swipeaction-侧滑操作)已完成首轮打磨，下一项为 41 Segmented。[第八批](./mio-component-polish.md#第八批-弹层与提示)的面板与[第九批](./mio-component-polish.md#第九批-菜单与预览)的菜单继续组合联测。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
+截至 2026-12-30，[第十批](./mio-component-polish.md#第十批-布局与导航)的 39 Card、[40 SwipeAction](./mio-component-polish.md#swipeaction-侧滑操作) 与 [41 Segmented](./mio-component-polish.md#segmented-分段器) 已完成首轮打磨，下一项为 42 Steps。[第八批](./mio-component-polish.md#第八批-弹层与提示)的面板与[第九批](./mio-component-polish.md#第九批-菜单与预览)的菜单继续组合联测。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
 
 沿用原有 15 批编号。第 05 项 SpaceItem 已并入 Space，其余 59 项与 SwiperLayer、FloatingPanel、Collapse 一起验收。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
@@ -262,7 +262,7 @@ TagGroup 的改选通知和 Tabs 的轮播联动已补齐，[联动时的指示�
 - [ ] **列表与行内操作**（`list`、`list-item`、`switch`、`swipe-action`）核对长标题与右侧内容对齐、整行和内嵌操作的点击范围、原生与自绘开关的值和事件。
 - [ ] **选择与分组**（`checkbox`、`checkbox-group`、`radio`、`radio-group`、`tag`、`tag-group`、`tree`）核对独立与成组使用、选项增删、外部改值和只读状态。
 - [ ] **内容与布局**（`text`、`icon`、`badge`、`divider`、`space`、`avatar`、`avatar-group`）核对图文对齐、长内容换行、角标定位和图片失败回退。
-- [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`、`swiper-layer`）核对分段器原生与自绘切换、步骤条、联动页面和轮播视差。Tabs 和 Swiper 已联测长标题、换项、宽度变化和滑动折返，真机复测见[五端记录](./mio-component-polish.md#导航与翻页)。
+- [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`、`swiper-layer`）分段器已核对动态换项、横纵拖动、配置撤销和原生回退逻辑，真机待测系统与玻璃切换、滚动和轻震。继续核对步骤条、联动页面和轮播视差。Tabs 和 Swiper 已联测长标题、换项、宽度变化和滑动折返，真机复测见[五端记录](./mio-component-polish.md#导航与翻页)。
 - [ ] **日期与滚轮**（`calendar`、`time-picker`、`datetime-picker`、`wheel-picker`、`wheel-picker-view`）核对边界值、禁用项、联动更新和取消后的选值。
 - [ ] **弹层与提示**（`mask`、`modal`、`sheet`、`floating-panel`、`sheet-stack`、`tooltip`）核对多层开关、键盘避让、异步关闭、滚动接管和离页清理。
 - [ ] **菜单与预览**（`popover`、`popover-trigger`、`menu`、`button-menu`、`context-menu`）在独立工程核对按钮触发、长按预览、锚点定位、滑选取消、子菜单、异步返回和原生回退。

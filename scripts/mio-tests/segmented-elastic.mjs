@@ -7,8 +7,9 @@ import { mount } from './runtime.mjs'
 for (const vertical of [false, true]) {
     test((vertical ? '纵向' : '横向') + '分段器平移四分之一并拉伸，回弹可接管，关闭后保留压缩', async t => {
         t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+        t.mock.method(performance, 'now', () => Date.now())
         const { state, props, events } = await mount(t, 'segmented', { options: ['a', 'b', 'c'], vertical }, {
-            useFormFactor: () => ({ events: ref(0) })
+            onPageHide() {}, onPageShow() {}, useFormFactor: () => ({ events: ref(0) })
         }, {}, new Set(['MP-WEIXIN']))
         const { ctx, trackStyle, contentStyle } = state
         const translate = x => `translate${vertical ? 'Y' : 'X'}(${x}px)`

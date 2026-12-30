@@ -11,7 +11,7 @@
 							:root-style="dimGroup ? { opacity: 0.55 } : undefined"
 							:use-native="playNative" :glass="glassSupported ? { enabled: playGlass } : undefined"
 							:vertical="playVertical" :shape="playShapeTyped" :block="playBlock" :disabled="playDisabled" :hover="playHover" :elastic="playElastic"
-							@change="playChangeCount++" />
+							:motion="essential ? 'essential' : 'full'" :haptic="playHaptic" @change="playChangeCount++" />
 					</view>
 
 					<view class="demo-status-bar">
@@ -46,10 +46,38 @@
 								<mio-checkbox v-model:checked="playBlock" label="铺满宽度(block)" />
 								<mio-checkbox v-model:checked="playHover" label="按压高亮(hover)" />
 								<mio-checkbox v-model:checked="playElastic" label="轨道拉伸(elastic)" />
+								<mio-checkbox v-model:checked="essential" label="仅保留必要动效" />
+								<mio-checkbox v-model:checked="playHaptic" label="拖动跨档轻震" />
 								<mio-checkbox v-model:checked="playDisabled" label="全局禁用" />
 							</mio-space>
 						</view>
 					</view>
+				</mio-card>
+				<mio-card title="配置继承">
+					<mio-space direction="vertical" align="stretch" gap="md">
+						<mio-config-provider :config="inherit ? defaults : undefined">
+							<mio-segmented v-model="configured" :options="segOptions"
+								:size="overrideDefaults ? 'medium' : undefined" :shape="overrideDefaults ? 'default' : undefined"
+								:motion="overrideDefaults ? 'full' : undefined" :elastic="overrideDefaults ? true : undefined"
+								:hover="overrideDefaults ? true : undefined" :haptic="overrideDefaults ? true : undefined" />
+						</mio-config-provider>
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="inherit" label="局部配置" />
+							<mio-checkbox v-model:checked="overrideDefaults" label="实例覆盖" />
+						</mio-space>
+						<text class="demo-hint">局部使用大号胶囊，关闭按压高亮、弹性和轻震，松手直接落位。实例覆盖后恢复中号圆角与完整反馈。</text>
+					</mio-space>
+				</mio-card>
+				<mio-card title="动态选项" :extra="'change × ' + dynamicCount">
+					<mio-space direction="vertical" align="stretch" gap="md">
+						<mio-segmented v-model="dynamicValue" :options="dynamicOptions" @change="dynamicCount++" />
+						<text class="demo-hint">绑定值为「{{ dynamicValue }}」。移除已选项会暂时留空，恢复选项后按原值选中。</text>
+						<mio-space wrap gap="md">
+							<mio-checkbox v-model:checked="removeFirst" label="移除第一项" />
+							<mio-checkbox v-model:checked="reverseOrder" label="倒序" />
+							<mio-checkbox v-model:checked="longLabel" label="长标题" />
+						</mio-space>
+					</mio-space>
 				</mio-card>
 				<mio-card title="普通分段器尺寸">
 					<mio-space direction="vertical" gap="md" align="stretch">
@@ -58,7 +86,7 @@
 							<mio-segmented v-model="segSize" :options="segOptions" size="small" />
 						</view>
 						<view>
-							<text class="demo-prop-label">default · 高 32px · 字号 13px</text>
+							<text class="demo-prop-label">medium · 高 32px · 字号 13px</text>
 							<mio-segmented v-model="segSize" :options="segOptions" />
 						</view>
 						<view>
@@ -68,7 +96,7 @@
 					</mio-space>
 				</mio-card>
 				<mio-card title="胶囊形状与自定义图标槽">
-					<text class="demo-prop-label">shape="round" · small / default / large</text>
+					<text class="demo-prop-label">shape="round" · small / medium / large</text>
 					<mio-space direction="vertical" gap="sm" align="stretch">
 						<mio-segmented v-model="segRound" :options="segOptions" shape="round" size="small" />
 						<mio-segmented v-model="segRound" :options="segOptions" shape="round" />
@@ -97,13 +125,14 @@
 </template>
 
 <script setup lang="ts">
+	import type { MioConfig, MioSize } from '@/shared/mio/config/index'
 	import type { SegmentedOption } from '@/components/mio-segmented/types'
 	import type { TagGroupValue } from '@/components/mio-tag-group/types'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { isIOSAtLeast } from '@/utils/mio/components/platform'
 
 	const playOptionMode = ref<TagGroupValue>('text')
-	const playSize = ref<string>('default')
+	const playSize = ref<string>('medium')
 	const playShape = ref<string>('default')
 	const playVertical = ref(false)
 	const glassSupported = supportsGlass()
@@ -113,6 +142,8 @@
 	const playBlock = ref<boolean>(true)
 	const playHover = ref<boolean>(true)
 	const playElastic = ref<boolean>(true)
+	const essential = ref(false)
+	const playHaptic = ref(true)
 	const playDisabled = ref<boolean>(false)
 	const insetGroup = ref(false)
 	const dimGroup = ref(false)
@@ -127,7 +158,7 @@
 	]
 	const sizeOptions = [
 		{ label: 'small', value: 'small' },
-		{ label: 'default', value: 'default' },
+		{ label: 'medium', value: 'medium' },
 		{ label: 'large', value: 'large' }
 	]
 	const shapeOptions = [
@@ -135,7 +166,7 @@
 		{ label: '胶囊 round', value: 'round' }
 	]
 
-	const playSizeTyped = computed(() => playSize.value as 'small' | 'default' | 'large')
+	const playSizeTyped = computed(() => playSize.value as MioSize)
 	const playShapeTyped = computed(() => playShape.value as 'default' | 'round')
 
 	const playOptions = computed<SegmentedOption[]>(() => {
@@ -176,6 +207,23 @@
 	})
 
 	const segOptions = ['全部', '未读', '已读']
+	const inherit = ref(true)
+	const overrideDefaults = ref(false)
+	const configured = ref('未读')
+	const defaults: MioConfig = {
+		segmented: { size: 'large', round: true, motion: 'essential', hover: false, elastic: false, haptic: false }
+	}
+	const dynamicValue = ref('全部')
+	const dynamicCount = ref(0)
+	const removeFirst = ref(false)
+	const reverseOrder = ref(false)
+	const longLabel = ref(false)
+	const dynamicOptions = computed(() => {
+		const options = segOptions.slice(removeFirst.value ? 1 : 0).map(value => ({
+			value, label: longLabel.value && value === '未读' ? '未读且需要我处理的工作通知' : value
+		}))
+		return reverseOrder.value ? options.reverse() : options
+	})
 	const segSize = ref<string>('全部')
 	const segRound = ref<string>('全部')
 	const segSlot = ref<string>('全部')
@@ -189,7 +237,7 @@
 	@import './demo-common.scss';
 
 	.seg-demo-inset {
-		padding: 0 16px;
+		padding: 0 var(--mio-gap-lg);
 	}
 
 	.segmented-preview-stage {
@@ -201,7 +249,7 @@
 	}
 
 	.seg-slot-icon {
-		font-size: 18px;
+		font-size: var(--mio-icon-base);
 		color: var(--mio-secondary-color);
 	}
 

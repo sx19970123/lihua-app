@@ -1,48 +1,75 @@
-// 分段器·运动：滑块视觉位置、落位弹簧与提交选中
+import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
+import { createSliderMotion } from '@/utils/mio/slider-motion'
 import type { SegmentedContext } from '../segmented-context'
 
-export type SegmentedMotion = {
-	// 当前视觉位置（手势抢断/弹簧起点取值用）
-	visualOffset : () => number
-	// 提交选中：弹簧滑到位 + 对外回传（值未变不 emit）
-	commit : (idx : number, velPxPerS ?: number, notify ?: boolean) => void
-}
+const SETTLE_LIMIT_MS = 1000
 
-export const createSegmentedMotion = (ctx : SegmentedContext) : SegmentedMotion => {
-	// 当前视觉位置（手势抢断/弹簧起点取值用）
-	const visualOffset = () : number => ctx.dragOffset.value != null ? ctx.dragOffset.value : (ctx.animatedFrame.value != null ? ctx.animatedFrame.value.raw : Math.max(0, ctx.index.value) * ctx.segmentLength.value)
+/** 各实例独立取消，弹簧按 Motion 共享时钟经过的毫秒数采样。 */
+export function createSegmentedMotion(ctx: SegmentedContext) {
+	const track = createNumberTrack()
+	const spring = createSliderMotion({
+		stiffness: 300, damping: 27, compressionRatio: 0.32, maxCompressionRatio: 0.14
+	}, {
+		cancel: track.cancel,
+		play(render, done) {
+			track.play(SETTLE_LIMIT_MS, elapsed => {
+				if (!render(elapsed) && elapsed < SETTLE_LIMIT_MS) return
+				track.cancel()
+				done?.()
+			})
+		}
+	})
 
-	const springDone = () : void => { ctx.animatedFrame.value = null }
+	/** 手势接管或动画改向时，优先取当前物理位置。 */
+	function visualOffset(): number {
+		return ctx.dragOffset.value ?? ctx.animatedFrame.value?.raw ?? Math.max(0, ctx.index.value) * ctx.segmentLength.value
+	}
 
-	// 提交选中：弹簧滑到位 + 对外回传（值未变不 emit）
-	const commit = (idx : number, velPxPerS ?: number, notify : boolean = true) => {
-		// 点选改向时承接这一帧的惯性；拖动松手或取消则使用手势给出的速度（可为 0）。
-		const velocity = velPxPerS ?? ctx.animatedFrame.value?.velocity ?? 0
-		ctx.springCtl.cancel()
-		const previousValue = ctx.selection.valueAt(ctx.index.value)
-		const from = visualOffset()
-		// 只有越界松手才带动轨道回弹，点选和普通甩动保留撞边压缩。
-		const travel = (ctx.items.value.length - 1) * ctx.segmentLength.value
+	/** 释放当前帧，静止时位置直接由选中段决定。 */
+	function stop() {
+		spring.cancel()
+		ctx.animatedFrame.value = null
+	}
+
+	/** 仅越界拖动松手时带动轨道，普通点选和快速甩动沿用滑块撞边压缩。 */
+	function settle(from: number, velocity: number, pulled: boolean) {
+		const length = ctx.segmentLength.value
+		const to = ctx.index.value * length
+		if (ctx.hidden.value || ctx.config.essential.value || ctx.index.value < 0 || length <= 0 ||
+			(Math.abs(to - from) < 0.5 && velocity === 0)) return stop()
+		const travel = (ctx.items.value.length - 1) * length
 		const edge = from < 0 ? -1 : from > travel ? 1 : 0
-		let releasing = edge !== 0 && (ctx.dragOffset.value != null || ctx.animatedFrame.value?.elasticRelease === true)
-		const to = Math.max(0, idx) * ctx.segmentLength.value
+		let releasing = pulled && edge !== 0
+		spring.run({ from, distance: to - from, velocity, travel, thumbLength: length }, frame => {
+			if (releasing && (frame.raw - frame.position) * edge <= 0) releasing = false
+			ctx.animatedFrame.value = releasing ? { ...frame, elasticRelease: true } : frame
+		}, stop)
+	}
+
+	/** 松手带入手势速度，点选继承上一帧的速度。仅用户选中不同的值才回传。 */
+	function commit(idx: number, velPxPerS?: number, notify = true) {
+		const previous = ctx.selection.valueAt(ctx.index.value)
+		const from = visualOffset()
+		const frame = ctx.animatedFrame.value
+		const pulled = ctx.dragOffset.value != null || frame?.elasticRelease === true
 		ctx.index.value = idx
 		ctx.dragOffset.value = null
-		if (ctx.segmentLength.value > 0 && (Math.abs(to - from) >= 0.5 || velocity !== 0)) {
-			const length = ctx.segmentLength.value
-			ctx.springCtl.run({ from, distance: to - from, velocity,
-				travel, thumbLength: length }, frame => {
-				if (releasing && (frame.raw - frame.position) * edge <= 0) releasing = false
-				ctx.animatedFrame.value = releasing ? { ...frame, elasticRelease: true } : frame
-			}, springDone)
-		} else {
-			ctx.animatedFrame.value = null
-		}
-		const v = ctx.selection.valueAt(idx)
-		if (notify && v != null && v !== previousValue) {
-			ctx.emit('update:modelValue', v)
-			ctx.emit('change', v)
+		if (previous == null) stop()
+		else settle(from, velPxPerS ?? frame?.velocity ?? 0, pulled)
+		const value = ctx.selection.valueAt(idx)
+		if (notify && value != null && value !== previous) {
+			ctx.emit('update:modelValue', value)
+			ctx.emit('change', value)
 		}
 	}
-	return { visualOffset, commit }
+
+	/** 段长变化时，位置和速度一起换算到新的像素坐标。 */
+	function resize(ratio: number) {
+		const frame = ctx.animatedFrame.value
+		if (frame) settle(frame.raw * ratio, frame.velocity * ratio, frame.elasticRelease === true)
+	}
+
+	return { visualOffset, commit, resize, stop, project: spring.project }
 }
+
+export type SegmentedMotion = ReturnType<typeof createSegmentedMotion>

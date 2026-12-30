@@ -282,3 +282,12 @@ const swipeDivider: boolean | undefined = swipeAction.get('divider')
 const swipeMotion: 'full' | 'essential' | undefined = swipeAction.get('motion')
 // @ts-expect-error 操作集合由行实例提供
 swipeAction.get('actions')
+
+const segmented = useMioComponentConfig('segmented')
+const segmentedSize: 'small' | 'medium' | 'large' | undefined = segmented.get('size')
+const segmentedElastic: boolean | undefined = segmented.get('elastic')
+const segmentedHaptic: boolean | undefined = segmented.get('haptic')
+// @ts-expect-error 材质由实例传入
+segmented.get('glass')
+// @ts-expect-error 方向由实例决定
+segmented.get('vertical')

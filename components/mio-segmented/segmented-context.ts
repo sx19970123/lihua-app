@@ -1,7 +1,7 @@
-// 分段器各职责模块共用的上下文：属性与事件、响应式状态与烘焙类、组件实例，以及跨模块读写的普通状态。
-// 实例按依赖顺序组装，职责模块共享上下文。
+// 分段器共享选项、布局和输入状态。按依赖顺序组装各模块。
 import { computed, onBeforeUpdate, ref } from 'vue'
 import type { ComponentPublicInstance, ComputedRef, Ref } from 'vue'
+import { useSegmentedConfig } from './core/segmented-config'
 import { createSegmentedTap } from './core/segmented-tap'
 import { createSegmentedGesture } from './core/segmented-gesture'
 import { createSegmentedMotion } from './core/segmented-motion'
@@ -13,12 +13,12 @@ import type { SegmentedMotion } from './core/segmented-motion'
 import type { SegmentedSelection } from './core/segmented-selection'
 import type { SegmentedTap } from './core/segmented-tap'
 import { rubber } from '@/utils/mio/damping'
-import { createSliderMotion, type SliderFrame } from '@/utils/mio/slider-motion'
+import type { SliderFrame } from '@/utils/mio/slider-motion'
 
 import type { SegmentedEmit, SegmentedOption, SegmentedProps, SegItem } from './types'
 
 // 入口已为以下属性设置默认值。
-type ResolvedSegmentedProps = SegmentedProps & Required<Pick<SegmentedProps, 'block' | 'hover' | 'elastic'>>
+type ResolvedSegmentedProps = SegmentedProps & Required<Pick<SegmentedProps, 'block'>>
 
 const FOLLOW_RATIO = 0.25
 
@@ -32,13 +32,14 @@ export type SegmentedContext = {
 	// 组件实例（段位量测用）
 	owner : ComponentPublicInstance | null
 	// ---- 响应式状态 ----
-	// 选项归一（烘焙源）
+	// 归一后的选项快照
 	items : ComputedRef<SegItem[]>
-	// 选中索引（单一响应式真源：滑块位置和文字选中态同源）
+	// 滑块和文字共用选中索引，-1 表示未选中。
 	index : Ref<number>
 	// 胶囊形态 / 全局禁用 / 占满父容器宽度
 	isRound : ComputedRef<boolean>
-	isDisabledAll : ComputedRef<boolean>
+	config : ReturnType<typeof useSegmentedConfig>
+	canDrag : ComputedRef<boolean>
 	isBlock : ComputedRef<boolean>
 	// 内容宽模式：段位先按自然宽排版，量到最宽者后统一等宽；量到之前滑块不显示
 	cellW : Ref<number>
@@ -73,10 +74,11 @@ export type SegmentedContext = {
 	// ---- 跨模块读写的普通状态：只能经 ctx.xxx 读写，不能解构出来 ----
 	// 当前跟踪的触点标识；null=没有。标识由系统分配、可为任意整数（iOS Safari 为负数），不能拿具体数值表示「没有」
 	dragTouchId : number | null
+	// 本次按压被取消或发生拖动时拦截紧随其后的点击。
+	blockTap : boolean
 	// 组主轴起点（页面可显示区域坐标），判触点是否落在滑块上
 	groupStart : number | null
-	// 滑块落位的物理弹簧
-	springCtl : ReturnType<typeof createSliderMotion>
+	hidden : Readonly<Ref<boolean>>
 	// ---- 组装时挂上的模块 ----
 	selection : SegmentedSelection
 	layout : SegmentedLayout
@@ -85,18 +87,24 @@ export type SegmentedContext = {
 	tap : SegmentedTap
 }
 
-export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : SegmentedEmit, owner : ComponentPublicInstance | null) : SegmentedContext => {
-	// 选项归一（烘焙源）
-	const items = computed<SegItem[]>(() => {
-		return (props.options ?? []).map((o : string | SegmentedOption) : SegItem => {
+export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : SegmentedEmit, owner : ComponentPublicInstance | null,
+	hidden: Readonly<Ref<boolean>>) : SegmentedContext => {
+	// 图文和禁用状态共用一份选项快照。
+	const items = computed<SegItem[]>(previous => {
+		const next = (props.options ?? []).map((o : string | SegmentedOption) : SegItem => {
 			if (typeof o === 'string') {
 				return { label: o, value: o, disabled: false, icon: '' }
 			}
 			return { label: o.label, value: o.value, disabled: o.disabled === true, icon: o.icon ?? '' }
 		})
+		// 父级重建等价数组时，保持手势、量测和原生快照。
+		if (previous?.length === next.length && next.every((item, i) => {
+			const old = previous[i]
+			return old.value === item.value && old.disabled === item.disabled && old.label === item.label && old.icon === item.icon
+		})) return previous
+		return next
 	})
 
-	// 选中索引（单一响应式真源：滑块位置和文字选中态同源）
 	const index = ref<number>(-1)
 
 	// 图标区在任一选项带图标或页面提供图标插槽时显示；纯图标要求每项都有图标且没有标签。
@@ -108,17 +116,22 @@ export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : Se
 		return items.value.length > 0 && items.value.every(item =>
 			item.label === '' && (item.icon !== '' || hasIconSlot.value))
 	})
+	const config = useSegmentedConfig(props)
 	const isBlock = computed<boolean>(() => props.block)
 	// 纵向胶囊仅用于按内容定宽的纯图标组。
-	const isRound = computed(() => props.shape === 'round'
+	const isRound = computed(() => config.round.value
 		&& (!props.vertical || (!isBlock.value && iconOnly.value)))
-	const isDisabledAll = computed<boolean>(() => props.disabled === true)
-	const isSmall = computed<boolean>(() => props.size === 'small')
-	const isLarge = computed<boolean>(() => props.size === 'large')
+
+	const isSmall = computed<boolean>(() => config.size.value === 'small')
+	const isLarge = computed<boolean>(() => config.size.value === 'large')
 
 	// 内容宽模式：段位先按自然宽排版，量到最宽者后统一等宽；量到之前滑块不显示
+	const segmentLength = ref(0)
 	const cellW = ref<number>(0)
 	const ready = computed<boolean>(() => props.vertical || isBlock.value || cellW.value > 0)
+	// Web 滚动策略、微信 WXS 与手势命中只为可见且可操作的滑块保留拖动。
+	const canDrag = computed(() => !hidden.value && !config.disabled.value && ready.value && segmentLength.value > 0
+		&& items.value.length > 1 && items.value[index.value]?.disabled === false)
 	const cellStyle = computed<{ width ?: string }>(() => {
 		return (!props.vertical && !isBlock.value && cellW.value > 0) ? { width: cellW.value + 'px' } : {}
 	})
@@ -128,10 +141,10 @@ export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : Se
 		const direction = props.vertical ? 'mio-segmented-row--vertical' : ''
 		return isBlock.value ? direction : direction + ' mio-segmented-row--hug'
 	})
-	// 尺寸档落段位（内距直构；default 档走基类）
+	// 段位高度由尺寸档确定，中档沿用基类。
 	const itemCls = computed<string>(() => {
-		let cls = props.size === 'small' ? 'mio-segmented-item--small'
-			: (props.size === 'large' ? 'mio-segmented-item--large' : '')
+		let cls = isSmall.value ? 'mio-segmented-item--small'
+			: (isLarge.value ? 'mio-segmented-item--large' : '')
 		if (props.vertical || !isBlock.value) {
 			cls += (cls === '' ? '' : ' ') + 'mio-segmented-item--hug'
 		}
@@ -141,13 +154,10 @@ export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : Se
 	const iconCls = computed<string>(() => (isSmall.value ? 'mio-segmented-icon-sm' : isLarge.value ? 'mio-segmented-icon-lg' : ''))
 	const pointerCls = computed<string>(() => 'mio-segmented-pointer'
 		+ (isRound.value ? ' mio-segmented-pointer--round' : '')
-		+ (ready.value && index.value >= 0 ? '' : ' mio-segmented-pointer-hide'))
+		+ (ready.value && segmentLength.value > 0 && index.value >= 0 ? '' : ' mio-segmented-pointer-hide'))
 
-	// 滑块位移：拖动 dragOffset 1:1 跟手 / 弹簧 animatedFrame 逐帧 / 稳态=index×segmentLength（全 JS 驱动，走 :style 绑定）；
-	const segmentLength = ref<number>(0)
 	const dragOffset = ref<number | null>(null)
 	const animatedFrame = ref<SegmentedFrame | null>(null)
-	const springCtl = createSliderMotion({ stiffness: 300, damping: 27, compressionRatio: 0.32, maxCompressionRatio: 0.14 })
 	// 滑块、按压高亮与涟漪共享同一段的尺寸和偏移。
 	const segmentStyle = (offset : number, scale : number = 1, cross : number = 1) : SegmentedTransformStyle => {
 		const count = items.value.length
@@ -163,11 +173,11 @@ export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : Se
 		const length = segmentLength.value
 		const end = Math.max(0, items.value.length - 1) * length
 		const frame = dragOffset.value == null && animatedFrame.value != null ? animatedFrame.value
-			: springCtl.project(dragOffset.value ?? Math.max(0, index.value) * length, end, length)
+			: motion.project(dragOffset.value ?? Math.max(0, index.value) * length, end, length)
 		// 手势已做一次线性阻尼。只对视觉位移限幅，保留原始弹簧速度与选段投影。
 		const over = frame.raw - frame.position
 		const limit = Math.min(14, length * 0.25)
-		const elastic = props.elastic && (dragOffset.value != null || animatedFrame.value?.elasticRelease === true)
+		const elastic = config.elastic.value && (dragOffset.value != null || animatedFrame.value?.elasticRelease === true)
 		const extra = elastic ? rubber(Math.abs(over), limit, 1) : 0
 		// 越界量的 1/4 带动整体平移，剩余部分只延伸受力端。
 		const pull = extra > 0 ? Math.sign(over) * extra : 0
@@ -209,7 +219,7 @@ export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : Se
 	const feedbackStyleAt = (index : number) : SegmentedTransformStyle => segmentStyle(Math.max(0, index) * segmentLength.value)
 	const ghostStyle = computed<SegmentedTransformStyle>(() => feedbackStyleAt(pressIdx.value))
 
-	const isItemDisabled = (item : SegItem) => item.disabled || isDisabledAll.value
+	const isItemDisabled = (item : SegItem) => item.disabled || config.disabled.value
 	const labelCls = computed<string[]>(() => {
 		const sizeClass = isSmall.value ? 'mio-segmented-label-sm ' : isLarge.value ? 'mio-segmented-label-lg ' : ''
 		return items.value.map((item, i) => {
@@ -235,7 +245,8 @@ export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : Se
 		items,
 		index,
 		isRound,
-		isDisabledAll,
+		config,
+		canDrag,
 		isBlock,
 		cellW,
 		ready,
@@ -261,8 +272,9 @@ export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : Se
 		glyphCls,
 		groupEl,
 		dragTouchId : null,
+		blockTap: false,
 		groupStart : null,
-		springCtl,
+		hidden,
 
 		get selection() : SegmentedSelection { return selection },
 
@@ -275,6 +287,8 @@ export const createSegmentedContext = (props : ResolvedSegmentedProps, emit : Se
 		get tap() : SegmentedTap { return tap }
 	}
 	const selection = createSegmentedSelection(ctx)
+	// 初次渲染就把最终选中项交给系统控件。
+	index.value = selection.resolve()
 	const layout = createSegmentedLayout(ctx)
 	const motion = createSegmentedMotion(ctx)
 	const gesture = createSegmentedGesture(ctx)

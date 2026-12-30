@@ -1,4 +1,5 @@
 <template>
+	<!-- 第三级。系统控件与玻璃只在 iOS 挂载，微信由 WXS 协调页面滚动。 -->
 	<!-- #ifdef MP-WEIXIN -->
 	<view class="mio-segmented" :class="[rootCls, props.rootClass]" :style="resolvedRootStyle"
 		:data-axis="guardAxis" :data-slop="DRAG_SLOP" data-thumb=".mio-segmented-plain-thumb" :data-margin="THUMB_HIT_MARGIN"
@@ -8,7 +9,7 @@
 	<view class="mio-segmented" :class="[rootCls, props.rootClass]" :style="resolvedRootStyle">
 	<!-- #endif -->
 		<!-- #ifdef APP-IOS -->
-		<native-segmented v-if="nativeActive" :items="items" :icons="nativeIcons ?? []" :selected="index" :disabled="!!props.disabled"
+		<native-segmented v-if="nativeActive" :items="items" :icons="nativeIcons ?? []" :selected="index" :disabled="effectiveDisabled"
 			:block="props.block" @select="onNativeSelect" @unavailable="nativeFailed = true" />
 		<!-- #endif -->
 		<!-- 按形状重建轨道，让 App 端重新应用对应的圆角。 -->
@@ -20,10 +21,10 @@
 				:class="isRound ? 'mio-segmented-track-round' : 'mio-segmented-track-default'" />
 			<view ref="groupEl" class="mio-segmented-group">
 				<!-- 按压高亮：与滑块同形同位，层序在滑块下 -->
-				<view v-if="showPressGhost && pressIdx >= 0 && ready" class="mio-segmented-ghost mio-segmented-pressed"
+				<view v-if="effectiveHover && pressIdx >= 0 && ready" class="mio-segmented-ghost mio-segmented-pressed"
 					:class="[layerLayout, isRound ? 'mio-segmented-ghost--round' : '']" :style="ghostStyle" />
 				<!-- #ifdef APP-ANDROID -->
-				<template v-if="hover && !disabled && ready">
+				<template v-if="effectiveHover && !effectiveDisabled && ready">
 					<view v-for="(opt, i) in items" :key="opt.value" class="mio-segmented-ghost mio-segmented-ripple"
 						:class="[layerLayout, isRound ? 'mio-segmented-ghost--round' : '']" :style="feedbackStyleAt(i)">
 						<view :id="pressLayerId(i.toString())" :flatten="false" class="mio-drawable-ripple-layer" />
@@ -38,8 +39,9 @@
 				<view v-if="!glassActive" class="mio-segmented-plain-thumb" :class="[pointerCls, layerLayout]" :style="pointerStyle" />
 				<!-- 内容层：层序在滑块上，兼触区 -->
 				<view class="mio-segmented-row" :class="rowCls">
-					<view v-for="(opt, i) in items" :key="opt.value" class="mio-segmented-item" :class="[itemCls, vertical && index === i ? 'mio-segmented-drag-vertical' : '']"
-						:style="cellStyle" @touchstart="onFeedbackTouchStart($event, i)" @click="onItemTap(i)">
+					<view v-for="(opt, i) in items" :key="opt.value" class="mio-segmented-item"
+						:class="[itemCls, vertical && canDrag && index === i ? 'mio-segmented-drag-vertical' : '']"
+						:style="cellStyle" @touchstart="onFeedbackTouchStart($event, i)" @pointerdown="onPointerDown($event, i)" @click="onItemTap(i)">
 						<!-- 图标槽：icon 字段兜底，或 #icon 插槽按段自定义 -->
 						<view v-if="hasIcon" class="mio-segmented-icon" :class="iconCls" :style="contentStyle">
 							<slot name="icon" :item="opt" :index="i" :selected="index === i">
@@ -56,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 	import { supportsGlass } from '@/utils/mio/components/glass'
@@ -77,11 +80,9 @@
 
 	defineOptions({ externalClasses: ['root-class'] })
 
-	// 可选布尔属性不传即为 false，默认开的开关须在 withDefaults 里显式给
+	// 省略的布尔偏好交给配置解析，铺满宽度只由实例决定。
 	const props = withDefaults(defineProps<SegmentedProps>(), {
-		block : true,
-		hover : true,
-		elastic : true
+		block: true, disabled: undefined, hover: undefined, elastic: undefined, haptic: undefined
 	})
 
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
@@ -95,10 +96,9 @@
 
 	// 组件实例（段位量测用）
 	const owner = getCurrentInstance()?.proxy ?? null
-
-
-	// 共享状态与各职责模块：模块之间只经 ctx 互调
-	const ctx = createSegmentedContext(props, emit, owner)
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const ctx = createSegmentedContext(props, emit, owner, hidden)
+	const { disabled: effectiveDisabled, hover: effectiveHover, size: effectiveSize } = ctx.config
 
 	// #ifdef APP-IOS
 	const nativeFailed = ref(false)
@@ -124,7 +124,7 @@
 	// 回调携带选项值，选项重排时仍能定位到对应项。
 	function onNativeSelect(value: string) {
 		const i = ctx.selection.indexOfValue(value)
-		if (nativeActive.value && !props.disabled && i >= 0 && !ctx.items.value[i].disabled && i !== ctx.index.value) {
+		if (!hidden.value && nativeActive.value && !effectiveDisabled.value && i >= 0 && !ctx.items.value[i].disabled && i !== ctx.index.value) {
 			ctx.motion.commit(i)
 		}
 	}
@@ -133,31 +133,32 @@
 	const nativeActive = computed(() => false)
 	// #endif
 	const glassSupported = computed(supportsGlass)
-	const glassActive = computed(() => !nativeActive.value && !props.disabled && props.glass?.enabled === true && glassSupported.value)
+	const glassActive = computed(() => !nativeActive.value && !effectiveDisabled.value && props.glass?.enabled === true && glassSupported.value)
 
-	const press = usePressFeedback({ type: 'surface', disabled: () => !props.hover || ctx.isDisabledAll.value })
-	const { pressed: showPressGhost, layerId: pressLayerId } = press
+	const press = usePressFeedback({
+		type: 'surface', disabled: () => hidden.value || !effectiveHover.value || effectiveDisabled.value,
+		onFeedback: phase => { if (phase !== 'start') ctx.pressIdx.value = -1 }
+	})
+	const { layerId: pressLayerId } = press
 
-	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { items, index, isRound, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon, pointerCls, trackStyle, contentStyle, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
-	const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
+	const { items, index, isRound, groupEl, cellStyle, rootCls, rowCls, itemCls, iconCls, hasIcon,
+		pointerCls, trackStyle, contentStyle, pointerStyle, ghostStyle, labelCls, glyphCls } = ctx
+	const { onPointerDown, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = ctx.gesture
 	const { onItemTouchStart, onItemTap } = ctx.tap
 
-	const { ready, pressIdx, feedbackStyleAt } = ctx
+	const { ready, canDrag, pressIdx, feedbackStyleAt } = ctx
 	// #ifdef MP-WEIXIN
 	// 只有可拖动的滑块才参与滚动拦截。
-	const guardAxis = computed(() => props.disabled || !ready.value || index.value < 0 || items.value.length < 2
-		? '' : props.vertical ? 'y' : 'x')
+	const guardAxis = computed(() => !canDrag.value ? '' : props.vertical ? 'y' : 'x')
 	// #endif
 	const trackKey = computed(() => (props.vertical ? 'v' : 'h') + (isRound.value ? '-round' : '-default'))
 	const layerLayout = computed(() => props.vertical ? 'mio-segmented-layer-vertical' : 'mio-segmented-layer-horizontal')
-	watch([ctx.items, trackKey], press.cancel)
 
 	// 按压影子和原生波纹共用段位的反馈范围。
 	function onFeedbackTouchStart(event: UniTouchEvent, itemIndex: number) {
 		const item = items.value[itemIndex]
 		if (itemIndex === index.value || item == null || item.disabled || !ready.value) return
-		if (press.start(event, itemIndex.toString()) && showPressGhost.value) onItemTouchStart(itemIndex)
+		if (press.start(event, itemIndex.toString()) && press.pressed.value) onItemTouchStart(itemIndex)
 	}
 
 	// 滑动时先取消按压高亮，再由分段器处理滑块手势。
@@ -178,72 +179,73 @@
 		onTouchCancel(event)
 	}
 
-	const selectedIndex = (value = props.modelValue) => {
-		const idx = ctx.selection.indexOfValue(value)
-		if (idx >= 0 && (props.modelValue != null || !ctx.items.value[idx].disabled)) return idx
-		return ctx.items.value.findIndex(item => !item.disabled)
-	}
-
-	// 等父级处理完本次选择，再对齐最终值。正常接收 v-model 时沿用当前弹簧。
+	// 父级回写后、渲染子控件前对齐最终值。正常接收 v-model 时沿用当前弹簧。
 	watch([() => props.modelValue, ctx.index], ([value], [previous]) => {
 		if (value == null && value === previous) return
-		const idx = selectedIndex()
+		const idx = ctx.selection.resolve()
 		if (idx === ctx.index.value && (value === previous || ctx.dragTouchId == null)) return
 		press.cancel()
 		// 先以当前画面为起点改向，再清理触点，避免正在拖动时跳回旧段位。
 		ctx.motion.commit(idx, undefined, false)
 		onTouchCancel(undefined, false)
-	}, { flush: 'post' })
-	watch(ctx.isDisabledAll, (disabled) => { if (disabled) onTouchCancel() })
+	})
+	watch(effectiveDisabled, (disabled) => { if (disabled) onTouchCancel() })
+
+	watch(ctx.config.essential, essential => {
+		if (!essential) return
+		ctx.motion.stop()
+		ctx.gesture.rebase()
+	})
 
 	let layoutRevision = 0
-	const resettle = (idx: number = selectedIndex()) => {
-		const revision = ++layoutRevision
+	// 重排、离页与卸载时撤销尚未完成的输入、动画和量测。
+	const suspend = () => {
+		layoutRevision++
+		press.cancel()
 		ctx.layout.invalidate()
 		onTouchCancel(undefined, false)
-		ctx.springCtl.cancel()
-		ctx.animatedFrame.value = null
+		ctx.motion.stop()
+	}
+	// 从静止状态重新对齐选中值与实际段长。
+	const resettle = (idx: number = ctx.selection.resolve()) => {
+		suspend()
+		const revision = layoutRevision
 		ctx.index.value = idx
 		ctx.segmentLength.value = 0
+		// 后台换项也要清掉旧宽度，回到页面时再按自然宽度量测。
+		ctx.cellW.value = 0
 		ctx.groupStart = null
 		nextTick(() => {
-			if (revision !== layoutRevision || nativeActive.value) return
-			if (ctx.isBlock.value || props.vertical) {
-				ctx.cellW.value = 0
-				ctx.layout.measure()
-			} else {
-				ctx.layout.fitCells()
-			}
+			if (revision !== layoutRevision || nativeActive.value || hidden.value) return
+			if (ctx.ready.value) ctx.layout.measure()
+			else ctx.layout.fitCells()
 		})
 	}
-	watch(ctx.items, (_items, previous) => {
-		const value = props.modelValue ?? previous[ctx.index.value]?.value
-		resettle(selectedIndex(value))
+	watch(ctx.items, (items, previous) => {
+		if (ctx.selection.needsLayout(items, previous)) resettle(ctx.selection.resolve(previous[ctx.index.value]?.value))
 	})
 	// 仅布局或外观变化时，沿用当前选项，包括未绑定 v-model 的用法。
-	watch([nativeActive, trackKey, () => props.size, ctx.isBlock, ctx.hasIconSlot], () => {
-		press.cancel()
-		resettle(props.modelValue == null && ctx.index.value >= 0 ? ctx.index.value : selectedIndex())
+	watch([nativeActive, trackKey, effectiveSize, ctx.isBlock, ctx.hasIconSlot], () => {
+		resettle(props.modelValue == null && ctx.index.value >= 0 ? ctx.index.value : ctx.selection.resolve())
 	})
 	const formFactor = useFormFactor()
-	const measurePlain = () => { if (!nativeActive.value) ctx.layout.measure() }
+	// 返回页面时重新读取容器位置，后台改值只同步选中状态。
+	const measurePlain = () => { if (!hidden.value && !nativeActive.value) ctx.layout.measure() }
+	watch(hidden, value => { if (value) suspend(); else measurePlain() }, { flush: 'sync' })
 	watch([() => props.rootClass, resolvedRootStyle], measurePlain, { deep: true, flush: 'post' })
 	watch(formFactor.events, measurePlain, { flush: 'post' })
 	let stopObserving : (() => void) | null = null
-	watch(groupEl, (element) => {
+	watch([groupEl, hidden], ([element, inactive]) => {
 		stopObserving?.()
-		stopObserving = element == null ? null : observeElementSize(element, () => {
-			if (groupEl.value === element) ctx.layout.measure()
+		stopObserving = inactive || element == null ? null : observeElementSize(element, () => {
+			if (groupEl.value === element) measurePlain()
 		})
 	}, { flush: 'post' })
 
-	onMounted(() => resettle())
-	onUnmounted(() => {
-		layoutRevision++
-		onTouchCancel(undefined, false)
+	onMounted(() => resettle(ctx.index.value))
+	onBeforeUnmount(() => {
 		stopObserving?.()
-		ctx.layout.invalidate()
-		ctx.springCtl.cancel()
+		suspend()
 	})
 </script>
 
@@ -331,6 +333,7 @@
 
 	/* #ifdef WEB */
 	.mio-segmented-drag-vertical { touch-action: pan-x; }
+	.mio-segmented-track { user-select: none; }
 	/* #endif */
 
 	.mio-segmented-row--hug {
