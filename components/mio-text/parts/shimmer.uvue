@@ -27,6 +27,8 @@
 	const props = defineProps<MotionLineProps & {
 		/** 文字渐变使用十六进制色。其他颜色保留原样显示。 */
 		color?: string
+		/** 扫光结束后停留的毫秒数。 */
+		interval?: number
 	}>()
 	const label = shallowRef<UniElement | null>(null)
 	const surface = shallowRef<UniElement | null>(null)
@@ -36,15 +38,24 @@
 	const { viewport, sample, content, lineWidth, ready, overflows, measuring, measureStyle, measure, config } =
 		useMotionLine(props, () => canShine.value)
 	const fits = computed(() => ready.value && !overflows.value)
-	// 光带的行程取实际字宽。超宽时还原正文宽度和自然换行。
+	// iOS 恢复字形位图时，切换到整行宽度会拉伸旧字形。用横排容器对齐，停播只撤销光带。
 	const placement = computed(() => {
+		// #ifndef APP-IOS
 		if (!fits.value) return 'mio-text-full'
+		// #endif
 		if (props.alignClass === 'mio-text-center') return 'mio-text-ink-center'
 		return props.alignClass === 'mio-text-end' ? 'mio-text-ink-end' : 'mio-text-ink-start'
 	})
 	const textClass = computed(() => [props.fontClass, props.decorationClass, props.alignClass,
-		fits.value ? 'mio-text-line' : 'mio-text-static', props.selectable ? 'mio-text-selectable' : ''])
+		// #ifdef APP-IOS
+		'mio-text-value',
+		// #endif
+		// #ifndef APP-IOS
+		fits.value ? 'mio-text-line' : 'mio-text-static',
+		// #endif
+		props.selectable ? 'mio-text-selectable' : ''])
 
+	const rest = computed(() => props.interval && Number.isFinite(props.interval) && props.interval > 0 ? props.interval : 0)
 	const loop = useTextLoop({
 		viewport, selector: '.mio-text-window', create: createMotion,
 		ready: computed(() => fits.value && !!label.value
@@ -52,7 +63,7 @@
 			&& !!surface.value
 			// #endif
 		),
-		changes: [label, surface, lineWidth, content, base, glint, () => props.fontClass],
+		changes: [label, surface, lineWidth, content, base, glint, rest, () => props.fontClass],
 		// #ifdef APP
 		// 原生字形层需在单行排版及鸿蒙绘制宿主都就绪后挂载。
 		prepare: async () => validBox(await readElementRect(label.value)),
@@ -60,7 +71,9 @@
 		start(fx, failed) {
 			const ink = attach(fx, label.value!, surface.value ?? undefined)
 			if (!ink.active) return
-			return fx.to(ink, { value: 1, duration: 1800, ease: 'linear', repeat: -1,
+			// 每轮开头留白，首次跳过留白，让文字就绪后立即扫光。
+			return fx.keyframes(ink, [{ value: 0 }, { value: 1 }], {
+				duration: 1800, delay: rest.value, startDelay: -rest.value, ease: 'linear', repeat: -1,
 				frameRate: config.get('frameRate'), onError: failed })
 		}
 	})
@@ -75,10 +88,18 @@
 <style lang="scss" scoped>
 	@import './line.scss';
 	.mio-text-ink { position: relative; }
+	/* #ifdef APP-IOS */
+	.mio-text-ink { width: 100%; flex-direction: row; }
+	.mio-text-ink-center { justify-content: center; }
+	.mio-text-ink-end { justify-content: flex-end; }
+	.mio-text-value { flex-shrink: 1; min-width: 0; }
+	/* #endif */
+	/* #ifndef APP-IOS */
 	.mio-text-ink-start { align-self: flex-start; }
 	.mio-text-ink-center { align-self: center; }
 	.mio-text-ink-end { align-self: flex-end; }
 	.mio-text-full { width: 100%; }
+	/* #endif */
 	/* #ifdef WEB */
 	/* 窗口变窄时先按可用宽度换行，避免停播后改变观察器正在读取的高度。 */
 	.mio-text-ink { max-width: 100%; }

@@ -324,3 +324,9 @@ HBuilderV 5.38.2026112503-alpha，基座 5.38.101138，Vapor 字节码。独立�
 - **开关滑钮变宽时回跳。** Vapor 布局可能重置容器位移。此处移动内层绘制节点，外层负责尺寸。普通开关测拖开、拖关和竖滑让位，带文字的开关走通用手势作对照。见[首版联动回归](../../../docs/mio-motion.md#首版联动回归)。
 
 `owner?.$nextTick` 在 iOS Vapor 5.38 可能缺失。需要等待当前组件更新时保留 Vue `nextTick()` 回退，参见[微信重进](weixin.md)。更改原生插件后用含新版插件的基座验证。
+
+## 解锁瞬间扫光提示横向拉宽
+
+iOS App 用户截图中，验证码滑动提示在解锁过渡帧横向铺满轨道，系统与基座版本未提供。[原生渐变](../../../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionGradient.swift)卸载时会恢复字形位图。旧版停播同时把文字从内容宽改为整行宽，可能在重绘前拉伸旧位图。脚本确认了布局切换，未捕获原生图层时序。
+
+[Text 扫光](../../../components/mio-text/parts/shimmer.uvue)在 iOS 上统一用横排容器对齐，正文按内容占宽，超宽可收缩换行。[回归用例](../../../scripts/mio-tests/text-motion.mjs)模拟隐藏同时停播、恢复、缩窄和再次起播。真机需分开复测验证码锁屏和 Text 示例手动停播，逐帧检查字形、居中与靠右对齐、窄屏换行。

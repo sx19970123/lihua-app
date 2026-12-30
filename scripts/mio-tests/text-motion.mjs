@@ -26,7 +26,7 @@ async function line(t, part, { platform = 'WEB', input = {}, supported = true } 
         createMotion() {
             const backend = supported ? { path: 'web', attachGradient: cssGradient('web', () => true) } : undefined
             const fx = createMotionEngine({ driver: 'script' }, backend, clock)
-            const key = rolling ? 'fromTo' : 'to'
+            const key = rolling ? 'fromTo' : 'keyframes'
             const start = fx[key]
             fx[key] = (...args) => {
                 const job = start(...args)
@@ -294,6 +294,56 @@ test('Text 扫光只裁切字形，换主题重绘，切后台暂停，停播、
     unmount()
     assert.equal(frames.size, 0)
     assert.deepEqual(values, {})
+})
+
+test('Text 扫光立即开始，扫过 1800ms 后静止 1000ms，再按原速循环', async t => {
+    const { node, advance, jobs, props, frames } = await line(t, 'shimmer', { input: { interval: 1000 } })
+    const position = () => node.values['background-position']
+    const start = position()
+    assert.equal(jobs[0].duration, 2800)
+    advance(900)
+    const middle = position()
+    assert.notEqual(middle, start)
+    advance(901)
+    assert.equal(position(), start)
+    advance(998)
+    assert.equal(position(), start)
+    advance(901)
+    assert.equal(position(), middle)
+    props.interval = 0
+    await flush()
+    assert.equal(jobs.at(-1).duration, 1800)
+    assert.equal(frames.size, 1)
+})
+
+test('Text iOS 扫光切后台并停播时保留字形布局，超宽停播后仍可恢复', async t => {
+    const { state, props, page, jobs, view, frames } = await line(t, 'shimmer', { platform: 'APP-IOS' })
+    const layout = () => [state.placement.value, ...state.textClass.value]
+    const initial = layout()
+    assert.equal(jobs.length, 1)
+    page.hide()
+    props.active = false
+    await flush()
+    assert.equal(frames.size, 0)
+    assert.equal(state.fits.value, false)
+    assert.deepEqual(layout(), initial)
+    page.show()
+    props.active = true
+    await flush()
+    assert.deepEqual(layout(), initial)
+    assert.equal(frames.size, 1)
+    view.offsetWidth = 40
+    await page.resize()
+    await flush()
+    assert.equal(frames.size, 0)
+    assert.deepEqual(layout(), initial)
+    props.alignClass = 'mio-text-end'
+    await flush()
+    assert.notEqual(state.placement.value, initial[0])
+    view.offsetWidth = 100
+    await page.resize()
+    await flush()
+    assert.equal(frames.size, 1)
 })
 
 test('Text 扫光同色、空白或无法绘制时不量测也不循环，换主题后可恢复', async t => {

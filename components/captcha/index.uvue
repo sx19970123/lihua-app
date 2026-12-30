@@ -34,7 +34,7 @@
 							<mio-loading :size="24" :paused="!visible" />
 							<view class="lh-cap-zone-text">
 								<mio-text text="正在加载…" size="sm" color="secondary" align="center" effect="shimmer"
-									:active="visible && !instant" />
+									:shimmer-interval="1000" :active="visible && !reduceMotion" />
 							</view>
 						</view>
 
@@ -72,7 +72,7 @@
 											:src="sliderImage" mode="scaleToFill" @load="onPieceLoad" />
 									</view>
 									<CaptchaFeedback v-if="type === 'WORD_IMAGE_CLICK'" image :result="resultMsg"
-										:ok="resultOk" :active="textActive" :still="still" />
+										:ok="resultOk" :active="textActive" :still="instant" />
 									<!-- 点选取抬起坐标。Web 鼠标使用指针事件，避免触摸合成的 click 重复记点。 -->
 									<view v-if="type === 'WORD_IMAGE_CLICK'" id="lh-cap-click-mask" class="lh-cap-click-mask" @touchend="onMaskTap"
 										<!-- #ifdef WEB -->
@@ -90,7 +90,7 @@
 									<view class="lh-cap-track-clip">
 										<view v-if="!showResult" class="lh-cap-track-fill" ref="fillEl" :flatten="false" :style="themeBg" />
 										<CaptchaFeedback :hint="trackText" :hint-style="hintStyle" :pause-hint="pauseHint"
-											:result="resultMsg" :ok="resultOk" :active="textActive" :still="still" />
+											:result="resultMsg" :ok="resultOk" :active="textActive" :still="instant" />
 									</view>
 									<view v-if="!showResult" class="lh-cap-unit mio-overflow-visible" ref="unitEl" :flatten="false">
 										<view class="lh-cap-unit-thumb" ref="thumbEl" :flatten="false" :style="themeBg">
@@ -175,7 +175,8 @@
 	const config = useMioConfig()
 	const reduced = useReducedMotion()
 	const hidden = usePageHidden(onPageHide, onPageShow)
-	const instant = computed(() => hidden.value || reduced.value || config.get('motion') === 'essential')
+	const reduceMotion = computed(() => reduced.value || config.get('motion') === 'essential')
+	const instant = computed(() => hidden.value || reduceMotion.value)
 	const ctx = createCaptchaContext(instant, emit, createMotion(), () => config.get('frameRate'))
 	ctx.card = createCaptchaCard(ctx, inject(CAPTCHA_PREVIEW, null))
 	ctx.measure = createCaptchaMeasure(ctx)
@@ -205,7 +206,8 @@
 	}, { flush: 'post' })
 
 	// 新题落位后启用扫光。旧题移出或弹窗淡出时保持原字宽，避免 iOS 拉伸字形。
-	const textActive = computed(() => (visible.value || rendered.value) && !instant.value &&
+	// Text 离页时会暂停扫光。此时关闭 active 会清空行宽，解锁后还要重建字形层。
+	const textActive = computed(() => (visible.value || rendered.value) && !reduceMotion.value &&
 		(!optsHold.value || slidePhase.value === 'out'))
 	const pauseHint = computed(() => dragging.value || verifying.value || powPhase.value === 'mining')
 	const blocked = computed(() => !visible.value || verifying.value ||

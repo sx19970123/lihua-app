@@ -28,8 +28,9 @@ export const CAPTCHA_PREVIEW : InjectionKey<() => CaptchaPreview | null> = Symbo
 export type SlidePhase = 'idle' | 'out' | 'waiting' | 'in'
 
 export type CaptchaContext = {
-	// 本轮换题是否直接落位，恢复偏好时不回放。
+	// 当前在后台或已启用减动。
 	instant : ComputedRef<boolean>
+	// 只锁定本轮换题，恢复前台后不回放已经完成的位移。
 	still : Ref<boolean>
 	emit : CaptchaEmit
 	preview : CaptchaPreview | null

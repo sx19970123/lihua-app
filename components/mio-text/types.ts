@@ -59,6 +59,8 @@ export interface MioTextProps {
 	decoration?: MioTextDecoration
 	/** 默认无特效。shimmer 只对能完整放入一行的换行模式正文扫光。 */
 	effect?: MioTextEffect
+	/** 单独扫光时两轮之间的停留毫秒数，默认 0。 */
+	shimmerInterval?: number
 	/** 文案变化时淡入淡出或从左向右渐显。默认直接替换，适用于换行和普通单行尾省略。 */
 	transition?: MioTextTransition
 	/** 是否播放换文、跑马灯和扫光，关闭时立即显示最新文案。 */

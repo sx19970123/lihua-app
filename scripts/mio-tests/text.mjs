@@ -522,7 +522,8 @@ test('Text 仅在默认换行且没有显式换行时挂载扫光，保留省略
     assert.equal(label.props['static-ellipsis'], true)
     const wrap = (await draw({ overflow: 'wrap' })).label
     assert.equal(wrap.children, '甲\r\n乙')
-    const shimmer = (await draw({ text: '正在整理' })).label
+    const shimmer = (await draw({ text: '正在整理', shimmerInterval: 1000 })).label
+    assert.equal(shimmer.props.interval, 1000)
     assert.equal(shimmer.type, 'TextShimmer')
     assert.equal(shimmer.props.color, '#123456')
     assert.equal(shimmer.props.active, true)

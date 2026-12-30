@@ -495,7 +495,7 @@
 
 **批末联测**　复测抽屉滚动与拖动交接、键盘避让、逐层返回和关闭入口。另测提示锚点移动、边界避让和离页清理。在登录和注册页复测验证码弹窗退场中重开、刷新后旧响应晚到、验证通过与点选位置。
 
-**验证码显隐与反馈**　[弹窗](../components/captcha/index.uvue)使用 `modal` 预设。遮罩在入场时开始渐变，面板落位后补齐进度，完整退场前保留拦截。点选题等待面板和题面都落位再读坐标。[轨道提示](../components/captcha/captcha-feedback.uvue)用 Text 整句显示，题面落位后每 1.8 秒扫光一次，按住时文字固定，进度直接更新。滑动题在色带铺满后淡入结果，点字题在图片底部整条上移。[离线示例](../pages/component/captcha.uvue)覆盖五种题型和异常重试。滑块、色带和图片共用位移，[换题与回弹](./mio-motion.md#验证码)由 Motion 驱动。换题与关闭作废旧请求和计时。[专项回归](../scripts/test-captcha.mjs)用 `node --test scripts/test-captcha.mjs` 运行。
+**验证码显隐与反馈**　[弹窗](../components/captcha/index.uvue)使用 `modal` 预设。遮罩在入场时开始渐变，面板落位后补齐进度，完整退场前保留拦截。点选题等待面板和题面都落位再读坐标。[轨道提示](../components/captcha/captcha-feedback.uvue)用 Text 整句显示，题面落位后立即扫光，每轮持续 1.8 秒，间隔 1 秒，按住时文字固定，进度直接更新。滑动题在色带铺满后淡入结果，点字题在图片底部整条上移。[离线示例](../pages/component/captcha.uvue)覆盖五种题型和异常重试。滑块、色带和图片共用位移，[换题与回弹](./mio-motion.md#验证码)由 Motion 驱动。换题与关闭作废旧请求和计时。[专项回归](../scripts/test-captcha.mjs)用 `node --test scripts/test-captcha.mjs` 运行。
 
 2026-12-29，HBuilderV 5.41 通过五端工程编译。Web 用独立示例和本地模拟响应检查五种题型、窄屏深色、刷新、失败重试、减动、窗口变化与快速折返。iOS 27.2 模拟器加载原生 Motion 复测五种离线题型，逐帧核对换题、提示揭示、拖动色带和结果淡入，并用标准基座对照脚本回退。真实接口和真机联测待补。
 

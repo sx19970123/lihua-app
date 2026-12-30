@@ -2,7 +2,7 @@
 	<view class="lh-cap-feedback" :class="image ? 'lh-cap-feedback-image' : ''">
 		<view v-if="!image && !result" class="lh-cap-track-text" :style="hintStyle">
 			<mio-text :text="hint" size="sm" color="secondary" align="center"
-				effect="shimmer" :active="active && !pauseHint" />
+				effect="shimmer" :shimmer-interval="1000" :active="active && !pauseHint" />
 		</view>
 		<!-- 滑动题先铺满底色，再淡入文字。点字题将整条结果一起上移。 -->
 		<template v-if="result">
@@ -36,7 +36,7 @@
 		pauseHint?: boolean
 		/** 当前题目是否可播放文字动效。 */
 		active: boolean
-		/** 本题是否跳过自动位移。 */
+		/** 按收到结果时的前后台和减动状态决定是否跳过反馈动画。 */
 		still: boolean
 	}>(), { hint: '', hintStyle: '' })
 

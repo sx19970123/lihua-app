@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { registerHooks, stripTypeScriptTypes } from 'node:module'
 import { before, test } from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { ref } from 'vue'
+import { compile, proxyRefs, ref } from 'vue'
 import { frameClock } from './mio-tests/motion-view.mjs'
 import { mioSource, mount, preprocess } from './mio-tests/runtime.mjs'
 import { CAPTCHA_PREVIEW, createCaptchaContext } from '../components/captcha/captcha-context.ts'
@@ -399,6 +399,23 @@ test('刷新时旧题向右滑出，新题从左滑入并复用首开轨迹，�
     assert.equal(s.textActive.value, false)
 })
 
+test('锁屏由 Text 暂停扫光，验证码保留提示排版，减动仍可停播', async t => {
+    const { state: s, hidden, reduced, advance } = await dialog(t, false)
+    await draw('first')
+    await advance(ENTER_MS)
+    for (const away of [true, false, true, false]) {
+        hidden.value = away
+        await flush()
+        assert.equal(s.instant.value, away)
+        assert.equal(s.textActive.value, true)
+        assert.equal(s.pauseHint.value, false)
+        assert.equal(s.trackText.value, '向右拖动完成验证')
+    }
+    reduced.value = true
+    await flush()
+    assert.equal(s.textActive.value, false)
+})
+
 test('顶部操作区按原版淡入淡出，减动切换立即完成', async t => {
     const { state: s, advance, reduced, frames } = await dialog(t, false)
     const actions = element()
@@ -491,6 +508,42 @@ test('请求慢于滑出才显示加载提示，等待期间关闭不再挂载�
     assert.equal(s.captchaLoading.value, false)
     assert.equal(frames.size, 0)
 })
+
+for (const success of [false, true]) {
+    test('解锁后同一题收到' + (success ? '成功' : '失败') + '结果，色带仍从左向右铺开', async t => {
+        const { state: s, hidden, advance } = await dialog(t, false)
+        await draw('resume')
+        await advance(ENTER_MS)
+        hidden.value = true
+        await flush()
+        hidden.value = false
+        await flush()
+        s.ctx.flow.submitCaptcha('resume', {})
+        checks.shift().resolve({ code: success ? 200 : 4001, success })
+        await flush()
+
+        // 从实际模板读取结果组件的绑定，防止误用换题期间锁定的减动状态。
+        const source = preprocess(new URL('../components/captcha/index.uvue', import.meta.url))
+        const tag = source.match(/<CaptchaFeedback :hint=[^>]+\/>/)[0]
+        const render = compile(tag, { isCustomElement: () => true })
+        const { props } = render(proxyRefs(s), [])
+        assert.equal(props.ok, success)
+        assert.ok(props.result)
+        const timer = frameClock()
+        const { state } = await mount(t, 'components/captcha/captcha-feedback.uvue', props, {
+            createMotion: () => createMotionEngine({}, undefined, timer.clock),
+            useMioConfig: () => ({ get() {} }), useMioTheme: () => ({ isDark: false })
+        })
+        const band = element()
+        state.caption.value = element()
+        state.band.value = band
+        await flush()
+        timer.advance(100)
+        assert.ok(band.x > -288 && band.x < 0)
+        timer.advance(450)
+        assert.equal(state.landed.value, true)
+    })
+}
 
 for (const image of [false, true]) {
     test((image ? '点字' : '滑动') + '结果保持原版色带与文字节奏，减动时直接完成', async t => {
