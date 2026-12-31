@@ -8,7 +8,7 @@ const host = { steps: 6, stops: true, index: 2, disabled: false, locked: false, 
 
 async function slider(t, props = {}) {
     let hide
-    const app = await mount(t, 'slider', { useNative: true, ...props }, { onPageHide(fn) { hide = fn } })
+    const app = await mount(t, 'slider', { useNative: true, ...props }, { onPageHide(fn) { hide = fn }, onPageShow() {} })
     assert.equal(app.state.nativeActive.value, true)
     return { ...app, input: app.state.onNativeInput, hide }
 }
@@ -52,8 +52,10 @@ test('原生未绑定时保留自己的值，切换实现或数轴不会补交�
     await nextTick()
     assert.equal(state.nativeIndex.value, 70)
     input('start', 0.7)
+    const revision = state.viewPlan.value.revision
     props.max = 170
     await nextTick()
+    assert.equal(state.viewPlan.value.revision, revision + 1)
     input('end', 1)
     await nextTick()
     assert.deepEqual(state.values.value, [40])

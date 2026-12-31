@@ -9,7 +9,8 @@ const { sliderShape, valueInk } = await import(mioSource('components/mio-slider/
 async function fixture(t, props = {}, length = 300, targets) {
     t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: 1000 })
-    const { state, events, props: input } = await mount(t, 'slider', { haptic: false, ...props }, { onPageHide() {} }, {}, targets)
+    const { state, events, props: input } = await mount(t, 'slider', { haptic: false, ...props },
+        { onPageHide() {}, onPageShow() {} }, {}, targets)
     for (const [name, fn] of Object.entries({
         requestAnimationFrame: callback => setTimeout(() => callback(Date.now()), 16),
         cancelAnimationFrame: id => clearTimeout(id)
@@ -1044,17 +1045,21 @@ test('两端数字在管口逐渐虚化和恢复，折返时沿原曲线变化�
         assert.equal(labels().length, 2)
         return labels().map(radius)
     }
+    // 读数已移动 7.5px，仍在 8px 的端部留白内。
+    assert.deepEqual(sample(47), [0, 5])
     // 选择中心两侧的对称点，均处于可折返的手动区间。
     const first = sample(35)
     const middle = sample(31)
     const last = sample(27)
     assert.ok(first[0] > 0 && first[0] < middle[0] && middle[0] < last[0])
+    assert.ok(middle[0] > 4 && last[0] === 5)
     assert.equal(middle[0], middle[1])
     assert.deepEqual(first, last.slice().reverse())
     frames(12)
     assert.deepEqual(labels().map(radius), last)
     assert.deepEqual(sample(31), middle)
     assert.deepEqual(sample(35), first)
+    assert.deepEqual(sample(47), [0, 5])
     move(75)
     clear(state.colors.value.onFill)
     sample(27)
@@ -1142,22 +1147,31 @@ test('小数滑过整数和负号时，轨道两端的数值不会因为位数�
     }
 })
 
-test('拖过单个刻度时其余刻度复用原有样式，关闭显示后全部移除', async t => {
+test('拖过单个刻度时标记同步高亮，复用定位和其余刻度样式，关闭后移除', async t => {
     const { state, start, frames, move, input } = await fixture(t, {
-        modelValue: 50, showStops: true, step: 2, showValue: false
+        modelValue: 50, showStops: true, step: 2, showValue: false,
+        marks: [{ value: 50 }, { value: 52 }, { value: 54 }]
     })
     await start(150)
     frames(12)
     const original = state.stops.value
+    const marks = state.marks.value, field = state.fieldStyle.value
     assert.equal(original.length, 49)
+    assert.deepEqual(marks.map(mark => mark.active), [true, false, false])
     move(156)
+    assert.deepEqual(state.marks.value.map(mark => mark.active), [true, true, false])
+    assert.equal(state.fieldStyle.value, field)
+    for (const [i, mark] of state.marks.value.entries()) assert.equal(mark.style, marks[i].style)
     for (const [i, item] of state.stops.value.entries()) {
         if (item.value === 52) assert.notEqual(item.style.opacity, original[i].style.opacity)
         else assert.equal(item.style, original[i].style)
     }
     input.showStops = false
+    input.marks = [{ value: 120 }]
     await flush()
     assert.deepEqual(state.stops.value, [])
+    assert.deepEqual(state.marks.value, [])
+    assert.equal(state.fieldStyle.value.marginBottom, '0px')
 })
 
 test('另一端空闲时区间也可穿越，另一端被占用时退到两把手之间', async t => {
@@ -1352,6 +1366,20 @@ test('在轨道内滑行时隐藏数值不打断惯性和最终提交', async t 
     assert.deepEqual(emitted('change'), [state.values.value[0]])
 })
 
+test('松手后关闭刻度切回跟手视图，滑行继续且只提交一次', async t => {
+    const { state, input, fling, frames, settle, emitted } = await fixture(t, { showStops: true })
+    await fling()
+    frames(2)
+    const before = state.values.value[0]
+    assert.equal(state.viewActive.value, false)
+    input.showStops = false
+    await flush()
+    assert.equal(state.viewActive.value, true)
+    await settle()
+    assert.ok(state.values.value[0] > before)
+    assert.deepEqual(emitted('change'), [state.values.value[0]])
+})
+
 test('数字穿越到六成后双向自动滑完，吸附后回到中间不会跳回', async t => {
     const { state, start, frames, move, emitted } = await fixture(t, { modelValue: 60, valueFormatter: v => v + '%' })
     await start(180)
@@ -1418,6 +1446,8 @@ test('数字越靠近管口越小，另一端镜像恢复，自定义组合字�
     move(31)
     const [left, right] = state.readouts.value.map(heights)
     assert.equal(left.length, 3)
+    const edge = state.readouts.value[0].glyphs[0].style.transform
+    assert.equal(edge, 'scale(0.74, 0.36)')
     assert.ok(left[0] < left[2] && left[2] <= 1)
     assert.deepEqual(left, right.reverse())
     move(150)
@@ -1524,7 +1554,7 @@ test('音量从 100% 滑到 65% 再到个位，百分号始终有独立的完整
         assert.equal(label.glyphs.at(-1).char, '%')
         const unit = label.glyphs.at(-1).style
         const width = parseFloat(unit.width)
-        assert.ok(width >= 13 + 2 * 3)
+        assert.ok(width >= 13 + 2 * 5)
         assert.equal(unit.width, label.glyphs[0].style.width)
         const center = parseFloat(unit.left) + width / 2
         assert.ok(center + 13 / 2 <= label.span)

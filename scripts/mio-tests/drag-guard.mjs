@@ -353,7 +353,7 @@ async function sliderFixture(t, input = {}) {
     t.mock.method(performance, 'now', () => Date.now())
     const { state, props, events } = await mount(t, 'slider', {
         haptic: false, modelValue: 50, ...input
-    }, { onPageHide() {} }, {}, weixin)
+    }, { onPageHide() {}, onPageShow() {} }, {}, weixin)
     const storage = {}
     const owner = { getState: () => storage }
     const box = { left: 40, top: 90, width: input.vertical ? 4 : 200, height: input.vertical ? 200 : 4 }

@@ -1,4 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
@@ -45,16 +45,18 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	const ratios = computed(() => values.value.map((value, index) =>
 		index === focus.value && position.value != null ? position.value : taps[index].position.value ?? scale.value.ratio(value)))
 	const locked = computed(() => !!props.disabled || !!props.readonly || scale.value.max === scale.value.min)
-	let current: Gesture | null = null
+	const current = shallowRef<Gesture | null>(null)
+	// 按下等量测时已有触点。松手后的滑行不再占用触点。
+	const tracking = computed(() => current.value != null)
 	// #ifdef APP-IOS
 	let nativeInitial: number[] | undefined
 	// #endif
-	let pending: Gesture | null = null
+	let pendingInitial: number[] | null = null
 	let measureTimeout: ReturnType<typeof setTimeout> | null = null
 	let measurement = 0
 	let measured: { turn: number, axis: number, cross: number, length: number } | null = null
-	let version = 0
-	const viewRevision = ref(0)
+	// 外部接管后，旧手势的跟手采样和异步提交同时失效。
+	const revision = ref(0)
 
 	/** 按下和布局变化可能同时量测。原点、短轴中心和行程只采纳最新返回的有效布局。 */
 	async function measure() {
@@ -69,18 +71,18 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		measured = { turn, axis, cross, length: size }
 		length.value = size
 		// 拖动期间父级可能改变轨道宽度或位置。保留抓住把手时的偏移，下一次移动使用新行程。
-		if (current?.length) {
-			const offset = (props.vertical ? current.y : current.x) - axis
-			current.origin += offset - current.offset
-			current.offset = offset
-			current.length = size
+		const g = current.value
+		if (g?.length) {
+			const offset = (props.vertical ? g.y : g.x) - axis
+			g.origin += offset - g.offset
+			g.offset = offset
+			g.length = size
 		}
 	}
 	watch(rail, (element, _, cleanup) => {
 		if (!element) return
 		const stop = observeElementSize(element, measure)
 		if (stop) cleanup(stop)
-		measure()
 	}, { flush: 'post' })
 	// 父级回写 v-model 时可能重新创建相同的内联样式，内容不变就不再请求原生布局。
 	const rootStyle = computed<ReturnType<typeof normalizeStyleObject>>(previous => {
@@ -90,7 +92,8 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		return keys.length === Object.keys(previous).length && keys.every(key => next[key] === previous[key])
 			? previous : next
 	})
-	watch([rootStyle, () => props.vertical, () => props.rootClass, () => props.trackSize, () => props.size],
+	// 同一轮更换轨道和调整外壳时，只读取新节点的最终布局。
+	watch([rail, rootStyle, () => props.vertical, () => props.rootClass, () => props.trackSize, () => props.size],
 		measure, { flush: 'post' })
 
 	/** 回传值若与当前区间相同，保留交叉后的实际顺序。 */
@@ -113,7 +116,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 
 	/** 松手即结束拖动，惯性阶段不再占用触点。 */
 	function detach() {
-		current = null
+		current.value = null
 		// #ifdef APP-IOS
 		nativeInitial = undefined
 		// #endif
@@ -137,8 +140,9 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		})
 	}
 
-	/** 起拖前让给页面滚动。立即释放触点，只收起按压外观，不补点击或提交。 */
-	function yieldToScroll() {
+	/** 取消拖动时恢复起始值，起拖前让给滚动时只收起按压外观。 */
+	function cancelInput() {
+		if (dragging.value) return cancel()
 		detach()
 		resumeTaps()
 		motion.restore()
@@ -146,9 +150,8 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 
 	/** 外部接管时终止手势和正在滑行的那次提交。 */
 	function clear() {
-		version++
-		viewRevision.value++
-		pending = null
+		revision.value++
+		pendingInitial = null
 		taps.forEach(tap => tap.clear())
 		motion.reset()
 		detach()
@@ -156,7 +159,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 
 	/** 系统取消时将已同步的实时值一同复原。 */
 	function cancel() {
-		let initial = current?.initial
+		let initial = current.value?.initial
 		// #ifdef APP-IOS
 		initial ??= nativeInitial
 		// #endif
@@ -174,13 +177,13 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 
 	/** 等受控父级接受最后一次更新后再通知，惯性滑行和拖动只算一次选择。 */
 	function commit(initial: number[]) {
-		pending = null
+		pendingInitial = null
 		const result = sliderValue(values.value)
-		const turn = version
+		const turn = revision.value
 		nextTick(() => {
-			if (turn !== version) return
+			if (turn !== revision.value) return
 			syncModel()
-			if (turn === version && !sameValue(result, sliderValue(initial))) emit('change', result)
+			if (turn === revision.value && !sameValue(result, sliderValue(initial))) emit('change', result)
 		})
 	}
 
@@ -214,6 +217,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 
 	/** 松手后停止采样。空轨点击仍然立即选值，按住把手则让末速度决定落点。 */
 	function finish(g: Gesture) {
+		const { index, initial } = g
 		const held = active.value != null
 		// 只算手指实际停留的时间，抬手后等待布局的时间不衰减惯性。
 		const freshness = Math.max(0, 1 - g.age / VELOCITY_WINDOW_MS)
@@ -221,19 +225,19 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		detach()
 		if (!held) {
 			const target = scale.value.at(g.offset / g.length)
-			taps[g.index].play(ratios.value[g.index], scale.value.ratio(target))
-			update(g.index, target)
-			commit(g.initial)
+			taps[index].play(ratios.value[index], scale.value.ratio(target))
+			update(index, target)
+			commit(initial)
 			return
 		}
 		// 只碰了一下途中经过的把手，松开后继续原来的点选，不提交中间值。
-		if (taps[g.index].position.value != null) {
+		if (taps[index].position.value != null) {
 			resumeTaps()
 			motion.restore()
 			return
 		}
-		pending = g
-		motion.release(speed, ratio => update(g.index, scale.value.at(ratio)), () => commit(g.initial))
+		pendingInitial = initial
+		motion.release(speed, ratio => update(index, scale.value.at(ratio)), () => commit(initial))
 	}
 
 	/** 按起拖位置的增量计算，抓住把手边缘时也不跳到手指中心。 */
@@ -241,7 +245,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		if (!g.length) {
 			// 快速重抓后已松手，量测若一直不返回，不能让上一轮动画永远停在按压态。
 			if (g.released && measureTimeout == null) measureTimeout = setTimeout(() => {
-				if (current === g && !g.length) clear()
+				if (current.value === g && !g.length) clear()
 			}, 300)
 			return
 		}
@@ -265,17 +269,17 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		taps.forEach(tap => tap.pause())
 		// 新单指按下说明上一指已经离开，系统可能复用相同编号。漏收松手时
 		// 只结算已发生的拖动，沿用当前可见位置，不补点击或惯性。
-		if (current) {
-			if (dragging.value) pending = current
+		if (current.value) {
+			if (dragging.value) pendingInitial = current.value.initial
 			detach()
 		}
-		if (pending) commit(pending.initial)
+		if (pendingInitial) commit(pendingInitial)
 		const g: Gesture = {
 			x, y, initial: values.value.slice(), length: 0,
 			index: 0, offset: 0, origin: 0, delta: 0, alongAxis: false,
 			speed: 0, age: 0, released: false
 		}
-		current = g
+		current.value = g
 		return g
 	}
 
@@ -284,7 +288,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		const { x, y } = g
 		const before = measurement
 		await measure()
-		if (current !== g) return
+		if (current.value !== g) return
 		const box = measured
 		if (!box || box.turn <= before) { clear(); return }
 		g.length = box.length
@@ -309,18 +313,17 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 
 	// 跟手时由执行层保管连续位置。换档和读数刷新不能将把手拉回上一档。
 	const viewPlan = computed<FollowPlan>(previous => {
-		const revision = viewRevision.value
+		const turn = revision.value
 		const size = length.value
-		if (dragging.value && previous?.revision === revision && previous.length === size) return previous
+		if (dragging.value && previous?.revision === turn && previous.length === size) return previous
 		const axis = props.vertical ? 'y' : 'x'
-		return { revision, axis, length: size, position: ratios.value[0] * size, stretch: stretch.value,
+		return { revision: turn, axis, length: size, position: ratios.value[0] * size, stretch: stretch.value,
 			step: size / Math.max(1, scale.value.fullSteps), flipped: scale.value.ratio(scale.value.min) === 1,
 			slop: DRAG_SLOP, thumbOnly: true, inset: MIO_HIT_SIZE, relative: !moving.value }
 	})
 
 	/** 命中和方向由执行层判定。点选、形变、受控提交和松手仍走同一套逻辑。 */
-	function receiveView(event: FollowSample) {
-		if (event.phase === 'unavailable' || event.revision !== viewRevision.value || locked.value || !length.value) return
+	function receiveView(event: Exclude<FollowSample, { phase: 'unavailable' }>) {
 		const { phase, raw } = event
 		if (phase === 'hold' || phase === 'tap') {
 			length.value = event.length
@@ -337,19 +340,15 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 			}
 			return
 		}
-		const g = current
+		const g = current.value
 		if (!g) return
-		if (phase === 'cancel' || phase === 'yield') {
-			if (dragging.value) cancel()
-			else yieldToScroll()
-			return
-		}
+		if (phase === 'cancel' || phase === 'yield') return cancelInput()
 		if (phase === 'move' || (phase === 'release' && g.alongAxis)) {
 			g.alongAxis = true
 			g.delta = raw - g.origin
 			apply(g)
 		}
-		if (phase === 'release' && current === g) {
+		if (phase === 'release' && current.value === g) {
 			g.speed = event.speed
 			g.age = event.age
 			finish(g)
@@ -369,7 +368,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 			return true
 		},
 		sample(frame) {
-			const g = current
+			const g = current.value
 			if (!g || g.released) return false
 			g.delta = frame.delta
 			g.alongAxis = frame.along
@@ -379,10 +378,7 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 			apply(g)
 			return dragging.value
 		},
-		cancel() {
-			if (dragging.value) cancel()
-			else yieldToScroll()
-		}
+		cancel: cancelInput
 	})
 	const { touchStart, touchMove, touchEnd, mouseDown } = input
 
@@ -395,17 +391,15 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	}
 
 	watch(() => props.modelValue, syncModel, { deep: true })
-	watch(scale, resetInteraction)
-	watch(locked, value => { if (value) cancel() })
 	onBeforeUnmount(() => {
 		rail.value = null
 		dragging.value = false
 		clear()
 	})
 	return { rail, rootStyle, length, scale, values, ratios, active, dragging, moving, locked, press, stretch, shift, focus, limit,
-		viewPlan, receiveView,
+		viewPlan, receiveView, resetInteraction, tracking,
 		// #ifdef APP-IOS
-		receiveNative, resetInteraction,
+		receiveNative,
 		// #endif
 		touchStart, touchMove, touchEnd, mouseDown, cancel }
 }

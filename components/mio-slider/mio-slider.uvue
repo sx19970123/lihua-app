@@ -120,7 +120,7 @@
 
 <script setup lang="ts">
 	// 两类轨道共用 Motion 和数轴。复杂布局通过模板传入触点，简单布局可以直接平移两层。
-	import { computed, ref, shallowRef, watch } from 'vue'
+	import { computed, onBeforeUpdate, ref, shallowRef, watch } from 'vue'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { darkPalette, lightPalette, resolveColors, pickTextOn } from '@/utils/mio/components/color'
 	import { MIO_HIT_SIZE, MIO_LEADING_SM, MIO_ON_COLOR } from '@/utils/mio/tokens'
@@ -140,6 +140,7 @@
 	import ValuePipe from './parts/value-pipe.uvue'
 	// #endif
 	import type { FollowCadence, FollowDriver, FollowSample } from '@/shared/mio/motion/gesture/follow'
+	import { usePageVisibility } from '@/shared/mio/page-hidden'
 	import type { SliderPipe } from './core/pipe'
 	import { GRADIENT_BLEED, gradientClip, gradientTails, scaledGradient } from '@/shared/mio/track/gradient'
 	import { useSliderInteraction } from './core/interaction'
@@ -169,25 +170,41 @@
 		thumb?(scope: SliderThumb): unknown
 		mark?(scope: SliderMarkSlot): unknown
 	}>()
+	/** 两种插槽都需要自绘，只有自定义把手会单独阻止跟手视图。 */
+	function readCustomSlot() {
+		return slots.thumb ? 'thumb' : slots.mark ? 'mark' : null
+	}
+	// Vapor 单独增删插槽时可能不触发组件更新，直接跟踪插槽即可。
+	// #ifdef VUE3-VAPOR
+	const customSlot = computed(readCustomSlot)
+	// #endif
+	// #ifndef VUE3-VAPOR
+	const customSlot = ref(readCustomSlot())
+	onBeforeUpdate(() => { customSlot.value = readCustomSlot() })
+	// #endif
 	const interaction = useSliderInteraction(props, emit)
 	const { rail, rootStyle, length, scale, values, ratios, active, dragging, moving, locked, press, stretch, shift, focus, limit,
 		touchStart, touchMove, touchEnd, mouseDown, cancel } = interaction
-	onPageHide(cancel)
+	// 只跟随页面离开事件，避免后台标签页的初始状态掩盖首次离页。
+	watch(usePageVisibility(onPageHide, onPageShow).covered, covered => { if (covered) cancel() }, { flush: 'sync' })
 
 	const vertical = computed(() => !!props.vertical)
 	const theme = useMioTheme()
 	// #ifdef APP-IOS
 	const { nativeActive, nativeFailed, nativeSteps, nativeKey, nativeIndex, nativeColors } =
-		useNativeSlider(props, scale, values, theme)
-	// 只在切换实现或更换数轴时打断旧手势。实时数值回写不重挂系统控件。
-	watch(nativeKey, interaction.resetInteraction)
+		useNativeSlider(props, scale, values, theme, customSlot)
+	// 切换系统控件与更换数轴可能发生在同一次更新中，只重置一次交互。
+	watch([scale, nativeKey], interaction.resetInteraction)
+	/** 只接收当前系统控件的输入。 */
 	function onNativeInput(phase: string, ratio: number) {
 		if (nativeActive.value) interaction.receiveNative(phase, ratio)
 	}
 	// #endif
 	// #ifndef APP-IOS
 	const nativeActive = computed(() => false)
+	watch(scale, interaction.resetInteraction)
 	// #endif
+	watch(locked, value => { if (value) cancel() })
 	const glassSupported = computed(supportsGlass)
 	const glassActive = computed(() => !nativeActive.value && !props.disabled && props.glass?.enabled === true && glassSupported.value)
 	// #ifdef MP-WEIXIN
@@ -216,8 +233,8 @@
 	const { metrics, thickness, extension, shape, labelShape, valueFocus, trackKey } =
 		useSliderTrack(props, { press, focus, active, moving, stretch, shift, limit })
 	const fieldStyle = computed(() => vertical.value
-		? { width: MIO_HIT_SIZE + 'px', marginLeft: marks.value.length ? MIO_HIT_SIZE + 'px' : '0px' }
-		: { height: MIO_HIT_SIZE + 'px', marginBottom: marks.value.length ? MIO_LEADING_SM + 'px' : '0px' })
+		? { width: MIO_HIT_SIZE + 'px', marginLeft: markLayout.value.length ? MIO_HIT_SIZE + 'px' : '0px' }
+		: { height: MIO_HIT_SIZE + 'px', marginBottom: markLayout.value.length ? MIO_LEADING_SM + 'px' : '0px' })
 	const surfaceStyle = computed(() => ({
 		transform: `translate${vertical.value ? 'Y' : 'X'}(${shift.value}px)`
 	}))
@@ -281,7 +298,6 @@
 	})
 
 	const drawActive = computed(() => !nativeActive.value)
-	const customSurface = computed(() => glassActive.value)
 	// 普通单把手可由执行层连续平移。其余布局由 Motion 通用手势驱动同一组运动值。
 	const viewFailed = ref(false)
 	const { viewPlan: baseViewPlan, receiveView } = interaction
@@ -301,11 +317,15 @@
 		pipeFailed.value = pipeLinked.value = false
 	}
 	// 切换材质时等当前手势交回位置再更换模板，避免中途移除触摸区域。
-	const viewActive = computed<boolean>(previous => drawActive.value && props.motionDriver !== 'script' &&
-		!viewFailed.value && !locked.value && length.value > 0 &&
+	const canFollow = computed<boolean>(previous => drawActive.value && props.motionDriver !== 'script' &&
+		!viewFailed.value && !locked.value &&
 		props.mode !== 'range' && scale.value.fullSteps > 0 && !props.showStops && !props.marks?.length &&
-		!slots.thumb && colors.value.image === 'none' &&
-		(active.value != null && previous != null ? previous : !customSurface.value))
+		customSlot.value !== 'thumb' && colors.value.image === 'none' &&
+		(active.value != null && previous != null ? previous : !glassActive.value))
+	// 修改配置时撤销旧触点。首次量测则等当前手势完成后再换轨道。
+	watch(canFollow, () => { if (interaction.tracking.value) cancel() })
+	const viewActive = computed<boolean>(previous => canFollow.value && length.value > 0 &&
+		(previous === true || !interaction.tracking.value))
 	const motionPath = computed(() => !drawActive.value ? 'system' : viewActive.value ? viewPath.value : 'script')
 	// 保留上次按压实际使用的路径，松手后也能在调试页核对。
 	const motionPipe = computed(() => !!props.showValue && viewActive.value && pipeLinked.value && !pipeFailed.value)
@@ -314,20 +334,15 @@
 		if (active.value != null || moving.value) cancel()
 		viewFailed.value = false
 	})
-	watch(viewActive, () => {
-		if (dragging.value || active.value != null) cancel()
-	})
 	// #ifdef MP-WEIXIN
 	watch(length, () => { if (viewActive.value && active.value != null) cancel() }, { flush: 'sync' })
 	// #endif
 	/** 任一目标失效就整组切换到 Motion 通用手势，避免把手与色条分属两套手势。 */
 	function onViewSample(event: FollowSample) {
 		if (!viewActive.value || event.revision !== viewPlan.value.revision) return
-		if (event.phase === 'unavailable') viewFailed.value = true
-		else {
-			if (event.phase === 'release') motionCadence.value = event.cadence ?? null
-			receiveView(event)
-		}
+		if (event.phase === 'unavailable') { viewFailed.value = true; return }
+		if (event.phase === 'release') motionCadence.value = event.cadence ?? null
+		receiveView(event)
 	}
 	const viewTrack = computed(() => {
 		const { start, end, breadth } = shape.value
@@ -544,11 +559,12 @@
 	// #ifndef APP-HARMONY
 	const readoutRows = readouts
 	// #endif
-	/** 标记和刻度使用同一段高亮范围，反向显示也按实际数值判断。 */
-	function selected(value: number) {
+	// 刻度和标记按实际档位共用高亮范围，双把手交叉后仍取有序端点。
+	const selected = computed(() => {
 		const [a, b = scale.value.min] = values.value
-		return value >= Math.min(a, b) && value <= Math.max(a, b)
-	}
+		const low = Math.min(a, b), high = Math.max(a, b)
+		return (value: number) => value >= low && value <= high
+	})
 	// 刻度位置只跟数轴和行程有关。按压形变结束后，拖动只在已有样式之间切换。
 	const ticks = computed(() => props.showStops ? scale.value.stops(length.value).map(value => {
 		const ratio = scale.value.ratio(value)
@@ -572,19 +588,20 @@
 	})
 	const stops = computed(() => stopStyles.value.map(tick => {
 		const overlaps = readouts.value.some(item => Math.abs(item.at - tick.at) < item.span / 2 + 4)
-		return overlaps ? tick.hidden : selected(tick.value) ? tick.active : tick.normal
+		return overlaps ? tick.hidden : selected.value(tick.value) ? tick.active : tick.normal
 	}))
-	const marks = computed(() => (props.marks ?? [])
+	// 同一标记共用定位和文字，拖动时只切换高亮。
+	const markLayout = computed(() => (props.marks ?? [])
 		.filter(mark => mark.value >= scale.value.min && mark.value <= scale.value.max)
 		.map(mark => {
-			const active = selected(mark.value)
 			const p = scale.value.ratio(mark.value) * 100 + '%'
 			const edge = (radius - thickness.value / 2) + 'px'
 			const style = vertical.value ? { top: p, right: '100%', marginRight: edge, transform: 'translateY(-50%)' }
 				: { left: p, top: '100%', marginTop: edge, minWidth: MIO_HIT_SIZE + 'px', transform: 'translateX(-50%)' }
-			return { value: mark.value, label: mark.label ?? String(mark.value), active, style,
-				color: active ? colors.value.activeMark : colors.value.mark }
+			const normal = { value: mark.value, label: mark.label ?? String(mark.value), style, active: false, color: colors.value.mark }
+			return { normal, active: { ...normal, active: true, color: colors.value.activeMark } }
 		}))
+	const marks = computed(() => markLayout.value.map(({ normal, active }) => selected.value(normal.value) ? active : normal))
 </script>
 
 <!-- #ifdef MP-WEIXIN -->

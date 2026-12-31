@@ -20,6 +20,10 @@
 
 让自绘 Popover 的 `v-if` 直接读取 `slots.preview != null`，由卸载流程释放请求。两种渲染模式均复测撤下插槽、再次长按、恢复插槽后换卡重开。原卡恢复，已展示的菜单只发一次 `close`，无插槽时没有打开。此处判断整个具名插槽是否存在，插槽内的数据为空时由调用方同步清空菜单选项。移动浏览器真机待测。
 
+## Slider 只切换自定义把手时延迟显示
+
+2026-12-31，HBuilderV 5.41.2026122701-alpha，独立安装包，macOS 内置浏览器。只切换 `<template v-if="custom" #thumb>` 时，依赖 `onBeforeUpdate` 的 [Slider](../../../components/mio-slider/mio-slider.uvue) 在 Web Vapor 发行版仍显示默认把手，切换刻度后才更新。Vapor 用 `computed` 直接读取插槽，VDOM 保留更新钩子。两版均复测单独添加、移除把手和拖动到两端，切换即时生效，提交值分别为 0 和 100。[回归用例](../../../scripts/mio-tests/slider-eligibility.mjs)覆盖不触发更新钩子的情况。移动浏览器和 App 真机待测。
+
 ## 外部类设置的圆角在长按浮起时消失
 
 2026-12-29，HBuilderV 5.41.2026122701-alpha，Mio UI 独立安装，Web VDOM 和 Vapor 发行版，macOS 无头 Edge 159，375 × 790 模拟触摸。给 [PopoverTrigger](../../../components/mio-popover-trigger/mio-popover-trigger.uvue) 的 `root-class` 设置 `border-radius: 24px` 和 `overflow: hidden`。外壳的默认作用域规则可能覆盖调用方的裁剪。即便静止时已正确裁剪，浮起后内层仍读到 `0px` 和 `visible`。同样的规则改用 `root-style` 则正常。
@@ -185,6 +189,8 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 同一环境下，默认 CountDown 和冷却按钮各一个，连同四个 CountTo 反复卸载再挂载 10 轮，原先两种页面回调各从 6 个增至 66 个。三种组件复用上面的标记后始终各一个。复测切换浏览器标签页、跳转、后台挂载和返回时同步更换截止时间，隐藏时不结算，已替换的旧目标不再触发完成。未测移动 Safari 和设备功耗。
 
 2026-12-25，补测页面被覆盖后才挂载第一个实例。Web 和 [iOS 模拟器](ios.md#运行中切换作用域插槽和按钮加载状态)注册 `onPageShow` 都会立即回调一次。先读页面栈再注册会把隐藏标记重置成可见，导致后台提前通知。改为注册后再查一次页面栈，只有所属页在栈内且上方有其他页面时才判定被覆盖。Web 另读 `document.hidden`。页面返回前 `change`、`finish` 和按钮冷却完成次数都为 0，返回后各为 1。
+
+2026-12-31，HBuilderV 5.41.2026122701-alpha，macOS 内置浏览器，独立安装包。同页卸载 30 个 [Slider](../../../components/mio-slider/mio-slider.uvue) 后再挂一个，离页时 VDOM 仍调用 30 个旧实例，Vapor 为 0。按页共享 `usePageVisibility` 后，两版都只登记一次离页回调，往返两次仅当前实例各响应一次。撤销手势订阅 `covered`，避免后台标签页首次挂载后只收到 `visibilitychange` 时漏掉下次离页。[脚本回归](../../../scripts/mio-tests/slider.mjs)覆盖该时序和拖动中离页。移动浏览器与 App 真机待测。
 
 同日同环境，页面同时放置两个 [Switch](../../../components/mio-switch/mio-switch.uvue) 和两个 [Segmented](../../../components/mio-segmented/mio-segmented.uvue)，其中一组反复挂卸 30 轮。离页时 VDOM 仍调用 30 个已卸载的开关，Vapor 为 0。两个组件共用 `covered` 后，两种构建都只注册一次离页钩子。连续离页三次，每次只有两个在用的开关响应。[开关用例](../../../scripts/mio-tests/config-switch.mjs)检查同步撤销拖动和过期量测，[分段器用例](../../../scripts/mio-tests/segmented.mjs)模拟后台标签页首次挂载，切回时只收到 `visibilitychange` 仍能选择。未测移动浏览器。
 

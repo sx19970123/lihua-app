@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextTick } from 'vue'
+import { nextTick, shallowReactive } from 'vue'
 import { mount } from './runtime.mjs'
 
 function slider(t, props, slots, targets) {
-    return mount(t, 'slider', props, { onPageHide() {}, useMioTheme: () => ({ isDark: false }) }, slots, targets)
+    return mount(t, 'slider', props, { onPageHide() {}, onPageShow() {}, useMioTheme: () => ({ isDark: false }) }, slots, targets)
 }
 
 test('滑块默认自绘，开启原生后轨内读数、外观、只读和禁用均不触发回退', async t => {
@@ -85,6 +85,47 @@ test('滑块自定义把手或标记插槽保留自绘', async t => {
         const { state } = await slider(t, { useNative: true }, { [name]: () => [] })
         assert.equal(state.nativeActive.value, false, name)
     }
+})
+
+test('动态增删把手和标记插槽时，系统控件和跟手视图按各自支持的能力切换', async t => {
+    const slots = {}
+    const { state, props, events } = await slider(t, {}, slots)
+    state.length.value = 200
+    await nextTick()
+    assert.equal(state.viewActive.value, true)
+    slots.thumb = () => []
+    props.rootClass = 'custom'
+    await nextTick()
+    assert.equal(state.viewActive.value, false)
+    slots.mark = () => []
+    props.useNative = true
+    await nextTick()
+    assert.equal(state.nativeActive.value, false)
+    assert.equal(state.viewActive.value, false)
+    delete slots.thumb
+    props.rootClass = 'marks'
+    await nextTick()
+    assert.equal(state.nativeActive.value, false)
+    assert.equal(state.viewActive.value, true)
+    delete slots.mark
+    props.rootClass = ''
+    await nextTick()
+    assert.equal(state.nativeActive.value, true)
+    assert.deepEqual(events, [])
+})
+
+test('Vapor 单独切换把手插槽时，无须等其他属性更新就能切换跟手视图', async t => {
+    // 模拟 Vapor 按需读取的动态插槽，不触发组件更新钩子。
+    const slots = shallowReactive({})
+    const { state } = await mount(t, 'slider', {}, {
+        onPageHide() {}, onPageShow() {}, useMioTheme: () => ({ isDark: false }), _useSlots: () => slots
+    }, {}, new Set(['APP', 'APP-IOS', 'VUE3-VAPOR']))
+    state.length.value = 200
+    assert.equal(state.viewActive.value, true)
+    slots.thumb = () => []
+    assert.equal(state.viewActive.value, false)
+    delete slots.thumb
+    assert.equal(state.viewActive.value, true)
 })
 
 test('iOS 26 以前和其他平台同时请求原生与玻璃时使用普通滑块', async t => {

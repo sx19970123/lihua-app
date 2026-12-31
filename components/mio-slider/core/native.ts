@@ -1,4 +1,4 @@
-import { computed, getCurrentInstance, onBeforeUpdate, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { isIOSAtLeast } from '@/utils/mio/components/platform'
 import { resolveColors } from '@/utils/mio/components/color'
 import type { SliderProps } from '../types'
@@ -17,11 +17,7 @@ function systemSteps(scale: Scale, stops: boolean): number {
 
 /** 原生分支只关心功能配置，轨内文案、形变、触感等由各自实现管理。 */
 export function useNativeSlider(props: SliderProps, scale: ComputedRef<Scale>, values: Ref<number[]>,
-	theme: Readonly<{ isDark: boolean }>) {
-	const owner = getCurrentInstance()?.proxy
-	const hasSlot = () => owner?.$slots.thumb != null || owner?.$slots.mark != null
-	const custom = ref(hasSlot())
-	onBeforeUpdate(() => { custom.value = hasSlot() })
+	theme: Readonly<{ isDark: boolean }>, customSlot: Ref<string | null>) {
 	const supported = computed(() => isIOSAtLeast(26))
 	const nativeFailed = ref(false)
 	const nativeColors = computed(() => {
@@ -34,7 +30,7 @@ export function useNativeSlider(props: SliderProps, scale: ComputedRef<Scale>, v
 	})
 	const nativeSteps = computed(() => {
 		if (!props.useNative || !supported.value || props.mode === 'range' || props.vertical || props.reverse ||
-			custom.value || props.marks?.length || nativeColors.value.gradient) return 0
+			customSlot.value != null || props.marks?.length || nativeColors.value.gradient) return 0
 		return systemSteps(scale.value, !!props.showStops)
 	})
 	watch(nativeSteps, () => { nativeFailed.value = false })

@@ -7,6 +7,8 @@ export const VALUE_SNAP_AT = 0.6
 /** 更长的文案由单个文字节点排版。 */
 export const MAX_VALUE_GLYPHS = 8
 export const VALUE_BLUR_PX = 3
+/** 两种绘制路径共用边缘效果。blurAt 是虚化达到峰值时读数框被裁掉的比例。 */
+export const READOUT_EDGE = { blurPx: 5, blurAt: 0.64, shrinkAlong: 0.26, shrinkAcross: 0.64 } as const
 
 export type ValueEnd = 'start' | 'end'
 export type ValueSide = ValueEnd | 'middle'
@@ -27,17 +29,17 @@ export function pushValue(from: ValueEnd, room: number, travel: number) {
 /** 用每个字到管口的距离控制收缩。旋转过的竖排文字，最右边的字朝上。 */
 export function valueGlyphs(label: ReturnType<typeof valueSize>, side: ValueSide, depth: number, color: string, gap = MIO_GAP_SM) {
 	const { cells, pitch, font, rotate, upright, span } = label
-	const ink = valueInk(color, depth)
 	const direction = (side === 'start') !== rotate ? 1 : -1
 	const travel = span + 2 * gap
 	const center = (0.5 - depth) * travel
+	const ink = valueInk(color, (depth * travel - gap) / span)
 	return cells.map(({ char, left, width }, index) => {
 		const distance = center + (index - (cells.length - 1) / 2) * pitch * direction
-		// 最靠近管口时高度减半，沿行进方向只收窄一点，保留字间距和辨识度。
+		// 越靠近管口收得越紧，沿行进方向保留更多字宽。
 		const t = Math.max(0, Math.min(1, depth * travel / gap, 1 - distance / (font * 1.4)))
 		const squeeze = t * t * (3 - 2 * t)
-		const along = 1 - 0.14 * squeeze
-		const across = 1 - 0.5 * squeeze
+		const along = 1 - READOUT_EDGE.shrinkAlong * squeeze
+		const across = 1 - READOUT_EDGE.shrinkAcross * squeeze
 		const transform = upright ? 'scale(' + across + ', ' + along + ')' : 'scale(' + along + ', ' + across + ')'
 		return { char, style: { left, width, ...ink, transform } }
 	})
@@ -49,14 +51,14 @@ export function valueShadow(color: string, radius: number, offsetY = 0) {
 }
 
 /** 只柔化穿过管口的字。逐渐减淡实字，用同色、零偏移的阴影保留轮廓，不模糊下方的进度色。 */
-export function valueInk(color: string, depth: number) {
-	// 字体越过管口大半时已接近完全裁掉。限制阴影档位，减少慢拖时重复更新文字样式。
-	const t = Math.min(1, depth / 0.75)
+export function valueInk(color: string, clipped: number) {
+	// 限制阴影档位，减少慢拖时重复更新文字样式。
+	const t = Math.max(0, Math.min(1, clipped / READOUT_EDGE.blurAt))
 	const soft = Math.round(t * t * (3 - 2 * t) * 16) / 16
 	if (!soft) return { color, textShadow: 'none' }
 	return {
 		color: alpha(color, 1 - 0.875 * soft),
-		textShadow: valueShadow(alpha(color, soft), VALUE_BLUR_PX * soft)
+		textShadow: valueShadow(alpha(color, soft), READOUT_EDGE.blurPx * soft)
 	}
 }
 
@@ -65,7 +67,7 @@ function valueCells(text: string, width: number, font: number, split: boolean) {
 	if (!split) return [{ char: text, left: '0px', width: width + 'px' }]
 	const chars = text.split('')
 	const advances = chars.map(char => font * (/[.,]/.test(char) ? 0.32 : /[0-9+\-]/.test(char) ? 0.65 : 1))
-	const box = font + 2 * VALUE_BLUR_PX
+	const box = font + 2 * READOUT_EDGE.blurPx
 	let x = (width - advances.reduce((sum, step) => sum + step, 0)) / 2
 	return chars.map((char, index) => {
 		const step = advances[index]
@@ -101,33 +103,31 @@ type ValueLayoutOptions = {
 	crossLimit?: number
 	reservedDigits?: number
 	limit?: number
-	/** 未指定时提取单个数值，null 保留原文并按需省略。 */
-	compactText?: string | null
 }
 
 /** 按单侧可用宽度复用常规、紧凑和省略布局。 */
 export function createTrackValueLayout(text: string, options: ValueLayoutOptions = {}) {
-	const { vertical = false, crossLimit = 0, reservedDigits = 3, limit = Infinity, compactText } = options
+	const { vertical = false, crossLimit = 0, reservedDigits = 3, limit = Infinity } = options
 	const reserved = Math.max(3, reservedDigits)
 	const normal = valueSize(text, vertical, crossLimit, reserved, vertical)
 	let small: ReturnType<typeof valueSize> | undefined
 	let compact: ReturnType<typeof valueSize> | null | undefined
-	return (capacity: number, numericCapacity = capacity) => {
+	return (capacity: number) => {
 		const room = Math.min(capacity, limit)
 		if (normal.span <= room) return normal
 		small ??= vertical ? normal : valueSize(text, vertical, crossLimit, reserved, true)
 		if (small.span <= room) return small
 
 		// 只有一组数值时保留符号、小数和常用单位，不从时间、比值等复合文本中猜测主值。
-		if (compact === undefined && compactText !== null) {
-			const numbers = compactText ? [compactText] : text.match(/[+\-−]?(?:\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][+\-]?\d+)?(?:\s?(?:[%％‰×℃℉]|°[CF]?|[a-zA-Z]+(?:\/[a-zA-Z]+)?))?/g)
+		if (compact === undefined) {
+			const numbers = text.match(/[+\-−]?(?:\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][+\-]?\d+)?(?:\s?(?:[%％‰×℃℉]|°[CF]?|[a-zA-Z]+(?:\/[a-zA-Z]+)?))?/g)
 			compact = numbers?.length === 1 ? valueSize(numbers[0], vertical, crossLimit, reserved, true) : null
 		}
 		if (compact) {
 			if (compact.span <= capacity) return compact
-			// 紧凑数字仍放不下时，允许调用方提供额外空间。舍弃预留位，保留整个数值。
+			// 舍弃预留位后仍放不下时隐藏读数，避免截断数字。
 			const tight = valueSize(compact.text, vertical, crossLimit, 0, true)
-			return tight.span <= numericCapacity ? tight : null
+			return tight.span <= capacity ? tight : null
 		}
 		if (capacity < 2 * MIO_TEXT_2XS) return null
 		return valueSize(text, vertical, crossLimit, 0, true, Math.min(capacity, Math.max(2 * MIO_TEXT_2XS, limit)))

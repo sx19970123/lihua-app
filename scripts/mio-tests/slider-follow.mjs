@@ -227,10 +227,17 @@ for (const mode of ['web', 'script']) {
         await move(54)
         const updates = f.messages.length
         const readings = new Set(), positions = new Set()
+        let previousBlur = 0
         for (let px = 52; px >= 27; px -= .5) {
             await move(px)
             close(x(), 8 - (53 - px) * 1.25)
             close(f.thumb.px, px)
+            // 两层还会一起淡出，单独核对虚化层的占比。
+            const soft = Number(ports[1].style.opacity)
+            const blur = soft / (Number(ports[0].style.opacity) + soft)
+            if (x() >= 0) assert.equal(blur, 0)
+            else assert.ok(blur > previousBlur)
+            previousBlur = blur
             readings.add(state.pipe.value.label.text)
             positions.add(x())
         }
@@ -239,6 +246,7 @@ for (const mode of ['web', 'script']) {
         close(x(), 8 - 13 * 1.25)
         await move(53)
         close(x(), 8)
+        assert.equal(Number(ports[1].style.opacity), 0)
         await move(26.7)
         const previous = f.messages.length
         await move(26.5)
