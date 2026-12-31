@@ -62,6 +62,12 @@ Xcode 显示顶部为 `UniNavBarView`，底部为 `UniJSTabBarHostView` 承载�
 
 停止重叠的构建，清理目标的构建缓存，一次只编译一个 iOS 目标。即使提示项目编译成功，也要检查插件失败警告和基座里的动态库。串行复编真机目标的 Motion、Mask、Switch 和模拟器目标的 Slider、Menu、Wheel、Segmented、EdgeFade 均通过。另按[字节码规则](https://doc.dcloud.net.cn/uni-app-x/app-vapor.html#compiler-rule-version)核对自定义基座，5.38 的规则 2 与 5.41 的规则 3 不兼容。新 5.41 真机包已核对全部 10 个 Mio 动态库，未验证安装和运行。
 
+## 首屏的 Tooltip 偶尔翻到锚点下方
+
+2026-12-31，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17 Pro / iOS 27.2 模拟器。独立工程带原生导航栏，打开页面即显示靠近顶部的提示。冷启动时 `safeAreaInsets.top` 为 62pt，组件挂载时 `pageBody.top` 偶尔只有 44pt，锚点坐标返回时已是 106pt。沿用挂载时的读数会多扣 18pt，导致上方空间被低估。
+
+[Tooltip 定位](../../../components/mio-tooltip/core/position.ts)等锚点和气泡挂载后再开始量测，首次拿到有效坐标时确认安全区。宽度未变就复用尺寸，宽度变化才重新测量换行后的内容。[回归用例](../../../scripts/mio-tests/tooltip.mjs)覆盖这两种情况。重装临时基座并核对运行脚本后，18 次冷启动均显示在锚点上方，首次布局只报告一次。另已复测快速重开，真机与自定义导航栏待验证。
+
 ## 全屏轮播底部被原生标签栏遮住
 
 2026-12-27，HBuilderV 5.38.2026112503-alpha，iPhone 17e 模拟器 iOS 27.2，Vapor。带导航栏和底栏的 390×844 页面，`getWindowInfo().windowHeight` 初始为 844，就绪后为 753。`pageBody` 的起点为 91，高度为 669。用窗口高度铺满时底部的海报缩略图被裁掉。

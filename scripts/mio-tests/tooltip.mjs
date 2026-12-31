@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { nextTick, ref } from 'vue'
+import { nextTick } from 'vue'
 import { mioSource, mount } from './runtime.mjs'
 import { frameClock } from './motion-view.mjs'
 
@@ -17,12 +17,12 @@ async function fixture(t, input = {}, slots = {}, targets) {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const time = frameClock()
     const style = { setProperty(name, value) { this[name] = value } }
-    let hide, show, scroll, count = 0, sizeCount = 0
+    let hide, show, scroll, resize, count = 0, sizeCount = 0
     const { state, events, props, unmount } = await mount(t, 'tooltip', {
         content: '提示', ...input
     }, {
         createMotion: () => createMotionEngine({}, undefined, time.clock),
-        useFormFactor: () => ({ events: ref(0) }),
+        onResize(fn) { resize = fn },
         onPageHide(fn) { hide = fn },
         onPageShow(fn) { show = fn },
         onPageScroll(fn) { scroll = fn }
@@ -33,7 +33,7 @@ async function fixture(t, input = {}, slots = {}, targets) {
     state.frame.value = { getBoundingClientRectAsync() { sizeCount++; return { ...frame } } }
     state.bubble.value = { style }
     await flush()
-    return { state, events, props, unmount, anchor, frame, hide, show, scroll, style, ...time,
+    return { state, events, props, unmount, anchor, frame, hide, show, scroll, resize, style, ...time,
         reads: () => count, sizeReads: () => sizeCount }
 }
 
@@ -124,8 +124,8 @@ test('Tooltip 临界方向只记到当前展示结束，重新打开和重新入
     assert.equal(await move(52), 'top')
 })
 
-test('Tooltip 父级重建等效根样式时保留临界方向，不重复报告布局', async t => {
-    const { state, props, anchor, events } = await fixture(t, {
+test('Tooltip 父级重建等效根样式时保留临界方向，不重复量测或报告布局', async t => {
+    const { state, props, anchor, events, sizeReads } = await fixture(t, {
         trigger: 'manual', animated: false, rootStyle: { borderRadius: '20px' }
     })
     anchor.top = 51
@@ -135,11 +135,17 @@ test('Tooltip 父级重建等效根样式时保留临界方向，不重复报告
     state.refresh()
     await flush()
     assert.equal(state.plan.value.placement, 'bottom')
-    const count = events.length
-    props.rootStyle = { borderRadius: '20px' }
-    await flush()
+    const count = events.length, sizes = sizeReads()
+    for (let i = 0; i < 10; i++) {
+        props.rootStyle = { borderRadius: '20px' }
+        await flush()
+    }
     assert.equal(state.plan.value.placement, 'bottom')
     assert.equal(events.length, count)
+    assert.equal(sizeReads(), sizes)
+    props.rootStyle = { borderRadius: '22px' }
+    await flush()
+    assert.equal(sizeReads(), sizes + 1)
 })
 
 test('Tooltip 贴边时 layout 只包含可见箭头，隐藏时原位跟随，显式关闭不留空位', async t => {
@@ -247,8 +253,82 @@ test('Tooltip Web 滚动时只扣一次上下栏高度，切换 fixed 后请求�
     }
 })
 
+test('Tooltip Web 重用同一锚点时，断开的观察器不得隐藏或重测新气泡', async t => {
+    const sizes = [], visibility = []
+    const observer = callbacks => class {
+        constructor(notify) { callbacks.push(notify) }
+        observe() {}
+        disconnect() {}
+    }
+    const target = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false, addEventListener() {} }) })
+    const mocks = { window: target, Element: class {}, UniResizeObserver: observer(sizes), IntersectionObserver: observer(visibility) }
+    const previous = Object.keys(mocks).map(key => [key, globalThis[key]])
+    Object.assign(globalThis, mocks)
+    const { state, props, reads, sizeReads } = await fixture(t, { visible: false, animated: false }, {}, new Set(['WEB']))
+    t.after(() => {
+        for (const [key, prior] of previous) {
+            if (prior === undefined) delete globalThis[key]
+            else globalThis[key] = prior
+        }
+    })
+    state.anchor.value = Object.assign(new Element(), state.anchor.value)
+    props.visible = true
+    await flush()
+    props.visible = false
+    await flush()
+    props.visible = true
+    await flush()
+    const counts = [reads(), sizeReads()]
+    sizes[0]()
+    sizes[1]()
+    visibility[0]([{ isIntersecting: false }])
+    await flush()
+    assert.equal(state.shown.value, true)
+    assert.deepEqual([reads(), sizeReads()], counts)
+    visibility[1]([{ isIntersecting: false }])
+    await flush()
+    assert.equal(state.shown.value, false)
+})
+
+test('Tooltip iOS 首屏在量测期间补齐导航栏高度，按最终安全区定位且只报告一次', async t => {
+    const { state, props, anchor, events, reads, sizeReads } = await fixture(t, { visible: false })
+    const pageBody = { top: 44 }
+    state.instance.appContext.config.globalProperties.$page = { pageBody }
+    uni.getWindowInfo = () => ({ windowWidth: 402, windowHeight: 768, screenHeight: 874, safeAreaInsets: { top: 62 } })
+    anchor.top = 63
+    const read = state.anchor.value.getBoundingClientRectAsync
+    state.anchor.value.getBoundingClientRectAsync = () => {
+        pageBody.top = 106
+        return read()
+    }
+    props.visible = true
+    await flush()
+    assert.equal(state.plan.value.placement, 'top')
+    assert.deepEqual(events.map(([name]) => name), ['show', 'layout'])
+    assert.deepEqual([reads(), sizeReads()], [1, 1])
+})
+
+test('Tooltip 首测期间可用宽度收窄，只展示按新宽度换行后的布局', async t => {
+    const { state, props, frame, events, sizeReads } = await fixture(t, { visible: false, maxWidth: 500 })
+    let windowWidth = 402
+    uni.getWindowInfo = () => ({ windowWidth, windowHeight: 768, screenHeight: 768 })
+    const read = state.frame.value.getBoundingClientRectAsync
+    state.frame.value.getBoundingClientRectAsync = () => {
+        frame.width = parseFloat(state.position.value.maxWidth)
+        frame.height = frame.width < 320 ? 52 : 30
+        windowWidth = 320
+        return read()
+    }
+    props.visible = true
+    await flush()
+    assert.equal(sizeReads(), 2)
+    assert.equal(state.plan.value.body.width, 304)
+    assert.equal(state.plan.value.body.height, 52)
+    assert.deepEqual(events.map(([name]) => name), ['show', 'layout'])
+})
+
 for (const controlled of [false, true]) test(`Tooltip 横竖屏切换只更新位置，保留${controlled ? '受控' : '非受控'}提示`, async t => {
-    const { state, events, anchor } = await fixture(t, controlled ? { visible: true } : { duration: 0 })
+    const { state, events, anchor, resize } = await fixture(t, controlled ? { visible: true } : { duration: 0 })
     if (!controlled) {
         state.click()
         await flush()
@@ -256,7 +336,7 @@ for (const controlled of [false, true]) test(`Tooltip 横竖屏切换只更新�
     events.length = 0
     uni.getWindowInfo = () => ({ windowWidth: 750, windowHeight: 360, screenHeight: 360 })
     Object.assign(anchor, { left: 260, top: 200 })
-    state.refresh()
+    resize()
     await flush()
     assert.equal(state.shown.value, true)
     assert.deepEqual(events, [['layout', { placement: 'top', rect: { left: 250, top: 156, width: 60, height: 36 } }]])
@@ -285,6 +365,23 @@ test('Tooltip 连续改变窗口时丢弃过期量测，临时空尺寸重试期
     await flush()
     assert.equal(state.plan.value.body.width, 420)
     assert.equal(state.plan.value.body.top, 156)
+    assert.deepEqual(events.map(([name]) => name), ['show', 'layout', 'layout'])
+})
+
+test('Tooltip 量测恢复后取消已排队的重试，旧计时不再读取锚点或内容', async t => {
+    const { state, anchor, frame, reads, sizeReads, events } = await fixture(t, { visible: true })
+    anchor.width = frame.width = 0
+    state.refresh()
+    await flush()
+    anchor.width = 44
+    frame.width = 72
+    state.refresh()
+    await flush()
+    assert.equal(state.plan.value.body.width, 72)
+    const counts = [reads(), sizeReads()]
+    t.mock.timers.tick(32)
+    await flush()
+    assert.deepEqual([reads(), sizeReads()], counts)
     assert.deepEqual(events.map(([name]) => name), ['show', 'layout', 'layout'])
 })
 

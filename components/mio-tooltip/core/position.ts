@@ -1,10 +1,7 @@
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
-import type { Ref } from 'vue'
-import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
-import type { ElementBox } from '@/utils/mio/components/measure'
+import { computed, nextTick, ref, shallowRef, watch, type Ref } from 'vue'
+import { observeElementSize, readElementRect, validBox, type ElementBox } from '@/utils/mio/components/measure'
 import { readOverlayArea } from '@/utils/mio/components/overlay-area'
-import { placeTooltip, TOOLTIP_ARROW_BOX, TOOLTIP_FLAT_HALF_WIDTH } from './layout'
-import type { TooltipLayout } from './layout'
+import { placeTooltip, TOOLTIP_ARROW_BOX, TOOLTIP_FLAT_HALF_WIDTH, type TooltipLayout } from './layout'
 import type { TooltipPlacement, TooltipProps } from '../types'
 
 type PositionOptions = {
@@ -12,6 +9,15 @@ type PositionOptions = {
 	arrow: Readonly<Ref<boolean>>
 	offset: Readonly<Ref<number>>
 	maxWidth: Readonly<Ref<number>>
+}
+
+/** 每次打开独享一轮量测。排队和读取共用一个忙碌标记。 */
+type Tracking = {
+	anchor?: boolean
+	size?: boolean
+	busy?: boolean
+	retries: number
+	retry?: ReturnType<typeof setTimeout>
 }
 
 // 字形按尖端指向排列，气泡在上时使用向下的箭头。
@@ -86,86 +92,84 @@ export function useTooltipPosition(
 				placeTooltip(bounds, box, dimensions, side, gap, tip, { previous, moving: dragging, customSurface: custom })
 		})
 
-	let generation = 0
-	let tracking = false
-	let queued = false
-	let reading = false
-	let needAnchor = false
-	let needSize = false
-	let retries = 0
-	let retry: ReturnType<typeof setTimeout> | null = null
+	let tracking: Tracking | undefined
 
-	/** 页面滚动或尺寸观察的通知可能晚于卸载，此时受控 visible 仍可能为 true。 */
-	function isTracking() { return tracking && open.value }
-
-	/** 合并同一轮的多次更新，任何时刻只保留一组量测。 */
-	function queue(readAnchor: boolean, readSize: boolean) {
-		if (!isTracking()) return
-		needAnchor ||= readAnchor
-		needSize ||= readSize
-		if (queued || reading) return
-		queued = true
-		const turn = generation
-		nextTick(() => { if (turn === generation) measure(turn) })
+	/** 同一轮只读一次。新请求直接带上尚未量到的部分，无需再等重试。 */
+	function queue(part: 'anchor' | 'size' | 'both') {
+		const run = tracking
+		if (!run || !open.value) return
+		run.anchor ||= part !== 'size'
+		run.size ||= part !== 'anchor'
+		if (!run.busy) measure(run)
 	}
 
-	/** 无布局时短暂重试，过期的异步读数不能覆盖新一轮打开的位置。 */
-	async function measure(turn: number) {
-		queued = false
-		if (!open.value) return
-		reading = true
+	async function measure(run: Tracking) {
+		run.busy = true
+		if (run.retry != null) {
+			clearTimeout(run.retry)
+			run.retry = undefined
+		}
+		await nextTick()
+		if (tracking !== run || !open.value) {
+			run.busy = false
+			return
+		}
 		const bounds = viewport.value
 		const newViewport = bounds !== area.value
-		const readAnchor = needAnchor || newViewport
-		const readSize = needSize || newViewport
-		needAnchor = needSize = false
+		const readAnchor = run.anchor || newViewport
+		const readSize = run.size || newViewport
+		run.anchor = run.size = false
 		const x = dx.value
 		const y = dy.value
 		const [a, f] = await Promise.all([
 			readAnchor ? readElementRect(anchor.value) : null,
 			readSize ? readElementRect(frame.value) : null
 		])
-		if (turn !== generation) return
-		reading = false
-		if (!open.value) return
+		run.busy = false
+		if (tracking !== run || !open.value) return
 		// 量测期间再次换向，丢弃前一视口的读数，合并到最新一轮。
-		if (bounds !== viewport.value) return queue(true, true)
-		const missingAnchor = readAnchor && !validBox(a)
-		const missingSize = readSize && !validBox(f)
+		if (bounds !== viewport.value) return queue('both')
+		const hasAnchor = validBox(a), hasSize = validBox(f)
+		const missingAnchor = readAnchor && !hasAnchor
+		const missingSize = readSize && !hasSize
 		const ready = !newViewport || (!missingAnchor && !missingSize)
-		if (ready && newViewport) area.value = bounds
-		if (ready && validBox(a)) {
+		if (ready && newViewport) {
+			// iOS 首屏的导航栏可能在量测期间才计入页面起点。宽度未变时直接复用读数。
+			if (!origin.value) viewport.value = readOverlayArea(getPage())
+			if (bounds?.width !== viewport.value?.width) return queue('both')
+			area.value = viewport.value
+		}
+		if (ready && hasAnchor) {
 			const base = origin.value
 			if (!base || base.left !== a.left - x || base.top !== a.top - y || base.width !== a.width || base.height !== a.height) {
 				origin.value = { left: a.left - x, top: a.top - y, width: a.width, height: a.height }
 			}
 		}
-		if (ready && validBox(f) && (size.value?.width !== f.width || size.value.height !== f.height)) {
+		if (ready && hasSize && (size.value?.width !== f.width || size.value.height !== f.height)) {
 			size.value = { width: f.width, height: f.height }
 		}
-		if (missingAnchor || missingSize) {
-			if (retries++ < 5 && retry == null) {
-				retry = setTimeout(() => {
-					retry = null
-					queue(missingAnchor, missingSize)
-				}, 32)
-			} else if (retries > 5) {
-				if (missingAnchor) origin.value = null
-				if (missingSize) size.value = null
-			}
-		} else retries = 0
-		if (needAnchor || needSize) queue(false, false)
+		const pending = run.anchor || run.size
+		if (!missingAnchor && !missingSize) run.retries = 0
+		else if (run.retries++ < 5) {
+			run.anchor ||= missingAnchor
+			run.size ||= missingSize
+			if (!pending) run.retry = setTimeout(() => measure(run), 32)
+		} else {
+			if (missingAnchor) origin.value = null
+			if (missingSize) size.value = null
+		}
+		if (pending) measure(run)
 	}
 
 	/** 更新窗口和外部布局，重新计算可用宽度后再读取换行结果。 */
 	function refresh() {
-		if (!isTracking()) return
+		if (!tracking || !open.value) return
 		viewport.value = readOverlayArea(getPage())
-		queue(true, true)
+		queue('both')
 	}
 
 	/** 动态文案只影响气泡尺寸。 */
-	function resize() { queue(false, true) }
+	function resize() { queue('size') }
 
 	// #ifndef WEB
 	// 内部滚动容器不一定通知页面。原位气泡随布局移动，静止后只需低频校正边界。
@@ -180,7 +184,7 @@ export function useTooltipPosition(
 		const moving = lastX !== dx.value || lastY !== dy.value
 		lastX = dx.value
 		lastY = dy.value
-		if (!moving) queue(true, false)
+		if (!moving) queue('anchor')
 		interval = moving || props.position === 'fixed' ? activeInterval : Math.min(idleInterval, interval * 2)
 		timer = setTimeout(checkPosition, interval)
 	}
@@ -197,32 +201,26 @@ export function useTooltipPosition(
 
 	/** 受控提示可能仍需显示，继续按最新锚点定位。 */
 	function scroll() {
-		if (!isTracking()) return
+		if (!tracking || !open.value) return
 		const fixed = props.position === 'fixed'
 		if (props.closeOnScroll ?? fixed) dismiss()
 		// #ifndef WEB
 		if (!fixed) return wake()
 		// #endif
-		queue(true, false)
-	}
-
-	/** 终止旧请求，退场动画仍可沿用最后一次位置。 */
-	function cancel() {
-		tracking = false
-		generation++
-		queued = reading = needSize = needAnchor = false
-		retries = 0
-		if (retry != null) clearTimeout(retry)
-		retry = null
+		queue('anchor')
 	}
 
 	// 和显隐监听同在渲染前结算，同一轮关闭又打开时保留有效布局。
 	watch(open, (visible, _, cleanup) => {
 		if (!visible) return
-		tracking = true
+		const run: Tracking = { retries: 0 }
+		tracking = run
+		cleanup(() => {
+			if (run.retry != null) clearTimeout(run.retry)
+			tracking = undefined
+		})
 		origin.value = size.value = plan.value = null
 		intersects.value = true
-		refresh()
 		// #ifdef WEB
 		/** 捕获滚动容器内部的滚动，浏览器不会将它冒泡到页面。 */
 		const onScroll = (event: Event) => {
@@ -230,10 +228,7 @@ export function useTooltipPosition(
 			scroll()
 		}
 		window.addEventListener('scroll', onScroll, true)
-		cleanup(() => {
-			window.removeEventListener('scroll', onScroll, true)
-			cancel()
-		})
+		cleanup(() => window.removeEventListener('scroll', onScroll, true))
 		// #endif
 		// #ifndef WEB
 		lastX = dx.value
@@ -243,15 +238,17 @@ export function useTooltipPosition(
 		cleanup(() => {
 			if (timer != null) clearTimeout(timer)
 			timer = null
-			cancel()
 		})
 		// #endif
 	}, { immediate: true, flush: 'pre' })
 	let stopFrame: (() => void) | null = null
 	watch([anchor, frame, open], ([a, f, active], _, cleanup) => {
-		if (!active || !a || !f) return
-		const stopAnchor = observeElementSize(a, refresh)
-		stopFrame = observeElementSize(f, resize)
+		const run = tracking
+		if (!active || !run || !a || !f) return
+		// 原锚点可以跨多次打开复用，断开前排队的通知只属于当时的节点和量测任务。
+		const current = () => run === tracking && a === anchor.value && f === frame.value && open.value
+		const stopAnchor = observeElementSize(a, () => { if (current()) refresh() })
+		stopFrame = observeElementSize(f, () => { if (current()) resize() })
 		cleanup(() => {
 			stopAnchor?.()
 			stopFrame?.()
@@ -260,12 +257,13 @@ export function useTooltipPosition(
 		// #ifdef WEB
 		if (typeof IntersectionObserver !== 'undefined' && a instanceof Element) {
 			const observer = new IntersectionObserver(entries => {
-				if (entries.length && anchor.value === a && open.value) intersects.value = entries[entries.length - 1].isIntersecting
+				if (entries.length && current()) intersects.value = entries[entries.length - 1].isIntersecting
 			})
 			observer.observe(a)
 			cleanup(() => observer.disconnect())
 		}
 		// #endif
+		// 等锚点和气泡都挂载再启动首测。
 		refresh()
 	}, { flush: 'post' })
 	// 移动中的数值频繁变化。首测完成后由尺寸观察器通知宽高变化，避免每个数字都跨端量测。

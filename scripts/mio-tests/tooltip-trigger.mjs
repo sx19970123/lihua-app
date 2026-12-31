@@ -77,6 +77,22 @@ test('Tooltip 受控模式下由父级决定是否接受打开与关闭，不重
     assert.deepEqual(events, [true, false])
 })
 
+test('Tooltip 点击展示中父级接管同一可见值，旧的自动关闭不影响受控提示', t => {
+    const f = fixture(t, { duration: 200 })
+    f.click()
+    f.shown.value = true
+    f.tick(150)
+    f.props.visible = true
+    f.tick(300)
+    assert.deepEqual(f.events, [true])
+    f.props.visible = false
+    f.shown.value = false
+    f.props.visible = true
+    f.shown.value = true
+    f.tick(200)
+    assert.deepEqual(f.events, [true, false])
+})
+
 test('Tooltip 手动常驻只跟随父级，禁用期间隐藏，恢复后尊重父值', t => {
     const f = fixture(t, { trigger: 'manual', visible: true }, web)
     f.shown.value = true

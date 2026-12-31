@@ -30,8 +30,11 @@
 <script setup lang="ts">
 	// 第二级：各端共用提示交互与定位，支持时可切换非交互玻璃表面。
 	import { computed, getCurrentInstance, onUpdated, ref, shallowRef, watch } from 'vue'
+	import { onResize } from '@dcloudio/uni-app'
+	import { watchPageResize } from '@/utils/mio/components/page-hooks'
 	// #ifndef WEB
 	import { onPageScroll } from '@dcloudio/uni-app'
+	import { watchPageScroll } from '@/utils/mio/components/page-hooks'
 	// #endif
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { createMotion } from '@/shared/mio/motion/index'
@@ -39,9 +42,8 @@
 	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
 	import { MIO_GAP_SM } from '@/utils/mio/tokens'
 	import { useMioTheme } from '@/utils/mio/theme'
-	import { useFormFactor } from '@/utils/mio/form-factor'
 	import { darkPalette, lightPalette, resolveColors } from '@/utils/mio/components/color'
-	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useMeasuredRootStyle } from '@/utils/mio/components/style'
 	import { nextOverlayLayer } from '@/utils/mio/components/overlay-layer'
 	import { resolveGlassOptions, resolveGlassForeground } from '@/utils/mio/components/glass'
 	import TooltipSurface from './parts/tooltip-surface.uvue'
@@ -49,7 +51,7 @@
 	import { useTooltipTrigger } from './core/trigger'
 	import { arrowGlyph, arrowStyle, useTooltipPosition } from './core/position'
 	import type { TooltipLayout } from './core/layout'
-	import type { TooltipProps, TooltipEmit, TooltipExpose, TooltipLayoutEvent } from './types'
+	import type { TooltipProps, TooltipEmit, TooltipExpose } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<TooltipProps>(), {
@@ -62,7 +64,8 @@
 		default?(): unknown
 	}>()
 	const config = useMioComponentConfig('tooltip')
-	const disabled = computed(() => props.disabled ?? config.get('disabled') ?? false)
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const disabled = computed(() => hidden.value || (props.disabled ?? config.get('disabled') ?? false))
 	const placement = computed(() => props.placement ?? config.get('placement') ?? 'top')
 	const maxWidth = computed(() => {
 		const width = props.maxWidth ?? config.get('maxWidth')
@@ -81,22 +84,20 @@
 			? resolveGlassForeground(surface.value.tintColor, theme.isDark) : palette.value.emphasisColor
 		return colors.value?.base ? colors.value.solidText ?? palette.value.emphasisBg : palette.value.emphasisBg
 	})
-	const customStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const customStyle = useMeasuredRootStyle(props)
 	const surfaceStyle = computed(() => surface.value.enabled ? customStyle.value :
 		{ backgroundColor: background.value, ...customStyle.value })
 
-	const hidden = usePageHidden(onPageHide, onPageShow)
 	const reduced = useReducedMotion()
-	const instant = computed(() => hidden.value || disabled.value || !props.animated || reduced.value
+	const instant = computed(() => disabled.value || !props.animated || reduced.value
 		|| (props.motion ?? config.get('motion')) === 'essential')
 	const motion = useTooltipMotion(createMotion, () => props.frameRate ?? config.get('frameRate'))
 	const { bubble, fallbackStyle } = motion
 	const shown = ref(false)
 	const { wanted, click, touchStart, touchMove, touchEnd, touchCancel, mouseDown, mouseEnter, mouseLeave, focusIn, focusOut, reset } =
 		useTooltipTrigger(props, visible => emit('update:visible', visible), shown, disabled)
-	watch(hidden, value => { if (value) reset() }, { flush: 'sync' })
 	const custom = ref(slots.default != null)
-	const open = computed(() => !hidden.value && wanted.value && (custom.value || !!props.content?.trim()))
+	const open = computed(() => wanted.value && (custom.value || !!props.content?.trim()))
 	const instance = getCurrentInstance()
 	// 在实际打开时读取所属页，组件初始化时页面引用可能还未就绪。
 	const getPage = () => (instance?.proxy as { $page?: UniPage } | null)?.$page ?? null
@@ -108,8 +109,9 @@
 	const { anchor, frame, plan, position, refresh, resize, scroll } = useTooltipPosition(
 		props, open, { placement, arrow, offset, maxWidth }, getPage, dismiss
 	)
+	watchPageResize(onResize, refresh)
 	// #ifndef WEB
-	onPageScroll(scroll)
+	watchPageScroll(onPageScroll, scroll, 'sync')
 	// #endif
 	// 重开会清空定位结果，等到新布局可用前，旧箭头仍随气泡一起收起。
 	const exitPlan = shallowRef<TooltipLayout | null>(null)
@@ -122,8 +124,6 @@
 			&& previous.color === next.color) return previous
 		return next
 	})
-	const formFactor = useFormFactor()
-	watch(formFactor.events, refresh, { flush: 'post' })
 	watch([customStyle, () => props.rootClass, () => surface.value.enabled], resize, { flush: 'post' })
 	onUpdated(() => {
 		custom.value = slots.default != null
@@ -157,19 +157,17 @@
 	// iOS 原生视图按同父节点排序。原位显示期间让整棵提示子树高于相邻控件。
 	const hostStyle = computed(() => props.position !== 'fixed' && (shown.value || leaving.value) ? { zIndex: layer.value } : {})
 	const layerStyle = computed(() => ({ width: position.value.maxWidth, zIndex: layer.value }))
-	let previous: TooltipLayoutEvent | null = null
 
 	/** 完成退场，只有实际出现过的气泡才通知隐藏。 */
 	function finishExit() {
 		exitPlan.value = null
-		previous = null
 		emit('hide')
 	}
 
 	watch(open, active => {
 		if (active) layer.value = nextOverlayLayer()
 	}, { immediate: true, flush: 'sync' })
-	watch([open, plan, instant], ([active, layout, skip]) => {
+	watch([open, plan, instant], ([active, layout, skip], [, lastPlan]) => {
 		if (!active || !layout) {
 			if (!shown.value) {
 				if (leaving.value && skip) motion.finish()
@@ -187,22 +185,21 @@
 			}
 			return
 		}
+		// 退场中重开仍算同一次展示，按上一次可见布局判重。
+		const previous = shown.value ? lastPlan : exitPlan.value
 		if (!shown.value) {
-			// 新定位成功才中止退场，未完成的收起和重开算同一次展示。
-			const resume = leaving.value
 			exitPlan.value = null
 			shown.value = true
 			if (skip) motion.showImmediately()
-			else motion.play(layout, resume ? 'resume' : 'enter')
-			if (!resume) emit('show')
+			else motion.play(layout, previous ? 'resume' : 'enter')
+			if (!previous) emit('show')
 		} else if (skip) motion.finish()
 		else motion.align(layout)
 		const { rect, placement } = layout
 		const last = previous?.rect
-		if (last && previous?.placement === placement && last.left === rect.left && last.top === rect.top
+		if (last && previous.placement === placement && last.left === rect.left && last.top === rect.top
 			&& last.width === rect.width && last.height === rect.height) return
-		previous = { placement, rect: { ...rect } }
-		emit('layout', previous)
+		emit('layout', { placement, rect: { ...rect } })
 	}, { flush: 'pre' })
 </script>
 

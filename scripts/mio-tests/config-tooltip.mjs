@@ -15,15 +15,17 @@ async function fixture(t, config = {}, props = {}, bridge) {
     const original = uni.getWindowInfo
     uni.getWindowInfo = () => ({ windowWidth: 360, windowHeight: 750, screenHeight: 750 })
     t.after(() => { uni.getWindowInfo = original })
+    const hooks = { scroll: 0, resize: 0 }
     const Tooltip = await loadComponent(mioSource('components/mio-tooltip/mio-tooltip.uvue'), {
         createMotion: () => createMotionEngine({}, bridge, time.clock),
-        onPageHide() {}, onPageShow() {}, onPageScroll() {}, useFormFactor: () => ({ events: ref(0) })
+        onPageHide() {}, onPageShow() {}, onPageScroll() { hooks.scroll++ }, onResize() { hooks.resize++ }
     })
     const app = ref(config)
     const local = ref()
     const item = configNode(Tooltip, { content: '提示', duration: 0, ...props })
     const sibling = configNode(Tooltip)
     mountConfigTree(t, () => [h(Provider, { config: local.value }, item.render), sibling.render()], app)
+    assert.deepEqual(hooks, { scroll: 1, resize: 1 }, '同页提示共用一组页面监听')
     const { state } = item
     const node = { style: { setProperty(key, value) { this[key] = value } } }
     state.bubble.value = node
