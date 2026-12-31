@@ -2,6 +2,42 @@ import { normalizeStyle } from 'vue'
 import type { StyleValue } from 'vue'
 
 // #ifdef APP
+import { computed, ref, type ComputedRef, type Ref } from 'vue'
+
+/** App 反馈层无法用 inherit 继承圆角。只复制外壳轮廓，让内容可以越过外壳回弹。 */
+export function useSurfaceRadius(props: { rootClass?: string }, shell: Ref<UniElement | null>,
+	resolvedRootStyle: ComputedRef<Record<string, string | number>>) {
+	const classRadius = ref('')
+
+	/** 有行内圆角时直接复用，不必回读原生节点。 */
+	function needsClassRadius() {
+		if (!props.rootClass) return false
+		const style = resolvedRootStyle.value
+		return style.borderRadius == null && style['border-radius'] == null
+	}
+
+	/** 由调用方在需要绘制反馈或封面时读取外部类的圆角。 */
+	function readRadius() {
+		if (!needsClassRadius()) return
+		try {
+			classRadius.value = shell.value?.style.getPropertyValue('border-radius') ?? ''
+		} catch {
+			classRadius.value = ''
+		}
+	}
+
+	const feedbackStyle = computed(() => {
+		const corners: Record<string, string | number> = {}
+		if (needsClassRadius() && classRadius.value) corners.borderRadius = classRadius.value
+		const style = resolvedRootStyle.value
+		for (const key of Object.keys(style)) {
+			if (key.startsWith('border') && key.toLowerCase().endsWith('radius')) corners[key] = style[key]
+		}
+		return corners
+	})
+	return { feedbackStyle, needsClassRadius, readRadius }
+}
+
 /** 原生布局分别取整两端坐标。把半像素对齐到最近的物理像素，避免顶线和底线粗细不同。 */
 export function hairlineSize(): string | undefined {
 	const ratio = uni.getWindowInfo?.()?.pixelRatio ?? 0

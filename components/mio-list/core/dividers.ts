@@ -15,7 +15,7 @@ interface DividerOptions {
 
 type Press = { position?: number, cancel: () => void }
 
-/** 只登记已挂载的行，换序时仅更新首行的默认顶线。 */
+/** 只登记已挂载的行，换序时仅更新分组边界。 */
 export function useListDividers({ variant, background, dataMode, virtual, prefix, getRows, sourceKey, slots }: DividerOptions) {
 	const content = shallowRef<UniElement | null>(null)
 	const lines = new Map<UniElement | ListLine, ListLine>()
@@ -25,14 +25,15 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 	const firstId = prefix + '0'
 	let mounted = false
 	let scheduled = false
-	let first: ListLine | undefined
+	const edges: { first?: ListLine, last?: ListLine } = {}
 
-	/** 首行变化只通知原首行和新首行。 */
-	function setFirst(line?: ListLine) {
-		if (line === first) return
-		if (first) first.first = false
-		first = line
-		if (line) line.first = true
+	/** 单行可以同时是首行和末行，移动时只通知边界发生变化的行。 */
+	function setEdge(side: 'first' | 'last', line?: ListLine) {
+		const previous = edges[side]
+		if (line === previous) return
+		if (previous) previous[side] = false
+		edges[side] = line
+		if (line) line[side] = true
 	}
 
 	/** 虚拟行以原数组的第一个锚点为准。 */
@@ -49,13 +50,17 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 				container = (container as unknown as HTMLElement).querySelector('#' + firstId) as UniElement | null
 				// #endif
 			}
-			const element = container?.children[0]
-			setFirst(element ? lines.get(element) : undefined)
+			const children = container?.children
+			setEdge('first', children?.length ? lines.get(children[0]) : undefined)
+			// #ifdef APP
+			// 复用窗口的末项可以随时滚动到屏幕中间，不能为它加圆角。
+			setEdge('last', !virtual.value && children?.length ? lines.get(children[children.length - 1]) : undefined)
+			// #endif
 			return
 		}
 		// #endif
 		const atTop = !virtual.value || getRows()[0]?.index === 0
-		setFirst(atTop ? lines.values().next().value : undefined)
+		setEdge('first', atTop ? lines.values().next().value : undefined)
 	}
 
 	/** 同一批复用结束后锚点才指向新内容，只在列表侧排一次检查。 */
@@ -92,9 +97,10 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 		presses.set(line, press)
 	}
 
-	/** 释放被回收的首行及其触点。 */
+	/** 释放被回收的行及其触点。 */
 	function recycle(line: ListLine) {
-		if (first === line) setFirst()
+		if (edges.first === line) setEdge('first')
+		if (edges.last === line) setEdge('last')
 		presses.delete(line)
 	}
 
@@ -118,6 +124,10 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 		if (line.direct) return line
 		let key: UniElement | ListLine
 		onMounted(() => {
+			// #ifdef APP
+			// 登记后由 syncLines 按实际顺序标记末行。
+			line.last = false
+			// #endif
 			key = row.value ?? line
 			lines.set(key, line)
 			// #ifdef MP-WEIXIN
@@ -125,14 +135,14 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 			if (lines.size === 1) syncLines()
 			// #endif
 			// #ifndef MP-WEIXIN
-			if (mounted && virtual.value && !first) reuse()
+			if (mounted && virtual.value && !edges.first) reuse()
 			// #endif
 		})
 		onBeforeUnmount(() => {
 			recycle(line)
 			lines.delete(key)
 			// #ifdef MP-WEIXIN
-			if (!first) syncLines()
+			if (!edges.first) syncLines()
 			// #endif
 		})
 		return line
@@ -174,6 +184,6 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 	// #ifdef APP
 	onUpdated(() => { if (!virtual.value) syncLines() })
 	// #endif
-	const group: ListContext = { variant, background, hasExplicitDivider, useLine, track, recycle, reuse }
+	const group: ListContext = { variant, virtual, background, hasExplicitDivider, useLine, track, recycle, reuse }
 	return { content, group }
 }

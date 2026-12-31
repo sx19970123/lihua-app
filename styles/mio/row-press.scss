@@ -8,7 +8,6 @@
 	background-color: var(--mio-row-divider-color);
 	pointer-events: none;
 }
-.mio-row-flush { background-color: var(--mio-emphasis-bg); }
 .mio-row-solid { background-color: $press-divider; }
 .mio-row-solid-dark { background-color: $press-divider-dark; }
 .mio-row-tint { background-color: $press-divider-tint; }
@@ -29,8 +28,10 @@
 	mask-image: linear-gradient(to bottom, transparent $mio-hairline-cut, black $mio-hairline-cut);
 }
 .mio-row-extend-bottom {
-	bottom: -1px;
-	mask-image: linear-gradient(to top, transparent $mio-hairline-cut, black $mio-hairline-cut);
+	/* 末行没有下一条顶线，延伸量为零时保留整个下圆角。 */
+	$cut: calc(var(--mio-row-extension, 1px) - #{$mio-hairline});
+	bottom: calc(0px - var(--mio-row-extension, 1px));
+	mask-image: linear-gradient(to top, transparent $cut, black $cut);
 }
 .mio-row-inset-top { clip-path: inset(var(--mio-row-inset, #{$mio-hairline}) 0 0); }
 .mio-row-inset-bottom { clip-path: inset(0 0 $mio-hairline); }
@@ -41,7 +42,7 @@
 	left: 0;
 	right: 0;
 	bottom: -1px;
-	height: 1px;
+	height: var(--mio-row-extension, 1px);
 	mask-image: linear-gradient(to top, transparent $mio-hairline-cut, black $mio-hairline-cut);
 	background-color: inherit;
 	pointer-events: none;

@@ -314,7 +314,8 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - **整行长按**　在 `mio-list` 中用一个 `mio-popover-trigger` 包住一个 `mio-list-item`。默认由触发器提供按压反馈，行的 `hover` 仍可显式开启。完整写法见[长按菜单](#长按菜单)。
 - **分隔线**　普通单行默认 52px，内容可以撑高。List 自动隐藏组内首行顶线，其他行由 ListItem 从标题起点绘制 0.5px 顶线。行上显式传 `:divider="true"` 可显示首线，传 `:divider="false"` 可隐藏该行顶线。`:divider-inset="0"` 让线从左缘开始。组外的 ListItem 默认显示自己的顶线。
 - **按压反馈**　按下时保留分隔线。默认卡片和平铺列表的高亮向下补齐下一行顶线两端，整组关线时高亮停在行内。行高和点击范围保持不变。透明或自定义底色沿用行内着色，避免叠色。Android 原生和自绘波纹保持原范围，波纹不可用时回退到普通按压底色。操作 `#action` 中的控件不会触发行按压。
-- **内容裁切**　默认允许内容越出分组边界。需要沿圆角裁切首尾行的按压底色和波纹时用 `<mio-list :overflow-visible="false">`。虚拟列表的滚动视口仍保留裁切。
+- **内容裁切**　默认允许行内控件和预览阴影越出分组边界。给 `mio-list-item` 设置 `root-class` 或自定义圆角时，`#action` 和 `#value` 里的控件仍可伸出边缘回弹。需要连同内容一起裁切时用 `<mio-list :overflow-visible="false">`。虚拟列表仍由滚动视口裁切。
+- **按压圆角**　`card` 首行的按压底色和波纹沿上圆角绘制，末行沿下圆角绘制，单行保留四角。用列表 `root-style` 的 `borderRadius` 统一调整分组圆角，或用行的 `root-style` 单独设置。
 - **配置**　[应用或局部配置](#应用与局部配置)可指定 `list.variant`、`list.overflowVisible` 和 `listItem.hover`、`divider`、`dividerInset`、`motion`。Android 在 `motion="essential"` 下只显示按压底色。显式 `false` 和 `0` 优先，撤掉后恢复继承。
 
 #### 动态高度虚拟滚动

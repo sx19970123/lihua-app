@@ -196,6 +196,7 @@ test('首行由列表决定，切换行底色、圆角、组样式和局部配�
             head.props.rootStyle = style.rootStyle
             await nextTick()
             assert.equal(head.state.divider.value, false)
+            assert.equal(head.state.flushTop.value, false)
             assert.equal(second.state.divider.value, true)
             assert.equal(second.state.plain.value, variant === 'plain')
         }
@@ -244,7 +245,7 @@ test('独立行保留自己的顶线。无行插槽时直接按下标绘制，�
         assert.equal(rows.size, 3)
         const visible = () => [...rows].map(row => row.divider.value)
         assert.deepEqual(visible(), [false, true, true])
-        assert.ok([...rows].every(row => !row.line && !row.hover.value))
+        assert.ok([...rows].every(row => !row.line && !row.hover.value && !row.flushTop.value))
         config.value = { listItem: { divider: false } }
         await nextTick()
         assert.deepEqual(visible(), [false, false, false])
@@ -434,6 +435,69 @@ function listWithNodes(t, elements, options = {}) {
     return { group, rows, content, order, lookups }
 }
 
+test('App 自定义底色行在登记前保留四角，登记后中间行回到直边', async t => {
+    const Group = await view('mio-list/mio-list')
+    const Row = await view('mio-list-item/mio-list-item')
+    for (const props of [{ rootClass: 'tint' }, { rootStyle: { backgroundColor: '#563bc433' } }]) {
+        const markup = await renderToString(h(Group, {}, () => h(Row, props)))
+        for (const name of ['mio-list-item', 'mio-list-item-feedback']) {
+            const classes = markup.match(new RegExp('class="[^"]*\\b' + name + ' [^"]*"'))?.[0] ?? ''
+            assert.match(classes, /mio-list-item-first/)
+            assert.match(classes, /mio-list-item-last/)
+        }
+    }
+    const { rows } = listWithNodes(t, [{}, {}, {}])
+    assert.deepEqual(rows[1].state.groupCorners.value, { 'mio-list-item-first': false, 'mio-list-item-last': false })
+})
+
+test('App 卡片首尾行只圆外侧，按住换序、单行和关闭分隔线都保留外缘', async t => {
+    const a = {}, b = {}, c = {}
+    const { group, rows, content, order } = listWithNodes(t, [a, b, c])
+    for (const row of rows) delete row.props.rootClass
+    await nextTick()
+    const [first, middle, last] = rows.map(row => row.state)
+    const corners = row => [!!row.groupCorners.value['mio-list-item-first'], !!row.groupCorners.value['mio-list-item-last']]
+    assert.deepEqual(corners(first), [true, false])
+    assert.deepEqual(corners(middle), [false, false])
+    assert.deepEqual(corners(last), [false, true])
+    assert.equal(first.flushTop.value, false)
+    first.start(touch(0))
+    assert.deepEqual(first.overlayClass.value, [first.lineColor.value, 'mio-row-extend-bottom'])
+    content.children = [b, c, a]
+    order.value = [1, 2, 0]
+    await nextTick()
+    assert.deepEqual(corners(middle), [true, false])
+    assert.deepEqual(corners(last), [false, false])
+    assert.deepEqual(corners(first), [false, true])
+    assert.equal(first.overlayClass.value, first.lineColor.value)
+    rows[0].props.divider = false
+    await nextTick()
+    assert.equal(first.flushTop.value, true)
+    content.children = [a]
+    order.value = [0]
+    await nextTick()
+    assert.deepEqual(corners(first), [true, true])
+    assert.equal(first.flushTop.value, false)
+    assert.equal(first.overlayClass.value, first.lineColor.value)
+    first.end(touch(0, true))
+    assert.equal(first.pressedClass.value, '')
+    group.props.rootStyle = 'border-radius: 10px'
+    await nextTick()
+    assert.equal(group.state.resolvedRootStyle.value['--mio-list-radius'], '10px')
+    group.props.rootStyle = { borderRadius: 0 }
+    await nextTick()
+    assert.equal(group.state.resolvedRootStyle.value['--mio-list-radius'], '0px')
+    delete group.props.rootStyle
+    await nextTick()
+    assert.equal(group.state.resolvedRootStyle.value['--mio-list-radius'], '20px')
+    for (const variant of ['plain','transparent']) {
+        group.props.variant = variant
+        await nextTick()
+        assert.equal(first.groupCorners.value, '')
+        assert.equal(group.state.resolvedRootStyle.value['--mio-list-radius'], undefined)
+    }
+})
+
 test('按住一行时头插、换序、删除或混入非行内容，仅按实际位置重算首线', async t => {
     const a = {}, b = {}, c = {}
     const { rows, content, order } = listWithNodes(t, [a, b, c])
@@ -457,6 +521,11 @@ test('按住一行时头插、换序、删除或混入非行内容，仅按实�
     order.value = [0, 1]
     await nextTick()
     check([true, true])
+    assert.equal(first.groupCorners.value['mio-list-item-first'], false)
+    content.children = [a, b, block]
+    order.value = [0, 1]
+    await nextTick()
+    assert.equal(rows[1].state.line.last, false)
     content.children = [c, a, b]
     order.value = [2, 0, 1]
     await nextTick()
@@ -541,6 +610,7 @@ test('虚拟行原地重排和批量复用等锚点提交后再识别首行，�
     const shown = () => rows.map(row => row.state.divider.value)
     await nextTick()
     assert.deepEqual(shown(), [false, true, true, true])
+    assert.ok(rows.every(row => !row.state.line.last && !row.state.card.value))
     group.props.items.splice(0, 4, 3, 1, 2, 0)
     elements[0].parentElement.id = prefix + 3
     elements[3].parentElement.id = prefix + 0
@@ -1061,6 +1131,8 @@ test('Web 与微信普通插槽用样式判断首行，按下和松开都保留�
         const slotLine = find('mio-list-item-slot-line')
         const head = line.parent
         assert.ok(head.class.includes('mio-list-item-auto'))
+        assert.ok(head.class.includes('mio-list-item-card'))
+        assert.ok(slotLine.parent.parent.class.includes('mio-list-item-card'))
         assert.ok(!slotLine.parent.parent.class.includes('mio-list-item-auto'))
         assert.equal(head['hover-class'], 'mio-row-solid')
         const initial = [line.class, slotLine.class]

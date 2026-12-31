@@ -737,14 +737,49 @@ test('Android 连续点按自绘层独立淡出，禁用、换主题与卸载清
     assert.deepEqual(state.waves.value, [])
 })
 
-test('自定义行只在轮廓可能改变时裁切，混合主题下根据可见底色选普通按压层', async t => {
+test('卡片内的列表行只裁按压层，样式类和自定义圆角不截断操作和值插槽', async t => {
+    const original = globalThis.window
+    globalThis.window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false, addEventListener() {} }) })
+    t.after(() => { if (original === undefined) delete globalThis.window; else globalThis.window = original })
+    for (const targets of [new Set(['APP', 'APP-IOS']), android(t), new Set(['APP', 'APP-HARMONY']),
+        new Set(['WEB']), new Set(['MP-WEIXIN'])]) {
+        const Surface = await view('mio-card/parts/card-surface', lifecycle, {}, targets)
+        const Card = await view('mio-card/mio-card', {}, { 'card-surface': Surface }, targets)
+        const List = await view('mio-list/mio-list', {}, {}, targets)
+        const Item = await view('mio-list-item/mio-list-item', {}, {}, targets)
+        const rowProps = ref({ rootClass: 'tint' })
+        const { find } = await mountMotionView(t, () => ({
+            render: () => h(Card, { hover: true, bodyPadding: 0 }, () =>
+                h(List, {}, () => h(Item, rowProps.value, {
+                    action: () => h('row-switch'), value: () => h('row-slider')
+                })))
+        }))
+        for (const props of [{ rootClass: 'tint' }, { rootStyle: { borderRadius: '12px' } }]) {
+            rowProps.value = props
+            await nextTick()
+            const row = find('mio-list-item')
+            const layer = find('mio-list-item-feedback')
+            assert.equal(layer.parent, row)
+            assert.doesNotMatch(row.class, /clipped/)
+            for (const slot of ['row-switch', 'row-slider']) {
+                assert.ok(find(slot, row))
+                assert.equal(find(slot, layer), null)
+            }
+            for (const name of ['mio-list-content', 'mio-card-body', 'mio-card-shell']) {
+                assert.match(find(name).class, /mio-overflow-visible/)
+            }
+        }
+    }
+})
+
+test('自定义行按压层只复用圆角，混合主题下根据可见底色选普通按压层', async t => {
     const targets = new Set(['APP', 'APP-IOS', 'OVERLAY_TEST'])
     const { props, state } = await mount(t, 'list-item', {}, {}, {}, targets)
     const theme = (await import(mioSource('utils/mio/theme.ts', targets))).useMioTheme()
-    assert.equal(state.clip.value, false)
+    assert.deepEqual(state.feedbackStyle.value, {})
     props.rootStyle = 'padding:12px;background-color:#030303'
     await nextTick()
-    assert.equal(state.clip.value, false)
+    assert.deepEqual(state.feedbackStyle.value, {})
     state.start(touch())
     assert.equal(state.pressedClass.value, 'mio-pressed-block-dark')
     state.end(touch(0, true))
@@ -753,19 +788,40 @@ test('自定义行只在轮廓可能改变时裁切，混合主题下根据可�
     props.rootStyle = [{ borderTopRightRadius: '9px', backgroundColor: '#000' },
         'background-image:linear-gradient(to right, #fff, #ccc)']
     await nextTick()
-    assert.equal(state.clip.value, true)
+    assert.deepEqual(state.feedbackStyle.value, { borderTopRightRadius: '9px' })
     state.start(touch())
     assert.equal(state.pressedClass.value, 'mio-pressed-block')
+    state.end(touch(0, true))
     props.rootStyle = 'border-radius:0 4px 13px 6px'
     await nextTick()
-    assert.equal(state.clip.value, true)
+    assert.deepEqual(state.feedbackStyle.value, { 'border-radius': '0 4px 13px 6px' })
     props.rootStyle = undefined
     props.rootClass = 'round'
+    let reads = 0
+    state.row.value = { style: { getPropertyValue(key) {
+        reads++
+        return key === 'border-radius' ? '8px' : ''
+    } } }
     await nextTick()
-    assert.equal(state.clip.value, true)
+    assert.equal(reads, 0)
+    state.start(touch())
+    assert.equal(reads, 1)
+    assert.deepEqual(state.feedbackStyle.value, { borderRadius: '8px' })
+    state.end(touch(0, true))
+    props.rootStyle = { borderRadius: 0, overflow: 'hidden' }
+    await nextTick()
+    state.start(touch())
+    assert.deepEqual(state.feedbackStyle.value, { borderRadius: 0 })
+    assert.equal(state.resolvedRootStyle.value.overflow, 'hidden')
+    state.end(touch(0, true))
+    props.rootStyle = undefined
     props.hover = false
     await nextTick()
-    assert.equal(state.clip.value, false)
+    state.start(touch())
+    assert.equal(reads, 1)
+    props.rootClass = undefined
+    await nextTick()
+    assert.deepEqual(state.feedbackStyle.value, {})
 })
 
 test('自定义行和卡片保留行内底色，交互玻璃不叠加普通反馈', async t => {

@@ -11,6 +11,7 @@
 			:style="resolvedRootStyle">
 			<slot v-if="!dataMode" />
 			<list-view v-else-if="virtual" ref="viewport" class="mio-list-viewport" direction="vertical"
+				:class="{ 'mio-list-rounded-viewport': variant === 'card' }"
 				<!-- #ifdef WEB -->
 				:style="contentStyle"
 				<!-- #endif -->
@@ -87,6 +88,7 @@
 <script setup lang="ts" generic="T">
 	import { surfaceBackground } from '@/utils/mio/components/style'
 	import { useRowSurfaceStyle } from '@/utils/mio/components/row-press'
+	import { MIO_RADIUS } from '@/utils/mio/tokens'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { MIO_LIST } from '@/shared/mio/list-context'
 	import RefreshHeader from '@/shared/mio/refresh-header.uvue'
@@ -120,7 +122,15 @@
 	const variant = computed(() => props.variant ?? config.get('variant') ?? 'card')
 	const overflowVisible = computed(() => props.overflowVisible ?? config.get('overflowVisible') ?? true)
 	const appearance = computed(() => 'mio-list-' + variant.value)
-	const resolvedRootStyle = useRowSurfaceStyle(() => props.rootStyle)
+	const surfaceStyle = useRowSurfaceStyle(() => props.rootStyle)
+	// 只把分组圆角传给反馈层，避免把外壳的尺寸、内距和底色带到每一行。
+	const resolvedRootStyle = computed<Record<string, string | number>>(() => {
+		const style = surfaceStyle.value
+		if (variant.value !== 'card') return style
+		// App 不支持通过自定义属性再引用另一个圆角变量。
+		const radius = style.borderRadius ?? style['border-radius'] ?? MIO_RADIUS
+		return { '--mio-list-radius': typeof radius === 'number' ? radius + 'px' : radius, ...style }
+	})
 	const background = computed(() => surfaceBackground(resolvedRootStyle.value) ??
 		(variant.value === 'transparent' || props.rootClass ? 'transparent' : undefined))
 	const fixedHeight = computed(() => resolvedRootStyle.value.height != null)
@@ -172,12 +182,13 @@
 	.mio-list-heading-content { flex: 1; min-width: 0; }
 	.mio-list-extra { margin-left: var(--mio-gap-sm); flex-shrink: 0; }
 	.mio-list-content { flex-direction: column; }
-	/* 关闭溢出时沿分组圆角裁剪首尾行的按压底色和波纹。 */
+	/* 只在调用方要求时裁剪整组内容，普通行的按压层自行跟随外缘。 */
 	.mio-list-clipped { overflow: hidden; }
 	.mio-list-card { background-color: var(--mio-emphasis-bg); border-radius: var(--mio-radius); }
 	.mio-list-plain { background-color: var(--mio-emphasis-bg); }
 	.mio-list-transparent { background-color: transparent; }
 	.mio-list-viewport { flex: 1; min-height: 0; }
+	.mio-list-rounded-viewport { border-radius: var(--mio-list-radius); overflow: hidden; }
 	.mio-list-refresher { width: 100%; }
 	/* #ifdef WEB */
 	.mio-list-viewport :deep(.uni-scroll-view-refresher-container) {
