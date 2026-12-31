@@ -10,8 +10,8 @@ export interface GridOptions {
 	max: string
 	selected: string[]
 	range?: boolean
-	disabledDates?: string[]
-	marks?: MioCalendarMark[]
+	disabled?: ReadonlySet<string>
+	marks?: ReadonlyMap<string, MioCalendarMark>
 	today?: string
 	weekStart?: number
 	compact?: boolean
@@ -88,25 +88,23 @@ function rowBand(cells: (GridEntry | null)[], rounded: boolean, item: number, ti
 /** 仅在当前物理页的内容或选择发生变化时计算该页格子。 */
 export function gridRows(page: number, options: GridOptions, colors: CalendarColors, rounded: boolean, item: number) {
 	const { offset, count, columns, rows } = layout(page, options)
-	const disabled = new Set(options.disabledDates)
 	const selected = new Set(options.selected)
-	const marks = new Map(options.marks?.map(mark => [mark.date, mark] as const))
 	const [from, to] = options.selected
 	return Array.from({ length: rows }, (_, row) => {
 		const cells = Array.from({ length: columns }, (_, column) => {
 			const n = row * columns + column - offset + 1
 			if (n < 1 || n > count || (page === 0 && options.unit === 'year' && n === 1)) return null
 			const { value, label } = identity(options.unit, page, n)
-			const blocked = value < options.min || value > options.max || disabled.has(value)
+			const blocked = value < options.min || value > options.max || options.disabled?.has(value) === true
 			const picked = !blocked && selected.has(value)
 			const today = options.today?.slice(0, value.length) === value
 			const inRange = options.range === true && from < to && value >= from && value <= to
 			const color = blocked ? colors.disabled : picked ? colors.solid : today ? colors.surfaceAccent : colors.normal
 			const formatted = options.format ? options.format(value) : value
-			const mark = marks.get(value)
+			const mark = options.marks?.get(value)
 			const cell: MioCalendarCell = {
 				value: formatted, label, color, today, disabled: blocked, selected: picked, inRange,
-				mark: mark && formatted !== value ? { ...mark, date: formatted } : mark
+				mark: mark && options.format ? { ...mark, date: formatted } : mark
 			}
 			return { value, cell, markColor: blocked || picked ? color : colors.surfaceAccent }
 		})

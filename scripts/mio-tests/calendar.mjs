@@ -111,8 +111,8 @@ test('日历和底部时间块跟随颜色与亮暗切换，保留选择和编�
 test('每月固定六行，月份首日和换行处的范围圆角与标记随周起点更新', () => {
     const options = {
         min: '2025-01-01', max: '2025-12-31', unit: 'day', today: '2025-10-24',
-        range: true, selected: ['2025-09-30', '2025-10-24'], disabledDates: ['2025-10-02'],
-        marks: [{ date: '2025-10-01', text: '假期' }], weekStart: 0
+        range: true, selected: ['2025-09-30', '2025-10-24'], disabled: new Set(['2025-10-02']),
+        marks: new Map([['2025-10-01', { date: '2025-10-01', text: '假期' }]]), weekStart: 0
     }
     const rows = gridRows(monthIndex('2025-10'), options, calendarColors(true), false, 38)
     assert.equal(rows.length, 6)
@@ -269,6 +269,32 @@ test('受控浏览和选值互不覆盖，外部更新不回发，收窄范围�
     assert.equal(state.visible.value, '2025-05')
     state.choose('2025-05-20')
     assert.equal(events.length, 1)
+})
+
+test('日历三页共用禁用与标记索引，改选不重读数据，原地更新只刷新对应索引', async t => {
+    let disabledReads = 0, markReads = 0
+    const disabledDates = ['2025-10-09']
+    Object.defineProperty(disabledDates, 0, { get() { disabledReads++; return '2025-10-09' } })
+    const { state, props } = await mount(t, 'calendar', {
+        modelValue: '2025-10-08', disabledDates,
+        marks: [{ get date() { markReads++; return '2025-10-10' }, text: '原备注' }]
+    }, theme)
+    const { index, min, max } = state.main.value
+    const { pages } = pageWindow(index, pageRange({ min, max }))
+    const cells = () => pages.flatMap((page, i) => state.rowsAt(page, i)).flatMap(row => row.cells).filter(Boolean)
+    assert.equal(pages.length, 3)
+    assert.equal(cells().find(entry => entry.value === '2025-10-09').cell.disabled, true)
+    assert.deepEqual([disabledReads, markReads], [1, 1])
+    props.modelValue = '2025-10-10'
+    await nextTick()
+    assert.equal(cells().find(entry => entry.cell.selected).cell.mark.text, '原备注')
+    assert.deepEqual([disabledReads, markReads], [1, 1])
+    props.marks.push({ date: '2025-10-10', text: '新备注' })
+    assert.equal(cells().find(entry => entry.cell.selected).cell.mark.text, '新备注')
+    assert.deepEqual([disabledReads, markReads], [1, 2])
+    props.disabledDates.push('2025-10-10')
+    assert.equal(cells().some(entry => entry.cell.selected), false)
+    assert.deepEqual([disabledReads, markReads], [2, 2])
 })
 
 test('多选撤销本月最后一项保留当前页，备注和禁用数组原地更新', async t => {

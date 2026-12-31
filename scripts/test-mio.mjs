@@ -183,6 +183,56 @@ test('滚轮忽略非有限数值，保留 0 与字符串，禁用行等距时�
     assert.equal(selectableIndex(rows, 1), 2)
 })
 
+test('多列滚轮加载时等值回写复用原请求，原地改动目标仍能重新选中', async t => {
+    const pending = Promise.withResolvers()
+    let calls = 0
+    const { state, props, events } = await mount(t, 'wheel-picker-view', {
+        columnCount: 2, modelValue: ['A', 0], options: [option('A')],
+        loadChildren() { calls++; return pending.promise }
+    })
+    for (let i = 0; i < 10; i++) {
+        props.modelValue = ['A', 0]
+        await nextTick()
+    }
+    assert.equal(calls, 1)
+    pending.resolve([option('0'), option(0)])
+    await flush()
+    assert.equal(state.columns.value[1].value, 0)
+    props.modelValue[1] = '0'
+    await flush()
+    assert.equal(state.columns.value[1].value, '0')
+    assert.deepEqual(events, [])
+})
+
+test('多列滚轮加载期间父级撤销选择，失败回写前缀后仍能重试', async t => {
+    const slow = Promise.withResolvers()
+    const requests = []
+    const { state, props, events } = await mount(t, 'wheel-picker-view', {
+        columnCount: 2, modelValue: ['A', 'A1'], options: [option('A'), option('B')],
+        async loadChildren(item) {
+            requests.push(item.value)
+            if (item.value === 'B') return slow.promise
+            if (requests.length === 3) throw new Error('加载失败')
+            return [option('A1')]
+        }
+    })
+    await flush()
+    state.select(0, 'B')
+    props.modelValue = ['A', 'A1']
+    await flush()
+    assert.deepEqual(events, [['update:modelValue', ['A']]])
+    props.modelValue = ['A']
+    await nextTick()
+    assert.equal(state.columns.value[1].status, 'error')
+    state.retry(1)
+    await flush()
+    slow.resolve([option('B1')])
+    await flush()
+    assert.deepEqual(requests, ['A', 'B', 'A', 'A'])
+    assert.deepEqual(state.columns.value.map(column => column.value), ['A', 'A1'])
+    assert.deepEqual(events, [['update:modelValue', ['A']], ['update:modelValue', ['A', 'A1']]])
+})
+
 test('多列滚轮同时替换数据和选中值时只请求一次，旧子列晚回不覆盖新路径', async t => {
     const old = Promise.withResolvers()
     const requests = []

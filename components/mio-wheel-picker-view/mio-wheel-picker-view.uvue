@@ -33,7 +33,12 @@
 	import type { WheelValue } from '@/components/mio-wheel-picker/types'
 	import type { WheelPickerLoadChildren, WheelPickerNode } from './types'
 
-	type Column = { status: 'ready' | 'loading' | 'error'; options: WheelPickerNode[]; value?: WheelValue }
+	type Column = {
+		status: 'ready' | 'loading' | 'error'
+		options: WheelPickerNode[]
+		value?: WheelValue
+		requested?: WheelValue[]
+	}
 
 	defineOptions({ externalClasses: ['root-class'] })
 
@@ -69,6 +74,7 @@
 	const rows = computed(() => wheelRows(props.visibleCount))
 	const viewportStyle = computed(() => 'height:' + extent.value * rows.value + 'px;')
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const model = computed(() => props.modelValue?.slice() ?? [])
 	const columns = shallowRef<Column[]>([])
 	let revision = 0
 
@@ -109,13 +115,14 @@
 		return a.length === b.length && a.every((value, index) => value === b[index])
 	}
 
-	/** 从起始列向右构建选中路径，只接收最近一轮加载结果。 */
-	async function rebuild(start: number, preferred: WheelValue[]) {
+	/** 从保留的就绪列向右补全路径，只接收最近一轮加载结果。 */
+	async function rebuild(next: Column[] = []) {
 		const request = ++revision
-		const next = columns.value.slice(0, start)
 		const path = selectedPath(next)
+		// 用户切换或重试时，左侧以当前列为准，右侧沿用父级希望选中的值。
+		const preferred = next.length ? path.concat(model.value.slice(next.length)) : model.value
 
-		for (let index = start; index < columnCount.value; index++) {
+		for (let index = next.length; index < columnCount.value; index++) {
 			let options = props.options
 			if (index > 0) {
 				const parent = next[index - 1]
@@ -125,14 +132,13 @@
 				else {
 					const load = props.loadChildren
 					if (load == null) break
-					columns.value = [...next, { status: 'loading', options: [] }]
+					columns.value = [...next, { status: 'loading', options: [], requested: preferred }]
 					try {
 						options = await load(node, path.slice())
 					} catch {
 						if (request !== revision) return
-						columns.value = [...next, { status: 'error', options: [] }]
-						if (!samePath(path, props.modelValue ?? [])) emit('update:modelValue', path)
-						return
+						next.push({ status: 'error', options: [] })
+						break
 					}
 					if (request !== revision) return
 				}
@@ -147,35 +153,31 @@
 			next.push({ status: 'ready', options, value: choice.value })
 		}
 
-		columns.value = next.slice()
-		if (!samePath(path, props.modelValue ?? [])) emit('update:modelValue', path)
+		columns.value = next
+		if (!samePath(path, model.value)) emit('update:modelValue', path)
 	}
 
 	/** 保留当前列左侧的已选路径，仅刷新子列。 */
 	function select(index: number, value: WheelValue) {
 		const column = columns.value[index]
 		if (column?.status !== 'ready' || column.value === value || !column.options.some(item => !item.disabled && item.value === value)) return
-		const preferred = (props.modelValue ?? []).slice()
-		preferred[index] = value
-		columns.value = [...columns.value.slice(0, index), { ...column, value }]
-		rebuild(index + 1, preferred)
+		rebuild([...columns.value.slice(0, index), { ...column, value }])
 	}
 
 	/** 从加载失败的列继续。 */
 	function retry(index: number) {
 		if (columns.value[index]?.status !== 'error') return
-		rebuild(index, props.modelValue ?? [])
+		rebuild(columns.value.slice(0, index))
 	}
 
 	// 先标记数据源变化，再与同一轮的值变更合并，避免重复加载子列。
 	const sourceRevision = ref(0)
 	watch(() => [props.options, columnCount.value, props.loadChildren], () => { sourceRevision.value++ }, { deep: true })
-	watch([sourceRevision, () => props.modelValue], ([source, value], [previous]) => {
-		const preferred = value ?? []
-		// 失败后父组件回写已选前缀，保留错误行供用户重试。
-		if (source !== previous || columns.value.some(column => column.status === 'loading')
-			|| !samePath(selectedPath(columns.value), preferred)) rebuild(0, preferred.slice())
-	}, { deep: true, immediate: true, flush: 'post' })
+	watch([sourceRevision, model], ([source, value], [previous]) => {
+		// 加载时比较完整目标，失败后比较已选前缀，保留错误行供重试。
+		const current = columns.value[columns.value.length - 1]?.requested ?? selectedPath(columns.value)
+		if (source !== previous || !samePath(current, value)) rebuild()
+	}, { immediate: true, flush: 'post' })
 	onBeforeUnmount(() => { revision++ })
 </script>
 

@@ -112,7 +112,7 @@
 	import { calendarSize, calendarChips, gridRows, weekOffset, type GridOptions } from './core/grid'
 	import { useCalendarNavigation } from './core/navigation'
 	import { chooseDate, readSelection, selectPreset } from './core/selection'
-	import type { MioCalendarActionIcon, MioCalendarActionPanel, MioCalendarCell, MioCalendarExpose, MioCalendarProps, MioCalendarValue } from './types'
+	import type { MioCalendarActionIcon, MioCalendarActionPanel, MioCalendarCell, MioCalendarExpose, MioCalendarMark, MioCalendarProps, MioCalendarValue } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<MioCalendarProps>(), {
@@ -161,10 +161,14 @@
 	const bounds = computed(() => calendarBounds(
 		codec.value.parseInput(props.min ?? ''), codec.value.parseInput(props.max ?? ''), props.precision
 	))
-	const disabledDates = computed(() => props.valueFormat ? props.disabledDates?.map(codec.value.parseInput) : props.disabledDates)
-	const disabled = computed(() => new Set(disabledDates.value))
-	const marks = computed(() => props.valueFormat
-		? props.marks?.map(mark => ({ ...mark, date: codec.value.parseInput(mark.date) })) : props.marks)
+	// 各页共用标准日期索引，选值变化时只更新格子。
+	const disabled = computed(() => new Set(props.valueFormat ? props.disabledDates?.map(codec.value.parseInput) : props.disabledDates))
+	const marks = computed(() => {
+		const index = new Map<string, MioCalendarMark>()
+		const parse = codec.value.parseInput
+		for (const mark of props.marks ?? []) index.set(parse(mark.date), mark)
+		return index
+	})
 	const local = ref<MioCalendarValue>('')
 	const today = localToday()
 
@@ -194,7 +198,7 @@
 	])
 	const grid = computed<GridOptions>(() => ({
 		...bounds.value, unit: props.precision, selected: values.value, range: props.mode === 'range',
-		disabledDates: disabledDates.value, marks: marks.value, today, weekStart: weekStart.value,
+		disabled: disabled.value, marks: marks.value, today, weekStart: weekStart.value,
 		format: props.valueFormat ? codec.value.format : undefined
 	}))
 	const gridStyle = computed(() => ({ width: '100%', height: gridHeight.value + 'px' }))
