@@ -48,7 +48,10 @@ async function example(t, input = {}, options = {}) {
                 },
                 onChange: i => events.push(['change', i]),
                 onDragStart: i => events.push(['start', i]),
-                onDragEnd: end => events.push(['end', end]),
+                onDragEnd: end => {
+                    events.push(['end', end])
+                    options.onEnd?.(handle.value)
+                },
                 onSettled: i => events.push(['settled', i]),
                 ...(options.progress ? { onProgress: i => events.push(['progress', i]) } : {})
             }, slots)
@@ -189,6 +192,37 @@ test('轮播拖动只提交一次，拒绝回位、外部跨页、禁用再启�
     assert.equal(find('item-10').active, true)
     assert.deepEqual(events.filter(([name]) => name === 'update'), [['update', 8]])
 })
+
+for (const native of [false, true]) {
+    for (const source of ['画面', '指示器']) {
+        test((native ? '原生' : '脚本') + source + '拖动结束回调里立即跳页，旧手势和接管命令都不能再次落稳', async t => {
+            for (const stop of ['cancel', 'next', 'end']) {
+                const driver = native ? await nativeSwiper() : null
+                const ui = await example(t, { count: 6, indicator: 'dots' }, { ...driver, onEnd: api => api.goTo(3, false) })
+                const area = source === '画面' ? ui.track : ui.find('mio-swiper-dock')
+                const x = source === '画面' ? 36 : 145
+                const touch = (type, at) => driver ? driver.touch(area, type, at)
+                    : area['onTouch' + type](finger(at, 20, 0, type === 'end' || type === 'cancel'))
+                touch('start', 120)
+                touch('move', x)
+                await flush()
+                if (stop === 'next') {
+                    ui.api.next()
+                    await flush()
+                }
+                touch(stop === 'cancel' ? 'cancel' : 'end', x)
+                await (driver ?? ui).advance(500)
+                assert.deepEqual(ui.events, [
+                    ['start', 0], ['end', { index: 0, cancelled: stop !== 'end' }],
+                    ['update', 3], ['change', 3], ['settled', 3]
+                ], stop)
+                assert.equal(ui.find('overlay').index, 3)
+                assert.equal(ui.frames.size, 0)
+                assert.equal(driver?.displays.size ?? 0, 0)
+            }
+        })
+    }
+}
 
 test('轮播连续位置按 min 归零，反向拖回和取消都落稳，过期动画不再通知', async t => {
     const { events, track, advance, swipe, api, frames } = await example(t, { min: -4, max: 4, modelValue: -2 },
@@ -343,6 +377,43 @@ test('关闭手势仍可按住暂停自动播放，卸载后不残留动画帧�
     assert.equal(frames.size, 0)
     await advance(500)
     t.mock.timers.tick(500)
+    assert.deepEqual(events, [['update', 1], ['change', 1]])
+})
+
+test('画面可滑动时切换自动播放复用同一组触摸监听，离页才解绑', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { track, props, hide, show } = await example(t, { count: 3 })
+    const add = t.mock.method(track, 'addEventListener')
+    const remove = t.mock.method(track, 'removeEventListener')
+    for (let i = 0; i < 10; i++) {
+        props.autoplay = !props.autoplay
+        await flush()
+    }
+    assert.equal(add.mock.callCount(), 0)
+    assert.equal(remove.mock.callCount(), 0)
+    hide()
+    await flush()
+    assert.equal(remove.mock.callCount(), 4)
+    show()
+    await flush()
+    assert.equal(add.mock.callCount(), 4)
+})
+
+test('仅按住暂停时关闭自动播放，收完末次触摸才解绑，重新开启能继续播放', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { track, props, events } = await example(t, { count: 3, swipeable: false, autoplay: true, interval: 100 })
+    track.onTouchstart(finger(120))
+    props.autoplay = false
+    await flush()
+    assert.equal(typeof track.onTouchend, 'function')
+    track.onTouchend(finger(120, 20, 0, true))
+    await flush()
+    assert.equal(track.onTouchstart, undefined)
+    props.autoplay = true
+    await flush()
+    t.mock.timers.tick(99)
+    assert.deepEqual(events, [])
+    t.mock.timers.tick(1)
     assert.deepEqual(events, [['update', 1], ['change', 1]])
 })
 
@@ -712,6 +783,10 @@ test('指示器按四边实际长度切换全量、七格、五格和数字，�
         assert.equal(large.vertical, vertical)
         assert.equal(large.cells, 7)
         assert.deepEqual([0, 4, 55, 199999].map(i => markIndex(large, i)), [0, 3, 3, 6])
+        for (const size of [142, 164, 296, 360]) {
+            const { span, pressGrowth, pullLimit } = rail(12, size)
+            assert.ok(pullLimit > 0 && (span / 2 + pullLimit) * (1 + pressGrowth) <= size / 2 + 1e-6)
+        }
     }
 })
 
@@ -850,6 +925,214 @@ test('原生指示器跨档预览并反向拖动，松手才提交，连续位�
     assert.equal(driver.displays.size, 0)
 })
 
+function indicatorTicks(find) {
+    return find('mio-swiper-strip').children.filter(n => n.class).map(cell => find('mio-swiper-dot', cell))
+}
+
+function scales(node) {
+    return node.style.transform.match(/scale\(([^)]+)\)/)[1].split(', ').map(Number)
+}
+
+// 背景两端同向移动，远离手指的一端跟随受力端四分之一的距离。
+function assertIndicatorTravel(node, axis, span, pressed) {
+    const center = Math.abs(translate(node, axis))
+    const halfGrowth = (scales(node)[axis] - pressed) * span / 2
+    const follow = center - halfGrowth, lead = center + halfGrowth
+    assert.ok(follow > 0 && lead > follow)
+    assert.ok(Math.abs(follow - lead / 4) < .01)
+}
+
+// 合成背景、裁切窗口和刻度三层的实际比例，防止外层伸长时圆点也变成椭圆。
+function assertIndicatorSpacing(find, axis, pressed) {
+    const shell = scales(find('mio-swiper-marks'))
+    const row = scales(find('mio-swiper-window'))
+    assert.ok(shell[axis] * row[axis] > pressed)
+    for (const node of [find('mio-swiper-guide'), ...indicatorTicks(find)]) {
+        const tick = scales(node)
+        for (const i of [0, 1]) assert.ok(Math.abs(shell[i] * row[i] * tick[i] - pressed) < .001)
+    }
+}
+
+test('原生快选换页轻震，越界整体跟手并拉开圆点间距，不增加跨桥采样', async t => {
+    const pulses = []
+    t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
+    const driver = await nativeSwiper()
+    const { touch, advance, plans, calls } = driver
+    const { find, props, events } = await example(t, { count: 5, modelValue: 2, indicator: 'dots', circular: true },
+        { ...driver, controlled: true })
+    const dock = find('mio-swiper-dock'), shell = find('mio-swiper-marks')
+    const guide = find('mio-swiper-guide')
+    const dots = indicatorTicks(find)
+    assert.equal(dots.length, 5)
+    const count = plans.length
+    touch(dock, 'start', 120)
+    await advance(120)
+    touch(dock, 'move', 108)
+    touch(dock, 'move', 96)
+    assert.deepEqual(pulses, ['light', 'light'])
+    assert.equal(translate(shell), 0)
+    assert.deepEqual(scales(shell), [1.07, 1.07])
+    assert.deepEqual(scales(guide), [1, 1])
+    calls.length = 0
+    for (let x = 95; x >= 5; x--) touch(dock, 'move', x)
+    assert.deepEqual(calls, [])
+    assert.equal(pulses.length, 2)
+    const { span } = indicatorLayout(300, 160, 5, 'dots')
+    assert.ok(translate(shell) < 0)
+    assertIndicatorTravel(shell, 0, span, 1.07)
+    assert.equal(translate(guide), -24)
+    assertIndicatorSpacing(find, 0, 1.07)
+    touch(dock, 'move', 108)
+    assert.equal(translate(shell), 0)
+    assert.deepEqual(scales(shell), [1.07, 1.07])
+    for (const dot of dots) assert.deepEqual(scales(dot), [1, 1])
+    assert.equal(pulses.length, 3)
+    touch(dock, 'move', 216)
+    const peak = translate(shell)
+    assert.ok(peak > 0)
+    assertIndicatorTravel(shell, 0, span, 1.07)
+    assertIndicatorSpacing(find, 0, 1.07)
+    touch(dock, 'end', 216)
+    assert.ok(Math.abs(translate(shell) - peak) < .01)
+    await advance(70)
+    assert.ok(translate(shell) > 0 && translate(shell) < peak)
+    touch(dock, 'start', 120)
+    touch(dock, 'move', 216)
+    const again = translate(shell)
+    touch(dock, 'end', 216, 20, 0)
+    assert.ok(Math.abs(translate(shell) - again) < .01)
+    await advance(310)
+    for (const node of [shell, find('mio-swiper-window'), guide, ...dots]) assert.deepEqual(scales(node), [1, 1])
+    assert.equal(translate(shell), 0)
+    assert.equal(props.modelValue, 4)
+    assert.deepEqual(pulses, Array(4).fill('light'))
+    assert.deepEqual(events.filter(([kind]) => kind === 'change'), [['change', 4]])
+    assert.equal(plans.length, count)
+    assert.equal(driver.displays.size, 0)
+})
+
+test('原生双指分别按住画面和指示器，只有先按下的一路跟手、提交和轻震', async t => {
+    const pulses = []
+    t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
+    const driver = await nativeSwiper()
+    const { touch, advance } = driver
+    const { find, track, page, props, events } = await example(t, { count: 6, modelValue: 2, indicator: 'dots' },
+        { ...driver, controlled: true })
+    const dock = find('mio-swiper-dock')
+    const marks = () => ['marks', 'guide'].map(name => find('mio-swiper-' + name).style.transform)
+    touch(track, 'start', 165, 40)
+    touch(track, 'move', 64, 40)
+    const held = marks()
+    touch(dock, 'start', 125, 144, 10, 2)
+    await flush()
+    touch(dock, 'move', 235, 144, 10, 2)
+    assert.deepEqual(marks(), held)
+    assert.equal(translate(page(2)), -101)
+    touch(dock, 'end', 235, 144, 10, 2)
+    touch(track, 'end', 40, 40)
+    await advance(320)
+    assert.equal(props.modelValue, 3)
+    assert.deepEqual(pulses, [])
+
+    touch(dock, 'start', 125, 144)
+    touch(dock, 'move', 137, 144)
+    await advance(120)
+    assert.equal(find('overlay').index, 4)
+    touch(track, 'start', 165, 40, 10, 2)
+    await flush()
+    touch(track, 'move', 30, 40, 10, 2)
+    assert.equal(translate(page(4)), 0)
+    touch(track, 'end', 30, 40, 10, 2)
+    touch(dock, 'end', 137, 144)
+    await advance(320)
+    assert.deepEqual(events.filter(([type]) => type === 'change'), [['change', 3], ['change', 4]])
+    assert.deepEqual(pulses, ['light'])
+    assert.equal(driver.displays.size, 0)
+})
+
+test('数字指示器沿侧边拉伸，取消和中途重抓不把回弹带入页码，关闭回弹仍可选页', async t => {
+    const { find, props, advance, frames } = await example(t, { count: 5, indicator: 'number', indicatorPosition: 'right' })
+    const dock = find('mio-swiper-dock'), shell = find('mio-swiper-number'), digits = find('mio-swiper-digits')
+    dock.onTouchstart(finger(20, 100))
+    dock.onTouchmove(finger(20, 30))
+    await advance(120)
+    assert.equal(translate(shell), 0)
+    assert.ok(translate(shell, 1) < 0)
+    assertIndicatorTravel(shell, 1, indicatorLayout(300, 160, 5, 'number', 'right').span, 1.07)
+    for (const i of [0, 1]) assert.ok(Math.abs(scales(shell)[i] * scales(digits)[i] - 1.07) < .001)
+    dock.onTouchcancel(finger(20, 30, 0, true))
+    await advance(48)
+    assert.ok(translate(shell, 1) < 0)
+    dock.onTouchstart(finger(20, 50))
+    dock.onTouchmove(finger(20, 68))
+    await advance(320)
+    assert.equal(find('overlay').index, 1)
+    assert.equal(translate(shell, 1), 0)
+    dock.onTouchmove(finger(20, 180))
+    assert.ok(translate(shell, 1) > 0)
+    props.bounce = false
+    await advance(320)
+    assert.equal(translate(shell, 1), 0)
+    assert.deepEqual(scales(digits), [1, 1])
+    dock.onTouchstart(finger(20, 50))
+    dock.onTouchmove(finger(20, 180))
+    dock.onTouchend(finger(20, 180, 0, true))
+    await advance(320)
+    assert.equal(find('overlay').index, 4)
+    assert.equal(translate(shell, 1), 0)
+    assert.equal(frames.size, 0)
+})
+
+test('快选轻震跟随公共、组件和实例开关，末点只补新页，普通翻页不震', async t => {
+    const pulses = []
+    t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
+    const config = reactive({ haptic: false, swiper: {} })
+    const { find, props, swipe, api, advance } = await example(t, { count: 6, indicator: 'line', motion: 'essential' }, { config })
+    const dock = find('mio-swiper-dock')
+    dock.onTouchstart(finger(100))
+    dock.onTouchmove(finger(122))
+    assert.deepEqual(pulses, [])
+    config.swiper.haptic = true
+    dock.onTouchmove(finger(144))
+    assert.equal(pulses.length, 1)
+    props.haptic = false
+    await flush()
+    dock.onTouchmove(finger(166))
+    props.haptic = undefined
+    config.swiper.haptic = undefined
+    await flush()
+    dock.onTouchmove(finger(188))
+    assert.equal(pulses.length, 1)
+    config.haptic = undefined
+    dock.onTouchend(finger(250, 20, 0, true))
+    await advance(320)
+    assert.equal(find('overlay').index, 5)
+    assert.deepEqual(pulses, ['light', 'light'])
+    swipe(180)
+    await advance(320)
+    assert.equal(find('overlay').index, 4)
+    api.goTo(0, false)
+    await flush()
+    assert.equal(find('overlay').index, 0)
+    assert.equal(pulses.length, 2)
+})
+
+test('从后页快选后缩短页数，高亮和刻度都以新范围为准', async t => {
+    const { find, props, advance } = await example(t, { count: 7, indicator: 'dots', modelValue: 6 }, { controlled: true })
+    const dock = find('mio-swiper-dock')
+    dock.onTouchstart(finger(120))
+    dock.onTouchmove(finger(108))
+    dock.onTouchend(finger(108, 20, 0, true))
+    await advance(320)
+    assert.equal(props.modelValue, 5)
+    props.count = 3
+    await advance(320)
+    assert.equal(find('overlay').index, 2)
+    assert.equal(translate(find('mio-swiper-guide')), 0)
+    assert.equal(translate(find('mio-swiper-cursor')), 24)
+    assert.equal(translate(find('mio-swiper-window')), 0)
+})
+
 test('数字与短条切换保留两路原生手势，垂直指示器让出横移，方向变化中断拖动', async t => {
     const driver = await nativeSwiper()
     const { find, props, track, events } = await example(t, { count: 12, indicator: 'dots', modelValue: 4 },
@@ -876,6 +1159,12 @@ test('数字与短条切换保留两路原生手势，垂直指示器让出横�
         assert.equal(find('overlay').index, 0)
         assert.equal(!!events.find(([k]) => k === 'update'), false)
         if (mode === 'number') assert.equal(find('mio-count-to').value, 1)
+        else {
+            // 五格短条和七格圆点各有两个备用刻度，切换样式后仍要保持比例。
+            assert.equal(indicatorTicks(find).length, mode === 'line' ? 7 : 9)
+            assertIndicatorTravel(find('mio-swiper-marks'), 1, indicatorLayout(300, 160, 12, mode, 'right').span, 1)
+            assertIndicatorSpacing(find, 1, 1)
+        }
         props.indicatorPosition = 'bottom'
         await advance(300)
         assert.deepEqual(events.at(-2), ['end', { index: props.modelValue, cancelled: true }])
@@ -1067,6 +1356,7 @@ for (const reason of ['legacy', 'rejectScene']) {
 }
 
 test('按住指示器暂停轮播，短按不换页，手势取消恢复原页并从头等待', async t => {
+    const vibrate = t.mock.method(uni, 'vibrateShort', () => {})
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const { find, advance, events, frames } = await example(t, { indicator: 'line', count: 4, autoplay: true, interval: 120 })
     const dock = find('mio-swiper-dock')
@@ -1077,6 +1367,7 @@ test('按住指示器暂停轮播，短按不换页，手势取消恢复原页�
     dock.onTouchend(finger(72, 20, 0, true))
     await tick(119)
     assert.deepEqual(events, [])
+    assert.equal(vibrate.mock.callCount(), 0)
     dock.onTouchstart(finger(50))
     dock.onTouchmove(finger(116))
     await tick(330)
@@ -1088,6 +1379,7 @@ test('按住指示器暂停轮播，短按不换页，手势取消恢复原页�
     await tick(1)
     await advance(310)
     assert.deepEqual(events.at(-1), ['settled', 1])
+    assert.equal(vibrate.mock.callCount(), 1)
     assert.equal(frames.size, 0)
 })
 

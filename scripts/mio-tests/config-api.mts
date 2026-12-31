@@ -60,7 +60,7 @@ const tooltip: WithPlatform<TooltipConfig> = { placement: 'left', offset: 0, max
 	disabled: false, motion: 'full', frameRate: 'maximum', platform: { 'mp-weixin': { maxWidth: 168 } } }
 const menu: MenuConfig = { motion: 'essential' }
 const collapse: CollapseConfig = { motion: 'full', duration: 200, stiffness: 360, damping: 38, velocity: 0 }
-const swiper: SwiperConfig = { motion: 'full', frameRate: 'maximum' }
+const swiper: SwiperConfig = { motion: 'full', frameRate: 'maximum', haptic: false }
 const tabs: TabsConfig = { motion: 'essential', variant: 'line', disabled: false, activeColor: 'primary', edgeFade: 'blur' }
 const imageCropper: ImageCropperConfig = { motion: 'essential', frameRate: 'system' }
 const modal: ModalConfig = { motion: 'essential', confirmVariant: 'danger', reverseButtons: false, buttonLayout: 'auto' }

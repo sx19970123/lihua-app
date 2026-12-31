@@ -59,7 +59,7 @@ export interface MioSwiperProps {
 	vertical?: boolean
 	/** 允许从末页翻到首页，默认关闭。 */
 	circular?: boolean
-	/** 非循环时允许边缘阻尼和回弹，默认开启。 */
+	/** 允许非循环画面回弹和内置指示器首尾形变，默认开启。 */
 	bounce?: boolean
 	/** 平移时两页之间的间隔，单位 px。静止时页面仍铺满窗口。 */
 	pageGap?: number
@@ -81,6 +81,8 @@ export interface MioSwiperProps {
 	indicatorPosition?: MioSwiperIndicatorPosition
 	/** 允许按住内置指示器快速选页，默认开启。关闭 swipeable 后一并停用。 */
 	indicatorDraggable?: boolean
+	/** 拖动内置指示器时，每切换一个预览页轻震一次，默认开启。 */
+	haptic?: boolean
 	/** 仅必要动效时保留跟手和平移，省去图层特效。 */
 	motion?: MioMotion
 	/** 原生 Motion 场景的刷新率偏好。 */
@@ -103,4 +105,4 @@ export interface MioSwiperExpose {
 }
 
 /** 页码、布局和播放策略由各实例决定。 */
-export type SwiperConfig = Pick<MioGlobalConfig, 'motion' | 'frameRate'> & Pick<MioSwiperProps, 'bounce' | 'indicatorDraggable'>
+export type SwiperConfig = Pick<MioGlobalConfig, 'motion' | 'frameRate' | 'haptic'> & Pick<MioSwiperProps, 'bounce' | 'indicatorDraggable'>

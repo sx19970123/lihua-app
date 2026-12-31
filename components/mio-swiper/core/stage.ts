@@ -52,10 +52,15 @@ export function useStage(fx: Motion, options: StageOptions) {
 	const declined = new WeakMap<UniElement, 'axis' | 'pager'>()
 	let disposed = false
 
-	/** 原生节点被移除前释放引用。等下一轮布局再编译，避免把正常换型误判为手势失效。 */
-	function disconnect() {
+	/** 先释放场景，再读取触点末次位移或移除节点。 */
+	function releaseScene() {
 		scene?.dispose()
 		scene = undefined
+	}
+
+	/** 节点被替换后等下一轮布局再编译。 */
+	function disconnect() {
+		releaseScene()
 		revision.value++
 	}
 
@@ -129,8 +134,7 @@ export function useStage(fx: Motion, options: StageOptions) {
 	/** 只在外部值接管、禁用或平台失效时撤销识别器，普通翻页复用原识别器。 */
 	function abortAxis() {
 		if (!axis) return
-		scene?.dispose()
-		scene = undefined
+		releaseScene()
 		const delta = axis.displacement()
 		detachAxis()
 		revision.value++
@@ -197,7 +201,7 @@ export function useStage(fx: Motion, options: StageOptions) {
 			const outward = raw.mul(edge)
 			const over = outward.add(outward.abs()).mul(.5).mul(edge)
 			const progress = raw.sub(over).clamp(-1, 1)
-			const pull = box.limit ? edgePull(over, box) : undefined
+			const pull = box.limit ? edgePull(over, -box.stride, box.limit) : undefined
 			const signed = offsets.map((offset, i) => bindPage(s, pages.get(i)!, offset, twoWay, progress,
 				box, box.effect === 'slide' ? slots[i] : undefined, pull))
 			for (const [layer, position] of layers) {
@@ -213,8 +217,7 @@ export function useStage(fx: Motion, options: StageOptions) {
 
 	/** 触点与场景必须同时在同一端可用，否则整组恢复为原来的单值输入。 */
 	function connect() {
-		scene?.dispose()
-		scene = undefined
+		releaseScene()
 		const { offsets, current } = options.frame.value
 		const box = options.box.value
 		if (offsets.length < 2 || !box.length || !pages.has(current) || pages.size !== offsets.length) {
@@ -230,8 +233,7 @@ export function useStage(fx: Motion, options: StageOptions) {
 			if (axis) {
 				try { scene = bind(offsets, box) } catch { /* 继续使用普通轨道。 */ }
 				if (!axis || !scene?.active || scene.path !== axis.path) {
-					scene?.dispose()
-					scene = undefined
+					releaseScene()
 					if (axis) declined.set(axis.area, pager.attached ? 'pager' : 'axis')
 					detachAxis()
 					if (options.pressed.value) options.contact({ phase: 'unavailable' })
@@ -250,7 +252,7 @@ export function useStage(fx: Motion, options: StageOptions) {
 	})
 	onBeforeUnmount(() => {
 		disposed = true
-		scene?.dispose()
+		releaseScene()
 		detachAxis()
 		fx.dispose()
 		pages.clear()

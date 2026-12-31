@@ -15,6 +15,33 @@ interface Marks {
 	trailing: UniElement
 }
 
+/** 整体跟随越界量的四分之一，其余位移拉开刻度间距，触摸区保持原位。 */
+export function bindIndicatorPull(scene: MotionSceneBuilder, layout: IndicatorLayout, scale: MotionExpression,
+	pull: MotionExpression, shell: UniElement, content: UniElement, ticks: UniElement[], guide: UniElement | null) {
+	const { vertical, span, pullLimit } = layout
+	const follow = pull.mul(.25)
+	const stretch = pull.sub(follow).abs()
+	// 两端位移的平均值决定中心，差值决定背景伸长量。
+	const shift = pull.add(follow).mul(.5).mul(scale)
+	const along = stretch.div(span).add(1).mul(scale)
+	const cross = stretch.mul(-.08 / pullLimit).add(1).mul(scale)
+	scene.bind(shell, {
+		x: vertical ? 0 : shift, y: vertical ? shift : 0,
+		scaleX: vertical ? cross : along, scaleY: vertical ? along : cross
+	})
+	// 先抵消横截面的压缩，避免裁掉圆点边缘。数字整体复原，刻度则各自在原中心复原。
+	const keepLength = scale.div(along)
+	const keepThickness = scale.div(cross)
+	const main = guide ? 1 : keepLength
+	scene.bind(content, {
+		scaleX: vertical ? keepThickness : main, scaleY: vertical ? main : keepThickness
+	})
+	if (!guide) return
+	const shape = vertical ? { scaleY: keepLength } : { scaleX: keepLength }
+	for (const tick of ticks) scene.bind(tick, shape)
+	scene.bind(guide, shape)
+}
+
 /** 亮条由圆端和中段组成。只缩放中段，圆点拉开时两个端点仍是正圆。 */
 export function indicatorBinding(fx: Motion, layout: IndicatorLayout, range: PageRange, nodes: Marks,
 	essential: boolean): IndicatorBinding {

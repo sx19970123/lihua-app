@@ -28,17 +28,20 @@ export function geometry(size: PageSize, vertical: boolean, effect: MioSwiperEff
 
 export type Geometry = ReturnType<typeof geometry>
 
-/** 页码和越界牵引分开求值。只牵引当前画面，图层、指示器和 Tabs 停在合法位置。 */
-export function edgePull(excess: MotionExpression, box: Geometry) {
-	const over = excess.mul(-box.stride * .4)
+/** 跟手表达式和松手时的末点采样用同一个起始斜率。 */
+export const EDGE_RESISTANCE = .4
+
+/** 画面和指示器沿各自的拖动方向换算越界距离，只对视觉位移做阻尼。 */
+export function edgePull(excess: MotionExpression, pixelsPerPage: number, limit: number) {
+	const over = excess.mul(pixelsPerPage * EDGE_RESISTANCE)
 	// #ifdef WEB
 	// 浏览器时间线需要常量除数。预先投影同一条阻尼曲线，保留合成层吸附。
 	const points = [0, .125, .25, .5, .75, 1, 1.5, 2, 3, 5, 8, 14, 30, 100]
 	const stops = points.slice(1).reverse().map(x => -x).concat(points)
-	return over.div(box.limit).map(stops, stops.map(k => box.limit * k / (1 + Math.abs(k))))
+	return over.div(limit).map(stops, stops.map(k => limit * k / (1 + Math.abs(k))))
 	// #endif
 	// #ifndef WEB
-	return over.mul(box.limit).div(over.abs().add(box.limit))
+	return over.mul(limit).div(over.abs().add(limit))
 	// #endif
 }
 

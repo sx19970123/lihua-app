@@ -134,12 +134,12 @@ const disclosure: MioCollapseProps = { expanded: true, collapsedHeight: 12, appe
 const slides: MioSwiperProps = { count: 4, resetKey: 0, fullscreen: true, circular: true, effect: 'wipe', motion: 'full' }
 const calendar: MioSwiperProps = { min: -12, max: 12, height: 144, modelValue: 0, duration: 0 }
 const monthSwiper: MioSwiperProps = {
-	min: 1, max: 12, indicator: 'line', indicatorPosition: 'left', pageGap: 12, indicatorDraggable: true, bounce: false
+	min: 1, max: 12, indicator: 'line', indicatorPosition: 'left', pageGap: 12, indicatorDraggable: true, bounce: false, haptic: false
 }
 const layer: MioSwiperLayerProps = { fill: true, factor: .35, scale: [1, 1.08], opacity: [1, 0] }
 declare const pager: MioSwiperExpose
 const locate: MioSwiperIndicatorSlot['goTo'] = pager.goTo
-check({ swiper: { motion: 'full', bounce: false, indicatorDraggable: true, platform: { 'app-ios': { frameRate: 'maximum' } } } })
+check({ swiper: { motion: 'full', bounce: false, indicatorDraggable: true, platform: { 'app-ios': { frameRate: 'maximum', haptic: true } } } })
 // @ts-expect-error 单次时长由实例控制
 check({ swiper: { duration: 0 } })
 // @ts-expect-error 页间距是布局参数

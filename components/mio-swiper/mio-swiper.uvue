@@ -58,7 +58,9 @@
 		onProgress?: (value: number) => void
 		// #endif
 	}
-	const props = withDefaults(defineProps<SwiperProps>(), { swipeable: true, bounce: undefined, indicatorDraggable: undefined })
+	const props = withDefaults(defineProps<SwiperProps>(), {
+		swipeable: true, bounce: undefined, indicatorDraggable: undefined, haptic: undefined
+	})
 	const emit = defineEmits<{
 		/** 请求选中另一逻辑页，供受控父级确认。 */
 		(e: 'update:modelValue', index: number): void

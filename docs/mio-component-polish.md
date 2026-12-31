@@ -395,7 +395,7 @@
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 28 [`avatar-group`](../components/mio-avatar-group/mio-avatar-group.uvue) | [计数命中、成员变化与名片](#avatargroup-头像组) | 长队收拢、变径折返与静态锚点。仅网格高度[评估 `mio-collapse`](#收展迁移建议) | [P5c](./mio-config-provider.md#p5b-与-p5c-验证记录) 组内继承、显式零值与动效偏好 | [待验证](#内容与布局) · Codex-AvatarGroup · 2026-12-27 |
-| 29 [`swiper`](../components/mio-swiper/mio-swiper.uvue) | [有界翻页、全屏、循环与 Tabs 联动](#swiper-轮播) | 原生跟手、边缘回弹、四边指示器与拖动快选 | `motion` `frameRate` `bounce` `indicatorDraggable` | [待验证](#导航与翻页) · Codex-Swiper · 2026-12-27 |
+| 29 [`swiper`](../components/mio-swiper/mio-swiper.uvue) | [有界翻页、全屏、循环与 Tabs 联动](#swiper-轮播) | 原生跟手、边缘回弹、四边指示器与拖动快选 | `motion` `frameRate` `haptic` `bounce` `indicatorDraggable` | [待验证](#导航与翻页) · Codex-Swiper · 2026-12-27 |
 | 30 [`tabs`](../components/mio-tabs/mio-tabs.uvue) | [长标题、换项、禁用页和空态](#tabs-标签栏) | 点选、居中与轮播接管 | `motion`、`disabled`、`variant`、`activeColor`、`edgeFade` | [待验证](#导航与翻页) · Codex-Tabs · 2026-12-27 |
 | 31 [`image-cropper`](../components/mio-image-cropper/mio-image-cropper.uvue) | [触摸接管、换图重试与 iOS 导出](#imagecropper-图片裁剪) | 原生选区联动，减动保留直接操作 | `motion` 与 `frameRate` | [待验证](#加载与图片) · Codex-ImageCropper · 2026-12-27 |
 
@@ -417,11 +417,13 @@
 2026-12-27，Codex-Swiper。[用法](./mio-swiper.md) · [示例](../pages/component/swiper.uvue) · [轮播回归](../scripts/mio-tests/swiper.mjs) · [日历回归](../scripts/mio-tests/calendar.mjs)。
 
 - **交互**　全屏示例沿用 [HTML](./prototypes/swiper.html) 的四张海报，支持平移、视差、叠化、斜切、叠卡。非循环首尾可回弹。平移与视差可设置页间距，静止时内容仍铺满。日历保留有界页号、受控回位和三页缓存。Tabs 可以按连续位置跟随手指，落稳后回到选中值。
-- **翻页指示**　内置刻度支持四边和拖动预览，松手只提交最后一页。超过完整展示长度后依次使用 7 格、5 格和数字。数字复用 CountTo，预览期间直接更新。自定义插槽优先。
-- **Motion 与配置**　Android、iOS 和鸿蒙由[单轴跟手](../shared/mio/motion/gesture/axis-follow.ts)驱动[页与图层](../components/mio-swiper/core/stage.ts)。松手时将累计位移与吸附起点一起提交，保留受控回位和中途折返。旧基座不支持时用脚本采样。应用、平台、局部和实例可覆盖 `motion`、`frameRate`、`bounce`、`indicatorDraggable`。减少动态效果时保留平移，停用回弹、增强转场、图层动画和指示器的装饰动效。
+- **翻页指示**　内置刻度支持四边和拖动预览。拖动时每换一个预览页轻震一次。越过首尾时指示器整体跟手，远端移动距离为受力端的四分之一。间距拉开，圆点保持正圆，触摸区不动。松手回弹并只提交最后一页。超过完整展示长度后依次使用 7 格、5 格和数字。数字复用 CountTo，预览期间直接更新。自定义插槽优先。
+- **Motion 与配置**　Android、iOS 和鸿蒙由[单轴跟手](../shared/mio/motion/gesture/axis-follow.ts)驱动[页与图层](../components/mio-swiper/core/stage.ts)。松手时将累计位移与吸附起点一起提交，保留受控回位和中途折返。旧基座不支持时用脚本采样。应用、平台、局部和实例可覆盖 `motion`、`frameRate`、`haptic`、`bounce`、`indicatorDraggable`。减少动态效果时保留平移，停用回弹、增强转场、图层动画和指示器的装饰动效。
 - **性能与功耗**　平移与视差复用三个页位，快速预览时直接移入已预载的相邻页。模拟连续十次相邻翻页及双向折返，页面和指示器的原生场景没有重建。[原生联动测试](../scripts/mio-tests/swiper-native.mjs)未订阅 `progress` 时，按下及连续 150 个移动样本只回传按下和主轴锁定，未重建场景。单页无运动场景，按住或隐藏时停表，卸载后测试时钟无残留帧。在两个模拟器上，拖动中故意占用脚本 820ms，原生触摸采样也出现停顿。进度监听中应避免耗时工作。
 - **平台**　iOS 将初始可见性与运动目标分开，微信按真实视图路径补齐作用域插槽的图层登记。Web 验证窗口旋转、指针和触摸、减少动态效果、自动播放、日历和 Tabs。真机需复测首次大图解码、快速折返、滚动交接、刷新率与持续播放功耗。
 - **回归**　Swiper 23 组、日历 39 组、全库 1852 项、配置类型和两种包的依赖检查通过。iOS 27.2 和 Android 15 模拟器复测五种转场、全屏切换、横竖翻月、Tabs、日期格起拖与点选、年份分页、12 月上限和脚本回退。iOS 另测窄窗口与指示器，Android 另测含禁用项的 Tabs。仅安装发布包的 Web 宿主和微信开发者工具的覆盖范围见下表。
+
+**2026-12-31 收尾复查**　独立工程通过 Android、iOS、鸿蒙、Web 和微信小程序编译。iPhone 17 模拟器（iOS 27.2）用 XCUITest 检查海报侧边短条、月份圆点、数字、首尾跟手、松手回位和关闭回弹。Chrome 检查四个方向、三种样式和窄窗口。补测画面和指示器分别被两根手指按住的情况，只有先按下的一路接管。四实例共用原生桥的测试中，主轴锁定后连续输入 1000 次同页越界移动，没有新增跨桥回调、量测或场景重建。真机震感、温度和功耗待测。
 
 #### Tabs 标签栏
 

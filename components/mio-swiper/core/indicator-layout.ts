@@ -22,6 +22,11 @@ export function indicatorLayout(width: number, height: number, count: number,
 	const numericWidth = 30 + digits * 15
 	const w = cells ? (vertical ? thicknessPx : distance + 12) : numericWidth
 	const h = cells ? (vertical ? distance + 12 : thicknessPx) : MIO_LEADING_2XS + 6
+	const span = vertical ? h : w
+	// 先给按压放大预留至多一半的边距，避免窄窗口里拉长的背景被裁切。
+	const margin = cells ? (room - span) / 2 : inset
+	const pressGrowth = Math.min(.07, margin / span)
+	const pullLimit = Math.min(14, span * .25, (margin - span * pressGrowth / 2) / (1 + pressGrowth))
 	const hitWidth = Math.min(width, Math.max(MIO_HIT_SIZE, w + 8))
 	const hitHeight = Math.min(height, Math.max(MIO_HIT_SIZE, h + 8))
 	const x = side === 'left' ? inset + w / 2 : side === 'right' || (!side && !cells) ? width - inset - w / 2 : width / 2
@@ -37,7 +42,7 @@ export function indicatorLayout(width: number, height: number, count: number,
 	// 中间区域的短轨道也能在一屏内从第一页拖到末页。
 	const pitch = Math.min(cells ? step : 26, Math.max(1, room * .44) / Math.max(1, count - 1))
 	return {
-		dock, vertical, count, step, cells, line, windowed, length, thickness, pitch,
+		dock, vertical, count, step, cells, line, windowed, length, thickness, pitch, span, pressGrowth, pullLimit,
 		extent: along(distance + 12, thicknessPx), viewport: along(distance, thickness),
 		strip: along(distance + (windowed ? step * 2 : 0), thickness),
 		marker: along(length, thickness), cap: along(thickness, thickness),

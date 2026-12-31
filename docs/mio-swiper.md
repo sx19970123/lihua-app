@@ -111,6 +111,8 @@ const tab = computed({
 - `indicator-position` 选 `top`、`bottom`、`left`、`right`。两侧的刻度竖排，数字保持正向可读，拖动方向由指示器位置决定，与页面翻页方向独立。
 - 最多完整展示 12 个刻度。容不下时按可用长度显示 7 格或 5 格的移动窗口，继续缩短会切到数字。数字宽度仍不够时只显示当前页。
 - 按住指示器后沿排列方向拖动，跨档立即预览，松手只请求最终页。按下会暂停自动播放，取消则恢复原页。关闭 `indicator-draggable` 后仍可滑动画面。自定义 `#indicator` 由调用方处理布局和交互。
+- 到首尾后继续向外拉，指示器整体随手指移动，受力端伸得更远，刻度间距随之拉开。松手后一起回弹。圆点保持正圆，短条保持原长，高亮与对应刻度对齐。数字模式下读数跟随背景移动，字形不变。循环轮播的指示器也有首尾。关闭 `bounce` 或启用减少动态效果时停用越界反馈。
+- 仅在拖动内置指示器切换预览页时轻震一次。停留在同一页、越界继续拉、松手确认同一页、滑动画面和自动播放都不会触发。可用 `:haptic="false"` 关闭。Web 无震动，其他端以设备支持和系统设置为准。
 
 ## 原生跟手与回退
 
@@ -134,12 +136,13 @@ HBuilderV 5.41 的 Android 运行时仍需由元素监听转交首指坐标。�
 | `reset-key` | 可选的字符串或数字。值变化时取消旧手势和过渡，直接定位当前页并重新计算自动播放等待时间。不会发出改选请求 |
 | `height`、`fullscreen` | 常规模式传 px 数字或 `'100%'`，百分比需父级有明确高度。全屏优先，采用当前页面可用窗口高度，保留系统栏，安全区留白由页面处理 |
 | `vertical`、`circular`、`swipeable` | 默认横向、有界、可拖动。关闭手势仍能由外部值、实例方法和自动播放翻页 |
-| `bounce`、`page-gap` | 首尾回弹默认开启，循环时忽略。页间距默认 0，单位 px，最大一页 |
+| `bounce`、`page-gap` | 首尾回弹默认开启，作用于非循环画面和内置指示器。页间距默认 0，单位 px，最大一页 |
 | `effect`、`duration` | 默认 `slide`、260ms，时长 0 立即落稳。松手按剩余距离缩短吸附时间 |
 | `autoplay`、`interval`、`paused` | 默认不开启，落稳后停留 3000ms。按住、翻页、离屏、隐藏和暂停时停止计时，恢复后重新计时。非循环末页停止 |
 | `indicator` | 默认 `none`。`dots` 圆点、`line` 短条、`number` 数字。少于两页时不显示 |
 | `indicator-position` | 上下左右分别为 `top`、`bottom`、`left`、`right`。省略时点线在底部居中，数字在右下角 |
 | `indicator-draggable` | 默认开启。`swipeable` 关闭时同时停用 |
+| `haptic` | 默认开启。拖动内置指示器换页时轻震，继承公共和 Swiper 配置 |
 | `motion`、`frame-rate` | 继承应用及最近局部配置。`full` 或 `essential`，刷新率偏好为 `system` 或 `maximum` |
 | `root-class`、`root-style` | 应用于最外层容器，高度通过 `height` 或 `fullscreen` 设置 |
 
@@ -148,7 +151,7 @@ HBuilderV 5.41 的 Android 运行时仍需由元素监听转交首指坐标。�
 ```ts
 app.use(createMio({
   swiper: {
-    motion: 'full', bounce: true, indicatorDraggable: true,
+    motion: 'full', bounce: true, indicatorDraggable: true, haptic: true,
     platform: { 'app-ios': { frameRate: 'maximum' } }
   }
 }))

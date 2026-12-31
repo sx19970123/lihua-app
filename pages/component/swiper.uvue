@@ -110,7 +110,7 @@
 					<mio-swiper v-model="month" :pager="pager" :min="1" :max="12" :height="small ? 104 : 144"
 						:page-gap="spaced ? 12 : 0" :swipeable="swipeable" :vertical="vertical"
 						:indicator="indicator" :indicator-position="position" :indicator-draggable="draggable"
-						:bounce="bounce" :motion="essential ? 'essential' : undefined"
+						:bounce="bounce" :haptic="haptic ? undefined : false" :motion="essential ? 'essential' : undefined"
 						:root-class="outline ? 'swiper-demo-outline' : 'swiper-demo-rounded'"
 						:root-style="narrow ? narrowStyle : undefined">
 						<template #default="{ index }">
@@ -150,6 +150,7 @@
 						<mio-segmented :options="indicators" :model-value="indicator" @update:modelValue="selectIndicator" />
 						<mio-segmented v-model="position" :options="positions" />
 						<mio-checkbox v-model:checked="draggable" label="拖动指示器选页" />
+						<mio-checkbox v-if="showHapticSetting" v-model:checked="haptic" label="拖动指示器换页时轻震" />
 						<mio-checkbox v-model:checked="bounce" label="首尾回弹" />
 						<mio-checkbox v-model:checked="spaced" label="页间距 12px" />
 						<mio-checkbox v-model:checked="vertical" label="纵向翻月" />
@@ -215,7 +216,11 @@
 	const slow = ref(false)
 	const fullscreen = ref(true)
 	const essential = ref(false)
-	const preferences = computed<MioConfig>(() => essential.value ? { swiper: { motion: 'essential' } } : {})
+	const showHapticSetting = uni.getAppBaseInfo().uniPlatform !== 'web'
+	const haptic = ref(true)
+	const preferences = computed<MioConfig>(() => ({
+		swiper: { motion: essential.value ? 'essential' : undefined, haptic: haptic.value ? undefined : false }
+	}))
 	const choices = computed<MioMenuOption[]>(() => modes.map(item => ({
 		key: item.key, label: item.label, checked: mode.value.key === item.key
 	})))
@@ -314,7 +319,7 @@
 		if (!swipeable.value) return '手势已关闭，点月份标签或按钮仍可切换。'
 		const direction = position.value === 'left' || position.value === 'right' ? '上下' : '左右'
 		const scrub = indicator.value !== 'none' && draggable.value ? '按住指示器' + direction + '拖动选月。' : ''
-		return scrub + (bounce.value && !essential.value ? '跳到 1 月或 12 月，向外拖动试试回弹。' : '在首尾向外拖动，月份停在边界。')
+		return scrub + (bounce.value && !essential.value ? '拖到 1 月或 12 月后继续向外拉，松手看回弹。' : '在首尾向外拖动，月份停在边界。')
 	})
 	const indicators = [
 		{ label: '无', value: 'none' }, { label: '圆点', value: 'dots' },

@@ -91,6 +91,7 @@ const collapse = useMioComponentConfig('collapse')
 const swiper = useMioComponentConfig('swiper')
 const swiperMotion: 'full' | 'essential' | undefined = swiper.get('motion')
 const swiperRate: 'system' | 'maximum' | undefined = swiper.get('frameRate')
+const swiperHaptic: boolean | undefined = swiper.get('haptic')
 // @ts-expect-error 播放间隔由实例决定
 swiper.get('interval')
 const tabs = useMioComponentConfig('tabs')

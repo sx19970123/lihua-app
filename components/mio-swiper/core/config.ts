@@ -57,5 +57,6 @@ export function useSwiperConfig(props: MioSwiperProps) {
 	const milliseconds = computed(() => Math.max(0, pageIndex(props.duration, MIO_SWIPER_DURATION_MS)))
 	const bounce = computed(() => !essential.value && (props.bounce ?? config.get('bounce') ?? true))
 	const indicatorDraggable = computed(() => props.indicatorDraggable ?? config.get('indicatorDraggable') ?? true)
-	return { essential, frameRate, effect, milliseconds, bounce, indicatorDraggable }
+	const haptic = computed(() => props.haptic ?? config.get('haptic') ?? true)
+	return { essential, frameRate, effect, milliseconds, bounce, indicatorDraggable, haptic }
 }

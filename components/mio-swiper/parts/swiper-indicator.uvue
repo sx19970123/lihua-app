@@ -12,13 +12,15 @@
 		@touchcancel="touchEnd($event, true)" @mousedown="mouseDown">
 	<!-- #endif -->
 		<view v-if="layout.cells" ref="chip" :flatten="false" class="mio-swiper-marks" :style="layout.extent">
-			<view class="mio-swiper-window" :style="layout.viewport">
+			<view ref="content" :flatten="false" class="mio-swiper-window" :style="layout.viewport">
 				<view ref="strip" :flatten="false" class="mio-swiper-strip" :class="layout.vertical ? 'mio-swiper-column' : ''" :style="layout.strip">
-					<view v-for="cell in cells" :key="cell.key" class="mio-swiper-dot"
-						:class="cell.small ? 'mio-swiper-small' : ''" :style="layout.marker" />
+					<view v-for="cell in cells" :key="cell.key" class="mio-swiper-cell"
+						:class="cell.small ? 'mio-swiper-small' : ''" :style="layout.marker">
+						<view ref="ticks" :flatten="false" class="mio-swiper-dot" />
+					</view>
 				</view>
-				<view ref="guide" :flatten="false" class="mio-swiper-guide" :style="layout.guide">
-					<view ref="cursor" :flatten="false" class="mio-swiper-cursor">
+				<view ref="cursor" :flatten="false" class="mio-swiper-cursor" :style="layout.guide">
+					<view ref="guide" :flatten="false" class="mio-swiper-guide">
 						<view ref="leading" :flatten="false" class="mio-swiper-cap" :style="layout.end" />
 						<view ref="stem" :flatten="false" class="mio-swiper-stem" :style="layout.cap" />
 						<view ref="trailing" :flatten="false" class="mio-swiper-cap" :style="layout.end" />
@@ -27,8 +29,10 @@
 			</view>
 		</view>
 		<view v-else ref="chip" :flatten="false" class="mio-swiper-number">
-			<mio-count-to :value="props.current" mode="roll" :precision="0" separator="" :root-style="numberStyle" />
-			<text v-if="layout.numberFits" class="mio-t-2xs mio-swiper-count"> / {{ props.count }}</text>
+			<view ref="content" :flatten="false" class="mio-swiper-digits">
+				<mio-count-to :value="props.current" mode="roll" :precision="0" separator="" :root-style="numberStyle" />
+				<text v-if="layout.numberFits" class="mio-t-2xs mio-swiper-count"> / {{ props.count }}</text>
+			</view>
 		</view>
 	</view>
 	<!-- #ifdef MP-WEIXIN -->
@@ -37,7 +41,7 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, inject, provide, shallowRef, watch } from 'vue'
+	import { computed, inject, provide, ref, shallowRef, watch } from 'vue'
 	import { COUNT_TO_INSTANT_KEY } from '@/shared/mio/count-to-context'
 	// #ifdef MP-WEIXIN
 	import { DRAG_SLOP } from '@/utils/mio/components/touch'
@@ -61,13 +65,15 @@
 	const layout = computed(() => indicatorLayout(props.width, props.height, props.count, props.mode, props.position))
 	const area = shallowRef<UniElement | null>(null)
 	const chip = shallowRef<UniElement | null>(null)
+	const content = shallowRef<UniElement | null>(null)
+	const ticks = ref<UniElement[]>([])
 	const guide = shallowRef<UniElement | null>(null)
 	const strip = shallowRef<UniElement | null>(null)
 	const cursor = shallowRef<UniElement | null>(null)
 	const leading = shallowRef<UniElement | null>(null)
 	const stem = shallowRef<UniElement | null>(null)
 	const trailing = shallowRef<UniElement | null>(null)
-	const { input, axis, instant } = useIndicatorInput(host, layout, area, chip, guide)
+	const { input, axis, instant } = useIndicatorInput(host, layout, area, chip, content, guide, ticks)
 	const { touchStart, touchMove, touchEnd, mouseDown } = input
 	// #ifdef MP-WEIXIN
 	const touchStyle = computed(() => ({}))
@@ -137,13 +143,14 @@
 	.mio-swiper-window { position: relative; align-items: center; justify-content: center; overflow: hidden; }
 	.mio-swiper-strip { flex-direction: row; flex-shrink: 0; align-items: center; justify-content: space-around; }
 	.mio-swiper-column { flex-direction: column; }
-	.mio-swiper-dot { background-color: var(--mio-on-color); opacity: .42; border-radius: var(--mio-radius-full); }
+	.mio-swiper-cell { opacity: .42; overflow: visible; }
+	.mio-swiper-dot { flex: 1; background-color: var(--mio-on-color); border-radius: var(--mio-radius-full); }
 	.mio-swiper-small { transform: scale(.62); opacity: .26; }
-	.mio-swiper-guide {
+	.mio-swiper-cursor {
 		position: absolute;
 		overflow: visible;
 	}
-	.mio-swiper-cursor {
+	.mio-swiper-guide {
 		flex: 1;
 		align-items: center;
 		justify-content: center;
@@ -152,11 +159,10 @@
 	.mio-swiper-cap { position: absolute; background-color: var(--mio-on-color); border-radius: var(--mio-radius-full); }
 	.mio-swiper-stem { background-color: var(--mio-on-color); }
 	.mio-swiper-number {
-		flex-direction: row;
-		align-items: center;
 		border-radius: var(--mio-radius-full);
 		padding: 3px 8px;
 		background-color: rgba(0, 0, 0, .48);
 	}
+	.mio-swiper-digits { flex-direction: row; align-items: center; }
 	.mio-swiper-count { color: var(--mio-on-color); white-space: nowrap; }
 </style>

@@ -75,7 +75,7 @@ export function createApp() {
 | [Text](../mio-text/types.ts) | `motion`、`frameRate`。仅必要动效时直接收展，跑马灯和整段扫光保持静态 |
 | [MotionTransition](../mio-motion-transition/types.ts) | `motionTransition.motion`、`frameRate`。仅必要动效时直接显隐，刷新率在起播时读取。预设、进退场开关、显隐和全屏由实例控制 |
 | [Collapse](../../docs/mio-ui.md#折叠容器) | `collapse.motion`、`collapse.duration`、`collapse.stiffness`、`collapse.damping`、`collapse.velocity`。展开状态、保留高度、首次播放和插槽销毁由实例控制 |
-| [Swiper](../../docs/mio-swiper.md#属性与配置) | `swiper.motion`、`swiper.frameRate`。必要动效保留平移与吸附。图层沿用所属轮播的策略，自动播放与转场由实例控制 |
+| [Swiper](../../docs/mio-swiper.md#属性与配置) | `swiper.motion`、`frameRate`、`bounce`、`indicatorDraggable`、`haptic`。必要动效保留平移与吸附。轻震只用于拖动内置指示器换页。图层沿用所属轮播的策略，自动播放与转场由实例控制 |
 | [Tabs](../../docs/mio-ui.md#标签栏动效与轮播联动) | `tabs.motion`、`disabled`、`variant`、`activeColor`、`edgeFade`。整组禁用保留横向浏览，必要动效仍跟随轮播进度 |
 | [Mask](../mio-mask/types.ts) | `mask.motion`。仅必要动效时跳过自动渐变，保留跟手进度和点击拦截。显隐、透明、零进度拦截、覆盖范围、时长和曲线由实例控制 |
 | [Popover](../../docs/mio-ui.md#普通弹出层与动态锚点) | `popover.contentWidth` 以 px 设置，0 恢复自适应。`popover.elastic` 默认开启，`popover.duration` 默认 250ms，0 仅跳过面板入场。子菜单共享这两项设置。`popover.motion` 为 `essential` 时跳过开合和预览动效，保留滑选和原卡交接 |

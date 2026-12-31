@@ -1,17 +1,12 @@
 import { computed, watch, type ComponentPublicInstance, type Ref } from 'vue'
 import { useProgressVisibility } from '@/shared/mio/progress/visibility'
 import type { MioSwiperProps } from '../types'
-import type { PageRange } from './window'
+import type { useSwiper } from './controller'
 
-interface PlaybackState {
+type PlaybackState = Pick<ReturnType<typeof useSwiper>, 'ready' | 'range' | 'selected' | 'busy' | 'pressed'> & {
 	owner?: ComponentPublicInstance | null
 	track: Ref<UniElement | null>
 	hidden: Readonly<Ref<boolean>>
-	ready: Readonly<Ref<boolean>>
-	range: Readonly<Ref<PageRange>>
-	selected: Ref<number>
-	busy: Ref<boolean>
-	pressed: Ref<boolean>
 }
 
 /** 每次落稳或重新可见后单独计时。手指按住、无下一页或未开启播放时不保留计时器。 */
