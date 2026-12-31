@@ -72,7 +72,7 @@ export function createApp() {
 | --- | --- |
 | 公共 | `size`、`round`、`disabled`、`readonly`、`motion`、`frameRate`、`haptic`、`theme`。各组件按能力选用 |
 | [Icon](../mio-icon/README.md) | `opticalAlignment`、`motion`、`frameRate`。旋转开关 `spin` 由实例决定 |
-| [Text](../mio-text/types.ts) | `motion`、`frameRate`。仅必要动效时直接收展、替换文案，跑马灯和整段扫光保持静态 |
+| [Text](../mio-text/types.ts) | `motion`、`frameRate`。仅必要动效时直接收展，跑马灯和整段扫光保持静态 |
 | [MotionTransition](../mio-motion-transition/types.ts) | `motionTransition.motion`、`frameRate`。仅必要动效时直接显隐，刷新率在起播时读取。预设、进退场开关、显隐和全屏由实例控制 |
 | [Collapse](../../docs/mio-ui.md#折叠容器) | `collapse.motion`、`collapse.duration`、`collapse.stiffness`、`collapse.damping`、`collapse.velocity`。展开状态、保留高度、首次播放和插槽销毁由实例控制 |
 | [Swiper](../../docs/mio-swiper.md#属性与配置) | `swiper.motion`、`swiper.frameRate`。必要动效保留平移与吸附。图层沿用所属轮播的策略，自动播放与转场由实例控制 |

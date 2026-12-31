@@ -84,16 +84,14 @@ export function useMotionLine(props: MotionLineProps, canPlay?: () => boolean) {
 		measuring.value = false
 	}
 
-	/** 供页面尺寸事件、视图观察器和属性更新共用。 */
-	function measure() {
-		if (alive && ready.value && !measuring.value && viewport.value) {
-			const width = layoutWidth(viewport.value)
-			if (width > 0) {
-				available.value = width
-				return
-			}
-		}
-		return readWidths(false)
+	/** 文字和字形没变时只复核窗口。微信异步读宽也沿用原行宽，无需再挂载量测文字。 */
+	async function measure() {
+		const box = viewport.value
+		if (!alive || !enabled.value || !box) return
+		if (!lineWidth.value) return readWidths(false)
+		const request = ++revision
+		const width = layoutWidth(box) || (await readElementRect(box))?.width || 0
+		if (request === revision) available.value = Number.isFinite(width) && width > 0 ? width : 0
 	}
 
 	watch([viewport, enabled, content, () => props.fontClass], ([node, active]) => {

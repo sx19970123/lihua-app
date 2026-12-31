@@ -2,17 +2,15 @@
 	<view class="mio-text-layout">
 		<mio-collapse v-if="layout && layout.collapsed.action" :expanded="expanded"
 			:collapsed-height="layout.collapsedHeight" :content-height="showFull ? layout.expandedHeight : layout.collapsedHeight"
-			:motion="motion" :duration="changing ? undefined : 0" @resize-frame="onFrame"
+			:motion="motion" :duration="changing ? undefined : 0"
 			@collapsed="changing = false" @expanded="changing = false">
 			<!-- #ifdef APP-IOS -->
-			<MarkFill v-if="props.layeredMark" :text="prefix" :tail="suffix" :tail-opacity="opacity"
+			<MarkFill v-if="props.layeredMark" :text="visible.body"
 				:action="visible.action" :size="props.size" :font-class="props.fontClass" :align-class="props.alignClass" />
 			<!-- #endif -->
-			<text :class="bodyClass" :style="props.colorStyle" :user-select="props.selectable">{{ props.mark ? '' : prefix }}<text v-if="props.mark"
-				class="mio-text-mark" :class="[props.fontClass, props.decorationClass]" :style="props.colorStyle">{{ prefix }}</text><text
-				class="mio-text-tail" :class="[tailFont, props.decorationClass, props.mark ? 'mio-text-mark' : '']"
-				:style="tailStyle">{{ suffix }}</text><text v-if="visible.action"
-				:class="[actionClass, pressedClass]" :style="actionStyle" @touchstart="start" @touchmove="move"
+			<text :class="bodyClass" :style="props.colorStyle" :user-select="props.selectable">{{ props.mark ? '' : visible.body }}<text v-if="props.mark"
+				class="mio-text-mark" :class="[props.fontClass, props.decorationClass]" :style="props.colorStyle">{{ visible.body }}</text><text
+				v-if="visible.action" :class="[actionClass, pressedClass]" @touchstart="start" @touchmove="move"
 				@touchend="end" @touchcancel="cancelTouch" @click.stop="toggle">{{ visible.action }}</text></text>
 		</mio-collapse>
 		<!-- #ifdef APP-IOS -->
@@ -37,15 +35,10 @@
 	import { onResize } from '@dcloudio/uni-app'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
-	import { useTextFold } from '../core/fold'
 	import { useTextMeasure } from '../core/measure'
+	import { watchPageResize } from '@/utils/mio/components/page-hooks'
 	// #ifdef APP-IOS
 	import MarkFill from './mark-fill.uvue'
-	// #endif
-	// #ifdef APP
-	import { darkPalette, lightPalette, withOpacity } from '@/utils/mio/components/color'
-	import { useMioTheme } from '@/utils/mio/theme'
-	import { textColor } from '../core/typography'
 	// #endif
 	import type { TextOptions } from '../core/truncate'
 	import type { MioTextSize } from '../types'
@@ -73,8 +66,6 @@
 		alignClass: string
 		/** 正文颜色，操作文字单独取主题色。 */
 		colorStyle: string
-		/** 原生行内文字渐隐时解析语义色。 */
-		color?: string
 		/** 窗口样式变化可影响无尺寸观察器平台的可用宽度。 */
 		windowClass?: string
 		/** 外层内联样式。 */
@@ -88,7 +79,7 @@
 	}>()
 
 	const local = ref(false)
-	const expanded = computed(() => props.options.expandable && (props.expanded ?? local.value))
+	const expanded = computed(() => props.options.expandText != null && (props.expanded ?? local.value))
 	watch(() => props.options.text, () => { local.value = false })
 	const config = useMioComponentConfig('text')
 	const motion = computed(() => config.get('motion'))
@@ -98,36 +89,19 @@
 	const { ruler, sample, candidate, layout, pending, checkSize } = useTextMeasure(() => props.options, () => props.fontClass, [
 		() => props.windowClass, () => props.windowStyle, () => props.copyable
 	])
-	const { changing, showFull, visible, prefix, suffix, opacity, onFrame } = useTextFold(props, layout, expanded, motion)
-	const tailFont = computed(() => props.fontClass.replace('mio-text-code', 'mio-text-code-font'))
-	// #ifdef APP
-	// 原生行内文字不单独合成透明层，字色与标记底色分别调整透明度。
-	const theme = useMioTheme()
-	const palette = computed(() => theme.isDark ? darkPalette : lightPalette)
-	const tailInk = computed(() => {
-		const color = props.color || 'emphasis'
-		const token = /^var\(--mio-([a-z]+)-(?:text|color)\)$/.exec(color)?.[1]
-		return textColor(token && textColor(token) === color ? token : color, palette.value)
+
+	// 只有同一份排版的收展需要过渡。文案、行高或宽度变化直接落位。
+	const changing = ref(false)
+	watch([layout, expanded], ([result, open], [previous, wasOpen]) => {
+		changing.value = result != null && result === previous && open !== wasOpen
+			&& result.expandedHeight > result.collapsedHeight
 	})
-	// #endif
-	const tailStyle = computed(() => {
-		if (opacity.value === 1) return props.colorStyle
-		// #ifdef APP
-		const mark = props.mark ? 'background-color:' + withOpacity(palette.value.markBg, opacity.value) + ';' : ''
-		return 'color:' + withOpacity(tailInk.value, opacity.value) + ';' + mark
-		// #endif
-		// #ifndef APP
-		return props.colorStyle + 'opacity:' + opacity.value
-		// #endif
-	})
-	const actionStyle = computed(() => {
-		// #ifdef APP
-		// 渐隐结束时显式恢复主题变量。清空行内色会让 iOS 保留上一帧的颜色。
-		return 'color:' + (opacity.value === 1 ? textColor('primary') : withOpacity(palette.value.primaryText, opacity.value))
-		// #endif
-		// #ifndef APP
-		return opacity.value === 1 ? '' : 'opacity:' + opacity.value
-		// #endif
+	// 收起时保留全文占位，高度落位后再切到省略文。
+	const showFull = computed(() => expanded.value || (changing.value && motion.value !== 'essential'))
+	const visible = computed(() => {
+		const result = layout.value
+		if (!result) return { body: props.options.text, action: '' }
+		return showFull.value ? result.expanded : result.collapsed
 	})
 	const visibleStyle = computed(() => {
 		if (!pending.value || expanded.value || layout.value) return props.colorStyle
@@ -143,7 +117,7 @@
 		emit('toggle', open)
 	}
 
-	onResize(checkSize)
+	watchPageResize(onResize, checkSize)
 </script>
 
 <style lang="scss" scoped>
@@ -152,7 +126,6 @@
 	@include mio-text-backgrounds($fit: true);
 
 	.mio-text-layout { position: relative; width: 100%; }
-	.mio-text-tail { color: var(--mio-emphasis-color); }
 	.mio-text-probe {
 		position: absolute;
 		top: 0;

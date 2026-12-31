@@ -160,7 +160,7 @@ Chrome 159 无头模式，在同一空白页轮换三种实现。100 个可见�
 
 ### 后续组件接入
 
-[mio-text](../components/mio-text/mio-text.uvue) 已接入[跑马灯和单行整段扫光](./mio-ui.md#跑马灯与整段扫光)。[文案切换](./mio-ui.md#文案切换)通过[同一条时间线](../components/mio-text/core/switch-motion.ts)控制新文的透明度、遮罩与可选光带。打断时保留已绘制的画面，旧层淡出后释放绘制资源。逐字、逐词与自定义分组另行评估。数字与液态文字融合保留在 Motion 的 [`fx.morphText`](./mio-motion-api.md#数字融合与前景虚化)。
+[mio-text](../components/mio-text/mio-text.uvue) 通过 Motion 播放[跑马灯和单行整段扫光](./mio-ui.md#跑马灯与整段扫光)，行内收展使用 [Collapse](./mio-ui.md#折叠容器) 的高度动画。更新文字直接替换内容。数字与液态文字融合保留在 Motion 的 [`fx.morphText`](./mio-motion-api.md#数字融合与前景虚化)。
 
 | 场景 | Motion 负责 | 组件或其他宿主负责 | 难度 |
 | --- | --- | --- | --- |

@@ -136,35 +136,13 @@
 				<mio-card title="文本未超宽">
 					<mio-text text="这行文字保持静止" overflow="marquee" />
 				</mio-card>
-				<mio-card title="文案切换">
-					<mio-segmented v-model="transition" :options="transitions" size="small" />
-					<view class="demo-mt-md text-demo-status">
-						<mio-text :text="status" :transition="transition" :effect="glow ? 'shimmer' : 'none'"
-							:active="!stopTransition" />
-					</view>
-					<view class="demo-controls">
-						<mio-space wrap gap="sm">
-							<mio-button text="下一条" size="small" type="primary" @click="nextStatus" />
-							<mio-button text="中途打断" size="small" variant="filled" @click="interrupt" />
-							<mio-button text="连续更新" size="small" variant="filled" @click="stream" />
-						</mio-space>
-					</view>
-					<view class="demo-controls">
-						<mio-space wrap gap="md">
-							<mio-checkbox v-model:checked="glow" label="叠加扫光" size="small" />
-							<mio-checkbox v-model:checked="stopTransition" label="关闭动效" size="small" />
-						</mio-space>
-					</view>
-					<text class="demo-hint">点「下一条」切换长短句。点「中途打断」看文字显现到一半时如何换成下一句。</text>
-				</mio-card>
 			</mio-space>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { onHide } from '@dcloudio/uni-app'
-	import type { MioTextDecoration, MioTextEllipsisPosition, MioTextOverflow, MioTextTransition, MioTextVariant } from '@/components/mio-text/types'
+	import type { MioTextDecoration, MioTextEllipsisPosition, MioTextOverflow, MioTextVariant } from '@/components/mio-text/types'
 	import type { MioConfig } from '@/shared/mio/config/index'
 
 	const preview = ref('guide')
@@ -247,52 +225,6 @@
 	function toggle() {
 		active.value = !active.value
 	}
-
-	const transitions = [
-		{ label: '直接替换', value: 'none' },
-		{ label: '淡入淡出', value: 'fade' },
-		{ label: '渐显', value: 'reveal' }
-	]
-	const transition = ref<MioTextTransition>('reveal')
-	const glow = ref(true)
-	const stopTransition = ref(false)
-	const messages = ['正在思考', '正在执行 7 条命令', '已读取 3 个文件，搜索了 2 次', '已完成全部检查，正在整理本次修改并生成一份详细的验证报告。']
-	const status = ref(messages[0])
-	let timer: ReturnType<typeof setTimeout> | undefined
-
-	/** 按钮只模拟业务写入，播放和打断都由同一个 Text 实例处理。 */
-	function stopUpdates() {
-		clearTimeout(timer)
-		timer = undefined
-	}
-
-	/** 轮流展示短句、长句和自然换行。 */
-	function nextStatus() {
-		stopUpdates()
-		status.value = messages[(messages.indexOf(status.value) + 1) % messages.length]
-	}
-
-	/** 等新句显现到一半，再切回短句。 */
-	function interrupt() {
-		stopUpdates()
-		status.value = status.value === messages[2] ? messages[1] : messages[2]
-		timer = setTimeout(() => { status.value = messages[0] }, 300)
-	}
-
-	/** 只发送有限次进度，切换示例或离开页面时停止。 */
-	function stream() {
-		stopUpdates()
-		let count = 0
-		/** 每次只安排下一条进度。 */
-		function write() {
-			count++
-			status.value = '已处理 ' + count + ' 个文件'
-			if (count < 12) timer = setTimeout(write, 48)
-		}
-		write()
-	}
-	onHide(stopUpdates)
-	onBeforeUnmount(stopUpdates)
 </script>
 
 <style lang="scss" scoped>
@@ -300,11 +232,4 @@
 	.text-demo-section { margin-top: var(--mio-gap-2xl); }
 	.text-demo-block { margin-top: var(--mio-gap-xl); }
 	.text-demo-tint { background-color: var(--mio-secondary-bg); }
-	.text-demo-status {
-		min-height: 64px;
-		padding: var(--mio-gap-sm) var(--mio-gap-md);
-		border-radius: var(--mio-radius-md);
-		background-color: var(--mio-page-bg);
-		justify-content: center;
-	}
 </style>

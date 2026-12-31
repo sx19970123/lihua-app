@@ -5,7 +5,6 @@ export type MioTextSize = '2xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl'
 export type MioTextVariant = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'body' | 'caption' | 'footnote'
 export type MioTextOverflow = 'wrap' | 'ellipsis' | 'marquee'
 export type MioTextEffect = 'none' | 'shimmer'
-export type MioTextTransition = 'none' | 'fade' | 'reveal'
 export type MioTextDecoration = 'none' | 'underline' | 'line-through'
 export type MioTextEllipsisPosition = 'start' | 'middle' | 'end'
 
@@ -59,11 +58,9 @@ export interface MioTextProps {
 	decoration?: MioTextDecoration
 	/** 默认无特效。shimmer 只对能完整放入一行的换行模式正文扫光。 */
 	effect?: MioTextEffect
-	/** 单独扫光时两轮之间的停留毫秒数，默认 0。 */
+	/** 两轮扫光之间的停留毫秒数，默认 0。 */
 	shimmerInterval?: number
-	/** 文案变化时淡入淡出或从左向右渐显。默认直接替换，适用于换行和普通单行尾省略。 */
-	transition?: MioTextTransition
-	/** 是否播放换文、跑马灯和扫光，关闭时立即显示最新文案。 */
+	/** 是否播放跑马灯和扫光，关闭时恢复静态文字。 */
 	active?: boolean
 	/** 播放前和暂停时，对超宽单行文字显示省略号。 */
 	staticEllipsis?: boolean

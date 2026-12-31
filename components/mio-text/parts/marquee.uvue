@@ -15,8 +15,10 @@
 <script setup lang="ts">
 	import { onResize } from '@dcloudio/uni-app'
 	import { createMotion } from '@/shared/mio/motion/index'
+	import { usePageVisibility } from '@/shared/mio/page-hidden'
 	import { useMotionLine, type MotionLineProps } from '../core/line'
 	import { useTextLoop } from '../core/loop'
+	import { watchPageResize } from '@/utils/mio/components/page-hooks'
 
 	const props = defineProps<MotionLineProps & {
 		/** 可见文字与副本共用的颜色。 */
@@ -53,8 +55,10 @@
 	// Vue 只更新宽度，transform 始终归 Motion 管理。
 	const trackStyle = computed(() => ({ width: scrolling.value ? distance.value + lineWidth.value + 'px' : '100%' }))
 
-	const loop = useTextLoop({
-		viewport, selector: '.mio-text-window', delay: 350, create: createMotion,
+	watchPageResize(onResize, measure)
+	useTextLoop({
+		viewport, measure, hidden: usePageVisibility(onPageHide, onPageShow).covered,
+		delay: 350, create: createMotion,
 		ready: computed(() => ready.value && overflows.value && !!track.value),
 		changes: [track, content, distance, speed],
 		start(fx, failed) {
@@ -68,12 +72,6 @@
 			scrolling.value = false
 			if (track.value) fx.set(track.value, { x: 0 })
 		}
-	})
-	onResize(measure)
-	onPageHide(loop.hide)
-	onPageShow(() => {
-		measure()
-		loop.show()
 	})
 </script>
 

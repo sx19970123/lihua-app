@@ -1,15 +1,17 @@
 import type { lightPalette } from '@/utils/mio/components/color'
+import type { MioTextProps, MioTextSize, MioTextVariant } from '../types'
+// #ifdef APP-IOS
 import {
 	MIO_LEADING_2XS, MIO_LEADING_SM, MIO_LEADING_BASE, MIO_LEADING_LG,
 	MIO_LEADING_XL, MIO_LEADING_2XL, MIO_LEADING_3XL
 } from '@/utils/mio/tokens'
-import type { MioTextProps, MioTextSize, MioTextVariant } from '../types'
 
-/** 换文和静态代码判断是否换行时沿用正文行高。 */
+/** iOS 静态代码用正文行高判断是否换行。 */
 export const textLeading = {
 	'2xs': MIO_LEADING_2XS, sm: MIO_LEADING_SM, base: MIO_LEADING_BASE, lg: MIO_LEADING_LG,
 	xl: MIO_LEADING_XL, '2xl': MIO_LEADING_2XL, '3xl': MIO_LEADING_3XL
 }
+// #endif
 
 interface TextPreset {
 	size: MioTextSize

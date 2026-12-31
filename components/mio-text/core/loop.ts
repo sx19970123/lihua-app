@@ -4,7 +4,8 @@ import type { Motion, Playback } from '@/shared/mio/motion/index'
 
 interface TextLoop {
 	viewport: Ref<UniElement | null>
-	selector: string
+	hidden: Readonly<Ref<boolean>>
+	measure: () => void
 	ready: Readonly<Ref<boolean>>
 	changes: WatchSource[]
 	delay?: number
@@ -14,12 +15,12 @@ interface TextLoop {
 	reset?: (fx: Motion) => void
 }
 
-/** Web 切换标签页不一定触发 uni 页面隐藏。只在动效可用时订阅。 */
-export function useTextPage(enabled: Readonly<Ref<boolean>>) {
-	const page = ref(true)
-	const foreground = ref(true)
+/** 离屏、切后台只冻结播放。显式停止、文字或轨迹变化时，撤销旧任务并还原静态展示。 */
+export function useTextLoop(options: TextLoop) {
 	// #ifdef WEB
-	watch(enabled, (active, _, cleanup) => {
+	// 切换浏览器标签页不一定触发页面钩子，只在动效可用时单独订阅。
+	const foreground = ref(true)
+	watch(options.ready, (active, _, cleanup) => {
 		if (!active || typeof document === 'undefined') return
 		const update = () => { foreground.value = !document.hidden }
 		update()
@@ -27,15 +28,13 @@ export function useTextPage(enabled: Readonly<Ref<boolean>>) {
 		cleanup(() => document.removeEventListener('visibilitychange', update))
 	}, { immediate: true })
 	// #endif
-	return { page, visible: computed(() => page.value && foreground.value) }
-}
-
-/** 离屏、切后台只冻结播放。显式停止、文字或轨迹变化时，撤销旧任务并还原静态展示。 */
-export function useTextLoop(options: TextLoop) {
-	const { page, visible } = useTextPage(options.ready)
 	const failed = ref(false)
-	const tracking = computed(() => options.ready.value && !failed.value && visible.value)
-	const inView = useProgressVisibility(options.viewport, tracking, getCurrentInstance()?.proxy, options.selector,
+	const tracking = computed(() => options.ready.value && !failed.value && !options.hidden.value
+		// #ifdef WEB
+		&& foreground.value
+		// #endif
+	)
+	const inView = useProgressVisibility(options.viewport, tracking, getCurrentInstance()?.proxy, '.mio-text-window',
 		{ waitForEntry: true })
 	let fx: Motion | undefined
 	let playback: Playback | undefined
@@ -119,19 +118,14 @@ export function useTextLoop(options: TextLoop) {
 	}, { flush: 'post' })
 	// 首次量宽通常同时改变可见性和播放参数，等这轮失效清理结束后只创建一条轨道。
 	watch([tracking, inView], () => nextTick(sync), { flush: 'post' })
+	watch(options.hidden, hidden => {
+		if (hidden) return pause()
+		options.measure()
+		failed.value = false
+		nextTick(sync)
+	}, { flush: 'sync' })
 	onBeforeUnmount(() => {
 		alive = false
 		reset()
 	})
-	return {
-		hide() {
-			page.value = false
-			pause()
-		},
-		show() {
-			failed.value = false
-			page.value = true
-			nextTick(sync)
-		}
-	}
 }

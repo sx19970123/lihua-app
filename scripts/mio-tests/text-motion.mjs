@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { h, reactive, ref } from 'vue'
+import { getCurrentInstance, h, nextTick, reactive, ref } from 'vue'
 import { Provider, configNode, mountConfigTree } from './config-fixture.mjs'
 import { common, element, file } from './text-fixture.mjs'
 import { frameClock } from './motion-view.mjs'
@@ -182,8 +182,9 @@ test('Text 尺寸观察只响应实际变化，改装饰或底色不重复测字
     assert.equal(active, 0)
 })
 
-test('Text 微信没有尺寸观察器时仍响应外层宽度和复制入口变化', async t => {
-    const { props, view, state, tick } = await line(t, 'marquee', { platform: 'MP-WEIXIN' })
+test('Text 微信只改窗口或复制入口时复用行宽，更新字形才重新量字', async t => {
+    const { props, view, sample, state, tick, page } = await line(t, 'marquee', { platform: 'MP-WEIXIN' })
+    const read = t.mock.method(sample, 'getBoundingClientRectAsync')
     view.offsetWidth = 200
     props.windowStyle = { width: '200px' }
     await flush()
@@ -194,6 +195,14 @@ test('Text 微信没有尺寸观察器时仍响应外层宽度和复制入口变
     await flush()
     await tick(350)
     assert.equal(state.scrolling.value, true)
+    await page.resize()
+    await flush()
+    assert.equal(read.mock.callCount(), 0)
+    props.fontClass = 'mio-t-2xs'
+    sample.offsetWidth = 120
+    await flush()
+    assert.equal(read.mock.callCount(), 1)
+    assert.equal(state.scrolling.value, false)
 })
 
 test('Text 微信异步量测乱序时只保留新文案，改速和间距容错，页面隐藏暂停再续播', async t => {
@@ -231,7 +240,7 @@ test('Text 微信异步量测乱序时只保留新文案，改速和间距容错
 test('Text 测量节点晚挂载时补测一次，停播期间取消等待，下次播放重新量宽', async t => {
     const { state, page, props, tick, jobs, sample } = await line(t, 'marquee', { platform: 'MP-WEIXIN' })
     state.sample.value = null
-    await page.resize()
+    props.text = '文字更新'
     await flush()
     assert.equal(state.measuring.value, true)
     state.sample.value = sample
@@ -245,7 +254,9 @@ test('Text 测量节点晚挂载时补测一次，停播期间取消等待，下
     await tick(350)
     assert.equal(jobs.length, 1)
     state.sample.value = null
-    await page.resize()
+    props.text = '再更新'
+    await flush()
+    assert.equal(state.measuring.value, true)
     props.active = false
     await flush()
     await tick(400)
@@ -314,6 +325,138 @@ test('Text 扫光立即开始，扫过 1800ms 后静止 1000ms，再按原速循
     await flush()
     assert.equal(jobs.at(-1).duration, 1800)
     assert.equal(frames.size, 1)
+})
+
+test('Text Web 同页反复挂卸只注册一套页面回调，切回后台标签页时能独立恢复', async t => {
+    const web = new Set(['WEB'])
+    const { usePageHidden } = await import(mioSource('shared/mio/page-hidden.ts', web))
+    const originalPages = globalThis.getCurrentPages, originalDocument = globalThis.document
+    const page = {}, shown = ref(false)
+    const tab = Object.assign(new EventTarget(), { hidden: true })
+    globalThis.getCurrentPages = () => [page]
+    globalThis.document = tab
+    t.after(() => {
+        if (originalPages) globalThis.getCurrentPages = originalPages
+        else delete globalThis.getCurrentPages
+        if (originalDocument) globalThis.document = originalDocument
+        else delete globalThis.document
+    })
+    const callbacks = {}
+    const hook = name => (fn, target) => {
+        assert.equal(target, page.vm.$)
+        assert.equal(callbacks[name], undefined)
+        callbacks[name] = fn
+        if (name === 'show') fn()
+    }
+    const hooks = { onPageHide: hook('hide'), onPageShow: hook('show'), onResize: hook('resize') }
+    let starts = 0, hidden
+    const shimmer = configNode(await loadComponent(mioSource(file('shimmer'), web), {
+        ...hooks, useMioTheme: () => ({ isDark: false }),
+        createMotion: () => ({
+            gradient: () => ({ active: true }), dispose() {},
+            keyframes() { starts++; return { state: 'running', pause() {} } }
+        })
+    }, web), common)
+    const parent = {
+        setup() {
+            const instance = getCurrentInstance()
+            instance.appContext.config.globalProperties.$page = page
+            page.vm = instance.root.proxy
+            hidden = usePageHidden(hooks.onPageHide, hooks.onPageShow)
+            return () => shown.value ? shimmer.render() : null
+        }
+    }
+    mountConfigTree(t, () => h(parent))
+    for (let i = 0; i < 30; i++) {
+        shown.value = true
+        await nextTick()
+        shown.value = false
+        await nextTick()
+    }
+    shown.value = true
+    await nextTick()
+    const { viewport, sample, label, fits } = shimmer.state
+    viewport.value = element(100)
+    sample.value = label.value = element(80)
+    await flush()
+    assert.equal(hidden.value, true)
+    assert.equal(starts, 0)
+    tab.hidden = false
+    tab.dispatchEvent(new Event('visibilitychange'))
+    await flush()
+    assert.equal(starts, 1)
+    assert.equal(hidden.value, true, '共享页面状态仍等待页面显示事件')
+    callbacks.show()
+    assert.equal(hidden.value, false)
+    viewport.value.offsetWidth = 40
+    callbacks.resize()
+    await flush()
+    assert.equal(fits.value, false)
+    assert.equal(starts, 1)
+})
+
+test('Text Web 后台标签页首次挂载，切回可恢复扫光，页面被覆盖时保持暂停', async t => {
+    const original = globalThis.document
+    const tab = Object.assign(new EventTarget(), { hidden: true })
+    globalThis.document = tab
+    t.after(() => {
+        if (original) globalThis.document = original
+        else delete globalThis.document
+    })
+    const { page, jobs, frames, unmount } = await line(t, 'shimmer')
+    assert.equal(jobs.length, 0)
+    async function setHidden(hidden) {
+        tab.hidden = hidden
+        tab.dispatchEvent(new Event('visibilitychange'))
+        await flush()
+    }
+    await setHidden(false)
+    assert.equal(jobs.length, 1)
+    await setHidden(true)
+    assert.equal(jobs[0].state, 'paused')
+    page.hide()
+    await setHidden(false)
+    assert.equal(frames.size, 0)
+    page.show()
+    await flush()
+    assert.equal(jobs[0].state, 'running')
+    assert.equal(jobs.length, 1)
+    unmount()
+    assert.equal(frames.size, 0)
+})
+
+test('Text iOS 浮层内首报全零时复测并播放独立扫光，停播后释放量测', async t => {
+    const original = globalThis.uni
+    let report, closed = 0, reads = 0
+    globalThis.uni = {
+        ...original,
+        getWindowInfo: () => ({ windowWidth: 390, windowHeight: 753 }),
+        createIntersectionObserver: () => ({
+            relativeToViewport() { return this },
+            observe(selector, notify) { assert.equal(selector, '.mio-text-window'); report = notify },
+            disconnect() { closed++ }
+        })
+    }
+    t.after(() => { globalThis.uni = original })
+    const { view, node, tick, frames, props, jobs, advance } = await line(t, 'shimmer', { platform: 'APP-IOS' })
+    view.getBoundingClientRectAsync = async () => {
+        reads++
+        return { top: 462, left: 51, width: 288, height: 17 }
+    }
+    assert.equal(jobs.length, 0)
+    report({ intersectionRatio: 0, boundingClientRect: { width: 0, height: 0 } })
+    await flush()
+    assert.equal(closed, 1)
+    assert.equal(reads, 1)
+    assert.equal(jobs.length, 1)
+    const position = node.values['background-position']
+    advance(170)
+    assert.notEqual(node.values['background-position'], position)
+    props.active = false
+    await flush()
+    await tick(1000)
+    assert.equal(frames.size, 0)
+    assert.equal(reads, 1)
 })
 
 test('Text iOS 扫光切后台并停播时保留字形布局，超宽停播后仍可恢复', async t => {

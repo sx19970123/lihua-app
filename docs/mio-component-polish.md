@@ -86,7 +86,7 @@
 | 06 [`badge`](../components/mio-badge/mio-badge.uvue) | 文字、圆点、零值、描边和四角偏移 | 首次与再次出现、清零、轮廓过渡、CountTo 滚动 | `motion`、`frameRate`、`max`、`showZero`、`bordered` | [待验证](#badge-徽标) · Codex-Badge · 2026-12-24 |
 | 07 [`tag`](../components/mio-tag/mio-tag.uvue) | 禁用、只读、change、换行、插槽与对勾 | 两处按压、选择反向与显隐中断 | 尺寸、圆角、变体、颜色、光学对齐与动效 | [待验证](#tag-标签) · Codex-Tag · 2026-12-24 |
 | 08 [`tag-group`](../components/mio-tag-group/mio-tag-group.uvue) | 组与单项禁用和只读、跨页数量限制、改选通知 | 按压与改选均由 Tag 处理 | 复用 Tag 与 Space，逐级覆盖和撤销 | [待验证](#taggroup-标签组) · Codex-TagGroup · 2026-12-24 |
-| 09 [`text`](../components/mio-text/mio-text.uvue) | [手机排版、语义色、收展、复制与动效](#text-分阶段打磨) | 行内收展已迁至 [`mio-collapse`](#text-分阶段打磨)，保留跑马灯、扫光与换文 | `motion`、`frameRate` | [待验证](#内容与布局) · Codex-Text · 2026-12-23 |
+| 09 [`text`](../components/mio-text/mio-text.uvue) | [手机排版、语义色、收展、复制与动效](#text-分阶段打磨) | 行内收展只改变高度，保留跑马灯和独立扫光 | `motion`、`frameRate` | [待验证](#内容与布局) · Codex-Text · 2026-12-23 |
 
 **批末联测**　对照独立 Tag 和 TagGroup 生成的标签，核对长文本换行、关闭、改选次数和组配置撤销。用现有头像检查 Badge 定位，头像改动后在第 5、7 批复测。
 
@@ -135,12 +135,12 @@
 为让 Divider 复用长文本处理，提前打磨 Text，原批次编号保留。
 
 1. **静态排版已完成开发**（2026-12-22）。[入口](../components/mio-text/mio-text.uvue)只在滚动模式挂载[跑马灯](../components/mio-text/parts/marquee.uvue)。默认换行和普通尾部省略只渲染窗口与文字。仅 Web 多行尾部省略且居中或右对齐时，[监听窗口宽度](../components/mio-text/core/clamp.ts)以防省略号被裁切。保留七档字号与行高，支持[单行和多行尾部省略、下划线、删除线](./mio-ui.md#文本展示)。
-2. **内容交互已完成开发**（2026-12-22）。[真实排版量测](../components/mio-text/core/measure.ts)与[按字素截断](../components/mio-text/core/truncate.ts)用于首部、中间省略和[行内展开](../components/mio-text/parts/expandable.uvue)。2026-12-27 将行内收展迁至 [`mio-collapse`](#collapse-折叠容器)。Text 传入省略与全文两种实测高度，收起后段按当前高度[渐隐末尾并渐显省略与操作](../components/mio-text/core/fold.ts)。选择文字和[复制原文](../components/mio-text/parts/copy.uvue)可独立开启。见[用法与事件](./mio-ui.md#行内展开与复制)。
-3. **跑马灯与整段扫光已完成开发**（2026-12-22）。[跑马灯](../components/mio-text/parts/marquee.uvue)各端只保留原文和一份滚动副本。用 Motion 匀速移动一段文字加间距。[扫光](../components/mio-text/parts/shimmer.uvue)按整段字形裁切渐变。两者共用[单行量测](../components/mio-text/core/line.ts)和[播放控制](../components/mio-text/core/loop.ts)，离屏与后台暂停，主动关闭时复位。支持[应用与局部动效偏好](./mio-ui.md#应用与局部配置)。逐字与逐词动效另行评估，融合留在 Motion。
-4. **文案切换已完成开发**（2026-12-22）。[`transition`](./mio-ui.md#文案切换) 默认关闭。开启后[两层文字](../components/mio-text/parts/switch.uvue)轮流占位，[换文控制](../components/mio-text/core/switch.ts)只保留最新目标。[Motion 时间线](../components/mio-text/core/switch-motion.ts)合并透明度、遮罩与可选的整段扫光。相邻更新间隔短于 130ms 且连续写入四次时直接显示最新值，安静 240ms 后恢复后续过渡。异步量测超过 80ms 时直接淡入。
+2. **内容交互已完成开发**（2026-12-22）。[真实排版量测](../components/mio-text/core/measure.ts)与[按字素截断](../components/mio-text/core/truncate.ts)用于首部、中间省略和[行内展开](../components/mio-text/parts/expandable.uvue)。2026-12-27 将行内收展迁至 [`mio-collapse`](#collapse-折叠容器)。Text 传入省略与全文两种实测高度，收起到位后切换到省略文和操作。选择文字和[复制原文](../components/mio-text/parts/copy.uvue)可独立开启。见[用法与事件](./mio-ui.md#行内展开与复制)。
+3. **跑马灯与整段扫光已完成开发**（2026-12-22）。[跑马灯](../components/mio-text/parts/marquee.uvue)各端只保留原文和一份滚动副本。用 Motion 匀速移动一段文字加间距。[扫光](../components/mio-text/parts/shimmer.uvue)按整段字形裁切渐变。两者共用[单行量测](../components/mio-text/core/line.ts)和[播放控制](../components/mio-text/core/loop.ts)，离屏与后台暂停，主动关闭时复位。支持[应用与局部动效偏好](./mio-ui.md#应用与局部配置)。逐字与逐词动效暂缓，融合留在 Motion。
+4. **文案切换动效已移除**（2026-12-31）。更新 `text` 直接显示最新值。旧用法的迁移见[文本展示](./mio-ui.md#文本展示)。
 5. **手机排版预设已完成开发**（2026-12-23）。[同一入口](./mio-ui.md#手机排版预设)增加 `variant`、`italic`、`mark` 和 `code`。[排版解析](../components/mio-text/core/typography.ts)复用七档字号行高、现有加粗和线条装饰。九种文字语义色与两种半透明底色统一由 [color.ts](../utils/mio/components/color.ts) 输出。控件不增加公共配置。
 
-[排版与交互](../scripts/mio-tests/text.mjs)、[循环动效](../scripts/mio-tests/text-motion.mjs)和[文案切换](../scripts/mio-tests/text-switch.mjs)共 50 项通过。全库 1,418 项、配置类型和两包依赖检查通过。HBuilderV 5.38 独立工程使用[实际示例](../pages/component/text.uvue)完成五端发行编译。另用最小工程核对了三个 App 端的[开发编译属性警告](../skills/cross-platform-pitfalls/references/shared.md#app-开发编译提示-view-不支持网页属性)。Edge 159 在 320px、375px 视口和明暗主题下验证了以下场景。
+**精简前的验证记录**（2026-12-22 至 12-27）。首轮 Text 共 50 项通过。全库 1,418 项、配置类型和两包依赖检查通过。HBuilderV 5.38 独立工程使用[实际示例](../pages/component/text.uvue)完成五端发行编译。另用最小工程核对了三个 App 端的[开发编译属性警告](../skills/cross-platform-pitfalls/references/shared.md#app-开发编译提示-view-不支持网页属性)。Edge 159 在 320px、375px 视口和明暗主题下验证了以下场景。
 
 - 第一阶段的中文换行、单行和两行省略高度依次为 60、20、40px。收窄到 60% 后连续英文数字可完整换行，切换滚动、停止、重启和恢复换行通过。另见 [Web 居中省略号复测](../skills/cross-platform-pitfalls/references/web.md#多行居中时省略号被裁切)。
 - 第二阶段的三行收起高度为 60px，自定义文案时展开到 140px 和 120px。容器收窄到 72% 再恢复、短文隐藏操作、外部控制、动画折返、减少动态效果和三种省略位置通过。[鼠标拖选](../skills/cross-platform-pitfalls/references/web.md#开启文字选择后仍无法拖选)可选到可见文字，用剪贴板替身核对写入的是完整文件名。
@@ -163,14 +163,19 @@
 **行内收展迁移复测**（2026-12-27）。仅在正文溢出且需要操作入口时挂载 [Collapse](#collapse-折叠容器)。点击复用两种排版的实测高度，换文或重新排版时直接落位。收展沿用 Collapse 的时长和弹簧参数，保留 Text 的动效偏好。短文、首部或中间省略、极窄时操作比全文更高、外部回写和中途折返见 [Text 测试](../scripts/mio-tests/text.mjs)。
 
 - HBuilderV 5.38 下示例和独立包工程通过五端编译。Edge 159 的 320px 深色和 375px 浅色视口，三行收起均为 60px，展开分别为 140px 和 120px。
-- [末行过渡](../components/mio-text/core/fold.ts)通过 `@resize-frame` 跟随高度，保留截断处之前的文字和标记，距离目标最多半行时切换到省略文案。Edge 逐帧核对正文、标记、行内代码和自定义操作，落位前「…展开」已渐显。iOS 27.2 模拟器验证[行内字色透明度](../skills/cross-platform-pitfalls/references/ios.md#嵌套文字设置透明度后仍然可见)，微信开发者工具基础库 3.18.2 放慢收起后截帧确认末尾渐隐、操作渐显和最终落位。脚本覆盖长文、字素边界、折返、换文与中途关闭动效。
+- 旧版末行过渡通过 `@resize-frame` 跟随高度，保留截断处之前的文字和标记，距离目标最多半行时切换到省略文案。Edge 逐帧核对正文、标记、行内代码和自定义操作，落位前「…展开」已渐显。iOS 27.2 模拟器验证[行内字色透明度](../skills/cross-platform-pitfalls/references/ios.md#嵌套文字设置透明度后仍然可见)，微信开发者工具基础库 3.18.2 放慢收起后截帧确认末尾渐隐、操作渐显和最终落位。脚本覆盖长文、字素边界、折返、换文与中途关闭动效。
 - 独立包中在正文上方保留 24px 标题。Web、iOS 27.2 模拟器和微信开发者工具复测展开、折返、外部收起和仅必要动效，正文为 60 → 140 → 60px，外层为 84 → 164 → 84px。微信点「展开全文」「收起全文」各触发一次 `change`。补充[小数误差和嵌套回归](../scripts/mio-tests/collapse.mjs)，修复 [iOS 尺寸通知滞后导致的重复过渡](../skills/cross-platform-pitfalls/references/ios.md#嵌套展开后外层再次起播)。
 
-**主题切换与混排复测**（2026-12-27）。iPhone 17 / iOS 27.2 模拟器复现并修复[首次收起尾文闪色](../skills/cross-platform-pitfalls/references/ios.md#切换主题后首次收起时尾文闪回旧色)和[混排斜体标记叠色](../skills/cross-platform-pitfalls/references/ios.md#斜体标记在混排交界处出现深色条)。[排版结果](../components/mio-text/core/truncate.ts)保留实际截断位置，原文自带省略号时前文也保持稳定。独立包通过五端编译。Edge 159 复测 320px 和 375px 下的明暗切换、折返和减少动效，微信开发者工具 3.18.2 复测行内操作、受控切换和收窄窗口。
+**主题切换与混排复测**（2026-12-27）。iPhone 17 / iOS 27.2 模拟器复现并修复[首次收起尾文闪色](../skills/cross-platform-pitfalls/references/ios.md#切换主题后首次收起时尾文闪回旧色)和[混排斜体标记叠色](../skills/cross-platform-pitfalls/references/ios.md#斜体标记在混排交界处出现深色条)。旧版末行渐隐依赖实际截断位置，原文自带省略号时前文也保持稳定。独立包通过五端编译。Edge 159 复测 320px 和 375px 下的明暗切换、折返和减少动效，微信开发者工具 3.18.2 复测行内操作、受控切换和收窄窗口。
 
 **代码装饰线**（2026-12-27）。各端默认使用系统装饰线，仅 [iOS 静态单行代码修正混排线位](../skills/cross-platform-pitfalls/references/ios.md#等宽代码混排时装饰线高低不齐)。自动换行时观察代码框高度，排成多行后恢复系统画线。删除逐行复制正文和裁切逻辑。明暗主题下「周六10:00出发」均连续，并修复了[收起后行内操作残留旧色](../skills/cross-platform-pitfalls/references/ios.md#收起后行内操作残留旧色)。
 
-**下一步**　Android、鸿蒙和微信其他文本场景仍需运行验证。各端真机重点检查字体替换、玻璃底可读性、末行操作命中、反向收展、长按选择和系统剪贴板。动效还要核对微信衔接、原生字形绘制、遮罩打断、鸿蒙绘制宿主、后台恢复和实际功耗。
+**精简与复测**（2026-12-31）。删除换文双层、遮罩和专用时间线。收展只使用高度动画，停止订阅逐帧高度和改写末行字色。独立扫光与跑马灯保留。见[排版与交互回归](../scripts/mio-tests/text.mjs)和[动效与页面回归](../scripts/mio-tests/text-motion.mjs)。
+
+- 模拟微信异步布局，首次排版后连续传入 10 次等值窗口样式，跑马灯、扫光和中间省略的额外矩形读取分别从 20、20、10 次降至 0。关闭展开时只修改展开文案也不再量测。窗口改宽保留文字自然宽度，文字或字形改变才重测。
+- HBuilderV 5.41 独立包使用[实际示例](../pages/component/text.uvue)通过五端发行编译，三个 App 端使用 Vapor 字节码。微信开发者工具的 WXML、WXS 和 WXSS 编译通过。Chrome 159 下 Web VDOM 与 Vapor 都复测了 375px 浅色和 320px 深色，收展分别为 60 → 120 → 60px 和 60 → 140 → 60px。逐帧检查收起时保留全文，落位时仅切换一次。快速折返、标记正文、自定义操作、扫光和滚动起停、[同页挂卸和后台恢复](../skills/cross-platform-pitfalls/references/web.md#列表卸载后页面显隐回调继续增加)通过。
+
+**下一步**　各端真机重点检查字体替换、玻璃底可读性、末行操作命中、反向收展、长按选择和系统剪贴板。动效还要核对微信衔接、原生字形绘制、鸿蒙绘制宿主、后台恢复和实际功耗。
 
 ### 第三批 加载与滚动
 

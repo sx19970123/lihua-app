@@ -16,18 +16,16 @@
 .mio-text-static { overflow-wrap: anywhere; }
 /* #endif */
 
-/* 仅正文与收展需要自行收窄。跑马灯和换文已有按内容布局的轨道。 */
+/* 仅正文与收展需要自行收窄。跑马灯已有按内容布局的轨道。 */
 @mixin mio-text-backgrounds($fit: false) {
 	.mio-text-mark { color: var(--mio-emphasis-color); background-color: var(--mio-mark-bg); }
-	.mio-text-code, .mio-text-code-font {
+	.mio-text-code {
 		/* #ifdef APP-IOS */
 		font-family: Menlo;
 		/* #endif */
 		/* #ifndef APP-IOS */
 		font-family: monospace;
 		/* #endif */
-	}
-	.mio-text-code {
 		color: var(--mio-emphasis-color);
 		background-color: var(--mio-code-bg);
 		padding-left: var(--mio-gap-xs);

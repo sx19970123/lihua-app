@@ -190,6 +190,10 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 
 2026-12-25，补测页面被覆盖后才挂载第一个实例。Web 和 [iOS 模拟器](ios.md#运行中切换作用域插槽和按钮加载状态)注册 `onPageShow` 都会立即回调一次。先读页面栈再注册会把隐藏标记重置成可见，导致后台提前通知。改为注册后再查一次页面栈，只有所属页在栈内且上方有其他页面时才判定被覆盖。Web 另读 `document.hidden`。页面返回前 `change`、`finish` 和按钮冷却完成次数都为 0，返回后各为 1。
 
+2026-12-31，HBuilderV 5.41、macOS 无界面 Chrome 159。同页反复挂卸跑马灯、独立扫光和中间省略各 30 次，VDOM 卸载后仍有 90 个尺寸回调，隐藏、显示各 60 个。Vapor 会移除随组件登记的回调。Text 将[尺寸通知](../../../utils/mio/components/page-hooks.ts)和[页面显隐](../../../shared/mio/page-hidden.ts)绑定到所在页面，两种运行时复测后每页各保留 1 个，重挂后改宽、停播与恢复均生效。普通文字三项均为 0。
+
+后台标签页首次挂载时，浏览器可能只发出 `visibilitychange`，不会同时发出页面显示事件。[文字循环](../../../components/mio-text/core/loop.ts)分别跟踪页面是否被覆盖和标签页是否可见。模拟后台首次挂载、切回和再次隐藏均通过，[回归测试](../../../scripts/mio-tests/text-motion.mjs)另覆盖页面被覆盖时切回标签页仍暂停。移动浏览器和真机功耗待测。
+
 2026-12-31，HBuilderV 5.41.2026122701-alpha，macOS 内置浏览器，独立安装包。同页卸载 30 个 [Slider](../../../components/mio-slider/mio-slider.uvue) 后再挂一个，离页时 VDOM 仍调用 30 个旧实例，Vapor 为 0。按页共享 `usePageVisibility` 后，两版都只登记一次离页回调，往返两次仅当前实例各响应一次。撤销手势订阅 `covered`，避免后台标签页首次挂载后只收到 `visibilitychange` 时漏掉下次离页。[脚本回归](../../../scripts/mio-tests/slider.mjs)覆盖该时序和拖动中离页。移动浏览器与 App 真机待测。
 
 同日同环境，页面同时放置两个 [Switch](../../../components/mio-switch/mio-switch.uvue) 和两个 [Segmented](../../../components/mio-segmented/mio-segmented.uvue)，其中一组反复挂卸 30 轮。离页时 VDOM 仍调用 30 个已卸载的开关，Vapor 为 0。两个组件共用 `covered` 后，两种构建都只注册一次离页钩子。连续离页三次，每次只有两个在用的开关响应。[开关用例](../../../scripts/mio-tests/config-switch.mjs)检查同步撤销拖动和过期量测，[分段器用例](../../../scripts/mio-tests/segmented.mjs)模拟后台标签页首次挂载，切回时只收到 `visibilitychange` 仍能选择。未测移动浏览器。
@@ -244,7 +248,7 @@ Web 端把[页面实例](../../../utils/mio/components/page-hooks.ts)作为钩�
 
 2026-12-23，HBuilderV 5.38 Web VDOM 发行版、macOS Edge 159。375px 视口、343px 正文区，在 `text` 里嵌一层 `text` 绘制行内背景。外层已设 `white-space: nowrap`，内层 `uni-text` 的计算样式仍是 `pre-line`，单行省略的长句占了 60px。另一个居中两行的例子中，外层字号 15px，内层回到 16px，实际高度 42px。
 
-[静态文字](../../../components/mio-text/mio-text.uvue)和[换文](../../../components/mio-text/parts/switch.uvue)给标记同步字号、行高、装饰和单行规则。[Web 居中省略](../../../components/mio-text/parts/clamp.uvue)的内层显式继承外层字体。原例恢复到 20px 和 40px，320px 复测可拖选标记文字。移动 Safari 与微信仍需单独检查。
+[静态文字](../../../components/mio-text/mio-text.uvue)给标记同步字号、行高、装饰和单行规则。[Web 居中省略](../../../components/mio-text/parts/clamp.uvue)的内层显式继承外层字体。原例恢复到 20px 和 40px，320px 复测可拖选标记文字。移动 Safari 与微信仍需单独检查。
 
 ## 缩放时文字收展跳动，临界宽度的展开入口滞后
 

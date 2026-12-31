@@ -109,7 +109,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 - [ ] **Slider 管道真机复测**　在高刷 iPhone 上重编含 `mio-native-motion` 的基座，按住「音量」或「跟手 → G」，核对「Motion · iOS 手势 + 管道」。慢推、反向、吸附途中松手，再单独切换 G 的日志复测。微信真机检查补点与页面滚动。
 - [ ] **扫光真机复测**　重编含 `mio-native-motion` 的 iOS 基座，在「动效调试 → 扫光」与移动浏览器、微信真机对照。检查暗色下底字和亮带的可辨度、暂停换主题时的位置、循环接缝、慢放反向和离页重入。iOS 缺少插件或强制兼容时应保留静态原文。
 - [ ] **Slider 与 Switch 真机对照**　用 [Slider 音量](../pages/component/slider.uvue)复测读数、形变、档位、惯性与重抓。复测双把手交叉、渐变和带内容 Switch 的拖动、异步拒绝与取消，按[真机对照方法](./mio-motion.md#真机如何比较)记录触摸延迟与帧间隔。
-- [ ] **Text 后续评估 · 拆分与编排**　评估逐字弹出、波浪、逐词动画与自定义片段，按[验证顺序](./mio-motion.md#渐变遮罩与文字拆分)检查复杂字素、原文还原、波峰裁切、朗读与节点开销。复用 Motion 时间线和交错播放。
+- [ ] **Text 拆分与编排（暂缓）**　暂缓评估逐字弹出、波浪、逐词动画与自定义片段，按[验证顺序](./mio-motion.md#渐变遮罩与文字拆分)检查复杂字素、原文还原、波峰裁切、朗读与节点开销。复用 Motion 时间线和交错播放。
 
 ### 5.8 液态文字融合
 
@@ -230,7 +230,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 - [ ] Tag 真机验收　补测滚动取消、相邻触区、原生玻璃回弹与功耗。
 - [ ] TagGroup 真机验收　补测 Android、鸿蒙、微信运行及 App 与微信真机的滚动取消、连续点按和配置切换。
 - [x] **[Card 卡片](../pages/component/card.uvue)**　已接入配置继承、贴边正文、封面、独立操作、禁用态和半像素分隔线。长标题可与说明分行，玻璃描边由普通外壳绘制。[模拟器和开发者工具记录](./mio-component-polish.md#card-卡片)列出真机待验范围。
-- [ ] **[Text 文本](../pages/component/text.uvue)**　[五个阶段](./mio-component-polish.md#text-分阶段打磨)已支持[手机排版预设](./mio-ui.md#手机排版预设)、[行内收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)和[文案切换](./mio-ui.md#文案切换)。Motion 与动效偏好已接入。Web 与 iOS 模拟器已复测，App 和微信真机仍待验证。
+- [ ] **[Text 文本](../pages/component/text.uvue)**　[精简后](./mio-component-polish.md#text-分阶段打磨)保留[手机排版预设](./mio-ui.md#手机排版预设)、[高度收展与复制](./mio-ui.md#行内展开与复制)、[跑马灯与整段扫光](./mio-ui.md#跑马灯与整段扫光)。App 和微信真机重点复测收起落位、滚动衔接与后台恢复。
 - [x] **[Swiper 轮播](../pages/component/swiper.uvue)**　[Motion 轮播和视差图层](./mio-swiper.md)已接入。保留日历的有界翻页，支持全屏、循环、自动播放、指示器、纵向切换和 Tabs 连续联动。真机跟手与功耗见[五端记录](./mio-component-polish.md#导航与翻页)。
 - [ ] **[Swiper 与 Tabs 原生联动](./mio-component-polish.md#swiper-与-tabs-原生联动)**　真机全屏 Hero 流畅，「月份与 Tabs」拖动时蓝线偶尔横跳。[共享场景](./mio-swiper.md#tabs-联动)已接入，显式进度接口保留。已在 [OS105 真机](./mio-component-polish.md#android-低端机对照)修复滚动延迟和快甩误回，复测折返、首尾与连续点选，记录帧间隔和温度。待原反馈机复验及不充电时的功耗对照。
 - [x] **[SwipeAction 侧滑操作](../pages/component/swipe-action.uvue)**　已支持图标和文字混排、单项禁用、整行跟手、外侧延展、松手执行或确认、失败重试和实高移除。点按确认独立控制。[动效与验证记录](./mio-component-polish.md#swipeaction-侧滑操作)列出微信运行与真机待验项。

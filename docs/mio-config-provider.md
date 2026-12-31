@@ -378,7 +378,7 @@ P6 继续复用 `configNode` 和 `mountConfigTree`。首批简单组件接入后
 | `badge` | 2 | Codex-Badge · 2026-12-24 | `motion` `frameRate` | `max` `showZero` `bordered` | 上限 99，隐藏零值，默认无描边 | 待验证 | [覆盖与撤销](./mio-component-polish.md#badge-徽标)保留显式 0 和 false，待真机。位置、偏移、颜色、内容和圆点由实例控制 |
 | `tag` | 2 | Codex-Tag · 2026-12-24 | `size` `round` `motion` | `variant` `color` `opticalAlignment` | 中档，标准圆角，filled，默认空色，光学对齐开启 | [待验证](./mio-component-polish.md#tag-标签) | 排除内容、选择、关闭、显隐与锁定状态。空色、false、局部与应用平台配置逐层撤销通过。数值轨道不请求刷新率 |
 | `tag-group` | 2 | Codex-TagGroup · 2026-12-24 | — | — | Tag 的默认外观和动效，Space 的默认间距，自动换行、起始对齐 | [复用已有配置](./mio-component-polish.md#taggroup-标签组) | 按选项、组、局部、应用逐级覆盖与撤销。无独立配置键，选择、数量限制、锁定和对齐由实例决定 |
-| `text` | 2 | Codex-Text · 2026-12-22 | `motion` `frameRate` | — | 独立字号 2xs 至 3xl，默认 base，换行显示 | 待验证 | [收展、换文与循环动效](./mio-component-polish.md#text-分阶段打磨)读取公共和组件偏好。`essential` 直接收展、替换文案并停止跑马灯和扫光，起播读取刷新率。文案、字号、溢出策略、效果和播放状态由实例管理 |
+| `text` | 2 | Codex-Text · 2026-12-22 | `motion` `frameRate` | — | 独立字号 2xs 至 3xl，默认 base，换行显示 | 待验证 | [收展与循环动效](./mio-component-polish.md#text-分阶段打磨)读取公共和组件偏好。`essential` 直接收展并停止跑马灯和扫光，起播读取刷新率。文案、字号、溢出策略、效果和播放状态由实例管理 |
 | `loading` | 3 | Codex-Loading | — | `color` | 数值尺寸默认 16px，跟随强调文本色 | 已完成 | [实例颜色和主色优先](./mio-ui.md#加载指示器)，空串跳过继承。暂停、尺寸和主色开关由实例控制。雪花与弧线共用色值 |
 | `empty` | 3 | Codex-Empty | `size` | — | medium。small 用于紧凑布局，large 沿用 medium | 已完成 | [配置和回归](./mio-component-polish.md#empty-空状态)。旧值 default 仅限实例。图形、文案与操作由实例提供 |
 | `load-more` | 3 | Codex-LoadMore | — | — | 默认 idle，指示器复用 Loading 配置 | 已完成 | [状态、文案和操作](./mio-ui.md#加载更多)由实例提供，无独立配置 |

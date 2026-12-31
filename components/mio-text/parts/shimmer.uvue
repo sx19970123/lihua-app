@@ -16,6 +16,7 @@
 <script setup lang="ts">
 	import { onResize } from '@dcloudio/uni-app'
 	import { createMotion } from '@/shared/mio/motion/index'
+	import { usePageVisibility } from '@/shared/mio/page-hidden'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { useTextInk } from '../core/ink'
 	// #ifdef APP
@@ -23,6 +24,7 @@
 	// #endif
 	import { useMotionLine, type MotionLineProps } from '../core/line'
 	import { useTextLoop } from '../core/loop'
+	import { watchPageResize } from '@/utils/mio/components/page-hooks'
 
 	const props = defineProps<MotionLineProps & {
 		/** 文字渐变使用十六进制色。其他颜色保留原样显示。 */
@@ -33,7 +35,7 @@
 	const label = shallowRef<UniElement | null>(null)
 	const surface = shallowRef<UniElement | null>(null)
 	const theme = useMioTheme()
-	const { base, glint, canShine, attach } = useTextInk(() => props.color, () => theme.isDark, () => true)
+	const { base, glint, canShine, attach } = useTextInk(() => props.color, () => theme.isDark)
 	const inkStyle = computed(() => ({ color: base.value }))
 	const { viewport, sample, content, lineWidth, ready, overflows, measuring, measureStyle, measure, config } =
 		useMotionLine(props, () => canShine.value)
@@ -56,8 +58,10 @@
 		props.selectable ? 'mio-text-selectable' : ''])
 
 	const rest = computed(() => props.interval && Number.isFinite(props.interval) && props.interval > 0 ? props.interval : 0)
-	const loop = useTextLoop({
-		viewport, selector: '.mio-text-window', create: createMotion,
+	watchPageResize(onResize, measure)
+	useTextLoop({
+		viewport, measure, hidden: usePageVisibility(onPageHide, onPageShow).covered,
+		create: createMotion,
 		ready: computed(() => fits.value && !!label.value
 			// #ifdef APP-HARMONY
 			&& !!surface.value
@@ -76,12 +80,6 @@
 				duration: 1800, delay: rest.value, startDelay: -rest.value, ease: 'linear', repeat: -1,
 				frameRate: config.get('frameRate'), onError: failed })
 		}
-	})
-	onResize(measure)
-	onPageHide(loop.hide)
-	onPageShow(() => {
-		measure()
-		loop.show()
 	})
 </script>
 
