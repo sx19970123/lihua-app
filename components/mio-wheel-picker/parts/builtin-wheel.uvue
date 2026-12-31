@@ -111,14 +111,12 @@
 	// #ifdef APP-ANDROID
 	const wheelHost = ref<UniElement | null>(null)
 	// #endif
-	const tones = computed(() => props.options.map(item => {
-		const color = item.disabled ? undefined : props.selectedColor
-		return {
-			className: item.disabled ? 'mio-c-fourth' : 'mio-c-emphasis',
-			style: color ? 'color:' + color + ';' : '',
-			iconColor: color
-		}
-	}))
+	const disabledTone = { className: 'mio-c-fourth', style: '', iconColor: undefined }
+	const tones = computed(() => {
+		const color = props.selectedColor
+		const normal = { className: 'mio-c-emphasis', style: color ? 'color:' + color + ';' : '', iconColor: color }
+		return props.options.map(item => item.disabled ? disabledTone : normal)
+	})
 	// #ifdef MP-WEIXIN
 	const wxInstances = computed(() => props.options.length ? [{ id: pickerKey.value }] : [])
 	const hasDisabledOptions = computed(() => props.options.some(item => item.disabled === true))

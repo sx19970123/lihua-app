@@ -62,7 +62,6 @@
 
 	const metrics = computed(() => wheelMetrics(props.size, props.itemSize))
 	const rows = computed(() => wheelRows(props.visibleCount))
-	const selected = ref(0)
 	const generation = ref(0)
 	const placement = ref(0)
 	// #ifdef APP-IOS
@@ -88,11 +87,18 @@
 	const optionsForWheel = computed(() => validWheelOptions(props.options))
 	const optionValues = stableList(() => optionsForWheel.value.map(item => item.value))
 	const optionDisabled = stableList(() => optionsForWheel.value.map(item => item.disabled === true))
+	const selected = ref(modelIndex())
 	let syncedValues = optionValues.value
 	let syncedDisabled = optionDisabled.value
 	let syncedModelValue = props.modelValue
 	let lastEmitted: WheelValue | undefined
 	let emission = 0
+
+	/** 按绑定值定位到最近的可选行。 */
+	function modelIndex() {
+		const options = optionsForWheel.value
+		return selectableIndex(options, findValueIndex(options, props.modelValue))
+	}
 
 	/** 同一轮只发送一次。若受控父级未接受本次选择，在更新后还原到父值。 */
 	function updateValue(value: WheelValue) {
@@ -104,8 +110,7 @@
 			if (turn !== emission || props.modelValue === value) return
 			lastEmitted = undefined
 			if (props.modelValue === undefined || !Object.is(syncedModelValue, props.modelValue)) return
-			const options = optionsForWheel.value
-			const target = selectableIndex(options, findValueIndex(options, props.modelValue))
+			const target = modelIndex()
 			if (target === selected.value) return
 			selected.value = target
 			placement.value++
@@ -128,10 +133,10 @@
 		emission++
 		const acknowledged = props.modelValue === lastEmitted && lastEmitted != null
 		lastEmitted = undefined
-		const found = findValueIndex(optionsForWheel.value, props.modelValue)
-		const target = selectableIndex(optionsForWheel.value, found)
-		if (structureChanged || !acknowledged || target !== selected.value) generation.value++
-		selected.value = target
+		// 父级确认当前落点时沿用滚轮，同轮又滚到其他行时仍按父值定位。
+		if (acknowledged && !structureChanged && syncedValues[selected.value] === props.modelValue) return
+		generation.value++
+		selected.value = modelIndex()
 		correctSelection()
 	}
 
@@ -156,8 +161,7 @@
 		if (!nativeActive.value) generation.value++
 	})
 	// #endif
-	// 首次渲染直接定位；初始禁用值在挂载后纠正，父组件可正常接收事件。
-	selected.value = selectableIndex(optionsForWheel.value, findValueIndex(optionsForWheel.value, props.modelValue))
+	// 挂载后再向父级回填初始禁用值对应的可选项。
 	onMounted(correctSelection)
 	onBeforeUnmount(() => { emission++ })
 </script>
