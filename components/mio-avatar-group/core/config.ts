@@ -31,7 +31,7 @@ export function useAvatarGroupConfig(props: AvatarGroupProps, width: Ref<number>
 		columns: props.columns, leftTop: stackOrder.value === 'left', expanded: expanded.value,
 		collapseIfFits: props.expanded === undefined,
 		showCollapse: props.expandable === true, detail: canDetail.value,
-		focus: props.focusOnPress === true || (props.previewTrigger != null && !canDetail.value),
+		focus: props.previewTrigger != null ? !canDetail.value : props.focusOnPress === true,
 		autoSize: requestedSize.value === undefined && requestedGap.value === undefined
 	}))
 	const appearance = createAvatarAppearance(scope, props)
@@ -41,5 +41,5 @@ export function useAvatarGroupConfig(props: AvatarGroupProps, width: Ref<number>
 		size: computed(() => dataMode.value ? layout.value.diameter : size.value),
 		halfGap
 	}
-	return { dataMode, defaults, layout, halfGap, stackOrder, trigger, canDetail, essential }
+	return { dataMode, defaults, members, layout, halfGap, stackOrder, trigger, canDetail, essential }
 }

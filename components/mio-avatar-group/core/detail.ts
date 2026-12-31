@@ -10,21 +10,28 @@ export function createGroupDetail(ctx: GroupContext, motion: ReturnType<typeof c
 	measure: () => Promise<ElementBox | null>) {
 	const { layout, detailId } = ctx
 	const popover = usePopover<Member>()
-	const detailMember = computed(() => detailId.value == null ? null :
-		layout.value.cells.find(cell => cell.id === detailId.value)?.member ?? null)
+	const selected = computed(() => detailId.value == null ? null :
+		layout.value.cells.find(cell => cell.id === detailId.value))
+	const detailMember = computed(() => selected.value?.member ?? null)
 	const content = shallowRef<(Member & { close(): void }) | null>(null)
 	let turn = 0
 
-	// 重排落定后重新绑定聚焦，名片使用实际生效的轮廓。
-	watch([detailId, ctx.focusAnimated], ([id, active], [previous, prior]) => {
-		if (id != null && id === previous && active !== prior) popover.refresh()
+	// 同值名单不重复排版。布局切换后等同一成员重新聚焦，再按实际轮廓刷新一次。
+	watch([detailId, ctx.focusAnimated, () => selected.value?.x, () => selected.value?.y,
+		() => detailMember.value?.index, () => detailMember.value?.label,
+		() => detailId.value && layout.value.width, () => detailId.value && layout.value.diameter],
+	([id, animated], [previous]) => {
+		if (id == null || id !== previous) return
+		nextTick(() => {
+			if (id === detailId.value && animated === ctx.focusAnimated.value) popover.refresh()
+		})
 	}, { flush: 'post' })
 
 	async function anchorRect(id: string): Promise<ElementBox | null> {
 		const viewport = await measure()
 		if (id !== detailId.value || !viewport || ctx.hidden) return null
 		const l = layout.value
-		const cell = l.cells.find(c => c.id === id)
+		const cell = selected.value
 		if (!cell) return null
 		const x = cell.x - ctx.scrollLeft
 		if (x >= l.port || x + l.diameter <= 0) return null
@@ -63,12 +70,13 @@ export function createGroupDetail(ctx: GroupContext, motion: ReturnType<typeof c
 		motion.select(member.id)
 	}
 
-	/** 重排后跟随同一身份，删除或收拢隐藏时让面板和头像同时退场。 */
+	/** 换序时跟随同一身份，成员删除或收拢隐藏时关闭面板。 */
 	function syncDetail() {
 		if (detailId.value == null) return
 		if (!ctx.canDetail.value || !detailMember.value || !content.value) { closeDetail(); return }
-		content.value = { ...detailMember.value, close: content.value.close }
-		nextTick(() => { if (detailId.value != null) popover.refresh() })
+		if (content.value.item !== detailMember.value.item || content.value.index !== detailMember.value.index) {
+			content.value = { ...detailMember.value, close: content.value.close }
+		}
 	}
 
 	return { popover, detailMember, content, openDetail, closeDetail, syncDetail }

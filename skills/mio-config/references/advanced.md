@@ -29,7 +29,7 @@ Avatar 和 AvatarGroup 从各自 Props 选取 `size`，公共 `Pick` 只取 `mot
 | [Switch](../../../components/mio-switch/core/switch-config.ts) 使用 `maxStretch: 0` 或 `elastic: false` | 前者仅关闭拉长，完整动效仍允许触壁压缩。后者关闭越界牵引 |
 | 轻点或拖动中改为 `essential` | [滑钮运动](../../../components/mio-switch/core/switch-motion.ts)停止拉伸、牵引和碰撞，保留跟手、落位及加载提示。迅速切回 `full` 时旧形变不再出现 |
 | 更改 `haptic` 或 `frameRate` | 轻震与动效强度独立，拖到端点再松手只反馈一次。沿播放计划确认执行层是否使用偏好。Switch 只有 App 原生跟手在触下时采用偏好，脚本数值轨道和 UIKit 沿用原调度。避免改写全局设置 |
-| 头像切换内容或组内名片打开时改变动效 | Avatar 处理圆角和内容，AvatarGroup 处理聚焦、收展和重排。两者沿用系统减少动态效果判断。保留选中和展开状态，核对名片锚点与头像轮廓同步恢复 |
+| 头像切换内容或组内名片打开时改变动效 | Avatar 处理圆角和内容，AvatarGroup 处理聚焦、单行收展和增删补位。两者沿用系统减少动态效果判断。保留选中和展开状态，核对名片锚点与头像轮廓同步恢复 |
 
 ## 异步确认和原生分支
 

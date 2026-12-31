@@ -33,13 +33,13 @@ export interface AvatarGroupProps {
 	columns?: number
 	/** 总位置上限，包含溢出项。 */
 	max?: number
-	/** 点击计数项请求展开。展开后同一位置提供收拢入口，单行横滚时固定在右侧。 */
+	/** 点击计数项请求展开。横滚时收拢入口保持原位，仅在越过队尾时轻微跟随。 */
 	expandable?: boolean
 	/** 省略时组内管理展开和收拢。 */
 	expanded?: boolean
 	/** 折叠时按住滑动查看成员，展开后横滑用于滚动。 */
 	focusOnPress?: boolean
-	/** 按下预览或点击操作。提供 detail 时默认 click，显式 click 且无详情时点按切换昵称。 */
+	/** 显式 click 只在点按时打开名片或切换昵称。省略时 detail 与 focusOnPress 可同时支持点击和滑看。 */
 	previewTrigger?: 'press' | 'click'
 	/** 只在提供 detail 插槽并使用 click 时创建共享面板。 */
 	popoverProps?: AvatarGroupPopoverProps

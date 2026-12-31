@@ -23,20 +23,20 @@ const rowShifts = steps.map(i => Math.abs(i) === 11 ? 0 : focusShift(i))
 export interface FocusRow {
 	start: number
 	end: number
-	targets: UniElement[]
 	scroll: MotionValue
 }
 
 /** 以按钮左边界为可用宽度，始终包含按下的成员和边缘半露的邻居。 */
 export function visibleRange(layout: Layout, index: number, offset: number) {
 	const width = layout.cells[layout.memberCount]?.x ?? layout.port
-	const first = Math.floor(offset / layout.pitch)
-	const end = Math.ceil((offset + width) / layout.pitch)
+	// 小数间距相除时，完整一格可能比整数少一个浮点尾差。
+	const first = Math.floor(offset / layout.pitch + 1e-6)
+	const end = Math.ceil((offset + width) / layout.pitch - 1e-6)
 	return { first: Math.min(index, first), end: Math.min(layout.memberCount, Math.max(index + 1, end)) }
 }
 
 interface FocusBindings {
-	index: number
+	start: number
 	targets: UniElement[]
 	input: MotionValue
 	strength: MotionValue
@@ -47,13 +47,12 @@ interface FocusBindings {
 
 /** 同一个焦点驱动头像、相邻成员和昵称，场景内无需再测量节点。 */
 export function bindFocus(s: MotionSceneBuilder, ctx: GroupContext, bindings: FocusBindings) {
-	const { index, targets, input, strength, tipWidth: w, row } = bindings
+	const { start, targets, input, strength, tipWidth: w, row } = bindings
 	const layout = ctx.layout.value
 	const d = layout.diameter
 	const bounds = focusBounds(layout)
 	const tip = ctx.tip.value
 	const scroll = row?.scroll
-	const start = row?.start ?? 0
 	const level = strength.clamp(0, 1)
 	const last = layout.memberCount - 1
 	const u = input.clamp(0, last)
@@ -87,8 +86,10 @@ export function bindFocus(s: MotionSceneBuilder, ctx: GroupContext, bindings: Fo
 		const opacity = level.mul(-1).add(1)
 		s.bind(ctx.control.value, { opacity: bindings.counterVisible ? opacity.mul(bindings.counterVisible) : opacity })
 	}
-	layout.cells.forEach((cell, i) => {
-		if (!cell.member || (layout.grid && cell.y !== layout.cells[index].y)) return
+	targets.forEach((target, offset) => {
+		const i = start + offset
+		const cell = layout.cells[i]
+		if (!cell.member) return
 		const distance = u.mul(-1).add(i)
 		const influence = distance.map(samples, weights).mul(level)
 		const pose = selectedPose(layout, cell, ctx.scrollLeft, bounds)
@@ -97,7 +98,7 @@ export function bindFocus(s: MotionSceneBuilder, ctx: GroupContext, bindings: Fo
 		const nudge = distance.map(samples, shifts).mul(d)
 			.clamp(Math.min(0, bounds.pad - center), Math.max(0, bounds.right - center))
 		const x = nudge.mul(level).add(left).add(gap.mul(i))
-		s.bind(targets[i], {
+		s.bind(target, {
 			x: pose.x ? x.add(influence.mul(pose.x)) : x,
 			y: influence.mul(pose.y), scale: influence.mul(bounds.growth).add(1)
 		})

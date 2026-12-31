@@ -403,6 +403,8 @@
 
 ### AvatarGroup 头像组
 
+2026-12-31，[精简回归](./mio-avatar-group.md#精简回归)。取消增删、换序和网格切换动画。点击与滑看保留同一套聚焦，单行收展简化为横移与淡入淡出，队尾保留一个固定入口。
+
 2026-12-27，Codex-AvatarGroup。[用法与分端记录](./mio-avatar-group.md#第七批打磨回归) · [示例](../pages/component/avatar-group.uvue) · [回归用例](../scripts/mio-tests/avatar-group.mjs)。
 
 - **交互与布局**　点淡出的计数区域只收起昵称。长按与轻点按松手时长判定，已命中成员不等待异步量测。非受控组在所有成员能放下时恢复紧凑布局，受控组仍按父级值显示。自动尺寸按实际直径保证最小中心距。动态增删成员和昵称插槽时同步留白与气泡位置。
@@ -629,7 +631,7 @@
 | 组件 | 迁移范围 | 回归重点 |
 | --- | --- | --- |
 | [Menu](../components/mio-menu/core/menu-sections.ts) | 加载行和结果复用同一个 Collapse，常驻行和返回行放在外面 | 同高替换、横排换行、相邻和交错返回、微信旧高度通知、Popover 定位、子面板、ButtonMenu 与 ContextMenu |
-| [AvatarGroup](../components/mio-avatar-group/core/motion.ts) | 仅评估网格增减行时的外层占位。头像重排、错峰和单行横滚沿用组内动画 | 检查头像上移、昵称和名片锚点是否被裁切，收拢中折返时下方内容能否平稳跟随 |
+| [AvatarGroup](../components/mio-avatar-group/core/motion.ts) | [收展与增删](./mio-avatar-group.md#名单变化与收展)共用弹簧驱动，纯换序和网格开合直接更新 | 检查聚焦、昵称和名片锚点，队尾末位能否点到，快速折返后是否归位 |
 | [SwipeAction](../components/mio-swipe-action/core/swipe-gear.ts) | 已用 `mio-collapse` 按实高收起删除行，保留横向手势、确认和 `remove()` 的 Promise 接口 | [专项回归](../scripts/mio-tests/swipe-action.mjs)验证 74px 行高、必要动效、重复移除、离页和卸载。Web 与 iOS 模拟器核对相邻行补位 |
 | [Tree](../components/mio-tree/core/tree-bake.ts) | 留到第十一批。建议按分支处理收展，统一滚动区高度与外层通知，避免每个节点都启动一条轨道 | 检查筛选、级联与异步增补、快速折返、空态、达到 `maxHeight` 后的滚动和外层嵌套 |
 

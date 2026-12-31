@@ -80,7 +80,7 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 			if (!start || (!start.member && p.counterHidden)) { release(); return }
 			if (!start.member || ctx.trigger.value !== 'click' || ctx.canDetail.value) release()
 			tap(start, false, p.box ?? undefined)
-		} else if (p.box && start?.member && (p.along || ctx.trigger.value === 'press')) {
+		} else if (p.box && start?.member && (ctx.trigger.value === 'press' || (p.along && ctx.canDetail.value))) {
 			// 按下时锁定实际节点。从重叠区起拖，在到达相邻中心前逐渐消除起点偏差。
 			const x = p.x - p.box.left
 			const bias = start.x + layout.diameter / 2 - x
@@ -109,7 +109,7 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 		actions.measure().then(box => {
 			if (!box || turn !== pressTurn || gesture.value !== 'browse') return
 			const local = x - box.left
-			const right = layout.cells[layout.memberCount]?.x ?? layout.port
+			const right = (layout.cells[layout.memberCount]?.x ?? layout.port) - scroll.inset.value
 			if (local < 0 || local >= right) return
 			show(hitCell(layout, local + ctx.scrollLeft + scroll.overshoot, y - box.top), box)
 		})
@@ -123,7 +123,7 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 			// #endif
 			const cell = down
 			down = null
-			if (ctx.hidden || ctx.detailId.value != null) return false
+			if (ctx.hidden || cell?.leaving || ctx.detailId.value != null) return false
 			// 收展时按钮仍在移动，让实际被点中的节点响应，避免按折叠终点误选成员。
 			if (ctx.folding.value) {
 				ignoreUntil = 0
@@ -139,7 +139,7 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 			}
 			if (!layout.focus) return false
 			const index = cell ? layout.cells.findIndex(entry => entry.id === cell.id) : -1
-			// 退场中的计数项仍在渲染，但已没有可提交的目标，也无需等待坐标。
+			// 名单已变化时忽略旧节点的迟到事件。
 			if (cell && index < 0) return false
 			const p: Press = { x, index, counterHidden: ctx.counterHidden.value, delta: 0, along: false, released: false, box: null }
 			gesture.value = p
@@ -217,7 +217,7 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 
 	/** 点击模式无详情插槽时可点按切换昵称，键盘确认同样可用。 */
 	function tap(cell: Cell, keyboard = false, box?: ElementBox) {
-		if (ctx.hidden) return
+		if (ctx.hidden || cell.leaving) return
 		const layout = ctx.layout.value
 		const toggleTip = ctx.trigger.value === 'click' && !ctx.canDetail.value && (layout.focus || layout.expandedFocus)
 		if (cell.member && !ctx.folding.value && (toggleTip || (keyboard && layout.expandedFocus))) {
@@ -242,6 +242,23 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 			actions.closeDetail()
 		}
 	}
+
+	// #ifdef WEB
+	/** 拖完再点成员或收拢按钮时，焦点仍在组内，不取消这次 mousedown。 */
+	function focusOut(event: FocusEvent) {
+		const next = event.relatedTarget as Node | null
+		if (next && (event.currentTarget as Element | null)?.contains(next)) return
+		reset()
+	}
+	/** 聚焦模式的成员按键交给外层，其余按键复用点击。 */
+	function cellKeydown(event: { key: string, stopPropagation: () => void, preventDefault: () => void }, cell: Cell) {
+		if (ctx.layout.value.focus && cell.member) return
+		if (event.key !== 'Enter' && event.key !== ' ') return
+		event.stopPropagation()
+		event.preventDefault()
+		tap(cell, true)
+	}
+	// #endif
 
 	function keydown(event: { key: string, preventDefault: () => void }) {
 		const layout = ctx.layout.value
@@ -268,5 +285,9 @@ export function createGroupInteraction(ctx: GroupContext, actions: Actions) {
 		event.preventDefault()
 	}
 
-	return { ...input, touchStart, touchEnd, mouseDown, reset, tracking, markCell, click, tap, keydown, scroll, onScroll }
+	return { ...input,
+		// #ifdef WEB
+		focusOut, cellKeydown,
+		// #endif
+		touchStart, touchEnd, mouseDown, reset, tracking, markCell, click, keydown, scroll, onScroll }
 }

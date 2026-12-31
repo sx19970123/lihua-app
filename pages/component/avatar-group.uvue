@@ -58,7 +58,7 @@
 				<view class="demo-mt-md">
 					<mio-checkbox v-model:checked="compact" label="收起时只显示首位成员和计数" />
 				</view>
-				<text v-if="expandMembers.length > 12" class="demo-hint">横滑到队尾，点箭头收拢。收拢途中可再次展开。</text>
+				<text v-if="expandMembers.length > 12" class="demo-hint">横滑时可随时点箭头收拢。滑到队尾继续拖动，箭头会轻微跟随，松手回到原位。</text>
 			</mio-card>
 		</view>
 
@@ -86,7 +86,7 @@
 						<view class="demo-btn-cell"><mio-button block size="small" variant="text" text="重置" @click="reset" /></view>
 					</mio-space>
 				</view>
-				<text class="demo-hint">{{ mode === 'stack' ? '加入第六人后点计数展开。移除到五人时自动收起。' : '中间插入一位成员，观察跨行补位与末行居中。' }}</text>
+				<text class="demo-hint">{{ mode === 'stack' ? '加入第六人后点计数展开。移除到五人时自动收起。' : '中间插入或移除成员时，其他头像自动补位，最后一行居中。' }}</text>
 			</mio-card>
 		</view>
 
@@ -367,7 +367,7 @@
 <style lang="scss">
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
-	/* 收起按钮贴齐内容区边缘，阴影可延伸到卡片的内边距。 */
+	/* 为成员和收拢按钮的回弹留出绘制空间。 */
 	.group-stage, .group-management { overflow: visible; }
 	.group-stage {
 		background-color: var(--mio-secondary-bg);

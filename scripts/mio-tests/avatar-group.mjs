@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { compile, h, nextTick, proxyRefs } from 'vue'
+import { compile, getCurrentInstance, h, nextTick, proxyRefs, ref } from 'vue'
 import { parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
+import { configNode, mountConfigTree } from './config-fixture.mjs'
 import { frameClock } from './motion-view.mjs'
-import { mioSource, mount, preprocess } from './runtime.mjs'
+import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
 const group = file => import(mioSource('components/mio-avatar-group/' + file + '.ts'))
 const { layoutGroup, membersOf, focusAt, focusStretch, hitCell } = await group('core/layout')
-const { planFold, foldFrame, foldPose } = await group('core/fold')
-const { planMoves } = await group('core/reflow')
+const { planFold } = await group('core/fold')
+const { buttonInset } = await group('core/scroll')
 const { createAvatarGroupContext } = await group('avatar-group-context')
-const { createAvatarGroupMotion } = await group('core/motion')
 const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 
 const people = Array.from({ length: 20 }, (_, i) => ({ key: i, label: '昵称' + i, text: String(i) }))
@@ -133,7 +133,7 @@ test('AvatarGroup 自适应只作用于默认可展开组，指定尺寸和间�
     const fixed = make({ expandable: true, size: 'small', gap: 8, expanded: true })
     assert.equal(fixed.diameter, 48)
     assert.equal(fixed.pitch, 56)
-    assert.equal(fixed.window, 3)
+    assert.equal(fixed.cells.filter(c => c.member && c.x + fixed.pitch <= fixed.cells.at(-1).x).length, 3)
     // 5 个位置需要 272px，264px 只够 3 人和计数按钮。
     assert.equal(fixed.overflow, 9)
     const onlyButton = make({ max: 1, expandable: true })
@@ -141,8 +141,8 @@ test('AvatarGroup 自适应只作用于默认可展开组，指定尺寸和间�
     const plan = planFold(onlyButton, expanded, 0)
     assert.equal(onlyButton.cells.length, 1)
     assert.equal(onlyButton.count, 12)
-    close(foldPose(plan, foldFrame(plan, 0), 0).x, onlyButton.cells[0].x)
-    close(foldPose(plan, foldFrame(plan, 1), 0).x, expanded.cells[0].x)
+    close(plan.tracks[0].cell.x + plan.tracks[0].dx, onlyButton.cells[0].x)
+    close(plan.tracks[0].cell.x, expanded.cells[0].x)
 })
 
 test('AvatarGroup 自适应缩小后按实际直径保留折叠触区和两端对称留白', () => {
@@ -156,21 +156,25 @@ test('AvatarGroup 自适应缩小后按实际直径保留折叠触区和两端�
     }
 })
 
-test('AvatarGroup 长队铺满卡片内容区，按压和点击模式都按按钮中心裁切', () => {
-    for (const width of [264, 319, 345.5, 346, 376, 401.5, 402, 430]) {
+test('AvatarGroup 长队只从首屏余量中留出按钮边距，按压和点击都按按钮中心裁切', () => {
+    for (const width of [264, 319, 328, 330.5, 345.5, 346, 376, 401.5, 402, 430]) {
         for (const detail of [false, true]) {
             const options = { width, size: 48, gap: -6, limit: 5, showCollapse: true, focus: !detail, detail }
             const open = layout(12, { ...options, expanded: true })
             const button = open.cells.at(-1)
-            close(width - button.x - open.diameter, 0)
+            const capacity = Math.floor((width - open.diameter) / 56)
+            close(width - button.x - open.diameter, Math.min(5.28, width - open.diameter - capacity * 56))
             close(open.port, button.x + open.diameter / 2)
             close(open.cells[0].x, 0)
-            close(open.cells[open.window].x, button.x)
-            close(open.cells[11].x - (open.track - open.port), button.x - open.pitch)
+            close(open.cells[capacity].x, width - open.diameter)
+            assert.ok(open.cells[capacity - 1].x + open.diameter <= button.x)
+            close(open.cells[11].x - (open.track - open.port), open.cells[capacity - 1].x)
+            close(open.cells[12 - capacity].x - (open.track - open.port), 0)
             assert.ok(open.pitch >= 56)
             const fold = planFold(layout(12, options), open, 0)
-            const end = foldFrame(fold, 1)
-            fold.rows.forEach((cell, i) => close(foldPose(fold, end, i).x, cell.x))
+            const x = button.x - buttonInset(open, 0)
+            close(fold.tracks.at(-1).cell.x, x)
+            close(fold.tracks.at(-1).dx, layout(12, options).cells.at(-1).x - x)
         }
     }
 })
@@ -194,143 +198,95 @@ test('AvatarGroup 头像排满时不重复扣除卡片留白，气泡不参与�
 test('AvatarGroup 指定展开间距时保留原值，能一屏放下时仍整队居中', () => {
     for (const gap of [0, 8, 16]) {
         const options = { width: 376, size: 48, gap, limit: 5, showCollapse: true, expanded: true }
+        // 正好排满或仅剩少量留白时，收拢按钮不能挤占末位成员的间距。
+        for (const spare of [0, 2.5]) {
+            const width = 48 + 5 * (48 + gap) + spare
+            const row = layout(12, { ...options, width })
+            const x = row.cells.at(-1).x
+            close(x, row.cells[4].x + 48 + gap)
+            close(x, row.cells[11].x - (row.track - row.port) + 48 + gap)
+        }
         const long = layout(12, options)
         close(long.pitch, 48 + gap)
         close(long.cells[0].x, 0)
-        close(long.cells.at(-1).x + long.diameter, 376)
-        close(long.cells[11].x - (long.track - long.port), 376 - 48 - long.pitch)
+        close(long.cells.at(-1).x + long.diameter, 376 - 5.28)
+        close(long.cells[11].x - (long.track - long.port), long.cells.at(-1).x - long.pitch)
         const fold = planFold(layout(12, { ...options, expanded: false }), long, 0)
-        const frame = foldFrame(fold, 1)
-        fold.rows.forEach((cell, i) => close(foldPose(fold, frame, i).x, cell.x))
+        assert.ok(fold.tracks.every(track => track.endOpacity === 1))
         const short = layout(4, { ...options, limit: 3 })
         close(short.track, short.port)
         close(short.cells[0].x, short.width - short.cells.at(-1).x - short.diameter)
     }
 })
 
-test('AvatarGroup 前排、第五人和按钮共用进度，只有按钮在末段反向一次', () => {
-    for (const n of [6, 12]) for (const width of [249, 264, 270, 310, 324, 375, 524, 1024]) {
-        const closed = layout(n, { ...foldOptions, width })
-        const open = layout(n, { ...foldOptions, width, expanded: true })
-        assert.equal(open.diameter, closed.diameter)
-        assert.equal(open.overflow, n - 4)
-        if (n === 6) assert.equal(open.window, 6)
-        assert.equal(open.cells.at(-1).id, closed.cells.at(-1).id)
-        assert.ok(open.cells[4].x + open.diameter < open.cells.at(-1).x)
-        assert.ok(open.cells.at(-1).x + open.diameter <= width)
-        close(open.track - open.port, (n - open.window) * open.pitch)
-        const plan = planFold(closed, open, 0)
-        assert.equal(plan.duration, 380)
-        assert.equal(planFold(open, closed, 0).duration, 270)
-        assert.ok(planFold(open, closed, open.track - open.port).duration <= 360)
-        assert.equal(plan.rows.length, open.window + 1)
-        const poses = t => plan.rows.map((_, i) => foldPose(plan, foldFrame(plan, t), i))
-        const start = poses(0)
-        close(start[4].x, closed.cells.at(-1).x)
-        assert.equal(start[4].opacity, 0)
-        assert.ok(poses(.15)[4].opacity > 0)
-        let previous = start
-        let returning = false
-        for (let step = 1; step <= 100; step++) {
-            const current = poses(step / 100)
-            for (let i = 0; i < 4; i++) {
-                const direction = Math.sign(open.cells[i].x - closed.cells[i].x)
-                assert.ok((current[i].x - previous[i].x) * direction >= -.0001)
+test('AvatarGroup 收展只做横移与淡入淡出，前排、半露头像和收拢按钮的起止位置正确', () => {
+    for (const width of [195, 249, 264, 292, 319, 345.5, 375, 524, 1024]) {
+        for (const gap of [-12, 0, 8, 16]) for (const limit of [1, 4, 5, 10]) {
+            const opts = { width, gap, size: 48, limit, showCollapse: true }
+            const closed = layout(12, opts)
+            const open = layout(12, { ...opts, expanded: true })
+            const fold = planFold(closed, open, 0)
+            assert.ok(fold)
+            assert.equal(fold.arrow, 0)
+            assert.equal(fold.target, 1)
+            const more = closed.cells.at(-1)
+            const button = open.cells.at(-1)
+            const byId = new Map(fold.tracks.map(track => [track.cell.id, track]))
+            for (const c of closed.cells) {
+                const track = byId.get(c.id)
+                close(track.cell.x + track.dx, c.x)
+                close(track.opacity, 1)
             }
-            const dx = current.at(-1).x - previous.at(-1).x
-            if (returning) assert.ok(dx <= 0)
-            if (dx < 0) returning = true
-            assert.equal(current.at(-1).opacity, 1)
-            previous = current
+            for (const c of open.cells) {
+                if (c.member && c.x >= button.x - .0001) continue
+                const track = byId.get(c.id)
+                close(track.cell.x, c.x - (c.member ? 0 : buttonInset(open, 0)))
+                close(track.endOpacity, 1)
+                if (c.member && c.member.index >= closed.memberCount) {
+                    close(track.cell.x + track.dx, more.x)
+                    close(track.opacity, 0)
+                }
+            }
         }
-        assert.ok(returning)
-        close(previous.at(-1).x, open.cells.at(-1).x)
-        for (let i = 0; i < open.window; i++) close(previous[i].x, open.cells[i].x)
     }
 })
 
-test('AvatarGroup 箭头只让出部分头像时，展开末帧和横滚后收拢首帧均为完整不透明度', () => {
-    for (const gap of [0, 8, 16]) {
-        const opts = { size: 48, limit: 4, gap, width: 48 + (48 + gap) * 5 + 4, showCollapse: true }
-        const closed = layout(12, opts)
-        const open = layout(12, { ...opts, expanded: true })
-        const forward = planFold(closed, open, 0)
-        close(foldPose(forward, foldFrame(forward, 1), 5).opacity, 1)
-        assert.ok(foldPose(forward, foldFrame(forward, .975), 5).opacity > .99)
-        const backward = planFold(open, closed, open.pitch - 2)
-        close(foldPose(backward, foldFrame(backward, 0), 6).opacity, 1)
-        const mid = foldFrame(backward, .04)
-        const reverse = planFold(closed, open, 0, mid)
-        close(foldPose(reverse, foldFrame(reverse, 0), 6).opacity, foldPose(backward, mid, 6).opacity)
-    }
-})
-
-test('AvatarGroup 滚到队尾再删人，只有成员补偿滚动偏移，按钮从原位接续', () => {
-    const opts = { limit: 5, showCollapse: true, expanded: true, size: 48 }
-    const before = layout(12, opts)
-    const after = layout(8, opts)
-    const offset = (before.track - before.port) - (after.track - after.port)
-    assert.ok(offset > 0)
-    const moves = planMoves(before.cells, after, offset)
-    close(moves[0].from.x, before.cells[0].x - offset)
-    close(moves.find(m => m.cell.id === 'more').from.x, before.cells.at(-1).x)
-})
-
-test('AvatarGroup 横滚时只移动成员，收拢和快速反向继承已显示的位置和箭头', () => {
-    const closed = layout(12, foldOptions)
-    const open = layout(12, { ...foldOptions, expanded: true })
-    for (const offset of [0, 2.5 * open.pitch, open.track - open.port]) {
-        const plan = planFold(open, closed, offset)
-        const start = foldFrame(plan, 0)
-        close(foldPose(plan, start, plan.rows.length - 1).x, open.cells.at(-1).x)
-        for (let i = 0; i < plan.rows.length - 1; i++) {
-            close(foldPose(plan, start, i).x, open.cells[i].x - offset)
-        }
-        const partial = foldFrame(plan, .32)
-        const reverse = planFold(closed, open, 0, partial)
-        const resumed = foldFrame(reverse, 0)
-        close(resumed.arrow, partial.arrow)
-        reverse.rows.forEach((cell, i) => {
-            const old = plan.rows.findIndex(x => x.id === cell.id)
-            assert.deepEqual(foldPose(reverse, resumed, i), foldPose(plan, partial, old))
-        })
-    }
-})
-
-test('AvatarGroup 长队收拢只保留首尾和过渡区，非整格滚动及中途折返不换人', () => {
+test('AvatarGroup 长队收拢只绑定首屏和可见区域，非整格滚动、途中折返均连续', () => {
     const members = membersOf(Array.from({ length: 1000 }, (_, i) => ({ key: 'user-' + i })))
     for (const width of [195, 264, 345.5, 375]) for (const gap of [-6, 0, 8]) for (const limit of [1, 5, 10]) {
         const opts = { ...options, width, gap, limit, size: 48, showCollapse: true }
         const closed = layoutGroup(members, opts)
         const opened = layoutGroup(members, { ...opts, expanded: true })
-        for (const part of [.5, .873, 1]) {
+        const button = opened.cells.at(-1)
+        const page = Math.ceil(button.x / opened.pitch)
+        for (const part of [0, .5, .873, 1]) {
             const scroll = (opened.track - opened.port) * part
             const plan = planFold(opened, closed, scroll)
-            const page = Math.ceil(plan.span)
-            assert.ok(plan.rows.length <= Math.max(page, closed.memberCount) + 3 * page + 2)
-            const poses = (fold, frame) => new Map(fold.rows.map((cell, i) => [cell.id, foldPose(fold, frame, i)]))
-            const start = poses(plan, foldFrame(plan, 0))
+            assert.ok(plan.tracks.length <= Math.max(page, closed.memberCount) + page + 2)
+            const byId = new Map(plan.tracks.map(track => [track.cell.id, track]))
+            assert.equal(byId.size, plan.tracks.length)
             for (const cell of opened.cells) {
-                const x = cell.x - (cell.member ? scroll : 0)
-                if (x + opened.diameter <= 0 || (cell.member && x >= opened.cells.at(-1).x - .0001)) continue
-                close(start.get(cell.id).x, x)
-                close(start.get(cell.id).opacity, 1)
+                const x = cell.x - (cell.member ? scroll : buttonInset(opened, scroll))
+                if (x + opened.diameter <= 0 || (cell.member && x >= button.x - .0001)) continue
+                const first = byId.get(cell.id)
+                close(first.cell.x + first.dx, x)
+                close(first.opacity, 1)
             }
+            for (const cell of closed.cells) close(byId.get(cell.id).cell.x, cell.x)
             for (const t of [.08, .35, .7]) {
-                const frame = foldFrame(plan, t)
-                const previous = poses(plan, frame)
-                const back = planFold(closed, opened, 0, frame)
-                const resumed = poses(back, foldFrame(back, 0))
-                for (const [id, pose] of previous) {
-                    if (pose.opacity > 0 && pose.x + opened.diameter > 0) assert.deepEqual(resumed.get(id), pose)
-                }
+                const back = planFold(closed, opened, 0, plan, t)
+                close(back.arrow, 1 - t)
+                back.tracks.forEach((track, i) => {
+                    const old = plan.tracks[i]
+                    assert.equal(track.cell.id, old.cell.id)
+                    close(track.cell.x + track.dx, old.cell.x + old.dx * (1 - t))
+                    close(track.opacity, old.opacity * (1 - t) + old.endOpacity * t)
+                    if (track.cell.member) assert.equal(track.cell.leaving, track.endOpacity === 0)
+                })
             }
-            const end = poses(plan, foldFrame(plan, 1))
-            for (const cell of closed.cells) close(end.get(cell.id).x, cell.x)
         }
     }
 })
-
 // iOS Vapor 的模板引用能通过 getAttribute 读到 id，直接读节点属性会得到 undefined。
 function node(id = '') {
     const styles = {}
@@ -387,7 +343,7 @@ test('AvatarGroup 直接子项的间距与显式零值、切换到空 items、�
     await flush()
     assert.equal(a.ctx.dataMode.value, true)
     assert.equal(a.ctx.defaults.halfGap.value, 0)
-    assert.equal(a.ctx.height.value, 0)
+    assert.equal(a.ctx.layout.value.height, 0)
     assert.equal(a.engines() + b.engines(), 0)
 })
 
@@ -504,6 +460,93 @@ const previewProps = { items: people.slice(0, 7), size: 'small', focusOnPress: t
 const groupFile = mioSource('components/mio-avatar-group/mio-avatar-group.uvue')
 const web = new Set(['WEB'])
 
+test('AvatarGroup 同页反复挂卸只登记一次显隐和尺寸通知，重挂同步当前状态', async t => {
+    const original = globalThis.getCurrentPages
+    const page = {}, shown = ref(false), hooks = {}
+    globalThis.getCurrentPages = () => [page]
+    t.after(() => {
+        if (original) globalThis.getCurrentPages = original
+        else delete globalThis.getCurrentPages
+    })
+    const register = name => (fn, target) => {
+        assert.equal(target, page.vm.$)
+        assert.equal(hooks[name], undefined)
+        hooks[name] = fn
+    }
+    const avatarGroup = configNode(await loadComponent(mioSource('components/mio-avatar-group/mio-avatar-group.uvue', web), {
+        onPageHide: register('hide'), onPageShow: register('show'), onResize: register('resize')
+    }, web), { items: people })
+    const parent = {
+        setup() {
+            const instance = getCurrentInstance()
+            instance.appContext.config.globalProperties.$page = page
+            page.vm = instance.root.proxy
+            return () => shown.value ? avatarGroup.render() : null
+        }
+    }
+    mountConfigTree(t, () => h(parent))
+    let reads = 0
+    async function attach() {
+        shown.value = true
+        await nextTick()
+        avatarGroup.state.viewport.value = { async getBoundingClientRectAsync() { reads++; return { width: 264 } } }
+        await flush()
+    }
+    for (let i = 0; i < 30; i++) {
+        await attach()
+        shown.value = false
+        await nextTick()
+    }
+    hooks.resize()
+    hooks.hide()
+    await attach()
+    assert.equal(avatarGroup.state.ctx.hidden, true)
+    assert.equal(reads, 30)
+    hooks.show()
+    await flush()
+    assert.equal(reads, 31)
+    hooks.resize()
+    await flush()
+    assert.equal(reads, 32)
+    assert.equal(avatarGroup.state.ctx.hidden, false)
+})
+
+test('AvatarGroup 等值外壳不量测，观察尺寸与无观察能力的降级路径各只读取一次新宽度', async t => {
+    const original = globalThis.UniResizeObserver
+    t.after(() => {
+        if (original) globalThis.UniResizeObserver = original
+        else delete globalThis.UniResizeObserver
+    })
+    let notify, disconnected = 0
+    globalThis.UniResizeObserver = class {
+        constructor(callback) { notify = width => callback([{ contentRect: { width } }]) }
+        observe() {}
+        disconnect() { disconnected++ }
+    }
+    for (const targets of [web, new Set(['MP-WEIXIN'])]) {
+        const { ctx, props, box, unmount } = await setup(t, {
+            items: people, rootStyle: { width: '264px', marginLeft: '0px' }
+        }, {}, targets)
+        let reads = 0
+        ctx.viewport.value.getBoundingClientRectAsync = async () => { reads++; return box }
+        for (let i = 0; i < 10; i++) {
+            props.rootStyle = [{ marginLeft: '0px' }, { width: '264px' }]
+            await flush()
+        }
+        if (targets === web) notify(box.width)
+        await flush()
+        assert.equal(reads, 0)
+        box.width = 260
+        props.rootStyle = { width: '260px' }
+        await flush()
+        if (targets === web) { notify(box.width); await flush(); notify(box.width); await flush() }
+        assert.equal(ctx.width.value, 260)
+        assert.equal(reads, 1)
+        unmount()
+    }
+    assert.equal(disconnected, 1)
+})
+
 // 计数头像通过默认作用域插槽提供颜色，不能把 mio-avatar 当成普通元素编译。
 function groupView(descriptor, state) {
     const render = compile(descriptor.template.content, { comments: false, isCustomElement: tag => tag !== 'mio-avatar' })
@@ -583,16 +626,14 @@ test('AvatarGroup 五端都保留触摸和点击，App 不下发 Web 属性，�
         const arrow = trigger.style
         const limit = parseFloat(clip.style.width)
         close(limit, parseFloat(arrow.left) + parseFloat(arrow.width) / 2)
-        close(state.layout.value.width - limit - parseFloat(arrow.width) / 2, 0)
-        const tail = find(opened, 'mio-avatar-group-tail')
-        assert.equal(tail['aria-hidden'], targets.has('APP') ? undefined : true)
-        assert.equal(tail.tabindex, platform === 'WEB' ? -1 : undefined)
+        close(limit, state.layout.value.port)
+        assert.equal(find(opened, 'mio-avatar-group-tail'), undefined)
         state.onScroll({ detail: { scrollLeft: state.layout.value.track - state.layout.value.port } })
         const { tree: last } = await draw()
-        assert.equal(find(last, 'control')['aria-hidden'], targets.has('APP') ? undefined : true)
-        assert.equal(find(last, 'mio-avatar-group-tail')['aria-hidden'], targets.has('APP') ? undefined : false)
-        assert.equal(find(last, 'mio-avatar-group-tail').tabindex, platform === 'WEB' ? 0 : undefined)
-        assert.equal(find(last, 'control').tabindex, platform === 'WEB' ? -1 : undefined)
+        assert.equal(find(last, 'control')['aria-hidden'], targets.has('APP') ? undefined : false)
+        assert.equal(find(last, 'mio-avatar-group-tail'), undefined)
+        assert.equal(find(last, 'control').tabindex, platform === 'WEB' ? 0 : undefined)
+        close(parseFloat(find(last, 'control').style.left), parseFloat(arrow.left))
     }
 })
 
@@ -628,14 +669,17 @@ test('AvatarGroup 点按昵称显示期间隐藏的计数区只结束预览，�
     }
 })
 
-test('AvatarGroup 缩短名单后点到正在退场的计数项，不提交点击也不留下等待中的手势', async t => {
+test('AvatarGroup 计数项带旧数字淡出，迟到事件不提交也不占用下一次手势', async t => {
     const { state, ctx, props, events, box, advance, frames } = await setup(t, {
         ...previewProps, expandable: true, max: 5
     }, {}, web)
+    const leaving = state.buttonCell.value
+    const oldText = state.counterText.value
     props.items = people.slice(0, 4)
     await flush()
-    const leaving = state.buttonCell.value
-    assert.equal(leaving.id, 'more')
+    assert.equal(state.buttonCell.value.leaving, true)
+    assert.equal(state.counterText.value, oldText)
+    state.click(state.buttonCell.value)
     assert.equal(ctx.layout.value.overflow, 0)
     const point = touch(box.left + leaving.x + 24, box.top + leaving.y + 24)
     state.markCell(leaving)
@@ -644,6 +688,7 @@ test('AvatarGroup 缩短名单后点到正在退场的计数项，不提交点�
     state.click(leaving)
     advance(600)
     await flush()
+    assert.equal(state.buttonCell.value, undefined)
     assert.equal(state.tracking.value, false)
     assert.equal(frames.size, 0)
     assert.deepEqual(events, [])
@@ -724,43 +769,49 @@ test('AvatarGroup 展开按住看昵称，长按松手后补发的点击不触�
     assert.deepEqual(events.map(([e]) => e), ['focus-change', 'focus-change', 'focus-change', 'focus-change', 'click-item'])
 })
 
-test('AvatarGroup 原生横滚只更新位置和投影，抵达队尾后才由轨道内按钮接管', async t => {
+test('AvatarGroup 队首至队尾收拢按钮保持原位，阴影独立淡出，仅越界时跟随', async t => {
     const { ctx, state, events, hide } = await setup(t, {
         items: people.slice(0, 12), max: 5, expanded: true, expandable: true, avatarProps: { shape: 'rounded' }
     }, {}, web)
     const l = ctx.layout.value, end = l.track - l.port
-    const track = state.trackStyle.value, fixed = state.buttonStyle.value
+    const track = state.trackStyle.value, floating = state.buttonStyle.value
+    const resting = parseFloat(floating.left)
+    const x = () => parseFloat(state.buttonStyle.value.left)
+    const center = () => close(parseFloat(state.clipStyle.value.width), x() + l.diameter / 2)
     const scroll = left => state.onScroll({ detail: { scrollLeft: left } })
-    assert.ok(state.nativeScroll.value && state.hasTail.value && !state.showTail.value)
+    assert.ok(state.nativeScroll.value)
     assert.equal(state.shadowStyle.value.opacity, 1)
     close(parseFloat(track.width) - parseFloat(state.scrollStyle.value.width), end)
-    close(parseFloat(state.tailStyle.value.left) - end, parseFloat(fixed.left))
-    close(parseFloat(state.tailStyle.value.top), parseFloat(fixed.top))
+    assert.ok(l.cells.at(-2).x + l.diameter - end <= resting)
+    close(resting, l.cells.at(-1).x)
+    center()
     assert.equal(state.shadowStyle.value.borderRadius, Math.round(l.diameter * .28) + 'px')
     assert.equal(track.transform, undefined)
     scroll(-22)
     close(ctx.scrollLeft, 0)
-    assert.equal(state.showTail.value, false)
-    scroll(end - l.pitch + l.diameter * .8)
+    scroll(end / 2)
+    assert.equal(state.buttonStyle.value, floating)
+    const gap = resting - (l.cells.at(-2).x + l.diameter - end)
+    scroll(end - gap - l.diameter * .2)
     assert.ok(state.shadowStyle.value.opacity > 0 && state.shadowStyle.value.opacity < 1)
+    assert.equal(state.buttonStyle.value, floating)
+    center()
     scroll(end - .4)
-    assert.equal(state.showTail.value, true)
-    assert.equal(state.tailStyle.value.display, 'flex')
-    assert.equal(state.buttonStyle.value.display, 'none')
+    close(x(), resting)
     assert.equal(state.shadowStyle.value.opacity, 0)
-    close(parseFloat(state.clipStyle.value.width), l.width)
+    close(parseFloat(state.clipStyle.value.width), l.port)
     scroll(end + 18)
-    assert.equal(state.showTail.value, true)
+    close(x(), resting - Math.min(4.5, l.diameter * .11))
+    center()
     close(ctx.scrollLeft, end)
     close(state.scroll.overshoot, 18)
+    scroll(end)
+    close(x(), resting)
     scroll(end - l.pitch)
-    assert.equal(state.showTail.value, false)
     assert.equal(state.shadowStyle.value.opacity, 1)
-    close(parseFloat(state.clipStyle.value.width), l.port)
+    center()
     assert.equal(state.trackStyle.value, track)
-    assert.deepEqual(state.buttonStyle.value, fixed)
-    assert.equal(state.tailStyle.value.display, 'none')
-    assert.equal(state.buttonStyle.value.display, 'flex')
+    assert.deepEqual(state.buttonStyle.value, floating)
     close(state.scrollTarget.value, 0)
     state.touchStart(touch(160, 120))
     const drag = touch(80, 120)
@@ -776,7 +827,28 @@ test('AvatarGroup 原生横滚只更新位置和投影，抵达队尾后才由�
     close(ctx.scrollLeft, end)
 })
 
-test('AvatarGroup 队尾按钮接续收拢，忽略迟到滚动，重开时复位到队首', async t => {
+test('AvatarGroup 48px 头像、8px 间距连续横拖和释放后收拢入口不向右跳', async t => {
+    const { state, ctx, box, frames } = await setup(t, {
+        items: people.slice(0, 12), size: 'small', gap: 8, max: 4, expanded: true, expandable: true, focusOnPress: true
+    }, { item() {} })
+    box.width = 348
+    await state.refresh()
+    await flush()
+    const layout = ctx.layout.value, end = layout.track - layout.port
+    const start = parseFloat(state.buttonStyle.value.left)
+    close(start, 348 - 48 - 5.28)
+    close(start - (layout.cells.at(-2).x - end + 48), 8)
+    for (const over of [-end, -30, -20, -8, -1, 0, 4, 12, 80, 16, 2, 0, -20, 0]) {
+        state.onScroll({ detail: { scrollLeft: end + over } })
+        const x = parseFloat(state.buttonStyle.value.left)
+        close(x, start - Math.max(0, Math.min(5.28, over * .25)))
+        close(parseFloat(state.clipStyle.value.width), x + 24)
+        assert.ok(x <= start)
+    }
+    assert.equal(frames.size, 0)
+})
+
+test('AvatarGroup 队尾收拢从成员和箭头的实际回弹位置开始，忽略迟到滚动，重开时复位到队首', async t => {
     const { state, ctx, advance, props, sync } = await setup(t, {
         items: people.slice(0, 12), size: 'small', max: 4, expanded: true, expandable: true
     })
@@ -784,13 +856,12 @@ test('AvatarGroup 队尾按钮接续收拢，忽略迟到滚动，重开时复�
     const opened = ctx.layout.value
     const end = opened.track - opened.port
     state.onScroll({ detail: { scrollLeft: end + 12 } })
-    assert.equal(state.showTail.value, true)
     props.expanded = false
     await nextTick()
     assert.equal(state.nativeScroll.value, false)
-    assert.equal(state.showTail.value, false)
-    close(ctx.origins.value.get('more').x, opened.cells.at(-1).x - 12)
-    close(ctx.origins.value.get('n:11').x, opened.cells[11].x - end - 12)
+    const [last, fixed] = ctx.fold.value.tracks.slice(-2)
+    close(fixed.cell.x + fixed.dx, opened.cells.at(-1).x - 3)
+    close(last.cell.x + last.dx, opened.cells[11].x - end - 12)
     state.onScroll({ detail: { scrollLeft: end } })
     close(ctx.scrollLeft, 0)
     advance(480)
@@ -802,16 +873,16 @@ test('AvatarGroup 队尾按钮接续收拢，忽略迟到滚动，重开时复�
     advance(480)
     await flush()
     assert.equal(state.nativeScroll.value, true)
-    assert.equal(state.showTail.value, false)
     assert.equal(state.shadowStyle.value.opacity, 1)
     close(ctx.scrollLeft, 0)
 })
 
-test('AvatarGroup 从长队队尾收回，绑定和样式写入受视口约束，反向及卸载清除离场节点', async t => {
+test('AvatarGroup 队尾收拢的绑定和样式写入受视口约束，反向和卸载后没有残留任务', async t => {
     for (const length of [50, 100, 1000]) {
         const items = Array.from({ length }, (_, key) => ({ key, label: String(key) }))
-        const { state, ctx, props, frames, advance, unmount } = await setup(t, {
-            items, max: 5, size: 48, expandable: true, expanded: true, stackOrder: length === 50 ? 'left' : 'right'
+        const { state, ctx, props, frames, advance, events, unmount } = await setup(t, {
+            items, max: 5, size: 48, expandable: true, expanded: true, previewTrigger: 'click',
+            stackOrder: length === 50 ? 'left' : 'right'
         })
         const open = ctx.layout.value
         ctx.arrow.value = node()
@@ -836,7 +907,7 @@ test('AvatarGroup 从长队队尾收回，绑定和样式写入受视口约束�
         }
         checkLayers()
         const tailX = () => state.memberRows.value.at(-1).x + shiftX(last)
-        close(tailX(), open.cells.at(-1).x - open.pitch)
+        close(tailX(), open.width - open.diameter - open.pitch)
         writes = 0
         advance(40)
         assert.ok(writes > 0 && writes < 42)
@@ -844,12 +915,19 @@ test('AvatarGroup 从长队队尾收回，绑定和样式写入受视口约束�
         props.expanded = true
         await flush()
         close(tailX(), x)
+        const leaving = state.memberRows.value.at(-1)
+        assert.equal(leaving.leaving, true)
+        state.click(leaving)
+        assert.deepEqual(events, [])
         props.items = props.items.map(m => ({ ...m, label: '更新' + m.key }))
         await flush()
         assert.equal(state.memberRows.value.at(-1).member.label, '更新' + (length - 1))
         checkLayers()
         advance(500)
         assert.equal(state.memberRows.value.length, length)
+        state.click(leaving)
+        assert.deepEqual(events, [])
+        assert.equal(ctx.focused.value, null)
         close(shiftX(last), 0)
         close(Number(last.styles.opacity), 1)
         assert.equal(ctx.scrollLeft, 0)
@@ -866,7 +944,6 @@ test('AvatarGroup 同屏短队和网格只有一个入口，不模拟橡皮筋�
         const { state, ctx } = await setup(t, {
             items: people.slice(0, 3), mode, size: 'small', max: 2, expandable: true, expanded: true
         })
-        assert.equal(state.hasTail.value, false)
         assert.equal(state.nativeScroll.value, false)
         assert.equal(state.shadowStyle.value.opacity, 0)
         state.touchStart(touch(150, 140))
@@ -1179,112 +1256,80 @@ test('AvatarGroup 稳定 ID 与成员 key 一致，含特殊字符的字符串�
     assert.deepEqual(membersOf(keys.reverse().map(key => ({ key }))).map(ctx.nodeId), ids.reverse())
 })
 
-test('AvatarGroup iOS Vapor 反序 refs、滚到末尾、快速折返和离页后，第五人和同一个计数按钮保持可见', async () => {
-    const ctx = createAvatarGroupContext({})
-    const { clock, advance, frames } = frameClock()
-    const motion = createAvatarGroupMotion(ctx, () => createMotionEngine({ driver: 'script' }, undefined, clock))
-    const closed = layout(12, foldOptions), open = layout(12, { ...foldOptions, expanded: true })
-    const members = open.cells.filter(c => c.member).map(c => node(ctx.nodeId(c)))
-    const button = ctx.control.value = node()
+test('AvatarGroup iOS Vapor 反序 refs 仍按稳定 ID 绑定，快速折返与离页还原成员和按钮', async t => {
+    const { ctx, state, props, advance, frames, hide } = await setup(t, {
+        items: people.slice(0, 12), max: 5, expanded: true, expandable: true
+    })
+    const open = ctx.layout.value
+    ctx.nodes.value.reverse()
+    const fifth = ctx.nodes.value.find(el => el.getAttribute('id') === ctx.nodeId(open.cells[4]))
+    const button = ctx.control.value
     const icon = ctx.arrow.value = node()
-    const fifth = members[4]
-    const change = async (next, prev) => {
-        motion.transitionTo(next, prev)
-        ctx.nodes.value = members.slice(0, ctx.rows.value.length - 1).reverse()
-        await nextTick()
-    }
-    const buttonX = () => ctx.rows.value.at(-1).x + shiftX(button)
-    motion.settle(closed)
-    await change(open, closed)
+    const change = async expanded => { props.expanded = expanded; await flush() }
+    const buttonX = () => parseFloat(state.buttonStyle.value.left) + shiftX(button)
+    await change(false)
+    advance(400)
+    const closed = ctx.layout.value
+    await change(true)
     close(buttonX(), closed.cells.at(-1).x)
+    assert.equal(state.buttonStyle.value.transform, undefined)
+    assert.ok(state.cellStyles.value.every(style => style.transform === undefined))
     assert.equal(ctx.folding.value, true)
-    assert.equal(Number(fifth.styles.opacity), 0)
+    close(Number(fifth.styles.opacity), 0)
     advance(125)
-    assert.ok(buttonX() > closed.cells.at(-1).x && buttonX() < open.cells.at(-1).x)
-    assert.ok(Number(fifth.styles.opacity) > 0)
-    assert.ok(shiftX(members[0]) > shiftX(members[3]))
     const halfway = buttonX()
-    await change(closed, open)
+    assert.ok(halfway > closed.cells.at(-1).x && halfway < open.cells.at(-1).x)
+    assert.ok(Number(fifth.styles.opacity) > 0)
+    await change(false)
     close(buttonX(), halfway)
     advance(60)
     const reversing = buttonX()
-    await change(open, closed)
+    await change(true)
     close(buttonX(), reversing)
+    advance(210)
+    assert.ok(buttonX() > open.cells.at(-1).x - buttonInset(open, 0))
+    assert.ok(buttonX() < open.width - open.diameter + 5)
+    close(Number(icon.styles.opacity), 1)
+    close(Number(fifth.styles.opacity), 1)
     advance(600)
     assert.equal(ctx.folding.value, false)
     assert.equal(ctx.rows.value.length, 13)
-    assert.equal(Number(fifth.styles.opacity), 1)
-    assert.equal(Number(icon.styles.opacity), 1)
+    close(Number(fifth.styles.opacity), 1)
+    close(Number(icon.styles.opacity), 1)
     close(shiftX(fifth), 0)
     for (const scroll of [open.track - open.port, open.pitch * 2.5, 0]) {
         ctx.scrollLeft = scroll
-        await change(closed, open)
-        close(buttonX(), open.cells.at(-1).x)
-        close(shiftX(fifth), -scroll)
-        advance(550)
+        await change(false)
+        close(buttonX(), open.cells.at(-1).x - buttonInset(open, scroll))
+        advance(500)
         assert.equal(ctx.rows.value.length, 5)
         assert.equal(ctx.rows.value.at(-1).id, 'more')
-        assert.equal(Number(button.styles.opacity), 1)
+        close(Number(button.styles.opacity), 1)
         close(buttonX(), closed.cells.at(-1).x)
-        await change(open, closed)
-        advance(520)
-        assert.equal(Number(fifth.styles.opacity), 1)
+        await change(true)
+        advance(500)
+        close(Number(fifth.styles.opacity), 1)
         close(shiftX(fifth), 0)
     }
-    await change(closed, open)
-    advance(150)
-    motion.settle(closed)
+    await change(false)
+    advance(100)
+    hide()
     assert.equal(ctx.rows.value.length, 5)
-    assert.equal(Number(button.styles.opacity), 1)
+    close(Number(button.styles.opacity), 1)
     assert.equal(frames.size, 0)
-    motion.dispose()
 })
 
-test('AvatarGroup iOS Vapor 在中间增删成员，按 ID 找到最后挂载的节点并播放中间帧', async () => {
-    const ctx = createAvatarGroupContext({})
-    const { clock, advance, frames } = frameClock()
-    const motion = createAvatarGroupMotion(ctx, () => createMotionEngine({ driver: 'script' }, undefined, clock))
-    const opts = { ...options, size: 48, width: 380 }
-    const before = layout(5, opts)
-    const after = layoutGroup(membersOf([people[0], people[1], people[6], ...people.slice(2, 5)]), opts)
-    const existing = before.cells.map(cell => node(ctx.nodeId(cell)))
-    const inserted = node(ctx.nodeId(after.cells[2]))
-    ctx.nodes.value = [...existing, inserted]
-    motion.settle(before)
-    for (const [next, prev] of [[after, before], [before, after]]) {
-        motion.transitionTo(next, prev)
-        await nextTick()
-        advance(120)
-        const opacity = Number(inserted.styles.opacity)
-        assert.ok(opacity > 0 && opacity < 1)
-        assert.ok(existing.every(el => Number(el.styles.opacity) === 1))
-        assert.notEqual(shiftX(existing[0]), 0)
-        advance(300)
-        assert.deepEqual(ctx.rows.value, next.cells)
-        assert.equal(frames.size, 0)
-    }
-    motion.dispose()
-})
-
-test('AvatarGroup 缺失、重复或过时节点直接落位，不允许按下标误绑', async () => {
-    const closed = layout(12, foldOptions), open = layout(12, { ...foldOptions, expanded: true })
+test('AvatarGroup 缺失、重复或过时节点直接落位，不允许按下标误绑', async t => {
     for (const bad of ['', 'stale', 'duplicate']) {
-        const ctx = createAvatarGroupContext({})
-        let calls = 0
-        const motion = createAvatarGroupMotion(ctx, () => { calls++; return createMotionEngine({ driver: 'script' }) })
-        const refs = open.cells.slice(0, open.window).map(c => node(ctx.nodeId(c)))
-        refs[4] = node(bad === 'duplicate' ? ctx.nodeId(open.cells[0]) : bad)
-        ctx.nodes.value = refs
-        ctx.control.value = node()
+        const {ctx, props, engines} = await setup(t, {items:people.slice(0,12), max:5, expandable:true, expanded:true})
         ctx.arrow.value = node()
-        motion.settle(closed)
-        motion.transitionTo(open, closed)
-        await nextTick()
+        ctx.nodes.value[1] = node(bad === 'duplicate' ? ctx.nodeId(ctx.rows.value[0]) : bad)
+        props.expanded = false
+        await flush()
         assert.equal(ctx.folding.value, false)
-        assert.equal(ctx.rows.value.length, 13)
-        assert.equal(calls, 0)
-        assert.ok(refs.every(ref => ref.styles.opacity === undefined))
-        motion.dispose()
+        assert.equal(ctx.rows.value.length, 5)
+        assert.equal(engines(), 0)
+        assert.ok(ctx.nodes.value.every(ref => ref.styles.opacity === undefined))
     }
 })
 
@@ -1503,52 +1548,236 @@ test('AvatarGroup 离页后忽略迟到量测，键盘预览与卸载收尾互�
     assert.equal(frames.size, 0)
 })
 
-test('AvatarGroup 退出中重新加入同一 key 复用运动起点，旧回调不清理新节点', async () => {
-    const ctx = createAvatarGroupContext({})
-    const { clock, advance, frames } = frameClock()
-    const motion = createAvatarGroupMotion(ctx, () => createMotionEngine({ driver: 'script' }, undefined, clock))
-    const full = layout(5), part = layout(4)
-    ctx.nodes.value = full.cells.map(c => node(ctx.nodeId(c))).reverse()
-    const last = ctx.nodes.value[0]
-    motion.settle(full)
-    motion.transitionTo(part, full)
-    await nextTick()
-    advance(100)
-    const opacity = Number(last.styles.opacity)
-    assert.ok(opacity < 1 && opacity > 0)
-    const position = shiftX(last)
-    assert.ok(position > 0)
-    motion.transitionTo(full, part)
-    close(Number(last.styles.opacity), opacity)
-    close(ctx.origins.value.get(full.cells[4].id).x, full.cells[4].x + position)
-    close(ctx.origins.value.get(full.cells[4].id).opacity, opacity)
-    await nextTick()
-    close(shiftX(last), position)
-    close(Number(last.styles.opacity), opacity)
-    advance(400)
-    assert.deepEqual(ctx.rows.value.map(cell => cell.id), full.cells.map(cell => cell.id))
-    assert.equal(Number(last.styles.opacity), 1)
-    assert.equal(ctx.origins.value, null)
-    motion.dispose()
+test('AvatarGroup 队尾收拢时前排沿当前屏的格子接手，弹簧越过终点再反向也不会出现负透明度', () => {
+    for (const limit of [2, 5]) {
+        const opts = { size: 48, width: 319, limit, showCollapse: true }
+        const opened = layout(12, { ...opts, expanded: true })
+        const closed = layout(12, opts)
+        const out = planFold(opened, closed, opened.track - opened.port)
+        const incoming = out.tracks.filter(t => t.cell.member && t.endOpacity)
+        const outgoing = out.tracks.filter(t => t.cell.member && t.opacity)
+        assert.equal(incoming.length, closed.memberCount)
+        for (const [i, t] of incoming.entries()) {
+            close(t.cell.x + t.dx, outgoing[i].cell.x + outgoing[i].dx)
+            close(t.cell.x, outgoing[i].cell.x)
+        }
+        const reverse = planFold(closed, opened, 0, out, 1.04)
+        close(reverse.arrow, 0)
+        reverse.tracks.forEach((t, i) => {
+            const previous = out.tracks[i]
+            close(t.cell.x + t.dx, previous.cell.x - previous.dx * .04)
+            close(t.opacity, previous.endOpacity)
+        })
+    }
+})
+
+test('AvatarGroup 插入、撤销、同键回填接续当前位移和缩放，离场成员不响应点击', async t => {
+    const { ctx, state, props, advance, sync, events, frames } = await setup(t, {
+        items: people.slice(0, 4), size: 48, max: 5, expandable: true
+    })
+    const paint = async () => { await nextTick(); sync(); await flush() }
+    const nodeFor = key => ctx.nodes.value.find(el => el.getAttribute('id') === ctx.nodeId({ id: 'n:' + key }))
+    const x = key => state.memberRows.value.find(c => c.member.key === key).x + shiftX(nodeFor(key))
+    const start = x(0)
+    props.items.splice(2, 0, people[4])
+    await paint()
+    assert.ok(ctx.change.value)
+    assert.equal(ctx.folding.value, false)
+    assert.ok(state.cellStyles.value.every(s => s.transform === undefined))
+    close(x(0), start)
+    close(Number(nodeFor(4).styles.opacity), 0)
+    close(scaleX(nodeFor(4)), .78)
+    advance(64)
+    const partial = x(0), alpha = Number(nodeFor(4).styles.opacity), scale = scaleX(nodeFor(4))
+    assert.ok(partial < start && partial > ctx.layout.value.cells[0].x)
+    assert.ok(alpha > 0 && alpha < 1 && scale > .78 && scale < 1)
+    props.items.splice(2, 1)
+    await paint()
+    close(x(0), partial)
+    close(scaleX(nodeFor(4)), scale)
+    close(Number(nodeFor(4).styles.opacity), alpha)
+    const exit = state.memberRows.value.at(-1)
+    assert.equal(exit.member.key, 4)
+    assert.equal(exit.leaving, true)
+    state.click(exit)
+    assert.deepEqual(events, [])
+    advance(54)
+    const smaller = scaleX(nodeFor(4))
+    assert.ok(smaller < scale)
+    props.items.push({ ...people[4], label: '回来了' })
+    await paint()
+    close(scaleX(nodeFor(4)), smaller)
+    assert.equal(state.memberRows.value.length, 5)
+    assert.equal(state.memberRows.value.at(-1).member.label, '回来了')
+    state.click(exit)
+    assert.deepEqual(events, [])
+    advance(500)
+    assert.equal(ctx.change.value, null)
+    assert.equal(ctx.rows.value, ctx.layout.value.cells)
+    close(scaleX(nodeFor(4)), 1)
+    close(shiftX(nodeFor(4)), 0)
+    close(Number(nodeFor(4).styles.opacity), 1)
     assert.equal(frames.size, 0)
 })
 
-test('AvatarGroup 缩放窗口时接回正在退出的成员，不保留透明度和偏移', async () => {
-    const ctx = createAvatarGroupContext({})
-    const { clock, advance, frames } = frameClock()
-    const motion = createAvatarGroupMotion(ctx, () => createMotionEngine({ driver: 'script' }, undefined, clock))
-    const full = layout(5), part = layout(4)
-    ctx.nodes.value = full.cells.map(c => node(ctx.nodeId(c)))
-    motion.settle(full)
-    motion.transitionTo(part, full)
+test('AvatarGroup 自适应增删跨过计数阈值时保留旧直径和圆心，回填途中也不跳变', async t => {
+    const { ctx, props, sync, advance } = await setup(t, {
+        items: people.slice(0, 5), max: 5, expandable: true
+    })
+    const pose = () => {
+        const { cells, diameter } = ctx.layout.value
+        const el = ctx.nodes.value[0]
+        return { x: cells[0].x + diameter / 2 + shiftX(el), d: diameter * scaleX(el) }
+    }
+    const start = pose()
+    props.items.push(people[5])
     await nextTick()
-    advance(120)
-    motion.transitionTo(layout(5, { width: 319 }), part)
-    const styles = ctx.nodes.value.at(-1).styles
-    assert.equal(Number(styles.opacity), 1)
-    assert.match(styles.transform, /scale\(1, 1\)/)
+    sync()
+    await flush()
+    assert.ok(ctx.layout.value.diameter < start.d)
+    close(pose().x, start.x)
+    close(pose().d, start.d)
+    advance(65)
+    const mid = pose()
+    assert.ok(mid.d < start.d && mid.d > ctx.layout.value.diameter)
+    props.items.pop()
+    await nextTick()
+    sync()
+    await flush()
+    close(pose().x, mid.x)
+    close(pose().d, mid.d)
+    advance(400)
+    close(pose().x, start.x)
+    close(pose().d, start.d)
+})
+
+test('AvatarGroup 跨越计数阈值只留一轮退场，多次快速增删和切页不积累节点或时钟', async t => {
+    const { ctx, state, props, advance, sync, frames, hide } = await setup(t, {
+        items: people.slice(0, 5), size: 48, max: 5, expandable: true
+    })
+    for (let i = 0; i < 20; i++) {
+        props.items = people.slice(0, i % 2 ? 5 : 6)
+        await nextTick()
+        sync()
+        await flush()
+        assert.equal(state.counterText.value, '+2')
+        assert.equal(state.buttonCell.value.leaving === true, i % 2 === 1)
+        assert.equal(ctx.rows.value.length, 6)
+        assert.equal(new Set(ctx.rows.value.map(c => c.id)).size, 6)
+        assert.equal(ctx.rows.value.filter(c => c.leaving).length, 1)
+        assert.equal(frames.size, 1)
+        advance(45)
+    }
+    hide()
+    assert.equal(ctx.change.value, null)
+    assert.equal(ctx.rows.value.length, 5)
+    assert.equal(state.buttonCell.value, undefined)
     assert.equal(frames.size, 0)
-    motion.dispose()
+    for (const node of ctx.nodes.value) {
+        close(shiftX(node), 0)
+        close(scaleX(node), 1)
+        close(Number(node.styles.opacity ?? 1), 1)
+    }
+})
+
+test('AvatarGroup 网格插入跨行补位，末行退出前有绘制空间，批量换新不过量创建场景', async t => {
+    const { ctx, state, props, advance, sync, frames } = await setup(t, {
+        items: people.slice(0, 4), mode: 'grid', size: 48, columns: 4
+    })
+    const paint = async () => { await nextTick(); sync(); await flush() }
+    const old = ctx.layout.value.cells[3]
+    props.items.unshift(people[4])
+    await paint()
+    const last = ctx.change.value.tracks.get(old.id)
+    close(last.cell.x + last.dx, old.x)
+    close(last.cell.y + last.dy, old.y)
+    assert.ok(last.dy < 0)
+    advance(400)
+    const height = state.viewportStyle.value.height
+    props.items.pop()
+    await paint()
+    assert.equal(state.viewportStyle.value.height, height)
+    assert.equal(state.memberRows.value.at(-1).leaving, true)
+    advance(400)
+    assert.equal(state.viewportStyle.value.height, '48px')
+    props.items = Array.from({length: 1000}, (_, key) => ({key}))
+    await paint()
+    assert.equal(ctx.change.value, null)
+    assert.equal(ctx.rows.value.length, 1000)
+    assert.equal(frames.size, 0)
+})
+
+test('AvatarGroup 千人横排增删只绑定视口附近的成员，继续横滚和聚焦时不遗留旧缩放', async t => {
+    const { ctx, state, props, advance, sync, frames } = await setup(t, {
+        items: Array.from({length: 1000}, (_, key) => ({key, label: String(key)})),
+        size: 48, max: 5, expandable: true, expanded: true, focusOnPress: true
+    })
+    state.onScroll({ detail: {scrollLeft: ctx.layout.value.pitch * 495} })
+    props.items.splice(497, 0, {key: 1001, label: '新成员'})
+    await nextTick()
+    sync()
+    await flush()
+    assert.ok(ctx.change.value.tracks.size > 0 && ctx.change.value.tracks.size < 10)
+    assert.equal(state.nativeScroll.value, true)
+    assert.equal(state.memberRows.value.length, 1001)
+    advance(70)
+    const cell = ctx.rows.value[497]
+    state.markCell(cell)
+    state.touchStart(touch(164, 150))
+    await flush()
+    assert.equal(ctx.focused.value.key, 1001)
+    assert.equal(ctx.change.value, null)
+    state.touchEnd(touch(164, 150), true)
+    advance(800)
+    close(scaleX(ctx.nodes.value[497]), 1)
+    close(Number(ctx.nodes.value[497].styles.opacity), 1)
+    assert.equal(frames.size, 0)
+})
+
+test('AvatarGroup 连续换人、换序和切换网格只挂最新名单，不创建补位动画', async t => {
+    for (const step of [1, 5]) {
+        const { ctx, state, props, advance, frames, engines } = await setup(t, {
+            items: people.slice(0, 5), size: 48, max: 5
+        })
+        for (let i = 1; i <= 20; i++) {
+            props.items = Array.from({ length: 5 }, (_, j) => ({ key: i * step + j }))
+            await nextTick()
+            assert.deepEqual(state.memberRows.value.map(c => c.member.key), props.items.map(item => item.key))
+            assert.equal(ctx.fold.value, null)
+            assert.equal(frames.size, 0)
+            advance(50)
+        }
+        for (const mode of ['grid', 'stack']) {
+            props.items.reverse()
+            props.mode = mode
+            await flush()
+            assert.equal(ctx.layout.value.grid, mode === 'grid')
+            assert.deepEqual(ctx.rows.value.map(c => c.member.key), props.items.map(m => m.key))
+        }
+        assert.equal(engines(), 0)
+    }
+})
+
+test('AvatarGroup 队尾删人后钳制滚动位置，短队、空组及同键回填最终只保留本人', async t => {
+    const { state, ctx, props, engines, frames, sync, advance } = await setup(t, {
+        items: people, size: 48, max: 4, expandable: true, expanded: true
+    })
+    state.onScroll({ detail: { scrollLeft: ctx.layout.value.track - ctx.layout.value.port } })
+    let expected = ctx.scrollLeft
+    for (const n of [12, 5, 1, 0, 1, 5]) {
+        props.items = people.slice(0, n)
+        await nextTick()
+        sync()
+        await flush()
+        assert.equal(state.memberRows.value.filter(c => !c.leaving).length, n)
+        assert.equal(ctx.layout.value.height, n ? 48 : 0)
+        expected = Math.min(expected, ctx.layout.value.track - ctx.layout.value.port)
+        close(ctx.scrollLeft, expected)
+        advance(400)
+        assert.equal(ctx.rows.value, ctx.layout.value.cells)
+        assert.equal(frames.size, 0)
+    }
+    assert.equal(engines(), 1)
 })
 
 test('AvatarGroup 装饰圈位于滚动内容的绘制区内，收展均不增加占位或改变命中原点', async t => {
@@ -1621,36 +1850,50 @@ test('AvatarGroup 的 item、tip、overflow 插槽读取原始成员、焦点、
     assert.match((await draw()).html, /more-4-7-48/)
 })
 
-test('AvatarGroup 队尾从右向左淡入、反向淡出，在新节点挂载前和离场结束后都不露出终态', async () => {
-    const ctx = createAvatarGroupContext({})
-    const { clock, advance } = frameClock()
-    const motion = createAvatarGroupMotion(ctx, () => createMotionEngine({ driver: 'script' }, undefined, clock))
-    const part = layout(4), full = layout(5)
-    ctx.nodes.value = full.cells.map(c => node(ctx.nodeId(c)))
-    const last = ctx.nodes.value.at(-1)
-    motion.settle(part)
-    motion.transitionTo(full, part)
-    const start = ctx.origins.value.get(full.cells.at(-1).id)
-    assert.equal(start.opacity, 0)
-    assert.ok(start.x > full.cells.at(-1).x)
-    await nextTick()
-    const offset = shiftX(last)
-    assert.ok(offset > 0)
-    advance(85)
-    assert.ok(shiftX(last) > 0 && shiftX(last) < offset)
-    assert.ok(Number(last.styles.opacity) > 0 && Number(last.styles.opacity) < 1)
-    advance(300)
-    close(shiftX(last), 0)
-    motion.transitionTo(part, full)
-    await nextTick()
-    advance(85)
-    assert.ok(shiftX(last) > 0 && shiftX(last) < offset)
-    assert.ok(Number(last.styles.opacity) > 0 && Number(last.styles.opacity) < 1)
-    advance(300)
-    close(shiftX(last), offset)
-    close(Number(last.styles.opacity), 0)
-    assert.deepEqual(ctx.rows.value, part.cells)
-    motion.dispose()
+test('AvatarGroup 千人折叠时改隐藏昵称不重新布局，可见成员原地改名同步气泡', async t => {
+    const items = Array.from({ length: 1000 }, (_, key) => ({ key, label: '甲' }))
+    const { state, props, ctx, advance } = await setup(t, { items, size: 48, focusOnPress: true, max: 5 })
+    ctx.tip.value = node()
+    state.keydown({ key: 'Home', preventDefault() {} })
+    advance(180)
+    const before = ctx.layout.value
+    const width = ctx.tipWidth.value
+    props.items[999].label = '隐藏成员'
+    await flush()
+    assert.equal(ctx.layout.value, before)
+    assert.equal(ctx.tipWidth.value, width)
+    props.items[0].label = '  新的昵称  '
+    await flush()
+    assert.equal(ctx.tipMember.value.label, '新的昵称')
+    assert.ok(ctx.tipWidth.value > width)
+    close(scaleX(ctx.nodes.value[0]), 1.34)
+})
+
+test('AvatarGroup 只更新隐藏人数时不打断正在滑看的昵称，改动可见顺序才取消', async t => {
+    const { ctx, state, events, props, advance } = await setup(t, {
+        ...previewProps, items: people.slice(0, 12), max: 5, expandable: true
+    })
+    ctx.tip.value = node()
+    const second = ctx.rows.value[1]
+    state.markCell(second)
+    state.touchStart(touch(second.x + 36, 146))
+    await flush()
+    advance(200)
+    for (const n of [13, 11, 12]) {
+        props.items = people.slice(0, n)
+        await flush()
+        assert.equal(state.counterText.value, '+' + (n - 4))
+        assert.equal(ctx.focused.value.key, 1)
+        assert.equal(ctx.tipMember.value.key, 1)
+        close(scaleX(ctx.nodes.value[1]), 1.34)
+    }
+    state.touchMove(touch(ctx.rows.value[2].x + 36, 146))
+    assert.equal(ctx.focused.value.key, 2)
+    props.items.reverse()
+    await flush()
+    assert.equal(ctx.focused.value, null)
+    state.touchEnd(touch(150, 146), false)
+    assert.deepEqual(events.map(([, value]) => value?.key ?? null), [1, 2, null])
 })
 
 test('Android AvatarGroup 按住成员即隐藏计数，折返、取消和回位中重按不闪回，计数仍能展开', async t => {
@@ -1717,6 +1960,31 @@ test('AvatarGroup 滑过最后一名时计数头像原地淡出，释放后恢�
     assert.deepEqual(events.map(e => e[0]), ['focus-change', 'focus-change', 'click-overflow', 'update:expanded'])
 })
 
+test('AvatarGroup 同时提供 focusOnPress 与名片时保留滑看和点按，显式 click 只允许点按', async t => {
+    for (const previewTrigger of [undefined, 'click']) {
+        const { ctx, state, box, panel, events } = await setup(t, {
+            ...previewProps, previewTrigger
+        }, { detail() {} })
+        const point = i => touch(box.left + ctx.rows.value[i].x + 24, box.top + ctx.rows.value[i].y + 24)
+        state.markCell(ctx.rows.value[0])
+        state.touchStart(point(0))
+        await flush()
+        state.touchMove(point(2))
+        assert.equal(ctx.focused.value?.key, previewTrigger ? undefined : 2)
+        state.touchEnd(point(2), false)
+        state.click(ctx.rows.value[2])
+        assert.equal(panel.active, null)
+        assert.equal(ctx.focused.value, null)
+        assert.deepEqual(events.map(([name, member]) => [name, member?.key ?? null]),
+            previewTrigger ? [] : [['focus-change', 2], ['focus-change', null]])
+        state.markCell(ctx.rows.value[1])
+        state.touchStart(point(1))
+        state.touchEnd(point(1), false)
+        state.click(ctx.rows.value[1])
+        assert.equal(panel.active.value.key, 1)
+    }
+})
+
 test('AvatarGroup 折叠时显式 click 且无详情，点按才切换昵称，横拖后松手不保留', async t => {
     const { state, ctx, events, box } = await setup(t, {
         items: people.slice(0, 5), size: 'small', previewTrigger: 'click', expandable: true, max: 4
@@ -1735,6 +2003,7 @@ test('AvatarGroup 折叠时显式 click 且无详情，点按才切换昵称，�
     state.touchStart(point(0))
     await flush()
     state.touchMove(point(2))
+    assert.equal(ctx.focused.value, null)
     state.touchEnd(point(2), false)
     assert.equal(ctx.focused.value, null)
     assert.deepEqual(events.filter(([e]) => e === 'click-item').map(([, m]) => m.key), [0, 1, 1])
@@ -1804,11 +2073,12 @@ test('AvatarGroup 详情跟随稳定 key，换序保留，关闭、删除或折�
     await flush()
     assert.match(await draw(), /detail-2-1-新昵称/)
     advance(90)
+    const removed = ctx.rows.value[1]
     props.items = props.items.filter(item => item.key !== 2)
     await flush()
     assert.doesNotMatch(await draw(), /detail-|selected-2-true/)
-    assert.ok(ctx.rows.value.find(c => c.id === 'n:2'))
-    state.click(ctx.rows.value.find(c => c.id === 'n:2'))
+    assert.equal(ctx.rows.value.find(c => c.id === 'n:2').leaving, true)
+    state.click(removed)
     assert.equal(events.length, 2)
     props.items = people.slice(0, 5)
     await flush()
@@ -1821,32 +2091,25 @@ test('AvatarGroup 详情跟随稳定 key，换序保留，关闭、删除或折�
     assert.equal(state.detailId.value, null)
 })
 
-test('AvatarGroup 移除最后一人时保留高度到淡出完成，从空列表加入也有起点', async () => {
-    const ctx = createAvatarGroupContext({})
-    const { clock, advance } = frameClock()
-    const motion = createAvatarGroupMotion(ctx, () => createMotionEngine({ driver: 'script' }, undefined, clock))
-    const one = layout(1), empty = layout(0)
-    const member = node(ctx.nodeId(one.cells[0]))
-    ctx.nodes.value = [member]
-    motion.settle(one)
-    motion.transitionTo(empty, one)
-    await nextTick()
-    advance(110)
-    assert.equal(ctx.height.value, one.height)
-    assert.ok(Number(member.styles.opacity) > 0 && Number(member.styles.opacity) < 1)
-    advance(400)
-    assert.equal(ctx.height.value, 0)
-    assert.equal(ctx.rows.value.length, 0)
-    motion.transitionTo(one, empty)
-    assert.equal(ctx.origins.value.get(one.cells[0].id).opacity, 0)
-    await nextTick()
-    advance(350)
-    close(Number(member.styles.opacity), 1)
-    close(shiftX(member), 0)
-    motion.dispose()
+test('AvatarGroup 名片打开时换序只移动选中位置，不重播放大或启动补位帧', async t => {
+    const { ctx, state, advance, props, panel, frames } = await setup(t, {
+        items: people.slice(0, 5), size: 48
+    }, { detail() {} })
+    const selected = ctx.nodes.value[2]
+    state.click(ctx.rows.value[2])
+    advance(200)
+    await flush()
+    props.items.unshift(props.items.pop())
+    await flush()
+    assert.equal(state.detailMember.value.index, 3)
+    assert.equal(state.detailMember.value.key, 2)
+    assert.equal(panel.refreshes, 1)
+    assert.equal(frames.size, 0)
+    close(scaleX(selected), 1.34)
+    close((await panel.active.readRect()).width, 48 * 1.34)
 })
 
-test('AvatarGroup 名片打开后直接改数组，头像从选中帧退场，名片保留原成员到关闭结束', async t => {
+test('AvatarGroup 删除选中头像时立即取消选中，头像淡出和名片关闭分别收尾', async t => {
     const { ctx, state, advance, props, panel } = await setup(t, {
         ...previewProps, items: people.slice(0, 12), expanded: true, expandable: true, max: 4
     }, { detail: () => null })
@@ -1864,19 +2127,19 @@ test('AvatarGroup 名片打开后直接改数组，头像从选中帧退场，�
     assert.ok(neighborX > 0)
     props.items = props.items.filter(p => p.key !== selected.member.key)
     await flush()
-    const pose = ctx.origins.value.get(selected.id)
-    close(pose.y, selected.y - 48 * .28)
-    close(pose.scale, 1.34)
-    close(ctx.origins.value.get(neighbor.id).x, neighbor.x + neighborX)
+    assert.equal(ctx.rows.value[1].id, neighbor.id)
+    assert.equal(ctx.rows.value.find(c => c.id === selected.id).leaving, true)
+    close(scaleX(target), 1.34)
+    assert.ok(ctx.change.value.tracks.get(selected.id).dy < 0)
+    close(shiftX(ctx.nodes.value[2]), ctx.layout.value.pitch)
     assert.equal(state.detailMember.value, null)
     assert.equal(state.detailContent.value.key, selected.member.key)
-    assert.match(target.styles.transform, /scale\(1\.34/)
-    advance(100)
-    assert.ok(Number(target.styles.opacity) > 0 && Number(target.styles.opacity) < 1)
-    advance(300)
+    assert.equal(ctx.fold.value, null)
     panel.active.onClosed()
     await nextTick()
     assert.equal(state.detailContent.value, null)
+    advance(400)
+    close(shiftX(ctx.nodes.value[2]), 0)
     assert.equal(ctx.rows.value.some(c => c.id === selected.id), false)
 })
 
@@ -1911,7 +2174,7 @@ test('AvatarGroup Vapor 卸载期间旧插槽可读取自己的成员，旧关�
     assert.equal(tip.item().key, 1)
 })
 
-test('AvatarGroup 长队回落中收拢不再扫描整组，反序节点也按队尾的当前姿态交接', async t => {
+test('AvatarGroup 长队回落中收拢不扫描整组，先结束聚焦再启动收展', async t => {
     for (const reverse of [false, true]) {
         const { state, ctx, advance, props, frames } = await setup(t, {
             items: Array.from({ length: 100 }, (_, key) => ({ key, text: String(key) })),
@@ -1937,91 +2200,71 @@ test('AvatarGroup 长队回落中收拢不再扫描整组，反序节点也按�
             element.getAttribute = name => { reads++; return get(name) }
         }
         props.expanded = false
-        // 下一轮 DOM 挂载前只读取刚才绑定的 Motion 值，不能按旧名单查找节点。
+        // 收展首帧不读取旧节点，聚焦回弹不再与收展叠加。
         await nextTick()
         assert.equal(reads, 0)
-        close(ctx.origins.value.get(selected.id).scale, scale)
-        close(ctx.origins.value.get('n:0').scale, 1)
+        assert.equal(ctx.focusAnimated.value, false)
+        assert.equal(ctx.tipMember.value, null)
         await flush()
-        close(scaleX(last), scale)
+        close(scaleX(last), 1)
         advance(500)
         assert.equal(ctx.rows.value.length, 5)
         assert.equal(frames.size, 0)
     }
 })
 
-test('AvatarGroup 点按后直接收拢再反向，成员从抬起位置连续回落', async t => {
-    const { state, ctx, advance, props } = await setup(t, {
-        ...previewProps, items: people.slice(0, 12), expanded: true, expandable: true, max: 4, previewTrigger: 'click'
-    })
-    ctx.tip.value = node()
-    ctx.arrow.value = node()
-    const selected = ctx.rows.value[1]
-    const target = ctx.nodes.value[1]
-    state.click(selected)
-    advance(180)
-    props.expanded = false
-    await flush()
-    close(ctx.origins.value.get(selected.id).scale, 1.34)
-    advance(65)
-    const scale = () => Number(target.styles.transform.match(/scale\(([^,]+)/)[1])
-    const midway = scale()
-    assert.ok(midway > 1 && midway < 1.34)
-    props.expanded = true
-    await flush()
-    close(scale(), midway)
-    advance(500)
-    close(scale(), 1)
-    close(shiftX(target), 0)
+test('AvatarGroup 展开途中增删、换序、切换网格或更改上限，立即结束过渡且旧回调不覆盖现状', async t => {
+    for (const change of ['add', 'remove', 'order', 'mode', 'max', 'width']) {
+        const { state, ctx, props, frames, advance, box } = await setup(t, {
+            items: people.slice(0, 12), size: 48, max: 5, expanded: true, expandable: true
+        })
+        ctx.arrow.value = node()
+        props.expanded = false
+        await flush()
+        advance(400)
+        props.expanded = true
+        await flush()
+        advance(60)
+        assert.ok(ctx.folding.value)
+        if (change === 'add') props.items.push(people[12])
+        if (change === 'remove') props.items.pop()
+        if (change === 'order') props.items.reverse()
+        if (change === 'mode') props.mode = 'grid'
+        if (change === 'max') { props.max = 2; props.expanded = false }
+        if (change === 'width') { box.width = 310; await state.refresh() }
+        await flush()
+        assert.equal(ctx.folding.value, false, change)
+        assert.equal(ctx.rows.value, ctx.layout.value.cells, change)
+        if (ctx.layout.value.expanded) close(Number(ctx.arrow.value.styles.opacity), 1)
+        assert.equal(frames.size, 0, change)
+        const current = ctx.rows.value
+        advance(800)
+        assert.equal(ctx.rows.value, current)
+        assert.equal(state.memberRows.value.length, change === 'max' ? 1 : props.items.length)
+    }
 })
 
-for (const size of [48, undefined]) test('AvatarGroup ' + (size ? '固定' : '自动') + '尺寸展开中改 max 并收回，按可见帧接续按钮和成员，仍能立即反向', async t => {
-    const { ctx, props, advance, frames } = await setup(t, {
-        items: people.slice(0, 12), size, expandable: true, expanded: true, max: 5
+test('AvatarGroup 收拢时更换离屏成员或改变上限，旧窗口立即失效', async t => {
+    const { ctx, props, frames, advance } = await setup(t, {
+        items: people.slice(0, 12), max: 5, expandable: true, expanded: true
     })
     ctx.arrow.value = node()
     props.expanded = false
     await flush()
-    advance(500)
-    props.expanded = true
-    await flush()
-    advance(235)
+    advance(80)
     assert.ok(ctx.folding.value)
-    const positions = () => ctx.rows.value.map(cell => {
-        const el = cell.member ? ctx.nodes.value.find(n => n.getAttribute('id') === ctx.nodeId(cell)) : ctx.control.value
-        const d = ctx.layout.value.diameter
-        return [cell.id, cell.x + shiftX(el) + d / 2, d * scaleX(el), Number(el.styles.opacity ?? 1)]
-    })
-    const arrow = () => Number(ctx.arrow.value.styles.opacity ?? ctx.arrowOpacity.value)
-    const check = (before, opacityBefore) => {
-        const after = positions()
-        for (const [id, center, diameter, opacity] of before) {
-            const target = after.find(row => row[0] === id)
-            assert.ok(target)
-            close(target[1], center)
-            close(target[2], diameter)
-            close(target[3], opacity)
-        }
-        assert.ok(ctx.folding.value)
-        close(arrow(), opacityBefore)
-    }
-    const current = positions()
-    const partial = arrow()
-    assert.ok(partial > 0 && partial < 1)
-    props.max = 2
-    props.expanded = false
+    props.items[11] = people[13]
     await flush()
-    check(current, partial)
-    advance(50)
-    const returning = positions()
-    const fading = arrow()
-    assert.ok(fading < partial)
+    assert.equal(ctx.folding.value, false)
+    assert.equal(ctx.rows.value.length, 5)
+    assert.equal(frames.size, 0)
     props.expanded = true
     await flush()
-    check(returning, fading)
-    advance(500)
-    close(arrow(), 1)
-    assert.deepEqual(ctx.rows.value, ctx.layout.value.cells)
+    assert.ok(ctx.folding.value)
+    props.max = 2
+    await flush()
+    assert.equal(ctx.folding.value, false)
+    assert.equal(ctx.rows.value.at(-2).member.key, 13)
     assert.equal(frames.size, 0)
 })
 
@@ -2393,24 +2636,20 @@ test('AvatarGroup 同一批成员更新资料，保持按压与昵称位置，�
     }
 })
 
-test('AvatarGroup 在重排和折叠中刷新同键资料，动画不断，结束后保留最新内容', async t => {
+test('AvatarGroup 同键资料刷新不中断收展，动画结束交付最新资料', async t => {
     const { state, ctx, props, advance } = await setup(t, {
         ...previewProps, max: 4, expandable: true, expanded: true
     })
     ctx.arrow.value = node()
     props.items = props.items.filter(m => m.key !== 1)
     await flush()
-    advance(80)
-    const leaving = ctx.nodes.value[1]
-    const opacity = Number(leaving.styles.opacity)
-    assert.ok(opacity > 0 && opacity < 1)
+    assert.ok(ctx.change.value)
     props.items = props.items.map(m => ({ ...m, label: '资料' + m.key }))
     await flush()
-    close(Number(leaving.styles.opacity), opacity)
     assert.equal(ctx.rows.value[1].member.label, '资料2')
-    advance(230)
-    assert.equal(ctx.rows.value.length, ctx.layout.value.cells.length)
-    assert.equal(ctx.rows.value[1].member.label, '资料2')
+    assert.ok(ctx.change.value)
+    advance(400)
+    assert.equal(ctx.rows.value, ctx.layout.value.cells)
     props.expanded = false
     await flush()
     advance(80)
@@ -2423,42 +2662,33 @@ test('AvatarGroup 在重排和折叠中刷新同键资料，动画不断，结�
     assert.equal(state.memberRows.value[1].member.label, '成员2')
 })
 
-test('AvatarGroup 自动直径跨过人数阈值时按原中心和大小开始淡出，打断后接续当前帧', async t => {
-    const { props, ctx, advance, frames } = await setup(t, {
-        items: people.slice(0, 7), max: 5, expandable: true, expanded: true
-    })
-    const before = ctx.layout.value
-    const keep = ctx.nodes.value[0], removed = ctx.nodes.value[1]
-    props.items = props.items.filter(m => m.key !== 1)
-    await flush()
-    const mid = ctx.layout.value
-    assert.equal(before.diameter, 39)
-    assert.equal(mid.diameter, 34)
-    assert.ok(ctx.origins.value)
-    for (const cell of before.cells) {
-        const pose = ctx.origins.value.get(cell.id)
-        close(pose.scale * mid.diameter, before.diameter)
-        close(pose.x + mid.diameter / 2, cell.x + before.diameter / 2)
-        close(pose.y + mid.diameter / 2, cell.y + before.diameter / 2)
+test('AvatarGroup 网格中点击名片只读取本排节点，同值名单不反复刷新，尺寸变化只刷新一次', async t => {
+    const items = Array.from({ length: 100 }, (_, key) => ({ key, label: '昵称' + key }))
+    const { state, ctx, props, advance, panel, box } = await setup(t, {
+        items, size: 48, mode: 'grid', columns: 4
+    }, { detail() {} })
+    let reads = 0
+    for (const el of ctx.nodes.value) {
+        const get = el.getAttribute
+        el.getAttribute = name => { reads++; return get(name) }
     }
-    advance(90)
-    const opacity = Number(removed.styles.opacity)
-    assert.ok(opacity > 0 && opacity < 1)
-    const d = scaleX(keep) * mid.diameter
-    const x = mid.cells[0].x + mid.diameter / 2 + shiftX(keep)
-    props.items = props.items.slice(0, 5)
+    const before = state.cellStyles.value
+    state.click(ctx.rows.value[9])
     await flush()
-    const after = ctx.layout.value
-    assert.equal(after.diameter, 64)
-    const start = ctx.origins.value.get(after.cells[0].id)
-    close(start.x + after.diameter / 2, x)
-    close(start.scale * after.diameter, d)
-    close(ctx.origins.value.get('n:1').opacity, opacity)
-    advance(100)
-    assert.ok(Number(removed.styles.opacity) < opacity)
-    advance(300)
-    assert.deepEqual(ctx.rows.value, after.cells)
-    assert.equal(frames.size, 0)
+    advance(180)
+    close(scaleX(ctx.nodes.value[9]), 1.34)
+    assert.equal(reads, 4)
+    assert.equal(state.cellStyles.value.filter((s, i) => s !== before[i]).length, 1)
+    for (let i = 0; i < 10; i++) {
+        props.items = items.map(item => ({ ...item }))
+        await flush()
+    }
+    assert.equal(panel.refreshes, 0)
+    box.width = 260
+    await state.refresh()
+    await flush()
+    assert.equal(panel.refreshes, 1)
+    close((await panel.active.readRect()).width, 48 * 1.34)
 })
 
 test('AvatarGroup 更新头像资料不重复抬起，上一轮插槽的异步关闭不能影响新面板', async t => {
@@ -2467,11 +2697,12 @@ test('AvatarGroup 更新头像资料不重复抬起，上一轮插槽的异步�
     }, { detail: () => null })
     state.click(ctx.rows.value[1])
     advance(180)
+    await flush()
     const dismiss = state.detailContent.value.close
     props.items = props.items.map(item => item.key === 1 ? { ...item, label: '新姓名' } : item)
     await flush()
     assert.equal(state.detailContent.value.item.label, '新姓名')
-    assert.equal(ctx.origins.value, null)
+    assert.equal(ctx.fold.value, null)
     assert.match(ctx.nodes.value[1].styles.transform, /scale\(1\.34/)
     assert.ok(panel.refreshes > 0)
     dismiss()
@@ -2506,14 +2737,14 @@ test('AvatarGroup 预览切到操作后立即点击，使用最终视口高度�
     const { state, props, ctx, panel, box, advance } = await setup(t, {
         items: people.slice(0, 12), size: 'small', expanded: true, expandable: true, max: 5, previewTrigger: 'press'
     }, { detail: () => null }, web)
-    const height = ctx.height.value
-    ctx.viewport.value = { getBoundingClientRectAsync: async () => ({ ...box, top: 300 - ctx.height.value / 2 }) }
+    const height = ctx.layout.value.height
+    ctx.viewport.value = { getBoundingClientRectAsync: async () => ({ ...box, top: 300 - ctx.layout.value.height / 2 }) }
     state.onScroll({ detail: { scrollLeft: 112 } })
     props.previewTrigger = 'click'
     await nextTick()
     const l = ctx.layout.value
     assert.equal(height, l.height)
-    assert.equal(ctx.height.value, l.height)
+    assert.equal(state.viewportStyle.value.height, l.height + 'px')
     close(ctx.scrollLeft, 112)
     state.click(l.cells[3])
     const rect = await panel.active.readRect()

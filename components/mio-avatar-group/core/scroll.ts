@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import type { GroupContext } from '../avatar-group-context'
-import type { Layout } from './layout'
+import { buttonTravel, type Layout } from './layout'
 
 /** 兼容原生滚动距离与布局宽度分别取整。 */
 const EDGE_TOLERANCE = 1
@@ -8,20 +8,27 @@ const EDGE_TOLERANCE = 1
 /** 末位头像与按钮分离时阴影归零。 */
 export function overlapShadow(layout: Layout, left: number) {
 	const travel = layout.track - layout.port
-	if (!layout.expanded || layout.grid || travel <= .5) return 0
-	const overlap = travel - left - (layout.pitch - layout.diameter)
+	if (!layout.expanded || layout.grid || travel - left <= EDGE_TOLERANCE || travel <= .5) return 0
+	const button = layout.cells[layout.memberCount]
+	if (!button) return 0
+	const overlap = layout.cells[layout.memberCount - 1].x + layout.diameter - left - button.x
 	return Math.min(1, Math.max(0, (overlap - .5) / Math.max(1, layout.diameter * .4)))
 }
 
-/** 触摸、惯性与回弹交给 scroll-view。只把交接和阴影变化提交给模板。 */
+/** 队尾的阴影只影响明暗。按钮仅跟随原生越界行程，松手后回到原位。 */
+export function buttonInset(layout: Layout, left: number) {
+	const over = left - (layout.track - layout.port)
+	if (over <= 0 || layout.track <= layout.port || !layout.expanded || layout.grid || !layout.cells[layout.memberCount]) return 0
+	return Math.min(buttonTravel(layout.diameter), over * .25)
+}
+
+/** 触摸、惯性与回弹交给 scroll-view。长队中段滑动时不刷新模板。 */
 export function createGroupScroll(ctx: GroupContext) {
 	const { layout, folding, scrollable: native } = ctx
 	const travel = computed(() => Math.max(0, layout.value.track - layout.value.port))
-	const hasTail = computed(() => native.value && layout.value.expanded && !layout.value.grid &&
-		layout.value.cells.length > layout.value.memberCount)
-	const atEnd = ref(false)
-	const showTail = computed(() => hasTail.value && atEnd.value && ctx.origins.value == null)
 	const shadow = ref(0)
+	const displacement = ref(0)
+	const inset = computed(() => ctx.essential.value ? 0 : displacement.value)
 	const target = ref(0)
 	let overshoot = 0
 
@@ -30,11 +37,11 @@ export function createGroupScroll(ctx: GroupContext) {
 		const left = Math.max(0, Math.min(max, x))
 		ctx.scrollLeft = left
 		overshoot = x - left
-		atEnd.value = max > .5 && left > 0 && max - left <= EDGE_TOLERANCE
-		shadow.value = atEnd.value ? 0 : overlapShadow(layout.value, left)
+		shadow.value = overlapShadow(layout.value, left)
+		displacement.value = buttonInset(layout.value, x)
 	}
 
-	/** 收拢时沿用起手的投影，随箭头一起淡出。 */
+	/** 收拢时沿用起手时的投影，随箭头一起切换。 */
 	function sync(previous?: Layout) {
 		const closing = folding.value && !layout.value.expanded && previous?.expanded
 		const opacity = shadow.value
@@ -56,7 +63,7 @@ export function createGroupScroll(ctx: GroupContext) {
 	}
 	// #endif
 
-	return { native, hasTail, showTail, shadow, target, sync, onScroll,
+	return { native, shadow, inset, target, sync, onScroll,
 		// #ifdef WEB
 		dragMouse,
 		// #endif

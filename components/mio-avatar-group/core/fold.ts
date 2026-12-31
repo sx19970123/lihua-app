@@ -1,132 +1,78 @@
 import type { Cell, Layout } from './layout'
-import type { Pose } from './reflow'
+import { buttonInset } from './scroll'
 
-/** 一帧内所有成员共享的几何进度、横滚偏移和按钮反馈。 */
-interface Frame {
-	spread: number
-	offset: number
-	/** 长队中略过的离屏成员数，折返时沿用同一批成员。 */
-	skipped: number
-	/** 超出首尾的视觉位移，独立于真实滚动量。 */
-	pull: number
-	arrow: number
-	bump: number
-	pulse: number
-	/** 刚点按过成员时，先沿着收展轨迹把放大和抬升平滑消掉。 */
-	focus: number
+/** 按终点排版。位移只由 Motion 写入，透明度始终限制在可见范围内。 */
+export interface Track {
+	cell: Cell
+	dx: number
+	dy?: number
+	scale?: number
+	opacity: number
+	endOpacity: number
 }
 
 export interface Fold {
-	closed: Layout
-	opened: Layout
-	rows: Cell[]
-	/** 第一位成员到按钮的中心距，以展开后的间距为单位，可以包含半露的成员。 */
-	span: number
-	start: Frame
-	opening: boolean
-	duration: number
-	offsets?: Map<string, Pose>
+	tracks: (Track & { index: number })[]
+	arrow: number
+	target: number
 }
 
-/** 夹住进度，避免浮点误差越过终态。 */
-function unit(t: number) {
-	return Math.min(1, Math.max(0, t))
+/** 按钮用视口坐标，成员用减去原生滚动量后的坐标。 */
+function position(layout: Layout, index: number, offset: number) {
+	const button = layout.cells[layout.memberCount]
+	if (index < 0) return { x: button.x - buttonInset(layout, offset), opacity: 1 }
+	const cell = layout.cells[index]
+	if (!cell?.member || cell.x - offset >= button.x) return { x: button.x, opacity: 0 }
+	const x = Math.max(-layout.diameter, cell.x - offset)
+	return { x, opacity: x > -layout.diameter ? 1 : 0 }
 }
 
-/** 两端速度归零，供收拢和图标过渡使用。 */
-function smooth(t: number) {
-	const x = unit(t)
-	return x * x * (3 - 2 * x)
+/** 只取堆叠成员、首屏和当前视口的并集，长队无需穿过中间的离屏成员。 */
+function visibleIndices(closed: Layout, opened: Layout, offset: number) {
+	const edge = opened.cells[opened.memberCount].x
+	const count = opened.memberCount
+	const end = (left: number) => Math.min(count, Math.ceil((left + edge - opened.cells[0].x) / opened.pitch - 1e-6))
+	const front = Math.max(closed.memberCount, end(0))
+	const indices = Array.from({ length: front }, (_, i) => i)
+	const last = end(offset)
+	for (let i = Math.max(front, Math.floor(offset / opened.pitch)); i < last; i++) indices.push(i)
+	indices.push(-1)
+	return indices
 }
 
-/** 箭头有时只让出几像素。末段逐渐缩短淡入距离，让半露的成员也能接上静止帧。 */
-function reveal(distance: number, spread: number) {
-	if (distance <= 1e-6) return 0
-	const fade = Math.min(.2, 1 - spread)
-	return distance >= fade ? 1 : distance / fade
-}
+/** 仅在同一份名单的单行开合之间折返。数据与布局变化直接落位。 */
+export function planFold(previous: Layout, next: Layout, offset: number, active?: Fold | null, progress = 0): Fold | null {
+	if (previous.expanded === next.expanded || previous.grid || next.grid || previous.total !== next.total ||
+		previous.width !== next.width || previous.height !== next.height || previous.diameter !== next.diameter ||
+		previous.overflow !== next.overflow) return null
+	const opened = next.expanded ? next : previous
+	const closed = next.expanded ? previous : next
+	if (!closed.count || !opened.cells[opened.memberCount] || !closed.cells[closed.memberCount]) return null
 
-/** 仅同一组成员的单行收展使用此轨迹。手势中断时复用屏幕上的一帧。 */
-export function planFold(previous: Layout, next: Layout, scroll: number, current?: Frame, pull = 0): Fold | null {
-	if (previous.grid || next.grid || previous.expanded === next.expanded || previous.total !== next.total) return null
-	const opening = next.expanded
-	const closed = opening ? previous : next
-	const opened = opening ? next : previous
-	const button = next.cells[next.memberCount]
-	if (!button || !closed.count || !opened.cells[opened.memberCount] ||
-		closed.cells.some((cell, i) => cell.member && cell.id !== opened.cells[i].id)) return null
-	const span = (opened.cells[opened.memberCount].x - opened.cells[0].x) / opened.pitch
-	const page = Math.ceil(span - 1e-6)
-	const front = Math.max(closed.memberCount, page)
-	// 保留队首、当前可见成员和中间两屏。按整格扣除行程，使首帧和原生横滚位置一致。
-	const skipped = current?.skipped ?? Math.max(0, Math.floor(scroll / opened.pitch) - front - 2 * page)
-	const initial = opening ? 0 : 1
-	const start = current ?? { spread: initial, offset: scroll - skipped * opened.pitch, skipped, pull,
-		arrow: initial, bump: 0, pulse: 0, focus: 1 }
-	const distance = Math.sqrt(Math.abs(1 - initial - start.spread))
-	const duration = Math.max(90, opening ? 380 * distance : 270 * distance + Math.min(90, 16 * start.offset / opened.pitch))
-	// 折返时取当前帧和目标帧的并集，保留按钮旁已经露出的半格。
-	const edge = closed.memberCount + (span - closed.memberCount) * start.spread + start.offset / opened.pitch
-	const end = Math.min(opened.total - skipped, Math.max(front, Math.ceil(edge - 1e-6)))
-	const rows = opened.cells.slice(0, end).map((cell, i) => {
-		if (skipped && i >= front) return { ...opened.cells[i + skipped], x: cell.x }
-		return i < next.memberCount ? next.cells[i] : cell
+	const indices = active?.tracks.map(track => track.index) ?? visibleIndices(closed, opened, offset)
+	// 滑到前排完全离屏时，让当前一屏和紧凑组逐格交接，避免整组从左侧同一点钻出。
+	const swap = !active && previous.expanded && closed.memberCount > 0 &&
+		opened.cells[closed.memberCount - 1].x + opened.diameter <= offset
+	const remaining = 1 - progress
+	const fade = Math.max(0, Math.min(1, remaining))
+	const tracks = indices.map((index, i) => {
+		const prior = active?.tracks[i]
+		const from = prior ? {
+			x: prior.cell.x + prior.dx * remaining,
+			opacity: prior.endOpacity + (prior.opacity - prior.endOpacity) * fade
+		} : position(previous, index, offset)
+		const to = position(next, index, 0)
+		if (swap && index >= 0) {
+			if (to.opacity) from.x = position(opened, index, 0).x
+			else if (from.opacity) {
+				const slot = Math.max(0, Math.round(from.x / opened.pitch))
+				to.x = closed.cells[Math.min(slot, closed.memberCount)].x
+			}
+		}
+		const cell = index < 0 ? { ...next.cells[next.memberCount], x: to.x } :
+			{ ...opened.cells[index], x: to.x, leaving: !to.opacity }
+		return { index, cell, dx: from.x - to.x, opacity: from.opacity, endOpacity: to.opacity }
 	})
-	rows.push(button)
-	return { closed, opened, rows, span, opening, start, duration }
-}
-
-/** 同一时钟驱动间距和露出量，回弹只叠加在按钮上。 */
-export function foldFrame(plan: Fold, t: number): Frame {
-	const { start, opening, opened, closed } = plan
-	const ease = opening ? 1 - (1 - t) ** 4 * (1 + 4 * t) : smooth(t)
-	const target = opening ? 1 : 0
-	const spread = start.spread + (target - start.spread) * ease
-	const offset = start.offset * (1 - ease)
-	const arrow = start.arrow + (target - start.arrow) * smooth((t - .48) / .36)
-	const travel = Math.min(4, opened.diameter * .1)
-	const bounce = opening ? travel * Math.sqrt(1 - start.spread) * (t / .8) ** 8 * ((1 - t) / .2) ** 2 : 0
-	const remaining = (plan.span - closed.memberCount) * spread + offset / opened.pitch
-	const pulse = opening ? 0 : Math.sin(Math.PI * remaining) ** 2 * Math.min(1, 2 / Math.max(1, remaining))
-	return { spread, offset, skipped: start.skipped, pull: start.pull * (1 - ease), arrow, bump: start.bump * (1 - ease) + bounce,
-		pulse: start.pulse + (pulse - start.pulse) * smooth(t / .16), focus: start.focus * (1 - smooth(t / .55)) }
-}
-
-/** 前排差值在两端为零，新增成员随按钮经过自己的位置依次显露。 */
-export function foldPose(plan: Fold, frame: Frame, index: number): Pose {
-	const pose = basePose(plan, frame, index)
-	const extra = plan.offsets?.get(plan.rows[index].id)
-	if (!extra || !frame.focus) return pose
-	pose.x += extra.x * frame.focus
-	pose.y += extra.y * frame.focus
-	pose.scale += (extra.scale - 1) * frame.focus
-	pose.opacity *= 1 + (extra.opacity - 1) * frame.focus
-	return pose
-}
-
-function basePose(plan: Fold, frame: Frame, index: number): Pose {
-	const { closed, opened, rows } = plan
-	const { spread, offset, pull, bump, pulse, arrow } = frame
-	const count = closed.memberCount
-	const from = closed.cells[count]
-	const to = opened.cells[opened.memberCount]
-	const button = from.x + (to.x - from.x) * spread
-	const y = from.y + (to.y - from.y) * spread
-	if (!rows[index].member) {
-		const follow = opened.window === opened.total ? pull : Math.max(0, pull)
-		return { x: button + bump - follow, y, scale: 1 + pulse * .032, opacity: 1 }
-	}
-	const pitch = opened.pitch
-	if (index < count) {
-		const first = closed.cells[index].x
-		const delta = opened.cells[index].x - first
-		const skew = index * (count - index) * (pitch - closed.pitch) * .085
-		const limit = Math.abs(delta) * .8
-		const stagger = Math.max(-limit, Math.min(limit, skew)) * spread * (1 - spread)
-		const x = first + delta * spread - stagger - offset
-		return { x: Math.min(button, x) - pull, y, scale: 1, opacity: reveal((button - x) / pitch, spread) }
-	}
-	const passed = (plan.span - count) * spread + offset / pitch - (index - count)
-	const scale = 1 - .13 * (1 - arrow) * (1 - smooth(passed / .8))
-	return { x: button - Math.max(0, passed) * pitch - pull, y, scale, opacity: reveal(passed, spread) }
+	const arrow = active ? active.target + (active.arrow - active.target) * fade : Number(previous.expanded)
+	return { tracks, arrow, target: Number(next.expanded) }
 }

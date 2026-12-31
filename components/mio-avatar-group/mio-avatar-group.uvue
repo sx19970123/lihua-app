@@ -15,7 +15,7 @@
 			<!-- #endif -->
 			@touchstart="touchStart" @touchend="touchEnd($event, false)"
 			@touchcancel="touchEnd($event, true)">
-			<!-- 固定按钮在裁切区外。滚动容器始终整行宽，交接时只改变外层裁切。 -->
+			<!-- 收拢按钮在裁切区外，末位头像滚到按钮左侧。 -->
 			<view class="mio-avatar-group-clip" :style="clipStyle" :flatten="false">
 				<!-- Android 从 none 切到 horizontal 会恢复滚动条。让开关随方向变化，在启用横滚时重新下发 false。 -->
 				<scroll-view class="mio-avatar-group-scroll" :style="scrollStyle" :direction="nativeScroll ? 'horizontal' : 'none'"
@@ -40,12 +40,12 @@
 						:flatten="false">
 						<view v-for="(cell, i) in memberRows" :key="cell.id" ref="nodes" :id="nodeId(cell)"
 							class="mio-avatar-group-cell" :flatten="false" :style="cellStyles[i]"
-							:class="{ 'mio-avatar-group-leaving': i >= layout.memberCount }"
+							:class="{ 'mio-avatar-group-leaving': cell.leaving === true }"
 							<!-- #ifdef WEB || MP-WEIXIN -->
-							:aria-hidden="i >= layout.memberCount" :aria-label="cell.member?.label"
+							:aria-hidden="cell.leaving === true" :aria-label="cell.member?.label"
 							<!-- #endif -->
 							<!-- #ifdef WEB -->
-							:tabindex="i >= layout.memberCount || layout.focus ? -1 : 0"
+							:tabindex="cell.leaving === true || layout.focus ? -1 : 0"
 							:role="layout.focus ? 'presentation' : 'button'"
 							@mousedown="markCell(cell)"
 							@keydown="cellKeydown($event, cell)"
@@ -60,18 +60,6 @@
 									:color="cell.member.item.color" :max-length="cell.member.item.maxLength" />
 							</template>
 						</view>
-						<view v-if="hasTail && buttonCell" class="mio-avatar-group-tail"
-							:style="tailStyle" :flatten="false"
-							<!-- #ifdef WEB || MP-WEIXIN -->
-							aria-label="收拢" :aria-hidden="!showTail"
-							<!-- #endif -->
-							<!-- #ifdef WEB -->
-							:aria-expanded="true" :tabindex="showTail ? 0 : -1" role="button"
-							@mousedown="markCell(buttonCell)" @keydown="cellKeydown($event, buttonCell)"
-							<!-- #endif -->
-							@touchstart="markCell(buttonCell)" @click="showTail && click(buttonCell)">
-							<mio-avatar icon="chevron-left" />
-						</view>
 					</view>
 				</scroll-view>
 			</view>
@@ -81,16 +69,16 @@
 				@touchmove="touchMove"
 				<!-- #endif -->
 				<!-- #ifdef WEB || MP-WEIXIN -->
-				:aria-label="layout.expanded ? '收拢' : counterText" :aria-hidden="counterHidden || showTail"
+				:aria-label="layout.expanded ? '收拢' : counterText" :aria-hidden="counterHidden"
 				<!-- #endif -->
 				<!-- #ifdef WEB -->
 				:aria-expanded="props.expandable ? layout.expanded : undefined"
 				@mousedown="markCell(buttonCell)"
-				:tabindex="counterHidden || showTail ? -1 : 0" role="button" @keydown="cellKeydown($event, buttonCell)"
+				:tabindex="counterHidden ? -1 : 0" role="button" @keydown="cellKeydown($event, buttonCell)"
 				<!-- #endif -->
 				@touchstart="markCell(buttonCell)"
-				@click="!showTail && click(buttonCell)">
-				<template v-if="!layout.expanded || folding">
+				@click="click(buttonCell)">
+				<template v-if="!buttonExpanded || folding">
 					<slot v-if="slots.overflow" name="overflow" :count="counter.count"
 						:total="counter.total" :size="layout.diameter" />
 					<mio-avatar v-else>
@@ -99,7 +87,7 @@
 						</template>
 					</mio-avatar>
 				</template>
-				<view v-if="layout.expanded || folding" ref="arrow" class="mio-avatar-group-arrow" :style="arrowStyle" :flatten="false">
+				<view v-if="buttonExpanded || folding" ref="arrow" class="mio-avatar-group-arrow" :style="arrowStyle" :flatten="false">
 					<view class="mio-avatar-group-shadow" :style="shadowStyle" :flatten="false" />
 					<mio-avatar icon="chevron-left" />
 				</view>
@@ -125,10 +113,13 @@
 
 <script setup lang="ts">
 	// 第二级：各端共用布局、单轴输入和 Motion，节点与量测按实例隔离。
-	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, provide, ref, watch } from 'vue'
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onBeforeUpdate, provide, watch } from 'vue'
 	import { onResize } from '@dcloudio/uni-app'
+	import { watchPageResize } from '@/utils/mio/components/page-hooks'
+	import { usePageVisibility } from '@/shared/mio/page-hidden'
 	// #ifndef WEB
 	import { onPageScroll } from '@dcloudio/uni-app'
+	import { watchPageScroll } from '@/utils/mio/components/page-hooks'
 	// #endif
 	import { useMioConfigScope } from '@/shared/mio/config/use-config'
 	import { AVATAR_GROUP_KEY } from '@/shared/mio/avatar-context'
@@ -166,19 +157,11 @@
 
 	const ctx = createAvatarGroupContext(props, slots, useMioConfigScope())
 	onBeforeUpdate(ctx.syncSlots)
-	const { viewport, nodes, tip, control, arrow, folding, nodeId, layout, focused, tipMember, dataMode } = ctx
+	const { viewport, nodes, tip, control, arrow, folding, nodeId, layout, focused, tipMember, dataMode, canDetail, detailId } = ctx
 	provide(AVATAR_GROUP_KEY, ctx.defaults)
 	const owner = getCurrentInstance()?.proxy
 	const motion = createAvatarGroupMotion(ctx, createMotion)
-	const counter = ref<AvatarGroupOverflow>({ count: 0, total: 0 })
-	const counterText = computed(() => counter.value.count > 999 ? '999+' : '+' + counter.value.count)
-	const countStyle = computed(() => {
-		const size = Math.floor(layout.value.diameter * (counterText.value.length > 3 ? .27 : .34))
-		return { fontSize: size + 'px', lineHeight: Math.ceil(size * 1.2) + 'px' }
-	})
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-	const inlineStyle = computed(() => ({ marginLeft: -ctx.halfGap.value + 'px', marginRight: -ctx.halfGap.value + 'px' }))
-	const { canDetail, detailId } = ctx
 	const { popover, detailMember, content: detailContent, openDetail, closeDetail, syncDetail } = createGroupDetail(ctx, motion, measure)
 	// Vapor 卸载时仍可能读取插槽参数。用当前行的局部变量，避免延迟读取已经清空的 ref。
 	const detailRows = computed(() => detailContent.value ? [detailContent.value] : [])
@@ -210,22 +193,6 @@
 		if (props.expanded === undefined) ctx.open.value = expand
 		emit('update:expanded', expand)
 	}
-	// #ifdef WEB
-	/** 拖完再点成员或收拢按钮时，焦点仍在组内，不取消这次 mousedown。 */
-	function focusOut(event: FocusEvent) {
-		const next = event.relatedTarget as Node | null
-		if (next && (event.currentTarget as Element | null)?.contains(next)) return
-		reset()
-	}
-	/** 聚焦模式的成员按键交给外层，其余按键复用点击。 */
-	function cellKeydown(event: { key: string, stopPropagation: () => void, preventDefault: () => void }, cell: Cell) {
-		if (layout.value.focus && cell.member) return
-		if (event.key !== 'Enter' && event.key !== ' ') return
-		event.stopPropagation()
-		event.preventDefault()
-		tap(cell, true)
-	}
-	// #endif
 	/** 首次排版时视口可能还没有高度。命中、昵称和名片则必须取得完整的有效区域。 */
 	async function measure(widthOnly = false): Promise<ElementBox | null> {
 		const node = viewport.value
@@ -244,20 +211,24 @@
 		return widthOnly || validBox(fallback) ? fallback : null
 	}
 
-	const { touchStart, touchMove, touchEnd, mouseDown, markCell, click, tap, keydown, reset, tracking, scroll, onScroll } = createGroupInteraction(ctx, {
+	const interaction = createGroupInteraction(ctx, {
 		measure, placeTip, activate, closeDetail, preview: motion.focus, release: motion.releaseFocus,
 		change: member => emit('focus-change', member ? memberEvent(member) : null)
 	})
-	const { native: nativeScroll, target: scrollTarget, hasTail, showTail } = scroll
-	const { activeIndex, memberRows, buttonCell, counterHidden, viewportStyle, clipStyle, trackStyle,
-		scrollStyle, tailStyle, cellStyles, buttonStyle, arrowStyle, shadowStyle } = createGroupStyles(ctx, scroll)
+	const { touchStart, touchMove, touchEnd, mouseDown, markCell, click, keydown, reset, tracking, scroll, onScroll } = interaction
+	// #ifdef WEB
+	const { focusOut, cellKeydown } = interaction
+	// #endif
+	const { native: nativeScroll, target: scrollTarget } = scroll
+	const { buttonExpanded, counter, counterText, countStyle, inlineStyle, activeIndex, memberRows, buttonCell, counterHidden, viewportStyle, clipStyle, trackStyle,
+		scrollStyle, cellStyles, buttonStyle, arrowStyle, shadowStyle } = createGroupStyles(ctx, scroll)
 
 	/** 页面滚动后连同等待命中的手势一起结束，避免旧坐标重新触发预览或点击。 */
 	function dismissTip() {
 		if (tracking.value) reset()
 	}
 	// #ifndef WEB
-	onPageScroll(dismissTip)
+	watchPageScroll(onPageScroll, dismissTip, 'sync')
 	// #endif
 	// #ifdef WEB
 	watch(tracking, (active, _, cleanup) => {
@@ -282,34 +253,48 @@
 		const box = await measure(true)
 		if (id !== turn || !box || !Number.isFinite(box.width) || box.width < 0) return
 		if (ctx.width.value !== box.width) ctx.width.value = box.width
-		else if (refreshTip && validBox(box)) refreshTip(box)
-		if (detailId.value != null) popover.refresh()
+		else {
+			if (refreshTip && validBox(box)) refreshTip(box)
+			if (detailId.value != null) popover.refresh()
+		}
 	}
+	let observing = false
 	watch(viewport, (node, _, cleanup) => {
 		if (!node) return
-		const stop = observeElementSize(node, refresh)
-		cleanup(() => stop?.())
+		const stop = observeElementSize(node, entries => {
+			if (node === viewport.value && entries?.[0]?.contentRect.width !== ctx.width.value) refresh()
+		})
+		observing = !!stop
+		cleanup(() => { turn++; stop?.() })
 		refresh()
 	}, { flush: 'post' })
-	watch([dataMode, rootStyle, () => props.rootClass], refresh, { flush: 'post' })
-	watch(ctx.hasTip, motion.refreshTipWidth)
+	watch([rootStyle, () => props.rootClass], ([style, name], [prev, last]) => {
+		if (!dataMode.value || (observing && !tracking.value && !detailId.value)) return
+		const keys = Object.keys(style)
+		if (name !== last || keys.length !== Object.keys(prev).length || keys.some(k => style[k] !== prev[k])) refresh()
+	}, { flush: 'post' })
+	watch(() => ctx.focusAnimated.value && tip.value ? ctx.tipWidth.value : 0, motion.refreshTipWidth)
 	// 保留选中、昵称、横滚和展开状态。名片锚点与头像必须同时恢复到聚焦轮廓。
 	watch(ctx.essential, essential => {
 		if (essential) motion.settle(layout.value)
 		else if (detailId.value != null) motion.select(detailId.value)
 	})
-	watch([layout, ctx.trigger, canDetail], ([next, trigger, detail], [previous, lastTrigger, lastDetail]) => {
+	watch([layout, ctx.trigger, canDetail, ctx.members], ([next, trigger, detail, members], [previous, lastTrigger, lastDetail, before]) => {
 		if (!next.expanded) ctx.open.value = false
 		const sameMode = trigger === lastTrigger && detail === lastDetail
+		// 收展的离屏部分也要按 key 核对。常规资料变化只比较可见位置。
+		const switching = folding.value || previous?.expanded !== next.expanded
+		const compatible = sameMode && (!switching || before === members ||
+			(before?.length === members.length && members.every((member, i) => member.id === before[i].id)))
 		syncDetail()
-		if (next.overflow) counter.value = { count: next.overflow, total: next.total }
-		if (previous && sameMode && sameLayout(previous, next)) {
+		if (previous && compatible && (!folding.value || next.overflow === previous.overflow) && sameLayout(previous, next)) {
 			motion.refreshMembers(next)
 			return
 		}
 		reset()
-		// 切换交互时清理上一次聚焦，紧接着打开的面板使用新布局。
-		motion.transitionTo(next, sameMode ? previous : undefined, scroll.overshoot)
+		// 非受控组删到无需计数时也让剩余成员平滑归位。
+		const compact = sameMode && !folding.value && previous?.expanded && !next.expanded && !next.overflow
+		motion.transitionTo(next, compatible || compact ? previous : undefined, scroll.overshoot)
 		scroll.sync(previous)
 	}, { immediate: true })
 	watch([() => props.expandable, () => props.expanded, dataMode], () => { ctx.open.value = false })
@@ -322,10 +307,11 @@
 		scroll.sync()
 		motion.settle(layout.value)
 	}
-	onMounted(refresh)
-	onResize(() => { dismissTip(); refresh() })
-	onPageHide(hide)
-	onPageShow(() => { ctx.hidden = false; refresh() })
+	watchPageResize(onResize, () => { dismissTip(); refresh() }, 'sync')
+	watch(usePageVisibility(onPageHide, onPageShow).covered, covered => {
+		if (covered) hide()
+		else if (ctx.hidden) { ctx.hidden = false; refresh() }
+	}, { immediate: true, flush: 'sync' })
 	onBeforeUnmount(() => { hide(); motion.dispose() })
 	defineExpose<AvatarGroupExpose>({ refresh })
 </script>
@@ -348,7 +334,7 @@
 	.mio-avatar-group-clip { position: absolute; overflow: hidden; }
 	.mio-avatar-group-scroll { height: 100%; flex-shrink: 0; align-self: flex-start; }
 	.mio-avatar-group-track { position: relative; flex-shrink: 0; }
-	.mio-avatar-group-cell, .mio-avatar-group-tail {
+	.mio-avatar-group-cell {
 		position: absolute;
 		justify-content: center;
 		align-items: center;

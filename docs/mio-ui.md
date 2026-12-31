@@ -508,7 +508,7 @@ const genres = [
 
 未绑定 `expanded` 时，删减成员或容器变宽后能放下所有人，组会自动收起，再增加成员时重新显示计数。绑定 `v-model:expanded` 时由调用方决定是否收起。隐藏人数超过 999 时默认显示 `999+`，`click-overflow` 和 `#overflow` 仍提供实际隐藏人数 `count` 及总人数 `total`。
 
-成员身份使用稳定的 `key`。启用 `focus-on-press` 后，折叠时按住滑动，展开后按下预览，横滑时提示淡出。可通过 `#item`、`#tip`、`#overflow` 定制头像与提示。提供 `#detail` 时默认点击打开内置 Popover，调用方只需编写[名片和操作内容](./mio-avatar-group.md#点击查看详情并移除成员)，直接更新成员数组即可移除。通过 `preview-trigger="press"` 或 `"click"` 切换两种模式。详见[交互与事件](./mio-avatar-group.md#输入与事件)、[头像类型](../components/mio-avatar/types.ts)和[头像组类型](../components/mio-avatar-group/types.ts)。
+成员身份使用稳定的 `key`。增删时相邻成员平滑补位，换序和切换网格直接落位。启用 `focus-on-press` 后，折叠时按住滑动，展开后按下预览，横滑时提示淡出。可通过 `#item`、`#tip`、`#overflow` 定制头像与提示。提供 `#detail` 时默认点击打开内置 Popover，调用方只需编写[名片和操作内容](./mio-avatar-group.md#点击查看详情并移除成员)，直接更新成员数组即可移除。显式指定 `preview-trigger="press"` 时按压看昵称，指定 `"click"` 时仅响应点按预览。点击与滑看共用头像放大和回弹。详见[交互与事件](./mio-avatar-group.md#输入与事件)、[头像类型](../components/mio-avatar/types.ts)和[头像组类型](../components/mio-avatar-group/types.ts)。
 
 ### 图片裁剪
 
@@ -1378,7 +1378,7 @@ const preferences = {
 - 自绘开关的 `maxStretch: 0` 只关闭拉长，`elastic: false` 关闭越界牵引。`motion: 'essential'` 同时省去拉长、牵引和碰撞，保留跟手、落位和加载提示。轻震独立控制。`frameRate` 仅用于[开关的原生跟手](#开关)。iOS 系统开关由 UIKit 处理动效与触感。
 - `before-change`、`loading` 和绑定值仍由实例管理。手势或确认期间一旦开关进入禁用或只读状态，本次操作即失效。即使同步确认返回 `true`，解除限制后也需要重新操作。
 - **Avatar** 使用 `size`、`motion`，可设置 `shape`、`radius`、`borderWidth`、`borderColor`、`background` 和 `color`。上例单头像为 96px 圆角矩形。公共三档对应 48、64、80px。`avatar.size` 和 `avatarGroup.size` 及其平台覆盖还支持 `'xl'` 和正有限数值（px）。
-- **AvatarGroup** 用自身的 `size` 或公共尺寸统一布局。上例组内头像为 52px 圆形，间距为 0。省略尺寸与间距可保留可展开组的自动尺寸。数据模式可设 `stackOrder`。组的 `motion` 控制收展、重排和聚焦，头像的 `motion` 控制圆角和内容过渡。
+- **AvatarGroup** 用自身的 `size` 或公共尺寸统一布局。上例组内头像为 52px 圆形，间距为 0。省略尺寸与间距可保留可展开组的自动尺寸。数据模式可设 `stackOrder`。组的 `motion` 控制单行收展、增删补位和聚焦，头像的 `motion` 控制圆角和内容过渡。
 - `avatarProps` 只接收形状、半径、描边宽度和描边颜色。单头像显式属性优先，其次是组显式属性，再逐层查配置。同一层先取 `avatarGroup.avatarProps`，再取 `avatar`。高优先级形状会屏蔽更低优先级的半径。同一来源同时给出形状和半径时以半径为准。设为 `undefined` 恢复继承，`0`、`false` 和空字符串均保留。
 
 这四个组件原有的 `size="default"` 请改成 `size="medium"`。旧尺寸名在运行时仍按中档显示。希望跟随上层尺寸时省略 `size`。次级按钮的 `type="default"` 保持不变。

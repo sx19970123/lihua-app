@@ -196,6 +196,8 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 
 2026-12-31，HBuilderV 5.41、macOS 无界面 Chrome 159。同页反复挂卸跑马灯、独立扫光和中间省略各 30 次，VDOM 卸载后仍有 90 个尺寸回调，隐藏、显示各 60 个。Vapor 会移除随组件登记的回调。Text 将[尺寸通知](../../../utils/mio/components/page-hooks.ts)和[页面显隐](../../../shared/mio/page-hidden.ts)绑定到所在页面，两种运行时复测后每页各保留 1 个，重挂后改宽、停播与恢复均生效。普通文字三项均为 0。
 
+同日同环境复测 AvatarGroup。VDOM 同页挂卸 30 轮后，强制回收两次仍能从弱引用读到 30 个旧根节点。按页共用尺寸通知后，若用 `watch(signal, () => listener())`，两种构建仍各保留第一个旧根节点。堆快照显示页面回调通过同一闭包保留了该组件的监听函数。[直接将监听函数传给 watch](../../../utils/mio/components/page-hooks.ts) 后，两种构建都未再读到旧根节点，页面显示、隐藏和尺寸回调各保留一份。此项只验证了页面仍存活时的视图回收。
+
 后台标签页首次挂载时，浏览器可能只发出 `visibilitychange`，不会同时发出页面显示事件。[文字循环](../../../components/mio-text/core/loop.ts)分别跟踪页面是否被覆盖和标签页是否可见。模拟后台首次挂载、切回和再次隐藏均通过，[回归测试](../../../scripts/mio-tests/text-motion.mjs)另覆盖页面被覆盖时切回标签页仍暂停。移动浏览器和真机功耗待测。
 
 2026-12-31，HBuilderV 5.41.2026122701-alpha，macOS 内置浏览器，独立安装包。同页卸载 30 个 [Slider](../../../components/mio-slider/mio-slider.uvue) 后再挂一个，离页时 VDOM 仍调用 30 个旧实例，Vapor 为 0。按页共享 `usePageVisibility` 后，两版都只登记一次离页回调，往返两次仅当前实例各响应一次。撤销手势订阅 `covered`，避免后台标签页首次挂载后只收到 `visibilitychange` 时漏掉下次离页。[脚本回归](../../../scripts/mio-tests/slider.mjs)覆盖该时序和拖动中离页。移动浏览器与 App 真机待测。

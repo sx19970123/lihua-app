@@ -13,6 +13,8 @@ export interface Cell {
 	x: number
 	y: number
 	layer: number
+	/** 退场成员不参与点击与键盘导航。 */
+	leaving?: boolean
 }
 
 export interface Layout {
@@ -24,9 +26,8 @@ export interface Layout {
 	overflow: number
 	diameter: number
 	width: number
-	/** 成员滚动视口宽度和一屏完整显示的人数。 */
+	/** 成员滚动视口宽度。 */
 	port: number
-	window: number
 	track: number
 	height: number
 	pitch: number
@@ -66,7 +67,8 @@ export function membersOf(items: AvatarGroupItem[], invalid?: (index: number) =>
 		}
 		seen.add(key)
 		const id = (typeof key === 'string' ? 's:' : 'n:') + key
-		result.push({ item, index, key, id, label: item.label?.trim() || item.text?.trim() || '' })
+		// 昵称由实际展示的头像读取，隐藏成员改名不必重新校验整份名单。
+		result.push({ item, index, key, id, get label() { return item.label?.trim() || item.text?.trim() || '' } })
 	})
 	return result
 }
@@ -122,13 +124,18 @@ function fitStack(options: LayoutOptions, total: number, prefix: number) {
 	return { diameter, spacing, fit: Math.min(total, Math.max(1, capacity)) }
 }
 
+/** 收拢按钮的悬浮留白与越界跟随上限。 */
+export function buttonTravel(diameter: number) {
+	return Math.min(6, diameter * .11)
+}
+
 /** 静止位置是所有命中和动画的基准。计数项占一个完整位置。 */
 export function layoutGroup(members: Member[], options: LayoutOptions): Layout {
 	const { width, size, gap, grid } = options
 	const total = members.length
 	const result: Layout = {
 		cells: [], total, memberCount: 0, count: 0, overflow: 0, diameter: size, width, port: width,
-		window: 0, track: width, height: 0,
+		track: width, height: 0,
 		pitch: 0, stretchLimit: 0, focus: false, expandedFocus: false,
 		expanded: options.expanded && (!options.collapseIfFits || total > 0), grid
 	}
@@ -162,10 +169,12 @@ export function layoutGroup(members: Member[], options: LayoutOptions): Layout {
 	const pitch = spread ? spaced : length < 2 ? 0 : Math.min(compact, (width - d) / (length - 1))
 	// 行内只为头像上移和放大留位，昵称和操作面板都在视口浮层显示。
 	const top = (preview || options.detail) && (prefix > 0 || pinned || expanded) ? Math.ceil(d * FOCUS_INSET) : 0
-	result.window = pinned && expanded ? fit : visible
-	const buttonX = width - d
+	// 收拢按钮在整段横滚中共用同一位置。显式间距给末位留足空间，均分布局保持整格滚动。
+	const spare = Math.max(0, width - d - fit * (d + spacing))
+	const buttonX = width - d - (scroll ? Math.min(buttonTravel(d), spare) : 0)
+	const travel = gap < 0 ? (total - fit) * pitch : total * pitch - buttonX
 	if (scroll) result.port = buttonX + d / 2
-	result.track = scroll ? result.port + total * pitch - buttonX : grid ? width : Math.max(width, (length - 1) * pitch + d)
+	result.track = scroll ? result.port + travel : grid ? width : Math.max(width, (length - 1) * pitch + d)
 	result.pitch = pitch
 	result.height = top + d + Math.floor((length - 1) / columns) * spaced
 	for (let i = 0; i < length; i++) {
@@ -187,9 +196,9 @@ export function layoutGroup(members: Member[], options: LayoutOptions): Layout {
 	return result
 }
 
-/** 资料替换不应打断手势。只有成员身份、顺序和交互区域都没变才能沿用当前场景。 */
+/** 只比较可见位置。隐藏人数变化会更新计数，但不打断正在滑看的成员。 */
 export function sameLayout(a: Layout, b: Layout) {
-	return a.total === b.total && a.memberCount === b.memberCount && a.cells.length === b.cells.length &&
+	return a.memberCount === b.memberCount && a.cells.length === b.cells.length &&
 		a.width === b.width && a.height === b.height && a.diameter === b.diameter && a.pitch === b.pitch &&
 		a.port === b.port && a.track === b.track && a.grid === b.grid && a.expanded === b.expanded &&
 		a.focus === b.focus && a.expandedFocus === b.expandedFocus && a.cells.every((cell, i) => {
