@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue
 import { createNumberTrack } from '@/shared/mio/motion/core/number-track'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
 import { usePressFeedback } from '@/utils/mio/components/press-feedback'
-import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { useMeasuredRootStyle } from '@/utils/mio/components/style'
 import type { MioProgressProps } from '../types'
 
 type Flag = Readonly<Ref<boolean>>
@@ -14,13 +14,7 @@ export function useProgressRail(props: MioProgressProps, hidden: Flag) {
 	let revision = 0
 	let pending: { element: UniElement, result: ReturnType<typeof readElementRect> } | undefined
 	let disconnect: (() => void) | null = null
-	const rootStyle = computed<ReturnType<typeof normalizeStyleObject>>(previous => {
-		const next = normalizeStyleObject(props.rootStyle)
-		if (!previous) return next
-		const keys = Object.keys(next)
-		return keys.length === Object.keys(previous).length && keys.every(key => next[key] === previous[key])
-			? previous : next
-	})
+	const rootStyle = useMeasuredRootStyle(props)
 
 	/** 同一轮布局与视口判断只读一次。下一轮无需等待旧请求，换轨或隐藏后丢弃迟到的宽度。 */
 	function measure() {

@@ -8,10 +8,10 @@ import { mioSource, mount } from './runtime.mjs'
 const { createMotionEngine } = await import(mioSource('shared/mio/motion/core/engine.ts'))
 const box = { width: 88, height: 120, left: 0, top: 0 }
 
-function replace(t, key, value) {
-    const previous = Object.getOwnPropertyDescriptor(uni, key)
-    uni[key] = value
-    t.after(() => previous ? Object.defineProperty(uni, key, previous) : delete uni[key])
+function replace(t, key, value, host = uni) {
+    const previous = Object.getOwnPropertyDescriptor(host, key)
+    host[key] = value
+    t.after(() => previous ? Object.defineProperty(host, key, previous) : delete host[key])
 }
 
 function element() {
@@ -27,12 +27,13 @@ async function fixture(t, props, { attached = true, measure = async () => box, t
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     const { frames, clock, advance } = frameClock()
     const page = {}, reduced = ref(false)
+    const slots = attached ? { default: () => [] } : {}
     replace(t, 'getWindowInfo', () => ({ windowWidth: 320, windowHeight: 600 }))
     const app = await mount(t, 'progress-circle', props, {
         createMotion: () => createMotionEngine({}, undefined, clock),
         useMioTheme: () => ({ isDark: false }), useReducedMotion: () => reduced,
         onPageHide(fn) { page.hide = fn }, onPageShow(fn) { page.show = fn }
-    }, attached ? { default: () => [] } : {}, targets)
+    }, slots, targets)
     if (targets?.has('MP-WEIXIN')) {
         replace(t, 'onWindowResize', fn => { page.resize = fn })
         replace(t, 'offWindowResize', fn => { if (page.resize === fn) page.resize = null })
@@ -45,7 +46,7 @@ async function fixture(t, props, { attached = true, measure = async () => box, t
     t.after(stop)
     state.root.value = { getBoundingClientRectAsync: measure }
     await flush()
-    return { ...app, frames, page, reduced,
+    return { ...app, frames, page, reduced, slots,
         async tick(ms) { t.mock.timers.tick(ms); advance(ms); await flush() },
         async set(values) { Object.assign(app.props, values); await flush() } }
 }
@@ -204,7 +205,7 @@ test('运行时开启减少动效会停止循环，结束或隐藏中断退场�
     assert.equal(frames.size, 0)
 })
 
-test('微信连续上报附带等值样式，首次异步量测可在上报期间生效', async t => {
+test('微信连续上报附带等值样式不打断异步量测，更改外径仍会补测', async t => {
     let reads = 0
     const style = { width: '88px' }
     const { state, set, tick, page, unmount } = await fixture(t, { rootStyle: style, value: 0 }, {
@@ -220,9 +221,73 @@ test('微信连续上报附带等值样式，首次异步量测可在上报期�
     }
     assert.equal(state.shown.value, true)
     assert.equal(reads, 1)
+    await set({ size: '50%' })
+    await tick(40)
+    assert.equal(reads, 2)
+    assert.equal(state.metrics.value.diameter, 44)
     assert.ok(page.resize)
     unmount()
     assert.equal(page.resize, null)
+})
+
+for (const target of ['WEB', 'MP-WEIXIN']) {
+    test(`${target} 附图连续上报不安排停更检查，撤下图片只跟踪剩余时间`, async t => {
+        const { state, set, tick, slots } = await fixture(t, { value: 10, mask: true }, { targets: new Set([target]) })
+        const timer = t.mock.method(globalThis, 'setTimeout')
+        await set({ value: 20 })
+        await tick(16)
+        await set({ value: 30 })
+        await tick(100)
+        assert.equal(state.observe.value, true)
+        assert.equal(timer.mock.callCount(), 0)
+        delete slots.default
+        await set({ mask: false })
+        assert.equal(state.attached.value, false)
+        await tick(119)
+        assert.equal(state.observe.value, true)
+        await tick(1)
+        assert.equal(state.observe.value, false)
+        slots.default = () => []
+        await set({ mask: true, value: 40 })
+        await tick(16)
+        await set({ value: 50 })
+        await tick(300)
+        assert.equal(state.observe.value, true)
+        delete slots.default
+        await set({ mask: false })
+        assert.equal(state.observe.value, false)
+        assert.deepEqual(timer.mock.calls.map(call => call.arguments[1]), [120])
+    })
+}
+
+test('附图圆环只改外径时复用短边，宿主缩放或量测失败后重新读取', async t => {
+    let resize, width = 88, reads = 0
+    replace(t, 'UniResizeObserver', class {
+        constructor(fn) { resize = fn }
+        observe() {}
+        disconnect() {}
+    }, globalThis)
+    const { state, set, tick } = await fixture(t, { size: 24 }, {
+        targets: new Set(['WEB']), measure: async () => { reads++; return width == null ? null : { ...box, width } }
+    })
+    await set({ size: 34 })
+    assert.equal(state.metrics.value.diameter, 34)
+    await set({ size: '50%' })
+    assert.equal(state.metrics.value.diameter, 44)
+    assert.equal(reads, 1)
+    width = 60
+    resize()
+    await flush()
+    assert.equal(reads, 2)
+    assert.equal(state.metrics.value.diameter, 30)
+    width = null
+    resize()
+    await flush()
+    for (const ms of [40, 80, 120]) await tick(ms)
+    assert.equal(state.metrics.value.diameter, 30)
+    width = 100
+    await set({ size: '40%' })
+    assert.equal(state.metrics.value.diameter, 40)
 })
 
 test('微信只观察环形外壳，离屏收尾期间完成后不再绘制散开', async t => {
@@ -521,12 +586,10 @@ test('微信附图任务停报后仍能收到滚出视口的通知，完成后�
 
 test('常驻的已完成图片不再量测，重试仅恢复一个尺寸观察器，退场和卸载都释放', async t => {
     const observers = new Set()
-    const original = Object.getOwnPropertyDescriptor(globalThis, 'UniResizeObserver')
-    globalThis.UniResizeObserver = class {
+    replace(t, 'UniResizeObserver', class {
         observe() { observers.add(this) }
         disconnect() { observers.delete(this) }
-    }
-    t.after(() => original ? Object.defineProperty(globalThis, 'UniResizeObserver', original) : delete globalThis.UniResizeObserver)
+    }, globalThis)
     let reads = 0
     const { state, set, tick, frames, page, unmount } = await fixture(t, { phase: 'completed', mask: true }, {
         targets: new Set(['WEB']), measure: async () => { reads++; return box }

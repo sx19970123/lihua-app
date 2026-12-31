@@ -69,7 +69,7 @@ export function useProgressFill(value: Readonly<Ref<number>>, phase: Readonly<Re
 }
 
 /** 读数和持续动效由真实进度决定，不受填充动画或组件是否离屏影响。 */
-export function useProgressValue(props: ProgressInput, visible: Readonly<Ref<boolean>>) {
+export function useProgressValue(props: ProgressInput, visible: Readonly<Ref<boolean>>, observeUntilComplete?: () => boolean) {
 	const context = computed(() => progressContext(props))
 	const phase = computed(() => props.phase ?? 'running')
 	const value = computed(() => context.value.percent)
@@ -96,8 +96,8 @@ export function useProgressValue(props: ProgressInput, visible: Readonly<Ref<boo
 		streaming.value = changed && now - lastChange <= MAX_FILL_MS
 		lastChange = changed ? now : -Infinity
 	})
-	// 连续更新只维护一个计时器，避免每收到一个值就重新排队。
-	watch(streaming, (active, _, cleanup) => {
+	// 等插槽更新后再判断。持续观察期间只记上报时间，切回按需观察时只等待剩余时间。
+	watch(() => streaming.value && !observeUntilComplete?.(), (active, _, cleanup) => {
 		if (!active) return
 		/** 按最后一次上报时间结束跟踪。 */
 		function checkIdle() {
@@ -105,9 +105,10 @@ export function useProgressValue(props: ProgressInput, visible: Readonly<Ref<boo
 			if (remaining > 0) timer = setTimeout(checkIdle, remaining)
 			else streaming.value = false
 		}
-		let timer = setTimeout(checkIdle, MAX_FILL_MS)
-		cleanup(() => clearTimeout(timer))
-	})
+		let timer: ReturnType<typeof setTimeout> | undefined
+		checkIdle()
+		cleanup(() => { if (timer != null) clearTimeout(timer) })
+	}, { flush: 'post' })
 	const tracking = computed(() => !!effect.value || streaming.value)
 	return { context, value, phase, text, effect, tracking }
 }

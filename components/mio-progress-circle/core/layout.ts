@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
-import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { useMeasuredRootStyle } from '@/utils/mio/components/style'
 import { circleMetrics } from './presentation'
 import type { MioProgressCircleProps, MioProgressCircleVariant } from '../types'
 
@@ -16,13 +16,7 @@ export function useCircleLayout(props: MioProgressCircleProps, variant: Readonly
 	const root = shallowRef<UniElement | null>(null)
 	// 首次量测未返回时仍可共用视口读数。明确收起后等尺寸恢复再订阅。
 	const shortSide = ref<number | null>(null)
-	const style = computed<ReturnType<typeof normalizeStyleObject>>(previous => {
-		const custom = normalizeStyleObject(props.rootStyle)
-		if (!previous) return custom
-		const keys = Object.keys(custom)
-		return keys.length === Object.keys(previous).length && keys.every(key => custom[key] === previous[key])
-			? previous : custom
-	})
+	const style = useMeasuredRootStyle(props)
 	const available = computed(() => {
 		const box = style.value
 		return Math.min(pixelLimit(box.width), pixelLimit(box.height),
@@ -60,6 +54,7 @@ export function useCircleLayout(props: MioProgressCircleProps, variant: Readonly
 		let stale = false
 		let pending = false
 		let again = false
+		let canReuse = false
 		let retry: ReturnType<typeof setTimeout> | null = null
 		/** 保留最近一次有效尺寸，合并未返回期间的更新请求。 */
 		async function resize(attempt: number) {
@@ -74,6 +69,7 @@ export function useCircleLayout(props: MioProgressCircleProps, variant: Readonly
 			if (stale || root.value !== element || !visible.value) return
 			// 明确收起的图片没有可见面积，停止循环。暂时读不到布局则保留上一轮尺寸。
 			const valid = validBox(box)
+			canReuse = valid && disconnect != null
 			if (box?.width === 0 || box?.height === 0) shortSide.value = 0
 			else if (valid) shortSide.value = Math.min(box.width, box.height)
 			// 高频上报时先使用最近一次有效结果，一次在途量测只合并出一次补测。
@@ -90,7 +86,11 @@ export function useCircleLayout(props: MioProgressCircleProps, variant: Readonly
 			resize(0)
 		}
 		const disconnect = observeElementSize(element, refresh)
-		const stop = watch([() => props.rootClass, rootStyle, () => props.size], refresh, { flush: 'post' })
+		const stop = watch([() => props.rootClass, rootStyle, () => props.size], ([name, style], [oldName, oldStyle]) => {
+			// 只改外径时复用短边。没有尺寸观察器或上次量测失败时仍补测。
+			if (canReuse && name === oldName && style === oldStyle) return
+			refresh()
+		}, { flush: 'post' })
 		// #ifdef MP-WEIXIN
 		uni.onWindowResize(refresh)
 		// #endif

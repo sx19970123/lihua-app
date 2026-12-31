@@ -79,6 +79,13 @@
 		const format = props.valueFormatter
 		return format ? (ctx: MioProgressContext) => format(ctx.percent, ctx.phase, ctx) : undefined
 	})
+	/** 附图时保留被动相交通知直至任务完成，覆盖暂停和间歇上报。 */
+	function observeUntilComplete() {
+		// #ifdef WEB || MP-WEIXIN
+		if (attached.value) return true
+		// #endif
+		return false
+	}
 	const { context, value: percent, phase, text, tracking } = useProgressValue({
 		get value() { return props.value },
 		get min() { return props.min },
@@ -87,7 +94,7 @@
 		get phase() { return props.phase },
 		get showValue() { return props.showValue ?? config.get('showValue') ?? !attached.value },
 		get valueFormatter() { return formatter.value }
-	}, animated)
+	}, animated, observeUntilComplete)
 	// 遮罩上保留白色预设，显式单色仍可覆盖。仅跨过零点时才需重新判断失败轨道。
 	const empty = computed(() => percent.value === 0)
 	const colors = computed(() => circleColors({
@@ -97,10 +104,7 @@
 	}, theme.isDark, masked.value, empty.value))
 	const observe = computed(() => {
 		if (collapsed.value) return false
-		// #ifdef WEB || MP-WEIXIN
-		// 被动相交通知保留到图片任务完成，覆盖暂停和间歇上报。
-		if (attached.value) return animated.value && phase.value !== 'completed'
-		// #endif
+		if (observeUntilComplete()) return animated.value && phase.value !== 'completed'
 		return tracking.value && (phase.value !== 'finishing' || ring.value || full.value)
 	})
 	const inView = useProgressVisibility(root, observe, getCurrentInstance()?.proxy, '.mio-progress-circle', { measure, buffer: 0 })
