@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**[第十批 布局与导航](#第十批-布局与导航)下一项是 42 Steps。** [39 Card](#card-卡片)、[40 SwipeAction](#swipeaction-侧滑操作) 和 [41 Segmented](#segmented-分段器) 已完成首轮打磨，后续复测真机手势和组合场景。
+**[第十批 布局与导航](#第十批-布局与导航)优先打磨 [Illustration](#illustration-插画播放) 的播放控制，随后核对 42 Steps 的步骤状态和横向容器兼容性。** [39 Card](#card-卡片)、[40 SwipeAction](#swipeaction-侧滑操作) 和 [41 Segmented](#segmented-分段器) 已完成首轮打磨，后续复测真机手势和组合场景。
 
 **[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。[第九批菜单与预览](#第九批-菜单与预览)已完成 [36 PopoverTrigger](#popovertrigger-长按触发器)、[37 ButtonMenu](#buttonmenu-按钮菜单) 和 [38 ContextMenu](#contextmenu-长按菜单) 的代码复查和独立示例回归，继续核对组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
@@ -540,6 +540,7 @@
 | 39 [`card`](../components/mio-card/mio-card.uvue) | [封面、贴边正文、独立操作与半像素分隔线](#card-卡片) | 按压与选中分离，必要动效保留即时底色 | 六项偏好逐层覆盖与撤销 | [待验证](#输入与操作) · Codex-Card · 2026-12-30 |
 | 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | [图文混排、全滑、原地确认和移除](#swipeaction-侧滑操作)，[行底线](#各组件的分隔线待办)独立绘制 | [Motion 数值轨道](./mio-component-motion.md#swipeaction-如何从跟手切到回位)驱动回位与确认，Collapse 按实高退场 | `disabled`、`divider`、`motion`、`haptic` 逐项覆盖与撤销 | [待验证](#列表与行内操作)（微信运行和真机） · Codex-SwipeAction · 2026-12-30 |
 | 41 [`segmented`](../components/mio-segmented/mio-segmented.uvue) | [按值选中、动态换项与原生回退](#segmented-分段器) | [跟手与弹簧吸附](./mio-component-motion.md#segmented-如何接管滑块)，尺寸变化保留进度 | 七项偏好支持覆盖与撤销 | [待验证](#导航与翻页)（真机） · Codex-Segmented · 2026-12-30 |
+| 新增 [`illustration`](../components/mio-illustration/mio-illustration.uvue) | [SVG 文件播放、暂停、定位和重播](#illustration-插画播放) | 画框随容器缩小，素材定义时间轴，离屏暂停 | `size`、`motion` 逐层覆盖与撤销 | [待验证](#加载与图片)（自定义基座与真机） · Codex-Illustration · 2026-12-31 |
 | 42 [`steps`](../components/mio-steps/mio-steps.uvue) | 步骤变化与状态表达 | 快速跨步和反向 | 必要动效仍显示当前步骤 | [待核对](#导航与翻页) |
 
 **批末联测**　在[通知设置](../pages/index/index.uvue)和侧滑示例中交替点整行、操作开关、横滑和竖滚，核对事件归属、按压取消与删除补位。复测分段切换和步骤快速折返。
@@ -595,6 +596,19 @@
 **多实例与静止**　Edge 159 在 VDOM 和 Vapor 下各向预览组发送 15 次移动，拖动和吸附期间其他 12 组均无 DOM 写入。初始静止、按住不动、吸附完成和减弱动效落位后各观察 750ms，分段器没有 DOM 变化或运行中的浏览器动画。Web 与微信分别开关和叠加 `root-class`、`root-style`，左右内距和透明度可以独立撤销。
 
 **验证范围**　完整应用和独立安装完整包的示例均通过五端编译，独立示例的 Web 同时覆盖 VDOM 和 Vapor。iOS 模拟器检查示例明暗外观，另用 UIKit 宿主验证单项与整组禁用、未选中、文字与图标更新、字形失败和销毁。真机仍需核对系统与玻璃切换、滚动抢占、轻震、发热和功耗。
+
+### Illustration 插画播放
+
+2026-12-31，HBuilderV 5.41.2026122701-alpha。[用法与设计稿约定](./mio-illustration.md) · [示例页](../pages/component/illustration.uvue) · [五端记录](#加载与图片)
+
+- **静态降级**　[路径形变示例](../pages/component/static/illustration/done-morph.svg)同时包含对勾形变、圆环描边和光芒淡入。iPhone 17 模拟器 iOS 27.2 标准基座在深色、小号、2 倍速下与静态稿逐像素一致。Web VDOM 375px 浅色一致，Vapor 320px 深色的光芒边缘有少量像素色差。三处切回账号安全均恢复播放。五端入口测试覆盖静态加载、指令不启动播放、换源和损坏文件。Android、鸿蒙、微信小程序这次只做了编译和脚本验证。
+- **画框尺寸**　独立包在 Web VDOM、Vapor、微信开发者工具 3.18.1 和 iPhone 17 模拟器标准基座检查三档画框。将父容器收窄至 120px 时，画框缩到 120 × 80px。切换档位、缩放父容器、撤销自定义宽高后均保留 0.8 秒暂停位置。Web 和微信在播放中换档未重复加载。Android、鸿蒙的尺寸变化及 App 自定义基座仍待实测。
+- **指定初始帧与暂停**　独立安装包在 Web VDOM 和 Vapor 中验证。在 `load` 回调里先定位到 0.8 秒再暂停，Canvas 只绘制一次，未发出 `play` 或 `pause`。停帧时切换循环、倍速并重复定位到同一时间，绘制次数不变。切换到另一份 SVG 的同一时间后，新画面绘制一次。原生指令路径由[播放器测试](../scripts/mio-tests/illustration-player.mjs)模拟。
+- **素材**　[设置完成](../pages/component/static/illustration/done.svg)在 1.6 秒内按顺序绘制圆环、勾和三笔光芒。末帧与[静态稿](../pages/component/static/illustration/done-static.svg)使用相同的路径。[账号安全](../pages/component/static/illustration/security.svg)用 `pathLength="1"` 归一化盾牌和指纹的描边。路径、起止时间与缓动都来自 SVG。
+- **播放与资源**　[SVG 编译](../scripts/mio-tests/illustration-svg.mjs)、[播放控制](../scripts/mio-tests/illustration-player.mjs)和[平台用例](../scripts/mio-tests/illustration-platform.mjs)覆盖循环、定位、倍速、离屏、换源、错误和销毁。Canvas 仅在播放时订阅共享时钟。原生层一次接收绘制数据，脚本只在非循环播放结束时需要定时唤醒。静态文件交给图片控件。
+- **构建与运行**　仓库源码和独立安装示例均通过 Android、iOS、鸿蒙、微信、Web VDOM 与 Vapor 编译。Web 检查 375px 浅色与 320px 深色下的播放、暂停、静态对照、配置和样式撤销、错误恢复。微信开发者工具基础库 3.18.1 检查包内文件、分包示例、定位、续播、换源和循环。两台 App 模拟器用标准基座检查 Canvas 回退、末帧和[虚线物理像素](../skills/cross-platform-pitfalls/references/shared.md#读取包内-svg-与-canvas-虚线缩放)。
+- **离屏与停帧**　Web 两种模式中将循环播放的插画移出视口，连续 920ms 没有新绘制。回到视口后继续，手动暂停和切换静态文件均无后续绘制。[微信组件实例的相交回调](../skills/cross-platform-pitfalls/references/weixin.md#插画从零高度展开后空白离屏仍在播放)验证初始折叠、展开、移出和返回。Android 原生 View 在自然结束时固定终点，连续两次重绘与直接定位末帧的像素计数相同。
+- **原生验证边界**　[iOS](../scripts/mio-tests/illustration-ios.mjs) 和 [Android](../scripts/mio-tests/illustration-android.mjs) 在独立测试应用中运行了原生视图与绘制测试。鸿蒙通过 [ArkTS 绘制与时钟模拟](../scripts/mio-tests/illustration-harmony.mjs)，尚未构建 HAP 或在设备上核对画面。后续使用含新插件的自定义基座确认 `load.renderer` 为 `native`，复测页面隐藏、长时间循环、频繁换源和真机功耗。
 
 ### 第十一批 其他交互与收展
 
@@ -869,6 +883,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
+| [`illustration`](#illustration-插画播放) | iOS 27.2 模拟器，独立 UIKit 绘制与标准基座 Canvas 通过 | Android 15 模拟器，独立 View 绘制、Canvas 与换源通过 | 字节码编译和模拟绘制通过，待 HAP 与设备 | VDOM 和 Vapor 两套页面交互通过 | 开发者工具 3.18.1 独立包、分包文件和播放控制通过 |
 | `loading` | [iOS 27.2 模拟器](#loading-加载指示器)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 离屏、暂停与恢复通过](#loading-加载指示器) | 编译通过，待实测 |
 | `load-more` | [iOS 27.2 模拟器](#loadmore-加载更多)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 四态、触摸及插槽通过](#loadmore-加载更多) | 编译通过，待实测 |
 | `refresh-scroll` | [iOS 27.2 模拟器](#refreshscroll-刷新与滚动)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 触摸、定位与插槽通过](#refreshscroll-刷新与滚动) | 编译及 WXML、WXSS 通过，待实测 |

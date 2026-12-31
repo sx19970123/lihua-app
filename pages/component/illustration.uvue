@@ -1,0 +1,227 @@
+<template>
+	<view class="page-padding demo-page illustration-page">
+		<demo-header title="插画播放 Illustration" badge="展示" desc="选择一份 SVG，查看文件里设计好的笔顺和节奏。" />
+
+		<view class="demo-section">
+			<mio-card>
+				<mio-segmented v-model="sample" :options="samples" />
+				<view class="illustration-stage">
+					<mio-config-provider :config="essential ? defaults : undefined">
+						<mio-illustration ref="player" :src="source" :size="size" :loop="loop" :autoplay="auto" :speed="Number(speed)"
+							:motion="override ? 'full' : undefined"
+							:root-class="tinted ? 'illustration-backdrop' : undefined"
+							:root-style="custom ? square : undefined"
+							@load="loaded" @play="start" @pause="pause" @ended="finish" @error="failed" />
+					</mio-config-provider>
+					<view v-if="error" class="illustration-error">
+						<text class="mio-t-sm mio-c-secondary">{{ error }}</text>
+						<mio-button text="恢复素材" variant="filled" size="small" round @click="morph = false" />
+					</view>
+				</view>
+				<view v-if="duration > 0">
+					<mio-slider size="small" thumb-shape="circle" :show-value="false" :haptic="false" :disabled="minimal"
+						:model-value="elapsed" :max="duration" :step="0.01" @update:model-value="seek" />
+					<view class="illustration-caption">
+						<text class="mio-t-sm mio-c-secondary">{{ status }} · {{ renderer }}</text>
+						<text class="mio-t-sm mio-c-secondary">{{ elapsed.toFixed(2) }} / {{ duration.toFixed(2) }} s</text>
+					</view>
+					<view class="illustration-actions">
+						<mio-space gap="sm" justify="center" wrap>
+							<mio-button :text="playing ? '暂停' : '播放'" type="primary" round :disabled="minimal" @click="toggle" />
+							<mio-button text="重播" variant="filled" round :disabled="minimal" @click="replay" />
+							<mio-button text="停止" variant="text" color="neutral" round :disabled="minimal" @click="stop" />
+						</mio-space>
+					</view>
+				</view>
+				<text v-else-if="!error" class="mio-t-sm mio-c-secondary illustration-static">{{ status }}</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="尺寸与播放">
+				<mio-segmented v-model="size" :options="sizes" size="small" :disabled="custom" />
+				<text class="demo-hint">{{ custom ? '页面指定了 120 × 120px 画框，取消方形后恢复所选尺寸。' : '画框最宽分别为 144、240、360px。容器较窄时，画框按 3∶2 缩小。' }}</text>
+				<view class="demo-prop-group">
+					<mio-segmented v-model="speed" :options="speeds" size="small" />
+				</view>
+				<view class="demo-prop-group">
+					<mio-space wrap gap="md">
+						<mio-checkbox v-model:checked="auto" label="自动播放" size="small" />
+						<mio-checkbox v-model:checked="loop" label="循环播放" size="small" />
+					</mio-space>
+				</view>
+				<text class="demo-hint">暂停后拖动进度条可以逐段查看。切换素材会从头开始。</text>
+			</mio-card>
+		</view>
+
+		<view class="demo-section">
+			<mio-card title="样式与配置">
+				<mio-space wrap gap="md">
+					<mio-checkbox v-model:checked="tinted" label="底色（root-class）" size="small" />
+					<mio-checkbox v-model:checked="custom" label="方形（root-style）" size="small" />
+				</mio-space>
+				<view class="demo-prop-group">
+					<mio-space wrap gap="md">
+						<mio-checkbox v-model:checked="essential" label="局部仅保留必要动效" size="small" />
+						<mio-checkbox v-model:checked="override" label="实例启用完整动效" size="small" />
+					</mio-space>
+				</view>
+				<text class="demo-hint">仅保留必要动效时直接显示最后一帧。恢复完整动效后，点「重播」再次观看。</text>
+				<view class="demo-prop-group">
+					<mio-checkbox v-model:checked="morph" label="换成路径形变示例（静态展示）" size="small" />
+				</view>
+			</mio-card>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onBeforeUnmount, ref, watch } from 'vue'
+	import type { MioIllustrationExpose, MioIllustrationInfo, MioIllustrationError } from '@/components/mio-illustration/types'
+	import type { SliderValue } from '@/components/mio-slider/types'
+	import type { MioConfig, MioSize } from '@/shared/mio/config/index'
+
+	const samples = [
+		{ label: '设置完成', value: 'done' },
+		{ label: '账号安全', value: 'security' },
+		{ label: '静态对照', value: 'done-static' }
+	]
+	const sizes = [
+		{ label: '小号', value: 'small' },
+		{ label: '中号', value: 'medium' },
+		{ label: '大号', value: 'large' }
+	]
+	const speeds = ['0.5', '1', '1.5', '2'].map(value => ({ label: value + '×', value }))
+	const square = { width: '120px', height: '120px' }
+	const defaults: MioConfig = { illustration: { motion: 'essential' } }
+	const player = ref<MioIllustrationExpose | null>(null)
+	const sample = ref('done')
+	const size = ref<MioSize>('medium')
+	const speed = ref('1')
+	const auto = ref(true)
+	const loop = ref(false)
+	const essential = ref(false)
+	const override = ref(false)
+	const tinted = ref(false)
+	const custom = ref(false)
+	const morph = ref(false)
+	const minimal = computed(() => essential.value && !override.value)
+	const source = computed(() => '/pages/component/static/illustration/' + (morph.value ? 'done-morph' : sample.value) + '.svg')
+
+	const renderer = ref('')
+	const error = ref('')
+	const duration = ref(0)
+	const elapsed = ref(0)
+	const playing = ref(false)
+	const status = computed(() => {
+		if (!renderer.value) return '正在读取 SVG'
+		if (!duration.value) return morph.value ? '路径形变暂不支持，已显示完成态' : '静态 SVG · 保留原图'
+		if (minimal.value) return '末帧'
+		if (playing.value) return '播放中'
+		return elapsed.value === duration.value ? '已完成' : elapsed.value > 0 ? '已暂停' : '待播放'
+	})
+	let timer: ReturnType<typeof setInterval> | null = null
+
+	/** 示例只在播放时低频更新读数，绘制不依赖进度条。 */
+	function readTime() {
+		elapsed.value = player.value?.currentTime ?? 0
+	}
+	/** 启动进度显示。 */
+	function start() {
+		playing.value = true
+		readTime()
+		if (timer == null) timer = setInterval(readTime, 80)
+	}
+	/** 暂停或离屏时停止读数。 */
+	function pause() {
+		playing.value = false
+		if (timer != null) clearInterval(timer)
+		timer = null
+		readTime()
+	}
+	/** 加载后按文件时长设置进度条。 */
+	function loaded(info: MioIllustrationInfo) {
+		renderer.value = info.renderer === 'native' ? '原生' : info.renderer === 'canvas' ? 'Canvas' : '图片'
+		duration.value = info.duration
+		readTime()
+	}
+	/** 单次播放完成后显示精确终点。 */
+	function finish() {
+		pause()
+		elapsed.value = duration.value
+	}
+	/** 演示由页面自行决定加载失败的呈现。 */
+	function failed(reason: MioIllustrationError) {
+		pause()
+		error.value = reason.message
+		duration.value = 0
+	}
+	/** 暂停后从原处续播，结束后从头开始。 */
+	function toggle() {
+		if (playing.value) player.value?.pause()
+		else player.value?.play()
+	}
+	/** 立即重播，包括播放尚未结束时。 */
+	function replay() {
+		player.value?.replay()
+		readTime()
+	}
+	/** 停在第一帧。 */
+	function stop() {
+		player.value?.stop()
+		readTime()
+	}
+	/** 拖动进度条时保留播放或暂停状态。 */
+	function seek(value: SliderValue) {
+		if (typeof value !== 'number') return
+		player.value?.seek(value)
+		readTime()
+	}
+	watch(sample, () => { morph.value = false })
+	watch(source, () => {
+		pause()
+		renderer.value = error.value = ''
+		duration.value = elapsed.value = 0
+	})
+	watch(minimal, readTime, { flush: 'post' })
+	onBeforeUnmount(pause)
+</script>
+
+<style scoped lang="scss">
+	@import '@/styles/demo.scss';
+	@import './demo-common.scss';
+	@import '@/styles/mio/typography.scss';
+
+	.illustration-page { flex-grow: 1; background-color: var(--mio-page-bg); }
+	.illustration-stage {
+		padding-top: var(--mio-gap-md);
+		padding-bottom: var(--mio-gap-md);
+		align-items: center;
+		justify-content: center;
+	}
+	.illustration-caption {
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
+	}
+	.illustration-actions {
+		align-items: center;
+		margin-top: var(--mio-gap-lg);
+	}
+	.illustration-static { text-align: center; }
+	.illustration-error {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		align-items: center;
+		justify-content: space-evenly;
+	}
+</style>
+<style lang="scss">
+	.illustration-backdrop {
+		background-color: var(--mio-secondary-bg);
+		border-radius: var(--mio-radius-md);
+	}
+</style>

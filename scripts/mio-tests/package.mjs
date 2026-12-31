@@ -38,6 +38,13 @@ test('完整包和独立 Motion 直接输出 uni_modules，共用同一份引擎
     assert.equal(pkg('mio-motion').displayName, 'Mio Motion')
     assert.ok(pkg('mio-ui').uni_modules.dependencies.includes('mio-motion'))
     assert.ok(pkg('mio-ui').uni_modules.dependencies.includes('mio-native-menu'))
+    assert.ok(pkg('mio-ui').uni_modules.dependencies.includes('mio-native-illustration'))
+    assert.deepEqual(pkg('mio-native-illustration').uni_modules.dependencies, [])
+    const illustration = join(ui, 'mio-ui/components/mio-illustration')
+    for (const file of ['mio-illustration.uvue', 'types.ts', 'core/svg/compile.ts', 'core/svg/still.ts', 'core/platform/canvas.ts',
+        'core/player.ts', 'parts/native-illustration.uvue']) assert.ok(existsSync(join(illustration, file)), file)
+    assert.match(readFileSync(join(illustration, 'core/svg/animation.ts'), 'utf8'), /@\/uni_modules\/mio-motion\/easing/)
+    assert.match(readFileSync(join(ui, 'mio-ui/shared/config/index.ts'), 'utf8'), /\bIllustrationConfig\b/)
     assert.ok(pkg('mio-native-menu').uni_modules.dependencies.includes('mio-native-icon'))
     const buttonMenu = join(ui, 'mio-ui/components/mio-button-menu')
     for (const file of ['mio-button-menu.uvue', 'types.ts', 'core/native-menu.ts', 'parts/native-button-menu.uvue']) {

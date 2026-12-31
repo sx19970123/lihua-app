@@ -561,6 +561,20 @@ const genres = [
 - 优先使用实例 `color`，其次是 `primary` 主色。两者都未指定时，读取最近的 `loading.color`，再回退到随明暗变化的强调文本色。显式空串跳过继承。上例的两个指示器分别显示紫色和强调文本色。跨端请传实际颜色值，例如 `#9061dc`。
 - 应用和局部配置只开放 `loading.color`。尺寸、暂停和主色开关由实例决定。`root-class` 和 `root-style` 作用于外壳。
 
+### 插画播放
+
+用 `mio-illustration` 播放设计稿里已有的 SVG 动画。将[设置完成](../pages/component/static/illustration/done.svg)放入项目的 `static/`，或者直接传入自己的文件。指定 `:loop="false"` 后只播放一轮。
+
+```vue
+<mio-illustration src="/static/done.svg" :loop="false" />
+```
+
+[`size` 的三档画框](./mio-illustration.md#尺寸与布局)为 `small`、`medium`（默认）、`large`，最宽分别为 144、240、360px。容器较窄时画框按 3∶2 缩小，SVG 保持原比例。页面控制对齐，用 `root-style` 可指定其他宽高。
+
+通过 `autoplay` 和 `speed` 控制自动播放和倍速，通过实例调用 `play()`、`pause()`、`stop()`、`replay()` 或 `seek(seconds)`。默认按文件的笔顺和节奏播放。静态图保持原样。局部 `illustration.motion` 或实例 `motion` 设为 `essential` 时直接显示末帧。建议在动画里声明 `fill="freeze"` 以保留完成效果。
+
+[完整 API 与 SVG 导出建议](./mio-illustration.md)列出支持的 `animate`、`animateTransform` 语法和错误处理方式。[示例页](../pages/component/illustration.uvue)可切换素材、控制进度和比较静态稿。
+
 ### 空状态
 
 [`mio-empty`](../pages/component/empty.uvue) 默认居中显示单色收件盒和「暂无数据」。只有一句话时用 `text`。需要解释原因或提供下一步时，补充 `description`，主句会自动加粗。保留页面上的搜索框和筛选条件，首次请求结束后再判断结果是否为空。已有内容的分页失败交给 `mio-load-more` 处理。
@@ -1424,6 +1438,7 @@ const stretch = computed(() => toggle.get('maxStretch'))
 | Modal、Calendar 面板、ImageCropper 全屏过渡与复原按钮 | Web 使用浏览器动画，微信使用视图层过渡，Android、鸿蒙和 iOS 优先使用原生图层动画。无法整组执行时回退通用时钟 |
 | ImageCropper 旋转、镜像、移动与复原 | 固定选区的旋转和镜像优先使用 [Android](./mio-motion.md#android-真机验证)、[鸿蒙](./mio-motion.md#鸿蒙真机验证) 或 [iOS](./mio-motion.md#ios-原生联动验证) 原生联动。需要重新布局、复原或插件不可用时，整组沿用[通用时钟](./mio-motion.md#连续动画接管) |
 | 微信单轴跟手 | 普通单把手 Slider 和无内容 Switch 内部使用 [WXS 拖动容器](./mio-motion.md#微信拖动接入安排)，无需页面接线 |
+| [Illustration 插画播放](./mio-illustration.md) | Web、微信使用 Canvas 2D。Android、鸿蒙和 iOS 优先使用 `mio-native-illustration`，原生视图无法挂载时尝试 Canvas 2D。静态 SVG 走图片控件 |
 | [Motion 数字融合与前景虚化](./mio-motion-api.md#数字融合与前景虚化) | Web、微信使用 Canvas 2D。Android 使用 Canvas，鸿蒙使用独立 native-view 与 ArkGraphics2D，iOS 使用 Core Text 和 Metal。绘制不可用时由调用方显示完整目标文字 |
 | 自研插件 | 系统控件、遮罩条带、圆角、涟漪、边缘渐隐、滚轮惯性适配 |
 

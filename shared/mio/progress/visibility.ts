@@ -2,6 +2,10 @@ import { ref, watch, type ComponentPublicInstance, type Ref } from 'vue'
 import type { ElementBox } from '@/utils/mio/components/measure'
 // #ifdef MP-WEIXIN
 import { weixinScope } from '@/utils/mio/components/measure'
+
+type WeixinScope = ComponentPublicInstance & {
+	createIntersectionObserver?: (options: { initialRatio: number, thresholds: number[] }) => ReturnType<typeof uni.createIntersectionObserver>
+}
 // #endif
 // #ifdef APP
 import { readElementRect, validBox } from '@/utils/mio/components/measure'
@@ -94,7 +98,8 @@ function observeApp(owner: ComponentPublicInstance, selector: string, buffer: nu
 				if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) return fail()
 				// #ifdef APP-IOS
 				// Vapor 浮层内的可见节点首报可能是全零矩形，改用实际节点量测，避免误停正在播放的动效。
-				const box = entry.boundingClientRect
+				// 公共声明只有四条边，iOS 回调提供的宽高属于可选读数。
+				const box: Partial<ElementBox> = entry.boundingClientRect
 				if (timeout != null && ratio === 0 && box?.width === 0 && box.height === 0) return fail()
 				// #endif
 				stopWaiting()
@@ -198,14 +203,32 @@ export function useProgressVisibility(rail: Readonly<Ref<UniElement | null>>, ac
 			webObserver.observe(element)
 			// #endif
 			// #ifdef MP-WEIXIN
-			inView.value = true
-			if (!owner) return
-			// 初始比例按可见处理，使挂载时已在屏外的节点也能收到通知。
-			const observer = uni.createIntersectionObserver(weixinScope(owner), { initialRatio: 1, thresholds: [0, 0.001] })
+			if (!owner) {
+				inView.value = true
+				return
+			}
+			// 微信全局接口可能在页面中查找组件内部的选择器。优先由原生组件实例观察自身节点。
+			const scope = weixinScope(owner) as WeixinScope
+			const local = scope.createIntersectionObserver?.({ initialRatio: 0.5, thresholds: [0, 0.001, 0.5, 1] })
+			const observer = local ?? uni.createIntersectionObserver(owner, { initialRatio: 1, thresholds: [0, 0.001] })
+			if (!local) inView.value = true
 			if (!observer) return
-			dispose = () => observer.disconnect()
+			// 恰好与初始比例相同的节点可能没有首报。只在等待入屏时做一次兜底。
+			let timeout: ReturnType<typeof setTimeout> | null = local && waitForEntry ? setTimeout(() => {
+				timeout = null
+				if (current()) inView.value = true
+			}, 500) : null
+			function stopWaiting() {
+				if (timeout != null) clearTimeout(timeout)
+				timeout = null
+			}
+			dispose = () => {
+				stopWaiting()
+				observer.disconnect()
+			}
 			observer.relativeToViewport({ left: buffer, right: buffer, top: buffer, bottom: buffer })
 				.observe(selector, entry => {
+					stopWaiting()
 					if (current()) inView.value = !Number.isFinite(entry.intersectionRatio) || entry.intersectionRatio > 0
 				})
 			// #endif

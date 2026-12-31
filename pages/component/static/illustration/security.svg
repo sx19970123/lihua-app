@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 224">
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1" stroke-dashoffset="1">
+    <g stroke="#5265EA" stroke-width="6.2">
+      <path pathLength="1" d="M180 23 C165 32 144 41 122 45 C114 47 112 51 112 59 V91 C112 148 139 181 180 201"/>
+      <path pathLength="1" d="M180 23 C195 32 216 41 238 45 C246 47 248 51 248 59 V91 C248 148 221 181 180 201"/>
+      <animate attributeName="stroke-dashoffset" from="1" to="0" dur="710ms" calcMode="spline" keySplines=".34 .1 .65 .97" fill="freeze"/>
+    </g>
+    <g stroke="#06AB91" stroke-width="4.8">
+      <path pathLength="1" d="M140 94 C145 61 185 48 209 72">
+        <animate attributeName="stroke-dashoffset" begin="490ms" dur="590ms" to="0" fill="freeze"/>
+      </path>
+      <path pathLength="1" d="M217 83 C223 97 219 114 213 128">
+        <animate attributeName="stroke-dashoffset" begin="680ms" dur="415ms" to="0" fill="freeze"/>
+      </path>
+      <path pathLength="1" d="M144 125 C153 113 146 102 154 88 C166 68 196 70 206 92 C212 106 201 136 191 150">
+        <animate attributeName="stroke-dashoffset" begin="735ms" dur="570ms" to="0" fill="freeze"/>
+      </path>
+      <path pathLength="1" d="M153 136 C160 126 164 118 164 105 C164 94 171 88 179 88">
+        <animate attributeName="stroke-dashoffset" begin="935ms" dur="445ms" to="0" fill="freeze"/>
+      </path>
+      <path pathLength="1" d="M190 92 C205 104 185 143 175 155">
+        <animate attributeName="stroke-dashoffset" begin="1020ms" dur="535ms" to="0" fill="freeze"/>
+      </path>
+      <path pathLength="1" d="M180 104 C180 120 174 134 164 145">
+        <animate attributeName="stroke-dashoffset" begin="1260ms" dur="340ms" to="0" fill="freeze"/>
+      </path>
+    </g>
+  </g>
+</svg>

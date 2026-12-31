@@ -2,6 +2,18 @@
 
 区分逻辑层 UniElement、视图层 WXS、开发者工具注入和手机真实触摸。开发者工具能验证事件路径、样式与回调，滚动拦截和跟手延迟仍需真机。
 
+## 页面和面板的插画重叠
+
+2026-12-31，HBuilderV 5.41.2026122701-alpha，微信开发者工具基础库 3.18.1，独立安装 Mio UI。在页面和覆盖它的 Sheet 中同时显示动态 SVG，自动化截图里出现了上下错开的两本笔记本。Web 和 iOS 模拟器中，面板正常遮住底层插画。
+
+当面板完全遮住页面插画时，可用 `v-show` 临时隐藏底层 [Illustration](../../../components/mio-illustration/mio-illustration.uvue) 的外层 `view`，收到 [Sheet](../../../components/mio-sheet/mio-sheet.uvue) 的 `close` 后恢复。这样可以保留底层实例。开发者工具复测展开时只显示面板插画，关闭后页面插画恢复。该结果限于开发者工具截图，真机还需复测拖动和关闭过程。
+
+## 插画从零高度展开后空白，离屏仍在播放
+
+2026-12-31，HBuilderV 5.41.2026122701-alpha，微信开发者工具基础库 3.18.1，独立安装 Mio UI。将根样式设为宽高 100%，外层高度在 0 与 160px 之间切换，再在上方插入和移除 1,200px 的占位。全局 `uni.createIntersectionObserver` 传入组件的 `$scope` 后，能用选择器量到根节点高度由 0 变为 160px，相交回调却没有上报。画布沿用初次的极小缓存，离屏时仍有播放任务。
+
+[可见性监听](../../../shared/mio/progress/visibility.ts)优先调用微信组件实例自己的 `createIntersectionObserver`，以 0.5 为初始比例。需要等入屏的动画在收到首次回报前不启动，未收到首报时只做一次超时处理。[插画入口](../../../components/mio-illustration/mio-illustration.uvue)在重新入屏时复测 Canvas 尺寸。复测初始折叠只触发加载，展开后开始绘制，离屏和返回时的进度同为 262ms，再次折叠与展开后继续播放。真机、不同基础库和滚动容器中的嵌套遮挡仍需复测。
+
 ## 滚动属性变了内容仍在起点
 
 2026-12-28，HBuilderV 5.41.2026122701-alpha，微信开发者工具基础库 3.18.1，独立安装 Motion 的空白工程。分别给水平和垂直 `scroll-view` 的 `UniElement` 写入 `scrollLeft`、`scrollTop`。脚本读到 400 和 600，按节点 id 用 `wx.createSelectorQuery()` 查询 `scrollOffset()`，实际偏移都是 0。

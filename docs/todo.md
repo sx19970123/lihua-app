@@ -6,7 +6,7 @@
 
 ## Mio UI 首发范围
 
-**已有的 62 个 Mio 组件全部首发。** [发布清单](../scripts/mio-components.json)已收录全部 62 个。[按钮菜单 ButtonMenu](./mio-ui.md#按钮菜单) 和[长按菜单 ContextMenu](./mio-ui.md#长按菜单) 随[第九批](./mio-component-polish.md#第九批-菜单与预览)加入完整包，独立安装与五端验收进度见[菜单与预览](./mio-component-polish.md#菜单与预览)。
+**[发布清单](../scripts/mio-components.json)已收录 63 个 Mio 组件。** 第十批新增 [Illustration 插画播放](./mio-illustration.md)。[按钮菜单 ButtonMenu](./mio-ui.md#按钮菜单) 和[长按菜单 ContextMenu](./mio-ui.md#长按菜单) 随[第九批](./mio-component-polish.md#第九批-菜单与预览)加入完整包，独立安装与五端验收进度见[菜单与预览](./mio-component-polish.md#菜单与预览)。
 
 在已有组件之外，首发还计划新增以下 15 个公开组件。
 
@@ -187,9 +187,18 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 - [ ] ConfigProvider P6 并入[逐组件打磨流程](./mio-component-polish.md#每批怎么做)，不单独排期。打磨到哪个组件，就核对该组件的配置需求，在[逐组件进度](./mio-config-provider.md#逐组件进度)记录适配结果或无需接入的原因。
 - [ ] 每批先核对现有用法和复现场景，优先解决误操作、值丢失和跨端行为差异。下列新增能力按实际需求取舍，保留已有公开行为，单页业务逻辑留给调用方。
 
+### SVG 插画播放与步骤导航
+
+第十批继续打磨 Illustration 的播放控制与跨端表现，之后回到 42 Steps。分步表单由页面按需组合已有组件。
+
+- [x] **[Illustration](./mio-illustration.md)**　调用方通过 `src` 传入设计好的 SVG。图形、颜色、笔顺、时长和缓动均由文件定义。静态 SVG 原样显示，动态 SVG 按支持的语法播放。组件不提供绘图和动画编排接口，不给静态图自动加动画。首版不引入 Lottie 或第三方 SVG 引擎。
+- [x] **播放回归**　[示例页](../pages/component/illustration.uvue)以[设置完成动画](../pages/component/static/illustration/done.svg)验证描边、关键帧和缓动，1.6 秒后与[静态稿](../pages/component/static/illustration/done-static.svg)对照。已检查单次、循环、暂停续播、停止、重播、倍速、定位和换源。见[平台记录](./mio-component-polish.md#illustration-插画播放)。
+- [ ] **插画真机验收**　三个 App 重建带播放器的自定义基座，确认原生绘制、暂停恢复、静态图和频繁换源。鸿蒙补 HAP 构建与设备画面。微信和移动 Web 复测网络素材、页面离屏、长时间循环与功耗。
+- [ ] **Steps**　负责步骤进度和状态展示。保留现有横向容器用法，等组件库开发完成后再迁移[登录向导](../pages/user-setup/UserSetup.uvue)。
+
 ### 开发顺序与工期
 
-截至 2026-12-30，[第十批](./mio-component-polish.md#第十批-布局与导航)的 39 Card、[40 SwipeAction](./mio-component-polish.md#swipeaction-侧滑操作) 与 [41 Segmented](./mio-component-polish.md#segmented-分段器) 已完成首轮打磨，下一项为 42 Steps。[第八批](./mio-component-polish.md#第八批-弹层与提示)的面板与[第九批](./mio-component-polish.md#第九批-菜单与预览)的菜单继续组合联测。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
+截至 2026-12-31，[第十批](./mio-component-polish.md#第十批-布局与导航)的 39 Card、[40 SwipeAction](./mio-component-polish.md#swipeaction-侧滑操作) 和 [41 Segmented](./mio-component-polish.md#segmented-分段器) 已完成首轮打磨，当前优先完善 [Illustration](./mio-component-polish.md#illustration-插画播放)。[第八批](./mio-component-polish.md#第八批-弹层与提示)的面板与[第九批](./mio-component-polish.md#第九批-菜单与预览)的菜单继续组合联测。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
 
 沿用原有 15 批编号。第 05 项 SpaceItem 已并入 Space，其余 59 项与 SwiperLayer、FloatingPanel、Collapse 一起验收。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
@@ -204,7 +213,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 | [07 头像与图片](./mio-component-polish.md#第七批-头像与图片) | AvatarGroup、Swiper、Tabs、ImageCropper | AvatarGroup 依赖 Avatar 与 Popover。先联测 Swiper 和 Tabs，再复测裁剪器 |
 | [08 弹层与提示](./mio-component-polish.md#第八批-弹层与提示) | Sheet / FloatingPanel 与 SheetStack 同步，随后 Tooltip、Transition | 抽屉复用 Mask、Button 和 RefreshScroll。最后核对旧显隐路径 |
 | [09 菜单与预览](./mio-component-polish.md#第九批-菜单与预览) | PopoverTrigger、ButtonMenu、ContextMenu | 先联测 PopoverTrigger、Popover 和 Menu，再验证两种菜单的原生实现与自绘回退 |
-| [10 布局与导航](./mio-component-polish.md#第十批-布局与导航) | Card、SwipeAction、Segmented、Steps | 复用前面批次的列表行、分隔线与加载提示，检查横向手势和翻页 |
+| [10 布局与导航](./mio-component-polish.md#第十批-布局与导航) | Card、SwipeAction、Segmented、Illustration、Steps | 核对插画播放与离屏暂停，检查横向手势和翻页 |
 | [11 其他交互与收展](./mio-component-polish.md#第十一批-其他交互与收展) | Reaction、Tree、ResizeTransition | 复核点赞反馈。Tree 和第 6 批 Menu 的收展都验证后，再检查旧高度过渡的兼容性 |
 | [12 滚轮与日期](./mio-component-polish.md#第十二批-滚轮与日期) | WheelPicker、WheelPickerView、TimePicker、Calendar、DatetimePicker | 单列滚轮支撑多列与时间选择。Calendar 复用 Swiper，日期和时间最后合并 |
 | [13 开关与数值](./mio-component-polish.md#第十三批-开关与数值) | Switch、Slider、Rate | 复用 Switch 与 Slider 的 Motion 成果，集中核对异步回写、拖动和触感 |

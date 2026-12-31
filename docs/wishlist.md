@@ -27,7 +27,7 @@
 
 ## 历史方案与平台增强
 
-已有 Steps 用于横向指引流程，常规步骤条另定名。Timeline、Table、Skeleton 等组件的子项拆分可参考 sard 的 timeline-item、table-row、table-cell 和 skeleton-block。组合组件的公开标签按实际用法确定。
+现有 Steps 的横向容器用法和步骤状态展示见[步骤导航计划](./todo.md#svg-插画播放与步骤导航)。Timeline、Table、Skeleton 等组件的子项拆分可参考 sard 的 timeline-item、table-row、table-cell 和 skeleton-block。组合组件的公开标签按实际用法确定。
 
 ## 鸿蒙屏幕圆角适配
 

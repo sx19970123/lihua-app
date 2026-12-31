@@ -200,6 +200,10 @@
 					"style": { "navigationBarTitleText": "Empty 空状态" }
 				},
 				{
+					"path": "illustration",
+					"style": { "navigationBarTitleText": "Illustration 插画播放" }
+				},
+				{
 					"path": "progress",
 					"style": { "navigationBarTitleText": "Progress 进度条" }
 				},

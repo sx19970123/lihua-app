@@ -12,6 +12,7 @@ import type { ProgressConfig } from '@/components/mio-progress/types'
 import type { ProgressCircleConfig } from '@/components/mio-progress-circle/types'
 import type { CountDownConfig } from '@/components/mio-count-down/types'
 import type { EmptyConfig } from '@/components/mio-empty/types'
+import type { IllustrationConfig } from '@/components/mio-illustration/types'
 import type { LoadingConfig } from '@/components/mio-loading/types'
 import type { RefreshScrollConfig } from '@/components/mio-refresh-scroll/types'
 import type { TagConfig } from '@/components/mio-tag/types'
@@ -53,6 +54,7 @@ export interface MioComponentConfig {
 	badge?: WithPlatform<BadgeConfig>
 	loading?: WithPlatform<LoadingConfig>
 	empty?: WithPlatform<EmptyConfig>
+	illustration?: WithPlatform<IllustrationConfig>
 	refreshScroll?: WithPlatform<RefreshScrollConfig>
 	tag?: WithPlatform<TagConfig>
 	divider?: WithPlatform<DividerConfig>

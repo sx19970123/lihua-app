@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="224" viewBox="0 0 360 224">
+  <path id="ring" fill="none" stroke="#5265EA" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M252 104 C264 177 184 223 127 178 C76 138 96 49 164 39 C186 36 209 42 224 55" stroke-dasharray="437 437">
+    <animate attributeName="stroke-dashoffset" values="437;0;0" dur="1.6s" begin="0s" calcMode="spline" keyTimes="0;0.625;1" keySplines="0.33 0.1 0.67 0.9;0 0 1 1" fill="freeze"/>
+  </path>
+  <path id="check" fill="none" stroke="#06AB91" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" d="M138 114 C151 125 160 134 170 147 C172 149 174 149 176 145 C194 117 223 86 260 63" stroke-dasharray="175 175">
+    <animate attributeName="stroke-dashoffset" values="175;175;0;0" dur="1.6s" begin="0s" calcMode="spline" keyTimes="0;0.4895833;0.8541667;1" keySplines="0 0 1 1;0.33 0.1 0.67 0.9;0 0 1 1" fill="freeze"/>
+  </path>
+  <path id="spark-1" fill="none" stroke="#06AB91" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" d="M266 40 L275 21" stroke-dasharray="24 24">
+    <animate attributeName="stroke-dashoffset" values="24;24;0;0" dur="1.6s" begin="0s" calcMode="spline" keyTimes="0;0.7916667;0.90625;1" keySplines="0 0 1 1;0.33 0.1 0.67 0.9;0 0 1 1" fill="freeze"/>
+  </path>
+  <path id="spark-2" fill="none" stroke="#06AB91" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" d="M278 51 L299 40" stroke-dasharray="26 26">
+    <animate attributeName="stroke-dashoffset" values="26;26;0;0" dur="1.6s" begin="0s" calcMode="spline" keyTimes="0;0.8229167;0.9479167;1" keySplines="0 0 1 1;0.33 0.1 0.67 0.9;0 0 1 1" fill="freeze"/>
+  </path>
+  <path id="spark-3" fill="none" stroke="#06AB91" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" d="M281 67 L298 70" stroke-dasharray="20 20">
+    <animate attributeName="stroke-dashoffset" values="20;20;0;0" dur="1.6s" begin="0s" calcMode="spline" keyTimes="0;0.8854167;0.9791667;1" keySplines="0 0 1 1;0.33 0.1 0.67 0.9;0 0 1 1" fill="freeze"/>
+  </path>
+</svg>

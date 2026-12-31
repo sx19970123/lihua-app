@@ -1,0 +1,62 @@
+<template>
+	<native-view ref="host" class="mio-illustration-native" @init="attach" />
+</template>
+
+<script setup lang="ts">
+	import { onBeforeUnmount, onMounted, shallowRef } from 'vue'
+	import { attachIllustration, setIllustration, detachIllustration } from '@/uni_modules/mio-native-illustration'
+	import type { Surface } from '../core/player'
+	import type { Movie } from '../core/svg/model'
+
+	const props = defineProps<{ idKey: string, movie: Movie }>()
+	const emit = defineEmits<{
+		(e: 'ready', id: string, surface: Surface): void
+		(e: 'unavailable', id: string): void
+	}>()
+	const id = props.idKey
+	const host = shallowRef<UniElement | null>(null)
+	let mounted = false, attached = false
+	let retry: ReturnType<typeof setTimeout> | null = null
+
+	/** 原生层自行跟随刷新信号。暂停和定位用零倍速提交同一条指令。 */
+	function render(time: number, speed: number, loop: boolean) {
+		if (!setIllustration(id, time, speed, loop)) throw new Error('原生 SVG 绘制已中断')
+	}
+	/** 先停刷新，再释放路径和与宿主的关联。 */
+	function dispose() {
+		if (retry != null) clearTimeout(retry)
+		if (!attached) return
+		attached = false
+		detachIllustration(id)
+	}
+	/** native-view 初始化可能晚于挂载。在无插件的基座上交给通用 Canvas。 */
+	function attach() {
+		if (!mounted || attached) return
+		if (retry != null) clearTimeout(retry)
+		if (host.value) {
+			try {
+				attached = attachIllustration(id, host.value, JSON.stringify(props.movie))
+			} catch { attached = false }
+		} else if (retry == null) {
+			retry = setTimeout(attach, 80)
+			return
+		}
+		if (attached) emit('ready', id, { renderer: 'native', render, dispose })
+		else {
+			mounted = false
+			emit('unavailable', id)
+		}
+	}
+	onMounted(() => {
+		mounted = true
+		attach()
+	})
+	onBeforeUnmount(() => {
+		mounted = false
+		dispose()
+	})
+</script>
+
+<style scoped lang="scss">
+	.mio-illustration-native { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+</style>

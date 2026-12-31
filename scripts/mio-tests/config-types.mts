@@ -18,6 +18,7 @@ import type { ImageCropperProps } from '@/components/mio-image-cropper/types'
 import type { MioTagProps } from '@/components/mio-tag/types'
 import type { MioTagGroupProps } from '@/components/mio-tag-group/types'
 import type { EmptyProps } from '@/components/mio-empty/types'
+import type { MioIllustrationProps, MioIllustrationExpose } from '@/components/mio-illustration/types'
 import type { MioLoadingProps } from '@/components/mio-loading/types'
 import type { MioRefreshScrollProps } from '@/components/mio-refresh-scroll/types'
 import type { MioListProps, MioListExpose, MioListItemSlot } from '@/components/mio-list/types'
@@ -257,6 +258,18 @@ check({ modal: { onConfirm: () => false } })
 // @ts-expect-error 排布只接受 auto、horizontal 或 vertical
 check({ modal: { buttonLayout: 'grid' } })
 const empty: EmptyProps = { text: '', icon: '', description: '没有匹配项', size: 'default' }
+const movie: MioIllustrationProps = { src: '/static/done.svg', size: 'large', autoplay: false, speed: 2, loop: true }
+declare const controller: MioIllustrationExpose
+controller.seek(controller.duration / 2)
+// @ts-expect-error 当前时间只读，使用 seek 定位
+controller.currentTime = 0
+check({ illustration: { size: 'medium', platform: { app: { motion: 'essential', size: 'small' } } } })
+// @ts-expect-error 固定宽高由 root-style 指定，size 只接受三个公共档位
+check({ illustration: { size: 180 } })
+// @ts-expect-error 播放倍速由实例提供
+check({ illustration: { speed: 2 } })
+// @ts-expect-error 播放素材不能放进全局偏好
+check({ illustration: { src: '/static/sample.svg' } })
 check({ empty: { size: 'medium', platform: { app: { size: 'small' }, web: { size: 'large' } } } })
 // @ts-expect-error 旧值只用于兼容实例
 check({ empty: { size: 'default' } })

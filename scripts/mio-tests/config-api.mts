@@ -7,7 +7,7 @@ import {
 	type MioConfig, type MioConfigProviderProps, type MioComponentConfig, type MioGlobalConfig, type MioThemeConfig,
 	type MioSize, type MioMotion, type MioFrameRate, type MioPlatform, type MioPlatformKey, type WithPlatform,
 	type IconConfig, type TextConfig, type CountToConfig, type CountDownConfig, type ProgressConfig, type ProgressCircleConfig, type BadgeConfig, type LoadingConfig,
-	type EmptyConfig, type TagConfig, type DividerConfig, type SpaceConfig, type MotionTransitionConfig, type MaskConfig, type ModalConfig,
+	type EmptyConfig, type IllustrationConfig, type TagConfig, type DividerConfig, type SpaceConfig, type MotionTransitionConfig, type MaskConfig, type ModalConfig,
 	type RefreshScrollConfig, type ButtonConfig, type SwitchConfig, type AvatarConfig, type AvatarGroupConfig, type MenuConfig
 } from '@/shared/mio/config/index'
 import { createMio as install } from '@/shared/mio/config/create-mio'
@@ -22,6 +22,9 @@ const toggle: SwitchConfig = { maxStretch: 0 }
 const avatar: AvatarConfig = { shape: 'square' }
 const avatarGroup: AvatarGroupConfig = { gap: 0 }
 const icon: IconConfig = { opticalAlignment: false, motion: 'essential', frameRate: 'system' }
+const illustration: IllustrationConfig = { size: 'small', motion: 'essential' }
+// @ts-expect-error 循环由实例或 SVG 文件决定
+const looping: IllustrationConfig = { loop: true }
 // @ts-expect-error 连续旋转仅由图标实例控制
 const spinningIcon: IconConfig = { spin: true }
 const text: TextConfig = { motion: 'essential', frameRate: 'system' }

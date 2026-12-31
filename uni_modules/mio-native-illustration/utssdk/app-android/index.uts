@@ -1,0 +1,24 @@
+import { AttachIllustration, SetIllustration, DetachIllustration } from '../interface.uts'
+import { MioIllustration } from 'uts.sdk.modules.mioNativeIllustration'
+
+/** 只有已挂载的专用宿主可以接收 Android 画布。 */
+export const attachIllustration: AttachIllustration = function(id: string, target: UniElement, data: string): boolean {
+	if (!(target instanceof UniNativeViewElement)) return false
+	const context = UTSAndroid.getAppContext()
+	if (context == null) return false
+	const view = MioIllustration.make(id, context, data)
+	if (view == null) return false
+	const host = target as UniNativeViewElement
+	host.bindAndroidView(view)
+	return true
+}
+
+/** 时间基准由 View 保存，后续刷新无需脚本逐帧调用。 */
+export const setIllustration: SetIllustration = function(id: string, seconds: number, rate: number, loop: boolean): boolean {
+	return MioIllustration.update(id, seconds, rate, loop)
+}
+
+/** 停止刷新并移除登记。 */
+export const detachIllustration: DetachIllustration = function(id: string): void {
+	MioIllustration.detach(id)
+}

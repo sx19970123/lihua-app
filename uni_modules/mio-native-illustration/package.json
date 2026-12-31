@@ -1,0 +1,9 @@
+{
+	"id": "mio-native-illustration",
+	"displayName": "Mio UI 矢量插画播放",
+	"version": "1.0.0",
+	"description": "在 iOS、Android、鸿蒙的原生画布上播放 mio-illustration 的 SVG 图形与时间轴",
+	"keywords": ["svg", "illustration"],
+	"engines": { "HBuilderX": "^5.41" },
+	"uni_modules": { "dependencies": [] }
+}

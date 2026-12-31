@@ -1,0 +1,6 @@
+import { AttachIllustration, SetIllustration, DetachIllustration } from '../interface.uts'
+import { attach, update, detach } from './MioIllustration.ets'
+
+export const attachIllustration: AttachIllustration = attach
+export const setIllustration: SetIllustration = update
+export const detachIllustration: DetachIllustration = detach

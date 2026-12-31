@@ -1,0 +1,6 @@
+/** 只接收编译后的图形和关键帧。 */
+export type AttachIllustration = (id: string, target: UniElement, data: string) => boolean
+/** rate 为 0 时立即绘制指定位置并停帧。 */
+export type SetIllustration = (id: string, seconds: number, rate: number, loop: boolean) => boolean
+/** 停止显示刷新并释放图形。 */
+export type DetachIllustration = (id: string) => void

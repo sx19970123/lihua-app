@@ -16,6 +16,8 @@
     "motion:test:web": "node --test scripts/mio-tests/motion-browser.mjs",
     "motion:test:android": "node scripts/mio-tests/motion-android.mjs",
     "ripple:test:android": "node scripts/mio-tests/ripple-android.mjs",
+    "illustration:test:android": "node scripts/mio-tests/illustration-android.mjs",
+    "illustration:test:ios": "node scripts/mio-tests/illustration-ios.mjs",
     "motion:test:harmony": "node --test scripts/mio-tests/motion-harmony.mjs",
     "motion:test:ios": "node scripts/mio-tests/motion-ios.mjs",
     "motion:build": "node scripts/build-mio.mjs --motion",

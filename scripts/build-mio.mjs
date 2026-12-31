@@ -17,6 +17,7 @@ assert(metadata.uni_modules.dependencies.includes(motion.id), 'Mio UI 缺少 Mot
 const plugins = metadata.uni_modules.dependencies.filter(id => {
     if (id === motion.id) return false
     if (id === 'mio-native-menu') return names.includes('mio-button-menu') || names.includes('mio-context-menu')
+    if (id === 'mio-native-illustration') return names.includes('mio-illustration')
     return true
 })
 const checkOnly = process.argv.includes('--check')
@@ -145,6 +146,12 @@ function verify(files, standalone) {
         assert.equal(files.has('mio-native-menu/utssdk/app-ios/' + file), menus, file + ' iOS 菜单插件依赖错误')
     }
     if (menus) assert(files.has('mio-native-icon/utssdk/app-ios/MioNativeIcon.swift'), 'iOS 菜单缺少图标插件')
+    const illustration = !standalone && names.includes('mio-illustration')
+    for (const file of ['interface.uts', 'app-ios/index.uts', 'app-ios/MioIllustration.swift', 'app-ios/IllustrationDrawing.swift',
+        'app-android/index.uts', 'app-android/MioIllustration.kt', 'app-harmony/index.uts', 'app-harmony/MioIllustration.ets',
+        'app-harmony/IllustrationDrawing.ets']) {
+        assert.equal(files.has('mio-native-illustration/utssdk/' + file), illustration, file + ' 插画插件依赖错误')
+    }
     for (const file of ['index.uts', 'AndroidMotion.kt', 'MotionContact.kt', 'MotionDisplay.kt', 'MotionDrag.kt',
         'MotionFollow.kt', 'MotionGlyph.kt', 'MotionGradient.kt', 'MotionMorph.kt', 'MotionPan.kt', 'MotionPlan.kt',
         'MotionPlayback.kt', 'MotionScene.kt', 'MotionTrack.kt']) {

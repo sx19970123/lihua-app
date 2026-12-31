@@ -18,6 +18,11 @@ const scope = createMioConfigScope(() => ({ size: 'medium', button: { round: fal
 const key: InjectionKey<MioConfigScope> = MIO_CONFIG_KEY
 provide(key, scope)
 const global = useMioConfig()
+const illustration = useMioComponentConfig('illustration')
+const illustrationSize: MioSize | undefined = illustration.get('size')
+const illustrationMotion: 'full' | 'essential' | undefined = illustration.get('motion')
+// @ts-expect-error 素材由实例指定
+illustration.get('src')
 const tooltip = useMioComponentConfig('tooltip')
 const tooltipSide: 'top' | 'bottom' | 'left' | 'right' | undefined = tooltip.get('placement')
 const tooltipOffset: number | undefined = tooltip.get('offset')

@@ -1,0 +1,179 @@
+<template>
+	<view ref="root" class="mio-illustration" :class="['mio-illustration-' + size, props.rootClass]" :style="rootStyle" :flatten="false">
+		<view class="mio-illustration-ratio" />
+		<image v-for="request in imageNodes" :key="request.id" class="mio-illustration-layer"
+			mode="aspectFit" :src="request.src" @load="request.onLoad" @error="request.onError" />
+		<!-- #ifdef APP -->
+		<NativeIllustration v-if="nativeJob" :key="nativeJob.id" :id-key="nativeJob.id" :movie="nativeJob.movie"
+			@ready="nativeReady" @unavailable="fallback" />
+		<!-- #endif -->
+		<canvas v-if="canvasId" :key="canvasId" :id="canvasId" class="mio-illustration-layer" type="2d" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	// 第三级，image 只能展示静态 SVG。动态文件共用时间轴，由原生画布或 Canvas 2D 绘制。
+	import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+	import { MIO_DEFAULT_SIZE, normalizeMioSize } from '@/shared/mio/config/resolve'
+	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { useImageRequest } from '@/shared/mio/image-request'
+	import { usePageHidden } from '@/shared/mio/page-hidden'
+	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
+	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { compileSvg } from './core/svg/compile'
+	import type { Movie } from './core/svg/model'
+	import { createPlayer, type Surface } from './core/player'
+	import { imageUrl, readSource } from './core/platform/source'
+	import { mountCanvas } from './core/platform/canvas'
+	import type { MioIllustrationError, MioIllustrationInfo, MioIllustrationProps } from './types'
+	// #ifdef APP
+	import NativeIllustration from './parts/native-illustration.uvue'
+	// #endif
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<MioIllustrationProps>(), { autoplay: true, loop: undefined, speed: 1 })
+	const emit = defineEmits<{
+		(e: 'load', info: MioIllustrationInfo): void
+		(e: 'error', error: MioIllustrationError): void
+		(e: 'play'): void
+		(e: 'pause'): void
+		(e: 'ended'): void
+	}>()
+	const owner = getCurrentInstance()!
+	const root = shallowRef<UniElement | null>(null)
+	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const image = ref('')
+	const canvasId = ref('')
+	const active = ref(false)
+	const hidden = usePageHidden(onPageHide, onPageShow)
+	const watching = computed(() => {
+		if (hidden.value) return false
+		// #ifdef MP-WEIXIN
+		// 微信还需在容器展开时恢复暂停中的画面，静态图片不订阅。
+		if (canvasId.value) return true
+		// #endif
+		return active.value
+	})
+	const inView = useProgressVisibility(root, watching, owner.proxy, '.mio-illustration', { waitForEntry: true, buffer: 0 })
+	const config = useMioComponentConfig('illustration')
+	const size = computed(() => normalizeMioSize(props.size) ?? config.get('size') ?? MIO_DEFAULT_SIZE)
+	const reduced = useReducedMotion()
+	const essential = computed(() => reduced.value || (props.motion ?? config.get('motion')) === 'essential')
+	let generation = 0
+	let cancel: (() => void) | null = null
+	let canvas: ReturnType<typeof mountCanvas> | null = null
+
+	const player = createPlayer({
+		active: value => { active.value = value },
+		load: info => emit('load', info),
+		play: () => emit('play'), pause: () => emit('pause'), ended: () => emit('ended'),
+		failed: reason => fail('render', reason)
+	})
+	const { imageNodes } = useImageRequest(() => image.value, () => {
+		player.ready({ renderer: 'image', render() {}, dispose() {} }, 0, false)
+	}, () => fail('render', new Error('无法显示静态 SVG')))
+
+	/** 在任何异步回调之前先解绑旧图。 */
+	function clear(autoplay = false) {
+		cancel?.()
+		cancel = null
+		player.reset(autoplay)
+		canvas?.dispose()
+		canvas = null
+		image.value = canvasId.value = ''
+		// #ifdef APP
+		nativeJob.value = null
+		// #endif
+	}
+
+	/** 统一错误阶段和消息，交给调用方决定是否提供替代内容。 */
+	function fail(code: MioIllustrationError['code'], cause: unknown) {
+		clear()
+		const message = cause instanceof Error ? cause.message : (cause as { errMsg?: string } | null)?.errMsg
+		emit('error', { code, message: message || '无法加载 SVG' })
+	}
+
+	/** 切换文件时使用新的画布 id，隔离节点和异步上下文。 */
+	function useCanvas(id: string, movie: Movie) {
+		canvasId.value = id
+		canvas = mountCanvas(id, movie, owner.proxy!, root.value,
+			surface => player.ready(surface, movie.duration, movie.loop), reason => fail('render', reason))
+	}
+
+	// #ifdef APP
+	const nativeJob = shallowRef<{ id: string, movie: Movie } | null>(null)
+
+	/** 迟到的挂载结果不接管已经更换的文件。 */
+	function nativeReady(id: string, surface: Surface) {
+		const job = nativeJob.value
+		if (job?.id !== id) return surface.dispose()
+		player.ready(surface, job.movie.duration, job.movie.loop)
+	}
+
+	/** 沿用已编译的数据，不重新请求或重置用户播放意图。 */
+	function fallback(id: string) {
+		const job = nativeJob.value
+		if (job?.id !== id) return
+		nativeJob.value = null
+		useCanvas(id, job.movie)
+	}
+	// #endif
+
+	/** 单个 src 只编译一次，重播和定位复用图形。 */
+	function load(source: string) {
+		try {
+			const movie = compileSvg(source)
+			if (typeof movie === 'string') {
+				image.value = imageUrl(movie)
+				return
+			}
+			const id = 'mio-illustration-' + owner.uid + '-' + ++generation
+			// #ifdef APP
+			nativeJob.value = { id, movie }
+			// #endif
+			// #ifndef APP
+			useCanvas(id, movie)
+			// #endif
+		} catch (reason) { fail('parse', reason) }
+	}
+
+	watch([() => props.speed, () => props.loop, essential], ([speed, loop, minimal]) => {
+		player.configure(speed, loop, minimal)
+	}, { immediate: true })
+	watch([hidden, inView, root], ([background, visible, element]) => {
+		player.visibility(!background && (visible || !element))
+	}, { immediate: true, flush: 'sync' })
+	watch([size, () => props.rootClass, rootStyle, hidden], () => {
+		if (!hidden.value) canvas?.refresh()
+	}, { flush: 'post' })
+	// #ifdef MP-WEIXIN
+	// 微信没有元素尺寸观察器。父容器从折叠状态展开后，按实际入屏尺寸恢复画布。
+	watch(inView, visible => {
+		if (visible && !hidden.value) canvas?.refresh()
+	}, { flush: 'post' })
+	// #endif
+	watch(() => props.autoplay, value => {
+		if (value) player.controls.play()
+		else player.controls.pause()
+	})
+	/** 挂载时先读取初始文件，避免父级在 onMounted 中给出的暂停或定位被重置。 */
+	function changeSource(src: string) {
+		clear(props.autoplay)
+		if (src?.trim()) cancel = readSource(src.trim(), load, reason => fail('load', reason))
+	}
+	watch(() => props.src, changeSource)
+	onMounted(() => changeSource(props.src))
+	onBeforeUnmount(() => clear())
+	defineExpose(player.controls)
+</script>
+
+<style scoped lang="scss">
+	.mio-illustration { position: relative; max-width: 100%; overflow: hidden; }
+	.mio-illustration-small { width: 144px; }
+	.mio-illustration-medium { width: 240px; }
+	.mio-illustration-large { width: 360px; }
+	/* 子元素按画框实际宽度撑高，页面指定高度时绘制层跟随外框。 */
+	.mio-illustration-ratio { padding-top: 66.666667%; }
+	.mio-illustration-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+</style>

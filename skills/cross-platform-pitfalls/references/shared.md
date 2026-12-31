@@ -7,6 +7,13 @@
 - 跨端组件常规量测用 `getBoundingClientRectAsync()`。诊断时把同一轮数据放在一起，避免持续同步量测或每帧打印干扰结果。见 [Android ④⑤](android.md) 和[微信 ③](weixin.md)。
 - 动效复现同时保留起止与中间帧。先验证输入与执行路径，再比较同一属性是否同时由模板、命令式写入和动画控制。记录最早出现差异的一层。适配放在该层，复测未改的分支。
 
+## 读取包内 SVG 与 Canvas 虚线缩放
+
+2026-12-31，HBuilderV 5.41.2026122701-alpha，Vapor 字节码规则 3，Android 15 API 35（密度 2）和 iPhone 17e / iOS 27.2（密度 3）模拟器，独立安装 Mio UI 的标准基座。
+
+- `uni.getFileSystemManager().readFile` 使用 `encoding: 'utf8'` 在两个 App 上都返回 `Type error. only support base64 / utf-8`。改用 `utf-8` 后能读取 `/static/done.svg`、`/static/security.svg` 和静态对照图。微信开发者工具基础库 3.18.1 也验证了这三份文件，[读取入口](../../../components/mio-illustration/core/platform/source.ts)共用 `utf-8`。
+- 标准基座没有插画插件，走 Canvas 2D。给 100 × 16 的视口设置 300 × 48px 的容器，用 `setTransform` 等比放大后，长 80 的线段随之伸长，`setLineDash([80, 80])` 和 `lineDashOffset` 仍按画布物理像素生效。结果是一条线出现多截，1.6 秒时圆环也未画完整。[画布回退](../../../components/mio-illustration/core/platform/paint.ts)在这两个 App 上把虚线和偏移同时乘以比例。0%、25%、50%、75%、100% 与同长实线对照通过，另查了曲线停帧、换源与静态图。Web 使用标准画布单位。未据此修改鸿蒙、微信或原生绘制，其他基座版本和真机需独立复测。
+
 ## 原生场景交给时间线时颜色起点解析失败
 
 2026-12-28，HBuilderV 5.41.2026122701-alpha。Android 15 与 iPhone 17e 模拟器的 Vapor 字节码应用里，原生场景首次给文字写色，随后直接用 `fx.to` 接管。`style.getPropertyValue('color')` 读到 `rgb(128, 0, 128)`，半透明背景读到 `rgba(0, 255, 0, 0.5)`。微信开发者工具里脚本读到的行内色仍是 `rgba(128,0,128,1)`。样式回读格式和透明度精度都可能变化，不能依赖原始字符串。

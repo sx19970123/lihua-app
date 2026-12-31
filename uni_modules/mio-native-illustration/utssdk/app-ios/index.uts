@@ -1,0 +1,21 @@
+import { AttachIllustration, SetIllustration, DetachIllustration } from '../interface.uts'
+
+/** 每个 native-view 仅绑定本次素材的绘制视图。 */
+export const attachIllustration: AttachIllustration = function(id: string, target: UniElement, data: string): boolean {
+	if (!(target instanceof UniNativeViewElement)) return false
+	const view = MioIllustration.make(id = id, data = data)
+	if (view == null) return false
+	const host = target as UniNativeViewElement
+	host.bindIOSView(view!)
+	return true
+}
+
+/** 同步播放位置和速率，刷新由 CADisplayLink 调度。 */
+export const setIllustration: SetIllustration = function(id: string, seconds: number, rate: number, loop: boolean): boolean {
+	return MioIllustration.update(id = id, seconds = seconds, rate = rate, loop = loop)
+}
+
+/** 释放插画视图的刷新订阅。 */
+export const detachIllustration: DetachIllustration = function(id: string): void {
+	MioIllustration.detach(id = id)
+}
