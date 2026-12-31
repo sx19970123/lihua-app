@@ -332,6 +332,43 @@ test('普通列表不挂载 Collapse，独立菜单返回后不继承下一层�
     assert.equal(collapseBoxes(current).length, 0)
 })
 
+test('关闭揭示时结果直接渲染，加载完成同轮恢复动效仍从原占位展开', async t => {
+    const { menu, menus, renderTree, listHeight } = await menuTree(t)
+    const row = key => ({ key, label: key })
+    const pending = [row('本地'), { key: '等待', loading: true }, row('共享')]
+    const ready = [row('本地'), row('上午'), row('下午'), row('共享')]
+    const options = ref(pending)
+    const settings = reactive({ motion: 'essential', reveal: { duration: 320 } })
+    renderTree(() => h(menu, { ...settings, options: options.value }))
+    const current = menus[0]
+    for (const off of ['motion', 'duration']) {
+        settings.motion = off === 'motion' ? 'essential' : 'full'
+        settings.reveal.duration = off === 'duration' ? 0 : 320
+        options.value = pending
+        await flush()
+        assertLoadingRow(current)
+        for (const checked of [false, true, false]) {
+            options.value = ready.map(item => ({ ...item, checked }))
+            await flush()
+            assert.equal(collapseBoxes(current).length, 0)
+            assert.equal(current.sections.value.length, 1)
+            assert.equal(current.tapOnly.value, false)
+            assert.equal(listHeight(0), 208)
+        }
+        options.value = pending
+        await flush()
+        settings.motion = 'full'
+        settings.reveal.duration = 320
+        options.value = ready
+        await flush()
+        assert.equal(current.revealing.value, true)
+        assert.equal(listHeight(0), 156)
+        t.mock.timers.tick(320)
+        await flush()
+        assert.equal(listHeight(0), 208)
+    }
+})
+
 test('同高替换也从顶部下滑揭示，首帧不闪出完整内容，勾选回写不重播', async t => {
     const { menu, menus, renderTree, listHeight } = await menuTree(t)
     const options = ref([{ key: 'only', loading: true }])

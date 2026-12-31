@@ -2,6 +2,9 @@ import { createPreviewPan } from '@/shared/mio/popover/preview-pan'
 import { createPreviewSlide } from '@/shared/mio/popover/slide'
 import type { PreviewSlide } from '@/shared/mio/popover/slide'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
+// #ifdef WEB
+import { createPopoverMouse } from '@/shared/mio/popover/mouse'
+// #endif
 
 type Point = { screenX: number, screenY: number, clientX: number, clientY: number }
 type Contact = { id: number | null, pointer: Pick<PreviewSlide, 'move' | 'finish' | 'cancel' | 'moved'> }
@@ -13,7 +16,7 @@ export function createPreviewDrag(write: (x: number, y: number) => void, slide: 
 	let contact: Contact | null = null
 	let ignoreClickUntil = 0
 	// #ifdef WEB
-	let lastTouch = -Infinity
+	const mouse = createPopoverMouse()
 	// #endif
 
 	/** 重新按住副本。手动打开且没有触发器的预览也可以自由拖动。 */
@@ -36,15 +39,12 @@ export function createPreviewDrag(write: (x: number, y: number) => void, slide: 
 		contact?.pointer.move(point)
 	}
 
-	/** 收尾时释放移出预览区域的鼠标监听。 */
-	function end(cancelled = false) {
+	/** 结束前补采末点，多指或系统打断时不提交选择。 */
+	function end(point: Point | null, cancelled = false) {
 		// #ifdef WEB
-		if (contact != null && contact.id == null) {
-			window.removeEventListener('mousemove', move)
-			window.removeEventListener('mouseup', mouseUp)
-			window.removeEventListener('blur', cancel)
-		}
+		mouse.stop()
 		// #endif
+		if (point != null) move(point)
 		const pointer = contact?.pointer
 		contact = null
 		if (cancelled || pointer?.moved()) ignoreClickUntil = Date.now() + 400
@@ -54,7 +54,7 @@ export function createPreviewDrag(write: (x: number, y: number) => void, slide: 
 
 	/** 多指或系统接管时松开预览，不触发点击。 */
 	function cancel() {
-		end(true)
+		end(null, true)
 	}
 
 	/** 只允许一根手指重新拖动卡片。 */
@@ -81,37 +81,24 @@ export function createPreviewDrag(write: (x: number, y: number) => void, slide: 
 	/** 补采松手坐标，轻点时不启动回弹。 */
 	function onTouchEnd(event: UniTouchEvent) {
 		// #ifdef WEB
-		lastTouch = Date.now()
+		mouse.touchEnd()
 		// #endif
 		if (contact?.id == null || !touchHasEnded(event, contact.id)) return
 		if (event.touches.length > 0) {
 			cancel()
 			return
 		}
-		const point = findTouch(event.changedTouches, contact.id)
-		if (point != null) move(point)
-		end()
+		end(findTouch(event.changedTouches, contact.id))
 	}
 
 	/** Web 鼠标可移出卡片再松开，跳过触摸后的模拟鼠标事件。 */
 	function onMouseDown(event: MouseEvent) {
 		// #ifdef WEB
-		if (!interactive() || event.button !== 0 || contact != null || Date.now() - lastTouch < 700) return
+		if (!interactive() || contact != null || !mouse.accepts(event)) return
 		start(event, null)
-		window.addEventListener('mousemove', move)
-		window.addEventListener('mouseup', mouseUp)
-		window.addEventListener('blur', cancel)
+		mouse.track(move, end, cancel)
 		// #endif
 	}
-
-	// #ifdef WEB
-	/** 只用左键松开结束鼠标拖动。 */
-	function mouseUp(event: MouseEvent) {
-		if (event.button !== 0) return
-		move(event)
-		end()
-	}
-	// #endif
 
 	/** 避免预览拖动结束后的合成点击收起弹层。 */
 	function click() {

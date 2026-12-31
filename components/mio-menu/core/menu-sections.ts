@@ -103,7 +103,7 @@ function sectionsOf(layout: MenuLayout, previous: Section[], active: ReadonlyMap
 
 /** Collapse 管理每段的展开，菜单只汇总实际占位，供弹层定位和滑选使用。 */
 export function useMenuSections(model: ComputedRef<MenuLayout>, depth: ComputedRef<number>,
-	host: PopoverMenuHost<MioMenuOption> | null) {
+	host: PopoverMenuHost<MioMenuOption> | null, canReveal: () => boolean) {
 	const sections = shallowRef<Section[]>([])
 	const frames = shallowReactive(new Map<string, MioCollapseFrame>())
 	const revealing = computed(() => frames.size > 0)
@@ -121,8 +121,10 @@ export function useMenuSections(model: ComputedRef<MenuLayout>, depth: ComputedR
 		return total + moving
 	}
 
-	watch([model, depth], ([layout, level], [previous, previousLevel]) => {
-		const next = sectionsOf(layout, level === previousLevel ? sections.value : [], frames, () => 'slot:' + ++serial)
+	watch([model, depth, canReveal], ([layout, level, reveal], [previous, previousLevel]) => {
+		// 加载中保留占位，允许结果到达时同步开启动效。直出结果不再跟踪旧分段。
+		const retain = level === previousLevel && (reveal || layout.loading > 0)
+		const next = sectionsOf(layout, retain ? sections.value : [], frames, () => 'slot:' + ++serial)
 		// 只揭示滚动窗口里的内容，避免长列表提前撑满面板，剩余动画在屏外播放。
 		const limit = previous && next.some(part => part.animate)
 			? host?.visibleMenuHeight?.(currentHeight(previous.height), layout.height) : undefined

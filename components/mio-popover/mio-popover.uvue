@@ -87,7 +87,7 @@
 	import { createSubmenus, SUBMENU_PANELS } from './core/submenus'
 	import { createPreviewDrag } from './core/preview-drag'
 	import { createPopoverContext } from './popover-context'
-	import type { MioPopoverExpose, MioPopoverHost, MioPopoverProps } from './types'
+	import type { MioPopoverExpose, MioPopoverProps } from './types'
 
 	defineOptions({ externalClasses: ['root-class'] })
 	const props = withDefaults(defineProps<MioPopoverProps>(), { elastic: undefined })
@@ -115,7 +115,7 @@
 		elastic: props.elastic ?? config.get('elastic') ?? true,
 		duration: props.duration ?? config.get('duration')
 	}))
-	const ctx = createPopoverContext(page, createPlatform, isAndroid, () => motionOptions.value)
+	const ctx = createPopoverContext(page, createPlatform, isAndroid, () => motionOptions.value, () => slots.preview != null)
 	const { anchor, layer, frame, viewport, body, preview, previewShadow, dragEl, mask, request, phase, rendered, layout } = ctx
 	const { frameStyle, bodyStyle, previewStyle, previewShadowStyle, dragStyle } = ctx.platform
 	const previewShape = computed(() => {
@@ -198,17 +198,9 @@
 		if (phase === 'hidden') drag.reset()
 	}, { flush: 'sync' })
 	// 控制器切换或宿主销毁时回收旧请求，原卡片不会继续隐藏。
-	const host: MioPopoverHost = {
-		...ctx.host,
-		canPreview: () => slots.preview != null,
-		// #ifdef APP-ANDROID
-		prepare: next => slots.preview != null && ctx.prepare(next),
-		// #endif
-		open: next => slots.preview != null && ctx.host.open(next)
-	}
 	watch(() => props.controller, (controller, _old, cleanup) => {
 		dismiss()
-		if (controller != null) cleanup(controller.attach(host))
+		if (controller != null) cleanup(controller.attach(ctx.host))
 	}, { immediate: true, flush: 'sync' })
 	const surfaceStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	// #ifdef APP-ANDROID

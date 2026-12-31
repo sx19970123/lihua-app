@@ -1,5 +1,6 @@
 // 使用组件真实的布局、动画和开合流程，只提供宿主窗口、节点几何和帧时钟。
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { compile, h, provide, proxyRefs, ref } from 'vue'
@@ -1286,6 +1287,53 @@ function settleSpring(t) {
     for (let i = 0; i < 32; i++) t.mock.timers.tick(16)
 }
 
+test('Web 再次按住副本可拖出卡片，右键不结束，失焦和卸载都撤下窗口监听', async t => {
+    const saved = globalThis.window
+    const view = globalThis.window = new EventTarget()
+    t.after(() => {
+        if (saved === undefined) delete globalThis.window
+        else globalThis.window = saved
+    })
+    const targets = new Set(['WEB'])
+    const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', targets))
+    const controller = usePopover()
+    const { state, style, unmount } = await fixture(t, controller, targets)
+    const { drag } = state
+    const mouse = (type, x = 100, button = 0) => Object.assign(new Event(type), previewEvent(x, 200).touches[0], { button })
+    const listeners = count => {
+        for (const name of ['mousemove', 'mouseup', 'blur']) assert.equal(getEventListeners(view, name).length, count)
+    }
+    controller.open(card('预览'))
+    await flush()
+    t.mock.timers.tick(416)
+    drag.onTouchStart(previewEvent(100, 200))
+    drag.onTouchEnd(previewEvent(100, 200, true))
+    t.mock.timers.tick(699)
+    drag.onMouseDown(mouse('mousedown'))
+    listeners(0)
+    t.mock.timers.tick(1)
+    drag.onMouseDown(mouse('mousedown'))
+    listeners(1)
+    view.dispatchEvent(mouse('mouseup', 120, 2))
+    view.dispatchEvent(mouse('mousemove', 320))
+    assert.ok(shiftOf(style) > 0)
+    listeners(1)
+    view.dispatchEvent(new Event('blur'))
+    listeners(0)
+    state.onPreviewClick()
+    assert.equal(state.phase.value, 'open')
+    settleSpring(t)
+    assert.equal(shiftOf(style), 0)
+    drag.onMouseDown(mouse('mousedown'))
+    view.dispatchEvent(mouse('mouseup', 240))
+    listeners(0)
+    state.onPreviewClick()
+    assert.equal(state.phase.value, 'open')
+    drag.onMouseDown(mouse('mousedown'))
+    unmount()
+    listeners(0)
+})
+
 test('屏底长按横拖仅移动卡片，越拖越难拉动，松手回弹不误选指下的菜单', async t => {
     const { style, state, start, move, lift, row, menu, pulses, reads } = await heldCard(t, { bottom: true })
     t.mock.timers.tick(112)
@@ -1977,6 +2025,140 @@ test('连续开合同一预览，等待量测时节点替换不会留下空遮�
 
 // 在同一套宿主几何下切换组件模板及其写入方式，Android 不依赖节点的命令式动画写入。
 const android = new Set(['APP', 'APP-ANDROID'])
+
+// 触发器、菜单和浮层使用同一个控制器，只有节点尺寸与时钟由测试提供。
+async function heldMenu(t, targets, menuOptions) {
+    const { usePopover } = await import(mioSource('components/mio-popover/popover.ts', targets))
+    const controller = usePopover()
+    const menu = await mount(t, 'context-menu', { controller, menuOptions }, {}, { preview() {} }, targets)
+    const trigger = await mount(t, 'popover-trigger', { popover: controller, value: 1 },
+        { onPageHide() {}, onPageShow() {} }, {}, targets)
+    const { state } = await fixture(t, menu.state.panel, targets)
+    const read = t.mock.fn(async () => box(24, 160, 156, 188))
+    trigger.state.anchor.value = { getBoundingClientRectAsync: read }
+    const finger = { identifier: 1, screenX: 100, screenY: 200 }
+    const pulses = []
+    t.mock.method(uni, 'vibrateShort', () => pulses.push(Date.now()))
+    return {
+        controller, menu, state, pulses, read, trigger,
+        press() { trigger.state.onTouchStart({ touches: [finger], changedTouches: [finger] }) },
+        release() { trigger.state.onTouchEnd({ touches: [], changedTouches: [finger] }) }
+    }
+}
+
+for (const targets of [new Set(['WEB']), android]) {
+    test([...targets].at(-1) + ' 同一次长按只构建一次稳定菜单，展示后仍响应数据变化', async t => {
+        const label = ref('收藏')
+        const source = t.mock.fn(() => [{ key: 1, label: label.value }])
+        const { press, menu, pulses, release, controller } = await heldMenu(t, targets, source)
+        press()
+        t.mock.timers.tick(100)
+        t.mock.timers.tick(260)
+        await flush()
+        assert.equal(source.mock.callCount(), targets === android ? 1 : 0)
+        assert.deepEqual(menu.events, [])
+        t.mock.timers.tick(140)
+        await flush()
+        assert.equal(source.mock.callCount(), 1)
+        assert.deepEqual(menu.events, [['open', 1]])
+        assert.deepEqual(pulses, targets === android ? [1500] : [])
+        release()
+        label.value = '取消收藏'
+        assert.equal(menu.state.options.value[0].label, '取消收藏')
+        assert.equal(source.mock.callCount(), 2)
+        controller.close()
+        for (let i = 0; i < 26; i++) t.mock.timers.tick(16)
+        await flush()
+        assert.deepEqual(menu.events, [['open', 1], ['close', 1]])
+    })
+}
+
+test('预排版后选项读取失败不触发空菜单轻震，同卡再按仍可打开', async t => {
+    const fail = ref(false)
+    const warn = t.mock.method(console, 'warn', () => {})
+    const { state, press, release, pulses, menu, trigger } = await heldMenu(t, android, () => {
+        if (fail.value) throw new Error('读取失败')
+        return [{ key: 1, label: '收藏' }]
+    })
+    press()
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(260)
+    await flush()
+    assert.equal(state.phase.value, 'preparing')
+    // 让长按确认先于关闭旧菜单的 watch 执行。
+    fail.value = true
+    t.mock.timers.tick(140)
+    release()
+    await flush()
+    t.mock.timers.tick(60)
+    t.mock.timers.tick(60)
+    trigger.state.onClick()
+    assert.equal(warn.mock.callCount(), 1)
+    assert.deepEqual(pulses, [])
+    assert.deepEqual(trigger.events, [])
+    assert.deepEqual(menu.events, [])
+    assert.equal(state.phase.value, 'hidden')
+    fail.value = false
+    press()
+    t.mock.timers.tick(500)
+    await flush()
+    assert.deepEqual(menu.events, [['open', 1]])
+    assert.equal(pulses.length, 1)
+})
+
+test('原卡量测中取消后释放选项，同卡再按不沿用上次结果，空组仍只轻震三次', async t => {
+    let items = [{ key: 'a', label: '收藏' }]
+    const source = t.mock.fn(() => items)
+    const { press, read, controller, menu, pulses, state } = await heldMenu(t, android, source)
+    const late = Promise.withResolvers()
+    read.mock.mockImplementationOnce(() => late.promise)
+    press()
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(260)
+    await flush()
+    assert.equal(read.mock.callCount(), 1)
+    controller.close()
+    items = [{ options: [] }]
+    press()
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(260)
+    late.resolve(box(24, 160, 156, 188))
+    await flush()
+    t.mock.timers.tick(140)
+    t.mock.timers.tick(60)
+    t.mock.timers.tick(60)
+    assert.equal(source.mock.callCount(), 2)
+    assert.equal(read.mock.callCount(), 1)
+    assert.equal(state.phase.value, 'hidden')
+    assert.deepEqual(menu.events, [])
+    assert.deepEqual(pulses, [1860, 1920, 1980])
+})
+
+test('量测跨过长按阈值时沿用当前条目，旁路查询不换卡，数据更新不读旧值', async t => {
+    const label = ref('收藏')
+    const calls = []
+    const { press, read, controller, menu, pulses } = await heldMenu(t, android, value => {
+        calls.push(value)
+        return value === 1 ? [{ key: 1, label: label.value }] : []
+    })
+    const late = Promise.withResolvers()
+    read.mock.mockImplementationOnce(() => late.promise)
+    press()
+    t.mock.timers.tick(100)
+    t.mock.timers.tick(260)
+    assert.equal(controller.isEmpty(2), true)
+    assert.equal(controller.isEmpty(1), false)
+    t.mock.timers.tick(140)
+    assert.deepEqual(calls, [1, 2])
+    assert.deepEqual(menu.events, [])
+    label.value = '取消收藏'
+    late.resolve(box(24, 160, 156, 188))
+    await flush()
+    assert.equal(menu.state.options.value[0].label, '取消收藏')
+    assert.deepEqual(calls, [1, 2, 1])
+    assert.deepEqual(menu.events, [['open', 1]])
+    assert.deepEqual(pulses, [1500])
+})
 
 // 两种宿主使用相同的卡片、时钟和量测结果，核对按压、预排版、交接和回落。
 async function checkAndroidLift(t, withMenu) {

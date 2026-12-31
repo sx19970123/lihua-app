@@ -2,8 +2,10 @@ import { computed, shallowRef } from 'vue'
 import type { MioContextMenuProps } from '../types'
 import type { MioMenuOption, MioMenuOptions } from '@/components/mio-menu/types'
 import { hasMenuEntries } from '@/components/mio-menu/index'
+import { onPopoverHoldEnd } from '@/shared/mio/popover/hold'
 
 type Target = 'panel' | 'native'
+type Owner = { card: unknown, target: Target }
 type Events = {
 	open(value: unknown): void
 	close(value: unknown): void
@@ -12,9 +14,16 @@ type Events = {
 	expand(value: unknown, option: MioMenuOption): void
 }
 
+/** 只有确实没有可展示项时才反馈空菜单。 */
+function menuStatus(items: MioMenuOptions | null) {
+	if (items == null) return 'unavailable'
+	return hasMenuEntries(items) ? 'ready' : 'empty'
+}
+
 /** 当前卡片独占一次会话。用会话身份区分同一张卡的两次长按。 */
 export function createContextSession(props: MioContextMenuProps, events: Events) {
-	const active = shallowRef<{ card: unknown, target: Target } | null>(null)
+	const active = shallowRef<Owner | null>(null)
+	const pending = shallowRef<Owner | null>(null)
 
 	/** 取值异常时取消展示，避免误发空菜单反馈。 */
 	function readOptions(card: unknown): MioMenuOptions | null {
@@ -28,23 +37,34 @@ export function createContextSession(props: MioContextMenuProps, events: Events)
 		}
 	}
 
-	// 每个宿主只建一组选项计算。Vue 3.4 在按下回调里创建的 computed 不会随组件卸载。
-	const options = computed(() => active.value == null ? [] : readOptions(active.value.card) ?? [])
-	const available = computed(() => hasMenuEntries(options.value))
+	// 从按压到展示沿用同一个条目，依赖变化时仍会重新求值。
+	const source = computed(() => active.value ?? pending.value)
+	const items = computed(() => source.value && readOptions(source.value.card))
+	const status = computed(() => menuStatus(items.value))
+	const available = computed(() => active.value != null && status.value === 'ready')
+	const options = computed(() => active.value == null ? [] : items.value ?? [])
 
-	/** 已预排版时复用当前选项，避免重复调用数据源。 */
+	/** 取消按压只释放尚未交给浮层的条目。 */
+	function clearPending() {
+		pending.value = null
+	}
+
+	/** 在读取原卡尺寸前检查选项，空菜单无需量测。 */
 	function isEmpty(card: unknown) {
 		const owner = active.value
-		if (owner != null) return owner.target === 'panel' && Object.is(owner.card, card) && !available.value
-		const items = readOptions(card)
-		return items != null && !hasMenuEntries(items)
+		if (owner != null) return owner.target === 'panel' && Object.is(owner.card, card) && status.value === 'empty'
+		if (!onPopoverHoldEnd(props.controller, card, clearPending)) return menuStatus(readOptions(card)) === 'empty'
+		pending.value ??= { card, target: 'panel' }
+		return status.value === 'empty'
 	}
 
 	/** 只有长按真正进入展示阶段才发送 open。取消预排版时没有配对事件。 */
 	function begin(value: unknown, target: Target) {
 		if (active.value != null) return null
-		const owner = { card: value, target }
+		const cached = pending.value
+		const owner = cached?.target === target && Object.is(cached.card, value) ? cached : { card: value, target }
 		active.value = owner
+		clearPending()
 		if (!available.value) {
 			active.value = null
 			return null

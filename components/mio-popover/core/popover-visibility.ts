@@ -1,37 +1,16 @@
 import { nextTick, shallowRef } from 'vue'
-import type { Ref } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
 import { MIO_GAP_SM } from '@/utils/mio/tokens'
 import type { Box } from './popover-layout'
-import type { Phase } from '../popover-context'
+import type { PopoverState } from '../popover-context'
 import { openedSide, placePopover } from './popover-layout'
-import type { MioPopoverAnchor, MioPopoverRequest } from '../types'
+import type { MioPopoverRequest } from '../types'
 import { placePreview } from './preview-layout'
 import type { PanelPlan } from './preview-presentation'
 import { interpolatePanel, sameBox, samePlan } from './preview-presentation'
-import type { createPopoverMotion } from './popover-motion'
-import type { createPopoverScroll } from './popover-scroll'
 import { readPopoverArea, reattachDetachedLayer } from './popover-window'
 
-type Handles = {
-	page: UniPage | null
-	anchor: Ref<UniElement | null>
-	dynamicAnchor: Ref<MioPopoverAnchor | null>
-	layer: Ref<UniElement | null>
-	frame: Ref<UniElement | null>
-	viewport: Ref<UniElement | null>
-	body: Ref<UniElement | null>
-	preview: Ref<UniElement | null>
-	request: Ref<MioPopoverRequest | null>
-	widthLimit: Ref<number | null>
-	placement: Ref<PanelPlan | null>
-	bounds: Ref<{ area: Box, top: number } | null>
-	branches: Ref<number>
-	phase: Ref<Phase>
-	motion: ReturnType<typeof createPopoverMotion>
-	scroll: ReturnType<typeof createPopoverScroll>
-}
-
+type LayoutJob = { retry?: ReturnType<typeof setTimeout>, deadline?: ReturnType<typeof setTimeout> }
 type LayoutInput = { area: Box, target: Box, size: Box }
 type MeasuredLayout = LayoutInput & { plan: PanelPlan, layer: Box }
 
@@ -51,7 +30,7 @@ function reportFailure(error: unknown) {
 }
 
 /** 初次量测和菜单展开的终点沿用同一套安全区、分支预留与预览规则。 */
-function place(ctx: Handles, { area, target, size }: LayoutInput, previous?: PanelPlan | null): PanelPlan | null {
+function place(ctx: PopoverState, { area, target, size }: LayoutInput, previous?: PanelPlan | null): PanelPlan | null {
 	const request = ctx.request.value
 	const branches = ctx.branches.value > 0
 	if (request != null) {
@@ -65,7 +44,7 @@ function place(ctx: Handles, { area, target, size }: LayoutInput, previous?: Pan
 }
 
 /** 把触发元素换算到固定层局部坐标，表面边框和内边距计入外尺寸。 */
-async function measure(ctx: Handles, previousInput: LayoutInput | null, active: () => boolean): Promise<MeasuredLayout | null> {
+async function measure(ctx: PopoverState, previousInput: LayoutInput | null, active: () => boolean): Promise<MeasuredLayout | null> {
 	const request = ctx.request.value
 	const container = ctx.layer.value
 	if (!container) return null
@@ -114,33 +93,29 @@ function intersectsLayer(copy: Box, layer: Box) {
 }
 
 /** 管理挂载、首次量测、可中断的开合和展示期间的尺寸变化。 */
-export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boolean) {
+export function createPopoverVisibility(ctx: PopoverState, deferPreviewRelease: boolean) {
 	const slotClose = shallowRef(close)
 	let pageActive = true
 	let generation = 0
-	let retry: ReturnType<typeof setTimeout> | null = null
-	let deadline: ReturnType<typeof setTimeout> | null = null
+	let measuring: LayoutJob | undefined
 	let pending = false
-	let measuring = false
 	let restored = false
 	let input: LayoutInput | null = null
 	let resizing: ((height: number | null) => void) | undefined
 	const stops: Array<() => void> = []
 
 	/** 取消尚未返回的量测，包括重试和超时关闭。 */
-	function cancelMeasure() {
-		generation++
-		if (retry != null) clearTimeout(retry)
-		if (deadline != null) clearTimeout(deadline)
-		retry = null
-		deadline = null
-		measuring = false
-		pending = false
+	function clearMeasure() {
+		if (measuring?.retry != null) clearTimeout(measuring.retry)
+		if (measuring?.deadline != null) clearTimeout(measuring.deadline)
+		measuring = undefined
 	}
 
 	/** 停止监听并作废在途的量测，防止上一次的回调关闭新面板。 */
 	function invalidate() {
-		cancelMeasure()
+		generation++
+		clearMeasure()
+		pending = false
 		resizing = undefined
 		input = null
 		if (ctx.phase.value !== 'hidden') ctx.request.value?.slide?.cancelActive()
@@ -190,23 +165,24 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		return pageActive && ctx.phase.value === 'hidden'
 	}
 
-	/** 同一轮的配置、尺寸通知和手动刷新合并到节点更新后读取。 */
-	function scheduleLayout() {
-		const run = generation
-		measuring = true
-		nextTick(() => {
-			if (run === generation) void layout()
-		})
-	}
-
-	/** 待缩放回到一倍再读矩形，避免把动画中的视觉尺寸当成内容尺寸。 */
+	/** 同一轮刷新共用一次量测。入场缩放或读取期间的变化留到落定后校准。 */
 	function refresh() {
-		if (ctx.phase.value === 'hidden' || ctx.phase.value === 'leaving' || resizing != null) return
-		if (ctx.phase.value === 'entering' || measuring) {
+		const phase = ctx.phase.value
+		if (phase === 'hidden' || phase === 'leaving' || resizing != null) return
+		if (phase === 'entering' || measuring) {
 			pending = true
 			return
 		}
-		scheduleLayout()
+		const job: LayoutJob = {}
+		measuring = job
+		nextTick(() => {
+			if (measuring !== job) return
+			// 节点被移除时量测可能不返回，所有重试共用首次超时。
+			job.deadline = setTimeout(() => {
+				if (measuring === job) dismiss()
+			}, 1200)
+			void layout(job, 0)
+		})
 	}
 
 	/** 揭示范围和最终定位共用锚点、描边与留白，不额外量测列表。 */
@@ -237,7 +213,7 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		const start = ctx.request.value == null && openedSide(current, target) !== openedSide(destination, target)
 			? place(ctx, measured, destination) ?? current : current
 		// 分支预留空间与列表更新可能在同一轮触发，旧量测不应覆盖展开动画。
-		if (measuring) cancelMeasure()
+		clearMeasure()
 		const request = ctx.request.value
 		request?.slide?.cancelActive()
 		const frame = (height: number | null) => {
@@ -278,18 +254,6 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		if (run === generation && request.onPreview) notify(() => request.onPreview?.('open'))
 	}
 
-	/** 首次挂载和副本挂载共用同一次量测预算。 */
-	function retryLayout(run: number, attempt: number) {
-		if (attempt >= 3) {
-			dismiss()
-			return
-		}
-		retry = setTimeout(() => {
-			retry = null
-			if (run === generation) void layout(attempt + 1)
-		}, 24)
-	}
-
 	/** 面板和滑选触区共用一次量测，后者使用包含固定层偏移的页面坐标。 */
 	function applyLayout(measured: MeasuredLayout) {
 		const { plan, layer, area } = measured
@@ -300,8 +264,7 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		}, plan.originX, plan.scrollable)
 		// 只在安全区或窗口原点变化时更新，避免小程序的 onUpdated 触发循环量测。
 		const previous = ctx.bounds.value
-		if (previous == null || previous.top !== layer.top || previous.area.top !== area.top ||
-			previous.area.left !== area.left || previous.area.width !== area.width || previous.area.height !== area.height) {
+		if (previous == null || previous.top !== layer.top || !sameBox(previous.area, area)) {
 			ctx.bounds.value = { area, top: layer.top }
 		}
 		if (samePlan(ctx.placement.value, plan)) return
@@ -314,54 +277,41 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 	}
 
 	/** 首次挂载时先排版再验证副本。已打开时，保留原位置和触区直到新布局可用。 */
-	async function layout(attempt: number = 0) {
-		const run = generation
+	async function layout(job: LayoutJob, attempt: number): Promise<void> {
+		const active = () => measuring === job
 		pending = false
-		if (attempt === 0) {
-			// 节点被移除时部分端不会返回量测结果，超时后释放点击拦截。
-			deadline = setTimeout(() => {
-				if (run === generation) dismiss()
-			}, 1200)
-		}
 		const frame = ctx.frame.value
 		const body = ctx.body.value
-		const measured = await measure(ctx, input, () => run === generation).catch(() => null)
-		if (run !== generation) return
-		if (measured == null) {
-			retryLayout(run, attempt)
-			return
-		}
-		const initial = ctx.phase.value === 'measuring' || ctx.phase.value === 'preparing'
-		if (initial) {
+		const measured = await measure(ctx, input, active).catch(() => null)
+		if (!active()) return
+		const initial = ctx.phase.value !== 'open'
+		let ready = true
+		if (initial && measured != null) {
 			applyLayout(measured)
 			await nextTick()
-			if (run !== generation) return
+			if (!active()) return
 			// 副本布局成功后再隐藏原卡，延迟挂载期间保留按压状态。
 			const request = ctx.request.value
 			if (request != null && 'preview' in measured.plan) {
 				const preview = ctx.preview.value
 				const [copy] = await Promise.all([readElementRect(preview), request.slide?.measure()])
-				if (run !== generation) return
-				if (preview !== ctx.preview.value || !validBox(copy) || !intersectsLayer(copy, measured.layer)) {
-					retryLayout(run, attempt)
-					return
-				}
+				if (!active()) return
+				ready = preview === ctx.preview.value && validBox(copy) && intersectsLayer(copy, measured.layer)
 			}
 			// 节点在量测期间被替换时，旧矩形不能证明新面板已就绪。
-			if (frame !== ctx.frame.value || body !== ctx.body.value) {
-				retryLayout(run, attempt)
-				return
-			}
+			ready = ready && frame === ctx.frame.value && body === ctx.body.value
 		}
-		// 读取期间又有变化时，在原超时预算内补测一次。连续移动时仍能定期落位。
-		if (pending && attempt === 0) {
-			void layout(1)
+		if (!measured || !ready) {
+			if (attempt >= 3) return dismiss()
+			job.retry = setTimeout(() => {
+				if (active()) void layout(job, attempt + 1)
+			}, 24)
 			return
 		}
+		// 读取期间又有变化时，在原超时预算内补测一次。连续移动时仍能定期落位。
+		if (pending && attempt === 0) return layout(job, 1)
 		if (!initial) applyLayout(measured)
-		if (deadline != null) clearTimeout(deadline)
-		deadline = null
-		measuring = false
+		clearMeasure()
 		// 先量完时留在透明首帧，先到长按阈值时由本轮量测直接入场。
 		if (ctx.phase.value === 'preparing') return
 		if (ctx.phase.value === 'measuring') enter()
@@ -369,20 +319,21 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 	}
 
 	/** 插槽的关闭权只属于本次打开，重新定位和预排版转入场沿用同一个函数。 */
-	function start(phase: 'preparing' | 'measuring' | 'entering') {
+	function start(phase: 'preparing' | 'measuring') {
 		invalidate()
 		const closeCurrent = () => {
 			if (slotClose.value === closeCurrent) close()
 		}
 		slotClose.value = closeCurrent
-		if (phase === 'entering') {
+		if (ctx.phase.value === 'leaving') {
 			pending = true
 			enter()
-			return
+		} else {
+			ctx.motion.reset()
+			ctx.phase.value = phase
+			refresh()
 		}
-		ctx.motion.reset()
-		ctx.phase.value = phase
-		scheduleLayout()
+		return true
 	}
 
 	/** 退出期间重新打开时沿用正在显示的位置和缩放比例。 */
@@ -391,11 +342,7 @@ export function createPopoverVisibility(ctx: Handles, deferPreviewRelease: boole
 		if (ctx.phase.value === 'preparing') {
 			ctx.phase.value = 'measuring'
 			if (!measuring && ctx.placement.value != null) enter()
-		} else if (ctx.phase.value === 'leaving') {
-			start('entering')
-		} else if (ctx.phase.value === 'hidden') {
-			start('measuring')
-		}
+		} else if (ctx.phase.value === 'leaving' || ctx.phase.value === 'hidden') return start('measuring')
 		return true
 	}
 

@@ -58,7 +58,8 @@
 	const { model, parent, depth, back, activate } = createMenuNavigation(props, list, width, host,
 		option => emit('select', option), option => emit('expand', option), presentation)
 	const hidden = usePageHidden(onPageHide, onPageShow)
-	const { sections, height, revealing, onResizeFrame } = useMenuSections(model, depth, host)
+	const { sections, height, revealing, onResizeFrame } = useMenuSections(model, depth, host,
+		() => presentation.value.motion !== 'essential' && props.reveal?.duration !== 0)
 	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	// 插槽重建等价数据和样式时保持原来的手势量测。
 	type MenuGeometry = { shape: string, rootClass?: string, style: Record<string, string | number> }

@@ -16,17 +16,27 @@ export function liftShadowOpacity(scale: number) {
 export const PREVIEW_SLOP = 5
 
 // 同一控制器只登记正在按住或等待量测的触发器，常驻卡片不需要订阅。
-const holds = new WeakMap<object, () => void>()
+type Hold = { value: unknown, cancel: () => void, onEnd?: () => void }
+const holds = new WeakMap<object, Hold>()
 
 /** 兄弟触发器可能收到不同的 Vue 代理，统一按原控制器取消。 */
 export function cancelPopoverHold(controller: object) {
-	holds.get(toRaw(controller))?.()
+	holds.get(toRaw(controller))?.cancel()
+}
+
+/** 预读结果只保留到当前按压结束。直接查询其他条目不占用这次按压。 */
+export function onPopoverHoldEnd(controller: object, value: unknown, cleanup: () => void) {
+	const hold = holds.get(toRaw(controller))
+	if (hold == null || !Object.is(hold.value, value)) return false
+	hold.onEnd = cleanup
+	return true
 }
 
 /** 旧触点的松手和卸载不能清掉新触点。 */
-export function trackPopoverHold(controller: object, cancel: () => void, touchId: number | null) {
+export function trackPopoverHold(controller: object, value: unknown, cancel: () => void, touchId: number | null) {
 	const key = toRaw(controller)
-	holds.set(key, cancel)
+	const hold: Hold = { value, cancel }
+	holds.set(key, hold)
 	// #ifdef WEB
 	// 第二指可能落在其他控制器的卡片或按钮上，原卡收不到那次 touchstart。
 	const view = touchId != null && typeof window !== 'undefined' ? window : null
@@ -39,7 +49,9 @@ export function trackPopoverHold(controller: object, cancel: () => void, touchId
 	view?.addEventListener('touchstart', onExtraTouch, { capture: true, passive: true })
 	// #endif
 	return () => {
-		if (holds.get(key) === cancel) holds.delete(key)
+		if (holds.get(key) !== hold) return
+		holds.delete(key)
+		hold.onEnd?.()
 		// #ifdef WEB
 		view?.removeEventListener('touchstart', onExtraTouch, { capture: true })
 		// #endif

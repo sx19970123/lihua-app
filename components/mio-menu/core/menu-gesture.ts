@@ -4,6 +4,9 @@ import { haptic } from '@/utils/mio/haptic'
 import { readElementRect, validBox } from '@/utils/mio/components/measure'
 import type { ElementBox as Bounds } from '@/utils/mio/components/measure'
 import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
+// #ifdef WEB
+import { createPopoverMouse } from '@/shared/mio/popover/mouse'
+// #endif
 import { menuIndexAt } from './layout'
 import type { MenuLayout } from './layout'
 
@@ -31,7 +34,7 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 	let stopTracking: (() => void) | null = null
 	let ignoreClickUntil = 0
 	// #ifdef WEB
-	let lastTouch = -Infinity
+	const mouse = createPopoverMouse()
 	// #endif
 	let deadline: ReturnType<typeof setTimeout> | null = null
 
@@ -44,7 +47,7 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 	/** 手势结束后忽略系统补发给起始行的点击。下一次按下可直接开始。 */
 	function reset(suppressClick: boolean) {
 		// #ifdef WEB
-		if (current != null && current.id == null) removeMouseListeners()
+		mouse.stop()
 		// #endif
 		stopTracking?.()
 		stopTracking = null
@@ -167,7 +170,8 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 	}
 
 	/** 快速松手先于量测返回时，只等待本轮的最后一次命中。 */
-	function finish(g: Gesture) {
+	function finish(g: Gesture, point: Point | null) {
+		if (point != null) track(g, point)
 		if (current !== g) return
 		if (g.tapOnly) {
 			reset(g.dragged)
@@ -206,7 +210,7 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 	/** 只在主触点松开时补采末点。 */
 	function onTouchEnd(event: UniTouchEvent) {
 		// #ifdef WEB
-		lastTouch = Date.now()
+		mouse.touchEnd()
 		// #endif
 		const g = current
 		if (g == null) {
@@ -220,9 +224,7 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 		// 短菜单已在松手时提交，阻止浏览器把补发的点击落到原位换入的返回行。
 		if (!g.tapOnly) event.preventDefault?.()
 		// #endif
-		const point = findTouch(event.changedTouches, g.id)
-		if (point != null) track(g, point)
-		finish(g)
+		finish(g, findTouch(event.changedTouches, g.id))
 	}
 
 	/** 系统打断手势时清除高亮，不应用当前选项。 */
@@ -238,37 +240,11 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 			reset(true)
 			return
 		}
-		if (event.button !== 0 || Date.now() - lastTouch < 700) return
-		start(event, null, index)
-		window.addEventListener('mousemove', mouseMove)
-		window.addEventListener('mouseup', mouseUp)
-		window.addEventListener('blur', cancel)
+		if (!mouse.accepts(event)) return
+		const g = start(event, null, index)
+		mouse.track(point => track(g, point), point => finish(g, point), cancel)
 		// #endif
 	}
-
-	// #ifdef WEB
-	/** 移出菜单仍跟踪鼠标，允许重新滑入。 */
-	function mouseMove(event: MouseEvent) {
-		if (current != null && !current.ended) track(current, event)
-	}
-
-	/** 只在左键松开时提交，其他按键不打断拖选。 */
-	function mouseUp(event: MouseEvent) {
-		if (event.button !== 0) return
-		const g = current
-		removeMouseListeners()
-		if (g == null || g.ended) return
-		track(g, event)
-		finish(g)
-	}
-
-	/** 仅在拖选期间监听窗口。 */
-	function removeMouseListeners() {
-		window.removeEventListener('mousemove', mouseMove)
-		window.removeEventListener('mouseup', mouseUp)
-		window.removeEventListener('blur', cancel)
-	}
-	// #endif
 
 	/** 处理滚动列表的点击和未产生按压事件的辅助输入。 */
 	function onClick(index: number) {
