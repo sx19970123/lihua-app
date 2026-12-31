@@ -21,25 +21,30 @@ interface PlayerEvents {
 export function createPlayer(events: PlayerEvents, timer: Clock = clock) {
 	let surface: Surface | null = null
 	let duration = 0, position = 0, origin = 0, speed = 1
-	let loop = false, fileLoop = false, override: boolean | undefined
+	let fileLoop = false, loopOverride: boolean | undefined
 	let wanted = false, running = false, visible = false, reduced = false
 	let notifyingLoad = false
 	let stillTime: number | null = null
 	let cancel: (() => void) | null = null
 
+	/** 省略循环设置时，跟随当前文件。 */
+	const looping = () => loopOverride ?? fileLoop
+
 	/** 按起点计算实际时间，跨过多帧或多轮也不累加舍入误差。 */
 	function current(now = timer.now()) {
 		if (!running) return position
 		const value = position + Math.max(0, now - origin) * speed / 1000
-		return loop ? value % duration : Math.min(duration, value)
+		return looping() ? value % duration : Math.min(duration, value)
 	}
 
-	/** 先撤销旧的唤醒，再切换控制状态。 */
+	/** 用当前配置记录进度，返回切换前的播放状态供事件判断。 */
 	function freeze() {
+		const wasRunning = running
 		position = current()
 		running = false
 		cancel?.()
 		cancel = null
+		return wasRunning
 	}
 
 	/** 换源、加载失败和卸载都释放旧画面，禁止在旧时间轴上继续播放。 */
@@ -57,7 +62,7 @@ export function createPlayer(events: PlayerEvents, timer: Clock = clock) {
 	function draw(seconds = position) {
 		if (!running && stillTime === seconds) return true
 		try {
-			surface?.render(seconds, running ? speed : 0, loop)
+			surface?.render(seconds, running ? speed : 0, looping())
 			stillTime = running ? null : seconds
 			return true
 		} catch (reason) {
@@ -70,7 +75,7 @@ export function createPlayer(events: PlayerEvents, timer: Clock = clock) {
 	/** 原生连续播放只需在非循环的终点唤醒一次。 */
 	function schedule() {
 		if (surface?.renderer === 'native' && timer.wake) {
-			cancel = loop ? null : timer.wake((duration - position) * 1000 / speed, tick)
+			cancel = looping() ? null : timer.wake((duration - position) * 1000 / speed, tick)
 		} else cancel = timer.subscribe(tick)
 	}
 
@@ -78,7 +83,7 @@ export function createPlayer(events: PlayerEvents, timer: Clock = clock) {
 	function tick(now: number) {
 		if (!running || !surface) return
 		const time = current(now)
-		if (!loop && time >= duration) {
+		if (!looping() && time >= duration) {
 			freeze()
 			position = duration
 			wanted = false
@@ -115,7 +120,6 @@ export function createPlayer(events: PlayerEvents, timer: Clock = clock) {
 		stillTime = null
 		duration = seconds
 		fileLoop = repeat
-		loop = override ?? fileLoop
 		position = reduced ? seconds : Math.min(position, seconds)
 		if (!duration || reduced || position === duration) wanted = false
 		notifyingLoad = true
@@ -131,8 +135,7 @@ export function createPlayer(events: PlayerEvents, timer: Clock = clock) {
 	function command(action: 'play' | 'pause' | 'stop' | 'replay' | 'seek', seconds = 0) {
 		if (reduced || (surface && !duration) || !Number.isFinite(seconds)) return
 		if ((action === 'play' && wanted) || (action === 'pause' && !wanted)) return
-		const wasRunning = running
-		freeze()
+		const wasRunning = freeze()
 		if (action === 'seek') {
 			position = Math.max(0, surface ? Math.min(seconds, duration) : seconds)
 			if (surface && position === duration) wanted = false
@@ -148,18 +151,21 @@ export function createPlayer(events: PlayerEvents, timer: Clock = clock) {
 		if (visible === value) return
 		visible = value
 		if (!wanted) return
-		const wasRunning = running
-		freeze()
+		const wasRunning = freeze()
 		sync(wasRunning)
 	}
 
 	/** 退出必要动效模式后保持末帧，直到主动重播或换源。 */
 	function configure(rate: number, repeat: boolean | undefined, essential: boolean) {
-		const wasRunning = running
-		freeze()
-		speed = rate > 0 && rate <= Number.MAX_SAFE_INTEGER ? rate : 1
-		override = repeat
-		loop = override ?? fileLoop
+		const nextSpeed = rate > 0 && rate <= Number.MAX_SAFE_INTEGER ? rate : 1
+		if (speed === nextSpeed && looping() === (repeat ?? fileLoop) && reduced === essential) {
+			// 当前文件的播放方式相同，换源时仍要区分显式设置和继承。
+			loopOverride = repeat
+			return
+		}
+		const wasRunning = freeze()
+		speed = nextSpeed
+		loopOverride = repeat
 		reduced = essential
 		sync(wasRunning)
 	}

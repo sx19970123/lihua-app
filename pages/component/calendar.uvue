@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<view class="demo-mt-sm">
+		<view class="demo-row-sm">
 			<mio-segmented v-model="view" :options="views" />
 		</view>
 
@@ -265,6 +265,7 @@
 	@import './demo-common.scss';
 
 	.calendar-demo-group {
+		overflow: visible;
 		margin-bottom: var(--mio-gap-md);
 	}
 

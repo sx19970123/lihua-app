@@ -164,7 +164,6 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 

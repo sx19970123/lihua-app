@@ -24,7 +24,7 @@
 						</view>
 					</mio-collapse>
 				</mio-config-provider>
-				<view class="demo-mt-md">
+				<view class="demo-row">
 					<mio-segmented v-model="speed" :options="speeds" size="small" />
 				</view>
 				<text class="demo-hint">「慢速」将默认弹簧放慢到 900ms，选「默认」恢复上层配置。</text>

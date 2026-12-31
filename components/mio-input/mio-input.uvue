@@ -180,6 +180,7 @@ function togglePassword() {
 
 /* 卡片层：height 显式定高，缺省自然高；勿加 flex:1 */
 .mio-input-card {
+	overflow: visible;
 	flex-direction: row;
 	align-items: center;
 	width: 100%;
@@ -216,6 +217,7 @@ function togglePassword() {
 }
 
 .mio-input-prepend {
+	overflow: visible;
 	margin-right: var(--mio-gap-sm);
 }
 
@@ -292,6 +294,7 @@ function togglePassword() {
 }
 
 .mio-input-append {
+	overflow: visible;
 	margin-left: var(--mio-gap-sm);
 }
 

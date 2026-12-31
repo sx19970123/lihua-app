@@ -20,7 +20,7 @@
 	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { useProgressVisibility } from '@/shared/mio/progress/visibility'
 	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
-	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useMeasuredRootStyle } from '@/utils/mio/components/style'
 	import { compileSvg } from './core/svg/compile'
 	import type { Movie } from './core/svg/model'
 	import { createPlayer, type Surface } from './core/player'
@@ -42,7 +42,7 @@
 	}>()
 	const owner = getCurrentInstance()!
 	const root = shallowRef<UniElement | null>(null)
-	const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const rootStyle = useMeasuredRootStyle(props)
 	const image = ref('')
 	const canvasId = ref('')
 	const active = ref(false)

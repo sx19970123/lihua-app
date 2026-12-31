@@ -1,4 +1,22 @@
 /* pages/component 展示页专用公共样式（遵循 uvue 单类选择器、无 gap、全 px/token 规范） */
+@import '@/styles/mio/overflow-visible.scss';
+
+/* 布局层为拉伸、阴影和角标留出绘制空间。裁剪由预览窗口自身负责。 */
+.demo-page,
+.demo-section,
+.demo-section-head,
+.demo-stage,
+.demo-controls,
+.demo-prop-group,
+.demo-status-bar,
+.demo-btn-row,
+.demo-btn-cell,
+.demo-btn-cell-gap,
+.demo-switch-row,
+.demo-glass-box,
+.demo-glass-inner {
+	overflow: visible;
+}
 
 .demo-page {
 	padding-top: var(--mio-gap-sm);
@@ -7,7 +25,6 @@
 
 .demo-section {
 	margin-top: var(--mio-gap-lg);
-	overflow: visible;
 }
 
 .demo-section-head {
@@ -51,10 +68,7 @@
 }
 
 /* 卡片内的属性控制区 */
-.demo-controls {
-	margin-top: var(--mio-gap-md);
-}
-
+.demo-controls,
 .demo-prop-group {
 	margin-top: var(--mio-gap-md);
 }
@@ -125,15 +139,14 @@
 	position: relative;
 	padding: var(--mio-gap-lg);
 	border-radius: var(--mio-radius);
-	overflow: visible;
 }
 
 .demo-glass-inner {
 	position: relative;
 	z-index: 1;
-	overflow: visible;
 }
 
+/* 纯间距类也用于文字和裁剪窗口。包裹交互控件时用 demo-row-sm、demo-row 或 demo-section。 */
 .demo-mt-sm {
 	margin-top: var(--mio-gap-sm);
 }

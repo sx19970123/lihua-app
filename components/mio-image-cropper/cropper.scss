@@ -208,6 +208,7 @@ $edge-mark-inset: ($edge-length - $edge-mark-length) * 0.5;
 }
 
 .mio-cropper-tool-icon {
+	overflow: visible;
 	height: var(--mio-icon-xl);
 	margin-bottom: var(--mio-gap-xs);
 	justify-content: center;

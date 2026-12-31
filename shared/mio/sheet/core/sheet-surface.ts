@@ -37,12 +37,10 @@ export function createSheetControls(props : MioSheetProps, slots : Slots) {
 }
 
 // 合并面板外观与位移，原生背景独立负责裁剪。
-export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflow : (hasTitleBar : boolean) => boolean) {
+export function createSheetSurface(ctx : SheetContext, canOverflow : (hasTitleBar : boolean) => boolean) {
 	const { props, panelCls, panelId } = ctx
 	const { panelStyle } = ctx.platform
 	const overflowClass = computed(() => canOverflow(ctx.showHeader.value) ? 'mio-overflow-visible' : '')
-	const titleClass = computed(() => slots.title && overflowClass.value
-		? overflowClass.value : 'mio-sheet-title-clip')
 	const panelOverflowClass = computed(() => {
 		if (ctx.form.value.centered) return 'mio-sheet-panel-clip'
 		return overflowClass.value || 'mio-sheet-panel-clip'
@@ -119,7 +117,7 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 	const glassTint = computed(() => glassSurface.value.tintColor
 		?? alpha(MIO_ON_COLOR, themeStore.isDark ? 0 : 0.45))
 	return {
-		overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls,
+		overflowClass, resolvedPanelStyle, surfacePanelCls,
 		glassSurface, glassPeek, glassPeekShadowStyle, glassBackgroundStyle,
 		useNativeBackdrop, nativeBackdropId, nativeBackdropEl, nativeBackdropStyle, glassTint
 	}
@@ -128,6 +126,6 @@ export function createSheetSurface(ctx : SheetContext, slots : Slots, canOverflo
 	const surfacePanelCls = computed(() => panelCls.value
 		+ (ctx.peek.value && ctx.peekShadowVisible.value ? ' mio-sheet-panel-float-shadow' : '')
 		+ ' ' + panelOverflowClass.value + panelVisibilityClass.value)
-	return { overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls }
+	return { overflowClass, resolvedPanelStyle, surfacePanelCls }
 	// #endif
 }

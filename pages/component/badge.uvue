@@ -32,7 +32,7 @@
 				</view>
 				<view class="demo-controls">
 					<mio-segmented v-model="kind" :options="kinds" size="small" />
-					<view v-show="kind === 'number'">
+					<view v-show="kind === 'number'" class="mio-overflow-visible">
 						<view class="demo-switch-row demo-mt-md">
 							<text class="demo-body-text">未读消息</text>
 							<mio-stepper v-model="playValue" :min="0" :max="9999" variant="pill" size="small" />
@@ -162,7 +162,6 @@
 		min-height: 108px;
 		flex-direction: row;
 		align-items: center;
-		overflow: visible;
 	}
 
 	.badge-preview { overflow: visible; }

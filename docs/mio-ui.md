@@ -55,7 +55,7 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - **标题与操作**　`title`、`extra`、`footer` 分别可用同名插槽替换。说明较长时用 `header-layout="vertical"` 放到标题下方。`#extra` 跟随整卡点击，`#action` 固定在右侧，独立处理点击和按压。正文、页脚里的独立控件可像上面的滑块一样在外层拦截事件。
 - **内容与细线**　`#cover` 贴合顶部两角，单独使用时裁剪四角。默认插槽为正文。标题栏、正文和页脚之间各画一条 0.5px 细线。省略正文时不留内距，标题栏与页脚之间只有一条线。`:divider="false"` 可关闭这些线。微信小程序切换有无正文时，按[示例](../pages/component/card.uvue)在组件上分支，避免空插槽仍占位。
 - **尺寸与裁剪**　默认圆角 20px，正文内距 12px。内嵌可选卡片用 `:radius="8"` 保持同心。正文内距为 0 时，头尾文字与贴边列表的 16px 起点对齐。`:overflow-visible="false"` 让整卡沿外壳裁剪。`root-style` 中的 `overflow` 和圆角优先。
-- **额外容器**　上例给滑块包了一层 `view`。要让这层也允许溢出，在使用它的页面或组件的 SCSS 中引入 `@import '@/uni_modules/mio-ui/styles/overflow-visible.scss';`。直接使用卡片和 `#action` 无需单独引入。外部滚动容器仍会裁剪。
+- **额外容器**　卡片允许溢出时，分段器、开关和滑块外的每层布局 `view` 仍可能裁掉拉伸部分。在页面或组件的 SCSS 中引入 `@import '@/uni_modules/mio-ui/styles/overflow-visible.scss';`，给这些布局层加上 `mio-overflow-visible`，或在各自的样式中设置 `overflow: visible`。直接放在卡片正文或 `#action` 里无需额外设置。滚动窗口保留裁剪，在窗口内留出拉伸空间。
 - **点击与选中**　`hover` 默认关闭，只控制按压反馈。滑动或中断后不会补发整卡点击。`disabled` 关闭整卡点击和反馈，内部控件仍可独立使用。普通卡片通过 `selectable` 预留描边，`selected` 由调用方更新。原生玻璃忽略这两项。
 
 ### 公共 token 与阴影
@@ -940,6 +940,8 @@ const periods: SegmentedOption[] = [
 ### 对话框与二次确认
 
 [Modal 示例](../pages/component/modal.uvue)包含表单、底部插槽、异步提交和二次确认。模板写法用 `v-model:visible` 控制显隐，收到 `confirm` 后由调用方决定何时关闭。标题和正文共用滚动区，底部操作栏固定。默认双按钮横排，确认在右。自动排布会按面板宽度、按钮字号和文案估算空间，放不下时改为竖排，确认在上。可显式指定 `buttonLayout`，或用 `reverseButtons` 交换顺序。
+
+标题和正文插槽可以直接放分段器、带角标的输入框等控件。滚动区包含左右留白，控件可以向两侧拉伸。自定义布局额外包裹的 `view` 也要[允许内容溢出](#卡片里的拖动与裁剪)，滚动区边缘仍会裁剪。
 
 静态调用需要在每个使用页面挂载一次 [ModalHost](../components/mio-modal/modal-host.uvue)。需要局部配置时，把宿主放进对应的 `mio-config-provider`。模板和静态弹窗都支持 `modal.buttonLayout`、`modal.reverseButtons`、`modal.confirmVariant` 和 `modal.motion`。实例传值优先，`false` 可覆盖继承的 `true`。显示状态、文案、关闭策略和确认回调由实例管理。
 

@@ -6,7 +6,7 @@
 			<mio-space direction="vertical" align="stretch" gap="lg">
 				<mio-card title="交互预览" :extra="playVariant + ' · ' + playSize">
 					<view class="demo-stage tag-demo-stage">
-						<view>
+						<view class="mio-overflow-visible">
 							<mio-tag :show="playVisible" v-model:checked="playChecked" text="周末片单" :color="playColorStr"
 								:variant="playVariantTyped" :size="playSizeTyped" :round="playRound" :icon="playIcon ? 'star' : ''"
 								:root-class="dimTag ? 'tag-demo-dim' : undefined" :root-style="squareTag ? squareStyle : undefined"
@@ -88,7 +88,7 @@
 				</mio-card>
 				<mio-card title="语义状态、变体与自定义">
 					<text class="demo-prop-label">语义状态</text>
-					<view class="demo-mt-sm">
+					<view class="demo-row-sm">
 						<mio-space wrap gap="sm">
 							<mio-tag text="默认" />
 							<mio-tag text="主色" color="primary" />
@@ -100,7 +100,7 @@
 					</view>
 
 					<text class="demo-prop-label demo-mt-lg">变体、尺寸、渐变与 #icon 插槽</text>
-					<view class="demo-mt-sm">
+					<view class="demo-row-sm">
 						<mio-space wrap gap="sm" align="center">
 							<mio-tag text="淡底" color="purple" />
 							<mio-tag text="描边" color="purple" variant="outlined" />
@@ -129,7 +129,7 @@
 				</mio-card>
 				<mio-card title="标签组（mio-tag-group）">
 					<text class="demo-prop-label">单选 · 保留已选项（当前：{{ singleSelection ?? '无' }}）</text>
-					<view class="demo-mt-sm">
+					<view class="demo-row-sm">
 						<mio-tag-group v-model="singleSelection" :options="groupOptions" round
 							:root-class="outlineGroup ? 'tag-demo-group-outline' : undefined"
 							:root-style="padGroup ? groupPadding : undefined" />
@@ -140,19 +140,19 @@
 					</view>
 
 					<text class="demo-prop-label demo-mt-lg">单选 · 允许再点取消（当前：{{ optionalSelection ?? '无' }}）</text>
-					<view class="demo-mt-sm">
+					<view class="demo-row-sm">
 						<mio-tag-group v-model="optionalSelection" :options="groupOptions" allow-deselect round />
 					</view>
 
 					<text class="demo-prop-label demo-mt-lg">多选模式（当前：{{ multipleSelection.join(', ') || '无' }}）</text>
-					<view class="demo-mt-sm">
+					<view class="demo-row-sm">
 						<mio-tag-group v-model="multipleSelection" :options="groupOptions" multiple round />
 					</view>
 				</mio-card>
 				<mio-card title="跨页多选" :extra="'改选 ' + groupChanges + ' 次'">
 					<text class="demo-prop-label">两个分类共选 1 至 {{ pickLimit }} 项，切换分类保留选择</text>
 					<mio-segmented v-model="groupPage" :options="groupPages" size="small" />
-					<view class="demo-mt-md">
+					<view class="demo-row">
 						<mio-config-provider :config="groupConfig">
 							<mio-tag-group v-model="picks" :options="groupPage === '影片类型' ? genres : screenings"
 								multiple :min="1" :max="pickLimit" show-check :disabled="groupDisabled" :readonly="groupReadonly"
@@ -183,7 +183,7 @@
 			<demo-backdrop />
 			<view class="demo-groups demo-glass-content">
 				<text class="demo-prop-label">单个玻璃标签</text>
-				<view class="demo-mt-sm">
+				<view class="demo-row-sm">
 					<mio-space class="mio-overflow-visible" wrap gap="md" align="center">
 						<mio-tag text="玻璃" round :glass="{ enabled: true }" />
 						<mio-tag text="着色玻璃" round :glass="{ enabled: true, tintColor: 'rgba(64, 128, 255, 0.35)' }" />
@@ -193,20 +193,20 @@
 				</view>
 
 				<text class="demo-prop-label demo-mt-lg">普通标签组</text>
-				<view class="demo-mt-sm">
+				<view class="demo-row-sm">
 					<mio-tag-group v-model="glassGroupSelection" :options="glassGroupOptions" multiple round />
 				</view>
 				<text class="demo-prop-label demo-mt-md">居中标签组</text>
-				<view class="demo-mt-sm">
+				<view class="demo-row-sm">
 					<mio-tag-group v-model="glassGroupSelection" :options="glassGroupOptions" justify="center" multiple round />
 				</view>
 				<text class="demo-prop-label demo-mt-md">静态玻璃标签组</text>
-				<view class="demo-mt-sm">
+				<view class="demo-row-sm">
 					<mio-tag-group v-model="glassGroupSelection" :options="glassGroupOptions"
 						:glass="{ enabled: true }" multiple round />
 				</view>
 				<text class="demo-prop-label demo-mt-md">玻璃 + Q 弹标签组</text>
-				<view class="demo-mt-sm">
+				<view class="demo-row-sm">
 					<mio-tag-group v-model="glassGroupSelection" :options="glassGroupOptions"
 						:glass="{ enabled: true, interactive: true }" multiple round />
 				</view>
@@ -365,7 +365,6 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 
@@ -392,10 +391,10 @@
 		height: 64px;
 		background-color: var(--mio-page-bg);
 		padding: 0;
-		overflow: visible;
 	}
 
 	.tag-demo-count {
+		overflow: visible;
 		margin-left: var(--mio-gap-xs);
 	}
 

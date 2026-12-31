@@ -337,7 +337,7 @@
 	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
 
-	.swiper-demo { align-self: stretch; }
+	.swiper-demo { align-self: stretch; overflow: visible; }
 	.swiper-demo-scene { flex: 1; position: relative; overflow: hidden; }
 	.swiper-demo-art { position: absolute; pointer-events: none; }
 	.swiper-demo-shade { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }

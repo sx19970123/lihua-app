@@ -18,7 +18,7 @@
 						<mio-button text="恢复素材" variant="filled" size="small" round @click="morph = false" />
 					</view>
 				</view>
-				<view v-if="duration > 0">
+				<view v-if="duration > 0" class="mio-overflow-visible">
 					<mio-slider size="small" thumb-shape="circle" :show-value="false" :haptic="false" :disabled="minimal"
 						:model-value="elapsed" :max="duration" :step="0.01" @update:model-value="seek" />
 					<view class="illustration-caption">

@@ -9,17 +9,19 @@ const { createPlayer } = await import(mioSource(core + 'player.ts'))
 
 // 虚拟单调时钟与一次性唤醒分开计数，原生播放期间禁止逐帧调用脚本层。
 function fixture(renderer = 'canvas', handlers = {}) {
-    let now = 0, frame = null, wake = null, released = 0
+    let now = 0, frame = null, wake = null, released = 0, schedules = 0
     const events = [], renders = [], active = []
     const timer = {
         now: () => now,
         subscribe(callback) {
             assert.equal(frame, null)
+            schedules++
             frame = callback
             return () => { frame = null }
         },
         wake(ms, callback) {
             assert.equal(wake, null)
+            schedules++
             wake = { at: now + ms, callback }
             return () => { wake = null }
         }
@@ -46,7 +48,8 @@ function fixture(renderer = 'canvas', handlers = {}) {
                 callback(now)
             }
         },
-        get released() { return released }, get subscribed() { return !!frame }, get wake() { return wake }
+        get schedules() { return schedules }, get released() { return released },
+        get subscribed() { return !!frame }, get wake() { return wake }
     }
 }
 
@@ -169,6 +172,25 @@ for (const backend of ['native','canvas']) {
         assert.equal(c.currentTime,.15)
         player.reset()
         assert.ok(!f.subscribed && !f.wake)
+    })
+
+    test('Illustration ' + backend + ' 等效配置沿用画面和时钟，换源仍区分显式关闭循环与继承', () => {
+        const f = fixture(backend)
+        for (const loop of [false, undefined]) {
+            f.attach(2, false)
+            f.tick(250)
+            const renders = f.renders.length, schedules = f.schedules
+            f.player.configure(1, loop, false)
+            f.player.configure(0, loop, false)
+            assert.equal(f.renders.length, renders)
+            assert.equal(f.schedules, schedules)
+            f.tick(250)
+            assert.equal(f.c.currentTime, .5)
+            f.player.reset(true)
+            f.attach(2, true)
+            assert.deepEqual(f.renders.at(-1), [0, 1, loop ?? true])
+            f.player.reset(true)
+        }
     })
 
     test('Illustration ' + backend + ' 继承文件循环，显式 false 和撤销在当前时间继续，跳过多轮无漂移', () => {
@@ -373,7 +395,7 @@ test('Illustration 尺寸逐层撤销到中号，实例换档不更换原生视�
     assert.deepEqual(item.events,[['load',{duration:1.6,renderer:'native'}]])
 })
 
-test('Illustration 微信切换尺寸或撤销外部宽高只刷新画布，沿用同一帧', async t => {
+test('Illustration 微信等值样式不触发量测，修改或撤销尺寸沿用同一帧', async t => {
     let mounts = 0, refreshes = 0
     const host = await mount(t,'illustration',{src:source,autoplay:false},{
         ...hooks,
@@ -389,13 +411,20 @@ test('Illustration 微信切换尺寸或撤销外部宽高只刷新画布，沿�
     host.props.size = 'large'
     await nextTick()
     assert.equal(refreshes,initial + 1)
-    host.props.rootStyle = {width:'120px',height:'120px'}
+    host.props.rootStyle = ['width:120px',{height:'120px'}]
     await nextTick()
     assert.equal(refreshes,initial + 2)
+    host.props.rootStyle = {height:'120px',width:'120px'}
+    await nextTick()
+    assert.equal(refreshes,initial + 2)
+    host.props.rootStyle.width = '180px'
+    await nextTick()
+    assert.equal(refreshes,initial + 3)
     delete host.props.size
     delete host.props.rootStyle
     await nextTick()
-    assert.equal(refreshes,initial + 3)
+    assert.equal(refreshes,initial + 4)
+    assert.deepEqual(host.state.rootStyle.value,{})
     assert.equal(host.state.size.value,'medium')
     assert.equal(host.state.player.controls.currentTime,.8)
     assert.equal(mounts,1)

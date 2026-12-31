@@ -45,7 +45,7 @@
 
 		<view class="demo-section">
 			<mio-card title="贴边与配置继承" :extra="overrideTip ? '实例覆盖' : localTip ? '局部配置' : '应用默认'">
-				<view class="tip-edge">
+				<view class="tip-edge mio-overflow-visible">
 					<mio-config-provider :config="tipConfig">
 						<mio-tooltip position="fixed" :duration="0" content="下次更新时，我们会在这里提醒你。"
 							:placement="overrideTip ? 'top' : undefined" :offset="overrideTip ? 0 : undefined"
@@ -79,7 +79,7 @@
 							<mio-tooltip trigger="manual" :movement="point.position" :visible="pinned || active === i"
 								:content="point.label" :color="point.color" :offset="2" :animated="false" @layout="recordLayout(i, $event)">
 								<template #anchor>
-									<view class="tip-hit">
+									<view class="tip-hit mio-overflow-visible">
 										<view class="tip-dot" :style="{ backgroundColor: swatches[i].base }">
 											<text class="mio-t-base mio-w-bold" :style="{ color: swatches[i].solidText }">{{ point.name }}</text>
 										</view>
@@ -122,7 +122,7 @@
 
 		<view class="demo-section">
 			<mio-card title="表单帮助">
-				<view class="tip-form">
+				<view class="tip-form mio-overflow-visible">
 					<text class="mio-t-base mio-c-emphasis">昵称</text>
 					<mio-tooltip position="fixed" :offset="0" :visible="help" content="昵称将显示在你的评论旁" :duration="0" @update:visible="requestHelp">
 						<template #anchor><mio-button icon="help" type="text" aria-label="昵称说明" round /></template>
@@ -323,7 +323,6 @@
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 	@import '@/styles/mio/typography.scss';
-	@import '@/styles/mio/overflow-visible.scss';
 
 	.tip-field {
 		position: relative;

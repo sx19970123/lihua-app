@@ -41,8 +41,12 @@ function accurate(from: number[], to: number[], probe: number[], fraction: numbe
 /** 只在加载时展开时间轴。所有后端都能二分定位，跳转无需从头重放。 */
 export function frames(layers: Layer[], factor: number, duration: number, budget: Budget) {
 	const times = new Set([0])
+	// 复杂度按完整层级计，采样只合成带样式或动画的层。
+	const sampled: Layer[] = []
 	let cost = layers.length
 	for (const layer of layers) {
+		if (!layer.tracks.length && !Object.keys(layer.style).length) continue
+		sampled.push(layer)
 		cost += layer.tracks.length
 		for (const track of layer.tracks) {
 			const knots = track.knots(duration)
@@ -56,7 +60,7 @@ export function frames(layers: Layer[], factor: number, duration: number, budget
 	function sample(time: number, left = false) {
 		budget.work -= cost
 		if (budget.work < 0) throw new Error('SVG 动画过于复杂')
-		return paint(layers, factor, time, left)
+		return paint(sampled, factor, time, left)
 	}
 	/** 仅压缩提交给平台的数值，采样保持完整精度。 */
 	function append(frame: number[]) {

@@ -9,17 +9,17 @@
 		@refresherrefresh="onRefresh" @refresherrestore="resetPull" @refresherabort="resetPull"
 		@touchstart="activateList" @touchcancel="cancelPull" @scroll="handleScroll" @scrolltolower="handleLower">
 		<!-- #ifdef MP-WEIXIN -->
-		<view ref="contentElement" :style="sheetContentStyle" :class="inSheet && !autoFit ? 'mio-refresh-scroll-sheet-body' : ''"
+		<view ref="contentElement" class="mio-overflow-visible" :style="sheetContentStyle" :class="inSheet && !autoFit ? 'mio-refresh-scroll-sheet-body' : ''"
 			data-viewport=".mio-refresh-scroll" :data-active="inSheet" :data-top="atTop" :data-bottom="atBottom"
 			:data-refresh="refreshEnabled" :data-axis="axis" :data-slop="DRAG_SLOP" :data-lock="lock"
 			@touchstart="scrollGuard.start" @touchmove="scrollGuard.move"
 			@touchend="scrollGuard.finish" @touchcancel="scrollGuard.finish">
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
-		<view ref="contentElement" :style="sheetContentStyle">
+		<view ref="contentElement" class="mio-overflow-visible" :style="sheetContentStyle">
 		<!-- #endif -->
 			<slot />
-			<view v-if="canLoad">
+			<view v-if="canLoad" class="mio-overflow-visible">
 				<slot name="load-more" :status="footerStatus" :loadMore="loadNext" :retry="retry">
 					<mio-load-more :status="footerStatus" @load-more="loadNext" @retry="retry" />
 				</slot>
@@ -225,6 +225,8 @@
 <!-- #endif -->
 
 <style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
+
 	/* #ifdef MP-WEIXIN */
 	.mio-refresh-scroll-sheet-body {
 		min-height: 100%;

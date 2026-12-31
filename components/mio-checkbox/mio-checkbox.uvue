@@ -109,6 +109,7 @@ function onClick() {
 @import './tokens.scss';
 
 .mio-checkbox {
+	overflow: visible;
 	flex-direction: row;
 	align-items: center;
 	/* 触区：内距撑大热区，外距同值负向抵消使占位等于视觉尺寸（伸出祖先盒子的部分接收不到触摸） */
@@ -138,6 +139,7 @@ function onClick() {
 }
 
 .mio-checkbox-box {
+	flex-shrink: 0;
 	width: $checkbox-box;
 	height: $checkbox-box;
 	border: 1px solid var(--mio-fourth-color);
@@ -176,6 +178,8 @@ function onClick() {
 }
 
 .mio-checkbox-label {
+	flex-shrink: 1;
+	min-width: 0;
 	margin-left: var(--mio-gap-sm);
 	font-size: var(--mio-text-base);
 	line-height: var(--mio-leading-base);

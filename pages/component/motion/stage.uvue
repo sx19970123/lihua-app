@@ -1,6 +1,6 @@
 <template>
 	<view class="motion-stage-inner">
-		<view v-if="sample.id === 'transition'" class="sample-center motion-transition">
+		<view v-if="sample.id === 'transition'" class="sample-center">
 			<view ref="tile" :flatten="false">
 				<view v-if="visible" class="sample-tile">
 					<mio-icon name="check" :size="32" color="var(--mio-on-color)" />
@@ -539,10 +539,6 @@
 		border-radius: 2px;
 	}
 
-	.motion-transition {
-		overflow: visible;
-	}
-
 	.motion-sparks {
 		position: absolute;
 		width: 28px;
@@ -582,6 +578,7 @@
 	}
 
 	.motion-drag {
+		overflow: visible;
 		height: var(--mio-hit-size);
 		justify-content: center;
 		position: relative;

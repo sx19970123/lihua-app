@@ -307,7 +307,7 @@
 	@import './grid.scss';
 	@import './header.scss';
 
-	.mio-calendar { align-self: stretch; }
+	.mio-calendar { overflow: visible; align-self: stretch; }
 	.mio-calendar-spacer { flex: 1; align-self: stretch; }
 	.mio-calendar-body { position: relative; overflow: hidden; }
 	.mio-calendar-main {

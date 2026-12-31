@@ -49,22 +49,22 @@
 					<view v-if="showHandle" class="mio-sheet-handle">
 						<view class="mio-sheet-handle-bar" />
 					</view>
-					<view v-if="showHeader" class="mio-sheet-row" :class="overflowClass">
-						<view class="mio-sheet-side" :class="overflowClass">
-							<view class="mio-sheet-side-fill" :class="overflowClass" :style="sideStyle">
-								<view class="mio-sheet-side-inner" :class="overflowClass">
+					<view v-if="showHeader" class="mio-sheet-row">
+						<view class="mio-sheet-side">
+							<view class="mio-sheet-side-fill" :style="sideStyle">
+								<view class="mio-sheet-side-inner">
 									<slot name="left" :close="close" />
 								</view>
 							</view>
 						</view>
-						<view class="mio-sheet-title" :class="titleClass">
+						<view class="mio-sheet-title" :class="slots.title ? '' : 'mio-sheet-title-clip'">
 							<slot name="title" :close="close">
 								<text v-if="(title ?? '') !== ''" class="mio-sheet-title-text">{{ title }}</text>
 							</slot>
 						</view>
-						<view class="mio-sheet-side mio-sheet-side--end" :class="overflowClass">
-							<view class="mio-sheet-side-fill mio-sheet-side-fill--end" :class="overflowClass" :style="sideStyle">
-								<view class="mio-sheet-side-inner" :class="overflowClass">
+						<view class="mio-sheet-side mio-sheet-side--end">
+							<view class="mio-sheet-side-fill mio-sheet-side-fill--end" :style="sideStyle">
+								<view class="mio-sheet-side-inner">
 									<slot name="right" :close="close">
 										<mio-button v-if="showClose" type="secondary" variant="filled" icon="close"
 											aria-label="关闭" round :disabled="false" :glass="closeButtonGlass" @click="close" />
@@ -198,8 +198,8 @@
 		close: () => emit('close')
 	}, page, owner, useFormFactor(), slots)
 	const corner = createSheetCorner(ctx, () => canOverflow(ctx.showHeader.value))
-	const surface = createSheetSurface(ctx, slots, canOverflow)
-	const { overflowClass, titleClass, resolvedPanelStyle, surfacePanelCls } = surface
+	const surface = createSheetSurface(ctx, canOverflow)
+	const { overflowClass, resolvedPanelStyle, surfacePanelCls } = surface
 	// #ifdef APP-IOS
 	const { glassSurface, glassBackgroundStyle,
 		useNativeBackdrop, nativeBackdropId, nativeBackdropEl, nativeBackdropStyle, glassTint } = surface

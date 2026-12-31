@@ -54,8 +54,8 @@
 				<!-- #endif -->
 				<!-- #ifndef MP-WEIXIN -->
 				<!-- 刷新头需要位于普通单元之后，空数据也保留空状态单元。 -->
-				<list-item v-if="!rows.length && (slots.empty || canRefresh)"><slot name="empty" /></list-item>
-				<list-item v-if="canLoad">
+				<list-item v-if="!rows.length && (slots.empty || canRefresh)" class="mio-overflow-visible"><slot name="empty" /></list-item>
+				<list-item v-if="canLoad" class="mio-overflow-visible">
 					<mio-load-more :status="status" @load-more="load" @retry="retry" />
 				</list-item>
 				<list-item v-if="nativeHeader" slot="refresher" class="mio-list-refresher" :style="{ height: REFRESH_HEADER_HEIGHT + 'px' }">
@@ -225,7 +225,7 @@
 	/* #endif */
 	/* #ifdef MP-WEIXIN */
 	/* 上方占位变动时仅由行高索引校正位置，避免视图层再补偿一次。 */
-	.mio-list-window { position: relative; overflow-anchor: none; }
+	.mio-list-window { position: relative; overflow: visible; overflow-anchor: none; }
 	.mio-list-sensor {
 		position: absolute;
 		top: 0;

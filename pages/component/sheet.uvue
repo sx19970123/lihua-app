@@ -365,6 +365,7 @@
 	}
 
 	.sheet-demo-auto {
+		overflow: visible;
 		padding: var(--mio-gap-md) var(--mio-page-margin-x);
 	}
 

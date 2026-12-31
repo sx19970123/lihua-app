@@ -1,13 +1,13 @@
 <template>
 	<view class="demo-page">
-		<view class="page-padding">
+		<view class="page-padding mio-overflow-visible">
 			<demo-header title="列表 List & ListItem" desc="切换分组外观，试试独立开关和不同高度的列表项。" badge="列表" />
 			<view class="demo-section">
 				<mio-segmented v-model="appearance" :options="appearances" />
 			</view>
 		</view>
 
-		<view :class="{ 'page-padding': appearance !== 'plain' }">
+		<view class="mio-overflow-visible" :class="{ 'page-padding': appearance !== 'plain' }">
 			<mio-config-provider :config="groupConfig">
 				<mio-list title="账号" :root-class="outline ? 'list-demo-outline' : undefined"
 					:root-style="narrow ? narrowStyle : undefined">
@@ -29,7 +29,7 @@
 			</mio-config-provider>
 		</view>
 
-		<view class="page-padding">
+		<view class="page-padding mio-overflow-visible">
 			<view class="demo-section">
 				<mio-card title="分组设置">
 					<mio-space wrap gap="md">

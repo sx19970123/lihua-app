@@ -1,11 +1,11 @@
 <template>
-	<view class="page-padding demo-page mio-overflow-visible">
-		<view class="demo-mt-sm mio-overflow-visible">
+	<view class="page-padding demo-page">
+		<view class="demo-row-sm">
 			<mio-segmented v-model="view" :options="views" />
 		</view>
 
 		<context-menu-demo v-if="view === 'context-menu'" />
-		<view v-else class="demo-mt-lg mio-overflow-visible">
+		<view v-else class="demo-section">
 			<demo-header title="长按预览" badge="mio-popover-trigger"
 				:desc="disabled ? '长按预览已关闭。' : '长按卡片查看进度，拖动后松手，卡片会回弹。轻点预览或空白处收起。'" />
 			<view class="demo-section-head">
@@ -27,7 +27,7 @@
 				</view>
 				<view class="series-duration mio-overflow-visible">
 					<text class="mio-t-base mio-c-emphasis">长按时长（毫秒）</text>
-					<view class="demo-mt-sm mio-overflow-visible">
+					<view class="demo-row-sm">
 						<mio-segmented :model-value="duration" :options="durations" size="small"
 							@update:model-value="settings.holdDuration = Number($event)" />
 					</view>
@@ -131,7 +131,6 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';
@@ -141,6 +140,7 @@
 		align-items: center;
 	}
 	.series-settings {
+		overflow: visible;
 		padding: var(--mio-gap-sm) var(--mio-gap-lg);
 		background-color: var(--mio-emphasis-bg);
 		border-radius: var(--mio-radius);

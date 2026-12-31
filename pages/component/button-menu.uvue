@@ -1,5 +1,5 @@
 <template>
-	<view class="demo-mt-lg">
+	<view class="demo-section">
 		<demo-header title="按钮菜单" badge="mio-button-menu" desc="给按钮传入菜单选项。点集数切换进度，点设置调整追番偏好。" />
 
 		<view v-if="nativeSupported || glassSupported" class="demo-section button-menu-panel">
@@ -40,7 +40,7 @@
 
 		<view class="demo-section button-menu-panel">
 			<text class="mio-t-lg mio-c-emphasis mio-w-bold">超长按钮标题</text>
-			<view class="demo-mt-lg mio-overflow-visible" :class="narrowTitle ? 'button-menu-narrow' : ''">
+			<view class="demo-section" :class="narrowTitle ? 'button-menu-narrow' : ''">
 				<mio-button-menu :text="buttonTitle" block round :use-native="useNative" :glass="glass"
 					:menu-options="titleOptions" @select="selectTitle" />
 			</view>
@@ -53,7 +53,7 @@
 
 		<view class="demo-section button-menu-panel">
 			<text class="mio-t-lg mio-c-emphasis mio-w-bold">按钮状态与外观</text>
-			<view class="demo-mt-lg mio-overflow-visible">
+			<view class="demo-section">
 				<mio-config-provider :config="{ button: { disabled, round: true } }">
 					<mio-button-menu :text="empty ? '暂无可选片单' : '所在片单 · ' + playlist" icon="list" block :use-native="useNative" :glass="glass"
 						:loading="loading" :menu-options="playlistOptions"
@@ -273,7 +273,6 @@
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import '@/styles/mio/typography.scss';
-	@import '@/styles/mio/overflow-visible.scss';
 	@import './demo-common.scss';
 
 	.button-menu-panel {

@@ -79,6 +79,8 @@
 	@import '@/styles/mio/typography.scss';
 	@import '@/styles/mio/press.scss';
 
+	.mio-load-more { overflow: visible; }
+
 	.mio-load-more-content {
 		padding: var(--mio-gap-lg) var(--mio-gap-sm);
 		flex-direction: row;

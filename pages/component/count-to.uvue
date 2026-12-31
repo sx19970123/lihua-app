@@ -148,6 +148,7 @@
 		background-color: var(--mio-page-bg);
 	}
 	.count-preview {
+		overflow: visible;
 		flex-direction: row;
 		align-items: center;
 		justify-content: center;

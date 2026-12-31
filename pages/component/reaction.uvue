@@ -26,7 +26,7 @@
 
 		<view class="demo-section">
 			<mio-card title="收藏同步" :extra="saving ? '保存中…' : '已操作 ' + changes + ' 次'">
-				<view class="demo-switch-row mio-overflow-visible">
+				<view class="demo-switch-row">
 					<text class="mio-t-lg mio-c-emphasis">周末出行清单</text>
 					<mio-reaction v-model="bookmarked" type="favorite" color="orange" @change="saveBookmark">
 						<text class="reaction-name mio-t-base mio-c-secondary">{{ bookmarked ? '已收藏' : '收藏' }}</text>
@@ -134,7 +134,6 @@
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 	@import '@/styles/mio/typography.scss';
-	@import '@/styles/mio/overflow-visible.scss';
 
 	.reaction-page {
 		flex-grow: 1;

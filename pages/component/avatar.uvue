@@ -357,6 +357,7 @@
 	@import './demo-common.scss';
 
 	.avatar-stage {
+		overflow: visible;
 		min-height: 96px;
 		align-items: center;
 		justify-content: center;

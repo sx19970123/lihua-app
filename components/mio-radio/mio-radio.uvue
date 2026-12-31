@@ -101,6 +101,7 @@ function select() {
 @import './tokens.scss';
 
 .mio-radio {
+	overflow: visible;
 	flex-direction: row;
 	align-items: center;
 	padding: $radio-hit-outset;
@@ -169,6 +170,8 @@ function select() {
 	background-color: var(--mio-disabled-color);
 }
 .mio-radio-label {
+	flex-shrink: 1;
+	min-width: 0;
 	margin-left: var(--mio-gap-sm);
 	font-size: var(--mio-text-base);
 	line-height: var(--mio-leading-base);

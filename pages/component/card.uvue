@@ -266,7 +266,6 @@
 <style lang="scss" scoped>
 	@import '@/styles/demo.scss';
 	@import '@/styles/mio/typography.scss';
-	@import '@/styles/mio/overflow-visible.scss';
 	@import './demo-common.scss';
 
 	.card-demo-custom-radius {

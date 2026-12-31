@@ -81,15 +81,15 @@
 				</mio-card>
 				<mio-card title="普通分段器尺寸">
 					<mio-space direction="vertical" gap="md" align="stretch">
-						<view>
+						<view class="mio-overflow-visible">
 							<text class="demo-prop-label">small · 高 28px · 字号 11px</text>
 							<mio-segmented v-model="segSize" :options="segOptions" size="small" />
 						</view>
-						<view>
+						<view class="mio-overflow-visible">
 							<text class="demo-prop-label">medium · 高 32px · 字号 13px</text>
 							<mio-segmented v-model="segSize" :options="segOptions" />
 						</view>
-						<view>
+						<view class="mio-overflow-visible">
 							<text class="demo-prop-label">large · 高 36px · 字号 15px</text>
 							<mio-segmented v-model="segSize" :options="segOptions" size="large" />
 						</view>
@@ -104,7 +104,7 @@
 					</mio-space>
 
 					<text class="demo-prop-label demo-mt-lg">#icon 作用域插槽（item / index / selected）</text>
-					<view class="demo-mt-sm">
+					<view class="demo-row-sm">
 						<mio-segmented v-model="segSlot" :options="segOptions">
 							<template #icon="{ index, selected }">
 								<view class="seg-slot-icon-wrap">
@@ -115,7 +115,7 @@
 						</mio-segmented>
 					</view>
 					<text class="demo-hint">block=false 时宽度随最宽段自适应等分并靠左：</text>
-					<view class="demo-mt-sm">
+					<view class="demo-row-sm">
 						<mio-segmented v-model="segHug" :options="segHugOptions" :block="false" />
 					</view>
 				</mio-card>

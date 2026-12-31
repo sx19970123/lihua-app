@@ -1,5 +1,5 @@
 <template>
-	<view>
+	<view class="mio-overflow-visible">
 		<view v-if="sample.id === 'transition'" class="sample-center">
 			<mio-transition :show="sample.show" :name="sample.preset"
 				@enter="signal('enter · 入场')" @after-leave="signal('after-leave · 已移除')">
@@ -90,6 +90,7 @@
 
 <style scoped lang="scss">
 	@import '@/styles/demo.scss';
+	@import '@/styles/mio/overflow-visible.scss';
 
 	@import './samples.scss';
 </style>

@@ -14,6 +14,12 @@
 
 .demo-row {
 	margin-top: var(--mio-gap-md);
+	overflow: visible;
+}
+
+.demo-row-sm {
+	margin-top: var(--mio-gap-sm);
+	overflow: visible;
 }
 
 .demo-value {

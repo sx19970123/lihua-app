@@ -137,8 +137,8 @@
 </script>
 
 <style scoped>
-	.lab-page { padding-top: var(--mio-gap-lg); padding-bottom: var(--mio-section-gap); }
-	.lab-section { margin-top: var(--mio-gap-lg); }
+	.lab-page { padding-top: var(--mio-gap-lg); padding-bottom: var(--mio-section-gap); overflow: visible; }
+	.lab-section { margin-top: var(--mio-gap-lg); overflow: visible; }
 	.lab-note { margin-top: var(--mio-gap-md); }
 	.lab-label { margin-top: var(--mio-gap-md); margin-bottom: var(--mio-gap-sm); }
 	.lab-line { flex-direction: row; justify-content: space-between; align-items: center; }
@@ -154,7 +154,7 @@
 		overflow: visible;
 	}
 	.lab-flex { align-items: flex-start; }
-	.lab-row { flex-direction: row; align-items: flex-start; }
+	.lab-row { flex-direction: row; align-items: flex-start; overflow: visible; }
 	.lab-wrap { flex-wrap: wrap; }
 	.lab-cell {
 		min-width: 28px;

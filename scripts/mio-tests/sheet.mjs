@@ -2505,7 +2505,7 @@ test('Android 单卡逐帧位移直接写入元素，改样式和几何时带上
     }
     const platform = createPlatform(ctx)
     ctx.platform = platform
-    const { resolvedPanelStyle } = createSheetSurface(ctx, {}, () => false)
+    const { resolvedPanelStyle } = createSheetSurface(ctx, () => false)
     platform.move(400)
     platform.rest(400)
     assert.equal(resolvedPanelStyle.value.transform, 'translateY(400px)')
@@ -2561,7 +2561,7 @@ test('Android 三层抽屉从正文上提再松手，模板在回弹每一帧都
         ctx.platform.panelEl.value = { style: { setProperty: noop } }
         ctx.win.value = { width: 432, screenW: 432, screenH: 796, areaH: 796, areaTop: 0, barBottom: 0 }
         ctx.layout.refresh()
-        return createSheetSurface(ctx, {}, () => false).resolvedPanelStyle
+        return createSheetSurface(ctx, () => false).resolvedPanelStyle
     })
     // 只操作前卡。手动给后卡补写 transform 会掩盖模板在回弹中没有更新的问题。
     const front = panels[2]

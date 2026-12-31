@@ -1,11 +1,11 @@
 <template>
 	<view class="page-padding demo-page">
-		<view class="demo-mt-sm">
+		<view class="demo-row-sm">
 			<mio-segmented v-model="view" :options="views" />
 		</view>
 
 		<button-menu-demo v-if="view === 'button-menu'" />
-		<view v-else class="demo-mt-lg">
+		<view v-else class="demo-section">
 			<demo-header title="弹出层" badge="mio-popover" desc="点按钮展开自定义面板。试试调整按钮位置，或在面板里放入菜单。" />
 
 			<view v-if="glassSupported" class="demo-section popover-card">
@@ -91,7 +91,7 @@
 					<text class="mio-t-base mio-c-secondary">快速展开（180ms）</text>
 					<mio-switch v-model="quick" :disabled="essential" />
 				</view>
-				<view class="demo-mt-md" :class="onRight ? 'popover-end' : 'popover-start'">
+				<view class="demo-row" :class="onRight ? 'popover-end' : 'popover-start'">
 					<mio-config-provider :config="popoverConfig">
 						<mio-popover ref="sample" :glass="glass" :content-width="autoWidth ? 0 : undefined">
 							<template #anchor="{ toggle }">

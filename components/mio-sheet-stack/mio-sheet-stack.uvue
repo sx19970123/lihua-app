@@ -1,5 +1,5 @@
 <template>
-	<view>
+	<view class="mio-overflow-visible">
 		<mio-mask ref="maskEl" @click="stack.dismissTop" />
 		<slot />
 	</view>
@@ -45,3 +45,7 @@
 		}
 	)
 </script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
+</style>

@@ -178,7 +178,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 ## 第二阶段：完善现有组件
 
-按[逐组件流程](./mio-component-polish.md#每批怎么做)执行。这里跟踪批次、能力缺口与组合回归。[验收表](./mio-component-polish.md#逐组件验收表)记录每个组件三项工作的结论和本轮状态，[五端记录](./mio-component-polish.md#五端记录)保留编译与实测证据。
+按[逐组件流程](./mio-component-polish.md#每批怎么做)执行。每个组件在本轮完成[无损精简验收](../skills/component-final-review/SKILL.md#无损精简验收)，结论随三项工作一起记入[验收表](./mio-component-polish.md#逐组件验收表)或对应组件记录。[五端记录](./mio-component-polish.md#五端记录)保留编译与实测证据。
 
 在对应批次重点检查早期为 App 单一场景编写的组件。换到另一个 uni-app x 项目后，常见用法应能直接实现，默认搭配自然，操作中断或失败后可以恢复。Input 和 Tree 的通用能力缺口最大。Input、Checkbox、Radio 的交互重点参考 [Slider](./mio-ui.md#滑块) 和 [Stepper](./mio-stepper.md) 的按压、状态切换和回位体验。
 

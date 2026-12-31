@@ -13,7 +13,7 @@
 		<view class="demo-section">
 			<mio-card title="乘客人数" :extra="'合计 ' + total + ' 位'">
 				<mio-segmented v-model="variant" :options="variants" />
-				<view class="demo-mt-sm">
+				<view class="demo-row-sm">
 					<view v-for="passenger in passengers" :key="passenger.label" class="demo-switch-row">
 						<text class="mio-t-lg mio-c-emphasis">{{ passenger.label }}</text>
 						<mio-stepper v-model="passenger.count" :min="passenger.min" :max="10" :variant="variant"
@@ -131,6 +131,7 @@
 		background-color: var(--mio-page-bg);
 	}
 	.stepper-example {
+		overflow: visible;
 		align-items: center;
 		padding: var(--mio-gap-xs) 0;
 	}

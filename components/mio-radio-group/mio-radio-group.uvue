@@ -79,6 +79,7 @@ provide<RadioGroupContext>(RADIO_GROUP_KEY, {
 
 <style lang="scss">
 .mio-radio-group {
+	overflow: visible;
 	flex-direction: column;
 }
 

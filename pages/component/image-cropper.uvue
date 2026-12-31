@@ -8,22 +8,22 @@
 				<mio-checkbox value="local" label="局部减少动效，跟随系统刷新率" />
 				<mio-checkbox value="override" label="实例使用完整动效，优先高刷" />
 			</mio-checkbox-group>
-			<view class="crop-demo-action">
+			<view class="demo-row">
 				<mio-button text="裁剪内置样图" block @click="chooseSample" />
 			</view>
-			<view class="crop-demo-action">
+			<view class="demo-row">
 				<mio-button text="裁剪头像样图" type="secondary" block @click="chooseAvatar" />
 			</view>
-			<view class="crop-demo-action">
+			<view class="demo-row">
 				<text class="mio-t-sm mio-c-secondary">相册图片质量</text>
 				<mio-segmented v-model="albumQuality" :options="qualityOptions" size="small" />
 			</view>
-			<view class="crop-demo-action">
+			<view class="demo-row">
 				<mio-button text="从相册选择" type="default" block @click="chooseAlbum" />
 			</view>
 			<image v-if="resultPath.length > 0" :src="resultPath" class="crop-demo-result" mode="aspectFit" />
 			<text v-if="resultPath.length > 0" class="mio-t-sm mio-c-secondary crop-demo-info">{{ resultSize }} · {{ fileSize }}</text>
-			<view class="crop-demo-action">
+			<view class="demo-row">
 				<mio-button text="返回组件目录" type="text" block @click="leave" />
 			</view>
 		</view>
@@ -142,7 +142,6 @@
 	/* root-class 落在全屏过渡内部，Web 端不带示例页的作用域标记。 */
 	:global(.crop-demo-outline) { border: 3px solid var(--mio-primary); }
 	.crop-demo { flex: 1; }
-	.crop-demo-action { margin-top: var(--mio-gap-md); }
 	.crop-demo-result { width: 100%; height: 140px; margin-top: var(--mio-gap-lg); }
 	.crop-demo-info { margin-top: var(--mio-gap-sm); text-align: center; }
 </style>

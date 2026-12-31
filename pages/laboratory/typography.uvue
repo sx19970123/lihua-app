@@ -1,5 +1,5 @@
 <template>
-	<view class="page-padding">
+	<view class="page-padding mio-overflow-visible">
 		<text class="lab-heading">字号 {{ current.size }}px · {{ current.name }}</text>
 		<mio-segmented v-model="selected" :options="options" size="small" />
 
@@ -52,6 +52,8 @@
 </script>
 
 <style lang="scss" scoped>
+	@import '@/styles/mio/overflow-visible.scss';
+
 	.lab-heading {
 		font-size: var(--mio-text-base);
 		color: var(--mio-emphasis-color);

@@ -1,4 +1,4 @@
-.mio-calendar-header { flex-direction: row; align-items: center; }
+.mio-calendar-header { overflow: visible; flex-direction: row; align-items: center; }
 .mio-calendar-header-pressed { opacity: $mio-pressed-content-opacity; }
 .mio-calendar-header-gap { height: var(--mio-gap-sm); }
 .mio-calendar-title {
@@ -15,6 +15,7 @@
 }
 .mio-calendar-open { transform: rotate(90deg); }
 .mio-calendar-control {
+	overflow: visible;
 	position: relative;
 	align-items: center;
 	justify-content: center;

@@ -208,6 +208,7 @@
 		overflow: visible;
 	}
 	.mio-reaction-label {
+		overflow: visible;
 		margin-left: var(--mio-gap-sm);
 		min-width: 0;
 		flex-shrink: 1;

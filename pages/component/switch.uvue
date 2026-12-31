@@ -4,7 +4,7 @@
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
 				<mio-card title="外观与交互">
-					<view class="demo-stage mio-overflow-visible">
+					<view class="demo-stage">
 						<view class="switch-demo-preview">
 							<mio-switch ref="demoSwitch" v-model="enabled" :size="size" :thumb-shape="circle ? 'circle' : 'capsule'"
 								:elastic="elastic" :use-native="useNative" :loading="loading" :disabled="disabled" :readonly="readonly"
@@ -105,7 +105,7 @@
 					</view>
 				</mio-card>
 				<mio-card title="异步确认与轨道插槽">
-					<view class="demo-stage mio-overflow-visible">
+					<view class="demo-stage">
 						<view class="switch-demo-preview">
 							<mio-switch v-model="mode" checked-value="push" unchecked-value="mute"
 								:use-native="useNative" :before-change="confirmChange">
@@ -179,7 +179,6 @@ function confirmChange(): Promise<boolean> {
 </script>
 <style lang="scss" scoped>
 @import './demo-common.scss';
-@import '@/styles/mio/overflow-visible.scss';
 @import '@/styles/mio/typography.scss';
 .switch-demo-pair { flex-direction: row; overflow: visible; }
 .switch-demo-sample { flex: 1; align-items: center; overflow: visible; }

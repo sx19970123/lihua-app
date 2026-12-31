@@ -1,5 +1,5 @@
 <template>
-	<view class="demo-mt-lg mio-overflow-visible">
+	<view class="demo-section">
 		<demo-header title="长按菜单" badge="mio-context-menu"
 			:desc="listMode ? '轻点整行记一集，长按打开菜单。右侧开关单独控制更新提醒。' : '轻点卡片记一集，长按后点预览查看进度。收藏和提醒可连续勾选。'" />
 
@@ -12,7 +12,7 @@
 				<text class="mio-t-base mio-c-emphasis">优先使用 iOS 原生菜单</text>
 				<mio-switch v-model="useNative" />
 			</view>
-			<view class="demo-mt-sm mio-overflow-visible">
+			<view class="demo-row-sm">
 				<mio-segmented v-model="mode" :options="modes" size="small" />
 			</view>
 			<text v-if="mode === 'empty'" class="demo-hint">长按后自动回落。支持触感时会连续轻震三次。</text>
@@ -21,7 +21,7 @@
 			<text v-else class="demo-hint">滑到「撤回一集」松手，滑出可取消。</text>
 		</view>
 
-		<view v-if="listMode" class="demo-mt-lg mio-overflow-visible">
+		<view v-if="listMode" class="demo-section">
 			<mio-list>
 				<mio-popover-trigger v-for="item in series" :key="item.title" :popover="contextMenu" :value="item" @click="watchNext">
 					<demo-series-row :item="item" @remind="item.remind = $event" />
@@ -39,7 +39,7 @@
 		<view class="demo-section context-settings">
 			<text class="mio-t-lg mio-c-emphasis mio-w-bold">自绘菜单外观</text>
 			<text v-if="useNative" class="demo-hint">关闭原生菜单后，长按卡片对比自绘效果。</text>
-			<view class="demo-row mio-overflow-visible">
+			<view class="demo-row">
 				<text class="demo-prop-label">内容宽度（px）</text>
 				<mio-segmented v-model="widthMode" :options="widthModes" size="small" />
 				<text class="demo-hint">实例优先，选「继承」撤销两项设置。</text>
@@ -232,7 +232,6 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';

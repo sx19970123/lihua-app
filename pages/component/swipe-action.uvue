@@ -1,13 +1,13 @@
 <template>
 	<view class="demo-page">
-		<view class="page-padding">
+		<view class="page-padding mio-overflow-visible">
 			<demo-header title="侧滑操作 SwipeAction" desc="左滑查看操作，右滑完成或标星。继续拉到按钮变为实色，松手执行，回拉取消。" badge="列表" />
 			<view class="demo-section">
 				<mio-segmented v-model="variant" :options="variants" />
 			</view>
 		</view>
 
-		<view v-if="rows.length" :class="{ 'page-padding': variant !== 'plain' }">
+		<view v-if="rows.length" class="mio-overflow-visible" :class="{ 'page-padding': variant !== 'plain' }">
 			<mio-config-provider :config="inherit ? defaults : undefined">
 				<mio-list :variant="variant" :title="'今日待办 · ' + remaining + ' 项未完成'">
 					<template #extra>
@@ -34,7 +34,7 @@
 			</mio-config-provider>
 		</view>
 
-		<view class="page-padding">
+		<view class="page-padding mio-overflow-visible">
 			<view v-if="!rows.length" class="demo-section">
 				<mio-card>
 					<text class="demo-body-text">待办已清空。可以撤销最近一次删除，或重置列表。</text>

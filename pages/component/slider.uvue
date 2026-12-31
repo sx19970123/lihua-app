@@ -193,7 +193,6 @@
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 	@import '@/styles/mio/typography.scss';
-	@import '@/styles/mio/overflow-visible.scss';
 
 	/* 卡片自带 12px 内距，另留出一段空间供轨道向两侧拉伸。 */
 	.slider-demo-track { padding: 0 var(--mio-gap-md); }
@@ -208,8 +207,8 @@
 	.slider-demo-upper { background-color: var(--mio-emphasis-color); }
 	.slider-demo-letter { color: var(--mio-on-color); }
 	.slider-demo-upper-letter { color: var(--mio-emphasis-bg); }
-	.slider-demo-pair { flex-direction: row; }
-	.slider-demo-column { flex: 1; align-items: center; }
+	.slider-demo-pair { flex-direction: row; overflow: visible; }
+	.slider-demo-column { flex: 1; align-items: center; overflow: visible; }
 </style>
 <style lang="scss">
 	.slider-demo-outline { border: 1px solid var(--mio-primary); border-radius: var(--mio-radius-md); }

@@ -50,7 +50,7 @@
 
 		<view class="demo-section">
 			<mio-card title="随分值变色" :extra="colorScore + ' 分'">
-				<view v-for="row in palettes" :key="row.label" class="demo-switch-row mio-overflow-visible">
+				<view v-for="row in palettes" :key="row.label" class="demo-switch-row">
 					<text class="mio-t-base mio-c-secondary">{{ row.label }}</text>
 					<mio-rate v-model="colorScore" size="small" :step="0.5" :color="row.colors" />
 				</view>
@@ -73,12 +73,12 @@
 
 		<view class="demo-section">
 			<mio-card title="自定义图标">
-				<view class="demo-switch-row mio-overflow-visible">
+				<view class="demo-switch-row">
 					<text class="mio-t-base mio-c-secondary">三颗爱心</text>
 					<mio-rate v-model="hearts" :count="3" icon="heart-filled" inactive-icon="heart" color="#FF476F"
 						:icon-size="28" :gap="12" clearable />
 				</view>
-				<view class="demo-switch-row mio-overflow-visible">
+				<view class="demo-switch-row">
 					<text class="mio-t-base mio-c-secondary">图标插槽</text>
 					<mio-rate v-model="checks" size="small" color="primary" icon="check-circle" clearable>
 						<template #icon="{ fill, color, inactiveColor, size }">
@@ -159,7 +159,6 @@
 	@import '@/styles/demo.scss';
 	@import './demo-common.scss';
 	@import '@/styles/mio/typography.scss';
-	@import '@/styles/mio/overflow-visible.scss';
 
 	.rate-page {
 		flex-grow: 1;

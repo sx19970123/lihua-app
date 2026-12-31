@@ -227,5 +227,5 @@
 	@import '@/styles/mio/drawable-ripple.scss';
 	@import './summary.scss';
 
-	.mio-datetime-picker { align-self: stretch; }
+	.mio-datetime-picker { overflow: visible; align-self: stretch; }
 </style>

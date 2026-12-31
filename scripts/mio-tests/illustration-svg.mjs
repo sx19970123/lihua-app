@@ -4,6 +4,7 @@ import { mioSource } from './runtime.mjs'
 import { compileSvg, core, illustrations, inline, svgFile } from './illustration-fixtures.mjs'
 
 const { parsePath } = await import(mioSource(core + 'svg/path.ts'))
+const { frames } = await import(mioSource(core + 'svg/frames.ts'))
 const { readSvg } = await import(mioSource(core + 'svg/xml.ts'))
 const { sampleFrame } = await import(mioSource(core + 'platform/paint.ts'))
 const at = (figure, time) => sampleFrame(figure.frames, time, [])
@@ -90,6 +91,31 @@ test('Illustration 矩阵、基础图形、画笔继承和透明度在一份时�
     near(at(line,1)[14], 34/255)
     assert.equal(at(polygon,1)[14], 0)
     assert.equal(at(line,1)[15], 3)
+})
+
+test('Illustration 空层只在采样前检查一次，层级仍计入复杂度预算', () => {
+    let reads = 0
+    const empty = { tracks: [], get style() { reads++; return {} } }
+    const track = { name: 'opacity', knots: () => [1], sample: time => [time] }
+    const layers = [empty, { style: {}, tracks: [track] }]
+    const result = frames(layers, 1, 1, { frames: 10, work: 100 })
+    assert.deepEqual(result.map(row => row[10]), [0,1])
+    assert.equal(reads, 1)
+    assert.throws(() => frames([empty], 1, 1, { frames: 10, work: 0 }), /过于复杂/)
+})
+
+test('Illustration 空分组不改变关键帧，纯画笔分组和只有动画的分组仍能向下继承', () => {
+    const group = content => compileSvg(inline('<g transform="translate(5 8)" stroke="blue" opacity=".5"><g>' +
+        '<animate attributeName="opacity" values="0;1" dur="1s" fill="freeze"/>' + content + '</g></g>'))
+    const brush = 'stroke-linecap="round" stroke-dasharray="6 4"'
+    const flat = group('<path d="M0 0H50" ' + brush + '/>')
+    const nested = group('<g><g ' + brush + '><path d="M0 0H50"/></g></g>')
+    assert.deepEqual(nested, flat)
+    const [line] = nested.figures
+    assert.equal(line.cap, 'round')
+    assert.deepEqual(line.dash, [6,4])
+    assert.deepEqual(at(line, .5).slice(5,7), [5,8])
+    assert.equal(at(line, .5)[14], .25)
 })
 
 test('Illustration 开始、重复、移除和离散帧的左右极限不串帧，indefinite 交给播放策略', () => {

@@ -113,8 +113,9 @@
 	background-color: var(--mio-fourth-color);
 }
 
-/* 标题行 */
+/* 标题行内的角标、阴影可使用上下和两侧留白，面板边界由外壳控制。 */
 .mio-sheet-row {
+	overflow: visible;
 	padding: var(--mio-gap-sm) 0;
 	flex-direction: row;
 	align-items: center;
@@ -122,6 +123,7 @@
 
 /* 两侧默认等宽，自定义操作区按较宽的一侧对齐，保持标题居中。 */
 .mio-sheet-side {
+	overflow: visible;
 	flex-shrink: 0;
 	padding: 0 var(--mio-page-margin-x);
 	flex-direction: row;
@@ -134,6 +136,7 @@
 
 /* 占位层：最小宽度=两槽统一宽度；内层包插槽内容，保持自然宽供量测 */
 .mio-sheet-side-fill {
+	overflow: visible;
 	flex-direction: row;
 	align-items: center;
 }
@@ -143,12 +146,14 @@
 }
 
 .mio-sheet-side-inner {
+	overflow: visible;
 	flex-direction: row;
 	align-items: center;
 }
 
 /* 标题：占满两槽之间，内容居中。 */
 .mio-sheet-title {
+	overflow: visible;
 	flex: 1;
 	min-width: 0;
 	flex-direction: row;

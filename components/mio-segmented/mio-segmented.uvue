@@ -310,6 +310,7 @@
 
 	/* 内容层：段位的父容器，兼触区 */
 	.mio-segmented-row {
+		overflow: visible;
 		position: relative;
 		z-index: 2;
 		flex: 1;
@@ -329,6 +330,7 @@
 
 	/* 段位决定轨道高度，文字和图标分别在段内垂直居中。 */
 	.mio-segmented-item {
+		overflow: visible;
 		flex: 1;
 		flex-direction: row;
 		justify-content: center;

@@ -45,6 +45,6 @@
 </script>
 
 <style scoped>
-	.mio-swiper-layer { position: relative; }
+	.mio-swiper-layer { overflow: visible; position: relative; }
 	.mio-swiper-layer-fill { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 </style>

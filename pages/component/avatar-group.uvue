@@ -1,7 +1,7 @@
 <template>
 	<view class="page-padding demo-page">
 		<demo-header title="头像组 AvatarGroup" desc="按住头像滑动查看昵称，展开成员或调整排列。" badge="展示" />
-		<view class="demo-mt-md">
+		<view class="demo-row">
 			<mio-segmented v-model="shape" :options="shapes" size="small" />
 		</view>
 		<view class="demo-section">
@@ -69,7 +69,7 @@
 						:max="mode === 'stack' ? 5 : undefined" expandable />
 					<text v-if="!team.length" class="demo-label group-empty">还没有成员，点「加入」添加</text>
 				</view>
-				<view class="demo-mt-md">
+				<view class="demo-row">
 					<mio-segmented v-model="mode" :options="modes" size="small" />
 				</view>
 				<view class="demo-mt-md">

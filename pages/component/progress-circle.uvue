@@ -30,13 +30,13 @@
 				</mio-config-provider>
 				<view class="demo-controls">
 					<mio-segmented v-model="variant" :options="variants" size="small" :disabled="!local" />
-					<view class="demo-mt-sm">
+					<view class="demo-row-sm">
 						<mio-segmented v-model="motion" :options="motions" size="small" :disabled="!local" />
 					</view>
-					<view class="demo-mt-sm">
+					<view class="demo-row-sm">
 						<mio-segmented v-model="diameter" :options="diameters" size="small" />
 					</view>
-					<view class="demo-mt-sm">
+					<view class="demo-row-sm">
 						<mio-checkbox v-model:checked="local" size="small" label="局部配置" />
 					</view>
 				</view>
@@ -77,7 +77,7 @@
 						<text class="demo-label demo-mt-sm">线宽 4px</text>
 					</view>
 				</view>
-				<view class="demo-mt-sm">
+				<view class="demo-row-sm">
 					<mio-slider v-model="pagesRead" :max="totalPages" />
 				</view>
 				<mio-space wrap gap="md">

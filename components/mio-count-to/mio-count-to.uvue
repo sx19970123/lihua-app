@@ -56,6 +56,7 @@
 	@import '@/styles/mio/typography.scss';
 
 	.mio-count-to {
+		overflow: visible;
 		flex-direction: row;
 		align-items: center;
 		flex-shrink: 0;

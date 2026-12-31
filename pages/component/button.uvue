@@ -198,7 +198,7 @@
 					<mio-button text="主题色 Q 弹" round :glass="primaryInteractiveGlass" @click="glassClicks++" />
 					<mio-button text="禁用" round :glass="interactiveGlass" disabled @click="glassClicks++" />
 				</mio-space>
-				<view class="demo-mt-md">
+				<view class="demo-row">
 					<mio-button text="玻璃加载" block round :glass="interactiveGlass" :loading="saving" @click="save" />
 				</view>
 				<text class="mio-t-sm mio-c-emphasis demo-mt-sm">玻璃对照按钮点击 {{ glassClicks }} 次</text>
@@ -317,7 +317,6 @@
 </script>
 
 <style lang="scss" scoped>
-	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/demo.scss';
 	@import '@/styles/mio/typography.scss';
 	@import './demo-common.scss';

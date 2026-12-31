@@ -90,6 +90,7 @@ provide<CheckboxGroupContext>(CHECKBOX_GROUP_KEY, {
 
 <style>
 .mio-checkbox-group {
+	overflow: visible;
 	flex-direction: column;
 }
 

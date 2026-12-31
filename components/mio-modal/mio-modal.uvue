@@ -21,13 +21,12 @@
 						<!-- 标题与正文共用滚动空间，长标题不会挤掉正文，操作栏始终可见。 -->
 						<scroll-view v-if="title !== '' || slots.title || content !== '' || slots.default"
 							class="mio-modal-scroll" direction="vertical">
-							<view v-if="title !== '' || slots.title" class="mio-modal-heading">
+							<view v-if="title !== '' || slots.title" class="mio-modal-heading mio-overflow-visible">
 								<slot name="title">
 									<text class="mio-modal-title">{{ title }}</text>
 								</slot>
 							</view>
-							<view v-if="content !== '' || slots.default" class="mio-modal-body"
-								:class="title !== '' || slots.title ? 'mio-modal-body-after-title' : ''">
+							<view v-if="content !== '' || slots.default" class="mio-modal-body mio-overflow-visible">
 								<slot>
 									<text class="mio-modal-text">{{ content }}</text>
 								</slot>
@@ -275,13 +274,15 @@
 	.mio-modal-content {
 		min-height: 0;
 		flex-shrink: 1;
-		padding: var(--mio-gap-xl);
+		padding: var(--mio-gap-xl) 0;
 	}
 
 	.mio-modal-inactive { pointer-events: none; }
 	.mio-modal-scroll {
 		min-height: 0;
 		flex-shrink: 1;
+		/* 把两侧留白和上下各半个行间距纳入滚动窗口，给插槽角标和拖动反馈留空间。 */
+		margin: calc(0px - var(--mio-gap-sm)) 0;
 	}
 
 	/* #ifdef WEB */
@@ -294,7 +295,10 @@
 	.mio-modal-scroll :deep(.uni-scroll-view) { overscroll-behavior-y: contain; }
 	/* #endif */
 
-	.mio-modal-heading, .mio-modal-body { flex-shrink: 0; }
+	.mio-modal-heading, .mio-modal-body {
+		flex-shrink: 0;
+		padding: var(--mio-gap-sm) var(--mio-gap-xl);
+	}
 	.mio-modal-title {
 		text-align: left;
 		font-weight: 600;
@@ -303,8 +307,6 @@
 		color: var(--mio-emphasis-color);
 	}
 
-	.mio-modal-body-after-title { margin-top: var(--mio-gap-lg); }
-
 	.mio-modal-text {
 		text-align: left;
 		font-size: var(--mio-text-base);
@@ -312,7 +314,11 @@
 		color: var(--mio-secondary-color);
 	}
 
-	.mio-modal-footer { flex-shrink: 0; margin-top: var(--mio-gap-lg); }
+	.mio-modal-footer {
+		flex-shrink: 0;
+		margin-top: var(--mio-gap-lg);
+		padding: 0 var(--mio-gap-xl);
+	}
 	.mio-modal-actions-horizontal { width: 100%; flex-direction: row; }
 	.mio-modal-actions-vertical { flex-direction: column; }
 	.mio-modal-action-equal { flex-grow: 1; flex-basis: 0; min-width: 0; }

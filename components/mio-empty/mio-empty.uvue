@@ -79,12 +79,14 @@
 	@import '@/styles/mio/typography.scss';
 
 	.mio-empty {
+		overflow: visible;
 		align-self: stretch;
 		align-items: center;
 		justify-content: center;
 	}
 	.mio-empty-figure,
 	.mio-empty-custom {
+		overflow: visible;
 		align-self: stretch;
 		align-items: center;
 	}
@@ -119,6 +121,7 @@
 		margin-top: var(--mio-gap-xs);
 	}
 	.mio-empty-actions {
+		overflow: visible;
 		align-self: stretch;
 		flex-direction: row;
 		flex-wrap: wrap;

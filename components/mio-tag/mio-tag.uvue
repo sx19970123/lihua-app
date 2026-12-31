@@ -242,6 +242,7 @@ const closeStyle = computed(() => {
 }
 
 .mio-tag-body {
+	overflow: visible;
 	flex-direction: row;
 	align-items: center;
 	flex-shrink: 1;
@@ -276,6 +277,7 @@ const closeStyle = computed(() => {
 }
 
 .mio-tag-custom {
+	overflow: visible;
 	flex-direction: row;
 	align-items: center;
 	flex-shrink: 1;

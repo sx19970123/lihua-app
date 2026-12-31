@@ -22,7 +22,7 @@
 						@signal="onSignal" @status="onStatus" />
 					<PipeStage v-else-if="mounted && sample.id === 'pipe'" :run="run" :trigger="sample.trigger"
 						:fixed="sample.fixed" :stepped="pipeInput === 'stepped'" @signal="onSignal" />
-					<view v-else-if="mounted && sample.id === 'drag' && sample.experiment === 'G'">
+					<view v-else-if="mounted && sample.id === 'drag' && sample.experiment === 'G'" class="mio-overflow-visible">
 						<text class="demo-prop-label">当前 {{ dragValue }}% · 已确认 {{ confirmed }}%</text>
 						<mio-slider ref="formal" :model-value="dragValue" :motion-driver="route === 'auto' ? 'auto' : 'script'"
 							:show-value="sample.showValue" :value-formatter="percent" :haptic="false" @change="confirmDrag"

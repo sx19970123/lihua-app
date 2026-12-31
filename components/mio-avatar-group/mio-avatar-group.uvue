@@ -333,7 +333,8 @@
 	}
 	.mio-avatar-group-clip { position: absolute; overflow: hidden; }
 	.mio-avatar-group-scroll { height: 100%; flex-shrink: 0; align-self: flex-start; }
-	.mio-avatar-group-track { position: relative; flex-shrink: 0; }
+	/* 首尾装饰和按压放大使用 clipStyle 预留的空间。 */
+	.mio-avatar-group-track { position: relative; flex-shrink: 0; overflow: visible; }
 	.mio-avatar-group-cell {
 		position: absolute;
 		justify-content: center;

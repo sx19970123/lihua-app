@@ -170,7 +170,7 @@ defineExpose<MioTabsExpose>(methods)
 <!-- #endif -->
 <style lang="scss">
 @import '@/styles/mio/typography.scss';
-.mio-tabs { flex-direction:row; align-items:center; }
+.mio-tabs { overflow:visible; flex-direction:row; align-items:center; }
 .mio-tabs-window { flex:1; min-width:0; overflow:hidden; }
 /* #ifdef WEB */
 /* 模糊层放在窗口蒙版内，只采样滚动内容，两端各自跟随剩余宽度。 */
@@ -195,7 +195,7 @@ defineExpose<MioTabsExpose>(methods)
 }
 /* #endif */
 .mio-tabs-scroll { width:100%; }
-.mio-tabs-track { position:relative; flex-direction:row; align-items:center; }
+.mio-tabs-track { position:relative; flex-direction:row; align-items:center; overflow:visible; }
 .mio-tabs-item {
 	flex-shrink:0;
 	min-width:var(--mio-hit-size);

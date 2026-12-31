@@ -44,7 +44,7 @@
 					<!-- #ifdef WEB -->
 					:id="web.contentId"
 					<!-- #endif -->
-					class="mio-button-label">
+					class="mio-button-label mio-overflow-visible">
 					<slot>
 						<text class="mio-button-text" :class="[labelClass, shortTitle && !slots.icon ? '' : 'mio-button-ellipsis']"
 							:style="labelStyle">{{ text }}</text>
@@ -231,6 +231,7 @@
 
 <style lang="scss" scoped>
 	@import '@/styles/mio/typography.scss';
+	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/mio/motion.scss';
 	@import '@/styles/mio/drawable-ripple.scss';
 
