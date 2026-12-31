@@ -6,13 +6,16 @@ export type Column = { key: string, width: number, layers: Layer[] }
 export type RollPlan = ReturnType<typeof planRoll>
 type RollOptions = { direction?: MioCountToProps['direction'], previous?: Column[] }
 
-/** 只复用上一目标中未变的静止列，保留停稳前后的样式缓存。 */
+/** 按位次和字符复用静止列。舍入后所有数位未变时，沿用整个目标，不打断播放。 */
 export function restingColumns(parts: NumberPart[], previous?: Column[]): Column[] {
-	return parts.map(({ key, char }, index) => {
+	let unchanged = true
+	const columns = parts.map(({ key, char }, index) => {
 		const prior = previous?.[index]
-		return prior?.key === key && prior.layers[0].char === char
-			? prior : { key, width: 1, layers: [{ char, y: 0 }] }
+		if (prior?.key === key && prior.layers[0].char === char) return prior
+		unchanged = false
+		return { key, width: 1, layers: [{ char, y: 0 }] }
 	})
+	return unchanged && previous?.length === parts.length ? previous : columns
 }
 
 // 相对小数点排序。例如千位 i3、千位符 s3、百位 i2 对应 -4、-3.5、-3。
@@ -61,11 +64,11 @@ function pathLayers(paths: Path[], time: number, prepare: boolean) {
 	return layers
 }
 
-/** 只在目标变化时对齐数位。等宽时直接配对，增减位数时才按小数点重新排序。 */
+/** 只在目标变化时对齐数位。静止和移动中的列都按相对小数点的位置排列。 */
 export function planRoll(current: Column[], target: Column[], change: number, { direction, previous }: RollOptions = {}) {
 	const dir = direction === 'up' || (direction !== 'down' && change > 0) ? 1 : -1
 	const rapid = previous != null
-	const resize = current.length !== target.length || current.some((c, i) => c.key !== target[i].key || c.width !== 1)
+	let resize = false
 	const tracks: { key: string, path: Path }[] = []
 	const rolling: ((rank: number, count: number) => void)[] = []
 	const base: Column[] = []
@@ -75,6 +78,7 @@ export function planRoll(current: Column[], target: Column[], change: number, { 
 	/** 静止数位直接复用。只有发生变化的列需要逐帧取样。 */
 	function add(before: Column | undefined, after: Column | undefined) {
 		const initial = before?.width ?? 0, delta = (after ? 1 : 0) - initial
+		if (delta) resize = true
 		const char = after?.layers[0].char
 		if (!delta && before && after && before.layers.length === 1 && before.layers[0].char === char) {
 			// 进位后的下一档只动低位，已经到位的高位清除残余位移。
@@ -113,13 +117,13 @@ export function planRoll(current: Column[], target: Column[], change: number, { 
 		moves.push({ index, initial, delta, span, layers })
 	}
 
-	if (resize) {
-		const start = new Map(current.map(c => [c.key, c]))
-		const end = new Map(target.map(c => [c.key, c]))
-		const keys = [...new Set([...start.keys(), ...end.keys()])].sort((a, b) => order(a) - order(b))
-		for (const key of keys) add(start.get(key), end.get(key))
-	} else {
-		for (let i = 0; i < current.length; i++) add(current[i], target[i])
+	// 顺序合并两排数位。相同位次直接配对，只在一侧出现的列单独进场或退场。
+	let i = 0, j = 0
+	while (i < current.length || j < target.length) {
+		const before = current[i], after = target[j]
+		if (before?.key === after?.key) add(current[i++], target[j++])
+		else if (!after || (before && order(before.key) < order(after.key))) add(current[i++], undefined)
+		else add(undefined, target[j++])
 	}
 	// 递增从低位起，递减从高位起。固定上下方向只影响位移，不改变进退位的顺序。
 	if (change > 0) rolling.reverse()

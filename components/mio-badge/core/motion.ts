@@ -16,7 +16,7 @@ function appendPresence(line: Timeline, node: UniElement, enter: boolean, fresh:
 
 /** 数字滚动由 CountTo 管理，只有显隐、圆点和加号的切换才启动外层动画。 */
 export function useBadgeMotion(target: Readonly<Ref<BadgeContent | null>>, config: Readonly<Ref<BadgeConfig>>,
-	create: () => Motion) {
+	covered: Readonly<Ref<boolean>>, create: () => Motion) {
 	const mark = shallowRef<UniElement | null>(null)
 	const content = shallowRef<BadgeContent | null>(null)
 	const hiddenStart = ref(false)
@@ -30,16 +30,15 @@ export function useBadgeMotion(target: Readonly<Ref<BadgeContent | null>>, confi
 	const playing = computed(() => !!presence.value || !!layout.value)
 	const inView = useProgressVisibility(mark, playing, getCurrentInstance()?.proxy, '.mio-badge-mark')
 	let fx: Motion | undefined
-	let hidden = false
 	let pending = false
 	let revision = 0
 
-	/** 浏览器切换标签时也要停止正在显示的过渡。 */
-	function pageHidden() {
+	/** 离页、离屏或浏览器切到后台时，外壳直接落在最终状态。 */
+	function isHidden() {
 		// #ifdef WEB
 		if (typeof document !== 'undefined' && document.hidden) return true
 		// #endif
-		return hidden
+		return covered.value || !inView.value
 	}
 
 	/** 先作废旧的完成通知，再取消，避免快速重开时被上一次退场卸载。 */
@@ -95,7 +94,7 @@ export function useBadgeMotion(target: Readonly<Ref<BadgeContent | null>>, confi
 			pending = false
 			const node = mark.value
 			if (!node?.style?.setProperty || node.isConnected === false || fallbackStyle.value) return failed()
-			if (instant.value || pageHidden()) return settle()
+			if (instant.value || isHidden()) return settle()
 			const line = (fx ??= create()).timeline({
 				frameRate: config.value.frameRate, onCancel: failed, onError: failed,
 				onComplete() {
@@ -142,7 +141,7 @@ export function useBadgeMotion(target: Readonly<Ref<BadgeContent | null>>, confi
 	}
 
 	watch([target, instant], ([next, skip], [before]) => {
-		if (skip || pageHidden() || !inView.value) return settle()
+		if (skip || isHidden()) return settle()
 		if (!next) {
 			if (pending || !content.value) return settle()
 			cancelLayout()
@@ -157,16 +156,10 @@ export function useBadgeMotion(target: Readonly<Ref<BadgeContent | null>>, confi
 
 	/** 已静止的实例不用重复提交最终样式。 */
 	function stopIfHidden() {
-		if ((pending || playing.value) && pageHidden()) settle()
+		if ((pending || playing.value) && isHidden()) settle()
 	}
 
-	/** 页面恢复时保留后台收到的最新值。 */
-	function setHidden(value: boolean) {
-		hidden = value
-		stopIfHidden()
-	}
-
-	watch(inView, visible => { if (!visible && playing.value) settle() })
+	watch([covered, inView], stopIfHidden, { flush: 'sync' })
 	// #ifdef WEB
 	watch(playing, (active, _, cleanup) => {
 		if (!active || typeof document === 'undefined') return
@@ -179,5 +172,5 @@ export function useBadgeMotion(target: Readonly<Ref<BadgeContent | null>>, confi
 		cancelPresence()
 		fx?.dispose()
 	})
-	return { mark, content, pill, plus, hiddenStart, fallbackStyle, setHidden }
+	return { mark, content, pill, plus, hiddenStart, fallbackStyle }
 }

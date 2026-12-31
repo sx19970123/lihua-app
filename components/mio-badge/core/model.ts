@@ -1,6 +1,7 @@
 import { MIO_DIGIT_WIDTH_EM } from '@/shared/mio/number-style'
 import { resolveColors, solidLabelColors } from '@/utils/mio/components/color'
 import { MIO_GAP_XS, MIO_ON_COLOR, MIO_TEXT_2XS } from '@/utils/mio/tokens'
+import type { useMioComponentConfig } from '@/shared/mio/config/use-config'
 import type { MioBadgeProps } from '../types'
 
 export type BadgeContent = { kind: 'custom' } | { kind: 'dot' } | { kind: 'text', text: string }
@@ -14,15 +15,18 @@ export const MIN_LABEL_WIDTH = PILL_HEIGHT - 2 * MIO_GAP_XS
 export const PLUS_WIDTH = Math.ceil(MIO_TEXT_2XS * MIO_DIGIT_WIDTH_EM)
 
 /** 先裁到实际可见的内容。封顶后连续收到消息仍复用原对象。 */
-export function resolveBadge(value: MioBadgeProps['value'], hasSlot: boolean, dotOnly: boolean,
-	max: number, showZero: boolean, previous?: BadgeContent | null): BadgeContent | null {
+export function resolveBadge(props: MioBadgeProps, hasSlot: boolean,
+	config: ReturnType<typeof useMioComponentConfig<'badge'>>, previous?: BadgeContent | null): BadgeContent | null {
 	if (hasSlot) return custom
-	if (dotOnly) return dot
+	if (props.dot) return dot
+	const value = props.value
 	if (typeof value === 'string') {
 		if (!value.trim()) return null
 		return previous?.kind === 'text' && previous.text === value ? previous : { kind: 'text', text: value }
 	}
-	if (value == null || !Number.isFinite(value) || value < 0 || (value === 0 && !showZero)) return null
+	if (value == null || !Number.isFinite(value) || value < 0) return null
+	if (value === 0 && !(props.showZero ?? config.get('showZero'))) return null
+	const max = props.max ?? config.get('max') ?? 99
 	const limit = Number.isFinite(max) && max >= 0 ? Math.floor(max) : 99
 	const amount = Math.min(value, limit)
 	const plus = value > limit

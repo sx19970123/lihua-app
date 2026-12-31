@@ -1,4 +1,4 @@
-import { nextTick, shallowRef, type Ref } from 'vue'
+import { computed, nextTick, shallowRef, type Ref } from 'vue'
 import type { Motion, MotionFrameRate, Playback, PlaybackOptions } from '@/shared/mio/motion/index'
 import type { numberStyle } from '@/shared/mio/number-style'
 import type { MioCountToProps } from '../types'
@@ -64,113 +64,112 @@ function playNodes(fx: Motion, nodes: UniElement[], prefix: string, style: Typog
 }
 // #endif
 
-/** 每个实例只持有当前的一段播放。首次改值才创建 Motion，静态展示不订阅时钟。 */
+/** 从预挂载到结束只保留一段播放。接续和清理都属于这一段。 */
+type Run = {
+	handle?: Playback
+	capture?: (handle: Playback) => void
+	reset?: () => void
+}
+
+/** 首次改值才创建 Motion，静态展示不订阅时钟。 */
 export function createNumberPlayer(create: () => Motion, rate: () => MotionFrameRate | undefined,
-	style: Readonly<Ref<Typography>>, columns: Ref<Column[]>, prefix: string) {
+	style: Readonly<Ref<Typography>>, columns: Ref<Column[]>, prefix: string, done: () => void) {
 	const nodes = shallowRef<UniElement[]>([])
+	const active = shallowRef<Run>()
+	const playing = computed(() => active.value != null)
 	let fx: Motion | undefined
-	let job: Playback | undefined
-	let restore: ((progress: number) => void) | undefined
-	let sampled = false
-	let revision = 0
-	// #ifdef APP-ANDROID
-	let following: ReturnType<typeof followDigits>
-	// #endif
 
-	/** 已经写进节点的位移要在中断或落位时收回，避免静止模板跳过同值更新。 */
-	function release() {
-		// #ifdef APP-ANDROID
-		following?.reset()
-		following = undefined
-		// #endif
-		restore = undefined
-		job = undefined
+	/** 先让旧回调失效，再按需取回当前姿态，最后清除节点位移。 */
+	function release(capture = false) {
+		const run = active.value
+		if (!run) return
+		active.value = undefined
+		if (capture && run.handle) run.capture?.(run.handle)
+		run.reset?.()
+		return run.handle
 	}
 
-	/** 节点动画和间歇计数在交接时按时间还原出发姿态。 */
+	/** 只有新值接管才保留中间帧。 */
 	function cancel(capture = false) {
-		revision++
-		if (capture && job) {
-			if (restore) restore(job.time / job.duration)
-			// 两次输入可能短于一帧。此时先补采旧轨道，否则连续取消首帧会让画面停在起点。
-			else if (!sampled) job.pause()
-		}
-		const previous = job
-		release()
-		previous?.cancel()
+		release(capture)?.cancel()
 	}
 
-	/** 成功、失败或回退都只允许当前任务完成一次。 */
-	function play(start: (fx: Motion, options: PlaybackOptions) => Playback, done: () => void) {
-		const token = ++revision
-		sampled = false
+	/** 节点准备和播放回调共用同一身份。同步完成或回退也只结算一次。 */
+	function play(start: (motion: Motion, options: PlaybackOptions, run: Run) => Playback, prepare?: Column[]) {
+		const run: Run = {}
+		active.value = run
+		// 仅当前段可以通知组件落位。
 		function complete() {
-			if (token !== revision) return
-			revision++
+			if (active.value !== run) return
 			release()
 			done()
 		}
-		try {
-			const handle = start(fx ??= create(), {
-				frameRate: rate(), onComplete: complete, onCancel: complete, onError: complete
-			})
-			if (token !== revision) return
-			if (handle.state === 'running') job = handle
-			else complete()
-		} catch {
-			complete()
+		// 节点挂载期间可能已换值、隐藏或卸载。
+		function launch() {
+			if (active.value !== run) return
+			try {
+				run.handle = start(fx ??= create(), {
+					frameRate: rate(), onComplete: complete, onCancel: complete, onError: complete
+				}, run)
+				if (run.handle.state !== 'running') complete()
+			} catch {
+				complete()
+			}
 		}
+		if (!prepare) return launch()
+		columns.value = prepare
+		nextTick(launch)
 	}
 
-	/** 起点已在画面中，终点由完成回调按原值渲染。 */
-	function progress(motion: Motion, sample: (progress: number) => void) {
+	/** 首帧前被接管时用 pause 补采一次，之后从已显示的画面接续。 */
+	function progress(motion: Motion, run: Run, sample: (progress: number) => void) {
+		run.capture = handle => handle.pause()
 		return motion.effect(0, p => {
 			if (p <= 0 || p >= 1) return
-			sampled = true
+			run.capture = undefined
 			sample(p)
 		})
 	}
 
 	/** 十步以内的整数最早换字也在 16ms 之后。更密的变化和小数沿用逐帧插值。 */
-	function count(from: number, to: number, whole: boolean, sample: (value: number) => void, done: () => void) {
+	function count(from: number, to: number, whole: boolean, sample: (value: number) => void) {
+		// 间歇换字被打断时也要沿原曲线插值。
 		const interpolate = (p: number) => sample(from * (1 - p) + to * p)
-		play((motion, options) => {
+		play((motion, options, run) => {
 			if (whole && Number.isSafeInteger(from) && Number.isSafeInteger(to) && Math.abs(to - from) <= 10) {
-				restore = t => interpolate(1 - (1 - t) ** 3)
+				run.capture = handle => interpolate(1 - (1 - handle.time / handle.duration) ** 3)
 				return integerSteps(motion, options, from, to, sample)
 			}
-			return motion.to(progress(motion, interpolate), {
+			return motion.to(progress(motion, run, interpolate), {
 				...options, value: 1, duration: countToDuration('count'), ease: 'outCubic'
 			})
-		}, done)
+		})
 	}
 
 	/** 等宽换字优先整组交给 App。需要同步布局或不支持节点动画时只开一条进度轨道。 */
-	async function roll(plan: RollPlan, done: () => void) {
+	function roll(plan: RollPlan) {
+		let prepare: Column[] | undefined
 		// #ifdef APP
-		const prepared = !plan.resize && plan.tracks.length > 0 && nodes.value?.length > 0 &&
-			plan.tracks.length * planes.length <= MAX_NODES
-		if (prepared) {
-			const token = revision
-			columns.value = plan.sample(0, true)
-			await nextTick()
-			if (token !== revision) return
+		if (!plan.resize && plan.tracks.length > 0 && nodes.value?.length > 0 &&
+			plan.tracks.length * planes.length <= MAX_NODES) {
+			prepare = plan.sample(0, true)
 		}
 		// #endif
-		play((motion, options) => {
+		play((motion, options, run) => {
 			// #ifdef APP
-			if (prepared) {
+			if (prepare) {
 				const native = playNodes(motion, nodes.value ?? [], prefix, style.value, plan, options)
 				if (native) {
-					if (native.state === 'running') restore = p => { columns.value = plan.sample(p) }
+					run.capture = handle => { columns.value = plan.sample(handle.time / handle.duration) }
 					return native
 				}
 			}
 			// #endif
 			// #ifdef APP-ANDROID
-			if (plan.rapid && !plan.atRest) following = followDigits(nodes.value, prefix)
+			const following = plan.rapid && !plan.atRest ? followDigits(nodes.value, prefix) : undefined
+			run.reset = following?.reset
 			// #endif
-			const cursor = progress(motion, p => {
+			const cursor = progress(motion, run, p => {
 				const frame = plan.sample(p)
 				columns.value = frame
 				// #ifdef APP-ANDROID
@@ -185,7 +184,7 @@ export function createNumberPlayer(create: () => Motion, rate: () => MotionFrame
 				.to(cursor, { value: ROLL_END, duration: duration * ROLL_END, ease: 'linear' })
 				.set(cursor, { value: 1 }, duration)
 				.play()
-		}, done)
+		}, prepare)
 	}
 
 	/** 释放当前任务以及实例持有的 Motion 资源。 */
@@ -194,5 +193,5 @@ export function createNumberPlayer(create: () => Motion, rate: () => MotionFrame
 		fx?.dispose()
 	}
 
-	return { nodes, count, roll, cancel, dispose }
+	return { nodes, playing, count, roll, cancel, dispose }
 }

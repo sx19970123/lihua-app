@@ -15,6 +15,15 @@ const lifecycle = { onPageHide() {}, onPageShow() {} }
 const component = createMotion => loadComponent(file, { ...lifecycle, createMotion })
 const digits = item => item.state.layout.value.glyphs.map(g => g.char).join('')
 
+// 从页面入口触发显隐，覆盖组件实际订阅与同步取消的时序。
+function pageHooks() {
+    let hide, show
+    return {
+        hooks: { onPageHide(fn) { hide = fn }, onPageShow(fn) { show = fn } },
+        hide: () => hide(), show: () => show()
+    }
+}
+
 test('CountTo 前后缀与数字同排，两个插槽各自覆盖对应文字，单位中的数字不拆位', async t => {
     const { descriptor } = parse(preprocess(file))
     const render = compile(descriptor.template.content, { isCustomElement: t => ['view', 'text', 'tabular-number'].includes(t) })
@@ -234,8 +243,9 @@ for (const platform of ['APP', 'WEB', 'MP-WEIXIN']) {
 
 test('CountTo Android 连发在同一次采样写入变化位，进位保留错峰，打断后复位', async t => {
     const time = frameClock()
+    const page = pageHooks()
     const item = await mount(t, 'count-to', { mode: 'roll', value: 27, rootStyle: 'line-height:32px' }, {
-        ...lifecycle, createMotion: () => createMotionEngine({}, undefined, time.clock)
+        ...page.hooks, createMotion: () => createMotionEngine({}, undefined, time.clock)
     }, {}, new Set(['APP', 'APP-ANDROID']))
     const { state, props, events } = item
     function slot(name) {
@@ -270,7 +280,7 @@ test('CountTo Android 连发在同一次采样写入变化位，进位保留错�
     time.advance(19)
     assert.equal(tens.writes.length, 1)
     assert.notEqual(tens.writes[0], 'translateY(0px)')
-    state.setHidden(true)
+    page.hide()
     assert.deepEqual([units.writes.at(-1), tens.writes.at(-1)], ['translateY(0px)', 'translateY(0px)'])
     assert.equal(outgoing.writes.length, 0)
     assert.equal(digits(item), '30')
@@ -456,6 +466,57 @@ test('CountTo 舍入后显示未变不启动轨道，已在途则保留当前进
     }
 })
 
+test('CountTo 隐去小数点后文本相同，个位和十分位仍按各自位次进退', async t => {
+    const time = frameClock()
+    const item = await mount(t, 'count-to', { mode: 'roll', value: 12, decimalSeparator: '' }, {
+        ...lifecycle, createMotion: () => createMotionEngine({}, undefined, time.clock)
+    })
+    const keys = () => item.state.columns.value.map(c => c.key)
+    assert.deepEqual(keys(), ['i1', 'i0'])
+    for (const value of [1.2, 12]) {
+        item.props.value = value
+        await nextTick()
+        time.advance(40)
+        assert.deepEqual(keys(), ['i1', 'i0', 'f1'])
+        time.advance(160)
+        assert.equal(digits(item), '12')
+        assert.deepEqual(keys(), value === 12 ? ['i1', 'i0'] : ['i0', 'f1'])
+    }
+    assert.deepEqual(item.events, [['finish'], ['finish']])
+})
+
+test('CountTo 同一轮换模式、格式和目标，只完成最新一段，关闭动效立即落位', async t => {
+    const time = frameClock()
+    const CountTo = await component(() => createMotionEngine({}, undefined, time.clock))
+    const app = reactive({ motion: 'full' })
+    const item = configNode(CountTo, { value: 19 })
+    mountConfigTree(t, item.render, app)
+    item.props.value = 25
+    await nextTick()
+    time.advance(80)
+    Object.assign(item.props, { mode: 'roll', value: 29.86, precision: 1 })
+    await nextTick()
+    assert.equal(digits(item), '25.0')
+    time.advance(64)
+    assert.deepEqual(item.events, [])
+    app.motion = 'essential'
+    Object.assign(item.props, { value: 1030.04, precision: 2, separator: ' ' })
+    await nextTick()
+    assert.equal(digits(item), '1 030.04')
+    assert.equal(time.frames.size, 0)
+    assert.deepEqual(item.events, [['finish']])
+    app.motion = 'full'
+    item.props.value = 1010
+    await nextTick()
+    time.advance(32)
+    item.props.mode = 'count'
+    await nextTick()
+    assert.equal(item.state.text.value, '1 010.00')
+    assert.equal(time.frames.size, 0)
+    time.advance(1200)
+    assert.deepEqual(item.events, [['finish'], ['finish']])
+})
+
 test('CountTo 多实例共用一帧，静态、隐藏和卸载没有遗留帧，旧帧不会复活', async t => {
     const callbacks = new Map()
     let scheduled = 0, engines = 0
@@ -543,8 +604,9 @@ test('CountTo 首帧前改回原值保持静止，只等待最新目标完成', 
 
 test('CountTo 小幅整数计数只在舍入值改变和结束时唤醒，睡眠期间改值仍从原曲线接续', async t => {
     const { time, timer, wakes, advance } = sleepClock()
+    const page = pageHooks()
     const item = await mount(t, 'count-to', { value: 0, from: 4 }, {
-        ...lifecycle, createMotion: () => createMotionEngine({}, undefined, timer)
+        ...page.hooks, createMotion: () => createMotionEngine({}, undefined, timer)
     })
     assert.equal(time.frames.size, 0)
     assert.equal(wakes.size, 1)
@@ -582,10 +644,10 @@ test('CountTo 小幅整数计数只在舍入值改变和结束时唤醒，睡眠
     item.props.value = 3
     await nextTick()
     assert.equal(wakes.size, 1)
-    item.state.setHidden(true)
+    page.hide()
     assert.equal(wakes.size + time.frames.size, 0)
     assert.equal(item.state.text.value, '3')
-    item.state.setHidden(false)
+    page.show()
     item.props.value = 4
     await nextTick()
     assert.equal(wakes.size, 1)
@@ -649,7 +711,8 @@ for (const path of ['android', 'ios', 'harmony']) {
             playMotion(id, json, done) { plans.push({ id, ...JSON.parse(json), done }); return true },
             stopMotion(id) { stopped.push(id) }
         }, path)
-        const CountTo = await component(() => createMotionEngine({}, bridge, time.clock))
+        const page = pageHooks()
+        const CountTo = await loadComponent(file, { ...page.hooks, createMotion: () => createMotionEngine({}, bridge, time.clock) })
         const item = configNode(CountTo, { mode: 'roll', value: 48 })
         mountConfigTree(t, item.render, { countTo: { frameRate: 'maximum' } })
         const { state } = item
@@ -703,12 +766,12 @@ for (const path of ['android', 'ios', 'harmony']) {
         time.advance(200)
         await change(101)
         assert.equal(plans.length, 3)
-        state.setHidden(true)
+        page.hide()
         plans[2].done('')
         assert.equal(digits(item), '101')
         assert.equal(item.events.length, 3)
         assert.deepEqual(stopped, [plans[0].id, plans[2].id])
-        state.setHidden(false)
+        page.show()
         await change(109)
         time.advance(150)
         const prior = attached.length
@@ -731,18 +794,19 @@ for (const path of ['android', 'ios', 'harmony']) {
 
 test('CountTo App 节点准备期间隐藏、卸载或丢失引用都不会遗留播放', async t => {
     const time = frameClock()
+    const page = pageHooks()
     let creations = 0
     const item = await mount(t, 'count-to', { value: 20, mode: 'roll' }, {
-        ...lifecycle, createMotion() { creations++; return createMotionEngine({}, undefined, time.clock) }
+        ...page.hooks, createMotion() { creations++; return createMotionEngine({}, undefined, time.clock) }
     })
     item.state.nodes.value = [{}]
     item.props.value = 21
     await nextTick()
-    item.state.setHidden(true)
+    page.hide()
     await nextTick()
     assert.equal(creations, 0)
     assert.equal(digits(item), '21')
-    item.state.setHidden(false)
+    page.show()
     item.props.value = 22
     await nextTick()
     await nextTick()

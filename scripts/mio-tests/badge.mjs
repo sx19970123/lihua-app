@@ -12,7 +12,8 @@ const file = mioSource('components/mio-badge/mio-badge.uvue')
 const lifecycle = { onPageHide() {}, onPageShow() {} }
 
 test('Badge 数字、字符串、圆点和自定义角标按内容判重，封顶时不再触发数字更新', () => {
-    const read = (value, max = 99, showZero = false) => resolveBadge(value, false, false, max, showZero)
+    const config = { get: assert.fail }
+    const read = (value, max = 99, showZero = false) => resolveBadge({ value, max, showZero }, false, config)
     for (const value of [undefined, null, NaN, Infinity, -1, 0, -0, '', ' \t']) assert.equal(read(value), null)
     assert.equal(read(-1, 99, true), null)
     assert.deepEqual(read(0, 9, true), { kind: 'number', amount: 0, plus: false })
@@ -23,9 +24,28 @@ test('Badge 数字、字符串、圆点和自定义角标按内容判重，封�
     assert.deepEqual(read(12, 5.9), { kind: 'number', amount: 5, plus: true })
     const capped = read(100)
     assert.deepEqual(capped, { kind: 'number', amount: 99, plus: true })
-    for (const max of [-1, NaN, Infinity, 99]) assert.equal(resolveBadge(128, false, false, max, false, capped), capped)
-    assert.deepEqual(resolveBadge(0, false, true, 9, false), { kind: 'dot' })
-    assert.deepEqual(resolveBadge(120, true, true, 9, false), { kind: 'custom' })
+    for (const max of [-1, NaN, Infinity, 99]) assert.equal(resolveBadge({ value: 128, max }, false, config, capped), capped)
+    assert.deepEqual(resolveBadge({ value: 0, dot: true }, false, config), { kind: 'dot' })
+    assert.deepEqual(resolveBadge({ value: 120, dot: true }, true, config), { kind: 'custom' })
+})
+
+test('Badge 只在显示数字时读取上限，只有零值才检查 showZero', () => {
+    const reads = []
+    const config = { get(key) { reads.push(key); return key === 'max' ? 9 : false } }
+    const read = (props, slot = false) => resolveBadge(props, slot, config)
+    const ignored = { get value() { assert.fail('圆点和自定义角标无需读取 value') } }
+    read(ignored, true)
+    ignored.dot = true
+    read(ignored)
+    read({ value: '007' })
+    read({ value: -1 })
+    read({ value: 0, showZero: false })
+    assert.deepEqual(reads, [])
+    assert.equal(read({ value: 0 }), null)
+    assert.deepEqual(reads, ['showZero'])
+    reads.length = 0
+    assert.deepEqual(read({ value: 20 }), { kind: 'number', amount: 9, plus: true })
+    assert.deepEqual(reads, ['max'])
 })
 
 test('Badge 四角与偏移使用同一组屏幕坐标，浅色底自动选深色文字', () => {
@@ -337,6 +357,37 @@ test('Badge 原生节点不可写时直接展示，关闭后可用新节点重�
     assert.equal(time.frames.size, 1)
     bad.unmount()
     assert.equal(time.frames.size, 0)
+})
+
+test('Badge 同页重挂复用显隐回调，离页期间挂载不入场，返回不补播', async t => {
+    const time = frameClock(), hides = [], shows = []
+    const Badge = await loadComponent(file, {
+        onPageHide(fn) { hides.push(fn) }, onPageShow(fn) { shows.push(fn) },
+        createMotion: () => createMotionEngine({}, undefined, time.clock)
+    })
+    const item = configNode(Badge), visible = ref(true)
+    mountConfigTree(t, () => visible.value ? item.render() : null)
+    visible.value = false
+    await nextTick()
+    hides[0]()
+    item.props.dot = true
+    visible.value = true
+    await nextTick()
+    item.state.mark.value = { style: { setProperty() {} } }
+    await nextTick()
+    assert.deepEqual([hides.length, shows.length], [1, 1])
+    assert.equal(item.state.content.value.kind, 'dot')
+    assert.equal(item.state.hiddenStart.value, false)
+    assert.equal(time.frames.size, 0)
+    shows[0]()
+    await nextTick()
+    assert.equal(time.frames.size, 0)
+    item.props.dot = false
+    await nextTick()
+    assert.equal(time.frames.size, 1)
+    hides[0]()
+    assert.equal(time.frames.size, 0)
+    assert.equal(item.state.content.value, null)
 })
 
 test('Badge 离屏、后台和卸载释放观察器与播放，过期的可见性通知不打断新动画', async t => {

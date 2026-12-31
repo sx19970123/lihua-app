@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 	// 第三级，共用数位轨迹。App 可把等宽换字交给 Motion 节点动画，Web 和微信直接柔化单字前景。
-	import { computed, watch } from 'vue'
+	import { computed, getCurrentInstance } from 'vue'
 	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { createMotion } from '@/shared/mio/motion/index'
 	import { useRollLayout } from './core/layout'
@@ -45,11 +45,11 @@
 	const emit = defineEmits<MioCountToEmit>()
 	defineSlots<{ prefix(): unknown, suffix(): unknown }>()
 	const style = computed(() => numberStyle(props.rootStyle))
-	const { text, columns, tabular, viewport, nodes, nodePrefix, setHidden } =
-		useNumberMotion(props, style, createMotion, () => emit('finish'))
+	const { text, columns, tabular, viewport, nodes, nodePrefix } = useNumberMotion(props, style, {
+		instance: getCurrentInstance()!, hidden: usePageHidden(onPageHide, onPageShow),
+		create: createMotion, finish: () => emit('finish')
+	})
 	const layout = useRollLayout(columns, () => style.value)
-
-	watch(usePageHidden(onPageHide, onPageShow), setHidden, { immediate: true, flush: 'sync' })
 </script>
 
 <style lang="scss">

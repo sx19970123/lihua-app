@@ -31,6 +31,7 @@
 <script setup lang="ts">
 	// 第三级。显隐由 Motion 变换内层节点，定位和点击区域始终跟随锚点。
 	import { computed, onBeforeUpdate, ref } from 'vue'
+	import { usePageVisibility } from '@/shared/mio/page-hidden'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { createMotion } from '@/shared/mio/motion/index'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
@@ -59,10 +60,10 @@
 
 	const config = useMioComponentConfig('badge')
 	const bordered = computed(() => props.bordered ?? config.get('bordered') ?? false)
-	const target = computed<BadgeContent | null>(previous => resolveBadge(props.value, custom.value, props.dot,
-		props.max ?? config.get('max') ?? 99, props.showZero ?? config.get('showZero') ?? false, previous))
+	const target = computed<BadgeContent | null>(previous => resolveBadge(props, custom.value, config, previous))
 	const preferences = computed(() => ({ motion: config.get('motion'), frameRate: config.get('frameRate') }))
-	const { mark, content, pill, plus, hiddenStart, fallbackStyle, setHidden } = useBadgeMotion(target, preferences, createMotion)
+	const { covered } = usePageVisibility(onPageHide, onPageShow)
+	const { mark, content, pill, plus, hiddenStart, fallbackStyle } = useBadgeMotion(target, preferences, covered, createMotion)
 	// 只传给内置的数字，默认插槽和自定义角标保留调用方自己的动效偏好。
 	const numeric = computed(() => target.value?.kind === 'number')
 	const digitConfig = computed(() => ({ countTo: numeric.value
@@ -86,9 +87,6 @@
 	})
 	const labelBox = computed(() => ({ minWidth: MIN_LABEL_WIDTH + 'px', opacity: pill.value }))
 	const plusStyle = computed(() => ({ width: PLUS_WIDTH * plus.value + 'px', opacity: plus.value }))
-
-	onPageHide(() => setHidden(true))
-	onPageShow(() => setHidden(false))
 </script>
 
 <style lang="scss">
