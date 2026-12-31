@@ -88,7 +88,7 @@ async function fixture(t, mode, props = {}, kind = 'slider', targets) {
     area.getBoundingClientRectAsync = async () => area.getBoundingClientRect()
     // 挂载真实控件，事件替身只代替平台输入，不改数轴、读数、形变和提交。
     const control = await mount(t, kind, { modelValue: kind === 'slider' ? 60 : undefined, haptic: false, ...props }, {
-        onPageHide(fn) { hide = fn }
+        onPageHide(fn) { hide = fn }, onPageShow() {}
     }, {}, targets)
     const { state, events } = control
     if (kind === 'slider') state.rail.value = { getBoundingClientRectAsync: async () => ({ left: 22, top: 22,

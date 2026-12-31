@@ -6,9 +6,60 @@ import { frameClock } from './motion-view.mjs'
 import { loadComponent, mioSource } from './runtime.mjs'
 
 const Switch = await loadComponent(mioSource('components/mio-switch/mio-switch.uvue'), {
-    onPageHide() {}, useMioTheme: () => ({ isDark: false })
+    onPageHide() {}, onPageShow() {}, useMioTheme: () => ({ isDark: false })
 })
 const { clock } = await import(mioSource('shared/mio/motion/core/clock.ts'))
+
+test('Switch 同页重挂共用显隐回调，离页取消当前拖动并丢弃旧量测，返回后只补测一次', async t => {
+    const hides = [], shows = [], pending = []
+    const original = uni.createSelectorQuery
+    t.after(() => {
+        if (original) uni.createSelectorQuery = original
+        else delete uni.createSelectorQuery
+    })
+    uni.createSelectorQuery = () => ({
+        in() { return this }, select() { return this }, boundingClientRect() { return this },
+        exec(fn) { pending.push(width => fn([{ width }])) }
+    })
+    const component = await loadComponent(mioSource('components/mio-switch/mio-switch.uvue'), {
+        onPageHide(fn) { hides.push(fn) }, onPageShow(fn) { shows.push(fn) }
+    })
+    const control = configNode(component, { haptic: false })
+    const visible = ref(true)
+    mountConfigTree(t, () => visible.value ? control.render() : null)
+    const first = control.state
+    visible.value = false
+    await nextTick()
+    const oldRevision = first.viewRevision.value
+    visible.value = true
+    await nextTick()
+    assert.deepEqual([hides.length, shows.length], [1, 1])
+    const { state, props } = control
+    state.railElement.value = {}
+    await nextTick()
+    pending.at(-1)(60)
+    for (const width of [90, 120]) {
+        const { length, revision } = state.viewPlan.value
+        state.onViewSample({ phase: 'hold', revision, length })
+        state.onViewSample({ phase: 'move', revision, length, raw: 30, speed: 0 })
+        assert.equal(state.viewDragging.value, true)
+        const count = pending.length
+        hides[0]()
+        assert.equal(state.viewDragging.value, false)
+        assert.equal(first.viewRevision.value, oldRevision)
+        pending.at(-1)(500)
+        assert.equal(state.distance.value, length)
+        props.rootStyle = { width: width + 'px' }
+        await nextTick()
+        assert.equal(pending.length, count)
+        shows[0]()
+        await nextTick()
+        assert.equal(pending.length, count + 1)
+        pending.at(-1)(width)
+        assert.equal(state.distance.value, width)
+    }
+    assert.deepEqual(control.events, [])
+})
 
 function setup(t, options = {}, input = {}) {
     const time = frameClock()

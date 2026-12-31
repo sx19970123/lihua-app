@@ -58,8 +58,8 @@
 </template>
 
 <script setup lang="ts">
-	import { usePageHidden } from '@/shared/mio/page-hidden'
-	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { usePageVisibility } from '@/shared/mio/page-hidden'
+	import { useMeasuredRootStyle } from '@/utils/mio/components/style'
 	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
 	import { supportsGlass } from '@/utils/mio/components/glass'
 	import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
@@ -85,7 +85,7 @@
 		block: true, disabled: undefined, hover: undefined, elastic: undefined, haptic: undefined
 	})
 
-	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const resolvedRootStyle = useMeasuredRootStyle(props)
 
 	const emit = defineEmits<SegmentedEmit>()
 
@@ -96,7 +96,7 @@
 
 	// 组件实例（段位量测用）
 	const owner = getCurrentInstance()?.proxy ?? null
-	const hidden = usePageHidden(onPageHide, onPageShow)
+	const hidden = usePageVisibility(onPageHide, onPageShow).covered
 	const ctx = createSegmentedContext(props, emit, owner, hidden)
 	const { disabled: effectiveDisabled, hover: effectiveHover, size: effectiveSize } = ctx.config
 
@@ -197,56 +197,43 @@
 		ctx.gesture.rebase()
 	})
 
-	let layoutRevision = 0
 	// 重排、离页与卸载时撤销尚未完成的输入、动画和量测。
 	const suspend = () => {
-		layoutRevision++
 		press.cancel()
 		ctx.layout.invalidate()
 		onTouchCancel(undefined, false)
 		ctx.motion.stop()
 	}
-	// 从静止状态重新对齐选中值与实际段长。
-	const resettle = (idx: number = ctx.selection.resolve()) => {
+	// 换项与布局变化同轮发生时，只撤销一次手势，按旧选项的值恢复未绑定的选择。
+	const layoutRevision = ref(0)
+	watch([items, nativeActive, trackKey, effectiveSize, ctx.isBlock, ctx.hasIconSlot], ([next, ...layout], [previous, ...before]) => {
+		if (!layout.some((value, i) => value !== before[i]) && !ctx.selection.needsLayout(next, previous)) return
 		suspend()
-		const revision = layoutRevision
-		ctx.index.value = idx
+		ctx.index.value = ctx.selection.resolve(previous[ctx.index.value]?.value)
 		ctx.segmentLength.value = 0
-		// 后台换项也要清掉旧宽度，回到页面时再按自然宽度量测。
 		ctx.cellW.value = 0
 		ctx.groupStart = null
-		nextTick(() => {
-			if (revision !== layoutRevision || nativeActive.value || hidden.value) return
-			if (ctx.ready.value) ctx.layout.measure()
-			else ctx.layout.fitCells()
-		})
-	}
-	watch(ctx.items, (items, previous) => {
-		if (ctx.selection.needsLayout(items, previous)) resettle(ctx.selection.resolve(previous[ctx.index.value]?.value))
+		layoutRevision.value++
 	})
-	// 仅布局或外观变化时，沿用当前选项，包括未绑定 v-model 的用法。
-	watch([nativeActive, trackKey, effectiveSize, ctx.isBlock, ctx.hasIconSlot], () => {
-		resettle(props.modelValue == null && ctx.index.value >= 0 ? ctx.index.value : ctx.selection.resolve())
-	})
+	// 重排、外壳样式和窗口通知共用一次渲染后的量测。内容定宽先找最宽项。
 	const formFactor = useFormFactor()
-	// 返回页面时重新读取容器位置，后台改值只同步选中状态。
-	const measurePlain = () => { if (!hidden.value && !nativeActive.value) ctx.layout.measure() }
-	watch(hidden, value => { if (value) suspend(); else measurePlain() }, { flush: 'sync' })
-	watch([() => props.rootClass, resolvedRootStyle], measurePlain, { deep: true, flush: 'post' })
-	watch(formFactor.events, measurePlain, { flush: 'post' })
-	let stopObserving : (() => void) | null = null
-	watch([groupEl, hidden], ([element, inactive]) => {
-		stopObserving?.()
-		stopObserving = inactive || element == null ? null : observeElementSize(element, () => {
+	const measurePlain = () => {
+		if (!groupEl.value || hidden.value || nativeActive.value) return
+		if (ready.value) ctx.layout.measure()
+		else ctx.layout.fitCells()
+	}
+	watch([() => groupEl.value != null, layoutRevision, () => props.rootClass, resolvedRootStyle, formFactor.events],
+		measurePlain, { flush: 'post' })
+	watch(hidden, value => { if (value) suspend(); else layoutRevision.value++ }, { flush: 'sync' })
+	watch([groupEl, hidden], ([element, inactive], _, cleanup) => {
+		if (!element || inactive) return
+		const stop = observeElementSize(element, () => {
 			if (groupEl.value === element) measurePlain()
 		})
+		if (stop) cleanup(stop)
 	}, { flush: 'post' })
 
-	onMounted(() => resettle(ctx.index.value))
-	onBeforeUnmount(() => {
-		stopObserving?.()
-		suspend()
-	})
+	onBeforeUnmount(suspend)
 </script>
 
 <!-- #ifdef MP-WEIXIN -->

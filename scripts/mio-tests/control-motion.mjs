@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { mioSource, mount } from './runtime.mjs'
 
 const { createNumberTrack } = await import(mioSource('shared/mio/motion/core/number-track.ts'))
@@ -126,12 +126,67 @@ test('Motion 数值轨道同步交接只写一次起点，零时长仍直接提�
     time.idle()
 })
 
+for (const name of ['switch', 'segmented']) {
+    test(name + ' 同值样式不量测，原地修改、撤销和同轮重排只读一次最终布局', async t => {
+        const original = uni.createSelectorQuery
+        t.after(() => {
+            if (original) uni.createSelectorQuery = original
+            else delete uni.createSelectorQuery
+        })
+        const resize = ref(0)
+        let reads = 0, width = 300
+        function rect() {
+            reads++
+            return { left: 0, top: 0, width, height: 32 }
+        }
+        uni.createSelectorQuery = () => ({
+            in() { return this }, select() { return this }, boundingClientRect() { return this },
+            exec(fn) { fn([rect()]) }
+        })
+        const segmented = name === 'segmented'
+        const { state, props, events } = await mount(t, name, {
+            rootStyle: { width: '300px' }, ...(segmented ? { options: ['A', 'B', 'C'] } : {})
+        }, { onPageHide() {}, onPageShow() {}, useFormFactor: () => ({ events: resize }) }, {}, new Set(['MP-WEIXIN']))
+        const element = segmented ? state.groupEl : state.railElement
+        element.value = { getBoundingClientRectAsync: async () => rect() }
+        await flush()
+        assert.equal(segmented ? state.ctx.segmentLength.value : state.distance.value, segmented ? 100 : 300)
+        reads = 0
+        for (const style of ['width: 300px', [{ width: '300px' }], { width: '300px' }]) {
+            props.rootStyle = style
+            await flush()
+        }
+        assert.equal(reads, 0)
+        width = 180
+        props.rootStyle.width = '180px'
+        await flush()
+        assert.equal(reads, 1)
+        assert.equal(segmented ? state.ctx.segmentLength.value : state.distance.value, segmented ? 60 : 180)
+        props.rootStyle = undefined
+        await flush()
+        assert.equal(reads, 2)
+        width = 240
+        props.size = 'large'
+        props.rootClass = 'wide'
+        props.rootStyle = { width: '240px' }
+        if (segmented) {
+            props.options.reverse()
+            resize.value++
+        } else element.value = {}
+        await flush()
+        assert.equal(reads, 3)
+        assert.equal(segmented ? state.ctx.segmentLength.value : state.distance.value, segmented ? 80 : 240)
+        if (segmented) assert.equal(state.index.value, 2)
+        assert.deepEqual(events, [])
+    })
+}
+
 test('带内容 Switch 复用 Motion 时钟，锁定和卸载使过期的异步确认失效', async t => {
     const time = timeline(t)
     let approve
     const { state, props, events, unmount } = await mount(t, 'switch', {
         checkedText: '声音', haptic: false, beforeChange: () => new Promise(resolve => { approve = resolve })
-    }, { onPageHide() {} })
+    }, { onPageHide() {}, onPageShow() {} })
     assert.equal(state.viewActive.value, false)
     assert.equal(state.motionPath.value, 'script')
     const point = { identifier: 1, clientX: 0, clientY: 0 }

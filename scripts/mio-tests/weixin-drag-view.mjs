@@ -83,7 +83,8 @@ async function fixture(t, kind = 'slider', props = {}, options = {}) {
     t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     let hide
-    const control = await mount(t, kind, { haptic: false, ...props }, { onPageHide(fn) { hide = fn } }, options.slots, weixin)
+    const control = await mount(t, kind, { haptic: false, ...props },
+        { onPageHide(fn) { hide = fn }, onPageShow() {} }, options.slots, weixin)
     const { state } = control
     if (kind === 'slider') {
         state.rail.value = { getBoundingClientRectAsync: async () => ({ left: 0, top: 0,

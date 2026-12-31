@@ -6,7 +6,7 @@ import { mount } from './runtime.mjs'
 async function fixture(t, props = {}) {
     t.mock.method(performance, 'now', () => Date.now())
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
-    const result = await mount(t, 'switch', { haptic: false, ...props }, { onPageHide() {} })
+    const result = await mount(t, 'switch', { haptic: false, ...props }, { onPageHide() {}, onPageShow() {} })
     const { state } = result
     function point(x, ended = false) {
         const p = { identifier: 0, clientX: x, clientY: 10 }

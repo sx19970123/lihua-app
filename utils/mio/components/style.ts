@@ -1,8 +1,8 @@
-import { normalizeStyle } from 'vue'
+import { computed, normalizeStyle } from 'vue'
 import type { StyleValue } from 'vue'
 
 // #ifdef APP
-import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { ref, type ComputedRef, type Ref } from 'vue'
 
 /** App 反馈层无法用 inherit 继承圆角。只复制外壳轮廓，让内容可以越过外壳回弹。 */
 export function useSurfaceRadius(props: { rootClass?: string }, shell: Ref<UniElement | null>,
@@ -49,6 +49,17 @@ export function hairlineSize(): string | undefined {
 export function normalizeStyleObject(style: StyleValue): Record<string, string | number> {
 	const normalized = normalizeStyle([style])
 	return typeof normalized === 'object' ? normalized : {}
+}
+
+/** 外壳样式参与量测时按归一化后的内容监听，父级重建同值样式不重复读取布局。 */
+export function useMeasuredRootStyle(props: { rootStyle?: StyleValue }) {
+	return computed<ReturnType<typeof normalizeStyleObject>>(previous => {
+		const next = normalizeStyleObject(props.rootStyle)
+		if (!previous) return next
+		const keys = Object.keys(next)
+		return keys.length === Object.keys(previous).length && keys.every(key => next[key] === previous[key])
+			? previous : next
+	})
 }
 
 // 读取已归一化的外壳底色，兼容字符串样式与对象样式的键名。

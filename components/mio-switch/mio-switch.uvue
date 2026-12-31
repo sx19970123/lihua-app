@@ -73,8 +73,9 @@ import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } 
 import { useMioTheme } from '@/utils/mio/theme'
 import { darkPalette, lightPalette, resolveColors } from '@/utils/mio/components/color'
 import { MIO_GAP_XS, MIO_HIT_SIZE } from '@/utils/mio/tokens'
-import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { useMeasuredRootStyle } from '@/utils/mio/components/style'
 import { observeElementSize, readRectDimension } from '@/utils/mio/components/measure'
+import { usePageVisibility } from '@/shared/mio/page-hidden'
 import { TRACK_PULL_LIMIT } from './core/switch-motion'
 import { useSwitchConfig } from './core/switch-config'
 import { useSwitchInteraction } from './core/interaction'
@@ -136,13 +137,15 @@ const railRight = computed(() => (thumbWidth.value + edgeInset.value) + 'px')
 const iconSize = computed(() => 14 * scale.value)
 const textClass = computed(() => size.value === 'small' ? 'mio-t-sm' : size.value === 'large' ? 'mio-t-lg' : 'mio-t-base')
 const owner = getCurrentInstance()?.proxy
+const covered = usePageVisibility(onPageHide, onPageShow).covered
+const rootStyle = useMeasuredRootStyle(props)
 const railElement = ref<UniElement | null>(null)
 const distance = ref(0)
 let measurement = 0
 /** 提前缓存可移动宽度；按下时也补测，以兼容没有尺寸观察器的平台。 */
 function measure() {
 	const generation = ++measurement
-	if (!owner || native.value) return
+	if (!owner || native.value || covered.value) return
 	try {
 		uni.createSelectorQuery().in(owner)?.select('.mio-switch-rail')?.boundingClientRect()?.exec((rows: unknown[]) => {
 			const width = readRectDimension(rows?.[0], 'width')
@@ -152,17 +155,16 @@ function measure() {
 		// 暂时无法量测时继续使用已有行程或默认值。
 	}
 }
-onMounted(measure)
-watch(railElement, (element, _, onCleanup) => {
-	distance.value = 0
-	measurement++
-	if (!element) return
+// 拿不到元素引用时仍可通过选择器读到轨道。
+onMounted(() => { if (!railElement.value) measure() })
+watch([railElement, covered], ([element, inactive], [previous], onCleanup) => {
+	if (element !== previous) distance.value = 0
+	if (!element || inactive) return
 	const stop = observeElementSize(element, measure)
 	if (stop) onCleanup(stop)
-	measure()
 }, { flush: 'post' })
-watch(() => [size.value, thumbShape.value, props.checkedText, props.uncheckedText,
-	props.checkedIcon, props.uncheckedIcon, props.rootStyle, props.rootClass], measure, { flush: 'post' })
+watch([railElement, covered, rootStyle, size, thumbShape, () => props.rootClass, () => props.checkedText,
+	() => props.uncheckedText, () => props.checkedIcon, () => props.uncheckedIcon], measure, { flush: 'post' })
 onBeforeUnmount(() => { measurement++ })
 const interaction = useSwitchInteraction(
 	props, config, () => native.value, () => distance.value || minTravel.value, () => thumbWidth.value, measure, next => {
@@ -213,7 +215,6 @@ const sides = computed(() => [false, true].map(checked => {
 		image: colors?.backgroundImage, icon: checked ? props.checkedIcon : props.uncheckedIcon,
 		text: checked ? props.checkedText : props.uncheckedText }
 }))
-const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 const trackStyle = computed(() => {
 	const { shift, extension, thin } = shape.value
 	const insetY = height.value * thin / 2 + 'px'
@@ -266,7 +267,11 @@ watch([viewActive, size, thumbShape], () => { if (interaction.gestureActive()) r
 watch(() => viewPlan.value.length, (size, old) => {
 	if (interaction.gestureActive() && Math.abs(size - old) > 0.5) resetMotion()
 }, { flush: 'sync' })
-onPageHide(resetMotion)
+watch(covered, inactive => {
+	if (!inactive) return
+	measurement++
+	resetMotion()
+}, { flush: 'sync' })
 </script>
 
 <style scoped lang="scss">

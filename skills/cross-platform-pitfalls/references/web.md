@@ -186,6 +186,8 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 
 2026-12-25，补测页面被覆盖后才挂载第一个实例。Web 和 [iOS 模拟器](ios.md#运行中切换作用域插槽和按钮加载状态)注册 `onPageShow` 都会立即回调一次。先读页面栈再注册会把隐藏标记重置成可见，导致后台提前通知。改为注册后再查一次页面栈，只有所属页在栈内且上方有其他页面时才判定被覆盖。Web 另读 `document.hidden`。页面返回前 `change`、`finish` 和按钮冷却完成次数都为 0，返回后各为 1。
 
+同日同环境，页面同时放置两个 [Switch](../../../components/mio-switch/mio-switch.uvue) 和两个 [Segmented](../../../components/mio-segmented/mio-segmented.uvue)，其中一组反复挂卸 30 轮。离页时 VDOM 仍调用 30 个已卸载的开关，Vapor 为 0。两个组件共用 `covered` 后，两种构建都只注册一次离页钩子。连续离页三次，每次只有两个在用的开关响应。[开关用例](../../../scripts/mio-tests/config-switch.mjs)检查同步撤销拖动和过期量测，[分段器用例](../../../scripts/mio-tests/segmented.mjs)模拟后台标签页首次挂载，切回时只收到 `visibilitychange` 仍能选择。未测移动浏览器。
+
 ## Web Vapor 重挂浮层后页面回调失效
 
 2026-12-29，HBuilderV 5.41.2026122701-alpha，样式隔离 2.0，macOS 无头 Edge 159。ButtonMenu、ContextMenu 和 PopoverTrigger 同页，20 个触发器和 3 个浮层反复挂卸 10 轮。VDOM 的隐藏和显示回调各累积到 254 个。Vapor 在首次注册的子组件卸载时移除了回调，页面缓存仍在，重挂后尺寸和返回回调都为 0，按返回无法收起按钮菜单。

@@ -455,6 +455,23 @@ test('内容定宽分段器只接收完整量测，超时或部分失败后可�
     assert.equal(ctx.cellW.value, 0)
 })
 
+test('Web 后台标签页首次挂载分段器，切回时没有额外的页面显示事件也能选择', async t => {
+    const original = globalThis.document
+    const tab = globalThis.document = Object.assign(new EventTarget(), { hidden: true })
+    t.after(() => {
+        if (original === undefined) delete globalThis.document
+        else globalThis.document = original
+    })
+    const { state, events, hide } = await fixture(t, { motion: 'essential' }, new Set(['WEB']))
+    tab.hidden = false
+    tab.dispatchEvent(new Event('visibilitychange'))
+    state.onItemTap(1)
+    assert.equal(state.index.value, 1)
+    hide()
+    state.onItemTap(2)
+    assert.deepEqual(events, [['update:modelValue', 'B'], ['change', 'B']])
+})
+
 test('Web 分段器鼠标按压与拖动互斥，失焦、禁用及卸载释放全部监听', async t => {
     const eventsByName = new Map()
     const previous = globalThis.window
