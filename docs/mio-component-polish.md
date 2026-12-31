@@ -368,16 +368,16 @@
 2026-12-27，Codex-List。从[分组示例](../pages/component/list.uvue)底部进入[数据与虚拟滚动](../pages/component/list-data.uvue)。[接入说明](./mio-ui.md#列表与列表项)包含普通插槽、数组、稳定键与跳转示例。
 
 - **分组与内容**　默认圆角卡片，可选贴边平铺和透明。组标题、右侧操作和组底说明在内容外。行内支持说明、辅助文字、数字 0、必填、禁用、上下布局和箭头方向。自定义头像后的分隔线跟随标题列。`#action` 中的开关单独响应。首页、组件目录、独立菜单和侧滑示例已联测。
-- **开关回弹**　2026-12-29，Edge 普通渲染与 Vapor 触摸测试、iOS 26.5 模拟器脚本拖动。组标题 `#extra` 和行内 `#action` 向右拉约 5px 均完整显示。保留内容区裁剪，避免首行按压底色超出圆角。自定义行去掉右内距时，开关仍会被组边缘裁剪。
+- **开关回弹**　默认允许内容溢出，只裁剪按压底色与波纹。2026-12-31，Chrome 159 普通渲染与 Vapor 触摸仿真，复测组标题 `#extra`、行内 `#action`、关闭行反馈的 `#value` 和单行卡片。去掉行右内距后双向拉伸与回弹完整，未触发行点击。iPhone 17 / iOS 26.5 模拟器用 XCUITest 复测默认内距和贴边行，亮暗主题下贴边开关均可完整伸出卡片。虚拟视口、显式裁切或祖先容器裁切时仍需给开关留内距。
 - **滚动与复用**　`virtual` 配合 `items` 和 `#item` 使用。App、Web 使用内置列表，微信按[实测高度维护可见窗口](../skills/cross-platform-pitfalls/references/weixin.md#list-view-编译成-scroll-view)。列表与 RefreshScroll 共用[刷新头](../shared/mio/refresh-header.uvue)、[刷新和翻页逻辑](../shared/mio/refresh-request.ts)及 LoadMore 页脚。换源与移除回调会使旧请求失效。数据示例独占纵向滚动，避免外层页面接走下拉。
 - **动态内容复测**　微信开发者工具验证[子项独立换高和连续定位](../skills/cross-platform-pitfalls/references/weixin.md#虚拟行独立换高与滚动位置补偿)。Chrome 以一万条数据复测下拉、松手、刷新结果、触底和自绘底色行的鼠标按压。行内展开状态仍由示例页按键维护。
 - **交互与配置**　ListItem 和 Tree 共用[行按压逻辑](../utils/mio/components/row-press.ts)和[按压样式](../styles/mio/row-press.scss)。Android 常规模式优先用系统波纹，ListItem 必要动效只保留按压底色。回收、滚动和系统取消时停止反馈。`list.variant` 和 `listItem.motion`、`hover`、`divider`、`dividerInset` 已测配置逐层撤销、显式 false 和 0。数据与交互状态留给实例。
-- **按压分隔线**　[ListItem](../components/mio-list-item/mio-list-item.uvue) 和 Tree 的分隔线默认 0.5px。按下实底列表行时，高亮向下补齐下一行顶线两端。整组关线时不延伸，单行关线时只在行间补一条与顶线同高的组底色。透明和自定义底色只在行内着色。App 分组行复用独立反馈层，Web 和微信普通行的下沿跟随原生 hover。Android 原生和自绘波纹保持原范围。
+- **按压分隔线**　[ListItem](../components/mio-list-item/mio-list-item.uvue) 和 Tree 分隔线默认 0.5px。列表高亮限于本行，取消了向下补色和相邻行遮挡。透明和自定义底色只在行内着色。Web 按压由同一份状态控制，移出、取消和禁用时清除，重新开启反馈不会点亮旧行。Android 原生和自绘波纹保持原范围。树节点沿用上沿补色。
 - **分组圆角**　2026-12-31，iPhone 17 模拟器上用 XCUITest 进入[我的](../pages/mine/mine.uvue)，核对静止、按住首行和末行、滑动取消及切换浅色。独立工程补测关闭分隔线、单行和自定义 10px 圆角。Web VDOM 与 Vapor 实测 320px 深色和 375px 浅色。微信开发者工具 3.18.1 在临时页模拟触摸回调，核对独立反馈层的首行、末行与单行轮廓，原生 hover 仍待真机确认。见 [iOS 复测记录](../skills/cross-platform-pitfalls/references/ios.md#允许列表溢出后首行和按压高亮盖住圆角)。
 - **按压边界复测**　2026-12-29，[Chrome VDOM 与 Vapor](../skills/cross-platform-pitfalls/references/web.md#半像素分隔线显示为整像素或按压时加深) 验证 1 至 4 倍屏，[iOS 26.5 模拟器](../skills/cross-platform-pitfalls/references/ios.md#半像素顶线和底线的粗细不一致) 验证 3 倍屏。明暗主题下普通行、图标插槽和树节点的线宽一致，复测带开关行、透明底与单行开关分隔线。Android [脚本回归](../scripts/mio-tests/press-feedback.mjs)覆盖波纹、底色回退、必要动效和虚拟行换源，设备绘制待测。
-- **分隔线开销**　[List](../components/mio-list/core/dividers.ts) 识别首行，统计已挂载行中显式开启顶线的数量。默认只读数据行按下标绘制，普通 Web 和微信插槽用 `:first-child` 识别首行。数据行仍在换源或复用时撤销旧触点。用一万条数据、32 个已挂载行模拟 App 视口，连续发送 1,000 次滚动事件，再按压、滑动取消和松手，全程没有查询锚点、读取邻行或改变分隔线可见状态。同批四次复用只核对一次首行锚点。
+- **分隔线开销**　[List](../components/mio-list/core/dividers.ts) 只识别首末行，已移除整组显式顶线计数和逐行统计监听。100 行中只改一行的 `divider`，仅该行重绘。默认文本行按下标绘制，省去交互与波纹初始化。普通列表和微信虚拟列表跳过 `item-type`，换源或复用时撤销旧触点。
 - **开销**　iPhone 17e 模拟器单独测 1 万条混合高度数据。此测试视口挂载 8 个行实例，连续跳转记录到 40 次回收和 40 次复用，移除列表时 8 个实例全部卸载。Web 只在主动定位时短时修正，微信按窗口和内容更新批量测量。静止时未观察到持续查询。实际实例数随视口和平台变化，真机发热与功耗待测。
-- **验证边界**　[列表回归](../scripts/mio-tests/list.mjs)、[按压回归](../scripts/mio-tests/press-feedback.mjs)、配置类型和发布包检查通过。完整 App 与独立安装工程均已五端编译。iOS 仍需真机核对[远距离定位的短暂空白](../skills/cross-platform-pitfalls/references/ios.md#list-view-跨段定位偶发短暂空白)。Android、鸿蒙与微信需实测拖动、回收、异步增高和下拉交接。
+- **验证边界**　[列表回归](../scripts/mio-tests/list.mjs)、[按压回归](../scripts/mio-tests/press-feedback.mjs)、配置类型和发布包检查通过。本轮独立工程编译通过 Web 普通渲染、Vapor、微信、iOS、Android 和鸿蒙，另编译了 Android 波纹与 Motion 插件。Web 两种渲染模式和 iOS 模拟器分别在亮暗主题下复测开关与按压。微信的同轮更新与定位、跳过无关量测由脚本模拟验证。iOS 仍需真机核对[远距离定位的短暂空白](../skills/cross-platform-pitfalls/references/ios.md#list-view-跨段定位偶发短暂空白)。Android、鸿蒙与微信需实测拖动、回收、异步增高和下拉交接。
 
 #### 各组件的分隔线待办
 

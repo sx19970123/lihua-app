@@ -5,6 +5,7 @@ import { createHeightIndex } from './height-index'
 import type { ListRow } from './rows'
 
 type RowBox = { id: string, height: number }
+type ViewControls = { top: number, threshold: number, status: string, layout: readonly unknown[] }
 type WindowScope = ComponentPublicInstance & {
 	createIntersectionObserver?: (options: { initialRatio: number, thresholds: number[] }) => ReturnType<typeof uni.createIntersectionObserver>
 }
@@ -30,7 +31,7 @@ function observeWindow(owner: ComponentPublicInstance, resize: () => void) {
 
 /** 微信将 list-view 编译为 scroll-view，只提交可视区附近的插槽和上下占位。 */
 export function useWeixinWindow<T>(owner: ComponentPublicInstance | null, active: ComputedRef<boolean>,
-	rows: ComputedRef<ListRow<T>[]>, prefix: string, moveTo: (top: number) => void) {
+	rows: ComputedRef<ListRow<T>[]>, prefix: string, moveTo: (top: number) => void, controls?: ComputedRef<ViewControls>) {
 	const sizes = createHeightIndex()
 	let width = 0
 	let height = MIO_ROW_HEIGHT * 12
@@ -189,13 +190,21 @@ export function useWeixinWindow<T>(owner: ComponentPublicInstance | null, active
 		scroll(offset)
 	}
 
+	/** 显式定位和数据更新共用同一版高度表。先定位时，后续更新无需再恢复旧锚点。 */
+	function offset(index: number) {
+		if (sizes.rows !== rows.value) {
+			revision++
+			sizes.replace(rows.value)
+		}
+		return sizes.offset(index)
+	}
+
 	watch(() => active.value ? rows.value : null, (current, previous) => {
 		if (!current) return reset(0)
-		// 首次进入由视口统一初始化，避免重复遍历长数组。
-		if (!previous) return
+		if (!previous || current === sizes.rows) return
 		revision++
 		const first = sizes.indexAt(top)
-		const key = previous[first]?.key
+		const key = sizes.rows[first]?.key
 		const inset = top - sizes.offset(first)
 		sizes.replace(current)
 		let offset = top
@@ -208,13 +217,21 @@ export function useWeixinWindow<T>(owner: ComponentPublicInstance | null, active
 		update()
 	})
 
-	onMounted(schedule)
-	onUpdated(() => {
-		// 仅探针移动时留出动画接续时间，避免立即重读相同布局。
+	let rendered = -1
+	let previousControls: ViewControls | undefined
+
+	/** 同窗内改变滚动指令、触底阈值或页脚状态不影响行高，插槽与窗口更新仍需校准。 */
+	function afterRender() {
+		if (!active.value) return
+		const next = controls?.value
 		if (probeRevision === revision) scheduleResize()
-		else schedule()
+		else if (rendered !== revision || previousControls === next || previousControls?.layout !== next?.layout) schedule()
+		rendered = revision
+		previousControls = next
 		probeRevision = -1
-	})
+	}
+	onMounted(afterRender)
+	onUpdated(afterRender)
 
 	/** 页面卸载后让已发出的异步查询失效。 */
 	function dispose() {
@@ -222,5 +239,5 @@ export function useWeixinWindow<T>(owner: ComponentPublicInstance | null, active
 		cancelResize()
 		revision++
 	}
-	return { cells, range, probe, scroll, reset, offset: sizes.offset, dispose }
+	return { cells, range, probe, scroll, reset, offset, dispose }
 }

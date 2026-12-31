@@ -15,9 +15,7 @@ export interface ListContext {
 	virtual: ComputedRef<boolean>
 	/** 默认实底省略。透明或自定义底色上的分隔线和按压层需要保留透底效果。 */
 	background: ComputedRef<string | undefined>
-	/** 默认关闭分隔线的组里，仍可由个别行显式开启。 */
-	hasExplicitDivider: ComputedRef<boolean>
-	useLine(row: ShallowRef<UniElement | null>, explicit: () => boolean): ListLine | undefined
+	useLine(row: ShallowRef<UniElement | null>): ListLine
 	track(line: ListLine, cancel?: () => void): void
 	recycle(line: ListLine): void
 	reuse(): void

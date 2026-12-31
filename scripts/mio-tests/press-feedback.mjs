@@ -297,7 +297,7 @@ test('Android 自绘波纹和底色回退都保留分隔线，回退时直接复
     state.start(touch())
     assert.equal(state.pressedClass.value, 'mio-row-solid')
     assert.equal(state.pressedClass.value, state.lineColor.value)
-    assert.deepEqual(state.overlayClass.value, ['mio-row-solid', 'mio-row-extend-bottom'])
+    assert.equal(state.overlayClass.value, 'mio-row-solid')
     assert.deepEqual(lines(), [true, true])
     state.end(touch(0, true))
     assert.equal(state.pressedClass.value, '')
@@ -380,30 +380,34 @@ test('App 用容器的像素倍率一次对齐半像素，切换底色与按压�
     }
 })
 
-test('原生 hover 的下沿只跟随下边界，关线和禁用不改变触区', async t => {
+test('原生 hover 只填充本行，禁用立即清理触点，再启用后须重新按下', async t => {
     const targets = new Set(['MP-WEIXIN', 'ROW_EDGES'])
     const { useRowPress } = await import(mioSource('utils/mio/components/row-press.ts', targets))
-    const bottom = ref(true)
     const disabled = ref(false)
+    const tracking = []
     const node = configNode({ setup: () => useRowPress({
-        dividerSide: 'top', hasTopDivider: () => false, hasBottomDivider: () => bottom.value,
-        disabled: () => disabled.value
+        dividerSide: 'top', disabled: () => disabled.value, track: cancel => tracking.push(!!cancel)
     }) })
     mountConfigTree(t, node.render)
     const row = node.state
     assert.equal(row.hoverClass.value, row.lineColor.value)
-    assert.equal(row.nativeExtension.value, true)
-    bottom.value = false
-    assert.equal(row.nativeExtension.value, false)
     assert.equal(row.overlay.value, false)
-    assert.equal(row.hoverClass.value, row.lineColor.value)
-    bottom.value = true
+    row.start(touch())
     disabled.value = true
-    assert.equal(row.nativeExtension.value, false)
     assert.equal(row.hoverClass.value, 'none')
+    assert.equal(row.pressed.value, false)
+    await nextTick()
+    assert.deepEqual(tracking, [true, false])
+    disabled.value = false
+    row.end(touch(0, true))
+    assert.equal(row.canClick(), false)
+    assert.equal(row.hoverClass.value, row.lineColor.value)
+    row.start(touch())
+    row.end(touch(0, true))
+    assert.equal(row.canClick(), true)
 })
 
-test('分组行从线的另一侧延伸，边界不延伸，透底只避开已有的线', async t => {
+test('列表高亮停在行内，树行保留向上延伸，透底只避开已有的线', async t => {
     const targets = new Set(['MP-WEIXIN', 'ROW_EDGES'])
     const { useRowPress } = await import(mioSource('utils/mio/components/row-press.ts', targets))
     const theme = (await import(mioSource('utils/mio/theme.ts', targets))).useMioTheme()
@@ -421,7 +425,7 @@ test('分组行从线的另一侧延伸，边界不延伸，透底只避开已�
         const row = node.state
         assert.equal(row.hoverClass.value, 'none')
         row.start(touch())
-        assert.deepEqual(row.overlayClass.value, ['mio-row-solid', top ? 'mio-row-extend-bottom' : 'mio-row-extend-top'])
+        assert.deepEqual(row.overlayClass.value, top ? 'mio-row-solid' : ['mio-row-solid', 'mio-row-extend-top'])
         adjacent.value = false
         assert.equal(row.overlayClass.value, row.lineColor.value)
         background.value = '#111111'

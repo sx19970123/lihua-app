@@ -292,17 +292,17 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - **外观**　默认 `card` 有底色和圆角。`plain` 平铺到父容器两侧，分隔线延伸到右边缘，适合放在无水平内距的页面。`transparent` 透出页面底色。`title`、`#title`、标题右侧的 `#extra` 和 `footer`、`#footer` 都在内容区外。`root-class` 与 `root-style` 沿用原来的内容区落点。
 - **行内容**　`title` 与 `value` 默认左右排列，数字 0 正常显示。`description` 跟在标题下，`extra` 跟在值下。`layout="vertical"` 把值移到标题和说明下方。`align="top"` 让图标、内容、操作与箭头顶部对齐。`required` 只显示星号。图标、标题、说明、值、辅助文字和箭头均可用同名插槽替换。`arrow` 开启内置箭头，`arrow-direction` 可选 `right`、`left`、`up`、`down`。
 - **行操作**　`#value` 用于展示，`#action` 放开关、按钮等独立操作，点击该区不会再触发行点击。`:hover="false"` 只关反馈，`disabled` 同时关闭整行点击。插槽控件自己的禁用状态由调用方传入。滚动、折返、多指和取消手势不提交行操作。
-- **开关回弹**　组标题右侧的 `#extra` 和行内的 `#action` 都允许控件伸出插槽。行右侧默认留出 16px，自绘开关的轨道最多外拉 6px。自定义紧凑行时，保留相应的右内距。
+- **开关回弹**　组标题右侧的 `#extra` 和行内的 `#action` 都允许控件向左右伸出插槽。行右侧默认留出 16px，自绘开关的轨道最多外拉 6px。紧凑行若贴着虚拟视口或开启裁切的外层容器，需在容器内给开关留出回弹空间。
 - **整行长按**　在 `mio-list` 中用一个 `mio-popover-trigger` 包住一个 `mio-list-item`。默认由触发器提供按压反馈，行的 `hover` 仍可显式开启。完整写法见[长按菜单](#长按菜单)。
 - **分隔线**　普通单行默认 52px，内容可以撑高。List 自动隐藏组内首行顶线，其他行由 ListItem 从标题起点绘制 0.5px 顶线。行上显式传 `:divider="true"` 可显示首线，传 `:divider="false"` 可隐藏该行顶线。`:divider-inset="0"` 让线从左缘开始。组外的 ListItem 默认显示自己的顶线。
-- **按压反馈**　按下时保留分隔线。默认卡片和平铺列表的高亮向下补齐下一行顶线两端，整组关线时高亮停在行内。行高和点击范围保持不变。透明或自定义底色沿用行内着色，避免叠色。Android 原生和自绘波纹保持原范围，波纹不可用时回退到普通按压底色。操作 `#action` 中的控件不会触发行按压。
+- **按压反馈**　高亮限于本行，保留分隔线和分组圆角。Web 上鼠标、笔或手指松开、移出或取消时立即撤销高亮。Android 保留原生和自绘波纹，波纹不可用时回退到普通按压底色。点击或拖动 `#action` 中的控件不会触发行按压。
 - **内容裁切**　默认允许行内控件和预览阴影越出分组边界。给 `mio-list-item` 设置 `root-class` 或自定义圆角时，`#action` 和 `#value` 里的控件仍可伸出边缘回弹。需要连同内容一起裁切时用 `<mio-list :overflow-visible="false">`。虚拟列表仍由滚动视口裁切。
 - **按压圆角**　`card` 首行的按压底色和波纹沿上圆角绘制，末行沿下圆角绘制，单行保留四角。用列表 `root-style` 的 `borderRadius` 统一调整分组圆角，或用行的 `root-style` 单独设置。
 - **配置**　[应用或局部配置](#应用与局部配置)可指定 `list.variant`、`list.overflowVisible` 和 `listItem.hover`、`divider`、`dividerInset`、`motion`。Android 在 `motion="essential"` 下只显示按压底色。显式 `false` 和 `0` 优先，撤掉后恢复继承。
 
 #### 动态高度虚拟滚动
 
-把数组传给 [List](../components/mio-list/types.ts) 的 `items`，用 `#item` 接收原数据和从 0 开始的下标。普通数据列表和虚拟列表可以共用这个插槽。空数组显示 `#empty`。省略 `#item` 时，默认展示字符串、数字或对象的 `title`。
+把数组传给 [List](../components/mio-list/types.ts) 的 `items`，用 `#item` 接收原数据和从 0 开始的下标。普通数据列表和虚拟列表可以共用这个插槽。空数组显示 `#empty`。省略 `#item` 时，默认以只读行展示字符串、数字或对象的 `title`，保留分隔线配置。需要整行点击或插槽操作时，在 `#item` 中使用 `mio-list-item`。
 
 ```vue
 <template>
@@ -330,10 +330,10 @@ const notes = ref([
 
 整页长列表建议像[数据示例](../pages/component/list-data.uvue)一样，在 `pages.json` 中为当前页设置 `disableScroll: true`，让列表接管纵向滚动。特别是需要下拉刷新时，避免外层页面在列表到顶时接走下拉手势。
 
-- `item-key` 接受字段名或 `(item, index) => string | number`。默认读取 `id`、`key` 或原始值。缺失或重复时按下标兜底。排序、头插和换页请提供稳定且唯一的键。选中、展开及输入状态按键放在数据或页面中。不同结构需要分开复用时，可用 `item-type` 函数返回非负整数。
+- `item-key` 接受字段名或 `(item, index) => string | number`。默认读取 `id`、`key` 或原始值。缺失或重复时按位置兜底，同位置换成另一对象会撤销该兜底行的旧触点。排序、头插和换页请提供稳定且唯一的键。选中、展开及输入状态按键放在数据或页面中。不同结构需要分开复用时，可用 `item-type` 函数返回非负整数。只有使用 `list-view` 的虚拟列表会调用它，普通列表和微信小程序跳过此回调。
 - `scrollToIndex(index)` 与 `scrollToKey(key)` 返回是否接受定位。普通模式、越界下标或找不到键时返回 `false`。可用 `scroll-top` 指定像素位置，`show-scrollbar` 控制滚动条，`@scroll` 和 `@scrolltolower` 接收滚动事件。
 - 虚拟列表自带滚动容器，与 [RefreshScroll](#下拉刷新与分页) 共用下拉刷新提示和轻震偏好，分页使用 `mio-load-more`。传入返回 Promise 的 `refresh` 或 `load-more` 即可独立启用下拉或分页，同一时间只执行一种请求。分页失败后点页脚重试，末页传 `:has-more="false"`。用 `lower-threshold` 调整预加载距离（默认 50px），`:refresher-enabled="false"` 暂停下拉。
-- 切换 `source-key` 会回到 `scroll-top` 指定的位置（默认顶部），取消旧行按压，重置请求状态并清除微信端的行高缓存。页面仍需丢弃旧请求返回的数据。普通列表需要滚动和刷新时，可放进 RefreshScroll。
+- 切换 `source-key` 会回到 `scroll-top` 指定的位置（默认顶部），取消旧行按压，重置请求状态并清除微信端的行高缓存。若换源后需要跳到指定项，等 `nextTick()` 提交新数据源再调用定位方法。页面仍需丢弃旧请求返回的数据。普通列表需要滚动和刷新时，可放进 RefreshScroll。
 - App 和 Web 使用 [内置 list-view](https://doc.dcloud.net.cn/uni-app-x/component/list-view.html)。App 自定义基座需要包含 `uni-list-view`。在 HBuilderV 5.38 Alpha 的[微信编译产物](../skills/cross-platform-pitfalls/references/weixin.md#list-view-编译成-scroll-view)中，组件只提交视口附近的行，内部批量测高并修正占位。远处未渲染的高度会在行出现后校正。
 
 ### 侧滑操作
@@ -1429,7 +1429,7 @@ const stretch = computed(() => toggle.get('maxStretch'))
 
 Android 按钮、可选标签、可按列表行、树节点和卡片等使用系统涟漪，其他平台沿用各组件的按压态。圆角跟随可见外壳，颜色根据主题和组件底色选择。自定义深浅底色时，优先通过组件的 `color` 或 `root-style` 提供可解析的颜色。仅用外部类或 CSS 变量时按当前主题选色。标签关闭区只反馈关闭图标。列表行的 `:hover="false"` 仅关闭按压反馈，仍会触发点击。
 
-[List](../pages/component/list.uvue) 和 [Tree](../pages/component/tree.uvue) 的分隔线默认 0.5px。App 按屏幕倍率取最近的整数物理像素，至少 1 个，2 倍屏取 1 个，3 倍屏取 2 个。按下时保留分隔线。默认实底下，列表行的高亮向下延伸一条线的高度，树节点向上延伸，分别与相邻行的顶线、底线重合。树的首个可见节点保持原高，筛选或收展后重新判断。点击范围、层级缩进和 Android 波纹都不随高亮扩大。透明或自定义底色仅着色一次。
+[List](../pages/component/list.uvue) 和 [Tree](../pages/component/tree.uvue) 的分隔线默认 0.5px。App 按屏幕倍率取最近的整数物理像素，至少 1 个，2 倍屏取 1 个，3 倍屏取 2 个。按下时保留分隔线。列表行的高亮停在行内。默认实底的树节点向上延伸一条线的高度，与上一行底线重合。树的首个可见节点保持原高，筛选或收展后重新判断。点击范围、层级缩进和 Android 波纹都不随高亮扩大。透明或自定义底色仅着色一次。
 
 本次 [mio-native-ripple](../uni_modules/mio-native-ripple/) 更新了原生接口。使用旧版 Android 自定义基座时，请同步更新完整插件并重建基座或安装包。可在仓库运行 `npm run ripple:test:android -- <设备序列号>`，用 [Kotlin 系统按钮](../scripts/mio-tests/ripple-android.kt) 与 UTS 涟漪对比。测试需要解锁的 Android 8.0+ 设备或模拟器、Android SDK 35+ 和 Build Tools、JDK、Kotlin 以及 HBuilderV 的 UTS 编译器。可用 `HX_APP_ROOT` 指定 HBuilderX 目录，`MIO_RIPPLE_SCREENSHOT` 指定按住时的 PNG 输出路径。测试结束后会移除临时应用。
 

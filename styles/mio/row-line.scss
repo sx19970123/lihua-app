@@ -1,0 +1,13 @@
+@import './theme-press.generated.scss';
+@import './hairline.scss';
+
+.mio-row-line {
+	@include mio-horizontal-hairline;
+	position: absolute;
+	background-color: var(--mio-row-divider-color);
+	pointer-events: none;
+}
+.mio-row-solid { background-color: $press-divider; }
+.mio-row-solid-dark { background-color: $press-divider-dark; }
+.mio-row-tint { background-color: $press-divider-tint; }
+.mio-row-tint-dark { background-color: $press-divider-tint-dark; }

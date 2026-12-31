@@ -26,7 +26,7 @@ type PressFeedbackOptions = {
 	opacity?: number
 	/** 有 mio-ripple 绘制层时，原生不可用可继续播放自绘波纹。 */
 	waves?: boolean
-	/** 自定义原生按压类，优先于行级预设。 */
+	/** 自定义按压类，原生 hover 和行底色共用。 */
 	hoverClass?: () => string
 	/** 原生波纹和底色共用同一轮按压的开始与结束。 */
 	onFeedback?: (phase: 'start' | 'end' | 'cancel') => void
@@ -62,22 +62,24 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 	const tolerance = options.movementTolerance ?? DRAG_SLOP
 	const disabled = computed(() => options.disabled?.() === true)
 	const hoverClass = computed(() => {
-		// #ifdef APP-ANDROID
+		// Web 行由触点和指针统一驱动，避免切换 hover 时恢复上次的高亮。
+		// #ifdef APP-ANDROID || WEB
 		return 'none'
 		// #endif
-		// #ifndef APP-ANDROID
+		// #ifndef APP-ANDROID || WEB
 		if (disabled.value || options.overlay?.()) return 'none'
 		return options.hoverClass?.() ?? (type === 'row' ? pressClassName(type, theme?.isDark === true) : 'none')
 		// #endif
 	})
-	// 仅透明行使用原生 hover。自带底色的行和卡片将按压类绑在内容下方。
+	// 原生 hover 用抑制类取消，自绘行和卡片由当前按压状态决定底色。
 	const pressedClass = computed(() => {
 		if (type == null || disabled.value) return ''
 		const overlay = type === 'row' && options.overlay?.()
-		// #ifndef APP-ANDROID
+		// #ifndef APP-ANDROID || WEB
 		if (type === 'row' && !overlay) return suppressed.value ? 'mio-pressed-none' : ''
 		// #endif
 		if (!pressed.value) return ''
+		if (type === 'row' && options.hoverClass) return options.hoverClass()
 		const dark = theme?.isDark === true
 		if (type === 'block' || overlay) return pressClassName('block', prefersLightFeedback(dark, options.background?.()))
 		return pressClassName(type, dark)
@@ -219,7 +221,7 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 	onBeforeUnmount(reset)
 
 	return {
-		start, move, end, cancel, cancelTouch, pressed, suppressed, pressedClass,
+		start, move, end, cancel, cancelTouch, reset, pressed, suppressed, pressedClass,
 		hoverClass, hoverStayTime: MIO_HOVER_STAY_MS, rippleEl, layerId, waves,
 		// #ifdef APP-ANDROID
 		clearWaves

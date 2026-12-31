@@ -16,6 +16,7 @@ export function createRefreshRequest(props: Pick<MioRefreshScrollProps, 'refresh
 	// 阈值可以在手指停住时改变。提示与插槽始终读取同一份进度。
 	const phase = computed<RefreshPhase>(() => requestPhase.value ?? (progress.value >= 1 ? 'ready' : 'pulling'))
 	const canRefresh = computed(() => typeof props.refresh === 'function' && (props.refresherEnabled ?? true))
+	const canPull = computed(() => canRefresh.value && loadState.value !== 'loading')
 	const canLoad = computed(() => typeof props.loadMore === 'function')
 	const footerStatus = computed<LoadMoreStatus>(() => props.hasMore ? loadState.value : 'complete')
 	let reachedThreshold = false
@@ -52,10 +53,10 @@ export function createRefreshRequest(props: Pick<MioRefreshScrollProps, 'refresh
 		resetPull()
 	}
 
-	watch(canRefresh, (enabled: boolean) => {
+	const stopRefresh = watch(canRefresh, (enabled: boolean) => {
 		if (!enabled) resetRefresh()
 	}, { flush: 'sync' })
-	watch(canLoad, (enabled: boolean) => {
+	const stopLoad = watch(canLoad, (enabled: boolean) => {
 		if (!enabled) resetLoad()
 	}, { flush: 'sync' })
 
@@ -68,12 +69,14 @@ export function createRefreshRequest(props: Pick<MioRefreshScrollProps, 'refresh
 	// 忽略卸载后返回的结果。
 	function disposeRequest() {
 		disposed = true
+		stopRefresh()
+		stopLoad()
 		resetSource()
 	}
 
 	// 每次下拉首次达到刷新阈值时触发反馈。
 	function pullTo(dy: number) {
-		if (disposed || !canRefresh.value || refreshing.value || loadState.value === 'loading') return
+		if (disposed || !canPull.value || refreshing.value) return
 		distance.value = Number.isFinite(dy) ? Math.max(0, dy) : 0
 		requestPhase.value = null
 		if (!reachedThreshold && progress.value >= 1) {
@@ -89,7 +92,7 @@ export function createRefreshRequest(props: Pick<MioRefreshScrollProps, 'refresh
 	// 刷新成功时允许重新加载，失败时保留原页脚状态。
 	async function onRefresh() {
 		const request = props.refresh
-		if (disposed || !canRefresh.value || request == null || refreshing.value || loadState.value === 'loading') return
+		if (disposed || !canPull.value || request == null || refreshing.value) return
 		const id = ++refreshVersion
 		refreshing.value = true
 		requestPhase.value = 'loading'
@@ -142,7 +145,7 @@ export function createRefreshRequest(props: Pick<MioRefreshScrollProps, 'refresh
 	}
 
 	return {
-		phase, result, loadState, distance, refreshing, progress, canRefresh, canLoad, footerStatus,
+		phase, result, distance, refreshing, progress, canRefresh, canPull, canLoad, footerStatus,
 		resetPull, resetSource, disposeRequest, pullTo, onPulling, onRefresh, loadNext, retry, onReachBottom
 	}
 }

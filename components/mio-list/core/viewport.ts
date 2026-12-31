@@ -1,8 +1,8 @@
-import { computed, effectScope, getCurrentInstance, nextTick, onBeforeUnmount, ref, shallowRef, watch, type ComputedRef } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, shallowRef, watch, type ComputedRef } from 'vue'
 import { createRefreshRequest } from '@/shared/mio/refresh-request'
 import { REFRESH_HEADER_HEIGHT, REFRESH_THRESHOLD, useRefreshFeedback } from '@/shared/mio/refresh-feedback'
 import type { MioListKey, MioListProps } from '../types'
-import type { ListRow } from './rows'
+import { listKey, type ListRow } from './rows'
 // #ifdef WEB
 import { useWebPull } from '@/shared/mio/refresh-web'
 import { createWebJump } from './web'
@@ -19,7 +19,8 @@ function pixels(value: number | undefined, fallback = 0) {
 }
 
 /** 虚拟列表共用刷新和分页请求，滚动、回收由各端的单个视口负责。 */
-export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<boolean>, rows: ComputedRef<ListRow<T>[]>) {
+export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<boolean>, rows: ComputedRef<ListRow<T>[]>,
+	surface: ComputedRef<Record<string, string | number>>) {
 	const prefix = 'mio-list-' + ++sequence + '-'
 	const viewport = shallowRef<UniElement | null>(null)
 	const scrollTop = ref(pixels(props.scrollTop))
@@ -29,7 +30,7 @@ export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<b
 	const { onReady, readHeader, essential } = useRefreshFeedback(() => request.value)
 	const refreshing = computed(() => request.value?.refreshing.value ?? false)
 	const canRefresh = computed(() => request.value?.canRefresh.value ?? false)
-	const canPull = computed(() => canRefresh.value && request.value?.loadState.value !== 'loading')
+	const canPull = computed(() => request.value?.canPull.value ?? false)
 	const canLoad = computed(() => request.value?.canLoad.value ?? false)
 	const status = computed(() => request.value?.footerStatus.value ?? 'idle')
 	let current = 0
@@ -46,7 +47,10 @@ export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<b
 	const triggered = refreshing
 	// #endif
 	// #ifdef MP-WEIXIN
-	const mp = useWeixinWindow(getCurrentInstance()?.proxy ?? null, active, rows, prefix, setTop)
+	// 同轮改变滚动位置和视口尺寸时，仍按最新布局量测。
+	const layout = computed(() => [surface.value, props.rootClass, props.title, props.footer, canLoad.value])
+	const controls = computed(() => ({ layout: layout.value, top: scrollTop.value, threshold: threshold.value, status: status.value }))
+	const mp = useWeixinWindow(getCurrentInstance()?.proxy ?? null, active, rows, prefix, setTop, controls)
 	const cells = mp.cells
 	const range = mp.range
 	const probe = mp.probe
@@ -106,43 +110,35 @@ export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<b
 		} else scrollTop.value = top
 	}
 
-	/** 首次启用或换源时同时重置触底状态和动态高度缓存。 */
-	function reset() {
-		request.value?.resetSource()
-		// #ifdef WEB
-		pull.interrupt()
-		// #endif
-		const top = pixels(props.scrollTop)
-		setTop(top)
-		// #ifdef MP-WEIXIN
-		mp.reset(top)
-		// #endif
-	}
-
-	// 请求只在虚拟模式存在。切回普通列表时停止监听，旧响应不能更新下一轮。
-	watch(active, (enabled, _, cleanup) => {
-		if (!enabled) return
-		const scope = effectScope()
-		scope.run(() => {
-			request.value = createRefreshRequest(props, () => REFRESH_THRESHOLD, undefined, onReady)
-			watch(() => props.sourceKey, reset)
-			watch(() => props.scrollTop, value => {
-				const top = pixels(value)
-				setTop(top)
-				// #ifdef MP-WEIXIN
-				mp.scroll(top)
-				// #endif
-			})
-		})
-		reset()
-		cleanup(() => {
+	// 普通分组不订阅视口参数。只在虚拟列表需要下拉或分页时持有请求状态。
+	watch(() => active.value ? {
+		source: props.sourceKey, top: pixels(props.scrollTop), requests: !!(props.refresh || props.loadMore)
+	} : null, (next, old) => {
+		if (next?.requests) {
+			request.value ??= createRefreshRequest(props, () => REFRESH_THRESHOLD, undefined, onReady)
+		} else if (request.value) {
+			request.value.disposeRequest()
+			request.value = null
+		}
+		if (!next) {
+			if (!old) return
 			interrupt()
 			cancelPull()
-			scope.stop()
-			request.value?.disposeRequest()
-			request.value = null
 			current = 0
-		})
+			return
+		}
+		const reset = !old || next.source !== old.source
+		if (reset) {
+			request.value?.resetSource()
+			// #ifdef WEB
+			pull.interrupt()
+			// #endif
+		} else if (next.top === old.top) return
+		setTop(next.top)
+		// #ifdef MP-WEIXIN
+		if (reset) mp.reset(next.top)
+		else mp.scroll(next.top)
+		// #endif
 	}, { immediate: true })
 
 	/** 记录滚动位置不触发逐帧渲染。 */
@@ -176,7 +172,9 @@ export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<b
 
 	/** 根据当前数组定位，换序后不会沿用旧下标。 */
 	function scrollToKey(key: MioListKey) {
-		return active.value && scrollToIndex(rows.value.findIndex(row => row.value === key))
+		if (!active.value) return false
+		const id = listKey(key)
+		return scrollToIndex(rows.value.findIndex(row => row.key === id))
 	}
 
 	/** 加载失败后等待用户主动重试。 */
@@ -192,6 +190,7 @@ export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<b
 
 	onBeforeUnmount(() => {
 		interrupt()
+		request.value?.disposeRequest()
 		// #ifdef MP-WEIXIN
 		mp.dispose()
 		// #endif

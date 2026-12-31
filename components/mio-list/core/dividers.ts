@@ -1,4 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, shallowReactive, shallowRef, watch, type ComputedRef, type ShallowRef, type Slots } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, onUpdated, shallowReactive, shallowRef, watch, type ComputedRef, type ShallowRef } from 'vue'
 import type { ListContext, ListLine } from '@/shared/mio/list-context'
 import type { ListRow } from './rows'
 
@@ -10,18 +10,18 @@ interface DividerOptions {
 	prefix: string
 	getRows(): ListRow<unknown>[]
 	sourceKey(): string | number | undefined
-	slots: Slots
 }
 
 type Press = { position?: number, cancel: () => void }
 
+// 首尾样式由同级选择器决定的行无需登记，也不需要逐行的响应式状态。
+const direct: ListLine = { first: false, direct: true }
+
 /** 只登记已挂载的行，换序时仅更新分组边界。 */
-export function useListDividers({ variant, background, dataMode, virtual, prefix, getRows, sourceKey, slots }: DividerOptions) {
+export function useListDividers({ variant, background, dataMode, virtual, prefix, getRows, sourceKey }: DividerOptions) {
 	const content = shallowRef<UniElement | null>(null)
 	const lines = new Map<UniElement | ListLine, ListLine>()
 	const presses = new Map<ListLine, Press>()
-	const explicitCount = shallowRef(0)
-	const hasExplicitDivider = computed(() => explicitCount.value > 0)
 	const firstId = prefix + '0'
 	let mounted = false
 	let scheduled = false
@@ -79,7 +79,7 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 			presses.delete(line)
 			return
 		}
-		if (!dataMode.value || line.direct) return
+		if (!dataMode.value) return
 		const press: Press = { cancel }
 		// #ifdef MP-WEIXIN
 		// 微信以窗口位置复用插槽。混排时行序号不能当作数据下标。
@@ -105,23 +105,14 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 	}
 
 	/** 在行的生命周期中登记和清理，无须为全量数据创建分隔线状态。 */
-	function useLine(row: ShallowRef<UniElement | null>, explicit: () => boolean) {
-		// 内置只读文本行直接按下标绘制，沿用同一份行偏好。
-		if (dataMode.value && !slots.item) return
-		// 默认关线时仍可单行开启。只计已挂载的显式顶线，换序不依赖登记顺序。
-		watch(explicit, (enabled, _, cleanup) => {
-			if (!enabled) return
-			explicitCount.value++
-			cleanup(() => { explicitCount.value-- })
-		}, { immediate: true })
-		const line = shallowReactive<ListLine>({ first: false })
+	function useLine(row: ShallowRef<UniElement | null>) {
 		// #ifdef WEB
-		if (!virtual.value) line.direct = true
+		if (!virtual.value) return direct
 		// #endif
 		// #ifdef MP-WEIXIN
-		if (!dataMode.value) line.direct = true
+		if (!dataMode.value) return direct
 		// #endif
-		if (line.direct) return line
+		const line = shallowReactive<ListLine>({ first: false })
 		let key: UniElement | ListLine
 		onMounted(() => {
 			// #ifdef APP
@@ -148,13 +139,6 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 		return line
 	}
 
-	// #ifdef MP-WEIXIN
-	/** 缺失或重复的业务键按位置兜底，需再核对原数据。 */
-	function replaced(old: ListRow<unknown> | undefined, row: ListRow<unknown> | undefined) {
-		return row?.key !== old?.key || (row?.key.startsWith('i') && row.item !== old?.item)
-	}
-	// #endif
-
 	// 微信会在原位置投影新数据。优先只核对按住的位置，混排时才核对原窗口。
 	watch([getRows, () => virtual.value ? sourceKey() : undefined], ([current, source], [previous, oldSource]) => {
 		// 不同数据源可能使用相同的业务键。
@@ -163,9 +147,9 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 		let changed: boolean | undefined
 		for (const { position, cancel } of presses.values()) {
 			if (position == null) {
-				changed ??= previous.some((row, index) => replaced(row, current[index]))
+				changed ??= previous.some((row, index) => row.key !== current[index]?.key)
 				if (changed) cancel()
-			} else if (replaced(previous[position], current[position])) cancel()
+			} else if (previous[position]?.key !== current[position]?.key) cancel()
 		}
 		if (current[0]?.index === previous[0]?.index) return
 		syncLines()
@@ -184,6 +168,6 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 	// #ifdef APP
 	onUpdated(() => { if (!virtual.value) syncLines() })
 	// #endif
-	const group: ListContext = { variant, virtual, background, hasExplicitDivider, useLine, track, recycle, reuse }
+	const group: ListContext = { variant, virtual, background, useLine, track, recycle, reuse }
 	return { content, group }
 }

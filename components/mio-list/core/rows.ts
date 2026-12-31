@@ -2,8 +2,27 @@ import type { MioListProps, MioListKey, MioListItemSlot } from '../types'
 
 export interface ListRow<T> extends MioListItemSlot<T> {
 	key: string
-	value: MioListKey | undefined
 	type: number
+}
+
+/** 数字键、字符串键与位置兜底键互不相撞。 */
+export function listKey(value: MioListKey) {
+	return typeof value === 'number' ? 'n' + value : 's' + value
+}
+
+const identities = new WeakMap<object, number>()
+let sequence = 0
+
+/** 同一位置换成另一个无稳定键的对象时，旧行的按压和实测高度不能沿用。 */
+function fallbackKey(item: unknown, index: number) {
+	const prefix = 'i' + index + '-'
+	if (item == null || typeof item !== 'object') return prefix + typeof item + String(item)
+	let id = identities.get(item)
+	if (id == null) {
+		id = ++sequence
+		identities.set(item, id)
+	}
+	return prefix + id
 }
 
 /** 支持字段名、取值函数和原始值列表，保留 0 和空字符串。 */
@@ -23,14 +42,22 @@ export function listRows<T>(props: MioListProps<T>): ListRow<T>[] {
 	if (!items?.length) return []
 	const seen = new Set<string>()
 	const getKey = props.itemKey
-	const getType = props.itemType
+	// #ifndef MP-WEIXIN
+	const getType = props.virtual === true ? props.itemType : undefined
+	// #endif
 	return items.map((item, index) => {
 		const value = resolveKey(item, index, getKey)
-		const id = typeof value === 'number' ? 'n' + value : 's' + value
-		const key = value == null || seen.has(id) ? 'i' + index : id
-		seen.add(key)
-		const type = getType?.(item, index) ?? 0
-		return { key, value, item, index, type: Number.isSafeInteger(type) && type >= 0 ? type : 0 }
+		let key = value == null ? '' : listKey(value)
+		if (!key || seen.has(key)) key = fallbackKey(item, index)
+		else seen.add(key)
+		let type = 0
+		// #ifndef MP-WEIXIN
+		if (getType) {
+			const result = getType(item, index)
+			if (Number.isSafeInteger(result) && result >= 0) type = result
+		}
+		// #endif
+		return { key, item, index, type }
 	})
 }
 

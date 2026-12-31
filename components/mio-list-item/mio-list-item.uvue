@@ -1,6 +1,6 @@
 <template>
 	<view ref="row" class="mio-list-item" :class="[groupCorners, props.rootClass, overlay ? '' : pressedClass, {
-		'mio-row-hover': nativeExtension, 'mio-list-item-card': card,
+		'mio-list-item-card': card,
 		'mio-list-item-auto': !host && line?.direct && props.divider !== true, 'mio-list-item-trigger': !!host,
 		'mio-list-item-top': top, 'mio-list-item-disabled': disabled
 	}]" :style="resolvedRootStyle" :hover-class="hoverClass" :hover-stay-time="hoverStayTime"
@@ -9,7 +9,6 @@
 		@pointerleave="press.pointerChange" @pointercancel="press.pointerChange"
 		<!-- #endif -->
 		@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch" @click="onClick">
-		<view v-if="flushTop" class="mio-row-line mio-row-flush" />
 		<!-- #ifdef APP-ANDROID -->
 		<view v-if="hover && !disabled && !essential" class="mio-drawable-ripple-layer mio-list-item-feedback"
 			:class="[groupCorners, overlay ? overlayClass : '']" :style="feedbackStyle">
@@ -109,12 +108,10 @@
 	const copy = !group && inject(MIO_ROW_COPY, false)
 	const row = shallowRef<UniElement | null>(null)
 	const host = registerPreviewRow(group, props, previewDivider)
-	const line = group?.useLine(host?.anchor ?? row, () => props.divider === true)
+	const line = group?.useLine(host?.anchor ?? row)
 	const config = useMioComponentConfig('listItem')
 	const hover = computed(() => !copy && !host?.active.value && (props.hover ?? config.get('hover') ?? !host))
-	const defaultDivider = computed(() => config.get('divider') ?? true)
-	const divider = computed(() => !copy && (props.divider ?? (!line?.first && defaultDivider.value)))
-	const groupedLines = computed(() => defaultDivider.value || group?.hasExplicitDivider.value === true)
+	const divider = computed(() => !copy && (props.divider ?? (!line?.first && config.get('divider') !== false)))
 	const essential = computed(() => (props.motion ?? config.get('motion')) === 'essential')
 	const vertical = computed(() => props.layout === 'vertical')
 	const top = computed(() => props.align === 'top')
@@ -124,9 +121,6 @@
 		: props.arrowDirection === 'up' || props.arrowDirection === 'down' ? 'chevron-down' : 'chevron-right')
 
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
-	// 只在行间遮住上一行延伸的半像素，首行与内置只读行无需补色。
-	const flushTop = computed(() => !host && group != null && line != null && !line.first && !divider.value && groupedLines.value &&
-		!group.background.value && !props.rootClass && !surfaceBackground(resolvedRootStyle.value))
 	// 行底色和反馈层共用分组轮廓，只有反馈层裁剪波纹。
 	const card = computed(() => !host && line != null && group?.variant.value === 'card' && !group.virtual.value)
 	// #ifdef APP
@@ -144,15 +138,15 @@
 	// #endif
 	const press = useRowPress({
 		dividerSide: group ? 'top' : undefined,
-		hasTopDivider: () => divider.value, hasBottomDivider: () => !line?.last && groupedLines.value,
+		hasTopDivider: () => divider.value,
 		disabled: () => props.disabled === true, hover: () => hover.value,
 		essential: () => essential.value, waves: true,
 		background: () => surfaceBackground(resolvedRootStyle.value) ?? group?.background.value
 			?? (props.rootClass ? 'transparent' : undefined),
-		overlay: () => flushTop.value || !!props.rootClass || props.rootStyle != null || !!slots.action,
+		overlay: () => !!props.rootClass || props.rootStyle != null || !!slots.action,
 		track: line && group && !line.direct ? cancel => group.track(line, cancel) : undefined
 	})
-	const { lineColor, nativeExtension, overlay, overlayClass, hoverClass, hoverStayTime, pressedClass,
+	const { lineColor, overlay, overlayClass, hoverClass, hoverStayTime, pressedClass,
 		rippleEl, waves, move, end, cancelTouch } = press
 
 	/** 外部类的圆角在按下时读取，列表挂载和滚动时无需逐行查询。 */
@@ -210,12 +204,6 @@
 		overflow: visible;
 	}
 	.mio-list-item-feedback { overflow: hidden; }
-	.mio-row-flush {
-		top: 0;
-		left: 0;
-		right: 0;
-		background-color: var(--mio-emphasis-bg);
-	}
 	/* #ifdef APP */
 	.mio-list-item-first {
 		border-top-left-radius: var(--mio-list-radius);
@@ -234,20 +222,19 @@
 	.mio-list-item-line-full { right: 0; }
 	/* #ifdef WEB || MP-WEIXIN */
 	/* 同级插槽允许换序，首行只由当前顺序决定。 */
-	.mio-list-item { --mio-row-line-height: 1px; --mio-row-inset: #{$mio-hairline}; --mio-row-extension: 1px; }
+	.mio-list-item { --mio-row-line-height: 1px; --mio-row-inset: #{$mio-hairline}; }
 	.mio-list-item-card:first-child {
 		border-top-left-radius: var(--mio-list-radius);
 		border-top-right-radius: var(--mio-list-radius);
 	}
 	.mio-list-item-card:last-child {
-		--mio-row-extension: 0px;
 		border-bottom-left-radius: var(--mio-list-radius);
 		border-bottom-right-radius: var(--mio-list-radius);
 	}
 	.mio-list-item-feedback { border-radius: inherit; }
 	.mio-list-item-trigger { --mio-row-line-height: var(--mio-trigger-line-height, 1px); }
 	.mio-list-item-auto:first-child { --mio-row-line-height: 0px; --mio-row-inset: 0px; }
-	.mio-list-item-line, .mio-list-item-slot-line, .mio-row-flush { height: var(--mio-row-line-height); }
+	.mio-list-item-line, .mio-list-item-slot-line { height: var(--mio-row-line-height); }
 	/* #endif */
 
 	.mio-list-item-slot-line {

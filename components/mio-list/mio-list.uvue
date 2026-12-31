@@ -34,7 +34,10 @@
 				<list-item v-for="cell in cells" :key="cell.key" :id="prefix + cell.index" :type="cell.type" class="mio-list-cell mio-overflow-visible">
 				<!-- #endif -->
 					<slot name="item" :item="cell.item" :index="cell.index">
-						<mio-list-item :title="listLabel(cell.item)" :hover="false" :divider="cell.index === 0 ? false : undefined" />
+						<view class="mio-list-label">
+							<view v-if="cell.index > 0 && labelLine" class="mio-row-line" :class="labelColor" :style="labelLine" />
+							<text class="mio-list-text mio-t-lg mio-c-emphasis">{{ listLabel(cell.item) }}</text>
+						</view>
 					</slot>
 				<!-- #ifndef MP-WEIXIN -->
 				</list-item>
@@ -70,7 +73,10 @@
 				<!-- #endif -->
 			>
 				<slot name="item" :item="cell.item" :index="cell.index">
-					<mio-list-item :title="listLabel(cell.item)" :hover="false" :divider="cell.index === 0 ? false : undefined" />
+					<view class="mio-list-label">
+						<view v-if="cell.index > 0 && labelLine" class="mio-row-line" :class="labelColor" :style="labelLine" />
+						<text class="mio-list-text mio-t-lg mio-c-emphasis">{{ listLabel(cell.item) }}</text>
+					</view>
 				</slot>
 			</template>
 			<!-- #ifdef WEB -->
@@ -87,8 +93,9 @@
 
 <script setup lang="ts" generic="T">
 	import { surfaceBackground } from '@/utils/mio/components/style'
-	import { useRowSurfaceStyle } from '@/utils/mio/components/row-press'
-	import { MIO_RADIUS } from '@/utils/mio/tokens'
+	import { rowLineColor, useRowSurfaceStyle } from '@/utils/mio/components/row-press'
+	import { MIO_GAP_LG, MIO_RADIUS } from '@/utils/mio/tokens'
+	import { useMioTheme } from '@/utils/mio/theme'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { MIO_LIST } from '@/shared/mio/list-context'
 	import RefreshHeader from '@/shared/mio/refresh-header.uvue'
@@ -133,6 +140,15 @@
 	})
 	const background = computed(() => surfaceBackground(resolvedRootStyle.value) ??
 		(variant.value === 'transparent' || props.rootClass ? 'transparent' : undefined))
+	// 默认只读行共享一份分隔线样式，不创建交互行及其手势监听。
+	const itemConfig = useMioComponentConfig('listItem')
+	const labelColor = computed(() => rowLineColor(useMioTheme().isDark, background.value))
+	const labelLine = computed(() => {
+		if (itemConfig.get('divider') === false) return
+		const inset = itemConfig.get('dividerInset')
+		const left = inset != null && Number.isFinite(inset) && inset >= 0 ? inset : MIO_GAP_LG
+		return { top: '0px', left: left + 'px', right: (variant.value === 'plain' ? 0 : MIO_GAP_LG) + 'px' }
+	})
 	const fixedHeight = computed(() => resolvedRootStyle.value.height != null)
 	const dataMode = computed(() => Array.isArray(props.items))
 	const virtual = computed(() => dataMode.value && props.virtual === true)
@@ -146,9 +162,9 @@
 		// #ifdef MP-WEIXIN
 		range, probe
 		// #endif
-	} = useListViewport(props, virtual, rows)
+	} = useListViewport(props, virtual, rows, resolvedRootStyle)
 	const { content, group } = useListDividers({
-		variant, background, dataMode, virtual, prefix, slots, sourceKey: () => props.sourceKey,
+		variant, background, dataMode, virtual, prefix, sourceKey: () => props.sourceKey,
 		getRows: () => virtual.value ? cells.value : rows.value
 	})
 	provide(MIO_LIST, group)
@@ -170,6 +186,7 @@
 <style lang="scss">
 	@import '@/styles/mio/typography.scss';
 	@import '@/styles/mio/overflow-visible.scss';
+	@import '@/styles/mio/row-line.scss';
 
 	.mio-list { flex-direction: column; min-width: 0; }
 	.mio-list-fill { flex: 1; min-height: 0; }
@@ -187,6 +204,15 @@
 	.mio-list-card { background-color: var(--mio-emphasis-bg); border-radius: var(--mio-radius); }
 	.mio-list-plain { background-color: var(--mio-emphasis-bg); }
 	.mio-list-transparent { background-color: transparent; }
+	.mio-list-label {
+		position: relative;
+		min-height: var(--mio-row-height);
+		padding: var(--mio-gap-md) var(--mio-gap-lg);
+		justify-content: center;
+	}
+	/* #ifdef WEB || MP-WEIXIN */
+	.mio-list-text { word-break: break-all; }
+	/* #endif */
 	.mio-list-viewport { flex: 1; min-height: 0; }
 	.mio-list-rounded-viewport { border-radius: var(--mio-list-radius); overflow: hidden; }
 	.mio-list-refresher { width: 100%; }

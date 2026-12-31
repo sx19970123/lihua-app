@@ -119,11 +119,10 @@
 	})
 	const request = createRefreshRequest(props, () => threshold.value, scheduleBottom, onReady)
 	const {
-		phase, result, loadState, distance, refreshing, progress, canRefresh, canLoad, footerStatus,
+		phase, result, distance, refreshing, progress, canRefresh, canPull, canLoad, footerStatus,
 		resetPull, resetSource, disposeRequest, onPulling: recordPull, onRefresh, loadNext, retry, onReachBottom
 	} = request
 
-	const canPull = computed(() => canRefresh.value && loadState.value !== 'loading')
 	// #ifdef WEB
 	const webPull = useWebPull(canPull, { request: () => request, height: () => headerHeight.value, essential })
 	const { enabled: refreshEnabled, triggered, onPulling, contentStyle, headerStyle } = webPull
@@ -153,11 +152,13 @@
 	const sheetContentStyle = computed(() => {
 		const list = host?.listStyle.value
 		// #ifdef WEB
-		const pull = contentStyle?.value
+		// #ifdef VUE3-VAPOR
+		const pull = contentStyle.value
 		if (list == null) return pull
 		if (pull?.transform && pull.transform !== 'none') {
 			return { ...list, transform: (list.transform ?? '') + ' ' + pull.transform }
 		}
+		// #endif
 		// #endif
 		return list
 	})

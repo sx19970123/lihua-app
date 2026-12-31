@@ -1,22 +1,9 @@
 @import './drawable-ripple.scss';
-@import './theme-press.generated.scss';
-@import './hairline.scss';
+@import './row-line.scss';
 
-.mio-row-line {
-	@include mio-horizontal-hairline;
-	position: absolute;
-	background-color: var(--mio-row-divider-color);
-	pointer-events: none;
-}
-.mio-row-solid { background-color: $press-divider; }
-.mio-row-solid-dark { background-color: $press-divider-dark; }
-.mio-row-tint { background-color: $press-divider-tint; }
-.mio-row-tint-dark { background-color: $press-divider-tint-dark; }
-
-/* 实底覆盖邻行的线，透底只避开自己的线。 */
+/* Tree 的实底从上方接到前一条底线。透底行只避开自己的分隔线。 */
 /* #ifdef APP */
 .mio-row-extend-top { top: calc(0px - #{$mio-hairline-size}); }
-.mio-row-extend-bottom { bottom: calc(0px - #{$mio-hairline-size}); }
 .mio-row-inset-top { top: $mio-hairline-size; }
 .mio-row-inset-bottom { bottom: $mio-hairline-size; }
 /* #endif */
@@ -27,26 +14,8 @@
 	top: -1px;
 	mask-image: linear-gradient(to bottom, transparent $mio-hairline-cut, black $mio-hairline-cut);
 }
-.mio-row-extend-bottom {
-	/* 末行没有下一条顶线，延伸量为零时保留整个下圆角。 */
-	$cut: calc(var(--mio-row-extension, 1px) - #{$mio-hairline});
-	bottom: calc(0px - var(--mio-row-extension, 1px));
-	mask-image: linear-gradient(to top, transparent $cut, black $cut);
-}
 .mio-row-inset-top { clip-path: inset(var(--mio-row-inset, #{$mio-hairline}) 0 0); }
 .mio-row-inset-bottom { clip-path: inset(0 0 $mio-hairline); }
-/* 顶线行的原生 hover 只在有下边界时延伸。 */
-.mio-row-hover.mio-row-solid::after, .mio-row-hover.mio-row-solid-dark::after {
-	content: '';
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: -1px;
-	height: var(--mio-row-extension, 1px);
-	mask-image: linear-gradient(to top, transparent $mio-hairline-cut, black $mio-hairline-cut);
-	background-color: inherit;
-	pointer-events: none;
-}
 /* #endif */
 
 /* 取消类需在行底色之后，确保滑动后原生 hover 立即变透明。 */

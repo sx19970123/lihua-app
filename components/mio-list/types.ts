@@ -20,7 +20,7 @@ export interface MioListProps<T = unknown> {
 	items?: readonly T[]
 	/** 唯一标识字段或取值函数。默认读取 id，其次 key。 */
 	itemKey?: string | ((item: T, index: number) => MioListKey)
-	/** 不同布局可指定不同的原生复用类型，默认 0。 */
+	/** App 和 Web 虚拟列表按布局选择复用类型，默认 0。仅用于取值。 */
 	itemType?: (item: T, index: number) => number
 	/** 数据模式下开启动态高度虚拟滚动，需要有界的视口。 */
 	virtual?: boolean

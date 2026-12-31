@@ -79,5 +79,5 @@ export function createHeightIndex() {
 		return { start, end, before: offset(start), after: total - offset(end) }
 	}
 
-	return { replace, measure, offset, indexAt, range }
+	return { get rows() { return keys }, replace, measure, offset, indexAt, range }
 }

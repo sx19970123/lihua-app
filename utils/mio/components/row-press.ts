@@ -24,6 +24,12 @@ export function useRowSurfaceStyle(style: () => StyleValue) {
 	})
 }
 
+/** 只读文本与交互行共用分隔线颜色，透明底按当前表面选色。 */
+export function rowLineColor(dark: boolean, background?: string) {
+	if (!background) return dark ? 'mio-row-solid-dark' : 'mio-row-solid'
+	return prefersLightFeedback(dark, background) ? 'mio-row-tint-dark' : 'mio-row-tint'
+}
+
 interface RowPressOptions {
 	/** 分组行的线位于本行哪一侧。省略时沿用普通 row 反馈。 */
 	dividerSide?: 'top' | 'bottom'
@@ -45,37 +51,27 @@ export function useRowPress(options: RowPressOptions) {
 	const { dividerSide, disabled, background, track } = options
 	const top = dividerSide === 'top'
 	const ownLine = top ? options.hasTopDivider : options.hasBottomDivider
-	const adjacentLine = top ? options.hasBottomDivider : options.hasTopDivider
 	const theme = useMioTheme()
 	const hover = () => options.hover?.() !== false
 	const tint = computed(() => !!dividerSide && !!background?.())
-	const lineColor = computed(() => {
-		if (!dividerSide) return ''
-		if (!tint.value) return theme.isDark ? 'mio-row-solid-dark' : 'mio-row-solid'
-		return prefersLightFeedback(theme.isDark, background?.()) ? 'mio-row-tint-dark' : 'mio-row-tint'
-	})
+	const lineColor = computed(() => dividerSide ? rowLineColor(theme.isDark, background?.()) : '')
 	const overlay = computed(() => {
 		if (!hover()) return false
-		// App 原生 hover 只能填充触区。Web 和微信的顶线行可由伪元素延伸底边。
+		// App 分组行只裁剪反馈层，内容和控件可以越出行边界。
 		// #ifdef APP
 		if (dividerSide) return true
 		// #endif
 		return dividerSide === 'bottom' || tint.value || options.overlay?.() === true
 	})
 	const press = usePressFeedback({
-		type: 'row', waves: options.waves, disabled, background,
+		// 行的禁用在下方同步处理，触摸、鼠标和波纹一次清理。
+		type: 'row', waves: options.waves, background,
 		overlay: () => overlay.value,
 		hoverClass: dividerSide && (() => lineColor.value),
 		onFeedback: track && (phase => track(phase === 'start' ? reset : undefined))
 	})
-	const hoverClass = computed(() => hover() ? press.hoverClass.value : 'none')
-	const nativeExtension = computed(() => top && hoverClass.value !== 'none' && adjacentLine?.() !== false)
-	const pressedClass = computed(() => {
-		if (!hover()) return ''
-		// 原生 hover 沿用滚动抑制类。独立层直接复用线色，波纹启动时 pressed 保持为 false。
-		if (!dividerSide || !overlay.value) return press.pressedClass.value
-		return press.pressed.value && !disabled() ? lineColor.value : ''
-	})
+	const hoverClass = computed(() => hover() && !disabled() ? press.hoverClass.value : 'none')
+	const pressedClass = computed(() => hover() && !disabled() ? press.pressedClass.value : '')
 	const overlayClass = computed(() => {
 		const color = pressedClass.value
 		if (!color || !dividerSide || !overlay.value) return color
@@ -84,8 +80,7 @@ export function useRowPress(options: RowPressOptions) {
 			if (ownLine?.() === false) return color
 			return [color, top ? 'mio-row-inset-top' : 'mio-row-inset-bottom']
 		}
-		if (adjacentLine?.() === false) return color
-		return [color, top ? 'mio-row-extend-bottom' : 'mio-row-extend-top']
+		return top || options.hasTopDivider?.() === false ? color : [color, 'mio-row-extend-top']
 	})
 	let locked = false
 
@@ -94,15 +89,12 @@ export function useRowPress(options: RowPressOptions) {
 		// #ifdef WEB
 		cancelPointer()
 		// #endif
-		press.cancel()
-		// #ifdef APP-ANDROID
-		press.clearWaves()
-		// #endif
+		press.reset()
 	}
-	watch(disabled, value => {
-		if (value) reset()
+	// 任一反馈条件变化就中断旧触点。禁用期间已清空，重新启用时无需再取消。
+	watch([disabled, hover, () => options.essential?.()], (_, [wasDisabled]) => {
+		if (!wasDisabled) reset()
 	}, { flush: 'sync' })
-	if (options.essential || options.hover) watch([() => options.essential?.(), hover], reset)
 
 	/** 清掉旧行的反馈类，回收中途取消的点击仍须等下一次按下才可提交。 */
 	function reuse() {
@@ -114,6 +106,7 @@ export function useRowPress(options: RowPressOptions) {
 	/** 关闭反馈只影响绘制，禁用时开始的操作在松手前解锁也不能生效。 */
 	function start(event: UniTouchEvent, key?: string) {
 		locked = disabled()
+		if (locked) return false
 		const accepted = press.start(event, !hover() || options.essential?.() ? false : key)
 		return accepted && hover()
 	}
@@ -128,19 +121,18 @@ export function useRowPress(options: RowPressOptions) {
 		locked = disabled()
 		press.suppressed.value = false
 		if (locked) return false
-		// 自绘层禁用了原生 hover-class，鼠标与笔也要显式驱动它。
-		press.pressed.value = overlay.value
+		press.pressed.value = hover()
 		track?.(reset)
 		return true
 	}, cancelled => {
-		if (cancelled) locked = true
+		if (cancelled) press.suppressed.value = true
 		press.pressed.value = false
 		track?.()
 	})
 	// #endif
 
 	return {
-		...press, start, canClick, reset, reuse, lineColor, nativeExtension, overlay, hoverClass, pressedClass, overlayClass,
+		...press, start, canClick, reset, reuse, lineColor, overlay, hoverClass, pressedClass, overlayClass,
 		// #ifdef WEB
 		pointerDown, pointerChange
 		// #endif
