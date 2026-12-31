@@ -23,7 +23,7 @@ async function setup(t, props = {}, targets) {
     t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
     let hide
     const { state, events, unmount, props: input } = await mount(t, 'rate', props, {
-        onPageHide(fn) { hide = fn }, useMioTheme: () => theme
+        onPageHide(fn) { hide = fn }, onPageShow() {}, useMioTheme: () => theme
     }, {}, targets)
     function tap(value) {
         const x = (value - state.scale.value.step / 2) * state.scale.value.cell

@@ -44,6 +44,7 @@
 <script setup lang="ts">
 	// 三级分叉。微信视图层处理横滑拦截，Web 补充鼠标拖动。
 	import IconMotionView from '@/shared/mio/icon-motion/icon-motion.uvue'
+	import { usePageVisibility } from '@/shared/mio/page-hidden'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { darkPalette, lightPalette, interpolateColors, resolveColors } from '@/utils/mio/components/color'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
@@ -85,7 +86,7 @@
 		const fill = Math.max(0, Math.min(1, displayScore.value - index))
 		return { index, fill, clip: { width: fill * scale.value.size + 'px' } }
 	}))
-	onPageHide(reset)
+	watch(usePageVisibility(onPageHide, onPageShow).covered, covered => { if (covered) reset() }, { flush: 'sync' })
 </script>
 
 <!-- #ifdef MP-WEIXIN -->

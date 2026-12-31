@@ -10,10 +10,11 @@
 </template>
 
 <script setup lang="ts">
-	// 第二级，单个图标独立刷新，App/Web 按显示帧调度，小程序共用定时器回退。
+	// 第二级。每个图标独立采样，播放时共用 Motion 帧时钟。
 	import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 	import type { IconName } from '@/components/mio-icon/types'
-	import { createSliderPlayback } from '@/utils/mio/slider-motion'
+	import { clock } from '@/shared/mio/motion/core/clock'
+	import { usePageVisibility } from '@/shared/mio/page-hidden'
 	import { MIO_ICON_XL } from '@/utils/mio/tokens'
 	import { iconTrajectory, restingPose, type IconPose } from './trajectory'
 	import { particlePaths, particleStyle } from './particles'
@@ -42,9 +43,9 @@
 	const boxStyle = computed(() => ({ width: size.value + 'px', height: size.value + 'px' }))
 	const transform = ref('none')
 	const sparks = shallowRef<ReturnType<typeof particleStyle>[]>([])
-	const playback = createSliderPlayback()
+	const { covered } = usePageVisibility(onPageHide, onPageShow)
 	let current = restingPose
-	let hidden = false
+	let unsubscribe: (() => void) | undefined
 
 	/** 只变换主图标，触区和粒子发射点始终在原位。 */
 	function render(pose: IconPose) {
@@ -56,48 +57,51 @@
 				'deg) scale(' + sx.toFixed(4) + ', ' + sy.toFixed(4) + ')'
 	}
 
+	/** 中途接管保留已绘制的姿态，只撤销这个图标的订阅。 */
+	function stop() {
+		unsubscribe?.()
+		unsubscribe = undefined
+	}
+
 	/** 取消待播放的接力和在途粒子，回到无变换状态。 */
 	function reset() {
-		playback.cancel()
+		stop()
 		render(restingPose)
 		if (sparks.value.length) sparks.value = []
 	}
 
 	/** 从上次绘制的姿态开始，主图标和粒子按同一个时钟推进。 */
 	function play(motion: IconMotion | null) {
-		if (motion == null || hidden) {
-			reset()
-			return
-		}
+		if (motion == null || covered.value) return reset()
 		const plan = iconTrajectory(motion, current, !!props.reaction)
 		let pending = plan.launchAt
 		const particles = particlePaths(motion, plan.delay, size.value, props.hasLabel)
 		const end = particles.reduce((ms, path) => Math.max(ms, path.start + path.duration), plan.end)
 		// 预挂载透明图标，接力等待期间只更新主图标。
 		if (particles.length || sparks.value.length) sparks.value = particles.map(path => particleStyle(path, 0))
-		playback.play(elapsed => {
+		const start = clock.now()
+		unsubscribe = clock.subscribe(now => {
+			const elapsed = Math.max(0, now - start)
 			if (pending != null && elapsed >= pending) {
 				pending = null
 				if (motion.id != null) emit('launch', motion.id)
 			}
 			render(plan.sample(elapsed))
 			if (elapsed >= end) {
+				stop()
 				if (particles.length) sparks.value = []
-				return true
+			} else if (particles.length && elapsed > particles[0].start) {
+				sparks.value = particles.map(path => particleStyle(path, elapsed))
 			}
-			if (particles.length > 0 && elapsed > particles[0].start) sparks.value = particles.map(path => particleStyle(path, elapsed))
-			return false
 		})
 	}
 
-	watch([size, () => props.icon], reset)
-	watch(() => props.motion, play)
-	onPageHide(() => {
-		hidden = true
-		reset()
-	})
-	onPageShow(() => { hidden = false })
-	onBeforeUnmount(playback.cancel)
+	watch([size, () => props.icon, covered], reset, { flush: 'sync' })
+	// 同一轮改分先撤销被替换的动作，等各格更新完再一起接续。
+	const command = () => props.motion
+	watch(command, stop)
+	watch(command, play, { flush: 'post' })
+	onBeforeUnmount(stop)
 </script>
 
 <style lang="scss">

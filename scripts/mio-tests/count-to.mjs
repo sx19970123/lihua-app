@@ -254,7 +254,7 @@ test('CountDown 校准直接落位，同一批次恢复滚动时首个改值也�
 test('Stepper 长按每 150ms 接续当前滚字，松手后只完成最后一档，关闭动画立即更新', async t => {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
     t.mock.method(performance, 'now', () => Date.now())
-    const Stepper = await loadComponent(mioSource('components/mio-stepper/mio-stepper.uvue'), { onPageHide() {} })
+    const Stepper = await loadComponent(mioSource('components/mio-stepper/mio-stepper.uvue'), { onPageHide() {}, onPageShow() {} })
     const number = configNode(CountTo, { mode: 'roll', get value() { return stepper.state.readout.value.value } })
     const stepper = configNode(Stepper, { min: 8 }, number.render)
     mountConfigTree(t, stepper.render)

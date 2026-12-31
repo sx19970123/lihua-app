@@ -52,9 +52,10 @@
 
 <script setup lang="ts">
 	// 第三级，触摸共用同一套交互，Web 补充窗口级鼠标松开和失焦处理。
-	import { computed, provide } from 'vue'
+	import { computed, provide, watch } from 'vue'
 	import { COUNT_TO_INSTANT_KEY, COUNT_TO_REPEAT_KEY } from '@/shared/mio/count-to-context'
 	import { naturalWidthText } from '@/shared/mio/number-style'
+	import { usePageVisibility } from '@/shared/mio/page-hidden'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
 	import { MIO_HIT_SIZE, MIO_ICON_SIZE } from '@/utils/mio/tokens'
@@ -78,7 +79,8 @@
 	const instant = computed(() => collapsed.value || !props.animated || !model.stepped.value)
 	provide(COUNT_TO_INSTANT_KEY, instant)
 	provide(COUNT_TO_REPEAT_KEY, isRepeating)
-	const { offset, reveal, settle } = useStepperMotion(props, active, collapsed)
+	const { covered } = usePageVisibility(onPageHide, onPageShow)
+	const { offset, reveal, settle } = useStepperMotion(props, active, collapsed, covered)
 	// 按键归零时带着原数字收起，手动输入的 0 已经可见，直接沿用。
 	const readout = computed<{ value: number, precision: number, style: typeof digitStyle.value }>(previous => {
 		if (collapsed.value && !model.enteredZero.value && reveal.value > 0 && previous) return previous
@@ -117,10 +119,11 @@
 		if (!collapsed.value && !active.value) beginEdit()
 	}
 
-	onPageHide(() => {
+	watch(covered, hidden => {
+		if (!hidden) return
 		reset()
 		settle()
-	})
+	}, { flush: 'sync' })
 </script>
 
 <style lang="scss">

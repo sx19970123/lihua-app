@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextTick } from 'vue'
-import { mioSource, mount } from './runtime.mjs'
+import { h, nextTick, ref } from 'vue'
+import { mountConfigTree } from './config-fixture.mjs'
+import { view } from './motion-view.mjs'
+import { loadComponent, mioSource, mount } from './runtime.mjs'
 
 const folder = 'shared/mio/icon-motion/'
 const { iconTrajectory, restingPose } = await import(mioSource(folder + 'trajectory.ts'))
@@ -136,6 +138,7 @@ test('点赞与收藏的粒子避开整列文字，纯图标与评分沿用原�
 // 用可控时钟验证视图接收动作、更换命令和回收旧帧的行为。
 async function fixture(t, targets = new Set(['MP-WEIXIN'])) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
     let hide, show
     const view = await mount(t, folder + 'icon-motion.uvue', {
         size: 26, reaction: true, icon: 'heart-filled', color: '#FF476F', motion: null
@@ -179,6 +182,34 @@ test('评分接力在各自弹跳开始的帧只通知一次上色，中途替�
     t.mock.timers.tick(160)
     t.mock.timers.tick(600)
     assert.deepEqual(events, [['launch', 1], ['launch', 3]])
+})
+
+test('评分关闭粒子时，第四颗星在 210ms 整的帧点亮', async t => {
+    const { send, events, props } = await fixture(t)
+    Object.assign(props, { reaction: false, icon: 'star-filled' })
+    await send({ id: 4, kind: 'pop', delay: 210, particles: 0 })
+    t.mock.timers.tick(210)
+    assert.deepEqual(events, [['launch', 4]])
+})
+
+test('微信帧间改分整组替换时，新接力从本轮开始计时', async t => {
+    const targets = new Set(['MP-WEIXIN'])
+    const first = await fixture(t, targets)
+    const last = await mount(t, folder + 'icon-motion.uvue', {
+        size: 26, icon: 'star-filled', color: '#faad14', motion: null
+    }, { onPageHide() {}, onPageShow() {} }, {}, targets)
+    Object.assign(first.props, { reaction: false, icon: 'star-filled', motion: { kind: 'settle' } })
+    last.props.motion = { kind: 'fold' }
+    await nextTick()
+    t.mock.timers.tick(10)
+    first.props.motion = { kind: 'cross' }
+    last.props.motion = { id: 2, kind: 'pop', delay: 70 }
+    await nextTick()
+    // 推进到原来的第 5 帧，新一轮到此只刷新了 4 帧。
+    for (let ms = 0; ms < 70; ms++) t.mock.timers.tick(1)
+    assert.deepEqual(last.events, [])
+    t.mock.timers.tick(10)
+    assert.deepEqual(last.events, [['launch', 2]])
 })
 
 test('评分接力期间改分仅保留新的粒子，等待时重设尺寸会取消本次弹跳', async t => {
@@ -233,8 +264,7 @@ test('同名命令可以反复触发，改色不影响起播时刻，页面隐�
     assert.equal(state.transform.value, 'none')
 })
 
-test('显示帧已排队时连点或卸载，迟到的旧回调不会再写入图标和粒子', async t => {
-    const { state, send, unmount } = await fixture(t, new Set(['WEB']))
+function frameRequests(t) {
     const frames = []
     const cancelled = []
     for (const [name, fn] of Object.entries({
@@ -248,6 +278,59 @@ test('显示帧已排队时连点或卸载，迟到的旧回调不会再写入�
             else delete globalThis[name]
         })
     }
+    return { frames, cancelled }
+}
+
+test('Rate 和 Reaction 共用页面显隐和帧请求，卸载评分保留点赞，离页立即停播', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
+    const { frames, cancelled } = frameRequests(t)
+    const hides = [], shows = []
+    const hooks = { onPageHide(fn) { hides.push(fn) }, onPageShow(fn) { shows.push(fn) } }
+    const Icon = await loadComponent(mioSource(folder + 'icon-motion.uvue'), hooks)
+    const children = { IconMotionView: { ...Icon, render: () => null } }
+    const Rate = await view('mio-rate/mio-rate', hooks, children)
+    const Reaction = await view('mio-reaction/mio-reaction', hooks, children)
+    let rate, reaction
+    const Score = { ...Rate, setup(props, ctx) { return rate = Rate.setup(props, ctx) } }
+    const Button = { ...Reaction, setup(props, ctx) { return reaction = Reaction.setup(props, ctx) } }
+    const visible = ref(true)
+    mountConfigTree(t, () => h('view', [
+        visible.value && h(Score, { swipeable: false, haptic: false }),
+        h(Button, { haptic: false })
+    ]))
+    function tap(component, value) {
+        const point = { identifier: 1, clientX: 198, clientY: 20, screenX: 198, screenY: 20 }
+        component.touchStart({ touches: [point], changedTouches: [point] }, value)
+        component.touchEnd({ touches: [], changedTouches: [point] }, false)
+    }
+    tap(rate, 5)
+    tap(reaction)
+    await nextTick()
+    assert.equal(frames.length, 1)
+    t.mock.timers.tick(70)
+    frames[0]()
+    assert.equal(rate.displayScore.value, 2)
+    visible.value = false
+    await nextTick()
+    assert.deepEqual(cancelled, [])
+    visible.value = true
+    await nextTick()
+    tap(rate, 5)
+    await nextTick()
+    assert.deepEqual([hides.length, shows.length], [1, 1])
+    hides[0]()
+    assert.equal(rate.displayScore.value, 5)
+    assert.equal(reaction.motion.value, null)
+    assert.deepEqual(cancelled, [2])
+    shows[0]()
+    await nextTick()
+    assert.equal(frames.length, 2)
+})
+
+test('显示帧已排队时连点或卸载，迟到的旧回调不会再写入图标和粒子', async t => {
+    const { state, send, unmount } = await fixture(t, new Set(['WEB']))
+    const { frames, cancelled } = frameRequests(t)
     await send({ kind: 'like', particles: 6 })
     t.mock.timers.tick(140)
     frames[0]()

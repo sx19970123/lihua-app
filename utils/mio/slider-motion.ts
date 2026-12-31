@@ -1,3 +1,4 @@
+import { clock } from '@/shared/mio/motion/core/clock'
 import { sampleSpringFrom } from '@/shared/mio/motion/gesture/elastic'
 import { rubber } from './damping'
 
@@ -22,36 +23,27 @@ type SliderMaterial = {
 /** 从 from 沿滑道运行 distance（有符号 px），velocity 是松手速度（px/s）。 */
 type SliderRun = { from: number, distance: number, velocity: number, travel: number, thumbLength: number }
 
-// 物理轨迹按实际经过时间取样。App/Web 跟随显示刷新，其余平台沿用定时器。
+/** 同步采样起点，后续按 Motion 共享帧时钟的实际经过时间推进。 */
 export function createSliderPlayback() {
 	let revision = 0
-	let cancelFrame: (() => void) | null = null
+	let unsubscribe: (() => void) | undefined
 	function cancel() {
 		revision++
-		cancelFrame?.()
-		cancelFrame = null
+		unsubscribe?.()
+		unsubscribe = undefined
 	}
 	function play(render: (elapsedMs: number) => boolean, done?: () => void) {
 		cancel()
 		const turn = revision
-		const start = Date.now()
-		function tick() {
-			if (turn !== revision) return
-			cancelFrame = null
-			const finished = render(Math.max(0, Date.now() - start))
-			if (turn !== revision) return
-			if (finished) { done?.(); return }
-			// #ifdef APP || WEB
-			if (typeof requestAnimationFrame === 'function' && typeof cancelAnimationFrame === 'function') {
-				const id = requestAnimationFrame(tick)
-				cancelFrame = () => cancelAnimationFrame(id)
-				return
-			}
-			// #endif
-			const timer = setTimeout(tick, 16)
-			cancelFrame = () => clearTimeout(timer)
+		const start = clock.now()
+		function tick(now: number) {
+			if (!render(Math.max(0, now - start)) || turn !== revision) return
+			cancel()
+			done?.()
 		}
-		tick()
+		tick(start)
+		// 起点可能已落位，也可能在写入时被新动作接管。
+		if (turn === revision) unsubscribe = clock.subscribe(tick)
 	}
 	return { play, cancel }
 }

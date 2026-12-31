@@ -20,7 +20,7 @@ async function setup(t, values = {}, targets) {
     const { state, props, events, unmount } = await mount(t, 'reaction', values, {
         useMioTheme: () => theme,
         haptic: type => pulses.push(type),
-        onPageHide(fn) { hide = fn },
+        onPageHide(fn) { hide = fn }, onPageShow() {},
     }, {}, targets)
     const start = () => state.touchStart(touch())
     const end = (cancelled = false) => state.touchEnd(touch(0, 0, true), cancelled)

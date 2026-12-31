@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import test from 'node:test'
-import { nextTick } from 'vue'
-import { mount } from './runtime.mjs'
+import { h, nextTick, ref } from 'vue'
+import { configNode, mountConfigTree } from './config-fixture.mjs'
+import { loadComponent, mioSource, mount } from './runtime.mjs'
 
 // 松手的触点只出现在 changedTouches 中，保留负数标识和屏幕坐标。
 function touch(identifier = -1, dx = 0, dy = 0, ended = false) {
@@ -13,10 +14,13 @@ function touch(identifier = -1, dx = 0, dy = 0, ended = false) {
 // 让长按计时和按压回弹使用同一时钟，记录来自实际组件的触感和事件。
 async function setup(t, props = {}, targets, accept = value => value) {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
     const pulses = []
     t.mock.method(uni, 'vibrateShort', ({ type }) => pulses.push(type))
-    let hide
-    const { state, events, unmount, props: input } = await mount(t, 'stepper', props, { onPageHide(fn) { hide = fn } }, {}, targets)
+    let hide, show
+    const { state, events, unmount, props: input } = await mount(t, 'stepper', props, {
+        onPageHide(fn) { hide = fn }, onPageShow(fn) { show = fn }
+    }, {}, targets)
     // 模拟 v-model 的父级监听器，受控值由父级在下一轮渲染回传。
     const record = events.push.bind(events)
     Object.defineProperty(events, 'push', { value(event) {
@@ -25,7 +29,7 @@ async function setup(t, props = {}, targets, accept = value => value) {
         return record(event)
     } })
     return {
-        ...state, events, unmount, hide, pulses,
+        ...state, events, unmount, hide, show, pulses,
         tick: ms => t.mock.timers.tick(ms),
         set: async values => { Object.assign(input, values); await nextTick() },
         start: (direction = 1) => state.touchStart(touch(), direction),
@@ -699,14 +703,85 @@ test('Stepper 切换外观、形状或锁定状态停止连按，外部新值与
     }
 })
 
+test('Stepper 同页重挂共用显隐回调，挤压与收展共用一帧，单独卸载不打断另一项', async t => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    t.mock.method(performance, 'now', () => Date.now())
+    const frames = new Map(), hides = [], shows = []
+    const { requestAnimationFrame, cancelAnimationFrame } = globalThis
+    let id = 0
+    globalThis.requestAnimationFrame = fn => { frames.set(++id, fn); return id }
+    globalThis.cancelAnimationFrame = key => frames.delete(key)
+    t.after(() => Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame }))
+    const Stepper = await loadComponent(mioSource('components/mio-stepper/mio-stepper.uvue'), {
+        onPageHide(fn) { hides.push(fn) }, onPageShow(fn) { shows.push(fn) }
+    })
+    const split = configNode(Stepper)
+    const row = configNode(Stepper, { variant: 'collapsible', modelValue: 0 })
+    const mounted = ref(true)
+    mountConfigTree(t, () => h('view', [mounted.value && split.render(), row.render()]))
+    split.state.touchStart(touch(), 1)
+    row.props.modelValue = 1
+    await nextTick()
+    assert.equal(frames.size, 1)
+    const [key, draw] = frames.entries().next().value
+    frames.delete(key)
+    t.mock.timers.tick(40)
+    draw()
+    assert.ok(split.state.offset.value < 0)
+    assert.equal(row.state.reveal.value, 1 - (1 - 40 / 200) ** 3)
+    mounted.value = false
+    await nextTick()
+    assert.equal(frames.size, 1)
+    mounted.value = true
+    await nextTick()
+    assert.deepEqual([hides.length, shows.length], [1, 1])
+    split.state.touchStart(touch(), 1)
+    await nextTick()
+    const stale = frames.values().next().value
+    hides[0]()
+    assert.equal(frames.size, 0)
+    assert.equal(split.state.active.value, 0)
+    assert.equal(row.state.reveal.value, 1)
+    row.props.modelValue = 0
+    await nextTick()
+    stale()
+    assert.equal(frames.size, 0)
+    assert.equal(row.state.visible.value, false)
+    shows[0]()
+    await nextTick()
+    assert.equal(frames.size, 0)
+})
+
+test('Stepper 微信离页后数量跨零直接落位，返回不补播，下一次操作照常收展', async t => {
+    const { set, hide, show, tick, visible, reveal, readout, events } =
+        await setup(t, { variant: 'collapsible', modelValue: 2 }, new Set(['MP-WEIXIN']))
+    hide()
+    await set({ modelValue: 0 })
+    assert.equal(visible.value, false)
+    await set({ modelValue: 3 })
+    assert.equal(reveal.value, 1)
+    assert.equal(readout.value.value, 3)
+    show()
+    await nextTick()
+    tick(48)
+    assert.equal(reveal.value, 1)
+    await set({ modelValue: 0 })
+    tick(48)
+    assert.ok(reveal.value > 0 && reveal.value < 1)
+    tick(200)
+    assert.equal(visible.value, false)
+    assert.deepEqual(events, [])
+})
+
 test('Stepper 离页与卸载清理在途手势和计时器，迟到的松手不改值', async t => {
-    const { start, end, tick, hide, unmount, events } = await setup(t)
+    const { start, end, tick, hide, show, unmount, events } = await setup(t)
     start()
     tick(349)
     hide()
     tick(500)
     end()
     assert.deepEqual(events, [])
+    show()
     start()
     tick(350)
     unmount()

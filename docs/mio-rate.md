@@ -2,6 +2,8 @@
 
 Rate 用数字表示分值，Reaction 用布尔值表示激活状态。两者各自处理手势和事件，复用[图标动效](../shared/mio/icon-motion/icon-motion.uvue)。省略 `v-model` 时由组件保存当前值。
 
+同页的评分、点赞和收藏共用一组页面显隐回调。多个图标同时播放时共用 [Motion 帧时钟](../shared/mio/motion/core/clock.ts)，各自按动作开始后的时间采样。中途改分或卸载只停止对应图标，离页时取消在途动画，返回后保留已确认的状态。
+
 | 组件 | 示例 | 公开类型 |
 | --- | --- | --- |
 | [mio-rate](../components/mio-rate/mio-rate.uvue) | [评分、半星与配色](../pages/component/rate.uvue) | [RateProps、RateEmit、RateIconSlot](../components/mio-rate/types.ts) |
@@ -80,6 +82,6 @@ Rate 用数字表示分值，Reaction 用布尔值表示激活状态。两者各
 
 ## 验证
 
-- [评分](../scripts/mio-tests/rate.mjs)、[点赞与收藏](../scripts/mio-tests/reaction.mjs)和[图标动效](../scripts/mio-tests/icon-motion.mjs)的 42 项专项用例覆盖事件顺序、接力中途按住、半星延迟量测、滑动回正、轻移容差、粒子避让、松手起跳、取消回弹、连点打断、明暗配色和请求回退等场景。
+- [评分](../scripts/mio-tests/rate.mjs)、[点赞与收藏](../scripts/mio-tests/reaction.mjs)和[图标动效](../scripts/mio-tests/icon-motion.mjs)的专项用例覆盖事件顺序、接力点亮时机、中途按住、半星延迟量测、滑动回正、轻移容差、粒子避让、松手起跳、取消回弹、连点打断、明暗配色、请求回退、同页重挂和共享帧请求。
 - 主项目、Lite 和标准版独立工程均通过 Web、微信小程序、iOS、Android 编译。Web 已检查 320px 和 375px 下的明暗主题、尺寸和样式开关，另测触摸、鼠标、滚动取消、快速折返和连续切换。
 - 真机还需检查按压和滑动触感、微信页面滚动、半星命中，以及接力和粒子的流畅度。字库新增 `star-filled`、`heart`、`heart-filled`，保留原编码。若热更新后缺少新图标，先完整重编译并重启应用加载新字库。
