@@ -226,6 +226,31 @@ test('同一轮换树和回填部分路径时只补全一次', async t => {
     assert.deepEqual(events, [['update:modelValue', ['B', 'B1']]])
 })
 
+test('步骤轨道切换时等值外壳样式不重复量宽，修改和清空样式后仍按新宽度定位', async t => {
+    const { state, props } = await mount(t, 'steps', { current: 0, count: 3, rootStyle: 'width: 240px' }, {
+        useFormFactor: () => ({ width: ref(375), events: ref(0) })
+    })
+    let reads = 0, width = 240
+    state.viewportEl.value = { async getBoundingClientRectAsync() { reads++; return { width } } }
+    await flush()
+    for (let i = 1; i <= 10; i++) {
+        props.current = i % 3
+        props.rootStyle = { width: '240px' }
+        await flush()
+        assert.equal(state.transform.value, `translateX(${-240 * props.current}px)`)
+    }
+    assert.equal(reads, 1)
+    width = 180
+    props.rootStyle.width = '180px'
+    await flush()
+    assert.equal(state.transform.value, 'translateX(-180px)')
+    width = 320
+    props.rootStyle = undefined
+    await flush()
+    assert.equal(state.transform.value, 'translateX(-320px)')
+    assert.equal(reads, 3)
+})
+
 test('步骤轨道按新的容器宽度定位，忽略过期测量并限制非法下标', async t => {
     const old = Promise.withResolvers()
     const { state, props } = await mount(t, 'steps', { current: 4, count: 3 }, {

@@ -1,5 +1,6 @@
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
 import { readRectDimension } from '@/utils/mio/components/measure'
+import { useMeasuredRootStyle } from '@/utils/mio/components/style'
 // #ifdef MP-WEIXIN
 import { weixinScope } from '@/utils/mio/components/measure'
 // #endif
@@ -17,6 +18,7 @@ function labelLimit(width: number) {
 
 export function useTabsLayout(props: MioTabsProps, hidden: Readonly<Ref<boolean>>) {
 	const instance = getCurrentInstance()
+	const resolvedRootStyle = useMeasuredRootStyle(props)
 	const viewport = ref<UniElement | null>(null)
 	const itemElements = ref<UniElement[]>([])
 	const width = ref(0)
@@ -106,7 +108,7 @@ export function useTabsLayout(props: MioTabsProps, hidden: Readonly<Ref<boolean>
 		}
 		if (changed || items.some((item, i) => item.disabled !== old[i].disabled)) refresh()
 	})
-	watch([() => props.rootClass, () => props.rootStyle], refresh, { deep: true })
+	watch([() => props.rootClass, resolvedRootStyle], refresh)
 	watch(hidden, parked => { if (parked) invalidate(); else refresh() })
 	// #ifdef APP || WEB
 	// 一个实例共用一次观察回调。标题同时变宽时只发起一批查询。
@@ -125,5 +127,5 @@ export function useTabsLayout(props: MioTabsProps, hidden: Readonly<Ref<boolean>
 	// #endif
 	onMounted(refresh)
 	onBeforeUnmount(() => { disposed = true; invalidate() })
-	return { viewport, itemElements, width, total, cells, labelWidth, trackStyle, refresh }
+	return { resolvedRootStyle, viewport, itemElements, width, total, cells, labelWidth, trackStyle, refresh }
 }

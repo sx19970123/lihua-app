@@ -9,7 +9,7 @@
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
-	import { normalizeStyleObject } from '@/utils/mio/components/style'
+	import { useMeasuredRootStyle } from '@/utils/mio/components/style'
 	import { useFormFactor } from '@/utils/mio/form-factor'
 	import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
 	// 第 3 级，App 和 Web 直接写入轨道位移，其他端使用响应式样式。
@@ -25,7 +25,7 @@
 		count: number
 	}>()
 	defineSlots<{ default(): unknown }>()
-	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+	const resolvedRootStyle = useMeasuredRootStyle(props)
 
 	const viewportEl = ref<UniElement | null>(null)
 	const trackEl = ref<UniElement | null>(null)

@@ -52,7 +52,6 @@ import TagSurface from '@/shared/mio/tag-surface.uvue'
 import { darkPalette, lightPalette, mix, readableColorOn, resolveColors } from '@/utils/mio/components/color'
 import { resolveGlassOptions } from '@/utils/mio/components/glass'
 import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
-import { normalizeStyleObject } from '@/utils/mio/components/style'
 import { useMioTheme } from '@/utils/mio/theme'
 import { MIO_GLASS_TINT } from '@/utils/mio/tokens'
 import { createTabsEdge } from './core/tabs-edge'
@@ -69,7 +68,6 @@ const props = withDefaults(defineProps<MioTabsProps>(), {
 	indicatorWidth: DEFAULT_INDICATOR_WIDTH, indicatorHeight: DEFAULT_INDICATOR_HEIGHT
 })
 const emit = defineEmits<{ 'update:modelValue': [value: string], change: [value: string] }>()
-const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 const config = useMioComponentConfig('tabs')
 const variant = computed(() => props.variant ?? config.get('variant') ?? 'line')
 const disabled = computed(() => props.disabled ?? config.get('disabled') ?? false)
@@ -119,7 +117,7 @@ const labels = computed(() => {
 	})
 })
 
-const { viewport, itemElements, width, total, cells, labelWidth, trackStyle, refresh } = useTabsLayout(props, hidden)
+const { resolvedRootStyle, viewport, itemElements, width, total, cells, labelWidth, trackStyle, refresh } = useTabsLayout(props, hidden)
 const trackElement = ref<UniElement | null>(null)
 const motion = createTabsMotion(createMotion(), {
 	indices: pageIndices, active: activeText, disabled, hidden,

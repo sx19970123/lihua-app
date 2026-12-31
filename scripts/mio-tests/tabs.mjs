@@ -675,6 +675,34 @@ function queries(t) {
     return queue
 }
 
+test('Tabs 等值外壳样式保留在途量测，原地改宽、换类和清空样式才重测', async t => {
+    const queue = queries(t)
+    const { state, props } = await mount(t, 'tabs', { ...defaults, rootStyle: 'width: 320px' }, hooks)
+    await flush()
+    const first = queue.shift()
+    for (let i = 0; i < 10; i++) {
+        props.rootStyle = ['width: 100%', { width: '320px' }]
+        await flush()
+    }
+    assert.equal(queue.length, 0)
+    const widths = [60, 80, 100, 60]
+    first(320, widths)
+    assert.equal(state.width.value, 320)
+    props.rootStyle[1].width = '240px'
+    await flush()
+    queue.shift()(240, widths)
+    assert.equal(state.width.value, 240)
+    props.rootClass = 'inset'
+    await flush()
+    queue.shift()(216, widths)
+    assert.equal(state.width.value, 216)
+    props.rootStyle = undefined
+    await flush()
+    queue.shift()(300, widths)
+    assert.equal(state.width.value, 300)
+    assert.equal(queue.length, 0)
+})
+
 test('Tabs 长标题按可视区和两侧渐隐限宽，缩窄和放宽后均用最终宽度定位', async t => {
     const queue = queries(t)
     const { state } = await mount(t, 'tabs', { ...defaults, modelValue: 'rank', variant: 'pill' }, hooks)
