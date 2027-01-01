@@ -9,6 +9,7 @@ const { tagAppearance } = await import(mioSource('components/mio-tag/core/appear
 const tagLifecycle = { onPageShow() {}, onPageHide() {} }
 const { lightPalette, darkPalette, resolveColors } = await import(mioSource('utils/mio/components/color.ts'))
 const { useButtonStyle } = await import(mioSource('components/mio-button/core/button-style.ts'))
+const { stepColors } = await import(mioSource('components/mio-steps/core/model.ts'))
 const { swipePalette } = await import(mioSource('components/mio-swipe-action/core/swipe-appearance.ts'))
 const tokens = await import(mioSource('utils/mio/tokens.ts'))
 
@@ -180,6 +181,30 @@ for (const isDark of [false, true]) {
                 if (variant === 'solid' && color === 'primary') assert.equal(fill, theme.primarySolid)
             }
         }
+    })
+
+    test(mode + '步骤条沿用按钮的实底、黑白前景和文字色，光环使用同色板的选中描边', () => {
+        const props = reactive({ color: 'primary', variant: 'solid' })
+        const button = useButtonStyle(props, { isDark }, ref(false))
+        for (const color of ['primary', 'processing', 'warning', 'success', 'danger', 'purple',
+            '#008276', '#b2b2b2', '#b3b3b3', '#ffd43b', '#ffffff', '#000000']) {
+            const steps = stepColors(color, isDark)
+            Object.assign(props, { color, variant: 'solid' })
+            assert.equal('background-color:' + steps.accent, button.fillStyle.value, color)
+            assert.equal(steps.foreground, button.foreground.value, color)
+            assert.equal(steps.ring, resolveColors(color, isDark).tintBorder, color)
+            props.variant = 'text'
+            assert.equal(steps.title, button.foreground.value, color)
+            readable(steps.title, theme.emphasisBg)
+        }
+        const standard = stepColors('primary', isDark)
+        for (const input of [undefined, '', 'invalid', 'linear-gradient(to right,#ffd43b,#008276)']) {
+            assert.deepEqual(stepColors(input, isDark), standard)
+        }
+        Object.assign(props, { color: 'danger', variant: 'solid' })
+        assert.equal('background-color:' + standard.danger, button.fillStyle.value)
+        assert.equal(standard.errorForeground, button.foreground.value)
+        assert.equal(standard.errorRing, resolveColors('danger', isDark).tintBorder)
     })
 
     test(mode + '侧滑操作沿用按钮的禁用色与渐变按压叠层', () => {

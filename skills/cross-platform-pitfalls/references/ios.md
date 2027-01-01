@@ -372,3 +372,9 @@ HBuilderV 5.38.2026112503-alpha，基座 5.38.101138，Vapor 字节码。独立�
 iOS App 用户截图中，验证码滑动提示在解锁过渡帧横向铺满轨道，系统与基座版本未提供。[原生渐变](../../../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionGradient.swift)卸载时会恢复字形位图。旧版停播同时把文字从内容宽改为整行宽，可能在重绘前拉伸旧位图。脚本确认了布局切换，未捕获原生图层时序。
 
 [Text 扫光](../../../components/mio-text/parts/shimmer.uvue)在 iOS 上统一用横排容器对齐，正文按内容占宽，超宽可收缩换行。[回归用例](../../../scripts/mio-tests/text-motion.mjs)模拟隐藏同时停播、恢复、缩窄和再次起播。真机需分开复测验证码锁屏和 Text 示例手动停播，逐帧检查字形、居中与靠右对齐、窄屏换行。
+
+## 横向步骤条已选中末项，滚动区仍显示开头
+
+2027-01-01，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17、iOS 27.2 模拟器。[Steps](../../../components/mio-steps/mio-steps.uvue) 的横向 `scroll-view` 中只有一层行容器，内部六项各宽 96px。只设项宽时，写入 `scroll-left` 后选中状态已到末项，画面仍从第一项开始。
+
+给行容器明确设置总宽 576px 后，初始选中末项、先显示第一项再切换第四或第六项都进入可视区。等宽列表可以直接用项宽乘项数，普通自适应布局不设置总宽。变宽项、嵌套横滚和 iOS 真机需独立复测。

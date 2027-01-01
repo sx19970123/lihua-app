@@ -5,6 +5,7 @@ import type { MotionTransitionConfig } from '@/components/mio-motion-transition/
 import type { CollapseConfig } from '@/components/mio-collapse/types'
 import type { SwiperConfig } from '@/components/mio-swiper/types'
 import type { TabsConfig } from '@/components/mio-tabs/types'
+import type { StepsConfig } from '@/components/mio-steps/types'
 import type { ImageCropperConfig } from '@/components/mio-image-cropper/types'
 import type { TextConfig } from '@/components/mio-text/types'
 import type { CountToConfig } from '@/components/mio-count-to/types'
@@ -45,6 +46,7 @@ export interface MioComponentConfig {
 	collapse?: WithPlatform<CollapseConfig>
 	swiper?: WithPlatform<SwiperConfig>
 	tabs?: WithPlatform<TabsConfig>
+	steps?: WithPlatform<StepsConfig>
 	imageCropper?: WithPlatform<ImageCropperConfig>
 	text?: WithPlatform<TextConfig>
 	countTo?: WithPlatform<CountToConfig>

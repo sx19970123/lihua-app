@@ -1,0 +1,127 @@
+<template>
+	<view class="mio-steps-ink">
+		<view v-if="!last" class="mio-steps-span" :style="spanStyle">
+			<view class="mio-steps-rail" :style="railStyle">
+				<view class="mio-steps-base" :style="baseStyle" />
+				<view v-if="frame.line > 0" class="mio-steps-fill" :style="lineStyle" />
+			</view>
+		</view>
+		<view class="mio-steps-origin" :class="{ 'mio-steps-dim': dim }" :style="originStyle">
+			<view v-if="showRing && frame.ring > 0" class="mio-steps-ring" :style="ringStyle" />
+			<view v-if="metrics.variant !== 'avatar'" class="mio-steps-disc" :style="discStyle" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { mix } from '@/utils/mio/components/color'
+import { MIO_GAP_SM } from '@/utils/mio/tokens'
+import type { StepColors, StepMetrics } from '../core/model'
+import type { StepFrame } from '../core/motion'
+import type { StepsStatus } from '../types'
+
+// 绘制独立于文字和插槽，逐帧变化只传给正在经过的节点。
+const props = defineProps<{
+	metrics: StepMetrics
+	colors: StepColors
+	frame: StepFrame
+	vertical: boolean
+	last: boolean
+	isCurrent: boolean
+	dim: boolean
+	status: StepsStatus
+	fixed: boolean
+}>()
+const originStyle = computed(() => ({
+	width: props.metrics.hit + 'px', height: props.metrics.hit + 'px'
+}))
+// 每段从自己的中心跨到下一项中心，纵向随内容高度变化。
+const spanStyle = computed(() => {
+	const center = props.metrics.hit / 2
+	const offset = center - 2 + 'px'
+	return props.vertical
+		? { top: center + 'px', height: '100%', width: '4px', left: offset }
+		: { left: '50%', width: '100%', height: '4px', top: offset, flexDirection: 'row' }
+})
+// 窄列保留一小段居中的线，两侧留白等量收窄。
+const railStyle = computed(() => {
+	const gap = props.metrics.inset + 'px'
+	const min = MIO_GAP_SM + 'px'
+	return props.vertical
+		? { width: '4px', minHeight: min, marginTop: gap, marginBottom: gap }
+		: { height: '4px', minWidth: min, marginLeft: gap, marginRight: gap }
+})
+const baseStyle = computed(() => props.vertical
+	? { width: '2px', height: '100%', left: '1px' }
+	: { height: '2px', width: '100%', top: '1px' })
+const lineStyle = computed(() => {
+	const length = props.frame.line * 100 + '%'
+	return { backgroundColor: props.colors.accent, width: props.vertical ? '100%' : length, height: props.vertical ? length : '100%' }
+})
+// 离开当前项时只淡出原先可见的环，避免从「全部完成」重启时闪回。
+const showRing = computed<boolean>(visible => props.isCurrent ? props.status !== 'finish' : visible === true)
+const ringStyle = computed(() => {
+	const extent = props.metrics.ringDiameter + 'px'
+	const offset = (props.metrics.hit - props.metrics.ringDiameter) / 2 + 'px'
+	return {
+		width: extent, height: extent, left: offset, top: offset,
+		backgroundColor: props.status === 'error' ? props.colors.errorRing : props.colors.ring,
+		transform: 'scale(' + (0.8 + props.frame.ring * 0.2) + ')', opacity: props.frame.ring
+	}
+})
+/** 直接在原圆面上过渡底色，只在中间帧混色。 */
+function discColor() {
+	const idle = props.metrics.variant === 'dot' ? props.colors.dot : props.colors.wait
+	const active = props.status === 'error' ? props.colors.danger : props.colors.accent
+	if (props.fixed) return props.status === 'wait' ? idle : active
+	const amount = props.frame.fill
+	if (amount <= 0) return idle
+	if (amount >= 1) return active
+	return mix(idle, active, amount * 100)
+}
+const discStyle = computed(() => ({
+	width: props.metrics.diameter + 'px', height: props.metrics.diameter + 'px',
+	backgroundColor: discColor()
+}))
+</script>
+
+<style scoped lang="scss">
+.mio-steps-ink {
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	align-items: center;
+}
+.mio-steps-span {
+	position: absolute;
+	justify-content: center;
+	overflow: visible;
+}
+.mio-steps-rail {
+	position: relative;
+	overflow: visible;
+	flex: 1;
+}
+.mio-steps-base {
+	position: absolute;
+	border-radius: var(--mio-radius-full);
+	background-color: var(--mio-border-color);
+}
+.mio-steps-fill {
+	border-radius: var(--mio-radius-full);
+}
+.mio-steps-origin {
+	align-items: center;
+	justify-content: center;
+	overflow: visible;
+}
+.mio-steps-dim { opacity: var(--mio-active-opacity); }
+.mio-steps-ring {
+	position: absolute;
+	border-radius: var(--mio-radius-full);
+}
+.mio-steps-disc {
+	border-radius: var(--mio-radius-full);
+}
+</style>

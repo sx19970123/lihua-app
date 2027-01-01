@@ -1,0 +1,17 @@
+<template>
+	<scroll-view v-if="scrollable" class="mio-steps-scroll" direction="horizontal" :show-scrollbar="false" :scroll-left="offset">
+		<slot />
+	</scroll-view>
+	<slot v-else />
+</template>
+
+<script setup lang="ts">
+// 仅长列表挂载滚动视口。直接定位，避免快速折返时旧滚动动画覆盖最新位置。
+defineProps<{ scrollable: boolean, offset: number }>()
+</script>
+
+<style scoped>
+.mio-steps-scroll {
+	width: 100%;
+}
+</style>

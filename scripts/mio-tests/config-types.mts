@@ -1,4 +1,5 @@
 // tsc -p scripts/mio-tests/tsconfig.config-types.json
+import type { MioStepsProps, StepsSlotProps, StepsClickEvent } from '@/components/mio-steps/types'
 import type { MioConfig } from '@/shared/mio/config/types/index'
 import type { MioMaskProps } from '@/components/mio-mask/types'
 import type { MioPopoverProps, MioPopoverExpose } from '@/components/mio-popover/types'
@@ -48,6 +49,17 @@ declare global {
 }
 
 declare function check(config: MioConfig): void
+
+const steps: MioStepsProps = { items: [{ value: 0 }, { value: '0', avatar: 'a.png' }], current: null, direction: 'vertical' }
+const stepSlot: StepsSlotProps = { index: 0, value: 0, item: {}, status: 'finish', isCurrent: true, disabled: false }
+const stepClick: StepsClickEvent = stepSlot
+check({ steps: { variant: 'dot', size: 'small', platform: { web: { motion: 'essential' } } } })
+// @ts-expect-error 当前值不允许继承
+check({ steps: { current: 1 } })
+// @ts-expect-error 点击授权只允许实例设置
+check({ steps: { clickable: true } })
+// @ts-expect-error 不存在进度百分比模式
+check({ steps: { variant: 'progress' } })
 
 const tip: TooltipProps = { animated: false, motion: 'full', frameRate: 'system', trigger: 'manual', visible: true }
 check({ tooltip: { offset: 0, arrow: false, color: '', maxWidth: 200, placement: 'bottom', disabled: false,

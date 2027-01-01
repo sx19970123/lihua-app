@@ -681,6 +681,13 @@ export function tintTextOn(colors : ColorSet) : string {
     return colors.tintBg && colors.press ? readableColorOn(colors.press, colors.tintBg) : colors.text
 }
 
+/** 透明底的按钮文字与步骤标题共用主色文字和页面、卡片的对比度规则。 */
+export function textLabelColor(input : string, seed : string, dark : boolean) : string {
+    const theme = dark ? darkPalette : lightPalette
+    if (input.trim().toLowerCase() === 'primary') return theme.primaryText
+    return readableColorOn(seed, dark ? theme.emphasisBg : theme.pageBg)
+}
+
 /** 主操作和危险操作沿用校正后的实底，其余颜色保留色板的底色和配套字色。 */
 export function solidLabelColors(input : string, colors : ColorSet, dark : boolean) {
     const palette = dark ? darkPalette : lightPalette

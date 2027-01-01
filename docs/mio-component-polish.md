@@ -1,6 +1,6 @@
 # Mio UI 存量组件逐项打磨
 
-**[第十批 布局与导航](#第十批-布局与导航)优先打磨 [Illustration](#illustration-插画播放) 的播放控制，随后核对 42 Steps 的步骤状态和横向容器兼容性。** [39 Card](#card-卡片)、[40 SwipeAction](#swipeaction-侧滑操作) 和 [41 Segmented](#segmented-分段器) 已完成首轮打磨，后续复测真机手势和组合场景。
+**[第十批 布局与导航](#第十批-布局与导航)已完成 [42 Steps](#steps-步骤条) 首轮打磨。** [39 Card](#card-卡片)、[40 SwipeAction](#swipeaction-侧滑操作)、[41 Segmented](#segmented-分段器) 和 [Illustration](#illustration-插画播放) 继续复测真机手势、原生播放和组合场景。
 
 **[第八批 弹层与提示](#第八批-弹层与提示)正在联测。** 32 Sheet / FloatingPanel 与 33 SheetStack 一起打磨。[34 Tooltip](#tooltip-文字提示) 已完成首轮打磨，35 Transition 的正式调用方已迁移。[第九批菜单与预览](#第九批-菜单与预览)已完成 [36 PopoverTrigger](#popovertrigger-长按触发器)、[37 ButtonMenu](#buttonmenu-按钮菜单) 和 [38 ContextMenu](#contextmenu-长按菜单) 的代码复查和独立示例回归，继续核对组合场景。各端编译、运行及真机缺口见[五端记录](#五端记录)。
 
@@ -546,7 +546,7 @@
 | 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | [图文混排、全滑、原地确认和移除](#swipeaction-侧滑操作)，[行底线](#各组件的分隔线待办)独立绘制 | [Motion 数值轨道](./mio-component-motion.md#swipeaction-如何从跟手切到回位)驱动回位与确认，Collapse 按实高退场 | `disabled`、`divider`、`motion`、`haptic` 逐项覆盖与撤销 | [待验证](#列表与行内操作)（微信运行和真机） · Codex-SwipeAction · 2026-12-30 |
 | 41 [`segmented`](../components/mio-segmented/mio-segmented.uvue) | [按值选中、动态换项与原生回退](#segmented-分段器) | [跟手与弹簧吸附](./mio-component-motion.md#segmented-如何接管滑块)，尺寸变化保留进度 | 七项偏好支持覆盖与撤销 | [待验证](#导航与翻页)（真机） · Codex-Segmented · 2026-12-30 |
 | 新增 [`illustration`](../components/mio-illustration/mio-illustration.uvue) | [SVG 文件播放、暂停、定位和重播](#illustration-插画播放) | 画框随容器缩小，素材定义时间轴，离屏暂停 | `size`、`motion` 逐层覆盖与撤销 | [待验证](#加载与图片)（自定义基座与真机） · Codex-Illustration · 2026-12-31 |
-| 42 [`steps`](../components/mio-steps/mio-steps.uvue) | 步骤变化与状态表达 | 快速跨步和反向 | 必要动效仍显示当前步骤 | [待核对](#导航与翻页) |
+| 42 [`steps`](../components/mio-steps/mio-steps.uvue) | [横纵布局、状态与内容插槽](./mio-steps.md) | [纯色填充与快速折返](#steps-步骤条) | `size`、`motion`、`disabled`、`variant` 逐层覆盖与撤销 | [待验证](#导航与翻页)（真机） · Codex-Steps · 2027-01-01 |
 
 **批末联测**　在[通知设置](../pages/index/index.uvue)和侧滑示例中交替点整行、操作开关、横滑和竖滚，核对事件归属、按压取消与删除补位。复测分段切换和步骤快速折返。
 
@@ -614,6 +614,22 @@
 - **构建与运行**　仓库源码和独立安装示例均通过 Android、iOS、鸿蒙、微信、Web VDOM 与 Vapor 编译。Web 检查 375px 浅色与 320px 深色下的播放、暂停、静态对照、配置和样式撤销、错误恢复。微信开发者工具基础库 3.18.1 检查包内文件、分包示例、定位、续播、换源和循环。两台 App 模拟器用标准基座检查 Canvas 回退、末帧和[虚线物理像素](../skills/cross-platform-pitfalls/references/shared.md#读取包内-svg-与-canvas-虚线缩放)。
 - **离屏与停帧**　Web 两种模式中将循环播放的插画移出视口，连续 920ms 没有新绘制。回到视口后继续，手动暂停和切换静态文件均无后续绘制。[微信组件实例的相交回调](../skills/cross-platform-pitfalls/references/weixin.md#插画从零高度展开后空白离屏仍在播放)验证初始折叠、展开、移出和返回。Android 原生 View 在自然结束时固定终点，连续两次重绘与直接定位末帧的像素计数相同。
 - **原生验证边界**　[iOS](../scripts/mio-tests/illustration-ios.mjs) 和 [Android](../scripts/mio-tests/illustration-android.mjs) 在独立测试应用中运行了原生视图与绘制测试。鸿蒙通过 [ArkTS 绘制与时钟模拟](../scripts/mio-tests/illustration-harmony.mjs)，尚未构建 HAP 或在设备上核对画面。后续使用含新插件的自定义基座确认 `load.renderer` 为 `native`，复测页面隐藏、长时间循环、频繁换源和真机功耗。
+
+### Steps 步骤条
+
+[示例](../pages/component/steps.uvue)可切换序号、圆点、纵向回复记录和横向纯头像。用 `items` 与 `current` 表达流程，点选请求由父级确认。标题和节点以外的附加操作与内容独立。旧版分页行为移到[设置向导私有容器](../components/user-setup/UserSetupTrack.uvue)，[公开入口迁移](./mio-steps.md#替换旧入口)需同步更换调用方式。
+
+**状态转换**　[一条数值轨道](../components/mio-steps/core/motion.ts)先走连线，抵达后节点原地渐变上色。移除平移填色层，直接在原圆面混色。单步由 380ms 缩至 240ms，跨步上限由 700ms 缩至 420ms。每段连线用纯色填充，独立缓出，回退时沿原路收回。中途换向从现有位置继续，中间节点不补亮外环。页面隐藏、减少动态效果、换序和卸载会取消旧播放。
+
+**线端间距**　对照过延伸到节点下方和两端留白。前者会穿过半透明外环，最终采用留白。Web 375px 明色和 320px 暗色下，序号、圆点、头像和纵向步骤的线端距节点均约 8px。四项收窄至总宽 176px 后，短线长 8px，两侧各留 4px。iOS 模拟器和微信开发者工具复测了同一组布局。
+
+**精简对照**　用[固定时钟](../scripts/mio-tests/steps.mjs)从首项跳到末项，显式传 `process`，每次推进 16ms，共 46 次。提交选择后，4 项普通布局和 60 项滚动布局在播放期间分别重建整组数据 2 次和 43 次。改为按需读取前景并隔离绘制层后均为 0 次。采样只处理这帧跨过的区间，每个播放实例有一个时钟订阅，停稳后为 0。上述数字不代表设备温度或耗电量。
+
+**连续操作复查**　连续改选时线头保持原位置，外环从当前亮度继续变化。全部完成后重新开始，末项外环不再闪回。按下圆点时，连线保持原有亮度。横纵布局下，序号、圆点和头像的前进、回退及折返共对照 798 个采样点。简化绘制层后，连线进度、节点填充、外环亮度和播放时序与修改前一致。
+
+**静止与复用**　对 60 项列表连续做 46 次全量标题样式读取，返回的不同样式对象从 2760 个减少到 2 个。停稳后隐藏和恢复 10 次，动画字段的重复赋值从 2440 次降到 0 次。播放中卸载再挂载 20 轮，每次卸载后时钟订阅均归零。
+
+**定位与组合**　固定列宽直接计算总宽和目标位置。避开[微信跨插槽锚点失效](../skills/cross-platform-pitfalls/references/weixin.md#横向滚动视口通过默认插槽接收列表时锚点未滚入)、[Web 快速返回旧位置](../skills/cross-platform-pitfalls/references/web.md#横向步骤条快速返回后停在旧位置)和 [iOS 未计算横向溢出](../skills/cross-platform-pitfalls/references/ios.md#横向步骤条已选中末项滚动区仍显示开头)。Web 与微信开发者工具实测，昵称、正文、查看或收起回复、展开文字的左边缘均在 80px。展开只增加内容高度，未触发选步。iOS 模拟器复核了对齐和默认蓝底、浅黄底的字色。外部类与行内样式分别启用、叠加和撤销后宽度与底色恢复。真机边界见[导航与翻页](#导航与翻页)。
 
 ### 第十一批 其他交互与收展
 
@@ -786,7 +802,7 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 | [`segmented`](#segmented-分段器) | iOS 27.2 模拟器明暗示例与独立 UIKit 断言通过，待真机切换原生与玻璃 | Vapor 字节码编译通过，待设备 | Vapor 字节码编译通过，待设备 | Edge 159 核对窄屏、明暗、横纵拖动、鼠标点拖、动态换项与配置撤销 | 开发者工具 3.18.3 核对点选、模拟拖动、三档高度、内容定宽、重排与配置撤销，待真机 |
 | [`tabs` 边缘渐隐](./mio-ui.md#标签栏边缘渐隐) | iOS 27.2 模拟器核对 App 渐变底图与玻璃胶囊。另用 UIKit 宿主验证原生蒙版，3 倍屏下满宽渐隐最外 11 列与彩条完全一致，第 12 列色差最多 2/255。待真机 | Android 15 模拟器核对渐变底图与长标题两端，待真机 | 未签名 HAP 构建通过，待设备 | Chrome 159 验证[渐进模糊与普通渐隐](./prototypes/tabs.html)、明暗渐变背景、首尾、宽度切换、边缘起拖和点选。2 倍屏下满宽渐隐最外 8 列与底图完全一致，已用实色前景对照。待 Safari 实测 | 开发者工具 3.18.1 核对默认蒙版、局部关闭与撤销，[回退逻辑](../scripts/mio-tests/tabs-edge.mjs)通过，待真机 |
 | [`tabs` 动效与轮播](#tabs-标签栏) | iOS 27.2 模拟器用独立包验证玻璃胶囊、加长、头插、反转、移除、禁用、清空与恢复，待真机 | Android 15 模拟器验证点选、拖动、空态。[OS105 真机](#android-低端机对照)验证联动、换型、长标题、增删重排与禁用项 | HBuilderV 5.38 未签名 HAP 构建通过，待设备 | Chrome 159 明暗模式，320～540px 验证点选、反向拖动、跨页打断、手动横滑后居中、长标题、动态换项、配置撤销和减少动态效果。待移动 Safari | 开发者工具 3.18.1，375px 验证长标题、增删重排、配置撤销与触摸事件注入。真机触摸和滚动交接待验 |
-| `steps` | 待 | 待 | 待 | 待 | 待 |
+| [`steps`](#steps-步骤条) | iOS 27.2 模拟器复测跨步、折返、头像、展开回复与末项定位 | Vapor 字节码编译通过，待设备 | Vapor 字节码编译通过，待设备 | Chrome 159，VDOM 与 Vapor，320、375、768px 覆盖明暗、触摸、鼠标、快速折返、减少动效和配置撤销 | 开发者工具 3.18.1 复测首尾切换、头像、回复撑高及滚动定位，待真机 |
 | [`swiper`](#swiper-轮播) | iOS 27.2 模拟器验证五种转场、全屏底栏、原生快选、Tabs 与日历，待真机 | Android 15 模拟器验证原生跟手和指示器换型。[OS105 真机](#android-低端机对照)验证快甩、反向重抓、首尾、快选、Tabs 与日历 | HAP 构建和 ArkTS 逻辑通过，待设备实测 | Chrome 触摸、鼠标、四边快选、边界和 Tabs 联动通过 | 开发者工具 3.18.1 验证重进页面、插槽、图层、注入拖动和短边切换数字，待真机 |
 
 ### 日期与滚轮

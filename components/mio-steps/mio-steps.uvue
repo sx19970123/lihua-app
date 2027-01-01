@@ -1,96 +1,184 @@
 <template>
-	<view ref="viewportEl" class="mio-steps-viewport" :class="props.rootClass" :style="resolvedRootStyle">
-		<!-- 内容经插槽常驻挂载（状态保留），槽宽由调用方按 1/count 给定 -->
-		<view class="mio-steps-track" :style="trackStyle" ref="trackEl">
-			<slot />
-		</view>
+	<view class="mio-steps mio-overflow-visible" :class="props.rootClass" :style="rootStyle">
+		<steps-window v-if="rows.length" :scrollable="scrollable" :offset="offset">
+			<view class="mio-steps-list mio-overflow-visible" :class="vertical ? '' : 'mio-steps-row'" :style="trackStyle">
+				<view v-for="row in rows" :key="row.key"
+					class="mio-steps-item mio-overflow-visible" :class="itemClass" :style="rowStyle">
+					<view class="mio-steps-paint mio-overflow-visible" :style="paintStyle">
+						<step-ink :metrics="metrics" :colors="colors" :frame="row.frame" :last="row.last"
+							:vertical="vertical" :status="row.status" :fixed="row.fixed"
+							:is-current="row.isCurrent" :dim="variant === 'dot' && pressed === row.index" />
+					</view>
+					<view class="mio-steps-hit mio-overflow-visible" :style="hitStyle"
+						:class="{ 'mio-steps-dim': row.disabled || pressed === row.index, 'mio-steps-gap': vertical && !row.last }"
+						@touchstart="click.start($event, row)" @touchmove="click.move" @touchend="click.end" @touchcancel="click.cancel"
+						<!-- #ifdef WEB -->
+						@pointerdown="click.pointer($event, row)" @pointermove="click.pointerChange" @pointerup="click.pointerChange"
+						@pointercancel="click.pointerChange" @pointerleave="click.pointerChange"
+						<!-- #endif -->
+						@click="click.select(row)">
+						<slot v-if="$slots.icon" name="icon" :item="row.item" :index="row.index" :value="row.value" :status="row.status"
+							:isCurrent="row.isCurrent" :disabled="row.disabled" :size="metrics.diameter" :color="row.foreground" />
+						<mio-avatar v-else-if="variant === 'avatar'" :size="metrics.diameter"
+							:src="row.item.avatar" :text="row.item.title" shape="circle" />
+						<template v-else-if="variant === 'number'">
+							<mio-icon v-if="row.icon" :name="row.icon" :size="iconSize" :color="row.foreground" />
+							<text v-else class="mio-steps-index mio-t-sm" :style="{ color: row.foreground }">{{ row.index + 1 }}</text>
+						</template>
+					</view>
+					<view class="mio-steps-body mio-overflow-visible"
+						:class="[vertical ? 'mio-steps-side' : 'mio-steps-below', { 'mio-steps-gap': vertical && !row.last }]"
+						:style="bodyStyle">
+						<view v-if="row.item.title || row.item.extra || $slots.title || $slots.extra || row.status === 'error'"
+							class="mio-steps-heading mio-overflow-visible" :class="vertical ? '' : 'mio-steps-centered'">
+							<view class="mio-steps-label mio-overflow-visible" :class="[{ 'mio-steps-dim': row.disabled || pressed === row.index }, vertical ? 'mio-steps-grow' : '']"
+								@touchstart="click.start($event, row)" @touchmove="click.move" @touchend="click.end" @touchcancel="click.cancel"
+								<!-- #ifdef WEB -->
+								@pointerdown="click.pointer($event, row)" @pointermove="click.pointerChange" @pointerup="click.pointerChange"
+								@pointercancel="click.pointerChange" @pointerleave="click.pointerChange"
+								<!-- #endif -->
+								@click="click.select(row)">
+								<mio-icon v-if="row.status === 'error'" name="warning" :size="MIO_ICON_SIZE.small" :color="colors.danger" />
+								<slot v-if="$slots.title" name="title" :item="row.item" :index="row.index" :value="row.value"
+									:status="row.status" :isCurrent="row.isCurrent" :disabled="row.disabled" />
+								<text v-else-if="row.item.title" class="mio-steps-title" :class="[titleClass, row.titleTone]"
+									:style="row.titleStyle">{{ row.item.title }}</text>
+							</view>
+							<slot v-if="$slots.extra" name="extra" :item="row.item" :index="row.index" :value="row.value"
+								:status="row.status" :isCurrent="row.isCurrent" :disabled="row.disabled" />
+							<text v-else-if="row.item.extra" class="mio-steps-extra mio-t-sm mio-c-tertiary">{{ row.item.extra }}</text>
+						</view>
+						<slot v-if="$slots.description" name="description" :item="row.item" :index="row.index" :value="row.value"
+							:status="row.status" :isCurrent="row.isCurrent" :disabled="row.disabled" />
+						<text v-else-if="row.item.description" class="mio-steps-desc mio-t-sm mio-c-tertiary"
+							:class="vertical ? '' : 'mio-steps-center-text'">{{ row.item.description }}</text>
+						<slot v-if="vertical && $slots.content" name="content" :item="row.item" :index="row.index"
+							:value="row.value" :status="row.status" :isCurrent="row.isCurrent" :disabled="row.disabled" />
+					</view>
+				</view>
+			</view>
+		</steps-window>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import type { StyleValue } from 'vue'
-	import { useMeasuredRootStyle } from '@/utils/mio/components/style'
-	import { useFormFactor } from '@/utils/mio/form-factor'
-	import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
-	// 第 3 级，App 和 Web 直接写入轨道位移，其他端使用响应式样式。
-	defineOptions({ externalClasses: ['root-class'] })
+// 第三级。各端共用布局和动效，Web 额外处理鼠标及指针取消。
+import { computed } from 'vue'
+import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+import { MIO_DEFAULT_SIZE, normalizeMioSize } from '@/shared/mio/config/resolve'
+import { usePageHidden } from '@/shared/mio/page-hidden'
+import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { useMioTheme } from '@/utils/mio/theme'
+import { MIO_ICON_SIZE, MIO_LEADING_BASE } from '@/utils/mio/tokens'
+import { stepEntries, currentIndex, stepStatus, stepMetrics, stepColors } from './core/model'
+import { useStepClick } from './core/interaction'
+import { useStepsMotion } from './core/motion'
+import StepInk from './parts/step-ink.uvue'
+import StepsWindow from './parts/steps-window.uvue'
+import type { MioStepsProps, StepsClickEvent, StepsIconSlotProps, StepsSlotProps } from './types'
 
-	const props = defineProps<{
-		// 两个样式属性作用于横向轨道外的可视窗口。
-		rootClass?: string
-		rootStyle?: StyleValue
-		// 当前步骤下标，从 0 开始。
-		current: number
-		// 步骤数，每个插槽子项宽度为轨道宽度的 1/count。
-		count: number
-	}>()
-	defineSlots<{ default(): unknown }>()
-	const resolvedRootStyle = useMeasuredRootStyle(props)
+defineOptions({ externalClasses: ['root-class'] })
+const props = withDefaults(defineProps<MioStepsProps>(), { disabled: undefined })
+const emit = defineEmits<{
+	/** 用户点选可用项，是否前往由调用方确认。 */
+	(e: 'click', event: StepsClickEvent): void
+}>()
+defineSlots<{
+	icon(props: StepsIconSlotProps): unknown
+	title(props: StepsSlotProps): unknown
+	extra(props: StepsSlotProps): unknown
+	description(props: StepsSlotProps): unknown
+	content(props: StepsSlotProps): unknown
+}>()
+const config = useMioComponentConfig('steps')
+const variant = computed(() => {
+	const value = props.variant ?? config.get('variant')
+	return value === 'avatar' || value === 'dot' ? value : 'number'
+})
+const size = computed(() => normalizeMioSize(props.size) ?? config.get('size') ?? MIO_DEFAULT_SIZE)
+const disabled = computed(() => props.disabled ?? config.get('disabled') ?? false)
+const vertical = computed(() => props.direction === 'vertical')
+const scrollable = computed(() => !vertical.value && props.scrollable === true)
+const hidden = usePageHidden(onPageHide, onPageShow)
+const reduced = useReducedMotion()
+const instant = computed(() => hidden.value || reduced.value || (props.motion ?? config.get('motion')) === 'essential')
+const rootStyle = computed(() => normalizeStyleObject(props.rootStyle))
+const theme = useMioTheme()
+const colors = computed(() => stepColors(props.color, theme.isDark))
+const entries = computed(() => stepEntries(props.items))
+const current = computed(() => currentIndex(entries.value, props.current))
+const metrics = computed(() => stepMetrics(variant.value, size.value, props.clickable === true))
+const frames = useStepsMotion(entries, current, metrics, vertical, instant, scrollable)
+// 横向滚动项等宽，直接使用列起点，避免在微信跨插槽查询锚点。
+const cellWidth = computed(() => size.value === 'large' ? 112 : 96)
+const offset = computed(() => scrollable.value ? Math.max(0, current.value) * cellWidth.value : 0)
+// iOS 按直接子节点的宽度计算可滚范围，溢出的子项不会自动扩大轨道。
+const trackStyle = computed(() => scrollable.value ? { width: cellWidth.value * entries.value.length + 'px' } : {})
 
-	const viewportEl = ref<UniElement | null>(null)
-	const trackEl = ref<UniElement | null>(null)
-	const formFactor = useFormFactor()
-	const viewportWidth = ref(0)
-	const width = computed(() => viewportWidth.value > 0 ? viewportWidth.value : formFactor.width.value)
-	const count = computed(() => Number.isFinite(props.count) ? Math.max(0, Math.floor(props.count)) : 0)
-	const current = computed(() => Number.isFinite(props.current)
-		? Math.max(0, Math.min(Math.floor(props.current), count.value - 1)) : 0)
-	const transform = computed(() => `translateX(${-(current.value * width.value)}px)`)
-	const trackStyle = computed(() => {
-		const trackWidth = (width.value * count.value) + 'px'
-		// #ifndef APP || WEB
-		return { width: trackWidth, transform: transform.value }
-		// #endif
-		// #ifdef APP || WEB
-		return { width: trackWidth }
-		// #endif
-	})
-
-	let measureId = 0
-	// 按窗口实测宽度更新轨道，忽略过时结果。
-	const measure = () => {
-		const element = viewportEl.value
-		const id = ++measureId
-		readElementRect(element).then((rect) => {
-			const w = rect?.width ?? 0
-			if (id === measureId && Number.isFinite(w) && w > 0) viewportWidth.value = w
-		})
+const idleTitleStyle = {}
+const activeTitleStyle = computed(() => ({ color: colors.value.title, fontWeight: '600' }))
+// 前景在底色渐变过半时换色。按需读取亮灭，避免每经过一项都重建整组数据。
+const lit = computed(() => frames.value.map(frame => computed(() => frame.fill >= 0.5)))
+const rows = computed(() => entries.value.map(entry => {
+	const { item, index } = entry
+	const isCurrent = index === current.value
+	const status = stepStatus(entry, current.value, props.status)
+	// 只有单项覆盖和显式等待固定填充。当前项传入 process 也要等待轨道抵达。
+	const fixed = item.status != null || (isCurrent && status === 'wait')
+	const illuminated = lit.value[index]
+	return {
+		...entry, status, isCurrent, fixed, last: index === entries.value.length - 1, frame: frames.value[index],
+		disabled: disabled.value || entry.duplicate || item.disabled === true,
+		icon: status === 'finish' && props.finishIcon ? props.finishIcon : item.icon,
+		get foreground() {
+			const filled = fixed ? status !== 'wait' : illuminated.value
+			if (!filled) return colors.value.muted
+			return status === 'error' ? colors.value.errorForeground : colors.value.foreground
+		},
+		titleTone: status === 'error' ? 'mio-c-danger' : status === 'wait' ? 'mio-c-tertiary' : 'mio-c-emphasis',
+		get titleStyle() {
+			return isCurrent && status === 'process' && (fixed || illuminated.value)
+				? activeTitleStyle.value : idleTitleStyle
+		}
 	}
-	watch([viewportEl, formFactor.events, () => props.rootClass, resolvedRootStyle], measure, { flush: 'post' })
+}))
+const click = useStepClick(rows, computed(() => props.clickable === true && !disabled.value && !hidden.value),
+	event => emit('click', event))
+const pressed = click.pressed
 
-	let stopObserving : (() => void) | null = null
-	watch(viewportEl, (element) => {
-		stopObserving?.()
-		stopObserving = element == null ? null : observeElementSize(element, () => {
-			if (viewportEl.value === element) measure()
-		})
-	}, { flush: 'post' })
-	// #ifdef APP || WEB
-	watch([trackEl, transform], () => {
-		trackEl.value?.style.setProperty('transform', transform.value)
-	}, { flush: 'post' })
-	// #endif
-
-	// 不支持尺寸监听的环境可在父级布局变化后主动重测。
-	defineExpose({ refresh: measure })
-	onMounted(measure)
-	onUnmounted(() => {
-		measureId++
-		stopObserving?.()
-	})
+const iconSize = computed(() => size.value === 'small' ? MIO_ICON_SIZE.small : MIO_ICON_SIZE.default)
+const titleClass = computed(() => vertical.value ? 'mio-t-base' : 'mio-t-2xs mio-steps-center-text')
+const itemClass = computed(() => vertical.value ? 'mio-steps-row' : scrollable.value ? 'mio-steps-wide' : 'mio-steps-cell')
+const rowStyle = computed(() => scrollable.value ? { width: cellWidth.value + 'px' } : {})
+const paintStyle = computed(() => vertical.value ? { width: metrics.value.hit + 'px', height: '100%' }
+	: { height: metrics.value.hit + 'px', width: '100%' })
+const hitStyle = computed(() => ({ width: metrics.value.hit + 'px', height: metrics.value.hit + 'px' }))
+const bodyStyle = computed(() => vertical.value
+	? { paddingTop: (metrics.value.hit - MIO_LEADING_BASE) / 2 + 'px' } : {})
 </script>
 
-<style lang="scss">
-	.mio-steps-viewport {
-		flex: 1;
-		overflow: hidden;
-	}
-
-	.mio-steps-track {
-		flex-direction: row;
-		height: 100%;
-		transition-property: transform;
-		transition-duration: 300ms;
-		transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-	}
+<style scoped lang="scss">
+@import '@/styles/mio/typography.scss';
+@import '@/styles/mio/overflow-visible.scss';
+.mio-steps-list { align-items: stretch; }
+.mio-steps-row { flex-direction: row; }
+.mio-steps-item { position: relative; }
+.mio-steps-cell { flex: 1; align-items: center; min-width: 0; }
+.mio-steps-wide { flex-shrink: 0; align-items: center; }
+.mio-steps-paint { position: absolute; top: 0; left: 0; pointer-events: none; }
+.mio-steps-hit { align-items: center; justify-content: center; flex-shrink: 0; }
+.mio-steps-dim { opacity: var(--mio-active-opacity); }
+.mio-steps-index { font-weight: 600; }
+.mio-steps-below { width: 100%; align-items: center; padding: 0 var(--mio-gap-xs); }
+.mio-steps-side { flex: 1; min-width: 0; padding-left: var(--mio-gap-sm); }
+.mio-steps-gap { margin-bottom: var(--mio-gap-xl); }
+.mio-steps-heading { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.mio-steps-centered { justify-content: center; }
+.mio-steps-label { flex-direction: row; align-items: center; flex-shrink: 1; min-width: 0; }
+.mio-steps-grow { flex-grow: 1; }
+.mio-steps-title { flex-shrink: 1; }
+.mio-steps-center-text { text-align: center; }
+.mio-steps-extra { margin-left: var(--mio-gap-xs); flex-shrink: 1; }
+.mio-steps-desc { margin-top: var(--mio-gap-xs); }
 </style>

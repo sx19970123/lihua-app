@@ -11,7 +11,7 @@ import {
 	type RefreshScrollConfig, type ButtonConfig, type SwitchConfig, type AvatarConfig, type AvatarGroupConfig, type MenuConfig
 } from '@/shared/mio/config/index'
 import { createMio as install } from '@/shared/mio/config/create-mio'
-import type { CollapseConfig, ImageCropperConfig, SwiperConfig, TabsConfig } from '@/shared/mio/config/index'
+import type { CollapseConfig, ImageCropperConfig, SwiperConfig, TabsConfig, StepsConfig } from '@/shared/mio/config/index'
 import { useMioConfig as read } from '@/shared/mio/config/use-config'
 
 declare const app: App
@@ -64,6 +64,7 @@ const tooltip: WithPlatform<TooltipConfig> = { placement: 'left', offset: 0, max
 const menu: MenuConfig = { motion: 'essential' }
 const collapse: CollapseConfig = { motion: 'full', duration: 200, stiffness: 360, damping: 38, velocity: 0 }
 const swiper: SwiperConfig = { motion: 'full', frameRate: 'maximum', haptic: false }
+const steps: StepsConfig = { size: 'large', motion: 'essential', variant: 'avatar', disabled: false }
 const tabs: TabsConfig = { motion: 'essential', variant: 'line', disabled: false, activeColor: 'primary', edgeFade: 'blur' }
 const imageCropper: ImageCropperConfig = { motion: 'essential', frameRate: 'system' }
 const modal: ModalConfig = { motion: 'essential', confirmVariant: 'danger', reverseButtons: false, buttonLayout: 'auto' }
@@ -71,7 +72,7 @@ const motionTransition: MotionTransitionConfig = { motion: 'essential', frameRat
 const components: MioComponentConfig = {
 	swipeAction, segmented, card, list, listItem, sheet, floatingPanel, sheetStack,
 	popover, popoverTrigger, contextMenu, tooltip,
-	motionTransition, mask, modal, menu, collapse, swiper, tabs, imageCropper,
+	motionTransition, mask, modal, menu, collapse, swiper, tabs, steps, imageCropper,
 	icon, text, countTo, countDown, progress, progressCircle, badge, loading, empty, refreshScroll, tag, divider, space, button, switch: toggle, avatar, avatarGroup
 }
 const config: MioConfig = { size: 'medium', platform, ...components }

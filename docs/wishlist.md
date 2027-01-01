@@ -19,7 +19,7 @@
 | 页面与导航 | Sticky、BackTop、Sidebar、Indexes、ScrollSpy、Dropdown、Fab、FloatingBubble |
 | 弹层与反馈 | Popout、ShareSheet、Notify、Guide。优先核对系统能力和 Sheet 的可复用部分 |
 | 布局与长列表 | Grid、Layout、Row、Col、Compact、Waterfall、Accordion、ScrollList、TreeSelect |
-| 展示 | NoticeBar、Timeline、纵向步骤条、Skeleton、Alert、Result、Watermark、SwiperDot。现有 Steps 用于横向流程，Text 已覆盖部分 Ellipsis、ReadMore 和 Marquee 场景 |
+| 展示 | NoticeBar、Timeline、Skeleton、Alert、Result、Watermark、SwiperDot。[Steps](./mio-steps.md) 已支持横纵布局及头像记录，Text 已覆盖部分 Ellipsis、ReadMore 和 Marquee 场景 |
 | 工具与交互 | Dnd、Qrcode、Barcode、CoolIcon、ResizeSensor、SlideVerify、PuzzleVerify、RotateVerify、LuckyDraw |
 | 库级能力 | 手动切换主题、国际化、文档站、npm 分发、更多设备回归 |
 
@@ -27,7 +27,7 @@
 
 ## 历史方案与平台增强
 
-现有 Steps 的横向容器用法和步骤状态展示见[步骤导航计划](./todo.md#svg-插画播放与步骤导航)。Timeline、Table、Skeleton 等组件的子项拆分可参考 sard 的 timeline-item、table-row、table-cell 和 skeleton-block。组合组件的公开标签按实际用法确定。
+旧横向容器的处理见[入口迁移](./mio-steps.md#替换旧入口)。Timeline、Table、Skeleton 等组件的子项拆分可参考 sard 的 timeline-item、table-row、table-cell 和 skeleton-block。组合组件的公开标签按实际用法确定。
 
 ## 鸿蒙屏幕圆角适配
 

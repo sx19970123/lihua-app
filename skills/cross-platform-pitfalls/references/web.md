@@ -342,3 +342,15 @@ Web 端把[页面实例](../../../utils/mio/components/page-hooks.ts)作为钩�
 - [Web 指针](../../../shared/mio/motion/platform/web/pointer.ts)捕获主指针，跨轴让给页面。拖出热区后继续移动、失去捕获、窗口失焦和组件卸载分别验证。用 [Web 回归](../../../scripts/mio-tests/motion-browser.mjs)检查取消及释放，并在目标浏览器复测触摸。
 - 播放路径见[浏览器与微信验证](../../../docs/mio-motion.md#web-和微信小程序验证)。缺少 `Element.animate`、部分提交失败或途中取消时，检查整组回退和旧动画释放。不要只看最后的样式。
 - 旧内置浏览器失焦时曾把 20ms 定时器拉长到约 1 秒。测试动画时保持页面在前台。若只验证输入映射，同步派发后读位移，分开测松手后的吸附。
+
+## 横向步骤条快速返回后停在旧位置
+
+2027-01-01，HBuilderV 5.41.2026122701-alpha，Chrome 159，Web VDOM，320px 视口。[Steps 示例](../../../pages/component/steps.uvue) 启用 `scroll-with-animation` 后从第一项跳到第六项，约 65ms 后返回，状态回到首项，但 900ms 后首项触区仍在视口左侧 286px。Vapor 同轮未复现。
+
+滚动窗口只接收 `scroll-left`，关闭独立滚动动画，保留轨道和节点的 Motion 传递。复测 VDOM 320px 和 Vapor 375px，首项触区均回到视口内 26px。移动 Safari 与真机惯性滚动待复测。
+
+## 文字按钮的透明触区仍有细边
+
+2027-01-01，HBuilderV 5.41.2026122701-alpha，Web Vapor，Chrome 159，375px 视口。[Steps 回复示例](../../../pages/component/steps.uvue)中，文字按钮的透明触区带一圈细边。检查 `.mio-button-native` 时，边框和 `::after` 宽度都为 0，内置按钮仍有 0.5px 的内阴影。
+
+在 [Button](../../../components/mio-button/mio-button.uvue) 的 Web 原生触区清除 `box-shadow`，保留外壳的实线、虚线和键盘焦点轮廓。复测 Vapor 375px 与 VDOM 320px，触区阴影为 `none`，键盘聚焦时仍有 2px 轮廓。Enter 和空格可以展开、收起回复。移动 Safari 待测。

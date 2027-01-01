@@ -1,8 +1,8 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import {
-	buttonPressColor, darkPalette, isTransparentTint, lightPalette, readableColorOn, resolveColors,
-	resolvePressedTint, solidLabelColors, tintTextOn
+	buttonPressColor, darkPalette, isTransparentTint, lightPalette, resolveColors,
+	resolvePressedTint, solidLabelColors, textLabelColor, tintTextOn
 } from '@/utils/mio/components/color'
 import { normalizeStyleObject, surfaceBackground } from '@/utils/mio/components/style'
 import { resolveGlassForeground, resolveGlassOptions } from '@/utils/mio/components/glass'
@@ -119,9 +119,8 @@ export function useButtonStyle(props: Readonly<ButtonProps>, themeStore: { isDar
 		if (colors == null) return theme.emphasisColor
 		if (solid.value) return solid.value.text
 		if (rule.value.foreground === 'on-tint') return tintTextOn(colors)
-		if (color.value.trim().toLowerCase() === 'primary') return theme.primaryText
 		const seed = rule.value.foreground === 'base' ? colors.base ?? colors.text : colors.text
-		return readableColorOn(seed, themeStore.isDark ? theme.emphasisBg : theme.pageBg)
+		return textLabelColor(color.value, seed, themeStore.isDark)
 	})
 	const labelStyle = computed(() => 'color:' + foreground.value)
 	const linkLineStyle = computed(() => 'background-color:' + foreground.value)

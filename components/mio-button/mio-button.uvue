@@ -363,6 +363,8 @@
 	.mio-button-native::after { border: 0; }
 	/* #endif */
 	/* #ifdef WEB */
+	/* Vapor 给透明原生触区加了内阴影，轮廓统一交给外壳绘制。 */
+	.mio-button-native { box-shadow: none; }
 	/* 触区本身的文字透明，焦点环使用标题色，向内绘制以免被父级裁切。 */
 	.mio-button-native:focus-visible[aria-disabled="false"] {
 		outline: 2px solid;

@@ -189,16 +189,16 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 ### SVG 插画播放与步骤导航
 
-第十批继续打磨 Illustration 的播放控制与跨端表现，之后回到 42 Steps。分步表单由页面按需组合已有组件。
+第十批分别跟进插画播放和通用步骤条的设备验收。分步表单由页面按需组合已有组件。
 
 - [x] **[Illustration](./mio-illustration.md)**　调用方通过 `src` 传入设计好的 SVG。图形、颜色、笔顺、时长和缓动均由文件定义。静态 SVG 原样显示，动态 SVG 按支持的语法播放。组件不提供绘图和动画编排接口，不给静态图自动加动画。首版不引入 Lottie 或第三方 SVG 引擎。
 - [x] **播放回归**　[示例页](../pages/component/illustration.uvue)以[设置完成动画](../pages/component/static/illustration/done.svg)验证描边、关键帧和缓动，1.6 秒后与[静态稿](../pages/component/static/illustration/done-static.svg)对照。已检查单次、循环、暂停续播、停止、重播、倍速、定位和换源。见[平台记录](./mio-component-polish.md#illustration-插画播放)。
 - [ ] **插画真机验收**　三个 App 重建带播放器的自定义基座，确认原生绘制、暂停恢复、静态图和频繁换源。鸿蒙补 HAP 构建与设备画面。微信和移动 Web 复测网络素材、页面离屏、长时间循环与功耗。
-- [ ] **Steps**　负责步骤进度和状态展示。保留现有横向容器用法，等组件库开发完成后再迁移[登录向导](../pages/user-setup/UserSetup.uvue)。
+- [x] **[42 Steps](./mio-steps.md)**　支持数据驱动的横纵步骤条、序号、图标、圆点和头像。原向导保留[私有分页容器](./mio-steps.md#替换旧入口)。
 
 ### 开发顺序与工期
 
-截至 2026-12-31，[第十批](./mio-component-polish.md#第十批-布局与导航)的 39 Card、[40 SwipeAction](./mio-component-polish.md#swipeaction-侧滑操作) 和 [41 Segmented](./mio-component-polish.md#segmented-分段器) 已完成首轮打磨，当前优先完善 [Illustration](./mio-component-polish.md#illustration-插画播放)。[第八批](./mio-component-polish.md#第八批-弹层与提示)的面板与[第九批](./mio-component-polish.md#第九批-菜单与预览)的菜单继续组合联测。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
+截至 2027-01-01，[第十批](./mio-component-polish.md#第十批-布局与导航)的 39 Card、[40 SwipeAction](./mio-component-polish.md#swipeaction-侧滑操作)、[41 Segmented](./mio-component-polish.md#segmented-分段器) 和 [42 Steps](./mio-steps.md) 已完成首轮打磨，[Illustration](./mio-component-polish.md#illustration-插画播放) 继续验证原生播放。[第八批](./mio-component-polish.md#第八批-弹层与提示)的面板与[第九批](./mio-component-polish.md#第九批-菜单与预览)的菜单继续组合联测。真机待验项见[五端记录](./mio-component-polish.md#五端记录)。
 
 沿用原有 15 批编号。第 05 项 SpaceItem 已并入 Space，其余 59 项与 SwiperLayer、FloatingPanel、Collapse 一起验收。优先收尾已部分打磨的组件，再按引用关系推进。第 12～15 批集中处理日期和表单控件。Tree 在第 11 批先用现有 Input，待第 15 批再联测搜索。每批结束时联测直接相关的场景。补齐[首发组件](#mio-ui-首发范围)后，单独进行[全库组合回归](#全库组合回归)。按实际耗时复核[工期](./mio-component-polish.md#工期与周计划)。
 
@@ -271,7 +271,7 @@ TagGroup 的改选通知和 Tabs 的轮播联动已补齐，[联动时的指示�
 - [ ] **列表与行内操作**（`list`、`list-item`、`switch`、`swipe-action`）核对长标题与右侧内容对齐、整行和内嵌操作的点击范围、原生与自绘开关的值和事件。
 - [ ] **选择与分组**（`checkbox`、`checkbox-group`、`radio`、`radio-group`、`tag`、`tag-group`、`tree`）核对独立与成组使用、选项增删、外部改值和只读状态。
 - [ ] **内容与布局**（`text`、`icon`、`badge`、`divider`、`space`、`avatar`、`avatar-group`）核对图文对齐、长内容换行、角标定位和图片失败回退。
-- [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`、`swiper-layer`）分段器已核对动态换项、横纵拖动、配置撤销和原生回退逻辑，真机待测系统与玻璃切换、滚动和轻震。继续核对步骤条、联动页面和轮播视差。Tabs 和 Swiper 已联测长标题、换项、宽度变化和滑动折返，真机复测见[五端记录](./mio-component-polish.md#导航与翻页)。
+- [ ] **导航与翻页**（`segmented`、`tabs`、`steps`、`swiper`、`swiper-layer`）分段器已核对动态换项、横纵拖动、配置撤销和原生回退逻辑，真机待测系统与玻璃切换、滚动和轻震。步骤条待真机复测跨步折返、头像、动态内容和长列表滚动。继续核对联动页面和轮播视差。Tabs 和 Swiper 已联测长标题、换项、宽度变化和滑动折返，真机复测见[五端记录](./mio-component-polish.md#导航与翻页)。
 - [ ] **日期与滚轮**（`calendar`、`time-picker`、`datetime-picker`、`wheel-picker`、`wheel-picker-view`）核对边界值、禁用项、联动更新和取消后的选值。
 - [ ] **弹层与提示**（`mask`、`modal`、`sheet`、`floating-panel`、`sheet-stack`、`tooltip`）核对多层开关、键盘避让、异步关闭、滚动接管和离页清理。
 - [ ] **菜单与预览**（`popover`、`popover-trigger`、`menu`、`button-menu`、`context-menu`）在独立工程核对按钮触发、长按预览、锚点定位、滑选取消、子菜单、异步返回和原生回退。

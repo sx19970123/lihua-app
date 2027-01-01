@@ -188,3 +188,9 @@
 - 2026-12-24，HBuilderV 5.38.2026112503-alpha 独立包验证[Empty 的具名插槽](../../../docs/mio-ui.md#空状态)。同一实例用 `<template v-if="show" #text>` 时，Web VDOM 和 iOS 27.2 模拟器切回内置文案，微信 WXML 却始终在组件上登记 `u-s="{{['text']}}"`，只有内层文字带 `wx:if`。要恢复属性文案时，用 `v-if` 和 `v-else` 分别渲染带插槽和不带插槽的组件。复查 WXML，仅自定义分支登记 `text`，微信运行待测。
 - 同版独立包编译[CountDown](../../../docs/mio-count-down.md#事件和默认插槽)，`<template v-if="show" #default="{ totalSeconds }">` 始终登记 `u-s="{{['d']}}"`，`wx:if` 在插槽内部。相对时长更换组件实例会重新计时。需要保留进度时固定声明插槽，在里面按条件展示自定义内容或 `text`。WXML、WXSS 编译通过，微信运行待测。
 - [头像组件](../../../components/mio-avatar/mio-avatar.uvue)换源时，单个 image 的动态 key 在 WXML 中是普通 key，事件包装函数读取当前请求。按请求 id 渲染单项列表后，产物有 wx:key，load 和 error 都绑定该项的回调与 id。真机还需交替切换好图、坏图及同地址重试，检查迟到事件和回退内容。
+
+## 横向滚动视口通过默认插槽接收列表时，锚点未滚入
+
+2027-01-01，HBuilderV 5.41.2026122701-alpha，微信开发者工具基础库 3.18.1。[Steps 视口](../../../components/mio-steps/parts/steps-window.uvue) 跨组件接收默认插槽，`scroll-into-view` 指向插槽内的末项。点按跳转后步骤已切换，末项触区左边仍在 534px，超出屏幕。同样布局在 Web 可定位。
+
+等宽项改由 `scroll-left` 接收当前下标乘列宽。375px 视口下，末项触区左边从 534px 移到 277px，返回后第一项为 54px。仅验证这一层插槽结构，其他组件层级、动态变宽项与微信真机待复测。

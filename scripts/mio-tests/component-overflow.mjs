@@ -19,7 +19,7 @@ const slots = {
     'load-more': 'idle loading complete error', modal: 'title default footer', radio: 'icon default',
     'radio-group': 'custom default', reaction: 'default', 'refresh-scroll': 'default load-more',
     segmented: 'icon', sheet: 'left title right', 'sheet-stack': 'default', slider: 'mark thumb',
-    space: 'default', 'swiper-layer': 'default', tabs: 'left item indicator right', tag: 'icon default'
+    space: 'default', steps: 'icon title extra description content', 'swiper-layer': 'default', tabs: 'left item indicator right', tag: 'icon default'
 }
 // 整屏、滚动视口和按配置裁剪的外壳。TagGroup 只在交互玻璃开启时给根节点增加溢出类。
 const boundaries = new Set(['mio-button', 'mio-modal-layer', 'mio-sheet-header', 'mio-list-content', 'mio-tag-group', 'mio-cropper'])

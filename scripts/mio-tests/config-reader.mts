@@ -99,6 +99,12 @@ const swiperRate: 'system' | 'maximum' | undefined = swiper.get('frameRate')
 const swiperHaptic: boolean | undefined = swiper.get('haptic')
 // @ts-expect-error 播放间隔由实例决定
 swiper.get('interval')
+const steps = useMioComponentConfig('steps')
+const stepsVariant: 'number' | 'avatar' | 'dot' | undefined = steps.get('variant')
+const stepsMotion: 'full' | 'essential' | undefined = steps.get('motion')
+// @ts-expect-error 流程数据由实例提供
+steps.get('items')
+
 const tabs = useMioComponentConfig('tabs')
 const tabsMotion: 'full' | 'essential' | undefined = tabs.get('motion')
 const tabsDisabled: boolean | undefined = tabs.get('disabled')

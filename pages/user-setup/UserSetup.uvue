@@ -2,7 +2,7 @@
 	<!-- 无导航栏（各步自带大标题）；安全区由 .safe-top 让位，步进轨道占余下满高 -->
 	<view class="setup-page safe-top">
 		<!-- 步骤挂载门闩：initUserInfo 完成后再渲染步骤（默认部门步依赖的 deptTrees 尚未就绪） -->
-		<mio-steps v-if="initialized" :current="current" :count="steps.length">
+		<UserSetupTrack v-if="initialized" :current="current" :count="steps.length">
 			<view v-for="step in steps" :key="step" class="setup-step-slot" :style="slotStyle">
 				<UserSetupStart v-if="step === 'start'" @next="handleNext(step)" @go-login="handleGoLogin" />
 				<UserSetupResetPassword v-else-if="step === 'UserSetupResetPassword'" @next="handleNext(step)" @prev="handlePrev(step)" />
@@ -11,7 +11,7 @@
 				<UserSetupComplete v-else-if="step === 'complete'" @complete="handleFinish" @prev="handlePrev(step)" />
 				<view class="setup-bottom-safe" />
 			</view>
-		</mio-steps>
+		</UserSetupTrack>
 	</view>
 </template>
 
@@ -23,6 +23,7 @@
 	import { getData, removeDataItem, clearData } from '@/helpers/user-setup'
 	import { getToken } from '@/helpers/token'
 	import type { UserSetupItem } from '@/helpers/user-setup'
+	import UserSetupTrack from '@/components/user-setup/UserSetupTrack.uvue'
 	import UserSetupStart from '@/components/user-setup/UserSetupStart.uvue'
 	import UserSetupResetPassword from '@/components/user-setup/UserSetupResetPassword.uvue'
 	import UserSetupUserBasics from '@/components/user-setup/UserSetupUserBasics.uvue'

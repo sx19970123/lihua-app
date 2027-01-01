@@ -112,7 +112,7 @@
 				{ name: 'mio-tabs', label: '标签页', icon: 'list', url: '/pages/component/tabs', aliases: '选项卡 页签' },
 				{ name: 'mio-segmented', label: '分段器', icon: 'circle', url: '/pages/component/segmented', aliases: '分段控制器 选项卡' },
 				{ name: 'mio-swiper', label: '轮播翻页', icon: 'image', url: '/pages/component/swiper', aliases: '轮播图 滑动翻页 全屏 海报 视差 转场 Hero SwiperLayer' },
-				{ name: 'mio-steps', label: '步骤引导', icon: 'check-circle', url: '/pages/component/steps', aliases: '步进容器 向导' }
+				{ name: 'mio-steps', label: '步骤条', icon: 'check-circle', url: '/pages/component/steps', aliases: '步骤引导 流程 节点 轨道 头像 记录' }
 			]
 		},
 		{

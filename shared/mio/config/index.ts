@@ -14,6 +14,7 @@ export type { MotionTransitionConfig } from '@/components/mio-motion-transition/
 export type { CollapseConfig } from '@/components/mio-collapse/types'
 export type { SwiperConfig } from '@/components/mio-swiper/types'
 export type { TabsConfig } from '@/components/mio-tabs/types'
+export type { StepsConfig } from '@/components/mio-steps/types'
 export type { ImageCropperConfig } from '@/components/mio-image-cropper/types'
 export type { TextConfig } from '@/components/mio-text/types'
 export type { CountToConfig } from '@/components/mio-count-to/types'
