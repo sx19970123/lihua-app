@@ -1,19 +1,8 @@
 @import './drawable-ripple.scss';
 @import './row-line.scss';
 
-/* Tree 的实底从上方接到前一条底线。透底行只避开自己的分隔线。 */
-/* #ifdef APP */
-.mio-row-extend-top { top: calc(0px - #{$mio-hairline-size}); }
-.mio-row-inset-bottom { bottom: $mio-hairline-size; }
-/* #endif */
 /* #ifdef WEB || MP-WEIXIN */
 .mio-row-line-bottom { clip-path: inset($mio-hairline-cut 0 0); }
-/* 只在按下的实底上使用硬边，避免分隔线与延伸部分的半透明边缘重合后加深。 */
-.mio-row-extend-top {
-	top: -1px;
-	mask-image: linear-gradient(to bottom, transparent $mio-hairline-cut, black $mio-hairline-cut);
-}
-.mio-row-inset-bottom { clip-path: inset(0 0 $mio-hairline); }
 /* #endif */
 
 /* 取消类需在行底色之后，确保滑动后原生 hover 立即变透明。 */

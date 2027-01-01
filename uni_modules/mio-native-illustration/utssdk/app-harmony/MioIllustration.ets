@@ -82,6 +82,8 @@ export function attach(id: string, target: UniElement, data: string): boolean {
     if (host.getHarmonyFrameNode()) return false
     const stage = UTSHarmony.getWindowStage() as harmonyWindow.WindowStage
     const node = new FrameNode(stage.getMainWindowSync().getUIContext())
+    // 默认量测会保留缩小后的尺寸，显式撑满宿主才能在画框放大时收到尺寸回调。
+    node.commonAttribute.width('100%').height('100%')
     layer = new IllustrationLayer(data)
     layer.resize(host.offsetWidth, host.offsetHeight)
     node.commonEvent.setOnSizeChange((_old: SizeOptions, size: SizeOptions) => {

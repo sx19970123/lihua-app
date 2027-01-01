@@ -1,0 +1,10 @@
+@import './typography.scss';
+
+/* 列表选项与 ListItem 的标题一样，长文本在图标列之前换行。 */
+.mio-choice-label {
+	min-width: 0;
+	flex-shrink: 1;
+	/* #ifdef WEB || MP-WEIXIN */
+	word-break: break-all;
+	/* #endif */
+}

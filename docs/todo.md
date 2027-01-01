@@ -20,6 +20,8 @@
 
 首发范围以外的新需求统一进入[愿望池](./wishlist.md)，后续版本按场景选取。下方专项中的扩展设想和可选增强不作为首发条件。优先解决影响已有行为、常用流程、跨端可用性和独立安装的问题。完成首发验收后直接打包发布。
 
+[26 个优先组件与建议批次](./mio-component-priorities.md)列出了与本表重合的 11 项和另外 15 项候选，便于后续排期。
+
 ### 自定义 Tabbar
 
 - [ ] 通过 `useNative`（模板写 `use-native`）启用系统菜单和原生交互。iOS 用 UTS 与 Swift 混编，先验证 `UITabBarController` 与 uni-app x 页面栈、返回手势及生命周期的兼容性。验证普通 iPhone 的底栏、iPhone Duo 的底栏与侧栏切换，以及两种布局下的滑动选中和安全区。原生不可用时按[原生控件接入约定](../skills/create-component.md#原生控件接入)回退，保留选中项，路由仍由宿主处理。
@@ -193,7 +195,7 @@ P2-01～06 的离屏监听、Sheet 帧调度、鸿蒙变换缓存、主题入口
 
 - [x] **[Illustration](./mio-illustration.md)**　调用方通过 `src` 传入设计好的 SVG。图形、颜色、笔顺、时长和缓动均由文件定义。静态 SVG 原样显示，动态 SVG 按支持的语法播放。组件不提供绘图和动画编排接口，不给静态图自动加动画。首版不引入 Lottie 或第三方 SVG 引擎。
 - [x] **播放回归**　[示例页](../pages/component/illustration.uvue)以[设置完成动画](../pages/component/static/illustration/done.svg)验证描边、关键帧和缓动，1.6 秒后与[静态稿](../pages/component/static/illustration/done-static.svg)对照。已检查单次、循环、暂停续播、停止、重播、倍速、定位和换源。见[平台记录](./mio-component-polish.md#illustration-插画播放)。
-- [ ] **插画真机验收**　三个 App 重建带播放器的自定义基座，确认原生绘制、暂停恢复、静态图和频繁换源。鸿蒙补 HAP 构建与设备画面。微信和移动 Web 复测网络素材、页面离屏、长时间循环与功耗。
+- [ ] **插画真机验收**　[鸿蒙调试 HAP](./mio-component-polish.md#illustration-插画播放)已在真机复测原生播放、Canvas 回退、尺寸切换和频繁换源。iOS 和 Android 仍需重建含播放器的自定义基座，确认原生绘制、暂停恢复、静态图和频繁换源。微信和移动 Web 复测网络素材、页面离屏与长时间循环。各端功耗待实测。
 - [x] **[42 Steps](./mio-steps.md)**　支持数据驱动的横纵步骤条、序号、图标、圆点和头像。原向导保留[私有分页容器](./mio-steps.md#替换旧入口)。
 
 ### 开发顺序与工期

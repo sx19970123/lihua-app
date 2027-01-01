@@ -1,5 +1,4 @@
 import { computed, watch, type StyleValue } from 'vue'
-import { useMioTheme } from '../theme'
 import { prefersLightFeedback } from './color'
 import { usePressFeedback } from './press-feedback'
 import { normalizeStyleObject } from './style'
@@ -31,11 +30,6 @@ export function rowLineColor(dark: boolean, background?: string) {
 }
 
 interface RowPressOptions {
-	/** 底线行需要让按压层衔接上一行的底线。 */
-	dividerSide?: 'bottom'
-	/** 组件只描述已知的可见边界。未指定时按连续行处理。 */
-	hasTopDivider?: () => boolean
-	hasBottomDivider?: () => boolean
 	background?: () => string | undefined
 	overlay?: () => boolean
 	disabled: () => boolean
@@ -46,29 +40,19 @@ interface RowPressOptions {
 	track?: (cancel?: () => void) => void
 }
 
-/** 单行或整组共用一次按压。只移动内容下方的底色层，触区和 Android 波纹保持原尺寸。 */
+/** 单行或整组共用一次按压。触摸和指针共用取消与提交判断。 */
 export function useRowPress(options: RowPressOptions) {
-	const { dividerSide, disabled, background, track } = options
-	const theme = useMioTheme()
+	const { disabled, background, track } = options
 	const hover = () => options.hover?.() !== false
-	const lineColor = dividerSide && computed(() => rowLineColor(theme.isDark, background?.()))
-	const overlay = computed(() => hover() && (dividerSide === 'bottom' || options.overlay?.() === true))
+	const overlay = computed(() => hover() && options.overlay?.() === true)
 	const press = usePressFeedback({
 		// 行的禁用在下方同步处理，触摸、鼠标和波纹一次清理。
 		type: 'row', waves: options.waves, background,
 		overlay: () => overlay.value,
-		hoverClass: lineColor && (() => lineColor.value),
 		onFeedback: track && (phase => track(phase === 'start' ? reset : undefined))
 	})
 	const hoverClass = computed(() => hover() && !disabled() ? press.hoverClass.value : 'none')
 	const pressedClass = computed(() => hover() && !disabled() ? press.pressedClass.value : '')
-	const overlayClass = dividerSide ? computed(() => {
-		const color = pressedClass.value
-		if (!color) return color
-		// 半透明底避开本行底线，实底延伸到上一行的底线。
-		if (background?.()) return options.hasBottomDivider?.() === false ? color : [color, 'mio-row-inset-bottom']
-		return options.hasTopDivider?.() === false ? color : [color, 'mio-row-extend-top']
-	}) : pressedClass
 	let locked = false
 
 	/** 复用或禁用前同时中断正在淡出的波纹。 */
@@ -119,7 +103,7 @@ export function useRowPress(options: RowPressOptions) {
 	// #endif
 
 	return {
-		...press, start, canClick, reset, reuse, lineColor, overlay, hoverClass, pressedClass, overlayClass,
+		...press, start, canClick, reset, reuse, overlay, hoverClass, pressedClass,
 		// #ifdef WEB
 		pointerDown, pointerChange
 		// #endif

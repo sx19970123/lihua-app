@@ -416,12 +416,13 @@ test('App 用容器的像素倍率一次对齐半像素，切换底色与按压�
         const list = await mount(t, 'list', { rootStyle: 'padding:8px' })
         const tree = await mount(t, 'tree', { data: [{ key: 'a', title: 'A' }] })
         for (const { state, props } of [list, tree]) {
-            const size = () => state.resolvedRootStyle.value['--mio-hairline-size']
-            assert.equal(size(), width == null ? undefined : width + 'px')
+            const size = () => state === tree.state ? state.thickness + 'px' : state.resolvedRootStyle.value['--mio-hairline-size']
+            const expected = width == null ? (state === tree.state ? '1px' : undefined) : width + 'px'
+            assert.equal(size(), expected)
             props.rootStyle = { backgroundColor: '#222' }
             await nextTick()
             assert.equal(state.resolvedRootStyle.value.backgroundColor, '#222')
-            assert.equal(size(), width == null ? undefined : width + 'px')
+            assert.equal(size(), expected)
         }
         tree.state.onRowTouchStart(touch(), 'a')
         tree.state.end(touch(0, true))
@@ -488,91 +489,123 @@ test('透明列表按住时开关本行顶线，整行高亮保持到松手', as
     }
 })
 
-test('树行保留向上延伸，透底只避开已有的底线', async t => {
-    const targets = new Set(['MP-WEIXIN', 'ROW_EDGES'])
-    const { useRowPress } = await import(mioSource('utils/mio/components/row-press.ts', targets))
-    const theme = (await import(mioSource('utils/mio/theme.ts', targets))).useMioTheme()
-    const hasLine = ref(true)
-    const adjacent = ref(true)
-    const background = ref()
-    const node = configNode({ setup: () => useRowPress({
-        dividerSide: 'bottom', disabled: () => false, background: () => background.value,
-        hasTopDivider: () => adjacent.value, hasBottomDivider: () => hasLine.value
-    }) })
-    mountConfigTree(t, node.render)
-    const row = node.state
-    assert.equal(row.hoverClass.value, 'none')
-    row.start(touch())
-    assert.deepEqual(row.overlayClass.value, ['mio-row-solid', 'mio-row-extend-top'])
-    adjacent.value = false
-    assert.equal(row.overlayClass.value, row.lineColor.value)
-    background.value = '#111111'
-    assert.deepEqual(row.overlayClass.value, ['mio-row-tint-dark', 'mio-row-inset-bottom'])
-    hasLine.value = false
-    assert.equal(row.overlayClass.value, 'mio-row-tint-dark')
-    theme.isDark = true
-    await nextTick()
-    assert.equal(row.overlayClass.value, '')
-    background.value = undefined
-    assert.equal(row.lineColor.value, 'mio-row-solid-dark')
-    theme.isDark = false
-    await nextTick()
-})
-
 const treeRows = [
     { key: 'a', title: '父行', children: [{ key: 'b', title: '子行' }] },
     { key: 'c', title: '末行' }
 ]
 
-test('树只绘制命中节点，按压和滑动不改底线，收展与过滤按实际可见首尾划界', async t => {
-    const Tree = await view('mio-tree/mio-tree')
+async function treeView(targets) {
+    const CellGroup = await view('../shared/mio/cell/cell-group', {}, {}, targets)
+    return view('mio-tree/mio-tree', {}, { CellGroup }, targets)
+}
+
+test('树按可见顺序隐藏相邻线，折叠与过滤保持常驻节点和命中行身份', async t => {
+    const Tree = await treeView()
     const tree = ref()
     const selected = []
     const { find } = await mountMotionView(t, () => ({
         render: () => h(Tree, { ref: tree, data: treeRows, defaultExpandAll: true, onSelect: key => selected.push(key) })
     }))
-    const nodes = find('mio-tree-scroll').children.filter(node => node.class?.split(' ').includes('mio-tree-node'))
+    const children = find('mio-cell-group').children
+    const nodes = children.filter(node => node.class?.split(' ').includes('mio-tree-node'))
     const hits = nodes.map(node => find('mio-tree-hit', node))
     const layers = nodes.map(node => find('mio-tree-feedback', node))
-    const lines = nodes.map(node => find('mio-tree-line', node))
-    const visible = () => lines.map(line => line.style.display !== 'none')
-    const active = () => layers.map(layer => layer.class.includes('mio-row-solid'))
+    const tracks = () => children.filter(node => node.class?.includes('mio-cell-track'))
+    const visible = () => tracks().map(line => !find('mio-cell-hidden', line))
+    const active = () => layers.map(layer => layer.class.includes('mio-pressed-row'))
     assert.equal(nodes.length, 3)
-    assert.deepEqual(visible(), [true, true, false])
-    assert.ok(lines.every(line => line.class.includes('mio-row-solid')))
+    assert.deepEqual(visible(), [true, true])
+    const lines = tracks()
     hits[0].onTouchstart(touch())
     await nextTick()
     assert.deepEqual(active(), [true, false, false])
-    assert.ok(!layers[0].class.includes('mio-row-extend-top'))
+    assert.deepEqual(visible(), [false, true])
     hits[0].onTouchend(touch(0, true))
     hits[1].onTouchstart(touch())
     await nextTick()
     assert.deepEqual(active(), [false, true, false])
-    assert.ok(layers[1].class.includes('mio-row-extend-top'))
-    assert.deepEqual(visible(), [true, true, false])
+    assert.deepEqual(visible(), [false, false])
     hits[1].onTouchmove(touch(6))
     hits[1].onTouchend(touch(0, true))
     hits[1].onClick()
     await nextTick()
     assert.deepEqual(selected, [])
     assert.deepEqual(active(), [false, false, false])
-    assert.ok(lines.every((line, index) => find('mio-tree-line', nodes[index]) === line))
+    assert.deepEqual(visible(), [true, true])
+    assert.ok(lines.every((line, index) => tracks()[index] === line))
     hits[1].onTouchstart(touch())
     find('mio-tree-arrow', hits[0]).onClick({ stopPropagation() {} })
     await nextTick()
-    assert.deepEqual(visible(), [true, false, false])
+    assert.deepEqual(visible(), [true])
     assert.deepEqual(active(), [false, false, false])
+    assert.match(nodes[1].class, /collapsed-anim/)
     hits[2].onTouchstart(touch())
     await nextTick()
-    assert.ok(layers[2].class.includes('mio-row-extend-top'))
+    assert.deepEqual(visible(), [false])
     tree.value.filter('末行')
     await nextTick()
-    assert.deepEqual(visible(), [false, false, false])
+    assert.deepEqual(visible(), [])
     assert.deepEqual(active(), [false, false, true])
-    assert.ok(!layers[2].class.includes('mio-row-extend-top'))
     hits[2].onTouchend(touch(0, true))
     hits[2].onClick()
     assert.deepEqual(selected, ['c'])
+    tree.value.filter('无匹配')
+    await nextTick()
+    assert.deepEqual(visible(), [])
+    tree.value.filter('')
+    await nextTick()
+    assert.deepEqual(visible(), [true])
+    assert.ok(nodes.every(node => children.includes(node)))
+})
+
+test('树的层级缩进与常驻轨道分开计算，快速反向、换序与移除保持正确边界', async t => {
+    const targets = new Set(['APP', 'APP-HARMONY', 'TREE'])
+    const data = [...treeRows, { key: 'd', title: '尾行' }]
+    const { state, props, unmount } = await mount(t, 'tree', { data }, {}, {}, targets)
+    const { rows, activeIndex, allStates } = state
+    const layout = () => [rows.value.positions, rows.value.dividers]
+    assert.deepEqual(layout(), [[0, 2, 3], [48, 48, 48]])
+    const grid = await mount(t, 'shared/mio/cell/cell-group.uvue', {
+        count: 3, rowPositions: rows.value.positions, dividers: rows.value.dividers, mode: 'hide', activeIndex: 1
+    }, {}, {}, targets)
+    assert.deepEqual(grid.state.edges.value.map(e => e.style.gridRowStart), ['2', '5'])
+    assert.deepEqual(Object.keys(grid.state.feedback), ['0', '1'])
+    state.onRowTouchStart(touch(), 'c')
+    assert.equal(activeIndex.value, 1)
+    for (const open of [true, false, true]) {
+        state.onArrowClick(allStates.value[0])
+        await nextTick()
+        assert.equal(activeIndex.value, open ? 2 : 1)
+        assert.match(allStates.value[1].nodeCls, open ? /entering/ : /collapsed-anim/)
+    }
+    assert.deepEqual(layout(), [[0, 1, 2, 3], [48, 68, 48, 48]])
+    props.data = [data[1], data[0]]
+    await nextTick()
+    assert.equal(activeIndex.value, 0)
+    props.data = []
+    await nextTick()
+    assert.equal(activeIndex.value, -1)
+    assert.deepEqual(layout(), [[], []])
+    unmount()
+})
+
+test('微信树的触摸取消、换色和过滤只清空当前按压', async t => {
+    const targets = new Set(['MP-WEIXIN', 'TREE_COLOR'])
+    const theme = (await import(mioSource('utils/mio/theme.ts', targets))).useMioTheme()
+    const { state, props } = await mount(t, 'tree', { data: treeRows }, {}, {}, targets)
+    state.onRowTouchStart(touch(), 'c')
+    assert.equal(state.activeIndex.value, 1)
+    state.cancelTouch(touch(0, true))
+    assert.equal(state.activeIndex.value, -1)
+    props.rootStyle = { backgroundColor: '#111111' }
+    await nextTick()
+    state.onRowTouchStart(touch(), 'c')
+    assert.equal(state.pressedClass.value, 'mio-pressed-block-dark')
+    theme.isDark = true
+    await nextTick()
+    assert.equal(state.activeIndex.value, -1)
+    theme.isDark = false
+    await nextTick()
 })
 
 test('Web 树行的鼠标与笔共用触摸反馈，离开、过滤和只读会取消本次操作', async t => {
@@ -584,26 +617,27 @@ test('Web 树行的鼠标与笔共用触摸反馈，离开、过滤和只读会�
     const pointer = { pointerId: 1, pointerType: 'pen', button: 0, clientX: 90, clientY: 72 }
     const first = state.allStates.value[0]
     state.onRowPointerDown(pointer, first.key)
-    assert.deepEqual(state.overlayClass.value, ['mio-row-tint', 'mio-row-inset-bottom'])
+    assert.equal(state.pressedClass.value, 'mio-pressed-block')
+    assert.equal(state.activeIndex.value, 0)
     state.press.pointerChange({ ...pointer, type: 'pointerleave' })
     state.onRowClick(first)
-    assert.equal(state.overlayClass.value, '')
+    assert.equal(state.pressedClass.value, '')
     state.onRowPointerDown({ ...pointer, pointerType: 'mouse' }, 'c')
-    assert.equal(state.overlayClass.value, 'mio-row-tint')
+    assert.equal(state.activeIndex.value, 1)
     window.dispatchEvent(new Event('blur'))
-    assert.equal(state.overlayClass.value, '')
+    assert.equal(state.pressedClass.value, '')
     state.onRowClick(first)
     state.onRowPointerDown(pointer, 'c')
     state.ctx.filter.filter('父行')
     await nextTick()
     assert.equal(state.activePressKey.value, null)
-    assert.equal(state.overlayClass.value, '')
+    assert.equal(state.pressedClass.value, '')
     state.onRowPointerDown(pointer, first.key)
     props.readonly = true
     await nextTick()
     state.press.pointerChange({ ...pointer, type: 'pointerup' })
     state.onRowClick(first)
-    assert.equal(state.overlayClass.value, '')
+    assert.equal(state.pressedClass.value, '')
     assert.deepEqual(events, [])
 })
 
@@ -621,26 +655,26 @@ test('Android 树节点按键寻找波纹层，失败时只高亮命中行，加
     state.onRowTouchStart(touch(), 'b')
     assert.deepEqual(calls, [[state.layerId('b'), '#33000000']])
     assert.equal(state.activePressKey.value, 'b')
-    assert.equal(state.lineColor.value, 'mio-row-solid')
-    assert.deepEqual(state.overlayClass.value, [state.lineColor.value, 'mio-row-extend-top'])
+    assert.equal(state.feedbackMode, 'keep')
+    assert.equal(state.pressedClass.value, 'mio-pressed-row')
     props.loading = true
     await nextTick()
     state.onRowTouchStart(touch(), 'a')
     assert.equal(state.activePressKey.value, 'b')
-    assert.equal(state.overlayClass.value, '')
+    assert.equal(state.pressedClass.value, '')
 })
 
 test('Android 树的波纹在圆角内层绘制，成功时保留底线且不延伸背景', async t => {
     const targets = android(t)
-    const Tree = await view('mio-tree/mio-tree', {}, {}, targets)
+    const Tree = await treeView(targets)
     const { find } = await mountMotionView(t, () => ({
         render: () => h(Tree, { data: treeRows, defaultExpandAll: true })
     }))
-    const child = find('mio-tree-scroll').children.filter(node => node.class === 'mio-tree-node')[1]
+    const child = find('mio-cell-group').children.filter(node => node.class === 'mio-tree-node')[1]
     const hit = find('mio-tree-hit', child)
     const frame = find('mio-tree-feedback', child)
     const layer = frame.children.find(node => node.id != null)
-    const line = find('mio-tree-line', child)
+    const line = find('mio-cell-line')
     const previous = uni.getElementById
     const calls = []
     uni.getElementById = id => ({ press() { calls.push(id); return true }, release(cancelled) { calls.push(cancelled) } })
@@ -652,12 +686,61 @@ test('Android 树的波纹在圆角内层绘制，成功时保留底线且不延
     hit.onTouchstart(touch())
     await nextTick()
     assert.deepEqual(calls, [layer.id])
-    assert.doesNotMatch(frame.class, /mio-row-(solid|extend)/)
-    assert.ok(line.class.includes('mio-row-solid'))
-    assert.notEqual(line.style.display, 'none')
+    assert.doesNotMatch(frame.class, /mio-pressed/)
+    assert.equal(line.class, 'mio-cell-line')
+    assert.equal(find('mio-cell-hidden'), null)
     hit.onTouchmove(touch(10))
     hit.onTouchend(touch(10, true))
     assert.deepEqual(calls, [layer.id, true])
+})
+
+test('Android 虚拟单元的原生波纹和回退都留在轨道以内，回收时释放未结束的按压', async t => {
+    const targets = android(t)
+    const Group = await listView(targets)
+    const rows = []
+    const recycle = [], reuse = []
+    const source = await view('mio-list-item/mio-list-item', {
+        onRecycle: fn => recycle.push(fn), onReuse: fn => reuse.push(fn)
+    }, {}, targets)
+    const Row = { ...source, setup(props, context) {
+        const state = source.setup(props, context)
+        rows.push(state)
+        return state
+    } }
+    const clicks = []
+    const { find } = await mountMotionView(t, () => ({
+        render: () => h(Group, { virtual: true, items: ['甲', '乙', '丙'] }, {
+            item: ({ item }) => h(Row, { title: item, onClick: () => clicks.push(item) })
+        })
+    }))
+    await nextTick()
+    const track = find('mio-cell-track')
+    const row = rows[1]
+    assert.equal(rows[0].feedbackStyle.value.top, '0px')
+    assert.equal(row.feedbackStyle.value.top, row.line.trackHeight)
+    assert.ok(parseFloat(row.feedbackStyle.value.top) > 0)
+    const calls = []
+    row.rippleEl.value = { press() { calls.push('down'); return true }, release(cancel) { calls.push(cancel) } }
+    row.start(touch())
+    await nextTick()
+    assert.deepEqual(calls, ['down'])
+    assert.equal(find('mio-cell-part'), null)
+    assert.equal(find('mio-cell-hidden'), null)
+    assert.equal(row.pressedClass.value, '')
+    recycle[1]()
+    reuse[1]()
+    row.onClick()
+    assert.deepEqual(calls, ['down', true])
+    assert.deepEqual(clicks, [])
+    row.rippleEl.value = null
+    row.start(touch())
+    await nextTick()
+    assert.ok(row.pressedClass.value)
+    assert.equal(find('mio-cell-track'), track)
+    assert.equal(find('mio-cell-part'), null)
+    row.end(touch(0, true))
+    row.onClick()
+    assert.deepEqual(clicks, ['乙'])
 })
 
 test('文字与内嵌控件只挂按压类，自定义手势保留原有容差和阻止条件', async t => {

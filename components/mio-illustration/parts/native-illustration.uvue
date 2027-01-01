@@ -24,37 +24,36 @@
 	}
 	/** 先停刷新，再释放路径和与宿主的关联。 */
 	function dispose() {
+		mounted = false
 		if (retry != null) clearTimeout(retry)
 		if (!attached) return
 		attached = false
 		detachIllustration(id)
 	}
-	/** native-view 初始化可能晚于挂载。在无插件的基座上交给通用 Canvas。 */
-	function attach() {
-		if (!mounted || attached) return
+	/** 只在等待超时或原生插件拒绝挂载后启用 Canvas。 */
+	function unavailable() {
+		mounted = false
+		emit('unavailable', id)
+	}
+	/** init 可能先于模板 ref 到达，空通知保留挂载时安排的补测。 */
+	function attach(event?: UniNativeViewInitEvent) {
+		if (attached) return
+		if (event?.detail?.element) host.value = event.detail.element
+		if (!mounted || !host.value) return
 		if (retry != null) clearTimeout(retry)
-		if (host.value) {
-			try {
-				attached = attachIllustration(id, host.value, JSON.stringify(props.movie))
-			} catch { attached = false }
-		} else if (retry == null) {
-			retry = setTimeout(attach, 80)
-			return
-		}
+		retry = null
+		try {
+			attached = attachIllustration(id, host.value, JSON.stringify(props.movie))
+		} catch { attached = false }
 		if (attached) emit('ready', id, { renderer: 'native', render, dispose })
-		else {
-			mounted = false
-			emit('unavailable', id)
-		}
+		else unavailable()
 	}
 	onMounted(() => {
 		mounted = true
-		attach()
+		if (host.value) attach()
+		else retry = setTimeout(() => host.value ? attach() : unavailable(), 80)
 	})
-	onBeforeUnmount(() => {
-		mounted = false
-		dispose()
-	})
+	onBeforeUnmount(dispose)
 </script>
 
 <style scoped lang="scss">

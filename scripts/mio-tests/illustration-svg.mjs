@@ -262,6 +262,35 @@ test('Illustration 不执行脚本或外部实体，拒绝畸形 XML、无效时
     }
 })
 
+test('Illustration 鸿蒙 Canvas 回写虚线数组时，多帧、换图形和重播都不改变原始间距', async () => {
+    const { painter } = await import(mioSource(core + 'platform/paint.ts', new Set(['APP', 'APP-HARMONY'])))
+    const movie = structuredClone(illustrations.done)
+    const calls = []
+    const ctx = {
+        setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, bezierCurveTo() {}, stroke() {},
+        setLineDash(dash) {
+            calls.push([...dash])
+            for (let i = 0; i < dash.length; i++) dash[i] /= 3
+        }
+    }
+    const render = painter(ctx, movie)
+    for (let i = 0; i < 120; i++) render(.5, 720, 480)
+    assert.ok(calls.length && calls.every(([on, off]) => on === 437 && off === 437))
+    render(1.6, 720, 480)
+    render(0, 720, 480)
+    render(.5, 720, 480)
+    assert.deepEqual(calls.at(-1), [437, 437])
+    assert.deepEqual(movie, illustrations.done)
+
+    const mixed = compileSvg(inline('<g fill="none" stroke="blue"><path d="M0 5H90" stroke-dasharray="16 10 4 10">' +
+        '<animate attributeName="stroke-dashoffset" from="-40" to="0" dur="1s"/></path>' +
+        '<path d="M0 15H90" stroke-dasharray="0 15"/><path d="M0 25H90"/></g>'))
+    const paint = painter(ctx, mixed)
+    paint(.25, 300, 180)
+    paint(.75, 300, 180)
+    assert.deepEqual(calls.slice(-6), [[16,10,4,10], [0,15], [], [16,10,4,10], [0,15], []])
+})
+
 for (const [platform, ratio] of [['WEB',1], ['MP-WEIXIN',1], ['APP-IOS',6], ['APP-ANDROID',6], ['APP-HARMONY',1]]) {
     test('Illustration ' + platform + ' 画布对照虚线物理像素和 0、50%、100% 定位', async () => {
         const targets = new Set(platform.startsWith('APP') ? ['APP', platform] : [platform])

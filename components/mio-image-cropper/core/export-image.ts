@@ -3,6 +3,10 @@ import type { CropEdit, Size } from './geometry'
 import type { ImageCropResult } from '../types'
 import { clamp } from './geometry'
 import { discardExport } from './export-file'
+import { readExifTransform } from './platform/image-source'
+// #ifdef APP-HARMONY
+import { canvasFilePath } from './platform/image-source'
+// #endif
 // #ifdef APP-IOS
 import { exactIOSImage } from './export-file'
 // #endif
@@ -19,7 +23,7 @@ type CropCanvasDrawing = Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect'
 	drawImage: (image: CropCanvasImage, x: number, y: number, width: number, height: number) => void
 }
 
-type ExifTransform = { turns: number; mirrored: boolean }
+export class CropSizeError extends Error {}
 
 // 旧任务仍需归还画布，但不再启动下一步解码、绘制或编码。
 type ExportTask = {
@@ -27,78 +31,7 @@ type ExportTask = {
 	assertActive: () => void
 }
 
-const EXIF_TRANSFORMS: Record<number, ExifTransform> = {
-	1: { turns: 0, mirrored: false },
-	2: { turns: 0, mirrored: true },
-	3: { turns: 2, mirrored: false },
-	4: { turns: 2, mirrored: true },
-	5: { turns: 1, mirrored: true },
-	6: { turns: 1, mirrored: false },
-	7: { turns: 3, mirrored: true },
-	8: { turns: 3, mirrored: false }
-}
-
 let fileSequence = 0
-
-/** 从 JPEG 头部读取 EXIF Orientation（1..8），非 JPEG 或无标记时返回 1。 */
-function parseJpegOrientation(buffer: ArrayBuffer): number {
-	const view = new DataView(buffer)
-	if (view.byteLength < 4 || view.getUint16(0, false) !== 0xffd8) return 1
-	let offset = 2
-	while (offset + 4 <= view.byteLength) {
-		const marker = view.getUint16(offset, false)
-		offset += 2
-		// 只在 JPEG 元数据段内寻址，跳过 XMP 等其他 APP1 数据。
-		if ((marker & 0xff00) !== 0xff00 || marker === 0xffda || marker === 0xffd9) break
-		const length = view.getUint16(offset, false)
-		const end = offset + length
-		if (length < 2 || end > view.byteLength) break
-		const tiff = offset + 8
-		if (marker === 0xffe1 && tiff + 8 <= end && view.getUint32(offset + 2, false) === 0x45786966 &&
-			view.getUint16(offset + 6, false) === 0) {
-			const order = view.getUint16(tiff, false)
-			const little = order === 0x4949
-			const ifd = tiff + view.getUint32(tiff + 4, little)
-			if ((little || order === 0x4d4d) && view.getUint16(tiff + 2, little) === 42 && ifd >= tiff + 8 && ifd + 2 <= end) {
-				const count = view.getUint16(ifd, little)
-				for (let i = 0; i < count; i++) {
-					const entry = ifd + 2 + i * 12
-					if (entry + 12 > end) break
-					if (view.getUint16(entry, little) !== 0x0112 || view.getUint16(entry + 2, little) !== 3 ||
-						view.getUint32(entry + 4, little) !== 1) continue
-					const orientation = view.getUint16(entry + 8, little)
-					if (orientation >= 1 && orientation <= 8) return orientation
-				}
-			}
-		}
-		offset = end
-	}
-	return 1
-}
-
-/** 读取本地图片的 EXIF 方向，供 App 端校正 Canvas 解码方向。 */
-function readExifTransform(src: string): Promise<ExifTransform> {
-	return new Promise((resolve) => {
-		// #ifdef APP
-		uni.getFileSystemManager().readFile({
-			filePath: src,
-			success: (res) => {
-				const data = res.data
-				if (data instanceof ArrayBuffer) {
-					const orientation = parseJpegOrientation(data)
-					resolve(EXIF_TRANSFORMS[orientation] ?? { turns: 0, mirrored: false })
-				} else {
-					resolve({ turns: 0, mirrored: false })
-				}
-			},
-			fail: () => resolve({ turns: 0, mirrored: false })
-		})
-		// #endif
-		// #ifndef APP
-		resolve({ turns: 0, mirrored: false })
-		// #endif
-	})
-}
 
 /** 在 App 端通过像素行翻转完成水平镜像，绕过部分原生 Canvas 对负缩放的兼容问题。 */
 function flipCanvasHorizontally(drawing: CropCanvasDrawing, width: number, height: number) {
@@ -225,6 +158,20 @@ export async function exportImage(
 	const target = Number.isFinite(outputSize) && outputSize > 0 ? outputSize : longEdge / edit.scale
 	const width = Math.max(1, Math.round(frame.width * target / longEdge))
 	const height = Math.max(1, Math.round(frame.height * target / longEdge))
+	if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || frame.width <= 0 || frame.height <= 0 ||
+		!Number.isFinite(edit.scale) || edit.scale <= 0) {
+		throw new CropSizeError('裁剪尺寸无效，请重新调整选区')
+	}
+	// #ifdef APP-HARMONY
+	// 布局即会分配原生画布，之后还有图片解码和 Base64 编码。单张 RGBA 画布最多 64 MiB。
+	if (Math.max(width, height) > 8192 || width * height > 4096 * 4096) {
+		throw new CropSizeError('裁剪尺寸过大，请降低导出尺寸或缩小选区')
+	}
+	if (src.startsWith('unifile://')) {
+		src = await canvasFilePath(src)
+		task?.assertActive()
+	}
+	// #endif
 
 	try {
 		// App 通过布局尺寸调整画布，量测失败同样要恢复占位尺寸。
@@ -236,15 +183,20 @@ export async function exportImage(
 		task?.assertActive()
 		const drawing = context.getContext('2d') as unknown as CropCanvasDrawing | null
 		if (drawing == null) throw new Error('裁剪画布不可用')
-		const [image, exif] = await Promise.all([decode(context, src), readExifTransform(src)])
+		const [image, exif] = await Promise.all([decode(context, src), readExifTransform(src, task?.assertActive)])
 		task?.assertActive()
 		const canvas = drawing.canvas
 		// #ifndef APP
 		canvas.width = width
 		canvas.height = height
 		// #endif
-		const drawW = canvas.width > 0 ? canvas.width : width
-		const drawH = canvas.height > 0 ? canvas.height : height
+		// 鸿蒙按小数布局生成目标像素，但只读宽高会先截断逻辑尺寸，不能用于绘制和返回值。
+		let drawW = width
+		let drawH = height
+		// #ifndef APP-HARMONY
+		if (canvas.width > 0) drawW = canvas.width
+		if (canvas.height > 0) drawH = canvas.height
+		// #endif
 
 		const totalFlipped = exif.mirrored ? !edit.flipped : edit.flipped
 		const totalTurns = exif.mirrored

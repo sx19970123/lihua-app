@@ -1,5 +1,4 @@
-// 树各职责模块共用的上下文：属性与事件、响应式状态，以及组装时挂上的模块。
-// 实例按依赖顺序组装，职责模块共享上下文。
+// 深度优先排列的常驻节点，结构变化时按 key 保留展开和动画状态。
 import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { createTreeBake } from './core/tree-bake'
@@ -12,18 +11,20 @@ import type { TreeModel } from './core/tree-model'
 import type { TreeItem } from './types'
 export type { TreeItem } from './types'
 
-export interface TreeState {
+export interface TreeNode {
 	item: TreeItem
 	key: string
 	level: number
 	parentIndex: number
 	hasChildren: boolean
-	// 行可见性与箭头朝向类
+}
+
+export interface TreeState extends TreeNode {
+	expanded: boolean
 	shown: boolean
-	arrowCls: string
-	// 行可见性和收展动画的完整 class
+	// 首次布局前留空，新行直接进入稳态。
 	nodeCls: string
-	// 行动画变体类的保持截止时刻（Date.now 毫秒时间戳）：早于它不切回稳态类；0=没有在保持
+	// 动画类至少保留到此时刻，单位 ms。
 	animUntil: number
 	// 标题三段（命中段高亮；非过滤态 segBefore=整段、其余空串）
 	segBefore: string
@@ -53,46 +54,27 @@ export type TreeEmit = {
 export type TreeContext = {
 	props : TreeProps
 	emit : TreeEmit
-	// ---- 响应式状态 ----
-	// 深度优先拍平，结构变化时按 key 保留行状态。
 	allStates : Ref<TreeState[]>
-	// 展开态（key 集合；树规模小，数组 includes 足够）
-	expandedKeys : Ref<string[]>
-	// 过滤关键字（经 filter 方法置入）
 	keyword : Ref<string>
-	// 过滤中：关键字非空
 	filtering : ComputedRef<boolean>
-	// 动画收尾重烘焙触发器：收起/展开动画播完后自增，把动画变体切回静态类
-	animEpoch : Ref<number>
-	// 滚动区高度变化时调用：delta=变化量（px），duration=行这段动画的时长（ms；0=容器补间中的一帧）。
-	// 入口换成外层 mio-resize-transition 注入的处理；外面包着它时外层才跟得上
+	// 向外层同步滚动区高度增量（px）与过渡时长（ms）。
 	notifyResize : (delta : number, duration : number) => void
-	// ---- 组装时挂上的模块 ----
 	model : TreeModel
 	filter : TreeFilter
 	bake : TreeBake
 }
 
+/** 筛选仅改变显示范围，节点自身保留用户的展开选择。 */
 export const createTreeContext = (props : TreeProps, emit : TreeEmit) : TreeContext => {
-	// 深度优先拍平，结构变化时按 key 保留行状态。
 	const allStates = ref<TreeState[]>([])
-	// 展开态（key 集合；树规模小，数组 includes 足够）
-	const expandedKeys = ref<string[]>([])
-	// 过滤关键字（经 filter 方法置入）
 	const keyword = ref<string>('')
 	const filtering = computed(() : boolean => keyword.value !== '')
-	// 动画收尾重烘焙触发器：收起/展开动画播完后自增，把动画变体切回静态类
-	const animEpoch = ref(0)
 	const ctx : TreeContext = {
 		props,
 		emit,
 		allStates,
-		expandedKeys,
 		keyword,
 		filtering,
-		animEpoch,
-		// 滚动区高度变化时调用：delta=变化量（px），duration=行这段动画的时长（ms；0=容器补间中的一帧）。
-		// 入口换成外层 mio-resize-transition 注入的处理；外面包着它时外层才跟得上
 		notifyResize : (_delta : number, _duration : number) : void => {},
 
 		get model() : TreeModel { return model },
@@ -102,27 +84,21 @@ export const createTreeContext = (props : TreeProps, emit : TreeEmit) : TreeCont
 		get bake() : TreeBake { return bake }
 	}
 	const model = createTreeModel(ctx)
-	const filter = createTreeFilter(ctx)
 	watch(() => {
-		const states : TreeState[] = []
-		model.buildStates(props.data, 0, states)
-		return states
-	}, (states) => {
+		const nodes : TreeNode[] = []
+		model.buildNodes(props.data, 0, nodes)
+		return nodes
+	}, nodes => {
 		const previous = new Map<string, TreeState>()
 		for (const state of allStates.value) previous.set(state.key, state)
-		const expanded = new Set(expandedKeys.value)
-		const nextExpanded : string[] = []
-		const next = states.map((state : TreeState) : TreeState => {
-			const old = previous.get(state.key)
-			if (state.hasChildren && (expanded.has(state.key) || (props.defaultExpandAll && !old?.hasChildren))) {
-				nextExpanded.push(state.key)
-			}
-			if (old == null) return state
-			return { ...old, item: state.item, level: state.level, parentIndex: state.parentIndex, hasChildren: state.hasChildren }
+		allStates.value = nodes.map((node): TreeState => {
+			const old = previous.get(node.key)
+			const expanded = node.hasChildren && (old?.hasChildren ? old.expanded : props.defaultExpandAll === true)
+			if (old) return { ...old, ...node, expanded }
+			return { ...node, expanded, shown: true, nodeCls: '', animUntil: 0, segBefore: '', segHit: '', segAfter: '' }
 		})
-		expandedKeys.value = nextExpanded
-		allStates.value = next
 	}, { immediate: true })
+	const filter = createTreeFilter(ctx)
 	const bake = createTreeBake(ctx)
 	return ctx
 }

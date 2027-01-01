@@ -32,12 +32,13 @@
 				<!-- #ifndef MP-WEIXIN -->
 				<list-item v-for="cell in cells" :key="cell.key" :id="prefix + cell.index" :type="cell.type" class="mio-list-cell mio-overflow-visible">
 				<!-- #endif -->
-					<slot name="item" :item="cell.item" :index="cell.index">
-						<view class="mio-list-label">
-							<view v-if="cell.index > 0 && labelLine" class="mio-row-line" :class="labelColor" :style="labelLine" />
-							<text class="mio-list-text mio-t-lg mio-c-emphasis">{{ listLabel(cell.item) }}</text>
-						</view>
-					</slot>
+					<VirtualCell v-if="slots.item" :index="cell.index">
+						<slot name="item" :item="cell.item" :index="cell.index" />
+					</VirtualCell>
+					<view v-else class="mio-list-label">
+						<view v-if="cell.index > 0 && labelLine" class="mio-list-label-line" :style="labelLine" />
+						<text class="mio-list-text mio-t-lg mio-c-emphasis">{{ listLabel(cell.item) }}</text>
+					</view>
 				<!-- #ifndef MP-WEIXIN -->
 				</list-item>
 				<!-- #endif -->
@@ -96,14 +97,20 @@
 
 <script setup lang="ts" generic="T">
 	import { surfaceBackground } from '@/utils/mio/components/style'
-	import { rowLineColor, useRowSurfaceStyle } from '@/utils/mio/components/row-press'
+	// #ifdef MP-WEIXIN
+	import { useMeasuredRootStyle } from '@/utils/mio/components/style'
+	// #endif
+	// #ifndef MP-WEIXIN
+	import { useRowSurfaceStyle } from '@/utils/mio/components/row-press'
+	// #endif
 	import { MIO_GAP_LG, MIO_RADIUS } from '@/utils/mio/tokens'
-	import { useMioTheme } from '@/utils/mio/theme'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import CellGroup from '@/shared/mio/cell/cell-group.uvue'
 	import { MIO_LIST } from '@/shared/mio/list-context'
 	import RefreshHeader from '@/shared/mio/refresh-header.uvue'
 	import { REFRESH_HEADER_HEIGHT, REFRESH_THRESHOLD } from '@/shared/mio/refresh-feedback'
+	import VirtualCell from './parts/virtual-cell.uvue'
+	import { provideVirtualCells } from './core/virtual-cells'
 	import { useListDividers } from './core/dividers'
 	import { listRows, listLabel } from './core/rows'
 	import { useListViewport } from './core/viewport'
@@ -133,7 +140,12 @@
 	const variant = computed(() => props.variant ?? config.get('variant') ?? 'card')
 	const overflowVisible = computed(() => props.overflowVisible ?? config.get('overflowVisible') ?? true)
 	const appearance = computed(() => 'mio-list-' + variant.value)
+	// #ifdef MP-WEIXIN
+	const surfaceStyle = useMeasuredRootStyle(props)
+	// #endif
+	// #ifndef MP-WEIXIN
 	const surfaceStyle = useRowSurfaceStyle(() => props.rootStyle)
+	// #endif
 	// 只把分组圆角传给反馈层，避免把外壳的尺寸、内距和底色带到每一行。
 	const resolvedRootStyle = computed<Record<string, string | number>>(() => {
 		const style = surfaceStyle.value
@@ -144,9 +156,13 @@
 	})
 	const background = computed(() => surfaceBackground(resolvedRootStyle.value) ??
 		(variant.value === 'transparent' || props.rootClass ? 'transparent' : undefined))
+	const fixedHeight = computed(() => resolvedRootStyle.value.height != null)
+	const dataMode = computed(() => Array.isArray(props.items))
+	const virtual = computed(() => dataMode.value && props.virtual === true)
+	const rows = computed(() => listRows(props))
+	const virtualCells = provideVirtualCells(virtual)
 	// 默认只读行共享一份分隔线样式，不创建交互行及其手势监听。
 	const itemConfig = useMioComponentConfig('listItem')
-	const labelColor = computed(() => rowLineColor(useMioTheme().isDark, background.value))
 	const labelInset = computed(() => {
 		const inset = itemConfig.get('dividerInset')
 		return inset != null && Number.isFinite(inset) && inset >= 0 ? inset : MIO_GAP_LG
@@ -154,12 +170,8 @@
 	const labelLine = computed(() => {
 		if (itemConfig.get('divider') === false) return
 		const left = labelInset.value
-		return { top: '0px', left: left + 'px', right: (variant.value === 'plain' ? 0 : MIO_GAP_LG) + 'px' }
+		return { height: virtualCells.value?.thickness, left: left + 'px', right: (variant.value === 'plain' ? 0 : MIO_GAP_LG) + 'px' }
 	})
-	const fixedHeight = computed(() => resolvedRootStyle.value.height != null)
-	const dataMode = computed(() => Array.isArray(props.items))
-	const virtual = computed(() => dataMode.value && props.virtual === true)
-	const rows = computed(() => listRows(props))
 	const {
 		viewport, prefix, cells, scrollTop, anchor, threshold, begin, cancelPull, interrupt, onScroll, lower, load, retry,
 		refresh, canRefresh, nativeHeader, readHeader, onPulling, resetPull, refreshEnabled, triggered, canLoad, status, scrollToIndex, scrollToKey,
@@ -197,7 +209,6 @@
 <style lang="scss">
 	@import '@/styles/mio/typography.scss';
 	@import '@/styles/mio/overflow-visible.scss';
-	@import '@/styles/mio/row-line.scss';
 
 	.mio-list { flex-direction: column; min-width: 0; }
 	.mio-list-fill { flex: 1; min-height: 0; }
@@ -215,6 +226,7 @@
 	.mio-list-card { background-color: var(--mio-emphasis-bg); border-radius: var(--mio-radius); }
 	.mio-list-plain { background-color: var(--mio-emphasis-bg); }
 	.mio-list-transparent { background-color: transparent; }
+	.mio-list-label-line { position: absolute; top: 0; background-color: var(--mio-row-divider-color); pointer-events: none; }
 	.mio-list-label {
 		position: relative;
 		min-height: var(--mio-row-height);

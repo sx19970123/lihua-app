@@ -68,6 +68,8 @@ export function surface(element: UniElement): Surface {
     return current
   }
   const node = new FrameNode(stage().getMainWindowSync().getUIContext())
+  // 只给自建节点设满尺寸，避免宿主放大后仍按之前的小画框绘制。
+  node.commonAttribute.width('100%').height('100%')
   const layer = new Surface()
   layer.resize(host.offsetWidth, host.offsetHeight)
   node.commonEvent.setOnSizeChange((_old: SizeOptions, size: SizeOptions) => {

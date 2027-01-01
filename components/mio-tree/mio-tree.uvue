@@ -1,45 +1,54 @@
 <template>
-	<!-- 面板+筛选框+树整体封装：外部只传数据与开关（filterable 控制搜索框显隐） -->
 	<view class="mio-tree-panel" :class="props.rootClass" :style="resolvedRootStyle">
 		<view v-if="filterable" class="mio-tree-search">
 			<mio-input shape="round" :size="searchSize" :height="searchHeight"
 				:placeholder="searchPlaceholder ?? '请输入关键词'" clearable v-model="keyword" />
 		</view>
 		<scroll-view class="mio-tree-scroll" :style="{height: scrollHeight + 'px'}">
-			<!-- 节点全量常驻：过滤/收起只切 class，元素不销毁；缩进按层级内联 -->
-			<view v-for="state in allStates" :key="state.key" :class="state.nodeCls"
-				:style="{paddingLeft: (state.level * MIO_GAP_XL) + 'px'}">
-				<view class="mio-tree-hit" @click="onRowClick(state)"
+			<!-- 折叠期间保留所有节点，分割线只跟随可见行。 -->
+			<CellGroup :count="visibleCount" :row-positions="rows.positions" :dividers="rows.dividers"
+				:end-inset="MIO_GAP_LG" :thickness="thickness" :active-index="activeIndex" :mode="feedbackMode">
+				<view v-for="(state, i) in allStates" :key="state.key" :class="state.nodeCls"
 					<!-- #ifdef WEB -->
-					@pointerdown="onRowPointerDown($event, state.key)" @pointermove="press.pointerChange"
-					@pointerup="press.pointerChange" @pointerleave="press.pointerChange" @pointercancel="press.pointerChange"
+					<!-- #ifndef VUE3-VAPOR -->
+					v-memo="[state, state.nodeCls, state.shown && i !== lastPosition, filtering || state.expanded,
+						state.segBefore, state.segHit, state.segAfter, activePressKey === state.key && pressedClass,
+						loading && state.key === loadingKey, state.key === current]"
 					<!-- #endif -->
-					@touchstart="onRowTouchStart($event, state.key)" @touchmove="move"
-					@touchend="end" @touchcancel="cancelTouch">
-					<view class="mio-drawable-ripple-layer mio-tree-feedback"
-						:class="activePressKey === state.key ? overlayClass : ''">
-						<!-- #ifdef APP-ANDROID -->
-						<!-- 系统波纹接管内层背景，外层保留圆角裁切。 -->
-						<view v-if="!readonly" :id="layerId(state.key)" :flatten="false" class="mio-drawable-ripple-layer" />
+					<!-- #endif -->
+					:style="{ paddingLeft: (state.level * MIO_GAP_XL) + 'px', marginBottom: state.shown && i !== lastPosition ? offset : '0px' }">
+					<view class="mio-tree-hit" @click="onRowClick(state)"
+						<!-- #ifdef WEB -->
+						@pointerdown="onRowPointerDown($event, state.key)" @pointermove="press.pointerChange"
+						@pointerup="press.pointerChange" @pointerleave="press.pointerChange" @pointercancel="press.pointerChange"
 						<!-- #endif -->
-					</view>
-					<!-- 箭头槽常驻（叶子隐藏占位，标题跨层级对齐）；过滤中命中子树视为展开 -->
-					<view class="mio-tree-arrow" @click.stop="onArrowClick(state)">
-						<view v-if="state.hasChildren" class="mio-tree-arrow-rotation" :class="state.arrowCls">
-							<mio-icon class="mio-tree-arrow-icon" name="chevron-right" />
+						@touchstart="onRowTouchStart($event, state.key)" @touchmove="move"
+						@touchend="end" @touchcancel="cancelTouch">
+						<view class="mio-drawable-ripple-layer mio-tree-feedback"
+							:style="state.shown && i !== lastPosition ? feedbackInset : undefined"
+							:class="activePressKey === state.key ? pressedClass : ''">
+							<!-- #ifdef APP-ANDROID -->
+							<!-- 系统波纹接管内层背景，外层保留圆角裁切。 -->
+							<view v-if="!readonly" :id="layerId(state.key)" :flatten="false" class="mio-drawable-ripple-layer" />
+							<!-- #endif -->
 						</view>
+						<!-- 箭头槽常驻（叶子隐藏占位，标题跨层级对齐）；过滤中命中子树视为展开 -->
+						<view class="mio-tree-arrow" @click.stop="onArrowClick(state)">
+							<view v-if="state.hasChildren" class="mio-tree-arrow-rotation" :class="{ 'mio-tree-arrow-open': filtering || state.expanded }">
+								<mio-icon class="mio-tree-arrow-icon" name="chevron-right" />
+							</view>
+						</view>
+						<!-- 关键词高亮=三段常驻 text（空串零宽度，无元素增删） -->
+						<text class="mio-tree-title"><text class="mio-tree-title-seg">{{ state.segBefore }}</text><text
+								class="mio-tree-title-hit">{{ state.segHit }}</text><text
+								class="mio-tree-title-seg">{{ state.segAfter }}</text></text>
+						<!-- 行尾三态：loadingKey 行转圈（loading 态优先）→ 选中对勾 -->
+						<mio-loading v-if="loading && state.key === loadingKey" class="mio-tree-loading" :paused="!state.shown" />
+						<mio-icon v-else-if="state.key === current" class="mio-tree-check"
+							name="check" />
 					</view>
-					<!-- 关键词高亮=三段常驻 text（空串零宽度，无元素增删） -->
-					<text class="mio-tree-title"><text class="mio-tree-title-seg">{{ state.segBefore }}</text><text
-							class="mio-tree-title-hit">{{ state.segHit }}</text><text
-							class="mio-tree-title-seg">{{ state.segAfter }}</text></text>
-					<!-- 行尾三态：loadingKey 行转圈（loading 态优先）→ 选中对勾 -->
-					<mio-loading v-if="loading && state.item.key === loadingKey" class="mio-tree-loading" :paused="!state.shown" />
-					<mio-icon v-else-if="state.item.key === current" class="mio-tree-check"
-						name="check" />
-					<view v-show="state.shown && state.key !== lastVisibleKey" class="mio-tree-line mio-row-line mio-row-line-bottom" :class="lineColor" />
 				</view>
-			</view>
+			</CellGroup>
 			<view v-show="visibleCount === 0" class="mio-tree-empty"><text class="mio-tree-empty-text">无匹配数据</text></view>
 		</scroll-view>
 	</view>
@@ -47,17 +56,17 @@
 
 <script setup lang="ts">
 	import type { StyleValue } from 'vue'
-	import { surfaceBackground } from '@/utils/mio/components/style'
-	import { useRowPress, useRowSurfaceStyle } from '@/utils/mio/components/row-press'
-	import { MIO_GAP_XL } from '@/utils/mio/tokens'
-	// 通用树形组件：面板+可选筛选框+层级缩进+展开收起+单选（行尾对勾）+宽松过滤。
-	// 渲染=全量常驻+可见性切换（不销毁元素）；整块点击=选中，箭头点击=展开收起
-	// 文件分工：tree-context 共享状态；tree-model 数据拍平与展开选中；tree-filter 关键字与可见集；tree-bake 状态烘焙与容器高度。
+	import { normalizeStyleObject, surfaceBackground } from '@/utils/mio/components/style'
+	import { useRowPress } from '@/utils/mio/components/row-press'
+	import CellGroup from '@/shared/mio/cell/cell-group.uvue'
+	import { cellDividerHeight, defaultCellFeedback } from '@/shared/mio/cell/index'
+	import { MIO_GAP_LG, MIO_GAP_XL } from '@/utils/mio/tokens'
 	import { RESIZE_TRANSITION_NOTIFY, type ResizeTransitionNotify } from '@/components/mio-resize-transition/types'
 	import { createTreeContext } from './tree-context'
 	import type { TreeState } from './tree-context'
 	import type { TreeItem } from './types'
 
+	// 第 3 级，共用节点和动画，Android 使用原生波纹，Web 补充指针事件。
 	defineOptions({ externalClasses: ['root-class'] })
 
 	const props = defineProps<{
@@ -83,16 +92,14 @@
 		// 滚动区最大高度（px，缺省 210；可由外部按视口计算传入）
 		maxHeight?: number
 	}>()
-	const resolvedRootStyle = useRowSurfaceStyle(() => props.rootStyle)
+	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 
 	const emit = defineEmits<{
 		(e: 'update:current', key: string): void
 		(e: 'select', key: string, item: TreeItem): void
 	}>()
 
-	// 共享状态与各职责模块：模块之间只经 ctx 互调
 	const ctx = createTreeContext(props, emit)
-
 
 	// 外层包着 mio-resize-transition 时，滚动区高度的每次变化都报给它；没有外层时注入值为 null
 	const notifyResize = inject<ResizeTransitionNotify | null>(RESIZE_TRANSITION_NOTIFY, null)
@@ -100,47 +107,35 @@
 		ctx.notifyResize = notifyResize
 	}
 
-	// 模板绑定：只别名模板要用的；普通状态一律经 ctx 读写
-	const { allStates, keyword } = ctx
-	const { toggleByItem, onSelect } = ctx.model
+	const { allStates, keyword, filtering } = ctx
+	const { onSelect } = ctx.model
 	// 没有可展开的内容时，箭头槽也属于行的选择热区。
 	function onArrowClick(state: TreeState) {
-		if (state.hasChildren && !ctx.filtering.value) toggleByItem(state.item)
+		if (state.hasChildren && !filtering.value) state.expanded = !state.expanded
 		else onRowClick(state)
 	}
-	const { visibleCount, scrollHeight, firstVisibleKey, lastVisibleKey } = ctx.bake
-
-	// 容器高度跟随可见行数：收起方向在渲染提交后起步、与行的收起动画同时长补间，展开方向立即到位；
-	// 行的动画类何时切回稳态类由烘焙模块自行安排（见 tree-bake）
-	let active = true
-	watch(ctx.bake.visibleCount, (rows) => {
-		if (ctx.bake.targetHeight.value < ctx.bake.containerHeight.value) {
-			nextTick(() => {
-				if (active && rows === ctx.bake.visibleCount.value) ctx.bake.tweenRows(rows)
-			})
-		} else {
-			ctx.bake.setRowsNow(rows)
-		}
-	})
-
-	onUnmounted(() => {
-		active = false
-		ctx.bake.stopTween()
-		ctx.bake.cancelRebake()
-	})
+	const { visibleCount, scrollHeight } = ctx.bake
+	const { rows } = ctx.filter
+	const lastPosition = computed(() => rows.value.positions[visibleCount.value - 1])
+	// 轨道占用本行末端的空间，收展高度和命中区域仍按完整行距计算。
+	const thickness = cellDividerHeight()
+	const offset = -thickness + 'px'
+	// 缩进圆角仅在行内着色，整宽的轨道不补色。
+	const feedbackMode = defaultCellFeedback() === 'keep' ? 'keep' : 'hide'
+	const feedbackInset = feedbackMode === 'keep' ? { bottom: thickness + 'px' } : undefined
 
 	const activePressKey = ref<string | null>(null)
 	const press = useRowPress({
-		dividerSide: 'bottom',
-		hasTopDivider: () => activePressKey.value !== firstVisibleKey.value,
-		hasBottomDivider: () => activePressKey.value !== lastVisibleKey.value,
+		overlay: () => true,
 		background: () => surfaceBackground(resolvedRootStyle.value) ?? (props.rootClass ? 'transparent' : undefined),
 		disabled: () => props.readonly === true || props.loading === true
 	})
-	const { lineColor, overlayClass, layerId, start, move, end, cancelTouch } = press
+	const { pressedClass, layerId, start, move, end, cancelTouch } = press
+	const activeIndex = computed(() => pressedClass.value && activePressKey.value != null
+		? rows.value.indices.get(activePressKey.value) ?? -1 : -1)
 	// 行被过滤、折叠或删除后可能不再收到 touchend，直接复用已计算的可见集合。
-	watch(ctx.filter.visibleKeySet, keys => {
-		if (activePressKey.value != null && !keys.has(activePressKey.value)) {
+	watch(rows, ({ indices }) => {
+		if (activePressKey.value != null && !indices.has(activePressKey.value)) {
 			press.reset()
 			activePressKey.value = null
 		}
@@ -155,6 +150,7 @@
 		if (press.pointerDown(event)) activePressKey.value = key
 	}
 	// #endif
+	/** 只提交仍可见且未被滚动取消的选择。 */
 	function onRowClick(state: TreeState) {
 		if (state.shown && press.canClick()) onSelect(state.item)
 	}
@@ -164,7 +160,8 @@
 </script>
 
 <style lang="scss">
-	@import '@/styles/mio/row-press.scss';
+	@import '@/styles/mio/press.scss';
+	@import '@/styles/mio/drawable-ripple.scss';
 	@import '@/styles/mio/metrics.scss';
 
 	$tree-row-duration: 180ms; // 与 core/tree-bake.ts 的 ROW_ANIM_MS 同步
@@ -194,7 +191,7 @@
 		/* max-height 与 opacity 由收展动画以 forwards 驱动：各状态类都显式声明这两个属性，动画类撤掉后才有值还原 */
 		opacity: 1;
 		position: relative;
-		/* 按压底色可延伸到上一行的底线。 */
+		width: 100%;
 		overflow: visible;
 		/* max-height 过渡：App 端不生效（走下方 keyframes），仅 Web/微信端用于被打断时的平滑收尾 */
 		transition-property: max-height;
@@ -209,7 +206,7 @@
 		overflow: hidden;
 	}
 
-	/* 刚收起行的动画变体：静态值取起始值（行高、不透明），forwards 保持终值到重烘焙切回静态类 */
+	/* 刚收起行的动画变体：静态值取起始值（行高、不透明），forwards 保持终值到切回静态类 */
 	.mio-tree-node-collapsed-anim {
 		max-height: var(--mio-row-height);
 		opacity: 1;
@@ -241,7 +238,7 @@
 		}
 	}
 
-	/* 刚展开行的动画变体：与收起同构（起始 0 高、全透明，forwards 保持终值到重烘焙） */
+	/* 刚展开行的动画变体：与收起同构（起始 0 高、全透明，forwards 保持终值到切回静态类） */
 	.mio-tree-node-entering {
 		max-height: 0px;
 		opacity: 0;
@@ -265,7 +262,7 @@
 		}
 	}
 
-	/* 点击区域始终为一行，只有底色层可伸到上一行的底线。 */
+	/* 点击区域始终为一行。 */
 	.mio-tree-hit {
 		overflow: visible;
 		flex-direction: row;
@@ -281,13 +278,6 @@
 	.mio-tree-feedback {
 		border-radius: var(--mio-radius-md);
 		overflow: hidden;
-	}
-
-	/* 行底分隔线从箭头槽右端开始。 */
-	.mio-tree-line {
-		left: calc(var(--mio-hit-size-compact) + var(--mio-gap-sm));
-		right: var(--mio-gap-sm);
-		bottom: 0;
 	}
 
 	/* 箭头触区：宽 32×满行高（视觉图标 16 居中）；标题起点与分隔线 left 随之联动 */

@@ -1,0 +1,64 @@
+<template>
+	<!-- 固定宽度的对勾和标题同行，省去 ListItem 为自定义前缀创建的宽度监听。 -->
+	<mio-list-item v-if="props.left && !props.customIcon" :root-class="props.rootClass" :root-style="props.rootStyle"
+		:disabled="props.disabled" :hover="props.readonly ? false : undefined" :divider-inset="iconInset" @click="emit('select')">
+		<template #title>
+			<view class="mio-choice-mark mio-choice-leading"><slot name="icon" /></view>
+			<view class="mio-choice-title"><slot /></view>
+		</template>
+	</mio-list-item>
+	<!-- 微信会登记条件具名插槽，左右分别声明，避免另一侧也留空。 -->
+	<mio-list-item v-else-if="props.left" :root-class="props.rootClass" :root-style="props.rootStyle"
+		:disabled="props.disabled" :hover="props.readonly ? false : undefined" @click="emit('select')">
+		<template #icon><view class="mio-choice-mark"><slot name="icon" /></view></template>
+		<template #title><slot /></template>
+	</mio-list-item>
+	<mio-list-item v-else :root-class="props.rootClass" :root-style="props.rootStyle"
+		:disabled="props.disabled" :hover="props.readonly ? false : undefined" @click="emit('select')">
+		<template #title><slot /></template>
+		<template #value><view class="mio-choice-mark"><slot name="icon" /></view></template>
+	</mio-list-item>
+</template>
+
+<script setup lang="ts">
+import type { StyleValue } from 'vue'
+import { MIO_GAP_LG, MIO_GAP_MD, MIO_ICON_XL } from '@/utils/mio/tokens'
+
+defineOptions({ externalClasses: ['root-class'] })
+const props = defineProps<{
+	rootClass?: string
+	rootStyle?: StyleValue
+	left: boolean
+	customIcon: boolean
+	disabled: boolean
+	readonly: boolean
+}>()
+const emit = defineEmits<{ (e: 'select'): void }>()
+defineSlots<{
+	default(): unknown
+	icon(): unknown
+}>()
+
+const iconInset = MIO_GAP_LG + MIO_ICON_XL + MIO_GAP_MD
+</script>
+
+<style>
+.mio-choice-mark {
+	min-width: var(--mio-icon-xl);
+	min-height: var(--mio-icon-xl);
+	align-items: center;
+	justify-content: center;
+	overflow: visible;
+}
+.mio-choice-leading {
+	flex-shrink: 0;
+	margin-right: var(--mio-gap-md);
+}
+.mio-choice-title {
+	flex: 1;
+	min-width: 0;
+	flex-direction: row;
+	align-items: center;
+	overflow: visible;
+}
+</style>

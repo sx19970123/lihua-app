@@ -297,10 +297,28 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - **开关回弹**　组标题右侧的 `#extra` 和行内的 `#action` 都允许控件向左右伸出插槽。行右侧默认留出 16px，自绘开关的轨道最多外拉 6px。紧凑行若贴着虚拟视口或开启裁切的外层容器，需在容器内给开关留出回弹空间。
 - **整行长按**　在 `mio-list` 中用一个 `mio-popover-trigger` 包住一个 `mio-list-item`。默认由触发器提供按压反馈，行的 `hover` 仍可显式开启。完整写法见[长按菜单](#长按菜单)。
 - **分隔线**　普通单行默认 52px，内容可以撑高。普通列表使用 [CellGroup](./mio-cell.md) 在相邻行之间独立绘制分隔线，线高按 0.5px 对齐到物理像素，计入组高。默认从下一行标题起点开始，首行上方留空。行上显式传 `:divider="true"` 可显示首线，传 `:divider="false"` 可隐藏该行顶线。`:divider-inset="0"` 让线从左缘开始。组外的 ListItem 默认显示自己的顶线。
-- **按压反馈**　普通列表默认居中融合，高亮向上下各填相邻分隔线的一半，奇数个物理像素时上方多填一个。按压前后行距保持不变。Android App 保留分隔线，波纹限于内容行。虚拟列表继续使用原有行内顶线。Web 上鼠标、笔或手指松开、移出或取消时立即撤销高亮。Android 保留原生和自绘波纹，波纹不可用时回退到普通按压底色。点击或拖动 `#action` 中的控件不会触发行按压。
+- **按压反馈**　普通列表和虚拟列表中的 ListItem 默认居中融合，高亮向上下各填相邻分隔线的一半，奇数个物理像素时上方多填一个。按压前后行距保持不变。Android App 保留分隔线，波纹限于内容行。Web 上鼠标、笔或手指松开、移出或取消时立即撤销高亮。Android 保留原生和自绘波纹，波纹不可用时回退到普通按压底色。点击或拖动 `#action` 中的控件不会触发行按压。
 - **内容裁切**　默认允许行内控件和预览阴影越出分组边界。给 `mio-list-item` 设置 `root-class` 或自定义圆角时，`#action` 和 `#value` 里的控件仍可伸出边缘回弹。需要连同内容一起裁切时用 `<mio-list :overflow-visible="false">`。虚拟列表仍由滚动视口裁切。
 - **按压圆角**　`card` 首行的按压底色和波纹沿上圆角绘制，末行沿下圆角绘制，单行保留四角。用列表 `root-style` 的 `borderRadius` 统一调整分组圆角，或用行的 `root-style` 单独设置。
 - **配置**　[应用或局部配置](#应用与局部配置)可指定 `list.variant`、`list.overflowVisible` 和 `listItem.hover`、`divider`、`dividerInset`、`motion`。Android 在 `motion="essential"` 下只显示按压底色。显式 `false` 和 `0` 优先，撤掉后恢复继承。
+
+#### 列表单选和多选
+
+在 [CheckboxGroup](../pages/component/checkbox.uvue) 或 [RadioGroup](../pages/component/radio.uvue) 上加 `variant="list"` 即可整行选择。组内直接放对应选项，分隔线和按压反馈沿用普通列表。选中后默认在右侧显示对勾，设 `icon-position="left"` 可移到左侧。未选中时保留图标位置，文字和分隔线不会随勾选移动。
+
+```vue
+<mio-checkbox-group v-model="channels" variant="list">
+  <mio-checkbox value="push" label="应用推送" />
+  <mio-checkbox value="mail" label="电子邮件" />
+</mio-checkbox-group>
+
+<mio-radio-group v-model="delay" variant="list" icon-position="left">
+  <mio-radio :value="0" label="立即提醒" />
+  <mio-radio :value="5" label="5 分钟后" />
+</mio-radio-group>
+```
+
+列表固定纵排，`size` 调整对勾大小。选项的默认插槽可以替换标签，`#icon` 可按 `checked`、`disabled`、`readonly` 和 `size` 自定义图标。组级 `#custom` 优先接管布局。省略 `variant` 时保留普通选项和 `direction` 排列方式。
 
 #### 展开行
 
@@ -344,6 +362,8 @@ const notes = ref([
 ```
 
 `virtual` 默认关闭，配合 `items` 使用。开启后只需限定**视口高度**，可通过内容区样式指定，或让它填满有界的纵向弹性容器。每项按内容排版，不需要 `item-height` 或页面测量。默认插槽中的 `v-for` 仍由调用方完整渲染。要虚拟化已有列表，请把循环数组移到 `items`，把行模板移到 `#item`。
+
+虚拟列表使用原数组下标判断首行。每个 `#item` 中的第一条 `mio-list-item` 提供分隔线开关和缩进，自定义内容可以自行处理。分隔线放在单元高度以内，按压、回收和再次显示都不会额外增加行高。
 
 整页长列表建议像[数据示例](../pages/component/list-data.uvue)一样，在 `pages.json` 中为当前页设置 `disableScroll: true`，让列表接管纵向滚动。特别是需要下拉刷新时，避免外层页面在列表到顶时接走下拉手势。
 
@@ -570,6 +590,7 @@ const genres = [
 
 - **构图**　默认打开正方形，同时提供原始比例和自由格式。`ratios` 可追加 `{ id, label, width, height }`，`initialRatio` 选择初始项。拖角或拖边调整裁剪框，单指平移，双指缩放。点击「完成」按已提交的目标构图导出。
 - **文件**　`outputSize` 指长边像素数，默认 2048，传 0 按选区对应的原图像素导出。`confirm` 返回 `{ tempFilePath, width, height }`。默认 JPEG 质量为 0.9，可设为 0～1。部分 iOS 基座实际编码为 PNG，此时 JPEG 质量参数不生效。iOS 会回读文件尺寸，在像素不符时校正并复核。
+- **鸿蒙导出限制**　输出单边不超过 8192px，总像素不超过 4096 × 4096。超限会触发 `error` 并保留当前构图。调用方可调低 `outputSize`，按原图像素导出时也可缩小选区后重试。
 - **换图和重试**　替换 `src` 开始新一轮编辑，旧图片不会再交付结果。读取图片或初次量测失败可在原处重试，导出失败保留构图，可再次点击「完成」。`error` 提供提示文案。确认或取消在退场结束后通知。Web 预览和上传都结束后用 `releaseCropResult(path)` 释放临时地址。
 - **动效**　[配置项](../components/mio-image-cropper/types.ts)为 `imageCropper.motion` 和 `imageCropper.frameRate`。实例可覆盖局部和应用配置。`essential` 或系统减少动态效果会跳过过渡和归中等待，仍可拖动和捏合。刷新率偏好用于显隐过渡和固定选区的原生联动。从相册返回时可单独设置 `:enter-animation="false"` 跳过入场。
 
@@ -1475,7 +1496,7 @@ const stretch = computed(() => toggle.get('maxStretch'))
 
 Android 按钮、可选标签、可按列表行、树节点和卡片等使用系统涟漪，其他平台沿用各组件的按压态。圆角跟随可见外壳，颜色根据主题和组件底色选择。自定义深浅底色时，优先通过组件的 `color` 或 `root-style` 提供可解析的颜色。仅用外部类或 CSS 变量时按当前主题选色。标签关闭区只反馈关闭图标。列表行的 `:hover="false"` 仅关闭按压反馈，仍会触发点击。
 
-[List](../pages/component/list.uvue) 和 [Tree](../pages/component/tree.uvue) 的分隔线默认 0.5px。App 按屏幕倍率取最近的整数物理像素，至少 1 个，2 倍屏取 1 个，3 倍屏取 2 个。按下时保留分隔线。列表行的高亮停在行内。默认实底的树节点向上延伸一条线的高度，与上一行底线重合。树的首个可见节点保持原高，筛选或收展后重新判断。点击范围、层级缩进和 Android 波纹都不随高亮扩大。透明或自定义底色仅着色一次。
+[List](../pages/component/list.uvue) 和 [Tree](../pages/component/tree.uvue) 的分隔线默认 0.5px。App 按屏幕倍率取最近的整数物理像素，至少 1 个，2 倍屏取 1 个，3 倍屏取 2 个。普通列表和虚拟列表按下时与相邻线居中融合。树节点的圆角高亮随层级缩进，按下时隐藏上下相邻的线，搜索或收展后按可见顺序重新判断。Android App 保留分隔线，原生波纹限制在内容区内。
 
 本次 [mio-native-ripple](../uni_modules/mio-native-ripple/) 更新了原生接口。使用旧版 Android 自定义基座时，请同步更新完整插件并重建基座或安装包。可在仓库运行 `npm run ripple:test:android -- <设备序列号>`，用 [Kotlin 系统按钮](../scripts/mio-tests/ripple-android.kt) 与 UTS 涟漪对比。测试需要解锁的 Android 8.0+ 设备或模拟器、Android SDK 35+ 和 Build Tools、JDK、Kotlin 以及 HBuilderV 的 UTS 编译器。可用 `HX_APP_ROOT` 指定 HBuilderX 目录，`MIO_RIPPLE_SCREENSHOT` 指定按住时的 PNG 输出路径。测试结束后会移除临时应用。
 

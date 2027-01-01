@@ -137,6 +137,49 @@ test('Illustration 原生宿主只挂载一次，暂停不重传素材，卸载�
     }
 })
 
+test('Illustration 鸿蒙原生 init 早于模板 ref 时使用事件元素，空通知不抢跑，超时仅回退一次', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const target = {}, calls = []
+    const create = (hooks = {}) => mount(t, 'components/mio-illustration/parts/native-illustration.uvue',
+        { idKey: 'late', movie: illustrations.done }, {
+            ...hooks,
+            attachIllustration(id, element) { calls.push(element); return true },
+            setIllustration() { return true }, detachIllustration() {}
+        }, {}, new Set(['APP', 'APP-HARMONY']))
+    let mounted
+    const early = await create({ onMounted(fn) { mounted = fn } })
+    early.state.attach({ detail: { element: target } })
+    assert.deepEqual(calls, [])
+    mounted()
+    assert.deepEqual(early.events.map(e => e[0]), ['ready'])
+    early.unmount()
+    const h = await create()
+    h.state.attach()
+    h.state.attach({ detail: {} })
+    assert.deepEqual(h.events, [])
+    h.state.attach({ detail: { element: target } })
+    t.mock.timers.tick(100)
+    assert.deepEqual(calls, [target, target])
+    assert.deepEqual(h.events.map(e => e[0]), ['ready'])
+    h.unmount()
+    const lateRef = await create()
+    lateRef.state.attach({ detail: {} })
+    lateRef.state.host.value = target
+    t.mock.timers.tick(100)
+    assert.deepEqual(lateRef.events.map(e => e[0]), ['ready'])
+    lateRef.unmount()
+    const missing = await create()
+    t.mock.timers.tick(100)
+    missing.state.attach({ detail: { element: target } })
+    assert.deepEqual(missing.events, [['unavailable', 'late']])
+    const gone = await create()
+    gone.unmount()
+    gone.state.attach({ detail: { element: target } })
+    t.mock.timers.tick(100)
+    assert.deepEqual(gone.events, [])
+    assert.deepEqual(calls, [target, target, target])
+})
+
 test('Illustration 微信按组件内可见区域起播，折叠、移出视口、旧回调和首报超时分别处理', async t => {
     t.mock.timers.enable({ apis:['setTimeout'] })
     const { useProgressVisibility } = await import(mioSource('shared/mio/progress/visibility.ts',wx))

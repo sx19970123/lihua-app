@@ -41,6 +41,10 @@ export function painter(ctx: CanvasRenderingContext2D, movie: Movie) {
 	// #ifdef APP-IOS || APP-ANDROID
 	const patterns = new Map<Figure, { scale: number, lengths: number[] }>()
 	// #endif
+	// #ifdef APP-HARMONY
+	// 鸿蒙 setLineDash 会原地换算长度。每次从原稿填充同一份画布缓冲区。
+	const dashBuffer: number[] = []
+	// #endif
 
 	/** App 5.41 的 Canvas 以画布像素解释虚线和偏移，未随 setTransform 缩放。 */
 	function dash(shape: Figure, frame: number[], scale: number) {
@@ -56,6 +60,11 @@ export function painter(ctx: CanvasRenderingContext2D, movie: Movie) {
 			lengths = pattern.lengths
 			phase *= ratio
 		}
+		// #endif
+		// #ifdef APP-HARMONY
+		dashBuffer.length = lengths.length
+		for (let i = 0; i < lengths.length; i++) dashBuffer[i] = lengths[i]
+		lengths = dashBuffer
 		// #endif
 		ctx.setLineDash(lengths)
 		ctx.lineDashOffset = phase

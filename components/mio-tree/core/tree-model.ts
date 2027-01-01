@@ -1,51 +1,30 @@
-// 树·数据拍平与展开选中：全量状态一次拍平、展开态切换、单选事件
-import type { TreeContext, TreeState } from '../tree-context'
+import type { TreeContext, TreeNode } from '../tree-context'
 import type { TreeItem } from '../types'
 
 export type TreeModel = {
-	buildStates : (items : TreeItem[], level : number, out : TreeState[], parentIndex ?: number) => void
-	// 是否有子节点（箭头显隐与可展开判定）
-	hasChildren : (item : TreeItem) => boolean
-	// 箭头点击：切换展开态（过滤中、叶子不动）
-	toggleByItem : (item : TreeItem) => void
-	// 整行点击：选中并发事件（只读或行内加载中拒绝）
+	buildNodes : (items : TreeItem[], level : number, out : TreeNode[], parentIndex ?: number) => void
 	onSelect : (item : TreeItem) => void
 }
 
+/** 数据结构和选择事件共用原始节点，业务字段随选择事件原样返回。 */
 export const createTreeModel = (ctx : TreeContext) : TreeModel => {
-	const buildStates = (items : TreeItem[], level : number, out : TreeState[], parentIndex : number = -1) => {
-		items.forEach(item => {
+	// 这里只订阅层级和键，改标题和业务字段不重建树。
+	const buildNodes = (items : TreeItem[], level : number, out : TreeNode[], parentIndex : number = -1) => {
+		for (const item of items) {
 			const index = out.length
 			const children = item.children
-			out.push({item, key: item.key, level, parentIndex, hasChildren: children != null && children.length > 0,
-				shown: true, arrowCls: '', nodeCls: 'mio-tree-node',
-				animUntil: 0, segBefore: '', segHit: '', segAfter: ''})
-			if (children != null && children.length > 0) buildStates(children, level + 1, out, index)
-		})
-	}
-
-	const hasChildren = (item : TreeItem) : boolean => !!item.children && item.children.length > 0
-
-	const toggleByItem = (item : TreeItem) => {
-		if (!hasChildren(item) || ctx.filtering.value) {
-			return
-		}
-		const index = ctx.expandedKeys.value.indexOf(item.key)
-		if (index >= 0) {
-			ctx.expandedKeys.value.splice(index, 1)
-		} else {
-			ctx.expandedKeys.value.push(item.key)
+			const hasChildren = children != null && children.length > 0
+			out.push({ item, key: item.key, level, parentIndex, hasChildren })
+			if (hasChildren) buildNodes(children, level + 1, out, index)
 		}
 	}
 
-	// 行内 loading 兼任操作锁：loading 期间拒绝新选中
+	// 行内加载期间锁定选择，箭头仍能收展。
 	const onSelect = (item : TreeItem) => {
-		if (ctx.props.readonly || ctx.props.loading) {
-			return
-		}
+		if (ctx.props.readonly || ctx.props.loading) return
 		ctx.emit('update:current', item.key)
 		ctx.emit('select', item.key, item)
 	}
 
-	return { buildStates, hasChildren, toggleByItem, onSelect }
+	return { buildNodes, onSelect }
 }

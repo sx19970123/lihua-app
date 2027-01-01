@@ -2,6 +2,8 @@
 
 接手开发先看[当前组件和下一步](./mio-component-polish.md)。查看[首发范围](./todo.md#mio-ui-首发范围)、[发布验收](./todo.md#独立交付)或[后续版本愿望池](./wishlist.md)。
 
+[组件补齐计划](./mio-component-priorities.md)整理了四类缺口、26 个优先组件和建议开发批次。
+
 ## 按任务查阅
 
 | 要做的事 | 入口 |

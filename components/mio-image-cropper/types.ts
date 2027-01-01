@@ -33,7 +33,7 @@ export type ImageCropperProps = {
 	ratios?: ImageCropRatio[]
 	/** 初始比例 ID，可选 original、free、square 或自定义 ID。 */
 	initialRatio?: string
-	/** 输出长边像素数，0 表示使用裁剪区域的原始像素尺寸。 */
+	/** 输出长边像素数，0 使用选区原始像素。鸿蒙单边上限 8192、总像素上限 4096 × 4096，超限触发 error。 */
 	outputSize?: number
 	/** JPEG 压缩质量，范围为 0 到 1。 */
 	quality?: number

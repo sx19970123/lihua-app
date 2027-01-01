@@ -1,5 +1,8 @@
 <template>
-	<view class="mio-checkbox-group" :class="[props.rootClass, { 'mio-checkbox-group-horizontal': props.direction === 'horizontal' }]"
+	<mio-list v-if="group.listIconPosition() != null" :root-class="props.rootClass" :root-style="props.rootStyle">
+		<slot />
+	</mio-list>
+	<view v-else class="mio-checkbox-group" :class="[props.rootClass, { 'mio-checkbox-group-horizontal': props.direction === 'horizontal' }]"
 		:style="resolvedRootStyle">
 		<slot v-if="slots.custom" name="custom" :value="values" :toggle="toggle"
 			:isSelected="isSelected" :disabled="props.disabled === true" :readonly="props.readonly === true" />
@@ -10,6 +13,7 @@
 <script setup lang="ts">
 import type { StyleValue } from 'vue'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { choiceGroup } from '@/shared/mio/choice'
 import type { CheckboxDirection, CheckboxSize } from '@/components/mio-checkbox/types'
 import { CHECKBOX_GROUP_KEY } from '@/shared/mio/checkbox-group-context'
 import type { CheckboxGroupContext } from '@/shared/mio/checkbox-group-context'
@@ -22,6 +26,10 @@ const props = defineProps<{
 	rootClass?: string
 	// 组容器内联样式。
 	rootStyle?: StyleValue
+	// 列表模式用整行选择，普通模式按 direction 排列。
+	variant?: 'default' | 'list'
+	// 列表选中图标的位置，默认在右侧。
+	iconPosition?: 'left' | 'right'
 	// 选中值集合（v-model，与子项 value 对应）
 	modelValue?: string[]
 	// 子项尺寸：子项自身传了 size 时以子项为准
@@ -54,6 +62,8 @@ defineSlots<{
 }>()
 
 const slots = useSlots()
+const group = choiceGroup(props, slots)
+
 const values = computed(() => props.modelValue ?? [])
 const selected = computed(() => new Set(values.value))
 // 同一轮插槽回调可连续切换多项，渲染始终只读取父级确认的值。
@@ -78,14 +88,7 @@ function toggle(value: string) {
 	})
 }
 
-provide<CheckboxGroupContext>(CHECKBOX_GROUP_KEY, {
-	includes: isSelected,
-	toggle,
-	isDisabled: () => props.disabled === true,
-	isReadonly: () => props.readonly === true,
-	size: () => props.size ?? 'default',
-	direction: () => props.direction ?? 'vertical'
-})
+provide<CheckboxGroupContext>(CHECKBOX_GROUP_KEY, { ...group, includes: isSelected, toggle })
 </script>
 
 <style>

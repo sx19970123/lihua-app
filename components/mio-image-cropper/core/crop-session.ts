@@ -4,7 +4,7 @@ import type { createCropContext } from '../crop-context'
 import type { createCropMotion } from './crop-motion'
 import type { Size } from './geometry'
 import type { ImageCropperProps, ImageCropResult } from '../types'
-import { exportImage } from './export-image'
+import { CropSizeError, exportImage } from './export-image'
 import { discardExport } from './export-file'
 
 type Outcome = { generation: number; result: ImageCropResult | null }
@@ -78,15 +78,18 @@ export function createCropSession(
 			return
 		}
 		const dpr = Math.max(1, uni.getWindowInfo().pixelRatio ?? 1)
+		// 鸿蒙需保留小数布局，三倍屏的 512px 取整后会导出 513px。
+		const layout = { width: size.width / dpr, height: size.height / dpr }
+		// #ifndef APP-HARMONY
 		let round = Math.round
 		// #ifdef APP-IOS
 		// 先保证足够的采样像素，避免校正文件时再放大。
 		round = Math.ceil
 		// #endif
-		exportCanvasSize.value = {
-			width: Math.max(1, round(size.width / dpr)),
-			height: Math.max(1, round(size.height / dpr))
-		}
+		layout.width = Math.max(1, round(layout.width))
+		layout.height = Math.max(1, round(layout.height))
+		// #endif
+		exportCanvasSize.value = layout
 		await nextTick()
 		if (disposed) return
 		await canvasNode.value?.getBoundingClientRectAsync()
@@ -113,11 +116,11 @@ export function createCropSession(
 				closing.value = true
 				visible.value = false
 			} else discardExport(result.tempFilePath)
-		} catch {
+		} catch (error) {
 			if (active()) {
 				// 确认会打断松手等待，重试前按同一取景恢复完整裁剪框。
 				ctx.finishGesture()
-				onError('裁剪导出失败，请重试')
+				onError(error instanceof CropSizeError ? error.message : '裁剪导出失败，请重试')
 			}
 		} finally {
 			if (!disposed) busy.value = false

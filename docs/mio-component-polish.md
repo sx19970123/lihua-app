@@ -492,6 +492,7 @@
 
 - **手势与重试**　按触点编号处理 Web 的 `TouchList`，双指缩放后可继续单指平移。读图或初次量测失败可原地重试，导出失败保留构图。同路径重开也会忽略旧节点的加载回调，退场结束后只交付一次结果。
 - **导出**　iOS 按文件实际像素核对宽高，尺寸有偏差时才校正并复核。三倍屏头像从 513 × 513 修正到 512 × 512，两倍屏头像直接交付原文件。旋转、翻转后 4∶3、16∶9、3∶2 分别回读为 2048 × 1536、2048 × 1152、2048 × 1365。App 清理中间文件和放弃的结果，Web 示例更换预览时释放旧地址。
+- **鸿蒙导出复测**（2027-01-02）　三倍屏按目标像素排版和绘制，方形与 4∶3 各测 18 个长边，成品尺寸均与返回值一致。超限在分配前提示，保留取景供重试。[缓存图片](../skills/cross-platform-pitfalls/references/harmony.md#缓存图片能预览canvas-导出全白)改用本地路径绘制，JPEG 方向按段读取，8 种方向的四色图均与预览一致。
 - **Motion 与配置**　显隐、比例栏和构图使用同一动效偏好。固定选区新建原生联动时读取刷新率，连续改目标复用本次会话。减动保留拖动、捏合和拖边，离页立即结束等待和预览，恢复后无旧帧。已测应用、平台、局部、实例覆盖与撤销。
 - **收尾复查**　一次手势沿用按下时的坐标原点，换图、取消和离页后的旧触点不再接管。缩框后立即翻转、旋转或导出失败仍按原取景归中。贴边继续外拖 200 次只提交一次构图，点按和平移松手不安排归中。iPhone 17 模拟器在画布排版、回读尺寸和压缩回调时换图，均未交付旧结果或留下旧文件。
 - **验证**　HBuilderV 5.38.2026112503-alpha 源码和独立安装工程五端编译通过。裁剪与联动 75 项、配置类型及两种包的依赖检查通过。Web 已核对[描边和留白的四种组合](../skills/cross-platform-pitfalls/references/web.md#全屏编辑器有外部类名页面描边却没有生效)，双实例并发导出 5 轮，10 份文件尺寸均正确。实测范围见[加载与图片](#加载与图片)。真机待核对相册大图方向、连续操作、原生刷新率与功耗。
@@ -613,14 +614,17 @@ Web 普通渲染和 Vapor 连续挂卸 8 次后，在收起、按住不动、展
 
 2026-12-31，HBuilderV 5.41.2026122701-alpha。[用法与设计稿约定](./mio-illustration.md) · [示例页](../pages/component/illustration.uvue) · [五端记录](#加载与图片)
 
-- **静态降级**　[路径形变示例](../pages/component/static/illustration/done-morph.svg)同时包含对勾形变、圆环描边和光芒淡入。iPhone 17 模拟器 iOS 27.2 标准基座在深色、小号、2 倍速下与静态稿逐像素一致。Web VDOM 375px 浅色一致，Vapor 320px 深色的光芒边缘有少量像素色差。三处切回账号安全均恢复播放。五端入口测试覆盖静态加载、指令不启动播放、换源和损坏文件。Android、鸿蒙、微信小程序这次只做了编译和脚本验证。
-- **画框尺寸**　独立包在 Web VDOM、Vapor、微信开发者工具 3.18.1 和 iPhone 17 模拟器标准基座检查三档画框。将父容器收窄至 120px 时，画框缩到 120 × 80px。切换档位、缩放父容器、撤销自定义宽高后均保留 0.8 秒暂停位置。Web 和微信在播放中换档未重复加载。Android、鸿蒙的尺寸变化及 App 自定义基座仍待实测。
+- **静态降级**　[路径形变示例](../pages/component/static/illustration/done-morph.svg)同时包含对勾形变、圆环描边和光芒淡入。iPhone 17 模拟器 iOS 27.2 标准基座在深色、小号、2 倍速下与静态稿逐像素一致。Web VDOM 375px 浅色一致，Vapor 320px 深色的光芒边缘有少量像素色差。三处切回账号安全均恢复播放。五端入口测试覆盖静态加载、指令不启动播放、换源和损坏文件。Android、微信小程序这次只做了编译和脚本验证。
+- **画框尺寸**　独立包在 Web VDOM、Vapor、微信开发者工具 3.18.1 和 iPhone 17 模拟器标准基座检查三档画框。将父容器收窄至 120px 时，画框缩到 120 × 80px。切换档位、缩放父容器、撤销自定义宽高后均保留 0.8 秒暂停位置。Web 和微信在播放中换档未重复加载。Android 的尺寸变化及 iOS、Android 自定义基座仍待实测。
 - **指定初始帧与暂停**　独立安装包在 Web VDOM 和 Vapor 中验证。在 `load` 回调里先定位到 0.8 秒再暂停，Canvas 只绘制一次，未发出 `play` 或 `pause`。停帧时切换循环、倍速并重复定位到同一时间，绘制次数不变。切换到另一份 SVG 的同一时间后，新画面绘制一次。原生指令路径由[播放器测试](../scripts/mio-tests/illustration-player.mjs)模拟。
 - **素材**　[设置完成](../pages/component/static/illustration/done.svg)在 1.6 秒内按顺序绘制圆环、勾和三笔光芒。末帧与[静态稿](../pages/component/static/illustration/done-static.svg)使用相同的路径。[账号安全](../pages/component/static/illustration/security.svg)用 `pathLength="1"` 归一化盾牌和指纹的描边。路径、起止时间与缓动都来自 SVG。
 - **播放与资源**　[SVG 编译](../scripts/mio-tests/illustration-svg.mjs)、[播放控制](../scripts/mio-tests/illustration-player.mjs)和[平台用例](../scripts/mio-tests/illustration-platform.mjs)覆盖循环、定位、倍速、离屏、换源、错误和销毁。Canvas 仅在播放时订阅共享时钟。原生层一次接收绘制数据，脚本只在非循环播放结束时需要定时唤醒。静态文件交给图片控件。
 - **构建与运行**　仓库源码和独立安装示例均通过 Android、iOS、鸿蒙、微信、Web VDOM 与 Vapor 编译。Web 检查 375px 浅色与 320px 深色下的播放、暂停、静态对照、配置和样式撤销、错误恢复。微信开发者工具基础库 3.18.1 检查包内文件、分包示例、定位、续播、换源和循环。两台 App 模拟器用标准基座检查 Canvas 回退、末帧和[虚线物理像素](../skills/cross-platform-pitfalls/references/shared.md#读取包内-svg-与-canvas-虚线缩放)。
 - **离屏与停帧**　Web 两种模式中将循环播放的插画移出视口，连续 920ms 没有新绘制。回到视口后继续，手动暂停和切换静态文件均无后续绘制。[微信组件实例的相交回调](../skills/cross-platform-pitfalls/references/weixin.md#插画从零高度展开后空白离屏仍在播放)验证初始折叠、展开、移出和返回。Android 原生 View 在自然结束时固定终点，连续两次重绘与直接定位末帧的像素计数相同。
-- **原生验证边界**　[iOS](../scripts/mio-tests/illustration-ios.mjs) 和 [Android](../scripts/mio-tests/illustration-android.mjs) 在独立测试应用中运行了原生视图与绘制测试。鸿蒙通过 [ArkTS 绘制与时钟模拟](../scripts/mio-tests/illustration-harmony.mjs)，尚未构建 HAP 或在设备上核对画面。后续使用含新插件的自定义基座确认 `load.renderer` 为 `native`，复测页面隐藏、长时间循环、频繁换源和真机功耗。
+- **鸿蒙真机**　2027-01-01，华为畅享 90m Plus，HarmonyOS 7.0.0.130，API 26。签名调试 HAP 通过系统注入触摸从组件目录连续进入 10 次，复测快速换源、暂停、定位、重播、倍速和循环。页面显示原生绘制，切后台与返回的指令均定位在 1.371 秒，离页释放刷新回调。临时禁用原生挂载后，Canvas 以两倍速循环一分钟并连续换源。[虚线数组与挂载时序修复](../skills/cross-platform-pitfalls/references/harmony.md#进入插画播放或切换-svg-后整机卡住)后，两条路径均未新增应用卡死或系统渲染服务故障记录。
+- **鸿蒙画面**　账号安全图停在 0.8 秒，依次切换三档和 120 × 120px 方形画框，撤销后与原中号插画区域逐像素一致。路径形变示例显示静态完成图，与静态稿的圆环边缘有少量像素差异，切回后恢复原生播放。设置完成和账号安全的原生末帧与优化前一致。
+- **鸿蒙绘制开销**　[ArkTS 绘制与时钟模拟](../scripts/mio-tests/illustration-harmony.mjs)对两份 1.6 秒素材按每秒 120 次取样，每份共 193 帧（含首尾）。设置完成和账号安全每轮的图形矩阵提交次数分别从 387 和 924 降至 0，省去 5 和 8 组未使用的矩阵与填充画刷。旋转、平移和透明度继续按帧计算。次数仅反映绘制工作量，未测温度与电量。
+- **原生验证边界**　[iOS](../scripts/mio-tests/illustration-ios.mjs) 和 [Android](../scripts/mio-tests/illustration-android.mjs) 在独立测试应用中运行了原生视图与绘制测试。这两端仍需在含插件的自定义基座确认 `load.renderer` 为 `native`，复测页面隐藏、长时间循环和频繁换源。
 
 ### Steps 步骤条
 
@@ -913,14 +917,14 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 | 组件 | iOS | Android | 鸿蒙 | Web | 微信小程序 |
 | --- | --- | --- | --- | --- | --- |
-| [`illustration`](#illustration-插画播放) | iOS 27.2 模拟器，独立 UIKit 绘制与标准基座 Canvas 通过 | Android 15 模拟器，独立 View 绘制、Canvas 与换源通过 | 字节码编译和模拟绘制通过，待 HAP 与设备 | VDOM 和 Vapor 两套页面交互通过 | 开发者工具 3.18.1 独立包、分包文件和播放控制通过 |
+| [`illustration`](#illustration-插画播放) | iOS 27.2 模拟器，独立 UIKit 绘制与标准基座 Canvas 通过 | Android 15 模拟器，独立 View 绘制、Canvas 与换源通过 | HarmonyOS 7.0.0.130 真机，HAP 原生绘制、Canvas 回退与换源通过 | VDOM 和 Vapor 两套页面交互通过 | 开发者工具 3.18.1 独立包、分包文件和播放控制通过 |
 | `loading` | [iOS 27.2 模拟器](#loading-加载指示器)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 离屏、暂停与恢复通过](#loading-加载指示器) | 编译通过，待实测 |
 | `load-more` | [iOS 27.2 模拟器](#loadmore-加载更多)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 四态、触摸及插槽通过](#loadmore-加载更多) | 编译通过，待实测 |
 | `refresh-scroll` | [iOS 27.2 模拟器](#refreshscroll-刷新与滚动)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 触摸、定位与插槽通过](#refreshscroll-刷新与滚动) | 编译及 WXML、WXSS 通过，待实测 |
 | `empty` | [iOS 27.2 模拟器](#empty-空状态)，待真机 | 字节码编译通过，待实测 | 字节码编译通过，待实测 | [Edge 159 图文、插槽和换图通过](#empty-空状态) | 编译通过，待实测 |
 | [`progress`](#progress-进度条) | 模拟器六阶段、插槽、窄轨通过，待真机 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 触摸、键盘、离屏与配置撤销通过 | 编译通过，待登录实测 |
 | [`progress-circle`](#progresscircle-环形进度条) | 模拟器读数、收尾、重试与同页联测通过，待真机 | 字节码编译通过，待运行 | 字节码编译通过，待运行 | Edge 三图换源、离屏、配置撤销和同页联测通过 | 编译及模板、样式检查通过，待登录实测 |
-| [`image-cropper`](#imagecropper-图片裁剪) | iOS 27.2 模拟器，iPhone 17 与 iPad A16 核对手势、复原及两种倍率的成品像素，待真机 | 字节码、原生 Motion 的 Kotlin 与 D8 编译通过，待设备 | 独立工程未签名 HAP 构建通过，待设备 | Chrome 159 触摸，320px 深色和 375px 浅色验证读图重试、减动、缩放接管、改宽与导出 | 开发者工具 3.18.1 验证双指转单指、旋转翻转、512 头像和 4∶3 导出，待真机 |
+| [`image-cropper`](#imagecropper-图片裁剪) | iOS 27.2 模拟器，iPhone 17 与 iPad A16 核对手势、复原及两种倍率的成品像素，待真机 | 字节码、原生 Motion 的 Kotlin 与 D8 编译通过，待设备 | 畅享 90m Plus，API 26 真机核对缓存 PNG、JPEG 方向、超限重试、512 头像和 4∶3 导出，待相册大图 | Chrome 159 触摸，320px 深色和 375px 浅色验证读图重试、减动、缩放接管、改宽与导出 | 开发者工具 3.18.1 验证双指转单指、旋转翻转、512 头像和 4∶3 导出，待真机 |
 
 ### 数值与互动
 

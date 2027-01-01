@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="复选框 Checkbox" desc="独立复选、组内多选、横竖排与自定义卡片" badge="表单" />
+		<demo-header title="复选框 Checkbox" desc="独立复选、列表多选、横竖排与自定义卡片" badge="表单" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
@@ -37,6 +37,20 @@
 						</view>
 					</view>
 				</mio-card>
+				<view class="mio-overflow-visible">
+					<text class="demo-bare-label">列表多选 · 右侧对勾（默认）</text>
+					<mio-checkbox-group v-model="reminders" variant="list">
+						<mio-checkbox value="message" label="私信" />
+						<mio-checkbox value="mention" label="有人提到我" />
+						<mio-checkbox value="like" label="收到赞" />
+					</mio-checkbox-group>
+					<text class="demo-bare-label">列表多选 · 左侧对勾</text>
+					<mio-checkbox-group v-model="channels" variant="list" icon-position="left">
+						<mio-checkbox value="push" label="应用推送" />
+						<mio-checkbox value="mail" label="电子邮件" />
+						<mio-checkbox value="sms" label="短信（未绑定手机）" disabled />
+					</mio-checkbox-group>
+				</view>
 				<mio-card title="尺寸三档对照">
 					<text class="demo-prop-label">带文字标签</text>
 					<view class="demo-mt-sm">
@@ -177,6 +191,8 @@
 	]
 	const playSizeTyped = computed<CheckboxSize>(() => playSize.value as CheckboxSize)
 
+	const reminders = ref(['message', 'mention'])
+	const channels = ref(['mail'])
 	const groupSize = ref<string>('default')
 	const groupSizeTyped = computed<CheckboxSize>(() => groupSize.value as CheckboxSize)
 	const horizontal = ref(false)

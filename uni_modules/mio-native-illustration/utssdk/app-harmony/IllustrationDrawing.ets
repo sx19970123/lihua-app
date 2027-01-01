@@ -20,10 +20,10 @@ interface MovieData {
 /** 一个图形只持有一份路径、画笔和插值缓冲区。 */
 class Figure {
   private path: drawing.Path = new drawing.Path()
-  private matrix: drawing.Matrix = new drawing.Matrix()
-  private matrixValues: number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1]
-  private pen: drawing.Pen = new drawing.Pen()
-  private brush: drawing.Brush = new drawing.Brush()
+  private matrix: drawing.Matrix | null = null
+  private matrixValues: number[] = []
+  private pen: drawing.Pen | null = null
+  private brush: drawing.Brush | null = null
   private frames: number[][]
   private dash: number[]
   private gapCovers: boolean
@@ -35,7 +35,17 @@ class Figure {
     this.dash = data.dash
     this.gapCovers = data.gapCovers
     if (!this.frames.length || this.dash.length % 2 !== 0) throw new Error('插画帧或虚线数据无效')
-    for (const row of this.frames) if (row.length !== 17) throw new Error('插画帧数据不完整')
+    // 扫描全部关键帧，首帧透明或位于原点的图形也可能在后面出现或移动。
+    for (const row of this.frames) {
+      if (row.length !== 17) throw new Error('插画帧数据不完整')
+      if (!this.brush && row[10] > 0) this.brush = new drawing.Brush()
+      if (!this.pen && row[14] > 0) this.pen = new drawing.Pen()
+      if (!this.matrix && (row[1] !== 1 || row[2] !== 0 || row[3] !== 0 ||
+        row[4] !== 1 || row[5] !== 0 || row[6] !== 0)) {
+        this.matrix = new drawing.Matrix()
+        this.matrixValues = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+      }
+    }
     const points = data.path
     for (let i = 0; i < points.length;) {
       switch (points[i++]) {
@@ -47,8 +57,9 @@ class Figure {
       }
     }
     if (data.evenOdd) this.path.setFillType(drawing.PathFillType.EVEN_ODD)
+    this.brush?.setAntiAlias(true)
+    if (!this.pen) return
     this.pen.setAntiAlias(true)
-    this.brush.setAntiAlias(true)
     this.pen.setMiterLimit(data.miter)
     this.pen.setCapStyle(data.cap === 'round' ? drawing.CapStyle.ROUND_CAP :
       data.cap === 'square' ? drawing.CapStyle.SQUARE_CAP : drawing.CapStyle.FLAT_CAP)
@@ -77,23 +88,25 @@ class Figure {
     const f = this.sample(seconds)
     const stroke = f[14] > 0 && f[15] > 0 && !(this.gapCovers && f[16] === this.dash[0])
     if ((!stroke && f[10] <= 0) || f[1] * f[4] === f[2] * f[3]) return
-    const m = this.matrixValues
-    m[0] = f[1]
-    m[1] = f[3]
-    m[2] = f[5]
-    m[3] = f[2]
-    m[4] = f[4]
-    m[5] = f[6]
-    this.matrix.setMatrix(m)
-    canvas.save()
-    canvas.concatMatrix(this.matrix)
-    if (f[10] > 0) {
+    if (this.matrix) {
+      const m = this.matrixValues
+      m[0] = f[1]
+      m[1] = f[3]
+      m[2] = f[5]
+      m[3] = f[2]
+      m[4] = f[4]
+      m[5] = f[6]
+      this.matrix.setMatrix(m)
+      canvas.save()
+      canvas.concatMatrix(this.matrix)
+    }
+    if (this.brush && f[10] > 0) {
       this.brush.setColor(Math.round(f[10]*255), Math.round(f[7]), Math.round(f[8]), Math.round(f[9]))
       canvas.attachBrush(this.brush)
       canvas.drawPath(this.path)
       canvas.detachBrush()
     }
-    if (stroke) {
+    if (this.pen && stroke) {
       if (this.dash.length && this.phase !== f[16]) {
         this.phase = f[16]
         this.pen.setPathEffect(drawing.PathEffect.createDashPathEffect(this.dash, this.phase))
@@ -104,7 +117,7 @@ class Figure {
       canvas.drawPath(this.path)
       canvas.detachPen()
     }
-    canvas.restore()
+    if (this.matrix) canvas.restore()
   }
 }
 

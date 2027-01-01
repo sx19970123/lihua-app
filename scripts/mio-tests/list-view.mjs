@@ -10,5 +10,6 @@ export async function listView(targets) {
         } } })
         return state
     } }
-    return view('mio-list/mio-list', {}, { CellGroup }, targets)
+    const VirtualCell = await view('mio-list/parts/virtual-cell', {}, {}, targets)
+    return view('mio-list/mio-list', {}, { CellGroup, VirtualCell }, targets)
 }

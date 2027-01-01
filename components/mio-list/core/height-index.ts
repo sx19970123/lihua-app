@@ -9,30 +9,33 @@ export function createHeightIndex() {
 	let delta: number[] = []
 	let step = 0
 
-	/** 更新当前位置到其所属各个区间的累计高度。 */
-	function add(index: number, amount: number) {
-		for (let i = index + 1; i <= keys.length; i += i & -i) delta[i] += amount
+	/** 只有实测高度偏离默认行高时，才需要按数据量分配前缀和。 */
+	function allocate() {
+		delta = new Array<number>(keys.length + 1).fill(0)
+		step = 1
+		while (step * 2 <= keys.length) step *= 2
 	}
 
 	/** 仅同宽同源时保留仍在列表中的已测行。 */
 	function replace(rows: Cell[], clear = false) {
 		keys = rows
-		delta = new Array<number>(rows.length + 1).fill(0)
-		step = rows.length ? 1 : 0
-		while (step && step * 2 <= rows.length) step *= 2
+		if (clear || !sizes.size || !rows.length) {
+			sizes.clear()
+			delta.length = 0
+			return
+		}
+		allocate()
 		const retained = new Map<string, number>()
-		if (!clear && sizes.size) {
-			// 顺序合并子区间，排序或追加数据后一次重建。
-			for (let i = 1; i <= rows.length; i++) {
-				const key = rows[i - 1].key
-				const height = sizes.get(key)
-				if (height != null) {
-					retained.set(key, height)
-					delta[i] += height - MIO_ROW_HEIGHT
-				}
-				const parent = i + (i & -i)
-				if (parent <= rows.length) delta[parent] += delta[i]
+		// 顺序合并子区间，排序或追加数据后一次重建。
+		for (let i = 1; i <= rows.length; i++) {
+			const key = rows[i - 1].key
+			const height = sizes.get(key)
+			if (height != null) {
+				retained.set(key, height)
+				delta[i] += height - MIO_ROW_HEIGHT
 			}
+			const parent = i + (i & -i)
+			if (parent <= rows.length) delta[parent] += delta[i]
 		}
 		sizes = retained
 	}
@@ -45,19 +48,22 @@ export function createHeightIndex() {
 		if (Math.abs(height - previous) < 0.01) return false
 		if (height === MIO_ROW_HEIGHT) sizes.delete(row.key)
 		else sizes.set(row.key, height)
-		add(index, height - previous)
+		if (!delta.length) allocate()
+		for (let i = index + 1; i <= keys.length; i += i & -i) delta[i] += height - previous
 		return true
 	}
 
 	/** 第 index 项的起点，传入行数可得到总高。 */
 	function offset(index: number) {
 		let sum = index * MIO_ROW_HEIGHT
+		if (!sizes.size) return sum
 		for (let i = index; i > 0; i -= i & -i) sum += delta[i]
 		return sum
 	}
 
 	/** 从大到小试探整段高度，落在分隔处时取下一行。 */
 	function indexAt(top: number) {
+		if (!sizes.size) return Math.max(0, Math.min(keys.length - 1, Math.floor(top / MIO_ROW_HEIGHT)))
 		let index = 0
 		let diff = 0
 		for (let size = step; size >= 1; size >>= 1) {

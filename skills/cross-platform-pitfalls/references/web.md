@@ -114,6 +114,8 @@ Sheet 和 Modal 同时给容器本身和内部 `.uni-scroll-view` 设置滚动�
 
 [List 的主动定位](../../../components/mio-list/core/web.ts) 先按当前占位接近目标，再读已经出现的行修正偏移。跳末尾时重新读容器总高。最多修正八帧，用户接管、换源和卸载立即停止。320px 深色与 375px 浅色下，展开中间行后到末尾均能看到第 10000 行，回到中间仍对齐目标。
 
+2027-01-01，HBuilderV 5.41.2026122701-alpha 独立包，macOS 无头 Edge。Web VDOM 首次从顶部跳到 1000 条等高数据中的第 501 行，目标短暂对齐后，框架把总高度从 42508px 更新到 52000px，首个完整可见项回到了第 432 行。跨窗口对齐后在原有八帧限额内再核对一帧，手势仍可立即接管。复测 Web VDOM 与 Vapor，等高样本命中第 501 行，一万条混合高度的[示例](../../../pages/component/list-data.uvue)展开首行后也能跳到第 5001 行、末尾和开头。移动浏览器和延迟加载图片待测。
+
 下拉后发送 `touchcancel` 曾留下 98px 位移，下一次轻点触发刷新。与 RefreshScroll 共用[下拉处理](../../../shared/mio/refresh-web.ts)，第一次移动后暂交给容器控制位移，取消时恢复 `refresher-triggered=false`。两种容器均已复测取消、轻点和正常刷新。移动 Safari、低刷新率设备和图片延迟加载后再次跳转待测。
 
 ## 轻点独立菜单进入子级后立即返回
@@ -233,6 +235,8 @@ Web 端把[页面实例](../../../utils/mio/components/page-hooks.ts)作为钩�
 ## 短距离滑动没有收到 touchmove
 
 2026-12-24，同版 Edge 触摸仿真。Tag 主体移动 6px、10px，关闭区移动 9px，能收到 `touchstart`、`touchend` 和 `click`，中间没有 `touchmove`。最后的坐标在 `changedTouches` 中。[共享按压工具](../../../utils/mio/components/press-feedback.ts)松手时按当前触点和原有容差复核，缺少结束坐标时保留此前判断。[Tag 鼠标处理](../../../components/mio-tag/core/press.ts)在移动和松手时使用同一阈值。复测 5px 可点、6px 以上取消、下次点击正常，手机浏览器与 App 真机待测。
+
+2027-01-01，HBuilderV 5.41.2026122701-alpha，macOS 无头 Edge 159 触摸仿真，Web VDOM 和 Vapor。普通 Checkbox、Radio 移动 6px 时也会跳过 `touchmove`。按压反馈已取消，组件仍接收补发的点击。[普通选项](../../../shared/mio/choice.ts)在提交前读取同一次触摸的取消状态。复测 5px 可点，6、7、8、12px 均取消，随后鼠标可正常点击。手机浏览器和 App 真机待测。
 
 ## 5.41 Web Vapor 按一次键切换两次提示
 

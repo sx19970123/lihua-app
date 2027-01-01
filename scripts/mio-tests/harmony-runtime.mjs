@@ -6,18 +6,37 @@ const root = new URL('../../uni_modules/mio-native-motion/utssdk/app-harmony/', 
 const mock = 'data:text/javascript;base64,' + Buffer.from(`
     export const runtime = { now: 1000, displays: new Set(), visibility: null, fail: false }
     const stage = {
+        getMainWindowSync() { return { getUIContext() {} } },
         on(event, callback) { runtime.visibility = callback },
         off(event, callback) { if (runtime.visibility === callback) runtime.visibility = null }
     }
     export const UTSHarmony = { getWindowStage: () => stage }
     export const systemDateTime = { TimeType: { ACTIVE: 0 }, getUptime: () => runtime.now * 1e6 }
-    export class RenderNode {}
+    export class RenderNode {
+        invalidate() { this.dirty = true }
+    }
+    export class FrameNode {
+        commonAttribute = {
+            width: value => { this.width = value; return this.commonAttribute },
+            height: value => { this.height = value; return this.commonAttribute }
+        }
+        commonEvent = { setOnSizeChange: fn => { this.resize = fn } }
+        getRenderNode() { return { appendChild: child => { this.layer = child } } }
+    }
     export const UniElement = null, UniNativeViewElement = null, UniTouchEvent = null
-    export const DrawContext = null, FrameNode = null, image = null
-    export const drawing = { TileMode: { CLAMP: 0 }, ShaderEffect: { createLinearGradient: (...args) => args } }
+    export const DrawContext = null, image = null
+    export const drawing = {
+        TileMode: { CLAMP: 0 }, ShaderEffect: { createLinearGradient: (...args) => args },
+        BlendMode: { DST_IN: 1 },
+        Brush: class {
+            setAntiAlias() {}
+            setBlendMode(value) { this.blend = value }
+            setShaderEffect(value) { this.shader = value }
+        }
+    }
     export default {
         WindowStageEventType: { HIDDEN: 1, PAUSED: 2, SHOWN: 3, ACTIVE: 4, RESUMED: 5 },
-        getDefaultDisplaySync: () => ({ refreshRate: 90 }),
+        getDefaultDisplaySync: () => ({ refreshRate: 90, densityPixels: 3 }),
         create() {
             return {
                 on(name, cb) { this.frame = cb },

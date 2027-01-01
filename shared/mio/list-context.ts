@@ -5,9 +5,11 @@ import type { MioListVariant } from '@/components/mio-list/types'
 export interface ListLine {
 	/** 微信插槽换序时用于校对实际顺序。 */
 	id?: string
-	/** 普通网格中的位置及顶线，虚拟行仍由视口独立管理。 */
+	/** 普通网格的行号或虚拟行在原数组中的下标。 */
 	index?: number
 	inset?: () => number | false
+	/** 虚拟行顶部留给分隔线的高度。 */
+	trackHeight?: string
 	/** 整行外壳管理底线时，下一行只提供标题缩进。 */
 	bottom?: ComputedRef<boolean>
 	/** 上一行指定的底线开关，随行序重新关联。 */
@@ -26,8 +28,8 @@ export interface ListContext {
 	useLine(row: ShallowRef<UniElement | null>, inset: () => number | false): ListLine | undefined
 	paint(line: ListLine, color: string): void
 	track(line: ListLine, cancel?: () => void): void
-	recycle(line: ListLine): void
-	reuse(): void
+	/** 微信复用窗口位置时，仅自定义前缀按数据身份重新量宽。 */
+	iconTarget?(index: number): readonly unknown[]
 }
 
 export const MIO_LIST: InjectionKey<ListContext | null> = Symbol('mio-list')

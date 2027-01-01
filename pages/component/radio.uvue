@@ -1,6 +1,6 @@
 <template>
 	<view class="page-padding demo-page">
-		<demo-header title="单选 Radio" desc="单项选中与组内互斥选择" badge="表单" />
+		<demo-header title="单选 Radio" desc="独立单选、组内互斥与列表单选" badge="表单" />
 
 		<view class="demo-section">
 			<mio-space direction="vertical" align="stretch" gap="lg">
@@ -21,6 +21,20 @@
 						<mio-button text="重置" size="small" @click="checked = false" />
 					</view>
 				</mio-card>
+				<view class="mio-overflow-visible">
+					<text class="demo-bare-label">列表单选 · 右侧对勾（默认）</text>
+					<mio-radio-group v-model="preview" variant="list">
+						<mio-radio value="always" label="始终显示通知预览" />
+						<mio-radio value="unlocked" label="解锁时显示" />
+						<mio-radio value="never" label="从不显示" />
+					</mio-radio-group>
+					<text class="demo-bare-label">列表单选 · 左侧对勾</text>
+					<mio-radio-group v-model="delay" variant="list" icon-position="left">
+						<mio-radio :value="0" label="立即提醒" />
+						<mio-radio :value="5" label="5 分钟后" />
+						<mio-radio :value="15" label="15 分钟后" />
+					</mio-radio-group>
+				</view>
 				<mio-card title="单选组">
 					<mio-radio-group v-model="selected" size="large" :disabled="disabled"
 						:direction="horizontal ? 'horizontal' : 'vertical'"
@@ -116,6 +130,8 @@ import type { RadioValue } from '@/components/mio-radio/types'
 import { MIO_RADIUS_MD } from '@/utils/mio/tokens'
 
 const checked = ref(false)
+const preview = ref<RadioValue>('unlocked')
+const delay = ref<RadioValue>(0)
 const selected = ref<RadioValue | null>('system')
 const disabled = ref(false)
 const horizontal = ref(false)

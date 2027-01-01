@@ -556,3 +556,79 @@ test('鸿蒙渐变对齐 TS 的色标、颜色和光带位置，清理普通背�
     native.stop(id)
     assert.equal(v.values['background-image'], 'none')
 })
+
+function drawingHost() {
+    const host = {
+        ...view(), tagName: 'NATIVE-VIEW', offsetWidth: 120, offsetHeight: 3,
+        getHarmonyFrameNode() { return this.node },
+        bindHarmonyFrameNode(node) { this.node = node }
+    }
+    function draw() {
+        const draws = [], layer = host.node.layer
+        let depth = 0, active = null
+        const canvas = {
+            saveLayer() { depth++ }, restore() { depth-- },
+            attachBrush(brush) { assert.equal(active, null); active = brush },
+            detachBrush() { active = null },
+            drawRect(rect) { draws.push({ rect, brush: active, shader: active.shader, depth }) }
+        }
+        layer.draw({ canvas, size: layer.frame })
+        assert.equal(depth, 0)
+        assert.equal(active, null)
+        return draws
+    }
+    return { host, draw }
+}
+
+test('鸿蒙绘制节点随宿主缩小再放大，遮罩和底色同尺寸，卸载遮罩后保留底色', async t => {
+    const { gradientPlan } = await import(mioSource('shared/mio/motion/effects/gradient.ts'))
+    const { host, draw } = drawingHost()
+    const plan = clip => JSON.stringify(gradientPlan(clip, { colors: ['#125', '#fff'] }))
+    t.after(() => { native.stop('base'); native.stop('mask') })
+    assert.ok(native.gradient('base', host, plan('background')))
+    const node = host.node
+    assert.ok(native.gradient('mask', host, plan('mask')))
+    assert.equal(host.node, node)
+    assert.deepEqual([node.width, node.height], ['100%', '100%'])
+    for (const [width, height] of [[56, 4], [184, 15], [120, 3]]) {
+        node.resize({}, { width, height })
+        const [base, mask] = draw()
+        assert.deepEqual(base.rect, { left: 0, top: 0, right: width * 3, bottom: height * 3 })
+        assert.deepEqual(mask.rect, base.rect)
+        for (const item of [base, mask]) {
+            assert.equal(item.depth, 1)
+            close(item.shader[1].x - item.shader[0].x, width * 3)
+        }
+    }
+    native.stop('mask')
+    assert.deepEqual(draw().map(d => d.depth), [0])
+    native.stop('base')
+    assert.deepEqual(draw(), [])
+})
+
+test('鸿蒙扫光时只更新移动的遮罩，两个图层独立复用画刷，尺寸变化后重算底色', async t => {
+    const { gradientPlan } = await import(mioSource('shared/mio/motion/effects/gradient.ts'))
+    const { host, draw } = drawingHost()
+    const base = gradientPlan('background', { colors: ['#125', '#fff'] })
+    const mask = gradientPlan('mask', { colors: ['#0000', '#000f', '#0000'], width: .5, position: -.25 }, { position: 1.25 })
+    t.after(() => { native.stop('fill'); native.stop('light') })
+    assert.ok(native.gradient('fill', host, JSON.stringify(base)))
+    assert.ok(native.gradient('light', host, JSON.stringify(mask)))
+    const [bg, start] = draw()
+    assert.notEqual(bg.brush, start.brush)
+    assert.equal(start.brush.blend, native.drawing.BlendMode.DST_IN)
+    assert.equal(bg.brush.blend, undefined)
+    for (let i = 1; i <= 120; i++) {
+        assert.ok(native.setGradient('light', i / 120))
+        const [fill, light] = draw()
+        assert.equal(fill.brush, bg.brush)
+        assert.equal(light.brush, start.brush)
+        assert.equal(fill.shader, bg.shader)
+        close(light.shader[0].x, (-.5 + 1.5 * i / 120) * 360)
+    }
+    host.node.resize({}, { width: 120, height: 9 })
+    const [resized, end] = draw()
+    assert.notEqual(resized.shader, bg.shader)
+    close(resized.shader[0].y, 13.5)
+    assert.equal(draw()[1].shader, end.shader)
+})

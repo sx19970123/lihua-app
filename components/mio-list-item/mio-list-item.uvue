@@ -129,7 +129,7 @@
 	const config = useMioComponentConfig('listItem')
 	const hover = computed(() => !copy && !host?.active.value && (props.hover ?? config.get('hover') ?? !host))
 	const divider = computed(() => !copy && (line?.above?.value ?? props.divider ?? (!line?.first && config.get('divider') !== false)))
-	// 组内只保留显式要求的首行顶线。独立行、虚拟行和未直接参与网格的行仍自行绘制。
+	// 组内只保留显式要求的首行顶线。独立行和未直接参与网格的行仍自行绘制。
 	const localDivider = computed(() => (line?.index == null || line.first) && divider.value)
 	const essential = computed(() => (props.motion ?? config.get('motion')) === 'essential')
 	const vertical = computed(() => props.layout === 'vertical')
@@ -144,7 +144,7 @@
 	const card = computed(() => !host && !wrapped && line != null && group?.variant.value === 'card' && !group.virtual.value)
 	// #ifdef APP
 	// App Grid 需要明确的子项宽度才能随换行重新撑高。触发器登记的是外壳，内部行不占网格列。
-	const gridWidth = !host && !wrapped && line?.inset ? computed(() => {
+	const gridWidth = !host && !wrapped && line?.inset && !line.trackHeight ? computed(() => {
 		if (line.index == null) return ''
 		const style = resolvedRootStyle.value
 		// 外边距不计入百分比宽度，保留调用方的宽度或原有自动拉伸。
@@ -152,12 +152,19 @@
 			|| style['margin-left'] != null || style['margin-right'] != null) return ''
 		return 'mio-list-item-grid'
 	}) : ''
-	const { feedbackStyle, readRadius } = useSurfaceRadius(props, row, resolvedRootStyle)
+	const { feedbackStyle: radiusStyle, readRadius } = useSurfaceRadius(props, row, resolvedRootStyle)
 	// #endif
 	// #ifndef APP
 	const gridWidth = ''
-	const feedbackStyle = undefined
+	const radiusStyle = undefined
 	// #endif
+	// 虚拟单元的顶线位于行高以内，底色和原生波纹共用同一裁切边界。
+	const feedbackStyle = line?.trackHeight ? computed(() => ({
+		// #ifdef APP
+		...radiusStyle.value,
+		// #endif
+		top: !line.first && divider.value ? line.trackHeight : '0px'
+	})) : radiusStyle
 	const groupCorners = computed(() => {
 		if (!card.value || !line) return ''
 		// iOS 先画矩形再补圆角会残留首帧底色。自定义行在挂载前先沿用分组四角。
@@ -181,7 +188,7 @@
 			// #ifdef MP-WEIXIN
 			if (line?.inset) return true
 			// #endif
-			return props.rootStyle != null || !!slots.action || !!background()
+			return !!line?.trackHeight || props.rootStyle != null || !!slots.action || !!background()
 		},
 		track: line && group ? cancel => group.track(line, cancel) : undefined
 	})
@@ -202,14 +209,8 @@
 	}
 
 	// #ifdef APP
-	if (typeof onRecycle === 'function') onRecycle(() => {
-		press.reset()
-		if (line) group?.recycle(line)
-	})
-	if (typeof onReuse === 'function') onReuse(() => {
-		press.reuse()
-		if (line) group?.reuse()
-	})
+	if (typeof onRecycle === 'function') onRecycle(press.reset)
+	if (typeof onReuse === 'function') onReuse(press.reuse)
 	// #endif
 
 	const validDividerInset = computed(() => {
@@ -219,7 +220,8 @@
 	const iconInset = MIO_GAP_LG + MIO_ICON_XL + MIO_GAP_MD
 	const iconBox = shallowRef<UniElement | null>(null)
 	const slotInset = line?.inset && slots.icon ? useSlotInset(iconBox, () =>
-		line.index != null && !line.first && divider.value && validDividerInset.value == null) : null
+		line.index != null && !line.first && divider.value && validDividerInset.value == null,
+		line.trackHeight ? () => group?.iconTarget?.(line.index!) ?? line.index : undefined) : null
 	const lineStyle = computed(() => ({ left: (validDividerInset.value ?? MIO_GAP_LG) + 'px' }))
 	const iconLineStyle = computed(() => ({ left: (validDividerInset.value ?? iconInset) + 'px' }))
 	/** 只向组提供布局数据，分割线节点不随行内按压、波纹或长按预览移动。 */

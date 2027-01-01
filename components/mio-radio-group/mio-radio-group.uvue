@@ -1,5 +1,8 @@
 <template>
-	<view class="mio-radio-group" :class="[props.rootClass, { 'mio-radio-group-horizontal': props.direction === 'horizontal' }]"
+	<mio-list v-if="group.listIconPosition() != null" :root-class="props.rootClass" :root-style="props.rootStyle">
+		<slot />
+	</mio-list>
+	<view v-else class="mio-radio-group" :class="[props.rootClass, { 'mio-radio-group-horizontal': props.direction === 'horizontal' }]"
 		:style="resolvedRootStyle">
 		<slot v-if="slots.custom" name="custom" :value="selectedValue" :toggle="select"
 			:isSelected="isSelected" :disabled="props.disabled === true" :readonly="props.readonly === true" />
@@ -10,6 +13,7 @@
 <script setup lang="ts">
 import type { StyleValue } from 'vue'
 import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { choiceGroup } from '@/shared/mio/choice'
 import type { RadioDirection, RadioSize, RadioValue } from '@/components/mio-radio/types'
 import { RADIO_GROUP_KEY, isRadioValue } from '@/shared/mio/radio-group-context'
 import type { RadioGroupContext } from '@/shared/mio/radio-group-context'
@@ -21,6 +25,10 @@ const props = defineProps<{
 	rootClass?: string
 	// 组容器内联样式。
 	rootStyle?: StyleValue
+	// 列表模式用整行选择，普通模式按 direction 排列。
+	variant?: 'default' | 'list'
+	// 列表选中图标的位置，默认在右侧。
+	iconPosition?: 'left' | 'right'
 	// 当前选中值，null 表示未选。
 	modelValue?: RadioValue | null
 	// 子项未指定尺寸时继承的档位。
@@ -53,6 +61,8 @@ defineSlots<{
 }>()
 
 const slots = useSlots()
+const group = choiceGroup(props, slots)
+
 const selectedValue = computed(() => isRadioValue(props.modelValue) ? props.modelValue : null)
 
 // 判断指定选项当前是否已选。
@@ -67,14 +77,7 @@ function select(value: RadioValue) {
 	emit('change', value)
 }
 
-provide<RadioGroupContext>(RADIO_GROUP_KEY, {
-	isSelected,
-	select,
-	isDisabled: () => props.disabled === true,
-	isReadonly: () => props.readonly === true,
-	size: () => props.size ?? 'default',
-	direction: () => props.direction ?? 'vertical'
-})
+provide<RadioGroupContext>(RADIO_GROUP_KEY, { ...group, isSelected, select })
 </script>
 
 <style lang="scss">

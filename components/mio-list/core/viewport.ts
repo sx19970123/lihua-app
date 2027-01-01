@@ -47,9 +47,11 @@ export function useListViewport<T>(props: MioListProps<T>, active: ComputedRef<b
 	const triggered = refreshing
 	// #endif
 	// #ifdef MP-WEIXIN
-	// 同轮改变滚动位置和视口尺寸时，仍按最新布局量测。
+	// 原始样式标识一次属性更新，只有归一化后的布局变化才需要重测窗口。
 	const layout = computed(() => [surface.value, props.rootClass, props.title, props.footer, canLoad.value])
-	const controls = computed(() => ({ layout: layout.value, top: scrollTop.value, threshold: threshold.value, status: status.value }))
+	const controls = computed(() => ({
+		layout: layout.value, style: props.rootStyle, top: scrollTop.value, threshold: threshold.value, status: status.value
+	}))
 	const mp = useWeixinWindow(getCurrentInstance()?.proxy ?? null, active, rows, prefix, setTop, controls)
 	const cells = mp.cells
 	const range = mp.range

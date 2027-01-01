@@ -1,195 +1,159 @@
-// 树·状态烘焙与容器高度：行字段烘焙、动画收尾重烘焙、高度补间与滚动区高度
-import { computed, ref, watchEffect } from 'vue'
-import type { ComputedRef, Ref } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch, type ComputedRef } from 'vue'
 import { MIO_GAP_SM, MIO_LEADING_SM, MIO_ROW_HEIGHT } from '@/utils/mio/tokens'
-import type { TreeContext } from '../tree-context'
+import type { TreeContext, TreeState } from '../tree-context'
 
-const ROW_HEIGHT = MIO_ROW_HEIGHT
-// 空态高度与 .mio-tree-empty 的小号行高和上下内距一致。
 const EMPTY_HEIGHT = MIO_LEADING_SM + MIO_GAP_SM * 2
-// 行收起动画时长与出帧间隔（ms）；时长同 mio-tree.uvue 的 $tree-row-duration，成对改
+const DEFAULT_MAX_HEIGHT = 210
+// 与行的收展动画同长，容器晚一帧起步，避免先裁掉正在收起的内容。
 const ROW_ANIM_MS = 180
 const FRAME = 16
-// 动画变体类的最短保持时长（ms）：不短于行动画时长，另加渲染提交的余量
 const ANIM_HOLD_MS = 220
-// 重烘焙的延后（ms）：从最近一次挂动画类起算，须不短于保持时长
-const REBAKE_DELAY = 260
-// 容器补间比行晚起步的时间（ms，一个出帧间隔）：容器的样式写入与行的动画类可能不在同一帧生效
-const TWEEN_LEAD = FRAME
-const DEFAULT_MAX_HEIGHT = 210
+const SETTLE_DELAY = 260
 
 export type TreeBake = {
-	// 可见行数（空态显隐与容器高度的来源）
-	visibleCount : ComputedRef<number>
-	// 收展、筛选后实际可见的首尾，供按压层和底线判断边界。
-	firstVisibleKey : Ref<string | null>
-	lastVisibleKey : Ref<string | null>
-	// 容器高度：收起方向与行同曲线补间，展开方向立即到位
-	targetHeight : ComputedRef<number>
-	containerHeight : Ref<number>
-	// 滚动区显式高度
-	scrollHeight : ComputedRef<number>
-	// 取消还没触发的重烘焙（卸载时）；重烘焙由烘焙模块在挂动画类时自行安排
-	cancelRebake : () => void
-	// 容器高度补间到目标（收起方向），每帧把滚动区高度的变化量报给外层
-	tweenRows : (rows : number) => void
-	// 容器高度立即到位并停掉补间（展开方向）；外层按行动画的时长补间
-	setRowsNow : (rows : number) => void
-	// 停掉容器补间
-	stopTween : () => void
+	visibleCount: ComputedRef<number>
+	scrollHeight: ComputedRef<number>
 }
 
-// 根据展开与筛选状态生成行样式，维护滚动区高度。
-export const createTreeBake = (ctx : TreeContext) : TreeBake => {
-	const firstVisibleKey = ref<string | null>(null)
-	const lastVisibleKey = ref<string | null>(null)
-	// 状态烘焙：写入 state 字段，模板纯属性读。
-	// prevShownMap 为上次的可见快照：与快照相反的行挂动画变体类，稳态不挂 animation
-	let prevShownMap = new Map<string, boolean>()
+/** 收展结束切回静态类，避免页面恢复时重播。 */
+function settle(state: TreeState) {
+	state.nodeCls = state.shown ? 'mio-tree-node' : 'mio-tree-node mio-tree-node-collapsed'
+	state.animUntil = 0
+}
 
-	// 重烘焙定时器；null=没有
-	let rebakeTimer : number | null = null
+/** 仅可见性变化的行进入动画。连续操作共享一次收尾，换序后以当前节点为准。 */
+function useRowAnimation(ctx: TreeContext) {
+	const pending = new Set<TreeState>()
+	let timer: ReturnType<typeof setTimeout> | undefined
 
-	// 以最近一次挂动画类为准延后重烘焙：此时各行的动画类都已过了保持期
-	const scheduleRebake = () => {
-		if (rebakeTimer != null) {
-			clearTimeout(rebakeTimer)
-		}
-		rebakeTimer = setTimeout(() => {
-			rebakeTimer = null
-			ctx.animEpoch.value++
-		}, REBAKE_DELAY)
+	/** 收尾只处理仍在动画中的行。 */
+	function finish() {
+		timer = undefined
+		for (const state of pending) settle(state)
+		pending.clear()
 	}
 
-	// 卸载时取消待处理的行状态更新。
-	const cancelRebake = () => {
-		if (rebakeTimer != null) {
-			clearTimeout(rebakeTimer)
-			rebakeTimer = null
-		}
-	}
-
-	watchEffect(() => {
-		ctx.animEpoch.value // 仅登记依赖
-		const set = ctx.filter.visibleKeySet.value
-		const isFiltering = ctx.filtering.value
-		const kw = ctx.keyword.value
-		const expanded = new Set(ctx.expandedKeys.value)
-		const nextShown = new Map<string, boolean>()
+	watch([ctx.allStates, ctx.filter.rows, ctx.filter.titles, ctx.keyword], ([states, rows], [lastStates, lastRows]) => {
 		const now = Date.now()
-		// 本遍是否给行挂了动画变体类
-		let animated = false
-		// 同一遍记录可见首尾，按压时无需再遍历节点。
-		let first: string | null = null
-		let last: string | null = null
-		ctx.allStates.value.forEach(state => {
-			state.shown = set.has(state.key)
-			if (state.shown) {
-				if (first == null) first = state.key
-				last = state.key
+		let changed = false
+
+		/** 同一行中途反向时刷新保持期，收尾队列只保留一份。 */
+		function animate(state: TreeState, shown: boolean) {
+			state.shown = shown
+			state.nodeCls = shown ? 'mio-tree-node mio-tree-node-entering' : 'mio-tree-node mio-tree-node-collapsed-anim'
+			state.animUntil = now + ANIM_HOLD_MS
+			pending.add(state)
+			changed = true
+		}
+
+		if (!lastRows || states !== lastStates) {
+			// 换树或重排时按键恢复状态，新行直接落到稳态。
+			pending.clear()
+			for (const state of states) {
+				const shown = rows.indices.has(state.key)
+				if (!state.nodeCls) {
+					state.shown = shown
+					settle(state)
+				} else if (state.shown !== shown) animate(state, shown)
+				else if (state.animUntil) pending.add(state)
 			}
-			state.arrowCls = state.hasChildren && (isFiltering || expanded.has(state.key))
-				? 'mio-tree-arrow-open' : ''
-			// 标题分段：首命中三段式（多命中只点亮第一处；未命中=整段）
-			const idx = kw ? state.item.title.indexOf(kw) : -1
-			if (idx >= 0) {
-				state.segBefore = idx > 0 ? state.item.title.slice(0, idx) : ''
-				state.segHit = kw
-				state.segAfter = state.item.title.slice(idx + kw.length)
-			} else {
-				state.segBefore = state.item.title
-				state.segHit = ''
-				state.segAfter = ''
+		} else if (rows !== lastRows) {
+			// 两份可见下标都已排序，跳过共同项，只访问显隐改变的节点。
+			const before = lastRows.positions
+			const after = rows.positions
+			let i = 0, j = 0
+			while (i < before.length || j < after.length) {
+				const old = before[i] ?? Infinity
+				const next = after[j] ?? Infinity
+				if (old !== next) animate(states[Math.min(old, next)], next < old)
+				if (old <= next) i++
+				if (next <= old) j++
 			}
-			// class：可见性刚变的行挂动画变体类并记下保持截止时刻；保持期内沿用现有 class，过了保持期才挂稳态类
-			const wasShown = prevShownMap.get(state.key) ?? state.shown
-			if (state.shown !== wasShown) {
-				state.nodeCls = 'mio-tree-node ' + (state.shown ? 'mio-tree-node-entering' : 'mio-tree-node-collapsed-anim')
-				state.animUntil = now + ANIM_HOLD_MS
-				animated = true
-			} else if (now >= state.animUntil) {
-				state.nodeCls = state.shown ? 'mio-tree-node' : 'mio-tree-node mio-tree-node-collapsed'
-			}
-			nextShown.set(state.key, state.shown)
+		}
+
+		for (const state of pending) {
+			if (state.animUntil > now) continue
+			settle(state)
+			pending.delete(state)
+		}
+		if (changed || !pending.size) {
+			if (timer != null) clearTimeout(timer)
+			timer = changed ? setTimeout(finish, SETTLE_DELAY) : undefined
+		}
+	}, { immediate: true })
+
+	onScopeDispose(() => { if (timer != null) clearTimeout(timer) })
+}
+
+/** 行负责内容动画，容器仅在可见高度变化时同步外层。 */
+export const createTreeBake = (ctx: TreeContext): TreeBake => {
+	useRowAnimation(ctx)
+	const visibleCount = computed(() => ctx.filter.rows.value.positions.length)
+	const targetHeight = computed(() => visibleCount.value ? visibleCount.value * MIO_ROW_HEIGHT : EMPTY_HEIGHT)
+	const height = ref(targetHeight.value)
+	const limit = computed(() => {
+		const max = ctx.props.maxHeight ?? DEFAULT_MAX_HEIGHT
+		return Number.isFinite(max) ? Math.max(0, max) : DEFAULT_MAX_HEIGHT
+	})
+	const scrollHeight = computed(() => Math.min(height.value, limit.value))
+
+	/** 展开立即到位，收起逐帧向 ResizeTransition 报告实际高度差。 */
+	function commit(value: number, duration: number) {
+		const before = scrollHeight.value
+		height.value = value
+		const delta = scrollHeight.value - before
+		if (delta) ctx.notifyResize(delta, duration)
+	}
+
+	watch(targetHeight, (target, _, cleanup) => {
+		const from = height.value
+		if (target >= from - 0.01) return commit(target, ROW_ANIM_MS)
+
+		let stopped = false
+		let timer: ReturnType<typeof setTimeout> | undefined
+		let resume: (() => void) | undefined
+		cleanup(() => {
+			stopped = true
+			if (timer != null) clearTimeout(timer)
+			resume?.()
 		})
-		prevShownMap = nextShown
-		firstVisibleKey.value = first
-		lastVisibleKey.value = last
-		if (animated) {
-			scheduleRebake()
-		}
+
+		// 等行动画类提交后再开始计时。超过上限的收起不启动帧循环。
+		nextTick(() => {
+			if (stopped) return
+			const start = Date.now() + FRAME
+			/** 已过时间以容器晚起步的那一帧为零点。 */
+			function sample(elapsed: number) {
+				if (elapsed <= 0) return from
+				if (elapsed >= ROW_ANIM_MS) return target
+				return from + (target - from) * Math.sin(elapsed / ROW_ANIM_MS * Math.PI / 2)
+			}
+
+			/** 高度按 easeOutSine 变化，保持原有帧间距。 */
+			function tick() {
+				if (stopped) return
+				const elapsed = Date.now() - start
+				commit(sample(elapsed), 0)
+				if (elapsed < ROW_ANIM_MS) timer = setTimeout(tick, FRAME)
+			}
+			if (target < limit.value) tick()
+			else {
+				// 中途改上限或再次收展时，沿原曲线接续到当前帧。
+				const stop = watch(limit, () => {
+					if (target >= limit.value) return
+					resume?.()
+				})
+				resume = () => {
+					stop()
+					resume = undefined
+					const elapsed = Date.now() - start
+					const frame = Math.floor(elapsed / FRAME) * FRAME
+					height.value = sample(frame)
+					if (!stopped && frame < ROW_ANIM_MS) timer = setTimeout(tick, frame + FRAME - elapsed)
+				}
+			}
+		})
 	})
 
-	const visibleCount = computed(() : number => ctx.filter.visibleKeySet.value.size)
-
-	// 空态也占用一段高度，和普通行使用同一条像素曲线。
-	const heightFor = (rows : number) => rows === 0 ? EMPTY_HEIGHT : rows * ROW_HEIGHT
-	const targetHeight = computed(() => heightFor(visibleCount.value))
-	const containerHeight = ref<number>(targetHeight.value)
-
-	// 视口上限独立于动画，切换上限后能恢复实际内容高度。
-	const scrollHeight = computed(() : number => {
-		const maxHeight = ctx.props.maxHeight ?? DEFAULT_MAX_HEIGHT
-		const limit = Number.isFinite(maxHeight) ? Math.max(0, maxHeight) : DEFAULT_MAX_HEIGHT
-		return Math.min(containerHeight.value, limit)
-	})
-
-	let tweenTimer : number | null = null
-	let tweenGen = 0
-
-	// 停止旧补间和已排队的帧。
-	const stopTween = () => {
-		tweenGen++
-		if (tweenTimer != null) {
-			clearTimeout(tweenTimer)
-			tweenTimer = null
-		}
-	}
-
-	// 容器高度立即到位并停掉补间（展开方向）；外层按行动画的时长补间
-	const setRowsNow = (rows : number) => {
-		stopTween()
-		const target = heightFor(rows)
-		if (containerHeight.value !== target) {
-			const before = scrollHeight.value
-			containerHeight.value = target
-			ctx.notifyResize(scrollHeight.value - before, ROW_ANIM_MS)
-		}
-	}
-
-	// 16ms setTimeout 链，easeOutSine，起步延后 TWEEN_LEAD。曲线与行的 ease-out 几乎重合且不快过它，
-	// 行又不晚于本补间起步，所以容器始终不低于行的总高：只在行下方留白，不裁行。
-	// 代际 token，stopTween 后已入队帧不执行
-	const tweenRows = (rows : number) => {
-		stopTween()
-		const target = heightFor(rows)
-		const from = containerHeight.value
-		if (Math.abs(target - from) < 0.01) {
-			containerHeight.value = target
-			return
-		}
-		const t0 = Date.now() + TWEEN_LEAD
-		const myGen = tweenGen
-		const tick = () => {
-			if (myGen !== tweenGen) {
-				return
-			}
-			const k = Math.min(1, Math.max(0, (Date.now() - t0) / ROW_ANIM_MS))
-			const before = scrollHeight.value
-			containerHeight.value = k < 1 ? from + (target - from) * Math.sin((k * Math.PI) / 2) : target
-			const delta = scrollHeight.value - before
-			if (delta !== 0) {
-				ctx.notifyResize(delta, 0)
-			}
-			if (k < 1) {
-				tweenTimer = setTimeout(tick, FRAME)
-			} else {
-				tweenTimer = null
-			}
-		}
-		tick()
-	}
-
-	return { visibleCount, firstVisibleKey, lastVisibleKey, targetHeight, containerHeight, scrollHeight,
-		cancelRebake, tweenRows, setRowsNow, stopTween }
+	return { visibleCount, scrollHeight }
 }

@@ -1,12 +1,8 @@
-import type { CheckboxDirection, CheckboxSize } from '@/components/mio-checkbox/types'
+import type { ChoiceGroup } from './choice'
 
 export const CHECKBOX_GROUP_KEY = 'mio-checkbox-group'
 
-export type CheckboxGroupContext = {
-	includes : (value : string) => boolean
-	toggle : (value : string) => void
-	isDisabled : () => boolean
-	isReadonly : () => boolean
-	size : () => CheckboxSize
-	direction : () => CheckboxDirection
+export type CheckboxGroupContext = ChoiceGroup & {
+	includes: (value: string) => boolean
+	toggle: (value: string) => void
 }

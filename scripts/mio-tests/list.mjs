@@ -10,6 +10,7 @@ import { mountMotionView, view } from './motion-view.mjs'
 import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 
 const List = await loadComponent(mioSource('components/mio-list/mio-list.uvue'), {})
+const VirtualCell = await view('mio-list/parts/virtual-cell')
 const Item = await loadComponent(mioSource('components/mio-list-item/mio-list-item.uvue'), {})
 
 // 最后一次位移可能只出现在松手事件中。
@@ -239,7 +240,7 @@ test('独立行保留自己的顶线。无行插槽时直接按下标绘制，�
         assert.match(html, />0<.*次项.*末项/)
         if (virtual) {
             assert.doesNotMatch(html, /CellGroup/)
-            assert.equal(html.match(/mio-row-line/g).length, 2)
+            assert.equal(html.match(/mio-list-label-line/g).length, 2)
             assert.match(html, /left:16px;right:16px/)
         } else {
             assert.match(html, /<CellGroup[^>]+count="3"[^>]+end-inset="16" inset="16"/)
@@ -248,7 +249,7 @@ test('独立行保留自己的顶线。无行插槽时直接按下标绘制，�
         config.value = { listItem: { divider: false } }
         await nextTick()
         const hidden = await draw()
-        assert.doesNotMatch(hidden, /mio-row-line/)
+        assert.doesNotMatch(hidden, /mio-list-label-line/)
         if (!virtual) assert.match(hidden, /thickness="0"/)
         config.value = { listItem: { dividerInset: 0 } }
         list.props.variant = 'plain'
@@ -401,6 +402,7 @@ test('自定义行取消、禁用、关闭反馈和卸载都只清除本行底�
 // 由 Vue 负责挂载和更新，在 DOM 提交阶段提供已排好序的行和虚拟单元。
 function listWithNodes(t, elements, options = {}) {
     const order = ref(elements.map((_, i) => i))
+    const indices = ref([...order.value])
     const content = { children: elements }
     const lookups = []
     if (options.virtual) {
@@ -430,11 +432,12 @@ function listWithNodes(t, elements, options = {}) {
             return state
         }
     }, options, {
-        default: () => order.value.map(i => rows[i].render()),
+        default: () => order.value.map(i => options.virtual
+            ? h(VirtualCell, { index: indices.value[i] }, () => rows[i].render()) : rows[i].render()),
         item: () => null
     })
     mountConfigTree(t, group.render)
-    return { group, rows, content, order, lookups }
+    return { group, rows, content, order, lookups, indices }
 }
 
 test('App 自定义底色行在登记前保留四角，登记后中间行回到直边', async t => {
@@ -627,27 +630,24 @@ test('原生虚拟行在视口中段按压时不再查找相邻锚点', async t 
         cell.children = [row]
         return row
     })
-    const { group, rows, lookups } = listWithNodes(t, elements, {
+    const { group, rows, lookups, indices } = listWithNodes(t, elements, {
         items: Array.from({ length: 10000 }, (_, i) => i), virtual: true
     })
-    const { prefix } = group.state
-    await nextTick()
-    for (const [i, index] of [5002, 5001, 5000].entries()) {
-        elements[i].parentElement.id = prefix + index
-    }
-    group.state.group.recycle(rows[0].state.line)
-    group.state.group.reuse()
+    indices.value = [5002, 5001, 5000]
     await nextTick()
     lookups.length = 0
     rows[1].state.start(touch(0))
     assert.equal(rows[1].state.pressedClass.value, 'mio-pressed-block')
+    const { feedback } = group.state.virtualCells.value
+    assert.deepEqual(Object.keys(feedback), ['5000', '5001'])
     assert.ok(rows.every(row => row.state.divider.value))
     rows[1].state.cancelTouch(touch(0, true))
     assert.equal(rows[1].state.pressedClass.value, '')
+    assert.deepEqual(Object.keys(feedback), [])
     assert.deepEqual(lookups, [])
 })
 
-test('一万条虚拟数据在滚动、按压和滑动取消时不查询邻行或改动分隔线', async t => {
+test('一万条虚拟数据按压只更新相邻两条线，滚动不查邻行或重算开关', async t => {
     let reads = 0
     const cells = Array.from({ length: 32 }, (_, i) => ({
         get nextElementSibling() { reads++; return cells[i + 1] ?? null }
@@ -671,10 +671,13 @@ test('一万条虚拟数据在滚动、按压和滑动取消时不查询邻行�
     assert.equal(reads, 0)
     assert.deepEqual(lookups, [])
     assert.deepEqual(changes, [])
+    const { feedback } = group.state.virtualCells.value
     rows[7].state.start(touch(0))
+    assert.deepEqual(Object.keys(feedback), ['6', '7'])
     assert.equal(rows[7].state.pressedClass.value, 'mio-pressed-block')
     rows[7].state.move(touch(10))
     assert.equal(rows[7].state.pressedClass.value, '')
+    assert.deepEqual(Object.keys(feedback), [])
     rows[31].state.start(touch(0))
     rows[31].state.end(touch(0, true))
     await nextTick()
@@ -683,38 +686,77 @@ test('一万条虚拟数据在滚动、按压和滑动取消时不查询邻行�
     assert.deepEqual(changes, [])
 })
 
-test('虚拟行原地重排和批量复用等锚点提交后再识别首行，视口中段保留顶线', async t => {
-    const elements = Array.from({ length: 4 }, () => {
-        const row = { parentElement: {}, nextElementSibling: null }
-        row.parentElement.children = [row]
-        return row
-    })
-    const { group, rows, lookups } = listWithNodes(t, elements, {
+test('虚拟单元重排和复用直接取数据下标，中段保留顶线，不再查询旧锚点', async t => {
+    const { group, rows, lookups, indices } = listWithNodes(t, Array.from({ length: 4 }, () => ({})), {
         items: Array.from({ length: 10000 }, (_, i) => i), virtual: true
     })
-    const { prefix, group: dividers } = group.state
     const shown = () => rows.map(row => row.state.divider.value)
     await nextTick()
     assert.deepEqual(shown(), [false, true, true, true])
     assert.ok(rows.every(row => !row.state.line.last && !row.state.card.value))
     assert.ok(rows.every(row => row.state.gridWidth === ''))
+    rows[0].state.start(touch(0))
     group.props.items.splice(0, 4, 3, 1, 2, 0)
-    elements[0].parentElement.id = prefix + 3
-    elements[3].parentElement.id = prefix + 0
-    await nextTick()
+    indices.value = [3, 1, 2, 0]
     await nextTick()
     assert.deepEqual(shown(), [true, true, true, false])
+    assert.deepEqual(Object.keys(group.state.virtualCells.value.feedback), [])
+    rows[0].state.onClick()
+    assert.deepEqual(rows[0].events, [])
     for (const start of [5000, 0]) {
-        lookups.length = 0
-        for (const [index, row] of rows.entries()) {
-            dividers.recycle(row.state.line)
-            dividers.reuse()
-            elements[index].parentElement.id = prefix + (index + start)
-        }
-        assert.deepEqual(lookups, [])
+        indices.value = rows.map((_, i) => i + start)
         await nextTick()
-        assert.deepEqual(lookups, [prefix + '0'])
+        assert.deepEqual(lookups, [])
         assert.deepEqual(shown(), [start !== 0, true, true, true])
+    }
+})
+
+test('虚拟插槽只画实际存在的分割线，按住末行追加、局部关线、换源和卸载都能恢复', async t => {
+    for (const targets of [new Set(['APP', 'APP-IOS']), new Set(['APP', 'APP-HARMONY']), new Set(['MP-WEIXIN'])]) {
+        const Group = await listView(targets)
+        const Row = await view('mio-list-item/mio-list-item', {}, {}, targets)
+        const items = ref([1, 2, 3])
+        const source = ref(1), divider = ref(false)
+        const clicks = []
+        const { find } = await mountMotionView(t, () => ({
+            render: () => h(Group, { virtual: true, items: items.value, sourceKey: source.value }, {
+                item: ({ item }) => item === 2 ? h('view', { class: 'custom' }) :
+                    h(Row, { title: String(item), rootClass: 'row-' + item,
+                        divider: item === 4 ? divider.value : undefined, onClick: () => clicks.push(item) })
+            })
+        }))
+        await nextTick()
+        const viewport = find('mio-list-window') ?? find('mio-list-viewport')
+        const cells = () => viewport.children.filter(node => node.class?.includes('mio-list-cell'))
+        const track = i => find('mio-cell-track', cells()[i])
+        const active = () => cells().map(cell => !!find('mio-cell-part', cell))
+        assert.equal(cells().length, 3)
+        assert.equal(track(0), null)
+        assert.equal(track(1), null)
+        assert.ok(track(2))
+        assert.equal(find('mio-list-item-line'), null)
+        const row = find('row-3')
+        row.onTouchstart(touch(0))
+        await nextTick()
+        assert.deepEqual(active(), [false, false, true])
+        items.value.push(4)
+        await nextTick()
+        assert.equal(track(3), null)
+        divider.value = true
+        await nextTick()
+        assert.deepEqual(active(), [false, false, true, true])
+        source.value++
+        await nextTick()
+        assert.deepEqual(active(), [false, false, false, false])
+        row.onTouchend(touch(0, true))
+        row.onClick()
+        assert.deepEqual(clicks, [])
+        row.onTouchstart(touch(0))
+        await nextTick()
+        items.value.splice(2, 1)
+        await nextTick()
+        assert.deepEqual(active(), [false, false, false])
+        assert.ok(track(2))
     }
 })
 
@@ -1039,12 +1081,13 @@ test('Web 远距离定位会跟随占位高度更新，用户接管、卸载和�
     const { state, unmount } = await mount(t, 'list', {
         virtual: true, items: Array.from({ length: 10000 }, (_, index) => index)
     }, {}, {}, new Set(['WEB']))
-    let y = 0
+    let y = 0, heightReads = 0, scrollReads = 0, rectangles = 0
     const root = {
-        isConnected: true, scrollHeight: 500000, clientHeight: 320,
-        get scrollTop() { return y },
-        set scrollTop(value) { y = Math.min(value, this.scrollHeight - this.clientHeight) },
-        getBoundingClientRect: () => ({ top: 12 }),
+        isConnected: true, scrollHeight: 500000,
+        get clientHeight() { heightReads++; return 320 },
+        get scrollTop() { scrollReads++; return y },
+        set scrollTop(value) { y = Math.min(value, this.scrollHeight - 320) },
+        getBoundingClientRect() { rectangles++; return { top: 12 } },
         querySelector: selector => selector === '#' + state.prefix + '9999' && y >= 519680
             ? { getBoundingClientRect: () => ({ top: 12 + 519948 - y }) } : null,
         querySelectorAll: () => []
@@ -1057,13 +1100,32 @@ test('Web 远距离定位会跟随占位高度更新，用户接管、卸载和�
     assert.equal(y, 519680)
     step()
     assert.equal(nextFrame, null)
+    assert.deepEqual([heightReads, scrollReads, rectangles], [3, 1, 1])
+    // 目标短暂对齐后，框架才将总高度替换成实测值。下一帧仍需重新定位。
+    let top
+    root.querySelector = () => top == null ? null : { getBoundingClientRect: () => ({ top: 12 + top - y }) }
+    state.scrollToIndex(5000)
+    top = 257000
+    step()
+    assert.equal(y, 257000)
+    step()
+    assert.ok(nextFrame)
+    top = 260000
+    step()
+    assert.equal(y, 260000)
+    step()
+    step()
+    assert.equal(nextFrame, null)
+    top = undefined
     state.scrollToIndex(200)
     state.begin({ touches: [] })
     assert.equal(nextFrame, null)
+    heightReads = rectangles = 0
     state.scrollToIndex(5000)
     assert.equal(y, 260000)
     for (let i = 0; i < 8 && nextFrame; i++) step()
     assert.equal(nextFrame, null)
+    assert.deepEqual([heightReads, rectangles], [8, 0])
     state.scrollToIndex(3000)
     root.isConnected = false
     step()
@@ -1221,6 +1283,108 @@ test('List 和 RefreshScroll 使用同一刷新头，下拉不重绘列表，取
 })
 
 const wxTarget = new Set(['MP-WEIXIN', 'LIST_WINDOW'])
+const WxCell = await view('mio-list/parts/virtual-cell', {}, {}, wxTarget)
+
+// 只挂载窗口中的样本，模拟微信按位置复用插槽。
+function wxRows(group, rows) {
+    return rows.map((row, i) => group.props.virtual
+        ? h(WxCell, { index: group.state.cells.value[i].index }, () => row.render()) : row.render())
+}
+
+test('微信虚拟行只为自动缩进的图标查询宽度，换项和卸载后忽略旧回包', async t => {
+    const { useSlotInset } = await import(mioSource('components/mio-list-item/slot-inset.ts', wxTarget))
+    const original = uni.createSelectorQuery
+    const pending = []
+    uni.createSelectorQuery = () => ({
+        in() { return this },
+        select(name) { assert.equal(name, '.mio-list-item-icon'); return this },
+        boundingClientRect() {},
+        exec(callback) { pending.push(width => callback([{ width }])) }
+    })
+    t.after(() => {
+        if (original) uni.createSelectorQuery = original
+        else delete uni.createSelectorQuery
+    })
+    const position = ref(30), auto = ref(true), show = ref(true)
+    const node = configNode({ setup: () => ({ inset: useSlotInset(ref(null), () => auto.value, () => position.value) }) })
+    mountConfigTree(t, () => show.value ? node.render() : null)
+    await nextTick()
+    position.value++
+    await nextTick()
+    assert.equal(pending.length, 2)
+    pending[1](36)
+    pending[0](24)
+    assert.equal(node.state.inset.value, 64)
+    auto.value = false
+    position.value++
+    await nextTick()
+    assert.equal(pending.length, 2)
+    auto.value = true
+    await nextTick()
+    show.value = false
+    await nextTick()
+    pending[2](42)
+    assert.equal(node.state.inset.value, 64)
+})
+
+test('微信虚拟窗口同位置换项重测图标，追加不重测，失败和旧响应不污染新行', async t => {
+    const Group = await listView(wxTarget)
+    const item = await view('mio-list-item/mio-list-item', {}, {}, wxTarget)
+    let state
+    const Row = { ...item, setup(props, ctx) {
+        state = item.setup(props, ctx)
+        return state
+    } }
+    const items = ref([{ id: 1 }, { id: 2, width: 20 }])
+    const source = ref(0)
+    const pending = []
+    let fail = false
+    const original = uni.createSelectorQuery
+    uni.createSelectorQuery = () => ({
+        in() { return this },
+        select(name) {
+            this.icon = name === '.mio-list-item-icon'
+            if (this.icon && fail) throw new Error('图标尚未挂载')
+            return this
+        },
+        selectAll() { return this },
+        boundingClientRect() {},
+        exec(fn) { if (this.icon) pending.push(width => fn([{ width }])); else fn([]) }
+    })
+    t.after(() => {
+        if (original) uni.createSelectorQuery = original
+        else delete uni.createSelectorQuery
+    })
+    await mountMotionView(t, () => ({
+        render: () => h(Group, { virtual: true, items: items.value, sourceKey: source.value }, {
+            item: ({ item, index }) => index !== 1 ? h('view') :
+                h(Row, { title: String(item.id) }, { icon: () => h('view', { width: item.width }) })
+        })
+    }))
+    await nextTick()
+    pending.shift()(20)
+    assert.equal(state.cellInset(), 48)
+    items.value[1] = { id: 3, width: 38 }
+    await nextTick()
+    const stale = pending.shift()
+    items.value[1] = { id: 3, width: 44 }
+    await nextTick()
+    pending.shift()(44)
+    stale(38)
+    assert.equal(state.cellInset(), 72)
+    items.value.push({ id: 4 })
+    await nextTick()
+    assert.equal(pending.length, 0)
+    fail = true
+    source.value++
+    await nextTick()
+    assert.equal(state.cellInset(), 72)
+    fail = false
+    source.value++
+    await nextTick()
+    pending.shift()(16)
+    assert.equal(state.cellInset(), 44)
+})
 
 test('微信数据行关闭按压反馈后仍跟踪项身份，换源重用同一键也撤销旧操作', async t => {
     const list = await loadComponent(mioSource('components/mio-list/mio-list.uvue', wxTarget), {}, wxTarget)
@@ -1228,7 +1392,7 @@ test('微信数据行关闭按压反馈后仍跟踪项身份，换源重用同�
     for (const virtual of [false, true]) {
         const rows = [configNode(item), configNode(item, { hover: false }), configNode(item)]
         const group = configNode(list, { virtual, sourceKey: 1, items: Array.from({ length: 300 }, (_, i) => i) }, {
-            default: () => rows.map(row => row.render()), item: () => null
+            default: () => wxRows(group, rows), item: () => null
         })
         mountConfigTree(t, group.render)
         const second = rows[1].state
@@ -1260,7 +1424,7 @@ test('微信数据行关闭按压反馈后仍跟踪项身份，换源重用同�
             await nextTick()
             finish()
             assert.equal(rows[1].events.length, 1)
-            assert.equal(second.pressedClass.value, hover ? 'mio-pressed-none' : '')
+            assert.equal(second.pressedClass.value, '')
             assert.deepEqual(rows.map(row => row.state.divider.value), [false, true, true])
         }
         second.start(touch(0))
@@ -1312,7 +1476,7 @@ test('微信按窗口位置投影的行在换项时取消按压，追加无关�
     for (const virtual of [false, true]) {
         const rows = [configNode(item), configNode(item), configNode(item)]
         const group = configNode(list, { virtual, items: ['甲', '乙', '丙'] }, {
-            default: () => rows.map(row => row.render()), item: () => null
+            default: () => wxRows(group, rows), item: () => null
         })
         mountConfigTree(t, group.render)
         const lines = () => rows.map(row => row.state.divider.value)
@@ -1337,7 +1501,7 @@ test('微信在非列表行与 ListItem 混排的窗口中不把登记顺序当�
     const item = await loadComponent(mioSource('components/mio-list-item/mio-list-item.uvue', wxTarget), {}, wxTarget)
     const row = configNode(item, { hover: false })
     const group = configNode(list, { virtual: true, items: ['标题', '甲'] }, {
-        default: () => [h('view'), row.render()], item: () => null
+        default: () => [h('view'), h(WxCell, { index: 1 }, () => row.render())], item: () => null
     })
     mountConfigTree(t, group.render)
     row.state.start(touch(0))
@@ -1353,7 +1517,7 @@ test('微信投影行随渲染窗口复用，按住时远跳并返回会解除�
     const item = await loadComponent(mioSource('components/mio-list-item/mio-list-item.uvue', wxTarget), {}, wxTarget)
     const rows = ['甲', '乙', '丙'].map(title => configNode(item, { title, rootClass: 'tinted' }))
     const group = configNode(list, { virtual: true, items: Array.from({ length: 10000 }, (_, i) => i) }, {
-        default: () => rows.map(row => row.render()), item: () => null
+        default: () => wxRows(group, rows), item: () => null
     })
     mountConfigTree(t, group.render)
     const visible = () => rows.map(row => row.state.divider.value)
@@ -1458,6 +1622,32 @@ test('按住数据行期间，缺键或重复键的换项撤销旧点击，追�
         first.onClick()
         assert.deepEqual(clicks, ['甲'])
     }
+})
+
+test('微信等高窗口首次变高、恢复、清空和换源后仍按同一条边界定位', () => {
+    const sizes = createHeightIndex()
+    const data = Array.from({ length: 10000 }, (_, i) => ({ key: String(i) }))
+    sizes.replace(data)
+    const start = 5000 * 52
+    const initial = sizes.range(start, 260)
+    assert.equal(sizes.indexAt(start), 5000)
+    assert.equal(sizes.indexAt(start - 0.25), 4999)
+    assert.equal(sizes.indexAt(-10), 0)
+    assert.equal(sizes.indexAt(1e6), 9999)
+    for (let i = 0; i < 3; i++) {
+        assert.ok(sizes.measure(4999, 76.5))
+        assert.equal(sizes.offset(5000), start + 24.5)
+        assert.equal(sizes.indexAt(start), 4999)
+        assert.equal(sizes.indexAt(start + 24.5), 5000)
+        assert.ok(sizes.measure(4999, 52))
+        assert.deepEqual(sizes.range(start, 260), initial)
+    }
+    sizes.replace([])
+    assert.equal(sizes.indexAt(0), 0)
+    sizes.replace(data)
+    sizes.measure(4, 84)
+    sizes.replace(data, true)
+    assert.deepEqual(sizes.range(start, 260), initial)
 })
 
 test('不同高度、精确边界、重排和删除逐项对照累计高度，一万条只提交视口附近的数据', () => {
@@ -1664,6 +1854,22 @@ test('微信批量量取可见行，头插和异步增高保持原位置，换�
     await settle()
     assert.equal(queries.length, 1)
     queries.shift()(boxes(52, 320))
+    await settle()
+    // 反复重建等值样式不查询。原地修改和撤销仍按真实布局校准。
+    for (let i = 0; i < 10; i++) {
+        props.rootStyle = i % 2 ? ['width:320px'] : { width: '320px' }
+        await settle()
+    }
+    assert.equal(queries.length, 0)
+    props.rootStyle[0] = 'width: 350px'
+    await settle()
+    assert.equal(queries.length, 1)
+    queries.shift()(boxes(52, 350))
+    await settle()
+    delete props.rootStyle
+    await settle()
+    assert.equal(queries.length, 1)
+    queries.shift()(boxes(52))
     await settle()
     for (let i = 0; i < 100; i++) state.handleScroll({ detail: { scrollTop: 1, scrollHeight: 520000 } })
     t.mock.timers.tick(100)

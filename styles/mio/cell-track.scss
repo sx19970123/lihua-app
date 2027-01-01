@@ -1,0 +1,7 @@
+@import './press.scss';
+
+.mio-cell-active { background-color: var(--mio-row-press); }
+.mio-cell-track { position: relative; pointer-events: none; }
+.mio-cell-part { position: absolute; left: 0; right: 0; }
+.mio-cell-hidden { opacity: 0; }
+.mio-cell-line { flex: 1; background-color: var(--mio-row-divider-color); }

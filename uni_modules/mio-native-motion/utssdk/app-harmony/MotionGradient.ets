@@ -104,6 +104,10 @@ export class Gradient extends Drawing implements Painter {
   private clip: string
   private ramp: Ramp
   private layer?: Surface
+  private brush?: drawing.Brush
+  private shaderWidth: number = 0
+  private shaderHeight: number = 0
+  private shaderValue: number = -1
   private overlay?: UniElement
   private blob?: drawing.TextBlob
   private text: string = ''
@@ -191,14 +195,23 @@ export class Gradient extends Drawing implements Painter {
 
   paint(canvas: drawing.Canvas, width: number, height: number): void {
     if (this.overlay && !this.blob) return
-    const brush = new drawing.Brush()
-    brush.setAntiAlias(true)
-    brush.setShaderEffect(this.ramp.shader(width, height))
-    if (this.clip === 'mask') brush.setBlendMode(drawing.BlendMode.DST_IN)
-    canvas.attachBrush(brush)
-    if (this.blob) canvas.drawTextBlob(this.blob, (width - this.textWidth) / 2, height / 2 - this.center)
-    else canvas.drawRect({ left: 0, top: 0, right: width, bottom: height })
-    canvas.detachBrush()
+    if (!this.brush) {
+      this.brush = new drawing.Brush()
+      this.brush.setAntiAlias(true)
+      if (this.clip === 'mask') this.brush.setBlendMode(drawing.BlendMode.DST_IN)
+    }
+    // 遮罩移动也会重绘底色。每层独立复用画刷，只有进度或画框变化才更换渐变。
+    if (this.value !== this.shaderValue || width !== this.shaderWidth || height !== this.shaderHeight) {
+      this.brush.setShaderEffect(this.ramp.shader(width, height))
+      this.shaderValue = this.value
+      this.shaderWidth = width
+      this.shaderHeight = height
+    }
+    canvas.attachBrush(this.brush)
+    try {
+      if (this.blob) canvas.drawTextBlob(this.blob, (width - this.textWidth) / 2, height / 2 - this.center)
+      else canvas.drawRect({ left: 0, top: 0, right: width, bottom: height })
+    } finally { canvas.detachBrush() }
   }
 
   dispose(): void {

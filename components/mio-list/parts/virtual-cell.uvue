@@ -1,0 +1,60 @@
+<template>
+	<view class="mio-virtual-cell">
+		<slot />
+		<view v-if="inset !== false" class="mio-cell-track mio-virtual-track"
+			:style="{ height: cells.thickness }" :class="edge?.track">
+			<view :class="edge?.line ?? 'mio-cell-line'" :style="edge?.style ?? lineStyle" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onScopeDispose } from 'vue'
+	import { MIO_GAP_LG } from '@/utils/mio/tokens'
+	import { MIO_LIST, type ListLine } from '@/shared/mio/list-context'
+	import { VIRTUAL_CELLS } from '../core/virtual-cells'
+
+	const props = defineProps<{
+		/** 当前单元在原数组中的下标，随原生回收和微信窗口投影更新。 */
+		index: number
+	}>()
+	defineSlots<{ default(): unknown }>()
+	const group = inject(MIO_LIST)!
+	const cells = inject(VIRTUAL_CELLS)!.value!
+	const row = shallowRef<ListLine | null>(null)
+	const inset = computed(() => props.index > 0 ? row.value?.inset?.() ?? false : false)
+	const edge = computed(() => cells.feedback[props.index - 1])
+	const lineStyle = computed(() => ({
+		marginLeft: (inset.value || 0) + 'px', marginRight: (group.variant.value === 'plain' ? 0 : MIO_GAP_LG) + 'px'
+	}))
+
+	// 自定义内容不强加分割线。一个虚拟单元只接管一条正文，其余行保留独立布局。
+	provide(MIO_LIST, {
+		...group,
+		paint: cells.paint,
+		/** 插槽中替换正文时释放原来的缩进和触点。 */
+		useLine(_, readInset) {
+			if (row.value) return
+			const line: ListLine = {
+				get index() { return props.index },
+				get first() { return props.index === 0 },
+				inset: readInset,
+				trackHeight: cells.thickness
+			}
+			row.value = line
+			onScopeDispose(() => {
+				cells.paint(line, '')
+				group.track(line)
+				row.value = null
+			})
+			return line
+		}
+	})
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/cell-track.scss';
+	.mio-virtual-cell { position: relative; overflow: visible; }
+	/* 轨道留在单元顶部，定位和动态测高沿用完整的内容高度。 */
+	.mio-virtual-track { position: absolute; left: 0; right: 0; top: 0; }
+</style>
