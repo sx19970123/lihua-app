@@ -213,6 +213,10 @@ internal class GradientLayer(id: String, val host: View, data: JSONObject) :
         }
     }
 
+    // 文字和遮罩会按宿主的物理尺寸建立独立图层。先限单边再相乘，避免 Int 溢出。
+    private fun fitsLayer(width: Int, height: Int) =
+        width in 0..8192 && height in 0..8192 && width * height <= 4096 * 4096
+
     override fun start() {
         require(host.width > 0 && host.height > 0)
         if (clip == "background") {
@@ -222,6 +226,7 @@ internal class GradientLayer(id: String, val host: View, data: JSONObject) :
             // setBackground 会先清空旧 Drawable 的 callback。
             if (layer is LayerDrawable) background?.callback = layer
         } else {
+            require(fitsLayer(host.width, host.height))
             if (clip == "text") require(!host.isOpaque && (host !is ViewGroup || host.childCount == 0))
             surface.setBounds(0, 0, host.width, host.height)
             if (host !is ViewGroup && host !is android.widget.TextView) leaf = LeafPaint.attach(host, surface)
@@ -235,6 +240,10 @@ internal class GradientLayer(id: String, val host: View, data: JSONObject) :
     }
 
     override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+        if (!fitsLayer(r - l, b - t)) {
+            AndroidMotion.stop(id)
+            return
+        }
         surface.setBounds(0, 0, r - l, b - t)
     }
 

@@ -34,6 +34,18 @@ function rgba(row: number[], at: number) {
 		Math.round(row[at + 2]) + ',' + row[at + 3] + ')'
 }
 
+// #ifdef APP-IOS || APP-ANDROID
+/** 直线按自身方向缩放。多段路径共用一种线型，取较长轴，避免压扁一轴时另一轴的虚线无限变密。 */
+function dashScale(path: number[], frame: number[]) {
+	const a = frame[1], b = frame[2], c = frame[3], d = frame[4]
+	if (path.length === 6 && path[3] === 1) {
+		const x = path[4] - path[1], y = path[5] - path[2]
+		if (x || y) return Math.hypot(a * x + c * y, b * x + d * y) / Math.hypot(x, y)
+	}
+	return Math.max(Math.hypot(a, b), Math.hypot(c, d))
+}
+// #endif
+
 /** 以物理像素居中绘制。每个画布复用一个插值缓冲区，不向 Vue 提交逐帧样式。 */
 export function painter(ctx: CanvasRenderingContext2D, movie: Movie) {
 	const [x, y, w, h] = movie.box
@@ -51,11 +63,14 @@ export function painter(ctx: CanvasRenderingContext2D, movie: Movie) {
 		let lengths = shape.dash, phase = frame[16]
 		// #ifdef APP-IOS || APP-ANDROID
 		if (lengths.length) {
-			const ratio = scale * Math.hypot(frame[1], frame[2])
+			const ratio = scale * dashScale(shape.path, frame)
 			let pattern = patterns.get(shape)
-			if (pattern?.scale !== ratio) {
+			if (!pattern) {
 				pattern = { scale: ratio, lengths: lengths.map(v => v * ratio) }
 				patterns.set(shape, pattern)
+			} else if (pattern.scale !== ratio) {
+				pattern.scale = ratio
+				for (let i = 0; i < lengths.length; i++) pattern.lengths[i] = lengths[i] * ratio
 			}
 			lengths = pattern.lengths
 			phase *= ratio

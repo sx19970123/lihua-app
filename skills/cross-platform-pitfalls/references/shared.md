@@ -14,6 +14,18 @@
 - `uni.getFileSystemManager().readFile` 使用 `encoding: 'utf8'` 在两个 App 上都返回 `Type error. only support base64 / utf-8`。改用 `utf-8` 后能读取 `/static/done.svg`、`/static/security.svg` 和静态对照图。微信开发者工具基础库 3.18.1 也验证了这三份文件，[读取入口](../../../components/mio-illustration/core/platform/source.ts)共用 `utf-8`。
 - 标准基座没有插画插件，走 Canvas 2D。给 100 × 16 的视口设置 300 × 48px 的容器，用 `setTransform` 等比放大后，长 80 的线段随之伸长，`setLineDash([80, 80])` 和 `lineDashOffset` 仍按画布物理像素生效。结果是一条线出现多截，1.6 秒时圆环也未画完整。[画布回退](../../../components/mio-illustration/core/platform/paint.ts)在这两个 App 上把虚线和偏移同时乘以比例。0%、25%、50%、75%、100% 与同长实线对照通过，另查了曲线停帧、换源与静态图。Web 使用标准画布单位。未据此修改鸿蒙、微信或原生绘制，其他基座版本和真机需独立复测。
 
+2027-01-02，同版 HBuilderV，Android 12 真机（API 32，密度 2.5）及 iPhone 17 / iOS 27.2 模拟器（密度 3）。两端连续调用六次 `setLineDash([437,437])`，原数组均未改变。将长 60、间距 `15 15` 的竖线横向压至四分之一时，只按横轴换算会从 2 段变成 8 段。直线改用自身方向上的伸缩比，多段路径取较长轴，间距和偏移同步调整。复测两端压缩前后均为 2 段。任意非等比曲线仍共用一种线型，精确描边宜等比缩放。
+
+[解析器](../../../components/mio-illustration/core/svg/dash.ts)按六位小数的提交精度检查虚线周期，整幅图共用展开限制。旧版能通过 100 条长 100、间距 0.005 的路径，估算每帧约 200 万段。复测在原生挂载或 Canvas 绘制前报 `parse`，换回正常文件可继续播放。两端分别用带插件和不带插件的测试基座，覆盖定位、暂停、重播、换源、卸载与静态终值。
+
+Android 和 iOS 的 Canvas 要在[原生布局](../../../components/mio-illustration/core/platform/canvas-layout.ts)上约束位图，再按相同比例放回画框。暂停在 1.6 秒，将宽 340px 的画框从高 1800px 缩到 160px，反复拉高再恢复。两端超长画布的实际长边均为 4095 像素，恢复后分别为 850 × 400 和 1020 × 480，停帧位置不变。短边读数可能因布局取整与预计值相差一个像素。
+
+## App 原生图层和裁剪画布按物理像素分配
+
+2027-01-02，Android 12 真机与 iPhone 17 / iOS 27.2 模拟器。透明度遮罩、文字渐变按整个宿主隔离或取字形快照，只有一小部分可见也可能建立大图层。[Android](../../../uni_modules/mio-native-motion/utssdk/app-android/MotionGradient.kt)检查像素宽高，[iOS](../../../uni_modules/mio-native-motion/utssdk/app-ios/MioMotionGradient.swift)先乘 `contentsScale` 再向上取整。用脱离窗口的宿主验证初次超限拒绝挂载、短暂折叠恢复、运行中放大释放并还原内容。Android 标签渐隐在预绘制时检查目标图层，尺寸恢复后可重新显示。
+
+[图片裁剪](../../../components/mio-image-cropper/core/export-image.ts)也在原生布局和解码前检查导出目标，单边上限 8192px，总像素上限 4096 × 4096。测试拦截布局请求，覆盖指定 65536px、原图选区 12000 × 12000、单边超限与边界内重试，未实际分配超限位图。该限制控制输出画布，原图解码和文件编码还需额外内存。
+
 ## 原生场景交给时间线时颜色起点解析失败
 
 2026-12-28，HBuilderV 5.41.2026122701-alpha。Android 15 与 iPhone 17e 模拟器的 Vapor 字节码应用里，原生场景首次给文字写色，随后直接用 `fx.to` 接管。`style.getPropertyValue('color')` 读到 `rgb(128, 0, 128)`，半透明背景读到 `rgba(0, 255, 0, 0.5)`。微信开发者工具里脚本读到的行内色仍是 `rgba(128,0,128,1)`。样式回读格式和透明度精度都可能变化，不能依赖原始字符串。

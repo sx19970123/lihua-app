@@ -11,7 +11,7 @@ const EXIF_TRANSFORMS: Record<number, ExifTransform> = {
 	8: { turns: 3, mirrored: false }
 }
 
-// #ifdef APP
+// #ifdef APP-IOS || APP-HARMONY
 /** 返回方向 1..8，缓冲区截断时指向下一段的标记起点。 */
 function scanJpeg(view: DataView, first: boolean): number | { next: number } {
 	if (first && (view.byteLength < 4 || view.getUint16(0, false) !== 0xffd8)) return 1
@@ -62,6 +62,7 @@ export function canvasFilePath(src: string): Promise<string> {
 		})
 	})
 }
+// #endif
 
 // 一个完整 JPEG 段最多包含两字节标记和 65535 字节数据（含长度字段）。
 const SEGMENT_BYTES = 2 + 0xffff
@@ -91,24 +92,12 @@ async function readOrientation(src: string, assertActive?: () => void): Promise<
 	}
 }
 // #endif
-// #endif
 
-/** Canvas 解码用的是照片原始方向。无 EXIF 或元数据不可读时沿用预览尺寸。 */
+/** Android Canvas 解码时已应用 EXIF。iOS 和鸿蒙需按原始像素方向补偿。 */
 export async function readExifTransform(src: string, assertActive?: () => void): Promise<ExifTransform> {
-	// #ifdef APP
+	// #ifdef APP-IOS || APP-HARMONY
 	try {
-		// #ifdef APP-HARMONY
 		return EXIF_TRANSFORMS[await readOrientation(src, assertActive)]
-		// #endif
-		// #ifndef APP-HARMONY
-		const data = await new Promise<ArrayBuffer | string>((resolve, reject) => {
-			uni.getFileSystemManager().readFile({ filePath: src, success: res => resolve(res.data), fail: reject })
-		})
-		if (data instanceof ArrayBuffer) {
-			const result = scanJpeg(new DataView(data), true)
-			if (typeof result === 'number') return EXIF_TRANSFORMS[result]
-		}
-		// #endif
 	} catch { /* 非文件来源可能只支持画布解码。 */ }
 	// #endif
 	return EXIF_TRANSFORMS[1]

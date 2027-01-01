@@ -26,7 +26,7 @@ export function compileSvg(source: string): Movie | string {
 	const box = still && !root.attrs.viewBox ? [] : viewBox(root.attrs)
 	const movie: Movie = { box, duration: 0, loop: false, figures: [] }
 	const timeline: { layers: Layer[], factor: number }[] = []
-	const budget = { frames: 16384, work: 500000 }
+	const budget = { frames: 16384, work: 500000, dashes: 32768 }
 	let coordinates = 0, figures = 0
 
 	/** 每个元素只解析一次，子元素继承组样式，但不继承几何属性。 */
@@ -67,7 +67,7 @@ export function compileSvg(source: string): Movie | string {
 		if (!path.length) return
 		coordinates += path.length
 		if (coordinates > 131072 || ++figures > 1024) throw new Error('SVG 图形过多')
-		const { dash, factor, gapCovers } = dashPattern(brush['stroke-dasharray'], p, path)
+		const { dash, factor, gapCovers } = dashPattern(brush['stroke-dasharray'], p, path, budget)
 		// 静态图遵守同样的图形和虚线预算，无需缓存坐标和时间轴。
 		if (still) return
 		const cap = brush['stroke-linecap'], join = brush['stroke-linejoin']

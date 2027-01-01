@@ -18,7 +18,7 @@ type CropCanvasImage = {
 	onerror: (() => void) | null
 }
 
-type CropCanvasDrawing = Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect' | 'scale' | 'translate' | 'rotate' | 'setTransform' | 'getImageData' | 'putImageData'> & {
+type CropCanvasDrawing = Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect' | 'scale' | 'translate' | 'rotate' | 'setTransform'> & {
 	canvas: UniCanvasElement
 	drawImage: (image: CropCanvasImage, x: number, y: number, width: number, height: number) => void
 }
@@ -32,33 +32,6 @@ type ExportTask = {
 }
 
 let fileSequence = 0
-
-/** 在 App 端通过像素行翻转完成水平镜像，绕过部分原生 Canvas 对负缩放的兼容问题。 */
-function flipCanvasHorizontally(drawing: CropCanvasDrawing, width: number, height: number) {
-	const imageData = drawing.getImageData(0, 0, width, height)
-	const pixels = imageData.data
-	const stride = width * 4
-	for (let y = 0; y < height; y++) {
-		const row = y * stride
-		for (let left = 0, right = width - 1; left < right; left++, right--) {
-			const a = row + left * 4
-			const b = row + right * 4
-			const r = pixels[a]
-			const g = pixels[a + 1]
-			const bl = pixels[a + 2]
-			const al = pixels[a + 3]
-			pixels[a] = pixels[b]
-			pixels[a + 1] = pixels[b + 1]
-			pixels[a + 2] = pixels[b + 2]
-			pixels[a + 3] = pixels[b + 3]
-			pixels[b] = r
-			pixels[b + 1] = g
-			pixels[b + 2] = bl
-			pixels[b + 3] = al
-		}
-	}
-	drawing.putImageData(imageData, 0, 0)
-}
 
 /** 获取当前裁剪器实例内部的画布。 */
 function getCanvas(owner: ComponentPublicInstance): Promise<CanvasContext> {
@@ -162,11 +135,13 @@ export async function exportImage(
 		!Number.isFinite(edit.scale) || edit.scale <= 0) {
 		throw new CropSizeError('裁剪尺寸无效，请重新调整选区')
 	}
-	// #ifdef APP-HARMONY
-	// 布局即会分配原生画布，之后还有图片解码和 Base64 编码。单张 RGBA 画布最多 64 MiB。
+	// #ifdef APP
+	// 布局即会分配原生画布。目标像素按 RGBA 限制在 64 MiB，布局取整、解码和编码另有开销。
 	if (Math.max(width, height) > 8192 || width * height > 4096 * 4096) {
 		throw new CropSizeError('裁剪尺寸过大，请降低导出尺寸或缩小选区')
 	}
+	// #endif
+	// #ifdef APP-HARMONY
 	if (src.startsWith('unifile://')) {
 		src = await canvasFilePath(src)
 		task?.assertActive()
@@ -190,10 +165,10 @@ export async function exportImage(
 		canvas.width = width
 		canvas.height = height
 		// #endif
-		// 鸿蒙按小数布局生成目标像素，但只读宽高会先截断逻辑尺寸，不能用于绘制和返回值。
+		// Android 和鸿蒙画布的只读宽高可能截断小数布局，直接按目标像素绘制。
 		let drawW = width
 		let drawH = height
-		// #ifndef APP-HARMONY
+		// #ifndef APP-HARMONY || APP-ANDROID
 		if (canvas.width > 0) drawW = canvas.width
 		if (canvas.height > 0) drawH = canvas.height
 		// #endif
@@ -207,14 +182,14 @@ export async function exportImage(
 			: imageSize
 
 		try {
-			// #ifdef APP-ANDROID || APP-HARMONY
+			// #ifdef APP
 			drawing.setTransform(1, 0, 0, 1, 0, 0)
 			// #endif
 			// JPEG 使用白底填充原图透明区域。
 			drawing.fillStyle = '#ffffff'
 			drawing.fillRect(0, 0, drawW, drawH)
-			// #ifdef APP-ANDROID || APP-HARMONY
-			// 鸿蒙真机旋转后再回写镜像像素会丢失部分画面。把旋转和水平镜像一起交给绘制矩阵。
+			// #ifdef APP
+			// 一次矩阵完成缩放、旋转和镜像，避免回读整张位图再逐像素翻转。
 			const sx = drawW / frame.width
 			const sy = drawH / frame.height
 			const signedX = totalFlipped ? -sx : sx
@@ -223,27 +198,15 @@ export async function exportImage(
 			drawing.setTransform(signedX * cos, sy * sin, -signedX * sin, sy * cos,
 				(edit.center.x - frame.x) * sx, (edit.center.y - frame.y) * sy)
 			// #endif
-			// #ifndef APP-ANDROID || APP-HARMONY
-			drawing.scale(drawW / frame.width, drawH / frame.height)
-			// #ifdef APP
-			const tx = totalFlipped ? frame.width - (edit.center.x - frame.x) : edit.center.x - frame.x
-			drawing.translate(tx, edit.center.y - frame.y)
-			drawing.rotate(totalTurns * Math.PI / 2)
-			// #endif
 			// #ifndef APP
+			drawing.scale(drawW / frame.width, drawH / frame.height)
 			drawing.translate(edit.center.x - frame.x, edit.center.y - frame.y)
 			drawing.scale(totalFlipped ? -1 : 1, 1)
 			drawing.rotate(totalTurns * Math.PI / 2)
 			// #endif
-			// #endif
 			const drawWidth = rawSize.width * edit.scale
 			const drawHeight = rawSize.height * edit.scale
 			drawing.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight)
-			// #ifdef APP
-			// #ifndef APP-ANDROID || APP-HARMONY
-			if (totalFlipped) flipCanvasHorizontally(drawing, drawW, drawH)
-			// #endif
-			// #endif
 			const level = Number.isFinite(quality) ? clamp(quality, 0, 1) : 0.9
 			const tempFilePath = await saveJpeg(context, canvas, owner, { width: drawW, height: drawH }, level, task)
 			// #ifdef APP-IOS

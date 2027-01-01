@@ -4,6 +4,14 @@ iPhone Safari 的触点编号和滚动行为查 [Web](web.md)。以下区分用�
 
 百分比 `min-width` 的编译诊断和线段布局见[多端对照](shared.md#app-编译时的百分比最小宽度)。
 
+## 插画退出后仍有 Canvas 图层占用内存
+
+2027-01-02，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17 / iOS 27.2 模拟器，密度 3。无插画插件的基座连续打开和退出 340pt 宽的测试页 32 次，`heap` 里绘制上下文已销毁，原生桥接层仍持有 32 个 `UniCanvasRenderView`。改写 [App 只读的画布宽高](https://doc.dcloud.net.cn/uni-app-x/api/dom/unicanvaselement.html)、清屏、隐藏节点都不能保证在卸载时释放旧缓冲。
+
+[画布布局](../../../components/mio-illustration/core/platform/canvas-layout.ts)在首次布局前限制物理长边。iOS 连续卸载达到 8 × 1024 × 1024 个像素后，先按一倍屏绘制，持续挂载 750ms 后重绘当前帧。间隔超过 3 秒重新计数。同样进退 32 次，`vmmap -summary` 的 CoreAnimation 驻留量从 168 MiB 降到 71 MiB。反复换图后暂停在 1.6 秒，恢复清晰度后插画区域与直接加载的截图逐像素一致。旧视图仍可能暂留，模拟器数据不能推算真机的内存上限。
+
+带插件时检查[原生插画](../../../uni_modules/mio-native-illustration/utssdk/app-ios/MioIllustration.swift)的 `contentScaleFactor`。6000 × 12pt 测试画框的绘制长边从 18000px 降到 4096px，缩回后恢复屏幕倍率。运行[原生用例](../../../scripts/mio-tests/illustration-ios.swift)时一并核对中途定位、末帧和重播。
+
 ## 原生长按时列表下沿阴影中断、预览变直角或圆角外出现灰边
 
 2026-12-30，用户的 iOS 录屏中，[长按菜单示例](../../../pages/component/context-menu.uvue)打开列表和原生菜单后，中间行下方的投影在下一行处中断。后续截图中，52pt 高的行两端还留有一道灰弧。尝试在 touchstart 动态改行容器的 z-index，第二段录屏 3.30 秒按首行时第 2 至 5 行变白，占位仍在。未确认框架内部原因。不要为每次按下重排列表或切换行容器层级。
@@ -79,6 +87,8 @@ Xcode 显示顶部为 `UniNavBarView`，底部为 `UniJSTabBarHostView` 承载�
 2026-12-27，HBuilderV 5.38.2026112503-alpha，Vapor 字节码，iPhone 17 / iOS 27.2 模拟器，像素倍率 3。离屏画布按 171pt 布局时，画布和文件都是 513 × 513。改用 512 / 3 的小数布局，画布读数为 510 × 510，重新读图为 511 × 511。该基座调用 `toDataURL('image/jpeg', quality)` 得到 PNG。
 
 [画布布局](../../../components/mio-image-cropper/core/crop-session.ts)先向上取整，按实际编码格式保存。[导出流程](../../../components/mio-image-cropper/core/export-file.ts)用 `uni.getImageInfo` 核对两边，偏离目标时用 `uni.compressImage` 指定宽高，再回读成品。不符则报错并清理，尺寸正确时直接交付。[示例页](../../../pages/component/image-cropper.uvue)实测头像 512 × 512、旋转和翻转后 16∶9 为 2048 × 1152，返回尺寸与文件一致。另在两倍屏 iPad A16 / iOS 27.2 模拟器验证头像直接交付原文件、3∶2 校正为 2048 × 1365。相册大图、真机格式与画质待验。
+
+2027-01-02，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，iPhone 17 / iOS 27.2 模拟器，密度 3。整图回读、逐像素镜像再写回时，合成照片最右列仍保留原来的颜色。[导出流程](../../../components/mio-image-cropper/core/export-image.ts)改用一次 `setTransform` 合成旋转、镜像和位移，保留向上取整和成品复核。iOS Canvas 仍按原始方向解码，包内和缓存 JPEG 均可用 `open/read/close` 分段查 EXIF，跨过 65537 字节后仍能按位置读取。八种方向、跨段样本和 511、512、513、1024、2048px 镜像导出均核对尺寸、四个色块与四角。iOS 真机、旧基座和 HEIC 未覆盖。
 
 ## 切换主题后首次收起时尾文闪回旧色
 

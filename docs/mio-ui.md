@@ -590,7 +590,7 @@ const genres = [
 
 - **构图**　默认打开正方形，同时提供原始比例和自由格式。`ratios` 可追加 `{ id, label, width, height }`，`initialRatio` 选择初始项。拖角或拖边调整裁剪框，单指平移，双指缩放。点击「完成」按已提交的目标构图导出。
 - **文件**　`outputSize` 指长边像素数，默认 2048，传 0 按选区对应的原图像素导出。`confirm` 返回 `{ tempFilePath, width, height }`。默认 JPEG 质量为 0.9，可设为 0～1。部分 iOS 基座实际编码为 PNG，此时 JPEG 质量参数不生效。iOS 会回读文件尺寸，在像素不符时校正并复核。
-- **鸿蒙导出限制**　输出单边不超过 8192px，总像素不超过 4096 × 4096。超限会触发 `error` 并保留当前构图。调用方可调低 `outputSize`，按原图像素导出时也可缩小选区后重试。
+- **App 导出限制**　输出单边不超过 8192px，总像素不超过 4096 × 4096。超限会触发 `error` 并保留当前构图。调用方可调低 `outputSize`，按原图像素导出时也可缩小选区后重试。
 - **换图和重试**　替换 `src` 开始新一轮编辑，旧图片不会再交付结果。读取图片或初次量测失败可在原处重试，导出失败保留构图，可再次点击「完成」。`error` 提供提示文案。确认或取消在退场结束后通知。Web 预览和上传都结束后用 `releaseCropResult(path)` 释放临时地址。
 - **动效**　[配置项](../components/mio-image-cropper/types.ts)为 `imageCropper.motion` 和 `imageCropper.frameRate`。实例可覆盖局部和应用配置。`essential` 或系统减少动态效果会跳过过渡和归中等待，仍可拖动和捏合。刷新率偏好用于显隐过渡和固定选区的原生联动。从相册返回时可单独设置 `:enter-animation="false"` 跳过入场。
 

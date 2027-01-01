@@ -234,6 +234,8 @@ const turn = fx.keyframes(node, [0, 90, 180, 0].map(rotate => ({ rotate })), {
 
 在节点完成首次排版后挂载。下面的 `label` 是一个背景透明、带 `:flatten="false"` 的普通 `<text>`。整段文字仍在同一节点中。示例以亮色页面为例，正式使用时由调用方提供对应主题的颜色。
 
+Android 和 iOS 的文字渐变与透明度遮罩按宿主的物理像素检查尺寸，单边上限为 8192px，总像素上限为 4096 × 4096。超限时保留宿主内容，已挂载的原生绘制层会释放。长列表建议把遮罩挂在可见窗口上。
+
 ```ts
 const fx = createMotion()
 const light = fx.gradient(label, {

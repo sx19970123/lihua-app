@@ -1,5 +1,11 @@
 # Android App
 
+## 裁剪照片重复旋转或导出多出一列透明像素
+
+2027-01-02，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，Android 12 真机（API 32，密度 2.5）。方向为 EXIF 6 的 192 × 128 JPEG，`getImageInfo` 报 192 × 128，预览的 `@load` 报 128 × 192。Canvas 已按方向解码，再套 EXIF 会重复旋转或抵消镜像。[方向处理](../../../components/mio-image-cropper/core/platform/image-source.ts)在 Android 沿用预览尺寸，只叠加用户操作。
+
+512 × 341 的目标按整点布局后，画布读数为 512.5 × 340，文件为 513 × 340，右边缘透明。[画布布局](../../../components/mio-image-cropper/core/crop-session.ts)保留除以密度后的小数，铺底、绘制和回传使用目标像素。以合成四色 JPEG 核对八种 EXIF 方向、跨段元数据、511、512、513、1024 和 2048px 镜像输出，回读尺寸与四角均正确。其他 Android 版本、厂商相册格式及超大原图仍需单测。
+
 ## 5.41 滚动区的相交边界
 
 2026-12-28，HBuilderV 5.41.2026122701-alpha，Vapor 字节码，Android 15 AOSP 模拟器，API 35。将嵌套滚动区的同排节点从窗口下方 148px 移至下方 32px，再移至窗口内 80px，沿原路返回。用节点坐标复核位置。[可见性跟踪](../../../shared/mio/progress/visibility.ts)中，64px 缓冲的旋转 Icon、跑马灯 Text 在下方 32px 处提前启动，零缓冲的 Swiper、ProgressCircle 仍等待进入。移回窗口外 148px 后都暂停。与 [iOS 同场景](ios.md#541-嵌套滚动的相交首报和提前量)有差异。此次只验证通知，不据此推算功耗。

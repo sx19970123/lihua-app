@@ -92,7 +92,7 @@ test('鸿蒙无法解析缓存路径或解析期间已换源，均不启动解�
     assert.equal(decoded.mock.callCount(), 0)
 })
 
-test('裁剪读取小端 EXIF 时尊重实际读取长度，非 App 端交给图片解码器处理', async t => {
+test('iOS 和鸿蒙分段读取小端 EXIF 并尊重实际长度，其他端不重复应用解码器的方向', async t => {
     const previous = globalThis.uni
     t.after(() => { globalThis.uni = previous })
     const photo = Uint8Array.from(Buffer.from('ffd8ffe1002245786966000049492a0008000000010012010300010000000600000000000000ffda', 'hex'))
@@ -100,24 +100,26 @@ test('裁剪读取小端 EXIF 时尊重实际读取长度，非 App 端交给图
     const file = {
         open: opt => opt.success({ fd: 'jpeg' }), close() {},
         read: opt => opt.success({ arrayBuffer: photo.buffer, bytesRead: length }),
-        readFile: opt => opt.success({ data: photo.buffer.slice(0, length) })
+        readFile: t.mock.fn(opt => opt.fail())
     }
     globalThis.uni = { getFileSystemManager: t.mock.fn(() => file) }
     const upright = { turns: 0, mirrored: false }
     for (const platform of ['APP-IOS', 'APP-ANDROID', 'APP-HARMONY', 'WEB', 'MP-WEIXIN']) {
         const app = platform.startsWith('APP-')
+        const raw = platform === 'APP-IOS' || platform === 'APP-HARMONY'
         const targets = new Set(app ? ['APP', platform] : [platform])
         const { readExifTransform } = await import(mioSource('components/mio-image-cropper/core/platform/image-source.ts', targets))
         const calls = uni.getFileSystemManager.mock.callCount()
         length = photo.byteLength
-        assert.deepEqual(await readExifTransform('A.jpg'), app ? { turns: 1, mirrored: false } : upright, platform)
+        assert.deepEqual(await readExifTransform('A.jpg'), raw ? { turns: 1, mirrored: false } : upright, platform)
         length = 16
         assert.deepEqual(await readExifTransform('B.jpg'), upright, platform)
-        if (!app) assert.equal(uni.getFileSystemManager.mock.callCount(), calls)
+        assert.equal(uni.getFileSystemManager.mock.callCount(), calls + (raw ? 2 : 0))
+        assert.equal(file.readFile.mock.callCount(), 0)
     }
 })
 
-for (const platform of ['APP-HARMONY', 'APP-ANDROID']) {
+for (const platform of ['APP-HARMONY', 'APP-ANDROID', 'APP-IOS']) {
     test(platform + ' 裁剪旋转后水平翻转，导出矩阵保留偏移且不回写像素', async t => {
         const { exportImage } = await import(mioSource('components/mio-image-cropper/core/export-image.ts', new Set(['APP', platform])))
         const transforms = []
@@ -127,6 +129,7 @@ for (const platform of ['APP-HARMONY', 'APP-ANDROID']) {
             fillRect() {},
             drawImage(image, ...bounds) { assert.deepEqual(bounds, [-72, -72, 144, 144]) }
         })
+        uni.getImageInfo = opt => opt.success({ width: 400, height: 300 })
         const result = await exportImage({}, '/static/logo.png', { width: 72, height: 72 }, {
             frame: { x: 10, y: 20, width: 100, height: 75 },
             center: { x: 60, y: 55 }, turns: 1, flipped: true, scale: 2
@@ -134,64 +137,67 @@ for (const platform of ['APP-HARMONY', 'APP-ANDROID']) {
         assert.deepEqual(transforms, [[1, 0, 0, 1, 0, 0], [0, 4, 4, 0, 200, 140]])
         assert.deepEqual([result.width, result.height], [400, 300])
     })
+
+    test(platform + ' 裁剪分配前限制画布面积和单边，原图像素和指定长边走同一检查', async t => {
+        const { exportImage } = await import(mioSource('components/mio-image-cropper/core/export-image.ts', new Set(['APP', platform])))
+        const resizeCanvas = t.mock.fn(async () => { throw new Error('拦截画布分配') })
+        const request = (outputSize, height = 240, scale = 1) => exportImage({}, 'A.jpg', { width: 12000, height: 12000 }, {
+            frame: { x: 0, y: 0, width: 240, height }, center: { x: 120, y: height / 2 }, scale, turns: 0, flipped: false
+        }, outputSize, .9, { resizeCanvas, assertActive() {} })
+        for (const args of [[65536], [4097], [8193, 1], [0, 240, .02], [Number.MAX_VALUE], [0, 240, 0], [512, 0]]) {
+            await assert.rejects(request(...args), /尺寸/)
+        }
+        assert.equal(resizeCanvas.mock.callCount(), 0)
+        for (const args of [[4096], [8192, 60], [0, 240, .08]]) {
+            await assert.rejects(request(...args), /拦截画布分配/)
+        }
+        assert.deepEqual(resizeCanvas.mock.calls.map(c => c.arguments[0]), [
+            { width: 4096, height: 4096 }, null, { width: 8192, height: 2048 }, null, { width: 3000, height: 3000 }, null
+        ])
+    })
 }
 
-test('鸿蒙裁剪分配前限制画布面积和单边，原图像素和指定长边走同一检查', async t => {
-    const { exportImage } = await import(mioSource('components/mio-image-cropper/core/export-image.ts', new Set(['APP', 'APP-HARMONY'])))
-    const resizeCanvas = t.mock.fn(async () => { throw new Error('拦截画布分配') })
-    const request = (outputSize, height = 240, scale = 1) => exportImage({}, 'A.jpg', { width: 12000, height: 12000 }, {
-        frame: { x: 0, y: 0, width: 240, height }, center: { x: 120, y: height / 2 }, scale, turns: 0, flipped: false
-    }, outputSize, .9, { resizeCanvas, assertActive() {} })
-    for (const args of [[65536], [4097], [8193, 1], [0, 240, .02], [Number.MAX_VALUE], [0, 240, 0], [512, 0]]) {
-        await assert.rejects(request(...args), /尺寸/)
-    }
-    assert.equal(resizeCanvas.mock.callCount(), 0)
-    for (const args of [[4096], [8192, 60], [0, 240, .08]]) {
-        await assert.rejects(request(...args), /拦截画布分配/)
-    }
-    assert.deepEqual(resizeCanvas.mock.calls.map(c => c.arguments[0]), [
-        { width: 4096, height: 4096 }, null, { width: 8192, height: 2048 }, null, { width: 3000, height: 3000 }, null
-    ])
-})
-
-test('鸿蒙裁剪超限保留取景，重试按目标像素排版、铺底和导出，忽略被截断的只读画布尺寸', async t => {
-    const { createCropSession } = await import(mioSource('components/mio-image-cropper/core/crop-session.ts', new Set(['APP', 'APP-HARMONY'])))
-    t.mock.timers.enable({ apis: ['setTimeout'] })
-    const fillRect = t.mock.fn(), setTransform = t.mock.fn()
-    mockAppCanvas(t, { canvas: { width: 510, height: 384 }, setTransform, fillRect, drawImage() {} })
-    const props = { src: 'A.jpg', outputSize: 65536 }
-    const ctx = {
-        image: ref({ width: 1200, height: 900 }),
-        edit: ref({ frame: { x: 0, y: 0, width: 256, height: 192 }, center: { x: 128, y: 96 }, scale: 1, turns: 0, flipped: false }),
-        finishGesture: t.mock.fn(), cancelGesture() {}
-    }
-    const errors = [], results = []
-    const session = createCropSession(props, {}, ctx, { finish() {} }, r => results.push(r), e => errors.push(e))
-    const editing = ctx.edit.value
-    const rejected = session.confirm()
-    await flush()
-    assert.equal(session.exportCanvasStyle.value, '')
-    await rejected
-    assert.match(errors[0], /尺寸过大/)
-    assert.equal(ctx.finishGesture.mock.callCount(), 1)
-    assert.equal(ctx.edit.value, editing)
-    assert.equal(session.visible.value, true)
-    assert.equal(session.locked.value, false)
-    assert.equal(fillRect.mock.callCount(), 0)
-    props.outputSize = 512
-    const retry = session.confirm()
-    await flush()
-    assert.equal(session.exportCanvasStyle.value, 'width:' + 512 / 3 + 'px;height:128px;')
-    t.mock.timers.tick(16)
-    await retry
-    assert.deepEqual(fillRect.mock.calls[0].arguments, [0, 0, 512, 384])
-    assert.deepEqual(setTransform.mock.calls[1].arguments, [2, 0, -0, 2, 256, 192])
-    assert.equal(session.exportCanvasStyle.value, '')
-    assert.deepEqual(results, [])
-    session.onTransitionLeave()
-    assert.deepEqual(results.map(r => [r.width, r.height]), [[512, 384]])
-    assert.equal(errors.length, 1)
-})
+for (const [platform, dpr] of [['APP-HARMONY', 3], ['APP-ANDROID', 2.5]]) {
+    test(platform + ' 裁剪超限保留取景，重试按目标像素排版、铺底和导出，忽略取整的只读画布尺寸', async t => {
+        const { createCropSession } = await import(mioSource('components/mio-image-cropper/core/crop-session.ts', new Set(['APP', platform])))
+        t.mock.timers.enable({ apis: ['setTimeout'] })
+        const fillRect = t.mock.fn(), setTransform = t.mock.fn()
+        mockAppCanvas(t, { canvas: { width: dpr === 3 ? 510 : 512.5, height: 384 }, setTransform, fillRect, drawImage() {} })
+        uni.getWindowInfo = () => ({ pixelRatio: dpr })
+        const props = { src: 'A.jpg', outputSize: 65536 }
+        const ctx = {
+            image: ref({ width: 1200, height: 900 }),
+            edit: ref({ frame: { x: 0, y: 0, width: 256, height: 192 }, center: { x: 128, y: 96 }, scale: 1, turns: 0, flipped: false }),
+            finishGesture: t.mock.fn(), cancelGesture() {}
+        }
+        const errors = [], results = []
+        const session = createCropSession(props, {}, ctx, { finish() {} }, r => results.push(r), e => errors.push(e))
+        const editing = ctx.edit.value
+        const rejected = session.confirm()
+        await flush()
+        assert.equal(session.exportCanvasStyle.value, '')
+        await rejected
+        assert.match(errors[0], /尺寸过大/)
+        assert.equal(ctx.finishGesture.mock.callCount(), 1)
+        assert.equal(ctx.edit.value, editing)
+        assert.equal(session.visible.value, true)
+        assert.equal(session.locked.value, false)
+        assert.equal(fillRect.mock.callCount(), 0)
+        props.outputSize = 512
+        const retry = session.confirm()
+        await flush()
+        assert.equal(session.exportCanvasStyle.value, 'width:' + 512 / dpr + 'px;height:' + 384 / dpr + 'px;')
+        t.mock.timers.tick(16)
+        await retry
+        assert.deepEqual(fillRect.mock.calls[0].arguments, [0, 0, 512, 384])
+        assert.deepEqual(setTransform.mock.calls[1].arguments, [2, 0, -0, 2, 256, 192])
+        assert.equal(session.exportCanvasStyle.value, '')
+        assert.deepEqual(results, [])
+        session.onTransitionLeave()
+        assert.deepEqual(results.map(r => [r.width, r.height]), [[512, 384]])
+        assert.equal(errors.length, 1)
+    })
+}
 
 function editor(t) {
     t.mock.timers.enable({ apis: ['setTimeout'] })
@@ -600,7 +606,7 @@ test('贴边继续外拖只提交一次构图，回到边界以内仍逐点响�
 // 保留真实取景、导出和退场流程，只模拟原生节点、画布与异步文件写入。
 async function mountCropper(t, options = {}, canvas = {}, measure) {
     t.mock.timers.enable({ apis: ['setTimeout'] })
-    const draws = [], writes = [], results = [], mirrored = [], page = {}
+    const draws = [], writes = [], results = [], page = {}
     const removed = [], corrections = []
     let encoded, instance
     const measureStage = t.mock.fn(measure ?? (async () => ({ left: 0, top: 70, width: 390, height: 640 })))
@@ -611,7 +617,7 @@ async function mountCropper(t, options = {}, canvas = {}, measure) {
         ...original, env: { CACHE_PATH: '/cache' },
         getWindowInfo: () => ({ windowHeight: 844, pixelRatio: canvas.dpr ?? 2 }),
         getFileSystemManager: () => ({
-            readFile: request => request.fail(), writeFile: request => writes.push(request),
+            open: request => request.fail(), writeFile: request => writes.push(request),
             unlink: request => removed.push(request.filePath)
         }),
         getImageInfo: request => request.success(canvas.files?.[request.src] ?? encoded),
@@ -624,15 +630,11 @@ async function mountCropper(t, options = {}, canvas = {}, measure) {
                     else this.onload()
                 } }),
                 getContext: () => ({
-                    canvas, fillRect(x, y, width, height) { encoded = { width, height } }, scale() {}, translate() {},
-                    rotate(angle) { this.angle = angle },
-                    drawImage(image) { draws.push([image.path, this.angle]) },
-                    getImageData(x, y, width, height) {
-                        const data = new Uint8ClampedArray(width * height * 4)
-                        data[0] = 255
-                        return { width, height, data }
+                    canvas, fillRect(x, y, width, height) { encoded = { width, height } },
+                    setTransform(a, b, c, d) {
+                        this.axes = [a, b, c, d].map(value => value === 0 ? 0 : Math.sign(value))
                     },
-                    putImageData({ width, height, data }) { mirrored.push([width, height, data[(width - 1) * 4]]) }
+                    drawImage(image) { draws.push([image.path, ...this.axes]) }
                 }),
                 toDataURL: () => 'data:image/jpeg;base64,QQ=='
             })
@@ -670,7 +672,7 @@ async function mountCropper(t, options = {}, canvas = {}, measure) {
         return writes.shift()
     }
     return {
-        ...host, instance, props, page, draws, mirrored, waitForWrite, results, load, measureStage, removed, corrections,
+        ...host, instance, props, page, draws, waitForWrite, results, load, measureStage, removed, corrections,
         layer: find('mio-motion-transition-fullscreen'),
         tool: index => find('mio-cropper-tools').children.filter(child => child.onTap)[index].onTap(),
         reopen: async () => { open.value = true; await flush() },
@@ -837,7 +839,7 @@ test('旋转中更换初始比例，旧选区动作立即停止且新构图可�
 })
 
 test('裁剪器翻转中接旋转再立即完成，按点击顺序导出镜像和方向，只通知一次', async t => {
-    const { load, advance, frames, tool, confirm, cancel, waitForWrite, draws, mirrored, results } =
+    const { load, advance, frames, tool, confirm, cancel, waitForWrite, draws, results } =
         await mountCropper(t, { initialRatio: 'original', outputSize: 60 })
     load()
     await advance(slide.enter)
@@ -851,8 +853,7 @@ test('裁剪器翻转中接旋转再立即完成，按点击顺序导出镜像�
     confirm.onClick()
     cancel.onClick()
     const write = await waitForWrite()
-    assert.deepEqual(draws, [['A.jpg', 3 * Math.PI / 2]])
-    assert.deepEqual(mirrored, [[40, 60, 255]])
+    assert.deepEqual(draws, [['A.jpg', 0, -1, -1, 0]])
     write.success()
     await flush()
     await advance(slide.leave)
@@ -964,7 +965,7 @@ test('相册跳过入场，旋转时点击「完成」按目标方向导出一�
     cancel.onClick()
     const write = await waitForWrite()
     assert.equal(confirm.loading, true)
-    assert.deepEqual(draws, [['A.jpg', Math.PI / 2]])
+    assert.deepEqual(draws, [['A.jpg', 0, 1, -1, 0]])
     write.success()
     await flush()
     await advance(slide.leave - 1)
@@ -1029,7 +1030,7 @@ test('画布排版时换源不解码旧图，解码时换源不再绘制，画�
     const write = await waitForWrite()
     write.success()
     await flush()
-    assert.deepEqual(draws, [['C.jpg', 0]])
+    assert.deepEqual(draws, [['C.jpg', 1, 0, 0, 1]])
     assert.deepEqual(results, [{ tempFilePath: write.filePath, width: 2048, height: 2048 }])
 })
 
@@ -1255,7 +1256,7 @@ test('裁剪导出失败清理未写完的文件并保留编辑结果，重试�
     assert.equal(confirm.loading, false)
     confirm.onClick()
     const second = await waitForWrite()
-    assert.deepEqual(draws, [['A.jpg', Math.PI / 2], ['A.jpg', Math.PI / 2]])
+    assert.deepEqual(draws, [['A.jpg', 0, 1, -1, 0], ['A.jpg', 0, 1, -1, 0]])
     second.success()
     await flush()
     await advance(slide.leave)

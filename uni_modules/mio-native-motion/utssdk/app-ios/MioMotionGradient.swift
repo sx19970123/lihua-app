@@ -28,6 +28,7 @@ public final class MioMotionGradient: NSObject {
     }
 
     private static var instances: [String: MioMotionGradient] = [:]
+    private let id: String
     private weak var host: UIView?
     private let plan: Plan
     let layer = CAGradientLayer()
@@ -36,15 +37,24 @@ public final class MioMotionGradient: NSObject {
     private var copying = false
     private var original: CGImage?
 
-    private init(_ host: UIView, _ plan: Plan) {
+    private init(_ id: String, _ host: UIView, _ plan: Plan) {
+        self.id = id
         self.host = host
         self.plan = plan
+    }
+
+    // 字形快照和遮罩使用物理像素。先检查再触发 UIKit 的同步显示和位图分配。
+    private static func fitsLayer(_ base: CALayer) -> Bool {
+        let w = ceil(base.bounds.width * base.contentsScale)
+        let h = ceil(base.bounds.height * base.contentsScale)
+        return w > 0 && h > 0 && w <= 8192 && h <= 8192 && w * h <= 4096 * 4096
     }
 
     public static func attach(id: String, host: UIView, data: String) -> Bool {
         guard Thread.isMainThread, instances[id] == nil, !host.bounds.isEmpty,
               let plan = try? JSONDecoder().decode(Plan.self, from: Data(data.utf8)), plan.valid else { return false }
         let base = host.layer
+        if plan.clip != .background && !fitsLayer(base) { return false }
         if plan.clip == .mask && base.mask != nil { return false }
         if plan.clip == .text {
             base.displayIfNeeded()
@@ -52,7 +62,7 @@ public final class MioMotionGradient: NSObject {
                   (base.backgroundColor?.alpha ?? 0) == 0,
                   base.contents != nil else { return false }
         }
-        let paint = MioMotionGradient(host, plan)
+        let paint = MioMotionGradient(id, host, plan)
         MioMotion.withoutActions { paint.mount(base) }
         instances[id] = paint
         return true
@@ -99,6 +109,9 @@ public final class MioMotionGradient: NSObject {
         }
         draw(0)
         observers.append(base.observe(\.bounds) { [weak self] _, _ in self?.layout() })
+        if plan.clip != .background {
+            observers.append(base.observe(\.contentsScale) { [weak self] _, _ in self?.layout() })
+        }
     }
 
     private func copyGlyphs(_ base: CALayer) {
@@ -114,7 +127,7 @@ public final class MioMotionGradient: NSObject {
             original = (content as! CGImage)
         } else {
             // UIKit 绘制缓存不能当成 CGImage 传给另一个图层。只在字形变化时读取一次。
-            guard !base.bounds.isEmpty else { return }
+            guard Self.fitsLayer(base) else { return }
             let format = UIGraphicsImageRendererFormat()
             format.scale = base.contentsScale
             // render(in:) 会同时合成节点的透明度和遮罩，取样期间在同一事务内排除它们。
@@ -163,6 +176,10 @@ public final class MioMotionGradient: NSObject {
 
     private func layout() {
         guard let base = host?.layer, !base.bounds.isEmpty else { return }
+        if plan.clip != .background && !Self.fitsLayer(base) {
+            Self.detach(id: id)
+            return
+        }
         let w = base.bounds.width, h = base.bounds.height
         let angle = mix(plan.from.angle, plan.to.angle, progress).truncatingRemainder(dividingBy: 360) * .pi / 180
         // Core Animation 在单位正方形内投影，先把物理方向换算到该坐标系，再求三倍行程。

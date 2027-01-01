@@ -48,6 +48,16 @@ public final class MioIllustration: UIView {
         refresh()
     }
 
+    /// UIKit 在进入 draw 前已分配位图。只限制绘制倍率，保留画框和矢量坐标。
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        let extent = max(bounds.width, bounds.height)
+        let display = traitCollection.displayScale
+        guard extent > 0, display > 0 else { return }
+        let scale = min(display, 4096 / extent)
+        if contentScaleFactor != scale { contentScaleFactor = scale }
+    }
+
     /// 离开窗口、暂停、播完时均停止刷新。
     private func refresh() {
         guard window != nil && rate > 0 else {

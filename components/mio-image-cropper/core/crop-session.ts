@@ -78,16 +78,12 @@ export function createCropSession(
 			return
 		}
 		const dpr = Math.max(1, uni.getWindowInfo().pixelRatio ?? 1)
-		// 鸿蒙需保留小数布局，三倍屏的 512px 取整后会导出 513px。
+		// Android 和鸿蒙按小数布局分配目标像素。整点取整在 2.5 倍屏会多出半像素透明边。
 		const layout = { width: size.width / dpr, height: size.height / dpr }
-		// #ifndef APP-HARMONY
-		let round = Math.round
 		// #ifdef APP-IOS
-		// 先保证足够的采样像素，避免校正文件时再放大。
-		round = Math.ceil
-		// #endif
-		layout.width = Math.max(1, round(layout.width))
-		layout.height = Math.max(1, round(layout.height))
+		// iOS 先保证足够的采样像素，避免校正文件时再放大。
+		layout.width = Math.ceil(layout.width)
+		layout.height = Math.ceil(layout.height)
 		// #endif
 		exportCanvasSize.value = layout
 		await nextTick()

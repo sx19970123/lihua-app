@@ -36,16 +36,20 @@ function pathLength(path: number[]) {
 }
 
 /** pathLength="1" 等归一化写法要同时换算虚线段与偏移，奇数段按 SVG 规则重复。 */
-export function dashPattern(input: string | undefined, attrs: Attributes, path: number[]) {
+export function dashPattern(input: string | undefined, attrs: Attributes, path: number[], budget: { dashes: number }) {
 	const dash = input && input !== 'none' ? numbers(input.replace(/px\b/g, '')) : []
 	if (!dash.length || dash.every(v => v === 0)) return { dash: [], factor: 1, gapCovers: false }
 	if (dash.length > 128 || dash.some(v => v < 0)) throw new Error('SVG 虚线数组无效')
 	if (dash.length % 2) dash.push(...dash)
 	const total = pathLength(path)
 	const factor = attrs.pathLength && total > 0 ? scalar(total / length(attrs.pathLength)) : 1
-	const period = dash.reduce((sum, v) => sum + v, 0) * factor
-	if (factor <= 0 || period < .00001 || total / period * dash.length > 32768) throw new Error('SVG 虚线过密')
 	// 与时间轴的虚线偏移保持相同精度，避免不同的曲线测长误差留下一个圆点。
-	const gapCovers = total > 0 && dash[0] > 0 && dash[1] * factor >= total - 1e-6
-	return { dash: dash.map(v => Math.round(scalar(v * factor) * 1e6) / 1e6), factor, gapCovers }
+	const lengths = dash.map(v => Math.round(scalar(v * factor) * 1e6) / 1e6)
+	// 按实际提交的精度检查周期，整帧共用展开上限，避免多条路径叠加到数百万段。
+	const period = lengths.reduce((sum, v) => sum + v, 0)
+	if (period < .00001) throw new Error('SVG 虚线过密')
+	budget.dashes -= Math.ceil(total / period) * lengths.length
+	if (budget.dashes < 0) throw new Error('SVG 虚线过密')
+	const gapCovers = total > 0 && lengths[0] > 0 && lengths[1] >= total - 1e-6
+	return { dash: lengths, factor, gapCovers }
 }

@@ -50,6 +50,15 @@ final class IllustrationScene: UIResponder, UIWindowSceneDelegate {
         precondition(MioIllustration.make(id: "invalid", data: "{}") == nil)
         for name in ["done", "security", "shapes"] {
             let view = make(name)
+            // 只拉长一边，检查实际绘制层的像素倍率，避免测试本身创建大位图。
+            let original = view.bounds
+            view.bounds.size = CGSize(width: 6000, height: 12)
+            view.layoutIfNeeded()
+            precondition(view.layer.contentsScale > 0 && view.layer.contentsScale * 6000 <= 4096.001,
+                         "超长插画仍按屏幕倍率分配")
+            view.bounds = original
+            view.layoutIfNeeded()
+            precondition(view.contentScaleFactor == view.traitCollection.displayScale)
             func seek(_ time: NSNumber) -> Int {
                 precondition(MioIllustration.update(id: name, seconds: time, rate: 0, loop: false))
                 return pixels(view).count

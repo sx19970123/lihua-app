@@ -225,6 +225,59 @@ test('Illustration 微信按组件内可见区域起播，折叠、移出视口�
     assert.ok(observers[1].closed)
 })
 
+for (const target of ['APP-ANDROID', 'APP-IOS']) {
+    test('Illustration ' + target + ' 用原生布局限幅，快速卸载后仍能恢复暂停帧', async t => {
+        const { mountCanvas } = await import(mioSource(core + 'platform/canvas.ts',new Set(['APP',target])))
+        t.mock.timers.enable({ apis:['Date','setTimeout'], now:10000 })
+        const commands = [], failures = [], loads = []
+        const ctx = {
+            canvas:Object.freeze({width:1,height:1}),
+            setTransform(){}, clearRect(...args){commands.push(args)}, beginPath(){}, moveTo(){}, lineTo(){},
+            bezierCurveTo(){}, closePath(){}, stroke(){}, fill(){}, setLineDash(){}
+        }
+        platform(t,{
+            getWindowInfo:()=>({pixelRatio:3}),
+            createCanvasContextAsync(o){o.success({getContext:()=>ctx})}
+        })
+        const style = ref('')
+        let box = {width:2730,height:1400}
+        const root = {getBoundingClientRectAsync:async()=>box}
+        async function open() {
+            const previous = loads.length
+            const canvas = mountCanvas('stage',illustrations.done,{},root,surface=>{
+                loads.push(surface)
+                surface.render(.8)
+            },reason=>failures.push(reason),style)
+            // 取上下文前就约束布局。只读宽高不参与写入或估算。
+            assert.match(style.value,/max-width:1365px;max-height:1365px/)
+            await flush()
+            assert.equal(loads.length,previous+1)
+            return canvas
+        }
+        const wide = await open()
+        assert.deepEqual(commands.at(-1),[0,0,4095,2100])
+        assert.match(style.value,/scale\(2\)/)
+        wide.dispose()
+        box = {width:240,height:160}
+        const closed = await open()
+        const reduced = target==='APP-IOS'
+        assert.deepEqual(commands.at(-1),reduced?[0,0,240,160]:[0,0,720,480])
+        closed.dispose()
+        const paused = await open()
+        t.mock.timers.tick(750)
+        await flush()
+        assert.equal(loads.length,3)
+        assert.equal(commands.length,reduced?4:3)
+        assert.deepEqual(commands.at(-1),[0,0,720,480])
+        paused.dispose()
+        t.mock.timers.tick(3100)
+        const idle = await open()
+        assert.deepEqual(commands.at(-1),[0,0,720,480])
+        idle.dispose()
+        assert.deepEqual(failures,[])
+    })
+}
+
 test('Illustration 微信画布忽略过期量测，暂停时按新尺寸重绘，销毁释放高分屏缓存与窗口监听', async t => {
     const { mountCanvas } = await import(mioSource(core + 'platform/canvas.ts',wx))
     const measures = [], commands = [], failures = []
@@ -243,7 +296,7 @@ test('Illustration 微信画布忽略过期量测，暂停时按新尺寸重绘�
         onWindowResize(fn){listener=fn},
         offWindowResize(fn){assert.equal(fn,listener);listener=null}
     })
-    const canvas = mountCanvas('stage',illustrations.done,{},null,value=>{surface=value},reason=>failures.push(reason))
+    const canvas = mountCanvas('stage',illustrations.done,{},null,value=>{surface=value},reason=>failures.push(reason),ref(''))
     await nextTick()
     listener()
     measures[1]([{width:240,height:160}])

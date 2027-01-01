@@ -7,7 +7,7 @@
 		<NativeIllustration v-if="nativeJob" :key="nativeJob.id" :id-key="nativeJob.id" :movie="nativeJob.movie"
 			@ready="nativeReady" @unavailable="fallback" />
 		<!-- #endif -->
-		<canvas v-if="canvasId" :key="canvasId" :id="canvasId" class="mio-illustration-layer" type="2d" />
+		<canvas v-if="canvasId" :key="canvasId" :id="canvasId" class="mio-illustration-layer" :style="canvasStyle" type="2d" />
 	</view>
 </template>
 
@@ -45,6 +45,7 @@
 	const rootStyle = useMeasuredRootStyle(props)
 	const image = ref('')
 	const canvasId = ref('')
+	const canvasStyle = ref('')
 	const active = ref(false)
 	const hidden = usePageHidden(onPageHide, onPageShow)
 	const watching = computed(() => {
@@ -98,7 +99,7 @@
 	function useCanvas(id: string, movie: Movie) {
 		canvasId.value = id
 		canvas = mountCanvas(id, movie, owner.proxy!, root.value,
-			surface => player.ready(surface, movie.duration, movie.loop), reason => fail('render', reason))
+			surface => player.ready(surface, movie.duration, movie.loop), reason => fail('render', reason), canvasStyle)
 	}
 
 	// #ifdef APP

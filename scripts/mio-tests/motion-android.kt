@@ -459,6 +459,23 @@ class MotionTests : Activity() {
         check(!AndroidMotion.setGradient("fill", Double.NaN))
         AndroidMotion.stop("fill")
         check(label.background === old)
+
+        // 独立宿主只检查图层申请和释放，不给越界尺寸分配实际位图。
+        val host = FrameLayout(this)
+        val mask = gradient.replace("background", "mask")
+        for ((w, h) in listOf(8193 to 1, 4097 to 4096)) {
+            host.layout(0, 0, w, h)
+            check(!AndroidMotion.gradient("large", host, mask) && host.layerType == View.LAYER_TYPE_NONE)
+        }
+        host.layout(0, 0, 240, 80)
+        check(AndroidMotion.gradient("large", host, mask) && host.layerType != View.LAYER_TYPE_NONE)
+        host.layout(0, 0, 0, 0)
+        host.layout(0, 0, 240, 80)
+        check(AndroidMotion.setGradient("large", .5))
+        host.layout(0, 0, 4097, 4096)
+        check(host.layerType == View.LAYER_TYPE_NONE && !AndroidMotion.setGradient("large", .7))
+        AndroidMotion.stop("large")
+
         val plan = """{"width":121,"height":48,"font":32,"scale":1,"pitch":22.4,"weight":700,
             "from":"123","to":"456","color":255,"fade":false,"via":[]}"""
         check(AndroidMotion.morph("digits", label, plan))

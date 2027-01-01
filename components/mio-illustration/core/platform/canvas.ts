@@ -1,4 +1,4 @@
-import { nextTick, type ComponentPublicInstance } from 'vue'
+import { nextTick, type ComponentPublicInstance, type Ref } from 'vue'
 import { observeElementSize, readElementRect } from '@/utils/mio/components/measure'
 // #ifdef MP-WEIXIN
 import { weixinScope } from '@/utils/mio/components/measure'
@@ -6,8 +6,7 @@ import { weixinScope } from '@/utils/mio/components/measure'
 import type { Movie } from '../svg/model'
 import type { Surface } from '../player'
 import { painter } from './paint'
-
-interface Size { width: number, height: number }
+import { canvasLayout, type Size } from './canvas-layout'
 
 /** 微信通过组件内查询取布局，App 和 Web 使用根元素的异步量测。 */
 function measure(owner: ComponentPublicInstance, element: UniElement | null, id: string): Promise<Size | null> {
@@ -23,28 +22,24 @@ function measure(owner: ComponentPublicInstance, element: UniElement | null, id:
 	// #endif
 }
 
-/** 不允许超大容器按高倍屏密度分配无界像素缓存。 */
-function density() {
-	try { return Math.max(1, uni.getWindowInfo().pixelRatio || 1) } catch { return 1 }
-}
-
 /** 画布只在动态文件被选中后挂载。换源期间旧的异步量测不能修改新节点。 */
 export function mountCanvas(id: string, movie: Movie, owner: ComponentPublicInstance, root: UniElement | null,
-	ready: (surface: Surface) => void, failed: (reason: unknown) => void) {
+	ready: (surface: Surface) => void, failed: (reason: unknown) => void, style: Ref<string>) {
 	let disposed = false, started = false
 	let element: Size | null = null
 	let draw: ReturnType<typeof painter> | null = null
 	let disconnect: (() => void) | null = null
 	let sequence = 0, time = 0
 	let retry: ReturnType<typeof setTimeout> | null = null
+	const layout = canvasLayout(style, refresh)
 
-	/** 提前释放高分辨率像素缓存。 */
+	/** 停止补测和重绘，在允许改写尺寸的平台归还像素缓存。 */
 	function dispose() {
 		if (disposed) return
 		disposed = true
 		if (retry != null) clearTimeout(retry)
 		disconnect?.()
-		if (element) element.width = element.height = 1
+		if (element) layout.release(element)
 		element = null
 		draw = null
 	}
@@ -74,7 +69,13 @@ export function mountCanvas(id: string, movie: Movie, owner: ComponentPublicInst
 				if (started) return
 				if (box == null) throw new Error('未取得 SVG 画布尺寸')
 			}
-			const ratio = Math.min(density(), 4096 / Math.max(box.width, box.height, 1))
+			const previous = style.value
+			const ratio = layout.fit(Math.max(box.width, box.height))
+			if (previous !== style.value) {
+				await nextTick()
+				await readElementRect(root)
+				if (revision !== sequence || disposed) return
+			}
 			const width = Math.max(1, Math.round(box.width * ratio)), height = Math.max(1, Math.round(box.height * ratio))
 			if (started && element.width === width && element.height === height) return
 			element.width = width
@@ -102,7 +103,7 @@ export function mountCanvas(id: string, movie: Movie, owner: ComponentPublicInst
 					try {
 						const ctx = context.getContext('2d')
 						if (!ctx) throw new Error('无法创建 SVG 画布')
-						element = ctx.canvas
+						element = layout.connect(ctx)
 						draw = painter(ctx, movie)
 						// #ifdef MP-WEIXIN
 						// 小程序运行时提供窗口事件，uni-app x 的公共声明没有这两个方法。

@@ -262,6 +262,18 @@ test('Illustration 不执行脚本或外部实体，拒绝畸形 XML、无效时
     }
 })
 
+test('Illustration 以最终精度限制整幅图的虚线展开量，静态终值也不能绕过', () => {
+    const lines = '<path d="M0 0H128" stroke-dasharray=".0078125"/>'
+    const group = (content, animation = '<animate attributeName="opacity" from="0" to="1" dur="1s"/>') =>
+        inline('<g stroke="blue">' + animation + content + '</g>')
+    assert.equal(compileSvg(group(lines.repeat(2))).figures.length, 2)
+    assert.throws(() => compileSvg(group(lines.repeat(3))), /虚线过密/)
+    assert.throws(() => compileSvg(group(lines.repeat(3), '<animate attributeName="d" to="M0 0H1" dur="1s"/>')), /虚线过密/)
+    const tiny = Array(64).fill('.0000002').join(' ')
+    assert.throws(() => compileSvg(group('<path d="M0 0H.001" stroke-dasharray="' + tiny + '"/>')), /虚线过密/)
+    assert.deepEqual(compileSvg(group('<path d="M0 0H1" stroke-dasharray="0 0"/>')).figures[0].dash, [])
+})
+
 test('Illustration 鸿蒙 Canvas 回写虚线数组时，多帧、换图形和重播都不改变原始间距', async () => {
     const { painter } = await import(mioSource(core + 'platform/paint.ts', new Set(['APP', 'APP-HARMONY'])))
     const movie = structuredClone(illustrations.done)
@@ -290,6 +302,28 @@ test('Illustration 鸿蒙 Canvas 回写虚线数组时，多帧、换图形和�
     paint(.75, 300, 180)
     assert.deepEqual(calls.slice(-6), [[16,10,4,10], [0,15], [], [16,10,4,10], [0,15], []])
 })
+
+for (const platform of ['APP-ANDROID', 'APP-IOS']) {
+    test('Illustration ' + platform + ' Canvas 压缩横轴时，竖线与折线的虚线不随之变密', async () => {
+        const { painter } = await import(mioSource(core + 'platform/paint.ts', new Set(['APP', platform])))
+        const movie = compileSvg(inline('<g stroke="blue" stroke-dasharray="15 15" stroke-dashoffset="5" fill="none">' +
+            '<animateTransform attributeName="transform" type="scale" from="1 1" to=".000001 1" dur="1s" fill="freeze"/>' +
+            '<path d="M50 0V60"/><path d="M0 10H80"/><path d="M20 0V60H40"/></g>'))
+        const calls = []
+        const render = painter({
+            beginPath() {}, moveTo() {}, lineTo() {}, clearRect() {}, setTransform() {},
+            setLineDash(values) { this.length = values[0] },
+            stroke() { calls.push([this.length, this.lineDashOffset]) }
+        }, movie)
+        for (const time of [0, 1, 0]) render(time, 200, 120)
+        for (let i = 0; i < 9; i++) {
+            const ratio = i === 4 ? .000002 : 2
+            near(calls[i][0], 15 * ratio, 1e-9)
+            near(calls[i][1], 5 * ratio, 1e-9)
+        }
+        assert.ok(movie.figures.every(figure => figure.dash[0] === 15))
+    })
+}
 
 for (const [platform, ratio] of [['WEB',1], ['MP-WEIXIN',1], ['APP-IOS',6], ['APP-ANDROID',6], ['APP-HARMONY',1]]) {
     test('Illustration ' + platform + ' 画布对照虚线物理像素和 0、50%、100% 定位', async () => {

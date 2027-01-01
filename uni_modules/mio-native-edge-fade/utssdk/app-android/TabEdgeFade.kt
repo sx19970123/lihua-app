@@ -112,7 +112,9 @@ private class EdgeMask(
     }
 
     override fun onPreDraw(): Boolean {
-        if (band == 0f || track.width <= viewport.width || viewport.width <= 0 || target.width <= 0 || target.height <= 0) {
+        // 虽然只擦除边缘，独立图层仍按整个目标分配。超大目标先恢复原图层，缩回后可再次显示。
+        if (!band.isFinite() || band <= 0f || track.width <= viewport.width || viewport.width <= 0 ||
+            target.width !in 1..8192 || target.height !in 1..8192 || target.width * target.height > 4096 * 4096) {
             hide()
             return true
         }

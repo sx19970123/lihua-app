@@ -353,8 +353,12 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         }
         check(thumbs.count == 51 && positions.count == 51 && digits.count == 9,
               "同一管口慢移 51 个把手位置、51 个管道位置，只经过 9 个百分比")
-        check(views[4].layer.transform.m22 < views[8].layer.transform.m22 &&
-              views[2].alpha < views[3].alpha && abs(views[12].layer.transform.m41 - views[2].layer.transform.m41 - 340) < 0.001,
+        // 管口只平移，清晰和柔化两层的透明度绑定在每对字位上。
+        let first = views[4], soft = views[5], third = views[8]
+        check(first.layer.transform.m22 < third.layer.transform.m22 &&
+              first.layer.transform.m22 == soft.layer.transform.m22 &&
+              first.alpha < soft.alpha && abs(first.alpha + soft.alpha - 1) < 0.001 &&
+              abs(views[12].layer.transform.m41 - views[2].layer.transform.m41 - 340) < 0.001,
               "左右相隔整条轨道，逐字挤压，实字与柔化字交替")
     }
 
@@ -735,6 +739,26 @@ final class MotionScene: UIResponder, UIWindowSceneDelegate {
         let bitmap = renderer.image { ctx in
             ("正在思考下一步" as NSString).draw(at: .zero, withAttributes: [.font: UIFont.systemFont(ofSize: 20)])
         }.cgImage!
+        // 只借用小图检查物理像素上限，不让大尺寸宿主进入窗口。
+        let large = UIView()
+        large.isOpaque = false
+        large.layer.contentsScale = 3
+        large.layer.contents = bitmap
+        for size in [CGSize(width: 2800, height: 20), CGSize(width: 1500, height: 1500)] {
+            large.bounds.size = size
+            check(!MioMotionGradient.attach(id: "large", host: large, data: gradient) &&
+                  (large.layer.contents as AnyObject?) === bitmap, "超限时保留宿主字形 \(size)")
+            MioMotionGradient.detach(id: "large")
+        }
+        large.bounds.size = text.bounds.size
+        check(MioMotionGradient.attach(id: "large", host: large, data: gradient), "恢复正常尺寸后可挂载")
+        large.bounds.size = .zero
+        large.bounds.size = text.bounds.size
+        check(MioMotionGradient.set(id: "large", progress: 0.5), "临时折叠不终止渐变")
+        large.bounds.size = CGSize(width: 1500, height: 1500)
+        check((large.layer.contents as AnyObject?) === bitmap && !MioMotionGradient.set(id: "large", progress: 0.7),
+              "运行中放大越界，释放蒙版并交还原字形")
+        MioMotionGradient.detach(id: "large")
         text.layer.contents = bitmap
         check(MioMotionGradient.attach(id: ink, host: text, data: gradient) &&
               MioMotionGradient.attach(id: mask, host: bar, data: alpha), "分别挂载文字和透明度遮罩")

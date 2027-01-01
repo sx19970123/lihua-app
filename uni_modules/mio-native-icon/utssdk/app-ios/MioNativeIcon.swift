@@ -16,6 +16,8 @@ public enum MioNativeIcon {
     private static let images: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         cache.countLimit = 128
+        // 同一组图标可能包含多种字号、颜色和屏幕倍率，按实际位图大小控制缓存。
+        cache.totalCostLimit = 16 * 1024 * 1024
         return cache
     }()
 
@@ -107,7 +109,9 @@ public enum MioNativeIcon {
             cg.setFillColor(color.cgColor)
             cg.fillPath()
         }
-        images.setObject(image, forKey: key)
+        if let pixels = image.cgImage {
+            images.setObject(image, forKey: key, cost: pixels.bytesPerRow * pixels.height)
+        }
         return image
     }
 }
