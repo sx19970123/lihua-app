@@ -357,6 +357,19 @@ const notes = ref([
 
 [SwipeAction](../components/mio-swipe-action/types.ts) 把默认插槽整行移开，露出左侧或右侧的操作。已有的 `{ text, event }` 仍可使用，继续拖动默认只会展开。操作按数组顺序从左到右显示，右侧最外项是最后一项，左侧最外项是第一项。
 
+在普通 List 中，把 SwipeAction 直接放在列表下，用稳定的行键即可。列表会自动省略末行底线，增删和换序时无需维护下标。
+
+```vue
+<mio-list>
+  <mio-swipe-action v-for="row in rows" :key="row.id" :actions="row.actions"
+    @action="action => onAction(row, action)">
+    <mio-list-item :icon="row.icon" :title="row.title" @click="showRow(row)" />
+  </mio-swipe-action>
+</mio-list>
+```
+
+独立使用时，下面的例子保留侧滑行的底线，关闭正文自己的顶线。
+
 ```vue
 <template>
   <mio-swipe-action v-if="visible" ref="row" :actions="actions" :loading="busy" @action="run">
@@ -403,7 +416,7 @@ async function run(action: SwipeAction) {
 - **自动收起**　点按提交时立即触发 `@action`，按钮保持实色 80ms 后开始收起。全滑直接执行和手动调用 `close()` 不加这段停留。
 - **异步操作**　在 `@action` 回调中立即将 `loading` 设为 `true`，当前按钮显示加载指示，整行锁定。请求结束后设为 `false`，点按触发的操作从此时起再停留 80ms，然后自动收起并保留列表项。可左滑示例中的「项目评审」，点按「同步」体验。
 - **异步删除**　删除成功时先 `await row.remove()`，再更新列表数据。失败时清除加载即可收起重试。`remove()` 只负责收起行高，重复调用返回同一个 Promise。撤销由调用方放回数据。
-- **列表组合**　循环时用稳定的行键。内层 ListItem 关闭分隔线，由外层 SwipeAction 绘制行底线，最后一行传 `:divider="false"`。[示例](../pages/component/swipe-action.uvue)可切换 List 的卡片、平铺和透明外观，体验行内开关、全滑完成、确认删除、失败重试和撤销。
+- **分隔线**　普通 List 中，侧滑行下方的线由该行 SwipeAction 的 `divider` 控制，左端跟随下一行 ListItem 的标题或 `dividerInset`。旧写法在内层设置 `:divider="false"` 也能保留上一侧滑行的底线。独立行和虚拟列表沿用各自的画线方式。[示例](../pages/component/swipe-action.uvue)可切换卡片、平铺和透明外观，体验行内开关、确认删除、失败重试和撤销。
 - **多行内容**　勾选「展开纪要」可单独增高首行。操作区展开后，图标圆钮和文字胶囊保持原高，在行内垂直居中。每个按钮的触区沿各自所在列覆盖整行高度，点按按钮正上方或正下方的留白也会触发该操作。
 
 ### 徽标
@@ -1166,8 +1179,7 @@ const popover = usePopover<Series>()
 - [菜单示例](../pages/component/mio-menu.uvue) 展示了异步加载片单。所有自绘菜单及其子菜单的 `{ key: 'loading', loading: true }` 行默认左侧转圈，右侧显示「正在加载…」，可用 `label` 替换文案。加载行不能选中，也不会触发轻震。
 - 在同一层把加载行替换为实际选项即可。Menu 会复用同一个 [Collapse](#内容替换与逐帧通知) 揭示新内容，加载行和结果可以用不同的 `key`。页面无需维护 `revealKey` 或额外包裹组件。等高替换也会从顶部逐渐显现，常驻选项和返回行保持可见。
 - 普通弹层和子菜单按可见高度展开。长列表会用完整的揭示时长展开到可用边界，结束后可以滚动查看其余选项。外框、预览卡片和子菜单位置随内容同步调整。揭示中可以轻点已露出的选项，所有区段结束后短菜单恢复滑选。iOS 原生菜单仍由系统处理。
-- 自绘菜单用弹簧揭示加载结果，子菜单沿用根菜单的设置。`reveal` 的四个字段都可单独设置。例如 `:reveal="{ damping: 32 }"` 只调整阻尼，完整写法为 `:reveal="{ duration: 360, stiffness: 360, damping: 38, velocity: 0 }"`。
-- Menu 将这四项直接传给 [Collapse](#折叠容器)，未设置的字段逐项沿用 `collapse` 配置和默认值。
+- 自绘菜单揭示加载结果时默认沿用 ListItem 的展开速率，子菜单沿用根菜单的设置。各字段优先使用 `reveal`，其次读取 `collapse` 配置。默认值为 `{ duration: 288, stiffness: 562.5, damping: 47.5, velocity: 0 }`。例如 `:reveal="{ damping: 32 }"` 只调整阻尼。
 - 设置 `duration: 0`、`motion="essential"` 或在支持的环境中开启系统减少动效，结果会直接显示。可通过 `menu.motion` 统一设置偏好。
 - 按需加载子菜单时，预先设置 `children: [{ key: 'loading', loading: true }]`。空数组会被当作没有子菜单。每次进入任意一级分支，根菜单的 `@expand` 收到当前父选项。页面按需发起请求、去重并替换 `children`，保留父项的稳定 `key`。空结果可放一条禁用提示，移除分支则自动退回。更新数据不会重复触发展开，也不会重新打开已返回的子菜单。
 - 各层的选项 `key` 在同一层内保持唯一。菜单移位或分支失效时，当前滑选会取消，用户可以重新按下。

@@ -69,10 +69,10 @@ export function createMenuNavigation(props: MioMenuProps, list: Ref<UniElement |
 			return
 		}
 		const key = option.key
-		// 缓存稳定键，打开期间始终读取最新选项。
-		const entry = () => list.value == null ? null : branchAt(model.value, key)
+		// 父菜单变化时按键找回入口，子面板逐帧更新高度时直接复用。
+		const entry = computed(() => list.value == null ? null : branchAt(model.value, key))
 		host.open({
-			element: () => list.value, entry, select, expand, presentation,
+			element: () => list.value, entry: () => entry.value, select, expand, presentation,
 			height: (option, width) => menuHeight(option.children ?? [], width)
 		})
 	}

@@ -96,7 +96,7 @@ export function fullButton(group: SwipeSide) {
 
 /** 一次采样同步更新触区和外观，图标与文字仅在揭示阶段跟随缩放。 */
 export function placeButtons(group: SwipeSide, amount: number, confirm: SwipeButton | null, confirmWidth: number, phase: number,
-	essential: boolean, place: (item: SwipeButton, width: number, transform: string, opacity: number) => void) {
+	essential: boolean, place: (slot: number, width: number, x: number, y: number, scale: number, opacity: number) => void) {
 	const extra = Math.max(0, amount - group.total)
 	let edge = GAP / 2
 	for (let i = 0; i < group.items.length; i++) {
@@ -121,8 +121,6 @@ export function placeButtons(group: SwipeSide, amount: number, confirm: SwipeBut
 			x += (GAP / 2 - x) * phase
 			width += (Math.max(0, Math.max(confirmWidth, amount) - GAP) - width) * phase
 		}
-		const offset = item.side === SIDE_L ? x : -x
-		const move = 'translateX(' + offset + 'px)'
-		place(item, width, scale === 1 ? move : move + ' translateY(' + y + 'px) scale(' + scale + ')', opacity)
+		place(item.slot, width, item.side === SIDE_L ? x : -x, y, scale, opacity)
 	}
 }

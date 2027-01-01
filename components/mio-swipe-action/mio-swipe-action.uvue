@@ -1,65 +1,74 @@
 <template>
-	<mio-collapse :expanded="!removing" :duration="300" :motion="essential ? 'essential' : 'full'" @collapsed="gear.removed">
-		<view class="mio-swipe-action" :class="props.rootClass" :style="resolvedRootStyle"
-			<!-- #ifdef MP-WEIXIN -->
-			:data-axis="guardAxis" :data-slop="DRAG_SLOP"
-			@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish"
-			<!-- #endif -->
-			<!-- #ifndef MP-WEIXIN -->
-			@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
-			<!-- #endif -->
-		>
-			<view class="mio-swipe-clip" :class="visibleSide === SIDE_L ? 'mio-swipe-left' : 'mio-swipe-right'" :style="clipStyle"
-				<!-- #ifndef MP-WEIXIN -->
-				ref="clipEl" :flatten="false"
-				<!-- #endif -->
+	<view class="mio-swipe-row" :class="rowClass"
+		<!-- #ifndef MP-WEIXIN -->
+		ref="anchor"
+		<!-- #endif -->
+		<!-- #ifdef MP-WEIXIN -->
+		:data-mio-cell="line?.id"
+		<!-- #endif -->
+	>
+		<mio-collapse :expanded="!removing" :duration="300" :motion="essential ? 'essential' : 'full'" @collapsed="gear.removed">
+			<view class="mio-swipe-action" :class="props.rootClass" :style="resolvedRootStyle"
 				<!-- #ifdef MP-WEIXIN -->
-				@touchstart="onClipTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
+				:data-axis="guardAxis" :data-slop="DRAG_SLOP"
+				@touchstart="dragGuard.start" @touchmove="dragGuard.move" @touchend="dragGuard.finish" @touchcancel="dragGuard.finish"
 				<!-- #endif -->
-			>
-				<view v-for="item in buttons" :key="item.id"
-					<!-- #ifndef MP-WEIXIN -->
-					ref="btnEls" :id="item.id" :flatten="false"
-					<!-- #endif -->
-					<!-- #ifdef WEB -->
-					@pointerdown="onButtonPointerDown"
-					<!-- #endif -->
-					class="mio-swipe-hit" :class="[item.side === SIDE_L ? 'mio-swipe-left' : 'mio-swipe-right',
-						{ 'mio-swipe-hidden': visibleSide !== item.side, 'mio-swipe-confirm': confirmation === item,
-							'mio-swipe-inert': confirmation && confirmation !== item }]"
-					:style="buttonStyles[item.slot]"
-					@touchstart="onBtnTouchStart($event, item)" @touchmove="moveActionRipple"
-					@touchend="endActionRipple" @touchcancel="cancelActionPress" @click.stop="onActionClick(item)">
-					<view class="mio-swipe-pill" :class="{ 'mio-swipe-icon': item.icon, 'mio-swipe-hover': appearance[item.slot].hover }"
-						:style="appearance[item.slot].paint">
-						<view v-if="appearance[item.slot].overlay" class="mio-drawable-ripple-layer"
-							:style="{ backgroundColor: appearance[item.slot].overlay }" />
-						<!-- #ifdef APP-ANDROID -->
-						<view :id="pressLayerId(item.id)" :flatten="false" class="mio-drawable-ripple-layer" />
-						<!-- #endif -->
-						<mio-loading v-if="appearance[item.slot].loading" :size="MIO_ICON_SIZE.large" :color="appearance[item.slot].color" />
-						<mio-icon v-else-if="item.icon && !appearance[item.slot].confirming" :name="item.action.icon"
-							:size="MIO_ICON_SIZE.large" :color="appearance[item.slot].color" />
-						<text v-else class="mio-swipe-label mio-t-base" :style="{ color: appearance[item.slot].color }">{{
-							appearance[item.slot].confirming ? item.confirmText : item.action.text
-						}}</text>
-					</view>
-				</view>
-			</view>
-			<view class="mio-swipe-content" :style="contentStyle"
 				<!-- #ifndef MP-WEIXIN -->
-				ref="contentEl" :flatten="false"
-				<!-- #endif -->
-				<!-- #ifdef MP-WEIXIN -->
 				@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
 				<!-- #endif -->
 			>
-				<slot />
-				<view v-if="blockContent" class="mio-swipe-dismiss" @click.stop="dismiss" />
+				<view class="mio-swipe-clip" :class="visibleSide === SIDE_L ? 'mio-swipe-left' : 'mio-swipe-right'" :style="clipStyle"
+					<!-- #ifndef MP-WEIXIN -->
+					ref="clipEl" :flatten="false"
+					<!-- #endif -->
+					<!-- #ifdef MP-WEIXIN -->
+					@touchstart="onClipTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
+					<!-- #endif -->
+				>
+					<view v-for="item in buttons" :key="item.id"
+						<!-- #ifndef MP-WEIXIN -->
+						ref="btnEls" :id="item.id" :flatten="false"
+						<!-- #endif -->
+						<!-- #ifdef WEB -->
+						@pointerdown="onButtonPointerDown"
+						<!-- #endif -->
+						class="mio-swipe-hit" :class="[item.side === SIDE_L ? 'mio-swipe-left' : 'mio-swipe-right',
+							{ 'mio-swipe-hidden': visibleSide !== item.side, 'mio-swipe-confirm': confirmation === item,
+								'mio-swipe-inert': confirmation && confirmation !== item }]"
+						:style="buttonStyles[item.slot]"
+						@touchstart="onBtnTouchStart($event, item)" @touchmove="moveActionRipple"
+						@touchend="endActionRipple" @touchcancel="cancelActionPress" @click.stop="onActionClick(item)">
+						<view class="mio-swipe-pill" :class="{ 'mio-swipe-icon': item.icon, 'mio-swipe-hover': appearance[item.slot].hover }"
+							:style="appearance[item.slot].paint">
+							<view v-if="appearance[item.slot].overlay" class="mio-drawable-ripple-layer"
+								:style="{ backgroundColor: appearance[item.slot].overlay }" />
+							<!-- #ifdef APP-ANDROID -->
+							<view :id="pressLayerId(item.id)" :flatten="false" class="mio-drawable-ripple-layer" />
+							<!-- #endif -->
+							<mio-loading v-if="appearance[item.slot].loading" :size="MIO_ICON_SIZE.large" :color="appearance[item.slot].color" />
+							<mio-icon v-else-if="item.icon && !appearance[item.slot].confirming" :name="item.action.icon"
+								:size="MIO_ICON_SIZE.large" :color="appearance[item.slot].color" />
+							<text v-else class="mio-swipe-label mio-t-base" :style="{ color: appearance[item.slot].color }">{{
+								appearance[item.slot].confirming ? item.confirmText : item.action.text
+							}}</text>
+						</view>
+					</view>
+				</view>
+				<view class="mio-swipe-content" :style="contentStyle"
+					<!-- #ifndef MP-WEIXIN -->
+					ref="contentEl" :flatten="false"
+					<!-- #endif -->
+					<!-- #ifdef MP-WEIXIN -->
+					@touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"
+					<!-- #endif -->
+				>
+					<slot />
+					<view v-if="blockContent" class="mio-swipe-dismiss" @click.stop="dismiss" />
+				</view>
+				<view v-if="line?.index == null && divider" class="mio-row-line mio-row-line-bottom mio-swipe-line" />
 			</view>
-			<view v-if="divider" class="mio-row-line mio-row-line-bottom mio-swipe-line" />
-		</view>
-	</mio-collapse>
+		</mio-collapse>
+	</view>
 </template>
 
 <script setup lang="ts">
@@ -67,10 +76,14 @@
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { useReducedMotion } from '@/utils/mio/components/reduced-motion'
+	// #ifdef APP
 	import { useRowSurfaceStyle } from '@/utils/mio/components/row-press'
+	// #endif
+	import { useMeasuredRootStyle } from '@/utils/mio/components/style'
 	import { MIO_ICON_SIZE } from '@/utils/mio/tokens'
 	import { createSwipeContext } from './swipe-context'
 	import { createSwipeActions } from './core/swipe-actions'
+	import { useSwipeCell } from './core/swipe-cell'
 	import { useSwipeAppearance } from './core/swipe-appearance'
 	import { SIDE_L } from './core/swipe-side'
 	// #ifdef MP-WEIXIN
@@ -101,10 +114,16 @@
 	const divider = computed(() => props.divider ?? config.get('divider') ?? true)
 	const essential = computed(() => reduced.value || (props.motion ?? config.get('motion')) === 'essential')
 	const haptic = computed(() => props.haptic ?? config.get('haptic') ?? true)
-	const resolvedRootStyle = useRowSurfaceStyle(() => props.rootStyle)
 
 	const pages = getCurrentPages()
 	const ctx = createSwipeContext(props, emit, pages[pages.length - 1] ?? null, { disabled, essential, haptic, hidden })
+	const { anchor, line, rowClass } = useSwipeCell(ctx, divider)
+	// #ifdef APP
+	const resolvedRootStyle = line ? useMeasuredRootStyle(props) : useRowSurfaceStyle(() => props.rootStyle)
+	// #endif
+	// #ifndef APP
+	const resolvedRootStyle = useMeasuredRootStyle(props)
+	// #endif
 	const { gear, buttons, removing, visibleSide, confirmation, submitted, press } = ctx
 	// 只给视图层传布尔值，避免微信将操作对象中的业务数据写入 setData。
 	const blockContent = computed(() => confirmation.value != null || submitted.value != null || removing.value)
@@ -134,10 +153,20 @@
 		!buttons.value.length || isSwipeLocked(ctx.page) ? '' : 'x')
 	// 微信没有节点尺寸观察器，同页复用窗口变化通知，行外观变动后再读取提交后的宽度。
 	const form = useFormFactor()
-	watch([form.events, hidden, () => props.rootClass, resolvedRootStyle], actions.observeWidth, { flush: 'post' })
 	// #endif
 
-	onMounted(actions.mount)
+	onMounted(() => {
+		actions.mount()
+		// 页面隐藏、操作清空或开始移除时释放宽度监听，重新可用后再读当前行宽。
+		watch([
+			() => !hidden.value && !removing.value && buttons.value.length > 0,
+			// #ifdef MP-WEIXIN
+			form.events, () => props.rootClass, resolvedRootStyle
+			// #endif
+		], ([active], _, cleanup) => {
+			if (active) cleanup(ctx.surface.observeWidth(actions.resize))
+		}, { immediate: true, flush: 'post' })
+	})
 	onBeforeUnmount(actions.dispose)
 	defineExpose<SwipeActionHandle>({ open: gear.openBy, close: () => gear.closeSelf(), remove: gear.remove })
 </script>
@@ -150,6 +179,19 @@
 	@import '@/styles/mio/typography.scss';
 	@import '@/styles/mio/row-press.scss';
 
+	/* 外缘固定在网格内，正文侧移和整行退场只影响内部。 */
+	.mio-swipe-row { overflow: hidden; flex-shrink: 0; }
+	/* #ifdef APP */
+	.mio-swipe-grid { width: 100%; }
+	/* #endif */
+	.mio-swipe-first {
+		border-top-left-radius: var(--mio-list-radius);
+		border-top-right-radius: var(--mio-list-radius);
+	}
+	.mio-swipe-last {
+		border-bottom-left-radius: var(--mio-list-radius);
+		border-bottom-right-radius: var(--mio-list-radius);
+	}
 	.mio-swipe-action {
 		position: relative;
 		overflow: hidden;

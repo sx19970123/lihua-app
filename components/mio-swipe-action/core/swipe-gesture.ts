@@ -70,7 +70,9 @@ export function createSwipeGesture(state: SwipeState, motion: SwipeMotion, gear:
 			amount = group.total + Math.min(over, free) +
 				(state.essential.value ? 0 : rubber(excess, STRETCH_LIMIT, STRETCH_FACTOR))
 		}
-		motion.draw((side === SIDE_L ? 1 : -1) * Math.min(amount, state.width.value), 0)
+		// 到达行宽上限后仍跟踪越线和末速度，画面只在位移变化时更新。
+		const position = (side === SIDE_L ? 1 : -1) * Math.min(amount, state.width.value)
+		if (position !== state.currentX) motion.draw(position, 0)
 		const now = Date.now()
 		if (now > previousTime) speed = smoothDragVelocity(speed, (state.currentX - previousX) / (now - previousTime), now - previousTime)
 		previousTime = now
@@ -102,7 +104,7 @@ export function createSwipeGesture(state: SwipeState, motion: SwipeMotion, gear:
 	/** 先遵守本页互斥，再从屏幕上的当前位置接手。 */
 	function onTouchMove(event: UniTouchEvent) {
 		const id = state.dragTouchId
-		if (id == null || state.disabled.value || gear.isLocked()) return
+		if (id == null || horizontal === false || state.disabled.value || gear.isLocked()) return
 		if (!state.actionsReady) return gear.reset()
 		const touch = findTouch(event.changedTouches, id) ?? findTouch(event.touches, id)
 		if (!touch) return
@@ -116,7 +118,6 @@ export function createSwipeGesture(state: SwipeState, motion: SwipeMotion, gear:
 			if (!horizontal) return
 			capture()
 		}
-		if (!horizontal) return
 		event.preventDefault()
 		drag(dx)
 	}

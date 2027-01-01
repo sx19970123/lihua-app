@@ -59,6 +59,26 @@ test('菜单滑选超过 5px 仍高亮，跨项才轻震，松手后只提交最
     assert.deepEqual(events, [['select', options[1]]])
 })
 
+test('开始滑选只采集一次选项快照，同一行内移动复用高亮，离开后仍可滑回', async t => {
+    const { state, props, pulses } = await fixture(t)
+    let reads = 0
+    props.options[1] = { key: 'second', label: '第二项', get disabled() { reads++; return false } }
+    await flush()
+    const slide = state.gesture.beginSlide(rect)
+    assert.equal(reads, 1)
+    slide.move(80, 190)
+    assert.equal(state.activeIndex.value, 1)
+    const first = reads
+    for (const y of [191, 193, 195]) slide.move(80, y)
+    assert.equal(reads, first)
+    slide.leave()
+    assert.equal(state.activeIndex.value, -1)
+    slide.move(80, 195)
+    assert.equal(state.activeIndex.value, 1)
+    assert.deepEqual(pulses, ['light'])
+    slide.cancel()
+})
+
 test('滑到禁用项或移出菜单后松手不选择，也不触发原行的合成点击', async t => {
     const { state, events, pulses } = await fixture(t)
     for (const target of [[2], [1, 0, rect.left - 1], [4]]) {

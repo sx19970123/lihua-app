@@ -224,6 +224,15 @@ for (const mode of ['web', 'script']) {
             f.props.modelValue = state.values.value[0]
             await nextTick()
         }
+        // 场景求值会检查节点是否连接，借此区分跳过整次求值与仅跳过样式写入。
+        let checks = 0
+        Object.defineProperty(ports[0], 'isConnected', { get() { checks++; return true } })
+        for (let i = 1; i <= 120; i++) {
+            const px = 172 - i / 2
+            await move(px)
+            close(f.thumb.px, px)
+        }
+        assert.equal(checks, 0)
         await move(54)
         const updates = f.messages.length
         const readings = new Set(), positions = new Set()
@@ -232,21 +241,21 @@ for (const mode of ['web', 'script']) {
             await move(px)
             close(x(), 8 - (53 - px) * 1.25)
             close(f.thumb.px, px)
-            // 两层还会一起淡出，单独核对虚化层的占比。
-            const soft = Number(ports[1].style.opacity)
-            const blur = soft / (Number(ports[0].style.opacity) + soft)
-            if (x() >= 0) assert.equal(blur, 0)
-            else assert.ok(blur > previousBlur)
+            const blur = Number(cells[4].style.opacity)
+            close(blur + Number(cells[0].style.opacity), 1)
+            assert.ok(blur >= previousBlur)
+            if (x() >= 0) assert.equal(Number(cells[6].style.opacity), 0)
             previousBlur = blur
             readings.add(state.pipe.value.label.text)
             positions.add(x())
         }
         assert.deepEqual([positions.size, readings.size, f.messages.length - updates, frames.size], [51, 9, 9, 0])
+        assert.ok(checks > 0)
         await move(40)
         close(x(), 8 - 13 * 1.25)
         await move(53)
         close(x(), 8)
-        assert.equal(Number(ports[1].style.opacity), 0)
+        assert.equal(Number(cells[4].style.opacity), 0)
         await move(26.7)
         const previous = f.messages.length
         await move(26.5)
@@ -452,6 +461,56 @@ for (const mode of ['web', 'script']) {
     })
 }
 
+test('长文案 Motion 慢拖只改边缘字的样式，两端折返复用字位', async t => {
+    const f = await fixture(t, 'script', { valueFormatter: x => '耳机媒体音量 ' + x + '%' })
+    f.state.setDriver(f.driver)
+    await f.send('start', 180)
+    await f.frames(12)
+    const options = f.state.pipe.value
+    const { capacity, span, cells: glyphs } = options.label
+    // 空格只保留排版宽度。六个汉字、三个数字位和百分号共十个字位。
+    assert.equal(capacity, 10)
+    assert.equal(glyphs.map(g => g.char).join(''), '耳机媒体音量60%')
+    assert.ok(glyphs[6].offset - glyphs[5].offset > glyphs[1].offset - glyphs[0].offset)
+    const cells = Array.from({ length: capacity * 4 }, node)
+    const ports = Array.from({ length: 4 }, node)
+    const { clock, frames, advance } = frameClock()
+    const fx = createMotionEngine({ driver: 'script' }, undefined, clock)
+    const pipe = linkSliderPipe(fx, { ports, cells }, options, assert.fail)
+    const reach = span + 16 - options.inset
+    const far = [cells[8], cells[capacity + 8]]
+    const writes = () => far.map(cell => cell.writes.length)
+    const before = writes()
+    const measured = () => cells.map(c => c.writes.length)
+    const initial = measured()
+    for (let i = 0; i < 51; i++) await f.send('move', reach - i * .5)
+    const delta = measured().map((n, i) => n - initial[i])
+    // 第一个字越过管口后第四个字才参与缩放，虚化区和进位预留字位不用跟随扩展。
+    assert.ok(delta[3] > 0)
+    assert.equal(delta[capacity + 3], 0)
+    for (const i of [4, 5, 6, 7, 8, 9]) {
+        for (let layer = 0; layer < 4; layer++) assert.equal(delta[layer * capacity + i], 0)
+    }
+    assert.deepEqual(writes(), before)
+    assert.equal(+cells[capacity].style.opacity, 1)
+    assert.equal(+far[1].style.opacity, 0)
+    assert.equal(frames.size, 0)
+    await f.send('move', 180)
+    assert.equal(+cells[capacity].style.opacity, 0)
+    await f.send('move', 0)
+    advance(100)
+    // 从右侧推动更窄的百分比，% 到达边缘时第四个可见字“量”仍是原尺寸。
+    const edge = 300 - reach + ((span + 16) / 2 - glyphs[8].offset) / 1.25
+    await f.send('move', edge)
+    assert.equal(+cells[3 * capacity + 8].style.opacity, 1)
+    assert.match(cells[2 * capacity + 5].style.transform, /scale\(1, 1\)/)
+    assert.doesNotMatch(cells[2 * capacity + 6].style.transform, /scale\(1, 1\)/)
+    assert.equal(+cells[3 * capacity].style.opacity, 0)
+    pipe.dispose()
+    fx.dispose()
+    assert.equal(frames.size, 0)
+})
+
 test('竖向读数沿实际 Y 坐标连续移动，方向反转不影响挤压', async t => {
     const f = await fixture(t, 'script', { vertical: true, valueFormatter: x => x + '%' })
     f.state.setDriver(f.driver)
@@ -498,7 +557,7 @@ test('吸附中从两位数变为三位数，只调整字距，不重挂管道',
     await f.send('move', 300)
     assert.equal(f.state.pipe.value.label.text, '100')
     assert.equal(f.state.pipeKey.value, key)
-    link.resize(3)
+    link.resize(f.state.pipe.value.label.cells)
     assert.equal(ports[0].px, before)
     advance(60)
     assert.equal(ports[0].px, 8)
@@ -536,7 +595,7 @@ for (const path of ['ios', 'android', 'harmony']) test(path + ' 原生联动按�
     assert.deepEqual([snap.value, snap.spans[0].from, snap.spans[0].to, snap.duration], [.6, .6, 1, 80])
     assert.equal(state.motionPipe.value, true)
     broken = true
-    pipe.resize(3)
+    pipe.resize([{ offset: -10 }, { offset: 0 }, { offset: 10 }])
     assert.equal(detached, 1)
     assert.equal(state.motionPipe.value, false)
     assert.equal(state.readouts.value[0].text, '9%')
@@ -583,7 +642,7 @@ test('iOS 跟手桥接清除暂存节点，过滤旧轮次及卸载后的迟到�
 
 test('读数节点复用时按需连接，隐藏即停止，下一次从新位置与新字数开始', async t => {
     const calls = []
-    const pipe = { driver: { id: 'live' }, position: 60, label: { cells: [{}], height: 12, span: 15 } }
+    const pipe = { driver: { id: 'live' }, position: 60, label: { capacity: 4, cells: [{}], height: 12, span: 15 } }
     const { state, props, unmount } = await mount(t, 'components/mio-slider/parts/value-pipe.uvue',
         { pipe, active: true, startColor: '#fff', endColor: '#fff', opacity: 1, breadth: 32 }, {
             createMotion: () => ({ dispose() { calls.push('destroy') } }),
@@ -610,16 +669,16 @@ test('读数节点复用时按需连接，隐藏即停止，下一次从新位�
 test('Android Vapor 卸载读数时先清空 pipe，旧联动不再收到空字位数', async t => {
     const changes = []
     let disposed = 0
-    const pipe = { driver: { id: 'android' }, label: { cells: [{}], height: 12, span: 15 } }
+    const pipe = { driver: { id: 'android' }, label: { capacity: 4, cells: [{}], height: 12, span: 15 } }
     const { state, props, unmount } = await mount(t, 'components/mio-slider/parts/value-pipe.uvue',
         { pipe, active: true, startColor: '#fff', endColor: '#fff', opacity: 1, breadth: 32 },
         { createMotion: () => ({ dispose() {} }), linkSliderPipe: () => ({
-            resize(n) { changes.push(n) }, dispose() { disposed++ }
+            resize(n) { changes.push(n.length) }, dispose() { disposed++ }
         }) }, {}, new Set(['APP', 'APP-ANDROID']))
     state.cells.value = Array.from({ length: 16 }, node)
     await flush()
     assert.equal(state.ready.value, true)
-    props.pipe.label.cells.push({})
+    props.pipe.label.cells = [{}, {}]
     await nextTick()
     // 模拟 Vapor 卸载插槽时的中间值，Vue 开发模式会提示必填属性为空。
     const warn = t.mock.method(console, 'warn', message => assert.match(message, /Invalid prop.*"pipe"/))

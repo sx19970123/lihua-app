@@ -1,14 +1,20 @@
 import { computed, ref, watch } from 'vue'
-import type { Ref } from 'vue'
+import type { InjectionKey, Ref } from 'vue'
 import { haptic } from '@/utils/mio/haptic'
 import { readElementRect, validBox } from '@/utils/mio/components/measure'
 import type { ElementBox as Bounds } from '@/utils/mio/components/measure'
-import { findTouch, touchHasEnded } from '@/utils/mio/components/touch'
+import { DRAG_SLOP, findTouch, touchHasEnded } from '@/utils/mio/components/touch'
 // #ifdef WEB
 import { createPopoverMouse } from '@/shared/mio/popover/mouse'
 // #endif
 import { menuIndexAt } from './layout'
 import type { MenuLayout } from './layout'
+
+/** 由各段按需读取高亮，滑选换行时无需重渲染菜单外壳和其他段。 */
+export const MENU_HIGHLIGHT: InjectionKey<{
+	row: Readonly<Ref<number>>
+	shortcut: Readonly<Ref<number>>
+}> = Symbol('mio-menu-highlight')
 
 type Point = { clientX: number, clientY: number }
 type Gesture = {
@@ -74,6 +80,7 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 	function highlight(g: Gesture) {
 		if (g.bounds == null) return
 		const index = menuIndexAt(layout.value, g.bounds, g.x, g.y)
+		if (index === activeIndex.value) return
 		activeIndex.value = enabled(index) ? index : -1
 		if (activeIndex.value < 0 || index === g.lastEnabled) return
 		g.lastEnabled = index
@@ -105,7 +112,8 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 	function start(point: Point, id: number | null, index: number, bounds?: Bounds) {
 		reset(false)
 		const scrolling = scrollable.value
-		const first = !tapOnly.value && enabled(index) ? index : -1
+		// 滚动菜单只点亮按下的选项，仍由 click 提交。揭示中的短菜单保持原来的纯点击。
+		const first = (!tapOnly.value || scrolling) && enabled(index) ? index : -1
 		const g: Gesture = {
 			id, tapOnly: tapOnly.value, dragged: false, startX: point.clientX, startY: point.clientY,
 			x: point.clientX, y: point.clientY, bounds, lastEnabled: first, ended: false
@@ -114,16 +122,21 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 		// 长按首指由预览层换算坐标，普通手势只在触区与滚动模式不变时沿用原量测。
 		const area = bounds == null ? hitArea?.value : undefined
 		// 插槽重绘可能重建整组选项。只比较键和可用性，轻点只需跟踪起始行。
-		const { cells, shape } = layout.value
-		const initial = (g.tapOnly ? [cells[index]] : cells).map(cell => ({
-			key: cell?.option.key, disabled: cell?.option.disabled === true, branch: cell?.branch
-		}))
+		const shape = layout.value.shape
+		let initial: { key: string | number, disabled: boolean, branch: boolean }[] | undefined
 		stopTracking = watch(() => {
 			if (bounds == null && (scrollable.value !== scrolling || hitArea?.value !== area)) return true
 			// 揭示开始后旧的滑选坐标不再可靠。已按下的轻点可以跨过末帧。
 			if (!g.tapOnly && tapOnly.value) return true
 			const next = layout.value
 			if (next.shape !== shape) return true
+			// 首次收集依赖时同时记录快照，避免每次按下都读两遍选项。
+			if (!initial) {
+				initial = (g.tapOnly ? [next.cells[index]] : next.cells).map(cell => ({
+					key: cell?.option.key, disabled: cell?.option.disabled === true, branch: cell?.branch
+				}))
+				return false
+			}
 			return initial.some((item, i) => {
 				const cell = next.cells[g.tapOnly ? index : i]
 				return cell?.option.key !== item.key || (cell?.option.disabled === true) !== item.disabled
@@ -160,11 +173,15 @@ export function createMenuGesture(layout: Readonly<Ref<MenuLayout>>, list: Ref<U
 
 	/** 长菜单的拖动只用于排除误点，短菜单按触点所在行实时高亮。 */
 	function track(g: Gesture, point: Point) {
+		if (g.tapOnly && g.dragged) return
 		if (point.clientX === g.x && point.clientY === g.y) return
 		g.x = point.clientX
 		g.y = point.clientY
-		if (Math.abs(g.x - g.startX) > 5 || Math.abs(g.y - g.startY) > 5) g.dragged = true
-		if (g.tapOnly) return
+		if (Math.abs(g.x - g.startX) > DRAG_SLOP || Math.abs(g.y - g.startY) > DRAG_SLOP) g.dragged = true
+		if (g.tapOnly) {
+			if (g.dragged) activeIndex.value = -1
+			return
+		}
 		if (g.bounds === null && g.dragged) cancel()
 		else highlight(g)
 	}

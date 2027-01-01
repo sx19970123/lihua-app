@@ -44,7 +44,7 @@ export function createScale(props: SliderProps) {
 		const n = (value - min) / step
 		if (!Number.isFinite(n) || n > Number.MAX_SAFE_INTEGER) return value
 		const tick = min + Math.round(n + bias) * step
-		const rounded = Number(tick.toFixed(precision))
+		const rounded = precision ? Number(tick.toFixed(precision)) : tick
 		const remaining = max - rounded
 		if (remaining <= 0 || value - rounded >= remaining / 2 - tolerance(remaining)) return max
 		return Math.max(min, rounded)

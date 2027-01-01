@@ -35,6 +35,7 @@ export function createSwipeGear(state: SwipeState, motion: SwipeMotion) {
 	/** 互斥关闭、禁用和重排都会作废上一轮手势。 */
 	function interrupt() {
 		cancelAutoClose()
+		state.cancelRowPress?.()
 		state.cancelPress()
 		if (state.dragTouchId != null) {
 			state.dragTouchId = null
@@ -83,7 +84,9 @@ export function createSwipeGear(state: SwipeState, motion: SwipeMotion) {
 
 	/** 横滑接管与程序化展开共用同页登记。 */
 	function claim() {
-		return markOpen(state.page, closeSelf, isLocked)
+		if (!markOpen(state.page, closeSelf, isLocked)) return false
+		state.cancelRowPress?.()
+		return true
 	}
 
 	/** 打开时不执行任何操作，包括配置了全滑的外侧按钮。 */

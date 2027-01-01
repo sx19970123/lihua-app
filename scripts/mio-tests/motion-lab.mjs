@@ -639,7 +639,7 @@ test('Motion 管道在整数之间连续挤压，双向吸附、换字、固定�
         assert.deepEqual([thumbs.size, labels.size, positions.size], [51, fixed ? 1 : 9, 51])
         assert.equal(cells[0].style.transform, cells[4].style.transform)
         assert.notEqual(cells[0].style.transform, cells[2].style.transform)
-        assert.ok(+ports[0].style.opacity < +ports[1].style.opacity)
+        assert.ok(+cells[0].style.opacity < +cells[4].style.opacity)
         advance(44)
         near(ports[0].x, 8 - 55 * .9)
         props.trigger++

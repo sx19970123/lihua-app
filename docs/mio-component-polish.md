@@ -392,8 +392,8 @@
 | 组件 | 建议与复测场景 |
 | --- | --- |
 | Sheet、RefreshScroll | [Sheet 示例](../pages/component/sheet.uvue)有 8 组独立行，[刷新抽屉示例](../pages/component/demo-refresh-scroll-sheet.uvue)有 1 组。可在原滚动容器内仅用 `<mio-list variant="transparent">` 包住连续行，去掉按下标判断首线的逻辑。优先检查「选择制作公司」按压时上下线融合，其余行保留 `:hover="false"`。复测玻璃底色、自然高度增删行和刷新分页。 |
-| Menu、Popover | [菜单选项](../components/mio-menu/parts/menu-rows.uvue)保留按选项和分组绘制的行底线，分别核对滑选、滚动轻点与取消时的高亮和恢复。[共享返回行](../shared/mio/menu-return.uvue)保留通栏底线，检查[子菜单](../components/mio-popover/parts/popover-submenu.uvue)固定与随内容滚动两种布局。ButtonMenu、ContextMenu 的自绘分支随 Menu 联测。 |
-| SwipeAction | [侧滑示例](../pages/component/swipe-action.uvue)的 ListItem 关闭顶线，[侧滑行](#swipeaction-侧滑操作)独立绘制 0.5px 底线。按压和跟手时底线保持原位，删除后新末行不画线。真机复测按压转滚动和半像素对齐。 |
+| Menu、Popover | [菜单选项](./mio-cell.md#menu-接入)按段接入 CellGroup。真机复测跨段滑选、滚动取消、Android 波纹和异步揭示时的行距。[共享返回行](../shared/mio/menu-return.uvue)保留通栏底线，检查[子菜单](../components/mio-popover/parts/popover-submenu.uvue)固定与随内容滚动两种布局。ButtonMenu、ContextMenu 的自绘分支随 Menu 联测。 |
+| SwipeAction | [侧滑示例](../pages/component/swipe-action.uvue)由普通 List 绘制行间线，按压融合、横滑复原，删除后新末行不画线。独立行和虚拟列表保留原底线。真机复测按压转滚动和半像素对齐。 |
 | ResizeTransition | [增删行示例](../pages/component/resize-transition.uvue)的[离场行](../styles/demo.scss)依赖绝对定位与溢出显示。先保留现状，调整过渡时检查 List 内容区是否提前裁掉离场行。 |
 
 ### 第七批 头像与图片
@@ -544,7 +544,7 @@
 | 组件 | 能力增强 | Motion 迁移 | 全局 Config | 本轮状态 |
 | --- | --- | --- | --- | --- |
 | 39 [`card`](../components/mio-card/mio-card.uvue) | [封面、贴边正文、独立操作与半像素分隔线](#card-卡片) | 按压与选中分离，必要动效保留即时底色 | 六项偏好逐层覆盖与撤销 | [待验证](#输入与操作) · Codex-Card · 2026-12-30 |
-| 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | [图文混排、全滑、原地确认和移除](#swipeaction-侧滑操作)，[行底线](#各组件的分隔线待办)独立绘制 | [Motion 数值轨道](./mio-component-motion.md#swipeaction-如何从跟手切到回位)驱动回位与确认，Collapse 按实高退场 | `disabled`、`divider`、`motion`、`haptic` 逐项覆盖与撤销 | [待验证](#列表与行内操作)（微信运行和真机） · Codex-SwipeAction · 2026-12-30 |
+| 40 [`swipe-action`](../components/mio-swipe-action/mio-swipe-action.uvue) | [图文混排、全滑、原地确认和移除](#swipeaction-侧滑操作)，普通 List 统一绘制[行间线](./mio-cell.md#list-接入) | [Motion 数值轨道](./mio-component-motion.md#swipeaction-如何从跟手切到回位)驱动回位与确认，Collapse 按实高退场 | `disabled`、`divider`、`motion`、`haptic` 逐项覆盖与撤销 | [待验证](#列表与行内操作)（微信运行和真机） · Codex-SwipeAction · 2026-12-30 |
 | 41 [`segmented`](../components/mio-segmented/mio-segmented.uvue) | [按值选中、动态换项与原生回退](#segmented-分段器) | [跟手与弹簧吸附](./mio-component-motion.md#segmented-如何接管滑块)，尺寸变化保留进度 | 七项偏好支持覆盖与撤销 | [待验证](#导航与翻页)（真机） · Codex-Segmented · 2026-12-30 |
 | 新增 [`illustration`](../components/mio-illustration/mio-illustration.uvue) | [SVG 文件播放、暂停、定位和重播](#illustration-插画播放) | 画框随容器缩小，素材定义时间轴，离屏暂停 | `size`、`motion` 逐层覆盖与撤销 | [待验证](#加载与图片)（自定义基座与真机） · Codex-Illustration · 2026-12-31 |
 | 42 [`steps`](../components/mio-steps/mio-steps.uvue) | [横纵布局、状态与内容插槽](./mio-steps.md) | [纯色填充与快速折返](#steps-步骤条) | `size`、`motion`、`disabled`、`variant` 逐层覆盖与撤销 | [待验证](#导航与翻页)（真机） · Codex-Steps · 2027-01-01 |
@@ -561,6 +561,12 @@
 - **绘制与空闲**　Web 两种渲染模式在 1 至 4 倍屏、明暗主题下逐像素对照，卡片上下分隔线与 List 和 Tree 的可见厚度一致。100 张带标题、正文和页脚的卡片在 Web 普通渲染下，外壳内的元素总数从 1,400 降至 1,300。只改首张标题时只有该卡写入，随后 700ms 内卡片没有 DOM 变化和运行中的动画。连续挂载与卸载后窗口失焦监听恢复到原数。真机发热、功耗和触控延迟未测。
 
 ### SwipeAction 侧滑操作
+
+**跟手与空闲复查**　判定纵滚后跳过后续移动，横滑达到行宽上限时继续判断越线和回拉。按钮数值改变才生成样式，首次播放回位或确认动画时才创建数值轨道。页面隐藏、操作清空和开始移除时释放行宽监听。微信逻辑层模拟中，160px 宽的行往返移动 187 次，按钮样式赋值从 1,122 次降为 290 次。固定时钟下，跟手、确认、回弹和中断合计 311 个采样点与改前一致。
+
+Web 普通渲染和 Vapor 连续挂卸 8 次后，在收起、按住不动、展开和确认落稳时各采样 600ms，均未记录行内布局读取、DOM 更新或运行中的动画。拖动 15 次未读取行内布局，也未更新其他行。以上是运行负载对照，真机温升和耗电量待测。
+
+**普通 List 的分隔线**　2027-01-01，HBuilderV 5.41 隔离工程。Edge 三倍屏，375px 浅色 VDOM 与 320px 深色 Vapor，四行共三条线，按住中间行时相邻两条融合。首行纪要从 52px 展开至约 152px，侧滑确认删除、撤销、行内开关、局部隐藏与实例恢复均通过。iOS、Android、鸿蒙和微信小程序编译通过。Android 用原生绘制替身验证波纹释放，微信用选择器替身验证换序。真机待复测。
 
 2026-12-30，HBuilderV 5.41.2026122701-alpha。[用法](./mio-ui.md#侧滑操作) · [示例](../pages/component/swipe-action.uvue) · [专项用例](../scripts/mio-tests/swipe-action.mjs) · [五端记录](#列表与行内操作)
 
@@ -895,7 +901,9 @@ HBuilderV 5.38.2026112503-alpha 发行编译覆盖五组独立工程。分别验
 
 #### Menu 异步加载
 
-2026-12-27，Codex-Menu。[独立菜单与片单示例](../pages/component/mio-menu.uvue)分别展示原位切换和弹层子菜单加载后的默认揭示效果。Menu 内部保持异步段的实例键稳定，通过 [Collapse 公开接口](./mio-ui.md#内容替换与逐帧通知)处理裁切、下滑、渐显和中断。默认时长 360ms，弹簧刚度 360、阻尼 38。页面仍只需替换 `options` 或 `children`，可用 `reveal` 调整弹簧参数和时长。
+2026-12-27，Codex-Menu。[独立菜单与片单示例](../pages/component/mio-menu.uvue)分别展示原位切换和弹层子菜单加载后的默认揭示效果。Menu 内部保持异步段的实例键稳定，通过 [Collapse 公开接口](./mio-ui.md#内容替换与逐帧通知)处理裁切、下滑、渐显和中断。默认与 ListItem 共用 288ms 的展开时长、562.5 的刚度和 47.5 的阻尼。页面仍只需替换 `options` 或 `children`，可用 `reveal` 调整弹簧参数和时长。
+
+子面板逐帧调高时复用父菜单入口，入口换位、禁用或移除时仍按键重新定位。[手势回归](../scripts/mio-tests/menu.mjs)检查按下只取一次选项快照、移出再滑回不重复轻震。[菜单分段回归](../scripts/mio-tests/submenus.mjs)检查纵向滑选跳过无关段、跨段边界仍同步高亮，以及页面隐藏后取消滑选和暂停加载。ButtonMenu 和 ContextMenu 的自绘菜单共用这套处理。
 
 「共享片单」共 12 行、624px。原先按全高揭示时，滚动区越短，面板越早撑满。现在普通弹层按最终落位扣除容器留白，子菜单扣除返回行，再按各段起始位置计算可见高度。Edge 159 下，390 × 640 和 390 × 812 两种窗口中，露出可见区 99% 的时间分别从约 82ms、133ms 变为约 333ms，与可容纳全部内容的 390 × 1112 窗口一致。微信开发者工具中可见区为 312.5px，展开后可滚动 311.5px，末项「动画电影」完整可见。iOS 27.2 模拟器和 Web 均已滚到底部并点选末项，页面回显正确。
 

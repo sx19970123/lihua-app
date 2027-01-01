@@ -4,6 +4,7 @@ import { setImmediate as flush } from 'node:timers/promises'
 import { h, nextTick, ref } from 'vue'
 import { configNode, mountConfigTree, Provider } from './config-fixture.mjs'
 import { frameClock, mountMotionView, view } from './motion-view.mjs'
+import { listView } from './list-view.mjs'
 import { loadComponent, mioSource, mount } from './runtime.mjs'
 
 const mp = new Set(['MP-WEIXIN'])
@@ -213,6 +214,158 @@ function swipe(row, ...offsets) {
 
 const commits = row => row.events.filter(([key]) => key === 'action').map(([, action]) => action.event)
 
+/** 真实插槽与行节点，手势分别交给正文和外层的冒泡处理。 */
+async function listParts(targets) {
+    const hooks = { onPageHide() {}, onPageShow() {}, getCurrentPages: () => [{}], useFormFactor: () => ({ events: ref(0) }) }
+    const collapse = await view('mio-collapse/mio-collapse', hooks, {}, targets)
+    const List = await listView(targets)
+    const Item = await view('mio-list-item/mio-list-item', {}, {}, targets)
+    const Swipe = await view('mio-swipe-action/mio-swipe-action', hooks, { 'mio-collapse': collapse }, targets)
+    return { List, Item, Swipe }
+}
+
+test('普通列表内侧滑行共用组间线，正文按压融合，横滑后线留在原位并取消点击', async t => {
+    const { List, Item, Swipe } = await listParts()
+    const events = [], actions = both()
+    const { find } = await mountMotionView(t, () => ({
+        render: () => h(List, {}, () => [1, 2, 3].map(key =>
+            h(Swipe, { key, actions, motion: 'essential', onOpen: side => events.push(side) },
+                () => h(Item, { title: key, icon: 'bell', onClick: () => events.push(key) }))))
+    }))
+    await flush()
+    const grid = find('mio-cell-group')
+    const tracks = () => grid.children.filter(child => child.class?.includes('mio-cell-track'))
+    const lines = tracks()
+    assert.equal(lines.length, 2)
+    assert.equal(find('mio-swipe-line'), null)
+    assert.equal(find('mio-list-item-line'), null)
+    const rows = grid.children.filter(child => child.tag && find('mio-swipe-action', child))
+    assert.equal(rows.length, 3)
+    assert.ok(rows.every(node => node.class.includes('mio-swipe-grid')))
+    assert.match(rows[0].class, /mio-swipe-first/)
+    assert.match(rows[2].class, /mio-swipe-last/)
+    const row = rows[1], item = find('mio-list-item', row), outer = find('mio-swipe-action', row)
+    assert.doesNotMatch(row.class, /mio-swipe-first|mio-swipe-last/)
+    assert.doesNotMatch(item.class, /mio-list-item-grid/)
+    item.onTouchstart(touch(90))
+    outer.onTouchstart(touch(90))
+    await nextTick()
+    assert.ok(lines.every(track => find('mio-cell-part', track)))
+    item.onTouchmove(touch(50))
+    outer.onTouchmove(touch(50))
+    await nextTick()
+    assert.equal(find('mio-pressed-row'), null)
+    assert.ok(lines.every((track, i) => tracks()[i] === track && find('mio-cell-line', track)))
+    assert.equal(find('mio-swipe-content', row).style.transform, 'translateX(-40px)')
+    item.onTouchend(touch(50, 0, true))
+    outer.onTouchend(touch(50, 0, true))
+    item.onClick()
+    assert.deepEqual(events, ['right'])
+    item.onTouchstart(touch(90))
+    await nextTick()
+    assert.ok(find('mio-pressed-row', item))
+    assert.equal(find('mio-cell-part'), null)
+    item.onTouchend(touch(90, 0, true))
+    item.onClick()
+    assert.deepEqual(events, ['right', 2])
+})
+
+test('侧滑底线按实例和配置开关，跟随下一行标题缩进，兼容内层关闭顶线与自定义正文', async t => {
+    const { List, Item, Swipe } = await listParts()
+    const local = ref(), custom = ref(false), visible = ref(true)
+    const first = configNode(Item)
+    const old = configNode(Item, { divider: false, icon: 'bell' })
+    const a = configNode(Swipe, { actions: [] }, first.render)
+    const b = configNode(Swipe, { actions: [] }, () => custom.value ? h('view') : old.render())
+    const last = configNode(Item, { dividerInset: 0 })
+    const list = configNode(List, {}, () => [a.render(), visible.value && b.render(), last.render()])
+    mountConfigTree(t, () => h(Provider, { config: local.value }, list.render))
+    const layout = list.state.layout
+    assert.equal(layout.order.value.length, 3)
+    assert.equal(old.state.line, b.state.line)
+    assert.deepEqual(layout.dividers.value, [52, 0])
+    local.value = { swipeAction: { divider: false } }
+    await nextTick()
+    assert.deepEqual(layout.dividers.value, [false, false])
+    a.props.divider = true
+    await nextTick()
+    assert.deepEqual(layout.dividers.value, [52, false])
+    local.value = undefined
+    delete a.props.divider
+    b.props.divider = false
+    old.props.dividerInset = 27
+    await nextTick()
+    assert.deepEqual(layout.dividers.value, [27, false])
+    old.state.start(touch(90))
+    assert.equal(layout.activeIndex.value, 1)
+    custom.value = true
+    await nextTick()
+    assert.equal(layout.activeIndex.value, -1)
+    assert.deepEqual(layout.dividers.value, [16, false])
+    custom.value = false
+    await nextTick()
+    assert.deepEqual(layout.dividers.value, [27, false])
+    visible.value = false
+    await flush()
+    assert.deepEqual(layout.dividers.value, [0])
+    assert.equal(last.state.line.last, true)
+})
+
+test('单行侧滑自动省略末线，独立行和虚拟列表保留自己的底线', async t => {
+    const original = uni.getElementById
+    uni.getElementById = () => null
+    t.after(() => { if (original) uni.getElementById = original; else delete uni.getElementById })
+    const { List, Item, Swipe } = await listParts()
+    const standalone = ref(true), virtual = ref(false), divider = ref()
+    const body = () => h(Swipe, { actions: [], divider: divider.value }, () => h(Item, { divider: false }))
+    const { find } = await mountMotionView(t, () => ({
+        render: () => standalone.value ? body() : h(List, { items: ['甲'], virtual: virtual.value }, { item: body })
+    }))
+    assert.ok(find('mio-swipe-line'))
+    divider.value = false
+    await nextTick()
+    assert.equal(find('mio-swipe-line'), null)
+    divider.value = true
+    standalone.value = false
+    await flush()
+    assert.equal(find('mio-swipe-line'), null)
+    assert.equal(find('mio-cell-track'), null)
+    assert.match(find('mio-swipe-first').class, /mio-swipe-last/)
+    virtual.value = true
+    await flush()
+    assert.ok(find('mio-swipe-line'))
+    assert.equal(find('mio-cell-group'), null)
+    assert.equal(find('mio-swipe-grid'), null)
+})
+
+test('微信按住侧滑行换序时按外壳标识重定位，旧位置不再继承底线开关', async t => {
+    const { List, Item, Swipe } = await listParts(mp)
+    const row = configNode(Item, { icon: 'bell' })
+    const details = configNode(Item, { divider: false })
+    const swipe = configNode(Swipe, { actions: [], divider: false }, () => [row.render(), details.render()])
+    const a = configNode(Item, { dividerInset: 0 }), b = configNode(Item, { dividerInset: 28 })
+    const list = configNode(List, {}, () => [a.render(), swipe.render(), b.render()])
+    mountConfigTree(t, list.render)
+    await flush()
+    const layout = list.state.layout
+    assert.deepEqual(layout.dividers.value, [52, false])
+    assert.ok(swipe.state.rowClass.value['mio-list-anchor'])
+    const original = uni.createSelectorQuery
+    t.after(() => { if (original) uni.createSelectorQuery = original; else delete uni.createSelectorQuery })
+    uni.createSelectorQuery = () => ({
+        in() { return this },
+        selectAll(selector) { assert.ok(selector.endsWith('.mio-list-anchor')); return this },
+        fields() {},
+        exec(run) { run([[swipe, a, b].map(node => ({ dataset: { mioCell: node.state.line.id } }))]) }
+    })
+    row.state.start(touch(90))
+    layout.sync()
+    assert.equal(layout.activeIndex.value, 0)
+    assert.deepEqual(layout.dividers.value, [false, 28])
+    row.state.cancelTouch(touch(90, 0, true))
+    assert.equal(layout.activeIndex.value, -1)
+})
+
 test('SwipeAction 圆钮和文字依次浮起，半程仍有明显缩放，回拉复现同一帧，减动只裁切', async t => {
     const row = await setup(t, both())
     const { onTouchStart, onTouchMove, onTouchCancel, buttonStyles } = row.state
@@ -366,6 +519,32 @@ test('SwipeAction 纵滚、越线取消、第二指松手、已展开行反向�
     await row.advance(400)
     assert.deepEqual(row.events, [['open', 'right'], ['close']])
     assert.equal(state.ctx.currentX, 0)
+})
+
+test('SwipeAction 判定纵滚后不再读取横坐标，横滑到行宽上限后仍可越线和回拉', async t => {
+    const row = await setup(t, both())
+    const { ctx, onTouchStart, onTouchMove, onTouchEnd } = row.state
+    ctx.width.value = 160
+    await flush()
+    onTouchStart(touch(0))
+    onTouchMove(touch(1, 16))
+    const scroll = touch(0, 40)
+    Object.defineProperty(scroll.changedTouches[0], 'clientX', { get: assert.fail })
+    onTouchMove(scroll)
+    onTouchEnd(touch(0, 40, true))
+    onTouchStart(touch(0))
+    onTouchMove(touch(-165))
+    assert.equal(ctx.currentX, -160)
+    assert.equal(ctx.armed.value, null)
+    const place = t.mock.method(ctx.surface, 'place')
+    onTouchMove(touch(-211))
+    assert.equal(ctx.armed.value.action.event, 'delete')
+    onTouchMove(touch(-165))
+    assert.equal(ctx.armed.value, null)
+    assert.equal(place.mock.callCount(), 0)
+    onTouchEnd(touch(-165, 0, true))
+    await row.advance(400)
+    assert.deepEqual(row.events, [['open', 'right']])
 })
 
 test('SwipeAction 次指取消且主指仍在，继续跟手；主指取消后不提交', async t => {
@@ -699,6 +878,9 @@ test('SwipeAction 微信行宽随窗口和行样式刷新，旧测量、后台�
     row.props.rootStyle = { width: '152px' }
     await flush()
     assert.equal(callbacks.length, 3)
+    row.props.rootStyle = [{ width: '152px' }]
+    await flush()
+    assert.equal(callbacks.length, 3)
     row.page.hide()
     row.resize.value++
     await flush()
@@ -708,9 +890,64 @@ test('SwipeAction 微信行宽随窗口和行样式刷新，旧测量、后台�
     row.page.show()
     await flush()
     assert.equal(callbacks.length, 4)
+    row.props.actions = []
+    await flush()
+    row.resize.value++
+    await flush()
+    assert.equal(callbacks.length, 4)
+    row.props.actions = both()
+    await flush()
+    assert.equal(callbacks.length, 5)
     row.unmount()
-    callbacks[3](144)
+    callbacks[4](144)
     assert.equal(ctx.width.value, 180)
+})
+
+test('SwipeAction 行宽观察随页面和操作区启停，恢复后丢弃上一轮尺寸', async t => {
+    const before = globalThis.UniResizeObserver
+    const live = new Set(), reports = []
+    globalThis.UniResizeObserver = class {
+        constructor(send) { this.send = send }
+        observe() {
+            live.add(this)
+            reports.push(width => this.send([{ contentRect: { width } }]))
+        }
+        disconnect() { live.delete(this) }
+    }
+    t.after(() => {
+        if (before) globalThis.UniResizeObserver = before
+        else delete globalThis.UniResizeObserver
+    })
+    const hidden = ref(false), shown = ref(true), handle = ref()
+    const entry = await view('mio-swipe-action/mio-swipe-action', {
+        usePageHidden: () => hidden, onPageHide() {}, onPageShow() {}, getCurrentPages: () => [{}]
+    })
+    const actions = ref(both())
+    const { find } = await mountMotionView(t, () => ({
+        render: () => shown.value ? h(entry, { actions: actions.value, ref: handle, motion: 'essential' }) : null
+    }))
+    assert.equal(live.size, 1)
+    reports[0](280)
+    hidden.value = true
+    await flush()
+    assert.equal(live.size, 0)
+    hidden.value = false
+    await flush()
+    assert.equal(live.size, 1)
+    reports[1](320)
+    reports[0](90)
+    await flush()
+    handle.value.open()
+    assert.equal(find('mio-swipe-clip').style.width, '124px')
+    actions.value = []
+    await flush()
+    assert.equal(live.size, 0)
+    actions.value = both()
+    await flush()
+    assert.equal(live.size, 1)
+    shown.value = false
+    await flush()
+    assert.equal(live.size, 0)
 })
 
 test('SwipeAction 微信转发确认触区的父层事件不会撤销确认，收起途中重开无残余', async t => {

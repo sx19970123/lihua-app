@@ -1,10 +1,11 @@
 <template>
 	<view ref="row" class="mio-list-item" :class="[gridWidth, groupCorners, props.rootClass, overlay ? '' : pressedClass, {
+		'mio-list-anchor': !!line?.id && !wrapped,
 		'mio-list-item-card': card && line?.index == null, 'mio-list-item-expandable': !!slots.expand,
 		'mio-list-item-top': top, 'mio-list-item-disabled': disabled
 	}]" :style="resolvedRootStyle" :hover-class="hoverClass" :hover-stay-time="hoverStayTime"
 		<!-- #ifdef MP-WEIXIN -->
-		:data-mio-cell="line?.id"
+		:data-mio-cell="wrapped ? undefined : line?.id"
 		<!-- #endif -->
 		<!-- #ifdef WEB -->
 		@pointerdown="press.pointerDown" @pointermove="press.pointerChange" @pointerup="press.pointerChange"
@@ -75,8 +76,8 @@
 			</view>
 		</view>
 		<view v-if="slots.expand" class="mio-list-item-detail">
-			<!-- 沿用 Collapse 的默认弹簧手感，将时长缩短到 80%。 -->
-			<mio-collapse :expanded="expanded" :duration="288" :stiffness="562.5" :damping="47.5"
+			<mio-collapse :expanded="expanded" :duration="CELL_REVEAL.duration"
+				:stiffness="CELL_REVEAL.stiffness" :damping="CELL_REVEAL.damping"
 				:motion="essential ? 'essential' : undefined">
 				<slot name="expand" />
 			</mio-collapse>
@@ -90,6 +91,7 @@
 	import { useSurfaceRadius } from '@/utils/mio/components/style'
 	// #endif
 	import { MIO_GAP_MD, MIO_GAP_LG, MIO_ICON_XL } from '@/utils/mio/tokens'
+	import { CELL_REVEAL } from '@/shared/mio/cell/index'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { MIO_LIST } from '@/shared/mio/list-context'
 	import { MIO_ROW_COPY, registerPreviewRow } from '@/shared/mio/popover/row'
@@ -122,9 +124,11 @@
 	const row = shallowRef<UniElement | null>(null)
 	const host = registerPreviewRow(group, props, previewDivider)
 	const line = group?.useLine(host?.anchor ?? row, cellInset)
+	// 管理底线的外壳独占网格位置和卡片外缘，正文可以在其中平移。
+	const wrapped = !!line?.bottom
 	const config = useMioComponentConfig('listItem')
 	const hover = computed(() => !copy && !host?.active.value && (props.hover ?? config.get('hover') ?? !host))
-	const divider = computed(() => !copy && (props.divider ?? (!line?.first && config.get('divider') !== false)))
+	const divider = computed(() => !copy && (line?.above?.value ?? props.divider ?? (!line?.first && config.get('divider') !== false)))
 	// 组内只保留显式要求的首行顶线。独立行、虚拟行和未直接参与网格的行仍自行绘制。
 	const localDivider = computed(() => (line?.index == null || line.first) && divider.value)
 	const essential = computed(() => (props.motion ?? config.get('motion')) === 'essential')
@@ -137,10 +141,10 @@
 
 	const resolvedRootStyle = computed(() => normalizeStyleObject(props.rootStyle))
 	// 行底色和反馈层共用分组轮廓，只有反馈层裁剪波纹。
-	const card = computed(() => !host && line != null && group?.variant.value === 'card' && !group.virtual.value)
+	const card = computed(() => !host && !wrapped && line != null && group?.variant.value === 'card' && !group.virtual.value)
 	// #ifdef APP
 	// App Grid 需要明确的子项宽度才能随换行重新撑高。触发器登记的是外壳，内部行不占网格列。
-	const gridWidth = !host && line?.inset ? computed(() => {
+	const gridWidth = !host && !wrapped && line?.inset ? computed(() => {
 		if (line.index == null) return ''
 		const style = resolvedRootStyle.value
 		// 外边距不计入百分比宽度，保留调用方的宽度或原有自动拉伸。

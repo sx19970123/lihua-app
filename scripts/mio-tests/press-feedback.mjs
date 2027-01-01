@@ -296,6 +296,40 @@ test('Android 原生波纹保留上下分隔线，回收和正常松手各释放
     assert.deepEqual(calls, [true, false])
 })
 
+test('Android 侧滑行复用正文波纹，横滑接管只释放一次，不提交正文点击或改变相邻线', async t => {
+    const targets = android(t)
+    const List = await listView(targets)
+    const Item = await view('mio-list-item/mio-list-item', {}, {}, targets)
+    const Swipe = await view('mio-swipe-action/mio-swipe-action', { ...lifecycle, getCurrentPages: () => [] }, {}, targets)
+    const row = configNode(Item, { icon: 'bell' })
+    const swipe = configNode(Swipe, { actions: [{ text: '标记', event: 'mark' }], motion: 'essential' }, row.render)
+    const list = configNode(List, {}, () => [h(Item), swipe.render(), h(Item)])
+    mountConfigTree(t, list.render)
+    const edges = list.state.cellDividers.value
+    assert.deepEqual(edges, [52, 16])
+    const releases = []
+    row.state.rippleEl.value = { press: () => true, release: cancel => releases.push(cancel) }
+    row.state.start(touch())
+    swipe.state.onTouchStart(touch())
+    assert.equal(row.state.pressedClass.value, '')
+    assert.equal(list.state.activeIndex.value, -1)
+    const drag = touch()
+    drag.touches[0].clientX = 5
+    drag.preventDefault = () => {}
+    swipe.state.onTouchMove(drag)
+    row.state.move(drag)
+    swipe.state.onTouchCancel()
+    row.state.onClick()
+    assert.deepEqual(row.events, [])
+    assert.deepEqual(releases, [true])
+    assert.equal(list.state.cellDividers.value, edges)
+    row.state.start(touch())
+    row.state.end(touch(0, true))
+    row.state.onClick()
+    assert.deepEqual(releases, [true, false])
+    assert.deepEqual(row.events, [['click']])
+})
+
 test('Android 自绘波纹和底色回退都保留分隔线，回退时使用普通行色', async t => {
     const { first: { state }, lines } = await androidList(t)
     state.rippleEl.value = { press: () => false, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 52 }) }

@@ -3,9 +3,17 @@ import type { ElementBox } from '@/utils/mio/components/measure'
 import { hasMenuEntries } from '../index'
 import type { MioMenuEntry, MioMenuOption, MioMenuOptions, MioMenuShortcut } from '../types'
 
-type MenuCell = { index: number, option: MioMenuOption, branch: boolean, top: number }
+type MenuCell = { index: number, rowIndex: number, option: MioMenuOption, branch: boolean, top: number }
 export type MenuRow = { key: string, horizontal: boolean, height: number, divider: boolean, cells: MenuCell[] }
-export type MenuLayout = { rows: MenuRow[], cells: MenuCell[], height: number, shape: string, branches: boolean, loading: number }
+export type MenuLayout = {
+	rows: MenuRow[]
+	cells: MenuCell[]
+	height: number
+	shape: string
+	horizontal: boolean
+	branches: boolean
+	loading: number
+}
 
 // 图文快捷项为两行内容留出空间，纯图标保持普通列表行高度。
 const CAPTION_SIZE = MIO_ROW_HEIGHT + MIO_GAP_MD
@@ -53,7 +61,7 @@ export function layoutMenu(options: MioMenuOptions, width: number): MenuLayout {
 	let branches = false
 	let loading = 0
 	let afterGroup = false
-	let shape = ''
+	let gridShape = ''
 
 	/** 每行内各单元等宽，顶部偏移相对于菜单内容起点。 */
 	function append(items: MioMenuOption[], horizontal: boolean, size: number) {
@@ -61,7 +69,7 @@ export function layoutMenu(options: MioMenuOptions, width: number): MenuLayout {
 		const row = items.map(option => {
 			if (option.loading) loading++
 			const branch = !horizontal && hasMenuEntries(option.children)
-			const cell = { index: cells.length, option, branch, top: height }
+			const cell = { index: cells.length, rowIndex: rows.length, option, branch, top: height }
 			if (branch) branches = true
 			cells.push(cell)
 			return cell
@@ -69,7 +77,7 @@ export function layoutMenu(options: MioMenuOptions, width: number): MenuLayout {
 		const key = typeof first.key + ':' + first.key
 		rows.push({ key, horizontal, height: size, divider: !horizontal && !!first.divider, cells: row })
 		height += size
-		if (horizontal) shape += ':' + row[0].index + '/' + row.length + '/' + size
+		if (horizontal) gridShape += ':' + row[0].index + '/' + row.length + '/' + size
 	}
 
 	for (const entry of options) {
@@ -90,7 +98,7 @@ export function layoutMenu(options: MioMenuOptions, width: number): MenuLayout {
 		}
 	}
 	if (rows.length) rows[rows.length - 1].divider = false
-	return { rows, cells, height, shape: cells.length + shape, branches, loading }
+	return { rows, cells, height, shape: cells.length + gridShape, horizontal: !!gridShape, branches, loading }
 }
 
 /** 从量测矩形映射到内容坐标。等高列表保持常数时间，混排只查找触点所在行。 */

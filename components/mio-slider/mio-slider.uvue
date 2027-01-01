@@ -449,19 +449,21 @@
 		const samples = [min, max, snap(min + step), snap(min + 2 * step), snap(max - step), snap(max - 2 * step)]
 		return Math.max(...samples.map(value => String(value).length))
 	})
-	// 两端共用同一份格式化结果，位移只取决于把手位置。
-	const valueLayout = computed(() => {
+	// 同一段文案可能对应多个刻度。两端共用排版，文案或规格变化时再计算。
+	const valueText = computed(() => {
 		const index = valueFocus.value
 		if (!props.showValue || index == null || index >= values.value.length || !length.value) return null
 		const value = values.value[index]
-		const text = props.valueFormatter?.(value) ?? String(value)
-		return text ? createValueLayout(text, vertical.value, metrics.value.thumb, valueDigits.value, length.value) : null
+		return props.valueFormatter?.(value) ?? String(value)
 	})
+	const valueLayout = computed(() => valueText.value
+		? createValueLayout(valueText.value, vertical.value, metrics.value.thumb, valueDigits.value, length.value) : null)
 	const bounds = computed(() => valueBounds(points.value, length.value, labelShape.value))
 	const label = computed(() => valueLayout.value?.(bounds.value.capacity) ?? null)
+	const labelSpan = computed(() => label.value?.span ?? 0)
 	// #ifdef MP-WEIXIN
 	// 微信 WXS 无法直接绑定插槽内的字位。仅在可能推到文字的两端补充同档位置。
-	const edgeBand = computed(() => label.value ? label.value.span + 2 * MIO_GAP_SM + metrics.value.thumb : 0)
+	const edgeBand = computed(() => labelSpan.value ? labelSpan.value + 2 * MIO_GAP_SM + metrics.value.thumb : 0)
 	const viewPlan = computed(() => edgeBand.value ? { ...baseViewPlan.value, edgeBand: edgeBand.value } : baseViewPlan.value)
 	// #endif
 	// #ifndef MP-WEIXIN
@@ -473,8 +475,8 @@
 	})
 	const valueRoom = computed(() => label.value ? shape.value.breadth - labelBreadth.value : 0)
 	const placement = computed<ReturnType<typeof valueSpace>>(previous => {
-		if (!label.value || labelShape.value.breadth <= labelBreadth.value) return null
-		return valueSpace(bounds.value, length.value, shape.value, label.value.span, previous?.side)
+		if (!labelSpan.value || labelShape.value.breadth <= labelBreadth.value) return null
+		return valueSpace(bounds.value, length.value, shape.value, labelSpan.value, previous?.side)
 	})
 	const flipped = computed(() => scale.value.ratio(scale.value.min) === 1)
 	// #ifdef APP-ANDROID
@@ -507,7 +509,7 @@
 	// 数值和位数的变化不重挂场景。尺寸变化时才重新确定两侧的接触位置。
 	const pipeKey = computed(() => {
 		const p = pipeView.value
-		return p ? [p.length, p.label.span, p.label.font, p.label.cells.length > 4, p.label.rotate].join('/') : ''
+		return p ? [p.length, p.label.span, p.label.font, p.label.capacity, p.label.split, p.label.rotate].join('/') : ''
 	})
 	// #ifdef APP-ANDROID
 	// 首次绑定要等节点就绪。在此之前继续显示原读数，避免中途闪空。
@@ -522,31 +524,46 @@
 	const transfer = useValueTransfer(computed(() => showPipe.value ? null : placement.value))
 	const { outgoing, opacity: valueOpacity } = useValueFade(() => placement.value?.side ?? null)
 	const readoutOpacity = computed(() => Math.max(0, Math.min(valueRoom.value / 2, (press.value - 0.45) / 0.55)) * valueOpacity.value)
+	/** 按读数中心所处的填充段取色，双把手交叉时仍使用实际位置。 */
+	function readoutInk(at: number) {
+		const [first, second] = points.value
+		const inside = second == null ? (flipped.value ? at > first : at < first)
+			: at > Math.min(first, second) && at < Math.max(first, second)
+		return inside ? colors.value.onFill : colors.value.onTrack
+	}
+	// 把手连续移动时，停在同一位置且底色没变的读数无需重新生成字位和刻度避让。
+	const resting = computed<{ side: ValueSide, at: number, ink: string } | null>(previous => {
+		const space = placement.value
+		if (!space) return null
+		const side = outgoing.value ?? space.side
+		const at = space[side]
+		const ink = readoutInk(at)
+		return previous?.side === side && previous.at === at && previous.ink === ink ? previous : { side, at, ink }
+	})
 	const readouts = computed(() => {
 		if (showPipe.value) return []
-		const space = placement.value
 		const current = label.value
-		if (!space || !current) return []
+		if (!current) return []
 		const { text, width, height, span, rotate, small, ellipsis } = current
-		const { start, end, travel } = space
 		const progress = transfer.value
 		const { breadth, start: inset } = shape.value
 		const opacity = readoutOpacity.value
-		const [first, second = scale.value.ratio(scale.value.min) * length.value] = points.value
-		const place = (side: ValueSide, at: number, depth = 0) => {
-			// at 仍是刻度所在的行程坐标，绘制时才转入圆角轨道内部。
-			const inside = values.value.length === 1
-				? (second === 0 ? at < first : at > first)
-				: at > Math.min(first, second) && at < Math.max(first, second)
+		/** 将行程坐标转入圆角轨道内部。 */
+		const place = (side: ValueSide, at: number, depth: number, ink = readoutInk(at)) => {
 			const x = (vertical.value ? breadth / 2 : at + inset) - width / 2
 			const y = (vertical.value ? at + inset : breadth / 2) - height / 2
-			const glyphs = valueGlyphs(current, side, depth, inside ? colors.value.onFill : colors.value.onTrack)
+			const glyphs = valueGlyphs(current, side, depth, ink)
 			return { key: side, side, at, span, text, glyphs, small, ellipsis, style: { left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px',
-				transform: rotate ? 'rotate(-90deg)' : 'rotate(0deg)', opacity: opacity * (1 - 0.35 * depth) } }
+				transform: rotate ? 'rotate(-90deg)' : 'rotate(0deg)', opacity } }
 		}
-		const side = outgoing.value ?? space.side
-		if (outgoing.value || progress == null) return [place(side, space[side])]
+		if (outgoing.value || progress == null) {
+			const anchor = resting.value
+			return anchor ? [place(anchor.side, anchor.at, 0, anchor.ink)] : []
+		}
 		// 两端共用一个位移，字形、虚化和刻度避让一起跟随。
+		const space = placement.value
+		if (!space) return []
+		const { start, end, travel } = space
 		const offset = travel * progress
 		return [place('start', start - offset, progress), place('end', end + travel - offset, 1 - progress)]
 	})

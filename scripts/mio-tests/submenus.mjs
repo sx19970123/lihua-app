@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { compile, createRenderer, h, onBeforeUnmount, provide, reactive, ref, watch } from 'vue'
+import { compile, createRenderer, h, inject, onBeforeUnmount, provide, reactive, ref, watch } from 'vue'
 import { parse } from 'vue/compiler-sfc'
 import { loadComponent, mioSource, mount, preprocess } from './runtime.mjs'
 import { Provider } from './config-fixture.mjs'
 
 // 对照 Motion 的弹簧采样，校验每一段的实际占位和裁切边界。
 const { curveFor } = await import(mioSource('shared/mio/motion/core/easing.ts'))
-const defaultSpring = { stiffness: 360, damping: 38 }
+const defaultSpring = { stiffness: 562.5, damping: 47.5 }
 const spring = curveFor(defaultSpring, 320)
 const halfway = spring.at(0.5)
 
@@ -41,7 +41,7 @@ const renderer = createRenderer({
         list.splice(list.indexOf(node), 1)
     },
     patchProp(node, key, _previous, value) {
-        if (node.tag === 'mio-button' || node.tag === 'mio-loading') (node.bindings ??= {})[key] = value
+        if (node.tag === 'mio-button' || node.tag === 'mio-loading' || node.tag === 'item') (node.bindings ??= {})[key] = value
         if (key === 'onClick') node.click = value
         if (key === 'class') node.className = value
         if (key === 'style') {
@@ -83,6 +83,12 @@ function elements(node, matches) {
     return matches(node) ? [node] : (node.nodes ?? []).flatMap(child => elements(child, matches))
 }
 
+// 菜单段用真实网格。列表行替身只负责保留调用方关心的插槽或点击。
+async function menuRows(item, targets) {
+    const CellGroup = await component('shared/mio/cell/cell-group', {}, [], targets)
+    return component('components/mio-menu/parts/menu-rows', { 'mio-list-item': item, CellGroup }, [], targets)
+}
+
 // App 和 Web 直接写元素样式，微信由模板提交内联样式。
 function styleOf(node) {
     const value = node.boundStyle
@@ -117,11 +123,11 @@ test('微信危险操作的图标和文案由同一个横排标题承载', async
     const targets = new Set(['MP-WEIXIN'])
     const { layoutMenu } = await import(mioSource('components/mio-menu/core/layout.ts', targets))
     const item = { setup: (_, { slots }) => () => h('item', slots.title()) }
-    const rows = await component('components/mio-menu/parts/menu-rows', { 'mio-list-item': item }, [], targets)
+    const rows = await menuRows(item, targets)
     const options = [{ key: 'reset', icon: 'trash', label: '清空筛选', danger: true }]
     const container = {}
     const app = renderer.createApp({ render: () => h(rows, {
-        rows: layoutMenu(options, 216).rows, activeIndex: -1, interactive: true, scrollable: false
+        rows: layoutMenu(options, 216).rows, hover: false
     }) })
     app.mount(container)
     t.after(() => app.unmount())
@@ -134,8 +140,9 @@ test('微信危险操作的图标和文案由同一个横排标题承载', async
 
 test('横排多选独立显示底色，滑过、禁用和取消不会改变其他项，纵排保留对勾', async t => {
     const { layoutMenu } = await import(mioSource('components/mio-menu/core/layout.ts'))
+    const { MENU_HIGHLIGHT } = await import(mioSource('components/mio-menu/core/menu-gesture.ts'))
     const item = { setup: (_, { slots }) => () => h('item', slots.value()) }
-    const rows = await component('components/mio-menu/parts/menu-rows', { 'mio-list-item': item }, [])
+    const rows = await menuRows(item)
     const options = ref([
         { key: 'a', icon: 'star', checked: true },
         { key: 'b', icon: 'bell', label: '提醒', checked: false },
@@ -146,8 +153,9 @@ test('横排多选独立显示底色，滑过、禁用和取消不会改变其�
     const app = renderer.createApp({ render: () => h(rows, {
         rows: layoutMenu([{ direction: 'horizontal', options: options.value },
             { key: 'd', label: '排序', checked: true }], 192).rows,
-        activeIndex: activeIndex.value, interactive: true, scrollable: false
+        hover: false
     }) })
+    app.provide(MENU_HIGHLIGHT, { row: ref(-1), shortcut: activeIndex })
     app.mount(container)
     t.after(() => app.unmount())
     const chips = () => elements(container, node => node.className?.includes('mio-menu-shortcut-chip'))
@@ -179,8 +187,12 @@ async function menuTree(t, targets, hooks) {
     })
     const roots = [], menus = [], panels = []
     const surface = { setup: (_, { slots }) => () => h('view', slots.default()) }
-    const item = { emits: ['click'], setup: (_, { emit }) => () => h('item', { onClick: () => emit('click') }) }
-    const rows = await component('components/mio-menu/parts/menu-rows', { 'mio-list-item': item }, [], targets)
+    const { MIO_LIST } = await import(mioSource('shared/mio/list-context.ts', targets))
+    const item = { emits: ['click'], setup(_, { emit }) {
+        assert.equal(inject(MIO_LIST, null), null)
+        return () => h('item', { onClick: () => emit('click') })
+    } }
+    const rows = await menuRows(item, targets)
     const header = await component('shared/mio/menu-return', { 'mio-list-item': item }, [], targets)
     const collapse = await component('components/mio-collapse/mio-collapse', {}, [], targets, hooks)
     const menu = await component('components/mio-menu/mio-menu', {
@@ -212,8 +224,11 @@ async function menuTree(t, targets, hooks) {
     // 按实际渲染累加常驻行与异步段，裁切中的行不重复计高。
     function listHeight(depth) {
         const parts = elements(menus[depth].list.value, node =>
-            node.className === 'mio-menu-row' || node.className?.split(' ').includes('mio-collapse'))
-        return parts.reduce((height, node) => height + parseFloat(styleOf(node).height), 0)
+            node.className?.split(' ').some(name => ['mio-menu-row', 'mio-cell-track', 'mio-collapse'].includes(name)))
+        return parts.reduce((height, node) => {
+            const style = styleOf(node)
+            return height + parseFloat(style.height) + parseFloat(style.marginBottom ?? 0)
+        }, 0)
     }
     return { roots, menus, panels, menu, popover, renderTree, choose, listHeight }
 }
@@ -285,6 +300,162 @@ async function fixture(t, targets, extraShortcuts = [], buttonProps = null, menu
         elements(headers.at(-1), node => node.tag === 'item')[0].click()
     }
     return { root, menus, panels, disabled, prefix, events, expanded, choose, back, tapParent, tints, trigger, listHeight, wrapper: wrappers[0] }
+}
+
+test('嵌套菜单的选项和返回行不登记到外层 List，勾选不重建轨道', async t => {
+    const { menu, menus, renderTree, choose } = await menuTree(t)
+    const { MIO_LIST } = await import(mioSource('shared/mio/list-context.ts'))
+    const checked = ref(false)
+    const parent = { setup() {
+        provide(MIO_LIST, {})
+        return () => h(menu, { options: [{ key: 0, label: '排序', children: [
+            { key: 1, label: '正序', checked: checked.value, divider: true },
+            { key: 2, label: '倒序' }
+        ] }] })
+    } }
+    const container = renderTree(() => h(parent))
+    await choose(0, 0)
+    const track = () => elements(container, node => node.className?.includes('mio-cell-track'))[0]
+    const style = track().boundStyle
+    checked.value = true
+    await flush()
+    assert.ok(menus[0].model.value.cells[0].option.checked)
+    assert.equal(track().boundStyle, style)
+})
+
+test('混排滑选跨过异步段时两侧共用同一条线，展开前后行距和命中不变', async t => {
+    const { menu, menus, renderTree, listHeight } = await menuTree(t)
+    uni.getWindowInfo = () => ({ screenHeight: 760, windowTop: 0, pixelRatio: 3 })
+    const options = reactive([
+        { direction: 'horizontal', options: [{ key: 'a', icon: 'star' }, { key: 'b', icon: 'bell' }] },
+        { key: 'local', label: '本地', divider: true },
+        { key: 'wait', loading: true, divider: true },
+        { key: 'last', label: '共享', divider: true },
+        { key: 'skip', label: '禁用', disabled: true }
+    ])
+    const selected = []
+    renderTree(() => h(menu, { options, reveal: { duration: 320 }, onSelect: item => selected.push(item.key) }))
+    await flush()
+    const current = menus[0]
+    const find = name => elements(current.list.value, node => node.className?.split(' ').includes(name))
+    const tracks = () => find('mio-cell-track')
+    const lit = () => tracks().flatMap((node, i) =>
+        elements(node, child => child.className?.includes('mio-cell-part')).length ? [i] : [])
+    assert.equal(find('mio-cell-group').length, 3)
+    assert.equal(tracks().length, 4)
+    assert.equal(find('mio-menu-boundary').length, 2)
+    assertPx(listHeight(0), 260)
+    for (const track of tracks()) assertPx(styleOf(track).height, 2 / 3)
+
+    const slide = current.gesture.beginSlide(rect(0, 260))
+    for (const [y, index, edges] of [[65, 2, [0, 1]], [20, 1, []], [120, -1, []], [160, 4, [2, 3]], [210, -1, []]]) {
+        slide.move(150, y)
+        await flush()
+        assert.equal(current.activeIndex.value, index)
+        assert.deepEqual(lit(), edges)
+    }
+    slide.cancel()
+    options.splice(2, 1, { key: 'one', label: '第一项', divider: true }, { key: 'two', label: '第二项', divider: true })
+    await flush()
+    t.mock.timers.tick(160)
+    await flush()
+    assertPx(listHeight(0), 260 + 52 * halfway)
+    assertPx(revealOf(collapseBoxes(current)[0]).height, 104 * halfway)
+    t.mock.timers.tick(160)
+    await flush()
+    assertPx(listHeight(0), 312)
+    const stable = tracks()
+    assert.equal(stable.length, 5)
+    const next = current.gesture.beginSlide(rect(0, 312))
+    for (const [y, edges] of [[103.9, [0, 1]], [104, [1, 2]], [156, [2, 3]], [208, [3, 4]]]) {
+        next.move(150, y)
+        await flush()
+        assert.deepEqual(lit(), edges)
+        assert.ok(tracks().every((track, i) => track === stable[i]))
+    }
+    next.finish()
+    await flush()
+    assert.deepEqual(lit(), [])
+    assert.deepEqual(selected, ['last'])
+    options[1].divider = false
+    await flush()
+    assert.equal(find('mio-menu-boundary').length, 1)
+    assert.equal(tracks().length, 4)
+    assertPx(listHeight(0), 312)
+})
+
+test('滑选只更新相关段，页面隐藏即清除高亮并暂停加载行', async t => {
+    const hidden = ref(false)
+    const { menu, menus, renderTree } = await menuTree(t, new Set(['WEB']), { usePageHidden: () => hidden })
+    let reads = 0
+    const options = [
+        { key: 0, label: '第一项', divider: true },
+        { key: 1, label: '第二项', divider: true },
+        { key: 2, loading: true },
+        { key: 3, label: '其他段', get icon() { reads++; return 'star' } }
+    ]
+    const container = renderTree(() => h(menu, { options }))
+    const current = menus[0]
+    const loading = () => elements(container, node => node.tag === 'mio-loading')[0].bindings.paused
+    const lit = () => elements(container, node => node.className?.split(' ').includes('mio-menu-active'))
+    assert.ok(reads > 0)
+    const slide = current.gesture.beginSlide(rect(0, 208))
+    reads = 0
+    for (const y of [26, 78]) {
+        slide.move(48, y)
+        await flush()
+        assert.equal(reads, 0)
+    }
+    slide.move(48, 182)
+    await flush()
+    assert.equal(lit().length, 1)
+    assert.equal(current.activeIndex.value, 3)
+    assert.equal(loading(), false)
+    hidden.value = true
+    await flush()
+    assert.equal(lit().length, 0)
+    assert.equal(current.activeIndex.value, -1)
+    assert.equal(loading(), true)
+    hidden.value = false
+    await flush()
+    slide.move(48, 26)
+    assert.equal(current.activeIndex.value, -1)
+    assert.equal(loading(), false)
+})
+
+for (const platform of ['APP-IOS', 'APP-ANDROID', 'APP-HARMONY', 'MP-WEIXIN', 'WEB']) {
+    test(platform + ' 滚动菜单轻点只有一份反馈，拖动取消、松手和普通点击各自复原', async t => {
+        const targets = new Set(platform.startsWith('APP-') ? ['APP', platform] : [platform])
+        const { menu, menus, renderTree } = await menuTree(t, targets, { usePopoverScrollable: () => ref(true), onResize: noop })
+        const options = [0, 1, 2].map(key => ({ key, label: String(key), divider: true }))
+        const selected = []
+        const container = renderTree(() => h(menu, { options, onSelect: item => selected.push(item.key) }))
+        const current = menus[0]
+        const point = { identifier: -1, clientX: 32, clientY: 80 }
+        const down = { touches: [point], changedTouches: [point] }
+        const up = { touches: [], changedTouches: [point] }
+        const ripple = platform === 'APP-ANDROID'
+        const count = name => elements(container, node => node.className?.split(' ').includes(name)).length
+        const item = elements(container, node => node.tag === 'item')[1]
+        assert.equal(item.bindings.hover, ripple)
+        current.onTouchStart(down, 1)
+        await flush()
+        assert.equal(count('mio-menu-active'), ripple ? 0 : 1)
+        assert.equal(count('mio-cell-part'), ripple ? 0 : 2)
+        current.onTouchMove({ ...down, changedTouches: [{ ...point, clientY: 86 }] })
+        await flush()
+        assert.equal(count('mio-menu-active'), 0)
+        assert.equal(count('mio-cell-part'), 0)
+        current.onTouchEnd(up)
+        item.click()
+        assert.deepEqual(selected, [])
+        current.onTouchStart(down, 1)
+        current.onTouchEnd(up)
+        item.click()
+        await flush()
+        assert.deepEqual(selected, [1])
+        assert.equal(count('mio-cell-part'), 0)
+    })
 }
 
 test('独立菜单加载行左侧转圈，右侧默认文案可以替换', async t => {
@@ -674,7 +845,9 @@ test('菜单按字段透传时长和弹簧参数，撤销后依次恢复 Collaps
     await verify({ ease: custom }, progress)
     local.value = { collapse: { duration: 320 } }
     await verify(undefined, halfway)
-    await verify({ damping: 32 }, curveFor({ ...defaultSpring, damping: 32 }, 320).at(0.5))
+    await verify({ damping: 56 }, curveFor({ ...defaultSpring, damping: 56 }, 320).at(0.5))
+    // 较低阻尼下内容可回弹，面板高度仍以目标高度为上限。
+    await verify({ damping: 32 }, 1)
     local.value = { collapse: { duration: 320, stiffness: 100 } }
     await verify({ damping: 20, velocity: 1 }, progress)
 })
@@ -712,6 +885,13 @@ test('菜单继承应用和局部动效，显式设置可撤销，隐藏页面�
     local.value = undefined
     props.motion = 'full'
     await loaded(true)
+    t.mock.timers.tick(144)
+    await flush()
+    assertPx(listHeight(0), 52 + 52 * curveFor(defaultSpring, 288).at(0.5))
+    t.mock.timers.tick(144)
+    await flush()
+    assert.equal(listHeight(0), 104)
+    assert.equal(state.revealing.value, false)
     props.motion = undefined
     await loaded(false)
     props.motion = 'full'
@@ -1436,9 +1616,13 @@ test('子菜单仅向下展开时，可以跨过多个动画帧轻点已经露�
 
 test('二级加载行替换默认文案，长列表到达后面板跟随展开并启用滚动', async t => {
     const { root, menus, panels, prefix, events, expanded, choose, listHeight } = await fixture(t)
-    prefix.value = [{ key: 'cloud', label: '云端片单', children: [{ key: 'pending', loading: true }] }]
+    let lookups = 0
+    prefix.value = [
+        { get key() { lookups++; return 'local' }, label: '本地片单' },
+        { key: 'cloud', label: '云端片单', children: [{ key: 'pending', loading: true }] }
+    ]
     await flush()
-    await choose(0, 1)
+    await choose(0, 2)
     const id = root.ids.value[0]
     const child = menus[1]
     assertLoadingRow(child)
@@ -1446,15 +1630,16 @@ test('二级加载行替换默认文案，长列表到达后面板跟随展开�
     assert.equal(panels[0].plan.value.height, 104)
     assert.equal(child.scrollable.value, false)
     child.onClick(0)
-    prefix.value[0].children[0].label = '正在同步'
+    prefix.value[1].children[0].label = '正在同步'
     await flush()
     assertLoadingRow(child, '正在同步')
-    prefix.value[0].children = Array.from({ length: 24 }, (_, key) => ({ key, label: '片单' + key }))
+    prefix.value[1].children = Array.from({ length: 24 }, (_, key) => ({ key, label: '片单' + key }))
     await flush()
     assert.deepEqual(root.ids.value, [id])
     assert.equal(menus[1], child)
     assert.equal(elements(child.list.value, node => node.tag === 'mio-loading').length, 0)
     assert.equal(panels[0].plan.value.height, 104)
+    lookups = 0
     t.mock.timers.tick(16)
     await flush()
     const expanding = panels[0].plan.value.height
@@ -1463,6 +1648,7 @@ test('二级加载行替换默认文案，长列表到达后面板跟随展开�
     t.mock.timers.tick(416)
     await flush()
     assert.equal(listHeight(1), 24 * 52)
+    assert.equal(lookups, 0, '只有子面板高度变化时不重扫父菜单入口')
     assert.ok(panels[0].plan.value.height > expanding)
     assert.equal(child.scrollable.value, true)
     assert.deepEqual(expanded, ['cloud'])

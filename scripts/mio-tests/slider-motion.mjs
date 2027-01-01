@@ -3,7 +3,7 @@ import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { mioSource, mount } from './runtime.mjs'
 
-const { sliderShape, valueInk } = await import(mioSource('components/mio-slider/core/layout.ts'))
+const { createValueLayout, sliderShape, valueInk } = await import(mioSource('components/mio-slider/core/layout.ts'))
 
 // 每帧 16ms，定时器和显示刷新共用同一个时钟。
 async function fixture(t, props = {}, length = 300, targets) {
@@ -213,7 +213,7 @@ test('鸿蒙自定义读数暂时为空或由单个字位变为多字位时不�
         move(x)
         frames(12)
         const rows = state.readoutRows.value
-        assert.deepEqual(rows.map(row => row.glyphs.length), [8, 8])
+        assert.deepEqual(rows.map(row => row.glyphs.length), [16, 16])
         assert.deepEqual(rows.map(row => row.glyphs.map(g => g.char).join('')).filter(Boolean),
             state.readouts.value.map(item => item.text))
         if (!x) assert.ok(rows.every(row => row.style.opacity === 0))
@@ -1003,9 +1003,10 @@ test('轨内数字同步穿越两端，未到六成前停下会定格，折返�
     assert.equal(a.text, b.text)
     assert.ok(a.at < partial[0].at && b.at < partial[1].at)
     assert.equal(b.at - a.at, 340)
-    assert.equal(a.glyphs[0].style.color, valueInk(state.colors.value.onFill, 0.5).color)
-    assert.equal(b.glyphs[0].style.color, valueInk(state.colors.value.onTrack, 0.5).color)
-    for (const item of [a, b]) assert.ok(item.style.opacity > 0 && item.style.opacity < 1)
+    assert.equal(a.glyphs[0].style.color, valueInk(state.colors.value.onFill, 1).color)
+    assert.notEqual(b.glyphs[0].style.color, b.glyphs[2].style.color)
+    assert.equal(b.glyphs[2].style.color, valueInk(state.colors.value.onTrack, 1).color)
+    for (const item of [a, b]) assert.equal(item.style.opacity, 1)
     frames(20)
     assert.deepEqual(labels(), [a, b])
     move(42)
@@ -1028,12 +1029,15 @@ test('轨内数字同步穿越两端，未到六成前停下会定格，折返�
 })
 
 test('两端数字在管口逐渐虚化和恢复，折返时沿原曲线变化，重新归位后清除阴影', async t => {
-    const { state, start, frames, move } = await fixture(t, { modelValue: 60, valueFormatter: v => v + '%' })
+    const { state, start, frames, move } = await fixture(t, { modelValue: 60, valueFormatter: () => '88%' })
     await start(180)
     frames(12)
     await flush()
     const labels = () => state.readouts.value
-    const radius = item => item.glyphs[0].style.textShadow === 'none' ? 0 : parseFloat(item.glyphs[0].style.textShadow.split(' ')[2])
+    const radius = item => {
+        const { textShadow } = item.glyphs[1].style
+        return textShadow === 'none' ? 0 : parseFloat(textShadow.split(' ')[2])
+    }
     const clear = color => {
         assert.equal(labels().length, 1)
         assert.equal(labels()[0].glyphs[0].style.textShadow, 'none')
@@ -1045,21 +1049,18 @@ test('两端数字在管口逐渐虚化和恢复，折返时沿原曲线变化�
         assert.equal(labels().length, 2)
         return labels().map(radius)
     }
-    // 读数已移动 7.5px，仍在 8px 的端部留白内。
-    assert.deepEqual(sample(47), [0, 5])
-    // 选择中心两侧的对称点，均处于可折返的手动区间。
+    const early = sample(47)
+    assert.equal(early[1], 5)
     const first = sample(35)
     const middle = sample(31)
     const last = sample(27)
-    assert.ok(first[0] > 0 && first[0] < middle[0] && middle[0] < last[0])
-    assert.ok(middle[0] > 4 && last[0] === 5)
-    assert.equal(middle[0], middle[1])
-    assert.deepEqual(first, last.slice().reverse())
+    assert.ok(early[0] < first[0] && first[0] < middle[0] && middle[0] <= last[0])
+    assert.ok(early[1] >= first[1] && first[1] >= middle[1] && middle[1] > last[1])
     frames(12)
     assert.deepEqual(labels().map(radius), last)
     assert.deepEqual(sample(31), middle)
     assert.deepEqual(sample(35), first)
-    assert.deepEqual(sample(47), [0, 5])
+    assert.deepEqual(sample(47), early)
     move(75)
     clear(state.colors.value.onFill)
     sample(27)
@@ -1145,6 +1146,53 @@ test('小数滑过整数和负号时，轨道两端的数值不会因为位数�
         state.cancel()
         await flush()
     }
+})
+
+test('中段半像素跟手，回传同一档位只移动把手和填充，跨档才更新读数与刻度', async t => {
+    const { state, start, frames, move, input, emitted } = await fixture(t, {
+        modelValue: 50, motionDriver: 'script', step: 10, showStops: true
+    })
+    await start(150)
+    frames(12)
+    await flush()
+    let rows = state.readoutRows.value, stops = state.stops.value, fill = state.fillStyle.value
+    for (let i = 0; i < 120; i++) {
+        const x = 158 + i / 2
+        move(x)
+        input.modelValue = state.values.value[0]
+        await flush()
+        assert.ok(Math.abs(state.points.value[0] - x) < 1e-6)
+        assert.notEqual(state.fillStyle.value, fill)
+        const changed = rows[0].text !== String(input.modelValue)
+        assert.equal(state.readoutRows.value !== rows, changed)
+        assert.equal(state.stops.value !== stops, changed)
+        rows = state.readoutRows.value
+        stops = state.stops.value
+        fill = state.fillStyle.value
+    }
+    assert.deepEqual(emitted('update:modelValue'), [60, 70])
+})
+
+test('跨档后文案不变复用字位，换文案和进入边缘仍立即更新', async t => {
+    const { state, start, frames, move, input } = await fixture(t, {
+        modelValue: 50, motionDriver: 'script', valueFormatter: () => '静音'
+    })
+    await start(150)
+    frames(12)
+    await flush()
+    const rows = state.readoutRows.value
+    move(120)
+    assert.equal(state.values.value[0], 40)
+    assert.equal(state.readoutRows.value, rows)
+    input.valueFormatter = () => '耳机'
+    await flush()
+    assert.equal(state.readoutRows.value[0].text, '耳机')
+    const x = state.placement.value.travel - 8
+    move(x)
+    assert.equal(state.readoutRows.value.length, 2)
+    const pushed = state.readoutRows.value[0].at
+    move(x - 0.5)
+    assert.ok(state.readoutRows.value[0].at < pushed)
 })
 
 test('拖过单个刻度时标记同步高亮，复用定位和其余刻度样式，关闭后移除', async t => {
@@ -1449,7 +1497,9 @@ test('数字越靠近管口越小，另一端镜像恢复，自定义组合字�
     const edge = state.readouts.value[0].glyphs[0].style.transform
     assert.equal(edge, 'scale(0.74, 0.36)')
     assert.ok(left[0] < left[2] && left[2] <= 1)
-    assert.deepEqual(left, right.reverse())
+    // 百分号比数字宽，两端以各自字心为准。
+    assert.equal(right[2], left[0])
+    assert.ok(right[0] > right[1] && right[1] > right[2])
     move(150)
     assert.deepEqual(heights(state.readouts.value[0]), [1, 1, 1])
     input.valueFormatter = v => '🎵' + v
@@ -1562,6 +1612,38 @@ test('音量从 100% 滑到 65% 再到个位，百分号始终有独立的完整
     }
 })
 
+test('长文案只有进入端部的字缩小和柔化，远处百分比保持清晰，折返逐字复原', async t => {
+    const { state, start, frames, move } = await fixture(t, {
+        modelValue: 60, valueFormatter: v => '耳机媒体音量 ' + v + '%'
+    }, 360)
+    await start(216)
+    frames(12)
+    const glyphs = () => state.readouts.value[0].glyphs
+    const clear = g => {
+        assert.equal(g.style.transform, 'scale(1, 1)')
+        assert.equal(g.style.textShadow, 'none')
+        assert.equal(g.style.color, state.colors.value.onFill)
+    }
+    glyphs().forEach(clear)
+    const { span, cells } = state.label.value
+    const edge = span + 16 - 2 - ((span + 16) / 2 + cells[0].offset) / 1.25
+    move(edge)
+    const first = glyphs()
+    assert.equal(first.length, 9)
+    assert.notEqual(first[0].style.textShadow, 'none')
+    const heights = first.slice(0, 4).map(g => Number(g.style.transform.slice(6, -1).split(',')[1]))
+    assert.deepEqual(heights.map(h => Math.round(h * 100)), [36, 53, 83, 100])
+    for (const g of first.slice(2)) assert.equal(g.style.textShadow, 'none')
+    first.slice(3).forEach(clear)
+    move(108)
+    assert.notEqual(glyphs()[2].style.textShadow, 'none')
+    glyphs().slice(5).forEach(clear)
+    move(edge)
+    assert.deepEqual(glyphs(), first)
+    move(216)
+    glyphs().forEach(clear)
+})
+
 test('长文案先缩小，再保留完整百分比，拖动与加宽后保持原格式化逻辑', async t => {
     const { state, input, start, frames, move, emitted } = await fixture(t, {
         modelValue: 65, valueFormatter: v => '耳机媒体音量 ' + v + '%'
@@ -1586,6 +1668,21 @@ test('长文案先缩小，再保留完整百分比，拖动与加宽后保持�
     assert.equal(label().text, '耳机媒体音量 50%')
     assert.equal(label().small, false)
     assert.deepEqual(emitted('update:modelValue'), [50])
+})
+
+test('窄轨道复用相同宽度的省略文字和去掉预留位的数值，空间改变仍正确排版', () => {
+    const description = createValueLayout('耳机媒体音量调节', false, 24, 3, 100)
+    const full = description(60)
+    assert.equal(full.ellipsis, true)
+    assert.equal(description(70), full)
+    assert.equal(description(30).width, 30)
+    assert.deepEqual(description(60), full)
+    const number = createValueLayout('音量 6%', false, 24, 3, 100)
+    const tight = number(26)
+    assert.equal(tight.text, '6%')
+    assert.equal(number(28), tight)
+    assert.equal(number(16), null)
+    assert.ok(number(60).width > tight.width)
 })
 
 test('区间超长说明单行省略，剩余空间不足时不显示残缺数字', async t => {

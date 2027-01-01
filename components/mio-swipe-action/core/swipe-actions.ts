@@ -7,32 +7,18 @@ type SwipeLayout = SwipeContext['layout']['value']
 /** 绑定布局、阶段和页面状态，避免过期回调更新已经替换的行。 */
 export function createSwipeActions(ctx: SwipeContext) {
 	let revision = 0
-	let disconnect: (() => void) | null = null
 	const { gear, motion, surface, props } = ctx
 
 	/** 静止行更新宽度不触碰动画。只有操作区或确认文案可能放不下时才收紧布局。 */
 	function resize(width?: number) {
-		if (ctx.disposed || width == null || !Number.isFinite(width) || width <= 0 || ctx.removing.value) return
+		if (ctx.disposed || ctx.hidden.value || ctx.removing.value || width == null || !Number.isFinite(width) || width <= 0) return
 		ctx.width.value = width
-	}
-
-	/** 替换旧观察或微信的一次性查询，拖动不量测。 */
-	function observeWidth() {
-		disconnect?.()
-		// #ifdef MP-WEIXIN
-		if (ctx.hidden.value) {
-			disconnect = null
-			return
-		}
-		// #endif
-		disconnect = surface.observeWidth(resize)
 	}
 
 	/** 模板提交后按稳定标识绑定操作节点。 */
 	function mount() {
 		surface.bind(ctx.buttons.value)
 		ctx.boundButtons = ctx.buttons.value
-		observeWidth()
 	}
 
 	/** 量测只调整当前侧的位置，不重建节点、不打断加载或重排自动收起时间。 */
@@ -104,10 +90,9 @@ export function createSwipeActions(ctx: SwipeContext) {
 	function dispose() {
 		ctx.disposed = true
 		ctx.boundButtons = null
-		disconnect?.()
 		gear.reset(false)
 		gear.removed()
 	}
 
-	return { mount, observeWidth, dispose }
+	return { mount, resize, dispose }
 }

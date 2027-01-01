@@ -3,6 +3,9 @@ import { ref, type ComputedRef, type InjectionKey } from 'vue'
 export type CellFeedback = 'center' | 'fill' | 'hide' | 'keep'
 export const CELL_FEEDBACK: InjectionKey<ComputedRef<CellFeedback>> = Symbol('mio-cell-feedback')
 
+/** ListItem 和 Menu 共用的展开节奏，保留 Collapse 的弹簧手感，时长缩短到 80%。 */
+export const CELL_REVEAL = { duration: 288, stiffness: 562.5, damping: 47.5 } as const
+
 /** Android 普通按压走原生波纹，其他端默认居中融合。 */
 export function defaultCellFeedback(): CellFeedback {
 	// #ifdef APP-ANDROID

@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { observeElementSize, readElementRect, validBox } from '@/utils/mio/components/measure'
-import { normalizeStyleObject } from '@/utils/mio/components/style'
+import { useMeasuredRootStyle } from '@/utils/mio/components/style'
 import { MIO_HIT_SIZE } from '@/utils/mio/tokens'
 import { DRAG_SLOP } from '@/utils/mio/components/touch'
 import { createAxisInput } from '@/shared/mio/motion/gesture/axis-input'
@@ -41,9 +41,12 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 	const shift = computed(() => stretch.value * 0.25)
 	const taps = [createTapMotion(), createTapMotion()]
 	const moving = computed(() => focus.value != null || taps.some(tap => tap.position.value != null))
-	// 触点优先接管当前可见位置。点选的中间帧只驱动把手和进度，不回写模型。
-	const ratios = computed(() => values.value.map((value, index) =>
-		index === focus.value && position.value != null ? position.value : taps[index].position.value ?? scale.value.ratio(value)))
+	/** 触点和点选动画接管位置期间，跨档回写只更新数值，不重复计算把手位置。 */
+	function handleRatio(index: number) {
+		if (index === focus.value && position.value != null) return position.value
+		return taps[index].position.value ?? scale.value.ratio(values.value[index])
+	}
+	const ratios = computed(() => values.value.length === 1 ? [handleRatio(0)] : [handleRatio(0), handleRatio(1)])
 	const locked = computed(() => !!props.disabled || !!props.readonly || scale.value.max === scale.value.min)
 	const current = shallowRef<Gesture | null>(null)
 	// 按下等量测时已有触点。松手后的滑行不再占用触点。
@@ -84,23 +87,19 @@ export function useSliderInteraction(props: SliderProps, emit: SliderEmit) {
 		const stop = observeElementSize(element, measure)
 		if (stop) cleanup(stop)
 	}, { flush: 'post' })
-	// 父级回写 v-model 时可能重新创建相同的内联样式，内容不变就不再请求原生布局。
-	const rootStyle = computed<ReturnType<typeof normalizeStyleObject>>(previous => {
-		const next = normalizeStyleObject(props.rootStyle)
-		if (!previous) return next
-		const keys = Object.keys(next)
-		return keys.length === Object.keys(previous).length && keys.every(key => next[key] === previous[key])
-			? previous : next
-	})
+	const rootStyle = useMeasuredRootStyle(props)
 	// 同一轮更换轨道和调整外壳时，只读取新节点的最终布局。
 	watch([rail, rootStyle, () => props.vertical, () => props.rootClass, () => props.trackSize, () => props.size],
 		measure, { flush: 'post' })
 
 	/** 回传值若与当前区间相同，保留交叉后的实际顺序。 */
 	function syncModel() {
-		if (props.modelValue === undefined) return
-		const next = scale.value.read(props.modelValue)
-		if (sameValue(sliderValue(next), sliderValue(values.value))) return
+		const model = props.modelValue
+		if (model === undefined) return
+		const displayed = sliderValue(values.value)
+		if (sameValue(model, displayed)) return
+		const next = scale.value.read(model)
+		if (sameValue(sliderValue(next), displayed)) return
 		values.value = next
 		clear()
 	}

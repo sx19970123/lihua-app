@@ -9,6 +9,7 @@ import { observeElementSize, readElementRect } from '@/utils/mio/components/meas
 import type { SwipeButton } from './swipe-side'
 
 type ButtonStyle = { width: string, transform: string, opacity: string }
+type ButtonSample = { width?: number, x?: number, y?: number, scale?: number, opacity?: number }
 
 /** App 和 Web 按稳定 ID 直写节点。微信和缺失节点共用响应式样式。 */
 export function createSwipeSurface() {
@@ -23,14 +24,14 @@ export function createSwipeSurface() {
 	// #endif
 	// #ifdef APP || WEB
 	let nodes: (UniElement | undefined)[] = []
-	let applied: ButtonStyle[] = []
 	// #endif
+	let applied: ButtonSample[] = []
 	let lastX = 0
 
 	/** 微信手势节点不挂模板引用，只在页面提交后按当前实例读取行宽。 */
 	function observeWidth(resize: (width?: number) => void) {
-		// #ifdef MP-WEIXIN
 		let stopped = false
+		// #ifdef MP-WEIXIN
 		owner?.$nextTick(() => {
 			if (stopped || !uni.createSelectorQuery) return
 			try {
@@ -47,25 +48,39 @@ export function createSwipeSurface() {
 		// #endif
 		// #ifndef MP-WEIXIN
 		const el = contentEl.value
-		if (!el) return null
-		const disconnect = observeElementSize(el, entries => resize(entries?.[0]?.contentRect.width))
-		if (!disconnect) readElementRect(el).then(rect => resize(rect?.width))
-		return disconnect
+		const disconnect = el && observeElementSize(el, entries => {
+			if (!stopped) resize(entries?.[0]?.contentRect.width)
+		})
+		if (el && !disconnect) readElementRect(el).then(rect => {
+			if (!stopped) resize(rect?.width)
+		})
+		return () => {
+			stopped = true
+			disconnect?.()
+		}
 		// #endif
 	}
 
 	/** 重排后重新对齐节点，避免按模板 ref 的收集顺序写入。 */
 	function bind(items: SwipeButton[]) {
-		// 首帧藏在样式表内，响应式载体只保留本身实际驱动的属性。
+		applied = []
+		// #ifdef MP-WEIXIN
 		buttonStyles.value = items.map(() => ({}))
+		// #endif
 		// #ifdef APP || WEB
 		const byId = new Map<string, UniElement>()
 		for (const node of btnEls.value) {
 			const id = node.getAttribute?.('id') ?? node.id
 			if (id) byId.set(id, node)
 		}
-		nodes = items.map(item => byId.get(item.id))
-		applied = items.map(() => ({ width: '', transform: '', opacity: '' }))
+		// 正常直写节点时不创建响应式占位，避免挂载后让整行再渲染一次。
+		const fallback: Partial<ButtonStyle>[] = []
+		nodes = items.map(item => {
+			const node = byId.get(item.id)
+			if (!node?.style?.setProperty) fallback[item.slot] = {}
+			return node
+		})
+		if (fallback.length || buttonStyles.value.length) buttonStyles.value = fallback
 		// #endif
 	}
 
@@ -76,9 +91,11 @@ export function createSwipeSurface() {
 		const transform = 'translateX(' + x + 'px)'
 		const width = Math.abs(x) + 'px'
 		// #ifdef APP || WEB
-		if (contentEl.value?.style?.setProperty && clipEl.value?.style?.setProperty) {
-			contentEl.value.style.setProperty('transform', transform)
-			clipEl.value.style.setProperty('width', width)
+		const content = contentEl.value?.style
+		const clip = clipEl.value?.style
+		if (content?.setProperty && clip?.setProperty) {
+			content.setProperty('transform', transform)
+			clip.setProperty('width', width)
 			return
 		}
 		// #endif
@@ -86,26 +103,37 @@ export function createSwipeSurface() {
 		clipStyle.value.width = width
 	}
 
-	/** 普通揭示只改变变换与透明度，延展和确认才改变宽度。 */
-	function place(item: SwipeButton, size: number, transform: string, alpha: number) {
-		const index = item.slot
-		const width = size + 'px'
-		const opacity = String(alpha)
+	/** 直写和响应式回退共用同一份采样结果。 */
+	function write(index: number, key: keyof ButtonStyle, value: string) {
 		// #ifdef APP || WEB
-		const el = nodes[index]
-		if (el?.style?.setProperty) {
-			const last = applied[index]
-			if (last.width !== width) el.style.setProperty('width', last.width = width)
-			if (last.transform !== transform) el.style.setProperty('transform', last.transform = transform)
-			if (last.opacity !== opacity) el.style.setProperty('opacity', last.opacity = opacity)
+		const target = nodes[index]?.style
+		if (target?.setProperty) {
+			target.setProperty(key, value)
 			return
 		}
 		// #endif
 		const style = buttonStyles.value[index]
-		if (!style) return
-		style.width = width
-		style.transform = transform
-		style.opacity = opacity
+		if (style) style[key] = value
+	}
+
+	/** 先比较数值，只有发生变化的属性才拼接样式并交给视图。 */
+	function place(index: number, width: number, x: number, y: number, scale: number, opacity: number) {
+		const last = applied[index] ??= {}
+		if (last.width !== width) {
+			last.width = width
+			write(index, 'width', width + 'px')
+		}
+		if (last.x !== x || last.y !== y || last.scale !== scale) {
+			last.x = x
+			last.y = y
+			last.scale = scale
+			const move = 'translateX(' + x + 'px)'
+			write(index, 'transform', scale === 1 ? move : move + ' translateY(' + y + 'px) scale(' + scale + ')')
+		}
+		if (last.opacity !== opacity) {
+			last.opacity = opacity
+			write(index, 'opacity', String(opacity))
+		}
 	}
 	return { clipEl, contentEl, btnEls, contentStyle, clipStyle, buttonStyles, bind, observeWidth, move, place }
 }

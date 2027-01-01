@@ -18,8 +18,9 @@ type Section = {
 /** 记录保留的选项来自哪一段，以及各个锚点后面待替换的加载行。null 表示列表开头。 */
 function sectionSources(layout: MenuLayout, previous: Section[]) {
 	const owners = new Map<Key, Section | undefined>()
-	for (const { option } of layout.cells) owners.set(option.key, undefined)
 	const loadingAfter = new Map<Key | null, Section>()
+	if (!previous.length) return { owners, loadingAfter }
+	for (const { option } of layout.cells) owners.set(option.key, undefined)
 	let anchor: Key | null = null
 	let retainedLoading = false
 	for (const part of previous) {

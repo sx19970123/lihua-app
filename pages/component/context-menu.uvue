@@ -148,13 +148,13 @@
 		}
 		const complete = item.watched === item.total
 		return [
-			{ key: 'favorite', label: '收藏', icon: 'star', checked: item.favorite, closeOnSelect: false },
+			{ key: 'favorite', label: '收藏', icon: 'star', checked: item.favorite, closeOnSelect: false, divider: true },
 			{ key: 'remind', label: '更新提醒', icon: 'bell', checked: item.remind, closeOnSelect: false, divider: true },
-			{ key: 'undo', label: '撤回一集', icon: 'minus', disabled: item.watched === 0 },
+			{ key: 'undo', label: '撤回一集', icon: 'minus', disabled: item.watched === 0, divider: true },
 			{
-				key: 'progress', label: '调整进度', icon: 'list',
+				key: 'progress', label: '调整进度', icon: 'list', divider: true,
 				children: loadedEpisodes.value !== item.title ? pending : Array.from({ length: item.total }, (_, index) => ({
-					key: index + 1, label: '看到第 ' + (index + 1) + ' 集', checked: item.watched === index + 1
+					key: index + 1, label: '看到第 ' + (index + 1) + ' 集', checked: item.watched === index + 1, divider: true
 				}))
 			},
 			{ key: 'finish', label: complete ? '重新追番' : '标记看完', icon: complete ? 'refresh' : 'check-circle' }

@@ -14,17 +14,17 @@
 						<mio-checkbox v-model:checked="expanded" label="展开纪要" size="small"
 							:disabled="pending !== null || !hasMinutes" @change="message = ''" />
 					</template>
-					<mio-swipe-action v-for="(row, index) in rows" :key="row.id" :ref="node => setRowRef(row.id, node)"
+					<mio-swipe-action v-for="row in rows" :key="row.id" :ref="node => setRowRef(row.id, node)"
 						:root-class="markRows ? 'swipe-demo-mark' : undefined" :root-style="tintRows ? rowTint : undefined"
 						:actions="row.actions" :loading="pending === row.id"
 						:disabled="swipeDisabled || (pending !== null && pending !== row.id)"
-						:divider="index === rows.length - 1 ? false : override ? true : undefined"
+						:divider="override ? true : undefined"
 						:motion="override ? 'full' : undefined" @action="action => onAction(row, action)">
-						<mio-list-item :divider="false" :title="row.title"
+						<mio-list-item :title="row.title"
 							:description="expanded && row.detail ? row.detail : row.description"
 							:align="expanded && row.detail ? 'top' : 'center'"
 							:icon="row.done ? 'check-circle' : row.starred ? 'star-filled' : row.icon"
-							:value="row.done ? '已完成' : row.time" hover @click="showRow(row)">
+							:value="row.done ? '已完成' : row.time" @click="showRow(row)">
 							<template v-if="row.reminder" #action>
 								<mio-switch v-model="notify" :disabled="pending === row.id" />
 							</template>

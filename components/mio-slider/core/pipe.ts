@@ -3,7 +3,7 @@ import type { FollowDriver } from '@/shared/mio/motion/gesture/follow'
 import { linkFollow } from '@/shared/mio/motion/scene/scene-plan'
 import { batchValues } from '@/shared/mio/motion/scene/value-batch'
 import { bindValuePipe, type PipeNodes } from '@/shared/mio/track/pipe'
-import { VALUE_PUSH_SPEED, VALUE_SNAP_AT, valuePitch, type ValueEnd, type createTrackValueLayout } from '@/shared/mio/track/readout'
+import { VALUE_PUSH_SPEED, VALUE_SNAP_AT, type ValueEnd, type createTrackValueLayout } from '@/shared/mio/track/readout'
 import { VALUE_SNAP_MS } from '@/shared/mio/track/readout-motion'
 import { MIO_GAP_SM } from '@/utils/mio/tokens'
 
@@ -26,11 +26,19 @@ export function linkSliderPipe(fx: Motion, nodes: PipeNodes, options: SliderPipe
 	const push = travel / VALUE_PUSH_SPEED
 	const snap = reach - VALUE_SNAP_AT * push
 	const point = fx.value(position)
-	const count = fx.value(label.cells.length)
+	// 进位预留的空字位放到一个读数宽度之外，不占用相邻字的收缩范围。
+	function positionOf(cell?: PipeLabel['cells'][number]) {
+		return cell?.offset ?? 2 * label.span
+	}
+	let layout = label.cells
+	const offsets = Array.from({ length: nodes.cells.length / 4 }, (_, i) => fx.value(positionOf(label.cells[i])))
 	let end = side === 'end'
 	const lane = fx.value(end ? 1 : 0)
-	const unlink = linkFollow(driver, point)
+	// 两端接触区之间的坐标对文字等价。仅合并脚本读数输入，手势仍保留原始位置和速度。
+	const unlink = driver.id || !driver.observe ? linkFollow(driver, point)
+		: driver.observe(px => point.set(px >= reach && px <= length - reach ? reach : px))
 
+	/** 从吸附点交接到另一端，允许快速折返时由触点接管。 */
 	function transfer(toEnd: boolean) {
 		if (toEnd === end) return
 		end = toEnd
@@ -47,11 +55,7 @@ export function linkSliderPipe(fx: Motion, nodes: PipeNodes, options: SliderPipe
 			const left = point.map([snap, reach], [VALUE_SNAP_AT, 0])
 			const right = point.map([length - reach, length - snap], [1, 1 - VALUE_SNAP_AT])
 			const progress = s.when(lane.eq(0), left, s.when(lane.eq(1), right, lane))
-			// 99 → 100 可能同时改变字距和挤压中心。一次更新字数即可保留当前吸附进度。
-			const sizes = Array.from({ length: nodes.cells.length / 4 }, (_, i) => i + 1)
-			const pitch = count.map(sizes, sizes.map(n => valuePitch(label.width, label.font, n)))
-			const center = count.sub(1).mul(0.5)
-			bindValuePipe(s, nodes, { progress, center, pitch, label, gap: MIO_GAP_SM, extent: 0, vertical })
+			bindValuePipe(s, nodes, { progress, offsets, label, gap: MIO_GAP_SM, extent: 0, vertical })
 			s.on(point.lte(snap), 'enter', () => transfer(true))
 			s.on(point.gte(length - snap), 'enter', () => transfer(false))
 			// 极速折返越过整条轨道，碰到另一侧时立即把尚未走完的吸附交还给触点。
@@ -63,7 +67,14 @@ export function linkSliderPipe(fx: Motion, nodes: PipeNodes, options: SliderPipe
 			throw new Error(scene.reason ?? '跟手联动不可用')
 		}
 		return {
-			resize(size: number) { count.set(size) },
+			resize(cells: PipeLabel['cells']) {
+				// 同位数换字跳过场景提交，字宽或位数变化时一次同步两端。
+				if (cells.length === layout.length && cells.every((cell, i) => positionOf(cell) === positionOf(layout[i]))) return
+				layout = cells
+				batchValues(fx, () => {
+					offsets.forEach((offset, i) => offset.set(positionOf(cells[i])))
+				})
+			},
 			dispose() {
 				unlink()
 				scene.dispose()

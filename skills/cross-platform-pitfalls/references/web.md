@@ -2,6 +2,12 @@
 
 区分开发版、发行构建、浏览器和渲染器。iPhone Safari 走这里。App 内的原生手势见 [iOS](ios.md) 或 [Android](android.md)。
 
+## 固定行距菜单在 3 倍屏上逐行偏移
+
+2027-01-01，HBuilderV 5.41.2026122701-alpha 独立安装包，macOS 无头 Edge 模拟 3 倍屏。Web VDOM 和 Vapor 下，52px 行距拆成内容和 2/3px 轨道后，实测分别为 51.328125px 和 0.65625px。每条线少 1/64px，80 行连续分隔时末行起点比滑选坐标提前 1.234375px。
+
+[MenuRows](../../../components/mio-menu/parts/menu-rows.uvue) 保留完整行高，用同一线高的负下外边距抵消轨道占位。两种渲染器复测 80 行总高 4160px，末行起点 4108px。移动浏览器和 App 真机待测。
+
 ## 列表换序后分隔线缩进仍跟随旧行
 
 2027-01-01，HBuilderX 5.41 隔离工程，Chrome 无头触摸仿真。Web VDOM 和 Vapor 将默认插槽中带稳定键的三行反转后，内容已移动，第二条线仍沿用旧末行的 0px 缩进。仅依赖 List 的更新回调会漏掉插槽独立换序。

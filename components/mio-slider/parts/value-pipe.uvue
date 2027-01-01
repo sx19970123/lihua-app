@@ -38,7 +38,7 @@
 	const ready = ref(false)
 	const inks = computed(() => [valueInk(props.startColor, 0), valueInk(props.startColor, 1),
 		valueInk(props.endColor, 0), valueInk(props.endColor, 1)])
-	const capacity = computed(() => props.pipe.label.cells.length <= 4 ? 4 : 8)
+	const capacity = computed(() => props.pipe.label.capacity)
 	// 读数跨越两位数和三位数时保留同一批文字节点。
 	const slots = computed<{ left: string, width: string }[]>(previous => {
 		const glyphs = props.pipe.label.cells
@@ -95,8 +95,8 @@
 	})
 	watch(() => props.active, active => active ? connect() : disconnect())
 	// Vapor 在移除条件插槽前可能先清空绑定，旧联动不再接收字位变化。
-	watch(() => props.pipe?.label.cells.length, count => {
-		if (alive && count != null) link?.resize(count)
+	watch(() => props.pipe?.label.cells, glyphs => {
+		if (alive && glyphs) link?.resize(glyphs)
 	}, { flush: 'post' })
 	onBeforeUnmount(() => {
 		alive = false

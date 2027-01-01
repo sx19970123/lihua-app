@@ -5,7 +5,8 @@ import type { SwipeState } from '../swipe-context'
 
 /** 整行位移和确认进度共用 Motion 采样，手势直接提交当前距离。 */
 export function createSwipeMotion(state: SwipeState) {
-	const track = createNumberTrack()
+	// 纯跟手和必要动效不需要轨道，首次播放回位或确认时再创建。
+	let track: ReturnType<typeof createNumberTrack> | undefined
 	let finish: (() => void) | undefined
 	let phase = 0
 
@@ -23,7 +24,7 @@ export function createSwipeMotion(state: SwipeState) {
 
 	/** 接管时从当前呈现位置继续，旧目标不再发完成通知。 */
 	function stop() {
-		track.cancel()
+		track?.cancel()
 		finish = undefined
 	}
 
@@ -55,6 +56,7 @@ export function createSwipeMotion(state: SwipeState) {
 		}
 		if (state.essential.value || (distance === 0 && start === toPhase)) return complete()
 		finish = complete
+		track ??= createNumberTrack()
 		track.tween(0, 1, spring ? 340 : 260, progress => {
 			const u = x === 0 ? Math.min(1, progress) : progress
 			draw(from + distance * u, start + (toPhase - start) * u)

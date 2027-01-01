@@ -26,12 +26,15 @@ export function useListCells(lines: Map<UniElement | ListLine, ListLine>,
 			line.index = index
 			line.first = index === 0
 			line.last = index === next.length - 1
+			const above = next[index - 1]?.bottom
+			if (line.above !== above) line.above = above
 		})
 		for (const line of previous) {
 			if (line && line.index != null && next[line.index] !== line) {
 				line.index = undefined
 				line.first = false
 				line.last = false
+				line.above = undefined
 			}
 		}
 		order.value = next
@@ -52,7 +55,7 @@ export function useListCells(lines: Map<UniElement | ListLine, ListLine>,
 		const byId = new Map(entries.map(line => [line.id, line] as const))
 		if (entries.length !== order.value.length || order.value.some(line => !byId.has(line?.id))) apply(entries)
 		const query = uni.createSelectorQuery().in(weixinScope(owner))
-		query.selectAll('.mio-list-content >>> .mio-list-item').fields({ dataset: true }, null)
+		query.selectAll('.mio-list-content >>> .mio-list-anchor').fields({ dataset: true }, null)
 		query.exec(result => {
 			if (id !== revision) return
 			const next: Order = []

@@ -50,6 +50,7 @@ function createState(props: MioSwipeActionProps, emit: SwipeEmit, page: SwipePag
 	return {
 		props, emit, page, ...preferences, buttons, layout, width, surface, armed, confirmation, confirmWidth,
 		submitted, removing, visibleSide, press, pressedButton,
+		cancelRowPress: undefined as (() => void) | undefined,
 		currentX: 0, target: null as Side | null, dragTouchId: null as number | null,
 		disposed: false, tapBlocked: false, boundButtons: null as SwipeButton[] | null,
 		/** 换源后到模板提交前，旧触点不能命中新操作。 */

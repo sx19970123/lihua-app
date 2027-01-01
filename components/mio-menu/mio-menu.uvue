@@ -9,13 +9,13 @@
 			<template v-for="part in sections" :key="part.key">
 				<mio-collapse v-if="part.kind !== 'plain'" :content-height="part.height"
 					:reveal-key="part.kind" :max-reveal-height="part.maxRevealHeight"
-					:motion="presentation.motion" :duration="part.animate ? props.reveal?.duration : 0"
-					:stiffness="props.reveal?.stiffness" :damping="props.reveal?.damping" :velocity="props.reveal?.velocity"
+					:motion="presentation.motion" :duration="part.animate ? reveal.duration : 0"
+					:stiffness="reveal.stiffness" :damping="reveal.damping" :velocity="props.reveal?.velocity"
 					@resize-frame="onResizeFrame(part.key, $event)">
-					<menu-rows :rows="part.rows" :active-index="activeIndex" :scrollable="scrollable" :interactive="interactive" :paused="hidden"
+					<menu-rows :rows="part.rows" :hover="rowHover" :paused="hidden"
 						@press="onTouchStart" @mouse="onMouseDown" @tap-item="onClick" />
 				</mio-collapse>
-				<menu-rows v-else :rows="part.rows" :active-index="activeIndex" :scrollable="scrollable" :interactive="interactive"
+				<menu-rows v-else :rows="part.rows" :hover="rowHover"
 					@press="onTouchStart" @mouse="onMouseDown" @tap-item="onClick" />
 			</template>
 		</view>
@@ -30,10 +30,12 @@
 	import { POPOVER_REFRESH_KEY } from '@/shared/mio/popover/menu'
 	import { RESIZE_TRANSITION_NOTIFY, type ResizeTransitionNotify } from '@/components/mio-resize-transition/types'
 	// #endif
+	import { CELL_REVEAL, defaultCellFeedback } from '@/shared/mio/cell/index'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import { MIO_LIST } from '@/shared/mio/list-context'
 	import { usePageHidden } from '@/shared/mio/page-hidden'
 	import { normalizeStyleObject } from '@/utils/mio/components/style'
-	import { createMenuGesture } from './core/menu-gesture'
+	import { createMenuGesture, MENU_HIGHLIGHT } from './core/menu-gesture'
 	import { useMenuSections } from './core/menu-sections'
 	import { useMenuWidth } from './core/menu-width'
 	import { createMenuNavigation } from './core/navigation'
@@ -49,11 +51,20 @@
 		/** 进入任意一级子菜单时传出对应入口，便于页面按需加载。 */
 		(e: 'expand', option: MioMenuOption): void
 	}>()
+	// 嵌在列表里的菜单独立排版，选项和返回行不登记到外层 List。
+	provide(MIO_LIST, null)
 	const list = ref<UniElement | null>(null)
 	const host = inject<PopoverMenuHost<MioMenuOption> | null>(POPOVER_MENU_KEY, null)
 	const menuWidth = useMenuWidth(list, host?.width)
 	const { width } = menuWidth
 	const config = useMioComponentConfig('menu')
+	const collapse = useMioComponentConfig('collapse')
+	// 只为未配置的字段补上行展开参数，子菜单继续接收原始 reveal。
+	const reveal = computed(() => ({
+		duration: props.reveal?.duration ?? collapse.get('duration') ?? CELL_REVEAL.duration,
+		stiffness: props.reveal?.stiffness ?? collapse.get('stiffness') ?? CELL_REVEAL.stiffness,
+		damping: props.reveal?.damping ?? collapse.get('damping') ?? CELL_REVEAL.damping
+	}))
 	const presentation = computed(() => ({ motion: props.motion ?? config.get('motion'), reveal: props.reveal }))
 	const { model, parent, depth, back, activate } = createMenuNavigation(props, list, width, host,
 		option => emit('select', option), option => emit('expand', option), presentation)
@@ -77,7 +88,7 @@
 	const scrollable = usePopoverScrollable()
 	const ready = usePopoverInteractive()
 	const interactive = computed(() => !hidden.value && ready.value)
-	const horizontal = computed(() => !hidden.value && model.value.rows.some(row => row.horizontal))
+	const horizontal = computed(() => !hidden.value && model.value.horizontal)
 	menuWidth.observe(horizontal, menuLayout, interactive, host?.widthLimit)
 	// 不同层可以复用选项键，等列数的横排也可能改变列宽。
 	const hitArea = computed(() => ({
@@ -86,6 +97,18 @@
 	// 揭示中仅响应实际露出的行，稳定后再按完整列表坐标滑选。
 	const gesture = createMenuGesture(model, list, scrollable, interactive, activate, hitArea, revealing)
 	const { activeIndex, tapOnly, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onMouseDown, onClick } = gesture
+	// Android 滚动菜单由 ListItem 播放波纹，按住普通行时无需刷新菜单段。
+	const rowHover = computed(() => defaultCellFeedback() === 'keep' && scrollable.value && interactive.value)
+	const activeShortcut = computed(() => {
+		if (activeIndex.value < 0) return -1
+		const cell = model.value.cells[activeIndex.value]
+		return cell && model.value.rows[cell.rowIndex].horizontal ? cell.index : -1
+	})
+	const activeRow = computed(() => {
+		if (rowHover.value || activeIndex.value < 0 || activeShortcut.value >= 0) return -1
+		return model.value.cells[activeIndex.value]?.rowIndex ?? -1
+	})
+	provide(MENU_HIGHLIGHT, { row: activeRow, shortcut: activeShortcut })
 
 	// 只有根菜单接续卡片的首指。
 	const bindSlide = inject<BindPopoverSlide | null>(POPOVER_SLIDE_KEY, null)

@@ -33,7 +33,7 @@ export interface MioSwipeActionProps {
 	actions: SwipeAction[]
 	/** 禁止手势、打开和操作按钮。 */
 	disabled?: boolean
-	/** 行底分隔线，默认开启。末行可显式关闭。 */
+	/** 行底分隔线，默认开启。普通 List 统一绘制并自动省略末行底线。 */
 	divider?: boolean
 	/** 冻结当前操作并显示加载提示，解除后收起。 */
 	loading?: boolean
@@ -41,7 +41,7 @@ export interface MioSwipeActionProps {
 	motion?: MioMotion
 	/** 首次越过全滑触发距离时轻震一次。 */
 	haptic?: boolean
-	/** 包住内容、两侧操作区与分隔线的整行外壳。 */
+	/** 包住内容和两侧操作区的整行外壳。 */
 	rootClass?: string
 	/** 与 rootClass 作用于同一层。 */
 	rootStyle?: StyleValue

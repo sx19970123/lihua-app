@@ -1,12 +1,14 @@
 <template>
-	<view class="mio-menu-rows">
-		<view v-for="row in props.rows" :key="row.key" class="mio-menu-row" :style="{ height: row.height + 'px' }">
+	<CellGroup :count="count" :dividers="dividers" :thickness="hasDivider ? thickness : 0"
+		:active-index="localRow" :root-style="{ flexShrink: 0 }">
+		<view v-for="(row, i) in props.rows" :key="row.key" class="mio-menu-row"
+			:style="{ height: row.height + 'px', marginBottom: row.divider ? offset : '0px' }">
 			<view v-for="cell in row.cells" :key="cell.option.key" class="mio-menu-cell"
-				:class="{ 'mio-menu-active': !row.horizontal && props.activeIndex === cell.index && !cell.option.disabled, 'mio-menu-disabled': cell.option.disabled && !cell.option.loading }"
+				:style="row.divider && !row.horizontal && !cell.option.loading ? feedbackInset : undefined"
+				:class="{ 'mio-menu-active': localRow === i, 'mio-menu-clip': props.hover && row.divider && !row.horizontal,
+					'mio-menu-disabled': cell.option.disabled && !cell.option.loading }"
 				@touchstart="emit('press', $event, cell.index)" @mousedown="emit('mouse', $event, cell.index)">
-				<view v-if="row.horizontal" class="mio-menu-shortcut"
-					@touchstart="pressShortcut($event, cell)" @touchmove="move" @touchend="end" @touchcancel="cancelTouch"
-					@click="emit('tapItem', cell.index)">
+				<view v-if="row.horizontal" class="mio-menu-shortcut" @click="emit('tapItem', cell.index)">
 					<view class="mio-menu-shortcut-chip" :class="shortcutClass(cell)">
 						<mio-icon v-if="cell.option.icon" :name="cell.option.icon" class="mio-menu-shortcut-icon"
 							:class="cell.option.danger ? 'mio-c-danger' : 'mio-c-emphasis'" />
@@ -21,7 +23,7 @@
 					<text class="mio-menu-loading-label mio-t-lg mio-c-secondary mio-menu-ellipsis">{{ cell.option.label || '正在加载…' }}</text>
 				</view>
 				<mio-list-item v-else :icon="cell.option.danger ? '' : cell.option.icon" :arrow="cell.branch"
-					:divider="false" :hover="props.interactive && props.scrollable && !cell.option.disabled"
+					:divider="false" :hover="props.hover && !cell.option.disabled"
 					@click="emit('tapItem', cell.index)">
 					<template #title>
 						<!-- #ifdef MP-WEIXIN -->
@@ -42,27 +44,23 @@
 					</template>
 				</mio-list-item>
 			</view>
-			<view v-if="row.divider" class="mio-menu-divider">
-				<mio-divider type="solid" no-margin hairline />
-			</view>
 		</view>
-	</view>
+		<view v-if="trailing" class="mio-menu-boundary" />
+	</CellGroup>
 </template>
 
 <script setup lang="ts">
 	import { MIO_ICON_SIZE, MIO_ICON_XL } from '@/utils/mio/tokens'
-	import { usePressFeedback } from '@/utils/mio/components/press-feedback'
+	import CellGroup from '@/shared/mio/cell/cell-group.uvue'
+	import { cellDividerHeight } from '@/shared/mio/cell/index'
+	import { MENU_HIGHLIGHT } from '../core/menu-gesture'
 	import type { MenuRow } from '../core/layout'
 
 	const props = defineProps<{
 		/** 显示顺序和尺寸与滑选命中共用。 */
 		rows: MenuRow[]
-		/** 当前手指所在的可选项。 */
-		activeIndex: number
-		/** 有滚动空间时仅提供轻点反馈。 */
-		scrollable: boolean
-		/** 仅顶层且已落定的菜单可以响应。 */
-		interactive: boolean
+		/** 滚动菜单沿用 Android 原生波纹。 */
+		hover: boolean
 		/** 页面隐藏时停止加载指示器。 */
 		paused?: boolean
 	}>()
@@ -75,10 +73,26 @@
 		(e: 'tapItem', index: number): void
 	}>()
 
-	const pressedKey = ref<string | number | null>(null)
-	const { start, pressed, move, end, cancelTouch } = usePressFeedback({
-		singleTouch: true,
-		disabled: () => !props.scrollable || !props.interactive
+	// 行距保持整数。用与轨道等大的负外距抵消占位，避免 Web 分别截断行高和线高后逐行累积误差。
+	const thickness = computed(() => cellDividerHeight())
+	const offset = computed(() => -thickness.value + 'px')
+	const feedbackInset = computed(() => ({ marginBottom: thickness.value + 'px' }))
+	// 勾选或改文案时可能重建整段数据，分隔位置不变时复用原轨道。无线的段不读取屏幕倍率。
+	const dividers = computed<boolean[]>(previous => {
+		const rows = props.rows
+		if (previous?.length === rows.length && rows.every((row, i) => row.divider === previous[i])) return previous
+		return rows.map(row => row.divider)
+	})
+	const hasDivider = computed(() => dividers.value.includes(true))
+	// 跨段的线跟随前段裁切。零高末行代表下一段首行，让两边按下时都能更新同一条线。
+	const trailing = computed(() => dividers.value[props.rows.length - 1])
+	const count = computed(() => props.rows.length + (trailing.value ? 1 : 0))
+	const highlight = inject(MENU_HIGHLIGHT, null)
+	const localRow = computed(() => {
+		const row = highlight?.row.value ?? -1
+		if (row < 0 || !props.rows.length) return -1
+		const index = row - props.rows[0].cells[0].rowIndex
+		return index >= 0 && index < count.value ? index : -1
 	})
 
 	type MenuCell = MenuRow['cells'][number]
@@ -86,14 +100,9 @@
 	/** 每格独立显示选中底色，按压和滑选只改变当前格的深浅。 */
 	function shortcutClass(cell: MenuCell) {
 		const { option, index } = cell
-		const active = !option.disabled && (props.activeIndex === index || (pressed.value && pressedKey.value === option.key))
+		const active = !option.disabled && highlight?.shortcut.value === index
 		if (option.checked) return active ? 'mio-menu-checked-active' : 'mio-menu-checked'
 		return active ? 'mio-menu-active' : ''
-	}
-
-	/** 仅滚动模式使用按下反馈，短菜单由滑选状态持续高亮。 */
-	function pressShortcut(event: UniTouchEvent, cell: MenuCell) {
-		if (!cell.option.disabled && start(event)) pressedKey.value = cell.option.key
 	}
 </script>
 
@@ -101,17 +110,23 @@
 	@import '@/styles/mio/overflow-visible.scss';
 	@import '@/styles/mio/typography.scss';
 
-	.mio-menu-rows {
-		flex-shrink: 0;
-	}
 	.mio-menu-row {
-		position: relative;
+		width: 100%;
 		flex-direction: row;
-		flex-shrink: 0;
+		overflow: visible;
+	}
+	.mio-menu-boundary {
+		height: 0;
+		pointer-events: none;
 	}
 	.mio-menu-cell {
 		flex: 1;
 		min-width: 0;
+		overflow: visible;
+	}
+	/* 只有 Android 原生波纹需要裁在分割线之内。 */
+	.mio-menu-clip {
+		overflow: hidden;
 	}
 	/* 加载行与带图标的选项、返回行共用图标列和文字起点。 */
 	.mio-menu-loading-row {
@@ -186,12 +201,5 @@
 	}
 	.mio-menu-disabled {
 		opacity: var(--mio-active-opacity);
-	}
-	.mio-menu-divider {
-		position: absolute;
-		bottom: 0;
-		left: var(--mio-gap-lg);
-		right: var(--mio-gap-lg);
-		pointer-events: none;
 	}
 </style>
