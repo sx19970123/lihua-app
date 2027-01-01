@@ -33,6 +33,8 @@ export interface MioListItemProps {
 	hover?: boolean
 	/** 必要动效下保留即时按压底色。 */
 	motion?: MioGlobalConfig['motion']
+	/** 展开 #expand 插槽，默认收起。点击和展开状态由调用方管理。 */
+	expanded?: boolean
 	/** 行顶分隔线。组内首行默认隐藏，其他行默认开启。 */
 	divider?: boolean
 	/** 分隔线左端距行左侧的距离（px），默认与标题对齐。 */

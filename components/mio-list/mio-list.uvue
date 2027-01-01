@@ -9,8 +9,7 @@
 		<view ref="content" class="mio-list-content"
 			:class="[appearance, overflowVisible ? 'mio-overflow-visible' : 'mio-list-clipped', virtual && !fixedHeight ? 'mio-list-fill' : '', props.rootClass]"
 			:style="resolvedRootStyle">
-			<slot v-if="!dataMode" />
-			<list-view v-else-if="virtual" ref="viewport" class="mio-list-viewport" direction="vertical"
+			<list-view v-if="virtual" ref="viewport" class="mio-list-viewport" direction="vertical"
 				:class="{ 'mio-list-rounded-viewport': variant === 'card' }"
 				<!-- #ifdef WEB -->
 				:style="contentStyle"
@@ -63,22 +62,26 @@
 				</list-item>
 				<!-- #endif -->
 			</list-view>
-			<slot v-else-if="!rows.length" name="empty" />
-			<template v-else v-for="cell in rows"
-				<!-- #ifdef MP-WEIXIN -->
-				:key="cell.index"
-				<!-- #endif -->
-				<!-- #ifndef MP-WEIXIN -->
-				:key="cell.key"
-				<!-- #endif -->
-			>
-				<slot name="item" :item="cell.item" :index="cell.index">
-					<view class="mio-list-label">
-						<view v-if="cell.index > 0 && labelLine" class="mio-row-line" :class="labelColor" :style="labelLine" />
-						<text class="mio-list-text mio-t-lg mio-c-emphasis">{{ listLabel(cell.item) }}</text>
-					</view>
-				</slot>
-			</template>
+			<slot v-else-if="dataMode && !rows.length" name="empty" />
+			<CellGroup v-else ref="grid" root-class="mio-overflow-visible" :count="cellCount" :dividers="cellDividers"
+				:active-index="activeIndex" :fill-class="activeClass" :end-inset="variant === 'plain' ? 0 : MIO_GAP_LG"
+				:inset="labelInset" :thickness="labels && !labelLine ? 0 : undefined">
+				<slot v-if="!dataMode" />
+				<template v-else v-for="cell in rows"
+					<!-- #ifdef MP-WEIXIN -->
+					:key="cell.index"
+					<!-- #endif -->
+					<!-- #ifndef MP-WEIXIN -->
+					:key="cell.key"
+					<!-- #endif -->
+				>
+					<slot name="item" :item="cell.item" :index="cell.index">
+						<view class="mio-list-label">
+							<text class="mio-list-text mio-t-lg mio-c-emphasis">{{ listLabel(cell.item) }}</text>
+						</view>
+					</slot>
+				</template>
+			</CellGroup>
 			<!-- #ifdef WEB -->
 			<view v-if="canRefresh && !nativeHeader" class="mio-list-refresher" :style="headerStyle">
 				<RefreshHeader :read="readHeader" />
@@ -97,6 +100,7 @@
 	import { MIO_GAP_LG, MIO_RADIUS } from '@/utils/mio/tokens'
 	import { useMioTheme } from '@/utils/mio/theme'
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
+	import CellGroup from '@/shared/mio/cell/cell-group.uvue'
 	import { MIO_LIST } from '@/shared/mio/list-context'
 	import RefreshHeader from '@/shared/mio/refresh-header.uvue'
 	import { REFRESH_HEADER_HEIGHT, REFRESH_THRESHOLD } from '@/shared/mio/refresh-feedback'
@@ -143,10 +147,13 @@
 	// 默认只读行共享一份分隔线样式，不创建交互行及其手势监听。
 	const itemConfig = useMioComponentConfig('listItem')
 	const labelColor = computed(() => rowLineColor(useMioTheme().isDark, background.value))
+	const labelInset = computed(() => {
+		const inset = itemConfig.get('dividerInset')
+		return inset != null && Number.isFinite(inset) && inset >= 0 ? inset : MIO_GAP_LG
+	})
 	const labelLine = computed(() => {
 		if (itemConfig.get('divider') === false) return
-		const inset = itemConfig.get('dividerInset')
-		const left = inset != null && Number.isFinite(inset) && inset >= 0 ? inset : MIO_GAP_LG
+		const left = labelInset.value
 		return { top: '0px', left: left + 'px', right: (variant.value === 'plain' ? 0 : MIO_GAP_LG) + 'px' }
 	})
 	const fixedHeight = computed(() => resolvedRootStyle.value.height != null)
@@ -163,11 +170,15 @@
 		range, probe
 		// #endif
 	} = useListViewport(props, virtual, rows, resolvedRootStyle)
-	const { content, group } = useListDividers({
+	const { content, group, layout } = useListDividers({
 		variant, background, dataMode, virtual, prefix, sourceKey: () => props.sourceKey,
 		getRows: () => virtual.value ? cells.value : rows.value
 	})
 	provide(MIO_LIST, group)
+	const { grid, activeIndex, activeClass } = layout
+	const labels = computed(() => dataMode.value && !slots.item)
+	const cellCount = computed(() => labels.value ? rows.value.length : layout.order.value.length)
+	const cellDividers = computed(() => labels.value ? undefined : layout.dividers.value)
 
 	/** 先更新渲染窗口，再通知页面。 */
 	function handleScroll(event: UniScrollEvent) {

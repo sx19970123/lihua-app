@@ -24,6 +24,8 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 
 ### 组合与视觉迁移
 
+库内开发列表、菜单和侧滑行时，可参考 [CellGroup 与 PressCell 的接入约定](./mio-cell.md)。
+
 [通知设置示例](../pages/index/index.uvue) 演示了同级分组、表单内的局部操作和页面主操作。设计与验收方法见 [Mio 设计语言](../skills/mio-design/SKILL.md)。
 
 - 默认输入框圆角由 20px 调整为 8px，与 20px 卡片和 12px 内距配合。独立胶囊表单仍用 `shape="round"`。需要保留原有 20px 外观时，可给普通输入框传 `root-style="border-radius:20px"`。
@@ -294,11 +296,26 @@ Mio UI 统一免费发布，包含普通实现、原生增强、玻璃效果和�
 - **行操作**　`#value` 用于展示，`#action` 放开关、按钮等独立操作，点击该区不会再触发行点击。`:hover="false"` 只关反馈，`disabled` 同时关闭整行点击。插槽控件自己的禁用状态由调用方传入。滚动、折返、多指和取消手势不提交行操作。
 - **开关回弹**　组标题右侧的 `#extra` 和行内的 `#action` 都允许控件向左右伸出插槽。行右侧默认留出 16px，自绘开关的轨道最多外拉 6px。紧凑行若贴着虚拟视口或开启裁切的外层容器，需在容器内给开关留出回弹空间。
 - **整行长按**　在 `mio-list` 中用一个 `mio-popover-trigger` 包住一个 `mio-list-item`。默认由触发器提供按压反馈，行的 `hover` 仍可显式开启。完整写法见[长按菜单](#长按菜单)。
-- **分隔线**　普通单行默认 52px，内容可以撑高。List 自动隐藏组内首行顶线，其他行由 ListItem 从标题起点绘制 0.5px 顶线。行上显式传 `:divider="true"` 可显示首线，传 `:divider="false"` 可隐藏该行顶线。`:divider-inset="0"` 让线从左缘开始。组外的 ListItem 默认显示自己的顶线。
-- **按压反馈**　高亮限于本行，保留分隔线和分组圆角。Web 上鼠标、笔或手指松开、移出或取消时立即撤销高亮。Android 保留原生和自绘波纹，波纹不可用时回退到普通按压底色。点击或拖动 `#action` 中的控件不会触发行按压。
+- **分隔线**　普通单行默认 52px，内容可以撑高。普通列表使用 [CellGroup](./mio-cell.md) 在相邻行之间独立绘制分隔线，线高按 0.5px 对齐到物理像素，计入组高。默认从下一行标题起点开始，首行上方留空。行上显式传 `:divider="true"` 可显示首线，传 `:divider="false"` 可隐藏该行顶线。`:divider-inset="0"` 让线从左缘开始。组外的 ListItem 默认显示自己的顶线。
+- **按压反馈**　普通列表默认居中融合，高亮向上下各填相邻分隔线的一半，奇数个物理像素时上方多填一个。按压前后行距保持不变。Android App 保留分隔线，波纹限于内容行。虚拟列表继续使用原有行内顶线。Web 上鼠标、笔或手指松开、移出或取消时立即撤销高亮。Android 保留原生和自绘波纹，波纹不可用时回退到普通按压底色。点击或拖动 `#action` 中的控件不会触发行按压。
 - **内容裁切**　默认允许行内控件和预览阴影越出分组边界。给 `mio-list-item` 设置 `root-class` 或自定义圆角时，`#action` 和 `#value` 里的控件仍可伸出边缘回弹。需要连同内容一起裁切时用 `<mio-list :overflow-visible="false">`。虚拟列表仍由滚动视口裁切。
 - **按压圆角**　`card` 首行的按压底色和波纹沿上圆角绘制，末行沿下圆角绘制，单行保留四角。用列表 `root-style` 的 `borderRadius` 统一调整分组圆角，或用行的 `root-style` 单独设置。
 - **配置**　[应用或局部配置](#应用与局部配置)可指定 `list.variant`、`list.overflowVisible` 和 `listItem.hover`、`divider`、`dividerInset`、`motion`。Android 在 `motion="essential"` 下只显示按压底色。显式 `false` 和 `0` 优先，撤掉后恢复继承。
+
+#### 展开行
+
+用 `#expand` 放摘要下方的整行详情，`expanded` 默认关闭。展开状态由调用方管理，列表循环时请按稳定键记录。插槽保持挂载，只切换 `expanded`，以便收起和中途折返时继续播放动画。
+
+```vue
+<mio-list-item title="个人简介" arrow :arrow-direction="expanded ? 'up' : 'down'"
+    :expanded="expanded" @click="expanded = !expanded">
+    <template #expand>
+        <text class="mio-t-lg mio-c-tertiary">用照片记录下班路上的风景。</text>
+    </template>
+</mio-list-item>
+```
+
+展开和收起默认使用 288ms 的 Collapse 动画，必要动效或系统减少动态效果时直接切换。省略 `#expand` 的行不创建折叠容器。普通内容换行仍然自然撑高。
 
 #### 动态高度虚拟滚动
 

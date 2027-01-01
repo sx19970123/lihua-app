@@ -1,0 +1,80 @@
+<template>
+	<view class="grid-sample">
+		<CellGroup ref="group" card :count="count" :active-index="activeIndex" :fill-class="activeClass"
+			:thickness="thickness" :inset="inset" :mode="mode">
+			<PressCell v-for="(row, index) in rows" :key="row.key"
+				<!-- #ifdef WEB -->
+				<!-- #ifndef VUE3-VAPOR -->
+				v-memo="[row, index, index === count - 1, expanded === row.key]"
+				<!-- #endif -->
+				<!-- #endif -->
+				:first="index === 0" :last="index === count - 1"
+				@highlight="highlight(index, $event)" @select="emit('select', row.key)">
+				<mio-list-item :title="row.label" :icon="row.icon" :divider="false" :hover="false"
+					:description="expanded === row.key ? detail : row.note" arrow
+					:arrow-direction="expanded === row.key ? 'up' : 'down'" />
+			</PressCell>
+			<mio-popover-trigger v-if="preview" :popover="popover" value="preview" :root-style="{ zIndex: 1 }">
+				<!-- 不透明底色与内容一起缩放，阴影留在卡片外。 -->
+				<view class="grid-preview-card">
+					<PressCell @highlight="highlight(rows.length, $event)">
+						<mio-list-item title="长按预览" icon="eye" :divider="false" :hover="false" arrow />
+					</PressCell>
+				</view>
+			</mio-popover-trigger>
+		</CellGroup>
+		<text class="grid-caption mio-t-sm mio-c-tertiary">{{ activity }}</text>
+		<mio-popover :controller="popover">
+			<template #preview>
+				<view class="grid-preview-card">
+					<mio-list-item title="长按预览" icon="eye" :divider="false" :hover="false" arrow />
+				</view>
+			</template>
+			<template #default><text class="grid-preview mio-t-base mio-c-emphasis">松开或关闭预览后，检查列表底部的分割线。</text></template>
+		</mio-popover>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import CellGroup from '@/shared/mio/cell/cell-group.uvue'
+	import PressCell from '@/shared/mio/cell/press-cell.uvue'
+	import { useCellHighlight, type CellFeedback } from '@/shared/mio/cell/index'
+	import { usePopover } from '@/components/mio-popover/popover'
+	import type { Sample } from './sample'
+
+	const props = defineProps<{
+		rows: Sample[]
+		expanded: number
+		preview: boolean
+		mode: CellFeedback
+		thickness: number
+		inset: number
+	}>()
+	const emit = defineEmits<{ (e: 'select', key: number): void }>()
+	const group = shallowRef<{ grid: UniElement | null } | null>(null)
+	defineExpose({ grid: computed(() => group.value?.grid ?? null) })
+
+	const popover = usePopover()
+	const count = computed(() => props.rows.length + Number(props.preview))
+	const detail = '这段说明会随屏幕宽度换行。观察下方的细线是否随着内容自然下移。'
+	const { activeIndex, activeClass, highlight } = useCellHighlight()
+	const activity = computed(() => activeIndex.value < 0 ? '轻点展开，按住观察边界，滑动取消。' : '第 ' + (activeIndex.value + 1) + ' 行高亮，滑动取消。')
+
+	// 只在列表结构变化且仍有按压时重新定位，普通按下和松开直接使用传入的下标。
+	watch([() => props.rows, () => props.preview], ([list, tail], [previous, hadTail]) => {
+		const index = activeIndex.value
+		if (index < 0) return
+		const wasPreview = hadTail && index === previous.length
+		const next = wasPreview ? (tail ? list.length : -1) : list.indexOf(previous[index])
+		if (next < 0) highlight(index, '')
+		else activeIndex.value = next
+	})
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/typography.scss';
+	.grid-sample { overflow: visible; }
+	.grid-caption { margin-top: var(--mio-gap-sm); }
+	.grid-preview { padding: var(--mio-gap-lg); }
+	.grid-preview-card { background-color: var(--mio-emphasis-bg); border-radius: var(--mio-radius); overflow: hidden; }
+</style>

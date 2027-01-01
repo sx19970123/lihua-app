@@ -1,0 +1,145 @@
+<template>
+	<view ref="grid" class="mio-cell-group" :class="[props.rootClass, { 'mio-cell-card': card }]" :style="props.rootStyle">
+		<slot />
+		<view v-for="edge in edges" :key="edge.position" class="mio-cell-track"
+			<!-- #ifdef WEB -->
+			<!-- #ifndef VUE3-VAPOR -->
+			v-memo="[edge, feedback[edge.position]]"
+			<!-- #endif -->
+			<!-- #endif -->
+			:style="edge.style" :class="feedback[edge.position]?.track">
+			<view :class="feedback[edge.position]?.line ?? 'mio-cell-line'"
+				:style="feedback[edge.position]?.style ?? edge.lineStyle" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { shallowReactive, type StyleValue } from 'vue'
+	import { MIO_GAP_LG } from '@/utils/mio/tokens'
+	import { CELL_FEEDBACK, cellDividerHeight, defaultCellFeedback, type CellFeedback } from './index'
+
+	defineOptions({ externalClasses: ['root-class'] })
+	const props = withDefaults(defineProps<{
+		/** 默认插槽中参加布局的单根行数。 */
+		count: number
+		/** 上层管理的可见行下标，-1 为无高亮。 */
+		activeIndex?: number
+		/** 普通按压和分割线共用的反馈方式。 */
+		mode?: CellFeedback
+		/** 传入行按压类以匹配深浅色，外部滑选默认沿用行按压色。 */
+		fillClass?: string
+		/** 轨道高度，单位 px。0 关闭全部分割线。 */
+		thickness?: number
+		/** 左右缩进，单位 px。 */
+		inset?: number
+		endInset?: number
+		/** 第 i 项描述第 i 行后的线。false 不占位，数字覆盖左缩进，其余沿用组设置。 */
+		dividers?: readonly (boolean | number)[]
+		/** 启用默认卡片背景和圆角。 */
+		card?: boolean
+		rootClass?: string
+		rootStyle?: StyleValue
+	}>(), { activeIndex: -1, inset: MIO_GAP_LG })
+	defineSlots<{ default(): unknown }>()
+	const grid = shallowRef<UniElement | null>(null)
+	const mode = computed(() => props.mode ?? defaultCellFeedback())
+	provide(CELL_FEEDBACK, mode)
+	const ratio = computed(() => uni.getWindowInfo?.()?.pixelRatio || 1)
+	const thickness = computed(() => props.thickness ?? cellDividerHeight(ratio.value))
+
+	type LineStyle = { marginLeft: string, marginRight: string }
+	type Edge = { position: number, style: Record<string, string>, lineStyle: LineStyle }
+
+	/** 通栏线默认两侧都不缩进。 */
+	function margins(left: number): LineStyle {
+		const right = props.endInset ?? (left ? MIO_GAP_LG : 0)
+		return { marginLeft: left + 'px', marginRight: right + 'px' }
+	}
+
+	// 明确指定线的位置，其余轨道由插槽自动填充。跳过的边界不产生空行。
+	const edges = computed(() => {
+		const result: Edge[] = []
+		const size = thickness.value
+		if (!(size > 0)) return result
+		const common = margins(props.inset)
+		for (let i = 0; i < props.count - 1; i++) {
+			const divider = props.dividers?.[i]
+			if (divider === false) continue
+			result.push({
+				position: i,
+				style: { gridColumnStart: '1', gridRowStart: String(i + result.length + 2), height: size + 'px' },
+				lineStyle: typeof divider === 'number' ? margins(divider) : common
+			})
+		}
+		return result
+	})
+
+	type Feedback = { track: string, line: string, style?: Record<string, string> }
+	const feedback = shallowReactive<Partial<Record<number, Feedback>>>({})
+
+	/** Web 的小数高度可能被取整到整个 CSS 像素，用硬边遮罩从内容侧精确截取。 */
+	function partStyle(above: boolean, height: number) {
+		const style: Record<string, string> = { height: height + 'px' }
+		style[above ? 'bottom' : 'top'] = '0px'
+		// #ifdef WEB
+		if (height > 0 && height < 1) {
+			const direction = above ? 'top' : 'bottom'
+			const mask = 'linear-gradient(to ' + direction + ', black ' + height + 'px, transparent ' + height + 'px)'
+			style.height = '1px'
+			style.maskImage = mask
+			style.webkitMaskImage = mask
+		}
+		// #endif
+		return style
+	}
+
+	// 两条轨道在同一位置切开。上边界填下段，下边界填上段，奇数时多出的像素分给上边界。
+	const split = computed(() => {
+		if (mode.value !== 'center' || !(thickness.value > 0)) return null
+		const pixels = Math.round(thickness.value * ratio.value)
+		const upper = Math.min(thickness.value, Math.ceil(pixels / 2) / ratio.value)
+		return {
+			above: partStyle(true, upper),
+			below: partStyle(false, thickness.value - upper)
+		}
+	})
+
+	/** 复用原有线节点，按压时只改相邻两处，轨道本身的高度保持不变。 */
+	function updateEdges(index: number, count: number, fill?: string) {
+		if (!Number.isInteger(index) || index < 0 || index >= count) return
+		for (let i = Math.max(0, index - 1); i <= Math.min(index, count - 2); i++) {
+			if (fill == null || props.dividers?.[i] === false) delete feedback[i]
+			else if (fill && split.value) {
+				const style = i < index ? split.value.above : split.value.below
+				feedback[i] = { track: '', line: 'mio-cell-part ' + fill, style }
+			} else feedback[i] = { track: fill, line: 'mio-cell-line mio-cell-hidden' }
+		}
+	}
+	// 只有激活的相邻边界持有状态，切换行时先清理旧边界。滑选不触发行测量。
+	const pressed = computed(() => mode.value === 'keep' || !edges.value.length ? -1 : props.activeIndex)
+	const color = computed(() => mode.value === 'hide' ? '' : props.fillClass || 'mio-cell-active')
+	watch([pressed, () => props.count, color, split, edges], ([index, count, fill], [oldIndex, oldCount]) => {
+		if (oldIndex != null && oldCount != null) updateEdges(oldIndex, oldCount)
+		updateEdges(index, count, fill)
+	}, { immediate: true })
+
+	// 供上层在手势开始时按需读取整体范围。
+	defineExpose({ grid })
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/press.scss';
+	.mio-cell-group {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		/* 长按预览在原位放大，圆角由行内反馈层处理。 */
+		overflow: visible;
+	}
+	.mio-cell-card { background-color: var(--mio-emphasis-bg); border-radius: var(--mio-radius); }
+	.mio-cell-active { background-color: var(--mio-row-press); }
+	.mio-cell-track { position: relative; pointer-events: none; }
+	.mio-cell-part { position: absolute; left: 0; right: 0; }
+	.mio-cell-hidden { opacity: 0; }
+	.mio-cell-line { flex: 1; background-color: var(--mio-row-divider-color); }
+</style>

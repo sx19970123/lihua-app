@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { listView } from './list-view.mjs'
 import { getEventListeners } from 'node:events'
 import test from 'node:test'
 import { compile, h, nextTick, proxyRefs, reactive, ref, watch } from 'vue'
@@ -149,7 +150,7 @@ test('整行长按沿用分组和行偏好，保留图标缩进、显式首线�
     const group = configNode(List, {}, () => [first.render(), second.render(), nested.render()])
     mountConfigTree(t, group.render)
     assert.equal(first.state.divider.value, null)
-    assert.equal(second.state.divider.value.left, '52px')
+    assert.equal(group.state.cellDividers.value[0] + 'px', '52px')
     assert.equal(row.state.hover.value, false)
 
     assert.equal(nestedRow.state.hover.value, true)
@@ -160,22 +161,23 @@ test('整行长按沿用分组和行偏好，保留图标缩进、显式首线�
     await nextTick()
     assert.equal(first.state.divider.value.left, '16px')
     assert.equal(first.state.divider.value.plain, true)
+    assert.equal(group.state.cellDividers.value[0], false)
     assert.equal(second.state.divider.value, null)
     assert.equal(row.state.hover.value, true)
 
     Object.assign(row.props, { divider: true, dividerInset: 0, hover: false })
     await nextTick()
-    assert.equal(second.state.divider.value.left, '0px')
+    assert.equal(group.state.cellDividers.value[0] + 'px', '0px')
     assert.equal(row.state.hover.value, false)
     delete row.props.dividerInset
     delete row.props.hover
     await nextTick()
-    assert.equal(second.state.divider.value.left, '27px')
+    assert.equal(group.state.cellDividers.value[0] + 'px', '27px')
     assert.equal(row.state.hover.value, true)
     local.value = undefined
     delete leading.props.divider
     await nextTick()
-    assert.equal(second.state.divider.value.left, '52px')
+    assert.equal(group.state.cellDividers.value[0] + 'px', '52px')
     assert.equal(first.state.divider.value, null)
     assert.equal(row.state.hover.value, false)
 })
@@ -219,6 +221,7 @@ test('首行由列表决定，切换行底色、圆角、组样式和局部配�
 test('独立行保留自己的顶线。无行插槽时直接按下标绘制，不登记按压或复用状态', async t => {
     const single = await mount(t, 'list-item', { title: '独立' })
     assert.equal(single.state.line, undefined)
+    assert.equal(single.state.gridWidth, '')
     assert.equal(single.state.divider.value, true)
     const template = parse(preprocess(mioSource('components/mio-list/mio-list.uvue'))).descriptor.template.content
     const render = compile(template, { comments: false, isCustomElement: tag => tag !== 'slot' })
@@ -233,24 +236,32 @@ test('独立行保留自己的顶线。无行插槽时直接按下标绘制，�
         await nextTick()
         const html = await draw()
         assert.doesNotMatch(html, /mio-list-item|mio-ripple|hover-class/)
-        assert.match(html, />0<.*mio-row-line.*次项.*mio-row-line.*末项/)
-        assert.equal(html.match(/mio-row-line/g).length, 2)
-        assert.match(html, /left:16px;right:16px/)
+        assert.match(html, />0<.*次项.*末项/)
+        if (virtual) {
+            assert.doesNotMatch(html, /CellGroup/)
+            assert.equal(html.match(/mio-row-line/g).length, 2)
+            assert.match(html, /left:16px;right:16px/)
+        } else {
+            assert.match(html, /<CellGroup[^>]+count="3"[^>]+end-inset="16" inset="16"/)
+            assert.doesNotMatch(html, /mio-row-line/)
+        }
         config.value = { listItem: { divider: false } }
         await nextTick()
-        assert.doesNotMatch(await draw(), /mio-row-line/)
+        const hidden = await draw()
+        assert.doesNotMatch(hidden, /mio-row-line/)
+        if (!virtual) assert.match(hidden, /thickness="0"/)
         config.value = { listItem: { dividerInset: 0 } }
         list.props.variant = 'plain'
         await nextTick()
-        assert.match(await draw(), /left:0px;right:0px/)
+        assert.match(await draw(), virtual ? /left:0px;right:0px/ : /end-inset="0" inset="0"/)
         config.value = {}
         delete list.props.variant
         await nextTick()
-        assert.match(await draw(), /left:16px;right:16px/)
+        assert.match(await draw(), virtual ? /left:16px;right:16px/ : /end-inset="16" inset="16"/)
     }
 })
 
-test('整组关线后只开一条顶线，仅对应行更新，按住邻行时也不联动', async t => {
+test('整组关线后只开一条顶线，仅对应行重绘，按住邻行时维持反馈', async t => {
     const config = ref({ listItem: { divider: false } })
     const enabled = ref(false)
     const renders = new Set()
@@ -279,13 +290,13 @@ test('整组关线后只开一条顶线，仅对应行更新，按住邻行时�
         await nextTick()
         assert.deepEqual([...renders], [50])
         assert.equal(rows[50].divider.value, value)
-        assert.equal(previous.overlayClass.value, previous.lineColor.value)
+        assert.equal(previous.pressedClass.value, 'mio-pressed-row')
     }
     previous.end(touch(0, true))
-    assert.equal(previous.overlayClass.value, '')
+    assert.equal(previous.pressedClass.value, '')
 })
 
-test('App 实底分组与平铺行的按压底色限于本行，松手和滑动都不改线', async t => {
+test('App 实底分组与平铺行按压使用实际行色，融合不改行的顶线偏好', async t => {
     const theme = (await import(mioSource('utils/mio/theme.ts'))).useMioTheme()
     const original = theme.isDark
     t.after(() => { theme.isDark = original })
@@ -299,21 +310,22 @@ test('App 实底分组与平铺行的按压底色限于本行，松手和滑动�
         for (const dark of [false, true]) {
             theme.isDark = dark
             await nextTick()
-            const color = dark ? 'mio-row-solid-dark' : 'mio-row-solid'
-            assert.ok(rows.every(row => row.state.lineColor.value === color))
+            const color = dark ? 'mio-pressed-row-dark' : 'mio-pressed-row'
+            const lineColor = dark ? 'mio-row-solid-dark' : 'mio-row-solid'
+            assert.ok(rows.every(row => row.state.lineColor.value === lineColor))
             assert.ok(rows.every(row => row.state.hoverClass.value === 'none'))
             first.start(touch(0))
-            assert.equal(first.overlayClass.value, color)
+            assert.equal(first.pressedClass.value, color)
             first.end(touch(0, true))
-            assert.equal(first.overlayClass.value, '')
+            assert.equal(first.pressedClass.value, '')
             middle.start(touch(0))
             last.start(touch(0))
-            assert.equal(middle.overlayClass.value, color)
-            assert.equal(last.overlayClass.value, color)
+            assert.equal(middle.pressedClass.value, color)
+            assert.equal(last.pressedClass.value, color)
             assert.deepEqual(lines(), [false, true, true])
             middle.move(touch(10))
-            assert.equal(middle.overlayClass.value, '')
-            assert.equal(last.overlayClass.value, color)
+            assert.equal(middle.pressedClass.value, '')
+            assert.equal(last.pressedClass.value, color)
             middle.end(touch(10, true))
             last.end(touch(0, true))
             assert.equal(last.pressedClass.value, '')
@@ -322,7 +334,7 @@ test('App 实底分组与平铺行的按压底色限于本行，松手和滑动�
     }
 })
 
-test('透明组和自定义底色只着色一次，首行与显式关闭分隔线的行从顶部开始', async t => {
+test('透明组和自定义底色按表面明暗反馈，首行、带线和关线行使用相同的整行按压层', async t => {
     const rows = [configNode(Item), configNode(Item), configNode(Item, { divider: false })]
     const group = configNode(List, { variant: 'transparent' }, () => rows.map(row => row.render()))
     mountConfigTree(t, group.render)
@@ -330,12 +342,12 @@ test('透明组和自定义底色只着色一次，首行与显式关闭分隔�
         { variant: 'plain', rootStyle: undefined, rootClass: 'tinted' }]) {
         Object.assign(group.props, surface)
         await nextTick()
-        for (const [i, { state }] of rows.entries()) {
+        assert.deepEqual(rows.map(row => row.state.divider.value), [false, true, false])
+        for (const { state } of rows) {
             assert.equal(state.hoverClass.value, 'none')
             assert.equal(state.lineColor.value, 'mio-row-tint')
             state.start(touch(0))
-            const color = state.lineColor.value
-            assert.deepEqual(state.overlayClass.value, i === 1 ? [color, 'mio-row-inset-top'] : color)
+            assert.equal(state.pressedClass.value, 'mio-pressed-block')
             state.cancelTouch(touch(0, true))
             assert.equal(state.pressedClass.value, '')
         }
@@ -346,7 +358,7 @@ test('透明组和自定义底色只着色一次，首行与显式关闭分隔�
     assert.equal(rows[0].state.lineColor.value, 'mio-row-tint')
     assert.equal(rows[1].state.lineColor.value, 'mio-row-tint-dark')
     rows[1].state.start(touch(0))
-    assert.equal(rows[1].state.pressedClass.value, rows[1].state.lineColor.value)
+    assert.equal(rows[1].state.pressedClass.value, 'mio-pressed-block-dark')
 })
 
 test('自定义行取消、禁用、关闭反馈和卸载都只清除本行底色', async t => {
@@ -357,7 +369,7 @@ test('自定义行取消、禁用、关闭反馈和卸载都只清除本行底�
     const check = (...active) => {
         assert.deepEqual(rows.map(row => row.state.divider.value), [false, true, true])
         for (const [i, row] of rows.entries()) {
-            assert.equal(row.state.pressedClass.value, active.includes(i) ? row.state.lineColor.value : '')
+            assert.equal(row.state.pressedClass.value, active.includes(i) ? 'mio-pressed-block' : '')
         }
     }
     const [first, second, last] = rows.map(row => row.state)
@@ -426,7 +438,7 @@ function listWithNodes(t, elements, options = {}) {
 }
 
 test('App 自定义底色行在登记前保留四角，登记后中间行回到直边', async t => {
-    const Group = await view('mio-list/mio-list')
+    const Group = await listView()
     const Row = await view('mio-list-item/mio-list-item')
     for (const props of [{ rootClass: 'tint' }, { rootStyle: { backgroundColor: '#563bc433' } }]) {
         const markup = await renderToString(h(Group, {}, () => h(Row, props)))
@@ -438,6 +450,34 @@ test('App 自定义底色行在登记前保留四角，登记后中间行回到�
     }
     const { rows } = listWithNodes(t, [{}, {}, {}])
     assert.deepEqual(rows[1].state.groupCorners.value, { 'mio-list-item-first': false, 'mio-list-item-last': false })
+})
+
+test('App 只有普通网格直属 ListItem 默认占满列宽，展开、改宽和撤销样式均保留原节点', async t => {
+    const Group = await listView()
+    const Row = await view('mio-list-item/mio-list-item')
+    const style = ref()
+    const value = ref('简介')
+    const { find } = await mountMotionView(t, () => ({
+        render: () => h(Group, { variant: 'plain' }, () => [
+            h(Row, { layout: 'vertical', value: value.value, rootStyle: style.value }),
+            h('wrapper', [h(Row, { title: '包装内的行' })])
+        ])
+    }))
+    await nextTick()
+    const first = find('mio-list-item')
+    const full = node => node.class.split(' ').includes('mio-list-item-grid')
+    assert.ok(full(first))
+    assert.equal(full(find('mio-list-item', find('wrapper'))), false)
+    value.value = '长文'.repeat(40)
+    for (const [rootStyle, expected] of [
+        [{ paddingTop: '6px' }, true], [{ width: '85%' }, false], [{ width: 0 }, false],
+        ['margin-left: 8px', false], [{ marginRight: '4px' }, false], [undefined, true]
+    ]) {
+        style.value = rootStyle
+        await nextTick()
+        assert.ok(find('mio-list-item') === first)
+        assert.equal(full(first), expected)
+    }
 })
 
 test('App 卡片首尾行只圆外侧，按住换序、单行和关闭分隔线都保留外缘', async t => {
@@ -452,14 +492,16 @@ test('App 卡片首尾行只圆外侧，按住换序、单行和关闭分隔线�
     assert.deepEqual(corners(last), [false, true])
 
     first.start(touch(0))
-    assert.equal(first.overlayClass.value, first.lineColor.value)
+    assert.equal(group.state.activeIndex.value, 0)
+    assert.equal(first.pressedClass.value, 'mio-pressed-row')
     content.children = [b, c, a]
     order.value = [1, 2, 0]
     await nextTick()
+    assert.equal(group.state.activeIndex.value, 2)
     assert.deepEqual(corners(middle), [true, false])
     assert.deepEqual(corners(last), [false, false])
     assert.deepEqual(corners(first), [false, true])
-    assert.equal(first.overlayClass.value, first.lineColor.value)
+    assert.equal(first.pressedClass.value, 'mio-pressed-row')
     rows[0].props.divider = false
     await nextTick()
 
@@ -467,9 +509,11 @@ test('App 卡片首尾行只圆外侧，按住换序、单行和关闭分隔线�
     order.value = [0]
     await nextTick()
     assert.deepEqual(corners(first), [true, true])
+    assert.equal(group.state.activeIndex.value, 0)
 
-    assert.equal(first.overlayClass.value, first.lineColor.value)
+    assert.equal(first.pressedClass.value, 'mio-pressed-row')
     first.end(touch(0, true))
+    assert.equal(group.state.activeIndex.value, -1)
     assert.equal(first.pressedClass.value, '')
     group.props.rootStyle = 'border-radius: 10px'
     await nextTick()
@@ -495,7 +539,7 @@ test('按住一行时头插、换序、删除或混入非行内容，仅按实�
     first.start(touch(0))
     const check = expected => {
         assert.deepEqual(rows.slice(0, expected.length).map(row => row.state.divider.value), expected)
-        assert.deepEqual(first.overlayClass.value, expected[0] ? ['mio-row-tint', 'mio-row-inset-top'] : 'mio-row-tint')
+        assert.equal(first.pressedClass.value, 'mio-pressed-block')
     }
     check([false, true, true])
     content.children = [c, a, b]
@@ -524,6 +568,58 @@ test('按住一行时头插、换序、删除或混入非行内容，仅按实�
     assert.equal(first.pressedClass.value, '')
 })
 
+test('普通分组行间线跟随下一行标题、显式零和开关，按住的行被移除时释放高亮', async t => {
+    const a = {}, b = {}, c = {}
+    const { group, rows, content, order } = listWithNodes(t, [a, b, c])
+    const layout = group.state.layout
+    rows[1].props.icon = 'bell'
+    rows[2].props.dividerInset = 0
+    await nextTick()
+    assert.deepEqual(layout.dividers.value, [52, 0])
+    assert.ok(rows.every(row => !row.state.localDivider.value))
+    const edges = layout.dividers.value
+    rows[1].state.start(touch(0))
+    assert.equal(layout.activeIndex.value, 1)
+    assert.equal(layout.activeClass.value, rows[1].state.pressedClass.value)
+    assert.equal(layout.dividers.value, edges)
+    rows[2].props.divider = false
+    await nextTick()
+    assert.deepEqual(layout.dividers.value, [52, false])
+    content.children = [a, c]
+    order.value = [0, 2]
+    await nextTick()
+    assert.equal(layout.activeIndex.value, -1)
+    assert.equal(layout.activeClass.value, '')
+    assert.deepEqual(layout.dividers.value, [false])
+})
+
+test('微信普通插槽只按本组标识校正顺序，迟到的旧查询不能恢复旧位置', async t => {
+    const targets = new Set(['MP-WEIXIN', 'LIST_ORDER'])
+    const List = await loadComponent(mioSource('components/mio-list/mio-list.uvue', targets), {}, targets)
+    const Row = await loadComponent(mioSource('components/mio-list-item/mio-list-item.uvue', targets), {}, targets)
+    const pending = []
+    const original = uni.createSelectorQuery
+    t.after(() => { if (original) uni.createSelectorQuery = original; else delete uni.createSelectorQuery })
+    uni.createSelectorQuery = () => ({
+        in() { return this }, selectAll() { return this },
+        fields(options) { assert.deepEqual(options, { dataset: true }) },
+        exec(callback) { pending.push(callback) }
+    })
+    const rows = [0, 30, 72].map(dividerInset => configNode(Row, { dividerInset }))
+    const group = configNode(List, {}, () => rows.map(row => row.render()))
+    mountConfigTree(t, group.render)
+    const layout = group.state.layout
+    const initial = rows.map(row => ({ dataset: { mioCell: row.state.line.id } }))
+    rows[1].state.start(touch(0))
+    layout.sync()
+    pending.at(-1)([[initial[1], { dataset: { mioCell: 'nested' } }, initial[2], initial[0]]])
+    pending[0]([initial])
+    assert.deepEqual(layout.dividers.value, [72, 0])
+    assert.equal(layout.activeIndex.value, 0)
+    rows[1].state.end(touch(0, true))
+    assert.equal(layout.activeIndex.value, -1)
+})
+
 test('原生虚拟行在视口中段按压时不再查找相邻锚点', async t => {
     const elements = Array.from({ length: 3 }, () => {
         const cell = { getAttribute(name) { return name === 'id' ? this.id : null } }
@@ -544,7 +640,7 @@ test('原生虚拟行在视口中段按压时不再查找相邻锚点', async t 
     await nextTick()
     lookups.length = 0
     rows[1].state.start(touch(0))
-    assert.equal(rows[1].state.pressedClass.value, 'mio-row-tint')
+    assert.equal(rows[1].state.pressedClass.value, 'mio-pressed-block')
     assert.ok(rows.every(row => row.state.divider.value))
     rows[1].state.cancelTouch(touch(0, true))
     assert.equal(rows[1].state.pressedClass.value, '')
@@ -576,7 +672,7 @@ test('一万条虚拟数据在滚动、按压和滑动取消时不查询邻行�
     assert.deepEqual(lookups, [])
     assert.deepEqual(changes, [])
     rows[7].state.start(touch(0))
-    assert.equal(rows[7].state.pressedClass.value, 'mio-row-tint')
+    assert.equal(rows[7].state.pressedClass.value, 'mio-pressed-block')
     rows[7].state.move(touch(10))
     assert.equal(rows[7].state.pressedClass.value, '')
     rows[31].state.start(touch(0))
@@ -601,6 +697,7 @@ test('虚拟行原地重排和批量复用等锚点提交后再识别首行，�
     await nextTick()
     assert.deepEqual(shown(), [false, true, true, true])
     assert.ok(rows.every(row => !row.state.line.last && !row.state.card.value))
+    assert.ok(rows.every(row => row.state.gridWidth === ''))
     group.props.items.splice(0, 4, 3, 1, 2, 0)
     elements[0].parentElement.id = prefix + 3
     elements[3].parentElement.id = prefix + 0
@@ -671,6 +768,45 @@ async function preview(t, name, input, slots = {}) {
     }
 }
 
+test('ListItem 仅有展开插槽时创建 Collapse，普通行忽略 expanded，折返复用同一实例', async t => {
+    let instances = 0
+    const Collapse = {
+        props: ['expanded', 'duration', 'stiffness', 'damping', 'motion'],
+        setup(props, { slots }) {
+            instances++
+            return () => h('detail-motion', { ...props }, slots.default())
+        }
+    }
+    const Row = await view('mio-list-item/mio-list-item', {}, { 'mio-collapse': Collapse })
+    const enabled = ref(false), expanded = ref(true), motion = ref()
+    const { find } = await mountMotionView(t, () => ({
+        render: () => h(Row, { title: '个人简介', expanded: expanded.value, motion: motion.value },
+            enabled.value ? { expand: () => h('detail-text') } : {})
+    }))
+    assert.equal(instances, 0)
+    assert.equal(find('mio-list-item-detail'), null)
+    assert.equal(find('mio-list-item-expandable'), null)
+    enabled.value = true
+    expanded.value = false
+    await nextTick()
+    const detail = find('detail-motion')
+    assert.ok(find('detail-text', detail))
+    assert.deepEqual([detail.expanded, detail.duration, detail.stiffness, detail.damping], [false, 288, 562.5, 47.5])
+    for (const value of [true, false, true]) {
+        expanded.value = value
+        await nextTick()
+        assert.equal(detail.expanded, value)
+    }
+    motion.value = 'essential'
+    await nextTick()
+    assert.equal(detail.motion, 'essential')
+    assert.equal(instances, 1)
+    enabled.value = false
+    await nextTick()
+    assert.equal(find('detail-motion'), null)
+    assert.equal(find('mio-list-item-summary'), null)
+})
+
 test('行可同时展示数值零、必填、上下布局、说明和辅助文字，独立操作和自定义箭头分别渲染', async t => {
     const { draw, set } = await preview(t, 'list-item', {
         title: 0, value: 0, description: '姓名下', extra: '值下', layout: 'vertical',
@@ -695,7 +831,7 @@ test('行可同时展示数值零、必填、上下布局、说明和辅助文�
 })
 
 test('列表内容裁切与允许溢出互斥，实例和局部配置撤销后逐层恢复', async t => {
-    const Group = await view('mio-list/mio-list')
+    const Group = await listView()
     const app = ref()
     const local = ref()
     const props = reactive({})
@@ -725,7 +861,7 @@ test('列表内容裁切与允许溢出互斥，实例和局部配置撤销后�
 })
 
 test('列表标题右侧的开关可伸出插槽，行操作保留在组的裁剪边界内', async t => {
-    const Group = await view('mio-list/mio-list')
+    const Group = await listView()
     const Row = await view('mio-list-item/mio-list-item')
     const { find } = await mountMotionView(t, () => ({
         render: () => h(Group, { overflowVisible: false }, {
@@ -740,7 +876,8 @@ test('列表标题右侧的开关可伸出插槽，行操作保留在组的裁�
     }
     for (const name of ['extra-control', 'description-control']) assert.match(find(name).parent.class, /mio-overflow-visible/)
     assert.equal(find('row-switch').parent, find('mio-list-item-action'))
-    assert.equal(find('mio-list-item').parent, find('mio-list-content'))
+    assert.equal(find('mio-list-item').parent, find('mio-cell-group'))
+    assert.equal(find('mio-cell-group').parent, find('mio-list-content'))
     assert.doesNotMatch(find('mio-list-content').class, /mio-overflow-visible/)
 })
 
@@ -813,7 +950,7 @@ test('Web 普通行在鼠标离开、折返或失焦时立即结束按压，重�
     assert.deepEqual(events, [['click']])
 })
 
-test('Web 鼠标和笔驱动与分隔线同色的按压层，取消或松手时立即还原', async t => {
+test('Web 鼠标和笔在独立层上按行底色反馈，取消或松手时立即还原', async t => {
     const target = new Set(['WEB'])
     const original = globalThis.window
     globalThis.window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false, addEventListener() {} }) })
@@ -830,15 +967,15 @@ test('Web 鼠标和笔驱动与分隔线同色的按压层，取消或松手时�
             for (const type of ['pointercancel', 'pointerleave', 'blur', 'pointerup']) {
                 const count = row.events.length
                 state.press.pointerDown(down)
-                assert.equal(state.pressedClass.value, props.rootClass ? 'mio-row-tint' : 'mio-row-solid')
-                assert.equal(state.pressedClass.value, state.lineColor.value)
-                if (!props.rootClass) assert.equal(state.overlayClass.value, 'mio-row-solid')
-                assert.equal(state.divider.value, true)
+                assert.equal(state.overlay.value, true)
+                assert.equal(state.pressedClass.value, props.rootClass ? 'mio-pressed-block' : 'mio-pressed-row')
+                assert.equal(state.lineColor.value, props.rootClass ? 'mio-row-tint' : 'mio-row-solid')
+                assert.equal(state.divider.value, false)
                 if (type === 'blur') window.dispatchEvent(new Event('blur'))
                 else state.press.pointerChange({ ...down, type })
                 state.onClick()
-                assert.equal(state.overlayClass.value, '')
-                assert.equal(state.divider.value, true)
+                assert.equal(state.pressedClass.value, '')
+                assert.equal(state.divider.value, false)
                 assert.equal(row.events.length, count + Number(type === 'pointerup'))
             }
         }
@@ -1132,49 +1269,40 @@ test('微信数据行关闭按压反馈后仍跟踪项身份，换源重用同�
     }
 })
 
-test('Web 与微信普通插槽用样式判断首行，按下和松开都保留原有的两条线', async t => {
+test('普通插槽的自定义图标只留组间线，按压融合，滑动或抬手恢复', async t => {
     const original = globalThis.window
     globalThis.window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false, addEventListener() {} }) })
     t.after(() => { if (original === undefined) delete globalThis.window; else globalThis.window = original })
-    for (const target of [new Set(['WEB']), wxTarget]) {
-        const Group = await view('mio-list/mio-list', {}, {}, target)
+    for (const target of [new Set(['WEB']), wxTarget, new Set(['APP', 'APP-IOS'])]) {
+        const Group = await listView(target)
         const Row = await view('mio-list-item/mio-list-item', {}, {}, target)
         const { find } = await mountMotionView(t, () => ({
             render: () => h(Group, {}, { default: () => [
                 h(Row, { title: '甲' }),
-                h(Row, { title: '乙', divider: true }, { icon: () => h('icon') })
+                h(Row, { title: '乙', divider: true }, { icon: () => h('icon') }),
+                h(Row, { title: '丙' })
             ] })
         }))
-        const line = find('mio-list-item-line')
-        const slotLine = find('mio-list-item-slot-line')
-        const head = line.parent
-        assert.ok(head.class.includes('mio-list-item-auto'))
-        assert.ok(head.class.includes('mio-list-item-card'))
-        assert.ok(slotLine.parent.parent.class.includes('mio-list-item-card'))
-        assert.ok(!slotLine.parent.parent.class.includes('mio-list-item-auto'))
-        const native = target === wxTarget
-        assert.equal(head['hover-class'], native ? 'mio-row-solid' : 'none')
-        const initial = [line.class, slotLine.class]
-        assert.ok(initial.every(cls => cls.includes('mio-row-solid')))
-        for (const [event, ended] of [['onTouchstart', false], ['onTouchend', true]]) {
-            head[event](touch(0, ended))
+        await nextTick()
+        assert.equal(find('mio-list-item-line'), null)
+        assert.equal(find('mio-list-item-slot-line'), null)
+        const children = find('mio-cell-group').children
+        const rows = children.filter(child => child.class?.split(' ').includes('mio-list-item'))
+        const tracks = children.filter(child => child.class?.includes('mio-cell-track'))
+        assert.equal(tracks.length, 2)
+        assert.ok(rows[0].class.includes('mio-list-item-first'))
+        assert.ok(rows[2].class.includes('mio-list-item-last'))
+        const row = rows[1]
+        for (const finish of ['onTouchmove', 'onTouchend', 'onTouchcancel']) {
+            row.onTouchstart(touch(0))
             await nextTick()
-            assert.equal(head.class.includes('mio-row-solid'), !native && !ended)
-            assert.equal(find('mio-list-item-line'), line)
-            assert.equal(find('mio-list-item-slot-line'), slotLine)
-            assert.deepEqual([line.class, slotLine.class], initial)
+            assert.ok(find('mio-pressed-row', row))
+            assert.ok(tracks.every(track => find('mio-cell-part', track)))
+            row[finish](touch(10, finish !== 'onTouchmove'))
+            await nextTick()
+            assert.equal(find('mio-pressed-row'), null)
+            assert.ok(tracks.every(track => find('mio-cell-line', track)))
         }
-        head.onTouchstart(touch(0))
-        head.onTouchmove(touch(10))
-        await nextTick()
-        assert.equal(head.class.includes('mio-pressed-none'), native)
-        assert.ok(!head.class.includes('mio-row-solid'))
-        assert.deepEqual([line.class, slotLine.class], initial)
-        head.onTouchend(touch(10, true))
-        head.onTouchstart(touch(0))
-        await nextTick()
-        assert.ok(!head.class.includes('mio-pressed-none'))
-        head.onTouchcancel(touch(0, true))
     }
 })
 
@@ -1232,7 +1360,7 @@ test('微信投影行随渲染窗口复用，按住时远跳并返回会解除�
     const second = rows[1].state
     assert.deepEqual(visible(), [false, true, true])
     second.start(touch(0))
-    assert.equal(second.pressedClass.value, 'mio-row-tint')
+    assert.equal(second.pressedClass.value, 'mio-pressed-block')
     assert.deepEqual(visible(), [false, true, true])
     group.state.scrollToIndex(5000)
     await nextTick()
@@ -1644,7 +1772,7 @@ test('列表整行由 Trigger 处理轻点与长按，滚动取消，操作区�
     t.after(() => { if (original === undefined) delete globalThis.window; else globalThis.window = original })
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
     const targets = new Set(['WEB'])
-    const Group = await view('mio-list/mio-list', {}, {}, targets)
+    const Group = await listView(targets)
     const Row = await view('mio-list-item/mio-list-item', {}, {}, targets)
     const Trigger = await view('mio-popover-trigger/mio-popover-trigger', { onPageHide() {}, onPageShow() {} }, {}, targets)
     const events = [], rowClicks = []
@@ -1662,15 +1790,16 @@ test('列表整行由 Trigger 处理轻点与长按，滚动取消，操作区�
     const content = find('mio-list-content')
     assert.match(content.class, /mio-list-card/)
     assert.doesNotMatch(content.class, /mio-list-clipped/)
-    const rows = content.children.filter(node => node.class?.split(' ').includes('mio-popover-trigger'))
+    const rows = find('mio-cell-group').children.filter(node => node.class?.split(' ').includes('mio-popover-trigger'))
     assert.equal(rows.length, 2)
     assert.equal(find('mio-list-item-line'), null)
-    assert.match(rows[0].class, /mio-trigger-auto/)
+    assert.equal(find('mio-trigger-line'), null)
     const trigger = rows[1]
-    const divider = find('mio-trigger-line', trigger)
-    assert.equal(divider.parent, trigger)
+    const divider = find('mio-cell-track')
+    assert.equal(divider.parent, find('mio-cell-group'))
     trigger.getBoundingClientRectAsync = async () => ({ left: 16, top: 140, width: 288, height: 64 })
     const surface = find('mio-list-item', trigger)
+    assert.doesNotMatch(surface.class, /mio-list-item-grid/)
     assert.equal(surface.parent, find('mio-popover-trigger-content', trigger))
     assert.equal(surface['hover-class'], 'none')
     assert.equal(find('mio-row-flush'), null)
@@ -1702,10 +1831,10 @@ test('列表整行由 Trigger 处理轻点与长按，滚动取消，操作区�
     preview.setHidden(true)
     await nextTick()
     assert.equal(find('mio-trigger-row'), null)
-    assert.equal(find('mio-trigger-line', trigger), divider)
+    assert.equal(find('mio-cell-track'), divider)
     preview.setHidden(false)
     await nextTick()
-    assert.equal(find('mio-trigger-line', trigger), divider)
+    assert.equal(find('mio-cell-track'), divider)
     assert.deepEqual(rowClicks, ['落日邮局'])
     assert.deepEqual(events, [['click', 2], ['open', 2]])
 })

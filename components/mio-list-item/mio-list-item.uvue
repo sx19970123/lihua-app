@@ -1,9 +1,11 @@
 <template>
-	<view ref="row" class="mio-list-item" :class="[groupCorners, props.rootClass, overlay ? '' : pressedClass, {
-		'mio-list-item-card': card,
-		'mio-list-item-auto': !host && line?.direct && props.divider !== true, 'mio-list-item-trigger': !!host,
+	<view ref="row" class="mio-list-item" :class="[gridWidth, groupCorners, props.rootClass, overlay ? '' : pressedClass, {
+		'mio-list-item-card': card && line?.index == null, 'mio-list-item-expandable': !!slots.expand,
 		'mio-list-item-top': top, 'mio-list-item-disabled': disabled
 	}]" :style="resolvedRootStyle" :hover-class="hoverClass" :hover-stay-time="hoverStayTime"
+		<!-- #ifdef MP-WEIXIN -->
+		:data-mio-cell="line?.id"
+		<!-- #endif -->
 		<!-- #ifdef WEB -->
 		@pointerdown="press.pointerDown" @pointermove="press.pointerChange" @pointerup="press.pointerChange"
 		@pointerleave="press.pointerChange" @pointercancel="press.pointerChange"
@@ -11,25 +13,25 @@
 		@touchstart="start" @touchmove="move" @touchend="end" @touchcancel="cancelTouch" @click="onClick">
 		<!-- #ifdef APP-ANDROID -->
 		<view v-if="hover && !disabled && !essential" class="mio-drawable-ripple-layer mio-list-item-feedback"
-			:class="[groupCorners, overlay ? overlayClass : '']" :style="feedbackStyle">
+			:class="[groupCorners, overlay ? pressedClass : '']" :style="feedbackStyle">
 			<view ref="rippleEl" :flatten="false" class="mio-drawable-ripple-layer" />
 			<mio-ripple v-if="waves && waves.length" :waves="waves" />
 		</view>
 		<view v-else-if="overlay && pressedClass" class="mio-drawable-ripple-layer mio-list-item-feedback"
-			:class="[groupCorners, overlayClass]" :style="feedbackStyle" />
+			:class="[groupCorners, pressedClass]" :style="feedbackStyle" />
 		<!-- #endif -->
 		<!-- #ifndef APP-ANDROID -->
 		<view v-if="overlay" class="mio-drawable-ripple-layer mio-list-item-feedback"
-			:class="[groupCorners, overlayClass]" :style="feedbackStyle" />
+			:class="[groupCorners, pressedClass]" :style="feedbackStyle" />
 		<!-- #endif -->
-		<view v-if="!host && divider && (!slots.icon || validDividerInset != null)" class="mio-list-item-line mio-row-line"
+		<view v-if="!host && localDivider && (!slots.icon || validDividerInset != null)" class="mio-list-item-line mio-row-line"
 			:class="[lineColor, { 'mio-list-item-line-full': plain }]"
 			:style="icon || slots.icon ? iconLineStyle : lineStyle" />
-		<view v-if="icon || slots.icon" class="mio-list-item-icon" :class="{ 'mio-list-item-glyph-box': !slots.icon }">
+		<view v-if="icon || slots.icon" ref="iconBox" class="mio-list-item-icon" :class="{ 'mio-list-item-glyph-box': !slots.icon }">
 			<slot name="icon"><mio-icon v-if="icon" class="mio-list-item-icon-glyph" :name="icon" /></slot>
 		</view>
-		<view class="mio-list-item-content" :class="{ 'mio-list-item-top': top }">
-			<view v-if="divider && slots.icon && validDividerInset == null && !host?.active.value" class="mio-list-item-slot-line mio-row-line"
+		<view class="mio-list-item-content" :class="{ 'mio-list-item-top': top, 'mio-list-item-summary': !!slots.expand }">
+			<view v-if="localDivider && slots.icon && validDividerInset == null && !host?.active.value" class="mio-list-item-slot-line mio-row-line"
 				:class="[lineColor, { 'mio-list-item-slot-full': plain }]" />
 			<view class="mio-list-item-main" :class="vertical ? 'mio-list-item-vertical' : top ? 'mio-list-item-top' : ''">
 				<view class="mio-list-item-copy" :class="vertical ? '' : slots.value ? 'mio-list-item-fill' : 'mio-list-item-grow'">
@@ -72,6 +74,13 @@
 				</slot>
 			</view>
 		</view>
+		<view v-if="slots.expand" class="mio-list-item-detail">
+			<!-- 沿用 Collapse 的默认弹簧手感，将时长缩短到 80%。 -->
+			<mio-collapse :expanded="expanded" :duration="288" :stiffness="562.5" :damping="47.5"
+				:motion="essential ? 'essential' : undefined">
+				<slot name="expand" />
+			</mio-collapse>
+		</view>
 	</view>
 </template>
 
@@ -84,7 +93,9 @@
 	import { useMioComponentConfig } from '@/shared/mio/config/use-config'
 	import { MIO_LIST } from '@/shared/mio/list-context'
 	import { MIO_ROW_COPY, registerPreviewRow } from '@/shared/mio/popover/row'
-	import { useRowPress } from '@/utils/mio/components/row-press'
+	import { rowLineColor, useRowPress } from '@/utils/mio/components/row-press'
+	import { useMioTheme } from '@/utils/mio/theme'
+	import { useSlotInset } from './slot-inset'
 	import type { MioListItemProps } from './types'
 
 	// 第 3 级，Android 使用波纹层，其余平台使用按压类。
@@ -102,16 +113,20 @@
 		extra?(): unknown
 		action?(): unknown
 		arrow?(): unknown
+		/** 摘要下方的整行内容，显隐由 expanded 控制。 */
+		expand?(): unknown
 	}>()
 	const slots = useSlots()
 	const group = inject(MIO_LIST, null)
 	const copy = !group && inject(MIO_ROW_COPY, false)
 	const row = shallowRef<UniElement | null>(null)
 	const host = registerPreviewRow(group, props, previewDivider)
-	const line = group?.useLine(host?.anchor ?? row)
+	const line = group?.useLine(host?.anchor ?? row, cellInset)
 	const config = useMioComponentConfig('listItem')
 	const hover = computed(() => !copy && !host?.active.value && (props.hover ?? config.get('hover') ?? !host))
 	const divider = computed(() => !copy && (props.divider ?? (!line?.first && config.get('divider') !== false)))
+	// 组内只保留显式要求的首行顶线。独立行、虚拟行和未直接参与网格的行仍自行绘制。
+	const localDivider = computed(() => (line?.index == null || line.first) && divider.value)
 	const essential = computed(() => (props.motion ?? config.get('motion')) === 'essential')
 	const vertical = computed(() => props.layout === 'vertical')
 	const top = computed(() => props.align === 'top')
@@ -124,30 +139,55 @@
 	// 行底色和反馈层共用分组轮廓，只有反馈层裁剪波纹。
 	const card = computed(() => !host && line != null && group?.variant.value === 'card' && !group.virtual.value)
 	// #ifdef APP
+	// App Grid 需要明确的子项宽度才能随换行重新撑高。触发器登记的是外壳，内部行不占网格列。
+	const gridWidth = !host && line?.inset ? computed(() => {
+		if (line.index == null) return ''
+		const style = resolvedRootStyle.value
+		// 外边距不计入百分比宽度，保留调用方的宽度或原有自动拉伸。
+		if (style.width != null || style.margin != null || style.marginLeft != null || style.marginRight != null
+			|| style['margin-left'] != null || style['margin-right'] != null) return ''
+		return 'mio-list-item-grid'
+	}) : ''
 	const { feedbackStyle, readRadius } = useSurfaceRadius(props, row, resolvedRootStyle)
+	// #endif
+	// #ifndef APP
+	const gridWidth = ''
+	const feedbackStyle = undefined
+	// #endif
 	const groupCorners = computed(() => {
 		if (!card.value || !line) return ''
 		// iOS 先画矩形再补圆角会残留首帧底色。自定义行在挂载前先沿用分组四角。
 		const pending = line.last == null && (!!props.rootClass || !!surfaceBackground(resolvedRootStyle.value))
 		return { 'mio-list-item-first': pending || line.first, 'mio-list-item-last': pending || line.last }
 	})
-	// #endif
-	// #ifndef APP
-	const groupCorners = ''
-	const feedbackStyle = undefined
-	// #endif
+	/** 行内底色优先，未指定时沿用列表表面。 */
+	function background() {
+		return surfaceBackground(resolvedRootStyle.value) ?? group?.background.value
+			?? (props.rootClass ? 'transparent' : undefined)
+	}
+	const theme = useMioTheme()
+	const lineColor = computed(() => group ? rowLineColor(theme.isDark, background()) : '')
 	const press = useRowPress({
-		dividerSide: group ? 'top' : undefined,
-		hasTopDivider: () => divider.value,
 		disabled: () => props.disabled === true, hover: () => hover.value,
-		essential: () => essential.value, waves: true,
-		background: () => surfaceBackground(resolvedRootStyle.value) ?? group?.background.value
-			?? (props.rootClass ? 'transparent' : undefined),
-		overlay: () => !!props.rootClass || props.rootStyle != null || !!slots.action,
-		track: line && group && !line.direct ? cancel => group.track(line, cancel) : undefined
+		essential: () => essential.value, waves: true, background,
+		overlay: () => {
+			// #ifdef APP
+			if (group) return true
+			// #endif
+			// #ifdef MP-WEIXIN
+			if (line?.inset) return true
+			// #endif
+			return props.rootStyle != null || !!slots.action || !!background()
+		},
+		track: line && group ? cancel => group.track(line, cancel) : undefined
 	})
-	const { lineColor, overlay, overlayClass, hoverClass, hoverStayTime, pressedClass,
+	const { overlay, hoverClass, hoverStayTime, pressedClass,
 		rippleEl, waves, move, end, cancelTouch } = press
+
+	// Android 保留系统波纹，其他端用行内实际绘制的底色衔接相邻轨道。
+	// #ifndef APP-ANDROID
+	if (line?.inset && group) watch(pressedClass, value => group.paint(line, value), { flush: 'sync' })
+	// #endif
 
 	/** 外部类的圆角在按下时读取，列表挂载和滚动时无需逐行查询。 */
 	function start(event: UniTouchEvent, key?: string) {
@@ -172,17 +212,28 @@
 		const inset = props.dividerInset ?? config.get('dividerInset')
 		return inset != null && Number.isFinite(inset) && inset >= 0 ? inset : null
 	})
+	const iconInset = MIO_GAP_LG + MIO_ICON_XL + MIO_GAP_MD
+	const iconBox = shallowRef<UniElement | null>(null)
+	const slotInset = line?.inset && slots.icon ? useSlotInset(iconBox, () =>
+		line.index != null && !line.first && divider.value && validDividerInset.value == null) : null
 	const lineStyle = computed(() => ({ left: (validDividerInset.value ?? MIO_GAP_LG) + 'px' }))
-	const iconLineStyle = computed(() => ({ left: (validDividerInset.value ?? (MIO_GAP_LG + MIO_ICON_XL + MIO_GAP_MD)) + 'px' }))
-	// 自定义前缀由内容列定位分隔线，不在每一行量取图标或头像宽度。
+	const iconLineStyle = computed(() => ({ left: (validDividerInset.value ?? iconInset) + 'px' }))
+	/** 只向组提供布局数据，分割线节点不随行内按压、波纹或长按预览移动。 */
+	function cellInset(): number | false {
+		if (!divider.value) return false
+		if (validDividerInset.value != null) return validDividerInset.value
+		if (slots.icon) return slotInset?.value ?? iconInset
+		return props.icon ? iconInset : MIO_GAP_LG
+	}
+
 	const plain = computed(() => group?.variant.value === 'plain')
 
 	/** 自定义图标的宽度由插槽撑开，无法从外壳确定起点，仍由内容列画线。 */
 	function previewDivider() {
-		if (!divider.value) return null
+		if (!localDivider.value) return null
 		const style = props.icon || slots.icon ? iconLineStyle.value : lineStyle.value
 		const left = slots.icon && validDividerInset.value == null ? null : style.left
-		return { auto: line?.direct === true && props.divider == null, color: lineColor.value, left, plain: plain.value }
+		return { auto: false, color: lineColor.value, left, plain: plain.value }
 	}
 
 	/** 只提交未被取消的行操作。 */
@@ -203,8 +254,10 @@
 		padding: var(--mio-gap-md) var(--mio-gap-lg);
 		overflow: visible;
 	}
-	.mio-list-item-feedback { overflow: hidden; }
 	/* #ifdef APP */
+	.mio-list-item-grid { width: 100%; }
+	/* #endif */
+	.mio-list-item-feedback { overflow: hidden; }
 	.mio-list-item-first {
 		border-top-left-radius: var(--mio-list-radius);
 		border-top-right-radius: var(--mio-list-radius);
@@ -213,7 +266,6 @@
 		border-bottom-left-radius: var(--mio-list-radius);
 		border-bottom-right-radius: var(--mio-list-radius);
 	}
-	/* #endif */
 	.mio-list-item-disabled { opacity: var(--mio-active-opacity); }
 	.mio-list-item-line {
 		top: 0;
@@ -221,8 +273,6 @@
 	}
 	.mio-list-item-line-full { right: 0; }
 	/* #ifdef WEB || MP-WEIXIN */
-	/* 同级插槽允许换序，首行只由当前顺序决定。 */
-	.mio-list-item { --mio-row-line-height: 1px; --mio-row-inset: #{$mio-hairline}; }
 	.mio-list-item-card:first-child {
 		border-top-left-radius: var(--mio-list-radius);
 		border-top-right-radius: var(--mio-list-radius);
@@ -232,9 +282,6 @@
 		border-bottom-right-radius: var(--mio-list-radius);
 	}
 	.mio-list-item-feedback { border-radius: inherit; }
-	.mio-list-item-trigger { --mio-row-line-height: var(--mio-trigger-line-height, 1px); }
-	.mio-list-item-auto:first-child { --mio-row-line-height: 0px; --mio-row-inset: 0px; }
-	.mio-list-item-line, .mio-list-item-slot-line { height: var(--mio-row-line-height); }
 	/* #endif */
 
 	.mio-list-item-slot-line {
@@ -267,6 +314,10 @@
 		align-items: center;
 		overflow: visible;
 	}
+	/* 摘要保留非零基准宽度，确保没有图标时详情也独占下一行。 */
+	.mio-list-item-expandable { flex-wrap: wrap; }
+	.mio-list-item-summary { flex-basis: 1px; }
+	.mio-list-item-detail { width: 100%; flex-shrink: 0; }
 	.mio-list-item-main {
 		flex: 1;
 		min-width: 0;

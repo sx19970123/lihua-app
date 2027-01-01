@@ -1,0 +1,159 @@
+<template>
+	<view class="comparison">
+		<mio-segmented v-model="section" :options="sections" size="small" />
+		<view class="controls">
+			<mio-button type="secondary" size="small" text="全部展开" @click="setAll(true)" />
+			<mio-button type="secondary" size="small" text="全部收起" @click="setAll(false)" />
+		</view>
+		<text class="mio-t-sm mio-c-secondary">轻点任一组的「个人简介」可单独切换。展开后，分割线和「更改账号」应一起下移，全文应在线上方。</text>
+
+		<template v-if="section === '基线'">
+			<text class="caption mio-t-sm mio-c-tertiary">A · 独立 ListItem</text>
+			<view class="standalone">
+				<mio-list-item title="个人简介" required layout="vertical" align="top" arrow :divider="false"
+					:arrow-direction="a ? 'up' : 'down'" :value="a ? full : brief" @click="a = !a" />
+				<mio-list-item title="更改账号" disabled value="暂不可用" arrow />
+			</view>
+
+			<text class="caption mio-t-sm mio-c-tertiary">B · CellGroup + 普通 view</text>
+			<CellGroup card :count="2">
+				<view class="profile" @click="b = !b">
+					<text class="mio-t-lg mio-c-emphasis">个人简介</text>
+					<text class="intro mio-t-lg mio-c-tertiary">{{ b ? full : brief }}</text>
+				</view>
+				<view class="account">
+					<text class="mio-t-lg mio-c-emphasis">更改账号</text>
+					<text class="mio-t-lg mio-c-tertiary">暂不可用</text>
+				</view>
+			</CellGroup>
+
+			<text class="caption mio-t-sm mio-c-tertiary">C · CellGroup + ListItem</text>
+			<CellGroup card :count="2">
+				<mio-list-item title="个人简介" required layout="vertical" align="top" arrow :divider="false"
+					:arrow-direction="c ? 'up' : 'down'" :value="c ? full : brief" @click="c = !c" />
+				<mio-list-item title="更改账号" disabled value="暂不可用" arrow :divider="false" />
+			</CellGroup>
+		</template>
+
+		<template v-else-if="section === '行外层'">
+			<text class="caption mio-t-sm mio-c-tertiary">D · ListItem 宽度 100%</text>
+			<CellGroup card :count="2">
+				<mio-list-item title="个人简介" required layout="vertical" align="top" arrow :divider="false"
+					:root-style="{ width: '100%' }" :arrow-direction="d ? 'up' : 'down'" :value="d ? full : brief" @click="d = !d" />
+				<mio-list-item title="更改账号" disabled value="暂不可用" arrow :divider="false" />
+			</CellGroup>
+
+			<text class="caption mio-t-sm mio-c-tertiary">E · ListItem 顶部对齐，不拉伸</text>
+			<CellGroup card :count="2">
+				<mio-list-item title="个人简介" required layout="vertical" align="top" arrow :divider="false"
+					:root-style="{ alignSelf: 'flex-start' }" :arrow-direction="e ? 'up' : 'down'" :value="e ? full : brief" @click="e = !e" />
+				<mio-list-item title="更改账号" disabled value="暂不可用" arrow :divider="false" />
+			</CellGroup>
+
+			<text class="caption mio-t-sm mio-c-tertiary">F · ListItem 外包一层纵向 view</text>
+			<CellGroup card :count="2">
+				<view class="wrapper">
+					<mio-list-item title="个人简介" required layout="vertical" align="top" arrow :divider="false"
+						:arrow-direction="f ? 'up' : 'down'" :value="f ? full : brief" @click="f = !f" />
+				</view>
+				<mio-list-item title="更改账号" disabled value="暂不可用" arrow :divider="false" />
+			</CellGroup>
+		</template>
+
+		<template v-else-if="section === '行内部'">
+			<view v-for="sample in samples" :key="sample.id" class="wrapper">
+				<text class="caption mio-t-sm mio-c-tertiary">{{ sample.title }}</text>
+				<CellGroup card :count="2">
+					<ProfileLayout :variant="sample.id" :expanded="sample.open" :value="sample.open ? full : brief"
+						@toggle="sample.open = !sample.open" />
+					<mio-list-item title="更改账号" disabled value="暂不可用" arrow :divider="false" />
+				</CellGroup>
+			</view>
+		</template>
+
+		<template v-else>
+			<text class="caption mio-t-sm mio-c-tertiary">J · Grid 列宽 100%</text>
+			<CellGroup card :count="2" :root-style="{ gridTemplateColumns: '100%' }">
+				<mio-list-item title="个人简介" required layout="vertical" align="top" arrow :divider="false"
+					:arrow-direction="j ? 'up' : 'down'" :value="j ? full : brief" @click="j = !j" />
+				<mio-list-item title="更改账号" disabled value="暂不可用" arrow :divider="false" />
+			</CellGroup>
+
+			<text class="caption mio-t-sm mio-c-tertiary">K · 外包 view 宽度 100%</text>
+			<CellGroup card :count="2">
+				<view class="wrapper" style="width: 100%">
+					<mio-list-item title="个人简介" required layout="vertical" align="top" arrow :divider="false"
+						:arrow-direction="k ? 'up' : 'down'" :value="k ? full : brief" @click="k = !k" />
+				</view>
+				<mio-list-item title="更改账号" disabled value="暂不可用" arrow :divider="false" />
+			</CellGroup>
+
+			<text class="caption mio-t-sm mio-c-tertiary">L · CellGroup 自身宽度 100%</text>
+			<CellGroup card :count="2" :root-style="{ width: '100%' }">
+				<mio-list-item title="个人简介" required layout="vertical" align="top" arrow :divider="false"
+					:arrow-direction="l ? 'up' : 'down'" :value="l ? full : brief" @click="l = !l" />
+				<mio-list-item title="更改账号" disabled value="暂不可用" arrow :divider="false" />
+			</CellGroup>
+		</template>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import ProfileLayout from './profile-layout.uvue'
+	import CellGroup from '@/shared/mio/cell/cell-group.uvue'
+
+	// 与 List 示例保持相同文本。只替换内容，保留原节点，不主动测量或刷新布局。
+	const brief = '用照片记录下班路上的风景。'
+	const full = '用照片记录下班路上的风景。从沿河的旧街出发，经过几家亮着灯的小店，赶在日落前走到桥上。'
+	const sections = ['基线', '行外层', '行内部', '容器']
+	const section = ref('基线')
+	const a = ref(false)
+	const b = ref(false)
+	const c = ref(false)
+	const d = ref(false)
+	const e = ref(false)
+	const f = ref(false)
+	const j = ref(false)
+	const k = ref(false)
+	const l = ref(false)
+	const samples = ref([
+		{ id: 'G', title: 'G · 简化复现 ListItem 内部布局', open: false },
+		{ id: 'H', title: 'H · 内容区取消纵向拉伸', open: false },
+		{ id: 'I', title: 'I · 两层横向 flex 基准改为 auto', open: false }
+	])
+
+	function setAll(expanded: boolean) {
+		if (section.value === '基线') {
+			a.value = b.value = c.value = expanded
+		} else if (section.value === '行外层') {
+			d.value = e.value = f.value = expanded
+		} else if (section.value === '容器') {
+			j.value = k.value = l.value = expanded
+		} else {
+			for (const sample of samples.value) sample.open = expanded
+		}
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+	.comparison { overflow: visible; }
+	.wrapper { flex-direction: column; overflow: visible; }
+	.controls { margin-top: var(--mio-gap-sm); flex-direction: row; justify-content: space-between; margin-bottom: var(--mio-gap-sm); }
+	.caption { margin: var(--mio-gap-lg) var(--mio-gap-md) var(--mio-gap-sm); }
+	.standalone { background-color: var(--mio-emphasis-bg); border-radius: var(--mio-radius); overflow: visible; }
+	/* 保留与 ListItem 相同的正文宽度，右边让出箭头及其间距。 */
+	.profile {
+		padding: var(--mio-gap-md) calc(var(--mio-gap-lg) + var(--mio-icon-sm) + var(--mio-gap-sm)) var(--mio-gap-md) var(--mio-gap-lg);
+		overflow: visible;
+	}
+	.intro { margin-top: var(--mio-gap-xs); }
+	.account {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		min-height: var(--mio-row-height);
+		padding: var(--mio-gap-md) var(--mio-gap-lg);
+		opacity: var(--mio-active-opacity);
+	}
+</style>

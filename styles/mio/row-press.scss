@@ -4,7 +4,6 @@
 /* Tree 的实底从上方接到前一条底线。透底行只避开自己的分隔线。 */
 /* #ifdef APP */
 .mio-row-extend-top { top: calc(0px - #{$mio-hairline-size}); }
-.mio-row-inset-top { top: $mio-hairline-size; }
 .mio-row-inset-bottom { bottom: $mio-hairline-size; }
 /* #endif */
 /* #ifdef WEB || MP-WEIXIN */
@@ -14,7 +13,6 @@
 	top: -1px;
 	mask-image: linear-gradient(to bottom, transparent $mio-hairline-cut, black $mio-hairline-cut);
 }
-.mio-row-inset-top { clip-path: inset(var(--mio-row-inset, #{$mio-hairline}) 0 0); }
 .mio-row-inset-bottom { clip-path: inset(0 0 $mio-hairline); }
 /* #endif */
 

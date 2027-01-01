@@ -1,0 +1,147 @@
+<template>
+	<view class="page-padding grid-page">
+		<mio-segmented v-model="experiment" :options="['分割线', '展开对照']" />
+		<HeightComparison v-if="experiment === '展开对照'" class="grid-experiment" />
+		<view v-else class="grid-experiment">
+			<view class="grid-heading">
+				<text class="mio-t-sm mio-c-tertiary">默认插槽 · {{ count }} 行 / {{ count - 1 }} 条线</text>
+				<text class="mio-t-sm mio-c-secondary">{{ platform }}</text>
+			</view>
+			<SampleList ref="group" :rows="rows" :expanded="expanded" :preview="preview"
+				:mode="mode" :thickness="thickness" :inset="inset" @select="expand" />
+
+			<view class="grid-panel">
+				<view class="grid-line">
+					<text class="mio-t-lg mio-c-emphasis mio-w-bold">按压反馈</text>
+					<mio-button type="link" text="重置" size="small" @click="reset" />
+				</view>
+				<mio-segmented v-model="mode" size="small" :options="modes" :root-style="{ '--mio-gap-md': '4px' }" />
+				<text class="grid-caption mio-t-sm mio-c-secondary">{{ hint }}</text>
+				<text class="grid-label mio-t-sm mio-c-tertiary">分割线高度 · {{ Number(thickness.toFixed(2)) }} px</text>
+				<mio-segmented v-model="weight" size="small" :options="['细线', '1 px', '4 px']" />
+				<text class="grid-label mio-t-sm mio-c-tertiary">左侧缩进 · {{ inset }} px</text>
+				<mio-segmented v-model="indent" size="small" :options="['通栏', '图标', '标题']" />
+				<view class="grid-line grid-controls">
+					<mio-button type="secondary" size="small" text="头插" @click="insert" />
+					<mio-button type="secondary" size="small" text="移除" :disabled="rows.length <= 1" @click="remove" />
+					<mio-button type="secondary" size="small" text="反转" @click="reverse" />
+				</view>
+				<view class="grid-line grid-controls">
+					<text class="mio-t-base mio-c-emphasis">追加长按预览行</text>
+					<mio-switch v-model="preview" />
+				</view>
+			</view>
+
+			<view class="grid-panel">
+				<view class="grid-line">
+					<text class="mio-t-lg mio-w-bold" :class="resultClass">{{ status }}</text>
+					<mio-button type="link" size="small" text="重新测量" @click="schedule" />
+				</view>
+				<text class="mio-t-sm mio-c-secondary">{{ result?.text ?? '等待布局完成' }}</text>
+				<text class="grid-caption mio-t-sm mio-c-tertiary">每条线单独占一行。用 4 px 对照，确认行高变化后分割线仍在两行之间。</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onReady, onResize } from '@dcloudio/uni-app'
+	import HeightComparison from '@/laboratory/cell/height-comparison.uvue'
+	import SampleList from '@/laboratory/cell/sample-list.uvue'
+	import { initial } from '@/laboratory/cell/sample'
+	import { checkGrid } from '@/laboratory/cell/check'
+	import { measureGrid } from '@/laboratory/cell/platform'
+	import { cellDividerHeight, defaultCellFeedback, type CellFeedback } from '@/shared/mio/cell/index'
+	import { environment } from '@/laboratory/space-gap'
+	import { MIO_GAP_LG, MIO_GAP_MD, MIO_ICON_XL } from '@/utils/mio/tokens'
+
+	// 样例行按引用复用，插入、移除和换序只替换数组。
+	const experiment = ref('分割线')
+	const rows = shallowRef(initial)
+	const expanded = ref(-1)
+	const preview = ref(false)
+	const count = computed(() => rows.value.length + Number(preview.value))
+	let serial = initial.length
+
+	const platform = environment()
+	const modes = [
+		{ label: '融合', value: 'fill', hint: '按住时用高亮色填满相邻两条线的空间，松开恢复。' },
+		{ label: '居中融合', value: 'center', hint: '上下各填半条线。遇到奇数个物理像素，上方多填一个。' },
+		{ label: '隐藏', value: 'hide', hint: '只隐藏相邻两条线，保留原来的间距。' },
+		{ label: '保留', value: 'keep', hint: '保留分割线。Android 使用原生波纹，范围限于内容行。' }
+	]
+	const mode = ref<CellFeedback>(defaultCellFeedback())
+	const weight = ref('细线')
+	const indent = ref('标题')
+	const thin = cellDividerHeight()
+	const thickness = computed(() => weight.value === '细线' ? thin : weight.value === '1 px' ? 1 : 4)
+	const inset = computed(() => indent.value === '通栏' ? 0 : indent.value === '图标' ? MIO_GAP_LG : MIO_GAP_LG + MIO_ICON_XL + MIO_GAP_MD)
+	const hint = computed(() => modes.find(item => item.value === mode.value)?.hint)
+
+	/** 切换内容高度。 */
+	function expand(key: number) {
+		expanded.value = expanded.value === key ? -1 : key
+	}
+	/** 新增的行使用独立键。 */
+	function insert() {
+		rows.value = [{ key: ++serial, label: '新增项目 ' + (serial - initial.length), icon: 'info' }, ...rows.value]
+	}
+	/** 删除首行并释放展开状态。 */
+	function remove() {
+		if (rows.value.length <= 1) return
+		if (rows.value[0].key === expanded.value) expanded.value = -1
+		rows.value = rows.value.slice(1)
+	}
+	/** 保留原有行实例，只换序。 */
+	function reverse() {
+		rows.value = rows.value.slice().reverse()
+	}
+	/** 恢复初始对照。 */
+	function reset() {
+		rows.value = initial
+		preview.value = false
+		expanded.value = -1
+		weight.value = '细线'
+		indent.value = '标题'
+		mode.value = defaultCellFeedback()
+	}
+
+	const group = shallowRef<{ grid: UniElement | null } | null>(null)
+	const result = shallowRef<ReturnType<typeof checkGrid> | null>(null)
+	const status = computed(() => !result.value ? '测量中…' : result.value.ok ? '排列正确' : '请核对布局')
+	const resultClass = computed(() => !result.value ? 'mio-c-secondary' : result.value.ok ? 'grid-pass' : 'grid-diff')
+	let revision = 0
+	let timer: ReturnType<typeof setTimeout> | null = null
+	/** 仅在实验条件变化后读取一次，避免旧读数覆盖新布局。 */
+	function schedule() {
+		const id = ++revision
+		if (timer != null) clearTimeout(timer)
+		result.value = null
+		if (experiment.value !== '分割线') return
+		timer = setTimeout(async () => {
+			timer = null
+			const boxes = await measureGrid(group.value?.grid ?? null).catch(() => [])
+			if (id === revision) result.value = checkGrid(boxes, count.value, thickness.value)
+		}, 120)
+	}
+	onReady(schedule)
+	onResize(schedule)
+	watch([experiment, rows, preview, expanded, weight], schedule, { flush: 'post' })
+	onBeforeUnmount(() => {
+		revision++
+		if (timer != null) clearTimeout(timer)
+	})
+</script>
+
+<style scoped>
+	.grid-page { padding-top: var(--mio-gap-lg); padding-bottom: var(--mio-section-gap); overflow: visible; }
+	.grid-experiment { margin-top: var(--mio-gap-lg); overflow: visible; }
+	.grid-heading { flex-direction: row; justify-content: space-between; margin: 0 var(--mio-gap-md) var(--mio-gap-sm); }
+	.grid-panel { margin-top: var(--mio-gap-lg); padding: var(--mio-gap-lg); border-radius: var(--mio-radius); background-color: var(--mio-emphasis-bg); overflow: visible; }
+	.grid-line { flex-direction: row; align-items: center; justify-content: space-between; overflow: visible; }
+	.grid-pass { color: var(--mio-success-text); }
+	.grid-diff { color: var(--mio-warning-text); }
+	.grid-label { margin: var(--mio-gap-lg) 0 var(--mio-gap-sm); }
+	.grid-caption { margin-top: var(--mio-gap-sm); }
+	.grid-controls { margin-top: var(--mio-gap-lg); }
+</style>

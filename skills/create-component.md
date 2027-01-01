@@ -222,9 +222,9 @@ CSS、SCSS、JS 和 TS 的样式数值按以下顺序选择。先核对用途，
 - [卡片](../components/mio-card/parts/card-surface.uvue)用 `block`，把 `pressedClass` 放在封面上、正文下的独立层。右侧独立操作用 `#action` 拦截按下和点击。灰底内嵌控件用 `inset`，文字压淡用 `text`。使用按压类时在组件样式内导入 `@/styles/mio/press.scss`。
 - 普通结构线复用 [mio-horizontal-hairline](../styles/mio/hairline.scss)。Card、List 与 Tree 的默认线宽为 0.5px，App 端用 [hairlineSize](../utils/mio/components/style.ts) 对齐物理像素。卡片只在首次需要分隔线时读取倍率，同一张的头尾共用。
 - 连续行用 [useRowPress](../utils/mio/components/row-press.ts) 和 [row-press.scss](../styles/mio/row-press.scss)。分隔线默认 0.5px。分组容器用 `useRowSurfaceStyle` 合并根样式，在 App 端统一将线宽和按压边界对齐到物理像素。每组只读取一次屏幕倍率。
-- 行组件控制分隔线位置与显隐。优先像 [ListItem](../components/mio-list-item/mio-list-item.uvue) 一样画顶线，传 `dividerSide: 'top'`，用 `class="mio-row-line" :class="lineColor"`。[Tree](../components/mio-tree/mio-tree.uvue) 画底线，传 `dividerSide: 'bottom'` 并加 `mio-row-line-bottom`。独立行省略 `dividerSide`。
+- 普通列表由 [CellGroup](../docs/mio-cell.md) 绘制行间线。[ListItem](../components/mio-list-item/mio-list-item.uvue) 提供顶线开关、缩进和实际按压色，默认居中融合，Android 保留波纹和分隔线。独立行和虚拟行仍自行绘制顶线。
 - Web 的整卡和行按压共用 [usePointerPress](../utils/mio/components/pointer-press.ts)。只在鼠标或笔按住期间跟踪失焦。离开、取消、超出轻点容差、失焦或卸载时释放，触屏继续走原有触摸事件。
-- `hasTopDivider`、`hasBottomDivider` 描述已知的可见边界。ListItem 高亮停在行内，不读邻行也不统计整组分隔线。实底 Tree 沿用向上延伸一条线的效果。透底或自定义底色传 `background`，按压层在行内避开本行的线，防止叠色。
+- [Tree](../components/mio-tree/mio-tree.uvue) 画底线，传 `dividerSide: 'bottom'` 并加 `mio-row-line-bottom`。`hasTopDivider`、`hasBottomDivider` 描述可见边界。实底向上延伸一条线，透底或自定义底色传 `background`，按压层避开本行底线。
 - `overlay` 为真时把 `overlayClass` 绑定在内容下方的 `mio-drawable-ripple-layer`。行内有开关时只裁剪反馈层，保留控件的拉伸空间。把 `hoverClass`、`hoverStayTime` 绑定在触区，仅在没有独立层时将 `pressedClass` 绑定在触区。Web 同时接入 `pointerDown` 与 `pointerChange`，鼠标、笔与触摸共用可撤销的按压态，避免原生 hover 残留。
 - [按钮](../components/mio-button/mio-button.uvue)和 [Tag](../components/mio-tag/mio-tag.uvue)用 `surface`，由组件根据 `pressed` 画自己的普通按压态。Android 成功启动波纹后 `pressed` 保持为 false，避免叠加。省略 `type` 可只跟踪触摸和滚动取消。选择、提交和专属手势仍由组件处理。
 - `row`、`block`、`surface` 默认单指。Android 在内容下方放置 `<view ref="rippleEl" :flatten="false" class="mio-drawable-ripple-layer" />`，导入 [drawable-ripple.scss](../styles/mio/drawable-ripple.scss)。有圆角的可见外壳负责 `overflow: hidden`，无需计算或传递半径。需要自绘回退时传 `waves: true`，在同一层内挂载 `<mio-ripple v-if="waves && waves.length" :waves="waves" />`。

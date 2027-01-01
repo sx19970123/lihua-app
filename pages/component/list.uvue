@@ -66,7 +66,11 @@
 				</mio-list-item>
 				<mio-list-item title="公开相册" description="本月新增" :value="0" extra="共 12 本" :hover="false" />
 				<mio-list-item title="个人简介" required layout="vertical" align="top" arrow :arrow-direction="expanded ? 'up' : 'down'"
-					:value="expanded ? intro : '用照片记录下班路上的风景。'" @click="expanded = !expanded" />
+					value="用照片记录下班路上的风景。" :expanded="expanded" @click="expanded = !expanded">
+					<template #expand>
+						<text class="mio-t-lg mio-c-tertiary">从沿河的旧街出发，经过几家亮着灯的小店，赶在日落前走到桥上。</text>
+					</template>
+				</mio-list-item>
 				<mio-list-item title="更改账号" disabled value="暂不可用" arrow @click="select('更改账号')" />
 				<template #footer><text class="mio-t-sm mio-c-tertiary">点一下个人简介，展开或收起全文。</text></template>
 			</mio-list>
@@ -110,7 +114,6 @@
 	const autoUpdate = ref(true)
 	const privateProfile = ref(true)
 	const expanded = ref(false)
-	const intro = '用照片记录下班路上的风景。从沿河的旧街出发，经过几家亮着灯的小店，赶在日落前走到桥上。'
 
 	/** 行操作与右侧开关各自响应。 */
 	function select(label: string) {

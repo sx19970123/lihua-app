@@ -31,8 +31,8 @@ export function rowLineColor(dark: boolean, background?: string) {
 }
 
 interface RowPressOptions {
-	/** 分组行的线位于本行哪一侧。省略时沿用普通 row 反馈。 */
-	dividerSide?: 'top' | 'bottom'
+	/** 底线行需要让按压层衔接上一行的底线。 */
+	dividerSide?: 'bottom'
 	/** 组件只描述已知的可见边界。未指定时按连续行处理。 */
 	hasTopDivider?: () => boolean
 	hasBottomDivider?: () => boolean
@@ -49,39 +49,26 @@ interface RowPressOptions {
 /** 单行或整组共用一次按压。只移动内容下方的底色层，触区和 Android 波纹保持原尺寸。 */
 export function useRowPress(options: RowPressOptions) {
 	const { dividerSide, disabled, background, track } = options
-	const top = dividerSide === 'top'
-	const ownLine = top ? options.hasTopDivider : options.hasBottomDivider
 	const theme = useMioTheme()
 	const hover = () => options.hover?.() !== false
-	const tint = computed(() => !!dividerSide && !!background?.())
-	const lineColor = computed(() => dividerSide ? rowLineColor(theme.isDark, background?.()) : '')
-	const overlay = computed(() => {
-		if (!hover()) return false
-		// App 分组行只裁剪反馈层，内容和控件可以越出行边界。
-		// #ifdef APP
-		if (dividerSide) return true
-		// #endif
-		return dividerSide === 'bottom' || tint.value || options.overlay?.() === true
-	})
+	const lineColor = dividerSide && computed(() => rowLineColor(theme.isDark, background?.()))
+	const overlay = computed(() => hover() && (dividerSide === 'bottom' || options.overlay?.() === true))
 	const press = usePressFeedback({
 		// 行的禁用在下方同步处理，触摸、鼠标和波纹一次清理。
 		type: 'row', waves: options.waves, background,
 		overlay: () => overlay.value,
-		hoverClass: dividerSide && (() => lineColor.value),
+		hoverClass: lineColor && (() => lineColor.value),
 		onFeedback: track && (phase => track(phase === 'start' ? reset : undefined))
 	})
 	const hoverClass = computed(() => hover() && !disabled() ? press.hoverClass.value : 'none')
 	const pressedClass = computed(() => hover() && !disabled() ? press.pressedClass.value : '')
-	const overlayClass = computed(() => {
+	const overlayClass = dividerSide ? computed(() => {
 		const color = pressedClass.value
-		if (!color || !dividerSide || !overlay.value) return color
-		// 半透明线不能重复着色。实底与线同色，重叠后仍是一种颜色。
-		if (tint.value) {
-			if (ownLine?.() === false) return color
-			return [color, top ? 'mio-row-inset-top' : 'mio-row-inset-bottom']
-		}
-		return top || options.hasTopDivider?.() === false ? color : [color, 'mio-row-extend-top']
-	})
+		if (!color) return color
+		// 半透明底避开本行底线，实底延伸到上一行的底线。
+		if (background?.()) return options.hasBottomDivider?.() === false ? color : [color, 'mio-row-inset-bottom']
+		return options.hasTopDivider?.() === false ? color : [color, 'mio-row-extend-top']
+	}) : pressedClass
 	let locked = false
 
 	/** 复用或禁用前同时中断正在淡出的波纹。 */

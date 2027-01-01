@@ -1,0 +1,54 @@
+<template>
+	<!-- 只保留个人简介用到的布局层级。三组共用节点结构，不接入手势反馈层。 -->
+	<view class="profile-row" @click="emit('toggle')">
+		<view class="content" :class="[flexClass, variant === 'H' ? 'natural' : 'stretch']">
+			<view class="main" :class="flexClass">
+				<view class="copy">
+					<view class="title">
+						<text class="required mio-t-lg mio-c-danger">*</text>
+						<text class="label mio-t-lg mio-c-emphasis">个人简介</text>
+					</view>
+				</view>
+				<view class="value">
+					<text class="label mio-t-lg mio-c-tertiary">{{ value }}</text>
+				</view>
+			</view>
+			<view class="arrow">
+				<mio-icon name="chevron-down" class="glyph" :rotate="expanded ? 180 : 0" />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	const props = defineProps<{ variant: string, expanded: boolean, value: string }>()
+	const emit = defineEmits<{ (e: 'toggle'): void }>()
+	const flexClass = computed(() => props.variant === 'I' ? 'auto' : 'fill')
+</script>
+
+<style lang="scss" scoped>
+	@import '@/styles/mio/typography.scss';
+	.profile-row, .content {
+		position: relative;
+		flex-direction: row;
+		align-items: flex-start;
+		overflow: visible;
+	}
+	.profile-row { padding: var(--mio-gap-md) var(--mio-gap-lg); }
+	.content {
+		min-width: 0;
+		min-height: calc(var(--mio-row-height) - var(--mio-gap-md) - var(--mio-gap-md));
+	}
+	.stretch { align-self: stretch; }
+	.natural { align-self: flex-start; }
+	.fill { flex: 1; }
+	.auto { flex-grow: 1; flex-shrink: 1; flex-basis: auto; }
+	.main { flex-direction: column; align-items: stretch; min-width: 0; overflow: visible; }
+	.copy { min-width: 0; overflow: visible; }
+	.title { flex-direction: row; align-items: center; min-width: 0; line-height: var(--mio-leading-lg); overflow: visible; }
+	.required { margin-right: var(--mio-gap-xs); flex-shrink: 0; }
+	.value { margin-top: var(--mio-gap-xs); min-width: 0; line-height: var(--mio-leading-lg); overflow: visible; }
+	.label { min-width: 0; flex-shrink: 1; }
+	.arrow { flex-direction: row; align-items: center; height: var(--mio-leading-lg); margin-left: var(--mio-gap-sm); flex-shrink: 0; }
+	.glyph { font-size: var(--mio-icon-sm); color: var(--mio-tertiary-color); }
+</style>

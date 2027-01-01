@@ -81,7 +81,9 @@ export function usePressFeedback(options: PressFeedbackOptions = {}) {
 		if (!pressed.value) return ''
 		if (type === 'row' && options.hoverClass) return options.hoverClass()
 		const dark = theme?.isDark === true
-		if (type === 'block' || overlay) return pressClassName('block', prefersLightFeedback(dark, options.background?.()))
+		// 普通行在独立层上也沿用行色，带底色的行按可见表面选色。
+		const background = type === 'block' || overlay ? options.background?.() : undefined
+		if (type === 'block' || background) return pressClassName('block', prefersLightFeedback(dark, background))
 		return pressClassName(type, dark)
 	})
 	let prefix = ''

@@ -37,6 +37,10 @@
 			"style": { "navigationBarTitleText": "Space 间距实验" }
 		},
 		{
+			"path": "pages/laboratory/cell-grid",
+			"style": { "navigationBarTitleText": "Grid 分割线实验" }
+		},
+		{
 			"path": "pages/login/Login",
 			"style": {
 				"navigationStyle": "custom",

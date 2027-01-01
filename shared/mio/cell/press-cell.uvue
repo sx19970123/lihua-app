@@ -1,0 +1,60 @@
+<template>
+	<view class="mio-press-cell" :class="[pressedClass, { 'mio-cell-first': first, 'mio-cell-last': last }]" hover-class="none"
+		<!-- #ifdef WEB -->
+		@pointerdown="press.pointerDown" @pointermove="press.pointerChange" @pointerup="press.pointerChange"
+		@pointerleave="press.pointerChange" @pointercancel="press.pointerChange"
+		<!-- #endif -->
+		@touchstart="press.start" @touchmove="press.move" @touchend="press.end" @touchcancel="press.cancelTouch"
+		@click="onClick">
+		<!-- #ifdef APP-ANDROID -->
+		<view v-if="!disabled && !essential" class="mio-drawable-ripple-layer mio-cell-ripple">
+			<view ref="rippleEl" :flatten="false" class="mio-drawable-ripple-layer" />
+			<mio-ripple v-if="waves && waves.length" :waves="waves" />
+		</view>
+		<!-- #endif -->
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useRowPress } from '@/utils/mio/components/row-press'
+	import { CELL_FEEDBACK, defaultCellFeedback } from './index'
+
+	const props = defineProps<{
+		/** 禁用时中止正在进行的反馈并阻止提交。 */
+		disabled?: boolean
+		/** 内容行只在组的外侧保留圆角。 */
+		first?: boolean
+		last?: boolean
+	}>()
+	const emit = defineEmits<{
+		/** 只在实际绘制高亮底色时通知调用方。 */
+		(e: 'highlight', colorClass: string): void
+		/** 轻触提交，滑动和取消不提交。 */
+		(e: 'select'): void
+	}>()
+	const mode = inject(CELL_FEEDBACK, null)
+	const essential = computed(() => (mode?.value ?? defaultCellFeedback()) !== 'keep')
+	const press = useRowPress({
+		disabled: () => props.disabled === true, overlay: () => true, essential: () => essential.value, waves: true
+	})
+	const { pressedClass, rippleEl, waves } = press
+	watch(pressedClass, value => emit('highlight', value), { flush: 'sync' })
+
+	// 拖动接管或虚拟行复用时，取消旧触点并拦截随后补发的点击。
+	defineExpose({ cancel: press.reuse })
+
+	/** 复用行反馈的手势判定。 */
+	function onClick() {
+		if (press.canClick()) emit('select')
+	}
+</script>
+
+<style lang="scss">
+	@import '@/styles/mio/press.scss';
+	@import '@/styles/mio/drawable-ripple.scss';
+	.mio-press-cell { position: relative; min-width: 0; overflow: hidden; }
+	.mio-cell-first { border-top-left-radius: var(--mio-radius); border-top-right-radius: var(--mio-radius); }
+	.mio-cell-last { border-bottom-left-radius: var(--mio-radius); border-bottom-right-radius: var(--mio-radius); }
+	.mio-cell-ripple { overflow: hidden; }
+</style>

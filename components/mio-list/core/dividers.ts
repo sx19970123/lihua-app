@@ -1,5 +1,6 @@
 import { nextTick, onBeforeUnmount, onMounted, onUpdated, shallowReactive, shallowRef, watch, type ComputedRef, type ShallowRef } from 'vue'
 import type { ListContext, ListLine } from '@/shared/mio/list-context'
+import { useListCells } from './cells'
 import type { ListRow } from './rows'
 
 interface DividerOptions {
@@ -14,14 +15,15 @@ interface DividerOptions {
 
 type Press = { position?: number, cancel: () => void }
 
-// 首尾样式由同级选择器决定的行无需登记，也不需要逐行的响应式状态。
-const direct: ListLine = { first: false, direct: true }
-
 /** 只登记已挂载的行，换序时仅更新分组边界。 */
 export function useListDividers({ variant, background, dataMode, virtual, prefix, getRows, sourceKey }: DividerOptions) {
 	const content = shallowRef<UniElement | null>(null)
 	const lines = new Map<UniElement | ListLine, ListLine>()
+	const cells = useListCells(lines, content, dataMode)
 	const presses = new Map<ListLine, Press>()
+	// #ifdef MP-WEIXIN
+	let sequence = 0
+	// #endif
 	const firstId = prefix + '0'
 	let mounted = false
 	let scheduled = false
@@ -38,7 +40,9 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 
 	/** 虚拟行以原数组的第一个锚点为准。 */
 	function syncLines() {
-		if (!mounted || !lines.size) return
+		if (!mounted) return
+		if (!virtual.value) return cells.sync()
+		if (!lines.size) return
 		// #ifndef MP-WEIXIN
 		if (content.value) {
 			let container: UniElement | null = content.value
@@ -63,14 +67,19 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 		setEdge('first', atTop ? lines.values().next().value : undefined)
 	}
 
-	/** 同一批复用结束后锚点才指向新内容，只在列表侧排一次检查。 */
-	function reuse() {
-		if (scheduled || !lines.size || !virtual.value) return
+	/** 插槽增删和原生行复用都等同一批节点提交后再检查。 */
+	function scheduleSync() {
+		if (scheduled) return
 		scheduled = true
 		nextTick(() => {
 			scheduled = false
-			if (virtual.value) syncLines()
+			syncLines()
 		})
+	}
+
+	/** 同一批复用结束后锚点才指向新内容，只在列表侧排一次检查。 */
+	function reuse() {
+		if (lines.size && virtual.value) scheduleSync()
 	}
 
 	/** 只跟踪数据行尚未结束的触点，换源或复用时撤销旧操作。 */
@@ -105,14 +114,14 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 	}
 
 	/** 在行的生命周期中登记和清理，无须为全量数据创建分隔线状态。 */
-	function useLine(row: ShallowRef<UniElement | null>) {
-		// #ifdef WEB
-		if (!virtual.value) return direct
-		// #endif
-		// #ifdef MP-WEIXIN
-		if (!dataMode.value) return direct
-		// #endif
+	function useLine(row: ShallowRef<UniElement | null>, inset: () => number | false) {
 		const line = shallowReactive<ListLine>({ first: false })
+		if (!virtual.value) {
+			line.inset = inset
+			// #ifdef MP-WEIXIN
+			line.id = prefix + 'cell-' + ++sequence
+			// #endif
+		}
 		let key: UniElement | ListLine
 		onMounted(() => {
 			// #ifdef APP
@@ -121,6 +130,10 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 			// #endif
 			key = row.value ?? line
 			lines.set(key, line)
+			if (!virtual.value) {
+				if (mounted) scheduleSync()
+				return
+			}
 			// #ifdef MP-WEIXIN
 			// 投影进来的行可以比列表晚挂载。
 			if (lines.size === 1) syncLines()
@@ -132,6 +145,10 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 		onBeforeUnmount(() => {
 			recycle(line)
 			lines.delete(key)
+			if (line.inset) {
+				if (mounted) scheduleSync()
+				return
+			}
 			// #ifdef MP-WEIXIN
 			if (!edges.first) syncLines()
 			// #endif
@@ -166,8 +183,19 @@ export function useListDividers({ variant, background, dataMode, virtual, prefix
 	})
 	onBeforeUnmount(() => { mounted = false })
 	// #ifdef APP
-	onUpdated(() => { if (!virtual.value) syncLines() })
+	// 同一帧可能按下并换序。核对节点顺序，不量测行高。
+	onUpdated(() => { if (!virtual.value) cells.sync() })
 	// #endif
-	const group: ListContext = { variant, virtual, background, useLine, track, recycle, reuse }
-	return { content, group }
+	// #ifdef MP-WEIXIN
+	// 微信位置复用的数据行不需要查询插槽顺序。
+	let lastActive = -1
+	onUpdated(() => {
+		if (dataMode.value) return
+		const active = cells.activeIndex.value
+		if (active === lastActive) cells.sync()
+		lastActive = active
+	})
+	// #endif
+	const group: ListContext = { variant, virtual, background, useLine, paint: cells.paint, track, recycle, reuse }
+	return { content, group, layout: cells }
 }

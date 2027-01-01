@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { listView } from './list-view.mjs'
 import test from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { h, nextTick, reactive } from 'vue'
@@ -145,7 +146,7 @@ for (const [reason, replacement] of [
 
 // 同一个控制器同时挂载普通卡片和整行，列表页只传数据和业务事件。
 async function listRows(t, controller) {
-    const List = await view('mio-list/mio-list')
+    const List = await listView()
     const Trigger = await view('mio-popover-trigger/mio-popover-trigger', { onPageHide() {}, onPageShow() {} })
     const Row = await view('mio-list-item/mio-list-item')
     const items = reactive([{ title: '第一行' }, { title: '第二行' }])
@@ -158,7 +159,7 @@ async function listRows(t, controller) {
         })
     }))
     await nextTick()
-    const rows = find('mio-list-content').children.filter(node => node.class?.includes('mio-popover-trigger'))
+    const rows = find('mio-cell-group').children.filter(node => node.class?.includes('mio-popover-trigger'))
     const surfaces = rows.map(node => find('mio-popover-trigger-content', node))
     const active = () => surfaces.map(node => node.class.includes('mio-trigger-native-row'))
     return { rows, surfaces, items, clicks, active, find }
@@ -169,7 +170,8 @@ test('iOS 整行仅将内容交给系统，退场后恢复透明，换行时忽�
     const { controller, presses, updates, bindings, hide } = await fixture(t, options)
     const { rows, surfaces, active, find } = await listRows(t, controller)
     assert.deepEqual(active(), [false, false])
-    assert.equal(find('mio-trigger-line', rows[1]).parent, rows[1])
+    assert.equal(find('mio-trigger-line', rows[1]), null)
+    assert.equal(find('mio-cell-track').parent, find('mio-cell-group'))
     assert.equal(find('mio-row-line', surfaces[1]), null)
     rows[1].onTouchstart(touch)
     const press = presses[0]
